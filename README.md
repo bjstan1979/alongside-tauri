@@ -62,6 +62,7 @@ node alongside-bridge.js        # 默认端口 8787
 ## 文件
 
 ```
-alongside-notes.html   主应用（单文件）
-alongside-bridge.js    本地桥接服务（mmx 图片生成）
+alongside-notes.html       主应用（单文件）
+alongside-bridge.js        本地桥接服务（mmx 图片生成）
+docs/design-decisions.md   设计决策记录：从侧栏到 edit 协议的完整演进线
 ```
