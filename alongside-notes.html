@@ -728,6 +728,7 @@ $("#minBtn").addEventListener("click", ()=> toggleBubble(false));
 $("#refreshBtn").addEventListener("click", async ()=>{
   if(state.generating) return;
   bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>停顿、划选、下锚点，或直接在这里说话。</div>';
+  try{ localStorage.removeItem("alongside.lastMsg"); }catch(e){}
   hideRef();
   clearAnchors();
   updateWatch();
@@ -798,12 +799,30 @@ resizeH.addEventListener("pointerup", ()=>{
   if(resizing){ resizing = false; saveBubblePos(); }
 });
 /* ---------- 气泡消息 ---------- */
+/* ---------- 对话持久化 ----------
+   记录结构化事件而非 DOM：刷新后重建最后一条模型回复
+   （不是全历史：对话是易逝的陪伴，笔记才是持久的） */
+function logExchange(kind, payload){
+  try{
+    localStorage.setItem("alongside.lastMsg", JSON.stringify({
+      kind,                    // "ai" | "user" | "user-ref"
+      text: payload.text || "",
+      quote: payload.quote || null,
+      time: payload.time || timeStr(),
+    }));
+  }catch(e){}
+}
+function loadLastExchange(){
+  try{ return JSON.parse(localStorage.getItem("alongside.lastMsg") || "null"); }
+  catch(e){ return null; }
+}
+
 function threadAdd(node){
   $("#bEmpty")?.remove();
   bThread.appendChild(node);
   bThread.scrollTop = bThread.scrollHeight;
 }
-function addAIMsg({ quote, body, actions }){
+function addAIMsg({ quote, body, actions, skipLog }){
   const wrap = el("div");
   if(quote){
     const q = el("div", "b-quote", firstChars(quote, 46));
@@ -826,8 +845,9 @@ function addAIMsg({ quote, body, actions }){
   }
   m.appendChild(el("div", "b-time", timeStr()));
   threadAdd(m);
+  if(!skipLog) logExchange("ai", { text: body, quote: quote || null });
 }
-function addUserMsg(text, quote){
+function addUserMsg(text, quote, skipLog){
   if(quote){
     const qr = el("div", "b-msg user b-quote");
     qr.style.maxWidth = "100%";
@@ -839,6 +859,7 @@ function addUserMsg(text, quote){
     threadAdd(qr);
   }
   threadAdd(el("div", "b-msg user", text));
+  if(!skipLog) logExchange(quote ? "user-ref" : "user", { text, quote });
 }
 function showTyping(){
   const t = el("div", "b-typing");
@@ -927,6 +948,7 @@ async function aiRespond(userText, quote){
         reply.body = "";
       } else if(reply.body){
         m.appendChild(el("div", "b-time", timeStr()));
+        logExchange("ai", { text: reply.body, quote: quote || null });
       }
     }
   } else {
@@ -1894,7 +1916,18 @@ updateWatch();
 if(loadBubblePos().collapsed){ state.collapsed = true; bubble.style.display = "none"; orb.style.display = "grid"; }
 else { bubble.style.display = "flex"; orb.style.display = "none"; }
 editor.focus();
-setTimeout(()=> startupGreeting(), 1100);
+/* 刷新恢复：重放最后一条对话消息（有则不重复打招呼） */
+(function restoreLastExchange(){
+  const last = loadLastExchange();
+  if(!last || !last.text) return;
+  state.restoredFromReload = true;
+  if(last.kind === "ai"){
+    addAIMsg({ quote: last.quote, body: last.text, skipLog: true });
+  } else {
+    addUserMsg(last.text, last.quote, true);
+  }
+})();
+setTimeout(()=>{ if(!state.restoredFromReload) startupGreeting(); }, 1100);
 
 /* 启动问候：就工作区的实际内容说话（真模型走 API，模拟引擎本地分析） */
 async function startupGreeting(){
@@ -1912,6 +1945,7 @@ async function startupGreeting(){
         t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
       );
       m.appendChild(el("div", "b-time", timeStr()));
+      // 不记录：启动问候每次都重新生成
     }catch(err){
       m.remove();
       addAIMsg({ body: localRereadReply() });
