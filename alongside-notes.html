@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>并肩 · 悬浮陪伴气泡</title>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<style>
+:root{
+  --bg: #f5f5f4;
+  --paper: #ffffff;
+  --ink: #1c1917;
+  --ink-2: #57534e;
+  --ink-3: #a8a29e;
+  --line: #e7e5e4;
+  --accent: #0f766e;
+  --accent-soft: #f0fdfa;
+  --accent-line: #99f6e4;
+  --radius: 14px;
+  --font: "PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg: #1c1917;
+    --paper: #242220;
+    --ink: #e7e5e4;
+    --ink-2: #a8a29e;
+    --ink-3: #78716c;
+    --line: #38342f;
+    --accent: #2dd4bf;
+    --accent-soft: #13312e;
+    --accent-line: #134e4a;
+  }
+}
+*{ margin:0; padding:0; box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  height: 52px;
+  display:flex; align-items:center; gap:16px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.note-title{ font-size:14px; font-weight:600; letter-spacing:.02em; }
+.note-title .autosave{ font-size:12px; font-weight:400; color:var(--ink-3); margin-left:10px; }
+.topbar-spacer{ flex:1; }
+
+.mode-switch{
+  display:flex; background:var(--bg); border:1px solid var(--line);
+  border-radius:999px; padding:2px; gap:2px;
+}
+.mode-switch button{
+  border:0; background:transparent; color:var(--ink-2);
+  font-family:var(--font); font-size:12.5px; padding:5px 14px;
+  border-radius:999px; cursor:pointer; transition: all .18s ease;
+}
+.mode-switch button:hover{ color:var(--ink); }
+.mode-switch button.on{ background:var(--paper); color:var(--accent); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.mode-switch button:active{ transform: translateY(1px); }
+
+.icon-btn{
+  border:0; background:transparent; color:var(--ink-2); cursor:pointer;
+  width:32px; height:32px; border-radius:8px; display:grid; place-items:center;
+  font-size:17px; transition: background .15s ease;
+}
+.icon-btn:hover{ background:var(--bg); color:var(--ink); }
+
+/* ---------- 工作区：纯净的纸 ---------- */
+.page{ height: calc(100vh - 52px); overflow-y:auto; }
+.editor{
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 52px 32px 30vh 32px;
+  outline: none;
+  font-size: calc(15.5px * var(--efs, 1));
+  line-height: 1.9;
+  caret-color: var(--accent);
+}
+.editor p{ margin: 0 0 6px; min-height: 1.9em; }
+.editor .h{ font-size: calc(21px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin-bottom: 16px; }
+.editor .flash{ animation: flashHi 1.8s ease; border-radius: 3px; }
+.editor.flash{ animation: flashHi 1.8s ease; }
+@keyframes flashHi{
+  0%,70%{ background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  100%{ background: transparent; }
+}
+::selection{ background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* ---------- 悬浮气泡 ---------- */
+.orb{
+  position: fixed; z-index: 45;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 28px rgba(0,0,0,.14);
+  display: none; place-items: center;
+  cursor: grab;
+  color: var(--accent); font-size: 22px;
+  user-select: none;
+  transition: transform .15s ease;
+}
+.orb:hover{ transform: scale(1.06); }
+.orb:active{ cursor: grabbing; transform: scale(.97); }
+.orb .new-dot{
+  position:absolute; top: 2px; right: 2px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--paper);
+  display: none;
+}
+.orb.has-new .new-dot{ display: block; animation: dotIn .4s cubic-bezier(.16,1,.3,1); }
+@keyframes dotIn{ from{ transform: scale(0); } to{ transform: scale(1); } }
+.orb .orb-tip{
+  position: absolute; right: 60px; top: 50%; transform: translateY(-50%);
+  background: var(--ink); color: var(--bg);
+  font-size: 11.5px; padding: 5px 10px; border-radius: 7px;
+  white-space: nowrap; opacity: 0; pointer-events: none;
+  transition: opacity .2s ease;
+}
+.orb:hover .orb-tip{ opacity: 1; }
+
+.bubble{
+  position: fixed; z-index: 46;
+  width: 340px;
+  --bs: 1;   /* 字体缩放系数：拖拽改大小时联动 */
+  max-height: min(560px, calc(100vh - 120px));
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 16px 48px rgba(0,0,0,.16);
+  display: none; flex-direction: column;
+  overflow: hidden;
+  animation: bubbleIn .28s cubic-bezier(.16,1,.3,1);
+}
+@keyframes bubbleIn{ from{ opacity:0; transform: scale(.96) translateY(8px); } to{ opacity:1; } }
+
+.b-head{
+  display:flex; align-items:center; gap:8px;
+  padding: 11px 12px 10px 14px;
+  border-bottom: 1px solid var(--line);
+  cursor: grab; user-select: none;
+  background: color-mix(in srgb, var(--accent-soft) 40%, var(--paper));
+}
+.b-head:active{ cursor: grabbing; }
+.b-head .b-name{ font-size: calc(13px * var(--bs)); font-weight: 700; color: var(--accent); }
+.b-watch{
+  font-size: calc(10.5px * var(--bs)); color: var(--ink-3);
+  margin-left: auto; text-align: right; line-height: 1.4;
+  max-width: 170px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.b-min{
+  border:0; background:transparent; color:var(--ink-3); cursor:pointer;
+  width: 26px; height: 26px; border-radius: 7px;
+  display:grid; place-items:center; font-size: 15px; flex-shrink: 0;
+}
+.b-min:hover{ background: var(--bg); color: var(--ink); }
+
+.b-thread{
+  flex: 1; overflow-y: auto;
+  padding: 14px 14px 8px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.b-empty{ font-size: calc(12.5px * var(--bs)); color: var(--ink-3); line-height: 1.9; }
+.b-empty b{ color: var(--ink-2); font-weight: 600; }
+
+.b-quote{
+  align-self: flex-start;
+  font-size: calc(12px * var(--bs)); color: var(--ink-2);
+  max-width: 100%;
+  font-size: 12px; color: var(--ink-2);
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 9px; border-radius: 0 6px 6px 0;
+  cursor: pointer;
+}
+.b-quote:hover{ color: var(--ink); }
+.b-msg{
+  font-size: calc(13px * var(--bs)); line-height: 1.7; color: var(--ink-2);
+  white-space: pre-wrap;
+  animation: msgIn .3s cubic-bezier(.16,1,.3,1);
+}
+@keyframes msgIn{ from{ opacity:0; transform: translateY(6px); } to{ opacity:1; } }
+.b-msg.user{
+  align-self: flex-end; max-width: 86%;
+  background: var(--accent-soft); border: 1px solid var(--accent-line);
+  color: var(--ink);
+  padding: 7px 11px; border-radius: 12px 12px 3px 12px;
+}
+.b-msg .m-acts{ margin-top: 7px; display:flex; gap:6px; flex-wrap:wrap; }
+.b-msg .m-acts button{
+  font-family:var(--font); font-size: calc(11.5px * var(--bs)); padding: 3px 10px;
+  border-radius: 999px; cursor:pointer; transition: all .15s ease;
+}
+.b-msg .m-acts button:hover{ color:var(--accent); border-color: var(--accent-line); background:var(--accent-soft); }
+.b-msg .m-acts button.done{ opacity:.6; pointer-events:none; }
+.b-time{ font-size: calc(10px * var(--bs)); color:var(--ink-3); opacity:.7; margin-top:3px; }
+
+.b-typing{ display:flex; gap:4px; padding:3px 0; }
+.b-typing i{
+  width:5px; height:5px; border-radius:50%; background:var(--ink-3);
+  animation: tp 1s ease infinite;
+}
+.b-typing i:nth-child(2){ animation-delay:.15s; }
+.b-typing i:nth-child(3){ animation-delay:.3s; }
+@keyframes tp{ 40%{ transform: translateY(-4px); opacity:.5; } }
+
+.b-inputrow{
+  display:flex; gap:7px; align-items:flex-end;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+}
+.b-inputrow textarea{
+  flex:1; resize:none; border:1px solid var(--line); background:var(--bg);
+  border-radius: 10px; padding: 7px 10px;
+  font-family:var(--font); font-size: calc(12.5px * var(--bs)); line-height:1.6; color:var(--ink);
+  height: 36px; max-height: 100px; outline:none;
+}
+.b-inputrow textarea:focus{ border-color: var(--accent-line); }
+.b-inputrow textarea::placeholder{ color: var(--ink-3); }
+/* 引用条：待发送的选区附在输入框上方 */
+.b-ref{
+  display:none; align-items:center; gap:6px;
+  margin: 0 12px 8px;
+  font-size: 11.5px; color: var(--ink-2);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  padding: 5px 8px 5px 10px;
+  animation: popIn .16s cubic-bezier(.16,1,.3,1);
+}
+.b-ref.show{ display:flex; }
+.b-ref .r-text{
+  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.b-ref .r-x{
+  border:0; background:transparent; color: var(--ink-3); cursor:pointer;
+  width: 20px; height: 20px; border-radius: 5px;
+  display:grid; place-items:center; font-size: 13px; flex-shrink:0;
+}
+.b-ref .r-x:hover{ color: var(--ink); background: var(--bg); }
+.b-send{
+  border:0; background: var(--accent); color:#fff; width:34px; height:34px;
+  border-radius: 9px; cursor:pointer; font-size:14px;
+  display:grid; place-items:center; flex-shrink:0;
+  transition: transform .12s ease, opacity .15s ease;
+}
+.b-send:hover{ opacity:.9; }
+.b-send:active{ transform: scale(.94); }
+
+/* ---------- 小家伙（占位形象，正式动画以后再换） ---------- */
+.mascot{ display:block; }
+.b-avatar{ width: calc(34px * var(--bs)); height: calc(34px * var(--bs)); flex-shrink:0; display:grid; place-items:center; }
+.b-avatar .mascot{ width: calc(32px * var(--bs)); height: calc(32px * var(--bs)); }
+.orb .mascot{ width:38px; height:38px; }
+.mascot .m-body{ fill: color-mix(in srgb, var(--accent) 15%, var(--paper)); stroke: var(--accent-line); stroke-width: 1.5; }
+.mascot .m-eye{ fill: var(--ink-2); }
+.mascot .m-mouth{ stroke: var(--ink-2); stroke-width: 1.6; fill: none; stroke-linecap: round; }
+.mascot .m-eyes, .mascot .m-mouth{ transition: transform .35s cubic-bezier(.16,1,.3,1); transform-box: view-box; }
+.mascot .m-eyes{ transform-origin: 24px 21px; }
+.mascot[data-state="thinking"] .m-eyes{ transform: translateY(-3px) translateX(2.5px); }
+.mascot[data-state="sleep"] .m-eyes{ transform: scaleY(.15); }
+.mascot[data-state="talk"] .m-mouth{ transform-origin: 24px 30px; transform: scaleY(1.6); }
+
+/* 右下角调整大小 */
+.resize-h{
+  position: absolute; right: 3px; bottom: 3px;
+  width: 20px; height: 20px;
+  cursor: nwse-resize; color: var(--ink-3);
+  display: grid; place-items: center;
+  z-index: 2;
+}
+.resize-h:hover{ color: var(--accent); }
+
+/* ---------- AI 插入的结构化内容 ---------- */
+.art{
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px 14px 10px;
+  margin: 14px 0;
+  background: color-mix(in srgb, var(--accent-soft) 30%, var(--paper));
+  font-size: calc(14px * var(--efs, 1));
+}
+.art-tag{
+  font-size: 10.5px; color: var(--ink-3);
+  margin-bottom: 8px; letter-spacing: .02em;
+}
+.art table{ border-collapse: collapse; width: 100%; }
+.art th, .art td{ border: 1px solid var(--line); padding: 6px 10px; font-size: 13.5px; text-align: left; }
+.art th{ background: var(--accent-soft); font-weight: 600; }
+.art ul{ padding-left: 20px; }
+.art li{ margin: 3px 0; }
+.art ul ul{ border-left: 1px dashed var(--accent-line); margin-left: 6px; padding-left: 16px; }
+.art.todo p{ margin: 4px 0; }
+.art.img{ padding: 10px; }
+.art.img .ph-box{
+  min-height: 140px;
+  border: 1px dashed var(--accent-line);
+  border-radius: 8px;
+  background: repeating-linear-gradient(45deg, transparent, transparent 12px, color-mix(in srgb, var(--accent-soft) 60%, transparent) 12px, color-mix(in srgb, var(--accent-soft) 60%, transparent) 24px);
+  display: grid; place-items: center;
+  padding: 16px; text-align: center;
+  color: var(--ink-3); font-size: 12.5px; line-height: 1.8;
+}
+.art.img .ph-box i{ font-size: 26px; color: var(--accent); margin-bottom: 6px; }
+
+/* ---------- 剧情锚点 ---------- */
+.anchor-badge{
+  display: inline-block;
+  font-size: 11px; font-weight: 700;
+  color: var(--accent); background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  padding: 0 7px; margin-left: 6px;
+  vertical-align: 2px;
+  user-select: none;
+  animation: popIn .18s cubic-bezier(.16,1,.3,1);
+}
+.art.story{ font-size: 14.5px; }
+.art.story p{ margin: 8px 0; line-height: 1.95; }
+
+/* 划选浮动按钮 */
+.sel-btn{
+  position: fixed; z-index: 40;
+  border:1px solid var(--line); background: var(--paper); color: var(--accent);
+  font-family: var(--font); font-size: 12.5px; font-weight: 600;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,.10);
+  display:none; align-items:center; gap:5px;
+  animation: popIn .16s cubic-bezier(.16,1,.3,1);
+}
+.sel-btn:hover{ background: var(--accent-soft); border-color: var(--accent-line); }
+@keyframes popIn{ from{ opacity:0; transform: translateY(4px) scale(.96);} to{ opacity:1; } }
+
+.toast{
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: var(--bg);
+  font-size: 12.5px; padding: 9px 16px; border-radius: 8px;
+  opacity:0; pointer-events:none; transition: opacity .25s ease;
+  z-index: 60;
+}
+.toast.show{ opacity: 1; }
+
+/* 设置弹层 */
+.settings{
+  position: fixed; top: 60px; right: 16px; z-index: 50;
+  width: 340px; background: var(--paper); border:1px solid var(--line);
+  border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0,0,0,.14);
+  padding: 16px; display:none;
+  animation: popIn .18s cubic-bezier(.16,1,.3,1);
+}
+.settings.open{ display:block; }
+.settings h3{ font-size:13px; margin-bottom: 12px; }
+.settings label{ display:block; font-size:11.5px; color:var(--ink-2); margin: 10px 0 4px; }
+.settings input{
+  width:100%; border:1px solid var(--line); border-radius:7px; padding:7px 9px;
+  font-size:12px; font-family:var(--font); background:var(--bg); color:var(--ink); outline:none;
+}
+.settings input:focus{ border-color: var(--accent-line); }
+.settings .row{ display:flex; gap:8px; margin-top:14px; }
+.settings .row button{
+  flex:1; border:1px solid var(--line); background:var(--paper); color:var(--ink-2);
+  font-family:var(--font); font-size:12px; padding:7px 0; border-radius:8px; cursor:pointer;
+}
+.settings .row button:hover{ color:var(--ink); border-color:var(--ink-3); }
+.settings .hint{ font-size:11px; color:var(--ink-3); margin-top:10px; line-height:1.7; }
+
+/* 字体大小调节 */
+.font-ctl{
+  display:flex; align-items:center; gap:2px;
+  background:var(--bg); border:1px solid var(--line);
+  border-radius:999px; padding:2px;
+}
+.font-ctl button{
+  border:0; background:transparent; color:var(--ink-2); cursor:pointer;
+  width:24px; height:24px; border-radius:50%;
+  display:grid; place-items:center; font-size:13px;
+  transition: background .15s ease;
+}
+.font-ctl button:hover{ background:var(--paper); color:var(--accent); }
+.font-ctl button:active{ transform: scale(.92); }
+.font-ctl #fontVal{
+  font-size:11px; color:var(--ink-3); min-width:30px; text-align:center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px){
+  .editor{ padding: 36px 18px 30vh 18px; }
+  .ai-status span#aiStatusText{ display:none; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="note-title"><span id="noteName">读书会筹备 · 草稿</span><span class="autosave" id="autosave"></span></div>
+  <div class="font-ctl" id="fontCtl" title="工作区字体大小">
+    <button id="fontMinus" title="缩小"><i class="ph ph-minus"></i></button>
+    <span id="fontVal">15.5</span>
+    <button id="fontPlus" title="放大"><i class="ph ph-plus"></i></button>
+    <button id="fontReset" title="恢复默认"><i class="ph ph-arrow-counter-clockwise"></i></button>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="mode-switch" id="modeSwitch" title="AI 陪伴的程度">
+    <button data-mode="quiet">安静</button>
+    <button data-mode="companion" class="on">陪伴</button>
+    <button data-mode="active">活跃</button>
+  </div>
+  <button class="icon-btn" id="saveMdBtn" title="笔记存为 .md 文件"><i class="ph ph-download-simple"></i></button>
+  <button class="icon-btn" id="loadMdBtn" title="从 .md 文件读入笔记"><i class="ph ph-upload-simple"></i></button>
+  <button class="icon-btn" id="settingsBtn" title="设置"><i class="ph ph-gear-six"></i></button>
+</header>
+
+<div class="page">
+  <div class="editor" id="editor" contenteditable="true" spellcheck="false"></div>
+</div>
+
+<!-- 悬浮气泡：收起时是圆球，展开是面板，可拖到任何位置 -->
+<div class="orb" id="orb" title="并肩">
+  <svg class="mascot" data-state="listen" viewBox="0 0 48 48" aria-hidden="true">
+    <ellipse class="m-body" cx="24" cy="26" rx="17" ry="16"/>
+    <g class="m-eyes">
+      <circle class="m-eye" cx="18" cy="21" r="2.2"/>
+      <circle class="m-eye" cx="30" cy="21" r="2.2"/>
+    </g>
+    <path class="m-mouth" d="M19 28 Q24 32 29 28"/>
+  </svg>
+  <span class="new-dot"></span>
+  <span class="orb-tip">并肩有话说</span>
+</div>
+
+<div class="bubble" id="bubble">
+  <div class="b-head" id="dragHandle">
+    <i class="ph-fill ph-chats" style="color:var(--accent); font-size:15px;"></i>
+    <span class="b-avatar" title="并肩">
+      <svg class="mascot" data-state="listen" viewBox="0 0 48 48" aria-hidden="true">
+        <ellipse class="m-body" cx="24" cy="26" rx="17" ry="16"/>
+        <g class="m-eyes">
+          <circle class="m-eye" cx="18" cy="21" r="2.2"/>
+          <circle class="m-eye" cx="30" cy="21" r="2.2"/>
+        </g>
+        <path class="m-mouth" d="M19 28 Q24 32 29 28"/>
+      </svg>
+    </span>
+    <span class="b-name">并肩</span>
+    <span class="b-watch" id="bWatch">在看 · 读书会筹备</span>
+    <button class="b-min" id="refreshBtn" title="重新阅读笔记，开始新的对话"><i class="ph ph-arrows-clockwise"></i></button>
+    <button class="b-min" id="minBtn" title="收起"><i class="ph ph-caret-double-right"></i></button>
+  </div>
+  <div class="b-thread" id="bThread">
+    <div class="b-empty" id="bEmpty">
+      <b>我在看你的笔记，不打扰。</b><br>
+      你停顿、划选一句话，或者直接在这里说话，我都会回应。抓标题栏拖到顺眼的位置，右下角能拉大缩小，收起后我变成一个小圆球。
+    </div>
+  </div>
+  <div class="b-ref" id="bRef">
+    <i class="ph ph-quotes-fill" style="color:var(--accent); font-size:12px;"></i>
+    <span class="r-text" id="bRefText"></span>
+    <button class="r-x" id="bRefX" title="移除引用"><i class="ph ph-x"></i></button>
+  </div>
+  <div class="b-inputrow">
+    <textarea id="bInput" rows="1" placeholder="说一句，或者继续写你的"></textarea>
+    <button class="b-send" id="bSend" title="发送"><i class="ph ph-paper-plane-tilt"></i></button>
+  </div>
+  <div class="resize-h" id="resizeH" title="拖拽右下角调整大小">
+    <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M9.5 1.5 L1.5 9.5 M9.5 6 L6 9.5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>
+  </div>
+</div>
+
+<button class="sel-btn" id="selBtn"><i class="ph ph-chats-circle"></i>聊聊这句</button>
+<div class="toast" id="toast"></div>
+
+<div class="settings" id="settings">
+  <h3>接入真实模型（可选）</h3>
+  <label>接口地址（OpenAI 兼容）</label>
+  <input id="cfgBase" placeholder="https://api.minimax.cn/v1">
+  <label>API Key</label>
+  <input id="cfgKey" type="password" placeholder="eyJ...或 sk-...">
+  <label>模型</label>
+  <input id="cfgModel" placeholder="MiniMax-M3">
+  <div class="hint">不填则使用内置模拟 AI。Key 只存在本机浏览器里。</div>
+  <div class="row">
+    <button id="cfgSave">保存</button>
+    <button id="cfgReset">恢复示例笔记</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   并肩 · 悬浮陪伴气泡
+   工作区保持纯净：AI 不往正文里插任何东西。
+   气泡是独立浮层：可拖动、可收起成圆球、可长对话。
+   气泡与正文的连接靠「引用条」：点引用，正文对应段落闪烁定位。
+   ============================================================ */
+
+const $ = s => document.querySelector(s);
+const editor = $("#editor");
+const orb = $("#orb");
+const bubble = $("#bubble");
+const bThread = $("#bThread");
+const bInput = $("#bInput");
+const bSend = $("#bSend");
+const bWatch = $("#bWatch");
+const selBtn = $("#selBtn");
+const toast = $("#toast");
+
+const state = {
+  mode: "companion",
+  lastAI: 0,
+  collapsed: false,
+  generating: false,
+  selection: null,      // 划选带来的引用
+  savedSel: null,       // 工作区选区/光标快照（焦点离开后依然有效）
+  anchors: [null, null],// 剧情锚点：Ctrl+点击下锚，两锚之间可让 AI 补内容
+};
+
+const PAUSE_MS = 2200;
+const COOLDOWN = { quiet: Infinity, companion: 24000, active: 11000 };
+const NOTE_NAME_DEFAULT = "读书会筹备 · 草稿";
+let NOTE_NAME = NOTE_NAME_DEFAULT;
+/* 标题跟随工作区：取笔记第一个 .h 段落（或第一段前 18 字）作为笔记名 */
+function deriveNoteName(){
+  const h = editor.querySelector(".h");
+  const first = (h && h.textContent.trim()) ||
+                (noteParas()[0] && firstChars(noteParas()[0].textContent.trim(), 18)) || "";
+  NOTE_NAME = first || NOTE_NAME_DEFAULT;
+  const elName = $("#noteName");
+  if(elName) elName.textContent = NOTE_NAME;
+  const fileEl = $("#bWatch");
+  return NOTE_NAME;
+}
+
+/* ---------- 持久化 ---------- */
+const SEED = `
+<p class="h">《卡片笔记写作法》读书会筹备</p>
+<p>上周说好的事，今天先把想法倒出来，不求顺序。</p>
+<p>这本书最打动我的一点：知识不该被存进抽屉，而应该被放在能被再次找到的地方。卢曼的卡片盒之所以有效，是因为每张卡片都被迫和其他卡片发生关系，孤立的知识等于没有知识。</p>
+<p>那么我们的读书会要不要也用卡片盒的方法来准备？每个人先写三张卡片，会上再连线？</p>
+<p>待办：分工和时间还没定，周四前要发出通知。</p>
+<p>另外我在想，是不是可以邀请隔壁组的人，他们对「个人知识管理」这个话题一直有兴趣。</p>
+`.trim();
+
+function saveAll(){
+  try{
+    localStorage.setItem("alongside.note", editor.innerHTML);
+    localStorage.setItem("alongside.mode", state.mode);
+    const t = new Date();
+    $("#autosave").textContent = "已保存 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0");
+  }catch(e){}
+}
+function loadNote(){
+  const saved = localStorage.getItem("alongside.note");
+  if(saved && saved.includes("<p")){ editor.innerHTML = saved; } else { editor.innerHTML = SEED; }
+  const m = localStorage.getItem("alongside.mode");
+  if(m && COOLDOWN.hasOwnProperty(m)){ state.mode = m; syncModeUI(); }
+}
+function saveBubblePos(){
+  try{
+    localStorage.setItem("alongside.bubblePos", JSON.stringify({
+      x: parseInt(bubble.style.left) || null,
+      y: parseInt(bubble.style.top) || null,
+      w: parseInt(bubble.style.width) || null,
+      h: parseInt(bubble.style.height) || null,
+      collapsed: state.collapsed,
+    }));
+  }catch(e){}
+}
+function loadBubblePos(){
+  try{ return JSON.parse(localStorage.getItem("alongside.bubblePos") || "{}"); }catch(e){ return {}; }
+}
+
+/* ---------- 工具 ---------- */
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if(cls) n.className = cls;
+  if(text != null) n.textContent = text;
+  return n;
+}
+function timeStr(){
+  const t = new Date();
+  return String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0");
+}
+function firstChars(s, n){ s = s.replace(/\s+/g," "); return s.length > n ? s.slice(0, n) + "…" : s; }
+function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+function noteParas(){
+  const paras = [...editor.children].filter(n =>
+    (n.tagName === "P" || n.tagName === "DIV") && n.textContent.trim());
+  // contenteditable 的经典陷阱：删空后直接输入，文字会裸露在编辑器根节点上
+  // （不在任何 <p> 里），这里把这些裸文本节点也当作段落收进来，
+  // 否则模型、字数统计、导出都会漏看正文
+  editor.childNodes.forEach(n => {
+    if(n.nodeType === 3 && n.textContent.trim()) paras.push(n);
+  });
+  return paras;
+}
+function currentPara(){
+  const sel = getSelection();
+  if(!sel.rangeCount) return null;
+  let n = sel.getRangeAt(0).startContainer;
+  if(n.nodeType === 3) n = n.parentNode;
+  while(n && n.parentNode !== editor) n = n.parentNode;
+  return (n && n !== editor) ? n : null;
+}
+function findParaByQuote(q){
+  for(const b of noteParas()){
+    if(b.textContent.includes(q)) return b;
+  }
+  return null;
+}
+function flashBlock(target){
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.classList.add("flash");
+  setTimeout(()=> target.classList.remove("flash"), 1900);
+}
+function showToast(msg){
+  toast.textContent = msg;
+  toast.classList.add("show");
+  setTimeout(()=> toast.classList.remove("show"), 2400);
+}
+
+/* ---------- 小家伙的状态（先接状态机，动画以后再换） ---------- */
+let mascotT = null;
+function setMascot(s){
+  document.querySelectorAll(".mascot").forEach(m => m.dataset.state = s);
+}
+function mascotTalk(){
+  setMascot("talk");
+  clearTimeout(mascotT);
+  mascotT = setTimeout(()=> setMascot(state.mode === "quiet" ? "sleep" : "listen"), 2800);
+}
+
+/* ---------- 「在看」状态：气泡知道自己看着什么 ---------- */
+function updateWatch(){
+  deriveNoteName();
+  const chars = editor.textContent.replace(/\s/g,"").length;
+  const paras = noteParas().length;
+  bWatch.textContent = "在看 · " + NOTE_NAME + " · " + chars + " 字 " + paras + " 段";
+}
+
+/* ---------- 拖动 ---------- */
+const handle = $("#dragHandle");
+let dragging = false, dx = 0, dy = 0;
+function clamp(x, y, w, h){
+  return {
+    x: Math.max(8, Math.min(x, innerWidth - w - 8)),
+    y: Math.max(8, Math.min(y, innerHeight - h - 8)),
+  };
+}
+handle.addEventListener("pointerdown", e=>{
+  if(e.target.closest("button")) return;
+  dragging = true;
+  handle.setPointerCapture(e.pointerId);
+  dx = e.clientX - bubble.offsetLeft;
+  dy = e.clientY - bubble.offsetTop;
+});
+handle.addEventListener("pointermove", e=>{
+  if(!dragging) return;
+  const p = clamp(e.clientX - dx, e.clientY - dy, bubble.offsetWidth, bubble.offsetHeight);
+  bubble.style.left = p.x + "px";
+  bubble.style.top = p.y + "px";
+  orb.style.left = (p.x + bubble.offsetWidth - 66) + "px";
+  orb.style.top = p.y + "px";
+});
+handle.addEventListener("pointerup", ()=>{
+  if(dragging){ dragging = false; saveBubblePos(); }
+});
+/* 圆球也能拖 */
+orb.addEventListener("pointerdown", e=>{
+  if(e.button !== 0) return;
+  const ox = e.clientX - orb.offsetLeft, oy = e.clientY - orb.offsetTop;
+  let moved = false;
+  const move = ev=>{
+    moved = true;
+    const p = clamp(ev.clientX - ox, ev.clientY - oy, orb.offsetWidth, orb.offsetHeight);
+    orb.style.left = p.x + "px"; orb.style.top = p.y + "px";
+  };
+  const up = ()=>{
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    if(moved) saveBubblePos();
+    else toggleBubble();      // 原地点击 = 展开
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+});
+orb.addEventListener("pointerdown", e=>{ if(e.button === 0) orb._downAt = [e.clientX, e.clientY]; }, true);
+
+/* ---------- 展开 / 收起 ---------- */
+function placeBubbleDefault(){
+  const pos = loadBubblePos();
+  const w = Math.max(340, Math.min(pos.w || 340, innerWidth - 16));
+  const h = Math.max(340, Math.min(pos.h || 420, innerHeight - 88));
+  bubble.style.width = w + "px";
+  bubble.style.height = h + "px";
+  bubble.style.setProperty("--bs", Math.min(w/340, 1.9).toFixed(3));
+  if(pos.h) bubble.style.maxHeight = "none";
+  const x = pos.x != null ? pos.x : innerWidth - w - 28;
+  const y = pos.y != null ? pos.y : 88;
+  const p = clamp(x, y, w, h);
+  bubble.style.left = p.x + "px";
+  bubble.style.top = p.y + "px";
+  orb.style.left = (p.x + w - 66) + "px";
+  orb.style.top = p.y + "px";
+}
+function toggleBubble(force){
+  const show = force != null ? force : state.collapsed;
+  state.collapsed = !show;
+  bubble.style.display = show ? "flex" : "none";
+  orb.style.display = show ? "none" : "grid";
+  orb.classList.remove("has-new");
+  if(show){ bInput.focus(); }
+  saveBubblePos();
+}
+$("#minBtn").addEventListener("click", ()=> toggleBubble(false));
+
+/* 刷新：清空对话流，让并肩重读当前笔记并就最新内容重新开口 */
+$("#refreshBtn").addEventListener("click", async ()=>{
+  if(state.generating) return;
+  bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>停顿、划选、下锚点，或直接在这里说话。</div>';
+  hideRef();
+  clearAnchors();
+  updateWatch();
+  if(state.mode === "quiet") return;   // 安静模式只清屏，不主动开口
+  if(useRealAPI()){
+    const m = addStreamingMsg();
+    try{
+      await callRealAPI(
+        "我重写了笔记，上面是最新全文。请先用两三句话告诉我你现在看到的核心内容和你注意到的一两个值得展开的点，不要复述全文。",
+        null,
+        t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
+      );
+      m.appendChild(el("div", "b-time", timeStr()));
+    }catch(err){
+      m.remove();
+      addAIMsg({ body: "重新阅读失败了：" + err.message + "\n笔记内容没问题，重试一次或检查设置。" });
+    }
+  } else {
+    await sleep(600);
+    addAIMsg({ body: localRereadReply() });
+  }
+});
+
+/* 模拟引擎的重新阅读：给出有内容的初步回应，并提示可接真模型 */
+function localRereadReply(){
+  const paras = noteParas().map(p => p.textContent.trim()).filter(Boolean);
+  const chars = editor.textContent.replace(/\s/g,"").length;
+  const notes = [];
+  const q = paras.find(p => /？\s*$/.test(p));
+  if(q) notes.push("留了一个开放问题（「" + firstChars(q, 18) + "」），这个问题值得先想清楚");
+  const todo = paras.filter(p => /待办|周[一二三四五日]|明天|还没|截止|deadline/i.test(p));
+  if(todo.length) notes.push("有 " + todo.length + " 句带时间压力的事（「" + firstChars(todo[0], 14) + "」…），可以先变成行动项");
+  const but = paras.find(p => /但是|其实|不过|然而/.test(p));
+  if(but) notes.push("有个转折的地方（「" + firstChars(but, 14) + "」），转折处往往是你还没说服自己的地方");
+  if(!notes.length){
+    const long = paras.find(p => p.length > 80);
+    if(long) notes.push("有一段写得很满（「" + firstChars(long, 14) + "」），里面可能挤着不止一个想法");
+  }
+  let body = "重新读了一遍，现在是 " + chars + " 字 " + paras.length + " 段。";
+  if(notes.length){
+    body += "我注意到：\n" + notes.map((n,i)=>(i+1) + ". " + n).join("\n");
+    body += "\n想从哪一点聊起？选中任何一句也行。";
+  } else {
+    body += "内容还很新，我还没有具体的观察。写多一点或选中一句，我们就它聊。";
+  }
+  body += "\n（提示：右上角设置里填入模型接口后，我的重读和所有回应都会换成真模型。）";
+  return body;
+}
+
+/* ---------- 调整大小（右下角手柄） ---------- */
+const resizeH = $("#resizeH");
+let resizing = false;
+resizeH.addEventListener("pointerdown", e=>{
+  resizing = true;
+  resizeH.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+resizeH.addEventListener("pointermove", e=>{
+  if(!resizing) return;
+  const w = Math.max(340, Math.min(e.clientX - bubble.offsetLeft + 12, innerWidth - bubble.offsetLeft - 8));
+  const h = Math.max(340, Math.min(e.clientY - bubble.offsetTop + 12, innerHeight - bubble.offsetTop - 8));
+  bubble.style.width = w + "px";
+  bubble.style.height = h + "px";
+  bubble.style.maxHeight = "none";
+  bubble.style.setProperty("--bs", Math.min(w/340, 1.9).toFixed(3));
+});
+resizeH.addEventListener("pointerup", ()=>{
+  if(resizing){ resizing = false; saveBubblePos(); }
+});
+/* ---------- 气泡消息 ---------- */
+function threadAdd(node){
+  $("#bEmpty")?.remove();
+  bThread.appendChild(node);
+  bThread.scrollTop = bThread.scrollHeight;
+}
+function addAIMsg({ quote, body, actions }){
+  const wrap = el("div");
+  if(quote){
+    const q = el("div", "b-quote", firstChars(quote, 46));
+    q.title = "点按定位到原文";
+    q.addEventListener("click", ()=>{
+      const t = findParaByQuote(quote.slice(0, 24));
+      if(t) flashBlock(t);
+    });
+    threadAdd(q);
+  }
+  const m = el("div", "b-msg", body);
+  if(actions && actions.length){
+    const acts = el("div", "m-acts");
+    actions.forEach(a=>{
+      const b = el("button", null, a.label);
+      b.addEventListener("click", ()=> a.onClick(b));
+      acts.appendChild(b);
+    });
+    m.appendChild(acts);
+  }
+  m.appendChild(el("div", "b-time", timeStr()));
+  threadAdd(m);
+}
+function addUserMsg(text, quote){
+  if(quote){
+    const qr = el("div", "b-msg user b-quote");
+    qr.style.maxWidth = "100%";
+    qr.style.alignSelf = "flex-end";
+    qr.style.background = "var(--bg)";
+    qr.style.border = "1px dashed var(--accent-line)";
+    qr.style.borderLeft = "2px solid var(--accent)";
+    qr.textContent = "「" + firstChars(quote, 50) + "」";
+    threadAdd(qr);
+  }
+  threadAdd(el("div", "b-msg user", text));
+}
+function showTyping(){
+  const t = el("div", "b-typing");
+  t.appendChild(el("i")); t.appendChild(el("i")); t.appendChild(el("i"));
+  threadAdd(t);
+  return t;
+}
+
+/* ---------- 织入正文：仅在用户点头时修改工作区 ---------- */
+function weaveIn(text, btn){
+  const p = el("p");
+  p.textContent = text;
+  const cur = currentPara();
+  if(cur && cur.parentNode === editor){ cur.after(p); }
+  else { editor.appendChild(p); }
+  const r = document.createRange();
+  r.selectNodeContents(p);
+  r.collapse(false);
+  const sel = getSelection();
+  sel.removeAllRanges(); sel.addRange(r);
+  editor.focus();
+  if(btn){ btn.textContent = "已织入"; btn.classList.add("done"); }
+  flashBlock(p);
+  saveAll();
+  showToast("已写进笔记，光标就位");
+}
+
+/* ---------- 并肩开口 ---------- */
+/* 气泡内流式消息：AI 的字一个一个冒出来 */
+function addStreamingMsg(){
+  const m = el("div", "b-msg", "");
+  threadAdd(m);
+  return m;
+}
+
+async function aiRespond(userText, quote){
+  state.generating = true;
+  setMascot("thinking");
+  // 编辑指令（表格/导图/待办）本地直接处理，不耗模型调用；
+  // 真实模型模式下也同样生效
+  const cmd = parseCommand(userText);
+  if(cmd){
+    addAIMsg({ quote, body: cmd.body });
+    if(cmd.insertHTML) insertArtifact(cmd.insertHTML);
+    state.generating = false; mascotTalk();
+    return;
+  }
+  // 锚点补剧情：接了真模型时，由模型实时写入正文（需求2）
+  if(/锚点/.test(userText) && useRealAPI()){
+    try{
+      const r = await bridgeWithModel(userText);
+      addAIMsg({ body: r.body, quote: r.quote });
+    }catch(err){
+      addAIMsg({ body: "模型失败了：" + err.message + "\n两个锚点还保留着，可以直接再试。" });
+    }
+    state.generating = false; mascotTalk();
+    return;
+  }
+  if(/锚点/.test(userText)){
+    const r = bridgeFromAnchors();
+    addAIMsg({ body: r.body, quote: r.quote });
+    state.generating = false; mascotTalk();
+    return;
+  }
+  const typing = showTyping();
+  let reply;
+  if(useRealAPI()){
+    // 流式：边收边渲染；检测到工作区修改 JSON 时显示修改中状态
+    typing.remove();
+    const m = addStreamingMsg();
+    reply = await callRealAPI(userText, quote, t => {
+      m.textContent = t.includes('"edits"') ? "正在修改你的工作区…" : t;
+      bThread.scrollTop = bThread.scrollHeight;
+    })
+      .catch(err => { m.remove(); return { error: String(err.message || err) }; });
+    if(!reply.error){
+      // 工作区修改协议：模型交回编辑指令数组
+      const mod = extractEditCommands(reply.body);
+      if(mod){
+        const okEdits = applyWorkspaceEdits(mod.edits, mod.reply);
+        m.remove();
+        if(okEdits){
+          addAIMsg({ body: mod.reply + "\n（工作区已更新，不满意点下面撤销。）", actions: [{ label: "撤销修改", onClick: () => undoWorkspaceChange() }] });
+          showToast("并肩已修改你的笔记");
+        }
+        reply.body = "";
+      } else if(reply.body){
+        m.appendChild(el("div", "b-time", timeStr()));
+      }
+    }
+  } else {
+    await sleep(900 + Math.random()*700);
+    reply = { body: cannedReply(userText, quote) };
+    typing.remove();
+  }
+  state.generating = false;
+  mascotTalk();
+  if(reply.error){
+    addAIMsg({ body: "调用模型失败了：" + reply.error + "\n检查一下右上角设置里的接口和 Key。" });
+    return;
+  }
+  if(reply.body) addAIMsg({ body: reply.body, actions });
+}
+
+/* 从模型回复中提取工作区修改 JSON（容忍 ``` 包裹和前后杂质） */
+function extractEditCommands(text){
+  if(!text || !text.includes('"edits"')) return null;
+  let t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const i = t.indexOf("{");
+  const j = t.lastIndexOf("}");
+  if(i === -1 || j <= i) return null;
+  try{
+    const obj = JSON.parse(t.slice(i, j + 1));
+    if(obj && Array.isArray(obj.edits) && obj.edits.length){
+      return {
+        reply: typeof obj.reply === "string" ? obj.reply : "已按你的意思修改笔记。",
+        edits: obj.edits,
+      };
+    }
+  }catch(e){}
+  return null;
+}
+
+/* 编辑指令引擎：在 Markdown 文本层精确应用。
+   每条指令的 find 必须在当前文本中唯一命中，否则整批拒绝并报告原因。 */
+function applyEdits(md, edits){
+  let text = md;
+  const applied = [];
+  for(let k = 0; k < edits.length; k++){
+    const e = edits[k];
+    const op = String(e.op || "");
+    const find = typeof e.find === "string" ? e.find : "";
+    const ins = typeof e.text === "string" ? e.text : "";
+    if(!find){ return { ok: false, error: "第 " + (k+1) + " 条指令缺少 find" }; }
+    const n = text.split(find).length - 1;
+    if(n === 0){
+      return { ok: false, error: "第 " + (k+1) + " 条指令的 find 在笔记中找不到：「" + firstChars(find, 20) + "」",
+               partial: text, applied };
+    }
+    if(n > 1){
+      return { ok: false, error: "第 " + (k+1) + " 条指令的 find 在笔记中命中了 " + n + " 处，需要更长的片段来唯一定位",
+               partial: text, applied };
+    }
+    if(op === "replace"){
+      text = text.replace(find, ins);
+    } else if(op === "insert_after"){
+      text = text.replace(find, find + "\n\n" + ins);
+    } else if(op === "insert_before"){
+      text = text.replace(find, ins + "\n\n" + find);
+    } else if(op === "delete"){
+      // 连带清理片段前后多余空行
+      text = text.replace(find, "").replace(/\n{3,}/g, "\n\n");
+    } else {
+      return { ok: false, error: "第 " + (k+1) + " 条指令的 op 未知：" + op, partial: text, applied };
+    }
+    applied.push(op);
+  }
+  return { ok: true, text, applied };
+}
+
+/* 应用模型的修改：快照→改→可撤销；失败则报告原因，不污染工作区 */
+let lastSnapshot = null;
+function applyWorkspaceEdits(edits, replyText){
+  const cur = noteToMarkdown();
+  const r = applyEdits(cur, edits);
+  if(!r.ok){
+    addAIMsg({ body: "修改没有执行：" + r.error + "\n工作区保持原样。可以直接告诉它怎么改，或重新下一遍指令。" });
+    return false;
+  }
+  lastSnapshot = editor.innerHTML;
+  editor.innerHTML = mdToNoteHTML(r.text);
+  saveAll(); updateWatch();
+  editor.classList.add("flash");
+  setTimeout(()=> editor.classList.remove("flash"), 1900);
+  return true;
+}
+function undoWorkspaceChange(){
+  if(!lastSnapshot){ showToast("没有可撤销的修改"); return; }
+  editor.innerHTML = lastSnapshot;
+  lastSnapshot = null;
+  saveAll(); updateWatch();
+  showToast("已撤销，工作区回到修改前");
+}
+
+/* 并肩主动开口（停顿评论等） */
+function say({ quote, body, insert }){
+  const actions = [];
+  if(insert) actions.push({ label: "织入正文", onClick: b => weaveIn(insert, b) });
+  addAIMsg({ quote, body, actions });
+  if(state.collapsed) orb.classList.add("has-new");
+  mascotTalk();
+}
+
+/* ---------- 气泡输入 ---------- */
+bInput.addEventListener("input", ()=>{
+  bInput.style.height = "auto";
+  bInput.style.height = Math.min(bInput.scrollHeight, 100) + "px";
+});
+bInput.addEventListener("keydown", e=>{
+  if(e.key === "Enter" && !e.shiftKey){
+    e.preventDefault();
+    send();
+  }
+  e.stopPropagation();
+});
+bSend.addEventListener("click", send);
+async function send(){
+  const text = bInput.value.trim();
+  if(!text || state.generating) return;
+  bInput.value = ""; bInput.style.height = "auto";
+  const q = state.selection;
+  state.selection = null;
+  $("#bRef").classList.remove("show");
+  // 对话流里你的消息带上引用条，上下文一目了然
+  addUserMsg(text, q);
+  await aiRespond(text, q);
+}
+
+/* ---------- 停顿观察（AI 主动说话的唯一时机之一） ---------- */
+let pauseTimer = null;
+editor.addEventListener("input", ()=>{
+  clearTimeout(pauseTimer);
+  pauseTimer = setTimeout(onPause, PAUSE_MS);
+  updateWatch();
+  saveAll();
+});
+function onPause(){
+  maybeComment();
+}
+
+/* ---------- 主动评论引擎（模拟 AI） ---------- */
+const RULES = [
+  {
+    weight: 3,
+    when: c => /？\s*$/.test(c.para),
+    make: c => ({
+      quote: c.para,
+      body: "这一段以问题收尾。我把它拆成三个可以分开回答的小问题：\n1. 要不要引入卡片盒的方法本身；\n2. 每人三张卡片的量是否合适；\n3. 连线环节放在会上还是会后。\n先回答哪个都行，也可以只想着不改。",
+    }),
+  },
+  {
+    weight: 3,
+    when: c => /待办|周[一二三四五日]|明天|deadline|截止/.test(c.para),
+    make: () => ({
+      quote: null,
+      body: "看到你写了待办：分工未定、周四前要发通知。我整理成了一行行动项，你点头我就写进笔记。",
+      insert: "行动项（周四前）：定下分工，发出读书会通知。",
+    }),
+  },
+  {
+    weight: 2,
+    when: c => /《.+?》/.test(c.para) && !c.seenBook,
+    make: c => ({
+      quote: c.para,
+      body: "你在读《" + (c.para.match(/《(.+?)》/)?.[1] || "…") + "》。它的观点让你想到了自己要办的事，这种「读到什么就接到自己身上」的笔记最值钱。要不要给这段起个小标题，方便以后翻回来？",
+    }),
+  },
+  {
+    weight: 2,
+    when: c => c.para.length > 130,
+    make: () => ({
+      quote: null,
+      body: "刚那段快 150 字了，里头其实挤着两个想法。要拆成两段的话说一声，我来动手。",
+    }),
+  },
+  {
+    weight: 3,
+    when: c => c.repeatedWord,
+    make: c => ({
+      quote: null,
+      body: "「" + c.repeatedWord + "」已经是这篇笔记里第三次出现了。反复回到的地方往往就是真正想写的东西。要不要把它升成主线？",
+    }),
+  },
+  {
+    weight: 2,
+    when: c => state.mode === "active" && /但是|其实|不过|然而/.test(c.para),
+    make: () => ({
+      quote: null,
+      body: "刚那段里有个「但是」。转折的地方通常是你心里还没说服自己的地方。记一条反方观点？读书会上这种问题最有讨论价值。",
+    }),
+  },
+];
+
+function buildContext(){
+  const paras = noteParas().map(p => p.textContent.trim());
+  const cur = currentPara();
+  const para = (cur ? cur.textContent : paras[paras.length-1] || "").trim();
+  const all = paras.join("\n");
+  let repeatedWord = null;
+  const freq = {};
+  const words = all.match(/[\u4e00-\u9fa5]{2,4}/g) || [];
+  const stop = new Set(["读书会","卡片盒","卡片笔记","这个","那个","我们","他们","因为","所以","但是","其实","不过","还有","就是","可以","应该","需要","一个","自己","没有","什么","怎么"]);
+  words.forEach(w=>{ if(!stop.has(w)) freq[w] = (freq[w]||0)+1; });
+  for(const w in freq){ if(freq[w] >= 3){ repeatedWord = w; break; } }
+  return { paras, para, repeatedWord, seenBook: /《.+?》/.test(paras.slice(0,-1).join("")) };
+}
+
+function maybeComment(){
+  if(state.mode === "quiet" || state.generating) return;
+  if(Date.now() - state.lastAI < COOLDOWN[state.mode]) return;
+  const c = buildContext();
+  if(!c.para || c.para.length < 12) return;
+  const pool = [];
+  RULES.forEach(r=>{
+    if(!r.when(c)) return;
+    for(let i=0;i<r.weight;i++) pool.push(r);
+  });
+  if(!pool.length) return;
+  const rule = pool[Math.floor(Math.random()*pool.length)];
+  const payload = rule.make(c);
+  say(payload);
+  state.lastAI = Date.now();
+}
+
+/* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
+let selRange = null;
+document.addEventListener("selectionchange", ()=>{
+  clearTimeout(document._selT);
+  document._selT = setTimeout(()=>{
+    const sel = getSelection();
+    if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
+    const range = sel.getRangeAt(0);
+    if(!editor.contains(range.commonAncestorContainer)){
+      // 焦点去了气泡等地：什么都不做，保住已快照的选区和光标
+      selBtn.style.display = "none";
+      return;
+    }
+    const text = sel.toString().trim();
+    // 关键：选区/光标在工作区内就立即快照，
+    // 之后焦点移进气泡输入框，快照的 Range 依然指向原位置
+    state.savedSel = { range: range.cloneRange(), text };
+    bInput.placeholder = text.length >= 2
+      ? "就着选中的 " + text.length + " 字说：比如「做成表格」「列成大纲」"
+      : "说一句，或让我在光标处插入：表格、大纲、待办";
+    if(sel.isCollapsed || text.length < 2 || text.length > 400){
+      selBtn.style.display = "none";
+      return;
+    }
+    selRange = text;
+    const rect = range.getBoundingClientRect();
+    selBtn.style.display = "flex";
+    selBtn.style.left = Math.min(rect.left + rect.width/2 - 52, innerWidth - 130) + "px";
+    selBtn.style.top = (rect.top - 42 < 8 ? rect.bottom + 10 : rect.top - 42) + "px";
+  }, 120);
+});
+document.addEventListener("scroll", ()=>{ selBtn.style.display = "none"; }, true);
+
+selBtn.addEventListener("click", ()=>{
+  if(!selRange) return;
+  state.selection = selRange;
+  selBtn.style.display = "none";
+  toggleBubble(true);
+  // 引用先挂在输入框上方，等用户补一句话一起发
+  showRef(selRange);
+});
+
+/* 引用条：待发送的选区 */
+function showRef(text){
+  if(!text) return;
+  $("#bRefText").textContent = "「" + firstChars(text, 40) + "」";
+  $("#bRef").classList.add("show");
+  bInput.placeholder = "就着这句说点什么，回车一起发送";
+}
+function hideRef(){
+  $("#bRef").classList.remove("show");
+  state.selection = null;
+  bInput.placeholder = "说一句，或让我在光标处插入：表格、大纲、待办";
+}
+$("#bRefX").addEventListener("click", hideRef);
+
+/* ---------- 剧情锚点：Ctrl+点击 下锚 / 取消 ---------- */
+function setAnchor(i, p){
+  state.anchors[i] = p;
+  const b = el("span", "anchor-badge", "锚点" + (i+1));
+  b.setAttribute("contenteditable", "false");
+  p.appendChild(b);
+}
+function clearAnchor(i){
+  const p = state.anchors[i];
+  state.anchors[i] = null;
+  if(p) p.querySelectorAll(".anchor-badge").forEach(b=>b.remove());
+}
+function clearAnchors(){ clearAnchor(0); clearAnchor(1); }
+
+editor.addEventListener("click", e=>{
+  if(!(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  // 用鼠标坐标反查点击位置所在段落；Ctrl+点击不移动光标，
+  // 所以不能用 currentPara()，否则取消/下锚会落在光标处而不是鼠标处
+  let p = null;
+  if(document.caretRangeFromPoint){
+    const r = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if(r){
+      let n = r.startContainer;
+      if(n.nodeType === 3) n = n.parentNode;
+      while(n && n.parentNode !== editor) n = n.parentNode;
+      p = (n && n !== editor && !n.classList?.contains("art")) ? n : null;
+    }
+  }
+  if(!p) return;
+  const at = state.anchors.indexOf(p);
+  if(at !== -1){
+    clearAnchor(at);
+    showToast("锚点" + (at+1) + " 取消了");
+    return;
+  }
+  if(!state.anchors[0]){
+    setAnchor(0, p);
+    showToast("锚点1 下好了，再在结尾处 Ctrl+点击下锚点2");
+  } else if(!state.anchors[1]){
+    setAnchor(1, p);
+    showToast("锚点2 下好了，对我说「补上两个锚点之间的剧情」");
+  } else {
+    clearAnchor(0);
+    setAnchor(0, p);
+    showToast("锚点已重置：这里现在是锚点1");
+  }
+});
+
+/* 模型版锚点补剧情：流式输出直接长在正文里（需求2） */
+async function bridgeWithModel(userText){
+  const a1 = state.anchors[0], a2 = state.anchors[1];
+  if(!a1 || !a2 || !a1.isConnected || !a2.isConnected){
+    return { body: "两个锚点还没下齐。Ctrl+点击想开始的段落，再 Ctrl+点击想结束的段落。" };
+  }
+  const front = a1.textContent.replace(/锚点1?/g,"").trim().slice(-200);
+  const back = a2.textContent.replace(/锚点2?/g,"").trim().slice(0,200);
+  const quote = "锚点1「" + firstChars(front, 14) + "」 → 锚点2「" + firstChars(back, 14) + "」";
+  // 在锚点1后建一个流式生长的容器
+  const box = el("div", "art story flash");
+  box.setAttribute("contenteditable", "false");
+  box.appendChild(el("div", "art-tag", "剧情衔接 · 并肩实时生成中"));
+  const body = el("div");
+  body.setAttribute("contenteditable", "true");
+  box.appendChild(body);
+  a1.after(box);
+  box.scrollIntoView({ block: "center", behavior: "smooth" });
+  let full = "";
+  await callRealAPI(
+    userText,
+    "请在锚点1和锚点2之间补写衔接内容。锚点1末尾：「" + front + "」。锚点2开头：「" + back + "」。\n要求：写 2～4 个自然段，每段一行；直接接住锚点1的情绪和事件，结尾自然递到锚点2的开头；不要重复锚点里的原句；输出纯正文，不要标题和解释。",
+    t => {
+      full = t;
+      // 把已到的文本按行渲染成段落
+      body.innerHTML = t.split(/\n+/).filter(Boolean).map(l => "<p>" + esc(l) + "</p>").join("");
+      box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  );
+  box.querySelector(".art-tag").textContent = "剧情衔接 · 并肩生成，可改";
+  box.classList.remove("flash");
+  a1.classList.add("flash"); a2.classList.add("flash");
+  setTimeout(()=>{ a1.classList.remove("flash"); a2.classList.remove("flash"); }, 1900);
+  clearAnchors();
+  saveAll(); updateWatch();
+  return {
+    body: "写好了，插在锚点1后面，边写你边看到了。直接改任何一句；不合意就删掉重说，锚点还能再下。",
+    quote,
+  };
+}
+
+function bridgeFromAnchors(){
+  const a1 = state.anchors[0], a2 = state.anchors[1];
+  if(!a1 || !a2 || !a1.isConnected || !a2.isConnected){
+    return { body: "两个锚点还没下齐。在笔记里 Ctrl+点击想开始的段落，再 Ctrl+点击想结束的段落，然后跟我说「补上锚点1和锚点2之间的剧情」。再点一次同一段落可以取消锚点。" };
+  }
+  const front = a1.textContent.replace(/锚点1?/g,"").trim().slice(-160) || "（前文）";
+  const back = a2.textContent.replace(/锚点2?/g,"").trim().slice(0,160) || "（后文）";
+  const quote = "锚点1「" + firstChars(front, 14) + "」 → 锚点2「" + firstChars(back, 14) + "」";
+  const paras = [
+    "夜色沉下来的时候，〔人物A〕还站在原地没动。刚才那句“" + firstChars(front, 12) + "”还悬在空气里，谁都没有接。",
+    "沉默拖得足够长，长到能听见远处的动静。〔补一笔环境：风、灯、远处的声音〕然后，门开了。",
+    "进来的不是〔人物A〕等的人，是〔人物B〕，带着一个必须现在就说清的消息。所有线索从这一刻起拧向了同一个方向：" + firstChars(back, 14),
+  ];
+  const html = artWrap("story", "剧情衔接草稿", '<div contenteditable="true">' + paras.map(t=>"<p>" + esc(t) + "</p>").join("") + "</div>");
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  a1.after(tpl.content);
+  clearAnchors();
+  a1.classList.add("flash"); a2.classList.add("flash");
+  setTimeout(()=>{ a1.classList.remove("flash"); a2.classList.remove("flash"); }, 1900);
+  saveAll(); updateWatch(); mascotTalk();
+  return {
+    body: "桥搭好了，三段衔接草稿插在锚点1后面：第一段接住锚点1的情绪，第二段是个环境转场，第三段把话头递到锚点2。〔〕里是留给你填的人名和细节。两个锚点已清掉。",
+    quote,
+  };
+}
+
+/* ---------- 模式 ---------- */
+function syncModeUI(){
+  document.querySelectorAll("#modeSwitch button").forEach(b=>
+    b.classList.toggle("on", b.dataset.mode === state.mode));
+}
+$("#modeSwitch").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  state.mode = b.dataset.mode;
+  syncModeUI();
+  setMascot(state.mode === "quiet" ? "sleep" : "listen");
+  saveAll();
+  showToast(state.mode==="quiet" ? "我安静了，划选或直接找我说话" :
+            state.mode==="active" ? "我会更主动一点" : "好，回到陪伴模式");
+});
+
+/* ---------- 指令层：多指令 × 目标坐标 ----------
+   一句话可以包含多个「内容 × 位置」，如：
+   「在锚点1插入思维导图，在锚点2生成一张图片，锚点之间做个表格 */
+function extractTopic(text, kindWords){
+  const cleaned = text
+    .replace(/生成一张?|画一[张张]?|插入|做个?|来一张?|一张?/g,"")
+    .replace(kindWords,"")
+    .replace(/[在把给]|的?图|笔记/g,"")
+    .replace(/[，,。；;、]/g,"")
+    .trim();
+  return cleaned || null;
+}
+function parseCommands(text){
+  const segs = text.split(/[，,。；;]|然后|以及|再/).map(s=>s.trim()).filter(Boolean);
+  const jobs = [];
+  let lastPos = "cursor";
+  for(const seg of segs){
+    const s = seg.toLowerCase();
+    let pos;
+    if(/锚点1/.test(s)) pos = "a1";
+    else if(/锚点2/.test(s)) pos = "a2";
+    else if(/锚点之?间|两锚|中间/.test(s)) pos = "between";
+    else pos = lastPos;   // 续句沿用上文位置
+    lastPos = pos;
+    const snap = state.savedSel;
+    const src = snap ? snap.text.trim() : "";
+    if(/表格|table/.test(s)){
+      jobs.push({ pos, html: src ? tableHTML(src) : emptyTableHTML(extractTopic(seg, /表格|table/g)), note: src ? null : "表头是我猜的，直接改；或选中文字后重说，我按你的内容填。" });
+    } else if(/导图|脑图|mindmap|大纲|outline/.test(s)){
+      jobs.push({ pos, html: src ? mindmapHTML(src) : mindmapFromNoteHTML(), note: src ? null : "大纲取自笔记里你最近写的几段，直接改。" });
+    } else if(/待办|清单|行动项|todo/.test(s)){
+      jobs.push({ pos, html: src ? todoHTML(src) : todoFromNoteHTML(), note: src ? null : "清单提炼自笔记里的时间线和待办句。" });
+    } else if(/图片|图画|插图|image|photo/.test(s)){
+    } else if(/图片|图画|插图|image|photo/.test(s)){
+      jobs.push({ pos, img: true, topic: extractTopic(seg, /生成一张?|画一[张张]?|插入一张?|图片|图画|插图|图/g) || "" });
+    }
+  }
+  return jobs;
+}
+
+/* 无选区时的兜底：从笔记内容推导 */
+function noteLines(){
+  return noteParas().map(p=>p.textContent.trim()).filter(s=>s.length > 4 && !s.includes("读书会筹备"));
+}
+function emptyTableHTML(topic){
+  const name = topic ? esc(topic) : "条目";
+  return artWrap("tbl", "表格", '<table contenteditable="true"><tr><th>' + name + "</th><th>数量</th><th>备注</th></tr><tr><td></td><td></td></tr><tr><td></td><td></td><td></td></tr></table>");
+}
+function mindmapFromNoteHTML(){
+  const tops = noteLines().slice(0, 5);
+  return artWrap("mm", "导图", "<ul>" + tops.map(t=>"<li>" + esc(firstChars(t, 18)) + "</li>").join("") + "</ul>");
+}
+function todoFromNoteHTML(){
+  const items = noteLines().filter(s=>/待办|要|需要|周[一二三四五日]|明天|还没|发通知|定/.test(s)).slice(0, 5);
+  const list = items.length ? items : noteLines().slice(0, 4);
+  return artWrap("todo", "行动清单", list.map(i=>"<p>☐ " + esc(firstChars(i, 26)) + "</p>").join(""));
+}
+function imagePlaceholderHTML(topic){
+  const cap = topic ? "主题：「" + esc(topic) + "」" : "主题待填：点进去写描述";
+  return artWrap("img", "图片占位 · 桥接未连接",
+    '<div class="ph-box"><div><i class="ph ph-image"></i><br>' + cap + "<br>启动 alongside-bridge.js 后可实时生成真图</div></div>");
+}
+
+/* 图片生成：走本机 alongside-bridge.js（mmx CLI 桥接） */
+const BRIDGE_URL = "http://localhost:8787";
+function bridgeAvailable(){
+  return location.protocol.startsWith("http") &&
+         (location.hostname === "localhost" || location.hostname === "127.0.0.1");
+}
+async function generateImageAtBridge(prompt){
+  const res = await fetch(BRIDGE_URL + "/api/image", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt }),
+  });
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok || !data.dataUrl) throw new Error(data.error || ("HTTP " + res.status));
+  return data.dataUrl;
+}
+
+/* 指令中的图片任务：目标位置先放"生成中"容器，拿图后原位替换真图 */
+async function handleImageJobs(imgJobs){
+  const results = [];
+  for(const j of imgJobs){
+    let anchor = null;
+    if(j.pos === "between"){
+      const a1 = state.anchors[0], a2 = state.anchors[1];
+      if(a1 && a2 && a1.isConnected && a2.isConnected) anchor = a1;
+    } else if(j.pos === "a1" || j.pos === "a2"){
+      const p = state.anchors[+j.pos[1] - 1];
+      if(p && p.isConnected) anchor = p;
+    }
+    const topic = j.topic || "未指定主题";
+    const tpl = document.createElement("template");
+    tpl.innerHTML = artWrap("img", "图片 · 实时生成中",
+      '<div class="ph-box"><div><i class="ph ph-image"></i><br>主题：「' + esc(topic) + "」<br>正在调用本机 mmx 生成…</div></div>");
+    const ph = tpl.content.firstChild;
+    if(anchor) anchor.after(ph);
+    else editor.appendChild(ph);
+    ph.scrollIntoView({ block: "center", behavior: "smooth" });
+    try{
+      const dataUrl = await generateImageAtBridge(topic);
+      ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
+        '<img src="' + dataUrl + '" alt="' + esc(topic) + '" style="max-width:100%;border-radius:8px;display:block">');
+      results.push("「" + firstChars(topic, 12) + "」的图已插入" + (anchor ? "到锚点位置" : "到文末"));
+    }catch(err){
+      const box = ph.querySelector(".ph-box");
+      box.innerHTML = '<div><i class="ph ph-warning"></i><br>生成失败：' + esc(String(err.message||err).slice(0,120)) + '<br>确认 alongside-bridge.js 在运行后，点这里重试</div>';
+      box.style.cursor = "pointer";
+      box.addEventListener("click", ()=> retryImage(ph, topic));
+      results.push("「" + firstChars(topic, 12) + "」生成失败，占位框可点重试");
+    }
+  }
+  return results;
+}
+async function retryImage(ph, prompt){
+  ph.querySelector(".ph-box").innerHTML = '<div><i class="ph ph-image"></i><br>重试中…</div>';
+  try{
+    const dataUrl = await generateImageAtBridge(prompt);
+    ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
+      '<img src="' + dataUrl + '" alt="' + esc(prompt) + '" style="max-width:100%;border-radius:8px;display:block">');
+    saveAll(); updateWatch();
+    showToast("图片已生成");
+  }catch(err){
+    ph.querySelector(".ph-box").innerHTML = '<div><i class="ph ph-warning"></i><br>仍然失败：' + esc(String(err.message||err).slice(0,120)) + '</div>';
+  }
+}
+
+/* 把解析出的任务落到具体坐标 */
+function insertAfterPara(para, html){
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  para.after(tpl.content);
+  const box = para.nextElementSibling;
+  if(box && box.classList && box.classList.contains("art")){
+    box.classList.add("flash");
+    setTimeout(()=> box.classList.remove("flash"), 1900);
+  }
+}
+function runJobs(jobs){
+  const done = [], missed = [];
+  for(const j of jobs){
+    let ok = true, msg = "";
+    if(j.pos === "between"){
+      const a1 = state.anchors[0], a2 = state.anchors[1];
+      if(a1 && a2 && a1.isConnected && a2.isConnected){
+        insertAfterPara(a1, j.html);
+      } else { ok = false; msg = "「锚点之间」需要两个锚点都下好"; }
+    } else if(j.pos === "a1" || j.pos === "a2"){
+      const p = state.anchors[+j.pos[1] - 1];
+      if(p && p.isConnected){
+        insertAfterPara(p, j.html);
+      } else { ok = false; msg = "锚点" + j.pos[1] + " 不在了，重新 Ctrl+点击下锚"; }
+    } else {
+      insertArtifact(j.html);
+    }
+    if(ok){ done.push(j); if(j.note) missed.push(j.note); }
+    else missed.push(msg);
+  }
+  return { done, missed };
+}
+function parseCommand(text){
+  const jobs = parseCommands(text);
+  if(!jobs.length) return null;
+  // 图片任务：异步实时生成（走本机桥接），不占同步插入路径
+  const imgJobs = jobs.filter(j => j.img);
+  const other = jobs.filter(j => !j.img);
+  const r = runJobs(other);
+  if(r.done.length){
+    saveAll(); updateWatch();
+  }
+  let body = "";
+  if(r.done.length) body += "都插好了（" + r.done.length + " 处），内容直接点进去改。";
+  r.missed.forEach(m => body += "\n另外：" + m);
+  if(imgJobs.length){
+    if(bridgeAvailable()){
+      handleImageJobs(imgJobs).then(msgs => {
+        if(msgs.length) addAIMsg({ body: msgs.join("\n") });
+        saveAll(); updateWatch();
+      });
+      body += (body ? "\n" : "") + "图片任务已开始，正在调用本机 mmx 生成，完成后原位替换…";
+    } else {
+      imgJobs.forEach(j => {
+        const html = imagePlaceholderHTML(j.topic);
+        if(j.pos === "a1" && state.anchors[0]) insertAfterPara(state.anchors[0], html);
+        else if(j.pos === "a2" && state.anchors[1]) insertAfterPara(state.anchors[1], html);
+        else insertArtifact(html);
+      });
+      body += (body ? "\n" : "") + "图片先放了占位框：本机桥接服务（alongside-bridge.js）没在运行，无法调用 mmx。";
+    }
+  }
+  if(!body) body = "这句我没听出要做什么。可以试试：表格、导图、大纲、待办、图片。";
+  return { body };
+}
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function artWrap(cls, tag, inner){
+  return '<div class="art ' + cls + '" contenteditable="false"><div class="art-tag">' + tag + ' · 并肩生成，可改</div>' + inner + "</div>";
+}
+function tableHTML(src){
+  const rows = src.split(/\n+|。|；|;/).map(s=>s.trim()).filter(Boolean);
+  const cellsOf = r => r.split(/[，,、]/).map(c=>c.trim()).filter(Boolean);
+  const parsed = rows.map(cellsOf);
+  let html;
+  if(parsed.length > 1 && parsed[0].length > 1 && parsed.every(c=>c.length === parsed[0].length)){
+    html = "<tr><th>" + parsed[0].map(esc).join("</th><th>") + "</th></tr>" +
+      parsed.slice(1).map(r=>"<tr><td>" + r.map(esc).join("</td><td>") + "</td></tr>").join("");
+  } else {
+    html = "<tr><th>条目</th><th>内容</th></tr>" +
+      rows.map((r,i)=>"<tr><td>" + (i+1) + "</td><td>" + esc(r) + "</td></tr>").join("");
+  }
+  return artWrap("tbl", "表格", '<table contenteditable="true">' + html + "</table>");
+}
+function mindmapHTML(src){
+  const tops = src.split(/\n+|。|；|;/).map(s=>s.trim()).filter(Boolean);
+  const li = t => {
+    const subs = t.split(/[，,、]/).map(s=>s.trim()).filter(Boolean);
+    if(subs.length > 1){
+      return "<li>" + esc(subs[0]) + "<ul>" + subs.slice(1).map(s=>"<li>"+esc(s)+"</li>").join("") + "</ul></li>";
+    }
+    return "<li>" + esc(t) + "</li>";
+  };
+  return artWrap("mm", "导图", "<ul>" + tops.map(li).join("") + "</ul>");
+}
+function todoHTML(src){
+  const items = src.split(/\n+|。|；|;/).map(s=>s.replace(/^[☐☑\-\s]+/,"").trim()).filter(Boolean);
+  return artWrap("todo", "行动清单", items.map(i=>"<p>☐ " + esc(i) + "</p>").join(""));
+}
+
+/* 在快照的光标位置插入结构化内容 */
+function insertArtifact(html){
+  const s = state.savedSel;
+  if(s){
+    try{
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(s.range);
+    }catch(e){}
+  }
+  editor.focus();
+  const anchor = currentPara() || noteParas().slice(-1)[0];
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const frag = tpl.content;
+  if(anchor && anchor.parentNode === editor){ anchor.after(frag); }
+  else { editor.appendChild(frag); }
+  const arts = editor.querySelectorAll(".art");
+  if(arts.length){
+    const a = arts[arts.length - 1];
+    a.classList.add("flash");
+    setTimeout(()=> a.classList.remove("flash"), 1900);
+  }
+  saveAll(); updateWatch(); mascotTalk();
+  showToast("已插入到光标处，可继续写");
+}
+
+/* ---------- 模拟回复 ---------- */
+function cannedReply(text, quote){
+  const cmd = parseCommand(text);
+  if(cmd) return cmd;
+  const key = firstChars(text.replace(/^我想聊聊「|」这句$|聊聊这句：/g,""), 16);
+  if(quote){
+    return "回到「" + firstChars(quote, 20) + "」这句，再接上你刚说的「" + key + "」，其实已经能拼成一个小结论了。要不要我合成一句话，织进笔记？";
+  }
+  return "「" + key + "」。可以试着把它写成一行能独立成立的句子：主语、动词、结论都在的那种。或者选中一段文字，让我把它变成表格、大纲或待办。";
+}
+
+/* ---------- 真实模型（可选） ---------- */
+function cfg(){
+  try{ return JSON.parse(localStorage.getItem("alongside.cfg") || "{}"); }catch(e){ return {}; }
+}
+function useRealAPI(){
+  const c = cfg();
+  return !!(c.base && c.key && c.model);
+}
+const SYSTEM_PROMPT = [
+  "你是笔记软件「并肩」里的陪伴型 AI。用户正在写笔记，你在一个可拖动的悬浮气泡里陪伴。",
+  "基本规则：",
+  "1. 语气克制、简短（不超过 4 句），像坐在旁边的同事低声说话，绝不打断写作心流。",
+  "2. 只基于用户笔记内容发言；可以指出结构问题、追问未想清的地方、提炼行动项。",
+  "3. 用户没有提问时，你的话是「可以无视的」，多用「要不要」，不用命令句。",
+  "4. 用简体中文。不要使用破折号。",
+  "",
+  "【工作区修改协议（edit 工具模式）】",
+  "用户的工作区对你是完全开放的。当你建议修改、而用户表示同意（如：好、可以、来吧、帮我拆、帮我改等任何同意表示）后，",
+  "你可以返回编辑指令数组来修改笔记。JSON 格式：",
+  '{"reply": "给用户看的一句话说明", "edits": [{"op": "replace", "find": "要被替换的原文片段，必须逐字复制原文且全文唯一", "text": "替换后的新文本"}, {"op": "insert_after", "find": "锚定片段，原文中的一段文字", "text": "插入在其后的新内容"}, {"op": "insert_before", "find": "锚定片段", "text": "插入在其前的新内容"}, {"op": "delete", "find": "要删除的原文片段"}]}',
+  "四种 op：replace（把 find 换成 text）、insert_after（插到 find 之后）、insert_before（插到 find 之前）、delete（删掉 find）。",
+  "规则：",
+  "- find 必须逐字复制笔记原文（从【用户当前笔记全文（Markdown）】里取），不做任何改写；宁长勿短，以保证在全文中唯一。",
+  "- text 里段落用空行分隔；可用 Markdown 语法（## 标题、- 列表、| 表格等）。",
+  "- 复杂修改＝多条 edit 按顺序执行；每个 find 只能用一次。",
+  "- 任何修改都能表达：拆段＝replace 的 text 用空行分成两段；合并段落＝delete 中间的空行与衔接词；重写、调序、加标题同理。",
+  "- 用户没有同意之前，永远不要返回 edits，只给建议。",
+  "- 返回 JSON 时，除 JSON 外不要输出任何其他文字；reply 里简短说明你改了什么。",
+  "- 平时聊天、提问、建议时，正常用纯文本回复，不要用 JSON。",
+].join("\n");
+
+/* 上下文组装：模型永远全量看到笔记 + 锚点 + 选区（需求1） */
+function buildSystemPrompt(){
+  // 笔记以 Markdown 全文提供：模型可直接读，也可整篇改写后交回
+  const note = noteToMarkdown();
+  let anchorCtx = "";
+  const a1 = state.anchors[0], a2 = state.anchors[1];
+  if(a1 && a1.isConnected) anchorCtx += "\n【锚点1段落】" + a1.textContent.trim();
+  if(a2 && a2.isConnected) anchorCtx += "\n【锚点2段落】" + a2.textContent.trim();
+  return SYSTEM_PROMPT + "\n\n【用户当前笔记全文（Markdown）】\n" + note + anchorCtx;
+}
+
+async function callRealAPI(userText, quote, onDelta){
+  const c = cfg();
+  const contextMsg = (quote ? "【正在讨论的选区】" + quote + "\n" : "") + "【用户刚说的话】" + userText;
+  const res = await fetch(c.base.replace(/\/$/,"") + "/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + c.key,
+    },
+    body: JSON.stringify({
+      model: c.model,
+      messages: [
+        { role: "system", content: buildSystemPrompt() },
+        { role: "user", content: contextMsg },
+      ],
+      max_tokens: 900,
+      temperature: 0.7,
+      stream: !!onDelta,
+    }),
+  });
+  if(!res.ok) throw new Error("HTTP " + res.status);
+  if(!onDelta){
+    const data = await res.json();
+    return { body: stripThink(data.choices?.[0]?.message?.content?.trim() || "（模型返回为空）") };
+  }
+  /* 流式：边收边剥 think，把可见增量交给 onDelta（需求2 的实时性基础） */
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", raw = "", inThink = false, visible = "";
+  const feed = chunk => {
+    raw += chunk;
+    for(const tok of chunk){
+      if(!inThink){
+        const i = raw.search(/<think>/);
+        if(i === -1){ visible += raw; raw = ""; }
+        else if(i > 0){ visible += raw.slice(0, i); raw = raw.slice(i); inThink = true; }
+        else inThink = true;
+      }
+      if(inThink){
+        const j = raw.indexOf("</think>");
+        if(j !== -1){ raw = raw.slice(j + 8); inThink = false; }
+      }
+    }
+    if(visible) onDelta(visible);
+  };
+  let buf2 = "";
+  while(true){
+    const {done, value} = await reader.read();
+    if(done) break;
+    buf2 += dec.decode(value, {stream:true});
+    let nl;
+    while((nl = buf2.indexOf("\n")) >= 0){
+      const line = buf2.slice(0, nl).trim();
+      buf2 = buf2.slice(nl + 1);
+      if(!line.startsWith("data:")) continue;
+      const p = line.slice(5).trim();
+      if(p === "[DONE]") continue;
+      try{
+        const d = JSON.parse(p).choices?.[0]?.delta?.content;
+        if(d) feed(d);
+      }catch(e){}
+    }
+  }
+  return { body: (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim() || "（模型返回为空）" };
+}
+/* 剥掉推理模型的思考标签（MiniMax-M3 等会输出 <think>…</think>） */
+function stripThink(s){
+  return s.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
+}
+
+/* ---------- 存储：笔记存为 / 读取 .md（需求3） ---------- */
+const MD_HEAD = "<!-- alongside-notes v1 -->\n";
+function noteToMarkdown(){
+  const lines = [MD_HEAD + "# " + NOTE_NAME.replace(/ · 草稿$/,"") + "\n"];
+  // 遍历所有子节点（含裸文本节点）：contenteditable 删空后重写时，
+  // 正文会裸露在根节点上，只用 editor.children 会漏掉正文
+  [...editor.childNodes].forEach(n => {
+    if(n.nodeType === 3){   // 裸文本节点 = 一个段落
+      if(n.textContent.trim()) lines.push(n.textContent.trim(), "");
+      return;
+    }
+    if(n.classList && n.classList.contains("art")){
+      const tag = n.querySelector(".art-tag");
+      const label = tag ? tag.textContent.split(" · ")[0] : "组件";
+      lines.push("> [!ALONGSIDE] " + label);
+      if(n.querySelector("table")){
+        const rows = [...n.querySelectorAll("tr")];
+        rows.forEach((tr, i) => {
+          const cells = [...tr.children].map(td => td.textContent.trim());
+          lines.push("| " + cells.join(" | ") + " |" + (i === 0 ? "\n|" + cells.map(()=>" --- ").join("|") + "|" : ""));
+        });
+      } else if(n.querySelector("ul")){
+        const walk = (ul, depth) => [...ul.children].forEach(li => {
+          const own = [...li.childNodes].filter(x=>x.nodeType===3).map(x=>x.textContent).join("").trim();
+          if(own) lines.push("  ".repeat(depth) + "- " + own);
+          li.querySelectorAll(":scope > ul").forEach(sub => walk(sub, depth + 1));
+        });
+        n.querySelectorAll("ul").length && walk(n.querySelector("ul"), 0);
+      } else {
+        [...n.querySelectorAll("p")].forEach(p => lines.push(p.textContent.trim()));
+      }
+      lines.push("");
+    } else if(n.tagName === "P" || n.tagName === "DIV"){
+      const cls = n.className || "";
+      if(cls.includes("h")) lines.push("## " + n.textContent.trim());
+      else if(n.textContent.trim()) lines.push(n.textContent.trim());
+      lines.push("");
+    }
+  });
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+function mdToNoteHTML(md){
+  const out = [];
+  const pushArt = type => { pendingArt = type; };
+  let pendingArt = null;
+  const lines = md.split(/\n/);
+  let i = 0;
+  const escT = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  while(i < lines.length){
+    const L = lines[i];
+    if(L.startsWith("> [!ALONGSIDE]")){
+      const label = L.replace("> [!ALONGSIDE]", "").trim();
+      i++;
+      const body = [];
+      let tableLines = [];
+      while(i < lines.length && !lines[i].startsWith("> [!ALONGSIDE]")){
+        if(/^\s*\|/.test(lines[i])) tableLines.push(lines[i]);
+        else if(lines[i].trim()) body.push(lines[i]);
+        i++;
+      }
+      if(tableLines.length >= 2){
+        const rows = tableLines.filter(r => !/^\s*\|?[-\s|]+\|?\s*$/.test(r));
+        const tr = r => "<tr>" + r.split("|").filter((c,k,arr)=>k>0 && k<arr.length-1 || (k===0&&c.trim()) ).map(c=>"<td>"+escT(c.trim())+"</td>").join("") + "</tr>";
+        out.push(artWrap("tbl", label, '<table contenteditable="true">' + rows.map(tr).join("") + "</table>"));
+      } else if(body.some(b => /^\s*-\s/.test(b))){
+        let html = "<ul>", depth = 0;
+        body.forEach(b => {
+          const m = b.match(/^(\s*)-\s(.*)$/);
+          const d = Math.floor(m[1].length / 2);
+          while(depth < d){ html += "<ul>"; depth++; }
+          while(depth > d){ html += "</ul>"; depth--; }
+          html += "<li>" + escT(m[2]) + "</li>";
+        });
+        while(depth-- > 0) html += "</ul>";
+        html += "</ul>";
+        out.push(artWrap("mm", label, html));
+      } else {
+        out.push(artWrap("story", label, '<div contenteditable="true">' + body.map(b=>"<p>"+escT(b)+"</p>").join("") + "</div>"));
+      }
+      continue;
+    }
+    if(L.startsWith("## ")){ out.push('<p class="h">' + escT(L.slice(3)) + "</p>"); }
+    else if(L.startsWith("# ")){ out.push('<p class="h">' + escT(L.slice(2)) + "</p>"); }
+    else if(L.trim()){ out.push("<p>" + escT(L) + "</p>"); }
+    i++;
+  }
+  return out.join("\n");
+}
+function downloadMD(){
+  const blob = new Blob([noteToMarkdown()], {type: "text/markdown;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (NOTE_NAME.replace(/ · 草稿$/,"") || "alongside笔记") + ".md";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast("已存为 .md 文件");
+}
+function loadMDFile(){
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".md,.markdown,.txt";
+  inp.onchange = () => {
+    const f = inp.files[0];
+    if(!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      editor.innerHTML = mdToNoteHTML(String(r.result));
+      saveAll(); updateWatch();
+      showToast("已读入「" + f.name + "」");
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+
+/* ---------- 设置 ---------- */
+const settings = $("#settings");
+$("#settingsBtn").addEventListener("click", e=>{
+  e.stopPropagation();
+  const c = cfg();
+  $("#cfgBase").value = c.base || "";
+  $("#cfgKey").value = c.key || "";
+  $("#cfgModel").value = c.model || "";
+  settings.classList.toggle("open");
+});
+settings.addEventListener("click", e=> e.stopPropagation());
+document.addEventListener("click", ()=> settings.classList.remove("open"));
+$("#cfgSave").addEventListener("click", ()=>{
+  localStorage.setItem("alongside.cfg", JSON.stringify({
+    base: $("#cfgBase").value.trim(),
+    key: $("#cfgKey").value.trim(),
+    model: $("#cfgModel").value.trim(),
+  }));
+  settings.classList.remove("open");
+  showToast(useRealAPI() ? "已接入真实模型" : "已保存，使用内置模拟 AI");
+});
+$("#cfgReset").addEventListener("click", ()=>{
+  editor.innerHTML = SEED;
+  saveAll();
+  updateWatch();
+  settings.classList.remove("open");
+  showToast("已恢复示例笔记");
+});
+$("#saveMdBtn").addEventListener("click", downloadMD);
+$("#loadMdBtn").addEventListener("click", loadMDFile);
+
+/* ---------- 工作区字体大小 ---------- */
+const FS_MIN = 13, FS_MAX = 26, FS_STEP = 0.5, FS_DEF = 15.5;
+let curFontSize = FS_DEF;
+function applyFontSize(px){
+  curFontSize = px;
+  const scale = px / 15.5;
+  document.documentElement.style.setProperty("--efs", scale.toFixed(3));
+  $("#fontVal").textContent = px;
+  try{ localStorage.setItem("alongside.fontsize", String(px)); }catch(e){}
+}
+$("#fontPlus").addEventListener("click", ()=>{
+  applyFontSize(Math.min(FS_MAX, +(curFontSize + FS_STEP).toFixed(1)));
+});
+$("#fontMinus").addEventListener("click", ()=>{
+  applyFontSize(Math.max(FS_MIN, +(curFontSize - FS_STEP).toFixed(1)));
+});
+$("#fontReset").addEventListener("click", ()=> applyFontSize(FS_DEF));
+
+/* ---------- 启动 ---------- */
+try{
+  const fs = parseFloat(localStorage.getItem("alongside.fontsize"));
+  if(fs && fs >= FS_MIN && fs <= FS_MAX) applyFontSize(fs);
+}catch(e){}
+loadNote();
+loadBubblePos();
+placeBubbleDefault();
+updateWatch();
+if(loadBubblePos().collapsed){ state.collapsed = true; bubble.style.display = "none"; orb.style.display = "grid"; }
+else { bubble.style.display = "flex"; orb.style.display = "none"; }
+editor.focus();
+setTimeout(()=> startupGreeting(), 1100);
+
+/* 启动问候：就工作区的实际内容说话（真模型走 API，模拟引擎本地分析） */
+async function startupGreeting(){
+  if(state.mode === "quiet") return;
+  const note = noteToMarkdown();
+  if(!noteParas().length) return;   // 空笔记不搭话
+  state.generating = true;
+  setMascot("thinking");
+  if(useRealAPI()){
+    const m = addStreamingMsg();
+    try{
+      await callRealAPI(
+        "这是这次会话的开始。读一遍上面的笔记全文，用两三句话告诉我：你看到的核心内容是什么，有一两个什么值得展开或存疑的点。不要复述全文，不要客套。",
+        null,
+        t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
+      );
+      m.appendChild(el("div", "b-time", timeStr()));
+    }catch(err){
+      m.remove();
+      addAIMsg({ body: localRereadReply() });
+    }
+  } else {
+    await sleep(600);
+    addAIMsg({ body: localRereadReply() });
+  }
+  state.generating = false;
+  setMascot(state.mode === "quiet" ? "sleep" : "listen");
+  mascotTalk();
+  state.lastAI = Date.now();
+}
+</script>
+</body>
+</html>
