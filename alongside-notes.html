@@ -1557,12 +1557,21 @@ editor.addEventListener("click", e=>{
 /* 模型版锚点补剧情：流式输出直接长在正文里（需求2） */
 async function bridgeWithModel(userText){
   const a1 = state.anchors[0], a2 = state.anchors[1];
-  if(!a1 || !a2 || !a1.isConnected || !a2.isConnected){
-    return { body: "两个锚点还没下齐。Ctrl+点击想开始的段落，再 Ctrl+点击想结束的段落。" };
+  // 单锚点模式：只下了一个锚点时，以它为定位点做单点操作（插图片/插入内容/改写等）
+  const bothAnchors = a1 && a2 && a1.isConnected && a2.isConnected;
+  if(!bothAnchors && !(a1 && a1.isConnected) && !(a2 && a2.isConnected)){
+    return { body: "锚点还没下。Ctrl+点击笔记里的位置下锚，再对我说要做什么。" };
   }
-  const front = a1.textContent.replace(/锚点1?/g,"").trim().slice(-200);
-  const back = a2.textContent.replace(/锚点2?/g,"").trim().slice(0,200);
-  const quote = "锚点1「" + firstChars(front, 14) + "」 → 锚点2「" + firstChars(back, 14) + "」";
+  let front = "", back = "", quote = "";
+  if(bothAnchors){
+    front = a1.textContent.replace(/锚点1?/g,"").trim().slice(-200);
+    back = a2.textContent.replace(/锚点2?/g,"").trim().slice(0,200);
+    quote = "锚点1「" + firstChars(front, 14) + "」 → 锚点2「" + firstChars(back, 14) + "」";
+  } else {
+    const single = (a1 && a1.isConnected) ? a1 : a2;
+    front = single.textContent.replace(/锚点\d?/g,"").trim().slice(-200);
+    quote = "锚点「" + firstChars(front, 14) + "」";
+  }
   // 在锚点1后建一个流式生长的容器
   const box = el("div", "art story flash");
   box.setAttribute("contenteditable", "false");
@@ -1573,9 +1582,12 @@ async function bridgeWithModel(userText){
   a1.after(box);
   box.scrollIntoView({ block: "center", behavior: "smooth" });
   let full = "";
+  const task = bothAnchors
+    ? "请在锚点1和锚点2之间补写衔接内容。锚点1末尾：「" + front + "」。锚点2开头：「" + back + "」。\n要求：写 2～4 个自然段，每段一行；直接接住锚点1的情绪和事件，结尾自然递到锚点2的开头；不要重复锚点里的原句；输出纯正文，不要标题和解释。"
+    : "用户在单锚点位置附近有修改需求（见用户原话）。锚点段落内容：「" + front + "」。\n请按用户意图给出编辑指令（edits 格式），以锚点段落为定位基准。";
   await callRealAPI(
     userText,
-    "请在锚点1和锚点2之间补写衔接内容。锚点1末尾：「" + front + "」。锚点2开头：「" + back + "」。\n要求：写 2～4 个自然段，每段一行；直接接住锚点1的情绪和事件，结尾自然递到锚点2的开头；不要重复锚点里的原句；输出纯正文，不要标题和解释。",
+    task,
     t => {
       full = t;
       // 把已到的文本按行渲染成段落
@@ -1583,10 +1595,10 @@ async function bridgeWithModel(userText){
       box.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   );
-  box.querySelector(".art-tag").textContent = "剧情衔接 · 并肩生成，可改";
+  box.querySelector(".art-tag").textContent = bothAnchors ? "剧情衔接 · 并肩生成，可改" : "并肩插入 · 生成，可改";
   box.classList.remove("flash");
-  a1.classList.add("flash"); a2.classList.add("flash");
-  setTimeout(()=>{ a1.classList.remove("flash"); a2.classList.remove("flash"); }, 1900);
+  a1.classList.add("flash"); if(a2 && a2.isConnected) a2.classList.add("flash");
+  setTimeout(()=>{ a1.classList.remove("flash"); if(a2 && a2.isConnected) a2.classList.remove("flash"); }, 1900);
   clearAnchors();
   saveAll(); updateWatch();
   return {
@@ -1671,7 +1683,7 @@ function parseCommands(text){
       jobs.push({ pos, html: src ? todoHTML(src) : todoFromNoteHTML(), note: src ? null : "清单提炼自笔记里的时间线和待办句。" });
     } else if(/图片|图画|插图|image|photo/.test(s)){
     } else if(/图片|图画|插图|image|photo/.test(s)){
-      jobs.push({ pos, img: true, topic: extractTopic(seg, /生成一张?|画一[张张]?|插入一张?|图片|图画|插图|图/g) || "" });
+      jobs.push({ pos, img: true, topic: extractTopic(seg, /生成一张?|画一[张张]?|插入一张?|图片|图画|插图|图/g) || "", raw: seg });
     }
   }
   return jobs;
@@ -1717,6 +1729,20 @@ async function generateImageAtBridge(prompt){
   return data.dataUrl;
 }
 
+/* 图片主题缺省时：调模型根据笔记内容创作生图提示词 */
+async function composeImagePrompt(userText){
+  try{
+    const r = await callRealAPI(
+      userText,
+      "用户想在笔记里插入一张图片，没有指定具体内容，要你根据笔记全文创作。请直接输出一段图像生成提示词（30字以内，描述画面：场景、主体、氛围，贴合笔记内容的情绪与主题），不要任何解释和其他文字。",
+      null
+    );
+    const p = (r.body || "").replace(/^["']|["']$/g, "").trim();
+    if(p && p.length <= 200) return p;
+  }catch(e){ dlogErr("image", "创作提示词失败: " + e.message); }
+  return null;
+}
+
 /* 指令中的图片任务：目标位置先放"生成中"容器，拿图后原位替换真图 */
 async function handleImageJobs(imgJobs){
   const results = [];
@@ -1729,7 +1755,14 @@ async function handleImageJobs(imgJobs){
       const p = state.anchors[+j.pos[1] - 1];
       if(p && p.isConnected) anchor = p;
     }
-    const topic = j.topic || "未指定主题";
+    let topic = (j.topic || "").trim();
+    // 主题缺失/无效（如只剩"锚点1的位置"）：请模型根据笔记创作
+    if(!topic || /锚点|^的位置$|^图片$|^插画$/.test(topic)){
+      dlogReq("image", "主题缺省，请模型根据笔记创作 | 用户原话=" + JSON.stringify(j.raw || ""));
+      const created = await composeImagePrompt(j.raw || "根据笔记内容创作一张配图");
+      if(created){ topic = created; dlogRes("image", "模型创作提示词: " + topic); }
+      else topic = "根据笔记内容创作的插画";
+    }
     const tpl = document.createElement("template");
     tpl.innerHTML = artWrap("img", "图片 · 实时生成中",
       '<div class="ph-box"><div><i class="ph ph-image"></i><br>主题：「' + esc(topic) + "」<br>正在调用本机 mmx 生成…</div></div>");
