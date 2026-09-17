@@ -551,21 +551,38 @@ const editor = $("#editor");
    双击气泡标题栏打开日志面板；也输出到浏览器控制台。
    记录模型调用的每个阶段、输入输出大小、错误与状态迁移，
    这样"模型没回应"可以从猜测变成查证。 */
-const LOG_KEY = "alongside.logs";
+let logBuffer = [];
+let logTimer = null;
 function dlog(level, tag, detail){
-  const entry = { t: new Date().toLocaleTimeString("zh-CN", {hour12:false}), level, tag, detail: String(detail).slice(0, 500) };
-  try{
-    const logs = JSON.parse(localStorage.getItem(LOG_KEY) || "[]");
-    logs.push(entry);
-    while(logs.length > 200) logs.shift();
-    localStorage.setItem(LOG_KEY, JSON.stringify(logs));
-  }catch(e){}
-  const line = "[" + entry.t + "] " + level + " " + tag + ": " + entry.detail;
+  const now = new Date();
+  const t = now.toLocaleTimeString("zh-CN", {hour12:false});
+  const entry = { level, tag, detail: String(detail).slice(0, 800), t };
+  const line = "[" + t + "] " + level + " " + tag + ": " + entry.detail;
   if(level === "ERR") console.error(line); else console.log(line);
   const panel = document.getElementById("logPanelBody");
-  if(panel){
+  if(panel && document.getElementById("logPanel")?.classList.contains("open")){
     panel.textContent = line + "\n" + panel.textContent;
   }
+  // 数据库后端：批量上报（1.5秒聚合），桥接不可用时降级到 localStorage
+  logBuffer.push(entry);
+  clearTimeout(logTimer);
+  logTimer = setTimeout(flushLogs, 1500);
+}
+function flushLogs(){
+  if(!logBuffer.length) return;
+  const batch = logBuffer.splice(0);
+  const payload = batch.map(e => ({ level: e.level, tag: e.tag, detail: "[" + e.t + "] " + e.detail }));
+  fetch(BRIDGE_URL + "/api/logs", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload),
+  }).catch(() => {
+    // 降级：本地暂存最后 100 条，等桥接恢复
+    try{
+      const fallback = JSON.parse(localStorage.getItem(LOG_KEY) || "[]").concat(payload);
+      while(fallback.length > 100) fallback.shift();
+      localStorage.setItem(LOG_KEY, JSON.stringify(fallback));
+    }catch(e2){}
+  });
 }
 function dlogReq(tag, detail){ dlog("REQ", tag, detail); }
 function dlogRes(tag, detail){ dlog("RES", tag, detail); }
@@ -587,6 +604,7 @@ const state = {
   selection: null,      // 划选带来的引用
   savedSel: null,       // 工作区选区/光标快照（焦点离开后依然有效）
   anchors: [null, null],// 剧情锚点：Ctrl+点击下锚，两锚之间可让 AI 补内容
+  session: "s-" + Date.now(),  // 当前对话会话（数据库归属）
 };
 
 const PAUSE_MS = 2200;
@@ -792,7 +810,15 @@ $("#minBtn").addEventListener("click", ()=> toggleBubble(false));
 $("#refreshBtn").addEventListener("click", async ()=>{
   if(state.generating) return;
   bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>停顿、划选、下锚点，或直接在这里说话。</div>';
-  try{ localStorage.removeItem("alongside.lastMsg"); }catch(e){}
+  // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
+  try{
+    const r = await fetch(BRIDGE_URL + "/api/session", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ action: "new" }),
+    });
+    const d = await r.json();
+    if(d.session) state.session = d.session;
+  }catch(e){}
   hideRef();
   clearAnchors();
   updateWatch();
@@ -806,7 +832,7 @@ $("#refreshBtn").addEventListener("click", async ()=>{
         t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
       );
       m.appendChild(el("div", "b-time", timeStr()));
-      logExchange("ai", { text: m.textContent.replace(/\d{2}:\d{2}$/, "").trim() });
+      logExchange("assistant", { text: m.textContent.replace(/\d{2}:\d{2}$/, "").trim() });
     }catch(err){
       m.remove();
       addAIMsg({ body: "重新阅读失败了：" + err.message + "\n笔记内容没问题，重试一次或检查设置。" });
@@ -867,19 +893,18 @@ resizeH.addEventListener("pointerup", ()=>{
 /* ---------- 对话持久化 ----------
    记录结构化事件而非 DOM：刷新后重建最后一条模型回复
    （不是全历史：对话是易逝的陪伴，笔记才是持久的） */
-function logExchange(kind, payload){
-  try{
-    localStorage.setItem("alongside.lastMsg", JSON.stringify({
-      kind,                    // "ai" | "user" | "user-ref"
-      text: payload.text || "",
+function logExchange(role, payload){
+  // 数据库：完整对话历史。role: user | assistant
+  fetch(BRIDGE_URL + "/api/messages", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      session: state.session,
+      role,
       quote: payload.quote || null,
-      time: payload.time || timeStr(),
-    }));
-  }catch(e){}
-}
-function loadLastExchange(){
-  try{ return JSON.parse(localStorage.getItem("alongside.lastMsg") || "null"); }
-  catch(e){ return null; }
+      text: payload.text || "",
+      meta: payload.meta || null,
+    }),
+  }).catch(()=>{});
 }
 
 function threadAdd(node){
@@ -887,7 +912,7 @@ function threadAdd(node){
   bThread.appendChild(node);
   bThread.scrollTop = bThread.scrollHeight;
 }
-function addAIMsg({ quote, body, actions, skipLog }){
+function addAIMsg({ quote, body, actions, skipLog, time }){
   const wrap = el("div");
   if(quote){
     const q = el("div", "b-quote", firstChars(quote, 46));
@@ -908,9 +933,9 @@ function addAIMsg({ quote, body, actions, skipLog }){
     });
     m.appendChild(acts);
   }
-  m.appendChild(el("div", "b-time", timeStr()));
+  m.appendChild(el("div", "b-time", time || timeStr()));
   threadAdd(m);
-  if(!skipLog) logExchange("ai", { text: body, quote: quote || null });
+  if(!skipLog) logExchange("assistant", { text: body, quote: quote || null });
 }
 function addUserMsg(text, quote, skipLog){
   if(quote){
@@ -924,7 +949,7 @@ function addUserMsg(text, quote, skipLog){
     threadAdd(qr);
   }
   threadAdd(el("div", "b-msg user", text));
-  if(!skipLog) logExchange(quote ? "user-ref" : "user", { text, quote });
+  if(!skipLog) logExchange("user", { text, quote });
 }
 function showTyping(){
   const t = el("div", "b-typing");
@@ -1038,7 +1063,7 @@ async function aiRespond(userText, quote){
           m.appendChild(el("div", "b-time", timeStr()));
         } else {
           m.appendChild(el("div", "b-time", timeStr()));
-          logExchange("ai", { text: reply.body, quote: quote || null });
+          logExchange("assistant", { text: reply.body, quote: quote || null });
         }
       } else {
         // 兜底：模型返回了空内容（理论上不该发生，但绝不让用户面对沉默）
@@ -2077,21 +2102,37 @@ $("#cfgReset").addEventListener("click", ()=>{
   showToast("已恢复示例笔记");
 });
 /* 日志面板交互 */
-$("#logBtn").addEventListener("click", ()=>{
+async function fetchLogs(){
+  try{
+    const res = await fetch(BRIDGE_URL + "/api/logs?limit=200");
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    return (data.logs || []).map(l => "[" + l.created_at + "] " + l.level + " " + l.tag + ": " + (l.detail || "")).join("\n");
+  }catch(e){
+    // 桥接不可用：显示本地降级缓存
+    try{ return (JSON.parse(localStorage.getItem(LOG_KEY) || "[]")).map(l =>
+      "[" + (l.t||"") + "] " + l.level + " " + l.tag + ": " + l.detail).join("\n") + "\n(桥接未连接，以上为本地降级缓存)"; }
+    catch(e2){ return "(桥接未连接，无法读取日志)"; }
+  }
+}
+function renderLogs(text){ $("#logPanelBody").textContent = text || "(暂无日志)"; }
+$("#logBtn").addEventListener("click", async ()=>{
   const p = $("#logPanel");
   if(p.classList.contains("open")){ p.classList.remove("open"); return; }
-  const logs = (()=>{ try{ return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); }catch(e){ return []; } })();
-  $("#logPanelBody").textContent = logs.slice().reverse().map(l =>
-    "[" + l.t + "] " + l.level + " " + l.tag + ": " + l.detail).join("\n") || "(暂无日志)";
   p.classList.add("open");
+  renderLogs("加载中…");
+  renderLogs(await fetchLogs());
 });
 $("#logClose").addEventListener("click", ()=> $("#logPanel").classList.remove("open"));
-$("#logClear").addEventListener("click", ()=>{ localStorage.removeItem(LOG_KEY); $("#logPanelBody").textContent = "(已清空)"; });
+$("#logClear").addEventListener("click", async ()=>{
+  // 数据库清空：桥接的 DELETE 端点（见 alongside-bridge.js）
+  try{ await fetch(BRIDGE_URL + "/api/logs", { method: "DELETE" }); }catch(e){}
+  renderLogs("(已清空)");
+});
 $("#logCopy").addEventListener("click", async ()=>{
-  const logs = (()=>{ try{ return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); }catch(e){ return []; } })();
-  const text = logs.map(l => "[" + l.t + "] " + l.level + " " + l.tag + ": " + l.detail).join("\n");
+  const text = await fetchLogs();
   try{ await navigator.clipboard.writeText(text); showToast("日志已复制"); }
-  catch(e){ showToast("复制失败，请手动选择文本"); }
+  catch(e){ showToast("复制失败，请手动选择面板中的文本"); }
 });
 $("#saveMdBtn").addEventListener("click", downloadMD);
 $("#loadMdBtn").addEventListener("click", loadMDFile);
@@ -2127,17 +2168,28 @@ if(loadBubblePos().collapsed){ state.collapsed = true; bubble.style.display = "n
 else { bubble.style.display = "flex"; orb.style.display = "none"; }
 editor.focus();
 /* 刷新恢复：重放最后一条对话消息（有则不重复打招呼） */
-(function restoreLastExchange(){
-  const last = loadLastExchange();
-  if(!last || !last.text) return;
-  state.restoredFromReload = true;
-  if(last.kind === "ai"){
-    addAIMsg({ quote: last.quote, body: last.text, skipLog: true });
-  } else {
-    addUserMsg(last.text, last.quote, true);
+/* 刷新恢复：从数据库重建完整对话历史（跨会话的陪伴记忆基础） */
+async function restoreHistory(){
+  try{
+    const res = await fetch(BRIDGE_URL + "/api/messages?limit=100");
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const msgs = (data.messages || []).filter(m => m.text);
+    if(!msgs.length) return false;
+    msgs.forEach(m => {
+      if(m.role === "assistant") addAIMsg({ quote: m.quote, body: m.text, skipLog: true, time: m.created_at });
+      else addUserMsg(m.text, m.quote, true);
+    });
+    return true;
+  }catch(err){
+    dlogErr("restore", "对话历史恢复失败: " + err.message);
+    return false;
   }
-})();
-setTimeout(()=>{ if(!state.restoredFromReload) startupGreeting(); }, 1100);
+}
+restoreHistory().then(restored => {
+  state.restoredFromReload = restored;
+  if(!restored) setTimeout(()=> startupGreeting(), 1100);
+});
 
 /* 启动问候：就工作区的实际内容说话（真模型走 API，模拟引擎本地分析） */
 async function startupGreeting(){
@@ -2155,7 +2207,7 @@ async function startupGreeting(){
         t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
       );
       m.appendChild(el("div", "b-time", timeStr()));
-      logExchange("ai", { text: m.textContent.replace(/\d{2}:\d{2}$/, "").trim() });
+      logExchange("assistant", { text: m.textContent.replace(/\d{2}:\d{2}$/, "").trim() });
     }catch(err){
       m.remove();
       addAIMsg({ body: localRereadReply() });

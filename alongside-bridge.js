@@ -1,80 +1,171 @@
 #!/usr/bin/env node
-/* 并肩 · 本地桥接服务
-   作用：让 alongside-notes.html（浏览器页面）能调用本机 mmx CLI 生成图片。
+/* 并肩 · 本地桥接服务（含 SQLite 数据库）
+   职责：
+   1. 静态托管 alongside-notes.html
+   2. 调用本机 mmx CLI 生成图片
+   3. SQLite 数据库：完整对话历史 + 运行日志（代替浏览器 localStorage）
    用法：node alongside-bridge.js [端口]   （默认 8787）
-   然后浏览器打开 http://localhost:8787/alongside-notes.html
-   —— 页面必须从这个地址访问（file:// 打开则无法调用本机命令）。 */
+   浏览器打开 http://localhost:8787/alongside-notes.html
+   数据库文件：同目录 alongside.db，可直接用 sqlite3 命令查看 */
 "use strict";
 const http = require("http");
 const { execFile } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const { DatabaseSync } = require("node:sqlite");
 
 const PORT = parseInt(process.argv[2]) || 8787;
 const ROOT = __dirname;
+const DB_PATH = path.join(ROOT, "alongside.db");
 
-function log(...a){ console.log(new Date().toLocaleTimeString(), ...a); }
+function log(...a){ console.log(new Date().toLocaleTimeString("zh-CN", {hour12:false}), ...a); }
 
-function generateImage(prompt, cb){
-  const out = path.join(os.tmpdir(), "alongside-img-" + Date.now() + "-" + Math.round(Math.random()*1e6) + ".png");
-  const args = ["image", "generate", "--prompt", prompt, "--out", out, "--quiet", "--non-interactive", "--timeout", "240"];
-  log("mmx:", args.join(" ").slice(0, 120) + "…");
-  execFile("mmx", args, { timeout: 250000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
-    if(err){
-      return cb(err.message + (stderr ? "\n" + stderr.slice(0, 300) : ""));
-    }
-    fs.readFile(out, (e2, buf) => {
-      fs.unlink(out, ()=>{});
-      if(e2) return cb("生成成功但读取图片失败：" + e2.message);
-      cb(null, "data:image/png;base64," + buf.toString("base64"));
+/* ---------- 数据库 ---------- */
+const db = new DatabaseSync(DB_PATH);
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session TEXT NOT NULL,            -- 会话标识（笔记标题变化或"翻篇"时开启新会话）
+    role TEXT NOT NULL,               -- user | assistant | system_note
+    quote TEXT,                       -- 引用的选区
+    text TEXT NOT NULL,
+    meta TEXT,                        -- JSON: {truncated, applyResult...}
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+  CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level TEXT NOT NULL,              -- REQ | RES | ERR | INFO
+    tag TEXT NOT NULL,
+    detail TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+  CREATE TABLE IF NOT EXISTS state (
+    key TEXT PRIMARY KEY,
+    value TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session, id);
+  CREATE INDEX IF NOT EXISTS idx_events_id ON events(id DESC);
+`);
+log("数据库就绪:", DB_PATH);
+
+function readBody(req, limit = 2 * 1024 * 1024){
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.on("data", c => { body += c; if(body.length > limit) req.destroy(); });
+    req.on("end", () => resolve(body));
+    req.on("error", reject);
+  });
+}
+function json(res, code, obj){
+  res.writeHead(code, {"Content-Type": "application/json; charset=utf-8"});
+  res.end(JSON.stringify(obj));
+}
+
+/* ---------- mmx 图片生成 ---------- */
+function generateImage(prompt){
+  return new Promise((resolve, reject) => {
+    const out = path.join(os.tmpdir(), "alongside-img-" + Date.now() + "-" + Math.round(Math.random()*1e6) + ".png");
+    const args = ["image", "generate", "--prompt", prompt, "--out", out, "--quiet", "--non-interactive", "--timeout", "240"];
+    log("mmx:", args.join(" ").slice(0, 120) + "…");
+    execFile("mmx", args, { timeout: 250000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if(err) return reject(new Error(err.message + (stderr ? "\n" + stderr.slice(0, 300) : "")));
+      fs.readFile(out, (e2, buf) => {
+        fs.unlink(out, ()=>{});
+        if(e2) return reject(new Error("生成成功但读取图片失败：" + e2.message));
+        resolve("data:image/png;base64," + buf.toString("base64"));
+      });
     });
   });
 }
 
-const server = http.createServer((req, res) => {
+/* ---------- HTTP 服务 ---------- */
+const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://localhost:" + PORT);
-
-  // CORS：只放行本地来源
-  res.setHeader("Access-Control-Allow-Origin", "http://localhost:" + PORT);
+  res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   if(req.method === "OPTIONS"){ res.writeHead(204); return res.end(); }
 
-  // API：生成图片
-  if(u.pathname === "/api/image" && req.method === "POST"){
-    let body = "";
-    req.on("data", c => { body += c; if(body.length > 100000) req.destroy(); });
-    req.on("end", () => {
-      try{
-        const { prompt } = JSON.parse(body);
-        if(!prompt || typeof prompt !== "string") { res.writeHead(400); return res.end('{"error":"prompt required"}'); }
-        generateImage(prompt.trim().slice(0, 2000), (err, dataUrl) => {
-          if(err){ log("image FAIL:", err.slice(0, 200)); res.writeHead(500, {"Content-Type":"application/json"}); return res.end(JSON.stringify({ error: err })); }
-          log("image OK:", prompt.slice(0, 60));
-          res.writeHead(200, {"Content-Type":"application/json"});
-          res.end(JSON.stringify({ dataUrl }));
-        });
-      }catch(e){ res.writeHead(400); res.end('{"error":"bad json"}'); }
-    });
-    return;
-  }
+  try{
+    /* ---- 对话历史 ---- */
+    if(u.pathname === "/api/messages" && req.method === "POST"){
+      const { session, role, quote, text, meta } = JSON.parse(await readBody(req));
+      if(!role || !text) return json(res, 400, { error: "role and text required" });
+      db.prepare("INSERT INTO messages (session, role, quote, text, meta) VALUES (?, ?, ?, ?, ?)")
+        .run(String(session || "default"), String(role), quote ? String(quote) : null, String(text), meta ? JSON.stringify(meta) : null);
+      return json(res, 200, { ok: true });
+    }
+    if(u.pathname === "/api/messages" && req.method === "GET"){
+      const limit = Math.min(parseInt(u.searchParams.get("limit")) || 50, 500);
+      const rows = db.prepare("SELECT id, session, role, quote, text, meta, created_at FROM messages ORDER BY id DESC LIMIT ?").all(limit);
+      return json(res, 200, { messages: rows.reverse() });
+    }
+    // 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
+    if(u.pathname === "/api/session" && req.method === "POST"){
+      const { action } = JSON.parse(await readBody(req));
+      if(action === "new"){
+        const s = "s-" + Date.now();
+        db.prepare("INSERT INTO state (key, value) VALUES ('current_session', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(s);
+        log("新会话:", s);
+        return json(res, 200, { session: s });
+      }
+      return json(res, 400, { error: "unknown action" });
+    }
 
-  // 静态文件
-  let file = u.pathname === "/" ? "/alongside-notes.html" : decodeURIComponent(u.pathname);
-  file = path.normalize(file).replace(/^(\.\.[\/\\])+/, "");
-  const full = path.join(ROOT, file);
-  if(!full.startsWith(ROOT)){ res.writeHead(403); return res.end(); }
-  fs.readFile(full, (err, buf) => {
-    if(err){ res.writeHead(404); return res.end("not found"); }
-    const ext = path.extname(full).toLowerCase();
-    const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".md":"text/markdown" }[ext] || "application/octet-stream";
-    res.writeHead(200, {"Content-Type": mime});
-    res.end(buf);
-  });
+    /* ---- 运行日志 ---- */
+    if(u.pathname === "/api/logs" && req.method === "POST"){
+      const entries = JSON.parse(await readBody(req));
+      const list = Array.isArray(entries) ? entries : [entries];
+      const stmt = db.prepare("INSERT INTO events (level, tag, detail) VALUES (?, ?, ?)");
+      for(const e of list) stmt.run(String(e.level || "INFO").slice(0,10), String(e.tag || "").slice(0,60), String(e.detail || "").slice(0, 2000));
+      return json(res, 200, { ok: true, count: list.length });
+    }
+    if(u.pathname === "/api/logs" && req.method === "DELETE"){
+      db.exec("DELETE FROM events");
+      log("日志已清空");
+      return json(res, 200, { ok: true });
+    }
+    if(u.pathname === "/api/logs" && req.method === "GET"){
+      const limit = Math.min(parseInt(u.searchParams.get("limit")) || 200, 1000);
+      const rows = db.prepare("SELECT level, tag, detail, created_at FROM events ORDER BY id DESC LIMIT ?").all(limit);
+      return json(res, 200, { logs: rows });
+    }
+
+    /* ---- 图片生成 ---- */
+    if(u.pathname === "/api/image" && req.method === "POST"){
+      const { prompt } = JSON.parse(await readBody(req));
+      if(!prompt) return json(res, 400, { error: "prompt required" });
+      try{
+        const dataUrl = await generateImage(String(prompt).slice(0, 2000));
+        log("image OK:", String(prompt).slice(0, 60));
+        return json(res, 200, { dataUrl });
+      }catch(err){
+        log("image FAIL:", String(err.message).slice(0, 200));
+        return json(res, 500, { error: err.message });
+      }
+    }
+
+    /* ---- 静态文件 ---- */
+    let file = u.pathname === "/" ? "/alongside-notes.html" : decodeURIComponent(u.pathname);
+    file = path.normalize(file).replace(/^(\.\.[\/\\])+/, "");
+    const full = path.join(ROOT, file);
+    if(!full.startsWith(ROOT)){ res.writeHead(403); return res.end(); }
+    fs.readFile(full, (err, buf) => {
+      if(err){ res.writeHead(404); return res.end("not found"); }
+      const ext = path.extname(full).toLowerCase();
+      const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".md":"text/markdown" }[ext] || "application/octet-stream";
+      res.writeHead(200, {"Content-Type": mime});
+      res.end(buf);
+    });
+  }catch(err){
+    log("ERR:", err.message);
+    json(res, 500, { error: err.message });
+  }
 });
 
 server.listen(PORT, "127.0.0.1", () => {
   log("并肩桥接服务已启动: http://localhost:" + PORT + "/alongside-notes.html");
-  log("请从上面的地址打开页面（不要用 file:// 直接开），图片生成才能工作。");
+  log("数据库: " + DB_PATH + "（完整对话历史 + 运行日志）");
 });
