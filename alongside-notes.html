@@ -87,6 +87,29 @@ body{
 }
 .editor p{ margin: 0 0 6px; min-height: 1.9em; }
 .editor .h{ font-size: calc(21px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin-bottom: 16px; }
+.editor .h2{ font-size: calc(18px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 18px 0 10px; }
+.editor .h3{ font-size: calc(16px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 14px 0 8px; }
+.editor .h4{ font-size: calc(15px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 12px 0 6px; color: var(--ink-2); }
+.editor blockquote{
+  border-left: 3px solid var(--accent-line);
+  padding: 4px 14px; margin: 10px 0;
+  color: var(--ink-2); background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  border-radius: 0 8px 8px 0;
+}
+.editor ul, .editor ol{ padding-left: 24px; margin: 8px 0; }
+.editor li{ margin: 3px 0; }
+.editor ul ul, .editor ol ol, .editor ul ol, .editor ol ul{ margin: 2px 0; }
+.editor hr{ border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+.editor code{
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: .9em;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.editor strong{ font-weight: 700; }
+.editor em{ font-style: italic; }
 .editor .flash{ animation: flashHi 1.8s ease; border-radius: 3px; }
 .editor.flash{ animation: flashHi 1.8s ease; }
 @keyframes flashHi{
@@ -2018,14 +2041,52 @@ function noteToMarkdown(){
         [...n.querySelectorAll("p")].forEach(p => lines.push(p.textContent.trim()));
       }
       lines.push("");
+    } else if(n.tagName === "BLOCKQUOTE"){
+      n.querySelectorAll("p").forEach(p => lines.push("> " + p.textContent.trim()));
+      lines.push("");
+    } else if(n.tagName === "UL" || n.tagName === "OL"){
+      const walk = (list, depth) => [...list.children].forEach(li => {
+        const marker = list.tagName === "OL" ? "1. " : "- ";
+        const own = [...li.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim();
+        if(own) lines.push("  ".repeat(depth) + marker + own);
+        li.querySelectorAll(":scope > ul, :scope > ol").forEach(sub => walk(sub, depth + 1));
+      });
+      walk(n, 0);
+      lines.push("");
+    } else if(n.tagName === "HR"){
+      lines.push("---", "");
     } else if(n.tagName === "P" || n.tagName === "DIV"){
       const cls = n.className || "";
-      if(cls.includes("h")) lines.push("## " + n.textContent.trim());
-      else if(n.textContent.trim()) lines.push(n.textContent.trim());
+      if(cls === "h") lines.push("## " + n.textContent.trim());
+      else if(cls === "h2") lines.push("### " + n.textContent.trim());
+      else if(cls === "h3") lines.push("#### " + n.textContent.trim());
+      else if(cls === "h4") lines.push("##### " + n.textContent.trim());
+      else if(n.textContent.trim()){
+        // 行内格式还原：strong/em/code
+        const inline = node => [...node.childNodes].map(c => {
+          if(c.nodeType === 3) return c.textContent;
+          if(c.tagName === "STRONG") return "**" + c.textContent + "**";
+          if(c.tagName === "EM") return "*" + c.textContent + "*";
+          if(c.tagName === "CODE") return "`" + c.textContent + "`";
+          if(c.tagName === "A") return "[" + c.textContent + "](" + c.getAttribute("href") + ")";
+          return c.textContent || "";
+        }).join("");
+        lines.push(inline(n));
+      }
       lines.push("");
     }
   });
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+/* 行内 Markdown：**粗体** *斜体* `代码` [文字](链接)。
+   全部输出转义后的安全 HTML，写进 contenteditable 可直接显示和编辑。 */
+function inlineMD(s){
+  let t = escT(s);
+  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*(?![*])/g, "$1<em>$2</em>");
+  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return t;
 }
 function mdToNoteHTML(md){
   const out = [];
@@ -2071,9 +2132,44 @@ function mdToNoteHTML(md){
       }
       continue;
     }
-    if(L.startsWith("## ")){ out.push('<p class="h">' + escT(L.slice(3)) + "</p>"); }
-    else if(L.startsWith("# ")){ out.push('<p class="h">' + escT(L.slice(2)) + "</p>"); }
-    else if(L.trim()){ out.push("<p>" + escT(L) + "</p>"); }
+    // ---- 完整 Markdown 块级支持 ----
+    const hm = L.match(/^(#{1,4})\s+(.*)$/);
+    if(hm){
+      // h1/h2 都映射为笔记的大标题样式（.h），h3/h4 递减
+      const cls = hm[1].length <= 2 ? "h" : "h" + hm[1].length;
+      out.push('<p class="' + cls + '">' + inlineMD(hm[2]) + "</p>");
+      i++; continue;
+    }
+    if(/^(-{3,}|\*{3,})\s*$/.test(L)){ out.push("<hr>"); i++; continue; }
+    if(/^\s*&gt;\s|^\s*>\s/.test(L)){
+      // 引用块：连续 > 行合并
+      const quoteLines = [];
+      while(i < lines.length && /^\s*>\s?/.test(lines[i])){
+        quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
+        i++;
+      }
+      out.push("<blockquote>" + quoteLines.map(q => "<p>" + inlineMD(q) + "</p>").join("") + "</blockquote>");
+      continue;
+    }
+    if(/^\s*[-*+]\s+/.test(L) || /^\s*\d+\.\s+/.test(L)){
+      // 列表（无序/有序，支持嵌套）
+      let listHTML = "";
+      const stack = [];   // "ul" | "ol"
+      while(i < lines.length && (/^\s*[-*+]\s+/.test(lines[i]) || /^\s*\d+\.\s+/.test(lines[i]))){
+        const m = lines[i].match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+        const indent = Math.floor(m[1].replace(/\t/g, "  ").length / 2);
+        const type = /\d/.test(m[2]) ? "ol" : "ul";
+        while(stack.length < indent + 1){ listHTML += "<" + type + ">"; stack.push(type); }
+        while(stack.length > indent + 1){ listHTML += "</" + stack.pop() + ">"; }
+        while(stack.length && stack[stack.length-1] !== type && stack.length > indent + 1 - 0){ }
+        listHTML += "<li>" + inlineMD(m[3]) + "</li>";
+        i++;
+      }
+      while(stack.length) listHTML += "</" + stack.pop() + ">";
+      out.push(listHTML);
+      continue;
+    }
+    if(L.trim()){ out.push("<p>" + inlineMD(L) + "</p>"); }
     i++;
   }
   return out.join("\n");
