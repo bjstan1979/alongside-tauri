@@ -1125,7 +1125,7 @@ async function aiRespond(userText, quote){
       const mod = extractEditCommands(reply.body);
       dlogRes("aiRespond", "edits解析: " + (mod ? "成功, " + mod.edits.length + "条" + (mod.truncated ? "(截断修复)" : "") : "null, err=" + (lastEditParseError || "回复不含edits")));
       if(mod){
-        const okEdits = applyWorkspaceEdits(mod.edits, mod.reply);
+        const okEdits = await applyWorkspaceEdits(mod.edits, mod.reply);
         dlogRes("aiRespond", "工作区应用: " + (okEdits ? "成功" : "失败"));
         m.remove();   // 无论应用成败，状态消息都要让位
         if(okEdits){
@@ -1263,6 +1263,7 @@ let lastEditParseError = null;
 function applyEdits(md, edits){
   let text = md;
   const applied = [];
+  const imageJobs = [];
   for(let k = 0; k < edits.length; k++){
     const e = edits[k];
     const op = String(e.op || "");
@@ -1278,6 +1279,12 @@ function applyEdits(md, edits){
       return { ok: false, error: "第 " + (k+1) + " 条指令的 find 在笔记中命中了 " + n + " 处，需要更长的片段来唯一定位",
                partial: text, applied };
     }
+    if(op === "image"){
+      // 图片指令：不修改文本内容，收集起来由页面生图后插入
+      imageJobs.push({ find, prompt: ins });
+      applied.push("image");
+      continue;
+    }
     if(op === "replace"){
       text = text.replace(find, ins);
     } else if(op === "insert_after"){
@@ -1287,17 +1294,26 @@ function applyEdits(md, edits){
     } else if(op === "delete"){
       // 连带清理片段前后多余空行
       text = text.replace(find, "").replace(/\n{3,}/g, "\n\n");
-    } else {
+    } else if(op !== "image"){
       return { ok: false, error: "第 " + (k+1) + " 条指令的 op 未知：" + op, partial: text, applied };
     }
     applied.push(op);
   }
-  return { ok: true, text, applied };
+  // 兜底：模型用 markdown 图片语法（![alt](image)）插入图片时，转成生图任务
+  const mdImgRe = /!\[([^\]]*)\]\((image|image生成|生图)\)/g;
+  let mi;
+  while((mi = mdImgRe.exec(text)) !== null){
+    imageJobs.push({ find: "", prompt: mi[1], marker: mi[0] });
+  }
+  if(imageJobs.some(j => j.marker)){
+    text = text.replace(mdImgRe, "");
+  }
+  return { ok: true, text, applied, imageJobs };
 }
 
 /* 应用模型的修改：快照→改→可撤销；失败则报告原因，不污染工作区 */
 let lastSnapshot = null;
-function applyWorkspaceEdits(edits, replyText){
+async function applyWorkspaceEdits(edits, replyText){
   const cur = noteToMarkdown();
   const r = applyEdits(cur, edits);
   if(!r.ok){
@@ -1309,7 +1325,37 @@ function applyWorkspaceEdits(edits, replyText){
   saveAll(); updateWatch();
   editor.classList.add("flash");
   setTimeout(()=> editor.classList.remove("flash"), 1900);
+  // 图片指令：生图并插到定位段落之后
+  if(r.imageJobs && r.imageJobs.length){
+    for(const job of r.imageJobs){
+      const para = job.find ? (findParaByQuote(job.find.slice(0, 24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
+      await insertImageAt(para, job.prompt);
+    }
+  }
   return true;
+}
+
+/* 生图并插入到指定段落之后 */
+async function insertImageAt(para, prompt){
+  const tpl = document.createElement("template");
+  tpl.innerHTML = artWrap("img", "图片 · 实时生成中",
+    '<div class="ph-box"><div><i class="ph ph-image"></i><br>主题：「' + esc(prompt) + "」<br>正在调用本机 mmx 生成…</div></div>");
+  const ph = tpl.content.firstChild;
+  if(para && para.parentNode === editor) para.after(ph);
+  else editor.appendChild(ph);
+  ph.scrollIntoView({ block: "center", behavior: "smooth" });
+  try{
+    const dataUrl = await generateImageAtBridge(prompt);
+    ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
+      '<img src="' + dataUrl + '" alt="' + esc(prompt) + '" style="max-width:100%;border-radius:8px;display:block">');
+    saveAll(); updateWatch(); mascotTalk();
+    showToast("图片已插入");
+  }catch(err){
+    const box = ph.querySelector(".ph-box");
+    box.innerHTML = '<div><i class="ph ph-warning"></i><br>生成失败：' + esc(String(err.message||err).slice(0,120)) + '<br>确认 alongside-bridge.js 在运行后，点这里重试</div>';
+    box.style.cursor = "pointer";
+    box.addEventListener("click", ()=> retryImage(ph, prompt));
+  }
 }
 function undoWorkspaceChange(){
   if(!lastSnapshot){ showToast("没有可撤销的修改"); return; }
@@ -1977,10 +2023,11 @@ const SYSTEM_PROMPT = [
   "- 输出 JSON 时，除 JSON 外不要有任何其他文字。",
   "- 平时聊天、提问、建议时，正常说人话，不要用 JSON。",
   "",
-  "【图片生成】",
-  "软件接了图片生成能力。用户想要图片时，你输出一段图像提示词（一行，描述画面、主体、氛围），",
-  '格式：{"image_prompt": "提示词"}。提示词由你根据用户的意图和笔记内容来写，写中文即可。',
-  "不要解释，只输出这个 JSON。",
+  "【插入图片】",
+  "用户要在笔记里插入图片时，必须用 edits 且 op 为 image：find 是定位片段，text 是画面描述",
+  "（由你根据用户意图和笔记内容创作，中文，描述画面、主体、氛围）。例：",
+  '{"reply": "说明", "edits": [{"op": "image", "find": "锚点段落片段", "text": "暖黄灯光下的木桌，一把空椅子，几本书"}]}',
+  "严禁用 Markdown 图片语法插入图片，软件会自动生成真实图片并插入。",
 ].join("\n");
 
 /* 上下文组装：模型永远全量看到笔记 + 锚点 + 选区（需求1） */
