@@ -679,35 +679,47 @@ function saveAll(){
    旧版本保存的段落（如 <p>### 标题</p>）升级为真正的标题/列表/引用结构。
    只处理纯文本段落（无子元素），不动用户已格式化的内容和 AI 生成块。 */
 function upgradeLegacyMarkdown(){
-  // 只处理"无类名的纯文本段落"（旧版遗留），逐段原位替换：
-  // 标题→h/h2/h3/h4，列表/引用/分隔线→对应结构。绝不动已有 class 的元素。
+  // 检测"纯文本 Markdown 遗留"：任何块级节点的全部内容是一段纯文本，
+  // 且文本以 Markdown 前缀开头。逐段原位替换，已有格式（class）的绝不碰。
   let changed = false;
-  const paras = [...editor.childNodes].filter(n =>
-    (n.nodeType === 3 && n.textContent.trim()) ||   // 裸文本节点
-    (n.nodeType === 1 && n.tagName === "P" &&
-     n.className === "" &&                          // 无任何 class（不是 h/h2/h3）
-     n.children.length === 0 &&
-     /^(#{1,4}\s|[-*+]\s|\d+\.\s|>\s|---\s*$)/.test(n.textContent.trim())));
-  if(!paras.length) return false;
-  for(const node of paras){
+  const blocks = [...editor.childNodes].filter(n => {
+    if(n.nodeType === 3) return n.textContent.trim().length > 0;   // 裸文本
+    if(n.nodeType !== 1) return false;
+    if(!["P", "DIV"].includes(n.tagName)) return false;
+    if(n.className && /\bh\b|art/.test(n.className)) return false; // 标题/AI块不碰
+    if(n.children.length > 0) return false;                        // 有子元素说明已格式化
+    return /^(#{1,4}\s|[-*+]\s|\d+\.\s|>\s|---\s*$)/.test(n.textContent.trim());
+  });
+  if(!blocks.length){
+    dlogErr("upgrade", "未检测到可升级的Markdown段落");
+    return false;
+  }
+  dlogReq("upgrade", "发现 " + blocks.length + " 个Markdown遗留段落: " +
+    JSON.stringify(blocks.slice(0,3).map(b => firstChars(b.textContent.trim(), 20))));
+  for(const node of blocks){
     const text = node.textContent.trim();
     const tpl = document.createElement("template");
     tpl.innerHTML = mdToNoteHTML(text);
-    const frag = tpl.content;
-    const rendered = frag.firstChild;
+    const rendered = tpl.content.firstChild;
     if(!rendered) continue;
-    // 如果解析结果和原来一样（普通段落），保留原节点不动
-    if(rendered.tagName === "P" && !rendered.className){ continue; }
-    node.parentNode.replaceChild(frag, node);
+    if(rendered.tagName === "P" && !rendered.className) continue;  // 解析无结构变化
+    node.parentNode.replaceChild(tpl.content, node);
     changed = true;
+    dlogRes("upgrade", "已渲染: " + JSON.stringify(firstChars(text, 20)) + " → " + rendered.tagName + "." + (rendered.className||""));
   }
+  if(changed){ saveAll(); dlogRes("upgrade", "工作区已更新保存"); }
   return changed;
 }
 function loadNote(){
   const saved = localStorage.getItem("alongside.note");
   if(saved && saved.includes("<p")){ editor.innerHTML = saved; } else { editor.innerHTML = SEED; }
   // 旧版本遗留的纯文本 Markdown（如 ### 开头的段落）升级渲染
-  try{ upgradeLegacyMarkdown(); }catch(e){}
+  try{
+    const upgraded = upgradeLegacyMarkdown();
+    if(upgraded) showToast("已自动格式化旧版 Markdown 标记");
+  }catch(e){
+    dlogErr("upgrade", "升级失败: " + e.message);
+  }
   const m = localStorage.getItem("alongside.mode");
   if(m && COOLDOWN.hasOwnProperty(m)){ state.mode = m; syncModeUI(); }
 }
