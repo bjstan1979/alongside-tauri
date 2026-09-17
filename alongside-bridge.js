@@ -75,6 +75,19 @@ function json(res, code, obj){
   res.end(JSON.stringify(obj));
 }
 
+/* ---------- anysearch 网络搜索 ---------- */
+const ANYSEARCH = path.join(os.homedir(), ".agents/skills/anysearch/scripts/anysearch_cli.py");
+function webSearch(query, maxResults = 5){
+  return new Promise((resolve, reject) => {
+    execFile("python3", [ANYSEARCH, "search", String(query).slice(0, 300), "--max_results", String(maxResults)],
+      { timeout: 60000, maxBuffer: 4 * 1024 * 1024, cwd: path.dirname(ANYSEARCH) },
+      (err, stdout, stderr) => {
+        if(err && !stdout) return reject(new Error(err.message + (stderr ? " " + stderr.slice(0, 200) : "")));
+        resolve(stdout || "");
+      });
+  });
+}
+
 /* ---------- mmx 图片生成 ---------- */
 function generateImage(prompt){
   return new Promise((resolve, reject) => {
@@ -206,6 +219,20 @@ const server = http.createServer(async (req, res) => {
       const limit = Math.min(parseInt(u.searchParams.get("limit")) || 200, 1000);
       const rows = db.prepare("SELECT level, tag, detail, created_at FROM events ORDER BY id DESC LIMIT ?").all(limit);
       return json(res, 200, { logs: rows });
+    }
+
+    /* ---- 网络搜索 ---- */
+    if(u.pathname === "/api/search" && req.method === "POST"){
+      const { query, max_results } = JSON.parse(await readBody(req));
+      if(!query) return json(res, 400, { error: "query required" });
+      try{
+        const raw = await webSearch(query, Math.min(parseInt(max_results) || 5, 10));
+        log("search OK:", String(query).slice(0, 50));
+        return json(res, 200, { raw });
+      }catch(err){
+        log("search FAIL:", String(err.message).slice(0, 150));
+        return json(res, 500, { error: err.message });
+      }
     }
 
     /* ---- 图片生成 ---- */

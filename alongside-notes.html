@@ -1200,43 +1200,7 @@ async function aiRespond(userText, quote){
       // 新协议：tool_calls（真正的工具调用）
       if(reply.toolCalls && reply.toolCalls.length){
         m.remove();
-        for(const tc of reply.toolCalls){
-          try{
-            const args = JSON.parse(tc.function?.arguments || "{}");
-            if(tc.function?.name === "apply_edits"){
-              dlogRes("tool", "apply_edits: " + (args.edits||[]).length + "条");
-              const okEdits = await applyWorkspaceEdits(args.edits, args.reply || "已修改");
-              if(okEdits){
-                addAIMsg({
-                  body: (args.reply || "已修改") + "\n（工作区已更新，不满意点下面撤销。）",
-                  actions: [{ label: "撤销修改", onClick: () => undoWorkspaceChange() }],
-                });
-                showToast("并肩已修改你的笔记");
-              }
-            } else if(tc.function?.name === "insert_image"){
-              dlogRes("tool", "insert_image: " + firstChars(args.prompt||"", 30));
-              const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0, 24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
-              await insertImageAt(para, args.prompt || "插画");
-            } else if(tc.function?.name === "search_notes"){
-              const out = await toolSearchNotes(args.query);
-              addAIMsg({ body: out });
-            } else if(tc.function?.name === "load_note"){
-              const out = await toolLoadNote(args.title);
-              addAIMsg({ body: out });
-            } else if(tc.function?.name === "save_note"){
-              const out = await toolSaveNote(args.title);
-              addAIMsg({ body: out });
-            } else if(tc.function?.name === "new_note"){
-              const out = await toolNewNote(args.title);
-              addAIMsg({ body: out });
-            } else {
-              dlogErr("tool", "未知工具: " + tc.function?.name);
-            }
-          }catch(err){
-            dlogErr("tool", "执行失败: " + err.message);
-            addAIMsg({ body: "工具执行失败：" + err.message });
-          }
-        }
+        await handleToolCalls(reply.toolCalls, userText);
         state.generating = false; mascotTalk();
         return;
       }
@@ -1285,6 +1249,77 @@ async function aiRespond(userText, quote){
     return;
   }
   if(reply.body) addAIMsg({ body: reply.body, actions });
+}
+
+/* 执行模型的 tool_calls（支持两轮链式：如 web_search 结果再交给模型整理成 edits） */
+async function handleToolCalls(toolCalls, originalUserText, depth = 0){
+  for(const tc of toolCalls){
+    try{
+      const args = JSON.parse(tc.function?.arguments || "{}");
+      if(tc.function?.name === "apply_edits"){
+        dlogRes("tool", "apply_edits: " + (args.edits||[]).length + "条");
+        const okEdits = await applyWorkspaceEdits(args.edits, args.reply || "已修改");
+        if(okEdits){
+          addAIMsg({
+            body: (args.reply || "已修改") + "\n（工作区已更新，不满意点下面撤销。）",
+            actions: [{ label: "撤销修改", onClick: () => undoWorkspaceChange() }],
+          });
+          showToast("并肩已修改你的笔记");
+        }
+      } else if(tc.function?.name === "insert_image"){
+        dlogRes("tool", "insert_image: " + firstChars(args.prompt||"", 30));
+        const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0, 24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
+        await insertImageAt(para, args.prompt || "插画");
+      } else if(tc.function?.name === "web_search"){
+        dlogRes("tool", "web_search: " + firstChars(args.query||"", 30));
+        try{
+          const res = await fetch(BRIDGE_URL + "/api/search", {
+            method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ query: args.query, max_results: args.max_results || 5 }),
+          });
+          const data = await res.json();
+          if(data.error){ addAIMsg({ body: "搜索失败：" + data.error }); continue; }
+          // 第二轮：把搜索结果交回模型，由它决定整理成 edits 插入还是直接回答
+          if(depth < 2){
+            const followup = await callRealAPI(
+              "【搜索结果： " + args.query + "】\n" + data.raw.slice(0, 4000) +
+              "\n\n请基于以上搜索结果完成用户最初的请求：" + firstChars(originalUserText, 80) +
+              "\n若应把信息插入笔记，调用 apply_edits；若只是回答问题，直接说话。",
+              null, null
+            );
+            if(followup.toolCalls && followup.toolCalls.length){
+              await handleToolCalls(followup.toolCalls, originalUserText, depth + 1);
+            }
+            // 无论有没有工具调用，content 文本（模型的说明）都要显示
+            if(followup.body){
+              addAIMsg({ body: followup.body });
+            }
+          } else {
+            addAIMsg({ body: "搜索完成，但结果处理深度已达上限。请基于结果继续提问。" });
+          }
+        }catch(err){
+          addAIMsg({ body: "搜索失败：" + friendlyError(err) });
+        }
+      } else if(tc.function?.name === "search_notes"){
+        const out = await toolSearchNotes(args.query);
+        addAIMsg({ body: out });
+      } else if(tc.function?.name === "load_note"){
+        const out = await toolLoadNote(args.title);
+        addAIMsg({ body: out });
+      } else if(tc.function?.name === "save_note"){
+        const out = await toolSaveNote(args.title);
+        addAIMsg({ body: out });
+      } else if(tc.function?.name === "new_note"){
+        const out = await toolNewNote(args.title);
+        addAIMsg({ body: out });
+      } else {
+        dlogErr("tool", "未知工具: " + tc.function?.name);
+      }
+    }catch(err){
+      dlogErr("tool", "执行失败: " + err.message);
+      addAIMsg({ body: "工具执行失败：" + err.message });
+    }
+  }
 }
 
 /* 把底层错误翻译成用户能懂的提示 */
@@ -2174,6 +2209,21 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "web_search",
+      description: "实时网络搜索。用户提到书、地点、新闻、活动、人物、事实核查等需要外部信息时调用；用户要求在笔记里插入某本书/某个地址/某个会展/某条新闻的信息时也先用此工具检索，再用 insert_after/insert_before 把整理好的信息插入笔记。",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "搜索关键词" },
+          max_results: { type: "number", description: "结果数量，默认5，最多10" }
+        },
+        required: ["query"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "insert_image",
       description: "在笔记指定位置插入一张AI生成的图片。用户想要图片时调用。画面描述由你根据用户意图和笔记内容创作。",
       parameters: {
@@ -2254,7 +2304,8 @@ async function callRealAPI(userText, quote, onDelta){
     const msg = data.choices?.[0]?.message || {};
     if(msg.tool_calls && msg.tool_calls.length){
       dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map(t => t.function?.name).join(", "));
-      return { toolCalls: msg.tool_calls, body: "" };
+      const contentText = stripThink(msg.content?.trim() || "");
+      return { toolCalls: msg.tool_calls, body: contentText };
     }
     return { body: stripThink(msg.content?.trim() || "（模型返回为空）") };
   }
