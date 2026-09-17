@@ -352,6 +352,34 @@ body{
 }
 .toast.show{ opacity: 1; }
 
+/* 日志面板 */
+.log-panel{
+  position: fixed; top: 60px; right: 16px; z-index: 55;
+  width: 640px; max-width: calc(100vw - 32px);
+  height: 420px;
+  background: var(--paper); border:1px solid var(--line);
+  border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0,0,0,.18);
+  display:none; flex-direction: column; overflow: hidden;
+}
+.log-panel.open{ display:flex; }
+.lp-head{
+  display:flex; align-items:center; gap:8px;
+  padding: 8px 12px; border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--ink-2); background: var(--bg);
+}
+.lp-head span{ flex:1; }
+.lp-btn{
+  border:1px solid var(--line); background:var(--paper); color:var(--ink-2);
+  font-family:var(--font); font-size:11px; padding: 3px 10px;
+  border-radius: 6px; cursor:pointer;
+}
+.lp-btn:hover{ color:var(--accent); border-color: var(--accent-line); }
+#logPanelBody{
+  flex:1; overflow:auto; padding: 10px 12px;
+  font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.7;
+  color: var(--ink-2); white-space: pre-wrap; word-break: break-all;
+}
+
 /* 设置弹层 */
 .settings{
   position: fixed; top: 60px; right: 16px; z-index: 50;
@@ -419,6 +447,7 @@ body{
   </div>
   <button class="icon-btn" id="saveMdBtn" title="笔记存为 .md 文件"><i class="ph ph-download-simple"></i></button>
   <button class="icon-btn" id="loadMdBtn" title="从 .md 文件读入笔记"><i class="ph ph-upload-simple"></i></button>
+  <button class="icon-btn" id="logBtn" title="运行日志"><i class="ph ph-terminal-window"></i></button>
   <button class="icon-btn" id="settingsBtn" title="设置"><i class="ph ph-gear-six"></i></button>
 </header>
 
@@ -481,6 +510,16 @@ body{
 <button class="sel-btn" id="selBtn"><i class="ph ph-chats-circle"></i>聊聊这句</button>
 <div class="toast" id="toast"></div>
 
+<div class="log-panel" id="logPanel">
+  <div class="lp-head">
+    <span>运行日志（最近200条，含模型请求/响应/错误）</span>
+    <button class="lp-btn" id="logClear">清空</button>
+    <button class="lp-btn" id="logCopy">复制全部</button>
+    <button class="lp-btn" id="logClose">关闭</button>
+  </div>
+  <pre id="logPanelBody"></pre>
+</div>
+
 <div class="settings" id="settings">
   <h3>接入真实模型（可选）</h3>
   <label>接口地址（OpenAI 兼容）</label>
@@ -507,6 +546,30 @@ body{
 
 const $ = s => document.querySelector(s);
 const editor = $("#editor");
+
+/* ---------- 运行日志（诊断用） ----------
+   双击气泡标题栏打开日志面板；也输出到浏览器控制台。
+   记录模型调用的每个阶段、输入输出大小、错误与状态迁移，
+   这样"模型没回应"可以从猜测变成查证。 */
+const LOG_KEY = "alongside.logs";
+function dlog(level, tag, detail){
+  const entry = { t: new Date().toLocaleTimeString("zh-CN", {hour12:false}), level, tag, detail: String(detail).slice(0, 500) };
+  try{
+    const logs = JSON.parse(localStorage.getItem(LOG_KEY) || "[]");
+    logs.push(entry);
+    while(logs.length > 200) logs.shift();
+    localStorage.setItem(LOG_KEY, JSON.stringify(logs));
+  }catch(e){}
+  const line = "[" + entry.t + "] " + level + " " + tag + ": " + entry.detail;
+  if(level === "ERR") console.error(line); else console.log(line);
+  const panel = document.getElementById("logPanelBody");
+  if(panel){
+    panel.textContent = line + "\n" + panel.textContent;
+  }
+}
+function dlogReq(tag, detail){ dlog("REQ", tag, detail); }
+function dlogRes(tag, detail){ dlog("RES", tag, detail); }
+function dlogErr(tag, detail){ dlog("ERR", tag, detail); }
 const orb = $("#orb");
 const bubble = $("#bubble");
 const bThread = $("#bThread");
@@ -898,12 +961,14 @@ function addStreamingMsg(){
 }
 
 async function aiRespond(userText, quote){
+  dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
   state.generating = true;
   setMascot("thinking");
   // 编辑指令（表格/导图/待办）本地直接处理，不耗模型调用；
   // 真实模型模式下也同样生效
   const cmd = parseCommand(userText);
   if(cmd){
+    dlogRes("aiRespond", "本地指令规则命中，不调用模型");
     addAIMsg({ quote, body: cmd.body });
     if(cmd.insertHTML) insertArtifact(cmd.insertHTML);
     state.generating = false; mascotTalk();
@@ -954,8 +1019,10 @@ async function aiRespond(userText, quote){
       if(!firstContent) clearInterval(heartbeat);
       // 工作区修改协议：模型交回编辑指令数组
       const mod = extractEditCommands(reply.body);
+      dlogRes("aiRespond", "edits解析: " + (mod ? "成功, " + mod.edits.length + "条" + (mod.truncated ? "(截断修复)" : "") : "null, err=" + (lastEditParseError || "回复不含edits")));
       if(mod){
         const okEdits = applyWorkspaceEdits(mod.edits, mod.reply);
+        dlogRes("aiRespond", "工作区应用: " + (okEdits ? "成功" : "失败"));
         m.remove();   // 无论应用成败，状态消息都要让位
         if(okEdits){
           let note = mod.reply + "\n（工作区已更新，不满意点下面撤销。）";
@@ -975,6 +1042,7 @@ async function aiRespond(userText, quote){
         }
       } else {
         // 兜底：模型返回了空内容（理论上不该发生，但绝不让用户面对沉默）
+        dlogErr("aiRespond", "空回复分支触发! body=" + JSON.stringify(reply.body));
         m.classList.remove("b-status");
         m.textContent = "模型返回了空回复。可能是服务波动，重发一次试试。";
         m.appendChild(el("div", "b-time", timeStr()));
@@ -1775,7 +1843,12 @@ function buildSystemPrompt(){
 
 async function callRealAPI(userText, quote, onDelta){
   const c = cfg();
-  const contextMsg = (quote ? "【正在讨论的选区】" + quote + "\n" : "") + "【用户刚说的话】" + userText;
+  const sysPrompt = buildSystemPrompt();
+  const contextMsg = (quote ? "\u3010\u6b63\u5728\u8ba8\u8bba\u7684\u9009\u533a\u3011" + quote + "\n" : "") + "\u3010\u7528\u6237\u521a\u8bf4\u7684\u8bdd\u3011" + userText;
+  dlogReq("callRealAPI", "start | stream=" + !!onDelta +
+    " | sys=" + sysPrompt.length + " | user=" + contextMsg.length +
+    " | text=" + JSON.stringify(firstChars(userText, 60)));
+  const t0 = Date.now();
   const res = await fetch(c.base.replace(/\/$/,"") + "/chat/completions", {
     method: "POST",
     headers: {
@@ -1785,15 +1858,20 @@ async function callRealAPI(userText, quote, onDelta){
     body: JSON.stringify({
       model: c.model,
       messages: [
-        { role: "system", content: buildSystemPrompt() },
+        { role: "system", content: sysPrompt },
         { role: "user", content: contextMsg },
       ],
-      max_tokens: 4000,   // M3 的思考 token 会计入上限：实测纯思考即可耗尽 900
+      max_tokens: 4000,
       temperature: 0.7,
       stream: !!onDelta,
     }),
   });
-  if(!res.ok) throw new Error("HTTP " + res.status);
+  dlogRes("callRealAPI", "HTTP " + res.status + " | " + ((Date.now()-t0)/1000).toFixed(1) + "s | " + res.headers.get("content-type"));
+  if(!res.ok){
+    const errBody = await res.text().catch(() => "");
+    dlogErr("callRealAPI", "HTTP " + res.status + " body: " + errBody.slice(0, 300));
+    throw new Error("HTTP " + res.status);
+  }
   if(!onDelta){
     const data = await res.json();
     return { body: stripThink(data.choices?.[0]?.message?.content?.trim() || "（模型返回为空）") };
@@ -1818,7 +1896,7 @@ async function callRealAPI(userText, quote, onDelta){
     }
     if(visible) onDelta(visible);
   };
-  let buf2 = "";
+  let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0;
   while(true){
     const {done, value} = await reader.read();
     if(done) break;
@@ -1827,16 +1905,23 @@ async function callRealAPI(userText, quote, onDelta){
     while((nl = buf2.indexOf("\n")) >= 0){
       const line = buf2.slice(0, nl).trim();
       buf2 = buf2.slice(nl + 1);
-      if(!line.startsWith("data:")) continue;
+      if(!line.startsWith("data:")) { if(line) dlogErr("SSE", "非data行: " + line.slice(0, 120)); continue; }
       const p = line.slice(5).trim();
       if(p === "[DONE]") continue;
       try{
-        const d = JSON.parse(p).choices?.[0]?.delta?.content;
-        if(d) feed(d);
-      }catch(e){}
+        const j = JSON.parse(p);
+        if(j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
+        const d = j.choices?.[0]?.delta?.content;
+        if(d){ sseChunks++; feed(d); }
+      }catch(e){ sseParseFails++; dlogErr("SSE", "chunk解析失败#" + sseParseFails + ": " + p.slice(0, 120)); }
     }
   }
-  return { body: (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim() || "（模型返回为空）" };
+  dlogRes("stream", "chunks=" + sseChunks + " | 解析失败=" + sseParseFails +
+    " | finish=" + finishReason + " | visible=" + visible.length + "字 | raw=" + raw.length + "字" +
+    (visible.length === 0 ? " | 可见内容为空! raw=" + JSON.stringify(raw.slice(0,150)) : ""));
+  const body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim() || "（模型返回为空）";
+  if(body === "（模型返回为空）") dlogErr("callRealAPI", "空回复! finish=" + finishReason + " raw=" + JSON.stringify(raw.slice(0,200)));
+  return { body, finishReason };
 }
 /* 剥掉推理模型的思考标签（MiniMax-M3 等会输出 <think>…</think>） */
 function stripThink(s){
@@ -1990,6 +2075,23 @@ $("#cfgReset").addEventListener("click", ()=>{
   updateWatch();
   settings.classList.remove("open");
   showToast("已恢复示例笔记");
+});
+/* 日志面板交互 */
+$("#logBtn").addEventListener("click", ()=>{
+  const p = $("#logPanel");
+  if(p.classList.contains("open")){ p.classList.remove("open"); return; }
+  const logs = (()=>{ try{ return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); }catch(e){ return []; } })();
+  $("#logPanelBody").textContent = logs.slice().reverse().map(l =>
+    "[" + l.t + "] " + l.level + " " + l.tag + ": " + l.detail).join("\n") || "(暂无日志)";
+  p.classList.add("open");
+});
+$("#logClose").addEventListener("click", ()=> $("#logPanel").classList.remove("open"));
+$("#logClear").addEventListener("click", ()=>{ localStorage.removeItem(LOG_KEY); $("#logPanelBody").textContent = "(已清空)"; });
+$("#logCopy").addEventListener("click", async ()=>{
+  const logs = (()=>{ try{ return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); }catch(e){ return []; } })();
+  const text = logs.map(l => "[" + l.t + "] " + l.level + " " + l.tag + ": " + l.detail).join("\n");
+  try{ await navigator.clipboard.writeText(text); showToast("日志已复制"); }
+  catch(e){ showToast("复制失败，请手动选择文本"); }
 });
 $("#saveMdBtn").addEventListener("click", downloadMD);
 $("#loadMdBtn").addEventListener("click", loadMDFile);
