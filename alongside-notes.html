@@ -329,7 +329,18 @@ body{
 .art-tag{
   font-size: 10.5px; color: var(--ink-3);
   margin-bottom: 8px; letter-spacing: .02em;
+  display: flex; align-items: center;
 }
+.art-del{
+  margin-left: auto;
+  border: 0; background: transparent; color: var(--ink-3);
+  width: 20px; height: 20px; border-radius: 5px;
+  display: grid; place-items: center;
+  font-size: 12px; cursor: pointer;
+  opacity: 0; transition: all .15s ease;
+}
+.art:hover .art-del{ opacity: 1; }
+.art-del:hover{ color: #b91c1c; background: color-mix(in srgb, #b91c1c 8%, transparent); }
 .art table{ border-collapse: collapse; width: 100%; }
 .art th, .art td{ border: 1px solid var(--line); padding: 6px 10px; font-size: 13.5px; text-align: left; }
 .art th{ background: var(--accent-soft); font-weight: 600; }
@@ -1918,8 +1929,23 @@ function parseCommand(text){
 }
 function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function artWrap(cls, tag, inner){
-  return '<div class="art ' + cls + '" contenteditable="false"><div class="art-tag">' + tag + ' · 并肩生成，可改</div>' + inner + "</div>";
+  return '<div class="art ' + cls + '" contenteditable="false"><div class="art-tag">' + tag + ' · 并肩生成，可改' +
+    '<button class="art-del" title="删除这个块" contenteditable="false"><i class="ph ph-x"></i></button>' +
+    '</div>' + inner + "</div>";
 }
+/* 事件委托：点删除按钮移除整个 art 块（对所有已存在和将来插入的块都生效） */
+document.addEventListener("click", e=>{
+  const del = e.target.closest(".art-del");
+  if(!del) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const art = del.closest(".art");
+  if(art){
+    art.remove();
+    saveAll(); updateWatch();
+    showToast("已删除该块");
+  }
+});
 function tableHTML(src){
   const rows = src.split(/\n+|。|；|;/).map(s=>s.trim()).filter(Boolean);
   const cellsOf = r => r.split(/[，,、]/).map(c=>c.trim()).filter(Boolean);
