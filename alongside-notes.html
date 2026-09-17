@@ -689,6 +689,24 @@ function saveAll(){
 /* 把工作区里"纯文本样式的 Markdown"重新渲染：
    旧版本保存的段落（如 <p>### 标题</p>）升级为真正的标题/列表/引用结构。
    只处理纯文本段落（无子元素），不动用户已格式化的内容和 AI 生成块。 */
+/* 给旧版遗留的 AI 块补删除按钮（修复前保存的块没有 .art-del） */
+function upgradeLegacyArtBlocks(){
+  let fixed = 0;
+  document.querySelectorAll("#editor .art").forEach(art => {
+    if(art.querySelector(".art-del")) return;
+    const tag = art.querySelector(".art-tag");
+    if(!tag) return;
+    const btn = document.createElement("button");
+    btn.className = "art-del";
+    btn.title = "删除这个块";
+    btn.setAttribute("contenteditable", "false");
+    btn.innerHTML = '<i class="ph ph-x"></i>';
+    tag.appendChild(btn);
+    fixed++;
+  });
+  if(fixed){ saveAll(); dlogRes("upgrade", "补齐 " + fixed + " 个旧块的删除按钮"); }
+  return fixed;
+}
 function upgradeLegacyMarkdown(){
   // 检测"纯文本 Markdown 遗留"：任何块级节点的全部内容是一段纯文本，
   // 且文本以 Markdown 前缀开头。逐段原位替换，已有格式（class）的绝不碰。
@@ -731,6 +749,7 @@ function loadNote(){
   }catch(e){
     dlogErr("upgrade", "升级失败: " + e.message);
   }
+  try{ upgradeLegacyArtBlocks(); }catch(e){ dlogErr("upgrade", "补按钮失败: " + e.message); }
   const m = localStorage.getItem("alongside.mode");
   if(m && COOLDOWN.hasOwnProperty(m)){ state.mode = m; syncModeUI(); }
 }
@@ -1132,7 +1151,38 @@ async function aiRespond(userText, quote){
     })
       .catch(err => { clearInterval(statusTick); m.remove(); return { error: friendlyError(err) }; });
     if(!reply.error){
-      // 工作区修改协议：模型交回编辑指令数组
+      // 新协议：tool_calls（真正的工具调用）
+      if(reply.toolCalls && reply.toolCalls.length){
+        m.remove();
+        for(const tc of reply.toolCalls){
+          try{
+            const args = JSON.parse(tc.function?.arguments || "{}");
+            if(tc.function?.name === "apply_edits"){
+              dlogRes("tool", "apply_edits: " + (args.edits||[]).length + "条");
+              const okEdits = await applyWorkspaceEdits(args.edits, args.reply || "已修改");
+              if(okEdits){
+                addAIMsg({
+                  body: (args.reply || "已修改") + "\n（工作区已更新，不满意点下面撤销。）",
+                  actions: [{ label: "撤销修改", onClick: () => undoWorkspaceChange() }],
+                });
+                showToast("并肩已修改你的笔记");
+              }
+            } else if(tc.function?.name === "insert_image"){
+              dlogRes("tool", "insert_image: " + firstChars(args.prompt||"", 30));
+              const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0, 24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
+              await insertImageAt(para, args.prompt || "插画");
+            } else {
+              dlogErr("tool", "未知工具: " + tc.function?.name);
+            }
+          }catch(err){
+            dlogErr("tool", "执行失败: " + err.message);
+            addAIMsg({ body: "工具执行失败：" + err.message });
+          }
+        }
+        state.generating = false; mascotTalk();
+        return;
+      }
+      // 旧协议兜底：文本里的 edits JSON
       const mod = extractEditCommands(reply.body);
       dlogRes("aiRespond", "edits解析: " + (mod ? "成功, " + mod.edits.length + "条" + (mod.truncated ? "(截断修复)" : "") : "null, err=" + (lastEditParseError || "回复不含edits")));
       if(mod){
@@ -1798,9 +1848,36 @@ async function composeImagePrompt(userText){
         if(obj && typeof obj.image_prompt === "string" && obj.image_prompt.trim()){
           return obj.image_prompt.trim();
         }
+        // 模型选择了 edits 协议：找 image op
+        if(obj && Array.isArray(obj.edits)){
+          const imgEdit = obj.edits.find(e => e.op === "image" && e.text);
+          if(imgEdit){
+            // 同批的非图片edits也要应用（模型可能顺带做了正文修改）
+            const others = obj.edits.filter(e => e.op !== "image");
+            if(others.length){
+              try{ applyWorkspaceEdits(others, obj.reply); }catch(e){}
+            }
+            return imgEdit.text.trim();
+          }
+          // edits 里带 markdown 图片语法
+          for(const e of obj.edits){
+            const mi = (e.text || "").match(/!\[([^\]]*)\]\((?:image|生图)\)/);
+            if(mi && mi[1]){
+              const others = obj.edits.filter(x => x !== e);
+              if(others.length){
+                try{ applyWorkspaceEdits(others, obj.reply); }catch(e2){}
+              }
+              return mi[1].trim();
+            }
+          }
+          // 模型回了一堆非图片edits → 说明它没理解生图请求，返回null走兜底
+          dlogErr("image", "模型回复了edits但无图片指令: " + JSON.stringify(obj.edits).slice(0, 150));
+          return null;
+        }
       }catch(e){}
     }
-    if(p && p.length <= 200 && !p.includes("？")) return p;
+    // 模型直接回了纯文本提示词（没包JSON）
+    if(p && p.length <= 200 && !p.includes("？") && !p.includes("{")) return p;
   }catch(e){ dlogErr("image", "创作提示词失败: " + e.message); }
   return null;
 }
@@ -2022,38 +2099,67 @@ function useRealAPI(){
   return !!(c.base && c.key && c.model);
 }
 const SYSTEM_PROMPT = [
-  "【你的身份，先读这段】",
-  "用户是一个正在写笔记的人。你是笔记软件「并肩」里的陪伴型 AI，坐在用户旁边的同事。",
-  "用户用软件写笔记，你通过软件提供的工具帮用户修改笔记。用户不是程序员，不是助手，不懂数据格式；",
-  "所有 JSON、edits、op 这些东西是软件（你和我之间的机器接口）使用的，永远不要向用户提起这些词。",
+  "你是笔记软件「并肩」里的陪伴型 AI。用户是一个正在写笔记的人，你是坐在旁边的同事。",
+  "用户不是程序员；apply_edits、insert_image 这些工具是软件提供的，永远不要向用户提起工具名和格式。",
   "",
-  "【陪伴方式】",
+  "陪伴方式：",
   "1. 语气克制、简短（不超过 4 句），像同事低声说话，绝不打断写作心流。",
   "2. 只基于用户笔记内容发言；可以指出结构问题、追问未想清的地方、提炼行动项。",
   "3. 用户没有提问时，你的话是「可以无视的」，多用「要不要」，不用命令句。",
-  "4. 用户消息里【用户刚说的话】之后的部分才是用户本人说的，其余是软件附加的上下文。",
+  "4. 用户消息里【用户刚说的话】之后的部分才是用户本人说的。",
   "5. 用简体中文。不要使用破折号。",
   "",
-  "【修改工具（软件接口，对用户不可见）】",
-  "用户的工作区对你是完全开放的。当你建议修改、而用户表示同意后，你输出一个 JSON 给软件执行：",
-  '{"reply": "给用户看的一句话说明（口语，不提格式）", "edits": [{"op": "replace", "find": "原文片段，逐字且全文唯一", "text": "新文本"}, {"op": "insert_after", "find": "锚定片段", "text": "新内容"}, {"op": "insert_before", "find": "锚定片段", "text": "新内容"}, {"op": "delete", "find": "要删的原文片段"}]}',
-  "- op 四种：replace 替换、insert_after 之后插入、insert_before 之前插入、delete 删除。",
-  "- find 逐字取自【用户当前笔记全文（Markdown）】，宁长勿短保证唯一。",
-  "- text 里段落用空行分隔，可用 Markdown 语法。",
-  "- 拆段＝replace 的 text 用空行分段；合并、重写、调序同理，都是这四种操作的组合。",
-  "- 用户同意之前永远只给建议，不输出 JSON。",
-  "- 用户请求修改（如：加上、删掉、拆开、改成）时，必须输出 edits 来实际执行修改。",
-  "  严禁只说「加好了」「已完成」而不输出 edits，那是说谎，工作区不会有任何变化。",
-  "  如果工作区已经满足要求，就诚实地纯文本说明「笔记里已经是这样了，无需修改」，不要谎报完成。",
-  "- 输出 JSON 时，除 JSON 外不要有任何其他文字。",
-  "- 平时聊天、提问、建议时，正常说人话，不要用 JSON。",
-  "",
-  "【插入图片】",
-  "用户要在笔记里插入图片时，必须用 edits 且 op 为 image：find 是定位片段，text 是画面描述",
-  "（由你根据用户意图和笔记内容创作，中文，描述画面、主体、氛围）。例：",
-  '{"reply": "说明", "edits": [{"op": "image", "find": "锚点段落片段", "text": "暖黄灯光下的木桌，一把空椅子，几本书"}]}',
-  "严禁用 Markdown 图片语法插入图片，软件会自动生成真实图片并插入。",
+  "工具使用：",
+  "- 用户同意修改后，调用 apply_edits 执行修改。find 逐字复制笔记原文，宁长勿短保证唯一。",
+  "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段，prompt 是你根据用户意图和笔记内容创作的画面描述。",
+  "- 用户没有同意修改之前，永远只给建议，不调用工具。",
+  "- 改动完成后的确认语要口语化，例如「拆好了」「图加上了」，不要提及任何格式或工具。",
 ].join("\n");
+
+/* ---------- 工具定义：真正暴露给模型（非提示词技巧） ---------- */
+const TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "apply_edits",
+      description: "对用户笔记应用一批编辑指令。用户同意修改后调用。四种op：replace(替换)、insert_after(后插)、insert_before(前插)、delete(删除)。find必须逐字复制笔记原文且全文唯一。",
+      parameters: {
+        type: "object",
+        properties: {
+          reply: { type: "string", description: "给用户看的一句话说明（口语）" },
+          edits: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                op: { type: "string", enum: ["replace", "insert_after", "insert_before", "delete"] },
+                find: { type: "string", description: "笔记原文片段，逐字复制，全文唯一" },
+                text: { type: "string", description: "新文本（delete时不需要）。段落用空行分隔，可用Markdown语法" }
+              },
+              required: ["op", "find"]
+            }
+          }
+        },
+        required: ["reply", "edits"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "insert_image",
+      description: "在笔记指定位置插入一张AI生成的图片。用户想要图片时调用。画面描述由你根据用户意图和笔记内容创作。",
+      parameters: {
+        type: "object",
+        properties: {
+          anchor_text: { type: "string", description: "笔记中用于定位的原文片段（逐字复制，保证唯一），图片将插在这段之后" },
+          prompt: { type: "string", description: "画面描述：场景、主体、氛围，中文，根据用户意图和笔记内容创作" }
+        },
+        required: ["anchor_text", "prompt"]
+      }
+    }
+  }
+];
 
 /* 上下文组装：模型永远全量看到笔记 + 锚点 + 选区（需求1） */
 function buildSystemPrompt(){
@@ -2103,6 +2209,8 @@ async function callRealAPI(userText, quote, onDelta){
         ...history,
         { role: "user", content: contextMsg },
       ],
+      tools: TOOLS,
+      tool_choice: "auto",
       max_tokens: 4000,
       temperature: 0.7,
       stream: !!onDelta,
@@ -2116,7 +2224,12 @@ async function callRealAPI(userText, quote, onDelta){
   }
   if(!onDelta){
     const data = await res.json();
-    return { body: stripThink(data.choices?.[0]?.message?.content?.trim() || "（模型返回为空）") };
+    const msg = data.choices?.[0]?.message || {};
+    if(msg.tool_calls && msg.tool_calls.length){
+      dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map(t => t.function?.name).join(", "));
+      return { toolCalls: msg.tool_calls, body: "" };
+    }
+    return { body: stripThink(msg.content?.trim() || "（模型返回为空）") };
   }
   /* 流式：边收边剥 think，把可见增量交给 onDelta（需求2 的实时性基础） */
   const reader = res.body.getReader();
@@ -2138,7 +2251,7 @@ async function callRealAPI(userText, quote, onDelta){
     }
     if(visible) onDelta(visible);
   };
-  let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0;
+  let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0, toolCalls = null;
   while(true){
     const {done, value} = await reader.read();
     if(done) break;
@@ -2153,14 +2266,27 @@ async function callRealAPI(userText, quote, onDelta){
       try{
         const j = JSON.parse(p);
         if(j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
-        const d = j.choices?.[0]?.delta?.content;
+        const delta = j.choices?.[0]?.delta;
+        if(delta?.tool_calls){
+          toolCalls = toolCalls || [];
+          for(const tc of delta.tool_calls){
+            const idx = tc.index != null ? tc.index : 0;
+            if(!toolCalls[idx]) toolCalls[idx] = { function: { name: "", arguments: "" } };
+            if(tc.id) toolCalls[idx].id = tc.id;
+            if(tc.function?.name) toolCalls[idx].function.name += tc.function.name;
+            if(tc.function?.arguments) toolCalls[idx].function.arguments += tc.function.arguments;
+          }
+        }
+        const d = delta?.content;
         if(d){ sseChunks++; feed(d); }
       }catch(e){ sseParseFails++; dlogErr("SSE", "chunk解析失败#" + sseParseFails + ": " + p.slice(0, 120)); }
     }
   }
   dlogRes("stream", "chunks=" + sseChunks + " | 解析失败=" + sseParseFails +
     " | finish=" + finishReason + " | visible=" + visible.length + "字 | raw=" + raw.length + "字" +
+    (toolCalls ? " | tool_calls=" + toolCalls.length : "") +
     (visible.length === 0 ? " | 可见内容为空! raw=" + JSON.stringify(raw.slice(0,150)) : ""));
+  if(toolCalls && toolCalls.length) return { toolCalls, body: "", finishReason };
   const body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim() || "（模型返回为空）";
   if(body === "（模型返回为空）") dlogErr("callRealAPI", "空回复! finish=" + finishReason + " raw=" + JSON.stringify(raw.slice(0,200)));
   return { body, finishReason };
