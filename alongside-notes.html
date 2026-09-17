@@ -684,7 +684,9 @@ const state = {
   savedSel: null,       // 工作区选区/光标快照（焦点离开后依然有效）
   anchors: [null, null],// 剧情锚点：Ctrl+点击下锚，两锚之间可让 AI 补内容
   blockSeq: 0,           // 工作区块稳定 ID；模型按 ID 定位，避免依赖易碎的全文字符串匹配
-  session: "s-" + Date.now(),  // 当前对话会话（数据库归属）
+  session: localStorage.getItem("alongside.session") || ("s-" + Date.now()),
+  activeTurn: null,
+  activeRequest: null
 };
 
 const PAUSE_MS = 2200;
@@ -997,7 +999,7 @@ $("#refreshBtn").addEventListener("click", async ()=>{
       body: JSON.stringify({ action: "new" }),
     });
     const d = await r.json();
-    if(d.session) state.session = d.session;
+    if(d.session) setSession(d.session);
   }catch(e){}
   hideRef();
   clearAnchors();
@@ -1073,16 +1075,29 @@ resizeH.addEventListener("pointerup", ()=>{
 /* ---------- 对话持久化 ----------
    记录结构化事件而非 DOM：刷新后重建最后一条模型回复
    （不是全历史：对话是易逝的陪伴，笔记才是持久的） */
-function logExchange(role, payload){
-  // 数据库：完整对话历史。返回 Promise，调用方可等待落库，避免历史读取竞态。
+function newId(prefix){
+  return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10);
+}
+function setSession(session){
+  if(!session) return;
+  state.session = session;
+  localStorage.setItem("alongside.session", session);
+}
+function logExchange(role, payload = {}){
   return fetch(BRIDGE_URL + "/api/messages", {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({
-      session: state.session,
+      session: payload.session || state.session,
       role,
       quote: payload.quote || null,
       text: payload.text || "",
       meta: payload.meta || null,
+      turn_id: payload.turn_id || state.activeTurn || null,
+      request_id: payload.request_id || state.activeRequest || null,
+      tool_call_id: payload.tool_call_id || null,
+      tool_name: payload.tool_name || null,
+      tool_calls: payload.tool_calls || null,
+      status: payload.status || null,
     }),
   }).then(r => r.ok ? r.json() : null).catch(()=>null);
 }
@@ -1279,86 +1294,75 @@ function trimSearchResults(raw){
   return out.join("\n");
 }
 
-/* 执行模型的 tool_calls（支持两轮链式：如 web_search 结果再交给模型整理成 edits） */
-async function handleToolCalls(toolCalls, originalUserText, depth = 0){
-  let handled = false;
-  for(const tc of toolCalls){
-    try{
-      const args = JSON.parse(tc.function?.arguments || "{}");
-      handled = true;
-      if(tc.function?.name === "edit_workspace"){
-        dlogRes("tool", "edit_workspace: " + (args.operations||[]).length + "条");
-        const ok = applyWorkspaceOps(args.operations, args.reply || "已修改");
-        if(ok){
-          addAIMsg({
-            body: (args.reply || "已修改") + "\n（工作区已更新，不满意点下面撤销。）",
-            actions: [{ label: "撤销修改", onClick: () => undoWorkspaceChange() }],
-            meta: { kind: "tool_result", tool: "edit_workspace", ok: true },
-          });
-          showToast("并肩已修改你的笔记");
-        }
-      } else if(tc.function?.name === "insert_image"){
-        dlogRes("tool", "insert_image: " + firstChars(args.prompt||"", 30));
-        const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0, 24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
-        const imageOk = await insertImageAt(para, args.prompt || "插画");
-        logExchange("assistant", {
-          text: imageOk ? "图片已生成并插入工作区。" : "图片生成或插入失败。",
-          meta: { kind: "tool_result", tool: "insert_image", ok: imageOk },
-        });
-      } else if(tc.function?.name === "web_search"){
-        dlogRes("tool", "web_search: " + firstChars(args.query||"", 30));
-        try{
-          const res = await fetch(BRIDGE_URL + "/api/search", {
-            method: "POST", headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({ query: args.query, max_results: args.max_results || 5 }),
-          });
-          const data = await res.json();
-          if(data.error){ addAIMsg({ body: "搜索失败：" + data.error, meta: { kind: "tool_result", tool: "web_search", ok: false } }); continue; }
-          logExchange("assistant", { text: "网络搜索已成功返回结果。", meta: { kind: "tool_result", tool: "web_search", ok: true } });
-          // 第二轮：搜索结果精简后交回模型（完整新闻聚合页会触发模型服务的内容审核 422）
-          if(depth < 2){
-            const trimmed = trimSearchResults(data.raw);
-            const followup = await callRealAPI(
-              "【搜索结果： " + args.query + "】\n" + trimmed +
-              "\n\n请基于以上搜索结果完成用户最初的请求：\n" + originalUserText +
-              "\n若应把信息插入或修改笔记，调用 edit_workspace；若只是回答问题，直接说话。",
-              null, null
-            );
-            if(followup.toolCalls && followup.toolCalls.length){
-              await handleToolCalls(followup.toolCalls, originalUserText, depth + 1);
-            }
-            // 无论有没有工具调用，content 文本（模型的说明）都要显示
-            if(followup.body){
-              addAIMsg({ body: followup.body, meta: { kind: "response_after_tool", tool: "web_search" } });
-            }
-          } else {
-            addAIMsg({ body: "搜索完成，但结果处理深度已达上限。请基于结果继续提问。", meta: { kind: "tool_result", tool: "web_search", ok: true } });
-          }
-        }catch(err){
-          addAIMsg({ body: "搜索失败：" + friendlyError(err), meta: { kind: "tool_result", tool: "web_search", ok: false } });
-        }
-      } else if(tc.function?.name === "search_notes"){
-        const out = await toolSearchNotes(args.query);
-        addAIMsg({ body: out, meta: { kind: "tool_result", tool: "search_notes", ok: !out.startsWith("搜索失败") } });
-      } else if(tc.function?.name === "load_note"){
-        const out = await toolLoadNote(args.title);
-        addAIMsg({ body: out, meta: { kind: "tool_result", tool: "load_note", ok: out.includes("已加载到工作区") } });
-      } else if(tc.function?.name === "save_note"){
-        const out = await toolSaveNote(args.title);
-        addAIMsg({ body: out, meta: { kind: "tool_result", tool: "save_note", ok: !out.startsWith("保存失败") } });
-      } else if(tc.function?.name === "new_note"){
-        const out = await toolNewNote(args.title);
-        addAIMsg({ body: out, meta: { kind: "tool_result", tool: "new_note", ok: out.includes("已创建") } });
-      } else {
-        dlogErr("tool", "未知工具: " + tc.function?.name);
-        addAIMsg({ body: "工具没有执行：不支持这个操作。", meta: { kind: "tool_result", tool: tc.function?.name || "unknown", ok: false } });
-      }
-    }catch(err){
-      dlogErr("tool", "执行失败: " + err.message);
-      addAIMsg({ body: "工具执行失败：" + err.message, meta: { kind: "tool_result", tool: tc.function?.name || "unknown", ok: false } });
+/* 标准工具回合：assistant(tool_calls) → tool(result) → assistant(final)。 */
+async function executeToolCall(tc){
+  const name = tc.function?.name || "unknown";
+  let args;
+  try{ args = JSON.parse(tc.function?.arguments || "{}"); }
+  catch(e){ return { ok:false, tool:name, error:"工具参数不是合法 JSON：" + e.message }; }
+  try{
+    if(name === "edit_workspace"){
+      const ok = applyWorkspaceOps(args.operations, args.reply || "已修改");
+      return { ok, tool:name, summary: ok ? (args.reply || "工作区已更新") : "工作区没有改变" };
     }
+    if(name === "insert_image"){
+      const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0,24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
+      const ok = await insertImageAt(para, args.prompt || "插画");
+      return { ok, tool:name, summary: ok ? "图片已生成并插入工作区" : "图片生成失败" };
+    }
+    if(name === "web_search"){
+      const res = await fetch(BRIDGE_URL + "/api/search", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ query:args.query, max_results:args.max_results || 5 }) });
+      const data = await res.json();
+      if(!res.ok || data.error) return { ok:false, tool:name, error:data.error || ("HTTP " + res.status) };
+      return { ok:true, tool:name, query:args.query, result:trimSearchResults(data.raw) };
+    }
+    if(name === "search_notes"){
+      const result = await toolSearchNotes(args.query);
+      return { ok:!result.startsWith("搜索失败"), tool:name, query:args.query, result };
+    }
+    if(name === "load_note"){
+      const summary = await toolLoadNote(args.title);
+      return { ok:summary.includes("已加载到工作区"), tool:name, summary };
+    }
+    if(name === "save_note"){
+      const summary = await toolSaveNote(args.title);
+      return { ok:!summary.startsWith("保存失败"), tool:name, summary };
+    }
+    if(name === "new_note"){
+      const summary = await toolNewNote(args.title);
+      return { ok:summary.includes("已创建"), tool:name, summary };
+    }
+    return { ok:false, tool:name, error:"不支持这个工具" };
+  }catch(err){ return { ok:false, tool:name, error:String(err.message || err) }; }
+}
+async function handleToolCalls(toolCalls, originalUserText, depth = 0, context = null){
+  const ctx = context || { session:state.session, turn_id:state.activeTurn, request_id:state.activeRequest };
+  if(depth > 3){
+    addAIMsg({ body:"工具调用轮次过多，已停止。", meta:{kind:"tool_result",ok:false} });
+    return;
   }
-  return handled;
+  const normalized = toolCalls.map(tc => ({
+    id: tc.id || newId("call"), type:"function",
+    function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
+  }));
+  await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls"}, status:"pending" });
+  for(const tc of normalized){
+    const result = await executeToolCall(tc);
+    await logExchange("tool", {
+      session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id,
+      text: JSON.stringify(result), tool_call_id:tc.id, tool_name:tc.function.name,
+      meta:{kind:"tool_result", ok:result.ok}, status:result.ok ? "success" : "error",
+    });
+  }
+  const followup = await callRealAPI("", null, null, { continuation:true, session:ctx.session });
+  if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, originalUserText, depth + 1, ctx);
+  const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
+  addAIMsg({
+    body,
+    actions: normalized.some(tc => tc.function.name === "edit_workspace") ? [{ label:"撤销修改", onClick:()=>undoWorkspaceChange() }] : null,
+    meta:{kind:"response_after_tool"}, skipLog:true,
+  });
+  await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool"}, status:"complete" });
 }
 
 /* 把底层错误翻译成用户能懂的提示 */
@@ -1718,11 +1722,12 @@ async function send(){
   const q = state.selection;
   state.selection = null;
   $("#bRef").classList.remove("show");
-  // 对话流里你的消息带上引用条，上下文一目了然
-  // 先显示，再等待当前请求落库。否则 fetchHistory 可能读不到本轮消息，却误删上一轮用户消息。
+  state.activeTurn = newId("turn");
+  state.activeRequest = newId("req");
   addUserMsg(text, q, true);
-  await logExchange("user", { text, quote: q, meta: { kind: "request" } });
-  await aiRespond(text, q);
+  await logExchange("user", { text, quote: q, meta: { kind: "request" }, status: "complete" });
+  try{ await aiRespond(text, q); }
+  finally{ state.activeTurn = null; state.activeRequest = null; }
 }
 
 /* ---------- 停顿观察（AI 主动说话的唯一时机之一） ---------- */
@@ -2370,37 +2375,41 @@ function noteToMarkdownForWorkspaceBlock(node, container){
 }
 
 /* 从数据库取当前会话的对话历史，转为多轮 messages */
-async function fetchHistory(limit = 12){
+async function fetchHistory(turns = 8, session = state.session){
   try{
-    const res = await fetch(BRIDGE_URL + "/api/messages?limit=" + limit + "&session=" + encodeURIComponent(state.session));
+    const res = await fetch(BRIDGE_URL + "/api/messages?limit=500&turns=" + turns + "&session=" + encodeURIComponent(session));
     if(!res.ok) return [];
     const data = await res.json();
-    return (data.messages || [])
-      .filter(m => {
-        if((m.role !== "user" && m.role !== "assistant") || !m.text) return false;
+    const out = [];
+    for(const m of (data.messages || [])){
+      if(m.role === "user" && m.text){ out.push({ role: "user", content: m.text }); continue; }
+      if(m.role === "assistant" && m.tool_calls_json){
+        try{ out.push({ role: "assistant", content: m.text || null, tool_calls: JSON.parse(m.tool_calls_json) }); }catch(e){}
+        continue;
+      }
+      if(m.role === "tool" && m.tool_call_id){
+        out.push({ role: "tool", tool_call_id: m.tool_call_id, content: m.text || "{}" });
+        continue;
+      }
+      if(m.role === "assistant" && m.text){
         let meta = null;
         try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
-        // 迁移前没有结构化 provenance 的 assistant 记录可能包含未执行的完成宣称，不再回灌模型上下文。
-        if(m.role === "assistant" && !meta) return false;
-        // 工具确认只能来自已验证成功的执行记录；失败/旧版伪确认不进入模型历史。
-        if(m.role === "assistant" && meta?.kind === "tool_result") return meta.ok === true;
-        if(m.role === "assistant" && meta?.kind === "tool_claim") return false;
-        return true;
-      })
-      .map(m => ({
-        role: m.role,
-        content: m.role === "assistant" ? "【历史回复，仅供对话连贯，不代表本轮工具已执行】\n" + m.text : m.text,
-      }));
+        if(meta?.kind === "tool_claim" || meta?.ok === false || !meta) continue;
+        out.push({ role: "assistant", content: m.text });
+      }
+    }
+    return out;
   }catch(e){ return []; }
 }
 
-async function callRealAPI(userText, quote, onDelta){
+async function callRealAPI(userText, quote, onDelta, options = {}){
   const c = cfg();
   const sysPrompt = buildSystemPrompt();
-  // 连续对话：带上当前会话的历史（最近12条），模型不再"每次都是第一次见面"
-  const history = await fetchHistory();
-  // 当前 user 消息已被 send() 等待落库；只在内容确实等于本轮请求时去重，不能盲删上一轮用户消息。
-  if(history.length && history[history.length-1].role === "user" && history[history.length-1].content === userText) history.pop();
+  const history = await fetchHistory(8, options.session || state.session);
+  if(!options.continuation){
+    const last = history[history.length - 1];
+    if(last?.role === "user" && last.content === userText) history.pop();
+  }
   const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText;
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
@@ -2417,7 +2426,7 @@ async function callRealAPI(userText, quote, onDelta){
       messages: [
         { role: "system", content: sysPrompt },
         ...history,
-        { role: "user", content: contextMsg },
+        ...(options.continuation ? [] : [{ role: "user", content: contextMsg }]),
       ],
       tools: TOOLS,
       tool_choice: "auto",
@@ -3012,7 +3021,8 @@ async function toolLoadNote(title){
       editor.innerHTML = note.content_html;
     }
     // 会话切换到该笔记的 session
-    state.session = note.session;
+    setSession(note.session);
+    fetch(BRIDGE_URL + "/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session}) }).catch(()=>{});
     localStorage.setItem("alongside.note", editor.innerHTML);
     // 对话流切换：显示该笔记会话的提示（历史对话在数据库里，需要时让AI查）
     clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。想找之前聊过什么，直接问我。');
@@ -3063,7 +3073,7 @@ async function toolNewNote(title){
       body: JSON.stringify({ action: "new" }),
     });
     const d = await r.json();
-    if(d.session) state.session = d.session;
+    if(d.session) setSession(d.session);
   }catch(e){}
   editor.innerHTML = "<p class=\"h\">" + esc(title || "未命名笔记") + "</p><p></p>";
   localStorage.removeItem("alongside.note");
@@ -3095,6 +3105,19 @@ $("#fontMinus").addEventListener("click", ()=>{
 $("#fontReset").addEventListener("click", ()=> applyFontSize(FS_DEF));
 
 /* ---------- 启动 ---------- */
+async function restorePersistentSession(){
+  const local = localStorage.getItem("alongside.session");
+  try{
+    if(local){
+      setSession(local);
+      await fetch(BRIDGE_URL + "/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:local}) });
+      return;
+    }
+    const res = await fetch(BRIDGE_URL + "/api/session");
+    if(res.ok){ const data = await res.json(); if(data.session) setSession(data.session); }
+  }catch(e){}
+}
+async function boot(){
 try{
   const fs = parseFloat(localStorage.getItem("alongside.fontsize"));
   if(fs && fs >= FS_MIN && fs <= FS_MAX) applyFontSize(fs);
@@ -3110,27 +3133,33 @@ editor.focus();
 /* 刷新恢复：从数据库重建完整对话历史（跨会话的陪伴记忆基础） */
 async function restoreHistory(){
   try{
-    const res = await fetch(BRIDGE_URL + "/api/messages?limit=100&session=" + encodeURIComponent(state.session));
+    const res = await fetch(BRIDGE_URL + "/api/messages?limit=500&turns=20&session=" + encodeURIComponent(state.session));
     if(!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    const msgs = (data.messages || []).filter(m => m.text && (m.role === "user" || m.role === "assistant"));
-    if(!msgs.length) return false;
-    msgs.forEach(m => {
-      if(m.role === "assistant") addAIMsg({ quote: m.quote, body: m.text, skipLog: true, time: m.created_at });
-      else addUserMsg(m.text, m.quote, true);
-    });
-    return true;
+    const msgs = data.messages || [];
+    let shown = 0;
+    for(const m of msgs){
+      if(m.role === "user" && m.text){ addUserMsg(m.text, m.quote, true); shown++; }
+      else if(m.role === "assistant" && m.text && !m.tool_calls_json){
+        let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
+        if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
+        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at }); shown++;
+      }
+    }
+    return shown > 0;
   }catch(err){
     dlogErr("restore", "对话历史恢复失败: " + err.message);
     return false;
   }
 }
-restoreHistory().then(restored => {
-  state.restoredFromReload = restored;
-  fitPlaceholderHeight();
-  if(!restored) setTimeout(()=> startupGreeting(), 1100);
-});
+const restored = await restoreHistory();
+state.restoredFromReload = restored;
+fitPlaceholderHeight();
+if(!restored) setTimeout(()=> startupGreeting(), 1100);
+}
+restorePersistentSession().then(boot);
 
+/* 启动问候：就工作区的实际内容说话（真模型走 API，模拟引擎本地分析） */
 /* 启动问候：就工作区的实际内容说话（真模型走 API，模拟引擎本地分析） */
 async function startupGreeting(){
   if(state.mode === "quiet") return;

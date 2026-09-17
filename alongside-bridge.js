@@ -30,10 +30,16 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session TEXT NOT NULL,            -- 会话标识（笔记标题变化或"翻篇"时开启新会话）
-    role TEXT NOT NULL,               -- user | assistant | system_note
-    quote TEXT,                       -- 引用的选区
-    text TEXT NOT NULL,
-    meta TEXT,                        -- JSON: {truncated, applyResult...}
+    role TEXT NOT NULL,               -- user | assistant | tool | system_note
+    quote TEXT,
+    text TEXT NOT NULL DEFAULT '',
+    meta TEXT,
+    turn_id TEXT,
+    request_id TEXT,
+    tool_call_id TEXT,
+    tool_name TEXT,
+    tool_calls_json TEXT,
+    status TEXT
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
   CREATE TABLE IF NOT EXISTS events (
@@ -60,6 +66,16 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_notes_session ON notes(session, id);
   CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session, id);
   CREATE INDEX IF NOT EXISTS idx_events_id ON events(id DESC);
+`);
+/* 增量迁移：旧数据库保留原消息，新字段用于标准工具回合。 */
+for(const [name, type] of [
+  ["turn_id","TEXT"], ["request_id","TEXT"], ["tool_call_id","TEXT"],
+  ["tool_name","TEXT"], ["tool_calls_json","TEXT"], ["status","TEXT"],
+]){
+  try{ db.exec(`ALTER TABLE messages ADD COLUMN ${name} ${type}`); }catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+}
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_messages_turn ON messages(session, turn_id, id);
 `);
 log("数据库就绪:", DB_PATH);
 
@@ -141,34 +157,57 @@ const server = http.createServer(async (req, res) => {
   try{
     /* ---- 对话历史 ---- */
     if(u.pathname === "/api/messages" && req.method === "POST"){
-      const { session, role, quote, text, meta } = JSON.parse(await readBody(req));
-      if(!role || !text) return json(res, 400, { error: "role and text required" });
-      db.prepare("INSERT INTO messages (session, role, quote, text, meta) VALUES (?, ?, ?, ?, ?)")
-        .run(String(session || "default"), String(role), quote ? String(quote) : null, String(text), meta ? JSON.stringify(meta) : null);
-      return json(res, 200, { ok: true });
+      const b = JSON.parse(await readBody(req));
+      if(!b.role || (!b.text && !b.tool_calls)) return json(res, 400, { error: "role and text/tool_calls required" });
+      const r = db.prepare(`INSERT INTO messages
+        (session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(String(b.session || "default"), String(b.role), b.quote ? String(b.quote) : null,
+          String(b.text || ""), b.meta ? JSON.stringify(b.meta) : null,
+          b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
+          b.tool_call_id ? String(b.tool_call_id) : null, b.tool_name ? String(b.tool_name) : null,
+          b.tool_calls ? JSON.stringify(b.tool_calls) : null, b.status ? String(b.status) : null);
+      return json(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
     }
     if(u.pathname === "/api/messages" && req.method === "GET"){
-      const limit = Math.min(parseInt(u.searchParams.get("limit")) || 50, 500);
-      // P1-2：?session= 过滤当前会话；不传则返回全部（向后兼容）
+      const limit = Math.min(parseInt(u.searchParams.get("limit")) || 100, 1000);
+      const turnLimit = Math.min(parseInt(u.searchParams.get("turns")) || 0, 50);
       const session = u.searchParams.get("session");
-      let rows;
-      if(session){
-        rows = db.prepare("SELECT id, session, role, quote, text, meta, created_at FROM messages WHERE session = ? ORDER BY id DESC LIMIT ?").all(String(session), limit);
-      } else {
-        rows = db.prepare("SELECT id, session, role, quote, text, meta, created_at FROM messages ORDER BY id DESC LIMIT ?").all(limit);
+      const cols = "id, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status, created_at";
+      let rows = session
+        ? db.prepare(`SELECT ${cols} FROM messages WHERE session=? ORDER BY id DESC LIMIT ?`).all(String(session), limit)
+        : db.prepare(`SELECT ${cols} FROM messages ORDER BY id DESC LIMIT ?`).all(limit);
+      rows.reverse();
+      if(turnLimit && session){
+        const ids = [];
+        for(let i=rows.length-1; i>=0; i--){
+          const id = rows[i].turn_id || "legacy-" + rows[i].id;
+          if(!ids.includes(id)) ids.push(id);
+          if(ids.length >= turnLimit) break;
+        }
+        const keep = new Set(ids);
+        rows = rows.filter(r => keep.has(r.turn_id || "legacy-" + r.id));
       }
-      return json(res, 200, { messages: rows.reverse() });
+      return json(res, 200, { messages: rows });
     }
     // 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
     if(u.pathname === "/api/session" && req.method === "POST"){
-      const { action } = JSON.parse(await readBody(req));
+      const { action, session } = JSON.parse(await readBody(req));
       if(action === "new"){
         const s = "s-" + Date.now();
         db.prepare("INSERT INTO state (key, value) VALUES ('current_session', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(s);
         log("新会话:", s);
         return json(res, 200, { session: s });
       }
+      if(action === "set" && session){
+        db.prepare("INSERT INTO state (key, value) VALUES ('current_session', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(String(session));
+        return json(res, 200, { session: String(session) });
+      }
       return json(res, 400, { error: "unknown action" });
+    }
+    if(u.pathname === "/api/session" && req.method === "GET"){
+      const row = db.prepare("SELECT value FROM state WHERE key='current_session'").get();
+      return json(res, 200, { session: row?.value || null });
     }
 
     /* ---- 笔记存取 ---- */

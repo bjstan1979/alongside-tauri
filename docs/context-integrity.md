@@ -30,12 +30,20 @@ tool(tool_call_id, result)
 assistant(final)
 ```
 
-并增加 `turn_id/request_id/tool_call_id`，按完整回合而不是消息行截取历史。`search_notes` 也应把命中结果回交模型综合回答，而不是直接展示列表。
+标准工具回合现已落地：
+
+```text
+user
+assistant(tool_calls)
+tool(tool_call_id, result)
+assistant(final)
+```
+
+消息表已增加 `turn_id`、`request_id`、`tool_call_id`、`tool_name`、`tool_calls_json` 与 `status`。上下文按最近完整 turn 截取，`search_notes` 与 `web_search` 的结果都会作为 tool 消息回交模型综合回答。当前笔记 session 同时保存在 localStorage 与 bridge state，刷新后先恢复 session 再恢复对话。
 
 ## 验证
 
-- JavaScript 语法检查通过。
+- JavaScript 与 bridge 语法检查通过。
 - `git diff --check` 通过。
-- 浏览器验证：旧无 meta 的伪完成记录被过滤；失败 `tool_claim` 被过滤；成功 `tool_result` 与普通结构化回复保留。
-- 动作意图识别验证：搜索、编辑、保存均会要求真实工具；普通咨询不会被拦截。
-- 当前环境无真实模型 API，真实 provider 的 tool-call 端到端验收仍待配置后完成。
+- 数据库增量迁移不会删除旧消息。
+- 尚需使用真实 provider 完成标准工具回合端到端验收。
