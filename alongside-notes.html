@@ -2013,6 +2013,17 @@ document.addEventListener("click", e=>{
     showToast("已删除该块");
   }
 });
+/* art 块内的链接：contenteditable 会吞掉点击，委托打开。
+   普通点击=新前台标签；Ctrl/Cmd+点击=新后台标签。 */
+document.addEventListener("click", e=>{
+  const a = e.target.closest(".art a[href]");
+  if(!a) return;
+  if(e.ctrlKey || e.metaKey){ e.preventDefault(); window.open(a.href, "_blank"); return; }
+  e.preventDefault();
+  e.stopPropagation();
+  window.open(a.href, "_blank");
+  showToast("已在新标签页打开链接");
+});
 function tableHTML(src){
   const rows = src.split(/\n+|。|；|;/).map(s=>s.trim()).filter(Boolean);
   const cellsOf = r => r.split(/[，,、]/).map(c=>c.trim()).filter(Boolean);
