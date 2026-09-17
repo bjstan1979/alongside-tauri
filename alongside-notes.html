@@ -1739,7 +1739,6 @@ function parseCommands(text){
     } else if(/待办|清单|行动项|todo/.test(s)){
       jobs.push({ pos, html: src ? todoHTML(src) : todoFromNoteHTML(), note: src ? null : "清单提炼自笔记里的时间线和待办句。" });
     } else if(/图片|图画|插图|image|photo/.test(s)){
-    } else if(/图片|图画|插图|image|photo/.test(s)){
       jobs.push({ pos, img: true, topic: extractTopic(seg, /生成一张?|画一[张张]?|插入一张?|图片|图画|插图|图/g) || "", raw: seg });
     }
   }
