@@ -1368,8 +1368,11 @@ async function executeToolCall(tc){
   catch(e){ return { ok:false, tool:name, error:"工具参数不是合法 JSON：" + e.message }; }
   try{
     if(name === "edit_workspace"){
-      const ok = applyWorkspaceOps(args.operations, args.reply || "已修改");
-      return { ok, tool:name, summary: ok ? (args.reply || "工作区已更新") : "工作区没有改变" };
+      const errMsg = applyWorkspaceOps(args.operations, args.reply || "已修改");
+      // errMsg 为 null 表示成功；失败时返回具体原因，让模型能理解并重试
+      return errMsg === null
+        ? { ok:true, tool:name, summary: args.reply || "工作区已更新" }
+        : { ok:false, tool:name, error: errMsg };
     }
     if(name === "insert_image"){
       const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0,24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
@@ -1643,11 +1646,12 @@ function replaceTextInBlock(block, find, replacement){
     if(x === last) break;
   }
 }
-function applyWorkspaceOps(ops, replyText){
+function applyWorkspaceOps(ops, replyText){   // 返回 null=成功；失败返回错误文本（回灌模型+提示用户）
   ensureBlockIds();
   if(!Array.isArray(ops) || !ops.length){
-    addAIMsg({ body: "修改没有执行：没有收到可执行的工作区操作。" });
-    return false;
+    const e0 = "没有收到可执行的工作区操作";
+    addAIMsg({ body: "修改没有执行：" + e0 + "。" });
+    return e0;
   }
   const draft = editor.cloneNode(true);
   draft.querySelectorAll(".anchor-badge").forEach(b => b.remove());
@@ -1685,12 +1689,15 @@ function applyWorkspaceOps(ops, replyText){
         const frag = markdownFragment(op.markdown);
         draft.replaceChildren(frag);
       } else {
-        throw new Error("第 " + (i+1) + " 条操作类型未知：" + kind);
+        throw new Error("第 " + (i+1) + " 条操作类型未知：" + kind +
+          "。可用操作：insert_before / insert_after / replace / replace_text / delete / move_before / move_after / prepend / append / replace_all。" +
+          "replace 只替换单个块（target_id 指向的那个块）；要改写横跨多个块的一整节，对该节每个块分别操作。" +
+          (op.find_text && op.markdown ? "另外：find_text 不是操作类型。块内改字用 replace_text + text；整块替换用 replace + markdown。" : ""));
       }
     }
   }catch(err){
     addAIMsg({ body: "修改没有执行：" + err.message + "。工作区保持原样。" });
-    return false;
+    return err.message;
   }
   const anchorIds = state.anchors.map(a => a?.dataset?.blockId || null);
   lastSnapshot = editor.innerHTML;
@@ -1701,7 +1708,7 @@ function applyWorkspaceOps(ops, replyText){
   saveAll(); updateWatch(); toolSaveNote(null, true);
   editor.classList.add("flash");
   setTimeout(()=> editor.classList.remove("flash"), 1900);
-  return true;
+  return null;
 }
 
 /* 旧 Markdown find 协议仅为历史模型回复保留。 */
@@ -2308,7 +2315,7 @@ const SYSTEM_PROMPT = [
   "- ‘待确认’部分不是真实记忆，不得作为事实使用。只有 update_memory 成功后才能说已经记住。",
   "工具使用：",
   "- 用户明确要求新增、插入、改写、移动、删除、整理或格式化笔记时，这个请求本身就是修改授权，直接调用 edit_workspace，不要再问一次。",
-  "- edit_workspace 按稳定 block ID 定位。局部改字用 replace_text；整块改写用 replace；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。",
+  "- edit_workspace 按稳定 block ID 定位。局部改字用 replace_text；整块改写用 replace；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。op 只能是这十种之一；find_text 是 replace_text 的参数名，不是操作类型。",
   "- 一次请求可提交多条 operations。不要因为修改范围大而退回纯文本建议；只要用户要求改，就实际修改。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
@@ -2506,17 +2513,22 @@ async function fetchHistory(turns = 8, session = state.session){
     if(!res.ok) return [];
     const data = await res.json();
     const out = [];
+    // 协议完整性：assistant(tool_calls) 与其 tool 消息之间不允许插入其他消息，
+    // 否则 OpenAI 兼容接口返回 400。历史里夹在中间的 assistant 文本（如失败提示）直接跳过。
+    let pendingToolCalls = false;
     for(const m of (data.messages || [])){
-      if(m.role === "user" && m.text){ out.push({ role: "user", content: m.text }); continue; }
       if(m.role === "assistant" && m.tool_calls_json){
-        try{ out.push({ role: "assistant", content: m.text || null, tool_calls: JSON.parse(m.tool_calls_json) }); }catch(e){}
+        try{ out.push({ role: "assistant", content: m.text || null, tool_calls: JSON.parse(m.tool_calls_json) }); pendingToolCalls = true; }catch(e){}
         continue;
       }
       if(m.role === "tool" && m.tool_call_id){
         out.push({ role: "tool", tool_call_id: m.tool_call_id, content: m.text || "{}" });
+        pendingToolCalls = false;
         continue;
       }
+      if(m.role === "user" && m.text){ out.push({ role: "user", content: m.text }); pendingToolCalls = false; continue; }
       if(m.role === "assistant" && m.text){
+        if(pendingToolCalls) continue;   // tool 回合尚未收完，跳过夹层文本
         let meta = null;
         try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
         if(meta?.kind === "tool_claim" || meta?.ok === false || !meta) continue;
