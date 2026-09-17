@@ -958,7 +958,9 @@ async function aiRespond(userText, quote){
         const okEdits = applyWorkspaceEdits(mod.edits, mod.reply);
         m.remove();
         if(okEdits){
-          addAIMsg({ body: mod.reply + "\n（工作区已更新，不满意点下面撤销。）", actions: [{ label: "撤销修改", onClick: () => undoWorkspaceChange() }] });
+          let note = mod.reply + "\n（工作区已更新，不满意点下面撤销。）";
+          if(mod.truncated) note += "\n⚠️ 模型的回复被截断了，可能只应用了部分修改；多余的重复标题如果还在，再让它补一刀。";
+          addAIMsg({ body: note, actions: [{ label: "撤销修改", onClick: () => undoWorkspaceChange() }] });
           showToast("并肩已修改你的笔记");
         }
         reply.body = "";
@@ -1010,21 +1012,69 @@ function extractEditCommands(text){
   if(!text || !text.includes('"edits"')) return null;
   let t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   const i = t.indexOf("{");
-  const j = t.lastIndexOf("}");
-  if(i === -1 || j <= i) return null;
+  if(i === -1) return null;
+  let body = t.slice(i);
+  let obj = null;
   try{
-    const obj = JSON.parse(t.slice(i, j + 1));
-    if(obj && Array.isArray(obj.edits) && obj.edits.length){
-      return {
-        reply: typeof obj.reply === "string" ? obj.reply : "已按你的意思修改笔记。",
-        edits: obj.edits,
-      };
-    }
+    obj = JSON.parse(body);
   }catch(e){
-    lastEditParseError = "模型返回的修改指令不是合法 JSON（可能被截断了）。可以让它重新发一遍，或点重试。";
-    return null;
+    // 截断兜底：去掉残尾，补齐闭合，尽力恢复
+    const repaired = repairTruncatedEditsJSON(body);
+    if(repaired) obj = repaired;
   }
+  if(obj && Array.isArray(obj.edits) && obj.edits.length){
+    const edits = obj.edits.filter(e =>
+      e && typeof e.op === "string" && typeof e.find === "string" &&
+      (e.op === "delete" || typeof e.text === "string"));
+    if(!edits.length){
+      lastEditParseError = "模型返回的修改指令内容不完整。";
+      return null;
+    }
+    return {
+      reply: typeof obj.reply === "string" ? obj.reply : "已按你的意思修改笔记。",
+      edits,
+      truncated: !!obj._truncated,
+    };
+  }
+  lastEditParseError = "模型返回的修改指令不是合法 JSON。可以让它重新发一遍。";
   return null;
+}
+
+/* 尝试修复被截断的 edits JSON：
+   丢掉最后一个不完整的 edit 对象，闭合数组和外层对象。
+   只有 repair 后至少剩一条结构完整的 edit 才算成功。 */
+function repairTruncatedEditsJSON(body){
+  // 找到所有完整对象：用括号配对扫描顶层 edits 数组内的 {...}
+  const arrStart = body.indexOf("[");
+  if(arrStart === -1) return null;
+  const objects = [];
+  let depth = 0, start = -1, inStr = false, esc = false;
+  for(let k = arrStart; k < body.length; k++){
+    const ch = body[k];
+    if(esc){ esc = false; continue; }
+    if(ch === "\\"){ esc = true; continue; }
+    if(ch === '"'){ inStr = !inStr; continue; }
+    if(inStr) continue;
+    if(ch === "{"){ if(depth === 0) start = k; depth++; }
+    else if(ch === "}"){ depth--; if(depth === 0 && start !== -1){ objects.push(body.slice(start, k + 1)); start = -1; } }
+  }
+  if(!objects.length) return null;
+  // 逐个校验 edit 对象结构
+  const valid = [];
+  for(const os of objects){
+    try{
+      const e = JSON.parse(os);
+      if(e && typeof e.op === "string" && typeof e.find === "string" && e.find.length &&
+         (e.op === "delete" || typeof e.text === "string")) valid.push(e);
+      else break;   // 遇到第一个不完整的就停（后面只会更碎）
+    }catch(err){ break; }
+  }
+  if(!valid.length) return null;
+  // reply 字段：从原文里尽量抓一个
+  let reply = "已按你的意思修改笔记。";
+  const rm = body.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if(rm) reply = rm[1].replace(/\\n/g, "\n");
+  return { reply, edits: valid, _truncated: true };
 }
 let lastEditParseError = null;
 
@@ -1730,7 +1780,7 @@ async function callRealAPI(userText, quote, onDelta){
         { role: "system", content: buildSystemPrompt() },
         { role: "user", content: contextMsg },
       ],
-      max_tokens: 900,
+      max_tokens: 4000,   // M3 的思考 token 会计入上限：实测纯思考即可耗尽 900
       temperature: 0.7,
       stream: !!onDelta,
     }),
