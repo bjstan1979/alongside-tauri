@@ -29,7 +29,7 @@
 node alongside-bridge.js        # 默认端口 8787
 ```
 
-然后从 `http://localhost:8787/alongside-notes.html` 打开页面。
+然后从 `http://localhost:8787/alongside-notes.html` 打开页面。桥接服务同时提供 AnySearch 网络搜索和网页正文提取能力：模型可先调用 `web_search` 找到网页，再调用 `web_extract` 读取相关页面全文。
 
 ## 配置模型
 

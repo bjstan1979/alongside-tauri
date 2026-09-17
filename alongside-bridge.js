@@ -92,17 +92,28 @@ function json(res, code, obj){
   res.end(JSON.stringify(obj));
 }
 
-/* ---------- anysearch 网络搜索 ---------- */
+/* ---------- AnySearch 网络搜索与网页正文提取 ---------- */
 const ANYSEARCH = path.join(os.homedir(), ".agents/skills/anysearch/scripts/anysearch_cli.py");
-function webSearch(query, maxResults = 5){
+function runAnySearch(args, timeout = 60000, maxBuffer = 4 * 1024 * 1024){
   return new Promise((resolve, reject) => {
-    execFile("python3", [ANYSEARCH, "search", String(query).slice(0, 300), "--max_results", String(maxResults)],
-      { timeout: 60000, maxBuffer: 4 * 1024 * 1024, cwd: path.dirname(ANYSEARCH) },
+    execFile("python3", [ANYSEARCH, ...args],
+      { timeout, maxBuffer, cwd: path.dirname(ANYSEARCH) },
       (err, stdout, stderr) => {
-        if(err && !stdout) return reject(new Error(err.message + (stderr ? " " + stderr.slice(0, 200) : "")));
+        if(err && !stdout) return reject(new Error(err.message + (stderr ? " " + stderr.slice(0, 300) : "")));
         resolve(stdout || "");
       });
   });
+}
+function webSearch(query, maxResults = 5){
+  return runAnySearch(["search", String(query).slice(0, 300), "--max_results", String(maxResults)]);
+}
+function webExtract(url){
+  let parsed;
+  try{ parsed = new URL(String(url)); }
+  catch(e){ return Promise.reject(new Error("无效的网址")); }
+  if(!["http:", "https:"].includes(parsed.protocol)) return Promise.reject(new Error("只支持 http 或 https 网址"));
+  if(parsed.username || parsed.password) return Promise.reject(new Error("网址不能包含登录凭据"));
+  return runAnySearch(["extract", "--url", parsed.href], 90000, 8 * 1024 * 1024);
 }
 
 /* ---------- mmx 图片生成 ---------- */
@@ -302,6 +313,20 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { raw });
       }catch(err){
         log("search FAIL:", String(err.message).slice(0, 150));
+        return json(res, 500, { error: err.message });
+      }
+    }
+
+    /* ---- 网页正文提取 ---- */
+    if(u.pathname === "/api/extract" && req.method === "POST"){
+      const { url } = JSON.parse(await readBody(req) || "{}");
+      if(!url) return json(res, 400, { error: "url required" });
+      try{
+        const raw = await webExtract(url);
+        log("extract OK:", String(url).slice(0, 120));
+        return json(res, 200, { raw });
+      }catch(err){
+        log("extract FAIL:", String(err.message).slice(0, 150));
         return json(res, 500, { error: err.message });
       }
     }
