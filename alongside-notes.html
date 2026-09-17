@@ -1880,12 +1880,28 @@ function buildSystemPrompt(){
   return SYSTEM_PROMPT + "\n\n【用户当前笔记全文（Markdown）】\n" + note + anchorCtx;
 }
 
+/* 从数据库取当前会话的对话历史，转为多轮 messages */
+async function fetchHistory(limit = 12){
+  try{
+    const res = await fetch(BRIDGE_URL + "/api/messages?limit=" + limit);
+    if(!res.ok) return [];
+    const data = await res.json();
+    return (data.messages || [])
+      .filter(m => (m.role === "user" || m.role === "assistant") && m.text)
+      .map(m => ({ role: m.role, content: m.text }));
+  }catch(e){ return []; }
+}
+
 async function callRealAPI(userText, quote, onDelta){
   const c = cfg();
   const sysPrompt = buildSystemPrompt();
+  // 连续对话：带上当前会话的历史（最近12条），模型不再"每次都是第一次见面"
+  const history = await fetchHistory();
+  // fetchHistory 时当前 user 消息已入库，去掉最后一条避免与 contextMsg 重复
+  if(history.length && history[history.length-1].role === "user") history.pop();
   const contextMsg = (quote ? "\u3010\u6b63\u5728\u8ba8\u8bba\u7684\u9009\u533a\u3011" + quote + "\n" : "") + "\u3010\u7528\u6237\u521a\u8bf4\u7684\u8bdd\u3011" + userText;
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
-    " | sys=" + sysPrompt.length + " | user=" + contextMsg.length +
+    " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
   const t0 = Date.now();
   const res = await fetch(c.base.replace(/\/$/,"") + "/chat/completions", {
@@ -1898,6 +1914,7 @@ async function callRealAPI(userText, quote, onDelta){
       model: c.model,
       messages: [
         { role: "system", content: sysPrompt },
+        ...history,
         { role: "user", content: contextMsg },
       ],
       max_tokens: 4000,
