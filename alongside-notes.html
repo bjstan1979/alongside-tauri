@@ -1158,16 +1158,6 @@ async function aiRespond(userText, quote){
   dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
   state.generating = true;
   setMascot("thinking");
-  // 编辑指令（表格/导图/待办）本地直接处理，不耗模型调用；
-  // 真实模型模式下也同样生效
-  const cmd = parseCommand(userText);
-  if(cmd){
-    dlogRes("aiRespond", "本地指令规则命中，不调用模型");
-    addAIMsg({ quote, body: cmd.body });
-    if(cmd.insertHTML) insertArtifact(cmd.insertHTML);
-    state.generating = false; mascotTalk();
-    return;
-  }
   const typing = showTyping();
   let reply;
   if(useRealAPI()){
@@ -1221,6 +1211,26 @@ async function aiRespond(userText, quote){
         }
         reply.body = "";
       } else if(reply.body){
+        // 兜底：模型把内容当纯文本回复（未调工具）:检测 markdown 表格+插入意图
+        const mdTableMatch = reply.body.match(/\n(\|[^\n]+\|\n\|[-\s|:]+\|\n(?:\|[^\n]+\|\n?)*)/);
+        if(mdTableMatch && /表格|插|锚点/.test(userText + (quote || ""))){
+          m.remove();
+          const intro = reply.body.slice(0, reply.body.indexOf(mdTableMatch[1])).trim();
+          if(intro) addAIMsg({ body: intro });
+          const tpl = document.createElement("template");
+          tpl.innerHTML = mdToNoteHTML(mdTableMatch[1]);
+          const tblArt = tpl.content.firstChild;
+          const anchorPara = state.anchors[0] || noteParas().slice(-1)[0];
+          if(anchorPara && anchorPara.parentNode === editor) anchorPara.after(tblArt);
+          else editor.appendChild(tblArt);
+          tblArt.classList.add("flash");
+          setTimeout(()=> tblArt.classList.remove("flash"), 1900);
+          saveAll(); updateWatch();
+          showToast("表格已插入");
+          logExchange("assistant", { text: intro || "表格已插入" });
+          state.generating = false; mascotTalk();
+          return;
+        }
         if(lastEditParseError && /edits/.test(reply.body)){
           // 保留 m 但升级为明确的失败说明
           m.textContent = "⚠️ " + lastEditParseError;
@@ -1804,44 +1814,6 @@ $("#modeSwitch").addEventListener("click", e=>{
             state.mode==="active" ? "我会更主动一点" : "好，回到陪伴模式");
 });
 
-/* ---------- 指令层：多指令 × 目标坐标 ----------
-   一句话可以包含多个「内容 × 位置」，如：
-   「在锚点1插入思维导图，在锚点2生成一张图片，锚点之间做个表格 */
-function extractTopic(text, kindWords){
-  const cleaned = text
-    .replace(/生成一张?|画一[张张]?|插入|做个?|来一张?|一张?/g,"")
-    .replace(kindWords,"")
-    .replace(/[在把给]|的?图|笔记/g,"")
-    .replace(/[，,。；;、]/g,"")
-    .trim();
-  return cleaned || null;
-}
-function parseCommands(text){
-  const segs = text.split(/[，,。；;]|然后|以及|再/).map(s=>s.trim()).filter(Boolean);
-  const jobs = [];
-  let lastPos = "cursor";
-  for(const seg of segs){
-    const s = seg.toLowerCase();
-    let pos;
-    if(/锚点1/.test(s)) pos = "a1";
-    else if(/锚点2/.test(s)) pos = "a2";
-    else if(/锚点之?间|两锚|中间/.test(s)) pos = "between";
-    else pos = lastPos;   // 续句沿用上文位置
-    lastPos = pos;
-    const snap = state.savedSel;
-    const src = snap ? snap.text.trim() : "";
-    if(/表格|table/.test(s)){
-      jobs.push({ pos, html: src ? tableHTML(src) : emptyTableHTML(extractTopic(seg, /表格|table/g)), note: src ? null : "表头是我猜的，直接改；或选中文字后重说，我按你的内容填。" });
-    } else if(/导图|脑图|mindmap|大纲|outline/.test(s)){
-      jobs.push({ pos, html: src ? mindmapHTML(src) : mindmapFromNoteHTML(), note: src ? null : "大纲取自笔记里你最近写的几段，直接改。" });
-    } else if(/待办|清单|行动项|todo/.test(s)){
-      jobs.push({ pos, html: src ? todoHTML(src) : todoFromNoteHTML(), note: src ? null : "清单提炼自笔记里的时间线和待办句。" });
-    } else if(/图片|图画|插图|image|photo/.test(s)){
-      jobs.push({ pos, img: true, topic: extractTopic(seg, /生成一张?|画一[张张]?|插入一张?|图片|图画|插图|图/g) || "", raw: seg });
-    }
-  }
-  return jobs;
-}
 
 /* 无选区时的兜底：从笔记内容推导 */
 function noteLines(){
@@ -1985,59 +1957,6 @@ async function retryImage(ph, prompt){
   }
 }
 
-/* 把解析出的任务落到具体坐标 */
-function insertAfterPara(para, html){
-  const tpl = document.createElement("template");
-  tpl.innerHTML = html;
-  para.after(tpl.content);
-  const box = para.nextElementSibling;
-  if(box && box.classList && box.classList.contains("art")){
-    box.classList.add("flash");
-    setTimeout(()=> box.classList.remove("flash"), 1900);
-  }
-}
-function runJobs(jobs){
-  const done = [], missed = [];
-  for(const j of jobs){
-    let ok = true, msg = "";
-    if(j.pos === "between"){
-      const a1 = state.anchors[0], a2 = state.anchors[1];
-      if(a1 && a2 && a1.isConnected && a2.isConnected){
-        insertAfterPara(a1, j.html);
-      } else { ok = false; msg = "「锚点之间」需要两个锚点都下好"; }
-    } else if(j.pos === "a1" || j.pos === "a2"){
-      const p = state.anchors[+j.pos[1] - 1];
-      if(p && p.isConnected){
-        insertAfterPara(p, j.html);
-      } else { ok = false; msg = "锚点" + j.pos[1] + " 不在了，重新 Ctrl+点击下锚"; }
-    } else {
-      insertArtifact(j.html);
-    }
-    if(ok){ done.push(j); if(j.note) missed.push(j.note); }
-    else missed.push(msg);
-  }
-  return { done, missed };
-}
-function parseCommand(text){
-  // 本地只处理【基于选中文字】的确定性结构转换（表格/导图/待办）。
-  // 无选区、或句子涉及搜索/外部信息/新闻等 → 一律交给模型（web_search 工具）。
-  // 教训：本地规则猜内容（空表头）= 架构死穴第三次显形。
-  const wantsExternal = /搜|新闻|今天|最新|现在|外部|网上|查一下|有没有|哪些/.test(text);
-  if(wantsExternal) return null;
-  const snap = state.savedSel;
-  if(!snap || !snap.text.trim()) return null;   // 无选区交模型
-  const jobs = parseCommands(text).filter(j => !j.img);
-  if(!jobs.length) return null;
-  const r = runJobs(jobs);
-  if(r.done.length){
-    saveAll(); updateWatch();
-  }
-  let body = "";
-  if(r.done.length) body += "都插好了（" + r.done.length + " 处），内容直接点进去改。";
-  r.missed.forEach(m => body += "\n另外：" + m);
-  if(!body) return null;
-  return { body };
-}
 function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function artWrap(cls, tag, inner){
   return '<div class="art ' + cls + '" contenteditable="false"><div class="art-tag">' + tag + ' · 并肩生成，可改' +
@@ -2116,8 +2035,6 @@ function insertArtifact(html){
 
 /* ---------- 模拟回复 ---------- */
 function cannedReply(text, quote){
-  const cmd = parseCommand(text);
-  if(cmd) return cmd;
   const key = firstChars(text.replace(/^我想聊聊「|」这句$|聊聊这句：/g,""), 16);
   if(quote){
     return "回到「" + firstChars(quote, 20) + "」这句，再接上你刚说的「" + key + "」，其实已经能拼成一个小结论了。要不要我合成一句话，织进笔记？";
