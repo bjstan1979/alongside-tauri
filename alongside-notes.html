@@ -449,6 +449,29 @@ body{
 .settings .row button:hover{ color:var(--ink); border-color:var(--ink-3); }
 .settings .hint{ font-size:11px; color:var(--ink-3); margin-top:10px; line-height:1.7; }
 
+/* 格式工具栏 */
+.fmt-bar{
+  display:flex; align-items:center; gap:1px;
+  background:var(--bg); border:1px solid var(--line);
+  border-radius:999px; padding:2px;
+}
+.fmt-bar button{
+  border:0; background:transparent; color:var(--ink-2); cursor:pointer;
+  width:28px; height:26px; border-radius:999px;
+  display:grid; place-items:center; font-size:14px;
+  transition: background .15s ease, color .15s ease;
+}
+.fmt-bar button:hover{ background:var(--paper); color:var(--accent); }
+.fmt-bar button:active{ transform: scale(.92); }
+.fmt-bar button.active{ background:var(--accent-soft); color:var(--accent); }
+.fmt-sep{ width:1px; height:16px; background:var(--line); margin: 0 3px; }
+/* 马克笔高亮 */
+.editor mark.hl-yellow{
+  background: linear-gradient(transparent 55%, rgba(255, 224, 102, .95) 55%, rgba(255, 224, 102, .95) 92%, transparent 92%);
+  color: inherit;
+  padding: 0 1px;
+}
+
 /* 字体大小调节 */
 .font-ctl{
   display:flex; align-items:center; gap:2px;
@@ -478,6 +501,15 @@ body{
 
 <header class="topbar">
   <div class="note-title"><span id="noteName">读书会筹备 · 草稿</span><span class="autosave" id="autosave"></span></div>
+  <div class="fmt-bar" id="fmtBar">
+    <button data-cmd="bold" title="加粗 (Ctrl+B)"><i class="ph ph-text-b"></i></button>
+    <button data-cmd="italic" title="斜体 (Ctrl+I)"><i class="ph ph-text-italic"></i></button>
+    <button data-cmd="underline" title="下划线 (Ctrl+U)"><i class="ph ph-text-underline"></i></button>
+    <button data-cmd="highlight" title="马克笔高亮"><i class="ph ph-highlighter"></i></button>
+    <span class="fmt-sep"></span>
+    <button data-cmd="insertUnorderedList" title="无序列表"><i class="ph ph-list-dashes"></i></button>
+    <button data-cmd="insertOrderedList" title="有序列表"><i class="ph ph-list-numbers"></i></button>
+  </div>
   <div class="font-ctl" id="fontCtl" title="工作区字体大小">
     <button id="fontMinus" title="缩小"><i class="ph ph-minus"></i></button>
     <span id="fontVal">15.5</span>
@@ -2183,6 +2215,29 @@ function stripThink(s){
 
 /* ---------- 存储：笔记存为 / 读取 .md（需求3） ---------- */
 const MD_HEAD = "<!-- alongside-notes v1 -->\n";
+/* 对任意容器节点做 Markdown 导出（noteToMarkdown 的泛化，供嵌套块使用） */
+function noteToMarkdownFor(container){
+  const saved = editor;
+  // 临时复用主逻辑：直接在此写轻量版
+  const lines = [];
+  [...container.children].forEach(n => {
+    if(n.tagName === "UL" || n.tagName === "OL"){
+      const walk = (list, depth) => [...list.children].forEach(li => {
+        const marker = list.tagName === "OL" ? "1. " : "- ";
+        const own = [...li.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim();
+        if(own) lines.push("  ".repeat(depth) + marker + own);
+        li.querySelectorAll(":scope > ul, :scope > ol").forEach(sub => walk(sub, depth + 1));
+      });
+      walk(n, 0);
+    } else if(n.tagName === "BLOCKQUOTE"){
+      n.querySelectorAll("p").forEach(p => lines.push("> " + p.textContent.trim()));
+    } else if(/^H[1-4]$/.test(n.tagName)){
+      lines.push("#".repeat(parseInt(n.tagName[1])) + " " + n.textContent.trim());
+    }
+    lines.push("");
+  });
+  return lines.join("\n");
+}
 function noteToMarkdown(){
   // 不强加标题行：笔记标题由工作区自己的 .h 段落表达，
   // 这里再补一行会让模型看到两个标题、改完交回就出现重复标题
@@ -2230,17 +2285,51 @@ function noteToMarkdown(){
     } else if(n.tagName === "HR"){
       lines.push("---", "");
     } else if(n.tagName === "P" || n.tagName === "DIV"){
+      // execCommand 可能把 ul/ol/h1 等块级元素嵌进 P 里，递归处理
+      const nestedBlock = n.querySelector(":scope > ul, :scope > ol, :scope > h1, :scope > h2, :scope > h3, :scope > blockquote");
+      if(nestedBlock){
+        const sub = document.createElement("div");
+        sub.innerHTML = n.innerHTML;
+        // P 的纯文本头部先输出
+        const headText = [...sub.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim();
+        if(headText) lines.push(headText);
+        const blockChildren = [...sub.children].filter(c => ["UL","OL","H1","H2","H3","BLOCKQUOTE"].includes(c.tagName));
+        blockChildren.forEach(c => {
+          const tmp = document.createElement("div");
+          tmp.appendChild(c.cloneNode(true));
+          const subMd = noteToMarkdownFor(tmp);
+          lines.push(subMd.trim());
+        });
+        // P 的尾部文本
+        const tailText = [...sub.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim();
+        if(tailText && tailText !== headText) lines.push(tailText);
+        lines.push("");
+      } else {
       const cls = n.className || "";
       if(cls === "h") lines.push("## " + n.textContent.trim());
       else if(cls === "h2") lines.push("### " + n.textContent.trim());
       else if(cls === "h3") lines.push("#### " + n.textContent.trim());
       else if(cls === "h4") lines.push("##### " + n.textContent.trim());
       else if(n.textContent.trim()){
+        const inlineChildren = node => [...node.childNodes].map(c => {
+          if(c.nodeType === 3) return c.textContent;
+          if(c.tagName === "SPAN") return inlineChildren(c);
+          if(c.tagName === "STRONG" || c.tagName === "B") return "**" + inlineChildren(c) + "**";
+          if(c.tagName === "EM" || c.tagName === "I") return "*" + inlineChildren(c) + "*";
+          if(c.tagName === "U") return "<u>" + inlineChildren(c) + "</u>";
+          if(c.tagName === "MARK") return "== " + inlineChildren(c) + " ==";
+          if(c.tagName === "CODE") return "`" + c.textContent + "`";
+          if(c.tagName === "A") return "[" + c.textContent + "](" + c.getAttribute("href") + ")";
+          return c.textContent || "";
+        }).join("");
         // 行内格式还原：strong/em/code
         const inline = node => [...node.childNodes].map(c => {
           if(c.nodeType === 3) return c.textContent;
-          if(c.tagName === "STRONG") return "**" + c.textContent + "**";
-          if(c.tagName === "EM") return "*" + c.textContent + "*";
+          if(c.tagName === "SPAN") return inlineChildren(c);
+          if(c.tagName === "STRONG" || c.tagName === "B") return "**" + inlineChildren(c) + "**";
+          if(c.tagName === "EM" || c.tagName === "I") return "*" + inlineChildren(c) + "*";
+          if(c.tagName === "U") return "<u>" + inlineChildren(c) + "</u>";
+          if(c.tagName === "MARK") return "== " + inlineChildren(c) + " ==";
           if(c.tagName === "CODE") return "`" + c.textContent + "`";
           if(c.tagName === "A") return "[" + c.textContent + "](" + c.getAttribute("href") + ")";
           return c.textContent || "";
@@ -2248,6 +2337,7 @@ function noteToMarkdown(){
         lines.push(inline(n));
       }
       lines.push("");
+      }
     }
   });
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
@@ -2263,6 +2353,8 @@ function inlineMD(s){
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
   t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*(?![*])/g, "$1<em>$2</em>");
+  t = t.replace(/==([^=]+)==/g, '<mark class="hl-yellow">$1</mark>');
+  t = t.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, "<u>$1</u>");
   t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   return t;
 }
@@ -2440,6 +2532,69 @@ $("#logCopy").addEventListener("click", async ()=>{
 });
 $("#saveMdBtn").addEventListener("click", downloadMD);
 $("#loadMdBtn").addEventListener("click", loadMDFile);
+
+/* ---------- 格式工具栏 ---------- */
+function execFmt(cmd){
+  editor.focus();
+  // 保存当前选区（点按钮会让选区丢失，恢复后执行）
+  // contenteditable 上 document.execCommand 会在按钮 mousedown 抢焦点前执行，
+  // 用 mousedown + preventDefault 保选区（见按钮绑定）
+  document.execCommand(cmd, false, null);
+  saveAll();
+}
+function highlightSelection(){
+  editor.focus();
+  const sel = getSelection();
+  if(sel.rangeCount === 0 || sel.isCollapsed) return;
+  // 用 HiliteColor（contenteditable 支持）失败时手动包 mark
+  let ok = false;
+  try{ ok = document.execCommand("hilitecolor", false, "rgba(255, 224, 102, .95)"); }catch(e){}
+  if(!ok || !document.queryCommandState("hilitecolor")){
+    // 手动包裹 <mark class="hl-yellow">
+    const range = sel.getRangeAt(0);
+    if(range.collapsed) return;
+    const mark = document.createElement("mark");
+    mark.className = "hl-yellow";
+    try{
+      mark.appendChild(range.extractContents());
+      range.insertNode(mark);
+      sel.removeAllRanges();
+      const r2 = document.createRange();
+      r2.selectNodeContents(mark);
+      sel.addRange(r2);
+    }catch(e){}
+  }
+  saveAll();
+}
+document.querySelectorAll("#fmtBar button").forEach(btn => {
+  // mousedown 阻止焦点转移，保住工作区选区
+  btn.addEventListener("mousedown", e => e.preventDefault());
+  btn.addEventListener("click", () => {
+    const cmd = btn.dataset.cmd;
+    if(cmd === "highlight") highlightSelection();
+    else execFmt(cmd);
+    // 更新按钮激活态
+    setTimeout(updateFmtBtnState, 10);
+  });
+});
+/* 选中文字时同步按钮激活态 */
+editor.addEventListener("selectionchange", () => setTimeout(updateFmtBtnState, 10));
+document.addEventListener("selectionchange", () => setTimeout(updateFmtBtnState, 10));
+function updateFmtBtnState(){
+  const sel = getSelection();
+  const inEditor = sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer);
+  document.querySelectorAll("#fmtBar button").forEach(btn => {
+    const cmd = btn.dataset.cmd;
+    let active = false;
+    if(inEditor && !sel.isCollapsed){
+      try{
+        if(cmd === "highlight") active = !!sel.anchorNode && !!sel.getRangeAt(0).cloneContents().querySelector("mark");
+        else active = document.queryCommandState(cmd);
+      }catch(e){}
+    }
+    btn.classList.toggle("active", active);
+  });
+}
 
 /* ---------- 工作区字体大小 ---------- */
 const FS_MIN = 13, FS_MAX = 26, FS_STEP = 0.5, FS_DEF = 15.5;
