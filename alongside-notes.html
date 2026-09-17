@@ -3326,8 +3326,16 @@ async function restoreWorkspaceForSession(){
     if(!res.ok) return false;
     const { note } = await res.json();
     if(!note) return false;
-    editor.innerHTML = note.content_html || mdToNoteHTMLSafe(note.content_md || "");
-    localStorage.setItem("alongside.note", editor.innerHTML);
+    // 一致性保护：本地草稿与库内版本不同时，以屏幕上已有的为准，不静默换库。
+    // （曾发生：库内同会话下有一篇更新的其他笔记，启动时把用户正在看的笔记静默换掉，
+    //   用户与模型看到的内容从此不一致。）真正想切到库里另一篇，走笔记列表显式打开。
+    const localHtml = localStorage.getItem("alongside.note");
+    const dbHtml = note.content_html || "";
+    if(localHtml && dbHtml && localHtml.trim() !== dbHtml.trim() && note.title !== NOTE_NAME){
+      dlogErr("restore", "库内笔记与本地草稿不一致，保留本地版本：库=" + note.title + " 本地=" + NOTE_NAME);
+      return false;
+    }
+    editor.innerHTML = dbHtml || mdToNoteHTMLSafe(note.content_md || "");
     ensureBlockIds();
     try{ upgradeLegacyArtBlocks(); }catch(e){}
     updateWatch();
