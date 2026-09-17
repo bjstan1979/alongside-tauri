@@ -259,6 +259,8 @@ body{
   border-radius: 10px; padding: 7px 10px;
   font-family:var(--font); font-size: calc(12.5px * var(--bs)); line-height:1.6; color:var(--ink);
   height: 36px; max-height: 100px; outline:none;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .b-inputrow textarea:focus{ border-color: var(--accent-line); }
 .b-inputrow textarea::placeholder{ color: var(--ink-3); }
@@ -1510,6 +1512,7 @@ async function send(){
   const text = bInput.value.trim();
   if(!text || state.generating) return;
   bInput.value = ""; bInput.style.height = "auto";
+  fitPlaceholderHeight();
   const q = state.selection;
   state.selection = null;
   $("#bRef").classList.remove("show");
@@ -1634,6 +1637,7 @@ document.addEventListener("selectionchange", ()=>{
     bInput.placeholder = text.length >= 2
       ? "就着选中的 " + text.length + " 字说：比如「做成表格」「列成大纲」"
       : "说一句，或让我在光标处插入：表格、大纲、待办";
+    fitPlaceholderHeight();
     if(sel.isCollapsed || text.length < 2 || text.length > 400){
       selBtn.style.display = "none";
       return;
@@ -1662,11 +1666,13 @@ function showRef(text){
   $("#bRefText").textContent = "「" + firstChars(text, 40) + "」";
   $("#bRef").classList.add("show");
   bInput.placeholder = "就着这句说点什么，回车一起发送";
+  fitPlaceholderHeight();
 }
 function hideRef(){
   $("#bRef").classList.remove("show");
   state.selection = null;
   bInput.placeholder = "说一句，或让我在光标处插入：表格、大纲、待办";
+  fitPlaceholderHeight();
 }
 $("#bRefX").addEventListener("click", hideRef);
 
@@ -2643,6 +2649,21 @@ $("#newNoteBtn").addEventListener("click", async () => {
 });
 $("#loadMdBtn").addEventListener("click", loadMDFile);
 
+/* ---------- 输入框占位文字自适应高度 ----------
+   placeholder 长（如"说一句，或让我在光标处插入：表格、大纲、待办"）
+   在窄气泡下会截断。按内容估行数动态增高（最多3行）。 */
+function fitPlaceholderHeight(){
+  const ph = bInput.placeholder || "";
+  // 大致估算：每行可容纳 (气泡宽-按钮-边距) / 字号 的中文字符
+  const perLine = Math.max(8, Math.floor((bubble.clientWidth - 90) / (12.5 * (parseFloat(document.querySelector(".bubble").style.getPropertyValue("--bs")) || 1))));
+  const lines = Math.min(3, Math.max(1, Math.ceil(ph.length / perLine)));
+  const lineH = 12.5 * (parseFloat(bubble.style.getPropertyValue("--bs")) || 1) * 1.6;
+  bInput.style.height = Math.min(100, 8 + lines * lineH + 6) + "px";
+}
+const _origSetPlaceholder = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "placeholder");
+// placeholder 赋值时自动触发（用属性代理太重，改为在所有赋值点后调用 fitPlaceholderHeight）
+window.addEventListener("resize", fitPlaceholderHeight);
+
 /* ---------- 格式工具栏 ---------- */
 function execFmt(cmd){
   editor.focus();
@@ -2883,6 +2904,7 @@ async function restoreHistory(){
 }
 restoreHistory().then(restored => {
   state.restoredFromReload = restored;
+  fitPlaceholderHeight();
   if(!restored) setTimeout(()=> startupGreeting(), 1100);
 });
 
