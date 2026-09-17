@@ -2127,6 +2127,10 @@ function noteToMarkdown(){
 }
 /* 行内 Markdown：**粗体** *斜体* `代码` [文字](链接)。
    全部输出转义后的安全 HTML，写进 contenteditable 可直接显示和编辑。 */
+/* HTML 转义（全局）：mdToNoteHTML 内部与 inlineMD 共用 */
+function escT(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
 function inlineMD(s){
   let t = escT(s);
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -2143,7 +2147,6 @@ function mdToNoteHTML(md){
   md = md.replace(/\\n/g, "\n");
   const lines = md.split(/\n/);
   let i = 0;
-  const escT = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   while(i < lines.length){
     const L = lines[i];
     // 版本注释头：解析时丢弃，绝不能当成正文段落（曾泄漏为一条记录）
