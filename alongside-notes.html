@@ -1105,23 +1105,6 @@ async function aiRespond(userText, quote){
     state.generating = false; mascotTalk();
     return;
   }
-  // 锚点补剧情：接了真模型时，由模型实时写入正文（需求2）
-  if(/锚点/.test(userText) && useRealAPI()){
-    try{
-      const r = await bridgeWithModel(userText);
-      addAIMsg({ body: r.body, quote: r.quote });
-    }catch(err){
-      addAIMsg({ body: "模型失败了：" + err.message + "\n两个锚点还保留着，可以直接再试。" });
-    }
-    state.generating = false; mascotTalk();
-    return;
-  }
-  if(/锚点/.test(userText)){
-    const r = bridgeFromAnchors();
-    addAIMsg({ body: r.body, quote: r.quote });
-    state.generating = false; mascotTalk();
-    return;
-  }
   const typing = showTyping();
   let reply;
   if(useRealAPI()){
@@ -1661,86 +1644,6 @@ editor.addEventListener("click", e=>{
   }
 });
 
-/* 模型版锚点补剧情：流式输出直接长在正文里（需求2） */
-async function bridgeWithModel(userText){
-  const a1 = state.anchors[0], a2 = state.anchors[1];
-  // 单锚点模式：只下了一个锚点时，以它为定位点做单点操作（插图片/插入内容/改写等）
-  const bothAnchors = a1 && a2 && a1.isConnected && a2.isConnected;
-  if(!bothAnchors && !(a1 && a1.isConnected) && !(a2 && a2.isConnected)){
-    return { body: "锚点还没下。Ctrl+点击笔记里的位置下锚，再对我说要做什么。" };
-  }
-  let front = "", back = "", quote = "";
-  if(bothAnchors){
-    front = a1.textContent.replace(/锚点1?/g,"").trim().slice(-200);
-    back = a2.textContent.replace(/锚点2?/g,"").trim().slice(0,200);
-    quote = "锚点1「" + firstChars(front, 14) + "」 → 锚点2「" + firstChars(back, 14) + "」";
-  } else {
-    const single = (a1 && a1.isConnected) ? a1 : a2;
-    front = single.textContent.replace(/锚点\d?/g,"").trim().slice(-200);
-    quote = "锚点「" + firstChars(front, 14) + "」";
-  }
-  // 在锚点1后建一个流式生长的容器
-  const box = el("div", "art story flash");
-  box.setAttribute("contenteditable", "false");
-  box.appendChild(el("div", "art-tag", "剧情衔接 · 并肩实时生成中"));
-  const body = el("div");
-  body.setAttribute("contenteditable", "true");
-  box.appendChild(body);
-  a1.after(box);
-  box.scrollIntoView({ block: "center", behavior: "smooth" });
-  let full = "";
-  const task = bothAnchors
-    ? "请在锚点1和锚点2之间补写衔接内容。锚点1末尾：「" + front + "」。锚点2开头：「" + back + "」。\n要求：写 2～4 个自然段，每段一行；直接接住锚点1的情绪和事件，结尾自然递到锚点2的开头；不要重复锚点里的原句；输出纯正文，不要标题和解释。"
-    : "用户在单锚点位置附近有修改需求（见用户原话）。锚点段落内容：「" + front + "」。\n请按用户意图给出编辑指令（edits 格式），以锚点段落为定位基准。";
-  await callRealAPI(
-    userText,
-    task,
-    t => {
-      full = t;
-      // 把已到的文本按行渲染成段落
-      body.innerHTML = t.split(/\n+/).filter(Boolean).map(l => "<p>" + esc(l) + "</p>").join("");
-      box.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }
-  );
-  box.querySelector(".art-tag").textContent = bothAnchors ? "剧情衔接 · 并肩生成，可改" : "并肩插入 · 生成，可改";
-  box.classList.remove("flash");
-  a1.classList.add("flash"); if(a2 && a2.isConnected) a2.classList.add("flash");
-  setTimeout(()=>{ a1.classList.remove("flash"); if(a2 && a2.isConnected) a2.classList.remove("flash"); }, 1900);
-  clearAnchors();
-  saveAll(); updateWatch();
-  return {
-    body: "写好了，插在锚点1后面，边写你边看到了。直接改任何一句；不合意就删掉重说，锚点还能再下。",
-    quote,
-  };
-}
-
-function bridgeFromAnchors(){
-  const a1 = state.anchors[0], a2 = state.anchors[1];
-  if(!a1 || !a2 || !a1.isConnected || !a2.isConnected){
-    return { body: "两个锚点还没下齐。在笔记里 Ctrl+点击想开始的段落，再 Ctrl+点击想结束的段落，然后跟我说「补上锚点1和锚点2之间的剧情」。再点一次同一段落可以取消锚点。" };
-  }
-  const front = a1.textContent.replace(/锚点1?/g,"").trim().slice(-160) || "（前文）";
-  const back = a2.textContent.replace(/锚点2?/g,"").trim().slice(0,160) || "（后文）";
-  const quote = "锚点1「" + firstChars(front, 14) + "」 → 锚点2「" + firstChars(back, 14) + "」";
-  const paras = [
-    "夜色沉下来的时候，〔人物A〕还站在原地没动。刚才那句“" + firstChars(front, 12) + "”还悬在空气里，谁都没有接。",
-    "沉默拖得足够长，长到能听见远处的动静。〔补一笔环境：风、灯、远处的声音〕然后，门开了。",
-    "进来的不是〔人物A〕等的人，是〔人物B〕，带着一个必须现在就说清的消息。所有线索从这一刻起拧向了同一个方向：" + firstChars(back, 14),
-  ];
-  const html = artWrap("story", "剧情衔接草稿", '<div contenteditable="true">' + paras.map(t=>"<p>" + esc(t) + "</p>").join("") + "</div>");
-  const tpl = document.createElement("template");
-  tpl.innerHTML = html;
-  a1.after(tpl.content);
-  clearAnchors();
-  a1.classList.add("flash"); a2.classList.add("flash");
-  setTimeout(()=>{ a1.classList.remove("flash"); a2.classList.remove("flash"); }, 1900);
-  saveAll(); updateWatch(); mascotTalk();
-  return {
-    body: "桥搭好了，三段衔接草稿插在锚点1后面：第一段接住锚点1的情绪，第二段是个环境转场，第三段把话头递到锚点2。〔〕里是留给你填的人名和细节。两个锚点已清掉。",
-    quote,
-  };
-}
-
 /* ---------- 模式 ---------- */
 function syncModeUI(){
   document.querySelectorAll("#modeSwitch button").forEach(b=>
@@ -1971,36 +1874,18 @@ function runJobs(jobs){
   return { done, missed };
 }
 function parseCommand(text){
-  const jobs = parseCommands(text);
+  // 图片任务不再本地拦截：统一交给模型 tool_calls（insert_image）。
+  // 本地只处理纯结构转换（表格/导图/待办：这些是确定性操作）。
+  const jobs = parseCommands(text).filter(j => !j.img);
   if(!jobs.length) return null;
-  // 图片任务：异步实时生成（走本机桥接），不占同步插入路径
-  const imgJobs = jobs.filter(j => j.img);
-  const other = jobs.filter(j => !j.img);
-  const r = runJobs(other);
+  const r = runJobs(jobs);
   if(r.done.length){
     saveAll(); updateWatch();
   }
   let body = "";
   if(r.done.length) body += "都插好了（" + r.done.length + " 处），内容直接点进去改。";
   r.missed.forEach(m => body += "\n另外：" + m);
-  if(imgJobs.length){
-    if(bridgeAvailable()){
-      handleImageJobs(imgJobs).then(msgs => {
-        if(msgs.length) addAIMsg({ body: msgs.join("\n") });
-        saveAll(); updateWatch();
-      });
-      body += (body ? "\n" : "") + "图片任务已开始，正在调用本机 mmx 生成，完成后原位替换…";
-    } else {
-      imgJobs.forEach(j => {
-        const html = imagePlaceholderHTML(j.topic);
-        if(j.pos === "a1" && state.anchors[0]) insertAfterPara(state.anchors[0], html);
-        else if(j.pos === "a2" && state.anchors[1]) insertAfterPara(state.anchors[1], html);
-        else insertArtifact(html);
-      });
-      body += (body ? "\n" : "") + "图片先放了占位框：本机桥接服务（alongside-bridge.js）没在运行，无法调用 mmx。";
-    }
-  }
-  if(!body) body = "这句我没听出要做什么。可以试试：表格、导图、大纲、待办、图片。";
+  if(!body) return null;
   return { body };
 }
 function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -2111,7 +1996,7 @@ const SYSTEM_PROMPT = [
   "",
   "工具使用：",
   "- 用户同意修改后，调用 apply_edits 执行修改。find 逐字复制笔记原文，宁长勿短保证唯一。",
-  "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段，prompt 是你根据用户意图和笔记内容创作的画面描述。",
+  "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 用户没有同意修改之前，永远只给建议，不调用工具。",
   "- 改动完成后的确认语要口语化，例如「拆好了」「图加上了」，不要提及任何格式或工具。",
 ].join("\n");
