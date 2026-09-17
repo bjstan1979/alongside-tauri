@@ -1990,8 +1990,13 @@ function runJobs(jobs){
   return { done, missed };
 }
 function parseCommand(text){
-  // 图片任务不再本地拦截：统一交给模型 tool_calls（insert_image）。
-  // 本地只处理纯结构转换（表格/导图/待办：这些是确定性操作）。
+  // 本地只处理【基于选中文字】的确定性结构转换（表格/导图/待办）。
+  // 无选区、或句子涉及搜索/外部信息/新闻等 → 一律交给模型（web_search 工具）。
+  // 教训：本地规则猜内容（空表头）= 架构死穴第三次显形。
+  const wantsExternal = /搜|新闻|今天|最新|现在|外部|网上|查一下|有没有|哪些/.test(text);
+  if(wantsExternal) return null;
+  const snap = state.savedSel;
+  if(!snap || !snap.text.trim()) return null;   // 无选区交模型
   const jobs = parseCommands(text).filter(j => !j.img);
   if(!jobs.length) return null;
   const r = runJobs(jobs);
@@ -2563,6 +2568,23 @@ function mdToNoteHTML(md){
       continue;
     }
     // ---- 完整 Markdown 块级支持 ----
+    // 裸 Markdown 表格（| 开头的连续行）：收敛为 [!ALONGSIDE] 表格块
+    if(/^\s*\|/.test(L)){
+      const tblLines = [];
+      while(i < lines.length && /^\s*\|/.test(lines[i])){ tblLines.push(lines[i]); i++; }
+      if(tblLines.length >= 2){
+        const rows = tblLines.filter(r => !/^\s*\|?[\s:-]+\|?\s*$/.test(r));
+        const parseRow = r => r.split("|").filter((c,k,arr)=>k>0 && k<arr.length-1).map(c=>c.trim());
+        const heads = parseRow(rows[0]);
+        let inner = "<tr><th>" + heads.map(escT).join("</th><th>") + "</th></tr>";
+        rows.slice(1).forEach(r => {
+          const cells = parseRow(r);
+          inner += "<tr><td>" + cells.map(c => inlineMD(c)).join("</td><td>") + "</td></tr>";
+        });
+        out.push(artWrap("tbl", "表格 · 并肩插入", '<table contenteditable="true">' + inner + "</table>"));
+      }
+      continue;
+    }
     const hm = L.match(/^(#{1,4})\s+(.*)$/);
     if(hm){
       // h1/h2 都映射为笔记的大标题样式（.h），h3/h4 递减
