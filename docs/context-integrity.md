@@ -31,10 +31,13 @@ assistant(final)
 ```
 
 消息表已增加 `turn_id`、`request_id`、`tool_call_id`、`tool_name`、`tool_calls_json` 与 `status`。上下文按最近完整 turn 截取，`search_notes` 与 `web_search` 的结果都会作为 tool 消息回交模型综合回答。当前笔记 session 同时保存在 localStorage 与 bridge state，刷新后先恢复 session 再恢复对话。
-
 ## 验证
 
 - JavaScript 与 bridge 语法检查通过。
 - `git diff --check` 通过。
 - 数据库增量迁移不会删除旧消息。
-- 尚需使用真实 provider 完成标准工具回合端到端验收。
+- ~~尚需使用真实 provider 完成标准工具回合端到端验收。~~
+  **已完成（2025，agent-browser + DeepSeek chat 真实接口）**：SSE 流式回复、模型自主生成
+  `replace_text` 精确改写正文、克隆事务 + 一键撤销恢复、`append` 表格 art 块插入文末、
+  mmx 图片占位→真图落盘 /images/、刷新后会话与笔记恢复、停顿评论（陪伴模式）均验证通过。
+  MiniMax Key 因订阅失效未参与验收（401，与代码无关）；更换有效 key 即可。
