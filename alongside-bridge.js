@@ -210,6 +210,11 @@ const server = http.createServer(async (req, res) => {
       for(const e of list) stmt.run(String(e.level || "INFO").slice(0,10), String(e.tag || "").slice(0,60), String(e.detail || "").slice(0, 2000));
       return json(res, 200, { ok: true, count: list.length });
     }
+    if(u.pathname === "/api/messages" && req.method === "DELETE"){
+      db.exec("DELETE FROM messages");
+      log("对话历史已清空");
+      return json(res, 200, { ok: true });
+    }
     if(u.pathname === "/api/logs" && req.method === "DELETE"){
       db.exec("DELETE FROM events");
       log("日志已清空");

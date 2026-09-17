@@ -1229,12 +1229,41 @@ async function aiRespond(userText, quote){
           m.appendChild(el("div", "b-time", timeStr()));
           logExchange("assistant", { text: reply.body, quote: quote || null });
         }
-      } else {
-        // 兜底：模型返回了空内容（理论上不该发生，但绝不让用户面对沉默）
-        dlogErr("aiRespond", "空回复分支触发! body=" + JSON.stringify(reply.body));
-        m.classList.remove("b-status");
-        m.textContent = "模型返回了空回复。可能是服务波动，重发一次试试。";
-        m.appendChild(el("div", "b-time", timeStr()));
+      } else if(reply.body && /\n\|/.test("\n" + reply.body) && /插|表格|锚点/.test(userText + (quote || ""))){
+        // 兜底：模型把表格当纯文本回复了（含 markdown 表格 + 插入意图语境）
+        // 转为表格块插入，正文说明部分保留为对话
+        const mdTableMatch = reply.body.match(/\n(\|[^\n]+\|\n\|[-\s|:]+\|\n(?:\|[^\n]+\|\n?)*)/);
+        if(mdTableMatch){
+          m.remove();
+          const introText = reply.body.slice(0, reply.body.indexOf(mdTableMatch[1])).trim();
+          if(introText) addAIMsg({ body: introText });
+          const tpl = document.createElement("template");
+          tpl.innerHTML = mdToNoteHTML(mdTableMatch[1]);
+          const tblArt = tpl.content.firstChild;
+          const anchorPara = state.anchors[0] || noteParas().slice(-1)[0];
+          if(anchorPara && anchorPara.parentNode === editor) anchorPara.after(tblArt);
+          else editor.appendChild(tblArt);
+          tblArt.classList.add("flash");
+          setTimeout(()=> tblArt.classList.remove("flash"), 1900);
+          saveAll(); updateWatch();
+          showToast("表格已插入");
+          reply.body = "";
+        }
+      }
+      if(reply.body || (!reply.body && !document.querySelector('.b-msg.b-status'))){
+        // 正常文本回复
+      }
+      if(!reply.body && state.generating !== false){
+        // fallthrough
+      }
+      if(reply.body){
+        if(lastEditParseError && /edits/.test(reply.body)){
+          m.textContent = "⚠️ " + lastEditParseError;
+          m.classList.add("b-status");
+        } else {
+          m.appendChild(el("div", "b-time", timeStr()));
+          logExchange("assistant", { text: reply.body, quote: quote || null });
+        }
       }
     }
   } else {
@@ -2116,7 +2145,7 @@ const SYSTEM_PROMPT = [
   "5. 用简体中文。不要使用破折号。",
   "",
   "工具使用：",
-  "- 用户同意修改后，调用 apply_edits 执行修改。find 逐字复制笔记原文，宁长勿短保证唯一。",
+  "- 用户同意修改后，调用 apply_edits 执行修改。find 逐字复制笔记原文，宁长勿短保证唯一。find 只能来自笔记正文，不要包含【】等上下文标记。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。",
@@ -2249,8 +2278,9 @@ function buildSystemPrompt(){
   const note = noteToMarkdown();
   let anchorCtx = "";
   const a1 = state.anchors[0], a2 = state.anchors[1];
-  if(a1 && a1.isConnected) anchorCtx += "\n【锚点1段落】" + a1.textContent.trim();
-  if(a2 && a2.isConnected) anchorCtx += "\n【锚点2段落】" + a2.textContent.trim();
+  if(a1 && a1.isConnected) anchorCtx += "\n\n【锚点1已下在笔记的这一段】\n" + a1.textContent.trim();
+  if(a2 && a2.isConnected) anchorCtx += "\n\n【锚点2已下在笔记的这一段】\n" + a2.textContent.trim();
+  if(anchorCtx) anchorCtx += "\n\n（锚点段落本身就在上面的笔记全文里，工具的 find 参数请从笔记全文取，不要包含【】标记。）";
   return SYSTEM_PROMPT + "\n\n【用户当前笔记全文（Markdown）】\n" + note + anchorCtx;
 }
 
