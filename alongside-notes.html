@@ -956,7 +956,7 @@ async function aiRespond(userText, quote){
       const mod = extractEditCommands(reply.body);
       if(mod){
         const okEdits = applyWorkspaceEdits(mod.edits, mod.reply);
-        m.remove();
+        m.remove();   // 无论应用成败，状态消息都要让位
         if(okEdits){
           let note = mod.reply + "\n（工作区已更新，不满意点下面撤销。）";
           if(mod.truncated) note += "\n⚠️ 模型的回复被截断了，可能只应用了部分修改；多余的重复标题如果还在，再让它补一刀。";
@@ -966,12 +966,18 @@ async function aiRespond(userText, quote){
         reply.body = "";
       } else if(reply.body){
         if(lastEditParseError && /edits/.test(reply.body)){
+          // 保留 m 但升级为明确的失败说明
           m.textContent = "⚠️ " + lastEditParseError;
-          m.classList.add("b-status");
+          m.appendChild(el("div", "b-time", timeStr()));
         } else {
           m.appendChild(el("div", "b-time", timeStr()));
           logExchange("ai", { text: reply.body, quote: quote || null });
         }
+      } else {
+        // 兜底：模型返回了空内容（理论上不该发生，但绝不让用户面对沉默）
+        m.classList.remove("b-status");
+        m.textContent = "模型返回了空回复。可能是服务波动，重发一次试试。";
+        m.appendChild(el("div", "b-time", timeStr()));
       }
     }
   } else {
