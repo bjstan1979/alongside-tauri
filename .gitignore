@@ -7,3 +7,5 @@ minimax.md
 .DS_Store
 Thumbs.db
 images/
+alongside.db-shm
+alongside.db-wal
