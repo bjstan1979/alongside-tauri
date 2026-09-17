@@ -19,6 +19,7 @@ const { DatabaseSync } = require("node:sqlite");
 const PORT = parseInt(process.argv[2]) || 8787;
 const ROOT = __dirname;
 const DB_PATH = path.join(ROOT, "alongside.db");
+const MEMORY_PATH = path.join(ROOT, "memory.md");
 const IMG_DIR = path.join(ROOT, "images");
 
 function log(...a){ console.log(new Date().toLocaleTimeString("zh-CN", {hour12:false}), ...a); }
@@ -166,6 +167,32 @@ const server = http.createServer(async (req, res) => {
   if(req.method === "OPTIONS"){ res.writeHead(204); return res.end(); }
 
   try{
+    /* ---- 跨会话长期记忆 ---- */
+    if(u.pathname === "/api/memory" && req.method === "GET"){
+      try{
+        const content = fs.readFileSync(MEMORY_PATH, "utf8");
+        return json(res, 200, { content });
+      }catch(err){
+        if(err.code === "ENOENT") return json(res, 200, { content:"" });
+        throw err;
+      }
+    }
+    if(u.pathname === "/api/memory" && req.method === "POST"){
+      const { content, expected_content } = JSON.parse(await readBody(req) || "{}");
+      if(typeof content !== "string") return json(res, 400, { error:"content required" });
+      if(Buffer.byteLength(content, "utf8") > 256 * 1024) return json(res, 413, { error:"memory too large" });
+      let current = "";
+      try{ current = fs.readFileSync(MEMORY_PATH, "utf8"); }catch(err){ if(err.code !== "ENOENT") throw err; }
+      if(typeof expected_content === "string" && expected_content !== current){
+        return json(res, 409, { error:"memory changed", content:current });
+      }
+      const tmp = MEMORY_PATH + ".tmp-" + process.pid + "-" + Date.now();
+      fs.writeFileSync(tmp, content, "utf8");
+      fs.renameSync(tmp, MEMORY_PATH);
+      log("长期记忆已保存:", content.length + "字符");
+      return json(res, 200, { ok:true });
+    }
+
     /* ---- 对话历史 ---- */
     if(u.pathname === "/api/messages" && req.method === "POST"){
       const b = JSON.parse(await readBody(req));

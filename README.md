@@ -29,7 +29,7 @@
 node alongside-bridge.js        # 默认端口 8787
 ```
 
-然后从 `http://localhost:8787/alongside-notes.html` 打开页面。桥接服务同时提供 AnySearch 网络搜索和网页正文提取能力：模型可先调用 `web_search` 找到网页，再调用 `web_extract` 读取相关页面全文。
+然后从 `http://localhost:8787/alongside-notes.html` 打开页面。桥接服务同时提供 AnySearch 网络搜索和网页正文提取能力：模型可先调用 `web_search` 找到网页，再调用 `web_extract` 读取相关页面全文。跨会话长期记忆保存在项目根目录的 `memory.md`，可在右上角设置中的“长期记忆”查看和编辑；模型也可在用户明确要求记住、纠正长期偏好或形成稳定约定时更新它。
 
 ## 配置模型
 

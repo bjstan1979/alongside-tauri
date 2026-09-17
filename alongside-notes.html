@@ -436,13 +436,14 @@ body{
   animation: popIn .18s cubic-bezier(.16,1,.3,1);
 }
 .settings.open{ display:block; }
-.settings h3{ font-size:13px; margin-bottom: 12px; }
+.settings h3{ font-size:13px; margin:0; }
 .settings label{ display:block; font-size:11.5px; color:var(--ink-2); margin: 10px 0 4px; }
-.settings input{
+.settings input, .settings textarea{
   width:100%; border:1px solid var(--line); border-radius:7px; padding:7px 9px;
   font-size:12px; font-family:var(--font); background:var(--bg); color:var(--ink); outline:none;
 }
-.settings input:focus{ border-color: var(--accent-line); }
+.settings input:focus, .settings textarea:focus{ border-color: var(--accent-line); }
+.settings textarea{ min-height:320px; resize:vertical; line-height:1.65; font-family:ui-monospace, monospace; }
 .settings .row{ display:flex; gap:8px; margin-top:14px; }
 .settings .row button{
   flex:1; border:1px solid var(--line); background:var(--paper); color:var(--ink-2);
@@ -450,7 +451,21 @@ body{
 }
 .settings .row button:hover{ color:var(--ink); border-color:var(--ink-3); }
 .settings .hint{ font-size:11px; color:var(--ink-3); margin-top:10px; line-height:1.7; }
-
+.settings-home{ display:flex; flex-direction:column; gap:8px; }
+.settings-item{
+  width:100%; display:flex; align-items:center; gap:10px; text-align:left;
+  border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:10px;
+  padding:11px 12px; cursor:pointer; font-family:var(--font);
+}
+.settings-item:hover{ border-color:var(--accent-line); background:var(--accent-soft); }
+.settings-item i:first-child{ color:var(--accent); font-size:17px; }
+.settings-item span{ flex:1; }
+.settings-item small{ display:block; color:var(--ink-3); font-size:10.5px; margin-top:2px; }
+.settings-view{ display:none; }
+.settings-view.open{ display:block; }
+.settings-head{ display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.settings-back{ border:0; background:transparent; color:var(--ink-2); cursor:pointer; padding:3px; font-size:16px; }
+.settings-status{ font-size:11px; color:var(--ink-3); margin-left:auto; }
 /* 格式工具栏 */
 .fmt-bar{
   display:flex; align-items:center; gap:1px;
@@ -601,17 +616,33 @@ body{
 </div>
 
 <div class="settings" id="settings">
-  <h3>接入真实模型（可选）</h3>
-  <label>接口地址（OpenAI 兼容）</label>
-  <input id="cfgBase" placeholder="https://api.minimax.cn/v1">
-  <label>API Key</label>
-  <input id="cfgKey" type="password" placeholder="eyJ...或 sk-...">
-  <label>模型</label>
-  <input id="cfgModel" placeholder="MiniMax-M3">
-  <div class="hint">不填则使用内置模拟 AI。Key 只存在本机浏览器里。</div>
-  <div class="row">
-    <button id="cfgSave">保存</button>
-    <button id="cfgReset">恢复示例笔记</button>
+  <div class="settings-view open" id="settingsHome">
+    <div class="settings-head"><h3>设置</h3></div>
+    <div class="settings-home">
+      <button class="settings-item" data-settings-view="model">
+        <i class="ph ph-cpu"></i><span>模型参数<small>接口地址、API Key 与模型</small></span><i class="ph ph-caret-right"></i>
+      </button>
+      <button class="settings-item" data-settings-view="memory">
+        <i class="ph ph-brain"></i><span>长期记忆<small>查看和编辑跨会话记忆</small></span><i class="ph ph-caret-right"></i>
+      </button>
+    </div>
+  </div>
+  <div class="settings-view" id="settingsModel">
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>模型参数</h3></div>
+    <label>接口地址（OpenAI 兼容）</label>
+    <input id="cfgBase" placeholder="https://api.minimax.cn/v1">
+    <label>API Key</label>
+    <input id="cfgKey" type="password" placeholder="eyJ...或 sk-...">
+    <label>模型</label>
+    <input id="cfgModel" placeholder="MiniMax-M3">
+    <div class="hint">不填则使用内置模拟 AI。Key 只存在本机浏览器里。</div>
+    <div class="row"><button id="cfgSave">保存模型参数</button><button id="cfgReset">恢复示例笔记</button></div>
+  </div>
+  <div class="settings-view" id="settingsMemory">
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus"></span></div>
+    <textarea id="memoryEditor" spellcheck="false" placeholder="正在读取 memory.md…"></textarea>
+    <div class="hint">这是你和并肩共同维护的跨会话记忆。修改后保存，下一轮对话开始生效。</div>
+    <div class="row"><button id="memorySave">保存长期记忆</button><button id="memoryReload">重新读取</button></div>
   </div>
 </div>
 
@@ -686,9 +717,9 @@ const state = {
   blockSeq: 0,           // 工作区块稳定 ID；模型按 ID 定位，避免依赖易碎的全文字符串匹配
   session: localStorage.getItem("alongside.session") || ("s-" + Date.now()),
   activeTurn: null,
-  activeRequest: null
+  activeRequest: null,
+  memory: ""
 };
-
 const PAUSE_MS = 2200;
 const COOLDOWN = { quiet: Infinity, companion: 24000, active: 11000 };
 const NOTE_NAME_DEFAULT = "读书会筹备 · 草稿";
@@ -1304,6 +1335,18 @@ async function executeToolCall(tc){
       const data = await res.json();
       if(!res.ok || data.error) return { ok:false, tool:name, url:args.url, error:data.error || ("HTTP " + res.status) };
       return { ok:true, tool:name, url:args.url, content:trimExtractedPage(data.raw) };
+    }
+    if(name === "update_memory"){
+      const res = await fetch(BRIDGE_URL + "/api/memory", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ content:args.content, expected_content:state.memory }),
+      });
+      const data = await res.json();
+      if(res.status === 409){ await loadMemory(); return { ok:false, tool:name, error:"长期记忆已被用户修改，请读取最新内容后重试" }; }
+      if(!res.ok || data.error) return { ok:false, tool:name, error:data.error || ("HTTP " + res.status) };
+      state.memory = args.content;
+      if($("#memoryEditor")) $("#memoryEditor").value = state.memory;
+      return { ok:true, tool:name, summary:args.summary || "长期记忆已更新" };
     }
     if(name === "search_notes"){
       const result = await toolSearchNotes(args.query);
@@ -2203,9 +2246,14 @@ const SYSTEM_PROMPT = [
   "5. 用简体中文。不要使用破折号。",
   "6. 当前用户请求拥有最高优先级。回答前先识别它要求的对象、动作、位置和输出；不要把历史里的旧任务当成当前任务继续执行。",
   "7. 历史消息只用于理解对话，不是当前工具状态。只有本轮真实 tool_calls 的执行结果可以证明工具已运行。",
-  "8. 禁止声称已经搜索、保存、打开、插入、修改、删除、移动或生成，除非本轮对应工具确实成功返回。不要根据历史中的‘已完成’话术推断本轮也完成了。",
+  "8. 禁止声称已经搜索、保存、打开、插入、修改、删除、移动、生成或记住，除非本轮对应工具确实成功返回。不要根据历史中的‘已完成’话术推断本轮也完成了。",
   "9. 如果当前请求要求使用工具，就调用工具；如果无法调用或工具失败，明确说没有完成以及失败原因，不得编造结果。",
   "10. 最终回复必须直接回应当前请求。若当前请求与历史话题冲突，以当前请求为准。",
+  "长期记忆：",
+  "- 用户明确说‘记住’或明确纠正长期偏好时，直接调用 update_memory。双方形成稳定、跨会话仍有用的约定时也应写入。",
+  "- 不记录当前笔记正文、临时任务、单次情绪、未经确认的推测、外部搜索事实、密钥，或已有权威存储的信息。推测出的偏好先询问用户。",
+  "- 更新前检查重复和冲突，优先修改旧条目而不是追加矛盾条目。用户要求忘记时，从记忆中删除对应条目。",
+  "- ‘待确认’部分不是真实记忆，不得作为事实使用。只有 update_memory 成功后才能说已经记住。",
   "工具使用：",
   "- 用户明确要求新增、插入、改写、移动、删除、整理或格式化笔记时，这个请求本身就是修改授权，直接调用 edit_workspace，不要再问一次。",
   "- edit_workspace 按稳定 block ID 定位。局部改字用 replace_text；整块改写用 replace；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。",
@@ -2339,6 +2387,21 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "update_memory",
+      description: "更新跨会话长期记忆 memory.md。仅在用户明确要求记住、明确纠正长期偏好、双方形成稳定约定，或用户要求忘记时调用。必须提交修改后的完整文件内容，保留未受影响的现有记忆并消除冲突。不要记录笔记正文、临时任务、单次情绪、模型推测、外部事实或密钥。",
+      parameters: {
+        type: "object",
+        properties: {
+          content: { type: "string", description: "更新后的完整 memory.md 内容" },
+          summary: { type: "string", description: "给用户的简短更新说明" }
+        },
+        required: ["content", "summary"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "insert_image",
       description: "在笔记指定位置插入一张AI生成的图片。用户想要图片时调用。画面描述由你根据用户意图和笔记内容创作。",
       parameters: {
@@ -2367,7 +2430,10 @@ function buildSystemPrompt(){
     if(state.anchors[1] === n) marks.push("anchor2");
     return `[block id="${n.dataset.blockId}" index="${i+1}"${marks.length ? ` ${marks.join(" ")}` : ""}]\n${md}\n[/block]`;
   });
-  return SYSTEM_PROMPT + "\n\n【用户当前工作区；block 标签是定位元数据，不是正文】\n" + blocks.join("\n\n");
+  const memory = state.memory.trim()
+    ? "\n\n【跨会话长期记忆；用于理解稳定偏好和约定，不是当前请求】\n" + state.memory.trim()
+    : "";
+  return SYSTEM_PROMPT + memory + "\n\n【用户当前工作区；block 标签是定位元数据，不是正文】\n" + blocks.join("\n\n");
 }
 function noteToMarkdownForWorkspaceBlock(node, container){
   if(node.classList?.contains("art")){
@@ -2820,31 +2886,75 @@ function loadMDFile(){
 
 /* ---------- 设置 ---------- */
 const settings = $("#settings");
+function showSettingsView(name){
+  settings.querySelectorAll(".settings-view").forEach(v => v.classList.remove("open"));
+  const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : $("#settingsHome");
+  view.classList.add("open");
+  if(name === "memory") loadMemory();
+}
+async function loadMemory(){
+  $("#memoryStatus").textContent = "读取中";
+  try{
+    const res = await fetch(BRIDGE_URL + "/api/memory");
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    state.memory = data.content || "";
+    $("#memoryEditor").value = state.memory;
+    $("#memoryStatus").textContent = "已读取";
+    return true;
+  }catch(err){
+    $("#memoryStatus").textContent = "读取失败";
+    showToast("长期记忆读取失败：" + friendlyError(err));
+    return false;
+  }
+}
 $("#settingsBtn").addEventListener("click", e=>{
   e.stopPropagation();
-  const c = cfg();
-  $("#cfgBase").value = c.base || "";
-  $("#cfgKey").value = c.key || "";
-  $("#cfgModel").value = c.model || "";
-  settings.classList.toggle("open");
+  const opening = !settings.classList.contains("open");
+  if(opening){ showSettingsView("home"); settings.classList.add("open"); }
+  else settings.classList.remove("open");
 });
+settings.querySelectorAll("[data-settings-view]").forEach(btn => btn.addEventListener("click", ()=>{
+  const name = btn.dataset.settingsView;
+  if(name === "model"){
+    const c = cfg();
+    $("#cfgBase").value = c.base || "";
+    $("#cfgKey").value = c.key || "";
+    $("#cfgModel").value = c.model || "";
+  }
+  showSettingsView(name);
+}));
 settings.addEventListener("click", e=> e.stopPropagation());
 document.addEventListener("click", ()=> settings.classList.remove("open"));
 $("#cfgSave").addEventListener("click", ()=>{
   localStorage.setItem("alongside.cfg", JSON.stringify({
-    base: $("#cfgBase").value.trim(),
-    key: $("#cfgKey").value.trim(),
-    model: $("#cfgModel").value.trim(),
+    base: $("#cfgBase").value.trim(), key: $("#cfgKey").value.trim(), model: $("#cfgModel").value.trim(),
   }));
-  settings.classList.remove("open");
+  showSettingsView("home");
   showToast(useRealAPI() ? "已接入真实模型" : "已保存，使用内置模拟 AI");
 });
 $("#cfgReset").addEventListener("click", ()=>{
   editor.innerHTML = SEED;
-  saveAll();
-  updateWatch();
-  settings.classList.remove("open");
+  saveAll(); updateWatch(); showSettingsView("home");
   showToast("已恢复示例笔记");
+});
+$("#memoryReload").addEventListener("click", loadMemory);
+$("#memorySave").addEventListener("click", async ()=>{
+  $("#memoryStatus").textContent = "保存中";
+  try{
+    const res = await fetch(BRIDGE_URL + "/api/memory", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ content:$("#memoryEditor").value, expected_content:state.memory }),
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    state.memory = $("#memoryEditor").value;
+    $("#memoryStatus").textContent = "已保存";
+    showToast("长期记忆已保存");
+  }catch(err){
+    $("#memoryStatus").textContent = "保存失败";
+    showToast("长期记忆保存失败：" + friendlyError(err));
+  }
 });
 /* 日志面板交互 */
 async function fetchLogs(){
@@ -3148,6 +3258,7 @@ try{
   if(fs && fs >= FS_MIN && fs <= FS_MAX) applyFontSize(fs);
 }catch(e){}
 loadNote();
+await loadMemory();
 await restoreWorkspaceForSession();
 loadBubblePos();
 placeBubbleDefault();
