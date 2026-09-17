@@ -679,20 +679,29 @@ function saveAll(){
    旧版本保存的段落（如 <p>### 标题</p>）升级为真正的标题/列表/引用结构。
    只处理纯文本段落（无子元素），不动用户已格式化的内容和 AI 生成块。 */
 function upgradeLegacyMarkdown(){
+  // 只处理"无类名的纯文本段落"（旧版遗留），逐段原位替换：
+  // 标题→h/h2/h3/h4，列表/引用/分隔线→对应结构。绝不动已有 class 的元素。
   let changed = false;
-  const paras = [...editor.children].filter(n =>
-    n.tagName === "P" && !n.classList.contains("h") &&
-    n.children.length === 0 && /^#{1,4}\s|^-\s|^\d+\.\s|^>\s|^---\s*$/.test(n.textContent.trim()));
+  const paras = [...editor.childNodes].filter(n =>
+    (n.nodeType === 3 && n.textContent.trim()) ||   // 裸文本节点
+    (n.nodeType === 1 && n.tagName === "P" &&
+     n.className === "" &&                          // 无任何 class（不是 h/h2/h3）
+     n.children.length === 0 &&
+     /^(#{1,4}\s|[-*+]\s|\d+\.\s|>\s|---\s*$)/.test(n.textContent.trim())));
   if(!paras.length) return false;
-  // 记住这些段落在原文中的位置，把渲染结果插回原处
-  const anchor = paras[0];
-  const lines = paras.map(p => p.textContent.trim());
-  paras.forEach(p => p.remove());
-  const tpl = document.createElement("template");
-  tpl.innerHTML = mdToNoteHTML(lines.join("\n"));
-  if(anchor && anchor.parentNode === editor) editor.insertBefore(tpl.content, anchor);
-  else editor.appendChild(tpl.content);
-  return true;
+  for(const node of paras){
+    const text = node.textContent.trim();
+    const tpl = document.createElement("template");
+    tpl.innerHTML = mdToNoteHTML(text);
+    const frag = tpl.content;
+    const rendered = frag.firstChild;
+    if(!rendered) continue;
+    // 如果解析结果和原来一样（普通段落），保留原节点不动
+    if(rendered.tagName === "P" && !rendered.className){ continue; }
+    node.parentNode.replaceChild(frag, node);
+    changed = true;
+  }
+  return changed;
 }
 function loadNote(){
   const saved = localStorage.getItem("alongside.note");
@@ -1111,6 +1120,8 @@ async function aiRespond(userText, quote){
           let note = mod.reply + "\n（工作区已更新，不满意点下面撤销。）";
           if(mod.truncated) note += "\n⚠️ 模型的回复被截断了，可能只应用了部分修改；多余的重复标题如果还在，再让它补一刀。";
           addAIMsg({ body: note, actions: [{ label: "撤销修改", onClick: () => undoWorkspaceChange() }] });
+          // 历史里的记录只保留 reply 本身（不带工作区提示后缀），避免下次对话上下文污染
+          logExchange("assistant", { text: mod.reply, meta: { applied: true } });
           showToast("并肩已修改你的笔记");
         }
         reply.body = "";
@@ -1909,6 +1920,9 @@ const SYSTEM_PROMPT = [
   "- text 里段落用空行分隔，可用 Markdown 语法。",
   "- 拆段＝replace 的 text 用空行分段；合并、重写、调序同理，都是这四种操作的组合。",
   "- 用户同意之前永远只给建议，不输出 JSON。",
+  "- 用户请求修改（如：加上、删掉、拆开、改成）时，必须输出 edits 来实际执行修改。",
+  "  严禁只说「加好了」「已完成」而不输出 edits，那是说谎，工作区不会有任何变化。",
+  "  如果工作区已经满足要求，就诚实地纯文本说明「笔记里已经是这样了，无需修改」，不要谎报完成。",
   "- 输出 JSON 时，除 JSON 外不要有任何其他文字。",
   "- 平时聊天、提问、建议时，正常说人话，不要用 JSON。",
 ].join("\n");
