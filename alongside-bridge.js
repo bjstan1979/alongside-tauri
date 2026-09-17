@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /* 并肩 · 本地桥接服务（含 SQLite 数据库）
    职责：
-   1. 静态托管 alongside-notes.html
+   1. 静态托管 alongside-notes.html（含 /images/ 下落盘图片）
    2. 调用本机 mmx CLI 生成图片
-   3. SQLite 数据库：完整对话历史 + 运行日志（代替浏览器 localStorage）
+   3. anysearch CLI 网络搜索
+   4. SQLite 数据库：完整对话历史 + 笔记 + 运行日志（代替浏览器 localStorage）
    用法：node alongside-bridge.js [端口]   （默认 8787）
    浏览器打开 http://localhost:8787/alongside-notes.html
    数据库文件：同目录 alongside.db，可直接用 sqlite3 命令查看 */
@@ -18,6 +19,7 @@ const { DatabaseSync } = require("node:sqlite");
 const PORT = parseInt(process.argv[2]) || 8787;
 const ROOT = __dirname;
 const DB_PATH = path.join(ROOT, "alongside.db");
+const IMG_DIR = path.join(ROOT, "images");
 
 function log(...a){ console.log(new Date().toLocaleTimeString("zh-CN", {hour12:false}), ...a); }
 
@@ -45,12 +47,23 @@ db.exec(`
     key TEXT PRIMARY KEY,
     value TEXT
   );
+  CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session TEXT NOT NULL,              -- 与对话的 session 一一对应
+    title TEXT NOT NULL,
+    content_md TEXT NOT NULL,           -- Markdown 全文
+    content_html TEXT,                  -- 工作区 HTML（恢复用）
+    words INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now','localtime')),
+    updated_at TEXT DEFAULT (datetime('now','localtime'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_notes_session ON notes(session, id);
   CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session, id);
   CREATE INDEX IF NOT EXISTS idx_events_id ON events(id DESC);
 `);
 log("数据库就绪:", DB_PATH);
 
-function readBody(req, limit = 2 * 1024 * 1024){
+function readBody(req, limit = 8 * 1024 * 1024){
   return new Promise((resolve, reject) => {
     let body = "";
     req.on("data", c => { body += c; if(body.length > limit) req.destroy(); });
@@ -61,6 +74,19 @@ function readBody(req, limit = 2 * 1024 * 1024){
 function json(res, code, obj){
   res.writeHead(code, {"Content-Type": "application/json; charset=utf-8"});
   res.end(JSON.stringify(obj));
+}
+
+/* ---------- anysearch 网络搜索 ---------- */
+const ANYSEARCH = path.join(os.homedir(), ".agents/skills/anysearch/scripts/anysearch_cli.py");
+function webSearch(query, maxResults = 5){
+  return new Promise((resolve, reject) => {
+    execFile("python3", [ANYSEARCH, "search", String(query).slice(0, 300), "--max_results", String(maxResults)],
+      { timeout: 60000, maxBuffer: 4 * 1024 * 1024, cwd: path.dirname(ANYSEARCH) },
+      (err, stdout, stderr) => {
+        if(err && !stdout) return reject(new Error(err.message + (stderr ? " " + stderr.slice(0, 200) : "")));
+        resolve(stdout || "");
+      });
+  });
 }
 
 /* ---------- mmx 图片生成 ---------- */
@@ -80,12 +106,36 @@ function generateImage(prompt){
   });
 }
 
+/* ---------- base64 图片落盘（P1-3：避免 dataUrl 撑爆 localStorage） ---------- */
+function saveDataUrlImage(dataUrl){
+  return new Promise((resolve, reject) => {
+    const m = /^data:image\/(png|jpe?g|gif|webp);base64,(.+)$/.exec(String(dataUrl || ""));
+    if(!m) return reject(new Error("无效的 dataUrl"));
+    const ext = m[1] === "jpeg" ? "jpg" : m[1];
+    let buf;
+    try{ buf = Buffer.from(m[2], "base64"); }catch(e){ return reject(e); }
+    if(!buf || !buf.length) return reject(new Error("空图片数据"));
+    const name = "img-" + Date.now() + "-" + Math.round(Math.random() * 1e6) + "." + ext;
+    fs.mkdir(IMG_DIR, { recursive: true }, (e1) => {
+      if(e1) return reject(e1);
+      fs.writeFile(path.join(IMG_DIR, name), buf, (e2) => {
+        if(e2) return reject(e2);
+        resolve("/images/" + name);
+      });
+    });
+  });
+}
+
 /* ---------- HTTP 服务 ---------- */
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://localhost:" + PORT);
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  /* P1-4 CORS 收紧：仅回显本机 origin，同源页面无需 CORS */
+  const origin = req.headers.origin;
+  if(origin && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)){
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
   if(req.method === "OPTIONS"){ res.writeHead(204); return res.end(); }
 
   try{
@@ -99,7 +149,14 @@ const server = http.createServer(async (req, res) => {
     }
     if(u.pathname === "/api/messages" && req.method === "GET"){
       const limit = Math.min(parseInt(u.searchParams.get("limit")) || 50, 500);
-      const rows = db.prepare("SELECT id, session, role, quote, text, meta, created_at FROM messages ORDER BY id DESC LIMIT ?").all(limit);
+      // P1-2：?session= 过滤当前会话；不传则返回全部（向后兼容）
+      const session = u.searchParams.get("session");
+      let rows;
+      if(session){
+        rows = db.prepare("SELECT id, session, role, quote, text, meta, created_at FROM messages WHERE session = ? ORDER BY id DESC LIMIT ?").all(String(session), limit);
+      } else {
+        rows = db.prepare("SELECT id, session, role, quote, text, meta, created_at FROM messages ORDER BY id DESC LIMIT ?").all(limit);
+      }
       return json(res, 200, { messages: rows.reverse() });
     }
     // 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
@@ -114,6 +171,69 @@ const server = http.createServer(async (req, res) => {
       return json(res, 400, { error: "unknown action" });
     }
 
+    /* ---- 笔记存取 ---- */
+    if(u.pathname === "/api/notes" && req.method === "POST"){
+      const b = JSON.parse(await readBody(req));
+      if(!b.title || !b.content_md) return json(res, 400, { error: "title and content_md required" });
+      const words = (String(b.content_md).match(/[\u4e00-\u9fa5a-zA-Z0-9]/g) || []).length;
+      // upsert：同 session 已有该标题则更新，否则新建
+      const existing = db.prepare("SELECT id FROM notes WHERE session=? AND title=?").get(String(b.session||"default"), String(b.title));
+      if(existing){
+        db.prepare("UPDATE notes SET content_md=?, content_html=?, words=?, updated_at=datetime('now','localtime') WHERE id=?")
+          .run(String(b.content_md), b.content_html ? String(b.content_html) : null, words, existing.id);
+        return json(res, 200, { ok: true, id: existing.id, updated: true });
+      }
+      const r = db.prepare("INSERT INTO notes (session, title, content_md, content_html, words) VALUES (?, ?, ?, ?, ?)")
+        .run(String(b.session||"default"), String(b.title), String(b.content_md), b.content_html ? String(b.content_html) : null, words);
+      log("笔记保存:", String(b.title).slice(0, 30), words + "字");
+      return json(res, 200, { ok: true, id: r.lastInsertRowid });
+    }
+    if(u.pathname === "/api/notes" && req.method === "GET"){
+      // 列表（供 AI 查询"我有哪些笔记"）与搜索
+      const q = u.searchParams.get("q");
+      const limit = Math.min(parseInt(u.searchParams.get("limit")) || 50, 200);
+      let rows;
+      if(q){
+        const like = "%" + q + "%";
+        rows = db.prepare(
+          "SELECT id, session, title, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE title LIKE ? OR content_md LIKE ? ORDER BY updated_at DESC LIMIT ?"
+        ).all(like, like, limit);
+      } else {
+        rows = db.prepare(
+          "SELECT id, session, title, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes ORDER BY updated_at DESC LIMIT ?"
+        ).all(limit);
+      }
+      return json(res, 200, { notes: rows });
+    }
+    if(u.pathname === "/api/notes/get" && req.method === "POST"){
+      const { id, title } = JSON.parse(await readBody(req));
+      let row;
+      if(id) row = db.prepare("SELECT * FROM notes WHERE id=?").get(Number(id));
+      else if(title) row = db.prepare("SELECT * FROM notes WHERE title=? ORDER BY updated_at DESC LIMIT 1").get(String(title));
+      if(!row) return json(res, 404, { error: "笔记不存在" });
+      return json(res, 200, { note: row });
+    }
+    if(u.pathname === "/api/notes" && req.method === "DELETE"){
+      const { id } = JSON.parse(await readBody(req) || "{}");
+      if(!id) return json(res, 400, { error: "id required" });
+      db.prepare("DELETE FROM notes WHERE id=?").run(Number(id));
+      log("笔记删除 id=" + id);
+      return json(res, 200, { ok: true });
+    }
+    if(u.pathname === "/api/notes/search" && req.method === "POST"){
+      // 全文搜索（对话+笔记一起搜，供 AI 回答"我当时写了什么/说过什么"）
+      const { q } = JSON.parse(await readBody(req) || "{}");
+      if(!q) return json(res, 400, { error: "q required" });
+      const like = "%" + q + "%";
+      const noteHits = db.prepare(
+        "SELECT 'note' as kind, id, title as ref, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE content_md LIKE ? OR title LIKE ? ORDER BY updated_at DESC LIMIT 20"
+      ).all(like, like);
+      const msgHits = db.prepare(
+        "SELECT 'message' as kind, id, session as ref, substr(text, 1, 400) as snippet, created_at as at FROM messages WHERE text LIKE ? ORDER BY id DESC LIMIT 20"
+      ).all(like);
+      return json(res, 200, { notes: noteHits, messages: msgHits });
+    }
+
     /* ---- 运行日志 ---- */
     if(u.pathname === "/api/logs" && req.method === "POST"){
       const entries = JSON.parse(await readBody(req));
@@ -126,6 +246,25 @@ const server = http.createServer(async (req, res) => {
       const limit = Math.min(parseInt(u.searchParams.get("limit")) || 200, 1000);
       const rows = db.prepare("SELECT level, tag, detail, created_at FROM events ORDER BY id DESC LIMIT ?").all(limit);
       return json(res, 200, { logs: rows });
+    }
+    if(u.pathname === "/api/logs" && req.method === "DELETE"){
+      db.exec("DELETE FROM events");
+      log("日志已清空");
+      return json(res, 200, { ok: true });
+    }
+
+    /* ---- 网络搜索 ---- */
+    if(u.pathname === "/api/search" && req.method === "POST"){
+      const { query, max_results } = JSON.parse(await readBody(req));
+      if(!query) return json(res, 400, { error: "query required" });
+      try{
+        const raw = await webSearch(query, Math.min(parseInt(max_results) || 5, 10));
+        log("search OK:", String(query).slice(0, 50));
+        return json(res, 200, { raw });
+      }catch(err){
+        log("search FAIL:", String(err.message).slice(0, 150));
+        return json(res, 500, { error: err.message });
+      }
     }
 
     /* ---- 图片生成 ---- */
@@ -142,16 +281,32 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    /* ---- 图片落盘 ---- */
+    if(u.pathname === "/api/upload_image" && req.method === "POST"){
+      const { dataUrl } = JSON.parse(await readBody(req));
+      if(!dataUrl) return json(res, 400, { error: "dataUrl required" });
+      try{
+        const url = await saveDataUrlImage(dataUrl);
+        log("upload_image OK:", url);
+        return json(res, 200, { url });
+      }catch(err){
+        log("upload_image FAIL:", String(err.message).slice(0, 150));
+        return json(res, 500, { error: err.message });
+      }
+    }
+
     /* ---- 静态文件 ---- */
     let file = u.pathname === "/" ? "/alongside-notes.html" : decodeURIComponent(u.pathname);
     file = path.normalize(file).replace(/^(\.\.[\/\\])+/, "");
     const full = path.join(ROOT, file);
-    if(!full.startsWith(ROOT)){ res.writeHead(403); return res.end(); }
+    /* P2-5 路径穿越：path.relative 校验，拒绝 ROOT 之外的任何路径 */
+    const rel = path.relative(ROOT, full);
+    if(rel.startsWith("..") || path.isAbsolute(rel)){ res.writeHead(403); return res.end(); }
     fs.readFile(full, (err, buf) => {
       if(err){ res.writeHead(404); return res.end("not found"); }
       const ext = path.extname(full).toLowerCase();
-      const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".md":"text/markdown" }[ext] || "application/octet-stream";
-      res.writeHead(200, {"Content-Type": mime});
+      const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".gif":"image/gif", ".webp":"image/webp", ".md":"text/markdown" }[ext] || "application/octet-stream";
+      res.writeHead(200, {"Content-Type": mime, "Cache-Control": "no-cache"});
       res.end(buf);
     });
   }catch(err){
@@ -162,5 +317,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   log("并肩桥接服务已启动: http://localhost:" + PORT + "/alongside-notes.html");
-  log("数据库: " + DB_PATH + "（完整对话历史 + 运行日志）");
+  log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
 });

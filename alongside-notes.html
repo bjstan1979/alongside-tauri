@@ -623,14 +623,11 @@ body{
    气泡是独立浮层：可拖动、可收起成圆球、可长对话。
    气泡与正文的连接靠「引用条」：点引用，正文对应段落闪烁定位。
    ============================================================ */
-
-const $ = s => document.querySelector(s);
-const editor = $("#editor");
-
 /* ---------- 运行日志（诊断用） ----------
    双击气泡标题栏打开日志面板；也输出到浏览器控制台。
    记录模型调用的每个阶段、输入输出大小、错误与状态迁移，
    这样"模型没回应"可以从猜测变成查证。 */
+const LOG_KEY = "alongside.logs";
 let logBuffer = [];
 let logTimer = null;
 function dlog(level, tag, detail){
@@ -667,6 +664,8 @@ function flushLogs(){
 function dlogReq(tag, detail){ dlog("REQ", tag, detail); }
 function dlogRes(tag, detail){ dlog("RES", tag, detail); }
 function dlogErr(tag, detail){ dlog("ERR", tag, detail); }
+const $ = s => document.querySelector(s);
+const editor = $("#editor");
 const orb = $("#orb");
 const bubble = $("#bubble");
 const bThread = $("#bThread");
@@ -743,7 +742,7 @@ function saveAll(){
     localStorage.setItem("alongside.mode", state.mode);
     const t = new Date();
     $("#autosave").textContent = "已保存 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0");
-  }catch(e){}
+  }catch(e){ dlogErr("saveAll", "localStorage保存失败(可能超限): " + (e && e.message ? e.message : e)); }
   // 数据库自动保存（防抖 5 秒）：笔记与当前会话的对话一一对应，
   // 保证 AI 随时能搜到用户写过的任何内容
   clearTimeout(dbSaveTimer);
@@ -1503,13 +1502,15 @@ function applyEdits(md, edits){
       continue;
     }
     if(op === "replace"){
-      text = text.replace(find, ins);
+      // 函数形式替换：find 里的 $ 不会被当作替换模式变量（$& 等）
+      text = text.replace(find, () => ins);
     } else if(op === "insert_after"){
-      text = text.replace(find, find + "\n\n" + ins);
+      text = text.replace(find, () => find + "\n\n" + ins);
     } else if(op === "insert_before"){
-      text = text.replace(find, ins + "\n\n" + find);
+      text = text.replace(find, () => ins + "\n\n" + find);
     } else if(op === "delete"){
       // 连带清理片段前后多余空行
+      text = text.replace(find, () => "").replace(/\n{3,}/g, "\n\n");
       text = text.replace(find, "").replace(/\n{3,}/g, "\n\n");
     } else if(op !== "image"){
       return { ok: false, error: "第 " + (k+1) + " 条指令的 op 未知：" + op, partial: text, applied };
@@ -1565,8 +1566,20 @@ async function insertImageAt(para, prompt){
   ph.scrollIntoView({ block: "center", behavior: "smooth" });
   try{
     const dataUrl = await generateImageAtBridge(prompt);
+    let imgSrc = dataUrl;
+    try{
+      // 优先落盘为文件：避免 base64 dataUrl 撑爆 localStorage
+      const up = await fetch(BRIDGE_URL + "/api/upload_image", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ dataUrl }),
+      });
+      if(up.ok){
+        const u = await up.json();
+        if(u && u.url) imgSrc = u.url;
+      }
+    }catch(e2){ /* 桥接不在：保留 dataUrl（仍可显示，但持久化受限） */ }
     ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
-      '<img src="' + dataUrl + '" alt="' + esc(prompt) + '" style="max-width:100%;border-radius:8px;display:block">');
+      '<img src="' + imgSrc + '" alt="' + esc(prompt) + '" style="max-width:100%;border-radius:8px;display:block">');
     saveAll(); updateWatch(); mascotTalk();
     showToast("图片已插入");
   }catch(err){
@@ -2228,7 +2241,7 @@ function buildSystemPrompt(){
 /* 从数据库取当前会话的对话历史，转为多轮 messages */
 async function fetchHistory(limit = 12){
   try{
-    const res = await fetch(BRIDGE_URL + "/api/messages?limit=" + limit);
+    const res = await fetch(BRIDGE_URL + "/api/messages?limit=" + limit + "&session=" + encodeURIComponent(state.session));
     if(!res.ok) return [];
     const data = await res.json();
     return (data.messages || [])
@@ -2377,7 +2390,16 @@ function noteToMarkdownFor(container){
 }
 function noteToMarkdown(){
   // 不强加标题行：笔记标题由工作区自己的 .h 段落表达，
+  // 不强加标题行：笔记标题由工作区自己的 .h 段落表达，
   // 这里再补一行会让模型看到两个标题、改完交回就出现重复标题
+  // 锚点徽章是编辑辅助 UI，不是正文：导出前临时摘除，导出完原位恢复
+  const removedBadges = [];
+  try{
+    editor.querySelectorAll(".anchor-badge").forEach(b => {
+      removedBadges.push({ b, parent: b.parentNode, next: b.nextSibling });
+      b.remove();
+    });
+  }catch(e){ dlogErr("export", "徽章摘除失败: " + e.message); }
   const lines = [];
   // 遍历所有子节点（含裸文本节点）：contenteditable 删空后重写时，
   // 正文会裸露在根节点上，只用 editor.children 会漏掉正文
@@ -2443,10 +2465,9 @@ function noteToMarkdown(){
         lines.push("");
       } else {
       const cls = n.className || "";
-      if(cls === "h") lines.push("## " + n.textContent.trim());
-      else if(cls === "h2") lines.push("### " + n.textContent.trim());
-      else if(cls === "h3") lines.push("#### " + n.textContent.trim());
-      else if(cls === "h4") lines.push("##### " + n.textContent.trim());
+      if(cls === "h" || cls === "h2") lines.push("## " + n.textContent.trim());
+      else if(cls === "h3") lines.push("### " + n.textContent.trim());
+      else if(cls === "h4") lines.push("#### " + n.textContent.trim());
       else if(n.textContent.trim()){
         const inlineChildren = node => [...node.childNodes].map(c => {
           if(c.nodeType === 3) return c.textContent;
@@ -2477,6 +2498,7 @@ function noteToMarkdown(){
       }
     }
   });
+  removedBadges.forEach(r => { try{ r.parent.insertBefore(r.b, r.next); }catch(e){} });
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
 /* 行内 Markdown：**粗体** *斜体* `代码` [文字](链接)。
@@ -2492,14 +2514,18 @@ function inlineMD(s){
   t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*(?![*])/g, "$1<em>$2</em>");
   t = t.replace(/==([^=]+)==/g, '<mark class="hl-yellow">$1</mark>');
   t = t.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, "<u>$1</u>");
-  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  // 链接协议白名单：仅 http(s)/mailto/相对路径 保留 <a>，其余只留文字（防 javascript: 等注入）
+  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|\/[^)\s]*)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1（$2）");
   return t;
 }
 function mdToNoteHTML(md){
   const out = [];
   const pushArt = type => { pendingArt = type; };
   let pendingArt = null;
-  // 容忍模型把 JSON 的 note 值里的 \n 当真实换行转义后出现的残留转义
+  // 容忍模型把 JSON 的 note 值里的 \n 当真实换行转义后出现的残留转义。
+  // P2-7：loadMDFile/toolLoadNote 路径会先给真实反斜杠n打占位符（mdToNoteHTMLSafe），
+  // 避免用户本想写字面量 \n 时被强转为真实换行；只有 AI 修改路径才容错转换。
   md = md.replace(/\\n/g, "\n");
   const lines = md.split(/\n/);
   let i = 0;
@@ -2556,10 +2582,11 @@ function mdToNoteHTML(md){
       }
       continue;
     }
-    const hm = L.match(/^(#{1,4})\s+(.*)$/);
+    const hm = L.match(/^(#{1,6})\s+(.*)$/);
     if(hm){
-      // h1/h2 都映射为笔记的大标题样式（.h），h3/h4 递减
-      const cls = hm[1].length <= 2 ? "h" : "h" + hm[1].length;
+      // h1/h2 都映射为笔记的大标题样式（.h）；3-4级递减映射 .h2/.h3，
+      // 5+个#钳制到最细标题 .h4（不再落入普通段落）
+      const cls = hm[1].length <= 2 ? "h" : ("h" + Math.min(hm[1].length - 1, 4));
       out.push('<p class="' + cls + '">' + inlineMD(hm[2]) + "</p>");
       i++; continue;
     }
@@ -2597,6 +2624,14 @@ function mdToNoteHTML(md){
   }
   return out.join("\n");
 }
+/* P2-7：文件加载路径的字面量 \n 保留版。
+   先把真实反斜杠+ n 换成占位符，避免 mdToNoteHTML 的容错转换把用户
+   本来就想写的字面量 \n 强转为真实换行；渲染完再还原。 */
+function mdToNoteHTMLSafe(md){
+  const PH = "\u0001ALN_NL\u0001";
+  const guarded = String(md).replace(/\\n/g, PH);
+  return mdToNoteHTML(guarded).split(PH).join("\\n");
+}
 function downloadMD(){
   const blob = new Blob([MD_HEAD + noteToMarkdown()], {type: "text/markdown;charset=utf-8"});
   const a = document.createElement("a");
@@ -2614,7 +2649,7 @@ function loadMDFile(){
     if(!f) return;
     const r = new FileReader();
     r.onload = () => {
-      editor.innerHTML = mdToNoteHTML(String(r.result));
+      editor.innerHTML = mdToNoteHTMLSafe(String(r.result));
       saveAll(); updateWatch();
       showToast("已读入「" + f.name + "」");
     };
@@ -2828,7 +2863,7 @@ async function toolLoadNote(title){
     // 加载到工作区：content_md 是真相源（MD 渲染保证格式一致），
     // content_html 只是没有MD时的兜底
     if(note.content_md){
-      editor.innerHTML = mdToNoteHTML(note.content_md);
+      editor.innerHTML = mdToNoteHTMLSafe(note.content_md);
     } else if(note.content_html){
       editor.innerHTML = note.content_html;
     }
@@ -2931,10 +2966,10 @@ editor.focus();
 /* 刷新恢复：从数据库重建完整对话历史（跨会话的陪伴记忆基础） */
 async function restoreHistory(){
   try{
-    const res = await fetch(BRIDGE_URL + "/api/messages?limit=100");
+    const res = await fetch(BRIDGE_URL + "/api/messages?limit=100&session=" + encodeURIComponent(state.session));
     if(!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    const msgs = (data.messages || []).filter(m => m.text);
+    const msgs = (data.messages || []).filter(m => m.text && (m.role === "user" || m.role === "assistant"));
     if(!msgs.length) return false;
     msgs.forEach(m => {
       if(m.role === "assistant") addAIMsg({ quote: m.quote, body: m.text, skipLog: true, time: m.created_at });
