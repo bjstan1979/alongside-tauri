@@ -712,6 +712,29 @@ const SEED = `
 `.trim();
 
 let dbSaveTimer = null;
+/* 关闭/刷新页面前，把未入库的内容同步保存到数据库。
+   用 sendBeacon（专为页面卸载设计，不阻塞关闭）；
+   不支持时降级为同步 XHR。 */
+window.addEventListener("beforeunload", () => {
+  try{
+    clearTimeout(dbSaveTimer);
+    const payload = JSON.stringify({
+      session: state.session,
+      title: (NOTE_NAME || NOTE_NAME_DEFAULT).replace(/ · 草稿$/, ""),
+      content_md: noteToMarkdown(),
+      content_html: editor.innerHTML,
+    });
+    if(navigator.sendBeacon){
+      navigator.sendBeacon(BRIDGE_URL + "/api/notes",
+        new Blob([payload], { type: "application/json" }));
+    } else {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", BRIDGE_URL + "/api/notes", false);   // 同步
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.send(payload);
+    }
+  }catch(e){}
+});
 function saveAll(){
   try{
     localStorage.setItem("alongside.note", editor.innerHTML);
