@@ -2694,6 +2694,7 @@ function placeCaretEnd(node){
 
 /* ---------- 笔记管理工具（数据库后端） ---------- */
 async function toolSearchNotes(query){
+  query = cleanTitle(query);
   try{
     const res = await fetch(BRIDGE_URL + "/api/notes/search", {
       method: "POST", headers: {"Content-Type": "application/json"},
@@ -2720,7 +2721,12 @@ async function toolSearchNotes(query){
   }
 }
 
+/* 清理模型传参里的包装符号：《》 「」 "" '' */
+function cleanTitle(t){
+  return String(t || "").replace(/[《》「」"'']/g, "").trim();
+}
 async function toolLoadNote(title){
+  title = cleanTitle(title);
   try{
     const res = await fetch(BRIDGE_URL + "/api/notes/get", {
       method: "POST", headers: {"Content-Type": "application/json"},
@@ -2741,6 +2747,8 @@ async function toolLoadNote(title){
     // 会话切换到该笔记的 session
     state.session = note.session;
     localStorage.setItem("alongside.note", editor.innerHTML);
+    // 对话流切换：显示该笔记会话的提示（历史对话在数据库里，需要时让AI查）
+    clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。想找之前聊过什么，直接问我。');
     updateWatch(); saveAll();
     return "《" + note.title + "》已加载到工作区（" + (note.words||"?") + " 字，最后更新 " + (note.updated_at||"") + "）。光标就位，继续写吧。";
   }catch(e){
@@ -2771,6 +2779,13 @@ async function toolSaveNote(title, silent){
   }
 }
 
+/* 清空气泡对话流（新会话起点） */
+function clearBubbleThread(hint){
+  bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
+  hideRef();
+  clearAnchors();
+  state.activeThread = null;
+}
 async function toolNewNote(title){
   // 当前笔记先保存
   await toolSaveNote(null, true);
@@ -2785,11 +2800,13 @@ async function toolNewNote(title){
   }catch(e){}
   editor.innerHTML = "<p class=\"h\">" + esc(title || "未命名笔记") + "</p><p></p>";
   localStorage.removeItem("alongside.note");
+  // 新会话：气泡对话流也清空，历史留在数据库，屏幕从零开始
+  clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title || "未命名笔记") + '》想聊什么，直接说。');
   saveAll(); updateWatch();
   editor.focus();
   const firstP = noteParas().slice(-1)[0];
   if(firstP) placeCaretEnd(firstP);
-  return "新笔记《" + (title || "未命名笔记") + "》已创建。刚才那篇已自动保存，随时可以让我调回来。";
+  return "新笔记《" + (title || "未命名笔记") + "》已创建，对话也开了新会话。刚才那篇已自动保存，随时可以让我调回来。";
 }
 
 /* ---------- 工作区字体大小 ---------- */
