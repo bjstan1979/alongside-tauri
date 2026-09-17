@@ -1180,13 +1180,21 @@ function addStreamingMsg(){
   return m;
 }
 function requestedToolIntent(text){
-  const s = String(text || "");
-  if(/搜索|查一下|查找|联网|新闻|最新/.test(s)) return "search";
-  if(/生成.*图|画一|图片|插图/.test(s)) return "image";
-  if(/保存|存一下/.test(s)) return "save";
-  if(/打开|加载|切换到.*笔记/.test(s)) return "load";
-  if(/新建|新开|新笔记/.test(s)) return "new_note";
-  if(/插入|写进|加到|添加|修改|改写|替换|删除|删掉|移动|调序|整理|格式化|做成|补上|重写/.test(s)) return "edit";
+  const s = String(text || "").trim();
+  if(!s) return null;
+  // 这里只拦截明确要求执行动作的句子。仅仅提到“搜索、笔记、修改”等词，
+  // 例如用户表达赞同或复盘体验，不等于要求本轮调用工具。
+  const politeRequest = /请|帮我|麻烦|能不能|能否|可不可以|可以帮|请你|我要你|我想让你|替我|为我|帮忙/.test(s);
+  const commandStart = /^(?:搜索|搜一下|查一下|查找|联网查|保存|存一下|打开|加载|切换到|新建|新开|插入|写进|加到|添加|修改|改写|替换|删除|删掉|移动|调序|整理|格式化|做成|补上|重写|生成|画一|把\S+)/.test(s);
+  const requestEnding = /(?:一下|吧|好吗|可以吗|行吗|如何操作)[。！？?!]*$/.test(s);
+  const informationQuestion = /(?:是什么|有哪些|怎么样|多少|是谁|何时|哪里|为何|为什么|是否|最新情况|最新消息|吗)[？?。！!]*$/.test(s);
+  const explicitRequest = politeRequest || commandStart || requestEnding;
+  if((explicitRequest || informationQuestion) && /搜索|搜一下|查一下|查找|联网|新闻|最新/.test(s)) return "search";
+  if(explicitRequest && /生成.*图|画一|图片|插图/.test(s)) return "image";
+  if(explicitRequest && /保存|存一下/.test(s)) return "save";
+  if(explicitRequest && /打开|加载|切换到.*笔记/.test(s)) return "load";
+  if(explicitRequest && /新建|新开|新笔记/.test(s)) return "new_note";
+  if(explicitRequest && /插入|写进|加到|添加|修改|改写|替换|删除|删掉|移动|调序|整理|格式化|做成|补上|重写/.test(s)) return "edit";
   return null;
 }
 
