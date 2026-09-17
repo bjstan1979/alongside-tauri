@@ -2544,7 +2544,7 @@ function mdToNoteHTML(md){
       const tblLines = [];
       while(i < lines.length && /^\s*\|/.test(lines[i])){ tblLines.push(lines[i]); i++; }
       if(tblLines.length >= 2){
-        const rows = tblLines.filter(r => !/^\s*\|?[\s:-]+\|?\s*$/.test(r));
+        const rows = tblLines.filter(r => !/^\s*\|?[\s:|-]+\|?\s*$/.test(r));
         const parseRow = r => r.split("|").filter((c,k,arr)=>k>0 && k<arr.length-1).map(c=>c.trim());
         const heads = parseRow(rows[0]);
         let inner = "<tr><th>" + heads.map(escT).join("</th><th>") + "</th></tr>";
