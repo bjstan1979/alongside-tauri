@@ -522,6 +522,7 @@ body{
     <button data-mode="companion" class="on">陪伴</button>
     <button data-mode="active">活跃</button>
   </div>
+  <button class="icon-btn" id="newNoteBtn" title="新建笔记"><i class="ph ph-note-pencil"></i></button>
   <button class="icon-btn" id="saveMdBtn" title="笔记存为 .md 文件"><i class="ph ph-download-simple"></i></button>
   <button class="icon-btn" id="loadMdBtn" title="从 .md 文件读入笔记"><i class="ph ph-upload-simple"></i></button>
   <button class="icon-btn" id="logBtn" title="运行日志"><i class="ph ph-terminal-window"></i></button>
@@ -710,6 +711,7 @@ const SEED = `
 <p>另外我在想，是不是可以邀请隔壁组的人，他们对「个人知识管理」这个话题一直有兴趣。</p>
 `.trim();
 
+let dbSaveTimer = null;
 function saveAll(){
   try{
     localStorage.setItem("alongside.note", editor.innerHTML);
@@ -717,6 +719,10 @@ function saveAll(){
     const t = new Date();
     $("#autosave").textContent = "已保存 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0");
   }catch(e){}
+  // 数据库自动保存（防抖 5 秒）：笔记与当前会话的对话一一对应，
+  // 保证 AI 随时能搜到用户写过的任何内容
+  clearTimeout(dbSaveTimer);
+  dbSaveTimer = setTimeout(() => { toolSaveNote(null, true); }, 5000);
 }
 /* 把工作区里"纯文本样式的 Markdown"重新渲染：
    旧版本保存的段落（如 <p>### 标题</p>）升级为真正的标题/列表/引用结构。
@@ -1186,6 +1192,18 @@ async function aiRespond(userText, quote){
               dlogRes("tool", "insert_image: " + firstChars(args.prompt||"", 30));
               const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0, 24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
               await insertImageAt(para, args.prompt || "插画");
+            } else if(tc.function?.name === "search_notes"){
+              const out = await toolSearchNotes(args.query);
+              addAIMsg({ body: out });
+            } else if(tc.function?.name === "load_note"){
+              const out = await toolLoadNote(args.title);
+              addAIMsg({ body: out });
+            } else if(tc.function?.name === "save_note"){
+              const out = await toolSaveNote(args.title);
+              addAIMsg({ body: out });
+            } else if(tc.function?.name === "new_note"){
+              const out = await toolNewNote(args.title);
+              addAIMsg({ body: out });
             } else {
               dlogErr("tool", "未知工具: " + tc.function?.name);
             }
@@ -1399,6 +1417,8 @@ async function applyWorkspaceEdits(edits, replyText){
   lastSnapshot = editor.innerHTML;
   editor.innerHTML = mdToNoteHTML(r.text);
   saveAll(); updateWatch();
+  // 自动同步到数据库（笔记与对话一一对应）
+  toolSaveNote(null, true);
   editor.classList.add("flash");
   setTimeout(()=> editor.classList.remove("flash"), 1900);
   // 图片指令：生图并插到定位段落之后
@@ -2029,6 +2049,11 @@ const SYSTEM_PROMPT = [
   "工具使用：",
   "- 用户同意修改后，调用 apply_edits 执行修改。find 逐字复制笔记原文，宁长勿短保证唯一。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
+  "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
+  "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。",
+  "- 用户说'保存''存一下'时，调用 save_note。",
+  "- 用户说'新开一篇笔记'时，调用 new_note。",
+  "- 你同时承担笔记管理职能：帮用户找回写过的内容，而不是让用户翻历史记录。",
   "- 用户没有同意修改之前，永远只给建议，不调用工具。",
   "- 改动完成后的确认语要口语化，例如「拆好了」「图加上了」，不要提及任何格式或工具。",
 ].join("\n");
@@ -2058,6 +2083,62 @@ const TOOLS = [
           }
         },
         required: ["reply", "edits"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "search_notes",
+      description: "搜索用户的所有历史笔记和对话记录。当用户问'我之前写过什么''还记得吗''关于XX的笔记'时调用。同时搜索笔记全文与对话记录。",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "搜索关键词，如'心心然''读书会''生日'" }
+        },
+        required: ["query"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "load_note",
+      description: "把一篇历史笔记加载到用户工作区（替换当前内容）。用户说'打开/加载/切换到某篇笔记'时调用。先用 search_notes 找到目标。",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "要加载的笔记标题" }
+        },
+        required: ["title"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "save_note",
+      description: "保存/更新当前工作区的笔记到数据库（自动按会话与对话关联）。用户说'保存''存一下'时调用；新开笔记后也会自动保存。",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "笔记标题，默认用当前工作区标题" }
+        },
+        required: []
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "new_note",
+      description: "新建一篇空白笔记。用户说'新开一篇''新笔记''换个主题写'时调用。当前笔记会先自动保存。",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "新笔记的标题（用户给出的主题）" }
+        },
+        required: ["title"]
       }
     }
   },
@@ -2531,6 +2612,12 @@ $("#logCopy").addEventListener("click", async ()=>{
   catch(e){ showToast("复制失败，请手动选择面板中的文本"); }
 });
 $("#saveMdBtn").addEventListener("click", downloadMD);
+$("#newNoteBtn").addEventListener("click", async () => {
+  const title = prompt("新笔记的标题：", "");
+  if(title === null) return;   // 取消
+  const out = await toolNewNote(title.trim() || "未命名笔记");
+  showToast(out.split("。")[0] + "。");
+});
 $("#loadMdBtn").addEventListener("click", loadMDFile);
 
 /* ---------- 格式工具栏 ---------- */
@@ -2594,6 +2681,115 @@ function updateFmtBtnState(){
     }
     btn.classList.toggle("active", active);
   });
+}
+
+function placeCaretEnd(node){
+  const r = document.createRange();
+  r.selectNodeContents(node);
+  r.collapse(false);
+  const sel = getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
+
+/* ---------- 笔记管理工具（数据库后端） ---------- */
+async function toolSearchNotes(query){
+  try{
+    const res = await fetch(BRIDGE_URL + "/api/notes/search", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ q: query }),
+    });
+    const data = await res.json();
+    const parts = [];
+    if(data.notes && data.notes.length){
+      parts.push("找到 " + data.notes.length + " 篇相关笔记：");
+      data.notes.slice(0, 5).forEach(n => {
+        parts.push("《" + n.ref + "》(" + (n.updated_at||"") + ")：" + (n.snippet || "").replace(/\n/g, " ").slice(0, 80));
+      });
+    }
+    if(data.messages && data.messages.length){
+      parts.push("对话中提到过：");
+      data.messages.slice(0, 3).forEach(m => {
+        parts.push("(" + (m.at||"") + ") " + (m.snippet || "").replace(/\n/g, " ").slice(0, 80));
+      });
+    }
+    if(!parts.length) return "没找到关于「" + query + "」的笔记或对话记录。";
+    return parts.join("\n");
+  }catch(e){
+    return "搜索失败：" + e.message + "\n（桥接服务可能没在运行）";
+  }
+}
+
+async function toolLoadNote(title){
+  try{
+    const res = await fetch(BRIDGE_URL + "/api/notes/get", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ title }),
+    });
+    if(!res.ok) return "没找到《" + title + "》这篇笔记。可以让我先搜索一下你都有哪些笔记。";
+    const data = await res.json();
+    const note = data.note;
+    // 当前笔记先保存
+    await toolSaveNote(null, true);
+    // 加载到工作区：content_md 是真相源（MD 渲染保证格式一致），
+    // content_html 只是没有MD时的兜底
+    if(note.content_md){
+      editor.innerHTML = mdToNoteHTML(note.content_md);
+    } else if(note.content_html){
+      editor.innerHTML = note.content_html;
+    }
+    // 会话切换到该笔记的 session
+    state.session = note.session;
+    localStorage.setItem("alongside.note", editor.innerHTML);
+    updateWatch(); saveAll();
+    return "《" + note.title + "》已加载到工作区（" + (note.words||"?") + " 字，最后更新 " + (note.updated_at||"") + "）。光标就位，继续写吧。";
+  }catch(e){
+    return "加载失败：" + e.message;
+  }
+}
+
+async function toolSaveNote(title, silent){
+  try{
+    const md = noteToMarkdown();
+    const t = (title || NOTE_NAME || NOTE_NAME_DEFAULT).replace(/ · 草稿$/, "");
+    const res = await fetch(BRIDGE_URL + "/api/notes", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        session: state.session,
+        title: t,
+        content_md: md,
+        content_html: editor.innerHTML,
+      }),
+    });
+    if(!res.ok) return "保存失败：HTTP " + res.status;
+    const data = await res.json();
+    if(!silent) showToast(data.updated ? "笔记已更新到数据库" : "笔记已保存到数据库");
+    dlogRes("save_note", (data.updated ? "更新" : "新建") + "《" + t + "》");
+    return data.updated ? "《" + t + "》已更新（数据库，会话 " + state.session + "）。" : "《" + t + "》已保存到数据库。";
+  }catch(e){
+    return "保存失败：" + e.message + "\n（桥接服务可能没在运行）";
+  }
+}
+
+async function toolNewNote(title){
+  // 当前笔记先保存
+  await toolSaveNote(null, true);
+  // 新会话：对话与笔记都归属新会话
+  try{
+    const r = await fetch(BRIDGE_URL + "/api/session", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ action: "new" }),
+    });
+    const d = await r.json();
+    if(d.session) state.session = d.session;
+  }catch(e){}
+  editor.innerHTML = "<p class=\"h\">" + esc(title || "未命名笔记") + "</p><p></p>";
+  localStorage.removeItem("alongside.note");
+  saveAll(); updateWatch();
+  editor.focus();
+  const firstP = noteParas().slice(-1)[0];
+  if(firstP) placeCaretEnd(firstP);
+  return "新笔记《" + (title || "未命名笔记") + "》已创建。刚才那篇已自动保存，随时可以让我调回来。";
 }
 
 /* ---------- 工作区字体大小 ---------- */
