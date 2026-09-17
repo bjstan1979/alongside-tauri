@@ -1118,6 +1118,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta }){
     threadAdd(q);
   }
   const m = el("div", "b-msg", body);
+  m.dataset.messageBody = body || "";
   if(actions && actions.length){
     const acts = el("div", "m-acts");
     actions.forEach(a=>{
@@ -1706,11 +1707,16 @@ function undoWorkspaceChange(){
 
 /* 并肩主动开口（停顿评论等） */
 function say({ quote, body, insert }){
+  // 主动评论是固定规则文案；同一句已在当前对话出现时不再重复打扰。
+  const alreadyShown = [...bThread.querySelectorAll(".b-msg:not(.user)")]
+    .some(m => m.dataset.messageBody === (body || ""));
+  if(alreadyShown) return false;
   const actions = [];
   if(insert) actions.push({ label: "织入正文", onClick: b => weaveIn(insert, b) });
-  addAIMsg({ quote, body, actions });
+  addAIMsg({ quote, body, actions, meta:{kind:"proactive_comment"} });
   if(state.collapsed) orb.classList.add("has-new");
   mascotTalk();
+  return true;
 }
 
 /* ---------- 气泡输入 ---------- */
@@ -1835,8 +1841,7 @@ function maybeComment(){
   if(!pool.length) return;
   const rule = pool[Math.floor(Math.random()*pool.length)];
   const payload = rule.make(c);
-  say(payload);
-  state.lastAI = Date.now();
+  if(say(payload)) state.lastAI = Date.now();
 }
 
 /* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
