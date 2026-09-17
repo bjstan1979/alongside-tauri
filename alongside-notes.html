@@ -675,9 +675,30 @@ function saveAll(){
     $("#autosave").textContent = "已保存 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0");
   }catch(e){}
 }
+/* 把工作区里"纯文本样式的 Markdown"重新渲染：
+   旧版本保存的段落（如 <p>### 标题</p>）升级为真正的标题/列表/引用结构。
+   只处理纯文本段落（无子元素），不动用户已格式化的内容和 AI 生成块。 */
+function upgradeLegacyMarkdown(){
+  let changed = false;
+  const paras = [...editor.children].filter(n =>
+    n.tagName === "P" && !n.classList.contains("h") &&
+    n.children.length === 0 && /^#{1,4}\s|^-\s|^\d+\.\s|^>\s|^---\s*$/.test(n.textContent.trim()));
+  if(!paras.length) return false;
+  // 记住这些段落在原文中的位置，把渲染结果插回原处
+  const anchor = paras[0];
+  const lines = paras.map(p => p.textContent.trim());
+  paras.forEach(p => p.remove());
+  const tpl = document.createElement("template");
+  tpl.innerHTML = mdToNoteHTML(lines.join("\n"));
+  if(anchor && anchor.parentNode === editor) editor.insertBefore(tpl.content, anchor);
+  else editor.appendChild(tpl.content);
+  return true;
+}
 function loadNote(){
   const saved = localStorage.getItem("alongside.note");
   if(saved && saved.includes("<p")){ editor.innerHTML = saved; } else { editor.innerHTML = SEED; }
+  // 旧版本遗留的纯文本 Markdown（如 ### 开头的段落）升级渲染
+  try{ upgradeLegacyMarkdown(); }catch(e){}
   const m = localStorage.getItem("alongside.mode");
   if(m && COOLDOWN.hasOwnProperty(m)){ state.mode = m; syncModeUI(); }
 }
