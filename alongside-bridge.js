@@ -256,9 +256,10 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { notes: rows });
     }
     if(u.pathname === "/api/notes/get" && req.method === "POST"){
-      const { id, title } = JSON.parse(await readBody(req));
+      const { id, title, session } = JSON.parse(await readBody(req));
       let row;
       if(id) row = db.prepare("SELECT * FROM notes WHERE id=?").get(Number(id));
+      else if(session) row = db.prepare("SELECT * FROM notes WHERE session=? ORDER BY updated_at DESC, id DESC LIMIT 1").get(String(session));
       else if(title) row = db.prepare("SELECT * FROM notes WHERE title=? ORDER BY updated_at DESC LIMIT 1").get(String(title));
       if(!row) return json(res, 404, { error: "笔记不存在" });
       return json(res, 200, { note: row });

@@ -3139,14 +3139,32 @@ $("#fontReset").addEventListener("click", ()=> applyFontSize(FS_DEF));
 async function restorePersistentSession(){
   const local = localStorage.getItem("alongside.session");
   try{
-    if(local){
-      setSession(local);
-      await fetch(BRIDGE_URL + "/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:local}) });
-      return;
-    }
     const res = await fetch(BRIDGE_URL + "/api/session");
-    if(res.ok){ const data = await res.json(); if(data.session) setSession(data.session); }
-  }catch(e){}
+    const data = res.ok ? await res.json() : {};
+    // bridge 的 current_session 是跨重启的权威值；localStorage 仅在 bridge 不可用时兜底。
+    const session = data.session || local;
+    if(session) setSession(session);
+    if(!data.session && local){
+      await fetch(BRIDGE_URL + "/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:local}) });
+    }
+  }catch(e){ if(local) setSession(local); }
+}
+async function restoreWorkspaceForSession(){
+  try{
+    const res = await fetch(BRIDGE_URL + "/api/notes/get", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ session:state.session }),
+    });
+    if(!res.ok) return false;
+    const { note } = await res.json();
+    if(!note) return false;
+    editor.innerHTML = note.content_html || mdToNoteHTMLSafe(note.content_md || "");
+    localStorage.setItem("alongside.note", editor.innerHTML);
+    ensureBlockIds();
+    try{ upgradeLegacyArtBlocks(); }catch(e){}
+    updateWatch();
+    return true;
+  }catch(e){ return false; }
 }
 async function boot(){
 try{
@@ -3154,6 +3172,7 @@ try{
   if(fs && fs >= FS_MIN && fs <= FS_MAX) applyFontSize(fs);
 }catch(e){}
 loadNote();
+await restoreWorkspaceForSession();
 loadBubblePos();
 placeBubbleDefault();
 updateWatch();
