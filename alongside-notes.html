@@ -1732,13 +1732,19 @@ async function generateImageAtBridge(prompt){
 /* 图片主题缺省时：调模型根据笔记内容创作生图提示词 */
 async function composeImagePrompt(userText){
   try{
-    const r = await callRealAPI(
-      userText,
-      "用户想在笔记里插入一张图片，没有指定具体内容，要你根据笔记全文创作。请直接输出一段图像生成提示词（30字以内，描述画面：场景、主体、氛围，贴合笔记内容的情绪与主题），不要任何解释和其他文字。",
-      null
-    );
-    const p = (r.body || "").replace(/^["']|["']$/g, "").trim();
-    if(p && p.length <= 200) return p;
+    // 用户原话直接进对话（系统提示词已含图片协议），模型自己决定画面
+    const r = await callRealAPI(userText, null, null);
+    const p = stripThink(r.body || "");
+    const j = p.indexOf("{");
+    if(j !== -1){
+      try{
+        const obj = JSON.parse(p.slice(j, p.lastIndexOf("}") + 1));
+        if(obj && typeof obj.image_prompt === "string" && obj.image_prompt.trim()){
+          return obj.image_prompt.trim();
+        }
+      }catch(e){}
+    }
+    if(p && p.length <= 200 && !p.includes("？")) return p;
   }catch(e){ dlogErr("image", "创作提示词失败: " + e.message); }
   return null;
 }
@@ -1759,7 +1765,7 @@ async function handleImageJobs(imgJobs){
     // 主题缺失/无效（如只剩"锚点1的位置"）：请模型根据笔记创作
     if(!topic || /锚点|^的位置$|^图片$|^插画$/.test(topic)){
       dlogReq("image", "主题缺省，请模型根据笔记创作 | 用户原话=" + JSON.stringify(j.raw || ""));
-      const created = await composeImagePrompt(j.raw || "根据笔记内容创作一张配图");
+      const created = await composeImagePrompt(j.raw || "");
       if(created){ topic = created; dlogRes("image", "模型创作提示词: " + topic); }
       else topic = "根据笔记内容创作的插画";
     }
@@ -1970,6 +1976,11 @@ const SYSTEM_PROMPT = [
   "  如果工作区已经满足要求，就诚实地纯文本说明「笔记里已经是这样了，无需修改」，不要谎报完成。",
   "- 输出 JSON 时，除 JSON 外不要有任何其他文字。",
   "- 平时聊天、提问、建议时，正常说人话，不要用 JSON。",
+  "",
+  "【图片生成】",
+  "软件接了图片生成能力。用户想要图片时，你输出一段图像提示词（一行，描述画面、主体、氛围），",
+  '格式：{"image_prompt": "提示词"}。提示词由你根据用户的意图和笔记内容来写，写中文即可。',
+  "不要解释，只输出这个 JSON。",
 ].join("\n");
 
 /* 上下文组装：模型永远全量看到笔记 + 锚点 + 选区（需求1） */
