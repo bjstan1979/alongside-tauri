@@ -1290,6 +1290,28 @@ async function aiRespond(userText, quote){
   if(reply.body) addAIMsg({ body: reply.body, actions });
 }
 
+/* 精简搜索结果：最多4条、每条250字。
+   完整新闻聚合页（多条政治敏感词条共现）会触发 MiniMax 审核 422。 */
+function trimSearchResults(raw){
+  const lines = String(raw || "").split("\n");
+  const entries = [];
+  let current = [];
+  for(const l of lines){
+    if(l.startsWith("### ") && current.length){ entries.push(current); current = [l]; }
+    else current.push(l);
+  }
+  if(current.length) entries.push(current);
+  const out = [];
+  if(entries.length){ out.push(entries[0].join("\n")); }   // 头部统计行
+  let count = 0;
+  for(let i = 1; i < entries.length && count < 4; i++){
+    out.push(entries[i].slice(0, 8).join("\n").slice(0, 250));
+    count++;
+  }
+  if(entries.length > 5) out.push("（其余 " + (entries.length - 1 - count) + " 条结果已省略）");
+  return out.join("\n");
+}
+
 /* 执行模型的 tool_calls（支持两轮链式：如 web_search 结果再交给模型整理成 edits） */
 async function handleToolCalls(toolCalls, originalUserText, depth = 0){
   for(const tc of toolCalls){
@@ -1318,10 +1340,11 @@ async function handleToolCalls(toolCalls, originalUserText, depth = 0){
           });
           const data = await res.json();
           if(data.error){ addAIMsg({ body: "搜索失败：" + data.error }); continue; }
-          // 第二轮：把搜索结果交回模型，由它决定整理成 edits 插入还是直接回答
+          // 第二轮：搜索结果精简后交回模型（完整新闻聚合页会触发模型服务的内容审核 422）
           if(depth < 2){
+            const trimmed = trimSearchResults(data.raw);
             const followup = await callRealAPI(
-              "【搜索结果： " + args.query + "】\n" + data.raw.slice(0, 4000) +
+              "【搜索结果： " + args.query + "】\n" + trimmed +
               "\n\n请基于以上搜索结果完成用户最初的请求：" + firstChars(originalUserText, 80) +
               "\n若应把信息插入笔记，调用 apply_edits；若只是回答问题，直接说话。",
               null, null
@@ -1373,6 +1396,7 @@ function friendlyError(err){
     const code = m[1];
     if(code === "401" || code === "403") return "认证失败（" + code + "）：API Key 不对或过期了，去右上角设置里检查。";
     if(code === "429") return "请求太频繁（429）：模型服务限流了，等十几秒再试。";
+    if(code === "422") return "搜索结果触发了模型服务的内容审核（422），已被自动精简。如果还失败，换个说法再搜一次。";
     if(code.startsWith("5")) return "模型服务开小差了（" + code + "）：服务端临时故障，稍后重试。";
     return "模型返回了错误（" + code + "）：检查设置里的接口地址和模型名。";
   }
