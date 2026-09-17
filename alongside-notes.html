@@ -2638,7 +2638,15 @@ function noteToMarkdown(){
       const tag = n.querySelector(".art-tag");
       const label = tag ? tag.textContent.split(" · ")[0] : "组件";
       lines.push("> [!ALONGSIDE] " + label);
-      if(n.querySelector("table")){
+      // P0-2：图片 art 块往返保真——导出为标注行 + ![](src)，丢失降级时至少 src 进 MD
+      const img = n.querySelector("img");
+      if(img){
+        const src = img.getAttribute("src") || "";
+        const alt = img.getAttribute("alt") || label;
+        lines.push("![](" + src + ")");
+        if(alt) lines.push("<!-- alongside-img-alt: " + alt + " -->");
+        lines.push("");
+      } else if(n.querySelector("table")){
         const rows = [...n.querySelectorAll("tr")];
         rows.forEach((tr, i) => {
           const cells = [...tr.children].map(td => td.textContent.trim());
@@ -2691,9 +2699,11 @@ function noteToMarkdown(){
         lines.push("");
       } else {
       const cls = n.className || "";
-      if(cls === "h" || cls === "h2") lines.push("## " + n.textContent.trim());
-      else if(cls === "h3") lines.push("### " + n.textContent.trim());
-      else if(cls === "h4") lines.push("#### " + n.textContent.trim());
+      // P2-2：标题映射对称——h→##、h2→###、h3→####、h4→#####，往返不再逐级降级
+      if(cls === "h") lines.push("## " + n.textContent.trim());
+      else if(cls === "h2") lines.push("### " + n.textContent.trim());
+      else if(cls === "h3") lines.push("#### " + n.textContent.trim());
+      else if(cls === "h4") lines.push("##### " + n.textContent.trim());
       else if(n.textContent.trim()){
         const inlineChildren = node => [...node.childNodes].map(c => {
           if(c.nodeType === 3) return c.textContent;
@@ -2760,7 +2770,7 @@ function mdToNoteHTML(md){
     // 版本注释头：解析时丢弃，绝不能当成正文段落（曾泄漏为一条记录）
     if(/<!--\s*alongside-notes/.test(L)){ i++; continue; }
     if(L.startsWith("> [!ALONGSIDE]")){
-      const label = L.replace("> [!ALONGSIDE]", "").trim();
+      const label = escT(L.replace("> [!ALONGSIDE]", "").trim()) || "组件";   // P1-3：label 全转义，防导入 MD 注入
       i++;
       const body = [];
       let tableLines = [];
@@ -2768,6 +2778,26 @@ function mdToNoteHTML(md){
         if(/^\s*\|/.test(lines[i])) tableLines.push(lines[i]);
         else if(lines[i].trim()) body.push(lines[i]);
         i++;
+      }
+      // P0-2：图片 art 块往返——导入端识别 ![](src) 行
+      const imgLine = body.find(b => /^!\[[^\]]*\]\(([^)\s]+)\)$/.test(b));
+      if(imgLine){
+        const src = imgLine.match(/^!\[[^\]]*\]\(([^)\s]+)\)$/)[1];
+        const altM = lines.find(l => /^<!-- alongside-img-alt: /.test(l));
+        const alt = altM ? altM.replace(/^<!-- alongside-img-alt: /, "").replace(/ -->$/, "") : label;
+        if(/^(https?:\/\/|\/+|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(src)){
+          const imgHtml = '<img src="' + escT(src) + '" alt="' + escT(alt) + '" style="max-width:100%;border-radius:8px;display:block">';
+          out.push(artWrap("img", label, imgHtml));
+        } else {
+          // 协议白名单外（含 javascript: 等）：降级为占位框，绝不渲染
+          out.push(artWrap("img", label + "（图片源不可信，未加载）",
+            '<div class="ph-box"><div><i class="ph ph-warning"></i><br>原 src 未加载（仅允许 http/本地 /images 路径）</div></div>'));
+        }
+        // 图片块之后的正文不吞：渲染为普通段落（P0-1 同源问题在 img 分支的防御）
+        body.filter(b => b !== imgLine && !/^<!--/.test(b)).forEach(b => out.push("<p>" + inlineMD(b) + "</p>"));
+        i++;
+        continue;
+        continue;
       }
       if(tableLines.length >= 2){
         const rows = tableLines.filter(r => !/^\s*\|?[-\s|]+\|?\s*$/.test(r));
