@@ -530,6 +530,21 @@ body{
 .fmt-bar button:active{ transform: scale(.92); }
 .fmt-bar button.active{ background:var(--accent-soft); color:var(--accent); }
 .fmt-sep{ width:1px; height:16px; background:var(--line); margin: 0 3px; }
+/* 标题分级下拉 */
+.h-drop{ position:relative; }
+.h-drop > button{ display:flex; align-items:center; gap:2px; }
+.h-menu{
+  display:none; position:absolute; top:calc(100% + 4px); left:0; z-index:30;
+  min-width: 148px; background: var(--paper); border:1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px;
+}
+.h-drop.open .h-menu{ display:block; animation: popIn .16s cubic-bezier(.16,1,.3,1); }
+.h-menu button{
+  display:block; width:100%; text-align:left; border:0; background:transparent;
+  font-family:var(--font); font-size:12.5px; color:var(--ink-2);
+  padding: 7px 10px; border-radius: 7px; cursor:pointer;
+}
+.h-menu button:hover{ background:var(--accent-soft); color:var(--accent); }
 /* 马克笔高亮 */
 .editor mark.hl-yellow{
   background: linear-gradient(transparent 55%, rgba(255, 224, 102, .95) 55%, rgba(255, 224, 102, .95) 92%, transparent 92%);
@@ -567,6 +582,16 @@ body{
 <header class="topbar">
   <div class="note-title"><span id="noteName">读书会筹备 · 草稿</span><span class="autosave" id="autosave"></span></div>
   <div class="fmt-bar" id="fmtBar">
+    <div class="h-drop" id="hDrop">
+      <button id="hDropBtn" title="标题分级"><i class="ph ph-text-h-one"></i><i class="ph ph-caret-down" style="font-size:10px"></i></button>
+      <div class="h-menu" id="hMenu">
+        <button data-h="h">大标题（H1）</button>
+        <button data-h="h2">二级标题（H2）</button>
+        <button data-h="h3">三级标题（H3）</button>
+        <button data-h="h4">四级标题（H4）</button>
+        <button data-h="">正文（取消标题）</button>
+      </div>
+    </div>
     <button data-cmd="bold" title="加粗 (Ctrl+B)"><i class="ph ph-text-b"></i></button>
     <button data-cmd="italic" title="斜体 (Ctrl+I)"><i class="ph ph-text-italic"></i></button>
     <button data-cmd="underline" title="下划线 (Ctrl+U)"><i class="ph ph-text-underline"></i></button>
@@ -1899,11 +1924,31 @@ async function send(){
 let pauseTimer = null;
 editor.addEventListener("input", ()=>{
   ensureBlockIds();
+  mdHeadingShortcut();
   clearTimeout(pauseTimer);
   pauseTimer = setTimeout(onPause, PAUSE_MS);
   updateWatch();
   saveAll();
 });
+/* Markdown 快捷标题：行首输入 #/##/### + 空格加文字后，该段自动变标题并去掉井号前缀。
+   写笔记时标题自然加粗，不用找格式按钮（Notion 同款交互）。 */
+function mdHeadingShortcut(){
+  const sel = getSelection();
+  if(!sel.rangeCount || !sel.isCollapsed) return;   // 只处理光标场景
+  const node = sel.getRangeAt(0).startContainer;
+  const p = node.nodeType === 3 ? node.parentElement : node;
+  if(!p || p.parentNode !== editor || p.tagName !== "P" || p.className) return;   // 已有格式的块不碰
+  const m = p.textContent.match(/^(#{1,3})\s+(.+)$/);
+  if(!m) return;
+  const level = m[1].length;
+  p.className = level === 1 ? "h" : "h" + level;
+  p.textContent = m[2];
+  const r = document.createRange();
+  r.selectNodeContents(p);
+  r.collapse(false);
+  sel.removeAllRanges(); sel.addRange(r);
+  showToast("已转为标题");
+}
 function onPause(){
   maybeComment();
 }
@@ -3246,6 +3291,40 @@ function execFmt(cmd){
   document.execCommand(cmd, false, null);
   saveAll();
 }
+/* 当前光标所在段落（含光标落在块末尾的场景） */
+function currentHeadingBlock(){
+  const sel = getSelection();
+  if(!sel.rangeCount) return null;
+  let node = sel.getRangeAt(0).startContainer;
+  node = node.nodeType === 3 ? node.parentElement : node;
+  while(node && node.parentNode !== editor) node = node.parentNode;
+  return (node && node.tagName === "P") ? node : null;
+}
+/* 标题分级下拉：把当前段落在 h/h2/h3/h4/正文 之间切换 */
+function applyHeading(cls){
+  const p = currentHeadingBlock();
+  if(!p){ showToast("把光标放到要变成标题的那一行"); return; }
+  if(cls){ p.className = cls; } else { p.className = ""; p.classList.remove("h","h2","h3","h4"); }
+  saveAll(); updateWatch();
+  editor.focus();
+}
+const hDrop = $("#hDrop"), hMenu = $("#hMenu");
+$("#hDropBtn").addEventListener("mousedown", e => e.preventDefault());
+$("#hDropBtn").addEventListener("click", e => {
+  e.stopPropagation();
+  hDrop.classList.toggle("open");
+});
+hMenu.querySelectorAll("button").forEach(b => {
+  b.addEventListener("mousedown", e => e.preventDefault());
+  b.addEventListener("click", e => {
+    e.stopPropagation();
+    applyHeading(b.dataset.h);
+    hDrop.classList.remove("open");
+  });
+});
+document.addEventListener("click", e => {
+  if(hDrop.classList.contains("open") && !hDrop.contains(e.target)) hDrop.classList.remove("open");
+});
 function highlightSelection(){
   editor.focus();
   const sel = getSelection();
