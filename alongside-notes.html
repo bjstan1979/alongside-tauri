@@ -837,6 +837,7 @@ function deriveNoteName(){
   // 标题来自 title 节点（一等公民）
   const t = (window.__alongsidePM && window.pmView)
     ? window.__alongsidePM.getTitleText(window.pmView) : null;
+  NOTE_NAME = (t || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
   const elName = $("#noteName");
   if(elName) elName.textContent = NOTE_NAME;
   return NOTE_NAME;
