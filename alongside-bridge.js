@@ -400,7 +400,7 @@ const server = http.createServer(async (req, res) => {
       if(err){ res.writeHead(404); return res.end("not found"); }
       const ext = path.extname(full).toLowerCase();
       const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".gif":"image/gif", ".webp":"image/webp", ".md":"text/markdown" }[ext] || "application/octet-stream";
-      res.writeHead(200, {"Content-Type": mime, "Cache-Control": "no-cache"});
+      res.writeHead(200, {"Content-Type": mime, "Cache-Control": "no-store"});
       res.end(buf);
     });
   }catch(err){
