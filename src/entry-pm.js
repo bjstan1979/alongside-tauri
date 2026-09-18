@@ -1,4 +1,4 @@
 /* 构建入口：把 PM 编辑器模块打进 alongside-pm.js，由 alongside-notes.html 按需加载 */
-import { createPMEditor, htmlToDoc, docToHTML, schema, applyWorkspaceOps, buildBlockSnapshot, ensurePMBlockIds } from "./pm/editor.js";
+import { createPMEditor, htmlToDoc, docToHTML, schema, applyWorkspaceOps, buildBlockSnapshot, ensurePMBlockIds, anchorKey } from "./pm/editor.js";
 import { undo, redo } from "prosemirror-history";
-window.__alongsidePM = { createPMEditor, htmlToDoc, docToHTML, schema, undo, redo, applyWorkspaceOps, buildBlockSnapshot, ensurePMBlockIds };
+window.__alongsidePM = { createPMEditor, htmlToDoc, docToHTML, schema, undo, redo, applyWorkspaceOps, buildBlockSnapshot, ensurePMBlockIds, anchorKey };

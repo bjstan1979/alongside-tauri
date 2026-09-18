@@ -1,8 +1,8 @@
 /* 并肩 · ProseMirror 编辑器内核（路线A）
    位置模型：整数 pos + posAtCoords 双向映射，锚点/agent 定位全部确定化。
    事务模型：agent 的 edit_workspace 批次 = 一个原子事务，失败自动回滚。 */
-import { EditorState } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
+import { EditorState, Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { EditorView, Decoration, DecorationSet } from "prosemirror-view";
 import { Schema, Node } from "prosemirror-model";
 import { history, undo, redo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
@@ -378,6 +378,7 @@ export function createPMEditor(place, initialHTML, { onTransaction } = {}) {
   const state = EditorState.create({
     doc,
     plugins: [
+      anchorPlugin,
       history(),
       keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
       keymap(baseKeymap),
@@ -404,3 +405,84 @@ export function createPMEditor(place, initialHTML, { onTransaction } = {}) {
   return view;
 }
 
+
+/* ---------- 锚点插件（任务3）：双击下锚，Decoration 徽章，管理面板数据源 ---------- */
+export const anchorKey = new PluginKey("anchors");
+
+function withinPara(doc, pos, paraPos, paraSize) {
+  return pos >= paraPos && pos <= paraPos + paraSize;
+}
+
+export const anchorPlugin = new Plugin({
+  key: anchorKey,
+  state: {
+    init: () => ({ a: null, b: null }),   // 各存 pos（文档位置）
+    apply(tr, value) {
+      // meta 优先（下锚/取消操作）
+      const meta = tr.getMeta(anchorKey);
+      if (meta) return { a: "a" in meta ? (meta.a ?? null) : value.a, b: "b" in meta ? (meta.b ?? null) : value.b };
+      // 文档变化时锚点跟随映射（contenteditable 版做不到：位置随编辑自动修正）
+      const map = tr.mapping;
+      return {
+        a: value.a != null ? map.map(value.a, -1) : null,
+        b: value.b != null ? map.map(value.b, -1) : null,
+      };
+    },
+  },
+  props: {
+    decorations(state) {
+      const { a, b } = anchorKey.getState(state);
+      const decos = [];
+      const build = (pos, label) => {
+        if (pos == null || pos < 0 || pos > state.doc.content.size) return;
+        let $pos;
+        try { $pos = state.doc.resolve(pos); } catch (e) { return; }
+        // 锚点徽章挂在所在段落末尾
+        const endOfPara = $pos.after(1);
+        decos.push(Decoration.widget(endOfPara, () => {
+          const span = document.createElement("span");
+          span.className = "anchor-badge";
+          span.setAttribute("contenteditable", "false");
+          span.textContent = label;
+          return span;
+        }, { side: 10 }));
+      };
+      build(a, "锚点1");
+      build(b, "锚点2");
+      return DecorationSet.create(state.doc, decos);
+    },
+    handleDoubleClickOn(view, pos, node, nodePos, event, direct) {
+      // 双击段落空白 → 下锚/取消。锚点存段落内位置（跟随编辑映射）
+      if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
+      const anchors = anchorKey.getState(view.state);
+      // 命中已有锚点的段落 → 取消；否则按 a→b 顺序下锚
+      const paraPos = nodePos;
+      const findAt = (p) => {
+        // 判断该锚点是否在本段内
+        if (p == null) return -1;
+        const $p = view.state.doc.resolve(p);
+        const start = $p.before(1);
+        return p >= start && p <= paraPos + node.nodeSize ? 0 : -1;
+      };
+      const st = anchorKey.getState(view.state);
+      const inA = st.a != null && pos >= 0 && withinPara(view.state, st.a, paraPos, node.nodeSize);
+      const inB = st.b != null && withinPara(view.state, st.b, paraPos, node.nodeSize);
+      if (inA) { view.dispatch(view.state.tr.setMeta(anchorKey, { a: null })); (window.showToast || console.log)("锚点1 取消了"); return true; }
+      if (inB) { view.dispatch(view.state.tr.setMeta(anchorKey, { b: null })); (window.showToast || console.log)("锚点2 取消了"); return true; }
+      if (st.a == null) {
+        view.dispatch(view.state.tr.setMeta(anchorKey, { a: paraPos + node.nodeSize - 1 }));
+        (window.showToast || console.log)("锚点1 下好了，再在结尾处双击下锚点2");
+        return true;
+      }
+      if (st.b == null) {
+        view.dispatch(view.state.tr.setMeta(anchorKey, { b: paraPos + node.nodeSize - 1 }));
+        (window.showToast || console.log)("锚点2 下好了，对我说「补上两个锚点之间的剧情」");
+        return true;
+      }
+      // 两个都有：重置锚点1到这里
+      view.dispatch(view.state.tr.setMeta(anchorKey, { a: paraPos + node.nodeSize - 1 }));
+      (window.showToast || console.log)("锚点已重置：这里现在是锚点1");
+      return true;
+    },
+  },
+});
