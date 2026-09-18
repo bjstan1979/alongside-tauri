@@ -1612,10 +1612,11 @@ function blockById(root, id){
 }
 function validateWorkspaceOp(op, index){
   const kind = String(op?.op || "");
-  const positional = ["insert_before","insert_after","replace","delete","move_before","move_after"];
+  const positional = ["insert_before","insert_after","replace","delete","move_before","move_after","replace_range"];
   if(positional.includes(kind) && !op.target_id) throw new Error("第 " + index + " 条操作缺少 target_id");
+  if(kind === "replace_range" && !op.end_id) throw new Error("第 " + index + " 条 replace_range 缺少 end_id（区间终点块ID）");
   if(kind === "replace_text" && (!op.target_id || !op.find_text)) throw new Error("第 " + index + " 条局部修改缺少 target_id 或 find_text");
-  if(["insert_before","insert_after","replace","prepend","append","replace_all"].includes(kind) && typeof op.markdown !== "string") throw new Error("第 " + index + " 条操作缺少 markdown");
+  if(["insert_before","insert_after","replace","replace_range","prepend","append","replace_all"].includes(kind) && typeof op.markdown !== "string") throw new Error("第 " + index + " 条操作缺少 markdown");
   if(kind === "replace_text" && typeof op.text !== "string") throw new Error("第 " + index + " 条局部修改缺少 text");
   if(["move_before","move_after"].includes(kind) && !op.destination_id) throw new Error("第 " + index + " 条移动操作缺少 destination_id");
 }
@@ -1661,10 +1662,22 @@ function applyWorkspaceOps(ops, replyText){   // 返回 null=成功；失败返�
       validateWorkspaceOp(op, i + 1);
       const kind = String(op.op || "");
       const target = op.target_id ? blockById(draft, String(op.target_id)) : null;
-      if(["insert_before","insert_after","replace","replace_text","delete","move_before","move_after"].includes(kind) && !target){
+      if(["insert_before","insert_after","replace","replace_range","replace_text","delete","move_before","move_after"].includes(kind) && !target){
         throw new Error("第 " + (i+1) + " 条操作找不到目标块 " + (op.target_id || "（缺少ID）"));
       }
-      if(kind === "insert_before" || kind === "insert_after"){
+      if(kind === "replace_range"){
+        // 区间替换：target_id..end_id 闭区间内的所有块换成 markdown（用于改写横跨多个块的一整节）
+        const endBlock = blockById(draft, String(op.end_id));
+        if(!endBlock) throw new Error("第 " + (i+1) + " 条 replace_range 找不到终点块 " + op.end_id);
+        const range = [];
+        for(let n = target; n; n = n.nextElementSibling){ range.push(n); if(n === endBlock) break; }
+        if(range[range.length-1] !== endBlock) throw new Error("第 " + (i+1) + " 条 replace_range 的终点块不在起点块之后");
+        const fragR = markdownFragment(op.markdown);
+        const firstR = fragR.firstElementChild;
+        if(firstR) firstR.dataset.blockId = target.dataset.blockId;
+        range[0].before(fragR);
+        range.forEach(n => n.remove());
+      } else if(kind === "insert_before" || kind === "insert_after"){
         const frag = markdownFragment(op.markdown);
         target[kind === "insert_before" ? "before" : "after"](frag);
       } else if(kind === "replace"){
@@ -2315,7 +2328,7 @@ const SYSTEM_PROMPT = [
   "- ‘待确认’部分不是真实记忆，不得作为事实使用。只有 update_memory 成功后才能说已经记住。",
   "工具使用：",
   "- 用户明确要求新增、插入、改写、移动、删除、整理或格式化笔记时，这个请求本身就是修改授权，直接调用 edit_workspace，不要再问一次。",
-  "- edit_workspace 按稳定 block ID 定位。局部改字用 replace_text；整块改写用 replace；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。op 只能是这十种之一；find_text 是 replace_text 的参数名，不是操作类型。",
+  "- edit_workspace 按稳定 block ID 定位。局部改字用 replace_text；单块改写用 replace；改写横跨多个块的一整节（如一个大标题下的整节）用 replace_range（target_id=节首块ID，end_id=节尾块ID，一次换成新内容）；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。op 只能是这十一种之一；find_text 是 replace_text 的参数名，不是操作类型。",
   "- 一次请求可提交多条 operations。不要因为修改范围大而退回纯文本建议；只要用户要求改，就实际修改。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
@@ -2343,10 +2356,11 @@ const TOOLS = [
             items: {
               type: "object",
               properties: {
-                op: { type: "string", enum: ["insert_before","insert_after","replace","replace_text","delete","move_before","move_after","prepend","append","replace_all"] },
-                target_id: { type: "string", description: "目标块ID。移动时是被移动块；prepend/append/replace_all不需要" },
+                op: { type: "string", enum: ["insert_before","insert_after","replace","replace_range","replace_text","delete","move_before","move_after","prepend","append","replace_all"] },
+                target_id: { type: "string", description: "目标块ID。移动时是被移动块；prepend/append/replace_all不需要；replace_range 时是区间起点" },
+                end_id: { type: "string", description: "replace_range 的区间终点块ID（含），必须位于 target_id 之后" },
                 destination_id: { type: "string", description: "move_before/move_after 的终点块ID" },
-                markdown: { type: "string", description: "insert/replace/prepend/append/replace_all 的新内容，可包含多个 Markdown 块" },
+                markdown: { type: "string", description: "insert/replace/replace_range/prepend/append/replace_all 的新内容，可包含多个 Markdown 块" },
                 find_text: { type: "string", description: "replace_text 时目标块内逐字复制的唯一原文" },
                 text: { type: "string", description: "replace_text 的替换文字" }
               },
