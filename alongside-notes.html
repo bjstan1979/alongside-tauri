@@ -213,6 +213,22 @@ body{
   animation: msgIn .3s cubic-bezier(.16,1,.3,1);
 }
 @keyframes msgIn{ from{ opacity:0; transform: translateY(6px); } to{ opacity:1; } }
+/* 对话行：头像+气泡（AI 左），用户靠右；身份一眼可辨 */
+.b-row{ display:flex; gap:7px; align-items:flex-end; max-width:100%; }
+.b-row.user-row{ justify-content:flex-end; }
+.b-avatar-mini{
+  flex-shrink:0; width: calc(22px * var(--bs)); height: calc(22px * var(--bs));
+  border-radius:50%; background: var(--accent-soft);
+  display:grid; place-items:center; overflow:visible;
+}
+.b-avatar-mini .mascot{ width: calc(19px * var(--bs)); height: calc(19px * var(--bs)); }
+.b-msg.ai{
+  align-self: flex-start; max-width: 86%;
+  background: var(--bg); border: 1px solid var(--line);
+  color: var(--ink-2);
+  padding: 7px 11px; border-radius: 3px 12px 12px 12px;
+}
+.b-msg.ai .b-time{ margin-top:4px; }
 .b-msg.user{
   align-self: flex-end; max-width: 86%;
   background: var(--accent-soft); border: 1px solid var(--accent-line);
@@ -1191,6 +1207,28 @@ function threadAdd(node){
   bThread.appendChild(node);
   bThread.scrollTop = bThread.scrollHeight;
 }
+/* 对话行构造：AI 带迷你头像，用户靠右。头像 DOM 与 .b-avatar 同款迷你 mascot */
+const MASCOT_SVG = '<svg class="mascot" data-state="listen" viewBox="0 0 48 48" aria-hidden="true">'
+  + '<ellipse class="m-body" cx="24" cy="26" rx="17" ry="16"/>'
+  + '<ellipse class="m-belly" cx="24" cy="31" rx="9" ry="7"/>'
+  + '<g class="m-eyes"><circle class="m-eye" cx="18" cy="20" r="2.4"/><circle class="m-eye" cx="30" cy="20" r="2.4"/>'
+  + '<circle class="m-eye-glint" cx="18.8" cy="19.2" r=".8"/><circle class="m-eye-glint" cx="30.8" cy="19.2" r=".8"/></g>'
+  + '<ellipse class="m-cheek" cx="13.5" cy="24" rx="2.6" ry="1.6"/><ellipse class="m-cheek" cx="34.5" cy="24" rx="2.6" ry="1.6"/>'
+  + '<g class="m-mouth-g"><path class="m-mouth" d="M20 26 Q24 29.5 28 26"/><ellipse class="m-mouth-open" cx="24" cy="27.5" rx="3" ry="2.4"/></g>'
+  + '<path class="m-arm m-arm-l" d="M8 27 Q6.5 30 8.5 32"/><path class="m-arm m-arm-r" d="M40 27 Q41.5 30 39.5 32"/></svg>';
+function aiRow(msgEl){
+  const row = el("div", "b-row");
+  const av = el("span", "b-avatar-mini");
+  av.innerHTML = MASCOT_SVG;
+  row.appendChild(av);
+  row.appendChild(msgEl);
+  return row;
+}
+function userRow(msgEl){
+  const row = el("div", "b-row user-row");
+  row.appendChild(msgEl);
+  return row;
+}
 function addAIMsg({ quote, body, actions, skipLog, time, meta }){
   if(quote){
     const q = el("div", "b-quote", firstChars(quote, 46));
@@ -1201,7 +1239,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta }){
     });
     threadAdd(q);
   }
-  const m = el("div", "b-msg", body);
+  const m = el("div", "b-msg ai", body);
   m.dataset.messageBody = body || "";
   if(actions && actions.length){
     const acts = el("div", "m-acts");
@@ -1213,7 +1251,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta }){
     m.appendChild(acts);
   }
   m.appendChild(el("div", "b-time", time || timeStr()));
-  threadAdd(m);
+  threadAdd(aiRow(m));
   if(!skipLog) logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } });
 }
 function addUserMsg(text, quote, skipLog){
@@ -1227,13 +1265,17 @@ function addUserMsg(text, quote, skipLog){
     qr.textContent = "「" + firstChars(quote, 50) + "」";
     threadAdd(qr);
   }
-  threadAdd(el("div", "b-msg user", text));
-  if(!skipLog) return logExchange("user", { text, quote, meta: { kind: "request" } });
+  threadAdd(userRow(el("div", "b-msg user", text)));
+  if(!skipLog) return logExchange("user", { text, quote: quote || null, meta: { kind: "request" } });
 }
 function showTyping(){
+  const wrap = el("div", "b-row");
+  const av = el("span", "b-avatar-mini");
+  av.innerHTML = MASCOT_SVG;
   const t = el("div", "b-typing");
   t.appendChild(el("i")); t.appendChild(el("i")); t.appendChild(el("i"));
-  threadAdd(t);
+  wrap.appendChild(av); wrap.appendChild(t);
+  threadAdd(wrap);
   return t;
 }
 
@@ -1259,8 +1301,8 @@ function weaveIn(text, btn){
 /* ---------- 并肩开口 ---------- */
 /* 气泡内流式消息：AI 的字一个一个冒出来 */
 function addStreamingMsg(){
-  const m = el("div", "b-msg", "");
-  threadAdd(m);
+  const m = el("div", "b-msg ai", "");
+  threadAdd(aiRow(m));
   return m;
 }
 async function aiRespond(userText, quote){
