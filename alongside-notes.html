@@ -2444,7 +2444,7 @@ const SYSTEM_PROMPT = [
   "- 用户明确要求新增、插入、改写、移动、删除、整理或格式化笔记时，这个请求本身就是修改授权，直接调用 edit_workspace，不要再问一次。",
   "- edit_workspace 按稳定 block ID 定位。局部改字用 replace_text；单块改写用 replace；改写横跨多个块的一整节（如一个大标题下的整节）用 replace_range（target_id=节首块ID，end_id=节尾块ID，一次换成新内容）；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。op 只能是这十一种之一；find_text 是 replace_text 的参数名，不是操作类型。",
   "- 一次请求可提交多条 operations。不要因为修改范围大而退回纯文本建议；只要用户要求改，就实际修改。",
-  "- markdown 参数里永远不要包含 [block ...] 或 [/block] 标签——它们只是系统提示里的定位标记，不是笔记格式。清空笔记时用空标题+空段落即可。",
+  "- markdown 参数里永远不要包含 [block ...] 或 [/block] 标签——它们只是系统提示里的定位标记，不是笔记格式。清空笔记时 markdown 直接传空字符串，不要传孤立的 # 号。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。",
@@ -3022,12 +3022,15 @@ function mdToNoteHTML(md){
       }
       continue;
     }
-    const hm = L.match(/^(#{1,6})\s+(.*)$/);
+    const hm = L.match(/^(#{1,6})(?:\s+(.*))?$/);
     if(hm){
       // h1/h2 都映射为笔记的大标题样式（.h）；3-4级递减映射 .h2/.h3，
-      // 5+个#钳制到最细标题 .h4（不再落入普通段落）
+      // 5+个#鈐制到最细标题 .h4（不再落入普通段落）
+      // 孤立 #（无标题文字，模型清空笔记时常见）不产生任何块，避免 # 号泄漏为可见正文
+      const text = (hm[2] || "").trim();
+      if(!text){ i++; continue; }
       const cls = hm[1].length <= 2 ? "h" : ("h" + Math.min(hm[1].length - 1, 4));
-      out.push('<p class="' + cls + '">' + inlineMD(hm[2]) + "</p>");
+      out.push('<p class="' + cls + '">' + inlineMD(text) + "</p>");
       i++; continue;
     }
     if(/^(-{3,}|\*{3,})\s*$/.test(L)){ out.push("<hr>"); i++; continue; }
