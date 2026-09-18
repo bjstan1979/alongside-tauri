@@ -123,7 +123,10 @@ export const schema = new Schema({
 export function htmlToDoc(html) {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
-  return schema.node("doc", null, domToNodeJSON(tpl.content).map(j => Node.fromJSON(schema, j)));
+  let json = domToNodeJSON(tpl.content);
+  // 空笔记是合法状态：doc 要求至少一个块，兜底空段落
+  if (!json.length) json = [{ type: "paragraph" }];
+  return schema.node("doc", null, json.map(j => Node.fromJSON(schema, j)));
 }
 
 function domToNodeJSON(fragment) {

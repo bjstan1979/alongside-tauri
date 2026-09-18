@@ -874,6 +874,22 @@ function ensureBlockIds(root = editor){
     if(!n.dataset.blockId) n.dataset.blockId = newBlockId();
   });
 }
+/* PM 主编辑器模式的外部写入适配器：旧代码各处直接 editor.innerHTML=... 
+   在 PM 模式下需反向同步到 PM doc。所有直接赋值点改用本函数。 */
+function setEditorHTML(html){
+  editor.innerHTML = html;
+  if(window.pmView && window.__alongsidePM){
+    try{
+      const doc = window.__alongsidePM.htmlToDoc(html);
+      window.pmView.dispatch(window.pmView.state.tr.replaceWith(0, window.pmView.state.doc.content.size, doc.content));
+      window.__alongsidePM.ensurePMBlockIds(window.pmView);
+    }catch(e){ console.error("[PM] 反向同步失败:", e.message); }
+  }
+}
+/* 工作区容器判断：PM 模式下 pmHost 也属于工作区（划选/锚点等选区检查用） */
+function inWorkspace(node){
+  return editor.contains(node) || (window.pmView && window.pmView.dom && window.pmView.dom.contains(node));
+}
 function saveAll(){
   ensureBlockIds();
   try{
@@ -1828,7 +1844,7 @@ async function applyWorkspaceEdits(edits, replyText){
     return false;
   }
   lastSnapshot = editor.innerHTML;
-  editor.innerHTML = mdToNoteHTMLSafe(r.text);
+  setEditorHTML(mdToNoteHTMLSafe(r.text));
   ensureBlockIds();
   saveAll(); updateWatch();
   // 自动同步到数据库（笔记与对话一一对应）
@@ -2055,7 +2071,7 @@ document.addEventListener("selectionchange", ()=>{
     const sel = getSelection();
     if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
     const range = sel.getRangeAt(0);
-    if(!editor.contains(range.commonAncestorContainer)){
+    if(!inWorkspace(range.commonAncestorContainer)){
       // 焦点去了气泡等地：什么都不做，保住已快照的选区和光标
       selBtn.style.display = "none";
       return;
@@ -2127,7 +2143,7 @@ document.addEventListener("mouseup", ()=>{
     const sel = getSelection();
     if(!sel.rangeCount) return;
     const range = sel.getRangeAt(0);
-    if(!editor.contains(range.commonAncestorContainer)) return;
+    if(!inWorkspace(range.commonAncestorContainer)) return;
     const text = sel.toString().trim();
     if(sel.isCollapsed || text.length < 2 || text.length > 2000) return;
     selRange = text;
@@ -3149,7 +3165,7 @@ function loadMDFile(){
     if(!f) return;
     const r = new FileReader();
     r.onload = () => {
-      editor.innerHTML = mdToNoteHTMLSafe(String(r.result));
+      setEditorHTML(mdToNoteHTMLSafe(String(r.result)));
       saveAll(); updateWatch();
       showToast("已读入「" + f.name + "」");
     };
@@ -3467,9 +3483,9 @@ async function toolLoadNote(title){
     // 加载到工作区：content_md 是真相源（MD 渲染保证格式一致），
     // content_html 只是没有MD时的兜底
     if(note.content_md){
-      editor.innerHTML = mdToNoteHTMLSafe(note.content_md);
+      setEditorHTML(mdToNoteHTMLSafe(note.content_md));
     } else if(note.content_html){
-      editor.innerHTML = note.content_html;
+      setEditorHTML(note.content_html);
     }
     // 会话切换到该笔记的 session
     setSession(note.session);
@@ -3526,7 +3542,7 @@ async function toolNewNote(title){
     const d = await r.json();
     if(d.session) setSession(d.session);
   }catch(e){}
-  editor.innerHTML = "<p class=\"h\">" + esc(title || "未命名笔记") + "</p><p></p>";
+  setEditorHTML("<p class=\"h\">" + esc(title || "未命名笔记") + "</p><p></p>");
   localStorage.removeItem("alongside.note");
   // 新会话：气泡对话流也清空，历史留在数据库，屏幕从零开始
   clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title || "未命名笔记") + '》想聊什么，直接说。');
@@ -3607,20 +3623,22 @@ placeBubbleDefault();
 updateWatch();
 if(loadBubblePos().collapsed){ state.collapsed = true; bubble.style.display = "none"; orb.style.display = "grid"; }
 else { bubble.style.display = "flex"; orb.style.display = "none"; }
-/* 路线A预览开关：?pm=1 时加载 ProseMirror 编辑器（读同一份 localStorage/库数据，
-   渲染在旧编辑器上方，供并行对比验收。不影响旧路径任何行为 */
-if(new URLSearchParams(location.search).get("pm") === "1"){
+/* ---------- ProseMirror 主编辑器（路线A已默认启用） ----------
+   PM 是用户看到并交互的编辑器；旧 editor 降级为隐藏数据容器，
+   saveAll/toolSaveNote/buildSystemPrompt/九工具继续读它——镜像桥保证两边一致。
+   旧行为回退开关：?legacy=1 */
+const USE_LEGACY = new URLSearchParams(location.search).get("legacy") === "1";
+if(!USE_LEGACY){
   const pmHost = document.createElement("div");
   pmHost.id = "pmHost";
-  pmHost.style.cssText = "border:2px dashed var(--accent-line); margin:10px 20px; padding:6px; border-radius:10px;";
-  pmHost.innerHTML = '<div style="font-size:12px;color:var(--ink-3);margin-bottom:6px">ProseMirror 预览（路线A）</div><div id="pmPlace"></div>';
   editor.parentNode.insertBefore(pmHost, editor);
+  editor.style.display = "none";   // 旧编辑器隐藏：保留 DOM 作为数据容器
   const script = document.createElement("script");
   script.src = "/alongside-pm.js";
   script.onload = () => {
     try{
       window.pmView = window.__alongsidePM.createPMEditor(
-        document.getElementById("pmPlace"),
+        pmHost,
         editor.innerHTML,
         { onTransaction: (tr, state) => {
             // 镜像桥：PM doc 变化 → 同步旧 editor DOM → saveAll/系统提示/九个工具全部无感知复用
@@ -3631,8 +3649,17 @@ if(new URLSearchParams(location.search).get("pm") === "1"){
             }
           } }
       );
-      console.log("[PM] ProseMirror 编辑器已启动，doc节点数:", window.pmView.state.doc.childCount);
-    }catch(e){ console.error("[PM] 启动失败:", e.message); pmHost.querySelector("#pmPlace").textContent = "PM 启动失败: " + e.message; }
+      window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 启动数据去重
+      console.log("[PM] ProseMirror 主编辑器已启动，doc节点数:", window.pmView.state.doc.childCount);
+      window.pmView.focus();
+    }catch(e){
+      console.error("[PM] 启动失败，回退旧编辑器:", e.message);
+      pmHost.remove(); editor.style.display = ""; editor.setAttribute("contenteditable", "true");
+    }
+  };
+  script.onerror = () => {
+    console.error("[PM] 脚本加载失败，回退旧编辑器");
+    pmHost.remove(); editor.style.display = ""; editor.setAttribute("contenteditable", "true");
   };
   document.head.appendChild(script);
 }

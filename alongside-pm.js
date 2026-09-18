@@ -12732,7 +12732,9 @@
   function htmlToDoc(html) {
     const tpl = document.createElement("template");
     tpl.innerHTML = html;
-    return schema.node("doc", null, domToNodeJSON(tpl.content).map((j) => Node.fromJSON(schema, j)));
+    let json = domToNodeJSON(tpl.content);
+    if (!json.length) json = [{ type: "paragraph" }];
+    return schema.node("doc", null, json.map((j) => Node.fromJSON(schema, j)));
   }
   function domToNodeJSON(fragment) {
     const nodes = [];
