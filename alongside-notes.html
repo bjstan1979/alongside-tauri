@@ -830,22 +830,11 @@ const NOTE_NAME_DEFAULT = "读书会筹备 · 草稿";
 let NOTE_NAME = NOTE_NAME_DEFAULT;
 /* 标题跟随工作区：取笔记第一个 .h 段落（或第一段前 18 字）作为笔记名 */
 function deriveNoteName(){
-  // PM 模式：标题来自 title 节点（一等公民）
-  if(window.pmView && window.__alongsidePM){
-    const t = window.__alongsidePM.getTitleText(window.pmView);
-    NOTE_NAME = t || NOTE_NAME_DEFAULT;
-    const elName = $("#noteName");
-    if(elName) elName.textContent = NOTE_NAME;
-    const fileEl = $("#bWatch");
-    return NOTE_NAME;
-  }
-  const h = editor.querySelector(".h");
-  const first = (h && h.textContent.trim()) ||
-                (noteParas()[0] && firstChars(noteParas()[0].textContent.trim(), 18)) || "";
-  NOTE_NAME = first || NOTE_NAME_DEFAULT;
+  // 标题来自 title 节点（一等公民）
+  const t = (window.__alongsidePM && window.pmView)
+    ? window.__alongsidePM.getTitleText(window.pmView) : null;
   const elName = $("#noteName");
   if(elName) elName.textContent = NOTE_NAME;
-  const fileEl = $("#bWatch");
   return NOTE_NAME;
 }
 
@@ -870,7 +859,7 @@ window.addEventListener("beforeunload", () => {
       session: state.session,
       title: (NOTE_NAME || NOTE_NAME_DEFAULT).replace(/ · 草稿$/, ""),
       content_md: noteToMarkdown(),
-      content_html: window.pmView ? window.__alongsidePM.docToHTML(window.pmView.state.doc) : editor.innerHTML,
+      content_html: workspaceHTML(),
     });
     if(navigator.sendBeacon){
       navigator.sendBeacon(BRIDGE_URL + "/api/notes",
@@ -908,10 +897,16 @@ function setEditorHTML(html){
 function inWorkspace(node){
   return editor.contains(node) || (window.pmView && window.pmView.dom && window.pmView.dom.contains(node));
 }
+function workspaceHTML(){
+  // 工作区 HTML 的唯一出口：PM doc 序列化（PM 未就绪时退回数据容器）
+  return (window.pmView && window.__alongsidePM)
+    ? window.__alongsidePM.docToHTML(window.pmView.state.doc)
+    : editor.innerHTML;
+}
 function saveAll(){
   ensureBlockIds();
   try{
-    localStorage.setItem("alongside.note", editor.innerHTML);
+    localStorage.setItem("alongside.note", workspaceHTML());
     localStorage.setItem("alongside.mode", state.mode);
     const t = new Date();
     $("#autosave").textContent = "已保存 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0");
@@ -1037,15 +1032,10 @@ function currentPara(){
   return (n && n !== editor) ? n : null;
 }
 function findParaByQuote(q){
-  if(window.pmView && q){
-    // PM 模式：返回包装对象，flashBlock 兼容 PM 定位
-    const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
-    return hit ? { textContent: q, scrollIntoView: ()=>{}, classList: { add(){}, remove(){} } } : null;
-  }
-  for(const b of noteParas()){
-    if(b.textContent.includes(q)) return b;
-  }
-  return null;
+  if(!q) return null;
+  // PM：直接高亮并滚动到匹配块
+  const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
+  return hit ? { textContent: q, scrollIntoView: ()=>{}, classList: { add(){}, remove(){} } } : null;
 }
 function flashBlock(target){
   target.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -1072,8 +1062,12 @@ function mascotTalk(){
 /* ---------- 「在看」状态：气泡知道自己看着什么 ---------- */
 function updateWatch(){
   deriveNoteName();
-  const chars = editor.textContent.replace(/\s/g,"").length;
-  const paras = noteParas().length;
+  const chars = window.pmView
+    ? window.pmView.state.doc.textContent.replace(/\s/g,"").length
+    : editor.textContent.replace(/\s/g,"").length;
+  const paras = window.pmView
+    ? window.pmView.state.doc.childCount - 1   // 减 title
+    : noteParas().length;
   bWatch.textContent = "在看 · " + NOTE_NAME + " · " + chars + " 字 " + paras + " 段";
 }
 
@@ -1192,8 +1186,12 @@ $("#refreshBtn").addEventListener("click", async ()=>{
 
 /* 模拟引擎的重新阅读：给出有内容的初步回应，并提示可接真模型 */
 function localRereadReply(){
-  const paras = noteParas().map(p => p.textContent.trim()).filter(Boolean);
-  const chars = editor.textContent.replace(/\s/g,"").length;
+  const paras = window.pmView
+    ? [...window.pmView.state.doc.content.content].filter(n => n.type.name !== "title").map(n => n.textContent.trim()).filter(Boolean)
+    : noteParas().map(p => p.textContent.trim()).filter(Boolean);
+  const chars = window.pmView
+    ? window.pmView.state.doc.textContent.replace(/\s/g,"").length
+    : editor.textContent.replace(/\s/g,"").length;
   const notes = [];
   const q = paras.find(p => /？\s*$/.test(p));
   if(q) notes.push("留了一个开放问题（「" + firstChars(q, 18) + "」），这个问题值得先想清楚");
@@ -1354,21 +1352,19 @@ function removeMsgRow(m){
 
 /* ---------- 织入正文：仅在用户点头时修改工作区 ---------- */
 function weaveIn(text, btn){
-  const p = el("p");
-  p.textContent = text;
-  const cur = currentPara();
-  if(cur && cur.parentNode === editor){ cur.after(p); }
-  else { editor.appendChild(p); }
-  const r = document.createRange();
-  r.selectNodeContents(p);
-  r.collapse(false);
-  const sel = getSelection();
-  sel.removeAllRanges(); sel.addRange(r);
-  editor.focus();
+  // PM 事务：在光标块后插入段落，失败落在文档末尾
+  const view = window.pmView;
+  let pos = view.state.doc.content.size;
+  try {
+    const info = window.__alongsidePM.currentPMBlock(view);
+    if(info && info.pos != null) pos = info.pos + info.node.nodeSize;
+  } catch(e){}
+  const para = view.state.schema.nodes.paragraph.create(null, view.state.schema.text(text));
+  view.dispatch(view.state.tr.insert(pos, para));
+  window.__alongsidePM.ensurePMBlockIds(view);
   if(btn){ btn.textContent = "已织入"; btn.classList.add("done"); }
-  flashBlock(p);
   saveAll();
-  showToast("已写进笔记，光标就位");
+  showToast("已写进笔记");
 }
 
 /* ---------- 并肩开口 ---------- */
@@ -1495,17 +1491,11 @@ async function executeToolCall(tc){
           return { ok:true, tool:name, summary: "标题已改为「" + newTitle + "」。当前标题就是「" + newTitle + "」。" };
         }catch(e){ return { ok:false, tool:name, error: e.message }; }
       }
-      // 旧编辑器回退：改首个 .h 段落
-      const h = editor.querySelector(".h");
-      if(!h){ return { ok:false, tool:name, error: "笔记中没有标题段落" }; }
-      h.textContent = String(args.title || "").replace(/^#+\s*/, "").trim();
-      saveAll(); updateWatch();
-      return { ok:true, tool:name, summary: "标题已改为「" + h.textContent + "」。" };
+      return { ok:false, tool:name, error:"编辑器未初始化" };
     }
     if(name === "edit_workspace"){
-      // PM 模式：走 ProseMirror 事务映射（确定坐标 + 原子回滚），并同步镜像
+      // PM 事务：11 种 op 原子应用，同步镜像，返回操作后状态
       if(window.pmView){
-        // 记录操作前的受影响块（用于成功后生成"操作后状态"反馈，帮模型对齐自己的修改）
         const touchedIds = [...new Set((args.operations||[]).map(o => o.target_id).filter(Boolean))];
         const beforeTexts = {};
         touchedIds.forEach(id => {
@@ -1516,7 +1506,6 @@ async function executeToolCall(tc){
         const errMsg = window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
         if(errMsg === null){
           showToast(args.reply || "已修改");
-          // 操作后受影响块的最新内容：模型续跑时能对齐"自己刚改成了什么"
           const afterParts = [];
           touchedIds.forEach(id => {
             let found = null;
@@ -1529,11 +1518,7 @@ async function executeToolCall(tc){
         }
         return { ok:false, tool:name, error: errMsg };
       }
-      const errMsg = applyWorkspaceOps(args.operations, args.reply || "已修改");
-      // errMsg 为 null 表示成功；失败时返回具体原因，让模型能理解并重试
-      return errMsg === null
-        ? { ok:true, tool:name, summary: args.reply || "工作区已更新" }
-        : { ok:false, tool:name, error: errMsg };
+      return { ok:false, tool:name, error:"编辑器未初始化" };
     }
     if(name === "insert_image"){
       // PM 模式：图片以 art 节点插入 PM doc（尊重锚点1/2位置），镜像自动同步
@@ -1562,9 +1547,7 @@ async function executeToolCall(tc){
           return { ok:false, tool:name, error: "图片生成失败：" + String(err.message||err).slice(0,120) };
         }
       }
-      const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0,24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
-      const ok = await insertImageAt(para, args.prompt || "插画");
-      return { ok, tool:name, summary: ok ? "图片已生成并插入工作区" : "图片生成失败" };
+      return { ok:false, tool:name, error:"编辑器未初始化" };
     }
     if(name === "web_search"){
       const res = await fetch(BRIDGE_URL + "/api/search", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ query:args.query, max_results:args.max_results || 5 }) });
@@ -1768,14 +1751,7 @@ function armPauseTimer(){
   clearTimeout(pauseTimer);
   pauseTimer = setTimeout(onPause, PAUSE_MS);
 }
-editor.addEventListener("input", ()=>{
-  ensureBlockIds();
-  armPauseTimer();
-  updateWatch();
-  saveAll();
-});
-/* Markdown 快捷标题：行首输入 #/##/### + 空格加文字后，该段自动变标题并去掉井号前缀。
-   写笔记时标题自然加粗，不用找格式按钮（Notion 同款交互）。 */
+/* 旧 editor 的 input 监听已删：输入事件现由 PM onTransaction 触发（armPauseTimer 等） */
 function onPause(){
   maybeComment();
 }
@@ -1949,7 +1925,10 @@ function dragAutoScrollUpdate(e){
 }
 document.addEventListener("mousemove", dragAutoScrollUpdate);
 document.addEventListener("mouseup", ()=>{ state._dragScroll.vy = 0; });
-editor.addEventListener("mousedown", ()=>{ state.dragSelecting = true; });
+/* 拖选状态追踪绑在 PM 视图上（旧 editor 无交互） */
+function bindDragSelecting(){
+  window.pmView.dom.addEventListener("mousedown", ()=>{ state.dragSelecting = true; });
+}
 document.addEventListener("mouseup", ()=>{
   if(!state.dragSelecting) return;
   state.dragSelecting = false;
@@ -2011,40 +1990,7 @@ function clearAnchor(i){
 }
 function clearAnchors(){ clearAnchor(0); clearAnchor(1); }
 
-editor.addEventListener("click", e=>{
-  if(!(e.ctrlKey || e.metaKey)) return;
-  e.preventDefault();
-  // 用鼠标坐标反查点击位置所在段落；Ctrl+点击不移动光标，
-  // 所以不能用 currentPara()，否则取消/下锚会落在光标处而不是鼠标处
-  let p = null;
-  if(document.caretRangeFromPoint){
-    const r = document.caretRangeFromPoint(e.clientX, e.clientY);
-    if(r){
-      let n = r.startContainer;
-      if(n.nodeType === 3) n = n.parentNode;
-      while(n && n.parentNode !== editor) n = n.parentNode;
-      p = (n && n !== editor && !n.classList?.contains("art")) ? n : null;
-    }
-  }
-  if(!p) return;
-  const at = state.anchors.indexOf(p);
-  if(at !== -1){
-    clearAnchor(at);
-    showToast("锚点" + (at+1) + " 取消了");
-    return;
-  }
-  if(!state.anchors[0]){
-    setAnchor(0, p);
-    showToast("锚点1 下好了，再在结尾处 Ctrl+点击下锚点2");
-  } else if(!state.anchors[1]){
-    setAnchor(1, p);
-    showToast("锚点2 下好了，对我说「补上两个锚点之间的剧情」");
-  } else {
-    clearAnchor(0);
-    setAnchor(0, p);
-    showToast("锚点已重置：这里现在是锚点1");
-  }
-});
+/* Ctrl+点击下锚已由 PM 的 anchorInteract 插件接管（editor.js） */
 
 /* ---------- 模式 ---------- */
 function syncModeUI(){
@@ -2113,55 +2059,6 @@ function undoWorkspaceChange(){
   lastSnapshot = null;
   saveAll(); updateWatch();
   showToast("已撤销，工作区回到修改前");
-}
-
-async function insertImageAt(para, prompt){
-  const tpl = document.createElement("template");
-  tpl.innerHTML = artWrap("img", "图片 · 实时生成中",
-    '<div class="ph-box"><div><i class="ph ph-image"></i><br>主题：「' + esc(prompt) + "」<br>正在调用本机 mmx 生成…</div></div>");
-  const ph = tpl.content.firstChild;
-  if(para && para.parentNode === editor) para.after(ph);
-  else editor.appendChild(ph);
-  ph.scrollIntoView({ block: "center", behavior: "smooth" });
-  try{
-    const dataUrl = await generateImageAtBridge(prompt);
-    let imgSrc = dataUrl;
-    try{
-      // 优先落盘为文件：避免 base64 dataUrl 撑爆 localStorage
-      const up = await fetch(BRIDGE_URL + "/api/upload_image", {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ dataUrl }),
-      });
-      if(up.ok){
-        const u = await up.json();
-        if(u && u.url) imgSrc = u.url;
-      }
-    }catch(e2){ /* 桥接不在：保留 dataUrl（仍可显示，但持久化受限） */ }
-    ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
-      '<img src="' + imgSrc + '" alt="' + esc(prompt) + '" style="max-width:100%;border-radius:8px;display:block">');
-    saveAll(); updateWatch(); mascotTalk();
-    showToast("图片已插入");
-    return true;
-  }catch(err){
-    const box = ph.querySelector(".ph-box");
-    box.innerHTML = '<div><i class="ph ph-warning"></i><br>生成失败：' + esc(String(err.message||err).slice(0,120)) + '<br>确认 alongside-bridge.js 在运行后，点这里重试</div>';
-    box.style.cursor = "pointer";
-    box.addEventListener("click", ()=> retryImage(ph, prompt));
-    return false;
-  }
-}
-
-async function retryImage(ph, prompt){
-  ph.querySelector(".ph-box").innerHTML = '<div><i class="ph ph-image"></i><br>重试中…</div>';
-  try{
-    const dataUrl = await generateImageAtBridge(prompt);
-    ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
-      '<img src="' + dataUrl + '" alt="' + esc(prompt) + '" style="max-width:100%;border-radius:8px;display:block">');
-    saveAll(); updateWatch();
-    showToast("图片已生成");
-  }catch(err){
-    ph.querySelector(".ph-box").innerHTML = '<div><i class="ph ph-warning"></i><br>仍然失败：' + esc(String(err.message||err).slice(0,120)) + '</div>';
-  }
 }
 
 function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -2446,77 +2343,48 @@ const TOOLS = [
 
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */
 function buildSystemPrompt(){
-  // PM 模式：标题与正文分开呈现——模型直接知道标题是什么，改标题用 set_title
-  if(window.pmView && window.__alongsidePM){
-    const PM = window.__alongsidePM;
-    const title = PM.getTitleText(window.pmView) || "（未命名）";
-    const bodyBlocks = [];
-    let bodyOffset = 0;
-    window.pmView.state.doc.forEach((node, offset) => {
-      bodyOffset = offset;
-      if(node.type.name === "title") return;
-      let md = node.textContent;
-      if(node.type.name === "heading") md = "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
-      else if(node.type.name === "art"){
-        // 结构化导出：模型能看到表格/导图/todo 的真实结构，而不是一坨纯文本
-        const pl = node.attrs.payload || {};
-        if(node.attrs.kind === "tbl" && pl.html){
-          const rows = [...new DOMParser().parseFromString(pl.html, "text/html").querySelectorAll("tr")];
-          md = rows.map((r, ri) => {
-            const line = "| " + [...r.children].map(c => c.textContent.trim()).join(" | ") + " |";
-            return ri === 0 ? line + "\n|" + "| ---".repeat(r.children.length).slice(1) + "|" : line;
-          }).join("\n");
-        } else if(node.attrs.kind === "todo" && pl.text){
-          md = pl.text.split("\n").filter(Boolean).map(l => l.replace(/^☐\s*/, "- [ ] ").replace(/^☑\s*/, "- [x] ")).join("\n");
-        } else if(node.attrs.kind === "mm" && pl.text){
-          md = "【思维导图（层级列表）】\n" + pl.text.split("\n").filter(Boolean).map(l => "- " + l).join("\n");
-        } else if(node.attrs.kind === "img" && pl.src){
-          md = "![图片组件](" + pl.src + ")";
-        } else md = node.textContent;
-      }
-      const bid = node.attrs?.blockId || "";
-      const marks = [];
-      // 锚点标记：锚点 pos 落在该块区间内
-      const anchors = PM.anchorKey.getState(window.pmView.state);
-      const blockStart = offset, blockEnd = offset + node.nodeSize;
-      if(anchors.a != null && anchors.a >= blockStart && anchors.a <= blockEnd) marks.push("anchor1");
-      if(anchors.b != null && anchors.b >= blockStart && anchors.b <= blockEnd) marks.push("anchor2");
-      bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length+1}"${marks.length ? ` ${marks.join(" ")}` : ""}]\n${md}\n[/block]`);
-    });
-    const memory = state.memory.trim()
-      ? "\n\n【跨会话长期记忆；用于理解稳定偏好和约定，不是当前请求】\n" + state.memory.trim()
-      : "";
-    return SYSTEM_PROMPT + memory
-      + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
-      + "\n\n【笔记正文；block 标签是定位元数据，不是正文】\n" + bodyBlocks.join("\n\n");
-  }
-  ensureBlockIds();
-  const blocks = [...editor.children].map((n, i) => {
-    const clone = n.cloneNode(true);
-    clone.querySelectorAll?.(".anchor-badge").forEach(b => b.remove());
-    const box = document.createElement("div");
-    box.appendChild(clone);
-    const md = noteToMarkdownForWorkspaceBlock(clone, box);
+  // 标题与正文分开呈现——模型直接知道标题是什么，改标题用 set_title
+  const PM = window.__alongsidePM;
+  const title = PM.getTitleText(window.pmView) || "（未命名）";
+  const bodyBlocks = [];
+  let bodyOffset = 0;
+  window.pmView.state.doc.forEach((node, offset) => {
+    bodyOffset = offset;
+    if(node.type.name === "title") return;
+    let md = node.textContent;
+    if(node.type.name === "heading") md = "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
+    else if(node.type.name === "art"){
+      // 结构化导出：模型能看到表格/导图/todo 的真实结构，而不是一坨纯文本
+      const pl = node.attrs.payload || {};
+      if(node.attrs.kind === "tbl" && pl.html){
+        const rows = [...new DOMParser().parseFromString(pl.html, "text/html").querySelectorAll("tr")];
+        md = rows.map((r, ri) => {
+          const line = "| " + [...r.children].map(c => c.textContent.trim()).join(" | ") + " |";
+          return ri === 0 ? line + "\n|" + "| ---".repeat(r.children.length).slice(1) + "|" : line;
+        }).join("\n");
+      } else if(node.attrs.kind === "todo" && pl.text){
+        md = pl.text.split("\n").filter(Boolean).map(l => l.replace(/^☐\s*/, "- [ ] ").replace(/^☑\s*/, "- [x] ")).join("\n");
+      } else if(node.attrs.kind === "mm" && pl.text){
+        md = "【思维导图（层级列表）】\n" + pl.text.split("\n").filter(Boolean).map(l => "- " + l).join("\n");
+      } else if(node.attrs.kind === "img" && pl.src){
+        md = "![图片组件](" + pl.src + ")";
+      } else md = node.textContent;
+    }
+    const bid = node.attrs?.blockId || "";
     const marks = [];
-    if(state.anchors[0] === n) marks.push("anchor1");
-    if(state.anchors[1] === n) marks.push("anchor2");
-    return `[block id="${n.dataset.blockId}" index="${i+1}"${marks.length ? ` ${marks.join(" ")}` : ""}]\n${md}\n[/block]`;
+    // 锚点标记：锚点 pos 落在该块区间内
+    const anchors = PM.anchorKey.getState(window.pmView.state);
+    const blockStart = offset, blockEnd = offset + node.nodeSize;
+    if(anchors.a != null && anchors.a >= blockStart && anchors.a <= blockEnd) marks.push("anchor1");
+    if(anchors.b != null && anchors.b >= blockStart && anchors.b <= blockEnd) marks.push("anchor2");
+    bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length+1}"${marks.length ? ` ${marks.join(" ")}` : ""}]\n${md}\n[/block]`);
   });
   const memory = state.memory.trim()
     ? "\n\n【跨会话长期记忆；用于理解稳定偏好和约定，不是当前请求】\n" + state.memory.trim()
     : "";
-  return SYSTEM_PROMPT + memory + "\n\n【用户当前工作区；block 标签是定位元数据，不是正文】\n" + blocks.join("\n\n");
-}
-function noteToMarkdownForWorkspaceBlock(node, container){
-  if(node.classList?.contains("art")){
-    return node.textContent.trim();
-  }
-  if(node.tagName === "UL" || node.tagName === "OL" || node.tagName === "BLOCKQUOTE" || /^H[1-4]$/.test(node.tagName)){
-    return noteToMarkdownFor(container).trim();
-  }
-  const cls = node.className || "";
-  const prefix = cls === "h" || cls === "h2" ? "## " : cls === "h3" ? "### " : cls === "h4" ? "#### " : "";
-  return prefix + node.textContent.trim();
+  return SYSTEM_PROMPT + memory
+    + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
+    + "\n\n【笔记正文；block 标签是定位元数据，不是正文】\n" + bodyBlocks.join("\n\n");
 }
 
 /* 从数据库取当前会话的对话历史，转为多轮 messages */
@@ -2668,145 +2536,10 @@ function stripThink(s){
 
 /* ---------- 存储：笔记存为 / 读取 .md（需求3） ---------- */
 const MD_HEAD = "<!-- alongside-notes v1 -->\n";
-/* 对任意容器节点做 Markdown 导出（noteToMarkdown 的泛化，供嵌套块使用） */
-function noteToMarkdownFor(container){
-  const saved = editor;
-  // 临时复用主逻辑：直接在此写轻量版
-  const lines = [];
-  [...container.children].forEach(n => {
-    if(n.tagName === "UL" || n.tagName === "OL"){
-      const walk = (list, depth) => [...list.children].forEach(li => {
-        const marker = list.tagName === "OL" ? "1. " : "- ";
-        const own = inlineToMD(li).trim();
-        if(own) lines.push("  ".repeat(depth) + marker + own);
-      });
-      walk(n, 0);
-    } else if(n.tagName === "BLOCKQUOTE"){
-      n.querySelectorAll("p").forEach(p => lines.push("> " + p.textContent.trim()));
-    } else if(/^H[1-4]$/.test(n.tagName)){
-      lines.push("#".repeat(parseInt(n.tagName[1])) + " " + n.textContent.trim());
-    }
-    lines.push("");
-  });
-  return lines.join("\n");
-}
-/* 行内格式还原为 Markdown：strong/em/u/mark/code/a。列表项与段落导出共用。
-   （之前列表导出只取纯文本子节点，<strong>要点名</strong> 会被丢弃） */
-function inlineToMD(node){
-  const walk = n => [...n.childNodes].map(c => {
-    if(c.nodeType === 3) return c.textContent;
-    if(c.tagName === "SPAN") return walk(c);
-    if(c.tagName === "STRONG" || c.tagName === "B") return "**" + walk(c) + "**";
-    if(c.tagName === "EM" || c.tagName === "I") return "*" + walk(c) + "*";
-    if(c.tagName === "U") return "<u>" + walk(c) + "</u>";
-    if(c.tagName === "MARK") return "== " + walk(c) + " ==";
-    if(c.tagName === "CODE") return "`" + c.textContent + "`";
-    if(c.tagName === "A") return "[" + c.textContent + "](" + (c.getAttribute("href") || "") + ")";
-    if(c.tagName === "BR") return " ";
-    return walk(c);
-  }).join("");
-  return walk(node);
-}
 function noteToMarkdown(){
-  // PM 模式：唯一真相源是 PM doc，直接序列化（跳过镜像 DOM）
-  if(window.pmView && window.__alongsidePM?.docToMarkdown){
-    try{ return window.__alongsidePM.docToMarkdown(window.pmView.state.doc); }catch(e){ dlogErr("export", "PM 序列化失败: " + e.message); }
-  }
-  // 不强加标题行：笔记标题由工作区自己的 .h 段落表达，
-  // 这里再补一行会让模型看到两个标题、改完交回就出现重复标题
-  // 锚点徽章是编辑辅助 UI，不是正文：导出前临时摘除，导出完原位恢复
-  const removedBadges = [];
-  try{
-    editor.querySelectorAll(".anchor-badge").forEach(b => {
-      removedBadges.push({ b, parent: b.parentNode, next: b.nextSibling });
-      b.remove();
-    });
-  }catch(e){ dlogErr("export", "徽章摘除失败: " + e.message); }
-  const lines = [];
-  // 遍历所有子节点（含裸文本节点）：contenteditable 删空后重写时，
-  // 正文会裸露在根节点上，只用 editor.children 会漏掉正文
-  [...editor.childNodes].forEach(n => {
-    if(n.nodeType === 3){   // 裸文本节点 = 一个段落
-      if(n.textContent.trim()) lines.push(n.textContent.trim(), "");
-      return;
-    }
-    if(n.classList && n.classList.contains("art")){
-      const tag = n.querySelector(".art-tag");
-      const label = tag ? tag.textContent.split(" · ")[0] : "组件";
-      lines.push("> [!ALONGSIDE] " + label);
-      // P0-2：图片 art 块往返保真——导出为标注行 + ![](src)，丢失降级时至少 src 进 MD
-      const img = n.querySelector("img");
-      if(img){
-        const src = img.getAttribute("src") || "";
-        const alt = img.getAttribute("alt") || label;
-        lines.push("![](" + src + ")");
-        if(alt) lines.push("<!-- alongside-img-alt: " + alt + " -->");
-        lines.push("");
-      } else if(n.querySelector("table")){
-        const rows = [...n.querySelectorAll("tr")];
-        rows.forEach((tr, i) => {
-          const cells = [...tr.children].map(td => td.textContent.trim());
-          lines.push("| " + cells.join(" | ") + " |" + (i === 0 ? "\n|" + cells.map(()=>" --- ").join("|") + "|" : ""));
-        });
-      } else if(n.querySelector("ul")){
-        const walk = (ul, depth) => [...ul.children].forEach(li => {
-          const own = inlineToMD(li).trim();
-          if(own) lines.push("  ".repeat(depth) + "- " + own);
-        });
-        n.querySelectorAll("ul").length && walk(n.querySelector("ul"), 0);
-      } else {
-        [...n.querySelectorAll("p")].forEach(p => lines.push(p.textContent.trim()));
-      }
-      lines.push("");
-    } else if(n.tagName === "BLOCKQUOTE"){
-      n.querySelectorAll("p").forEach(p => lines.push("> " + p.textContent.trim()));
-      lines.push("");
-    } else if(n.tagName === "UL" || n.tagName === "OL"){
-      const walk = (list, depth) => [...list.children].forEach(li => {
-        const marker = list.tagName === "OL" ? "1. " : "- ";
-        const own = inlineToMD(li).trim();
-        if(own) lines.push("  ".repeat(depth) + marker + own);
-      });
-      walk(n, 0);
-      lines.push("");
-    } else if(n.tagName === "HR"){
-      lines.push("---", "");
-    } else if(n.tagName === "P" || n.tagName === "DIV"){
-      // execCommand 可能把 ul/ol/h1 等块级元素嵌进 P 里，递归处理
-      const nestedBlock = n.querySelector(":scope > ul, :scope > ol, :scope > h1, :scope > h2, :scope > h3, :scope > blockquote");
-      if(nestedBlock){
-        const sub = document.createElement("div");
-        sub.innerHTML = n.innerHTML;
-        // P 的纯文本头部先输出
-        const headText = [...sub.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim();
-        if(headText) lines.push(headText);
-        const blockChildren = [...sub.children].filter(c => ["UL","OL","H1","H2","H3","BLOCKQUOTE"].includes(c.tagName));
-        blockChildren.forEach(c => {
-          const tmp = document.createElement("div");
-          tmp.appendChild(c.cloneNode(true));
-          const subMd = noteToMarkdownFor(tmp);
-          lines.push(subMd.trim());
-        });
-        // P 的尾部文本
-        const tailText = [...sub.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim();
-        if(tailText && tailText !== headText) lines.push(tailText);
-        lines.push("");
-      } else {
-      const cls = n.className || "";
-      // P2-2：标题映射对称——h→##、h2→###、h3→####、h4→#####，往返不再逐级降级
-      if(cls === "h") lines.push("## " + n.textContent.trim());
-      else if(cls === "h2") lines.push("### " + n.textContent.trim());
-      else if(cls === "h3") lines.push("#### " + n.textContent.trim());
-      else if(cls === "h4") lines.push("##### " + n.textContent.trim());
-      else if(n.textContent.trim()){
-        lines.push(inlineToMD(n));
-      }
-      lines.push("");
-      }
-    }
-  });
-  removedBadges.forEach(r => { try{ r.parent.insertBefore(r.b, r.next); }catch(e){} });
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+  // 唯一真相源是 PM doc，直接序列化
+  try{ return window.__alongsidePM.docToMarkdown(window.pmView.state.doc); }
+  catch(e){ dlogErr("export", "PM 序列化失败: " + e.message); return "\n"; }
 }
 /* 行内 Markdown：**粗体** *斜体* `代码` [文字](链接)。
    全部输出转义后的安全 HTML，写进 contenteditable 可直接显示和编辑。 */
@@ -3135,40 +2868,15 @@ window.addEventListener("resize", fitPlaceholderHeight);
 
 /* ---------- 格式工具栏 ---------- */
 function execFmt(cmd){
-  if(window.pmView){
-    if(cmd === "insertUnorderedList"){ window.__alongsidePM.pmToggleBulletList(window.pmView); saveAll(); return; }
-    if(cmd === "insertOrderedList"){ showToast("有序列表请直接用 1. 开头书写"); return; }
-    if(window.__alongsidePM.pmToggleMark(window.pmView, cmd)){ saveAll(); return; }
-  }
-  editor.focus();
-  document.execCommand(cmd, false, null);
-  saveAll();
-}
-/* 当前光标所在段落（含光标落在块末尾的场景） */
-/* 缓存光标所在段落：Firefox 点击工具栏按钮会让编辑器失焦、selection 塌缩到 body，
-   点击时再取 getSelection() 拿不到原段落（用户实测"无效"）。所以在编辑器里光标/按键
-   变化时就记住当前段落，按钮点击时用缓存的 DOM 引用——段落引用不会因焦点丢失而失效。 */
-function currentHeadingBlock(){
-  const sel = getSelection();
-  if(!sel.rangeCount) return null;
-  let node = sel.getRangeAt(0).startContainer;
-  node = node.nodeType === 3 ? node.parentElement : node;
-  while(node && node.parentNode !== editor) node = node.parentNode;
-  return (node && node.tagName === "P") ? node : null;
+  if(cmd === "insertUnorderedList"){ window.__alongsidePM.pmToggleBulletList(window.pmView); saveAll(); return; }
+  if(cmd === "insertOrderedList"){ showToast("有序列表请直接用 1. 开头书写"); return; }
+  if(window.__alongsidePM.pmToggleMark(window.pmView, cmd)){ saveAll(); return; }
 }
 /* 标题分级下拉：把当前段落在 h/h2/h3/h4/正文 之间切换 */
 function applyHeading(cls){
-  if(window.pmView){
-    const err = window.__alongsidePM.pmApplyHeading(window.pmView, cls);
-    if(err) showToast(err);
-    else { saveAll(); updateWatch(); }
-    return;
-  }
-  const p = currentHeadingBlock();
-  if(!p){ showToast("把光标放到要变成标题的那一行"); return; }
-  if(cls){ p.className = cls; } else { p.className = ""; p.classList.remove("h","h2","h3","h4"); }
-  saveAll(); updateWatch();
-  editor.focus();
+  const err = window.__alongsidePM.pmApplyHeading(window.pmView, cls);
+  if(err) showToast(err);
+  else { saveAll(); updateWatch(); }
 }
 const hDrop = $("#hDrop"), hMenu = $("#hMenu");
 $("#hDropBtn").addEventListener("mousedown", e => e.preventDefault());
@@ -3188,32 +2896,7 @@ document.addEventListener("click", e => {
   if(hDrop.classList.contains("open") && !hDrop.contains(e.target)) hDrop.classList.remove("open");
 });
 function highlightSelection(){
-  if(window.pmView){
-    window.__alongsidePM.pmToggleMark(window.pmView, "highlight");
-    saveAll();
-    return;
-  }
-  editor.focus();
-  const sel = getSelection();
-  if(sel.rangeCount === 0 || sel.isCollapsed) return;
-  // 用 HiliteColor（contenteditable 支持）失败时手动包 mark
-  let ok = false;
-  try{ ok = document.execCommand("hilitecolor", false, "rgba(255, 224, 102, .95)"); }catch(e){}
-  if(!ok || !document.queryCommandState("hilitecolor")){
-    // 手动包裹 <mark class="hl-yellow">
-    const range = sel.getRangeAt(0);
-    if(range.collapsed) return;
-    const mark = document.createElement("mark");
-    mark.className = "hl-yellow";
-    try{
-      mark.appendChild(range.extractContents());
-      range.insertNode(mark);
-      sel.removeAllRanges();
-      const r2 = document.createRange();
-      r2.selectNodeContents(mark);
-      sel.addRange(r2);
-    }catch(e){}
-  }
+  window.__alongsidePM.pmToggleMark(window.pmView, "highlight");
   saveAll();
 }
 document.querySelectorAll("#fmtBar button").forEach(btn => {
@@ -3228,33 +2911,20 @@ document.querySelectorAll("#fmtBar button").forEach(btn => {
   });
 });
 /* 选中文字时同步按钮激活态 */
-editor.addEventListener("selectionchange", () => setTimeout(updateFmtBtnState, 10));
 document.addEventListener("selectionchange", () => setTimeout(updateFmtBtnState, 10));
 function updateFmtBtnState(){
   document.querySelectorAll("#fmtBar button").forEach(btn => {
     const cmd = btn.dataset.cmd;
     let active = false;
-    // PM 模式：检查选区内是否有对应 mark
-    if(window.pmView){
-      if(!window.pmView.hasFocus()) { btn.classList.remove("active"); return; }
-      const { from, to, empty } = window.pmView.state.selection;
-      if(empty){ btn.classList.remove("active"); return; }
-      const markName = { bold: "strong", italic: "em", underline: "u", highlight: "highlight" }[cmd];
-      if(markName){
-        window.pmView.state.doc.nodesBetween(from, to, node => {
-          if(node.marks && node.marks.some(m => m.type.name === markName)) active = true;
-        });
-      }
-      btn.classList.toggle("active", active);
-      return;
-    }
-    const sel = getSelection();
-    const inEditor = sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer);
-    if(inEditor && !sel.isCollapsed){
-      try{
-        if(cmd === "highlight") active = !!sel.anchorNode && !!sel.getRangeAt(0).cloneContents().querySelector("mark");
-        else active = document.queryCommandState(cmd);
-      }catch(e){}
+    // PM 选区检查 mark 激活态
+    if(!window.pmView.hasFocus()) { btn.classList.remove("active"); return; }
+    const { from, to, empty } = window.pmView.state.selection;
+    if(empty){ btn.classList.remove("active"); return; }
+    const markName = { bold: "strong", italic: "em", underline: "u", highlight: "highlight" }[cmd];
+    if(markName){
+      window.pmView.state.doc.nodesBetween(from, to, node => {
+        if(node.marks && node.marks.some(m => m.type.name === markName)) active = true;
+      });
     }
     btn.classList.toggle("active", active);
   });
@@ -3324,7 +2994,7 @@ async function toolLoadNote(title){
     // 会话切换到该笔记的 session
     setSession(note.session);
     fetch(BRIDGE_URL + "/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session}) }).catch(()=>{});
-    localStorage.setItem("alongside.note", editor.innerHTML);
+    localStorage.setItem("alongside.note", workspaceHTML());
     // 对话流切换：显示该笔记会话的提示（历史对话在数据库里，需要时让AI查）
     clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。想找之前聊过什么，直接问我。');
     updateWatch(); saveAll();
@@ -3344,7 +3014,7 @@ async function toolSaveNote(title, silent){
         session: state.session,
         title: t,
         content_md: md,
-        content_html: window.pmView ? window.__alongsidePM.docToHTML(window.pmView.state.doc) : editor.innerHTML,
+        content_html: workspaceHTML(),
       }),
     });
     if(!res.ok) return "保存失败：HTTP " + res.status;
@@ -3381,16 +3051,10 @@ async function toolNewNote(title){
   // 新会话：气泡对话流也清空，历史留在数据库，屏幕从零开始
   clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title || "未命名笔记") + '》想聊什么，直接说。');
   saveAll(); updateWatch();
-  if(window.pmView){
-    window.pmView.focus();
-    const end = window.pmView.state.doc.content.size;
-    window.pmView.dispatch(window.pmView.state.tr.setSelection(
-      __alongsidePM.TextSelection.near(window.pmView.state.doc.resolve(end - 1))));
-  } else {
-    editor.focus();
-    const firstP = noteParas().slice(-1)[0];
-    if(firstP) placeCaretEnd(firstP);
-  }
+  window.pmView.focus();
+  const end = window.pmView.state.doc.content.size;
+  window.pmView.dispatch(window.pmView.state.tr.setSelection(
+    __alongsidePM.TextSelection.near(window.pmView.state.doc.resolve(end - 1))));
   return "新笔记《" + (title || "未命名笔记") + "》已创建，对话也开了新会话。刚才那篇已自动保存，随时可以让我调回来。";
 }
 
@@ -3464,16 +3128,14 @@ placeBubbleDefault();
 updateWatch();
 if(loadBubblePos().collapsed){ state.collapsed = true; bubble.style.display = "none"; orb.style.display = "grid"; }
 else { bubble.style.display = "flex"; orb.style.display = "none"; }
-/* ---------- ProseMirror 主编辑器（路线A已默认启用） ----------
-   PM 是用户看到并交互的编辑器；旧 editor 降级为隐藏数据容器，
-   saveAll/toolSaveNote/buildSystemPrompt/九工具继续读它——镜像桥保证两边一致。
-   旧行为回退开关：?legacy=1 */
-const USE_LEGACY = new URLSearchParams(location.search).get("legacy") === "1";
-if(!USE_LEGACY){
+/* ---------- ProseMirror 主编辑器（唯一编辑器） ----------
+   PM 是用户看到并交互的编辑器；旧 editor DOM 降级为隐藏数据容器，
+   saveAll/toolSaveNote/buildSystemPrompt/九工具继续读它——镜像桥保证两边一致。 */
+{
   const pmHost = document.createElement("div");
   pmHost.id = "pmHost";
   editor.parentNode.insertBefore(pmHost, editor);
-  editor.style.display = "none";   // 旧编辑器隐藏：保留 DOM 作为数据容器
+  editor.style.display = "none";   // 数据容器，无交互
   const script = document.createElement("script");
   script.src = "/alongside-pm.js";
   script.onload = () => {
@@ -3501,19 +3163,22 @@ if(!USE_LEGACY){
       );
       window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 启动数据去重
       console.log("[PM] ProseMirror 主编辑器已启动，doc节点数:", window.pmView.state.doc.childCount);
+      bindDragSelecting();
       window.pmView.focus();
     }catch(e){
-      console.error("[PM] 启动失败，回退旧编辑器:", e.message);
-      pmHost.remove(); editor.style.display = ""; editor.setAttribute("contenteditable", "true");
+      console.error("[PM] 启动失败:", e.message);
+      pmHost.innerHTML = '<div style="padding:24px;color:var(--ink-3);font-size:14px">编辑器加载失败：' +
+        esc(e.message) + '<br>请刷新页面重试；若持续失败，检查 alongside-pm.js 是否存在。</div>';
+      showToast("编辑器加载失败，请刷新重试");
     }
   };
   script.onerror = () => {
-    console.error("[PM] 脚本加载失败，回退旧编辑器");
-    pmHost.remove(); editor.style.display = ""; editor.setAttribute("contenteditable", "true");
+    console.error("[PM] 脚本加载失败");
+    pmHost.innerHTML = '<div style="padding:24px;color:var(--ink-3);font-size:14px">编辑器脚本（alongside-pm.js）加载失败，请刷新重试。</div>';
+    showToast("编辑器加载失败，请刷新重试");
   };
   document.head.appendChild(script);
 }
-editor.focus();
 /* 刷新恢复：重放最后一条对话消息（有则不重复打招呼） */
 /* 刷新恢复：从数据库重建完整对话历史（跨会话的陪伴记忆基础） */
 async function restoreHistory(){
