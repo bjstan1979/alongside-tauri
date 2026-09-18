@@ -17,3 +17,4 @@ alongside.db*
 node_modules/
 
 minimax.txt
+package-lock.json
