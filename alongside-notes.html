@@ -2141,11 +2141,12 @@ function imagePlaceholderHTML(topic){
     '<div class="ph-box"><div><i class="ph ph-image"></i><br>' + cap + "<br>启动 alongside-bridge.js 后可实时生成真图</div></div>");
 }
 
-/* 图片生成：走本机 alongside-bridge.js（mmx CLI 桥接） */
-const BRIDGE_URL = "http://localhost:8787";
+/* 图片生成：走本机 alongside-bridge.js（mmx CLI 桥接）。
+   页面从哪里打开，就调同主机上的桥服务——图片生成/搜索/提取全部留在服务器端执行，
+   Windows 等局域网设备访问时也能正常用。 */
+const BRIDGE_URL = location.protocol + "//" + location.host;
 function bridgeAvailable(){
-  return location.protocol.startsWith("http") &&
-         (location.hostname === "localhost" || location.hostname === "127.0.0.1");
+  return location.protocol.startsWith("http");
 }
 async function generateImageAtBridge(prompt){
   const res = await fetch(BRIDGE_URL + "/api/image", {

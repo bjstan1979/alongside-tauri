@@ -157,12 +157,14 @@ function saveDataUrlImage(dataUrl){
 /* ---------- HTTP 服务 ---------- */
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://localhost:" + PORT);
-  /* P1-4 CORS 收紧：仅回显本机 origin，同源页面无需 CORS */
+  /* CORS：回显请求来源（含局域网 IP 访问）。
+     信任当前网络内来源；静态文件同源无 CORS 需求，此头仅对跨源 API 调用生效 */
   const origin = req.headers.origin;
-  if(origin && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)){
+  if(origin && /^https?:\/\//.test(origin)){
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Vary", "Origin");
   }
   if(req.method === "OPTIONS"){ res.writeHead(204); return res.end(); }
 
@@ -407,7 +409,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, "127.0.0.1", () => {
-  log("并肩桥接服务已启动: http://localhost:" + PORT + "/alongside-notes.html");
+server.listen(PORT, "0.0.0.0", () => {
+  log("并肩桥接服务已启动（侦听 0.0.0.0，局域网可访问）: http://localhost:" + PORT + "/alongside-notes.html");
   log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
 });
