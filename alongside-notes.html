@@ -1468,12 +1468,27 @@ async function executeToolCall(tc){
     if(name === "edit_workspace"){
       // PM 模式：走 ProseMirror 事务映射（确定坐标 + 原子回滚），并同步镜像
       if(window.pmView){
+        // 记录操作前的受影响块（用于成功后生成"操作后状态"反馈，帮模型对齐自己的修改）
+        const touchedIds = [...new Set((args.operations||[]).map(o => o.target_id).filter(Boolean))];
+        const beforeTexts = {};
+        touchedIds.forEach(id => {
+          let found = null;
+          window.pmView.state.doc.forEach(n => { if(n.attrs?.blockId === id && !found) found = n; });
+          beforeTexts[id] = found ? found.textContent.slice(0, 80) : null;
+        });
         const errMsg = window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
         if(errMsg === null){
-          // 镜像由 onTransaction 完成，这里只做保存与提示
-          const anchorIds2 = [];
           showToast(args.reply || "已修改");
-          return { ok:true, tool:name, summary: args.reply || "工作区已更新" };
+          // 操作后受影响块的最新内容：模型续跑时能对齐"自己刚改成了什么"
+          const afterParts = [];
+          touchedIds.forEach(id => {
+            let found = null;
+            window.pmView.state.doc.forEach(n => { if(n.attrs?.blockId === id && !found) found = n; });
+            if(found) afterParts.push("[" + id + "] " + found.textContent.slice(0, 80));
+          });
+          const summary = (args.reply || "工作区已更新") +
+            (afterParts.length ? "\n操作后这些块现在是：" + afterParts.join("；") : "");
+          return { ok:true, tool:name, summary };
         }
         return { ok:false, tool:name, error: errMsg };
       }

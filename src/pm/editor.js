@@ -298,11 +298,20 @@ export function applyWorkspaceOps(view, ops) {
       }
       if (kind === "replace_text") {
         const text = target.node.textContent;
-        const find = String(op.find_text || "");
-        const hits = find ? text.split(find).length - 1 : 0;
-        if (hits !== 1) throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " + hits + " 处");
-        const from = target.pos + 1 + text.indexOf(find);   // +1 进入块内
-        tr.replaceWith(from, from + find.length, schema.text(String(op.text)));
+        let find = String(op.find_text || "");
+        // 快照里标题带 ## 前缀（markdown 视图），PM textContent 无前缀——兼容两种写法
+        const stripped = find.replace(/^(#{1,4})\s+/, "");
+        const candidates = find !== stripped && text.includes(stripped) ? [stripped, find] : [find];
+        let hitIdx = -1, hitLen = 0, usedFind = null;
+        for (const cand of candidates) {
+          const hits = cand ? text.split(cand).length - 1 : 0;
+          if (hits === 1) { hitIdx = text.indexOf(cand); hitLen = cand.length; usedFind = cand; break; }
+        }
+        if (hitIdx === -1)
+          throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " +
+            (find ? text.split(find).length - 1 : 0) + " 处" +
+            (stripped !== find ? "（提示：标题在系统里不带 ## 前缀，请用标题纯文本作为 find_text）" : ""));
+        tr.replaceWith(target.pos + 1 + hitIdx, target.pos + 1 + hitIdx + hitLen, schema.text(String(op.text)));
         doc = tr.doc;
         continue;
       }

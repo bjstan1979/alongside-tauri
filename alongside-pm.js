@@ -13002,11 +13002,22 @@
         }
         if (kind === "replace_text") {
           const text = target.node.textContent;
-          const find = String(op.find_text || "");
-          const hits = find ? text.split(find).length - 1 : 0;
-          if (hits !== 1) throw new Error("\u7B2C " + (i2 + 1) + " \u6761\u5757\u5185\u539F\u6587\u5FC5\u987B\u552F\u4E00\u547D\u4E2D\uFF0C\u5B9E\u9645\u547D\u4E2D " + hits + " \u5904");
-          const from2 = target.pos + 1 + text.indexOf(find);
-          tr.replaceWith(from2, from2 + find.length, schema.text(String(op.text)));
+          let find = String(op.find_text || "");
+          const stripped = find.replace(/^(#{1,4})\s+/, "");
+          const candidates = find !== stripped && text.includes(stripped) ? [stripped, find] : [find];
+          let hitIdx = -1, hitLen = 0, usedFind = null;
+          for (const cand of candidates) {
+            const hits = cand ? text.split(cand).length - 1 : 0;
+            if (hits === 1) {
+              hitIdx = text.indexOf(cand);
+              hitLen = cand.length;
+              usedFind = cand;
+              break;
+            }
+          }
+          if (hitIdx === -1)
+            throw new Error("\u7B2C " + (i2 + 1) + " \u6761\u5757\u5185\u539F\u6587\u5FC5\u987B\u552F\u4E00\u547D\u4E2D\uFF0C\u5B9E\u9645\u547D\u4E2D " + (find ? text.split(find).length - 1 : 0) + " \u5904" + (stripped !== find ? "\uFF08\u63D0\u793A\uFF1A\u6807\u9898\u5728\u7CFB\u7EDF\u91CC\u4E0D\u5E26 ## \u524D\u7F00\uFF0C\u8BF7\u7528\u6807\u9898\u7EAF\u6587\u672C\u4F5C\u4E3A find_text\uFF09" : ""));
+          tr.replaceWith(target.pos + 1 + hitIdx, target.pos + 1 + hitIdx + hitLen, schema.text(String(op.text)));
           doc3 = tr.doc;
           continue;
         }
