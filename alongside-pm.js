@@ -12458,6 +12458,120 @@
   }
   var selectTextblockStart = selectTextblockSide(-1);
   var selectTextblockEnd = selectTextblockSide(1);
+  function setBlockType2(nodeType, attrs = null) {
+    return function(state, dispatch) {
+      let applicable = false;
+      for (let i2 = 0; i2 < state.selection.ranges.length && !applicable; i2++) {
+        let { $from: { pos: from2 }, $to: { pos: to } } = state.selection.ranges[i2];
+        state.doc.nodesBetween(from2, to, (node, pos) => {
+          if (applicable)
+            return false;
+          if (!node.isTextblock || node.hasMarkup(nodeType, attrs))
+            return;
+          if (node.type == nodeType) {
+            applicable = true;
+          } else {
+            let $pos = state.doc.resolve(pos), index = $pos.index();
+            applicable = $pos.parent.canReplaceWith(index, index + 1, nodeType);
+          }
+        });
+      }
+      if (!applicable)
+        return false;
+      if (dispatch) {
+        let tr = state.tr;
+        for (let i2 = 0; i2 < state.selection.ranges.length; i2++) {
+          let { $from: { pos: from2 }, $to: { pos: to } } = state.selection.ranges[i2];
+          tr.setBlockType(from2, to, nodeType, attrs);
+        }
+        dispatch(tr.scrollIntoView());
+      }
+      return true;
+    };
+  }
+  function markApplies(doc3, ranges, type, enterAtoms) {
+    for (let i2 = 0; i2 < ranges.length; i2++) {
+      let { $from, $to } = ranges[i2];
+      let can = $from.depth == 0 ? doc3.inlineContent && doc3.type.allowsMarkType(type) : false;
+      doc3.nodesBetween($from.pos, $to.pos, (node, pos) => {
+        if (can || !enterAtoms && node.isAtom && node.isInline && pos >= $from.pos && pos + node.nodeSize <= $to.pos)
+          return false;
+        can = node.inlineContent && node.type.allowsMarkType(type);
+      });
+      if (can)
+        return true;
+    }
+    return false;
+  }
+  function removeInlineAtoms(ranges) {
+    let result = [];
+    for (let i2 = 0; i2 < ranges.length; i2++) {
+      let { $from, $to } = ranges[i2];
+      $from.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+        if (node.isAtom && node.content.size && node.isInline && pos >= $from.pos && pos + node.nodeSize <= $to.pos) {
+          if (pos + 1 > $from.pos)
+            result.push(new SelectionRange($from, $from.doc.resolve(pos + 1)));
+          $from = $from.doc.resolve(pos + 1 + node.content.size);
+          return false;
+        }
+      });
+      if ($from.pos < $to.pos)
+        result.push(new SelectionRange($from, $to));
+    }
+    return result;
+  }
+  function toggleMark(markType, attrs = null, options) {
+    let removeWhenPresent = (options && options.removeWhenPresent) !== false;
+    let enterAtoms = (options && options.enterInlineAtoms) !== false;
+    let dropSpace = !(options && options.includeWhitespace);
+    return function(state, dispatch) {
+      let { empty: empty2, $cursor, ranges } = state.selection;
+      if (empty2 && !$cursor || !markApplies(state.doc, ranges, markType, enterAtoms))
+        return false;
+      if (dispatch) {
+        if ($cursor) {
+          if (markType.isInSet(state.storedMarks || $cursor.marks()))
+            dispatch(state.tr.removeStoredMark(markType));
+          else
+            dispatch(state.tr.addStoredMark(markType.create(attrs)));
+        } else {
+          let add, tr = state.tr;
+          if (!enterAtoms)
+            ranges = removeInlineAtoms(ranges);
+          if (removeWhenPresent) {
+            add = !ranges.some((r) => state.doc.rangeHasMark(r.$from.pos, r.$to.pos, markType));
+          } else {
+            add = !ranges.every((r) => {
+              let missing = false;
+              tr.doc.nodesBetween(r.$from.pos, r.$to.pos, (node, pos, parent) => {
+                if (missing)
+                  return false;
+                missing = !markType.isInSet(node.marks) && !!parent && parent.type.allowsMarkType(markType) && !(node.isText && /^\s*$/.test(node.textBetween(Math.max(0, r.$from.pos - pos), Math.min(node.nodeSize, r.$to.pos - pos))));
+              });
+              return !missing;
+            });
+          }
+          for (let i2 = 0; i2 < ranges.length; i2++) {
+            let { $from, $to } = ranges[i2];
+            if (!add) {
+              tr.removeMark($from.pos, $to.pos, markType);
+            } else {
+              let from2 = $from.pos, to = $to.pos, start = $from.nodeAfter, end = $to.nodeBefore;
+              let spaceStart = dropSpace && start && start.isText ? /^\s*/.exec(start.text)[0].length : 0;
+              let spaceEnd = dropSpace && end && end.isText ? /\s*$/.exec(end.text)[0].length : 0;
+              if (from2 + spaceStart < to) {
+                from2 += spaceStart;
+                to -= spaceEnd;
+              }
+              tr.addMark(from2, to, markType.create(attrs));
+            }
+          }
+          dispatch(tr.scrollIntoView());
+        }
+      }
+      return true;
+    };
+  }
   function chainCommands(...commands) {
     return function(state, dispatch, view) {
       for (let i2 = 0; i2 < commands.length; i2++)
@@ -13064,10 +13178,6 @@
         build(b, "\u951A\u70B92");
         return DecorationSet.create(state.doc, decos);
       },
-      handleDoubleClickOn(view, pos, node, nodePos, event, direct) {
-        if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
-        return anchorInteract(view, node, nodePos, pos);
-      },
       handleClickOn(view, pos, node, nodePos, event, direct) {
         if (!(event.ctrlKey || event.metaKey)) return false;
         if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
@@ -13075,7 +13185,97 @@
       }
     }
   });
+  function currentPMBlock(view) {
+    const { $from } = view.state.selection;
+    for (let d = $from.depth; d > 0; d--) {
+      const node = $from.node(d);
+      if (node.attrs?.blockId !== void 0) {
+        return { node, pos: $from.before(d), end: $from.after(d) };
+      }
+    }
+    return null;
+  }
+  function pmApplyHeading(view, cls) {
+    const level = cls === "h" || cls === "" ? 1 : parseInt(String(cls).replace("h", ""), 10);
+    const cmd = cls ? setBlockType2(schema.nodes.heading, { level }) : setBlockType2(schema.nodes.paragraph);
+    let ok = false;
+    cmd(view.state, (tr) => {
+      view.dispatch(tr);
+      ok = true;
+    });
+    return ok ? null : "\u628A\u5149\u6807\u653E\u5230\u8981\u53D8\u6210\u6807\u9898\u7684\u90A3\u4E00\u884C";
+  }
+  function pmToggleMark(view, kind) {
+    const markType = {
+      bold: schema.marks.strong,
+      italic: schema.marks.em,
+      underline: schema.marks.u,
+      highlight: schema.marks.highlight,
+      code: schema.marks.code
+    }[kind];
+    if (!markType) return false;
+    toggleMark(markType)(view.state, view.dispatch);
+    return true;
+  }
+  function pmToggleBulletList(view) {
+    const { from: from2, to, empty: empty2 } = view.state.selection;
+    const tr = view.state.tr;
+    if (empty2) return false;
+    const text = view.state.doc.textBetween(from2, to, "\n");
+    const lines = text.split("\n").map((l) => l.replace(/^[-*+]\s+/, ""));
+    tr.replaceWith(from2, to, lines.map((l) => Node.fromJSON(schema, { type: "paragraph", content: [{ type: "text", text: "- " + l }] })));
+    view.dispatch(tr);
+    return true;
+  }
+  function pmSelectionText(view) {
+    const { from: from2, to } = view.state.selection;
+    return view.state.doc.textBetween(from2, to, "\n");
+  }
+  function pmHasSelection(view) {
+    const { from: from2, to, empty: empty2 } = view.state.selection;
+    return !empty2 && from2 !== to;
+  }
+  function pmCurrentParaText(view) {
+    const { $from } = view.state.selection;
+    const para = $from.parent;
+    return para.textContent || "";
+  }
+  function pmFlashByQuote(view, quote) {
+    let found2 = null;
+    view.state.doc.forEach((node, offset) => {
+      if (!found2 && node.textContent.includes(quote)) {
+        found2 = { node, pos: offset };
+      }
+    });
+    if (!found2) return false;
+    const dom = view.nodeDOM(found2.pos);
+    if (dom && dom.scrollIntoView) {
+      dom.scrollIntoView({ block: "center", behavior: "smooth" });
+      dom.classList?.add("flash");
+      setTimeout(() => dom.classList?.remove("flash"), 1900);
+    }
+    return true;
+  }
 
   // src/entry-pm.js
-  window.__alongsidePM = { createPMEditor, htmlToDoc, docToHTML, schema, undo, redo, applyWorkspaceOps, buildBlockSnapshot, ensurePMBlockIds, anchorKey };
+  window.__alongsidePM = {
+    createPMEditor,
+    htmlToDoc,
+    docToHTML,
+    schema,
+    undo,
+    redo,
+    applyWorkspaceOps,
+    buildBlockSnapshot,
+    ensurePMBlockIds,
+    anchorKey,
+    pmApplyHeading,
+    pmToggleMark,
+    pmToggleBulletList,
+    pmSelectionText,
+    pmHasSelection,
+    pmCurrentParaText,
+    pmFlashByQuote,
+    currentPMBlock
+  };
 })();

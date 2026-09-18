@@ -535,7 +535,7 @@ body{
 .h-drop{ position:relative; }
 .h-drop > button{ display:flex; align-items:center; gap:2px; }
 .h-menu{
-  display:none; position:absolute; top:calc(100% + 4px); left:0; z-index:30;
+  display:none; position:absolute; top:calc(100% + 4px); left:0; z-index:55;
   min-width: 148px; background: var(--paper); border:1px solid var(--line);
   border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px;
 }
@@ -1019,6 +1019,11 @@ function currentPara(){
   return (n && n !== editor) ? n : null;
 }
 function findParaByQuote(q){
+  if(window.pmView && q){
+    // PM 模式：返回包装对象，flashBlock 兼容 PM 定位
+    const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
+    return hit ? { textContent: q, scrollIntoView: ()=>{}, classList: { add(){}, remove(){} } } : null;
+  }
   for(const b of noteParas()){
     if(b.textContent.includes(q)) return b;
   }
@@ -1937,7 +1942,10 @@ async function send(){
   if(!text || state.generating) return;
   bInput.value = ""; bInput.style.height = "auto";
   fitPlaceholderHeight();
-  const q = state.selection;
+  let q = state.selection;
+  if(!q && window.pmView && window.__alongsidePM.pmHasSelection(window.pmView)){
+    q = window.__alongsidePM.pmSelectionText(window.pmView);
+  }
   state.selection = null;
   $("#bRef").classList.remove("show");
   state.activeTurn = newId("turn");
@@ -2050,6 +2058,24 @@ function buildContext(){
 
 function maybeComment(){
   if(state.mode === "quiet" || state.generating) return;
+  if(window.pmView){
+    // PM 模式：从 PM doc 取光标段落文本
+    const paraText = window.__alongsidePM.pmCurrentParaText(window.pmView);
+    const noteParasPM = () => [...window.pmView.state.doc.content.content].map(n => n.textContent);
+    const c = { para: paraText, paras: noteParasPM(), note: noteParasPM().join("\n"),
+      repeatedWord: null, seenBook: false };
+    // 复用重复词检测
+    const words = paraText.match(/[\u4e00-\u9fa5]{2,}/g) || [];
+    for(const w of words){ if(paraText.split(w).length - 1 >= 3){ c.repeatedWord = w; break; } }
+    if(!c.para || c.para.length < 12) return;
+    const pool = [];
+    RULES.forEach(r=>{ if(!r.when(c)) for(let i=0;i<r.weight;i++) pool.push(r); });
+    if(!pool.length) return;
+    const rule = pool[Math.floor(Math.random()*pool.length)];
+    const payload = rule.make(c);
+    if(say(payload)) state.lastAI = Date.now();
+    return;
+  }
   if(Date.now() - state.lastAI < COOLDOWN[state.mode]) return;
   const c = buildContext();
   if(!c.para || c.para.length < 12) return;
@@ -2069,6 +2095,30 @@ let selRange = null;
 document.addEventListener("selectionchange", ()=>{
   document._selT = setTimeout(()=>{
     const sel = getSelection();
+    // PM 模式：选区来自 ProseMirror
+    if(window.pmView && window.pmView.hasFocus()){
+      const PM = window.__alongsidePM;
+      const text = PM.pmSelectionText(window.pmView).trim();
+      const { from, to, empty } = window.pmView.state.selection;
+      if(!empty && from !== to){
+        state.savedSel = { pmFrom: from, pmTo: to, text };
+      }
+      bInput.placeholder = text.length >= 2
+        ? "就着选中的 " + text.length + " 字说：比如「做成表格」「列成大纲」"
+        : "说一句，或让我在光标处插入：表格、大纲、待办";
+      fitPlaceholderHeight();
+      if(empty || text.length < 2 || text.length > 2000){
+        selBtn.style.display = "none";
+        return;
+      }
+      if(document.getElementById("hDrop")?.classList.contains("open")){ selBtn.style.display = "none"; return; }
+      selRange = text;
+      const coords = window.pmView.coordsAtPos(from);
+      selBtn.style.display = "flex";
+      selBtn.style.left = Math.min(coords.left - 40, innerWidth - 130) + "px";
+      selBtn.style.top = (coords.top - 42 < 8 ? coords.bottom + 10 : coords.top - 42) + "px";
+      return;
+    }
     if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
     const range = sel.getRangeAt(0);
     if(!inWorkspace(range.commonAncestorContainer)){
@@ -3312,10 +3362,12 @@ window.addEventListener("resize", fitPlaceholderHeight);
 
 /* ---------- 格式工具栏 ---------- */
 function execFmt(cmd){
+  if(window.pmView){
+    if(cmd === "insertUnorderedList"){ window.__alongsidePM.pmToggleBulletList(window.pmView); saveAll(); return; }
+    if(cmd === "insertOrderedList"){ showToast("有序列表请直接用 1. 开头书写"); return; }
+    if(window.__alongsidePM.pmToggleMark(window.pmView, cmd)){ saveAll(); return; }
+  }
   editor.focus();
-  // 保存当前选区（点按钮会让选区丢失，恢复后执行）
-  // contenteditable 上 document.execCommand 会在按钮 mousedown 抢焦点前执行，
-  // 用 mousedown + preventDefault 保选区（见按钮绑定）
   document.execCommand(cmd, false, null);
   saveAll();
 }
@@ -3349,6 +3401,12 @@ editor.addEventListener("focus", cacheCaretBlock);
 editor.addEventListener("input", cacheCaretBlock);
 /* 标题分级下拉：把当前段落在 h/h2/h3/h4/正文 之间切换 */
 function applyHeading(cls){
+  if(window.pmView){
+    const err = window.__alongsidePM.pmApplyHeading(window.pmView, cls);
+    if(err) showToast(err);
+    else { saveAll(); updateWatch(); }
+    return;
+  }
   const p = currentHeadingBlock();
   if(!p){ showToast("把光标放到要变成标题的那一行"); return; }
   if(cls){ p.className = cls; } else { p.className = ""; p.classList.remove("h","h2","h3","h4"); }
@@ -3373,6 +3431,11 @@ document.addEventListener("click", e => {
   if(hDrop.classList.contains("open") && !hDrop.contains(e.target)) hDrop.classList.remove("open");
 });
 function highlightSelection(){
+  if(window.pmView){
+    window.__alongsidePM.pmToggleMark(window.pmView, "highlight");
+    saveAll();
+    return;
+  }
   editor.focus();
   const sel = getSelection();
   if(sel.rangeCount === 0 || sel.isCollapsed) return;
@@ -3411,11 +3474,25 @@ document.querySelectorAll("#fmtBar button").forEach(btn => {
 editor.addEventListener("selectionchange", () => setTimeout(updateFmtBtnState, 10));
 document.addEventListener("selectionchange", () => setTimeout(updateFmtBtnState, 10));
 function updateFmtBtnState(){
-  const sel = getSelection();
-  const inEditor = sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer);
   document.querySelectorAll("#fmtBar button").forEach(btn => {
     const cmd = btn.dataset.cmd;
     let active = false;
+    // PM 模式：检查选区内是否有对应 mark
+    if(window.pmView){
+      if(!window.pmView.hasFocus()) { btn.classList.remove("active"); return; }
+      const { from, to, empty } = window.pmView.state.selection;
+      if(empty){ btn.classList.remove("active"); return; }
+      const markName = { bold: "strong", italic: "em", underline: "u", highlight: "highlight" }[cmd];
+      if(markName){
+        window.pmView.state.doc.nodesBetween(from, to, node => {
+          if(node.marks && node.marks.some(m => m.type.name === markName)) active = true;
+        });
+      }
+      btn.classList.toggle("active", active);
+      return;
+    }
+    const sel = getSelection();
+    const inEditor = sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer);
     if(inEditor && !sel.isCollapsed){
       try{
         if(cmd === "highlight") active = !!sel.anchorNode && !!sel.getRangeAt(0).cloneContents().querySelector("mark");

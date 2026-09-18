@@ -11,9 +11,9 @@ const { firefox } = require("playwright");
   const result = await page.evaluate(() => {
     const PM = window.__alongsidePM;
     if (window.pmView) { window.pmView.destroy(); delete window.pmView; }   // 清掉 boot 自动实例，避免双实例污染
-    document.getElementById("pmPlace").innerHTML = "";
+    document.getElementById("pmHost").innerHTML = "";
     const view = PM.createPMEditor(
-      document.getElementById("pmPlace"),
+      document.getElementById("pmHost"),
       '<p data-block-id="x1">第一段内容</p><p data-block-id="x2">第二段内容</p><p data-block-id="x3">第三段内容</p>',
       {}
     );

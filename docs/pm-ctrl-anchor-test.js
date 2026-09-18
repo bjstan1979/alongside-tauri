@@ -10,14 +10,14 @@ const { firefox } = require("playwright");
   const result = await page.evaluate(() => {
     const PM = window.__alongsidePM;
     if (window.pmView) { window.pmView.destroy(); delete window.pmView; }
-    document.getElementById("pmPlace").innerHTML = "";
-    window.pmView = PM.createPMEditor(document.getElementById("pmPlace"),
+    document.getElementById("pmHost").innerHTML = "";
+    window.pmView = PM.createPMEditor(document.getElementById("pmHost"),
       '<p data-block-id=x1>第一段内容</p><p data-block-id=x2>第二段内容</p>', {});
     const K = PM.anchorKey;
     return {};
   });
   // 用真实鼠标 Ctrl+点击（playwright 走 Firefox 输入管线，会触发 handleClickOn）
-  const p1 = await page.locator("#pmPlace .pm-editor > p").first().boundingBox();
+  const p1 = await page.locator("#pmHost .pm-editor > p").first().boundingBox();
   await page.keyboard.down("Control");
   await page.mouse.click(p1.x + 80, p1.y + p1.height / 2);
   await page.keyboard.up("Control");
@@ -27,7 +27,7 @@ const { firefox } = require("playwright");
     return { a: st.a != null, b: st.b != null, badge数: document.querySelectorAll("#pmPlace .anchor-badge").length };
   });
   // Ctrl+点击第二段 → 锚点2
-  const p2 = await page.locator("#pmPlace .pm-editor > p").nth(1).boundingBox();
+  const p2 = await page.locator("#pmHost .pm-editor > p").nth(1).boundingBox();
   await page.keyboard.down("Control");
   await page.mouse.click(p2.x + 80, p2.y + p2.height / 2);
   await page.keyboard.up("Control");

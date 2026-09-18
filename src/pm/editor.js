@@ -481,10 +481,7 @@ export const anchorPlugin = new Plugin({
       build(b, "锚点2");
       return DecorationSet.create(state.doc, decos);
     },
-    handleDoubleClickOn(view, pos, node, nodePos, event, direct) {
-      if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
-      return anchorInteract(view, node, nodePos, pos);
-    },
+
     handleClickOn(view, pos, node, nodePos, event, direct) {
       // Ctrl/Cmd+点击：保留旧习惯；双击是等价补充
       if (!(event.ctrlKey || event.metaKey)) return false;
@@ -493,3 +490,84 @@ export const anchorPlugin = new Plugin({
     },
   },
 });
+
+/* ---------- 编辑命令集（任务4补全）：工具栏/快捷键/交互全部走 PM 事务 ---------- */
+/* 当前光标/选区所在顶层块 */
+export function currentPMBlock(view) {
+  const { $from } = view.state.selection;
+  for (let d = $from.depth; d > 0; d--) {
+    const node = $from.node(d);
+    if (node.attrs?.blockId !== undefined) {
+      return { node, pos: $from.before(d), end: $from.after(d) };
+    }
+  }
+  return null;
+}
+
+/* 标题分级：cls = "h"/"h2"/"h3"/"h4"/""（正文）。返回错误文本或 null */
+export function pmApplyHeading(view, cls) {
+  const level = cls === "h" || cls === "" ? 1 : parseInt(String(cls).replace("h", ""), 10);
+  const cmd = cls ? setBlockType(schema.nodes.heading, { level }) : setBlockType(schema.nodes.paragraph);
+  let ok = false;
+  cmd(view.state, tr => { view.dispatch(tr); ok = true; });
+  return ok ? null : "把光标放到要变成标题的那一行";
+}
+
+/* 行内格式切换 */
+export function pmToggleMark(view, kind) {
+  const markType = { bold: schema.marks.strong, italic: schema.marks.em, underline: schema.marks.u,
+    highlight: schema.marks.highlight, code: schema.marks.code }[kind];
+  if (!markType) return false;
+  toggleMark(markType)(view.state, view.dispatch);
+  return true;
+}
+
+/* 列表 v1：无序列表转换为"- "前缀段落（保持迁移期纯文本模型一致性） */
+export function pmToggleBulletList(view) {
+  const { from, to, empty } = view.state.selection;
+  const tr = view.state.tr;
+  if (empty) return false;
+  const text = view.state.doc.textBetween(from, to, "\n");
+  const lines = text.split("\n").map(l => l.replace(/^[-*+]\s+/, ""));
+  tr.replaceWith(from, to, lines.map(l =>
+    Node.fromJSON(schema, { type: "paragraph", content: [{ type: "text", text: "- " + l }] })));
+  view.dispatch(tr);
+  return true;
+}
+
+/* 选区纯文本（划选即谈用） */
+export function pmSelectionText(view) {
+  const { from, to } = view.state.selection;
+  return view.state.doc.textBetween(from, to, "\n");
+}
+
+/* 选区是否在编辑器内且非空 */
+export function pmHasSelection(view) {
+  const { from, to, empty } = view.state.selection;
+  return !empty && from !== to;
+}
+
+/* 光标前最近段落文本（停顿评论用） */
+export function pmCurrentParaText(view) {
+  const { $from } = view.state.selection;
+  const para = $from.parent;
+  return para.textContent || "";
+}
+
+/* 按 quote 定位块并滚动+闪烁（划选定位用） */
+export function pmFlashByQuote(view, quote) {
+  let found = null;
+  view.state.doc.forEach((node, offset) => {
+    if (!found && node.textContent.includes(quote)) {
+      found = { node, pos: offset };
+    }
+  });
+  if (!found) return false;
+  const dom = view.nodeDOM(found.pos);
+  if (dom && dom.scrollIntoView) {
+    dom.scrollIntoView({ block: "center", behavior: "smooth" });
+    dom.classList?.add("flash");
+    setTimeout(() => dom.classList?.remove("flash"), 1900);
+  }
+  return true;
+}
