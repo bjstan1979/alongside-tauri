@@ -1979,8 +1979,12 @@ let lastSnapshot = null;
 function undoWorkspaceChange(){
   if(!lastSnapshot){ showToast("没有可撤销的修改"); return; }
   setEditorHTML(lastSnapshot);
+  // 丢弃 PM history：否则栈里残留与回滚后文档无关的旧条目，
+  // 后续 Ctrl+Z 会空吞一步甚至穿越到启动种子状态
+  if(window.__alongsidePM?.resetHistory) window.__alongsidePM.resetHistory(window.pmView);
   lastSnapshot = null;
   saveAll(); updateWatch();
+  toolSaveNote(null, true);   // 立即落库：5s 防抖窗口内刷新会把回滚丢掉（库还是 AI 版）
   showToast("已撤销，工作区回到修改前");
 }
 

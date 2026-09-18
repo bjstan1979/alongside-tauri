@@ -13033,13 +13033,13 @@
   function artToHTML(node) {
     const { kind, label, payload, blockId } = node.attrs;
     let inner = "";
-    if (kind === "img" && payload.src) inner = `<img src="${payload.src}" alt="${payload.alt || ""}" style="max-width:100%;border-radius:8px;display:block">`;
+    if (kind === "img" && payload.src) inner = `<img src="${escapeHTML(payload.src)}" alt="${escapeHTML(payload.alt || "")}" style="max-width:100%;border-radius:8px;display:block">`;
     else if (kind === "tbl" && payload.html) inner = payload.html;
     else if (payload.text) inner = `<div style="white-space:pre-wrap">${escapeHTML(payload.text)}</div>`;
     return `<div class="art ${kind}" contenteditable="false"${blockId ? ` data-block-id="${blockId}"` : ""}><div class="art-tag">${label || "\u7EC4\u4EF6"} \xB7 \u5E76\u80A9\u751F\u6210</div>${inner}</div>`;
   }
   function escapeHTML(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   var _blockSeq = 0;
   function newBlockId() {
@@ -13161,7 +13161,11 @@
         const op = ops[i2] || {};
         const kind = String(op.op || "");
         const target = op.target_id ? blockIndexAt(doc3, String(op.target_id)) : null;
-        const nodesOf = (md) => mdToPMNode(md);
+        const nodesOf = (md) => {
+          if (kind !== "replace_all" && !String(md || "").trim())
+            throw new Error("\u7B2C " + (i2 + 1) + " \u6761\u64CD\u4F5C\uFF08" + kind + "\uFF09\u7684 markdown \u4E3A\u7A7A\u2014\u2014\u8BF7\u63D0\u4F9B\u8981\u63D2\u5165/\u66FF\u6362\u7684\u5B9E\u9645\u5185\u5BB9");
+          return mdToPMNode(md);
+        };
         if (kind === "replace_range") {
           if (!op.end_id) throw new Error("\u7B2C " + (i2 + 1) + " \u6761 replace_range \u7F3A\u5C11 end_id");
           const end = blockIndexAt(doc3, String(op.end_id));
@@ -13286,26 +13290,26 @@
     });
     return blocks.join("\n\n");
   }
+  function buildPlugins() {
+    return [
+      anchorPlugin,
+      history(),
+      keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
+      keymap(baseKeymap),
+      inputRules({
+        rules: [
+          // "# 文字" → H1（Notion 式快捷，替代旧 mdHeadingShortcut）
+          textblockTypeInputRule(/^#\s$/, schema.nodes.heading, { level: 1 }),
+          textblockTypeInputRule(/^##\s$/, schema.nodes.heading, { level: 2 }),
+          textblockTypeInputRule(/^###\s$/, schema.nodes.heading, { level: 3 }),
+          textblockTypeInputRule(/^####\s$/, schema.nodes.heading, { level: 4 })
+        ]
+      })
+    ];
+  }
   function createPMEditor(place, initialHTML, { onTransaction } = {}) {
     const doc3 = htmlToDoc(initialHTML);
-    const state = EditorState.create({
-      doc: doc3,
-      plugins: [
-        anchorPlugin,
-        history(),
-        keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
-        keymap(baseKeymap),
-        inputRules({
-          rules: [
-            // "# 文字" → H1（Notion 式快捷，替代旧 mdHeadingShortcut）
-            textblockTypeInputRule(/^#\s$/, schema.nodes.heading, { level: 1 }),
-            textblockTypeInputRule(/^##\s$/, schema.nodes.heading, { level: 2 }),
-            textblockTypeInputRule(/^###\s$/, schema.nodes.heading, { level: 3 }),
-            textblockTypeInputRule(/^####\s$/, schema.nodes.heading, { level: 4 })
-          ]
-        })
-      ]
-    });
+    const state = EditorState.create({ doc: doc3, plugins: buildPlugins() });
     const view = new EditorView(place, {
       state,
       attributes: { class: "editor pm-editor" },
@@ -13316,6 +13320,9 @@
       }
     });
     return view;
+  }
+  function resetHistory(view) {
+    view.updateState(EditorState.create({ doc: view.state.doc, plugins: buildPlugins() }));
   }
   var anchorKey = new PluginKey("anchors");
   function withinPara(doc3, pos, paraPos, paraSize) {
@@ -13359,9 +13366,19 @@
         const meta = tr.getMeta(anchorKey);
         if (meta) return { a: "a" in meta ? meta.a ?? null : value.a, b: "b" in meta ? meta.b ?? null : value.b };
         const map2 = tr.mapping;
+        const remap = (pos) => {
+          if (pos == null) return null;
+          try {
+            const $m = tr.doc.resolve(map2.map(pos, -1));
+            if ($m.depth === 0) return null;
+          } catch (e) {
+            return null;
+          }
+          return map2.map(pos, -1);
+        };
         return {
-          a: value.a != null ? map2.map(value.a, -1) : null,
-          b: value.b != null ? map2.map(value.b, -1) : null
+          a: remap(value.a),
+          b: remap(value.b)
         };
       }
     },
@@ -13540,6 +13557,7 @@
     pmInsertImageArt,
     setMdToPMConverter,
     TextSelection,
-    docToMarkdown
+    docToMarkdown,
+    resetHistory
   };
 })();

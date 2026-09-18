@@ -331,14 +331,16 @@ export function docToHTML(doc) {
 function artToHTML(node) {
   const { kind, label, payload, blockId } = node.attrs;
   let inner = "";
-  if (kind === "img" && payload.src) inner = `<img src="${payload.src}" alt="${payload.alt || ""}" style="max-width:100%;border-radius:8px;display:block">`;
+  // src/alt 均转义：alt 含 \"><img onerror=…> 时可逃逸属性结构
+  if (kind === "img" && payload.src) inner = `<img src="${escapeHTML(payload.src)}" alt="${escapeHTML(payload.alt || "")}" style="max-width:100%;border-radius:8px;display:block">`;
   else if (kind === "tbl" && payload.html) inner = payload.html;
   else if (payload.text) inner = `<div style="white-space:pre-wrap">${escapeHTML(payload.text)}</div>`;
   return `<div class="art ${kind}" contenteditable="false"${blockId ? ` data-block-id="${blockId}"` : ""}><div class="art-tag">${label || "组件"} · 并肩生成</div>${inner}</div>`;
 }
 
 function escapeHTML(s) {
-  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  // 双引号也要转义：href/alt/src 等属性插值点靠它防属性逃逸（"><img onerror=…>）
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
 
 /* ---------- edit_workspace → PM 事务映射（任务2核心） ----------
@@ -473,7 +475,13 @@ export function applyWorkspaceOps(view, ops) {
       const op = ops[i] || {};
       const kind = String(op.op || "");
       const target = op.target_id ? blockIndexAt(doc, String(op.target_id)) : null;
-      const nodesOf = md => mdToPMNode(md);
+      // 空/纯空白 markdown 静默成功会让模型误以为写入了内容（replace 还会把目标块删空）。
+      // replace_all 例外：清空笔记是合法操作（系统提示有明确指引）。
+      const nodesOf = md => {
+        if (kind !== "replace_all" && !String(md || "").trim())
+          throw new Error("第 " + (i+1) + " 条操作（" + kind + "）的 markdown 为空——请提供要插入/替换的实际内容");
+        return mdToPMNode(md);
+      };
 
       if (kind === "replace_range") {
         if (!op.end_id) throw new Error("第 " + (i+1) + " 条 replace_range 缺少 end_id");
@@ -605,26 +613,27 @@ export function buildBlockSnapshot(doc) {
 }
 
 /* ---------- 编辑器初始化 ---------- */
+function buildPlugins() {
+  return [
+    anchorPlugin,
+    history(),
+    keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
+    keymap(baseKeymap),
+    inputRules({
+      rules: [
+        // "# 文字" → H1（Notion 式快捷，替代旧 mdHeadingShortcut）
+        textblockTypeInputRule(/^#\s$/, schema.nodes.heading, { level: 1 }),
+        textblockTypeInputRule(/^##\s$/, schema.nodes.heading, { level: 2 }),
+        textblockTypeInputRule(/^###\s$/, schema.nodes.heading, { level: 3 }),
+        textblockTypeInputRule(/^####\s$/, schema.nodes.heading, { level: 4 }),
+      ],
+    }),
+  ];
+}
+
 export function createPMEditor(place, initialHTML, { onTransaction } = {}) {
   const doc = htmlToDoc(initialHTML);
-  const state = EditorState.create({
-    doc,
-    plugins: [
-      anchorPlugin,
-      history(),
-      keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
-      keymap(baseKeymap),
-      inputRules({
-        rules: [
-          // "# 文字" → H1（Notion 式快捷，替代旧 mdHeadingShortcut）
-          textblockTypeInputRule(/^#\s$/, schema.nodes.heading, { level: 1 }),
-          textblockTypeInputRule(/^##\s$/, schema.nodes.heading, { level: 2 }),
-          textblockTypeInputRule(/^###\s$/, schema.nodes.heading, { level: 3 }),
-          textblockTypeInputRule(/^####\s$/, schema.nodes.heading, { level: 4 }),
-        ],
-      }),
-    ],
-  });
+  const state = EditorState.create({ doc, plugins: buildPlugins() });
   const view = new EditorView(place, {
     state,
     attributes: { class: "editor pm-editor" },
@@ -635,6 +644,13 @@ export function createPMEditor(place, initialHTML, { onTransaction } = {}) {
     },
   });
   return view;
+}
+
+/* 丢弃撤销历史：全量回滚（如「撤销修改」按钮）后调用，
+   否则 history 栈里残留与当前文档无关的旧条目，
+   后续 Ctrl+Z 会空吞一步甚至穿越到启动种子状态。 */
+export function resetHistory(view) {
+  view.updateState(EditorState.create({ doc: view.state.doc, plugins: buildPlugins() }));
 }
 
 
@@ -676,11 +692,22 @@ export const anchorPlugin = new Plugin({
       // meta 优先（下锚/取消操作）
       const meta = tr.getMeta(anchorKey);
       if (meta) return { a: "a" in meta ? (meta.a ?? null) : value.a, b: "b" in meta ? (meta.b ?? null) : value.b };
-      // 文档变化时锚点跟随映射（contenteditable 版做不到：位置随编辑自动修正）
+      // 文档变化时锚点跟随映射（contenteditable 版做不到：位置随编辑自动修正）。
+      // 宿主块被整块删除时（映射后落在删除点附近且原位置内容消失），清锚点而非保守
+      // 落到下一块开头——否则快照会把锚点错标到无关块，模型把内容插错位置。
       const map = tr.mapping;
+      const remap = (pos) => {
+        if (pos == null) return null;
+        // 用映射后位置语义判定：落在块缝（depth 0，不在任何文本块内）= 宿主块已消失，清锚点。
+        try {
+          const $m = tr.doc.resolve(map.map(pos, -1));
+          if ($m.depth === 0) return null;   // doc 层缝 = 宿主块已消失
+        } catch (e) { return null; }
+        return map.map(pos, -1);
+      };
       return {
-        a: value.a != null ? map.map(value.a, -1) : null,
-        b: value.b != null ? map.map(value.b, -1) : null,
+        a: remap(value.a),
+        b: remap(value.b),
       };
     },
   },
