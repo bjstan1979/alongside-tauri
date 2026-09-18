@@ -887,7 +887,7 @@ function setEditorHTML(html){
   if(window.pmView && window.__alongsidePM){
     try{
       const doc = window.__alongsidePM.htmlToDoc(html);
-      window.pmView.dispatch(window.pmView.state.tr.replaceWith(0, window.pmView.state.doc.content.size, doc.content));
+      window.pmView.dispatch(window.pmView.state.tr.replaceWith(0, window.pmView.state.doc.content.size, doc.content).setMeta("alongside-remote", true));
       window.__alongsidePM.ensurePMBlockIds(window.pmView);
     }catch(e){ console.error("[PM] 全量替换失败:", e.message); }
   }

@@ -472,7 +472,7 @@ export function applyWorkspaceOps(view, ops) {
   } catch (err) {
     return err.message;   // 事务未派发，工作区原样
   }
-  view.dispatch(tr);   // 整批原子生效
+  view.dispatch(tr.setMeta("alongside-remote", true));   // 整批原子生效；标记为工具写入（不触发停顿观察）
   return null;
 }
 
