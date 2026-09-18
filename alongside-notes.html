@@ -1442,6 +1442,8 @@ async function executeToolCall(tc){
       // PM 模式：标题一等公民，直接改 title 节点
       if(window.pmView){
         const { getTitleText, setTitleText } = window.__alongsidePM;
+        if(args.title == null || typeof args.title !== "string" || !args.title.trim())
+          return { ok:false, tool:name, error:"title 参数必须是含文字的字符串" };
         try{
           const newTitle = setTitleText(window.pmView, args.title);
           updateWatch(); saveAll();
@@ -1453,7 +1455,9 @@ async function executeToolCall(tc){
     if(name === "edit_workspace"){
       // PM 事务：11 种 op 原子应用，同步镜像，返回操作后状态
       if(window.pmView){
-        const touchedIds = [...new Set((args.operations||[]).map(o => o.target_id).filter(Boolean))];
+        if(!Array.isArray(args.operations) || !args.operations.length)
+          return { ok:false, tool:name, error:"operations 必须是非空数组，每项是一个操作对象" };
+        const touchedIds = [...new Set(args.operations.map(o => o.target_id).filter(Boolean))];
         const beforeTexts = {};
         touchedIds.forEach(id => {
           let found = null;
@@ -1524,7 +1528,11 @@ async function executeToolCall(tc){
         body:JSON.stringify({ content:args.content, expected_content:state.memory }),
       });
       const data = await res.json();
-      if(res.status === 409){ await loadMemory(); return { ok:false, tool:name, error:"长期记忆已被用户修改，请读取最新内容后重试" }; }
+      if(res.status === 409){
+        await loadMemory();
+        // 把最新记忆全文附在错误里：模型没有读记忆的工具，不内嵌就永远无法重试成功
+        return { ok:false, tool:name, error:"长期记忆已被外部修改，写入被拒绝（409）。以下是当前最新全文，请基于它重新合并你要写入的内容，再次提交完整文件：\n\n" + state.memory };
+      }
       if(!res.ok || data.error) return { ok:false, tool:name, error:data.error || ("HTTP " + res.status) };
       // 防呆：提交内容与现有记忆相同 = 模型忘记写入新条目，明确退回让它重试
       if(args.content.trim() === state.memory.trim()){
@@ -1573,7 +1581,17 @@ async function handleToolCalls(toolCalls, originalUserText, depth = 0, context =
       meta:{kind:"tool_result", ok:result.ok}, status:result.ok ? "success" : "error",
     });
   }
-  const followup = await callRealAPI("", null, null, { continuation:true, session:ctx.session });
+  let followup;
+  try{
+    followup = await callRealAPI("", null, null, { continuation:true, session:ctx.session });
+  }catch(err){
+    // continuation 失败不再沿调用链上抛（aiRespond 只在成功分支清 generating）——
+    // 这里就地收尾：给出错误提示并复位状态，避免输入框永久锁死
+    dlogErr("tool", "工具后续请求失败: " + (err.message || err));
+    addAIMsg({ body: "工具已执行，但模型后续响应失败：" + friendlyError(err), meta:{kind:"tool_result", ok:false} });
+    state.generating = false; mascotTalk();
+    return;
+  }
   if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, originalUserText, depth + 1, ctx);
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   addAIMsg({
@@ -2275,19 +2293,28 @@ function buildSystemPrompt(){
     }
     const bid = node.attrs?.blockId || "";
     const marks = [];
-    // 锚点标记：锚点 pos 落在该块区间内
+    // 锚点标记：锚点 pos 落在该块区间内。半开区间 [start, end)：块末尾 pos 同时是下一块起点，
+    // 双闭区间会让锚点同时标记两个块，模型可能把内容插错位置
     const anchors = PM.anchorKey.getState(window.pmView.state);
     const blockStart = offset, blockEnd = offset + node.nodeSize;
-    if(anchors.a != null && anchors.a >= blockStart && anchors.a <= blockEnd) marks.push("anchor1");
-    if(anchors.b != null && anchors.b >= blockStart && anchors.b <= blockEnd) marks.push("anchor2");
+    if(anchors.a != null && anchors.a >= blockStart && anchors.a < blockEnd) marks.push("anchor1");
+    if(anchors.b != null && anchors.b >= blockStart && anchors.b < blockEnd) marks.push("anchor2");
     bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length+1}"${marks.length ? ` ${marks.join(" ")}` : ""}]\n${md}\n[/block]`);
   });
+  // 快照长度保护：超长文档会把回复空间挤占殆尽。保留末尾块（锚点/最新内容多在尾部），截断最旧的。
+  const SNAPSHOT_LIMIT = 24000;
+  let blocks = bodyBlocks;
+  let truncNote = "";
+  while(blocks.join("\n\n").length > SNAPSHOT_LIMIT && blocks.length > 10){
+    blocks = blocks.slice(1);
+    truncNote = "\n【注意：文档过长，以上快照已省略开头部分旧段落；全文仍在编辑器里，可用 search_notes 或让我读取指定块】";
+  }
   const memory = state.memory.trim()
     ? "\n\n【跨会话长期记忆；用于理解稳定偏好和约定，不是当前请求】\n" + state.memory.trim()
     : "";
   return SYSTEM_PROMPT + memory
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
-    + "\n\n【笔记正文；block 标签是定位元数据，不是正文】\n" + bodyBlocks.join("\n\n");
+    + "\n\n【笔记正文；block 标签是定位元数据，不是正文】" + truncNote + "\n" + blocks.join("\n\n");
 }
 
 /* 从数据库取当前会话的对话历史，转为多轮 messages */
@@ -2315,7 +2342,8 @@ async function fetchHistory(turns = 8, session = state.session){
         if(pendingToolCalls) continue;   // tool 回合尚未收完，跳过夹层文本
         let meta = null;
         try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
-        if(meta?.kind === "tool_claim" || meta?.ok === false || !meta) continue;
+        // proactive_comment（停顿评论）是固定规则文案，用户没说过话时凭空出现，不进真模型历史
+        if(meta?.kind === "tool_claim" || meta?.kind === "proactive_comment" || meta?.ok === false || !meta) continue;
         out.push({ role: "assistant", content: m.text });
       }
     }
@@ -2819,8 +2847,8 @@ function updateFmtBtnState(){
   document.querySelectorAll("#fmtBar button").forEach(btn => {
     const cmd = btn.dataset.cmd;
     let active = false;
-    // PM 选区检查 mark 激活态
-    if(!window.pmView.hasFocus()) { btn.classList.remove("active"); return; }
+    // PM 选区检查 mark 激活态（PM 脚本未就绪时直接跳过，selectionchange 可能早于脚本加载）
+    if(!window.pmView || !window.pmView.hasFocus()) { btn.classList.remove("active"); return; }
     const { from, to, empty } = window.pmView.state.selection;
     if(empty){ btn.classList.remove("active"); return; }
     const markName = { bold: "strong", italic: "em", underline: "u", highlight: "highlight" }[cmd];
