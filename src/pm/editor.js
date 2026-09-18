@@ -153,15 +153,55 @@ export function htmlToDoc(html) {
   tpl.innerHTML = html;
   let json = domToNodeJSON(tpl.content);
   // 首个 .h/heading 提升为独立的 title 节点（标题一等公民），其余保持正文
-  const firstHeadingIdx = json.findIndex(j => j.type === "heading" && j.attrs?.level === 1);
-  if (firstHeadingIdx !== -1) {
-    const h = json[firstHeadingIdx];
-    json[firstHeadingIdx] = { type: "title", content: h.content || [{ type: "text", text: " " }] };
+  // 首个 .h/heading 提升为独立的 title 节点（标题一等公民），其余保持正文。
+  // p.note-title 已由 domToNodeJSON 解析为 title 时（noteTitleIdx !== -1）不再提升 .h，
+  // 否则 title 导出的 p.note-title 与正文 .h 并存时首个 .h 会覆盖真标题。
+  const noteTitleIdx = json.findIndex(j => j.type === "title");
+  if (noteTitleIdx === -1) {
+    const firstHeadingIdx = json.findIndex(j => j.type === "heading" && j.attrs?.level === 1);
+    if (firstHeadingIdx !== -1) {
+      const h = json[firstHeadingIdx];
+      json[firstHeadingIdx] = { type: "title", content: h.content || [{ type: "text", text: " " }] };
+    }
   }
   // 空笔记是合法状态：doc 要求 title+block，兜底空标题+空段落
   if (!json.length) json = [{ type: "title" }, { type: "paragraph" }];
   if (!json.some(j => j.type === "title")) json.unshift({ type: "title", content: [{ type: "text", text: " " }] });
+  // doc 约束 title block+ ：只有 title 没有正文块时补一个空段落（否则整次 setEditorHTML 静默失败）
+  if (json.length < 2) json.push({ type: "paragraph" });
   return schema.node("doc", null, json.map(j => Node.fromJSON(schema, j)));
+}
+
+/* DOM 行内节点 → PM inline JSON（保留 strong/em/u/highlight/code/a，hard_break）。
+   blockquote 等块级误入时降级取其文本。 */
+function domInlineToPM(el) {
+  const out = [];
+  el.childNodes.forEach(child => {
+    if (child.nodeType === 3) {
+      if (child.textContent) out.push({ type: "text", text: child.textContent });
+      return;
+    }
+    if (child.nodeType !== 1) return;
+    if (child.tagName === "BR") { out.push({ type: "hard_break" }); return; }
+    const tag = child.tagName;
+    const inner = domInlineToPM(child);
+    const wrapMark = (markName, markAttrs) => {
+      inner.forEach(n => {
+        if (n.type !== "text") { out.push(n); return; }
+        const marks = n.marks || [];
+        marks.push(markAttrs ? { type: markName, attrs: markAttrs } : { type: markName });
+        out.push({ ...n, marks });
+      });
+    };
+    if (tag === "STRONG" || tag === "B") wrapMark("strong");
+    else if (tag === "EM" || tag === "I") wrapMark("em");
+    else if (tag === "U") wrapMark("u");
+    else if (tag === "MARK") wrapMark("highlight");
+    else if (tag === "CODE") wrapMark("code");
+    else if (tag === "A") wrapMark("link", { href: child.getAttribute("href") || "" });
+    else out.push(...inner);   // span 等透传
+  });
+  return out;
 }
 
 function domToNodeJSON(fragment) {
@@ -217,8 +257,9 @@ function domToNodeJSON(fragment) {
     } else if (child.tagName === "BLOCKQUOTE") {
       nodeJSON.content = domToNodeJSON(child);
     } else {
-      const text = child.textContent;
-      nodeJSON.content = text.trim() ? [{ type: "text", text }] : undefined;
+      // 行内解析：保留 strong/em/u/highlight/code/a（旧实现 textContent 丢全部格式）
+      const inline = domInlineToPM(child);
+      nodeJSON.content = inline.length ? inline : undefined;
     }
     if (nodeJSON.type === "paragraph" && !nodeJSON.content) delete nodeJSON.content;
     if (nodeJSON.type === "heading" && !nodeJSON.content) nodeJSON.content = [{ type: "text", text: " " }];
@@ -228,30 +269,60 @@ function domToNodeJSON(fragment) {
 }
 
 function nodeNameToPMType(el) {
-  if (el.tagName === "P") return /^(h|h2|h3|h4)$/.test(el.className) ? "heading" : "paragraph";
+  if (el.tagName === "P") {
+    if (el.classList?.contains("note-title")) return "title";   // 标题一等公民的存储格式
+    return /^(h|h2|h3|h4)$/.test(el.className) ? "heading" : "paragraph";
+  }
   if (el.tagName === "BLOCKQUOTE") return "blockquote";
   if (el.classList?.contains("art")) return "art";
   return null;
 }
 
 /* doc → 编辑器 HTML（复用现有 .h/.h2/art CSS 结构） */
+/* 行内内容 → HTML：保留 strong/em/u/mark/code/a（docToHTML 用 textContent 会丢全部格式） */
+function inlineToHTML(node) {
+  let out = "";
+  node.forEach(child => {
+    if (child.isText) {
+      let t = escapeHTML(child.text);
+      const m = child.marks || [];
+      const code = m.some(x => x.type.name === "code");
+      if (code) t = "<code>" + t + "</code>";
+      else {
+        if (m.some(x => x.type.name === "strong")) t = "<strong>" + t + "</strong>";
+        if (m.some(x => x.type.name === "em")) t = "<em>" + t + "</em>";
+        if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
+        if (m.some(x => x.type.name === "highlight")) t = '<mark class="hl-yellow">' + t + "</mark>";
+      }
+      const link = m.find(x => x.type.name === "link");
+      if (link && link.attrs.href) t = '<a href="' + escapeHTML(link.attrs.href) + '">' + t + "</a>";
+      out += t;
+    } else if (child.type.name === "hard_break") {
+      out += "<br>";
+    } else {
+      out += inlineToHTML(child);
+    }
+  });
+  return out;
+}
+
 export function docToHTML(doc) {
   const parts = [];
   doc.forEach(node => {
     const bid = node.attrs?.blockId ? ` data-block-id="${node.attrs.blockId}"` : "";
     if (node.type.name === "title") {
-      // 标题导出为 .h（存储/镜像格式不变），并跳过空标题占位空格
+      // 标题导出为 p.note-title（htmlToDoc 精确解析回 title，不会与正文 .h 混淆）；空标题跳过
       const t = node.textContent.trim();
-      if (t) parts.push(`<p class="h">${escapeHTML(t)}</p>`);
+      if (t) parts.push(`<p class="note-title"${bid}>${inlineToHTML(node)}</p>`);
     } else if (node.type.name === "heading") {
       const cls = node.attrs.level === 1 ? "h" : "h" + node.attrs.level;
-      parts.push(`<p class="${cls}"${bid}>${escapeHTML(node.textContent)}</p>`);
+      parts.push(`<p class="${cls}"${bid}>${inlineToHTML(node)}</p>`);
     } else if (node.type.name === "art") {
       parts.push(artToHTML(node));
     } else if (node.type.name === "blockquote") {
-      parts.push(`<blockquote><p>${escapeHTML(node.textContent)}</p></blockquote>`);
+      parts.push(`<blockquote><p>${inlineToHTML(node)}</p></blockquote>`);
     } else {
-      parts.push(`<p${bid}>${escapeHTML(node.textContent)}</p>`);
+      parts.push(`<p${bid}>${inlineToHTML(node)}</p>`);
     }
   });
   return parts.join("\n") || "<p></p>";
@@ -322,7 +393,12 @@ export function docToMarkdown(doc) {
   const lines = [];
   doc.forEach(node => {
     const name = node.type.name;
-    if (name === "title") return;   // 标题独立存储，不进正文 markdown
+    if (name === "title") {
+      // 导出为单个 # ：toolLoadNote 用 content_md 时经 mdToNoteHTML(.h)→htmlToDoc 提升回 title，闭环不丢
+      const t = node.textContent.trim();
+      if (t) lines.push("# " + t, "");
+      return;
+    }
     if (name === "heading") {
       const lv = Math.min(node.attrs.level + 1, 6);   // h→##（与旧导出对称）
       lines.push("#".repeat(lv) + " " + node.textContent.trim(), "");
@@ -483,23 +559,33 @@ export function ensurePMBlockIds(view) {
   const doc = view.state.doc;
   const tr = view.state.tr;
   let changed = false;
-  let offset = 0;
+  // ① 异常位置 title 降级（可能与 ID 补齐在同一事务会因 pos 偏移出错，故独立先做）
+  doc.forEach((node, offset) => {
+    if (node.type.name === "title" && offset > 0) {
+      const para = schema.nodes.paragraph.create(node.attrs?.blockId ? { blockId: node.attrs.blockId } : {}, node.content);
+      tr.replaceWith(offset, offset + node.nodeSize, para);
+      changed = true;
+    }
+  });
+  // ② 补齐/去重 blockId（基于降级后的新文档重新定位）
+  const doc2 = tr.doc;
   const seen = new Set();
-  doc.forEach(node => {
+  let offset2 = 0;
+  doc2.forEach(node => {
     let bid = node.attrs?.blockId;
     // 缺失或与其他块重复都重新生成——重复 ID 会让 edit_workspace 按ID定位时
     // 永远只命中第一个，其余同名块变成"模型看得见快照却删不掉"的残留
     if (!bid || seen.has(bid)) {
       bid = newBlockId();
-      tr.setNodeMarkup(offset, null, { ...node.attrs, blockId: bid });
+      tr.setNodeMarkup(offset2, null, { ...node.attrs, blockId: bid });
       changed = true;
     }
     seen.add(bid);
-    offset += node.nodeSize;
+    offset2 += node.nodeSize;
   });
   if (changed) {
     _ensuringIds = true;
-    try { view.dispatch(tr); } finally { _ensuringIds = false; }
+    try { view.dispatch(tr.setMeta("alongside-remote", true)); } finally { _ensuringIds = false; }
   }
   return changed;
 }
@@ -721,7 +807,7 @@ export function setTitleText(view, text) {
   if (!title || title.type.name !== "title") throw new Error("doc 结构缺少 title 节点");
   const clean = String(text || "").replace(/^#+\s*/, "").trim();   // 容错：剥掉模型可能带的 ## 前缀
   const from = 1, to = title.content.size + 1;
-  view.dispatch(view.state.tr.replaceWith(from, to, clean ? schema.text(clean) : schema.text(" ")));
+  view.dispatch(view.state.tr.replaceWith(from, to, clean ? schema.text(clean) : schema.text(" ")).setMeta("alongside-remote", true));
   return clean;
 }
 
@@ -759,6 +845,6 @@ export function pmInsertImageArt(view, pos, src, alt) {
   const node = Node.fromJSON(schema, {
     type: "art", attrs: { kind: "img", label: "图片", payload: { src, alt: alt || "" }, blockId: newBlockId() },
   });
-  view.dispatch(view.state.tr.insert(pos, node));
+  view.dispatch(view.state.tr.insert(pos, node).setMeta("alongside-remote", true));
   return true;
 }

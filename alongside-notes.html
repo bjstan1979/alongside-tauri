@@ -2490,7 +2490,8 @@ function mdToNoteHTML(md){
       const imgLine = body.find(b => /^!\[[^\]]*\]\(([^)\s]+)\)$/.test(b));
       if(imgLine){
         const src = imgLine.match(/^!\[[^\]]*\]\(([^)\s]+)\)$/)[1];
-        const altM = lines.find(l => /^<!-- alongside-img-alt: /.test(l));
+        // alt 注释只在本块 body 内找（docToMarkdown 把 alt 紧跟图片行导出），避免多图串扰
+        const altM = body.find(l => /^<!-- alongside-img-alt: /.test(l));
         const alt = altM ? altM.replace(/^<!-- alongside-img-alt: /, "").replace(/ -->$/, "") : label;
         if(/^(https?:\/\/|\/+|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(src)){
           const imgHtml = '<img src="' + escT(src) + '" alt="' + escT(alt) + '" style="max-width:100%;border-radius:8px;display:block">';
@@ -2503,7 +2504,6 @@ function mdToNoteHTML(md){
         // 图片块之后的正文不吞：渲染为普通段落（P0-1 同源问题在 img 分支的防御）
         body.filter(b => b !== imgLine && !/^<!--/.test(b)).forEach(b => out.push("<p>" + inlineMD(b) + "</p>"));
         i++;
-        continue;
         continue;
       }
       if(tableLines.length >= 2){
@@ -3021,7 +3021,7 @@ async function boot(){
 try{
   const fs = parseFloat(localStorage.getItem("alongside.fontsize"));
   if(fs && fs >= FS_MIN && fs <= FS_MAX) applyFontSize(fs);
-}catch(e){}
+}catch(e){ dlogErr("boot", "字号恢复失败: " + e.message); }
 loadNote();
 await loadMemory();
 await restoreWorkspaceForSession();
@@ -3107,7 +3107,11 @@ state.restoredFromReload = restored;
 fitPlaceholderHeight();
 if(!restored) setTimeout(()=> startupGreeting(), 1100);
 }
-restorePersistentSession().then(boot);
+restorePersistentSession().then(boot).catch(e => {
+  dlogErr("boot", "启动失败: " + (e && e.message || e));
+  console.error("[boot] 启动失败:", e);
+  showToast("启动出错，部分功能可能不可用，请刷新重试");
+});
 
 /* 启动问候：就工作区的实际内容说话（真模型走 API，模拟引擎本地分析） */
 /* 启动问候：就工作区的实际内容说话（真模型走 API，模拟引擎本地分析） */

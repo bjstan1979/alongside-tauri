@@ -12871,14 +12871,53 @@
     const tpl = document.createElement("template");
     tpl.innerHTML = html;
     let json = domToNodeJSON(tpl.content);
-    const firstHeadingIdx = json.findIndex((j) => j.type === "heading" && j.attrs?.level === 1);
-    if (firstHeadingIdx !== -1) {
-      const h = json[firstHeadingIdx];
-      json[firstHeadingIdx] = { type: "title", content: h.content || [{ type: "text", text: " " }] };
+    const noteTitleIdx = json.findIndex((j) => j.type === "title");
+    if (noteTitleIdx === -1) {
+      const firstHeadingIdx = json.findIndex((j) => j.type === "heading" && j.attrs?.level === 1);
+      if (firstHeadingIdx !== -1) {
+        const h = json[firstHeadingIdx];
+        json[firstHeadingIdx] = { type: "title", content: h.content || [{ type: "text", text: " " }] };
+      }
     }
     if (!json.length) json = [{ type: "title" }, { type: "paragraph" }];
     if (!json.some((j) => j.type === "title")) json.unshift({ type: "title", content: [{ type: "text", text: " " }] });
+    if (json.length < 2) json.push({ type: "paragraph" });
     return schema.node("doc", null, json.map((j) => Node.fromJSON(schema, j)));
+  }
+  function domInlineToPM(el) {
+    const out = [];
+    el.childNodes.forEach((child) => {
+      if (child.nodeType === 3) {
+        if (child.textContent) out.push({ type: "text", text: child.textContent });
+        return;
+      }
+      if (child.nodeType !== 1) return;
+      if (child.tagName === "BR") {
+        out.push({ type: "hard_break" });
+        return;
+      }
+      const tag = child.tagName;
+      const inner = domInlineToPM(child);
+      const wrapMark = (markName, markAttrs) => {
+        inner.forEach((n) => {
+          if (n.type !== "text") {
+            out.push(n);
+            return;
+          }
+          const marks = n.marks || [];
+          marks.push(markAttrs ? { type: markName, attrs: markAttrs } : { type: markName });
+          out.push({ ...n, marks });
+        });
+      };
+      if (tag === "STRONG" || tag === "B") wrapMark("strong");
+      else if (tag === "EM" || tag === "I") wrapMark("em");
+      else if (tag === "U") wrapMark("u");
+      else if (tag === "MARK") wrapMark("highlight");
+      else if (tag === "CODE") wrapMark("code");
+      else if (tag === "A") wrapMark("link", { href: child.getAttribute("href") || "" });
+      else out.push(...inner);
+    });
+    return out;
   }
   function domToNodeJSON(fragment) {
     const nodes = [];
@@ -12928,8 +12967,8 @@
       } else if (child.tagName === "BLOCKQUOTE") {
         nodeJSON.content = domToNodeJSON(child);
       } else {
-        const text = child.textContent;
-        nodeJSON.content = text.trim() ? [{ type: "text", text }] : void 0;
+        const inline = domInlineToPM(child);
+        nodeJSON.content = inline.length ? inline : void 0;
       }
       if (nodeJSON.type === "paragraph" && !nodeJSON.content) delete nodeJSON.content;
       if (nodeJSON.type === "heading" && !nodeJSON.content) nodeJSON.content = [{ type: "text", text: " " }];
@@ -12938,10 +12977,38 @@
     return nodes;
   }
   function nodeNameToPMType(el) {
-    if (el.tagName === "P") return /^(h|h2|h3|h4)$/.test(el.className) ? "heading" : "paragraph";
+    if (el.tagName === "P") {
+      if (el.classList?.contains("note-title")) return "title";
+      return /^(h|h2|h3|h4)$/.test(el.className) ? "heading" : "paragraph";
+    }
     if (el.tagName === "BLOCKQUOTE") return "blockquote";
     if (el.classList?.contains("art")) return "art";
     return null;
+  }
+  function inlineToHTML(node) {
+    let out = "";
+    node.forEach((child) => {
+      if (child.isText) {
+        let t = escapeHTML(child.text);
+        const m = child.marks || [];
+        const code2 = m.some((x) => x.type.name === "code");
+        if (code2) t = "<code>" + t + "</code>";
+        else {
+          if (m.some((x) => x.type.name === "strong")) t = "<strong>" + t + "</strong>";
+          if (m.some((x) => x.type.name === "em")) t = "<em>" + t + "</em>";
+          if (m.some((x) => x.type.name === "u")) t = "<u>" + t + "</u>";
+          if (m.some((x) => x.type.name === "highlight")) t = '<mark class="hl-yellow">' + t + "</mark>";
+        }
+        const link = m.find((x) => x.type.name === "link");
+        if (link && link.attrs.href) t = '<a href="' + escapeHTML(link.attrs.href) + '">' + t + "</a>";
+        out += t;
+      } else if (child.type.name === "hard_break") {
+        out += "<br>";
+      } else {
+        out += inlineToHTML(child);
+      }
+    });
+    return out;
   }
   function docToHTML(doc3) {
     const parts = [];
@@ -12949,16 +13016,16 @@
       const bid = node.attrs?.blockId ? ` data-block-id="${node.attrs.blockId}"` : "";
       if (node.type.name === "title") {
         const t = node.textContent.trim();
-        if (t) parts.push(`<p class="h">${escapeHTML(t)}</p>`);
+        if (t) parts.push(`<p class="note-title"${bid}>${inlineToHTML(node)}</p>`);
       } else if (node.type.name === "heading") {
         const cls = node.attrs.level === 1 ? "h" : "h" + node.attrs.level;
-        parts.push(`<p class="${cls}"${bid}>${escapeHTML(node.textContent)}</p>`);
+        parts.push(`<p class="${cls}"${bid}>${inlineToHTML(node)}</p>`);
       } else if (node.type.name === "art") {
         parts.push(artToHTML(node));
       } else if (node.type.name === "blockquote") {
-        parts.push(`<blockquote><p>${escapeHTML(node.textContent)}</p></blockquote>`);
+        parts.push(`<blockquote><p>${inlineToHTML(node)}</p></blockquote>`);
       } else {
-        parts.push(`<p${bid}>${escapeHTML(node.textContent)}</p>`);
+        parts.push(`<p${bid}>${inlineToHTML(node)}</p>`);
       }
     });
     return parts.join("\n") || "<p></p>";
@@ -13016,7 +13083,11 @@
     const lines = [];
     doc3.forEach((node) => {
       const name = node.type.name;
-      if (name === "title") return;
+      if (name === "title") {
+        const t = node.textContent.trim();
+        if (t) lines.push("# " + t, "");
+        return;
+      }
       if (name === "heading") {
         const lv = Math.min(node.attrs.level + 1, 6);
         lines.push("#".repeat(lv) + " " + node.textContent.trim(), "");
@@ -13174,22 +13245,30 @@
     const doc3 = view.state.doc;
     const tr = view.state.tr;
     let changed = false;
-    let offset = 0;
+    doc3.forEach((node, offset) => {
+      if (node.type.name === "title" && offset > 0) {
+        const para = schema.nodes.paragraph.create(node.attrs?.blockId ? { blockId: node.attrs.blockId } : {}, node.content);
+        tr.replaceWith(offset, offset + node.nodeSize, para);
+        changed = true;
+      }
+    });
+    const doc22 = tr.doc;
     const seen = /* @__PURE__ */ new Set();
-    doc3.forEach((node) => {
+    let offset2 = 0;
+    doc22.forEach((node) => {
       let bid = node.attrs?.blockId;
       if (!bid || seen.has(bid)) {
         bid = newBlockId();
-        tr.setNodeMarkup(offset, null, { ...node.attrs, blockId: bid });
+        tr.setNodeMarkup(offset2, null, { ...node.attrs, blockId: bid });
         changed = true;
       }
       seen.add(bid);
-      offset += node.nodeSize;
+      offset2 += node.nodeSize;
     });
     if (changed) {
       _ensuringIds = true;
       try {
-        view.dispatch(tr);
+        view.dispatch(tr.setMeta("alongside-remote", true));
       } finally {
         _ensuringIds = false;
       }
@@ -13396,7 +13475,7 @@
     if (!title || title.type.name !== "title") throw new Error("doc \u7ED3\u6784\u7F3A\u5C11 title \u8282\u70B9");
     const clean = String(text || "").replace(/^#+\s*/, "").trim();
     const from2 = 1, to = title.content.size + 1;
-    view.dispatch(view.state.tr.replaceWith(from2, to, clean ? schema.text(clean) : schema.text(" ")));
+    view.dispatch(view.state.tr.replaceWith(from2, to, clean ? schema.text(clean) : schema.text(" ")).setMeta("alongside-remote", true));
     return clean;
   }
   function pmCalcImagePos(view, anchorPos, paraText) {
@@ -13431,7 +13510,7 @@
       type: "art",
       attrs: { kind: "img", label: "\u56FE\u7247", payload: { src, alt: alt || "" }, blockId: newBlockId() }
     });
-    view.dispatch(view.state.tr.insert(pos, node));
+    view.dispatch(view.state.tr.insert(pos, node).setMeta("alongside-remote", true));
     return true;
   }
 
