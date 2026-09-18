@@ -1445,6 +1445,17 @@ async function executeToolCall(tc){
   catch(e){ return { ok:false, tool:name, error:"工具参数不是合法 JSON：" + e.message }; }
   try{
     if(name === "edit_workspace"){
+      // PM 模式：走 ProseMirror 事务映射（确定坐标 + 原子回滚），并同步镜像
+      if(window.pmView){
+        const errMsg = window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
+        if(errMsg === null){
+          // 镜像由 onTransaction 完成，这里只做保存与提示
+          const anchorIds2 = [];
+          showToast(args.reply || "已修改");
+          return { ok:true, tool:name, summary: args.reply || "工作区已更新" };
+        }
+        return { ok:false, tool:name, error: errMsg };
+      }
       const errMsg = applyWorkspaceOps(args.operations, args.reply || "已修改");
       // errMsg 为 null 表示成功；失败时返回具体原因，让模型能理解并重试
       return errMsg === null
@@ -3611,7 +3622,13 @@ if(new URLSearchParams(location.search).get("pm") === "1"){
       window.pmView = window.__alongsidePM.createPMEditor(
         document.getElementById("pmPlace"),
         editor.innerHTML,
-        { onTransaction: (tr, state) => { /* 任务2接入：事务→保存/对话联动 */ } }
+        { onTransaction: (tr, state) => {
+            // 镜像桥：PM doc 变化 → 同步旧 editor DOM → saveAll/系统提示/九个工具全部无感知复用
+            if (tr.docChanged) {
+              editor.innerHTML = window.__alongsidePM.docToHTML(state.doc);
+              ensureBlockIds(); updateWatch(); saveAll();
+            }
+          } }
       );
       console.log("[PM] ProseMirror 编辑器已启动，doc节点数:", window.pmView.state.doc.childCount);
     }catch(e){ console.error("[PM] 启动失败:", e.message); pmHost.querySelector("#pmPlace").textContent = "PM 启动失败: " + e.message; }
