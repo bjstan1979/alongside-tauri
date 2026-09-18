@@ -3596,6 +3596,28 @@ placeBubbleDefault();
 updateWatch();
 if(loadBubblePos().collapsed){ state.collapsed = true; bubble.style.display = "none"; orb.style.display = "grid"; }
 else { bubble.style.display = "flex"; orb.style.display = "none"; }
+/* 路线A预览开关：?pm=1 时加载 ProseMirror 编辑器（读同一份 localStorage/库数据，
+   渲染在旧编辑器上方，供并行对比验收。不影响旧路径任何行为 */
+if(new URLSearchParams(location.search).get("pm") === "1"){
+  const pmHost = document.createElement("div");
+  pmHost.id = "pmHost";
+  pmHost.style.cssText = "border:2px dashed var(--accent-line); margin:10px 20px; padding:6px; border-radius:10px;";
+  pmHost.innerHTML = '<div style="font-size:12px;color:var(--ink-3);margin-bottom:6px">ProseMirror 预览（路线A）</div><div id="pmPlace"></div>';
+  editor.parentNode.insertBefore(pmHost, editor);
+  const script = document.createElement("script");
+  script.src = "/alongside-pm.js";
+  script.onload = () => {
+    try{
+      window.pmView = window.__alongsidePM.createPMEditor(
+        document.getElementById("pmPlace"),
+        editor.innerHTML,
+        { onTransaction: (tr, state) => { /* 任务2接入：事务→保存/对话联动 */ } }
+      );
+      console.log("[PM] ProseMirror 编辑器已启动，doc节点数:", window.pmView.state.doc.childCount);
+    }catch(e){ console.error("[PM] 启动失败:", e.message); pmHost.querySelector("#pmPlace").textContent = "PM 启动失败: " + e.message; }
+  };
+  document.head.appendChild(script);
+}
 editor.focus();
 /* 刷新恢复：重放最后一条对话消息（有则不重复打招呼） */
 /* 刷新恢复：从数据库重建完整对话历史（跨会话的陪伴记忆基础） */
