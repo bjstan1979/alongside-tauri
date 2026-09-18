@@ -12812,26 +12812,38 @@
             return {
               kind,
               label: (dom.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0],
-              payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { text: dom.textContent.slice(0, 2e3) }
+              payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: dom.querySelector("table")?.outerHTML || "", text: [...dom.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.textContent).join("").slice(0, 2e3) }
             };
           }
         }],
         toDOM(node) {
           const { kind, label, payload } = node.attrs;
-          let inner = "";
+          const wrap2 = document.createElement("div");
+          wrap2.className = "art " + kind;
+          wrap2.setAttribute("contenteditable", "false");
+          if (node.attrs.blockId) wrap2.setAttribute("data-block-id", node.attrs.blockId);
+          const tag = document.createElement("div");
+          tag.className = "art-tag";
+          tag.textContent = (label || "\u7EC4\u4EF6") + " \xB7 \u5E76\u80A9\u751F\u6210";
+          wrap2.appendChild(tag);
+          let innerBox = null;
           if (kind === "img" && payload.src) {
-            inner = `<img src="${payload.src}" alt="${payload.alt || ""}" style="max-width:100%;border-radius:8px;display:block">`;
+            const img = document.createElement("img");
+            img.src = payload.src;
+            img.alt = payload.alt || "";
+            img.style.cssText = "max-width:100%;border-radius:8px;display:block";
+            wrap2.appendChild(img);
           } else if (kind === "tbl" && payload.html) {
-            inner = payload.html;
+            innerBox = document.createElement("div");
+            innerBox.innerHTML = payload.html;
+            while (innerBox.firstChild) wrap2.appendChild(innerBox.firstChild);
           } else if (payload.text) {
-            inner = `<div style="white-space:pre-wrap">${payload.text}</div>`;
+            const pre = document.createElement("div");
+            pre.style.whiteSpace = "pre-wrap";
+            pre.textContent = payload.text;
+            wrap2.appendChild(pre);
           }
-          return [
-            "div",
-            { class: "art " + kind, contenteditable: "false", "data-block-id": node.attrs.blockId || void 0 },
-            ["div", { class: "art-tag" }, (label || "\u7EC4\u4EF6") + " \xB7 \u5E76\u80A9\u751F\u6210"],
-            inner
-          ];
+          return wrap2;
         }
       },
       text: { group: "inline" },
@@ -12970,7 +12982,17 @@
     if (!found2) throw new Error("\u627E\u4E0D\u5230\u76EE\u6807\u5757 " + targetId);
     return found2;
   }
+  var _mdToPMViaHTML = null;
+  function setMdToPMConverter(fn) {
+    _mdToPMViaHTML = fn;
+  }
   function mdToPMNode(md) {
+    if (_mdToPMViaHTML) {
+      try {
+        return _mdToPMViaHTML(md);
+      } catch (e) {
+      }
+    }
     const out = [];
     const lines = String(md || "").split("\n");
     for (let i2 = 0; i2 < lines.length; i2++) {
@@ -13364,6 +13386,7 @@
     getTitleText,
     setTitleText,
     pmCalcImagePos,
-    pmInsertImageArt
+    pmInsertImageArt,
+    setMdToPMConverter
   };
 })();

@@ -1911,7 +1911,7 @@ function applyWorkspaceOps(ops, replyText){   // 返回 null=成功；失败返�
   }
   const anchorIds = state.anchors.map(a => a?.dataset?.blockId || null);
   lastSnapshot = editor.innerHTML;
-  editor.innerHTML = draft.innerHTML;
+  setEditorHTML(draft.innerHTML);   // PM 模式：经 htmlToDoc 反向同步进 ProseMirror
   ensureBlockIds();
   clearAnchors();
   anchorIds.forEach((id, i) => { const block = id && blockById(editor, id); if(block) setAnchor(i, block); });
@@ -2653,6 +2653,7 @@ const SYSTEM_PROMPT = [
   "- markdown 参数里永远不要包含 [block ...] 或 [/block] 标签——它们只是系统提示里的定位标记，不是笔记格式。清空笔记时 markdown 直接传空字符串，不要传孤立的 # 号。",
   "- 标题不在正文 blocks 里：改标题/重命名/加 emoji 到标题，一律用 set_title 工具；不要用 replace_text 在正文里找标题。正文的 ## 开头标题是普通章节标题，用 edit_workspace 改。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
+  "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格（| 列 | 列 |）；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用这种格式：\n> [!ALONGSIDE] 导图\n> - 中心主题\n> - 分支1\n>   - 子项\n> - 分支2。计划/方案类内容也可以用表格或多级标题组织。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。",
   "- 用户说'保存''存一下'时，调用 save_note。",
@@ -2837,9 +2838,25 @@ function buildSystemPrompt(){
     window.pmView.state.doc.forEach((node, offset) => {
       bodyOffset = offset;
       if(node.type.name === "title") return;
-      const md = node.type.name === "heading"
-        ? "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent
-        : node.textContent;
+      let md = node.textContent;
+      if(node.type.name === "heading") md = "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
+      else if(node.type.name === "art"){
+        // 结构化导出：模型能看到表格/导图/todo 的真实结构，而不是一坨纯文本
+        const pl = node.attrs.payload || {};
+        if(node.attrs.kind === "tbl" && pl.html){
+          const rows = [...new DOMParser().parseFromString(pl.html, "text/html").querySelectorAll("tr")];
+          md = rows.map((r, ri) => {
+            const line = "| " + [...r.children].map(c => c.textContent.trim()).join(" | ") + " |";
+            return ri === 0 ? line + "\n|" + "| ---".repeat(r.children.length).slice(1) + "|" : line;
+          }).join("\n");
+        } else if(node.attrs.kind === "todo" && pl.text){
+          md = pl.text.split("\n").filter(Boolean).map(l => l.replace(/^☐\s*/, "- [ ] ").replace(/^☑\s*/, "- [x] ")).join("\n");
+        } else if(node.attrs.kind === "mm" && pl.text){
+          md = "【思维导图（层级列表）】\n" + pl.text.split("\n").filter(Boolean).map(l => "- " + l).join("\n");
+        } else if(node.attrs.kind === "img" && pl.src){
+          md = "![图片组件](" + pl.src + ")";
+        } else md = node.textContent;
+      }
       const bid = node.attrs?.blockId || "";
       const marks = [];
       // 锚点标记：锚点 pos 落在该块区间内
@@ -3209,8 +3226,9 @@ function mdToNoteHTML(md){
       const body = [];
       let tableLines = [];
       while(i < lines.length && !lines[i].startsWith("> [!ALONGSIDE]")){
-        if(/^\s*\|/.test(lines[i])) tableLines.push(lines[i]);
-        else if(lines[i].trim()) body.push(lines[i]);
+        const stripQ = lines[i].replace(/^\s*>\s?/, "");   // 引用前缀剥离：模型在 md 里用 > 包裹块内容
+        if(/^\s*\|/.test(stripQ)) tableLines.push(stripQ);
+        else if(stripQ.trim()) body.push(stripQ);
         i++;
       }
       // P0-2：图片 art 块往返——导入端识别 ![](src) 行
@@ -3293,6 +3311,14 @@ function mdToNoteHTML(md){
       }
       out.push("<blockquote>" + quoteLines.map(q => "<p>" + inlineMD(q) + "</p>").join("") + "</blockquote>");
       continue;
+    }
+    // 裸 Markdown 行动清单（- [ ] / ☐ 开头的连续行）：收敛为 art.todo
+    if(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐\s*)/.test(L)){
+      const todoLines = [];
+      while(i < lines.length && /^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐\s*)/.test(lines[i])){
+        todoLines.push(lines[i].replace(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐\s*)/, "").trim()); i++;
+      }
+      if(todoLines.length){ out.push(artWrap("todo", "行动清单 · 并肩插入", todoLines.map(t => "<p>☐ " + escT(t) + "</p>").join(""))); continue; }
     }
     if(/^\s*[-*+]\s+/.test(L) || /^\s*\d+\.\s+/.test(L)){
       // 列表（无序/有序，支持嵌套）
@@ -3841,6 +3867,14 @@ if(!USE_LEGACY){
   script.src = "/alongside-pm.js";
   script.onload = () => {
     try{
+      // 注入完整 markdown 转换器：模型 markdown 的表格/待办/引用收敛为对应 PM 节点
+      if(window.__alongsidePM.setMdToPMConverter){
+        window.__alongsidePM.setMdToPMConverter(md => {
+          const html = mdToNoteHTMLSafe(md);
+          const doc = window.__alongsidePM.htmlToDoc(html);
+          return doc.content;
+        });
+      }
       window.pmView = window.__alongsidePM.createPMEditor(
         pmHost,
         editor.innerHTML,

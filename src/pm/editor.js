@@ -88,23 +88,39 @@ export const schema = new Schema({
           return {
             kind,
             label: (dom.querySelector(".art-tag")?.textContent || "").split(" · ")[0],
-            payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { text: dom.textContent.slice(0, 2000) },
+            payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: dom.querySelector("table")?.outerHTML || "", text: [...dom.childNodes].filter(n => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map(n => n.textContent).join("").slice(0, 2000) },
           };
         },
       }],
       toDOM(node) {
-        // 复用现有 .art CSS；v1 渲染为只读快照样式
+        // 复用现有 .art CSS；v1 渲染为只读快照样式。
+        // 注意：payload.html 是结构化 HTML，必须以 DOM 节点注入（数组形式的字符串子节点会被 PM 当纯文本转义）
         const { kind, label, payload } = node.attrs;
-        let inner = "";
+        const wrap = document.createElement("div");
+        wrap.className = "art " + kind;
+        wrap.setAttribute("contenteditable", "false");
+        if (node.attrs.blockId) wrap.setAttribute("data-block-id", node.attrs.blockId);
+        const tag = document.createElement("div");
+        tag.className = "art-tag";
+        tag.textContent = (label || "组件") + " · 并肩生成";
+        wrap.appendChild(tag);
+        let innerBox = null;
         if (kind === "img" && payload.src) {
-          inner = `<img src="${payload.src}" alt="${payload.alt || ""}" style="max-width:100%;border-radius:8px;display:block">`;
+          const img = document.createElement("img");
+          img.src = payload.src; img.alt = payload.alt || "";
+          img.style.cssText = "max-width:100%;border-radius:8px;display:block";
+          wrap.appendChild(img);
         } else if (kind === "tbl" && payload.html) {
-          inner = payload.html;
+          innerBox = document.createElement("div");
+          innerBox.innerHTML = payload.html;   // 已由 artToHTML 白名单输出，无脚本风险
+          while (innerBox.firstChild) wrap.appendChild(innerBox.firstChild);
         } else if (payload.text) {
-          inner = `<div style="white-space:pre-wrap">${payload.text}</div>`;
+          const pre = document.createElement("div");
+          pre.style.whiteSpace = "pre-wrap";
+          pre.textContent = payload.text;
+          wrap.appendChild(pre);
         }
-        return ["div", { class: "art " + kind, contenteditable: "false", "data-block-id": node.attrs.blockId || undefined },
-          ["div", { class: "art-tag" }, (label || "组件") + " · 并肩生成"], inner];
+        return wrap;
       },
     },
     text: { group: "inline" },
@@ -263,7 +279,16 @@ function blockIndexAt(doc, targetId) {
   return found;
 }
 
+/* 完整 markdown 转换器注入点：boot 时由主文件注入 mdToNoteHTMLSafe+htmlToDoc 组合，
+   使模型 markdown 的表格/待办/引用块等能收敛为对应 PM 节点（art.tbl 等）。
+   未注入时退回内置轻量解析（纯文本+标题）。 */
+let _mdToPMViaHTML = null;
+export function setMdToPMConverter(fn) { _mdToPMViaHTML = fn; }
+
 function mdToPMNode(md) {
+  if (_mdToPMViaHTML) {
+    try { return _mdToPMViaHTML(md); } catch (e) { /* 落回轻量解析 */ }
+  }
   // 轻量 markdown → PM node（段内纯文本 + 标题，v1 范围）
   const out = [];
   const lines = String(md || "").split("\n");
@@ -619,4 +644,42 @@ export function setTitleText(view, text) {
   const from = 1, to = title.content.size + 1;
   view.dispatch(view.state.tr.replaceWith(from, to, clean ? schema.text(clean) : schema.text(" ")));
   return clean;
+}
+
+/* ---------- PM 模式图片插入（任务4补全） ---------- */
+/* anchorPos: 锚点位置（可空）；paraText: 锚点/定位文本（可空）。
+   返回 { ok:true, pos } 或 { ok:false, error }。实际生图由调用方等待后调用 insertImageArtAt。 */
+export function pmCalcImagePos(view, anchorPos, paraText) {
+  // 优先锚点
+  if (anchorPos != null) {
+    const st = anchorKey.getState(view.state);
+    const p = anchorPos === 1 ? st.a : st.b;
+    if (p != null) {
+      // 锚点所在段落的末尾
+      const $p = view.state.doc.resolve(Math.min(p, view.state.doc.content.size - 1));
+      try { return { ok: true, pos: $pos.after(1) }; } catch (e) {}
+    }
+  }
+  // 次选：按文本匹配段落末尾
+  if (paraText) {
+    let found = null;
+    view.state.doc.forEach((node, offset) => {
+      if (!found && node.textContent.includes(paraText)) {
+        const $p = view.state.doc.resolve(offset + node.nodeSize - 1);
+        try { found = $p.after(1); } catch (e) {}
+      }
+    });
+    if (found) return { ok: true, pos: found };
+  }
+  // 兜底：文档末尾
+  return { ok: true, pos: view.state.doc.content.size };
+}
+
+/* 在指定 pos 插入图片 art 节点 */
+export function pmInsertImageArt(view, pos, src, alt) {
+  const node = Node.fromJSON(schema, {
+    type: "art", attrs: { kind: "img", label: "图片", payload: { src, alt: alt || "" }, blockId: newBlockId() },
+  });
+  view.dispatch(view.state.tr.insert(pos, node));
+  return true;
 }
