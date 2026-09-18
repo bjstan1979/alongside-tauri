@@ -1973,7 +1973,37 @@ document.addEventListener("selectionchange", ()=>{
     selBtn.style.top = (rect.top - 42 < 8 ? rect.bottom + 10 : rect.top - 42) + "px";
   }, 120);
 });
-/* 拖选状态追踪：按下到松开之间视为拖选中，suppress 划选按钮 */
+/* 拖选状态追踪 + 自绘自动滚动：Firefox 对 overflow 容器的原生拖选自动滚动又慢又卡，
+   自己用 rAF 匀速滚动，跨浏览器一致（靠近视口顶/底 64px 内触发，越靠近越快） */
+state._dragScroll = { raf: 0, vy: 0 };
+function dragAutoScrollTick(){
+  const s = state._dragScroll;
+  if(!state.dragSelecting || !s.vy){ s.raf = 0; return; }
+  const scroller = document.querySelector(".page");
+  const at = scroller.scrollTop + s.vy;
+  scroller.scrollTop = Math.max(0, Math.min(at, scroller.scrollHeight - scroller.clientHeight));
+  // 到头/尾后停止 rAF，等鼠标再动再启动
+  if(scroller.scrollTop === 0 || scroller.scrollTop === scroller.scrollHeight - scroller.clientHeight){
+    s.vy = 0; s.raf = 0; return;
+  }
+  s.raf = requestAnimationFrame(dragAutoScrollTick);
+}
+function dragAutoScrollUpdate(e){
+  const s = state._dragScroll;
+  if(!state.dragSelecting){ s.vy = 0; return; }
+  const EDGE = 64, MAXV = 22;
+  const fromTop = e.clientY, fromBottom = innerHeight - e.clientY;
+  if(fromTop < EDGE){
+    s.vy = -Math.ceil((EDGE - fromTop) / EDGE * MAXV);
+  } else if(fromBottom < EDGE){
+    s.vy = Math.ceil((EDGE - fromBottom) / EDGE * MAXV);
+  } else {
+    s.vy = 0;
+  }
+  if(s.vy && !s.raf) s.raf = requestAnimationFrame(dragAutoScrollTick);
+}
+document.addEventListener("mousemove", dragAutoScrollUpdate);
+document.addEventListener("mouseup", ()=>{ state._dragScroll.vy = 0; });
 editor.addEventListener("mousedown", ()=>{ state.dragSelecting = true; });
 document.addEventListener("mouseup", ()=>{
   if(!state.dragSelecting) return;
