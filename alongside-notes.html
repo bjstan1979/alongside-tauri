@@ -1457,6 +1457,7 @@ async function executeToolCall(tc){
       if(window.pmView){
         if(!Array.isArray(args.operations) || !args.operations.length)
           return { ok:false, tool:name, error:"operations 必须是非空数组，每项是一个操作对象" };
+        const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
         const touchedIds = [...new Set(args.operations.map(o => o.target_id).filter(Boolean))];
         const beforeTexts = {};
         touchedIds.forEach(id => {
@@ -1466,6 +1467,7 @@ async function executeToolCall(tc){
         });
         const errMsg = window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
         if(errMsg === null){
+          lastSnapshot = snapshotBefore;   // 撤销按钮可用：回到 AI 修改前
           showToast(args.reply || "已修改");
           const afterParts = [];
           touchedIds.forEach(id => {
