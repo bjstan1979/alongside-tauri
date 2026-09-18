@@ -12935,11 +12935,15 @@
     const tr = view.state.tr;
     let changed = false;
     let offset = 0;
+    const seen = /* @__PURE__ */ new Set();
     doc3.forEach((node) => {
-      if (!node.attrs?.blockId) {
-        tr.setNodeMarkup(offset, null, { ...node.attrs, blockId: newBlockId() });
+      let bid = node.attrs?.blockId;
+      if (!bid || seen.has(bid)) {
+        bid = newBlockId();
+        tr.setNodeMarkup(offset, null, { ...node.attrs, blockId: bid });
         changed = true;
       }
+      seen.add(bid);
       offset += node.nodeSize;
     });
     if (changed) view.dispatch(tr);

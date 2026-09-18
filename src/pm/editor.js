@@ -347,11 +347,17 @@ export function ensurePMBlockIds(view) {
   const tr = view.state.tr;
   let changed = false;
   let offset = 0;
+  const seen = new Set();
   doc.forEach(node => {
-    if (!node.attrs?.blockId) {
-      tr.setNodeMarkup(offset, null, { ...node.attrs, blockId: newBlockId() });
+    let bid = node.attrs?.blockId;
+    // 缺失或与其他块重复都重新生成——重复 ID 会让 edit_workspace 按ID定位时
+    // 永远只命中第一个，其余同名块变成"模型看得见快照却删不掉"的残留
+    if (!bid || seen.has(bid)) {
+      bid = newBlockId();
+      tr.setNodeMarkup(offset, null, { ...node.attrs, blockId: bid });
       changed = true;
     }
+    seen.add(bid);
     offset += node.nodeSize;
   });
   if (changed) view.dispatch(tr);

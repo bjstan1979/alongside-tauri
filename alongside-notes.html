@@ -3625,6 +3625,7 @@ if(new URLSearchParams(location.search).get("pm") === "1"){
         { onTransaction: (tr, state) => {
             // 镜像桥：PM doc 变化 → 同步旧 editor DOM → saveAll/系统提示/九个工具全部无感知复用
             if (tr.docChanged) {
+              window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
               editor.innerHTML = window.__alongsidePM.docToHTML(state.doc);
               ensureBlockIds(); updateWatch(); saveAll();
             }
