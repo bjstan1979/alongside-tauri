@@ -3292,7 +3292,22 @@ function execFmt(cmd){
   saveAll();
 }
 /* 当前光标所在段落（含光标落在块末尾的场景） */
+/* 缓存光标所在段落：Firefox 点击工具栏按钮会让编辑器失焦、selection 塌缩到 body，
+   点击时再取 getSelection() 拿不到原段落（用户实测"无效"）。所以在编辑器里光标/按键
+   变化时就记住当前段落，按钮点击时用缓存的 DOM 引用——段落引用不会因焦点丢失而失效。 */
+let lastCaretBlock = null;
+function cacheCaretBlock(){
+  const sel = getSelection();
+  if(!sel.rangeCount) return;   // 失焦时保留上次缓存，Firefox 点按钮会清 selection
+  let node = sel.getRangeAt(0).startContainer;
+  node = node.nodeType === 3 ? node.parentElement : node;
+  while(node && node.parentNode !== editor) node = node.parentNode;
+  if(node && node.tagName === "P") lastCaretBlock = node;   // 只在光标确实落在编辑器段落里时更新
+}
 function currentHeadingBlock(){
+  cacheCaretBlock();
+  // 缓存优先：Firefox 点击工具栏后 selection 已塌缩到 body，实时取不到；缓存的段落引用仍然有效
+  if(lastCaretBlock && editor.contains(lastCaretBlock)) return lastCaretBlock;
   const sel = getSelection();
   if(!sel.rangeCount) return null;
   let node = sel.getRangeAt(0).startContainer;
@@ -3300,6 +3315,10 @@ function currentHeadingBlock(){
   while(node && node.parentNode !== editor) node = node.parentNode;
   return (node && node.tagName === "P") ? node : null;
 }
+editor.addEventListener("keyup", cacheCaretBlock);
+editor.addEventListener("mouseup", cacheCaretBlock);
+editor.addEventListener("focus", cacheCaretBlock);
+editor.addEventListener("input", cacheCaretBlock);
 /* 标题分级下拉：把当前段落在 h/h2/h3/h4/正文 之间切换 */
 function applyHeading(cls){
   const p = currentHeadingBlock();
