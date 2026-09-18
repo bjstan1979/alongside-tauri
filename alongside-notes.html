@@ -77,6 +77,7 @@ body{
 
 /* ---------- 工作区：纯净的纸 ---------- */
 .page{ height: calc(100vh - 52px); overflow-y:auto; }
+#pmHost{ max-width: 660px; margin: 0 auto; }
 .editor{
   max-width: 660px;
   margin: 0 auto;
@@ -630,7 +631,7 @@ body{
 </header>
 
 <div class="page">
-  <div class="editor" id="editor" contenteditable="true" spellcheck="false"></div>
+  <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->
 </div>
 
 <!-- 悬浮气泡：收起时是圆球，展开是面板，可拖到任何位置 -->
@@ -799,7 +800,10 @@ function dlogReq(tag, detail){ dlog("REQ", tag, detail); }
 function dlogRes(tag, detail){ dlog("RES", tag, detail); }
 function dlogErr(tag, detail){ dlog("ERR", tag, detail); }
 const $ = s => document.querySelector(s);
-const editor = $("#editor");
+/* 旧编辑器已删除。editorSeed 是启动种子字符串（localStorage/数据库恢复时填充），
+   PM 创建时作为初始文档；workspaceHTML 在 PM 未就绪时退回它。 */
+let editorSeed = "";
+const editor = { get innerHTML(){ return editorSeed; }, set innerHTML(v){ editorSeed = v; }, get textContent(){ return editorSeed.replace(/<[^>]*>/g, ""); } };
 const orb = $("#orb");
 const bubble = $("#bubble");
 const bThread = $("#bThread");
@@ -876,26 +880,21 @@ function newBlockId(){
   state.blockSeq += 1;
   return "b" + Date.now().toString(36) + "-" + state.blockSeq.toString(36);
 }
-function ensureBlockIds(root = editor){
-  [...root.children].forEach(n => {
-    if(!n.dataset.blockId) n.dataset.blockId = newBlockId();
-  });
-}
-/* PM 主编辑器模式的外部写入适配器：旧代码各处直接 editor.innerHTML=... 
-   在 PM 模式下需反向同步到 PM doc。所有直接赋值点改用本函数。 */
+function ensureBlockIds(){ /* blockId 由 PM ensurePMBlockIds 统一管理 */ }
+/* 外部写入适配器：全量替换 PM 文档并更新种子 */
 function setEditorHTML(html){
-  editor.innerHTML = html;
+  editorSeed = html;
   if(window.pmView && window.__alongsidePM){
     try{
       const doc = window.__alongsidePM.htmlToDoc(html);
       window.pmView.dispatch(window.pmView.state.tr.replaceWith(0, window.pmView.state.doc.content.size, doc.content));
       window.__alongsidePM.ensurePMBlockIds(window.pmView);
-    }catch(e){ console.error("[PM] 反向同步失败:", e.message); }
+    }catch(e){ console.error("[PM] 全量替换失败:", e.message); }
   }
 }
 /* 工作区容器判断：PM 模式下 pmHost 也属于工作区（划选/锚点等选区检查用） */
 function inWorkspace(node){
-  return editor.contains(node) || (window.pmView && window.pmView.dom && window.pmView.dom.contains(node));
+  return window.pmView && window.pmView.dom && window.pmView.dom.contains(node);
 }
 function workspaceHTML(){
   // 工作区 HTML 的唯一出口：PM doc 序列化（PM 未就绪时退回数据容器）
@@ -916,62 +915,22 @@ function saveAll(){
   clearTimeout(dbSaveTimer);
   dbSaveTimer = setTimeout(() => { toolSaveNote(null, true); }, 5000);
 }
-/* 把工作区里"纯文本样式的 Markdown"重新渲染：
-   旧版本保存的段落（如 <p>### 标题</p>）升级为真正的标题/列表/引用结构。
-   只处理纯文本段落（无子元素），不动用户已格式化的内容和 AI 生成块。 */
-/* 给旧版遗留的 AI 块补删除按钮（修复前保存的块没有 .art-del） */
-function upgradeLegacyArtBlocks(){
-  let fixed = 0;
-  document.querySelectorAll("#editor .art").forEach(art => {
-    if(art.querySelector(".art-del")) return;
-    const tag = art.querySelector(".art-tag");
-    if(!tag) return;
-    const btn = document.createElement("button");
-    btn.className = "art-del";
-    btn.title = "删除这个块";
-    btn.setAttribute("contenteditable", "false");
-    btn.innerHTML = '<i class="ph ph-x"></i>';
-    tag.appendChild(btn);
-    fixed++;
-  });
-  if(fixed){ saveAll(); dlogRes("upgrade", "补齐 " + fixed + " 个旧块的删除按钮"); }
-  return fixed;
-}
+/* 旧版遗留 AI 块补删除按钮：已无 #editor 容器，整段移除（PM 渲染自带完整结构） */
+function upgradeLegacyArtBlocks(){ return 0; }
+/* 旧 Markdown 遗留升级改为对种子字符串操作（不再依赖 DOM）：
+   含 ### 前缀等纯文本段落时整篇重渲染。 */
 function upgradeLegacyMarkdown(){
-  // 检测"纯文本 Markdown 遗留"：任何块级节点的全部内容是一段纯文本，
-  // 且文本以 Markdown 前缀开头。逐段原位替换，已有格式（class）的绝不碰。
-  let changed = false;
-  const blocks = [...editor.childNodes].filter(n => {
-    if(n.nodeType === 3) return n.textContent.trim().length > 0;   // 裸文本
-    if(n.nodeType !== 1) return false;
-    if(!["P", "DIV"].includes(n.tagName)) return false;
-    if(n.className && /\bh\b|art/.test(n.className)) return false; // 标题/AI块不碰
-    if(n.children.length > 0) return false;                        // 有子元素说明已格式化
-    return /^(#{1,4}\s|[-*+]\s|\d+\.\s|>\s|---\s*$)/.test(n.textContent.trim());
-  });
-  if(!blocks.length){
-    dlogErr("upgrade", "未检测到可升级的Markdown段落");
-    return false;
-  }
-  dlogReq("upgrade", "发现 " + blocks.length + " 个Markdown遗留段落: " +
-    JSON.stringify(blocks.slice(0,3).map(b => firstChars(b.textContent.trim(), 20))));
-  for(const node of blocks){
-    const text = node.textContent.trim();
-    const tpl = document.createElement("template");
-    tpl.innerHTML = mdToNoteHTML(text);
-    const rendered = tpl.content.firstChild;
-    if(!rendered) continue;
-    if(rendered.tagName === "P" && !rendered.className) continue;  // 解析无结构变化
-    node.parentNode.replaceChild(tpl.content, node);
-    changed = true;
-    dlogRes("upgrade", "已渲染: " + JSON.stringify(firstChars(text, 20)) + " → " + rendered.tagName + "." + (rendered.className||""));
-  }
-  if(changed){ saveAll(); dlogRes("upgrade", "工作区已更新保存"); }
-  return changed;
+  const html = editorSeed;
+  if(!html || !/(^|[>\\n])(#{1,4}\s|[-*+]\s|\d+\.\s|>\s)/.test(html.replace(/<[^>]*>/g, "\n"))) return false;
+  const upgraded = mdToNoteHTMLSafe(html.replace(/<[^>]*>/g, "\n"));
+  if(!upgraded.includes("class=")) return false;
+  editorSeed = upgraded;
+  dlogRes("upgrade", "旧版 Markdown 遗留已重渲染");
+  return true;
 }
 function loadNote(){
   const saved = localStorage.getItem("alongside.note");
-  if(saved && saved.includes("<p")){ editor.innerHTML = saved; } else { editor.innerHTML = SEED; }
+  editorSeed = (saved && saved.includes("<p")) ? saved : SEED;
   // 旧版本遗留的纯文本 Markdown（如 ### 开头的段落）升级渲染
   try{
     const upgraded = upgradeLegacyMarkdown();
@@ -979,8 +938,6 @@ function loadNote(){
   }catch(e){
     dlogErr("upgrade", "升级失败: " + e.message);
   }
-  ensureBlockIds();
-  try{ upgradeLegacyArtBlocks(); }catch(e){ dlogErr("upgrade", "补按钮失败: " + e.message); }
   const m = localStorage.getItem("alongside.mode");
   if(m && COOLDOWN.hasOwnProperty(m)){ state.mode = m; syncModeUI(); }
 }
@@ -1013,23 +970,24 @@ function timeStr(){
 function firstChars(s, n){ s = s.replace(/\s+/g," "); return s.length > n ? s.slice(0, n) + "…" : s; }
 function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
 function noteParas(){
-  const paras = [...editor.children].filter(n =>
-    (n.tagName === "P" || n.tagName === "DIV") && n.textContent.trim());
-  // contenteditable 的经典陷阱：删空后直接输入，文字会裸露在编辑器根节点上
-  // （不在任何 <p> 里），这里把这些裸文本节点也当作段落收进来，
-  // 否则模型、字数统计、导出都会漏看正文
-  editor.childNodes.forEach(n => {
-    if(n.nodeType === 3 && n.textContent.trim()) paras.push(n);
-  });
-  return paras;
+  // PM doc 段落（title 除外），返回包装对象保持旧调用方兼容
+  if(window.pmView){
+    return [...window.pmView.state.doc.content.content]
+      .filter(n => n.type.name !== "title")
+      .map(n => ({ textContent: n.textContent }));
+  }
+  // PM 未就绪：从种子 HTML 提取
+  const tpl = document.createElement("template");
+  tpl.innerHTML = editorSeed;
+  return [...tpl.content.querySelectorAll("p")].filter(p => p.textContent.trim());
 }
 function currentPara(){
-  const sel = getSelection();
-  if(!sel.rangeCount) return null;
-  let n = sel.getRangeAt(0).startContainer;
-  if(n.nodeType === 3) n = n.parentNode;
-  while(n && n.parentNode !== editor) n = n.parentNode;
-  return (n && n !== editor) ? n : null;
+  // PM 光标块
+  if(window.pmView){
+    const info = window.__alongsidePM.currentPMBlock(window.pmView);
+    return info ? { textContent: info.node.textContent } : null;
+  }
+  return null;
 }
 function findParaByQuote(q){
   if(!q) return null;
@@ -1485,9 +1443,7 @@ async function executeToolCall(tc){
         const { getTitleText, setTitleText } = window.__alongsidePM;
         try{
           const newTitle = setTitleText(window.pmView, args.title);
-          // 同步镜像 + 系统提示可见 + 保存
-          editor.innerHTML = window.__alongsidePM.docToHTML(window.pmView.state.doc);
-          ensureBlockIds(); updateWatch(); saveAll();
+          updateWatch(); saveAll();
           return { ok:true, tool:name, summary: "标题已改为「" + newTitle + "」。当前标题就是「" + newTitle + "」。" };
         }catch(e){ return { ok:false, tool:name, error: e.message }; }
       }
@@ -1644,60 +1600,6 @@ function friendlyError(err){
     return "模型返回了错误（" + code + "）：检查设置里的接口地址和模型名。";
   }
   return "调用模型失败了：" + msg + "\n检查一下右上角设置里的接口和 Key。";
-}
-/* 新工作区协议：直接操作带稳定 ID 的 DOM 块，不再先把整篇笔记转成 Markdown 再重建。
-   这样插入/替换只触碰目标块，锚点、组件和未修改格式都能保留。 */
-function markdownFragment(md){
-  // 防御：模型有时会把系统提示里的 block 标签当正文复制回来（如清空笔记时把整个快照原样回写）。
-  // 标签行绝不是内容，入渲染前剥掉。
-  const clean = String(md || "")
-    .replace(/^\s*\[block id=\\?"[^"\\]*\\?"[^\]]*\]\s*$/gm, "")   // 引号兼容 \" 双重转义形态
-    .replace(/^\s*\[\\?\/block\]\s*$/gm, "");
-  const tpl = document.createElement("template");
-  tpl.innerHTML = mdToNoteHTMLSafe(clean);
-  if(!tpl.content.childNodes.length) throw new Error("插入内容为空");
-  ensureBlockIds(tpl.content);
-  return tpl.content;
-}
-function blockById(root, id){
-  return [...root.children].find(n => n.dataset.blockId === id) || null;
-}
-function validateWorkspaceOp(op, index){
-  const kind = String(op?.op || "");
-  const positional = ["insert_before","insert_after","replace","delete","move_before","move_after","replace_range"];
-  if(positional.includes(kind) && !op.target_id) throw new Error("第 " + index + " 条操作缺少 target_id");
-  if(kind === "replace_range" && !op.end_id) throw new Error("第 " + index + " 条 replace_range 缺少 end_id（区间终点块ID）");
-  if(kind === "replace_text" && (!op.target_id || !op.find_text)) throw new Error("第 " + index + " 条局部修改缺少 target_id 或 find_text");
-  if(["insert_before","insert_after","replace","replace_range","prepend","append","replace_all"].includes(kind) && typeof op.markdown !== "string") throw new Error("第 " + index + " 条操作缺少 markdown");
-  if(kind === "replace_text" && typeof op.text !== "string") throw new Error("第 " + index + " 条局部修改缺少 text");
-  if(["move_before","move_after"].includes(kind) && !op.destination_id) throw new Error("第 " + index + " 条移动操作缺少 destination_id");
-}
-function replaceTextInBlock(block, find, replacement){
-  const badgeText = [...block.querySelectorAll(".anchor-badge")].map(b => b.textContent).join("");
-  const text = block.textContent.endsWith(badgeText) && badgeText ? block.textContent.slice(0, -badgeText.length) : block.textContent;
-  const hits = text.split(find).length - 1;
-  if(!find || hits !== 1) throw new Error("块内原文必须唯一命中，实际命中 " + hits + " 处");
-  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  let n, joined = "";
-  while((n = walker.nextNode())){ nodes.push({ node:n, start:joined.length, end:joined.length+n.data.length }); joined += n.data; }
-  const start = joined.indexOf(find), end = start + find.length;
-  const first = nodes.find(x => start >= x.start && start <= x.end);
-  const last = [...nodes].reverse().find(x => end >= x.start && end <= x.end);
-  if(!first || !last) throw new Error("无法定位块内文本");
-  const before = first.node.data.slice(0, start - first.start);
-  const after = last.node.data.slice(end - last.start);
-  first.node.data = before + replacement + after;
-  let clearing = false;
-  if(first === last){
-    first.node.data = before + replacement + after;
-    return;
-  }
-  for(const x of nodes){
-    if(x === first){ clearing = true; continue; }
-    if(clearing) x.node.data = "";
-    if(x === last) break;
-  }
 }
 /* 并肩主动开口（停顿评论等） */
 function say({ quote, body, insert }){
@@ -3134,8 +3036,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
 {
   const pmHost = document.createElement("div");
   pmHost.id = "pmHost";
-  editor.parentNode.insertBefore(pmHost, editor);
-  editor.style.display = "none";   // 数据容器，无交互
+  $(".page").prepend(pmHost);
   const script = document.createElement("script");
   script.src = "/alongside-pm.js";
   script.onload = () => {
@@ -3150,13 +3051,12 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
       }
       window.pmView = window.__alongsidePM.createPMEditor(
         pmHost,
-        editor.innerHTML,
+        editorSeed,
         { onTransaction: (tr, state) => {
-            // 镜像桥：PM doc 变化 → 同步旧 editor DOM → saveAll/系统提示/九个工具全部无感知复用
+            // PM doc 变化：blockId 修正 + 保存 + 停顿观察（不再写任何镜像 DOM）
             if (tr.docChanged) {
               window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
-              editor.innerHTML = window.__alongsidePM.docToHTML(state.doc);
-              ensureBlockIds(); updateWatch(); saveAll();
+              updateWatch(); saveAll();
               if(!tr.getMeta("alongside-remote")) armPauseTimer();    // 停顿观察：用户真实输入（工具批量写入不算）
             }
           } }

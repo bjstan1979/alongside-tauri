@@ -106,12 +106,12 @@ check("P2-2d", "## → h", /class="h"/.test(M.mdToNoteHTML("## 二")) && !/class
 /* ============ 回归：导出端标题映射（静态检查） ============ */
 head("导出端对称映射静态检查");
 {
-  const exp = sliceFn(script, "function noteToMarkdown(");
-  check("EXP-1", "导出 .h2 → ###", exp.includes('cls === "h2") lines.push("### "'));
-  check("EXP-2", "导出 .h3 → ####", exp.includes('cls === "h3") lines.push("#### "'));
-  check("EXP-3", "导出 .h4 → #####", exp.includes('cls === "h4") lines.push("##### "'));
-  const expImg = exp.includes('n.querySelector("img")') && exp.includes('lines.push("![]("');
-  check("EXP-4", "导出含图片分支（![](src) + alt 注释）", expImg);
+  // noteToMarkdown 已切换为 PM docToMarkdown（src/pm/editor.js）——检查新实现
+  const pm = require("fs").readFileSync("src/pm/editor.js", "utf8");
+  check("EXP-1", "导出 heading → ###（h2）", pm.includes('"#".repeat(lv)'));
+  check("EXP-2", "导出表格 → 管道表格", pm.includes('cells.join(" | ")'));
+  check("EXP-3", "导出 todo → - [ ] / - [x]", pm.includes('- [ ] ') && pm.includes('- [x] '));
+  check("EXP-4", "导出含图片分支（![](src) + alt 注释）", pm.includes('![](') && pm.includes('alongside-img-alt'));
 }
 
 console.log("\n" + "═".repeat(60));
