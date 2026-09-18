@@ -3044,18 +3044,35 @@ async function restoreWorkspaceForSession(){
     if(!res.ok) return false;
     const { note } = await res.json();
     if(!note) return false;
-    // 一致性保护：本地草稿与库内版本不同时，以屏幕上已有的为准，不静默换库。
-    // （曾发生：库内同会话下有一篇更新的其他笔记，启动时把用户正在看的笔记静默换掉，
-    //   用户与模型看到的内容从此不一致。）真正想切到库里另一篇，走笔记列表显式打开。
+    // 一致性保护：本地草稿与库内版本不同时，不再静默选边——
+    // 旧版静默保本地会丢掉用户在其他设备/标签页的更新，静默换库则会丢本地未保存修改。
+    // 改为：检测到冲突时把选择权交给用户（对话流出两个按钮）。
     const localHtml = localStorage.getItem("alongside.note");
-    const dbHtml = note.content_html || "";
-    if(localHtml && dbHtml && localHtml.trim() !== dbHtml.trim() && note.title !== NOTE_NAME){
-      dlogErr("restore", "库内笔记与本地草稿不一致，保留本地版本：库=" + note.title + " 本地=" + NOTE_NAME);
-      return false;
+    const dbHtml = note.content_html || (note.content_md ? mdToNoteHTMLSafe(note.content_md) : "");
+    const norm = h => (h || "").replace(/\s+/g, " ").replace(/ data-block-id="[^"]*"/g, "").trim();
+    if(localHtml && dbHtml && norm(localHtml) !== norm(dbHtml)){
+      dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
+      // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
+      state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml };
+      setTimeout(() => {
+        if(!state._conflictPending) return;   // 已由 boot 在历史恢复后处理
+        addAIMsg({
+          body: "这篇笔记有<b>两个不同的版本</b>：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + (note.updated_at || "?") + "）。用哪个？",
+          actions: [
+            { label: "保留本地草稿", onClick: () => { addAIMsg({ body: "好，继续用本地草稿。数据库版本还留着，随时可以在笔记列表里打开对比。" }); } },
+            { label: "用数据库版本", onClick: () => {
+                setEditorHTML(dbHtml);
+                saveAll(); updateWatch();
+                addAIMsg({ body: "已切换到数据库版本，本地草稿已被覆盖。" });
+              } },
+          ],
+          meta:{kind:"conflict_prompt"}, skipLog:true,
+        });
+        state._conflictPending = null;
+      }, 1500);
+      return false;   // 默认先保持本地（现状），用户可一键切换
     }
-    editor.innerHTML = dbHtml || mdToNoteHTMLSafe(note.content_md || "");
-    ensureBlockIds();
-    try{ upgradeLegacyArtBlocks(); }catch(e){}
+    setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""));
     updateWatch();
     return true;
   }catch(e){ return false; }
@@ -3147,6 +3164,22 @@ async function restoreHistory(){
 }
 const restored = await restoreHistory();
 state.restoredFromReload = restored;
+// 库/本地版本冲突询问：等对话历史恢复完再出，避免淹没在恢复消息里
+if(state._conflictPending){
+  const c = state._conflictPending; state._conflictPending = null;
+  addAIMsg({
+    body: "这篇笔记有<b>两个不同的版本</b>：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + c.updatedAt + "）。用哪个？",
+    actions: [
+      { label: "保留本地草稿", onClick: () => { addAIMsg({ body: "好，继续用本地草稿。数据库版本还留着，随时可以在笔记列表里打开对比。" }); } },
+      { label: "用数据库版本", onClick: () => {
+          setEditorHTML(c.dbHtml);
+          saveAll(); updateWatch();
+          addAIMsg({ body: "已切换到数据库版本，本地草稿已被覆盖。" });
+        } },
+    ],
+    meta:{kind:"conflict_prompt"}, skipLog:true,
+  });
+}
 fitPlaceholderHeight();
 if(!restored) setTimeout(()=> startupGreeting(), 1100);
 }
