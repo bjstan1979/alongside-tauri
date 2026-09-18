@@ -24,7 +24,7 @@ const { firefox } = require("playwright");
   await page.waitForTimeout(300);
   const s1 = await page.evaluate(() => {
     const st = window.__alongsidePM.anchorKey.getState(window.pmView.state);
-    return { a: st.a != null, b: st.b != null, badge数: document.querySelectorAll("#pmPlace .anchor-badge").length };
+    return { a: st.a != null, b: st.b != null, badge数: document.querySelectorAll("#pmHost .anchor-badge").length };
   });
   // Ctrl+点击第二段 → 锚点2
   const p2 = await page.locator("#pmHost .pm-editor > p").nth(1).boundingBox();
@@ -34,7 +34,7 @@ const { firefox } = require("playwright");
   await page.waitForTimeout(300);
   const s2 = await page.evaluate(() => {
     const st = window.__alongsidePM.anchorKey.getState(window.pmView.state);
-    return { a: st.a != null, b: st.b != null, badge数: document.querySelectorAll("#pmPlace .anchor-badge").length };
+    return { a: st.a != null, b: st.b != null, badge数: document.querySelectorAll("#pmHost .anchor-badge").length };
   });
   // Ctrl+点击锚点1段落 → 取消
   await page.keyboard.down("Control");
@@ -43,7 +43,7 @@ const { firefox } = require("playwright");
   await page.waitForTimeout(300);
   const s3 = await page.evaluate(() => {
     const st = window.__alongsidePM.anchorKey.getState(window.pmView.state);
-    return { a: st.a === null, b: st.b != null, badge数: document.querySelectorAll("#pmPlace .anchor-badge").length };
+    return { a: st.a === null, b: st.b != null, badge数: document.querySelectorAll("#pmHost .anchor-badge").length };
   }, result);
   console.log(JSON.stringify({ engine: "firefox", Ctrl点击下锚1: s1, Ctrl点击下锚2: s2, Ctrl点击取消: s3, jsErrors: errors }, null, 2));
   await browser.close();

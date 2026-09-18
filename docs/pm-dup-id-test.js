@@ -10,9 +10,9 @@ const { firefox } = require("playwright");
   const result = await page.evaluate(() => {
     const PM = window.__alongsidePM;
     if (window.pmView) { window.pmView.destroy(); delete window.pmView; }
-    document.getElementById("pmPlace").innerHTML = "";
+    document.getElementById("pmHost").innerHTML = "";
     // 故意构造重复ID（用户遇到的形态）
-    window.pmView = PM.createPMEditor(document.getElementById("pmPlace"),
+    window.pmView = PM.createPMEditor(document.getElementById("pmHost"),
       '<p data-block-id="dup">文字A</p><p data-block-id="dup">文字B</p><p data-block-id="dup"></p><p data-block-id="dup">文字C</p>', {});
     const idsBefore = [...window.pmView.state.doc.content.content].map(n => n.attrs.blockId);
     PM.ensurePMBlockIds(window.pmView);

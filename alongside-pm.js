@@ -12745,8 +12745,12 @@
         content: "inline*",
         group: "block",
         defining: true,
-        parseDOM: [{ tag: "p.note-title" }, { tag: "h1.note-title" }],
-        toDOM: () => ["p", { class: "note-title" }, 0]
+        attrs: { blockId: { default: null } },
+        parseDOM: [
+          { tag: "p.note-title", getAttrs: (dom) => ({ blockId: dom.getAttribute("data-block-id") }) },
+          { tag: "h1.note-title", getAttrs: (dom) => ({ blockId: dom.getAttribute("data-block-id") }) }
+        ],
+        toDOM: (node) => ["p", { class: "note-title", "data-block-id": node.attrs.blockId || void 0 }, 0]
       },
       paragraph: {
         content: "inline*",
@@ -13307,7 +13311,7 @@
       },
       handleClickOn(view, pos, node, nodePos, event, direct) {
         if (!(event.ctrlKey || event.metaKey)) return false;
-        if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
+        if (!["paragraph", "heading", "title"].includes(node.type.name)) return false;
         return anchorInteract(view, node, nodePos, pos);
       }
     }

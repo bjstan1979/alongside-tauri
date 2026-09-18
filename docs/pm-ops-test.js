@@ -14,7 +14,7 @@ const { firefox } = require("playwright");
     const PM = window.__alongsidePM;
     // 初始文档：三段带 blockId
     const view = PM.createPMEditor(
-      document.getElementById("pmPlace"),
+      document.getElementById("pmHost"),
       '<p data-block-id="a1">第一段内容</p><p data-block-id="a2">第二段内容</p><p data-block-id="a3">第三段内容</p>',
       {}
     );

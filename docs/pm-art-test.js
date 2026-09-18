@@ -10,8 +10,8 @@ const { firefox } = require("playwright");
   const result = await page.evaluate(() => {
     const PM = window.__alongsidePM;
     if (window.pmView) { window.pmView.destroy(); delete window.pmView; }
-    document.getElementById("pmPlace").innerHTML = "";
-    const view = PM.createPMEditor(document.getElementById("pmPlace"),
+    document.getElementById("pmHost").innerHTML = "";
+    const view = PM.createPMEditor(document.getElementById("pmHost"),
       '<p class="h">测试笔记</p><p>正文一段。</p>', {});
     PM.ensurePMBlockIds(view);
     const out = {};
@@ -25,7 +25,7 @@ const { firefox } = require("playwright");
     const doc3 = PM.htmlToDoc('<div class="art img" data-block-id="img1"><div class="art-tag">图片 · 并肩生成</div><img src="/images/test.png" alt="测试图"></div>');
     out.图片解析 = doc3.firstChild.type.name === "art" && doc3.firstChild.attrs.payload.src === "/images/test.png";
     // 3) docToHTML 往返（保存链路）
-    const view2 = PM.createPMEditor(document.getElementById("pmPlace"),
+    const view2 = PM.createPMEditor(document.getElementById("pmHost"),
       '<p class="h">标题</p><p data-block-id="k1">正文</p>', {});
     const html = PM.docToHTML(view2.state.doc);
     out.往返 = { 含标题: html.includes('class="h"'), 含正文: html.includes("正文"), 含blockId: html.includes("data-block-id") };
