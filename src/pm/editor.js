@@ -223,6 +223,155 @@ function escapeHTML(s) {
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
+/* ---------- edit_workspace → PM 事务映射（任务2核心） ----------
+   十一种 op 全部映射为一个事务：任一步抛错则事务不派发，工作区保持原样
+   （与旧克隆 DOM 事务语义一致，且由 PM 保证原子性）。
+   所有定位先解析为整数 pos（比 blockId+DOM 查找更精确）。 */
+let _blockSeq = 0;
+function newBlockId(){
+  _blockSeq += 1;
+  return "b" + Date.now().toString(36) + "-" + _blockSeq.toString(36);
+}
+function blockIndexAt(doc, targetId) {
+  let found = null;
+  doc.forEach((node, offset, i) => {
+    if (node.attrs?.blockId === targetId) found = { index: i, pos: offset, node };
+  });
+  if (!found) throw new Error("找不到目标块 " + targetId);
+  return found;
+}
+
+function mdToPMNode(md) {
+  // 轻量 markdown → PM node（段内纯文本 + 标题，v1 范围）
+  const out = [];
+  const lines = String(md || "").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const L = lines[i];
+    const hm = L.match(/^(#{1,4})\s+(.*)$/);
+    if (hm) {
+      const text = hm[2].trim();
+      if (text) out.push({ type: "heading", attrs: { level: hm[1].length }, content: [{ type: "text", text }] });
+      continue;
+    }
+    if (/^(-{3,}|\*{3,})\s*$/.test(L)) continue;   // hr 忽略（迁移期）
+    const text = L.trim();
+    if (text) out.push({ type: "paragraph", content: [{ type: "text", text }] });
+  }
+  if (!out.length) out.push({ type: "paragraph" });
+  return out.map(j => Node.fromJSON(schema, { ...j, attrs: { ...(j.attrs || {}), blockId: newBlockId() } }));
+}
+
+/* 返回 null=成功；失败返回错误文本。ops 与旧协议同形。
+   注意：ops 序列在同一个事务里逐步应用，每步基于上一步后的文档重新解析位置 */
+export function applyWorkspaceOps(view, ops) {
+  let doc = view.state.doc;
+  const tr = view.state.tr;
+  try {
+    for (let i = 0; i < ops.length; i++) {
+      const op = ops[i] || {};
+      const kind = String(op.op || "");
+      const target = op.target_id ? blockIndexAt(doc, String(op.target_id)) : null;
+      const nodesOf = md => mdToPMNode(md);
+
+      if (kind === "replace_range") {
+        if (!op.end_id) throw new Error("第 " + (i+1) + " 条 replace_range 缺少 end_id");
+        const end = blockIndexAt(doc, String(op.end_id));
+        if (end.index < target.index) throw new Error("第 " + (i+1) + " 条 replace_range 终点在起点之前");
+        const from = target.pos, to = end.pos + end.node.nodeSize;
+        tr.replaceWith(from, to, nodesOf(op.markdown));
+        doc = tr.doc;
+        continue;
+      }
+      if (kind === "replace") {
+        const from = target.pos, to = target.pos + target.node.nodeSize;
+        tr.replaceWith(from, to, nodesOf(op.markdown));
+        doc = tr.doc;
+        continue;
+      }
+      if (kind === "delete") {
+        tr.delete(target.pos, target.pos + target.node.nodeSize);
+        doc = tr.doc;
+        continue;
+      }
+      if (kind === "replace_text") {
+        const text = target.node.textContent;
+        const find = String(op.find_text || "");
+        const hits = find ? text.split(find).length - 1 : 0;
+        if (hits !== 1) throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " + hits + " 处");
+        const from = target.pos + 1 + text.indexOf(find);   // +1 进入块内
+        tr.replaceWith(from, from + find.length, schema.text(String(op.text)));
+        doc = tr.doc;
+        continue;
+      }
+      if (kind === "insert_before" || kind === "insert_after") {
+        const pos = kind === "insert_before" ? target.pos : target.pos + target.node.nodeSize;
+        tr.insert(pos, nodesOf(op.markdown));
+        doc = tr.doc;
+        continue;
+      }
+      if (kind === "move_before" || kind === "move_after") {
+        if (!op.destination_id) throw new Error("第 " + (i+1) + " 条移动操作缺少 destination_id");
+        const dest = blockIndexAt(doc, String(op.destination_id));
+        if (dest.index === target.index) throw new Error("移动起点和终点不能相同");
+        const size = target.node.nodeSize;
+        const slice = doc.slice(target.pos, target.pos + size);
+        tr.delete(target.pos, target.pos + size);
+        const destPos = blockIndexAt(tr.doc, String(op.destination_id));
+        tr.insert(kind === "move_before" ? destPos.pos : destPos.pos + destPos.node.nodeSize, slice.content);
+        doc = tr.doc;
+        continue;
+      }
+      if (kind === "append" || kind === "prepend") {
+        tr.insert(kind === "append" ? doc.content.size : 0, nodesOf(op.markdown));
+        doc = tr.doc;
+        continue;
+      }
+      if (kind === "replace_all") {
+        tr.replaceWith(0, doc.content.size, nodesOf(op.markdown));
+        doc = tr.doc;
+        continue;
+      }
+      throw new Error("第 " + (i+1) + " 条操作类型未知：" + kind +
+        "。可用操作：insert_before / insert_after / replace / replace_range / replace_text / delete / move_before / move_after / prepend / append / replace_all。");
+    }
+  } catch (err) {
+    return err.message;   // 事务未派发，工作区原样
+  }
+  view.dispatch(tr);   // 整批原子生效
+  return null;
+}
+
+/* 给文档中缺 blockId 的顶层节点补齐（旧数据/新插入都可能缺） */
+export function ensurePMBlockIds(view) {
+  const doc = view.state.doc;
+  const tr = view.state.tr;
+  let changed = false;
+  let offset = 0;
+  doc.forEach(node => {
+    if (!node.attrs?.blockId) {
+      tr.setNodeMarkup(offset, null, { ...node.attrs, blockId: newBlockId() });
+      changed = true;
+    }
+    offset += node.nodeSize;
+  });
+  if (changed) view.dispatch(tr);
+  return changed;
+}
+
+/* doc → 系统提示 block 快照：带整数位置区间（比旧 [block id] 更精确） */
+export function buildBlockSnapshot(doc) {
+  const blocks = [];
+  doc.forEach((node, offset) => {
+    const type = node.type.name === "heading" ? "标题" : node.type.name === "art" ? "组件" : "段落";
+    const bid = node.attrs?.blockId || "";
+    blocks.push(
+      "[block id=" + bid + " pos=" + offset + ".." + (offset + node.nodeSize) + " type=" + type + "]\n" +
+      node.textContent + "\n[/block]"
+    );
+  });
+  return blocks.join("\n\n");
+}
+
 /* ---------- 编辑器初始化 ---------- */
 export function createPMEditor(place, initialHTML, { onTransaction } = {}) {
   const doc = htmlToDoc(initialHTML);

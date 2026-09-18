@@ -12824,6 +12824,138 @@
   function escapeHTML(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
+  var _blockSeq = 0;
+  function newBlockId() {
+    _blockSeq += 1;
+    return "b" + Date.now().toString(36) + "-" + _blockSeq.toString(36);
+  }
+  function blockIndexAt(doc3, targetId) {
+    let found2 = null;
+    doc3.forEach((node, offset, i2) => {
+      if (node.attrs?.blockId === targetId) found2 = { index: i2, pos: offset, node };
+    });
+    if (!found2) throw new Error("\u627E\u4E0D\u5230\u76EE\u6807\u5757 " + targetId);
+    return found2;
+  }
+  function mdToPMNode(md) {
+    const out = [];
+    const lines = String(md || "").split("\n");
+    for (let i2 = 0; i2 < lines.length; i2++) {
+      const L = lines[i2];
+      const hm = L.match(/^(#{1,4})\s+(.*)$/);
+      if (hm) {
+        const text2 = hm[2].trim();
+        if (text2) out.push({ type: "heading", attrs: { level: hm[1].length }, content: [{ type: "text", text: text2 }] });
+        continue;
+      }
+      if (/^(-{3,}|\*{3,})\s*$/.test(L)) continue;
+      const text = L.trim();
+      if (text) out.push({ type: "paragraph", content: [{ type: "text", text }] });
+    }
+    if (!out.length) out.push({ type: "paragraph" });
+    return out.map((j) => Node.fromJSON(schema, { ...j, attrs: { ...j.attrs || {}, blockId: newBlockId() } }));
+  }
+  function applyWorkspaceOps(view, ops) {
+    let doc3 = view.state.doc;
+    const tr = view.state.tr;
+    try {
+      for (let i2 = 0; i2 < ops.length; i2++) {
+        const op = ops[i2] || {};
+        const kind = String(op.op || "");
+        const target = op.target_id ? blockIndexAt(doc3, String(op.target_id)) : null;
+        const nodesOf = (md) => mdToPMNode(md);
+        if (kind === "replace_range") {
+          if (!op.end_id) throw new Error("\u7B2C " + (i2 + 1) + " \u6761 replace_range \u7F3A\u5C11 end_id");
+          const end = blockIndexAt(doc3, String(op.end_id));
+          if (end.index < target.index) throw new Error("\u7B2C " + (i2 + 1) + " \u6761 replace_range \u7EC8\u70B9\u5728\u8D77\u70B9\u4E4B\u524D");
+          const from2 = target.pos, to = end.pos + end.node.nodeSize;
+          tr.replaceWith(from2, to, nodesOf(op.markdown));
+          doc3 = tr.doc;
+          continue;
+        }
+        if (kind === "replace") {
+          const from2 = target.pos, to = target.pos + target.node.nodeSize;
+          tr.replaceWith(from2, to, nodesOf(op.markdown));
+          doc3 = tr.doc;
+          continue;
+        }
+        if (kind === "delete") {
+          tr.delete(target.pos, target.pos + target.node.nodeSize);
+          doc3 = tr.doc;
+          continue;
+        }
+        if (kind === "replace_text") {
+          const text = target.node.textContent;
+          const find = String(op.find_text || "");
+          const hits = find ? text.split(find).length - 1 : 0;
+          if (hits !== 1) throw new Error("\u7B2C " + (i2 + 1) + " \u6761\u5757\u5185\u539F\u6587\u5FC5\u987B\u552F\u4E00\u547D\u4E2D\uFF0C\u5B9E\u9645\u547D\u4E2D " + hits + " \u5904");
+          const from2 = target.pos + 1 + text.indexOf(find);
+          tr.replaceWith(from2, from2 + find.length, schema.text(String(op.text)));
+          doc3 = tr.doc;
+          continue;
+        }
+        if (kind === "insert_before" || kind === "insert_after") {
+          const pos = kind === "insert_before" ? target.pos : target.pos + target.node.nodeSize;
+          tr.insert(pos, nodesOf(op.markdown));
+          doc3 = tr.doc;
+          continue;
+        }
+        if (kind === "move_before" || kind === "move_after") {
+          if (!op.destination_id) throw new Error("\u7B2C " + (i2 + 1) + " \u6761\u79FB\u52A8\u64CD\u4F5C\u7F3A\u5C11 destination_id");
+          const dest = blockIndexAt(doc3, String(op.destination_id));
+          if (dest.index === target.index) throw new Error("\u79FB\u52A8\u8D77\u70B9\u548C\u7EC8\u70B9\u4E0D\u80FD\u76F8\u540C");
+          const size = target.node.nodeSize;
+          const slice2 = doc3.slice(target.pos, target.pos + size);
+          tr.delete(target.pos, target.pos + size);
+          const destPos = blockIndexAt(tr.doc, String(op.destination_id));
+          tr.insert(kind === "move_before" ? destPos.pos : destPos.pos + destPos.node.nodeSize, slice2.content);
+          doc3 = tr.doc;
+          continue;
+        }
+        if (kind === "append" || kind === "prepend") {
+          tr.insert(kind === "append" ? doc3.content.size : 0, nodesOf(op.markdown));
+          doc3 = tr.doc;
+          continue;
+        }
+        if (kind === "replace_all") {
+          tr.replaceWith(0, doc3.content.size, nodesOf(op.markdown));
+          doc3 = tr.doc;
+          continue;
+        }
+        throw new Error("\u7B2C " + (i2 + 1) + " \u6761\u64CD\u4F5C\u7C7B\u578B\u672A\u77E5\uFF1A" + kind + "\u3002\u53EF\u7528\u64CD\u4F5C\uFF1Ainsert_before / insert_after / replace / replace_range / replace_text / delete / move_before / move_after / prepend / append / replace_all\u3002");
+      }
+    } catch (err) {
+      return err.message;
+    }
+    view.dispatch(tr);
+    return null;
+  }
+  function ensurePMBlockIds(view) {
+    const doc3 = view.state.doc;
+    const tr = view.state.tr;
+    let changed = false;
+    let offset = 0;
+    doc3.forEach((node) => {
+      if (!node.attrs?.blockId) {
+        tr.setNodeMarkup(offset, null, { ...node.attrs, blockId: newBlockId() });
+        changed = true;
+      }
+      offset += node.nodeSize;
+    });
+    if (changed) view.dispatch(tr);
+    return changed;
+  }
+  function buildBlockSnapshot(doc3) {
+    const blocks = [];
+    doc3.forEach((node, offset) => {
+      const type = node.type.name === "heading" ? "\u6807\u9898" : node.type.name === "art" ? "\u7EC4\u4EF6" : "\u6BB5\u843D";
+      const bid = node.attrs?.blockId || "";
+      blocks.push(
+        "[block id=" + bid + " pos=" + offset + ".." + (offset + node.nodeSize) + " type=" + type + "]\n" + node.textContent + "\n[/block]"
+      );
+    });
+    return blocks.join("\n\n");
+  }
   function createPMEditor(place, initialHTML, { onTransaction } = {}) {
     const doc3 = htmlToDoc(initialHTML);
     const state = EditorState.create({
@@ -12856,5 +12988,5 @@
   }
 
   // src/entry-pm.js
-  window.__alongsidePM = { createPMEditor, htmlToDoc, docToHTML, schema, undo, redo };
+  window.__alongsidePM = { createPMEditor, htmlToDoc, docToHTML, schema, undo, redo, applyWorkspaceOps, buildBlockSnapshot, ensurePMBlockIds };
 })();
