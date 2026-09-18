@@ -413,6 +413,29 @@ function withinPara(doc, pos, paraPos, paraSize) {
   return pos >= paraPos && pos <= paraPos + paraSize;
 }
 
+function anchorInteract(view, node, nodePos, pos) {
+  const st = anchorKey.getState(view.state);
+  const inA = st.a != null && withinPara(view.state, st.a, nodePos, node.nodeSize);
+  const inB = st.b != null && withinPara(view.state, st.b, nodePos, node.nodeSize);
+  // 锚点存点击的精确位置（行中间点击就在中间显示），钳制在段内文字范围
+  const anchorPos = Math.max(nodePos + 1, Math.min(pos, nodePos + node.nodeSize - 1));
+  if (inA) { view.dispatch(view.state.tr.setMeta(anchorKey, { a: null })); (window.showToast || console.log)("锚点1 取消了"); return true; }
+  if (inB) { view.dispatch(view.state.tr.setMeta(anchorKey, { b: null })); (window.showToast || console.log)("锚点2 取消了"); return true; }
+  if (st.a == null) {
+    view.dispatch(view.state.tr.setMeta(anchorKey, { a: anchorPos }));
+    (window.showToast || console.log)("锚点1 下好了，再在结尾处 Ctrl+点击下锚点2");
+    return true;
+  }
+  if (st.b == null) {
+    view.dispatch(view.state.tr.setMeta(anchorKey, { b: anchorPos }));
+    (window.showToast || console.log)("锚点2 下好了，对我说「补上两个锚点之间的剧情」");
+    return true;
+  }
+  view.dispatch(view.state.tr.setMeta(anchorKey, { a: anchorPos }));
+  (window.showToast || console.log)("锚点已重置：这里现在是锚点1");
+  return true;
+}
+
 export const anchorPlugin = new Plugin({
   key: anchorKey,
   state: {
@@ -435,11 +458,9 @@ export const anchorPlugin = new Plugin({
       const decos = [];
       const build = (pos, label) => {
         if (pos == null || pos < 0 || pos > state.doc.content.size) return;
-        let $pos;
-        try { $pos = state.doc.resolve(pos); } catch (e) { return; }
-        // 锚点徽章挂在所在段落末尾
-        const endOfPara = $pos.after(1);
-        decos.push(Decoration.widget(endOfPara, () => {
+        try { state.doc.resolve(pos); } catch (e) { return; }
+        // 徽章挂在锚点精确位置（行中间点击就在中间显示）
+        decos.push(Decoration.widget(pos, () => {
           const span = document.createElement("span");
           span.className = "anchor-badge";
           span.setAttribute("contenteditable", "false");
@@ -452,37 +473,14 @@ export const anchorPlugin = new Plugin({
       return DecorationSet.create(state.doc, decos);
     },
     handleDoubleClickOn(view, pos, node, nodePos, event, direct) {
-      // 双击段落空白 → 下锚/取消。锚点存段落内位置（跟随编辑映射）
       if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
-      const anchors = anchorKey.getState(view.state);
-      // 命中已有锚点的段落 → 取消；否则按 a→b 顺序下锚
-      const paraPos = nodePos;
-      const findAt = (p) => {
-        // 判断该锚点是否在本段内
-        if (p == null) return -1;
-        const $p = view.state.doc.resolve(p);
-        const start = $p.before(1);
-        return p >= start && p <= paraPos + node.nodeSize ? 0 : -1;
-      };
-      const st = anchorKey.getState(view.state);
-      const inA = st.a != null && pos >= 0 && withinPara(view.state, st.a, paraPos, node.nodeSize);
-      const inB = st.b != null && withinPara(view.state, st.b, paraPos, node.nodeSize);
-      if (inA) { view.dispatch(view.state.tr.setMeta(anchorKey, { a: null })); (window.showToast || console.log)("锚点1 取消了"); return true; }
-      if (inB) { view.dispatch(view.state.tr.setMeta(anchorKey, { b: null })); (window.showToast || console.log)("锚点2 取消了"); return true; }
-      if (st.a == null) {
-        view.dispatch(view.state.tr.setMeta(anchorKey, { a: paraPos + node.nodeSize - 1 }));
-        (window.showToast || console.log)("锚点1 下好了，再在结尾处双击下锚点2");
-        return true;
-      }
-      if (st.b == null) {
-        view.dispatch(view.state.tr.setMeta(anchorKey, { b: paraPos + node.nodeSize - 1 }));
-        (window.showToast || console.log)("锚点2 下好了，对我说「补上两个锚点之间的剧情」");
-        return true;
-      }
-      // 两个都有：重置锚点1到这里
-      view.dispatch(view.state.tr.setMeta(anchorKey, { a: paraPos + node.nodeSize - 1 }));
-      (window.showToast || console.log)("锚点已重置：这里现在是锚点1");
-      return true;
+      return anchorInteract(view, node, nodePos, pos);
+    },
+    handleClickOn(view, pos, node, nodePos, event, direct) {
+      // Ctrl/Cmd+点击：保留旧习惯；双击是等价补充
+      if (!(event.ctrlKey || event.metaKey)) return false;
+      if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
+      return anchorInteract(view, node, nodePos, pos);
     },
   },
 });

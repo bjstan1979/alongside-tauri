@@ -12991,6 +12991,35 @@
   function withinPara(doc3, pos, paraPos, paraSize) {
     return pos >= paraPos && pos <= paraPos + paraSize;
   }
+  function anchorInteract(view, node, nodePos, pos) {
+    const st = anchorKey.getState(view.state);
+    const inA = st.a != null && withinPara(view.state, st.a, nodePos, node.nodeSize);
+    const inB = st.b != null && withinPara(view.state, st.b, nodePos, node.nodeSize);
+    const anchorPos = Math.max(nodePos + 1, Math.min(pos, nodePos + node.nodeSize - 1));
+    if (inA) {
+      view.dispatch(view.state.tr.setMeta(anchorKey, { a: null }));
+      (window.showToast || console.log)("\u951A\u70B91 \u53D6\u6D88\u4E86");
+      return true;
+    }
+    if (inB) {
+      view.dispatch(view.state.tr.setMeta(anchorKey, { b: null }));
+      (window.showToast || console.log)("\u951A\u70B92 \u53D6\u6D88\u4E86");
+      return true;
+    }
+    if (st.a == null) {
+      view.dispatch(view.state.tr.setMeta(anchorKey, { a: anchorPos }));
+      (window.showToast || console.log)("\u951A\u70B91 \u4E0B\u597D\u4E86\uFF0C\u518D\u5728\u7ED3\u5C3E\u5904 Ctrl+\u70B9\u51FB\u4E0B\u951A\u70B92");
+      return true;
+    }
+    if (st.b == null) {
+      view.dispatch(view.state.tr.setMeta(anchorKey, { b: anchorPos }));
+      (window.showToast || console.log)("\u951A\u70B92 \u4E0B\u597D\u4E86\uFF0C\u5BF9\u6211\u8BF4\u300C\u8865\u4E0A\u4E24\u4E2A\u951A\u70B9\u4E4B\u95F4\u7684\u5267\u60C5\u300D");
+      return true;
+    }
+    view.dispatch(view.state.tr.setMeta(anchorKey, { a: anchorPos }));
+    (window.showToast || console.log)("\u951A\u70B9\u5DF2\u91CD\u7F6E\uFF1A\u8FD9\u91CC\u73B0\u5728\u662F\u951A\u70B91");
+    return true;
+  }
   var anchorPlugin = new Plugin({
     key: anchorKey,
     state: {
@@ -13012,14 +13041,12 @@
         const decos = [];
         const build = (pos, label) => {
           if (pos == null || pos < 0 || pos > state.doc.content.size) return;
-          let $pos;
           try {
-            $pos = state.doc.resolve(pos);
+            state.doc.resolve(pos);
           } catch (e) {
             return;
           }
-          const endOfPara = $pos.after(1);
-          decos.push(Decoration.widget(endOfPara, () => {
+          decos.push(Decoration.widget(pos, () => {
             const span = document.createElement("span");
             span.className = "anchor-badge";
             span.setAttribute("contenteditable", "false");
@@ -13033,40 +13060,12 @@
       },
       handleDoubleClickOn(view, pos, node, nodePos, event, direct) {
         if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
-        const anchors = anchorKey.getState(view.state);
-        const paraPos = nodePos;
-        const findAt = (p) => {
-          if (p == null) return -1;
-          const $p = view.state.doc.resolve(p);
-          const start = $p.before(1);
-          return p >= start && p <= paraPos + node.nodeSize ? 0 : -1;
-        };
-        const st = anchorKey.getState(view.state);
-        const inA = st.a != null && pos >= 0 && withinPara(view.state, st.a, paraPos, node.nodeSize);
-        const inB = st.b != null && withinPara(view.state, st.b, paraPos, node.nodeSize);
-        if (inA) {
-          view.dispatch(view.state.tr.setMeta(anchorKey, { a: null }));
-          (window.showToast || console.log)("\u951A\u70B91 \u53D6\u6D88\u4E86");
-          return true;
-        }
-        if (inB) {
-          view.dispatch(view.state.tr.setMeta(anchorKey, { b: null }));
-          (window.showToast || console.log)("\u951A\u70B92 \u53D6\u6D88\u4E86");
-          return true;
-        }
-        if (st.a == null) {
-          view.dispatch(view.state.tr.setMeta(anchorKey, { a: paraPos + node.nodeSize - 1 }));
-          (window.showToast || console.log)("\u951A\u70B91 \u4E0B\u597D\u4E86\uFF0C\u518D\u5728\u7ED3\u5C3E\u5904\u53CC\u51FB\u4E0B\u951A\u70B92");
-          return true;
-        }
-        if (st.b == null) {
-          view.dispatch(view.state.tr.setMeta(anchorKey, { b: paraPos + node.nodeSize - 1 }));
-          (window.showToast || console.log)("\u951A\u70B92 \u4E0B\u597D\u4E86\uFF0C\u5BF9\u6211\u8BF4\u300C\u8865\u4E0A\u4E24\u4E2A\u951A\u70B9\u4E4B\u95F4\u7684\u5267\u60C5\u300D");
-          return true;
-        }
-        view.dispatch(view.state.tr.setMeta(anchorKey, { a: paraPos + node.nodeSize - 1 }));
-        (window.showToast || console.log)("\u951A\u70B9\u5DF2\u91CD\u7F6E\uFF1A\u8FD9\u91CC\u73B0\u5728\u662F\u951A\u70B91");
-        return true;
+        return anchorInteract(view, node, nodePos, pos);
+      },
+      handleClickOn(view, pos, node, nodePos, event, direct) {
+        if (!(event.ctrlKey || event.metaKey)) return false;
+        if (node.type.name !== "paragraph" && node.type.name !== "heading") return false;
+        return anchorInteract(view, node, nodePos, pos);
       }
     }
   });
