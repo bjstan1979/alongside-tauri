@@ -2678,9 +2678,8 @@ function noteToMarkdownFor(container){
     if(n.tagName === "UL" || n.tagName === "OL"){
       const walk = (list, depth) => [...list.children].forEach(li => {
         const marker = list.tagName === "OL" ? "1. " : "- ";
-        const own = [...li.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim();
+        const own = inlineToMD(li).trim();
         if(own) lines.push("  ".repeat(depth) + marker + own);
-        li.querySelectorAll(":scope > ul, :scope > ol").forEach(sub => walk(sub, depth + 1));
       });
       walk(n, 0);
     } else if(n.tagName === "BLOCKQUOTE"){
@@ -2691,6 +2690,23 @@ function noteToMarkdownFor(container){
     lines.push("");
   });
   return lines.join("\n");
+}
+/* 行内格式还原为 Markdown：strong/em/u/mark/code/a。列表项与段落导出共用。
+   （之前列表导出只取纯文本子节点，<strong>要点名</strong> 会被丢弃） */
+function inlineToMD(node){
+  const walk = n => [...n.childNodes].map(c => {
+    if(c.nodeType === 3) return c.textContent;
+    if(c.tagName === "SPAN") return walk(c);
+    if(c.tagName === "STRONG" || c.tagName === "B") return "**" + walk(c) + "**";
+    if(c.tagName === "EM" || c.tagName === "I") return "*" + walk(c) + "*";
+    if(c.tagName === "U") return "<u>" + walk(c) + "</u>";
+    if(c.tagName === "MARK") return "== " + walk(c) + " ==";
+    if(c.tagName === "CODE") return "`" + c.textContent + "`";
+    if(c.tagName === "A") return "[" + c.textContent + "](" + (c.getAttribute("href") || "") + ")";
+    if(c.tagName === "BR") return " ";
+    return walk(c);
+  }).join("");
+  return walk(node);
 }
 function noteToMarkdown(){
   // 不强加标题行：笔记标题由工作区自己的 .h 段落表达，
@@ -2732,9 +2748,8 @@ function noteToMarkdown(){
         });
       } else if(n.querySelector("ul")){
         const walk = (ul, depth) => [...ul.children].forEach(li => {
-          const own = [...li.childNodes].filter(x=>x.nodeType===3).map(x=>x.textContent).join("").trim();
+          const own = inlineToMD(li).trim();
           if(own) lines.push("  ".repeat(depth) + "- " + own);
-          li.querySelectorAll(":scope > ul").forEach(sub => walk(sub, depth + 1));
         });
         n.querySelectorAll("ul").length && walk(n.querySelector("ul"), 0);
       } else {
@@ -2747,9 +2762,8 @@ function noteToMarkdown(){
     } else if(n.tagName === "UL" || n.tagName === "OL"){
       const walk = (list, depth) => [...list.children].forEach(li => {
         const marker = list.tagName === "OL" ? "1. " : "- ";
-        const own = [...li.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim();
+        const own = inlineToMD(li).trim();
         if(own) lines.push("  ".repeat(depth) + marker + own);
-        li.querySelectorAll(":scope > ul, :scope > ol").forEach(sub => walk(sub, depth + 1));
       });
       walk(n, 0);
       lines.push("");
@@ -2783,30 +2797,7 @@ function noteToMarkdown(){
       else if(cls === "h3") lines.push("#### " + n.textContent.trim());
       else if(cls === "h4") lines.push("##### " + n.textContent.trim());
       else if(n.textContent.trim()){
-        const inlineChildren = node => [...node.childNodes].map(c => {
-          if(c.nodeType === 3) return c.textContent;
-          if(c.tagName === "SPAN") return inlineChildren(c);
-          if(c.tagName === "STRONG" || c.tagName === "B") return "**" + inlineChildren(c) + "**";
-          if(c.tagName === "EM" || c.tagName === "I") return "*" + inlineChildren(c) + "*";
-          if(c.tagName === "U") return "<u>" + inlineChildren(c) + "</u>";
-          if(c.tagName === "MARK") return "== " + inlineChildren(c) + " ==";
-          if(c.tagName === "CODE") return "`" + c.textContent + "`";
-          if(c.tagName === "A") return "[" + c.textContent + "](" + c.getAttribute("href") + ")";
-          return c.textContent || "";
-        }).join("");
-        // 行内格式还原：strong/em/code
-        const inline = node => [...node.childNodes].map(c => {
-          if(c.nodeType === 3) return c.textContent;
-          if(c.tagName === "SPAN") return inlineChildren(c);
-          if(c.tagName === "STRONG" || c.tagName === "B") return "**" + inlineChildren(c) + "**";
-          if(c.tagName === "EM" || c.tagName === "I") return "*" + inlineChildren(c) + "*";
-          if(c.tagName === "U") return "<u>" + inlineChildren(c) + "</u>";
-          if(c.tagName === "MARK") return "== " + inlineChildren(c) + " ==";
-          if(c.tagName === "CODE") return "`" + c.textContent + "`";
-          if(c.tagName === "A") return "[" + c.textContent + "](" + c.getAttribute("href") + ")";
-          return c.textContent || "";
-        }).join("");
-        lines.push(inline(n));
+        lines.push(inlineToMD(n));
       }
       lines.push("");
       }
