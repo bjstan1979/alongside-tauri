@@ -282,6 +282,8 @@ function nodeNameToPMType(el) {
 /* 行内内容 → HTML：保留 strong/em/u/mark/code/a（docToHTML 用 textContent 会丢全部格式） */
 function inlineToHTML(node) {
   let out = "";
+  const renderWiki = (escaped) => escaped.replace(/\[\[([^\]\|]+)\]\]/g, (all, name) =>
+    '<span class="wikilink" data-target="' + name.trim() + '">' + all + "</span>");
   node.forEach(child => {
     if (child.isText) {
       let t = escapeHTML(child.text);
@@ -289,6 +291,7 @@ function inlineToHTML(node) {
       const code = m.some(x => x.type.name === "code");
       if (code) t = "<code>" + t + "</code>";
       else {
+        t = renderWiki(t);   // [[笔记标题]] 双向链接（code 内不解析）
         if (m.some(x => x.type.name === "strong")) t = "<strong>" + t + "</strong>";
         if (m.some(x => x.type.name === "em")) t = "<em>" + t + "</em>";
         if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
@@ -616,6 +619,7 @@ export function buildBlockSnapshot(doc) {
 function buildPlugins() {
   return [
     anchorPlugin,
+    wikilinkPlugin,
     history(),
     keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
     keymap(baseKeymap),
@@ -683,6 +687,26 @@ function anchorInteract(view, node, nodePos, pos) {
   (window.showToast || console.log)("锚点已重置：这里现在是锚点1");
   return true;
 }
+
+/* 双向链接编辑器内高亮：把 [[..]] 文本用 inline decoration 标记为 .wikilink（纯样式，不影响编辑） */
+export const wikilinkPlugin = new Plugin({
+  props: {
+    decorations(state) {
+      const decos = [];
+      // 逐文本节点扫描 [[..]]
+      state.doc.descendants((node, pos) => {
+        if (!node.isText || !node.text || !node.text.includes("[[")) return;
+        const re = /\[\[([^\]\|]+)\]\]/g;
+        let m;
+        while ((m = re.exec(node.text))){
+          const from = pos + m.index, to = from + m[0].length;
+          decos.push(Decoration.inline(from, to, { class: "wikilink", "data-target": m[1].trim() }));
+        }
+      });
+      return DecorationSet.create(state.doc, decos);
+    },
+  },
+});
 
 export const anchorPlugin = new Plugin({
   key: anchorKey,

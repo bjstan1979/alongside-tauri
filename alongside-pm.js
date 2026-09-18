@@ -12987,6 +12987,7 @@
   }
   function inlineToHTML(node) {
     let out = "";
+    const renderWiki = (escaped) => escaped.replace(/\[\[([^\]\|]+)\]\]/g, (all, name) => '<span class="wikilink" data-target="' + name.trim() + '">' + all + "</span>");
     node.forEach((child) => {
       if (child.isText) {
         let t = escapeHTML(child.text);
@@ -12994,6 +12995,7 @@
         const code2 = m.some((x) => x.type.name === "code");
         if (code2) t = "<code>" + t + "</code>";
         else {
+          t = renderWiki(t);
           if (m.some((x) => x.type.name === "strong")) t = "<strong>" + t + "</strong>";
           if (m.some((x) => x.type.name === "em")) t = "<em>" + t + "</em>";
           if (m.some((x) => x.type.name === "u")) t = "<u>" + t + "</u>";
@@ -13293,6 +13295,7 @@
   function buildPlugins() {
     return [
       anchorPlugin,
+      wikilinkPlugin,
       history(),
       keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
       keymap(baseKeymap),
@@ -13357,6 +13360,23 @@
     (window.showToast || console.log)("\u951A\u70B9\u5DF2\u91CD\u7F6E\uFF1A\u8FD9\u91CC\u73B0\u5728\u662F\u951A\u70B91");
     return true;
   }
+  var wikilinkPlugin = new Plugin({
+    props: {
+      decorations(state) {
+        const decos = [];
+        state.doc.descendants((node, pos) => {
+          if (!node.isText || !node.text || !node.text.includes("[[")) return;
+          const re = /\[\[([^\]\|]+)\]\]/g;
+          let m;
+          while (m = re.exec(node.text)) {
+            const from2 = pos + m.index, to = from2 + m[0].length;
+            decos.push(Decoration.inline(from2, to, { class: "wikilink", "data-target": m[1].trim() }));
+          }
+        });
+        return DecorationSet.create(state.doc, decos);
+      }
+    }
+  });
   var anchorPlugin = new Plugin({
     key: anchorKey,
     state: {
