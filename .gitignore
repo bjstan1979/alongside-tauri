@@ -12,3 +12,6 @@ alongside.db-wal
 
 # 本地数据库（含对话正文，切勿提交）
 alongside.db*
+
+# node 依赖
+node_modules/
