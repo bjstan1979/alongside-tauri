@@ -765,6 +765,7 @@ const state = {
   generating: false,
   selection: null,      // 划选带来的引用
   savedSel: null,       // 工作区选区/光标快照（焦点离开后依然有效）
+  dragSelecting: false, // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
   anchors: [null, null],// 剧情锚点：Ctrl+点击下锚，两锚之间可让 AI 补内容
   blockSeq: 0,           // 工作区块稳定 ID；模型按 ID 定位，避免依赖易碎的全文字符串匹配
   session: localStorage.getItem("alongside.session") || ("s-" + Date.now()),
@@ -1938,7 +1939,6 @@ function maybeComment(){
 /* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
 let selRange = null;
 document.addEventListener("selectionchange", ()=>{
-  clearTimeout(document._selT);
   document._selT = setTimeout(()=>{
     const sel = getSelection();
     if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
@@ -1952,11 +1952,17 @@ document.addEventListener("selectionchange", ()=>{
     // 关键：选区/光标在工作区内就立即快照，
     // 之后焦点移进气泡输入框，快照的 Range 依然指向原位置
     state.savedSel = { range: range.cloneRange(), text };
+    // 拖选进行中（鼠标未松开）：不弹按钮、不动 placeholder，避免拉长选区时按钮反复闪烁
+    if(state.dragSelecting){
+      selBtn.style.display = "none";
+      return;
+    }
     bInput.placeholder = text.length >= 2
       ? "就着选中的 " + text.length + " 字说：比如「做成表格」「列成大纲」"
       : "说一句，或让我在光标处插入：表格、大纲、待办";
     fitPlaceholderHeight();
-    if(sel.isCollapsed || text.length < 2 || text.length > 400){
+    // 上限 2000：允许选中一整节/长段（如整块「参考信息」），之前 400 会把整节选中拒之门外
+    if(sel.isCollapsed || text.length < 2 || text.length > 2000){
       selBtn.style.display = "none";
       return;
     }
@@ -1966,6 +1972,27 @@ document.addEventListener("selectionchange", ()=>{
     selBtn.style.left = Math.min(rect.left + rect.width/2 - 52, innerWidth - 130) + "px";
     selBtn.style.top = (rect.top - 42 < 8 ? rect.bottom + 10 : rect.top - 42) + "px";
   }, 120);
+});
+/* 拖选状态追踪：按下到松开之间视为拖选中，suppress 划选按钮 */
+editor.addEventListener("mousedown", ()=>{ state.dragSelecting = true; });
+document.addEventListener("mouseup", ()=>{
+  if(!state.dragSelecting) return;
+  state.dragSelecting = false;
+  // 松开后立即走一次判定，让按钮在拖选结束后正常出现（不等下一次 selectionchange）
+  clearTimeout(document._selT);
+  document._selT = setTimeout(()=>{
+    const sel = getSelection();
+    if(!sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if(!editor.contains(range.commonAncestorContainer)) return;
+    const text = sel.toString().trim();
+    if(sel.isCollapsed || text.length < 2 || text.length > 2000) return;
+    selRange = text;
+    const rect = range.getBoundingClientRect();
+    selBtn.style.display = "flex";
+    selBtn.style.left = Math.min(rect.left + rect.width/2 - 52, innerWidth - 130) + "px";
+    selBtn.style.top = (rect.top - 42 < 8 ? rect.bottom + 10 : rect.top - 42) + "px";
+  }, 60);
 });
 document.addEventListener("scroll", ()=>{ selBtn.style.display = "none"; }, true);
 
