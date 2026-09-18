@@ -2453,7 +2453,7 @@
   function isStyleRule(rule) {
     return rule.style != null;
   }
-  var DOMParser = class _DOMParser {
+  var DOMParser2 = class _DOMParser {
     /**
     Create a parser that targets the given schema, using the given
     parsing rules.
@@ -8658,7 +8658,7 @@
         dom = child;
       }
     if (!slice2) {
-      let parser = view.someProp("clipboardParser") || view.someProp("domParser") || DOMParser.fromSchema(view.state.schema);
+      let parser = view.someProp("clipboardParser") || view.someProp("domParser") || DOMParser2.fromSchema(view.state.schema);
       slice2 = parser.parseSlice(dom, {
         preserveWhitespace: !!(asText || sliceData),
         context: $context,
@@ -10601,7 +10601,7 @@
       }
     }
     let startDoc = view.state.doc;
-    let parser = view.someProp("domParser") || DOMParser.fromSchema(view.state.schema);
+    let parser = view.someProp("domParser") || DOMParser2.fromSchema(view.state.schema);
     let $from = startDoc.resolve(from2);
     let sel = null, doc3 = parser.parse(parent, {
       topNode: $from.parent,
@@ -12915,10 +12915,11 @@
       if (child.classList?.contains("art")) {
         const kind = [...child.classList].find((c) => ["tbl", "mm", "story", "todo", "img"].includes(c)) || "story";
         const img = child.querySelector("img");
+        const artBody = [...child.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.nodeType === 1 && /^(P|DIV|UL|LI|TABLE)$/.test(n.tagName) ? n.textContent + "\n" : n.textContent).join("").replace(/\n{2,}/g, "\n").trim();
         nodeJSON.attrs = {
           kind,
           label: (child.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0],
-          payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: child.querySelector("table")?.outerHTML || "", text: child.textContent }
+          payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: child.querySelector("table")?.outerHTML || "", text: artBody }
         };
       } else if (child.tagName === "BLOCKQUOTE") {
         nodeJSON.content = domToNodeJSON(child);
@@ -12981,6 +12982,73 @@
     });
     if (!found2) throw new Error("\u627E\u4E0D\u5230\u76EE\u6807\u5757 " + targetId);
     return found2;
+  }
+  function inlineToMD(node) {
+    let out = "";
+    node.forEach((child) => {
+      if (child.isText) {
+        let t = child.text;
+        const m = child.marks || [];
+        const code2 = m.some((x) => x.type.name === "code");
+        if (code2) t = "`" + t + "`";
+        else {
+          if (m.some((x) => x.type.name === "strong")) t = "**" + t + "**";
+          if (m.some((x) => x.type.name === "em")) t = "*" + t + "*";
+          if (m.some((x) => x.type.name === "u")) t = "<u>" + t + "</u>";
+          if (m.some((x) => x.type.name === "highlight")) t = "==" + t + "==";
+        }
+        const link = m.find((x) => x.type.name === "link");
+        if (link && link.attrs.href) t = "[" + t + "](" + link.attrs.href + ")";
+        out += t;
+      } else if (child.type.name === "hard_break") {
+        out += "\n";
+      } else {
+        out += inlineToMD(child);
+      }
+    });
+    return out;
+  }
+  function docToMarkdown(doc3) {
+    const lines = [];
+    doc3.forEach((node) => {
+      const name = node.type.name;
+      if (name === "title") return;
+      if (name === "heading") {
+        const lv = Math.min(node.attrs.level + 1, 6);
+        lines.push("#".repeat(lv) + " " + node.textContent.trim(), "");
+      } else if (name === "blockquote") {
+        node.forEach((p) => {
+          const t = p.textContent.trim();
+          if (t) lines.push("> " + t);
+        });
+        lines.push("");
+      } else if (name === "art") {
+        const { kind, label, payload } = node.attrs;
+        lines.push("> [!ALONGSIDE] " + (label || "\u7EC4\u4EF6"));
+        if (kind === "img" && payload.src) {
+          lines.push("![](" + payload.src + ")");
+          if (payload.alt) lines.push("<!-- alongside-img-alt: " + payload.alt + " -->");
+        } else if (kind === "tbl" && payload.html) {
+          const rows = [...new DOMParser().parseFromString(payload.html, "text/html").querySelectorAll("tr")];
+          rows.forEach((tr, i2) => {
+            const cells = [...tr.children].map((td) => td.textContent.trim());
+            lines.push("| " + cells.join(" | ") + " |" + (i2 === 0 ? "\n|" + cells.map(() => " --- ").join("|") + "|" : ""));
+          });
+        } else if (kind === "mm" && payload.text) {
+          payload.text.split("\n").filter(Boolean).forEach((l) => lines.push("- " + l));
+        } else if (kind === "todo" && payload.text) {
+          payload.text.split("\n").filter((l) => l.trim()).forEach((l) => lines.push(l.replace(/^\s*☐\s*/, "- [ ] ").replace(/^\s*☑\s*/, "- [x] ")));
+        } else if (payload.text) {
+          payload.text.split("\n").filter((l) => l.trim()).forEach((l) => lines.push(l));
+        }
+        lines.push("");
+      } else if (name === "paragraph") {
+        const t = inlineToMD(node).trim();
+        if (t) lines.push(t);
+        lines.push("");
+      }
+    });
+    return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
   }
   var _mdToPMViaHTML = null;
   function setMdToPMConverter(fn) {
@@ -13387,6 +13455,8 @@
     setTitleText,
     pmCalcImagePos,
     pmInsertImageArt,
-    setMdToPMConverter
+    setMdToPMConverter,
+    TextSelection,
+    docToMarkdown
   };
 })();

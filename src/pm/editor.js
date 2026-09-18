@@ -203,8 +203,13 @@ function domToNodeJSON(fragment) {
     if (child.classList?.contains("art")) {
       const kind = [...child.classList].find(c => ["tbl","mm","story","todo","img"].includes(c)) || "story";
       const img = child.querySelector("img");
+      // 剥 art-tag；块级子元素间补换行，保证 todo/mm/story 文本可逐行解析
+      const artBody = [...child.childNodes]
+        .filter(n => !(n.nodeType === 1 && n.classList.contains("art-tag")))
+        .map(n => n.nodeType === 1 && /^(P|DIV|UL|LI|TABLE)$/.test(n.tagName) ? n.textContent + "\n" : n.textContent)
+        .join("").replace(/\n{2,}/g, "\n").trim();
       nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" · ")[0],
-        payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: child.querySelector("table")?.outerHTML || "", text: child.textContent } };
+        payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: child.querySelector("table")?.outerHTML || "", text: artBody } };
     } else if (child.tagName === "BLOCKQUOTE") {
       nodeJSON.content = domToNodeJSON(child);
     } else {
@@ -279,6 +284,76 @@ function blockIndexAt(doc, targetId) {
   return found;
 }
 
+export { TextSelection };
+
+/* ---------- doc → Markdown 序列化（唯一真相源，替代旧 editor DOM 版 noteToMarkdown） ---------- */
+function inlineToMD(node) {
+  let out = "";
+  node.forEach(child => {
+    if (child.isText) {
+      let t = child.text;
+      const m = child.marks || [];
+      // mark 应用顺序：link 最外，code 内部不做嵌套
+      const code = m.some(x => x.type.name === "code");
+      if (code) t = "`" + t + "`";
+      else {
+        if (m.some(x => x.type.name === "strong")) t = "**" + t + "**";
+        if (m.some(x => x.type.name === "em")) t = "*" + t + "*";
+        if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
+        if (m.some(x => x.type.name === "highlight")) t = "==" + t + "==";
+      }
+      const link = m.find(x => x.type.name === "link");
+      if (link && link.attrs.href) t = "[" + t + "](" + link.attrs.href + ")";
+      out += t;
+    } else if (child.type.name === "hard_break") {
+      out += "\n";
+    } else {
+      out += inlineToMD(child);
+    }
+  });
+  return out;
+}
+
+export function docToMarkdown(doc) {
+  const lines = [];
+  doc.forEach(node => {
+    const name = node.type.name;
+    if (name === "title") return;   // 标题独立存储，不进正文 markdown
+    if (name === "heading") {
+      const lv = Math.min(node.attrs.level + 1, 6);   // h→##（与旧导出对称）
+      lines.push("#".repeat(lv) + " " + node.textContent.trim(), "");
+    } else if (name === "blockquote") {
+      node.forEach(p => { const t = p.textContent.trim(); if (t) lines.push("> " + t); });
+      lines.push("");
+    } else if (name === "art") {
+      const { kind, label, payload } = node.attrs;
+      lines.push("> [!ALONGSIDE] " + (label || "组件"));
+      if (kind === "img" && payload.src) {
+        lines.push("![](" + payload.src + ")");
+        if (payload.alt) lines.push("<!-- alongside-img-alt: " + payload.alt + " -->");
+      } else if (kind === "tbl" && payload.html) {
+        const rows = [...new DOMParser().parseFromString(payload.html, "text/html").querySelectorAll("tr")];
+        rows.forEach((tr, i) => {
+          const cells = [...tr.children].map(td => td.textContent.trim());
+          lines.push("| " + cells.join(" | ") + " |" + (i === 0 ? "\n|" + cells.map(() => " --- ").join("|") + "|" : ""));
+        });
+      } else if (kind === "mm" && payload.text) {
+        payload.text.split("\n").filter(Boolean).forEach(l => lines.push("- " + l));
+      } else if (kind === "todo" && payload.text) {
+        payload.text.split("\n").filter(l => l.trim()).forEach(l =>
+          lines.push(l.replace(/^\s*☐\s*/, "- [ ] ").replace(/^\s*☑\s*/, "- [x] ")));
+      } else if (payload.text) {
+        payload.text.split("\n").filter(l => l.trim()).forEach(l => lines.push(l));
+      }
+      lines.push("");
+    } else if (name === "paragraph") {
+      const t = inlineToMD(node).trim();
+      if (t) lines.push(t);
+      lines.push("");
+    }
+  });
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
 /* 完整 markdown 转换器注入点：boot 时由主文件注入 mdToNoteHTMLSafe+htmlToDoc 组合，
    使模型 markdown 的表格/待办/引用块等能收敛为对应 PM 节点（art.tbl 等）。
    未注入时退回内置轻量解析（纯文本+标题）。 */

@@ -870,7 +870,7 @@ window.addEventListener("beforeunload", () => {
       session: state.session,
       title: (NOTE_NAME || NOTE_NAME_DEFAULT).replace(/ · 草稿$/, ""),
       content_md: noteToMarkdown(),
-      content_html: editor.innerHTML,
+      content_html: window.pmView ? window.__alongsidePM.docToHTML(window.pmView.state.doc) : editor.innerHTML,
     });
     if(navigator.sendBeacon){
       navigator.sendBeacon(BRIDGE_URL + "/api/notes",
@@ -1662,134 +1662,6 @@ function friendlyError(err){
   }
   return "调用模型失败了：" + msg + "\n检查一下右上角设置里的接口和 Key。";
 }
-
-/* 从模型回复中提取工作区修改 JSON（容忍 ``` 包裹和前后杂质） */
-function extractEditCommands(text){
-  lastEditParseError = null;
-  if(!text || !text.includes('"edits"')) return null;
-  let t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  const i = t.indexOf("{");
-  if(i === -1) return null;
-  let body = t.slice(i);
-  let obj = null;
-  try{
-    obj = JSON.parse(body);
-  }catch(e){
-    // 截断兜底：去掉残尾，补齐闭合，尽力恢复
-    const repaired = repairTruncatedEditsJSON(body);
-    if(repaired) obj = repaired;
-  }
-  if(obj && Array.isArray(obj.edits) && obj.edits.length){
-    const edits = obj.edits.filter(e =>
-      e && typeof e.op === "string" && typeof e.find === "string" &&
-      (e.op === "delete" || typeof e.text === "string"));
-    if(!edits.length){
-      lastEditParseError = "模型返回的修改指令内容不完整。";
-      return null;
-    }
-    return {
-      reply: typeof obj.reply === "string" ? obj.reply : "已按你的意思修改笔记。",
-      edits,
-      truncated: !!obj._truncated,
-    };
-  }
-  lastEditParseError = "模型返回的修改指令不是合法 JSON。可以让它重新发一遍。";
-  return null;
-}
-
-/* 尝试修复被截断的 edits JSON：
-   丢掉最后一个不完整的 edit 对象，闭合数组和外层对象。
-   只有 repair 后至少剩一条结构完整的 edit 才算成功。 */
-function repairTruncatedEditsJSON(body){
-  // 找到所有完整对象：用括号配对扫描顶层 edits 数组内的 {...}
-  const arrStart = body.indexOf("[");
-  if(arrStart === -1) return null;
-  const objects = [];
-  let depth = 0, start = -1, inStr = false, esc = false;
-  for(let k = arrStart; k < body.length; k++){
-    const ch = body[k];
-    if(esc){ esc = false; continue; }
-    if(ch === "\\"){ esc = true; continue; }
-    if(ch === '"'){ inStr = !inStr; continue; }
-    if(inStr) continue;
-    if(ch === "{"){ if(depth === 0) start = k; depth++; }
-    else if(ch === "}"){ depth--; if(depth === 0 && start !== -1){ objects.push(body.slice(start, k + 1)); start = -1; } }
-  }
-  if(!objects.length) return null;
-  // 逐个校验 edit 对象结构
-  const valid = [];
-  for(const os of objects){
-    try{
-      const e = JSON.parse(os);
-      if(e && typeof e.op === "string" && typeof e.find === "string" && e.find.length &&
-         (e.op === "delete" || typeof e.text === "string")) valid.push(e);
-      else break;   // 遇到第一个不完整的就停（后面只会更碎）
-    }catch(err){ break; }
-  }
-  if(!valid.length) return null;
-  // reply 字段：从原文里尽量抓一个
-  let reply = "已按你的意思修改笔记。";
-  const rm = body.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-  if(rm) reply = rm[1].replace(/\\n/g, "\n");
-  return { reply, edits: valid, _truncated: true };
-}
-let lastEditParseError = null;
-
-/* 编辑指令引擎：在 Markdown 文本层精确应用。
-   每条指令的 find 必须在当前文本中唯一命中，否则整批拒绝并报告原因。 */
-function applyEdits(md, edits){
-  let text = md;
-  const applied = [];
-  const imageJobs = [];
-  for(let k = 0; k < edits.length; k++){
-    const e = edits[k];
-    const op = String(e.op || "");
-    const find = typeof e.find === "string" ? e.find : "";
-    const ins = typeof e.text === "string" ? e.text : "";
-    if(!find){ return { ok: false, error: "第 " + (k+1) + " 条指令缺少 find" }; }
-    const n = text.split(find).length - 1;
-    if(n === 0){
-      return { ok: false, error: "第 " + (k+1) + " 条指令的 find 在笔记中找不到：「" + firstChars(find, 20) + "」",
-               partial: text, applied };
-    }
-    if(n > 1){
-      return { ok: false, error: "第 " + (k+1) + " 条指令的 find 在笔记中命中了 " + n + " 处，需要更长的片段来唯一定位",
-               partial: text, applied };
-    }
-    if(op === "image"){
-      // 图片指令：不修改文本内容，收集起来由页面生图后插入
-      imageJobs.push({ find, prompt: ins });
-      applied.push("image");
-      continue;
-    }
-    if(op === "replace"){
-      // 函数形式替换：find 里的 $ 不会被当作替换模式变量（$& 等）
-      text = text.replace(find, () => ins);
-    } else if(op === "insert_after"){
-      text = text.replace(find, () => find + "\n\n" + ins);
-    } else if(op === "insert_before"){
-      text = text.replace(find, () => ins + "\n\n" + find);
-    } else if(op === "delete"){
-      // 连带清理片段前后多余空行
-      text = text.replace(find, () => "").replace(/\n{3,}/g, "\n\n");
-      text = text.replace(find, "").replace(/\n{3,}/g, "\n\n");
-    } else if(op !== "image"){
-      return { ok: false, error: "第 " + (k+1) + " 条指令的 op 未知：" + op, partial: text, applied };
-    }
-    applied.push(op);
-  }
-  // 兜底：模型用 markdown 图片语法（![alt](image)）插入图片时，转成生图任务
-  const mdImgRe = /!\[([^\]]*)\]\((image|image生成|生图)\)/g;
-  let mi;
-  while((mi = mdImgRe.exec(text)) !== null){
-    imageJobs.push({ find: "", prompt: mi[1], marker: mi[0] });
-  }
-  if(imageJobs.some(j => j.marker)){
-    text = text.replace(mdImgRe, "");
-  }
-  return { ok: true, text, applied, imageJobs };
-}
-
 /* 新工作区协议：直接操作带稳定 ID 的 DOM 块，不再先把整篇笔记转成 Markdown 再重建。
    这样插入/替换只触碰目标块，锚点、组件和未修改格式都能保留。 */
 function markdownFragment(md){
@@ -1844,155 +1716,6 @@ function replaceTextInBlock(block, find, replacement){
     if(x === last) break;
   }
 }
-function applyWorkspaceOps(ops, replyText){   // 返回 null=成功；失败返回错误文本（回灌模型+提示用户）
-  ensureBlockIds();
-  if(!Array.isArray(ops) || !ops.length){
-    const e0 = "没有收到可执行的工作区操作";
-    addAIMsg({ body: "修改没有执行：" + e0 + "。" });
-    return e0;
-  }
-  const draft = editor.cloneNode(true);
-  draft.querySelectorAll(".anchor-badge").forEach(b => b.remove());
-  try{
-    for(let i=0; i<ops.length; i++){
-      const op = ops[i] || {};
-      validateWorkspaceOp(op, i + 1);
-      const kind = String(op.op || "");
-      const target = op.target_id ? blockById(draft, String(op.target_id)) : null;
-      if(["insert_before","insert_after","replace","replace_range","replace_text","delete","move_before","move_after"].includes(kind) && !target){
-        throw new Error("第 " + (i+1) + " 条操作找不到目标块 " + (op.target_id || "（缺少ID）"));
-      }
-      if(kind === "replace_range"){
-        // 区间替换：target_id..end_id 闭区间内的所有块换成 markdown（用于改写横跨多个块的一整节）
-        const endBlock = blockById(draft, String(op.end_id));
-        if(!endBlock) throw new Error("第 " + (i+1) + " 条 replace_range 找不到终点块 " + op.end_id);
-        const range = [];
-        for(let n = target; n; n = n.nextElementSibling){ range.push(n); if(n === endBlock) break; }
-        if(range[range.length-1] !== endBlock) throw new Error("第 " + (i+1) + " 条 replace_range 的终点块不在起点块之后");
-        const fragR = markdownFragment(op.markdown);
-        const firstR = fragR.firstElementChild;
-        if(firstR) firstR.dataset.blockId = target.dataset.blockId;
-        range[0].before(fragR);
-        range.forEach(n => n.remove());
-      } else if(kind === "insert_before" || kind === "insert_after"){
-        const frag = markdownFragment(op.markdown);
-        target[kind === "insert_before" ? "before" : "after"](frag);
-      } else if(kind === "replace"){
-        const frag = markdownFragment(op.markdown);
-        // 新内容第一块继承目标 ID，后续块使用新 ID，方便连续操作与锚点追踪。
-        const first = frag.firstElementChild;
-        if(first) first.dataset.blockId = target.dataset.blockId;
-        target.replaceWith(frag);
-      } else if(kind === "replace_text"){
-        replaceTextInBlock(target, String(op.find_text || ""), String(op.text || ""));
-      } else if(kind === "delete"){
-        target.remove();
-      } else if(kind === "move_before" || kind === "move_after"){
-        const destination = op.destination_id ? blockById(draft, String(op.destination_id)) : null;
-        if(!destination) throw new Error("第 " + (i+1) + " 条操作找不到移动终点 " + (op.destination_id || "（缺少ID）"));
-        if(destination === target) throw new Error("移动起点和终点不能相同");
-        destination[kind === "move_before" ? "before" : "after"](target);
-      } else if(kind === "append" || kind === "prepend"){
-        const frag = markdownFragment(op.markdown);
-        if(kind === "append") draft.appendChild(frag); else draft.prepend(frag);
-      } else if(kind === "replace_all"){
-        const frag = markdownFragment(op.markdown);
-        draft.replaceChildren(frag);
-      } else {
-        throw new Error("第 " + (i+1) + " 条操作类型未知：" + kind +
-          "。可用操作：insert_before / insert_after / replace / replace_text / delete / move_before / move_after / prepend / append / replace_all。" +
-          "replace 只替换单个块（target_id 指向的那个块）；要改写横跨多个块的一整节，对该节每个块分别操作。" +
-          (op.find_text && op.markdown ? "另外：find_text 不是操作类型。块内改字用 replace_text + text；整块替换用 replace + markdown。" : ""));
-      }
-    }
-  }catch(err){
-    addAIMsg({ body: "修改没有执行：" + err.message + "。工作区保持原样。" });
-    return err.message;
-  }
-  const anchorIds = state.anchors.map(a => a?.dataset?.blockId || null);
-  lastSnapshot = editor.innerHTML;
-  setEditorHTML(draft.innerHTML);   // PM 模式：经 htmlToDoc 反向同步进 ProseMirror
-  ensureBlockIds();
-  clearAnchors();
-  anchorIds.forEach((id, i) => { const block = id && blockById(editor, id); if(block) setAnchor(i, block); });
-  saveAll(); updateWatch(); toolSaveNote(null, true);
-  editor.classList.add("flash");
-  setTimeout(()=> editor.classList.remove("flash"), 1900);
-  return null;
-}
-
-/* 旧 Markdown find 协议仅为历史模型回复保留。 */
-/* 应用模型的修改：快照→改→可撤销；失败则报告原因，不污染工作区 */
-let lastSnapshot = null;
-async function applyWorkspaceEdits(edits, replyText){
-  const cur = noteToMarkdown();
-  const r = applyEdits(cur, edits);
-  if(!r.ok){
-    addAIMsg({ body: "修改没有执行：" + r.error + "\n工作区保持原样。可以直接告诉它怎么改，或重新下一遍指令。" });
-    return false;
-  }
-  lastSnapshot = editor.innerHTML;
-  setEditorHTML(mdToNoteHTMLSafe(r.text));
-  ensureBlockIds();
-  saveAll(); updateWatch();
-  // 自动同步到数据库（笔记与对话一一对应）
-  toolSaveNote(null, true);
-  editor.classList.add("flash");
-  setTimeout(()=> editor.classList.remove("flash"), 1900);
-  // 图片指令：生图并插到定位段落之后
-  if(r.imageJobs && r.imageJobs.length){
-    for(const job of r.imageJobs){
-      const para = job.find ? (findParaByQuote(job.find.slice(0, 24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
-      await insertImageAt(para, job.prompt);
-    }
-  }
-  return true;
-}
-
-/* 生图并插入到指定段落之后 */
-async function insertImageAt(para, prompt){
-  const tpl = document.createElement("template");
-  tpl.innerHTML = artWrap("img", "图片 · 实时生成中",
-    '<div class="ph-box"><div><i class="ph ph-image"></i><br>主题：「' + esc(prompt) + "」<br>正在调用本机 mmx 生成…</div></div>");
-  const ph = tpl.content.firstChild;
-  if(para && para.parentNode === editor) para.after(ph);
-  else editor.appendChild(ph);
-  ph.scrollIntoView({ block: "center", behavior: "smooth" });
-  try{
-    const dataUrl = await generateImageAtBridge(prompt);
-    let imgSrc = dataUrl;
-    try{
-      // 优先落盘为文件：避免 base64 dataUrl 撑爆 localStorage
-      const up = await fetch(BRIDGE_URL + "/api/upload_image", {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ dataUrl }),
-      });
-      if(up.ok){
-        const u = await up.json();
-        if(u && u.url) imgSrc = u.url;
-      }
-    }catch(e2){ /* 桥接不在：保留 dataUrl（仍可显示，但持久化受限） */ }
-    ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
-      '<img src="' + imgSrc + '" alt="' + esc(prompt) + '" style="max-width:100%;border-radius:8px;display:block">');
-    saveAll(); updateWatch(); mascotTalk();
-    showToast("图片已插入");
-    return true;
-  }catch(err){
-    const box = ph.querySelector(".ph-box");
-    box.innerHTML = '<div><i class="ph ph-warning"></i><br>生成失败：' + esc(String(err.message||err).slice(0,120)) + '<br>确认 alongside-bridge.js 在运行后，点这里重试</div>';
-    box.style.cursor = "pointer";
-    box.addEventListener("click", ()=> retryImage(ph, prompt));
-    return false;
-  }
-}
-function undoWorkspaceChange(){
-  if(!lastSnapshot){ showToast("没有可撤销的修改"); return; }
-  editor.innerHTML = lastSnapshot;
-  lastSnapshot = null;
-  saveAll(); updateWatch();
-  showToast("已撤销，工作区回到修改前");
-}
-
 /* 并肩主动开口（停顿评论等） */
 function say({ quote, body, insert }){
   // 主动评论是固定规则文案；同一句已在当前对话出现时不再重复打扰。
@@ -2041,33 +1764,18 @@ async function send(){
 
 /* ---------- 停顿观察（AI 主动说话的唯一时机之一） ---------- */
 let pauseTimer = null;
-editor.addEventListener("input", ()=>{
-  ensureBlockIds();
-  mdHeadingShortcut();
+function armPauseTimer(){
   clearTimeout(pauseTimer);
   pauseTimer = setTimeout(onPause, PAUSE_MS);
+}
+editor.addEventListener("input", ()=>{
+  ensureBlockIds();
+  armPauseTimer();
   updateWatch();
   saveAll();
 });
 /* Markdown 快捷标题：行首输入 #/##/### + 空格加文字后，该段自动变标题并去掉井号前缀。
    写笔记时标题自然加粗，不用找格式按钮（Notion 同款交互）。 */
-function mdHeadingShortcut(){
-  const sel = getSelection();
-  if(!sel.rangeCount || !sel.isCollapsed) return;   // 只处理光标场景
-  const node = sel.getRangeAt(0).startContainer;
-  const p = node.nodeType === 3 ? node.parentElement : node;
-  if(!p || p.parentNode !== editor || p.tagName !== "P" || p.className) return;   // 已有格式的块不碰
-  const m = p.textContent.match(/^(#{1,3})\s+(.+)$/);
-  if(!m) return;
-  const level = m[1].length;
-  p.className = level === 1 ? "h" : "h" + level;
-  p.textContent = m[2];
-  const r = document.createRange();
-  r.selectNodeContents(p);
-  r.collapse(false);
-  sel.removeAllRanges(); sel.addRange(r);
-  showToast("已转为标题");
-}
 function onPause(){
   maybeComment();
 }
@@ -2125,19 +1833,6 @@ const RULES = [
   },
 ];
 
-function buildContext(){
-  const paras = noteParas().map(p => p.textContent.trim());
-  const cur = currentPara();
-  const para = (cur ? cur.textContent : paras[paras.length-1] || "").trim();
-  const all = paras.join("\n");
-  let repeatedWord = null;
-  const freq = {};
-  const words = all.match(/[\u4e00-\u9fa5]{2,4}/g) || [];
-  const stop = new Set(["读书会","卡片盒","卡片笔记","这个","那个","我们","他们","因为","所以","但是","其实","不过","还有","就是","可以","应该","需要","一个","自己","没有","什么","怎么"]);
-  words.forEach(w=>{ if(!stop.has(w)) freq[w] = (freq[w]||0)+1; });
-  for(const w in freq){ if(freq[w] >= 3){ repeatedWord = w; break; } }
-  return { paras, para, repeatedWord, seenBook: /《.+?》/.test(paras.slice(0,-1).join("")) };
-}
 
 function maybeComment(){
   if(state.mode === "quiet" || state.generating) return;
@@ -2159,18 +1854,6 @@ function maybeComment(){
     if(say(payload)) state.lastAI = Date.now();
     return;
   }
-  if(Date.now() - state.lastAI < COOLDOWN[state.mode]) return;
-  const c = buildContext();
-  if(!c.para || c.para.length < 12) return;
-  const pool = [];
-  RULES.forEach(r=>{
-    if(!r.when(c)) return;
-    for(let i=0;i<r.weight;i++) pool.push(r);
-  });
-  if(!pool.length) return;
-  const rule = pool[Math.floor(Math.random()*pool.length)];
-  const payload = rule.make(c);
-  if(say(payload)) state.lastAI = Date.now();
 }
 
 /* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
@@ -2420,95 +2103,54 @@ async function generateImageAtBridge(prompt){
   return data.dataUrl;
 }
 
-/* 图片主题缺省时：调模型根据笔记内容创作生图提示词 */
-async function composeImagePrompt(userText){
-  try{
-    // 用户原话直接进对话（系统提示词已含图片协议），模型自己决定画面
-    const r = await callRealAPI(userText, null, null);
-    const p = stripThink(r.body || "");
-    const j = p.indexOf("{");
-    if(j !== -1){
-      try{
-        const obj = JSON.parse(p.slice(j, p.lastIndexOf("}") + 1));
-        if(obj && typeof obj.image_prompt === "string" && obj.image_prompt.trim()){
-          return obj.image_prompt.trim();
-        }
-        // 模型选择了 edits 协议：找 image op
-        if(obj && Array.isArray(obj.edits)){
-          const imgEdit = obj.edits.find(e => e.op === "image" && e.text);
-          if(imgEdit){
-            // 同批的非图片edits也要应用（模型可能顺带做了正文修改）
-            const others = obj.edits.filter(e => e.op !== "image");
-            if(others.length){
-              try{ applyWorkspaceEdits(others, obj.reply); }catch(e){}
-            }
-            return imgEdit.text.trim();
-          }
-          // edits 里带 markdown 图片语法
-          for(const e of obj.edits){
-            const mi = (e.text || "").match(/!\[([^\]]*)\]\((?:image|生图)\)/);
-            if(mi && mi[1]){
-              const others = obj.edits.filter(x => x !== e);
-              if(others.length){
-                try{ applyWorkspaceEdits(others, obj.reply); }catch(e2){}
-              }
-              return mi[1].trim();
-            }
-          }
-          // 模型回了一堆非图片edits → 说明它没理解生图请求，返回null走兜底
-          dlogErr("image", "模型回复了edits但无图片指令: " + JSON.stringify(obj.edits).slice(0, 150));
-          return null;
-        }
-      }catch(e){}
-    }
-    // 模型直接回了纯文本提示词（没包JSON）
-    if(p && p.length <= 200 && !p.includes("？") && !p.includes("{")) return p;
-  }catch(e){ dlogErr("image", "创作提示词失败: " + e.message); }
-  return null;
-}
 
 /* 指令中的图片任务：目标位置先放"生成中"容器，拿图后原位替换真图 */
-async function handleImageJobs(imgJobs){
-  const results = [];
-  for(const j of imgJobs){
-    let anchor = null;
-    if(j.pos === "between"){
-      const a1 = state.anchors[0], a2 = state.anchors[1];
-      if(a1 && a2 && a1.isConnected && a2.isConnected) anchor = a1;
-    } else if(j.pos === "a1" || j.pos === "a2"){
-      const p = state.anchors[+j.pos[1] - 1];
-      if(p && p.isConnected) anchor = p;
-    }
-    let topic = (j.topic || "").trim();
-    // 主题缺失/无效（如只剩"锚点1的位置"）：请模型根据笔记创作
-    if(!topic || /锚点|^的位置$|^图片$|^插画$/.test(topic)){
-      dlogReq("image", "主题缺省，请模型根据笔记创作 | 用户原话=" + JSON.stringify(j.raw || ""));
-      const created = await composeImagePrompt(j.raw || "");
-      if(created){ topic = created; dlogRes("image", "模型创作提示词: " + topic); }
-      else topic = "根据笔记内容创作的插画";
-    }
-    const tpl = document.createElement("template");
-    tpl.innerHTML = artWrap("img", "图片 · 实时生成中",
-      '<div class="ph-box"><div><i class="ph ph-image"></i><br>主题：「' + esc(topic) + "」<br>正在调用本机 mmx 生成…</div></div>");
-    const ph = tpl.content.firstChild;
-    if(anchor) anchor.after(ph);
-    else editor.appendChild(ph);
-    ph.scrollIntoView({ block: "center", behavior: "smooth" });
-    try{
-      const dataUrl = await generateImageAtBridge(topic);
-      ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
-        '<img src="' + dataUrl + '" alt="' + esc(topic) + '" style="max-width:100%;border-radius:8px;display:block">');
-      results.push("「" + firstChars(topic, 12) + "」的图已插入" + (anchor ? "到锚点位置" : "到文末"));
-    }catch(err){
-      const box = ph.querySelector(".ph-box");
-      box.innerHTML = '<div><i class="ph ph-warning"></i><br>生成失败：' + esc(String(err.message||err).slice(0,120)) + '<br>确认 alongside-bridge.js 在运行后，点这里重试</div>';
-      box.style.cursor = "pointer";
-      box.addEventListener("click", ()=> retryImage(ph, topic));
-      results.push("「" + firstChars(topic, 12) + "」生成失败，占位框可点重试");
-    }
-  }
-  return results;
+let lastSnapshot = null;
+
+function undoWorkspaceChange(){
+  if(!lastSnapshot){ showToast("没有可撤销的修改"); return; }
+  setEditorHTML(lastSnapshot);
+  lastSnapshot = null;
+  saveAll(); updateWatch();
+  showToast("已撤销，工作区回到修改前");
 }
+
+async function insertImageAt(para, prompt){
+  const tpl = document.createElement("template");
+  tpl.innerHTML = artWrap("img", "图片 · 实时生成中",
+    '<div class="ph-box"><div><i class="ph ph-image"></i><br>主题：「' + esc(prompt) + "」<br>正在调用本机 mmx 生成…</div></div>");
+  const ph = tpl.content.firstChild;
+  if(para && para.parentNode === editor) para.after(ph);
+  else editor.appendChild(ph);
+  ph.scrollIntoView({ block: "center", behavior: "smooth" });
+  try{
+    const dataUrl = await generateImageAtBridge(prompt);
+    let imgSrc = dataUrl;
+    try{
+      // 优先落盘为文件：避免 base64 dataUrl 撑爆 localStorage
+      const up = await fetch(BRIDGE_URL + "/api/upload_image", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ dataUrl }),
+      });
+      if(up.ok){
+        const u = await up.json();
+        if(u && u.url) imgSrc = u.url;
+      }
+    }catch(e2){ /* 桥接不在：保留 dataUrl（仍可显示，但持久化受限） */ }
+    ph.outerHTML = artWrap("img", "图片 · 并肩生成，可改",
+      '<img src="' + imgSrc + '" alt="' + esc(prompt) + '" style="max-width:100%;border-radius:8px;display:block">');
+    saveAll(); updateWatch(); mascotTalk();
+    showToast("图片已插入");
+    return true;
+  }catch(err){
+    const box = ph.querySelector(".ph-box");
+    box.innerHTML = '<div><i class="ph ph-warning"></i><br>生成失败：' + esc(String(err.message||err).slice(0,120)) + '<br>确认 alongside-bridge.js 在运行后，点这里重试</div>';
+    box.style.cursor = "pointer";
+    box.addEventListener("click", ()=> retryImage(ph, prompt));
+    return false;
+  }
+}
+
 async function retryImage(ph, prompt){
   ph.querySelector(".ph-box").innerHTML = '<div><i class="ph ph-image"></i><br>重试中…</div>';
   try{
@@ -2583,31 +2225,6 @@ function todoHTML(src){
 }
 
 /* 在快照的光标位置插入结构化内容 */
-function insertArtifact(html){
-  const s = state.savedSel;
-  if(s){
-    try{
-      const sel = getSelection();
-      sel.removeAllRanges();
-      sel.addRange(s.range);
-    }catch(e){}
-  }
-  editor.focus();
-  const anchor = currentPara() || noteParas().slice(-1)[0];
-  const tpl = document.createElement("template");
-  tpl.innerHTML = html;
-  const frag = tpl.content;
-  if(anchor && anchor.parentNode === editor){ anchor.after(frag); }
-  else { editor.appendChild(frag); }
-  const arts = editor.querySelectorAll(".art");
-  if(arts.length){
-    const a = arts[arts.length - 1];
-    a.classList.add("flash");
-    setTimeout(()=> a.classList.remove("flash"), 1900);
-  }
-  saveAll(); updateWatch(); mascotTalk();
-  showToast("已插入到光标处，可继续写");
-}
 
 /* ---------- 模拟回复 ---------- */
 function cannedReply(text, quote){
@@ -2713,6 +2330,20 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "new_note",
+      description: "新建一篇空白笔记。用户说'新开一篇''新笔记''换个主题写'时调用。当前笔记会先自动保存。",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "新笔记的标题（用户给出的主题）" }
+        },
+        required: ["title"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "search_notes",
       description: "搜索用户的所有历史笔记和对话记录。当用户问'我之前写过什么''还记得吗''关于XX的笔记'时调用。同时搜索笔记全文与对话记录。",
       parameters: {
@@ -2749,20 +2380,6 @@ const TOOLS = [
           title: { type: "string", description: "笔记标题，默认用当前工作区标题" }
         },
         required: []
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "new_note",
-      description: "新建一篇空白笔记。用户说'新开一篇''新笔记''换个主题写'时调用。当前笔记会先自动保存。",
-      parameters: {
-        type: "object",
-        properties: {
-          title: { type: "string", description: "新笔记的标题（用户给出的主题）" }
-        },
-        required: ["title"]
       }
     }
   },
@@ -3091,7 +2708,10 @@ function inlineToMD(node){
   return walk(node);
 }
 function noteToMarkdown(){
-  // 不强加标题行：笔记标题由工作区自己的 .h 段落表达，
+  // PM 模式：唯一真相源是 PM doc，直接序列化（跳过镜像 DOM）
+  if(window.pmView && window.__alongsidePM?.docToMarkdown){
+    try{ return window.__alongsidePM.docToMarkdown(window.pmView.state.doc); }catch(e){ dlogErr("export", "PM 序列化失败: " + e.message); }
+  }
   // 不强加标题行：笔记标题由工作区自己的 .h 段落表达，
   // 这里再补一行会让模型看到两个标题、改完交回就出现重复标题
   // 锚点徽章是编辑辅助 UI，不是正文：导出前临时摘除，导出完原位恢复
@@ -3427,7 +3047,7 @@ $("#cfgSave").addEventListener("click", ()=>{
   showToast(useRealAPI() ? "已接入真实模型" : "已保存，使用内置模拟 AI");
 });
 $("#cfgReset").addEventListener("click", ()=>{
-  editor.innerHTML = SEED;
+  setEditorHTML(SEED);
   saveAll(); updateWatch(); showSettingsView("home");
   showToast("已恢复示例笔记");
 });
@@ -3528,19 +3148,7 @@ function execFmt(cmd){
 /* 缓存光标所在段落：Firefox 点击工具栏按钮会让编辑器失焦、selection 塌缩到 body，
    点击时再取 getSelection() 拿不到原段落（用户实测"无效"）。所以在编辑器里光标/按键
    变化时就记住当前段落，按钮点击时用缓存的 DOM 引用——段落引用不会因焦点丢失而失效。 */
-let lastCaretBlock = null;
-function cacheCaretBlock(){
-  const sel = getSelection();
-  if(!sel.rangeCount) return;   // 失焦时保留上次缓存，Firefox 点按钮会清 selection
-  let node = sel.getRangeAt(0).startContainer;
-  node = node.nodeType === 3 ? node.parentElement : node;
-  while(node && node.parentNode !== editor) node = node.parentNode;
-  if(node && node.tagName === "P") lastCaretBlock = node;   // 只在光标确实落在编辑器段落里时更新
-}
 function currentHeadingBlock(){
-  cacheCaretBlock();
-  // 缓存优先：Firefox 点击工具栏后 selection 已塌缩到 body，实时取不到；缓存的段落引用仍然有效
-  if(lastCaretBlock && editor.contains(lastCaretBlock)) return lastCaretBlock;
   const sel = getSelection();
   if(!sel.rangeCount) return null;
   let node = sel.getRangeAt(0).startContainer;
@@ -3548,10 +3156,6 @@ function currentHeadingBlock(){
   while(node && node.parentNode !== editor) node = node.parentNode;
   return (node && node.tagName === "P") ? node : null;
 }
-editor.addEventListener("keyup", cacheCaretBlock);
-editor.addEventListener("mouseup", cacheCaretBlock);
-editor.addEventListener("focus", cacheCaretBlock);
-editor.addEventListener("input", cacheCaretBlock);
 /* 标题分级下拉：把当前段落在 h/h2/h3/h4/正文 之间切换 */
 function applyHeading(cls){
   if(window.pmView){
@@ -3740,7 +3344,7 @@ async function toolSaveNote(title, silent){
         session: state.session,
         title: t,
         content_md: md,
-        content_html: editor.innerHTML,
+        content_html: window.pmView ? window.__alongsidePM.docToHTML(window.pmView.state.doc) : editor.innerHTML,
       }),
     });
     if(!res.ok) return "保存失败：HTTP " + res.status;
@@ -3777,9 +3381,16 @@ async function toolNewNote(title){
   // 新会话：气泡对话流也清空，历史留在数据库，屏幕从零开始
   clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title || "未命名笔记") + '》想聊什么，直接说。');
   saveAll(); updateWatch();
-  editor.focus();
-  const firstP = noteParas().slice(-1)[0];
-  if(firstP) placeCaretEnd(firstP);
+  if(window.pmView){
+    window.pmView.focus();
+    const end = window.pmView.state.doc.content.size;
+    window.pmView.dispatch(window.pmView.state.tr.setSelection(
+      __alongsidePM.TextSelection.near(window.pmView.state.doc.resolve(end - 1))));
+  } else {
+    editor.focus();
+    const firstP = noteParas().slice(-1)[0];
+    if(firstP) placeCaretEnd(firstP);
+  }
   return "新笔记《" + (title || "未命名笔记") + "》已创建，对话也开了新会话。刚才那篇已自动保存，随时可以让我调回来。";
 }
 
@@ -3884,6 +3495,7 @@ if(!USE_LEGACY){
               window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
               editor.innerHTML = window.__alongsidePM.docToHTML(state.doc);
               ensureBlockIds(); updateWatch(); saveAll();
+              if(!tr.getMeta("alongside-remote")) armPauseTimer();    // 停顿观察：用户真实输入（工具批量写入不算）
             }
           } }
       );
