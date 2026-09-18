@@ -841,9 +841,9 @@ export function pmCalcImagePos(view, anchorPos, paraText) {
 }
 
 /* 在指定 pos 插入图片 art 节点 */
-export function pmInsertImageArt(view, pos, src, alt) {
+export function pmInsertImageArt(view, pos, src, alt, prompt) {
   const node = Node.fromJSON(schema, {
-    type: "art", attrs: { kind: "img", label: "图片", payload: { src, alt: alt || "" }, blockId: newBlockId() },
+    type: "art", attrs: { kind: "img", label: "图片", payload: { src, alt: alt || "", prompt: prompt || "" }, blockId: newBlockId() },
   });
   view.dispatch(view.state.tr.insert(pos, node).setMeta("alongside-remote", true));
   return true;

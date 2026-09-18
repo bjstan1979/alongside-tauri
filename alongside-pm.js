@@ -13505,10 +13505,10 @@
     }
     return { ok: true, pos: view.state.doc.content.size };
   }
-  function pmInsertImageArt(view, pos, src, alt) {
+  function pmInsertImageArt(view, pos, src, alt, prompt) {
     const node = Node.fromJSON(schema, {
       type: "art",
-      attrs: { kind: "img", label: "\u56FE\u7247", payload: { src, alt: alt || "" }, blockId: newBlockId() }
+      attrs: { kind: "img", label: "\u56FE\u7247", payload: { src, alt: alt || "", prompt: prompt || "" }, blockId: newBlockId() }
     });
     view.dispatch(view.state.tr.insert(pos, node).setMeta("alongside-remote", true));
     return true;

@@ -1502,7 +1502,7 @@ async function executeToolCall(tc){
             });
             if(up.ok){ const u = await up.json(); if(u && u.url) imgSrc = u.url; }
           }catch(e2){}
-          PM.pmInsertImageArt(window.pmView, calc.pos, imgSrc, prompt);
+          PM.pmInsertImageArt(window.pmView, calc.pos, imgSrc, prompt, prompt);
           saveAll(); updateWatch(); mascotTalk();
           showToast("图片已插入");
           return { ok:true, tool:name, summary: "图片已生成并插入工作区" };
@@ -2290,10 +2290,14 @@ function buildSystemPrompt(){
       } else if(node.attrs.kind === "mm" && pl.text){
         md = "【思维导图（层级列表）】\n" + pl.text.split("\n").filter(Boolean).map(l => "- " + l).join("\n");
       } else if(node.attrs.kind === "img" && pl.src){
-        md = "![图片组件](" + pl.src + ")";
+        // 带 prompt（画面描述）：模型下一轮才知道图是什么，不会重复生成/误删
+        md = "![图片组件" + (pl.prompt ? "：" + pl.prompt : "") + "](" + pl.src + ")";
       } else md = node.textContent;
     }
     const bid = node.attrs?.blockId || "";
+    // 防注入：正文里的伪造 block 标签会让快照出现双层定位标记，模型按伪 id 定位就插错块。
+    // 正文与元数据语法隔离：剥掉所有 [block ...] / [/block] 形式的行。
+    md = md.replace(/\[\\?\/?block\b[^\]]*\]/gi, "〔已删除的定位标记〕");
     const marks = [];
     // 锚点标记：锚点 pos 落在该块区间内。半开区间 [start, end)：块末尾 pos 同时是下一块起点，
     // 双闭区间会让锚点同时标记两个块，模型可能把内容插错位置
@@ -2968,7 +2972,11 @@ function clearBubbleThread(hint){
   state.activeThread = null;
 }
 async function toolNewNote(title){
-  // 当前笔记先保存
+  // 当前笔记先保存（草稿无有效标题时给可辨识的名字，不落成默认值）
+  if(!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT){
+    const t = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
+    if(!t || !t.trim()) NOTE_NAME = "未命名草稿 " + new Date().toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
   await toolSaveNote(null, true);
   // 新会话：对话与笔记都归属新会话
   try{
