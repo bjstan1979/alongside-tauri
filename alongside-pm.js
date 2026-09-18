@@ -12739,7 +12739,15 @@
   // src/pm/editor.js
   var schema = new Schema({
     nodes: {
-      doc: { content: "block+" },
+      doc: { content: "title block+" },
+      /* 标题：文档一等公民，独立于正文（模型用 set_title 修改，不走 edit_workspace） */
+      title: {
+        content: "inline*",
+        group: "block",
+        defining: true,
+        parseDOM: [{ tag: "p.note-title" }, { tag: "h1.note-title" }],
+        toDOM: () => ["p", { class: "note-title" }, 0]
+      },
       paragraph: {
         content: "inline*",
         group: "block",
@@ -12847,7 +12855,13 @@
     const tpl = document.createElement("template");
     tpl.innerHTML = html;
     let json = domToNodeJSON(tpl.content);
-    if (!json.length) json = [{ type: "paragraph" }];
+    const firstHeadingIdx = json.findIndex((j) => j.type === "heading" && j.attrs?.level === 1);
+    if (firstHeadingIdx !== -1) {
+      const h = json[firstHeadingIdx];
+      json[firstHeadingIdx] = { type: "title", content: h.content || [{ type: "text", text: " " }] };
+    }
+    if (!json.length) json = [{ type: "title" }, { type: "paragraph" }];
+    if (!json.some((j) => j.type === "title")) json.unshift({ type: "title", content: [{ type: "text", text: " " }] });
     return schema.node("doc", null, json.map((j) => Node.fromJSON(schema, j)));
   }
   function domToNodeJSON(fragment) {
@@ -12916,7 +12930,10 @@
     const parts = [];
     doc3.forEach((node) => {
       const bid = node.attrs?.blockId ? ` data-block-id="${node.attrs.blockId}"` : "";
-      if (node.type.name === "heading") {
+      if (node.type.name === "title") {
+        const t = node.textContent.trim();
+        if (t) parts.push(`<p class="h">${escapeHTML(t)}</p>`);
+      } else if (node.type.name === "heading") {
         const cls = node.attrs.level === 1 ? "h" : "h" + node.attrs.level;
         parts.push(`<p class="${cls}"${bid}>${escapeHTML(node.textContent)}</p>`);
       } else if (node.type.name === "art") {
@@ -13057,7 +13074,9 @@
     view.dispatch(tr);
     return null;
   }
+  var _ensuringIds = false;
   function ensurePMBlockIds(view) {
+    if (_ensuringIds) return false;
     const doc3 = view.state.doc;
     const tr = view.state.tr;
     let changed = false;
@@ -13073,7 +13092,14 @@
       seen.add(bid);
       offset += node.nodeSize;
     });
-    if (changed) view.dispatch(tr);
+    if (changed) {
+      _ensuringIds = true;
+      try {
+        view.dispatch(tr);
+      } finally {
+        _ensuringIds = false;
+      }
+    }
     return changed;
   }
   function buildBlockSnapshot(doc3) {
@@ -13267,6 +13293,18 @@
     }
     return true;
   }
+  function getTitleText(view) {
+    const title = view.state.doc.firstChild;
+    return title && title.type.name === "title" ? title.textContent.trim() : "";
+  }
+  function setTitleText(view, text) {
+    const title = view.state.doc.firstChild;
+    if (!title || title.type.name !== "title") throw new Error("doc \u7ED3\u6784\u7F3A\u5C11 title \u8282\u70B9");
+    const clean = String(text || "").replace(/^#+\s*/, "").trim();
+    const from2 = 1, to = title.content.size + 1;
+    view.dispatch(view.state.tr.replaceWith(from2, to, clean ? schema.text(clean) : schema.text(" ")));
+    return clean;
+  }
 
   // src/entry-pm.js
   window.__alongsidePM = {
@@ -13287,6 +13325,8 @@
     pmHasSelection,
     pmCurrentParaText,
     pmFlashByQuote,
-    currentPMBlock
+    currentPMBlock,
+    getTitleText,
+    setTitleText
   };
 })();

@@ -88,6 +88,15 @@ body{
 }
 .editor p{ margin: 0 0 6px; min-height: 1.9em; }
 .editor .h{ font-size: calc(21px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin-bottom: 16px; }
+/* PM 标题节点：视觉独立于正文（Notion 式标题区） */
+.editor .note-title{
+  font-size: calc(26px * var(--efs, 1));
+  font-weight: 800;
+  line-height: 1.4;
+  margin-bottom: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
 .editor .h2{ font-size: calc(18px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 18px 0 10px; }
 .editor .h3{ font-size: calc(16px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 14px 0 8px; }
 .editor .h4{ font-size: calc(15px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 12px 0 6px; color: var(--ink-2); }
@@ -821,6 +830,15 @@ const NOTE_NAME_DEFAULT = "读书会筹备 · 草稿";
 let NOTE_NAME = NOTE_NAME_DEFAULT;
 /* 标题跟随工作区：取笔记第一个 .h 段落（或第一段前 18 字）作为笔记名 */
 function deriveNoteName(){
+  // PM 模式：标题来自 title 节点（一等公民）
+  if(window.pmView && window.__alongsidePM){
+    const t = window.__alongsidePM.getTitleText(window.pmView);
+    NOTE_NAME = t || NOTE_NAME_DEFAULT;
+    const elName = $("#noteName");
+    if(elName) elName.textContent = NOTE_NAME;
+    const fileEl = $("#bWatch");
+    return NOTE_NAME;
+  }
   const h = editor.querySelector(".h");
   const first = (h && h.textContent.trim()) ||
                 (noteParas()[0] && firstChars(noteParas()[0].textContent.trim(), 18)) || "";
@@ -1465,6 +1483,25 @@ async function executeToolCall(tc){
   try{ args = JSON.parse(tc.function?.arguments || "{}"); }
   catch(e){ return { ok:false, tool:name, error:"工具参数不是合法 JSON：" + e.message }; }
   try{
+    if(name === "set_title"){
+      // PM 模式：标题一等公民，直接改 title 节点
+      if(window.pmView){
+        const { getTitleText, setTitleText } = window.__alongsidePM;
+        try{
+          const newTitle = setTitleText(window.pmView, args.title);
+          // 同步镜像 + 系统提示可见 + 保存
+          editor.innerHTML = window.__alongsidePM.docToHTML(window.pmView.state.doc);
+          ensureBlockIds(); updateWatch(); saveAll();
+          return { ok:true, tool:name, summary: "标题已改为「" + newTitle + "」。当前标题就是「" + newTitle + "」。" };
+        }catch(e){ return { ok:false, tool:name, error: e.message }; }
+      }
+      // 旧编辑器回退：改首个 .h 段落
+      const h = editor.querySelector(".h");
+      if(!h){ return { ok:false, tool:name, error: "笔记中没有标题段落" }; }
+      h.textContent = String(args.title || "").replace(/^#+\s*/, "").trim();
+      saveAll(); updateWatch();
+      return { ok:true, tool:name, summary: "标题已改为「" + h.textContent + "」。" };
+    }
     if(name === "edit_workspace"){
       // PM 模式：走 ProseMirror 事务映射（确定坐标 + 原子回滚），并同步镜像
       if(window.pmView){
@@ -2583,6 +2620,7 @@ const SYSTEM_PROMPT = [
   "- edit_workspace 按稳定 block ID 定位。局部改字用 replace_text；单块改写用 replace；改写横跨多个块的一整节（如一个大标题下的整节）用 replace_range（target_id=节首块ID，end_id=节尾块ID，一次换成新内容）；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。op 只能是这十一种之一；find_text 是 replace_text 的参数名，不是操作类型。",
   "- 一次请求可提交多条 operations。不要因为修改范围大而退回纯文本建议；只要用户要求改，就实际修改。",
   "- markdown 参数里永远不要包含 [block ...] 或 [/block] 标签——它们只是系统提示里的定位标记，不是笔记格式。清空笔记时 markdown 直接传空字符串，不要传孤立的 # 号。",
+  "- 标题不在正文 blocks 里：改标题/重命名/加 emoji 到标题，一律用 set_title 工具；不要用 replace_text 在正文里找标题。正文的 ## 开头标题是普通章节标题，用 edit_workspace 改。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。",
@@ -2595,6 +2633,21 @@ const SYSTEM_PROMPT = [
 
 /* ---------- 工具定义：真正暴露给模型（非提示词技巧） ---------- */
 const TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "set_title",
+      description: "修改笔记的标题。标题是笔记的名称，独立于正文。用户说'改标题''重命名''标题换成XX'时调用。",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "新的标题文本（纯文本，不要加 ## 或 emoji 语法）" },
+          reply: { type: "string", description: "完成后给用户的一句简短说明" },
+        },
+        required: ["title"],
+      },
+    },
+  },
   {
     type: "function",
     function: {
@@ -2744,6 +2797,34 @@ const TOOLS = [
 
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */
 function buildSystemPrompt(){
+  // PM 模式：标题与正文分开呈现——模型直接知道标题是什么，改标题用 set_title
+  if(window.pmView && window.__alongsidePM){
+    const PM = window.__alongsidePM;
+    const title = PM.getTitleText(window.pmView) || "（未命名）";
+    const bodyBlocks = [];
+    let bodyOffset = 0;
+    window.pmView.state.doc.forEach((node, offset) => {
+      bodyOffset = offset;
+      if(node.type.name === "title") return;
+      const md = node.type.name === "heading"
+        ? "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent
+        : node.textContent;
+      const bid = node.attrs?.blockId || "";
+      const marks = [];
+      // 锚点标记：锚点 pos 落在该块区间内
+      const anchors = PM.anchorKey.getState(window.pmView.state);
+      const blockStart = offset, blockEnd = offset + node.nodeSize;
+      if(anchors.a != null && anchors.a >= blockStart && anchors.a <= blockEnd) marks.push("anchor1");
+      if(anchors.b != null && anchors.b >= blockStart && anchors.b <= blockEnd) marks.push("anchor2");
+      bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length+1}"${marks.length ? ` ${marks.join(" ")}` : ""}]\n${md}\n[/block]`);
+    });
+    const memory = state.memory.trim()
+      ? "\n\n【跨会话长期记忆；用于理解稳定偏好和约定，不是当前请求】\n" + state.memory.trim()
+      : "";
+    return SYSTEM_PROMPT + memory
+      + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
+      + "\n\n【笔记正文；block 标签是定位元数据，不是正文】\n" + bodyBlocks.join("\n\n");
+  }
   ensureBlockIds();
   const blocks = [...editor.children].map((n, i) => {
     const clone = n.cloneNode(true);
