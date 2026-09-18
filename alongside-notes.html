@@ -1116,7 +1116,7 @@ $("#refreshBtn").addEventListener("click", async ()=>{
       m.appendChild(el("div", "b-time", timeStr()));
       logExchange("assistant", { text: m.textContent.replace(/\d{2}:\d{2}$/, "").trim() });
     }catch(err){
-      m.remove();
+      removeMsgRow(m);
       addAIMsg({ body: "重新阅读失败了：" + err.message + "\n笔记内容没问题，重试一次或检查设置。" });
     }
   } else {
@@ -1278,6 +1278,14 @@ function showTyping(){
   threadAdd(wrap);
   return t;
 }
+/* 移除对话行内的消息元素，并连带清理空壳行（否则头像孤行留在对话流里，
+   视觉上就是"每条回复多了一个头像"） */
+function removeMsgRow(m){
+  if(!m) return;
+  const row = m.closest(".b-row");
+  m.remove();
+  if(row && !row.querySelector(".b-msg, .b-typing")) row.remove();
+}
 
 /* ---------- 织入正文：仅在用户点头时修改工作区 ---------- */
 function weaveIn(text, btn){
@@ -1313,7 +1321,7 @@ async function aiRespond(userText, quote){
   let reply;
   if(useRealAPI()){
     // 流式：状态反馈分四段：连接中, 思考中(模型输出前的静默), 流式中, 完成/失败
-    typing.remove();
+    removeMsgRow(typing);
     const m = addStreamingMsg();
     m.classList.add("b-status");
     // 立即进入"思考中"状态并动态刷新：思考阶段（M3 的 <think> 不产出可见内容）
@@ -1336,7 +1344,7 @@ async function aiRespond(userText, quote){
       m.textContent = t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t;
       bThread.scrollTop = bThread.scrollHeight;
     })
-      .catch(err => { clearInterval(statusTick); m.remove(); return { error: friendlyError(err) }; });
+      .catch(err => { clearInterval(statusTick); removeMsgRow(m); return { error: friendlyError(err) }; });
     if(!reply.error){
       const finalBody = stripThink(reply.body || "");
       // 流式内容在 tool_calls 出现时会被工具回合替代；否则就是正常最终回复。
@@ -1344,7 +1352,7 @@ async function aiRespond(userText, quote){
       reply.body = finalBody;
       // 新协议：tool_calls（真正的工具调用）
       if(reply.toolCalls && reply.toolCalls.length){
-        m.remove();
+        removeMsgRow(m);
         await handleToolCalls(reply.toolCalls, userText);
         state.generating = false; mascotTalk();
         return;
@@ -1355,7 +1363,7 @@ async function aiRespond(userText, quote){
         m.appendChild(el("div", "b-time", timeStr()));
         logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response" } });
       } else {
-        m.remove();
+        removeMsgRow(m);
       }
       state.generating = false;
       mascotTalk();
@@ -1364,7 +1372,7 @@ async function aiRespond(userText, quote){
   } else {
     await sleep(900 + Math.random()*700);
     reply = { body: cannedReply(userText, quote) };
-    typing.remove();
+    removeMsgRow(typing);
   }
   state.generating = false;
   mascotTalk();
@@ -3530,7 +3538,7 @@ async function startupGreeting(){
       m.appendChild(el("div", "b-time", timeStr()));
       logExchange("assistant", { text: m.textContent.replace(/\d{2}:\d{2}$/, "").trim() });
     }catch(err){
-      m.remove();
+      removeMsgRow(m);
       addAIMsg({ body: localRereadReply() });
     }
   } else {
