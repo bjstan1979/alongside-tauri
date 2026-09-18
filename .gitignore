@@ -18,3 +18,4 @@ node_modules/
 
 minimax.txt
 package-lock.json
+audit-snapshots/
