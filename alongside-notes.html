@@ -1536,6 +1536,32 @@ async function executeToolCall(tc){
         : { ok:false, tool:name, error: errMsg };
     }
     if(name === "insert_image"){
+      // PM 模式：图片以 art 节点插入 PM doc（尊重锚点1/2位置），镜像自动同步
+      if(window.pmView){
+        const PM = window.__alongsidePM;
+        const prompt = args.prompt || "插画";
+        const anchorPos = args.anchor_text === "锚点1" || args.anchor_text === "锚点 1" ? 1
+          : args.anchor_text === "锚点2" || args.anchor_text === "锚点 2" ? 2 : null;
+        const calc = PM.pmCalcImagePos(window.pmView, anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
+        if(!calc.ok) return { ok:false, tool:name, error: calc.error };
+        try{
+          const dataUrl = await generateImageAtBridge(prompt);
+          let imgSrc = dataUrl;
+          try{
+            const up = await fetch(BRIDGE_URL + "/api/upload_image", {
+              method: "POST", headers: {"Content-Type": "application/json"},
+              body: JSON.stringify({ dataUrl }),
+            });
+            if(up.ok){ const u = await up.json(); if(u && u.url) imgSrc = u.url; }
+          }catch(e2){}
+          PM.pmInsertImageArt(window.pmView, calc.pos, imgSrc, prompt);
+          saveAll(); updateWatch(); mascotTalk();
+          showToast("图片已插入");
+          return { ok:true, tool:name, summary: "图片已生成并插入工作区" };
+        }catch(err){
+          return { ok:false, tool:name, error: "图片生成失败：" + String(err.message||err).slice(0,120) };
+        }
+      }
       const para = args.anchor_text ? (findParaByQuote(args.anchor_text.slice(0,24)) || noteParas().slice(-1)[0]) : noteParas().slice(-1)[0];
       const ok = await insertImageAt(para, args.prompt || "插画");
       return { ok, tool:name, summary: ok ? "图片已生成并插入工作区" : "图片生成失败" };
@@ -1560,6 +1586,11 @@ async function executeToolCall(tc){
       const data = await res.json();
       if(res.status === 409){ await loadMemory(); return { ok:false, tool:name, error:"长期记忆已被用户修改，请读取最新内容后重试" }; }
       if(!res.ok || data.error) return { ok:false, tool:name, error:data.error || ("HTTP " + res.status) };
+      // 防呆：提交内容与现有记忆相同 = 模型忘记写入新条目，明确退回让它重试
+      if(args.content.trim() === state.memory.trim()){
+        await loadMemory();
+        return { ok:false, tool:name, error:"提交的内容与现有记忆完全相同——你忘记把新信息加进去了。请在原文基础上把要记住的内容追加到对应分区，再提交完整文件。" };
+      }
       state.memory = args.content;
       if($("#memoryEditor")) $("#memoryEditor").value = state.memory;
       return { ok:true, tool:name, summary:args.summary || "长期记忆已更新" };

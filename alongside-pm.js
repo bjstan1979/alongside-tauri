@@ -4255,8 +4255,8 @@
     });
   }
   function canChangeType(doc3, pos, type) {
-    let $pos = doc3.resolve(pos), index = $pos.index();
-    return $pos.parent.canReplaceWith(index, index + 1, type);
+    let $pos2 = doc3.resolve(pos), index = $pos2.index();
+    return $pos2.parent.canReplaceWith(index, index + 1, type);
   }
   function setNodeMarkup(tr, pos, type, attrs, marks) {
     let node = tr.doc.nodeAt(pos);
@@ -4272,12 +4272,12 @@
     tr.step(new ReplaceAroundStep(pos, pos + node.nodeSize, pos + 1, pos + node.nodeSize - 1, new Slice(Fragment.from(newNode), 0, 0), 1, true));
   }
   function canSplit(doc3, pos, depth = 1, typesAfter) {
-    let $pos = doc3.resolve(pos), base2 = $pos.depth - depth;
-    let innerType = typesAfter && typesAfter[typesAfter.length - 1] || $pos.parent;
-    if (base2 < 0 || $pos.parent.type.spec.isolating || !$pos.parent.canReplace($pos.index(), $pos.parent.childCount) || !innerType.type.validContent($pos.parent.content.cutByIndex($pos.index(), $pos.parent.childCount)))
+    let $pos2 = doc3.resolve(pos), base2 = $pos2.depth - depth;
+    let innerType = typesAfter && typesAfter[typesAfter.length - 1] || $pos2.parent;
+    if (base2 < 0 || $pos2.parent.type.spec.isolating || !$pos2.parent.canReplace($pos2.index(), $pos2.parent.childCount) || !innerType.type.validContent($pos2.parent.content.cutByIndex($pos2.index(), $pos2.parent.childCount)))
       return false;
-    for (let d = $pos.depth - 1, i2 = depth - 2; d > base2; d--, i2--) {
-      let node = $pos.node(d), index2 = $pos.index(d);
+    for (let d = $pos2.depth - 1, i2 = depth - 2; d > base2; d--, i2--) {
+      let node = $pos2.node(d), index2 = $pos2.index(d);
       if (node.type.spec.isolating)
         return false;
       let rest = node.content.cutByIndex(index2, node.childCount);
@@ -4288,22 +4288,22 @@
       if (!node.canReplace(index2 + 1, node.childCount) || !after.type.validContent(rest))
         return false;
     }
-    let index = $pos.indexAfter(base2);
+    let index = $pos2.indexAfter(base2);
     let baseType = typesAfter && typesAfter[0];
-    return $pos.node(base2).canReplaceWith(index, index, baseType ? baseType.type : $pos.node(base2 + 1).type);
+    return $pos2.node(base2).canReplaceWith(index, index, baseType ? baseType.type : $pos2.node(base2 + 1).type);
   }
   function split(tr, pos, depth = 1, typesAfter) {
-    let $pos = tr.doc.resolve(pos), before = Fragment.empty, after = Fragment.empty;
-    for (let d = $pos.depth, e = $pos.depth - depth, i2 = depth - 1; d > e; d--, i2--) {
-      before = Fragment.from($pos.node(d).copy(before));
+    let $pos2 = tr.doc.resolve(pos), before = Fragment.empty, after = Fragment.empty;
+    for (let d = $pos2.depth, e = $pos2.depth - depth, i2 = depth - 1; d > e; d--, i2--) {
+      before = Fragment.from($pos2.node(d).copy(before));
       let typeAfter = typesAfter && typesAfter[i2];
-      after = Fragment.from(typeAfter ? typeAfter.type.create(typeAfter.attrs, after) : $pos.node(d).copy(after));
+      after = Fragment.from(typeAfter ? typeAfter.type.create(typeAfter.attrs, after) : $pos2.node(d).copy(after));
     }
     tr.step(new ReplaceStep(pos, pos, new Slice(before.append(after), depth, depth), true));
   }
   function canJoin(doc3, pos) {
-    let $pos = doc3.resolve(pos), index = $pos.index();
-    return joinable2($pos.nodeBefore, $pos.nodeAfter) && $pos.parent.canReplace(index, index + 1);
+    let $pos2 = doc3.resolve(pos), index = $pos2.index();
+    return joinable2($pos2.nodeBefore, $pos2.nodeAfter) && $pos2.parent.canReplace(index, index + 1);
   }
   function canAppendWithSubstitutedLinebreaks(a, b) {
     if (!b.content.size)
@@ -4352,39 +4352,39 @@
     return tr;
   }
   function insertPoint(doc3, pos, nodeType) {
-    let $pos = doc3.resolve(pos);
-    if ($pos.parent.canReplaceWith($pos.index(), $pos.index(), nodeType))
+    let $pos2 = doc3.resolve(pos);
+    if ($pos2.parent.canReplaceWith($pos2.index(), $pos2.index(), nodeType))
       return pos;
-    if ($pos.parentOffset == 0)
-      for (let d = $pos.depth - 1; d >= 0; d--) {
-        let index = $pos.index(d);
-        if ($pos.node(d).canReplaceWith(index, index, nodeType))
-          return $pos.before(d + 1);
+    if ($pos2.parentOffset == 0)
+      for (let d = $pos2.depth - 1; d >= 0; d--) {
+        let index = $pos2.index(d);
+        if ($pos2.node(d).canReplaceWith(index, index, nodeType))
+          return $pos2.before(d + 1);
         if (index > 0)
           return null;
       }
-    if ($pos.parentOffset == $pos.parent.content.size)
-      for (let d = $pos.depth - 1; d >= 0; d--) {
-        let index = $pos.indexAfter(d);
-        if ($pos.node(d).canReplaceWith(index, index, nodeType))
-          return $pos.after(d + 1);
-        if (index < $pos.node(d).childCount)
+    if ($pos2.parentOffset == $pos2.parent.content.size)
+      for (let d = $pos2.depth - 1; d >= 0; d--) {
+        let index = $pos2.indexAfter(d);
+        if ($pos2.node(d).canReplaceWith(index, index, nodeType))
+          return $pos2.after(d + 1);
+        if (index < $pos2.node(d).childCount)
           return null;
       }
     return null;
   }
   function dropPoint(doc3, pos, slice2) {
-    let $pos = doc3.resolve(pos);
+    let $pos2 = doc3.resolve(pos);
     if (!slice2.content.size)
       return pos;
     let content = slice2.content;
     for (let i2 = 0; i2 < slice2.openStart; i2++)
       content = content.firstChild.content;
     for (let pass = 1; pass <= (slice2.openStart == 0 && slice2.size ? 2 : 1); pass++) {
-      for (let d = $pos.depth; d >= 0; d--) {
-        let bias = d == $pos.depth ? 0 : $pos.pos <= ($pos.start(d + 1) + $pos.end(d + 1)) / 2 ? -1 : 1;
-        let insertPos = $pos.index(d) + (bias > 0 ? 1 : 0);
-        let parent = $pos.node(d), fits = false;
+      for (let d = $pos2.depth; d >= 0; d--) {
+        let bias = d == $pos2.depth ? 0 : $pos2.pos <= ($pos2.start(d + 1) + $pos2.end(d + 1)) / 2 ? -1 : 1;
+        let insertPos = $pos2.index(d) + (bias > 0 ? 1 : 0);
+        let parent = $pos2.node(d), fits = false;
         if (pass == 1) {
           fits = parent.canReplace(insertPos, insertPos, content);
         } else {
@@ -4392,7 +4392,7 @@
           fits = wrapping && parent.canReplaceWith(insertPos, insertPos, wrapping[0]);
         }
         if (fits)
-          return bias == 0 ? $pos.pos : bias < 0 ? $pos.before(d + 1) : $pos.after(d + 1);
+          return bias == 0 ? $pos2.pos : bias < 0 ? $pos2.before(d + 1) : $pos2.after(d + 1);
       }
     }
     return null;
@@ -5256,12 +5256,12 @@
     selections. Will return null when no valid selection position is
     found.
     */
-    static findFrom($pos, dir, textOnly = false) {
-      let inner = $pos.parent.inlineContent ? new TextSelection($pos) : findSelectionIn($pos.node(0), $pos.parent, $pos.pos, $pos.index(), dir, textOnly);
+    static findFrom($pos2, dir, textOnly = false) {
+      let inner = $pos2.parent.inlineContent ? new TextSelection($pos2) : findSelectionIn($pos2.node(0), $pos2.parent, $pos2.pos, $pos2.index(), dir, textOnly);
       if (inner)
         return inner;
-      for (let depth = $pos.depth - 1; depth >= 0; depth--) {
-        let found2 = dir < 0 ? findSelectionIn($pos.node(0), $pos.node(depth), $pos.before(depth + 1), $pos.index(depth), dir, textOnly) : findSelectionIn($pos.node(0), $pos.node(depth), $pos.after(depth + 1), $pos.index(depth) + 1, dir, textOnly);
+      for (let depth = $pos2.depth - 1; depth >= 0; depth--) {
+        let found2 = dir < 0 ? findSelectionIn($pos2.node(0), $pos2.node(depth), $pos2.before(depth + 1), $pos2.index(depth), dir, textOnly) : findSelectionIn($pos2.node(0), $pos2.node(depth), $pos2.after(depth + 1), $pos2.index(depth) + 1, dir, textOnly);
         if (found2)
           return found2;
       }
@@ -5272,8 +5272,8 @@
     position. Searches forward first by default, but if `bias` is
     negative, it will search backwards first.
     */
-    static near($pos, bias = 1) {
-      return this.findFrom($pos, bias) || this.findFrom($pos, -bias) || new AllSelection($pos.node(0));
+    static near($pos2, bias = 1) {
+      return this.findFrom($pos2, bias) || this.findFrom($pos2, -bias) || new AllSelection($pos2.node(0));
     }
     /**
     Find the cursor or leaf node selection closest to the start of
@@ -5340,10 +5340,10 @@
     }
   };
   var warnedAboutTextSelection = false;
-  function checkTextSelection($pos) {
-    if (!warnedAboutTextSelection && !$pos.parent.inlineContent) {
+  function checkTextSelection($pos2) {
+    if (!warnedAboutTextSelection && !$pos2.parent.inlineContent) {
       warnedAboutTextSelection = true;
-      console["warn"]("TextSelection endpoint not pointing into a node with inline content (" + $pos.parent.type.name + ")");
+      console["warn"]("TextSelection endpoint not pointing into a node with inline content (" + $pos2.parent.type.name + ")");
     }
   }
   var TextSelection = class _TextSelection extends Selection {
@@ -5450,18 +5450,18 @@
     Create a node selection. Does not verify the validity of its
     argument.
     */
-    constructor($pos) {
-      let node = $pos.nodeAfter;
-      let $end = $pos.node(0).resolve($pos.pos + node.nodeSize);
-      super($pos, $end);
+    constructor($pos2) {
+      let node = $pos2.nodeAfter;
+      let $end = $pos2.node(0).resolve($pos2.pos + node.nodeSize);
+      super($pos2, $end);
       this.node = node;
     }
     map(doc3, mapping) {
       let { deleted, pos } = mapping.mapResult(this.anchor);
-      let $pos = doc3.resolve(pos);
+      let $pos2 = doc3.resolve(pos);
       if (deleted)
-        return Selection.near($pos);
-      return new _NodeSelection($pos);
+        return Selection.near($pos2);
+      return new _NodeSelection($pos2);
     }
     content() {
       return new Slice(Fragment.from(this.node), 0, 0);
@@ -5508,10 +5508,10 @@
       return deleted ? new TextBookmark(pos, pos) : new _NodeBookmark(pos);
     }
     resolve(doc3) {
-      let $pos = doc3.resolve(this.anchor), node = $pos.nodeAfter;
+      let $pos2 = doc3.resolve(this.anchor), node = $pos2.nodeAfter;
       if (node && NodeSelection.isSelectable(node))
-        return new NodeSelection($pos);
-      return Selection.near($pos);
+        return new NodeSelection($pos2);
+      return Selection.near($pos2);
     }
   };
   var AllSelection = class _AllSelection extends Selection {
@@ -6637,9 +6637,9 @@
   }
   function endOfTextblockVertical(view, state, dir) {
     let sel = state.selection;
-    let $pos = dir == "up" ? sel.$from : sel.$to;
+    let $pos2 = dir == "up" ? sel.$from : sel.$to;
     return withFlushedState(view, state, () => {
-      let { node: dom } = view.docView.domFromPos($pos.pos, dir == "up" ? -1 : 1);
+      let { node: dom } = view.docView.domFromPos($pos2.pos, dir == "up" ? -1 : 1);
       for (; ; ) {
         let nearest = view.docView.nearestDesc(dom, true);
         if (!nearest)
@@ -6650,7 +6650,7 @@
         }
         dom = nearest.dom.parentNode;
       }
-      let coords = coordsAtPos(view, $pos.pos, 1);
+      let coords = coordsAtPos(view, $pos2.pos, 1);
       for (let child = dom.firstChild; child; child = child.nextSibling) {
         let boxes;
         if (child.nodeType == 1)
@@ -8466,16 +8466,16 @@
     }, 50);
   }
   function findDirection(view, pos) {
-    let $pos = view.state.doc.resolve(pos);
-    if (!(chrome || windows) && $pos.parent.inlineContent) {
+    let $pos2 = view.state.doc.resolve(pos);
+    if (!(chrome || windows) && $pos2.parent.inlineContent) {
       let coords = view.coordsAtPos(pos);
-      if (pos > $pos.start()) {
+      if (pos > $pos2.start()) {
         let before = view.coordsAtPos(pos - 1);
         let mid = (before.top + before.bottom) / 2;
         if (mid > coords.top && mid < coords.bottom && Math.abs(before.left - coords.left) > 1)
           return before.left < coords.left ? "ltr" : "rtl";
       }
-      if (pos < $pos.end()) {
+      if (pos < $pos2.end()) {
         let after = view.coordsAtPos(pos + 1);
         let mid = (after.top + after.bottom) / 2;
         if (mid > coords.top && mid < coords.bottom && Math.abs(after.left - coords.left) > 1)
@@ -8982,9 +8982,9 @@
   function runHandlerOnContext(view, propName, pos, inside, event) {
     if (inside == -1)
       return false;
-    let $pos = view.state.doc.resolve(inside);
-    for (let i2 = $pos.depth + 1; i2 > 0; i2--) {
-      if (view.someProp(propName, (f) => i2 > $pos.depth ? f(view, pos, $pos.nodeAfter, $pos.before(i2), event, true) : f(view, pos, $pos.node(i2), $pos.before(i2), event, false)))
+    let $pos2 = view.state.doc.resolve(inside);
+    for (let i2 = $pos2.depth + 1; i2 > 0; i2--) {
+      if (view.someProp(propName, (f) => i2 > $pos2.depth ? f(view, pos, $pos2.nodeAfter, $pos2.before(i2), event, true) : f(view, pos, $pos2.node(i2), $pos2.before(i2), event, false)))
         return true;
     }
     return false;
@@ -9002,9 +9002,9 @@
   function selectClickedLeaf(view, inside) {
     if (inside == -1)
       return false;
-    let $pos = view.state.doc.resolve(inside), node = $pos.nodeAfter;
+    let $pos2 = view.state.doc.resolve(inside), node = $pos2.nodeAfter;
     if (node && node.isAtom && NodeSelection.isSelectable(node)) {
-      updateSelection(view, new NodeSelection($pos), "pointer");
+      updateSelection(view, new NodeSelection($pos2), "pointer");
       return true;
     }
     return false;
@@ -9015,14 +9015,14 @@
     let sel = view.state.selection, selectedNode, selectAt;
     if (sel instanceof NodeSelection)
       selectedNode = sel.node;
-    let $pos = view.state.doc.resolve(inside);
-    for (let i2 = $pos.depth + 1; i2 > 0; i2--) {
-      let node = i2 > $pos.depth ? $pos.nodeAfter : $pos.node(i2);
+    let $pos2 = view.state.doc.resolve(inside);
+    for (let i2 = $pos2.depth + 1; i2 > 0; i2--) {
+      let node = i2 > $pos2.depth ? $pos2.nodeAfter : $pos2.node(i2);
       if (NodeSelection.isSelectable(node)) {
-        if (selectedNode && sel.$from.depth > 0 && i2 >= sel.$from.depth && $pos.before(sel.$from.depth + 1) == sel.$from.pos)
-          selectAt = $pos.before(sel.$from.depth);
+        if (selectedNode && sel.$from.depth > 0 && i2 >= sel.$from.depth && $pos2.before(sel.$from.depth + 1) == sel.$from.pos)
+          selectAt = $pos2.before(sel.$from.depth);
         else
-          selectAt = $pos.before(i2);
+          selectAt = $pos2.before(i2);
         break;
       }
     }
@@ -9057,10 +9057,10 @@
     let doc3 = view.state.doc;
     if (inside == -1)
       return doc3.inlineContent ? TextSelection.create(doc3, 0, doc3.content.size) : null;
-    let $pos = doc3.resolve(inside);
-    for (let i2 = $pos.depth + 1; i2 > 0; i2--) {
-      let node = i2 > $pos.depth ? $pos.nodeAfter : $pos.node(i2);
-      let nodePos = $pos.before(i2);
+    let $pos2 = doc3.resolve(inside);
+    for (let i2 = $pos2.depth + 1; i2 > 0; i2--) {
+      let node = i2 > $pos2.depth ? $pos2.nodeAfter : $pos2.node(i2);
+      let nodePos = $pos2.before(i2);
       if (node.inlineContent)
         return TextSelection.create(doc3, nodePos + 1, nodePos + 1 + node.content.size);
       else if (selectNodes && NodeSelection.isSelectable(node))
@@ -9136,9 +9136,9 @@
         targetNode = view.state.doc.nodeAt(pos.inside);
         targetPos = pos.inside;
       } else {
-        let $pos = view.state.doc.resolve(pos.pos);
-        targetNode = $pos.parent;
-        targetPos = $pos.depth ? $pos.before() : 0;
+        let $pos2 = view.state.doc.resolve(pos.pos);
+        targetNode = $pos2.parent;
+        targetPos = $pos2.depth ? $pos2.before() : 0;
       }
       const target = flushed ? null : event.target;
       const targetDesc = target ? view.docView.nearestDesc(target, true) : null;
@@ -9268,14 +9268,14 @@
   editHandlers.compositionstart = editHandlers.compositionupdate = (view) => {
     if (!view.composing) {
       view.domObserver.flush();
-      let { state } = view, $pos = state.selection.$to;
-      if (state.selection instanceof TextSelection && (state.storedMarks || !$pos.textOffset && $pos.parentOffset && $pos.nodeBefore.marks.some((m) => m.type.spec.inclusive === false) || chrome && windows && selectionBeforeUneditable(view))) {
-        view.markCursor = view.state.storedMarks || $pos.marks();
+      let { state } = view, $pos2 = state.selection.$to;
+      if (state.selection instanceof TextSelection && (state.storedMarks || !$pos2.textOffset && $pos2.parentOffset && $pos2.nodeBefore.marks.some((m) => m.type.spec.inclusive === false) || chrome && windows && selectionBeforeUneditable(view))) {
+        view.markCursor = view.state.storedMarks || $pos2.marks();
         endComposition(view, true);
         view.markCursor = null;
       } else {
         endComposition(view, !state.selection.empty);
-        if (gecko && state.selection.empty && $pos.parentOffset && !$pos.textOffset && $pos.nodeBefore.marks.length) {
+        if (gecko && state.selection.empty && $pos2.parentOffset && !$pos2.textOffset && $pos2.nodeBefore.marks.length) {
           let sel = view.domSelectionRange();
           for (let node = sel.focusNode, offset = sel.focusOffset; node && node.nodeType == 1 && offset != 0; ) {
             let before = offset < 0 ? node.lastChild : node.childNodes[offset - 1];
@@ -9557,13 +9557,13 @@
       tr.replaceRange(pos, pos, slice2);
     if (tr.doc.eq(beforeInsert))
       return;
-    let $pos = tr.doc.resolve(pos);
-    if (isNode && NodeSelection.isSelectable(slice2.content.firstChild) && $pos.nodeAfter && $pos.nodeAfter.sameMarkup(slice2.content.firstChild)) {
-      tr.setSelection(new NodeSelection($pos));
+    let $pos2 = tr.doc.resolve(pos);
+    if (isNode && NodeSelection.isSelectable(slice2.content.firstChild) && $pos2.nodeAfter && $pos2.nodeAfter.sameMarkup(slice2.content.firstChild)) {
+      tr.setSelection(new NodeSelection($pos2));
     } else {
       let end = tr.mapping.map(insertPos);
       tr.mapping.maps[tr.mapping.maps.length - 1].forEach((_from, _to, _newFrom, newTo) => end = newTo);
-      tr.setSelection(selectionBetween(view, $pos, tr.doc.resolve(end)));
+      tr.setSelection(selectionBetween(view, $pos2, tr.doc.resolve(end)));
     }
     view.focus();
     view.dispatch(tr.setMeta("uiEvent", "drop"));
@@ -10830,15 +10830,15 @@
       return false;
     return $newStart.parent.content.cut($newStart.parentOffset).eq($next.parent.content);
   }
-  function skipClosingAndOpening($pos, fromEnd, mayOpen) {
-    let depth = $pos.depth, end = fromEnd ? $pos.end() : $pos.pos;
-    while (depth > 0 && (fromEnd || $pos.indexAfter(depth) == $pos.node(depth).childCount)) {
+  function skipClosingAndOpening($pos2, fromEnd, mayOpen) {
+    let depth = $pos2.depth, end = fromEnd ? $pos2.end() : $pos2.pos;
+    while (depth > 0 && (fromEnd || $pos2.indexAfter(depth) == $pos2.node(depth).childCount)) {
       depth--;
       end++;
       fromEnd = false;
     }
     if (mayOpen) {
-      let next = $pos.node(depth).maybeChild($pos.indexAfter(depth));
+      let next = $pos2.node(depth).maybeChild($pos2.indexAfter(depth));
       while (next && !next.isLeaf) {
         next = next.firstChild;
         end++;
@@ -12179,12 +12179,12 @@
       dispatch(state.tr.setSelection(NodeSelection.create(state.doc, $cut.pos - node.nodeSize)).scrollIntoView());
     return true;
   };
-  function findCutBefore($pos) {
-    if (!$pos.parent.type.spec.isolating)
-      for (let i2 = $pos.depth - 1; i2 >= 0; i2--) {
-        if ($pos.index(i2) > 0)
-          return $pos.doc.resolve($pos.before(i2 + 1));
-        if ($pos.node(i2).type.spec.isolating)
+  function findCutBefore($pos2) {
+    if (!$pos2.parent.type.spec.isolating)
+      for (let i2 = $pos2.depth - 1; i2 >= 0; i2--) {
+        if ($pos2.index(i2) > 0)
+          return $pos2.doc.resolve($pos2.before(i2 + 1));
+        if ($pos2.node(i2).type.spec.isolating)
           break;
       }
     return null;
@@ -12239,12 +12239,12 @@
       dispatch(state.tr.setSelection(NodeSelection.create(state.doc, $cut.pos)).scrollIntoView());
     return true;
   };
-  function findCutAfter($pos) {
-    if (!$pos.parent.type.spec.isolating)
-      for (let i2 = $pos.depth - 1; i2 >= 0; i2--) {
-        let parent = $pos.node(i2);
-        if ($pos.index(i2) + 1 < parent.childCount)
-          return $pos.doc.resolve($pos.after(i2 + 1));
+  function findCutAfter($pos2) {
+    if (!$pos2.parent.type.spec.isolating)
+      for (let i2 = $pos2.depth - 1; i2 >= 0; i2--) {
+        let parent = $pos2.node(i2);
+        if ($pos2.index(i2) + 1 < parent.childCount)
+          return $pos2.doc.resolve($pos2.after(i2 + 1));
         if (parent.type.spec.isolating)
           break;
       }
@@ -12374,19 +12374,19 @@
       dispatch(state.tr.setSelection(new AllSelection(state.doc)));
     return true;
   };
-  function joinMaybeClear(state, $pos, dispatch) {
-    let before = $pos.nodeBefore, after = $pos.nodeAfter, index = $pos.index();
+  function joinMaybeClear(state, $pos2, dispatch) {
+    let before = $pos2.nodeBefore, after = $pos2.nodeAfter, index = $pos2.index();
     if (!before || !after || !before.type.compatibleContent(after.type))
       return false;
-    if (!before.content.size && $pos.parent.canReplace(index - 1, index)) {
+    if (!before.content.size && $pos2.parent.canReplace(index - 1, index)) {
       if (dispatch)
-        dispatch(state.tr.delete($pos.pos - before.nodeSize, $pos.pos).scrollIntoView());
+        dispatch(state.tr.delete($pos2.pos - before.nodeSize, $pos2.pos).scrollIntoView());
       return true;
     }
-    if (!$pos.parent.canReplace(index, index + 1) || !(after.isTextblock || canJoin(state.doc, $pos.pos)))
+    if (!$pos2.parent.canReplace(index, index + 1) || !(after.isTextblock || canJoin(state.doc, $pos2.pos)))
       return false;
     if (dispatch)
-      dispatch(state.tr.join($pos.pos).scrollIntoView());
+      dispatch(state.tr.join($pos2.pos).scrollIntoView());
     return true;
   }
   function deleteBarrier(state, $cut, dispatch, dir) {
@@ -12442,17 +12442,17 @@
   }
   function selectTextblockSide(side) {
     return function(state, dispatch) {
-      let sel = state.selection, $pos = side < 0 ? sel.$from : sel.$to;
-      let depth = $pos.depth;
-      while ($pos.node(depth).isInline) {
+      let sel = state.selection, $pos2 = side < 0 ? sel.$from : sel.$to;
+      let depth = $pos2.depth;
+      while ($pos2.node(depth).isInline) {
         if (!depth)
           return false;
         depth--;
       }
-      if (!$pos.node(depth).isTextblock)
+      if (!$pos2.node(depth).isTextblock)
         return false;
       if (dispatch)
-        dispatch(state.tr.setSelection(TextSelection.create(state.doc, side < 0 ? $pos.start(depth) : $pos.end(depth))));
+        dispatch(state.tr.setSelection(TextSelection.create(state.doc, side < 0 ? $pos2.start(depth) : $pos2.end(depth))));
       return true;
     };
   }
@@ -12471,8 +12471,8 @@
           if (node.type == nodeType) {
             applicable = true;
           } else {
-            let $pos = state.doc.resolve(pos), index = $pos.index();
-            applicable = $pos.parent.canReplaceWith(index, index + 1, nodeType);
+            let $pos2 = state.doc.resolve(pos), index = $pos2.index();
+            applicable = $pos2.parent.canReplaceWith(index, index + 1, nodeType);
           }
         });
       }
@@ -13305,6 +13305,41 @@
     view.dispatch(view.state.tr.replaceWith(from2, to, clean ? schema.text(clean) : schema.text(" ")));
     return clean;
   }
+  function pmCalcImagePos(view, anchorPos, paraText) {
+    if (anchorPos != null) {
+      const st = anchorKey.getState(view.state);
+      const p = anchorPos === 1 ? st.a : st.b;
+      if (p != null) {
+        const $p = view.state.doc.resolve(Math.min(p, view.state.doc.content.size - 1));
+        try {
+          return { ok: true, pos: $pos.after(1) };
+        } catch (e) {
+        }
+      }
+    }
+    if (paraText) {
+      let found2 = null;
+      view.state.doc.forEach((node, offset) => {
+        if (!found2 && node.textContent.includes(paraText)) {
+          const $p = view.state.doc.resolve(offset + node.nodeSize - 1);
+          try {
+            found2 = $p.after(1);
+          } catch (e) {
+          }
+        }
+      });
+      if (found2) return { ok: true, pos: found2 };
+    }
+    return { ok: true, pos: view.state.doc.content.size };
+  }
+  function pmInsertImageArt(view, pos, src, alt) {
+    const node = Node.fromJSON(schema, {
+      type: "art",
+      attrs: { kind: "img", label: "\u56FE\u7247", payload: { src, alt: alt || "" }, blockId: newBlockId() }
+    });
+    view.dispatch(view.state.tr.insert(pos, node));
+    return true;
+  }
 
   // src/entry-pm.js
   window.__alongsidePM = {
@@ -13327,6 +13362,8 @@
     pmFlashByQuote,
     currentPMBlock,
     getTitleText,
-    setTitleText
+    setTitleText,
+    pmCalcImagePos,
+    pmInsertImageArt
   };
 })();
