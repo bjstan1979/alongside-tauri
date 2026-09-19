@@ -24,6 +24,11 @@
   --font: "PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
   --font-serif: "Noto Serif SC","Source Han Serif SC","Songti SC",STSong,SimSun,Georgia,serif;
 }
+/* ---- 主题预设：显式选择时覆盖在 body 层级（优先于系统暗色媒体查询）---- */
+body[data-theme="paper"]{ --bg:#f5f5f4; --paper:#ffffff; --ink:#1c1917; --ink-2:#57534e; --ink-3:#a8a29e; --line:#e7e5e4; --accent:#0f766e; --accent-soft:#f0fdfa; --accent-line:#99f6e4; }
+body[data-theme="sepia"]{ --bg:#f4eee1; --paper:#fbf6ea; --ink:#3f342a; --ink-2:#7a6a58; --ink-3:#b3a48e; --line:#e7dcc6; --accent:#8c6d3f; --accent-soft:#f4ead4; --accent-line:#dcc49b; }
+body[data-theme="bamboo"]{ --bg:#edf3ec; --paper:#fafdfa; --ink:#1e2d23; --ink-2:#536551; --ink-3:#9db09a; --line:#d7e4d5; --accent:#2f7d4f; --accent-soft:#e7f4ea; --accent-line:#a9d2b6; }
+body[data-theme="night"]{ --bg:#161411; --paper:#201d19; --ink:#e9e3d7; --ink-2:#a99f8e; --ink-3:#6f675a; --line:#363028; --accent:#d3a76b; --accent-soft:#2b241b; --accent-line:#5c4b33; }
 @media (prefers-color-scheme: dark){
   :root{
     --bg: #1c1917;
@@ -627,6 +632,18 @@ body{
 .fmt-sep{ width:1px; height:16px; background:var(--line); margin: 0 3px; }
 .hl-dot .dot{ display:block; width:11px; height:11px; border-radius:50%; }
 .hl-dot .dot.g{ background:#4ade80; } .hl-dot .dot.b{ background:#60a5fa; } .hl-dot .dot.p{ background:#f472b6; }
+/* 主题预设与专注模式 */
+.theme-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+.theme-grid button{ display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:var(--paper); cursor:pointer; font-size:12.5px; color:var(--ink); }
+.theme-grid button.on{ border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.theme-grid .sw{ width:18px; height:18px; border-radius:50%; border:1px solid rgba(0,0,0,.12); flex:none; }
+.sw.auto{ background: linear-gradient(135deg,#f5f5f4 50%, #242220 50%); }
+.sw.paper{ background:#ffffff; }
+.sw.sepia{ background:#fbf6ea; }
+.sw.bamboo{ background:#fafdfa; }
+.sw.night{ background:#201d19; }
+#focusToggle{ border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:7px; padding:3px 12px; cursor:pointer; font-size:12px; }
+#focusToggle:hover{ border-color:var(--accent); color:var(--accent); }
 /* 标题分级下拉 */
 .h-drop{ position:relative; }
 .h-drop > button{ display:flex; align-items:center; gap:2px; }
@@ -681,6 +698,18 @@ body{
 @media (max-width: 720px){
   .editor{ padding: 36px 18px 30vh 18px; }
 }
+/* ---- 专注模式：光标块之外的段落降透明 ---- */
+.editor > *{ transition: opacity .3s ease; }
+.editor .focus-dim{ opacity: .3; }
+/* ---- 打印：只留笔记本体 ---- */
+@media print{
+  #orb, .bubble, #selBtn, #backlinks, .topbar, .fmt-bar, .resize-h, .anchor-badge, #pmHost .art-copy{ display: none !important; }
+  body{ background: #fff; }
+  #pmHost{ max-width: 100%; padding: 0; }
+  .editor .art, .editor blockquote{ break-inside: avoid; box-shadow: none; }
+  .editor mark[class^="hl-"]{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  a[href]:after{ content: " (" attr(href) ")"; font-size: .8em; color: #666; }
+}
 </style>
 </head>
 <body>
@@ -722,7 +751,11 @@ body{
     <button data-mode="active">活跃</button>
   </div>
   <button class="icon-btn" id="newNoteBtn" title="新建笔记"><i class="ph ph-note-pencil"></i></button>
+  <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
+  <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
   <button class="icon-btn" id="saveMdBtn" title="笔记存为 .md 文件"><i class="ph ph-download-simple"></i></button>
+  <button class="icon-btn" id="exportHtmlBtn" title="导出为精美 HTML（单文件，含当前主题）"><i class="ph ph-file-html"></i></button>
+  <button class="icon-btn" id="printBtn" title="打印 / 导出 PDF"><i class="ph ph-printer"></i></button>
   <button class="icon-btn" id="loadMdBtn" title="从 .md 文件读入笔记"><i class="ph ph-upload-simple"></i></button>
   <button class="icon-btn" id="logBtn" title="运行日志"><i class="ph ph-terminal-window"></i></button>
   <button class="icon-btn" id="settingsBtn" title="设置"><i class="ph ph-gear-six"></i></button>
@@ -828,6 +861,13 @@ body{
       <button class="settings-item" data-settings-view="memory">
         <i class="ph ph-brain"></i><span>长期记忆<small>查看和编辑跨会话记忆</small></span><i class="ph ph-caret-right"></i>
       </button>
+      <button class="settings-item" data-settings-view="theme">
+        <i class="ph ph-palette"></i><span>外观<small>纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
+      </button>
+      <div class="settings-item" style="cursor:default">
+        <i class="ph ph-eye"></i><span>专注模式<small>光标以外的段落降透明</small></span>
+        <button id="focusToggle" class="mode-btn" title="切换专注模式">关</button>
+      </div>
     </div>
   </div>
   <div class="settings-view" id="settingsModel">
@@ -840,6 +880,18 @@ body{
     <input id="cfgModel" placeholder="MiniMax-M3">
     <div class="hint">不填则使用内置模拟 AI。Key 只存在本机浏览器里。</div>
     <div class="row"><button id="cfgSave">保存模型参数</button><button id="cfgReset">恢复示例笔记</button></div>
+  </div>
+  <div class="settings-view" id="settingsTheme">
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>外观</h3></div>
+    <label>纸面色调</label>
+    <div class="theme-grid" id="themeGrid">
+      <button data-theme-set="auto"><span class="sw auto"></span>跟随系统</button>
+      <button data-theme-set="paper"><span class="sw paper"></span>纸白</button>
+      <button data-theme-set="sepia"><span class="sw sepia"></span>米黄书页</button>
+      <button data-theme-set="bamboo"><span class="sw bamboo"></span>青竹</button>
+      <button data-theme-set="night"><span class="sw night"></span>夜读</button>
+    </div>
+    <div class="hint">跟随系统：浅色/深色随系统设置自动切换。主题只影响本机浏览器。</div>
   </div>
   <div class="settings-view" id="settingsMemory">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus"></span></div>
@@ -2337,6 +2389,7 @@ const SYSTEM_PROMPT = [
   "- 双向链接：在正文里写 [[笔记标题]] 可以链接到另一篇笔记（可点击跳转，笔记下方会显示反向链接）。用户说'链接到某篇笔记''关联一下XX'时，在合适的位置插入 [[标题]]（用 search_notes 确认标题存在；目标笔记不存在也可以先写，用户之后会建）。跨笔记操作时（如新建笔记再回到原笔记加链接），先从快照【笔记标题】记住当前笔记的名字，用 load_note 精确回到它——不要猜标题。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格（| 列 | 列 |）；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用这种格式：\n> [!ALONGSIDE] 导图\n> - 中心主题\n> - 分支1\n>   - 子项\n> - 分支2。计划/方案类内容也可以用表格或多级标题组织。结论、提醒、风险类要点用提示块：\n> [!tip] 标题（也可用 [!warn] 注意 / [!note] 备注）\n> 要点内容，一行一条。高亮节制使用：==句子== 为黄色荧光笔，==句子=={green}/{blue}/{pink} 为其它色，每屏最多一两处。",
+  "- 排版有分寸：每 3~5 段立一个标题，不碎片化；结论、提醒、风险放进 [!tip]/[!warn]，别滥用；长段（五行以上）试着拆出要点；一篇笔记至多一两个组件块，克制才好看。这些都是你替他把笔记收拾体面的手艺，不是任务清单。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。",
   "- 用户说'保存''存一下'时，调用 save_note。",
@@ -2974,9 +3027,53 @@ function loadMDFile(){
 const settings = $("#settings");
 function showSettingsView(name){
   settings.querySelectorAll(".settings-view").forEach(v => v.classList.remove("open"));
-  const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : $("#settingsHome");
+  const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === "theme" ? $("#settingsTheme") : $("#settingsHome");
   view.classList.add("open");
   if(name === "memory") loadMemory();
+  if(name === "theme") syncThemeUI();
+}
+/* ---------- 主题预设 ---------- */
+const THEMES = ["auto","paper","sepia","bamboo","night"];
+function applyTheme(t){
+  if(!THEMES.includes(t)) t = "auto";
+  if(t === "auto") delete document.body.dataset.theme;
+  else document.body.dataset.theme = t;
+  try{ localStorage.setItem("alongside.theme", t); }catch(e){}
+}
+function currentTheme(){
+  let t = "auto";
+  try{ t = localStorage.getItem("alongside.theme") || "auto"; }catch(e){}
+  return THEMES.includes(t) ? t : "auto";
+}
+function syncThemeUI(){
+  const cur = document.body.dataset.theme || "auto";
+  document.querySelectorAll("#themeGrid [data-theme-set]").forEach(b => b.classList.toggle("on", b.dataset.themeSet === cur));
+  const ft = $("#focusToggle");
+  if(ft) ft.textContent = window.pmView && focusOn ? "开" : "关";
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-theme-set]");
+  if(!b) return;
+  applyTheme(b.dataset.themeSet);
+  syncThemeUI();
+  showToast("主题已切换");
+});
+document.addEventListener("click", e => {
+  const ft = e.target.closest("#focusToggle");
+  if(!ft) return;
+  focusOn = !focusOn;
+  try{ localStorage.setItem("alongside.focus", focusOn ? "1" : "0"); }catch(err){}
+  if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, focusOn);
+  ft.textContent = focusOn ? "开" : "关";
+  showToast(focusOn ? "专注模式：其它段落已调暗" : "已退出专注模式");
+});
+let focusOn = false;
+function applyFocusPref(){
+  let on = false;
+  try{ on = localStorage.getItem("alongside.focus") === "1"; }catch(e){}
+  focusOn = on;
+  if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, on);
+  const ft = $("#focusToggle"); if(ft) ft.textContent = on ? "开" : "关";
 }
 async function loadMemory(){
   $("#memoryStatus").textContent = "读取中";
@@ -3076,6 +3173,78 @@ $("#logCopy").addEventListener("click", async ()=>{
   catch(e){ showToast("复制失败，请手动选择面板中的文本"); }
 });
 $("#saveMdBtn").addEventListener("click", downloadMD);
+/* 打印 / 导出 PDF：print 样式只留笔记本体 */
+$("#printBtn").addEventListener("click", () => window.print());
+/* 导出为精美 HTML：单文件内嵌当前主题变量与排版样式 */
+$("#exportHtmlBtn").addEventListener("click", () => {
+  try{
+    const bodyStyle = getComputedStyle(document.body);
+    const v = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim() ||
+                      bodyStyle.getPropertyValue(name).trim();
+    const vars = ["--bg","--paper","--ink","--ink-2","--ink-3","--line","--accent","--accent-soft","--accent-line","--font","--font-serif"]
+      .map(n => n + ":" + (bodyStyle.getPropertyValue(n).trim() || v(n))).join(";");
+    const theme = document.body.dataset.theme || "auto";
+    const title = NOTE_NAME || __alongsidePM.getTitleText(window.pmView) || "并肩笔记";
+    const css = `:root{${vars}}
+      body{ background:var(--bg); color:var(--ink); font-family:var(--font); margin:0; padding:48px 20px 80px; }
+      main{ max-width:720px; margin:0 auto; line-height:1.9; font-size:15.5px; }
+      h1,h2,h3,h4,.note-title,.h,.h2,.h3,.h4{ font-family:var(--font-serif); }
+      .note-title{ font-size:30px; font-weight:800; margin:0 0 8px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+      .h{ font-size:23px; border-left:3px solid var(--accent); padding-left:12px; margin:2.2em 0 .8em; }
+      .h2{ font-size:19px; margin:1.8em 0 .7em; } .h3{ font-size:16.5px; } .h4{ font-size:15px; color:var(--ink-2); }
+      p{ margin:0 0 10px; } a{ color:var(--accent); }
+      blockquote{ border-left:3px solid var(--accent-line); margin:12px 0; padding:6px 16px; color:var(--ink-2); background:color-mix(in srgb, var(--accent-soft) 40%, transparent); border-radius:0 8px 8px 0; }
+      .wikilink{ color:var(--accent); background:var(--accent-soft); border-radius:6px; padding:1px 7px; text-decoration:none; }
+      .art{ border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:12px; padding:12px 16px; margin:16px 0; background:color-mix(in srgb, var(--accent-soft) 22%, var(--paper)); box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05); }
+      .art-tag{ display:inline-flex; font-size:10.5px; color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:2px 10px; margin-bottom:10px; }
+      .art table{ border-collapse:collapse; width:100%; border-radius:8px; overflow:hidden; }
+      .art th,.art td{ border:0; border-bottom:1px solid var(--line); padding:7px 12px; text-align:left; }
+      .art th{ background:var(--accent-soft); color:var(--accent); font-weight:700; border-bottom:2px solid var(--accent-line); }
+      .art tbody tr:nth-child(even) td{ background:color-mix(in srgb, var(--bg) 45%, transparent); }
+      .art img{ max-width:100%; border-radius:10px; display:block; }
+      .art-caption{ text-align:center; color:var(--ink-3); font-size:12px; margin-top:8px; }
+      .todo-row{ display:flex; gap:9px; padding:4px 2px; align-items:flex-start; }
+      .todo-box{ flex:none; width:15px; height:15px; margin-top:3px; border:1.5px solid var(--accent); border-radius:50%; }
+      .todo-row.done .todo-box{ background:var(--accent); }
+      .todo-row.done .todo-txt{ color:var(--ink-3); text-decoration:line-through; }
+      .callout-line{ line-height:1.7; margin:2px 0; }
+      .art.tip{ --tone:#0d9488; background:color-mix(in srgb,#0d9488 7%,var(--paper)); border-left-color:#0d9488; }
+      .art.warn{ --tone:#d97706; background:color-mix(in srgb,#d97706 7%,var(--paper)); border-left-color:#d97706; }
+      .art.note{ --tone:#0284c7; background:color-mix(in srgb,#0284c7 7%,var(--paper)); border-left-color:#0284c7; }
+      .art.callout .art-tag{ color:var(--tone); background:color-mix(in srgb,var(--tone) 10%,var(--paper)); }
+      mark.hl-yellow{ background:linear-gradient(transparent 42%,rgba(250,204,21,.55) 42%,rgba(250,204,21,.55) 94%,transparent 94%); }
+      mark.hl-green{ background:linear-gradient(transparent 42%,rgba(74,222,128,.45) 42%,rgba(74,222,128,.45) 94%,transparent 94%); }
+      mark.hl-blue{ background:linear-gradient(transparent 42%,rgba(96,165,250,.45) 42%,rgba(96,165,250,.45) 94%,transparent 94%); }
+      mark.hl-pink{ background:linear-gradient(transparent 42%,rgba(244,114,182,.45) 42%,rgba(244,114,182,.45) 94%,transparent 94%); }
+      footer{ margin-top:56px; text-align:center; color:var(--ink-3); font-size:12px; }`;
+    const content = __alongsidePM.docToHTML(window.pmView.state.doc);
+    const html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+      "<title>" + escT(title) + " · 并肩</title><style>" + css + "</style></head><body data-theme=\"" + theme + "\">" +
+      "<main><p class=\"note-title\">" + escT(title) + "</p>" + content + "<footer>并肩 · 悬浮陪伴气泡</footer></main></body></html>";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    a.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".html";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast("已导出精美 HTML（含当前主题）");
+  }catch(e){ showToast("导出失败：" + e.message); }
+});
+/* 专注模式（顶栏快捷键，与设置面板开关同源） */
+$("#focusBtn").addEventListener("click", () => $("#focusToggle") ? $("#focusToggle").click() : null);
+/* 原子美化：一句话让 AI 重排当前笔记（edit_workspace 原子事务 + 快照可撤销） */
+$("#beautifyBtn").addEventListener("click", beautifyNote);
+async function beautifyNote(){
+  if(!window.pmView){ showToast("编辑器还没就绪"); return; }
+  if(!useRealAPI()){ showToast("排版美化需要接入真实模型（右上角设置）"); return; }
+  if(state.generating){ showToast("先等当前回应结束"); return; }
+  const prompt = "请把这篇笔记重排得更好看：不改变原意、不增删观点；拆开过长的段落；三点以上并列的内容整理成表格或清单；结论、提醒、风险放进 [!tip]/[!warn] 提示块；统一标题层级与密度；高亮最多保留一两处最关键的。完成后用一句话说说你动了哪里。";
+  state.selection = null; hideRef();
+  state.activeTurn = newId("turn"); state.activeRequest = newId("req");
+  addUserMsg(prompt, null, true);
+  await logExchange("user", { text: prompt, quote: null, meta: { kind: "request" }, status: "complete" });
+  try{ await aiRespond(prompt, null); saveAll(); }
+  finally{ state.activeTurn = null; state.activeRequest = null; }
+}
 $("#newNoteBtn").addEventListener("click", async () => {
   const title = prompt("新笔记的标题：", "");
   if(title === null) return;   // 取消
@@ -3413,6 +3582,8 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
           } }
       );
       window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 启动数据去重
+      try{ applyTheme(currentTheme()); }catch(e){}
+      try{ applyFocusPref(); }catch(e){}
       console.log("[PM] ProseMirror 主编辑器已启动，doc节点数:", window.pmView.state.doc.childCount);
       bindDragSelecting();
       window.pmView.focus();

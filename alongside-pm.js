@@ -13364,10 +13364,36 @@
     });
     return blocks.join("\n\n");
   }
+  var focusKey = new PluginKey("focus");
+  var focusPlugin = new Plugin({
+    key: focusKey,
+    state: { init: () => ({ on: false }), apply(tr, val) {
+      const m = tr.getMeta(focusPlugin);
+      return m === void 0 ? val : { on: Boolean(m) };
+    } },
+    props: {
+      decorations(state) {
+        if (!focusKey.getState(state).on) return null;
+        const { $from, $to } = state.selection;
+        const selFrom = $from.before(1), selTo = $to.after(1);
+        const decos = [];
+        state.doc.forEach((node, offset) => {
+          const end = offset + node.nodeSize;
+          if (end <= selFrom || offset >= selTo) decos.push(Decoration.node(offset, end, { class: "focus-dim" }));
+        });
+        return DecorationSet.create(state.doc, decos);
+      }
+    }
+  });
+  function pmSetFocus(view, on) {
+    view.dispatch(view.state.tr.setMeta(focusPlugin, Boolean(on)).setMeta("addToHistory", false));
+    return Boolean(on);
+  }
   function buildPlugins() {
     return [
       anchorPlugin,
       wikilinkPlugin,
+      focusPlugin,
       history(),
       keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
       keymap(baseKeymap),
@@ -13642,6 +13668,7 @@
   // src/entry-pm.js
   window.__alongsidePM = {
     createPMEditor,
+    pmSetFocus,
     htmlToDoc,
     docToHTML,
     schema,

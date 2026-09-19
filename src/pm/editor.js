@@ -695,11 +695,37 @@ export function buildBlockSnapshot(doc) {
   return blocks.join("\n\n");
 }
 
+/* ---------- 专注模式：光标所在块之外降透明度 ---------- */
+const focusKey = new PluginKey("focus");
+export const focusPlugin = new Plugin({
+  key: focusKey,
+  state: { init: () => ({ on: false }), apply(tr, val) { const m = tr.getMeta(focusPlugin); return m === undefined ? val : { on: Boolean(m) }; } },
+  props: {
+    decorations(state) {
+      if(!focusKey.getState(state).on) return null;
+      const { $from, $to } = state.selection;
+      const selFrom = $from.before(1), selTo = $to.after(1);
+      const decos = [];
+      state.doc.forEach((node, offset) => {
+        const end = offset + node.nodeSize;
+        if(end <= selFrom || offset >= selTo) decos.push(Decoration.node(offset, end, { class: "focus-dim" }));
+      });
+      return DecorationSet.create(state.doc, decos);
+    },
+  },
+});
+/* 开关：写入插件 meta；addToHistory=false 避免污染撤销栈 */
+export function pmSetFocus(view, on) {
+  view.dispatch(view.state.tr.setMeta(focusPlugin, Boolean(on)).setMeta("addToHistory", false));
+  return Boolean(on);
+}
+
 /* ---------- 编辑器初始化 ---------- */
 function buildPlugins() {
   return [
     anchorPlugin,
     wikilinkPlugin,
+    focusPlugin,
     history(),
     keymap({ "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
     keymap(baseKeymap),
