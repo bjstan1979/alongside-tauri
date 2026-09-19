@@ -14,6 +14,7 @@ const { execFile } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
 
 const PORT = parseInt(process.argv[2]) || 8787;
@@ -21,6 +22,26 @@ const ROOT = __dirname;
 const DB_PATH = path.join(ROOT, "alongside.db");
 const MEMORY_PATH = path.join(ROOT, "memory.md");
 const IMG_DIR = path.join(ROOT, "images");
+
+/* ---------- 访问令牌 ----------
+   首次启动自动生成并保存 .alongside-token（0600），环境变量 ALONGSIDE_TOKEN 可覆盖。
+   所有 /api/* 请求需带 X-Alongside-Token 头（或 ?token= 查询参数，供 sendBeacon 等
+   无法设头的场景）。静态文件（页面/图片）不设防：<img> 无法携带请求头。 */
+const TOKEN_PATH = path.join(ROOT, ".alongside-token");
+function loadOrCreateToken(){
+  if(process.env.ALONGSIDE_TOKEN) return String(process.env.ALONGSIDE_TOKEN);
+  try{ const t = fs.readFileSync(TOKEN_PATH, "utf8").trim(); if(t) return t; }catch(e){}
+  const t = crypto.randomBytes(16).toString("hex");
+  fs.writeFileSync(TOKEN_PATH, t + "\n", { mode: 0o600 });
+  try{ fs.chmodSync(TOKEN_PATH, 0o600); }catch(e){}
+  return t;
+}
+const BRIDGE_TOKEN = loadOrCreateToken();
+function tokenOk(req, u){
+  const given = String(req.headers["x-alongside-token"] || u.searchParams.get("token") || "");
+  const a = Buffer.from(given), b = Buffer.from(BRIDGE_TOKEN);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 function log(...a){ console.log(new Date().toLocaleTimeString("zh-CN", {hour12:false}), ...a); }
 
@@ -163,10 +184,14 @@ const server = http.createServer(async (req, res) => {
   if(origin && /^https?:\/\//.test(origin)){
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Alongside-Token");
     res.setHeader("Vary", "Origin");
   }
   if(req.method === "OPTIONS"){ res.writeHead(204); return res.end(); }
+  /* API 鉴权：无/错令牌一律 401（静态文件不设防，页面本身要能加载才能出登录框） */
+  if(u.pathname.startsWith("/api/") && !tokenOk(req, u)){
+    return json(res, 401, { error: "unauthorized：缺少或错误的访问令牌" });
+  }
 
   try{
     /* ---- 跨会话长期记忆 ---- */
@@ -416,4 +441,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   log("并肩桥接服务已启动（侦听 0.0.0.0，局域网可访问）: http://localhost:" + PORT + "/alongside-notes.html");
   log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
+  log("访问令牌:", BRIDGE_TOKEN);
+  log("  ↑ 浏览器首次打开页面时粘贴一次即可（长期保存在桥接目录 .alongside-token，环境变量 ALONGSIDE_TOKEN 可覆盖）");
 });

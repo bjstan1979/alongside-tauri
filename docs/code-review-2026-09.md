@@ -132,4 +132,17 @@ try { return { ok: true, pos: $pos.after(1) }; } catch (e) {}
 6. 其余中危按需排期
 
 ---
-*审核执行：主会话直接审查 bridge + PM 源码；3 个并行子代理分段审查 HTML 与仓库盘点；高危结论均经独立命令级复核。*
+
+## 八、修复记录（2026-09 同日完成）
+
+| 批次 | 内容 | 状态 |
+|---|---|---|
+| 1 | H1（bridge 缺逗号）、H2（esc/escT 补引号转义）、H3（$pos→$p 含重建）、H4（[>\n] 正则）、M3（图片分支 i++）、M4（草→草稿） | ✅ 已修，commit 5917bd1 |
+| 2 | M1：24 处 fetch 接入 apiFetch 超时封装（图片 260s/搜索提取 100s/chat 180s，响应头到达即停表）；M2：SSE 剥 <think> 重写为跨 chunk 安全状态机 + EOF 解码 flush（8 个单测用例全过） | ✅ 已修，commit 5917bd1 |
+| 3 | 第四节死代码清单全部删除（HTML 18 项 + PM withinPara 死参/重复注释 + bridge /api/logs 事务化）；构建产物同步重建；未动的重复项：冲突询问 UI 双份、吉祥物 SVG 三份（属重构，非纯删除） | ✅ 已修，commit 5917bd1 |
+| 4 | 35 个一次性脚本归档 docs/archive/；memory.md、audit-snapshots、bughunt-ai-snaps 取消跟踪入 ignore；package-lock.json 入库；package.json 补 scripts.build；README 索引同步 | ✅ 已修，commit 84b9388 |
+| 5 | 桥接 token 验证：首启自动生成 .alongside-token（0600，ALONGSIDE_TOKEN 可覆盖），/api/* 计时安全比较（header 或 ?token=），静态资源不设防；前端 apiFetch 自动带令牌、401 弹登录框、localStorage 长期保存，sendBeacon/同步 XHR 兼容 | ✅ 已修 |
+
+**真实验收**（agent-browser + 隔离全新库）：新库首启成功（H1 实证）；无 token 弹框→错 token 重弹→正确 token 登录→刷新免登录；编辑器启动、mock AI 对话回合、generating 复位、对话落库 SQLite、esc/escT 转义、裸 fetch 401/apiFetch 200 —— 全部通过。
+
+*未修（按需排期）：M5（fetchHistory 协议缺口）、M6（loadNote 静默换 SEED）、M7（toolSearchNotes 不查 res.ok）、M8（表格 \| 往返）、M9（HH:MM 截尾）、M10 剩余项（限流等）及第三节低危清单。*

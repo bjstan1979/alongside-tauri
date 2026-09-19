@@ -32,6 +32,8 @@
 node alongside-bridge.js        # 默认端口 8787
 ```
 
+首次启动会自动生成**访问令牌**（打印在终端，同时存入桥接目录的 `.alongside-token`，可用环境变量 `ALONGSIDE_TOKEN` 覆盖）。浏览器打开页面时粘贴一次即可，令牌保存在浏览器 localStorage，之后无需重复输入。所有 `/api/*` 接口均需令牌（计时安全比较），防止局域网内其它设备或你浏览器里的其它网页未授权读写笔记；页面/图片等静态资源不设防。
+
 然后打开 `http://localhost:8787/alongside-notes.html`。桥接服务提供：
 
 - **mmx 图片生成**（MiniMax image-01，需 mmx CLI 已登录）
