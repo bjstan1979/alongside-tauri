@@ -133,3 +133,11 @@ ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
 ```
 
 需要真实模型的脚本从环境变量读配置：`ALONGSIDE_TEST_MODEL`（JSON）或 `ALONGSIDE_API_BASE`/`ALONGSIDE_API_KEY`/`ALONGSIDE_MODEL`；可写入 `~/.config/alongside/test.env`（脚本自动加载，格式 `export ALONGSIDE_API_BASE=…` 三行）。
+
+### 浏览器测试稳定性约定
+
+- 不用 `networkidle` 判断应用就绪：页面含流式请求、自动保存和卸载保存，网络空闲不是可靠生命周期信号。导航只等待 `commit`，随后显式等待 `window.pmView` 和目标 UI 状态。
+- 涉及刷新/关闭的用例在修改旧版 localStorage 前先移除当前页的 `beforeunload` 监听，或复用同一页面；否则卸载保存可能把测试刚构造的旧状态覆盖。
+- 浏览器、临时 bridge、假模型服务必须在 `finally` 中关闭；导航失败后若仍有活动句柄，内部 30 秒错误会表现成外层命令等满数分钟。
+- 排障时分开运行 `node docs/regression-2026-09.js`、`npm run test:audit`、`npm audit`，不要先用一条长链隐藏具体超时阶段。
+- Playwright 负责可重复断言；`agent-browser` 用于真实交互冒烟验收（新建、加载、保存、刷新恢复），不能替代自动回归。

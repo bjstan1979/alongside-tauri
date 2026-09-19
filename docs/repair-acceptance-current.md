@@ -42,3 +42,15 @@ git diff --check
 - 测试会话、数据库和 token 均位于临时目录，未污染真实工作区数据。
 
 结果：通过（17/17 基础回归含真实 provider 工具链路；34/34 审计回归）。
+
+## 测试超时复盘与防复发
+
+曾出现外层 `npm test && npm audit ...` 等满 360 秒的现象。实际首先失败的是 Playwright `page.goto()`：页面关闭时的 `beforeunload` 保存与下一次导航叠加，而测试使用 `networkidle` / `domcontentloaded` 作为就绪条件；导航在 30 秒时报错后，未关闭的 Firefox 或临时服务继续占用事件循环，最终才触发外层 360 秒超时。没有证据显示正常产品链路发生桥接死锁。
+
+后续测试必须遵守：
+
+1. 页面导航使用 `waitUntil: "commit"`，再显式等待 `window.pmView` 与业务状态，不使用 `networkidle`。
+2. 构造旧 localStorage、刷新或关闭页面的用例，应先处理 `beforeunload` 保存，避免测试夹具被新版信封重新写回。
+3. 浏览器、bridge、假模型服务均在 `finally` 中强制关闭；单项失败不得留下活动句柄。
+4. 基础回归、审计回归、依赖审计和真实模型验收分开执行并分别记录结果。
+5. Playwright 作为确定性回归主链；`agent-browser` 作为真实 UI 冒烟补充，不互相替代。
