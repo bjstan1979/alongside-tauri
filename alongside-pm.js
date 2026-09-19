@@ -12811,32 +12811,68 @@
         parseDOM: [{
           tag: "div.art",
           getAttrs: (dom) => {
-            const kind = [...dom.classList].find((c) => ["tbl", "mm", "story", "todo", "img"].includes(c)) || "story";
+            const kind = [...dom.classList].find((c) => ["tbl", "mm", "story", "todo", "img", "callout"].includes(c)) || "story";
             const img = dom.querySelector("img");
+            const tone = [...dom.classList].find((c) => ["tip", "warn", "note"].includes(c)) || "tip";
             return {
               kind,
               label: (dom.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0],
-              payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: dom.querySelector("table")?.outerHTML || "", text: [...dom.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.textContent).join("").slice(0, 2e3) }
+              payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : kind === "callout" ? { tone, text: [...dom.querySelectorAll(".callout-line")].map((n) => n.textContent).join("\n").slice(0, 2e3) } : { html: dom.querySelector("table")?.outerHTML || "", text: [...dom.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.textContent).join("").slice(0, 2e3) }
             };
           }
         }],
         toDOM(node) {
           const { kind, label, payload } = node.attrs;
           const wrap2 = document.createElement("div");
-          wrap2.className = "art " + kind;
+          wrap2.className = "art " + kind + (kind === "callout" ? " " + (payload.tone || "tip") : "");
           wrap2.setAttribute("contenteditable", "false");
           if (node.attrs.blockId) wrap2.setAttribute("data-block-id", node.attrs.blockId);
           const tag = document.createElement("div");
           tag.className = "art-tag";
-          tag.textContent = (label || "\u7EC4\u4EF6") + " \xB7 \u5E76\u80A9\u751F\u6210";
+          let tagText = label || (kind === "callout" ? "\u63D0\u793A" : "\u7EC4\u4EF6");
+          if (kind === "todo" && payload.text) {
+            const lines = payload.text.split("\n").filter((l) => l.trim());
+            tagText += " \xB7 " + lines.filter((l) => /^\s*☑/.test(l)).length + "/" + lines.length;
+          }
+          tag.textContent = tagText;
+          const copy2 = document.createElement("button");
+          copy2.className = "art-copy";
+          copy2.title = "\u590D\u5236\u6B64\u5757 Markdown";
+          copy2.setAttribute("contenteditable", "false");
+          copy2.innerHTML = '<i class="ph ph-copy"></i>';
+          tag.appendChild(copy2);
           wrap2.appendChild(tag);
-          let innerBox = null;
           if (kind === "img" && payload.src) {
             const img = document.createElement("img");
             img.src = payload.src;
             img.alt = payload.alt || "";
-            img.style.cssText = "max-width:100%;border-radius:8px;display:block";
             wrap2.appendChild(img);
+            if (payload.alt) {
+              const cap = document.createElement("div");
+              cap.className = "art-caption";
+              cap.textContent = payload.alt;
+              wrap2.appendChild(cap);
+            }
+          } else if (kind === "todo" && payload.text) {
+            payload.text.split("\n").filter((l) => l.trim()).forEach((line) => {
+              const row = document.createElement("div");
+              row.className = "todo-row" + (/^\s*☑/.test(line) ? " done" : "");
+              const box = document.createElement("span");
+              box.className = "todo-box";
+              const txt = document.createElement("span");
+              txt.className = "todo-txt";
+              txt.textContent = line.replace(/^\s*[☐☑]\s*/, "");
+              row.appendChild(box);
+              row.appendChild(txt);
+              wrap2.appendChild(row);
+            });
+          } else if (kind === "callout" && payload.text) {
+            payload.text.split("\n").filter((l) => l.trim()).forEach((line) => {
+              const ln = document.createElement("div");
+              ln.className = "callout-line";
+              ln.textContent = line;
+              wrap2.appendChild(ln);
+            });
           } else if (kind === "tbl" && payload.html) {
             innerBox = document.createElement("div");
             innerBox.innerHTML = payload.html;
@@ -12858,7 +12894,15 @@
       em: { parseDOM: ["em", "i"], toDOM: () => ["em", 0] },
       u: { parseDOM: ["u"], toDOM: () => ["u", 0] },
       code: { parseDOM: ["code"], toDOM: () => ["code", 0] },
-      highlight: { parseDOM: [{ tag: "mark" }], toDOM: () => ["mark", { class: "hl-yellow" }, 0] },
+      /* 荧光笔四色：schema 带颜色属性，MD 往返用 ==…=={green} 后缀语法 */
+      highlight: {
+        attrs: { color: { default: "yellow" } },
+        parseDOM: [
+          { tag: "mark", getAttrs: (dom) => ({ color: /hl-(\w+)/.exec(dom.className)?.[1] || "yellow" }) },
+          ...["yellow", "green", "blue", "pink"].map((c) => ({ tag: `mark.hl-${c}`, getAttrs: () => ({ color: c }) }))
+        ],
+        toDOM: (n) => ["mark", { class: "hl-" + n.attrs.color }, 0]
+      },
       link: {
         attrs: { href: { default: "" } },
         inclusive: false,
@@ -12912,7 +12956,7 @@
       if (tag === "STRONG" || tag === "B") wrapMark("strong");
       else if (tag === "EM" || tag === "I") wrapMark("em");
       else if (tag === "U") wrapMark("u");
-      else if (tag === "MARK") wrapMark("highlight");
+      else if (tag === "MARK") wrapMark("highlight", { color: /hl-(\w+)/.exec(child.className || "")?.[1] || "yellow" });
       else if (tag === "CODE") wrapMark("code");
       else if (tag === "A") wrapMark("link", { href: child.getAttribute("href") || "" });
       else out.push(...inner);
@@ -12956,14 +13000,18 @@
         nodeJSON.attrs = { ...nodeJSON.attrs || {}, blockId: child.dataset.blockId };
       }
       if (child.classList?.contains("art")) {
-        const kind = [...child.classList].find((c) => ["tbl", "mm", "story", "todo", "img"].includes(c)) || "story";
+        const kind = [...child.classList].find((c) => ["tbl", "mm", "story", "todo", "img", "callout"].includes(c)) || "story";
         const img = child.querySelector("img");
+        const tone = [...child.classList].find((c) => ["tip", "warn", "note"].includes(c)) || "tip";
         const artBody = [...child.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.nodeType === 1 && /^(P|DIV|UL|LI|TABLE)$/.test(n.tagName) ? n.textContent + "\n" : n.textContent).join("").replace(/\n{2,}/g, "\n").trim();
-        nodeJSON.attrs = {
-          kind,
-          label: (child.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0],
-          payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: child.querySelector("table")?.outerHTML || "", text: artBody }
-        };
+        let payload;
+        if (img) payload = { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" };
+        else if (kind === "todo" && child.querySelector(".todo-row"))
+          payload = { html: "", text: [...child.querySelectorAll(".todo-row")].map((r) => (r.classList.contains("done") ? "\u2611 " : "\u2610 ") + (r.querySelector(".todo-txt")?.textContent || "")).join("\n") };
+        else if (kind === "callout")
+          payload = { tone, text: [...child.querySelectorAll(".callout-line")].map((n) => n.textContent).join("\n") };
+        else payload = { html: child.querySelector("table")?.outerHTML || "", text: artBody };
+        nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0], payload };
       } else if (child.tagName === "BLOCKQUOTE") {
         const q = domToNodeJSON(child);
         nodeJSON.content = q.length ? q : [{ type: "paragraph" }];
@@ -13000,7 +13048,8 @@
           if (m.some((x) => x.type.name === "strong")) t = "<strong>" + t + "</strong>";
           if (m.some((x) => x.type.name === "em")) t = "<em>" + t + "</em>";
           if (m.some((x) => x.type.name === "u")) t = "<u>" + t + "</u>";
-          if (m.some((x) => x.type.name === "highlight")) t = '<mark class="hl-yellow">' + t + "</mark>";
+          if (m.some((x) => x.type.name === "u")) t = "<u>" + t + "</u>";
+          if (m.some((x) => x.type.name === "highlight")) t = '<mark class="hl-' + (m.find((x) => x.type.name === "highlight").attrs.color || "yellow") + '">' + t + "</mark>";
         }
         const link = m.find((x) => x.type.name === "link");
         if (link && link.attrs.href) t = '<a href="' + escapeHTML(link.attrs.href) + '">' + t + "</a>";
@@ -13037,11 +13086,22 @@
   }
   function artToHTML(node) {
     const { kind, label, payload, blockId } = node.attrs;
+    const tone = kind === "callout" ? " " + (payload.tone || "tip") : "";
     let inner = "";
-    if (kind === "img" && payload.src) inner = `<img src="${escapeHTML(payload.src)}" alt="${escapeHTML(payload.alt || "")}" style="max-width:100%;border-radius:8px;display:block">`;
+    if (kind === "img" && payload.src) {
+      inner = `<img src="${escapeHTML(payload.src)}" alt="${escapeHTML(payload.alt || "")}">`;
+      if (payload.alt) inner += `<div class="art-caption">${escapeHTML(payload.alt)}</div>`;
+    } else if (kind === "todo" && payload.text)
+      inner = payload.text.split("\n").filter((l) => l.trim()).map((l) => {
+        const done = /^\s*☑/.test(l);
+        return `<div class="todo-row${done ? " done" : ""}"><span class="todo-box"></span><span class="todo-txt">${escapeHTML(l.replace(/^\s*[☐☑]\s*/, ""))}</span></div>`;
+      }).join("");
+    else if (kind === "callout" && payload.text)
+      inner = payload.text.split("\n").filter((l) => l.trim()).map((l) => `<div class="callout-line">${escapeHTML(l)}</div>`).join("");
     else if (kind === "tbl" && payload.html) inner = payload.html;
     else if (payload.text) inner = `<div style="white-space:pre-wrap">${escapeHTML(payload.text)}</div>`;
-    return `<div class="art ${kind}" contenteditable="false"${blockId ? ` data-block-id="${blockId}"` : ""}><div class="art-tag">${label || "\u7EC4\u4EF6"} \xB7 \u5E76\u80A9\u751F\u6210</div>${inner}</div>`;
+    const tagText = kind === "todo" && payload.text ? (label || "\u884C\u52A8\u6E05\u5355") + " \xB7 " + payload.text.split("\n").filter((l) => /^\s*☑/.test(l)).length + "/" + payload.text.split("\n").filter((l) => l.trim()).length : (label || (kind === "callout" ? "\u63D0\u793A" : "\u7EC4\u4EF6")) + " \xB7 \u5E76\u80A9\u751F\u6210";
+    return `<div class="art ${kind}${tone}" contenteditable="false"${blockId ? ` data-block-id="${blockId}"` : ""}><div class="art-tag">${escapeHTML(tagText)}</div>${inner}</div>`;
   }
   function escapeHTML(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -13071,7 +13131,10 @@
           if (m.some((x) => x.type.name === "strong")) t = "**" + t + "**";
           if (m.some((x) => x.type.name === "em")) t = "*" + t + "*";
           if (m.some((x) => x.type.name === "u")) t = "<u>" + t + "</u>";
-          if (m.some((x) => x.type.name === "highlight")) t = "==" + t + "==";
+          if (m.some((x) => x.type.name === "highlight")) {
+            const color = m.find((x) => x.type.name === "highlight").attrs.color || "yellow";
+            t = "==" + t + "==" + (color === "yellow" ? "" : "{" + color + "}");
+          }
         }
         const link = m.find((x) => x.type.name === "link");
         if (link && link.attrs.href) t = "[" + t + "](" + link.attrs.href + ")";
@@ -13104,6 +13167,12 @@
         lines.push("");
       } else if (name === "art") {
         const { kind, label, payload } = node.attrs;
+        if (kind === "callout") {
+          lines.push("> [!" + (payload.tone || "tip") + "] " + (label || ""));
+          (payload.text || "").split("\n").filter((l) => l.trim()).forEach((l) => lines.push("> " + l));
+          lines.push("");
+          return;
+        }
         lines.push("> [!ALONGSIDE] " + (label || "\u7EC4\u4EF6"));
         if (kind === "img" && payload.src) {
           lines.push("![](" + payload.src + ")");
@@ -13455,7 +13524,7 @@
     });
     return ok ? null : "\u628A\u5149\u6807\u653E\u5230\u8981\u53D8\u6210\u6807\u9898\u7684\u90A3\u4E00\u884C";
   }
-  function pmToggleMark(view, kind) {
+  function pmToggleMark(view, kind, color) {
     const markType = {
       bold: schema.marks.strong,
       italic: schema.marks.em,
@@ -13464,6 +13533,22 @@
       code: schema.marks.code
     }[kind];
     if (!markType) return false;
+    if (kind === "highlight" && color) {
+      const { from: from2, to, empty: empty2 } = view.state.selection;
+      if (empty2) {
+        toggleMark(markType, { color })(view.state, view.dispatch);
+        return true;
+      }
+      const hasSame = view.state.doc.nodesBetween(from2, to, (node) => node.isText && node.marks.some((m) => m.type === markType && (m.attrs.color || "yellow") === color)).some(Boolean);
+      const tr = view.state.tr;
+      if (hasSame) tr.removeMark(from2, to, markType);
+      else {
+        tr.removeMark(from2, to, markType);
+        tr.addMark(from2, to, markType.create({ color }));
+      }
+      view.dispatch(tr);
+      return true;
+    }
     toggleMark(markType)(view.state, view.dispatch);
     return true;
   }

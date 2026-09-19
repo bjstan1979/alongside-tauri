@@ -6,6 +6,8 @@
 <title>并肩 · 悬浮陪伴气泡</title>
 <!-- build: 20260918-1330 c35dd50 Firefox光标缓存 + no-store -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap">
+<!-- 衬线标题字体（离线时自动回退本机宋体栈） -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <style>
 :root{
@@ -20,6 +22,7 @@
   --accent-line: #99f6e4;
   --radius: 14px;
   --font: "PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --font-serif: "Noto Serif SC","Source Han Serif SC","Songti SC",STSong,SimSun,Georgia,serif;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -87,8 +90,13 @@ body{
   line-height: 1.9;
   caret-color: var(--accent);
 }
-.editor p{ margin: 0 0 6px; min-height: 1.9em; }
-.editor .h{ font-size: calc(21px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin-bottom: 16px; }
+.editor p{ margin: 0 0 6px; min-height: 1.9em; text-wrap: pretty; }
+/* 章节感：一级标题左侧 accent 竖条 + 上方留白；标题衬线 */
+.editor .note-title, .editor .h, .editor .h2, .editor .h3, .editor .h4{ font-family: var(--font-serif); letter-spacing: .01em; text-wrap: balance; }
+.editor .h{ font-size: calc(21px * var(--efs, 1)); font-weight: 700; line-height:1.5;
+  border-left: 3px solid var(--accent); padding-left: 12px;
+  margin: 2em 0 14px; }
+.editor .note-title + .h{ margin-top: .6em; }   /* 紧跟大标题的第一节不留大空 */
 /* PM 标题节点：视觉独立于正文（Notion 式标题区） */
 .editor .note-title{
   font-size: calc(26px * var(--efs, 1));
@@ -98,7 +106,12 @@ body{
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
-.editor .h2{ font-size: calc(18px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 18px 0 10px; }
+.editor .h2{ font-size: calc(18px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 22px 0 10px; }
+.editor{ counter-reset: h2c; }
+.editor .h2{ counter-increment: h2c; }
+.editor .h2::before{ content: counter(h2c, decimal-leading-zero);
+  font-family: Georgia, var(--font-serif); font-size: .72em; font-weight: 600;
+  color: var(--accent); opacity: .8; margin-right: .6em; vertical-align: .08em; }
 .editor .h3{ font-size: calc(16px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 14px 0 8px; }
 .editor .h4{ font-size: calc(15px * var(--efs, 1)); font-weight: 700; line-height:1.5; margin: 12px 0 6px; color: var(--ink-2); }
 .editor blockquote{
@@ -110,7 +123,8 @@ body{
 .editor ul, .editor ol{ padding-left: 24px; margin: 8px 0; }
 .editor li{ margin: 3px 0; }
 .editor ul ul, .editor ol ol, .editor ul ol, .editor ol ul{ margin: 2px 0; }
-.editor hr{ border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+.editor hr{ border: 0; height: 1px; margin: 22px 0;
+  background: linear-gradient(90deg, transparent, var(--accent-line) 18%, var(--accent-line) 82%, transparent); }
 .editor code{
   font-family: ui-monospace, "SF Mono", Consolas, monospace;
   font-size: .9em;
@@ -119,13 +133,19 @@ body{
   border-radius: 4px;
   padding: 1px 5px;
 }
-/* 双向链接：[[笔记标题]] 渲染为可点击链接 */
+/* 双向链接：[[笔记标题]] 渲染为纸片 chip */
 .editor .wikilink{
   color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 1px 7px 2px; margin: 0 1px;
+  font-weight: 500;
   cursor: pointer;
-  border-bottom: 1px dashed var(--accent);
+  text-decoration: none;
+  transition: transform .15s ease, box-shadow .15s ease;
 }
-.editor .wikilink:hover{ background: color-mix(in srgb, var(--accent) 12%, transparent); border-bottom-style: solid; }
+.editor .wikilink::after{ content: "↗"; font-size: .75em; margin-left: 3px; opacity: .65; }
+.editor .wikilink:hover{ transform: translateY(-1px); box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 20%, transparent); }
 /* 反向链接面板 */
 #backlinks{
   max-width: 660px; margin: 0 auto; padding: 0 32px 18px;
@@ -400,16 +420,19 @@ body{
 .art{
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
-  border-radius: 10px;
-  padding: 12px 14px 10px;
-  margin: 14px 0;
-  background: color-mix(in srgb, var(--accent-soft) 30%, var(--paper));
+  border-radius: 12px;
+  padding: 12px 16px 10px;
+  margin: 16px 0;
+  background: color-mix(in srgb, var(--accent-soft) 22%, var(--paper));
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 18px rgba(0,0,0,.05);
   font-size: calc(14px * var(--efs, 1));
 }
 .art-tag{
-  font-size: 10.5px; color: var(--ink-3);
-  margin-bottom: 8px; letter-spacing: .02em;
-  display: flex; align-items: center;
+  font-size: 10.5px; color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 99px; padding: 2px 10px;
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-bottom: 10px; letter-spacing: .02em;
 }
 .art-del{
   margin-left: auto;
@@ -419,16 +442,58 @@ body{
   font-size: 12px; cursor: pointer;
   opacity: 0; transition: all .15s ease;
 }
+.art-copy{
+  margin-left: auto;
+  border: 0; background: transparent; color: var(--ink-3);
+  width: 20px; height: 20px; border-radius: 5px;
+  display: grid; place-items: center;
+  font-size: 12px; cursor: pointer;
+  opacity: 0; transition: all .15s ease;
+}
+.art:hover .art-copy{ opacity: 1; }
+.art-copy:hover{ color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .art:hover .art-del{ opacity: 1; }
 .art-del:hover{ color: #b91c1c; background: color-mix(in srgb, #b91c1c 8%, transparent); }
-.art table{ border-collapse: collapse; width: 100%; }
-.art th, .art td{ border: 1px solid var(--line); padding: 6px 10px; font-size: 13.5px; text-align: left; }
-.art th{ background: var(--accent-soft); font-weight: 600; }
+.art table{ border-collapse: collapse; width: 100%; border-radius: 8px; overflow: hidden; }
+.art th, .art td{ border: 0; border-bottom: 1px solid var(--line); padding: 7px 12px; font-size: 13.5px; text-align: left; }
+.art th{ background: var(--accent-soft); color: var(--accent); font-weight: 700; border-bottom: 2px solid var(--accent-line); }
+.art tbody tr:nth-child(even) td{ background: color-mix(in srgb, var(--bg) 45%, transparent); }
+.art tbody tr:hover td{ background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+.art tbody tr:last-child td{ border-bottom: 0; }
 .art ul{ padding-left: 20px; }
 .art li{ margin: 3px 0; }
 .art ul ul{ border-left: 1px dashed var(--accent-line); margin-left: 6px; padding-left: 16px; }
 .art.todo p{ margin: 4px 0; }
-.art.img{ padding: 10px; }
+/* 待办交互行：圆圈勾选 + 完成划线降灰 */
+.todo-row{ display: flex; align-items: flex-start; gap: 9px; padding: 4px 2px; cursor: pointer; border-radius: 6px; }
+.todo-row:hover{ background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
+.todo-box{
+  flex: none; width: 16px; height: 16px; margin-top: 2px;
+  border: 1.5px solid var(--accent); border-radius: 50%;
+  display: inline-grid; place-items: center;
+  font-size: 10px; color: transparent; transition: all .15s ease;
+}
+.todo-row:hover .todo-box{ background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.todo-row.done .todo-box{ background: var(--accent); color: #fff; }
+.todo-txt{ flex: 1; line-height: 1.55; }
+.todo-row.done .todo-txt{ color: var(--ink-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-3) 60%, transparent); }
+/* 图片块：圆角柔影 + 图注 + 点击放大 */
+.art.img{ padding: 10px 10px 8px; }
+.art.img img{ width: 100%; border-radius: 10px; display: block; cursor: zoom-in;
+  box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 10px 28px rgba(0,0,0,.10); }
+.art-caption{ text-align: center; color: var(--ink-3); font-size: 12px; margin-top: 8px; line-height: 1.5; }
+#lightbox{ position: fixed; inset: 0; z-index: 9998; background: rgba(10,10,12,.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: grid; place-items: center; cursor: zoom-out; }
+#lightbox img{ max-width: 92vw; max-height: 92vh; border-radius: 10px; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+/* callout 提示块：三色调 */
+.art.callout{ border-left-width: 3px; }
+.art.callout.tip{ --tone: #0d9488; }
+.art.callout.warn{ --tone: #d97706; }
+.art.callout.note{ --tone: #0284c7; }
+.art.callout{ background: color-mix(in srgb, var(--tone, #0d9488) 7%, var(--paper)); border-left-color: var(--tone, #0d9488); }
+.art.callout .art-tag{ color: var(--tone, #0d9488); background: color-mix(in srgb, var(--tone, #0d9488) 10%, var(--paper)); }
+.art.callout .callout-line{ line-height: 1.7; margin: 2px 0; }
+.art.callout .callout-line:first-of-type{ margin-top: 2px; }
 .art.img .ph-box{
   min-height: 140px;
   border: 1px dashed var(--accent-line);
@@ -560,6 +625,8 @@ body{
 .fmt-bar button:active{ transform: scale(.92); }
 .fmt-bar button.active{ background:var(--accent-soft); color:var(--accent); }
 .fmt-sep{ width:1px; height:16px; background:var(--line); margin: 0 3px; }
+.hl-dot .dot{ display:block; width:11px; height:11px; border-radius:50%; }
+.hl-dot .dot.g{ background:#4ade80; } .hl-dot .dot.b{ background:#60a5fa; } .hl-dot .dot.p{ background:#f472b6; }
 /* 标题分级下拉 */
 .h-drop{ position:relative; }
 .h-drop > button{ display:flex; align-items:center; gap:2px; }
@@ -575,11 +642,21 @@ body{
   padding: 7px 10px; border-radius: 7px; cursor:pointer;
 }
 .h-menu button:hover{ background:var(--accent-soft); color:var(--accent); }
-/* 马克笔高亮 */
-.editor mark.hl-yellow{
-  background: linear-gradient(transparent 55%, rgba(255, 224, 102, .95) 55%, rgba(255, 224, 102, .95) 92%, transparent 92%);
+/* 马克笔四色（荧光笔笔触：下半段着色） */
+.editor mark[class^="hl-"]{
   color: inherit;
-  padding: 0 1px;
+  padding: 0 2px;
+  border-radius: 3px 4px 3px 4px;
+}
+.editor mark.hl-yellow{ background: linear-gradient(transparent 42%, rgba(250, 204, 21, .55) 42%, rgba(250, 204, 21, .55) 94%, transparent 94%); }
+.editor mark.hl-green{ background: linear-gradient(transparent 42%, rgba(74, 222, 128, .45) 42%, rgba(74, 222, 128, .45) 94%, transparent 94%); }
+.editor mark.hl-blue{ background: linear-gradient(transparent 42%, rgba(96, 165, 250, .45) 42%, rgba(96, 165, 250, .45) 94%, transparent 94%); }
+.editor mark.hl-pink{ background: linear-gradient(transparent 42%, rgba(244, 114, 182, .45) 42%, rgba(244, 114, 182, .45) 94%, transparent 94%); }
+@media (prefers-color-scheme: dark){
+  .editor mark.hl-yellow{ background: linear-gradient(transparent 42%, rgba(250, 204, 21, .30) 42%, rgba(250, 204, 21, .30) 94%, transparent 94%); }
+  .editor mark.hl-green{ background: linear-gradient(transparent 42%, rgba(74, 222, 128, .26) 42%, rgba(74, 222, 128, .26) 94%, transparent 94%); }
+  .editor mark.hl-blue{ background: linear-gradient(transparent 42%, rgba(96, 165, 250, .28) 42%, rgba(96, 165, 250, .28) 94%, transparent 94%); }
+  .editor mark.hl-pink{ background: linear-gradient(transparent 42%, rgba(244, 114, 182, .28) 42%, rgba(244, 114, 182, .28) 94%, transparent 94%); }
 }
 
 /* 字体大小调节 */
@@ -624,7 +701,10 @@ body{
     <button data-cmd="bold" title="加粗 (Ctrl+B)"><i class="ph ph-text-b"></i></button>
     <button data-cmd="italic" title="斜体 (Ctrl+I)"><i class="ph ph-text-italic"></i></button>
     <button data-cmd="underline" title="下划线 (Ctrl+U)"><i class="ph ph-text-underline"></i></button>
-    <button data-cmd="highlight" title="马克笔高亮"><i class="ph ph-highlighter"></i></button>
+    <button data-cmd="highlight" title="马克笔高亮（黄）"><i class="ph ph-highlighter"></i></button>
+    <button data-cmd="hl-green" title="荧光笔·绿" class="hl-dot"><span class="dot g"></span></button>
+    <button data-cmd="hl-blue" title="荧光笔·蓝" class="hl-dot"><span class="dot b"></span></button>
+    <button data-cmd="hl-pink" title="荧光笔·粉" class="hl-dot"><span class="dot p"></span></button>
     <span class="fmt-sep"></span>
     <button data-cmd="insertUnorderedList" title="无序列表"><i class="ph ph-list-dashes"></i></button>
     <button data-cmd="insertOrderedList" title="有序列表"><i class="ph ph-list-numbers"></i></button>
@@ -2088,7 +2168,7 @@ function undoWorkspaceChange(){
 
 function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function artWrap(cls, tag, inner){
-  return '<div class="art ' + cls + '" contenteditable="false"><div class="art-tag">' + tag + ' · 并肩生成，可改' +
+  return '<div class="art ' + cls + '" contenteditable="false"><div class="art-tag">' + tag + ' · 并肩' +
     '<button class="art-del" title="删除这个块" contenteditable="false"><i class="ph ph-x"></i></button>' +
     '</div>' + inner + "</div>";
 }
@@ -2115,6 +2195,55 @@ document.addEventListener("click", e=>{
   e.stopPropagation();
   window.open(a.href, "_blank");
   showToast("已在新标签页打开链接");
+});
+/* 待办交互行：点击切换完成态（PM 事务更新 payload，随文档持久化与往返保真） */
+document.addEventListener("click", e=>{
+  const row = e.target.closest(".todo-row");
+  if(!row) return;
+  const art = row.closest(".art[data-block-id]");
+  if(!art || !window.pmView) return;
+  const bid = art.getAttribute("data-block-id");
+  let target = null, pos = -1;
+  window.pmView.state.doc.forEach((node, offset) => {
+    if(!target && node.type.name === "art" && node.attrs?.blockId === bid){ target = node; pos = offset; }
+  });
+  if(!target) return;
+  const rows = [...art.querySelectorAll(".todo-row")];
+  const idx = rows.indexOf(row);
+  const lines = ((target.attrs.payload || {}).text || "").split("\n");
+  if(idx < 0 || !lines[idx]) return;
+  lines[idx] = /^\s*☑/.test(lines[idx]) ? lines[idx].replace(/^\s*☑/, "☐") : lines[idx].replace(/^\s*☐/, "☑");
+  window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(pos, null, { ...target.attrs, payload: { ...target.attrs.payload, text: lines.join("\n") } }));
+  saveAll();
+});
+/* 图片块点击放大（lightbox） */
+document.addEventListener("click", e=>{
+  const img = e.target.closest(".art.img img");
+  if(!img) return;
+  e.preventDefault();
+  const box = document.createElement("div");
+  box.id = "lightbox";
+  const big = document.createElement("img");
+  big.src = img.src;
+  box.appendChild(big);
+  document.body.appendChild(box);
+  box.addEventListener("click", () => box.remove());
+});
+/* art 块复制为 Markdown */
+document.addEventListener("click", e=>{
+  const btn = e.target.closest(".art-copy");
+  if(!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const art = btn.closest(".art[data-block-id]");
+  if(!art || !window.pmView) return;
+  const bid = art.getAttribute("data-block-id");
+  let node = null;
+  window.pmView.state.doc.forEach(n => { if(!node && n.type.name === "art" && n.attrs?.blockId === bid) node = n; });
+  if(!node) return;
+  const doc = window.__alongsidePM.schema.node("doc", null, [node]);
+  const md = window.__alongsidePM.docToMarkdown(doc);
+  navigator.clipboard.writeText(md).then(() => showToast("已复制该块的 Markdown")).catch(() => showToast("复制失败：浏览器未授权剪贴板"));
 });
 function tableHTML(src){
   const rows = src.split(/\n+|。|；|;/).map(s=>s.trim()).filter(Boolean);
@@ -2207,7 +2336,7 @@ const SYSTEM_PROMPT = [
   "- 标题不在正文 blocks 里：改标题/重命名/加 emoji 到标题，一律用 set_title 工具；不要用 replace_text 在正文里找标题。正文的 ## 开头标题是普通章节标题，用 edit_workspace 改。",
   "- 双向链接：在正文里写 [[笔记标题]] 可以链接到另一篇笔记（可点击跳转，笔记下方会显示反向链接）。用户说'链接到某篇笔记''关联一下XX'时，在合适的位置插入 [[标题]]（用 search_notes 确认标题存在；目标笔记不存在也可以先写，用户之后会建）。跨笔记操作时（如新建笔记再回到原笔记加链接），先从快照【笔记标题】记住当前笔记的名字，用 load_note 精确回到它——不要猜标题。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
-  "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格（| 列 | 列 |）；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用这种格式：\n> [!ALONGSIDE] 导图\n> - 中心主题\n> - 分支1\n>   - 子项\n> - 分支2。计划/方案类内容也可以用表格或多级标题组织。",
+  "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格（| 列 | 列 |）；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用这种格式：\n> [!ALONGSIDE] 导图\n> - 中心主题\n> - 分支1\n>   - 子项\n> - 分支2。计划/方案类内容也可以用表格或多级标题组织。结论、提醒、风险类要点用提示块：\n> [!tip] 标题（也可用 [!warn] 注意 / [!note] 备注）\n> 要点内容，一行一条。高亮节制使用：==句子== 为黄色荧光笔，==句子=={green}/{blue}/{pink} 为其它色，每屏最多一两处。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。",
   "- 用户说'保存''存一下'时，调用 save_note。",
@@ -2402,6 +2531,8 @@ function buildSystemPrompt(){
         }).join("\n");
       } else if(node.attrs.kind === "todo" && pl.text){
         md = pl.text.split("\n").filter(Boolean).map(l => l.replace(/^☐\s*/, "- [ ] ").replace(/^☑\s*/, "- [x] ")).join("\n");
+      } else if(node.attrs.kind === "callout"){
+        md = "> [!" + (pl.tone || "tip") + "] " + (node.attrs.label || "") + "\n" + (pl.text || "").split("\n").filter(Boolean).map(l => "> " + l).join("\n");
       } else if(node.attrs.kind === "mm" && pl.text){
         md = "【思维导图（层级列表）】\n" + pl.text.split("\n").filter(Boolean).map(l => "- " + l).join("\n");
       } else if(node.attrs.kind === "img" && pl.src){
@@ -2632,6 +2763,7 @@ function inlineMD(s){
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
   t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*(?![*])/g, "$1<em>$2</em>");
+  t = t.replace(/==([^=]+)==\{(yellow|green|blue|pink)\}/g, '<mark class="hl-$2">$1</mark>');   // 带色后缀
   t = t.replace(/==([^=]+)==/g, '<mark class="hl-yellow">$1</mark>');
   t = t.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, "<u>$1</u>");
   // 链接协议白名单：仅 http(s)/mailto/相对路径 保留 <a>，其余只留文字（防 javascript: 等注入）
@@ -2670,7 +2802,7 @@ function mdToNoteHTML(md){
         const altM = body.find(l => /^<!-- alongside-img-alt: /.test(l));
         const alt = altM ? altM.replace(/^<!-- alongside-img-alt: /, "").replace(/ -->$/, "") : label;
         if(/^(https?:\/\/|\/+|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(src)){
-          const imgHtml = '<img src="' + escT(src) + '" alt="' + escT(alt) + '" style="max-width:100%;border-radius:8px;display:block">';
+          const imgHtml = '<img src="' + escT(src) + '" alt="' + escT(alt) + '">' + (alt ? '<div class="art-caption">' + escT(alt) + '</div>' : "");
           out.push(artWrap("img", label, imgHtml));
         } else {
           // 协议白名单外（含 javascript: 等）：降级为占位框，绝不渲染
@@ -2743,6 +2875,20 @@ function mdToNoteHTML(md){
     if(/^(-{3,}|\*{3,})\s*$/.test(L)){ out.push("<hr>"); i++; continue; }
     if(/^\s*&gt;\s|^\s*>\s/.test(L)){
       // 引用块：连续 > 行合并
+      // callout 提示块：> [!tip]/[!warn]/[!note] 标题 —— 收敛为带色调的 art 块
+      if(/^\s*>\s*\[!(tip|warn|warning|note|info)\]/i.test(L)){
+        const toneRaw = L.match(/\[!(\w+)\]/i)[1].toLowerCase();
+        const tone = toneRaw === "warning" ? "warn" : toneRaw === "info" ? "note" : toneRaw;
+        const cTitle = escT(L.replace(/^\s*>\s*\[!\w+\]\s*/i, "")) || ({ tip: "提示", warn: "注意", note: "备注" })[tone];
+        const cLines = [];
+        i++;
+        while(i < lines.length && /^\s*>\s?/.test(lines[i])){ cLines.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+        if(!cLines.length){   // 容错：无 > 前缀的懒惰续行（空行或新块标记终止）
+          while(i < lines.length && lines[i].trim() && !/^\s*[-*+#>|]/.test(lines[i])){ cLines.push(lines[i]); i++; }
+        }
+        out.push(artWrap("callout " + tone, cTitle, cLines.filter(l => l.trim()).map(l => '<div class="callout-line">' + inlineMD(l) + "</div>").join("")));
+        continue;
+      }
       const quoteLines = [];
       while(i < lines.length && /^\s*>\s?/.test(lines[i])){
         quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
@@ -2751,13 +2897,20 @@ function mdToNoteHTML(md){
       out.push("<blockquote>" + quoteLines.map(q => "<p>" + inlineMD(q) + "</p>").join("") + "</blockquote>");
       continue;
     }
-    // 裸 Markdown 行动清单（- [ ] / ☐ 开头的连续行）：收敛为 art.todo
-    if(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐\s*)/.test(L)){
+    // 裸 Markdown 行动清单（- [ ] / - [x] / ☐ / ☑ 开头的连续行）：收敛为 art.todo（保留完成态）
+    if(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐|☑)\s*/.test(L)){
       const todoLines = [];
-      while(i < lines.length && /^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐\s*)/.test(lines[i])){
-        todoLines.push(lines[i].replace(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐\s*)/, "").trim()); i++;
+      while(i < lines.length && /^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐|☑)\s*/.test(lines[i])){
+        const done = /^\s*(?:[-*+]\s+\[[xX]\]|☑)/.test(lines[i]);
+        todoLines.push((done ? "☑ " : "☐ ") + lines[i].replace(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐|☑)\s*/, "").trim()); i++;
       }
-      if(todoLines.length){ out.push(artWrap("todo", "行动清单 · 并肩插入", todoLines.map(t => "<p>☐ " + escT(t) + "</p>").join(""))); continue; }
+      if(todoLines.length){
+        out.push(artWrap("todo", "行动清单 · 并肩插入", todoLines.map(t => {
+          const done = t.startsWith("☑");
+          return '<div class="todo-row' + (done ? " done" : "") + '"><span class="todo-box"></span><span class="todo-txt">' + escT(t.replace(/^[☐☑]\s*/, "")) + "</span></div>";
+        }).join("")));
+        continue;
+      }
     }
     if(/^\s*[-*+]\s+/.test(L) || /^\s*\d+\.\s+/.test(L)){
       // 列表（无序/有序，支持嵌套）
@@ -2956,6 +3109,7 @@ window.addEventListener("resize", fitPlaceholderHeight);
 function execFmt(cmd){
   if(cmd === "insertUnorderedList"){ window.__alongsidePM.pmToggleBulletList(window.pmView); saveAll(); return; }
   if(cmd === "insertOrderedList"){ showToast("有序列表请直接用 1. 开头书写"); return; }
+  if(cmd.startsWith("hl-")){ window.__alongsidePM.pmToggleMark(window.pmView, "highlight", cmd.slice(3)); saveAll(); return; }
   if(window.__alongsidePM.pmToggleMark(window.pmView, cmd)){ saveAll(); return; }
 }
 /* 标题分级下拉：把当前段落在 h/h2/h3/h4/正文 之间切换 */

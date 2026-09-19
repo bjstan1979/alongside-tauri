@@ -87,33 +87,67 @@ export const schema = new Schema({
       parseDOM: [{
         tag: "div.art",
         getAttrs: dom => {
-          const kind = [...dom.classList].find(c => ["tbl","mm","story","todo","img"].includes(c)) || "story";
+          const kind = [...dom.classList].find(c => ["tbl","mm","story","todo","img","callout"].includes(c)) || "story";
           const img = dom.querySelector("img");
+          const tone = ([...dom.classList].find(c => ["tip","warn","note"].includes(c))) || "tip";
           return {
             kind,
             label: (dom.querySelector(".art-tag")?.textContent || "").split(" · ")[0],
-            payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: dom.querySelector("table")?.outerHTML || "", text: [...dom.childNodes].filter(n => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map(n => n.textContent).join("").slice(0, 2000) },
+            payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" }
+              : kind === "callout" ? { tone, text: [...dom.querySelectorAll(".callout-line")].map(n => n.textContent).join("\n").slice(0, 2000) }
+              : { html: dom.querySelector("table")?.outerHTML || "", text: [...dom.childNodes].filter(n => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map(n => n.textContent).join("").slice(0, 2000) },
           };
         },
       }],
       toDOM(node) {
-        // 复用现有 .art CSS；v1 渲染为只读快照样式。
-        // 注意：payload.html 是结构化 HTML，必须以 DOM 节点注入（数组形式的字符串子节点会被 PM 当纯文本转义）
+        // 复用 .art CSS；卡片质感、徽章、待办交互、图注均由样式层与事件委托处理
         const { kind, label, payload } = node.attrs;
         const wrap = document.createElement("div");
-        wrap.className = "art " + kind;
+        wrap.className = "art " + kind + (kind === "callout" ? " " + (payload.tone || "tip") : "");
         wrap.setAttribute("contenteditable", "false");
         if (node.attrs.blockId) wrap.setAttribute("data-block-id", node.attrs.blockId);
         const tag = document.createElement("div");
         tag.className = "art-tag";
-        tag.textContent = (label || "组件") + " · 并肩生成";
+        let tagText = (label || (kind === "callout" ? "提示" : "组件"));
+        if (kind === "todo" && payload.text) {
+          const lines = payload.text.split("\n").filter(l => l.trim());
+          tagText += " · " + lines.filter(l => /^\s*☑/.test(l)).length + "/" + lines.length;
+        }
+        tag.textContent = tagText;
+        const copy = document.createElement("button");
+        copy.className = "art-copy";
+        copy.title = "复制此块 Markdown";
+        copy.setAttribute("contenteditable", "false");
+        copy.innerHTML = '<i class="ph ph-copy"></i>';
+        tag.appendChild(copy);
         wrap.appendChild(tag);
-        let innerBox = null;
         if (kind === "img" && payload.src) {
           const img = document.createElement("img");
           img.src = payload.src; img.alt = payload.alt || "";
-          img.style.cssText = "max-width:100%;border-radius:8px;display:block";
           wrap.appendChild(img);
+          if (payload.alt) {
+            const cap = document.createElement("div");
+            cap.className = "art-caption";
+            cap.textContent = payload.alt;
+            wrap.appendChild(cap);
+          }
+        } else if (kind === "todo" && payload.text) {
+          payload.text.split("\n").filter(l => l.trim()).forEach(line => {
+            const row = document.createElement("div");
+            row.className = "todo-row" + (/^\s*☑/.test(line) ? " done" : "");
+            const box = document.createElement("span"); box.className = "todo-box";
+            const txt = document.createElement("span"); txt.className = "todo-txt";
+            txt.textContent = line.replace(/^\s*[☐☑]\s*/, "");
+            row.appendChild(box); row.appendChild(txt);
+            wrap.appendChild(row);
+          });
+        } else if (kind === "callout" && payload.text) {
+          payload.text.split("\n").filter(l => l.trim()).forEach(line => {
+            const ln = document.createElement("div");
+            ln.className = "callout-line";
+            ln.textContent = line;
+            wrap.appendChild(ln);
+          });
         } else if (kind === "tbl" && payload.html) {
           innerBox = document.createElement("div");
           innerBox.innerHTML = payload.html;   // 已由 artToHTML 白名单输出，无脚本风险
@@ -135,7 +169,15 @@ export const schema = new Schema({
     em: { parseDOM: ["em", "i"], toDOM: () => ["em", 0] },
     u: { parseDOM: ["u"], toDOM: () => ["u", 0] },
     code: { parseDOM: ["code"], toDOM: () => ["code", 0] },
-    highlight: { parseDOM: [{ tag: "mark" }], toDOM: () => ["mark", { class: "hl-yellow" }, 0] },
+    /* 荧光笔四色：schema 带颜色属性，MD 往返用 ==…=={green} 后缀语法 */
+    highlight: {
+      attrs: { color: { default: "yellow" } },
+      parseDOM: [
+        { tag: "mark", getAttrs: dom => ({ color: /hl-(\w+)/.exec(dom.className)?.[1] || "yellow" }) },
+        ...["yellow", "green", "blue", "pink"].map(c => ({ tag: `mark.hl-${c}`, getAttrs: () => ({ color: c }) })),
+      ],
+      toDOM: n => ["mark", { class: "hl-" + n.attrs.color }, 0],
+    },
     link: {
       attrs: { href: { default: "" } },
       inclusive: false,
@@ -195,7 +237,7 @@ function domInlineToPM(el) {
     if (tag === "STRONG" || tag === "B") wrapMark("strong");
     else if (tag === "EM" || tag === "I") wrapMark("em");
     else if (tag === "U") wrapMark("u");
-    else if (tag === "MARK") wrapMark("highlight");
+    else if (tag === "MARK") wrapMark("highlight", { color: /hl-(\w+)/.exec(child.className || "")?.[1] || "yellow" });
     else if (tag === "CODE") wrapMark("code");
     else if (tag === "A") wrapMark("link", { href: child.getAttribute("href") || "" });
     else out.push(...inner);   // span 等透传
@@ -244,15 +286,23 @@ function domToNodeJSON(fragment) {
       nodeJSON.attrs = { ...(nodeJSON.attrs || {}), blockId: child.dataset.blockId };
     }
     if (child.classList?.contains("art")) {
-      const kind = [...child.classList].find(c => ["tbl","mm","story","todo","img"].includes(c)) || "story";
+      const kind = [...child.classList].find(c => ["tbl","mm","story","todo","img","callout"].includes(c)) || "story";
       const img = child.querySelector("img");
+      const tone = ([...child.classList].find(c => ["tip","warn","note"].includes(c))) || "tip";
       // 剥 art-tag；块级子元素间补换行，保证 todo/mm/story 文本可逐行解析
       const artBody = [...child.childNodes]
         .filter(n => !(n.nodeType === 1 && n.classList.contains("art-tag")))
         .map(n => n.nodeType === 1 && /^(P|DIV|UL|LI|TABLE)$/.test(n.tagName) ? n.textContent + "\n" : n.textContent)
         .join("").replace(/\n{2,}/g, "\n").trim();
-      nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" · ")[0],
-        payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: child.querySelector("table")?.outerHTML || "", text: artBody } };
+      let payload;
+      if (img) payload = { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" };
+      else if (kind === "todo" && child.querySelector(".todo-row"))
+        // 待办交互行：从 DOM 结构重建 ☐/☑ 文本（样式化圆圈不携带符号，避免污染 textContent）
+        payload = { html: "", text: [...child.querySelectorAll(".todo-row")].map(r => (r.classList.contains("done") ? "☑ " : "☐ ") + (r.querySelector(".todo-txt")?.textContent || "")).join("\n") };
+      else if (kind === "callout")
+        payload = { tone, text: [...child.querySelectorAll(".callout-line")].map(n => n.textContent).join("\n") };
+      else payload = { html: child.querySelector("table")?.outerHTML || "", text: artBody };
+      nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" · ")[0], payload };
     } else if (child.tagName === "BLOCKQUOTE") {
       const q = domToNodeJSON(child);
       // 空 blockquote（外部 HTML 可能产生）补一个空段落，否则 Node.fromJSON 因 content "block+" 校验失败
@@ -296,7 +346,8 @@ function inlineToHTML(node) {
         if (m.some(x => x.type.name === "strong")) t = "<strong>" + t + "</strong>";
         if (m.some(x => x.type.name === "em")) t = "<em>" + t + "</em>";
         if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
-        if (m.some(x => x.type.name === "highlight")) t = '<mark class="hl-yellow">' + t + "</mark>";
+        if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
+        if (m.some(x => x.type.name === "highlight")) t = '<mark class="hl-' + (m.find(x => x.type.name === "highlight").attrs.color || "yellow") + '">' + t + "</mark>";
       }
       const link = m.find(x => x.type.name === "link");
       if (link && link.attrs.href) t = '<a href="' + escapeHTML(link.attrs.href) + '">' + t + "</a>";
@@ -337,12 +388,26 @@ export function docToHTML(doc) {
 
 function artToHTML(node) {
   const { kind, label, payload, blockId } = node.attrs;
+  const tone = kind === "callout" ? " " + (payload.tone || "tip") : "";
   let inner = "";
   // src/alt 均转义：alt 含 \"><img onerror=…> 时可逃逸属性结构
-  if (kind === "img" && payload.src) inner = `<img src="${escapeHTML(payload.src)}" alt="${escapeHTML(payload.alt || "")}" style="max-width:100%;border-radius:8px;display:block">`;
+  if (kind === "img" && payload.src) {
+    inner = `<img src="${escapeHTML(payload.src)}" alt="${escapeHTML(payload.alt || "")}">`;
+    if (payload.alt) inner += `<div class="art-caption">${escapeHTML(payload.alt)}</div>`;
+  }
+  else if (kind === "todo" && payload.text)
+    inner = payload.text.split("\n").filter(l => l.trim()).map(l => {
+      const done = /^\s*☑/.test(l);
+      return `<div class="todo-row${done ? " done" : ""}"><span class="todo-box"></span><span class="todo-txt">${escapeHTML(l.replace(/^\s*[☐☑]\s*/, ""))}</span></div>`;
+    }).join("");
+  else if (kind === "callout" && payload.text)
+    inner = payload.text.split("\n").filter(l => l.trim()).map(l => `<div class="callout-line">${escapeHTML(l)}</div>`).join("");
   else if (kind === "tbl" && payload.html) inner = payload.html;
   else if (payload.text) inner = `<div style="white-space:pre-wrap">${escapeHTML(payload.text)}</div>`;
-  return `<div class="art ${kind}" contenteditable="false"${blockId ? ` data-block-id="${blockId}"` : ""}><div class="art-tag">${label || "组件"} · 并肩生成</div>${inner}</div>`;
+  const tagText = kind === "todo" && payload.text
+    ? (label || "行动清单") + " · " + payload.text.split("\n").filter(l => /^\s*☑/.test(l)).length + "/" + payload.text.split("\n").filter(l => l.trim()).length
+    : (label || (kind === "callout" ? "提示" : "组件")) + " · 并肩生成";
+  return `<div class="art ${kind}${tone}" contenteditable="false"${blockId ? ` data-block-id="${blockId}"` : ""}><div class="art-tag">${escapeHTML(tagText)}</div>${inner}</div>`;
 }
 
 function escapeHTML(s) {
@@ -383,8 +448,11 @@ function inlineToMD(node) {
       else {
         if (m.some(x => x.type.name === "strong")) t = "**" + t + "**";
         if (m.some(x => x.type.name === "em")) t = "*" + t + "*";
-        if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
-        if (m.some(x => x.type.name === "highlight")) t = "==" + t + "==";
+      if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
+        if (m.some(x => x.type.name === "highlight")) {
+          const color = m.find(x => x.type.name === "highlight").attrs.color || "yellow";
+          t = "==" + t + "==" + (color === "yellow" ? "" : "{" + color + "}");   // 非黄用 ==…=={color} 后缀，往返保真
+        }
       }
       const link = m.find(x => x.type.name === "link");
       if (link && link.attrs.href) t = "[" + t + "](" + link.attrs.href + ")";
@@ -416,6 +484,13 @@ export function docToMarkdown(doc) {
       lines.push("");
     } else if (name === "art") {
       const { kind, label, payload } = node.attrs;
+      if (kind === "callout") {
+        // callout 导出为 [!tone] 引用块，与导入端闭环
+        lines.push("> [!" + (payload.tone || "tip") + "] " + (label || ""));
+        (payload.text || "").split("\n").filter(l => l.trim()).forEach(l => lines.push("> " + l));
+        lines.push("");
+        return;
+      }
       lines.push("> [!ALONGSIDE] " + (label || "组件"));
       if (kind === "img" && payload.src) {
         lines.push("![](" + payload.src + ")");
@@ -793,10 +868,22 @@ export function pmApplyHeading(view, cls) {
 }
 
 /* 行内格式切换 */
-export function pmToggleMark(view, kind) {
+export function pmToggleMark(view, kind, color) {
   const markType = { bold: schema.marks.strong, italic: schema.marks.em, underline: schema.marks.u,
     highlight: schema.marks.highlight, code: schema.marks.code }[kind];
   if (!markType) return false;
+  if (kind === "highlight" && color) {
+    // 四色荧光笔：范围内已有同色 → 取消；否则统一设为该色（一事务内先除后加）
+    const { from, to, empty } = view.state.selection;
+    if (empty) { toggleMark(markType, { color })(view.state, view.dispatch); return true; }
+    const hasSame = view.state.doc.nodesBetween(from, to, node => node.isText &&
+      node.marks.some(m => m.type === markType && (m.attrs.color || "yellow") === color)).some(Boolean);
+    const tr = view.state.tr;
+    if (hasSame) tr.removeMark(from, to, markType);
+    else { tr.removeMark(from, to, markType); tr.addMark(from, to, markType.create({ color })); }
+    view.dispatch(tr);
+    return true;
+  }
   toggleMark(markType)(view.state, view.dispatch);
   return true;
 }
