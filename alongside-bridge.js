@@ -40,7 +40,7 @@ db.exec(`
     tool_call_id TEXT,
     tool_name TEXT,
     tool_calls_json TEXT,
-    status TEXT
+    status TEXT,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
   CREATE TABLE IF NOT EXISTS events (
@@ -319,7 +319,11 @@ const server = http.createServer(async (req, res) => {
       const entries = JSON.parse(await readBody(req));
       const list = Array.isArray(entries) ? entries : [entries];
       const stmt = db.prepare("INSERT INTO events (level, tag, detail) VALUES (?, ?, ?)");
-      for(const e of list) stmt.run(String(e.level || "INFO").slice(0,10), String(e.tag || "").slice(0,60), String(e.detail || "").slice(0, 2000));
+      db.exec("BEGIN");   // 批量日志一条事务：失败整体回滚，也避免逐条自动提交的开销
+      try{
+        for(const e of list) stmt.run(String(e.level || "INFO").slice(0,10), String(e.tag || "").slice(0,60), String(e.detail || "").slice(0, 2000));
+        db.exec("COMMIT");
+      }catch(e){ db.exec("ROLLBACK"); throw e; }
       return json(res, 200, { ok: true, count: list.length });
     }
     if(u.pathname === "/api/logs" && req.method === "GET"){

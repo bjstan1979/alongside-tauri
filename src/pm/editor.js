@@ -152,7 +152,6 @@ export function htmlToDoc(html) {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
   let json = domToNodeJSON(tpl.content);
-  // 首个 .h/heading 提升为独立的 title 节点（标题一等公民），其余保持正文
   // 首个 .h/heading 提升为独立的 title 节点（标题一等公民），其余保持正文。
   // p.note-title 已由 domToNodeJSON 解析为 title 时（noteTitleIdx !== -1）不再提升 .h，
   // 否则 title 导出的 p.note-title 与正文 .h 并存时首个 .h 会覆盖真标题。
@@ -661,14 +660,14 @@ export function resetHistory(view) {
 /* ---------- 锚点插件（任务3）：双击下锚，Decoration 徽章，管理面板数据源 ---------- */
 export const anchorKey = new PluginKey("anchors");
 
-function withinPara(doc, pos, paraPos, paraSize) {
+function withinPara(pos, paraPos, paraSize) {
   return pos >= paraPos && pos <= paraPos + paraSize;
 }
 
 function anchorInteract(view, node, nodePos, pos) {
   const st = anchorKey.getState(view.state);
-  const inA = st.a != null && withinPara(view.state, st.a, nodePos, node.nodeSize);
-  const inB = st.b != null && withinPara(view.state, st.b, nodePos, node.nodeSize);
+  const inA = st.a != null && withinPara(st.a, nodePos, node.nodeSize);
+  const inB = st.b != null && withinPara(st.b, nodePos, node.nodeSize);
   // 锚点存点击的精确位置（行中间点击就在中间显示），钳制在段内文字范围
   const anchorPos = Math.max(nodePos + 1, Math.min(pos, nodePos + node.nodeSize - 1));
   if (inA) { view.dispatch(view.state.tr.setMeta(anchorKey, { a: null })); (window.showToast || console.log)("锚点1 取消了"); return true; }
@@ -872,8 +871,10 @@ export function pmCalcImagePos(view, anchorPos, paraText) {
     const p = anchorPos === 1 ? st.a : st.b;
     if (p != null) {
       // 锚点所在段落的末尾
-      const $p = view.state.doc.resolve(Math.min(p, view.state.doc.content.size - 1));
-      try { return { ok: true, pos: $pos.after(1) }; } catch (e) {}
+      try {
+        const $p = view.state.doc.resolve(Math.min(p, view.state.doc.content.size - 1));
+        return { ok: true, pos: $p.after(1) };   // 修复：此前误写 $pos（未定义），锚点定位一直静默失败
+      } catch (e) { /* 锚点位置非法（如文档刚被改短），走后续定位策略 */ }
     }
   }
   // 次选：按文本匹配段落末尾

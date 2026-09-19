@@ -229,7 +229,6 @@ body{
 
 .b-quote{
   align-self: flex-start;
-  font-size: calc(12px * var(--bs)); color: var(--ink-2);
   max-width: 100%;
   font-size: 12px; color: var(--ink-2);
   border-left: 2px solid var(--accent);
@@ -604,7 +603,6 @@ body{
 
 @media (max-width: 720px){
   .editor{ padding: 36px 18px 30vh 18px; }
-  .ai-status span#aiStatusText{ display:none; }
 }
 </style>
 </head>
@@ -805,7 +803,7 @@ function flushLogs(){
   if(!logBuffer.length) return;
   const batch = logBuffer.splice(0);
   const payload = batch.map(e => ({ level: e.level, tag: e.tag, detail: "[" + e.t + "] " + e.detail }));
-  fetch(BRIDGE_URL + "/api/logs", {
+  apiFetch("/api/logs", {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify(payload),
   }).catch(() => {
@@ -840,9 +838,7 @@ const state = {
   collapsed: false,
   generating: false,
   selection: null,      // 划选带来的引用
-  savedSel: null,       // 工作区选区/光标快照（焦点离开后依然有效）
   dragSelecting: false, // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
-  anchors: [null, null],// 剧情锚点：Ctrl+点击下锚，两锚之间可让 AI 补内容
   blockSeq: 0,           // 工作区块稳定 ID；模型按 ID 定位，避免依赖易碎的全文字符串匹配
   session: localStorage.getItem("alongside.session") || ("s-" + Date.now()),
   activeTurn: null,
@@ -902,7 +898,6 @@ function newBlockId(){
   state.blockSeq += 1;
   return "b" + Date.now().toString(36) + "-" + state.blockSeq.toString(36);
 }
-function ensureBlockIds(){ /* blockId 由 PM ensurePMBlockIds 统一管理 */ }
 /* 外部写入适配器：全量替换 PM 文档并更新种子 */
 function setEditorHTML(html){
   editorSeed = html;
@@ -925,7 +920,6 @@ function workspaceHTML(){
     : editor.innerHTML;
 }
 function saveAll(){
-  ensureBlockIds();
   try{
     localStorage.setItem("alongside.note", workspaceHTML());
     localStorage.setItem("alongside.mode", state.mode);
@@ -938,12 +932,11 @@ function saveAll(){
   dbSaveTimer = setTimeout(() => { toolSaveNote(null, true); }, 5000);
 }
 /* 旧版遗留 AI 块补删除按钮：已无 #editor 容器，整段移除（PM 渲染自带完整结构） */
-function upgradeLegacyArtBlocks(){ return 0; }
 /* 旧 Markdown 遗留升级改为对种子字符串操作（不再依赖 DOM）：
    含 ### 前缀等纯文本段落时整篇重渲染。 */
 function upgradeLegacyMarkdown(){
   const html = editorSeed;
-  if(!html || !/(^|[>\\n])(#{1,4}\s|[-*+]\s|\d+\.\s|>\s)/.test(html.replace(/<[^>]*>/g, "\n"))) return false;
+  if(!html || !/(^|[>\n])(#{1,4}\s|[-*+]\s|\d+\.\s|>\s)/.test(html.replace(/<[^>]*>/g, "\n"))) return false;
   const upgraded = mdToNoteHTMLSafe(html.replace(/<[^>]*>/g, "\n"));
   if(!upgraded.includes("class=")) return false;
   editorSeed = upgraded;
@@ -1063,14 +1056,14 @@ function wikiTargets(md){
 async function refreshBacklinks(){
   const panel = $("#backlinks");
   if(!panel) return;
-  const curTitle = (NOTE_NAME || "").replace(/ · 草$/, "");
+  const curTitle = (NOTE_NAME || "").replace(/ · 草稿$/, "");
   if(!curTitle){ panel.innerHTML = ""; return; }
   try{
     // 链接目标优先从当前 PM doc 实时取（未保存的 [[ ]] 也能看到）
     const curMd = window.pmView ? window.pmView.state.doc.textContent : "";
     const targets = wikiTargets(curMd);
     // 反向链接：搜其它笔记里引用当前标题的（排除自身）
-    const back = await fetch(BRIDGE_URL + "/api/notes?q=" + encodeURIComponent("[[" + curTitle + "]]"));
+    const back = await apiFetch("/api/notes?q=" + encodeURIComponent("[[" + curTitle + "]]"));
     const { notes = [] } = back.ok ? await back.json() : { notes: [] };
     // 列表接口返回的是 excerpt（content_md 前300字）不是 content_md
     const inbounds = notes.filter(n => n.title !== curTitle && (n.content_md || n.excerpt || "").includes("[[" + curTitle + "]]"));
@@ -1141,7 +1134,6 @@ orb.addEventListener("pointerdown", e=>{
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
 });
-orb.addEventListener("pointerdown", e=>{ if(e.button === 0) orb._downAt = [e.clientX, e.clientY]; }, true);
 
 /* ---------- 展开 / 收起 ---------- */
 function placeBubbleDefault(){
@@ -1177,7 +1169,7 @@ $("#refreshBtn").addEventListener("click", async ()=>{
   bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>停顿、划选、下锚点，或直接在这里说话。</div>';
   // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
   try{
-    const r = await fetch(BRIDGE_URL + "/api/session", {
+    const r = await apiFetch("/api/session", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ action: "new" }),
     });
@@ -1185,7 +1177,6 @@ $("#refreshBtn").addEventListener("click", async ()=>{
     if(d.session) setSession(d.session);
   }catch(e){}
   hideRef();
-  clearAnchors();
   updateWatch();
   if(state.mode === "quiet") return;   // 安静模式只清屏，不主动开口
   if(useRealAPI()){
@@ -1276,7 +1267,7 @@ function setSession(session){
   localStorage.setItem("alongside.session", session);
 }
 function logExchange(role, payload = {}){
-  return fetch(BRIDGE_URL + "/api/messages", {
+  return apiFetch("/api/messages", {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({
       session: payload.session || state.session,
@@ -1443,7 +1434,7 @@ async function aiRespond(userText, quote){
       // 新协议：tool_calls（真正的工具调用）
       if(reply.toolCalls && reply.toolCalls.length){
         removeMsgRow(m);
-        await handleToolCalls(reply.toolCalls, userText);
+        await handleToolCalls(reply.toolCalls);
         state.generating = false; mascotTalk();
         return;
       }
@@ -1529,12 +1520,6 @@ async function executeToolCall(tc){
           return { ok:false, tool:name, error:"operations 必须是非空数组，每项是一个操作对象" };
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
         const touchedIds = [...new Set(args.operations.map(o => o.target_id).filter(Boolean))];
-        const beforeTexts = {};
-        touchedIds.forEach(id => {
-          let found = null;
-          window.pmView.state.doc.forEach(n => { if(n.attrs?.blockId === id && !found) found = n; });
-          beforeTexts[id] = found ? found.textContent.slice(0, 80) : null;
-        });
         const errMsg = window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
         if(errMsg === null){
           lastSnapshot = snapshotBefore;   // 撤销按钮可用：回到 AI 修改前
@@ -1566,7 +1551,7 @@ async function executeToolCall(tc){
           const dataUrl = await generateImageAtBridge(prompt);
           let imgSrc = dataUrl;
           try{
-            const up = await fetch(BRIDGE_URL + "/api/upload_image", {
+            const up = await apiFetch("/api/upload_image", {
               method: "POST", headers: {"Content-Type": "application/json"},
               body: JSON.stringify({ dataUrl }),
             });
@@ -1583,19 +1568,19 @@ async function executeToolCall(tc){
       return { ok:false, tool:name, error:"编辑器未初始化" };
     }
     if(name === "web_search"){
-      const res = await fetch(BRIDGE_URL + "/api/search", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ query:args.query, max_results:args.max_results || 5 }) });
+      const res = await apiFetch("/api/search", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ query:args.query, max_results:args.max_results || 5 }), timeoutMs: 100000 });
       const data = await res.json();
       if(!res.ok || data.error) return { ok:false, tool:name, error:data.error || ("HTTP " + res.status) };
       return { ok:true, tool:name, query:args.query, result:trimSearchResults(data.raw) };
     }
     if(name === "web_extract"){
-      const res = await fetch(BRIDGE_URL + "/api/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ url:args.url }) });
+      const res = await apiFetch("/api/extract", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ url:args.url }), timeoutMs: 100000 });
       const data = await res.json();
       if(!res.ok || data.error) return { ok:false, tool:name, url:args.url, error:data.error || ("HTTP " + res.status) };
       return { ok:true, tool:name, url:args.url, content:trimExtractedPage(data.raw) };
     }
     if(name === "update_memory"){
-      const res = await fetch(BRIDGE_URL + "/api/memory", {
+      const res = await apiFetch("/api/memory", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({ content:args.content, expected_content:state.memory }),
       });
@@ -1634,7 +1619,7 @@ async function executeToolCall(tc){
     return { ok:false, tool:name, error:"不支持这个工具" };
   }catch(err){ return { ok:false, tool:name, error:String(err.message || err) }; }
 }
-async function handleToolCalls(toolCalls, originalUserText, depth = 0, context = null){
+async function handleToolCalls(toolCalls, depth = 0, context = null){
   const ctx = context || { session:state.session, turn_id:state.activeTurn, request_id:state.activeRequest };
   if(depth > 5){   // 多工具任务（如建笔记→写内容→回到原笔记→加链接）需要更多轮次
     return;
@@ -1663,7 +1648,7 @@ async function handleToolCalls(toolCalls, originalUserText, depth = 0, context =
     state.generating = false; mascotTalk();
     return;
   }
-  if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, originalUserText, depth + 1, ctx);
+  if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, depth + 1, ctx);
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   addAIMsg({
     body,
@@ -1847,10 +1832,7 @@ document.addEventListener("selectionchange", ()=>{
     if(window.pmView && window.pmView.hasFocus()){
       const PM = window.__alongsidePM;
       const text = PM.pmSelectionText(window.pmView).trim();
-      const { from, to, empty } = window.pmView.state.selection;
-      if(!empty && from !== to){
-        state.savedSel = { pmFrom: from, pmTo: to, text };
-      }
+      const { from, empty } = window.pmView.state.selection;
       bInput.placeholder = text.length >= 2
         ? "就着选中的 " + text.length + " 字说：比如「做成表格」「列成大纲」"
         : "说一句，或让我在光标处插入：表格、大纲、待办";
@@ -1870,14 +1852,11 @@ document.addEventListener("selectionchange", ()=>{
     if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
     const range = sel.getRangeAt(0);
     if(!inWorkspace(range.commonAncestorContainer)){
-      // 焦点去了气泡等地：什么都不做，保住已快照的选区和光标
+      // 焦点去了气泡等地：什么都不做，保住当前选区
       selBtn.style.display = "none";
       return;
     }
     const text = sel.toString().trim();
-    // 关键：选区/光标在工作区内就立即快照，
-    // 之后焦点移进气泡输入框，快照的 Range 依然指向原位置
-    state.savedSel = { range: range.cloneRange(), text };
     // 拖选进行中（鼠标未松开）：不弹按钮、不动 placeholder，避免拉长选区时按钮反复闪烁
     if(state.dragSelecting){
       selBtn.style.display = "none";
@@ -1981,22 +1960,8 @@ function hideRef(){
 }
 $("#bRefX").addEventListener("click", hideRef);
 
-/* ---------- 剧情锚点：Ctrl+点击 下锚 / 取消 ---------- */
-function setAnchor(i, p){
-  ensureBlockIds();
-  state.anchors[i] = p;
-  const b = el("span", "anchor-badge", "锚点" + (i+1));
-  b.setAttribute("contenteditable", "false");
-  p.appendChild(b);
-}
-function clearAnchor(i){
-  const p = state.anchors[i];
-  state.anchors[i] = null;
-  if(p) p.querySelectorAll(".anchor-badge").forEach(b=>b.remove());
-}
-function clearAnchors(){ clearAnchor(0); clearAnchor(1); }
-
-/* Ctrl+点击下锚已由 PM 的 anchorInteract 插件接管（editor.js） */
+/* Ctrl+点击下锚已由 PM 的 anchorInteract 插件接管（editor.js）；
+   旧 DOM 锚点状态（setAnchor/clearAnchors）已删除 */
 
 /* ---------- 模式 ---------- */
 function syncModeUI(){
@@ -2014,28 +1979,6 @@ $("#modeSwitch").addEventListener("click", e=>{
 });
 
 
-/* 无选区时的兜底：从笔记内容推导 */
-function noteLines(){
-  return noteParas().map(p=>p.textContent.trim()).filter(s=>s.length > 4 && !s.includes("读书会筹备"));
-}
-function emptyTableHTML(topic){
-  const name = topic ? esc(topic) : "条目";
-  return artWrap("tbl", "表格", '<table contenteditable="true"><tr><th>' + name + "</th><th>数量</th><th>备注</th></tr><tr><td></td><td></td></tr><tr><td></td><td></td><td></td></tr></table>");
-}
-function mindmapFromNoteHTML(){
-  const tops = noteLines().slice(0, 5);
-  return artWrap("mm", "导图", "<ul>" + tops.map(t=>"<li>" + esc(firstChars(t, 18)) + "</li>").join("") + "</ul>");
-}
-function todoFromNoteHTML(){
-  const items = noteLines().filter(s=>/待办|要|需要|周[一二三四五日]|明天|还没|发通知|定/.test(s)).slice(0, 5);
-  const list = items.length ? items : noteLines().slice(0, 4);
-  return artWrap("todo", "行动清单", list.map(i=>"<p>☐ " + esc(firstChars(i, 26)) + "</p>").join(""));
-}
-function imagePlaceholderHTML(topic){
-  const cap = topic ? "主题：「" + esc(topic) + "」" : "主题待填：点进去写描述";
-  return artWrap("img", "图片占位 · 桥接未连接",
-    '<div class="ph-box"><div><i class="ph ph-image"></i><br>' + cap + "<br>启动 alongside-bridge.js 后可实时生成真图</div></div>");
-}
 
 /* 图片生成：走本机 alongside-bridge.js（mmx CLI 桥接）。
    页面从哪里打开，就调同主机上的桥服务——图片生成/搜索/提取全部留在服务器端执行，
@@ -2044,11 +1987,27 @@ const BRIDGE_URL = location.protocol + "//" + location.host;
 function bridgeAvailable(){
   return location.protocol.startsWith("http");
 }
+/* ---------- 桥接/模型请求统一封装：超时中止（修复 fetch 无超时导致的永久锁死） ----------
+   - path 以 / 开头则自动拼 BRIDGE_URL，否则视为完整 URL（如 chat/completions）
+   - 响应头超过 timeoutMs 未到达即 AbortController 中止（真实故障场景：服务僵死不响应）；
+     响应头到达后即停表，正文/流式传输不指表
+   - 友好错误：friendlyError 已有 /abort|timeout/ 分支，无需各调用点重复处理 */
+function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000 } = {}){
+  const url = path.startsWith("/") ? BRIDGE_URL + path : path;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new Error("timeout")), Math.max(timeoutMs, 1000));
+  const h = { ...headers };
+  if(body !== undefined && !h["Content-Type"]) h["Content-Type"] = "application/json";
+  return fetch(url, { method, headers: h, body, signal: ctrl.signal })
+    .then(res => { clearTimeout(timer); return res; })
+    .catch(err => { clearTimeout(timer); throw err; });
+}
 async function generateImageAtBridge(prompt){
-  const res = await fetch(BRIDGE_URL + "/api/image", {
+  const res = await apiFetch("/api/image", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ prompt }),
+    timeoutMs: 260000,   // 后端 mmx 自身超时 250s，前端须比它长
   });
   const data = await res.json().catch(()=>({}));
   if(!res.ok || !data.dataUrl) throw new Error(data.error || ("HTTP " + res.status));
@@ -2071,7 +2030,7 @@ function undoWorkspaceChange(){
   showToast("已撤销，工作区回到修改前");
 }
 
-function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function artWrap(cls, tag, inner){
   return '<div class="art ' + cls + '" contenteditable="false"><div class="art-tag">' + tag + ' · 并肩生成，可改' +
     '<button class="art-del" title="删除这个块" contenteditable="false"><i class="ph ph-x"></i></button>' +
@@ -2372,9 +2331,7 @@ function buildSystemPrompt(){
   const PM = window.__alongsidePM;
   const title = PM.getTitleText(window.pmView) || "（未命名）";
   const bodyBlocks = [];
-  let bodyOffset = 0;
   window.pmView.state.doc.forEach((node, offset) => {
-    bodyOffset = offset;
     if(node.type.name === "title") return;
     let md = node.textContent;
     if(node.type.name === "heading") md = "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
@@ -2428,7 +2385,7 @@ function buildSystemPrompt(){
 /* 从数据库取当前会话的对话历史，转为多轮 messages */
 async function fetchHistory(turns = 8, session = state.session){
   try{
-    const res = await fetch(BRIDGE_URL + "/api/messages?limit=500&turns=" + turns + "&session=" + encodeURIComponent(session));
+    const res = await apiFetch("/api/messages?limit=500&turns=" + turns + "&session=" + encodeURIComponent(session));
     if(!res.ok) return [];
     const data = await res.json();
     const out = [];
@@ -2472,12 +2429,13 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
   const t0 = Date.now();
-  const res = await fetch(c.base.replace(/\/$/,"") + "/chat/completions", {
+  const res = await apiFetch(c.base.replace(/\/$/,"") + "/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Authorization": "Bearer " + c.key,
     },
+    timeoutMs: 180000,   // 非流式长生成可能超过一分钟；流式响应头到达即停表
     body: JSON.stringify({
       model: c.model,
       messages: [
@@ -2509,29 +2467,45 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     return { body: stripThink(msg.content?.trim() || "（模型返回为空）") };
   }
   /* 流式：边收边剥 think，把可见增量交给 onDelta（需求2 的实时性基础） */
+  /* 跨 chunk 安全的 <think> 剥离：标签可能被 chunk 边界切开（如 "<thi"+"nk>"），
+     始终保留可能是标签前缀的尾缳到下一 chunk 再判定（修复思考内容泄漏 / 整条回复被吞） */
   const reader = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = "", raw = "", inThink = false, visible = "";
+  let raw = "", inThink = false, visible = "";
+  const tailLen = (s, tag) => {
+    for(let l = Math.min(tag.length - 1, s.length); l > 0; l--)
+      if(tag.startsWith(s.slice(-l))) return l;
+    return 0;
+  };
   const feed = chunk => {
     raw += chunk;
-    for(const tok of chunk){
-      if(!inThink){
-        const i = raw.search(/<think>/);
-        if(i === -1){ visible += raw; raw = ""; }
-        else if(i > 0){ visible += raw.slice(0, i); raw = raw.slice(i); inThink = true; }
-        else inThink = true;
-      }
+    let dirty = false;
+    for(;;){
       if(inThink){
         const j = raw.indexOf("</think>");
-        if(j !== -1){ raw = raw.slice(j + 8); inThink = false; }
+        if(j === -1){ raw = raw.slice(raw.length - tailLen(raw, "</think>")); break; }
+        raw = raw.slice(j + 8); inThink = false; continue;
       }
+      const i = raw.indexOf("<think>");
+      if(i === -1){
+        const keep = tailLen(raw, "<think>");
+        if(raw.length > keep){ visible += raw.slice(0, raw.length - keep); dirty = true; }
+        raw = raw.slice(raw.length - keep);
+        break;
+      }
+      if(i > 0){ visible += raw.slice(0, i); dirty = true; }
+      raw = raw.slice(i + 7); inThink = true;
     }
-    if(visible) onDelta(visible);
+    if(dirty) onDelta(visible);
   };
   let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0, toolCalls = null;
   while(true){
     const {done, value} = await reader.read();
-    if(done) break;
+    if(done){
+      buf2 += dec.decode();   // flush 解码器：多字节字符恰在流末尾被截时不再丢字
+      if(raw){ if(!inThink){ visible += raw; } raw = ""; }   // EOF 冲刷；未闭合的 <think> 内容不外泄
+      break;
+    }
     buf2 += dec.decode(value, {stream:true});
     let nl;
     while((nl = buf2.indexOf("\n")) >= 0){
@@ -2584,7 +2558,7 @@ function noteToMarkdown(){
    全部输出转义后的安全 HTML，写进 contenteditable 可直接显示和编辑。 */
 /* HTML 转义（全局）：mdToNoteHTML 内部与 inlineMD 共用 */
 function escT(s){
-  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
 function inlineMD(s){
   let t = escT(s);
@@ -2600,8 +2574,6 @@ function inlineMD(s){
 }
 function mdToNoteHTML(md){
   const out = [];
-  const pushArt = type => { pendingArt = type; };
-  let pendingArt = null;
   // 容忍模型把 JSON 的 note 值里的 \n 当真实换行转义后出现的残留转义。
   // P2-7：loadMDFile/toolLoadNote 路径会先给真实反斜杠n打占位符（mdToNoteHTMLSafe），
   // 避免用户本想写字面量 \n 时被强转为真实换行；只有 AI 修改路径才容错转换。
@@ -2640,7 +2612,8 @@ function mdToNoteHTML(md){
         }
         // 图片块之后的正文不吞：渲染为普通段落（P0-1 同源问题在 img 分支的防御）
         body.filter(b => b !== imgLine && !/^<!--/.test(b)).forEach(b => out.push("<p>" + inlineMD(b) + "</p>"));
-        i++;
+        // 注意：此处不再 i++ —— 内层 while 已把 i 停在下一个 `> [!ALONGSIDE]` 头部行，
+        // 多余的自增会吞掉下一块的标签头导致其内容被错误分支解析
         continue;
       }
       if(tableLines.length >= 2){
@@ -2722,7 +2695,6 @@ function mdToNoteHTML(md){
         const type = /\d/.test(m[2]) ? "ol" : "ul";
         while(stack.length < indent + 1){ listHTML += "<" + type + ">"; stack.push(type); }
         while(stack.length > indent + 1){ listHTML += "</" + stack.pop() + ">"; }
-        while(stack.length && stack[stack.length-1] !== type && stack.length > indent + 1 - 0){ }
         listHTML += "<li>" + inlineMD(m[3]) + "</li>";
         i++;
       }
@@ -2780,7 +2752,7 @@ function showSettingsView(name){
 async function loadMemory(){
   $("#memoryStatus").textContent = "读取中";
   try{
-    const res = await fetch(BRIDGE_URL + "/api/memory");
+    const res = await apiFetch("/api/memory");
     const data = await res.json();
     if(!res.ok) throw new Error(data.error || ("HTTP " + res.status));
     state.memory = data.content || "";
@@ -2827,7 +2799,7 @@ $("#memoryReload").addEventListener("click", loadMemory);
 $("#memorySave").addEventListener("click", async ()=>{
   $("#memoryStatus").textContent = "保存中";
   try{
-    const res = await fetch(BRIDGE_URL + "/api/memory", {
+    const res = await apiFetch("/api/memory", {
       method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({ content:$("#memoryEditor").value, expected_content:state.memory }),
     });
@@ -2844,7 +2816,7 @@ $("#memorySave").addEventListener("click", async ()=>{
 /* 日志面板交互 */
 async function fetchLogs(){
   try{
-    const res = await fetch(BRIDGE_URL + "/api/logs?limit=200");
+    const res = await apiFetch("/api/logs?limit=200");
     if(!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     return (data.logs || []).map(l => "[" + l.created_at + "] " + l.level + " " + l.tag + ": " + (l.detail || "")).join("\n");
@@ -2866,7 +2838,7 @@ $("#logBtn").addEventListener("click", async ()=>{
 $("#logClose").addEventListener("click", ()=> $("#logPanel").classList.remove("open"));
 $("#logClear").addEventListener("click", async ()=>{
   // 数据库清空：桥接的 DELETE 端点（见 alongside-bridge.js）
-  try{ await fetch(BRIDGE_URL + "/api/logs", { method: "DELETE" }); }catch(e){}
+  try{ await apiFetch("/api/logs", { method: "DELETE" }); }catch(e){}
   renderLogs("(已清空)");
 });
 $("#logCopy").addEventListener("click", async ()=>{
@@ -2901,7 +2873,6 @@ function fitPlaceholderHeight(){
   const lineH = 12.5 * (parseFloat(bubble.style.getPropertyValue("--bs")) || 1) * 1.6;
   bInput.style.height = Math.min(100, 8 + lines * lineH + 6) + "px";
 }
-const _origSetPlaceholder = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "placeholder");
 // placeholder 赋值时自动触发（用属性代理太重，改为在所有赋值点后调用 fitPlaceholderHeight）
 window.addEventListener("resize", fitPlaceholderHeight);
 
@@ -2969,20 +2940,11 @@ function updateFmtBtnState(){
   });
 }
 
-function placeCaretEnd(node){
-  const r = document.createRange();
-  r.selectNodeContents(node);
-  r.collapse(false);
-  const sel = getSelection();
-  sel.removeAllRanges();
-  sel.addRange(r);
-}
-
 /* ---------- 笔记管理工具（数据库后端） ---------- */
 async function toolSearchNotes(query){
   query = cleanTitle(query);
   try{
-    const res = await fetch(BRIDGE_URL + "/api/notes/search", {
+    const res = await apiFetch("/api/notes/search", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ q: query }),
     });
@@ -3014,7 +2976,7 @@ function cleanTitle(t){
 async function toolLoadNote(title){
   title = cleanTitle(title);
   try{
-    const res = await fetch(BRIDGE_URL + "/api/notes/get", {
+    const res = await apiFetch("/api/notes/get", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ title }),
     });
@@ -3032,7 +2994,7 @@ async function toolLoadNote(title){
     }
     // 会话切换到该笔记的 session
     setSession(note.session);
-    fetch(BRIDGE_URL + "/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session}) }).catch(()=>{});
+    apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session}) }).catch(()=>{});
     localStorage.setItem("alongside.note", workspaceHTML());
     // 对话流切换：显示该笔记会话的提示（历史对话在数据库里，需要时让AI查）
     clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。想找之前聊过什么，直接问我。');
@@ -3048,7 +3010,7 @@ async function toolSaveNote(title, silent){
   try{
     const md = noteToMarkdown();
     const t = (title || NOTE_NAME || NOTE_NAME_DEFAULT).replace(/ · 草稿$/, "");
-    const res = await fetch(BRIDGE_URL + "/api/notes", {
+    const res = await apiFetch("/api/notes", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
         session: state.session,
@@ -3071,7 +3033,6 @@ async function toolSaveNote(title, silent){
 function clearBubbleThread(hint){
   bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
   hideRef();
-  clearAnchors();
   state.activeThread = null;
 }
 async function toolNewNote(title){
@@ -3083,7 +3044,7 @@ async function toolNewNote(title){
   await toolSaveNote(null, true);
   // 新会话：对话与笔记都归属新会话
   try{
-    const r = await fetch(BRIDGE_URL + "/api/session", {
+    const r = await apiFetch("/api/session", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ action: "new" }),
     });
@@ -3124,19 +3085,19 @@ $("#fontReset").addEventListener("click", ()=> applyFontSize(FS_DEF));
 async function restorePersistentSession(){
   const local = localStorage.getItem("alongside.session");
   try{
-    const res = await fetch(BRIDGE_URL + "/api/session");
+    const res = await apiFetch("/api/session");
     const data = res.ok ? await res.json() : {};
     // bridge 的 current_session 是跨重启的权威值；localStorage 仅在 bridge 不可用时兜底。
     const session = data.session || local;
     if(session) setSession(session);
     if(!data.session && local){
-      await fetch(BRIDGE_URL + "/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:local}) });
+      await apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:local}) });
     }
   }catch(e){ if(local) setSession(local); }
 }
 async function restoreWorkspaceForSession(){
   try{
-    const res = await fetch(BRIDGE_URL + "/api/notes/get", {
+    const res = await apiFetch("/api/notes/get", {
       method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({ session:state.session }),
     });
@@ -3242,7 +3203,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
 /* 刷新恢复：从数据库重建完整对话历史（跨会话的陪伴记忆基础） */
 async function restoreHistory(){
   try{
-    const res = await fetch(BRIDGE_URL + "/api/messages?limit=500&turns=20&session=" + encodeURIComponent(state.session));
+    const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(state.session));
     if(!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     const msgs = data.messages || [];
@@ -3262,7 +3223,6 @@ async function restoreHistory(){
   }
 }
 const restored = await restoreHistory();
-state.restoredFromReload = restored;
 // 库/本地版本冲突询问：等对话历史恢复完再出，避免淹没在恢复消息里
 if(state._conflictPending){
   const c = state._conflictPending; state._conflictPending = null;
