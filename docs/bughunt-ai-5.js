@@ -1,18 +1,21 @@
 // bughunt-ai-5.js — 真实模型链路：T1 多工具+中途失败恢复 / T5 memory 409 恢复 / T2 四轮 200 验证
 const { chromium } = require('playwright');
-const KEY = process.env.DEEPSEEK_API_KEY;
+const __tb = require("./_tb");
+const CFG = __tb.modelCfg();
+if(!CFG){ console.error("未找到模型配置：见 docs/_tb.js 头注释（env 或 ~/.config/alongside/test.env）"); process.exit(1); }
 (async () => {
   const b = await chromium.launch({ executablePath: '/home/stan/.agent-browser/browsers/chrome-153.0.8010.47/chrome', args: ['--no-sandbox'] });
   const p = await b.newPage();
+  await __tb(p);   // 令牌注入
   const errs = [];
   p.on('pageerror', e => errs.push(String(e).slice(0, 120)));
   await p.goto('http://localhost:8787/alongside-notes.html');
   await p.waitForTimeout(1500);
 
   // 配置真实 API
-  await p.evaluate((key) => {
-    localStorage.setItem('alongside.cfg', JSON.stringify({ base: 'https://api.deepseek.com/v1', key, model: 'deepseek-chat' }));
-  }, KEY);
+  await p.evaluate((c) => {
+    localStorage.setItem('alongside.cfg', JSON.stringify(c));
+  }, CFG);
   await p.reload();
   await p.waitForTimeout(1500);
 
@@ -65,11 +68,12 @@ const KEY = process.env.DEEPSEEK_API_KEY;
 
   const b2 = await chromium.launch({ executablePath: '/home/stan/.agent-browser/browsers/chrome-153.0.8010.47/chrome', args: ['--no-sandbox'] });
   const p2 = await b2.newPage();
+  await __tb(p2);   // 令牌注入
   await p2.goto('http://localhost:8787/alongside-notes.html');
   await p2.waitForTimeout(1500);
-  await p2.evaluate((key) => {
-    localStorage.setItem('alongside.cfg', JSON.stringify({ base: 'https://api.deepseek.com/v1', key, model: 'deepseek-chat' }));
-  }, KEY);
+  await p2.evaluate((c) => {
+    localStorage.setItem('alongside.cfg', JSON.stringify(c));
+  }, CFG);
   await p2.reload(); await p2.waitForTimeout(1500);
   // state.memory 仍是旧的（loadMemory 只在启动跑一次；这里刷新后 loadMemory 会读到新内容，所以需要模拟过期缓存）
   const memNew = await p2.evaluate(() => state.memory);

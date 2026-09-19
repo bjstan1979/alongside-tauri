@@ -1,8 +1,10 @@
 "use strict";
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 (async () => {
   const browser = await firefox.launch({ headless: true });
   const page = await browser.newPage();
+  await __tb(page);   // 令牌注入
   await page.goto("http://localhost:8787/alongside-notes.html", { waitUntil: "networkidle" });
   await page.waitForTimeout(2500);
   const r = await page.evaluate(async () => {

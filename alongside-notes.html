@@ -947,7 +947,9 @@ function upgradeLegacyMarkdown(){
 }
 function loadNote(){
   const saved = localStorage.getItem("alongside.note");
-  editorSeed = (saved && saved.includes("<p")) ? saved : SEED;
+  // 只要存过内容就用它（htmlToDoc 能把纯文本/无 <p 的存档包回段落），
+  // 只有从未存过才用示例 SEED——不再静默丢弃不合规存档
+  editorSeed = (saved && saved.trim()) ? saved : SEED;
   // 旧版本遗留的纯文本 Markdown（如 ### 开头的段落）升级渲染
   try{
     const upgraded = upgradeLegacyMarkdown();
@@ -1017,10 +1019,12 @@ function flashBlock(target){
   target.classList.add("flash");
   setTimeout(()=> target.classList.remove("flash"), 1900);
 }
+let _toastTimer = null;
 function showToast(msg){
   toast.textContent = msg;
   toast.classList.add("show");
-  setTimeout(()=> toast.classList.remove("show"), 2400);
+  clearTimeout(_toastTimer);   // 连续弹toast时重置计时，避免后一个被前一个的定时器提前隐藏
+  _toastTimer = setTimeout(()=> toast.classList.remove("show"), 2400);
 }
 
 /* ---------- 小家伙的状态（先接状态机，动画以后再换） ---------- */
@@ -1127,14 +1131,19 @@ orb.addEventListener("pointerdown", e=>{
     const p = clamp(ev.clientX - ox, ev.clientY - oy, orb.offsetWidth, orb.offsetHeight);
     orb.style.left = p.x + "px"; orb.style.top = p.y + "px";
   };
-  const up = ()=>{
+  const cancel = ()=>{   // pointercancel：系统手势/Esc 打断拖拽时清理监听，避免卡在拖拽态
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", cancel);
+  };
+  const up = ()=>{
+    cancel();
     if(moved) saveBubblePos();
     else toggleBubble();      // 原地点击 = 展开
   };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", cancel);
 });
 
 /* ---------- 展开 / 收起 ---------- */
@@ -1190,7 +1199,9 @@ $("#refreshBtn").addEventListener("click", async ()=>{
         t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
       );
       m.appendChild(el("div", "b-time", timeStr()));
-      logExchange("assistant", { text: m.textContent.replace(/\d{2}:\d{2}$/, "").trim() });
+      const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
+      fullText.querySelectorAll(".b-time").forEach(t => t.remove());
+      logExchange("assistant", { text: fullText.textContent.trim() });
     }catch(err){
       removeMsgRow(m);
       addAIMsg({ body: "重新阅读失败了：" + err.message + "\n笔记内容没问题，重试一次或检查设置。" });
@@ -1376,6 +1387,7 @@ function removeMsgRow(m){
 function weaveIn(text, btn){
   // PM 事务：在光标块后插入段落，失败落在文档末尾
   const view = window.pmView;
+  if(!view){ showToast("编辑器还没就绪，稍等一下再试"); return; }
   let pos = view.state.doc.content.size;
   try {
     const info = window.__alongsidePM.currentPMBlock(view);
@@ -1582,6 +1594,8 @@ async function executeToolCall(tc){
       return { ok:true, tool:name, url:args.url, content:trimExtractedPage(data.raw) };
     }
     if(name === "update_memory"){
+      if(typeof args?.content !== "string")
+        return { ok:false, tool:name, error:"update_memory 需要 content 字符串参数：提交完整的记忆文件全文（在现有记忆基础上合并新内容）" };
       const res = await apiFetch("/api/memory", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({ content:args.content, expected_content:state.memory }),
@@ -1624,6 +1638,8 @@ async function executeToolCall(tc){
 async function handleToolCalls(toolCalls, depth = 0, context = null){
   const ctx = context || { session:state.session, turn_id:state.activeTurn, request_id:state.activeRequest };
   if(depth > 5){   // 多工具任务（如建笔记→写内容→回到原笔记→加链接）需要更多轮次
+    showToast("工具连续回合过多，先停在这里，你可以继续补充指令");
+    dlogErr("tools", "工具回合深度超过 5，停止继续执行");
     return;
   }
   const normalized = toolCalls.map(tc => ({
@@ -1715,7 +1731,7 @@ async function send(){
     q = window.__alongsidePM.pmSelectionText(window.pmView);
   }
   state.selection = null;
-  $("#bRef").classList.remove("show");
+  hideRef();   // 同步清引用条、复位 placeholder（此前只藏条不reset，placeholder 会残留「就着这句…」）
   state.activeTurn = newId("turn");
   state.activeRequest = newId("req");
   addUserMsg(text, q, true);
@@ -1828,6 +1844,7 @@ function maybeComment(){
 /* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
 let selRange = null;
 document.addEventListener("selectionchange", ()=>{
+  clearTimeout(document._selT);   // 防抖：拖选期间事件密集，先清旧定时器再排新的
   document._selT = setTimeout(()=>{
     const sel = getSelection();
     // PM 模式：选区来自 ProseMirror
@@ -1847,7 +1864,7 @@ document.addEventListener("selectionchange", ()=>{
       selRange = text;
       const coords = window.pmView.coordsAtPos(from);
       selBtn.style.display = "flex";
-      selBtn.style.left = Math.min(coords.left - 40, innerWidth - 130) + "px";
+      selBtn.style.left = Math.max(8, Math.min(coords.left - 40, innerWidth - 130)) + "px";
       selBtn.style.top = (coords.top - 42 < 8 ? coords.bottom + 10 : coords.top - 42) + "px";
       return;
     }
@@ -1877,7 +1894,7 @@ document.addEventListener("selectionchange", ()=>{
     selRange = text;
     const rect = range.getBoundingClientRect();
     selBtn.style.display = "flex";
-    selBtn.style.left = Math.min(rect.left + rect.width/2 - 52, innerWidth - 130) + "px";
+    selBtn.style.left = Math.max(8, Math.min(rect.left + rect.width/2 - 52, innerWidth - 130)) + "px";
     selBtn.style.top = (rect.top - 42 < 8 ? rect.bottom + 10 : rect.top - 42) + "px";
   }, 120);
 });
@@ -1931,7 +1948,7 @@ document.addEventListener("mouseup", ()=>{
     selRange = text;
     const rect = range.getBoundingClientRect();
     selBtn.style.display = "flex";
-    selBtn.style.left = Math.min(rect.left + rect.width/2 - 52, innerWidth - 130) + "px";
+    selBtn.style.left = Math.max(8, Math.min(rect.left + rect.width/2 - 52, innerWidth - 130)) + "px";
     selBtn.style.top = (rect.top - 42 < 8 ? rect.bottom + 10 : rect.top - 42) + "px";
   }, 60);
 });
@@ -2001,7 +2018,7 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000 
   const h = { ...headers };
   if(body !== undefined && !h["Content-Type"]) h["Content-Type"] = "application/json";
   const tok = bridgeToken();
-  if(tok) h["X-Alongside-Token"] = tok;
+  if(tok && path.startsWith("/")) h["X-Alongside-Token"] = tok;   // 仅桥接请求带令牌；外部模型 API 带自定义头会触发 CORS 预检被拒
   return fetch(url, { method, headers: h, body, signal: ctrl.signal })
     .then(res => {
       clearTimeout(timer);
@@ -2380,7 +2397,7 @@ function buildSystemPrompt(){
       if(node.attrs.kind === "tbl" && pl.html){
         const rows = [...new DOMParser().parseFromString(pl.html, "text/html").querySelectorAll("tr")];
         md = rows.map((r, ri) => {
-          const line = "| " + [...r.children].map(c => c.textContent.trim()).join(" | ") + " |";
+          const line = "| " + [...r.children].map(c => c.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " ")).join(" | ") + " |";
           return ri === 0 ? line + "\n|" + "| ---".repeat(r.children.length).slice(1) + "|" : line;
         }).join("\n");
       } else if(node.attrs.kind === "todo" && pl.text){
@@ -2428,22 +2445,32 @@ async function fetchHistory(turns = 8, session = state.session){
     if(!res.ok) return [];
     const data = await res.json();
     const out = [];
-    // 协议完整性：assistant(tool_calls) 与其 tool 消息之间不允许插入其他消息，
-    // 否则 OpenAI 兼容接口返回 400。历史里夹在中间的 assistant 文本（如失败提示）直接跳过。
-    let pendingToolCalls = false;
+    /* 协议完整性：assistant(tool_calls) 必须与其全部 tool 回复相邻成组，
+       否则 OpenAI 兼容接口 400。残缺的工具回合（如 tool 消息落库失败）整体丢弃，
+       保证拼出的序列永远合法（修复：此前 user 消息可插进工具回合中间）。
+       运行中的工具回合用 round 缓冲，收齐全部回复才入 out。 */
+    let round = null;   // { entries: [...], need: Set(tool_call_id) }
+    const flushRound = () => { if(round){ if(!round.need.size) out.push(...round.entries); round = null; } };   // 残缺回合（need 未清空）整体丢弃
     for(const m of (data.messages || [])){
       if(m.role === "assistant" && m.tool_calls_json){
-        try{ out.push({ role: "assistant", content: m.text || null, tool_calls: JSON.parse(m.tool_calls_json) }); pendingToolCalls = true; }catch(e){}
+        flushRound();
+        try{
+          const tcs = JSON.parse(m.tool_calls_json);
+          tcs.forEach((t, idx) => { if(!t.id) t.id = "synth-" + idx; });
+          round = { entries: [{ role: "assistant", content: m.text || null, tool_calls: tcs }], need: new Set(tcs.map(t => t.id)) };
+        }catch(e){}
         continue;
       }
-      if(m.role === "tool" && m.tool_call_id){
-        out.push({ role: "tool", tool_call_id: m.tool_call_id, content: m.text || "{}" });
-        pendingToolCalls = false;
+      if(m.role === "tool" && m.tool_call_id && round && round.need.has(m.tool_call_id)){
+        round.entries.push({ role: "tool", tool_call_id: m.tool_call_id, content: m.text || "{}" });
+        round.need.delete(m.tool_call_id);
+        if(!round.need.size) flushRound();
         continue;
       }
-      if(m.role === "user" && m.text){ out.push({ role: "user", content: m.text }); pendingToolCalls = false; continue; }
+      // 任何其它消息都终结未完成的工具回合（残缺组整体丢弃，不进模型历史）
+      flushRound();
+      if(m.role === "user" && m.text){ out.push({ role: "user", content: m.text }); continue; }
       if(m.role === "assistant" && m.text){
-        if(pendingToolCalls) continue;   // tool 回合尚未收完，跳过夹层文本
         let meta = null;
         try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
         // proactive_comment（停顿评论）是固定规则文案，用户没说过话时凭空出现，不进真模型历史
@@ -2451,6 +2478,7 @@ async function fetchHistory(turns = 8, session = state.session){
         out.push({ role: "assistant", content: m.text });
       }
     }
+    flushRound();
     return out;
   }catch(e){ return []; }
 }
@@ -2657,7 +2685,7 @@ function mdToNoteHTML(md){
       }
       if(tableLines.length >= 2){
         const rows = tableLines.filter(r => !/^\s*\|?[-\s|]+\|?\s*$/.test(r));
-        const tr = r => "<tr>" + r.split("|").filter((c,k,arr)=>k>0 && k<arr.length-1 || (k===0&&c.trim()) ).map(c=>"<td>"+escT(c.trim())+"</td>").join("") + "</tr>";
+        const tr = r => { const cells = r.trim().replace(/\\\|/g, "\u0000").replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.replace(/\u0000/g, "|").trim()); return "<tr>" + cells.map(c=>"<td>"+escT(c)+"</td>").join("") + "</tr>"; };
         out.push(artWrap("tbl", label, '<table contenteditable="true">' + rows.map(tr).join("") + "</table>"));
       } else if(body.some(b => /^\s*-\s/.test(b))){
         let html = "<ul>", depth = 0;
@@ -2683,7 +2711,11 @@ function mdToNoteHTML(md){
       while(i < lines.length && /^\s*\|/.test(lines[i])){ tblLines.push(lines[i]); i++; }
       if(tblLines.length >= 2){
         const rows = tblLines.filter(r => !/^\s*\|?[\s:|-]+\|?\s*$/.test(r));
-        const parseRow = r => r.split("|").filter((c,k,arr)=>k>0 && k<arr.length-1).map(c=>c.trim());
+        // 单元格转义还原：\| 是字面竖线；首尾定界竖线可省略（CommonMark 兼容）
+        const parseRow = r => r.trim()
+          .replace(/\\\|/g, "\u0000")
+          .replace(/^\|/, "").replace(/\|$/, "")
+          .split("|").map(c => c.replace(/\u0000/g, "|").trim());
         const heads = parseRow(rows[0]);
         let inner = "<tr><th>" + heads.map(escT).join("</th><th>") + "</th></tr>";
         rows.slice(1).forEach(r => {
@@ -2691,6 +2723,9 @@ function mdToNoteHTML(md){
           inner += "<tr><td>" + cells.map(c => inlineMD(c)).join("</td><td>") + "</td></tr>";
         });
         out.push(artWrap("tbl", "表格 · 并肩插入", '<table contenteditable="true">' + inner + "</table>"));
+      } else {
+        // 孤立的 | 行（凑不成表格）：保留为正文段落，不再静默丢弃
+        tblLines.forEach(l => out.push("<p>" + inlineMD(l) + "</p>"));
       }
       continue;
     }
@@ -2764,6 +2799,7 @@ function downloadMD(){
   showToast("已存为 .md 文件");
 }
 function loadMDFile(){
+  if(!confirm("导入 Markdown 会覆盖当前工作区内容（当前内容仍保留在数据库历史中），继续吗？")) return;
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = ".md,.markdown,.txt";
   inp.onchange = () => {
@@ -2775,6 +2811,7 @@ function loadMDFile(){
       saveAll(); updateWatch();
       showToast("已读入「" + f.name + "」");
     };
+    r.onerror = () => showToast("文件读取失败，请重试");
     r.readAsText(f);
   };
   inp.click();
@@ -2987,7 +3024,8 @@ async function toolSearchNotes(query){
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ q: query }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok) return "搜索失败：HTTP " + res.status + (data.error ? "（" + data.error + "）" : "");
     const parts = [];
     if(data.notes && data.notes.length){
       parts.push("找到 " + data.notes.length + " 篇相关笔记：");
@@ -3291,6 +3329,7 @@ restorePersistentSession().then(boot).catch(e => {
 /* 启动问候：就工作区的实际内容说话（真模型走 API，模拟引擎本地分析） */
 async function startupGreeting(){
   if(state.mode === "quiet") return;
+  if(state.generating) return;   // 用户首条消息已在处理时不再并发问候（避免两条流交叉写同一对话流）
   const note = noteToMarkdown();
   if(!noteParas().length) return;   // 空笔记不搭话
   state.generating = true;
@@ -3304,7 +3343,9 @@ async function startupGreeting(){
         t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
       );
       m.appendChild(el("div", "b-time", timeStr()));
-      logExchange("assistant", { text: m.textContent.replace(/\d{2}:\d{2}$/, "").trim() });
+      const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
+      fullText.querySelectorAll(".b-time").forEach(t => t.remove());
+      logExchange("assistant", { text: fullText.textContent.trim() });
     }catch(err){
       removeMsgRow(m);
       addAIMsg({ body: localRereadReply() });

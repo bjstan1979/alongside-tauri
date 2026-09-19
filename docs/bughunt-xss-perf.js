@@ -1,11 +1,13 @@
 /* bughunt 3: XSS 防御 + 特殊内容 + 长文档性能 + localStorage 配额 + 双开一致性 */
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const URL = "http://localhost:8787/alongside-notes.html";
 
 (async () => {
   const b = await firefox.launch({ headless: true });
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
+  await __tb(pg);   // 令牌注入
   pg.on("pageerror", e => console.log("PAGEERROR:", e.message));
   pg.on("dialog", async d => { console.log("!! DIALOG (XSS!):", d.message().slice(0, 80)); await d.dismiss(); });
   await pg.goto(URL);
@@ -108,6 +110,7 @@ const URL = "http://localhost:8787/alongside-notes.html";
 
   // ---- 5. 双开一致性 ----
   const pg2 = await ctx.newPage();
+  await __tb(pg2);   // 令牌注入
   await pg2.addInitScript(() => localStorage.getItem("alongside.session")); // 同 context 同 localStorage
   await pg2.goto(URL);
   await pg2.waitForFunction(() => !!(window.pmView && window.__alongsidePM), null, { timeout: 20000 });

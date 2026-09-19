@@ -1,11 +1,14 @@
 "use strict";
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const T = "双向链接目标" + Date.now();
 const S = "双向链接源" + Date.now();
 (async () => {
   const browser = await firefox.launch({ headless: true });
   const page = await browser.newPage();
+  await __tb(page);   // 令牌注入
   await page.goto("http://localhost:8787/alongside-notes.html", { waitUntil: "networkidle" });
+  await __tb.waitSettled(page);   // 等 boot 恢复流程结束，避免竞态
   await page.waitForTimeout(2500);
   // 建 T
   await page.evaluate((t) => { setEditorHTML('<p class="note-title">' + t + '</p><p>目标内容。</p>'); }, T);

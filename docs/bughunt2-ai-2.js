@@ -1,9 +1,11 @@
 // bughunt2-ai-2.js — T6 精测 + T2 insert_image 全链路 + T8b 409 回归，只读不改产品代码
 const { firefox } = require('playwright');
+const __tb = require("./_tb");
 const fs = require('fs');
 const { DatabaseSync } = (() => { try { return require('node:sqlite'); } catch (e) { return {}; } })();
 const PAGE = 'http://localhost:8787/alongside-notes.html';
-const KEY = process.env.DEEPSEEK_API_KEY;
+const CFG = __tb.modelCfg();
+if(!CFG){ console.error("未找到模型配置：见 docs/_tb.js 头注释（env 或 ~/.config/alongside/test.env）"); process.exit(1); }
 const OUT = [];
 function rec(tag, lines) { OUT.push({ tag, lines }); console.log('\n### ' + tag); lines.forEach(l => console.log('  ' + l)); }
 
@@ -11,12 +13,13 @@ function rec(tag, lines) { OUT.push({ tag, lines }); console.log('\n### ' + tag)
   const browser = await firefox.launch();
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  page.on('response', r => { if (r.url().includes('chat/completions')) console.log('[deepseek HTTP ' + r.status() + ']'); });
+  await __tb(page);   // 令牌注入
+  page.on('response', r => { if (r.url().includes('chat/completions')) console.log('[model HTTP ' + r.status() + ']'); });
   await page.goto(PAGE);
-  await page.evaluate(k => {
-    localStorage.setItem('alongside.cfg', JSON.stringify({ base: 'https://api.deepseek.com/v1', key: k, model: 'deepseek-chat' }));
+  await page.evaluate(c => {
+    localStorage.setItem('alongside.cfg', JSON.stringify(c));
     localStorage.removeItem('alongside.note');
-  }, KEY);
+  }, CFG);
   await page.reload();
   await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
 

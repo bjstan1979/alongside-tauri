@@ -1,5 +1,6 @@
 /* bughunt 2: title 边界（删空/Enter/多行粘贴）+ 极限删除块 + 合并进 title */
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const URL = "http://localhost:8787/alongside-notes.html";
 const SESS = "s-bughunt-title-" + Date.now();
 
@@ -7,6 +8,7 @@ const SESS = "s-bughunt-title-" + Date.now();
   const b = await firefox.launch({ headless: true });
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
+  await __tb(pg);   // 令牌注入
   pg.on("pageerror", e => console.log("PAGEERROR:", e.message));
   pg.on("console", m => { if (m.type() === "error") console.log("CONSOLE-ERR:", m.text().slice(0, 300)); });
   await pg.addInitScript(s => localStorage.setItem("alongside.session", s), SESS);

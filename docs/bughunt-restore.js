@@ -1,5 +1,6 @@
 /* bughunt 4: 数据库恢复路径 + remote-meta 撤销冲突 + 程序化写入打标 */
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const URL = "http://localhost:8787/alongside-notes.html";
 const SESS = "s-bughunt-restore-" + Date.now();
 
@@ -7,6 +8,7 @@ const SESS = "s-bughunt-restore-" + Date.now();
   const b = await firefox.launch({ headless: true });
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
+  await __tb(pg);   // 令牌注入
   pg.on("pageerror", e => console.log("PAGEERROR:", e.message));
   pg.on("console", m => { if (m.type() === "error") console.log("CONSOLE-ERR:", m.text().slice(0, 200)); });
   await pg.addInitScript(s => localStorage.setItem("alongside.session", s), SESS);

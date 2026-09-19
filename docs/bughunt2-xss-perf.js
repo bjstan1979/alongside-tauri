@@ -1,6 +1,7 @@
 /* bughunt2 #3/#4/#5: escapeHTML 引号审计 + docToHTML 属性逃逸 + 渲染层中性化 + 长文档性能(300段)
    用法: node docs/bughunt2-xss-perf.js */
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const URL = "http://localhost:8787/alongside-notes.html";
 const SESS = "s-bughunt2-xss-" + Date.now();
 
@@ -8,6 +9,7 @@ const SESS = "s-bughunt2-xss-" + Date.now();
   const b = await firefox.launch({ headless: true });
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
+  await __tb(pg);   // 令牌注入
   pg.on("pageerror", e => console.log("PAGEERROR:", e.message));
   pg.on("dialog", async d => { console.log("!! DIALOG(XSS执行!):", d.message().slice(0,80)); await d.dismiss(); });
   await pg.addInitScript(async s => {

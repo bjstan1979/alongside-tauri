@@ -1,15 +1,18 @@
 // bughunt-ai-7.js — T5 memory 409 恢复（修正等待）+ T7 set_title 数字参数（真实模型）
 const { chromium } = require('playwright');
-const KEY = process.env.DEEPSEEK_API_KEY;
+const __tb = require("./_tb");
+const CFG = __tb.modelCfg();
+if(!CFG){ console.error("未找到模型配置：见 docs/_tb.js 头注释（env 或 ~/.config/alongside/test.env）"); process.exit(1); }
 const EXE = '/home/stan/.agent-browser/browsers/chrome-153.0.8010.47/chrome';
 (async () => {
   const b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
   const p = await b.newPage();
+  await __tb(p);   // 令牌注入
   const errs = [];
   p.on('pageerror', e => errs.push(String(e).slice(0, 100)));
   await p.goto('http://localhost:8787/alongside-notes.html');
   await p.waitForTimeout(1200);
-  await p.evaluate(k => localStorage.setItem('alongside.cfg', JSON.stringify({ base: 'https://api.deepseek.com/v1', key: k, model: 'deepseek-chat' })), KEY);
+  await p.evaluate(c => localStorage.setItem('alongside.cfg', JSON.stringify(c)), CFG);
   await p.reload(); await p.waitForTimeout(1500);
 
   const converse = async (text, timeout = 150000) => {

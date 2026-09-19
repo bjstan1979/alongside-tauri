@@ -29,7 +29,7 @@
 图片生成、网络搜索、长期记忆、笔记持久化需要本地桥接：
 
 ```bash
-node alongside-bridge.js        # 默认端口 8787
+node alongside-bridge.js        # 默认端口 8787（需 Node ≥ 22.5，依赖内置 node:sqlite）
 ```
 
 首次启动会自动生成**访问令牌**（打印在终端，同时存入桥接目录的 `.alongside-token`，可用环境变量 `ALONGSIDE_TOKEN` 覆盖）。浏览器打开页面时粘贴一次即可，令牌保存在浏览器 localStorage，之后无需重复输入。所有 `/api/*` 接口均需令牌（计时安全比较），防止局域网内其它设备或你浏览器里的其它网页未授权读写笔记；页面/图片等静态资源不设防。
@@ -99,6 +99,18 @@ memory.md              跨会话长期记忆
 - `docs/pm-migration-plan.md` —— ProseMirror 迁移方案与收尾记录
 - `docs/workspace-edit-architecture.md` —— 编辑协议架构
 - `docs/context-integrity.md` —— 上下文完整性验证
-- `docs/audit-*.js`、`docs/bughunt*.js`、`docs/pm-ops-test.js`、`docs/fix-verify.js` —— 可重复运行的自动化审计与回归脚本（Playwright，自建会话自清理）
-- `docs/code-review-2026-09.md` —— 全面代码审核报告（bug/死代码/优化项清单）
+- `docs/code-review-2026-09.md` —— 全面代码审核报告（bug/死代码/优化项清单与修复记录）
+- `docs/regression-2026-09.js` —— 综合回归：完全隔离（自带临时桥接实例与临时库），覆盖 token 鉴权/转义/表格往返/协议重组/流式 think 剥离
+- `docs/_tb.js` —— 回归脚本公共底座：令牌注入、真实模型配置（读环境变量）、boot 等稳工具
+- `docs/audit-*.js`、`docs/bughunt*.js`、`docs/pm-ops-test.js`、`docs/fix-verify.js` —— 自动化审计与回归脚本（Playwright，已接入令牌注入；部分脚本需真实模型，读 `ALONGSIDE_API_*` 环境变量）
 - `docs/archive/` —— 历史一次性调试脚本存档（依赖已删除的旧 DOM/API，不可对当前代码运行）
+
+## 测试
+
+```bash
+node docs/regression-2026-09.js        # 综合回归（推荐，完全隔离）
+ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
+  node docs/bughunt-ai-5.js            # 需要真实模型的脚本（MiniMax/DeepSeek 等 OpenAI 兼容接口）
+```
+
+需要真实模型的脚本从环境变量读配置：`ALONGSIDE_TEST_MODEL`（JSON）或 `ALONGSIDE_API_BASE`/`ALONGSIDE_API_KEY`/`ALONGSIDE_MODEL`；可写入 `~/.config/alongside/test.env`（脚本自动加载，格式 `export ALONGSIDE_API_BASE=…` 三行）。

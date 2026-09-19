@@ -1,6 +1,7 @@
 /* bughunt2 补充：inlineToHTML 引号逃逸细节 + insert_image 无 mmx 时的报错路径
    用法: node docs/bughunt2-xss2.js */
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const URL = "http://localhost:8787/alongside-notes.html";
 const SESS = "s-bughunt2-xss2-" + Date.now();
 
@@ -8,6 +9,7 @@ const SESS = "s-bughunt2-xss2-" + Date.now();
   const b = await firefox.launch({ headless: true });
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
+  await __tb(pg);   // 令牌注入
   pg.on("pageerror", e => console.log("PAGEERROR:", e.message));
   pg.on("dialog", async d => { console.log("!! DIALOG(XSS!):", d.message().slice(0,80)); await d.dismiss(); });
   await pg.addInitScript(async s => {

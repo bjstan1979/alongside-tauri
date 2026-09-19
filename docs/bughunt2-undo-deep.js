@@ -1,6 +1,7 @@
 /* bughunt2 #1/#2/#7/#8: 撤销时间线 / setEditorHTML 与 PM history / seed+防抖一致性 / 空 markdown 容错
    用法: node docs/bughunt2-undo-deep.js */
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const URL = "http://localhost:8787/alongside-notes.html";
 const SESS = "s-bughunt2-undo-" + Date.now();
 
@@ -8,6 +9,7 @@ const SESS = "s-bughunt2-undo-" + Date.now();
   const b = await firefox.launch({ headless: true });
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
+  await __tb(pg);   // 令牌注入
   pg.on("pageerror", e => console.log("PAGEERROR:", e.message));
   pg.on("console", m => { if (m.type() === "error") console.log("CONSOLE-ERR:", m.text().slice(0,200)); });
   await pg.addInitScript(async s => {

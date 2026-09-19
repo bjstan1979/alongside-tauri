@@ -254,7 +254,9 @@ function domToNodeJSON(fragment) {
       nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" · ")[0],
         payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: child.querySelector("table")?.outerHTML || "", text: artBody } };
     } else if (child.tagName === "BLOCKQUOTE") {
-      nodeJSON.content = domToNodeJSON(child);
+      const q = domToNodeJSON(child);
+      // 空 blockquote（外部 HTML 可能产生）补一个空段落，否则 Node.fromJSON 因 content "block+" 校验失败
+      nodeJSON.content = q.length ? q : [{ type: "paragraph" }];
     } else {
       // 行内解析：保留 strong/em/u/highlight/code/a（旧实现 textContent 丢全部格式）
       const inline = domInlineToPM(child);
@@ -322,7 +324,10 @@ export function docToHTML(doc) {
     } else if (node.type.name === "art") {
       parts.push(artToHTML(node));
     } else if (node.type.name === "blockquote") {
-      parts.push(`<blockquote><p>${inlineToHTML(node)}</p></blockquote>`);
+      // 逐子块导出：多段落引用不再被压扁成单 <p>（往返保真）
+      const inner = [];
+      node.forEach(p => inner.push(`<p>${inlineToHTML(p)}</p>`));
+      parts.push(`<blockquote>${inner.join("")}</blockquote>`);
     } else {
       parts.push(`<p${bid}>${inlineToHTML(node)}</p>`);
     }
@@ -418,7 +423,8 @@ export function docToMarkdown(doc) {
       } else if (kind === "tbl" && payload.html) {
         const rows = [...new DOMParser().parseFromString(payload.html, "text/html").querySelectorAll("tr")];
         rows.forEach((tr, i) => {
-          const cells = [...tr.children].map(td => td.textContent.trim());
+          // \| 转义：单元格含竖线时保住列边界；换行压成空格保住行边界
+          const cells = [...tr.children].map(td => td.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " "));
           lines.push("| " + cells.join(" | ") + " |" + (i === 0 ? "\n|" + cells.map(() => " --- ").join("|") + "|" : ""));
         });
       } else if (kind === "mm" && payload.text) {

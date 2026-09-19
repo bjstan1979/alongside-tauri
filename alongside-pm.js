@@ -12965,7 +12965,8 @@
           payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : { html: child.querySelector("table")?.outerHTML || "", text: artBody }
         };
       } else if (child.tagName === "BLOCKQUOTE") {
-        nodeJSON.content = domToNodeJSON(child);
+        const q = domToNodeJSON(child);
+        nodeJSON.content = q.length ? q : [{ type: "paragraph" }];
       } else {
         const inline = domInlineToPM(child);
         nodeJSON.content = inline.length ? inline : void 0;
@@ -13025,7 +13026,9 @@
       } else if (node.type.name === "art") {
         parts.push(artToHTML(node));
       } else if (node.type.name === "blockquote") {
-        parts.push(`<blockquote><p>${inlineToHTML(node)}</p></blockquote>`);
+        const inner = [];
+        node.forEach((p) => inner.push(`<p>${inlineToHTML(p)}</p>`));
+        parts.push(`<blockquote>${inner.join("")}</blockquote>`);
       } else {
         parts.push(`<p${bid}>${inlineToHTML(node)}</p>`);
       }
@@ -13108,7 +13111,7 @@
         } else if (kind === "tbl" && payload.html) {
           const rows = [...new DOMParser().parseFromString(payload.html, "text/html").querySelectorAll("tr")];
           rows.forEach((tr, i2) => {
-            const cells = [...tr.children].map((td) => td.textContent.trim());
+            const cells = [...tr.children].map((td) => td.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " "));
             lines.push("| " + cells.join(" | ") + " |" + (i2 === 0 ? "\n|" + cells.map(() => " --- ").join("|") + "|" : ""));
           });
         } else if (kind === "mm" && payload.text) {

@@ -1,18 +1,20 @@
 // bughunt2-ai-3.js — T8b 409 回归干净复测 + 测试数据清理，只读不改产品代码
 const { firefox } = require('playwright');
+const __tb = require("./_tb");
 const fs = require('fs');
 const { DatabaseSync } = (() => { try { return require('node:sqlite'); } catch (e) { return {}; } })();
 const PAGE = 'http://localhost:8787/alongside-notes.html';
-const KEY = process.env.DEEPSEEK_API_KEY;
+const CFG = __tb.modelCfg();
+if(!CFG){ console.error("未找到模型配置：见 docs/_tb.js 头注释（env 或 ~/.config/alongside/test.env）"); process.exit(1); }
 const ORIG_MEM = fs.readFileSync('memory.md', 'utf8');
 
 (async () => {
   const browser = await firefox.launch();
   const page = await (await browser.newContext()).newPage();
   await page.goto(PAGE);
-  await page.evaluate(k => {
-    localStorage.setItem('alongside.cfg', JSON.stringify({ base: 'https://api.deepseek.com/v1', key: k, model: 'deepseek-chat' }));
-  }, KEY);
+  await page.evaluate(c => {
+    localStorage.setItem('alongside.cfg', JSON.stringify(c));
+  }, CFG);
   await page.reload();
   await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
 

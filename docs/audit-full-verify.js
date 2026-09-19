@@ -5,6 +5,7 @@
    输出：JSON 结果汇总 + bug 列表。 */
 "use strict";
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 
 const URL_ = "http://localhost:8787/alongside-notes.html";
 const results = [];   // { item, pass, detail }
@@ -20,6 +21,7 @@ function record(item, pass, detail, bug) {
 (async () => {
   const browser = await firefox.launch({ headless: true });
   const page = await browser.newPage();
+  await __tb(page);   // 令牌注入
   page.on("pageerror", e => errors.push(String(e.message || e)));
 
   // 清干净本地状态：模拟新用户首次打开（种子笔记）

@@ -2,9 +2,11 @@
 /* PM 编辑器 edit_workspace 11 op 事务映射回归（真实 Firefox） */
 "use strict";
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 (async () => {
   const browser = await firefox.launch({ headless: true });
   const page = await browser.newPage();
+  await __tb(page);   // 令牌注入
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto("http://localhost:8787/alongside-notes.html?pm=1", { waitUntil: "networkidle" });

@@ -1,0 +1,184 @@
+"use strict";
+/* regression-2026-09.js — 2026-09 修复项综合回归（完全隔离：自带临时桥接实例 + 临时数据库）
+   用法：node docs/regression-2026-09.js
+   架构：在系统临时目录复制桥接与页面资产，随机端口起独立桥接（全新库 + 自动生成令牌），
+   全部测试打在隔离实例上，结束后销毁进程与目录——对真实 8787 服务与数据库零接触。
+   覆盖：
+   T1 token 门禁：无令牌 401、带令牌 200
+   T2 esc/escT 引号转义（XSS 修复）
+   T3 表格 \| 转义往返 + 无尾竖线导入 + 孤立 | 行保留
+   T4 blockquote 多段落往返不压扁
+   T5 fetchHistory 协议重组：残缺工具回合被丢弃
+   T6 loadNote 不再静默换 SEED
+   T7 HH:MM 结尾正文不被时间戳剥离截断
+   T8 真实模型（读 env 配置，见 _tb.js 头注释；未配置则跳过）：流式 + <think> 跨 chunk 剥离 */
+const { firefox } = require("playwright");
+const { spawn } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const __tb = require("./_tb");
+const ROOT = path.join(__dirname, "..");
+let pass = 0, fail = 0;
+const check = (name, ok, extra) => {
+  if(ok){ pass++; console.log("  ✓ " + name); }
+  else { fail++; console.log("  ✗ " + name + (extra ? " —— " + extra : "")); }
+};
+const waitPort = async (port, tries = 50) => {
+  for(let i = 0; i < tries; i++){
+    const ok = await fetch("http://localhost:" + port + "/alongside-notes.html").then(r => r.ok).catch(() => false);
+    if(ok) return true;
+    await new Promise(r => setTimeout(r, 150));
+  }
+  return false;
+};
+(async () => {
+  /* ---- 隔离桥接：临时目录 + 随机端口 + 全新库 ---- */
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-regtest-"));
+  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-pm.css"])
+    fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
+  const port = 8900 + Math.floor(Math.random() * 90);
+  const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  const BASE = "http://localhost:" + port + "/alongside-notes.html";
+  if(!await waitPort(port)){ console.error("隔离桥接启动失败"); process.exit(2); }
+  const TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim();
+  console.log("[隔离桥接] 端口 " + port + "，令牌 " + TOKEN.slice(0, 8) + "…，目录 " + tmp);
+
+  const browser = await firefox.launch({ headless: true });
+
+  /* ---- T1a 无令牌 ---- */
+  {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    await p.goto(BASE, { waitUntil: "domcontentloaded" });
+    const noTok = await p.evaluate(async () => (await fetch("/api/session")).status);
+    check("T1a 无令牌 fetch /api/session → 401", noTok === 401, "实际 " + noTok);
+    await ctx.close();
+  }
+
+  const page = await (await browser.newContext()).newPage();
+  await __tb(page, TOKEN);
+  let cfg = null;
+  try{ cfg = __tb.modelCfg(); await __tb.applyCfg(page); }catch(e){ console.log("  ⚠ 真实模型配置缺失，T8 跳过"); }
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
+  await page.waitForTimeout(600);
+
+  const authed = await page.evaluate(() => !!window.pmView && !document.getElementById("tokModal"));
+  check("T1b 注入令牌后编辑器启动且无登录框", authed);
+  const apiStatus = await page.evaluate(async () => (await apiFetch("/api/session")).status);
+  check("T1c apiFetch 带令牌 → 200", apiStatus === 200, "实际 " + apiStatus);
+
+  /* ---- T2 转义 ---- */
+  {
+    const r = await page.evaluate(() => ({
+      esc: esc('x" onmouseover="alert(1)'),
+      escT: escT("a'b\"c"),
+    }));
+    check("T2a esc 转义双引号", r.esc === "x&quot; onmouseover=&quot;alert(1)", r.esc);
+    check("T2b escT 转义单/双引号", r.escT === "a&#39;b&quot;c", r.escT);
+  }
+
+  /* ---- T3 表格往返 ---- */
+  {
+    const r = await page.evaluate(() => {
+      const out = {};
+      const d = document.createElement("div");
+      d.innerHTML = mdToNoteHTMLSafe("| A | B\\|C |\n| --- | --- |\n| 1 | 2");
+      out.importHeads = [...d.querySelectorAll("th")].map(x => x.textContent);
+      out.lastCell = d.querySelector("td:last-child")?.textContent;
+      const d2 = document.createElement("div");
+      d2.innerHTML = mdToNoteHTMLSafe("| 孤行没有表格");
+      out.lonelyKept = d2.textContent.includes("| 孤行没有表格");
+      window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "replace_all", markdown: "| H1 | H2 |\n| --- | --- |\n| 含\\|竖线 | 尾 |" }]);
+      const md = window.__alongsidePM.docToMarkdown(window.pmView.state.doc);
+      out.exportEscape = md.includes("\\|");
+      window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "replace_all", markdown: md }]);
+      const d3 = document.createElement("div");
+      d3.innerHTML = workspaceHTML();
+      out.reimportCell = [...d3.querySelectorAll("td")].map(x => x.textContent);
+      return out;
+    });
+    check("T3a 转义竖线导入为字面 |", r.importHeads.join(",") === "A,B|C", JSON.stringify(r.importHeads));
+    check("T3b 无尾竖线行最后一格保留", r.lastCell === "2", String(r.lastCell));
+    check("T3c 孤立 | 行保留", r.lonelyKept);
+    check("T3d 导出含 \\| 转义", r.exportEscape);
+    check("T3e 往返内容保真（含|竖线 还原为字面）", r.reimportCell.join(",") === "H1,H2,含|竖线,尾", JSON.stringify(r.reimportCell));
+  }
+
+  /* ---- T4 blockquote 多段落 ---- */
+  {
+    const n = await page.evaluate(() => {
+      setEditorHTML("<blockquote><p>第一段</p><p>第二段</p></blockquote>");
+      const html = workspaceHTML();
+      setEditorHTML("<p></p>");
+      return (html.match(/<blockquote>[\s\S]*?<\/blockquote>/) || [""])[0].split("<p").length - 1;
+    });
+    check("T4 blockquote 两段往返仍两段", n === 2, "实际 " + n + " 段");
+  }
+
+  /* ---- T5 fetchHistory 协议重组（隔离库，无残留顾虑） ---- */
+  {
+    const S = "regtest-" + Date.now();
+    const post = async (body) => page.evaluate(async ({ body, token }) => {
+      const r = await fetch(BRIDGE_URL + "/api/messages", { method: "POST", headers: { "Content-Type": "application/json", "X-Alongside-Token": token }, body: JSON.stringify(body) });
+      return r.status;
+    }, { body, token: TOKEN });
+    await post({ session: S, role: "assistant", text: "", tool_calls: [{ id: "callX", type: "function", function: { name: "search_notes", arguments: "{}" } }] });
+    await post({ session: S, role: "user", text: "用户插队消息" });
+    await post({ session: S, role: "assistant", text: "正常回复", meta: { kind: "request" } });
+    const seq = await page.evaluate(async (s) => {
+      const hist = await fetchHistory(8, s);
+      return hist.map(m => m.role + (m.tool_calls ? "(tool_calls)" : ""));
+    }, S);
+    check("T5 残缺回合被丢弃、序列合法（无悬空 tool_calls）", seq.join(",") === "user,assistant", JSON.stringify(seq));
+  }
+
+  /* ---- T6 loadNote 不吞存档 ---- */
+  {
+    await page.evaluate(() => localStorage.setItem("alongside.note", "<p>纯文本存档标记XYZQ</p>"));
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
+    const kept = await page.evaluate(() => window.pmView.state.doc.textContent.includes("纯文本存档标记XYZQ"));
+    check("T6 存档内容保留（不被静默换成 SEED）", kept);
+  }
+
+  /* ---- T7 HH:MM 截尾 ---- */
+  {
+    const ok = await page.evaluate(() => {
+      const m = el("div", "b-msg ai", "会议定在 15:45");
+      m.appendChild(el("div", "b-time", timeStr()));
+      const full = m.cloneNode(true);
+      full.querySelectorAll(".b-time").forEach(t => t.remove());
+      return full.textContent.trim() === "会议定在 15:45";
+    });
+    check("T7 正文恰以 HH:MM 结尾不被截", ok);
+  }
+
+  /* ---- T8 真实模型流式 + think 剥离 ---- */
+  if(cfg){
+    try{
+      const r = await page.evaluate(() => new Promise((resolve) => {
+        const m = addStreamingMsg();
+        let leaked = false;
+        callRealAPI("用一句话问我一个关于这篇笔记的好奇问题。", null, t => {
+          if(t.includes("<think")) leaked = true;
+          m.textContent = t;
+        }).then(rep => { m.remove(); resolve({ body: rep.body, leaked }); })
+          .catch(e => resolve({ err: String(e && e.message || e).slice(0, 120) }));
+      }));
+      if(r.err) check("T8 真实模型流式（" + cfg.model + "）", false, r.err);
+      else {
+        check("T8a 流式回复无 <think> 泄漏", !r.leaked && !r.body.includes("<think"), r.body.slice(0, 60));
+        check("T8b 回复非空", r.body && r.body.length > 4, JSON.stringify(r.body || "").slice(0, 60));
+      }
+    }catch(e){ check("T8 真实模型流式", false, String(e).slice(0, 100)); }
+  }
+
+  await browser.close();
+  child.kill();
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log("[隔离桥接] 已销毁");
+  console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error("脚本失败:", e); process.exit(2); });

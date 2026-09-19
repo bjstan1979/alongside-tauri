@@ -99,12 +99,35 @@ for(const [name, type] of [
 db.exec(`
   CREATE INDEX IF NOT EXISTS idx_messages_turn ON messages(session, turn_id, id);
 `);
+/* notes(session,title) 唯一约束：先尝试建索引；老库存在重复行时先去重（保留最新一篇）再建。
+   此前的 SELECT-then-INSERT upsert 在并发保存时可产生重复笔记。 */
+try{
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_session_title ON notes(session, title)`);
+}catch(e){
+  if(/UNIQUE constraint failed/i.test(e.message)){
+    db.exec(`DELETE FROM notes WHERE id NOT IN (
+      SELECT id FROM notes n WHERE NOT EXISTS (
+        SELECT 1 FROM notes m WHERE m.session = n.session AND m.title = n.title
+          AND (m.updated_at > n.updated_at OR (m.updated_at = n.updated_at AND m.id > n.id))
+      )
+    )`);
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_session_title ON notes(session, title)`);
+    log("notes 表历史重复行已去重，唯一索引建立完成");
+  } else { throw e; }
+}
+db.exec(`DROP INDEX IF EXISTS idx_events_id;`);   // 冗余：rowid 主键已覆盖同一查询路径
 log("数据库就绪:", DB_PATH);
 
 function readBody(req, limit = 8 * 1024 * 1024){
   return new Promise((resolve, reject) => {
     let body = "";
-    req.on("data", c => { body += c; if(body.length > limit) req.destroy(); });
+    req.on("data", c => {
+      body += c;
+      if(body.length > limit){
+        req.destroy();
+        reject(new Error("请求体超过 " + Math.round(limit/1024/1024) + "MB 上限"));   // 立即 settle，避免请求悬挂
+      }
+    });
     req.on("end", () => resolve(body));
     req.on("error", reject);
   });
@@ -287,10 +310,19 @@ const server = http.createServer(async (req, res) => {
           .run(String(b.content_md), b.content_html ? String(b.content_html) : null, words, existing.id);
         return json(res, 200, { ok: true, id: existing.id, updated: true });
       }
-      const r = db.prepare("INSERT INTO notes (session, title, content_md, content_html, words) VALUES (?, ?, ?, ?, ?)")
-        .run(String(b.session||"default"), String(b.title), String(b.content_md), b.content_html ? String(b.content_html) : null, words);
-      log("笔记保存:", String(b.title).slice(0, 30), words + "字");
-      return json(res, 200, { ok: true, id: r.lastInsertRowid });
+      try{
+        const r = db.prepare("INSERT INTO notes (session, title, content_md, content_html, words) VALUES (?, ?, ?, ?, ?)")
+          .run(String(b.session||"default"), String(b.title), String(b.content_md), b.content_html ? String(b.content_html) : null, words);
+        log("笔记保存:", String(b.title).slice(0, 30), words + "字");
+        return json(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
+      }catch(e){
+        // 唯一索引冲突 = 极端并发下 SELECT-then-INSERT 竞态：改为更新已有行
+        if(!/UNIQUE constraint failed/i.test(e.message)) throw e;
+        const ex = db.prepare("SELECT id FROM notes WHERE session=? AND title=?").get(String(b.session||"default"), String(b.title));
+        db.prepare("UPDATE notes SET content_md=?, content_html=?, words=?, updated_at=datetime('now','localtime') WHERE id=?")
+          .run(String(b.content_md), b.content_html ? String(b.content_html) : null, words, ex.id);
+        return json(res, 200, { ok: true, id: ex.id, updated: true });
+      }
     }
     if(u.pathname === "/api/notes" && req.method === "GET"){
       // 列表（供 AI 查询"我有哪些笔记"）与搜索
@@ -323,6 +355,14 @@ const server = http.createServer(async (req, res) => {
       if(!id) return json(res, 400, { error: "id required" });
       db.prepare("DELETE FROM notes WHERE id=?").run(Number(id));
       log("笔记删除 id=" + id);
+      return json(res, 200, { ok: true });
+    }
+    // 兼容路由：历史测试脚本用 POST /api/notes/delete（DELETE 方法在 sendBeacon 等场景不便）；等价转发
+    if(u.pathname === "/api/notes/delete" && req.method === "POST"){
+      const { id } = JSON.parse(await readBody(req) || "{}");
+      if(!id) return json(res, 400, { error: "id required" });
+      db.prepare("DELETE FROM notes WHERE id=?").run(Number(id));
+      log("笔记删除(兼容路由) id=" + id);
       return json(res, 200, { ok: true });
     }
     if(u.pathname === "/api/notes/search" && req.method === "POST"){

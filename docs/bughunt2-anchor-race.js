@@ -1,6 +1,7 @@
 /* bughunt2 #6+#7b: 锚点 vs AI 删除竞争 + 锚点越界容错 + toolNewNote 后 editorSeed/NOTE_NAME 一致性
    用法: node docs/bughunt2-anchor-race.js */
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const URL = "http://localhost:8787/alongside-notes.html";
 const SESS = "s-bughunt2-anc-" + Date.now();
 
@@ -8,6 +9,7 @@ const SESS = "s-bughunt2-anc-" + Date.now();
   const b = await firefox.launch({ headless: true });
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
+  await __tb(pg);   // 令牌注入
   pg.on("pageerror", e => console.log("PAGEERROR:", e.message));
   pg.on("console", m => { if (m.type() === "error") console.log("CONSOLE-ERR:", m.text().slice(0,160)); });
   await pg.addInitScript(async s => {

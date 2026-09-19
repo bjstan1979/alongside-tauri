@@ -1,0 +1,72 @@
+"use strict";
+/* 回归脚本公共底座：token 鉴权时代的桥接令牌注入。
+   用法：const __tb = require("./_tb"); 在 newPage() 之后、goto 之前 await __tb(page);
+   令牌来源：环境变量 ALONGSIDE_TOKEN > 仓库根目录 .alongside-token（alongside-bridge.js 首启自动生成）。
+   注入两件事：
+   1. localStorage 预置令牌 → 页面内 apiFetch 自动携带（登录框不会弹出）
+   2. 补丁 window.fetch：所有页内直接 fetch 桥接的调用（脚本清理逻辑等）自动带 X-Alongside-Token 头 */
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+function readToken(){
+  if(process.env.ALONGSIDE_TOKEN) return process.env.ALONGSIDE_TOKEN;
+  try{ return fs.readFileSync(path.join(__dirname, "..", ".alongside-token"), "utf8").trim(); }catch(e){ return ""; }
+}
+module.exports = async function __tb(page, token){
+  if(!token) token = readToken();
+  if(!token) throw new Error("未找到桥接令牌：先启动 alongside-bridge.js（自动生成 .alongside-token），或设置 ALONGSIDE_TOKEN 环境变量，或传入 token 参数");
+  await page.addInitScript((t) => {
+    try{ localStorage.setItem("alongside_bridge_token", t); }catch(e){}
+    const orig = window.fetch;
+    window.fetch = (u, o) => {
+      o = o || {};
+      // 仅同源（桥接）请求补令牌头；外部模型 API 带自定义头会触发 CORS 预检被拒
+      const sameOrigin = typeof u === "string" ? (u.startsWith("/") || u.startsWith(location.origin)) : true;
+      if(sameOrigin) o.headers = Object.assign({}, o.headers, { "X-Alongside-Token": t });
+      return orig(u, o);
+    };
+  }, token);
+};
+/* 真实模型配置（需要模型的测试用）：只读环境变量，不依赖任何临时文件。
+   - ALONGSIDE_TEST_MODEL：JSON 字符串 {"base":"…","key":"…","model":"…"}（优先）
+   - 或分变量：ALONGSIDE_API_BASE / ALONGSIDE_API_KEY / ALONGSIDE_MODEL
+   持久化：~/.config/alongside/test.env（0600，本文件若存在且环境变量未设时自动加载）。
+   格式：export ALONGSIDE_API_BASE=… / export ALONGSIDE_API_KEY=… / export ALONGSIDE_MODEL=… */
+function loadEnvFile(){
+  try{
+    const p = path.join(os.homedir(), ".config", "alongside", "test.env");
+    for(const line of fs.readFileSync(p, "utf8").split(/\r?\n/)){
+      const m = /^\s*export\s+([A-Z_]+)\s*=\s*(.*)\s*$/.exec(line);
+      if(m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, "");
+    }
+  }catch(e){}
+}
+function modelCfg(){
+  loadEnvFile();
+  if(process.env.ALONGSIDE_TEST_MODEL){
+    try{ return JSON.parse(process.env.ALONGSIDE_TEST_MODEL); }catch(e){}
+  }
+  const { ALONGSIDE_API_BASE: base, ALONGSIDE_API_KEY: key, ALONGSIDE_MODEL: model } = process.env;
+  return (base && key && model) ? { base, key, model } : null;
+}
+/* 页面预置真实模型配置（alongside.cfg），使 useRealAPI() 生效 */
+module.exports.applyCfg = async function(page){
+  const cfg = modelCfg();
+  if(!cfg) throw new Error("未找到模型配置：设置 ALONGSIDE_TEST_MODEL（JSON）或 ALONGSIDE_API_BASE/ALONGSIDE_API_KEY/ALONGSIDE_MODEL，\n  或写 ~/.config/alongside/test.env（export ALONGSIDE_API_BASE=… 等三行）");
+  await page.addInitScript((c) => { localStorage.setItem("alongside.cfg", JSON.stringify(c)); }, cfg);
+  return cfg;
+};
+/* 等 boot 恢复流程结束：pmView 就绪 + 无登录框 + workspaceHTML 连续 3 次采样不变。
+   历史 test 脚本在 goto 后直接操作，会与 restoreHistory/conflict 流程竞态。 */
+module.exports.waitSettled = async function(page){
+  await page.waitForFunction(() => window.pmView && !document.getElementById("tokModal"), null, { timeout: 20000 });
+  let last = null;
+  for(let i = 0; i < 30; i++){
+    const cur = await page.evaluate(() => workspaceHTML());
+    if(cur === last && i > 2) return true;
+    last = cur;
+    await page.waitForTimeout(300);
+  }
+  return true;
+};
+module.exports.modelCfg = modelCfg;

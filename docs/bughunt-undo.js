@@ -1,5 +1,6 @@
 /* bughunt 1: 撤销/重做 + AI写入竞争 + lastSnapshot 死按钮 */
 const { firefox } = require("playwright");
+const __tb = require("./_tb");
 const URL = "http://localhost:8787/alongside-notes.html";
 const SESS = "s-bughunt-undo-" + Date.now();
 const SEEDHTML = '<p class="note-title">撤销测试</p><p id-a>第一段AAA</p><p>第二段BBB</p>';
@@ -8,6 +9,7 @@ const SEEDHTML = '<p class="note-title">撤销测试</p><p id-a>第一段AAA</p>
   const b = await firefox.launch({ headless: true });
   const ctx = await b.newContext();
   const pg = await ctx.newPage();
+  await __tb(pg);   // 令牌注入
   pg.on("pageerror", e => console.log("PAGEERROR:", e.message));
   pg.on("console", m => { if (m.type() === "error") console.log("CONSOLE-ERR:", m.text()); });
   await pg.addInitScript(s => localStorage.setItem("alongside.session", s), SESS);
