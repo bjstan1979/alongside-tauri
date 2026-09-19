@@ -14,6 +14,75 @@ import prosemirrorViewStyle from "prosemirror-view/style/prosemirror.css";
 /* blockId：稳定块 ID（edit_workspace 定位用）；art：AI 生成块（tbl/mm/story/todo/img） */
 const artNode = (name, spec) => ({ ...spec, name });
 
+function tableRowsFromElement(table) {
+  if (!table) return [];
+  return [...table.querySelectorAll("tr")].map(tr =>
+    [...tr.querySelectorAll(":scope > th, :scope > td")].map(cell => cell.textContent || "")
+  ).filter(row => row.length);
+}
+function tableRowsFromPayload(payload) {
+  if (Array.isArray(payload?.rows)) return payload.rows.map(row => Array.isArray(row) ? row.map(String) : []);
+  if (payload?.html) {
+    const doc = new DOMParser().parseFromString(String(payload.html), "text/html");
+    return tableRowsFromElement(doc.querySelector("table"));
+  }
+  return [];
+}
+function tableHasHeader(payload) {
+  if(typeof payload?.header === "boolean") return payload.header;
+  if(payload?.html) return !!new DOMParser().parseFromString(String(payload.html), "text/html").querySelector("tr:first-child th");
+  return false;
+}
+function tablePayloadFromElement(table) {
+  return { rows: tableRowsFromElement(table), header: !!table?.querySelector("tr:first-child th") };
+}
+function todoTextFromElement(dom) {
+  return [...dom.querySelectorAll(".todo-row")].map(row =>
+    (row.classList.contains("done") ? "☑ " : "☐ ") + (row.querySelector(".todo-txt")?.textContent || "")
+  ).join("\n");
+}
+function mindmapTextFromElement(dom) {
+  const lines = [];
+  const walk = (list, depth) => {
+    [...(list?.children || [])].forEach(el => {
+      if(["UL","OL"].includes(el.tagName)){ walk(el, depth + 1); return; }
+      if(el.tagName !== "LI") return;
+      const own = [...el.childNodes].filter(n => !(n.nodeType === 1 && ["UL","OL"].includes(n.tagName)))
+        .map(n => n.textContent).join("").trim();
+      if(own) lines.push("  ".repeat(depth) + own);
+      [...el.children].filter(child => ["UL","OL"].includes(child.tagName)).forEach(child => walk(child, depth + 1));
+    });
+  };
+  const root = dom.querySelector("ul,ol");
+  if(root) walk(root, 0);
+  return lines.length ? lines.join("\n") : [...dom.childNodes]
+    .filter(n => !(n.nodeType === 1 && n.classList.contains("art-tag")))
+    .map(n => n.textContent).join("\n").trim();
+}
+function storyTextFromElement(dom) {
+  const paras = [...dom.querySelectorAll("p")].map(n => n.textContent).filter(Boolean);
+  if(paras.length) return paras.join("\n");
+  return [...dom.childNodes].filter(n => !(n.nodeType === 1 && n.classList.contains("art-tag")))
+    .map(n => n.textContent).filter(Boolean).join("\n").trim();
+}
+function safeLinkHref(value) {
+  const href = String(value || "").trim();
+  return /^(https?:\/\/|mailto:|\/|\.\/|\.\.\/|#)/i.test(href) ? href : "";
+}
+function appendSafeTable(parent, rows, hasHeader = false) {
+  const table = document.createElement("table");
+  rows.forEach((cells, rowIndex) => {
+    const tr = document.createElement("tr");
+    cells.forEach(value => {
+      const cell = document.createElement(hasHeader && rowIndex === 0 ? "th" : "td");
+      cell.textContent = String(value);
+      tr.appendChild(cell);
+    });
+    table.appendChild(tr);
+  });
+  parent.appendChild(table);
+}
+
 export const schema = new Schema({
   nodes: {
     doc: { content: "title block+" },
@@ -89,13 +158,17 @@ export const schema = new Schema({
         getAttrs: dom => {
           const kind = [...dom.classList].find(c => ["tbl","mm","story","todo","img","callout"].includes(c)) || "story";
           const img = dom.querySelector("img");
+          const table = dom.querySelector("table");
           const tone = ([...dom.classList].find(c => ["tip","warn","note"].includes(c))) || "tip";
           return {
             kind,
             label: (dom.querySelector(".art-tag")?.textContent || "").split(" · ")[0],
             payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" }
               : kind === "callout" ? { tone, text: [...dom.querySelectorAll(".callout-line")].map(n => n.textContent).join("\n").slice(0, 2000) }
-              : { html: dom.querySelector("table")?.outerHTML || "", text: [...dom.childNodes].filter(n => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map(n => n.textContent).join("").slice(0, 2000) },
+              : table ? tablePayloadFromElement(table)
+              : kind === "todo" ? { text: todoTextFromElement(dom).slice(0, 2000) }
+              : kind === "mm" ? { text: mindmapTextFromElement(dom).slice(0, 2000) }
+              : { text: storyTextFromElement(dom).slice(0, 2000) },
           };
         },
       }],
@@ -120,6 +193,12 @@ export const schema = new Schema({
         copy.setAttribute("contenteditable", "false");
         copy.innerHTML = '<i class="ph ph-copy"></i>';
         tag.appendChild(copy);
+        const del = document.createElement("button");
+        del.className = "art-del";
+        del.title = "删除这个块";
+        del.setAttribute("contenteditable", "false");
+        del.innerHTML = '<i class="ph ph-x"></i>';
+        tag.appendChild(del);
         wrap.appendChild(tag);
         if (kind === "img" && payload.src) {
           const img = document.createElement("img");
@@ -148,10 +227,8 @@ export const schema = new Schema({
             ln.textContent = line;
             wrap.appendChild(ln);
           });
-        } else if (kind === "tbl" && payload.html) {
-          innerBox = document.createElement("div");
-          innerBox.innerHTML = payload.html;   // 已由 artToHTML 白名单输出，无脚本风险
-          while (innerBox.firstChild) wrap.appendChild(innerBox.firstChild);
+        } else if (kind === "tbl") {
+          appendSafeTable(wrap, tableRowsFromPayload(payload), tableHasHeader(payload));
         } else if (payload.text) {
           const pre = document.createElement("div");
           pre.style.whiteSpace = "pre-wrap";
@@ -181,8 +258,11 @@ export const schema = new Schema({
     link: {
       attrs: { href: { default: "" } },
       inclusive: false,
-      parseDOM: [{ tag: "a[href]", getAttrs: dom => ({ href: dom.getAttribute("href") }) }],
-      toDOM: node => ["a", { href: node.attrs.href, target: "_blank", rel: "noopener" }, 0],
+      parseDOM: [{ tag: "a[href]", getAttrs: dom => {
+        const href = safeLinkHref(dom.getAttribute("href"));
+        return href ? { href } : false;
+      } }],
+      toDOM: node => ["a", { href: safeLinkHref(node.attrs.href) || "#", target: "_blank", rel: "noopener" }, 0],
     },
   },
 });
@@ -213,6 +293,15 @@ export function htmlToDoc(html) {
   return schema.node("doc", null, json.map(j => Node.fromJSON(schema, j)));
 }
 
+/* Markdown 编辑操作处理的是正文片段，不能复用会自动提升/补齐 title 的完整文档转换。 */
+export function htmlToFragment(html) {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  let json = domToNodeJSON(tpl.content).map(j => j.type === "title" ? { ...j, type:"heading", attrs:{ ...(j.attrs || {}), level:1 } } : j);
+  if(!json.length) json = [{ type:"paragraph" }];
+  return json.map(j => Node.fromJSON(schema, j));
+}
+
 /* DOM 行内节点 → PM inline JSON（保留 strong/em/u/highlight/code/a，hard_break）。
    blockquote 等块级误入时降级取其文本。 */
 function domInlineToPM(el) {
@@ -239,7 +328,10 @@ function domInlineToPM(el) {
     else if (tag === "U") wrapMark("u");
     else if (tag === "MARK") wrapMark("highlight", { color: /hl-(\w+)/.exec(child.className || "")?.[1] || "yellow" });
     else if (tag === "CODE") wrapMark("code");
-    else if (tag === "A") wrapMark("link", { href: child.getAttribute("href") || "" });
+    else if (tag === "A") {
+      const href = safeLinkHref(child.getAttribute("href"));
+      if (href) wrapMark("link", { href }); else out.push(...inner);
+    }
     else out.push(...inner);   // span 等透传
   });
   return out;
@@ -298,10 +390,13 @@ function domToNodeJSON(fragment) {
       if (img) payload = { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" };
       else if (kind === "todo" && child.querySelector(".todo-row"))
         // 待办交互行：从 DOM 结构重建 ☐/☑ 文本（样式化圆圈不携带符号，避免污染 textContent）
-        payload = { html: "", text: [...child.querySelectorAll(".todo-row")].map(r => (r.classList.contains("done") ? "☑ " : "☐ ") + (r.querySelector(".todo-txt")?.textContent || "")).join("\n") };
+        payload = { text: todoTextFromElement(child) };
       else if (kind === "callout")
         payload = { tone, text: [...child.querySelectorAll(".callout-line")].map(n => n.textContent).join("\n") };
-      else payload = { html: child.querySelector("table")?.outerHTML || "", text: artBody };
+      else if (kind === "tbl") payload = tablePayloadFromElement(child.querySelector("table"));
+      else if (kind === "mm") payload = { text: mindmapTextFromElement(child) };
+      else if (kind === "story") payload = { text: storyTextFromElement(child) };
+      else payload = { text: artBody };
       nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" · ")[0], payload };
     } else if (child.tagName === "BLOCKQUOTE") {
       const q = domToNodeJSON(child);
@@ -346,7 +441,6 @@ function inlineToHTML(node) {
         if (m.some(x => x.type.name === "strong")) t = "<strong>" + t + "</strong>";
         if (m.some(x => x.type.name === "em")) t = "<em>" + t + "</em>";
         if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
-        if (m.some(x => x.type.name === "u")) t = "<u>" + t + "</u>";
         if (m.some(x => x.type.name === "highlight")) t = '<mark class="hl-' + (m.find(x => x.type.name === "highlight").attrs.color || "yellow") + '">' + t + "</mark>";
       }
       const link = m.find(x => x.type.name === "link");
@@ -364,7 +458,7 @@ function inlineToHTML(node) {
 export function docToHTML(doc) {
   const parts = [];
   doc.forEach(node => {
-    const bid = node.attrs?.blockId ? ` data-block-id="${node.attrs.blockId}"` : "";
+    const bid = node.attrs?.blockId ? ` data-block-id="${escapeHTML(node.attrs.blockId)}"` : "";
     if (node.type.name === "title") {
       // 标题导出为 p.note-title（htmlToDoc 精确解析回 title，不会与正文 .h 混淆）；空标题跳过
       const t = node.textContent.trim();
@@ -402,12 +496,18 @@ function artToHTML(node) {
     }).join("");
   else if (kind === "callout" && payload.text)
     inner = payload.text.split("\n").filter(l => l.trim()).map(l => `<div class="callout-line">${escapeHTML(l)}</div>`).join("");
-  else if (kind === "tbl" && payload.html) inner = payload.html;
+  else if (kind === "tbl") {
+    const rows = tableRowsFromPayload(payload);
+    const hasHeader = tableHasHeader(payload);
+    inner = "<table>" + rows.map((row, rowIndex) => "<tr>" + row.map(value =>
+      `<${hasHeader && rowIndex === 0 ? "th" : "td"}>${escapeHTML(value)}</${hasHeader && rowIndex === 0 ? "th" : "td"}>`
+    ).join("") + "</tr>").join("") + "</table>";
+  }
   else if (payload.text) inner = `<div style="white-space:pre-wrap">${escapeHTML(payload.text)}</div>`;
   const tagText = kind === "todo" && payload.text
     ? (label || "行动清单") + " · " + payload.text.split("\n").filter(l => /^\s*☑/.test(l)).length + "/" + payload.text.split("\n").filter(l => l.trim()).length
     : (label || (kind === "callout" ? "提示" : "组件")) + " · 并肩生成";
-  return `<div class="art ${kind}${tone}" contenteditable="false"${blockId ? ` data-block-id="${blockId}"` : ""}><div class="art-tag">${escapeHTML(tagText)}</div>${inner}</div>`;
+  return `<div class="art ${kind}${tone}" contenteditable="false"${blockId ? ` data-block-id="${escapeHTML(blockId)}"` : ""}><div class="art-tag">${escapeHTML(tagText)}</div>${inner}</div>`;
 }
 
 function escapeHTML(s) {
@@ -472,15 +572,15 @@ export function docToMarkdown(doc) {
     const name = node.type.name;
     if (name === "title") {
       // 导出为单个 # ：toolLoadNote 用 content_md 时经 mdToNoteHTML(.h)→htmlToDoc 提升回 title，闭环不丢
-      const t = node.textContent.trim();
+      const t = inlineToMD(node).trim();
       if (t) lines.push("# " + t, "");
       return;
     }
     if (name === "heading") {
       const lv = Math.min(node.attrs.level + 1, 6);   // h→##（与旧导出对称）
-      lines.push("#".repeat(lv) + " " + node.textContent.trim(), "");
+      lines.push("#".repeat(lv) + " " + inlineToMD(node).trim(), "");
     } else if (name === "blockquote") {
-      node.forEach(p => { const t = p.textContent.trim(); if (t) lines.push("> " + t); });
+      node.forEach(p => { const t = inlineToMD(p).trim(); if (t) lines.push("> " + t); });
       lines.push("");
     } else if (name === "art") {
       const { kind, label, payload } = node.attrs;
@@ -495,22 +595,24 @@ export function docToMarkdown(doc) {
       if (kind === "img" && payload.src) {
         lines.push("![](" + payload.src + ")");
         if (payload.alt) lines.push("<!-- alongside-img-alt: " + payload.alt + " -->");
-      } else if (kind === "tbl" && payload.html) {
-        const rows = [...new DOMParser().parseFromString(payload.html, "text/html").querySelectorAll("tr")];
-        rows.forEach((tr, i) => {
+      } else if (kind === "tbl") {
+        tableRowsFromPayload(payload).forEach((row, i) => {
           // \| 转义：单元格含竖线时保住列边界；换行压成空格保住行边界
-          const cells = [...tr.children].map(td => td.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " "));
+          const cells = row.map(value => String(value).trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " "));
           lines.push("| " + cells.join(" | ") + " |" + (i === 0 ? "\n|" + cells.map(() => " --- ").join("|") + "|" : ""));
         });
       } else if (kind === "mm" && payload.text) {
-        payload.text.split("\n").filter(Boolean).forEach(l => lines.push("- " + l));
+        payload.text.split("\n").filter(Boolean).forEach(l => {
+          const indent = /^\s*/.exec(l)?.[0] || "";
+          lines.push(indent + "- " + l.trim());
+        });
       } else if (kind === "todo" && payload.text) {
         payload.text.split("\n").filter(l => l.trim()).forEach(l =>
           lines.push(l.replace(/^\s*☐\s*/, "- [ ] ").replace(/^\s*☑\s*/, "- [x] ")));
       } else if (payload.text) {
         payload.text.split("\n").filter(l => l.trim()).forEach(l => lines.push(l));
       }
-      lines.push("");
+      lines.push("<!-- /ALONGSIDE -->", "");
     } else if (name === "paragraph") {
       const t = inlineToMD(node).trim();
       if (t) lines.push(t);
@@ -601,7 +703,10 @@ export function applyWorkspaceOps(view, ops) {
           throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " +
             (find ? text.split(find).length - 1 : 0) + " 处" +
             (stripped !== find ? "（提示：标题在系统里不带 ## 前缀，请用标题纯文本作为 find_text）" : ""));
-        tr.replaceWith(target.pos + 1 + hitIdx, target.pos + 1 + hitIdx + hitLen, schema.text(String(op.text)));
+        const from = target.pos + 1 + hitIdx, to = from + hitLen;
+        const replacement = String(op.text ?? "");
+        if(replacement) tr.replaceWith(from, to, schema.text(replacement));
+        else tr.delete(from, to);
         doc = tr.doc;
         continue;
       }
@@ -624,12 +729,14 @@ export function applyWorkspaceOps(view, ops) {
         continue;
       }
       if (kind === "append" || kind === "prepend") {
-        tr.insert(kind === "append" ? doc.content.size : 0, nodesOf(op.markdown));
+        const titleEnd = doc.firstChild?.type.name === "title" ? doc.firstChild.nodeSize : 0;
+        tr.insert(kind === "append" ? doc.content.size : titleEnd, nodesOf(op.markdown));
         doc = tr.doc;
         continue;
       }
       if (kind === "replace_all") {
-        tr.replaceWith(0, doc.content.size, nodesOf(op.markdown));
+        const bodyFrom = doc.firstChild?.type.name === "title" ? doc.firstChild.nodeSize : 0;
+        tr.replaceWith(bodyFrom, doc.content.size, nodesOf(op.markdown));
         doc = tr.doc;
         continue;
       }
@@ -685,6 +792,7 @@ export function ensurePMBlockIds(view) {
 export function buildBlockSnapshot(doc) {
   const blocks = [];
   doc.forEach((node, offset) => {
+    if(node.type.name === "title") return;   // 标题只能通过 set_title 修改，不暴露给 edit_workspace
     const type = node.type.name === "heading" ? "标题" : node.type.name === "art" ? "组件" : "段落";
     const bid = node.attrs?.blockId || "";
     blocks.push(
@@ -902,8 +1010,10 @@ export function pmToggleMark(view, kind, color) {
     // 四色荧光笔：范围内已有同色 → 取消；否则统一设为该色（一事务内先除后加）
     const { from, to, empty } = view.state.selection;
     if (empty) { toggleMark(markType, { color })(view.state, view.dispatch); return true; }
-    const hasSame = view.state.doc.nodesBetween(from, to, node => node.isText &&
-      node.marks.some(m => m.type === markType && (m.attrs.color || "yellow") === color)).some(Boolean);
+    let hasSame = false;
+    view.state.doc.nodesBetween(from, to, node => {
+      if(node.isText && node.marks.some(m => m.type === markType && (m.attrs.color || "yellow") === color)) hasSame = true;
+    });
     const tr = view.state.tr;
     if (hasSame) tr.removeMark(from, to, markType);
     else { tr.removeMark(from, to, markType); tr.addMark(from, to, markType.create({ color })); }

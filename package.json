@@ -4,7 +4,13 @@
   "private": true,
   "description": "陪伴式 AI 笔记工作区：ProseMirror 编辑器 + 本地桥接服务",
   "scripts": {
-    "build": "esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js"
+    "start": "node alongside-bridge.js",
+    "build": "esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js",
+    "test:audit": "node docs/regression-audit-fixes.js",
+    "test": "npm run build && node docs/regression-2026-09.js && npm run test:audit"
+  },
+  "engines": {
+    "node": ">=22.5"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

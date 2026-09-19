@@ -12737,6 +12737,73 @@
   }
 
   // src/pm/editor.js
+  function tableRowsFromElement(table) {
+    if (!table) return [];
+    return [...table.querySelectorAll("tr")].map(
+      (tr) => [...tr.querySelectorAll(":scope > th, :scope > td")].map((cell) => cell.textContent || "")
+    ).filter((row) => row.length);
+  }
+  function tableRowsFromPayload(payload) {
+    if (Array.isArray(payload?.rows)) return payload.rows.map((row) => Array.isArray(row) ? row.map(String) : []);
+    if (payload?.html) {
+      const doc3 = new DOMParser().parseFromString(String(payload.html), "text/html");
+      return tableRowsFromElement(doc3.querySelector("table"));
+    }
+    return [];
+  }
+  function tableHasHeader(payload) {
+    if (typeof payload?.header === "boolean") return payload.header;
+    if (payload?.html) return !!new DOMParser().parseFromString(String(payload.html), "text/html").querySelector("tr:first-child th");
+    return false;
+  }
+  function tablePayloadFromElement(table) {
+    return { rows: tableRowsFromElement(table), header: !!table?.querySelector("tr:first-child th") };
+  }
+  function todoTextFromElement(dom) {
+    return [...dom.querySelectorAll(".todo-row")].map(
+      (row) => (row.classList.contains("done") ? "\u2611 " : "\u2610 ") + (row.querySelector(".todo-txt")?.textContent || "")
+    ).join("\n");
+  }
+  function mindmapTextFromElement(dom) {
+    const lines = [];
+    const walk = (list, depth) => {
+      [...list?.children || []].forEach((el) => {
+        if (["UL", "OL"].includes(el.tagName)) {
+          walk(el, depth + 1);
+          return;
+        }
+        if (el.tagName !== "LI") return;
+        const own = [...el.childNodes].filter((n) => !(n.nodeType === 1 && ["UL", "OL"].includes(n.tagName))).map((n) => n.textContent).join("").trim();
+        if (own) lines.push("  ".repeat(depth) + own);
+        [...el.children].filter((child) => ["UL", "OL"].includes(child.tagName)).forEach((child) => walk(child, depth + 1));
+      });
+    };
+    const root = dom.querySelector("ul,ol");
+    if (root) walk(root, 0);
+    return lines.length ? lines.join("\n") : [...dom.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.textContent).join("\n").trim();
+  }
+  function storyTextFromElement(dom) {
+    const paras = [...dom.querySelectorAll("p")].map((n) => n.textContent).filter(Boolean);
+    if (paras.length) return paras.join("\n");
+    return [...dom.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.textContent).filter(Boolean).join("\n").trim();
+  }
+  function safeLinkHref(value) {
+    const href = String(value || "").trim();
+    return /^(https?:\/\/|mailto:|\/|\.\/|\.\.\/|#)/i.test(href) ? href : "";
+  }
+  function appendSafeTable(parent, rows, hasHeader = false) {
+    const table = document.createElement("table");
+    rows.forEach((cells, rowIndex) => {
+      const tr = document.createElement("tr");
+      cells.forEach((value) => {
+        const cell = document.createElement(hasHeader && rowIndex === 0 ? "th" : "td");
+        cell.textContent = String(value);
+        tr.appendChild(cell);
+      });
+      table.appendChild(tr);
+    });
+    parent.appendChild(table);
+  }
   var schema = new Schema({
     nodes: {
       doc: { content: "title block+" },
@@ -12813,11 +12880,12 @@
           getAttrs: (dom) => {
             const kind = [...dom.classList].find((c) => ["tbl", "mm", "story", "todo", "img", "callout"].includes(c)) || "story";
             const img = dom.querySelector("img");
+            const table = dom.querySelector("table");
             const tone = [...dom.classList].find((c) => ["tip", "warn", "note"].includes(c)) || "tip";
             return {
               kind,
               label: (dom.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0],
-              payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : kind === "callout" ? { tone, text: [...dom.querySelectorAll(".callout-line")].map((n) => n.textContent).join("\n").slice(0, 2e3) } : { html: dom.querySelector("table")?.outerHTML || "", text: [...dom.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.textContent).join("").slice(0, 2e3) }
+              payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : kind === "callout" ? { tone, text: [...dom.querySelectorAll(".callout-line")].map((n) => n.textContent).join("\n").slice(0, 2e3) } : table ? tablePayloadFromElement(table) : kind === "todo" ? { text: todoTextFromElement(dom).slice(0, 2e3) } : kind === "mm" ? { text: mindmapTextFromElement(dom).slice(0, 2e3) } : { text: storyTextFromElement(dom).slice(0, 2e3) }
             };
           }
         }],
@@ -12841,6 +12909,12 @@
           copy2.setAttribute("contenteditable", "false");
           copy2.innerHTML = '<i class="ph ph-copy"></i>';
           tag.appendChild(copy2);
+          const del2 = document.createElement("button");
+          del2.className = "art-del";
+          del2.title = "\u5220\u9664\u8FD9\u4E2A\u5757";
+          del2.setAttribute("contenteditable", "false");
+          del2.innerHTML = '<i class="ph ph-x"></i>';
+          tag.appendChild(del2);
           wrap2.appendChild(tag);
           if (kind === "img" && payload.src) {
             const img = document.createElement("img");
@@ -12873,10 +12947,8 @@
               ln.textContent = line;
               wrap2.appendChild(ln);
             });
-          } else if (kind === "tbl" && payload.html) {
-            innerBox = document.createElement("div");
-            innerBox.innerHTML = payload.html;
-            while (innerBox.firstChild) wrap2.appendChild(innerBox.firstChild);
+          } else if (kind === "tbl") {
+            appendSafeTable(wrap2, tableRowsFromPayload(payload), tableHasHeader(payload));
           } else if (payload.text) {
             const pre = document.createElement("div");
             pre.style.whiteSpace = "pre-wrap";
@@ -12906,8 +12978,11 @@
       link: {
         attrs: { href: { default: "" } },
         inclusive: false,
-        parseDOM: [{ tag: "a[href]", getAttrs: (dom) => ({ href: dom.getAttribute("href") }) }],
-        toDOM: (node) => ["a", { href: node.attrs.href, target: "_blank", rel: "noopener" }, 0]
+        parseDOM: [{ tag: "a[href]", getAttrs: (dom) => {
+          const href = safeLinkHref(dom.getAttribute("href"));
+          return href ? { href } : false;
+        } }],
+        toDOM: (node) => ["a", { href: safeLinkHref(node.attrs.href) || "#", target: "_blank", rel: "noopener" }, 0]
       }
     }
   });
@@ -12927,6 +13002,13 @@
     if (!json.some((j) => j.type === "title")) json.unshift({ type: "title", content: [{ type: "text", text: " " }] });
     if (json.length < 2) json.push({ type: "paragraph" });
     return schema.node("doc", null, json.map((j) => Node.fromJSON(schema, j)));
+  }
+  function htmlToFragment(html) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    let json = domToNodeJSON(tpl.content).map((j) => j.type === "title" ? { ...j, type: "heading", attrs: { ...j.attrs || {}, level: 1 } } : j);
+    if (!json.length) json = [{ type: "paragraph" }];
+    return json.map((j) => Node.fromJSON(schema, j));
   }
   function domInlineToPM(el) {
     const out = [];
@@ -12958,8 +13040,11 @@
       else if (tag === "U") wrapMark("u");
       else if (tag === "MARK") wrapMark("highlight", { color: /hl-(\w+)/.exec(child.className || "")?.[1] || "yellow" });
       else if (tag === "CODE") wrapMark("code");
-      else if (tag === "A") wrapMark("link", { href: child.getAttribute("href") || "" });
-      else out.push(...inner);
+      else if (tag === "A") {
+        const href = safeLinkHref(child.getAttribute("href"));
+        if (href) wrapMark("link", { href });
+        else out.push(...inner);
+      } else out.push(...inner);
     });
     return out;
   }
@@ -13007,10 +13092,13 @@
         let payload;
         if (img) payload = { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" };
         else if (kind === "todo" && child.querySelector(".todo-row"))
-          payload = { html: "", text: [...child.querySelectorAll(".todo-row")].map((r) => (r.classList.contains("done") ? "\u2611 " : "\u2610 ") + (r.querySelector(".todo-txt")?.textContent || "")).join("\n") };
+          payload = { text: todoTextFromElement(child) };
         else if (kind === "callout")
           payload = { tone, text: [...child.querySelectorAll(".callout-line")].map((n) => n.textContent).join("\n") };
-        else payload = { html: child.querySelector("table")?.outerHTML || "", text: artBody };
+        else if (kind === "tbl") payload = tablePayloadFromElement(child.querySelector("table"));
+        else if (kind === "mm") payload = { text: mindmapTextFromElement(child) };
+        else if (kind === "story") payload = { text: storyTextFromElement(child) };
+        else payload = { text: artBody };
         nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0], payload };
       } else if (child.tagName === "BLOCKQUOTE") {
         const q = domToNodeJSON(child);
@@ -13048,7 +13136,6 @@
           if (m.some((x) => x.type.name === "strong")) t = "<strong>" + t + "</strong>";
           if (m.some((x) => x.type.name === "em")) t = "<em>" + t + "</em>";
           if (m.some((x) => x.type.name === "u")) t = "<u>" + t + "</u>";
-          if (m.some((x) => x.type.name === "u")) t = "<u>" + t + "</u>";
           if (m.some((x) => x.type.name === "highlight")) t = '<mark class="hl-' + (m.find((x) => x.type.name === "highlight").attrs.color || "yellow") + '">' + t + "</mark>";
         }
         const link = m.find((x) => x.type.name === "link");
@@ -13065,7 +13152,7 @@
   function docToHTML(doc3) {
     const parts = [];
     doc3.forEach((node) => {
-      const bid = node.attrs?.blockId ? ` data-block-id="${node.attrs.blockId}"` : "";
+      const bid = node.attrs?.blockId ? ` data-block-id="${escapeHTML(node.attrs.blockId)}"` : "";
       if (node.type.name === "title") {
         const t = node.textContent.trim();
         if (t) parts.push(`<p class="note-title"${bid}>${inlineToHTML(node)}</p>`);
@@ -13098,10 +13185,15 @@
       }).join("");
     else if (kind === "callout" && payload.text)
       inner = payload.text.split("\n").filter((l) => l.trim()).map((l) => `<div class="callout-line">${escapeHTML(l)}</div>`).join("");
-    else if (kind === "tbl" && payload.html) inner = payload.html;
-    else if (payload.text) inner = `<div style="white-space:pre-wrap">${escapeHTML(payload.text)}</div>`;
+    else if (kind === "tbl") {
+      const rows = tableRowsFromPayload(payload);
+      const hasHeader = tableHasHeader(payload);
+      inner = "<table>" + rows.map((row, rowIndex) => "<tr>" + row.map(
+        (value) => `<${hasHeader && rowIndex === 0 ? "th" : "td"}>${escapeHTML(value)}</${hasHeader && rowIndex === 0 ? "th" : "td"}>`
+      ).join("") + "</tr>").join("") + "</table>";
+    } else if (payload.text) inner = `<div style="white-space:pre-wrap">${escapeHTML(payload.text)}</div>`;
     const tagText = kind === "todo" && payload.text ? (label || "\u884C\u52A8\u6E05\u5355") + " \xB7 " + payload.text.split("\n").filter((l) => /^\s*☑/.test(l)).length + "/" + payload.text.split("\n").filter((l) => l.trim()).length : (label || (kind === "callout" ? "\u63D0\u793A" : "\u7EC4\u4EF6")) + " \xB7 \u5E76\u80A9\u751F\u6210";
-    return `<div class="art ${kind}${tone}" contenteditable="false"${blockId ? ` data-block-id="${blockId}"` : ""}><div class="art-tag">${escapeHTML(tagText)}</div>${inner}</div>`;
+    return `<div class="art ${kind}${tone}" contenteditable="false"${blockId ? ` data-block-id="${escapeHTML(blockId)}"` : ""}><div class="art-tag">${escapeHTML(tagText)}</div>${inner}</div>`;
   }
   function escapeHTML(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -13152,16 +13244,16 @@
     doc3.forEach((node) => {
       const name = node.type.name;
       if (name === "title") {
-        const t = node.textContent.trim();
+        const t = inlineToMD(node).trim();
         if (t) lines.push("# " + t, "");
         return;
       }
       if (name === "heading") {
         const lv = Math.min(node.attrs.level + 1, 6);
-        lines.push("#".repeat(lv) + " " + node.textContent.trim(), "");
+        lines.push("#".repeat(lv) + " " + inlineToMD(node).trim(), "");
       } else if (name === "blockquote") {
         node.forEach((p) => {
-          const t = p.textContent.trim();
+          const t = inlineToMD(p).trim();
           if (t) lines.push("> " + t);
         });
         lines.push("");
@@ -13177,20 +13269,22 @@
         if (kind === "img" && payload.src) {
           lines.push("![](" + payload.src + ")");
           if (payload.alt) lines.push("<!-- alongside-img-alt: " + payload.alt + " -->");
-        } else if (kind === "tbl" && payload.html) {
-          const rows = [...new DOMParser().parseFromString(payload.html, "text/html").querySelectorAll("tr")];
-          rows.forEach((tr, i2) => {
-            const cells = [...tr.children].map((td) => td.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " "));
+        } else if (kind === "tbl") {
+          tableRowsFromPayload(payload).forEach((row, i2) => {
+            const cells = row.map((value) => String(value).trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " "));
             lines.push("| " + cells.join(" | ") + " |" + (i2 === 0 ? "\n|" + cells.map(() => " --- ").join("|") + "|" : ""));
           });
         } else if (kind === "mm" && payload.text) {
-          payload.text.split("\n").filter(Boolean).forEach((l) => lines.push("- " + l));
+          payload.text.split("\n").filter(Boolean).forEach((l) => {
+            const indent = /^\s*/.exec(l)?.[0] || "";
+            lines.push(indent + "- " + l.trim());
+          });
         } else if (kind === "todo" && payload.text) {
           payload.text.split("\n").filter((l) => l.trim()).forEach((l) => lines.push(l.replace(/^\s*☐\s*/, "- [ ] ").replace(/^\s*☑\s*/, "- [x] ")));
         } else if (payload.text) {
           payload.text.split("\n").filter((l) => l.trim()).forEach((l) => lines.push(l));
         }
-        lines.push("");
+        lines.push("<!-- /ALONGSIDE -->", "");
       } else if (name === "paragraph") {
         const t = inlineToMD(node).trim();
         if (t) lines.push(t);
@@ -13277,7 +13371,10 @@
           }
           if (hitIdx === -1)
             throw new Error("\u7B2C " + (i2 + 1) + " \u6761\u5757\u5185\u539F\u6587\u5FC5\u987B\u552F\u4E00\u547D\u4E2D\uFF0C\u5B9E\u9645\u547D\u4E2D " + (find ? text.split(find).length - 1 : 0) + " \u5904" + (stripped !== find ? "\uFF08\u63D0\u793A\uFF1A\u6807\u9898\u5728\u7CFB\u7EDF\u91CC\u4E0D\u5E26 ## \u524D\u7F00\uFF0C\u8BF7\u7528\u6807\u9898\u7EAF\u6587\u672C\u4F5C\u4E3A find_text\uFF09" : ""));
-          tr.replaceWith(target.pos + 1 + hitIdx, target.pos + 1 + hitIdx + hitLen, schema.text(String(op.text)));
+          const from2 = target.pos + 1 + hitIdx, to = from2 + hitLen;
+          const replacement = String(op.text ?? "");
+          if (replacement) tr.replaceWith(from2, to, schema.text(replacement));
+          else tr.delete(from2, to);
           doc3 = tr.doc;
           continue;
         }
@@ -13300,12 +13397,14 @@
           continue;
         }
         if (kind === "append" || kind === "prepend") {
-          tr.insert(kind === "append" ? doc3.content.size : 0, nodesOf(op.markdown));
+          const titleEnd = doc3.firstChild?.type.name === "title" ? doc3.firstChild.nodeSize : 0;
+          tr.insert(kind === "append" ? doc3.content.size : titleEnd, nodesOf(op.markdown));
           doc3 = tr.doc;
           continue;
         }
         if (kind === "replace_all") {
-          tr.replaceWith(0, doc3.content.size, nodesOf(op.markdown));
+          const bodyFrom = doc3.firstChild?.type.name === "title" ? doc3.firstChild.nodeSize : 0;
+          tr.replaceWith(bodyFrom, doc3.content.size, nodesOf(op.markdown));
           doc3 = tr.doc;
           continue;
         }
@@ -13356,6 +13455,7 @@
   function buildBlockSnapshot(doc3) {
     const blocks = [];
     doc3.forEach((node, offset) => {
+      if (node.type.name === "title") return;
       const type = node.type.name === "heading" ? "\u6807\u9898" : node.type.name === "art" ? "\u7EC4\u4EF6" : "\u6BB5\u843D";
       const bid = node.attrs?.blockId || "";
       blocks.push(
@@ -13565,7 +13665,10 @@
         toggleMark(markType, { color })(view.state, view.dispatch);
         return true;
       }
-      const hasSame = view.state.doc.nodesBetween(from2, to, (node) => node.isText && node.marks.some((m) => m.type === markType && (m.attrs.color || "yellow") === color)).some(Boolean);
+      let hasSame = false;
+      view.state.doc.nodesBetween(from2, to, (node) => {
+        if (node.isText && node.marks.some((m) => m.type === markType && (m.attrs.color || "yellow") === color)) hasSame = true;
+      });
       const tr = view.state.tr;
       if (hasSame) tr.removeMark(from2, to, markType);
       else {
@@ -13670,6 +13773,7 @@
     createPMEditor,
     pmSetFocus,
     htmlToDoc,
+    htmlToFragment,
     docToHTML,
     schema,
     undo,

@@ -4,6 +4,16 @@
 
 它不是"带 AI 的笔记软件"，而是"悬浮在工作流之上的陪伴气泡"。AI 不是笔记 agent，而是陪伴者：它在意的是你写笔记时的处境和感受，笔记是你了解彼此的窗口。
 
+## 当前状态
+
+- ProseMirror 已成为唯一编辑器，标题、正文块、结构化组件、锚点和 AI 批量编辑均使用同一事务模型
+- 已完成安全与数据完整性审计修复：静态白名单、CORS 限制、用户隔离、笔记版本 CAS、保存单飞、组件往返与持久化 XSS 防护
+- 每篇笔记拥有不可变 `note_uid`（秒级时间 + 随机码）；同标题同内容可并存，保存只按 UID + version 更新，标题不再参与身份匹配
+- 当前工作区身份、HTML、session 和版本以本地原子信封持久化；`load_note` / `new_note` 后续模型回合会重新注入屏幕上实际可见的 UID、标题和正文
+- 流式回复支持尾包处理、空闲超时和手动停止；纯 `file://` 与桥接模式均已通过真实 Firefox 验证
+- `npm test` 当前覆盖基础回归 17 项、审计修复回归 34 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
+- 最新审计与验收记录：`docs/code-audit-current.md`、`docs/repair-acceptance-current.md`
+
 ## 它是什么样的
 
 整页是纯净的笔记工作区，AI 住在一个**可拖动、可缩放、可收起的悬浮气泡**里。气泡上住着小家伙「阿伴」，会根据状态变化表情。
@@ -29,12 +39,13 @@
 图片生成、网络搜索、长期记忆、笔记持久化需要本地桥接：
 
 ```bash
-node alongside-bridge.js        # 默认端口 8787（需 Node ≥ 22.5，依赖内置 node:sqlite）
+npm start                       # 默认 0.0.0.0:8787，局域网可访问（需 Node ≥ 22.5）
+# 如需仅限本机：ALONGSIDE_HOST=127.0.0.1 npm start
 ```
 
-首次启动会自动生成**访问令牌**（打印在终端，同时存入桥接目录的 `.alongside-token`，可用环境变量 `ALONGSIDE_TOKEN` 覆盖）。浏览器打开页面时粘贴一次即可，令牌保存在浏览器 localStorage，之后无需重复输入。所有 `/api/*` 接口均需令牌（计时安全比较），防止局域网内其它设备或你浏览器里的其它网页未授权读写笔记；页面/图片等静态资源不设防。
+首次启动会自动生成**访问令牌**（打印在终端，同时存入桥接目录的 `.alongside-token`，可用环境变量 `ALONGSIDE_TOKEN` 覆盖）。浏览器打开页面时粘贴一次即可，令牌保存在浏览器 localStorage，之后无需重复输入。所有 `/api/*` 接口均需令牌（计时安全比较）；静态服务采用白名单，只公开页面、构建产物与 `/images/`，不会公开数据库、记忆、令牌或源码。
 
-然后打开 `http://localhost:8787/alongside-notes.html`。桥接服务提供：
+然后在本机打开 `http://localhost:8787/alongside-notes.html`，或从局域网设备打开 `http://<宿主机局域网IP>:8787/alongside-notes.html`。若页面与 API 分属不同 Origin，可通过逗号分隔的 `ALONGSIDE_ALLOWED_ORIGINS` 配置精确 CORS 白名单。桥接服务提供：
 
 - **mmx 图片生成**（MiniMax image-01，需 mmx CLI 已登录）
 - **AnySearch 网络搜索 + 网页正文提取**（AI 可 search → extract 连用）
@@ -72,7 +83,7 @@ node alongside-bridge.js        # 默认端口 8787（需 Node ≥ 22.5，依赖
 ## 技术架构
 
 ```
-alongside-notes.html   主应用（约 3300 行，内嵌 UI 与工具链）
+alongside-notes.html   主应用（单文件 UI、模型工具链与 Markdown 转换）
 alongside-pm.js        ProseMirror 编辑器内核（esbuild 构建，源码在 src/）
 src/pm/editor.js       schema / 事务 / 工具函数（title/art/锚点/历史）
 src/entry-pm.js        构建入口，暴露 window.__alongsidePM
@@ -89,9 +100,13 @@ memory.md              跨会话长期记忆
 
 ## 隐私与安全
 
-- 笔记内容只存本机 localStorage 与 SQLite；`alongside.db*` 与密钥相关文件已 gitignore
-- AI 生成的 HTML 全部转义，图片/链接源走协议白名单，外部 MD 导入防注入
-- 冲突保护：启动时检测本地草稿与库内版本不一致，弹出选择（保留本地 / 用数据库版本），不静默覆盖
+- 笔记内容只存本机 localStorage 与 SQLite；`alongside.db*`、`memory*.md` 与密钥相关文件已 gitignore
+- 静态服务器只公开应用 HTML、构建 JS/CSS 与 `/images/`；数据库、令牌、记忆、源码和 `.git` 均不可通过 HTTP 读取
+- AI 生成的 HTML 全部转义；表格按结构化行列重建，图片/链接源走协议白名单，外部 MD 导入防注入
+- 多用户的笔记、消息、记忆和日志按用户隔离；`owner` 是保留身份，不能创建同名子用户
+- 冲突保护：启动时检测本地草稿与库内版本不一致并弹出选择；保存使用版本号 CAS 与单飞队列，多个标签页不会静默覆盖
+- 桥接默认监听 `0.0.0.0` 供局域网访问；请配置防火墙并妥善保管访问令牌；仅本机使用可设置 `ALONGSIDE_HOST=127.0.0.1`
+- `/images/` 为便于浏览器直接显示而不鉴权；不要把不希望局域网访问的文件放入该目录
 
 ## 文档索引
 
@@ -99,8 +114,11 @@ memory.md              跨会话长期记忆
 - `docs/pm-migration-plan.md` —— ProseMirror 迁移方案与收尾记录
 - `docs/workspace-edit-architecture.md` —— 编辑协议架构
 - `docs/context-integrity.md` —— 上下文完整性验证
-- `docs/code-review-2026-09.md` —— 全面代码审核报告（bug/死代码/优化项清单与修复记录）
-- `docs/regression-2026-09.js` —— 综合回归：完全隔离（自带临时桥接实例与临时库），覆盖 token 鉴权/转义/表格往返/协议重组/流式 think 剥离
+- `docs/code-review-2026-09.md` —— 历史全面代码审核报告
+- `docs/code-audit-current.md` —— 当前安全、正确性、性能与工程审计记录
+- `docs/repair-acceptance-current.md` —— 本轮修复范围、自动回归与真实模型验收记录
+- `docs/regression-2026-09.js` —— 基础综合回归：完全隔离（自带临时桥接实例与临时库）
+- `docs/regression-audit-fixes.js` —— 安全、租户隔离、CAS、编辑器数据完整性、SSE 与 file 模式回归
 - `docs/_tb.js` —— 回归脚本公共底座：令牌注入、真实模型配置（读环境变量）、boot 等稳工具
 - `docs/audit-*.js`、`docs/bughunt*.js`、`docs/pm-ops-test.js`、`docs/fix-verify.js` —— 自动化审计与回归脚本（Playwright，已接入令牌注入；部分脚本需真实模型，读 `ALONGSIDE_API_*` 环境变量）
 - `docs/archive/` —— 历史一次性调试脚本存档（依赖已删除的旧 DOM/API，不可对当前代码运行）
@@ -108,7 +126,8 @@ memory.md              跨会话长期记忆
 ## 测试
 
 ```bash
-node docs/regression-2026-09.js        # 综合回归（推荐，完全隔离）
+npm test                               # 构建 + 17 项基础回归 + 34 项审计修复回归
+npm run test:audit                     # 仅运行 34 项审计修复回归
 ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
   node docs/bughunt-ai-5.js            # 需要真实模型的脚本（MiniMax/DeepSeek 等 OpenAI 兼容接口）
 ```

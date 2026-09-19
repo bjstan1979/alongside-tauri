@@ -1,0 +1,309 @@
+#!/usr/bin/env node
+"use strict";
+/* 审计修复隔离回归：临时桥接/数据库 + 真实 Firefox + 假 SSE 服务，不接触工作区数据。 */
+const { firefox } = require("playwright");
+const { spawn } = require("child_process");
+const { DatabaseSync } = require("node:sqlite");
+const fs = require("fs");
+const http = require("http");
+const os = require("os");
+const path = require("path");
+const ROOT = path.join(__dirname, "..");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-audit-fixes-"));
+for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-pm.css"])
+  fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
+const TOKEN = "AUDIT_FIX_TOKEN";
+fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode:0o600 });
+const bridgePort = 22300 + Math.floor(Math.random() * 200);
+const modelPort = 22600 + Math.floor(Math.random() * 200);
+const BASE = `http://127.0.0.1:${bridgePort}`;
+let bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(bridgePort)], { cwd:tmp, stdio:"ignore" });
+let pass = 0, fail = 0;
+function check(name, ok, detail=""){
+  if(ok){ pass++; console.log("  ✓ " + name); }
+  else { fail++; console.error("  ✗ " + name + (detail ? " —— " + detail : "")); }
+}
+const api = (p, token=TOKEN, options={}) => fetch(BASE + p, { ...options, headers:{ "X-Alongside-Token":token, ...(options.headers || {}) } });
+const waitBridge = async () => {
+  for(let i=0;i<80;i++){ try{ if((await fetch(BASE + "/")).ok) return; }catch(e){} await new Promise(r=>setTimeout(r,100)); }
+  throw new Error("隔离桥接启动超时");
+};
+const modelRequests = [];
+const model = http.createServer((req, res) => {
+  const origin = req.headers.origin || "*";
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  if(req.method === "OPTIONS"){ res.writeHead(204); return res.end(); }
+  let raw = "";
+  req.on("data", c => { raw += c; }); req.on("end", () => {
+    try{ modelRequests.push(JSON.parse(raw || "{}")); }catch(e){}
+    res.writeHead(200, { "Content-Type":"text/event-stream" });
+    if(req.url.includes("hang")) res.write('data: {"choices":[{"delta":{"content":"开"}}]}\n\n');
+    else res.end('data: {"choices":[{"delta":{"content":"尾包"},"finish_reason":"stop"}]}');
+  });
+});
+(async () => {
+  await new Promise((resolve, reject) => model.once("error", reject).listen(modelPort, "127.0.0.1", resolve));
+  await waitBridge();
+
+  // 后端安全边界与租户隔离
+  check("敏感令牌不再作为静态文件暴露", (await fetch(BASE + "/.alongside-token")).status === 404);
+  check("数据库不再作为静态文件暴露", (await fetch(BASE + "/alongside.db")).status === 404);
+  const crossStatic = await fetch(BASE + "/alongside-notes.html", { headers:{ Origin:"https://evil.example" } });
+  check("任意 Origin 不再获得 CORS", crossStatic.headers.get("access-control-allow-origin") === null);
+  check("跨源 API 被拒绝", (await api("/api/session", TOKEN, { headers:{ Origin:"https://evil.example" } })).status === 403);
+  let r = await api("/api/users", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"name":"owner"}' });
+  check("owner 保留名被拒绝", r.status === 400, String(r.status));
+  r = await api("/api/users", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"name":"alice"}' });
+  const alice = await r.json();
+  await api("/api/logs", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"level":"ERR","tag":"owner-only","detail":"secret"}' });
+  const aliceLogs = await (await api("/api/logs?limit=-1", alice.token)).json();
+  check("日志按用户隔离且负 limit 不绕过", aliceLogs.logs.length === 0, JSON.stringify(aliceLogs));
+  const sameNote = (token, content) => api("/api/notes", token, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({session:"same",title:"同名",content_md:content}) });
+  await sameNote(TOKEN, "owner-content"); await sameNote(alice.token, "alice-content");
+  bridge.kill("SIGTERM"); await new Promise(resolve => bridge.once("exit", resolve));
+  bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(bridgePort)], { cwd:tmp, stdio:"ignore" });
+  await waitBridge();
+  const getSame = token => api("/api/notes/get", token, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"title":"同名"}' }).then(x => x.json());
+  const [ownerSame, aliceSame] = await Promise.all([getSame(TOKEN), getSame(alice.token)]);
+  check("重启迁移不会跨租户删除同名笔记", ownerSame.note?.content_md === "owner-content" && aliceSame.note?.content_md === "alice-content");
+  r = await api("/api/notes", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:"{" });
+  check("非法 JSON 返回 400", r.status === 400, String(r.status));
+
+  // CAS 与重命名
+  const save = body => api("/api/notes", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
+  const n1 = await (await save({session:"cas",title:"旧标题",content_md:"v1"})).json();
+  const n2 = await (await save({id:n1.id,expected_version:n1.version,session:"cas",title:"新标题",content_md:"v2"})).json();
+  const stale = await save({id:n1.id,expected_version:n1.version,session:"cas",title:"新标题",content_md:"stale"});
+  const blind = await save({note_uid:n1.note_uid,session:"cas",title:"新标题",content_md:"blind"});
+  const oldLookup = await api("/api/notes/get", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"title":"旧标题"}' });
+  check("笔记 CAS 拒绝陈旧和无版本写入", n1.version === 1 && n2.version === 2 && stale.status === 409 && blind.status === 409);
+  check("标题修改是重命名而非复制", oldLookup.status === 404, String(oldLookup.status));
+
+  // 不可变 UID：同标题同内容也必须是两篇，标题查询不得偷偷选一篇
+  const dupA = await (await save({session:"dup-a",title:"完全同名",content_md:"完全相同"})).json();
+  const dupB = await (await save({session:"dup-a",title:"完全同名",content_md:"完全相同"})).json();
+  const ambiguous = await api("/api/notes/get", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({title:"完全同名"}) });
+  const exactA = await (await api("/api/notes/get", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({note_uid:dupA.note_uid}) })).json();
+  check("同标题同内容笔记拥有不同 UID 且都保留", dupA.note_uid && dupB.note_uid && dupA.note_uid !== dupB.note_uid && exactA.note?.content_md === "完全相同", JSON.stringify({dupA,dupB,exactA}));
+  check("同名标题查询拒绝擅自选最近一篇", ambiguous.status === 409, String(ambiguous.status));
+
+  // 复现原始错位：bridge 当前是《alongside需求》，旧本地草稿可见《今天》；启动不得把两者身份绑在一起。
+  const serverMismatch = await (await save({session:"mismatch-session",title:"alongside需求",content_md:"# alongside需求\n服务端正文"})).json();
+  await api("/api/session", TOKEN, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set",session:"mismatch-session",note_uid:serverMismatch.note_uid})});
+  const browser = await firefox.launch({ headless:true });
+  const mismatchPage = await browser.newPage();
+  await mismatchPage.addInitScript(({token}) => {
+    localStorage.clear(); localStorage.setItem("alongside_bridge_token", token); localStorage.setItem("alongside.mode", "quiet");
+    localStorage.setItem("alongside.session", "mismatch-session");
+    localStorage.setItem("alongside.note", '<p class="note-title">今天</p><p>本地正文</p>');
+  }, {token:TOKEN});
+  await mismatchPage.goto(BASE + "/", {waitUntil:"commit", timeout:15000});
+  await mismatchPage.waitForFunction(() => !!window.pmView);
+  const mismatch = await mismatchPage.evaluate(() => ({title:__alongsidePM.getTitleText(pmView),uid:state.noteUid,id:state.noteId,session:state.session,prompt:buildSystemPrompt()}));
+  const oldStill = await (await api("/api/notes/get", TOKEN, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:serverMismatch.note_uid})})).json();
+  check("旧本地《今天》不再错绑服务端《alongside需求》", mismatch.title === "今天" && mismatch.uid !== serverMismatch.note_uid && mismatch.session !== "mismatch-session" && mismatch.prompt.includes("今天") && !mismatch.prompt.includes("服务端正文") && oldStill.note?.content_md.includes("服务端正文"), JSON.stringify(mismatch));
+
+  // 复用同一页面进入其余编辑器回归，避免关闭时同步卸载请求与新导航竞速。
+  const page = mismatchPage;
+  const pageErrors = [];
+  page.on("pageerror", e => pageErrors.push(String(e.message || e)));
+  await page.evaluate(token => {
+    window.removeEventListener("beforeunload", flushBeforeUnload);
+    localStorage.clear(); localStorage.setItem("alongside_bridge_token", token); localStorage.setItem("alongside.mode", "quiet");
+  }, TOKEN);
+  await page.reload({ waitUntil:"commit", timeout:15000 });
+  await page.waitForFunction(() => !!(window.pmView && window.__alongsidePM));
+  const ui = await page.evaluate(async () => {
+    const PM = window.__alongsidePM, view = window.pmView, out = {};
+    out.css = [...document.styleSheets].some(s => (s.href || "").includes("alongside-pm.css"));
+    const source = PM.htmlToDoc('<p class="note-title"><strong>往返</strong></p><div class="art tbl"><div class="art-tag">表格</div><table><tr><td>A</td></tr></table></div><p>组件后的正文</p>');
+    const md = PM.docToMarkdown(source);
+    const round = PM.htmlToDoc(mdToNoteHTMLSafe(md));
+    out.roundtrip = { md, blocks:[...round.content.content].map(n => ({type:n.type.name,text:n.textContent})) };
+    const componentCases = {
+      todo:'<div class="art todo"><div class="art-tag">清单</div><div class="todo-row"><span class="todo-txt">甲</span></div><div class="todo-row done"><span class="todo-txt">乙</span></div></div>',
+      mm:'<div class="art mm"><div class="art-tag">导图</div><ul><li>父<ul><li>子</li></ul></li><li>二</li></ul></div>',
+      story:'<div class="art story"><div class="art-tag">故事</div><div><p>第一行</p><p>第二行</p></div></div>',
+      img:'<div class="art img"><div class="art-tag">图片</div><img src="/images/x.png" alt="说明"></div>',
+    };
+    out.components = {};
+    for(const [kind, html] of Object.entries(componentCases)){
+      const d1 = PM.htmlToDoc('<p class="note-title">T</p>' + html + '<p>' + kind + '-after</p>');
+      const d2 = PM.htmlToDoc(mdToNoteHTMLSafe(PM.docToMarkdown(d1)));
+      const art = [...d2.content.content].find(n => n.type.name === "art");
+      out.components[kind] = { artKind:art?.attrs.kind, text:art?.attrs.payload?.text || "", after:d2.textContent.includes(kind + "-after") };
+    }
+
+    setEditorHTML('<p class="note-title">原标题</p><p>删除目标XYZ</p>');
+    PM.ensurePMBlockIds(view);
+    out.prependError = PM.applyWorkspaceOps(view, [{op:"prepend",markdown:"## 前置标题\n前置正文"}]);
+    out.prepend = [...view.state.doc.content.content].map(n => ({type:n.type.name,text:n.textContent.trim()}));
+    const target = [...view.state.doc.content.content].find(n => n.textContent === "删除目标XYZ");
+    out.deleteError = PM.applyWorkspaceOps(view, [{op:"replace_text",target_id:target.attrs.blockId,find_text:"删除目标XYZ",text:""}]);
+    out.deleted = view.state.doc.textContent.includes("删除目标XYZ");
+
+    setEditorHTML('<p class="note-title">高亮</p><p>abcdef</p>');
+    const start = view.state.doc.firstChild.nodeSize + 1;
+    view.dispatch(view.state.tr.setSelection(PM.TextSelection.create(view.state.doc, start, start + 3)));
+    try{ PM.pmToggleMark(view, "highlight", "green"); out.highlight = true; }catch(e){ out.highlight = e.message; }
+
+    window.__xss = 0;
+    const host = document.createElement("div"); document.body.appendChild(host);
+    PM.createPMEditor(host, '<p class="note-title">X</p><div class="art tbl"><div class="art-tag">表</div><table><tr><td onclick="window.__xss=1">A</td></tr></table></div>', {});
+    host.querySelector("td")?.click();
+    out.xss = { ran:window.__xss, attr:host.querySelector("td")?.getAttribute("onclick") || null, leakedGlobal:!!window.innerBox };
+
+    setEditorHTML('<p class="note-title">文档A</p><p>内容A</p>'); PM.resetHistory(view);
+    view.dispatch(view.state.tr.insertText("X", view.state.doc.firstChild.nodeSize + 1));
+    setEditorHTML('<p class="note-title">文档B</p><p>内容B</p>'); PM.undo(view.state, view.dispatch);
+    out.undo = { title:PM.getTitleText(view), text:view.state.doc.textContent };
+
+    setEditorHTML('<p class="note-title">复制</p><div class="art todo"><div class="art-tag">清单</div><div class="todo-row"><span class="todo-box"></span><span class="todo-txt">任务</span></div></div>');
+    document.querySelector(".pm-editor .art-copy")?.click();
+    await new Promise(r => setTimeout(r, 80));
+    return out;
+  });
+  check("PM CSS 已加载", ui.css);
+  check("组件后正文往返保留", ui.roundtrip.blocks.some(x => x.text === "组件后的正文"), JSON.stringify(ui.roundtrip));
+  check("待办/导图/故事/图片多行往返保真", Object.entries(ui.components).every(([kind,v]) => v.artKind === kind && v.after)
+    && ui.components.todo.text.split("\n").length === 2 && ui.components.mm.text.split("\n").length === 3
+    && ui.components.story.text.split("\n").length === 2, JSON.stringify(ui.components));
+  check("标题行内格式导出保留", ui.roundtrip.md.includes("# **往返**"), ui.roundtrip.md);
+  check("prepend 保持唯一原标题", ui.prependError === null && ui.prepend[0].type === "title" && ui.prepend[0].text === "原标题" && ui.prepend.filter(x => x.type === "title").length === 1, JSON.stringify(ui.prepend));
+  check("replace_text 空串可删除", ui.deleteError === null && !ui.deleted);
+  check("彩色高亮不再抛错", ui.highlight === true, String(ui.highlight));
+  check("旧表格 HTML 属性被净化", ui.xss.ran === 0 && ui.xss.attr === null && !ui.xss.leakedGlobal, JSON.stringify(ui.xss));
+  check("跨文档撤销不穿越", ui.undo.title === "文档B" && ui.undo.text.includes("内容B"), JSON.stringify(ui.undo));
+  check("组件复制不产生页面异常", !pageErrors.some(e => /Invalid content for node doc/.test(e)), JSON.stringify(pageErrors));
+  const queuedSave = await page.evaluate(async () => {
+    clearTimeout(dbSaveTimer);
+    state.noteUid = createNoteUid(); state.noteId = null; state.noteVersion = null; state.session = "save-queue-" + Date.now();
+    setEditorHTML('<p class="note-title">队列</p><p>版本A</p>');
+    const first = toolSaveNote(null, true);
+    await new Promise(r => setTimeout(r, 20));
+    setEditorHTML('<p class="note-title">队列</p><p>版本B</p>');
+    const second = toolSaveNote(null, true);
+    const results = await Promise.all([first, second]);
+    clearTimeout(dbSaveTimer);
+    const res = await apiFetch("/api/notes/get", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:state.noteId}) });
+    const data = await res.json();
+    return { results, content:data.note?.content_md || "" };
+  });
+  check("同标签页保存串行且最新版落库", queuedSave.results.every(x => !/^保存冲突/.test(x)) && queuedSave.content.includes("版本B"), JSON.stringify(queuedSave));
+
+  // 动态 new/load 后的 continuation 必须重建为屏幕当前 UID/标题，不能沿用来源 session。
+  const switchedNew = await page.evaluate(async modelPort => {
+    localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/eof`,key:"k",model:"m"}));
+    const oldSession = state.session;
+    await handleToolCalls([{id:"new-sync",type:"function",function:{name:"new_note",arguments:JSON.stringify({title:"同步新页"})}}], 0,
+      {session:oldSession,noteUid:state.noteUid,turn_id:"turn-new",request_id:"req-new",userText:"新建同步新页",quote:null,toolHistory:[]});
+    const active = await (await apiFetch("/api/session")).json();
+    return {uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),serverUid:active.note_uid};
+  }, modelPort);
+  const newReq = modelRequests.at(-1) || {};
+  const newSys = newReq.messages?.[0]?.content || "";
+  check("new_note 后续提示与可见工作区即时一致", switchedNew.title === "同步新页" && switchedNew.serverUid === switchedNew.uid && newSys.includes(switchedNew.uid) && newSys.includes("同步新页") && newSys.includes(switchedNew.session), JSON.stringify(switchedNew));
+
+  const switchedLoad = await page.evaluate(async () => {
+    await toolNewNote("精确目标"); const targetUid = state.noteUid;
+    await toolNewNote("临时来源"); const sourceUid = state.noteUid, sourceSession = state.session;
+    await handleToolCalls([{id:"load-sync",type:"function",function:{name:"load_note",arguments:JSON.stringify({note_uid:targetUid})}}], 0,
+      {session:sourceSession,noteUid:sourceUid,turn_id:"turn-load",request_id:"req-load",userText:"打开精确目标",quote:null,toolHistory:[]});
+    return {targetUid,sourceUid,uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt()};
+  });
+  const loadReq = modelRequests.at(-1) || {};
+  const loadSys = loadReq.messages?.[0]?.content || "";
+  check("load_note 按 UID 精确切换并刷新 continuation", switchedLoad.uid === switchedLoad.targetUid && switchedLoad.uid !== switchedLoad.sourceUid && switchedLoad.title === "精确目标" && loadSys.includes(switchedLoad.targetUid) && loadSys.includes("精确目标"), JSON.stringify(switchedLoad));
+
+  const failedSwitch = await page.evaluate(async targetUid => {
+    const before = {uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),html:workspaceHTML()};
+    const original = __alongsidePM.htmlToDoc;
+    __alongsidePM.htmlToDoc = () => { throw new Error("forced parse failure"); };
+    const result = await toolLoadNote(targetUid);
+    __alongsidePM.htmlToDoc = original;
+    return {before,after:{uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),html:workspaceHTML()},result};
+  }, switchedLoad.sourceUid);
+  check("load 解析失败时屏幕与身份原子保持原状", failedSwitch.before.uid === failedSwitch.after.uid && failedSwitch.before.session === failedSwitch.after.session && failedSwitch.before.title === failedSwitch.after.title && failedSwitch.before.html === failedSwitch.after.html && failedSwitch.result.includes("均未切换"), JSON.stringify(failedSwitch));
+
+  const visibleSave = await page.evaluate(async () => {
+    const visible = __alongsidePM.getTitleText(pmView);
+    await toolSaveNote("模型伪造标题", true);
+    const res = await apiFetch("/api/notes/get", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:state.noteUid})});
+    const data = await res.json(); return {visible,stored:data.note?.title,uid:state.noteUid};
+  });
+  check("save_note 不能用模型参数改写可见标题", visibleSave.stored === visibleSave.visible && visibleSave.stored !== "模型伪造标题", JSON.stringify(visibleSave));
+
+  const conflictTool = await page.evaluate(async () => {
+    const realVersion = state.noteVersion;
+    state.noteVersion = 1; // 制造陈旧 CAS，不改数据库
+    const result = await executeToolCall({id:"stale-save",type:"function",function:{name:"save_note",arguments:"{}"}});
+    const latest = await (await apiFetch("/api/notes/get", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:state.noteUid})})).json();
+    state.noteVersion = latest.note?.version || realVersion; persistCurrentWorkspace();
+    return result;
+  });
+  check("save_note CAS 冲突作为工具失败返回", conflictTool.ok === false && /保存冲突/.test(conflictTool.summary || ""), JSON.stringify(conflictTool));
+
+  const unloadRace = await page.evaluate(() => {
+    const original = navigator.sendBeacon; let sent = 0;
+    try{ Object.defineProperty(navigator, "sendBeacon", {configurable:true,value:()=>{sent++;return true;}}); }catch(e){}
+    setEditorHTML('<p class="note-title">卸载最新版</p><p>必须留在本地</p>');
+    savePending = 1;
+    const flushed = flushBeforeUnload();
+    const envelope = JSON.parse(localStorage.getItem(CURRENT_NOTE_KEY));
+    savePending = 0;
+    try{ Object.defineProperty(navigator, "sendBeacon", {configurable:true,value:original}); }catch(e){}
+    return {flushed,sent,html:envelope.html};
+  });
+  check("在途保存时卸载不发同版本竞速 beacon 且保留最新本地稿", unloadRace.flushed === false && unloadRace.sent === 0 && unloadRace.html.includes("必须留在本地"), JSON.stringify(unloadRace));
+
+  // 无末尾换行的 SSE 与半开流空闲超时
+  const stream = await page.evaluate(async modelPort => {
+    const set = route => localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"}));
+    set("eof"); const eof = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
+    set("hang"); const started = Date.now(); let error = "";
+    try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000 }); }catch(e){ error = e.message; }
+    return { eof, error, elapsed:Date.now() - started };
+  }, modelPort);
+  check("SSE EOF 尾包不丢失", stream.eof.body === "尾包", JSON.stringify(stream));
+  check("半开 SSE 会空闲超时", /stream timeout/.test(stream.error) && stream.elapsed < 3000, JSON.stringify(stream));
+
+  // 纯 file:// 模式仍能加载 PM 编辑器
+  const filePage = await browser.newPage();
+  await filePage.goto("file://" + path.join(ROOT, "alongside-notes.html"), { waitUntil:"domcontentloaded" });
+  await filePage.waitForFunction(() => !!window.pmView, null, { timeout:15000 });
+  check("直接双击 HTML 模式可启动", await filePage.evaluate(() => !!window.pmView));
+  await browser.close();
+
+  // 真实旧 schema 迁移：重复非空 UID 与缺失 UID 都只能重新编号，任何笔记行都不能被删除。
+  const migDir = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-uid-migration-"));
+  for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-pm.css"])
+    fs.copyFileSync(path.join(ROOT, f), path.join(migDir, f));
+  const legacy = new DatabaseSync(path.join(migDir, "alongside.db"));
+  legacy.exec(`CREATE TABLE notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, note_uid TEXT, session TEXT NOT NULL, title TEXT NOT NULL,
+    content_md TEXT NOT NULL, content_html TEXT, words INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now','localtime')), updated_at TEXT DEFAULT (datetime('now','localtime'))
+  )`);
+  const legacyInsert = legacy.prepare("INSERT INTO notes(note_uid,session,title,content_md) VALUES(?,?,?,?)");
+  const duplicateUid = "n-20200101-010101-deadbeef";
+  legacyInsert.run(duplicateUid,"old","旧一","一"); legacyInsert.run(duplicateUid,"old","旧二","二"); legacyInsert.run(null,"old","旧三","三");
+  legacy.close();
+  fs.writeFileSync(path.join(migDir, ".alongside-token"), TOKEN + "\n", {mode:0o600});
+  const migPort = 22900 + Math.floor(Math.random()*200);
+  const migBridge = spawn(process.execPath, [path.join(migDir,"alongside-bridge.js"), String(migPort)], {cwd:migDir,stdio:"ignore"});
+  let migReady = false;
+  for(let i=0;i<80;i++){ try{ if((await fetch(`http://127.0.0.1:${migPort}/`)).ok){migReady=true;break;} }catch(e){} await new Promise(r=>setTimeout(r,100)); }
+  let migrated = {count:0,uniqueCount:0};
+  if(migReady){
+    const migratedDb = new DatabaseSync(path.join(migDir,"alongside.db"));
+    migrated = migratedDb.prepare("SELECT count(*) count, count(DISTINCT note_uid) uniqueCount FROM notes").get(); migratedDb.close();
+  }
+  check("旧库重复/缺失 UID 迁移不删行且全部唯一", migReady && migrated.count === 3 && migrated.uniqueCount === 3, JSON.stringify(migrated));
+  migBridge.kill("SIGTERM"); fs.rmSync(migDir,{recursive:true,force:true});
+
+  console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
+  if(fail) process.exitCode = 1;
+})().catch(err => { console.error("FATAL:", err); process.exitCode = 1; })
+  .finally(() => { bridge.kill("SIGTERM"); model.close(); setTimeout(() => fs.rmSync(tmp, {recursive:true,force:true}), 100); });

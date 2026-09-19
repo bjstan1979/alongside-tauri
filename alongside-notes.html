@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap">
 <!-- 衬线标题字体（离线时自动回退本机宋体栈） -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="./alongside-pm.css">
 <style>
 :root{
   --bg: #f5f5f4;
@@ -209,7 +210,7 @@ body{
 
 .bubble{
   position: fixed; z-index: 46;
-  width: 340px;
+  width: min(340px, calc(100vw - 16px));
   --bs: 1;   /* 字体缩放系数：拖拽改大小时联动 */
   max-height: min(560px, calc(100vh - 120px));
   background: var(--paper);
@@ -710,6 +711,9 @@ body{
   .editor mark[class^="hl-"]{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   a[href]:after{ content: " (" attr(href) ")"; font-size: .8em; color: #666; }
 }
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; }
+}
 </style>
 </head>
 <body>
@@ -767,7 +771,7 @@ body{
 <div id="backlinks"></div>
 
 <!-- 悬浮气泡：收起时是圆球，展开是面板，可拖到任何位置 -->
-<div class="orb" id="orb" title="并肩">
+<div class="orb" id="orb" title="并肩" role="button" tabindex="0" aria-label="展开并肩助手">
   <svg class="mascot" data-state="listen" viewBox="0 0 48 48" aria-hidden="true">
     <ellipse class="m-body" cx="24" cy="26" rx="17" ry="16"/>
     <ellipse class="m-belly" cx="24" cy="31" rx="9" ry="7"/>
@@ -818,7 +822,7 @@ body{
     <button class="b-min" id="refreshBtn" title="重新阅读笔记，开始新的对话"><i class="ph ph-arrows-clockwise"></i></button>
     <button class="b-min" id="minBtn" title="收起"><i class="ph ph-caret-double-right"></i></button>
   </div>
-  <div class="b-thread" id="bThread">
+  <div class="b-thread" id="bThread" role="log" aria-live="polite" aria-relevant="additions">
     <div class="b-empty" id="bEmpty">
       <b>我在看你的笔记，不打扰。</b><br>
       你停顿、划选一句话，或者直接在这里说话，我都会回应。抓标题栏拖到顺眼的位置，右下角能拉大缩小，收起后我变成一个小圆球。
@@ -830,18 +834,18 @@ body{
     <button class="r-x" id="bRefX" title="移除引用"><i class="ph ph-x"></i></button>
   </div>
   <div class="b-inputrow">
-    <textarea id="bInput" rows="1" placeholder="说一句，或者继续写你的"></textarea>
+    <textarea id="bInput" rows="1" aria-label="给并肩助手留言" placeholder="说一句，或者继续写你的"></textarea>
     <button class="b-send" id="bSend" title="发送"><i class="ph ph-paper-plane-tilt"></i></button>
   </div>
-  <div class="resize-h" id="resizeH" title="拖拽右下角调整大小">
+  <div class="resize-h" id="resizeH" title="拖拽右下角调整大小" role="separator" tabindex="0" aria-label="调整助手窗口大小">
     <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M9.5 1.5 L1.5 9.5 M9.5 6 L6 9.5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>
   </div>
 </div>
 
 <button class="sel-btn" id="selBtn"><i class="ph ph-chats-circle"></i>聊聊这句</button>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<div class="log-panel" id="logPanel">
+<div class="log-panel" id="logPanel" role="dialog" aria-label="运行日志" aria-modal="false">
   <div class="lp-head">
     <span>运行日志（最近200条，含模型请求/响应/错误）</span>
     <button class="lp-btn" id="logClear">清空</button>
@@ -851,7 +855,7 @@ body{
   <pre id="logPanelBody"></pre>
 </div>
 
-<div class="settings" id="settings">
+<div class="settings" id="settings" role="dialog" aria-label="设置" aria-modal="true">
   <div class="settings-view open" id="settingsHome">
     <div class="settings-head"><h3>设置</h3></div>
     <div class="settings-home">
@@ -964,20 +968,47 @@ const bWatch = $("#bWatch");
 const selBtn = $("#selBtn");
 const toast = $("#toast");
 
+const CURRENT_NOTE_KEY = "alongside.current_note.v2";
+function readCurrentNoteEnvelope(){
+  try{
+    const v = JSON.parse(localStorage.getItem(CURRENT_NOTE_KEY) || "null");
+    return v && v.schema === 2 && typeof v.html === "string" ? v : null;
+  }catch(e){ return null; }
+}
+function createNoteUid(){
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  const stamp = d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  const bytes = new Uint8Array(4);
+  if(globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else for(let i=0;i<bytes.length;i++) bytes[i] = Math.floor(Math.random()*256);
+  return "n-" + stamp + "-" + [...bytes].map(x => x.toString(16).padStart(2,"0")).join("");
+}
+const initialEnvelope = readCurrentNoteEnvelope();
 const state = {
   mode: "companion",
   lastAI: 0,
   collapsed: false,
   generating: false,
+  activeAbort: null,
   noModelTold: false,   // 无模型提醒只完整说一次
   selection: null,      // 划选带来的引用
   dragSelecting: false, // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
-  blockSeq: 0,           // 工作区块稳定 ID；模型按 ID 定位，避免依赖易碎的全文字符串匹配
-  session: localStorage.getItem("alongside.session") || ("s-" + Date.now()),
+  session: initialEnvelope?.session || localStorage.getItem("alongside.session") || ("s-" + Date.now()),
   activeTurn: null,
   activeRequest: null,
+  noteUid: initialEnvelope?.noteUid || null,
+  noteId: initialEnvelope?.id || null,
+  noteVersion: initialEnvelope?.version || null,
+  workspaceRevision: 0,
+  switchingWorkspace: false,
   memory: ""
 };
+function finishGenerating(){
+  state.generating = false;
+  if(state.activeAbort){ try{ state.activeAbort.abort(); }catch(e){} }
+  state.activeAbort = null;
+  bSend.title = "发送";
+}
 const PAUSE_MS = 2200;
 const COOLDOWN = { quiet: Infinity, companion: 24000, active: 11000 };
 const NOTE_NAME_DEFAULT = "读书会筹备 · 草稿";
@@ -1004,17 +1035,25 @@ const SEED = `
 `.trim();
 
 let dbSaveTimer = null;
-/* 关闭/刷新页面前，把未入库的内容同步保存到数据库。
-   用 sendBeacon（专为页面卸载设计，不阻塞关闭）；
-   不支持时降级为同步 XHR。 */
-window.addEventListener("beforeunload", () => {
+let saveChain = Promise.resolve();
+let savePending = 0;
+/* 关闭/刷新前总是先同步保存本地身份信封。若已有 CAS 保存排队/在途，则不再发一个
+   同 version 的 beacon 与它竞速；最新可见稿由本地信封在下次启动时安全恢复。 */
+function flushBeforeUnload(){
   try{
     clearTimeout(dbSaveTimer);
+    const html = workspaceHTML();
+    persistCurrentWorkspace(html);
+    if(savePending > 0) return false;
+    if(!state.noteUid) state.noteUid = createNoteUid();
     const payload = JSON.stringify({
+      note_uid: state.noteUid,
+      id: state.noteId,
+      expected_version: state.noteVersion,
       session: state.session,
-      title: (NOTE_NAME || NOTE_NAME_DEFAULT).replace(/ · 草稿$/, ""),
+      title: deriveNoteName().replace(/ · 草稿$/, ""),
       content_md: noteToMarkdown(),
-      content_html: workspaceHTML(),
+      content_html: html,
     });
     if(navigator.sendBeacon){
       navigator.sendBeacon(BRIDGE_URL + "/api/notes" + tokenQuery(),
@@ -1027,24 +1066,46 @@ window.addEventListener("beforeunload", () => {
       if(tok) xhr.setRequestHeader("X-Alongside-Token", tok);
       xhr.send(payload);
     }
-  }catch(e){}
-});
-function newBlockId(){
-  state.blockSeq += 1;
-  return "b" + Date.now().toString(36) + "-" + state.blockSeq.toString(36);
+    return true;
+  }catch(e){ return false; }
 }
+window.addEventListener("beforeunload", flushBeforeUnload);
 /* 外部写入适配器：全量替换 PM 文档并更新种子 */
 function setEditorHTML(html){
-  editorSeed = html;
   if(window.pmView && window.__alongsidePM){
+    let doc;
     try{
-      const doc = window.__alongsidePM.htmlToDoc(html);
+      doc = window.__alongsidePM.htmlToDoc(html);
       window.pmView.dispatch(window.pmView.state.tr.replaceWith(0, window.pmView.state.doc.content.size, doc.content).setMeta("alongside-remote", true));
-      window.__alongsidePM.ensurePMBlockIds(window.pmView);
-    }catch(e){ console.error("[PM] 全量替换失败:", e.message); }
+    }catch(e){ console.error("[PM] 全量替换失败:", e.message); return false; }
+    // dispatch 成功即视为屏幕已提交；后处理失败只记日志，不能谎报 false 让身份留在旧笔记。
+    try{ window.__alongsidePM.ensurePMBlockIds(window.pmView); }
+    catch(e){ console.error("[PM] blockId 修复失败:", e.message); }
+    try{ window.__alongsidePM.resetHistory(window.pmView); }
+    catch(e){ console.error("[PM] history 重置失败:", e.message); }
+    editorSeed = html;
+    state.workspaceRevision++;
+    return true;
   }
+  editorSeed = html;
+  state.workspaceRevision++;
+  return true;
 }
 /* 工作区容器判断：PM 模式下 pmHost 也属于工作区（划选/锚点等选区检查用） */
+function commitWorkspace(note, html){
+  state.switchingWorkspace = true;
+  try{
+    // 先让 PM 完成解析和事务；失败时身份仍是原笔记，屏幕与上下文不会分叉。
+    if(!setEditorHTML(html)) return false;
+    setSession(note.session);
+    state.noteUid = note.note_uid;
+    state.noteId = note.id ?? null;
+    state.noteVersion = note.version ?? null;
+    persistCurrentWorkspace(workspaceHTML());
+    updateWatch();
+    return true;
+  }finally{ state.switchingWorkspace = false; }
+}
 function inWorkspace(node){
   return window.pmView && window.pmView.dom && window.pmView.dom.contains(node);
 }
@@ -1054,9 +1115,20 @@ function workspaceHTML(){
     ? window.__alongsidePM.docToHTML(window.pmView.state.doc)
     : editor.innerHTML;
 }
+function persistCurrentWorkspace(html = workspaceHTML()){
+  if(!state.noteUid) state.noteUid = createNoteUid();
+  const envelope = {
+    schema:2, noteUid:state.noteUid, id:state.noteId, session:state.session,
+    version:state.noteVersion, html, updatedAt:new Date().toISOString()
+  };
+  localStorage.setItem(CURRENT_NOTE_KEY, JSON.stringify(envelope));
+  localStorage.setItem("alongside.note", html);   // 旧版兼容；身份以同一信封为准
+  localStorage.setItem("alongside.session", state.session);
+  return envelope;
+}
 function saveAll(){
   try{
-    localStorage.setItem("alongside.note", workspaceHTML());
+    persistCurrentWorkspace();
     localStorage.setItem("alongside.mode", state.mode);
     const t = new Date();
     $("#autosave").textContent = "已保存 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0");
@@ -1064,7 +1136,14 @@ function saveAll(){
   // 数据库自动保存（防抖 5 秒）：笔记与当前会话的对话一一对应，
   // 保证 AI 随时能搜到用户写过的任何内容
   clearTimeout(dbSaveTimer);
-  dbSaveTimer = setTimeout(() => { toolSaveNote(null, true); }, 5000);
+  dbSaveTimer = setTimeout(() => {
+    toolSaveNote(null, true).then(result => {
+      if(/^保存冲突/.test(result)){
+        showToast("自动保存冲突：另一窗口已更新，请刷新处理");
+        dlogErr("autosave", result);
+      }
+    });
+  }, 5000);
 }
 /* 旧版遗留 AI 块补删除按钮：已无 #editor 容器，整段移除（PM 渲染自带完整结构） */
 /* 旧 Markdown 遗留升级改为对种子字符串操作（不再依赖 DOM）：
@@ -1079,7 +1158,17 @@ function upgradeLegacyMarkdown(){
   return true;
 }
 function loadNote(){
-  const saved = localStorage.getItem("alongside.note");
+  const envelope = readCurrentNoteEnvelope();
+  const saved = envelope?.html ?? localStorage.getItem("alongside.note");
+  if(envelope){
+    state.noteUid = envelope.noteUid || null;
+    state.noteId = envelope.id || null;
+    state.noteVersion = envelope.version || null;
+    if(envelope.session) setSession(envelope.session);
+  } else if(saved && saved.trim()) {
+    // 旧草稿没有可证明的数据库身份：立即给它独立 UID，绝不绑定 bridge 的另一篇笔记。
+    state.noteUid = state.noteUid || createNoteUid(); state.noteId = null; state.noteVersion = null;
+  }
   // 只要存过内容就用它（htmlToDoc 能把纯文本/无 <p 的存档包回段落），
   // 只有从未存过才用示例 SEED——不再静默丢弃不合规存档
   editorSeed = (saved && saved.trim()) ? saved : SEED;
@@ -1090,6 +1179,7 @@ function loadNote(){
   }catch(e){
     dlogErr("upgrade", "升级失败: " + e.message);
   }
+  if(saved && !envelope) persistCurrentWorkspace(editorSeed);
   const m = localStorage.getItem("alongside.mode");
   if(m && COOLDOWN.hasOwnProperty(m)){ state.mode = m; syncModeUI(); }
 }
@@ -1213,12 +1303,17 @@ async function refreshBacklinks(){
   }catch(e){ /* 桥接不在：面板留空 */ }
 }
 /* wikilink 点击：跳转到目标笔记（正文点击委托 + 反链面板点击） */
-function openWikiTarget(name){
+async function openWikiTarget(name){
   const clean = String(name || "").trim();
   if(!clean) return;
-  toolLoadNote(clean).then(msg => {
-    showToast("已打开《" + clean + "》");
-  });
+  try{
+    const res = await apiFetch("/api/notes/search", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({q:clean}) });
+    const data = await res.json();
+    const exact = (data.notes || []).filter(n => n.ref === clean);
+    if(exact.length !== 1){ showToast(exact.length ? "有多篇同名笔记，请从搜索结果选择" : "没找到《" + clean + "》"); return; }
+    const msg = await toolLoadNote(exact[0].note_uid);
+    showToast(msg.startsWith("《") ? "已打开《" + clean + "》" : msg);
+  }catch(e){ showToast("打开失败：" + e.message); }
 }
 document.addEventListener("click", e => {
   const wl = e.target.closest(".wikilink");
@@ -1278,12 +1373,17 @@ orb.addEventListener("pointerdown", e=>{
   window.addEventListener("pointerup", up);
   window.addEventListener("pointercancel", cancel);
 });
+orb.addEventListener("keydown", e => {
+  if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggleBubble(); }
+});
 
 /* ---------- 展开 / 收起 ---------- */
 function placeBubbleDefault(){
   const pos = loadBubblePos();
-  const w = Math.max(340, Math.min(pos.w || 340, innerWidth - 16));
-  const h = Math.max(340, Math.min(pos.h || 420, innerHeight - 88));
+  const minW = Math.min(280, innerWidth - 16);
+  const w = Math.max(minW, Math.min(pos.w || 340, innerWidth - 16));
+  const minH = Math.min(280, innerHeight - 16);
+  const h = Math.max(minH, Math.min(pos.h || 420, innerHeight - 16));
   bubble.style.width = w + "px";
   bubble.style.height = h + "px";
   bubble.style.setProperty("--bs", Math.min(w/340, 1.9).toFixed(3));
@@ -1310,37 +1410,45 @@ $("#minBtn").addEventListener("click", ()=> toggleBubble(false));
 /* 刷新：清空对话流，让并肩重读当前笔记并就最新内容重新开口 */
 $("#refreshBtn").addEventListener("click", async ()=>{
   if(state.generating) return;
-  bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>停顿、划选、下锚点，或直接在这里说话。</div>';
-  // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
+  state.generating = true;
+  bSend.title = "停止生成";
   try{
-    const r = await apiFetch("/api/session", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ action: "new" }),
-    });
-    const d = await r.json();
-    if(d.session) setSession(d.session);
-  }catch(e){}
-  hideRef();
-  updateWatch();
-  if(state.mode === "quiet") return;   // 安静模式只清屏，不主动开口
-  if(useRealAPI()){
-    const m = addStreamingMsg();
+    bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>停顿、划选、下锚点，或直接在这里说话。</div>';
+    // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
     try{
-      await callRealAPI(
-        "我重写了笔记，上面是最新全文。请先用两三句话告诉我你现在看到的核心内容和你注意到的一两个值得展开的点，不要复述全文。",
-        null,
-        t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
-      );
-      m.appendChild(el("div", "b-time", timeStr()));
-      const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
-      fullText.querySelectorAll(".b-time").forEach(t => t.remove());
-      logExchange("assistant", { text: fullText.textContent.trim() });
-    }catch(err){
-      removeMsgRow(m);
-      addAIMsg({ body: "重新阅读失败了：" + err.message + "\n笔记内容没问题，重试一次或检查设置。" });
+      const r = await apiFetch("/api/session", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ action: "new" }),
+      });
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      if(!d.session) throw new Error("桥接未返回新会话");
+      setSession(d.session);
+    }catch(e){ showToast("刷新失败：无法创建新会话"); return; }
+    hideRef();
+    updateWatch();
+    if(state.mode === "quiet") return;   // 安静模式只清屏，不主动开口
+    if(useRealAPI()){
+      const m = addStreamingMsg();
+      try{
+        await callRealAPI(
+          "我重写了笔记，上面是最新全文。请先用两三句话告诉我你现在看到的核心内容和你注意到的一两个值得展开的点，不要复述全文。",
+          null,
+          t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
+        );
+        m.appendChild(el("div", "b-time", timeStr()));
+        const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
+        fullText.querySelectorAll(".b-time").forEach(t => t.remove());
+        logExchange("assistant", { text: fullText.textContent.trim() });
+      }catch(err){
+        removeMsgRow(m);
+        addAIMsg({ body: "重新阅读失败了：" + friendlyError(err) + "\n笔记内容没问题，重试一次或检查设置。" });
+      }
+    } else {
+      noModelNotice(true);
     }
-  } else {
-    noModelNotice(true);
+  } finally {
+    finishGenerating();
   }
 });
 
@@ -1355,15 +1463,30 @@ resizeH.addEventListener("pointerdown", e=>{
 });
 resizeH.addEventListener("pointermove", e=>{
   if(!resizing) return;
-  const w = Math.max(340, Math.min(e.clientX - bubble.offsetLeft + 12, innerWidth - bubble.offsetLeft - 8));
-  const h = Math.max(340, Math.min(e.clientY - bubble.offsetTop + 12, innerHeight - bubble.offsetTop - 8));
+  const minW = Math.min(280, innerWidth - 16);
+  const w = Math.max(minW, Math.min(e.clientX - bubble.offsetLeft + 12, innerWidth - bubble.offsetLeft - 8));
+  const minH = Math.min(280, innerHeight - 16);
+  const h = Math.max(minH, Math.min(e.clientY - bubble.offsetTop + 12, innerHeight - bubble.offsetTop - 8));
   bubble.style.width = w + "px";
   bubble.style.height = h + "px";
   bubble.style.maxHeight = "none";
   bubble.style.setProperty("--bs", Math.min(w/340, 1.9).toFixed(3));
 });
-resizeH.addEventListener("pointerup", ()=>{
+const finishResize = ()=>{
   if(resizing){ resizing = false; saveBubblePos(); }
+};
+resizeH.addEventListener("pointerup", finishResize);
+resizeH.addEventListener("pointercancel", finishResize);
+resizeH.addEventListener("lostpointercapture", finishResize);
+resizeH.addEventListener("keydown", e => {
+  const dx = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
+  const dy = e.key === "ArrowDown" ? 16 : e.key === "ArrowUp" ? -16 : 0;
+  if(!dx && !dy) return;
+  e.preventDefault();
+  const w = Math.max(Math.min(280, innerWidth - 16), Math.min(bubble.offsetWidth + dx, innerWidth - bubble.offsetLeft - 8));
+  const h = Math.max(Math.min(280, innerHeight - 16), Math.min(bubble.offsetHeight + dy, innerHeight - bubble.offsetTop - 8));
+  bubble.style.width = w + "px"; bubble.style.height = h + "px";
+  bubble.style.maxHeight = "none"; saveBubblePos();
 });
 /* ---------- 气泡消息 ---------- */
 /* ---------- 对话持久化 ----------
@@ -1546,8 +1669,11 @@ async function aiRespond(userText, quote){
       // 新协议：tool_calls（真正的工具调用）
       if(reply.toolCalls && reply.toolCalls.length){
         removeMsgRow(m);
-        await handleToolCalls(reply.toolCalls);
-        state.generating = false; mascotTalk();
+        await handleToolCalls(reply.toolCalls, 0, {
+          session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
+          request_id:state.activeRequest, userText, quote, toolHistory:[]
+        });
+        finishGenerating(); mascotTalk();
         return;
       }
       // 是否调用工具完全由模型决定。无 tool_calls 时正常展示模型回答；框架只执行和记录真实工具调用。
@@ -1558,7 +1684,7 @@ async function aiRespond(userText, quote){
       } else {
         removeMsgRow(m);
       }
-      state.generating = false;
+      finishGenerating();
       mascotTalk();
       return;
     }
@@ -1567,7 +1693,7 @@ async function aiRespond(userText, quote){
     reply = { body: "" };
     noModelNotice(true);
   }
-  state.generating = false;
+  finishGenerating();
   mascotTalk();
   if(reply.error){
     addAIMsg({ body: "调用模型失败了：" + reply.error + "\n检查一下右上角设置里的接口和 Key。" });
@@ -1715,7 +1841,7 @@ async function executeToolCall(tc){
       return { ok:true, tool:name, summary:args.summary || "长期记忆已更新" };
     }
     if(name === "read_note"){
-      const result = await toolReadNote(args.title, args.offset);
+      const result = await toolReadNote(args.note_uid, args.offset);
       return { ok: !result.startsWith("没找到") && !result.startsWith("读取失败"), tool: name, result };
     }
     if(name === "search_notes"){
@@ -1723,12 +1849,12 @@ async function executeToolCall(tc){
       return { ok:!result.startsWith("搜索失败"), tool:name, query:args.query, result };
     }
     if(name === "load_note"){
-      const summary = await toolLoadNote(args.title);
-      return { ok:summary.includes("已加载到工作区"), tool:name, summary };
+      const summary = await toolLoadNote(args.note_uid);
+      return { ok:summary.includes("已加载到当前可见工作区"), tool:name, summary };
     }
     if(name === "save_note"){
-      const summary = await toolSaveNote(args.title);
-      return { ok:!summary.startsWith("保存失败"), tool:name, summary };
+      const summary = await toolSaveNote(null);
+      return { ok:!/^保存(?:失败|冲突)/.test(summary), tool:name, summary };
     }
     if(name === "new_note"){
       const summary = await toolNewNote(args.title);
@@ -1738,8 +1864,11 @@ async function executeToolCall(tc){
   }catch(err){ return { ok:false, tool:name, error:String(err.message || err) }; }
 }
 async function handleToolCalls(toolCalls, depth = 0, context = null){
-  const ctx = context || { session:state.session, turn_id:state.activeTurn, request_id:state.activeRequest };
-  if(depth > 5){   // 多工具任务（如建笔记→写内容→回到原笔记→加链接）需要更多轮次
+  const ctx = context || {
+    session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
+    request_id:state.activeRequest, userText:"（继续完成当前工具任务）", quote:null, toolHistory:[]
+  };
+  if(depth > 5){
     showToast("工具连续回合过多，先停在这里，你可以继续补充指令");
     dlogErr("tools", "工具回合深度超过 5，停止继续执行");
     return;
@@ -1749,33 +1878,43 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
   }));
   await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls"}, status:"pending" });
+  const results = [];
   for(const tc of normalized){
     const result = await executeToolCall(tc);
+    results.push({ tc, result });
     await logExchange("tool", {
       session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id,
       text: JSON.stringify(result), tool_call_id:tc.id, tool_name:tc.function.name,
       meta:{kind:"tool_result", ok:result.ok}, status:result.ok ? "success" : "error",
     });
   }
+  /* continuation 不再重读旧 session：直接携带本轮合法工具协议，并在请求发出前
+     由 callRealAPI 重新构建当前可见工作区系统提示。load/new 后因此立即切到新 UID。 */
+  const requestText = (ctx.quote ? "【本轮选区，仅供本轮请求】" + ctx.quote + "\n" : "") +
+    "【当前用户请求，优先于全部历史】" + (ctx.userText || "（继续完成当前工具任务）");
+  const toolHistory = (ctx.toolHistory?.length ? ctx.toolHistory.slice() : [{ role:"user", content:requestText }]);
+  toolHistory.push({ role:"assistant", content:null, tool_calls:normalized });
+  for(const {tc, result} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:JSON.stringify(result) });
+  const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory };
   let followup;
   try{
-    followup = await callRealAPI("", null, null, { continuation:true, session:ctx.session });
+    followup = await callRealAPI("", null, null, {
+      continuation:true, session:state.session, historyOverride:toolHistory
+    });
   }catch(err){
-    // continuation 失败不再沿调用链上抛（aiRespond 只在成功分支清 generating）——
-    // 这里就地收尾：给出错误提示并复位状态，避免输入框永久锁死
     dlogErr("tool", "工具后续请求失败: " + (err.message || err));
     addAIMsg({ body: "工具已执行，但模型后续响应失败：" + friendlyError(err), meta:{kind:"tool_result", ok:false} });
-    state.generating = false; mascotTalk();
+    finishGenerating(); mascotTalk();
     return;
   }
-  if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, depth + 1, ctx);
+  if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, depth + 1, nextCtx);
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   addAIMsg({
     body,
     actions: normalized.some(tc => tc.function.name === "edit_workspace") ? [{ label:"撤销修改", onClick:()=>undoWorkspaceChange() }] : null,
     meta:{kind:"response_after_tool"}, skipLog:true,
   });
-  await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool"}, status:"complete" });
+  await logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool"}, status:"complete" });
 }
 
 /* 把底层错误翻译成用户能懂的提示 */
@@ -1816,13 +1955,20 @@ bInput.addEventListener("input", ()=>{
   bInput.style.height = Math.min(bInput.scrollHeight, 100) + "px";
 });
 bInput.addEventListener("keydown", e=>{
-  if(e.key === "Enter" && !e.shiftKey){
+  if(e.key === "Enter" && !e.shiftKey && !e.isComposing){
     e.preventDefault();
     send();
   }
   e.stopPropagation();
 });
-bSend.addEventListener("click", send);
+bSend.addEventListener("click", ()=>{
+  if(state.generating && state.activeAbort){
+    state.activeAbort.abort(new Error("用户停止生成"));
+    bSend.title = "发送";
+    return;
+  }
+  send();
+});
 async function send(){
   const text = bInput.value.trim();
   if(!text || state.generating) return;
@@ -1923,7 +2069,8 @@ const RULES = [
 
 function maybeComment(){
   if(state.mode === "quiet" || state.generating) return;
-  if(!useRealAPI()) return;   // 未接模型时不主动假装关心，避免误导
+  if(!useRealAPI()) return;
+  if(Date.now() - state.lastAI < COOLDOWN[state.mode]) return;   // 未接模型时不主动假装关心，避免误导
   if(window.pmView){
     // PM 模式：从 PM doc 取光标段落文本
     const paraText = window.__alongsidePM.pmCurrentParaText(window.pmView);
@@ -2114,9 +2261,13 @@ function bridgeAvailable(){
    - 响应头超过 timeoutMs 未到达即 AbortController 中止（真实故障场景：服务僵死不响应）；
      响应头到达后即停表，正文/流式传输不指表
    - 友好错误：friendlyError 已有 /abort|timeout/ 分支，无需各调用点重复处理 */
-function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000 } = {}){
+function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000, signal } = {}){
   const url = path.startsWith("/") ? BRIDGE_URL + path : path;
   const ctrl = new AbortController();
+  if(signal){
+    if(signal.aborted) ctrl.abort(signal.reason);
+    else signal.addEventListener("abort", () => ctrl.abort(signal.reason), { once:true });
+  }
   const timer = setTimeout(() => ctrl.abort(new Error("timeout")), Math.max(timeoutMs, 1000));
   const h = { ...headers };
   if(body !== undefined && !h["Content-Type"]) h["Content-Type"] = "application/json";
@@ -2201,11 +2352,18 @@ document.addEventListener("click", e=>{
   if(!del) return;
   e.preventDefault();
   e.stopPropagation();
-  const art = del.closest(".art");
-  if(art){
-    art.remove();
-    saveAll(); updateWatch();
-    showToast("已删除该块");
+  const art = del.closest(".art[data-block-id]");
+  if(art && window.pmView){
+    const bid = art.getAttribute("data-block-id");
+    let found = null;
+    window.pmView.state.doc.forEach((node, offset) => {
+      if(!found && node.type.name === "art" && node.attrs?.blockId === bid) found = { node, offset };
+    });
+    if(found){
+      window.pmView.dispatch(window.pmView.state.tr.delete(found.offset, found.offset + found.node.nodeSize));
+      saveAll(); updateWatch();
+      showToast("已删除该块");
+    }
   }
 });
 /* art 块内的链接：contenteditable 会吞掉点击，委托打开。
@@ -2213,10 +2371,10 @@ document.addEventListener("click", e=>{
 document.addEventListener("click", e=>{
   const a = e.target.closest(".art a[href]");
   if(!a) return;
-  if(e.ctrlKey || e.metaKey){ e.preventDefault(); window.open(a.href, "_blank"); return; }
+  if(e.ctrlKey || e.metaKey){ e.preventDefault(); window.open(a.href, "_blank", "noopener"); return; }
   e.preventDefault();
   e.stopPropagation();
-  window.open(a.href, "_blank");
+  window.open(a.href, "_blank", "noopener");
   showToast("已在新标签页打开链接");
 });
 /* 待办交互行：点击切换完成态（PM 事务更新 payload，随文档持久化与往返保真） */
@@ -2264,42 +2422,11 @@ document.addEventListener("click", e=>{
   let node = null;
   window.pmView.state.doc.forEach(n => { if(!node && n.type.name === "art" && n.attrs?.blockId === bid) node = n; });
   if(!node) return;
-  const doc = window.__alongsidePM.schema.node("doc", null, [node]);
+  const emptyTitle = window.__alongsidePM.schema.nodes.title.create();
+  const doc = window.__alongsidePM.schema.node("doc", null, [emptyTitle, node]);
   const md = window.__alongsidePM.docToMarkdown(doc);
   navigator.clipboard.writeText(md).then(() => showToast("已复制该块的 Markdown")).catch(() => showToast("复制失败：浏览器未授权剪贴板"));
 });
-function tableHTML(src){
-  const rows = src.split(/\n+|。|；|;/).map(s=>s.trim()).filter(Boolean);
-  const cellsOf = r => r.split(/[，,、]/).map(c=>c.trim()).filter(Boolean);
-  const parsed = rows.map(cellsOf);
-  let html;
-  if(parsed.length > 1 && parsed[0].length > 1 && parsed.every(c=>c.length === parsed[0].length)){
-    html = "<tr><th>" + parsed[0].map(esc).join("</th><th>") + "</th></tr>" +
-      parsed.slice(1).map(r=>"<tr><td>" + r.map(esc).join("</td><td>") + "</td></tr>").join("");
-  } else {
-    html = "<tr><th>条目</th><th>内容</th></tr>" +
-      rows.map((r,i)=>"<tr><td>" + (i+1) + "</td><td>" + esc(r) + "</td></tr>").join("");
-  }
-  return artWrap("tbl", "表格", '<table contenteditable="true">' + html + "</table>");
-}
-function mindmapHTML(src){
-  const tops = src.split(/\n+|。|；|;/).map(s=>s.trim()).filter(Boolean);
-  const li = t => {
-    const subs = t.split(/[，,、]/).map(s=>s.trim()).filter(Boolean);
-    if(subs.length > 1){
-      return "<li>" + esc(subs[0]) + "<ul>" + subs.slice(1).map(s=>"<li>"+esc(s)+"</li>").join("") + "</ul></li>";
-    }
-    return "<li>" + esc(t) + "</li>";
-  };
-  return artWrap("mm", "导图", "<ul>" + tops.map(li).join("") + "</ul>");
-}
-function todoHTML(src){
-  const items = src.split(/\n+|。|；|;/).map(s=>s.replace(/^[☐☑\-\s]+/,"").trim()).filter(Boolean);
-  return artWrap("todo", "行动清单", items.map(i=>"<p>☐ " + esc(i) + "</p>").join(""));
-}
-
-/* 在快照的光标位置插入结构化内容 */
-
 /* ---------- 模拟回复 ---------- */
 /* ---------- 无模型诚实提醒：替代过去的模拟回复 ----------
    meta 用 proactive_comment：fetchHistory 会过滤，提醒不会混进将来接入模型后的上下文；
@@ -2364,13 +2491,13 @@ const SYSTEM_PROMPT = [
   "- 一次请求可提交多条 operations。不要因为修改范围大而退回纯文本建议；只要用户要求改，就实际修改。",
   "- markdown 参数里永远不要包含 [block ...] 或 [/block] 标签——它们只是系统提示里的定位标记，不是笔记格式。清空笔记时 markdown 直接传空字符串，不要传孤立的 # 号。",
   "- 标题不在正文 blocks 里：改标题/重命名/加 emoji 到标题，一律用 set_title 工具；不要用 replace_text 在正文里找标题。正文的 ## 开头标题是普通章节标题，用 edit_workspace 改。",
-  "- 双向链接：在正文里写 [[笔记标题]] 可以链接到另一篇笔记（可点击跳转，笔记下方会显示反向链接）。用户说'链接到某篇笔记''关联一下XX'时，在合适的位置插入 [[标题]]（用 search_notes 确认标题存在；目标笔记不存在也可以先写，用户之后会建）。跨笔记操作时（如新建笔记再回到原笔记加链接），先从快照【笔记标题】记住当前笔记的名字，用 load_note 精确回到它——不要猜标题。",
+  "- 双向链接：在正文里写 [[笔记标题]] 可以链接到另一篇笔记（可点击跳转，笔记下方会显示反向链接）。用户说'链接到某篇笔记''关联一下XX'时，在合适的位置插入 [[标题]]（用 search_notes 确认标题存在；目标笔记不存在也可以先写，用户之后会建）。跨笔记操作必须记住 search_notes 返回的 note_uid，并用它 load_note 精确切换；标题可能重复，绝不能靠标题猜。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格（| 列 | 列 |）；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用这种格式：\n> [!ALONGSIDE] 导图\n> - 中心主题\n> - 分支1\n>   - 子项\n> - 分支2。计划/方案类内容也可以用表格或多级标题组织。结论、提醒、风险类要点用提示块：\n> [!tip] 标题（也可用 [!warn] 注意 / [!note] 备注）\n> 要点内容，一行一条。高亮节制使用：==句子== 为黄色荧光笔，==句子=={green}/{blue}/{pink} 为其它色，每屏最多一两处。",
   "- 排版有分寸：每 3~5 段立一个标题，不碎片化；结论、提醒、风险放进 [!tip]/[!warn]，别滥用；长段（五行以上）试着拆出要点；一篇笔记至多一两个组件块，克制才好看。这些都是你替他把笔记收拾体面的手艺，不是任务清单。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 要看数据库里某篇笔记的全文（对比新旧版本、引用旧内容），用 read_note——它是只读的，不会动当前草稿；把旧笔记的内容并进当前草稿时，先 read_note 取材，再用现有的插入操作放到用户指定的位置。长笔记按返回末尾的 offset 提示分段续读，直到读完再动手。",
-  "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。注意 load_note 会替换当前草稿；用户只是想看内容时用 read_note。",
+  "- 用户说'打开/加载某篇笔记'时，先 search_notes 取得唯一 note_uid，再调用 load_note。注意 load_note 会替换当前草稿；用户只是想看内容时用 read_note。",
   "- 用户说'保存''存一下'时，调用 save_note。",
   "- 用户说'新开一篇笔记'时，调用 new_note。",
   "- 你同时承担笔记管理职能：帮用户找回写过的内容，而不是让用户翻历史记录。",
@@ -2457,13 +2584,13 @@ const TOOLS = [
     type: "function",
     function: {
       name: "load_note",
-      description: "把一篇历史笔记加载到用户工作区（替换当前内容）。用户说'打开/加载/切换到某篇笔记'时调用。先用 search_notes 找到目标。",
+      description: "按不可变 note_uid 把一篇历史笔记加载到用户工作区（替换当前内容）。必须先用 search_notes 找到目标；标题可能重复，不能用标题定位。",
       parameters: {
         type: "object",
         properties: {
-          title: { type: "string", description: "要加载的笔记标题" }
+          note_uid: { type: "string", description: "search_notes 返回的唯一笔记标识，如 n-20260919-134500-a1b2c3d4" }
         },
-        required: ["title"]
+        required: ["note_uid"]
       }
     }
   },
@@ -2471,14 +2598,14 @@ const TOOLS = [
     type: "function",
     function: {
       name: "read_note",
-      description: "只读地获取一篇数据库笔记的完整内容，不会影响当前工作区草稿。用于对比新旧版本、引用旧笔记内容、或把旧笔记内容并入当前草稿前的取材（读完用现有插入操作放到用户指定的位置）。先用 search_notes 找到标题。长笔记分段返回：若末尾提示未完，按提示传 offset 续读，直到读完。",
+      description: "按不可变 note_uid 只读数据库笔记全文，不影响当前工作区。先用 search_notes 找到唯一标识。长笔记分段返回：若末尾提示未完，按提示传 offset 续读。",
       parameters: {
         type: "object",
         properties: {
-          title: { type: "string", description: "笔记标题" },
-          offset: { type: "number", description: "起始字符位置。首次调用省略；返回末尾提示『未完』时，传回它给出的 offset 值继续读" }
+          note_uid: { type: "string", description: "search_notes 返回的唯一笔记标识" },
+          offset: { type: "number", description: "起始字符位置。首次省略；未完时传回返回的 offset" }
         },
-        required: ["title"]
+        required: ["note_uid"]
       }
     }
   },
@@ -2486,14 +2613,8 @@ const TOOLS = [
     type: "function",
     function: {
       name: "save_note",
-      description: "保存/更新当前工作区的笔记到数据库（自动按会话与对话关联）。用户说'保存''存一下'时调用；新开笔记后也会自动保存。",
-      parameters: {
-        type: "object",
-        properties: {
-          title: { type: "string", description: "笔记标题，默认用当前工作区标题" }
-        },
-        required: []
-      }
+      description: "保存/更新当前可见工作区到数据库。标题固定取自屏幕上的标题节点，模型不能另传标题。用户说'保存''存一下'时调用。",
+      parameters: { type: "object", properties: {}, required: [] }
     }
   },
   {
@@ -2611,7 +2732,10 @@ function buildSystemPrompt(){
   const memory = state.memory.trim()
     ? "\n\n【跨会话长期记忆；用于理解稳定偏好和约定，不是当前请求】\n" + state.memory.trim()
     : "";
+  if(!state.noteUid) state.noteUid = createNoteUid();
   return SYSTEM_PROMPT + memory
+    + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】\nnote_uid: " + state.noteUid
+    + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
     + "\n\n【笔记正文；block 标签是定位元数据，不是正文】" + truncNote + "\n" + blocks.join("\n\n");
 }
@@ -2663,8 +2787,12 @@ async function fetchHistory(turns = 8, session = state.session){
 
 async function callRealAPI(userText, quote, onDelta, options = {}){
   const c = cfg();
+  const contextIdentity = { noteUid:state.noteUid, revision:state.workspaceRevision, session:state.session };
   const sysPrompt = buildSystemPrompt();
-  const history = await fetchHistory(8, options.session || state.session);
+  contextIdentity.noteUid = state.noteUid; // buildSystemPrompt 可为首次草稿分配 UID
+  const history = options.historyOverride ? options.historyOverride.slice() : await fetchHistory(8, options.session || state.session);
+  if(state.noteUid !== contextIdentity.noteUid || state.workspaceRevision !== contextIdentity.revision || state.session !== contextIdentity.session)
+    throw new Error("workspace context changed before request; retry");
   if(!options.continuation){
     const last = history[history.length - 1];
     if(last?.role === "user" && last.content === userText) history.pop();
@@ -2674,13 +2802,21 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
   const t0 = Date.now();
+  const requestCtrl = new AbortController();
+  state.activeAbort = requestCtrl;
+  bSend.title = "停止生成";
+  const releaseRequest = () => {
+    if(state.activeAbort === requestCtrl) state.activeAbort = null;
+    if(!state.activeAbort) bSend.title = "发送";
+  };
   const res = await apiFetch(c.base.replace(/\/$/,"") + "/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Authorization": "Bearer " + c.key,
     },
-    timeoutMs: 180000,   // 非流式长生成可能超过一分钟；流式响应头到达即停表
+    timeoutMs: 180000,   // 响应头超时；流式正文另有空闲超时
+    signal: requestCtrl.signal,
     body: JSON.stringify({
       model: c.model,
       messages: [
@@ -2707,8 +2843,10 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(msg.tool_calls && msg.tool_calls.length){
       dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map(t => t.function?.name).join(", "));
       const contentText = stripThink(msg.content?.trim() || "");
+      releaseRequest();
       return { toolCalls: msg.tool_calls, body: contentText };
     }
+    releaseRequest();
     return { body: stripThink(msg.content?.trim() || "（模型返回为空）") };
   }
   /* 流式：边收边剥 think，把可见增量交给 onDelta（需求2 的实时性基础） */
@@ -2744,47 +2882,64 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(dirty) onDelta(visible);
   };
   let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0, toolCalls = null;
+  const consumeSSELine = line => {
+    line = line.trim();
+    if(!line.startsWith("data:")) { if(line) dlogErr("SSE", "非data行: " + line.slice(0, 120)); return; }
+    const p = line.slice(5).trim();
+    if(p === "[DONE]") return;
+    try{
+      const j = JSON.parse(p);
+      if(j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
+      const delta = j.choices?.[0]?.delta;
+      if(delta?.tool_calls){
+        toolCalls = toolCalls || [];
+        for(const tc of delta.tool_calls){
+          const idx = tc.index != null ? tc.index : 0;
+          if(!toolCalls[idx]) toolCalls[idx] = { function: { name: "", arguments: "" } };
+          if(tc.id) toolCalls[idx].id = tc.id;
+          if(tc.function?.name) toolCalls[idx].function.name += tc.function.name;
+          if(tc.function?.arguments) toolCalls[idx].function.arguments += tc.function.arguments;
+        }
+      }
+      const d = delta?.content;
+      if(d){ sseChunks++; feed(d); }
+    }catch(e){ sseParseFails++; dlogErr("SSE", "chunk解析失败#" + sseParseFails + ": " + p.slice(0, 120)); }
+  };
+  const idleMs = Math.max(Number(options.streamIdleMs) || 60000, 1000);
   while(true){
-    const {done, value} = await reader.read();
+    let timer, packet;
+    try{
+      packet = await Promise.race([
+        reader.read(),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("stream timeout")), idleMs); }),
+      ]);
+    }catch(err){
+      try{ await reader.cancel(err.message); }catch(e){}
+      requestCtrl.abort(err);
+      throw err;
+    }finally{ clearTimeout(timer); }
+    const {done, value} = packet;
     if(done){
       buf2 += dec.decode();   // flush 解码器：多字节字符恰在流末尾被截时不再丢字
+      if(buf2.trim()) consumeSSELine(buf2);   // 合法 SSE 可在无末尾换行时直接 EOF
       if(raw){ if(!inThink){ visible += raw; } raw = ""; }   // EOF 冲刷；未闭合的 <think> 内容不外泄
       break;
     }
     buf2 += dec.decode(value, {stream:true});
     let nl;
     while((nl = buf2.indexOf("\n")) >= 0){
-      const line = buf2.slice(0, nl).trim();
+      consumeSSELine(buf2.slice(0, nl));
       buf2 = buf2.slice(nl + 1);
-      if(!line.startsWith("data:")) { if(line) dlogErr("SSE", "非data行: " + line.slice(0, 120)); continue; }
-      const p = line.slice(5).trim();
-      if(p === "[DONE]") continue;
-      try{
-        const j = JSON.parse(p);
-        if(j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
-        const delta = j.choices?.[0]?.delta;
-        if(delta?.tool_calls){
-          toolCalls = toolCalls || [];
-          for(const tc of delta.tool_calls){
-            const idx = tc.index != null ? tc.index : 0;
-            if(!toolCalls[idx]) toolCalls[idx] = { function: { name: "", arguments: "" } };
-            if(tc.id) toolCalls[idx].id = tc.id;
-            if(tc.function?.name) toolCalls[idx].function.name += tc.function.name;
-            if(tc.function?.arguments) toolCalls[idx].function.arguments += tc.function.arguments;
-          }
-        }
-        const d = delta?.content;
-        if(d){ sseChunks++; feed(d); }
-      }catch(e){ sseParseFails++; dlogErr("SSE", "chunk解析失败#" + sseParseFails + ": " + p.slice(0, 120)); }
     }
   }
   dlogRes("stream", "chunks=" + sseChunks + " | 解析失败=" + sseParseFails +
     " | finish=" + finishReason + " | visible=" + visible.length + "字 | raw=" + raw.length + "字" +
     (toolCalls ? " | tool_calls=" + toolCalls.length : "") +
     (visible.length === 0 ? " | 可见内容为空! raw=" + JSON.stringify(raw.slice(0,150)) : ""));
-  if(toolCalls && toolCalls.length) return { toolCalls, body: "", finishReason };
+  if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: "", finishReason }; }
   const body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim() || "（模型返回为空）";
   if(body === "（模型返回为空）") dlogErr("callRealAPI", "空回复! finish=" + finishReason + " raw=" + JSON.stringify(raw.slice(0,200)));
+  releaseRequest();
   return { body, finishReason };
 }
 /* 剥掉推理模型的思考标签（MiniMax-M3 等会输出 <think>…</think>） */
@@ -2836,6 +2991,9 @@ function mdToNoteHTML(md){
       const body = [];
       let tableLines = [];
       while(i < lines.length && !lines[i].startsWith("> [!ALONGSIDE]")){
+        if(/^<!--\s*\/ALONGSIDE\s*-->$/.test(lines[i].trim())){ i++; break; }
+        // 新格式有显式结束标记；旧格式由首个空行终止，防止把组件后的普通正文吞入组件。
+        if(!lines[i].trim()){ i++; break; }
         const stripQ = lines[i].replace(/^\s*>\s?/, "");   // 引用前缀剥离：模型在 md 里用 > 包裹块内容
         if(/^\s*\|/.test(stripQ)) tableLines.push(stripQ);
         else if(stripQ.trim()) body.push(stripQ);
@@ -2864,9 +3022,20 @@ function mdToNoteHTML(md){
       }
       if(tableLines.length >= 2){
         const rows = tableLines.filter(r => !/^\s*\|?[-\s|]+\|?\s*$/.test(r));
-        const tr = r => { const cells = r.trim().replace(/\\\|/g, "\u0000").replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.replace(/\u0000/g, "|").trim()); return "<tr>" + cells.map(c=>"<td>"+escT(c)+"</td>").join("") + "</tr>"; };
+        const tr = (r, rowIndex) => {
+          const cells = r.trim().replace(/\\\|/g, "\u0000").replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.replace(/\u0000/g, "|").trim());
+          const tag = rowIndex === 0 ? "th" : "td";
+          return "<tr>" + cells.map(c=>"<"+tag+">"+escT(c)+"</"+tag+">").join("") + "</tr>";
+        };
         out.push(artWrap("tbl", label, '<table contenteditable="true">' + rows.map(tr).join("") + "</table>"));
-      } else if(body.some(b => /^\s*-\s/.test(b))){
+      } else if(body.length && body.every(b => /^\s*-\s*\[[ xX]\]\s+/.test(b))){
+        const html = body.map(b => {
+          const m = b.match(/^\s*-\s*\[([ xX])\]\s+(.*)$/);
+          const done = m[1].toLowerCase() === "x";
+          return '<div class="todo-row' + (done ? " done" : "") + '"><span class="todo-box"></span><span class="todo-txt">' + escT(m[2]) + "</span></div>";
+        }).join("");
+        out.push(artWrap("todo", label, html));
+      } else if(body.length && body.every(b => /^\s*-\s/.test(b))){
         let html = "<ul>", depth = 0;
         body.forEach(b => {
           const m = b.match(/^(\s*)-\s(.*)$/);
@@ -2999,7 +3168,7 @@ function downloadMD(){
   showToast("已存为 .md 文件");
 }
 function loadMDFile(){
-  if(!confirm("导入 Markdown 会覆盖当前工作区内容（当前内容仍保留在数据库历史中），继续吗？")) return;
+  if(!confirm("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？")) return;
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = ".md,.markdown,.txt";
   inp.onchange = () => {
@@ -3007,9 +3176,11 @@ function loadMDFile(){
     if(!f) return;
     const r = new FileReader();
     r.onload = () => {
+      try{ localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML()); }
+      catch(e){ showToast("无法创建本地备份，已取消导入"); return; }
       setEditorHTML(mdToNoteHTMLSafe(String(r.result)));
       saveAll(); updateWatch();
-      showToast("已读入「" + f.name + "」");
+      showToast("已读入「" + f.name + "」；原内容已本地备份");
     };
     r.onerror = () => showToast("文件读取失败，请重试");
     r.readAsText(f);
@@ -3335,15 +3506,15 @@ function updateFmtBtnState(){
 }
 
 /* ---------- 笔记管理工具（数据库后端） ---------- */
-async function toolReadNote(title, offset){
-  title = cleanTitle(title);
+async function toolReadNote(noteUid, offset){
+  noteUid = String(noteUid || "").trim();
   try{
     const res = await apiFetch("/api/notes/get", {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ title }),
+      body: JSON.stringify({ note_uid:noteUid }),
     });
     const data = await res.json().catch(() => ({}));
-    if(!res.ok || !data.note) return "没找到《" + title + "》。可以先用 search_notes 检索确认标题。";
+    if(!res.ok || !data.note) return "没找到 note_uid=" + noteUid + "。请先用 search_notes 取得准确标识。";
     const md = data.note.content_md || "";
     const total = md.length;
     let start = Math.max(0, parseInt(offset, 10) || 0);
@@ -3351,7 +3522,7 @@ async function toolReadNote(title, offset){
     const CHUNK = 12000;   // 单次返回上限；更长用 offset 续读
     const slice = md.slice(start, start + CHUNK);
     const end = start + slice.length;
-    let head = "《" + data.note.title + "》（" + (data.note.words || "?") + " 字，最后更新 " + (data.note.updated_at || "?") + "，全文共 " + total + " 字符）";
+    let head = "《" + data.note.title + "》（note_uid=" + data.note.note_uid + "，" + (data.note.words || "?") + " 字，最后更新 " + (data.note.updated_at || "?") + "，全文共 " + total + " 字符）";
     head += "\n内容为 Markdown：图片以 ![](/images/…) 路径表示，其 alt 说明在紧随的注释里；表格为管道行。";
     head += "\n【本次返回第 " + (start + 1) + "–" + end + " 字符】\n\n";
     const foot = end < total
@@ -3373,7 +3544,7 @@ async function toolSearchNotes(query){
     if(data.notes && data.notes.length){
       parts.push("找到 " + data.notes.length + " 篇相关笔记：");
       data.notes.slice(0, 5).forEach(n => {
-        parts.push("《" + n.ref + "》(" + (n.updated_at||"") + ")：" + (n.snippet || "").replace(/\n/g, " ").slice(0, 80));
+        parts.push("[note_uid=" + n.note_uid + "]《" + n.ref + "》（" + (n.words||0) + " 字，" + (n.at||n.updated_at||"") + "）：" + (n.snippet || "").replace(/\n/g, " ").slice(0, 80));
       });
     }
     if(data.messages && data.messages.length){
@@ -3393,60 +3564,79 @@ async function toolSearchNotes(query){
 function cleanTitle(t){
   return String(t || "").replace(/[《》「」"'']/g, "").trim();
 }
-async function toolLoadNote(title){
-  title = cleanTitle(title);
+async function toolLoadNote(noteUid){
+  if(state.activeAbort) state.activeAbort.abort("workspace switched");
+  noteUid = String(noteUid || "").trim();
   try{
     const res = await apiFetch("/api/notes/get", {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ title }),
+      body: JSON.stringify({ note_uid:noteUid }),
     });
-    if(!res.ok) return "没找到《" + title + "》这篇笔记。可以让我先搜索一下你都有哪些笔记。";
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok || !data.note) return "没找到 note_uid=" + noteUid + "。请先用 search_notes 取得准确标识。";
     const note = data.note;
-    // 当前笔记先保存
-    await toolSaveNote(null, true);
-    // 加载到工作区：content_md 是真相源（MD 渲染保证格式一致），
-    // content_html 只是没有MD时的兜底
-    if(note.content_md){
-      setEditorHTML(mdToNoteHTMLSafe(note.content_md));
-    } else if(note.content_html){
-      setEditorHTML(note.content_html);
-    }
-    // 会话切换到该笔记的 session
-    setSession(note.session);
-    apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session}) }).catch(()=>{});
-    localStorage.setItem("alongside.note", workspaceHTML());
-    // 对话流切换：显示该笔记会话的提示（历史对话在数据库里，需要时让AI查）
+    // 获取目标成功后才保存当前笔记；保存失败则绝不替换屏幕。
+    clearTimeout(dbSaveTimer);
+    const saveResult = await toolSaveNote(null, true);
+    if(/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n当前笔记仍保留在工作区，未切换。";
+    const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || '<p class="note-title"></p><p></p>');
+    if(!commitWorkspace({session:note.session,note_uid:note.note_uid,id:note.id,version:note.version || 1}, html))
+      return "加载失败：目标笔记无法解析，当前工作区和身份均未切换。";
+    apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session, note_uid:note.note_uid}) })
+      .catch(e => dlogErr("load_note", "服务端当前指针更新失败：" + e.message));
     clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。想找之前聊过什么，直接问我。');
-    updateWatch(); saveAll();
-    clearTimeout(refreshBacklinks._t); refreshBacklinks();   // 反链面板立即刷新
-    return "《" + note.title + "》已加载到工作区（" + (note.words||"?") + " 字，最后更新 " + (note.updated_at||"") + "）。光标就位，继续写吧。";
+    updateWatch();
+    clearTimeout(refreshBacklinks._t); refreshBacklinks();
+    return "《" + note.title + "》已加载到当前可见工作区（note_uid=" + note.note_uid + "，" + (note.words||0) + " 字）。后续上下文已同步切换。";
   }catch(e){
     return "加载失败：" + e.message;
   }
 }
 
-async function toolSaveNote(title, silent){
+async function performSaveNote(snapshot, silent){
   try{
-    const md = noteToMarkdown();
-    const t = (title || NOTE_NAME || NOTE_NAME_DEFAULT).replace(/ · 草稿$/, "");
+    // 同一 UID 的前序串行保存完成后，使用它刚返回的 version；内容仍是调用瞬间的可见快照。
+    const expectedVersion = state.noteUid === snapshot.noteUid ? state.noteVersion : snapshot.version;
+    const id = state.noteUid === snapshot.noteUid ? state.noteId : snapshot.id;
     const res = await apiFetch("/api/notes", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
-        session: state.session,
-        title: t,
-        content_md: md,
-        content_html: workspaceHTML(),
+        note_uid:snapshot.noteUid, id, expected_version:expectedVersion,
+        session:snapshot.session, title:snapshot.title,
+        content_md:snapshot.md, content_html:snapshot.html,
       }),
     });
+    if(res.status === 409) return "保存冲突：note_uid=" + snapshot.noteUid + " 已在另一个窗口更新，请先刷新并选择要保留的版本。";
     if(!res.ok) return "保存失败：HTTP " + res.status;
     const data = await res.json();
+    // 旧 UID 的迟到响应永远不能改写当前工作区身份或服务端最后打开指针。
+    if(state.noteUid === snapshot.noteUid){
+      apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"set", session:snapshot.session, note_uid:snapshot.noteUid}) }).catch(() => {});
+      state.noteId = data.id;
+      state.noteVersion = data.version;
+      persistCurrentWorkspace();
+    }
     if(!silent) showToast(data.updated ? "笔记已更新到数据库" : "笔记已保存到数据库");
-    dlogRes("save_note", (data.updated ? "更新" : "新建") + "《" + t + "》");
-    return data.updated ? "《" + t + "》已更新（数据库，会话 " + state.session + "）。" : "《" + t + "》已保存到数据库。";
+    dlogRes("save_note", (data.updated ? "更新" : "新建") + "[" + snapshot.noteUid + "]《" + snapshot.title + "》");
+    return (data.updated ? "已更新" : "已保存") + "当前可见笔记《" + snapshot.title + "》（note_uid=" + snapshot.noteUid + "）。";
   }catch(e){
     return "保存失败：" + e.message + "\n（桥接服务可能没在运行）";
   }
+}
+/* 每次入队捕获完整可见快照，避免切换后再读 PM 而把新内容写进旧笔记。 */
+function toolSaveNote(_ignoredTitle, silent){
+  if(!state.noteUid) state.noteUid = createNoteUid();
+  const snapshot = {
+    noteUid:state.noteUid, id:state.noteId, version:state.noteVersion, session:state.session,
+    title:deriveNoteName().replace(/ · 草稿$/, ""), md:noteToMarkdown(), html:workspaceHTML()
+  };
+  persistCurrentWorkspace(snapshot.html);
+  const run = () => performSaveNote(snapshot, silent);
+  savePending++;
+  const next = saveChain.then(run, run).finally(() => { savePending = Math.max(0, savePending - 1); });
+  saveChain = next.catch(() => {});
+  return next;
 }
 
 /* 清空气泡对话流（新会话起点） */
@@ -3456,31 +3646,43 @@ function clearBubbleThread(hint){
   state.activeThread = null;
 }
 async function toolNewNote(title){
-  // 当前笔记先保存（草稿无有效标题时给可辨识的名字，不落成默认值）
+  if(state.activeAbort) state.activeAbort.abort("workspace switched");
+  title = cleanTitle(title) || "未命名笔记";
   if(!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT){
     const t = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
-    if(!t || !t.trim()) NOTE_NAME = "未命名草稿 " + new Date().toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    if(!t || !t.trim()) NOTE_NAME = "未命名草稿 " + new Date().toLocaleString("zh-CN", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" });
   }
-  await toolSaveNote(null, true);
-  // 新会话：对话与笔记都归属新会话
+  clearTimeout(dbSaveTimer);
+  const saveResult = await toolSaveNote(null, true);
+  if(/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。";
+  let newSession;
+  const previousIdentity = {session:state.session, note_uid:state.noteUid};
+  const plannedUid = createNoteUid();
   try{
     const r = await apiFetch("/api/session", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ action: "new" }),
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"new", note_uid:plannedUid}),
     });
-    const d = await r.json();
-    if(d.session) setSession(d.session);
-  }catch(e){}
-  setEditorHTML("<p class=\"h\">" + esc(title || "未命名笔记") + "</p><p></p>");
-  localStorage.removeItem("alongside.note");
-  // 新会话：气泡对话流也清空，历史留在数据库，屏幕从零开始
-  clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title || "未命名笔记") + '》想聊什么，直接说。');
-  saveAll(); updateWatch();
+    const d = await r.json().catch(() => ({}));
+    if(!r.ok || !d.session) return "新建失败：无法创建新会话，当前草稿未被覆盖。";
+    newSession = d.session;
+  }catch(e){ return "新建失败：" + e.message + "。当前草稿未被覆盖。"; }
+  const newHtml = '<p class="note-title">' + esc(title) + '</p><p></p>';
+  if(!commitWorkspace({session:newSession,note_uid:plannedUid,id:null,version:null}, newHtml)){
+    apiFetch("/api/session", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set",session:previousIdentity.session,note_uid:previousIdentity.note_uid})}).catch(() => {});
+    return "新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。";
+  }
+  clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
+  updateWatch();
+  // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
+  clearTimeout(dbSaveTimer);
+  const initialSave = await toolSaveNote(null, true);
+  if(/^(保存失败|保存冲突)/.test(initialSave))
+    return "新建失败：新工作区已安全保存在本地（note_uid=" + state.noteUid + "），但数据库创建失败：" + initialSave;
   window.pmView.focus();
   const end = window.pmView.state.doc.content.size;
   window.pmView.dispatch(window.pmView.state.tr.setSelection(
     __alongsidePM.TextSelection.near(window.pmView.state.doc.resolve(end - 1))));
-  return "新笔记《" + (title || "未命名笔记") + "》已创建，对话也开了新会话。刚才那篇已自动保存，随时可以让我调回来。";
+  return "新笔记《" + title + "》已创建（note_uid=" + state.noteUid + "），当前可见工作区与后续上下文已同步切换。";
 }
 
 /* ---------- 工作区字体大小 ---------- */
@@ -3503,31 +3705,53 @@ $("#fontReset").addEventListener("click", ()=> applyFontSize(FS_DEF));
 
 /* ---------- 启动 ---------- */
 async function restorePersistentSession(){
-  const local = localStorage.getItem("alongside.session");
+  const envelope = readCurrentNoteEnvelope();
+  const legacyHtml = !envelope && localStorage.getItem("alongside.note");
+  const local = envelope?.session || localStorage.getItem("alongside.session");
   try{
+    // v2 信封的身份与内容不可拆开；它是本标签页的权威。
+    if(envelope){
+      if(local) setSession(local);
+      if(local) await apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:local, note_uid:state.noteUid}) });
+      return;
+    }
+    // 旧版只有 HTML，无法证明旧 session 属于这份草稿：两者同时换新，避免正文与旧对话错绑。
+    if(legacyHtml){
+      state.noteUid = state.noteUid || createNoteUid();
+      const fallback = "s-local-" + Date.now() + "-" + Math.random().toString(36).slice(2,8);
+      const r = await apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"new", note_uid:state.noteUid}) });
+      const data = r.ok ? await r.json() : {};
+      setSession(data.session || fallback);
+      return;
+    }
     const res = await apiFetch("/api/session");
     const data = res.ok ? await res.json() : {};
-    // bridge 的 current_session 是跨重启的权威值；localStorage 仅在 bridge 不可用时兜底。
-    const session = data.session || local;
-    if(session) setSession(session);
-    if(!data.session && local){
-      await apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:local}) });
-    }
-  }catch(e){ if(local) setSession(local); }
+    if(data.session) setSession(data.session);
+    if(data.note_uid) state.noteUid = data.note_uid;
+    else if(!data.session && local) setSession(local);
+  }catch(e){
+    if(legacyHtml) setSession("s-local-" + Date.now() + "-" + Math.random().toString(36).slice(2,8));
+    else if(local) setSession(local);
+  }
 }
 async function restoreWorkspaceForSession(){
   try{
+    const envelope = readCurrentNoteEnvelope();
     const res = await apiFetch("/api/notes/get", {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({ session:state.session }),
+      body:JSON.stringify(state.noteUid ? { note_uid:state.noteUid } : { session:state.session }),
     });
     if(!res.ok) return false;
     const { note } = await res.json();
     if(!note) return false;
+    state.noteUid = note.note_uid;
+    state.noteId = note.id;
+    state.noteVersion = note.version || 1;
+    setSession(note.session);
     // 一致性保护：本地草稿与库内版本不同时，不再静默选边——
     // 旧版静默保本地会丢掉用户在其他设备/标签页的更新，静默换库则会丢本地未保存修改。
     // 改为：检测到冲突时把选择权交给用户（对话流出两个按钮）。
-    const localHtml = localStorage.getItem("alongside.note");
+    const localHtml = envelope?.html ?? localStorage.getItem("alongside.note");
     const dbHtml = note.content_html || (note.content_md ? mdToNoteHTMLSafe(note.content_md) : "");
     const norm = h => (h || "").replace(/\s+/g, " ").replace(/ data-block-id="[^"]*"/g, "").trim();
     if(localHtml && dbHtml && norm(localHtml) !== norm(dbHtml)){
@@ -3537,7 +3761,7 @@ async function restoreWorkspaceForSession(){
       setTimeout(() => {
         if(!state._conflictPending) return;   // 已由 boot 在历史恢复后处理
         addAIMsg({
-          body: "这篇笔记有<b>两个不同的版本</b>：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + (note.updated_at || "?") + "）。用哪个？",
+          body: "这篇笔记有两个不同的版本：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + (note.updated_at || "?") + "）。用哪个？",
           actions: [
             { label: "保留本地草稿", onClick: () => { addAIMsg({ body: "好，继续用本地草稿。数据库版本还留着，随时可以在笔记列表里打开对比。" }); } },
             { label: "用数据库版本", onClick: () => {
@@ -3553,6 +3777,7 @@ async function restoreWorkspaceForSession(){
       return false;   // 默认先保持本地（现状），用户可一键切换
     }
     setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""));
+    persistCurrentWorkspace(workspaceHTML());
     updateWatch();
     return true;
   }catch(e){ return false; }
@@ -3578,15 +3803,14 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
   pmHost.id = "pmHost";
   $(".page").prepend(pmHost);
   const script = document.createElement("script");
-  script.src = "/alongside-pm.js";
+  script.src = "./alongside-pm.js";
   script.onload = () => {
     try{
       // 注入完整 markdown 转换器：模型 markdown 的表格/待办/引用收敛为对应 PM 节点
       if(window.__alongsidePM.setMdToPMConverter){
         window.__alongsidePM.setMdToPMConverter(md => {
           const html = mdToNoteHTMLSafe(md);
-          const doc = window.__alongsidePM.htmlToDoc(html);
-          return doc.content;
+          return window.__alongsidePM.htmlToFragment(html);
         });
       }
       window.pmView = window.__alongsidePM.createPMEditor(
@@ -3595,9 +3819,16 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
         { onTransaction: (tr, state) => {
             // PM doc 变化：blockId 修正 + 保存 + 停顿观察（不再写任何镜像 DOM）
             if (tr.docChanged) {
+              state.workspaceRevision++;
+              if(!tr.getMeta("alongside-remote") && state.generating && state.activeAbort){
+                state.activeAbort.abort("workspace edited");
+                showToast("工作区已变化，已停止旧上下文回复");
+              }
               window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
-              updateWatch(); saveAll();
-              if(!tr.getMeta("alongside-remote")) armPauseTimer();    // 停顿观察：用户真实输入（工具批量写入不算）
+              if(!state.switchingWorkspace){
+                updateWatch(); saveAll();
+                if(!tr.getMeta("alongside-remote")) armPauseTimer();
+              }    // 停顿观察：用户真实输入（工具批量写入不算）
             }
           } }
       );
@@ -3649,7 +3880,7 @@ const restored = await restoreHistory();
 if(state._conflictPending){
   const c = state._conflictPending; state._conflictPending = null;
   addAIMsg({
-    body: "这篇笔记有<b>两个不同的版本</b>：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + c.updatedAt + "）。用哪个？",
+    body: "这篇笔记有两个不同的版本：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + c.updatedAt + "）。用哪个？",
     actions: [
       { label: "保留本地草稿", onClick: () => { addAIMsg({ body: "好，继续用本地草稿。数据库版本还留着，随时可以在笔记列表里打开对比。" }); } },
       { label: "用数据库版本", onClick: () => {
@@ -3698,7 +3929,7 @@ async function startupGreeting(){
   } else {
     noModelNotice(true);
   }
-  state.generating = false;
+  finishGenerating();
   setMascot(state.mode === "quiet" ? "sleep" : "listen");
   mascotTalk();
   state.lastAI = Date.now();

@@ -24,6 +24,7 @@ docs/bughunt-ai-snaps/
 
 # 跨会话长期记忆（含个人信息，运行时数据）
 memory.md
+memory-*.md
 
 # 桥接访问令牌
 .alongside-token

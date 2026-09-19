@@ -60,7 +60,7 @@ const waitPort = async (port, tries = 50) => {
   await __tb(page, TOKEN);
   let cfg = null;
   try{ cfg = __tb.modelCfg(); await __tb.applyCfg(page); }catch(e){ console.log("  ⚠ 真实模型配置缺失，T8 跳过"); }
-  await page.goto(BASE, { waitUntil: "networkidle" });
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
   await page.waitForTimeout(600);
 
@@ -96,7 +96,7 @@ const waitPort = async (port, tries = 50) => {
       window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "replace_all", markdown: md }]);
       const d3 = document.createElement("div");
       d3.innerHTML = workspaceHTML();
-      out.reimportCell = [...d3.querySelectorAll("td")].map(x => x.textContent);
+      out.reimportCell = [...d3.querySelectorAll("th,td")].map(x => x.textContent);
       return out;
     });
     check("T3a 转义竖线导入为字面 |", r.importHeads.join(",") === "A,B|C", JSON.stringify(r.importHeads));
@@ -136,8 +136,12 @@ const waitPort = async (port, tries = 50) => {
 
   /* ---- T6 loadNote 不吞存档 ---- */
   {
-    await page.evaluate(() => localStorage.setItem("alongside.note", "<p>纯文本存档标记XYZQ</p>"));
-    await page.reload({ waitUntil: "networkidle" });
+    await page.evaluate(() => {
+      window.removeEventListener("beforeunload", flushBeforeUnload); // 防止当前新版在 reload 前又补回 v2 信封
+      localStorage.removeItem("alongside.current_note.v2"); // 模拟真正的旧版：只有 HTML，没有身份信封
+      localStorage.setItem("alongside.note", "<p>纯文本存档标记XYZQ</p>");
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
     const kept = await page.evaluate(() => window.pmView.state.doc.textContent.includes("纯文本存档标记XYZQ"));
     check("T6 存档内容保留（不被静默换成 SEED）", kept);
@@ -155,7 +159,7 @@ const waitPort = async (port, tries = 50) => {
     check("T7 正文恰以 HH:MM 结尾不被截", ok);
   }
 
-  /* ---- T8 真实模型流式 + think 剥离 ---- */
+  /* ---- T8 真实模型流式 + think 剥离；T9 真 provider 工具切换链路 ---- */
   if(cfg){
     try{
       const r = await page.evaluate(() => new Promise((resolve) => {
@@ -172,7 +176,24 @@ const waitPort = async (port, tries = 50) => {
         check("T8a 流式回复无 <think> 泄漏", !r.leaked && !r.body.includes("<think"), r.body.slice(0, 60));
         check("T8b 回复非空", r.body && r.body.length > 4, JSON.stringify(r.body || "").slice(0, 60));
       }
-    }catch(e){ check("T8 真实模型流式", false, String(e).slice(0, 100)); }
+      const marker = "真实链路-" + Date.now();
+      const e2e = await page.evaluate(async marker => {
+        const beforeUid = state.noteUid;
+        state.generating = false;
+        state.activeTurn = newId("turn"); state.activeRequest = newId("req");
+        await aiRespond("请新开一篇标题为“" + marker + "”的空白笔记。", null);
+        if(__alongsidePM.getTitleText(pmView) !== marker){
+          state.generating = false; state.activeTurn = newId("turn"); state.activeRequest = newId("req");
+          await aiRespond("请现在新建笔记，标题必须是“" + marker + "”。", null);
+        }
+        const title = __alongsidePM.getTitleText(pmView), uid = state.noteUid;
+        const res = await apiFetch("/api/notes/get", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:uid})});
+        const data = await res.json().catch(() => ({}));
+        return {beforeUid,title,uid,storedUid:data.note?.note_uid,storedTitle:data.note?.title,prompt:buildSystemPrompt()};
+      }, marker);
+      check("T9 真模型 new_note 后屏幕/提示/数据库 UID 一致",
+        e2e.uid !== e2e.beforeUid && e2e.title === marker && e2e.storedTitle === marker && e2e.storedUid === e2e.uid && e2e.prompt.includes(e2e.uid) && e2e.prompt.includes(marker), JSON.stringify(e2e).slice(0,300));
+    }catch(e){ check("T8/T9 真实模型链路", false, String(e).slice(0, 160)); }
   }
 
   await browser.close();

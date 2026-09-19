@@ -1,0 +1,44 @@
+# Alongside 审计修复验收记录
+
+## 修复范围
+
+- 桥接安全：静态文件白名单、CORS allowlist、常量时间 owner token 比较、`owner` 保留名、日志租户隔离、请求上限和错误状态；按用户要求默认监听 `0.0.0.0`，可用 `ALONGSIDE_HOST` 收紧。
+- 数据完整性：不可变 `note_uid`（秒级时间 + 随机码）、UID + version CAS、同标题同内容共存、保存快照单飞队列、破坏性导航失败阻断、跨文档 history 隔离。
+- 上下文一致性：本地身份/HTML/session/version 原子信封；可见标题是保存标题的唯一来源；`load_note` / `new_note` 后的 continuation 重新读取当前 UID、标题和正文，不再沿用来源 session。
+- 编辑器：Markdown 片段不再注入 title；表格/待办/导图/故事/图片组件边界与多行往返；空串 replace_text；四色高亮；组件复制/删除；标题与引用 marks。
+- 注入防护：旧表格 HTML 转为结构化纯文本行列，链接协议二次校验，不再回放事件属性或任意 HTML。
+- 运行可靠性：PM CSS 与相对脚本路径、`file://` 模式、SSE 尾包、流空闲超时与停止、刷新互斥、IME、主动评论冷却、基础可访问性与窄屏处理。
+- 仓库卫生：`memory-*.md` 已忽略，已跟踪的 `memory-alice.md` 从 Git 索引移除但保留本地文件。
+
+## 自动验收
+
+执行：
+
+```bash
+npm test
+npm audit --json
+node --check alongside-bridge.js
+git diff --check
+```
+
+结果：
+
+- 基础隔离回归：17/17 通过。
+- 审计修复隔离回归：34/34 通过。
+- npm audit：0 个已知漏洞。
+- Node 语法检查与 diff 空白检查通过。
+
+`docs/regression-audit-fixes.js` 使用临时目录、随机端口、全新 SQLite、真实 Firefox 和本地假 SSE 服务，覆盖敏感文件、CORS、owner 提权、日志隔离、多用户重启迁移、UID/CAS、同会话同标题同内容共存、save 参数隔离、new/load 后续上下文同步、组件往返、XSS、高亮、history、保存队列、SSE、CSS 与 file 模式。
+
+## 真实环境验收
+
+使用 `~/.config/alongside/test.env` 中已配置的真实 OpenAI 兼容提供方，在临时桥接实例和隔离浏览器会话中走正常 UI 发送链路：
+
+- ProseMirror 正常启动；
+- 浏览器通过真实 provider 完成流式回复；
+- 真实模型调用 `new_note` 后，可见标题、系统提示 `note_uid` 与 SQLite 记录完全一致；
+- 回复非空且无 `<think>` 泄漏；
+- 页面无未处理异常；
+- 测试会话、数据库和 token 均位于临时目录，未污染真实工作区数据。
+
+结果：通过（17/17 基础回归含真实 provider 工具链路；34/34 审计回归）。
