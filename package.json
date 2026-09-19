@@ -1,4 +1,11 @@
 {
+  "name": "alongside",
+  "version": "1.0.0",
+  "private": true,
+  "description": "陪伴式 AI 笔记工作区：ProseMirror 编辑器 + 本地桥接服务",
+  "scripts": {
+    "build": "esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js"
+  },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "playwright": "^1.63.0",

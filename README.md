@@ -83,7 +83,7 @@ memory.md              跨会话长期记忆
 - **唯一真相源**：笔记正文以 PM doc 为准，`docToMarkdown`/`docToHTML` 序列化供存储与快照；行内格式（加粗/斜体/高亮/链接）全程保留
 - **快照协议**：系统提示将笔记呈现为 `【笔记标题】`+`【笔记正文】`（按 block ID 的定位元数据），超 24K 自动截断保尾部；正文里的伪造 block 标签会被剥离（注入防御）
 - **陪伴引擎**：本地规则引擎触发停顿关心（情绪词/反复词/转折/时间压力），真模型生成个性化回应；跨会话记忆自然融入对话
-- **构建**：`npx esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js`
+- **构建**：`npm run build`（即 `npx esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js`）
 
 ## 隐私与安全
 
@@ -97,4 +97,6 @@ memory.md              跨会话长期记忆
 - `docs/pm-migration-plan.md` —— ProseMirror 迁移方案与收尾记录
 - `docs/workspace-edit-architecture.md` —— 编辑协议架构
 - `docs/context-integrity.md` —— 上下文完整性验证
-- `docs/audit-*.js`、`docs/bughunt*.js` —— 自动化审计与回归脚本（Playwright）
+- `docs/audit-*.js`、`docs/bughunt*.js`、`docs/pm-ops-test.js`、`docs/fix-verify.js` —— 可重复运行的自动化审计与回归脚本（Playwright，自建会话自清理）
+- `docs/code-review-2026-09.md` —— 全面代码审核报告（bug/死代码/优化项清单）
+- `docs/archive/` —— 历史一次性调试脚本存档（依赖已删除的旧 DOM/API，不可对当前代码运行）
