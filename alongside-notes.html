@@ -969,6 +969,7 @@ const state = {
   lastAI: 0,
   collapsed: false,
   generating: false,
+  noModelTold: false,   // 无模型提醒只完整说一次
   selection: null,      // 划选带来的引用
   dragSelecting: false, // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
   blockSeq: 0,           // 工作区块稳定 ID；模型按 ID 定位，避免依赖易碎的全文字符串匹配
@@ -1339,45 +1340,10 @@ $("#refreshBtn").addEventListener("click", async ()=>{
       addAIMsg({ body: "重新阅读失败了：" + err.message + "\n笔记内容没问题，重试一次或检查设置。" });
     }
   } else {
-    await sleep(600);
-    addAIMsg({ body: localRereadReply() });
+    noModelNotice(true);
   }
 });
 
-/* 模拟引擎的重新阅读：给出有内容的初步回应，并提示可接真模型 */
-function localRereadReply(){
-  const paras = window.pmView
-    ? [...window.pmView.state.doc.content.content].filter(n => n.type.name !== "title").map(n => n.textContent.trim()).filter(Boolean)
-    : noteParas().map(p => p.textContent.trim()).filter(Boolean);
-  const chars = window.pmView
-    ? window.pmView.state.doc.textContent.replace(/\s/g,"").length
-    : editor.textContent.replace(/\s/g,"").length;
-  const notes = [];
-  const q = paras.find(p => /？\s*$/.test(p));
-  if(q) notes.push("你留了个问题没答（「" + firstChars(q, 18) + "」）——还没想好，还是不想面对？");
-  const emo = paras.find(p => /累|烦|焦虑|担心|害怕|难过|压力大|崩溃/.test(p));
-  if(emo) notes.push("看到你写了「" + firstChars(emo.match(/累|烦|焦虑|担心|害怕|难过|压力大|崩溃/)[0], 6) + "」这些字。最近是不是不太好受？");
-  const but = paras.find(p => /但是|其实|不过|然而/.test(p));
-  if(but) notes.push("「" + firstChars(but, 20) + "」这里有个转折——感觉你心里有两股力气在拉扯。");
-  const todo = paras.filter(p => /待办|周[一二三四五日]|明天|还没|截止|deadline/i.test(p));
-  if(!notes.length && todo.length) notes.push("写着这些时间节点，是不是有点被推着走的感觉？");
-  if(!notes.length){
-    const long = paras.find(p => p.length > 80);
-    if(long) notes.push("「" + firstChars(long, 20) + "」这段写得挺投入的——我好奇你写它的时候在想什么。");
-  }
-  let body = paras.length
-    ? "刚把你的笔记又读了一遍。" + (chars ? "现在 " + chars + " 字。" : "")
-    : "笔记还是空的。";
-  if(notes.length){
-    body += notes[0] + "\n想聊就说，不聊也没关系，我就在旁边。";
-  } else if(paras.length) {
-    body += "内容还很新。写多一点，或选中一句——我就它聊。";
-  } else {
-    body += "想写点什么？随便开始，我在。";
-  }
-  body += "\n（提示：右上角设置里填入模型接口后，我的重读和所有回应都会换成真模型。）";
-  return body;
-}
 
 /* ---------- 调整大小（右下角手柄） ---------- */
 const resizeH = $("#resizeH");
@@ -1597,9 +1563,9 @@ async function aiRespond(userText, quote){
       return;
     }
   } else {
-    await sleep(900 + Math.random()*700);
-    reply = { body: cannedReply(userText, quote) };
     removeMsgRow(typing);
+    reply = { body: "" };
+    noModelNotice(true);
   }
   state.generating = false;
   mascotTalk();
@@ -1957,6 +1923,7 @@ const RULES = [
 
 function maybeComment(){
   if(state.mode === "quiet" || state.generating) return;
+  if(!useRealAPI()) return;   // 未接模型时不主动假装关心，避免误导
   if(window.pmView){
     // PM 模式：从 PM doc 取光标段落文本
     const paraText = window.__alongsidePM.pmCurrentParaText(window.pmView);
@@ -2334,12 +2301,19 @@ function todoHTML(src){
 /* 在快照的光标位置插入结构化内容 */
 
 /* ---------- 模拟回复 ---------- */
-function cannedReply(text, quote){
-  const key = firstChars(text.replace(/^我想聊聊「|」这句$|聊聊这句：/g,""), 16);
-  if(quote){
-    return "回到「" + firstChars(quote, 20) + "」这句，再接上你刚说的「" + key + "」，其实已经能拼成一个小结论了。要不要我合成一句话，织进笔记？";
+/* ---------- 无模型诚实提醒：替代过去的模拟回复 ----------
+   meta 用 proactive_comment：fetchHistory 会过滤，提醒不会混进将来接入模型后的上下文；
+   addAIMsg skipLog 不落库，对话历史里也不留假回复。 */
+function noModelNotice(full){
+  if(full && !state.noModelTold){
+    state.noModelTold = true;
+    addAIMsg({ body: "先说个实话：我还没有接入真实模型，现在没法真正理解与回应你的请求。点右上角 ⚙，填上接口地址、API Key 和模型，我就醒了——聊天、整理笔记、生图都可以。",
+      meta: { kind: "proactive_comment" }, skipLog: true });
+    showToast("未接入真实模型——右上角设置里填写");
+  } else {
+    addAIMsg({ body: "还没接入真实模型，这个请求我暂时无法回应。点右上角 ⚙ 填好模型接口就能唤醒我。",
+      meta: { kind: "proactive_comment" }, skipLog: true });
   }
-  return "「" + key + "」。可以试着把它写成一行能独立成立的句子：主语、动词、结论都在的那种。或者选中一段文字，让我把它变成表格、大纲或待办。";
 }
 
 /* ---------- 真实模型（可选） ---------- */
@@ -3134,7 +3108,8 @@ $("#cfgSave").addEventListener("click", ()=>{
     base: $("#cfgBase").value.trim(), key: $("#cfgKey").value.trim(), model: $("#cfgModel").value.trim(),
   }));
   showSettingsView("home");
-  showToast(useRealAPI() ? "已接入真实模型" : "已保存，使用内置模拟 AI");
+  state.noModelTold = false;   // 配置变更后允许再次完整提醒
+  showToast(useRealAPI() ? "已接入真实模型" : "已保存——未接入模型时，对话会提醒你");
 });
 $("#cfgReset").addEventListener("click", ()=>{
   setEditorHTML(SEED);
@@ -3718,11 +3693,10 @@ async function startupGreeting(){
       logExchange("assistant", { text: fullText.textContent.trim() });
     }catch(err){
       removeMsgRow(m);
-      addAIMsg({ body: localRereadReply() });
+      addAIMsg({ body: "开场问候失败了：" + err.message });
     }
   } else {
-    await sleep(600);
-    addAIMsg({ body: localRereadReply() });
+    noModelNotice(true);
   }
   state.generating = false;
   setMascot(state.mode === "quiet" ? "sleep" : "listen");

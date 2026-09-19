@@ -51,7 +51,7 @@ node alongside-bridge.js        # 默认端口 8787（需 Node ≥ 22.5，依赖
 | API Key | 本机浏览器 localStorage 保存，不上传 |
 | 模型 | 如 `deepseek-chat`、`MiniMax-M3`（推理模型的 `<think>` 自动剥离） |
 
-不填则使用内置模拟 AI（应用其余功能仍可用）。
+不填则暂不接入模型——对话里会明确提醒你尚未连接（编辑器与本地功能不受影响）。
 
 ## AI 的十个工具
 
