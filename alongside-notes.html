@@ -1749,7 +1749,7 @@ async function executeToolCall(tc){
       return { ok:true, tool:name, summary:args.summary || "长期记忆已更新" };
     }
     if(name === "read_note"){
-      const result = await toolReadNote(args.title);
+      const result = await toolReadNote(args.title, args.offset);
       return { ok: !result.startsWith("没找到") && !result.startsWith("读取失败"), tool: name, result };
     }
     if(name === "search_notes"){
@@ -2395,7 +2395,7 @@ const SYSTEM_PROMPT = [
   "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格（| 列 | 列 |）；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用这种格式：\n> [!ALONGSIDE] 导图\n> - 中心主题\n> - 分支1\n>   - 子项\n> - 分支2。计划/方案类内容也可以用表格或多级标题组织。结论、提醒、风险类要点用提示块：\n> [!tip] 标题（也可用 [!warn] 注意 / [!note] 备注）\n> 要点内容，一行一条。高亮节制使用：==句子== 为黄色荧光笔，==句子=={green}/{blue}/{pink} 为其它色，每屏最多一两处。",
   "- 排版有分寸：每 3~5 段立一个标题，不碎片化；结论、提醒、风险放进 [!tip]/[!warn]，别滥用；长段（五行以上）试着拆出要点；一篇笔记至多一两个组件块，克制才好看。这些都是你替他把笔记收拾体面的手艺，不是任务清单。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
-  "- 要看数据库里某篇笔记的全文（对比新旧版本、引用旧内容），用 read_note——它是只读的，不会动当前草稿；把旧笔记的内容并进当前草稿时，先 read_note 取材，再用现有的插入操作放到用户指定的位置。",
+  "- 要看数据库里某篇笔记的全文（对比新旧版本、引用旧内容），用 read_note——它是只读的，不会动当前草稿；把旧笔记的内容并进当前草稿时，先 read_note 取材，再用现有的插入操作放到用户指定的位置。长笔记按返回末尾的 offset 提示分段续读，直到读完再动手。",
   "- 用户说'打开/加载某篇笔记'时，调用 load_note（先搜索确认标题）。注意 load_note 会替换当前草稿；用户只是想看内容时用 read_note。",
   "- 用户说'保存''存一下'时，调用 save_note。",
   "- 用户说'新开一篇笔记'时，调用 new_note。",
@@ -2497,11 +2497,12 @@ const TOOLS = [
     type: "function",
     function: {
       name: "read_note",
-      description: "只读地获取一篇数据库笔记的完整内容，不会影响当前工作区草稿。用于对比新旧版本、引用旧笔记内容、或把旧笔记内容并入当前草稿前的取材（读完用现有插入操作放到用户指定的位置）。先用 search_notes 找到标题。",
+      description: "只读地获取一篇数据库笔记的完整内容，不会影响当前工作区草稿。用于对比新旧版本、引用旧笔记内容、或把旧笔记内容并入当前草稿前的取材（读完用现有插入操作放到用户指定的位置）。先用 search_notes 找到标题。长笔记分段返回：若末尾提示未完，按提示传 offset 续读，直到读完。",
       parameters: {
         type: "object",
         properties: {
-          title: { type: "string", description: "笔记标题" }
+          title: { type: "string", description: "笔记标题" },
+          offset: { type: "number", description: "起始字符位置。首次调用省略；返回末尾提示『未完』时，传回它给出的 offset 值继续读" }
         },
         required: ["title"]
       }
@@ -3359,7 +3360,7 @@ function updateFmtBtnState(){
 }
 
 /* ---------- 笔记管理工具（数据库后端） ---------- */
-async function toolReadNote(title){
+async function toolReadNote(title, offset){
   title = cleanTitle(title);
   try{
     const res = await apiFetch("/api/notes/get", {
@@ -3368,9 +3369,20 @@ async function toolReadNote(title){
     });
     const data = await res.json().catch(() => ({}));
     if(!res.ok || !data.note) return "没找到《" + title + "》。可以先用 search_notes 检索确认标题。";
-    const md = data.note.content_md || "（空笔记）";
-    const capped = md.length > 6000 ? md.slice(0, 6000) + "\n…（后文已截断，全文共 " + md.length + " 字符）" : md;
-    return "《" + data.note.title + "》（" + (data.note.words || "?") + " 字，最后更新 " + (data.note.updated_at || "?") + "）全文如下：\n\n" + capped;
+    const md = data.note.content_md || "";
+    const total = md.length;
+    let start = Math.max(0, parseInt(offset, 10) || 0);
+    if(start >= total) return "《" + data.note.title + "》全文共 " + total + " 字符，offset=" + start + " 已超出末尾——全文你已读完。";
+    const CHUNK = 12000;   // 单次返回上限；更长用 offset 续读
+    const slice = md.slice(start, start + CHUNK);
+    const end = start + slice.length;
+    let head = "《" + data.note.title + "》（" + (data.note.words || "?") + " 字，最后更新 " + (data.note.updated_at || "?") + "，全文共 " + total + " 字符）";
+    head += "\n内容为 Markdown：图片以 ![](/images/…) 路径表示，其 alt 说明在紧随的注释里；表格为管道行。";
+    head += "\n【本次返回第 " + (start + 1) + "–" + end + " 字符】\n\n";
+    const foot = end < total
+      ? "\n\n（未完：还有 " + (total - end) + " 字符。要继续读，再次调用 read_note 并传 offset=" + end + "）"
+      : "\n\n（全文到此结束）";
+    return head + slice + foot;
   }catch(e){ return "读取失败：" + (e.message || e); }
 }
 async function toolSearchNotes(query){
