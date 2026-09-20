@@ -275,6 +275,94 @@ const model = http.createServer((req, res) => {
   });
   check("专注模式开关生效且光标外段落调暗", focusMode.on.btn === "开" && focusMode.on.stored === "1" && focusMode.dimsOn.length >= 3 && !focusMode.dimsOn.includes("乙段") && focusMode.dimsOff === 0 && focusMode.storedOff === "0", JSON.stringify(focusMode));
 
+  // 锚点：同段不同位置第二次 Ctrl+点击应下锚点2，而非误取消锚点1；只有点中锚点本身才取消
+  const anchorPos = await page.evaluate(() => {
+    setEditorHTML('<p class="note-title">锚点回归</p><p>甲段落一二三四五六七八九十</p><p>乙段落abcdefghij</p>');
+    const v = window.pmView;
+    v.dispatch(v.state.tr.setMeta(__alongsidePM.anchorKey, { a:null, b:null }));
+    let p1 = 0, p2 = 0;
+    v.state.doc.forEach((n, off) => {
+      if(n.textContent.startsWith("甲段落")) p1 = off;
+      if(n.textContent.startsWith("乙段落")) p2 = off;
+    });
+    return { mid1: p1 + 4, mid2: p1 + 10, other: p2 + 3 };
+  });
+  const coordAt = pos => page.evaluate(p => { const r = window.pmView.coordsAtPos(p); return { x:r.left, y:(r.top + r.bottom) / 2 }; }, pos);
+  /* Playwright+Firefox 的 mouse.click modifiers 不生效，修饰键必须用键盘按住 */
+  await page.keyboard.down("Control");
+  let cc = await coordAt(anchorPos.mid1);
+  await page.mouse.click(cc.x, cc.y);
+  cc = await coordAt(anchorPos.mid2);
+  await page.mouse.click(cc.x, cc.y);
+  await page.keyboard.up("Control");
+  const twoAnchors = await page.evaluate(() => {
+    const st = __alongsidePM.anchorKey.getState(window.pmView.state);
+    return { a: st.a, b: st.b };
+  });
+  check("同段不同位置第二次下锚得到锚点2而非取消", twoAnchors.a != null && twoAnchors.b != null, JSON.stringify(twoAnchors));
+  const badge = await page.$(".anchor-badge");
+  const bbox = badge ? await badge.boundingBox() : null;
+  if(bbox){
+    await page.keyboard.down("Control");
+    await page.mouse.click(bbox.x + bbox.width / 2, bbox.y + bbox.height / 2);
+    await page.keyboard.up("Control");
+  }
+  const afterCancel = await page.evaluate(() => __alongsidePM.anchorKey.getState(window.pmView.state));
+  check("点中锚点1徽章仅取消锚点1", bbox && afterCancel.a == null && afterCancel.b != null, JSON.stringify(afterCancel));
+  await page.evaluate(() => window.pmView.dispatch(window.pmView.state.tr.setMeta(__alongsidePM.anchorKey, { a:null, b:null })));
+
+  // 行动清单就地编辑：双击进入、失焦提交（无前缀行补 ☐）、Esc 取消
+  const todoSel = '.art.todo[data-block-id="todo-edit-1"]';
+  await page.evaluate(() => {
+    setEditorHTML('<p class="note-title">清单回归</p><p>引子段</p>' +
+      '<div class="art todo" data-block-id="todo-edit-1"><div class="art-tag">行动清单 · 并肩生成</div>' +
+      '<div class="todo-row"><span class="todo-box"></span><span class="todo-txt">买牛奶</span></div>' +
+      '<div class="todo-row done"><span class="todo-box"></span><span class="todo-txt">交稿</span></div></div><p>结尾段</p>');
+  });
+  await page.dblclick(todoSel);
+  const editOpen = await page.evaluate(sel => {
+    const box = document.querySelector(sel + " .todo-edit");
+    return !!box && box.isContentEditable && box.textContent === "☐ 买牛奶\n☑ 交稿";   /* 双击首击的 toggle 已还原 */
+  }, todoSel);
+  check("双击行动清单进入就地编辑且可见 ☐/☑ 原文", editOpen);
+  const todoCommit = await page.evaluate(sel => {
+    const box = document.querySelector(sel + " .todo-edit");
+    box.textContent = "买牛奶\n交稿\n新任务无前缀";
+    box.blur();
+    let node = null;
+    window.pmView.state.doc.forEach(n => { if(n.type.name === "art" && n.attrs.kind === "todo") node = n; });
+    return { text: node?.attrs?.payload?.text || "", rows: document.querySelectorAll(sel + " .todo-row").length, editLeft: document.querySelectorAll(sel + " .todo-edit").length };
+  }, todoSel);
+  check("失焦提交清单编辑（无前缀行补 ☐）", todoCommit.text === "☐ 买牛奶\n☐ 交稿\n☐ 新任务无前缀" && todoCommit.rows === 3 && todoCommit.editLeft === 0, JSON.stringify(todoCommit));
+  await page.dblclick(todoSel);
+  await page.evaluate(sel => { document.querySelector(sel + " .todo-edit").textContent = "应被取消的修改"; }, todoSel);
+  await page.keyboard.press("Escape");
+  const todoCancel = await page.evaluate(sel => {
+    let node = null;
+    window.pmView.state.doc.forEach(n => { if(n.type.name === "art" && n.attrs.kind === "todo") node = n; });
+    return { text: node?.attrs?.payload?.text || "", editLeft: document.querySelectorAll(sel + " .todo-edit").length };
+  }, todoSel);
+  check("Esc 取消清单编辑不落盘", todoCancel.text === "☐ 买牛奶\n☐ 交稿\n☐ 新任务无前缀" && todoCancel.editLeft === 0, JSON.stringify(todoCancel));
+
+  // agent 视图与用户视图一致：插入清单后笔记与快照各恰好一份；工具回显含真实内容与新块 id
+  await page.evaluate(() => setEditorHTML('<p class="note-title">一致性回归</p><p>定位段落独有的句子。</p>'));
+  const consistency = await page.evaluate(async () => {
+    let tid = null;
+    window.pmView.state.doc.forEach(n => { if(n.textContent.includes("定位段落")) tid = n.attrs.blockId; });
+    const res = await executeToolCall({ id:"ins-todo", type:"function", function:{ name:"edit_workspace", arguments: JSON.stringify({ operations:[{ op:"insert_after", target_id:tid, markdown:"- [ ] 买牛奶\n- [x] 交稿" }], reply:"已插入" }) } });
+    return { ok: res.ok, summary: res.summary || "", snapshot: buildSystemPrompt() };
+  });
+  const noteCopies = await page.evaluate(() => {
+    let count = 0;
+    window.pmView.state.doc.forEach(n => {
+      if(n.type.name === "art" && n.attrs.kind === "todo" && (n.attrs.payload?.text || "").includes("买牛奶")) count++;
+    });
+    return count;
+  });
+  check("插入后笔记中清单恰好一份", consistency.ok && noteCopies === 1, "copies=" + noteCopies);
+  check("系统提示快照中清单恰好一份", (consistency.snapshot.match(/- \[ \] 买牛奶/g) || []).length === 1, "");
+  check("工具回显含新块真实内容（art 组件展开）与唯一性声明", /\[[^\]]+\] - \[ \] 买牛奶 ⏎ - \[x\] 交稿/.test(consistency.summary) && consistency.summary.includes("与用户屏幕一致"), JSON.stringify(consistency.summary).slice(0, 220));
+
   // 无末尾换行的 SSE 与半开流空闲超时；finish=length 必须报“截断”而不是“空回复”
   const stream = await page.evaluate(async modelPort => {
     const set = route => localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"}));

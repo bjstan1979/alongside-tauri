@@ -13099,7 +13099,12 @@
         else if (kind === "mm") payload = { text: mindmapTextFromElement(child) };
         else if (kind === "story") payload = { text: storyTextFromElement(child) };
         else payload = { text: artBody };
-        nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0], payload };
+        nodeJSON.attrs = {
+          kind,
+          label: (child.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0],
+          payload,
+          ...nodeJSON.attrs?.blockId ? { blockId: nodeJSON.attrs.blockId } : {}
+        };
       } else if (child.tagName === "BLOCKQUOTE") {
         const q = domToNodeJSON(child);
         nodeJSON.content = q.length ? q : [{ type: "paragraph" }];
@@ -13526,20 +13531,18 @@
     view.updateState(EditorState.create({ doc: view.state.doc, plugins: buildPlugins() }));
   }
   var anchorKey = new PluginKey("anchors");
-  function withinPara(pos, paraPos, paraSize) {
-    return pos >= paraPos && pos <= paraPos + paraSize;
-  }
-  function anchorInteract(view, node, nodePos, pos) {
+  function anchorInteract(view, node, nodePos, pos, event) {
     const st = anchorKey.getState(view.state);
-    const inA = st.a != null && withinPara(st.a, nodePos, node.nodeSize);
-    const inB = st.b != null && withinPara(st.b, nodePos, node.nodeSize);
+    const badge = event?.target instanceof Element ? event.target.closest(".anchor-badge") : null;
     const anchorPos = Math.max(nodePos + 1, Math.min(pos, nodePos + node.nodeSize - 1));
-    if (inA) {
+    const hitA = st.a != null && (anchorPos === st.a || badge && badge.textContent === "\u951A\u70B91");
+    const hitB = st.b != null && (anchorPos === st.b || badge && badge.textContent === "\u951A\u70B92");
+    if (hitA) {
       view.dispatch(view.state.tr.setMeta(anchorKey, { a: null }));
       (window.showToast || console.log)("\u951A\u70B91 \u53D6\u6D88\u4E86");
       return true;
     }
-    if (inB) {
+    if (hitB) {
       view.dispatch(view.state.tr.setMeta(anchorKey, { b: null }));
       (window.showToast || console.log)("\u951A\u70B92 \u53D6\u6D88\u4E86");
       return true;
@@ -13626,7 +13629,7 @@
       handleClickOn(view, pos, node, nodePos, event, direct) {
         if (!(event.ctrlKey || event.metaKey)) return false;
         if (!["paragraph", "heading", "title"].includes(node.type.name)) return false;
-        return anchorInteract(view, node, nodePos, pos);
+        return anchorInteract(view, node, nodePos, pos, event);
       }
     }
   });

@@ -483,6 +483,12 @@ body{
 .todo-row.done .todo-box{ background: var(--accent); color: #fff; }
 .todo-txt{ flex: 1; line-height: 1.55; }
 .todo-row.done .todo-txt{ color: var(--ink-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-3) 60%, transparent); }
+/* 行动清单就地编辑：双击进入，Ctrl+Enter/失焦提交，Esc 取消 */
+.todo-edit{
+  outline: 2px dashed var(--accent-line); outline-offset: 6px; border-radius: 8px;
+  padding: 8px 10px; margin: 6px 0; line-height: 1.9; white-space: pre-wrap; cursor: text;
+}
+.todo-edit:focus{ outline-style: solid; }
 /* 图片块：圆角柔影 + 图注 + 点击放大 */
 .art.img{ padding: 10px 10px 8px; }
 .art.img img{ width: 100%; border-radius: 10px; display: block; cursor: zoom-in;
@@ -1757,19 +1763,68 @@ async function executeToolCall(tc){
         if(!Array.isArray(args.operations) || !args.operations.length)
           return { ok:false, tool:name, error:"operations 必须是非空数组，每项是一个操作对象" };
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
-        const touchedIds = [...new Set(args.operations.map(o => o.target_id).filter(Boolean))];
+        /* 操作前记录定位块的旧邻居 id，操作后据此精确圈出受影响的新块 */
+        const preTop = [];
+        window.pmView.state.doc.forEach(n => preTop.push(n));
+        const preIdxById = new Map();
+        preTop.forEach((n, i) => { if(n.attrs?.blockId) preIdxById.set(n.attrs.blockId, i); });
+        const preInfo = id => {
+          const i = preIdxById.get(String(id));
+          if(i == null) return null;
+          return { index:i, nextId: preTop[i+1]?.attrs?.blockId || null, oldText: blockMD(preTop[i]).slice(0, 60) };
+        };
+        const opsInfo = args.operations.map(o => ({
+          op: String(o.op || ""),
+          tid: o.target_id != null ? String(o.target_id) : null,
+          t: o.target_id != null ? preInfo(o.target_id) : null,
+          e: o.end_id != null ? preInfo(o.end_id) : null,
+        }));
+        const preFirstBodyId = preTop[1]?.attrs?.blockId || null;
+        const preLastId = preTop[preTop.length - 1]?.attrs?.blockId || null;
         const errMsg = window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
         if(errMsg === null){
           lastSnapshot = snapshotBefore;   // 撤销按钮可用：回到 AI 修改前
           showToast(args.reply || "已修改");
-          const afterParts = [];
-          touchedIds.forEach(id => {
-            let found = null;
-            window.pmView.state.doc.forEach(n => { if(n.attrs?.blockId === id && !found) found = n; });
-            if(found) afterParts.push("[" + id + "] " + found.textContent.slice(0, 80));
-          });
+          /* 回显用与系统提示快照同一套 blockMD 渲染（art 组件展开真实结构，
+             而非 atom 节点的空 textContent），agent 对账的工作区与用户屏幕一致 */
+          const afterTop = [];
+          window.pmView.state.doc.forEach(n => afterTop.push(n));
+          const afterIdxById = new Map();
+          afterTop.forEach((n, i) => { if(n.attrs?.blockId) afterIdxById.set(n.attrs.blockId, i); });
+          const renderFrom = (startIdx, stopIds, max = 8) => {
+            const seg = [];
+            for(let i = Math.max(1, startIdx); i < afterTop.length && seg.length < max; i++){
+              const id = afterTop[i].attrs?.blockId || "";
+              if(i > Math.max(1, startIdx) && stopIds.has(id)) break;
+              seg.push(`[${id}] ` + blockMD(afterTop[i]).slice(0, 120).replace(/\n/g, " ⏎ "));
+            }
+            return seg;
+          };
+          const parts = [];
+          for(const { op, tid, t, e } of opsInfo){
+            /* 各 op 圈影响块：从旧 target 位置起渲染到旧邻居 id 为止，
+               插入的新块（含新 id）与被改的旧块都落在该区间内 */
+            if((op === "insert_before" || op === "insert_after" || op === "replace" || op === "replace_text") && t)
+              parts.push(...renderFrom(t.index, new Set([t.nextId])));
+            else if(op === "replace_range" && t && e)
+              parts.push(...renderFrom(t.index, new Set([e.nextId])));
+            else if(op === "delete" && t)
+              parts.push("原块[" + tid + "] 已删除（原内容开头：「" + t.oldText + "」）");
+            else if((op === "move_before" || op === "move_after") && t){
+              const postIdx = afterIdxById.get(tid);
+              if(postIdx != null) parts.push(...renderFrom(postIdx, new Set(), 2));
+            }
+            else if(op === "prepend") parts.push(...renderFrom(1, new Set([preFirstBodyId])));
+            else if(op === "append"){
+              const postIdx = preLastId ? afterIdxById.get(preLastId) : afterTop.length - 1;
+              if(postIdx != null) parts.push(...renderFrom(postIdx + 1, new Set()));
+            }
+            else if(op === "replace_all") parts.push(...renderFrom(1, new Set(), 10));
+          }
+          const seen = new Set();
+          const afterParts = parts.filter(p => { if(seen.has(p)) return false; seen.add(p); return true; }).slice(0, 16);
           const summary = (args.reply || "工作区已更新") +
-            (afterParts.length ? "\n操作后这些块现在是：" + afterParts.join("；") : "");
+            (afterParts.length ? "\n操作后笔记中相关块的实际内容（这就是笔记当前唯一内容，与用户屏幕一致；历史消息里你提交过的操作参数不是笔记里的另一份）：\n" + afterParts.join("\n") : "");
           return { ok:true, tool:name, summary };
         }
         return { ok:false, tool:name, error: errMsg };
@@ -2377,8 +2432,10 @@ document.addEventListener("click", e=>{
   window.open(a.href, "_blank", "noopener");
   showToast("已在新标签页打开链接");
 });
-/* 待办交互行：点击切换完成态（PM 事务更新 payload，随文档持久化与往返保真） */
+/* 待办交互行：点击切换完成态（PM 事务更新 payload，随文档持久化与往返保真）；
+   双击的第二击不切换，交给 dblclick 进入编辑 */
 document.addEventListener("click", e=>{
+  if(e.detail >= 2) return;
   const row = e.target.closest(".todo-row");
   if(!row) return;
   const art = row.closest(".art[data-block-id]");
@@ -2396,6 +2453,79 @@ document.addEventListener("click", e=>{
   lines[idx] = /^\s*☑/.test(lines[idx]) ? lines[idx].replace(/^\s*☑/, "☐") : lines[idx].replace(/^\s*☐/, "☑");
   window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(pos, null, { ...target.attrs, payload: { ...target.attrs.payload, text: lines.join("\n") } }));
   saveAll();
+});
+/* 行动清单就地编辑：双击 todo 组件进入，编辑 ☐/☑ 原文行；Ctrl+Enter 或失焦提交，Esc 取消。
+   必须用 view.nodeDOM 取实时 DOM：若双击前首击已触发 setNodeMarkup 重渲染，
+   事件目标所在的旧 DOM 已脱离文档。 */
+document.addEventListener("dblclick", e => {
+  const clicked = e.target.closest(".art.todo[data-block-id]");
+  if(!clicked || !window.pmView || e.target.closest(".art-del, .art-copy")) return;
+  const bid = clicked.getAttribute("data-block-id");
+  let found = null;
+  window.pmView.state.doc.forEach((node, offset) => {
+    if(!found && node.type.name === "art" && node.attrs?.blockId === bid) found = { node, offset };
+  });
+  if(!found) return;
+  /* 双击的首击会先走单击 toggle（e.detail=1）：进入编辑前把那一击还原，
+     避免“想编辑却把该行勾成完成”的副作用 */
+  const row = e.target.closest(".todo-row");
+  if(row){
+    const idx = [...clicked.querySelectorAll(".todo-row")].indexOf(row);
+    const lines = ((found.node.attrs.payload || {}).text || "").split("\n");
+    if(idx >= 0 && lines[idx]){
+      lines[idx] = /^\s*☑/.test(lines[idx]) ? lines[idx].replace(/^\s*☑/, "☐") : lines[idx].replace(/^\s*☐/, "☑");
+      window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(found.offset, null,
+        { ...found.node.attrs, payload: { ...found.node.attrs.payload, text: lines.join("\n") } }));
+      found = null;
+      window.pmView.state.doc.forEach((node, offset) => {
+        if(!found && node.type.name === "art" && node.attrs?.blockId === bid) found = { node, offset };
+      });
+      if(!found) return;
+    }
+  }
+  const live = window.pmView.nodeDOM(found.offset);
+  if(!(live instanceof Element) || live.querySelector(".todo-edit")) return;
+  const text = ((found.node.attrs.payload || {}).text || "");
+  const saved = live.innerHTML;
+  const tag = live.querySelector(":scope > .art-tag");
+  [...live.children].forEach(ch => { if(ch !== tag) ch.remove(); });
+  const box = document.createElement("div");
+  box.className = "todo-edit";
+  box.contentEditable = "true";
+  box.spellcheck = false;
+  box.textContent = text;
+  box.title = "每行一条；☐ 未完成 ☑ 已完成；Ctrl+Enter 提交，Esc 取消";
+  live.appendChild(box);
+  box.focus();
+  /* 光标落末尾，方便追加条目 */
+  const sel = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(box); range.collapse(false);
+  sel.removeAllRanges(); sel.addRange(range);
+  let done = false;
+  const finish = commit => {
+    if(done) return; done = true;
+    let newText = null;
+    if(commit){
+      newText = box.innerText.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+        const m = l.match(/^([\u2610\u2611])\s*(.*)$/);
+        return m ? m[1] + " " + m[2] : "\u2610 " + l;   /* 保留勾选态，无前缀默认未完成 */
+      }).join("\n");
+    }
+    live.innerHTML = saved;
+    if(commit && newText && newText !== text){
+      window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(found.offset, null,
+        { ...found.node.attrs, payload: { ...found.node.attrs.payload, text: newText } }));
+      saveAll(); updateWatch();
+      showToast("清单已更新");
+    }
+  };
+  box.addEventListener("blur", () => finish(true));
+  box.addEventListener("keydown", ev => {
+    if(ev.key === "Escape"){ ev.preventDefault(); done = true; live.innerHTML = saved; box.remove(); showToast("已取消编辑"); }
+    else if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); box.blur(); }
+    ev.stopPropagation();
+  });
 });
 /* 图片块点击放大（lightbox） */
 document.addEventListener("click", e=>{
@@ -2678,6 +2808,34 @@ const TOOLS = [
   }
 ];
 
+/* 顶层块 → 模型可读 markdown：art 组件按真实结构展开（表格/清单/导图），
+   系统提示快照与 edit_workspace 回显共用同一套渲染，保证 agent 对账的工作区与用户屏幕一致。 */
+function blockMD(node){
+  let md = node.textContent;
+  if(node.type.name === "heading") md = "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
+  else if(node.type.name === "art"){
+    // 结构化导出：模型能看到表格/导图/todo 的真实结构，而不是一坨纯文本
+    const pl = node.attrs.payload || {};
+    if(node.attrs.kind === "tbl" && pl.html){
+      const rows = [...new DOMParser().parseFromString(pl.html, "text/html").querySelectorAll("tr")];
+      md = rows.map((r, ri) => {
+        const line = "| " + [...r.children].map(c => c.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " ")).join(" | ") + " |";
+        return ri === 0 ? line + "\n|" + "| ---".repeat(r.children.length).slice(1) + "|" : line;
+      }).join("\n");
+    } else if(node.attrs.kind === "todo" && pl.text){
+      md = pl.text.split("\n").filter(Boolean).map(l => l.replace(/^☐\s*/, "- [ ] ").replace(/^☑\s*/, "- [x] ")).join("\n");
+    } else if(node.attrs.kind === "callout"){
+      md = "> [!" + (pl.tone || "tip") + "] " + (node.attrs.label || "") + "\n" + (pl.text || "").split("\n").filter(Boolean).map(l => "> " + l).join("\n");
+    } else if(node.attrs.kind === "mm" && pl.text){
+      md = "【思维导图（层级列表）】\n" + pl.text.split("\n").filter(Boolean).map(l => "- " + l).join("\n");
+    } else if(node.attrs.kind === "img" && pl.src){
+      // 带 prompt（画面描述）：模型下一轮才知道图是什么，不会重复生成/误删
+      md = "![图片组件" + (pl.prompt ? "：" + pl.prompt : "") + "](" + pl.src + ")";
+    } else md = node.textContent;
+  }
+  return md;
+}
+
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */
 function buildSystemPrompt(){
   // 标题与正文分开呈现——模型直接知道标题是什么，改标题用 set_title
@@ -2686,32 +2844,11 @@ function buildSystemPrompt(){
   const bodyBlocks = [];
   window.pmView.state.doc.forEach((node, offset) => {
     if(node.type.name === "title") return;
-    let md = node.textContent;
-    if(node.type.name === "heading") md = "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
-    else if(node.type.name === "art"){
-      // 结构化导出：模型能看到表格/导图/todo 的真实结构，而不是一坨纯文本
-      const pl = node.attrs.payload || {};
-      if(node.attrs.kind === "tbl" && pl.html){
-        const rows = [...new DOMParser().parseFromString(pl.html, "text/html").querySelectorAll("tr")];
-        md = rows.map((r, ri) => {
-          const line = "| " + [...r.children].map(c => c.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " ")).join(" | ") + " |";
-          return ri === 0 ? line + "\n|" + "| ---".repeat(r.children.length).slice(1) + "|" : line;
-        }).join("\n");
-      } else if(node.attrs.kind === "todo" && pl.text){
-        md = pl.text.split("\n").filter(Boolean).map(l => l.replace(/^☐\s*/, "- [ ] ").replace(/^☑\s*/, "- [x] ")).join("\n");
-      } else if(node.attrs.kind === "callout"){
-        md = "> [!" + (pl.tone || "tip") + "] " + (node.attrs.label || "") + "\n" + (pl.text || "").split("\n").filter(Boolean).map(l => "> " + l).join("\n");
-      } else if(node.attrs.kind === "mm" && pl.text){
-        md = "【思维导图（层级列表）】\n" + pl.text.split("\n").filter(Boolean).map(l => "- " + l).join("\n");
-      } else if(node.attrs.kind === "img" && pl.src){
-        // 带 prompt（画面描述）：模型下一轮才知道图是什么，不会重复生成/误删
-        md = "![图片组件" + (pl.prompt ? "：" + pl.prompt : "") + "](" + pl.src + ")";
-      } else md = node.textContent;
-    }
+    const md0 = blockMD(node);
     const bid = node.attrs?.blockId || "";
     // 防注入：正文里的伪造 block 标签会让快照出现双层定位标记，模型按伪 id 定位就插错块。
     // 正文与元数据语法隔离：剥掉所有 [block ...] / [/block] 形式的行。
-    md = md.replace(/\[\\?\/?block\b[^\]]*\]/gi, "〔已删除的定位标记〕");
+    const md = md0.replace(/\[\\?\/?block\b[^\]]*\]/gi, "〔已删除的定位标记〕");
     const marks = [];
     // 锚点标记：锚点 pos 落在该块区间内。半开区间 [start, end)：块末尾 pos 同时是下一块起点，
     // 双闭区间会让锚点同时标记两个块，模型可能把内容插错位置
@@ -2737,7 +2874,7 @@ function buildSystemPrompt(){
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】\nnote_uid: " + state.noteUid
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
-    + "\n\n【笔记正文；block 标签是定位元数据，不是正文】" + truncNote + "\n" + blocks.join("\n\n");
+    + "\n\n【笔记正文当前全文（唯一权威快照，与用户屏幕完全一致；历史消息里你提交过的工具参数只是过去的操作记录，笔记中不存在另一份重复内容）】block 标签是定位元数据，不是正文" + truncNote + "\n" + blocks.join("\n\n");
 }
 
 /* 从数据库取当前会话的对话历史，转为多轮 messages */

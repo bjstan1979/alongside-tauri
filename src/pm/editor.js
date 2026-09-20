@@ -397,7 +397,8 @@ function domToNodeJSON(fragment) {
       else if (kind === "mm") payload = { text: mindmapTextFromElement(child) };
       else if (kind === "story") payload = { text: storyTextFromElement(child) };
       else payload = { text: artBody };
-      nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" · ")[0], payload };
+      nodeJSON.attrs = { kind, label: (child.querySelector(".art-tag")?.textContent || "").split(" · ")[0], payload,
+        ...(nodeJSON.attrs?.blockId ? { blockId: nodeJSON.attrs.blockId } : {}) };   /* 保留 data-block-id，art 身份不随重建丢失 */
     } else if (child.tagName === "BLOCKQUOTE") {
       const q = domToNodeJSON(child);
       // 空 blockquote（外部 HTML 可能产生）补一个空段落，否则 Node.fromJSON 因 content "block+" 校验失败
@@ -875,18 +876,18 @@ export function resetHistory(view) {
 /* ---------- 锚点插件（任务3）：双击下锚，Decoration 徽章，管理面板数据源 ---------- */
 export const anchorKey = new PluginKey("anchors");
 
-function withinPara(pos, paraPos, paraSize) {
-  return pos >= paraPos && pos <= paraPos + paraSize;
-}
-
-function anchorInteract(view, node, nodePos, pos) {
+function anchorInteract(view, node, nodePos, pos, event) {
   const st = anchorKey.getState(view.state);
-  const inA = st.a != null && withinPara(st.a, nodePos, node.nodeSize);
-  const inB = st.b != null && withinPara(st.b, nodePos, node.nodeSize);
+  /* 只有点中锚点本身才取消：精确位置命中，或事件目标就是锚点徽章（点在徽章 DOM 上时
+     posAtCoords 的坐标映射可能有 ±1 抖动，徽章目标是权威信号）。
+     同一段落里点到其它位置不再误取消，照常下新锚。 */
+  const badge = event?.target instanceof Element ? event.target.closest(".anchor-badge") : null;
   // 锚点存点击的精确位置（行中间点击就在中间显示），钳制在段内文字范围
   const anchorPos = Math.max(nodePos + 1, Math.min(pos, nodePos + node.nodeSize - 1));
-  if (inA) { view.dispatch(view.state.tr.setMeta(anchorKey, { a: null })); (window.showToast || console.log)("锚点1 取消了"); return true; }
-  if (inB) { view.dispatch(view.state.tr.setMeta(anchorKey, { b: null })); (window.showToast || console.log)("锚点2 取消了"); return true; }
+  const hitA = st.a != null && (anchorPos === st.a || (badge && badge.textContent === "锚点1"));
+  const hitB = st.b != null && (anchorPos === st.b || (badge && badge.textContent === "锚点2"));
+  if (hitA) { view.dispatch(view.state.tr.setMeta(anchorKey, { a: null })); (window.showToast || console.log)("锚点1 取消了"); return true; }
+  if (hitB) { view.dispatch(view.state.tr.setMeta(anchorKey, { b: null })); (window.showToast || console.log)("锚点2 取消了"); return true; }
   if (st.a == null) {
     view.dispatch(view.state.tr.setMeta(anchorKey, { a: anchorPos }));
     (window.showToast || console.log)("锚点1 下好了，再在结尾处 Ctrl+点击下锚点2");
@@ -974,7 +975,7 @@ export const anchorPlugin = new Plugin({
       // Ctrl/Cmd+点击：保留旧习惯；双击是等价补充
       if (!(event.ctrlKey || event.metaKey)) return false;
       if (!['paragraph', 'heading', 'title'].includes(node.type.name)) return false;
-      return anchorInteract(view, node, nodePos, pos);
+      return anchorInteract(view, node, nodePos, pos, event);
     },
   },
 });
