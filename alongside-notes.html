@@ -3401,9 +3401,12 @@ $("#exportHtmlBtn").addEventListener("click", () => {
       mark.hl-pink{ background:linear-gradient(transparent 42%,rgba(244,114,182,.45) 42%,rgba(244,114,182,.45) 94%,transparent 94%); }
       footer{ margin-top:56px; text-align:center; color:var(--ink-3); font-size:12px; }`;
     const content = __alongsidePM.docToHTML(window.pmView.state.doc);
+    /* docToHTML 已把文档 title 节点导出为 .note-title（含行内格式），手动再拼一个必然双标题；
+       仅当文档标题为空（docToHTML 跳过空标题）时补 NOTE_NAME 兜底 */
+    const head = __alongsidePM.getTitleText(window.pmView) ? "" : '<p class="note-title">' + escT(title) + "</p>";
     const html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
       "<title>" + escT(title) + " · 并肩</title><style>" + css + "</style></head><body data-theme=\"" + theme + "\">" +
-      "<main><p class=\"note-title\">" + escT(title) + "</p>" + content + "<footer>并肩 · 悬浮陪伴气泡</footer></main></body></html>";
+      "<main>" + head + content + "<footer>并肩 · 悬浮陪伴气泡</footer></main></body></html>";
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
     a.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".html";

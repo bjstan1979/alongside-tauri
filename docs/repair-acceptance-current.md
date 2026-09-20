@@ -49,6 +49,12 @@ git diff --check
 - “排好看”返回空：推理模型在 `<think>` 内部就把 `max_tokens:4000` 用完，`finish=length`，可见内容为空却被报告成“模型返回为空”。修复：默认 `max_tokens` 提到 16384（`alongside.cfg` 可用 `max_tokens` 覆盖）；流式与非流式路径都区分 `finish=length`，明确提示截断并建议重试/拆短笔记。
 - 验证：隔离 Playwright 复现两问题 → 修复后 24 段长文美化在真实 provider 下完成完整重排（标题/表格/提示块/高亮）；基础回归 17/17，审计回归 37/37（含专注模式、`finish=length` 文案、`max_tokens` 默认值三项新回归），`npm audit` 0 漏洞。
 
+## 导出精美 HTML 双标题修复（2026-09-20）
+
+- 现象：点“导出为精美 HTML”后导出的笔记出现两个相同标题。根因：schema 规定每篇笔记必有 title 节点，`docToHTML` 已把它导出为 `p.note-title`，而导出处理器又手动拼了一个，正常笔记必然双标题。
+- 修复：去掉手动拼接，仅在文档标题为空（`docToHTML` 跳过空标题）时补 NOTE_NAME 兑底；正常情况直接用文档标题，行内格式（如加粗）随之保留。
+- 验证：隔离 Firefox 劫持 `URL.createObjectURL` 捕获导出件：带格式标题恰好 1 个且格式保留、正文保留；空标题兑底恰好 1 个；基础回归 14/14（另 3 项需真实模型配置），审计回归 39/39。
+
 ## 测试超时复盘与防复发
 
 曾出现外层 `npm test && npm audit ...` 等满 360 秒的现象。实际首先失败的是 Playwright `page.goto()`：页面关闭时的 `beforeunload` 保存与下一次导航叠加，而测试使用 `networkidle` / `domcontentloaded` 作为就绪条件；导航在 30 秒时报错后，未关闭的 Firefox 或临时服务继续占用事件循环，最终才触发外层 360 秒超时。没有证据显示正常产品链路发生桥接死锁。

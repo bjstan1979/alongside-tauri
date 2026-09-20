@@ -12,7 +12,7 @@
 - 当前工作区身份、HTML、session 和版本以本地原子信封持久化；`load_note` / `new_note` 后续模型回合会重新注入屏幕上实际可见的 UID、标题和正文
 - 流式回复支持尾包处理、空闲超时和手动停止；`finish=length` 明确提示截断而非误报空回复；纯 `file://` 与桥接模式均已通过真实 Firefox 验证
 - 专注模式：光标所在块之外全文调暗；设置面板开关与顶栏按钮均已修复可直接切换
-- `npm test` 当前覆盖基础回归 17 项、审计修复回归 37 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
+- `npm test` 当前覆盖基础回归 17 项、审计修复回归 39 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
 - 最新审计与验收记录：`docs/code-audit-current.md`、`docs/repair-acceptance-current.md`
 
 ## 它是什么样的
@@ -127,8 +127,8 @@ memory.md              跨会话长期记忆
 ## 测试
 
 ```bash
-npm test                               # 构建 + 17 项基础回归 + 34 项审计修复回归
-npm run test:audit                     # 仅运行 34 项审计修复回归
+npm test                               # 构建 + 17 项基础回归 + 39 项审计修复回归
+npm run test:audit                     # 仅运行 39 项审计修复回归
 ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
   node docs/bughunt-ai-5.js            # 需要真实模型的脚本（MiniMax/DeepSeek 等 OpenAI 兼容接口）
 ```

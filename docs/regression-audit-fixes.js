@@ -294,6 +294,23 @@ const model = http.createServer((req, res) => {
   await filePage.goto("file://" + path.join(ROOT, "alongside-notes.html"), { waitUntil:"domcontentloaded" });
   await filePage.waitForFunction(() => !!window.pmView, null, { timeout:15000 });
   check("直接双击 HTML 模式可启动", await filePage.evaluate(() => !!window.pmView));
+  // 导出精美 HTML：docToHTML 已把 title 节点导出为 .note-title，曾因手动再拼一个而双标题
+  const exportOnce = () => filePage.evaluate(async () => {
+    let captured = "";
+    const orig = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => { blob.text().then(t => captured = t); return orig(new Blob([""])); };
+    document.querySelector("#exportHtmlBtn").click();
+    for(let i=0;i<50 && !captured;i++) await new Promise(r=>setTimeout(r,20));
+    URL.createObjectURL = orig;
+    return captured;
+  });
+  const countTitles = html => (html.match(/class="note-title"/g) || []).length;
+  await filePage.evaluate(() => setEditorHTML('<p class="note-title">加<strong>粗体</strong>导出标题</p><p>导出正文一段。</p>'));
+  const exported = await exportOnce();
+  check("导出精美 HTML 恰好一个标题且保留行内格式", countTitles(exported) === 1 && /note-title[^>]*>加<strong>粗体<\/strong>导出标题/.test(exported) && exported.includes("导出正文一段。"), "count=" + countTitles(exported));
+  await filePage.evaluate(() => setEditorHTML('<p class="note-title"></p><p>无标题正文。</p>'));
+  const exportedNoTitle = await exportOnce();
+  check("空标题导出用兑底且不双标题", countTitles(exportedNoTitle) === 1 && exportedNoTitle.includes("无标题正文。"), "count=" + countTitles(exportedNoTitle));
   await browser.close();
 
   // 真实旧 schema 迁移：重复非空 UID 与缺失 UID 都只能重新编号，任何笔记行都不能被删除。
