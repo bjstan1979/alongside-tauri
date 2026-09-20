@@ -49,6 +49,14 @@ git diff --check
 - “排好看”返回空：推理模型在 `<think>` 内部就把 `max_tokens:4000` 用完，`finish=length`，可见内容为空却被报告成“模型返回为空”。修复：默认 `max_tokens` 提到 16384（`alongside.cfg` 可用 `max_tokens` 覆盖）；流式与非流式路径都区分 `finish=length`，明确提示截断并建议重试/拆短笔记。
 - 验证：隔离 Playwright 复现两问题 → 修复后 24 段长文美化在真实 provider 下完成完整重排（标题/表格/提示块/高亮）；基础回归 17/17，审计回归 37/37（含专注模式、`finish=length` 文案、`max_tokens` 默认值三项新回归），`npm audit` 0 漏洞。
 
+## browser-agent 真实端到端测试：全部内容类型插入+可编辑（2026-09-20）
+
+- 环境：agent-browser（CDP 真浏览器）+ 隔离桥接/DB + 可编程 SSE mock 模型（读系统提示快照取 block id，发真实 tool_calls），全程真实链路：UI 输入 → 流式 → tool_calls → applyWorkspaceOps → PM doc → DOM → 5s 防抖落库。
+- 六种类型（清单/表格/导图/提示块/故事/图片）经真实 agent 链路插入，内容全部正确（勾选态、表头、嵌套、tone、图注、data:URL 白名单加载）；全部可直接编辑（真实键盘/鼠标：条目输入、Enter 拆分、圆圈勾选+徽章同步、单元格输入、Tab 补行、导图 Tab/Shift+Tab 升降级、提示块输入）。
+- E2E 抓出并修复两个真 bug：① list_item content 表达式不允许嵌套 bullet_list，Tab 缩进时 PM 强行 fit 导致整段内容丢失（数据丢失级，回归套件未覆盖）；② Shift+Tab 升级的层级判定方向错误且残留空嵌套壳。修复后审计回归 +2（54→56），基础 14/14。
+- 一致性验收：系统提示快照与屏幕一致（各类型恰一份，无重复份）；DB content_md 含全部类型且 markdown 形态规范（- [ ]/-[x]、管道表、[!ALONGSIDE] 导图/图片包装、> [!warn]）。
+- E2E 工具沉淀：docs/e2e/mock-model.js（可编程模型）+ env.sh（隔离环境编排），可重复执行。
+
 ## 统一架构：组件降级为标准文档节点（2026-09-20）
 
 - 动机：用户要求"除图片外，任何 agent 插入的内容都必须可编辑；不要为每类内容单独适配"。带 payload 的 art atom 与 PM 编辑模型冲突（前次丢块事故的根因），且每类组件要在解析/导出/快照/编辑四处重复适配。

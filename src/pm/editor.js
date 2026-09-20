@@ -164,7 +164,7 @@ export const schema = new Schema({
       toDOM: node => ["ul", { class: "note-list" + (node.attrs.kind === "mm" ? " mm" : ""), "data-kind": node.attrs.kind, "data-block-id": node.attrs.blockId || undefined }, 0],
     },
     list_item: {
-      content: "paragraph list_item*",
+      content: "paragraph bullet_list*",   /* 嵌套形态与真实数据一致：li>p + li>ul>li；Tab 缩进即插 bullet_list */
       attrs: { blockId: { default: null } },
       defining: true,
       parseDOM: [{ tag: "li", getAttrs: dom => ({ blockId: dom.getAttribute("data-block-id") }) }],
@@ -1112,15 +1112,18 @@ export const structureKeymap = new Plugin({
             }
           }
           if(event.shiftKey){
-            /* 升级：提升到父条目之后 */
-            const parentItem = ctxAt($from, "list_item");
-            if($from.depth >= li.depth + 2 && $from.node(li.depth + 1).type.name === "list_item"){
-              const outerItemDepth = li.depth + 1;
-              const outer = $from.node(outerItemDepth);
-              const outerEnd = $from.after(outerItemDepth);
-              const slice = view.state.doc.slice(offset, offset + item.nodeSize);
-              const tr = state.tr.delete(offset, offset + item.nodeSize);
-              view.dispatch(tr.insert(tr.mapping.map(outerEnd), slice.content));
+            /* 升级：嵌套结构 …>list_item(外, d-2)>bullet_list(d-1)>list_item(当前, d)，提升到外层条目之后 */
+            if($from.node(li.depth - 1)?.type.name === "bullet_list" && $from.node(li.depth - 2)?.type.name === "list_item"){
+              const nestedList = $from.node(li.depth - 1);
+              const lifted = view.state.doc.slice(offset, offset + item.nodeSize);
+              let delFrom = offset, delTo = offset + item.nodeSize;
+              if(nestedList.childCount === 1){   /* 只剩这一项：连嵌套壳一起删，不留空列表 */
+                delFrom = $from.before(li.depth - 1);
+                delTo = $from.after(li.depth - 1);
+              }
+              const outerEnd = $from.after(li.depth - 2);
+              const tr = state.tr.delete(delFrom, delTo);
+              view.dispatch(tr.insert(tr.mapping.map(outerEnd), lifted.content));
               return true;
             }
           }

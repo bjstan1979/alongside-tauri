@@ -12885,7 +12885,8 @@
         toDOM: (node) => ["ul", { class: "note-list" + (node.attrs.kind === "mm" ? " mm" : ""), "data-kind": node.attrs.kind, "data-block-id": node.attrs.blockId || void 0 }, 0]
       },
       list_item: {
-        content: "paragraph list_item*",
+        content: "paragraph bullet_list*",
+        /* 嵌套形态与真实数据一致：li>p + li>ul>li；Tab 缩进即插 bullet_list */
         attrs: { blockId: { default: null } },
         defining: true,
         parseDOM: [{ tag: "li", getAttrs: (dom) => ({ blockId: dom.getAttribute("data-block-id") }) }],
@@ -13756,14 +13757,17 @@
               }
             }
             if (event.shiftKey) {
-              const parentItem = ctxAt($from, "list_item");
-              if ($from.depth >= li.depth + 2 && $from.node(li.depth + 1).type.name === "list_item") {
-                const outerItemDepth = li.depth + 1;
-                const outer = $from.node(outerItemDepth);
-                const outerEnd = $from.after(outerItemDepth);
-                const slice2 = view.state.doc.slice(offset, offset + item.nodeSize);
-                const tr = state.tr.delete(offset, offset + item.nodeSize);
-                view.dispatch(tr.insert(tr.mapping.map(outerEnd), slice2.content));
+              if ($from.node(li.depth - 1)?.type.name === "bullet_list" && $from.node(li.depth - 2)?.type.name === "list_item") {
+                const nestedList = $from.node(li.depth - 1);
+                const lifted = view.state.doc.slice(offset, offset + item.nodeSize);
+                let delFrom = offset, delTo = offset + item.nodeSize;
+                if (nestedList.childCount === 1) {
+                  delFrom = $from.before(li.depth - 1);
+                  delTo = $from.after(li.depth - 1);
+                }
+                const outerEnd = $from.after(li.depth - 2);
+                const tr = state.tr.delete(delFrom, delTo);
+                view.dispatch(tr.insert(tr.mapping.map(outerEnd), lifted.content));
                 return true;
               }
             }

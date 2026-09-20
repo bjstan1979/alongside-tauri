@@ -470,6 +470,27 @@ const model = http.createServer((req, res) => {
   });
   check("agent replace 清单块（blockId 身份保持）", replaced.ok && replaced.bidKept && replaced.items === 2 && replaced.checked === true, JSON.stringify(replaced));
 
+  // 导图列表 Tab 缩进/升级：内容无损（曾因 list_item 不允许嵌套 bullet_list 而丢整段内容）
+  await page.evaluate(() => setEditorHTML('<p class="note-title">导图键位</p><p>x</p>' +
+    '<div class="art mm"><div class="art-tag">导图</div><ul><li>中心主题</li><li>分支一<ul><li>子项甲</li></ul></li><li>分支二</li></ul></div>'));
+  await page.click("ul.note-list.mm > li:nth-child(2) p");
+  await page.keyboard.press("Tab");
+  const tabSink = await page.evaluate(() => {
+    let mm = null;
+    window.pmView.state.doc.forEach(n => { if(n.type.name === "bullet_list" && n.attrs.kind === "mm") mm = n; });
+    return { items: mm.childCount, first: mm.child(0).firstChild.textContent,
+      firstNested: mm.child(0).childCount > 1 ? mm.child(0).lastChild.child(0).firstChild.textContent : null, all: mm.textContent };
+  });
+  check("导图 Tab 缩进：分支一并入上一项且内容无损", tabSink.items === 2 && tabSink.first === "中心主题" && tabSink.firstNested === "分支一" && tabSink.all.includes("子项甲") && tabSink.all.includes("分支二"), JSON.stringify(tabSink));
+  await page.click("ul.note-list.mm li ul li p");
+  await page.keyboard.press("Shift+Tab");
+  const tabLift = await page.evaluate(() => {
+    let mm = null;
+    window.pmView.state.doc.forEach(n => { if(n.type.name === "bullet_list" && n.attrs.kind === "mm") mm = n; });
+    return { items: mm.childCount, texts: [...mm.children].map(i => i.firstChild.textContent), all: mm.textContent };
+  });
+  check("导图 Shift+Tab 升级：分支一回顶层且无空壳", tabLift.items === 3 && tabLift.texts.join() === "中心主题,分支一,分支二" && tabLift.all.includes("子项甲"), JSON.stringify(tabLift));
+
   // 无末尾换行的 SSE 与半开流空闲超时；finish=length 必须报“截断”而不是“空回复”
   const stream = await page.evaluate(async modelPort => {
     const set = route => localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"}));

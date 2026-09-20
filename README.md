@@ -16,7 +16,7 @@
 - 行动清单：单击勾选完成态，双击就地编辑全文（Ctrl+Enter/失焦提交，Esc 取消），双击首击的误勾选会自动还原
 - agent 工作区一致性：edit_workspace 回显与系统提示快照共用同一套组件结构化渲染（表格/清单/导图展开真实内容），并声明唯一权威视图，避免模型把历史工具参数误读为笔记里的重复内容
 - 统一架构：agent 插入的 markdown 解析为标准文档节点（清单/列表/表格/提示引用），与用户共用同一套可编辑原语——直接点击编辑、Enter 拆条目、Tab 换单元格、点圆圈勾选；卡片质感只是 CSS 装饰，不再有带 payload 的 atom 组件（图片除外）。旧 art 组件 DOM 在加载解析时自动迁移为标准节点
-- `npm test` 当前覆盖基础回归 17 项、审计修复回归 54 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
+- `npm test` 当前覆盖基础回归 17 项、审计修复回归 56 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
 - 最新审计与验收记录：`docs/code-audit-current.md`、`docs/repair-acceptance-current.md`
 
 ## 它是什么样的
@@ -131,8 +131,8 @@ memory.md              跨会话长期记忆
 ## 测试
 
 ```bash
-npm test                               # 构建 + 17 项基础回归 + 54 项审计修复回归
-npm run test:audit                     # 仅运行 54 项审计修复回归
+npm test                               # 构建 + 17 项基础回归 + 56 项审计修复回归
+npm run test:audit                     # 仅运行 56 项审计修复回归
 ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
   node docs/bughunt-ai-5.js            # 需要真实模型的脚本（MiniMax/DeepSeek 等 OpenAI 兼容接口）
 ```
