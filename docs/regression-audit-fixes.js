@@ -491,6 +491,25 @@ const model = http.createServer((req, res) => {
   });
   check("导图 Shift+Tab 升级：分支一回顶层且无空壳", tabLift.items === 3 && tabLift.texts.join() === "中心主题,分支一,分支二" && tabLift.all.includes("子项甲"), JSON.stringify(tabLift));
 
+  // 文末续写：清单收尾时点击其下方空白，光标应落尾段而非挤进清单条目
+  await page.evaluate(() => {
+    setEditorHTML('<p class="note-title">续写回归</p><p>前段</p>' +
+      '<div class="art todo" data-block-id="trail-1"><div class="art-tag">行动清单</div>' +
+      '<div class="todo-row"><span class="todo-box"></span><span class="todo-txt">唯一条目</span></div></div>');
+  });
+  await page.waitForTimeout(150);   // 等尾段插件 appendTransaction
+  const cardBox = await (await page.$(".art.todo")).boundingBox();
+  await page.mouse.click(cardBox.x + 40, cardBox.y + cardBox.height + 30);
+  await page.keyboard.type("续写内容");
+  const trail = await page.evaluate(() => {
+    const blocks = [];
+    let lastBlock = null;
+    window.pmView.state.doc.forEach(n => { blocks.push(n.type.name); lastBlock = n; });
+    const cl = [...window.pmView.state.doc.content.content].find(n => n.type.name === "checklist");
+    return { blocks: blocks.join(), lastText: lastBlock.textContent, lastItem: cl.lastChild.textContent };
+  });
+  check("清单收尾时点击下方空白续写成段（不挤进条目）", trail.blocks === "title,paragraph,checklist,paragraph" && trail.lastText === "续写内容" && trail.lastItem === "唯一条目", JSON.stringify(trail));
+
   // 无末尾换行的 SSE 与半开流空闲超时；finish=length 必须报“截断”而不是“空回复”
   const stream = await page.evaluate(async modelPort => {
     const set = route => localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"}));

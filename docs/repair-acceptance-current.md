@@ -49,6 +49,13 @@ git diff --check
 - “排好看”返回空：推理模型在 `<think>` 内部就把 `max_tokens:4000` 用完，`finish=length`，可见内容为空却被报告成“模型返回为空”。修复：默认 `max_tokens` 提到 16384（`alongside.cfg` 可用 `max_tokens` 覆盖）；流式与非流式路径都区分 `finish=length`，明确提示截断并建议重试/拆短笔记。
 - 验证：隔离 Playwright 复现两问题 → 修复后 24 段长文美化在真实 provider 下完成完整重排（标题/表格/提示块/高亮）；基础回归 17/17，审计回归 37/37（含专注模式、`finish=length` 文案、`max_tokens` 默认值三项新回归），`npm audit` 0 漏洞。
 
+## 文末续写修复：清单收尾点击下方空白（2026-09-20）
+
+- 现象：行动清单是最后一个块时，点击其下方空白打字，内容被挤进清单末条目，无法在清单下方续写。
+- 根因：非文本块收尾的文档，PM posAtCoords 把文末空白点击解析到块内末位置。
+- 修复：① trailingParaPlugin——文档以非段落块收尾时自动补空尾段（addToHistory=false，不进撤销栈）；② 点击最后一块下方的编辑器空白（target=编辑器容器且 y 超过最后块底部）时光标落尾段并接管事件；③ 空清单条目退出时复用已有空尾段，避免双空段；④ 导出 markdown 空段不产出内容、系统提示快照跳过文末空段（模型无噪音）。
+- 验证：复现脚本（点击卡片下方+打字，修复前进条目、修复后进尾段）→ 审计回归 +1（56→57）；agent-browser 真实浏览器：agent 插入清单后点击下方续写，文本落清单后段落、条目无污染。
+
 ## browser-agent 真实端到端测试：全部内容类型插入+可编辑（2026-09-20）
 
 - 环境：agent-browser（CDP 真浏览器）+ 隔离桥接/DB + 可编程 SSE mock 模型（读系统提示快照取 block id，发真实 tool_calls），全程真实链路：UI 输入 → 流式 → tool_calls → applyWorkspaceOps → PM doc → DOM → 5s 防抖落库。

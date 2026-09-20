@@ -2908,6 +2908,8 @@ function buildSystemPrompt(){
   const bodyBlocks = [];
   window.pmView.state.doc.forEach((node, offset) => {
     if(node.type.name === "title") return;
+    /* 文末常驻空段（尾段插件）不进快照：对模型是纯噪音 */
+    if(node.type.name === "paragraph" && !node.textContent.trim() && offset + node.nodeSize >= window.pmView.state.doc.content.size) return;
     const md0 = blockMD(node);
     const bid = node.attrs?.blockId || "";
     // 防注入：正文里的伪造 block 标签会让快照出现双层定位标记，模型按伪 id 定位就插错块。

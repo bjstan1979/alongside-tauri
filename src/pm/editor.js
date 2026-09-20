@@ -918,6 +918,7 @@ export function pmSetFocus(view, on) {
 /* ---------- 编辑器初始化 ---------- */
 function buildPlugins() {
   return [
+    trailingParaPlugin,
     structureKeymap,
     anchorPlugin,
     wikilinkPlugin,
@@ -1052,14 +1053,17 @@ export const structureKeymap = new Plugin({
         const list = $from.node(ci.depth - 1);
         const listStart = $from.before(ci.depth - 1), listEnd = $from.after(ci.depth - 1);
         if((event.key === "Enter" || event.key === "Backspace") && !item.textContent.trim()){
-          const para = schema.nodes.paragraph.createAndFill();
+          /* 清单后若已是空段（文末尾段插件常驻），直接删条目并落座该段，避免双空段 */
+          const $after = state.doc.resolve(Math.min(listEnd, state.doc.content.size));
+          const nextBlock = $after.nodeAfter;
+          const reuseEmpty = nextBlock && nextBlock.type.name === "paragraph" && !nextBlock.textContent.trim();
           let tr;
-          if(list.childCount === 1) tr = state.tr.replaceWith(listStart, listEnd, para);
+          if(list.childCount === 1) tr = state.tr.replaceWith(listStart, listEnd, schema.nodes.paragraph.createAndFill());
           else tr = state.tr.delete(offset, offset + item.nodeSize);
           view.dispatch(tr);
           if(event.key === "Enter"){
-            const at = Math.min(view.state.tr.selection.from, view.state.doc.content.size);
-            view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at), 1)));
+            const at = reuseEmpty ? Math.min(tr.mapping.map(listEnd), view.state.doc.content.size) : Math.min(view.state.tr.selection.from, view.state.doc.content.size);
+            view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at), 1)).scrollIntoView());
           }
           return true;
         }
@@ -1166,6 +1170,37 @@ export const structureKeymap = new Plugin({
         }
       }
       return false;
+    },
+  },
+});
+
+/* ---------- 文末常驻空段落：清单/表格/图片等非文本块收尾时，点击文末空白会把光标
+   挤进块内部（复现：打字进清单末条目）。Notion 式尾段让续写天然可用；
+   导出时空段不产出内容，快照里也跳过。 */
+export const trailingParaPlugin = new Plugin({
+  appendTransaction(trs, oldState, newState){
+    if(!trs.some(tr => tr.docChanged)) return null;
+    const last = newState.doc.lastChild;
+    if(!last || last.type.name === "paragraph") return null;
+    const tr = newState.tr.insert(newState.doc.content.size, schema.nodes.paragraph.create());
+    tr.setMeta("addToHistory", false);   // 自动补段不进撤销栈，避免空步骤噪音
+    return tr;
+  },
+  props: {
+    /* 点击最后一块下方的编辑器空白（容器 padding 区）：光标落到文末尾段，
+       否则 posAtCoords 会把光标挤进清单/表格块内部 */
+    handleDOMEvents: {
+      mousedown(view, event){
+        if(!(event.target === view.dom)) return false;
+        const lastDOM = view.dom.lastElementChild;
+        if(!lastDOM) return false;
+        if(event.clientY <= lastDOM.getBoundingClientRect().bottom) return false;
+        event.preventDefault();
+        const $end = view.state.doc.resolve(Math.max(0, view.state.doc.content.size));
+        view.dispatch(view.state.tr.setSelection(TextSelection.near($end, -1)));
+        view.focus();
+        return true;   // 接管事件：否则 PM 的 mouseup 会用 posAtCoords 把光标挤回块内
+      },
     },
   },
 });
