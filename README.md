@@ -1,12 +1,12 @@
 # 并肩 · Alongside
 
-陪伴式 AI 笔记工作区。一个 ProseMirror 笔记编辑器 + 本地桥接服务：你写笔记，AI 在旁边陪着——不打断心流、不弹窗、不索取回应，但随时能聊、能改、能画。
+陪伴式 AI 笔记工作区。一个 BlockNote 笔记编辑器 + 本地桥接服务：你写笔记，AI 在旁边陪着——不打断心流、不弹窗、不索取回应，但随时能聊、能改、能画。
 
 它不是"带 AI 的笔记软件"，而是"悬浮在工作流之上的陪伴气泡"。AI 不是笔记 agent，而是陪伴者：它在意的是你写笔记时的处境和感受，笔记是你了解彼此的窗口。
 
 ## 当前状态
 
-- ProseMirror 已成为唯一编辑器，标题、正文块、结构化组件、锚点和 AI 批量编辑均使用同一事务模型
+- BlockNote（ProseMirror 内核）是唯一编辑器：标题、正文块、表格/清单/引用/图片与 AI 批量编辑均使用同一事务模型（编辑器岛挂 #pmHost，React 只活在岛内）
 - 已完成安全与数据完整性审计修复：静态白名单、CORS 限制、用户隔离、笔记版本 CAS、保存单飞、组件往返与持久化 XSS 防护
 - 每篇笔记拥有不可变 `note_uid`（秒级时间 + 随机码）；同标题同内容可并存，保存只按 UID + version 更新，标题不再参与身份匹配
 - 当前工作区身份、HTML、session 和版本以本地原子信封持久化；`load_note` / `new_note` 后续模型回合会重新注入屏幕上实际可见的 UID、标题和正文
@@ -91,7 +91,7 @@ npm start                       # 默认 0.0.0.0:8787，局域网可访问（需
 
 ```
 alongside-notes.html   主应用（单文件 UI、模型工具链与 Markdown 转换）
-alongside-pm.js        ProseMirror 编辑器内核（esbuild 构建，源码在 src/）
+alongside-pm.js        编辑器内核（BlockNote 岛，esbuild 构建，源码在 src/bn/）
 src/pm/editor.js       schema / 事务 / 工具函数（title/art/锚点/历史）
 src/entry-pm.js        构建入口，暴露 window.__alongsidePM
 alongside-bridge.js    本地桥接（SQLite + mmx + 搜索 + 记忆 + 日志）
@@ -99,7 +99,7 @@ alongside.db           SQLite（笔记/消息/事件，已 gitignore）
 memory.md              跨会话长期记忆
 ```
 
-- **ProseMirror 编辑器**（2026-09 迁移完成）：旧 contenteditable 编辑器已彻底删除。文档模型 = `title` 节点 + 正文块（paragraph/heading/blockquote/art）。位置是整数 pos，锚点随编辑自动映射，AI 的批量修改是一个原子事务
+- **BlockNote 编辑器**（2026-09 阶段1 内核换装完成）：编辑器岛 `src/bn/island.jsx` 挂进 #pmHost，对外维持 `window.__alongsidePM` 契约 + `window.__alongsideBN` 协议面。文档 = 标题 h1 + 标准块（paragraph/heading/bulletListItem/checkListItem/table/quote/image）。AI 批量修改（edit_workspace 11 种 op）原子事务 + 块 id 身份保持；旧 art 组件 DOM 在导入时自动迁移为标准块
 - **唯一真相源**：笔记正文以 PM doc 为准，`docToMarkdown`/`docToHTML` 序列化供存储与快照；行内格式（加粗/斜体/高亮/链接）全程保留
 - **快照协议**：系统提示将笔记呈现为 `【笔记标题】`+`【笔记正文】`（按 block ID 的定位元数据），超 24K 自动截断保尾部；正文里的伪造 block 标签会被剥离（注入防御）
 - **陪伴引擎**：本地规则引擎触发停顿关心（情绪词/反复词/转折/时间压力），真模型生成个性化回应；跨会话记忆自然融入对话
@@ -119,6 +119,8 @@ memory.md              跨会话长期记忆
 
 - `docs/design-decisions.md` —— 设计决策演进线
 - `docs/pm-migration-plan.md` —— ProseMirror 迁移方案与收尾记录
+- `docs/block_design.md` / `docs/block_protocol_feasibility.md` —— AI Block Protocol v0.1 设计与可行性评估
+- `src/bn/ai-protocol.js` / `src/bn/advanced-blocks.js` —— 协议实现与高级块扩展（阶段 2 蓝图）
 - `docs/workspace-edit-architecture.md` —— 编辑协议架构
 - `docs/context-integrity.md` —— 上下文完整性验证
 - `docs/code-review-2026-09.md` —— 历史全面代码审核报告
