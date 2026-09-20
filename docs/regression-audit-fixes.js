@@ -527,7 +527,7 @@ const model = http.createServer((req, res) => {
     }
     return r;
   });
-  check("空行分隔的空表格：不崩溃且表头自动起名+占位行", tblTolerance.blankSep && tblTolerance.blankSep.rows === 2 && tblTolerance.blankSep.head === "列1" && tblTolerance.blankSep.text === "列1列2列3———", JSON.stringify(tblTolerance.blankSep));
+  check("空行分隔的空表格：不崩溃、表头自动起名、空数据行保留待用户填", tblTolerance.blankSep && tblTolerance.blankSep.rows === 3 && tblTolerance.blankSep.head === "列1" && !tblTolerance.blankSep.text.includes("—"), JSON.stringify(tblTolerance.blankSep));
   check("空行分隔的有数据表格：表头数据完整", tblTolerance.withData && tblTolerance.withData.rows === 3 && tblTolerance.withData.head === "任务" && tblTolerance.withData.text.includes("写文档"), JSON.stringify(tblTolerance.withData));
   check("[!ALONGSIDE] 包装表格：表头起名与数据保留", tblTolerance.wrapped && tblTolerance.wrapped.rows === 2 && tblTolerance.wrapped.head === "A", JSON.stringify(tblTolerance.wrapped));
   check("只剩表头的表格：补占位行不空洞", tblTolerance.headerOnly && tblTolerance.headerOnly.rows === 2 && tblTolerance.headerOnly.head === "名称" && tblTolerance.headerOnly.text.includes("—"), JSON.stringify(tblTolerance.headerOnly));

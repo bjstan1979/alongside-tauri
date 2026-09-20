@@ -3245,13 +3245,13 @@ function mdToNoteHTML(md){
           let cells = r.trim().replace(/\\\|/g, "\u0000").replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.replace(/\u0000/g, "|").trim());
           if(rowIndex === 0) cells = cells.map((c, i) => c || "列" + (i + 1));   /* 空表头自动起名 */
           const tag = rowIndex === 0 ? "th" : "td";
-          if(rowIndex > 0 && !cells.some(c => c)) return "";   /* 全空行丢弃 */
+          /* 空数据行保留：用户点名要 N×M 表格时模型给空占位，用户自己填 */
           return "<tr>" + cells.map(c=>"<"+tag+">"+escT(c)+"</"+tag+">").join("") + "</tr>";
         };
         const trs = rows.map(tr);
-        if(!trs.slice(1).some(Boolean)){
+        if(rows.length < 2){
           const nCols = Math.max(1, (rows[0].match(/\|/g) || []).length - 1);
-          trs.push("<tr>" + "<td>—</td>".repeat(nCols) + "</tr>");   /* 只剩表头时补占位行 */
+          trs.push("<tr>" + "<td>—</td>".repeat(nCols) + "</tr>");   /* 完全没有数据行时补占位 */
         }
         out.push(artWrap("tbl", label, '<table contenteditable="true">' + trs.filter(Boolean).join("") + "</table>"));
       } else if(body.length && body.every(b => /^\s*-\s*\[[ xX]\]\s+/.test(b))){
@@ -3303,10 +3303,10 @@ function mdToNoteHTML(md){
           let cells = parseRow(r);
           while(cells.length < heads.length) cells.push("");   /* 列对齐：不足补空 */
           cells = cells.slice(0, heads.length);                 /* 多余截断 */
-          if(!cells.some(c => c.trim())) return;                 /* 全空行丢弃：占位噪音 */
+          /* 空数据行保留：用户点名要 N×M 表格时模型给的就是空占位，用户要自己填（表格可编辑） */
           inner += "<tr><td>" + cells.map(c => inlineMD(c)).join("</td><td>") + "</td></tr>";
         });
-        if(!inner.includes("<td>")) inner += "<tr>" + heads.map(() => "<td>—</td>").join("") + "</tr>";   /* 只剩表头时补一行占位，渲染不空洞 */
+        if(rows.length < 2) inner += "<tr>" + heads.map(() => "<td>—</td>").join("") + "</tr>";   /* 完全没有数据行时补占位，渲染不空洞 */
         out.push(artWrap("tbl", "表格 · 并肩插入", '<table contenteditable="true">' + inner + "</table>"));
       } else {
         // 孤立的 | 行（凑不成表格）：保留为正文段落，不再静默丢弃
