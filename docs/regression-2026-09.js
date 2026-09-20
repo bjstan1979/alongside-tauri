@@ -37,6 +37,8 @@ const waitPort = async (port, tries = 50) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-regtest-"));
   for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
+  /* BN 构建产物字体等资源 */
+  fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
   const port = 8900 + Math.floor(Math.random() * 90);
   const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
   const BASE = "http://localhost:" + port + "/alongside-notes.html";
@@ -81,7 +83,7 @@ const waitPort = async (port, tries = 50) => {
 
   /* ---- T3 表格往返 ---- */
   {
-    const r = await page.evaluate(() => {
+    const r = await page.evaluate(async () => {
       const out = {};
       const d = document.createElement("div");
       d.innerHTML = mdToNoteHTMLSafe("| A | B\\|C |\n| --- | --- |\n| 1 | 2");
@@ -90,10 +92,11 @@ const waitPort = async (port, tries = 50) => {
       const d2 = document.createElement("div");
       d2.innerHTML = mdToNoteHTMLSafe("| 孤行没有表格");
       out.lonelyKept = d2.textContent.includes("| 孤行没有表格");
-      window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "replace_all", markdown: "| H1 | H2 |\n| --- | --- |\n| 含\\|竖线 | 尾 |" }]);
+      await window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "replace_all", markdown: "| H1 | H2 |\n| --- | --- |\n| 含\\|竖线 | 尾 |" }]);
       const md = window.__alongsidePM.docToMarkdown(window.pmView.state.doc);
       out.exportEscape = md.includes("\\|");
-      window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "replace_all", markdown: md }]);
+      await window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "replace_all", markdown: md }]);
+      await new Promise(r => setTimeout(r, 150));   /* BN 块操作异步：等 DOM 提交 */
       const d3 = document.createElement("div");
       d3.innerHTML = workspaceHTML();
       out.reimportCell = [...d3.querySelectorAll("th,td")].map(x => x.textContent);
@@ -108,13 +111,17 @@ const waitPort = async (port, tries = 50) => {
 
   /* ---- T4 blockquote 多段落 ---- */
   {
-    const n = await page.evaluate(() => {
+    const n = await page.evaluate(async () => {
       setEditorHTML("<blockquote><p>第一段</p><p>第二段</p></blockquote>");
+      await new Promise(r => setTimeout(r, 400));   /* BN 替换异步落地 */
       const html = workspaceHTML();
+      const md = window.__alongsidePM.docToMarkdown();
       setEditorHTML("<p></p>");
-      return (html.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/) || [""])[0].split("<p").length - 1;   /* blockquote 现带 data-block-id（edit_workspace 定位用） */
+      /* BN 内核语义：引用内多段合并为一个 quote 块（行内 <br> 分行，md 往返 > 行不丢文本） */
+      const bq = (html.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/) || [""])[0];
+      return { twoLines: bq.includes("第一段") && bq.includes("第二段"), mdKept: (md.match(/> /g) || []).length >= 2 };
     });
-    check("T4 blockquote 两段往返仍两段", n === 2, "实际 " + n + " 段");
+    check("T4 blockquote 两段往返不丢文本（BN 单块语义）", n.twoLines && n.mdKept, JSON.stringify(n));
   }
 
   /* ---- T5 fetchHistory 协议重组（隔离库，无残留顾虑） ---- */
@@ -142,7 +149,8 @@ const waitPort = async (port, tries = 50) => {
       localStorage.setItem("alongside.note", "<p>纯文本存档标记XYZQ</p>");
     });
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
+    /* BN 内核：PM shell 同步可用，但文档挂载在 React effect 里完成——等 BN ready 再读 */
+    await page.waitForFunction(() => window.__alongsideBN && window.__alongsideBN.ready(), null, { timeout: 15000 });
     const kept = await page.evaluate(() => window.pmView.state.doc.textContent.includes("纯文本存档标记XYZQ"));
     check("T6 存档内容保留（不被静默换成 SEED）", kept);
   }

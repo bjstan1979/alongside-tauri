@@ -1111,6 +1111,19 @@ function flushBeforeUnload(){
 window.addEventListener("beforeunload", flushBeforeUnload);
 /* 外部写入适配器：全量替换 PM 文档并更新种子 */
 function setEditorHTML(html){
+  /* BN 内核：island 提供异步原生替换（HTML→blocks→replaceBlocks），同步签名靠 Promise 结果回填 */
+  if(window.__alongsidePM && window.__alongsidePM.setEditorHTML){
+    const p = window.__alongsidePM.setEditorHTML(html);
+    if(p && p.then){
+      p.then(() => {
+        try{ window.__alongsidePM.ensurePMBlockIds(window.pmView); }catch(e){}
+        try{ window.__alongsidePM.resetHistory(window.pmView); }catch(e){}
+        editorSeed = html;
+        state.workspaceRevision++;
+      }).catch(e => { console.error("[PM] 全量替换失败:", e && e.message); });
+      return true;
+    }
+  }
   if(window.pmView && window.__alongsidePM){
     let doc;
     try{
@@ -1820,7 +1833,7 @@ async function executeToolCall(tc){
         }));
         const preFirstBodyId = preTop[1]?.attrs?.blockId || null;
         const preLastId = preTop[preTop.length - 1]?.attrs?.blockId || null;
-        const errMsg = window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
+        const errMsg = await window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
         if(errMsg === null){
           lastSnapshot = snapshotBefore;   // 撤销按钮可用：回到 AI 修改前
           showToast(args.reply || "已修改");
