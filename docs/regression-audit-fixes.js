@@ -510,6 +510,28 @@ const model = http.createServer((req, res) => {
   });
   check("清单收尾时点击下方空白续写成段（不挤进条目）", trail.blocks === "title,paragraph,checklist,paragraph" && trail.lastText === "续写内容" && trail.lastItem === "唯一条目", JSON.stringify(trail));
 
+  // 表格容错与人类友好：行间空行不拆表；空表头自动起名；只剩表头补占位行；全空数据行丢弃
+  const tblTolerance = await page.evaluate(() => {
+    const cases = {
+      blankSep: "|   |   |   |\n\n|---|---|---|\n\n|   |   |   |\n\n|   |   |   |",
+      withData: "| 任务 | 工时 |\n\n| --- | --- |\n\n| 写文档 | 2天 |\n\n| 测试 | 1天 |",
+      wrapped: "> [!ALONGSIDE] 表格\n> | A | B |\n> | --- | --- |\n> | 1 | 2 |",
+      headerOnly: "| 名称 | 状态 |\n| --- | --- |",
+    };
+    const r = {};
+    for(const [k, md] of Object.entries(cases)){
+      const doc = window.__alongsidePM.htmlToDoc(mdToNoteHTMLSafe(md));
+      let tbl = null;
+      doc.forEach(n => { if(n.type.name === "table" && !tbl) tbl = n; });
+      r[k] = tbl ? { rows: tbl.childCount, head: tbl.child(0).child(0).textContent, text: tbl.textContent.slice(0, 20) } : null;
+    }
+    return r;
+  });
+  check("空行分隔的空表格：不崩溃且表头自动起名+占位行", tblTolerance.blankSep && tblTolerance.blankSep.rows === 2 && tblTolerance.blankSep.head === "列1" && tblTolerance.blankSep.text === "列1列2列3———", JSON.stringify(tblTolerance.blankSep));
+  check("空行分隔的有数据表格：表头数据完整", tblTolerance.withData && tblTolerance.withData.rows === 3 && tblTolerance.withData.head === "任务" && tblTolerance.withData.text.includes("写文档"), JSON.stringify(tblTolerance.withData));
+  check("[!ALONGSIDE] 包装表格：表头起名与数据保留", tblTolerance.wrapped && tblTolerance.wrapped.rows === 2 && tblTolerance.wrapped.head === "A", JSON.stringify(tblTolerance.wrapped));
+  check("只剩表头的表格：补占位行不空洞", tblTolerance.headerOnly && tblTolerance.headerOnly.rows === 2 && tblTolerance.headerOnly.head === "名称" && tblTolerance.headerOnly.text.includes("—"), JSON.stringify(tblTolerance.headerOnly));
+
   // 无末尾换行的 SSE 与半开流空闲超时；finish=length 必须报“截断”而不是“空回复”
   const stream = await page.evaluate(async modelPort => {
     const set = route => localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"}));

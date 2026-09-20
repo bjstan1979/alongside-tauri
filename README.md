@@ -17,7 +17,8 @@
 - agent 工作区一致性：edit_workspace 回显与系统提示快照共用同一套组件结构化渲染（表格/清单/导图展开真实内容），并声明唯一权威视图，避免模型把历史工具参数误读为笔记里的重复内容
 - 统一架构：agent 插入的 markdown 解析为标准文档节点（清单/列表/表格/提示引用），与用户共用同一套可编辑原语——直接点击编辑、Enter 拆条目、Tab 换单元格、点圆圈勾选；卡片质感只是 CSS 装饰，不再有带 payload 的 atom 组件（图片除外）。旧 art 组件 DOM 在加载解析时自动迁移为标准节点
 - 文末常驻空段落：清单/表格/图片收尾时点击文末空白即可续写（光标不挤进块内），导出与快照自动跳过空尾段
-- `npm test` 当前覆盖基础回归 17 项、审计修复回归 57 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
+- 表格人类友好：模型在表格行间夹空行不再拆散成正文段落；空表头自动起名（列1/列2…）、只剩表头补占位行、全空数据行丢弃、数据行列数与表头对齐；系统提示明确要求表头有意义、单元格写实
+- `npm test` 当前覆盖基础回归 17 项、审计修复回归 61 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
 - 最新审计与验收记录：`docs/code-audit-current.md`、`docs/repair-acceptance-current.md`
 
 ## 它是什么样的
@@ -132,8 +133,8 @@ memory.md              跨会话长期记忆
 ## 测试
 
 ```bash
-npm test                               # 构建 + 17 项基础回归 + 57 项审计修复回归
-npm run test:audit                     # 仅运行 57 项审计修复回归
+npm test                               # 构建 + 17 项基础回归 + 61 项审计修复回归
+npm run test:audit                     # 仅运行 61 项审计修复回归
 ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
   node docs/bughunt-ai-5.js            # 需要真实模型的脚本（MiniMax/DeepSeek 等 OpenAI 兼容接口）
 ```

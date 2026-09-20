@@ -2672,7 +2672,7 @@ const SYSTEM_PROMPT = [
   "- 标题不在正文 blocks 里：改标题/重命名/加 emoji 到标题，一律用 set_title 工具；不要用 replace_text 在正文里找标题。正文的 ## 开头标题是普通章节标题，用 edit_workspace 改。",
   "- 双向链接：在正文里写 [[笔记标题]] 可以链接到另一篇笔记（可点击跳转，笔记下方会显示反向链接）。用户说'链接到某篇笔记''关联一下XX'时，在合适的位置插入 [[标题]]（用 search_notes 确认标题存在；目标笔记不存在也可以先写，用户之后会建）。跨笔记操作必须记住 search_notes 返回的 note_uid，并用它 load_note 精确切换；标题可能重复，绝不能靠标题猜。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
-  "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格（| 列 | 列 |）；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用这种格式：\n> [!ALONGSIDE] 导图\n> - 中心主题\n> - 分支1\n>   - 子项\n> - 分支2。计划/方案类内容也可以用表格或多级标题组织。结论、提醒、风险类要点用提示块：\n> [!tip] 标题（也可用 [!warn] 注意 / [!note] 备注）\n> 要点内容，一行一条。高亮节制使用：==句子== 为黄色荧光笔，==句子=={green}/{blue}/{pink} 为其它色，每屏最多一两处。",
+  "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格，必须人类友好——每列表头起有意义的名字（禁止空表头或「列1」这种占位），单元格写实际内容而非留空，行间不要夹空行；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用这种格式：\n> [!ALONGSIDE] 导图\n> - 中心主题\n> - 分支1\n>   - 子项\n> - 分支2。计划/方案类内容也可以用表格或多级标题组织。结论、提醒、风险类要点用提示块：\n> [!tip] 标题（也可用 [!warn] 注意 / [!note] 备注）\n> 要点内容，一行一条。高亮节制使用：==句子== 为黄色荧光笔，==句子=={green}/{blue}/{pink} 为其它色，每屏最多一两处。",
   "- 排版有分寸：每 3~5 段立一个标题，不碎片化；结论、提醒、风险放进 [!tip]/[!warn]，别滥用；长段（五行以上）试着拆出要点；一篇笔记至多一两个组件块，克制才好看。这些都是你替他把笔记收拾体面的手艺，不是任务清单。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 要看数据库里某篇笔记的全文（对比新旧版本、引用旧内容），用 read_note——它是只读的，不会动当前草稿；把旧笔记的内容并进当前草稿时，先 read_note 取材，再用现有的插入操作放到用户指定的位置。长笔记按返回末尾的 offset 提示分段续读，直到读完再动手。",
@@ -3242,11 +3242,18 @@ function mdToNoteHTML(md){
       if(tableLines.length >= 2){
         const rows = tableLines.filter(r => !/^\s*\|?[-\s|]+\|?\s*$/.test(r));
         const tr = (r, rowIndex) => {
-          const cells = r.trim().replace(/\\\|/g, "\u0000").replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.replace(/\u0000/g, "|").trim());
+          let cells = r.trim().replace(/\\\|/g, "\u0000").replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.replace(/\u0000/g, "|").trim());
+          if(rowIndex === 0) cells = cells.map((c, i) => c || "列" + (i + 1));   /* 空表头自动起名 */
           const tag = rowIndex === 0 ? "th" : "td";
+          if(rowIndex > 0 && !cells.some(c => c)) return "";   /* 全空行丢弃 */
           return "<tr>" + cells.map(c=>"<"+tag+">"+escT(c)+"</"+tag+">").join("") + "</tr>";
         };
-        out.push(artWrap("tbl", label, '<table contenteditable="true">' + rows.map(tr).join("") + "</table>"));
+        const trs = rows.map(tr);
+        if(!trs.slice(1).some(Boolean)){
+          const nCols = Math.max(1, (rows[0].match(/\|/g) || []).length - 1);
+          trs.push("<tr>" + "<td>—</td>".repeat(nCols) + "</tr>");   /* 只剩表头时补占位行 */
+        }
+        out.push(artWrap("tbl", label, '<table contenteditable="true">' + trs.filter(Boolean).join("") + "</table>"));
       } else if(body.length && body.every(b => /^\s*-\s*\[[ xX]\]\s+/.test(b))){
         const html = body.map(b => {
           const m = b.match(/^\s*-\s*\[([ xX])\]\s+(.*)$/);
@@ -3272,23 +3279,34 @@ function mdToNoteHTML(md){
       continue;
     }
     // ---- 完整 Markdown 块级支持 ----
-    // 裸 Markdown 表格（| 开头的连续行）：收敛为 [!ALONGSIDE] 表格块
+    // 裸 Markdown 表格（| 开头的行）：收敛为表格块。
+    // 容错：模型常在表格行之间夹空行——只要后面还有 | 行就继续收集，不被空行拆散
     if(/^\s*\|/.test(L)){
       const tblLines = [];
-      while(i < lines.length && /^\s*\|/.test(lines[i])){ tblLines.push(lines[i]); i++; }
+      while(i < lines.length){
+        if(/^\s*\|/.test(lines[i])){ tblLines.push(lines[i]); i++; continue; }
+        if(!lines[i].trim() && /^\s*\|/.test(lines[i+1] || "")){ i++; continue; }   // 行间空行：后面还是 | 行则跳过
+        break;
+      }
       if(tblLines.length >= 2){
-        const rows = tblLines.filter(r => !/^\s*\|?[\s:|-]+\|?\s*$/.test(r));
+        /* 分隔行只认紧跟表头的第 2 行：全空单元格的数据行（| | |）与分隔行同形，
+           不能把后面的行也当分隔行过滤掉（空表曾被整表滤空导致崩溃） */
+        const rows = tblLines.filter((r, idx) => !(idx === 1 && /^\s*\|?[\s:|-]+\|?\s*$/.test(r) && /[-:]/.test(r)));
         // 单元格转义还原：\| 是字面竖线；首尾定界竖线可省略（CommonMark 兼容）
         const parseRow = r => r.trim()
           .replace(/\\\|/g, "\u0000")
           .replace(/^\|/, "").replace(/\|$/, "")
           .split("|").map(c => c.replace(/\u0000/g, "|").trim());
-        const heads = parseRow(rows[0]);
+        const heads = parseRow(rows[0]).map((h, i) => h.trim() || "列" + (i + 1));   /* 空表头自动起名：人类友好 */
         let inner = "<tr><th>" + heads.map(escT).join("</th><th>") + "</th></tr>";
         rows.slice(1).forEach(r => {
-          const cells = parseRow(r);
+          let cells = parseRow(r);
+          while(cells.length < heads.length) cells.push("");   /* 列对齐：不足补空 */
+          cells = cells.slice(0, heads.length);                 /* 多余截断 */
+          if(!cells.some(c => c.trim())) return;                 /* 全空行丢弃：占位噪音 */
           inner += "<tr><td>" + cells.map(c => inlineMD(c)).join("</td><td>") + "</td></tr>";
         });
+        if(!inner.includes("<td>")) inner += "<tr>" + heads.map(() => "<td>—</td>").join("") + "</tr>";   /* 只剩表头时补一行占位，渲染不空洞 */
         out.push(artWrap("tbl", "表格 · 并肩插入", '<table contenteditable="true">' + inner + "</table>"));
       } else {
         // 孤立的 | 行（凑不成表格）：保留为正文段落，不再静默丢弃
