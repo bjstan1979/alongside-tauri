@@ -1,12 +1,17 @@
 {
   "name": "alongside",
   "version": "1.0.0",
+  "private": true,
   "description": "陪伴式 AI 笔记工作区：ProseMirror 编辑器 + 本地桥接服务",
   "scripts": {
     "start": "node alongside-bridge.js",
     "build": "esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js --jsx=automatic --loader:.jsx=jsx --loader:.woff=file --loader:.woff2=file --asset-names=bn-assets/[name]-[hash] --alias:@blocknote/react/style.css=./src/bn/empty.css",
     "test:audit": "node docs/regression-audit-fixes.js",
-    "test": "npm run build && node docs/regression-2026-09.js && npm run test:audit"
+    "test": "npm run build && npm run test:unit && node docs/regression-2026-09.js && npm run test:audit",
+    "test:unit": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
   },
   "dependencies": {
     "@blocknote/core": "^0.54.2",
@@ -26,8 +31,7 @@
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.3"
   },
-  "private": true,
-  "engines": {
-    "node": ">=22.5"
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

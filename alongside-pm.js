@@ -1375,7 +1375,7 @@
           return dispatcher;
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React7 = require_react(), Internals = {
+        var React8 = require_react(), Internals = {
           d: {
             f: noop6,
             r: function() {
@@ -1393,7 +1393,7 @@
           },
           p: 0,
           findDOMNode: null
-        }, REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_RECOVERABLE_TYPE = /* @__PURE__ */ Symbol.for("react.recoverable"), REACT_OPTIMISTIC_KEY = /* @__PURE__ */ Symbol.for("react.optimistic_key"), ReactSharedInternals = React7.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+        }, REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_RECOVERABLE_TYPE = /* @__PURE__ */ Symbol.for("react.recoverable"), REACT_OPTIMISTIC_KEY = /* @__PURE__ */ Symbol.for("react.optimistic_key"), ReactSharedInternals = React8.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
         "function" === typeof Map && null != Map.prototype && "function" === typeof Map.prototype.forEach && "function" === typeof Set && null != Set.prototype && "function" === typeof Set.prototype.clear && "function" === typeof Set.prototype.forEach || console.error(
           "React depends on Map and Set built-in types. Make sure that you load a polyfill in older browsers. https://reactjs.org/link/react-polyfills"
         );
@@ -3079,7 +3079,7 @@
           node.defaultValue !== "" + value && (node.defaultValue = "" + value);
         }
         function validateOptionProps(element, props) {
-          null == props.value && ("object" === typeof props.children && null !== props.children ? React7.Children.forEach(props.children, function(child) {
+          null == props.value && ("object" === typeof props.children && null !== props.children ? React8.Children.forEach(props.children, function(child) {
             null == child || "string" === typeof child || "number" === typeof child || "bigint" === typeof child || didWarnInvalidChild || (didWarnInvalidChild = true, console.error(
               "Cannot infer the option value of complex children. Pass a `value` prop or use a plain string as children to <option>."
             ));
@@ -20227,11 +20227,11 @@
           ));
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var Scheduler = require_scheduler(), React7 = require_react(), ReactDOM5 = require_react_dom(), searchTarget = null, searchBoundary = null, assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.element"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE = /* @__PURE__ */ Symbol.for("react.lazy");
+        var Scheduler = require_scheduler(), React8 = require_react(), ReactDOM5 = require_react_dom(), searchTarget = null, searchBoundary = null, assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.element"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE = /* @__PURE__ */ Symbol.for("react.lazy");
         /* @__PURE__ */ Symbol.for("react.scope");
         var REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = /* @__PURE__ */ Symbol.for("react.legacy_hidden");
         /* @__PURE__ */ Symbol.for("react.tracing_marker");
-        var REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), REACT_RECOVERABLE_TYPE = /* @__PURE__ */ Symbol.for("react.recoverable"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React7.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM5.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
+        var REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), REACT_RECOVERABLE_TYPE = /* @__PURE__ */ Symbol.for("react.recoverable"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React8.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM5.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
           pending: false,
           data: null,
           method: null,
@@ -23423,7 +23423,7 @@
           }
         };
         (function() {
-          var isomorphicReactPackageVersion = React7.version;
+          var isomorphicReactPackageVersion = React8.version;
           if ("19.3.0" !== isomorphicReactPackageVersion)
             throw Error(
               'Incompatible React versions: The "react" and "react-dom" packages must have the exact same version. Instead got:\n  - react:      ' + (isomorphicReactPackageVersion + "\n  - react-dom:  19.3.0\nLearn more: https://react.dev/warnings/version-mismatch")
@@ -23779,18 +23779,18 @@
         function isValidElement(object) {
           return "object" === typeof object && null !== object && object.$$typeof === REACT_ELEMENT_TYPE;
         }
-        var React7 = require_react(), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), ReactSharedInternals = React7.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, hasOwnProperty = Object.prototype.hasOwnProperty, isArrayImpl = Array.isArray, createTask = console.createTask ? console.createTask : function() {
+        var React8 = require_react(), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), ReactSharedInternals = React8.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, hasOwnProperty = Object.prototype.hasOwnProperty, isArrayImpl = Array.isArray, createTask = console.createTask ? console.createTask : function() {
           return null;
         };
-        React7 = {
+        React8 = {
           react_stack_bottom_frame: function(callStackForError) {
             return callStackForError();
           }
         };
         var specialPropKeyWarningShown;
         var didWarnAboutElementRef = {};
-        var unknownOwnerDebugStack = React7.react_stack_bottom_frame.bind(
-          React7,
+        var unknownOwnerDebugStack = React8.react_stack_bottom_frame.bind(
+          React8,
           UnknownOwner
         )();
         var unknownOwnerDebugTask = createTask(getTaskName(UnknownOwner));
@@ -23855,7 +23855,7 @@
           return x3 === y4 && (0 !== x3 || 1 / x3 === 1 / y4) || x3 !== x3 && y4 !== y4;
         }
         function useSyncExternalStore$2(subscribe, getSnapshot) {
-          didWarnOld18Alpha || void 0 === React7.startTransition || (didWarnOld18Alpha = true, console.error(
+          didWarnOld18Alpha || void 0 === React8.startTransition || (didWarnOld18Alpha = true, console.error(
             "You are using an outdated, pre-release alpha of React 18 that does not support useSyncExternalStore. The use-sync-external-store shim will not work correctly. Upgrade to a newer pre-release."
           ));
           var value = getSnapshot();
@@ -23865,7 +23865,7 @@
               "The result of getSnapshot should be cached to avoid an infinite loop"
             ), didWarnUncachedGetSnapshot = true);
           }
-          cachedValue = useState19({
+          cachedValue = useState20({
             inst: { value, getSnapshot }
           });
           var inst = cachedValue[0].inst, forceUpdate = cachedValue[1];
@@ -23903,8 +23903,8 @@
           return getSnapshot();
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React7 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState19 = React7.useState, useEffect24 = React7.useEffect, useLayoutEffect5 = React7.useLayoutEffect, useDebugValue2 = React7.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
-        exports.useSyncExternalStore = void 0 !== React7.useSyncExternalStore ? React7.useSyncExternalStore : shim;
+        var React8 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState20 = React8.useState, useEffect24 = React8.useEffect, useLayoutEffect5 = React8.useLayoutEffect, useDebugValue2 = React8.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+        exports.useSyncExternalStore = void 0 !== React8.useSyncExternalStore ? React8.useSyncExternalStore : shim;
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
       })();
     }
@@ -23931,7 +23931,7 @@
           return x3 === y4 && (0 !== x3 || 1 / x3 === 1 / y4) || x3 !== x3 && y4 !== y4;
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React7 = require_react(), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore2 = shim.useSyncExternalStore, useRef37 = React7.useRef, useEffect24 = React7.useEffect, useMemo7 = React7.useMemo, useDebugValue2 = React7.useDebugValue;
+        var React8 = require_react(), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore2 = shim.useSyncExternalStore, useRef37 = React8.useRef, useEffect24 = React8.useEffect, useMemo7 = React8.useMemo, useDebugValue2 = React8.useDebugValue;
         exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
           var instRef = useRef37(null);
           if (null === instRef.current) {
@@ -26710,7 +26710,7 @@
 
   // src/bn/island.jsx
   var import_client2 = __toESM(require_client());
-  var import_react92 = __toESM(require_react());
+  var import_react94 = __toESM(require_react());
 
   // node_modules/@blocknote/react/dist/confirmDiscardUnsavedComment-D1Q3ha7c.js
   var import_react3 = __toESM(require_react(), 1);
@@ -77582,6 +77582,253 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
   };
   var ai_protocol_default = AIProtocol;
 
+  // src/bn/advanced-blocks.js
+  var import_react92 = __toESM(require_react());
+  function renderMermaidSVG(code2, id = "diagram") {
+    if (typeof window !== "undefined" && window.mermaid) {
+      try {
+        const container = document.createElement("div");
+        window.mermaid.render(`mermaid_${id}_${Date.now()}`, code2, (svg) => {
+          container.innerHTML = svg;
+        });
+        if (container.innerHTML) return container.innerHTML;
+      } catch (e6) {
+      }
+    }
+    const lines = code2.trim().split("\n").filter(Boolean);
+    const cleanCode = lines.map((l3) => l3.trim()).join(" \u2192 ");
+    const escaped = cleanCode.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 90" width="100%" height="90" style="background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0;">
+    <rect x="10" y="10" width="380" height="70" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="20" y="32" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="600" fill="#3b82f6">\u25C6 Mermaid Diagram</text>
+    <text x="20" y="56" font-family="monospace" font-size="11" fill="#475569">${escaped.slice(0, 50)}${escaped.length > 50 ? "..." : ""}</text>
+  </svg>`;
+  }
+  var diagramBlockConfig = F(() => ({
+    type: "diagram",
+    propSchema: {
+      engine: { default: "mermaid", values: ["mermaid", "plantuml", "graphviz"] },
+      caption: { default: "" },
+      previewMode: { default: "split", values: ["preview", "source", "split"] }
+    },
+    content: "plain"
+  }));
+  var diagramBlockSpec = Ai2(diagramBlockConfig, {
+    render: (props) => {
+      const rawContent = props.block.content;
+      const code2 = Array.isArray(rawContent) ? rawContent.map((c4) => c4.text || "").join("") : typeof rawContent === "string" ? rawContent : "graph TD\n  A[\u60F3\u6CD5] --> B[\u884C\u52A8]\n  B --> C[\u7ED3\u679C]";
+      const [mode, setMode] = (0, import_react92.useState)(props.block.props.previewMode || "split");
+      const previewHtml = renderMermaidSVG(code2, props.block.id);
+      return import_react92.default.createElement(
+        "div",
+        {
+          className: "bn-diagram-block",
+          "data-block-id": props.block.id,
+          style: {
+            border: "1px solid #e2e8f0",
+            borderRadius: 8,
+            margin: "8px 0",
+            overflow: "hidden",
+            background: "#fff"
+          }
+        },
+        import_react92.default.createElement(
+          "div",
+          {
+            className: "bn-diagram-header",
+            style: {
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              padding: "6px 12px",
+              background: "#f1f5f9",
+              fontSize: 12,
+              color: "#475569",
+              userSelect: "none"
+            }
+          },
+          import_react92.default.createElement(
+            "span",
+            { style: { fontWeight: 600 } },
+            `\u229E \u56FE\u8868 (${props.block.props.engine})`
+          ),
+          import_react92.default.createElement(
+            "div",
+            { style: { display: "flex", gap: 6 } },
+            ["preview", "split", "source"].map(
+              (m2) => import_react92.default.createElement(
+                "button",
+                {
+                  key: m2,
+                  type: "button",
+                  onClick: () => setMode(m2),
+                  style: {
+                    border: "none",
+                    background: mode === m2 ? "#3b82f6" : "transparent",
+                    color: mode === m2 ? "#fff" : "#64748b",
+                    padding: "2px 8px",
+                    borderRadius: 4,
+                    cursor: "pointer",
+                    fontSize: 11
+                  }
+                },
+                m2 === "preview" ? "\u9884\u89C8" : m2 === "split" ? "\u5206\u680F" : "\u6E90\u7801"
+              )
+            )
+          )
+        ),
+        import_react92.default.createElement(
+          "div",
+          {
+            className: "bn-diagram-body",
+            style: {
+              display: "flex",
+              flexDirection: mode === "split" ? "row" : "column",
+              minHeight: 80
+            }
+          },
+          (mode === "source" || mode === "split") && import_react92.default.createElement("pre", {
+            ref: props.contentRef,
+            className: "bn-diagram-source",
+            style: {
+              flex: 1,
+              margin: 0,
+              padding: "10px 14px",
+              fontFamily: "monospace",
+              fontSize: 13,
+              lineHeight: 1.5,
+              background: "#0f172a",
+              color: "#e2e8f0",
+              outline: "none",
+              whiteSpace: "pre-wrap",
+              borderRight: mode === "split" ? "1px solid #e2e8f0" : "none"
+            }
+          }),
+          (mode === "preview" || mode === "split") && import_react92.default.createElement("div", {
+            className: "bn-diagram-preview",
+            style: {
+              flex: 1,
+              padding: 12,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "#fafafa"
+            },
+            dangerouslySetInnerHTML: { __html: previewHtml }
+          })
+        )
+      );
+    }
+  })();
+  var mindmapBlockConfig = F(() => ({
+    type: "mindmap",
+    propSchema: {
+      title: { default: "\u601D\u7EF4\u5BFC\u56FE" },
+      theme: { default: "default", values: ["default", "compact", "tree"] }
+    },
+    content: "plain"
+  }));
+  var mindmapBlockSpec = Ai2(mindmapBlockConfig, {
+    render: (props) => {
+      const rawContent = props.block.content;
+      const text = Array.isArray(rawContent) ? rawContent.map((c4) => c4.text || "").join("") : typeof rawContent === "string" ? rawContent : "\u4E2D\u5FC3\u4E3B\u9898\n  \u5206\u652F\u4E00\n    \u5B50\u9879\u7532\n  \u5206\u652F\u4E8C";
+      return import_react92.default.createElement(
+        "div",
+        {
+          className: "bn-mindmap-block",
+          "data-block-id": props.block.id,
+          style: {
+            border: "1px solid #e0e7ff",
+            borderRadius: 8,
+            background: "#fdfefe",
+            margin: "8px 0",
+            padding: 12
+          }
+        },
+        import_react92.default.createElement(
+          "div",
+          {
+            style: {
+              fontSize: 12,
+              fontWeight: 700,
+              color: "#4338ca",
+              marginBottom: 6,
+              display: "flex",
+              alignItems: "center",
+              gap: 6
+            }
+          },
+          import_react92.default.createElement("span", null, `\u25C8 ${props.block.props.title}`),
+          import_react92.default.createElement(
+            "span",
+            { style: { fontSize: 10, color: "#818cf8", fontWeight: 400 } },
+            "(\u7F29\u8FDB\u5373\u5C42\u7EA7\uFF0C\u652F\u6301 Tab/Shift+Tab)"
+          )
+        ),
+        import_react92.default.createElement("pre", {
+          ref: props.contentRef,
+          style: {
+            margin: 0,
+            fontFamily: "monospace",
+            fontSize: 13,
+            lineHeight: 1.6,
+            padding: "8px 10px",
+            background: "#f8fafc",
+            borderRadius: 6,
+            outline: "none",
+            border: "1px solid #e2e8f0",
+            whiteSpace: "pre-wrap"
+          }
+        })
+      );
+    }
+  })();
+  var alongsideBlockSpecs = {
+    ...ni,
+    diagram: diagramBlockSpec,
+    mindmap: mindmapBlockSpec
+  };
+  var alongsideSchema = li.create({
+    blockSpecs: alongsideBlockSpecs,
+    inlineContentSpecs: si,
+    styleSpecs: ai
+  });
+  var ALL_16_BLOCK_TYPES = Object.keys(alongsideBlockSpecs).sort();
+  function getAlongsideSlashMenuItems(editor) {
+    const defaultItems = Yr3(editor);
+    const customItems = [
+      {
+        title: "Diagram \u56FE\u8868",
+        subtext: "\u63D2\u5165 Mermaid \u6D41\u7A0B\u56FE\u6216\u65F6\u5E8F\u56FE",
+        aliases: ["diagram", "mermaid", "flowchart", "tubiao", "liucheng"],
+        group: "\u9AD8\u7EA7\u5361\u7247",
+        icon: null,
+        onItemClick: () => {
+          $(editor, {
+            type: "diagram",
+            props: { engine: "mermaid", previewMode: "split" },
+            content: "graph TD\n  A[\u8D77\u70B9] --> B(\u5904\u7406)\n  B --> C{\u5224\u5B9A}\n  C -->|\u662F| D[\u7EC8\u70B9]\n  C -->|\u5426| B"
+          });
+        }
+      },
+      {
+        title: "Mindmap \u601D\u7EF4\u5BFC\u56FE",
+        subtext: "\u63D2\u5165\u5927\u7EB2\u5F0F\u601D\u7EF4\u5BFC\u56FE\uFF08\u81EA\u52A8\u5BF9\u9F50\u6811\u7EA7\uFF09",
+        aliases: ["mindmap", "daotu", "tree", "outline"],
+        group: "\u9AD8\u7EA7\u5361\u7247",
+        icon: null,
+        onItemClick: () => {
+          $(editor, {
+            type: "mindmap",
+            props: { title: "\u6838\u5FC3\u4E3B\u9898" },
+            content: "\u6838\u5FC3\u4E3B\u9898\n  \u7B2C\u4E00\u5206\u652F\n    \u5B50\u8981\u70B9A\n    \u5B50\u8981\u70B9B\n  \u7B2C\u4E8C\u5206\u652F\n    \u5B50\u8981\u70B9C"
+          });
+        }
+      }
+    ];
+    return [...defaultItems, ...customItems];
+  }
+
   // src/bn/island.jsx
   var ctx = {
     editor: null,
@@ -77694,7 +77941,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       ctx.root = (0, import_client2.createRoot)(host);
       const shell = makeShell();
       ctx.shell = shell;
-      ctx.root.render(import_react92.default.createElement(EditorIsland, { shell }));
+      ctx.root.render(import_react94.default.createElement(EditorIsland, { shell }));
       return shell;
     },
     /* 全量替换：硬重挂编辑器岛（新文档新撤销栈，等价旧内核 resetHistory；主文件 setEditorHTML/切笔记/撤销共用）。
@@ -77704,7 +77951,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       ctx.pendingHtml = html == null ? "" : String(html);
       ctx.settled = false;
       ctx.remountCounter++;
-      ctx.root.render(import_react92.default.createElement(EditorIsland, { key: "bn-" + ctx.remountCounter, shell: ctx.shell }));
+      ctx.root.render(import_react94.default.createElement(EditorIsland, { key: "bn-" + ctx.remountCounter, shell: ctx.shell }));
       return true;
     },
     getTitleText: () => withEditor((editor) => {
@@ -77997,7 +78244,9 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     }, false),
     protocol: ai_protocol_exports,
     toAIContext,
-    createAIProtocolEngine
+    createAIProtocolEngine,
+    /* 高级块 Slash 菜单（阶段2 接 UI；协议层先行暴露） */
+    getSlashMenuItems: (editor) => getAlongsideSlashMenuItems(editor)
   };
   async function mdToBlocks(editor, md) {
     const text = String(md || "");
@@ -78139,10 +78388,11 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
   }
   function EditorIsland({ shell }) {
     const editor = J4({
+      schema: alongsideSchema,
       extensions: [new fn2()]
     });
-    const mounted = (0, import_react92.useRef)(false);
-    (0, import_react92.useEffect)(() => {
+    const mounted = (0, import_react94.useRef)(false);
+    (0, import_react94.useEffect)(() => {
       if (mounted.current) return;
       mounted.current = true;
       ctx.editor = editor;
@@ -78234,7 +78484,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
         undoBaseline = historyDepths() || { done: 0, undone: 0 };
       })();
     }, [editor]);
-    return import_react92.default.createElement(mt5, {
+    return import_react94.default.createElement(mt5, {
       editor,
       theme: "light",
       slashMenu: true,

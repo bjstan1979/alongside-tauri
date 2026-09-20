@@ -8,6 +8,7 @@ import { blocksToMarkdown, markdownToBlocks, markdownToHTML, TrailingNodeExtensi
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 import * as AIProtocol from "./ai-protocol.js";
+import { alongsideSchema, getAlongsideSlashMenuItems } from "./advanced-blocks.js";
 
 /* ---------- 兼容层状态 ---------- */
 const ctx = {
@@ -403,6 +404,8 @@ window.__alongsideBN = {
   protocol: AIProtocol,
   toAIContext: AIProtocol.toAIContext,
   createAIProtocolEngine: AIProtocol.createAIProtocolEngine,
+  /* 高级块 Slash 菜单（阶段2 接 UI；协议层先行暴露） */
+  getSlashMenuItems: editor => getAlongsideSlashMenuItems(editor),
 };
 
 /* ---------- shell：主文件持有的"pmView"替身 ---------- */
@@ -523,8 +526,10 @@ function blockToPlainText(block){
 
 /* ---------- React 岛 ---------- */
 function EditorIsland({ shell }){
-  /* TrailingNodeExtension：文末常驻空段（旧行为——点击尾段续写）；BN 默认不启用 */
+  /* TrailingNodeExtension：文末常驻空段（旧行为——点击尾段续写）；BN 默认不启用。
+     alongsideSchema：16 种块（默认块 + diagram Mermaid 图表 + mindmap 思维导图） */
   const editor = useCreateBlockNote({
+    schema: alongsideSchema,
     extensions: [new TrailingNodeExtension()],
   });
   const mounted = useRef(false);
