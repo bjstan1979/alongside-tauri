@@ -43,6 +43,12 @@ git diff --check
 
 结果：通过（17/17 基础回归含真实 provider 工具链路；34/34 审计回归）。
 
+## 专注模式与美化空回复修复（2026-09-19）
+
+- 专注模式无效：设置面板根节点对 click 做了 `stopPropagation`，而专注开关依赖 document 委托，事件永远到不了；顶栏 `#focusBtn` 转发的合成点击同样被吞。改为直接绑定 `#focusToggle`，顶栏/面板两个入口均生效，光标外块与标题均降透明。
+- “排好看”返回空：推理模型在 `<think>` 内部就把 `max_tokens:4000` 用完，`finish=length`，可见内容为空却被报告成“模型返回为空”。修复：默认 `max_tokens` 提到 16384（`alongside.cfg` 可用 `max_tokens` 覆盖）；流式与非流式路径都区分 `finish=length`，明确提示截断并建议重试/拆短笔记。
+- 验证：隔离 Playwright 复现两问题 → 修复后 24 段长文美化在真实 provider 下完成完整重排（标题/表格/提示块/高亮）；基础回归 17/17，审计回归 37/37（含专注模式、`finish=length` 文案、`max_tokens` 默认值三项新回归），`npm audit` 0 漏洞。
+
 ## 测试超时复盘与防复发
 
 曾出现外层 `npm test && npm audit ...` 等满 360 秒的现象。实际首先失败的是 Playwright `page.goto()`：页面关闭时的 `beforeunload` 保存与下一次导航叠加，而测试使用 `networkidle` / `domcontentloaded` 作为就绪条件；导航在 30 秒时报错后，未关闭的 Firefox 或临时服务继续占用事件循环，最终才触发外层 360 秒超时。没有证据显示正常产品链路发生桥接死锁。

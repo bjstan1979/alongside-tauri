@@ -40,6 +40,7 @@ const model = http.createServer((req, res) => {
     try{ modelRequests.push(JSON.parse(raw || "{}")); }catch(e){}
     res.writeHead(200, { "Content-Type":"text/event-stream" });
     if(req.url.includes("hang")) res.write('data: {"choices":[{"delta":{"content":"开"}}]}\n\n');
+    else if(req.url.includes("len")) res.end('data: {"choices":[{"delta":{"content":"<think>推理到一半"},"finish_reason":"length"}]}\n\n');
     else res.end('data: {"choices":[{"delta":{"content":"尾包"},"finish_reason":"stop"}]}');
   });
 });
@@ -258,17 +259,36 @@ const model = http.createServer((req, res) => {
   });
   check("在途保存时卸载不发同版本竞速 beacon 且保留最新本地稿", unloadRace.flushed === false && unloadRace.sent === 0 && unloadRace.html.includes("必须留在本地"), JSON.stringify(unloadRace));
 
-  // 无末尾换行的 SSE 与半开流空闲超时
+  // 专注模式：设置面板 stopPropagation 曾吞掉 document 委托点击，导致开关无效
+  const focusMode = await page.evaluate(() => {
+    setEditorHTML('<p class="note-title">专注回归</p><p>甲段</p><p>乙段</p><p>丙段</p>');
+    document.querySelector("#focusBtn").click();
+    const on = {btn:document.querySelector("#focusToggle").textContent, stored:localStorage.getItem("alongside.focus")};
+    const doc = window.pmView.state.doc;
+    let offMid = 0;
+    doc.forEach((n, off) => { if(n.textContent === "乙段") offMid = off; });
+    window.pmView.dispatch(window.pmView.state.tr.setSelection(__alongsidePM.TextSelection.near(doc.resolve(offMid + 1))));
+    const dimsOn = [...document.querySelectorAll(".editor .focus-dim")].map(el => el.textContent);
+    document.querySelector("#focusToggle").click();
+    const dimsOff = document.querySelectorAll(".editor .focus-dim").length;
+    return {on, dimsOn, dimsOff, storedOff:localStorage.getItem("alongside.focus")};
+  });
+  check("专注模式开关生效且光标外段落调暗", focusMode.on.btn === "开" && focusMode.on.stored === "1" && focusMode.dimsOn.length >= 3 && !focusMode.dimsOn.includes("乙段") && focusMode.dimsOff === 0 && focusMode.storedOff === "0", JSON.stringify(focusMode));
+
+  // 无末尾换行的 SSE 与半开流空闲超时；finish=length 必须报“截断”而不是“空回复”
   const stream = await page.evaluate(async modelPort => {
     const set = route => localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"}));
     set("eof"); const eof = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
+    set("len"); const len = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
     set("hang"); const started = Date.now(); let error = "";
     try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000 }); }catch(e){ error = e.message; }
-    return { eof, error, elapsed:Date.now() - started };
+    return { eof, len, error, elapsed:Date.now() - started };
   }, modelPort);
+  const maxTokens = modelRequests.filter(req => req?.max_tokens != null).at(-1)?.max_tokens;
   check("SSE EOF 尾包不丢失", stream.eof.body === "尾包", JSON.stringify(stream));
+  check("finish=length 提示截断而非空回复", /长度上限|截断/.test(stream.len.body) && !stream.len.body.includes("模型返回为空"), JSON.stringify(stream.len));
+  check("请求默认携带更大 max_tokens", maxTokens >= 8000, String(maxTokens));
   check("半开 SSE 会空闲超时", /stream timeout/.test(stream.error) && stream.elapsed < 3000, JSON.stringify(stream));
-
   // 纯 file:// 模式仍能加载 PM 编辑器
   const filePage = await browser.newPage();
   await filePage.goto("file://" + path.join(ROOT, "alongside-notes.html"), { waitUntil:"domcontentloaded" });

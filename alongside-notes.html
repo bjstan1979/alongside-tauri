@@ -2826,7 +2826,9 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       ],
       tools: TOOLS,
       tool_choice: "auto",
-      max_tokens: 4000,
+      /* 推理模型会把大量 token 花在思考上；4000 时常在 <think> 内部就 finish=length，
+         导致可见内容为空。默认 16384，可在 alongside.cfg 里用 max_tokens 覆盖。 */
+      max_tokens: Number(c.max_tokens) || 16384,
       temperature: 0.7,
       stream: !!onDelta,
     }),
@@ -2839,7 +2841,8 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   }
   if(!onDelta){
     const data = await res.json();
-    const msg = data.choices?.[0]?.message || {};
+    const choice = data.choices?.[0] || {};
+    const msg = choice.message || {};
     if(msg.tool_calls && msg.tool_calls.length){
       dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map(t => t.function?.name).join(", "));
       const contentText = stripThink(msg.content?.trim() || "");
@@ -2847,7 +2850,8 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       return { toolCalls: msg.tool_calls, body: contentText };
     }
     releaseRequest();
-    return { body: stripThink(msg.content?.trim() || "（模型返回为空）") };
+    const body = stripThink(msg.content?.trim() || "") || emptyBodyNotice(choice.finish_reason);
+    return { body, finishReason: choice.finish_reason || null };
   }
   /* 流式：边收边剥 think，把可见增量交给 onDelta（需求2 的实时性基础） */
   /* 跨 chunk 安全的 <think> 剥离：标签可能被 chunk 边界切开（如 "<thi"+"nk>"），
@@ -2937,14 +2941,26 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     (toolCalls ? " | tool_calls=" + toolCalls.length : "") +
     (visible.length === 0 ? " | 可见内容为空! raw=" + JSON.stringify(raw.slice(0,150)) : ""));
   if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: "", finishReason }; }
-  const body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim() || "（模型返回为空）";
-  if(body === "（模型返回为空）") dlogErr("callRealAPI", "空回复! finish=" + finishReason + " raw=" + JSON.stringify(raw.slice(0,200)));
+  let body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
+  if(!body){
+    /* finish=length：推理模型在 <think> 内部就用完了 max_tokens，可见内容自然为空。
+     误报“模型返回为空”会误导用户；明确说明是截断并给出可行动作。 */
+    body = emptyBodyNotice(finishReason);
+    if(finishReason === "length") dlogErr("callRealAPI", "finish=length 截断（推理或输出超过 max_tokens），可见内容为空");
+    else dlogErr("callRealAPI", "空回复! finish=" + finishReason + " raw=" + JSON.stringify(raw.slice(0,200)));
+  }
   releaseRequest();
   return { body, finishReason };
 }
 /* 剥掉推理模型的思考标签（MiniMax-M3 等会输出 <think>…</think>） */
 function stripThink(s){
   return s.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
+}
+/* 可见内容为空时的用户文案：length 截断与真正的空回复必须区分。 */
+function emptyBodyNotice(finishReason){
+  if(finishReason === "length")
+    return "这次回复达到了模型输出长度上限，思考还没结束就被截断了。点击重发再试一次；如果反复出现，先把笔记拆短一点再让我处理。";
+  return "（模型返回为空）";
 }
 
 /* ---------- 存储：笔记存为 / 读取 .md（需求3） ---------- */
@@ -3223,13 +3239,14 @@ document.addEventListener("click", e => {
   syncThemeUI();
   showToast("主题已切换");
 });
-document.addEventListener("click", e => {
-  const ft = e.target.closest("#focusToggle");
-  if(!ft) return;
+/* 设置面板根节点会对 click stopPropagation（防止点面板内部误关面板），
+   所以专注开关不能靠 document 委托——事件根本到不了 document，
+   顶栏 #focusBtn 转发的合成点击也会被吞。必须直接绑在按钮上。 */
+$("#focusToggle").addEventListener("click", () => {
   focusOn = !focusOn;
   try{ localStorage.setItem("alongside.focus", focusOn ? "1" : "0"); }catch(err){}
   if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, focusOn);
-  ft.textContent = focusOn ? "开" : "关";
+  const ft = $("#focusToggle"); if(ft) ft.textContent = focusOn ? "开" : "关";
   showToast(focusOn ? "专注模式：其它段落已调暗" : "已退出专注模式");
 });
 let focusOn = false;
