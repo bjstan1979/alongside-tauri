@@ -49,12 +49,20 @@ git diff --check
 - “排好看”返回空：推理模型在 `<think>` 内部就把 `max_tokens:4000` 用完，`finish=length`，可见内容为空却被报告成“模型返回为空”。修复：默认 `max_tokens` 提到 16384（`alongside.cfg` 可用 `max_tokens` 覆盖）；流式与非流式路径都区分 `finish=length`，明确提示截断并建议重试/拆短笔记。
 - 验证：隔离 Playwright 复现两问题 → 修复后 24 段长文美化在真实 provider 下完成完整重排（标题/表格/提示块/高亮）；基础回归 17/17，审计回归 37/37（含专注模式、`finish=length` 文案、`max_tokens` 默认值三项新回归），`npm audit` 0 漏洞。
 
+## 清单编辑不稳定与工具异常卡死修复（2026-09-20）
+
+- 现象：双击编辑行动清单时按 Enter，清单块消失/内容丢失；后续 agent 回合“开始思考后停止回应”。
+- 根因一：手工 contenteditable 塞在 atom 节点 DOM 内部，PM 的 capture 阶段按键处理与 DOMObserver 重解析会摧毁编辑框、丢字并向文档注入多余段落（隔离 Firefox 真实键盘复现）。修复：编辑改为挂在 body 下的 textarea 遮罩（#todoEditOverlay，PM 完全不可见），提交时按 blockId 重新查最新位置再写事务；普通 Enter 就是换行。
+- 根因二：handleToolCalls 调 executeToolCall 无 try/catch，工具实现抛异常会中断整个回合且 finishGenerating 不再执行（spinner 卡死）。修复：工具异常转 {ok:false} tool result（协议保持合法、后续请求照发），外层再兜底保证生成状态总能复位。
+- 遗留决策：atom 方案与 PM 编辑模型天生打架（生态标准做法是 list item + checkbox，如 Tiptap TaskItem）。当前以遮罩止血，结构性重构为可编辑 todo_list/todo_item 节点待专项实施。
+- 验证：审计回归新增 3 项（编辑中 Enter 块不丢/文档不污染、含换行提交、工具抛异常不卡回合），47→50；基础回归 14/14。
+
 ## 锚点误取消、行动清单可编辑与 agent 工作区一致性（2026-09-20）
 
 - 锚点误取消：`anchorInteract` 曾用“点击落在锚点同段落”判定取消，同段任意位置下新锚都会误杀旧锚。改为只认精确位置命中或点中锚点徽章本身；同段其它位置照常填空槽（锚点1/2）或重置锚点1。
 - 行动清单不可编辑：art 节点是 atom，只能点勾选。新增双击就地编辑：组件内容换成 contenteditable 的 ☐/☑ 原文区，Ctrl+Enter/失焦提交（无前缀行自动补 ☐，保留手动改的 ☑），Esc 取消；双击首击的单击 toggle 会先被还原。修复 htmlToDoc 的 art 分支丢 data-block-id 问题。
 - agent 视图不一致：笔记里只有一份清单，但对话历史回放着模型自己的 tool_calls 参数 + atom 节点空 textContent 的回显 + 当前快照，模型把历史参数误读为“笔记里已有一份一模一样的”。修复：抽 blockMD 助手，快照与 edit_workspace 回显共用同一套组件结构化渲染（art 展开真实内容而非空文本），回显按 op 圈出受影响块（含新块 id），并在快照头部声明唯一权威视图。
-- 验证：真实 Firefox 隔离回归新增 8 项（同段双锚/点徽章取消、双击进入/失焦提交/Esc 取消、插入后笔记与快照各一份、回显含真实内容与唯一性声明），审计回归 47/47，基础回归 14/14（另 3 项需真实模型配置）。工具链路用 executeToolCall 直测；真实提供方多轮对话验收待有 key 环境补跑。
+- 验证：真实 Firefox 隔离回归新增 8 项（同段双锚/点徽章取消、双击进入/失焦提交/Esc 取消、插入后笔记与快照各一份、回显含真实内容与唯一性声明），审计回归 50/50，基础回归 14/14（另 3 项需真实模型配置）。工具链路用 executeToolCall 直测；真实提供方多轮对话验收待有 key 环境补跑。
 
 ## 导出精美 HTML 双标题修复（2026-09-20）
 

@@ -15,7 +15,7 @@
 - 锚点：只有点中锚点本身（徽章/同一精确位置）才取消；同段其它位置照常下新锚，不再误取消
 - 行动清单：单击勾选完成态，双击就地编辑全文（Ctrl+Enter/失焦提交，Esc 取消），双击首击的误勾选会自动还原
 - agent 工作区一致性：edit_workspace 回显与系统提示快照共用同一套组件结构化渲染（表格/清单/导图展开真实内容），并声明唯一权威视图，避免模型把历史工具参数误读为笔记里的重复内容
-- `npm test` 当前覆盖基础回归 17 项、审计修复回归 47 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
+- `npm test` 当前覆盖基础回归 17 项、审计修复回归 50 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
 - 最新审计与验收记录：`docs/code-audit-current.md`、`docs/repair-acceptance-current.md`
 
 ## 它是什么样的
@@ -130,8 +130,8 @@ memory.md              跨会话长期记忆
 ## 测试
 
 ```bash
-npm test                               # 构建 + 17 项基础回归 + 47 项审计修复回归
-npm run test:audit                     # 仅运行 47 项审计修复回归
+npm test                               # 构建 + 17 项基础回归 + 50 项审计修复回归
+npm run test:audit                     # 仅运行 50 项审计修复回归
 ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
   node docs/bughunt-ai-5.js            # 需要真实模型的脚本（MiniMax/DeepSeek 等 OpenAI 兼容接口）
 ```

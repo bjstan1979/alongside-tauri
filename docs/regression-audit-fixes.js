@@ -320,29 +320,67 @@ const model = http.createServer((req, res) => {
       '<div class="todo-row done"><span class="todo-box"></span><span class="todo-txt">交稿</span></div></div><p>结尾段</p>');
   });
   await page.dblclick(todoSel);
-  const editOpen = await page.evaluate(sel => {
-    const box = document.querySelector(sel + " .todo-edit");
-    return !!box && box.isContentEditable && box.textContent === "☐ 买牛奶\n☑ 交稿";   /* 双击首击的 toggle 已还原 */
-  }, todoSel);
-  check("双击行动清单进入就地编辑且可见 ☐/☑ 原文", editOpen);
-  const todoCommit = await page.evaluate(sel => {
-    const box = document.querySelector(sel + " .todo-edit");
-    box.textContent = "买牛奶\n交稿\n新任务无前缀";
+  const editOpen = await page.evaluate(() => {
+    const box = document.getElementById("todoEditOverlay");
+    return !!box && box.tagName === "TEXTAREA"
+      && box.value === "☐ 买牛奶\n☑ 交稿"                       /* 双击首击的 toggle 已还原 */
+      && !document.querySelector(".editor #todoEditOverlay, #pmHost #todoEditOverlay");  /* 遮罩在 PM DOM 之外 */
+  });
+  check("双击行动清单弹出 PM 外遮罩编辑器（☐/☑ 原文）", editOpen);
+  const todoCommit = await page.evaluate(() => {
+    const box = document.getElementById("todoEditOverlay");
+    box.value = "买牛奶\n交稿\n新任务无前缀";
     box.blur();
     let node = null;
     window.pmView.state.doc.forEach(n => { if(n.type.name === "art" && n.attrs.kind === "todo") node = n; });
-    return { text: node?.attrs?.payload?.text || "", rows: document.querySelectorAll(sel + " .todo-row").length, editLeft: document.querySelectorAll(sel + " .todo-edit").length };
-  }, todoSel);
+    return { text: node?.attrs?.payload?.text || "", rows: document.querySelectorAll('.art.todo[data-block-id="todo-edit-1"] .todo-row').length, editLeft: document.querySelectorAll("#todoEditOverlay").length };
+  });
   check("失焦提交清单编辑（无前缀行补 ☐）", todoCommit.text === "☐ 买牛奶\n☐ 交稿\n☐ 新任务无前缀" && todoCommit.rows === 3 && todoCommit.editLeft === 0, JSON.stringify(todoCommit));
   await page.dblclick(todoSel);
-  await page.evaluate(sel => { document.querySelector(sel + " .todo-edit").textContent = "应被取消的修改"; }, todoSel);
+  await page.evaluate(() => { document.getElementById("todoEditOverlay").value = "应被取消的修改"; }, todoSel);
   await page.keyboard.press("Escape");
-  const todoCancel = await page.evaluate(sel => {
+  const todoCancel = await page.evaluate(() => {
     let node = null;
     window.pmView.state.doc.forEach(n => { if(n.type.name === "art" && n.attrs.kind === "todo") node = n; });
-    return { text: node?.attrs?.payload?.text || "", editLeft: document.querySelectorAll(sel + " .todo-edit").length };
-  }, todoSel);
+    return { text: node?.attrs?.payload?.text || "", editLeft: document.querySelectorAll("#todoEditOverlay").length };
+  });
   check("Esc 取消清单编辑不落盘", todoCancel.text === "☐ 买牛奶\n☐ 交稿\n☐ 新任务无前缀" && todoCancel.editLeft === 0, JSON.stringify(todoCancel));
+
+  // 编辑中按普通 Enter：块不消失、文档不被 PM 重解析污染（旧就地编辑会丢块丢字）
+  await page.dblclick(todoSel);
+  await page.fill("#todoEditOverlay", "又一条\n再一条");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("行尾续写", { delay: 20 });
+  const enterMid = await page.evaluate(() => {
+    const blocks = [];
+    window.pmView.state.doc.forEach(n => blocks.push(n.type.name + (n.attrs?.kind ? ":" + n.attrs.kind : "")));
+    let todo = null;
+    window.pmView.state.doc.forEach(n => { if(n.type.name === "art" && n.attrs.kind === "todo") todo = n.attrs.payload?.text || ""; });
+    return { blocks: blocks.join(), todo, overlay: document.querySelectorAll("#todoEditOverlay").length };
+  });
+  check("编辑中按 Enter 块仍在且文档无新增块", enterMid.blocks === "title,paragraph,art:todo,paragraph" && enterMid.todo === "☐ 买牛奶\n☐ 交稿\n☐ 新任务无前缀" && enterMid.overlay === 1, JSON.stringify(enterMid));
+  await page.keyboard.press("Control+Enter");
+  const enterCommitted = await page.evaluate(() => {
+    let todo = null;
+    window.pmView.state.doc.forEach(n => { if(n.type.name === "art" && n.attrs.kind === "todo") todo = n.attrs.payload?.text || ""; });
+    return todo;
+  });
+  check("Ctrl+Enter 提交含换行的编辑", enterCommitted === "☐ 又一条\n☐ 再一条\n☐ 行尾续写", JSON.stringify(enterCommitted));
+
+  // 工具实现抛异常不再卡死回合：转失败 tool result，后续请求照发
+  const toolCrash = await page.evaluate(async () => {
+    const orig = executeToolCall;
+    const threw = [];
+    let boomed = false;
+    executeToolCall = async () => { boomed = true; throw new Error("boom"); };
+    try{
+      await handleToolCalls([{ id:"crash-1", function:{ name:"edit_workspace", arguments:"{}" } }], 0,
+        { session: state.session, noteUid: state.noteUid, toolHistory: [] });
+    }catch(e){ threw.push(e.message); }
+    executeToolCall = orig;
+    return { boomed, threw };
+  });
+  check("工具抛异常不打断回合（转失败结果）", toolCrash.boomed && toolCrash.threw.length === 0, JSON.stringify(toolCrash));
 
   // agent 视图与用户视图一致：插入清单后笔记与快照各恰好一份；工具回显含真实内容与新块 id
   await page.evaluate(() => setEditorHTML('<p class="note-title">一致性回归</p><p>定位段落独有的句子。</p>'));

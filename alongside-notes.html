@@ -483,12 +483,15 @@ body{
 .todo-row.done .todo-box{ background: var(--accent); color: #fff; }
 .todo-txt{ flex: 1; line-height: 1.55; }
 .todo-row.done .todo-txt{ color: var(--ink-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-3) 60%, transparent); }
-/* 行动清单就地编辑：双击进入，Ctrl+Enter/失焦提交，Esc 取消 */
-.todo-edit{
-  outline: 2px dashed var(--accent-line); outline-offset: 6px; border-radius: 8px;
-  padding: 8px 10px; margin: 6px 0; line-height: 1.9; white-space: pre-wrap; cursor: text;
+/* 行动清单编辑遮罩：挂在 body 下、PM DOM 之外，避免与编辑器按键/观察器冲突 */
+#todoEditOverlay{
+  position: fixed; z-index: 400;
+  min-height: 96px; max-height: 60vh; overflow: auto; resize: vertical;
+  background: var(--paper); color: var(--ink);
+  border: 2px solid var(--accent); border-radius: 12px;
+  padding: 10px 12px; font: inherit; font-size: 14px; line-height: 1.9;
+  box-shadow: 0 10px 30px rgba(0,0,0,.18); outline: none;
 }
-.todo-edit:focus{ outline-style: solid; }
 /* 图片块：圆角柔影 + 图注 + 点击放大 */
 .art.img{ padding: 10px 10px 8px; }
 .art.img img{ width: 100%; border-radius: 10px; display: block; cursor: zoom-in;
@@ -1675,10 +1678,16 @@ async function aiRespond(userText, quote){
       // 新协议：tool_calls（真正的工具调用）
       if(reply.toolCalls && reply.toolCalls.length){
         removeMsgRow(m);
-        await handleToolCalls(reply.toolCalls, 0, {
-          session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
-          request_id:state.activeRequest, userText, quote, toolHistory:[]
-        });
+        try{
+          await handleToolCalls(reply.toolCalls, 0, {
+            session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
+            request_id:state.activeRequest, userText, quote, toolHistory:[]
+          });
+        }catch(err){
+          /* 工具回合整体失败（如落库失败）也不能把生成状态卡死 */
+          dlogErr("tools", "工具回合异常中断: " + (err?.stack || err));
+          addAIMsg({ body:"工具回合异常中断：" + (err?.message || String(err)) + "。你可以重试刚才的指令。", meta:{kind:"tool_result", ok:false} });
+        }
         finishGenerating(); mascotTalk();
         return;
       }
@@ -1935,7 +1944,14 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls"}, status:"pending" });
   const results = [];
   for(const tc of normalized){
-    const result = await executeToolCall(tc);
+    let result;
+    try{
+      result = await executeToolCall(tc);
+    }catch(err){
+      /* 工具实现抛异常不能打断回合：转成失败 tool result，协议保持合法，后续请求照发 */
+      dlogErr("tools", "工具执行抛异常: " + tc.function?.name + " — " + (err?.stack || err));
+      result = { ok:false, tool:tc.function?.name || "unknown", error:"工具内部错误：" + (err?.message || String(err)) };
+    }
     results.push({ tc, result });
     await logExchange("tool", {
       session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id,
@@ -2454,20 +2470,25 @@ document.addEventListener("click", e=>{
   window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(pos, null, { ...target.attrs, payload: { ...target.attrs.payload, text: lines.join("\n") } }));
   saveAll();
 });
-/* 行动清单就地编辑：双击 todo 组件进入，编辑 ☐/☑ 原文行；Ctrl+Enter 或失焦提交，Esc 取消。
-   必须用 view.nodeDOM 取实时 DOM：若双击前首击已触发 setNodeMarkup 重渲染，
-   事件目标所在的旧 DOM 已脱离文档。 */
+/* 行动清单编辑：双击 todo 组件，在 PM 编辑器之外弹 textarea 遮罩编辑 ☐/☑ 原文行。
+   关键：遮罩不挂在 PM DOM 里——之前把 contenteditable 塞进 atom 节点内部，
+   PM 的 capture 阶段按键处理与 DOMObserver 重解析会在按 Enter 时摧毁编辑框、
+   丢字并污染文档。挂在 body 下 PM 完全看不到，零干扰；提交时按 blockId
+   重新查最新位置，避免用陈旧 offset 写错节点。 */
 document.addEventListener("dblclick", e => {
   const clicked = e.target.closest(".art.todo[data-block-id]");
   if(!clicked || !window.pmView || e.target.closest(".art-del, .art-copy")) return;
   const bid = clicked.getAttribute("data-block-id");
-  let found = null;
-  window.pmView.state.doc.forEach((node, offset) => {
-    if(!found && node.type.name === "art" && node.attrs?.blockId === bid) found = { node, offset };
-  });
+  const findByBid = () => {
+    let hit = null;
+    window.pmView.state.doc.forEach((node, offset) => {
+      if(!hit && node.type.name === "art" && node.attrs?.blockId === bid) hit = { node, offset };
+    });
+    return hit;
+  };
+  let found = findByBid();
   if(!found) return;
-  /* 双击的首击会先走单击 toggle（e.detail=1）：进入编辑前把那一击还原，
-     避免“想编辑却把该行勾成完成”的副作用 */
+  /* 双击的首击会先走单击 toggle（e.detail=1）：进入编辑前把那一击还原 */
   const row = e.target.closest(".todo-row");
   if(row){
     const idx = [...clicked.querySelectorAll(".todo-row")].indexOf(row);
@@ -2476,55 +2497,49 @@ document.addEventListener("dblclick", e => {
       lines[idx] = /^\s*☑/.test(lines[idx]) ? lines[idx].replace(/^\s*☑/, "☐") : lines[idx].replace(/^\s*☐/, "☑");
       window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(found.offset, null,
         { ...found.node.attrs, payload: { ...found.node.attrs.payload, text: lines.join("\n") } }));
-      found = null;
-      window.pmView.state.doc.forEach((node, offset) => {
-        if(!found && node.type.name === "art" && node.attrs?.blockId === bid) found = { node, offset };
-      });
+      found = findByBid();
       if(!found) return;
     }
   }
-  const live = window.pmView.nodeDOM(found.offset);
-  if(!(live instanceof Element) || live.querySelector(".todo-edit")) return;
+  const rect = clicked.getBoundingClientRect();
+  document.querySelector("#todoEditOverlay")?.remove();
   const text = ((found.node.attrs.payload || {}).text || "");
-  const saved = live.innerHTML;
-  const tag = live.querySelector(":scope > .art-tag");
-  [...live.children].forEach(ch => { if(ch !== tag) ch.remove(); });
-  const box = document.createElement("div");
-  box.className = "todo-edit";
-  box.contentEditable = "true";
+  const box = document.createElement("textarea");
+  box.id = "todoEditOverlay";
   box.spellcheck = false;
-  box.textContent = text;
   box.title = "每行一条；☐ 未完成 ☑ 已完成；Ctrl+Enter 提交，Esc 取消";
-  live.appendChild(box);
+  box.value = text;
+  Object.assign(box.style, {
+    left: Math.max(8, Math.min(rect.left, innerWidth - rect.width - 8)) + "px",
+    top: Math.max(8, rect.top) + "px",
+    width: Math.min(rect.width, innerWidth - 24) + "px",
+  });
+  document.body.appendChild(box);
   box.focus();
-  /* 光标落末尾，方便追加条目 */
-  const sel = window.getSelection();
-  const range = document.createRange();
-  range.selectNodeContents(box); range.collapse(false);
-  sel.removeAllRanges(); sel.addRange(range);
+  box.setSelectionRange(box.value.length, box.value.length);
   let done = false;
-  const finish = commit => {
-    if(done) return; done = true;
-    let newText = null;
-    if(commit){
-      newText = box.innerText.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
-        const m = l.match(/^([\u2610\u2611])\s*(.*)$/);
-        return m ? m[1] + " " + m[2] : "\u2610 " + l;   /* 保留勾选态，无前缀默认未完成 */
-      }).join("\n");
-    }
-    live.innerHTML = saved;
-    if(commit && newText && newText !== text){
-      window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(found.offset, null,
-        { ...found.node.attrs, payload: { ...found.node.attrs.payload, text: newText } }));
+  const close = () => { done = true; box.remove(); };
+  const commit = () => {
+    if(done) return;
+    const fresh = findByBid();
+    if(!fresh){ close(); showToast("清单块已不存在，编辑已丢弃"); return; }
+    const newText = box.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+      const m = l.match(/^([\u2610\u2611])\s*(.*)$/);
+      return m ? m[1] + " " + m[2] : "\u2610 " + l;   /* 保留勾选态，无前缀默认未完成 */
+    }).join("\n");
+    const old = ((fresh.node.attrs.payload || {}).text || "");
+    close();
+    if(newText && newText !== old){
+      window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(fresh.offset, null,
+        { ...fresh.node.attrs, payload: { ...fresh.node.attrs.payload, text: newText } }));
       saveAll(); updateWatch();
       showToast("清单已更新");
     }
   };
-  box.addEventListener("blur", () => finish(true));
+  box.addEventListener("blur", () => commit());
   box.addEventListener("keydown", ev => {
-    if(ev.key === "Escape"){ ev.preventDefault(); done = true; live.innerHTML = saved; box.remove(); showToast("已取消编辑"); }
-    else if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); box.blur(); }
-    ev.stopPropagation();
+    if(ev.key === "Escape"){ ev.preventDefault(); close(); showToast("已取消编辑"); }
+    else if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); commit(); }
   });
 });
 /* 图片块点击放大（lightbox） */
