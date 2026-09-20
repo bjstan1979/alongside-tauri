@@ -49,6 +49,14 @@ git diff --check
 - “排好看”返回空：推理模型在 `<think>` 内部就把 `max_tokens:4000` 用完，`finish=length`，可见内容为空却被报告成“模型返回为空”。修复：默认 `max_tokens` 提到 16384（`alongside.cfg` 可用 `max_tokens` 覆盖）；流式与非流式路径都区分 `finish=length`，明确提示截断并建议重试/拆短笔记。
 - 验证：隔离 Playwright 复现两问题 → 修复后 24 段长文美化在真实 provider 下完成完整重排（标题/表格/提示块/高亮）；基础回归 17/17，审计回归 37/37（含专注模式、`finish=length` 文案、`max_tokens` 默认值三项新回归），`npm audit` 0 漏洞。
 
+## 统一架构：组件降级为标准文档节点（2026-09-20）
+
+- 动机：用户要求"除图片外，任何 agent 插入的内容都必须可编辑；不要为每类内容单独适配"。带 payload 的 art atom 与 PM 编辑模型冲突（前次丢块事故的根因），且每类组件要在解析/导出/快照/编辑四处重复适配。
+- 方案：删除 art 节点类型。清单→checklist/check_item（勾选=属性，文本=inline 内容，Enter/Backspace 走 PM 默认 textblock 行为，空条目退出清单）；导图/普通列表→bullet_list/list_item（嵌套，Tab 升降级）；表格→table/table_row/th/td（单元格 inline 可编辑，Tab 导航末格自动补行）；提示块→blockquote+tone 属性；图片→唯一原子 image 节点。卡片质感（圆角、徽章、配色）全部由 CSS 承担，计数徽章由 toDOM 实时计算+勾选时手动同步。
+- 兼容：mdToNoteHTML 产出的旧 art DOM 保留为传输语法，htmlToDoc 加载解析时自动迁移为标准节点（旧笔记零迁移脚本）；docToMarkdown/blockMD（快照与工具回显）对标准节点产出与旧版相同的 markdown 形态，agent 契约不变；单块 replace 保留原 blockId，块身份跨操作连续。
+- 键位插件：空清单条目 Enter/Backspace 退出、列表条目 Tab/Shift+Tab 升降级与空条目退出、表格 Tab/Shift+Tab 单元格导航与末格补行、Enter 下一行（末行软换行）。
+- 验证：审计回归重写组件往返断言（art payload → 标准节点）并新增 4 项交互回归（Enter 拆分/退格合并/表格 Tab 补行/agent replace 身份保持），50→54 全过；基础回归 14/14；docToMarkdown↔mdToNoteHTML 全形态闭环（清单勾选态、导图嵌套与 [!ALONGSIDE] 包装、图片 alt、提示块 tone、含竖线表格）。
+
 ## 清单编辑不稳定与工具异常卡死修复（2026-09-20）
 
 - 现象：双击编辑行动清单时按 Enter，清单块消失/内容丢失；后续 agent 回合“开始思考后停止回应”。

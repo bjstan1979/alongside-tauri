@@ -112,7 +112,7 @@ const waitPort = async (port, tries = 50) => {
       setEditorHTML("<blockquote><p>第一段</p><p>第二段</p></blockquote>");
       const html = workspaceHTML();
       setEditorHTML("<p></p>");
-      return (html.match(/<blockquote>[\s\S]*?<\/blockquote>/) || [""])[0].split("<p").length - 1;
+      return (html.match(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/) || [""])[0].split("<p").length - 1;   /* blockquote 现带 data-block-id（edit_workspace 定位用） */
     });
     check("T4 blockquote 两段往返仍两段", n === 2, "实际 " + n + " 段");
   }

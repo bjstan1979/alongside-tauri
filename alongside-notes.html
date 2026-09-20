@@ -492,6 +492,36 @@ body{
   padding: 10px 12px; font: inherit; font-size: 14px; line-height: 1.9;
   box-shadow: 0 10px 30px rgba(0,0,0,.18); outline: none;
 }
+/* 结构节点卡片化：提示块（blockquote.callout）沿用 art 提示块配色 */
+blockquote.callout{
+  border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px;
+  padding: 12px 16px; margin: 16px 0; background: color-mix(in srgb, var(--accent-soft) 22%, var(--paper));
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 18px rgba(0,0,0,.05);
+}
+blockquote.callout::before{
+  content: "提示"; display: inline-flex; font-size: 10.5px; color: var(--accent);
+  background: var(--accent-soft); border-radius: 99px; padding: 2px 10px; margin-bottom: 8px;
+}
+blockquote.callout.warn{ border-left-color: #d97706; background: color-mix(in srgb,#d97706 7%,var(--paper)); }
+blockquote.callout.warn::before{ color: #d97706; background: color-mix(in srgb,#d97706 12%,var(--paper)); content: "注意"; }
+blockquote.callout.note{ border-left-color: #0284c7; background: color-mix(in srgb,#0284c7 7%,var(--paper)); }
+blockquote.callout.note::before{ color: #0284c7; background: color-mix(in srgb,#0284c7 12%,var(--paper)); content: "说明"; }
+blockquote.callout p{ margin: 4px 0; }
+/* 普通列表 / 思维导图（层级列表）：内容是标准 list_item，卡片只是装饰 */
+ul.note-list{ margin: 12px 0; padding: 4px 8px 4px 28px; }
+ul.note-list > li{ margin: 3px 0; }
+ul.note-list.mm{
+  border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px;
+  padding: 12px 16px 12px 32px; list-style: none;
+  background: color-mix(in srgb, var(--accent-soft) 18%, var(--paper));
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 18px rgba(0,0,0,.05);
+}
+ul.note-list.mm > li{ position: relative; margin: 5px 0; }
+ul.note-list.mm > li::before{ content: ""; position: absolute; left: -16px; top: .66em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+ul.note-list.mm > li:not(:last-child)::after{ content: ""; position: absolute; left: -13px; top: calc(.66em + 8px); bottom: -9px; width: 1.5px; background: var(--accent-line); }
+ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
+/* 清单条目区（checklist 的内容洞；条目本身沿用 .todo-row 交互样式） */
+.check-body{ display: block; }
 /* 图片块：圆角柔影 + 图注 + 点击放大 */
 .art.img{ padding: 10px 10px 8px; }
 .art.img img{ width: 100%; border-radius: 10px; display: block; cursor: zoom-in;
@@ -2428,7 +2458,7 @@ document.addEventListener("click", e=>{
     const bid = art.getAttribute("data-block-id");
     let found = null;
     window.pmView.state.doc.forEach((node, offset) => {
-      if(!found && node.type.name === "art" && node.attrs?.blockId === bid) found = { node, offset };
+      if(!found && node.attrs?.blockId === bid) found = { node, offset };
     });
     if(found){
       window.pmView.dispatch(window.pmView.state.tr.delete(found.offset, found.offset + found.node.nodeSize));
@@ -2448,67 +2478,69 @@ document.addEventListener("click", e=>{
   window.open(a.href, "_blank", "noopener");
   showToast("已在新标签页打开链接");
 });
-/* 待办交互行：点击切换完成态（PM 事务更新 payload，随文档持久化与往返保真）；
-   双击的第二击不切换，交给 dblclick 进入编辑 */
+/* 待办勾选：只点圆圈切换（文本区直接点击编辑光标定位，不再误切换）。
+   checklist/check_item 是标准节点：按 DOM 位置解析到条目，事务改 checked。 */
 document.addEventListener("click", e=>{
-  if(e.detail >= 2) return;
-  const row = e.target.closest(".todo-row");
+  const box = e.target.closest(".todo-box");
+  if(!box || !window.pmView) return;
+  const row = box.closest(".todo-row");
   if(!row) return;
-  const art = row.closest(".art[data-block-id]");
-  if(!art || !window.pmView) return;
-  const bid = art.getAttribute("data-block-id");
-  let target = null, pos = -1;
-  window.pmView.state.doc.forEach((node, offset) => {
-    if(!target && node.type.name === "art" && node.attrs?.blockId === bid){ target = node; pos = offset; }
-  });
-  if(!target) return;
-  const rows = [...art.querySelectorAll(".todo-row")];
-  const idx = rows.indexOf(row);
-  const lines = ((target.attrs.payload || {}).text || "").split("\n");
-  if(idx < 0 || !lines[idx]) return;
-  lines[idx] = /^\s*☑/.test(lines[idx]) ? lines[idx].replace(/^\s*☑/, "☐") : lines[idx].replace(/^\s*☐/, "☑");
-  window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(pos, null, { ...target.attrs, payload: { ...target.attrs.payload, text: lines.join("\n") } }));
-  saveAll();
+  const pos = window.pmView.posAtDOM(row, 0);
+  const $p = window.pmView.state.doc.resolve(pos);
+  for(let d = $p.depth; d > 0; d--){
+    if($p.node(d).type.name === "check_item"){
+      const item = $p.node(d);
+      const offset = $p.before(d);
+      const list = $p.node(d - 1);
+      window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(offset, null, { ...item.attrs, checked: !item.attrs.checked }));
+      /* 徽章计数：checklist 节点本身没变，PM 不会重渲染其 tag 栏，手动同步。
+         row 引用在派发后可能已脱离文档，必须按 blockId 重查活 tag。 */
+      const liveTag = list.attrs.blockId
+        ? document.querySelector('.art.todo[data-block-id="' + CSS.escape(list.attrs.blockId) + '"] > .art-tag')
+        : null;
+      if(liveTag){
+        let done = 0, total = 0;
+        window.pmView.state.doc.forEach(n => {
+          if(n.type.name === "checklist" && n.attrs.blockId === list.attrs.blockId)
+            n.forEach(it => { total++; if(it.attrs.checked) done++; });
+        });
+        const copy = liveTag.querySelector(".art-copy"), del = liveTag.querySelector(".art-del");
+        liveTag.textContent = (list.attrs.label || "行动清单") + " · " + done + "/" + total;
+        if(copy) liveTag.appendChild(copy);
+        if(del) liveTag.appendChild(del);
+      }
+      saveAll(); updateWatch();
+      return;
+    }
+  }
 });
-/* 行动清单编辑：双击 todo 组件，在 PM 编辑器之外弹 textarea 遮罩编辑 ☐/☑ 原文行。
-   关键：遮罩不挂在 PM DOM 里——之前把 contenteditable 塞进 atom 节点内部，
-   PM 的 capture 阶段按键处理与 DOMObserver 重解析会在按 Enter 时摧毁编辑框、
-   丢字并污染文档。挂在 body 下 PM 完全看不到，零干扰；提交时按 blockId
-   重新查最新位置，避免用陈旧 offset 写错节点。 */
+/* 行动清单批量编辑：双击卡片标签栏/圆圈，在 PM 编辑器之外弹 textarea 遮罩编辑 ☐/☑ 原文行。
+   条目文本平时直接可编辑；遮罩用于整批增删调序。提交按 blockId 重查最新位置，
+   一次事务整体重建条目（可撤销）。 */
 document.addEventListener("dblclick", e => {
-  const clicked = e.target.closest(".art.todo[data-block-id]");
-  if(!clicked || !window.pmView || e.target.closest(".art-del, .art-copy")) return;
-  const bid = clicked.getAttribute("data-block-id");
+  if(!(e.target.closest(".art.todo .art-tag") || e.target.closest(".art.todo .todo-box"))) return;
+  if(!window.pmView || e.target.closest(".art-del, .art-copy")) return;
+  const card = e.target.closest(".art.todo[data-block-id]");
+  if(!card) return;
+  const bid = card.getAttribute("data-block-id");
   const findByBid = () => {
     let hit = null;
     window.pmView.state.doc.forEach((node, offset) => {
-      if(!hit && node.type.name === "art" && node.attrs?.blockId === bid) hit = { node, offset };
+      if(!hit && node.type.name === "checklist" && node.attrs?.blockId === bid) hit = { node, offset };
     });
     return hit;
   };
-  let found = findByBid();
+  const found = findByBid();
   if(!found) return;
-  /* 双击的首击会先走单击 toggle（e.detail=1）：进入编辑前把那一击还原 */
-  const row = e.target.closest(".todo-row");
-  if(row){
-    const idx = [...clicked.querySelectorAll(".todo-row")].indexOf(row);
-    const lines = ((found.node.attrs.payload || {}).text || "").split("\n");
-    if(idx >= 0 && lines[idx]){
-      lines[idx] = /^\s*☑/.test(lines[idx]) ? lines[idx].replace(/^\s*☑/, "☐") : lines[idx].replace(/^\s*☐/, "☑");
-      window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(found.offset, null,
-        { ...found.node.attrs, payload: { ...found.node.attrs.payload, text: lines.join("\n") } }));
-      found = findByBid();
-      if(!found) return;
-    }
-  }
-  const rect = clicked.getBoundingClientRect();
+  const itemsText = [];
+  found.node.forEach(it => itemsText.push((it.attrs.checked ? "☑ " : "☐ ") + it.textContent));
+  const rect = card.getBoundingClientRect();
   document.querySelector("#todoEditOverlay")?.remove();
-  const text = ((found.node.attrs.payload || {}).text || "");
   const box = document.createElement("textarea");
   box.id = "todoEditOverlay";
   box.spellcheck = false;
   box.title = "每行一条；☐ 未完成 ☑ 已完成；Ctrl+Enter 提交，Esc 取消";
-  box.value = text;
+  box.value = itemsText.join("\n");
   Object.assign(box.style, {
     left: Math.max(8, Math.min(rect.left, innerWidth - rect.width - 8)) + "px",
     top: Math.max(8, rect.top) + "px",
@@ -2523,18 +2555,20 @@ document.addEventListener("dblclick", e => {
     if(done) return;
     const fresh = findByBid();
     if(!fresh){ close(); showToast("清单块已不存在，编辑已丢弃"); return; }
-    const newText = box.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    const items = box.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
       const m = l.match(/^([\u2610\u2611])\s*(.*)$/);
-      return m ? m[1] + " " + m[2] : "\u2610 " + l;   /* 保留勾选态，无前缀默认未完成 */
-    }).join("\n");
-    const old = ((fresh.node.attrs.payload || {}).text || "");
+      return { checked: m ? m[1] === "\u2611" : false, text: m ? m[2] : l };
+    });
     close();
-    if(newText && newText !== old){
-      window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(fresh.offset, null,
-        { ...fresh.node.attrs, payload: { ...fresh.node.attrs.payload, text: newText } }));
-      saveAll(); updateWatch();
-      showToast("清单已更新");
-    }
+    const PM = window.__alongsidePM;
+    const nodes = items.map(it => PM.schema.nodes.check_item.create(
+      { checked: it.checked }, it.text.trim() ? [PM.schema.text(it.text)] : undefined));
+    if(!nodes.length) return;
+    const rebuilt = PM.schema.nodes.checklist.createAndFill(fresh.node.attrs, nodes);
+    if(!rebuilt) return;
+    window.pmView.dispatch(window.pmView.state.tr.replaceWith(fresh.offset, fresh.offset + fresh.node.nodeSize, rebuilt));
+    saveAll(); updateWatch();
+    showToast("清单已更新");
   };
   box.addEventListener("blur", () => commit());
   box.addEventListener("keydown", ev => {
@@ -2565,7 +2599,7 @@ document.addEventListener("click", e=>{
   if(!art || !window.pmView) return;
   const bid = art.getAttribute("data-block-id");
   let node = null;
-  window.pmView.state.doc.forEach(n => { if(!node && n.type.name === "art" && n.attrs?.blockId === bid) node = n; });
+  window.pmView.state.doc.forEach(n => { if(!node && n.attrs?.blockId === bid) node = n; });
   if(!node) return;
   const emptyTitle = window.__alongsidePM.schema.nodes.title.create();
   const doc = window.__alongsidePM.schema.node("doc", null, [emptyTitle, node]);
@@ -2826,29 +2860,44 @@ const TOOLS = [
 /* 顶层块 → 模型可读 markdown：art 组件按真实结构展开（表格/清单/导图），
    系统提示快照与 edit_workspace 回显共用同一套渲染，保证 agent 对账的工作区与用户屏幕一致。 */
 function blockMD(node){
-  let md = node.textContent;
-  if(node.type.name === "heading") md = "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
-  else if(node.type.name === "art"){
-    // 结构化导出：模型能看到表格/导图/todo 的真实结构，而不是一坨纯文本
-    const pl = node.attrs.payload || {};
-    if(node.attrs.kind === "tbl" && pl.html){
-      const rows = [...new DOMParser().parseFromString(pl.html, "text/html").querySelectorAll("tr")];
-      md = rows.map((r, ri) => {
-        const line = "| " + [...r.children].map(c => c.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " ")).join(" | ") + " |";
-        return ri === 0 ? line + "\n|" + "| ---".repeat(r.children.length).slice(1) + "|" : line;
-      }).join("\n");
-    } else if(node.attrs.kind === "todo" && pl.text){
-      md = pl.text.split("\n").filter(Boolean).map(l => l.replace(/^☐\s*/, "- [ ] ").replace(/^☑\s*/, "- [x] ")).join("\n");
-    } else if(node.attrs.kind === "callout"){
-      md = "> [!" + (pl.tone || "tip") + "] " + (node.attrs.label || "") + "\n" + (pl.text || "").split("\n").filter(Boolean).map(l => "> " + l).join("\n");
-    } else if(node.attrs.kind === "mm" && pl.text){
-      md = "【思维导图（层级列表）】\n" + pl.text.split("\n").filter(Boolean).map(l => "- " + l).join("\n");
-    } else if(node.attrs.kind === "img" && pl.src){
-      // 带 prompt（画面描述）：模型下一轮才知道图是什么，不会重复生成/误删
-      md = "![图片组件" + (pl.prompt ? "：" + pl.prompt : "") + "](" + pl.src + ")";
-    } else md = node.textContent;
+  if(node.type.name === "heading") return "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
+  const name = node.type.name;
+  if(name === "checklist"){
+    const rows = [];
+    node.forEach(it => rows.push(it.attrs.checked ? "- [x] " + it.textContent : "- [ ] " + it.textContent));
+    return rows.join("\n");
   }
-  return md;
+  if(name === "bullet_list"){
+    const out = [];
+    const walk = (list, depth) => list.forEach(item => item.forEach((child, _, i) => {
+      if(i === 0) out.push("  ".repeat(depth) + "- " + child.textContent);
+      else walk(child, depth + 1);
+    }));
+    walk(node, 0);
+    return (node.attrs.kind === "mm" ? "【思维导图（层级列表）】\n" : "") + out.join("\n");
+  }
+  if(name === "table"){
+    const rows = [];
+    node.forEach(tr => {
+      const cells = [];
+      tr.forEach(c => cells.push(c.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " ")));
+      rows.push(cells);
+    });
+    if(!rows.length) return "";
+    const line = cells => "| " + cells.join(" | ") + " |";
+    return [line(rows[0]), "|" + rows[0].map(() => " --- ").join("|") + "|", ...rows.slice(1).map(line)].join("\n");
+  }
+  if(name === "image"){
+    // alt 携带画面描述：模型下一轮才知道图是什么，不会重复生成/误删
+    return "![图片组件" + (node.attrs.alt ? "：" + node.attrs.alt : "") + "](" + node.attrs.src + ")";
+  }
+  if(name === "blockquote"){
+    const lines = [];
+    if(node.attrs?.tone) lines.push("> [!" + node.attrs.tone + "] 提示");
+    node.forEach(p => { if(p.textContent.trim()) lines.push("> " + p.textContent); });
+    return lines.join("\n");
+  }
+  return node.textContent;
 }
 
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */
@@ -3311,6 +3360,22 @@ function mdToNoteHTML(md){
       }
       while(stack.length) listHTML += "</" + stack.pop() + ">";
       out.push(listHTML);
+      continue;
+    }
+    if(/^\s*>/.test(L)){
+      // 引用块：连续 > 行；首行 [!tip|warn|note] 视为提示块 tone
+      const qLines = [];
+      while(i < lines.length && /^\s*>/.test(lines[i])){
+        qLines.push(lines[i].replace(/^\s*>\s?/, "")); i++;
+      }
+      const toneM = (qLines[0] || "").match(/^\[!(tip|warn|note)\]\s*(.*)$/);
+      if(toneM){
+        qLines.shift();
+        if(toneM[2].trim()) qLines.unshift(toneM[2]);
+        out.push('<blockquote class="' + toneM[1] + '">' + qLines.filter(Boolean).map(l => "<p>" + inlineMD(l) + "</p>").join("") + "</blockquote>");
+      } else {
+        out.push("<blockquote>" + qLines.filter(Boolean).map(l => "<p>" + inlineMD(l) + "</p>").join("") + "</blockquote>");
+      }
       continue;
     }
     if(L.trim()){ out.push("<p>" + inlineMD(L) + "</p>"); }

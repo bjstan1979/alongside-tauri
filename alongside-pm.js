@@ -2453,7 +2453,7 @@
   function isStyleRule(rule) {
     return rule.style != null;
   }
-  var DOMParser2 = class _DOMParser {
+  var DOMParser = class _DOMParser {
     /**
     Create a parser that targets the given schema, using the given
     parsing rules.
@@ -8658,7 +8658,7 @@
         dom = child;
       }
     if (!slice2) {
-      let parser = view.someProp("clipboardParser") || view.someProp("domParser") || DOMParser2.fromSchema(view.state.schema);
+      let parser = view.someProp("clipboardParser") || view.someProp("domParser") || DOMParser.fromSchema(view.state.schema);
       slice2 = parser.parseSlice(dom, {
         preserveWhitespace: !!(asText || sliceData),
         context: $context,
@@ -10601,7 +10601,7 @@
       }
     }
     let startDoc = view.state.doc;
-    let parser = view.someProp("domParser") || DOMParser2.fromSchema(view.state.schema);
+    let parser = view.someProp("domParser") || DOMParser.fromSchema(view.state.schema);
     let $from = startDoc.resolve(from2);
     let sel = null, doc3 = parser.parse(parent, {
       topNode: $from.parent,
@@ -12737,51 +12737,6 @@
   }
 
   // src/pm/editor.js
-  function tableRowsFromElement(table) {
-    if (!table) return [];
-    return [...table.querySelectorAll("tr")].map(
-      (tr) => [...tr.querySelectorAll(":scope > th, :scope > td")].map((cell) => cell.textContent || "")
-    ).filter((row) => row.length);
-  }
-  function tableRowsFromPayload(payload) {
-    if (Array.isArray(payload?.rows)) return payload.rows.map((row) => Array.isArray(row) ? row.map(String) : []);
-    if (payload?.html) {
-      const doc3 = new DOMParser().parseFromString(String(payload.html), "text/html");
-      return tableRowsFromElement(doc3.querySelector("table"));
-    }
-    return [];
-  }
-  function tableHasHeader(payload) {
-    if (typeof payload?.header === "boolean") return payload.header;
-    if (payload?.html) return !!new DOMParser().parseFromString(String(payload.html), "text/html").querySelector("tr:first-child th");
-    return false;
-  }
-  function tablePayloadFromElement(table) {
-    return { rows: tableRowsFromElement(table), header: !!table?.querySelector("tr:first-child th") };
-  }
-  function todoTextFromElement(dom) {
-    return [...dom.querySelectorAll(".todo-row")].map(
-      (row) => (row.classList.contains("done") ? "\u2611 " : "\u2610 ") + (row.querySelector(".todo-txt")?.textContent || "")
-    ).join("\n");
-  }
-  function mindmapTextFromElement(dom) {
-    const lines = [];
-    const walk = (list, depth) => {
-      [...list?.children || []].forEach((el) => {
-        if (["UL", "OL"].includes(el.tagName)) {
-          walk(el, depth + 1);
-          return;
-        }
-        if (el.tagName !== "LI") return;
-        const own = [...el.childNodes].filter((n) => !(n.nodeType === 1 && ["UL", "OL"].includes(n.tagName))).map((n) => n.textContent).join("").trim();
-        if (own) lines.push("  ".repeat(depth) + own);
-        [...el.children].filter((child) => ["UL", "OL"].includes(child.tagName)).forEach((child) => walk(child, depth + 1));
-      });
-    };
-    const root = dom.querySelector("ul,ol");
-    if (root) walk(root, 0);
-    return lines.length ? lines.join("\n") : [...dom.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.textContent).join("\n").trim();
-  }
   function storyTextFromElement(dom) {
     const paras = [...dom.querySelectorAll("p")].map((n) => n.textContent).filter(Boolean);
     if (paras.length) return paras.join("\n");
@@ -12791,18 +12746,21 @@
     const href = String(value || "").trim();
     return /^(https?:\/\/|mailto:|\/|\.\/|\.\.\/|#)/i.test(href) ? href : "";
   }
-  function appendSafeTable(parent, rows, hasHeader = false) {
-    const table = document.createElement("table");
-    rows.forEach((cells, rowIndex) => {
-      const tr = document.createElement("tr");
-      cells.forEach((value) => {
-        const cell = document.createElement(hasHeader && rowIndex === 0 ? "th" : "td");
-        cell.textContent = String(value);
-        tr.appendChild(cell);
-      });
-      table.appendChild(tr);
-    });
-    parent.appendChild(table);
+  function structCopyButton() {
+    const copy2 = document.createElement("button");
+    copy2.className = "art-copy";
+    copy2.title = "\u590D\u5236\u6B64\u5757 Markdown";
+    copy2.setAttribute("contenteditable", "false");
+    copy2.innerHTML = '<i class="ph ph-copy"></i>';
+    return copy2;
+  }
+  function structDelButton() {
+    const del2 = document.createElement("button");
+    del2.className = "art-del";
+    del2.title = "\u5220\u9664\u8FD9\u4E2A\u5757";
+    del2.setAttribute("contenteditable", "false");
+    del2.innerHTML = '<i class="ph ph-x"></i>';
+    return del2;
   }
   var schema = new Schema({
     nodes: {
@@ -12858,104 +12816,132 @@
         content: "block+",
         group: "block",
         defining: true,
-        parseDOM: [{ tag: "blockquote" }],
-        toDOM: () => ["blockquote", 0]
+        attrs: { tone: { default: null }, blockId: { default: null } },
+        /* tone: 提示块变体 tip|warn|note */
+        parseDOM: [{ tag: "blockquote", getAttrs: (dom) => ({
+          tone: [...dom.classList].find((c) => ["tip", "warn", "note"].includes(c)) || null,
+          blockId: dom.getAttribute("data-block-id")
+        }) }],
+        toDOM: (node) => ["blockquote", {
+          class: node.attrs.tone ? "callout " + node.attrs.tone : void 0,
+          "data-block-id": node.attrs.blockId || void 0
+        }, 0]
       },
-      /* art 块：AI 生成的结构化组件。atom：内部不暴露可编辑文本（v1 简化，
-         表格编辑走"重新生成"路径；后续版本可升级为 content: "block+" 嵌套） */
-      art: {
-        attrs: {
-          kind: { default: "story" },
-          // tbl | mm | story | todo | img
-          label: { default: "" },
-          blockId: { default: null },
-          /* kind 专属载荷：表格行/导图列表/图片 src 等，JSON 存储 */
-          payload: { default: {} }
-        },
+      /* ---------- 标准结构节点：agent 与用户共用同一套可编辑原语 ----------
+         组件不再是一类类带 payload 的 atom；markdown 插入解析为标准节点直接可编辑，
+         卡片质感由 CSS/装饰层承担。图片是唯一的原子内容。
+         DOM 词汇保持旧版（.art.todo/.todo-row 等），编辑器/导出 CSS 零改动。 */
+      checklist: {
+        content: "check_item+",
+        group: "block",
+        defining: true,
+        attrs: { blockId: { default: null }, label: { default: "" } },
+        parseDOM: [{ tag: "div.art.todo, div.checklist", getAttrs: (dom) => ({
+          blockId: dom.getAttribute("data-block-id"),
+          label: dom.getAttribute("data-label") || ""
+        }) }],
+        toDOM(node) {
+          let done = 0, total = 0;
+          node.forEach((item) => {
+            total++;
+            if (item.attrs.checked) done++;
+          });
+          const tag = document.createElement("div");
+          tag.className = "art-tag";
+          tag.setAttribute("contenteditable", "false");
+          tag.textContent = (node.attrs.label || "\u884C\u52A8\u6E05\u5355") + " \xB7 " + done + "/" + total;
+          tag.appendChild(structCopyButton());
+          tag.appendChild(structDelButton());
+          return ["div", {
+            class: "art todo checklist",
+            "data-block-id": node.attrs.blockId || void 0,
+            "data-label": node.attrs.label || void 0
+          }, tag, ["div", { class: "check-body" }, 0]];
+        }
+      },
+      check_item: {
+        content: "inline*",
+        attrs: { checked: { default: false } },
+        defining: true,
+        parseDOM: [{ tag: "div.todo-row, li.check-item", getAttrs: (dom) => ({
+          checked: dom.classList.contains("done") || dom.getAttribute("data-checked") === "x"
+        }) }],
+        toDOM: (node) => [
+          "div",
+          { class: "todo-row" + (node.attrs.checked ? " done" : ""), "data-checked": node.attrs.checked ? "x" : " " },
+          ["span", { class: "todo-box", contenteditable: "false" }],
+          ["span", { class: "todo-txt" }, 0]
+        ]
+      },
+      bullet_list: {
+        content: "list_item+",
+        group: "block",
+        attrs: { blockId: { default: null }, kind: { default: "list" } },
+        /* list | mm */
+        parseDOM: [{ tag: "ul", getAttrs: (dom) => ({
+          blockId: dom.getAttribute("data-block-id"),
+          kind: dom.classList.contains("mm") || dom.getAttribute("data-kind") === "mm" ? "mm" : "list"
+        }) }],
+        toDOM: (node) => ["ul", { class: "note-list" + (node.attrs.kind === "mm" ? " mm" : ""), "data-kind": node.attrs.kind, "data-block-id": node.attrs.blockId || void 0 }, 0]
+      },
+      list_item: {
+        content: "paragraph list_item*",
+        attrs: { blockId: { default: null } },
+        defining: true,
+        parseDOM: [{ tag: "li", getAttrs: (dom) => ({ blockId: dom.getAttribute("data-block-id") }) }],
+        toDOM: (node) => ["li", node.attrs.blockId ? { "data-block-id": node.attrs.blockId } : {}, 0]
+      },
+      table: {
+        content: "table_row+",
+        group: "block",
+        defining: true,
+        attrs: { blockId: { default: null }, label: { default: "" } },
+        parseDOM: [{ tag: "table", getAttrs: (dom) => ({
+          blockId: (dom.closest && dom.closest("[data-block-id]") ? dom.closest("[data-block-id]").getAttribute("data-block-id") : null) || dom.getAttribute("data-block-id"),
+          label: (dom.closest && dom.closest(".art") ? dom.closest(".art").querySelector(".art-tag")?.getAttribute("data-label") : "") || ""
+        }) }],
+        toDOM(node) {
+          const tag = document.createElement("div");
+          tag.className = "art-tag";
+          tag.setAttribute("contenteditable", "false");
+          tag.textContent = node.attrs.label || "\u8868\u683C";
+          tag.appendChild(structCopyButton());
+          tag.appendChild(structDelButton());
+          return ["div", {
+            class: "art tbl",
+            "data-block-id": node.attrs.blockId || void 0
+          }, tag, ["table", 0]];
+        }
+      },
+      table_row: { content: "(table_header | table_cell)*", parseDOM: [{ tag: "tr" }], toDOM: () => ["tr", 0] },
+      table_header: { content: "inline*", parseDOM: [{ tag: "th" }], toDOM: () => ["th", 0] },
+      table_cell: { content: "inline*", parseDOM: [{ tag: "td" }], toDOM: () => ["td", 0] },
+      image: {
         group: "block",
         atom: true,
         selectable: true,
-        parseDOM: [{
-          tag: "div.art",
-          getAttrs: (dom) => {
-            const kind = [...dom.classList].find((c) => ["tbl", "mm", "story", "todo", "img", "callout"].includes(c)) || "story";
-            const img = dom.querySelector("img");
-            const table = dom.querySelector("table");
-            const tone = [...dom.classList].find((c) => ["tip", "warn", "note"].includes(c)) || "tip";
-            return {
-              kind,
-              label: (dom.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0],
-              payload: img ? { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" } : kind === "callout" ? { tone, text: [...dom.querySelectorAll(".callout-line")].map((n) => n.textContent).join("\n").slice(0, 2e3) } : table ? tablePayloadFromElement(table) : kind === "todo" ? { text: todoTextFromElement(dom).slice(0, 2e3) } : kind === "mm" ? { text: mindmapTextFromElement(dom).slice(0, 2e3) } : { text: storyTextFromElement(dom).slice(0, 2e3) }
-            };
-          }
-        }],
+        attrs: { src: { default: "" }, alt: { default: "" }, label: { default: "" }, blockId: { default: null } },
+        parseDOM: [{ tag: "div.art.img", getAttrs: (dom) => {
+          const img = dom.querySelector("img");
+          return {
+            src: img ? img.getAttribute("src") : "",
+            alt: img ? img.getAttribute("alt") || "" : "",
+            label: dom.querySelector(".art-tag")?.getAttribute("data-label") || "",
+            blockId: dom.getAttribute("data-block-id")
+          };
+        } }, { tag: "img", getAttrs: (dom) => ({ src: dom.getAttribute("src") || "", alt: dom.getAttribute("alt") || "" }) }],
         toDOM(node) {
-          const { kind, label, payload } = node.attrs;
-          const wrap2 = document.createElement("div");
-          wrap2.className = "art " + kind + (kind === "callout" ? " " + (payload.tone || "tip") : "");
-          wrap2.setAttribute("contenteditable", "false");
-          if (node.attrs.blockId) wrap2.setAttribute("data-block-id", node.attrs.blockId);
           const tag = document.createElement("div");
           tag.className = "art-tag";
-          let tagText = label || (kind === "callout" ? "\u63D0\u793A" : "\u7EC4\u4EF6");
-          if (kind === "todo" && payload.text) {
-            const lines = payload.text.split("\n").filter((l) => l.trim());
-            tagText += " \xB7 " + lines.filter((l) => /^\s*☑/.test(l)).length + "/" + lines.length;
-          }
-          tag.textContent = tagText;
-          const copy2 = document.createElement("button");
-          copy2.className = "art-copy";
-          copy2.title = "\u590D\u5236\u6B64\u5757 Markdown";
-          copy2.setAttribute("contenteditable", "false");
-          copy2.innerHTML = '<i class="ph ph-copy"></i>';
-          tag.appendChild(copy2);
-          const del2 = document.createElement("button");
-          del2.className = "art-del";
-          del2.title = "\u5220\u9664\u8FD9\u4E2A\u5757";
-          del2.setAttribute("contenteditable", "false");
-          del2.innerHTML = '<i class="ph ph-x"></i>';
-          tag.appendChild(del2);
-          wrap2.appendChild(tag);
-          if (kind === "img" && payload.src) {
-            const img = document.createElement("img");
-            img.src = payload.src;
-            img.alt = payload.alt || "";
-            wrap2.appendChild(img);
-            if (payload.alt) {
-              const cap = document.createElement("div");
-              cap.className = "art-caption";
-              cap.textContent = payload.alt;
-              wrap2.appendChild(cap);
-            }
-          } else if (kind === "todo" && payload.text) {
-            payload.text.split("\n").filter((l) => l.trim()).forEach((line) => {
-              const row = document.createElement("div");
-              row.className = "todo-row" + (/^\s*☑/.test(line) ? " done" : "");
-              const box = document.createElement("span");
-              box.className = "todo-box";
-              const txt = document.createElement("span");
-              txt.className = "todo-txt";
-              txt.textContent = line.replace(/^\s*[☐☑]\s*/, "");
-              row.appendChild(box);
-              row.appendChild(txt);
-              wrap2.appendChild(row);
-            });
-          } else if (kind === "callout" && payload.text) {
-            payload.text.split("\n").filter((l) => l.trim()).forEach((line) => {
-              const ln = document.createElement("div");
-              ln.className = "callout-line";
-              ln.textContent = line;
-              wrap2.appendChild(ln);
-            });
-          } else if (kind === "tbl") {
-            appendSafeTable(wrap2, tableRowsFromPayload(payload), tableHasHeader(payload));
-          } else if (payload.text) {
-            const pre = document.createElement("div");
-            pre.style.whiteSpace = "pre-wrap";
-            pre.textContent = payload.text;
-            wrap2.appendChild(pre);
-          }
-          return wrap2;
+          tag.setAttribute("contenteditable", "false");
+          tag.textContent = node.attrs.label || "\u56FE\u7247";
+          tag.appendChild(structCopyButton());
+          tag.appendChild(structDelButton());
+          const cap = node.attrs.alt ? [["div", { class: "art-caption" }, node.attrs.alt]] : [];
+          return ["div", {
+            class: "art img",
+            "data-block-id": node.attrs.blockId || void 0
+          }, tag, ["img", { src: node.attrs.src, alt: node.attrs.alt || "" }], ...cap];
         }
       },
       text: { group: "inline" },
@@ -13058,17 +13044,22 @@
       }
       if (child.nodeType !== 1) return;
       if (["UL", "OL"].includes(child.tagName)) {
-        child.querySelectorAll(":scope > li").forEach((li) => {
-          const textNodes = [];
-          li.childNodes.forEach((c) => {
-            if (c.nodeType === 3 && c.textContent.trim()) textNodes.push({ type: "text", text: c.textContent });
-          });
-          if (textNodes.length) nodes.push({ type: "paragraph", content: textNodes });
-        });
+        const listJSON = listFromDOM(child);
+        if (listJSON) nodes.push(listJSON);
+        return;
+      }
+      if (child.tagName === "TABLE") {
+        const tbl = tableFromDOM(child);
+        if (tbl) nodes.push(tbl);
         return;
       }
       if (child.tagName === "HR") {
         nodes.push({ type: "paragraph", content: [{ type: "text", text: " " }] });
+        return;
+      }
+      if (child.classList?.contains("art")) {
+        const migrated = artToStandardJSON(child);
+        if (migrated) nodes.push(...migrated);
         return;
       }
       const type = nodeNameToPMType(child);
@@ -13084,28 +13075,9 @@
       if (child.dataset?.blockId) {
         nodeJSON.attrs = { ...nodeJSON.attrs || {}, blockId: child.dataset.blockId };
       }
-      if (child.classList?.contains("art")) {
-        const kind = [...child.classList].find((c) => ["tbl", "mm", "story", "todo", "img", "callout"].includes(c)) || "story";
-        const img = child.querySelector("img");
-        const tone = [...child.classList].find((c) => ["tip", "warn", "note"].includes(c)) || "tip";
-        const artBody = [...child.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains("art-tag"))).map((n) => n.nodeType === 1 && /^(P|DIV|UL|LI|TABLE)$/.test(n.tagName) ? n.textContent + "\n" : n.textContent).join("").replace(/\n{2,}/g, "\n").trim();
-        let payload;
-        if (img) payload = { src: img.getAttribute("src"), alt: img.getAttribute("alt") || "" };
-        else if (kind === "todo" && child.querySelector(".todo-row"))
-          payload = { text: todoTextFromElement(child) };
-        else if (kind === "callout")
-          payload = { tone, text: [...child.querySelectorAll(".callout-line")].map((n) => n.textContent).join("\n") };
-        else if (kind === "tbl") payload = tablePayloadFromElement(child.querySelector("table"));
-        else if (kind === "mm") payload = { text: mindmapTextFromElement(child) };
-        else if (kind === "story") payload = { text: storyTextFromElement(child) };
-        else payload = { text: artBody };
-        nodeJSON.attrs = {
-          kind,
-          label: (child.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0],
-          payload,
-          ...nodeJSON.attrs?.blockId ? { blockId: nodeJSON.attrs.blockId } : {}
-        };
-      } else if (child.tagName === "BLOCKQUOTE") {
+      if (child.tagName === "BLOCKQUOTE") {
+        const tone = [...child.classList].find((c) => ["tip", "warn", "note"].includes(c)) || null;
+        if (tone) nodeJSON.attrs = { ...nodeJSON.attrs || {}, tone };
         const q = domToNodeJSON(child);
         nodeJSON.content = q.length ? q : [{ type: "paragraph" }];
       } else {
@@ -13118,13 +13090,104 @@
     });
     return nodes;
   }
+  function listFromDOM(ul) {
+    const kind = ul.classList?.contains("mm") || ul.getAttribute("data-kind") === "mm" ? "mm" : "list";
+    const items = [];
+    let lastItem = null;
+    [...ul.children].forEach((child) => {
+      if (child.tagName === "UL" || child.tagName === "OL") {
+        const sub = listFromDOM(child);
+        if (sub && lastItem) lastItem.content.push(sub);
+        return;
+      }
+      if (child.tagName !== "LI") return;
+      const para = child.ownerDocument.createElement("p");
+      const subLists = [];
+      [...child.childNodes].forEach((c) => {
+        if (c.nodeType === 1 && (c.tagName === "UL" || c.tagName === "OL")) subLists.push(c);
+        else para.appendChild(c.cloneNode(true));
+      });
+      const paraJSON = domToNodeJSON(para)[0] || { type: "paragraph", content: [{ type: "text", text: " " }] };
+      const item = { type: "list_item", content: [paraJSON] };
+      subLists.forEach((sl) => {
+        const sub = listFromDOM(sl);
+        if (sub) item.content.push(sub);
+      });
+      items.push(item);
+      lastItem = item;
+    });
+    if (!items.length) return null;
+    return { type: "bullet_list", attrs: { kind }, content: items };
+  }
+  function tableFromDOM(tblDom) {
+    const rows = [...tblDom.querySelectorAll("tr")].map((tr) => {
+      const cells = [...tr.children].filter((c) => ["TH", "TD"].includes(c.tagName)).map((c) => {
+        const inline = domInlineToPM(c);
+        return { type: c.tagName === "TH" ? "table_header" : "table_cell", content: inline.length ? inline : [] };
+      });
+      return cells.length ? { type: "table_row", content: cells } : null;
+    }).filter(Boolean);
+    if (!rows.length) return null;
+    return { type: "table", content: rows };
+  }
+  function artToStandardJSON(artDom) {
+    const kind = [...artDom.classList].find((c) => ["tbl", "mm", "story", "todo", "img", "callout"].includes(c)) || "story";
+    const label = (artDom.getAttribute("data-label") || (artDom.querySelector(".art-tag")?.textContent || "").split(" \xB7 ")[0] || "").trim();
+    const bid = artDom.getAttribute("data-block-id") || null;
+    if (kind === "todo") {
+      const items = [...artDom.querySelectorAll(".todo-row")].map((row) => {
+        const txt = row.querySelector(".todo-txt");
+        const p = row.ownerDocument.createElement("p");
+        if (txt) [...txt.childNodes].forEach((n) => p.appendChild(n.cloneNode(true)));
+        const inline = domInlineToPM(p);
+        return { type: "check_item", attrs: { checked: row.classList.contains("done") }, content: inline.length ? inline : [{ type: "text", text: " " }] };
+      }).filter((it) => it.content.length);
+      if (!items.length) return null;
+      return [{ type: "checklist", attrs: { blockId: bid, label }, content: items }];
+    }
+    if (kind === "tbl") {
+      const tbl = tableFromDOM(artDom.querySelector("table") || artDom);
+      if (tbl) return [{ ...tbl, attrs: { ...tbl.attrs || {}, blockId: bid, label } }];
+      return null;
+    }
+    if (kind === "mm") {
+      const ul = artDom.querySelector("ul") || artDom;
+      const list = listFromDOM(ul);
+      if (list) return [{ ...list, attrs: { ...list.attrs || {}, blockId: bid, kind: "mm" } }];
+      return null;
+    }
+    if (kind === "img") {
+      const img = artDom.querySelector("img");
+      if (!img) return null;
+      const cap = artDom.querySelector(".art-caption");
+      return [{ type: "image", attrs: { src: img.getAttribute("src") || "", alt: img.getAttribute("alt") || (cap ? cap.textContent : ""), label, blockId: bid } }];
+    }
+    if (kind === "callout") {
+      const tone = [...artDom.classList].find((c) => ["tip", "warn", "note"].includes(c)) || "tip";
+      const lines = [...artDom.querySelectorAll(".callout-line")].map((n) => n.textContent).filter(Boolean);
+      const body = (lines.length ? lines : storyTextFromElement(artDom).split("\n")).filter(Boolean);
+      const bq = document.createElement("blockquote");
+      bq.className = tone;
+      body.forEach((l) => {
+        const p = document.createElement("p");
+        p.textContent = l;
+        bq.appendChild(p);
+      });
+      const q = domToNodeJSON(bq);
+      return [{ type: "blockquote", attrs: { tone, blockId: bid }, content: q.length ? q : [{ type: "paragraph" }] }];
+    }
+    const paras = [...artDom.querySelectorAll("p")].map((p) => domToNodeJSON(p)[0]).filter(Boolean);
+    if (paras.length) return paras.map((j) => j.type === "paragraph" || j.type === "heading" ? j : { ...j });
+    const text = storyTextFromElement(artDom);
+    return text.split("\n").filter((l) => l.trim()).map((l) => ({ type: "paragraph", content: [{ type: "text", text: l }] }));
+  }
   function nodeNameToPMType(el) {
     if (el.tagName === "P") {
       if (el.classList?.contains("note-title")) return "title";
       return /^(h|h2|h3|h4)$/.test(el.className) ? "heading" : "paragraph";
     }
     if (el.tagName === "BLOCKQUOTE") return "blockquote";
-    if (el.classList?.contains("art")) return "art";
+    if (el.tagName === "UL" || el.tagName === "TABLE") return null;
     return null;
   }
   function inlineToHTML(node) {
@@ -13164,41 +13227,53 @@
       } else if (node.type.name === "heading") {
         const cls = node.attrs.level === 1 ? "h" : "h" + node.attrs.level;
         parts.push(`<p class="${cls}"${bid}>${inlineToHTML(node)}</p>`);
-      } else if (node.type.name === "art") {
-        parts.push(artToHTML(node));
+      } else if (node.type.name === "checklist") {
+        let done = 0, total = 0;
+        node.forEach((it) => {
+          total++;
+          if (it.attrs.checked) done++;
+        });
+        const tag = `<div class="art-tag">${escapeHTML(node.attrs.label || "\u884C\u52A8\u6E05\u5355")} \xB7 ${done}/${total}</div>`;
+        const rows = [];
+        node.forEach((it) => rows.push(
+          `<div class="todo-row${it.attrs.checked ? " done" : ""}"><span class="todo-box"></span><span class="todo-txt">${inlineToHTML(it)}</span></div>`
+        ));
+        parts.push(`<div class="art todo"${bid}>${tag}${rows.join("")}</div>`);
+      } else if (node.type.name === "bullet_list") {
+        const renderList = (list, depth) => {
+          const cls = list.attrs.kind === "mm" ? "note-list mm" : "note-list";
+          const items = [];
+          list.forEach((item) => {
+            let inner = "";
+            item.forEach((child, _, i2) => {
+              inner += i2 === 0 ? `<p>${inlineToHTML(child)}</p>` : renderList(child, depth + 1);
+            });
+            items.push(`<li>${inner}</li>`);
+          });
+          return `<ul class="${cls}"${list.attrs.blockId ? ` data-block-id="${escapeHTML(list.attrs.blockId)}"` : ""}>${items.join("")}</ul>`;
+        };
+        parts.push(renderList(node, 0));
+      } else if (node.type.name === "table") {
+        const rows = [];
+        node.forEach((tr) => {
+          const cells = [];
+          tr.forEach((c) => cells.push(`<${c.type.name === "table_header" ? "th" : "td"}>${inlineToHTML(c)}</${c.type.name === "table_header" ? "th" : "td"}>`));
+          rows.push(`<tr>${cells.join("")}</tr>`);
+        });
+        parts.push(`<div class="art tbl"${bid}><div class="art-tag">${escapeHTML(node.attrs.label || "\u8868\u683C")}</div><table>${rows.join("")}</table></div>`);
+      } else if (node.type.name === "image") {
+        const a = node.attrs;
+        parts.push(`<div class="art img"${bid}><div class="art-tag">${escapeHTML(a.label || "\u56FE\u7247")}</div><img src="${escapeHTML(a.src || "")}" alt="${escapeHTML(a.alt || "")}">` + (a.alt ? `<div class="art-caption">${escapeHTML(a.alt)}</div>` : "") + `</div>`);
       } else if (node.type.name === "blockquote") {
         const inner = [];
         node.forEach((p) => inner.push(`<p>${inlineToHTML(p)}</p>`));
-        parts.push(`<blockquote>${inner.join("")}</blockquote>`);
+        const tone = node.attrs?.tone ? ` class="${escapeHTML(node.attrs.tone)}"` : "";
+        parts.push(`<blockquote${tone}${bid}>${inner.join("")}</blockquote>`);
       } else {
         parts.push(`<p${bid}>${inlineToHTML(node)}</p>`);
       }
     });
     return parts.join("\n") || "<p></p>";
-  }
-  function artToHTML(node) {
-    const { kind, label, payload, blockId } = node.attrs;
-    const tone = kind === "callout" ? " " + (payload.tone || "tip") : "";
-    let inner = "";
-    if (kind === "img" && payload.src) {
-      inner = `<img src="${escapeHTML(payload.src)}" alt="${escapeHTML(payload.alt || "")}">`;
-      if (payload.alt) inner += `<div class="art-caption">${escapeHTML(payload.alt)}</div>`;
-    } else if (kind === "todo" && payload.text)
-      inner = payload.text.split("\n").filter((l) => l.trim()).map((l) => {
-        const done = /^\s*☑/.test(l);
-        return `<div class="todo-row${done ? " done" : ""}"><span class="todo-box"></span><span class="todo-txt">${escapeHTML(l.replace(/^\s*[☐☑]\s*/, ""))}</span></div>`;
-      }).join("");
-    else if (kind === "callout" && payload.text)
-      inner = payload.text.split("\n").filter((l) => l.trim()).map((l) => `<div class="callout-line">${escapeHTML(l)}</div>`).join("");
-    else if (kind === "tbl") {
-      const rows = tableRowsFromPayload(payload);
-      const hasHeader = tableHasHeader(payload);
-      inner = "<table>" + rows.map((row, rowIndex) => "<tr>" + row.map(
-        (value) => `<${hasHeader && rowIndex === 0 ? "th" : "td"}>${escapeHTML(value)}</${hasHeader && rowIndex === 0 ? "th" : "td"}>`
-      ).join("") + "</tr>").join("") + "</table>";
-    } else if (payload.text) inner = `<div style="white-space:pre-wrap">${escapeHTML(payload.text)}</div>`;
-    const tagText = kind === "todo" && payload.text ? (label || "\u884C\u52A8\u6E05\u5355") + " \xB7 " + payload.text.split("\n").filter((l) => /^\s*☑/.test(l)).length + "/" + payload.text.split("\n").filter((l) => l.trim()).length : (label || (kind === "callout" ? "\u63D0\u793A" : "\u7EC4\u4EF6")) + " \xB7 \u5E76\u80A9\u751F\u6210";
-    return `<div class="art ${kind}${tone}" contenteditable="false"${blockId ? ` data-block-id="${escapeHTML(blockId)}"` : ""}><div class="art-tag">${escapeHTML(tagText)}</div>${inner}</div>`;
   }
   function escapeHTML(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -13257,38 +13332,50 @@
         const lv = Math.min(node.attrs.level + 1, 6);
         lines.push("#".repeat(lv) + " " + inlineToMD(node).trim(), "");
       } else if (name === "blockquote") {
+        if (node.attrs?.tone) lines.push("> [!" + node.attrs.tone + "] \u63D0\u793A");
         node.forEach((p) => {
           const t = inlineToMD(p).trim();
           if (t) lines.push("> " + t);
         });
         lines.push("");
-      } else if (name === "art") {
-        const { kind, label, payload } = node.attrs;
-        if (kind === "callout") {
-          lines.push("> [!" + (payload.tone || "tip") + "] " + (label || ""));
-          (payload.text || "").split("\n").filter((l) => l.trim()).forEach((l) => lines.push("> " + l));
-          lines.push("");
-          return;
-        }
-        lines.push("> [!ALONGSIDE] " + (label || "\u7EC4\u4EF6"));
-        if (kind === "img" && payload.src) {
-          lines.push("![](" + payload.src + ")");
-          if (payload.alt) lines.push("<!-- alongside-img-alt: " + payload.alt + " -->");
-        } else if (kind === "tbl") {
-          tableRowsFromPayload(payload).forEach((row, i2) => {
-            const cells = row.map((value) => String(value).trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " "));
-            lines.push("| " + cells.join(" | ") + " |" + (i2 === 0 ? "\n|" + cells.map(() => " --- ").join("|") + "|" : ""));
+      } else if (name === "checklist") {
+        node.forEach((item) => {
+          const t = inlineToMD(item).trim() || " ";
+          lines.push(item.attrs.checked ? "- [x] " + t : "- [ ] " + t);
+        });
+        lines.push("");
+      } else if (name === "bullet_list") {
+        if (node.attrs.kind === "mm") lines.push("> [!ALONGSIDE] \u601D\u7EF4\u5BFC\u56FE");
+        const walk = (list, depth) => list.forEach((item) => {
+          item.forEach((child, _, idx) => {
+            if (idx === 0) {
+              const t = inlineToMD(child).trim() || " ";
+              lines.push("  ".repeat(depth) + "- " + t);
+            } else walk(child, depth + 1);
           });
-        } else if (kind === "mm" && payload.text) {
-          payload.text.split("\n").filter(Boolean).forEach((l) => {
-            const indent = /^\s*/.exec(l)?.[0] || "";
-            lines.push(indent + "- " + l.trim());
+        });
+        walk(node, 0);
+        if (node.attrs.kind === "mm") lines.push("<!-- /ALONGSIDE -->");
+        lines.push("");
+      } else if (name === "table") {
+        const rows = [];
+        node.forEach((tr) => {
+          const cells = [];
+          tr.forEach((c) => {
+            cells.push(inlineToMD(c).trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " ") || " ");
           });
-        } else if (kind === "todo" && payload.text) {
-          payload.text.split("\n").filter((l) => l.trim()).forEach((l) => lines.push(l.replace(/^\s*☐\s*/, "- [ ] ").replace(/^\s*☑\s*/, "- [x] ")));
-        } else if (payload.text) {
-          payload.text.split("\n").filter((l) => l.trim()).forEach((l) => lines.push(l));
+          rows.push(cells);
+        });
+        if (rows.length) {
+          lines.push("| " + rows[0].join(" | ") + " |");
+          lines.push("|" + rows[0].map(() => " --- ").join("|") + "|");
+          rows.slice(1).forEach((r) => lines.push("| " + r.join(" | ") + " |"));
         }
+        lines.push("");
+      } else if (name === "image") {
+        lines.push("> [!ALONGSIDE] " + (node.attrs.label || "\u56FE\u7247"));
+        lines.push("![](" + node.attrs.src + ")");
+        if (node.attrs.alt) lines.push("<!-- alongside-img-alt: " + node.attrs.alt + " -->");
         lines.push("<!-- /ALONGSIDE -->", "");
       } else if (name === "paragraph") {
         const t = inlineToMD(node).trim();
@@ -13350,7 +13437,10 @@
         }
         if (kind === "replace") {
           const from2 = target.pos, to = target.pos + target.node.nodeSize;
-          tr.replaceWith(from2, to, nodesOf(op.markdown));
+          const inserted = nodesOf(op.markdown);
+          tr.replaceWith(from2, to, inserted);
+          if (inserted.length === 1 && inserted[0].attrs?.blockId !== void 0 && target.node.attrs?.blockId)
+            tr.setNodeMarkup(from2, null, { ...inserted[0].attrs, blockId: target.node.attrs.blockId });
           doc3 = tr.doc;
           continue;
         }
@@ -13496,6 +13586,7 @@
   }
   function buildPlugins() {
     return [
+      structureKeymap,
       anchorPlugin,
       wikilinkPlugin,
       focusPlugin,
@@ -13575,6 +13666,153 @@
           }
         });
         return DecorationSet.create(state.doc, decos);
+      }
+    }
+  });
+  function ctxAt($pos, typeName) {
+    for (let d = $pos.depth; d > 0; d--)
+      if ($pos.node(d).type.name === typeName) return { depth: d, node: $pos.node(d) };
+    return null;
+  }
+  function selectTextStart(view, pos) {
+    const $p = view.state.doc.resolve(pos);
+    view.dispatch(view.state.tr.setSelection(TextSelection.near($p, 1)).scrollIntoView());
+  }
+  function tableCellPos($from, cellDepth, dRow, dCol) {
+    const row = $from.node(cellDepth - 1), table = $from.node(cellDepth - 2);
+    const rowIdx = $from.index(cellDepth - 1), colIdx = $from.index(cellDepth);
+    const rows = table.childCount, cols = row.childCount;
+    let r = rowIdx + dRow, c = colIdx + dCol;
+    if (r < 0 || r >= rows || c < 0 || c >= cols) return { ok: false, rows, cols, rowIdx, colIdx, table };
+    let pos = $from.before(cellDepth - 2) + 1;
+    for (let i2 = 0; i2 < r; i2++) pos += table.child(i2).nodeSize;
+    pos += 1;
+    for (let j = 0; j < c; j++) pos += row.child(j).nodeSize;
+    pos += 1;
+    return { ok: true, pos, rows, cols, rowIdx, colIdx, table };
+  }
+  var structureKeymap = new Plugin({
+    props: {
+      handleKeyDown(view, event) {
+        const { state } = view;
+        const { $from, empty: empty2 } = state.selection;
+        if (!empty2) return false;
+        const ci = ctxAt($from, "check_item");
+        if (ci) {
+          const item = ci.node, offset = $from.before(ci.depth);
+          const list = $from.node(ci.depth - 1);
+          const listStart = $from.before(ci.depth - 1), listEnd = $from.after(ci.depth - 1);
+          if ((event.key === "Enter" || event.key === "Backspace") && !item.textContent.trim()) {
+            const para = schema.nodes.paragraph.createAndFill();
+            let tr;
+            if (list.childCount === 1) tr = state.tr.replaceWith(listStart, listEnd, para);
+            else tr = state.tr.delete(offset, offset + item.nodeSize);
+            view.dispatch(tr);
+            if (event.key === "Enter") {
+              const at = Math.min(view.state.tr.selection.from, view.state.doc.content.size);
+              view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at), 1)));
+            }
+            return true;
+          }
+        }
+        const li = ctxAt($from, "list_item");
+        if (li) {
+          const item = li.node, offset = $from.before(li.depth);
+          const list = $from.node(li.depth - 1);
+          const listStart = $from.before(li.depth - 1), listEnd = $from.after(li.depth - 1);
+          if ((event.key === "Enter" || event.key === "Backspace") && item.childCount === 1 && !item.firstChild.textContent.trim()) {
+            let tr;
+            if (list.childCount === 1) tr = state.tr.replaceWith(listStart, listEnd, schema.nodes.paragraph.createAndFill());
+            else tr = state.tr.delete(offset, offset + item.nodeSize);
+            view.dispatch(tr);
+            return true;
+          }
+          if (event.key === "Enter" && !event.shiftKey) {
+            const para = item.firstChild;
+            const paraDepth = li.depth + 1;
+            if ($from.depth >= paraDepth && $from.node(paraDepth) === para) {
+              const paraOffset = offset + 1;
+              const cut = paraOffset + 1 + $from.parentOffset;
+              const restPara = para.cut($from.parentOffset);
+              const restItem = schema.nodes.list_item.createAndFill(null, restPara.nodeSize ? [schema.nodes.paragraph.createAndFill(null, restPara.content) || restPara] : void 0) || schema.nodes.list_item.createAndFill();
+              if (restItem) {
+                const tr = state.tr.insert(cut, restItem);
+                view.dispatch(tr.setSelection(TextSelection.create(tr.doc, cut + 2)).scrollIntoView());
+                return true;
+              }
+            }
+          }
+          if (event.key === "Tab") {
+            const idx = $from.index(li.depth - 1);
+            if (!event.shiftKey && idx > 0) {
+              const prev = list.child(idx - 1);
+              const prevOffset = offset - prev.nodeSize;
+              const slice2 = view.state.doc.slice(offset, offset + item.nodeSize);
+              const wrapper = schema.nodes.bullet_list.createAndFill({ kind: list.attrs.kind }, slice2.content);
+              if (wrapper) {
+                const tr = state.tr.delete(offset, offset + item.nodeSize);
+                view.dispatch(tr.insert(tr.mapping.map(prevOffset + prev.nodeSize - 1), wrapper));
+                return true;
+              }
+            }
+            if (event.shiftKey) {
+              const parentItem = ctxAt($from, "list_item");
+              if ($from.depth >= li.depth + 2 && $from.node(li.depth + 1).type.name === "list_item") {
+                const outerItemDepth = li.depth + 1;
+                const outer = $from.node(outerItemDepth);
+                const outerEnd = $from.after(outerItemDepth);
+                const slice2 = view.state.doc.slice(offset, offset + item.nodeSize);
+                const tr = state.tr.delete(offset, offset + item.nodeSize);
+                view.dispatch(tr.insert(tr.mapping.map(outerEnd), slice2.content));
+                return true;
+              }
+            }
+            return true;
+          }
+        }
+        const cellCtx = ctxAt($from, "table_header") || ctxAt($from, "table_cell");
+        if (cellCtx) {
+          if (event.key === "Tab") {
+            event.preventDefault();
+            const nav2 = tableCellPos($from, cellCtx.depth, 0, event.shiftKey ? -1 : 1);
+            if (nav2.ok) {
+              selectTextStart(view, nav2.pos);
+              return true;
+            }
+            if (event.shiftKey) return true;
+            const down = tableCellPos($from, cellCtx.depth, 1, -99);
+            if (down.ok) {
+              const first = tableCellPos($from, cellCtx.depth, 1, -down.colIdx);
+              if (first.ok) {
+                selectTextStart(view, first.pos);
+                return true;
+              }
+            }
+            const cols = down.cols || 1;
+            const table = down.table;
+            const tableOffset = $from.before(cellCtx.depth - 2);
+            let rowEnd = tableOffset + 1;
+            table.forEach((rowNode) => rowEnd += rowNode.nodeSize);
+            const newRow = schema.nodes.table_row.createAndFill(null, Array.from({ length: cols }, () => schema.nodes.table_cell.createAndFill()));
+            const tr = state.tr.insert(rowEnd, newRow);
+            view.dispatch(tr);
+            const pos = rowEnd + 2;
+            selectTextStart(view, pos);
+            return true;
+          }
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            const cur = tableCellPos($from, cellCtx.depth, 0, 0);
+            const down = tableCellPos($from, cellCtx.depth, 1, -cur.colIdx);
+            if (down.ok) {
+              selectTextStart(view, down.pos);
+              return true;
+            }
+            view.dispatch(state.tr.replaceSelectionWith(schema.nodes.hard_break.create()));
+            return true;
+          }
+        }
+        return false;
       }
     }
   });
@@ -13686,12 +13924,16 @@
   }
   function pmToggleBulletList(view) {
     const { from: from2, to, empty: empty2 } = view.state.selection;
-    const tr = view.state.tr;
     if (empty2) return false;
     const text = view.state.doc.textBetween(from2, to, "\n");
-    const lines = text.split("\n").map((l) => l.replace(/^[-*+]\s+/, ""));
-    tr.replaceWith(from2, to, lines.map((l) => Node.fromJSON(schema, { type: "paragraph", content: [{ type: "text", text: "- " + l }] })));
-    view.dispatch(tr);
+    const lines = text.split("\n").map((l) => l.replace(/^[-*+]\s+/, "")).filter((l) => l.trim());
+    if (!lines.length) return false;
+    const list = schema.nodes.bullet_list.createAndFill(
+      { kind: "list" },
+      lines.map((l) => schema.nodes.list_item.createAndFill(null, [schema.nodes.paragraph.create(null, l ? schema.text(l) : [])]))
+    );
+    if (!list) return false;
+    view.dispatch(view.state.tr.replaceWith(from2, to, list));
     return true;
   }
   function pmSelectionText(view) {
@@ -13763,9 +14005,11 @@
     return { ok: true, pos: view.state.doc.content.size };
   }
   function pmInsertImageArt(view, pos, src, alt, prompt) {
-    const node = Node.fromJSON(schema, {
-      type: "art",
-      attrs: { kind: "img", label: "\u56FE\u7247", payload: { src, alt: alt || "", prompt: prompt || "" }, blockId: newBlockId() }
+    const node = schema.nodes.image.create({
+      src,
+      alt: alt || "",
+      label: "\u56FE\u7247",
+      blockId: newBlockId()
     });
     view.dispatch(view.state.tr.insert(pos, node).setMeta("alongside-remote", true));
     return true;
