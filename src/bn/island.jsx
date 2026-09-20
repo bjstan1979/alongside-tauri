@@ -4,9 +4,10 @@ import { createRoot } from "react-dom/client";
 import React, { useEffect, useRef } from "react";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
-import { blocksToMarkdown, markdownToBlocks, markdownToHTML } from "@blocknote/core";
+import { blocksToMarkdown, markdownToBlocks, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
+import * as AIProtocol from "./ai-protocol.js";
 
 /* ---------- 兼容层状态 ---------- */
 const ctx = {
@@ -15,7 +16,104 @@ const ctx = {
   callbacks: {},
   pendingHtml: null,
   settled: false,        // 播种完成且视图挂载：此后 onChange 才向主文件发事务回调
+  focusOn: false,        // 专注模式
+  root: null,            // React root（硬重挂复用）
+  shell: null,
+  remountCounter: 0,
 };
+
+/* 撤销栈基线：全量替换（播种/切笔记/撤销恢复）后记录 history 深度，
+   undo 深度回到基线以下即拒绝（对齐旧内核 resetHistory：跨文档不穿越） */
+function historyDepths(){
+  try{
+    const v = viewOf(ctx.editor);
+    if(!v) return null;
+    const hist = v.state.plugins.find(p => p.key && p.key.startsWith("history"));
+    if(!hist) return null;
+    const st = hist.getState(v.state);
+    if(!st || !st.done) return null;
+    return { done: st.done.eventCount || 0, undone: st.undone ? (st.undone.eventCount || 0) : 0 };
+  }catch(e){ return null; }
+}
+let undoBaseline = { done: 0, undone: 0 };
+
+/* 专注模式：PM decoration 实现（与旧内核 focusPlugin 同构）。
+   React 重渲染会重置块 DOM className，DOM 手涂会被清——decoration 由 PM 渲染层管理，稳定。 */
+import { Plugin, PluginKey } from "prosemirror-state";
+import { Decoration, DecorationSet } from "prosemirror-view";
+import { addRowAfter } from "prosemirror-tables";
+
+const focusKey = new PluginKey("alongsideFocus");
+const focusPlugin = new Plugin({
+  key: focusKey,
+  state: {
+    init: () => ({ on: false, curId: null }),
+    apply(tr, val){
+      const m = tr.getMeta(focusKey);
+      if(m !== undefined) return { on: !!m.on, curId: m.curId !== undefined ? m.curId : null };
+      return val;
+    },
+  },
+  props: {
+    decorations(state){
+      const v = focusKey.getState(state);
+      if(!v || !v.on || !v.curId) return null;
+      const decos = [];
+      const doc = state.doc;
+      /* 顶层结构：doc > blockGroup > blockContainer(firstChild.attrs.id = BN 块 id) */
+      doc.forEach(group => {
+        if(group.type.name !== "blockGroup") return;
+        /* blockGroup 在 doc 中占 pos 0..group.nodeSize（开标签 1），其 children 从绝对 pos 1 开始 */
+        let pos = 1;
+        group.forEach(bc => {
+          if(bc.type.name === "blockContainer"){
+            const id = bc.attrs && bc.attrs.id;
+            if(id && id !== v.curId){
+              /* node decoration 的范围是节点自身 [pos, pos+nodeSize]，
+                 blockContainer 的 wrapper 层不透明，dim 加在其上即整个块降透明 */
+              decos.push(Decoration.node(pos, pos + bc.nodeSize, { class: "focus-dim" }));
+            }
+          }
+          pos += bc.nodeSize;
+        });
+      });
+      return DecorationSet.create(doc, decos);
+    },
+  },
+});
+
+/* 光标/开关变化 → dispatch meta 更新 decoration（无 doc 变化，不进撤销栈） */
+function refreshFocusDecorations(){
+  if(!ctx.editor) return;
+  const view = ctx.editor._tiptapEditor && ctx.editor._tiptapEditor.view;
+  if(!view || !view.state) return;
+  let curId = null;
+  try{ curId = ctx.editor.getTextCursorPosition().block.id; }catch(e){}
+  const prev = focusKey.getState(view.state) || {};
+  if(prev.on === !!ctx.focusOn && prev.curId === curId) return;
+  view.dispatch(view.state.tr.setMeta(focusKey, { on: !!ctx.focusOn, curId }).setMeta("addToHistory", false));
+}
+
+/* 专注模式事件源：selectionchange（光标移动）与 host 点击（聚焦）时刷新 decoration */
+function bindFocusEvents(){
+  if(bindFocusEvents.done) return;
+  bindFocusEvents.done = true;
+  document.addEventListener("selectionchange", () => {
+    if(ctx.focusOn) refreshFocusDecorations();
+  });
+  document.addEventListener("click", e => {
+    if(ctx.focusOn && ctx.host && ctx.host.contains(e.target)) setTimeout(refreshFocusDecorations, 30);
+  }, true);
+}
+
+let focusStyleInjected = false;
+function injectFocusStyle(){
+  if(focusStyleInjected) return;
+  focusStyleInjected = true;
+  const st = document.createElement("style");
+  st.textContent = ".focus-dim{opacity:.35;transition:opacity .2s}";
+  document.head.appendChild(st);
+}
 
 function withEditor(fn, fallback){
   if(ctx.editor) return fn(ctx.editor);
@@ -26,24 +124,28 @@ function withEditor(fn, fallback){
 const api = {
   schema: null,   /* BN 默认 schema：协议工具直接走 editor.blockSchema */
   /* 启动：同步返回 shell；BN 异步挂载完成后回放种子内容并开始回调 */
-  createPMEditor(host, seedHtml, { onTransaction } = {}){
+  createPMEditor(host, seedHtml, { onTransaction, onReplaced } = {}){
     ctx.host = host;
     ctx.callbacks.onTransaction = onTransaction;
+    ctx.callbacks.onReplaced = onReplaced || null;
     ctx.pendingHtml = seedHtml || null;
     ctx.settled = false;
+    ctx.root = createRoot(host);
     const shell = makeShell();
-    const root = createRoot(host);
-    root.render(React.createElement(EditorIsland, { shell }));
+    ctx.shell = shell;
+    ctx.root.render(React.createElement(EditorIsland, { shell }));
     return shell;
   },
-  /* 兼容：等价于全量替换文档（HTML → blocks，lossy） */
-  setEditorHTML: (html) => withEditor(editor => {
-    /* 同步路径：返回 Promise 会让主文件误判失败。htmlToBlocks 异步解析由调用方 await。 */
-    return htmlToBlocks(editor, html).then(blocks => {
-      editor.replaceBlocks(editor.document, blocks);
-      return true;
-    });
-  }, null),
+  /* 全量替换：硬重挂编辑器岛（新文档新撤销栈，等价旧内核 resetHistory；主文件 setEditorHTML/切笔记/撤销共用）。
+     同步返回 true，落地异步；落地后回调 onReplaced(原始 html) 供主文件更新种子与修订。 */
+  setEditorHTML: (html) => {
+    if(!ctx.root || !ctx.shell) return false;
+    ctx.pendingHtml = html == null ? "" : String(html);
+    ctx.settled = false;
+    ctx.remountCounter++;
+    ctx.root.render(React.createElement(EditorIsland, { key: "bn-" + ctx.remountCounter, shell: ctx.shell }));
+    return true;
+  },
   getTitleText: () => withEditor(editor => {
     const first = editor.document[0];
     return first && first.type === "heading" ? blockToPlainText(first) : "";
@@ -74,12 +176,46 @@ const api = {
     return view.state.doc.textBetween(sel.from, sel.to, "\n");
   }, ""),
   pmHasSelection: () => withEditor(editor => { const v = viewOf(editor); return !!(v && !v.state.selection.empty); }, false),
-  pmSetFocus: (view, on) => { if(on && ctx.editor) ctx.editor.focus(); return on; },
+  pmSetFocus: (view, on) => {
+    ctx.focusOn = !!on;
+    /* 只在无有效光标时才 focus：主动 focus 会把用户/测试已放好的光标重置回文首 */
+    if(on && ctx.editor){
+      let hasCursor = false;
+      try{ hasCursor = !!ctx.editor.getTextCursorPosition().block.id; }catch(e){}
+      if(!hasCursor) ctx.editor.focus();
+    }
+    refreshFocusDecorations();
+    return !!on;
+  },
+  /* 光标移到文档末尾（新笔记落焦） */
+  pmMoveCursorToEnd: () => withEditor(editor => {
+    try{
+      const last = editor.document[editor.document.length - 1];
+      if(last) editor.setTextCursorPosition(last, "end");
+      editor.focus();
+      return true;
+    }catch(e){ return false; }
+  }, false),
+  /* 尾段续写：末块非空段落时在文档末尾追加段落并聚焦（旧 trailingParaPlugin + 点击空白的等价） */
+  pmFocusTrailing: () => withEditor(editor => {
+    try{
+      const plain = b => Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
+      const last = editor.document[editor.document.length - 1];
+      if(last && last.type === "paragraph" && !plain(last).trim()){
+        editor.setTextCursorPosition(last, "start");
+      } else {
+        const [np] = editor.insertBlocks([{ type: "paragraph" }], last, "after");
+        editor.setTextCursorPosition(np, "start");
+      }
+      editor.focus();
+      return true;
+    }catch(e){ return false; }
+  }, false),
   pmCurrentParaText: () => withEditor(editor => {
     const block = editor.getTextCursorPosition().block;
     return blockToPlainText(block);
   }, ""),
-  resetHistory: () => {},   /* BN 自带 undo；跨文档切换历史隔离由 replaceBlocks 语义覆盖 */
+  resetHistory: () => {},   /* 撤销栈隔离已由 setEditorHTML 硬重挂覆盖；独立调用无操作 */
   ensurePMBlockIds: () => false,   /* BN 块自带稳定 id */
   /* AI 工具批量操作管线：语义与旧 PM applyWorkspaceOps 一致，块身份用 BN 原生 id。
      返回 null=成功，字符串=给模型的错误。async：md 解析需要 await。 */
@@ -106,8 +242,9 @@ const api = {
           editor.replaceBlocks(doc().slice(keepTitle.length), blocks.length ? blocks : [{ type: "paragraph" }]);
           continue;
         }
-        if(!op.target_id) throw new Error("第 " + (i+1) + " 条操作（" + kind + "）缺少 target_id");
-        const target = findBlock(op.target_id, i, "操作");
+        const needsTarget = !["append", "prepend"].includes(kind);
+        if(needsTarget && !op.target_id) throw new Error("第 " + (i+1) + " 条操作（" + kind + "）缺少 target_id");
+        const target = needsTarget ? findBlock(op.target_id, i, "操作") : null;
         if(kind === "replace"){
           const blocks = await mdBlocks(op.markdown, i, kind);
           if(!blocks.length) throw new Error("第 " + (i+1) + " 条 replace 的 markdown 解析为空");
@@ -145,7 +282,9 @@ const api = {
             throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " + (find ? text.split(find).length - 1 : 0) + " 处" +
               (stripped !== find ? "（提示：标题在系统里不带 ## 前缀，请用标题纯文本作为 find_text）" : ""));
           const replacement = String(op.text ?? "");
-          editor.updateBlock(target, { content: text.slice(0, hitIdx) + replacement + text.slice(hitIdx + hitLen) });
+          const newText = text.slice(0, hitIdx) + replacement + text.slice(hitIdx + hitLen);
+          /* 空结果用空 text 数组（content: "" 会被 BN 忽略） */
+          editor.updateBlock(target, { content: [{ type: "text", text: newText, styles: {} }] });
           continue;
         }
         if(kind === "insert_before" || kind === "insert_after"){
@@ -245,9 +384,11 @@ window.__alongsidePM = api;
 window.__alongsideBN = {
   ready: () => !!ctx.editor,
   get _editor(){ return ctx.editor; },        /* 调试/协议层内部通道 */
-  _mdToHTML: md => { try{ return markdownToHTML(md); }catch(e){ return "ERR:" + e.message; } },
-  _mdToBlocksRaw: md => { try{ return markdownToBlocks(md); }catch(e){ return { err: e.message }; } },
-  _mdToBlocks: async md => mdToBlocks(ctx.editor, md).then(bs => bs.map(b => ({ type: b.type, id: b.id, props: b.props && Object.keys(b.props) }))),
+  /* 单块 md 导出：系统提示快照与工具回显共用（与 edit_workspace 的 markdown 参数同一语法） */
+  blockToMarkdown: b => withEditor(editor => {
+    try{ return (editor.blocksToMarkdownLossy || editor.blocksToMarkdown).call(editor, [b]).trim(); }
+    catch(e){ return ""; }
+  }, ""),
   getDocument: () => withEditor(editor => editor.document, []),
   toMarkdown: api.docToMarkdown,
   insertBlocks: (blocks, reference, pos) => withEditor(editor => editor.insertBlocks(blocks, reference, pos), []),
@@ -259,6 +400,9 @@ window.__alongsideBN = {
     const b = editor.getBlock(id);
     return b ? (editor.removeBlocks([b]), true) : false;
   }, false),
+  protocol: AIProtocol,
+  toAIContext: AIProtocol.toAIContext,
+  createAIProtocolEngine: AIProtocol.createAIProtocolEngine,
 };
 
 /* ---------- shell：主文件持有的"pmView"替身 ---------- */
@@ -300,11 +444,64 @@ function makeShell(){
 }
 
 /* ---------- HTML/markdown → blocks ---------- */
+/* 旧笔记传输语法 → 标准 HTML（统一架构：组件词汇只活在传输层，落地即标准节点）。
+   BN HTML 导入的 checklist 语法是 <li><input type="checkbox" checked>。 */
+function normalizeLegacyHTML(html){
+  const tpl = document.createElement("template");
+  tpl.innerHTML = String(html || "");
+  const frag = tpl.content;
+  frag.querySelectorAll("p.note-title, p.h").forEach(p => {
+    const h = document.createElement("h1");
+    h.innerHTML = p.innerHTML;
+    p.replaceWith(h);
+  });
+  frag.querySelectorAll(".art").forEach(art => {
+    const kind = [...art.classList].find(c => ["tbl","mm","story","todo","img","callout"].includes(c)) || "story";
+    const out = document.createDocumentFragment();
+    const makeP = inner => { const p = document.createElement("p"); p.innerHTML = inner; return p; };
+    if(kind === "todo"){
+      const ul = document.createElement("ul");
+      art.querySelectorAll(".todo-row").forEach(row => {
+        const li = document.createElement("li");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        if(row.classList.contains("done")) cb.setAttribute("checked", "");
+        li.appendChild(cb);
+        const txt = row.querySelector(".todo-txt");
+        li.appendChild(document.createTextNode(txt ? txt.textContent : row.textContent));
+        ul.appendChild(li);
+      });
+      if(ul.children.length) out.appendChild(ul);
+    } else if(kind === "tbl"){
+      const t = art.querySelector("table");
+      if(t) out.appendChild(t.cloneNode(true));
+    } else if(kind === "mm"){
+      const ul = art.querySelector("ul");
+      if(ul) out.appendChild(ul.cloneNode(true));
+    } else if(kind === "img"){
+      const img = art.querySelector("img");
+      if(img) out.appendChild(img.cloneNode(true));
+    } else {
+      /* story / callout → blockquote：callout 行转段，story 取段落 */
+      const bq = document.createElement("blockquote");
+      const lines = kind === "callout" ? [...art.querySelectorAll(".callout-line")] : [];
+      if(lines.length) lines.forEach(l => bq.appendChild(makeP(l.textContent)));
+      else {
+        art.querySelectorAll("p").forEach(p => bq.appendChild(makeP(p.innerHTML)));
+        if(!bq.children.length && art.textContent.trim()) bq.appendChild(makeP(art.textContent.trim()));
+      }
+      if(bq.children.length) out.appendChild(bq);
+    }
+    art.replaceWith(out);
+  });
+  frag.querySelectorAll("hr").forEach(hr => hr.replaceWith(document.createElement("p")));
+  const div = document.createElement("div");
+  div.appendChild(frag);
+  return div.innerHTML;
+}
+
 async function htmlToBlocks(editor, html){
-  /* 旧格式预处理：标题 p.note-title → h1（BN HTML 导入识别 heading）；组件卡片词汇暂留段落文本 */
-  const normalized = String(html || "")
-    .replace(/<p class="note-title"([^>]*)>([\s\S]*?)<\/p>/gi, "<h1>$2</h1>")
-    .replace(/<p class="h"(>| [^>]*>)([\s\S]*?)<\/p>/gi, "<h1>$2</h1>");
+  const normalized = normalizeLegacyHTML(html);
   try{
     const blocks = await editor.tryParseHTMLToBlocks(normalized);
     if(blocks && blocks.length){
@@ -316,6 +513,7 @@ async function htmlToBlocks(editor, html){
   return text ? [{ type: "paragraph", content: text }] : [{ type: "paragraph" }];
 }
 
+
 function blockToPlainText(block){
   if(typeof block.content === "string") return block.content;
   if(Array.isArray(block.content)) return block.content.map(c => (c.type === "text" ? c.text : "")).join("");
@@ -325,19 +523,92 @@ function blockToPlainText(block){
 
 /* ---------- React 岛 ---------- */
 function EditorIsland({ shell }){
-  const editor = useCreateBlockNote();
+  /* TrailingNodeExtension：文末常驻空段（旧行为——点击尾段续写）；BN 默认不启用 */
+  const editor = useCreateBlockNote({
+    extensions: [new TrailingNodeExtension()],
+  });
   const mounted = useRef(false);
   useEffect(() => {
     if(mounted.current) return;
     mounted.current = true;
     ctx.editor = editor;
+    injectFocusStyle();
+    bindFocusEvents();
+    /* 表格末格 Tab 补行（structureKeymap BN 版）：BN 免费版不含此键位 */
+    try{
+      editor._tiptapEditor.view.dom.addEventListener("keydown", ev => {
+        if(ev.key !== "Tab" || ev.shiftKey) return;
+        const tt = editor._tiptapEditor;
+        const view = tt.view;
+        const state = view.state;
+        /* 当前选区是否在表格最后一行的最后一格 */
+        const $from = state.selection.$from;
+        let depth = $from.depth, tableInfo = null;
+        for(; depth > 0; depth--){
+          const node = $from.node(depth);
+          if(node.type.name === "table" || node.type.name === "tableRow"){
+            /* 向上找 table 节点与行/格索引 */
+            let tableDepth = depth, rowDepth = null;
+            for(let d = depth; d > 0; d--){
+              const n2 = $from.node(d);
+              if(n2.type.name === "table"){ tableDepth = d; }
+              if(n2.type.name === "tableRow" && rowDepth === null){ rowDepth = d; }
+            }
+            if(tableDepth && rowDepth){
+              const table = $from.node(tableDepth);
+              const rowIndex = $from.index(rowDepth);
+              const rows = table.childCount;
+              const row = $from.node(rowDepth);
+              const colIndex = $from.index(rowDepth - 0) || 0;
+              if(rowIndex === rows - 1){
+                /* 是最后一行：判最后一格 */
+                const cols = row.childCount;
+                const colIdx = (() => {
+                  /* $from.index(rowDepth) 给格索引 */
+                  return $from.index(rowDepth);
+                })();
+                if(colIdx === cols - 1){
+                  const tablePos = $from.before(tableDepth);
+                  addRowAfter(state, view.dispatch);
+                  ev.preventDefault();
+                }
+              }
+            }
+            break;
+          }
+        }
+      });
+    }catch(e){}
+    try{ editor.onSelectionChange(refreshFocusDecorations); }catch(e){}
+    /* undo 门控：深度不高于基线（全量替换后）时不允许穿越撤销 */
+    const rawUndo = editor.undo.bind(editor);
+    const gatedUndo = () => {
+      const cur = historyDepths();
+      if(!cur || cur.done <= undoBaseline.done) return false;
+      rawUndo();
+      return true;
+    };
+    try{ editor.undo = gatedUndo; }catch(e){}
+
+    /* 专注模式 decoration 插件：tiptap Editor.registerPlugin（view.registerPlugin 不存在于 tiptap 封装） */
     (async () => {
+      for(let i = 0; i < 50 && !(editor._tiptapEditor && editor._tiptapEditor.view); i++) await new Promise(r => setTimeout(r, 50));
+      try{
+        const tt = editor._tiptapEditor;
+        if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === focusKey.key)) tt.registerPlugin(focusPlugin);
+      }catch(e){ console.error("[BN] focusPlugin 注册失败: " + (e && e.message)); }
       if(ctx.pendingHtml){
-        const blocks = await htmlToBlocks(editor, ctx.pendingHtml);
+        const seed = ctx.pendingHtml;
+        const blocks = await htmlToBlocks(editor, seed);
         editor.replaceBlocks(editor.document, blocks);
         ctx.pendingHtml = null;
+        ctx.settled = true;
+        undoBaseline = historyDepths() || { done: 0, undone: 0 };
+        try{ ctx.callbacks.onReplaced && ctx.callbacks.onReplaced(seed); }catch(e){ console.error("[BN] onReplaced 回调失败: " + (e && e.message)); }
+        return;
       }
       ctx.settled = true;
+      undoBaseline = historyDepths() || { done: 0, undone: 0 };
     })();
   }, [editor]);
   return React.createElement(BlockNoteView, {
@@ -346,6 +617,8 @@ function EditorIsland({ shell }){
     slashMenu: true,
     formattingToolbar: true,
     onChange: () => {
+      /* 文档变化后块 id 集合可能变化：刷新专注 decoration */
+      if(ctx.focusOn) setTimeout(refreshFocusDecorations, 30);
       /* 播种/挂载期间的变更不外发：主文件的保存/停顿观察只关心用户与工具的真实修改 */
       if(!ctx.settled) return;
       /* 兼容旧签名 (tr, newState)：主文件回调读 state.doc 等 PM 字段 */

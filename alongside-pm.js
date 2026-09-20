@@ -76378,6 +76378,1210 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     fontFamily: $6.fontFamily
   };
 
+  // src/bn/ai-protocol.js
+  var ai_protocol_exports = {};
+  __export(ai_protocol_exports, {
+    AIProtocolEngine: () => AIProtocolEngine,
+    VersionConflictError: () => VersionConflictError,
+    chartToEChartsOption: () => chartToEChartsOption,
+    checkAndIncrementVersion: () => checkAndIncrementVersion,
+    clearNodeLayoutOverride: () => clearNodeLayoutOverride,
+    countMindmapNodes: () => countMindmapNodes,
+    createAIProtocolEngine: () => createAIProtocolEngine,
+    default: () => ai_protocol_default,
+    documentToAIContext: () => documentToAIContext,
+    findMindmapNode: () => findMindmapNode,
+    flowchartToGraphviz: () => flowchartToGraphviz,
+    flowchartToLayout: () => flowchartToLayout,
+    flowchartToMermaid: () => flowchartToMermaid,
+    flowchart_add_edge: () => flowchart_add_edge,
+    flowchart_add_node: () => flowchart_add_node,
+    flowchart_delete_edge: () => flowchart_delete_edge,
+    flowchart_delete_node: () => flowchart_delete_node,
+    flowchart_update_node: () => flowchart_update_node,
+    getAIBlockTypes: () => getAIBlockTypes,
+    getAllBlockTypes: () => getAllBlockTypes,
+    getBlockDefinition: () => getBlockDefinition,
+    getNodeLayoutOverride: () => getNodeLayoutOverride,
+    hasBlock: () => hasBlock,
+    mindmap_add_node: () => mindmap_add_node,
+    mindmap_delete_node: () => mindmap_delete_node,
+    mindmap_move_node: () => mindmap_move_node,
+    mindmap_update_node: () => mindmap_update_node,
+    registerBlock: () => registerBlock,
+    resetRegistry: () => resetRegistry,
+    setNodeLayoutOverride: () => setNodeLayoutOverride,
+    toAIContext: () => toAIContext,
+    unregisterBlock: () => unregisterBlock,
+    validateChartData: () => validateChartData
+  });
+  function deepClone(obj) {
+    if (obj === void 0) return void 0;
+    if (typeof structuredClone === "function") {
+      try {
+        return structuredClone(obj);
+      } catch {
+      }
+    }
+    return JSON.parse(JSON.stringify(obj));
+  }
+  function generateId(prefix = "id") {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+  function setByPath(obj, path, value) {
+    if (!obj || !path) return obj;
+    const parts = Array.isArray(path) ? path : String(path).split(".");
+    let cur = obj;
+    for (let i4 = 0; i4 < parts.length - 1; i4++) {
+      const p2 = parts[i4];
+      if (cur[p2] == null || typeof cur[p2] !== "object") {
+        cur[p2] = {};
+      }
+      cur = cur[p2];
+    }
+    cur[parts[parts.length - 1]] = value;
+    return obj;
+  }
+  var VersionConflictError = class extends Error {
+    constructor(blockId, expectedVersion, currentVersion) {
+      super(
+        `Version conflict on block "${blockId}": expected version ${expectedVersion}, but current version is ${currentVersion}`
+      );
+      this.name = "VersionConflictError";
+      this.error = "version_conflict";
+      this.code = "version_conflict";
+      this.blockId = blockId;
+      this.expectedVersion = expectedVersion;
+      this.currentVersion = currentVersion;
+    }
+  };
+  function checkAndIncrementVersion(block, expectedVersion) {
+    if (!block) return;
+    const currentVersion = block.version != null ? block.version : 1;
+    if (expectedVersion !== void 0 && expectedVersion !== null) {
+      if (expectedVersion !== currentVersion) {
+        throw new VersionConflictError(block.id, expectedVersion, currentVersion);
+      }
+    }
+    block.version = currentVersion + 1;
+    if (!block.meta) block.meta = {};
+    block.meta.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    return block.version;
+  }
+  var registry = /* @__PURE__ */ new Map();
+  function registerBlock({
+    type,
+    schema,
+    renderer = null,
+    editor = null,
+    ai: ai4 = { readable: true, creatable: true, editable: true },
+    toAIContext: toAIContext2 = null,
+    defaultData = () => ({})
+  }) {
+    if (!type || typeof type !== "string") {
+      throw new Error("Block type must be a non-empty string");
+    }
+    registry.set(type, {
+      type,
+      schema,
+      renderer,
+      editor,
+      ai: {
+        readable: ai4.readable !== false,
+        creatable: ai4.creatable !== false,
+        editable: ai4.editable !== false
+      },
+      toAIContext: toAIContext2,
+      defaultData
+    });
+    return registry.get(type);
+  }
+  function getBlockDefinition(type) {
+    return registry.get(type) || null;
+  }
+  function hasBlock(type) {
+    return registry.has(type);
+  }
+  function unregisterBlock(type) {
+    return registry.delete(type);
+  }
+  function getAllBlockTypes() {
+    return Array.from(registry.keys());
+  }
+  function getAIBlockTypes(filter = {}) {
+    const result = [];
+    for (const [type, def] of registry.entries()) {
+      let match = true;
+      if (filter.readable !== void 0 && def.ai.readable !== filter.readable) match = false;
+      if (filter.creatable !== void 0 && def.ai.creatable !== filter.creatable) match = false;
+      if (filter.editable !== void 0 && def.ai.editable !== filter.editable) match = false;
+      if (match) result.push(type);
+    }
+    return result;
+  }
+  function extractMindmapRoot(blockOrTree) {
+    if (!blockOrTree) return null;
+    if (blockOrTree.data && blockOrTree.data.root) return blockOrTree.data.root;
+    if (blockOrTree.root) return blockOrTree.root;
+    if (blockOrTree.id && blockOrTree.text !== void 0) return blockOrTree;
+    return null;
+  }
+  function findMindmapNode(root, nodeId) {
+    if (!root || !nodeId) return null;
+    if (root.id === nodeId) {
+      return { node: root, parent: null, index: -1 };
+    }
+    const queue = [{ node: root, parent: null, index: -1 }];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      const children = cur.node.children || [];
+      for (let i4 = 0; i4 < children.length; i4++) {
+        const child = children[i4];
+        if (child.id === nodeId) {
+          return { node: child, parent: cur.node, index: i4 };
+        }
+        if (child.children && child.children.length > 0) {
+          queue.push({ node: child, parent: cur.node, index: i4 });
+        }
+      }
+    }
+    return null;
+  }
+  function collectSubtreeIds(node) {
+    const ids = /* @__PURE__ */ new Set();
+    if (!node) return ids;
+    ids.add(node.id);
+    const queue = [node];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      if (cur.children) {
+        for (const ch of cur.children) {
+          ids.add(ch.id);
+          queue.push(ch);
+        }
+      }
+    }
+    return ids;
+  }
+  function countMindmapNodes(node) {
+    if (!node) return 0;
+    let count2 = 1;
+    if (Array.isArray(node.children)) {
+      for (const ch of node.children) {
+        count2 += countMindmapNodes(ch);
+      }
+    }
+    return count2;
+  }
+  function getNodeLayoutOverride(block, nodeId) {
+    return block?.runtimeState?.layoutOverrides?.[nodeId] || block?.data?.layoutOverrides?.[nodeId] || null;
+  }
+  function setNodeLayoutOverride(block, nodeId, coords) {
+    if (!block) return;
+    if (!block.runtimeState) block.runtimeState = {};
+    if (!block.runtimeState.layoutOverrides) block.runtimeState.layoutOverrides = {};
+    block.runtimeState.layoutOverrides[nodeId] = { x: coords.x, y: coords.y };
+  }
+  function clearNodeLayoutOverride(block, nodeId) {
+    if (block?.runtimeState?.layoutOverrides) {
+      delete block.runtimeState.layoutOverrides[nodeId];
+    }
+    if (block?.data?.layoutOverrides) {
+      delete block.data.layoutOverrides[nodeId];
+    }
+  }
+  function mindmap_add_node(blockOrTree, { parentId, text, style: style2, id, expectedVersion } = {}) {
+    if (!parentId) throw new Error("mindmap_add_node: parentId is required");
+    if (text === void 0 || text === null) throw new Error("mindmap_add_node: text is required");
+    if (blockOrTree && blockOrTree.type === "mindmap") {
+      checkAndIncrementVersion(blockOrTree, expectedVersion);
+    }
+    const root = extractMindmapRoot(blockOrTree);
+    if (!root) throw new Error("mindmap_add_node: root not found in mindmap block");
+    const target = findMindmapNode(root, parentId);
+    if (!target) throw new Error(`mindmap_add_node: parent node "${parentId}" not found`);
+    const newNode = {
+      id: id || generateId("n"),
+      text: String(text),
+      children: []
+    };
+    if (style2) {
+      newNode.style = deepClone(style2);
+    }
+    if (!Array.isArray(target.node.children)) {
+      target.node.children = [];
+    }
+    target.node.children.push(newNode);
+    return {
+      ok: true,
+      node: newNode,
+      block: blockOrTree
+    };
+  }
+  function mindmap_update_node(blockOrTree, { nodeId, patch = {}, expectedVersion } = {}) {
+    if (!nodeId) throw new Error("mindmap_update_node: nodeId is required");
+    if (blockOrTree && blockOrTree.type === "mindmap") {
+      checkAndIncrementVersion(blockOrTree, expectedVersion);
+    }
+    const root = extractMindmapRoot(blockOrTree);
+    if (!root) throw new Error("mindmap_update_node: root not found in mindmap block");
+    const target = findMindmapNode(root, nodeId);
+    if (!target) throw new Error(`mindmap_update_node: node "${nodeId}" not found`);
+    if (patch.text !== void 0) {
+      target.node.text = String(patch.text);
+    }
+    if (patch.style !== void 0) {
+      target.node.style = Object.assign({}, target.node.style, patch.style);
+    }
+    return {
+      ok: true,
+      node: target.node,
+      block: blockOrTree
+    };
+  }
+  function mindmap_delete_node(blockOrTree, { nodeId, expectedVersion } = {}) {
+    if (!nodeId) throw new Error("mindmap_delete_node: nodeId is required");
+    if (blockOrTree && blockOrTree.type === "mindmap") {
+      checkAndIncrementVersion(blockOrTree, expectedVersion);
+    }
+    const root = extractMindmapRoot(blockOrTree);
+    if (!root) throw new Error("mindmap_delete_node: root not found in mindmap block");
+    const target = findMindmapNode(root, nodeId);
+    if (!target) throw new Error(`mindmap_delete_node: node "${nodeId}" not found`);
+    if (!target.parent) throw new Error(`mindmap_delete_node: cannot delete root node "${nodeId}"`);
+    target.parent.children.splice(target.index, 1);
+    clearNodeLayoutOverride(blockOrTree, nodeId);
+    return {
+      ok: true,
+      deletedNode: target.node,
+      block: blockOrTree
+    };
+  }
+  function mindmap_move_node(blockOrTree, { nodeId, newParentId, afterNodeId, expectedVersion } = {}) {
+    if (!nodeId) throw new Error("mindmap_move_node: nodeId is required");
+    if (!newParentId) throw new Error("mindmap_move_node: newParentId is required");
+    if (blockOrTree && blockOrTree.type === "mindmap") {
+      checkAndIncrementVersion(blockOrTree, expectedVersion);
+    }
+    const root = extractMindmapRoot(blockOrTree);
+    if (!root) throw new Error("mindmap_move_node: root not found in mindmap block");
+    const target = findMindmapNode(root, nodeId);
+    if (!target) throw new Error(`mindmap_move_node: node "${nodeId}" not found`);
+    if (!target.parent) throw new Error(`mindmap_move_node: cannot move root node "${nodeId}"`);
+    const subtreeIds = collectSubtreeIds(target.node);
+    if (subtreeIds.has(newParentId)) {
+      throw new Error(
+        `mindmap_move_node: Cycle detected. Cannot move node "${nodeId}" into its own descendant "${newParentId}"`
+      );
+    }
+    const newParentTarget = findMindmapNode(root, newParentId);
+    if (!newParentTarget) {
+      throw new Error(`mindmap_move_node: new parent "${newParentId}" not found`);
+    }
+    target.parent.children.splice(target.index, 1);
+    if (!Array.isArray(newParentTarget.node.children)) {
+      newParentTarget.node.children = [];
+    }
+    if (afterNodeId) {
+      const afterIdx = newParentTarget.node.children.findIndex((ch) => ch.id === afterNodeId);
+      if (afterIdx !== -1) {
+        newParentTarget.node.children.splice(afterIdx + 1, 0, target.node);
+      } else {
+        newParentTarget.node.children.push(target.node);
+      }
+    } else {
+      newParentTarget.node.children.push(target.node);
+    }
+    return {
+      ok: true,
+      block: blockOrTree
+    };
+  }
+  function extractFlowchartData(blockOrData) {
+    if (!blockOrData) return null;
+    if (blockOrData.data && Array.isArray(blockOrData.data.nodes)) return blockOrData.data;
+    if (Array.isArray(blockOrData.nodes)) return blockOrData;
+    return null;
+  }
+  function flowchart_add_node(blockOrData, { id, text, kind = "process", expectedVersion } = {}) {
+    if (text === void 0 || text === null) throw new Error("flowchart_add_node: text is required");
+    if (blockOrData && blockOrData.type === "flowchart") {
+      checkAndIncrementVersion(blockOrData, expectedVersion);
+    }
+    const data = extractFlowchartData(blockOrData);
+    if (!data) throw new Error("flowchart_add_node: invalid flowchart data");
+    const newNode = {
+      id: id || generateId("fn"),
+      text: String(text),
+      kind: ["process", "decision", "start", "end"].includes(kind) ? kind : "process"
+    };
+    data.nodes.push(newNode);
+    return { ok: true, node: newNode, block: blockOrData };
+  }
+  function flowchart_update_node(blockOrData, { nodeId, patch = {}, expectedVersion } = {}) {
+    if (!nodeId) throw new Error("flowchart_update_node: nodeId is required");
+    if (blockOrData && blockOrData.type === "flowchart") {
+      checkAndIncrementVersion(blockOrData, expectedVersion);
+    }
+    const data = extractFlowchartData(blockOrData);
+    if (!data) throw new Error("flowchart_update_node: invalid flowchart data");
+    const node = data.nodes.find((n3) => n3.id === nodeId);
+    if (!node) throw new Error(`flowchart_update_node: node "${nodeId}" not found`);
+    if (patch.text !== void 0) node.text = String(patch.text);
+    if (patch.kind !== void 0) {
+      node.kind = ["process", "decision", "start", "end"].includes(patch.kind) ? patch.kind : node.kind;
+    }
+    return { ok: true, node, block: blockOrData };
+  }
+  function flowchart_delete_node(blockOrData, { nodeId, expectedVersion } = {}) {
+    if (!nodeId) throw new Error("flowchart_delete_node: nodeId is required");
+    if (blockOrData && blockOrData.type === "flowchart") {
+      checkAndIncrementVersion(blockOrData, expectedVersion);
+    }
+    const data = extractFlowchartData(blockOrData);
+    if (!data) throw new Error("flowchart_delete_node: invalid flowchart data");
+    const idx = data.nodes.findIndex((n3) => n3.id === nodeId);
+    if (idx === -1) throw new Error(`flowchart_delete_node: node "${nodeId}" not found`);
+    const [deletedNode] = data.nodes.splice(idx, 1);
+    if (Array.isArray(data.edges)) {
+      data.edges = data.edges.filter((e6) => e6.from !== nodeId && e6.to !== nodeId);
+    }
+    clearNodeLayoutOverride(blockOrData, nodeId);
+    return { ok: true, deletedNode, block: blockOrData };
+  }
+  function flowchart_add_edge(blockOrData, { id, from: from2, to, label, expectedVersion } = {}) {
+    if (!from2 || !to) throw new Error("flowchart_add_edge: from and to are required");
+    if (blockOrData && blockOrData.type === "flowchart") {
+      checkAndIncrementVersion(blockOrData, expectedVersion);
+    }
+    const data = extractFlowchartData(blockOrData);
+    if (!data) throw new Error("flowchart_add_edge: invalid flowchart data");
+    const fromNode = data.nodes.find((n3) => n3.id === from2);
+    const toNode = data.nodes.find((n3) => n3.id === to);
+    if (!fromNode) throw new Error(`flowchart_add_edge: source node "${from2}" not found`);
+    if (!toNode) throw new Error(`flowchart_add_edge: target node "${to}" not found`);
+    const newEdge = {
+      id: id || generateId("fe"),
+      from: from2,
+      to,
+      ...label ? { label: String(label) } : {}
+    };
+    if (!Array.isArray(data.edges)) data.edges = [];
+    data.edges.push(newEdge);
+    return { ok: true, edge: newEdge, block: blockOrData };
+  }
+  function flowchart_delete_edge(blockOrData, { edgeId, expectedVersion } = {}) {
+    if (!edgeId) throw new Error("flowchart_delete_edge: edgeId is required");
+    if (blockOrData && blockOrData.type === "flowchart") {
+      checkAndIncrementVersion(blockOrData, expectedVersion);
+    }
+    const data = extractFlowchartData(blockOrData);
+    if (!data || !Array.isArray(data.edges)) throw new Error("flowchart_delete_edge: invalid flowchart data");
+    const idx = data.edges.findIndex((e6) => e6.id === edgeId);
+    if (idx === -1) throw new Error(`flowchart_delete_edge: edge "${edgeId}" not found`);
+    const [deletedEdge] = data.edges.splice(idx, 1);
+    return { ok: true, deletedEdge, block: blockOrData };
+  }
+  function flowchartToMermaid(flowchartData) {
+    const data = extractFlowchartData(flowchartData) || { nodes: [], edges: [] };
+    const lines = ["flowchart TD"];
+    for (const node of data.nodes || []) {
+      const textSafe = String(node.text || "").replace(/"/g, "'");
+      switch (node.kind) {
+        case "start":
+        case "end":
+          lines.push(`  ${node.id}(["${textSafe}"])`);
+          break;
+        case "decision":
+          lines.push(`  ${node.id}{"${textSafe}"}`);
+          break;
+        case "process":
+        default:
+          lines.push(`  ${node.id}["${textSafe}"]`);
+          break;
+      }
+    }
+    for (const edge of data.edges || []) {
+      if (edge.label) {
+        const labelSafe = String(edge.label).replace(/"/g, "'");
+        lines.push(`  ${edge.from} -->|${labelSafe}| ${edge.to}`);
+      } else {
+        lines.push(`  ${edge.from} --> ${edge.to}`);
+      }
+    }
+    return lines.join("\n");
+  }
+  function flowchartToGraphviz(flowchartData) {
+    const data = extractFlowchartData(flowchartData) || { nodes: [], edges: [] };
+    const lines = [
+      "digraph Flowchart {",
+      "  rankdir=TB;",
+      '  node [fontname="sans-serif", fontsize=10];'
+    ];
+    for (const node of data.nodes || []) {
+      const textSafe = String(node.text || "").replace(/"/g, '\\"');
+      let shape = "box";
+      if (node.kind === "start" || node.kind === "end") shape = "ellipse";
+      else if (node.kind === "decision") shape = "diamond";
+      lines.push(`  "${node.id}" [label="${textSafe}", shape=${shape}];`);
+    }
+    for (const edge of data.edges || []) {
+      if (edge.label) {
+        const labelSafe = String(edge.label).replace(/"/g, '\\"');
+        lines.push(`  "${edge.from}" -> "${edge.to}" [label="${labelSafe}"];`);
+      } else {
+        lines.push(`  "${edge.from}" -> "${edge.to}";`);
+      }
+    }
+    lines.push("}");
+    return lines.join("\n");
+  }
+  function flowchartToLayout(flowchartData, layoutOverrides = {}) {
+    const data = extractFlowchartData(flowchartData) || { nodes: [], edges: [] };
+    const nodes = data.nodes || [];
+    const edges = data.edges || [];
+    const inDegree = /* @__PURE__ */ new Map();
+    const adj = /* @__PURE__ */ new Map();
+    for (const n3 of nodes) {
+      inDegree.set(n3.id, 0);
+      adj.set(n3.id, []);
+    }
+    for (const e6 of edges) {
+      if (inDegree.has(e6.to)) inDegree.set(e6.to, inDegree.get(e6.to) + 1);
+      if (adj.has(e6.from)) adj.get(e6.from).push(e6.to);
+    }
+    const layers = /* @__PURE__ */ new Map();
+    const queue = [];
+    for (const [id, deg] of inDegree.entries()) {
+      if (deg === 0) {
+        queue.push(id);
+        layers.set(id, 0);
+      }
+    }
+    if (queue.length === 0 && nodes.length > 0) {
+      queue.push(nodes[0].id);
+      layers.set(nodes[0].id, 0);
+    }
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      const curLayer = layers.get(curr) || 0;
+      for (const neighbor of adj.get(curr) || []) {
+        if (!layers.has(neighbor) || layers.get(neighbor) < curLayer + 1) {
+          layers.set(neighbor, curLayer + 1);
+          queue.push(neighbor);
+        }
+      }
+    }
+    for (const n3 of nodes) {
+      if (!layers.has(n3.id)) layers.set(n3.id, 0);
+    }
+    const layerGroups = /* @__PURE__ */ new Map();
+    for (const n3 of nodes) {
+      const layer = layers.get(n3.id);
+      if (!layerGroups.has(layer)) layerGroups.set(layer, []);
+      layerGroups.get(layer).push(n3);
+    }
+    const layoutNodes = nodes.map((node) => {
+      if (layoutOverrides && layoutOverrides[node.id]) {
+        return {
+          id: node.id,
+          text: node.text,
+          kind: node.kind,
+          position: { x: layoutOverrides[node.id].x, y: layoutOverrides[node.id].y },
+          isManualLayout: true
+        };
+      }
+      const layer = layers.get(node.id) || 0;
+      const group = layerGroups.get(layer) || [node];
+      const indexInGroup = group.findIndex((x4) => x4.id === node.id);
+      const totalInGroup = group.length;
+      const x3 = 250 + (indexInGroup - (totalInGroup - 1) / 2) * 180;
+      const y4 = 50 + layer * 120;
+      return {
+        id: node.id,
+        text: node.text,
+        kind: node.kind,
+        position: { x: x3, y: y4 },
+        isManualLayout: false
+      };
+    });
+    const layoutEdges = edges.map((e6) => ({
+      id: e6.id,
+      source: e6.from,
+      target: e6.to,
+      label: e6.label
+    }));
+    return { nodes: layoutNodes, edges: layoutEdges };
+  }
+  function validateChartData(chartData) {
+    if (!chartData || typeof chartData !== "object") {
+      throw new Error("Chart data must be an object");
+    }
+    const validTypes = ["bar", "line", "pie", "scatter", "radar"];
+    if (!validTypes.includes(chartData.type)) {
+      throw new Error(`Chart type must be one of: ${validTypes.join(", ")}`);
+    }
+    if (!Array.isArray(chartData.series) || chartData.series.length === 0) {
+      throw new Error("Chart series must be a non-empty array");
+    }
+    for (let i4 = 0; i4 < chartData.series.length; i4++) {
+      const s4 = chartData.series[i4];
+      if (!Array.isArray(s4.values)) {
+        throw new Error(`Chart series[${i4}].values must be an array of numbers`);
+      }
+    }
+    return true;
+  }
+  function chartToEChartsOption(chartData) {
+    validateChartData(chartData);
+    const { type, title, x: x3 = [], series = [] } = chartData;
+    const option = {
+      title: title ? { text: String(title), left: "center" } : void 0,
+      tooltip: {},
+      legend: void 0
+    };
+    if (type === "bar" || type === "line") {
+      option.tooltip = { trigger: "axis" };
+      const seriesWithNames = series.filter((s4) => s4.name);
+      if (seriesWithNames.length > 0) {
+        option.legend = {
+          data: series.map((s4) => s4.name || "\u7CFB\u5217"),
+          bottom: 10
+        };
+      }
+      option.xAxis = {
+        type: "category",
+        data: Array.isArray(x3) ? x3 : []
+      };
+      option.yAxis = {
+        type: "value"
+      };
+      option.series = series.map((s4) => ({
+        name: s4.name,
+        type,
+        data: s4.values
+      }));
+      return option;
+    }
+    if (type === "pie") {
+      option.tooltip = { trigger: "item" };
+      option.legend = { orient: "vertical", left: "left" };
+      const primarySeries = series[0] || { values: [] };
+      const pieData = (x3 || []).map((label, idx) => ({
+        name: String(label),
+        value: primarySeries.values[idx] ?? 0
+      }));
+      option.series = [
+        {
+          name: title || primarySeries.name || "\u5360\u6BD4",
+          type: "pie",
+          radius: "60%",
+          data: pieData,
+          emphasis: {
+            itemStyle: {
+              shadowBlur: 10,
+              shadowOffsetX: 0,
+              shadowColor: "rgba(0, 0, 0, 0.5)"
+            }
+          }
+        }
+      ];
+      return option;
+    }
+    if (type === "scatter") {
+      option.tooltip = { trigger: "item" };
+      option.xAxis = { type: "value" };
+      option.yAxis = { type: "value" };
+      option.series = series.map((s4) => ({
+        name: s4.name,
+        type: "scatter",
+        data: s4.values
+      }));
+      return option;
+    }
+    if (type === "radar") {
+      option.tooltip = { trigger: "item" };
+      option.radar = {
+        indicator: (x3 || []).map((item) => ({ name: String(item) }))
+      };
+      option.series = [
+        {
+          type: "radar",
+          data: series.map((s4) => ({
+            name: s4.name,
+            value: s4.values
+          }))
+        }
+      ];
+      return option;
+    }
+    return option;
+  }
+  function toAIContext(block) {
+    if (!block || typeof block !== "object") return null;
+    const base2 = {
+      id: block.id,
+      type: block.type,
+      version: block.version || 1
+    };
+    const def = getBlockDefinition(block.type);
+    if (def && typeof def.toAIContext === "function") {
+      return def.toAIContext(block);
+    }
+    switch (block.type) {
+      case "paragraph": {
+        const text = typeof block.data?.text === "string" ? block.data.text : Array.isArray(block.content) ? block.content.map((c4) => c4.text || "").join("") : String(block.content || "");
+        return {
+          ...base2,
+          content: { text }
+        };
+      }
+      case "heading": {
+        const text = typeof block.data?.text === "string" ? block.data.text : Array.isArray(block.content) ? block.content.map((c4) => c4.text || "").join("") : String(block.content || "");
+        const level = block.props?.level || block.data?.level || 1;
+        return {
+          ...base2,
+          content: { level, text }
+        };
+      }
+      case "todo": {
+        const rawItems = block.data?.items || block.items || [];
+        const items = rawItems.map((it4) => ({
+          id: it4.id,
+          text: it4.text,
+          checked: !!it4.checked
+        }));
+        const doneCount = items.filter((it4) => it4.checked).length;
+        return {
+          ...base2,
+          summary: `\u5F85\u529E\u6E05\u5355\uFF1A${doneCount}/${items.length} \u5DF2\u5B8C\u6210`,
+          content: { items }
+        };
+      }
+      case "table": {
+        const rawCols = block.data?.columns || [];
+        const rawRows = block.data?.rows || [];
+        const columns = rawCols.map((c4) => ({
+          id: c4.id,
+          name: c4.name,
+          type: c4.type || "text"
+        }));
+        const rows = rawRows.map((r4) => ({
+          id: r4.id,
+          cells: deepClone(r4.cells || {})
+        }));
+        return {
+          ...base2,
+          summary: `\u8868\u683C\uFF1A${rows.length} \u884C ${columns.length} \u5217`,
+          content: { columns, rows }
+        };
+      }
+      case "image": {
+        const assetId = block.data?.assetId || null;
+        const caption = block.data?.caption || "";
+        const alt = block.data?.alt || "";
+        return {
+          ...base2,
+          summary: caption || alt || "\u56FE\u7247",
+          content: { assetId, caption, alt }
+        };
+      }
+      case "mindmap": {
+        const root = extractMindmapRoot(block);
+        if (!root) {
+          return { ...base2, summary: "\u7A7A\u767D\u601D\u7EF4\u5BFC\u56FE", content: { root: null } };
+        }
+        const nodeCount = countMindmapNodes(root);
+        const pruneSubtree = (node) => {
+          if (!node) return null;
+          const res = { id: node.id, text: node.text };
+          if (Array.isArray(node.children) && node.children.length > 0) {
+            res.children = node.children.map(pruneSubtree);
+          }
+          return res;
+        };
+        return {
+          ...base2,
+          summary: `${root.text}\uFF0C\u5171 ${nodeCount} \u4E2A\u8282\u70B9`,
+          content: {
+            root: pruneSubtree(root)
+          }
+        };
+      }
+      case "flowchart": {
+        const data = extractFlowchartData(block) || { nodes: [], edges: [] };
+        const nodes = (data.nodes || []).map((n3) => ({
+          id: n3.id,
+          text: n3.text,
+          kind: n3.kind || "process"
+        }));
+        const edges = (data.edges || []).map((e6) => ({
+          id: e6.id,
+          from: e6.from,
+          to: e6.to,
+          ...e6.label ? { label: e6.label } : {}
+        }));
+        return {
+          ...base2,
+          summary: `\u6D41\u7A0B\u56FE\uFF1A${nodes.length} \u4E2A\u8282\u70B9\uFF0C${edges.length} \u6761\u8FDE\u7EBF`,
+          content: { nodes, edges }
+        };
+      }
+      case "chart": {
+        const data = block.data || {};
+        const type = data.type || "bar";
+        const title = data.title || "";
+        const series = (data.series || []).map((s4) => ({
+          name: s4.name,
+          values: s4.values
+        }));
+        return {
+          ...base2,
+          summary: `${type} \u56FE\u8868${title ? `\uFF1A${title}` : ""}\uFF0C${series.length} \u4E2A\u7CFB\u5217`,
+          content: {
+            type,
+            title,
+            x: data.x || [],
+            series
+          }
+        };
+      }
+      case "quote":
+      case "callout": {
+        const text = typeof block.data?.text === "string" ? block.data.text : Array.isArray(block.content) ? block.content.map((c4) => c4.text || "").join("") : String(block.content || "");
+        return {
+          ...base2,
+          content: { text }
+        };
+      }
+      case "divider": {
+        return { ...base2 };
+      }
+      default: {
+        const cleaned = deepClone(block.data || {});
+        delete cleaned.layoutOverrides;
+        delete cleaned.viewport;
+        delete cleaned.zoom;
+        delete cleaned.pan;
+        delete cleaned.dom;
+        delete cleaned.coordinates;
+        return {
+          ...base2,
+          content: cleaned
+        };
+      }
+    }
+  }
+  function documentToAIContext(blocks) {
+    if (!Array.isArray(blocks)) return [];
+    return blocks.map(toAIContext).filter(Boolean);
+  }
+  function initDefaultBlocks() {
+    registry.clear();
+    const coreTypes = [
+      "paragraph",
+      "heading",
+      "quote",
+      "callout",
+      "todo",
+      "table",
+      "image",
+      "mindmap",
+      "flowchart",
+      "chart",
+      "divider"
+    ];
+    for (const type of coreTypes) {
+      registerBlock({
+        type,
+        schema: null,
+        ai: { readable: true, creatable: true, editable: true },
+        toAIContext: null
+        // uses built-in dispatcher in toAIContext
+      });
+    }
+  }
+  initDefaultBlocks();
+  function resetRegistry() {
+    initDefaultBlocks();
+  }
+  var AIProtocolEngine = class {
+    constructor(initialBlocks = []) {
+      this.blocks = deepClone(initialBlocks);
+      this.stagedTransactions = /* @__PURE__ */ new Map();
+      this.transactionHistory = [];
+      this.undoStack = [];
+      this.redoStack = [];
+      for (const b3 of this.blocks) {
+        if (b3.version == null) b3.version = 1;
+      }
+    }
+    getBlocks(ids) {
+      if (!ids || ids.length === 0) return deepClone(this.blocks);
+      const idSet = new Set(ids);
+      return deepClone(this.blocks.filter((b3) => idSet.has(b3.id)));
+    }
+    getBlock(id) {
+      const b3 = this.blocks.find((x3) => x3.id === id);
+      return b3 ? deepClone(b3) : null;
+    }
+    toAIContext() {
+      return documentToAIContext(this.blocks);
+    }
+    // --------------------------------------------------------------------------
+    // Atomic Operation Dispatcher (Internal execution)
+    // --------------------------------------------------------------------------
+    _executeOp(targetBlocks, op) {
+      const { op: opName, expectedVersion } = op;
+      const findTarget = (id) => targetBlocks.find((b3) => b3.id === id);
+      switch (opName) {
+        case "insert_block": {
+          const { position = {}, block } = op;
+          if (!block || !block.type) throw new Error("insert_block: block with type is required");
+          const newBlock = deepClone(block);
+          if (!newBlock.id) newBlock.id = generateId("block");
+          if (newBlock.version == null) newBlock.version = 1;
+          if (!newBlock.meta) newBlock.meta = {};
+          newBlock.meta.createdAt = (/* @__PURE__ */ new Date()).toISOString();
+          if (position.before) {
+            const idx = targetBlocks.findIndex((b3) => b3.id === position.before);
+            if (idx !== -1) targetBlocks.splice(idx, 0, newBlock);
+            else targetBlocks.unshift(newBlock);
+          } else if (position.after) {
+            const idx = targetBlocks.findIndex((b3) => b3.id === position.after);
+            if (idx !== -1) targetBlocks.splice(idx + 1, 0, newBlock);
+            else targetBlocks.push(newBlock);
+          } else {
+            targetBlocks.push(newBlock);
+          }
+          return { ok: true, block: newBlock };
+        }
+        case "update_block": {
+          const { id, patch = {} } = op;
+          const target = findTarget(id);
+          if (!target) throw new Error(`update_block: target block "${id}" not found`);
+          checkAndIncrementVersion(target, expectedVersion);
+          for (const [path, val] of Object.entries(patch)) {
+            if (path.includes(".")) {
+              setByPath(target, path, deepClone(val));
+            } else {
+              target[path] = deepClone(val);
+            }
+          }
+          return { ok: true, block: target };
+        }
+        case "delete_block": {
+          const { id } = op;
+          const idx = targetBlocks.findIndex((b3) => b3.id === id);
+          if (idx === -1) throw new Error(`delete_block: target block "${id}" not found`);
+          checkAndIncrementVersion(targetBlocks[idx], expectedVersion);
+          const [deleted] = targetBlocks.splice(idx, 1);
+          return { ok: true, block: deleted };
+        }
+        case "move_block": {
+          const { id, position = {} } = op;
+          const idx = targetBlocks.findIndex((b3) => b3.id === id);
+          if (idx === -1) throw new Error(`move_block: target block "${id}" not found`);
+          const [item] = targetBlocks.splice(idx, 1);
+          checkAndIncrementVersion(item, expectedVersion);
+          if (position.before) {
+            const destIdx = targetBlocks.findIndex((b3) => b3.id === position.before);
+            if (destIdx !== -1) targetBlocks.splice(destIdx, 0, item);
+            else targetBlocks.unshift(item);
+          } else if (position.after) {
+            const destIdx = targetBlocks.findIndex((b3) => b3.id === position.after);
+            if (destIdx !== -1) targetBlocks.splice(destIdx + 1, 0, item);
+            else targetBlocks.push(item);
+          } else {
+            targetBlocks.push(item);
+          }
+          return { ok: true, block: item };
+        }
+        case "transform_block": {
+          const { id, targetType } = op;
+          const target = findTarget(id);
+          if (!target) throw new Error(`transform_block: target block "${id}" not found`);
+          checkAndIncrementVersion(target, expectedVersion);
+          const oldType = target.type;
+          target.type = targetType;
+          if (targetType === "mindmap") {
+            const text = typeof target.data?.text === "string" ? target.data.text : Array.isArray(target.content) ? target.content.map((c4) => c4.text || "").join("") : "Mindmap";
+            target.data = {
+              root: {
+                id: generateId("n"),
+                text: text.slice(0, 30) || "ACT",
+                children: []
+              }
+            };
+          } else if (targetType === "paragraph") {
+            target.data = { text: "" };
+          }
+          return { ok: true, block: target, oldType };
+        }
+        // Mindmap Semantic Operations
+        case "mindmap_add_node": {
+          const { blockId, parentId, text, style: style2, id: nodeId } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`mindmap_add_node: block "${blockId}" not found`);
+          return mindmap_add_node(target, { parentId, text, style: style2, id: nodeId, expectedVersion });
+        }
+        case "mindmap_update_node": {
+          const { blockId, nodeId, patch } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`mindmap_update_node: block "${blockId}" not found`);
+          return mindmap_update_node(target, { nodeId, patch, expectedVersion });
+        }
+        case "mindmap_delete_node": {
+          const { blockId, nodeId } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`mindmap_delete_node: block "${blockId}" not found`);
+          return mindmap_delete_node(target, { nodeId, expectedVersion });
+        }
+        case "mindmap_move_node": {
+          const { blockId, nodeId, newParentId, afterNodeId } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`mindmap_move_node: block "${blockId}" not found`);
+          return mindmap_move_node(target, { nodeId, newParentId, afterNodeId, expectedVersion });
+        }
+        // Flowchart Semantic Operations
+        case "flowchart_add_node": {
+          const { blockId, text, kind, id: nodeId } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`flowchart_add_node: block "${blockId}" not found`);
+          return flowchart_add_node(target, { text, kind, id: nodeId, expectedVersion });
+        }
+        case "flowchart_update_node": {
+          const { blockId, nodeId, patch } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`flowchart_update_node: block "${blockId}" not found`);
+          return flowchart_update_node(target, { nodeId, patch, expectedVersion });
+        }
+        case "flowchart_delete_node": {
+          const { blockId, nodeId } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`flowchart_delete_node: block "${blockId}" not found`);
+          return flowchart_delete_node(target, { nodeId, expectedVersion });
+        }
+        case "flowchart_add_edge": {
+          const { blockId, from: from2, to, label, id: edgeId } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`flowchart_add_edge: block "${blockId}" not found`);
+          return flowchart_add_edge(target, { from: from2, to, label, id: edgeId, expectedVersion });
+        }
+        case "flowchart_delete_edge": {
+          const { blockId, edgeId } = op;
+          const target = findTarget(blockId);
+          if (!target) throw new Error(`flowchart_delete_edge: block "${blockId}" not found`);
+          return flowchart_delete_edge(target, { edgeId, expectedVersion });
+        }
+        default:
+          throw new Error(`Unsupported operation: ${opName}`);
+      }
+    }
+    // --------------------------------------------------------------------------
+    // Section 21: Proposed Transaction & Change Preview
+    // --------------------------------------------------------------------------
+    proposeTransaction({ actor = "ai", operations = [], description = "" } = {}) {
+      if (!Array.isArray(operations) || operations.length === 0) {
+        throw new Error("proposeTransaction: operations must be a non-empty array");
+      }
+      const simulatedBlocks = deepClone(this.blocks);
+      const beforeMap = new Map(this.blocks.map((b3) => [b3.id, deepClone(b3)]));
+      for (const op of operations) {
+        this._executeOp(simulatedBlocks, op);
+      }
+      const afterMap = new Map(simulatedBlocks.map((b3) => [b3.id, deepClone(b3)]));
+      const added = [];
+      const updated = [];
+      const deleted = [];
+      for (const [id, afterBlock] of afterMap.entries()) {
+        if (!beforeMap.has(id)) {
+          added.push(afterBlock);
+        } else {
+          const beforeBlock = beforeMap.get(id);
+          if (JSON.stringify(beforeBlock) !== JSON.stringify(afterBlock)) {
+            updated.push({
+              id,
+              type: afterBlock.type,
+              before: beforeBlock,
+              after: afterBlock
+            });
+          }
+        }
+      }
+      for (const [id, beforeBlock] of beforeMap.entries()) {
+        if (!afterMap.has(id)) {
+          deleted.push(beforeBlock);
+        }
+      }
+      const isLargeEdit = added.length + updated.length + deleted.length >= 3 || deleted.length >= 2 || operations.some((op) => op.op === "transform_block");
+      const transactionId = generateId("tx");
+      const staged = {
+        transactionId,
+        actor,
+        description,
+        operations: deepClone(operations),
+        simulatedBlocks,
+        preview: {
+          added,
+          updated,
+          deleted,
+          isLargeEdit,
+          totalChanges: added.length + updated.length + deleted.length
+        },
+        status: "pending",
+        commit: () => this.commitTransaction(transactionId),
+        reject: () => this.rejectTransaction(transactionId)
+      };
+      this.stagedTransactions.set(transactionId, staged);
+      return staged;
+    }
+    commitTransaction(transactionId) {
+      const staged = this.stagedTransactions.get(transactionId);
+      if (!staged) {
+        throw new Error(`commitTransaction: staged transaction "${transactionId}" not found`);
+      }
+      if (staged.status !== "pending") {
+        throw new Error(`commitTransaction: transaction is already ${staged.status}`);
+      }
+      const snapshotBefore = deepClone(this.blocks);
+      this.blocks = deepClone(staged.simulatedBlocks);
+      staged.status = "committed";
+      const txRecord = {
+        transactionId,
+        actor: staged.actor,
+        description: staged.description,
+        operations: staged.operations,
+        timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+        reversible: true,
+        snapshotBefore,
+        snapshotAfter: deepClone(this.blocks)
+      };
+      this.transactionHistory.push(txRecord);
+      this.undoStack.push(txRecord);
+      this.redoStack = [];
+      this.stagedTransactions.delete(transactionId);
+      return {
+        ok: true,
+        transactionId,
+        blocks: deepClone(this.blocks)
+      };
+    }
+    rejectTransaction(transactionId) {
+      const staged = this.stagedTransactions.get(transactionId);
+      if (!staged) {
+        throw new Error(`rejectTransaction: staged transaction "${transactionId}" not found`);
+      }
+      staged.status = "rejected";
+      this.stagedTransactions.delete(transactionId);
+      return { ok: true, transactionId, rejected: true };
+    }
+    // --------------------------------------------------------------------------
+    // Direct / Immediate Transaction Execution
+    // --------------------------------------------------------------------------
+    executeTransaction({ actor = "ai", operations = [], description = "", previewMode = false } = {}) {
+      if (previewMode) {
+        return this.proposeTransaction({ actor, operations, description });
+      }
+      const staged = this.proposeTransaction({ actor, operations, description });
+      return staged.commit();
+    }
+    // --------------------------------------------------------------------------
+    // Section 22: AI Undo Transaction Log & Rollback
+    // Human can "Undo AI change" atomically!
+    // --------------------------------------------------------------------------
+    undoTransaction(transactionId) {
+      let txRecord = null;
+      let index3 = -1;
+      if (transactionId) {
+        index3 = this.undoStack.findIndex((t3) => t3.transactionId === transactionId);
+        if (index3 === -1) {
+          throw new Error(`undoTransaction: transaction "${transactionId}" not found in undo history`);
+        }
+        txRecord = this.undoStack[index3];
+      } else {
+        index3 = this.undoStack.length - 1;
+        txRecord = this.undoStack[index3];
+      }
+      if (!txRecord || !txRecord.reversible) {
+        throw new Error("undoTransaction: no reversible transaction available to undo");
+      }
+      const currentSnapshot = deepClone(this.blocks);
+      this.blocks = deepClone(txRecord.snapshotBefore);
+      this.undoStack.splice(index3, 1);
+      this.redoStack.push({
+        ...txRecord,
+        snapshotBefore: currentSnapshot,
+        snapshotAfter: deepClone(this.blocks)
+      });
+      return {
+        ok: true,
+        undoneTransactionId: txRecord.transactionId,
+        actor: txRecord.actor,
+        blocks: deepClone(this.blocks)
+      };
+    }
+    undoLastAI() {
+      for (let i4 = this.undoStack.length - 1; i4 >= 0; i4--) {
+        if (this.undoStack[i4].actor === "ai" && this.undoStack[i4].reversible) {
+          return this.undoTransaction(this.undoStack[i4].transactionId);
+        }
+      }
+      throw new Error("undoLastAI: no AI transaction found to undo");
+    }
+    canUndoAI() {
+      return this.undoStack.some((t3) => t3.actor === "ai" && t3.reversible);
+    }
+    getTransactionHistory() {
+      return deepClone(this.transactionHistory);
+    }
+  };
+  function createAIProtocolEngine(initialBlocks = []) {
+    return new AIProtocolEngine(initialBlocks);
+  }
+  var AIProtocol = {
+    // Registry
+    registerBlock,
+    getBlockDefinition,
+    hasBlock,
+    unregisterBlock,
+    getAllBlockTypes,
+    getAIBlockTypes,
+    resetRegistry,
+    // Mindmap Semantic Operations
+    mindmap_add_node,
+    mindmap_update_node,
+    mindmap_delete_node,
+    mindmap_move_node,
+    findMindmapNode,
+    getNodeLayoutOverride,
+    setNodeLayoutOverride,
+    clearNodeLayoutOverride,
+    countMindmapNodes,
+    // Flowchart Schemas, Tools & Converters
+    flowchart_add_node,
+    flowchart_update_node,
+    flowchart_delete_node,
+    flowchart_add_edge,
+    flowchart_delete_edge,
+    flowchartToMermaid,
+    flowchartToGraphviz,
+    flowchartToLayout,
+    // Chart Schemas & Converters
+    chartToEChartsOption,
+    validateChartData,
+    // AI Context Extraction
+    toAIContext,
+    documentToAIContext,
+    // Concurrency & Optimistic Versioning
+    VersionConflictError,
+    checkAndIncrementVersion,
+    // Preview, Transactions & Engine
+    AIProtocolEngine,
+    createAIProtocolEngine
+  };
+  var ai_protocol_default = AIProtocol;
+
   // src/bn/island.jsx
   var ctx = {
     editor: null,
@@ -76385,9 +77589,94 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     host: null,
     callbacks: {},
     pendingHtml: null,
-    settled: false
+    settled: false,
     // 播种完成且视图挂载：此后 onChange 才向主文件发事务回调
+    focusOn: false,
+    // 专注模式
+    root: null,
+    // React root（硬重挂复用）
+    shell: null,
+    remountCounter: 0
   };
+  function historyDepths() {
+    try {
+      const v = viewOf(ctx.editor);
+      if (!v) return null;
+      const hist = v.state.plugins.find((p2) => p2.key && p2.key.startsWith("history"));
+      if (!hist) return null;
+      const st4 = hist.getState(v.state);
+      if (!st4 || !st4.done) return null;
+      return { done: st4.done.eventCount || 0, undone: st4.undone ? st4.undone.eventCount || 0 : 0 };
+    } catch (e6) {
+      return null;
+    }
+  }
+  var undoBaseline = { done: 0, undone: 0 };
+  var focusKey = new PluginKey("alongsideFocus");
+  var focusPlugin = new Plugin({
+    key: focusKey,
+    state: {
+      init: () => ({ on: false, curId: null }),
+      apply(tr4, val) {
+        const m2 = tr4.getMeta(focusKey);
+        if (m2 !== void 0) return { on: !!m2.on, curId: m2.curId !== void 0 ? m2.curId : null };
+        return val;
+      }
+    },
+    props: {
+      decorations(state) {
+        const v = focusKey.getState(state);
+        if (!v || !v.on || !v.curId) return null;
+        const decos = [];
+        const doc3 = state.doc;
+        doc3.forEach((group) => {
+          if (group.type.name !== "blockGroup") return;
+          let pos = 1;
+          group.forEach((bc) => {
+            if (bc.type.name === "blockContainer") {
+              const id = bc.attrs && bc.attrs.id;
+              if (id && id !== v.curId) {
+                decos.push(Decoration.node(pos, pos + bc.nodeSize, { class: "focus-dim" }));
+              }
+            }
+            pos += bc.nodeSize;
+          });
+        });
+        return DecorationSet.create(doc3, decos);
+      }
+    }
+  });
+  function refreshFocusDecorations() {
+    if (!ctx.editor) return;
+    const view = ctx.editor._tiptapEditor && ctx.editor._tiptapEditor.view;
+    if (!view || !view.state) return;
+    let curId = null;
+    try {
+      curId = ctx.editor.getTextCursorPosition().block.id;
+    } catch (e6) {
+    }
+    const prev = focusKey.getState(view.state) || {};
+    if (prev.on === !!ctx.focusOn && prev.curId === curId) return;
+    view.dispatch(view.state.tr.setMeta(focusKey, { on: !!ctx.focusOn, curId }).setMeta("addToHistory", false));
+  }
+  function bindFocusEvents() {
+    if (bindFocusEvents.done) return;
+    bindFocusEvents.done = true;
+    document.addEventListener("selectionchange", () => {
+      if (ctx.focusOn) refreshFocusDecorations();
+    });
+    document.addEventListener("click", (e6) => {
+      if (ctx.focusOn && ctx.host && ctx.host.contains(e6.target)) setTimeout(refreshFocusDecorations, 30);
+    }, true);
+  }
+  var focusStyleInjected = false;
+  function injectFocusStyle() {
+    if (focusStyleInjected) return;
+    focusStyleInjected = true;
+    const st4 = document.createElement("style");
+    st4.textContent = ".focus-dim{opacity:.35;transition:opacity .2s}";
+    document.head.appendChild(st4);
+  }
   function withEditor(fn5, fallback) {
     if (ctx.editor) return fn5(ctx.editor);
     return fallback;
@@ -76396,23 +77685,28 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     schema: null,
     /* BN 默认 schema：协议工具直接走 editor.blockSchema */
     /* 启动：同步返回 shell；BN 异步挂载完成后回放种子内容并开始回调 */
-    createPMEditor(host, seedHtml, { onTransaction } = {}) {
+    createPMEditor(host, seedHtml, { onTransaction, onReplaced } = {}) {
       ctx.host = host;
       ctx.callbacks.onTransaction = onTransaction;
+      ctx.callbacks.onReplaced = onReplaced || null;
       ctx.pendingHtml = seedHtml || null;
       ctx.settled = false;
+      ctx.root = (0, import_client2.createRoot)(host);
       const shell = makeShell();
-      const root = (0, import_client2.createRoot)(host);
-      root.render(import_react92.default.createElement(EditorIsland, { shell }));
+      ctx.shell = shell;
+      ctx.root.render(import_react92.default.createElement(EditorIsland, { shell }));
       return shell;
     },
-    /* 兼容：等价于全量替换文档（HTML → blocks，lossy） */
-    setEditorHTML: (html) => withEditor((editor) => {
-      return htmlToBlocks(editor, html).then((blocks) => {
-        editor.replaceBlocks(editor.document, blocks);
-        return true;
-      });
-    }, null),
+    /* 全量替换：硬重挂编辑器岛（新文档新撤销栈，等价旧内核 resetHistory；主文件 setEditorHTML/切笔记/撤销共用）。
+       同步返回 true，落地异步；落地后回调 onReplaced(原始 html) 供主文件更新种子与修订。 */
+    setEditorHTML: (html) => {
+      if (!ctx.root || !ctx.shell) return false;
+      ctx.pendingHtml = html == null ? "" : String(html);
+      ctx.settled = false;
+      ctx.remountCounter++;
+      ctx.root.render(import_react92.default.createElement(EditorIsland, { key: "bn-" + ctx.remountCounter, shell: ctx.shell }));
+      return true;
+    },
     getTitleText: () => withEditor((editor) => {
       const first2 = editor.document[0];
       return first2 && first2.type === "heading" ? blockToPlainText(first2) : "";
@@ -76452,16 +77746,53 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       return !!(v && !v.state.selection.empty);
     }, false),
     pmSetFocus: (view, on5) => {
-      if (on5 && ctx.editor) ctx.editor.focus();
-      return on5;
+      ctx.focusOn = !!on5;
+      if (on5 && ctx.editor) {
+        let hasCursor = false;
+        try {
+          hasCursor = !!ctx.editor.getTextCursorPosition().block.id;
+        } catch (e6) {
+        }
+        if (!hasCursor) ctx.editor.focus();
+      }
+      refreshFocusDecorations();
+      return !!on5;
     },
+    /* 光标移到文档末尾（新笔记落焦） */
+    pmMoveCursorToEnd: () => withEditor((editor) => {
+      try {
+        const last = editor.document[editor.document.length - 1];
+        if (last) editor.setTextCursorPosition(last, "end");
+        editor.focus();
+        return true;
+      } catch (e6) {
+        return false;
+      }
+    }, false),
+    /* 尾段续写：末块非空段落时在文档末尾追加段落并聚焦（旧 trailingParaPlugin + 点击空白的等价） */
+    pmFocusTrailing: () => withEditor((editor) => {
+      try {
+        const plain = (b3) => Array.isArray(b3.content) ? b3.content.map((c4) => c4.text || "").join("") : "";
+        const last = editor.document[editor.document.length - 1];
+        if (last && last.type === "paragraph" && !plain(last).trim()) {
+          editor.setTextCursorPosition(last, "start");
+        } else {
+          const [np] = editor.insertBlocks([{ type: "paragraph" }], last, "after");
+          editor.setTextCursorPosition(np, "start");
+        }
+        editor.focus();
+        return true;
+      } catch (e6) {
+        return false;
+      }
+    }, false),
     pmCurrentParaText: () => withEditor((editor) => {
       const block = editor.getTextCursorPosition().block;
       return blockToPlainText(block);
     }, ""),
     resetHistory: () => {
     },
-    /* BN 自带 undo；跨文档切换历史隔离由 replaceBlocks 语义覆盖 */
+    /* 撤销栈隔离已由 setEditorHTML 硬重挂覆盖；独立调用无操作 */
     ensurePMBlockIds: () => false,
     /* BN 块自带稳定 id */
     /* AI 工具批量操作管线：语义与旧 PM applyWorkspaceOps 一致，块身份用 BN 原生 id。
@@ -76489,8 +77820,9 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
             editor.replaceBlocks(doc3().slice(keepTitle.length), blocks.length ? blocks : [{ type: "paragraph" }]);
             continue;
           }
-          if (!op.target_id) throw new Error("\u7B2C " + (i4 + 1) + " \u6761\u64CD\u4F5C\uFF08" + kind + "\uFF09\u7F3A\u5C11 target_id");
-          const target = findBlock(op.target_id, i4, "\u64CD\u4F5C");
+          const needsTarget = !["append", "prepend"].includes(kind);
+          if (needsTarget && !op.target_id) throw new Error("\u7B2C " + (i4 + 1) + " \u6761\u64CD\u4F5C\uFF08" + kind + "\uFF09\u7F3A\u5C11 target_id");
+          const target = needsTarget ? findBlock(op.target_id, i4, "\u64CD\u4F5C") : null;
           if (kind === "replace") {
             const blocks = await mdBlocks(op.markdown, i4, kind);
             if (!blocks.length) throw new Error("\u7B2C " + (i4 + 1) + " \u6761 replace \u7684 markdown \u89E3\u6790\u4E3A\u7A7A");
@@ -76531,7 +77863,8 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
             if (hitIdx === -1)
               throw new Error("\u7B2C " + (i4 + 1) + " \u6761\u5757\u5185\u539F\u6587\u5FC5\u987B\u552F\u4E00\u547D\u4E2D\uFF0C\u5B9E\u9645\u547D\u4E2D " + (find ? text.split(find).length - 1 : 0) + " \u5904" + (stripped !== find ? "\uFF08\u63D0\u793A\uFF1A\u6807\u9898\u5728\u7CFB\u7EDF\u91CC\u4E0D\u5E26 ## \u524D\u7F00\uFF0C\u8BF7\u7528\u6807\u9898\u7EAF\u6587\u672C\u4F5C\u4E3A find_text\uFF09" : ""));
             const replacement = String(op.text ?? "");
-            editor.updateBlock(target, { content: text.slice(0, hitIdx) + replacement + text.slice(hitIdx + hitLen) });
+            const newText = text.slice(0, hitIdx) + replacement + text.slice(hitIdx + hitLen);
+            editor.updateBlock(target, { content: [{ type: "text", text: newText, styles: {} }] });
             continue;
           }
           if (kind === "insert_before" || kind === "insert_after") {
@@ -76643,21 +77976,14 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       return ctx.editor;
     },
     /* 调试/协议层内部通道 */
-    _mdToHTML: (md) => {
+    /* 单块 md 导出：系统提示快照与工具回显共用（与 edit_workspace 的 markdown 参数同一语法） */
+    blockToMarkdown: (b3) => withEditor((editor) => {
       try {
-        return er2(md);
+        return (editor.blocksToMarkdownLossy || editor.blocksToMarkdown).call(editor, [b3]).trim();
       } catch (e6) {
-        return "ERR:" + e6.message;
+        return "";
       }
-    },
-    _mdToBlocksRaw: (md) => {
-      try {
-        return tr2(md);
-      } catch (e6) {
-        return { err: e6.message };
-      }
-    },
-    _mdToBlocks: async (md) => mdToBlocks(ctx.editor, md).then((bs) => bs.map((b3) => ({ type: b3.type, id: b3.id, props: b3.props && Object.keys(b3.props) }))),
+    }, ""),
     getDocument: () => withEditor((editor) => editor.document, []),
     toMarkdown: api.docToMarkdown,
     insertBlocks: (blocks, reference, pos) => withEditor((editor) => editor.insertBlocks(blocks, reference, pos), []),
@@ -76668,7 +77994,10 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     deleteBlock: (id) => withEditor((editor) => {
       const b3 = editor.getBlock(id);
       return b3 ? (editor.removeBlocks([b3]), true) : false;
-    }, false)
+    }, false),
+    protocol: ai_protocol_exports,
+    toAIContext,
+    createAIProtocolEngine
   };
   async function mdToBlocks(editor, md) {
     const text = String(md || "");
@@ -76733,8 +78062,64 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       }
     };
   }
+  function normalizeLegacyHTML(html) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = String(html || "");
+    const frag = tpl.content;
+    frag.querySelectorAll("p.note-title, p.h").forEach((p2) => {
+      const h3 = document.createElement("h1");
+      h3.innerHTML = p2.innerHTML;
+      p2.replaceWith(h3);
+    });
+    frag.querySelectorAll(".art").forEach((art) => {
+      const kind = [...art.classList].find((c4) => ["tbl", "mm", "story", "todo", "img", "callout"].includes(c4)) || "story";
+      const out = document.createDocumentFragment();
+      const makeP = (inner) => {
+        const p2 = document.createElement("p");
+        p2.innerHTML = inner;
+        return p2;
+      };
+      if (kind === "todo") {
+        const ul = document.createElement("ul");
+        art.querySelectorAll(".todo-row").forEach((row) => {
+          const li4 = document.createElement("li");
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          if (row.classList.contains("done")) cb.setAttribute("checked", "");
+          li4.appendChild(cb);
+          const txt = row.querySelector(".todo-txt");
+          li4.appendChild(document.createTextNode(txt ? txt.textContent : row.textContent));
+          ul.appendChild(li4);
+        });
+        if (ul.children.length) out.appendChild(ul);
+      } else if (kind === "tbl") {
+        const t3 = art.querySelector("table");
+        if (t3) out.appendChild(t3.cloneNode(true));
+      } else if (kind === "mm") {
+        const ul = art.querySelector("ul");
+        if (ul) out.appendChild(ul.cloneNode(true));
+      } else if (kind === "img") {
+        const img = art.querySelector("img");
+        if (img) out.appendChild(img.cloneNode(true));
+      } else {
+        const bq = document.createElement("blockquote");
+        const lines = kind === "callout" ? [...art.querySelectorAll(".callout-line")] : [];
+        if (lines.length) lines.forEach((l3) => bq.appendChild(makeP(l3.textContent)));
+        else {
+          art.querySelectorAll("p").forEach((p2) => bq.appendChild(makeP(p2.innerHTML)));
+          if (!bq.children.length && art.textContent.trim()) bq.appendChild(makeP(art.textContent.trim()));
+        }
+        if (bq.children.length) out.appendChild(bq);
+      }
+      art.replaceWith(out);
+    });
+    frag.querySelectorAll("hr").forEach((hr4) => hr4.replaceWith(document.createElement("p")));
+    const div = document.createElement("div");
+    div.appendChild(frag);
+    return div.innerHTML;
+  }
   async function htmlToBlocks(editor, html) {
-    const normalized = String(html || "").replace(/<p class="note-title"([^>]*)>([\s\S]*?)<\/p>/gi, "<h1>$2</h1>").replace(/<p class="h"(>| [^>]*>)([\s\S]*?)<\/p>/gi, "<h1>$2</h1>");
+    const normalized = normalizeLegacyHTML(html);
     try {
       const blocks = await editor.tryParseHTMLToBlocks(normalized);
       if (blocks && blocks.length) {
@@ -76753,19 +78138,100 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     return "";
   }
   function EditorIsland({ shell }) {
-    const editor = J4();
+    const editor = J4({
+      extensions: [new fn2()]
+    });
     const mounted = (0, import_react92.useRef)(false);
     (0, import_react92.useEffect)(() => {
       if (mounted.current) return;
       mounted.current = true;
       ctx.editor = editor;
+      injectFocusStyle();
+      bindFocusEvents();
+      try {
+        editor._tiptapEditor.view.dom.addEventListener("keydown", (ev) => {
+          if (ev.key !== "Tab" || ev.shiftKey) return;
+          const tt5 = editor._tiptapEditor;
+          const view = tt5.view;
+          const state = view.state;
+          const $from = state.selection.$from;
+          let depth = $from.depth, tableInfo = null;
+          for (; depth > 0; depth--) {
+            const node = $from.node(depth);
+            if (node.type.name === "table" || node.type.name === "tableRow") {
+              let tableDepth = depth, rowDepth = null;
+              for (let d = depth; d > 0; d--) {
+                const n22 = $from.node(d);
+                if (n22.type.name === "table") {
+                  tableDepth = d;
+                }
+                if (n22.type.name === "tableRow" && rowDepth === null) {
+                  rowDepth = d;
+                }
+              }
+              if (tableDepth && rowDepth) {
+                const table = $from.node(tableDepth);
+                const rowIndex = $from.index(rowDepth);
+                const rows = table.childCount;
+                const row = $from.node(rowDepth);
+                const colIndex = $from.index(rowDepth - 0) || 0;
+                if (rowIndex === rows - 1) {
+                  const cols = row.childCount;
+                  const colIdx = (() => {
+                    return $from.index(rowDepth);
+                  })();
+                  if (colIdx === cols - 1) {
+                    const tablePos = $from.before(tableDepth);
+                    addRowAfter(state, view.dispatch);
+                    ev.preventDefault();
+                  }
+                }
+              }
+              break;
+            }
+          }
+        });
+      } catch (e6) {
+      }
+      try {
+        editor.onSelectionChange(refreshFocusDecorations);
+      } catch (e6) {
+      }
+      const rawUndo = editor.undo.bind(editor);
+      const gatedUndo = () => {
+        const cur = historyDepths();
+        if (!cur || cur.done <= undoBaseline.done) return false;
+        rawUndo();
+        return true;
+      };
+      try {
+        editor.undo = gatedUndo;
+      } catch (e6) {
+      }
       (async () => {
+        for (let i4 = 0; i4 < 50 && !(editor._tiptapEditor && editor._tiptapEditor.view); i4++) await new Promise((r4) => setTimeout(r4, 50));
+        try {
+          const tt5 = editor._tiptapEditor;
+          if (tt5 && tt5.registerPlugin && !tt5.view.state.plugins.some((p2) => p2.key === focusKey.key)) tt5.registerPlugin(focusPlugin);
+        } catch (e6) {
+          console.error("[BN] focusPlugin \u6CE8\u518C\u5931\u8D25: " + (e6 && e6.message));
+        }
         if (ctx.pendingHtml) {
-          const blocks = await htmlToBlocks(editor, ctx.pendingHtml);
+          const seed = ctx.pendingHtml;
+          const blocks = await htmlToBlocks(editor, seed);
           editor.replaceBlocks(editor.document, blocks);
           ctx.pendingHtml = null;
+          ctx.settled = true;
+          undoBaseline = historyDepths() || { done: 0, undone: 0 };
+          try {
+            ctx.callbacks.onReplaced && ctx.callbacks.onReplaced(seed);
+          } catch (e6) {
+            console.error("[BN] onReplaced \u56DE\u8C03\u5931\u8D25: " + (e6 && e6.message));
+          }
+          return;
         }
         ctx.settled = true;
+        undoBaseline = historyDepths() || { done: 0, undone: 0 };
       })();
     }, [editor]);
     return import_react92.default.createElement(mt5, {
@@ -76774,6 +78240,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       slashMenu: true,
       formattingToolbar: true,
       onChange: () => {
+        if (ctx.focusOn) setTimeout(refreshFocusDecorations, 30);
         if (!ctx.settled) return;
         try {
           ctx.callbacks.onTransaction?.({ docChanged: true, getMeta: () => null }, viewOf(editor) ? viewOf(editor).state : void 0);
