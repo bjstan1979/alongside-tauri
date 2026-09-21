@@ -641,6 +641,41 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   color: var(--ink-2); white-space: pre-wrap; word-break: break-all;
 }
 
+/* 历史笔记面板 */
+.notes-panel{
+  position: fixed; top: 60px; right: 16px; z-index: 50;
+  width: 360px; max-height: 70vh; display: none; flex-direction: column;
+  background: var(--paper); border:1px solid var(--line);
+  border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0,0,0,.14);
+  padding: 12px; animation: popIn .18s cubic-bezier(.16,1,.3,1);
+}
+.notes-panel.open{ display:flex; }
+.notes-panel h3{ font-size:13px; margin:0 0 8px; }
+.notes-head{ display:flex; align-items:center; gap:8px; }
+.notes-head input{
+  flex:1; border:1px solid var(--line); border-radius:7px; padding:5px 9px;
+  font-size:12px; font-family:var(--font); background:var(--bg); color:var(--ink);
+}
+.notes-list{ overflow:auto; margin-top:8px; flex:1; }
+.note-row{
+  display:flex; align-items:center; gap:8px; padding:8px 10px;
+  border:1px solid transparent; border-radius:8px; cursor:pointer;
+}
+.note-row:hover{ background:var(--bg); border-color:var(--line); }
+.note-row .n-main{ flex:1; min-width:0; }
+.note-row .n-title{ font-size:13px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.note-row .n-title .cur{ font-size:10.5px; color:var(--accent); border:1px solid var(--accent-line); border-radius:99px; padding:1px 7px; margin-left:6px; }
+.note-row .n-meta{ font-size:11px; color:var(--ink-3); margin-top:2px; }
+.note-row .n-del{
+  flex:none; border:1px solid transparent; background:transparent; color:var(--ink-3);
+  border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer; font-family:var(--font);
+}
+.note-row .n-del:hover{ color:#b91c1c; border-color:#b91c1c; }
+.note-row .n-del.arm{ color:#fff; background:#b91c1c; border-color:#b91c1c; }
+.note-row .n-del:disabled{ opacity:.35; cursor:not-allowed; }
+.notes-foot{ font-size:11px; color:var(--ink-3); margin-top:8px; }
+.notes-empty{ font-size:12px; color:var(--ink-3); padding:16px 4px; text-align:center; }
+
 /* 设置弹层 */
 .settings{
   position: fixed; top: 60px; right: 16px; z-index: 50;
@@ -818,6 +853,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
     <button data-mode="active">活跃</button>
   </div>
   <button class="icon-btn" id="newNoteBtn" title="新建笔记"><i class="ph ph-note-pencil"></i></button>
+  <button class="icon-btn" id="notesBtn" title="历史笔记：查看 / 加载 / 删除"><i class="ph ph-notebook"></i></button>
   <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
   <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
   <button class="icon-btn" id="saveMdBtn" title="笔记存为 .md 文件"><i class="ph ph-download-simple"></i></button>
@@ -833,6 +869,16 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   <button class="icon-btn" id="logBtn" title="运行日志"><i class="ph ph-terminal-window"></i></button>
   <button class="icon-btn" id="settingsBtn" title="设置"><i class="ph ph-gear-six"></i></button>
 </header>
+
+<!-- 历史笔记面板：列表 / 加载 / 删除 -->
+<div class="notes-panel" id="notesPanel" role="dialog" aria-label="历史笔记">
+  <div class="notes-head">
+    <h3>历史笔记</h3>
+    <input id="notesFilter" placeholder="按标题筛选…" spellcheck="false" />
+  </div>
+  <div class="notes-list" id="notesList"></div>
+  <div class="notes-foot">点击加载到工作区；删除需二次确认，当前笔记不可删。</div>
+</div>
 
 <div class="page">
   <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->
@@ -3745,6 +3791,81 @@ document.addEventListener("click", e => {
   const drop = $("#exportDrop");
   if(drop.classList.contains("open") && !drop.contains(e.target)) drop.classList.remove("open");
 });
+/* ---------- 历史笔记面板：列表 / 加载 / 删除 ---------- */
+const notesPanel = $("#notesPanel");
+let notesRows = [], notesDelArm = null;
+async function notesListRefresh(){
+  const list = $("#notesList");
+  list.innerHTML = '<div class="notes-empty">加载中…</div>';
+  try{
+    const res = await apiFetch("/api/notes?limit=100");
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const d = await res.json();
+    notesRows = d.notes || d || [];
+    notesDelArm = null;
+    notesRender();
+  }catch(e){
+    list.innerHTML = '<div class="notes-empty">加载失败：' + (e.message || e) + "</div>";
+  }
+}
+function notesRender(){
+  const list = $("#notesList");
+  const kw = $("#notesFilter").value.trim();
+  const rows = notesRows.filter(r => !kw || (r.title || "").includes(kw));
+  if(!rows.length){ list.innerHTML = '<div class="notes-empty">' + (kw ? "没有匹配的笔记" : "还没有存过笔记") + "</div>"; return; }
+  list.innerHTML = "";
+  for(const r of rows){
+    const row = el("div", "note-row");
+    row.dataset.uid = r.note_uid;
+    const main = el("div", "n-main");
+    const t = el("div", "n-title");
+    t.textContent = r.title || "（无标题）";
+    if(r.note_uid === state.noteUid){ const cur = el("span", "cur", "当前"); t.appendChild(cur); }
+    const meta = el("div", "n-meta", (r.updated_at || "") + " · " + (r.words || 0) + " 字 · " + String(r.note_uid || "").slice(-8));
+    main.appendChild(t); main.appendChild(meta);
+    const del = el("button", "n-del", "删除");
+    del.title = r.note_uid === state.noteUid ? "当前笔记不可删除" : "删除这篇笔记（二次确认）";
+    if(r.note_uid === state.noteUid) del.disabled = true;
+    del.addEventListener("click", async ev => {
+      ev.stopPropagation();
+      if(notesDelArm === del){ del.classList.remove("arm"); del.textContent = "删除"; notesDelArm = null;
+        try{
+          const res = await apiFetch("/api/notes/delete", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ note_uid: r.note_uid }) });
+          const d = await res.json().catch(() => ({}));
+          if(!res.ok) throw new Error(d.error || ("HTTP " + res.status));
+          showToast("已删除《" + (r.title || "") + "》");
+          notesListRefresh();
+        }catch(e2){ showToast("删除失败：" + (e2.message || e2)); }
+        return;
+      }
+      if(notesDelArm){ notesDelArm.classList.remove("arm"); notesDelArm.textContent = "删除"; }
+      notesDelArm = del; del.classList.add("arm"); del.textContent = "确认删除";
+      setTimeout(() => { if(notesDelArm === del){ del.classList.remove("arm"); del.textContent = "删除"; notesDelArm = null; } }, 3000);
+    });
+    row.addEventListener("click", async () => {
+      if(r.note_uid === state.noteUid){ showToast("这篇就是当前笔记"); return; }
+      if(state.generating){ showToast("正在生成回复，稍后再切换"); return; }
+      showToast("加载《" + (r.title || "") + "》…");
+      notesPanel.classList.remove("open");
+      const summary = await toolLoadNote(r.note_uid);
+      showToast(String(summary || "").startsWith("已加载") ? "已加载《" + (r.title || "") + "》" : String(summary).slice(0, 60));
+    });
+    row.appendChild(main); row.appendChild(del);
+    list.appendChild(row);
+  }
+}
+$("#notesBtn").addEventListener("click", e => {
+  e.stopPropagation();
+  const opening = !notesPanel.classList.contains("open");
+  notesPanel.classList.toggle("open");
+  if(opening){ $("#notesFilter").value = ""; notesListRefresh(); }
+});
+$("#notesFilter").addEventListener("input", notesRender);
+notesPanel.addEventListener("click", e => e.stopPropagation());
+/* 拖选复制不误关（同设置面板 mousedown 起点守卫） */
+let notesDownIn = false;
+document.addEventListener("mousedown", e => { notesDownIn = notesPanel.contains(e.target); }, true);
+document.addEventListener("click", e => { if(!notesDownIn && notesPanel.classList.contains("open") && !notesPanel.contains(e.target)) notesPanel.classList.remove("open"); notesDownIn = false; });
 /* 专注模式（顶栏快捷键，与设置面板开关同源） */
 /* 专注模式唯一入口：顶栏按钮（设置面板里的开关已移除——同一功能不重复放两处） */
 $("#focusBtn").addEventListener("click", () => {
