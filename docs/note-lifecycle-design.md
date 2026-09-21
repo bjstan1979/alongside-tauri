@@ -1,0 +1,163 @@
+# 笔记生命周期管理：修订账本设计（diff · 归因 · 对话关联）
+
+> 状态：设计定稿，待施工。2026-09-21 调研 + 方案讨论的沉淀，施工时以本文为准；
+> 实施中的偏差先改文档再改代码。
+
+## 1. 背景与目标
+
+一次真实事故促成本设计：agent 重生成思维导图后页面重载，坏信封覆盖好内容，
+事后无法回答"这份内容是谁、在哪次请求下改的"。目标：
+
+1. **单文件 diff**：任意两次修改之间可见内容差异；
+2. **请求-修改绑定**：用户请求 → agent 工具调用 → 文档修改，全链路可追溯；
+3. **归因**：每次修改可判定是 用户手动编辑 / agent 修改 / 系统替换（加载、撤销、恢复）；
+4. **对话关联**：查看修订时可还原当时的对话上下文（触发回合 + 前后近三条消息）。
+
+## 2. 方案选型（调研结论）
+
+| 方案 | 结论 | 理由 |
+|---|---|---|
+| **全量快照账本**（MediaWiki/HackMD 范式） | ✅ 采用 | 笔记 KB 级，SQLite 存几千版无压力；不重放操作日志，schema 升级免疫；实现最简 |
+| PM Steps 操作日志 | ❌ | 步骤基于文档位置，跨 BN/schema 升级重放脆；快照已覆盖诉求 |
+| CRDT/Yjs 改造 | ❌ | 逐字符归属需整体换 CRDT 存储；单机单用户无协作需求 |
+| 每键入存一版 | ❌ | 噪音；用户编辑按空闲间隙合并 |
+
+diff 库选 **jsdiff**（`diff` npm 包，精确锁定版本）：字/词/行粒度，中文散文友好；
+备选 diff-match-patch（更快但字符级噪音大）。
+
+## 3. 架构：三层
+
+```
+┌─ 捕获归因层（island + 宿主页）────────────────────┐
+│ 所有变更过 PM 事务单一咽喉 → 按 meta 分类打标      │
+│ user / agent{turn_id,request_id,tool} / system    │
+└──────────────┬───────────────────────────────────┘
+               ▼ 三个写入时机
+┌─ 修订账本（桥接 SQLite）──────────────────────────┐
+│ note_revisions：全量 content_md 快照 + 归因外键    │
+│ turn_id ↔ messages 表 join → 对话上下文           │
+└──────────────┬───────────────────────────────────┘
+               ▼
+┌─ 历史 UI（宿主页面板）────────────────────────────┐
+│ 时间线（身份徽章/工具/摘要）→ diff 视图 → 一键恢复 │
+└───────────────────────────────────────────────────┘
+```
+
+### 3.1 捕获归因层
+
+**分类规则**（island 在事务回调处判定，结果传宿主）：
+
+| 事务特征 | origin | 说明 |
+|---|---|---|
+| `tr.getMeta("alongside-agent")` | `agent` | 工具路径派发前由我们注入（含 turn_id/request_id/tool_name） |
+| `tr.getMeta("alongside-remote")` | `system` | setEditorHTML 全量替换链路已有此 meta（load/new/恢复/冲突切换） |
+| history 插件 undo/redo meta | `system` | summary 记"撤销/重做" |
+| 其余 | `user` | DOM 键入、粘贴、格式按钮 |
+
+**实施要点**：
+- 工具执行入口（executeToolCall 分发前）设置 `state.pendingAttribution =
+  {turn_id: state.activeTurn, request_id: state.activeRequest, tool_name}`；
+  island 在 applyWorkspaceOps / `__alongsideBN` 各写路径的 `editor.dispatch`/
+  BN 高层 API 调用窗口内读取并写入事务 meta。BN 高层 API（updateBlock 等）
+  内部自行派发——需验证是否可前置 tr meta；不行则在 island 侧用
+  "执行窗口内产生的变更一律归 agent"的会话式归因（进入工具执行设旗、
+  执行完清旗，窗口内事务即 agent）。
+- **写入时机（三个）**：
+  1. **agent**：executeToolCall 返回 ok 后立即写一条（与 logExchange 工具结果
+     同一流程，绑定天然成立）；同回合多个工具各自成条。
+  2. **user**：用户 origin 变更后 800ms 无后续同类变更且内容确有差异 → 合并
+     写一条（与自动保存的停顿观察共用节奏，summary 记编辑统计，如"改动 3 处，+42/-15"）。
+  3. **system**：setEditorHTML 各调用点完成 settle 后写一条，summary 记原因
+     （加载笔记/新建/撤销/恢复到修订#N/冲突切换）。
+- 快照取 `docToMarkdown()`（```mermaid 围栏词汇，自定义块无损——见 9505d5f）。
+
+### 3.2 修订账本（数据层）
+
+```sql
+CREATE TABLE note_revisions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user TEXT NOT NULL,
+  note_uid TEXT NOT NULL,
+  seq INTEGER NOT NULL,              -- 每篇笔记内自增（服务端原子分配）
+  origin TEXT NOT NULL,              -- user | agent | system
+  actor TEXT NOT NULL,               -- 你 | 并肩 | 系统
+  turn_id TEXT,                      -- agent 修订绑定的回合（messages 外键）
+  request_id TEXT,
+  tool_name TEXT,
+  summary TEXT,                      -- 人读摘要：操作描述 / 编辑统计 / 系统原因
+  content_md TEXT NOT NULL,          -- 全量快照
+  content_len INTEGER,
+  created_at TEXT DEFAULT (datetime('now','localtime')),
+  UNIQUE(user, note_uid, seq)
+);
+CREATE INDEX idx_rev_note ON note_revisions(user, note_uid, seq);
+CREATE INDEX idx_rev_turn ON note_revisions(user, turn_id);
+```
+
+- **去重**：写入时与该笔记最新修订 content_md 相同则跳过（系统替换/空转）。
+- **保留策略**：每篇笔记保留最近 500 条，超限修剪最旧（agent/恢复类修订
+  优先保留，修剪只动 user 连续编辑类）。总量预估：500×5KB×笔记数，MB 级。
+- **删除笔记**：级联删除修订（与 notes 现行硬删策略一致）。
+- notes 表 version CAS **不动**（保存粒度），账本是细粒度补充。
+
+### 3.3 API
+
+| 端点 | 用途 |
+|---|---|
+| `POST /api/note-revisions` | 页面写入 `{note_uid, origin, actor, turn_id?, request_id?, tool_name?, summary, content_md}`；服务端分配 seq、去重 |
+| `GET /api/note-revisions?note_uid=…&limit=50&before_seq=…` | 列表（不带 content_md），按 seq 倒序 |
+| `GET /api/note-revisions/get?id=…&context=3` | 单条详情：content_md + **context 块** + 前一版 content_md（供 diff） |
+
+**context 块（对话关联，服务端 join messages 拼装）**：
+
+- agent 修订：`turn` = `messages WHERE turn_id = 修订.turn_id` 全组
+  （用户请求原文 → 工具调用参数 → 工具结果 → 最终回复）；
+  另附 `before` / `after` = 同 session 相邻消息各 ≤3 条。
+- user / system 修订：无回合，按 created_at 取同 session 前后各 ≤3 条。
+- 直读 messages 全量，**不走 fetchHistory 的过滤逻辑**（历史面板要原始上下文）。
+
+token 鉴权与现有 /api/* 一致。
+
+### 3.4 历史 UI（二期）
+
+- 顶栏新按钮（`ph-clock-counter-clockwise`）：当前笔记修订时间线。
+- 行：时间 · 身份徽章（你=蓝/并肩=橙/系统=灰）· 工具名或摘要 · ±统计。
+- 点开修订 → 上：与前版的 **diff**（jsdiff 词级，+绿/-红，行级折叠长段）；
+  下："当时的对话"折叠区，聊天气泡样式渲染 context（用户右/并肩左/工具紧凑条）。
+- **恢复到此版本**：mdToNoteHTMLSafe(快照) → setEditorHTML → 保存 →
+  自动产生一条 system 修订"恢复到修订 #seq"。恢复是纯客户端流程，无服务端端点。
+- 现有单级"撤销修改"按钮保留（快捷入口），恢复面板是超集。
+
+## 4. 边界情况
+
+| 情况 | 处理 |
+|---|---|
+| `file://` 模式 | 账本 API 不可达 → 降级：仅内存缓冲，随保存降级策略 |
+| 工具执行失败 | 不写修订（回滚后内容与上一修订一致，去重规则兜底） |
+| 大笔记 | 快照照存（罕见 >100KB）；列表接口不带 content_md 控制载荷 |
+| docEpoch 换代 | 无需入账本——修订按时间序自然分段；system 修订的 summary 已记原因 |
+| 隐私 | content_md 全量入账本，与 notes 同库同令牌保护，无新增暴露面 |
+
+## 5. 分期与验收
+
+**一期：捕获 + 账本（数据先行，UI 缺位）**
+- [ ] island 事务分类 + agent 执行窗口归因
+- [ ] 三写入时机接线（agent/user 合并/system）
+- [ ] 表 + 三个 API + 去重/保留策略
+- [ ] 回归：ops-coverage 增断言——agent 改一次=1 条 agent 修订且 turn_id 可查回当轮请求原文；连续打字合并 1 条 user 修订；load 产生 system 修订
+- 验收：`curl GET /api/note-revisions?note_uid=…` 能还原今日任一次修改的来龙去脉
+
+**二期：历史面板 + diff + 恢复**
+- [ ] 顶栏入口 + 时间线 + 身份徽章
+- [ ] jsdiff 词级 diff 视图（依赖精确锁定新增 `diff` 包）
+- [ ] "当时的对话"上下文区（气泡样式）
+- [ ] 恢复到此版本 + 恢复入账
+- [ ] 回归：面板端到端（改→开面板→见归因→看 diff→看上下文→恢复→内容一致且多一条 system 修订）
+- 验收：用户口头场景"这笔是谁改的、当时聊了什么"全流程可答
+
+## 6. 明确不做
+
+- CRDT / 多人协作归属（无需求）
+- PM Steps 重放式历史（脆，快照已覆盖）
+- 跨笔记的修改时间线聚合（先单笔记）
+- 对话气泡反向挂"本次对话改了哪里"入口（设计已预留 turn_id 双向可查，实施留待需要时）
