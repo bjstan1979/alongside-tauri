@@ -35,3 +35,16 @@
   /* !important：运行时注入的 mantine 样式在级联中位于 <link> 之后，同特异性会压过本规则 */
   background-color: var(--bn-colors-menu-background, #ffffff) !important;
 }
+
+/* 图表预览放大：mermaid 给 svg 打的 max-width=自然宽度 会卡住放大（小图看不清），
+   预览区 svg 一律撑满块宽、等比缩放；点预览可全屏（lightbox 委托见宿主页） */
+.bn-diagram-preview{ min-height: 120px; }
+.bn-diagram-preview svg{
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  cursor: zoom-in;
+}
+/* 块根撑满：BN 的 .bn-block-content 是 flex，自定义块根 div 不设宽会收缩到内容宽，
+   svg 的 100% 就永远等于自然宽度（放大无效的根因） */
+#pmHost .bn-diagram-block{ width: 100%; }

@@ -3482,6 +3482,28 @@ hMenu.querySelectorAll("button").forEach(b => {
 document.addEventListener("click", e => {
   if(hDrop.classList.contains("open") && !hDrop.contains(e.target)) hDrop.classList.remove("open");
 });
+/* 全屏放大：图表预览 SVG / 图片块（样式 #lightbox 沿用；处理逻辑随旧 art 委托退役后重建为通用版） */
+document.addEventListener("click", e => {
+  if(e.ctrlKey || e.metaKey) return;   // Ctrl+点击是下锚，别抢
+  const svg = e.target.closest ? e.target.closest(".bn-diagram-preview svg") : null;
+  const img = e.target.closest ? e.target.closest('[data-content-type="image"] img') : null;
+  if(!svg && !img) return;
+  e.preventDefault();
+  const box = document.createElement("div");
+  box.id = "lightbox";
+  if(svg){
+    const clone = svg.cloneNode(true);
+    clone.removeAttribute("width"); clone.removeAttribute("height"); clone.removeAttribute("id");
+    clone.setAttribute("style", "max-width:92vw; max-height:92vh; width:auto; height:auto; background:#fff; border-radius:10px; padding:12px; box-shadow:0 24px 80px rgba(0,0,0,.5);");
+    box.appendChild(clone);
+  } else {
+    const big = document.createElement("img");
+    big.src = img.src;
+    box.appendChild(big);
+  }
+  document.body.appendChild(box);
+  box.addEventListener("click", () => box.remove());
+});
 function highlightSelection(){
   window.__alongsidePM.pmToggleMark(window.pmView, "highlight");
   saveAll();

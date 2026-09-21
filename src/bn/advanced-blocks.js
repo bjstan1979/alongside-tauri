@@ -61,7 +61,7 @@ export const diagramBlockConfig = createBlockConfig(() => ({
   propSchema: {
     engine: { default: "mermaid", values: ["mermaid", "plantuml", "graphviz"] },
     caption: { default: "" },
-    previewMode: { default: "split", values: ["preview", "source", "split"] },
+    previewMode: { default: "preview", values: ["preview", "source", "split"] },
   },
   content: "plain",
 }));
@@ -75,7 +75,7 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
       ? rawContent
       : "graph TD\n  A[想法] --> B[行动]\n  B --> C[结果]";
 
-    const [mode, setMode] = useState(props.block.props.previewMode || "split");
+    const [mode, setMode] = useState(props.block.props.previewMode || "preview");
     const [svg, setSvg] = useState("");   // 真实 mermaid SVG（空=未渲染出）
     const [err, setErr] = useState("");
     useEffect(() => {
