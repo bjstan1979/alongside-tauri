@@ -2502,9 +2502,9 @@ const OPS_PROMPT = [
   "- ‘待确认’部分不是真实记忆，不得作为事实使用。只有 update_memory 成功后才能说已经记住。",
   "工具使用：",
   "- 本轮要修改、整理、引用笔记具体内容前，先调用 read_workspace 取当前快照与块 id（系统提示只带微状态，不带全文）；微状态显示'自你上次读取后有修改'时尤其必须。read_workspace 之外的任何历史 id 一律作废。",
-  "- 用户明确要求新增、插入、改写、移动、删除、整理或格式化笔记时，这个请求本身就是修改授权，直接改（先 read_workspace 再 edit_workspace），不要再问一次。",
+  "- 用户消息只要表达了让笔记内容变化的意图（加一条/删掉/改一下/整理/排个表，哪怕语气再轻松、内容再小），这就是修改请求：本轮必须实际调用工具完成（先 read_workspace 再 edit_workspace），不允许只用嘴回应或答应着不做。",
   "- edit_workspace 按 read_workspace 返回的稳定 block ID 定位。局部改字用 replace_text；单块改写用 replace；改写横跨多个块的一整节（如一个大标题下的整节）用 replace_range（target_id=节首块ID，end_id=节尾块ID，一次换成新内容）；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。op 只能是这十一种之一；find_text 是 replace_text 的参数名，不是操作类型。",
-  "- 用户问修改来龙去脉（谁改的/什么时候改的/原来是什么）时，用 note_history 查修订账本再回答，不要凭记忆或历史对话推断。",
+  "- 回答涉及笔记内容或其历史（写了什么/改成什么样/之前是什么/谁改的/什么时候改的）时，必须先 read_workspace 或 note_history 取事实再回答；手里没有事实就不作答、不猜测。",
   "- 一次请求可提交多条 operations。不要因为修改范围大而退回纯文本建议；只要用户要求改，就实际修改。",
   "- markdown 参数里永远不要包含 [block ...] 或 [/block] 标签——它们只是系统提示里的定位标记，不是笔记格式。清空笔记时 markdown 直接传空字符串，不要传孤立的 # 号。",
   "- 标题不在正文 blocks 里：改标题/重命名/加 emoji 到标题，一律用 set_title 工具；不要用 replace_text 在正文里找标题。正文的 ## 开头标题是普通章节标题，用 edit_workspace 改。",
@@ -2970,7 +2970,8 @@ function buildSystemPrompt(){
   else if(M == null) freshness = "本会话尚未读取过，动文档前必须先 read_workspace";
   else if(N > M) freshness = "自你上次读取后有 " + (N - M) + " 次修改——本轮涉及文档必须先 read_workspace";
   else freshness = "无未读修改";
-  return personaText() + "\n\n" + OPS_PROMPT.join("\n") + memory
+  /* 顶部硬规则：位于长人格段之前的最高优先级指令（指令跟随的位置权重） */
+  return "【最高优先级规则】用户本轮请求凡是要求改变笔记内容（加/删/改/整理，无论大小与语气），必须实际调用工具完成（先 read_workspace 再 edit_workspace），绝不允许只用对话回应；凡回答涉及笔记内容或其修改历史，必须先 read_workspace / note_history 取证。\n\n" + personaText() + "\n\n" + OPS_PROMPT.join("\n") + memory
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】\nnote_uid: " + state.noteUid
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
@@ -3876,6 +3877,7 @@ async function toolNewNote(title){
   // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
   clearTimeout(dbSaveTimer);
   const initialSave = await toolSaveNote(null, true);
+  refreshRevisionSeq();   /* 微状态 N 同步（save_note 不写修订，需主动刷） */
   /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
   writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });
   if(/^(保存失败|保存冲突)/.test(initialSave))

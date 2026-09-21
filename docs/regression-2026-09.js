@@ -210,7 +210,7 @@ const waitPort = async (port, tries = 50) => {
       const r = await page.evaluate(() => new Promise((resolve) => {
         const m = addStreamingMsg();
         let leaked = false;
-        callRealAPI("用一句话问我一个关于这篇笔记的好奇问题。", null, t => {
+        callRealAPI("用一句话问我一个好奇的问题（今天心情怎么样这类，与笔记无关，不要调用任何工具）。", null, t => {
           if(t.includes("<think")) leaked = true;
           m.textContent = t;
         }).then(rep => { m.remove(); resolve({ body: rep.body, leaked }); })
