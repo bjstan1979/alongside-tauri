@@ -5,7 +5,9 @@
   "description": "陪伴式 AI 笔记工作区：ProseMirror 编辑器 + 本地桥接服务",
   "scripts": {
     "start": "node alongside-bridge.js",
-    "build": "esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js --jsx=automatic --loader:.jsx=jsx --loader:.woff=file --loader:.woff2=file --asset-names=bn-assets/[name]-[hash] --alias:@blocknote/react/style.css=./src/bn/empty.css",
+    "build": "npm run build:pm && npm run build:md",
+    "build:pm": "esbuild src/entry-pm.js --bundle --minify --format=iife --outfile=alongside-pm.js --jsx=automatic --loader:.jsx=jsx --loader:.woff=file --loader:.woff2=file --asset-names=bn-assets/[name]-[hash] --alias:@blocknote/react/style.css=./src/bn/empty.css",
+    "build:md": "esbuild src/entry-md.js --bundle --minify --format=iife --outfile=alongside-md.js",
     "test:audit": "node docs/regression-audit-fixes.js",
     "test": "npm run build && npm run test:unit && node docs/regression-2026-09.js && npm run test:audit && npm run test:ops",
     "test:unit": "node --test test/*.test.js",

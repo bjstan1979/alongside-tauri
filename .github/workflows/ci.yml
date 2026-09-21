@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 安装依赖
+        run: npm ci
+      - name: 安装 Playwright Firefox
+        run: npx playwright install --with-deps firefox
+      - name: 全量测试（build + 单测 + 3 套隔离回归，约 2-4 分钟）
+        run: npm test

@@ -6,6 +6,13 @@
  * 1. Agent expresses intent; runtime owns rendering, layout, and persistence.
  * 2. Human and AI manipulate the same semantic object.
  * 3. Agent touches only semantic tree hierarchy; manual layout / drag offsets must be preserved independently.
+ *
+ * 模块状态（2026-09 决策，详见 docs/design-decisions.md §11）：
+ * - 投影层（bnBlockToProto/protoBlockToBN/applyProtoPatch）在产：__alongsideBN 协议工具面使用中。
+ * - 事务引擎（§20-22 AIProtocolEngine，propose/commit/undo）已冻结未接线：
+ *   生产编辑链路走 island.jsx 的 applyWorkspaceOps（快照回滚），两者平行。冻结期间
+ *   引擎不得改动；若要启用须先做双轨合并设计，不要带两套事务系统上线。
+ * - test/ai-protocol.test.js 是引擎重启时的安全网，冻结期间也保持全绿。
  */
 
 // ============================================================================
@@ -1109,6 +1116,9 @@ function resetRegistry() {
 
 // ============================================================================
 // Sections 20, 21, 22: Concurrency, Change Preview & AI Undo Transaction
+// ----------------------------------------------------------------------------
+// ⚠️ FROZEN（2026-09 决策）：本节引擎未接入生产链路（编辑走 island.jsx applyWorkspaceOps）。
+// 冻结期间不新增能力、不修小鲴；重启前先读 docs/design-decisions.md 对应条目做双轨合并设计。
 // ============================================================================
 
 class AIProtocolEngine {

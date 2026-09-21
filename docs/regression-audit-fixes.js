@@ -10,7 +10,7 @@ const os = require("os");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-audit-fixes-"));
-for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-pm.css"])
+for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
 const TOKEN = "AUDIT_FIX_TOKEN";
 fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode:0o600 });
@@ -652,7 +652,7 @@ const model = http.createServer((req, res) => {
 
   // 真实旧 schema 迁移：重复非空 UID 与缺失 UID 都只能重新编号，任何笔记行都不能被删除。
   const migDir = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-uid-migration-"));
-  for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-pm.css"])
+  for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(migDir, f));
   const legacy = new DatabaseSync(path.join(migDir, "alongside.db"));
   legacy.exec(`CREATE TABLE notes (

@@ -33,7 +33,7 @@ const waitPort = async (port, tries = 50) => {
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-opstest-"));
-  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-pm.css"])
+  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
   const port = 8900 + Math.floor(Math.random() * 90);

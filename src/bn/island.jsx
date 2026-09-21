@@ -560,6 +560,10 @@ const api = {
 };
 window.__alongsidePM = api;
 
+/* ---- 契约版本与能力探测：宿主可据此降级，方法增删/语义变更须递增 contractVersion 并同步 docs/ ---- */
+api.contractVersion = 1;
+api.supports = name => typeof api[name] === "function";
+
 /* ---------- AI Block Protocol（阶段 1 最小面，工具接线在协议任务中扩展） ---------- */
 /* 协议块投影：BN block ↔ {id, type, data}（block_design.md v0.1 形状） */
 

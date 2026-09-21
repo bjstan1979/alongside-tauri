@@ -10,6 +10,7 @@
    数据库文件：同目录 alongside.db，可直接用 sqlite3 命令查看 */
 "use strict";
 const http = require("http");
+const zlib = require("zlib");
 const { execFile } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -65,8 +66,9 @@ function log(...a){ console.log(new Date().toLocaleTimeString("zh-CN", {hour12:f
 
 /* ---------- 数据库 ---------- */
 const db = new DatabaseSync(DB_PATH);
+db.exec("PRAGMA journal_mode = WAL;");
+db.exec("PRAGMA busy_timeout = 3000;");   // 外部进程（sqlite3 CLI 等）同写时等待而非立即 SQLITE_BUSY
 db.exec(`
-  PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session TEXT NOT NULL,            -- 会话标识（笔记标题变化或"翻篇"时开启新会话）
@@ -212,8 +214,9 @@ function json(res, code, obj){
   res.writeHead(code, {"Content-Type": "application/json; charset=utf-8", "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff"});
   res.end(JSON.stringify(obj));
 }
-/* 笔记删除（DELETE /api/notes 与兼容路由 POST /api/notes/delete 共用） */
-function deleteNote({ note_uid, id }){
+/* 笔记删除（DELETE /api/notes 与兼容路由 POST /api/notes/delete 共用）。
+   USER 必须由调用方显式传入：本函数在模块作用域，看不到请求回调内的 let USER。 */
+function deleteNote(USER, { note_uid, id }){
   if(!note_uid && !id) return { status: 400, body: { error: "note_uid required" } };
   const r = note_uid
     ? db.prepare("DELETE FROM notes WHERE note_uid=? AND user=?").run(String(note_uid), USER)
@@ -221,6 +224,17 @@ function deleteNote({ note_uid, id }){
   if(!r.changes) return { status: 404, body: { error: "笔记不存在" } };
   log("笔记删除 " + (note_uid || ("id=" + id)), "by", USER);
   return { status: 200, body: { ok: true } };
+}
+
+/* 字数统计：线性扫描代替 match 巨型数组（长文每次保存都调用）。
+   语义与原正则 [\u4e00-\u9fa5a-zA-Z0-9] 逐字符一致（含代理对不计）。 */
+function countWords(s){
+  let n = 0;
+  for(let i = 0; i < s.length; i++){
+    const c = s.charCodeAt(i);
+    if((c >= 0x4e00 && c <= 0x9fa5) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57)) n++;
+  }
+  return n;
 }
 
 /* ---------- AnySearch 网络搜索与网页正文提取 ---------- */
@@ -254,7 +268,7 @@ function generateImage(prompt){
     const args = ["image", "generate", "--prompt", prompt, "--out", out, "--quiet", "--non-interactive", "--timeout", "240"];
     log("mmx:", args.join(" ").slice(0, 120) + "…");
     execFile("mmx", args, { timeout: 250000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if(err) return reject(new Error(err.message + (stderr ? "\n" + stderr.slice(0, 300) : "")));
+      if(err){ fs.unlink(out, ()=>{}); return reject(new Error(err.message + (stderr ? "\n" + stderr.slice(0, 300) : ""))); }
       fs.readFile(out, (e2, buf) => {
         fs.unlink(out, ()=>{});
         if(e2) return reject(new Error("生成成功但读取图片失败：" + e2.message));
@@ -283,6 +297,346 @@ function saveDataUrlImage(dataUrl){
     });
   });
 }
+
+/* ---------- 静态资源：白名单 + gzip + ETag 协商缓存 ----------
+   策略：Cache-Control: no-cache（每次都协商，ETag 命中即 304 空体，绝不陈旧）；
+   核心文本资产（html/js/css）内存缓存原始与 gzip 两份，避免每请求重压；
+   字体/图片体积小或已压缩：不 gzip、不驻内存，每次读盘但 304 可免传输。 */
+const TEXT_MIME = new Set(["text/html; charset=utf-8", "text/javascript; charset=utf-8", "text/css; charset=utf-8"]);
+const CORE_STATIC = new Set(["alongside-notes.html", "alongside-pm.js", "alongside-pm.css"]);
+const staticCache = new Map();   // file -> { mtimeMs, size, raw, gz }
+function mimeByExt(p){
+  return { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8",
+    ".png":"image/png", ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".gif":"image/gif", ".webp":"image/webp",
+    ".woff":"font/woff", ".woff2":"font/woff2" }[path.extname(p).toLowerCase()] || "application/octet-stream";
+}
+function serveStatic(req, res, file){
+  const full = path.join(ROOT, file);
+  let st;
+  try{ st = fs.statSync(full); }
+  catch(e){ res.writeHead(404, {"Cache-Control":"no-store"}); return res.end("not found"); }
+  const etag = 'W/"' + st.size.toString(36) + "-" + Math.ceil(st.mtimeMs).toString(36) + '"';
+  const baseHeaders = { "Content-Type": mimeByExt(full), "ETag": etag, "Cache-Control": "no-cache", "X-Content-Type-Options":"nosniff", "Vary":"Accept-Encoding" };
+  const inm = req.headers["if-none-match"];
+  if(inm && String(inm).split(",").map(s => s.trim()).some(t => t === etag || t === "*")){
+    res.writeHead(304, baseHeaders);
+    return res.end();
+  }
+  if(CORE_STATIC.has(file)){
+    let entry = staticCache.get(file);
+    if(!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size){
+      const raw = fs.readFileSync(full);
+      entry = { mtimeMs: st.mtimeMs, size: st.size, raw, gz: TEXT_MIME.has(mimeByExt(full)) ? zlib.gzipSync(raw) : null };
+      staticCache.set(file, entry);
+    }
+    const canGzip = entry.gz && String(req.headers["accept-encoding"] || "").includes("gzip");
+    if(canGzip) baseHeaders["Content-Encoding"] = "gzip";
+    res.writeHead(200, baseHeaders);
+    return res.end(req.method === "HEAD" ? undefined : (canGzip ? entry.gz : entry.raw));
+  }
+  fs.readFile(full, (err, buf) => {
+    if(err){ res.writeHead(404, {"Cache-Control":"no-store"}); return res.end("not found"); }
+    res.writeHead(200, baseHeaders);
+    res.end(req.method === "HEAD" ? undefined : buf);
+  });
+}
+
+/* ---------- 路由表：声明式注册 + 请求上下文 ----------
+   handler 统一收到 ctx = { req, res, u, USER }；USER 由入口一次性鉴权解出后显式传入。
+   教训：旧实现的 deleteNote 是模块级函数却引用请求回调内的 let USER，
+   严格模式必抛 ReferenceError，笔记删除整链 500（隐式共享上下文缺陷类）。
+   未匹配路由的请求落到末尾静态白名单分支（与历史行为一致：
+   API 路径 + 未注册方法 → 405；GET/HEAD 未注册路径 → 404）。 */
+const ROUTES = [];
+function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
+
+/* ---- 跨会话长期记忆 ---- */
+route("GET", "/api/memory", async ({ res, USER }) => {
+  try{
+    const content = fs.readFileSync(memoryPathFor(USER), "utf8");
+    return json(res, 200, { content });
+  }catch(err){
+    if(err.code === "ENOENT") return json(res, 200, { content:"" });
+    throw err;
+  }
+});
+route("POST", "/api/memory", async ({ req, res, USER }) => {
+  const { content, expected_content } = JSON.parse(await readBody(req) || "{}");
+  if(typeof content !== "string") return json(res, 400, { error:"content required" });
+  if(Buffer.byteLength(content, "utf8") > 256 * 1024) return json(res, 413, { error:"memory too large" });
+  let current = "";
+  const memPath = memoryPathFor(USER);
+  try{ current = fs.readFileSync(memPath, "utf8"); }catch(err){ if(err.code !== "ENOENT") throw err; }
+  if(typeof expected_content === "string" && expected_content !== current){
+    return json(res, 409, { error:"memory changed", content:current });
+  }
+  const tmp = memPath + ".tmp-" + process.pid + "-" + Date.now();
+  fs.writeFileSync(tmp, content, { encoding:"utf8", mode:0o600 });
+  fs.renameSync(tmp, memPath);
+  try{ fs.chmodSync(memPath, 0o600); }catch(e){}
+  log("长期记忆已保存:", content.length + "字符");
+  return json(res, 200, { ok:true });
+});
+
+/* ---- 对话历史 ---- */
+route("POST", "/api/messages", async ({ req, res, USER }) => {
+  const b = JSON.parse(await readBody(req));
+  if(!b.role || (!b.text && !b.tool_calls)) return json(res, 400, { error: "role and text/tool_calls required" });
+  const r = db.prepare(`INSERT INTO messages
+    (user, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(USER, String(b.session || "default"), String(b.role), b.quote ? String(b.quote) : null,
+      String(b.text || ""), b.meta ? JSON.stringify(b.meta) : null,
+      b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
+      b.tool_call_id ? String(b.tool_call_id) : null, b.tool_name ? String(b.tool_name) : null,
+      b.tool_calls ? JSON.stringify(b.tool_calls) : null, b.status ? String(b.status) : null);
+  return json(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
+});
+route("GET", "/api/messages", async ({ u, res, USER }) => {
+  const limit = clampLimit(u.searchParams.get("limit"), 100, 1000);
+  const turnLimit = u.searchParams.has("turns") ? clampLimit(u.searchParams.get("turns"), 0, 50) : 0;
+  const session = u.searchParams.get("session");
+  const cols = "id, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status, created_at";
+  let rows = session
+    ? db.prepare(`SELECT ${cols} FROM messages WHERE user=? AND session=? ORDER BY id DESC LIMIT ?`).all(USER, String(session), limit)
+    : db.prepare(`SELECT ${cols} FROM messages WHERE user=? ORDER BY id DESC LIMIT ?`).all(USER, limit);
+  rows.reverse();
+  if(turnLimit && session){
+    const ids = [];
+    for(let i=rows.length-1; i>=0; i--){
+      const id = rows[i].turn_id || "legacy-" + rows[i].id;
+      if(!ids.includes(id)) ids.push(id);
+      if(ids.length >= turnLimit) break;
+    }
+    const keep = new Set(ids);
+    rows = rows.filter(r => keep.has(r.turn_id || "legacy-" + r.id));
+  }
+  return json(res, 200, { messages: rows });
+});
+// 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
+route("POST", "/api/session", async ({ req, res, USER }) => {
+  const { action, session, note_uid } = JSON.parse(await readBody(req));
+  if(note_uid != null && !/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(String(note_uid)))
+    return json(res, 400, { error:"invalid note_uid" });
+  const putState = (key, value) => db.prepare("INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key + USER, value);
+  if(action === "new"){
+    const s = "s-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex");
+    putState("cur_session_", s);
+    putState("cur_note_uid_", note_uid ? String(note_uid) : "");
+    log("新会话:", s, note_uid || "");
+    return json(res, 200, { session:s, note_uid:note_uid || null });
+  }
+  if(action === "set" && session){
+    putState("cur_session_", String(session));
+    if(note_uid != null) putState("cur_note_uid_", String(note_uid));
+    return json(res, 200, { session:String(session), note_uid:note_uid || null });
+  }
+  return json(res, 400, { error: "unknown action" });
+});
+route("GET", "/api/session", async ({ res, USER }) => {
+  const row = db.prepare("SELECT value FROM state WHERE key=?").get("cur_session_" + USER);
+  const note = db.prepare("SELECT value FROM state WHERE key=?").get("cur_note_uid_" + USER);
+  return json(res, 200, { session:row?.value || null, note_uid:note?.value || null });
+});
+
+/* ---- 笔记存取 ---- */
+route("POST", "/api/notes", async ({ req, res, USER }) => {
+  const b = JSON.parse(await readBody(req));
+  if(!b.title || typeof b.content_md !== "string") return json(res, 400, { error: "title and content_md required" });
+  const title = String(b.title).slice(0, 300);
+  const session = String(b.session || "default").slice(0, 300);
+  const contentMd = String(b.content_md);
+  const contentHtml = b.content_html == null ? null : String(b.content_html);
+  const words = countWords(contentMd);
+  const expectedVersion = b.expected_version == null ? null : Number(b.expected_version);
+  if(expectedVersion != null && (!Number.isInteger(expectedVersion) || expectedVersion < 1))
+    return json(res, 400, { error:"expected_version must be a positive integer" });
+  const requestedUid = b.note_uid == null ? "" : String(b.note_uid).slice(0, 100);
+  if(requestedUid && !/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(requestedUid))
+    return json(res, 400, { error:"invalid note_uid" });
+  /* 身份只认 note_uid（旧客户端暂可用 id）。标题和 session 从不参与匹配，
+     因而同名同内容笔记也不会互相覆盖。 */
+  let existing = requestedUid
+    ? db.prepare("SELECT id, note_uid, version FROM notes WHERE note_uid=? AND user=?").get(requestedUid, USER)
+    : (b.id ? db.prepare("SELECT id, note_uid, version FROM notes WHERE id=? AND user=?").get(Number(b.id), USER) : null);
+  if(b.id && existing && Number(b.id) !== existing.id)
+    return json(res, 409, { error:"note identity mismatch", id:existing.id, note_uid:existing.note_uid });
+  if((requestedUid || b.id) && !existing && b.id) return json(res, 404, { error:"note not found" });
+  if(existing){
+    if(expectedVersion == null)
+      return json(res, 409, { error:"expected_version required for existing note", id:existing.id, note_uid:existing.note_uid, version:existing.version });
+    if(expectedVersion !== existing.version)
+      return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid, version:existing.version });
+    const r = db.prepare(`UPDATE notes SET session=?, title=?, content_md=?, content_html=?, words=?,
+      version=version+1, updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?`)
+      .run(session, title, contentMd, contentHtml, words, existing.id, USER, existing.version);
+    if(!r.changes) return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid });
+    return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, version:existing.version + 1, updated:true });
+  }
+  if(requestedUid && db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(requestedUid))
+    return json(res, 409, { error:"note_uid already exists" });
+  let uid = requestedUid || noteUid();
+  while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid)) uid = noteUid();
+  const r = db.prepare("INSERT INTO notes (user, note_uid, session, title, content_md, content_html, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
+    .run(USER, uid, session, title, contentMd, contentHtml, words);
+  log("笔记保存:", uid, title.slice(0, 30), words + "字");
+  return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, version:1, updated:false });
+});
+route("GET", "/api/notes", async ({ u, res, USER }) => {
+  // 列表（供 AI 查询"我有哪些笔记"）与搜索
+  const q = u.searchParams.get("q");
+  const limit = clampLimit(u.searchParams.get("limit"), 50, 200);
+  let rows;
+  if(q){
+    const like = "%" + q + "%";
+    rows = db.prepare(
+      "SELECT id, note_uid, session, title, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? OR content_md LIKE ?) ORDER BY updated_at DESC LIMIT ?"
+    ).all(USER, like, like, limit);
+  } else {
+    rows = db.prepare(
+      "SELECT id, note_uid, session, title, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?"
+    ).all(USER, limit);
+  }
+  return json(res, 200, { notes: rows });
+});
+route("POST", "/api/notes/get", async ({ req, res, USER }) => {
+  const { note_uid, id, title, session } = JSON.parse(await readBody(req));
+  let row;
+  if(note_uid) row = db.prepare("SELECT * FROM notes WHERE note_uid=? AND user=?").get(String(note_uid), USER);
+  else if(id) row = db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(Number(id), USER);
+  else if(session){
+    const rows = db.prepare("SELECT * FROM notes WHERE user=? AND session=? ORDER BY updated_at DESC, id DESC LIMIT 2").all(USER, String(session));
+    if(rows.length > 1) return json(res, 409, { error:"同一会话有多篇笔记，请使用 note_uid", candidates:rows.map(r => ({note_uid:r.note_uid,title:r.title})) });
+    row = rows[0];
+  }else if(title){
+    const rows = db.prepare("SELECT * FROM notes WHERE user=? AND title=? ORDER BY updated_at DESC, id DESC LIMIT 20").all(USER, String(title));
+    if(rows.length > 1) return json(res, 409, { error:"存在多篇同名笔记，请使用 note_uid", candidates:rows.map(r => ({note_uid:r.note_uid,title:r.title,updated_at:r.updated_at})) });
+    row = rows[0];
+  }
+  if(!row) return json(res, 404, { error: "笔记不存在" });
+  return json(res, 200, { note: row });
+});
+route("DELETE", "/api/notes", async ({ req, res, USER }) => {
+  const r = deleteNote(USER, JSON.parse(await readBody(req) || "{}"));
+  return json(res, r.status, r.body);
+});
+// 兼容路由：历史测试脚本用 POST /api/notes/delete（DELETE 方法在 sendBeacon 等场景不便）；等价转发
+route("POST", "/api/notes/delete", async ({ req, res, USER }) => {
+  const r = deleteNote(USER, JSON.parse(await readBody(req) || "{}"));
+  return json(res, r.status, r.body);
+});
+route("POST", "/api/notes/search", async ({ req, res, USER }) => {
+  // 全文搜索（对话+笔记一起搜，供 AI 回答"我当时写了什么/说过什么"）
+  const { q } = JSON.parse(await readBody(req) || "{}");
+  if(!q) return json(res, 400, { error: "q required" });
+  const like = "%" + q + "%";
+  const noteHits = db.prepare(
+    "SELECT 'note' as kind, id, note_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? OR title LIKE ?) ORDER BY updated_at DESC LIMIT 20"
+  ).all(USER, like, like);
+  const msgHits = db.prepare(
+    "SELECT 'message' as kind, id, session as ref, substr(text, 1, 400) as snippet, created_at as at FROM messages WHERE user=? AND text LIKE ? ORDER BY id DESC LIMIT 20"
+  ).all(USER, like);
+  return json(res, 200, { notes: noteHits, messages: msgHits });
+});
+
+/* ---- 用户管理（仅 owner）---- */
+route("POST", "/api/users", async ({ req, res, USER }) => {
+  if(USER !== "owner") return json(res, 403, { error: "只有主令牌（owner）可以创建用户" });
+  const { name } = JSON.parse(await readBody(req) || "{}");
+  const uname = String(name || "").trim();
+  if(!/^[a-zA-Z0-9_-]{1,32}$/.test(uname)) return json(res, 400, { error: "用户名只能用字母/数字/_/-，长度 1-32" });
+  if(uname.toLowerCase() === "owner") return json(res, 400, { error: "owner 是系统保留用户名" });
+  const existing = db.prepare("SELECT token, name FROM users WHERE lower(name)=lower(?) ORDER BY rowid LIMIT 1").get(uname);
+  if(existing) return json(res, 200, { ok: true, user: existing.name, token: existing.token, existed: true });
+  const token = crypto.randomBytes(16).toString("hex");
+  db.prepare("INSERT INTO users (token, name) VALUES (?, ?)").run(token, uname);
+  log("创建用户:", uname);
+  return json(res, 200, { ok: true, user: uname, token });
+});
+route("GET", "/api/users", async ({ res, USER }) => {
+  if(USER !== "owner") return json(res, 403, { error: "只有主令牌可以查看用户列表" });
+  return json(res, 200, { users: db.prepare("SELECT name, token, created_at FROM users ORDER BY created_at").all() });
+});
+
+/* ---- 运行日志 ---- */
+route("POST", "/api/logs", async ({ req, res, USER }) => {
+  const entries = JSON.parse(await readBody(req));
+  const list = Array.isArray(entries) ? entries : [entries];
+  if(list.length > 500) return json(res, 413, { error:"单次最多写入 500 条日志" });
+  const stmt = db.prepare("INSERT INTO events (user, level, tag, detail) VALUES (?, ?, ?, ?)");
+  db.exec("BEGIN");   // 批量日志一条事务：失败整体回滚，也避免逐条自动提交的开销
+  try{
+    for(const e of list) stmt.run(USER, String(e.level || "INFO").slice(0,10), String(e.tag || "").slice(0,60), String(e.detail || "").slice(0, 2000));
+    db.exec("COMMIT");
+  }catch(e){ db.exec("ROLLBACK"); throw e; }
+  return json(res, 200, { ok: true, count: list.length });
+});
+route("GET", "/api/logs", async ({ u, res, USER }) => {
+  const limit = clampLimit(u.searchParams.get("limit"), 200, 1000);
+  const rows = db.prepare("SELECT level, tag, detail, created_at FROM events WHERE user=? ORDER BY id DESC LIMIT ?").all(USER, limit);
+  return json(res, 200, { logs: rows });
+});
+route("DELETE", "/api/logs", async ({ res, USER }) => {
+  db.prepare("DELETE FROM events WHERE user=?").run(USER);
+  log("日志已清空:", USER);
+  return json(res, 200, { ok: true });
+});
+
+/* ---- 网络搜索 ---- */
+route("POST", "/api/search", async ({ req, res }) => {
+  const { query, max_results } = JSON.parse(await readBody(req));
+  if(!query) return json(res, 400, { error: "query required" });
+  try{
+    const raw = await webSearch(query, clampLimit(max_results, 5, 10));
+    log("search OK:", String(query).slice(0, 50));
+    return json(res, 200, { raw });
+  }catch(err){
+    log("search FAIL:", String(err.message).slice(0, 150));
+    return json(res, 500, { error: err.message });
+  }
+});
+
+/* ---- 网页正文提取 ---- */
+route("POST", "/api/extract", async ({ req, res }) => {
+  const { url } = JSON.parse(await readBody(req) || "{}");
+  if(!url) return json(res, 400, { error: "url required" });
+  try{
+    const raw = await webExtract(url);
+    log("extract OK:", String(url).slice(0, 120));
+    return json(res, 200, { raw });
+  }catch(err){
+    log("extract FAIL:", String(err.message).slice(0, 150));
+    return json(res, 500, { error: err.message });
+  }
+});
+
+/* ---- 图片生成 ---- */
+route("POST", "/api/image", async ({ req, res }) => {
+  const { prompt } = JSON.parse(await readBody(req));
+  if(!prompt) return json(res, 400, { error: "prompt required" });
+  try{
+    const dataUrl = await generateImage(String(prompt).slice(0, 2000));
+    log("image OK:", String(prompt).slice(0, 60));
+    return json(res, 200, { dataUrl });
+  }catch(err){
+    log("image FAIL:", String(err.message).slice(0, 200));
+    return json(res, 500, { error: err.message });
+  }
+});
+
+/* ---- 图片落盘 ---- */
+route("POST", "/api/upload_image", async ({ req, res }) => {
+  const { dataUrl } = JSON.parse(await readBody(req));
+  if(!dataUrl) return json(res, 400, { error: "dataUrl required" });
+  try{
+    const url = await saveDataUrlImage(dataUrl);
+    log("upload_image OK:", url);
+    return json(res, 200, { url });
+  }catch(err){
+    log("upload_image FAIL:", String(err.message).slice(0, 150));
+    return json(res, 500, { error: err.message });
+  }
+});
 
 /* ---------- HTTP 服务 ---------- */
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
@@ -313,293 +667,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   try{
-    /* ---- 跨会话长期记忆 ---- */
-    if(u.pathname === "/api/memory" && req.method === "GET"){
-      try{
-        const content = fs.readFileSync(memoryPathFor(USER), "utf8");
-        return json(res, 200, { content });
-      }catch(err){
-        if(err.code === "ENOENT") return json(res, 200, { content:"" });
-        throw err;
-      }
-    }
-    if(u.pathname === "/api/memory" && req.method === "POST"){
-      const { content, expected_content } = JSON.parse(await readBody(req) || "{}");
-      if(typeof content !== "string") return json(res, 400, { error:"content required" });
-      if(Buffer.byteLength(content, "utf8") > 256 * 1024) return json(res, 413, { error:"memory too large" });
-      let current = "";
-      const memPath = memoryPathFor(USER);
-      try{ current = fs.readFileSync(memPath, "utf8"); }catch(err){ if(err.code !== "ENOENT") throw err; }
-      if(typeof expected_content === "string" && expected_content !== current){
-        return json(res, 409, { error:"memory changed", content:current });
-      }
-      const tmp = memPath + ".tmp-" + process.pid + "-" + Date.now();
-      fs.writeFileSync(tmp, content, { encoding:"utf8", mode:0o600 });
-      fs.renameSync(tmp, memPath);
-      try{ fs.chmodSync(memPath, 0o600); }catch(e){}
-      log("长期记忆已保存:", content.length + "字符");
-      return json(res, 200, { ok:true });
-    }
-
-    /* ---- 对话历史 ---- */
-    if(u.pathname === "/api/messages" && req.method === "POST"){
-      const b = JSON.parse(await readBody(req));
-      if(!b.role || (!b.text && !b.tool_calls)) return json(res, 400, { error: "role and text/tool_calls required" });
-      const r = db.prepare(`INSERT INTO messages
-        (user, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(USER, String(b.session || "default"), String(b.role), b.quote ? String(b.quote) : null,
-          String(b.text || ""), b.meta ? JSON.stringify(b.meta) : null,
-          b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
-          b.tool_call_id ? String(b.tool_call_id) : null, b.tool_name ? String(b.tool_name) : null,
-          b.tool_calls ? JSON.stringify(b.tool_calls) : null, b.status ? String(b.status) : null);
-      return json(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
-    }
-    if(u.pathname === "/api/messages" && req.method === "GET"){
-      const limit = clampLimit(u.searchParams.get("limit"), 100, 1000);
-      const turnLimit = u.searchParams.has("turns") ? clampLimit(u.searchParams.get("turns"), 0, 50) : 0;
-      const session = u.searchParams.get("session");
-      const cols = "id, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status, created_at";
-      let rows = session
-        ? db.prepare(`SELECT ${cols} FROM messages WHERE user=? AND session=? ORDER BY id DESC LIMIT ?`).all(USER, String(session), limit)
-        : db.prepare(`SELECT ${cols} FROM messages WHERE user=? ORDER BY id DESC LIMIT ?`).all(USER, limit);
-      rows.reverse();
-      if(turnLimit && session){
-        const ids = [];
-        for(let i=rows.length-1; i>=0; i--){
-          const id = rows[i].turn_id || "legacy-" + rows[i].id;
-          if(!ids.includes(id)) ids.push(id);
-          if(ids.length >= turnLimit) break;
-        }
-        const keep = new Set(ids);
-        rows = rows.filter(r => keep.has(r.turn_id || "legacy-" + r.id));
-      }
-      return json(res, 200, { messages: rows });
-    }
-    // 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
-    if(u.pathname === "/api/session" && req.method === "POST"){
-      const { action, session, note_uid } = JSON.parse(await readBody(req));
-      if(note_uid != null && !/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(String(note_uid)))
-        return json(res, 400, { error:"invalid note_uid" });
-      const putState = (key, value) => db.prepare("INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key + USER, value);
-      if(action === "new"){
-        const s = "s-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex");
-        putState("cur_session_", s);
-        putState("cur_note_uid_", note_uid ? String(note_uid) : "");
-        log("新会话:", s, note_uid || "");
-        return json(res, 200, { session:s, note_uid:note_uid || null });
-      }
-      if(action === "set" && session){
-        putState("cur_session_", String(session));
-        if(note_uid != null) putState("cur_note_uid_", String(note_uid));
-        return json(res, 200, { session:String(session), note_uid:note_uid || null });
-      }
-      return json(res, 400, { error: "unknown action" });
-    }
-    if(u.pathname === "/api/session" && req.method === "GET"){
-      const row = db.prepare("SELECT value FROM state WHERE key=?").get("cur_session_" + USER);
-      const note = db.prepare("SELECT value FROM state WHERE key=?").get("cur_note_uid_" + USER);
-      return json(res, 200, { session:row?.value || null, note_uid:note?.value || null });
-    }
-
-    /* ---- 笔记存取 ---- */
-    if(u.pathname === "/api/notes" && req.method === "POST"){
-      const b = JSON.parse(await readBody(req));
-      if(!b.title || typeof b.content_md !== "string") return json(res, 400, { error: "title and content_md required" });
-      const title = String(b.title).slice(0, 300);
-      const session = String(b.session || "default").slice(0, 300);
-      const contentMd = String(b.content_md);
-      const contentHtml = b.content_html == null ? null : String(b.content_html);
-      const words = (contentMd.match(/[\u4e00-\u9fa5a-zA-Z0-9]/g) || []).length;
-      const expectedVersion = b.expected_version == null ? null : Number(b.expected_version);
-      if(expectedVersion != null && (!Number.isInteger(expectedVersion) || expectedVersion < 1))
-        return json(res, 400, { error:"expected_version must be a positive integer" });
-      const requestedUid = b.note_uid == null ? "" : String(b.note_uid).slice(0, 100);
-      if(requestedUid && !/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(requestedUid))
-        return json(res, 400, { error:"invalid note_uid" });
-      /* 身份只认 note_uid（旧客户端暂可用 id）。标题和 session 从不参与匹配，
-         因而同名同内容笔记也不会互相覆盖。 */
-      let existing = requestedUid
-        ? db.prepare("SELECT id, note_uid, version FROM notes WHERE note_uid=? AND user=?").get(requestedUid, USER)
-        : (b.id ? db.prepare("SELECT id, note_uid, version FROM notes WHERE id=? AND user=?").get(Number(b.id), USER) : null);
-      if(b.id && existing && Number(b.id) !== existing.id)
-        return json(res, 409, { error:"note identity mismatch", id:existing.id, note_uid:existing.note_uid });
-      if((requestedUid || b.id) && !existing && b.id) return json(res, 404, { error:"note not found" });
-      if(existing){
-        if(expectedVersion == null)
-          return json(res, 409, { error:"expected_version required for existing note", id:existing.id, note_uid:existing.note_uid, version:existing.version });
-        if(expectedVersion !== existing.version)
-          return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid, version:existing.version });
-        const r = db.prepare(`UPDATE notes SET session=?, title=?, content_md=?, content_html=?, words=?,
-          version=version+1, updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?`)
-          .run(session, title, contentMd, contentHtml, words, existing.id, USER, existing.version);
-        if(!r.changes) return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid });
-        return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, version:existing.version + 1, updated:true });
-      }
-      if(requestedUid && db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(requestedUid))
-        return json(res, 409, { error:"note_uid already exists" });
-      let uid = requestedUid || noteUid();
-      while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid)) uid = noteUid();
-      const r = db.prepare("INSERT INTO notes (user, note_uid, session, title, content_md, content_html, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
-        .run(USER, uid, session, title, contentMd, contentHtml, words);
-      log("笔记保存:", uid, title.slice(0, 30), words + "字");
-      return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, version:1, updated:false });
-    }
-    if(u.pathname === "/api/notes" && req.method === "GET"){
-      // 列表（供 AI 查询"我有哪些笔记"）与搜索
-      const q = u.searchParams.get("q");
-      const limit = clampLimit(u.searchParams.get("limit"), 50, 200);
-      let rows;
-      if(q){
-        const like = "%" + q + "%";
-        rows = db.prepare(
-          "SELECT id, note_uid, session, title, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? OR content_md LIKE ?) ORDER BY updated_at DESC LIMIT ?"
-        ).all(USER, like, like, limit);
-      } else {
-        rows = db.prepare(
-          "SELECT id, note_uid, session, title, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?"
-        ).all(USER, limit);
-      }
-      return json(res, 200, { notes: rows });
-    }
-    if(u.pathname === "/api/notes/get" && req.method === "POST"){
-      const { note_uid, id, title, session } = JSON.parse(await readBody(req));
-      let row;
-      if(note_uid) row = db.prepare("SELECT * FROM notes WHERE note_uid=? AND user=?").get(String(note_uid), USER);
-      else if(id) row = db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(Number(id), USER);
-      else if(session){
-        const rows = db.prepare("SELECT * FROM notes WHERE user=? AND session=? ORDER BY updated_at DESC, id DESC LIMIT 2").all(USER, String(session));
-        if(rows.length > 1) return json(res, 409, { error:"同一会话有多篇笔记，请使用 note_uid", candidates:rows.map(r => ({note_uid:r.note_uid,title:r.title})) });
-        row = rows[0];
-      }else if(title){
-        const rows = db.prepare("SELECT * FROM notes WHERE user=? AND title=? ORDER BY updated_at DESC, id DESC LIMIT 20").all(USER, String(title));
-        if(rows.length > 1) return json(res, 409, { error:"存在多篇同名笔记，请使用 note_uid", candidates:rows.map(r => ({note_uid:r.note_uid,title:r.title,updated_at:r.updated_at})) });
-        row = rows[0];
-      }
-      if(!row) return json(res, 404, { error: "笔记不存在" });
-      return json(res, 200, { note: row });
-    }
-    if(u.pathname === "/api/notes" && req.method === "DELETE"){
-      const r = deleteNote(JSON.parse(await readBody(req) || "{}"));
-      return json(res, r.status, r.body);
-    }
-    // 兼容路由：历史测试脚本用 POST /api/notes/delete（DELETE 方法在 sendBeacon 等场景不便）；等价转发
-    if(u.pathname === "/api/notes/delete" && req.method === "POST"){
-      const r = deleteNote(JSON.parse(await readBody(req) || "{}"));
-      return json(res, r.status, r.body);
-    }
-    if(u.pathname === "/api/notes/search" && req.method === "POST"){
-      // 全文搜索（对话+笔记一起搜，供 AI 回答"我当时写了什么/说过什么"）
-      const { q } = JSON.parse(await readBody(req) || "{}");
-      if(!q) return json(res, 400, { error: "q required" });
-      const like = "%" + q + "%";
-      const noteHits = db.prepare(
-        "SELECT 'note' as kind, id, note_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? OR title LIKE ?) ORDER BY updated_at DESC LIMIT 20"
-      ).all(USER, like, like);
-      const msgHits = db.prepare(
-        "SELECT 'message' as kind, id, session as ref, substr(text, 1, 400) as snippet, created_at as at FROM messages WHERE user=? AND text LIKE ? ORDER BY id DESC LIMIT 20"
-      ).all(USER, like);
-      return json(res, 200, { notes: noteHits, messages: msgHits });
-    }
-
-    /* ---- 用户管理（仅 owner）---- */
-    if(u.pathname === "/api/users" && req.method === "POST"){
-      if(USER !== "owner") return json(res, 403, { error: "只有主令牌（owner）可以创建用户" });
-      const { name } = JSON.parse(await readBody(req) || "{}");
-      const uname = String(name || "").trim();
-      if(!/^[a-zA-Z0-9_-]{1,32}$/.test(uname)) return json(res, 400, { error: "用户名只能用字母/数字/_/-，长度 1-32" });
-      if(uname.toLowerCase() === "owner") return json(res, 400, { error: "owner 是系统保留用户名" });
-      const existing = db.prepare("SELECT token, name FROM users WHERE lower(name)=lower(?) ORDER BY rowid LIMIT 1").get(uname);
-      if(existing) return json(res, 200, { ok: true, user: existing.name, token: existing.token, existed: true });
-      const token = crypto.randomBytes(16).toString("hex");
-      db.prepare("INSERT INTO users (token, name) VALUES (?, ?)").run(token, uname);
-      log("创建用户:", uname);
-      return json(res, 200, { ok: true, user: uname, token });
-    }
-    if(u.pathname === "/api/users" && req.method === "GET"){
-      if(USER !== "owner") return json(res, 403, { error: "只有主令牌可以查看用户列表" });
-      return json(res, 200, { users: db.prepare("SELECT name, token, created_at FROM users ORDER BY created_at").all() });
-    }
-
-    /* ---- 运行日志 ---- */
-    if(u.pathname === "/api/logs" && req.method === "POST"){
-      const entries = JSON.parse(await readBody(req));
-      const list = Array.isArray(entries) ? entries : [entries];
-      if(list.length > 500) return json(res, 413, { error:"单次最多写入 500 条日志" });
-      const stmt = db.prepare("INSERT INTO events (user, level, tag, detail) VALUES (?, ?, ?, ?)");
-      db.exec("BEGIN");   // 批量日志一条事务：失败整体回滚，也避免逐条自动提交的开销
-      try{
-        for(const e of list) stmt.run(USER, String(e.level || "INFO").slice(0,10), String(e.tag || "").slice(0,60), String(e.detail || "").slice(0, 2000));
-        db.exec("COMMIT");
-      }catch(e){ db.exec("ROLLBACK"); throw e; }
-      return json(res, 200, { ok: true, count: list.length });
-    }
-    if(u.pathname === "/api/logs" && req.method === "GET"){
-      const limit = clampLimit(u.searchParams.get("limit"), 200, 1000);
-      const rows = db.prepare("SELECT level, tag, detail, created_at FROM events WHERE user=? ORDER BY id DESC LIMIT ?").all(USER, limit);
-      return json(res, 200, { logs: rows });
-    }
-    if(u.pathname === "/api/logs" && req.method === "DELETE"){
-      db.prepare("DELETE FROM events WHERE user=?").run(USER);
-      log("日志已清空:", USER);
-      return json(res, 200, { ok: true });
-    }
-
-    /* ---- 网络搜索 ---- */
-    if(u.pathname === "/api/search" && req.method === "POST"){
-      const { query, max_results } = JSON.parse(await readBody(req));
-      if(!query) return json(res, 400, { error: "query required" });
-      try{
-        const raw = await webSearch(query, clampLimit(max_results, 5, 10));
-        log("search OK:", String(query).slice(0, 50));
-        return json(res, 200, { raw });
-      }catch(err){
-        log("search FAIL:", String(err.message).slice(0, 150));
-        return json(res, 500, { error: err.message });
-      }
-    }
-
-    /* ---- 网页正文提取 ---- */
-    if(u.pathname === "/api/extract" && req.method === "POST"){
-      const { url } = JSON.parse(await readBody(req) || "{}");
-      if(!url) return json(res, 400, { error: "url required" });
-      try{
-        const raw = await webExtract(url);
-        log("extract OK:", String(url).slice(0, 120));
-        return json(res, 200, { raw });
-      }catch(err){
-        log("extract FAIL:", String(err.message).slice(0, 150));
-        return json(res, 500, { error: err.message });
-      }
-    }
-
-    /* ---- 图片生成 ---- */
-    if(u.pathname === "/api/image" && req.method === "POST"){
-      const { prompt } = JSON.parse(await readBody(req));
-      if(!prompt) return json(res, 400, { error: "prompt required" });
-      try{
-        const dataUrl = await generateImage(String(prompt).slice(0, 2000));
-        log("image OK:", String(prompt).slice(0, 60));
-        return json(res, 200, { dataUrl });
-      }catch(err){
-        log("image FAIL:", String(err.message).slice(0, 200));
-        return json(res, 500, { error: err.message });
-      }
-    }
-
-    /* ---- 图片落盘 ---- */
-    if(u.pathname === "/api/upload_image" && req.method === "POST"){
-      const { dataUrl } = JSON.parse(await readBody(req));
-      if(!dataUrl) return json(res, 400, { error: "dataUrl required" });
-      try{
-        const url = await saveDataUrlImage(dataUrl);
-        log("upload_image OK:", url);
-        return json(res, 200, { url });
-      }catch(err){
-        log("upload_image FAIL:", String(err.message).slice(0, 150));
-        return json(res, 500, { error: err.message });
-      }
-    }
+    const match = ROUTES.find(r => r.pathname === u.pathname && r.method === req.method);
+    if(match) return await match.handler({ req, res, u, USER });
 
     /* ---- 静态文件：严格白名单，运行时数据与源码永不经 HTTP 暴露 ---- */
     if(!["GET", "HEAD"].includes(req.method)) return json(res, 405, { error:"method not allowed" });
@@ -610,19 +679,15 @@ const server = http.createServer(async (req, res) => {
       ["/", "alongside-notes.html"],
       ["/alongside-notes.html", "alongside-notes.html"],
       ["/alongside-pm.js", "alongside-pm.js"],
+      ["/alongside-md.js", "alongside-md.js"],
       ["/alongside-pm.css", "alongside-pm.css"],
     ]);
     let file = publicFiles.get(pathname);
     if(!file && /^\/images\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) file = pathname.slice(1);
+    // BN 构建产物的哈希名字体：文件名即白名单（哈希名不可预测，禁止路径分隔与点前缀）
+    if(!file && /^\/bn-assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) file = pathname.slice(1);
     if(!file){ res.writeHead(404, {"Cache-Control":"no-store"}); return res.end("not found"); }
-    const full = path.join(ROOT, file);
-    fs.readFile(full, (err, buf) => {
-      if(err){ res.writeHead(404, {"Cache-Control":"no-store"}); return res.end("not found"); }
-      const ext = path.extname(full).toLowerCase();
-      const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8", ".png":"image/png", ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".gif":"image/gif", ".webp":"image/webp" }[ext] || "application/octet-stream";
-      res.writeHead(200, {"Content-Type": mime, "Cache-Control": "no-store", "X-Content-Type-Options":"nosniff"});
-      res.end(req.method === "HEAD" ? undefined : buf);
-    });
+    return serveStatic(req, res, file);
   }catch(err){
     log("ERR:", err.message);
     if(res.headersSent){ try{ res.end(); }catch(e){} return; }

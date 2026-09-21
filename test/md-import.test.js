@@ -1,0 +1,117 @@
+/* Markdown 导入解析器单测（src/bn/md-import.js）。
+   该模块历史上完全依赖 E2E 黑盒（曾出过 P1 表格吞正文缺陷），本文件补齐单测层：
+   XSS 转义、协议白名单、表格/清单/引用/组件块解析、字面量 \n 保留。 */
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { escT, artWrap, inlineMD, mdToNoteHTML, mdToNoteHTMLSafe } = require("../src/bn/md-import.js");
+
+/* ---------- 转义 ---------- */
+test("escT 转义全部危险字符", () => {
+  assert.equal(escT(`a&b<c>d"e'f`), "a&amp;b&lt;c&gt;d&quot;e&#39;f");
+});
+test("inlineMD 不放行裸 HTML", () => {
+  const out = inlineMD('<script>alert(1)</script>');
+  assert.ok(!out.includes("<script>"), out);
+  assert.ok(out.includes("&lt;script&gt;"), out);
+});
+test("inlineMD 行内样式：粗体/斜体/代码/高亮", () => {
+  assert.equal(inlineMD("**b** *i* `c`"), "<strong>b</strong> <em>i</em> <code>c</code>");
+  assert.ok(inlineMD("==重点==").includes('<mark class="hl-yellow">重点</mark>'));
+  assert.ok(inlineMD("==重点=={blue}").includes('<mark class="hl-blue">重点</mark>'));
+});
+test("inlineMD 链接协议白名单：javascript: 降级为纯文字", () => {
+  const ok = inlineMD("[点我](https://example.com)");
+  assert.ok(ok.includes('<a href="https://example.com"'), ok);
+  const bad = inlineMD("[点我](javascript:alert(1))");
+  assert.ok(!bad.includes("<a "), bad);
+  assert.ok(bad.includes("点我（javascript:"), bad);
+});
+
+/* ---------- 块级解析 ---------- */
+test("标题层级映射与孤立 # 丢弃", () => {
+  const out = mdToNoteHTML("# 大标题\n### 小节\n##### 更细\n#\n正文");
+  assert.ok(out.includes('<p class="h">大标题</p>'), out);
+  assert.ok(out.includes('<p class="h2">小节</p>'), out);
+  assert.ok(out.includes('<p class="h4">更细</p>'), out);
+  assert.ok(!/(^|\n)<p>[^<]*#/.test(out), "孤立 # 不得泄漏为正文: " + out);
+  assert.ok(out.includes("<p>正文</p>"), out);
+});
+test("表格：转义竖线、空表头自动命名、行间空行不拆散", () => {
+  const out = mdToNoteHTML("| A | B\\|C |\n| --- | --- |\n| 1 | 2 |\n\n| 3 | 4 |");
+  assert.ok(out.includes("<th>A</th>"), out);
+  assert.ok(out.includes("<th>B|C</th>"), out);
+  assert.equal(out.split("<tr>").length - 1, 3, "行间空行后的 | 行应并入同一表格: " + out);
+});
+test("表格：全空表头起名列1/列2，无数据行补占位", () => {
+  const out = mdToNoteHTML("| | |\n| --- | --- |");
+  assert.ok(out.includes("<th>列1</th><th>列2</th>"), out);
+  assert.ok(out.includes("<td>—</td>"), out);
+});
+test("孤立 | 行保留为段落不静默丢弃", () => {
+  const out = mdToNoteHTML("| 孤行没有表格");
+  assert.ok(out.includes("| 孤行没有表格"), out);
+});
+test("行动清单保留完成态", () => {
+  const out = mdToNoteHTML("- [ ] 待办\n- [x] 已完成");
+  assert.ok(out.includes("todo-row done"), out);
+  assert.ok(out.includes("todo-row\"><span"), out);
+  assert.ok(out.includes("已完成"), out);
+});
+test("引用块多段落合并且不吞后续正文", () => {
+  const out = mdToNoteHTML("> 第一段\n> 第二段\n\n后续正文");
+  assert.ok(out.includes("<blockquote>"), out);
+  assert.ok(out.includes("第一段") && out.includes("第二段"), out);
+  assert.ok(out.includes("<p>后续正文</p>"), out);
+});
+test("callout 提示块：[!tip]/[!warn]/[!note] 与懒惰续行", () => {
+  const out = mdToNoteHTML("> [!tip] 小提示\n> 一行内容\n\n普通段");
+  assert.ok(out.includes("callout tip"), out);
+  assert.ok(out.includes("小提示"), out);
+  assert.ok(out.includes("callout-line"), out);
+  assert.ok(!out.includes("[!tip]"), "标记不得泄漏进正文: " + out);
+});
+test("[!ALONGSIDE] 组件 label 全转义（导入注入防护）", () => {
+  const out = mdToNoteHTML('> [!ALONGSIDE] <img src=x onerror=alert(1)>\n> - 中心\n');
+  assert.ok(!out.includes("<img src=x"), out);
+  assert.ok(out.includes("&lt;img"), out);
+});
+test("[!ALONGSIDE] 组件后的正文不被吞（历史 P1 回归）", () => {
+  const out = mdToNoteHTML("> [!ALONGSIDE] 导图\n> - 中心\n\n组件后的正文");
+  assert.ok(out.includes("<p>组件后的正文</p>"), "旧格式空行终止后正文必须保留: " + out);
+});
+test("图片源协议白名单：白名单内渲染、javascript: 降级占位", () => {
+  const okOut = mdToNoteHTML("![描述](/images/img-1.png)");
+  assert.ok(okOut.includes('<img src="/images/img-1.png"'), okOut);
+  const bad = mdToNoteHTML("![描述](javascript:alert(1))");
+  assert.ok(!bad.includes("<img"), "白名单外图片绝不能渲染 img: " + bad);
+});
+test("mermaid 围栏转义为结构化 pre 且内容转义", () => {
+  const out = mdToNoteHTML("```mermaid\ngraph A-->B\n```");
+  assert.ok(out.includes('<pre class="alongside-mermaid">'), out);
+  assert.ok(out.includes("graph A--&gt;B"), out);
+});
+test("思维导图哨兵词解析为 mindmap pre", () => {
+  const out = mdToNoteHTML("【思维导图（缩进即层级）】\n中心\n  分支");
+  assert.ok(out.includes('<pre class="alongside-mindmap">'), out);
+  assert.ok(out.includes("分支"), out);
+});
+test("版本注释头被丢弃不泄漏为正文", () => {
+  const out = mdToNoteHTML("<!-- alongside-notes v1 -->\n正文");
+  assert.ok(!out.includes("alongside-notes v1"), out);
+  assert.ok(out.includes("<p>正文</p>"), out);
+});
+
+/* ---------- 字面量 \n 保留（Safe 版） ---------- */
+test("mdToNoteHTMLSafe 保留字面量 \\n，普通版容错转换", () => {
+  assert.ok(mdToNoteHTMLSafe("字面量\\n不换行").includes("字面量\\n不换行"));
+  const plain = mdToNoteHTML("第一行\\n第二行");
+  assert.ok(plain.includes("第二行") && !plain.includes("\\n"), plain);
+});
+
+/* ---------- artWrap ---------- */
+test("artWrap 生成删除按钮的组件外壳", () => {
+  const w = artWrap("todo", "行动清单 · 并肩插入", "<div>x</div>");
+  assert.ok(w.includes('class="art todo"'), w);
+  assert.ok(w.includes("art-del"), w);
+  assert.ok(w.endsWith("<div>x</div></div>"), w);
+});

@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+"use strict";
+/* 本地 pre-commit 快速档：build + 单测（< 5 秒），拦截产物与纯函数层回归。
+   三套 Playwright 隔离回归较重（约 2-4 分钟），留给 CI / 手动 npm test。
+   启用：git config core.hooksPath scripts/githooks */
+const { execSync } = require("child_process");
+let fail = 0;
+const run = (name, cmd) => {
+  process.stdout.write("▸ " + name + " … ");
+  try{ execSync(cmd, { stdio: "pipe" }); console.log("✓"); }
+  catch(e){ console.log("✗"); console.error(String(e.stderr || e.message)); fail = 1; }
+};
+run("build (pm+md)", "npm run build");
+run("unit (node:test)", "npm run test:unit");
+process.exit(fail);

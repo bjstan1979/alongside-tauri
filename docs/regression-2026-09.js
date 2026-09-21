@@ -5,6 +5,7 @@
    全部测试打在隔离实例上，结束后销毁进程与目录——对真实 8787 服务与数据库零接触。
    覆盖：
    T1 token 门禁：无令牌 401、带令牌 200
+   T1d 笔记删除链路（HTTP 层）：删除成功、404、兼容路由、跨用户隔离
    T2 esc/escT 引号转义（XSS 修复）
    T3 表格 \| 转义往返 + 无尾竖线导入 + 孤立 | 行保留
    T4 blockquote 多段落往返不压扁
@@ -35,7 +36,7 @@ const waitPort = async (port, tries = 50) => {
 (async () => {
   /* ---- 隔离桥接：临时目录 + 随机端口 + 全新库 ---- */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-regtest-"));
-  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-pm.css"])
+  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   /* BN 构建产物字体等资源 */
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
@@ -70,6 +71,30 @@ const waitPort = async (port, tries = 50) => {
   check("T1b 注入令牌后编辑器启动且无登录框", authed);
   const apiStatus = await page.evaluate(async () => (await apiFetch("/api/session")).status);
   check("T1c apiFetch 带令牌 → 200", apiStatus === 200, "实际 " + apiStatus);
+
+  /* ---- T1d 笔记删除链路（纯 HTTP，隔离库） ---- */
+  {
+    const api = (p, opts) => fetch("http://localhost:" + port + p, opts);
+    const h = { "Content-Type": "application/json", "X-Alongside-Token": TOKEN };
+    const postJson = async (p, body, token) => api(p, { method: "POST", headers: token ? { ...h, "X-Alongside-Token": token } : h, body: JSON.stringify(body) });
+    const mkA = await (await postJson("/api/notes", { title: "删除回归A", content_md: "bodyA" })).json();
+    const mkB = await (await postJson("/api/notes", { title: "删除回归B", content_md: "bodyB" })).json();
+    const mkC = await (await postJson("/api/notes", { title: "删除回归C-跨用户", content_md: "bodyC" })).json();
+    check("T1d-0 前置：创建笔记返回 uid+version", !!(mkA.note_uid && mkA.version === 1), JSON.stringify(mkA));
+    const del = await (await api("/api/notes", { method: "DELETE", headers: h, body: JSON.stringify({ note_uid: mkA.note_uid }) })).json();
+    check("T1d-1 DELETE /api/notes 删除成功（曾经整链 500）", del.ok === true, JSON.stringify(del));
+    const gone = await postJson("/api/notes/get", { note_uid: mkA.note_uid });
+    check("T1d-2 删除后查询 → 404", gone.status === 404, "实际 " + gone.status);
+    const del404 = await api("/api/notes", { method: "DELETE", headers: h, body: JSON.stringify({ note_uid: "n-20990101-000000-00000000" }) });
+    check("T1d-3 删除不存在的笔记 → 404（非 500）", del404.status === 404, "实际 " + del404.status);
+    const delCompat = await (await postJson("/api/notes/delete", { note_uid: mkB.note_uid })).json();
+    check("T1d-4 兼容路由 POST /api/notes/delete 可用", delCompat.ok === true, JSON.stringify(delCompat));
+    const sub = await (await postJson("/api/users", { name: "regdel" })).json();
+    const delForeign = await api("/api/notes", { method: "DELETE", headers: { ...h, "X-Alongside-Token": sub.token }, body: JSON.stringify({ note_uid: mkC.note_uid }) });
+    check("T1d-5 子用户令牌不能删 owner 笔记 → 404", delForeign.status === 404, "实际 " + delForeign.status);
+    const stillThere = await postJson("/api/notes/get", { note_uid: mkC.note_uid });
+    check("T1d-6 越权删除未生效，笔记仍在", stillThere.status === 200, "实际 " + stillThere.status);
+  }
 
   /* ---- T2 转义 ---- */
   {
