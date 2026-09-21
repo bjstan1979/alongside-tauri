@@ -1063,6 +1063,7 @@ const state = {
   activeTurn: null,
   activeRequest: null,
   noteUid: initialEnvelope?.noteUid || null,
+  docEpoch: 0,   // 文档代际：每次全量重建（setEditorHTML）自增，历史消息按代际区分新旧文档状态
   noteId: initialEnvelope?.id || null,
   noteVersion: initialEnvelope?.version || null,
   workspaceRevision: 0,
@@ -1141,6 +1142,8 @@ window.addEventListener("beforeunload", flushBeforeUnload);
    返回值——否则紧随其后的 noteToMarkdown/workspaceHTML 会读到旧文档（新笔记/撤销
    把旧内容写进数据库的竞态根因）。 */
 async function setEditorHTML(html){
+  /* 全量替换 = 文档代际 +1：此后历史消息里的块 id / 内嵌索引都属于旧文档（撤销/重载/换笔记/replace_all 都走这里） */
+  state.docEpoch = (state.docEpoch || 0) + 1;
   /* BN 内核：island 硬重挂替换（新文档新撤销栈）；settle 等 onReplaced 落地 */
   if(window.pmView && window.__alongsidePM && window.__alongsidePM.setEditorHTML){
     try{
@@ -1573,13 +1576,14 @@ function logExchange(role, payload = {}){
       role,
       quote: payload.quote || null,
       text: payload.text || "",
-      meta: payload.meta || null,
       turn_id: payload.turn_id || state.activeTurn || null,
       request_id: payload.request_id || state.activeRequest || null,
       tool_call_id: payload.tool_call_id || null,
       tool_name: payload.tool_name || null,
       tool_calls: payload.tool_calls || null,
       status: payload.status || null,
+      /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
+      meta: payload.meta ? { ...payload.meta, epoch: state.docEpoch || 0 } : { epoch: state.docEpoch || 0 },
     }),
   }).then(r => r.ok ? r.json() : null).catch(()=>null);
 }
@@ -2795,7 +2799,7 @@ function buildSystemPrompt(){
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】\nnote_uid: " + state.noteUid
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
-    + "\n\n【笔记正文当前全文（唯一权威快照，与用户屏幕完全一致；历史消息里你提交过的工具参数只是过去的操作记录，笔记中不存在另一份重复内容）】block 标签是定位元数据，不是正文" + truncNote + "\n" + blocks.join("\n\n");
+    + "\n\n【笔记正文当前全文（唯一权威快照，与用户屏幕完全一致；历史消息里你提交过的工具参数只是过去的操作记录，笔记中不存在另一份重复内容；快照每次请求都重新生成——历史对话、历史工具结果、历史错误信息里出现过的任何块 id 都属于过去的文档状态，一律作废，定位只用本快照里的 id）】block 标签是定位元数据，不是正文" + truncNote + "\n" + blocks.join("\n\n");
 }
 
 /* 从数据库取当前会话的对话历史，转为多轮 messages */
@@ -2822,7 +2826,23 @@ async function fetchHistory(turns = 8, session = state.session){
         continue;
       }
       if(m.role === "tool" && m.tool_call_id && round && round.need.has(m.tool_call_id)){
-        round.entries.push({ role: "tool", tool_call_id: m.tool_call_id, content: m.text || "{}" });
+        let content = m.text || "{}";
+        /* 旧代际的工具结果内嵌着当时文档的块索引（自愈机制），对当前文档是毒药：
+           实测模型会从历史错误里抄过期 id（文档重建后 BN 重生成全部 id）。
+           旧代际一律把索引替换成过期声明；当前代际保留（同轮重试依赖它）。 */
+        let toolMeta = null;
+        try{ toolMeta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
+        if((toolMeta?.epoch ?? 0) < (state.docEpoch || 0) && /当前文档前12块/.test(content)){
+          const notice = "。（该结果来自文档被整体重建之前，其中块 id 已全部失效并省略；当前块索引只以本轮系统提示快照为准）";
+          try{
+            const obj = JSON.parse(content);
+            for(const k of ["error", "summary"])
+              if(typeof obj[k] === "string" && obj[k].includes("当前文档前12块"))
+                obj[k] = obj[k].replace(/。?当前文档前12块：[\s\S]*$/, notice);
+            content = JSON.stringify(obj);
+          }catch(e){ content = content.replace(/。?当前文档前12块：[\s\S]*$/, notice); }
+        }
+        round.entries.push({ role: "tool", tool_call_id: m.tool_call_id, content });
         round.need.delete(m.tool_call_id);
         if(!round.need.size) flushRound();
         continue;
@@ -2833,8 +2853,9 @@ async function fetchHistory(turns = 8, session = state.session){
       if(m.role === "assistant" && m.text){
         let meta = null;
         try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
-        // proactive_comment（停顿评论）是固定规则文案，用户没说过话时凭空出现，不进真模型历史
-        if(meta?.kind === "tool_claim" || meta?.kind === "proactive_comment" || meta?.ok === false || !meta) continue;
+        // proactive_comment（停顿评论）是固定规则文案，用户没说过话时凭空出现，不进真模型历史；
+        // 无 kind 的 meta（现在恒有 epoch 字段）等同没有身份标记，同样不进
+        if(meta?.kind === "tool_claim" || meta?.kind === "proactive_comment" || meta?.ok === false || !meta?.kind) continue;
         out.push({ role: "assistant", content: m.text });
       }
     }
