@@ -12,6 +12,7 @@ const ROOT = path.join(__dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-audit-fixes-"));
 for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
+fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
 const TOKEN = "AUDIT_FIX_TOKEN";
 fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode:0o600 });
 const bridgePort = 22300 + Math.floor(Math.random() * 200);

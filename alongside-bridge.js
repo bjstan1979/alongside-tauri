@@ -300,10 +300,9 @@ function saveDataUrlImage(dataUrl){
 
 /* ---------- 静态资源：白名单 + gzip + ETag 协商缓存 ----------
    策略：Cache-Control: no-cache（每次都协商，ETag 命中即 304 空体，绝不陈旧）；
-   核心文本资产（html/js/css）内存缓存原始与 gzip 两份，避免每请求重压；
+   文本资产（html/js/css，≤8MB）内存缓存原始与 gzip 两份，避免每请求重压；
    字体/图片体积小或已压缩：不 gzip、不驻内存，每次读盘但 304 可免传输。 */
 const TEXT_MIME = new Set(["text/html; charset=utf-8", "text/javascript; charset=utf-8", "text/css; charset=utf-8"]);
-const CORE_STATIC = new Set(["alongside-notes.html", "alongside-pm.js", "alongside-pm.css"]);
 const staticCache = new Map();   // file -> { mtimeMs, size, raw, gz }
 function mimeByExt(p){
   return { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8",
@@ -322,7 +321,7 @@ function serveStatic(req, res, file){
     res.writeHead(304, baseHeaders);
     return res.end();
   }
-  if(CORE_STATIC.has(file)){
+  if(TEXT_MIME.has(mimeByExt(full)) && st.size <= 8 * 1024 * 1024){
     let entry = staticCache.get(file);
     if(!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size){
       const raw = fs.readFileSync(full);
@@ -681,6 +680,7 @@ const server = http.createServer(async (req, res) => {
       ["/alongside-pm.js", "alongside-pm.js"],
       ["/alongside-md.js", "alongside-md.js"],
       ["/alongside-pm.css", "alongside-pm.css"],
+      ["/vendor/mermaid.min.js", "vendor/mermaid.min.js"],   // 本地优先：mermaid 11.17.2 已 vendored，离线可用
     ]);
     let file = publicFiles.get(pathname);
     if(!file && /^\/images\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) file = pathname.slice(1);

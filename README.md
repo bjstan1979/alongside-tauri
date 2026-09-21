@@ -92,7 +92,9 @@ npm start                       # 默认 0.0.0.0:8787，局域网可访问（需
 
 ```
 alongside-notes.html   主应用（单文件 UI、模型工具链与 Markdown 转换）
+alongside-md.js        Markdown 导入解析器同步产物（源码 src/bn/md-import.js，岛加载前可用）
 alongside-pm.js        编辑器内核（BlockNote 岛，esbuild 构建，源码在 src/bn/）
+vendor/mermaid.min.js  本地 vendored 依赖（mermaid 11.17.2，离线可用，见 vendor/README.md）
 src/bn/island.jsx      编辑器岛 + window.__alongsidePM 契约面 + __alongsideBN 协议工具面
 src/bn/ai-protocol.js  AI Block Protocol 引擎（块投影/导图/流程图/事务栈）
 src/bn/advanced-blocks.js 16 种块 schema：diagram（Mermaid 预览/源码/分栏）、mindmap、Slash 菜单

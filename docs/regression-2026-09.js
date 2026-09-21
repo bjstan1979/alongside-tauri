@@ -40,6 +40,8 @@ const waitPort = async (port, tries = 50) => {
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   /* BN 构建产物字体等资源 */
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
+  /* vendored 本地依赖（mermaid） */
+  fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   const port = 8900 + Math.floor(Math.random() * 90);
   const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
   const BASE = "http://localhost:" + port + "/alongside-notes.html";
@@ -94,6 +96,16 @@ const waitPort = async (port, tries = 50) => {
     check("T1d-5 子用户令牌不能删 owner 笔记 → 404", delForeign.status === 404, "实际 " + delForeign.status);
     const stillThere = await postJson("/api/notes/get", { note_uid: mkC.note_uid });
     check("T1d-6 越权删除未生效，笔记仍在", stillThere.status === 200, "实际 " + stillThere.status);
+  }
+
+  /* ---- T1e 本地 vendored mermaid 可用（本地优先：无 CDN 依赖） ---- */
+  {
+    const mm = await page.evaluate(() => ({
+      obj: typeof window.mermaid === "object" && window.mermaid !== null,
+      init: typeof (window.mermaid || {}).initialize === "function",
+      render: typeof (window.mermaid || {}).render === "function",
+    }));
+    check("T1e 页面加载后 window.mermaid 就绪（本地 vendor，initialize/render 可用）", mm.obj && mm.init && mm.render, JSON.stringify(mm));
   }
 
   /* ---- T2 转义 ---- */
