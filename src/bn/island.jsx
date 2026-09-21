@@ -1044,6 +1044,9 @@ function EditorIsland({ shell }){
   const editor = useCreateBlockNote({
     schema: alongsideSchema,
     extensions: [new TrailingNodeExtension()],
+    /* 空段落不放占位提示（"输入 / 使用命令"干扰心流；斜杠菜单仍正常弹出）。
+       类型占位（标题/列表）保留：只在用户已显式建块时出现，是上下文不是广告。 */
+    placeholders: { default: "", emptyDocument: "" },
   });
   const mounted = useRef(false);
   useEffect(() => {

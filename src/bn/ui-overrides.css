@@ -35,3 +35,11 @@
 #pmHost [data-content-type="divider"] { cursor: default; }
 #pmHost .bn-diagram-preview,
 #pmHost .bn-mindmap-canvas { cursor: default; }
+
+/* 斜杠菜单弹层实底：BN 0.54 的 SuggestionMenuController 用 mantine Stack 直接搭面板
+   （.bn-suggestion-menu），不经 mantine-Menu-dropdown，官方实底规则选择器不命中 →
+   整个选项框透明、文字浮在正文上。按官方菜单同款变量补实底。 */
+.bn-suggestion-menu {
+  /* !important：运行时注入的 mantine 样式在级联中位于 <link> 之后，同特异性会压过本规则 */
+  background-color: var(--bn-colors-menu-background, #ffffff) !important;
+}
