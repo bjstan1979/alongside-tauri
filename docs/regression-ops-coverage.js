@@ -171,12 +171,17 @@ const waitPort = async (port, tries = 50) => {
 
     r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丙段落"), markdown: "【思维导图（缩进即层级）】\n中心主题\n  分支一\n    子项甲\n  分支二" }]));
     doc = await page.evaluate(() => window.__ops.doc());
-    check("B5 导图【缩进即层级】词汇", r.ok && doc.some(b => b.type === "mindmap" && b.text.includes("子项甲")), JSON.stringify(r).slice(0, 200));
+    const mmB5 = doc.find(b => b.type === "diagram" && /mindmap/.test(b.text));
+    check("B5 导图【缩进即层级】旧词汇自动译为 mermaid", r.ok && !!mmB5 && mmB5.text.includes("root((中心主题))") && mmB5.text.includes("子项甲"), JSON.stringify(doc.filter(b => b.type === "diagram" || b.type === "mindmap").map(m => m.text.slice(0, 60))));
 
     r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "> [!ALONGSIDE] 导图\n> - 中心\n>   - 分支A\n>   - 分支B\n> - 另一分支" }]));
     doc = await page.evaluate(() => window.__ops.doc());
-    const mm = doc.find(b => b.type === "mindmap" && b.text.includes("分支A"));
-    check("B6 导图 [!ALONGSIDE] 块引用词汇", r.ok && !!mm && mm.text.includes("另一分支"), JSON.stringify(doc.filter(b => b.type === "mindmap").map(m => m.text)));
+    const mm = doc.find(b => b.type === "diagram" && /mindmap/.test(b.text) && b.text.includes("分支A"));
+    check("B6 导图 [!ALONGSIDE] 旧词汇自动译为 mermaid", r.ok && !!mm && mm.text.includes("root((中心))") && mm.text.includes("另一分支"), JSON.stringify(doc.filter(b => b.type === "diagram" || b.type === "mindmap").map(m => m.text.slice(0, 60))));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "```mermaid\nmindmap\n  root((原生词汇))\n    甲支\n      甲子\n    乙支\n```" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("B6b 原生 mermaid mindmap 围栏直入 diagram 块", r.ok && doc.some(b => b.type === "diagram" && b.text.includes("原生词汇")), JSON.stringify(doc.filter(b => b.type === "diagram").map(m => m.text.slice(0, 40))));
 
     r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "```mermaid\ngraph TD\n  A[开始] --> B[结束]\n```" }]));
     doc = await page.evaluate(() => window.__ops.doc());

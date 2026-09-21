@@ -294,7 +294,10 @@ const api = {
       if(customTypes.has(b.type)){
         flush();
         if(b.type === "diagram") parts.push("```mermaid\n" + plain(b.content).trim() + "\n```");
-        else parts.push("【思维导图（缩进即层级）】\n" + plain(b.content).trim());
+        else{
+          const mm = mindmapLinesToMermaid(plain(b.content).split("\n"));
+          if(mm) parts.push("```mermaid\n" + mm.join("\n") + "\n```");
+        }
       } else buf.push(b);
     }
     flush();
@@ -567,7 +570,9 @@ window.__alongsideBN = {
         return "```mermaid\n" + code + "\n```";
       }
       if(b.type === "mindmap"){
-        return "【思维导图（缩进即层级）】\n" + plain(b.content).trim();
+        /* 旧词汇存量块导出也统一为 mermaid mindmap（快照与工具回显同词汇；重存后即迁移为 diagram 块） */
+        const mm = mindmapLinesToMermaid(plain(b.content).split("\n"));
+        return mm ? "```mermaid\n" + mm.join("\n") + "\n```" : "";
       }
       return (editor.blocksToMarkdownLossy || editor.blocksToMarkdown).call(editor, [b]).trim();
     }
@@ -800,6 +805,25 @@ function extractCustomBlocks(md){
   }
   return out;
 }
+/* 缩进文本（旧导图词汇的 body）→ mermaid mindmap 语法行。
+   ()[]{} 在 mindmap 语法里是节点形状记号，正文出现会破坏解析——替换为全角。 */
+function mindmapLinesToMermaid(body){
+  const clean = body.filter(l => l.trim());
+  if(!clean.length) return null;
+  const shapeSafe = t => t.replace(/[()[\]{}]/g, m => ({ "(": "（", ")": "）", "[": "【", "]": "】", "{": "｛", "}": "｝" }[m]));
+  const nodes = clean.map(l => {
+    const ws = ((l.match(/^\s*/) || [""])[0]).replace(/\t/g, "  ");
+    return { level: Math.floor(ws.length / 2), text: shapeSafe(l.trim()) || "…" };
+  });
+  const base = nodes[0].level;
+  const out = ["mindmap", "  root((" + nodes[0].text + "))"];
+  for(let k = 1; k < nodes.length; k++){
+    const rel = Math.max(1, nodes[k].level - base);
+    out.push("  ".repeat(rel + 1) + nodes[k].text);
+  }
+  return out;
+}
+
 /* 模型 markdown 预归一（edit_workspace 的 markdown 参数）：
    1. `> [!ALONGSIDE] 导图` 块引用词汇 → 【思维导图（缩进即层级）】（extractCustomBlocks 识别）
    2. `> [!tip|warn|note] 标题` 提示块 → 普通引用 + 粗体首行（标记本身不泄漏为可见正文）
@@ -812,7 +836,7 @@ function normalizeToolMarkdown(md){
   let i = 0;
   while(i < lines.length){
     const L = lines[i];
-    /* 1. 思维导图块引用词汇（系统提示教过两种写法，两种都要吃得下） */
+    /* 1. 思维导图块引用词汇（统一译成 mermaid mindmap——不再落地原始缩进 markdown） */
     if(/^\s*>\s*\[!ALONGSIDE\]/i.test(L)){
       i++;
       const body = [];
@@ -824,8 +848,21 @@ function normalizeToolMarkdown(md){
         else if(raw.trim()) body.push(/^\s*\|/.test(raw) ? raw : raw.trim());
         i++;
       }
-      out.push("【思维导图（缩进即层级）】");
-      out.push(...body);
+      /* 表格被 [!ALONGSIDE] 包装：解包为普通表格行，别做成导图 */
+      const nonEmpty = body.filter(l => l.trim());
+      const pipeRows = nonEmpty.filter(l => /^\s*\|/.test(l));
+      if(pipeRows.length && pipeRows.length === nonEmpty.length){ out.push(...pipeRows); continue; }
+      const mm = mindmapLinesToMermaid(body);
+      if(mm){ out.push("```mermaid", ...mm, "```"); }
+      continue;
+    }
+    /* 1b. 旧导出词汇【思维导图（缩进即层级）】同样译成 mermaid（历史快照回喂不吃亏） */
+    if(/^【思维导图（缩进即层级）】\s*$/.test(L.trim())){
+      i++;
+      const body = [];
+      while(i < lines.length && lines[i].trim() && !/^```/.test(lines[i].trim())){ body.push(lines[i]); i++; }
+      const mm = mindmapLinesToMermaid(body);
+      if(mm){ out.push("```mermaid", ...mm, "```"); }
       continue;
     }
     /* 2. 提示块标记 → 粗体标题（tone 语义在 BN 内核里由 quote 承载，标记不留正文） */
