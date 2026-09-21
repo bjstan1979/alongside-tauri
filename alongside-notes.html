@@ -1049,7 +1049,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   </div>
   <div class="settings-view" id="settingsMemory">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus"></span></div>
-    <textarea id="memoryEditor" spellcheck="false" placeholder="正在读取 memory.md…"></textarea>
+    <textarea id="memoryEditor" spellcheck="false" placeholder="正在读取长期记忆…"></textarea>
     <div class="hint">这是你和并肩共同维护的跨会话记忆。修改后保存，下一轮对话开始生效。</div>
     <div class="row"><button id="memorySave">保存长期记忆</button><button id="memoryReload">重新读取</button></div>
   </div>
@@ -3230,11 +3230,11 @@ const TOOL_REGISTRY = {
   },
   update_memory: {
     schema: {
-      description: "更新跨会话长期记忆 memory.md。仅在用户明确要求记住、明确纠正长期偏好、双方形成稳定约定，或用户要求忘记时调用。必须提交修改后的完整文件内容，保留未受影响的现有记忆并消除冲突。不要记录笔记正文、临时任务、单次情绪、模型推测、外部事实或密钥。",
+      description: "更新跨会话长期记忆。仅在用户明确要求记住、明确纠正长期偏好、双方形成稳定约定，或用户要求忘记时调用。必须提交修改后的完整记忆内容，保留未受影响的现有记忆并消除冲突。不要记录笔记正文、临时任务、单次情绪、模型推测、外部事实或密钥。",
       parameters: {
         type: "object",
         properties: {
-          content: { type: "string", description: "更新后的完整 memory.md 内容" },
+          content: { type: "string", description: "更新后的完整长期记忆内容" },
           summary: { type: "string", description: "给用户的简短更新说明" }
         },
         required: ["content", "summary"]

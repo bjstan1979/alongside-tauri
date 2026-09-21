@@ -22,9 +22,10 @@ minimax.txt
 audit-snapshots/
 docs/bughunt-ai-snaps/
 
-# 跨会话长期记忆（含个人信息，运行时数据）
+# 跨会话长期记忆（已改存数据库；旧版文件形态残留与迁移备份仍含个人信息，忽略）
 memory.md
 memory-*.md
+*.migrated
 
 # 桥接访问令牌
 .alongside-token

@@ -62,7 +62,7 @@ npm start                       # 默认 0.0.0.0:8787，局域网可访问（需
 - **mmx 图片生成**（MiniMax image-01，需 mmx CLI 已登录）
 - **AnySearch 网络搜索 + 网页正文提取**（AI 可 search → extract 连用）
 - **SQLite 持久化**：笔记、完整对话历史、运行日志存 `alongside.db`，刷新自动恢复
-- **跨会话长期记忆**：`memory.md`，设置面板可查看编辑；AI 在你明确要求记住时更新它
+- **跨会话长期记忆**：存 `alongside.db` 的 `memories` 表（与笔记/对话一体，随库同备份）；设置面板可查看编辑，AI 在你明确要求记住时更新它
 
 ## 配置模型
 
@@ -104,8 +104,7 @@ src/bn/ai-protocol.js  AI Block Protocol 引擎（块投影/导图/流程图/事
 src/bn/advanced-blocks.js 16 种块 schema：diagram（Mermaid 预览/源码/分栏）、mindmap、Slash 菜单
 src/entry-pm.js        构建入口，暴露 window.__alongsidePM
 alongside-bridge.js    本地桥接（SQLite + mmx + 搜索 + 记忆 + 日志）
-alongside.db           SQLite（笔记/消息/事件，已 gitignore）
-memory.md              跨会话长期记忆
+alongside.db           SQLite（笔记/消息/事件/长期记忆，已 gitignore）
 ```
 
 - **BlockNote 编辑器**（2026-09 阶段1 内核换装 + 阶段2 协议落地）：编辑器岛 `src/bn/island.jsx` 挂进 #pmHost，对外维持 `window.__alongsidePM` 契约 + `window.__alongsideBN` 协议面。文档 = 标题 h1 + 标准块（paragraph/heading/列表/表格/quote/image/diagram/mindmap）。AI 批量修改（edit_workspace 11 种 op）原子事务 + 块 id 身份保持；旧 art 组件 DOM 在导入时自动迁移为标准块
@@ -117,7 +116,7 @@ memory.md              跨会话长期记忆
 
 ## 隐私与安全
 
-- 笔记内容只存本机 localStorage 与 SQLite；`alongside.db*`、`memory*.md` 与密钥相关文件已 gitignore
+- 笔记内容只存本机 localStorage 与 SQLite（长期记忆同库）；`alongside.db*`、旧版 `memory*.md` 遗留文件与密钥相关文件已 gitignore。早期版本的 `memory.md` 文件在桥接启动时自动迁移入库，原文件改名 `.migrated` 留作本机备份
 - 静态服务器只公开应用 HTML、构建 JS/CSS 与 `/images/`；数据库、令牌、记忆、源码和 `.git` 均不可通过 HTTP 读取
 - AI 生成的 HTML 全部转义；表格按结构化行列重建，图片/链接源走协议白名单，外部 MD 导入防注入
 - 多用户的笔记、消息、记忆和日志按用户隔离；`owner` 是保留身份，不能创建同名子用户

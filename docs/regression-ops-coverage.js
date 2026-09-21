@@ -37,6 +37,9 @@ const waitPort = async (port, tries = 50) => {
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
+  /* G 组前置：预放旧版文件形态的长期记忆（验证启动迁移入库） */
+  fs.writeFileSync(path.join(tmp, "memory.md"), "旧版主用户记忆：偏好深色主题", "utf8");
+  fs.writeFileSync(path.join(tmp, "memory-alice.md"), "旧版 alice 记忆：喜欢表格", "utf8");
   let port = 8900 + Math.floor(Math.random() * 90);
   let child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
   let BASE = "http://localhost:" + port + "/alongside-notes.html";
@@ -583,6 +586,49 @@ const waitPort = async (port, tries = 50) => {
     check("F5 关审阅：修改直接生效入账", f5.无提案条 && f5.直接入账, JSON.stringify(f5));
     // 恢复默认开
     await page.evaluate(() => { const b = document.getElementById("reviewToggle"); if(b && b.textContent === "关") b.click(); });   // 关→开（恢复默认）
+  }
+
+  /* — G. 长期记忆存库（旧文件迁移 + 乐观锁 + 多用户隔离 + 体积上限） — */
+  console.log("— G. 长期记忆存库 —");
+  {
+    // G1 启动迁移：owner 旧文件内容入库可读，两份原文件均已改名 .migrated
+    const g1 = await revApi("/api/memory");
+    const g1Files = { owner: fs.existsSync(path.join(tmp, "memory.md.migrated")), alice: fs.existsSync(path.join(tmp, "memory-alice.md.migrated")), 原文件已消失: !fs.existsSync(path.join(tmp, "memory.md")) };
+    check("G1 旧 memory 文件启动时迁移入库（owner）+ 原文件改名备份", g1.status === 200 && g1.json.content === "旧版主用户记忆：偏好深色主题" && g1Files.owner && g1Files.alice && g1Files.原文件已消失, JSON.stringify({ api: g1.json, files: g1Files }));
+
+    // G2 alice 建号后读到自己文件迁移来的记忆（文件名自描述，先于建号导入）
+    const g2user = await revApi("/api/users", { method: "POST", body: JSON.stringify({ name: "alice" }) });
+    const aliceToken = g2user.json && g2user.json.token;
+    const g2 = aliceToken ? await fetch(API + "/api/memory", { headers: { "X-Alongside-Token": aliceToken } }).then(r => r.json()).catch(e => ({ error: String(e) })) : { error: "建号失败" };
+    check("G2 alice 的旧文件记忆随建号可读（隔离）", g2.content === "旧版 alice 记忆：喜欢表格", JSON.stringify(g2).slice(0, 200));
+
+    // G3 乐观锁：expected_content 过期 → 409 + 回传最新全文（模型重试依据）
+    const g3 = await revApi("/api/memory", { method: "POST", body: JSON.stringify({ content: "新记忆", expected_content: "过期值" }) });
+    check("G3 乐观锁：expected_content 过期 → 409 回传最新", g3.status === 409 && g3.json.error === "memory changed" && g3.json.content === "旧版主用户记忆：偏好深色主题", JSON.stringify(g3).slice(0, 200));
+
+    // G4 正确期望值保存 → 回读生效，alice 记忆不受影响
+    const g4save = await revApi("/api/memory", { method: "POST", body: JSON.stringify({ content: "新记忆：用户爱用搜索", expected_content: "旧版主用户记忆：偏好深色主题" }) });
+    const g4 = await revApi("/api/memory");
+    const g4alice = aliceToken ? await fetch(API + "/api/memory", { headers: { "X-Alongside-Token": aliceToken } }).then(r => r.json()) : {};
+    check("G4 保存回读生效且 alice 记忆隔离", g4save.status === 200 && g4.json.content === "新记忆：用户爱用搜索" && g4alice.content === "旧版 alice 记忆：喜欢表格", JSON.stringify({ save: g4save.json, owner: g4.json, alice: g4alice }).slice(0, 300));
+
+    // G5 体积上限：超 256KB 拒绝且原内容不损
+    const g5 = await revApi("/api/memory", { method: "POST", body: JSON.stringify({ content: "x".repeat(256 * 1024 + 1) }) });
+    const g5after = await revApi("/api/memory");
+    check("G5 超 256KB 拒绝（413）且原记忆不损", g5.status === 413 && g5after.json.content === "新记忆：用户爱用搜索", "HTTP " + g5.status);
+
+    // G6 迁移幂等：重启实例不再重复导入（.migrated 不再匹配，库中已有行直接跳过）
+    try{ child.kill("SIGTERM"); }catch(e){}
+    for(let i = 0; i < 30; i++){   // 先等旧监听确实消失，避免把垂死旧实例当成新实例
+      const up = await fetch(API + "/").then(r => r.ok).catch(() => false);
+      if(!up) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    const childG = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+    for(let i = 0; i < 60; i++){ if(await fetch(API + "/").then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 100)); }
+    const g6 = await revApi("/api/memory");
+    check("G6 重启后记忆仍在（迁移幂等，库为唯一权威）", g6.status === 200 && g6.json.content === "新记忆：用户爱用搜索", JSON.stringify(g6).slice(0, 200));
+    try{ childG.kill("SIGTERM"); }catch(e){}
   }
 
   await browser.close();

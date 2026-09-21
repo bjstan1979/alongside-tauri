@@ -22,8 +22,6 @@ const PORT = parseInt(process.argv[2]) || 8787;
 const HOST = process.env.ALONGSIDE_HOST || "0.0.0.0";
 const ROOT = __dirname;
 const DB_PATH = path.join(ROOT, "alongside.db");
-const MEMORY_PATH = path.join(ROOT, "memory.md");
-function memoryPathFor(uid){ return uid === "owner" ? MEMORY_PATH : path.join(ROOT, "memory-" + uid + ".md"); }
 const IMG_DIR = path.join(ROOT, "images");
 function noteUid(dateValue){
   const d = dateValue ? new Date(String(dateValue).replace(" ", "T")) : new Date();
@@ -128,6 +126,11 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_rev_note ON note_revisions(user, note_uid, seq);
   CREATE INDEX IF NOT EXISTS idx_rev_turn ON note_revisions(user, turn_id);
+  CREATE TABLE IF NOT EXISTS memories (
+    user TEXT PRIMARY KEY,              -- 每用户一条跨会话长期记忆（与笔记/对话同库同备份）
+    content TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
 `);
 /* 增量迁移：旧数据库保留原消息，新字段用于标准工具回合。 */
 for(const [name, type] of [
@@ -203,6 +206,27 @@ db.exec(`
 `);
 db.exec(`INSERT INTO state (key, value) SELECT 'cur_session_owner', value FROM state WHERE key='current_session'
   AND NOT EXISTS (SELECT 1 FROM state WHERE key='cur_session_owner')`);
+
+/* ---- 长期记忆旧文件迁移：早期版本存为项目目录文件（memory.md / memory-<user>.md），
+       目录一旦重 clone 即丢失。改存库后启动时按文件名自描述一次性导入对应用户；
+       导入后原文件改名 .migrated 留作本机备份（含个人信息，不入 git）。
+       库中已有该用户记忆则跳过——数据库自此为唯一权威，文件形态退役。 ---- */
+for(const [memUser, memFile] of (() => {
+  const out = [["owner", path.join(ROOT, "memory.md")]];
+  for(const f of fs.readdirSync(ROOT)){
+    const m = /^memory-(.+)\.md$/.exec(f);
+    if(m && m[1].toLowerCase() !== "owner") out.push([m[1], path.join(ROOT, f)]);   // 名为 owner 的子用户已吊销，其遗留文件跳过
+  }
+  return out;
+})()){
+  let legacy = null;
+  try{ legacy = fs.readFileSync(memFile, "utf8"); }catch(e){ if(e.code !== "ENOENT") throw e; }
+  if(legacy === null || db.prepare("SELECT 1 FROM memories WHERE user = ?").get(memUser)) continue;
+  if(legacy.trim()) db.prepare("INSERT OR REPLACE INTO memories (user, content) VALUES (?, ?)").run(memUser, legacy);
+  fs.renameSync(memFile, memFile + ".migrated");
+  log("长期记忆迁移入库:", memUser, "(" + legacy.length + " 字符)");
+}
+
 log("数据库就绪:", DB_PATH);
 
 class HttpError extends Error {
@@ -372,30 +396,22 @@ function serveStatic(req, res, file){
 const ROUTES = [];
 function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
 
-/* ---- 跨会话长期记忆 ---- */
+/* ---- 跨会话长期记忆（存数据库 memories 表：与笔记/对话一体，目录重 clone 不再丢失） ---- */
 route("GET", "/api/memory", async ({ res, USER }) => {
-  try{
-    const content = fs.readFileSync(memoryPathFor(USER), "utf8");
-    return json(res, 200, { content });
-  }catch(err){
-    if(err.code === "ENOENT") return json(res, 200, { content:"" });
-    throw err;
-  }
+  const row = db.prepare("SELECT content FROM memories WHERE user = ?").get(USER);
+  return json(res, 200, { content: row ? String(row.content) : "" });
 });
 route("POST", "/api/memory", async ({ req, res, USER }) => {
   const { content, expected_content } = JSON.parse(await readBody(req) || "{}");
   if(typeof content !== "string") return json(res, 400, { error:"content required" });
   if(Buffer.byteLength(content, "utf8") > 256 * 1024) return json(res, 413, { error:"memory too large" });
-  let current = "";
-  const memPath = memoryPathFor(USER);
-  try{ current = fs.readFileSync(memPath, "utf8"); }catch(err){ if(err.code !== "ENOENT") throw err; }
+  const row = db.prepare("SELECT content FROM memories WHERE user = ?").get(USER);
+  const current = row ? String(row.content) : "";
   if(typeof expected_content === "string" && expected_content !== current){
     return json(res, 409, { error:"memory changed", content:current });
   }
-  const tmp = memPath + ".tmp-" + process.pid + "-" + Date.now();
-  fs.writeFileSync(tmp, content, { encoding:"utf8", mode:0o600 });
-  fs.renameSync(tmp, memPath);
-  try{ fs.chmodSync(memPath, 0o600); }catch(e){}
+  db.prepare(`INSERT INTO memories (user, content, updated_at) VALUES (?, ?, datetime('now','localtime'))
+              ON CONFLICT(user) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at`).run(USER, content);
   log("长期记忆已保存:", content.length + "字符");
   return json(res, 200, { ok:true });
 });
