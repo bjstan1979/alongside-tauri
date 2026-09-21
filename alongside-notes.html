@@ -3068,7 +3068,12 @@ settings.querySelectorAll("[data-settings-view]").forEach(btn => btn.addEventLis
   showSettingsView(name);
 }));
 settings.addEventListener("click", e=> e.stopPropagation());
-document.addEventListener("click", ()=> settings.classList.remove("open"));
+/* 拖选复制时（mousedown 在面板内、mouseup 移到面板外）click 事件落在两者的公共祖先上，
+   面板内部的 stopPropagation 管不到它，会被"点外收起"误关。记录本次拖按的起点：
+   起点在面板内的 click 不关面板，选区得以保留。 */
+let settingsDownIn = false;
+document.addEventListener("mousedown", e => { settingsDownIn = settings.contains(e.target); }, true);
+document.addEventListener("click", ()=> { if(!settingsDownIn) settings.classList.remove("open"); settingsDownIn = false; });
 $("#cfgSave").addEventListener("click", ()=>{
   localStorage.setItem("alongside.cfg", JSON.stringify({
     base: $("#cfgBase").value.trim(), key: $("#cfgKey").value.trim(), model: $("#cfgModel").value.trim(),
