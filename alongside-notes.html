@@ -88,6 +88,7 @@ body{
   font-size:17px; transition: background .15s ease;
 }
 .icon-btn:hover{ background:var(--bg); color:var(--ink); }
+.icon-btn.on{ background:var(--accent-soft); color:var(--accent); }
 
 /* ---------- 工作区：纯净的纸 ---------- */
 .page{ height: calc(100vh - 52px); overflow-y:auto; }
@@ -707,8 +708,6 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 .sw.sepia{ background:#fbf6ea; }
 .sw.bamboo{ background:#fafdfa; }
 .sw.night{ background:#201d19; }
-#focusToggle{ border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:7px; padding:3px 12px; cursor:pointer; font-size:12px; }
-#focusToggle:hover{ border-color:var(--accent); color:var(--accent); }
 /* 标题分级下拉 */
 .h-drop{ position:relative; }
 .h-drop > button{ display:flex; align-items:center; gap:2px; }
@@ -941,10 +940,6 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
       <button class="settings-item" data-settings-view="persona">
         <i class="ph ph-user-circle"></i><span>陪伴人格<small>自定义 AI 的角色与说话方式</small></span><i class="ph ph-caret-right"></i>
       </button>
-      <div class="settings-item" style="cursor:default">
-        <i class="ph ph-eye"></i><span>专注模式<small>光标以外的段落降透明</small></span>
-        <button id="focusToggle" class="mode-btn" title="切换专注模式">关</button>
-      </div>
     </div>
   </div>
   <div class="settings-view" id="settingsModel">
@@ -3130,25 +3125,15 @@ function currentTheme(){
 function syncThemeUI(){
   const cur = document.body.dataset.theme || "auto";
   document.querySelectorAll("#themeGrid [data-theme-set]").forEach(b => b.classList.toggle("on", b.dataset.themeSet === cur));
-  const ft = $("#focusToggle");
-  if(ft) ft.textContent = window.pmView && focusOn ? "开" : "关";
 }
-document.addEventListener("click", e => {
+/* 主题切换挂网格本体：设置面板对内部 click 有 stopPropagation（防误关面板），
+   document 级委托收不到面板内的点击——此前四个主题按钮点了没反应就是这个原因 */
+$("#themeGrid").addEventListener("click", e => {
   const b = e.target.closest("[data-theme-set]");
   if(!b) return;
   applyTheme(b.dataset.themeSet);
   syncThemeUI();
   showToast("主题已切换");
-});
-/* 设置面板根节点会对 click stopPropagation（防止点面板内部误关面板），
-   所以专注开关不能靠 document 委托——事件根本到不了 document，
-   顶栏 #focusBtn 转发的合成点击也会被吞。必须直接绑在按钮上。 */
-$("#focusToggle").addEventListener("click", () => {
-  focusOn = !focusOn;
-  try{ localStorage.setItem("alongside.focus", focusOn ? "1" : "0"); }catch(err){}
-  if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, focusOn);
-  const ft = $("#focusToggle"); if(ft) ft.textContent = focusOn ? "开" : "关";
-  showToast(focusOn ? "专注模式：其它段落已调暗" : "已退出专注模式");
 });
 let focusOn = false;
 function applyFocusPref(){
@@ -3156,7 +3141,7 @@ function applyFocusPref(){
   try{ on = localStorage.getItem("alongside.focus") === "1"; }catch(e){}
   focusOn = on;
   if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, on);
-  const ft = $("#focusToggle"); if(ft) ft.textContent = on ? "开" : "关";
+  $("#focusBtn")?.classList.toggle("on", on);
 }
 async function loadMemory(){
   $("#memoryStatus").textContent = "读取中";
@@ -3414,7 +3399,14 @@ document.addEventListener("click", e => {
   if(drop.classList.contains("open") && !drop.contains(e.target)) drop.classList.remove("open");
 });
 /* 专注模式（顶栏快捷键，与设置面板开关同源） */
-$("#focusBtn").addEventListener("click", () => $("#focusToggle") ? $("#focusToggle").click() : null);
+/* 专注模式唯一入口：顶栏按钮（设置面板里的开关已移除——同一功能不重复放两处） */
+$("#focusBtn").addEventListener("click", () => {
+  focusOn = !focusOn;
+  try{ localStorage.setItem("alongside.focus", focusOn ? "1" : "0"); }catch(err){}
+  if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, focusOn);
+  $("#focusBtn").classList.toggle("on", focusOn);
+  showToast(focusOn ? "专注模式：其它段落已调暗" : "已退出专注模式");
+});
 /* 原子美化：一句话让 AI 重排当前笔记（edit_workspace 原子事务 + 快照可撤销） */
 $("#beautifyBtn").addEventListener("click", beautifyNote);
 async function beautifyNote(){

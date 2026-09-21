@@ -315,8 +315,8 @@ const model = http.createServer((req, res) => {
     const e = window.__alongsideBN._editor;
     const blk = e.document.find(b => Array.isArray(b.content) && b.content.map(c=>c.text||"").join("") === "乙段");
     e.setTextCursorPosition(blk, "end");
-    document.querySelector("#focusBtn").click();
-    const on = {btn:document.querySelector("#focusToggle").textContent, stored:localStorage.getItem("alongside.focus")};
+    document.querySelector("#focusBtn").click();   // 顶栏按钮是唯一入口（设置内开关已移除）
+    const on = {btn:document.querySelector("#focusBtn").classList.contains("on") ? "开" : "关", stored:localStorage.getItem("alongside.focus")};
     return { on };
   });
   await page.waitForTimeout(300);
@@ -324,7 +324,7 @@ const model = http.createServer((req, res) => {
     const host = document.getElementById("pmHost");
     const dimmed = [...host.querySelectorAll(".focus-dim")].map(el => (el.textContent || "").slice(0, 4));
     const dimCount = dimmed.length;
-    document.querySelector("#focusToggle").click();
+    document.querySelector("#focusBtn").click();
     const dimsOff = host.querySelectorAll(".focus-dim").length;
     return { dimmed, dimCount, dimsOff, storedOff:localStorage.getItem("alongside.focus") };
   });
