@@ -157,6 +157,10 @@ check("v2 纪律：edit 前先 read_workspace", readFirst, "调用序列: " + na
     }catch(e){ console.log("  [请求体] 解析失败", reqDump.slice(0,120)); }
 }
 
+/* 审阅模式：把模型的提案应用掉（真实用户会点"应用修改"，E2E 模拟之） */
+await page.evaluate(() => { if(window.__activeProposal && window.__activeProposal()) window.__confirmProposalFn()("applied"); });
+await page.waitForTimeout(800);
+
 console.log("\n【第 2 轮】用户手动编辑（账本归因：你）");
 await page.evaluate(() => { const e = window.__alongsideBN._editor; e.setTextCursorPosition(e.document[e.document.length-1], "end"); e.focus(); });
 await page.keyboard.type("晚上想看一部老电影。");

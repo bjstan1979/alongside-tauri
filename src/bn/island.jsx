@@ -110,6 +110,55 @@ function refreshFocusDecorations(){
 
 /* ---------- 锚点（块 id 引用版）---------- */
 /* 锚点徽章：PM decoration widget（React 抹不掉；与专注模式同构） */
+/* 提案期编辑守卫：宿主经 window.__alongsideEditGuard 暴露 {allowedIds:Set, active:true}。
+   提案期间只放行"涉及块"内的编辑事务（含其子内容），其余事务整体拒绝——
+   避免"预览期用户改了别处"导致提案与应用边界混乱（用户需求：只允许改提案涉及的部分）。 */
+const editGuardKey = new PluginKey("alongsideEditGuard");
+const editGuardPlugin = new Plugin({
+  key: editGuardKey,
+  state: {
+    init: () => ({ active: false, allowedIds: null }),
+    apply(tr, val){
+      const m = tr.getMeta(editGuardKey);
+      if(m !== undefined) return { active: !!m.active, allowedIds: m.allowedIds || null };
+      return val;
+    },
+  },
+  filterTransaction(tr, state){
+    const g = editGuardKey.getState(state);
+    if(!g || !g.active || !g.allowedIds) return true;
+    if(!tr.docChanged) return true;
+    if(tr.getMeta("alongside-remote")) return true;   // 全量替换/程序写入不受限
+    /* 受影响顶层块：用 doc.descendants 收集全部 blockContainer（含嵌套 group 里的），
+       abs = 节点在 doc 中的绝对起点（descendants 回调给的是父内相对 pos，需自行累加——
+       这里改用 resolve：对每个候选块 id，用 doc.descendants 一次遍历记绝对 pos） */
+    const tops = [];
+    const walk = (node, pos) => {
+      node.forEach((child, offset) => {
+        const childPos = pos + 1 + offset;
+        if(child.type.name === "blockContainer"){
+          tops.push({ id: child.attrs && child.attrs.id, abs: childPos, size: child.nodeSize });
+          walk(child, childPos);   // 嵌套 blockContainer（子块）也登记
+        } else if(child.type.name === "blockGroup"){
+          walk(child, childPos);
+        }
+      });
+    };
+    walk(state.doc, 0);
+    const affected = new Set();
+    tr.steps.forEach(step => {
+      step.getMap().forEach((oldStart, oldEnd) => {
+        for(const t of tops){
+          if(oldStart < t.abs + t.size && oldEnd > t.abs && t.id) affected.add(t.id);
+        }
+      });
+    });
+    if(!affected.size) return true;   // 未触及任何已登记块（如纯选区元数据）放行
+    for(const id of affected){ if(g.allowedIds.has(id)) return true; }
+    return false;   // 触及了非涉及块：拒绝
+  },
+});
+
 const anchorPluginKey = new PluginKey("alongsideAnchors");
 const anchorPlugin = new Plugin({
   key: anchorPluginKey,
@@ -572,6 +621,18 @@ const api = {
   htmlToDoc: html => api.setEditorHTML(html) && { content: { size: 0, content: [] } },
 };
 window.__alongsidePM = api;
+/* 提案期编辑守卫句柄：宿主设 {active, allowedIds}，editGuardPlugin 按其过滤事务 */
+window.__alongsideEditGuard = { active: false, allowedIds: null };
+try{
+  Object.defineProperty(window.__alongsideEditGuard, "active", {
+    get(){ const st = ctx.editor && ctx.editor._tiptapEditor && ctx.editor._tiptapEditor.view ? editGuardKey.getState(ctx.editor._tiptapEditor.view.state) : null; return !!(st && st.active); },
+    set(v){ if(ctx.editor && ctx.editor._tiptapEditor && ctx.editor._tiptapEditor.view) ctx.editor._tiptapEditor.view.dispatch(ctx.editor._tiptapEditor.view.state.tr.setMeta(editGuardKey, { active: !!v, allowedIds: window.__alongsideEditGuard.__ids || null }).setMeta("addToHistory", false)); },
+  });
+  Object.defineProperty(window.__alongsideEditGuard, "allowedIds", {
+    set(v){ window.__alongsideEditGuard.__ids = v; },
+    get(){ return window.__alongsideEditGuard.__ids; },
+  });
+}catch(e){}
 
 /* ---- 契约版本与能力探测：宿主可据此降级，方法增删/语义变更须递增 contractVersion 并同步 docs/upgrade-policy.md ---- */
 api.contractVersion = 2;
@@ -1180,6 +1241,7 @@ function EditorIsland({ shell }){
       try{
         const tt = editor._tiptapEditor;
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === focusKey.key)) tt.registerPlugin(focusPlugin);
+        if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === editGuardKey.key)) tt.registerPlugin(editGuardPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === anchorPluginKey.key)) tt.registerPlugin(anchorPlugin);
       }catch(e){ console.error("[BN] decoration 插件注册失败: " + (e && e.message)); }
       if(ctx.remountCounter !== gen) return;   // 已被更新的 setEditorHTML 接管

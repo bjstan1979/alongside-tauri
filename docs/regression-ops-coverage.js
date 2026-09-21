@@ -37,11 +37,44 @@ const waitPort = async (port, tries = 50) => {
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
-  const port = 8900 + Math.floor(Math.random() * 90);
-  const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
-  const BASE = "http://localhost:" + port + "/alongside-notes.html";
+  let port = 8900 + Math.floor(Math.random() * 90);
+  let child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  let BASE = "http://localhost:" + port + "/alongside-notes.html";
   if(!await waitPort(port)){ console.error("隔离桥接启动失败"); process.exit(2); }
-  const TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim();
+  /* token 文件与 HTTP 就绪不同步（偶发 ENOENT）：就绪后轮询等待 */
+  let TOKEN = "";
+  /* BASE 是页面完整 URL（含 /alongside-notes.html），API 要用纯源 */
+  let API = "http://localhost:" + port;
+  const revApi = async (pathSuffix, init) => {
+    const r = await fetch(API + pathSuffix, { ...init, headers: { "Content-Type": "application/json", "X-Alongside-Token": TOKEN, ...(init && init.headers) } });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  };
+  const revList = async noteUid => {
+    const r = await revApi("/api/note-revisions?note_uid=" + encodeURIComponent(noteUid) + "&limit=5");
+    if(!r.json || !Array.isArray(r.json.revisions)) console.log("  [revList]", "HTTP", r.status, JSON.stringify(r.json).slice(0, 120), "url:", "/api/note-revisions?note_uid=" + encodeURIComponent(noteUid));
+    return r.json && r.json.revisions;
+  };
+  const revGet = async id => (await revApi("/api/note-revisions/get?id=" + id)).json;
+  for(let i = 0; i < 50; i++){
+    try{ TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim(); if(TOKEN) break; }catch(e){}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  if(!TOKEN){ console.error("令牌文件未生成"); process.exit(2); }
+  /* 防旧实例串台：waitPort 可能探到残留旧桥接（token 不匹配 → 全程 401）。
+     用 TOKEN 实探一次 API，401 说明活着的不是本实例，换端口重试 */
+  for(let attempt = 0; attempt < 3; attempt++){
+    const probe = await fetch(API + "/api/notes?limit=1", { headers: { "X-Alongside-Token": TOKEN } }).catch(() => null);
+    if(probe && probe.ok) break;
+    console.log("[实例自检] " + (probe ? "HTTP " + probe.status : "网络失败") + "——疑似残留旧实例，换端口重启");
+    try{ child.kill("SIGKILL"); }catch(e){}
+    port = 8900 + Math.floor(Math.random() * 90);
+    const child2 = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+    child = child2; BASE = "http://localhost:" + port + "/alongside-notes.html";
+    API = "http://localhost:" + port;
+    for(let i = 0; i < 60; i++){ if(await fetch(API + "/").then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 100)); }
+    TOKEN = "";
+    for(let i = 0; i < 50; i++){ try{ TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim(); if(TOKEN) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
+  }
   console.log("[隔离桥接] 端口 " + port + "，令牌 " + TOKEN.slice(0, 8) + "…，目录 " + tmp);
 
   const browser = await firefox.launch({ headless: true });
@@ -52,6 +85,9 @@ const waitPort = async (port, tries = 50) => {
   await page.waitForTimeout(800);
 
   /* 页内工具：种子 + 真实工具调用 + 文档探针 */
+  /* A-E 组测操作语义与账本归因（直接模式）；审阅流的专测在 F 组 */
+  await page.evaluate(() => localStorage.setItem("alongside.review", "0"));
+  await page.evaluate(t => { window.__T = t; }, TOKEN);   // Node 侧 TOKEN 注入页面（localStorage 令牌在长流程中可能被并行写入污染）
   await page.evaluate(() => {
     window.__ops = {
       seed: async (html) => {
@@ -321,34 +357,31 @@ const waitPort = async (port, tries = 50) => {
     });
     await page.evaluate(() => window.__ops.edit([{ op: "replace", target_id: window.__ops.bid("乙段落二二二二"), markdown: "乙段被 agent 改写" }], "E组已改"));
     await page.evaluate(() => { state.activeTurn = null; });
+    await page.evaluate(() => { if(window.__activeProposal && window.__activeProposal()) window.__confirmProposalFn()("applied"); });   // E1 测入账：先应用提案
     await page.waitForTimeout(600);
-    const e1 = await page.evaluate(async u => {
-      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(u) + "&limit=5", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
-      return (await r.json()).revisions;
-    }, uid);
-    const agentRev = e1.find(x => x.origin === "agent" && x.tool_name === "edit_workspace");
+
+    const uidNow = await page.evaluate(() => state.noteUid);
+    const e1 = await revList(uidNow);
+    console.log("  [E1]", "uid:", uidNow, "rows:", JSON.stringify((Array.isArray(e1) ? e1 : []).map(x => x.seq + ":" + x.origin + ":" + (x.tool_name || "") + ":" + (x.turn_id ? "T" : "-"))));
+    if(!Array.isArray(e1)){ console.log("  [E1账本异常]", JSON.stringify(e1)); }
+    const agentRev = Array.isArray(e1) ? e1.find(x => x.origin === "agent" && x.tool_name === "edit_workspace") : undefined;
     let e1ctx = { hasTurn: !!agentRev && !!agentRev.turn_id, turnReq: false };
     if(agentRev){
       const d = await page.evaluate(async id => {
-        const r = await fetch("/api/note-revisions/get?id=" + id, { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+        const r = await fetch("/api/note-revisions/get?id=" + id, { headers: { "X-Alongside-Token": __T } });
         return await r.json();
       }, agentRev.id);
       e1ctx.turnReq = (d.context.turn || []).some(m => (m.text || "").includes("E组请求：改乙段"));
     }
-    check("E1 agent 修订带回合绑定（turn_id 可回查请求原文）", !!agentRev && e1ctx.hasTurn && e1ctx.turnReq, JSON.stringify({ revs: e1.map(x => x.seq + ":" + x.origin), ...e1ctx }));
+    check("E1 agent 修订带回合绑定（turn_id 可回查请求原文）", !!agentRev && e1ctx.hasTurn && e1ctx.turnReq, JSON.stringify({ revs: Array.isArray(e1) ? e1.map(x => x.seq + ":" + x.origin) : e1, ...e1ctx }));
 
-    // E2 用户编辑合并：真实键入 → 800ms 空闲 → 恰一条 user 修订
-    const beforeUser = await page.evaluate(async u => {
-      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(u) + "&limit=5", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
-      return (await r.json()).revisions.filter(x => x.origin === "user").length;
-    }, uid);
+    // E2 用户编辑合并：真实键入 → 800ms 空闲 → 恰一条 user 修订（关审阅：本组测归因语义）
+    await page.evaluate(() => localStorage.setItem("alongside.review", "0"));
+    const beforeUser = (await revList(uid)).filter(x => x.origin === "user").length;
     await page.evaluate(() => { const e = window.__alongsideBN._editor; e.setTextCursorPosition(e.document[e.document.length - 1], "end"); e.focus(); });
     await page.keyboard.type("用户连打几个字");
     await page.waitForTimeout(1300);
-    const afterUser = await page.evaluate(async u => {
-      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(u) + "&limit=5", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
-      return (await r.json()).revisions.filter(x => x.origin === "user").length;
-    }, uid);
+    const afterUser = (await revList(uid)).filter(x => x.origin === "user").length;
     check("E2 用户键入合并为一条 user 修订", afterUser === beforeUser + 1, "before=" + beforeUser + " after=" + afterUser);
 
     // E3 v2 微状态 + read_workspace：提示无全文快照、有修订号；读取后 M 更新且未读数清零
@@ -370,8 +403,9 @@ const waitPort = async (port, tries = 50) => {
     const e4 = await page.evaluate(() => window.__ops.call("note_history", { action: "list" }));
     check("E4 note_history 列表归因可读", e4.ok && (e4.result || "").includes("并肩") && (e4.result || "").includes("E组已改"), (e4.result || "").slice(0, 160));
 
-    // E5 用户编辑后 800ms 内切笔记：旧笔记必须保存旧正文，迟到响应不得污染新笔记 N
+    // E5 用户编辑后 800ms 内切笔记：旧笔记必须保存旧正文，迟到响应不得污染新笔记 N（关审阅：测归因语义）
     const e5 = await page.evaluate(async oldUid => {
+      localStorage.setItem("alongside.review", "0");
       await toolSaveNote(null, true);
       const editor = window.__alongsideBN._editor;
       editor.setTextCursorPosition(editor.document[editor.document.length - 1], "end"); editor.focus();
@@ -395,8 +429,9 @@ const waitPort = async (port, tries = 50) => {
       && e5.userContent.includes("切换前最后一笔") && !e5.userContent.includes("竞态目标笔记")
       && e5.stateSeq === e5.dbSeq, JSON.stringify(e5));
 
-    // E6 每篇笔记的 agent 已读号独立保存；读新笔记不能抹掉旧笔记 M
+    // E6 每篇笔记的 agent 已读号独立保存；读新笔记不能抹掉旧笔记 M（保持审阅关闭）
     const e6 = await page.evaluate(async oldUid => {
+      localStorage.setItem("alongside.review", "0");
       await executeToolCall({ function: { name: "read_workspace", arguments: "{}" } });
       const loaded = await toolLoadNote(oldUid);
       return { loaded, readSeq: state.agentReadSeq, prompt: buildSystemPrompt() };
@@ -414,7 +449,7 @@ const waitPort = async (port, tries = 50) => {
       { op: "insert_after", target_id: window.__ops.bid("乙段落二二二二"), markdown: "| 列A | 列B |\n| --- | --- |\n| 甲1 | 乙2 |" }], "块级验证"));
     await page.waitForTimeout(700);
     const e8 = await page.evaluate(async () => {
-      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": __T } });
       const revs = (await r.json()).revisions;
       const rev = revs.find(x => x.tool_name === "edit_workspace");
       let bj = null; try{ bj = JSON.parse(rev.blocks_json || "null"); }catch(e){}
@@ -435,7 +470,7 @@ const waitPort = async (port, tries = 50) => {
     // E9 note_history 列表带块摘要 + detail 带块级前后文本
     const e9 = await page.evaluate(async () => {
       const list = await window.__ops.call("note_history", { action: "list" });
-      const lr = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      const lr = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": __T } });
       const rev = (await lr.json()).revisions.find(x => x.tool_name === "edit_workspace");
       const det = await window.__ops.call("note_history", { action: "detail", id: rev.id });
       return { 列表带块: (list.result || "").includes("改段落(") && (list.result || "").includes("增表格("),
@@ -445,7 +480,7 @@ const waitPort = async (port, tries = 50) => {
 
     // E10 块传记：表格块 增 → 删，action=block 查生平
     const e10 = await page.evaluate(async () => {
-      const lr = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      const lr = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": __T } });
       const rev = (await lr.json()).revisions.find(x => x.tool_name === "edit_workspace");
       let bj = null; try{ bj = JSON.parse(rev.blocks_json || "null"); }catch(e){}
       const tblId = (bj?.["增"] || []).find(x => x.type === "table")?.id;
@@ -457,6 +492,97 @@ const waitPort = async (port, tries = 50) => {
       return { ok: true, 增在册: txt.includes("增了表格"), 删在册: txt.includes("删了表格"), 有改前文本: txt.includes("改前:") && txt.includes("列A") };
     });
     check("E10 块传记（action=block）：同一块的增→删全程可查", e10.ok && e10.增在册 && e10.删在册 && e10.有改前文本, JSON.stringify(e10).slice(0, 160));
+
+    /* ── F 组：变更提案审阅流（工作区预览 + 应用/撤销 + 编辑守卫）── */
+    // 恢复审阅模式（默认态）
+    await page.evaluate(() => localStorage.setItem("alongside.review", "1"));
+    await page.evaluate(() => window.__ops.seedStd());
+    // F1 提案条出现 + 工作区已呈现改后内容 + agent 修订未入账（未应用）
+    const fUid = await page.evaluate(() => state.noteUid);
+    const fBaseSeq = (await revList(fUid))[0]?.seq || 0;
+    await page.evaluate(() => window.__ops.edit([{ op: "append", markdown: "提案追加段" }], "提案摘要文本"));
+    await page.waitForTimeout(500);
+    const f1 = await page.evaluate(async base => {
+      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": __T } });
+      const revs = (await r.json()).revisions;
+      return {
+        条可见: document.getElementById("proposalBar").classList.contains("show"),
+        工作区已变: window.__alongsideBN.getDocument().some(b => JSON.stringify(b.content || []).includes("提案追加段")),
+        未入账: !(revs.some(x => x.tool_name === "edit_workspace" && x.seq > base)),
+        守卫开: window.__alongsideEditGuard.active,
+        debug: revs.map(x => x.seq + ":" + x.origin + ":" + (x.tool_name || "")),
+        base,
+      };
+    }, fBaseSeq);
+    check("F1 提案呈现（条+工作区预览+不入账+守卫开）", f1.条可见 && f1.工作区已变 && f1.未入账 && f1.守卫开, JSON.stringify(f1));
+
+    // F2 编辑守卫：非涉及块被拒、涉及块（agent 增的段）可改
+    const f2 = await page.evaluate(async () => {
+      const e = window.__alongsideBN._editor;
+      const doc = window.__alongsideBN.getDocument();
+      const newBlk = doc.find(b => JSON.stringify(b.content || []).includes("提案追加段"));
+      const otherBlk = doc.find(b => JSON.stringify(b.content || []).includes("甲段落"));
+      let otherBlocked = false, innerOk = false;
+      try{ e.updateBlock(otherBlk, { content: [{ type: "text", text: "非法改动", styles: {} }] }); }
+      catch(err){ otherBlocked = true; }
+      if(!otherBlocked) otherBlocked = !JSON.stringify(window.__alongsideBN.getDocument()).includes("非法改动");
+      try{ e.updateBlock(newBlk, { content: [{ type: "text", text: "提案追加段（用户续改）", styles: {} }] }); innerOk = true; }
+      catch(err){ innerOk = false; }
+      const g = window.__alongsideEditGuard;
+      const inGuard = g.allowedIds && g.allowedIds.has(otherBlk.id);
+      const guardPluginLive = (window.__alongsideBN._editor._tiptapEditor.view.state.plugins || []).some(p => (p.key || "").includes("alongsideEditGuard"));
+      return { otherBlocked, otherId: otherBlk.id, inGuard, guardPluginLive, guardIds: [...(g.allowedIds||[])].map(x=>x.slice(0,8)), innerOk, 续改在工作区: JSON.stringify(window.__alongsideBN.getDocument()).includes("提案追加段（用户续改）"),
+        guardActive: g.active, guardN: g.allowedIds ? g.allowedIds.size : null };
+    });
+    check("F2 守卫：非涉及块拒绝、涉及块可续改", f2.otherBlocked && f2.innerOk && f2.续改在工作区, JSON.stringify(f2));
+
+    // F3 应用：转正 + agent 修订入账 + 用户续改随提案一起生效 + 守卫解除
+    await page.evaluate(() => applyProposal());
+    await page.waitForTimeout(800);
+    const f3revs = await revList(fUid);
+    const f3agentRev = f3revs.filter(x => x.tool_name === "edit_workspace" && x.seq > fBaseSeq).pop();   // 本轮（倒序取最新）
+    const f3 = await page.evaluate(() => ({
+      入账: true, 守卫关: !window.__alongsideEditGuard.active,
+      条收起: !document.getElementById("proposalBar").classList.contains("show"),
+      续改保留: JSON.stringify(window.__alongsideBN.getDocument()).includes("提案追加段（用户续改）"),
+    }));
+    const f3detail = f3agentRev ? await revGet(f3agentRev.id) : null;
+    f3.续改在账 = f3detail ? (f3detail.revision.content_md || "").includes("提案追加段（用户续改）") : false;
+    check("F3 应用（入账+守卫解除+用户续改一并生效）", f3.入账 && f3.守卫关 && f3.条收起 && f3.续改保留 && f3.续改在账, JSON.stringify({ ...f3, mdLen: f3detail ? (f3detail.revision.content_md || "").length : 0 }));
+
+    // F4 撤销 = 整体回滚：回到 agent 与用户都没改过的状态（提案前文档）
+    const f4BeforeDoc = await page.evaluate(() => window.__alongsidePM.docToMarkdown());
+    await page.evaluate(() => window.__ops.edit([{ op: "append", markdown: "撤销实验段" }], "撤销实验"));
+    await page.waitForTimeout(500);
+    await page.evaluate(async () => {   // 用户在预览期也改了一笔——撤销后应一并消失
+      const e = window.__alongsideBN._editor;
+      const blk = e.document.find(b => JSON.stringify(b.content || []).includes("撤销实验段"));
+      if(blk) e.updateBlock(blk, { content: [{ type: "text", text: "撤销实验段（用户改）", styles: {} }] });
+    });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => undoProposal());
+    await page.waitForTimeout(900);
+    const f4 = await page.evaluate(before => {
+      const md = window.__alongsidePM.docToMarkdown();
+      return { 回到改前: md === before, agent段消失: !md.includes("撤销实验段"), 守卫关: !window.__alongsideEditGuard.active };
+    }, f4BeforeDoc);
+    check("F4 撤销=整体回滚（agent+用户预览期改动都不在）", f4.回到改前 && f4.agent段消失 && f4.守卫关, JSON.stringify(f4));
+
+    // F5 设置开关：关闭后修改直接生效（无提案条）+ 未决提案立即转正
+    await page.evaluate(() => { $("#reviewToggle") && $("#reviewToggle").scrollIntoView(); });
+    await page.evaluate(() => { document.querySelector('[data-settings-view="home"]') && showSettingsView("home"); });
+    await page.evaluate(() => { const b = document.getElementById("reviewToggle"); if(b && b.textContent === "开") b.click(); });   // 开→关
+    await page.evaluate(() => window.__ops.edit([{ op: "append", markdown: "直接生效段" }], "直接"));
+    await page.waitForTimeout(500);
+    const f5 = await page.evaluate(async () => {
+      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=2", { headers: { "X-Alongside-Token": __T } });
+      const revs = (await r.json()).revisions;
+      return { 无提案条: !document.getElementById("proposalBar").classList.contains("show"),
+               直接入账: revs.some(x => x.tool_name === "edit_workspace") };
+    });
+    check("F5 关审阅：修改直接生效入账", f5.无提案条 && f5.直接入账, JSON.stringify(f5));
+    // 恢复默认开
+    await page.evaluate(() => { const b = document.getElementById("reviewToggle"); if(b && b.textContent === "关") b.click(); });   // 关→开（恢复默认）
   }
 
   await browser.close();

@@ -645,6 +645,28 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   color: var(--ink-2); white-space: pre-wrap; word-break: break-all;
 }
 
+/* 变更提案条：工作区顶部浮动 */
+#proposalBar{
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-8px);
+  z-index: 60; display: flex; align-items: center; gap: 10px;
+  background: var(--paper); border: 1px solid var(--accent-line);
+  border-radius: 999px; padding: 7px 8px 7px 16px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.13); opacity: 0; pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+}
+#proposalBar.show{ opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+#proposalBar .pb-text{ font-size: 12.5px; color: var(--ink-2); }
+#proposalBar .pb-acts{ display: flex; gap: 6px; }
+#proposalBar .pb-acts button{
+  font-family: var(--font); font-size: 12px; padding: 4px 12px;
+  border-radius: 999px; cursor: pointer; border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink-2); transition: all .15s ease;
+}
+#proposalBar .pb-apply{ background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; }
+#proposalBar .pb-apply:hover{ filter: brightness(1.08); }
+#proposalBar .pb-undo:hover{ border-color: var(--accent); color: var(--accent); }
+#proposalBar .pb-dismiss:hover{ color: var(--ink); }
+
 /* 历史笔记面板 */
 .notes-panel{
   position: fixed; top: 60px; right: 16px; z-index: 50;
@@ -987,6 +1009,10 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
       <button class="settings-item" data-settings-view="theme">
         <i class="ph ph-palette"></i><span>外观<small>纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
       </button>
+      <div class="settings-item" style="cursor:default">
+        <i class="ph ph-eye-square"></i><span>修改先预览<small>并肩的修改先呈现，应用后才生效</small></span>
+        <button id="reviewToggle" class="mode-btn" title="切换修改预览">开</button>
+      </div>
       <button class="settings-item" data-settings-view="persona">
         <i class="ph ph-user-circle"></i><span>陪伴人格<small>自定义 AI 的角色与说话方式</small></span><i class="ph ph-caret-right"></i>
       </button>
@@ -1209,6 +1235,8 @@ window.addEventListener("beforeunload", flushBeforeUnload);
    返回值——否则紧随其后的 noteToMarkdown/workspaceHTML 会读到旧文档（新笔记/撤销
    把旧内容写进数据库的竞态根因）。 */
 async function setEditorHTML(html, reason){
+  /* 全量替换前若有未决提案：隐式确认转正（提案内容已在本工作区，此刻替换是有意为之） */
+  if(activeProposal) confirmProposal("superseded");
   /* 全量替换 = 文档代际 +1：此后历史消息里的块 id / 内嵌索引都属于旧文档（撤销/重载/换笔记/replace_all 都走这里） */
   state.docEpoch = (state.docEpoch || 0) + 1;
   state.systemReplacing = true;   // 系统窗口：期间变更不记 user 修订
@@ -1680,9 +1708,13 @@ function logExchange(role, payload = {}){
   }).then(r => r.ok ? r.json() : null).catch(()=>null);
 }
 
-/* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- */
-let revisionChain = Promise.resolve();
-/* 块级绑定（一期半）：类型标签 + 块签名 + 差异（改/增/删带前后文本=块级 diff 原料） */
+/* ---------- 变更提案审阅流（工作区预览版）：agent 修改先以"提案"形态落在工作区里 ----------
+   可视：笔记立刻呈现改完的样子（用户可读、可顺手再改）；上方浮提案条【应用】【撤销】。
+   确认 = 转正（入账为 agent 修订、落库）；撤销 = 只回滚 agent 动过的块（用户在预览上的
+   续改保留）；放置超时或期间发生全量替换则提案失效自动转正（不能丢用户的续改）。 */
+const PROPOSAL_TTL = 5 * 60 * 1000;
+let activeProposal = null;   // { agentSig, barEl, expiresAt, timer }
+function proposalModeOn(){ try{ return localStorage.getItem("alongside.review") !== "0"; }catch(e){ return true; } }
 const BLOCK_TYPE_LABEL = { table: "表格", image: "图片", heading: "标题", paragraph: "段落", bulletListItem: "列表",
   numberedListItem: "有序列表", checkListItem: "清单", quote: "引用", codeBlock: "代码", diagram: "图表", mindmap: "导图" };
 function blocksSignature(){
@@ -1718,6 +1750,132 @@ function diffBlocks(prev, next){
   }
   return out;
 }
+/* 撤销提案：整体回滚到提案前的完整文档（agent 与用户在预览期的修改一并撤销——用户语义：
+   "回到 agent 和用户都没有修改的状态"）。beforeHtml 在提案建立时冻结。 */
+async function undoProposalBlocks(p){
+  const ok = await setEditorHTML(p.beforeHtml);
+  return { done: ok, userTouched: 0 };
+}
+function ensureProposalBar(){
+  let bar = document.getElementById("proposalBar");
+  if(bar) return bar;
+  bar = document.createElement("div");
+  bar.id = "proposalBar";
+  bar.innerHTML =
+    '<span class="pb-text"></span>' +
+    '<span class="pb-acts">' +
+    '<button class="pb-apply">应用修改</button>' +
+    '<button class="pb-undo">撤销</button>' +
+    '<button class="pb-dismiss">忽略</button>' +
+    "</span>";
+  document.body.appendChild(bar);
+  bar.querySelector(".pb-apply").addEventListener("click", applyProposal);
+  bar.querySelector(".pb-undo").addEventListener("click", undoProposal);
+  bar.querySelector(".pb-dismiss").addEventListener("click", confirmProposal);
+  return bar;
+}
+function showProposalBar(p){
+  const bar = ensureProposalBar();
+  bar.querySelector(".pb-text").textContent = "并肩修改了笔记（预览中，可继续编辑）——满意就应用";
+  bar.classList.add("show");
+  p.barEl = bar;
+}
+function hideProposalBar(){ const bar = document.getElementById("proposalBar"); if(bar) bar.classList.remove("show"); }
+/* 提案守卫兜底：事务后检测。非涉及块内容变化 → 用事务前文本回写（乐观恢复）。
+   注意：这里只能"改回来"而不是"拒绝"——真正的拦截靠 island 的 filterTransaction，
+   本函数是高层 API 绕过时的最后防线。 */
+function enforceProposalGuard(tr){
+  try{
+    const p = activeProposal;
+    if(!p) return;
+    const allowed = window.__alongsideEditGuard && window.__alongsideEditGuard.allowedIds;
+    if(!allowed) return;
+    const doc = window.__alongsideBN.getDocument();
+    for(const b of doc){
+      if(allowed.has(b.id)) continue;
+      const before = p.beforeSig.find(x => x.id === b.id);
+      const sigText = before ? before.text : (b.content && Array.isArray(b.content)) ? b.content.map(c => c.text || "").join("") : "";
+      const cur = (b.content && Array.isArray(b.content)) ? b.content.map(c => c.text || "").join("") : "";
+      if(before && cur !== before.text){
+        const blk = window.__alongsideBN._editor.document.find(x => x.id === b.id);
+        if(blk) window.__alongsideBN._editor.updateBlock(blk, { content: before.raw ? before.raw.content : [{ type: "text", text: before.text, styles: {} }] });
+      }
+    }
+  }catch(e){}
+}
+
+/* 提案期编辑守卫：只允许改 agent 实际动过的块（增+改；删的块已不在文档）。
+   允许集 = 差集（diffBlocks 结果）的块 id，不是 agentSig 全集——后者含未动的块。 */
+function setEditGuard(p){
+  try{
+    const g = window.__alongsideEditGuard;
+    if(!g) return;
+    if(!p){ g.active = false; g.allowedIds = null; }
+    else{
+      const ids = new Set();
+      const d = diffBlocks(p.beforeSig, p.agentSig) || { "改": [], "增": [], "删": [] };
+      for(const x of d["改"]) ids.add(x.id);
+      for(const x of d["增"]) ids.add(x.id);
+      g.active = true; g.allowedIds = ids;
+    }
+  }catch(e){}
+}
+function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId }){
+  if(activeProposal) confirmProposal("applied_by_new");   // 上一提案尚未处理：视为接受（新提案建立在旧结果上）
+  const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
+  activeProposal = p;
+  setEditGuard(p);
+  showProposalBar(p);
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => { if(activeProposal === p) confirmProposal("timeout"); }, PROPOSAL_TTL);
+}
+/* 确认（含超时/被新提案替代的隐式确认）：转正入账 */
+/* 应用：提案态转正——内容已在工作区（用户可能已续改），只需入账+落库+刷新微状态 */
+async function applyProposal(){
+  if(!activeProposal) return;
+  confirmProposal("applied");
+  saveAll(); updateWatch();
+  await toolSaveNote(null, true);
+  showToast("已应用并肩的修改");
+}
+function confirmProposal(reason){
+  const p = activeProposal;
+  if(!p) return;
+  activeProposal = null;
+  setEditGuard(null);
+  hideProposalBar();
+  clearTimeout(p.timer);
+  /* 显式应用（用户点按钮）才入账为 agent 修订；隐式场景（超时/被替代/全量替换前）
+     只解除提案态不入账——用户从未认可过的修改不该在账本里冒充已应用修订 */
+  if(reason === "applied"){
+    writeRevision({ origin: "agent", tool_name: "edit_workspace",
+      summary: String(p.summary || "应用修改").split("\n")[0].slice(0, 110),
+      turn_id: p.turnId, request_id: p.requestId });
+  }else if(reason === "timeout"){
+    showToast("修改提案超时未处理，已保持当前内容（未计入修改历史）");
+  }
+  saveAll();
+}
+/* 测试/外部访问提案态：let 声明不挂 window，evaluate 全局作用域取不到，走访问器 */
+window.__activeProposal = () => activeProposal;
+window.__confirmProposalFn = () => confirmProposal;
+
+/* 撤销：只回滚 agent 动过的块；用户续改保留。撤销完成后旧基线（改前文档）重新生效。 */
+async function undoProposal(){
+  const p = activeProposal;
+  if(!p) return;
+  activeProposal = null;
+  setEditGuard(null);
+  hideProposalBar();
+  clearTimeout(p.timer);
+  const r = await undoProposalBlocks(p);
+  saveAll(); updateWatch();
+  await toolSaveNote(null, true);
+  showToast(r && r.userTouched ? "已撤销并肩的修改（你在预览上的续改已保留）" : "已撤销，笔记回到修改前");
+}
+
+/* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- *//* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- */
+let revisionChain = Promise.resolve();
 /* 块级差异也随调用冻结（与 md 同时刻取，切笔记不串账） */
 function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, contentMd }){
   if(location.protocol === "file:") return;   // file:// 降级：账本不可达
@@ -1823,7 +1981,8 @@ function flushPendingUserRevision(){
   return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid, contentMd: ctx.content_md });
 }
 function onPossibleUserEdit(){
-  if(!state.booted || state.toolExecuting || state.systemReplacing) return;
+  /* 提案预览期的编辑属于"未定稿"：不单独入 user 修订，随提案应用/撤销一并处置 */
+  if(!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
   const content_md = window.__alongsidePM.docToMarkdown(window.pmView);
   if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.session !== state.session))
     flushPendingUserRevision();
@@ -2100,7 +2259,9 @@ async function executeToolCall(tc){
     let result;
     try{ result = await entry.run(args); }
     finally{ state.toolExecuting = false; }
-    if(DOC_TOOLS.has(name) && result && result.ok !== false){
+    /* 审阅模式下 edit_workspace 不在此入账——由提案【应用】时入账（applyProposal）；
+       set_title/insert_image 无预览语义仍即时入账 */
+    if(DOC_TOOLS.has(name) && result && result.ok !== false && !(name === "edit_workspace" && proposalModeOn())){
       await writeRevision({
         origin: "agent", tool_name: name,
         summary: String(result.summary || name).split("\n")[0].slice(0, 120),
@@ -2782,6 +2943,23 @@ const TOOL_REGISTRY = {
         const errMsg = await window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
         if(errMsg === null){
           lastSnapshot = snapshotBefore;   // 撤销按钮可用：回到 AI 修改前
+          /* 审阅模式（默认开）：这次修改以"提案"形态待确认——工作区已呈现改后样子，
+             用户可在其上继续编辑；【应用】转正入账，【撤销】只回滚 agent 动过的块（续改保留） */
+          if(proposalModeOn()){
+            /* beforeSig：改前文档（preTop 仍持有改前块对象）；带 raw 供撤销还原 */
+            const beforeSig = preTop.map(b => ({ id: b.id, type: b.type,
+              text: (b.content && Array.isArray(b.content)) ? b.content.map(c => c.text || "").join("").slice(0, 400)
+                : (b.content && b.content.rows) ? b.content.rows.map(r => (r.cells || []).map(cell => Array.isArray(cell.content) ? cell.content.map(t => t.text || "").join("") : "").join(" / ")).join(" ⏎ ")
+                : (typeof b.content === "string" ? b.content : ""),
+              raw: JSON.parse(JSON.stringify(b)) }));
+            beginProposal({
+              beforeHtml: snapshotBefore,
+              turnId: state.activeTurn, requestId: state.activeRequest,
+              agentSig: blocksSignature(),
+              beforeSig,
+              summary: args.reply || "已修改",
+            });
+          }
           showToast(args.reply || "已修改");
           /* 回显用与系统提示快照同一套 blockMD 渲染（art 组件展开真实结构，
              而非 atom 节点的空 textContent），agent 对账的工作区与用户屏幕一致 */
@@ -3505,6 +3683,7 @@ function showSettingsView(name){
   if(name === "memory") loadMemory();
   if(name === "theme") syncThemeUI();
   if(name === "persona"){ $("#personaEditor").value = personaText(); $("#personaStatus").textContent = (localStorage.getItem("alongside.persona") || "").trim() ? "自定义" : "默认"; }
+  if(name === "home") syncReviewToggle();
 }
 /* ---------- 主题预设 ---------- */
 const THEMES = ["auto","paper","sepia","bamboo","night"];
@@ -3593,6 +3772,18 @@ $("#cfgReset").addEventListener("click", async ()=>{
   showToast("已恢复示例笔记");
 });
 $("#memoryReload").addEventListener("click", loadMemory);
+/* 修改预览（审阅模式）开关：默认开；关闭则并肩修改直接生效（回到旧行为） */
+function syncReviewToggle(){
+  const b = $("#reviewToggle");
+  if(b) b.textContent = proposalModeOn() ? "开" : "关";
+}
+$("#reviewToggle").addEventListener("click", () => {
+  const on = !proposalModeOn();
+  localStorage.setItem("alongside.review", on ? "1" : "0");
+  if(!on && activeProposal) confirmProposal("applied");   // 关审阅：未决提案立即转正，不丢修改
+  syncReviewToggle();
+  showToast(on ? "已开启：并肩的修改会先预览，应用后生效" : "已关闭：并肩的修改将直接生效");
+});
 /* 陪伴人格：自定义存 localStorage（清空＝默认）；操作段永不受影响 */
 $("#personaSave").addEventListener("click", ()=>{
   const t = $("#personaEditor").value.trim().slice(0, 6000);
@@ -4386,6 +4577,8 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
               }    // 停顿观察：用户真实输入（工具批量写入不算）
               /* 修订账本：用户手动编辑（工具/系统窗口由熔断旗拦下，remote 全量替换不在此记） */
               if(!tr.getMeta("alongside-remote")) onPossibleUserEdit();
+              /* 提案期守卫兜底：filterTransaction 若未拦住（高层 API 直改），检测到非涉及块变化立即恢复 */
+              if(activeProposal && !tr.getMeta("alongside-remote")) enforceProposalGuard(tr);
             }
           } }
       );
