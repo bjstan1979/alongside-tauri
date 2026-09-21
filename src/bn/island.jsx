@@ -3,10 +3,10 @@
 import { createRoot } from "react-dom/client";
 import React, { useEffect, useRef } from "react";
 import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
-import { filterSuggestionItems } from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
-import { blocksToMarkdown, markdownToBlocks, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
+import { markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
+import "@blocknote/core/style.css";   /* BN 调色板：data-style-type 颜色/高亮的视觉规则（缺它高亮无色） */
 import "@blocknote/mantine/style.css";
 import * as AIProtocol from "./ai-protocol.js";
 import { alongsideSchema, getAlongsideSlashMenuItems } from "./advanced-blocks.js";
@@ -18,6 +18,7 @@ const ctx = {
   callbacks: {},
   pendingHtml: null,
   settled: false,        // 播种完成且视图挂载：此后 onChange 才向主文件发事务回调
+  settleWaiters: [],     // 等待播种/全量替换真正落地的 resolve 队列（settle() 用）
   focusOn: false,        // 专注模式
   root: null,            // React root（硬重挂复用）
   shell: null,
@@ -25,6 +26,14 @@ const ctx = {
   anchors: { a: null, b: null },   // 锚点：存 BN 块 id（阶段2 块 id 引用版）
   ctrlDown: false,
 };
+
+/* 播种/替换落地完成：记录撤销基线并唤醒所有 settle() 等待者 */
+function markSettled(){
+  ctx.settled = true;
+  undoBaseline = historyDepths() || { done: 0, undone: 0 };
+  const waiters = ctx.settleWaiters.splice(0);
+  waiters.forEach(r => { try{ r(true); }catch(e){} });
+}
 
 /* 撤销栈基线：全量替换（播种/切笔记/撤销恢复）后记录 history 深度，
    undo 深度回到基线以下即拒绝（对齐旧内核 resetHistory：跨文档不穿越） */
@@ -249,6 +258,9 @@ const api = {
     ctx.root.render(React.createElement(EditorIsland, { key: "bn-" + ctx.remountCounter, shell: ctx.shell }));
     return true;
   },
+  /* 等待当前播种/全量替换真正落地（setEditorHTML 为异步重挂）。已落地时立即 resolve。
+     调用方（保存/切笔记/撤销）必须等它再读文档，否则会读到旧文档（新笔记竞态根因）。 */
+  settle: () => ctx.settled ? Promise.resolve(true) : new Promise(res => ctx.settleWaiters.push(res)),
   getTitleText: () => withEditor(editor => {
     const first = editor.document[0];
     return first && first.type === "heading" ? blockToPlainText(first) : "";
@@ -372,9 +384,16 @@ const api = {
   resetHistory: () => {},   /* 撤销栈隔离已由 setEditorHTML 硬重挂覆盖；独立调用无操作 */
   ensurePMBlockIds: () => false,   /* BN 块自带稳定 id */
   /* AI 工具批量操作管线：语义与旧 PM applyWorkspaceOps 一致，块身份用 BN 原生 id。
+     原子性：进入前快照全文档，任一 op 失败整体回滚（与 batch() 同方案）——
+     工具描述向模型承诺"失败不改变工作区"，BN 的逐 op 独立事务必须靠回滚兑现。
      返回 null=成功，字符串=给模型的错误。async：md 解析需要 await。 */
   applyWorkspaceOps: (view, ops) => withEditor(async editor => {
     const doc = () => editor.document;
+    const snapshot = JSON.parse(JSON.stringify(editor.document));
+    const restore = () => {
+      try{ editor.replaceBlocks(editor.document, JSON.parse(JSON.stringify(snapshot))); }
+      catch(e2){ console.error("[BN] edit_workspace 回滚失败:", e2 && e2.message); }
+    };
     const findBlock = (id, i, what) => {
       const b = doc().find(x => x.id === String(id));
       if(!b) throw new Error("第 " + (i+1) + " 条" + what + "找不到目标块（id=" + id + "），请先用 workspace 快照核对");
@@ -420,7 +439,7 @@ const api = {
           continue;
         }
         if(kind === "delete"){
-          editor.deleteBlocks([target]);
+          editor.removeBlocks([target]);   /* BN 0.54 API 是 removeBlocks（deleteBlocks 不存在，delete 必失败） */
           continue;
         }
         if(kind === "replace_text"){
@@ -473,8 +492,18 @@ const api = {
         }
         throw new Error("第 " + (i+1) + " 条操作 op=" + kind + " 不被支持（支持 replace/replace_range/replace_text/delete/insert_before/insert_after/move_before/move_after/append/prepend/replace_all）");
       }
+      ensureAnchorBadges();   // 目标块可能被删：宿主已删的锚点清掉，徽章即时消失
       return null;
-    }catch(e){ return (e && e.message) || String(e); }
+    }catch(e){
+      restore();              // 原子性：失败时工作区回到操作前
+      ensureAnchorBadges();
+      /* 自愈支持：错误里内嵌当前块索引（id + 开头文字），模型不用等下一轮刷新快照
+         就能拿到正确 id 立即重试——用户的一次请求因此能当轮完成 */
+      const idx = editor.document.slice(0, 12)
+        .map(b => "[" + b.id + "]" + (plainOf(b).trim().slice(0, 20) || ("（" + b.type + "）")))
+        .join("；");
+      return ((e && e.message) || String(e)) + "。当前文档前12块：" + idx;
+    }
   }, "编辑器未初始化"),
 
   /* 光标所在块：供锚点定位/当前段落读取 */
@@ -483,9 +512,9 @@ const api = {
     return { id: b.id, type: b.type };
   }, null),
 
-  /* 格式工具条：加粗/斜体/删除线/代码/高亮 */
+  /* 格式工具条：加粗/斜体/下划线/删除线/代码/高亮 */
   pmToggleMark: (view, mark, param) => withEditor(editor => {
-    const styles = { bold: { bold: true }, italic: { italic: true }, strike: { strike: true }, code: { code: true } }[mark];
+    const styles = { bold: { bold: true }, italic: { italic: true }, underline: { underline: true }, strike: { strike: true }, code: { code: true } }[mark];
     if(styles) editor.toggleStyles(styles);
     else if(mark === "highlight") editor.toggleStyles({ backgroundColor: param || "yellow" });
     else return "不支持的格式: " + mark;
@@ -625,6 +654,11 @@ window.__alongsideBN = {
     const next = window.__alongsideBN._applyPatch(b, patch);
     const bnBlock = window.__alongsideBN._protoToBN(next, b.id);
     if(!bnBlock) return { ok: false, error: "patch 后类型不支持: " + next.type };
+    /* 类型不可逆保护：file/video/audio/toggleListItem 等未建投影分支的块若被降级成段落，
+       内容会被整体销毁——投影结果类型变化且原类型不在安全集合内时拒绝 */
+    const patchable = ["paragraph","heading","quote","checkListItem","bulletListItem","numberedListItem","codeBlock","diagram","mindmap","image","table"];
+    if(bnBlock.type !== b.type && !patchable.includes(b.type))
+      return { ok: false, error: "块 " + id + "（" + b.type + "）不支持 update_block 修改，请保留或删除后重建" };
     editor.updateBlock(b, bnBlock);
     const updated = editor.document.find(x => x.id === id);
     return { ok: true, block: window.__alongsideBN._protoBlock(updated, true) };
@@ -699,11 +733,9 @@ window.__alongsideBN = {
     for(let i = 0; i < operations.length; i++){
       const op = operations[i] || {};
       const name = op.op;
-      const needsTarget = { update_block: op.id, delete_block: op.id, move_block: op.id, transform_block: op.id };
-      if(name in needsTarget){
-        const tid = name === "update_block" || name === "delete_block" || name === "transform_block" ? op.id : op.id;
-        if(!tid || !docNow().find(x => x.id === tid))
-          return { ok: false, error: "第 " + (i+1) + " 条操作找不到块: " + tid, failedIndex: i };
+      if(["update_block", "delete_block", "move_block", "transform_block"].includes(name)){
+        if(!op.id || !docNow().find(x => x.id === op.id))
+          return { ok: false, error: "第 " + (i+1) + " 条操作找不到块: " + op.id, failedIndex: i };
       }
       if(name === "insert_block" && (!op.block || !op.block.type))
         return { ok: false, error: "第 " + (i+1) + " 条 insert_block 缺 block.type", failedIndex: i };
@@ -782,8 +814,74 @@ function extractCustomBlocks(md){
   }
   return out;
 }
+/* 模型 markdown 预归一（edit_workspace 的 markdown 参数）：
+   1. `> [!ALONGSIDE] 导图` 块引用词汇 → 【思维导图（缩进即层级）】（extractCustomBlocks 识别）
+   2. `> [!tip|warn|note] 标题` 提示块 → 普通引用 + 粗体首行（标记本身不泄漏为可见正文）
+   3. 表格容错：行间夹空行合并；缺分隔行时按表头列数自动补 `| --- |` */
+function normalizeToolMarkdown(md){
+  const lines = String(md || "").split("\n");
+  const out = [];
+  const isPipe = s => /^\s*\|/.test(s);
+  const isSep = s => /^\s*\|?[\s:|-]+\|?\s*$/.test(s) && /[-:]/.test(s);
+  let i = 0;
+  while(i < lines.length){
+    const L = lines[i];
+    /* 1. 思维导图块引用词汇（系统提示教过两种写法，两种都要吃得下） */
+    if(/^\s*>\s*\[!ALONGSIDE\]/i.test(L)){
+      i++;
+      const body = [];
+      while(i < lines.length && /^\s*>/.test(lines[i])){
+        const raw = lines[i].replace(/^\s*>\s?/, "");
+        if(/^<!--\s*\/ALONGSIDE\s*-->$/.test(raw.trim())){ i++; break; }
+        const m = raw.match(/^(\s*)[-*+]\s+(.*)$/);
+        if(m) body.push("  ".repeat(Math.floor(m[1].replace(/\t/g, "  ").length / 2)) + m[2].trim());
+        else if(raw.trim()) body.push(/^\s*\|/.test(raw) ? raw : raw.trim());
+        i++;
+      }
+      out.push("【思维导图（缩进即层级）】");
+      out.push(...body);
+      continue;
+    }
+    /* 2. 提示块标记 → 粗体标题（tone 语义在 BN 内核里由 quote 承载，标记不留正文） */
+    const cm = L.match(/^\s*>\s*\[!(tip|warn|warning|note|info)\]\s*(.*)$/i);
+    if(cm){
+      const title = cm[2].trim();
+      const zh = { tip: "提示", warn: "注意", warning: "注意", note: "说明", info: "说明" }[cm[1].toLowerCase()];
+      out.push("> **" + (title || zh) + "**");
+      i++;
+      continue;
+    }
+    /* 3. 表格容错：连续 | 行收拢（去掉中间空行），缺分隔行补 */
+    if(isPipe(L)){
+      const tbl = [];
+      while(i < lines.length){
+        if(isPipe(lines[i])){ tbl.push(lines[i]); i++; continue; }
+        if(!lines[i].trim() && isPipe(lines[i + 1] || "")){ i++; continue; }   // 行间空行：后面还是 | 行则并入
+        break;
+      }
+      if(tbl.length >= 2 && !isSep(tbl[1])){
+        const cols = tbl[0].replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").length;
+        tbl.splice(1, 0, "|" + Array(Math.max(1, cols)).fill(" --- ").join("|") + "|");
+      }
+      out.push(...tbl);
+      continue;
+    }
+    out.push(L);
+    i++;
+  }
+  return out.join("\n");
+}
+/* ==高亮== / ==高亮=={color} 不是标准 markdown，marked 原样放行会泄漏成正文。
+   HTML 层转成 BN 原生高亮语法（span style background-color，取值用 BN 调色板色名；
+   实测 BN 0.54 只认 style，不认 data-background-color/mark）。 */
+function withHighlightHTML(md){
+  const html = markdownToHTML(md);
+  return html
+    .replace(/==([^=<>{}\n]+)==\{(?:yellow|green|blue|pink)\}/g, '<span style="background-color: $2">$1</span>')
+    .replace(/==([^=<>{}\n]+)==/g, '<span style="background-color: yellow">$1</span>');
+}
 async function mdToBlocks(editor, md){
-  const text = String(md || "");
+  const text = normalizeToolMarkdown(String(md || ""));
   if(!text.trim()) return [];
   /* 先切自定义块段，剩余 markdown 走标准链路再按原顺序拼回 */
   const segs = extractCustomBlocks(text);
@@ -796,8 +894,7 @@ async function mdToBlocks(editor, md){
       rawBuf = [];
       if(!raw.trim()) return;
       try{
-        const html = markdownToHTML(raw);
-        const blocks = await editor.tryParseHTMLToBlocks(html);
+        const blocks = await editor.tryParseHTMLToBlocks(withHighlightHTML(raw));
         if(blocks && blocks.length){ out.push(...blocks); return; }
       }catch(e){}
       raw.trim().split(/\n/).filter(Boolean).forEach(t => out.push({ type: "paragraph", content: t }));
@@ -810,8 +907,7 @@ async function mdToBlocks(editor, md){
     return out;
   }
   try{
-    const html = markdownToHTML(text);
-    const blocks = await editor.tryParseHTMLToBlocks(html);
+    const blocks = await editor.tryParseHTMLToBlocks(withHighlightHTML(text));
     if(blocks && blocks.length) return blocks;
   }catch(e){ console.warn("[BN] markdown→blocks 失败，按行拆段:", e && e.message); }
   return text.split(/\n{2,}/).filter(Boolean).map(t => ({ type: "paragraph", content: t }));
@@ -849,8 +945,12 @@ function normalizeLegacyHTML(html){
   const tpl = document.createElement("template");
   tpl.innerHTML = String(html || "");
   const frag = tpl.content;
-  frag.querySelectorAll("p.note-title, p.h").forEach(p => {
-    const h = document.createElement("h1");
+  /* 旧传输语法的标题段落（p.note-title/p.h/p.h2/p.h3/p.h4）→ 标准 hN。
+     只映射 h1 的话，mdToNoteHTML 生成的 ##/###/#### 段会被 BN 当普通段落吃掉。 */
+  const headingOf = { "note-title": "h1", "h": "h1", "h2": "h2", "h3": "h3", "h4": "h4" };
+  frag.querySelectorAll("p.note-title, p.h, p.h2, p.h3, p.h4").forEach(p => {
+    const cls = [...p.classList].find(c => headingOf[c]) || "h";
+    const h = document.createElement(headingOf[cls]);
     h.innerHTML = p.innerHTML;
     p.replaceWith(h);
   });
@@ -992,16 +1092,10 @@ function EditorIsland({ shell }){
               const rowIndex = $from.index(rowDepth);
               const rows = table.childCount;
               const row = $from.node(rowDepth);
-              const colIndex = $from.index(rowDepth - 0) || 0;
               if(rowIndex === rows - 1){
-                /* 是最后一行：判最后一格 */
+                /* 是最后一行：判最后一格（$from.index(rowDepth) 给格索引） */
                 const cols = row.childCount;
-                const colIdx = (() => {
-                  /* $from.index(rowDepth) 给格索引 */
-                  return $from.index(rowDepth);
-                })();
-                if(colIdx === cols - 1){
-                  const tablePos = $from.before(tableDepth);
+                if($from.index(rowDepth) === cols - 1){
                   addRowAfter(state, view.dispatch);
                   ev.preventDefault();
                 }
@@ -1024,6 +1118,7 @@ function EditorIsland({ shell }){
     try{ editor.undo = gatedUndo; }catch(e){}
 
     /* 专注模式 decoration 插件：tiptap Editor.registerPlugin（view.registerPlugin 不存在于 tiptap 封装） */
+    const gen = ctx.remountCounter;   // 重挂代际：播种完成前若有更新的重挂，本岛静默退出
     (async () => {
       for(let i = 0; i < 50 && !(editor._tiptapEditor && editor._tiptapEditor.view); i++) await new Promise(r => setTimeout(r, 50));
       try{
@@ -1031,18 +1126,18 @@ function EditorIsland({ shell }){
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === focusKey.key)) tt.registerPlugin(focusPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === anchorPluginKey.key)) tt.registerPlugin(anchorPlugin);
       }catch(e){ console.error("[BN] decoration 插件注册失败: " + (e && e.message)); }
+      if(ctx.remountCounter !== gen) return;   // 已被更新的 setEditorHTML 接管
       if(ctx.pendingHtml){
         const seed = ctx.pendingHtml;
         const blocks = await htmlToBlocks(editor, seed);
+        if(ctx.remountCounter !== gen) return;
         editor.replaceBlocks(editor.document, blocks);
         ctx.pendingHtml = null;
-        ctx.settled = true;
-        undoBaseline = historyDepths() || { done: 0, undone: 0 };
+        markSettled();
         try{ ctx.callbacks.onReplaced && ctx.callbacks.onReplaced(seed); }catch(e){ console.error("[BN] onReplaced 回调失败: " + (e && e.message)); }
         return;
       }
-      ctx.settled = true;
-      undoBaseline = historyDepths() || { done: 0, undone: 0 };
+      markSettled();
     })();
   }, [editor]);
   return React.createElement(BlockNoteView, {

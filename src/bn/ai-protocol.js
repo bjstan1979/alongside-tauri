@@ -50,6 +50,28 @@ function protoBlockToBN(p, keepId) {
   else if (p.type === "quote") out = { type: "quote", content: data.text || "" };
   else if (p.type === "bulletListItem") out = { type: "bulletListItem", content: data.text || "" };
   else if (p.type === "numberedListItem") out = { type: "numberedListItem", content: data.text || "" };
+  else if (p.type === "table") {
+    // 表格往返：bnBlockToProto 投影出 data.rows（string[][]），反向必须重建 BN 表格结构。
+    // 之前落到段落兜底会把整张表销毁成空段落（update_block 打任何 patch 即丢数据）。
+    const rows = Array.isArray(data.rows) ? data.rows : [];
+    out = {
+      type: "table",
+      content: {
+        type: "tableContent",
+        rows: rows.map((r) => {
+          const cells = Array.isArray(r) ? r : r && Array.isArray(r.cells) ? r.cells : [];
+          return {
+            type: "tableRow",
+            cells: cells.map((c) => {
+              const text = Array.isArray(c) ? c.map((x) => x.text || "").join("") : String(c ?? "");
+              return { type: "tableCell", content: text ? [{ type: "text", text, styles: {} }] : [] };
+            }),
+          };
+        }),
+      },
+    };
+  }
+  else if (p.type === "divider") out = { type: "divider" };
   else if (p.type === "paragraph" || !p.type) out = { type: "paragraph", content: data.text || "" };
   else out = { type: "paragraph", content: data.text || data.source || "" };
   if (keepId) out.id = keepId;
@@ -671,7 +693,9 @@ function flowchartToLayout(flowchartData, layoutOverrides = {}) {
     const curr = queue.shift();
     const curLayer = layers.get(curr) || 0;
     for (const neighbor of adj.get(curr) || []) {
-      if (!layers.has(neighbor) || layers.get(neighbor) < curLayer + 1) {
+      // 首达分层：每个节点只入队一次。若允许重复抬层（layers.get(n) < cur+1），
+      // 带环的边会互相推高层级，队列永不排空——调用即挂死。
+      if (!layers.has(neighbor)) {
         layers.set(neighbor, curLayer + 1);
         queue.push(neighbor);
       }

@@ -90,3 +90,32 @@ test("往返：BN → 协议 → BN 内容等价", () => {
   assert.equal(back.props.engine, "mermaid");
   assert.equal(back.content, "flowchart LR\nA-->B");
 });
+
+test("往返：table 不再降级为空段落（update_block 数据丢失修复）", () => {
+  const bn = {
+    id: "t1", type: "table",
+    content: { rows: [
+      { cells: [{ content: [{ type: "text", text: "列A" }] }, { content: [{ type: "text", text: "列B" }] }] },
+      { cells: [{ content: [{ type: "text", text: "1" }] }, { content: [] }] },
+    ] },
+  };
+  const back = protoBlockToBN(bnBlockToProto(bn), "t1");
+  assert.equal(back.type, "table");
+  assert.equal(back.id, "t1");
+  assert.equal(back.content.type, "tableContent");
+  assert.equal(back.content.rows.length, 2);
+  assert.equal(back.content.rows[0].type, "tableRow");
+  assert.equal(back.content.rows[0].cells[0].type, "tableCell");
+  assert.equal(back.content.rows[0].cells[0].content[0].text, "列A");
+  assert.equal(back.content.rows[1].cells[1].content.length, 0);
+});
+
+test("protoBlockToBN：divider 分支保留分割线", () => {
+  assert.deepEqual(protoBlockToBN({ type: "divider", data: {} }), { type: "divider" });
+});
+
+test("protoBlockToBN：table 容错非法 rows 不抛错", () => {
+  const back = protoBlockToBN({ type: "table", data: { rows: "不是数组" } });
+  assert.equal(back.type, "table");
+  assert.equal(back.content.rows.length, 0);
+});

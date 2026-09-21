@@ -108,7 +108,6 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_notes_session ON notes(session, id);
   CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session, id);
-  CREATE INDEX IF NOT EXISTS idx_events_id ON events(id DESC);
 `);
 /* 增量迁移：旧数据库保留原消息，新字段用于标准工具回合。 */
 for(const [name, type] of [
@@ -189,7 +188,8 @@ class HttpError extends Error {
 }
 function readBody(req, limit = 8 * 1024 * 1024){
   return new Promise((resolve, reject) => {
-    let body = "", bytes = 0, settled = false;
+    const chunks = [];
+    let bytes = 0, settled = false;
     req.on("data", c => {
       if(settled) return;
       bytes += c.length;
@@ -198,9 +198,9 @@ function readBody(req, limit = 8 * 1024 * 1024){
         reject(new HttpError(413, "请求体超过 " + Math.round(limit/1024/1024) + "MB 上限"));
         return;
       }
-      body += c;
+      chunks.push(c);   // 收 Buffer，结束时一次性解码：多字节 UTF-8 字符跨 chunk 不再损坏
     });
-    req.on("end", () => { if(!settled) resolve(body); });
+    req.on("end", () => { if(!settled) resolve(Buffer.concat(chunks).toString("utf8")); });
     req.on("error", err => { if(!settled){ settled = true; reject(err); } });
   });
 }
@@ -211,6 +211,16 @@ function clampLimit(value, fallback, max){
 function json(res, code, obj){
   res.writeHead(code, {"Content-Type": "application/json; charset=utf-8", "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff"});
   res.end(JSON.stringify(obj));
+}
+/* 笔记删除（DELETE /api/notes 与兼容路由 POST /api/notes/delete 共用） */
+function deleteNote({ note_uid, id }){
+  if(!note_uid && !id) return { status: 400, body: { error: "note_uid required" } };
+  const r = note_uid
+    ? db.prepare("DELETE FROM notes WHERE note_uid=? AND user=?").run(String(note_uid), USER)
+    : db.prepare("DELETE FROM notes WHERE id=? AND user=?").run(Number(id), USER);
+  if(!r.changes) return { status: 404, body: { error: "笔记不存在" } };
+  log("笔记删除 " + (note_uid || ("id=" + id)), "by", USER);
+  return { status: 200, body: { ok: true } };
 }
 
 /* ---------- AnySearch 网络搜索与网页正文提取 ---------- */
@@ -470,25 +480,13 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { note: row });
     }
     if(u.pathname === "/api/notes" && req.method === "DELETE"){
-      const { note_uid, id } = JSON.parse(await readBody(req) || "{}");
-      if(!note_uid && !id) return json(res, 400, { error: "note_uid required" });
-      const r = note_uid
-        ? db.prepare("DELETE FROM notes WHERE note_uid=? AND user=?").run(String(note_uid), USER)
-        : db.prepare("DELETE FROM notes WHERE id=? AND user=?").run(Number(id), USER);
-      if(!r.changes) return json(res, 404, { error: "笔记不存在" });
-      log("笔记删除 " + (note_uid || ("id=" + id)), "by", USER);
-      return json(res, 200, { ok: true });
+      const r = deleteNote(JSON.parse(await readBody(req) || "{}"));
+      return json(res, r.status, r.body);
     }
     // 兼容路由：历史测试脚本用 POST /api/notes/delete（DELETE 方法在 sendBeacon 等场景不便）；等价转发
     if(u.pathname === "/api/notes/delete" && req.method === "POST"){
-      const { note_uid, id } = JSON.parse(await readBody(req) || "{}");
-      if(!note_uid && !id) return json(res, 400, { error: "note_uid required" });
-      const r = note_uid
-        ? db.prepare("DELETE FROM notes WHERE note_uid=? AND user=?").run(String(note_uid), USER)
-        : db.prepare("DELETE FROM notes WHERE id=? AND user=?").run(Number(id), USER);
-      if(!r.changes) return json(res, 404, { error: "笔记不存在" });
-      log("笔记删除(兼容路由) " + (note_uid || ("id=" + id)), "by", USER);
-      return json(res, 200, { ok: true });
+      const r = deleteNote(JSON.parse(await readBody(req) || "{}"));
+      return json(res, r.status, r.body);
     }
     if(u.pathname === "/api/notes/search" && req.method === "POST"){
       // 全文搜索（对话+笔记一起搜，供 AI 回答"我当时写了什么/说过什么"）

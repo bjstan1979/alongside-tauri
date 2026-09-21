@@ -23877,7 +23877,7 @@
             },
             [subscribe, value, getSnapshot]
           );
-          useEffect24(
+          useEffect25(
             function() {
               checkIfSnapshotChanged(inst) && forceUpdate({ inst });
               return subscribe(function() {
@@ -23903,7 +23903,7 @@
           return getSnapshot();
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React8 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState20 = React8.useState, useEffect24 = React8.useEffect, useLayoutEffect5 = React8.useLayoutEffect, useDebugValue2 = React8.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+        var React8 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState20 = React8.useState, useEffect25 = React8.useEffect, useLayoutEffect5 = React8.useLayoutEffect, useDebugValue2 = React8.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
         exports.useSyncExternalStore = void 0 !== React8.useSyncExternalStore ? React8.useSyncExternalStore : shim;
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
       })();
@@ -23931,7 +23931,7 @@
           return x3 === y4 && (0 !== x3 || 1 / x3 === 1 / y4) || x3 !== x3 && y4 !== y4;
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React8 = require_react(), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore2 = shim.useSyncExternalStore, useRef37 = React8.useRef, useEffect24 = React8.useEffect, useMemo7 = React8.useMemo, useDebugValue2 = React8.useDebugValue;
+        var React8 = require_react(), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore2 = shim.useSyncExternalStore, useRef37 = React8.useRef, useEffect25 = React8.useEffect, useMemo7 = React8.useMemo, useDebugValue2 = React8.useDebugValue;
         exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
           var instRef = useRef37(null);
           if (null === instRef.current) {
@@ -23974,7 +23974,7 @@
             [getSnapshot, getServerSnapshot, selector, isEqual]
           );
           var value = useSyncExternalStore2(subscribe, instRef[0], instRef[1]);
-          useEffect24(
+          useEffect25(
             function() {
               inst.hasValue = true;
               inst.value = value;
@@ -76452,6 +76452,25 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     else if (p2.type === "quote") out = { type: "quote", content: data.text || "" };
     else if (p2.type === "bulletListItem") out = { type: "bulletListItem", content: data.text || "" };
     else if (p2.type === "numberedListItem") out = { type: "numberedListItem", content: data.text || "" };
+    else if (p2.type === "table") {
+      const rows = Array.isArray(data.rows) ? data.rows : [];
+      out = {
+        type: "table",
+        content: {
+          type: "tableContent",
+          rows: rows.map((r4) => {
+            const cells = Array.isArray(r4) ? r4 : r4 && Array.isArray(r4.cells) ? r4.cells : [];
+            return {
+              type: "tableRow",
+              cells: cells.map((c4) => {
+                const text = Array.isArray(c4) ? c4.map((x3) => x3.text || "").join("") : String(c4 ?? "");
+                return { type: "tableCell", content: text ? [{ type: "text", text, styles: {} }] : [] };
+              })
+            };
+          })
+        }
+      };
+    } else if (p2.type === "divider") out = { type: "divider" };
     else if (p2.type === "paragraph" || !p2.type) out = { type: "paragraph", content: data.text || "" };
     else out = { type: "paragraph", content: data.text || data.source || "" };
     if (keepId) out.id = keepId;
@@ -76922,7 +76941,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       const curr = queue.shift();
       const curLayer = layers.get(curr) || 0;
       for (const neighbor of adj.get(curr) || []) {
-        if (!layers.has(neighbor) || layers.get(neighbor) < curLayer + 1) {
+        if (!layers.has(neighbor)) {
           layers.set(neighbor, curLayer + 1);
           queue.push(neighbor);
         }
@@ -77644,16 +77663,6 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
   // src/bn/advanced-blocks.js
   var import_react92 = __toESM(require_react());
   function renderMermaidSVG(code2, id = "diagram") {
-    if (typeof window !== "undefined" && window.mermaid) {
-      try {
-        const container = document.createElement("div");
-        window.mermaid.render(`mermaid_${id}_${Date.now()}`, code2, (svg) => {
-          container.innerHTML = svg;
-        });
-        if (container.innerHTML) return container.innerHTML;
-      } catch (e6) {
-      }
-    }
     const lines = code2.trim().split("\n").filter(Boolean);
     const cleanCode = lines.map((l3) => l3.trim()).join(" \u2192 ");
     const escaped = cleanCode.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -77662,6 +77671,18 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     <text x="20" y="32" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="600" fill="#3b82f6">\u25C6 Mermaid Diagram</text>
     <text x="20" y="56" font-family="monospace" font-size="11" fill="#475569">${escaped.slice(0, 50)}${escaped.length > 50 ? "..." : ""}</text>
   </svg>`;
+  }
+  async function renderMermaidSVGAsync(code2, id = "diagram", waitMs = 8e3) {
+    const deadline = Date.now() + waitMs;
+    while (!(typeof window !== "undefined" && window.mermaid && typeof window.mermaid.render === "function") && Date.now() < deadline) {
+      await new Promise((r4) => setTimeout(r4, 250));
+    }
+    if (typeof window === "undefined" || !window.mermaid || typeof window.mermaid.render !== "function") {
+      throw new Error("mermaid \u5E93\u672A\u52A0\u8F7D\uFF08\u79BB\u7EBF\u6216 CDN \u5931\u8D25\uFF09");
+    }
+    const { svg } = await window.mermaid.render(`mermaid_${id}_${Date.now()}`, String(code2 || ""));
+    if (!svg) throw new Error("mermaid \u6E32\u67D3\u7ED3\u679C\u4E3A\u7A7A");
+    return svg;
   }
   var diagramBlockConfig = F(() => ({
     type: "diagram",
@@ -77677,7 +77698,26 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       const rawContent = props.block.content;
       const code2 = Array.isArray(rawContent) ? rawContent.map((c4) => c4.text || "").join("") : typeof rawContent === "string" ? rawContent : "graph TD\n  A[\u60F3\u6CD5] --> B[\u884C\u52A8]\n  B --> C[\u7ED3\u679C]";
       const [mode, setMode] = (0, import_react92.useState)(props.block.props.previewMode || "split");
-      const previewHtml = renderMermaidSVG(code2, props.block.id);
+      const [svg, setSvg] = (0, import_react92.useState)("");
+      const [err, setErr] = (0, import_react92.useState)("");
+      (0, import_react92.useEffect)(() => {
+        let alive = true;
+        const timer = setTimeout(() => {
+          renderMermaidSVGAsync(code2, props.block.id).then((s4) => {
+            if (alive) {
+              setSvg(s4);
+              setErr("");
+            }
+          }).catch((e6) => {
+            if (alive) setErr(String(e6 && e6.message || e6));
+          });
+        }, 300);
+        return () => {
+          alive = false;
+          clearTimeout(timer);
+        };
+      }, [code2, props.block.id]);
+      const previewHtml = svg || renderMermaidSVG(code2, props.block.id);
       return import_react92.default.createElement(
         "div",
         {
@@ -77763,18 +77803,29 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
               borderRight: mode === "split" ? "1px solid #e2e8f0" : "none"
             }
           }),
-          (mode === "preview" || mode === "split") && import_react92.default.createElement("div", {
-            className: "bn-diagram-preview",
-            style: {
-              flex: 1,
-              padding: 12,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#fafafa"
+          (mode === "preview" || mode === "split") && import_react92.default.createElement(
+            "div",
+            {
+              className: "bn-diagram-preview",
+              style: {
+                flex: 1,
+                padding: 12,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "#fafafa",
+                overflow: "auto"
+              }
             },
-            dangerouslySetInnerHTML: { __html: previewHtml }
-          })
+            err && !svg ? import_react92.default.createElement(
+              "div",
+              { style: { color: "#b91c1c", fontSize: 12, lineHeight: 1.6, textAlign: "center" } },
+              "\u56FE\u8868\u6E32\u67D3\u5931\u8D25\uFF1A" + err.slice(0, 200) + "\uFF08\u6682\u4EE5\u6E90\u7801\u6458\u8981\u5360\u4F4D\uFF0C\u6539\u597D\u6E90\u7801\u540E\u81EA\u52A8\u91CD\u7ED8\uFF09"
+            ) : import_react92.default.createElement("div", {
+              style: { width: "100%" },
+              dangerouslySetInnerHTML: { __html: previewHtml }
+            })
+          )
         )
       );
     }
@@ -77897,6 +77948,8 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     pendingHtml: null,
     settled: false,
     // 播种完成且视图挂载：此后 onChange 才向主文件发事务回调
+    settleWaiters: [],
+    // 等待播种/全量替换真正落地的 resolve 队列（settle() 用）
     focusOn: false,
     // 专注模式
     root: null,
@@ -77907,6 +77960,17 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     // 锚点：存 BN 块 id（阶段2 块 id 引用版）
     ctrlDown: false
   };
+  function markSettled() {
+    ctx.settled = true;
+    undoBaseline = historyDepths() || { done: 0, undone: 0 };
+    const waiters = ctx.settleWaiters.splice(0);
+    waiters.forEach((r4) => {
+      try {
+        r4(true);
+      } catch (e6) {
+      }
+    });
+  }
   function historyDepths() {
     try {
       const v = viewOf(ctx.editor);
@@ -78119,6 +78183,9 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       ctx.root.render(import_react94.default.createElement(EditorIsland, { key: "bn-" + ctx.remountCounter, shell: ctx.shell }));
       return true;
     },
+    /* 等待当前播种/全量替换真正落地（setEditorHTML 为异步重挂）。已落地时立即 resolve。
+       调用方（保存/切笔记/撤销）必须等它再读文档，否则会读到旧文档（新笔记竞态根因）。 */
+    settle: () => ctx.settled ? Promise.resolve(true) : new Promise((res) => ctx.settleWaiters.push(res)),
     getTitleText: () => withEditor((editor) => {
       const first2 = editor.document[0];
       return first2 && first2.type === "heading" ? blockToPlainText(first2) : "";
@@ -78266,9 +78333,19 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     ensurePMBlockIds: () => false,
     /* BN 块自带稳定 id */
     /* AI 工具批量操作管线：语义与旧 PM applyWorkspaceOps 一致，块身份用 BN 原生 id。
+       原子性：进入前快照全文档，任一 op 失败整体回滚（与 batch() 同方案）——
+       工具描述向模型承诺"失败不改变工作区"，BN 的逐 op 独立事务必须靠回滚兑现。
        返回 null=成功，字符串=给模型的错误。async：md 解析需要 await。 */
     applyWorkspaceOps: (view, ops) => withEditor(async (editor) => {
       const doc3 = () => editor.document;
+      const snapshot = JSON.parse(JSON.stringify(editor.document));
+      const restore = () => {
+        try {
+          editor.replaceBlocks(editor.document, JSON.parse(JSON.stringify(snapshot)));
+        } catch (e22) {
+          console.error("[BN] edit_workspace \u56DE\u6EDA\u5931\u8D25:", e22 && e22.message);
+        }
+      };
       const findBlock = (id, i4, what) => {
         const b3 = doc3().find((x3) => x3.id === String(id));
         if (!b3) throw new Error("\u7B2C " + (i4 + 1) + " \u6761" + what + "\u627E\u4E0D\u5230\u76EE\u6807\u5757\uFF08id=" + id + "\uFF09\uFF0C\u8BF7\u5148\u7528 workspace \u5FEB\u7167\u6838\u5BF9");
@@ -78313,7 +78390,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
             continue;
           }
           if (kind === "delete") {
-            editor.deleteBlocks([target]);
+            editor.removeBlocks([target]);
             continue;
           }
           if (kind === "replace_text") {
@@ -78372,9 +78449,13 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
           }
           throw new Error("\u7B2C " + (i4 + 1) + " \u6761\u64CD\u4F5C op=" + kind + " \u4E0D\u88AB\u652F\u6301\uFF08\u652F\u6301 replace/replace_range/replace_text/delete/insert_before/insert_after/move_before/move_after/append/prepend/replace_all\uFF09");
         }
+        ensureAnchorBadges();
         return null;
       } catch (e6) {
-        return e6 && e6.message || String(e6);
+        restore();
+        ensureAnchorBadges();
+        const idx = editor.document.slice(0, 12).map((b3) => "[" + b3.id + "]" + (plainOf(b3).trim().slice(0, 20) || "\uFF08" + b3.type + "\uFF09")).join("\uFF1B");
+        return (e6 && e6.message || String(e6)) + "\u3002\u5F53\u524D\u6587\u6863\u524D12\u5757\uFF1A" + idx;
       }
     }, "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316"),
     /* 光标所在块：供锚点定位/当前段落读取 */
@@ -78382,9 +78463,9 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       const b3 = editor.getTextCursorPosition().block;
       return { id: b3.id, type: b3.type };
     }, null),
-    /* 格式工具条：加粗/斜体/删除线/代码/高亮 */
+    /* 格式工具条：加粗/斜体/下划线/删除线/代码/高亮 */
     pmToggleMark: (view, mark, param) => withEditor((editor) => {
-      const styles = { bold: { bold: true }, italic: { italic: true }, strike: { strike: true }, code: { code: true } }[mark];
+      const styles = { bold: { bold: true }, italic: { italic: true }, underline: { underline: true }, strike: { strike: true }, code: { code: true } }[mark];
       if (styles) editor.toggleStyles(styles);
       else if (mark === "highlight") editor.toggleStyles({ backgroundColor: param || "yellow" });
       else return "\u4E0D\u652F\u6301\u7684\u683C\u5F0F: " + mark;
@@ -78528,6 +78609,9 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       const next = window.__alongsideBN._applyPatch(b3, patch);
       const bnBlock = window.__alongsideBN._protoToBN(next, b3.id);
       if (!bnBlock) return { ok: false, error: "patch \u540E\u7C7B\u578B\u4E0D\u652F\u6301: " + next.type };
+      const patchable = ["paragraph", "heading", "quote", "checkListItem", "bulletListItem", "numberedListItem", "codeBlock", "diagram", "mindmap", "image", "table"];
+      if (bnBlock.type !== b3.type && !patchable.includes(b3.type))
+        return { ok: false, error: "\u5757 " + id + "\uFF08" + b3.type + "\uFF09\u4E0D\u652F\u6301 update_block \u4FEE\u6539\uFF0C\u8BF7\u4FDD\u7559\u6216\u5220\u9664\u540E\u91CD\u5EFA" };
       editor.updateBlock(b3, bnBlock);
       const updated = editor.document.find((x3) => x3.id === id);
       return { ok: true, block: window.__alongsideBN._protoBlock(updated, true) };
@@ -78599,11 +78683,9 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       for (let i4 = 0; i4 < operations.length; i4++) {
         const op = operations[i4] || {};
         const name = op.op;
-        const needsTarget = { update_block: op.id, delete_block: op.id, move_block: op.id, transform_block: op.id };
-        if (name in needsTarget) {
-          const tid = name === "update_block" || name === "delete_block" || name === "transform_block" ? op.id : op.id;
-          if (!tid || !docNow().find((x3) => x3.id === tid))
-            return { ok: false, error: "\u7B2C " + (i4 + 1) + " \u6761\u64CD\u4F5C\u627E\u4E0D\u5230\u5757: " + tid, failedIndex: i4 };
+        if (["update_block", "delete_block", "move_block", "transform_block"].includes(name)) {
+          if (!op.id || !docNow().find((x3) => x3.id === op.id))
+            return { ok: false, error: "\u7B2C " + (i4 + 1) + " \u6761\u64CD\u4F5C\u627E\u4E0D\u5230\u5757: " + op.id, failedIndex: i4 };
         }
         if (name === "insert_block" && (!op.block || !op.block.type))
           return { ok: false, error: "\u7B2C " + (i4 + 1) + " \u6761 insert_block \u7F3A block.type", failedIndex: i4 };
@@ -78677,8 +78759,72 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     }
     return out;
   }
+  function normalizeToolMarkdown(md) {
+    const lines = String(md || "").split("\n");
+    const out = [];
+    const isPipe = (s4) => /^\s*\|/.test(s4);
+    const isSep = (s4) => /^\s*\|?[\s:|-]+\|?\s*$/.test(s4) && /[-:]/.test(s4);
+    let i4 = 0;
+    while (i4 < lines.length) {
+      const L4 = lines[i4];
+      if (/^\s*>\s*\[!ALONGSIDE\]/i.test(L4)) {
+        i4++;
+        const body = [];
+        while (i4 < lines.length && /^\s*>/.test(lines[i4])) {
+          const raw = lines[i4].replace(/^\s*>\s?/, "");
+          if (/^<!--\s*\/ALONGSIDE\s*-->$/.test(raw.trim())) {
+            i4++;
+            break;
+          }
+          const m2 = raw.match(/^(\s*)[-*+]\s+(.*)$/);
+          if (m2) body.push("  ".repeat(Math.floor(m2[1].replace(/\t/g, "  ").length / 2)) + m2[2].trim());
+          else if (raw.trim()) body.push(/^\s*\|/.test(raw) ? raw : raw.trim());
+          i4++;
+        }
+        out.push("\u3010\u601D\u7EF4\u5BFC\u56FE\uFF08\u7F29\u8FDB\u5373\u5C42\u7EA7\uFF09\u3011");
+        out.push(...body);
+        continue;
+      }
+      const cm = L4.match(/^\s*>\s*\[!(tip|warn|warning|note|info)\]\s*(.*)$/i);
+      if (cm) {
+        const title = cm[2].trim();
+        const zh = { tip: "\u63D0\u793A", warn: "\u6CE8\u610F", warning: "\u6CE8\u610F", note: "\u8BF4\u660E", info: "\u8BF4\u660E" }[cm[1].toLowerCase()];
+        out.push("> **" + (title || zh) + "**");
+        i4++;
+        continue;
+      }
+      if (isPipe(L4)) {
+        const tbl = [];
+        while (i4 < lines.length) {
+          if (isPipe(lines[i4])) {
+            tbl.push(lines[i4]);
+            i4++;
+            continue;
+          }
+          if (!lines[i4].trim() && isPipe(lines[i4 + 1] || "")) {
+            i4++;
+            continue;
+          }
+          break;
+        }
+        if (tbl.length >= 2 && !isSep(tbl[1])) {
+          const cols = tbl[0].replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").length;
+          tbl.splice(1, 0, "|" + Array(Math.max(1, cols)).fill(" --- ").join("|") + "|");
+        }
+        out.push(...tbl);
+        continue;
+      }
+      out.push(L4);
+      i4++;
+    }
+    return out.join("\n");
+  }
+  function withHighlightHTML(md) {
+    const html = er2(md);
+    return html.replace(/==([^=<>{}\n]+)==\{(?:yellow|green|blue|pink)\}/g, '<span style="background-color: $2">$1</span>').replace(/==([^=<>{}\n]+)==/g, '<span style="background-color: yellow">$1</span>');
+  }
   async function mdToBlocks(editor, md) {
-    const text = String(md || "");
+    const text = normalizeToolMarkdown(String(md || ""));
     if (!text.trim()) return [];
     const segs = extractCustomBlocks(text);
     if (segs.some((s22) => s22.type)) {
@@ -78690,8 +78836,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
         rawBuf = [];
         if (!raw.trim()) return;
         try {
-          const html = er2(raw);
-          const blocks = await editor.tryParseHTMLToBlocks(html);
+          const blocks = await editor.tryParseHTMLToBlocks(withHighlightHTML(raw));
           if (blocks && blocks.length) {
             out.push(...blocks);
             return;
@@ -78710,8 +78855,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       return out;
     }
     try {
-      const html = er2(text);
-      const blocks = await editor.tryParseHTMLToBlocks(html);
+      const blocks = await editor.tryParseHTMLToBlocks(withHighlightHTML(text));
       if (blocks && blocks.length) return blocks;
     } catch (e6) {
       console.warn("[BN] markdown\u2192blocks \u5931\u8D25\uFF0C\u6309\u884C\u62C6\u6BB5:", e6 && e6.message);
@@ -78773,8 +78917,10 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     const tpl = document.createElement("template");
     tpl.innerHTML = String(html || "");
     const frag = tpl.content;
-    frag.querySelectorAll("p.note-title, p.h").forEach((p2) => {
-      const h3 = document.createElement("h1");
+    const headingOf = { "note-title": "h1", "h": "h1", "h2": "h2", "h3": "h3", "h4": "h4" };
+    frag.querySelectorAll("p.note-title, p.h, p.h2, p.h3, p.h4").forEach((p2) => {
+      const cls = [...p2.classList].find((c4) => headingOf[c4]) || "h";
+      const h3 = document.createElement(headingOf[cls]);
       h3.innerHTML = p2.innerHTML;
       p2.replaceWith(h3);
     });
@@ -78916,14 +79062,9 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
                 const rowIndex = $from.index(rowDepth);
                 const rows = table.childCount;
                 const row = $from.node(rowDepth);
-                const colIndex = $from.index(rowDepth - 0) || 0;
                 if (rowIndex === rows - 1) {
                   const cols = row.childCount;
-                  const colIdx = (() => {
-                    return $from.index(rowDepth);
-                  })();
-                  if (colIdx === cols - 1) {
-                    const tablePos = $from.before(tableDepth);
+                  if ($from.index(rowDepth) === cols - 1) {
                     addRowAfter(state, view.dispatch);
                     ev.preventDefault();
                   }
@@ -78950,6 +79091,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
         editor.undo = gatedUndo;
       } catch (e6) {
       }
+      const gen = ctx.remountCounter;
       (async () => {
         for (let i4 = 0; i4 < 50 && !(editor._tiptapEditor && editor._tiptapEditor.view); i4++) await new Promise((r4) => setTimeout(r4, 50));
         try {
@@ -78959,13 +79101,14 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
         } catch (e6) {
           console.error("[BN] decoration \u63D2\u4EF6\u6CE8\u518C\u5931\u8D25: " + (e6 && e6.message));
         }
+        if (ctx.remountCounter !== gen) return;
         if (ctx.pendingHtml) {
           const seed = ctx.pendingHtml;
           const blocks = await htmlToBlocks(editor, seed);
+          if (ctx.remountCounter !== gen) return;
           editor.replaceBlocks(editor.document, blocks);
           ctx.pendingHtml = null;
-          ctx.settled = true;
-          undoBaseline = historyDepths() || { done: 0, undone: 0 };
+          markSettled();
           try {
             ctx.callbacks.onReplaced && ctx.callbacks.onReplaced(seed);
           } catch (e6) {
@@ -78973,8 +79116,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
           }
           return;
         }
-        ctx.settled = true;
-        undoBaseline = historyDepths() || { done: 0, undone: 0 };
+        markSettled();
       })();
     }, [editor]);
     return import_react94.default.createElement(mt5, {

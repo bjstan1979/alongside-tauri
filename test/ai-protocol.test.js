@@ -779,3 +779,33 @@ test("7. High-Risk Edge Cases & Invariant Protection", async (t) => {
     assert.strictEqual(engine.stagedTransactions.size, 0);
   });
 });
+
+/* ======================= 2026-09 审核修复回归 ======================= */
+
+test("flowchartToLayout：有环流程图不死循环（首达分层修复）", () => {
+  const data = {
+    nodes: [
+      { id: "a", text: "A" },
+      { id: "b", text: "B" },
+      { id: "c", text: "C" },
+    ],
+    edges: [
+      { id: "e1", from: "a", to: "b" },
+      { id: "e2", from: "b", to: "a" },   // 成环
+      { id: "e3", from: "a", to: "c" },
+    ],
+  };
+  // 修复前：环上节点互相抬层，队列永不排空，本测试会挂死超时
+  const layout = flowchartToLayout(data);
+  assert.equal(layout.nodes.length, 3);
+  assert.equal(layout.nodes.find(n => n.id === "c").position.y, 50 + 120);   // c 在 a 的下一层
+});
+
+test("flowchartToLayout：纯环（无入度 0 节点）也能终止", () => {
+  const data = {
+    nodes: [{ id: "x", text: "X" }, { id: "y", text: "Y" }],
+    edges: [{ id: "e1", from: "x", to: "y" }, { id: "e2", from: "y", to: "x" }],
+  };
+  const layout = flowchartToLayout(data);
+  assert.equal(layout.nodes.length, 2);
+});

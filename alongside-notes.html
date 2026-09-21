@@ -9,6 +9,10 @@
 <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap">
 <!-- 衬线标题字体（离线时自动回退本机宋体栈） -->
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<!-- Mermaid：diagram 块预览渲染（strict 安级：标签内 HTML 全转义）。
+     离线/CDN 失败时编辑器自动降级为源码摘要占位，功能不受影响 -->
+<script defer src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"
+  onload="try{window.mermaid&&window.mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral'})}catch(e){}"></script>
 <link rel="stylesheet" href="./alongside-pm.css">
 <style>
 :root{
@@ -976,6 +980,8 @@ function dlog(level, tag, detail){
 }
 function flushLogs(){
   if(!logBuffer.length) return;
+  // file:// 直开模式下没有桥接可上报（fetch file:// 必败），只留控制台输出
+  if(!location.protocol.startsWith("http")){ logBuffer.length = 0; return; }
   const batch = logBuffer.splice(0);
   const payload = batch.map(e => ({ level: e.level, tag: e.tag, detail: "[" + e.t + "] " + e.detail }));
   apiFetch("/api/logs", {
@@ -1109,11 +1115,18 @@ function flushBeforeUnload(){
   }catch(e){ return false; }
 }
 window.addEventListener("beforeunload", flushBeforeUnload);
-/* 外部写入适配器：全量替换 PM 文档并更新种子 */
-function setEditorHTML(html){
-  /* BN 内核：island 硬重挂替换（同步发起、落地异步、新撤销栈）；落地后经 onReplaced 更新种子与修订 */
+/* 外部写入适配器：全量替换 PM 文档并更新种子。
+   BN 内核的替换是异步落地（React 重挂 + 解析），保存/切身份的调用方必须 await
+   返回值——否则紧随其后的 noteToMarkdown/workspaceHTML 会读到旧文档（新笔记/撤销
+   把旧内容写进数据库的竞态根因）。 */
+async function setEditorHTML(html){
+  /* BN 内核：island 硬重挂替换（新文档新撤销栈）；settle 等 onReplaced 落地 */
   if(window.pmView && window.__alongsidePM && window.__alongsidePM.setEditorHTML){
-    try{ return window.__alongsidePM.setEditorHTML(html); }
+    try{
+      const ok = window.__alongsidePM.setEditorHTML(html);
+      if(ok && window.__alongsidePM.settle) await window.__alongsidePM.settle();
+      return ok;
+    }
     catch(e){ console.error("[PM] 全量替换失败:", e && e.message); return false; }
   }
   if(window.pmView && window.__alongsidePM){
@@ -1136,11 +1149,11 @@ function setEditorHTML(html){
   return true;
 }
 /* 工作区容器判断：PM 模式下 pmHost 也属于工作区（划选/锚点等选区检查用） */
-function commitWorkspace(note, html){
+async function commitWorkspace(note, html){
   state.switchingWorkspace = true;
   try{
     // 先让 PM 完成解析和事务；失败时身份仍是原笔记，屏幕与上下文不会分叉。
-    if(!setEditorHTML(html)) return false;
+    if(!(await setEditorHTML(html))) return false;
     setSession(note.session);
     state.noteUid = note.note_uid;
     state.noteId = note.id ?? null;
@@ -1267,24 +1280,11 @@ function noteParas(){
   tpl.innerHTML = editorSeed;
   return [...tpl.content.querySelectorAll("p")].filter(p => p.textContent.trim());
 }
-function currentPara(){
-  // PM 光标块
-  if(window.pmView){
-    const info = window.__alongsidePM.currentPMBlock(window.pmView);
-    return info ? { textContent: info.node.textContent } : null;
-  }
-  return null;
-}
 function findParaByQuote(q){
   if(!q) return null;
   // PM：直接高亮并滚动到匹配块
   const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
   return hit ? { textContent: q, scrollIntoView: ()=>{}, classList: { add(){}, remove(){} } } : null;
-}
-function flashBlock(target){
-  target.scrollIntoView({ block: "center", behavior: "smooth" });
-  target.classList.add("flash");
-  setTimeout(()=> target.classList.remove("flash"), 1900);
 }
 let _toastTimer = null;
 function showToast(msg){
@@ -1595,8 +1595,8 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta }){
     const q = el("div", "b-quote", firstChars(quote, 46));
     q.title = "点按定位到原文";
     q.addEventListener("click", ()=>{
-      const t = findParaByQuote(quote.slice(0, 24));
-      if(t) flashBlock(t);
+      // pmFlashByQuote 内部完成滚动+高亮；这里只需要触发定位
+      findParaByQuote(quote.slice(0, 24));
     });
     threadAdd(q);
   }
@@ -1648,23 +1648,7 @@ function removeMsgRow(m){
   if(row && !row.querySelector(".b-msg, .b-typing")) row.remove();
 }
 
-/* ---------- 织入正文：仅在用户点头时修改工作区 ---------- */
-function weaveIn(text, btn){
-  // PM 事务：在光标块后插入段落，失败落在文档末尾
-  const view = window.pmView;
-  if(!view){ showToast("编辑器还没就绪，稍等一下再试"); return; }
-  let pos = view.state.doc.content.size;
-  try {
-    const info = window.__alongsidePM.currentPMBlock(view);
-    if(info && info.pos != null) pos = info.pos + info.node.nodeSize;
-  } catch(e){}
-  const para = view.state.schema.nodes.paragraph.create(null, view.state.schema.text(text));
-  view.dispatch(view.state.tr.insert(pos, para));
-  window.__alongsidePM.ensurePMBlockIds(view);
-  if(btn){ btn.textContent = "已织入"; btn.classList.add("done"); }
-  saveAll();
-  showToast("已写进笔记");
-}
+/* ---------- 织入正文（weaveIn）已随旧 PM 内核退役：主动评论不再提供插入文本 ---------- */
 
 /* ---------- 并肩开口 ---------- */
 /* 气泡内流式消息：AI 的字一个一个冒出来 */
@@ -1874,15 +1858,12 @@ async function executeToolCall(tc){
       return { ok:false, tool:name, error:"编辑器未初始化" };
     }
     if(name === "insert_image"){
-      // PM 模式：图片以 art 节点插入 PM doc（尊重锚点1/2位置），镜像自动同步
+      // BN 内核：image 块按锚点/定位段落插入（尊重锚点1/2位置）
       if(window.pmView){
-        const PM = window.__alongsidePM;
         const prompt = args.prompt || "插画";
         const anchorPos = args.anchor_text === "锚点1" || args.anchor_text === "锚点 1" ? 1
           : args.anchor_text === "锚点2" || args.anchor_text === "锚点 2" ? 2 : null;
-        const calc = PM.pmCalcImageAnchor
-          ? PM.pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null)
-          : PM.pmCalcImagePos(window.pmView, anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
+        const calc = window.__alongsidePM.pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
         if(!calc.ok) return { ok:false, tool:name, error: calc.error || "找不到锚点或定位段落" };
         try{
           const dataUrl = await generateImageAtBridge(prompt);
@@ -1894,15 +1875,10 @@ async function executeToolCall(tc){
             });
             if(up.ok){ const u = await up.json(); if(u && u.url) imgSrc = u.url; }
           }catch(e2){}
-          /* BN 内核：按块 id 插入 image 块（锚点块之后）；旧 PM 走 pmInsertImageArt */
-          if(calc.blockId){
-            const BN = window.__alongsidePM;
-            const ref = window.__alongsideBN.getDocument().find(b => b.id === calc.blockId);
-            if(!ref) return { ok:false, tool:name, error: "锚点块已被删除" };
-            BN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: prompt } }], ref, "after");
-          } else {
-            PM.pmInsertImageArt(window.pmView, calc.pos, imgSrc, prompt, prompt);
-          }
+          /* BN 内核：按块 id 在锚点块之后插入 image 块（insertBlocks 挂在 __alongsideBN 协议面上） */
+          const ref = window.__alongsideBN.getDocument().find(b => b.id === calc.blockId);
+          if(!ref) return { ok:false, tool:name, error: "锚点块已被删除" };
+          window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: prompt } }], ref, "after");
           saveAll(); updateWatch(); mascotTalk();
           showToast("图片已插入");
           return { ok:true, tool:name, summary: "图片已生成并插入工作区" };
@@ -2050,14 +2026,12 @@ function friendlyError(err){
   return "调用模型失败了：" + msg + "\n检查一下右上角设置里的接口和 Key。";
 }
 /* 并肩主动开口（停顿评论等） */
-function say({ quote, body, insert }){
+function say({ quote, body }){
   // 主动评论是固定规则文案；同一句已在当前对话出现时不再重复打扰。
   const alreadyShown = [...bThread.querySelectorAll(".b-msg:not(.user)")]
     .some(m => m.dataset.messageBody === (body || ""));
   if(alreadyShown) return false;
-  const actions = [];
-  if(insert) actions.push({ label: "织入正文", onClick: b => weaveIn(insert, b) });
-  addAIMsg({ quote, body, actions, meta:{kind:"proactive_comment"} });
+  addAIMsg({ quote, body, meta:{kind:"proactive_comment"} });
   if(state.collapsed) orb.classList.add("has-new");
   mascotTalk();
   return true;
@@ -2442,15 +2416,17 @@ async function generateImageAtBridge(prompt){
 /* 指令中的图片任务：目标位置先放"生成中"容器，拿图后原位替换真图 */
 let lastSnapshot = null;
 
-function undoWorkspaceChange(){
+async function undoWorkspaceChange(){
   if(!lastSnapshot){ showToast("没有可撤销的修改"); return; }
-  setEditorHTML(lastSnapshot);
+  // 必须等替换落地再落库：BN 重挂是异步的，否则保存的是撤销前内容（屏幕与库分叉）
+  const ok = await setEditorHTML(lastSnapshot);
+  lastSnapshot = null;
+  if(!ok){ showToast("撤销失败，工作区未变化"); return; }
   // 丢弃 PM history：否则栈里残留与回滚后文档无关的旧条目，
   // 后续 Ctrl+Z 会空吞一步甚至穿越到启动种子状态
   if(window.__alongsidePM?.resetHistory) window.__alongsidePM.resetHistory(window.pmView);
-  lastSnapshot = null;
   saveAll(); updateWatch();
-  toolSaveNote(null, true);   // 立即落库：5s 防抖窗口内刷新会把回滚丢掉（库还是 AI 版）
+  await toolSaveNote(null, true);   // 立即落库：5s 防抖窗口内刷新会把回滚丢掉（库还是 AI 版）
   showToast("已撤销，工作区回到修改前");
 }
 
@@ -2460,165 +2436,9 @@ function artWrap(cls, tag, inner){
     '<button class="art-del" title="删除这个块" contenteditable="false"><i class="ph ph-x"></i></button>' +
     '</div>' + inner + "</div>";
 }
-/* 事件委托：点删除按钮移除整个 art 块（对所有已存在和将来插入的块都生效） */
-document.addEventListener("click", e=>{
-  const del = e.target.closest(".art-del");
-  if(!del) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const art = del.closest(".art[data-block-id]");
-  if(art && window.pmView){
-    const bid = art.getAttribute("data-block-id");
-    let found = null;
-    window.pmView.state.doc.forEach((node, offset) => {
-      if(!found && node.attrs?.blockId === bid) found = { node, offset };
-    });
-    if(found){
-      window.pmView.dispatch(window.pmView.state.tr.delete(found.offset, found.offset + found.node.nodeSize));
-      saveAll(); updateWatch();
-      showToast("已删除该块");
-    }
-  }
-});
-/* art 块内的链接：contenteditable 会吞掉点击，委托打开。
-   普通点击=新前台标签；Ctrl/Cmd+点击=新后台标签。 */
-document.addEventListener("click", e=>{
-  const a = e.target.closest(".art a[href]");
-  if(!a) return;
-  if(e.ctrlKey || e.metaKey){ e.preventDefault(); window.open(a.href, "_blank", "noopener"); return; }
-  e.preventDefault();
-  e.stopPropagation();
-  window.open(a.href, "_blank", "noopener");
-  showToast("已在新标签页打开链接");
-});
-/* 待办勾选：只点圆圈切换（文本区直接点击编辑光标定位，不再误切换）。
-   checklist/check_item 是标准节点：按 DOM 位置解析到条目，事务改 checked。 */
-document.addEventListener("click", e=>{
-  const box = e.target.closest(".todo-box");
-  if(!box || !window.pmView) return;
-  const row = box.closest(".todo-row");
-  if(!row) return;
-  const pos = window.pmView.posAtDOM(row, 0);
-  const $p = window.pmView.state.doc.resolve(pos);
-  for(let d = $p.depth; d > 0; d--){
-    if($p.node(d).type.name === "check_item"){
-      const item = $p.node(d);
-      const offset = $p.before(d);
-      const list = $p.node(d - 1);
-      window.pmView.dispatch(window.pmView.state.tr.setNodeMarkup(offset, null, { ...item.attrs, checked: !item.attrs.checked }));
-      /* 徽章计数：checklist 节点本身没变，PM 不会重渲染其 tag 栏，手动同步。
-         row 引用在派发后可能已脱离文档，必须按 blockId 重查活 tag。 */
-      const liveTag = list.attrs.blockId
-        ? document.querySelector('.art.todo[data-block-id="' + CSS.escape(list.attrs.blockId) + '"] > .art-tag')
-        : null;
-      if(liveTag){
-        let done = 0, total = 0;
-        window.pmView.state.doc.forEach(n => {
-          if(n.type.name === "checklist" && n.attrs.blockId === list.attrs.blockId)
-            n.forEach(it => { total++; if(it.attrs.checked) done++; });
-        });
-        const copy = liveTag.querySelector(".art-copy"), del = liveTag.querySelector(".art-del");
-        liveTag.textContent = (list.attrs.label || "行动清单") + " · " + done + "/" + total;
-        if(copy) liveTag.appendChild(copy);
-        if(del) liveTag.appendChild(del);
-      }
-      saveAll(); updateWatch();
-      return;
-    }
-  }
-});
-/* 行动清单批量编辑：双击卡片标签栏/圆圈，在 PM 编辑器之外弹 textarea 遮罩编辑 ☐/☑ 原文行。
-   条目文本平时直接可编辑；遮罩用于整批增删调序。提交按 blockId 重查最新位置，
-   一次事务整体重建条目（可撤销）。 */
-document.addEventListener("dblclick", e => {
-  if(!(e.target.closest(".art.todo .art-tag") || e.target.closest(".art.todo .todo-box"))) return;
-  if(!window.pmView || e.target.closest(".art-del, .art-copy")) return;
-  const card = e.target.closest(".art.todo[data-block-id]");
-  if(!card) return;
-  const bid = card.getAttribute("data-block-id");
-  const findByBid = () => {
-    let hit = null;
-    window.pmView.state.doc.forEach((node, offset) => {
-      if(!hit && node.type.name === "checklist" && node.attrs?.blockId === bid) hit = { node, offset };
-    });
-    return hit;
-  };
-  const found = findByBid();
-  if(!found) return;
-  const itemsText = [];
-  found.node.forEach(it => itemsText.push((it.attrs.checked ? "☑ " : "☐ ") + it.textContent));
-  const rect = card.getBoundingClientRect();
-  document.querySelector("#todoEditOverlay")?.remove();
-  const box = document.createElement("textarea");
-  box.id = "todoEditOverlay";
-  box.spellcheck = false;
-  box.title = "每行一条；☐ 未完成 ☑ 已完成；Ctrl+Enter 提交，Esc 取消";
-  box.value = itemsText.join("\n");
-  Object.assign(box.style, {
-    left: Math.max(8, Math.min(rect.left, innerWidth - rect.width - 8)) + "px",
-    top: Math.max(8, rect.top) + "px",
-    width: Math.min(rect.width, innerWidth - 24) + "px",
-  });
-  document.body.appendChild(box);
-  box.focus();
-  box.setSelectionRange(box.value.length, box.value.length);
-  let done = false;
-  const close = () => { done = true; box.remove(); };
-  const commit = () => {
-    if(done) return;
-    const fresh = findByBid();
-    if(!fresh){ close(); showToast("清单块已不存在，编辑已丢弃"); return; }
-    const items = box.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
-      const m = l.match(/^([\u2610\u2611])\s*(.*)$/);
-      return { checked: m ? m[1] === "\u2611" : false, text: m ? m[2] : l };
-    });
-    close();
-    const PM = window.__alongsidePM;
-    const nodes = items.map(it => PM.schema.nodes.check_item.create(
-      { checked: it.checked }, it.text.trim() ? [PM.schema.text(it.text)] : undefined));
-    if(!nodes.length) return;
-    const rebuilt = PM.schema.nodes.checklist.createAndFill(fresh.node.attrs, nodes);
-    if(!rebuilt) return;
-    window.pmView.dispatch(window.pmView.state.tr.replaceWith(fresh.offset, fresh.offset + fresh.node.nodeSize, rebuilt));
-    saveAll(); updateWatch();
-    showToast("清单已更新");
-  };
-  box.addEventListener("blur", () => commit());
-  box.addEventListener("keydown", ev => {
-    if(ev.key === "Escape"){ ev.preventDefault(); close(); showToast("已取消编辑"); }
-    else if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); commit(); }
-  });
-});
-/* 图片块点击放大（lightbox） */
-document.addEventListener("click", e=>{
-  const img = e.target.closest(".art.img img");
-  if(!img) return;
-  e.preventDefault();
-  const box = document.createElement("div");
-  box.id = "lightbox";
-  const big = document.createElement("img");
-  big.src = img.src;
-  box.appendChild(big);
-  document.body.appendChild(box);
-  box.addEventListener("click", () => box.remove());
-});
-/* art 块复制为 Markdown */
-document.addEventListener("click", e=>{
-  const btn = e.target.closest(".art-copy");
-  if(!btn) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const art = btn.closest(".art[data-block-id]");
-  if(!art || !window.pmView) return;
-  const bid = art.getAttribute("data-block-id");
-  let node = null;
-  window.pmView.state.doc.forEach(n => { if(!node && n.attrs?.blockId === bid) node = n; });
-  if(!node) return;
-  const emptyTitle = window.__alongsidePM.schema.nodes.title.create();
-  const doc = window.__alongsidePM.schema.node("doc", null, [emptyTitle, node]);
-  const md = window.__alongsidePM.docToMarkdown(doc);
-  navigator.clipboard.writeText(md).then(() => showToast("已复制该块的 Markdown")).catch(() => showToast("复制失败：浏览器未授权剪贴板"));
-});
+/* 旧 art DOM 的删除/复制/勾选/双击遮罩/链接/lightbox 六组事件委托已随统一架构退役：
+   BN 内核里清单/表格/图片全部是原生块（mdToNoteHTML 的 .art HTML 只是传输语法，
+   导入时 normalizeLegacyHTML 即转标准节点，页面上不存在 .art DOM）。 */
 /* ---------- 模拟回复 ---------- */
 /* ---------- 无模型诚实提醒：替代过去的模拟回复 ----------
    meta 用 proactive_comment：fetchHistory 会过滤，提醒不会混进将来接入模型后的上下文；
@@ -2869,49 +2689,6 @@ const TOOLS = [
     }
   }
 ];
-
-/* 顶层块 → 模型可读 markdown：art 组件按真实结构展开（表格/清单/导图），
-   系统提示快照与 edit_workspace 回显共用同一套渲染，保证 agent 对账的工作区与用户屏幕一致。 */
-function blockMD(node){
-  if(node.type.name === "heading") return "#".repeat(Math.min(node.attrs.level, 4)) + " " + node.textContent;
-  const name = node.type.name;
-  if(name === "checklist"){
-    const rows = [];
-    node.forEach(it => rows.push(it.attrs.checked ? "- [x] " + it.textContent : "- [ ] " + it.textContent));
-    return rows.join("\n");
-  }
-  if(name === "bullet_list"){
-    const out = [];
-    const walk = (list, depth) => list.forEach(item => item.forEach((child, _, i) => {
-      if(i === 0) out.push("  ".repeat(depth) + "- " + child.textContent);
-      else walk(child, depth + 1);
-    }));
-    walk(node, 0);
-    return (node.attrs.kind === "mm" ? "【思维导图（层级列表）】\n" : "") + out.join("\n");
-  }
-  if(name === "table"){
-    const rows = [];
-    node.forEach(tr => {
-      const cells = [];
-      tr.forEach(c => cells.push(c.textContent.trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, " ")));
-      rows.push(cells);
-    });
-    if(!rows.length) return "";
-    const line = cells => "| " + cells.join(" | ") + " |";
-    return [line(rows[0]), "|" + rows[0].map(() => " --- ").join("|") + "|", ...rows.slice(1).map(line)].join("\n");
-  }
-  if(name === "image"){
-    // alt 携带画面描述：模型下一轮才知道图是什么，不会重复生成/误删
-    return "![图片组件" + (node.attrs.alt ? "：" + node.attrs.alt : "") + "](" + node.attrs.src + ")";
-  }
-  if(name === "blockquote"){
-    const lines = [];
-    if(node.attrs?.tone) lines.push("> [!" + node.attrs.tone + "] 提示");
-    node.forEach(p => { if(p.textContent.trim()) lines.push("> " + p.textContent); });
-    return lines.join("\n");
-  }
-  return node.textContent;
-}
 
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */
 function buildSystemPrompt(){
@@ -3463,10 +3240,10 @@ function loadMDFile(){
     const f = inp.files[0];
     if(!f) return;
     const r = new FileReader();
-    r.onload = () => {
+    r.onload = async () => {
       try{ localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML()); }
       catch(e){ showToast("无法创建本地备份，已取消导入"); return; }
-      setEditorHTML(mdToNoteHTMLSafe(String(r.result)));
+      await setEditorHTML(mdToNoteHTMLSafe(String(r.result)));
       saveAll(); updateWatch();
       showToast("已读入「" + f.name + "」；原内容已本地备份");
     };
@@ -3571,8 +3348,8 @@ $("#cfgSave").addEventListener("click", ()=>{
   state.noModelTold = false;   // 配置变更后允许再次完整提醒
   showToast(useRealAPI() ? "已接入真实模型" : "已保存——未接入模型时，对话会提醒你");
 });
-$("#cfgReset").addEventListener("click", ()=>{
-  setEditorHTML(SEED);
+$("#cfgReset").addEventListener("click", async ()=>{
+  await setEditorHTML(SEED);
   saveAll(); updateWatch(); showSettingsView("home");
   showToast("已恢复示例笔记");
 });
@@ -3739,7 +3516,9 @@ function execFmt(cmd){
   if(cmd === "insertUnorderedList"){ window.__alongsidePM.pmToggleBulletList(window.pmView); saveAll(); return; }
   if(cmd === "insertOrderedList"){ showToast("有序列表请直接用 1. 开头书写"); return; }
   if(cmd.startsWith("hl-")){ window.__alongsidePM.pmToggleMark(window.pmView, "highlight", cmd.slice(3)); saveAll(); return; }
-  if(window.__alongsidePM.pmToggleMark(window.pmView, cmd)){ saveAll(); return; }
+  const err = window.__alongsidePM.pmToggleMark(window.pmView, cmd);   // null=成功，字符串=失败原因
+  if(err) showToast(err);
+  else saveAll();
 }
 /* 标题分级下拉：把当前段落在 h/h2/h3/h4/正文 之间切换 */
 function applyHeading(cls){
@@ -3789,7 +3568,7 @@ function updateFmtBtnState(){
     if(!window.pmView || !window.pmView.hasFocus()) { btn.classList.remove("active"); return; }
     const { from, to, empty } = window.pmView.state.selection;
     if(empty){ btn.classList.remove("active"); return; }
-    const markName = { bold: "strong", italic: "em", underline: "u", highlight: "highlight" }[cmd];
+    const markName = { bold: "bold", italic: "italic", underline: "underline", highlight: "backgroundColor" }[cmd];
     if(markName){
       window.pmView.state.doc.nodesBetween(from, to, node => {
         if(node.marks && node.marks.some(m => m.type.name === markName)) active = true;
@@ -3874,7 +3653,7 @@ async function toolLoadNote(noteUid){
     const saveResult = await toolSaveNote(null, true);
     if(/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n当前笔记仍保留在工作区，未切换。";
     const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || '<p class="note-title"></p><p></p>');
-    if(!commitWorkspace({session:note.session,note_uid:note.note_uid,id:note.id,version:note.version || 1}, html))
+    if(!(await commitWorkspace({session:note.session,note_uid:note.note_uid,id:note.id,version:note.version || 1}, html)))
       return "加载失败：目标笔记无法解析，当前工作区和身份均未切换。";
     apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session, note_uid:note.note_uid}) })
       .catch(e => dlogErr("load_note", "服务端当前指针更新失败：" + e.message));
@@ -3961,7 +3740,7 @@ async function toolNewNote(title){
     newSession = d.session;
   }catch(e){ return "新建失败：" + e.message + "。当前草稿未被覆盖。"; }
   const newHtml = '<p class="note-title">' + esc(title) + '</p><p></p>';
-  if(!commitWorkspace({session:newSession,note_uid:plannedUid,id:null,version:null}, newHtml)){
+  if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,id:null,version:null}, newHtml))){
     apiFetch("/api/session", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set",session:previousIdentity.session,note_uid:previousIdentity.note_uid})}).catch(() => {});
     return "新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。";
   }
@@ -4063,8 +3842,8 @@ async function restoreWorkspaceForSession(){
           body: "这篇笔记有两个不同的版本：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + (note.updated_at || "?") + "）。用哪个？",
           actions: [
             { label: "保留本地草稿", onClick: () => { addAIMsg({ body: "好，继续用本地草稿。数据库版本还留着，随时可以在笔记列表里打开对比。" }); } },
-            { label: "用数据库版本", onClick: () => {
-                setEditorHTML(dbHtml);
+            { label: "用数据库版本", onClick: async () => {
+                await setEditorHTML(dbHtml);
                 saveAll(); updateWatch();
                 addAIMsg({ body: "已切换到数据库版本，本地草稿已被覆盖。" });
               } },
@@ -4075,11 +3854,10 @@ async function restoreWorkspaceForSession(){
       }, 1500);
       return false;   // 默认先保持本地（现状），用户可一键切换
     }
-    setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""));
+    await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""));
     persistCurrentWorkspace(workspaceHTML());
     updateWatch();
-    return true;
-  }catch(e){ return false; }
+    return true;  }catch(e){ return false; }
 }
 async function boot(){
 try{
@@ -4186,8 +3964,8 @@ if(state._conflictPending){
     body: "这篇笔记有两个不同的版本：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + c.updatedAt + "）。用哪个？",
     actions: [
       { label: "保留本地草稿", onClick: () => { addAIMsg({ body: "好，继续用本地草稿。数据库版本还留着，随时可以在笔记列表里打开对比。" }); } },
-      { label: "用数据库版本", onClick: () => {
-          setEditorHTML(c.dbHtml);
+      { label: "用数据库版本", onClick: async () => {
+          await setEditorHTML(c.dbHtml);
           saveAll(); updateWatch();
           addAIMsg({ body: "已切换到数据库版本，本地草稿已被覆盖。" });
         } },

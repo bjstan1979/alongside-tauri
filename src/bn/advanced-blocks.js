@@ -10,7 +10,7 @@
  * - Extended Slash Menu items
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   createBlockConfig,
   BlockNoteSchema,
@@ -29,28 +29,31 @@ import {
 /* ------------------------------------------------------------------ */
 
 export function renderMermaidSVG(code, id = "diagram") {
-  if (typeof window !== "undefined" && window.mermaid) {
-    try {
-      const container = document.createElement("div");
-      window.mermaid.render(`mermaid_${id}_${Date.now()}`, code, (svg) => {
-        container.innerHTML = svg;
-      });
-      if (container.innerHTML) return container.innerHTML;
-    } catch (e) {
-      // Fallback below
-    }
-  }
-
-  // Pure SVG fallback generator for Node.js / SSR / offline rendering
+  // 同步降级占位（Node 测试/mermaid 未加载/渲染失败时使用）
   const lines = code.trim().split("\n").filter(Boolean);
   const cleanCode = lines.map(l => l.trim()).join(" \u2192 ");
   const escaped = cleanCode.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  
+
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 90" width="100%" height="90" style="background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0;">
     <rect x="10" y="10" width="380" height="70" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
     <text x="20" y="32" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="600" fill="#3b82f6">\u25C6 Mermaid Diagram</text>
     <text x="20" y="56" font-family="monospace" font-size="11" fill="#475569">${escaped.slice(0, 50)}${escaped.length > 50 ? "..." : ""}</text>
   </svg>`;
+}
+
+/* 异步渲染真实图表：等待页面 <script> 加载的 mermaid（CDN 慢/离线容忍 waitMs）。
+   成功返回 SVG 字符串；mermaid 不可用或语法错误抛 Error，由调用方降级到占位/错误提示。 */
+export async function renderMermaidSVGAsync(code, id = "diagram", waitMs = 8000) {
+  const deadline = Date.now() + waitMs;
+  while (!(typeof window !== "undefined" && window.mermaid && typeof window.mermaid.render === "function") && Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 250));
+  }
+  if (typeof window === "undefined" || !window.mermaid || typeof window.mermaid.render !== "function") {
+    throw new Error("mermaid 库未加载（离线或 CDN 失败）");
+  }
+  const { svg } = await window.mermaid.render(`mermaid_${id}_${Date.now()}`, String(code || ""));
+  if (!svg) throw new Error("mermaid 渲染结果为空");
+  return svg;
 }
 
 export const diagramBlockConfig = createBlockConfig(() => ({
@@ -73,7 +76,18 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
       : "graph TD\n  A[想法] --> B[行动]\n  B --> C[结果]";
 
     const [mode, setMode] = useState(props.block.props.previewMode || "split");
-    const previewHtml = renderMermaidSVG(code, props.block.id);
+    const [svg, setSvg] = useState("");   // 真实 mermaid SVG（空=未渲染出）
+    const [err, setErr] = useState("");
+    useEffect(() => {
+      let alive = true;
+      const timer = setTimeout(() => {   // 防抖：源码逐字编辑时不要每键重渲染
+        renderMermaidSVGAsync(code, props.block.id)
+          .then(s => { if(alive){ setSvg(s); setErr(""); } })
+          .catch(e => { if(alive) setErr(String((e && e.message) || e)); });
+      }, 300);
+      return () => { alive = false; clearTimeout(timer); };
+    }, [code, props.block.id]);
+    const previewHtml = svg || renderMermaidSVG(code, props.block.id);   // 未就绪/不可用时同步占位
 
     return React.createElement(
       "div",
@@ -161,8 +175,10 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
               borderRight: mode === "split" ? "1px solid #e2e8f0" : "none",
             },
           }),
-        (mode === "preview" || mode === "split") &&
-          React.createElement("div", {
+      (mode === "preview" || mode === "split") &&
+        React.createElement(
+          "div",
+          {
             className: "bn-diagram-preview",
             style: {
               flex: 1,
@@ -171,9 +187,20 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
               alignItems: "center",
               justifyContent: "center",
               background: "#fafafa",
+              overflow: "auto",
             },
-            dangerouslySetInnerHTML: { __html: previewHtml },
-          })
+          },
+          err && !svg
+            ? React.createElement(
+                "div",
+                { style: { color: "#b91c1c", fontSize: 12, lineHeight: 1.6, textAlign: "center" } },
+                "图表渲染失败：" + err.slice(0, 200) + "（暂以源码摘要占位，改好源码后自动重绘）"
+              )
+            : React.createElement("div", {
+                style: { width: "100%" },
+                dangerouslySetInnerHTML: { __html: previewHtml },
+              })
+        )
       )
     );
   },
