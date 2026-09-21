@@ -56,38 +56,130 @@ export async function renderMermaidSVGAsync(code, id = "diagram", waitMs = 8000)
   return svg;
 }
 
+/* 块正文 → 纯源码文本。正常情况 content 是含 "\n" 的单段 text；历史脏数据/极端编辑
+   可能产生硬换行节点（type 含 "break"），按 "\n" 还原，避免源码丢行。 */
+export function blockSourceText(content){
+  const arr = Array.isArray(content) ? content : [content];
+  return arr.map((c) => {
+    if(c == null) return "";
+    if(typeof c === "string") return c;
+    if(typeof c.text === "string") return c.text;
+    if(String(c.type || "").includes("break")) return "\n";
+    return "";
+  }).join("");
+}
+
+/* mermaid mindmap 节点行的显示文字：剥掉 id 前缀与形状括号。
+   root((中心))/((中心))/root(圆角)/root[方角]/root{六角} → 中心/圆角/方角/六角。
+   解析规则与 mermaid 自身一致：首个非括号 token 是 id，其余整体是形状包裹的文字。 */
+function mindmapNodeLabel(raw){
+  const line = String(raw).trim();
+  const m = line.match(/^(?:[^\s()[\]{}"']+[ \t]*)?(\(\((.*)\)\)|\((.*)\)|\[(.*)\]|\{(.*)\})$/);
+  if(m){
+    return (m[2] || m[3] || m[4] || m[5] || "").trim();
+  }
+  return line;
+}
+
+/* mermaid mindmap 大纲（缩进分层）→ flowchart LR 方块结点树源码。
+   只读缩进与文字，不改存储内容：同一份源码在放射/树形两种布局间无损。 */
+export function mindmapOutlineToFlowchartLR(code){
+  const lines = String(code || "").replace(/\r/g, "").split("\n");
+  let start = 0;
+  while(start < lines.length && !lines[start].trim()) start++;
+  if(!/^mindmap(\s|$)/.test((lines[start] || "").trim())) return null;
+  const nodes = [], edges = [], stack = [];
+  for(let i = start + 1; i < lines.length; i++){
+    const raw = lines[i];
+    if(!raw.trim()) continue;
+    const depth = Math.floor(raw.match(/^[ \t]*/)[0].replace(/\t/g, "  ").length / 2);
+    const id = "mn" + nodes.length;
+    while(stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
+    if(stack.length) edges.push(stack[stack.length - 1].id + " --> " + id);
+    else if(nodes.length) return null;   // 出现第二个根：不是合法 mindmap 大纲
+    nodes.push({ id, label: mindmapNodeLabel(raw) });
+    stack.push({ depth, id });
+  }
+  if(!nodes.length) return null;
+  const q = (s) => '"' + String(s).replace(/"/g, "&quot;") + '"';
+  return "flowchart LR\n" +
+    nodes.map((n) => "    " + n.id + "[" + q(n.label) + "]").concat(edges.map((e) => "    " + e)).join("\n");
+}
+
+/* 源码型自定义块（diagram/mindmap）的 Enter 拦截：BN/PM 默认把 Enter 当"拆块"，源码里应为换行。
+   keydown 的 target 是 contenteditable 根（view.dom）而非内层 pre，所以守卫必须挂 view.dom 捕获阶段；
+   仅当光标位于源码型块内部时接管，直接向 PM 插入 "\n"（spec.code 下原样保留）。 */
+export function attachSourceEnterGuard(editor){
+  const ed = (editor && editor._tiptapEditor) || editor;
+  const view = ed && ed.view;
+  if(!view || !view.dom || view.__alongsideSrcGuard) return;
+  const handler = (e) => {
+    if(e.key !== "Enter" || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+    if(view.composing) return;   // IME 组字期间绝不插入事务（Firefox 确认键序列可能漏过 229 检查）
+    const { $from } = view.state.selection;
+    let inSourceBlock = false;
+    for(let d = $from.depth; d > 0; d--){
+      const name = $from.node(d).type.name;
+      if(name === "diagram" || name === "mindmap"){ inSourceBlock = true; break; }
+    }
+    if(!inSourceBlock) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    view.dispatch(view.state.tr.insertText("\n"));
+  };
+  view.dom.addEventListener("keydown", handler, true);
+  view.__alongsideSrcGuard = handler;
+}
+
 export const diagramBlockConfig = createBlockConfig(() => ({
   type: "diagram",
   propSchema: {
     engine: { default: "mermaid", values: ["mermaid", "plantuml", "graphviz"] },
     caption: { default: "" },
     previewMode: { default: "preview", values: ["preview", "source", "split"] },
+    layout: { default: "radial", values: ["radial", "tree"] },
   },
   content: "plain",
 }));
 
 export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
+  /* meta.code → TipTap 节点 spec.code → PM 编辑解析按 whitespace:"full" 保留换行与缩进。
+     mermaid 源码全靠行首缩进分层，缺了这个，编辑一个字整份源码就会塌掉。 */
+  meta: { code: true },
+  /* BN 官方序列化兑底（剪贴板/未来调用方）：输出结构化 pre 而非 React 界面文字。
+     实测事故：任何走 BN 默认导出的路径都会把部件 UI 文案序列化进文档且不可往返。
+     主保存路径 docToHTML 不经过这里，但这是同类事故的朋底防线。 */
+  toExternalHTML: (props) => {
+    const code = blockSourceText(props.block.content);
+    return React.createElement("pre", {
+      ref: props.contentRef,
+      className: "alongside-mermaid",
+      style: { fontFamily: "monospace", fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap", padding: 10, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 6 },
+    }, code);
+  },
   render: (props) => {
-    const rawContent = props.block.content;
-    const code = Array.isArray(rawContent)
-      ? rawContent.map((c) => c.text || "").join("")
-      : typeof rawContent === "string"
-      ? rawContent
-      : "graph TD\n  A[想法] --> B[行动]\n  B --> C[结果]";
+    const code = blockSourceText(props.block.content) || "graph TD\n  A[想法] --> B[行动]\n  B --> C[结果]";
+    const isMindmap = /^mindmap(\s|$)/.test(code.trimStart());
+    const layout = props.block.props.layout === "tree" ? "tree" : "radial";
+    /* 树形布局：同一份 mindmap 大纲实时转 flowchart LR 方块结点树渲染（只影响渲染，不改存储源码） */
+    const converted = layout === "tree" && isMindmap ? mindmapOutlineToFlowchartLR(code) : null;
+    const convErr = layout === "tree" && isMindmap && !converted ? "思维导图大纲转换失败（当前按放射布局渲染，修正缩进后可重试）" : "";
+    const renderCode = converted || code;
 
     const [mode, setMode] = useState(props.block.props.previewMode || "preview");
     const [svg, setSvg] = useState("");   // 真实 mermaid SVG（空=未渲染出）
     const [err, setErr] = useState("");
+    /* Enter 在源码里应为换行，而不是 BN 默认的拆块 */
+    attachSourceEnterGuard(props.editor);
     useEffect(() => {
       let alive = true;
       const timer = setTimeout(() => {   // 防抖：源码逐字编辑时不要每键重渲染
-        renderMermaidSVGAsync(code, props.block.id)
+        renderMermaidSVGAsync(renderCode, props.block.id)
           .then(s => { if(alive){ setSvg(s); setErr(""); } })
           .catch(e => { if(alive) setErr(String((e && e.message) || e)); });
       }, 300);
       return () => { alive = false; clearTimeout(timer); };
-    }, [code, props.block.id]);
-    const previewHtml = svg || renderMermaidSVG(code, props.block.id);   // 未就绪/不可用时同步占位
+    }, [renderCode, props.block.id]);
+    const previewHtml = svg || renderMermaidSVG(renderCode, props.block.id);   // 未就绪/不可用时同步占位
 
     return React.createElement(
       "div",
@@ -124,7 +216,31 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
         ),
         React.createElement(
           "div",
-          { style: { display: "flex", gap: 6 } },
+          { style: { display: "flex", gap: 6, alignItems: "center" } },
+          isMindmap && React.createElement(
+            "div",
+            { style: { display: "flex", gap: 2, marginRight: 4 }, title: "思维导图布局" },
+            ["radial", "tree"].map((ly) =>
+              React.createElement(
+                "button",
+                {
+                  key: ly,
+                  type: "button",
+                  onClick: () => props.editor.updateBlock(props.block, { props: { layout: ly } }),
+                  style: {
+                    border: "none",
+                    background: layout === ly ? "#6366f1" : "transparent",
+                    color: layout === ly ? "#fff" : "#64748b",
+                    padding: "2px 8px",
+                    borderRadius: 4,
+                    cursor: "pointer",
+                    fontSize: 11,
+                  },
+                },
+                ly === "radial" ? "放射" : "树形"
+              )
+            )
+          ),
           ["preview", "split", "source"].map((m) =>
             React.createElement(
               "button",
@@ -157,24 +273,28 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
             minHeight: 80,
           },
         },
-        (mode === "source" || mode === "split") &&
-          React.createElement("pre", {
-            ref: props.contentRef,
-            className: "bn-diagram-source",
-            style: {
-              flex: 1,
-              margin: 0,
-              padding: "10px 14px",
-              fontFamily: "monospace",
-              fontSize: 13,
-              lineHeight: 1.5,
-              background: "#0f172a",
-              color: "#e2e8f0",
-              outline: "none",
-              whiteSpace: "pre-wrap",
-              borderRight: mode === "split" ? "1px solid #e2e8f0" : "none",
-            },
-          }),
+        // content:"plain" 的块必须在所有模式下挂载 contentRef，否则 ProseMirror
+        // 找不到内容挂载点，会把源码文本直接渲染进块外壳（泄漏在图表上方，
+        // 且删除这段"泄漏文本"等于删除块内容，整张图随之消失）。
+        // 预览模式仅隐藏源码，不再卸载挂载点。
+        React.createElement("pre", {
+          ref: props.contentRef,
+          className: "bn-diagram-source",
+          style: {
+            flex: 1,
+            margin: 0,
+            padding: mode === "preview" ? 0 : "10px 14px",
+            fontFamily: "monospace",
+            fontSize: 13,
+            lineHeight: 1.5,
+            background: "#0f172a",
+            color: "#e2e8f0",
+            outline: "none",
+            whiteSpace: "pre-wrap",
+            borderRight: mode === "split" ? "1px solid #e2e8f0" : "none",
+            display: mode === "preview" ? "none" : "block",
+          },
+        }),
       (mode === "preview" || mode === "split") &&
         React.createElement(
           "div",
@@ -190,11 +310,13 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
               overflow: "auto",
             },
           },
-          err && !svg
+          (err || convErr) && !svg
             ? React.createElement(
                 "div",
                 { style: { color: "#b91c1c", fontSize: 12, lineHeight: 1.6, textAlign: "center" } },
-                "图表渲染失败：" + err.slice(0, 200) + "（暂以源码摘要占位，改好源码后自动重绘）"
+                err
+                  ? "图表渲染失败：" + err.slice(0, 200) + "（暂以源码摘要占位，改好源码后自动重绘）"
+                  : convErr
               )
             : React.createElement("div", {
                 style: { width: "100%" },
@@ -220,13 +342,20 @@ export const mindmapBlockConfig = createBlockConfig(() => ({
 }));
 
 export const mindmapBlockSpec = createReactBlockSpec(mindmapBlockConfig, {
+  meta: { code: true },   // 同 diagram：编辑时保留缩进与换行（大纲结构依赖缩进）
+  /* BN 官方序列化兑底：大纲存结构化 pre（htmlToBlocks 认识 alongside-mindmap），不泄露界面文字 */
+  toExternalHTML: (props) => {
+    const text = blockSourceText(props.block.content);
+    return React.createElement("pre", {
+      ref: props.contentRef,
+      className: "alongside-mindmap",
+      style: { fontFamily: "monospace", fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap", padding: 10, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 6 },
+    }, text);
+  },
   render: (props) => {
-    const rawContent = props.block.content;
-    const text = Array.isArray(rawContent)
-      ? rawContent.map((c) => c.text || "").join("")
-      : typeof rawContent === "string"
-      ? rawContent
-      : "中心主题\n  分支一\n    子项甲\n  分支二";
+    const text = blockSourceText(props.block.content) || "中心主题\n  分支一\n    子项甲\n  分支二";
+
+    attachSourceEnterGuard(props.editor);
 
     return React.createElement(
       "div",

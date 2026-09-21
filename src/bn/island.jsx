@@ -10,7 +10,7 @@ import "@blocknote/core/style.css";   /* BN 调色板：data-style-type 颜色/�
 import "./ui-overrides.css";            /* 行内荧光笔加深 + 显式光标兜底（须在 core 样式之后导入） */
 import "@blocknote/mantine/style.css";
 import * as AIProtocol from "./ai-protocol.js";
-import { alongsideSchema, getAlongsideSlashMenuItems } from "./advanced-blocks.js";
+import { alongsideSchema, getAlongsideSlashMenuItems, blockSourceText } from "./advanced-blocks.js";
 
 /* ---------- 兼容层状态 ---------- */
 const ctx = {
@@ -282,7 +282,7 @@ const api = {
     const customTypes = new Set(["diagram", "mindmap"]);
     const doc = editor.document;
     const fn = editor.blocksToMarkdownLossy || editor.blocksToMarkdown;
-    const plain = c => Array.isArray(c) ? c.map(x => x.text || "").join("") : String(c || "");
+    const plain = c => blockSourceText(c);
     const parts = [];
     let buf = [];
     const flush = () => {
@@ -309,7 +309,7 @@ const api = {
        刷新恢复时导图退化成界面文案段落（实测事故）。改用与 docToMarkdown 同款的
        分段方案：标准块走 BN，diagram/mindmap 输出结构化 pre（htmlToBlocks 认识，
        可无损重建块）。 */
-    const plain = b => Array.isArray(b.content) ? b.content.map(x => x.text || "").join("") : String(b.content || "");
+    const plain = b => blockSourceText(b.content);
     const escH = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const fn = editor.blocksToHTMLLossy || editor.blocksToHTML;
     const customTypes = new Set(["diagram", "mindmap"]);
@@ -326,7 +326,7 @@ const api = {
     for(const b of editor.document){
       if(customTypes.has(b.type)){
         flush();
-        if(b.type === "diagram") parts.push('<pre class="alongside-mermaid">' + escH(plain(b).trim()) + "</pre>");
+        if(b.type === "diagram") parts.push('<pre class="alongside-mermaid"' + (b.props && b.props.layout === "tree" ? ' data-layout="tree"' : "") + '>' + escH(plain(b).trim()) + "</pre>");
         else{
           const mm = mindmapLinesToMermaid(plain(b).split("\n"));
           if(mm) parts.push('<pre class="alongside-mermaid">' + escH(mm.join("\n")) + "</pre>");
@@ -592,7 +592,7 @@ window.__alongsideBN = {
      自定义块（diagram/mindmap）BN 默认序列化会把 React 组件 UI 文案卷进来——改为 AI 可读的源码形态。 */
   blockToMarkdown: b => withEditor(editor => {
     try{
-      const plain = c => Array.isArray(c) ? c.map(x => x.text || "").join("") : String(c || "");
+      const plain = c => blockSourceText(c);
       if(b.type === "diagram"){
         const code = plain(b.content).trim();
         return "```mermaid\n" + code + "\n```";
@@ -1084,9 +1084,11 @@ async function htmlToBlocks(editor, html){
     if(node.nodeType === 1 && node.tagName === "PRE" && (node.classList.contains("alongside-mermaid") || node.classList.contains("alongside-mindmap"))){
       await flush();
       const src = node.textContent.trim();
-      segs.push(node.classList.contains("alongside-mermaid")
-        ? { type: "diagram", props: { engine: "mermaid" }, content: src }
-        : { type: "mindmap", content: src });
+      if(node.classList.contains("alongside-mermaid")){
+        const block = { type: "diagram", props: { engine: "mermaid" }, content: src };
+        if(node.getAttribute("data-layout") === "tree") block.props.layout = "tree";
+        segs.push(block);
+      } else segs.push({ type: "mindmap", content: src });
     } else buf.push(node.cloneNode(true));
   }
   await flush();

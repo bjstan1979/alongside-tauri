@@ -3706,11 +3706,27 @@ function buildPrettyExportHTML(){
       mark.hl-green{ background:linear-gradient(transparent 42%,rgba(74,222,128,.45) 42%,rgba(74,222,128,.45) 94%,transparent 94%); }
       mark.hl-blue{ background:linear-gradient(transparent 42%,rgba(96,165,250,.45) 42%,rgba(96,165,250,.45) 94%,transparent 94%); }
       mark.hl-pink{ background:linear-gradient(transparent 42%,rgba(244,114,182,.45) 42%,rgba(244,114,182,.45) 94%,transparent 94%); }
+      figure.mermaid-fig{ margin:18px 0; text-align:center; }
+      figure.mermaid-fig svg{ max-width:100%; height:auto; }
+      pre.alongside-mermaid{ font-family:ui-monospace,Consolas,monospace; font-size:12.5px; line-height:1.6; background:color-mix(in srgb, var(--ink) 5%, var(--paper)); border:1px solid var(--line); border-radius:10px; padding:12px 16px; white-space:pre-wrap; }
       footer{ margin-top:56px; text-align:center; color:var(--ink-3); font-size:12px; }`;
     /* BN 内核：docToHTML 首块 heading 导出为 <h1>——替换为 .note-title 保持导出样式（含行内格式） */
     const rawContent = __alongsidePM.docToHTML(window.pmView.state.doc);
+    /* Mermaid 块：用编辑器里已渲染的真实 SVG 内联替换源码 pre（导出文件无需 mermaid 库）。
+       DOM 中 .bn-diagram-block/.bn-mindmap-block 的文档序与导出 HTML 中 alongside-mermaid pre 顺序一一对应；
+       尚未渲染出 SVG 的（如 mindmap 大纲块）退化为样式化源码块。 */
+    const diagramDomBlocks = Array.from(document.querySelectorAll(".bn-diagram-block, .bn-mindmap-block"));
+    let domIdx = 0;
+    const richContent = rawContent.replace(/<pre class="alongside-mermaid"[^>]*>([\s\S]*?)<\/pre>/g, (m, src) => {
+      const domBlock = diagramDomBlocks[domIdx++];
+      const svg = domBlock && domBlock.classList.contains("bn-diagram-block")
+        ? domBlock.querySelector(".bn-diagram-preview svg") : null;
+      return svg
+        ? '<figure class="mermaid-fig">' + svg.cloneNode(true).outerHTML + "</figure>"
+        : m;
+    });
     const hasTitle = __alongsidePM.getTitleText(window.pmView);
-    const content = hasTitle ? rawContent.replace(/<h1([^>]*)>/, '<p class="note-title"$1>').replace(/<\/h1>/, "</p>") : rawContent;
+    const content = hasTitle ? richContent.replace(/<h1([^>]*)>/, '<p class="note-title"$1>').replace(/<\/h1>/, "</p>") : richContent;
     /* 仅当文档标题为空时补 NOTE_NAME 兜底 */
     const head = hasTitle ? "" : '<p class="note-title">' + escT(title) + "</p>";
     const html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
@@ -4141,9 +4157,20 @@ async function performSaveNote(snapshot, silent){
 /* 每次入队捕获完整可见快照，避免切换后再读 PM 而把新内容写进旧笔记。 */
 function toolSaveNote(_ignoredTitle, silent){
   if(!state.noteUid) state.noteUid = createNoteUid();
+  const saveHtml = workspaceHTML();
+  /* 图表块损坏拦截："⊞ 图表 (" 与 "◆ Mermaid Diagram" 是 React 部件的界面文案，
+     健康文档的 docToHTML 只含结构化 pre，绝不含这些串；它们出现在文档文本里
+     意味着自定义块已被退化序列化/意外破坏（实测事故 2026-09-22 00:12）。
+     拦下保存，等用户撤销/恢复，避免坏版本覆盖库中好版本。 */
+  if(/⊞ 图表 \(|◆ Mermaid Diagram/.test(saveHtml)){
+    const msg = "检测到图表块已被破坏成界面文字，已拦截本次保存；请 Ctrl+Z 撤销或重新加载笔记恢复。";
+    showToast(msg);
+    dlogErr("save_guard", msg + " html开头=" + saveHtml.slice(0, 200));
+    return Promise.resolve(msg);
+  }
   const snapshot = {
     noteUid:state.noteUid, id:state.noteId, version:state.noteVersion, session:state.session,
-    title:deriveNoteName().replace(/ · 草稿$/, ""), md:noteToMarkdown(), html:workspaceHTML()
+    title:deriveNoteName().replace(/ · 草稿$/, ""), md:noteToMarkdown(), html:saveHtml
   };
   persistCurrentWorkspace(snapshot.html);
   const run = () => performSaveNote(snapshot, silent);

@@ -7,7 +7,8 @@ import {
   ALL_16_BLOCK_TYPES,
   validate16BlockTypes,
   renderMermaidSVG,
-  getAlongsideSlashMenuItems
+  getAlongsideSlashMenuItems,
+  mindmapOutlineToFlowchartLR
 } from '../src/bn/advanced-blocks.js';
 
 test('1. Schema Validation: Exactly 16 Block Types are Supported', () => {
@@ -95,4 +96,25 @@ test('5. Rich Inline Styles Schema Compatibility', () => {
   assert.equal(found.content[0].styles.bold, true);
   assert.equal(found.content[1].styles.textColor, 'blue');
   assert.equal(found.content[2].type, 'link');
+});
+
+test('N. mindmapOutlineToFlowchartLR: 剥离形状语法，树形布局不显示 root/括号（2026-09-22 实测反馈）', () => {
+  // 常规写法：root((中心))
+  const out = mindmapOutlineToFlowchartLR('mindmap\n  root((红楼梦人物关系))\n    荣国府\n      贾母\n        贾宝玉');
+  assert.ok(out, '合法大纲应转换成功');
+  assert.ok(!/\broot\b/.test(out), 'root 前缀不得进入节点文字: ' + out);
+  assert.ok(out.includes('"红楼梦人物关系"'), '中心文字应干净: ' + out);
+  assert.ok(out.includes('"荣国府"') && out.includes('"贾母"') && out.includes('"贾宝玉"'), '普通行原样保留');
+  assert.ok(out.includes(' --> '), '父子边存在');
+  // 用户删掉 root 后的写法：((中心)) 同样干净
+  const out2 = mindmapOutlineToFlowchartLR('mindmap\n  ((红楼梦人物关系))\n    林黛玉');
+  assert.ok(out2, '无 id 的形状行也应转换成功');
+  assert.ok(!out2.includes('((红楼梦人物关系))'), '括号不进入节点文字: ' + out2);
+  assert.ok(out2.includes('"红楼梦人物关系"'), '中心文字干净: ' + out2);
+  // 形状语法对照：方角/六角/圆角
+  const out3 = mindmapOutlineToFlowchartLR('mindmap\n  主题\n    root[方角]\n    hex{六角}\n    圆(圆角)');
+  assert.ok(out3.includes('"方角"') && out3.includes('"六角"') && out3.includes('"圆角"'), '各类形状行取内文字: ' + out3);
+  // 普通文字含括号的行为与 mermaid 自身解析一致（首 token 为 id）
+  const out4 = mindmapOutlineToFlowchartLR('mindmap\n  娶(贾敏)');
+  assert.ok(out4.includes('"贾敏"'), out4);
 });

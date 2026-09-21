@@ -21,14 +21,19 @@
 
 /** BN block → 协议块。includeData=false 时只回 {id, type}。 */
 function bnBlockToProto(b, includeData = true) {
+  /* 源码型块（diagram/mindmap）的正文提取要还原硬换行节点为 "\n"（普通文本不受影响） */
+  const srcText = (c) =>
+    Array.isArray(c)
+      ? c.map((x) => (typeof x?.text === "string" ? x.text : (String(x?.type || "").includes("break") ? "\n" : ""))).join("")
+      : String(c || "");
   const plain = (c) =>
     Array.isArray(c) ? c.map((x) => x.text || "").join("") : String(c || "");
   const out = { id: b.id, type: b.type };
   if (!includeData) return out;
   if (b.type === "heading") out.data = { text: plain(b.content), level: b.props.level || 1 };
   else if (b.type === "checkListItem") out.data = { text: plain(b.content), checked: !!b.props.checked };
-  else if (b.type === "diagram") out.data = { engine: b.props.engine || "mermaid", source: plain(b.content) };
-  else if (b.type === "mindmap") out.data = { text: plain(b.content) };
+  else if (b.type === "diagram") out.data = { engine: b.props.engine || "mermaid", source: srcText(b.content) };
+  else if (b.type === "mindmap") out.data = { text: srcText(b.content) };
   else if (b.type === "image") out.data = { url: b.props.url || "", caption: b.props.caption || "" };
   else if (b.type === "codeBlock") out.data = { text: plain(b.content), language: b.props.language || "" };
   else if (b.type === "table")
