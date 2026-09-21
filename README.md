@@ -99,7 +99,8 @@ alongside.db           SQLite（笔记/消息/事件，已 gitignore）
 memory.md              跨会话长期记忆
 ```
 
-- **BlockNote 编辑器**（2026-09 阶段1 内核换装完成）：编辑器岛 `src/bn/island.jsx` 挂进 #pmHost，对外维持 `window.__alongsidePM` 契约 + `window.__alongsideBN` 协议面。文档 = 标题 h1 + 标准块（paragraph/heading/bulletListItem/checkListItem/table/quote/image）。AI 批量修改（edit_workspace 11 种 op）原子事务 + 块 id 身份保持；旧 art 组件 DOM 在导入时自动迁移为标准块
+- **BlockNote 编辑器**（2026-09 阶段1 内核换装 + 阶段2 协议落地）：编辑器岛 `src/bn/island.jsx` 挂进 #pmHost，对外维持 `window.__alongsidePM` 契约 + `window.__alongsideBN` 协议面。文档 = 标题 h1 + 标准块（paragraph/heading/列表/表格/quote/image/diagram/mindmap）。AI 批量修改（edit_workspace 11 种 op）原子事务 + 块 id 身份保持；旧 art 组件 DOM 在导入时自动迁移为标准块
+- **AI Block Protocol 工具面**（阶段2）：`__alongsideBN` 提供 get_blocks / insert_block / update_block / delete_block / move_block / transform_block / batch（block_design.md §4-9），batch 预演+失败回滚原子性；```mermaid 围栏与【思维导图】md 词汇可往返（快照/工具参数/落库同语法）；锚点为块 id 引用（徽章 = PM decoration，Ctrl+点击下锚/点徽章取消，快照 anchor1/anchor2 marks 联动）
 - **唯一真相源**：笔记正文以 PM doc 为准，`docToMarkdown`/`docToHTML` 序列化供存储与快照；行内格式（加粗/斜体/高亮/链接）全程保留
 - **快照协议**：系统提示将笔记呈现为 `【笔记标题】`+`【笔记正文】`（按 block ID 的定位元数据），超 24K 自动截断保尾部；正文里的伪造 block 标签会被剥离（注入防御）
 - **陪伴引擎**：本地规则引擎触发停顿关心（情绪词/反复词/转折/时间压力），真模型生成个性化回应；跨会话记忆自然融入对话
@@ -120,7 +121,11 @@ memory.md              跨会话长期记忆
 - `docs/design-decisions.md` —— 设计决策演进线
 - `docs/pm-migration-plan.md` —— ProseMirror 迁移方案与收尾记录
 - `docs/block_design.md` / `docs/block_protocol_feasibility.md` —— AI Block Protocol v0.1 设计与可行性评估
-- `src/bn/ai-protocol.js` / `src/bn/advanced-blocks.js` —— 协议实现与高级块扩展（阶段 2 蓝图）
+- `src/bn/ai-protocol.js` —— 协议引擎：块投影（bnBlockToProto/protoBlockToBN）、导图/流程图语义操作、
+  Mermaid/Graphviz/ECharts 转换器、乐观并发（expectedVersion）、变更预览与 AI 撤销事务栈
+- `src/bn/advanced-blocks.js` —— 16 种块扩展 schema：diagram（Mermaid 源码/预览/分栏）、mindmap（缩进即层级）、
+  扩展 Slash 菜单
+- `test/` —— 协议与高级块单元测试（node --test）
 - `docs/workspace-edit-architecture.md` —— 编辑协议架构
 - `docs/context-integrity.md` —— 上下文完整性验证
 - `docs/code-review-2026-09.md` —— 历史全面代码审核报告

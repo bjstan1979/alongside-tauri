@@ -1880,8 +1880,10 @@ async function executeToolCall(tc){
         const prompt = args.prompt || "插画";
         const anchorPos = args.anchor_text === "锚点1" || args.anchor_text === "锚点 1" ? 1
           : args.anchor_text === "锚点2" || args.anchor_text === "锚点 2" ? 2 : null;
-        const calc = PM.pmCalcImagePos(window.pmView, anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
-        if(!calc.ok) return { ok:false, tool:name, error: calc.error };
+        const calc = PM.pmCalcImageAnchor
+          ? PM.pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null)
+          : PM.pmCalcImagePos(window.pmView, anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
+        if(!calc.ok) return { ok:false, tool:name, error: calc.error || "找不到锚点或定位段落" };
         try{
           const dataUrl = await generateImageAtBridge(prompt);
           let imgSrc = dataUrl;
@@ -1892,7 +1894,15 @@ async function executeToolCall(tc){
             });
             if(up.ok){ const u = await up.json(); if(u && u.url) imgSrc = u.url; }
           }catch(e2){}
-          PM.pmInsertImageArt(window.pmView, calc.pos, imgSrc, prompt, prompt);
+          /* BN 内核：按块 id 插入 image 块（锚点块之后）；旧 PM 走 pmInsertImageArt */
+          if(calc.blockId){
+            const BN = window.__alongsidePM;
+            const ref = window.__alongsideBN.getDocument().find(b => b.id === calc.blockId);
+            if(!ref) return { ok:false, tool:name, error: "锚点块已被删除" };
+            BN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: prompt } }], ref, "after");
+          } else {
+            PM.pmInsertImageArt(window.pmView, calc.pos, imgSrc, prompt, prompt);
+          }
           saveAll(); updateWatch(); mascotTalk();
           showToast("图片已插入");
           return { ok:true, tool:name, summary: "图片已生成并插入工作区" };
@@ -2912,6 +2922,7 @@ function buildSystemPrompt(){
   const bodyBlocks = [];
   const bnDoc = BN.getDocument();
   const bnPlain = b => Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
+  const anchors = window.__alongsidePM.pmGetAnchors ? window.__alongsidePM.pmGetAnchors() : { a: null, b: null };
   bnDoc.forEach((b, i) => {
     /* 文末常驻空段（BN trailing 节点）不进快照：对模型是纯噪音 */
     if(b.type === "paragraph" && !bnPlain(b).trim() && i === bnDoc.length - 1) return;
@@ -2920,7 +2931,10 @@ function buildSystemPrompt(){
     // 防注入：正文里的伪造 block 标签会让快照出现双层定位标记，模型按伪 id 定位就插错块。
     // 正文与元数据语法隔离：剥掉所有 [block ...] / [/block] 形式的行。
     const md = md0.replace(/\[\\?\/?block\b[^\]]*\]/gi, "〔已删除的定位标记〕");
-    bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length+1}"]\n${md}\n[/block]`);
+    const marks = [];
+    if(anchors.a && anchors.a === bid) marks.push("anchor1");
+    if(anchors.b && anchors.b === bid) marks.push("anchor2");
+    bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length+1}"${marks.length ? ` ${marks.join(" ")}` : ""}]\n${md}\n[/block]`);
   });
   // 快照长度保护：超长文档会把回复空间挤占殆尽。保留末尾块（锚点/最新内容多在尾部），截断最旧的。
   const SNAPSHOT_LIMIT = 24000;
@@ -3401,6 +3415,23 @@ function mdToNoteHTML(md){
     if(imgM && /^(https?:\/\/|\/+|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(imgM[2])){
       out.push('<img src="' + escT(imgM[2]) + '" alt="' + escT(imgM[1]) + '">');
       i++; continue;
+    }
+    // Mermaid 围栏（```mermaid ... ```）：AI 协议词汇 → 结构化 pre（BN 导入为 diagram 块）
+    if(/^```mermaid\s*$/.test(L.trim())){
+      const code = [];
+      i++;
+      while(i < lines.length && !/^```\s*$/.test(lines[i].trim())){ code.push(lines[i]); i++; }
+      i++;
+      out.push('<pre class="alongside-mermaid">' + escT(code.join("\n")) + "</pre>");
+      continue;
+    }
+    // 思维导图头（【思维导图（缩进即层级）】）：后续缩进行 → 结构化 pre（BN 导入为 mindmap 块）
+    if(/^【思维导图（缩进即层级）】\s*$/.test(L.trim())){
+      const body = [];
+      i++;
+      while(i < lines.length && lines[i].trim()){ body.push(lines[i]); i++; }
+      out.push('<pre class="alongside-mindmap">' + escT(body.join("\n")) + "</pre>");
+      continue;
     }
     if(L.trim()){ out.push("<p>" + inlineMD(L) + "</p>"); }
     i++;

@@ -2,7 +2,8 @@
    对外维持 window.__alongsidePM 契约（旧主文件渐进迁移），同时暴露 window.__alongsideBN（AI Block Protocol）。 */
 import { createRoot } from "react-dom/client";
 import React, { useEffect, useRef } from "react";
-import { useCreateBlockNote } from "@blocknote/react";
+import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
+import { filterSuggestionItems } from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
 import { blocksToMarkdown, markdownToBlocks, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
@@ -21,6 +22,8 @@ const ctx = {
   root: null,            // React root（硬重挂复用）
   shell: null,
   remountCounter: 0,
+  anchors: { a: null, b: null },   // 锚点：存 BN 块 id（阶段2 块 id 引用版）
+  ctrlDown: false,
 };
 
 /* 撤销栈基线：全量替换（播种/切笔记/撤销恢复）后记录 history 深度，
@@ -95,6 +98,105 @@ function refreshFocusDecorations(){
   view.dispatch(view.state.tr.setMeta(focusKey, { on: !!ctx.focusOn, curId }).setMeta("addToHistory", false));
 }
 
+/* ---------- 锚点（块 id 引用版）---------- */
+/* 锚点徽章：PM decoration widget（React 抹不掉；与专注模式同构） */
+const anchorPluginKey = new PluginKey("alongsideAnchors");
+const anchorPlugin = new Plugin({
+  key: anchorPluginKey,
+  state: {
+    init: () => ({ a: null, b: null }),
+    apply(tr, val){
+      const m = tr.getMeta(anchorPluginKey);
+      if(m !== undefined) return { a: m.a || null, b: m.b || null };
+      return val;
+    },
+  },
+  props: {
+    decorations(state){
+      const v = anchorPluginKey.getState(state);
+      if(!v || (!v.a && !v.b)) return null;
+      const decos = [];
+      const build = (id, label, which) => {
+        if(!id) return;
+        const doc = state.doc;
+        doc.forEach(group => {
+          if(group.type.name !== "blockGroup") return;
+          let pos = 1;
+          group.forEach(bc => {
+            if(bc.type.name === "blockContainer" && bc.attrs && bc.attrs.id === id){
+              const innerEnd = pos + bc.nodeSize - 2;
+              decos.push(Decoration.widget(innerEnd, () => {
+                const span = document.createElement("span");
+                span.className = "anchor-badge";
+                span.setAttribute("contenteditable", "false");
+                span.setAttribute("data-anchor-which", which);
+                span.textContent = label;
+                return span;
+              }, { side: 10 }));
+            }
+            pos += bc.nodeSize;
+          });
+        });
+      };
+      build(v.a, "锚点1", "a");
+      build(v.b, "锚点2", "b");
+      return DecorationSet.create(state.doc, decos);
+    },
+  },
+});
+/* 锚点变化 → dispatch meta 刷新徽章（无 doc 变化，不进撤销栈） */
+function refreshAnchorBadges(){
+  if(!ctx.editor) return;
+  const tt = ctx.editor._tiptapEditor;
+  if(!tt || !tt.view) return;
+  const prev = anchorPluginKey.getState(tt.view.state) || {};
+  if(prev.a === (ctx.anchors.a || null) && prev.b === (ctx.anchors.b || null)) return;
+  tt.view.dispatch(tt.view.state.tr.setMeta(anchorPluginKey, { a: ctx.anchors.a, b: ctx.anchors.b }).setMeta("addToHistory", false));
+}
+function anchorsChanged(){
+  try{ window.__alongsidePM && window.__alongsidePM.pmGetAnchors && ctx.callbacks.onAnchorsChanged && ctx.callbacks.onAnchorsChanged(window.__alongsidePM.pmGetAnchors()); }catch(e){}
+}
+/* 锚点维护：宿主块已删时清锚 + decoration 刷新（徽章由 PM decoration 渲染） */
+function ensureAnchorBadges(){
+  if(!ctx.editor) return;
+  let dirty = false;
+  ["a", "b"].forEach(which => {
+    const id = ctx.anchors[which];
+    if(id && !ctx.editor.document.some(b => b.id === id)){ ctx.anchors[which] = null; dirty = true; }
+  });
+  if(dirty) anchorsChanged();
+  refreshAnchorBadges();
+}
+/* Ctrl+点击下锚：capture click，光标落点块。点中已有徽章 → 取消该锚。 */
+function bindAnchorEvents(){
+  if(bindAnchorEvents.done) return;
+  bindAnchorEvents.done = true;
+  document.addEventListener("keydown", e => { ctx.ctrlDown = !!(e.ctrlKey || e.metaKey); }, true);
+  document.addEventListener("keyup", e => { ctx.ctrlDown = !!(e.ctrlKey || e.metaKey); }, true);
+  document.addEventListener("click", e => {
+    if(!ctx.ctrlDown || !ctx.host || !(e.target instanceof Element) || !ctx.host.contains(e.target)) return;
+    const badge = e.target.closest(".anchor-badge");
+    if(badge){
+      const which = badge.getAttribute("data-anchor-which");
+      ctx.anchors[which] = null;
+      ensureAnchorBadges();
+      anchorsChanged();
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    try{
+      const editor = ctx.editor;
+      const block = editor.getTextCursorPosition().block;
+      /* 下锚：a 空填 a，否则 b（a 已有则替换 b——同段第二次下锚得锚点2，不取消锚点1） */
+      const which = !ctx.anchors.a ? "a" : "b";
+      ctx.anchors[which] = block.id;
+      ensureAnchorBadges();
+      anchorsChanged();
+    }catch(err){}
+  }, true);
+}
+
 /* 专注模式事件源：selectionchange（光标移动）与 host 点击（聚焦）时刷新 decoration */
 function bindFocusEvents(){
   if(bindFocusEvents.done) return;
@@ -158,8 +260,28 @@ const api = {
     return text;
   }, text),
   docToMarkdown: () => withEditor(editor => {
+    /* 分块导出：标准块走 BN 序列化，自定义块（diagram/mindmap）走 AI 可读词汇（blockToMarkdown 同款）。
+       连续标准块合并给 BN（保列表/表格结构），遇自定义块切分。 */
+    const customTypes = new Set(["diagram", "mindmap"]);
+    const doc = editor.document;
     const fn = editor.blocksToMarkdownLossy || editor.blocksToMarkdown;
-    return fn ? fn.call(editor, editor.document) : "\n";
+    const plain = c => Array.isArray(c) ? c.map(x => x.text || "").join("") : String(c || "");
+    const parts = [];
+    let buf = [];
+    const flush = () => {
+      if(!buf.length) return;
+      try{ parts.push(fn.call(editor, buf).trim()); }catch(e){}
+      buf = [];
+    };
+    for(const b of doc){
+      if(customTypes.has(b.type)){
+        flush();
+        if(b.type === "diagram") parts.push("```mermaid\n" + plain(b.content).trim() + "\n```");
+        else parts.push("【思维导图（缩进即层级）】\n" + plain(b.content).trim());
+      } else buf.push(b);
+    }
+    flush();
+    return parts.filter(Boolean).join("\n\n") + "\n";
   }, "\n"),
   docToHTML: () => withEditor(editor => {
     /* DB 的 content_html 字段：BN 官方 HTML 导出（lossy；恢复优先走 content_md） */
@@ -197,6 +319,37 @@ const api = {
       return true;
     }catch(e){ return false; }
   }, false),
+  /* ---------- 锚点 API（块 id 引用版） ---------- */
+  /* 当前光标块下锚（which: "a"|"b"；缺省自动：a 空→a，否则 b） */
+  pmSetAnchor: (view, which) => withEditor(editor => {
+    try{
+      const b = editor.getTextCursorPosition().block;
+      const w = which || (!ctx.anchors.a ? "a" : "b");
+      ctx.anchors[w] = b.id;
+      ensureAnchorBadges();
+      anchorsChanged();
+      return w;
+    }catch(e){ return null; }
+  }, null),
+  pmClearAnchors: () => { ctx.anchors = { a: null, b: null }; ensureAnchorBadges(); anchorsChanged(); return true; },
+  pmGetAnchors: () => ({ a: ctx.anchors.a, b: ctx.anchors.b }),
+  /* insert_image 定位：锚点序号 → 锚点块 id；锚点未设时按文本片段匹配块 */
+  pmCalcImageAnchor: (anchorPos, paraText) => withEditor(editor => {
+    if(anchorPos === 1 || anchorPos === 2){
+      const id = ctx.anchors[anchorPos === 1 ? "a" : "b"];
+      if(id && editor.document.some(b => b.id === id)) return { ok: true, blockId: id };
+    }
+    if(paraText){
+      const frag = String(paraText).slice(0, 24);
+      const hit = editor.document.find(b => {
+        const t = Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
+        return t.includes(frag);
+      });
+      if(hit) return { ok: true, blockId: hit.id };
+    }
+    return { ok: false };
+  }, { ok: false }),
+
   /* 尾段续写：末块非空段落时在文档末尾追加段落并聚焦（旧 trailingParaPlugin + 点击空白的等价） */
   pmFocusTrailing: () => withEditor(editor => {
     try{
@@ -297,15 +450,12 @@ const api = {
           if(!op.destination_id) throw new Error("第 " + (i+1) + " 条移动操作缺少 destination_id");
           if(op.destination_id === op.target_id) throw new Error("移动起点和终点不能相同");
           const dest = findBlock(op.destination_id, i, "移动");
-          editor.moveBlockOnNest? null : null;
-          const moved = editor.moveBlock ? null : null;
-          try{
-            editor.moveBlock(target, dest, kind === "move_before" ? "before" : "after");
-          }catch(e){
-            /* 0.5x 某些版本方法名不同：退回删除+插入（跨块移动语义等价） */
-            const [block] = editor.removeBlocks ? editor.removeBlocks([target]) : [target];
-            editor.insertBlocks([block], dest, kind === "move_before" ? "before" : "after");
-          }
+          const origId = target.id;
+          editor.removeBlocks([target]);
+          const destNow = doc().find(x => x.id === op.destination_id);
+          if(!destNow) throw new Error("移动后目标块丢失");
+          const [ins] = editor.insertBlocks([{ ...target }], destNow, kind === "move_before" ? "before" : "after");
+          try{ editor.updateBlock(ins, { id: origId }); }catch(e){}
           continue;
         }
         if(kind === "append" || kind === "prepend"){
@@ -382,12 +532,30 @@ const api = {
 window.__alongsidePM = api;
 
 /* ---------- AI Block Protocol（阶段 1 最小面，工具接线在协议任务中扩展） ---------- */
+/* 协议块投影：BN block ↔ {id, type, data}（block_design.md v0.1 形状） */
+
+/* 协议 data → BN 块（toId 传入时保留原 id 用于 updateBlock） */
+
+/* patch 深路径（data.text / data.checked / data.level / data.source...）应用到协议块 */
+
+
 window.__alongsideBN = {
   ready: () => !!ctx.editor,
   get _editor(){ return ctx.editor; },        /* 调试/协议层内部通道 */
-  /* 单块 md 导出：系统提示快照与工具回显共用（与 edit_workspace 的 markdown 参数同一语法） */
+  /* 单块 md 导出：系统提示快照与工具回显共用（与 edit_workspace 的 markdown 参数同一语法）。
+     自定义块（diagram/mindmap）BN 默认序列化会把 React 组件 UI 文案卷进来——改为 AI 可读的源码形态。 */
   blockToMarkdown: b => withEditor(editor => {
-    try{ return (editor.blocksToMarkdownLossy || editor.blocksToMarkdown).call(editor, [b]).trim(); }
+    try{
+      const plain = c => Array.isArray(c) ? c.map(x => x.text || "").join("") : String(c || "");
+      if(b.type === "diagram"){
+        const code = plain(b.content).trim();
+        return "```mermaid\n" + code + "\n```";
+      }
+      if(b.type === "mindmap"){
+        return "【思维导图（缩进即层级）】\n" + plain(b.content).trim();
+      }
+      return (editor.blocksToMarkdownLossy || editor.blocksToMarkdown).call(editor, [b]).trim();
+    }
     catch(e){ return ""; }
   }, ""),
   getDocument: () => withEditor(editor => editor.document, []),
@@ -404,21 +572,249 @@ window.__alongsideBN = {
   protocol: AIProtocol,
   toAIContext: AIProtocol.toAIContext,
   createAIProtocolEngine: AIProtocol.createAIProtocolEngine,
-  /* 高级块 Slash 菜单（阶段2 接 UI；协议层先行暴露） */
-  getSlashMenuItems: editor => getAlongsideSlashMenuItems(editor),
+  /* 协议投影助手（工具面内部用，调试亦可见） */
+  _protoBlock: (b, includeData) => AIProtocol.bnBlockToProto(b, includeData !== false),
+  _protoToBN: (p, keepId) => AIProtocol.protoBlockToBN(p, keepId),
+  _applyPatch: (b, patch) => AIProtocol.applyProtoPatch(AIProtocol.bnBlockToProto(b, true), patch),
+
+  /* 高级块 Slash 菜单（阶段2 接 UI；协议层先行暴露）。双签名：(editor, query?) */
+  getSlashMenuItems: (editor, query) => buildSlashMenuItems(editor, query || ""),
+
+  /* ================== AI Block Protocol 工具面（block_design.md v0.1 §4-9） ==================
+     BN 编辑器为存储后端；协议块形状 {id, type, data}（data 按块类型定制）。 */
+
+  /* §4.1 get_blocks：ids 缺省=全文档；includeData=false 时只回 id/type */
+  get_blocks: (args = {}) => withEditor(editor => {
+    const { ids, includeData = true } = args;
+    const proj = b => window.__alongsideBN._protoBlock(b, includeData);
+    let doc = editor.document;
+    if(ids && ids.length){
+      const set = new Set(ids.map(String));
+      doc = doc.filter(b => set.has(b.id));
+    }
+    return doc.map(proj);
+  }, []),
+
+  /* §4.2 insert_block：position {before|after|inside?}，block {type, data} */
+  insert_block: (args = {}) => withEditor(editor => {
+    const { position = {}, block } = args;
+    if(!block || !block.type) return { ok: false, error: "block.type 必填" };
+    const bnBlock = window.__alongsideBN._protoToBN(block);
+    if(!bnBlock) return { ok: false, error: "不支持的块类型: " + block.type };
+    const doc = editor.document;
+    let reference = doc[doc.length - 1], pos = "after";
+    if(position.after){
+      const t = doc.find(b => b.id === position.after);
+      if(!t) return { ok: false, error: "position.after 找不到块: " + position.after };
+      reference = t; pos = "after";
+    } else if(position.before){
+      const t = doc.find(b => b.id === position.before);
+      if(!t) return { ok: false, error: "position.before 找不到块: " + position.before };
+      reference = t; pos = "before";
+    }
+    const [inserted] = editor.insertBlocks([bnBlock], reference, pos);
+    return { ok: true, block: window.__alongsideBN._protoBlock(inserted, true) };
+  }, { ok: false, error: "编辑器未初始化" }),
+
+  /* §5 update_block：patch 深路径（data.text 等），默认 patch 不 replace */
+  update_block: (args = {}) => withEditor(editor => {
+    const { id, patch } = args;
+    if(!id || !patch) return { ok: false, error: "id 与 patch 必填" };
+    const b = editor.document.find(x => x.id === id);
+    if(!b) return { ok: false, error: "找不到块: " + id };
+    const next = window.__alongsideBN._applyPatch(b, patch);
+    const bnBlock = window.__alongsideBN._protoToBN(next, b.id);
+    if(!bnBlock) return { ok: false, error: "patch 后类型不支持: " + next.type };
+    editor.updateBlock(b, bnBlock);
+    const updated = editor.document.find(x => x.id === id);
+    return { ok: true, block: window.__alongsideBN._protoBlock(updated, true) };
+  }, { ok: false, error: "编辑器未初始化" }),
+
+  /* §6 delete_block */
+  delete_block: (args = {}) => withEditor(editor => {
+    const { id } = args;
+    const b = editor.document.find(x => x.id === id);
+    if(!b) return { ok: false, error: "找不到块: " + id };
+    editor.removeBlocks([b]);
+    return { ok: true };
+  }, { ok: false, error: "编辑器未初始化" }),
+
+  /* §7 move_block：position {before|after}。BN 0.54 无任意位置移动 API——
+     删除+插入+id 回写合成（身份经 updateBlock patch id 保留）。 */
+  move_block: (args = {}) => withEditor(editor => {
+    const { id, position = {} } = args;
+    const doc = editor.document;
+    const b = doc.find(x => x.id === id);
+    if(!b) return { ok: false, error: "找不到块: " + id };
+    const targetId = position.before || position.after;
+    if(!targetId) return { ok: false, error: "position.before/after 必填一个" };
+    if(targetId === id) return { ok: false, error: "移动起点和终点相同" };
+    const dest = doc.find(x => x.id === targetId);
+    if(!dest) return { ok: false, error: "找不到目标块: " + targetId };
+    const origId = b.id;
+    editor.removeBlocks([b]);
+    const destNow = editor.document.find(x => x.id === targetId);
+    if(!destNow){
+      editor.insertBlocks([b], editor.document[0], "before");
+      return { ok: false, error: "移动后目标块丢失，已恢复原位" };
+    }
+    const [ins] = editor.insertBlocks([{ ...b }], destNow, position.before ? "before" : "after");
+    try{ editor.updateBlock(ins, { id: origId }); }catch(e){}
+    return { ok: true };
+  }, { ok: false, error: "编辑器未初始化" }),
+
+  /* §8 transform_block：段落/文本 ↔ mindmap/diagram/heading/quote/表格等表示形式切换 */
+  transform_block: (args = {}) => withEditor(editor => {
+    const { id, targetType } = args;
+    const b = editor.document.find(x => x.id === id);
+    if(!b) return { ok: false, error: "找不到块: " + id };
+    const plain = window.__alongsideBN._protoBlock(b, true).data;
+    let bnBlock = null;
+    const textSrc = typeof plain.text === "string" ? plain.text : "";
+    if(targetType === "mindmap") bnBlock = { type: "mindmap", content: textSrc };
+    else if(targetType === "diagram") bnBlock = { type: "diagram", props: { engine: "mermaid" }, content: textSrc };
+    else if(targetType === "heading") bnBlock = { type: "heading", props: { level: (plain.level || 2) }, content: textSrc };
+    else if(targetType === "paragraph") bnBlock = { type: "paragraph", content: textSrc };
+    else if(targetType === "quote") bnBlock = { type: "quote", content: textSrc };
+    else if(targetType === "checkListItem") bnBlock = { type: "checkListItem", content: textSrc };
+    else if(targetType === "bulletListItem") bnBlock = { type: "bulletListItem", content: textSrc };
+    else if(targetType === "numberedListItem") bnBlock = { type: "numberedListItem", content: textSrc };
+    else if(targetType === "codeBlock") bnBlock = { type: "codeBlock", content: textSrc };
+    if(!bnBlock) return { ok: false, error: "不支持的 transform 目标: " + targetType };
+    /* 单块 transform 用 updateBlock（保 id 身份，符合 §8 "Runtime 完成"语义） */
+    editor.updateBlock(b, bnBlock);
+    const updated = editor.document.find(x => x.id === id);
+    return { ok: true, block: window.__alongsideBN._protoBlock(updated, true) };
+  }, { ok: false, error: "编辑器未初始化" }),
+
+  /* §9 batch：预演（全部 op 先校验可执行）→ 依序执行 → 任一失败回滚快照。
+     返回 {ok, results} 或 {ok:false, error, failedIndex}。 */
+  batch: (args = {}) => withEditor(editor => {
+    const { operations } = args;
+    if(!Array.isArray(operations) || !operations.length) return { ok: false, error: "operations 必须是非空数组" };
+    const snapshot = JSON.parse(JSON.stringify(editor.document));
+    const proto = window.__alongsideBN;
+    /* 预演：逐 op 校验（只查目标存在性，不落盘） */
+    const docNow = () => editor.document;
+    for(let i = 0; i < operations.length; i++){
+      const op = operations[i] || {};
+      const name = op.op;
+      const needsTarget = { update_block: op.id, delete_block: op.id, move_block: op.id, transform_block: op.id };
+      if(name in needsTarget){
+        const tid = name === "update_block" || name === "delete_block" || name === "transform_block" ? op.id : op.id;
+        if(!tid || !docNow().find(x => x.id === tid))
+          return { ok: false, error: "第 " + (i+1) + " 条操作找不到块: " + tid, failedIndex: i };
+      }
+      if(name === "insert_block" && (!op.block || !op.block.type))
+        return { ok: false, error: "第 " + (i+1) + " 条 insert_block 缺 block.type", failedIndex: i };
+      if(name === "move_block" && op.position && op.position.before === op.id && op.position.after === op.id)
+        return { ok: false, error: "第 " + (i+1) + " 条移动起点终点相同", failedIndex: i };
+    }
+    /* 执行 */
+    const results = [];
+    for(let i = 0; i < operations.length; i++){
+      const op = operations[i];
+      try{
+        let res;
+        if(op.op === "insert_block") res = proto.insert_block(op);
+        else if(op.op === "update_block") res = proto.update_block(op);
+        else if(op.op === "delete_block") res = proto.delete_block(op);
+        else if(op.op === "move_block") res = proto.move_block(op);
+        else if(op.op === "transform_block") res = proto.transform_block(op);
+        else res = { ok: false, error: "不支持的操作: " + op.op };
+        if(!res.ok){
+          /* 回滚 */
+          const restored = snapshot.map(b => b);   // BN 块 JSON
+          editor.replaceBlocks(editor.document, restored);
+          return { ok: false, error: res.error, failedIndex: i, results };
+        }
+        results.push(res);
+      }catch(e){
+        editor.replaceBlocks(editor.document, JSON.parse(JSON.stringify(snapshot)));
+        return { ok: false, error: (e && e.message) || String(e), failedIndex: i, results };
+      }
+    }
+    return { ok: true, results };
+  }, { ok: false, error: "编辑器未初始化" }),
 };
 
+/* Slash 菜单：默认项 + 高级块（diagram/mindmap），按查询过滤 */
+function buildSlashMenuItems(editor, query){
+  const defaults = getDefaultReactSlashMenuItems(editor);
+  const custom = getAlongsideSlashMenuItems(editor).filter(it => !defaults.some(d => d.title === it.title));
+  const all = [...defaults, ...custom];
+  if(!query) return all;
+  const q = query.toLowerCase();
+  return all.filter(it =>
+    it.title.toLowerCase().includes(q) ||
+    (it.aliases || []).some(a => a.toLowerCase().includes(q)) ||
+    (it.subtext || "").toLowerCase().includes(q)
+  );
+}
+
 /* ---------- shell：主文件持有的"pmView"替身 ---------- */
-/* markdown → BN blocks（走 core 的 markdownToHTML + 编辑器 HTML 导入，保真度最好） */
+/* markdown → BN blocks（走 core 的 markdownToHTML + 编辑器 HTML 导入，保真度最好）。
+   自定义块词汇：```mermaid 围栏 → diagram 块；【思维导图（缩进即层级）】头 → mindmap 块
+   （与 blockToMarkdown 的导出形态互为逆变换）。 */
+function extractCustomBlocks(md){
+  const out = [];
+  const lines = String(md || "").split("\n");
+  let i = 0;
+  while(i < lines.length){
+    const L = lines[i];
+    if(/^```mermaid\s*$/.test(L.trim())){
+      const code = [];
+      i++;
+      while(i < lines.length && !/^```\s*$/.test(lines[i].trim())){ code.push(lines[i]); i++; }
+      i++;   // 跳过收尾 ```
+      out.push({ type: "diagram", props: { engine: "mermaid" }, content: code.join("\n") });
+      continue;
+    }
+    if(/^【思维导图（缩进即层级）】\s*$/.test(L.trim())){
+      const body = [];
+      i++;
+      while(i < lines.length && lines[i].trim() && !/^```/.test(lines[i].trim())){ body.push(lines[i]); i++; }
+      out.push({ type: "mindmap", content: body.join("\n") });
+      continue;
+    }
+    out.push({ __raw: L });
+    i++;
+  }
+  return out;
+}
 async function mdToBlocks(editor, md){
   const text = String(md || "");
   if(!text.trim()) return [];
+  /* 先切自定义块段，剩余 markdown 走标准链路再按原顺序拼回 */
+  const segs = extractCustomBlocks(text);
+  if(segs.some(s2 => s2.type)){
+    const out = [];
+    let rawBuf = [];
+    const flush = async () => {
+      if(!rawBuf.length) return;
+      const raw = rawBuf.join("\n");
+      rawBuf = [];
+      if(!raw.trim()) return;
+      try{
+        const html = markdownToHTML(raw);
+        const blocks = await editor.tryParseHTMLToBlocks(html);
+        if(blocks && blocks.length){ out.push(...blocks); return; }
+      }catch(e){}
+      raw.trim().split(/\n/).filter(Boolean).forEach(t => out.push({ type: "paragraph", content: t }));
+    };
+    for(const seg of segs){
+      if(seg.type){ await flush(); out.push(seg); }
+      else rawBuf.push(seg.__raw);
+    }
+    await flush();
+    return out;
+  }
   try{
     const html = markdownToHTML(text);
     const blocks = await editor.tryParseHTMLToBlocks(html);
     if(blocks && blocks.length) return blocks;
   }catch(e){ console.warn("[BN] markdown→blocks 失败，按行拆段:", e && e.message); }
-  return text.split(/\n{2,}/).filter(Boolean).map(t => ({ type: "paragraph", content: t.replace(/^#再到$/, "") }));
+  return text.split(/\n{2,}/).filter(Boolean).map(t => ({ type: "paragraph", content: t }));
 }
 const plainOf = b => Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : String(b.content || "");
 
@@ -498,6 +894,7 @@ function normalizeLegacyHTML(html){
     art.replaceWith(out);
   });
   frag.querySelectorAll("hr").forEach(hr => hr.replaceWith(document.createElement("p")));
+  /* md 协议词汇（pre.alongside-mermaid/mindmap）原样保留——htmlToBlocks 分段解析时转块 */
   const div = document.createElement("div");
   div.appendChild(frag);
   return div.innerHTML;
@@ -505,15 +902,45 @@ function normalizeLegacyHTML(html){
 
 async function htmlToBlocks(editor, html){
   const normalized = normalizeLegacyHTML(html);
-  try{
-    const blocks = await editor.tryParseHTMLToBlocks(normalized);
-    if(blocks && blocks.length){
-      /* 首块若非 heading（旧笔记无标题），不强行造标题 */
-      return blocks;
-    }
-  }catch(e){ console.warn("[BN] HTML 解析失败，退回纯文本段落:", e.message); }
-  const text = normalized.replace(/<[^>]*>/g, "\n").trim();
-  return text ? [{ type: "paragraph", content: text }] : [{ type: "paragraph" }];
+  /* 分段解析：自定义 pre（md 协议词汇）切成独立段直接造块，其余片段走标准解析，按序拼接 */
+  const tpl = document.createElement("template");
+  tpl.innerHTML = normalized;
+  const hasCustom = tpl.content.querySelector("pre.alongside-mermaid, pre.alongside-mindmap");
+  if(!hasCustom){
+    let blocks = [];
+    try{ blocks = await editor.tryParseHTMLToBlocks(normalized); }catch(e){ console.warn("[BN] HTML 解析失败，退回纯文本段落:", e.message); }
+    if(blocks && blocks.length) return blocks;
+    const text = normalized.replace(/<[^>]*>/g, "\n").trim();
+    return text ? [{ type: "paragraph", content: text }] : [{ type: "paragraph" }];
+  }
+  /* 切分：顶层节点流里 pre 边界为界 */
+  const segs = [];   // { kind: "html", html } | { kind: "diagram"|"mindmap", src }
+  let buf = [];
+  const flush = async () => {
+    if(!buf.length) return;
+    const holder = document.createElement("div");
+    buf.forEach(n => holder.appendChild(n));
+    buf = [];
+    if(!holder.textContent.trim() && !holder.querySelector("img,table,ul,ol,h1,h2,h3,h4,blockquote")) return;
+    try{
+      const bs = await editor.tryParseHTMLToBlocks(holder.innerHTML);
+      if(bs && bs.length){ segs.push(...bs); return; }
+    }catch(e){}
+    const text = holder.textContent.trim();
+    if(text) segs.push({ type: "paragraph", content: text });
+  };
+  for(const node of [...tpl.content.childNodes]){
+    if(node.nodeType === 1 && node.tagName === "PRE" && (node.classList.contains("alongside-mermaid") || node.classList.contains("alongside-mindmap"))){
+      await flush();
+      const src = node.textContent.trim();
+      segs.push(node.classList.contains("alongside-mermaid")
+        ? { type: "diagram", props: { engine: "mermaid" }, content: src }
+        : { type: "mindmap", content: src });
+    } else buf.push(node.cloneNode(true));
+  }
+  await flush();
+  if(!segs.length) return [{ type: "paragraph" }];
+  return segs;
 }
 
 
@@ -539,6 +966,7 @@ function EditorIsland({ shell }){
     ctx.editor = editor;
     injectFocusStyle();
     bindFocusEvents();
+    bindAnchorEvents();
     /* 表格末格 Tab 补行（structureKeymap BN 版）：BN 免费版不含此键位 */
     try{
       editor._tiptapEditor.view.dom.addEventListener("keydown", ev => {
@@ -601,7 +1029,8 @@ function EditorIsland({ shell }){
       try{
         const tt = editor._tiptapEditor;
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === focusKey.key)) tt.registerPlugin(focusPlugin);
-      }catch(e){ console.error("[BN] focusPlugin 注册失败: " + (e && e.message)); }
+        if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === anchorPluginKey.key)) tt.registerPlugin(anchorPlugin);
+      }catch(e){ console.error("[BN] decoration 插件注册失败: " + (e && e.message)); }
       if(ctx.pendingHtml){
         const seed = ctx.pendingHtml;
         const blocks = await htmlToBlocks(editor, seed);
@@ -619,7 +1048,7 @@ function EditorIsland({ shell }){
   return React.createElement(BlockNoteView, {
     editor,
     theme: "light",
-    slashMenu: true,
+    slashMenu: false,
     formattingToolbar: true,
     onChange: () => {
       /* 文档变化后块 id 集合可能变化：刷新专注 decoration */
@@ -629,5 +1058,8 @@ function EditorIsland({ shell }){
       /* 兼容旧签名 (tr, newState)：主文件回调读 state.doc 等 PM 字段 */
       try{ ctx.callbacks.onTransaction?.({ docChanged: true, getMeta: () => null }, viewOf(editor) ? viewOf(editor).state : undefined); }catch(e){ console.error("[BN] onTransaction 回调失败: " + (e && (e.message || e)) + " @ " + (e && e.stack && String(e.stack).split("\n")[1] || "")); }
     },
-  });
+  }, React.createElement(SuggestionMenuController, {
+    triggerCharacter: "/",
+    getItems: async query => buildSlashMenuItems(editor, query),
+  }));
 }

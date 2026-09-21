@@ -9,6 +9,70 @@
  */
 
 // ============================================================================
+// BN ↔ Protocol Block Projection (BlockNote block shape ↔ {id, type, data})
+// ============================================================================
+
+/** BN block → 协议块。includeData=false 时只回 {id, type}。 */
+function bnBlockToProto(b, includeData = true) {
+  const plain = (c) =>
+    Array.isArray(c) ? c.map((x) => x.text || "").join("") : String(c || "");
+  const out = { id: b.id, type: b.type };
+  if (!includeData) return out;
+  if (b.type === "heading") out.data = { text: plain(b.content), level: b.props.level || 1 };
+  else if (b.type === "checkListItem") out.data = { text: plain(b.content), checked: !!b.props.checked };
+  else if (b.type === "diagram") out.data = { engine: b.props.engine || "mermaid", source: plain(b.content) };
+  else if (b.type === "mindmap") out.data = { text: plain(b.content) };
+  else if (b.type === "image") out.data = { url: b.props.url || "", caption: b.props.caption || "" };
+  else if (b.type === "codeBlock") out.data = { text: plain(b.content), language: b.props.language || "" };
+  else if (b.type === "table")
+    out.data = {
+      rows: (b.content && b.content.rows ? b.content.rows : []).map((r) =>
+        r.cells.map((c) => (Array.isArray(c.content) ? c.content.map((x) => x.text || "").join("") : ""))
+      ),
+    };
+  else if (b.type === "quote") out.data = { text: plain(b.content) };
+  else if (b.type === "bulletListItem" || b.type === "numberedListItem") out.data = { text: plain(b.content) };
+  else out.data = { text: plain(b.content) };
+  if (b.children && b.children.length) out.children = b.children.map((x) => bnBlockToProto(x, includeData));
+  return out;
+}
+
+/** 协议块 → BN block。keepId 传入时保留原 id（updateBlock 身份保持）。 */
+function protoBlockToBN(p, keepId) {
+  const data = p.data || {};
+  let out = null;
+  if (p.type === "heading") out = { type: "heading", props: { level: data.level || 1 }, content: data.text || "" };
+  else if (p.type === "checkListItem") out = { type: "checkListItem", props: { checked: !!data.checked }, content: data.text || "" };
+  else if (p.type === "diagram") out = { type: "diagram", props: { engine: data.engine || "mermaid" }, content: data.source || data.text || "" };
+  else if (p.type === "mindmap") out = { type: "mindmap", content: data.text || data.source || "" };
+  else if (p.type === "image") out = { type: "image", props: { url: data.url || "", caption: data.caption || "" } };
+  else if (p.type === "codeBlock") out = { type: "codeBlock", props: { language: data.language || "" }, content: data.text || "" };
+  else if (p.type === "quote") out = { type: "quote", content: data.text || "" };
+  else if (p.type === "bulletListItem") out = { type: "bulletListItem", content: data.text || "" };
+  else if (p.type === "numberedListItem") out = { type: "numberedListItem", content: data.text || "" };
+  else if (p.type === "paragraph" || !p.type) out = { type: "paragraph", content: data.text || "" };
+  else out = { type: "paragraph", content: data.text || data.source || "" };
+  if (keepId) out.id = keepId;
+  return out;
+}
+
+/** patch 深路径（data.text / data.checked / props.level...）应用到协议块。 */
+function applyProtoPatch(protoBlock, patch) {
+  for (const [path, value] of Object.entries(patch || {})) {
+    if (path.startsWith("data.")) {
+      const key = path.slice(5);
+      if (!protoBlock.data) protoBlock.data = {};
+      protoBlock.data[key] = value;
+    } else if (path.startsWith("props.")) {
+      const key = path.slice(6);
+      if (!protoBlock.props) protoBlock.props = {};
+      protoBlock.props[key] = value;
+    } else protoBlock[path] = value;
+  }
+  return protoBlock;
+}
+
+// ============================================================================
 // Utilities & Errors
 // ============================================================================
 
@@ -1486,6 +1550,9 @@ const AIProtocol = {
   // Preview, Transactions & Engine
   AIProtocolEngine,
   createAIProtocolEngine,
+  bnBlockToProto,
+  protoBlockToBN,
+  applyProtoPatch,
 };
 
 export default AIProtocol;
@@ -1522,4 +1589,7 @@ export {
   checkAndIncrementVersion,
   AIProtocolEngine,
   createAIProtocolEngine,
+  bnBlockToProto,
+  protoBlockToBN,
+  applyProtoPatch,
 };

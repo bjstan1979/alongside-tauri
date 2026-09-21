@@ -330,10 +330,44 @@ const model = http.createServer((req, res) => {
     && focusState.dimCount >= 2 && !focusState.dimmed.includes("乙段")
     && focusState.dimsOff === 0 && focusState.storedOff === "0", JSON.stringify(focusState));
 
-  // 锚点（阶段2）：锚点插件未随 BlockNote 内核移植（旧 PM decoration 功能），待 BN 自定义块阶段恢复
-  check("锚点双标记与徽章取消（阶段2 待移植）", "SKIP", "BN 内核下锚点插件待移植");
-  /* 原锚点用例（旧 PM anchorKey 词汇）在阶段2 重启：
-  const anchorPos = await page.evaluate(() => {*/
+  // 锚点（阶段2 BN 版）：块 id 引用。Ctrl+点击语义由 island capture click 实现。
+  // 快照 marks（anchor1/anchor2）+ insert_image 锚点路径（pmCalcImageAnchor）联动验证。
+  const anchorTest = await page.evaluate(async () => {
+    const BN = window.__alongsideBN, PM = window.__alongsidePM;
+    setEditorHTML('<p class="h">锚点回归</p><p>甲段落一二三四五六七八九十</p><p>乙段落abcdefghij</p>');
+    await new Promise(r => setTimeout(r, 800));
+    const e = BN._editor;
+    const r0 = {};
+    const jia = e.document.find(b => Array.isArray(b.content) && b.content.map(c=>c.text||"").join("").includes("甲段落"));
+    e.setTextCursorPosition(jia, "end");
+    r0.wA = PM.pmSetAnchor(window.pmView, "a");
+    r0.badgeA = !!document.querySelector('.anchor-badge[data-anchor-which="a"]');
+    const yi = e.document.find(b => Array.isArray(b.content) && b.content.map(c=>c.text||"").join("").includes("乙段落"));
+    e.setTextCursorPosition(yi, "end");
+    r0.wB = PM.pmSetAnchor(window.pmView);
+    r0.badges = document.querySelectorAll(".anchor-badge").length;
+    const sys = buildSystemPrompt();
+    r0.markA = sys.includes("anchor1");
+    r0.markB = sys.includes("anchor2");
+    r0.calcAnchor = PM.pmCalcImageAnchor(1, null);
+    r0.calcText = PM.pmCalcImageAnchor(null, "乙段落");
+    e.setTextCursorPosition(jia, "end");
+    PM.pmSetAnchor(window.pmView);
+    r0.dualAnchors = PM.pmGetAnchors();
+    const badge = document.querySelector('.anchor-badge[data-anchor-which="a"]');
+    if(badge){
+      /* island 的 click 委托检查 ctx.ctrlDown（由 keydown/keyup 维护）——先发 Ctrl keydown */
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true, bubbles: true }));
+      badge.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", ctrlKey: false, bubbles: true }));
+      await new Promise(r2 => setTimeout(r2, 150));
+    }
+    r0.afterBadgeClick = PM.pmGetAnchors();
+    PM.pmClearAnchors();
+    return r0;
+  });
+  check("锚点双标记与快照 marks（BN 块 id 版）", anchorTest.wA === "a" && anchorTest.wB === "b" && anchorTest.badgeA && anchorTest.badges === 2 && anchorTest.markA && anchorTest.markB, JSON.stringify(anchorTest).slice(0, 300));
+  check("锚点定位 insert_image 路径与徽章取消", anchorTest.calcAnchor.ok && anchorTest.calcText.ok && anchorTest.afterBadgeClick.a == null && anchorTest.afterBadgeClick.b != null, JSON.stringify({ calcA: anchorTest.calcAnchor, calcT: anchorTest.calcText, after: anchorTest.afterBadgeClick }));
 
   // 行动清单（BN 原生块）：点击条目直接编辑、Enter 拆条目、checkbox 点击切完成态。
   // 旧 art 遮罩编辑器（双击 .art-tag 弹 textarea）随统一架构退役——原生块自带就地编辑。

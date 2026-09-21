@@ -76383,6 +76383,8 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
   __export(ai_protocol_exports, {
     AIProtocolEngine: () => AIProtocolEngine,
     VersionConflictError: () => VersionConflictError,
+    applyProtoPatch: () => applyProtoPatch,
+    bnBlockToProto: () => bnBlockToProto,
     chartToEChartsOption: () => chartToEChartsOption,
     checkAndIncrementVersion: () => checkAndIncrementVersion,
     clearNodeLayoutOverride: () => clearNodeLayoutOverride,
@@ -76408,6 +76410,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     mindmap_delete_node: () => mindmap_delete_node,
     mindmap_move_node: () => mindmap_move_node,
     mindmap_update_node: () => mindmap_update_node,
+    protoBlockToBN: () => protoBlockToBN,
     registerBlock: () => registerBlock,
     resetRegistry: () => resetRegistry,
     setNodeLayoutOverride: () => setNodeLayoutOverride,
@@ -76415,6 +76418,59 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     unregisterBlock: () => unregisterBlock,
     validateChartData: () => validateChartData
   });
+  function bnBlockToProto(b3, includeData = true) {
+    const plain = (c4) => Array.isArray(c4) ? c4.map((x3) => x3.text || "").join("") : String(c4 || "");
+    const out = { id: b3.id, type: b3.type };
+    if (!includeData) return out;
+    if (b3.type === "heading") out.data = { text: plain(b3.content), level: b3.props.level || 1 };
+    else if (b3.type === "checkListItem") out.data = { text: plain(b3.content), checked: !!b3.props.checked };
+    else if (b3.type === "diagram") out.data = { engine: b3.props.engine || "mermaid", source: plain(b3.content) };
+    else if (b3.type === "mindmap") out.data = { text: plain(b3.content) };
+    else if (b3.type === "image") out.data = { url: b3.props.url || "", caption: b3.props.caption || "" };
+    else if (b3.type === "codeBlock") out.data = { text: plain(b3.content), language: b3.props.language || "" };
+    else if (b3.type === "table")
+      out.data = {
+        rows: (b3.content && b3.content.rows ? b3.content.rows : []).map(
+          (r4) => r4.cells.map((c4) => Array.isArray(c4.content) ? c4.content.map((x3) => x3.text || "").join("") : "")
+        )
+      };
+    else if (b3.type === "quote") out.data = { text: plain(b3.content) };
+    else if (b3.type === "bulletListItem" || b3.type === "numberedListItem") out.data = { text: plain(b3.content) };
+    else out.data = { text: plain(b3.content) };
+    if (b3.children && b3.children.length) out.children = b3.children.map((x3) => bnBlockToProto(x3, includeData));
+    return out;
+  }
+  function protoBlockToBN(p2, keepId) {
+    const data = p2.data || {};
+    let out = null;
+    if (p2.type === "heading") out = { type: "heading", props: { level: data.level || 1 }, content: data.text || "" };
+    else if (p2.type === "checkListItem") out = { type: "checkListItem", props: { checked: !!data.checked }, content: data.text || "" };
+    else if (p2.type === "diagram") out = { type: "diagram", props: { engine: data.engine || "mermaid" }, content: data.source || data.text || "" };
+    else if (p2.type === "mindmap") out = { type: "mindmap", content: data.text || data.source || "" };
+    else if (p2.type === "image") out = { type: "image", props: { url: data.url || "", caption: data.caption || "" } };
+    else if (p2.type === "codeBlock") out = { type: "codeBlock", props: { language: data.language || "" }, content: data.text || "" };
+    else if (p2.type === "quote") out = { type: "quote", content: data.text || "" };
+    else if (p2.type === "bulletListItem") out = { type: "bulletListItem", content: data.text || "" };
+    else if (p2.type === "numberedListItem") out = { type: "numberedListItem", content: data.text || "" };
+    else if (p2.type === "paragraph" || !p2.type) out = { type: "paragraph", content: data.text || "" };
+    else out = { type: "paragraph", content: data.text || data.source || "" };
+    if (keepId) out.id = keepId;
+    return out;
+  }
+  function applyProtoPatch(protoBlock, patch) {
+    for (const [path, value] of Object.entries(patch || {})) {
+      if (path.startsWith("data.")) {
+        const key = path.slice(5);
+        if (!protoBlock.data) protoBlock.data = {};
+        protoBlock.data[key] = value;
+      } else if (path.startsWith("props.")) {
+        const key = path.slice(6);
+        if (!protoBlock.props) protoBlock.props = {};
+        protoBlock.props[key] = value;
+      } else protoBlock[path] = value;
+    }
+    return protoBlock;
+  }
   function deepClone(obj) {
     if (obj === void 0) return void 0;
     if (typeof structuredClone === "function") {
@@ -77578,7 +77634,10 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     checkAndIncrementVersion,
     // Preview, Transactions & Engine
     AIProtocolEngine,
-    createAIProtocolEngine
+    createAIProtocolEngine,
+    bnBlockToProto,
+    protoBlockToBN,
+    applyProtoPatch
   };
   var ai_protocol_default = AIProtocol;
 
@@ -77843,7 +77902,10 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     root: null,
     // React root（硬重挂复用）
     shell: null,
-    remountCounter: 0
+    remountCounter: 0,
+    anchors: { a: null, b: null },
+    // 锚点：存 BN 块 id（阶段2 块 id 引用版）
+    ctrlDown: false
   };
   function historyDepths() {
     try {
@@ -77906,6 +77968,109 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     if (prev.on === !!ctx.focusOn && prev.curId === curId) return;
     view.dispatch(view.state.tr.setMeta(focusKey, { on: !!ctx.focusOn, curId }).setMeta("addToHistory", false));
   }
+  var anchorPluginKey = new PluginKey("alongsideAnchors");
+  var anchorPlugin = new Plugin({
+    key: anchorPluginKey,
+    state: {
+      init: () => ({ a: null, b: null }),
+      apply(tr4, val) {
+        const m2 = tr4.getMeta(anchorPluginKey);
+        if (m2 !== void 0) return { a: m2.a || null, b: m2.b || null };
+        return val;
+      }
+    },
+    props: {
+      decorations(state) {
+        const v = anchorPluginKey.getState(state);
+        if (!v || !v.a && !v.b) return null;
+        const decos = [];
+        const build = (id, label, which) => {
+          if (!id) return;
+          const doc3 = state.doc;
+          doc3.forEach((group) => {
+            if (group.type.name !== "blockGroup") return;
+            let pos = 1;
+            group.forEach((bc) => {
+              if (bc.type.name === "blockContainer" && bc.attrs && bc.attrs.id === id) {
+                const innerEnd = pos + bc.nodeSize - 2;
+                decos.push(Decoration.widget(innerEnd, () => {
+                  const span = document.createElement("span");
+                  span.className = "anchor-badge";
+                  span.setAttribute("contenteditable", "false");
+                  span.setAttribute("data-anchor-which", which);
+                  span.textContent = label;
+                  return span;
+                }, { side: 10 }));
+              }
+              pos += bc.nodeSize;
+            });
+          });
+        };
+        build(v.a, "\u951A\u70B91", "a");
+        build(v.b, "\u951A\u70B92", "b");
+        return DecorationSet.create(state.doc, decos);
+      }
+    }
+  });
+  function refreshAnchorBadges() {
+    if (!ctx.editor) return;
+    const tt5 = ctx.editor._tiptapEditor;
+    if (!tt5 || !tt5.view) return;
+    const prev = anchorPluginKey.getState(tt5.view.state) || {};
+    if (prev.a === (ctx.anchors.a || null) && prev.b === (ctx.anchors.b || null)) return;
+    tt5.view.dispatch(tt5.view.state.tr.setMeta(anchorPluginKey, { a: ctx.anchors.a, b: ctx.anchors.b }).setMeta("addToHistory", false));
+  }
+  function anchorsChanged() {
+    try {
+      window.__alongsidePM && window.__alongsidePM.pmGetAnchors && ctx.callbacks.onAnchorsChanged && ctx.callbacks.onAnchorsChanged(window.__alongsidePM.pmGetAnchors());
+    } catch (e6) {
+    }
+  }
+  function ensureAnchorBadges() {
+    if (!ctx.editor) return;
+    let dirty = false;
+    ["a", "b"].forEach((which) => {
+      const id = ctx.anchors[which];
+      if (id && !ctx.editor.document.some((b3) => b3.id === id)) {
+        ctx.anchors[which] = null;
+        dirty = true;
+      }
+    });
+    if (dirty) anchorsChanged();
+    refreshAnchorBadges();
+  }
+  function bindAnchorEvents() {
+    if (bindAnchorEvents.done) return;
+    bindAnchorEvents.done = true;
+    document.addEventListener("keydown", (e6) => {
+      ctx.ctrlDown = !!(e6.ctrlKey || e6.metaKey);
+    }, true);
+    document.addEventListener("keyup", (e6) => {
+      ctx.ctrlDown = !!(e6.ctrlKey || e6.metaKey);
+    }, true);
+    document.addEventListener("click", (e6) => {
+      if (!ctx.ctrlDown || !ctx.host || !(e6.target instanceof Element) || !ctx.host.contains(e6.target)) return;
+      const badge = e6.target.closest(".anchor-badge");
+      if (badge) {
+        const which = badge.getAttribute("data-anchor-which");
+        ctx.anchors[which] = null;
+        ensureAnchorBadges();
+        anchorsChanged();
+        e6.preventDefault();
+        e6.stopPropagation();
+        return;
+      }
+      try {
+        const editor = ctx.editor;
+        const block = editor.getTextCursorPosition().block;
+        const which = !ctx.anchors.a ? "a" : "b";
+        ctx.anchors[which] = block.id;
+        ensureAnchorBadges();
+        anchorsChanged();
+      } catch (err) {
+      }
+    }, true);
+  }
   function bindFocusEvents() {
     if (bindFocusEvents.done) return;
     bindFocusEvents.done = true;
@@ -77965,8 +78130,29 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       return text;
     }, text),
     docToMarkdown: () => withEditor((editor) => {
+      const customTypes = /* @__PURE__ */ new Set(["diagram", "mindmap"]);
+      const doc3 = editor.document;
       const fn5 = editor.blocksToMarkdownLossy || editor.blocksToMarkdown;
-      return fn5 ? fn5.call(editor, editor.document) : "\n";
+      const plain = (c4) => Array.isArray(c4) ? c4.map((x3) => x3.text || "").join("") : String(c4 || "");
+      const parts = [];
+      let buf = [];
+      const flush = () => {
+        if (!buf.length) return;
+        try {
+          parts.push(fn5.call(editor, buf).trim());
+        } catch (e6) {
+        }
+        buf = [];
+      };
+      for (const b3 of doc3) {
+        if (customTypes.has(b3.type)) {
+          flush();
+          if (b3.type === "diagram") parts.push("```mermaid\n" + plain(b3.content).trim() + "\n```");
+          else parts.push("\u3010\u601D\u7EF4\u5BFC\u56FE\uFF08\u7F29\u8FDB\u5373\u5C42\u7EA7\uFF09\u3011\n" + plain(b3.content).trim());
+        } else buf.push(b3);
+      }
+      flush();
+      return parts.filter(Boolean).join("\n\n") + "\n";
     }, "\n"),
     docToHTML: () => withEditor((editor) => {
       const fn5 = editor.blocksToHTMLLossy || editor.blocksToHTML;
@@ -78016,6 +78202,43 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
         return false;
       }
     }, false),
+    /* ---------- 锚点 API（块 id 引用版） ---------- */
+    /* 当前光标块下锚（which: "a"|"b"；缺省自动：a 空→a，否则 b） */
+    pmSetAnchor: (view, which) => withEditor((editor) => {
+      try {
+        const b3 = editor.getTextCursorPosition().block;
+        const w4 = which || (!ctx.anchors.a ? "a" : "b");
+        ctx.anchors[w4] = b3.id;
+        ensureAnchorBadges();
+        anchorsChanged();
+        return w4;
+      } catch (e6) {
+        return null;
+      }
+    }, null),
+    pmClearAnchors: () => {
+      ctx.anchors = { a: null, b: null };
+      ensureAnchorBadges();
+      anchorsChanged();
+      return true;
+    },
+    pmGetAnchors: () => ({ a: ctx.anchors.a, b: ctx.anchors.b }),
+    /* insert_image 定位：锚点序号 → 锚点块 id；锚点未设时按文本片段匹配块 */
+    pmCalcImageAnchor: (anchorPos, paraText) => withEditor((editor) => {
+      if (anchorPos === 1 || anchorPos === 2) {
+        const id = ctx.anchors[anchorPos === 1 ? "a" : "b"];
+        if (id && editor.document.some((b3) => b3.id === id)) return { ok: true, blockId: id };
+      }
+      if (paraText) {
+        const frag = String(paraText).slice(0, 24);
+        const hit = editor.document.find((b3) => {
+          const t3 = Array.isArray(b3.content) ? b3.content.map((c4) => c4.text || "").join("") : "";
+          return t3.includes(frag);
+        });
+        if (hit) return { ok: true, blockId: hit.id };
+      }
+      return { ok: false };
+    }, { ok: false }),
     /* 尾段续写：末块非空段落时在文档末尾追加段落并聚焦（旧 trailingParaPlugin + 点击空白的等价） */
     pmFocusTrailing: () => withEditor((editor) => {
       try {
@@ -78123,13 +78346,14 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
             if (!op.destination_id) throw new Error("\u7B2C " + (i4 + 1) + " \u6761\u79FB\u52A8\u64CD\u4F5C\u7F3A\u5C11 destination_id");
             if (op.destination_id === op.target_id) throw new Error("\u79FB\u52A8\u8D77\u70B9\u548C\u7EC8\u70B9\u4E0D\u80FD\u76F8\u540C");
             const dest = findBlock(op.destination_id, i4, "\u79FB\u52A8");
-            editor.moveBlockOnNest ? null : null;
-            const moved = editor.moveBlock ? null : null;
+            const origId = target.id;
+            editor.removeBlocks([target]);
+            const destNow = doc3().find((x3) => x3.id === op.destination_id);
+            if (!destNow) throw new Error("\u79FB\u52A8\u540E\u76EE\u6807\u5757\u4E22\u5931");
+            const [ins] = editor.insertBlocks([{ ...target }], destNow, kind === "move_before" ? "before" : "after");
             try {
-              editor.moveBlock(target, dest, kind === "move_before" ? "before" : "after");
+              editor.updateBlock(ins, { id: origId });
             } catch (e6) {
-              const [block] = editor.removeBlocks ? editor.removeBlocks([target]) : [target];
-              editor.insertBlocks([block], dest, kind === "move_before" ? "before" : "after");
             }
             continue;
           }
@@ -78223,9 +78447,18 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       return ctx.editor;
     },
     /* 调试/协议层内部通道 */
-    /* 单块 md 导出：系统提示快照与工具回显共用（与 edit_workspace 的 markdown 参数同一语法） */
+    /* 单块 md 导出：系统提示快照与工具回显共用（与 edit_workspace 的 markdown 参数同一语法）。
+       自定义块（diagram/mindmap）BN 默认序列化会把 React 组件 UI 文案卷进来——改为 AI 可读的源码形态。 */
     blockToMarkdown: (b3) => withEditor((editor) => {
       try {
+        const plain = (c4) => Array.isArray(c4) ? c4.map((x3) => x3.text || "").join("") : String(c4 || "");
+        if (b3.type === "diagram") {
+          const code2 = plain(b3.content).trim();
+          return "```mermaid\n" + code2 + "\n```";
+        }
+        if (b3.type === "mindmap") {
+          return "\u3010\u601D\u7EF4\u5BFC\u56FE\uFF08\u7F29\u8FDB\u5373\u5C42\u7EA7\uFF09\u3011\n" + plain(b3.content).trim();
+        }
         return (editor.blocksToMarkdownLossy || editor.blocksToMarkdown).call(editor, [b3]).trim();
       } catch (e6) {
         return "";
@@ -78245,12 +78478,237 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     protocol: ai_protocol_exports,
     toAIContext,
     createAIProtocolEngine,
-    /* 高级块 Slash 菜单（阶段2 接 UI；协议层先行暴露） */
-    getSlashMenuItems: (editor) => getAlongsideSlashMenuItems(editor)
+    /* 协议投影助手（工具面内部用，调试亦可见） */
+    _protoBlock: (b3, includeData) => bnBlockToProto(b3, includeData !== false),
+    _protoToBN: (p2, keepId) => protoBlockToBN(p2, keepId),
+    _applyPatch: (b3, patch) => applyProtoPatch(bnBlockToProto(b3, true), patch),
+    /* 高级块 Slash 菜单（阶段2 接 UI；协议层先行暴露）。双签名：(editor, query?) */
+    getSlashMenuItems: (editor, query) => buildSlashMenuItems(editor, query || ""),
+    /* ================== AI Block Protocol 工具面（block_design.md v0.1 §4-9） ==================
+       BN 编辑器为存储后端；协议块形状 {id, type, data}（data 按块类型定制）。 */
+    /* §4.1 get_blocks：ids 缺省=全文档；includeData=false 时只回 id/type */
+    get_blocks: (args = {}) => withEditor((editor) => {
+      const { ids, includeData = true } = args;
+      const proj = (b3) => window.__alongsideBN._protoBlock(b3, includeData);
+      let doc3 = editor.document;
+      if (ids && ids.length) {
+        const set = new Set(ids.map(String));
+        doc3 = doc3.filter((b3) => set.has(b3.id));
+      }
+      return doc3.map(proj);
+    }, []),
+    /* §4.2 insert_block：position {before|after|inside?}，block {type, data} */
+    insert_block: (args = {}) => withEditor((editor) => {
+      const { position = {}, block } = args;
+      if (!block || !block.type) return { ok: false, error: "block.type \u5FC5\u586B" };
+      const bnBlock = window.__alongsideBN._protoToBN(block);
+      if (!bnBlock) return { ok: false, error: "\u4E0D\u652F\u6301\u7684\u5757\u7C7B\u578B: " + block.type };
+      const doc3 = editor.document;
+      let reference = doc3[doc3.length - 1], pos = "after";
+      if (position.after) {
+        const t3 = doc3.find((b3) => b3.id === position.after);
+        if (!t3) return { ok: false, error: "position.after \u627E\u4E0D\u5230\u5757: " + position.after };
+        reference = t3;
+        pos = "after";
+      } else if (position.before) {
+        const t3 = doc3.find((b3) => b3.id === position.before);
+        if (!t3) return { ok: false, error: "position.before \u627E\u4E0D\u5230\u5757: " + position.before };
+        reference = t3;
+        pos = "before";
+      }
+      const [inserted] = editor.insertBlocks([bnBlock], reference, pos);
+      return { ok: true, block: window.__alongsideBN._protoBlock(inserted, true) };
+    }, { ok: false, error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" }),
+    /* §5 update_block：patch 深路径（data.text 等），默认 patch 不 replace */
+    update_block: (args = {}) => withEditor((editor) => {
+      const { id, patch } = args;
+      if (!id || !patch) return { ok: false, error: "id \u4E0E patch \u5FC5\u586B" };
+      const b3 = editor.document.find((x3) => x3.id === id);
+      if (!b3) return { ok: false, error: "\u627E\u4E0D\u5230\u5757: " + id };
+      const next = window.__alongsideBN._applyPatch(b3, patch);
+      const bnBlock = window.__alongsideBN._protoToBN(next, b3.id);
+      if (!bnBlock) return { ok: false, error: "patch \u540E\u7C7B\u578B\u4E0D\u652F\u6301: " + next.type };
+      editor.updateBlock(b3, bnBlock);
+      const updated = editor.document.find((x3) => x3.id === id);
+      return { ok: true, block: window.__alongsideBN._protoBlock(updated, true) };
+    }, { ok: false, error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" }),
+    /* §6 delete_block */
+    delete_block: (args = {}) => withEditor((editor) => {
+      const { id } = args;
+      const b3 = editor.document.find((x3) => x3.id === id);
+      if (!b3) return { ok: false, error: "\u627E\u4E0D\u5230\u5757: " + id };
+      editor.removeBlocks([b3]);
+      return { ok: true };
+    }, { ok: false, error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" }),
+    /* §7 move_block：position {before|after}。BN 0.54 无任意位置移动 API——
+       删除+插入+id 回写合成（身份经 updateBlock patch id 保留）。 */
+    move_block: (args = {}) => withEditor((editor) => {
+      const { id, position = {} } = args;
+      const doc3 = editor.document;
+      const b3 = doc3.find((x3) => x3.id === id);
+      if (!b3) return { ok: false, error: "\u627E\u4E0D\u5230\u5757: " + id };
+      const targetId = position.before || position.after;
+      if (!targetId) return { ok: false, error: "position.before/after \u5FC5\u586B\u4E00\u4E2A" };
+      if (targetId === id) return { ok: false, error: "\u79FB\u52A8\u8D77\u70B9\u548C\u7EC8\u70B9\u76F8\u540C" };
+      const dest = doc3.find((x3) => x3.id === targetId);
+      if (!dest) return { ok: false, error: "\u627E\u4E0D\u5230\u76EE\u6807\u5757: " + targetId };
+      const origId = b3.id;
+      editor.removeBlocks([b3]);
+      const destNow = editor.document.find((x3) => x3.id === targetId);
+      if (!destNow) {
+        editor.insertBlocks([b3], editor.document[0], "before");
+        return { ok: false, error: "\u79FB\u52A8\u540E\u76EE\u6807\u5757\u4E22\u5931\uFF0C\u5DF2\u6062\u590D\u539F\u4F4D" };
+      }
+      const [ins] = editor.insertBlocks([{ ...b3 }], destNow, position.before ? "before" : "after");
+      try {
+        editor.updateBlock(ins, { id: origId });
+      } catch (e6) {
+      }
+      return { ok: true };
+    }, { ok: false, error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" }),
+    /* §8 transform_block：段落/文本 ↔ mindmap/diagram/heading/quote/表格等表示形式切换 */
+    transform_block: (args = {}) => withEditor((editor) => {
+      const { id, targetType } = args;
+      const b3 = editor.document.find((x3) => x3.id === id);
+      if (!b3) return { ok: false, error: "\u627E\u4E0D\u5230\u5757: " + id };
+      const plain = window.__alongsideBN._protoBlock(b3, true).data;
+      let bnBlock = null;
+      const textSrc = typeof plain.text === "string" ? plain.text : "";
+      if (targetType === "mindmap") bnBlock = { type: "mindmap", content: textSrc };
+      else if (targetType === "diagram") bnBlock = { type: "diagram", props: { engine: "mermaid" }, content: textSrc };
+      else if (targetType === "heading") bnBlock = { type: "heading", props: { level: plain.level || 2 }, content: textSrc };
+      else if (targetType === "paragraph") bnBlock = { type: "paragraph", content: textSrc };
+      else if (targetType === "quote") bnBlock = { type: "quote", content: textSrc };
+      else if (targetType === "checkListItem") bnBlock = { type: "checkListItem", content: textSrc };
+      else if (targetType === "bulletListItem") bnBlock = { type: "bulletListItem", content: textSrc };
+      else if (targetType === "numberedListItem") bnBlock = { type: "numberedListItem", content: textSrc };
+      else if (targetType === "codeBlock") bnBlock = { type: "codeBlock", content: textSrc };
+      if (!bnBlock) return { ok: false, error: "\u4E0D\u652F\u6301\u7684 transform \u76EE\u6807: " + targetType };
+      editor.updateBlock(b3, bnBlock);
+      const updated = editor.document.find((x3) => x3.id === id);
+      return { ok: true, block: window.__alongsideBN._protoBlock(updated, true) };
+    }, { ok: false, error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" }),
+    /* §9 batch：预演（全部 op 先校验可执行）→ 依序执行 → 任一失败回滚快照。
+       返回 {ok, results} 或 {ok:false, error, failedIndex}。 */
+    batch: (args = {}) => withEditor((editor) => {
+      const { operations } = args;
+      if (!Array.isArray(operations) || !operations.length) return { ok: false, error: "operations \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4" };
+      const snapshot = JSON.parse(JSON.stringify(editor.document));
+      const proto = window.__alongsideBN;
+      const docNow = () => editor.document;
+      for (let i4 = 0; i4 < operations.length; i4++) {
+        const op = operations[i4] || {};
+        const name = op.op;
+        const needsTarget = { update_block: op.id, delete_block: op.id, move_block: op.id, transform_block: op.id };
+        if (name in needsTarget) {
+          const tid = name === "update_block" || name === "delete_block" || name === "transform_block" ? op.id : op.id;
+          if (!tid || !docNow().find((x3) => x3.id === tid))
+            return { ok: false, error: "\u7B2C " + (i4 + 1) + " \u6761\u64CD\u4F5C\u627E\u4E0D\u5230\u5757: " + tid, failedIndex: i4 };
+        }
+        if (name === "insert_block" && (!op.block || !op.block.type))
+          return { ok: false, error: "\u7B2C " + (i4 + 1) + " \u6761 insert_block \u7F3A block.type", failedIndex: i4 };
+        if (name === "move_block" && op.position && op.position.before === op.id && op.position.after === op.id)
+          return { ok: false, error: "\u7B2C " + (i4 + 1) + " \u6761\u79FB\u52A8\u8D77\u70B9\u7EC8\u70B9\u76F8\u540C", failedIndex: i4 };
+      }
+      const results = [];
+      for (let i4 = 0; i4 < operations.length; i4++) {
+        const op = operations[i4];
+        try {
+          let res;
+          if (op.op === "insert_block") res = proto.insert_block(op);
+          else if (op.op === "update_block") res = proto.update_block(op);
+          else if (op.op === "delete_block") res = proto.delete_block(op);
+          else if (op.op === "move_block") res = proto.move_block(op);
+          else if (op.op === "transform_block") res = proto.transform_block(op);
+          else res = { ok: false, error: "\u4E0D\u652F\u6301\u7684\u64CD\u4F5C: " + op.op };
+          if (!res.ok) {
+            const restored = snapshot.map((b3) => b3);
+            editor.replaceBlocks(editor.document, restored);
+            return { ok: false, error: res.error, failedIndex: i4, results };
+          }
+          results.push(res);
+        } catch (e6) {
+          editor.replaceBlocks(editor.document, JSON.parse(JSON.stringify(snapshot)));
+          return { ok: false, error: e6 && e6.message || String(e6), failedIndex: i4, results };
+        }
+      }
+      return { ok: true, results };
+    }, { ok: false, error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" })
   };
+  function buildSlashMenuItems(editor, query) {
+    const defaults = Yr3(editor);
+    const custom = getAlongsideSlashMenuItems(editor).filter((it4) => !defaults.some((d) => d.title === it4.title));
+    const all = [...defaults, ...custom];
+    if (!query) return all;
+    const q6 = query.toLowerCase();
+    return all.filter(
+      (it4) => it4.title.toLowerCase().includes(q6) || (it4.aliases || []).some((a3) => a3.toLowerCase().includes(q6)) || (it4.subtext || "").toLowerCase().includes(q6)
+    );
+  }
+  function extractCustomBlocks(md) {
+    const out = [];
+    const lines = String(md || "").split("\n");
+    let i4 = 0;
+    while (i4 < lines.length) {
+      const L4 = lines[i4];
+      if (/^```mermaid\s*$/.test(L4.trim())) {
+        const code2 = [];
+        i4++;
+        while (i4 < lines.length && !/^```\s*$/.test(lines[i4].trim())) {
+          code2.push(lines[i4]);
+          i4++;
+        }
+        i4++;
+        out.push({ type: "diagram", props: { engine: "mermaid" }, content: code2.join("\n") });
+        continue;
+      }
+      if (/^【思维导图（缩进即层级）】\s*$/.test(L4.trim())) {
+        const body = [];
+        i4++;
+        while (i4 < lines.length && lines[i4].trim() && !/^```/.test(lines[i4].trim())) {
+          body.push(lines[i4]);
+          i4++;
+        }
+        out.push({ type: "mindmap", content: body.join("\n") });
+        continue;
+      }
+      out.push({ __raw: L4 });
+      i4++;
+    }
+    return out;
+  }
   async function mdToBlocks(editor, md) {
     const text = String(md || "");
     if (!text.trim()) return [];
+    const segs = extractCustomBlocks(text);
+    if (segs.some((s22) => s22.type)) {
+      const out = [];
+      let rawBuf = [];
+      const flush = async () => {
+        if (!rawBuf.length) return;
+        const raw = rawBuf.join("\n");
+        rawBuf = [];
+        if (!raw.trim()) return;
+        try {
+          const html = er2(raw);
+          const blocks = await editor.tryParseHTMLToBlocks(html);
+          if (blocks && blocks.length) {
+            out.push(...blocks);
+            return;
+          }
+        } catch (e6) {
+        }
+        raw.trim().split(/\n/).filter(Boolean).forEach((t3) => out.push({ type: "paragraph", content: t3 }));
+      };
+      for (const seg of segs) {
+        if (seg.type) {
+          await flush();
+          out.push(seg);
+        } else rawBuf.push(seg.__raw);
+      }
+      await flush();
+      return out;
+    }
     try {
       const html = er2(text);
       const blocks = await editor.tryParseHTMLToBlocks(html);
@@ -78258,7 +78716,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     } catch (e6) {
       console.warn("[BN] markdown\u2192blocks \u5931\u8D25\uFF0C\u6309\u884C\u62C6\u6BB5:", e6 && e6.message);
     }
-    return text.split(/\n{2,}/).filter(Boolean).map((t3) => ({ type: "paragraph", content: t3.replace(/^#再到$/, "") }));
+    return text.split(/\n{2,}/).filter(Boolean).map((t3) => ({ type: "paragraph", content: t3 }));
   }
   var plainOf = (b3) => Array.isArray(b3.content) ? b3.content.map((c4) => c4.text || "").join("") : String(b3.content || "");
   var viewOf = (editor) => editor && editor._tiptapEditor && editor._tiptapEditor.view || null;
@@ -78369,16 +78827,49 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
   }
   async function htmlToBlocks(editor, html) {
     const normalized = normalizeLegacyHTML(html);
-    try {
-      const blocks = await editor.tryParseHTMLToBlocks(normalized);
-      if (blocks && blocks.length) {
-        return blocks;
+    const tpl = document.createElement("template");
+    tpl.innerHTML = normalized;
+    const hasCustom = tpl.content.querySelector("pre.alongside-mermaid, pre.alongside-mindmap");
+    if (!hasCustom) {
+      let blocks = [];
+      try {
+        blocks = await editor.tryParseHTMLToBlocks(normalized);
+      } catch (e6) {
+        console.warn("[BN] HTML \u89E3\u6790\u5931\u8D25\uFF0C\u9000\u56DE\u7EAF\u6587\u672C\u6BB5\u843D:", e6.message);
       }
-    } catch (e6) {
-      console.warn("[BN] HTML \u89E3\u6790\u5931\u8D25\uFF0C\u9000\u56DE\u7EAF\u6587\u672C\u6BB5\u843D:", e6.message);
+      if (blocks && blocks.length) return blocks;
+      const text = normalized.replace(/<[^>]*>/g, "\n").trim();
+      return text ? [{ type: "paragraph", content: text }] : [{ type: "paragraph" }];
     }
-    const text = normalized.replace(/<[^>]*>/g, "\n").trim();
-    return text ? [{ type: "paragraph", content: text }] : [{ type: "paragraph" }];
+    const segs = [];
+    let buf = [];
+    const flush = async () => {
+      if (!buf.length) return;
+      const holder = document.createElement("div");
+      buf.forEach((n3) => holder.appendChild(n3));
+      buf = [];
+      if (!holder.textContent.trim() && !holder.querySelector("img,table,ul,ol,h1,h2,h3,h4,blockquote")) return;
+      try {
+        const bs = await editor.tryParseHTMLToBlocks(holder.innerHTML);
+        if (bs && bs.length) {
+          segs.push(...bs);
+          return;
+        }
+      } catch (e6) {
+      }
+      const text = holder.textContent.trim();
+      if (text) segs.push({ type: "paragraph", content: text });
+    };
+    for (const node of [...tpl.content.childNodes]) {
+      if (node.nodeType === 1 && node.tagName === "PRE" && (node.classList.contains("alongside-mermaid") || node.classList.contains("alongside-mindmap"))) {
+        await flush();
+        const src = node.textContent.trim();
+        segs.push(node.classList.contains("alongside-mermaid") ? { type: "diagram", props: { engine: "mermaid" }, content: src } : { type: "mindmap", content: src });
+      } else buf.push(node.cloneNode(true));
+    }
+    await flush();
+    if (!segs.length) return [{ type: "paragraph" }];
+    return segs;
   }
   function blockToPlainText(block) {
     if (typeof block.content === "string") return block.content;
@@ -78398,6 +78889,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
       ctx.editor = editor;
       injectFocusStyle();
       bindFocusEvents();
+      bindAnchorEvents();
       try {
         editor._tiptapEditor.view.dom.addEventListener("keydown", (ev) => {
           if (ev.key !== "Tab" || ev.shiftKey) return;
@@ -78463,8 +78955,9 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
         try {
           const tt5 = editor._tiptapEditor;
           if (tt5 && tt5.registerPlugin && !tt5.view.state.plugins.some((p2) => p2.key === focusKey.key)) tt5.registerPlugin(focusPlugin);
+          if (tt5 && tt5.registerPlugin && !tt5.view.state.plugins.some((p2) => p2.key === anchorPluginKey.key)) tt5.registerPlugin(anchorPlugin);
         } catch (e6) {
-          console.error("[BN] focusPlugin \u6CE8\u518C\u5931\u8D25: " + (e6 && e6.message));
+          console.error("[BN] decoration \u63D2\u4EF6\u6CE8\u518C\u5931\u8D25: " + (e6 && e6.message));
         }
         if (ctx.pendingHtml) {
           const seed = ctx.pendingHtml;
@@ -78487,7 +78980,7 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
     return import_react94.default.createElement(mt5, {
       editor,
       theme: "light",
-      slashMenu: true,
+      slashMenu: false,
       formattingToolbar: true,
       onChange: () => {
         if (ctx.focusOn) setTimeout(refreshFocusDecorations, 30);
@@ -78498,7 +78991,10 @@ ${light ? `${selectorsWithScheme("light")}{${light}}` : ""}`;
           console.error("[BN] onTransaction \u56DE\u8C03\u5931\u8D25: " + (e6 && (e6.message || e6)) + " @ " + (e6 && e6.stack && String(e6.stack).split("\n")[1] || ""));
         }
       }
-    });
+    }, import_react94.default.createElement(Xr3, {
+      triggerCharacter: "/",
+      getItems: async (query) => buildSlashMenuItems(editor, query)
+    }));
   }
 })();
 /*! Bundled license information:
