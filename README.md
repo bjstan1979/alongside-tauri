@@ -18,7 +18,8 @@
 - 统一架构：agent 插入的 markdown 解析为标准文档节点（清单/列表/表格/提示引用），与用户共用同一套可编辑原语——直接点击编辑、Enter 拆条目、Tab 换单元格、点圆圈勾选；卡片质感只是 CSS 装饰，不再有带 payload 的 atom 组件（图片除外）。旧 art 组件 DOM 在加载解析时自动迁移为标准节点
 - 文末常驻空段落：清单/表格/图片收尾时点击文末空白即可续写（光标不挤进块内），导出与快照自动跳过空尾段
 - 表格人类友好：模型在表格行间夹空行不再拆散成正文段落；空表头自动起名（列1/列2…）、只剩表头补占位行、全空数据行丢弃、数据行列数与表头对齐；系统提示明确要求表头有意义、单元格写实
-- `npm test` 当前覆盖基础回归 17 项、审计修复回归 61 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
+- `npm test` 当前覆盖基础回归 17 项、审计修复回归 61 项、笔记操作全覆盖回归 38 项；真实 OpenAI 兼容提供方 `new_note` UI/工具/数据库链路验收通过
+- 操作成功率保障：edit_workspace 失败时错误信息内嵌当前块索引（id + 开头文字），模型当轮即可用正确 id 重试；markdown 参数容错——缺分隔行表格自动补、行间空行合并、`> [!ALONGSIDE]` 与 `【思维导图】` 双词汇等价、`> [!tip]` 标记不泄漏进正文、`==高亮==`（含四色后缀）转为原生高亮样式
 - 最新审计与验收记录：`docs/code-audit-current.md`、`docs/repair-acceptance-current.md`
 
 ## 它是什么样的
@@ -92,7 +93,9 @@ npm start                       # 默认 0.0.0.0:8787，局域网可访问（需
 ```
 alongside-notes.html   主应用（单文件 UI、模型工具链与 Markdown 转换）
 alongside-pm.js        编辑器内核（BlockNote 岛，esbuild 构建，源码在 src/bn/）
-src/pm/editor.js       schema / 事务 / 工具函数（title/art/锚点/历史）
+src/bn/island.jsx      编辑器岛 + window.__alongsidePM 契约面 + __alongsideBN 协议工具面
+src/bn/ai-protocol.js  AI Block Protocol 引擎（块投影/导图/流程图/事务栈）
+src/bn/advanced-blocks.js 16 种块 schema：diagram（Mermaid 预览/源码/分栏）、mindmap、Slash 菜单
 src/entry-pm.js        构建入口，暴露 window.__alongsidePM
 alongside-bridge.js    本地桥接（SQLite + mmx + 搜索 + 记忆 + 日志）
 alongside.db           SQLite（笔记/消息/事件，已 gitignore）
@@ -140,8 +143,10 @@ memory.md              跨会话长期记忆
 ## 测试
 
 ```bash
-npm test                               # 构建 + 17 项基础回归 + 61 项审计修复回归
+npm test                               # 构建 + 单测 + 17 项基础回归 + 61 项审计修复回归 + 38 项操作覆盖回归
 npm run test:audit                     # 仅运行 61 项审计修复回归
+npm run test:ops                       # 仅运行 38 项笔记操作全覆盖回归（edit_workspace 11 种 op ×
+                                       #   全部结构化内容 × 错误自愈 × 链式场景；经真实 executeToolCall 管线）
 ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
   node docs/bughunt-ai-5.js            # 需要真实模型的脚本（MiniMax/DeepSeek 等 OpenAI 兼容接口）
 ```

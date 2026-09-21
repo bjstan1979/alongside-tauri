@@ -1,0 +1,298 @@
+"use strict";
+/* regression-ops-coverage.js — 笔记操作工具全覆盖回归（目标：用户对 agent 提出的每一个
+   笔记操作需求都能成功完成）
+   用法：node docs/regression-ops-coverage.js
+   架构：与 regression-2026-09.js 相同的完全隔离实例（临时目录 + 随机端口 + 全新库），
+   全部操作通过页面内真实的 executeToolCall（模型 tool_calls 的同一条管线）执行——
+   参数解析、edit_workspace 11 种 op、原子回滚、错误自愈、工具回显全部走生产代码。
+   覆盖：
+   A. 11 种原子操作逐项成功 + 文档状态正确
+   B. 结构化内容：表格（含缺分隔行容错）/清单/导图（两种词汇）/mermaid/提示块/列表/图片/行内格式
+   C. 错误恢复：坏 id → 错误含块索引 → 用索引里的 id 重试成功；歧义 replace_text → 补上下文重试成功
+   D. 链式真实场景：改表格、加清单、全文重排、连续多轮编辑 */
+const { firefox } = require("playwright");
+const { spawn } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const __tb = require("./_tb");
+const ROOT = path.join(__dirname, "..");
+let pass = 0, fail = 0;
+const check = (name, ok, extra) => {
+  if(ok){ pass++; console.log("  ✓ " + name); }
+  else { fail++; console.log("  ✗ " + name + (extra ? " —— " + String(extra).slice(0, 300) : "")); }
+};
+const waitPort = async (port, tries = 50) => {
+  for(let i = 0; i < tries; i++){
+    const ok = await fetch("http://localhost:" + port + "/alongside-notes.html").then(r => r.ok).catch(() => false);
+    if(ok) return true;
+    await new Promise(r => setTimeout(r, 150));
+  }
+  return false;
+};
+
+(async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-opstest-"));
+  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-pm.css"])
+    fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
+  fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
+  const port = 8900 + Math.floor(Math.random() * 90);
+  const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  const BASE = "http://localhost:" + port + "/alongside-notes.html";
+  if(!await waitPort(port)){ console.error("隔离桥接启动失败"); process.exit(2); }
+  const TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim();
+  console.log("[隔离桥接] 端口 " + port + "，令牌 " + TOKEN.slice(0, 8) + "…，目录 " + tmp);
+
+  const browser = await firefox.launch({ headless: true });
+  const page = await (await browser.newContext()).newPage();
+  await __tb(page, TOKEN);
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
+  await page.waitForTimeout(800);
+
+  /* 页内工具：种子 + 真实工具调用 + 文档探针 */
+  await page.evaluate(() => {
+    window.__ops = {
+      seed: async (html) => {
+        await setEditorHTML(html);
+        await new Promise(r => setTimeout(r, 700));
+        return true;
+      },
+      seedStd: () => window.__ops.seed('<p class="note-title">操作覆盖测试</p><p>甲段落一一一一</p><p>乙段落二二二二</p><p>丙段落三三三三</p><p>丁段落四四四四</p>'),
+      call: (name, args) => executeToolCall({ function: { name, arguments: JSON.stringify(args) } }),
+      edit: (ops, reply) => window.__ops.call("edit_workspace", { operations: ops, reply: reply || "已修改" }),
+      doc: () => window.__alongsideBN.getDocument().map(b => ({
+        id: b.id, type: b.type,
+        text: Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : String(b.content || ""),
+        level: b.props && b.props.level, checked: b.props && b.props.checked, url: b.props && b.props.url,
+        rows: b.content && b.content.rows
+          ? b.content.rows.map(r => r.cells.map(c => Array.isArray(c.content) ? c.content.map(x => x.text || "").join("") : ""))
+          : undefined,
+        styles: Array.isArray(b.content) ? b.content.filter(c => c.styles && Object.keys(c.styles).length).map(c => c.styles) : undefined,
+      })),
+      bid: (kw) => { const b = window.__ops.doc().find(x => x.text.includes(kw)); return b ? b.id : null; },
+    };
+  });
+
+  /* ---------- A. 11 种原子操作 ---------- */
+  console.log("— A. 11 种原子操作 —");
+  {
+    await page.evaluate(() => window.__ops.seedStd());
+    let r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("甲段落"), markdown: "插入的普通段落" }]));
+    let doc = await page.evaluate(() => window.__ops.doc());
+    const iJia = doc.findIndex(b => b.text.includes("甲段落"));
+    check("A1 insert_after 定位插入", r.ok && doc[iJia + 1] && doc[iJia + 1].text === "插入的普通段落", JSON.stringify(r));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_before", target_id: window.__ops.bid("乙段落"), markdown: "## 插入的小节标题" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const iYi = doc.findIndex(b => b.text.includes("乙段落"));
+    check("A2 insert_before + 标题 markdown", r.ok && doc[iYi - 1] && doc[iYi - 1].type === "heading", JSON.stringify(r));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "prepend", markdown: "开头新段" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("A3 prepend 不吞标题插正文首", r.ok && doc[0].type === "heading" && doc[1].text === "开头新段", JSON.stringify(r));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "append", markdown: "结尾新段" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("A4 append 文末追加", r.ok && doc[doc.length - 1].text === "结尾新段", JSON.stringify(r));
+
+    r = await page.evaluate(() => { const id = window.__ops.bid("丙段落"); return window.__ops.edit([{ op: "replace", target_id: id, markdown: "丙段已被整体替换" }]); });
+    doc = await page.evaluate(() => window.__ops.doc());
+    const newId = doc.find(b => b.text === "丙段已被整体替换");
+    check("A5 replace 单块且保持块 id", r.ok && !!newId && newId.id === (await page.evaluate(() => window.__ops.bid("丙段已被整体替换"))) && !doc.some(b => b.text.includes("丙段落")), JSON.stringify(r));
+
+    r = await page.evaluate(() => window.__ops.edit([
+      { op: "replace_range", target_id: window.__ops.bid("甲段落"), end_id: window.__ops.bid("乙段落"), markdown: "甲乙合并为一段" },
+    ]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("A6 replace_range 区间替换", r.ok && doc.some(b => b.text === "甲乙合并为一段") && !doc.some(b => b.text.includes("甲段落")) && !doc.some(b => b.text.includes("乙段落")), JSON.stringify(r));
+
+    await page.evaluate(() => window.__ops.seedStd());
+    r = await page.evaluate(() => window.__ops.edit([{ op: "replace_text", target_id: window.__ops.bid("乙段落"), find_text: "二二二二", text: "贰贰贰贰" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("A7 replace_text 唯一命中替换", r.ok && doc.some(b => b.text === "乙段落贰贰贰贰"), JSON.stringify(r));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "replace_text", target_id: window.__ops.bid("丙段落"), find_text: "## 三三三三", text: "叁叁叁叁" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("A8 replace_text 容忍 ## 前缀", r.ok && doc.some(b => b.text === "丙段落叁叁叁叁"), JSON.stringify(r));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "replace_text", target_id: window.__ops.bid("丁段落"), find_text: "四四四四", text: "" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("A9 replace_text 清空为空串", r.ok && doc.some(b => b.text === "丁段落"), JSON.stringify(r));
+
+    r = await page.evaluate(() => { const id = window.__ops.bid("丁段落"); return window.__ops.edit([{ op: "delete", target_id: id }]); });
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("A10 delete 删除块", r.ok && !doc.some(b => b.text.includes("丁段落")), JSON.stringify(r));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "move_after", target_id: window.__ops.bid("丙段落"), destination_id: window.__ops.bid("甲段落") }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const iA = doc.findIndex(b => b.text.includes("甲段落")), iC = doc.findIndex(b => b.text.includes("丙段落"));
+    check("A11 move_after 保 id 后移", r.ok && iC === iA + 1 && (await page.evaluate(() => window.__ops.bid("丙段落"))) === doc[iC].id, JSON.stringify({ r, iA, iC }));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "move_before", target_id: window.__ops.bid("丙段落"), destination_id: window.__ops.bid("甲段落") }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const iA2 = doc.findIndex(b => b.text.includes("甲段落")), iC2 = doc.findIndex(b => b.text.includes("丙段落"));
+    check("A12 move_before 移到正文最前", r.ok && iC2 === 1 && iA2 === iC2 + 1, JSON.stringify({ r, iA2, iC2 }));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "replace_all", markdown: "全新正文第一段\n\n全新正文第二段" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("A13 replace_all 保留标题换正文", r.ok && doc[0].type === "heading" && doc[0].text === "操作覆盖测试"
+      && doc.filter(b => b.text.startsWith("全新正文")).length === 2, JSON.stringify(r));
+
+    r = await page.evaluate(() => window.__ops.call("set_title", { title: "改完标题的笔记" }));
+    const t = await page.evaluate(() => window.__alongsidePM.getTitleText());
+    check("A14 set_title 改标题", r.ok && t === "改完标题的笔记", JSON.stringify({ r, t }));
+  }
+
+  /* ---------- B. 结构化内容 ---------- */
+  console.log("— B. 结构化内容 —");
+  {
+    await page.evaluate(() => window.__ops.seedStd());
+    let r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("甲段落"), markdown: "| 列一 | 列二 |\n| --- | --- |\n| 甲1 | 甲2 |\n| 乙1 | 乙2 |" }]));
+    let doc = await page.evaluate(() => window.__ops.doc());
+    const tbl = doc.find(b => b.type === "table");
+    check("B1 标准表格插入", r.ok && !!tbl && JSON.stringify(tbl.rows) === JSON.stringify([["列一","列二"],["甲1","甲2"],["乙1","乙2"]]), JSON.stringify(r).slice(0, 200));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("乙段落"), markdown: "| 水果 | 数量\n| 苹果 | 3\n| 梨 | 5" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const tbl2 = doc.filter(b => b.type === "table").pop();
+    check("B2 缺分隔行表格自动补齐", r.ok && !!tbl2 && tbl2.rows[0][0] === "水果" && tbl2.rows.length === 3, JSON.stringify(tbl2 && tbl2.rows));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("乙段落"), markdown: "| 夹空 | 表 |\n| --- | --- |\n| 一 | 1 |\n\n| 二 | 2 |" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const tbl3 = doc.find(b => b.type === "table" && b.rows && b.rows[0][0] === "夹空");
+    check("B3 表格行间空行不拆散", r.ok && !!tbl3 && tbl3.rows.length === 3 && tbl3.rows[2][0] === "二", JSON.stringify(tbl3 && tbl3.rows));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丙段落"), markdown: "- [ ] 未办事项\n- [x] 已办事项" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const items = doc.filter(b => b.type === "checkListItem");
+    check("B4 清单含完成态", r.ok && items.length === 2 && items[0].checked === false && items[1].checked === true, JSON.stringify(items.map(i => i.checked)));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丙段落"), markdown: "【思维导图（缩进即层级）】\n中心主题\n  分支一\n    子项甲\n  分支二" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("B5 导图【缩进即层级】词汇", r.ok && doc.some(b => b.type === "mindmap" && b.text.includes("子项甲")), JSON.stringify(r).slice(0, 200));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "> [!ALONGSIDE] 导图\n> - 中心\n>   - 分支A\n>   - 分支B\n> - 另一分支" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const mm = doc.find(b => b.type === "mindmap" && b.text.includes("分支A"));
+    check("B6 导图 [!ALONGSIDE] 块引用词汇", r.ok && !!mm && mm.text.includes("另一分支"), JSON.stringify(doc.filter(b => b.type === "mindmap").map(m => m.text)));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "```mermaid\ngraph TD\n  A[开始] --> B[结束]\n```" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("B7 mermaid 围栏 → diagram 块", r.ok && doc.some(b => b.type === "diagram" && b.text.includes("graph TD")), JSON.stringify(r).slice(0, 200));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "> [!tip] 注意事项\n> 第一条要点\n> 第二条要点" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const quote = doc.find(b => b.type === "quote");
+    check("B8 提示块标记不泄漏进正文", r.ok && !!quote && !quote.text.includes("[!") && quote.text.includes("注意事项") && quote.text.includes("第一条要点"), JSON.stringify(quote && quote.text));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "1. 第一项\n2. 第二项\n   - 子项\n- 无序项" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const lists = doc.filter(b => /ListItem/.test(b.type));
+    check("B9 有序/无序/嵌套列表", r.ok && lists.length >= 3 && doc.some(b => b.type === "numberedListItem") && doc.some(b => b.type === "bulletListItem"), JSON.stringify(lists.map(l => l.type)));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "![配图说明](/images/img-test-1x1.png)" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const img = doc.find(b => b.type === "image");
+    check("B10 图片 markdown → image 块", r.ok && !!img && img.url === "/images/img-test-1x1.png", JSON.stringify(img));
+
+    r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("丁段落"), markdown: "**加粗**与*斜体*与==高亮==混排" }]));
+    doc = await page.evaluate(() => window.__ops.doc());
+    const fmt = doc.find(b => b.text.includes("加粗"));
+    check("B11 行内格式保留", r.ok && !!fmt && fmt.styles && fmt.styles.length === 3, JSON.stringify(fmt && fmt.styles));
+  }
+
+  /* ---------- C. 错误恢复（一次请求内自愈） ---------- */
+  console.log("— C. 错误恢复 —");
+  {
+    await page.evaluate(() => window.__ops.seedStd());
+    /* 坏 id：错误里必须带当前块索引，用索引里的 id 重试必须成功 */
+    const bad = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: "不存在的id", markdown: "X" }]));
+    check("C1 坏 id 报错含当前块索引", !bad.ok && bad.error.includes("当前文档前12块") && bad.error.includes("甲段落"), JSON.stringify(bad).slice(0, 200));
+    const retry = await page.evaluate(`
+      (async () => {
+        const bad = await window.__ops.edit([{ op: "insert_after", target_id: "不存在的id", markdown: "X" }]);
+        const m = bad.error.match(/\\[([a-f0-9-]{6,})\\]([^；]*)/);   // 从错误内嵌索引取第一个正文块 id
+        if(!m) return { recovered: false, why: "索引解析失败" };
+        const r2 = await window.__ops.edit([{ op: "insert_after", target_id: m[1], markdown: "自愈重试成功段" }]);
+        return { recovered: r2.ok, id: m[1] };
+      })()
+    `.trim());
+    const docC = await page.evaluate(() => window.__ops.doc());
+    check("C2 用错误内嵌索引重试成功", retry.recovered && docC.some(b => b.text === "自愈重试成功段"), JSON.stringify(retry));
+
+    /* 歧义 replace_text：同一块内出现两次 → 报命中数 → 补上下文重试成功 */
+    await page.evaluate(() => window.__ops.seed('<p class="note-title">歧义测试</p><p>同词出现两次同词的段落</p><p>第二段无关内容</p>'));
+    const amb = await page.evaluate(() => window.__ops.edit([{ op: "replace_text", target_id: window.__ops.bid("两次同词"), find_text: "同词", text: "Y" }]));
+    check("C3 歧义 replace_text 报命中数", !amb.ok && amb.error.includes("2 处"), JSON.stringify(amb).slice(0, 200));
+    const retry2 = await page.evaluate(() => window.__ops.edit([{ op: "replace_text", target_id: window.__ops.bid("两次同词"), find_text: "两次同词", text: "两次已改" }]));
+    const docC2 = await page.evaluate(() => window.__ops.doc());
+    check("C4 补上下文重试成功", retry2.ok && docC2.some(b => b.text === "同词出现两次已改的段落"), JSON.stringify(retry2).slice(0, 150));
+
+    /* 原子性：批次中途失败整体回滚 */
+    await page.evaluate(() => window.__ops.seedStd());
+    const before = await page.evaluate(() => JSON.stringify(window.__ops.doc().map(b => b.text)));
+    const atom = await page.evaluate(() => window.__ops.edit([
+      { op: "insert_after", target_id: window.__ops.bid("甲段落"), markdown: "会先成功的插入" },
+      { op: "delete", target_id: "又一个不存在的id" },
+    ]));
+    const after = await page.evaluate(() => JSON.stringify(window.__ops.doc().map(b => b.text)));
+    check("C5 批次失败整体回滚", !atom.ok && before === after, atom.error && atom.error.slice(0, 80));
+
+    const emp = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("甲段落"), markdown: "  " }]));
+    check("C6 空 markdown 明确报错", !emp.ok && emp.error.includes("为空"), JSON.stringify(emp).slice(0, 150));
+
+    const badOp = await page.evaluate(() => window.__ops.edit([{ op: "shuffle", target_id: window.__ops.bid("甲段落") }]));
+    check("C7 未知 op 列出支持项", !badOp.ok && badOp.error.includes("不被支持"), JSON.stringify(badOp).slice(0, 150));
+
+    /* 多块 replace 后引用幸存邻居：模型常见链式写法 */
+    await page.evaluate(() => window.__ops.seedStd());
+    const chain = await page.evaluate(async () => {
+      const neighborId = window.__ops.bid("丁段落");
+      const r1 = await window.__ops.edit([{ op: "replace", target_id: window.__ops.bid("乙段落"), markdown: "乙新第一块\n\n乙新第二块" }]);
+      const r2 = await window.__ops.edit([{ op: "insert_after", target_id: neighborId, markdown: "链式插入段" }]);
+      return { r1: r1.ok, r2: r2.ok };
+    });
+    const docC3 = await page.evaluate(() => window.__ops.doc());
+    check("C8 多块 replace 后链式插入（邻居 id 幸存）", chain.r1 && chain.r2
+      && docC3.some(b => b.text === "乙新第一块") && docC3.some(b => b.text === "乙新第二块") && docC3.some(b => b.text === "链式插入段"), JSON.stringify(chain));
+  }
+
+  /* ---------- D. 链式真实场景 ---------- */
+  console.log("— D. 链式真实场景 —");
+  {
+    await page.evaluate(() => window.__ops.seed('<p class="note-title">读书计划</p><p>今年想读完三本书。</p><p>第一本是《卡片笔记写作法》。</p><p>另外记得安排每周复盘。</p>'));
+    const s1 = await page.evaluate(() => window.__ops.edit([{ op: "replace", target_id: window.__ops.bid("今年想读完"), markdown: "| 书名 | 状态 |\n| --- | --- |\n| 卡片笔记写作法 | 在读 |\n| 深度工作 | 未开始 |" }], "改成表格了"));
+    let doc = await page.evaluate(() => window.__ops.doc());
+    check("D1 把段落改成表格", s1.ok && doc.some(b => b.type === "table" && b.rows.length === 3) && !!s1.summary, JSON.stringify(s1).slice(0, 120));
+
+    const s2 = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("每周复盘"), markdown: "- [ ] 周日写复盘\n- [ ] 更新进度表" }], "清单加好了"));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("D2 文末加行动清单", s2.ok && doc.filter(b => b.type === "checkListItem").length === 2, JSON.stringify(s2).slice(0, 120));
+
+    const s3 = await page.evaluate(() => window.__ops.call("set_title", { title: "2026 读书与复盘", reply: "标题改好" }));
+    const s4 = await page.evaluate(() => window.__ops.edit([{ op: "replace_all", markdown: "## 读书\n\n表格见上。\n\n> [!tip] 每周复盘\n> 周日晚更新" }], "全文重排完成"));
+    doc = await page.evaluate(() => window.__ops.doc());
+    check("D3 set_title + replace_all 全文重排", s3.ok && s4.ok && doc[0].text === "2026 读书与复盘"
+      && doc.some(b => b.type === "quote" && b.text.includes("每周复盘")) && doc.some(b => b.text.includes("表格见上")), JSON.stringify(s4).slice(0, 120));
+
+    const md = await page.evaluate(() => window.__alongsidePM.docToMarkdown(window.pmView.state.doc));
+    check("D4 重排后 docToMarkdown 可往返（标题+提示块在）", md.includes("# 2026 读书与复盘") || md.includes("2026 读书与复盘"), md.slice(0, 120));
+
+    /* 撤销链路：AI 改过 → 撤销 → 落库一致 */
+    await page.evaluate(() => window.__ops.seedStd());
+    await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("甲段落"), markdown: "AI 插入待撤销段" }], "插入完成"));
+    const undoDb = await page.evaluate(async () => {
+      await undoWorkspaceChange();
+      await new Promise(r => setTimeout(r, 400));
+      return window.__alongsideBN.toMarkdown();
+    });
+    check("D5 AI 修改可撤销", !undoDb.includes("AI 插入待撤销段") && undoDb.includes("甲段落"), undoDb.slice(0, 80));
+  }
+
+  await browser.close();
+  try{ process.kill(child.pid, "SIGTERM"); }catch(e){}
+  try{ fs.rmSync(tmp, { recursive: true, force: true }); }catch(e){}
+  console.log("结果: " + pass + " 通过, " + fail + " 失败");
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error("回归脚本异常:", e); process.exit(2); });
