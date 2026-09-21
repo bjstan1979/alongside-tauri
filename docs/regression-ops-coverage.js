@@ -294,6 +294,21 @@ const waitPort = async (port, tries = 50) => {
       return window.__alongsideBN.toMarkdown();
     });
     check("D5 AI 修改可撤销", !undoDb.includes("AI 插入待撤销段") && undoDb.includes("甲段落"), undoDb.slice(0, 80));
+
+    /* mermaid 块序列化往返：docToHTML 必须带源码 pre（BN 官方导出自定义块只出界面文字，
+       刷新恢复曾因此丢图）；同一 HTML 回灌 setEditorHTML 必须还原 diagram 块 */
+    await page.evaluate(() => window.__ops.seedStd());
+    await page.evaluate(() => window.__ops.edit([{ op: "append", markdown: "## 图节\n\n```mermaid\nmindmap\n  root((往返验证))\n    甲支\n      孙\n    乙支\n```" }], "加图"));
+    const rt = await page.evaluate(async () => {
+      const html = window.__alongsidePM.docToHTML();
+      const hasPre = /<pre class="alongside-mermaid">[\s\S]*root\(\(往返验证\)\)[\s\S]*<\/pre>/.test(html);
+      const noUiText = !html.includes("预览分栏") && !html.includes("Mermaid Diagram");
+      await setEditorHTML(html);
+      await new Promise(r => setTimeout(r, 900));
+      const d = window.__alongsideBN.getDocument().find(b => b.type === "diagram");
+      return { hasPre, noUiText, restored: !!d && (d.content || []).map(c => c.text || "").join("").includes("root((往返验证))") };
+    });
+    check("D6 mermaid 块 docToHTML 带源码且往返还原", rt.hasPre && rt.noUiText && rt.restored, JSON.stringify(rt));
   }
 
   await browser.close();

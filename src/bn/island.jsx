@@ -304,11 +304,39 @@ const api = {
     return parts.filter(Boolean).join("\n\n") + "\n";
   }, "\n"),
   docToHTML: () => withEditor(editor => {
-    /* DB 的 content_html 字段：BN 官方 HTML 导出（lossy；恢复优先走 content_md） */
+    /* DB 的 content_html 与本地信封草稿。自定义块不能走 BN 官方导出——它序列化的是
+       React 渲染后的界面文字（"⊞ 图表""预览分栏源码"），mermaid 源码会彻底丢失，
+       刷新恢复时导图退化成界面文案段落（实测事故）。改用与 docToMarkdown 同款的
+       分段方案：标准块走 BN，diagram/mindmap 输出结构化 pre（htmlToBlocks 认识，
+       可无损重建块）。 */
+    const plain = b => Array.isArray(b.content) ? b.content.map(x => x.text || "").join("") : String(b.content || "");
+    const escH = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const fn = editor.blocksToHTMLLossy || editor.blocksToHTML;
-    if(fn){ try{ const html = fn.call(editor, editor.document); if(html) return html; }catch(e){} }
-    const parts = editor.document.map(b => '<p class="bn-' + b.type + '">' + blockToPlainText(b) + "</p>");
-    return parts.join("\n") || "<p></p>";
+    const customTypes = new Set(["diagram", "mindmap"]);
+    const parts = [];
+    let buf = [];
+    const flush = () => {
+      if(!buf.length) return;
+      try{
+        const html = fn.call(editor, buf.slice());
+        if(html) parts.push(html);
+      }catch(e){ parts.push(buf.map(b => "<p>" + escH(plain(b)) + "</p>").join("\n")); }
+      buf = [];
+    };
+    for(const b of editor.document){
+      if(customTypes.has(b.type)){
+        flush();
+        if(b.type === "diagram") parts.push('<pre class="alongside-mermaid">' + escH(plain(b).trim()) + "</pre>");
+        else{
+          const mm = mindmapLinesToMermaid(plain(b).split("\n"));
+          if(mm) parts.push('<pre class="alongside-mermaid">' + escH(mm.join("\n")) + "</pre>");
+        }
+      } else buf.push(b);
+    }
+    flush();
+    const body = parts.filter(Boolean).join("\n");
+    if(body) return body;
+    return editor.document.map(b => '<p class="bn-' + b.type + '">' + blockToPlainText(b) + "</p>").join("\n") || "<p></p>";
   }, "<p></p>"),
   pmSelectionText: () => withEditor(editor => {
     const view = viewOf(editor);
