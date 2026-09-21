@@ -7,6 +7,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import { markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/core/style.css";   /* BN 调色板：data-style-type 颜色/高亮的视觉规则（缺它高亮无色） */
+import "./ui-overrides.css";            /* 行内荧光笔加深 + 显式光标兜底（须在 core 样式之后导入） */
 import "@blocknote/mantine/style.css";
 import * as AIProtocol from "./ai-protocol.js";
 import { alongsideSchema, getAlongsideSlashMenuItems } from "./advanced-blocks.js";
@@ -197,9 +198,13 @@ function bindAnchorEvents(){
     try{
       const editor = ctx.editor;
       const block = editor.getTextCursorPosition().block;
-      /* 下锚：a 空填 a，否则 b（a 已有则替换 b——同段第二次下锚得锚点2，不取消锚点1） */
-      const which = !ctx.anchors.a ? "a" : "b";
-      ctx.anchors[which] = block.id;
+      /* 切换语义：再点已下锚的块 = 取消该锚（a、b 同指一块时一并取消）；
+         未下锚的块：a 空填 a，否则替换 b。取消的精确入口是点徽章 */
+      if(ctx.anchors.a === block.id && ctx.anchors.b === block.id) ctx.anchors = { a: null, b: null };
+      else if(ctx.anchors.a === block.id) ctx.anchors.a = null;
+      else if(ctx.anchors.b === block.id) ctx.anchors.b = null;
+      else if(!ctx.anchors.a) ctx.anchors.a = block.id;
+      else ctx.anchors.b = block.id;
       ensureAnchorBadges();
       anchorsChanged();
     }catch(err){}
@@ -234,7 +239,6 @@ function withEditor(fn, fallback){
 
 /* ---------- 对外 API：window.__alongsidePM 兼容面 ---------- */
 const api = {
-  schema: null,   /* BN 默认 schema：协议工具直接走 editor.blockSchema */
   /* 启动：同步返回 shell；BN 异步挂载完成后回放种子内容并开始回调 */
   createPMEditor(host, seedHtml, { onTransaction, onReplaced } = {}){
     ctx.host = host;
@@ -265,6 +269,7 @@ const api = {
     const first = editor.document[0];
     return first && first.type === "heading" ? blockToPlainText(first) : "";
   }, ""),
+  /* set_title 工具入口（宿主以 const { setTitleText } = __alongsidePM 解构调用） */
   setTitleText: (view, text) => withEditor(editor => {
     const first = editor.document[0];
     if(first && first.type === "heading") editor.updateBlock(first, { content: text });
@@ -302,8 +307,6 @@ const api = {
     const parts = editor.document.map(b => '<p class="bn-' + b.type + '">' + blockToPlainText(b) + "</p>");
     return parts.join("\n") || "<p></p>";
   }, "<p></p>"),
-  /* 兼容主文件读 workspaceHTML 的旧入口 */
-  workspaceHTMLAlias: () => api.docToHTML(),
   pmSelectionText: () => withEditor(editor => {
     const view = viewOf(editor);
     if(!view) return "";
@@ -332,18 +335,7 @@ const api = {
     }catch(e){ return false; }
   }, false),
   /* ---------- 锚点 API（块 id 引用版） ---------- */
-  /* 当前光标块下锚（which: "a"|"b"；缺省自动：a 空→a，否则 b） */
-  pmSetAnchor: (view, which) => withEditor(editor => {
-    try{
-      const b = editor.getTextCursorPosition().block;
-      const w = which || (!ctx.anchors.a ? "a" : "b");
-      ctx.anchors[w] = b.id;
-      ensureAnchorBadges();
-      anchorsChanged();
-      return w;
-    }catch(e){ return null; }
-  }, null),
-  pmClearAnchors: () => { ctx.anchors = { a: null, b: null }; ensureAnchorBadges(); anchorsChanged(); return true; },
+  /* 读锚点；设锚/清锚走岛内 Ctrl+点击（bindAnchorEvents），不经兼容面 */
   pmGetAnchors: () => ({ a: ctx.anchors.a, b: ctx.anchors.b }),
   /* insert_image 定位：锚点序号 → 锚点块 id；锚点未设时按文本片段匹配块 */
   pmCalcImageAnchor: (anchorPos, paraText) => withEditor(editor => {
@@ -506,12 +498,6 @@ const api = {
     }
   }, "编辑器未初始化"),
 
-  /* 光标所在块：供锚点定位/当前段落读取 */
-  currentPMBlock: () => withEditor(editor => {
-    const b = editor.getTextCursorPosition().block;
-    return { id: b.id, type: b.type };
-  }, null),
-
   /* 格式工具条：加粗/斜体/下划线/删除线/代码/高亮 */
   pmToggleMark: (view, mark, param) => withEditor(editor => {
     const styles = { bold: { bold: true }, italic: { italic: true }, underline: { underline: true }, strike: { strike: true }, code: { code: true } }[mark];
@@ -550,18 +536,14 @@ const api = {
     return false;
   }, false),
   TextSelection: null,   /* 旧 PM 构造器：主文件划选相关路径在插件任务中改造 */
-
-  setMdToPMConverter: () => {},   /* 协议任务中接 markdownToBlocks */
   /* 主文件 setEditorHTML 走旧管线 htmlToDoc+dispatch：把替换引到 BN replaceBlocks，
      返回空 content 的伪 doc 让随后的 replaceWith(0, 0, 空) 成为 no-op */
   htmlToDoc: html => api.setEditorHTML(html) && { content: { size: 0, content: [] } },
-  htmlToFragment: html => api.htmlToDoc(html),
-  /* 其余 PM 专属 API（锚点 keymap 等）在交互插件任务中补齐 */
 };
 window.__alongsidePM = api;
 
-/* ---- 契约版本与能力探测：宿主可据此降级，方法增删/语义变更须递增 contractVersion 并同步 docs/ ---- */
-api.contractVersion = 1;
+/* ---- 契约版本与能力探测：宿主可据此降级，方法增删/语义变更须递增 contractVersion 并同步 docs/upgrade-policy.md ---- */
+api.contractVersion = 2;
 api.supports = name => typeof api[name] === "function";
 
 /* ---------- AI Block Protocol（阶段 1 最小面，工具接线在协议任务中扩展） ---------- */

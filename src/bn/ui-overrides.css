@@ -1,0 +1,37 @@
+/* 荧光笔色板加深：BN 官方默认是粉彩（#fbf3db 一档），浅色界面里几乎看不出标记。
+   实测渲染属性是 span[data-style-type=backgroundColor][data-value=…]；只加深行内高亮，
+   块背景 tint（.bn-block-content 上的 data-background-color）维持官方浅色——整块加深喧宾夺主。 */
+.bn-inline-content span[data-style-type="backgroundColor"][data-value="yellow"],
+.bn-inline-content [data-text-style="backgroundColor"][data-value="yellow"],
+.bn-inline-content span[data-background-color="yellow"] { background-color: #ffd93d; }
+.bn-inline-content span[data-style-type="backgroundColor"][data-value="green"],
+.bn-inline-content [data-text-style="backgroundColor"][data-value="green"],
+.bn-inline-content span[data-background-color="green"] { background-color: #8ee08a; }
+.bn-inline-content span[data-style-type="backgroundColor"][data-value="blue"],
+.bn-inline-content [data-text-style="backgroundColor"][data-value="blue"],
+.bn-inline-content span[data-background-color="blue"] { background-color: #85c7f0; }
+.bn-inline-content span[data-style-type="backgroundColor"][data-value="pink"],
+.bn-inline-content [data-text-style="backgroundColor"][data-value="pink"],
+.bn-inline-content span[data-background-color="pink"] { background-color: #f7a8d8; }
+.bn-inline-content span[data-style-type="backgroundColor"][data-value="red"],
+.bn-inline-content [data-text-style="backgroundColor"][data-value="red"],
+.bn-inline-content span[data-background-color="red"] { background-color: #f79898; }
+.bn-inline-content span[data-style-type="backgroundColor"][data-value="orange"],
+.bn-inline-content [data-text-style="backgroundColor"][data-value="orange"],
+.bn-inline-content span[data-background-color="orange"] { background-color: #ffc078; }
+.bn-inline-content span[data-style-type="backgroundColor"][data-value="purple"],
+.bn-inline-content [data-text-style="backgroundColor"][data-value="purple"],
+.bn-inline-content span[data-background-color="purple"] { background-color: #cfaaf5; }
+
+/* 显式光标兜底：cursor:auto 交给系统/主题推断，个别环境（WSLg 光标主题缺字、
+   Windows"键入时隐藏指针"）会把推断结果渲染成不可见。可编辑区一律 text、
+   非编辑块容器 default，不依赖 auto 推断；交互件（把手/手柄）的专属 cursor 优先级更高不受影响。 */
+#pmHost .bn-inline-content,
+#pmHost .bn-table-cell,
+#pmHost .bn-table-cell p { cursor: text; }
+#pmHost [data-content-type="diagram"],
+#pmHost [data-content-type="mindmap"],
+#pmHost [data-content-type="image"],
+#pmHost [data-content-type="divider"] { cursor: default; }
+#pmHost .bn-diagram-preview,
+#pmHost .bn-mindmap-canvas { cursor: default; }

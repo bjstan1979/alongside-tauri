@@ -29,6 +29,7 @@ const waitBridge = async () => {
   for(let i=0;i<80;i++){ try{ if((await fetch(BASE + "/")).ok) return; }catch(e){} await new Promise(r=>setTimeout(r,100)); }
   throw new Error("隔离桥接启动超时");
 };
+let browserRef = null;   /* IIFE 内 launch 后回填；FATAL 时 finally 仍能关掉浏览器 */
 const modelRequests = [];
 const model = http.createServer((req, res) => {
   const origin = req.headers.origin || "*";
@@ -95,6 +96,7 @@ const model = http.createServer((req, res) => {
   const serverMismatch = await (await save({session:"mismatch-session",title:"alongside需求",content_md:"# alongside需求\n服务端正文"})).json();
   await api("/api/session", TOKEN, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set",session:"mismatch-session",note_uid:serverMismatch.note_uid})});
   const browser = await firefox.launch({ headless:true });
+  browserRef = browser;   /* 供 finally 兜底关闭（FATAL 路径不吊死事件循环） */
   const mismatchPage = await browser.newPage();
   await mismatchPage.addInitScript(({token}) => {
     localStorage.clear(); localStorage.setItem("alongside_bridge_token", token); localStorage.setItem("alongside.mode", "quiet");
@@ -331,7 +333,7 @@ const model = http.createServer((req, res) => {
     && focusState.dimCount >= 2 && !focusState.dimmed.includes("乙段")
     && focusState.dimsOff === 0 && focusState.storedOff === "0", JSON.stringify(focusState));
 
-  // 锚点（阶段2 BN 版）：块 id 引用。Ctrl+点击语义由 island capture click 实现。
+  // 锚点（阶段2 BN 版）：块 id 引用。Ctrl+点击语义由 island capture click 实现（切换式：再点已下锚的块=取消该锚）。
   // 快照 marks（anchor1/anchor2）+ insert_image 锚点路径（pmCalcImageAnchor）联动验证。
   const anchorTest = await page.evaluate(async () => {
     const BN = window.__alongsideBN, PM = window.__alongsidePM;
@@ -340,34 +342,50 @@ const model = http.createServer((req, res) => {
     const e = BN._editor;
     const r0 = {};
     const jia = e.document.find(b => Array.isArray(b.content) && b.content.map(c=>c.text||"").join("").includes("甲段落"));
-    e.setTextCursorPosition(jia, "end");
-    r0.wA = PM.pmSetAnchor(window.pmView, "a");
-    r0.badgeA = !!document.querySelector('.anchor-badge[data-anchor-which="a"]');
     const yi = e.document.find(b => Array.isArray(b.content) && b.content.map(c=>c.text||"").join("").includes("乙段落"));
+    /* 岛内 capture click 读 ctx.ctrlDown（keydown/keyup 维护）+ 光标落点块：
+       合成 Ctrl keydown + 块 DOM click，即真实用户 Ctrl+点击路径 */
+    const ctrlClick = () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true, bubbles: true }));
+      const el = document.querySelector('[data-id="' + e.getTextCursorPosition().block.id + '"]');
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", ctrlKey: false, bubbles: true }));
+    };
+    const ctrlClickBadge = which => {
+      const badge = document.querySelector('.anchor-badge[data-anchor-which="' + which + '"]');
+      if(!badge) return;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true, bubbles: true }));
+      badge.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", ctrlKey: false, bubbles: true }));
+    };
+    e.setTextCursorPosition(jia, "end");
+    ctrlClick();
+    r0.wA = PM.pmGetAnchors().a ? "a" : null;
+    r0.badgeA = !!document.querySelector('.anchor-badge[data-anchor-which="a"]');
     e.setTextCursorPosition(yi, "end");
-    r0.wB = PM.pmSetAnchor(window.pmView);
+    ctrlClick();
+    r0.wB = PM.pmGetAnchors().b ? "b" : null;
     r0.badges = document.querySelectorAll(".anchor-badge").length;
     const sys = buildSystemPrompt();
     r0.markA = sys.includes("anchor1");
     r0.markB = sys.includes("anchor2");
     r0.calcAnchor = PM.pmCalcImageAnchor(1, null);
     r0.calcText = PM.pmCalcImageAnchor(null, "乙段落");
+    /* 切换语义：甲已持锚 a，再 Ctrl+点甲 → 取消 a；再点 → 重新填 a */
     e.setTextCursorPosition(jia, "end");
-    PM.pmSetAnchor(window.pmView);
-    r0.dualAnchors = PM.pmGetAnchors();
-    const badge = document.querySelector('.anchor-badge[data-anchor-which="a"]');
-    if(badge){
-      /* island 的 click 委托检查 ctx.ctrlDown（由 keydown/keyup 维护）——先发 Ctrl keydown */
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true, bubbles: true }));
-      badge.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
-      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", ctrlKey: false, bubbles: true }));
-      await new Promise(r2 => setTimeout(r2, 150));
-    }
+    ctrlClick();
+    r0.toggleOff = PM.pmGetAnchors();
+    e.setTextCursorPosition(jia, "end");
+    ctrlClick();
+    r0.toggleBack = PM.pmGetAnchors();
+    ctrlClickBadge("a");
+    await new Promise(r2 => setTimeout(r2, 150));
     r0.afterBadgeClick = PM.pmGetAnchors();
-    PM.pmClearAnchors();
+    ctrlClickBadge("b");   /* 收尾清干净，不把锚点带进后续用例 */
     return r0;
   });
   check("锚点双标记与快照 marks（BN 块 id 版）", anchorTest.wA === "a" && anchorTest.wB === "b" && anchorTest.badgeA && anchorTest.badges === 2 && anchorTest.markA && anchorTest.markB, JSON.stringify(anchorTest).slice(0, 300));
+  check("Ctrl+点击同块切换取消锚点", anchorTest.toggleOff.a == null && anchorTest.toggleOff.b != null && anchorTest.toggleBack.a != null && anchorTest.toggleBack.b != null, JSON.stringify({ off: anchorTest.toggleOff, back: anchorTest.toggleBack }));
   check("锚点定位 insert_image 路径与徽章取消", anchorTest.calcAnchor.ok && anchorTest.calcText.ok && anchorTest.afterBadgeClick.a == null && anchorTest.afterBadgeClick.b != null, JSON.stringify({ calcA: anchorTest.calcAnchor, calcT: anchorTest.calcText, after: anchorTest.afterBadgeClick }));
 
   // 行动清单（BN 原生块）：点击条目直接编辑、Enter 拆条目、checkbox 点击切完成态。
@@ -681,4 +699,9 @@ const model = http.createServer((req, res) => {
   console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
   if(fail) process.exitCode = 1;
 })().catch(err => { console.error("FATAL:", err); process.exitCode = 1; })
-  .finally(() => { bridge.kill("SIGTERM"); model.close(); setTimeout(() => fs.rmSync(tmp, {recursive:true,force:true}), 100); });
+  .finally(async () => {
+    /* FATAL 路径也要关浏览器：firefox 子进程会吊住 node 事件循环，失败用例会变成无限挂死 */
+    try{ await browserRef?.close(); }catch(e){}
+    bridge.kill("SIGTERM"); model.close();
+    setTimeout(() => fs.rmSync(tmp, {recursive:true,force:true}), 100);
+  });
