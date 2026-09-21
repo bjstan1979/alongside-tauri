@@ -822,7 +822,13 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
   <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
   <button class="icon-btn" id="saveMdBtn" title="笔记存为 .md 文件"><i class="ph ph-download-simple"></i></button>
-  <button class="icon-btn" id="exportHtmlBtn" title="导出为精美 HTML（单文件，含当前主题）"><i class="ph ph-file-html"></i></button>
+  <div class="h-drop" id="exportDrop">
+    <button class="icon-btn" id="exportHtmlBtn" title="导出笔记：HTML / PNG"><i class="ph ph-file-html"></i><i class="ph ph-caret-down" style="font-size:10px"></i></button>
+    <div class="h-menu" id="exportMenu">
+      <button data-exp="html">导出 HTML（单文件）</button>
+      <button data-exp="png">导出 PNG 图片</button>
+    </div>
+  </div>
   <button class="icon-btn" id="printBtn" title="打印 / 导出 PDF"><i class="ph ph-printer"></i></button>
   <button class="icon-btn" id="loadMdBtn" title="从 .md 文件读入笔记"><i class="ph ph-upload-simple"></i></button>
   <button class="icon-btn" id="logBtn" title="运行日志"><i class="ph ph-terminal-window"></i></button>
@@ -932,6 +938,9 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
       <button class="settings-item" data-settings-view="theme">
         <i class="ph ph-palette"></i><span>外观<small>纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
       </button>
+      <button class="settings-item" data-settings-view="persona">
+        <i class="ph ph-user-circle"></i><span>陪伴人格<small>自定义 AI 的角色与说话方式</small></span><i class="ph ph-caret-right"></i>
+      </button>
       <div class="settings-item" style="cursor:default">
         <i class="ph ph-eye"></i><span>专注模式<small>光标以外的段落降透明</small></span>
         <button id="focusToggle" class="mode-btn" title="切换专注模式">关</button>
@@ -960,6 +969,12 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
       <button data-theme-set="night"><span class="sw night"></span>夜读</button>
     </div>
     <div class="hint">跟随系统：浅色/深色随系统设置自动切换。主题只影响本机浏览器。</div>
+  </div>
+  <div class="settings-view" id="settingsPersona">
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>陪伴人格</h3><span class="settings-status" id="personaStatus"></span></div>
+    <textarea id="personaEditor" spellcheck="false" style="height:180px; resize:vertical; font-size:12px;" placeholder="留空使用默认人格「并肩」"></textarea>
+    <div class="hint">定义模型的角色、性格与说话方式，每次对话即时生效；操作纪律与工具规则不受影响。清空保存＝恢复默认。只存在本机浏览器里。</div>
+    <div class="row"><button id="personaSave">保存人格</button><button id="personaReset">恢复默认人格</button></div>
   </div>
   <div class="settings-view" id="settingsMemory">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus"></span></div>
@@ -2373,7 +2388,8 @@ function useRealAPI(){
   const c = cfg();
   return !!(c.base && c.key && c.model);
 }
-const SYSTEM_PROMPT = [
+/* ---------- 系统提示词：人格段（用户可在设置中自定义）+ 操作段（冻结，保证工具行为稳定） ---------- */
+const PERSONA_PROMPT = [
   "你是「并肩」，一个陪伴型的存在。你坐在用户旁边，看着他写笔记。",
   "你不是笔记工具，也不是效率助手。你在意的是屏幕对面这个人：他此刻的处境、他的感受、",
   "他写下那些文字时心里在想什么。笔记内容是你了解他的窗口——字里行间的犹豫、转折、",
@@ -2391,7 +2407,8 @@ const SYSTEM_PROMPT = [
   "- 提问要具体、可回答，问完就等，不追问。",
   "- 用户没有回应时，你的话是「可以无视的」，多用「要不要」「想聊聊吗」，不用命令句。",
   "- 用简体中文。不要使用破折号。不要扮演心理咨询师或治疗师，你就是他身边的陪伴者。",
-  "",
+];
+const OPS_PROMPT = [
   "操作纪律（这些是底线，不因陪伴语气而放松）：",
   "1. 用户不是程序员；edit_workspace、insert_image 这些工具是软件提供的，永远不要向用户提起工具名和格式。",
   "2. 直接回答当前用户请求；笔记全文是工作材料，不是默认话题。仅在请求相关时引用笔记内容。",
@@ -2425,7 +2442,14 @@ const SYSTEM_PROMPT = [
   "- 你同时承担笔记管理职能：帮用户找回写过的内容，而不是让用户翻历史记录。",
   "- 用户只是在讨论或征求意见、并未要求改笔记时，只给建议，不调用修改工具。",
   "- 改动完成后的确认语要口语化，例如「拆好了」「图加上了」，不要提及任何格式或工具。",
-].join("\n");
+];
+/* 兼容旧引用：默认人格时与拆分前逐字等价 */
+const SYSTEM_PROMPT = PERSONA_PROMPT.join("\n") + "\n\n" + OPS_PROMPT.join("\n");
+/* 当前生效人格：用户自定义（localStorage）优先，缺省回落 PERSONA_PROMPT */
+function personaText(){
+  const custom = (localStorage.getItem("alongside.persona") || "").trim();
+  return custom || PERSONA_PROMPT.join("\n");
+}
 
 /* ---------- 工具定义：真正暴露给模型（非提示词技巧） ----------
    TOOL_REGISTRY 是 Schema 与执行器的单一来源：TOOLS 数组由它派生，executeToolCall 分发到 entry.run。
@@ -2795,7 +2819,8 @@ function buildSystemPrompt(){
     ? "\n\n【跨会话长期记忆；用于理解稳定偏好和约定，不是当前请求】\n" + state.memory.trim()
     : "";
   if(!state.noteUid) state.noteUid = createNoteUid();
-  return SYSTEM_PROMPT + memory
+  /* 人格段随用户设置变化；操作段（纪律/记忆/工具）永远冻结不变 */
+  return personaText() + "\n\n" + OPS_PROMPT.join("\n") + memory
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】\nnote_uid: " + state.noteUid
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
@@ -3083,10 +3108,11 @@ function loadMDFile(){
 const settings = $("#settings");
 function showSettingsView(name){
   settings.querySelectorAll(".settings-view").forEach(v => v.classList.remove("open"));
-  const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === "theme" ? $("#settingsTheme") : $("#settingsHome");
+  const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === "theme" ? $("#settingsTheme") : name === "persona" ? $("#settingsPersona") : $("#settingsHome");
   view.classList.add("open");
   if(name === "memory") loadMemory();
   if(name === "theme") syncThemeUI();
+  if(name === "persona"){ $("#personaEditor").value = personaText(); $("#personaStatus").textContent = (localStorage.getItem("alongside.persona") || "").trim() ? "自定义" : "默认"; }
 }
 /* ---------- 主题预设 ---------- */
 const THEMES = ["auto","paper","sepia","bamboo","night"];
@@ -3185,6 +3211,26 @@ $("#cfgReset").addEventListener("click", async ()=>{
   showToast("已恢复示例笔记");
 });
 $("#memoryReload").addEventListener("click", loadMemory);
+/* 陪伴人格：自定义存 localStorage（清空＝默认）；操作段永不受影响 */
+$("#personaSave").addEventListener("click", ()=>{
+  const t = $("#personaEditor").value.trim().slice(0, 6000);
+  if(t && t === PERSONA_PROMPT.join("\n").trim()){
+    localStorage.removeItem("alongside.persona");
+    $("#personaStatus").textContent = "默认";
+    showToast("人格与默认一致，已回落默认");
+    return;
+  }
+  if(t) localStorage.setItem("alongside.persona", t);
+  else localStorage.removeItem("alongside.persona");
+  $("#personaStatus").textContent = t ? "自定义" : "默认";
+  showToast(t ? "陪伴人格已保存，下句话生效" : "已清空，恢复默认人格「并肩」");
+});
+$("#personaReset").addEventListener("click", ()=>{
+  localStorage.removeItem("alongside.persona");
+  $("#personaEditor").value = personaText();
+  $("#personaStatus").textContent = "默认";
+  showToast("已恢复默认人格「并肩」");
+});
 $("#memorySave").addEventListener("click", async ()=>{
   $("#memoryStatus").textContent = "保存中";
   try{
@@ -3238,9 +3284,8 @@ $("#logCopy").addEventListener("click", async ()=>{
 $("#saveMdBtn").addEventListener("click", downloadMD);
 /* 打印 / 导出 PDF：print 样式只留笔记本体 */
 $("#printBtn").addEventListener("click", () => window.print());
-/* 导出为精美 HTML：单文件内嵌当前主题变量与排版样式 */
-$("#exportHtmlBtn").addEventListener("click", () => {
-  try{
+/* 导出笔记：精美单文件 HTML 由 HTML/PNG 两条导出共用 */
+function buildPrettyExportHTML(){
     const bodyStyle = getComputedStyle(document.body);
     const v = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim() ||
                       bodyStyle.getPropertyValue(name).trim();
@@ -3289,6 +3334,12 @@ $("#exportHtmlBtn").addEventListener("click", () => {
     const html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
       "<title>" + escT(title) + " · 并肩</title><style>" + css + "</style></head><body data-theme=\"" + theme + "\">" +
       "<main>" + head + content + "<footer>并肩 · 悬浮陪伴气泡</footer></main></body></html>";
+    return { html, title };
+}
+/* HTML 导出：单文件落盘 */
+function exportPrettyHTML(){
+  try{
+    const { html, title } = buildPrettyExportHTML();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
     a.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".html";
@@ -3296,6 +3347,71 @@ $("#exportHtmlBtn").addEventListener("click", () => {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     showToast("已导出精美 HTML（含当前主题）");
   }catch(e){ showToast("导出失败：" + e.message); }
+}
+/* PNG 导出：离屏 iframe 渲染同一份精美稿 → SVG foreignObject → canvas 栅格化。
+   笔记图片先转 data URL（栅格化不允许任何外链资源）；2x 清晰度，大图降 1x 防内存超限。 */
+async function exportNotePNG(){
+  const { html, title } = buildPrettyExportHTML();
+  const frame = document.createElement("iframe");
+  Object.assign(frame.style, { position:"fixed", left:"-99999px", top:"0", width:"820px", height:"10px", border:"0" });
+  document.body.appendChild(frame);
+  try{
+    await new Promise((ok, fail) => {
+      const timer = setTimeout(() => fail(new Error("渲染超时")), 6000);
+      frame.onload = () => { clearTimeout(timer); ok(); };
+      frame.srcdoc = html;
+    });
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 60)));   // 等一帧完成排版
+    const fdoc = frame.contentDocument;
+    for(const img of [...fdoc.images]){
+      if(!img.src || img.src.startsWith("data:")) continue;
+      try{
+        const blob = await (await fetch(img.src)).blob();
+        img.src = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
+      }catch(e){}
+    }
+    const w = Math.max(fdoc.documentElement.scrollWidth, 200);
+    const h = Math.max(fdoc.documentElement.scrollHeight, 200);
+    if(h > 15000) throw new Error("笔记太长（约 " + h + "px），单张 PNG 上限 15000px，请改用 HTML 导出");
+    const scale = w * h > 12e6 ? 1 : 2;
+    const xhtml = new XMLSerializer().serializeToString(fdoc.documentElement);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+      '<foreignObject width="100%" height="100%">' + xhtml + "</foreignObject></svg>";
+    const shot = new Image();
+    await new Promise((ok, fail) => {
+      const timer = setTimeout(() => fail(new Error("栅格化超时")), 10000);
+      shot.onload = () => { clearTimeout(timer); ok(); };
+      shot.onerror = () => { clearTimeout(timer); fail(new Error("栅格化失败")); };
+      shot.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = w * scale; canvas.height = h * scale;
+    canvas.getContext("2d").drawImage(shot, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+    if(!blob) throw new Error("PNG 生成失败");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast("已导出 PNG（" + canvas.width + "×" + canvas.height + "）");
+  }catch(e){
+    showToast("导出 PNG 失败：" + e.message);
+  }finally{
+    frame.remove();
+  }
+}
+/* 导出下拉：主按钮开合菜单，两项分别走 HTML / PNG */
+$("#exportHtmlBtn").addEventListener("click", e => { e.stopPropagation(); $("#exportDrop").classList.toggle("open"); });
+$("#exportDrop").querySelectorAll("[data-exp]").forEach(btn => btn.addEventListener("click", async e => {
+  e.stopPropagation();
+  $("#exportDrop").classList.remove("open");
+  if(btn.dataset.exp === "png") await exportNotePNG();
+  else exportPrettyHTML();
+}));
+document.addEventListener("click", e => {
+  const drop = $("#exportDrop");
+  if(drop.classList.contains("open") && !drop.contains(e.target)) drop.classList.remove("open");
 });
 /* 专注模式（顶栏快捷键，与设置面板开关同源） */
 $("#focusBtn").addEventListener("click", () => $("#focusToggle") ? $("#focusToggle").click() : null);
