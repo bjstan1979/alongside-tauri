@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:263803c3c0e6802efa928e61391c0bb663ed1246123a15287fc8ec878c9566a9",
+  "claims": [
+    {
+      "id": "claim_07065d70dabe4c5cb7dc4010f0ab745f",
+      "statement": "alongside-bridge.js is a Node.js HTTP service that hosts the static note UI through a strict whitelist (alongside-notes.html / alongside-pm.js / alongside-md.js / alongside-pm.css / vendor/mermaid.min.js, plus regex-gated /images/ and /bn-assets/), exposes /api/* endpoints for SQLite persistence, mmx image generation, AnySearch web search/extract, and per-user memory file I/O.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L1-L10",
+          "version": "repo-lines-v1:sha256:620e3f1db48a76cf5a314c2fdd4cde4e4c2ef5dabff6a45a1fad5ae267b1cd8e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1OWM0Nzg3MmI3MWYxMjU4OTk0Mjg5MjQ2NGU3NjRjMGRiMzUwYzIwYjcyMjI4NjQ1NjE1Y2MzNmUwYTA3MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ZGZkNWM2NWQyZjM2ZmMyMWM5N2JjMjdjYTE3MTEwYmZjYjRlNDNhOGNkMjI4NjQ3NWJjNmFkNWM2NWNlMmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0YmFjNDliMDY5NDFiNzVjNjI1OGRhYzYxODUzMDJmZTg2MWQyMjlmMDlmNzliMDg1NDY0ODUxODNiYTA1ZjQifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L240-L298",
+          "version": "repo-lines-v1:sha256:f3947d5270f279f3006c0171942105d29ff1fde4fd8a86d59f042df072e03ad7:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzNjRlYTk0NTY1YmJhODAzMWMyOWE3Yjk3MGUzZjIyN2Q3NzBiM2NlZmM3NTBmMThkNTUzZjNhNDc3YjExMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4OGEyYTFlOGZlNzFlOTY3ZjBjOGQ4ZTE5NzdkODg0Mzg3NzUxMTE5NDU4MjJhZTg5OTllZmZiOTdjM2Q4NzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1NWNjYTJlZjA0MzdkNjFkOTUxMDZkZWVkMTNmYzJkM2FhNDczNWRjY2U2OGQ0OGY1NDlmZmE1MWYwNWEyMTAifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L643-L697",
+          "version": "repo-lines-v1:sha256:d4c90c7376552fd6c112dfa4fec93c88405d9166f7ebb93c4589bbca086b80b8:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlMGE1Njk0NDk1YzA5OTM1MDU1Mzc5YmI2OGNiY2MxYjcxNzc4YTgyNTA4NTI0ZTBlMDIxNjdkMTI0NDIyZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiNGU1YjVmYWZmYzJmNzVhZjViMmNiMjllMDg4ZDk2NDgxMTU5ZjNkZjBiYjM1OWY3NmViMmQyZTYxYzE3YTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2OTE4MTJhYzg5MzQ2YzlkOGU1NDk3NzQ2ZjAwYTQ0NGNjYmQ4M2UxNWRlOTExZDc0ZDM4MGYxNWM0NGQ0YzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_42b334d51e9346c7840df79c6221e472",
+      "statement": "On first boot the bridge generates a 16-byte hex token with crypto.randomBytes, writes it to .alongside-token in the bridge root with mode 0o600, prints it to the terminal, and serves it for every subsequent /api/* auth check; ALONGSIDE_TOKEN env var overrides the file when present.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L42-L50",
+          "version": "repo-lines-v1:sha256:000899a079611a9051fd372e3183b24d6d77ea29d4524fcebc672b2557a58fb9:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWJjYmRmMjNjNzBmNTNiODdmY2I0Njk3MjQ4N2E2ZWVhZTIxMTJlM2RjOWU4NDc5OGFjYzdiOWIxNTdmNTgzZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2NlNDA0ZTk0YjU4MmFhYTE4Y2Q4MGM2OGVmZDE0YTMzNjYzNGM0YjI4NDdiMTBiZTEzNmJhNTBiYTU4Zjk5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGQwMTQ5MTljMjQ1YTc1NWJlZmM0OWQ5YzVjMDY5MjMxZTE4NTNhN2NmYmRlNDI1YjY2YTZlMmQ5ODFhNTM5OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTNmMmIzMWY0MTMzZmM3YTY2MzFiNmRmNDZkMjQ3ZTgzY2IyYWZlNzI4NmFjYjNhYmRjMDYwZDAwNDkzYWJjOCJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L699-L704",
+          "version": "repo-lines-v1:sha256:5e9fcccb095da57c1083e60e229ee0ff5570ccbb4ac286893655a809ebd46687:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDU4Y2RlODFlZjY5NjkzYTQ1MjE3ODkwZmVjYWIwYjA5OGJhMzZjYjY2MzcxZTQzODlhYjcxMTBhYmQwMDQ3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWIxZWExNWEwZjdiMWQ3NzQxYzA5MmRlODAyZDM5ZmRhNDQzNGVjZjA1Zjk0MzU4YzZmMzY5Y2E5MTE2ZTIyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_13e8b7881f5f4a54a676d8b62f5b01d9",
+      "statement": "The bridge uses node:sqlite synchronously (DatabaseSync), enables WAL journaling (PRAGMA journal_mode=WAL) so external sqlite3 readers do not block writers, and sets PRAGMA busy_timeout=3000 to wait rather than fail SQLITE_BUSY when the same file is written by another process.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L19-L19",
+          "version": "repo-lines-v1:sha256:3ee8562c774cdb959480aa0139d5a4426084105fde9b121e3992ceeb705f37ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2VlODU2MmM3NzRjZGI5NTk0ODBhYTAxMzlkNWE0NDI2MDg0MTA1ZmRlOWIxMjFlMzk5MmNlZWI3MDVmMzdmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2VlODU2MmM3NzRjZGI5NTk0ODBhYTAxMzlkNWE0NDI2MDg0MTA1ZmRlOWIxMjFlMzk5MmNlZWI3MDVmMzdmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjk4YzBjNTEyNWI2Yzg2NTlkMDcwMWZhMWUwNDVjZTJiODc1YTJkZWU0NmU0MDAxYTFhNzQyYmY3MTg3MGRmOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmNiY2Q1NTA2ZjEyMzgzZmQ4NzM0M2UzZmJkYTYwNzdhNDE2Yjk4N2M2MDY1NGU1OWMwNDQ3MjRmZWNlYzMzMiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L68-L70",
+          "version": "repo-lines-v1:sha256:f6886f14bb7f38041067a710f4257f31802172c400973636d723047e12cc1039:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2RmNGYzNTM5MTA5MzNkNGM5MmE1MmE3YzFiZDkxNjIwNmYzNjFkMTFlZjY2M2UxNGM5YjhkNzAwNTQ2MTNjNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzg0MWNjNWY4ZTg3ZjlhYzU3ODc2NWQ5NzA4MThhNDI0NTk1ODdmNDQxNTg5MjI2MzMwMjkyNWExMjVjMzgwMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzBlNWQzYTk3M2M5M2I0ZjJlNTIwOWNlZTZlYjE2NTQ2M2Y1NGY1NjkwZmIwODY3ZDUxZGIzY2EwYzM0OTgyYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWIwYWEwNDEwZTcwZDNiMjc1NTdhZWQ4YzM0MTBhZTUxZWQxMGIyYzRiOTUzZjUzMGQ1MGMxODljYjc2ODVhNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3e119e5016854ac69df0027eeedab9ed",
+      "statement": "There are five SQLite tables: messages, events, state, notes, users. The notes, messages, and events tables all carry a `user` column (added by the multi-user data migration), every per-user query filters by `WHERE user=?` with the auth-derived USER, and the legacy single-tenant indexes idx_notes_session/idx_messages_session are dropped in favor of per-user composite indexes (idx_notes_user_session, idx_messages_user_session, idx_events_user_id).",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L152-L183",
+          "version": "repo-lines-v1:sha256:6175b724faed2db75cafffa85878b4eb219cdd8c7161b5af5ad4bba5a323a61a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0ZGIxYzQzMGYwNmVlMWE0MzJlMDlmM2FiYmY5YWQ2ZjAxMDA1NjVhZjM1YWUxMmRiOGY1YWUyZjEzMDY1ODMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmN2JlOGMxODdmMzk5MDE4MjNhNzg5MjBmYmI0Y2ZiYWFmZjA5Nzk1ZDY5NWUxOWUyOGRiOTEzYjZhYTAyNzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwZWUxZjJlNzk4ZWNjZWI2ZTdlZWFmODYyNDcwMzQ0MmIyM2VhMzM5NzM1MThkYTlmYmY4NGIwNGFmZDY1YmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0ODk4ZjViZTJlMDZhYTc4YTY2MTMwNzRjZDU3ZDEyMzdlNmJjYmYxYTM0MGU2OTZhNDFmMmI5MmQwOWE3YmQifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L71-L113",
+          "version": "repo-lines-v1:sha256:8e4ef30f8a3bfecb7a1c79196e6eac7b788da69246fcb29eca4a460f1c39bcca:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2NWUwZWI1MjYwZWE0ODY3NWYyNzk0YjJlNDI4Y2YxM2VhN2RkNjg5ZGE2OWU1NTU1YzQxZmUyNjQ5YmExYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmN2JlOGMxODdmMzk5MDE4MjNhNzg5MjBmYmI0Y2ZiYWFmZjA5Nzk1ZDY5NWUxOWUyOGRiOTEzYjZhYTAyNzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2ODg2ZjE0YmI3ZjM4MDQxMDY3YTcxMGY0MjU3ZjMxODAyMTcyYzQwMDk3MzYzNmQ3MjMwNDdlMTJjYzEwMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0NThmYjJkMDgyY2ZkZmE0ZTY2ZmIzMzI2ZGU5MDUxNzRlMmZlOTc1YzkwNjg0NmZiYTJmY2YwMDdmYzY2YjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5f523e2e17e7493b87bb89a4a28fa7fc",
+      "statement": "notes.note_uid is an immutable identity stamp produced by noteUid() as n-YYYYMMDD-HHMMSS-<8 hex>; a BEFORE UPDATE OF note_uid trigger aborts any rewrite, the save routes verify the format with /^n-\\d{8}-\\d{6}-[a-f0-9]{8}$/, and legacy rows with null/empty note_uid are backfilled on boot (duplicates re-rolled, no rows deleted).",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L125-L176",
+          "version": "repo-lines-v1:sha256:c7b868a43937afe35fd0529d8e7bce62aad9bb2f4d8f64e9cfeab26661f6cfa3:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3OTI5NTFkYzkwNmI4Yzc0ZDFlYjRkMWQxNmYzZDc5MWNmNDEyM2JkZTg0YWVjYTMwNjk0NWM5M2M4NjE2MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5MGU5YmIzN2UxNjhhMDZlZjM5MmU5MzBjNjliMDVjYjAwMmNmNzE4ZmRkMWJhN2E4MWM1YzI5NmYxNjJkMDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkZGRlZWYxNzRhYzk4MmY2YTkyMDFlOTU1YjQwMGMwNDBmMDVjMDFjOTgzN2JkOWMwYjUzNTAyNjdjMzhkZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhMThhMjcxNjg4MmMyOWI0ZTYwZjNlNzRmMjIwY2JmZWQwNTU2YTNiMzIwYzQxYWU5YTRjN2NhMTAyZGU1ZGIifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L28-L35",
+          "version": "repo-lines-v1:sha256:6ccc9eaa40574b971c73ca46e5bd79eec7b0f4b72c48174cfd3a290181583e4f:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzJhOTViNWUwNWIwOWRjNTQ0ZGJjYzJlODA1NmIxZDg2ODdmZmU3NTI3NGY0ZGFjMTRlNjYxMDNlMDY5NzBlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDVhMTQ0MThhNjJiNjc4NTI4NjM5NWZhMDU1ODJlYTg5MGM4NzQyYTA1MjQxMDhlNWQ0YWMwZTc1NmY5ODc3NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTBmNzBiMTI0MDZiMGQ0ZTE1ZmI4NmJlZjVmNDMwOGEwNGU5YjM1YTc4NDdjNjFlY2JmYThiZWQzNjBmMTZiNiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L418-L418",
+          "version": "repo-lines-v1:sha256:8967e54a0497b609f921d6b0b31e67d0407febf817fff64742fd1906c86296be:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODk2N2U1NGEwNDk3YjYwOWY5MjFkNmIwYjMxZTY3ZDA0MDdmZWJmODE3ZmZmNjQ3NDJmZDE5MDZjODYyOTZiZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODk2N2U1NGEwNDk3YjYwOWY5MjFkNmIwYjMxZTY3ZDA0MDdmZWJmODE3ZmZmNjQ3NDJmZDE5MDZjODYyOTZiZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmFkMTRjODhjZDAxOWNlMGYxOWQ4NTQzMmQ4MDlmOTRjODIzZGE2YTdjZGMxNzhlMjMzYzllODNlMDA1M2QwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzNjNjRjMTFiMzM1MjUxNmI1NjdlZWE5MDgwNjM0YThlN2UxZDNhZGY1ZDM2MmRhY2YzYWFkYzc1NjNlYzQ3ZiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L454-L454",
+          "version": "repo-lines-v1:sha256:ece4dfa5c9736dcda3bab10bbcdba9780bda74346bca05d9c2aa97a5aaf87448:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWNlNGRmYTVjOTczNmRjZGEzYmFiMTBiYmNkYmE5NzgwYmRhNzQzNDZiY2EwNWQ5YzJhYTk3YTVhYWY4NzQ0OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWNlNGRmYTVjOTczNmRjZGEzYmFiMTBiYmNkYmE5NzgwYmRhNzQzNDZiY2EwNWQ5YzJhYTk3YTVhYWY4NzQ0OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDBmMjFkY2E2MzczMzkwYmRiNDNjN2QxMzkzOWZjOWNkMjM1MGJjZjFlY2IwNjVjNjgwZmQ2Y2I2ZTY3NTUxMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGY3MzMxYWQ3Mzc3MWQ2YzI5MThkZmI2YTdlYmY5MjNjNjA4YTc2MWI4NmY3ZjNiYzhiNDEwMzg0OWQ2MzY4YiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a652c49fa86f47099b2fbe75b9597227",
+      "statement": "There are two identity tiers: an \"owner\" whose token comes from ALONGSIDE_TOKEN or .alongside-token (auto-generated on first boot) and whose id is the literal string \"owner\", plus secondary users stored in the users(token, name, created_at) table with their own 16-byte hex tokens created via POST /api/users.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L152-L156",
+          "version": "repo-lines-v1:sha256:3d225166f60346597c9a2b22364e6437c901ddc0b9f96b7e85b0cd59d8fc94a5:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRkYjFjNDMwZjA2ZWUxYTQzMmUwOWYzYWJiZjlhZDZmMDEwMDU2NWFmMzVhZTEyZGI4ZjVhZTJmMTMwNjU4MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE5NTcwYjBmNjYzMTg3MmFjZjk5M2RmZTI2NjEwYjJjMWRlNjRiNGIwY2ZmYmI1N2RmZjQwY2FiYmI0ZTMzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzBlZTFmMmU3OThlY2NlYjZlN2VlYWY4NjI0NzAzNDQyYjIzZWEzMzk3MzUxOGRhOWZiZjg0YjA0YWZkNjViZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTUxODFmMGFiNzE4M2QxNDE5YmQ5OWVhZWJlM2FmN2Q0ZDVlZGQ3ZDE5ZjI0MDU5YzUyNjY0MTNiMTEzMGNjNSJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L42-L50",
+          "version": "repo-lines-v1:sha256:000899a079611a9051fd372e3183b24d6d77ea29d4524fcebc672b2557a58fb9:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWJjYmRmMjNjNzBmNTNiODdmY2I0Njk3MjQ4N2E2ZWVhZTIxMTJlM2RjOWU4NDc5OGFjYzdiOWIxNTdmNTgzZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2NlNDA0ZTk0YjU4MmFhYTE4Y2Q4MGM2OGVmZDE0YTMzNjYzNGM0YjI4NDdiMTBiZTEzNmJhNTBiYTU4Zjk5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGQwMTQ5MTljMjQ1YTc1NWJlZmM0OWQ5YzVjMDY5MjMxZTE4NTNhN2NmYmRlNDI1YjY2YTZlMmQ5ODFhNTM5OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTNmMmIzMWY0MTMzZmM3YTY2MzFiNmRmNDZkMjQ3ZTgzY2IyYWZlNzI4NmFjYjNhYmRjMDYwZDAwNDkzYWJjOCJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L542-L554",
+          "version": "repo-lines-v1:sha256:77df15d5be2297414f669eeb8ea330da65a93140c5c191cd093ba145ca419d2f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5MDk0ODc2NDA2N2FlYjQyZmExMzA1OGI0ZGU1M2RjZDdiNGIzNDk1YmNkYWM3OTQ4ZDk3NjU4OGFmZDExYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkZTE3YzIxZTM2NTUxOTJhY2UzNTU4M2U5ZDllMGJlNzQzNmM5MTRhNzFjNjYxNmZjZGJmMTA4MWM5NWE0OTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZlMDJlMTIwZjYwODU2MmMwZmE2NTE3NWFjOTRjZGE2YjYyZGI4ZDJkMjQwM2YwOWE1YmQ4NzdiMmFjZWM2NzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d7dece4bb1ef4a1a8280cfb5e5e08bf3",
+      "statement": "authUser() refuses any users row whose lowercased name equals \"owner\" (a historical hardening against a sub-user inheriting owner privileges), the literal name \"owner\" is rejected on user creation, and the owner token is compared via crypto.timingSafeEqual inside Buffer-wrapped equal-length inputs (tokenEqual).",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L52-L63",
+          "version": "repo-lines-v1:sha256:6dfc35a0739f83717282fec3f5a86c17429e17aaf92e4bc44518148a300f50de:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmODlmYWRlMzYxNzM0M2M2NjVhMGUxZGYxOTZhZGEwNjVlZmU2OTFkNDU4MjcwMDU3MDczNTJmZTQ5MDk4NDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYzRhNGFhMDc0Nzk1ZDE0ZGI5OWFlNTljNjZlMmYyYzNiNmViY2Y4MGVjYjdkYTNkY2UwZTUxNTk0ZGQ1OWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0OTk3ZmU5NTJkMzIxMzM5Y2NmMWIyODA1OWI1M2NiZTZiMTMzMWVkYjRmODY0ZDk1ZTIyMjE4NjI0NWMzMTkifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L547-L547",
+          "version": "repo-lines-v1:sha256:b0c7e2dd79339d63560b189952e8cc6329c31528ee11018319b4df7d00f88a7a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjBjN2UyZGQ3OTMzOWQ2MzU2MGIxODk5NTJlOGNjNjMyOWMzMTUyOGVlMTEwMTgzMTliNGRmN2QwMGY4OGE3YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjBjN2UyZGQ3OTMzOWQ2MzU2MGIxODk5NTJlOGNjNjMyOWMzMTUyOGVlMTEwMTgzMTliNGRmN2QwMGY4OGE3YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmIyNzI2ZjM4MjVlYzg5MmI1ZjgxYmVlZmUwMTZlNzAxYTc5ZWIzNjY1OWE4YzM5MThhMDhjZDBhOWY1MTM3ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQ4NzNmNWM3OWU2MTYwNTQzMTIzYTIwYjI3NjNjZDlhODVlNzI0MmE4N2RiN2U0Mjc1YWRiYzEyNWEyNjJiNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5d262e99cac54655aa1ae8cb41c2eed2",
+      "statement": "Every /api/* request must carry the auth token in the X-Alongside-Token header (preferred) or in a ?token= query parameter (for callers that cannot set headers such as sendBeacon); missing or invalid tokens return 401 from the dispatcher before any handler runs.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L57-L63",
+          "version": "repo-lines-v1:sha256:5496f844dde3ed4cd028a6b053dd9e673bd224bf3586230cc16caffa73b732ff:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjNkODU4NmNlZjVlNTlmOWExOTRmODExMzg5ZTYzNWIyM2RhNDZjNzRkNjBjZWQ4MWMyYTI2YzgxMzY3ZTFhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmFlZDhlZGU1YjEzN2EzODc0MjcxMDA1MmQ1NmMyM2EyMjgyN2E0MzQwNjRiYTE2MmVkNzdkMDA2ZTIwMzg4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjQ5OTdmZTk1MmQzMjEzMzljY2YxYjI4MDU5YjUzY2JlNmIxMzMxZWRiNGY4NjRkOTVlMjIyMTg2MjQ1YzMxOSJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L661-L666",
+          "version": "repo-lines-v1:sha256:32e36d4bbf3adf1e860524b40fcca00cec250cc1eda686ea7858cbfb7a0cdec7:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJiNzUzOGJlMWJmNWVmN2MwYTU2MjNmZjdhM2I0YTIxMTc3ZjBlNTYxZDBjNGY4MDA0MjBkMjdiODFmMzBmNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjdlNTc4OGQ1ZDlkNzNkMjRhODFkYmMwYTVhNzRiZmE4MmM5YzNiM2FmOTllNTJhZjc5NmU5MGI0NjhhOGEzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGIyNGMzYTE2MjljNDQ4MmEyNTA5ZWQ5Nzg1ODYxNGRmZjYzOWI2MjQyMGNmYTFlYTMwMjU4MzI4Nzk0ZjU3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWExNzFmY2M2NTBiM2FkOThjZTFjMTMxZjM0ODJkNWJjMTIzN2FkZTgxOWQyZTc5MWU1NTkzZjZmOWFjNDI3MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e4a3728174734ccf89b6508137f91806",
+      "statement": "CORS headers (Access-Control-Allow-Origin/Methods/Headers, Vary: Origin) are echoed only when the request's Origin matches the request's Host (same-origin) or is explicitly listed in the EXTRA_ORIGINS set loaded from the comma-separated ALONGSIDE_ALLOWED_ORIGINS env var; any other cross-origin request to /api/* is rejected with 403 {\"error\":\"origin not allowed\"} before auth runs.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L641-L665",
+          "version": "repo-lines-v1:sha256:87c58a620215e5b53fe4c8e4b38f440b5fdf68f101da37d868c7b06ad39ee003:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmOWFhNWU2ZTA1ZWRjNjUzOWRkMzg2YjQ4ZWNlM2ZhZTkzOWRlMTk1MTJmNjgzY2ZkNjMxNTZlZDViZjY3NzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkMjdiZWY5YjM4YzMzNzlhZDRkM2U2ZTAyYzIyMTNhY2M0OGJmMmY4NzY5NGY0ZjU3MGVlOTc5YjI0MjJkNTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjZGU3MmRiZThlOTE2YzkwM2M1NzJiMmJlNDUwYmIxYjgwYzk5MTdiNzdkNGQ4OTQ4ODI0ODllMGE0ODA4ZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkYTJkYTI3YTNlNTI4YzdmMDgyNGFhZGZjYzQzMmVhODYwNDAyZWMzMmJjZjM3MTNhOWM0NDVlMTc0M2UwOTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2215165a56874d2e9d7ec66c6e67e9ce",
+      "statement": "Static files are served without an auth header (so <img> tags can load them) but only from a strict whitelist: alongside-notes.html / alongside-pm.js / alongside-md.js / alongside-pm.css / vendor/mermaid.min.js by exact name, plus /images/<name> and /bn-assets/<name> gated by /^[A-Za-z0-9][A-Za-z0-9._-]*$/ which forbids path separators and dot-prefixed names; anything else returns 404 and never touches the filesystem.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L312-L341",
+          "version": "repo-lines-v1:sha256:b6b8a939c35c212e17f1b78ecc9d4e3ecc8a431f19e779cf1c192ad783f70485:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwYzUzMTgwNWJiNDNkNjNlODMwNjYzZTNkOGUxOTA3ZGExYWU0Mjk1ZTJjMWM1OWMwMzE3YzhjODZmNzY2MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNjQzZGVhN2VjYzJhZmEzNDBhNjE0NmVlMjU2MjlmYzJjMTIxMDQzM2NiNDMxNzE2YjlhMWY1MzRmOTEyZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1NjhjYTE5NjI3NGM4OTBhYWZhZTc5NDVjM2Y0OWYzNTZkYjNjZWU0OTViMGNiNjQ5YTNkNDdlYjQxZTkxZjkifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L672-L690",
+          "version": "repo-lines-v1:sha256:40f0a02a8a490decbd9b1bc8050b0d8e7829ddcaddc6d114c4ddee52e9845a52:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2NTM1YjU0N2QyNGI1NWMxNWU4NTBhNzk5MTAxYWUwYTBiZmU2MzhlNjc1MzAyNmI5NTNjNzM0ZDllYmNlZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmOGM2ZGIyOTM2NTNhYTBmZWVlNjIxNjdkNTM4YTM4MTQ4NjI2YzE3ZDQxOTBkNTU5ZmZhNjVhZmE1NmY4NWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjOTc1MzMwMjI1YjA1ZjFjZmQxZmU1ZDc2OThmYTgzMWUzMDBhZmViNTQzZjE5ZDkyNGRjM2FlNTgzODZlZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlZmU3YTkwMzE3NDcyYzMxZmIxMDE5M2EyYmYwZTRmODJhYmVkMWEzZDRjYzQwZjJkZmQxOWM3NzhiYzY5NTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f05a0e1d3e564de9abea921837952583",
+      "statement": "POST /api/notes performs optimistic concurrency via expected_version on the notes.version column (mismatched versions return 409 with the current version); POST /api/memory uses expected_content for compare-and-set on the file body (mismatched content returns 409 with the current content) and caps write size at 256 KB.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L362-L378",
+          "version": "repo-lines-v1:sha256:db900d3bdfaf6f9a8df392845db92e2b230b245c856746aca5bde6cc62856b7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MmZhZmJjZWRhYjJiMjQzYjY1ZGYyZWFhZGQ4ZjFmMGUwMDMwYWY1YzAwOTQyODI3MGJjNmIwOTZkNGNhNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlMzQ0OWU0NDdkZTM1MjdiM2ZjMDc2MzU4NDlkOTMyMDhmZTM0MjhlZjdiMDBjM2MwYjUyMWFiOTRlMTJlMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3NzQ2MGM0MmIwM2Y0ZmU1NjQ3YTliMGJjMmE0ZjE1ZGE0Yjg5ZDI1MWZhOTg4YTcxNmFkMTgyZjJjYzg1ZWIifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L442-L483",
+          "version": "repo-lines-v1:sha256:8e297e0ab286135ba688bc95375da344ad11d57018572117e7eb2c7a4227168e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhODRhYTExNzBmZjRlYWI4MmY2NDdlNzc2ZDRiMTRkYjI5Y2E4YzY4MjEzYjZmNjUyMGE0YzU5NTg5NGY0MDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiNTYxZmM0MzVkNjhjZDhkNWFhMGU1MzQxNzRlNzdlNmI5YzFiODcwMjY4OGNiOWQ1OGI4YjEyZWJlYWZiOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiYzJlMGMwZjFmOWU3YmRiYzdjNWMxYTkwOGYxMDEzZWUyMzYzZDQxY2I1MGNiNjgwOTVhOWE3ODhiMWZkYzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_907d081771ca41458bfb06513bda9ea5",
+      "statement": "Memory files are written atomically: POST /api/memory writes content to <path>.tmp-<pid>-<ts> with mode 0o600, then fs.renameSync to the final path, then fs.chmodSync 0o600; the owner uses memory.md at the bridge root, secondary users use memory-<uid>.md via memoryPathFor(uid), and missing files on read return {content:\"\"}.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L25-L26",
+          "version": "repo-lines-v1:sha256:99027bf0ca7864a1e7419bf5ca149570977520b5d28e8b96bc818d25776cab77:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY2MTFkZTlhNjI5NmE1NzYxNjM1ZWJhOWZkYjJlODVlNDFmOWE1MWY5N2U4MGYxNjA4YzA1ZGI0NDMwMzJiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTAxNzFiY2VjNDQ3MjhiMWY1MDRlMDI4MGYwZTMwYTg5NjYzYjdmMzY5MzZmYmU3MDliMTczZTRlOTQ0YjExMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTk3ZmQ0MjcwZGEwMTc3MjIxNmRiNzkyM2FhZTkzMzMxOWU1MmVjYzQ2OGRhZmUwMThkYmViODQyY2JmYjJhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzVkZjVjYzUwOTQ2MGNjZDBmYWRjNWJhNWVlZGRkOTYwZjRhNDhkMzVhZGJlMmQ1ZDhkMTdhNDgwOWUxNzRkYiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L353-L378",
+          "version": "repo-lines-v1:sha256:8da48411946bafe3a20a6e4df97fd8a4f84b199c49ff0e50e1eb8eb0f408d191:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjZjA3NTJmYWRkZDk3NGNkNmE0NWJlZTVkYzVmNTMzMDcwYzQ5MGNiYjMwMDBhMWFhYWIzMzA1ODFiYmViZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljYzA5MmVlZGE3YjhmMzg0OGIzY2VjZmRlYTQ4ZmU0OTI1ZmIzNTZmODc3ZDA2MThjMGQ0NjBmZmYxNmMzMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3NzQ2MGM0MmIwM2Y0ZmU1NjQ3YTliMGJjMmE0ZjE1ZGE0Yjg5ZDI1MWZhOTg4YTcxNmFkMTgyZjJjYzg1ZWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d63bfea99d2c441280a06f316644835a",
+      "statement": "Image generation shells out to the local mmx CLI via execFile(\"mmx\", [\"image\",\"generate\",\"--prompt\",...,\"--out\",<tmpfile>,\"--quiet\",\"--non-interactive\",\"--timeout\",\"240\"]) with a 250 s subprocess timeout and 10 MB maxBuffer, reads the resulting PNG, returns it as data:image/png;base64,…, and POST /api/upload_image persists client-supplied data:image/(png|jpe?g|gif|webp);base64,... payloads to images/img-<ts>-<rand>.<ext> so editors can reference them via <img src=\"/images/...\"> instead of storing base64 in localStorage.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L264-L298",
+          "version": "repo-lines-v1:sha256:10e8d5532fa527d49ec1582e3d6522643cbd858de35002b5588d956a30c845e0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwNjg0NDQ3NzhjYjczODUxYzQxNWM5MTgxOTdmNTk0OTNhZjA5ZmEzMmZiZDZkNDJiZTU1MjQ2NWNiMGFjY2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2ZThlMjliMDgyNTY0MjVjOTIwYTViMWVmNGQ0ZjM2YjEyMTQwNTg3Mzk2MDcyMzEzZjg3YzVjZjhjOWNiZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1NWNjYTJlZjA0MzdkNjFkOTUxMDZkZWVkMTNmYzJkM2FhNDczNWRjY2U2OGQ0OGY1NDlmZmE1MWYwNWEyMTAifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L613-L638",
+          "version": "repo-lines-v1:sha256:c900d3c2f49eeee802875f873718185f3759a29cc95c883d9e025df9560e4169:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxZDYwMTdmYWQ2NDkxMTNjMjdiZWU1N2U4NmU0MDNlZWVmNDA1ZDk1MDliOWE4ODA3OGRkYzk4MDYxYWE2NDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3MjUyZWRlMTc3NTM1M2I0NGM2Y2I4MzIxNTBjMmM1MTczNTg5ZDMwMTE4YjI2NjE3ZmRlMWZmZmJlNjdkMTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYzYzljM2JmZDhiYzEzOGZjYWEwMzQ2ZDNjYWMyZTRiODdiZmE2MTAyMjk0OWY5ZDFhOWQ1MWQwMWFkNzQ4MmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_496c378882134b029cb105b51ab0d3ea",
+      "statement": "Web search and extraction delegate to the AnySearch Python CLI at ~/.agents/skills/anysearch/scripts/anysearch_cli.py via execFile(\"python3\", [ANYSEARCH, \"search\"/\"extract\", ...]) with cwd set to the script's directory; webExtract parses the URL with the WHATWG parser, rejects anything that is not http: or https:, and rejects URLs containing username/password credentials.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L240-L262",
+          "version": "repo-lines-v1:sha256:746007880d4f6fbd2cfc3ee5e6826932a39836281e432207fb4e4e2a8cb33773:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzNjRlYTk0NTY1YmJhODAzMWMyOWE3Yjk3MGUzZjIyN2Q3NzBiM2NlZmM3NTBmMThkNTUzZjNhNDc3YjExMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4OGEyYTFlOGZlNzFlOTY3ZjBjOGQ4ZTE5NzdkODg0Mzg3NzUxMTE5NDU4MjJhZTg5OTllZmZiOTdjM2Q4NzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiZDljMDZmMDlkYzI2OTMzODcxMGMyMjdjYTgzOGVlNTRjMjkwZTAwY2Y2NzBkNjQxOTI0YTkyZWM4NmYxYTkifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L585-L610",
+          "version": "repo-lines-v1:sha256:14cb73ffa6470071f82dd4e796ec1ffc700cf2f492ec8107db0cb37374caeca8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzMmRlOTAwY2JmOWM5ZmFmMWY2NmJkYTMwOTYyMjUxZWQ2ZTNmZWI3Y2UxMGYwZjQ2YTMxYjg1ZDlhOWMyODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkMzE4OGIzYTBhMWZiNjY0OTJiNjZiMzBhNWZjNWFhZGM3MzE3ZTM5YWQ0OWZlYWM2Yzg1NWE2ZDk1OGNkZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiNzg4OWIxYWU3OGIzZDdiOTUyMDllN2NiNjYwNzA3Y2ZmMDdlYjFkYzcyZmVmN2YyYzAxNjYzZjE4ZGU4MGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1bcbcac4657d40f4a0facf97336ff2bc",
+      "statement": "The bridge enforces several resource limits at the dispatcher: readBody() rejects requests larger than 8 MB with 413, POST /api/memory caps writes at 256 KB on the UTF-8 byte count, POST /api/logs accepts at most 500 entries per call with each entry's level/tag/detail truncated and the batch wrapped in a single BEGIN...COMMIT transaction.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L191-L208",
+          "version": "repo-lines-v1:sha256:18b92f28a04ac66c12556e02f3575e04fc8e6ae719f429ba3d08b9e50999b257:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4MzM3NzIwN2Y0NjFkZjY1YWFhYjgzMTQzMWJhMTk3OTk4ZTYxNDdiOWI0NDI0YmIxN2NkMDhkYzFlYTk1YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2YTVmYzhlYzc2NjM2NWY0Nzk3MzE3Y2M0YzdhMWVlYTI2NWIzZGJhMTk0Yzk5YWMwZDBiMjdlODM2MTljODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkMjBlN2NjOWJkZDUzMzk5MzQwOTllYzg3ZTI0ODZiMzk0YzQwNGE5MGY1MTVhZWViMzcxNGE4NWU5MGQxYzQifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L365-L365",
+          "version": "repo-lines-v1:sha256:062edd7b0f1cafe9a72cfe6f6c235caf5e5e340a4c6d1ab50b7ee52a1754f44a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDYyZWRkN2IwZjFjYWZlOWE3MmNmZTZmNmMyMzVjYWY1ZTVlMzQwYTRjNmQxYWI1MGI3ZWU1MmExNzU0ZjQ0YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDYyZWRkN2IwZjFjYWZlOWE3MmNmZTZmNmMyMzVjYWY1ZTVlMzQwYTRjNmQxYWI1MGI3ZWU1MmExNzU0ZjQ0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTEzOTFiYmE5OGExYTc1ODQ0NTAwZmJhMmQ4ZWFiMjJhYWI5Yzg5ZmE0MDM4NTNhZmVjODYzOTg0YmVjNDMwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDY2OGJlZjJmNzU1MzZjNGE4Nzg3ZDlmYzNmNzk2MjFmZjZhZTZlOTAzMzRhZGZjZDQ5NTIwZWNhMjNlNGQyNiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L561-L572",
+          "version": "repo-lines-v1:sha256:a595d9e6a77bec907e0f50c765ca723a8d0bd3205acbc2865f521d707a082081:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjk3YTZhMzg1MjVlNGQ0ODdmMTI1NzQ4NmYyYWVhMDQ4NDgwOTljMzA2NDA4NTkzNjE0M2NiNDIxYjAzMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjODI2MjNhNzZjMDA5MWZmZjg5MjM1MjBkZjNkYTc5NWM3YTg3NjFkOTJmYWVlYzYyM2M0NWI3NmVkNGFiYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkOTc2MWVmZWM2ZDdiMmE4NmUyMzM3OTAxNDUzOTkzMDBmYjk0M2VkZjRmZDdiNjEwZGNmODgxMWViMzQyMTkifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

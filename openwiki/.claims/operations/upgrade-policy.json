@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f3cdf5abd61a9666287b407b22eaaffc1425bab1fd6eb48f4bc9897a9a21a89d",
+  "claims": [
+    {
+      "id": "claim_7795f3f1e33948cb9ff673ca85951d6d",
+      "statement": "Every dependency in package.json (both runtime and dev) is pinned to an exact version with no ^ or ~ ranges, and package-lock.json is committed so npm ci reproduces the same dependency tree in any environment.",
+      "evidence": [
+        {
+          "resource": "repo://package-lock.json#L6-L30",
+          "version": "repo-lines-v1:sha256:cd1113a38990d03a1c2bdbb80e8676cd391c10600d63c38054a6f93b10602ece:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyYzAwNDdmN2NjNGM5NzFjYWRhYjRjMjk1NzUyNzZkY2JiMTJkZmMyM2E3ZDkwZWFlNTQyZTU3NWZlMjBjOWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjJmNjBkODU5MGE1NzljZjQ2ZjhkNjczNzhjNGM1NzJiOTYyY2VjY2RiOTBjN2E1ZjdiNDJiOTYwNzgyYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3YzhkNDY5ZjA0ZGFiNjEyNDFkY2JmMjlkNTM4M2UwNTJhNTkyOGEzNDkyYjVmNTU0ZDBkZWJhNzdhZDcyMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhMDdlOWMzNTA5MjNhYzJkMjBmZTA1ZjI4MGZkODE1NzcwNDQ0NDg1Njc5MTYxYWU5YTE2NTRkMDA4NTUyMTQifQ"
+        },
+        {
+          "resource": "repo://package.json#L19-L36",
+          "version": "repo-lines-v1:sha256:937250c908abdb164d5d6715b3b13abf829ac5fd482caff4905c7ac76d121c35:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhM2I0NjlkOWUwOTc1NzIyNDY2NjczNGM5ZWY3YjI1NGQ4ODUzNGY1ZDViYjcwOTg5NjA4MDVjNTUzZGMzMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxNzQwYTRkYmQ2MzcwZGJlMzFlZjg3Y2M4YmUxNmI4N2Y5MjAwZjExMjA2MjE2MWYyNDRmZDQyZWVkOTcwNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c735217eea3f44abb0490a2370a65a69",
+      "statement": "The editor kernel is a three-hop chain alongside → BlockNote 0.x → tiptap v3 → ProseMirror, and BlockNote declares its tiptap peers with caret ranges (^3.29.2) rather than exact pins, so a BN patch release can pull a newer tiptap minor underneath us without our package.json moving.",
+      "evidence": [
+        {
+          "resource": "repo://package-lock.json#L41-L49",
+          "version": "repo-lines-v1:sha256:afe778e7e96a1333c5a449998682d762ece4f9153e27762ada93127775801c60:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWVlMzcxMTY3NDUwZmU2ODE4ZTZkMzU4ZDI3Nzg1MzNhYTM0MjdkZDU1ZGQ5YjI1ODcwMmQxMmJlZTY3YmI2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTc3MWMxMDhlZDAzOTQwMTgwMmU3ODkyYzU5YjNkOWRkNDczNWIxZjY1MGJlOGExYTRlOWIxODExZjIzY2RhNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGFhMzQ3NWNkZDE5OTVmNDNkMDRkZTJhNmIxNjBmYzZjNTliNTk5ZjVjMjE3ZmRkMzU1ZmRhMjc4NGM4YWUyOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjU2ZDQ4ZTQ2ZDc2ODg0YWY4ZDY4YjMzMDY0OTQwZDc5M2FkNDY0ZWY5MmQ5ODM0OGI4NDU2MWQ4OTNlZGM2ZCJ9"
+        },
+        {
+          "resource": "repo://package.json#L20-L22",
+          "version": "repo-lines-v1:sha256:351c848c3e62ffb4372aebd1bd3ad7df308f30ad9655e4104c9a753705dd1076:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFlYWFkMDhlNmIxZDA4Nzk3NDA1OGQ5MWM2NDMyYTQyYWFjZGU4Y2Q5YTE5MTlhZmRmNDYxNjY2NGM1ZGU0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDY0MmRjOWMzODdjYTlmZGJkNTk1YTk1OGVhNjZhMmZlNmMzMTI0MzZiMTFmNGRhN2YwYTY3ZTAwZGQ2OGNmNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTE2NzliN2I1MzNiM2Y5YTQ1ZmZjMmY5NTg0YTFiYWQ1OTU4ZjVlNGU3YjcyOWYwMDI3NmRiZjZlOGM5MzZlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmZmOWQ1MDkxYWNlMjM4YjA1YjMxZGVhMWVjNjkzNTZhMzI3N2NhNzZlZTViOTA3ZjNiMmNhMWM1MzkzODZjNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_16193cd7b48e4434bcfdbcad6e25bdf8",
+      "statement": "BlockNote has not yet committed to 1.0 (the pinned @blocknote/core is 0.54.2), so 0.x.y bumps can rename or remove APIs without a SemVer-major signal — the canonical example being the BN 0.54 rename of deleteBlocks to removeBlocks that only real testing catches.",
+      "evidence": [
+        {
+          "resource": "repo://package.json#L20-L20",
+          "version": "repo-lines-v1:sha256:2aeaad08e6b1d087974058d91c6432a42aacde8cd9a1919afdf4616664c5de45:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFlYWFkMDhlNmIxZDA4Nzk3NDA1OGQ5MWM2NDMyYTQyYWFjZGU4Y2Q5YTE5MTlhZmRmNDYxNjY2NGM1ZGU0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFlYWFkMDhlNmIxZDA4Nzk3NDA1OGQ5MWM2NDMyYTQyYWFjZGU4Y2Q5YTE5MTlhZmRmNDYxNjY2NGM1ZGU0NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTE2NzliN2I1MzNiM2Y5YTQ1ZmZjMmY5NTg0YTFiYWQ1OTU4ZjVlNGU3YjcyOWYwMDI3NmRiZjZlOGM5MzZlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjNmYWM3MmNkOGUwMTc3Y2QzMzVjMzY2NDJjY2FjMjhkNGNjMThiZjc0ZmZlMzE5OTNhZWNiMTRhM2MxNGY3YyJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L436-L437",
+          "version": "repo-lines-v1:sha256:96408e98e2881a60bcd49aaea00c3dde8e54f7fe202dafc7f62c9b81c78dfc8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY4YzgxZDVhMDczNTMyOTljMjczMjgwYWUxOTM2ZDBhZjVlM2E3ODM5MjJjMWFjMWQ2NTNhM2RlMmRjNTFhYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA2NDlmYjhjZmJjMGRiMDExM2ZiMzgwM2Q1YzY5OTZkOGQ4YmEyYzdiYjkzYzVkNWMzNDNlMDhlYzc4NGY3ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWNmMzk2YzcxZjY1NWFjYjVjODhhMjg3OGI5MjUxOTQ1NDIwMWZiMDkzMWYwNThjMjQ0NzViN2ZiMzM5YTE4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2JlODEzMTQ0YTQzZGYzYzE1Y2Y2NWRmMGFmNGZjODE0ZWRiNzQ1YjlhMGEwNWQ2MzI1MTM1YjUzOWEzYzYzMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_88f68caa332844a0950e3499ac917a56",
+      "statement": "npm test is the only upgrade approval and runs the fixed five-link chain `npm run build && npm run test:unit && node docs/regression-2026-09.js && npm run test:audit && npm run test:ops`, ordered so a fast failure short-circuits before a slow Playwright tier.",
+      "evidence": [
+        {
+          "resource": "repo://package.json#L12-L12",
+          "version": "repo-lines-v1:sha256:29b5a77e7f5f498b143717939f1295940cef5a8056315e73c7cc019bc520f1e1:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjliNWE3N2U3ZjVmNDk4YjE0MzcxNzkzOWYxMjk1OTQwY2VmNWE4MDU2MzE1ZTczYzdjYzAxOWJjNTIwZjFlMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjliNWE3N2U3ZjVmNDk4YjE0MzcxNzkzOWYxMjk1OTQwY2VmNWE4MDU2MzE1ZTczYzdjYzAxOWJjNTIwZjFlMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg4MjVhNzk3OTVhNmU2MDZiYzFhMmYwYmFkOTc4YmVmOGJiOWJkYmM5OGM4MDhjYWRjOTg4OWJhYjFjMTFiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmMxYTQyZmNmMTYyNDI1OTBlZjExMjU5MTVlZmRhMjE4NGZmMmFiYjk1Y2RmYTUyMTk2YTdhZDViZjYwOWU5YSJ9"
+        },
+        {
+          "resource": "repo://package.json#L9-L14",
+          "version": "repo-lines-v1:sha256:60625df5d2144fde413b285c258242060782ba5476c28f3bd4ae62178ee9520d:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTIwNDMwOGYxYWIxMGNhNzJkZjI1MGEzYmFmOWZiYTBiNmY5MDUwZmUzMjU4MTFiNzNiMDA5MDRjNmE4YmUxZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGI0NTYyMTVlNjNiYWNhNmMxZGU2NDQyOGI4YzEzZjIzZjM5ODJiNWI2Mzk1ZGEzZWRlNDZmNTkxMjk3NTBlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmYxZGJkM2YyOTM2ZWYwNzIxOWM4N2ViMTVlMTk0ZmVmZTEzNjViMjc1NTJkMzgyNmQ4ZWM5YjQ3MDBhYTVkNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWI0NzcxNWViODU5ZGViZmRlNzQ2NzE3Y2VlZWUzY2U4YjliZDI2ZjA4YTk4YWU2MmRjZTlmN2E1MmY5ZGNlZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4b8523b31d16464a8f31590ecd7e301d",
+      "statement": "api.contractVersion = 2 on window.__alongsidePM is the breaking-change boundary for the host↔island seam: any add, remove, or semantics change on the api object must increment contractVersion AND update the v2 member table in docs/upgrade-policy.md in lockstep.",
+      "evidence": [
+        {
+          "resource": "repo://docs/upgrade-policy.md#L32-L37",
+          "version": "repo-lines-v1:sha256:5d5c7d6f40ec3d2113acbad8f6924580a2ea6a4507040cc989f69aa25490b718:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I3MTUxOTg0NjdmNzkwMjNjNDFjNDE5Mjk0MjM2MmFjZDlmNzEwZTc0YTNhZjEwYzNmZGUxYWQxNGRlNDYzOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDAxZjJlYzE3NTkzYzEwNTRlYjQ2MzY3ZDg0NTNlZjI0YTE3M2NlOTZiNzExN2Q5MWY5YTY4ZDQ0ZmVmOGIwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGU3OTA1NDhhZDMyYjExZTkwOGE5ODU3OWY5NjM1OGYwNWQwNDQyODIxOGMyNzZmNDEyNjNiZDMzZDdiMDE4MSJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L548-L550",
+          "version": "repo-lines-v1:sha256:4ea40ab09536f8f2d29ff5026b27a96249fd0df6c1784b4eb498dd50e5563a9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODg3NGFjMWY4YzBhMDNkMDkwZjdiOTc5NzU2YTE0MjAzNjg1YWRhNjQyMDViNmNjNTM3ZjU3ZDNmMDY0MzU5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJiZjJkNDQ1MGNkNzkwMzA1NDRmN2Y2NjYwMmUyYmI1ODc4MjE2ZGJlZjZlMWZmNDUyODVkOGFkOTk1MTY0MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWU1ZDA4YmM5N2RiNjU3MWI2NTg5YWRiNWI4Y2MzMTYxY2NjMGRhZDE2NjMyMTljOTRmYTIzNTQxMTU2OTk3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQyODFiY2YzODJlZWViYmZmNTJlMzdiYWRhZjRkZjIxMjAzOTkzNDVlZTFhOTc2NTc0YmU4MzFlMDdmN2MxZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c2c15a8c41d644be8e03b590951a42f7",
+      "statement": "setEditorHTML performs a hard remount of the React editor island (new editor instance, new undo stack) by bumping ctx.remountCounter and re-rendering with a fresh key; this is the bridge's replacement for the old resetHistory so undo can never cross document boundaries.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L257-L264",
+          "version": "repo-lines-v1:sha256:71692c0007ed0bf8dd48a578b0c99c414ec852ba0d139c3a1cc46238e3acf3c5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM3ODJiY2I4OWVjMTNkZjRkNTk3MDFlN2IyNjhlNWQ0NjQyMjAyNzQ0MTZhNmRlNzdkNGYyZTE3Mzc1MDkzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQ1Y2QyZmI0ZjNkZjg4NDUxNTI1NWIzOTUyM2YyZjhiNTQ3MmJlZWE5ZjU2NmZmY2EyMDRkYjgwMjU2MTA0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTZlNjgyMWNiNmQyMmY0ZWE2MDQwMzkzZTg4ZmQyMTRlMTMwZTFmMjE2MjYxNWNlMDdiNWMyZTE1ODY1ZGZjYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2ExYTI2Yjc0OTYwZjE3ODhmOGMxMDNkM2E0YjU0YzMzN2UyMmU3ZTgzMWU3MGU5MDJlZmU2YTY2MzJhNDRkYSJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L379-L379",
+          "version": "repo-lines-v1:sha256:c0740422fd94d866e149fe7568f8b300548414f57a7411d1c45edb6d0be6953d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA3NDA0MjJmZDk0ZDg2NmUxNDlmZTc1NjhmOGIzMDA1NDg0MTRmNTdhNzQxMWQxYzQ1ZWRiNmQwYmU2OTUzZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA3NDA0MjJmZDk0ZDg2NmUxNDlmZTc1NjhmOGIzMDA1NDg0MTRmNTdhNzQxMWQxYzQ1ZWRiNmQwYmU2OTUzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjE0MTNmNDI1M2IzMWEyMjQ1ZmU2NWI4Y2M2ZDMyMTg5ZmI5YTZmNGVjODVmNzE1YzI1Nzg1NDIyYmRkZGE1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTM3YzM2NmI1ODEyNjQ4MmJmNzE5NTU3OGQ2MzFlMjViY2E0ZTg1ZDNmODEzZGFjNTBhODZjNTlmYzBmZTllYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8809649d07ae4462a1b83439341219eb",
+      "statement": "api.supports(name) is the capability probe (true iff api[name] is a function); the host reads api.contractVersion at boot and degrades gracefully — a missing or older version produces a console.warn, never a hard failure.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3847-L3852",
+          "version": "repo-lines-v1:sha256:e448d29051aa5ef86cf9ac382d2cdb41fecdde712422b1a3082aaddbbc905b97:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJiZGEyZTg3NzY5NmFiNTMzMmVhOTY2ZDliZjBiMzI4MmRmNzcwOWUwMWM1Yzk0MWQyNjI0ZjljOGU5MDgxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA2YTUyMzdjYTU4MjE0YjM5MmUyY2E0NzBiYTg0Y2E4NjkyZDFhODE1ZDViMThhN2VkYjgwMGQ4ZDE1ZjAwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTRhNWYxYTVlNzVlNGI4ZTYwZmQwZDVhODNiODgyMGI0YmExNDM4ZDljZjYzYzU1NmZjMDZiZmQ2MWExN2JmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTIyMzZlODgyYzM3YWFhMDgyNmRkY2M0NWIxN2Y2MjIxOGNkNDQwNTAwMjI5NTUyZmY0OWRjYzkxNjFlZWM4MiJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L550-L550",
+          "version": "repo-lines-v1:sha256:72bf2d4450cd79030544f7f66602e2bb5878216dbef6e1ff45285d8ad9951643:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJiZjJkNDQ1MGNkNzkwMzA1NDRmN2Y2NjYwMmUyYmI1ODc4MjE2ZGJlZjZlMWZmNDUyODVkOGFkOTk1MTY0MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJiZjJkNDQ1MGNkNzkwMzA1NDRmN2Y2NjYwMmUyYmI1ODc4MjE2ZGJlZjZlMWZmNDUyODVkOGFkOTk1MTY0MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTljOWQyN2VlZmI0NzFkOWRmMGFjYjAxMzI1Yzg3ODE4MTE5MWFhZmJlYjk2OWFkMzgxZWI5MTcyOTUzNGRhYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQyODFiY2YzODJlZWViYmZmNTJlMzdiYWRhZjRkZjIxMjAzOTkzNDVlZTFhOTc2NTc0YmU4MzFlMDdmN2MxZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_90e2700e94de4019a91514ba7be9bbe3",
+      "statement": "The 2026-09 contract cleanup removed these dead v1 members: schema, workspaceHTMLAlias, pmSetAnchor, pmClearAnchors, currentPMBlock, setMdToPMConverter, htmlToFragment, and the __alongsidePM.anchorKey reference (which pointed at the old PM editor's plugin key and disappeared with src/pm/editor.js).",
+      "evidence": [
+        {
+          "resource": "repo://docs/upgrade-policy.md#L60-L67",
+          "version": "repo-lines-v1:sha256:fdb299ea113358c563e8f82814e84272470469887ff9afcd9baf94957accc965:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmMxNzEzYTllNWRiMGE3ZDQ0NWQyZmJkNDRjY2Q2ZGY4Yzg1MDU5YzYyZjdkNTJkNWM1NWUwNGRkYzM5Y2ViYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjk3ZDVhNzI4YjRkYmY1YjZlNzEzOWU0Yzc2ZTQxNDc3MzA1NjQ4MjczYmMyNjBhOWFlMDc5NTQzNDg4NjdkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg4N2ZjYTUyYjMzNmFmODM4MDY3NDI4YTY3ZGI4MzMyMTczOTVlOGU0NGUxYmQ3NTA2NzlmMWUxNDYzMDk2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmJkMjYzZjBiMTI5MmQ1MTQ1ZTNlYmMyYjJlYTJkNmEwZGQyNDIwNjQ5YWYyMzRmZjYwZWIwYTRhMzQ2NTU3MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cc10ba4c36fa4eca8745b79c3f1729cf",
+      "statement": "Member-status audits must check all three access forms — full name (__alongsidePM.X), aliased (const PM = window.__alongsidePM; PM.X), and destructured (const { X } = window.__alongsidePM) — because setTitleText was recovered from a destructured use in the host's set_title tool during the v1→v2 audit.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L2470-L2470",
+          "version": "repo-lines-v1:sha256:f336887633d729db8876f99c896b69f8f5b1f8c82c7d09086aaca7dd2205b39c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjMzNjg4NzYzM2Q3MjlkYjg4NzZmOTljODk2YjY5ZjhmNWIxZjhjODJjN2QwOTA4NmFhY2E3ZGQyMjA1YjM5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjMzNjg4NzYzM2Q3MjlkYjg4NzZmOTljODk2YjY5ZjhmNWIxZjhjODJjN2QwOTA4NmFhY2E3ZGQyMjA1YjM5YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGU0YTVkZjQ1Yjc5ODA3ZTMyZGJkNDM0MDZkNjY3NDM4ZjUxM2Q1MDg0YmE5ODE2OTFlOGM0ZTYxZmI1OWVjMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjc1MDI2OGRhNzEzYWZjY2E0Yjg4OTVmZmJlODJlMDQyNWQ3YWNiODViNTdjMmViMDkxOGJjNDVlNzJmMTRmNCJ9"
+        },
+        {
+          "resource": "repo://docs/upgrade-policy.md#L69-L71",
+          "version": "repo-lines-v1:sha256:7a269b490dc8603864d07eba1398da3ed5d8469624d40a900cd5ee606317b3d8:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzU1OGY4ODE3NmU1YThlMjM4MmEzNzM3NzRlZjZhOWE3N2E3YmViMTQ1OGI4ODI0YjhjOTE1ZDc2NGRmZmMyMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGI0NTgzYTc0YTg2YzZkZGIxYzM4MzQ5ODY2ZjM3N2FlNDVkZDI5ODdjMDkxNWJkMzY5ODJkYTBkZmZiNWUzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2I2NDQwYjIzMGIwODk0YWY4MWNmMGU1MGE0M2YzNGI3NTIyOWNlODEyNDdlOGYwYTljZTVmYmEwNmI3NzExMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_32e45a620ee141c99f58ca72fe4de8fb",
+      "statement": "applyWorkspaceOps implements 11 atomic edit_workspace ops (replace, replace_range, replace_text, delete, insert_before, insert_after, move_before, move_after, prepend, append, replace_all) over BN block ids, with full-document JSON.parse(JSON.stringify(editor.document)) snapshot rollback via editor.replaceBlocks on any throw, and an error message that embeds the first 12 block ids + leading text so the model can self-heal the id in the same turn.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L385-L502",
+          "version": "repo-lines-v1:sha256:0099bf5181871155ea66af178196adc576a604f29832ee54262271eeec0c77a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiZjYwZTc3MmNkMWVlMTRiZDIzN2QxNDA5MmZkZjdjNGI3ZjY4NTRiNmNjYjExYzU4NWY3YzFlODhiY2Q2NjFhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwYmY2ZDRiZWIwYmE2YTMwZDIxZGQ4MTVhYTE0ZWY2MTRlNTMxNzBlMzY1YjI1ZmM2MjA0OWQ1NzI0MTNiYWY0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyYmI5Mjc5OWY1M2QyNTIyM2U3ZDEyNzYxMDkxZjE5YjE3Y2M3OTk5M2I5YTAzNmQ2NWEyYTUxZmUxNWRmNWY3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjZjBmYzllODM1NmE0NzkxODgxNGE1M2VjNjY2MDRiMDUwY2NlMWU3YzlhNjdiM2MwOTY4YjUzMDljMTNmYTMwIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_8fe7d83e66f44f98aeab61a19e21f31e",
+      "statement": "package.json declares \"engines\": { \"node\": \">=22.5\" } because the bridge uses node:sqlite as a built-in module (require(\"node:sqlite\") at alongside-bridge.js line 19); older Node will load but throw ERR_MODULE_NOT_FOUND at first require.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L19-L19",
+          "version": "repo-lines-v1:sha256:3ee8562c774cdb959480aa0139d5a4426084105fde9b121e3992ceeb705f37ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2VlODU2MmM3NzRjZGI5NTk0ODBhYTAxMzlkNWE0NDI2MDg0MTA1ZmRlOWIxMjFlMzk5MmNlZWI3MDVmMzdmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2VlODU2MmM3NzRjZGI5NTk0ODBhYTAxMzlkNWE0NDI2MDg0MTA1ZmRlOWIxMjFlMzk5MmNlZWI3MDVmMzdmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjk4YzBjNTEyNWI2Yzg2NTlkMDcwMWZhMWUwNDVjZTJiODc1YTJkZWU0NmU0MDAxYTFhNzQyYmY3MTg3MGRmOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmNiY2Q1NTA2ZjEyMzgzZmQ4NzM0M2UzZmJkYTYwNzdhNDE2Yjk4N2M2MDY1NGU1OWMwNDQ3MjRmZWNlYzMzMiJ9"
+        },
+        {
+          "resource": "repo://package.json#L16-L18",
+          "version": "repo-lines-v1:sha256:51740a4dbd6370dbe31ef87cc8be16b87f9200f112062161f244fd42eed97041:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWY2MDE1NTQxMjJlZmU4NTVkNTZlMTBjYzliYWYyMDMxY2EzZjRhYjExY2RiYTIyZjFlYmM1ZDM5YTc1NTgyNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQ1Y2QyZmI0ZjNkZjg4NDUxNTI1NWIzOTUyM2YyZjhiNTQ3MmJlZWE5ZjU2NmZmY2EyMDRkYjgwMjU2MTA0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmMxYTQyZmNmMTYyNDI1OTBlZjExMjU5MTVlZmRhMjE4NGZmMmFiYjk1Y2RmYTUyMTk2YTdhZDViZjYwOWU5YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmI3MTI1ZjI3YWEyMzU2NjRkMDJhOTdiZjg1NTA3NzNjMTMyZjRhZGM3YWZmNTJiY2E0MzU1MGMyZDk4ZjM0YiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_89ec045194fb4e88a2fe7a59d75c47a3",
+      "statement": "The BlockNote+tiptap stack stays unless one of three conditions is met: (1) BlockNote stops maintenance or stops tracking tiptap v3 features the product needs, (2) the product requires an underlying capability BlockNote cannot provide (e.g. real-time multi-device sync via CRDT), or (3) two consecutive BN upgrades cost more adaptation work than a rewrite would.",
+      "evidence": [
+        {
+          "resource": "repo://docs/upgrade-policy.md#L22-L28",
+          "version": "repo-lines-v1:sha256:1837ba05d97447a9af01c112785d2d137797714f5bc3ca6d82db23691772f7a2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDIzOWUzMGE3ZTZjMjZhNTk0NWIyNGViYWVjYTJhOGY2YTI3ZTdlMDYxMGE5ODliMTk1NDNlZTRhNjNmZjY4MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2Y1NzZmYjg2YjdhZDMzMWVmZWRmMmMxNWMwZTFlMjk1OWYzYzg0MDViYTY5NjAzMzA5YjYyMGYwNTcxMmEwMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzNlYjMzNDk1NjkzMTFiZDc4NzcwMjA5ZjUxZTVlM2U3MDJmMGFiZmE4YjZjYWVjMDEzZmFjNzYxMjMwMGNmZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDAxZjJlYzE3NTkzYzEwNTRlYjQ2MzY3ZDg0NTNlZjI0YTE3M2NlOTZiNzExN2Q5MWY5YTY4ZDQ0ZmVmOGIwMSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

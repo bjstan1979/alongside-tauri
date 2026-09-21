@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f8ce4a01212960ab4cbd66ff0fc245bcc9291401e4f7bf3bbbe3833c90b07287",
+  "claims": [
+    {
+      "id": "claim_1b8d381ec4f74badad807422da70b808",
+      "statement": "downloadMD exports the live BlockNote document to a Markdown file prefixed with MD_HEAD = \"<!-- alongside-notes v1 -->\\n\" by calling window.__alongsidePM.docToMarkdown, which splits consecutive standard blocks and re-emits diagram/mindmap blocks as ```mermaid fences.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html",
+          "version": "repo-file-v1:sha256:d0da0b471889aa22fcd274bedfa82cec422c3ce3e5c9f40e83eed9a85a6c5ab3"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx",
+          "version": "repo-file-v1:sha256:cd369c0d2dbfdf35630e88df3d882852882462af89de3cffedc3971645d3e2fb"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

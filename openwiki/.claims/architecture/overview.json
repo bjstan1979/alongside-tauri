@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:7c77a01699e9414d4266dff87634344ae31b34cf8d1395be1505bb1beb5d9dc7",
+  "claims": [
+    {
+      "id": "claim_65737ab74d3a4ac4a2f2b050285e1d75",
+      "statement": "The system is organized into three components across two runtime processes: a browser process containing a native-JS host shell (alongside-notes.html) and a React BlockNote editor island (alongside-pm.js, mounted inside #pmHost), and a Node bridge process (alongside-bridge.js) that owns persistence, image generation, web search, and cross-session memory. The three components collaborate through three contracts: the editor contract (window.__alongsidePM v2 plus window.__alongsideBN), the bridge contract (HTTP /api/* with X-Alongside-Token and CORS allowlist), and the model provider contract (browser-direct OpenAI-compatible chat/completions). React does not live outside #pmHost; the bridge never proxies model calls.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L52-L69",
+          "version": "repo-lines-v1:sha256:bcca9f09effe76018be21dffc5fc82d78d1d25c2c74c8a1a30eb4294b560c0ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZTJmNTMyOGVlNmU4MDUwZThhYWZkOGRjODY5YTA2OWNkOTU4NGVkYWFmNTRmZTU4OWQ3M2MzYjdkY2Q3OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyODZjNjM1NTIxODI0MmZiYjJlZWQxMTJlNGVkZmQ1ZGM5OTJiNGYyNGRkY2QxZWY2YTdiYWIxYzE5NWRkMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0ZDVkYWM0OThhZjFjMmMzYmZjYWMxZTkzMjU3YWVlMzM1ZGRjMjg2ZWY4YzE1NzI1NzQyYTY5ZGFmMzFlOGUifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L1-L19",
+          "version": "repo-lines-v1:sha256:4d8b369cca9e213361b7dfd65456d1426071ddc1a0cb7ac6be574f6f66f38315:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1OWM0Nzg3MmI3MWYxMjU4OTk0Mjg5MjQ2NGU3NjRjMGRiMzUwYzIwYjcyMjI4NjQ1NjE1Y2MzNmUwYTA3MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlZTg1NjJjNzc0Y2RiOTU5NDgwYWEwMTM5ZDVhNDQyNjA4NDEwNWZkZTliMTIxZTM5OTJjZWViNzA1ZjM3ZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjYmNkNTUwNmYxMjM4M2ZkODczNDNlM2ZiZGE2MDc3YTQxNmI5ODdjNjA2NTRlNTljMDQ0NzI0ZmVjZWMzMzIifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2266-L2294",
+          "version": "repo-lines-v1:sha256:7f491bca8329d781ae02f8b3a925eaf4d9c1363737c6d6f0c0536c12beae1a74:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwZWJmNGFhMTQ4NjQyYTNkNmY4YzdmNjNlZjg5NTg0NTI3NmRiZWI3ZGI0NDQwM2E4NmQxOTYwNjA2YjgzYTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkYzQ5ZTYzYTA5OTFkZDk3OGUyYzAxYmI1ZDM5NmJlOTg1ZjM0NTIzNmE4ZTUxZjkxNGUzMDc5NDVmYjI5ZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiYmEzNTA4M2M3MDcxMjdhNmJiOTM3YWUyNGIwOWM3ODhhOGYwMDI3NDI4YmU4ZmMyYWZmMTBmMGNjMzZiYTgifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3836-L3896",
+          "version": "repo-lines-v1:sha256:e30f2db98326397e1e91ac365a7e03c0732d4b9a15d240f88361fc38514762dd:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2MTQ4MWRhMjE1YzVjMDc2NjNmODlkMDQ2MTQxZTc1Yzk4MWNkMTkwMDY2NjRjMDUxODM0MzU1OGE5NTNlM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyYjU3NGU5NjFhMDBkZjQzYzIxM2FjMjEzNzQ2M2M3OGE1YTA4YjNhMTE4NzljMDhjMmY2YWQ2ZTBkMWEzYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0NGZmYzMyY2RiOWRhMTA2NWVkZTdlZTM3MzgwMDAzNGZiNDIyY2ZjMjgwYzZhNjU0ZjNiYTgzNGIwZTYwMWEifQ"
+        },
+        {
+          "resource": "repo://src/entry-pm.js#L1-L3",
+          "version": "repo-lines-v1:sha256:66febe666f205cddf467d0db22f930567d9428e013c0a836e5923adda18ed55e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTVjZDFlNzM5N2Y1ZTRhNjE2OWY2YTQ2MjU3ZTQzMTE4NDI4NGZhYWY4NzkxNDExZDM2OWUzZDMxYzY0OTBjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWEwNzg0NjE4ZDViYzY0ZGQ5YWJlMzM1NzNjYzE2OWE2YWJkZTczZGIyN2U1YjVjYzM1YjMyNzAzMDkzMDA1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_13b160b24487418abdf486ee9cb1fa6a",
+      "statement": "The bridge has a two-tier identity model: the owner is identified by matching the token from .alongside-token (or ALONGSIDE_TOKEN) via crypto.timingSafeEqual over equal-length Buffers, and returns the literal string 'owner'; secondary users are rows in the users(token, name, created_at) table created via POST /api/users (owner-only). The name 'owner' is reserved at creation (POST /api/users rejects) and silently refused at auth time so a secondary user can never inherit the primary token's privileges; every per-user SQL query filters by WHERE user=? using the USER returned by authUser.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L151-L166",
+          "version": "repo-lines-v1:sha256:7f62634fb27d2d208962a868b464f6ad789f461075d72f89bdb5020b1091fcf6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4OThjZjliZTJjYTliODk4MjAxMTY5NzdkYzg0MDZlMmYwMjUyOTU4ZDQ3YzdlNTY4Y2RhMWRhMjY3ZWFlNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmN2JlOGMxODdmMzk5MDE4MjNhNzg5MjBmYmI0Y2ZiYWFmZjA5Nzk1ZDY5NWUxOWUyOGRiOTEzYjZhYTAyNzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0NzEyOTkyOWM1ZjI4ZDFjMGRhOTViOTQ3MjdiNjY2OTIxZThlNGViMmYyMGNkNWU4YTVhYmY2YmQxZDQ4OGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyYjI1ZWI0OWYzZDc3MGQ1N2EyNWY5ZjgwNzY0N2RmY2U0ZTAyODYyODE0Y2I3ZjNhNzUyMmM0MDI0MmFkMDcifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L42-L63",
+          "version": "repo-lines-v1:sha256:1f359530d2e50bd5a0a430967e1f1c8d56c81910e23481891a45301dc42a4041:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiY2JkZjIzYzcwZjUzYjg3ZmNiNDY5NzI0ODdhNmVlYWUyMTEyZTNkYzllODQ3OThhY2M3YjliMTU3ZjU4M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhkMDE0OTE5YzI0NWE3NTViZWZjNDlkOWM1YzA2OTIzMWUxODUzYTdjZmJkZTQyNWI2NmE2ZTJkOTgxYTUzOTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0OTk3ZmU5NTJkMzIxMzM5Y2NmMWIyODA1OWI1M2NiZTZiMTMzMWVkYjRmODY0ZDk1ZTIyMjE4NjI0NWMzMTkifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L542-L554",
+          "version": "repo-lines-v1:sha256:77df15d5be2297414f669eeb8ea330da65a93140c5c191cd093ba145ca419d2f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5MDk0ODc2NDA2N2FlYjQyZmExMzA1OGI0ZGU1M2RjZDdiNGIzNDk1YmNkYWM3OTQ4ZDk3NjU4OGFmZDExYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkZTE3YzIxZTM2NTUxOTJhY2UzNTU4M2U5ZDllMGJlNzQzNmM5MTRhNzFjNjYxNmZjZGJmMTA4MWM5NWE0OTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZlMDJlMTIwZjYwODU2MmMwZmE2NTE3NWFjOTRjZGE2YjYyZGI4ZDJkMjQwM2YwOWE1YmQ4NzdiMmFjZWM2NzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7009dbd81eac4461816e5559e1cee672",
+      "statement": "note_uid is the immutable identity stamp (format n-YYYYMMDD-HHMMSS-<8 hex>) for every note row, enforced by a BEFORE UPDATE OF note_uid trigger that aborts any rewrite and by a regex check /^n-\\d{8}-\\d{6}-[a-f0-9]{8}$/ on the save route; note save uses version CAS — POST /api/notes requires expected_version for updates and rejects with the current version on mismatch — so same-title same-content notes can coexist without overwriting each other.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L173-L176",
+          "version": "repo-lines-v1:sha256:f45d17bfd863b3e24759d2f6c051c1fad887fcb33bcf01fb896903ca56500b14:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzU4MTQwOGYzZjBjNTlkZWIyMmRkMmQ3N2U2NGJiZTI0MTM5OGQ0NzcwMGU1YjBkZjVmOGM0MGNkMWU4NjkxNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzkwZTliYjM3ZTE2OGEwNmVmMzkyZTkzMGM2OWIwNWNiMDAyY2Y3MThmZGQxYmE3YTgxYzVjMjk2ZjE2MmQwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWViMmIzZmU5ZGZlMjJiYmY4YTE1ZmQ4OGFhODEzYTM4NjcyNzU2MWYzOWQ5NWVjMWUyZWEwY2M4Mzk1ZDkyMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGExOGEyNzE2ODgyYzI5YjRlNjBmM2U3NGYyMjBjYmZlZDA1NTZhM2IzMjBjNDFhZTlhNGM3Y2ExMDJkZTVkYiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L28-L35",
+          "version": "repo-lines-v1:sha256:6ccc9eaa40574b971c73ca46e5bd79eec7b0f4b72c48174cfd3a290181583e4f:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzJhOTViNWUwNWIwOWRjNTQ0ZGJjYzJlODA1NmIxZDg2ODdmZmU3NTI3NGY0ZGFjMTRlNjYxMDNlMDY5NzBlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDVhMTQ0MThhNjJiNjc4NTI4NjM5NWZhMDU1ODJlYTg5MGM4NzQyYTA1MjQxMDhlNWQ0YWMwZTc1NmY5ODc3NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTBmNzBiMTI0MDZiMGQ0ZTE1ZmI4NmJlZjVmNDMwOGEwNGU5YjM1YTc4NDdjNjFlY2JmYThiZWQzNjBmMTZiNiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L418-L483",
+          "version": "repo-lines-v1:sha256:675dcd82249554cbe758541f7537c63fe43dcc799cb340887916d3295a37f273:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NjdlNTRhMDQ5N2I2MDlmOTIxZDZiMGIzMWU2N2QwNDA3ZmViZjgxN2ZmZjY0NzQyZmQxOTA2Yzg2Mjk2YmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZhZDE0Yzg4Y2QwMTljZTBmMTlkODU0MzJkODA5Zjk0YzgyM2RhNmE3Y2RjMTc4ZTIzM2M5ZTgzZTAwNTNkMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiYzJlMGMwZjFmOWU3YmRiYzdjNWMxYTkwOGYxMDEzZWUyMzYzZDQxY2I1MGNiNjgwOTVhOWE3ODhiMWZkYzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a7d51bad211546d1a5196a8d08b87f73",
+      "statement": "Cross-session memory writes (memory.md for owner, memory-<uid>.md for secondary users) are atomic via tmp-file + renameSync + chmodSync(0o600), and use an expected_content optimistic-concurrency field that returns 409 with the current content on mismatch; reads cap at 256 KB and writes cap at the same byte limit.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L25-L26",
+          "version": "repo-lines-v1:sha256:99027bf0ca7864a1e7419bf5ca149570977520b5d28e8b96bc818d25776cab77:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY2MTFkZTlhNjI5NmE1NzYxNjM1ZWJhOWZkYjJlODVlNDFmOWE1MWY5N2U4MGYxNjA4YzA1ZGI0NDMwMzJiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTAxNzFiY2VjNDQ3MjhiMWY1MDRlMDI4MGYwZTMwYTg5NjYzYjdmMzY5MzZmYmU3MDliMTczZTRlOTQ0YjExMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTk3ZmQ0MjcwZGEwMTc3MjIxNmRiNzkyM2FhZTkzMzMxOWU1MmVjYzQ2OGRhZmUwMThkYmViODQyY2JmYjJhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzVkZjVjYzUwOTQ2MGNjZDBmYWRjNWJhNWVlZGRkOTYwZjRhNDhkMzVhZGJlMmQ1ZDhkMTdhNDgwOWUxNzRkYiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L362-L378",
+          "version": "repo-lines-v1:sha256:db900d3bdfaf6f9a8df392845db92e2b230b245c856746aca5bde6cc62856b7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MmZhZmJjZWRhYjJiMjQzYjY1ZGYyZWFhZGQ4ZjFmMGUwMDMwYWY1YzAwOTQyODI3MGJjNmIwOTZkNGNhNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlMzQ0OWU0NDdkZTM1MjdiM2ZjMDc2MzU4NDlkOTMyMDhmZTM0MjhlZjdiMDBjM2MwYjUyMWFiOTRlMTJlMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3NzQ2MGM0MmIwM2Y0ZmU1NjQ3YTliMGJjMmE0ZjE1ZGE0Yjg5ZDI1MWZhOTg4YTcxNmFkMTgyZjJjYzg1ZWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_82b9a66df87f4288b6d00e52955206af",
+      "statement": "The bridge serves a strict static whitelist for token-free reads (alongside-notes.html, alongside-pm.js, alongside-md.js, alongside-pm.css, vendor/mermaid.min.js as first-class entries, plus /images/<name> and /bn-assets/<name> accepted via regex), and authenticates all /api/* requests via X-Alongside-Token (or ?token= for sendBeacon callers). CORS only echoes Access-Control-Allow-Origin for same-origin or for origins in EXTRA_ORIGINS loaded from ALONGSIDE_ALLOWED_ORIGINS; the wildcard * is never used because the bridge reads credentials (the token); the bridge's static path is the only disk read surface, so alongside.db, memory*.md, .alongside-token, and src/ are never reachable over HTTP.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L57-L63",
+          "version": "repo-lines-v1:sha256:5496f844dde3ed4cd028a6b053dd9e673bd224bf3586230cc16caffa73b732ff:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjNkODU4NmNlZjVlNTlmOWExOTRmODExMzg5ZTYzNWIyM2RhNDZjNzRkNjBjZWQ4MWMyYTI2YzgxMzY3ZTFhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmFlZDhlZGU1YjEzN2EzODc0MjcxMDA1MmQ1NmMyM2EyMjgyN2E0MzQwNjRiYTE2MmVkNzdkMDA2ZTIwMzg4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjQ5OTdmZTk1MmQzMjEzMzljY2YxYjI4MDU5YjUzY2JlNmIxMzMxZWRiNGY4NjRkOTVlMjIyMTg2MjQ1YzMxOSJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L640-L690",
+          "version": "repo-lines-v1:sha256:eb886b5ce991d2ba69e7af45980aa595c83c153bbbd8ae09b40b10259cdd4fed:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3M2FkY2I2ODYxYjFmOWMzOGZiNjk2NDQ1ZjM2MjNkY2EzOTAyODZlMjY3MjEwMGQ3OWY3MjU0NTc0YTJjMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmOGM2ZGIyOTM2NTNhYTBmZWVlNjIxNjdkNTM4YTM4MTQ4NjI2YzE3ZDQxOTBkNTU5ZmZhNjVhZmE1NmY4NWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViMWVhMTVhMGY3YjFkNzc0MWMwOTJkZTgwMmQzOWZkYTQ0MzRlY2YwNWY5NDM1OGM2ZjM2OWNhOTExNmUyMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlZmU3YTkwMzE3NDcyYzMxZmIxMDE5M2EyYmYwZTRmODJhYmVkMWEzZDRjYzQwZjJkZmQxOWM3NzhiYzY5NTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a392d8e13504fe493857b0fb98eead8",
+      "statement": "The build pipeline produces two separate IIFE bundles from distinct entry points: alongside-pm.js from src/entry-pm.js (the React island, loaded asynchronously by appending a <script src=…> to document.head after the host's DOM is wired), and alongside-md.js from src/entry-md.js (the Markdown importer, loaded synchronously via classic <script> before the editor island mounts because mdToNoteHTMLSafe is needed during startup to upgrade legacy localStorage archives). The Markdown importer shares its source module src/bn/md-import.js with the island's mdToBlocks — there is no duplicate implementation, the entry simply re-assigns the imported symbols onto window.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L16-L17",
+          "version": "repo-lines-v1:sha256:1843733d9fd7f3ade9c0c13eb071abb51566a9ebc72c42aff039a748b86674d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjU3MWNiMGMzMjA3MDk0OGEzZWIyMmZlNmM5ZDJlODA0MmQwNjY0MjdhNzIyM2M0OTlmZmZmZTEzMjk5NTM1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmEzMzM5ZTMzNzVmNmZjMmMyZDEzODllNGY4OWI2MGM0YzBhOWI3MjQ1MDc1NWVkZGQyNjQ4NDRlN2VkYWFhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk2ZDQxZGM4MDk0NDQxMTcwM2UwNzA4NzljMmQ5ODIzN2M3ZmQ1ZmVkZWE5ODM2MWUzNzRkNTUwODliODY4MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTc1YTZlMDg0ZjIwOGQwYmVlNjJkOWU5ZDAyOGMzODNkMjZkZDA1YThjYzBhM2FkMzI4MzdhYWIyYjRkNGUwOCJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3840-L3896",
+          "version": "repo-lines-v1:sha256:d27a596ecde3a36bbd6389d8f0cd7a08831758bb139c9dfc8cf3554777c7b9fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0YjQ2MDFlMjY3YTk5YWU0N2NlZDViMGUxZDI5Nzg1ZTgwZDEzN2U3YWJhYTYyMGI2ZDExZmRmYTc2MmE1YTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczYjliNTAxZTIwZjM4MGZjYWI3MjEyZWU4OWUwNGIzYTYwMWE5YzQxNWU2ZWQ2YzEwODZiZmUzOTY5MmM3NDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0NGZmYzMyY2RiOWRhMTA2NWVkZTdlZTM3MzgwMDAzNGZiNDIyY2ZjMjgwYzZhNjU0ZjNiYTgzNGIwZTYwMWEifQ"
+        },
+        {
+          "resource": "repo://package.json#L7-L14",
+          "version": "repo-lines-v1:sha256:46646c5c0f1e470d361ea0603a104d6fd74585c623dc557fde5a47c65ec1c228:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWMzOTE3MTIzMzI2ZGE1ZDc1NWE5MmJkNTNjZTE4MWZiNGQwNmM1MTQzYjFkOGEyNDllODRjNmM4MjE0OTI2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGI0NTYyMTVlNjNiYWNhNmMxZGU2NDQyOGI4YzEzZjIzZjM5ODJiNWI2Mzk1ZGEzZWRlNDZmNTkxMjk3NTBlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2E4YTFkOThhOWE3YjU5YTI3NTU4ZGRiYzc3YjNmMGI5ZDUzYWEwNWMwYjEyNDNjNWRlODg3ZGU1YWViZGZhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWI0NzcxNWViODU5ZGViZmRlNzQ2NzE3Y2VlZWUzY2U4YjliZDI2ZjA4YTk4YWU2MmRjZTlmN2E1MmY5ZGNlZiJ9"
+        },
+        {
+          "resource": "repo://src/entry-md.js#L1-L5",
+          "version": "repo-lines-v1:sha256:03aafd13b551c8e753b1a4f8332fb5c839f0cd0318fd36c7dc57eec58e08123c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDg0NThlMWYyMjcwYTUyMjgyYzk3MDMwNGY5NDIxZTU3NzBiZGMxNDIyNjYxODUzNGNjMWVhMzI0YWRkNjE1ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI0NmY4ODc1YTQ0NDNlODdhZTllOTRjMGY1NDM3YTFhMGY1YTYzZDRlOWJmYzMzY2I3MDVmMzA5MjdlNDU0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://src/entry-pm.js#L1-L3",
+          "version": "repo-lines-v1:sha256:66febe666f205cddf467d0db22f930567d9428e013c0a836e5923adda18ed55e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTVjZDFlNzM5N2Y1ZTRhNjE2OWY2YTQ2MjU3ZTQzMTE4NDI4NGZhYWY4NzkxNDExZDM2OWUzZDMxYzY0OTBjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWEwNzg0NjE4ZDViYzY0ZGQ5YWJlMzM1NzNjYzE2OWE2YWJkZTczZGIyN2U1YjVjYzM1YjMyNzAzMDkzMDA1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_db910aaeabb2467db70f27d0486c22b9",
+      "statement": "The build:pm esbuild command uses --asset-names=bn-assets/[name]-[hash] (so BlockNote's font files end up under bn-assets/ with hashed names) and --alias:@blocknote/react/style.css=./src/bn/empty.css (to remove the BlockNote default chrome so the host shell controls the visual surface); the bridge exposes /bn-assets/<name> via a strict character-class regex matching the first-class whitelist pattern.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L686-L688",
+          "version": "repo-lines-v1:sha256:09c13f5a5e733dde151df319dc81dee952b08a9154b1f521a8816029be0e556d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWZhYjRjYjE5ZTIzYzE0OTQxMjExMzYyZGExMWQ2OTI0N2FlZDA5NjRhMmUxYzdiZGU3ODViMTU5NGNmMmFlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDc5OWU0NTNhNjcwOTgyNTU2OTk0MDY3YWViZWVlMTBmOTdhY2Y0Yjc0MGVkZWE3MjA5MDc0YTFlOTE1YjZjMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTkzYWNkY2VlOTY4NWNmMWQ0YzFkNzlhZjkyZWQxYmQzYmUzNjJhOWU3Mzg1MDE2M2NmMDQxY2VhZDY0OTYyMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTc5MzdhMjZiOGJhYWE1OTBhZTc3YzdhNDkyM2VkOWJhZDgxZTgwNmUxZGNiZDVmZWU1OTVlMjYwMmM3ZTNjYiJ9"
+        },
+        {
+          "resource": "repo://package.json#L9-L9",
+          "version": "repo-lines-v1:sha256:a204308f1ab10ca72df250a3baf9fba0b6f9050fe325811b73b00904c6a8be1f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTIwNDMwOGYxYWIxMGNhNzJkZjI1MGEzYmFmOWZiYTBiNmY5MDUwZmUzMjU4MTFiNzNiMDA5MDRjNmE4YmUxZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTIwNDMwOGYxYWIxMGNhNzJkZjI1MGEzYmFmOWZiYTBiNmY5MDUwZmUzMjU4MTFiNzNiMDA5MDRjNmE4YmUxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmYxZGJkM2YyOTM2ZWYwNzIxOWM4N2ViMTVlMTk0ZmVmZTEzNjViMjc1NTJkMzgyNmQ4ZWM5YjQ3MDBhYTVkNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVhYzA3NjdiZGY1YTJhZmI2YmZkY2EzZmM5ZmJhZTE2OWQ0YjJjYWJiNDMyMTgxNDA5MDNjMWQ3N2M2MmU5YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_450ab6b3840d4900ba3cc43da561d7c1",
+      "statement": "The AI Block Protocol's transaction module AIProtocolEngine in src/bn/ai-protocol.js is explicitly frozen and not wired into the live editor — it is reachable through window.__alongsideBN.createAIProtocolEngine for inspection, but production edit flow goes through the island's applyWorkspaceOps (which uses editor.replaceBlocks with full-document snapshot rollback on any failure). The freeze is deliberate: the engine's tree/graph block shapes never matched the actual Mermaid-text diagram storage in the editor, and the projection layer (bnBlockToProto/protoBlockToBN/applyProtoPatch) is what __alongsideBN consumes today; the safety-net test file test/ai-protocol.test.js must stay green while the engine is offline.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1117-L1122",
+          "version": "repo-lines-v1:sha256:f4f280e8180d6173cd5d4d7d4511d086fe5eb655761f94ab6e188e7ba764790b:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2MWIwNmU3ZTdiMmJjMzBkN2NhODJhMzE3OTVjYjk1OTEzNjEyNDNmNDVmMmU0ODczYjllODhmMzNhZDk4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2MWIwNmU3ZTdiMmJjMzBkN2NhODJhMzE3OTVjYjk1OTEzNjEyNDNmNDVmMmU0ODczYjllODhmMzNhZDk4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDVjODRlYTE5MjQyNmQ4MDZmZmJkMmNlZTM5YWUzOTg5ZTEzYzNlNDg5N2FkZmJiNDUyZDM3ODcyNWU3YjY5YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNjNDZiNzM2YWEwOGUyZTRjZWE0YjBhMzFhYTk4YWM5N2Q0ZTkyNjUyOTc0YTdjN2Q2MmI1ZGJkMGU0ZTA3YiJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L385-L502",
+          "version": "repo-lines-v1:sha256:0099bf5181871155ea66af178196adc576a604f29832ee54262271eeec0c77a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiZjYwZTc3MmNkMWVlMTRiZDIzN2QxNDA5MmZkZjdjNGI3ZjY4NTRiNmNjYjExYzU4NWY3YzFlODhiY2Q2NjFhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwYmY2ZDRiZWIwYmE2YTMwZDIxZGQ4MTVhYTE0ZWY2MTRlNTMxNzBlMzY1YjI1ZmM2MjA0OWQ1NzI0MTNiYWY0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyYmI5Mjc5OWY1M2QyNTIyM2U3ZDEyNzYxMDkxZjE5YjE3Y2M3OTk5M2I5YTAzNmQ2NWEyYTUxZmUxNWRmNWY3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjZjBmYzllODM1NmE0NzkxODgxNGE1M2VjNjY2MDRiMDUwY2NlMWU3YzlhNjdiM2MwOTY4YjUzMDljMTNmYTMwIn0"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L560-L762",
+          "version": "repo-lines-v1:sha256:3b4a30a48e5b40796b20d7c1a459d3b9e8da10f6c4ea71691f2d1b1c304d621f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOTU4ODNjNGI3NDIwYjlmNWMwNWE5ZWZjODcxZjIxMzEyZjE0MzI0NGFjNWFlMzM0YjJiNjQyMDcxY2U4YjI5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMWRkY2IxYzAzNjMwNDMyNDU1YzE3NGUzODRlOTIxYTIyYThjNWZjNGZkNTRhZTkxNjU5NTgwYzA3NTQ4Yzc0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMDJkOWUxMWJhZDg1NDM0YmI5ZDBiNGZkNzM5ZmQ2M2M5MTcyYTMwYmUxOTFjN2IwOTg0ZjA5YTY3MWFhMzdkIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_e3a91ec5ea5e4a8da4e19a11c7d11a65",
+      "statement": "The editor island exposes a two-tier contract surface: window.__alongsidePM (v2, lifecycle/formatting/anchors/title/serialize + applyWorkspaceOps for the 11 atomic edit_workspace ops with full-document snapshot rollback on failure, contractVersion declared in the api object so any add/remove/semantics change must bump it and update docs/upgrade-policy.md), and window.__alongsideBN (AI Block Protocol tools get_blocks/insert_block/update_block/delete_block/move_block/transform_block/batch). The host probes capabilities via __alongsidePM.supports(name) and degrades gracefully when a method is missing.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3847-L3852",
+          "version": "repo-lines-v1:sha256:e448d29051aa5ef86cf9ac382d2cdb41fecdde712422b1a3082aaddbbc905b97:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJiZGEyZTg3NzY5NmFiNTMzMmVhOTY2ZDliZjBiMzI4MmRmNzcwOWUwMWM1Yzk0MWQyNjI0ZjljOGU5MDgxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA2YTUyMzdjYTU4MjE0YjM5MmUyY2E0NzBiYTg0Y2E4NjkyZDFhODE1ZDViMThhN2VkYjgwMGQ4ZDE1ZjAwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTRhNWYxYTVlNzVlNGI4ZTYwZmQwZDVhODNiODgyMGI0YmExNDM4ZDljZjYzYzU1NmZjMDZiZmQ2MWExN2JmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTIyMzZlODgyYzM3YWFhMDgyNmRkY2M0NWIxN2Y2MjIxOGNkNDQwNTAwMjI5NTUyZmY0OWRjYzkxNjFlZWM4MiJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L243-L374",
+          "version": "repo-lines-v1:sha256:c41c5081358ef5326222818aa02e6df919297c2fc94273435c4d9a6c00d3a6ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyM2FhNTY5ZDA5YzE3MjA1YjI4ZWE0NTAzODJlZDc0MmRmOWNkYmI5ZjdiNTA4NWVlYjRlYWFmNTVmYjVkY2U3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyZTUxYzBkZTk3OWU1OTJjMjljOTZkMmY0MDkxZTdiOTE1Mzc3NzA3YmExNGRjYjVhOGNmOGVlZDIwM2M5MDhlIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmMDdmYjE1YWJkMzRkYmY4NzlhNmU5NDJiNTdjNmJhOWZlOTQ1ZWQ1YmFhNTg5NmVjYzJjMDM0OGJiYTU0ZDYwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzMjgzMzFmMTAxODNjZWNmODU1Y2ZkYmNhNGU2ZWU0MTU2YzBmMTdhZjYxODNhMDY5MDY0NGRhNGU1ZTdjNTE1In0"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L548-L550",
+          "version": "repo-lines-v1:sha256:4ea40ab09536f8f2d29ff5026b27a96249fd0df6c1784b4eb498dd50e5563a9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODg3NGFjMWY4YzBhMDNkMDkwZjdiOTc5NzU2YTE0MjAzNjg1YWRhNjQyMDViNmNjNTM3ZjU3ZDNmMDY0MzU5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJiZjJkNDQ1MGNkNzkwMzA1NDRmN2Y2NjYwMmUyYmI1ODc4MjE2ZGJlZjZlMWZmNDUyODVkOGFkOTk1MTY0MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWU1ZDA4YmM5N2RiNjU3MWI2NTg5YWRiNWI4Y2MzMTYxY2NjMGRhZDE2NjMyMTljOTRmYTIzNTQxMTU2OTk3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQyODFiY2YzODJlZWViYmZmNTJlMzdiYWRhZjRkZjIxMjAzOTkzNDVlZTFhOTc2NTc0YmU4MzFlMDdmN2MxZCJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L560-L762",
+          "version": "repo-lines-v1:sha256:3b4a30a48e5b40796b20d7c1a459d3b9e8da10f6c4ea71691f2d1b1c304d621f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOTU4ODNjNGI3NDIwYjlmNWMwNWE5ZWZjODcxZjIxMzEyZjE0MzI0NGFjNWFlMzM0YjJiNjQyMDcxY2U4YjI5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMWRkY2IxYzAzNjMwNDMyNDU1YzE3NGUzODRlOTIxYTIyYThjNWZjNGZkNTRhZTkxNjU5NTgwYzA3NTQ4Yzc0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMDJkOWUxMWJhZDg1NDM0YmI5ZDBiNGZkNzM5ZmQ2M2M5MTcyYTMwYmUxOTFjN2IwOTg0ZjA5YTY3MWFhMzdkIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_818f034e7d104c7680ff743fe0b84963",
+      "statement": "The Node bridge is the only component that performs persistent I/O on the host machine: SQLite writes for notes/messages/events/users/state (node:sqlite, PRAGMA journal_mode=WAL, PRAGMA busy_timeout=3000), file I/O for memory.md/memory-<uid>.md and uploaded/generated images under images/, and execFile to two local CLIs — mmx image generate for image generation and python3 ~/.agents/skills/anysearch/scripts/anysearch_cli.py for web search and page extraction. The bridge is also the only component that serves static files (strict whitelist) and authenticates API requests.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L11-L19",
+          "version": "repo-lines-v1:sha256:530e9e5d73a2e81ec9b9452541f84a0e41bb7497a02ec6b20608fa673dc91da2:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzdmNWVlYzM4YzVlZjA3NWUxMTg5MjI0NGNjZjllMjQ5ZDgyOTM3ZTA3NDAxMzk4ZGY5ODMxOTU2ODc3NWExNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2VlODU2MmM3NzRjZGI5NTk0ODBhYTAxMzlkNWE0NDI2MDg0MTA1ZmRlOWIxMjFlMzk5MmNlZWI3MDVmMzdmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA3NWQxYjJmZWRmMGY4MjU1ZDNhYTIxODAxNDk3NjQ4M2IzOGNkYmI3OTIxMTQ5YWUwOWVjYTYzZDgwMDYzNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmNiY2Q1NTA2ZjEyMzgzZmQ4NzM0M2UzZmJkYTYwNzdhNDE2Yjk4N2M2MDY1NGU1OWMwNDQ3MjRmZWNlYzMzMiJ9"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L241-L279",
+          "version": "repo-lines-v1:sha256:b90e9892b3fb84ab6576dee6646a446ba4b95adc3bf7378d7964b58231234604:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhMzBjMWRlZTViZjhiNDE5ZWIyYjRlZTNhOTJmZjFlNzExNjJiN2RlMjMzMzM4ZjM4ZTJlNmIzZjM4NWZiNDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA2OTdiMjE2YTVkODE5YzZjYTk4NWZlM2M1OTQ4OTUyMjcyODBjZjFjOTkyZDZiZjgxNjcyZDIwYTk1YWQxODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0NGI5M2YyMTQ3ZmY3OTExNzQ5YmVlZDdkODYwZjk2NWFkZWIwODc4MzQzZTg5NmI1OGIzM2NlMDc5NzgyNGUifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L312-L341",
+          "version": "repo-lines-v1:sha256:b6b8a939c35c212e17f1b78ecc9d4e3ecc8a431f19e779cf1c192ad783f70485:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwYzUzMTgwNWJiNDNkNjNlODMwNjYzZTNkOGUxOTA3ZGExYWU0Mjk1ZTJjMWM1OWMwMzE3YzhjODZmNzY2MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNjQzZGVhN2VjYzJhZmEzNDBhNjE0NmVlMjU2MjlmYzJjMTIxMDQzM2NiNDMxNzE2YjlhMWY1MzRmOTEyZjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1NjhjYTE5NjI3NGM4OTBhYWZhZTc5NDVjM2Y0OWYzNTZkYjNjZWU0OTViMGNiNjQ5YTNkNDdlYjQxZTkxZjkifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L67-L70",
+          "version": "repo-lines-v1:sha256:5339b87de862cd4b3f0ffba2594bfd5d3fa9c6166d1297cd97c4dbcfc497cf93:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg3ZmFiMGQ4MDIxNDhlOWRiMmI3ZDljYjc3ZDYzOTQyNzUyYWRjMTkyNzgwOGRlNDlmNzI2MDA5ODQyNzczNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzg0MWNjNWY4ZTg3ZjlhYzU3ODc2NWQ5NzA4MThhNDI0NTk1ODdmNDQxNTg5MjI2MzMwMjkyNWExMjVjMzgwMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQ5OTdmZTk1MmQzMjEzMzljY2YxYjI4MDU5YjUzY2JlNmIxMzMxZWRiNGY4NjRkOTVlMjIyMTg2MjQ1YzMxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWIwYWEwNDEwZTcwZDNiMjc1NTdhZWQ4YzM0MTBhZTUxZWQxMGIyYzRiOTUzZjUzMGQ1MGMxODljYjc2ODVhNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e992d550076b4be2bf0d180439d9803b",
+      "statement": "npm test is the documented upgrade gate, chaining build → unit (node --test test/*.test.js) → base regression (docs/regression-2026-09.js) → audit-fix regression (docs/regression-audit-fixes.js) → ops-coverage regression (docs/regression-ops-coverage.js); all dependencies are exactly pinned (no caret/tilde) per docs/upgrade-policy.md, and a pre-commit hook runs build + unit tests in under 5 seconds while the full chain is reserved for CI.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L150-L171",
+          "version": "repo-lines-v1:sha256:dbcdd96848927e50b1bef2aaf985ed7b0c17a3324f0f1ea313e1fed46f432fb4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljYzZiNTkxYTA4MDUxODA1OGYxOTViN2RkYzJmZjQxMDU1N2FlNDYyYjk5YWYzN2Q5NDUzMTJhZmEwYTZmZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwMDliYWE3NzRlNmQ0Y2M2YzE0ZjI5NzM1ZGEwNzE2YjIzN2Y1MTBjODMxZWQzMzYzMjEyN2NlMzU5Y2E4NTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1NjQyMmFkMjE3ZTI1OGUzMjBhNTdlMTkxMTg5Y2UxNjJhOTkyYjlhOGMzNTRlYjY2MGE2YmQ2MjU1YmIwNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://package.json#L19-L36",
+          "version": "repo-lines-v1:sha256:937250c908abdb164d5d6715b3b13abf829ac5fd482caff4905c7ac76d121c35:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhM2I0NjlkOWUwOTc1NzIyNDY2NjczNGM5ZWY3YjI1NGQ4ODUzNGY1ZDViYjcwOTg5NjA4MDVjNTUzZGMzMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxNzQwYTRkYmQ2MzcwZGJlMzFlZjg3Y2M4YmUxNmI4N2Y5MjAwZjExMjA2MjE2MWYyNDRmZDQyZWVkOTcwNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        },
+        {
+          "resource": "repo://package.json#L7-L15",
+          "version": "repo-lines-v1:sha256:a2b4e7849d8db734ecc7535c5616a52d5750a300327f9eac2f992f965967da8d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWMzOTE3MTIzMzI2ZGE1ZDc1NWE5MmJkNTNjZTE4MWZiNGQwNmM1MTQzYjFkOGEyNDllODRjNmM4MjE0OTI2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQ1Y2QyZmI0ZjNkZjg4NDUxNTI1NWIzOTUyM2YyZjhiNTQ3MmJlZWE5ZjU2NmZmY2EyMDRkYjgwMjU2MTA0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2E4YTFkOThhOWE3YjU5YTI3NTU4ZGRiYzc3YjNmMGI5ZDUzYWEwNWMwYjEyNDNjNWRlODg3ZGU1YWViZGZhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE3NDBhNGRiZDYzNzBkYmUzMWVmODdjYzhiZTE2Yjg3ZjkyMDBmMTEyMDYyMTYxZjI0NGZkNDJlZWQ5NzA0MSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

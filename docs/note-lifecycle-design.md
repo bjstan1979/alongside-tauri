@@ -188,15 +188,15 @@ token 鉴权与现有 /api/* 一致。
 | docEpoch 换代 | 无需入账本——修订按时间序自然分段；system 修订的 summary 已记原因 |
 | 隐私 | content_md 全量入账本，与 notes 同库同令牌保护，无新增暴露面 |
 
-## 5. 分期与验收
+## 5. 分期与验收（一期已于 2026-09-21 完工）
 
 **一期：捕获 + 账本（数据先行，UI 缺位）**
-- [ ] island 事务分类 + agent 执行窗口归因
-- [ ] 三写入时机接线（agent/user 合并/system）
-- [ ] 表 + 三个 API + 去重/保留策略
-- [ ] （v2）read_workspace / note_history 两只读工具 + 操作纪律段改写
-      （"改前必读"）+ 系统提示瘦身（常驻微状态）+ 开场白/翻篇内联快照
-- [ ] 回归：ops-coverage 增断言——agent 改一次=1 条 agent 修订且 turn_id 可查回当轮请求原文；连续打字合并 1 条 user 修订；load 产生 system 修订
+- [x] island 事务分类 + agent 执行窗口归因（最终实现：归因挂 executeToolCall 分发层，未走事务 meta，规避 BN 高层 API 不可预置 meta 的坑）
+- [x] 三写入时机接线（agent=工具分发层；user=onTransaction+800ms 合并+熔断旗；system=setEditorHTML settle 后 / commitWorkspace 身份落地后 / 新建笔记落库后）
+- [x] 表 + 三个 API + 去重/保留策略（含防孤儿校验：笔记不存在不入账）
+- [x] （v2）read_workspace / note_history 两只读工具 + 操作纪律段改写（"改前必读"）
+      + 系统提示瘦身（常驻微状态：修订号 N/读取号 M/锚点带块 id）+ 开场白/翻篇内联快照
+- [x] 回归：ops-coverage E 组（E1 回合绑定回查请求原文 / E2 键入合并 / E3 微状态与 read_workspace / E4 note_history）+ 审计两用例 v2 化；一期随附 CLI 抽查面 docs/revisions-recent.js
 - 验收：`curl GET /api/note-revisions?note_uid=…` 能还原今日任一次修改的来龙去脉
 
 **二期：历史面板 + diff + 恢复**

@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:1043624cd4702acfe8a287705ef1dc8008ffb19e14262b6adef0c672c1c6534d",
+  "claims": [
+    {
+      "id": "claim_273cdff56f7e49d1ada539062aeb22a8",
+      "statement": "The React editor is a React island mounted via createRoot into #pmHost; createPMEditor synchronously creates a root and renders EditorIsland, which builds a BlockNote editor with alongsideSchema + TrailingNodeExtension, then polls for editor._tiptapEditor.view to register focusPlugin and anchorPlugin through the tiptap registerPlugin API.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L1-L29",
+          "version": "repo-lines-v1:sha256:bad3f7e10c275cac591a38bee055a6d19f7652b134266fada0925e3f4e949986:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwOTkwMTFkOGQxNDQ5ZjYwOThkNTM0NmI0ODYzMTE5M2ViNmVhMmYyMGY3NDMxNzU0ZDk5NTE1MWUyZGJkNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjliY2VjZWRmYWM4ZGVjN2Q3YzBhZjA4YTk5ZDMyY2Q4N2NkNTZhMzhiYTBlNWUzYmZjMjU1ZTgyYzExODJjNzcifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L1077-L1170",
+          "version": "repo-lines-v1:sha256:9e671a34b0825ddce46be89c51cb4a58e3ffce454fd8e44b4b8c7b3fa450947f:eyJzZWxlY3RlZExpbmVDb3VudCI6OTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlNzRhMGE1NjZjODNhYTg2YWQxMjJkZjk0ZWUxZjE4MDY0MWUxY2YyODUxNWExMWUzZjE0MjI5ZjNmMGYxM2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3NDZlYzk2NmZmMjEyZDkyMmM3MzFjMTE1MTRlMjRkN2NlZmVjMGU3NTU3MjQzMjc5NjcwNDdkOTNhZWNmNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkZTQxYTY4NTZkMTgwMWRhOWExNmRkMmI1MTExMzRhOTEwMTVlMmQ2MzU1ZTFlNzRjYjZlZDAyOTlmYjcyOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwMGQ3MjE2ZWE0MTBkMzFiNzU3NGM0MjFjN2I2ZDNhMjI3ZTUzZjA3NzhlOTU2Njg3YWI2MmQzMjBlZThmZTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d1198d2180b04fdbba6c7f3aebb06e61",
+      "statement": "Full document replacement is implemented as a hard React remount keyed by ctx.remountCounter; each setEditorHTML increments the counter, clears ctx.settled, stores ctx.pendingHtml, and a settled marker only flips after htmlToBlocks+replaceBlocks complete. Stale mounts silently exit because their captured generation no longer matches.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L1146-L1170",
+          "version": "repo-lines-v1:sha256:6da8834288995a44a0697d492c41fdee4540e468d4090245130c2849398acb19:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkZmVmNmMzMmNkNGE4M2QyMzc3NWFkNzliYjQyYjJlMTFiYjJhYmNhY2QxZTJmZGRiMTI1NWM0NWEyOWIyZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3NDZlYzk2NmZmMjEyZDkyMmM3MzFjMTE1MTRlMjRkN2NlZmVjMGU3NTU3MjQzMjc5NjcwNDdkOTNhZWNmNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0NTFmNzYzNTlkNWIwNDJjYjI1ZTg4MDc1OTZhZDQxOGQzNDc1YjlkMTJlOWFjNTdlNmY1Y2ExZmQwMjAwNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwMGQ3MjE2ZWE0MTBkMzFiNzU3NGM0MjFjN2I2ZDNhMjI3ZTUzZjA3NzhlOTU2Njg3YWI2MmQzMjBlZThmZTYifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L242-L268",
+          "version": "repo-lines-v1:sha256:e50dde955cddd0653e9055d2ce48f511ed4f5cccd9222581716dbc8bb7854d95:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxMjA4MWMyMzE3NmRiZTdjNGM5ODkwZjMzZjg4NjE2M2UwZjYxNTMxZDE2OGQ5ZDcyYmE0OWI4ODkxNWQyZTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkMzRkMDk2MjkyMTdiOGQ1MjY0ODBkYjJiMmM2YWQ1YjkxYWNhNzA2ZjA4Y2Q4OGE2ODczYTJkYzc4ZTI5ZGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwYmU4MWUxY2YyMGJiZGQyZWI4MDFhNGM3MGEzOGU1MDY3M2U5ZDEwZTY4ZDMxMjQ1M2U3MzllMmYxYjc5NWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4MzY5ZDllNDE5MTAwNTg4NGZmNmZjNGM5YTM4YTVhMGUxMDk4OTZkMDFmYWMzYjIwNDU5OGI2ZmZiNWY4ZDUifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L31-L52",
+          "version": "repo-lines-v1:sha256:067be35538201dc67648eefa9ec882c2702eb97072d1dd360693b27ef647db7f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YzM3ZTNiYTQ3NzhmNWY5YWRkMjNiMjNkOTk4MGY2ODkxODA1Yjk5ODEwMGQ3ODk4ZTllMTgyNTQ5MzBmNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2MTc4ZWMzZDAxMzI1MTY1ZDY2MjkyMzBlYTg4NDJhNDYxODk5MDgzOTQwZTIxYmJlNjVhOTNiMzhhN2VkZDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5Y2MzOGI2MmQ3ZGViNDZiYzYzMzg2ODExNTc5YTA0ZGQ3OWJjNDFhODAwNTYwYzE5M2IyMGYzNDc4NmEyZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2NDBlYzgzNjg3Zjk3ZjE2M2QzZDQxMjc5NGEwYTg5MDA4ODZjNGVmMDMxNTZjY2ZjZjI4MDc3YmM0N2QzMWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2df1a1f99c644c078f20251fd2a93683",
+      "statement": "window.__alongsidePM is the versioned v2 contract between the host page and the editor island; the canonical member list lives in docs/upgrade-policy.md, contractVersion = 2 is set on the api object, and supports(name) lets the host probe for missing methods. The contract mandates bumping contractVersion and updating the policy file on any add/remove/semantic change.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3847-L3854",
+          "version": "repo-lines-v1:sha256:f61992fa5ac1d7ef7ba109e2ba5e78e62452501949084d7ac7fe327d6e09394c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJiZGEyZTg3NzY5NmFiNTMzMmVhOTY2ZDliZjBiMzI4MmRmNzcwOWUwMWM1Yzk0MWQyNjI0ZjljOGU5MDgxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzFmZWY5NTMxYjQxMTIzMmVlMDFiM2I0NzU0M2UyOWVkY2M1MGYyM2ZhMDFlNmExOGM5ZDZiYzg3NzNkZjU4MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTRhNWYxYTVlNzVlNGI4ZTYwZmQwZDVhODNiODgyMGI0YmExNDM4ZDljZjYzYzU1NmZjMDZiZmQ2MWExN2JmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDQ5NWM2MWYzNTY3ODkwNDQ2ODY5MWY0NTI0NjM3MTQxNDFkZjQ4ZDVhYWU0MjVmYjJjZGI5OTM5MGZiNTI4NiJ9"
+        },
+        {
+          "resource": "repo://docs/upgrade-policy.md#L32-L71",
+          "version": "repo-lines-v1:sha256:c4c96b0645a07af3130a5a8cefb17bcb4b975cf04aef8c3a2a8ac44e49df20a5:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiNzE1MTk4NDY3Zjc5MDIzYzQxYzQxOTI5NDIzNjJhY2Q5ZjcxMGU3NGEzYWYxMGMzZmRlMWFkMTRkZTQ2MzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiNDU4M2E3NGE4NmM2ZGRiMWMzODM0OTg2NmYzNzdhZTQ1ZGQyOTg3YzA5MTViZDM2OTgyZGEwZGZmYjVlMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L240-L267",
+          "version": "repo-lines-v1:sha256:43a59eb93d8f5a0837a363b2a1b19f5dfb3cb4d3a3da34ce002da206e5da1b84:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5MTlkOGVjMDFjOWM4OTM0YmEyYmMyNWM4MzEyNGViNGNkODA3OWEwZDY4MjIxYWVlMDRkN2ZlMzJiZTFiOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NTU4Y2U4YmE3ZTQzMzk2ZGYyZmQ5YTU1MzMxNjk4MWViMzMxYzlhOTliZGI0NWQ1YTg2MDMxNjAyMzc4YzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmNDVkNWMwZjBiOWEyMGY3OWQ0MjUzYjFjZGIzY2Y2Y2ZhYzIxNGJhYWQwNjBlMzZjNjYwOGYyYTkzZDRmOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhNDRkZTBhNjUwZmQxNTk5M2I0ZjY5MWQ0MzUzNmNiMWViMDY1OGYxZmQyZjcyNWY3NWM4ZDg2MWUzMzRkNTkifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L548-L550",
+          "version": "repo-lines-v1:sha256:4ea40ab09536f8f2d29ff5026b27a96249fd0df6c1784b4eb498dd50e5563a9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODg3NGFjMWY4YzBhMDNkMDkwZjdiOTc5NzU2YTE0MjAzNjg1YWRhNjQyMDViNmNjNTM3ZjU3ZDNmMDY0MzU5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzJiZjJkNDQ1MGNkNzkwMzA1NDRmN2Y2NjYwMmUyYmI1ODc4MjE2ZGJlZjZlMWZmNDUyODVkOGFkOTk1MTY0MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWU1ZDA4YmM5N2RiNjU3MWI2NTg5YWRiNWI4Y2MzMTYxY2NjMGRhZDE2NjMyMTljOTRmYTIzNTQxMTU2OTk3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQyODFiY2YzODJlZWViYmZmNTJlMzdiYWRhZjRkZjIxMjAzOTkzNDVlZTFhOTc2NTc0YmU4MzFlMDdmN2MxZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bbfa17ecc7914bacacbac2849e505219",
+      "statement": "Anchor set/clear is internal to the island via Ctrl/Meta+click inside #pmHost; clicking an existing .anchor-badge clears that anchor, clicking another block fills the first empty slot (or toggles off when clicking an already-anchored block), and ensureAnchorBadges clears any anchor whose underlying block was deleted. The contract only exposes pmGetAnchors (read), not pmSetAnchor/pmClearAnchors.",
+      "evidence": [
+        {
+          "resource": "repo://docs/upgrade-policy.md#L60-L67",
+          "version": "repo-lines-v1:sha256:fdb299ea113358c563e8f82814e84272470469887ff9afcd9baf94957accc965:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmMxNzEzYTllNWRiMGE3ZDQ0NWQyZmJkNDRjY2Q2ZGY4Yzg1MDU5YzYyZjdkNTJkNWM1NWUwNGRkYzM5Y2ViYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjk3ZDVhNzI4YjRkYmY1YjZlNzEzOWU0Yzc2ZTQxNDc3MzA1NjQ4MjczYmMyNjBhOWFlMDc5NTQzNDg4NjdkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg4N2ZjYTUyYjMzNmFmODM4MDY3NDI4YTY3ZGI4MzMyMTczOTVlOGU0NGUxYmQ3NTA2NzlmMWUxNDYzMDk2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmJkMjYzZjBiMTI5MmQ1MTQ1ZTNlYmMyYjJlYTJkNmEwZGQyNDIwNjQ5YWYyMzRmZjYwZWIwYTRhMzQ2NTU3MCJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L113-L212",
+          "version": "repo-lines-v1:sha256:5b86eeee378917d85abc1967fe9986d35c902853cebba9a119900d61b5aacd12:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3YWQzYjg4NzhlODEyNzZjMjM1NDFhZWZjZmM5YWRmYjlmNmI3YTYyOTlmNTNlMGY1MDg3ZmVjNjAyM2NhZWQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMDkyMDBmOGJkMGJjM2NiN2U2MTJlMzhhMDU4MTQ4YTNjZjMyYjNmNTc1YTA3YTg4MDE4YjYwMTZkZjI1ODViIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhYWY3OGNlNmFlNTA4OTU3ZGMyOGU5N2UyNWUzOTkwMTVmZjQ5ZjExNTkwNjc0ZjRjNDg5MzE3NzMzMDEyZGJjIn0"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L340-L358",
+          "version": "repo-lines-v1:sha256:110c97abf9c1f5fd6437c851394e0e3bdbe114498cecf1f591764ee439dbdd5a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyOTc4NzY2MmQwYTBiZThlZmZhODg0OWJhNjQxYjg0OGYyMzhhYjE0MWYzMzVmZWI3MDY3MDlmNjUyNDAzMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjNWJjMGIwNTU4OTExZmNhNmZjMmY0YjMxZjM3NmMwNzQ4MmIwNzRkMWFlMGRhNjEyNzE0ODk4NmJmMjM0OWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyNGViZjMxODg5M2U3ODhlOGJmNWY5Nzc3NmYzNjgwNTI3NjEyZmUyOWU5OTFhMDZjNzBiMWZjNDZjYmY0NGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2MTE2NjY5MzNlYmZlOWY3MDU5YmM3NWQyZDE1ZDQ2ZjFhYTJkNjFmZTBmZTQ0ZGNjNGExMjAxYzEzMmQ5N2UifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6e36b4686a6c42508339c2195aebce30",
+      "statement": "Focus mode is implemented as a ProseMirror Decoration.node on alongsideFocus plugin state {on, curId}; the curId is the BN block id at the cursor and every other blockContainer receives the focus-dim class. The decoration is rendered by PM (not React) so React rerenders cannot wipe it; refreshFocusDecorations dispatches with setMeta(\"addToHistory\", false) to keep the cursor move out of the undo stack.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L214-L233",
+          "version": "repo-lines-v1:sha256:5c1d01d320bba9bb891256ecefede9b40cddc7a2f9d8b80c5a8934cd9988241b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3Yjc1NmIwMTQwOTE4MTVhZmM0Y2U2ZjZhZGU0MDM3YjI2MmE3YTUxYjdiZTJlMmYyMDk5YTA0OGFjYTczMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlODNlNDllZDRiZmIyOTcyOWNhYzVkN2JiNzM2YjFlYmViMzYwZjE4MDc0NTcwYTUwYTUxZGQwMjZhNjFjYjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhZjE2MDczYmIzMGE0ZmM0OTFjMzJhM2JjOTczZjcwNDkyMDZkMDg2MDMwOWRkYTAwMzk1MThiOTAxYWIwMmUifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L54-L109",
+          "version": "repo-lines-v1:sha256:6953eec1dda07129877bc21b5f3d4f34e8a88f2af40455ac24869744cd64d2d3:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzYjg0ZTcxNmNiYmUwOWI0NzlkZDViOTYzZDVmY2QxMTZlODUwOTMyYzhjNGNjNDY2YjY5OTQ3MjI5M2FjZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiOTRhYTkwNjQzY2ViMzRiZWFmM2RmYWIxNDFlMmM0MDQ2NTJkMzIxZjEwMDI4ZWRkOTZiNGVkZmRkYWM0ZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEwOTIwMGY4YmQwYmMzY2I3ZTYxMmUzOGEwNTgxNDhhM2NmMzJiM2Y1NzVhMDdhODgwMThiNjAxNmRmMjU4NWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6796a60c29ff4f7eab04a4d3ab685a73",
+      "statement": "The editor.undo method is wrapped to require the current history done-depth to exceed undoBaseline, which is recorded inside markSettled after every successful seed/replace. This prevents undo from crossing a setEditorHTML document boundary.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L1137-L1144",
+          "version": "repo-lines-v1:sha256:890cf1db153b9d2b49dd1b37377665dcfeffb083997f4aa60b11ddd056b4e6a2:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2FlNjUzYWVhYmJhYWNlNmM5YTI5OTUxMTNmODdlNzNmNzU1YjQwZWE3YTAzMDM3MDJhYWI4NDBmMTQxYjJlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTA2MjhmZTRjNGIxN2UwZGE2ZTNkNzAxNGVkOGRjZmM2ZTc1Nzc0ZTFhMTI0NmQ0OWFhYTYxOGMwNTNhMWNhNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2Y4NTY0ZjE2NTRlMTM3ZTM1MWY2ZTczNWVmMzZjMTExODIzMDQxYmRiYzQ1N2EwMGY3OWVmNTkzZTFjNDdlYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDFiMzU1ZjFhNmQzNzc3N2NmMzhmN2QxNzMwNTgxZTg0ZmQ0NWJhY2JmODMxYWFiOTk0NDM0YTY5NGY5MjBhZSJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L31-L52",
+          "version": "repo-lines-v1:sha256:067be35538201dc67648eefa9ec882c2702eb97072d1dd360693b27ef647db7f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YzM3ZTNiYTQ3NzhmNWY5YWRkMjNiMjNkOTk4MGY2ODkxODA1Yjk5ODEwMGQ3ODk4ZTllMTgyNTQ5MzBmNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2MTc4ZWMzZDAxMzI1MTY1ZDY2MjkyMzBlYTg4NDJhNDYxODk5MDgzOTQwZTIxYmJlNjVhOTNiMzhhN2VkZDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5Y2MzOGI2MmQ3ZGViNDZiYzYzMzg2ODExNTc5YTA0ZGQ3OWJjNDFhODAwNTYwYzE5M2IyMGYzNDc4NmEyZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2NDBlYzgzNjg3Zjk3ZjE2M2QzZDQxMjc5NGEwYTg5MDA4ODZjNGVmMDMxNTZjY2ZjZjI4MDc3YmM0N2QzMWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b09fb15ca43b420d9023e87be2fb7c09",
+      "statement": "applyWorkspaceOps implements 11 atomic workspace operations (replace, replace_range, replace_text, delete, insert_before, insert_after, move_before, move_after, prepend, append, replace_all) over BN native block ids. It deep-clones the document before any op and uses editor.replaceBlocks(editor.document, snapshot) for full-document rollback on any failure, returning an error message that embeds the first 12 block ids and their leading text so the model can retry within the same turn.",
+      "evidence": [
+        {
+          "resource": "repo://docs/workspace-edit-architecture.md",
+          "version": "repo-file-v1:sha256:2d08ba14a5c3621c9d3ac1bee519740c371062ed3e96bc4324be13e0ba82c5c1"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L383-L502",
+          "version": "repo-lines-v1:sha256:8266a700e107d60b7a00fe73c2ef685e11d893f6f33ef0d41d44aea97d8d6df8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlMTUzZWQ5NGJkMzQyOGFjOWJkY2NmMDc2MGE1YTdiZjJmMDMzYzQzYWIzMjYyZDRmNGVhMGU5NTU0ZWEzOGIyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwYmY2ZDRiZWIwYmE2YTMwZDIxZGQ4MTVhYTE0ZWY2MTRlNTMxNzBlMzY1YjI1ZmM2MjA0OWQ1NzI0MTNiYWY0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMzdjMzY2YjU4MTI2NDgyYmY3MTk1NTc4ZDYzMWUyNWJjYTRlODVkM2Y4MTNkYWM1MGE4NmM1OWZjMGZlOWVjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjZjBmYzllODM1NmE0NzkxODgxNGE1M2VjNjY2MDRiMDUwY2NlMWU3YzlhNjdiM2MwOTY4YjUzMDljMTNmYTMwIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_78a2f95ef1c940a392958664e233db2b",
+      "statement": "window.__alongsideBN exposes the AI Block Protocol tool surface: get_blocks, insert_block, update_block, delete_block, move_block, transform_block, and batch. update_block refuses to demote file/video/audio/toggleListItem to another type (would silently destroy content); move_block is implemented as removeBlocks+insertBlocks+updateBlock({id}) because BN 0.54 has no direct move API; batch preflights every op before executing and rolls back via replaceBlocks on any failure.",
+      "evidence": [
+        {
+          "resource": "repo://docs/design-decisions.md#L85-L91",
+          "version": "repo-lines-v1:sha256:042bced38301c3b64baed80fac0fff8bd35f9a43a20327d6bb3edaa8e2350540:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBjNDY4ZjMyYjAxYjMxN2E2NTkxMThmNDU0MzcwNWM5ZGFkOGU2ZjM5OTEyZDIxN2I5NDYyNjY4ODBjZWZhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM1OThiNWY5N2JlNDlmZDhlOWJkYWIwOWM2Y2ZhNjIyMTBlOTMxM2QxMGExNzYwZjhjOGM1NDExM2MwNGIzYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDAxZjJlYzE3NTkzYzEwNTRlYjQ2MzY3ZDg0NTNlZjI0YTE3M2NlOTZiNzExN2Q5MWY5YTY4ZDQ0ZmVmOGIwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGViY2JjMDY4MTA4NjA3Y2Y2ZWE5NWFkYWRiNzViZDk1YmM2NzI0YmEzNjY0Y2NjZTk3ODkwZmVkODI1NjQyNiJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L560-L762",
+          "version": "repo-lines-v1:sha256:3b4a30a48e5b40796b20d7c1a459d3b9e8da10f6c4ea71691f2d1b1c304d621f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOTU4ODNjNGI3NDIwYjlmNWMwNWE5ZWZjODcxZjIxMzEyZjE0MzI0NGFjNWFlMzM0YjJiNjQyMDcxY2U4YjI5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMWRkY2IxYzAzNjMwNDMyNDU1YzE3NGUzODRlOTIxYTIyYThjNWZjNGZkNTRhZTkxNjU5NTgwYzA3NTQ4Yzc0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMDJkOWUxMWJhZDg1NDM0YmI5ZDBiNGZkNzM5ZmQ2M2M5MTcyYTMwYmUxOTFjN2IwOTg0ZjA5YTY3MWFhMzdkIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_be483d5001814b72b5fdb415bd94f30d",
+      "statement": "The AI Block Protocol projection layer (bnBlockToProto, protoBlockToBN, applyProtoPatch) is the in-production half of src/bn/ai-protocol.js. It defines a per-type data shape (heading→{text,level}, diagram→{engine,source}, table→{rows:string[][]}, etc.) and a deep-patch helper for data.* and props.* paths. protoBlockToBN rebuilds tableContent/tableRow/tableCell from data.rows so update_block on a table round-trips without losing data.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1541-L1592",
+          "version": "repo-lines-v1:sha256:689492f52623e19d6a78ec2c009a3c53d128c8acbf0c369f2fe880098840c5bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwYWFjNjdjNGI3ZjA1NTUyNWI5OGZjZjhhMGQyYzQ5NWIxMTkzM2RlYzhiMDdiYTgzMjZjZDAxNDU2ZjBlNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzNjE4YmU1NDU1NmVhZjAwMWU1NDM0MWY1YzIyNDNhZDNlMWVlMjk2NWE3NmZjNzVjMDQwYjUyN2ViZjY1MWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxNzA2ZWU3ZDllY2Q0YmQ5OTFkMmI4ZDViYTJhYjg3NjgwZmUzZGE2Nzk2MTkwMjc1ODAzNDQ3NTk1OTljNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3OTFkMTkzZjFlZmNiZTZiNmIxNmZjODVmMzc5YTFmZGFhYmQxNTNmZGZmM2E3MjUxZGFlYjVhMTU1Njc0ZjAifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L23-L102",
+          "version": "repo-lines-v1:sha256:fde2fbf8f6148f1c629eff4d8fc545b552e6d2da2be88bba6b40304d8d655158:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTM2YjI2OGU4ZmNmY2RlZmM3YTdjMmE0OGFlYTBjMTc3NzYyMTg0ZDQ5Y2JmMGVhMDI0MjY0ZWZkZTMwMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwYmVkYTYwODc5ZDNiYTExNWNlMDQyNDQwZmM1NDY0ODYyMGZhOWNkODgxZGFlYjJkYjlhYThmYTE2YTZlOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA4ODQwZmE2ZGMzMjkwNjMzOTU4ZjE3MmU5ZDA3OWJmM2MwNTAwM2UyNDEyNWU3ZWQ2OTJmODllNWZhMmQ5ZTEifQ"
+        },
+        {
+          "resource": "repo://test/ai-protocol-projection.test.js",
+          "version": "repo-file-v1:sha256:fa2f132e6af1eabbcbc3b70fdb69b9baef6945b76f2c7f6731d48f9936462d0b"
+        }
+      ]
+    },
+    {
+      "id": "claim_befbb21cf0bd400dbde62bfb71442cab",
+      "statement": "AIProtocolEngine (proposeTransaction / commitTransaction / undoTransaction / undoLastAI / canUndoAI, plus mindmap and flowchart semantic operations) is marked FROZEN per docs/design-decisions.md §11 and is not wired into the live editor. Production editing flows through applyWorkspaceOps snapshot-rollback instead. The freeze prohibits changes that are not preceded by a snapshot-vs-CAS merge design.",
+      "evidence": [
+        {
+          "resource": "repo://docs/design-decisions.md#L82-L103",
+          "version": "repo-lines-v1:sha256:b1e6f90b808f60271deb5678fceb837f54879384ad6426691fbe3cb6be463bdd:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg2ZWY0YTU4NDI0NjI5NWJlNTk0NGM4ZjM0MmM0Mjk1NzM1NTQ4ODBhNTQzODQ1NzAzYTk2ZjdhNTI3MjE2NGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4NDVkYjFkZGQ5ZTVhZDY3ZDkwZDEzYTA3ZjE2ZGMyMGNiNjcwNTgwNzc1YTNmZTM2ZDM5ZDJmMWFlNzhkYmMifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1117-L1535",
+          "version": "repo-lines-v1:sha256:e2c3ab2678be513d62a372f8f8e2d126b4eb909e4dd78e743b2a1f35f75ea0af:eyJzZWxlY3RlZExpbmVDb3VudCI6NDE5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmMzYxYjA2ZTdlN2IyYmMzMGQ3Y2E4MmEzMTc5NWNiOTU5MTM2MTI0M2Y0NWYyZTQ4NzNiOWU4OGYzM2FkOTg1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwNWM4NGVhMTkyNDI2ZDgwNmZmYmQyY2VlMzlhZTM5ODllMTNjM2U0ODk3YWRmYmI0NTJkMzc4NzI1ZTdiNjljIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmNjFjMWFlNmVjMjM0ZmViMzAxNTdmNDhmZjlkYzVlODZiODAzNzBiNGNlYWY0OWJhZWY3YzQxNmNkMTgwMmUzIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_34d160322cee478684f59822064dd8fc",
+      "statement": "The island ships two inbound converters sharing no copy: mdToBlocks (model markdown) and htmlToBlocks (legacy HTML). normalizeToolMarkdown rewrites > [!ALONGSIDE] mindmap quote-prefixed blocks to mermaid fences and repairs tables missing a separator row; extractCustomBlocks segments mermaid fences into {type:\"diagram\"} blocks and flushes remaining raw lines through editor.tryParseHTMLToBlocks. normalizeLegacyHTML maps p.note-title/p.h/p.h2/p.h3/p.h4 to h1-h4 and unrolls .art.tbl/.mm/.story/.todo/.img/.callout into standard tables/lists/blockquotes before the same tryParseHTMLToBlocks path.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L779-L937",
+          "version": "repo-lines-v1:sha256:e1f54648019e246b027ed424632616a3d78d10f2f38cc36574a24d735fb28b1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmMGMyN2JlN2Y5MWI4OGJkMjk2YTEyNmQ5ZWIxNTlmOWNjNDVmYzI0MjkxYWVmMGU5YTVlYmNhNTM0MzExNWE4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzNTQ3NGY0NzM5YTkzNWZjYzFjNzE2OTNmZDU3YTdjODI0MzE1MzllYzJjNjRhNzYxZjdhMWEwM2ViOTQ5ODE0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwNTg2YjM1ZDFiNGMxZjU1MDI1NGI4YjM5ZDE0ODczOWFmNGUwOTNhMTUwMzE0MzI5YmY1ZGFkYmE4MThkYTcyIn0"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L964-L1067",
+          "version": "repo-lines-v1:sha256:5b2492f8e1b212b157fe0147f71e0877fcc166a25ba5cb0c672baf7a10bb82b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjY2YwZWQ5NjRiMzFkMzdlYjRhYTQyNTA3ZWZhOGQwYzViNWQ1NzlmNDlkYjNhODg0YTc1ZDlhNjYzMWYxNGY4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5MjA0MGUwOTVhOTRlMmFkYTc0ZTQyMWYzNzE4NzUxYTkxYTgxMGJmZDY2ZjQ4ZjRlOTM5YzdiNzQ4MGViNjcwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyY2IxZjIyZDU1N2Q5YjM4ODFjNzA3YTIyMTBlMGE5YTkzYTVhYjNhNWQ1NjA3ZjhjMDI4M2ExNzk4YzljZTE5In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_d1cd3511572b4c3ab556594abe7bd7b8",
+      "statement": "alongsideSchema (src/bn/advanced-blocks.js) extends BlockNote defaults with two custom React block specs: diagram (SourceBlockWithPreview pattern with engine/plantuml/graphviz, caption, previewMode preview/source/split, debounced mermaid.render with 8s wait) and mindmap (indented outline). The validate16BlockTypes helper asserts exactly the 16 expected block types are present (audio, bulletListItem, checkListItem, codeBlock, diagram, divider, file, heading, image, mindmap, numberedListItem, paragraph, quote, table, toggleListItem, video).",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/advanced-blocks.js#L1-L207",
+          "version": "repo-lines-v1:sha256:4d4ccfeaa20c850f7491784cdb94dcd3271a12a43383d435fea41dae5cf21332:eyJzZWxlY3RlZExpbmVDb3VudCI6MjA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYWYyMmNmMDczMjU5MmMyNDcxNDFjYmU2MWVmYTExMDEyNjEyZjVhMzEyMmI5YWY5YmJhZjUyZjU3MjRkMTk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0OWZhYzVhMzAzOWJiYWQyODdhYzgxNWQ1MzNjZjNhYmQ0YjQyMTc5MjBjYmUyYzkzYmIzNGE2ZTMwMDAzMTQyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzZTMzNmI1N2RlMjE2MTUzODQ3MzY4M2QwZDE5NTk5OGYwMzRmYWQ2MmQ3Nzg1OWE2Y2MxYTM0NDZhNzQ0MmI0In0"
+        },
+        {
+          "resource": "repo://src/bn/advanced-blocks.js#L209-L374",
+          "version": "repo-lines-v1:sha256:e1d96e3a766424b0d9911b5c448602cd6cc3dbf074582cb0f4238e88c4ef9129:eyJzZWxlY3RlZExpbmVDb3VudCI6MTY2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1ZGNkMGJlZWY0OGE3OGU3OTg5YTI3MmNmOWJkNWY1NTg4OWVkZDAxMjMyODNhM2NlMDk5NjZhODBiODlhZWIzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjYTFkMGVkODQ5YmNiMjQ3NGRjZTZiYTcyYzRiMWVkZTE3MzQ4NDE0M2E1ODY2OGQ5YmY3MjMzODE5NTNiMzAxIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://test/advanced-blocks.test.js",
+          "version": "repo-file-v1:sha256:50e5ce0ebe8a79991c2f760182d364869c2a63c473d183da898b244519c4c1c5"
+        }
+      ]
+    },
+    {
+      "id": "claim_aa6edf273c6d4e83a0a6639143c37831",
+      "statement": "The host-facing pmView shell is built by makeShell() and proxies state, dom, focus, dispatch, posAtDOM, coordsAtPos through viewOf(editor) = editor._tiptapEditor.view, because BlockNote's PM EditorView lives at that path (tiptap wraps ProseMirror rather than subclassing it). The TrailingNodeExtension preserves the \"trailing empty paragraph\" behavior from the old PM kernel, and empty placeholders are turned off so they do not intrude on a blank document.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L1077-L1090",
+          "version": "repo-lines-v1:sha256:1b48eb328d3fbf2af5123643c5999ca11318cd348acad3c771c43fc52757b6f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlNzRhMGE1NjZjODNhYTg2YWQxMjJkZjk0ZWUxZjE4MDY0MWUxY2YyODUxNWExMWUzZjE0MjI5ZjNmMGYxM2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyOTQzZTYzZjBlM2I4YmI0OGFlYmMxYzM4MTg0YzFhYmQ5OTg1ZGI4MWYyMjM3OWRhZTY3ODNlYmJmMGM1YTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkZTQxYTY4NTZkMTgwMWRhOWExNmRkMmI1MTExMzRhOTEwMTVlMmQ2MzU1ZTFlNzRjYjZlZDAyOTlmYjcyOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiYzlkZGIwMmYyZDBjNTJhMDZkZGY1Y2UwMzI2NzBjNGM2Nzg3MGFiMzk2ZWU5YTUzZWViNjhjNGM1YzRiMzIifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L940-L962",
+          "version": "repo-lines-v1:sha256:513a9c91cc4aed91bb37abd2d7c90ec0c2dd0c23f03c404920818f98b1f9b3b4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxZmQ3NDJmZGI0Y2NkMDMwMWY5MzBkZmU5NTliYjI2MTdkNDUyOTIwOWY5ZTAwMzc1MmZlZWVjNjBkZmJmZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYmJjODExNGQzNTAzYmEyZjY1NmI0YTRmMmIyMDZjYzAzMDIxYThhZGUzOWU5YzUwM2E0NGQyZmFiZTk4OTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM4NGY1MTU5OGE2MTNkMTExMjRhMDIwOTI2NWE5ODRmOTZlZDdhMDI0MzU2NDM0YzFkNmIwYzM2MDFlZTBhNjQifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

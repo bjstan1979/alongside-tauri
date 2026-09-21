@@ -309,6 +309,65 @@ const waitPort = async (port, tries = 50) => {
       return { hasPre, noUiText, restored: !!d && (d.content || []).map(c => c.text || "").join("").includes("root((往返验证))") };
     });
     check("D6 mermaid 块 docToHTML 带源码且往返还原", rt.hasPre && rt.noUiText && rt.restored, JSON.stringify(rt));
+
+
+    /* ── E 组：修订账本（生命周期一期）── 归因铁律 + 请求绑定 + 微状态 ── */
+    await page.evaluate(() => window.__ops.seedStd());
+    const uid = await page.evaluate(() => state.noteUid);
+    // E1 agent 修订：设回合 → 用户消息（带 turn_id 落库）→ 工具修改 → 一条 agent 修订可回查请求原文
+    await page.evaluate(async () => {
+      state.activeTurn = "turn-e2e-1"; state.activeRequest = "req-e2e-1";
+      await logExchange("user", { text: "E组请求：改乙段", meta: { kind: "request" }, status: "complete" });
+    });
+    await page.evaluate(() => window.__ops.edit([{ op: "replace", target_id: window.__ops.bid("乙段落二二二二"), markdown: "乙段被 agent 改写" }], "E组已改"));
+    await page.evaluate(() => { state.activeTurn = null; });
+    await page.waitForTimeout(600);
+    const e1 = await page.evaluate(async u => {
+      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(u) + "&limit=5", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      return (await r.json()).revisions;
+    }, uid);
+    const agentRev = e1.find(x => x.origin === "agent" && x.tool_name === "edit_workspace");
+    let e1ctx = { hasTurn: !!agentRev && !!agentRev.turn_id, turnReq: false };
+    if(agentRev){
+      const d = await page.evaluate(async id => {
+        const r = await fetch("/api/note-revisions/get?id=" + id, { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+        return await r.json();
+      }, agentRev.id);
+      e1ctx.turnReq = (d.context.turn || []).some(m => (m.text || "").includes("E组请求：改乙段"));
+    }
+    check("E1 agent 修订带回合绑定（turn_id 可回查请求原文）", !!agentRev && e1ctx.hasTurn && e1ctx.turnReq, JSON.stringify({ revs: e1.map(x => x.seq + ":" + x.origin), ...e1ctx }));
+
+    // E2 用户编辑合并：真实键入 → 800ms 空闲 → 恰一条 user 修订
+    const beforeUser = await page.evaluate(async u => {
+      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(u) + "&limit=5", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      return (await r.json()).revisions.filter(x => x.origin === "user").length;
+    }, uid);
+    await page.evaluate(() => { const e = window.__alongsideBN._editor; e.setTextCursorPosition(e.document[e.document.length - 1], "end"); e.focus(); });
+    await page.keyboard.type("用户连打几个字");
+    await page.waitForTimeout(1300);
+    const afterUser = await page.evaluate(async u => {
+      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(u) + "&limit=5", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      return (await r.json()).revisions.filter(x => x.origin === "user").length;
+    }, uid);
+    check("E2 用户键入合并为一条 user 修订", afterUser === beforeUser + 1, "before=" + beforeUser + " after=" + afterUser);
+
+    // E3 v2 微状态 + read_workspace：提示无全文快照、有修订号；读取后 M 更新且未读数清零
+    const e3 = await page.evaluate(async () => {
+      const before = buildSystemPrompt();
+      const read = await executeToolCall({ function: { name: "read_workspace", arguments: "{}" } });
+      const after = buildSystemPrompt();
+      return {
+        无全文快照: !before.includes("[block id="),
+        有修订号: /修订 #\d+/.test(before),
+        read含块id: /block id=/.test(read.result || ""),
+        读后未读清零: /无未读修改/.test(after) || !/自你上次读取后有 [1-9]/.test(after),
+      };
+    });
+    check("E3 v2 微状态与 read_workspace（快照不在提示/读取更新 M）", e3.无全文快照 && e3.有修订号 && e3.read含块id && e3.读后未读清零, JSON.stringify(e3));
+
+    // E4 note_history 工具：列表含归因与摘要
+    const e4 = await page.evaluate(() => window.__ops.call("note_history", { action: "list" }));
+    check("E4 note_history 列表归因可读", e4.ok && (e4.result || "").includes("并肩") && (e4.result || "").includes("E组已改"), (e4.result || "").slice(0, 160));
   }
 
   await browser.close();

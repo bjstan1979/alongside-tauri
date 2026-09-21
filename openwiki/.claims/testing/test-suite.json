@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:2c9d548ae49e21fa215b6e195add104af7c26c62c9b73ff7810967fc6b75ce22",
+  "claims": [
+    {
+      "id": "claim_12a870d9fd8140028cd81039065f3f07",
+      "statement": "`npm test` is the upgrade gate and runs a fixed chain `build && test:unit && regression-2026-09.js && regression-audit-fixes.js && regression-ops-coverage.js`; together the three regression scripts cover ~22 + 59 + 38 = 119 assertions and the unit layer contributes the remaining ~68 (totalling ~187), so any failing assertion causes a non-zero exit.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L24-L24",
+          "version": "repo-lines-v1:sha256:29ea32c19694445120200e9c0535d61024d7931c01a127caf3a3c1b694eae6b4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjllYTMyYzE5Njk0NDQ1MTIwMjAwZTljMDUzNWQ2MTAyNGQ3OTMxYzAxYTEyN2NhZjNhM2MxYjY5NGVhZTZiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjllYTMyYzE5Njk0NDQ1MTIwMjAwZTljMDUzNWQ2MTAyNGQ3OTMxYzAxYTEyN2NhZjNhM2MxYjY5NGVhZTZiNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWU1ZGEzYmQ1ZDIyODA5MzQyOGU4NmQ3NWFjYzRhOTc3YzNmOWE5ODUyZGZkNDA3ODk0NjQ3ZjY4ZGVhZjcwMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2QwMjM3YTI3ZDFkNWNhNjY5MzliNjEwMTFlNGU0YTEzYzYyZDhlNjNjYWQ0ZGQwYWNkNjVmZmMzZTFmODVjZCJ9"
+        },
+        {
+          "resource": "repo://docs/regression-2026-09.js#L6-L15",
+          "version": "repo-lines-v1:sha256:677f33d3a343db2f34ae4a2e5ca587db01b77cf0293f64abd166d1f2be69cf65:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxZmY2ZWRiMTkyMjU2ZDE1M2I3NjU3ZWQ0NzE3NDkyNDMwZmE2ZDdmNmZlYTc0NzdjNzlkMjMyNGUxOTAwMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0YThkMDA5ZTllZGVjMDA0Y2VlOTMyYjFmNDAwZjM3ZGI1ZmUxZTk2N2RhZWM5YjIxOTM5M2UxOWE0NjE0NzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5Zjg5YWE0NDkxYWIwMzBiZmY4ZGFiMmZmZDNjMTc1MWEzNGM2NGFiN2ZiZjgwZGM0ODdmMTg3ZTA1OTI5YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyZmM5YTYyZGY1ODIxYTg5ZDNhZTYwOTViZDJjZDllYjYzZDViYzEzZGUyMTk5NTk3YmFmOGM2ZDQzZWZhMDcifQ"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L701-L703",
+          "version": "repo-lines-v1:sha256:6dbd86e42083012b1f859184db4db49a48c9cb1f8726717391d76b2bbb54aaa9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTY1NTlmNDlkMWZlMGEyNDUxOTNkZDk3YWIwOGU4NmFiNmI4YTA3ZjMxYTE0OWQ5NjRhNWYxNTVjZjJlOTFlOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzU1YmQwZGYwODJjNmEzOTZmYzNhNDQ4NmNmMWZmMWMyNDFkY2M0YTEwNzk3ODMyMjBjMzM3OGM3ZjllNzg0NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDE5YjdjYzRmNDg2ZGRiMzg0MzBkMGU3ODhjYzdhMWVhNDA0MWNmOWZmZDU4NTQ1MDI1NzdiZjI1ZDUzNzkzMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmVkOWI1YWY0MWUyNjg2N2QxNzcwNjU3YWJhMmU3ODNiZmFhZGRhMDk2MjMxNTA1N2U4MWU0NTBhNTc1N2RkOCJ9"
+        },
+        {
+          "resource": "repo://docs/regression-ops-coverage.js#L20-L21",
+          "version": "repo-lines-v1:sha256:21f461c4ce140d3f50722c44703d14edbce4d166177d8d806bbbc2260939a096:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODJmMGM1NWUxNTE3ZWMwMjA2ZmJjNWFlYTJiYmRmYWM2MjkyOTZhYTVjZjFiZDNkM2Q0MTY0M2MzODYxM2U0NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Q4NGE5ZTEzMGM0YTY3NDVlZTk5M2Q3ZTg4OWNiZWYzYmU5MzM2NDA1MDhiMDQ3ODliNmNjY2U4MjJkYWMzNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDY2MDFiNGQ5NDE1OTU2ZTQ4NDk4MGY5YTkwNWQyOGRhYzZlZjE3MDRjNGI1OTYyZTU2MWI5ZTJlOGVkZWU1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDhhNTdlOWQ1ZmE2ZDA5ZjRjMmNhMDhkODhkYjg3YTAzMjFjZGY3OTI1ZGQ5ODg2MThkNDMxNzY1MjVhMDI2NSJ9"
+        },
+        {
+          "resource": "repo://package.json#L11-L14",
+          "version": "repo-lines-v1:sha256:a6a0693dbdf2db526a82d5f5f8a1eea403391c55ae24aa397f1698baaf2696ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTE5YWJkZWJiMTBlN2YxNWUzM2ZmMjljZmYzZDQ1ZGJlYjE0Yzc5NzUwYmU3MTIwOGZiZDI1Mjg1YTZlYTBkMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGI0NTYyMTVlNjNiYWNhNmMxZGU2NDQyOGI4YzEzZjIzZjM5ODJiNWI2Mzk1ZGEzZWRlNDZmNTkxMjk3NTBlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjVhN2YyYjg0YTNmYTdlZDU0YmIyMTZiMWM4ZDliNWJlZmI4ZDk5N2ZmYThkYzJkZGVjOTc1ODQ4OWQ2ZGNkZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWI0NzcxNWViODU5ZGViZmRlNzQ2NzE3Y2VlZWUzY2U4YjliZDI2ZjA4YTk4YWU2MmRjZTlmN2E1MmY5ZGNlZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1566b37dcec9418fad84c79edf52d477",
+      "statement": "The unit layer (`test/*.test.js`) is pure Node with no Playwright, no bridge, and no model dependency; it is executed via `node --test test/*.test.js` and asserts on the BlockNote schema, the AI protocol engine, the BN↔protocol projection, and the Markdown import parser.",
+      "evidence": [
+        {
+          "resource": "repo://package.json#L13-L13",
+          "version": "repo-lines-v1:sha256:6ce9e73683dfc65c81ff5fd049e15a1be48eba4cec3aa8b6f2d12d91660f2368:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmNlOWU3MzY4M2RmYzY1YzgxZmY1ZmQwNDllMTVhMWJlNDhlYmE0Y2VjM2FhOGI2ZjJkMTJkOTE2NjBmMjM2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmNlOWU3MzY4M2RmYzY1YzgxZmY1ZmQwNDllMTVhMWJlNDhlYmE0Y2VjM2FhOGI2ZjJkMTJkOTE2NjBmMjM2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDVhYzA3NjdiZGY1YTJhZmI2YmZkY2EzZmM5ZmJhZTE2OWQ0YjJjYWJiNDMyMTgxNDA5MDNjMWQ3N2M2MmU5YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODY2Y2VkMmRlNDdhMWE5MTdiNzk1ZGQyNWQ1NzdiNGZmN2JkNTI2Zjc2MDA3OWE4NTdlNTNjM2NlYjM3MjU4NyJ9"
+        },
+        {
+          "resource": "repo://test/advanced-blocks.test.js#L1-L19",
+          "version": "repo-lines-v1:sha256:1a1070c63dc7a4fbd4656e0ecc081126253ead1b8626c5bd49098097647933b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzYjYxZTE3ZTAxMjU1NWM5ODQ1NjM4ZGM5MDMzNTVhNGMzMmI4MWQ1OGZmNTMzZWY2ZGQyMDEyNTlhN2M2NGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmMGM3Zjc1NTEzMjA2NDQ5MTFhM2U0Y2RlY2U4NGM3ZWY4ODc0NTYyYjA5ZTUwMzdlZDZmZjRjYWRiMmU3ZWIifQ"
+        },
+        {
+          "resource": "repo://test/ai-protocol-projection.test.js#L1-L11",
+          "version": "repo-lines-v1:sha256:10dbb7e086c7b90019b99a7f2cfb0d737b6b6769ae5a84323b673b020add45d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjMDUxNTBlZDBiODVmNWQzYTdkZTRhNjMyYjZiMmRkNTM0ZDk0MDNiMTAyYjExZmMxZTc2ZmVlYTkzYzQyMTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3ZjkwYmVlNzQ4MDU1ZWEwMzQzOGRlMGY5NDhhOTIyMjIxM2IzODZmNTA0MTkwZjI1ZWFlODE3OTM3ZGQxN2YifQ"
+        },
+        {
+          "resource": "repo://test/ai-protocol.test.js#L1-L60",
+          "version": "repo-lines-v1:sha256:09538ee8a3b9b2bcaaf27bb2fa52745a0ba0595c16374ec955418fd1d8db0199:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjMDUxNTBlZDBiODVmNWQzYTdkZTRhNjMyYjZiMmRkNTM0ZDk0MDNiMTAyYjExZmMxZTc2ZmVlYTkzYzQyMTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwYzZjY2Y2ZjJmMGVjM2FkZTk0YzNjMmUyMGRhYzRlNGM2NjNhNmFkNDc4ODNlYWMxNDc1Yzc4OWU4ODM5MWQifQ"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L1-L6",
+          "version": "repo-lines-v1:sha256:c1a6b400a184dcc71df108580e94cff7a2fec02fcb7a19940fb1cf6cfb7ddf75:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRkZTJlNDRlZGVjZjdjNjllNjMyNjc3OGZmZTc5ZmEwYTA3ZGQyMWU5MzAwM2U5YmNiZTI5NWU5ODU2MTkzMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmI2OTVhYjhkNGNiNzkxMTNmZDYxOWU2YzU5YmI0NmM4MTFiYmI2MzgwYTE2OWMzNWJkMmEyMDI4NDdjYjc2NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmUxODQ5NzQ4N2YzYzQ3OTNiYzYxOTUwNTA2NzVhYjA2YjgxMGM1OTY4ZGI2NTY5YTVhOWRjNWZjNTBhMDBhMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_74986553612e435896cf2c1dfac79ff0",
+      "statement": "The three Playwright regressions (`docs/regression-2026-09.js`, `docs/regression-ops-coverage.js`, `docs/regression-audit-fixes.js`) and the two real-model e2e scripts share an isolation pattern: `fs.mkdtempSync` into a fresh directory, copy bridge + HTML + build + CSS + `vendor/` into it, `spawn(node, [bridge, randomPort])`, read the auto-generated `.alongside-token`, and tear everything down in `finally`; the real port 8787 and the real `alongside.db` are never touched.",
+      "evidence": [
+        {
+          "resource": "repo://docs/e2e/real-full-scenario.js#L37-L67",
+          "version": "repo-lines-v1:sha256:0f684c147029f868201a24268c6bdf5f17d8e6af5236381cdb035d6835a64ab0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyNGFlYjczMjZiNTYzYTQ5NGRkYWZjYTI0MDFkYzc4ZGI0ZjMwYzg5ZDc5YWM0ZWYxZTE2YzRkODgwZmEyZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlNzU0ZmUwNjdhNWMyZjk4Mzg3YTk3MTA4YjA3ZmYyOTFkN2E0ZjI5ZjE5MjdjMmYzZmVmMjM0ZTc5OGVmYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxZTRiN2UxNmEzM2ZhMTUxNDM4MGUyZGYwYmM1Yjk2N2QyZTIwNDM5NjcwNjc2NTA0MDJiODM1M2YxMzkzMjgifQ"
+        },
+        {
+          "resource": "repo://docs/regression-2026-09.js#L37-L50",
+          "version": "repo-lines-v1:sha256:bc2d8e317b51d60ae82fe46a47d2d09bf6929a59a0022d3ffa78102a86d4dafc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjZDU4ZjhkY2Y0MDkwYjEyMmE4OTk1MjY3NTJiYzAxM2RhMGQ0ZmRhMDViZTVkOTdkNzAzZjE5ODllNTNlZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmZjMyZjA0ZTA2NTA0NGE2N2FiMzc1Y2JkZWFiZDJkYTVhZWEyMDA4YjRiODdiYjVhMDZmNDRmZjBjNThlMjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4YTI5ODdhMjE5YjBiOWEyODBmYTdkMjgyM2U3N2NmODk1NTY1MDliZDAwMzgxMzMwZjU5ODA0ZDlmZGRhYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmN2UzMmI2MWRlNzRhNjM1MzllZDAyMjM2MGU4NDIxYzhmZGQ3MWRkNzYxN2EyYjM2ZTBjYzA4MjY2ZWIzNTIifQ"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L11-L21",
+          "version": "repo-lines-v1:sha256:c817447c4eef1b7660a6a8e08710defe0fbe77df3396183a3a44c2d4326e4000:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwN2JjZDhiYjNhN2I0NTIzYzAyNjBjMTdjNjRmMTZhMjMzM2UzM2U4NDg2ZmMyYWZjNTZkMTcyY2ZlZjVjNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0YThmOGU4ZTlhOTQwYzU4Y2JhMzAzMWUyYzk5MTk3NGI1MTg0NTJmNGRjNDNkNTJhZDZmZGM2ZmJhNWIyZGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzMWZiYWQwZTk2NDVmOWExMTdjZGRlNDQwMjk1ZTVlYjczNjk0ZDEwZDE0NjcyNWU5Yzg1N2IyMjEwNmU5ZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjYTBmNmQ2ODYwYjRiMWUxNzFkNTQwNDY0YjIxNjllNjkyMDlkZDU5ZTQ1ZGZiOWZlMWU2MzdiMDYxN2U5YWQifQ"
+        },
+        {
+          "resource": "repo://docs/regression-ops-coverage.js#L34-L45",
+          "version": "repo-lines-v1:sha256:2a6daa7397702bf5a53ff5b41cc8afdabfbffe28dc78eb9be5d6bc1a90cb409b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwMjk4Y2E2NDA1N2U2YWQ2MjAwOGNiOWQ3ODI4YjEzZWQzZjFhNTBmODYxMTNiOTZmMmM3ZjVmMGQ5YmFjYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmZjMyZjA0ZTA2NTA0NGE2N2FiMzc1Y2JkZWFiZDJkYTVhZWEyMDA4YjRiODdiYjVhMDZmNDRmZjBjNThlMjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2OTM0MGY0OTU3YmZkOGI5NjEwYTJmYWJmNmVhMDZhZTUwOGE4MjFlMTEzOTI3MGFmNGJkNmQ1M2UyYTMwMDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyZDY2YmMzN2ZmNmI1ZDQ1MjYwOWI5NThmOGFkNjVhMmQ3MzM3YjBkNTk1YThhZDJiODRhMDZkYmIxZjIyMGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_86d23a7c955046548dc35cea06b2b882",
+      "statement": "`docs/_tb.js` is the shared bridge base used by every Playwright script; `__tb(page, token)` resolves the token (env `ALONGSIDE_TOKEN` → repo-root `.alongside-token` → argument) and `addInitScript`s both `localStorage.alongside_bridge_token` and a `window.fetch` patch that adds `X-Alongside-Token` only to same-origin bridge calls (external model calls would trigger CORS preflight if patched); `__tb.modelCfg()` resolves real-model config from `ALONGSIDE_TEST_MODEL` JSON → `ALONGSIDE_API_BASE/KEY/MODEL` → `~/.config/alongside/test.env`; `__tb.applyCfg(page)` writes it to `localStorage.alongside.cfg`; `__tb.waitSettled(page)` samples `workspaceHTML()` three times to wait out the boot `restoreHistory`/`conflict` flow.",
+      "evidence": [
+        {
+          "resource": "repo://docs/_tb.js#L1-L29",
+          "version": "repo-lines-v1:sha256:8fd991ba38b7b62804b85e4627722e3c6afe9c6e451810ca91e3e750604f14d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZjVlZWMzOGM1ZWYwNzVlMTE4OTIyNDRjY2Y5ZTI0OWQ4MjkzN2UwNzQwMTM5OGRmOTgzMTk1Njg3NzVhMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0NDg2Y2ZlY2Y0MmMwMDY3ZjU5Y2JjZWEyMzUyNDQ4MzYyMzYzOTdjNGI0MTlmOWQ2ZWZiZWFlMTcwODAyY2IifQ"
+        },
+        {
+          "resource": "repo://docs/_tb.js#L30-L58",
+          "version": "repo-lines-v1:sha256:5d4599b8f22595d36098440a153d147f57355e8cd5e903dd78c24952b7d27ec9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiZWY2YmFiYzZlMTczZmRkMDUwNDgyNDlkMjE4NWJiMWRkZDk1YmQ1MTM5MzFmYWI1MjZkY2U4NTc4MjY2ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFlZTgyYWU0ZTU4NTY1OTZjN2QwNjQ4Mzc2NzRkOWVkM2YwODE4NzljOTM4YzE5NmE4YzlmYTQwNDBhNmFlODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4ZGRiYWY0OThkYmJjYzg1OTdjMDYwNTJjN2U5N2MxOGE4OWE4ODdiMmEwZmM3NWJhMmZkMWFkZmFkMTc0MjcifQ"
+        },
+        {
+          "resource": "repo://docs/_tb.js#L59-L71",
+          "version": "repo-lines-v1:sha256:8a965166c255d2cc11439a1f36e89dcd3481a186dc1fe0525810b18cbc961a1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0ZGQyOTMzYmFmMTFjZTE5MTE2MWU1ZDQ4OGFjYjFmNDNmMzQ1ZWU1MWNjMDYyNmFmNjcxYjlhY2I1NmRmYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1NGFiMTdjMDg4YTAwYTI0NWQyMzdhZmZjNzliMjhmZDM4MjM1MTdmMDJkZmQxYTE3ODJiOWZlN2E0YWMzM2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJhOTEzZDZiYmZiMDI3ZDUwYjk5MDM4ZDcyZDI4ZmQ4ODE3ZDllY2U3NWQ1ZmZjOGQ5MzVlMTQwMDU2NWQ5MmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_52e7e65d65fb4efbba84e3f9aa1ce615",
+      "statement": "`docs/regression-2026-09.js` groups its 22 assertions as T1a-e (token gate + note-delete chain + vendored mermaid), T2 (escape), T3a-e (table `\\|` round-trip), T4 (blockquote multi-paragraph), T5 (`fetchHistory` drops orphan `tool_calls`), T6 (legacy archive without v2 envelope), T7 (HH:MM body trim), and T8/T9 (real-model streaming + `new_note` UID coherence between screen, system prompt, and DB); T8/T9 self-skip with a warning when `__tb.modelCfg()` is null.",
+      "evidence": [
+        {
+          "resource": "repo://docs/regression-2026-09.js#L54-L241",
+          "version": "repo-lines-v1:sha256:7d0b7862fd74309a2577a5ca077ffc6e682b08100c14fd4c36bf6fdcbf063879:eyJzZWxlY3RlZExpbmVDb3VudCI6MTg4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxNzRkMjkwNWEyZWVhODAwZjliZjE0YzBiNjQ0NzUxODQ1Y2Q5Yzg4ZjNiNzg0MjU1YTVmZTBkMzdkZmNmMTNlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4ZWE5NjJmZjAyOGRjN2JjMTgyZjE2NTY1YjEzNzJkYzQyNDQ3ZTBlMjVkOTQ3M2U3MDVjOTcwMjk0MzgwMjJlIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0ZjdlMzJiNjFkZTc0YTYzNTM5ZWQwMjIzNjBlODQyMWM4ZmRkNzFkZDc2MTdhMmIzNmUwY2MwODI2NmViMzUyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyNzE1MWZkYmIzMTg0YmFlOWVkN2RhYjg2YTVlYzM0MTBmYzRmM2MwNzBjZjMwOWEyZGNmMWVhMmVkMTVlNWZjIn0"
+        },
+        {
+          "resource": "repo://docs/regression-2026-09.js#L6-L15",
+          "version": "repo-lines-v1:sha256:677f33d3a343db2f34ae4a2e5ca587db01b77cf0293f64abd166d1f2be69cf65:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxZmY2ZWRiMTkyMjU2ZDE1M2I3NjU3ZWQ0NzE3NDkyNDMwZmE2ZDdmNmZlYTc0NzdjNzlkMjMyNGUxOTAwMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0YThkMDA5ZTllZGVjMDA0Y2VlOTMyYjFmNDAwZjM3ZGI1ZmUxZTk2N2RhZWM5YjIxOTM5M2UxOWE0NjE0NzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5Zjg5YWE0NDkxYWIwMzBiZmY4ZGFiMmZmZDNjMTc1MWEzNGM2NGFiN2ZiZjgwZGM0ODdmMTg3ZTA1OTI5YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyZmM5YTYyZGY1ODIxYTg5ZDNhZTYwOTViZDJjZDllYjYzZDViYzEzZGUyMTk5NTk3YmFmOGM2ZDQzZWZhMDcifQ"
+        },
+        {
+          "resource": "repo://docs/regression-2026-09.js#L67-L67",
+          "version": "repo-lines-v1:sha256:a035bef651c5b6ee25190bab90a406f98bc51c3a26639e2876fe7c3a9ddcdb7d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTAzNWJlZjY1MWM1YjZlZTI1MTkwYmFiOTBhNDA2Zjk4YmM1MWMzYTI2NjM5ZTI4NzZmZTdjM2E5ZGRjZGI3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTAzNWJlZjY1MWM1YjZlZTI1MTkwYmFiOTBhNDA2Zjk4YmM1MWMzYTI2NjM5ZTI4NzZmZTdjM2E5ZGRjZGI3ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODQwZTkwZjkyN2JjZjI2NTJkOTMxY2JhOTI1YmRiMjNhODFjMTZkMDg2MWI0MjZmNGFkNDJlNjFjODFmZDNhMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQzNTI2NzU3YjhiZWY4ZmYzOGNiODMwYzU0OGNiZTliZjM0ZjUxMmQ1NDAzMDZkMWFiYTM3OGY5OTEwYjA3NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d275c8d1f3cc40bb9a7d4cfd13d128fc",
+      "statement": "`docs/regression-ops-coverage.js` organises 38 assertions A–D exercising the AI's `edit_workspace` surface against the real `executeToolCall` path: A1–A14 cover the 11 atomic ops (`insert_after/insert_before/prepend/append/replace/replace_range/replace_text/delete/move_after/move_before/replace_all`) plus `set_title`; B1–B11 cover structured content (tables with separator-tolerance, checkListItem, two mindmap vocabularies auto-translated to mermaid, native mermaid fence, `[!tip]` callout, ordered/unordered/nested lists, image markdown, inline format triple); C1–C8 cover error recovery (bad id self-healing with embedded block index, ambiguous `replace_text` hit-count, atomic rollback, empty-markdown rejection, unknown op listing, neighbour-id survival across chained edits); D1–D5 cover chained real scenarios ending in `undoWorkspaceChange()` rollback.",
+      "evidence": [
+        {
+          "resource": "repo://docs/regression-ops-coverage.js#L1-L12",
+          "version": "repo-lines-v1:sha256:d7d3485569e36badcc5ccd885bf23e2c5bbe02d3fbc399032a5a8d3f1cc71ce5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZjVlZWMzOGM1ZWYwNzVlMTE4OTIyNDRjY2Y5ZTI0OWQ4MjkzN2UwNzQwMTM5OGRmOTgzMTk1Njg3NzVhMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViNWFlYTEwZjk0NGQ1MDFhOTM4MDY4NWMyNjUzZDkyODE2ZWQyYjM5MGE3ZWQ5YzE5YTQ5M2NhNzdkZjY1OTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyZmM5YTYyZGY1ODIxYTg5ZDNhZTYwOTViZDJjZDllYjYzZDViYzEzZGUyMTk5NTk3YmFmOGM2ZDQzZWZhMDcifQ"
+        },
+        {
+          "resource": "repo://docs/regression-ops-coverage.js#L55-L76",
+          "version": "repo-lines-v1:sha256:d997146a5f0d2c57259a6fd8183db18756c1a28c5dab559fd54f20f0178dd842:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1YjBiZDU1Yjc1MDI2NWNlNGFiNTk5ZDNjMjM3NzQ3NGQ4NjUwNmVjZDk1MjI3N2FlNTllOTE5YjBjYzhhNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlMzQ0MmE2MWIzNDIwYTU3YTQ1YzY0NWI3ZmEzNmFlZDE3Y2RhZThmZTdmZDYwZWNkOTE3ZDFiYmU0NjVhZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3YTk4MDIxMWM2MDhmNjFmNjZiZWE1NjNkMmQ1NTEyNTRjNjdlZjg5MDIyM2M1Mzk2NzVjYWY5ZWFkNjI3OTkifQ"
+        },
+        {
+          "resource": "repo://docs/regression-ops-coverage.js#L78-L297",
+          "version": "repo-lines-v1:sha256:e82ef4ade00345621a6f7dc56c6712931ee46cea4b9f2301e5068ee7b6bcb52e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZWJkM2MzNmRiMzA5NGRjNzQ5ZGMzNDgyMTA3OTQ2NDk0YmQwMDAyODhjYWFlYmUxYmEyOWM5MTRmYTIwMTk3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyN2U1Nzg4ZDVkOWQ3M2QyNGE4MWRiYzBhNWE3NGJmYTgyYzljM2IzYWY5OWU1MmFmNzk2ZTkwYjQ2OGE4YTNkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI4NzNmN2FhMTQwMmI5ODc1OTMwNTFkNzg0N2Q5MjM3YjMyMThmMjhlMGE2ZTMzNjZiZTYzZTNjZGZiYjMzMWY5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiODc1NjI4YjE5MzI4NGZiYmIzY2ZjNTM0ZjEyYzcwZTRjNWZjYWY2NTUzNWY4NzcyZTA0NmRlOTIwMThkZDE1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_105e7c41246c4b3caa1f52d0b78c405f",
+      "statement": "`docs/regression-audit-fixes.js` (709 lines, ~59 assertions) is the audit-fix isolation regression that pairs the isolated bridge with an in-process fake SSE server; the fake returns `尾包` (eof), `<think>推理到一半` (`finish=length`), or hanging chunks routed by URL suffix (`/hang`, `/len`, otherwise eof) so SSE idle timeout, half-open stream, and `finish=length` are all exercised without a real model; assertions cover static-file/CORS hardening, CAS rejection, legacy-art→BN round-trip, prepend title uniqueness, coloured highlight non-throw, XSS sanitisation of legacy table HTML, cross-document undo isolation, save-queue serialisation, `new_note`/`load_note` UID rebuild, saveNote CAS conflict as tool failure, `beforeunload` no-stale-beacon, focus-mode PM decoration, native checkListItem keyboard semantics, mindmap Tab/Shift+Tab nesting, trailing-paragraph focus, table tolerance (blank-separator / wrapped / header-only), `file://` mode launch, single-title HTML export, and legacy-schema UID migration that renumbers but never deletes rows.",
+      "evidence": [
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L1-L3",
+          "version": "repo-lines-v1:sha256:da06b267a1ef7ea9ede04e326c1088787a726e4dd82c1e297ee37e14f0efdb5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTU5YzQ3ODcyYjcxZjEyNTg5OTQyODkyNDY0ZTc2NGMwZGIzNTBjMjBiNzIyMjg2NDU2MTVjYzM2ZTBhMDcyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmM4ZTZiNGMxYzY3ODUyMDJkMjBiYWFiZTNhODk3YzIzYThjMTdmZWFhNGY4MmFjNzEzZjkxYTk2MDFlNjllMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzNjMzhlZGM4N2I3YzA5NmJmN2U4ZGY2YmFiYTNmOGU4ODVjNDM2YThiMGQ1MDdiNGMyZDE4NjQxYWRhYWQ3NSJ9"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L34-L48",
+          "version": "repo-lines-v1:sha256:352ca4c21d0da2256c1d6911659361ce48632ed0527b0e2a0fd172120bfddb7a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4NzkzYWQzYmYwYTZjZWEzN2I2MzhmODk1MjlkOTI4OTBhMGY4NDQ4ZjBiNjJhMmExMzQ3OWNjOTYwMmI2MGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmYzc3MTg1YmJmZTMxYTBlZDdmYTg4MDRkMTFkNzg0YTI1MmE3N2QxODU1ZmE0ZmU3Y2VmNDc2YjBlNWI2ZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwOGUzN2NkMzRkNWM1Nzk2YTE2NzEyMzE0NzQ3Y2ZhYjBlMzg1YmRlYzYwN2Y1MjJiMzRiOWE3Y2UyOWVlNjAifQ"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L54-L699",
+          "version": "repo-lines-v1:sha256:036580170c1773dd553d91131c260d6e20444fd0cd7cfd4e957dff790e2649e8:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQ2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1OWUxZWVlMDNkZTMwMzMyYWY3OTBjY2E1MThiMjZlZjEyZjRjYzdhMzAwMDdmNTJhYjRhMjM2YzgyNzc2NzAxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxMWFmYTZlZGI2OWY5Yjg0YjVjNmYyZTZlYzRmOGU2ZWU2Y2U0NzExMTAyMWMzNDhiZjA1MmVhNWU1MWI3NzBkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMzBiODI2YmM5Mzk1ZDdmZGUxNzY3N2I3NWE4Yjg1NjcxM2YzYzU2NzNiNjM1YWU1YjBmY2QwYjc5NTExYzQ0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzMjViYTJmOGE0ODU4ZDk0YmMyNWRmNDFmNzEwNjY3MmY1ZWE3ZjVjYzcyZGIwMDk3NTI4YWM3MDM4ZDYyMmJmIn0"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L705-L709",
+          "version": "repo-lines-v1:sha256:a8fb77b3bf2ac383b4932dec4790e8ea61f7bd5e02d45593d385d184e5d944a8:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzU4MGZjN2E1N2QyMTE1MDI3NzY0OWY1OGNlMGZjMTI0NzQyMzg3OGZjZGZhYjRkZWJlZjMxNWE1Mjc3YTY4NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2EzZTQ2Zjk0Mjc2YjZmNmY0ZWQxZjAyYWY3OGJlZjZhMmVlMWM0MzlkZDU1ODRiOTczOTQ4MzEzMjE0ZDJiNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODEzZGM5YjViZDgzYzc0MWRmZTliMDFjZmEzZWQ4NjA2ODBlY2MyNTI1ODQ0MjQ3NjRhOTc2Mjk1ZTFiYmEwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0074fd4909a4462898bbe805a8b8b355",
+      "statement": "`docs/audit-full-verify.js` differs from the three regressions in that it targets `http://localhost:8787/alongside-notes.html` directly and assumes `npm start` is already running — it does not spawn an isolated bridge — and it runs nine product-audit items (startup/seed, edit persistence across reload, `setEditorHTML` full replace without triggering pause comment, real pause-comment fire under `companion` mode, nine-tool matrix, Ctrl+click anchor on paragraph and title + toolbar bold, `undoWorkspaceChange` with `lastSnapshot=null` toast, delete-everything-including-title, zero `pageerror`); on bugs collected it sets `process.exitCode = 2`.",
+      "evidence": [
+        {
+          "resource": "repo://docs/audit-full-verify.js#L1-L10",
+          "version": "repo-lines-v1:sha256:1bc1bdc789bf51f378259980383c45d3427f677829c5a0bfdf56c0b2b43e541f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1OWM0Nzg3MmI3MWYxMjU4OTk0Mjg5MjQ2NGU3NjRjMGRiMzUwYzIwYjcyMjI4NjQ1NjE1Y2MzNmUwYTA3MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NDY1MGYyOTRhYjYxZWIzMTBiNWNjOGEzNGJmOTUwM2M2YjBiNzM0M2UzNzc5MmUwMDBhYzNmNGZkOThkYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0ZTY1NGRiZGIyOTI2MTRmNTcxODBmMDc0N2JhNmZkNTgyODI3MzQ5MmM2NDliNzk1ZDQ3Y2M5YzM0MmQ4ZjYifQ"
+        },
+        {
+          "resource": "repo://docs/audit-full-verify.js#L22-L37",
+          "version": "repo-lines-v1:sha256:869c0e7ae4e534e612e83a5fce3e165f777666ecc4bc1b46cc7072ac50b1268b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5ZGNkNmI0NWJiNmIyYmVhYWQxZjM1NWU3NGQ1ZjA1NDJhYjUzYWFiMzVjOTM4YzdkOGRmMTE2MGE5MmI5NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5ZjA4MzY4MjFhZmQzNjdhZjk2NzBhZmIyOGZhMzA0NjAxYzIyNTg3MWIyNzI1Yzk3MTYzYWZjNjE3N2UzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhMWM3OGMwYTBhZjE5MGU3N2YzNGM3YWVhZWQ3YTgwOWU4MjM2MWE4MTRjY2QyZTUxMDA4MGQ5MmRlZGU2NDUifQ"
+        },
+        {
+          "resource": "repo://docs/audit-full-verify.js#L39-L357",
+          "version": "repo-lines-v1:sha256:c02f3727c722dca0e296924d593e09ada5930643808e347e00d73bbf90ed08cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MzE5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwNjU5NWY0ZWU1ZmY2M2Q1MDk1MDQxOWRjMzQ0MTQ1MTM4NTFkYzk3MzZmZDE3YTRmN2JmYTkzMGIyNjFiNmYyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzNTkwNjIyOTQzMGU0NmI5NDhiZTg1ZmY0ZGRmOTMxZjg4MmI2NzJiMmExMjg3NmQ2NzNlMThhM2ViMTQ4M2M0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxMDZiOWM0NjU0MWU2ZWIyYjNmYWMyODQxMjc3NTcxZTE1MGI5NWJhOGEyODVmZTM2ZjUyMWIwMjY1ODlmNDc3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_1114ab57a6e946b3a67ffa3a2fcaeccc",
+      "statement": "`docs/e2e/mock-model.js` is a 60-line programmable SSE model server that reads `body.messages`, matches the most recent user message against `PAYLOADS` keys (`清单`/`表格`/`导图`/`提示块`/`故事`/`图片`), extracts the active block id from the system prompt (`[block id=\"…\"]`), and emits a `tool_calls` SSE chunk pointing at `edit_workspace` with the matching markdown payload (or streams plain-text characters on a miss); `docs/e2e/env.sh` is the one-shot Bash orchestrator that launches both `alongside-bridge.js` and `mock-model.js` on random ports and prints `OK URL=… MODEL_PORT=… TOKEN=… TMP=…` for downstream agent-browser steps.",
+      "evidence": [
+        {
+          "resource": "repo://docs/e2e/env.sh#L1-L17",
+          "version": "repo-lines-v1:sha256:d842adc1fc7ae0892965a3321ee7c5155f6387de781c2cd6d8d760fb30b72592:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmZGQzMmQ0ODM3ZWVkMjE2ZjVkOGFjNWEzOTUzYTY3MmUwY2JhNWNkNWRhZTcwOTNlYWZjZjNmMDM0NzRkMmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://docs/e2e/mock-model.js#L1-L58",
+          "version": "repo-lines-v1:sha256:3e4c14cfc77f5256420f453e5e368c3ac2309ad96ef87534c8e5429c1006b908:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1OWM0Nzg3MmI3MWYxMjU4OTk0Mjg5MjQ2NGU3NjRjMGRiMzUwYzIwYjcyMjI4NjQ1NjE1Y2MzNmUwYTA3MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1MzkzMjk4N2U2ODZlOWZmZjhiOTdmZGY3YTE4NTc4YTU5MTY0OGQwNDAyMWU1NGYzZjlmY2Y5YzQ3ODU5MjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6a0c605e8bf64df2bfce5621ce1f4571",
+      "statement": "`docs/e2e/real-full-scenario.js` and `docs/e2e/real-markdown-coverage.js` are manual-only e2e scripts that both require a real provider (exit 2 if `modelCfg()` returns null) and share a handshake `askAndWait(text)` driver: wait for `generating===false` (because `send()` swallows messages while a turn is in flight), fill the bubble input, press Enter, confirm `bInput.value === \"\"` as the \"send consumed the message\" signal, wait for `generating===true` then `generating===false`, then double-sample `docToMarkdown()` and `.b-msg.ai` count to confirm stability; `real-full-scenario.js` then drives S1–S9 user-facing operations (insert/modify/title/structure/table/delete/save/search/load) plus M1/M2 mode switching and proactive-comment behaviour, while `real-markdown-coverage.js` asks the model to overwrite the body verbatim and asserts F01–F22 format renderings (heading, bold/italic/strike/code/link, yellow/green highlight, ordered/unordered/nested lists, checkListItem done state, quote, `[!tip]` callout without marker leak, table, mermaid fence, `【思维导图】` mindmap, divider, and protocol-marker non-leak), treating `window.__alongsideBN.getDocument()` as the source of truth.",
+      "evidence": [
+        {
+          "resource": "repo://docs/e2e/real-full-scenario.js#L116-L248",
+          "version": "repo-lines-v1:sha256:2fface9c1ea829a9640fa3f1d498d01662751ad3222605d7119918ac0aca70ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwZTJkM2E3NGRhMmY2YzIwNjczMjE5ZTI4YTI4Nzc5ZmE2ZTAzMGViMTQzOWFjZDY2YTQ3MmU5YzcwNGI0MzcyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJiOTA4ZDgzOTdjMzU4NzIyNDJlNTU3ZGRlZDVmNTBiYjhiNzE4NWIwNDJmOGIzMjcwMGI4MGI3MjJmYjMwMDQ0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiODhjYjA2MDA0OWM1N2U1ZTVjZjdhNTQ5YzhhZTlkMjE2Zjg4YWU0Zjg3ZTQ5YWNmOTBmMDQ1NzcyNWIwYmE2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjMTUzZjQzOTY0OWU5MDhlMTcyMGM2OWQ5MmRkZjM5N2U1NWExZTliM2JlOTUyY2NlYWMwYTgxNDQxZWFhYjM1In0"
+        },
+        {
+          "resource": "repo://docs/e2e/real-full-scenario.js#L33-L35",
+          "version": "repo-lines-v1:sha256:e60faf4f54de59a794ad2d282a7a947d77a368a1674576e3001c40a55dd3ba67:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzExZjgxNGQzYTU3MGJiNmRiY2JmZTAwZTBlNzEwYWYzNjA2MTk3MDM4MWEyYTQ4YzdmMWM2MzgzNTE0OTg5NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTNkMTdjYTUwMzJjN2M0ODY3MWJjYzEwZmE1ZDU5YzJlODJkNTQwM2ZkOGRmYTM0M2QzMDY5MDdjYmU0MjA2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2QwNjZkZDA0NjgwNGRiYTU3MTA5YTFlMWE0ZTJkNjE2ZWE0ODQ4M2Y4NjNiODI3ZTI5YTEwYTZjNjU2OTRiYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTFjZWY3MzFkNWViOThhMmE3YzdjOTg1NTJkZThmMGE0OWNiYmNiMDc1NzQ1OWViNGIyYzAxMmE1NGZiNzBjYyJ9"
+        },
+        {
+          "resource": "repo://docs/e2e/real-full-scenario.js#L93-L112",
+          "version": "repo-lines-v1:sha256:07bbe1adf6745de438a45d137857d3d2ad1184c24015d3a2cd952a7b0714317e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyZDJmMTRkYTg4OWQ1YWE1ZGY5Y2EyNzVjMDNhMzAwN2RkMzY1OTgyNThmMGQ2YjgzNDdkMjI3NzZmNmVmMWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0OWVjYmExNTY4ZDQzYWMwYjcxMDdjYmI3N2IzZjEyOWY2M2E4N2EyOWM3NDFhZTAyZjZhNzExZDhmNjZkODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4OGNiMDYwMDQ5YzU3ZTVlNWNmN2E1NDljOGFlOWQyMTZmODhhZTRmODdlNDlhY2Y5MGYwNDU3NzI1YjBiYTYifQ"
+        },
+        {
+          "resource": "repo://docs/e2e/real-markdown-coverage.js#L122-L204",
+          "version": "repo-lines-v1:sha256:aaac057b4fd94fa669b209d4f462a700e3689b9c6011b4dbde80ca45c6ea97d9:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxM2ZkNjcxYWZjYTA3MWM0OTJhNjUwNGVjZjYyNTA0ZjU5Njc4MzIwOTNjODgzYWI3MDM5MDUzNTU0ZGVhZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0ZDYyOTE5OGI1YmEyYjk5N2U4NWYwYjM5MGE3NTc4YmRmNWE5MGZlMTFiYzJmNGJiMTg3MDE4ZDExMWM2NWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwYjEyNzA1OTAxNjhlYzQ0YmFjZTliYjkzZmQ5MmVmODYzZWU0ZWNlNDYwNmJkMThhOGEyMzUyZjBhNTNkZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgxYjUxNjdkZDc5MTNmNzE1NmY5MjVjNWI3NzBhOWQzMzVkMGE5ZWJkYTBjZTU1MTI5MzU5YjQxODBlZGQ1YWIifQ"
+        },
+        {
+          "resource": "repo://docs/e2e/real-markdown-coverage.js#L68-L72",
+          "version": "repo-lines-v1:sha256:d9599dbb7140fdc2897366c42c9911a389a64c39d31ddbb7ef35a66d444241ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODAyOThjYTY0MDU3ZTZhZDYyMDA4Y2I5ZDc4MjhiMTNlZDNmMWE1MGY4NjExM2I5NmYyYzdmNWYwZDliYWNjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjVhNjQwM2Y3NmUxMjhmNzdkNDJhODNiYWM1NTA5MDVkNTI5NTVlNWZhNDYyZDRjYzE1NWU4MWRmODAwODE2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzYxYTgxZGNlODRjMDZkMjZhZmE5NmQ4Y2Y0YTUzN2EwOTJjODJkMDM2ZjQyNDgzZTJmMzJhODU4OWYyNDE5MiJ9"
+        },
+        {
+          "resource": "repo://docs/e2e/real-markdown-coverage.js#L96-L115",
+          "version": "repo-lines-v1:sha256:1651869b93e0f4b06a5622bdfe7cf5f918d4b68660d5e3b9941e831198095f62:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4YzE1ODkzY2IxMWZjOThjMmY5OTA5MTQwYmIyYjNlZGUwYzVmMDlkZDEwNzA1NDU2ZmUzYjQ2ZWNiOTMxNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiN2Y5MzVkY2NkNjQ1ZDkxMDkyOGFhMTZkZmJjNTM2OTA4MDJiZjk5Y2M3ZWEwNzkxMTUzMTk1YjIzMDQ0ZTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlMTczNzYwZmJlYzg5YzlkMTI0ZGExYzdhNzIyZGFiNTJmOWVlYTAyYzczNGM1OThlMDEzNjNhYzkwYzA0ZTkifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

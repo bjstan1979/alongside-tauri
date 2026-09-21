@@ -1,0 +1,316 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:345a0de8d5682726d3b77b36cd46aa596478b6536c3e7a86bf93492b5c3235d4",
+  "claims": [
+    {
+      "id": "claim_ee1f01509d524d8f98e2cb5d9e1e2275",
+      "statement": "Markdown import lives in one source module `src/bn/md-import.js` exporting `escT`, `artWrap`, `inlineMD`, `mdToNoteHTML`, and `mdToNoteHTMLSafe`; the module is consumed by two esbuild bundles (synchronous `alongside-md.js` for the page, the editor island bundle) and by `node:test`, with the rule that no consumer forks the implementation.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L16-L16",
+          "version": "repo-lines-v1:sha256:2571cb0c32070948a3eb22fe6c9d2e8042d066427a7223c499ffffe132995354:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjU3MWNiMGMzMjA3MDk0OGEzZWIyMmZlNmM5ZDJlODA0MmQwNjY0MjdhNzIyM2M0OTlmZmZmZTEzMjk5NTM1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjU3MWNiMGMzMjA3MDk0OGEzZWIyMmZlNmM5ZDJlODA0MmQwNjY0MjdhNzIyM2M0OTlmZmZmZTEzMjk5NTM1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk2ZDQxZGM4MDk0NDQxMTcwM2UwNzA4NzljMmQ5ODIzN2M3ZmQ1ZmVkZWE5ODM2MWUzNzRkNTUwODliODY4MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjZkMTFjODJmNmU3NDk3MzRjMzU3ZDk0M2ZjZDM5NTRlYzlkMDczODRhNTFlZTgwZjMxNDk5MTQ4ZDU1NWRjMiJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2357-L2358",
+          "version": "repo-lines-v1:sha256:59c2a2a8d0cd0f97fc894c43d64750a40f1219af23b29978cc40ac76a011a2bd:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGY2NTRiYTM5M2U0ZTI4MTA2OTk2NTFmZTA2ZTMzYmQxYWIwMmZlMmJhOGJmZDk2YjFiODIwNzk3MGEzYTBiNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDI2MTc3YzhkNjllYTk1YjhmMDc2NjQ3MmFhYjk5Mjc5Y2JjMDgyODc2MTNlNmU0MmZhOGM4ZTBhYTFiZjhhYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTQ3NGU2ZTc2MmIzM2Y1ZjE3M2UxMTFmMWZmYzBiMDYyNWFmODVjYmUzMzQ5MTZjNThhYWUyMTYwMmJkNDU0YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTFjYTRiMWRmMzM3M2FjNTExODYxN2FhOGJlZGE4NDQ2NDE1YjAyZGYyNDM0NTY4NTk3NjI4ODYzZTM1ZGVmMiJ9"
+        },
+        {
+          "resource": "repo://package.json#L10-L10",
+          "version": "repo-lines-v1:sha256:6e74bbba153d405ac55899bf02ed4713a9b557f6fa3c64e0b21db9b41420bdec:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU3NGJiYmExNTNkNDA1YWM1NTg5OWJmMDJlZDQ3MTNhOWI1NTdmNmZhM2M2NGUwYjIxZGI5YjQxNDIwYmRlYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU3NGJiYmExNTNkNDA1YWM1NTg5OWJmMDJlZDQ3MTNhOWI1NTdmNmZhM2M2NGUwYjIxZGI5YjQxNDIwYmRlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjZhYmU0MTVmOWY5ZmQyNjBlMzhjNGVlNzQ0MzI2YWEzMjNkMTc4NzRlNGY0ZTAzYTQ0OTg0NmM0ZGZiYzExZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGI3NTNmMmRkMzAzMmRjNmVhN2NlYmJiNzc0OTY1N2U4OGFhYmJmYThiMTU5NzYxZWIwNzlhN2EyYmY2MzdhOSJ9"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L1-L8",
+          "version": "repo-lines-v1:sha256:94c84c03646a039bdcc59d95ea0d9c8542ee766a2a4d0cbc10081189153a987c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWNlNjk2MjM1MzhhMzFiMTg0YzM4ZTA5ZGQ0ZTM0MWY2ZThhZWM1YzFlMzViZjNjZTk0NGRjODZjYTQ2NDAzOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIyNzYyOWI1YTZlNDYyNzFjYWZkMWU0MDI5YzU0NTI4YzEyNmFlOGIzNzNhNDljZGEyNWZmNmNhNzEwNDc2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTA2M2RiYmUzMzU1OGM4OGNlZTViMjU1NTIyYzlmZDQ0MDAyZjk1ZDczYzZmNjEzNjBiNTRmZDZjZjZmZTAwMiJ9"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L271-L277",
+          "version": "repo-lines-v1:sha256:9f937c6b7450d450d5c5adda2c0b8d4bd4155703ab3b310856531778fc2ebe79:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQwNmFlNjg1OTdjMDhiODc0YmMyMTAxYmI4ZDgzMWYzNWM4NDdjNWM1ZThjNDhkMjM3MTFlZDdjZDQ0NjgxOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGZiMTM0YWVlODQzNmY0MDAxNWMzMDgzMDlkMWUwNTkwYmE5ZmQ3YjM3MjEwNzFiMmUyODg5ZmY5ZTllNzA4OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWQzNWIxOGFiZmY0NDBlZTYyY2ViZTRjZDJkYTI4OWE2ZTk0NWZhNjQzNGEwOThjMWM1NzVjNGFjNjZiMTA2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://src/entry-md.js#L1-L5",
+          "version": "repo-lines-v1:sha256:03aafd13b551c8e753b1a4f8332fb5c839f0cd0318fd36c7dc57eec58e08123c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDg0NThlMWYyMjcwYTUyMjgyYzk3MDMwNGY5NDIxZTU3NzBiZGMxNDIyNjYxODUzNGNjMWVhMzI0YWRkNjE1ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI0NmY4ODc1YTQ0NDNlODdhZTllOTRjMGY1NDM3YTFhMGY1YTYzZDRlOWJmYzMzY2I3MDVmMzA5MjdlNDU0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L1-L7",
+          "version": "repo-lines-v1:sha256:8af5218d3a04ae455e42933056a94ff4b28d0e25608052f5c03b45c224c31397:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRkZTJlNDRlZGVjZjdjNjllNjMyNjc3OGZmZTc5ZmEwYTA3ZGQyMWU5MzAwM2U5YmNiZTI5NWU5ODU2MTkzMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTEzYTQ0N2JhOTM0NDEyZGFjNDAwYjg1YzZmMmI5NTRhMTdhMzYzYWQ3NTE4MTkzYjUwOTU4ODEzMzUxNjMwMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_740721721e9a47018ac47ff82994518a",
+      "statement": "The synchronous `<script src=\"./alongside-md.js\">` tag at the top of the host page makes `mdToNoteHTMLSafe` available before the editor island's async script even loads, so the legacy localStorage archive upgrade (`upgradeLegacyMarkdown`) runs before `createPMEditor`.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1242-L1250",
+          "version": "repo-lines-v1:sha256:14d6b636f1efe9bb5ea834ded5f2a84a0c99512fe6e668f06938f87340974fdc:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjBjZTY1M2YwMjFkOGYyNDI1ZjQxZThiOWU4MDNmNDkwZGU1ZmIwODFjNjY0NDk2MzQxNjI0MzhjYjhmNDc2NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODY2YjhkZmQxNWJkMGZiMTk1YmFmNmU2ODNiZjViMWMyMDExODFhOGQxMzAyNDY4NTFjOWY0ZWI2ZTRkYzdhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjRjNGI1YjBmMzExNWNkYmU2ZmRiNmNmNWM3MTVmOTBjMmM3OWYzM2E1ZmY1NGJiNjc0YjBmZGZhMGFmOWE3OCJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1266-L1272",
+          "version": "repo-lines-v1:sha256:aa7c15a0be657e3060f1dac4e469b5bbf8a09bf2730e496cffcde1ccfe7304d4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMyNTk3YTQ2MTBjZDM0MjdmOGE5YzExNjNiZjQ3YmJkOThlMmZkNzRhMzlkMjJlNmFmN2UyNWFjYTFkNWE3YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjdlNTc4OGQ1ZDlkNzNkMjRhODFkYmMwYTVhNzRiZmE4MmM5YzNiM2FmOTllNTJhZjc5NmU5MGI0NjhhOGEzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzZkNGRiMzIzMGQ2M2UwZWJlZDAzMzFjOTNjNDY0NDYwNWNhOGZiZGIxYTdhOTQ0ZTk3NjRmMzllYjYwOGViZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDY5MTYyNmY3NTY3Y2FhNzI1M2M1YzBkMTEyNTA5NTc4NjlmMGUwZTVmNjU1MmFmYmY3ZmQwZTFhNzlmYTY3NSJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L16-L16",
+          "version": "repo-lines-v1:sha256:2571cb0c32070948a3eb22fe6c9d2e8042d066427a7223c499ffffe132995354:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjU3MWNiMGMzMjA3MDk0OGEzZWIyMmZlNmM5ZDJlODA0MmQwNjY0MjdhNzIyM2M0OTlmZmZmZTEzMjk5NTM1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjU3MWNiMGMzMjA3MDk0OGEzZWIyMmZlNmM5ZDJlODA0MmQwNjY0MjdhNzIyM2M0OTlmZmZmZTEzMjk5NTM1NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk2ZDQxZGM4MDk0NDQxMTcwM2UwNzA4NzljMmQ5ODIzN2M3ZmQ1ZmVkZWE5ODM2MWUzNzRkNTUwODliODY4MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjZkMTFjODJmNmU3NDk3MzRjMzU3ZDk0M2ZjZDM5NTRlYzlkMDczODRhNTFlZTgwZjMxNDk5MTQ4ZDU1NWRjMiJ9"
+        },
+        {
+          "resource": "repo://src/entry-md.js#L1-L5",
+          "version": "repo-lines-v1:sha256:03aafd13b551c8e753b1a4f8332fb5c839f0cd0318fd36c7dc57eec58e08123c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDg0NThlMWYyMjcwYTUyMjgyYzk3MDMwNGY5NDIxZTU3NzBiZGMxNDIyNjYxODUzNGNjMWVhMzI0YWRkNjE1ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI0NmY4ODc1YTQ0NDNlODdhZTllOTRjMGY1NDM3YTFhMGY1YTYzZDRlOWJmYzMzY2I3MDVmMzA5MjdlNDU0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cf6a9cff935e460a8bf2305b044a806a",
+      "statement": "The `[!ALONGSIDE]` Markdown protocol is a quote-prefixed component block terminated by `<!-- /ALONGSIDE -->`, the next `[!ALONGSIDE]` header, or a blank line; the body is dispatched by shape into art.img (with the `<!-- alongside-img-alt: … -->` annotation), art.tbl, art.todo (preserving `- [ ]`/`- [x]` completion), art.mm (nested `- `), or art.story; the label is HTML-escaped to prevent MD-injection, and the art.img src is restricted to `https?://`, `/…`, or `data:image/(png|jpe?g|gif|webp);base64,…` with a ph-box placeholder fallback for anything else.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/md-import.js#L46-L119",
+          "version": "repo-lines-v1:sha256:98b550f972ab22dbce7198f0e851f7c724b1c7d501b8b5ceee7e6fac0a34eeee:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4N2FjMmE3ZjJmNTA2ZDJlOGE0Zjk4ZTMzMWQzM2FlMjA3MTRjNGNmNDA2ODQ0Y2NlY2M0MWE0ODZlOTlmNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjNDY4ZjJkY2E0Mzg2ZDJiNDc1OTU5YjA4NDVhOWM5YmYxZGZhYjM1NTBkM2MwY2VkODdmNTNkNDcwYzIxOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzNmRhMTMxZjQ5N2ZjODMxNzRjMTdlYmZhYWYyNWZhZGFiZDE0YWJmMmNiY2EwZGQzZDg4MjRhZjMxMGFjMDIifQ"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L60-L80",
+          "version": "repo-lines-v1:sha256:3e980026c81fe8dffb51488f1f1f4c742633b521c6bfbb03e909eda25f219310:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3NzM2MGZlMjg1MDg4NGU2YWY4MWVlOGQ1MGVjMGIwYzRhNDUxYmUyZGE2ZWMzNzQ3ODZjZWNkNDU5NGE1NDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjJmNjBkODU5MGE1NzljZjQ2ZjhkNjczNzhjNGM1NzJiOTYyY2VjY2RiOTBjN2E1ZjdiNDJiOTYwNzgyYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyMTk1MzVmNjkzMDA4NjVkNWU0NWY0YjBhZDJjODUzNzM3NTg5MjRmOGJkNzhmYTUzZmMwODM3ZGY4ZjFmNmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5ZGMzNzk4ZmYzOGU5NWYxY2Q3Yzc3NzI1YjEyOTA1ZTM1MTg4OWZhZWVlZjVjOWFlZGYxZjEwODE2MTE0MjEifQ"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L96-L114",
+          "version": "repo-lines-v1:sha256:b1f0242de2cbb464bdf1a515f4649e0e1cf5f43f1789092de880a0fa8fbd1aca:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmMTEyZjM0NmRmNWFhNzRmMTQ2NjE2OTdhZGQ2ZmMzZTBjOWUzOThlOWZkN2I5YzRlOTBlMmJmZGI0ZjMyZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiZGZjZjBkMjc3YjVlMGIzZmRkMzRiYzIyODk2NzM5NjM3MmY2YjVkNTExOTZhZGU3NWJiZDg1ZTdiMDE3MzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExMzliMmY4YWQzNGM1MmE5NGIxMmE5MDYyMTRlYmJjOGMwYzQ2ZTNhMGYyMDk3MzhjMjkwM2ZhN2JmYWE5ZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlMGMwNTY2ZjQ3ZmNjYjI2NDM0NWI4NGUxZjg5ZTI0NWFlOWY1N2UyY2FlMWVmNDQ5YTgyMDBmOWEzMDBiNTcifQ"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L54-L59",
+          "version": "repo-lines-v1:sha256:1246d44a809370ec40741a44faba4b8a8d3bd7e58c735d298dbc25e09b4142b7:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc5Y2YzNDViMmU1NjU1NzdiM2JiMjIyYmJlYjE4MDAwNGE2MjVkMTRkMzRhNmRmMDgyZmRmODc2MzVmNjNlYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjM0NmYwZWFjOTM3NjU2ZDMxODdjNWU2NzUwYWYyNGExMDU3M2Q0OTIwMmQ0OTY5NzgzMjllMWI2Nzg4NzJmYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2ZkYWU1OGViM2M1OGMyMGFlYmM1YTBhYzMwYzk4MDFhOTJmMTUxZmY3YTFlM2E0YzFhOTliMDg2YjM0YTcyNCJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L73-L87",
+          "version": "repo-lines-v1:sha256:ea0edc202463e863f05452dc2e93adf73f3597c3ace7f415fade24e71e747f07:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0NjU0M2M4YzY5NTU5OWEyMWQ2OTVlYWE2NzY3ODc0YWJmYmJjOWNlOTdmZGU2M2ViNTE1NGViOGJlYmYyNDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxM2VkNTBkOGJmYTEzMmJmZjA0MzdmMTkxMTk5ZTAxMTU1ZDg4ZmZjN2UzNGQ4OWQ5YjA5OTI1ODFhNGMwOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3ZGFjMzI1NTFmNTg5ZTBkOWI5ZDhhOWM5M2E2NTA3YTljNmRhNzAxZjhkNjkwM2E0MDFmOWUwNWMyOGY3ZWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8d0169585d874f4cad6e8f232a804328",
+      "statement": "The Markdown round-trip recognizes `[!tip] / [!warn] / [!warning] / [!note] / [!info]` (with `warning→warn`, `info→note`) as callout blocks, never emitting the marker itself into visible text; the `==highlight=={yellow|green|blue|pink}` inline syntax maps to `<mark class=\"hl-…\">` with a default yellow fallback for the bare form.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3304-L3311",
+          "version": "repo-lines-v1:sha256:ebb37d9ce8d5c799973c50baf107137c5339d63d53d9eedd768bcc1e620bf2ed:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjE1Mzk1YzJjMjVhMzhlMjcxMjVhODE5NDhhZGMyNmY5YjAzZWU5YjY2NzM0Yzk1ZWJmMzQ5MjA0NmY0MzgyYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmExOTc0NzNjM2QwNGYzYjI2NmViNTU0OTFlYjkxMjFlZDAyYjQ4ZWRiY2E4NTJkMTkxZWI3ZThlOWU5N2VlOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmNiNmQ3ZWM0NWMwMDMyNmUwMjEyZWI3YjI4MTY4MWMzNjc3ZWUzMzI0NTI3OTEzZDJmZTZkZDI5ZDFiMWY3YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTc3Y2NlNjU2NzNiNWNmNWY2ZDVjM2FmNzQ2MGFiYWEwYTlhMWE5M2U3NTgwNTcwNzIzNzQ5YzQ2NDVhODc2YiJ9"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L171-L183",
+          "version": "repo-lines-v1:sha256:aeb27fab1fbffdecbe6b7618e21b1c797ce228fb2a89819ecec71f9841a17356:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViYzViMmM1MTZiZjljNWI1ZDJjNTQzZjM5MWU0ZGUxMDIxN2FhMjkzYTU1MGE5MzE2MzZkMDg5NjU2YTI0ODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjJmNjBkODU5MGE1NzljZjQ2ZjhkNjczNzhjNGM1NzJiOTYyY2VjY2RiOTBjN2E1ZjdiNDJiOTYwNzgyYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyYjRlMDYxYWE1MDZhOWYxNDQ2ZWVlODA4ZWQ1NTNkMmZlOWFlNDZjYjhiNjk4NjBkOWNiN2VhZmU4MjM2NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhMTFiM2E3MGE4MjVkYzBmMjk0ZGFmN2Q1NmQ2ODBkMWU5ODJhYmYzMzgxY2Y1N2NlOTYxNjViMjhhNjQ0YTQifQ"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L26-L27",
+          "version": "repo-lines-v1:sha256:fa8dba288526a384de3b0591859b1cbf318310945b7a65d2db273fde9385ff7f:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWY4YTRhN2E5NGI5Yzg4OTkyYjU5ZWJlMjZjOTM3ODg0ODY2YzFkMDExYWNjNjU1MzJlZDhjNGFlMDM2OWQxMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGEyNWUxOGNiOWViZjkwNWYzYmE2NzNkNGY0ODk5NjFiNGFiMGE5YjhlY2NjNjNkZmQyZDM0ODI3MGJmNzJmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWVjOTViZGY3YTIxMGVjMjg4NGMwMDM1NDI3NGMwOTEwYzY2MGFmZmJhYjVlZmNlZGRmZGRjOGVkOTNlZTNiYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODJlNjJhODhiMDYwNzM5OGMzNjViODJjZDk4NGVjMDIxNTBiNTBhMmQzMTE3NmI0NDNhMGVhZDUwZjg4MDFhYSJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L17-L21",
+          "version": "repo-lines-v1:sha256:3782ccf3e73e5956925907dbb52b0d79c943f3f587cf705bddccfb67abb4a44b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODJlYTUwMjU0YWU1ZjZmMzgwNWYxODc0ZmQ3YWU0NzQ5YjBhYTI3NWVkYmVmOWNlNTc0NmZmYmI4ODFmZGY2MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDMxY2JiZTkxZTEyY2ZiZmRjMWQ0MzVhMWFjNmQ3ZmMyNDU0MWU2OTVlNTgxMWJiM2YyZDM3M2Q4MWFhMzgxZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGNjNDlkMGM1ZTk2YWE0OTZkNjM5NzQyNDZjYjE3MTQ2NDcxZTZhYjNmZmVkZDgxNTA1YjcwZTIxZjcwNzgwZCJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L66-L72",
+          "version": "repo-lines-v1:sha256:c6aba0eb199fcfe8b17bc00864017c5d5a4fc82872b818792c55c3c31285b462:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjUyNjE1OTkyNjJkZTRmYTU3Yjg2M2JkZTk0ZTE3MjBmYWRmMGRiZTJmYWM3MDZkMjlkZjAyYzRiYjViMWI3YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTBiMWYwMjZmN2FkYTFiNzQzYzI4MDRhMWIyNTMzNGJjNGU0ZDQ3YmYyZmU4Yzk4MDM0ZGY3ZDcxMDYzYTlmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2MxMzhjODdkMTY1Y2EwYzM0ZTU4MzVmMmY3YTA4NTdiNDA2YTUyZTc1YzgzMzk4ZDY2YzEyNGY2ZWM0NGFjOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fb01622b0da445d181f6ae97c575af2d",
+      "statement": "The ` ```mermaid ` fence and the `【思维导图（缩进即层级）】` sentinel are Markdown transport syntax for editor-native blocks; they serialize into `<pre class=\"alongside-mermaid\">` / `<pre class=\"alongside-mindmap\">` whose textContent is then rehydrated by the editor's `htmlToBlocks` into `diagram` / `mindmap` BN block objects.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L1026-L1067",
+          "version": "repo-lines-v1:sha256:789419f9d0744c0af537fcfdf218a9f049c2f7768333dc7f4334dafc5060ab06:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMGYyM2JiNTFhNzAyNTJjZDU2OGVmMTc3M2UwNTIyNGZjMGNmZjc2ZDgxYjE5NGJhYjZhY2EwMzJjMDcwODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmMzMzYjQyZDVkYTcyZWM5NmI5YWYyMDhhMGZkMmNiNjVmZmYwYjQzYWNkMThjNDE4MTg1NDczNTVjZGFhY2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjYjFmMjJkNTU3ZDliMzg4MWM3MDdhMjIxMGUwYTlhOTNhNWFiM2E1ZDU2MDdmOGMwMjgzYTE3OThjOWNlMTkifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L1055-L1062",
+          "version": "repo-lines-v1:sha256:04e68c1ed7c3c15312c36b99c141b131e3b28c15464652bc23a302990df7ef77:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGM5Zjc5M2VlMWUxYTQ4NTZmOTliNzBhYzY4ZTk3NDU0NDQ1ZjEzZWJiMzgzYTRiODQ3OTcxMDk1NzY1YzlkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmJjNDVkNGUyYmU1MDhkMjFkMmUwMGM0YTFkNzBhYjUyYzU3ODVhYzY4ZmU5NzY5MTc0Y2ViZWVlYWJhYTdkZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmY2MTZiY2MxNjgzOWI4N2NmM2U1Y2ZhMDRmMGI3Yjk4NWMxNDRhZDYwNWEwZjM3YTU1YTUyZTNiYzhmNmJiMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTE0MzJkZDJlMjAxMDg1YWM5YmY4ZTFlYWQ3OGViMzdlMmVhNzVlYTFmNmFmZmFkYmQxMWQzYWQ2MWE1M2NlNCJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L782-L807",
+          "version": "repo-lines-v1:sha256:4b14e016546b2bf32533379437e83ef01df33e4e841b61ce5355913e9b88e9a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYWYzYTc1ZDIwZTZmMWU4MTg3ZDcyNzk1YzdiYWY5NzVmYmVmMzRiNjk5Y2UwZDFjOTdkMzhiOTFhNjY0YmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlZGRhM2IzN2QyNzNhMDU4MWVhNjg4OTVmZDgyMzc1NjRiNjUzM2M1MmYyOTMyZGU0ZDEyYzhkOTI3OTAxYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1NGE4MTdkNGJkZGQ3ZTJiYjI2YTM0ZTA4OWZiMDJlMGY1YjcxODhlNGIxYmUwNTMyOTdlZjFhYWIzYjg5ZmMifQ"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L246-L262",
+          "version": "repo-lines-v1:sha256:8f2fa184196392134ceaba564b18f9951922ff02aa76e1485b79aecc203cace2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxYjBmNWM3NGQ2ZDViYjlkOTQ4OGU3OTM4NjFkN2RkMjViMTU5NzEwZTllNjBhYWNiZjFkNTA5ZmJhZTFlODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4MTgzNjJhYmE3NTFmY2Y2ZThkMjJjYTYzMGFjY2VjMzAyODIyZDNlNTIzMzRhZmJmMGRhY2U4ZjU1ZTFlMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk2MDg0YmU2ZWRjZGEzYjUzMzA5YTRjZGRiZjhhM2Q1OWI3MWQ4M2NmMDAyOWU2M2U5N2FiNmNmOTRhNGQ1YWYifQ"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L88-L97",
+          "version": "repo-lines-v1:sha256:c0e80cf233e96f7860154def90d8e24186441b9a813188d21071ae425210ee7e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2ZDJjZWVhOTc5YmY5YzU4YzFlMWRhNGIyYTYwMzRkNjIzMTQ4NmQyNDQyMjUwNWQzZTI0MWIyZTNlOTg3ZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2YmRlNmY5MDY3NjVlNDVlYTdjN2NjMGQ0MmNkOTlhZDAwNGY4NjQ3YmEzZDI3ZWY0ZDA5ZDUwN2U0ZDM3MjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxNTZlZTAwZjQxNWYwMjAxNzE0MDc4Mjk1NzQzZDFmNDc2OTFiZjY5MTJjYWIzNDc3MTQyMzRhOWU5MDA5NzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_67f7eec0513a4e7b9cf43548c2be3565",
+      "statement": "The block parser tolerates model-issued tables whose rows are separated by blank lines by absorbing the blank rows as long as another `|` line follows; the separator row is recognized only at index 1 and must contain `-` or `:`, so an empty data row (`| | |`) is never mistaken for a separator and `| A | B\\|C |` survives the round-trip with the literal `|` intact.",
+      "evidence": [
+        {
+          "resource": "repo://docs/repair-acceptance-current.md#L52-L56",
+          "version": "repo-lines-v1:sha256:981c5f377a1214594285fa52e35751742a1a94d3acdb7f89f6c7ba5503a37fa1:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjVlYWMzYzczMDFmMmU2YmIzOTFlMGJkMGZkZmZmYjUwNTVlZjdhNThiYWZiZmU5ZTE3MTYzZDEzODZmYWExZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU1ZmM1MWM2MjUyMWUzM2YwMmJkNDVmMmFiNzFmYzA4ZmQwNGY2NDg0NGJiZTNiMTJiMWRhNjk3NzdmODgwNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjU4MGU0MjcwNjZlZDQ4MjNiZjY2MTZjYTI3YWZjZGVmOWJmZjJjOTY2ZTVhM2MwZTAxNTE3NzczZmIxMjFkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmJlNDQyZDkzMDY4MGQ1NWEyOTBlN2ZkYWE0ZGU4MDEyMjQxMDMyNjkxYmU5NWZmNWMzMzBlMmU5MzQwNjk1YyJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L878-L891",
+          "version": "repo-lines-v1:sha256:aeb93c207a991a6c4abc2334b421aec73fb3716efd42aaa6164f7542405b5d37:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4NmNiZjJjY2RjZTM3MTk0YWI4MDRjOGVmNGE4NjRmMGJkZjk5N2ViZjA4NjVjZmQzZWVmMTU3OWY5YTk2MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5NzdiY2VlZmI4NzQwZDZhM2IwZWEwYjU2M2QxZjcyN2FjMDc5ZWViMWZjYzlmYjkzZDcxNWFmMmRkYzIxM2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyYmRhZGNjMzNhY2M1MTJhOTNiZDA0M2I3NDNjNWI4ZmRlNWIzODhiOThiNjg5ZGM1ZWU2YjU2ZWRiYzFiM2EifQ"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L123-L155",
+          "version": "repo-lines-v1:sha256:037ce98d595589f97bec3385d4bb8d967275bedc04cbe41d815a995cad22e63b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViNzIxOTYzMTQyZGMwMjc3OTkzNmJkNzRjOTIyMDJiYzEzZmQ3NjVlZjdlZjEwMDM1OWQwYTMyNmFmMGI1ZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzNmRhMTMxZjQ5N2ZjODMxNzRjMTdlYmZhYWYyNWZhZGFiZDE0YWJmMmNiY2EwZGQzZDg4MjRhZjMxMGFjMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlODZmZjE4NGZkYTBjOGYzM2QzMWRmOTQzZDEwYTJlN2NkMzYzY2E4MzgzZDFkMDY5NTU5NDYxY2VmZmIwMjIifQ"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L39-L53",
+          "version": "repo-lines-v1:sha256:3d6fdbb7c72378f6ea4dbc576cfa0a49413f52ef832ae4b2f5532a408c145e78:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmNWZmMTZjYzI0ZjM3MWQ0OWUzNTQ1YjU5Yzg5MWNlOThkZDc0ZGQwNWIwOTEwNmFiNWI1ZTRmODVmZjBlZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2ZDE1NjA1M2U3ODI1OTJiMWQxYzI3ODFiZjNmZmVkZDgwMjIyY2Y0NjVmNDBmOTg0ZGZmMTIyMTYwODY5NjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhODgwM2I1Mjc3YWE3MmQ0OWQwNmEwZmU4YjcyY2M4NTQ3MjZiMmNjM2U3Y2VkYmVmYzg2MDYzMTczYTFkYzQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dc677deef5f848e1bfd21ed52b389bc2",
+      "statement": "Heading level mapping clamps `#####…######` to `h4`, maps `###` to `h2`, `####` to `h3`, and `#`/`##` to `h`; an isolated `#` with no text is silently discarded so a model clearing a note mid-edit cannot leak hash marks as visible content.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/md-import.js#L156-L166",
+          "version": "repo-lines-v1:sha256:d023ce563cb16ab15b65a0b79f43db91036f2c250d92d1bd77d6a30191a2aa5a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3ZDgzYzM0NmFiNzhjZWRhMTcxZjEzNmVkNGViODAzNTY2MTE0OTljZjYxZTE0NGRjODU4MzMzMWRmOTVhMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiODc2ZDQzNDQ5N2ZkOGNkNTcyNGMwNmVjZjQ2YWM3ZmIxYmUyNTdmNWFmZWNhNGU1ZTY4OTQ3ZmY1ZGRkOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2NGIyYTIxMGIzNGJlMzdkZTdmZjVjNzJhMDcyYmYzNWFjN2VlNDY2MWJhY2E1OTIzMWY2ZTA2MzczNjcwMTYifQ"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L31-L38",
+          "version": "repo-lines-v1:sha256:72bf24f41ad6fd16dab2c85bb01d346993ae36434a6071a96e1a6a80ab6ba471:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmRhMDY5MDc1NDZmNmVjNzE5MzI0NmU4MjUwM2ZlYjQ0MDY5MjRkMjJmZmZiYTFlM2U3MGY3M2IxODEzNDVmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzBjYTgzZDhjNWIyYTcxZmY3MjQ4YjE2YmM1ZjhhZjhlOGJhYmRkYmMwY2ZkYmI2YzQwMzYzNDhkNGE3NWUwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjdkODhjMTUyMTQ0NDhiMjE5NDdjZTA2M2UxMTM3MDIxOTdmM2Q2YjM0OTkwMDRmZGVkZWJjMGQ1ZjNlMWIxMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b185c4fc053d4dcc814a6b7eaad23a78",
+      "statement": "Links and images use a strict protocol whitelist: `[text](http(s)://…)`, `mailto:`, and root-relative paths become `<a target=\"_blank\" rel=\"noopener\">` / `<img>`; any other scheme (`javascript:`, `data:text/html`, `vbscript:`, case-varied `JaVaScRiPt:`) is rewritten to literal text `text（javascript:…）` and emits no anchor, closing the P0/P1 XSS classes from `docs/audit-report.md`.",
+      "evidence": [
+        {
+          "resource": "repo://docs/audit-report.md#L288-L290",
+          "version": "repo-lines-v1:sha256:32d746796403e153aed05934b9f7a5d11965b7da5063c007ba54f455fbf59267:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmJjMzE1ZjViZGFmNzA0YmIwZjk5MzU4Y2Y5ZDNlODQ1MzA5M2QyYzFjN2UwMzhjZmQ4ZTNjODczNjljM2Q4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjUyZDcxMTEwM2Q1MGE0Mzc4MzBjNmZiY2QwNGZiNGJhYjQ5YTBmODJmNmQyNmQxYzc5MWM2ZTg0ODhkZDA5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmUyMzAxNmNhNGRlNjc4ODNhNjFlYWJkMjQ2NDQ5MWM2NjlkZjU1NmUyN2Q5N2VkOTEzYTQ3ZmQ3OGQ2MmY0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2MzZTgxNTUwMGE1Yzk0NTExYWVjNzhmNDljYWNkOGUwM2U5MDVmY2QwN2JjOTcyMzE3ZDhhMzRjZGVmMDAwYiJ9"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L21-L33",
+          "version": "repo-lines-v1:sha256:48adc4d03f7c039f89887f71df62bd47e9c3e37c41f47c791a240f7e1371baa9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4MzFkMzNkYjZkYzk2Njc5NjZhMDI5MTljMDA2YWMwNTkxMjBkZWJiOTM4MDMwNmZlNjE3Yzc2YTM0YjcwOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2YjMyYWU0YjJmZTZjODhiMGJmNzdmYTc3NmZmZWRjMjZiNGEwMTdkYTk3ZjgzMzAxYjllYzM1ZmYzYTZhYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjNjgyNDFmNDNlYjE2MjFhOWJlNDY1YjM0Y2UzNTNmZmYyYjc3NTExZmE5NzNkZGQ1YzkyMjQ2M2MzYjIyNDIifQ"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L240-L244",
+          "version": "repo-lines-v1:sha256:ac00f3f706b124b029584ca2e2207cb03c9d0419aa102e9f265d996cd881a2d7:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2JiMWNmNzRmMDA5YzBjYTU2YzA3ZDY1OTUzOWZkMTE0YTNiYTEwZDQ3NmY5Y2UxZGJiYjJlNGIzNDYzYWM4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTZlN2YxZTA0OGQ4ZTAyZmYwNmEyZGIzNWFlYjdlYmFlNDBhYjE2NjI1ZWI2MWFiMGUwM2MwMzU5Y2U4N2M3NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWI4NzZkNDM0NDk3ZmQ4Y2Q1NzI0YzA2ZWNmNDZhYzdmYjFiZTI1N2Y1YWZlY2E0ZTVlNjg5NDdmZjVkZGQ5ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTcxZWMzODAwNzVkMjc5YjgwY2UyYzQ5YzhhNjM1MDhhZTY1MWE5NDI5MTQ3YWZmMmEyYmNiNGFkYTZkZmFhNiJ9"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L67-L74",
+          "version": "repo-lines-v1:sha256:ea9f15667503a17d41bb8b5b1b47592e00a9d37df059c824fe51caf3cc5da993:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjUzMjBiMTRhNTA1MjNhMGMyNzk2ZjhkYzllNTE5MjBhY2ZmNWY5ZDA3YzZlMGVkYmUzMTIwMTM4Nzg0ZmVkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZiMDQ0OTE0Njk3MjJlODM2M2E5NGU0MDQ0NTM4ZTAxM2EyYTIxN2UzNmIxZTU2OGJhNjBhY2I3YjRjOGYyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWJkNTkwNWQ2YTlkOGVlODM2MGU0ODJlYmJhN2Q4ODZkZDkyMjdkNjgyNzYxMjQ4N2Y3MjIwZTExMmQzM2NhMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWE4NThkNjY2NzA1M2NlMWZmMGQyZWRjZmZkNWY4YzE4ZGU1MDIyOGUxNGUzZDVmOGYyOTc2ZDE5Zjk3MjQxMSJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L22-L28",
+          "version": "repo-lines-v1:sha256:6b0426c1860bbac7a2d0b6baec0e163ef1708d4c51f4bca6f59867cac06f30d0:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTA4ZWY0MDExNjcxMWI4MDJjNTU5MjkzNzk3MDNlY2U2YzQ4MDgxYmMyMjUwMjM4ZjQ0MzcyOWI5Yzc0N2ZjMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjY1M2JmYWIzMDhjZGU2OTJmNGQ2YzI5Njk2MDE1ZGE5NWUxNDc2NTQ2OTk3YWFlYmFjMTJkZTdmZGMxN2FiZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWQ3NmNmNzc3MGU0NzM3NTdlZjIwNGNiYzA5YzQwYjIxOTgxNzk2ZWZmNmY3YWFjNWYwYWUwN2JlZGIyZjI5YSJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L82-L87",
+          "version": "repo-lines-v1:sha256:d17d9a06197ac0db929c184d0c65f8b42207085d724b57723bcb257caf618fc7:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmE2OTgyZmYwMDEzZDRhMjRmMjI3NzlkYzkzM2Q0ODYwMDFjZmIyMTliYmMxZTI4YTAyZTc4MjVlZWI3MTFjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODE2Y2Q4ZGI3OTQ0NmI0ZTRlMzIwYTI4NWM3ZDYzOTEwMDI5N2VhNTEyZmI5ODgxMDZjYWJlYjIyMzNjYzk4ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODdkYWMzMjU1MWY1ODllMGQ5YjlkOGE5YzkzYTY1MDdhOWM2ZGE3MDFmOGQ2OTAzYTQwMWY5ZTA1YzI4ZjdlYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f0f314f8b18b42aebc413d888f72176e",
+      "statement": "`mdToNoteHTMLSafe` (the file-loader variant) substitutes real `\\\\n` with a placeholder before parsing and restores it after, so user-authored literal backslash-n does not get silently converted to a real newline; the unsafe `mdToNoteHTML` instead collapses `\\\\n` to real line breaks, which is the right behavior for AI-tool output but wrong for raw file content.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/md-import.js#L271-L275",
+          "version": "repo-lines-v1:sha256:a247598522d4f464021d9ba94e4ee9a127c47a46bd5e4861072e364b4cb954cf:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQwNmFlNjg1OTdjMDhiODc0YmMyMTAxYmI4ZDgzMWYzNWM4NDdjNWM1ZThjNDhkMjM3MTFlZDdjZDQ0NjgxOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWQzNWIxOGFiZmY0NDBlZTYyY2ViZTRjZDJkYTI4OWE2ZTk0NWZhNjQzNGEwOThjMWM1NzVjNGFjNjZiMTA2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjdhNWZlZjQ0YjZiMzZlMGQ2NmYwOGNlM2NkNDk1ZTY3OWQwMjJhYmYwYmFkNmU2Yjc2ZjI3MjA3MzNlNmY3ZiJ9"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L36-L40",
+          "version": "repo-lines-v1:sha256:c861c434078940af118fe5a996867bb2326c96790fb9c930427560a31013e155:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDgyN2ZlMmU3ZTM5M2EzNzM0YWQyYTBhYTc4M2IwZGQxN2Q0YzlmZmVkNWU1YjEyMTEzMDZmNTIwMzYyODcxZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzhlMjBkMTdmODc0N2UxMGFhZmZjMjE1YTEzZWI0NGQ5ZTkxMTY0NTdlNWE2NzlkOGYxN2RiYTViYmIyYmIwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTE1NmIxM2U1ZThmOTMwMzlkZGNhYmI5MWI3NzE0NGNmNjAzNDg2YTlmNjNkMDU4ZmNhM2I2MWY5ZjJlMDNkYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODYxN2YwYmRkNjNiYzAyNzg3OGZkY2U2ZGQxZTQzMmRiMTBkMDdiMjFiODM0NDc3MzA5ZDcwMmVhZTFjZTMzZCJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L105-L109",
+          "version": "repo-lines-v1:sha256:a19043cf1f09e4821b46c44606bd32792b684f0289118754fc43538452b9f863:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTRkYmNhMGM5ZWVlNThlYWUzM2RkNmY3Mjc0NDYzNWE0YzUxMGYwYTc1NmEzNjUyMjUyYTA3YjU5MzVkNDc4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjczZWJlNGFmZmFiODNjMzc3MzRlMTA1M2U3MzlhOTk3NTQ1OTQxNzkxODk3MzJmODQ5NGJlNGZlOGFmMWI5MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2RlYjNmYWI5YzNmYjY3YWY2NjI1MWY0NTYwODM4ZWU0YzJmMDU0NGQwNGFmOTZmZDIyODE2ZDEwOWRjOWRiYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9ffee041e7504aab8b04d255e8dac873",
+      "statement": "Tool-issued Markdown (`edit_workspace` parameter) runs through `normalizeToolMarkdown` before parsing, which (1) translates `> [!ALONGSIDE] 导图` and the legacy `【思维导图（缩进即层级）】` sentinel into ` ```mermaid ` mindmap fences, unwrapping mistakenly-wrapped tables back to pipe rows; (2) rewrites `> [!tip|warn|warning|note|info] title` to `> **title**` so the tone-marker never leaks into visible content; and (3) inserts a synthetic separator row when a `|`-prefixed table arrives without one.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L782-L825",
+          "version": "repo-lines-v1:sha256:8b7d6a2c276fc5b41205173de2736e1ac0bb63e28be857b5fff930e93f8f907a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmYWYzYTc1ZDIwZTZmMWU4MTg3ZDcyNzk1YzdiYWY5NzVmYmVmMzRiNjk5Y2UwZDFjOTdkMzhiOTFhNjY0YmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlZGRhM2IzN2QyNzNhMDU4MWVhNjg4OTVmZDgyMzc1NjRiNjUzM2M1MmYyOTMyZGU0ZDEyYzhkOTI3OTAxYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyYzA1NTZjZmViY2Q1ZjRlZjA1OTQxNGY1ODM2YWJhNDRmNTJjMmExZmQ0MjBiNzRhMzdmZmVlMTQxODkwZDcifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L827-L896",
+          "version": "repo-lines-v1:sha256:3e07feb0c4fb0ff679afd5c09bc42cc4e81c62886584f20f6b8232a46d04d275:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3MTY5Yzk5YzYzYjAzNmEyYWFiZjY3ZWMwNTFiZWM5NDgxYjEwYzUyZTczN2EyYmEyYzcxNzA2NGI1NTVlYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyNzliNjgwNTIwZWQ1MjZkY2M0YzhhYTM3MzUyNzU5MGUyODE5NWU0MGZiZTYxMDdlMWU1YjQ5NWE0NTc3MzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhNGVkMjNmMjcxOGU5OWM5MzY5ZDdkM2VjNGZhYWZiYzE0ZTk2MGNlZTFiNWY2YzNiN2I4Y2NlOTg0NGNiYTAifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L906-L937",
+          "version": "repo-lines-v1:sha256:9b3413198c813d6d4e8d91db4f67898184bf69c77b7e0378f36271f21aa27dad:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4YjhiNWEyYjU5MDJhMDYxY2M3ZTk3ZDY4NTJkNDdjZmI2MTgzZGMzMTgyMjg1NDE4MGQyNzFhODFmZmMzZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0YjE3MWI1OGEzYWZmZjhhMjg0MDUxMmM5OWMxYzZlN2I2NDZjMzQ2Yzc3MzZmZDM4Y2E5ZDE1ZWRjZDcyMDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1ODZiMzVkMWI0YzFmNTUwMjU0YjhiMzlkMTQ4NzM5YWY0ZTA5M2ExNTAzMTQzMjliZjVkYWRiYTgxOGRhNzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_555e3ca09ca54df2a950adb6937ea1a6",
+      "statement": "`docToMarkdown` splits the live BN document at every `diagram` or `mindmap` block: standard blocks flush through `editor.blocksToMarkdownLossy` together (preserving list/table structure), and custom blocks emit ` ```mermaid ` fences (with `mindmapLinesToMermaid` escaping `()[]{}` to full-width so node-shape chars in labels do not break mermaid parsing); the asymmetry with the import vocabulary is intentional — the export is the smallest subset the model reliably parses, the import accepts the richer component vocabulary of the legacy art DOM.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3066-L3070",
+          "version": "repo-lines-v1:sha256:ad8654e62c96b77fe618e3423f4ffd079250ffba7fa2b635f82c87e30e9b80a8:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2Y4NTE5ZGUxYWE3MTk2MjhmODRhNGJhYTNiZDUxOWEyZDhhYmRhZWVhY2UzNGI1OWY4ZTc4ZjE5ZDIxOTRlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTMwOTIxOThmN2ZiOTY3ZDIwZjE1NTViNGU1NWRhMmQzYzU1MzllZTMyZTk0OTQ0ZDQzMjA1YzU2NGNmMWI0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDMxZmNmOWFhODRlZGYzZDBjYzhhZDM3OWJkNmM0YTI2MjE4NWEyYzMxNTdhNjY5ZGU3YjMyYTlkMjcyZGY4ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODRhMzA3ODIxYzQxNGI3Y2E3ZGRlZGJhMWJmOGU5NzRlYWZhOTkzYTc3ODMyMWZiOGRkYjgwMmYwZWNiZWMxMiJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3072-L3080",
+          "version": "repo-lines-v1:sha256:eaf670250530cc0f8f667e24c5937a75d86f5ca8b63b92210c320581a7fc854d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ0ZDU0ZjYyNGQxYzNmOGZiZGM5ZTJkOGM0OGMzOWRhYjUxODYzNjkyNmNmMTY1NTM3MDUyNzE3ODVmNWI0OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWVjMmIwMjMxNGMyYjk5YWIzYjU4M2E2YTZjMWRiNTNhNTk0N2Y4MTI0ZjgyZDhmNTY1ZjM0YmExNzgyNTJjOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNmNjQ2MGU4MzkyZGVlNGEwNmQ3MzNkOWM5OTdjNzBlZGY2OThmMDE3MWRjZjllZjU4NTFmZDM4ZjIzNTFkOSJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L279-L305",
+          "version": "repo-lines-v1:sha256:47fae6296bdfec8d828103b6f2fc7fd41011e875fc4e987831a03af9d0072dc8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4MGZkYTQwNDYzYzIwYmUxN2QyYjlkYjk3NWIwZGQwZDJhYWJhMjI5MzI3ZTkyZTk1ZGM3MzUyZDJmYTgzZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiNmE0MjFiMGM3NTkzYjI5OGU0YjhiYzhlOTg5MTEwNzRkMDdkMjU3MzA4MmIwM2YwZDZiMThkMDBkY2E2YTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxMDM2MzNjM2FkMGQ5OWZlMDM4Mjc5ZjI1NTVjODI4NTBmMzc0MTBjODc3NDM5ZjEzMjJlZThkZjM3ZDViMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3NDZhMzAwOWU3M2RkYWM0Njg0MGEzODUyZjYxNzdjYjZkNDIyYmU0MDk4MTcxYWIzNTFmYTFkZmQ2MTUxZjgifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L563-L580",
+          "version": "repo-lines-v1:sha256:3f3a8c7ef509d205fe5a03e4c04324a8e888c7a1d3b06de76dce2d015cd2b3ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyYTBkYTE2ODNhMWNmM2IwMWFmMDA0OWU0MzcwYzgwZDRmZDNhMmQ3M2RhZWNjYmU4MGI4ZmVhZDY4Zjc5MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4OTI4M2ZjYWY4MmU4NDE1MmE1OGJlMDk2ZjA2NDI5NTQ0YjU0NjE4MjAwYWQ0MWQyYzk0N2QxOWQzOGM4YzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkOGFkMGJiOGE2NGQwMzRkYjVhMDY1NDEyZDhlMGZiYzE0OWQwNmY1MDEyM2RjYzEzNzhlZjAwZTYwOGVlZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjOWM5MTk3MDgyZGJmMDQ0ZjFmMjVjZTc2Yjg1MmYwZGEzZjUwYmRhNGYyMmZiYmI0YjExYzEwZjlkZjljYmYifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L808-L825",
+          "version": "repo-lines-v1:sha256:02e1b82009f826dc5c1f53a1144a66a2a17f435cd93e2ee4d720b87a6727ad05:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViZjMwZGMxMjhkNTIyOTFlODhhNmI1MGNlNDI1YTJmODE5NjkyMThhYmVkNzlmMGI5ZGMwMDJkNmYwNGFjNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1ODg4ZWU5ZTkzMzg4OTliN2I3ZTQzYWVlNGJkZGZjYTNhZTM0YmM3NDQ5NGVhZTNmY2QwZGRlMmNiNGU4ZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyYzA1NTZjZmViY2Q1ZjRlZjA1OTQxNGY1ODM2YWJhNDRmNTJjMmExZmQ0MjBiNzRhMzdmZmVlMTQxODkwZDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cf4390487d3249c588ac6814d692065c",
+      "statement": "Old `.art.tbl/.mm/.story/.todo/.img/.callout` HTML produced by `mdToNoteHTML` is migrated to standard BlockNote nodes by `normalizeLegacyHTML` on import (`.tbl→<table>`, `.mm→<ul>`, `.todo→<input type=checkbox>`, `.img→<img>`, `.story/.callout→<blockquote>`, `p.note-title / p.h / p.h2 / p.h3 / p.h4→<h1…h4>`), so a legacy note reaches the live editor as native BN blocks without an explicit migration step and without an `art` DOM ever appearing in the document.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L2359-L2361",
+          "version": "repo-lines-v1:sha256:e1ca4b1df3373ac5118617aa8beda8446415b02df2434568597628863e35def2:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOThmNmQzYzcyNDE2YWVjNjk1MTBjNTA5N2RiNTM3NWZhMmI3N2NiODNmYzgzMGM4NGRhYjQ0MmM4MjQ3Yjc1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTdiNjgyYTllZjQ0MmViODdiNGIzZmEzZjliMjgyZjZjNjY5ZWRjNTBhYmVkYzk1OTExNDA5YWViMjk0NjhkNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTFjODI0OTJkNTlmNmIyNzk4ZDNhMzg0YTY3ZjY3ZWVlYjBmZmNhZDNjM2YyYWFkNmQ3NzE5ZGVhMDhkZTY3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmNiNDE3OTY4NDkwNzhlNTNiM2Y4MGIzOTgyYmQ2ZmU5OGI5ZTRkYTIzMTMzYzZiMTNiMmVjYWUxZTUxMDZiMiJ9"
+        },
+        {
+          "resource": "repo://docs/repair-acceptance-current.md#L73-L79",
+          "version": "repo-lines-v1:sha256:cc4baaa339c32244f7f5270626fc927ca01c0ad096e5bb3e07c23c4e6fbd71dc:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2Q3MzAxZjQ3NDA4Mjk4NTdjYTJiZmFlZmZmYTYxMzk2MDY0YjJmN2FkNjg5ODU4NGI2MWQyODgzNzU5YTE1OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWM2ZGQ5ZjM2ODVkNTBjYTJkY2MzMzA3YTgwZDJlNTdmZmE2MDFmOGRmM2U1MTUwMGExMDRlZDljNGY4NTNjYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTliYjUyZjlmMTJiZWQyMmRlOWI0Yzc3OTM1MDFiNDNlODNkNDg1YzZiOWE1NTE1NjU2MTg1YjM0YmM5NjEyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTkyMzdmZWJiN2JmOWExNTkxMjNmOTgxNzRlZDY3YWViNjFjZTE4ZWRmOGRkMTdmY2RhMzVmMDVmMjk2NGQyMSJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L1026-L1067",
+          "version": "repo-lines-v1:sha256:789419f9d0744c0af537fcfdf218a9f049c2f7768333dc7f4334dafc5060ab06:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMGYyM2JiNTFhNzAyNTJjZDU2OGVmMTc3M2UwNTIyNGZjMGNmZjc2ZDgxYjE5NGJhYjZhY2EwMzJjMDcwODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmMzMzYjQyZDVkYTcyZWM5NmI5YWYyMDhhMGZkMmNiNjVmZmYwYjQzYWNkMThjNDE4MTg1NDczNTVjZGFhY2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjYjFmMjJkNTU3ZDliMzg4MWM3MDdhMjIxMGUwYTlhOTNhNWFiM2E1ZDU2MDdmOGMwMjgzYTE3OThjOWNlMTkifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L967-L1024",
+          "version": "repo-lines-v1:sha256:00c314ee43d384b9d4a24d8092c89ae0c7703a1343dfbd8cf089374597871621:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMjgyZjFmN2VlZTBiZjUyYWJiOWMyNmJhZDg1NTk5MDdmNTQ4YjcwN2M1YzNkNDliZGU5N2FiNjZiOGRkYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3M2Q3ODhjNDI5OTllNjhjZGExZjMzZDBmYmM4ZmFjMTgwODlhZjJlZTMxMTdkNDk1N2ZjNTAzZDFlODA3M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVjZDlkNTM0NmViYjM0ZjhiZGIzMDZjMmJjZjMyNDY4NjA4MTVmYzNmNzhkZGRlYTZjNTRiZGU1MzFiN2FiMjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_59ba94d2b80649b5b05cdbd7b3fd512c",
+      "statement": "Four host-page call sites use `mdToNoteHTMLSafe`: `upgradeLegacyMarkdown` inside `loadNote` for legacy localStorage archives, `loadMDFile` for user-chosen .md files (with a `alongside.note.backup.<ts>` snapshot taken first), `toolLoadNote` for bridge rows fetched via `load_note` (preferring `content_md` over `content_html`), and `restoreWorkspaceForSession` for the boot-time bridge row (with a local-vs-DB conflict prompt that lets the user pick `保留本地草稿` or `用数据库版本`).",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1242-L1250",
+          "version": "repo-lines-v1:sha256:14d6b636f1efe9bb5ea834ded5f2a84a0c99512fe6e668f06938f87340974fdc:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjBjZTY1M2YwMjFkOGYyNDI1ZjQxZThiOWU4MDNmNDkwZGU1ZmIwODFjNjY0NDk2MzQxNjI0MzhjYjhmNDc2NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODY2YjhkZmQxNWJkMGZiMTk1YmFmNmU2ODNiZjViMWMyMDExODFhOGQxMzAyNDY4NTFjOWY0ZWI2ZTRkYzdhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjRjNGI1YjBmMzExNWNkYmU2ZmRiNmNmNWM3MTVmOTBjMmM3OWYzM2E1ZmY1NGJiNjc0YjBmZGZhMGFmOWE3OCJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3081-L3100",
+          "version": "repo-lines-v1:sha256:2b25df7aeebaf44c740e5127261b14c3f183ff524b83cec3960f4c450256f36a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxZWUyODM4NjBhNjk2MDFkMmY4ZmMwNDYxMDgzODAzYzNjZDIzNTUzMjU1NDAxNjQ0NzJkODVkZTgxZWI2ODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1MGViNzg2YzFiMGUyOTVmOTc3NDZkZTZkYTA3ZDM5ZDg4MDlmYzUyNzNmZTM3Yzg2MGNjZGMzODNmZjk0ODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiZDZlOTQ3ZDdlYjYzYTc0ODhmOGIzYjU3NzI0NGM1MmI5MzI3MWVlOGYyY2MxYmM1YWEzOTU4OWE1YTdmOGIifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3601-L3624",
+          "version": "repo-lines-v1:sha256:8529b4da46d96014e4fa8ecb664197daa8b7f76aa006a01c2a223e4c93b9a87d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiN2MzNGU4MWM3OGE3ZmVhNDM0MDllNTgyMGNhMDZlNGZkZjcyN2QxMGIxMmExMjYxOWM2ZDJjMGI2ODkwYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2NGM5YmRhNmY5NWM4ZDNiZGZhYjY5MWM0YmUzOGQwZGJhNWZiYmUwMWE3NjYzYTZjM2ZmMDNkOWFiOGZmZjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhMmFkZDk3ZDBiMDIyNWIxMWNjMGE1MjRjOTA1MzcxNGExNjg5MjVkNjg1NzNiNDA0Y2E5MTE2Mjg4OWVjMWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4MmQxN2EzNGUwYTgxMjVlNDY1MjdjOWZhNDVlMWEzMzk3NDJhNDFkY2M5OWZhOGM2MmY4NGQzYWNmNjVhMjMifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3790-L3821",
+          "version": "repo-lines-v1:sha256:11fd835d3ea9b7aa8127d09e29314a7a53b7439da67f79a0097da367986fe642:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NDc1MmUyOTQ0OWRjMWJjNTBiNjU2ZGNiNTE0ODE3NTc5YTU5MzEzMjkwYjk0MTM1N2Q1ZjU0NDk0ZTk5N2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2MzVkMWY1YTgwMDQxNzk1ODMzZWNkOGNmN2NkMGRhYzA1N2RjZDljMjA4MzRjNjQ4NGJiZjZlY2FhMzc5MzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyNGEzNTM0MjIyYjgxYTdjZWI3NzUzNDc5ZmIyODNiOTMyMThiZDU2YjY0MzIyZGM2Y2Q0MTc1NWYwODMwMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0ZmNiMTU2ZThmYjY5NmFlNzU5NDdiYTExMTYxNzdmMWJmZWEwNzg3ODk0NmNjMmNjMjEwOWQwZGZmNzhiZDMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

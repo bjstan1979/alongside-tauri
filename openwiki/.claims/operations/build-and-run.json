@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:e1a8e4d8c54c5be2821f71efbf086b5f1821ce96bbd57b324d2043ed2a1fd212",
+  "claims": [
+    {
+      "id": "claim_d112fde854214bbe800c7ae21b3d7177",
+      "statement": "`npm run build` is defined as a two-step chain (`npm run build:pm && npm run build:md`) in `package.json` line 8; `build:pm` emits the editor island (`alongside-pm.js` + `alongside-pm.css` + `bn-assets/*`) and `build:md` emits the synchronous Markdown importer (`alongside-md.js`), and both are consumed by `alongside-notes.html` via fixed sync / async script-loading order.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L16-L17",
+          "version": "repo-lines-v1:sha256:1843733d9fd7f3ade9c0c13eb071abb51566a9ebc72c42aff039a748b86674d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjU3MWNiMGMzMjA3MDk0OGEzZWIyMmZlNmM5ZDJlODA0MmQwNjY0MjdhNzIyM2M0OTlmZmZmZTEzMjk5NTM1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmEzMzM5ZTMzNzVmNmZjMmMyZDEzODllNGY4OWI2MGM0YzBhOWI3MjQ1MDc1NWVkZGQyNjQ4NDRlN2VkYWFhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk2ZDQxZGM4MDk0NDQxMTcwM2UwNzA4NzljMmQ5ODIzN2M3ZmQ1ZmVkZWE5ODM2MWUzNzRkNTUwODliODY4MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTc1YTZlMDg0ZjIwOGQwYmVlNjJkOWU5ZDAyOGMzODNkMjZkZDA1YThjYzBhM2FkMzI4MzdhYWIyYjRkNGUwOCJ9"
+        },
+        {
+          "resource": "repo://package.json#L7-L15",
+          "version": "repo-lines-v1:sha256:a2b4e7849d8db734ecc7535c5616a52d5750a300327f9eac2f992f965967da8d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWMzOTE3MTIzMzI2ZGE1ZDc1NWE5MmJkNTNjZTE4MWZiNGQwNmM1MTQzYjFkOGEyNDllODRjNmM4MjE0OTI2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQ1Y2QyZmI0ZjNkZjg4NDUxNTI1NWIzOTUyM2YyZjhiNTQ3MmJlZWE5ZjU2NmZmY2EyMDRkYjgwMjU2MTA0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2E4YTFkOThhOWE3YjU5YTI3NTU4ZGRiYzc3YjNmMGI5ZDUzYWEwNWMwYjEyNDNjNWRlODg3ZGU1YWViZGZhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE3NDBhNGRiZDYzNzBkYmUzMWVmODdjYzhiZTE2Yjg3ZjkyMDBmMTEyMDYyMTYxZjI0NGZkNDJlZWQ5NzA0MSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

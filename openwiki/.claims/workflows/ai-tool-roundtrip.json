@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:d38e50496660a42f4f1d08bbd99f64d32d8ab1f39bc39e5543c6fc526ac704b5",
+  "claims": [
+    {
+      "id": "claim_d34ac715215c4c6bab61da704a55f9be",
+      "statement": "A single AI tool round produces exactly four message rows on the wire — user, assistant(tool_calls), tool(tool_call_id, result), assistant(final) — and is the only round shape that can prove a workspace mutation; a plain assistant text without tool_calls is treated as a non-event by the host.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1768-L1794",
+          "version": "repo-lines-v1:sha256:c9ed78f7e6d3621fb56d3642e257952c104889db8251866d1737494e566ccde5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYTgwOTVjYzViYjY3Mzc1NTgxZjI3NzRkZGFmMDNhZDA2Y2UzNTZiN2RiODI2ZmU4MzIwNDI1OTUyNzRkMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlZWU5MzdkODFhNjllZWYzNjZlNjMyZWMxZTkwMzFkYTEwZDNkODE1NzY0NmIzZGYzN2IyMDY1MWVkYmVhMGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyZmMwNWExNzdiZTgyYzcyNzYxYzA5MDIxYTIyNmQ1YzkyOWFmZDhhYjJhMzg5MmE2ZGVlMDM3NDVkYjMxOWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmNTA3NjU2NzA1MzE3NzRlNjc1ODBjNjJlZTkzNzQ4OGMzNDkxMTA0NDFhOWUwMDYxNjY0MjM2NmQxYTJkN2MifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1851-L1931",
+          "version": "repo-lines-v1:sha256:32b1889253efef9274fed5811ec242c88f27fbc40765a940d62d0fee727a914d:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMjM5NTA3MmY1ZjJmZjQ5ZjQwYmViNmYzODRiYmQ2MzFjODBkOGM5ZWY2MzM1YmUxNjU0MzRkODAzODZjMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0MTQ0MjQzOTU4ZGRkOWMyZjFjYjUxMmZmN2Y2MWU3YjRmMGJiZDAyZWRkNzUyN2ZhNjE0ODYxM2I2NjRkZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlYmJjNDA1NmFiNjEzYjQ5YzVmNjY2ZTYxZWUwODZjOWM5NGUyODFhOThhZWQ3NGE5NDBiMTkwYWE5YWQ1ODcifQ"
+        },
+        {
+          "resource": "repo://docs/context-integrity.md#L22-L33",
+          "version": "repo-lines-v1:sha256:7eabe81b0fc0b76afbc4b2e0430d9a8075b2019e391f737e3dc2c3377c80799e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYTNkYzJkYTAzYWE3NzI0OTM0NDdjZjM4ZjFkMDYxMGQ0YTQzYTI3ZTZmYTJjYWY0ZTEzZjNiNGJlNzA2NjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5YjlhZDViMTQ4ODNmNzgzMjJhNmFkOWI4ZTAyMTk2ZmRmNWEyOGQxMGM0NzFmNTc4YmUzODM0M2YyNmQwODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ4NjBiYzUyODc1YzcxYWFmM2VkM2FmMjQ4ZWM0YjdiZDk4NzgzOGE0ZjY3YzFjMWE1NGJkMmI4ZGE5NTdlMTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkyNWIyYzg3OTNmYjQxMTZmNzhmZWFkMmY2NDcyMzQyYzQwMGU3ZDg4MGIyYTk0ZGQ3MzhjNWNmNDExZDk3ZDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2c9c3053c4fe47199f87279d94f6f214",
+      "statement": "buildSystemPrompt() concatenates in fixed order personaText + OPS_PROMPT.join(\"\\n\") + memory + identity preamble (note_uid/session/workspace_revision) + title block + body snapshot of [block id=… index=… anchor1 anchor2]…[/block] fences; personaText returns the localStorage override or PERSONA_PROMPT, and is always prepended before the frozen OPS segment so persona overrides cannot append or relax OPS discipline.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L2386-L2447",
+          "version": "repo-lines-v1:sha256:ed81e92fff262b887998e5e79a9bf316f6449fa232295b08f5d27f9ee0fc5796:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkZmY1ZGZlYThjMGU4ODQyMTRlNmRmMGIyZjkzNzUwMjk4ZTczZDc0MjVhNGI3MjA0NDFjNzRiNjVjNjgyYTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0NWNjYzljZTliY2I1NWVlZWMxNGU4YjZjODk5ZmFiN2QyY2E1NmVkYzIxNzk2YjQ0MWE5ODBlMWZmNzhlOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyNDNlOTliY2JjZjg4ZWNlNTcxYjU2ZDQ4Mzc0OTkzNzg5MGRjNTk5MzBlNWY0ZmU2YjY3YmNjYzdjZDhkOGMifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2783-L2823",
+          "version": "repo-lines-v1:sha256:b1b8357a5e7a851e7a2e6a23f2bc545a8d9ae62ae0ed064ff6a93e8e4705772e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzZGJlYzg3ZWRmNWUzZmU2NTgyMjAyMDFjOGRjMGUxYTE0Y2JiMDgzZGE0MmQxY2ZjMGE4NWE3Y2U4NDZiNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkNGJhZWM5MmMxOGY0MjVhNWUzOTgxYWRmZTg5NTQ0MGEyMTA0OTNmMDEyMzFiZDI1MWI2OGZiNWU1YTNkNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2ZWU2OWZhYmI5N2YwZDg3ODBhNmM3ZGEzYzUyMTVlYmMwNGMyMGYxNGZjN2E0YTU5N2RhZjk0YTJmMDU4NGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_52450a3fe976493c9617f572eb82157c",
+      "statement": "Block IDs in the live snapshot are the only authoritative id source for the model; the system prompt explicitly states \"历史中的块 id 一律作废\" and fetchHistory post-processes tool messages older than state.docEpoch to replace any embedded \"当前文档前12块\" list with an expiry notice, so a model cannot act on a previous document's id list even if it appears in its own prior tool result.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1581-L1599",
+          "version": "repo-lines-v1:sha256:91e8a5abdf76fd515ac336507c8495c1a63383dbec89aef1308b1e2dc5fd958f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2ZmY5ZjgwZmZhM2FmZmY3M2RlN2Q0MjBkZjIzYWZjODBiNDMwZGFjMjU5NjVlOWYwMTQxYzExZTc4MGY5MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlMzNjMWQ4YWJmMGQ2NjZmNDU5MzdmYjgyMTMxMmI3ZTRjYzVlZjcyOGE2NTEzNTJhZDAxOWU2Y2UxZDYxNDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmZjU1NmE0MjFmNTBhZmRiZjdkOTRmMTcyNWJmMjU1MWYyMzliZmQ0YjY4MTU1NTc3MWQyZmY0NzJjZGI2Y2IifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2818-L2822",
+          "version": "repo-lines-v1:sha256:5f4c68dbdd3a9c898c031bc17d4555b08ec58c9b74ffc60c72bf78a30e99fe22:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMThjMjQ3OGI3ODU0ZDE3YWVhZTk1NjUyOWY1N2QxY2YyOTc3YTg5ZjQ0YTdkODdiNjgwNmExYTZmMTQyYjEyMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmNmZWRhZmYzZjQ1MjIzZWEyYzljNDUwYTdlZWUwMGIyMTI3MTE2ZjJkYmNlYTA5ZmZlNmFjMTg1MzIzZTI3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjIzZmQ2YWMwNTU4ZWUyNzE2MDYzZGI3MmQwNGVhYWExMDAzM2YwNmQ2OWIwMTFmM2ViMGFjOTYwZTE3ZTUyZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTVlMWUzZDcyODkzZTkwNWJhZTIzMzcwZmQyNmIwZDcxYjcwMzk3M2VmYzA3NWE5MTcwODk0NzU5M2EwZTJiNSJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2848-L2871",
+          "version": "repo-lines-v1:sha256:ef9b5e1ebcfc0882bedd1a54ce6cc254a43032154c4fb304b9c6a52b1a49320c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYjU1NjEyNTY2ZDAzNTc2YjBmNjg0ZjdlZmNiZjI3MjhkNGQzOGQ5MTNjY2MzY2E5MjZlYzk4NzIyZGZmY2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzZjkyZTBhNGJkZjcxMGU5ZmQ0OGY5MTkwYTY5NzEzZjZiYWMzYTFiN2EzZDZhMDIwMDJmYTgyZGJhOTM1MGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExOWVhNDQ3YWMxODQxMGRhN2NiMTg0YmMzNjY5YmYzNzE0ZGRlOGVlNjYzNjAzZTBkNTdiYzI0MmZjNTVhZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5N2E0MjRiYTA2NGNiYTM3NmM4ZDlhYTZlYjhkYTBmMmY0ZWZmNGMzMThmZmM2ZjJiMTFiMmY5OWQzZGZjZGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c4c67938fa9849439e42b94aec636be7",
+      "statement": "Every persisted message — assistant(tool_calls), every tool(result), and the final assistant reply — has state.docEpoch stamped into its meta by logExchange; docEpoch increments on every setEditorHTML (note load, new note, undo, Markdown import, boot restore, sample restore) and is what makes fetchHistory's stale-epoch rewrite possible.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1076-L1156",
+          "version": "repo-lines-v1:sha256:c8487389d9120402130995a3709f316ae028d57fe1743f0580b1049c8581a565:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5NzViMmMxNzA3MTJmZjllNDg1NTQ1OGY3MDRjZjU3Y2MyNzhhNmIzZTFhNWM1OWFhYjE5NDhmMGM2MzBlNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1NzU1YWI2YmExNDgzYjhjYWZkMTQxOTMwMmQwYjEyZjY3NGU4YjIwYzk1NjkxMmE5YjUxNDY0MTkyNWY4OWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzODg0YTcxZGY0NDY1NzJhNDFhYmU5NjUwMWNkN2UwNTY2NmEzNzBjMmRjYWYyYzhlMjk4YWNkYmJhMDc1ZjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwYjhjMGVmMjFhZGVmYWE4Yjk2NGViZDVhZDYwMjU2YmE3MWYzOWQ1NzhkOTM4OTlmM2ZlNGNmNTgzZWFlMjAifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1581-L1599",
+          "version": "repo-lines-v1:sha256:91e8a5abdf76fd515ac336507c8495c1a63383dbec89aef1308b1e2dc5fd958f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2ZmY5ZjgwZmZhM2FmZmY3M2RlN2Q0MjBkZjIzYWZjODBiNDMwZGFjMjU5NjVlOWYwMTQxYzExZTc4MGY5MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlMzNjMWQ4YWJmMGQ2NjZmNDU5MzdmYjgyMTMxMmI3ZTRjYzVlZjcyOGE2NTEzNTJhZDAxOWU2Y2UxZDYxNDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmZjU1NmE0MjFmNTBhZmRiZjdkOTRmMTcyNWJmMjU1MWYyMzliZmQ0YjY4MTU1NTc3MWQyZmY0NzJjZGI2Y2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f9a694e84f854fb5b439a1f362b7a1dc",
+      "statement": "applyWorkspaceOps implements all-or-nothing atomicity: it snapshots editor.document via JSON.parse(JSON.stringify(editor.document)) before any op runs, and on any throw during the for-loop it calls editor.replaceBlocks(editor.document, JSON.parse(JSON.stringify(snapshot))) to restore the entire document — the schema description \"失败不改变工作区\" and the host comment that prompted the island refactor both promise this discipline, and the implementation in island.jsx matches.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L2482-L2508",
+          "version": "repo-lines-v1:sha256:565c08309815a6c7635251f2c0ced3856ed0a56e30f37e088609d0ffe19018b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmZTBhN2IzMjFmNjlhNDUxMWIxODI1ZGUzMWVhMzBlYTliYjU1YzYxYjYxNjY3Y2Q5MjU5YzYzMDY0OTAyODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMGNkYjk3MmE3YmZiN2VkMjQ2ZjlmZjY3MjM4NWU1NWY0OTY4ZmMxMTA0M2RjNWI2ODRkNTFkZmEzMWRiY2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0MzM5ZjU2ODEwM2U4NWEzMzBmNmE3Yzc5NzFlMzk2YmEyMDJkY2UyMGNiN2Y0MzMwNzAxN2VmY2ZhM2JmMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiZDAzYmM4MTE4NzViZTc1MzcxYWUwNGI2YWM5NGYwMDUwM2VmYWZmMjQyZjQ3ODU3MDFmNmRkYWVmY2RlYTYifQ"
+        },
+        {
+          "resource": "repo://docs/workspace-edit-architecture.md#L5-L15",
+          "version": "repo-lines-v1:sha256:2411393b768ce0a082c2a779c7ba2633ea35ec19612123e2b1b56d88ddbeea7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZTJmZTAyOTMyMGQ4OGY2YWM3N2Q3ZGZhNjgzNTc2ZjM3YTFhOTc5YTgwNWY1NmJkYjYyZjg0YTBlOWU5MTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkMGYwNjBmMTFmZjcxMjkwNTE3ZTc2ZmE3MzM2MTk2NzJhNGFkYzU5YTVjN2IwMmVkZTM3OWNmYzlkYThmZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlODJkOTliNDEwMzU5Mjc4MzVmMjk3OTFkZDE5NjI2ODBlM2ZiN2I2NzI4YjEwNjdhODc0YzkwNDIwYzViNmEifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L381-L502",
+          "version": "repo-lines-v1:sha256:07918dda79251c630d83b102b5e79c1e598c366230fb4d440f179d7c3674a132:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4ZTdhZTVhZTQ4ZTBjODZlZTQ1YmZkMGQ1YzIzZjk1Y2E1NWVjZDlmZDlkZjZlMTUzMzJlOTgwYWUwNTExMGQ5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwYmY2ZDRiZWIwYmE2YTMwZDIxZGQ4MTVhYTE0ZWY2MTRlNTMxNzBlMzY1YjI1ZmM2MjA0OWQ1NzI0MTNiYWY0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxODY1ZjJhMTYyODQ1OTQ1ZjVhNDdlMjI4MmRkNzUwOGEwYjFjZTY1YTkwYzBmMGY5ZTQyZGE3MzZlMjVlNjQyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjZjBmYzllODM1NmE0NzkxODgxNGE1M2VjNjY2MDRiMDUwY2NlMWU3YzlhNjdiM2MwOTY4YjUzMDljMTNmYTMwIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_b0091d7a4a14431689927180f7eeef94",
+      "statement": "When applyWorkspaceOps rolls back, its catch block returns the error message concatenated with \"当前文档前12块：[id]text；[id]text…\" — an inline block index of the post-rollback document — so the model can self-heal by picking the correct id in the same turn without waiting for the next snapshot; fetchHistory matches on the literal string to find and rewrite this list in cross-epoch contexts.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L2855-L2864",
+          "version": "repo-lines-v1:sha256:c2a978cc959b367cd9a0af1e92866d1052b1c51c03036e9f973189b1321f39c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxYzcwNWViOGVkNTIxZmZhNjA5OTA5MTMwZWZiNGNlNDk0YWQ1MmUwNzdhZWYyNjQzMDVlNWUxMDBiNDNhNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3N2JkODVkZGQ4NjE2NWJmNmQzZjI4Y2I0Nzc0MTMzY2M4MDM5OThkNjdiODkxOTM3NDU0OGE3M2VjZGM1MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3OTJkZjI3YTY3OGEwNjFlYWFlM2RjMDM1NzQ2YWUyNTZiYjk3Mzc0ZDU4MTIxZTkwYjEzMWQzODRhNmNmNWEifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L492-L501",
+          "version": "repo-lines-v1:sha256:047458f690f4373caa0736b19867e6ef51eafcc417b52661df43ced38b090a19:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNTRhMDkxODljYzI3MTVkY2FmZWFlZmYwNTdlMWVlNTEwNGI5YzNiNmIxZTE4MDAyNWFmMzY1OTY4MDg2M2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5MGVkY2NmYjYyYjhlNTY1Nzg4ZmRhMWUzMzEwMTBlNDkzMjFkZDM2MWYyOWMzOWMxZmQxNTdkMTA3MzY2M2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1NTIyNzQ0N2FkZGNjN2QzYmE1MDE3YzMyMjM4YmY5YWY4ZWFmZTVkMGZiNWQwNjM4OTUzOTIzOWU0YTg0MDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1cf1810d06d6439daac8ab9a92979230",
+      "statement": "executeToolCall wraps every tool run: malformed arguments JSON returns {ok:false, error:\"工具参数不是合法 JSON：...\"}, an unknown tool name returns {ok:false, error:\"不支持这个工具\"}, and any throw inside entry.run is converted to {ok:false, tool:name, error:\"工具内部错误：...\"} so a tool bug cannot tear the round's OpenAI-compatible protocol apart; handleToolCalls re-wraps anything that escapes in the per-call try/catch.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1851-L1931",
+          "version": "repo-lines-v1:sha256:32b1889253efef9274fed5811ec242c88f27fbc40765a940d62d0fee727a914d:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMjM5NTA3MmY1ZjJmZjQ5ZjQwYmViNmYzODRiYmQ2MzFjODBkOGM5ZWY2MzM1YmUxNjU0MzRkODAzODZjMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0MTQ0MjQzOTU4ZGRkOWMyZjFjYjUxMmZmN2Y2MWU3YjRmMGJiZDAyZWRkNzUyN2ZhNjE0ODYxM2I2NjRkZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlYmJjNDA1NmFiNjEzYjQ5YzVmNjY2ZTYxZWUwODZjOWM5NGUyODFhOThhZWQ3NGE5NDBiMTkwYWE5YWQ1ODcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6a6156048a0f4083ab41861246556ea5",
+      "statement": "handleToolCalls orchestrates the round in five phases: depth guard (depth>5 stops recursion), normalize tool_calls and log the assistant row with meta:{kind:\"tool_calls\", status:\"pending\"}, execute each call with a UI line that lights green/red on success/failure and log each tool row with meta:{kind:\"tool_result\", ok}, build a continuation history of [user prefix, assistant(tool_calls), tool, tool, ...], and recurse via callRealAPI(\"\", null, null, {continuation:true, session, historyOverride}) when the continuation returns more tool_calls or finalize when it returns a plain body.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1865-L1931",
+          "version": "repo-lines-v1:sha256:e2acaeef289d78f16ecacc8f4355eb758722105fdb2dfd93ce50f2affed811b1:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5NzlhMTk5MjlkZDNkMWE5ODkyMWI5NDdhNDkyNzZkYjU4Y2ZkMzg5NjQyNGU0MjNlYjE5ZmJjMWI1YjMzMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxZDEyNTU5MjViZDAwYWQyMzAwODhhZGNmOTRlNzMxNGMxZWZkMGRjNjA0ZGVlYzZmZDVkZjk5YWMxMTdlMTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlYmJjNDA1NmFiNjEzYjQ5YzVmNjY2ZTYxZWUwODZjOWM5NGUyODFhOThhZWQ3NGE5NDBiMTkwYWE5YWQ1ODcifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1901-L1930",
+          "version": "repo-lines-v1:sha256:e4b49361d481324fde9a04fb0825ab26a0f87286f5a24111eab1d332dcb56f9e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlZDQ5MzliNzk0ZTZhNzBlOGFiMjc2ZTZmZmIxYWFjZTgxYmRhZjA1NDZiYTU1OWNiNjdiNWYwNjcxYjBmYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1OTUwMjRkZDhkMzY1MGFhM2Y5YmYxYWM1M2Q3OGIxMzY0MTNmMWM4ZDUyY2UzYmUyYWViNDNlYzEwNDk3N2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk4NzdmYmY0NWQ3NjEzY2FmNjliNTVmOGZjYTRmOGU1MjhhM2EwYmY3MjRmMDdjOGY4Y2IyNjgxMTkxN2I3ZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExNzU1NDE4Y2FlMGNkZTFjYTg1ODA0ZGQzYjNlNDI0ZjdhOTRmYTRhNzJhOWY0YTRhYjQ3OTVmYmFjZmY0NDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a2c117e86f40477ba8cd08012a01358a",
+      "statement": "The continuation request re-enters callRealAPI with options.historyOverride and options.continuation:true, which short-circuits fetchHistory and reuses the in-flight toolHistory; this preserves assistant(tool_calls)  tool(tool_call_id) adjacency across the recursion boundary, and buildSystemPrompt runs again inside callRealAPI before the identity throw check so a load_note or new_note from a prior round of the same recursion is reflected in the fresh identity preamble and block-id snapshot.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1903-L1923",
+          "version": "repo-lines-v1:sha256:b6d623cfc8068918565e851ac702207d1e737fef55c988ea3f739237c7c0b722:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0NzA2NmQ0NzY2OTcyYmU2NmY2ZTY4MDc4MjlhZWEwNzViOGUzZGY1NDY4MzJmZmVmMzdiNDRkN2IzMWY0MjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1NjBkMTg4MDI1NzkwNjhmZTJmMWY5MGIxNjdiNjNiZjFjZTY1M2I1NGJjM2ZmYjExNTVmY2RlZTNmMGY0NzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhNWVjZGE0NjlmNWIzMTliOWVhZjMyOTU3MjVlNzQxNmM0ZmYzNGJlZTY5NWE2MTgzNDZkNWIwNWVmMjI2ZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmMTJjMTg3ZjYyNGRjMmJjZjdkYWNkMmVhZDczM2JlMTczOGZmZWY1NzhjMWEzMGI3NjJmZDlkMTA1N2UzNzYifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2887-L2924",
+          "version": "repo-lines-v1:sha256:efe96c9fc0e3b98cf7786ea6bd0911c62ef4bae4efd2053650a798ffe0bd5a5d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxMzI0ZTNlNDkyNGJhM2MwOTk0NjNhMWY1MGQ5YmIyYzc3MzVlYzgwZmY0YzM4ZWUyNTVkYzVlZTQ3ODgxNDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyODY1NzQ3YmU1YTQyMTViNGEzNjQzMDZjMTg2OWQxODllM2Q5MmY1NTAyNDAyM2RiNzYzOGM0ZDEwYzQyZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI1YzBjMGU5ZjlhN2NhOTNjNzIyZjg4NjIwNTA4MTFiM2VkODk5ZTlmYjY1NWMzNWRmZTU5YzZjMWFkMmQ5NjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhYmE2YTRhOWJiZjhkMGRjMWMwNzlmODk4ZDViZGVlMTQ5MzZmMTk5MWQ5NjlhZjNhMzZhMDExYzQ3ODRkYTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4c3dd972ec874853b2a69f60819c43d0",
+      "statement": "callRealAPI captures {noteUid, workspaceRevision, session} before the request and throws \"workspace context changed before request; retry\" if any of them changed by the time the request is about to be issued; this guards against answering a request against a workspace that has since been replaced (e.g. by a load_note, new_note, undo, or import that happened during the round).",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1076-L1182",
+          "version": "repo-lines-v1:sha256:79a717ab603b5ccf7c86dd5b845d9902e3af7da7f8f38c6a7966ed9c73de57f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlOTc1YjJjMTcwNzEyZmY5ZTQ4NTU0NThmNzA0Y2Y1N2NjMjc4YTZiM2UxYTVjNTlhYWIxOTQ4ZjBjNjMwZTczIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJiMjc3M2VkZGEzYmVjYzk4NDc0MzRjMDhkODMyMjJiYTcxMTFmNmFmNzE1ZTg1ODI1MTNjZmI0M2E3OTdlYWVmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjMzg4NGE3MWRmNDQ2NTcyYTQxYWJlOTY1MDFjZDdlMDU2NjZhMzcwYzJkY2FmMmM4ZTI5OGFjZGJiYTA3NWY0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMTcwODY3MTYxZTY3NDg3MmIwOTZmYzhjZDFiMjg2ZmRkYTQ1ZjE3ZjNjY2E4NGE4NTMxOGMwMDQ0YTdlM2Y2In0"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2887-L2894",
+          "version": "repo-lines-v1:sha256:445f95390f7d36235f8a591675133e2868a4bc6ea34f0ee6cded73efff2d9f66:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzEzMjRlM2U0OTI0YmEzYzA5OTQ2M2ExZjUwZDliYjJjNzczNWVjODBmZjRjMzhlZTI1NWRjNWVlNDc4ODE0OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI3ZjRmNzlhNzljNjk2MTY4NDRhNjRiYWUxNjBlNzE5NjY3YTQ1YzBmYWJjNjVmMGMxMjg0NGFiNTMzNDE3ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjVjMGMwZTlmOWE3Y2E5M2M3MjJmODg2MjA1MDgxMWIzZWQ4OTllOWZiNjU1YzM1ZGZlNTljNmMxYWQyZDk2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjBkMzVhYmMxNzY4NWU4ZjE1NTQyM2FjYmI3YWY3NDVmNWQ5OWViZDkxNDUxMjVjNmZjMWIyMTBjNWU0YjM3NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8a7cb735dc6a4f2e88ab663e2b611d16",
+      "statement": "The \"撤销修改\" button is offered only on the final assistant message of a round that contained an edit_workspace call; it calls undoWorkspaceChange which awaits setEditorHTML(lastSnapshot) (which itself bumps docEpoch), resets PM history, and immediately calls toolSaveNote(null, true) to bypass the 5-second debounce so a refresh within the window cannot resurrect the AI's version from the database.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1927-L1927",
+          "version": "repo-lines-v1:sha256:cae60e97125ee91f97c7cc572643400a586458c67fb62591be883658afa2e52b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2FlNjBlOTcxMjVlZTkxZjk3YzdjYzU3MjY0MzQwMGE1ODY0NThjNjdmYjYyNTkxYmU4ODM2NThhZmEyZTUyYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2FlNjBlOTcxMjVlZTkxZjk3YzdjYzU3MjY0MzQwMGE1ODY0NThjNjdmYjYyNTkxYmU4ODM2NThhZmEyZTUyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2YxMmMxODdmNjI0ZGMyYmNmN2RhY2QyZWFkNzMzYmUxNzM4ZmZlZjU3OGMxYTMwYjc2MmZkOWQxMDU3ZTM3NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2U3MzFhZGRkZTBhOGNhNWMzMWNjYWRlZjdjOGJlNmIxMzBhZTU4ZTEwYjY1ZjRhZTQ0ZjViYTgzMzdmYTFhYiJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2340-L2353",
+          "version": "repo-lines-v1:sha256:20ecee6fc42709ff60238a1d3ee5e881cfd55fa57380bc39975e0fd8c95c4f7a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMDMxYjU4NzI1OGNlMGU3MGEzMzg5ODI4MDE5ZGQxMjQ3ZGJlNzkxZWE4NWU1MDAwMTI5MmRkMWNjNWIyZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YjdjMTlkMzQ1NjAxYzc1MzUwNDkxNjM1YzI5MDZjNDQ1Y2FmYzI1OTAyYTZmOGQ0MTJjZDNjN2QwY2RkOTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2ZjhlOGQ0ZjUxMWI0MWI5OWE0ZWMzZDZmYmFkM2M2MzVkMGEzNDNjNjg0NjYwZjdkNWU2M2MzYmExOGE2MjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0NzRlNmU3NjJiMzNmNWYxNzNlMTExZjFmZmMwYjA2MjVhZjg1Y2JlMzM0OTE2YzU4YWFlMjE2MDJiZDQ1NGEifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2510-L2534",
+          "version": "repo-lines-v1:sha256:96143ceb6d273295c594b0b1f43626e2e5935da5126448fd9f2df961e90d3241:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3NTAyYzY2ZTliZTA4ZGRhMzIzODUwMTdjZmU2N2ZiM2Q0MjI0OTdmYjkxZDIzYTFmN2I5N2RjYmQ1MThjZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyYmVmY2Q2MTc2Zjg3ZmE4NGYxM2M2MzI0NDA3YTBlOGM2MDBiNjNmZWU1OWNjOTFkZDc2N2JlYjgzZDYzNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmZjAwOWFjZDY5YTUwMTg2YjEzYmJkM2JjY2EwNzlhM2FjZTYyY2RhOGY0ODliNTljYjZjMDQ1MmZiOWE1YmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ1MjRlZDhjMTJmZGZmMDA1NGEyOTlkM2IxOGE0N2I0ZGU4YjU1MThiMWViMzQxZDJlYzgzM2I0OTE0MjEyYWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_01d7f2e42f794308b3140df600b6d723",
+      "statement": "The AIProtocolEngine reachable through __alongsideBN.createAIProtocolEngine is explicitly frozen and not wired into the live editor; its tree/graph block shapes for flowchart/chart/todo never matched the Mermaid-text diagram storage actually in the document, so the production edit path runs through applyWorkspaceOps's snapshot-rollback discipline while the engine stays reachable only for inspection.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1-L16",
+          "version": "repo-lines-v1:sha256:904b0bf1afd45beaaae39021e16a14799d09bbd0c7fe6761e64070afb4d30deb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MmE0MjkzODJiMmUxNDcxOGUwZTM3YjA1NzBhOGExNzAyOTkxZmNkODQ5OGNkODQwNjBhOGJmNGYwNTAxN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlNDY4NDU1Y2IyZDhjMWEzNGJiMTBiMDc2ODdlNzI5ZTBhNmI1ZTNjMDU1MzQ4YjU1MWZlMTY5ZmI5MzdkYWYifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1117-L1122",
+          "version": "repo-lines-v1:sha256:f4f280e8180d6173cd5d4d7d4511d086fe5eb655761f94ab6e188e7ba764790b:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2MWIwNmU3ZTdiMmJjMzBkN2NhODJhMzE3OTVjYjk1OTEzNjEyNDNmNDVmMmU0ODczYjllODhmMzNhZDk4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2MWIwNmU3ZTdiMmJjMzBkN2NhODJhMzE3OTVjYjk1OTEzNjEyNDNmNDVmMmU0ODczYjllODhmMzNhZDk4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDVjODRlYTE5MjQyNmQ4MDZmZmJkMmNlZTM5YWUzOTg5ZTEzYzNlNDg5N2FkZmJiNDUyZDM3ODcyNWU3YjY5YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNjNDZiNzM2YWEwOGUyZTRjZWE0YjBhMzFhYTk4YWM5N2Q0ZTkyNjUyOTc0YTdjN2Q2MmI1ZGJkMGU0ZTA3YiJ9"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L717-L761",
+          "version": "repo-lines-v1:sha256:61d74df369f41bcf15212c01519735c1cd858fdba9348f17aa3e6145f22ab605:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiOWNmMTRiNWI3OGRiNGY5NmVlMGJmYTAyMTMzMTUwOTBlMzkwMWExZTg0OGRmNDBiYjhlMzAwOTQ2OGQ4OGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YWM5MTIzMzcwN2E2MTU1YjMyODEyYmFiMTkyMWNmYTZlOGEwOGU5ZjljZmI1Y2NkZTFmNjdhNDk0OTM3Y2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2ZGY1OWNhZWM1OWFmZjdlNDdiMWZhYjM5MWQ4MTk1YmQzMGNmMWFhNDQ1NGI3NjNkOTAyYmM5MWY1NmU5NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkZTQ3NDMyYjgyMDE5Njg5MDlhZmU1YTgyMjk3ZTgyMGNjODIyMDViNzc0NmZkZGYwYjg3YjllNjQwYmY4OTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_86c981f0884742e5b7f54c8d15e06fb8",
+      "statement": "The system-prompt block fences and the edit_workspace post-edit preview both go through __alongsideBN.blockToMarkdown, so what the user sees on the screen and what the model reads in the system prompt — and what the model is told it just produced — share the same Markdown vocabulary; the schema description enforces \"markdown 参数里永远不要包含 [block ...] 或 [/block] 标签\" because those fences are snapshot-only positioning markers, not note format.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L2422-L2427",
+          "version": "repo-lines-v1:sha256:214e09f4c4926a23f0528dcb5fe94ef70e73a1a31a4679b93390f60eed8ac3d2:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTUwZjNiMTAzMzQ3MjA5NjNiZmJmYjA1MzA2OWZmOTZmZDhlOGIxMmE0ZWZkYzAxNmJhZmM2OWYwMjQyMTU0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWNhYzU0NWM4MDY0NmMxNjJhYTRjNDk2ZDExMWVhZDExNTJiMDQ5NjYzYTBiYjRiZTliMWM1ODY0ZGYwMjRlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWQ5MDQ3NTAzOTllYmYxODhiYWFiYjIwZTJkODBlODVhNzQ4MjUzYjZlNjAzNjgxOWNhMTlmMTNlMzY1OTQ1YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTZiMjAyODdlNTZlOTQ2NjA1YTBhYzJjMDA2M2RiZTRhMTM1NTIyNzI5ZDQ0NGQ5YTQ0Zjk3YzkxMTkxZjQxYyJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2538-L2575",
+          "version": "repo-lines-v1:sha256:2f57616a284e606b166446f38c88724a2ec58557f707a45e18f3cff0e0157e1d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhZTZhNzMxN2M2YTZiYjBlYWU5NjI4YjBhYzZhOGVhMzc3NTYzZGRjNzVlZGEzNTlmYTVjMWFhMGMyN2U3MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMWJjNWJiNzQzYTM3MDdhZGUzYjZlZWViNmQwZGNlODRmNTNlYmJiOGIwOTNhNWMxOWZkYzI2ODI1MjZiZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ1MjRlZDhjMTJmZGZmMDA1NGEyOTlkM2IxOGE0N2I0ZGU4YjU1MThiMWViMzQxZDJlYzgzM2I0OTE0MjEyYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxOTViMDYwODU4ZjFiMjczMThjN2JhMTM0YWEwOWE4MjQ1NTg4NjdhM2M2MDk3MTZjYWYxOGNhMDg5ZWI2ZjEifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2792-L2803",
+          "version": "repo-lines-v1:sha256:42ca55db4ab91f64d196679d77dc76431eb06f2eaedac502ea43e326189b4b58:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlYmM1NjExNDk1ZWE3YmZlOTVhMWM1MjUyOTM0YjRhNGIyYmQ1NjU3NzI5MTE1OWNiNDYzYTRkODE4Nzg0MzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzODI3ZTRiYjMwOTdkODQzZjlkNjUzNzExMWQ4MTAxMzY0MjcxYjg5YTI5NTk4M2ZlY2FlZjhjNjA3ZmU3OGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwMDQ2ZjZhNGJjMzBmOGM2ZDE3M2NmYjY2NmM5YzUyNzg2NjM3NGIyMGIwMzcxMjI2YTFlNTFiYjg3YmEyZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmNzI3MThlMjViNDQyYTI2ODA0OTk0YmFjZjc1YWM5ZjQ2OWNhYTI5OGI3ZTM1ZDJjZGM4ZDc2YjhhN2VkMjEifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

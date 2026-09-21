@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:15f7499bf3aa2dde65e3ed29861d001a00d23133115217a0bc9322bed433e62b",
+  "claims": [
+    {
+      "id": "claim_b19edd50932549c5874250ed9053c228",
+      "statement": "The wikilink regex `WIKI_RE = /\\[\\[([^\\]\\|]+)\\]\\]/g` (alongside-notes.html:1358) captures `[[Title]]` from markdown text; `wikiTargets(md)` (alongside-notes.html:1359-1360) trims, drops empties, and de-duplicates the matches via `Set` to produce the outgoing-target list rendered as `链接到 →` in the backlinks panel.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1358-L1361",
+          "version": "repo-lines-v1:sha256:ec0925b2d60d485166907a1845055ba05196d9145ae9d0e82265e767e51b5a64:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjdiOTE2ZjhjM2E4MWI0MWQ1MDNjNzZjMTU4MmU5MTU4M2ZjOWI2YTRmZWMyODM5YmY5MmE4NjRmZGYzNzhkMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmZiYTBmZTRhMzM4ZTM3YTk5OWY3N2QxN2M0NDQzZTlhZGZmMzJlOWY5NmMyMTFkYTQ4YjAwYjc1NDg2Nzc2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmJhZjc4YmI4NTg0ODNmZGQwNmMwYmM5ODY4Nzk1ODViZmEzOTJiYjU2ZjdkMmU5MWY5ODQ2ZTFkOWM4Y2VjNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bd095fb22d7e48608235cc305de2c8cc",
+      "statement": "Wikilink chips are styled by the `.editor .wikilink` CSS class (alongside-notes.html:149-160), which adds accent color, soft background, rounded borders, a `::after` arrow glyph (`↗`), and hover transform/shadow. The `.wikilink` chip is the only visible difference between `[[Title]]` and a plain string; the markdown column `notes.content_md` stores the literal `[[Title]]` text unchanged, so round-tripping editor → markdown → editor preserves wikilinks without any special handling in `inlineMD` (src/bn/md-import.js:21-33).",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L149-L160",
+          "version": "repo-lines-v1:sha256:6648242260e12cf727db47101b5e52c2b6152ca6b21e0342d09667231b6e0685:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzYWQ0ZTZhNjU3N2NkYTI4ZDIzYjZiOWE2ZTdiMTVhZDVkMTkxZTEyOWQ4N2NlZDIyNWFiNjIwMjk2NjZjZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczNGE3Yzg5MDIwZTY0NGMwZDNhMDAyNzE1OTgwZTVlNmNmNThiNmY1NjliY2NhYWFiODg2MDljZGM5ZDBmYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0ZjFhODRmYmM3Y2Y4MjAxYmQ3ZWIxNDFiYjdmZjg2NTRjY2ZhZWM4YTMzYzk0MTA1ZjIzNWFmMTBkODdjNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiYzg3NGE0NDFjOTE2NTM3MjllMGY2MmVkNjg0OTM2OTFkMGZlN2U3NTM0ZWJjZGY1NjFlMGY1NzJlNjM1ZjQifQ"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L21-L33",
+          "version": "repo-lines-v1:sha256:48adc4d03f7c039f89887f71df62bd47e9c3e37c41f47c791a240f7e1371baa9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4MzFkMzNkYjZkYzk2Njc5NjZhMDI5MTljMDA2YWMwNTkxMjBkZWJiOTM4MDMwNmZlNjE3Yzc2YTM0YjcwOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2YjMyYWU0YjJmZTZjODhiMGJmNzdmYTc3NmZmZWRjMjZiNGEwMTdkYTk3ZjgzMzAxYjllYzM1ZmYzYTZhYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjNjgyNDFmNDNlYjE2MjFhOWJlNDY1YjM0Y2UzNTNmZmYyYjc3NTExZmE5NzNkZGQ1YzkyMjQ2M2MzYjIyNDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ec898ca48a5d46cfa16e012fc6c68671",
+      "statement": "`openWikiTarget(name)` (alongside-notes.html:1384-1395) resolves a wikilink title by POSTing `{q: name}` to `/api/notes/search`, then post-filtering the result with `n.ref === clean` so only exact title matches survive. With exactly one match it calls `toolLoadNote(exact[0].note_uid)`; with zero matches it toasts `\"没找到《name》\"`; with multiple matches it toasts `\"有多篇同名笔记，请从搜索结果选择\"` and does not touch the workspace. The toast wording after the load is `\"已打开《name》\"` if `toolLoadNote` returned a string starting with `《`, otherwise the raw error.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L527-L539",
+          "version": "repo-lines-v1:sha256:59560872ab9af3d474bca3c7cbb838425815d675cdde0b5619f647d748e427c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MjZhZTJjZjhkZmZiYjczNjg3NWVlODczNjQ3MDI5M2I4NzI5MzYyY2MwZGRiYzFmOWIwNmJjNTZjZThmMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwODk1NmQ0MTE2ZjU3ZThmYmU4ZjkwNjAzYjgxYWExZGIyNTZlMTY5OGM1MTEwNTZhN2NmMjdjZDBiODYwZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhZmUxNDMyNTQxNGM5YjQ5NjQ2MzA5MTA5ZTcxMmYxMGVmODkzZDE2YjU1ZTJiMGY5YzllZGI2OWI4ZTgwNTEifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1384-L1395",
+          "version": "repo-lines-v1:sha256:cb94ecfe859ab25f2ccc09d9471f504df40bf0f9c29ebd094e0d1c78f64252d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmMmMyMDEwZGYyN2ZlNjgzNWIxYTI5ZGE3NmU5NWJmOTEyODRhYTFhMzI3YmNmNGY1ZTFjYWUxNTRlYTQ5MDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhYzFiOWFjMjM4Yzc5OTRkMjRhZmQzN2M3YWRhMzI4NWZiMGQzMDIzZjFhYTRjNmYzZmQ5NDFmYjE0ZTNlOGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzMGFjZmYyN2NlMGZjNDVkOGRlYTI0NzM5YThjMzA2MGE5N2U4YjczMjg4ODAxMjUzMDZmZjU2OTA5YjkzNWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_30f92acd20b7443aa48fb3eb7bf85540",
+      "statement": "A single document-level click listener (alongside-notes.html:1396-1401) delegates both chip clicks and panel-item clicks to `openWikiTarget`: a click on `.wikilink` is gated by `inWorkspace(e.target)` so only clicks inside the editor body navigate, and a click on `#backlinks .bl-item` always navigates. The `bl-item` span carries `data-target=\"<title>\"` (lines 1378-1379), matching the chip's data-target, so the same resolver handles both entry points.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1378-L1379",
+          "version": "repo-lines-v1:sha256:a350331272b3d1e76e921eac3e85146655868885213c41fff975037f78a5b875:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjZkZjE4NDI0Y2FlZGMxMDU1YmQ4YTFjNjAzYzcyNjU0YWE4N2IyOWFjZGM0Y2I1NmE3YmY3NDliMDA2ZGI3MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWViMWJkZGQzZjgzZWQ4MjcxMjAzOGJkYmZhN2U2MmZkOTJlMWFhNDc3MmRhYjEwMzM3MWI5NTMxNjdlNWViYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmUwZjE5N2RlODY4Y2UxOWEwYTZiMjc0ZDk5MWQwOTRmNzY5ZGFjYjc4NmMyYWQ5OGFkNTM0ODY3NWZjZjgxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmViNTZiOGMyZGVlNDIwMTA4NDAxNTRjYzMzYjdmNDI1MDcyOGMwYjQ0OTc1M2NkZWZiYjQ3ODhmMjZlMmNmMiJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1396-L1401",
+          "version": "repo-lines-v1:sha256:1fced24abcb600b38673d0aa4e6d952f06d7c25786eb59407af2b7ebd0ba47e8:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjg1OWM1NGZiNTRhNTVhMmMxZDg3ZjExYjQ2NmVhY2Y3YzMxNzA3ZDFkNDBiMTdhMTU1ZTBiMDJiMTE2NmJiMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2E2ZGFlODlhZDhjOTRkMzIzNzE0MTVlZGYyM2I5MGMyYjRlMzA5MDcxMGRhZjY2NTQ3ZjliOTZhOGY4ZWI2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmQ3ZGM1NmI2N2ZmMTBlOGQ3MGMyZTRlNWMwNjBmOGUyYThmNmU5ZjUwNTIxZjA1MGUzZGMzNWIyMGEzOWIyMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_db917e66e5cc4a1f876a30b2756b924d",
+      "statement": "`refreshBacklinks()` (alongside-notes.html:1363-1382) renders two sections in `#backlinks`. The outgoing `链接到 →` section reads `window.pmView.state.doc.textContent` and applies `wikiTargets()` to it, so unsaved `[[…]]` edits show up in the panel without persisting first. The current title is taken from `NOTE_NAME` with the `· 草稿` display suffix stripped (`curTitle = NOTE_NAME.replace(/ · 草稿$/, \"\")`), matching the form stored in `notes.title`.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1353-L1354",
+          "version": "repo-lines-v1:sha256:b1ea402c2dda6081864572dd7ba7d9347846a8a46353b84b9a217217adb7ce67:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODg5MzM1MGExNmNjZjRjNWY0YmY1NTJhNDRkZTQ3YTc4YTkxZjZmYTNiMTkzNDZjY2NiYTMxMGViNmVkY2M4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ1OTk2OWZhMDc1YjNhMzgzNWQxYjc5ZDk2ZjA4NTI2ZjQ2MmMzMGVkZWU4MDlmYjdhYzQ2YWIzMmJiOGYyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzBiZjE2MTNmNGU4ODliNzA5ZjU2YTQ2OGQ3ZTFlMTA1Mjc4MTA3ZTRlZTJlOTAyMzc3YWJjMTZkZjUxZGQxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmZiYTBmZTRhMzM4ZTM3YTk5OWY3N2QxN2M0NDQzZTlhZGZmMzJlOWY5NmMyMTFkYTQ4YjAwYjc1NDg2Nzc2NCJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1363-L1382",
+          "version": "repo-lines-v1:sha256:1a7dd9b32e24c65f469e3d60543caf7f0973ea4ec3857d5747504b9db4aeb1ad:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkYmNmNWUzNGMzYTBhZTAyNTc3OWI3OWY3YzY0ZjRmMDIyYzU1NmJkY2FmN2RjOWEwMmI0ZDBlYzBhNzg0MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkZmEzMTg5NTJlMzg3NDIwOGQwZjViMGNmNmJiZWNiNzRmM2E1MjE2ZTM1NWIwNzU1NDNmNzZjZTllOThiM2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyMGJiYTgxYzhkNmZlMWVmNTlkMDA1YzA4MDM4M2NiZjA3YzFiYTQ3YmIwYjI0ODYzYjY5NjI2MDRhYzNhMzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dcef5a7940154b9c8bca51ed47776966",
+      "statement": "`refreshBacklinks()` fetches incoming references with `GET /api/notes?q=[[curTitle]]` (alongside-bridge.js:484-499, `LIKE '%[[Title]]%'` against `title` and `content_md`) and then JS-side filters to `n.title !== curTitle && (n.content_md || n.excerpt || \"\").includes(\"[[\" + curTitle + \"]]\")`, because the list endpoint returns `excerpt` (content_md prefix) rather than full `content_md`. The triple gate (bridge `LIKE`, host `String.includes`, host self-exclusion) is what keeps false positives out — a note whose body merely mentions the word would otherwise leak into the panel.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L484-L499",
+          "version": "repo-lines-v1:sha256:ed99e91ce484a465150eb36c7467635194e3a7e9cfd8254da70fe7933cc5b6d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1MzkyNzllZWI2Y2RjNTE4NDBlMzBkOGY5NzFhMzJhYTY3ZWZmZjVkMGQ4NDhlZTBkYzllY2MzYzFhNWJkZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiOGJlZWFlZTZlNDdkYmNmOGEwNmZlOTBlMGQ3ZGM4NzdjNjViYzhiZWVkMjQ2MDcyYjMxMTI0NzE5NDFjMjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZlYjQxMWY4NmZkMWMzMDFiNmY4MWE3YzE0ZDEwMDI3MGFmODBmYzA2YjkxMWNjNDY0MDFhNWM5ZDZlYTFjNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0ZTU1ZmU3ZmY5MTNlOGQyNzFkNmY2ZTI3NGJlMDdlMGM4MGZkZGY3NDUzYWYzM2VjNzBlYzE5MTNjYmJkMDAifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1373-L1376",
+          "version": "repo-lines-v1:sha256:de84d677372f9684fbd42ae539978cca610ec4f602a2854fa5836d7934d98a8c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWM1OTFlMTM0ODU2MGRiNDA1OGE1ZjM5OTg5YmUzODYyYmRkN2NhYzM0MmNmZWFhMjRjZGFkM2JmOTNkMzRhOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRhZTU5YmQwYmU0Y2YxMmU4MTc3MTlmYzQ3ODQxYmFjMDQ3MWMwYzUwZDc2OTcxMDBlNzgwMzlmMjAwZDIzZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWI2M2E5MTg3NGZhMTVkZGMxODE4MjE0MTg1ZTgwMWIyZWM2ZmM4YzZjMTM0Y2Y0MDdmZDFkYTRlMzMxZjI0MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDBmYWNkOWQyMTJjNzE0NGQzOGFmMzA2YmUwYTUyOGUxYmFlMTYzOGE2YjVlZDUyM2Y2ZmY4MDIyZTU4YWEzMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c8b1d90418d54032b82fbba2c12e8893",
+      "statement": "`refreshBacklinks` is throttled via `clearTimeout(refreshBacklinks._t); refreshBacklinks._t = setTimeout(refreshBacklinks, 2000)` from `updateWatch()` (alongside-notes.html:1353-1354), so the panel refreshes at most every 2 seconds after each editor change. `refreshBacklinks` is also called synchronously after a successful `toolLoadNote` (alongside-notes.html:3623) so opening a note from a wikilink click immediately repaints backlinks for the new title. A bridge outage leaves the panel in its previous state or empty because the function's outer `try/catch` (alongside-notes.html:1381) swallows fetch errors.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1353-L1354",
+          "version": "repo-lines-v1:sha256:b1ea402c2dda6081864572dd7ba7d9347846a8a46353b84b9a217217adb7ce67:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODg5MzM1MGExNmNjZjRjNWY0YmY1NTJhNDRkZTQ3YTc4YTkxZjZmYTNiMTkzNDZjY2NiYTMxMGViNmVkY2M4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ1OTk2OWZhMDc1YjNhMzgzNWQxYjc5ZDk2ZjA4NTI2ZjQ2MmMzMGVkZWU4MDlmYjdhYzQ2YWIzMmJiOGYyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzBiZjE2MTNmNGU4ODliNzA5ZjU2YTQ2OGQ3ZTFlMTA1Mjc4MTA3ZTRlZTJlOTAyMzc3YWJjMTZkZjUxZGQxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmZiYTBmZTRhMzM4ZTM3YTk5OWY3N2QxN2M0NDQzZTlhZGZmMzJlOWY5NmMyMTFkYTQ4YjAwYjc1NDg2Nzc2NCJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1381-L1381",
+          "version": "repo-lines-v1:sha256:2a675078724b5fb29de50bfb83e7ecab6853cb13db38ba60e58b45bd9c482072:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmE2NzUwNzg3MjRiNWZiMjlkZTUwYmZiODNlN2VjYWI2ODUzY2IxM2RiMzhiYTYwZTU4YjQ1YmQ5YzQ4MjA3MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmE2NzUwNzg3MjRiNWZiMjlkZTUwYmZiODNlN2VjYWI2ODUzY2IxM2RiMzhiYTYwZTU4YjQ1YmQ5YzQ4MjA3MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTkzN2Q2ODllNzhjM2MyNDYzMzZjODZkYzFiNWZmMjRmNjVlOTk5ODdjZmIwMjgwNjM3NGYxZDM5ZGQ1MGViZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2E3YTBjZDM2YWQyZTBhODg3ZmUwYTEyOTg2ODIxZGVlNGI2MWI1YjIxNmQ2ODQ0MjdhOTVmZGRlZjY3ZjQ1MiJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3623-L3623",
+          "version": "repo-lines-v1:sha256:26bb12c8451ee0de605c67c8e8faad734182a756a59403fe065a5c1e85adbd85:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjZiYjEyYzg0NTFlZTBkZTYwNWM2N2M4ZThmYWFkNzM0MTgyYTc1NmE1OTQwM2ZlMDY1YTVjMWU4NWFkYmQ4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjZiYjEyYzg0NTFlZTBkZTYwNWM2N2M4ZThmYWFkNzM0MTgyYTc1NmE1OTQwM2ZlMDY1YTVjMWU4NWFkYmQ4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWRkNjc4OTJkNjEzMWIxOTNjNTA1ZWZjYmVlY2VjYmU2NTA5YTBhYTI5Nzg5YmRlNDE5ODkwNGMxYTRlODM1MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDFmYzRkZTQxOGNiNmE5OWUwYWIyNDZiODBhYjhhNzIyYjMyNDQxMjQ2MjVlMDAzYTY4MzczODU3ODZmOGQwYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_40825b2a310044dbb53973854f3b324f",
+      "statement": "`POST /api/notes/search` (alongside-bridge.js:527-539) returns `{ notes: [...], messages: [...] }` with `note` rows shaped as `{ kind:'note', id, note_uid, ref: title, words, snippet, updated_at:at }` and `message` rows shaped as `{ kind:'message', id, ref: session, snippet, created_at:at }`. Results are scoped `user=?` so a wikilink click from one user cannot resolve to another user's notes. `openWikiTarget` relies on the exact field name `ref` because it filters `n.ref === clean`; renaming the column projection would break chip-click resolution silently.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L527-L539",
+          "version": "repo-lines-v1:sha256:59560872ab9af3d474bca3c7cbb838425815d675cdde0b5619f647d748e427c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MjZhZTJjZjhkZmZiYjczNjg3NWVlODczNjQ3MDI5M2I4NzI5MzYyY2MwZGRiYzFmOWIwNmJjNTZjZThmMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwODk1NmQ0MTE2ZjU3ZThmYmU4ZjkwNjAzYjgxYWExZGIyNTZlMTY5OGM1MTEwNTZhN2NmMjdjZDBiODYwZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhZmUxNDMyNTQxNGM5YjQ5NjQ2MzA5MTA5ZTcxMmYxMGVmODkzZDE2YjU1ZTJiMGY5YzllZGI2OWI4ZTgwNTEifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1388-L1391",
+          "version": "repo-lines-v1:sha256:ad07b926e7a8c4a3bcbdb820577f5c0fd9855590eb38d003cc2db59154464ece:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUxNThhNWFhMWM2OGU3MGI0NjU1MDRjODIyYmNmNjQ2OGE4YWU1M2ZhYWY5Mjk3ZTJjNGNkYzExYjQyODJjZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmJjNTZlYjg1Y2EyZTBkMjIzN2M3MDU0M2ExNjhkYmFjOTMyMTJiNWJkMTk1OGU0YTAxOGM4Yzk3NzJlYTgyYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWIxNjVlZjRjZDYxYjVjNjViN2RiMzE0ZDY2YThkODc4NjI1MTZjMTk1YWY3YmEzNzcxMzhlM2U2ZmE0MWM4YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmExYTM3NGM1Y2UxZDk4NjA3ZGE1YTgwMTFjMmQ4NGM2OGViNmE1YzhlMjQxMDE5Mjc0ZWJkM2RhM2E3NWZiNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_35e98742a434404cae452da3b1063604",
+      "statement": "The \"multiple notes with the same title\" conflict surfaces at two places with different messages. The wikilink-click path in `openWikiTarget` (alongside-notes.html:1391) toasts `\"有多篇同名笔记，请从搜索结果选择\"` and returns without calling `toolLoadNote` — it refuses rather than guess. The AI/load path in `POST /api/notes/get` (alongside-bridge.js:510-513) returns `409 { error: \"存在多篇同名笔记，请使用 note_uid\", candidates: [...] }` for title-based lookups. The shared invariant is that the workspace never silently switches to the wrong note; the messages differ because a human can rename while an AI caller can re-issue with an unambiguous `note_uid`.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L510-L513",
+          "version": "repo-lines-v1:sha256:b3ce8c8901d20542b01157dc955bb1e0ac802d4bda71edd0808d7267e3ff662c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTE3NTZjNzI3YTBiZGUwZjRkYjM1YzVhYWIzMTBmZmE0ODIwOTNlYjI0MjFmMDcwMTZjYjFjY2MzYTY0YjcwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQ5Y2ZjOWQ0NGJiNjM5YWQzOTZmNjNhODA1NDZmZWQ3ODQzOWU4YzAzMGUxZmI5OTU5YjQ5Yjc0ZDU0OWUzNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzA2YTYzZjIyYzMyZDJiZWZiYmVjZWIzZjFjZWY0ZTU3M2QxNjlhN2MxYzE0ZDk1MzcwYjhlNDIyYjAxMWY4MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWYzMTc5ZTIwNTA0NTAwM2I5MzZjZjQ1YTNkYzllOTdkNmU2YTlhMTUyM2NhMzU3YmU3MmNmNzZlOWI2OTBmZSJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L1391-L1391",
+          "version": "repo-lines-v1:sha256:bbc56eb85ca2e0d2237c70543a168dbac93212b5bd1958e4a018c8c9772ea82a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmJjNTZlYjg1Y2EyZTBkMjIzN2M3MDU0M2ExNjhkYmFjOTMyMTJiNWJkMTk1OGU0YTAxOGM4Yzk3NzJlYTgyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmJjNTZlYjg1Y2EyZTBkMjIzN2M3MDU0M2ExNjhkYmFjOTMyMTJiNWJkMTk1OGU0YTAxOGM4Yzk3NzJlYTgyYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzAxOGY5YjI2NDNiMzlkZDMzODM3ZDZiN2ZjZTU4ZDk2NzQwNjcwNmI1MGJlODNiOTI2NDlmNTZlYWI2YWVlMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmExYTM3NGM1Y2UxZDk4NjA3ZGE1YTgwMTFjMmQ4NGM2OGViNmE1YzhlMjQxMDE5Mjc0ZWJkM2RhM2E3NWZiNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ac8afa4f37504c6fa960048f2925477c",
+      "statement": "`toolLoadNote(noteUid)` (alongside-notes.html:3601-3628), reached from wikilink clicks via `openWikiTarget`, performs a pre-emptive `toolSaveNote(null, true)` after clearing `dbSaveTimer`; if the save returns a string matching `/^(保存失败|保存冲突)/` it returns that error with `\"当前笔记仍保留在工作区，未切换。\"` appended and never calls `commitWorkspace`. On success it `state.activeAbort.abort(\"workspace switched\")` (line 3602), prefers `note.content_md` parsed through `mdToNoteHTMLSafe` (line 3616), then `commitWorkspace` calls `setEditorHTML` which increments `docEpoch`, invalidating any prior tool-result rows that referenced block ids from the outgoing note.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3601-L3628",
+          "version": "repo-lines-v1:sha256:c58cfcb5279c18b83f022860ca9b66e4b091ff19be8959e1cf0c89d38fd9081c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiN2MzNGU4MWM3OGE3ZmVhNDM0MDllNTgyMGNhMDZlNGZkZjcyN2QxMGIxMmExMjYxOWM2ZDJjMGI2ODkwYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhMmFkZDk3ZDBiMDIyNWIxMWNjMGE1MjRjOTA1MzcxNGExNjg5MjVkNjg1NzNiNDA0Y2E5MTE2Mjg4OWVjMWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyZTlhYTY1NDY0NTY0ZTlhOWZiOGRmYTkwMmRiYWQ1M2RhZDkwODJkMTY4NTE5MWI1NDNkNWM4ZWM1Zjc4NmIifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3613-L3618",
+          "version": "repo-lines-v1:sha256:527c967ef4b2a87dbf1d473e8d07eb071d2b59b74b29dfae1b4a53fe7e0ddb4d:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDA3OWFjMWJmNjI4ZTMyZjA4MWI5OWJlZjgzNzU1NzQ0M2YzNGFhZWE4ZDM1YTU4M2JhMDAzMTFiMzVjYjAwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjI4Mjg5MzIwN2IxZWY2MjY4Y2U5YWQxZDMyZDk1YTZjZTRlZTZkZjNkMmUzNmJhNjhjZGIzNDM5Y2IyZDE2ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDBjYjMwMjIyOGZlOWUxNzA2NjlkOTQwNDUxYjA2ZmE2YzkzNmM1M2YwN2E4ZmU1NDMzNjlhNzZhYTQyZWRiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTNhZDY3YTBiZGIzMGYxNzA3NTU0ZGQ2ZGFlOTZkNjg0YmUyM2EzNzViYjgwOTkxZWEzMDIwY2EwNDBhOGY5MyJ9"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L271-L275",
+          "version": "repo-lines-v1:sha256:a247598522d4f464021d9ba94e4ee9a127c47a46bd5e4861072e364b4cb954cf:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQwNmFlNjg1OTdjMDhiODc0YmMyMTAxYmI4ZDgzMWYzNWM4NDdjNWM1ZThjNDhkMjM3MTFlZDdjZDQ0NjgxOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWQzNWIxOGFiZmY0NDBlZTYyY2ViZTRjZDJkYTI4OWE2ZTk0NWZhNjQzNGEwOThjMWM1NzVjNGFjNjZiMTA2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjdhNWZlZjQ0YjZiMzZlMGQ2NmYwOGNlM2NkNDk1ZTY3OWQwMjJhYmYwYmFkNmU2Yjc2ZjI3MjA3MzNlNmY3ZiJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

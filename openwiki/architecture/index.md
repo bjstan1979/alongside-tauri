@@ -1,0 +1,6 @@
+# Files
+
+- [Editor Island — BlockNote React island and the __alongsidePM contract](editor-island.md) - How the React editor mounts inside
+- [Local Bridge — SQLite Persistence, Memory, Image & Search](local-bridge.md) - How the Node.js alongside-bridge.js serves the static note UI over a strict whitelist, persists notes/messages/events in SQLite with per-user isolation, gates /api/* behind an owner-token or user-token auth model with CORS allowlist, and delegates image generation to mmx and web search/extract to AnySearch.
+- [System Overview & Component Topology](overview.md) - Top-down picture of Alongside — a browser note app split into a native-JS host shell, a BlockNote/React editor island, and a Node bridge that persists notes/messages, hosts mmx image generation, and proxies AnySearch — and the contracts that connect them.
+- [Runtime Domains & Process Boundaries](runtime-domains.md) - How Alongside's two OS processes (browser host + Node bridge) split into three runtime domains (native-JS shell, BlockNote React island bundled into alongside-pm.js, and alongside-bridge.js), what runs in each, the contracts between them, and the security boundaries (X-Alongside-Token, CORS allowlist, static-file whitelist).

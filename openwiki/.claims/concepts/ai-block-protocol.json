@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:9d59fc1c4d2b3cf706a0d1a5c547a27db76e1f9a4e23fb4ba93e5d94e59e70bc",
+  "claims": [
+    {
+      "id": "claim_0667128661574d1ca603457caaa64c6b",
+      "statement": "The AI Block Protocol defines a flat {id, type, data} block shape with the rule \"agent expresses intent; runtime owns rendering, layout, validation, and persistence\" (docs/block_design.md lines 19-28, 1053).",
+      "evidence": [
+        {
+          "resource": "repo://docs/block_design.md#L1053-L1085",
+          "version": "repo-lines-v1:sha256:bc7236742de25f0b0e0812d4ccf5f8bce07560f68d1bd49a3ccc5b1bc55b353e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExZDZhNjgwODQwN2I1NDk1YWNmMTY3YWNjYzlmNDg1NzE2OWVkNDVkY2Y1Y2I3MGVkMDcyZWRkNmNhNmRjOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1MmQ3MTExMDNkNTBhNDM3ODMwYzZmYmNkMDRmYjRiYWI0OWEwZjgyZjZkMjZkMWM3OTFjNmU4NDg4ZGQwOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3YzNlZjA5YTMwMWRjM2EwODM0N2ZiZjM2NmNiYzYwZmE1OTAxMjM0ODQwZTBmN2FjZDc5NmU3MGUyMDhlMjUifQ"
+        },
+        {
+          "resource": "repo://docs/block_design.md#L19-L28",
+          "version": "repo-lines-v1:sha256:bf422fae4926a050466bf87c5b041777259140039f0c4b5aa8357f2fe0451a98:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlZWVlMmYxZjc5MWVhM2ZiNTdhMTdiNDg0OTJiYmVmYzQ4Y2I4YWUzNGY5MDI0NmE1OGMyZTFjYmUyZGI3OTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjNTEwOGM4NmUzNGQ3N2ZmNTdkYjU2OTdhYTgxMzJjYTc1YzI2NjhiOWIwMzI5ZTkyMzhmMTc5MjZkNGE2MjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d3a4ef7530f44b1d8793269069eeaba6",
+      "statement": "The protocol enforces two structural invariants: (1) agents never touch layout (toAIContext strips layout/viewport/CSS/DOM before serialization), and (2) human and AI manipulate the same semantic object — there is no separate \"AI artifact\" regenerated over user edits.",
+      "evidence": [
+        {
+          "resource": "repo://docs/block_design.md#L1053-L1085",
+          "version": "repo-lines-v1:sha256:bc7236742de25f0b0e0812d4ccf5f8bce07560f68d1bd49a3ccc5b1bc55b353e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExZDZhNjgwODQwN2I1NDk1YWNmMTY3YWNjYzlmNDg1NzE2OWVkNDVkY2Y1Y2I3MGVkMDcyZWRkNmNhNmRjOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1MmQ3MTExMDNkNTBhNDM3ODMwYzZmYmNkMDRmYjRiYWI0OWEwZjgyZjZkMjZkMWM3OTFjNmU4NDg4ZGQwOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3YzNlZjA5YTMwMWRjM2EwODM0N2ZiZjM2NmNiYzYwZmE1OTAxMjM0ODQwZTBmN2FjZDc5NmU3MGUyMDhlMjUifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L888-L1074",
+          "version": "repo-lines-v1:sha256:57871c3404a82a234bf80d9016e70ab7ed957e9ca4b37266ca783782a799587c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTg3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYmJiMDg3NGRmNDUzZDU3MWIwZWIxZjg0ZTMzMjU0MGZiYWI5MTdkZDE0MTZlYmM1YjdhMGQ4ZjMyNTE3MDA0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI2YzZhYTAzNjZmNmQ2ODJmNDAyM2FjMWYyZDc3NTNhNDFiYmY1MzAzYjU4MjlhNTdjMjczNjQ5ZjQ5ZjJlMjQwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4NTY3NjcxYzk1NGI3YzE1ZDBkZjRlNjA0YWI0NDM1MmUxNjFjZWRiZTEzMWJhNzg3OGQyODg2ODkzMzIwYTRiIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_d10cfd67a1e049549ecb6a31792ed7f5",
+      "statement": "src/bn/ai-protocol.js is split into a projection layer in production (bnBlockToProto/protoBlockToBN/applyProtoPatch and the semantic-operation helpers) and an AIProtocolEngine that is FROZEN since the 2026-09 architecture review; the engine has never been wired into the editor.",
+      "evidence": [
+        {
+          "resource": "repo://docs/design-decisions.md#L85-L91",
+          "version": "repo-lines-v1:sha256:042bced38301c3b64baed80fac0fff8bd35f9a43a20327d6bb3edaa8e2350540:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBjNDY4ZjMyYjAxYjMxN2E2NTkxMThmNDU0MzcwNWM5ZGFkOGU2ZjM5OTEyZDIxN2I5NDYyNjY4ODBjZWZhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM1OThiNWY5N2JlNDlmZDhlOWJkYWIwOWM2Y2ZhNjIyMTBlOTMxM2QxMGExNzYwZjhjOGM1NDExM2MwNGIzYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDAxZjJlYzE3NTkzYzEwNTRlYjQ2MzY3ZDg0NTNlZjI0YTE3M2NlOTZiNzExN2Q5MWY5YTY4ZDQ0ZmVmOGIwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGViY2JjMDY4MTA4NjA3Y2Y2ZWE5NWFkYWRiNzViZDk1YmM2NzI0YmEzNjY0Y2NjZTk3ODkwZmVkODI1NjQyNiJ9"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1-L16",
+          "version": "repo-lines-v1:sha256:904b0bf1afd45beaaae39021e16a14799d09bbd0c7fe6761e64070afb4d30deb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MmE0MjkzODJiMmUxNDcxOGUwZTM3YjA1NzBhOGExNzAyOTkxZmNkODQ5OGNkODQwNjBhOGJmNGYwNTAxN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlNDY4NDU1Y2IyZDhjMWEzNGJiMTBiMDc2ODdlNzI5ZTBhNmI1ZTNjMDU1MzQ4YjU1MWZlMTY5ZmI5MzdkYWYifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1117-L1122",
+          "version": "repo-lines-v1:sha256:f4f280e8180d6173cd5d4d7d4511d086fe5eb655761f94ab6e188e7ba764790b:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2MWIwNmU3ZTdiMmJjMzBkN2NhODJhMzE3OTVjYjk1OTEzNjEyNDNmNDVmMmU0ODczYjllODhmMzNhZDk4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM2MWIwNmU3ZTdiMmJjMzBkN2NhODJhMzE3OTVjYjk1OTEzNjEyNDNmNDVmMmU0ODczYjllODhmMzNhZDk4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDVjODRlYTE5MjQyNmQ4MDZmZmJkMmNlZTM5YWUzOTg5ZTEzYzNlNDg5N2FkZmJiNDUyZDM3ODcyNWU3YjY5YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNjNDZiNzM2YWEwOGUyZTRjZWE0YjBhMzFhYTk4YWM5N2Q0ZTkyNjUyOTc0YTdjN2Q2MmI1ZGJkMGU0ZTA3YiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_46c426e6b5dd40ac9bf96fa1a465b297",
+      "statement": "The engine was frozen because production edits go through island.jsx applyWorkspaceOps (snapshot rollback), the engine's flowchart/chart/todo data shapes did not match the actual diagram block storage (Mermaid plain text) in BlockNote, and shipping both transaction systems would let them drift silently while unit tests passed against unproven code.",
+      "evidence": [
+        {
+          "resource": "repo://docs/design-decisions.md#L85-L91",
+          "version": "repo-lines-v1:sha256:042bced38301c3b64baed80fac0fff8bd35f9a43a20327d6bb3edaa8e2350540:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTBjNDY4ZjMyYjAxYjMxN2E2NTkxMThmNDU0MzcwNWM5ZGFkOGU2ZjM5OTEyZDIxN2I5NDYyNjY4ODBjZWZhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM1OThiNWY5N2JlNDlmZDhlOWJkYWIwOWM2Y2ZhNjIyMTBlOTMxM2QxMGExNzYwZjhjOGM1NDExM2MwNGIzYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDAxZjJlYzE3NTkzYzEwNTRlYjQ2MzY3ZDg0NTNlZjI0YTE3M2NlOTZiNzExN2Q5MWY5YTY4ZDQ0ZmVmOGIwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGViY2JjMDY4MTA4NjA3Y2Y2ZWE5NWFkYWRiNzViZDk1YmM2NzI0YmEzNjY0Y2NjZTk3ODkwZmVkODI1NjQyNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e7e329a9a9864c3e873d9a6a07dbc4d6",
+      "statement": "bnBlockToProto flattens a BlockNote block to {id, type, data} with type-specific data shapes: heading → {text, level}, checkListItem → {text, checked} (boolean-coerced), diagram → {engine, source}, image → {url, caption}, codeBlock → {text, language}, table → {rows: string[][]}, with nested children recursed.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L23-L45",
+          "version": "repo-lines-v1:sha256:7f3053a3b916f51abe717267d54edac7d71f2b435bea28d418ec6c0ff3776095:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTM2YjI2OGU4ZmNmY2RlZmM3YTdjMmE0OGFlYTBjMTc3NzYyMTg0ZDQ5Y2JmMGVhMDI0MjY0ZWZkZTMwMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwYmVkYTYwODc5ZDNiYTExNWNlMDQyNDQwZmM1NDY0ODYyMGZhOWNkODgxZGFlYjJkYjlhYThmYTE2YTZlOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4MDJmZTA1N2M0ZWFiN2Y5MTZkYmU1NTllYzNiZjhmZWUzODgzYTAwNWZiNWI4Y2UzMDZjMzQ1NTdjMTU0YTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_61d1693ea0904c34a6eed462abb62e7d",
+      "statement": "protoBlockToBN must rebuild tableContent → tableRow → tableCell from data.rows (string[][]); without that branch, update_block on a table silently collapsed the whole table to an empty paragraph.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L60-L80",
+          "version": "repo-lines-v1:sha256:e2dd3c650e8bc4d29a3eeeccdb4b6c9b2bbdc8a7ea30d7016aa2f31c13facf1e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhNDNkYTlkNDNmNWFhYzc3YzIwMDBiZGE2M2U0NmM1NmE0OTg4MjYxOGQ1YzdhYTFjM2I5YjFjNmExMTc2YzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxZjYwNWI5ODcxMzNhNWMxYWVlMGI0MTVkYjFhMzdiNDIwNjQwOWRlODY2ZGY4MGI3NjllMWNjODQxMDllOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE4MjY3YmQ2YTU1ZWVhODkzZmRiNWIzNzViOTQyY2Q1NGEzNGFiNDc0NjA4NmY1ZDU0ZWY0Zjg1NWM4N2QwNmEifQ"
+        },
+        {
+          "resource": "repo://test/ai-protocol-projection.test.js#L94-L111",
+          "version": "repo-lines-v1:sha256:a2a802582b0d1f1d831a51a340a4830695176c199450f0ebcb057276da4658a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2YzQyNzhmNzY2NjM2ZjEyNzFjZjhlMzk1ZGMyYjg0ZjI1MWRiYTAxOTA3YzYyYmNkNWY1MjUwNjk5Njk2MDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxZjUxOTBmNmQ3NTcyOTE3NWY4MWY4NWE1ZWIwNTk1ZDNmNGNiNDBhNTZjOWM4ODBiMmY2OTI5OWE0ZjExNmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2ZDAxMDg5ZWM3NzRkYjc0NjVmOTYzNTlmN2I2ZmYyN2RiOGE4Y2IwNjFiNzBkYjhlNzI5NmY2ZTYwNDQyNmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_94d989e6e27d4bc1a3ef26dffdf964b5",
+      "statement": "applyProtoPatch writes keys prefixed with \"data.\" or \"props.\" to the nested object and writes anything else at the top level, which is what makes update_block a non-destructive partial mutation (the agent never sends a full block replacement).",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L89-L102",
+          "version": "repo-lines-v1:sha256:2c9ceddb69465a9ef5b2f3dcc9adf72267c0c31c2e543020aa4605a95fb25875:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3OGNhMDEyMjZmNTgxMmRkYmY2MmFlYjllZGQ2ZWQwZjk3MjNmNzY0MTQ2MGI5YTVjNjExN2U2Y2NhNWQ1MTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU2NTljM2I1MzM5ZDM2MWI3ZWJkNWM1Y2UzMWU2NWZmMGUyZWRhNTBhODFhNTA5MWQzNjJkOTExMDI2ZDE4MzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA4ODQwZmE2ZGMzMjkwNjMzOTU4ZjE3MmU5ZDA3OWJmM2MwNTAwM2UyNDEyNWU3ZWQ2OTJmODllNWZhMmQ5ZTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4de40ac8dc344d06b0a909b065c08918",
+      "statement": "The window.__alongsideBN tool surface exposes seven core tools (get_blocks, insert_block, update_block, delete_block, move_block, transform_block, batch); all positioning is by stable block ids ({before, after}), never by numeric indices, so user reordering does not invalidate agent intent.",
+      "evidence": [
+        {
+          "resource": "repo://docs/block_design.md#L219-L233",
+          "version": "repo-lines-v1:sha256:cf5ef721ff2ebca92a2c6b635a402b736f38c3093b4c59a446770fef1a6cabc0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjY2ZmM2Q5MmNjMzNhNmEzYzQzZjk4NjU1NDQ0NmY4YTViNDQwYjE0NDI0NjJlNTBhNmY4OWM0NmY2NGFkMTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlNzE2YmNlMTY5MjE4ZWEzNmQ0MmNlMTA1OWM3Yzk4ODVlYzllZDZhYTlkN2I2ODA3NDBhOTQ1NWRmNzEzYTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L560-L762",
+          "version": "repo-lines-v1:sha256:3b4a30a48e5b40796b20d7c1a459d3b9e8da10f6c4ea71691f2d1b1c304d621f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOTU4ODNjNGI3NDIwYjlmNWMwNWE5ZWZjODcxZjIxMzEyZjE0MzI0NGFjNWFlMzM0YjJiNjQyMDcxY2U4YjI5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMWRkY2IxYzAzNjMwNDMyNDU1YzE3NGUzODRlOTIxYTIyYThjNWZjNGZkNTRhZTkxNjU5NTgwYzA3NTQ4Yzc0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMDJkOWUxMWJhZDg1NDM0YmI5ZDBiNGZkNzM5ZmQ2M2M5MTcyYTMwYmUxOTFjN2IwOTg0ZjA5YTY3MWFhMzdkIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_53289a8807d84386989e47bed565d163",
+      "statement": "update_block refuses to change the type of file/video/audio/toggleListItem blocks because no projection branch exists for them; otherwise the patch is applied via protoBlockToBN then editor.updateBlock, with id preservation via keepId.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L640-L656",
+          "version": "repo-lines-v1:sha256:4f49c8d479c246d625bb55c436f4ae7d393cb2a7fabfe62ab0585261ca5a35ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMDU0ZjYzMjhkN2RhMDliMGZlNmNmYzAyNWIxNTdjZTdmNTc0ZTUwNTA0YTY0NzIxMjU5NDhjZTNhM2JmZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YWM5MTIzMzcwN2E2MTU1YjMyODEyYmFiMTkyMWNmYTZlOGEwOGU5ZjljZmI1Y2NkZTFmNjdhNDk0OTM3Y2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3ZDlkZWJkYzFmNTZmMTMxZjNjNjJiYzFlYWZjMmQ2YjhhZTk3ZjQ4OTU1YTI1MDc0YTI0NWI5YzE2OWIzN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwZmU3MmQwMzdlOGFlYzYzNWZkY2QwOGFiMGU4ODVmZDkxM2RkMDA1NTFkNzAxNTM0OTU5ZWIyZDFkYzZhNjEifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L648-L652",
+          "version": "repo-lines-v1:sha256:fedf6ea8ab606cba006f574134e39b432ee96769866fef3b89507600ef2d34a5:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzliM2RkYzJjNGQ2ZjNjZDVhNmY1NmY3NWYwMmI0NWY5NDcyM2Q0Mzk3OWFiNDAzNGNhYWI2YjJjNTU1MzViZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmNiODU3ZWVlYTgyOTA3ODgyZmZlZDU1YTlkZjZmNDNkYmZmNmQyYjEyZWVjNDAxYWRlNjUwZjBhODY2NDM2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2QxZDQ1OTMzMTRkMTA5ZDBlOTM0MTEzNTNiYmMzYTdlYTkwYzlkN2YyZWUyNDRjODY1YTJjZDFjNWE3YTZlNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWZkNTg3YTcyNGI5YTcyNDYwNjI4MTZkZmVmZGUwZmUyZTY4NjQ3Y2E5ZWRmZWIxNzJiNDA3NGRmNjgyM2JjNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0c9cc3aff0334919a677df195b69b96d",
+      "statement": "move_block is composed of removeBlocks + insertBlocks + updateBlock({id: origId}) because BlockNote 0.54 has no direct move API; if the destination block disappears between steps, the source is restored to the document head and the call returns ok:false with \"移动后目标块丢失，已恢复原位\".",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L669-L689",
+          "version": "repo-lines-v1:sha256:479febe1c78c23d6d3e4395ff4b47ea20ea0b68467b1b4912a51560ca39c84be:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmOWQxM2NjNDMyMDU0MmNmNzRiOGUzMmJhZGU0YzljZmNkY2E1MGNmOWI0NDNjY2MxOTBkMDAzZTIwMWE2MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YWM5MTIzMzcwN2E2MTU1YjMyODEyYmFiMTkyMWNmYTZlOGEwOGU5ZjljZmI1Y2NkZTFmNjdhNDk0OTM3Y2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlZDA1YjBhOGNlYTU4NzQ3YzFkYjU5ODAzNTc0ZTE4ZDk2ZWMwY2I0NTc1ZTRkNGFjNjU1MTZmZTk2MDUzZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMmQ0NDA3MjczYTljOWE4ZTYzZGI4NWEyYjU1MzAxOTU2ZmU5NzhiMDAyZTkwNTVlYTEyMDJlZDFmZjgyMTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_811d6b2d33de4c0d8cfee454b7354a3b",
+      "statement": "transform_block uses editor.updateBlock on a single block, preserving the block id across the representation change between paragraph, mindmap, diagram, heading, quote, checklist, bullet/numbered list, and codeBlock.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L692-L713",
+          "version": "repo-lines-v1:sha256:4eb26fd168129112334a2229ccc1337fd929a2c34f5316afb744a5a34a69d538:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkMGI0MjUyOGIxZGVjNGU5MzRmZjJhNGU3NjQzZmQ4OWU4MjQxNWNiZTM0MjliMWM0YmNmNDJiYmFlOTJhYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YWM5MTIzMzcwN2E2MTU1YjMyODEyYmFiMTkyMWNmYTZlOGEwOGU5ZjljZmI1Y2NkZTFmNjdhNDk0OTM3Y2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxM2FhNTdhN2Q3YjU1OTQwNzMzNjU0MzNlZTc0ZTJlNDVlZjc0ZWU3NmE3ZTQ4M2E1MDhmMGViNjE0NzdiOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2ZGY1OWNhZWM1OWFmZjdlNDdiMWZhYjM5MWQ4MTk1YmQzMGNmMWFhNDQ1NGI3NjNkOTAyYmM5MWY1NmU5NjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b6e130d4380140bda8b774b39fa67d13",
+      "statement": "batch pre-flights every operation (target existence, required fields), runs them through per-op methods, and on any failure restores the document from a pre-batch snapshot via editor.replaceBlocks, returning {ok:false, failedIndex, error}.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/island.jsx#L717-L761",
+          "version": "repo-lines-v1:sha256:61d74df369f41bcf15212c01519735c1cd858fdba9348f17aa3e6145f22ab605:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiOWNmMTRiNWI3OGRiNGY5NmVlMGJmYTAyMTMzMTUwOTBlMzkwMWExZTg0OGRmNDBiYjhlMzAwOTQ2OGQ4OGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YWM5MTIzMzcwN2E2MTU1YjMyODEyYmFiMTkyMWNmYTZlOGEwOGU5ZjljZmI1Y2NkZTFmNjdhNDk0OTM3Y2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2ZGY1OWNhZWM1OWFmZjdlNDdiMWZhYjM5MWQ4MTk1YmQzMGNmMWFhNDQ1NGI3NjNkOTAyYmM5MWY1NmU5NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkZTQ3NDMyYjgyMDE5Njg5MDlhZmU1YTgyMjk3ZTgyMGNjODIyMDViNzc0NmZkZGYwYjg3YjllNjQwYmY4OTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4cd8a475991c44acb248566c4ac80719",
+      "statement": "initDefaultBlocks seeds eleven core block types at module load (paragraph, heading, quote, callout, todo, table, image, mindmap, flowchart, chart, divider); additional types register via registerBlock with ai readable/creatable/editable flags, and getAIBlockTypes filters by these flags.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1085-L1115",
+          "version": "repo-lines-v1:sha256:133d7fdf2436c2fa41ffb3c87014dd0d01faf375df4fc7b3380e1e4fecfcf4f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0NWY1ZmFiMDc1ODQxYzhjZDk0NGI0YzcxYzA4ZTJkYjNjZjA1YjcwNzFkOTExM2UzNzUyYzMwODcwN2ExNmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzMjg3NDYwZDRmYzk1NGI3ZGI3NjQzNjExMjQwNTA4Zjk1NTA0OWZmYTE4MjAzY2NhMDhhODRlMjQwY2JmMWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0NGZiY2ZiYmQ4ZGY0ZGQ2Yzc4NjgwNzc0OTc3MmIwMmEzOGU5NzIxZTU4NmVhM2JiMDZkNDY4NjMwZjc4Y2MifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L184-L238",
+          "version": "repo-lines-v1:sha256:6807dfcc36d0ff6d3d5152c974d9c59273b72289635e37ad4019c9c4dcf69d16:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxMzllZTBmMTMwZWNmOTkzZTBhN2IyMmQzYTBjZTAyMWVjZjRiMWJmMzBmMDFiZDM0MTUxNDJhZDhkNjNlNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkZWFjODNkM2UwZjRiOGM4ODY0NTY4MDM1MGY4MjAwM2MwOTc5MWU5Yzg5M2JiZDIzN2E2MjI3NDNkNDA2NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyM2MzMjYwOWJjZGYyN2IzY2IzZGZlNzBiYWU4NGRlNzVkMWIxMjVjZTU2MTRkNTRlMjJhNWY4NTJlMWExZWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1fe32402ee7d408aaebd2276635fbbff",
+      "statement": "The mindmap_* operations read-modify-write only the targeted node/subtree; layoutOverrides of siblings, the viewport, and zoom are never reassigned; this is what lets the user drag nodes freely and still have agent edits preserve their layout.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L246-L487",
+          "version": "repo-lines-v1:sha256:d39cfab621b5e332a2ed18b6b203125637996d70ac07a74340b6a895d873a583:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNzI3YjU3Y2RkNDBlMjkyNTM0YmYzYTgyNTI1YmY4NjY4M2I5ZDY4ODIyMjEwNjg1YTUzY2Q0MzNkMjQwOTBiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0ZDBjNzBmYjIzZGYzOWZiN2ZhY2I5NGZlZjFmNTE0NzA2MmNlOWIzMjUwMjNjNjc4MmI3MDg0NjllMzgxMWMyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzMjU1ZjkwYjRhZTllMDYwZGU3YzMxZjc5ZDY3ZGZkNTNjNzdiM2JhMDljNWZiNTUyODQzMTA2YzYxODllNjgxIn0"
+        },
+        {
+          "resource": "repo://test/ai-protocol.test.js#L225-L262",
+          "version": "repo-lines-v1:sha256:8bc85475dfdc53cf2aab40a7a09c821def25bb389c30fd99c45a6d34428f0a73:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExZTVjZTE4MTQ0NDcwNTAwNDYzZDhmOGEwYjg3M2NhZmJjZTUwMmZjZWYxMzIyNWY2ZTNhZmJiMTg5OTIxM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExZmI1NTVmZTU0YWQwMTU4ZDlhNzM3ODMyYWExMGVhNmQ4NjliNTg3NWI4NzhmMzMwMWE4MmEzMzdkMTdlODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiNDcyYzc4Zjg3MmQ0YzBiMmMzZDc4OWE4MTk1MDZjMWI0YTRhYTE5MDMxMTM2MmU1Y2EyNWRkY2ZkYmZkNjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_93daa35618af43ef822f5fc0bb259a1e",
+      "statement": "mindmap_move_node rejects reparenting a node into its own descendants (Cycle detected) and refuses to delete or move the root node.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L403-L487",
+          "version": "repo-lines-v1:sha256:424b1d6d77a6f06d16aace4cf50c1857fc0243c99f6f6fabdc415470763a939a:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMGFkYzk0Y2RhMjMyMzQwNzgyODNiNGQ1OTExNjE2ZmI3Nzc3ZWY3OWUyODJiYjVlYjU1NjgxZWFlZGU0ZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NzQ4NzRkNjVhOTc3MmQwNjRhYTg5NzQwYzk4YmU2ZmJiMDZlMGUyZmY5MWMyZjQ4NzIxY2QyNTU5MDBjNWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyNTVmOTBiNGFlOWUwNjBkZTdjMzFmNzlkNjdkZmQ1M2M3N2IzYmEwOWM1ZmI1NTI4NDMxMDZjNjE4OWU2ODEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4f15238e169d42caac324024e66f2ba6",
+      "statement": "flowchart_delete_node cascades by removing every edge incident to the deleted node; flowchartToLayout uses first-arrival BFS layering that terminates on cyclic edges (a node's layer is set once and never updated) — a 2026-09 regression fix, since allow-update-to-higher-layer semantics on cycles would drain the queue and hang.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L535-L594",
+          "version": "repo-lines-v1:sha256:2d250731428b37c3d9e7275c0a6f6ed363ece3daabf906a6dad7cf26e0dad0df:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmNmUwM2VlZWJmMjVhNmI2YTljNDU2ZmRkNTY2ZWEzYTdhMTA0MDBhNjk3YmNjNjdhODRlMmI1NDFhYjAyNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNlMTM3NTJlN2IzMDQ5YmYxYzE5NmJmMjY3ZjVkYTcyMzU3YzU2NjAwYTNkZTI5NTZhYjRhNzdmYzE1OTUwZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwOWE0ODg1NTBjNThkYWFhZDNkMzY0ZWE3NDVjYWVkMzU3YjU3MjUyYTY4OGM3MDM3OTEzMDgwZjRkOWQ0ZWYifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L668-L763",
+          "version": "repo-lines-v1:sha256:0f5e5313e4395ec3ef5562f00059b8afc70572e862b83aacf2618306a4d3c1cd:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmZmFhZTIyNWI2NDc5NWQ5ZjZmYzc4NThkOWUyNjQyZGNkMWUxNzViYzBiZTE0YjhmOWIyYmY2YzEyMDg0MDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiNTBmZGNlODdkMWJjMjk3ZGJkZDBkMTJhMTcyNWI5OWM0ZDQ1MzFjYmE2MDlmNmY4MjkwMjFlNTZhMzQ1MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk3NjVjYmU5YTE5ZDU0YmQ3ODNlOTkyN2Q2Y2Y3MzYxYTJlNjRmODNmODdkN2I2NmJmMzVjZDU0NTg4M2FiMDIifQ"
+        },
+        {
+          "resource": "repo://test/ai-protocol.test.js#L783-L811",
+          "version": "repo-lines-v1:sha256:c62fffc6c274970d33c0a529f883dc9cd5e334df5063f55f43adf40eee1bd8d4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2Y2ZlN2JjYThhN2UzYTI0YWE2YjFlNjZlODM3YjY5NWFjMTFmOTZjYzExNmI5Mzk0ZTk0Nzc2NmE2NzU4MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3NzlkMTE4ZDZlM2NiZjQ1MDUzOTc0OGRlZTdhNDMwN2FjYmU2NDQ2Y2JhMjk3ZjI3NjBmYTVkMGJiYTFiYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a0615fc7140145d7a80047eb39a1f250",
+      "statement": "chartToEChartsOption validates that chart.type is one of bar/line/pie/scatter/radar and series[].values is a non-empty array; it synthesizes the full ECharts option (axes/legend/tooltip/series) so the agent does not see or send ECharts vocabulary.",
+      "evidence": [
+        {
+          "resource": "repo://docs/block_design.md#L668-L700",
+          "version": "repo-lines-v1:sha256:616af9762af021e1d4d1c554b91263fe493a5e6b80c26f95d883af1b79e44b11:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjOGQ4MjQ2OGQ4OGY0YzMxZWExY2Q2MWU5NzIxMzkwMzBlNzhlMDViMmQxMDBlMDljMmM5MDc2NGUzNjcwNzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkMjU3MWEwNTY2ZjAwZWQ4ODQ2NzgwMjA1YWFlN2UzYjc1NTMxY2E5NjhlYzFkZmJhMWE4ZmM4MTE5YjgyNTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L770-L880",
+          "version": "repo-lines-v1:sha256:1498a271fd3423eb28512d8e3a2e287b66a82b273de3ea02b4af8fd7909b80a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTExLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzMmM0NWFlZTkyZjIzNWJhZjk2MTQ4ZjM2MzUxMGY3ZWQ3ZTA0ZmIyMmNhZTEyMTliNWMzODVkNTU1MGRiZDg2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjMzFiMDZjYzkwZmIwY2UyMDI0ODhiYWRlZDM2ZDQxYTlkYzllOGI4NDI4YWY2YThmMjRhNzc4YTdlMjZmMzk3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxN2YxNTMwZjZlN2E0NTEwMTQyZDBmYzM0NDYzZWE3MTJhN2VmMjA1MDAwMGJjMzNlNGVhZDcwZDdiOTY4ZDgyIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_748f472edc374cf39cf9be8cf08337cd",
+      "statement": "toAIContext produces the agent-visible serialization: mindmap prunes each node to {id, text, children}, table keeps {columns, rows}, flowchart keeps {nodes, edges}, and falls back to deepClone(data) with layoutOverrides, viewport, zoom, pan, dom, coordinates explicitly stripped.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L888-L1074",
+          "version": "repo-lines-v1:sha256:57871c3404a82a234bf80d9016e70ab7ed957e9ca4b37266ca783782a799587c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTg3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYmJiMDg3NGRmNDUzZDU3MWIwZWIxZjg0ZTMzMjU0MGZiYWI5MTdkZDE0MTZlYmM1YjdhMGQ4ZjMyNTE3MDA0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI2YzZhYTAzNjZmNmQ2ODJmNDAyM2FjMWYyZDc3NTNhNDFiYmY1MzAzYjU4MjlhNTdjMjczNjQ5ZjQ5ZjJlMjQwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4NTY3NjcxYzk1NGI3YzE1ZDBkZjRlNjA0YWI0NDM1MmUxNjFjZWRiZTEzMWJhNzg3OGQyODg2ODkzMzIwYTRiIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_26461a287a404686bda325b052b24157",
+      "statement": "checkAndIncrementVersion throws VersionConflictError (code \"version_conflict\", carrying blockId/expectedVersion/currentVersion) when expectedVersion does not match block.version; on match it advances block.version and updates meta.updatedAt. Mindmap and flowchart semantic operations route through it so an agent cannot update a block the user has modified.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L150-L176",
+          "version": "repo-lines-v1:sha256:18a6bea839be89e539706bc1c51588261a774715416ac01c768da66d17077c7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmOWI1ODQzMWQzNmYzZGI2NzhlNTU5ZjQyZTEzNzBjNzlhNjUyZTAxMWE5NDgzOTUxMzIwNTAxYTM4ZjllYzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3YjNiYTYyMmM3NDQyNWUwODAzOGU1YzhiNTJlNmZkNjQ3OTQxZDk3YTY0ZDc2NjIzNGY5NjU3OTg3YmQzYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ4MDBiYTkxOWZlMTU4NzgzNzU4ZDc3MzhlZTJmYjI3M2IwNmU1OTk0OThiNTJkNjU4MGJjMGRiOWZjMGFlYzgifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L334-L594",
+          "version": "repo-lines-v1:sha256:0f3695ac488722e682b22a565fcab57b48a76804a1ed91ca29a15656f734f800:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhMjI5MWZiZTZiMzFjYzA0NjdkMTYyY2RmNjA4MzQxOGQ0NzE0MTRhYzI0MjIxODFmMDg1NDZhNzUxYjA3M2Y1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzZTIwYjFlMWNkNWFiMThjNzk4NjJjZTJlY2Q5YmVlOWE3OTg1YWJkYjc1ZmZlNDg1ZDAwYjUxNTAxYWY1MjIwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0MDlhNDg4NTUwYzU4ZGFhYWQzZDM2NGVhNzQ1Y2FlZDM1N2I1NzI1MmE2ODhjNzAzNzkxMzA4MGY0ZDlkNGVmIn0"
+        },
+        {
+          "resource": "repo://test/ai-protocol.test.js#L553-L610",
+          "version": "repo-lines-v1:sha256:1df890f3e24be5de884cbcfc8c845c689074d93b6f4b79c7d344c08ab2cff8ca:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5MDQyMzU5ZWY0MGFjYmZhYjcyYTJiZjI5MzVkMDJlN2E3YTVmOTBlNzU4YTA5YTY1OWQ4YjRmZDU3Mzc5ZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkZjMyNDZmZjgxNWZmMjQ2Njg0ZmJiZmVlMGU5MmFjZjU3ZjhjM2ZkZGZlZjcxYjhmMmM3MWM5MDMyZmExZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiNDcyYzc4Zjg3MmQ0YzBiMmMzZDc4OWE4MTk1MDZjMWI0YTRhYTE5MDMxMTM2MmU1Y2EyNWRkY2ZkYmZkNjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c2c5e64c879645abae71297eb3424fae",
+      "statement": "AIProtocolEngine.proposeTransaction dry-runs operations on a deep clone and returns a diff preview with added/updated/deleted plus an isLargeEdit heuristic (added+updated+deleted >= 3 || deleted >= 2 || any transform_block); commitTransaction swaps this.blocks for the simulated clone and records snapshotBefore/snapshotAfter; undoTransaction and undoLastAI restore from snapshotBefore, canUndoAI reports whether any reversible actor==='ai' record is available.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L1337-L1522",
+          "version": "repo-lines-v1:sha256:1fd7f7b18d87ca8e157998753566b51aef0cf151de81cf0c545671f168b69866:eyJzZWxlY3RlZExpbmVDb3VudCI6MTg2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI0MTAzMzM2ZWFlMTZmZDk4YmEyNjIxNmUxM2ZmNTk1YzA0ZmRmYzBjODhiZjdmZGY3NGQzZmEzMWFiYjJlMDJhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyN2U1Nzg4ZDVkOWQ3M2QyNGE4MWRiYzBhNWE3NGJmYTgyYzljM2IzYWY5OWU1MmFmNzk2ZTkwYjQ2OGE4YTNkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhMTUyMDg0YTgxZDcwNzk3NzZlNzQwMGQ0Yjg1M2YwYzdlZmNiYTE3MWEzNTc5ODMxNmI5ZTFkZmQyNzZlZjQ3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3MzVhMzY3MmI1ZjI3MGZlODkwMDBmYWZmNDBmMDAzOTBhZDUyN2M0NWJhNWQ5ODNiMjI3NmEwZDk4ZGI5MTdiIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_1528b311ff4f4931bbfb1e47fce49d1d",
+      "statement": "test/ai-protocol.test.js (49 tests covering mindmap layout invariant, flowchart cycle-free layout termination, optimistic version CAS, propose/commit/undo round-trip, and undoLastAI restoring exact blocks and versions) must stay green while the engine is offline; it is the safety net for whoever does the dual-track merge design per docs/design-decisions.md §11.",
+      "evidence": [
+        {
+          "resource": "repo://docs/design-decisions.md#L91-L91",
+          "version": "repo-lines-v1:sha256:b3598b5f97be49fd8e9bdab09c6cfa62210e9313d10a1760f8c8c54113c04b3a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM1OThiNWY5N2JlNDlmZDhlOWJkYWIwOWM2Y2ZhNjIyMTBlOTMxM2QxMGExNzYwZjhjOGM1NDExM2MwNGIzYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM1OThiNWY5N2JlNDlmZDhlOWJkYWIwOWM2Y2ZhNjIyMTBlOTMxM2QxMGExNzYwZjhjOGM1NDExM2MwNGIzYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmNhYzg0MDYxNmRlNzRkODcxMDI2MjZhNmQzYjExOGI2ODMwM2MzMzRmNTdhMzU2NWJlOTU3Nzg5OWFhOGE1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGViY2JjMDY4MTA4NjA3Y2Y2ZWE5NWFkYWRiNzViZDk1YmM2NzI0YmEzNjY0Y2NjZTk3ODkwZmVkODI1NjQyNiJ9"
+        },
+        {
+          "resource": "repo://test/ai-protocol.test.js#L1-L811",
+          "version": "repo-lines-v1:sha256:4114369934dc764a48e52848063c6b93ad53da453ebcb41b661931d5402c6eeb:eyJzZWxlY3RlZExpbmVDb3VudCI6ODExLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYWYyMmNmMDczMjU5MmMyNDcxNDFjYmU2MWVmYTExMDEyNjEyZjVhMzEyMmI5YWY5YmJhZjUyZjU3MjRkMTk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

@@ -367,8 +367,9 @@ const model = http.createServer((req, res) => {
     r0.wB = PM.pmGetAnchors().b ? "b" : null;
     r0.badges = document.querySelectorAll(".anchor-badge").length;
     const sys = buildSystemPrompt();
-    r0.markA = sys.includes("anchor1");
-    r0.markB = sys.includes("anchor2");
+    const anchorsNow = PM.pmGetAnchors ? PM.pmGetAnchors() : { a: null, b: null };
+    r0.markA = /锚点1: [0-9a-f-]{8,}/.test(sys) && sys.includes("锚点1: " + anchorsNow.a);   // v2 微状态：锚点带块 id
+    r0.markB = sys.includes("锚点2: " + anchorsNow.b);
     r0.calcAnchor = PM.pmCalcImageAnchor(1, null);
     r0.calcText = PM.pmCalcImageAnchor(null, "乙段落");
     /* 切换语义：甲已持锚 a，再 Ctrl+点甲 → 取消 a；再点 → 重新填 a */
@@ -451,8 +452,12 @@ const model = http.createServer((req, res) => {
     return items.filter(b => Array.isArray(b.content) && b.content.map(c => c.text || "").join("").includes("买牛奶")).length;
   });
   check("插入后笔记中清单恰好一份", consistency.ok && noteCopies === 1, "copies=" + noteCopies);
-  /* BN 官方序列化用 * 前缀（- 语义等价） */
-  check("系统提示快照中清单恰好一份", (consistency.snapshot.match(/\* \[ \] 买牛奶/g) || []).length === 1, "");
+  /* v2 拉取式：系统提示不再内嵌全文（清单 0 份）；read_workspace 恰好一份 */
+  const wsSnap = await page.evaluate(async () => {
+    const r = await executeToolCall({ function: { name: "read_workspace", arguments: "{}" } });
+    return r.result || "";
+  });
+  check("v2 系统提示无全文、read_workspace 恰好一份", !consistency.snapshot.includes("买牛奶") && (wsSnap.match(/- \[ \] 买牛奶|\* \[ \] 买牛奶/g) || []).length === 1, "");
   check("工具回显含新块真实内容与唯一性声明", /\[[^\]]+\] \* \[ \] 买牛奶/.test(consistency.summary) && consistency.summary.includes("与用户屏幕一致"), JSON.stringify(consistency.summary).slice(0, 220));
 
   // 键盘交互（BN 原生键位）：条目 Enter 拆分 / 退格合并 / 表格 Tab 补行 / agent replace 块身份保持

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:2d35d01acb9859548fd23c62b0875c83688b6d4799b977704f609eee1fec688c",
+  "claims": [
+    {
+      "id": "claim_00128d2f2982497289c81687ae3c6278",
+      "statement": "A single constant PAUSE_MS = 2200 ms in alongside-notes.html line 1089 debounces typing pauses via armPauseTimer (lines 2004-2007), which calls onPause then maybeComment after the user has been quiet for 2.2 seconds.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1089-L1090",
+          "version": "repo-lines-v1:sha256:f5263d9a52589a6d9ad974b1c0f2fe454f26497ec39c4d214b9b47bd1b4530eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTA2ZjEzMjJiNzhiNTk1ODFmYTQ0MWU2MDk4ZjVlMzk1OTUxYmNlMDI3ZGNlODg3MWQ1OTNiYzI1ZjU2MzIzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWVkODczZDJkNDJhNDYwMzA1OTgwMDM5YzNlYzcxMzIxODA1MzFjM2ViZGVkNjE0ZDljYTE2NWE3YTNhNTUzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjE0YmZjNDkwZDNlZjBmYjkyMDI1YjZkMTNmYmUyYzk0NmMxMmZhODI2NGMwNTVhZjkxNWUwMmIyMWQ5NDIyYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzQ4NDFkZDBmODliYjZmYTFkMTc0ZTA2ZThjODU4M2IxNTlmNjM5OGUwZGUxNmFiZDQ2ODNiOWJkMDY0NzVlYyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

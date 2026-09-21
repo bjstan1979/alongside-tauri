@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:4a3a1c444dfbadee5434842fb82ee4ef0479a680c112ccbcc2eb2516f999873e",
+  "claims": [
+    {
+      "id": "claim_8144a8721f6d4d8c8ec8f5e1202c4c4f",
+      "statement": "`saveAll()` persists the schema-2 envelope synchronously to `localStorage` and schedules a single `toolSaveNote(null, true)` via `setTimeout(..., 5000)`, cancelling any prior `dbSaveTimer`; rapid typing within a 5-second window therefore coalesces into exactly one eventual save call.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1220-L1238",
+          "version": "repo-lines-v1:sha256:7c870b1dfb5a10494eec3240a94e5e1281400a3ba8b42e4d1aaf45f036ba3ad7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzZWZhZGM0Mjg1YTkyNTZiZGE3YzM5ZjFlOTMxOGI4M2QzODI0YzJlOWY2ODI3OTdkYTllNDNkMDUyNzhjMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3ODhiZjZjMzk1ZjNiYjI0YmUyMDZkYjg3ZGI1MDYyY2I0YTZmNWQyMjRmYzVjYzEwZGM3MDgxNWVkNzRiNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg2NmI4ZGZkMTViZDBmYjE5NWJhZjZlNjgzYmY1YjFjMjAxMTgxYThkMTMwMjQ2ODUxYzlmNGViNmU0ZGM3YWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a7747b7168174a059d76afbd1898d685",
+      "statement": "`toolSaveNote` enqueues each save onto a single module-level Promise (`saveChain`) via `saveChain.then(run, run).finally(savePending--)`, with `run` passed as both fulfilment and rejection handler, so concurrent saves serialise in tab order and a transient failure cannot poison the queue.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1114-L1116",
+          "version": "repo-lines-v1:sha256:ae2938b261174945b76e7eabd41ae7299ad7ef2c4b13483ff9240712ed64e7e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWRhZGY2ZjBiYTM3ZmQ1OGYzYTU5YmIyNDY0NWVjNzVmOWVhNWU2MmQ3NTQzODVjZDQzYzY1OGQ0MjVkNmNjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGU2MmJkYjNkNWRjZDI5OWFkN2E1NTdkMTNlMzQ0NWNjOWYwY2FhYjMyMDljOWI2NTA4NTNlYWM1OGUzZTM2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2UyNTNmNGVmNTZjNzA5ZWYyYzIwNDI2MDEzNTA5ZjZlYzJmYzdmNTU1NDE1Mjg1NWFjNGZlOWNjZDE1MTI4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTVkZGJhZjFjZWQxYjA5ZGZiMDBiYzA1ZGY5MTQ4ZDdhMGFkYTVjNGJkNmIyZmY4NjcyYTkyMDk0Mjc5MmY4YiJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3661-L3674",
+          "version": "repo-lines-v1:sha256:1a369f2f72cf79c1054dc5d48ed4bd9c0db7c70671cc616e4238b2d905ec3744:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MzVkZGI3OWJjNGM5NjVjZWFjODQyZDA4ZTNkNmMyY2YzNGRjYzQ3NjQ4Y2JmZTE2MTBlNjQ1ODcwYzhhNzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkNjkyNjFjZjhiYWNiZDVjMDg0ZjZjODI3YmZmMmU2MDgyZGI5OTZlNGE2NjJmNDczMDM5ZjRlYzAzYThjNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyZTg2ODUyMjUyYTFhNmEwMjFhMjViOWJjNDJhOTBkZDQyNmNkYTgxZmVkN2QwYTIyM2Y0MjE4YWQ2ZTg3NjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1ae5e9576190434ab9e8fe23d6bf9eed",
+      "statement": "`toolSaveNote` captures the full visible snapshot `{noteUid, id, version, session, title, md, html}` synchronously at enqueue time, including `persistCurrentWorkspace(snapshot.html)`, so a slow save that finally runs after a workspace switch still writes the *old* note's content into the *old* note's row instead of reading the live editor.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3661-L3668",
+          "version": "repo-lines-v1:sha256:3aebd0efbd2b1b91e24f77c3539426060e8449eb658310d048ed8bdc1e38920f:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzUzNWRkYjc5YmM0Yzk2NWNlYWM4NDJkMDhlM2Q2YzJjZjM0ZGNjNDc2NDhjYmZlMTYxMGU2NDU4NzBjOGE3NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDNkNDcxYzIzMDIyYWZkZDY1MjY0OTc1N2U3Y2E5ZjFjYTg5NjJkNTc2MGNhN2YyYmExMDExNmU2MDIyYmRhYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGQ2OTI2MWNmOGJhY2JkNWMwODRmNmM4MjdiZmYyZTYwODJkYjk5NmU0YTY2MmY0NzMwMzlmNGVjMDNhOGM3MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWY1OGM3NTAyZDcwZGIwZjM3MDQ2NGQxOGI5YTBmY2FlZmY4MmI2ZDhmNjU3YWFiYjdmYzZmZGRiOTU0YmFlNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ef058cabbd224d4cb31bd9d98b345f83",
+      "statement": "The `POST /api/notes` bridge route performs a compare-and-set by `UPDATE notes SET ..., version=version+1 WHERE id=? AND user=? AND version=?`, so a `WHERE` match is required for the increment to happen; if the row's `version` was already bumped by another tab the update affects zero rows and the bridge returns 409.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-bridge.js#L442-L483",
+          "version": "repo-lines-v1:sha256:8e297e0ab286135ba688bc95375da344ad11d57018572117e7eb2c7a4227168e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhODRhYTExNzBmZjRlYWI4MmY2NDdlNzc2ZDRiMTRkYjI5Y2E4YzY4MjEzYjZmNjUyMGE0YzU5NTg5NGY0MDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiNTYxZmM0MzVkNjhjZDhkNWFhMGU1MzQxNzRlNzdlNmI5YzFiODcwMjY4OGNiOWQ1OGI4YjEyZWJlYWZiOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiYzJlMGMwZjFmOWU3YmRiYzdjNWMxYTkwOGYxMDEzZWUyMzYzZDQxY2I1MGNiNjgwOTVhOWE3ODhiMWZkYzcifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L469-L473",
+          "version": "repo-lines-v1:sha256:9e70f05c9d5b499ff012bb07305d27b6eebcb12235a0f334482c58d86d718a1c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjk1MTE1NDJlMzBmZDVkMTJlNWE3MmFhZjcxYjcwNWU1YzVhZWRhOTI4NGQzOGRjNzZmN2YzODJhYjlhYWYzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDZiZDdjNTI5M2M1ZGFjOGU3ZDY3MTQyYjQ2MmM1YjNmZGMxYzQ4MjkxMDhiYzI0N2U3MDU2NWRhYWUwNTEwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmY5OWUyMDA2ZWZhYWZjZTYyY2VjMWQyY2FhNmYyZTI3YjEwYmIyMDRhOTFkMGZjNTljNDBlNGJhYzk4ZThlMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjQ4YjAxNjQ3NDljZmQzNWU2M2U5NjNkYWRiY2ZkOGI4NWQzMDE2MGQ2YmRjYWRkNjIxM2Y2NDg0MmRjNTJkNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_67b0c570db684e4b87446e47288ccd23",
+      "statement": "`performSaveNote` only mutates `state.noteId`, `state.noteVersion`, and re-persists the envelope — and only fires the `POST /api/session` last-pointer update — when `state.noteUid === snapshot.noteUid`, so a late 200 response for an old UID cannot overwrite the current workspace's identity or the bridge's current-pointer row.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3632-L3634",
+          "version": "repo-lines-v1:sha256:38c603bc0f9726c0bfe44e4f467f9db4c269fb1a28fcf1ca0ff774f7995905d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2E3ODllMmNkNDNhYzVmODU1NzA0ZDhkYWJiNWZjMDlkNjk5Zjg3YTM5NmZjN2RkNjIxOWFkZjY1ZTBkOWFjMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFmODRjMDQ1MmQ0Mjg3ODI5YzUwMGE3NTE2YjVmMmJiMjZjYTgyZWY5NzQ1YjdlODVkYjgwZmIyOWMwOGUxOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTJlOWFhNjU0NjQ1NjRlOWE5ZmI4ZGZhOTAyZGJhZDUzZGFkOTA4MmQxNjg1MTkxYjU0M2Q1YzhlYzVmNzg2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTljYjI1NzJhODI5YWRhNmU3NzY4MzQxNmQyMjEwOGJkYjFlMGI2ZTM3MWM5ZDk5ODhiYmRiNzEwZjg5ZGFjMyJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3646-L3653",
+          "version": "repo-lines-v1:sha256:cdf34c55e6c1b1656489a1b43cb197148c551c7e0d86641bc395248509f79de0:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWZmNGUzZDVkMjRmNGEwN2Y4N2Q5YWNlZjc3NzUzNDJmYzU2NThhN2Y0ZjA3MzMxMzgzZmU4ZjU1YTkzNmUyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzRkN2RiNjViOTdjMDZlN2ViZjY4ODFlOTEwNDU3NzVlOTU3YTQ0OTQyNTQwYTgzNjUzMTM0MTA5MjNlOTk1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWYyNTBkYzQ0MzQ3YzEzNTMyMTA2YjFjYzNlODIyZjU1MjQzNGZhMmNiOGU4OTZjY2QxZWUzMDE2OWRlMmZkYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_889f5d703a0c4fee91248ed6c44e97b7",
+      "statement": "`toolLoadNote` and `toolNewNote` abort the in-flight model request via `state.activeAbort.abort(\"workspace switched\")`, clear `dbSaveTimer`, and `await toolSaveNote(null, true)` before any identity mutation; if the pre-save result string matches `/^(保存失败|保存冲突)/` they return a refusal string and never call `commitWorkspace`, preserving the screen, identity, and bridge session pointer.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L3601-L3628",
+          "version": "repo-lines-v1:sha256:c58cfcb5279c18b83f022860ca9b66e4b091ff19be8959e1cf0c89d38fd9081c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiN2MzNGU4MWM3OGE3ZmVhNDM0MDllNTgyMGNhMDZlNGZkZjcyN2QxMGIxMmExMjYxOWM2ZDJjMGI2ODkwYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhMmFkZDk3ZDBiMDIyNWIxMWNjMGE1MjRjOTA1MzcxNGExNjg5MjVkNjg1NzNiNDA0Y2E5MTE2Mjg4OWVjMWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyZTlhYTY1NDY0NTY0ZTlhOWZiOGRmYTkwMmRiYWQ1M2RhZDkwODJkMTY4NTE5MWI1NDNkNWM4ZWM1Zjc4NmIifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3682-L3725",
+          "version": "repo-lines-v1:sha256:313913806beaac61b6f9575a492b5051d6f8745decb76b0924e0a10259c733b7:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODA1MTkwNzU4MjE0ODcwYjE1NDdmMzdjYjY3M2FmMDAwODA3YmM1OTVjN2JiYTQxMjRhZGExNDhhNzA1ODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlMDM4MGYzZjM5ZWMwNTBlYTUxMDcwZTVhMDI1OWIyNzFkNzM0ZDZlOTBhNjM2ZDZlNzQyOTk1MDRlZTQwY2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhMDYyOGIyMTc2ZTZiMjM2YjBhMjJkMmFhZmM5OWFjNTlkNzU5ZTZhMGQ0ZGNiNzBmYmY5MWVhYjA0ZmFlMTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d35bcc0c4c1d4655a9c6e22766bab8a6",
+      "statement": "`flushBeforeUnload` always writes `persistCurrentWorkspace(html)` synchronously, then returns early without sending a beacon when `savePending > 0`, so a `beforeunload` beacon cannot race a queued save for the same `expected_version`; otherwise it falls back to `navigator.sendBeacon` (with `?token=`) or a synchronous `XMLHttpRequest`.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1119-L1148",
+          "version": "repo-lines-v1:sha256:f436f144ce600d3f62a927ad362873f873e6c36fa92211ee322bbceb606ac5fe:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxMGQwMzZmODA2YWVlNGVjNTgzYTg2NmFmMzY5MTljZjMxNjQ5NWJkMDQ0ZDlhNWNmMzI4MGVkYmJiMDE5OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0YzZjNDJlZjRkMTMxNDA2ZGFmMzFmOTdiYjM0NjgwYmJkYWJjNTE4NTI1NTBjMDY3MjhiYWYwODdkMWE0MDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmODNiN2E4MjE1MWZiZjM0ODJkNWViMTFkNWM1MWViNjBiZWQ5MzdkYTFkZTAwZWZkZWFlNDY2Y2IzMmMxMDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_410c2762f5514005b3605747e2322453",
+      "statement": "409 conflicts surface in three coordinated layers: the debounced `saveAll` shows the toast \"自动保存冲突：另一窗口已更新，请刷新处理\" without scheduling a retry; `toolLoadNote` and `toolNewNote` refuse to switch workspace; and the `save_note` model tool returns `ok:false` with a summary matching `/^保存(?:失败|冲突)/` so the round sees the conflict instead of a silent overwrite.",
+      "evidence": [
+        {
+          "resource": "repo://alongside-notes.html#L1231-L1236",
+          "version": "repo-lines-v1:sha256:7245f6ba9eb93d902fa20033bdd1928753a1feafb819a76db6268581f7f325bb:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjhmMmE0OWI2NDhhMTcyOGM5YjFjZjNmNWFjYmE0ZDA2YTc5ZGVmYzMxM2JiYzhmZDg5ZDdjNzkyYTg0YjFmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjA1NDg3YmM0ZDViNjRlMDhjOGU2ODUyOTRkMDMwMGFjMDRmODg0ZmQyMWFhMDExZWFjYzlmYmFhZmNlMzI0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWE2NzA5YzE4N2NlZmVjMDg3Yzc3ZGRmZTEzMThhMDIzMzFiNzcyYWVjODk3YTljZjJjYTkwMmNiYjA4YWViOCJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L2647-L2656",
+          "version": "repo-lines-v1:sha256:f36e2a9a4f3fa1e8b94605a657252e3435d86203b83aa6366d6f1079ce19cfc8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkZWQxNThiMjBhMjJhZDE4MmFmOTYyMzMwNjc5NWM3NzNlODMzZmY1YjE5NDhiYTc3MjE2NGZjYjIxMmI3NWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkNWNkMmZiNGYzZGY4ODQ1MTUyNTViMzk1MjNmMmY4YjU0NzJiZWVhOWY1NjZmZmNhMjA0ZGI4MDI1NjEwNDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3OTRiY2ZiNTNkYzEwOGZhMTRkNDVjYWNlZjczNjhiY2E0NGRjMTY3ZDQ4NjliNWNiZWY2YmI2MTJlMDc1ZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2NjMzZWY0NTY0ZDliNWIwNWEwYjk3NGNiMTY5Y2M2NzhhMTI1ZTJkOTJhNDk2MDA0ZTZhYTkzNTAwYmU1YTQifQ"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3614-L3615",
+          "version": "repo-lines-v1:sha256:e8333d48c3810cee8f6ba2eb5e227e6a4930c73752f734482c983b43fc1c2fd4:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmEwNmQ0YWViMzkwZDdlYTFlNjA4OGU0OGQyMzhlZDRjYzVhYTY5ODMzMmI5MTMxYzk3NzU4YzNjMjNkNjg4MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTg1ZjUxZWI1MWFhZDE4OGMyZTM0ZGM1M2IwN2JlNDE1OTQ0ZWYzMGM2MzlkYjZkMDFiNGFiODQ3MTBhYTkzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDVjM2E4ZGFkNGRiMWNkMzc3N2IxMjAwNTAwZDU1NDgyN2Y4NDRhZTE0MzA1OTFjZjkwODM3ZTcxMDk0YmMxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmM4ZTk1OTg4YTY2NzU5YjJhYzgxOGJmODFiMWMwYTI1YWYyYzdiZTM4ZDY5ZTJlNGMzYWM2NGUwODUwOTg1NCJ9"
+        },
+        {
+          "resource": "repo://alongside-notes.html#L3690-L3691",
+          "version": "repo-lines-v1:sha256:7d13c6c102b4084406a0ae27094a2587aa8da07d9782d4cc6a99e27522976b89:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzczZWIxNWEwMzY1ZWU2NWJmMTkyNTg4Yjc2YTUxYzcyZGRiZjMyNGZmODMyNDNmMWZhZTlkODQzYTE4NjUxZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWJhNzljMDg3M2Y0MTk5OTRkYzc5NGEzMjg5NjYxMjUzMmIyM2YxZGM3NTE5NTZkYzgyN2ZjNTdmNTNiNzc5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDMyMzcxOTJiNzBmYzYwOTdlMzAwNzRiZmJkZGQyY2IwODJlNmU2OTY4NTE1MmQ0NDNjZTNkYzFkY2E0ZGU5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzU1NTM3MWYzYjkwYWE5ZDY3MDc5ZTFmODVhMWQzZDc0NDY4NzhmNTQxZGZjZDY5NjU4OWI1M2M3ZWIwZjE1YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_808e52b00a5043088055217251b13d4a",
+      "statement": "The save/CAS contract is pinned by `docs/regression-audit-fixes.js` lines 77-86 (CAS rejection of stale or absent `expected_version`), 225-241 (save queue serialises same-tab saves), 278-284 (`save_note` cannot rewrite the title from model arguments), 286-294 (CAS conflict becomes a tool failure), and 296-308 (in-flight save suppresses the `beforeunload` beacon).",
+      "evidence": [
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L225-L241",
+          "version": "repo-lines-v1:sha256:f36c79b0f37949330e2b3d49f3d15fceedebc4156898b5bea8301a8e0d143e2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhOGM5OGVkNDYxMDIwOTJiMWVkNWMwZjZlOWQ1MTNiMzk1MzVhNTk3MjJjYmM5NzAxZGVlZTRjMzZlZDYxMWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4MGZjZTU5ZWQ0N2ZiNDI3YjMxZmZjYWFiNmE3YjU1NDc2M2Y5ZTlmNTViZmE5N2Y2ZjcxZWMwNGFiYjljOWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhNjg2M2UxZmQ5NmVjMzIyMzU4MjMzNGQwNjA5YTZlN2Y4YTEwMmY4ZjllYWYwMjNmNmJkZTQxZDY4MTJhOGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYwMGFmMTM2MDIxYzhhNTA3YmY0OGI0MGE4OWUzMWQ1MWY2ODk3ZjIwY2NlZjI1MjZmZjAyYmEzODFlZTcxMDYifQ"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L278-L284",
+          "version": "repo-lines-v1:sha256:e9fc7a21fe7fe6d2bef5b59cf940fc63e71991da6479d442defd74f80c198de5:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQ3NThlYzQ4MjY2ZmRmZDIzNzEzMzRlYzg0ZDdhMmVhZDkxZWI3NDZhODdiMDRkNzQwNjY5MmVhNmFiODNmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjMzMTcwZTkyZTJiYzdlYjQyZThmNTc4Yjg1OGJkNTJlNzViZjdkNGNlNGZkMmFjN2Q4OTYzNWZmZTdiMmUwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzI0YjZiNGZjMjQ2YTQ3ZGIzZjM5MjQzMWYwYzZhM2RlZTk1NGIwM2I1MTEwZjVkMmVhNWMwNDUxNTYyZWFlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTYyNzUwZWJiYTFkNjE4OWY2ZDhmNjMxZGVlOTA1MWM5OTgzZTU5NWQwZTAyMTg0ZmE4ZTk0NzdiMTMwMDdiMCJ9"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L286-L294",
+          "version": "repo-lines-v1:sha256:164d8180da97e4e7c161d709dc035599680126c965a8d24e17c7a116f73bcc4a:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGNiNzc3MzZjYjVjYmE4MmUxZWZlZmViMWJmZGI2NjZmYmQxOWY4NzFiNDZlMmFmMjcxZGViMmYzYjUyYjFiZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGM1MTNjMTlhM2ZkNTI3ZDU5M2QxYmE2ZmQ5ZGMzODlmZmI3N2M1OWZlOGFkOGJiZDRhZDgxMmQ3ODU1ZWMzNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU1OTU5NmY3ZThlNzdmOGUwNWVlNzM1NzRhODM5MTZhM2M3NmI2NGEyY2RkZjU0MjhmZDMwY2Y4MDk1NTFmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWVmODBiODE5YWE4ZmFmYmFjY2MxMGQ3NGE1ZjRmMjIzYTBkNGNjMjg3M2VkOWIzMTYwM2E2MzFkNjNkOGRkMyJ9"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L296-L308",
+          "version": "repo-lines-v1:sha256:c523533561556ea0be5b3e1759fd9f0be299a066a348fb762db7877ff9adcae4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzMTkzNmM3OWQ2OThiYWEzZDIyMTA5N2E4YjY3MTdiOTFiOGY4MDAwNDkyMGFjNWVkNDhhOTIyMGFlY2NlOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4Mjk2NTAxYjNiZmYzNTY2NGYxM2NmNzc4Yjk0MzNkNzY2NzAxNjdiMzRlZDYyOTI3NTlkZDg1Y2FmM2VkZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyMTI3ODcyZDU3OTQ3Yzg1NzVjZGExZWE4YThkMTc3ZWQ1NWRiNmM0N2U5OWFiZDAxYzM5MTIxZTE4YmUyMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViYmNkYTI4ZWUxYmY3MTllMWM3NDBjZjBjNTY0OWUzM2I2MjFkZmIwN2M1NjJlN2EwNjM0NzJlOTZmMmVjMWUifQ"
+        },
+        {
+          "resource": "repo://docs/regression-audit-fixes.js#L77-L86",
+          "version": "repo-lines-v1:sha256:8322968f73b4061317acd29b39f0c4f8e57fce76ac7dc10ee8504970aa9604b4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmODU0OWE3NzJhZjFhMTUwNGViNDYwYzkwYjRhZWQxYmMwNjkyNWQyMDExY2E4MjRkMmRmY2E4ODQ1NmZiMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5MDZlYTliYjM2ODY3ZmI0ZjM0M2I1Yzk3NjEzMmJmOTZjZjQzOTljNmI4YjFmN2RlOGM1MWE0ODBiZTk1ZWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0YWZmODk0MWNlYWRlOGZjY2QyYTQ1ODIwZTQ5OTc3NmZlZTVhMDViMmQwOTU4NmFjOWM3ZjJkOTY5MGVkZjQifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.2",
+    "at": "2026-09-21T08:34:59.147Z"
+  }
+}

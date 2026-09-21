@@ -1,0 +1,8 @@
+# Files
+
+- [AI Block Protocol — semantic boundary between agent and editor](ai-block-protocol.md) - The block_design.md v0.1 protocol that lets agents read and mutate a BlockNote document through typed blocks while the editor owns rendering, layout, and persistence.
+- [Contracts — __alongsidePM, __alongsideBN, TOOL_REGISTRY](contracts.md) - The three public seams alongside exposes — the v2 editor contract on window.__alongsidePM, the AI Block Protocol tool surface on window.__alongsideBN, and the TOOL_REGISTRY schema/run pairs the model sees — and the rules that govern their evolution.
+- [Note Identity, docEpoch & Workspace Snapshot](identity-and-snapshot.md) - How a note earns a stable, immutable note_uid, how the host-side envelope persists HTML+UID+session+version between reloads, how docEpoch invalidates stale block IDs in old tool results, and how the server enforces compare-and-set on version.
+- [Markdown Import & Export Round-Trip](markdown-roundtrip.md) - How Alongside parses the AI-friendly Markdown protocol vocabulary into legacy art DOM (or BN blocks), how it normalizes tool-issued Markdown before applying edits, and how older .art transport HTML is migrated to standard BlockNote nodes on import.
+- [Persistence: SQLite, Memory, LocalStorage Envelope](persistence.md)
+- [System Prompt, Persona & TOOL_REGISTRY](system-prompt-and-tools.md) - How the model-visible system prompt is composed of a user-customizable persona segment and a frozen OPS segment, how the eleven-entry TOOL_REGISTRY drives the tools array and the executor, and how the snapshot preamble declares block IDs the only authoritative references for edit operations.
