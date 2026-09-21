@@ -581,9 +581,12 @@ route("GET", "/api/note-revisions", async ({ u, res, USER }) => {
 route("GET", "/api/note-revisions/get", async ({ u, res, USER }) => {
   const id = Number(u.searchParams.get("id"));
   if(!id) return json(res, 400, { error: "id required" });
-  const row = db.prepare("SELECT * FROM note_revisions WHERE id=? AND user=?").get(id, USER);
+  const note_uid = u.searchParams.get("note_uid");
+  const row = note_uid
+    ? db.prepare("SELECT * FROM note_revisions WHERE id=? AND user=? AND note_uid=?").get(id, USER, String(note_uid))
+    : db.prepare("SELECT * FROM note_revisions WHERE id=? AND user=?").get(id, USER);
   if(!row) return json(res, 404, { error: "修订不存在" });
-  const ctxN = Math.min(Number(u.searchParams.get("context")) || 3, 10);
+  const ctxN = clampLimit(u.searchParams.get("context"), 3, 10);
   const prev = db.prepare("SELECT content_md FROM note_revisions WHERE note_uid=? AND user=? AND seq<? ORDER BY seq DESC LIMIT 1").get(row.note_uid, USER, row.seq);
   /* 对话关联：agent 修订取整回合 + 前后近 N 条；user/system 按时间前后 N 条 */
   const stripMsg = m => ({ role: m.role, text: String(m.text || "").slice(0, 800), tool_name: m.tool_name, created_at: m.created_at });

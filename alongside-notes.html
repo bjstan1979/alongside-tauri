@@ -1168,12 +1168,16 @@ async function setEditorHTML(html, reason){
 }
 async function setEditorHTMLInner(html, reason){
   /* BN 内核：island 硬重挂替换（新文档新撤销栈）；settle 等 onReplaced 落地 */
-  const doRev = ok => { if(ok && state.booted && !state.switchingWorkspace) writeRevision({ origin: "system", summary: reason || "文档全量替换" }); return ok; };
+  const doRev = async ok => {
+    if(ok && state.booted && !state.switchingWorkspace)
+      await writeRevision({ origin: "system", summary: reason || "文档全量替换" });
+    return ok;
+  };
   if(window.pmView && window.__alongsidePM && window.__alongsidePM.setEditorHTML){
     try{
       const ok = window.__alongsidePM.setEditorHTML(html);
       if(ok && window.__alongsidePM.settle) await window.__alongsidePM.settle();
-      return doRev(ok);
+      return await doRev(ok);
     }
     catch(e){ console.error("[PM] 全量替换失败:", e && e.message); return false; }
   }
@@ -1190,14 +1194,18 @@ async function setEditorHTMLInner(html, reason){
     catch(e){ console.error("[PM] history 重置失败:", e.message); }
     editorSeed = html;
     state.workspaceRevision++;
-    return true;
+    return await doRev(true);
   }
   editorSeed = html;
   state.workspaceRevision++;
-  return true;
+  return await doRev(true);
 }
 /* 工作区容器判断：PM 模式下 pmHost 也属于工作区（划选/锚点等选区检查用） */
 async function commitWorkspace(note, html){
+  /* 用户可能在 800ms 合并窗口内切换笔记。先冻结旧笔记最后一帧，避免定时器
+     稍后从新工作区取正文、把 B 的内容记进 A 的账本。写入本身走 revisionChain，
+     不阻塞编辑器切换。 */
+  flushPendingUserRevision();
   state.switchingWorkspace = true;
   try{
     // 先让 PM 完成解析和事务；失败时身份仍是原笔记，屏幕与上下文不会分叉。
@@ -1207,8 +1215,12 @@ async function commitWorkspace(note, html){
     state.noteId = note.id ?? null;
     state.noteVersion = note.version ?? null;
     loadAgentReadSeq();      // M 随笔记切换（每笔记独立记忆"agent 读到哪了"）
-    refreshRevisionSeq();    // 微状态 N 同步
-    writeRevision({ origin: "system", summary: note.reason || "切换笔记" });
+    if(state.noteId != null){
+      await refreshRevisionSeq();    // continuation 构建提示前，N 必须已属于目标笔记
+      await writeRevision({ origin: "system", summary: note.reason || "切换笔记" });
+    }else{
+      state.revisionSeq = 0;         // 新笔记尚未落库，修订由 toolNewNote 在保存后写
+    }
     persistCurrentWorkspace(workspaceHTML());
     updateWatch();
     return true;
@@ -1617,52 +1629,86 @@ function logExchange(role, payload = {}){
 }
 
 /* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- */
-async function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid }){
+let revisionChain = Promise.resolve();
+function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, contentMd }){
   if(location.protocol === "file:") return;   // file:// 降级：账本不可达
   const uid = noteUid || state.noteUid;
   if(!uid) return;
+  /* 调用时就冻结正文；不能等网络队列轮到本项时再读 PM，否则切笔记会串账。 */
+  let md;
   try{
-    const md = window.__alongsidePM.docToMarkdown(window.pmView);
-    const res = await apiFetch("/api/note-revisions", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md }),
-    });
-    const d = await res.json().catch(() => null);
-    if(d && d.revision_seq != null) state.revisionSeq = d.revision_seq;
-  }catch(e){ dlogErr("revisions", "修订写入失败: " + (e && e.message || e)); }
+    md = contentMd == null ? window.__alongsidePM?.docToMarkdown?.(window.pmView) : String(contentMd);
+  }catch(e){ dlogErr("revisions", "修订快照失败: " + (e && e.message || e)); return Promise.resolve(null); }
+  if(typeof md !== "string"){
+    dlogErr("revisions", "修订快照失败: 编辑器尚未就绪");
+    return Promise.resolve(null);
+  }
+  const run = async () => {
+    try{
+      const res = await apiFetch("/api/note-revisions", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md }),
+      });
+      const d = await res.json().catch(() => null);
+      if(!res.ok) throw new Error("HTTP " + res.status + (d?.error ? "：" + d.error : ""));
+      /* 旧笔记的迟到响应不能污染当前笔记的微状态 N。 */
+      if(state.noteUid === uid && d && d.revision_seq != null) state.revisionSeq = d.revision_seq;
+      return d;
+    }catch(e){ dlogErr("revisions", "修订写入失败: " + (e && e.message || e)); return null; }
+  };
+  const next = revisionChain.then(run, run);
+  revisionChain = next.catch(() => null);
+  return next;
 }
 /* 刷新当前笔记的修订号（微状态 N）：启动与切换笔记后调用 */
 async function refreshRevisionSeq(){
   if(location.protocol === "file:" || !state.noteUid) return;
+  const uid = state.noteUid;
   try{
-    const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=1");
+    const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=1");
     if(!res.ok) return;
     const d = await res.json();
-    state.revisionSeq = d.revisions?.[0]?.seq ?? 0;
+    if(state.noteUid === uid) state.revisionSeq = d.revisions?.[0]?.seq ?? 0;
   }catch(e){}
 }
 /* agent 读取号 M：随 note_uid 持久化（跨刷新保持"未读修改数"正确） */
-function loadAgentReadSeq(){
+function agentReadSeqStore(){
   try{
-    const m = JSON.parse(localStorage.getItem("alongside.readSeq") || "null");
-    state.agentReadSeq = m && m.note_uid === state.noteUid ? m.seq : null;
-  }catch(e){ state.agentReadSeq = null; }
+    const saved = JSON.parse(localStorage.getItem("alongside.readSeq") || "null");
+    if(saved?.schema === 2 && saved.notes && typeof saved.notes === "object") return saved.notes;
+    /* 兼容一期最初的单笔记格式。 */
+    if(saved?.note_uid && Number.isFinite(saved.seq)) return { [saved.note_uid]: saved.seq };
+  }catch(e){}
+  return {};
+}
+function loadAgentReadSeq(){
+  const seq = agentReadSeqStore()[state.noteUid];
+  state.agentReadSeq = Number.isFinite(seq) ? seq : null;
 }
 function saveAgentReadSeq(seq){
   state.agentReadSeq = seq;
-  try{ localStorage.setItem("alongside.readSeq", JSON.stringify({ note_uid: state.noteUid, seq })); }catch(e){}
+  try{
+    const notes = agentReadSeqStore();
+    notes[state.noteUid] = seq;
+    localStorage.setItem("alongside.readSeq", JSON.stringify({ schema: 2, notes }));
+  }catch(e){}
 }
 /* 用户编辑合并：800ms 空闲成一条修订；note_uid 在变更时刻捕获（防切换竞态） */
 let userEditTimer = null, userEditCtx = null;
+function flushPendingUserRevision(){
+  clearTimeout(userEditTimer); userEditTimer = null;
+  const ctx = userEditCtx; userEditCtx = null;
+  if(!ctx || !ctx.note_uid) return Promise.resolve(null);
+  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid, contentMd: ctx.content_md });
+}
 function onPossibleUserEdit(){
   if(!state.booted || state.toolExecuting || state.systemReplacing) return;
-  if(!userEditCtx) userEditCtx = { note_uid: state.noteUid, session: state.session };
+  const content_md = window.__alongsidePM.docToMarkdown(window.pmView);
+  if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.session !== state.session))
+    flushPendingUserRevision();
+  userEditCtx = { note_uid: state.noteUid, session: state.session, content_md };
   clearTimeout(userEditTimer);
-  userEditTimer = setTimeout(async () => {
-    const ctx2 = userEditCtx; userEditCtx = null;
-    if(!ctx2 || !ctx2.note_uid) return;
-    await writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx2.note_uid });
-  }, 800);
+  userEditTimer = setTimeout(flushPendingUserRevision, 800);
 }
 
 function threadAdd(node){
@@ -1934,7 +1980,7 @@ async function executeToolCall(tc){
     try{ result = await entry.run(args); }
     finally{ state.toolExecuting = false; }
     if(DOC_TOOLS.has(name) && result && result.ok !== false){
-      writeRevision({
+      await writeRevision({
         origin: "agent", tool_name: name,
         summary: String(result.summary || name).split("\n")[0].slice(0, 120),
         turn_id: state.activeTurn, request_id: state.activeRequest,
@@ -2756,7 +2802,7 @@ const TOOL_REGISTRY = {
       if(!uid) return { ok: false, tool: "note_history", error: "没有可查的笔记（当前无笔记且未传 note_uid）" };
       if(args.action === "detail"){
         if(!args.id) return { ok: false, tool: "note_history", error: "detail 需要 list 返回的修订 id" };
-        const r = await apiFetch(`/api/note-revisions/get?id=${Number(args.id)}&context=3`);
+        const r = await apiFetch(`/api/note-revisions/get?id=${Number(args.id)}&note_uid=${encodeURIComponent(uid)}&context=3`);
         if(!r.ok) return { ok: false, tool: "note_history", error: "查询失败 HTTP " + r.status };
         const d = await r.json();
         const rev = d.revision || {};
@@ -3877,11 +3923,11 @@ async function toolNewNote(title){
   // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
   clearTimeout(dbSaveTimer);
   const initialSave = await toolSaveNote(null, true);
-  refreshRevisionSeq();   /* 微状态 N 同步（save_note 不写修订，需主动刷） */
-  /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
-  writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });
   if(/^(保存失败|保存冲突)/.test(initialSave))
     return "新建失败：新工作区已安全保存在本地（note_uid=" + state.noteUid + "），但数据库创建失败：" + initialSave;
+  await refreshRevisionSeq();   /* 微状态 N 同步（save_note 不写修订，需主动刷） */
+  /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
+  await writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });
   /* 光标落尾：BN 内核走 island 的 PM view 等价操作 */
   if(window.__alongsidePM.pmMoveCursorToEnd){
     window.__alongsidePM.pmMoveCursorToEnd();

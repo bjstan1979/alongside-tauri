@@ -361,6 +361,7 @@ const waitPort = async (port, tries = 50) => {
         有修订号: /修订 #\d+/.test(before),
         read含块id: /block id=/.test(read.result || ""),
         读后未读清零: /无未读修改/.test(after) || !/自你上次读取后有 [1-9]/.test(after),
+        readSeq: state.agentReadSeq,
       };
     });
     check("E3 v2 微状态与 read_workspace（快照不在提示/读取更新 M）", e3.无全文快照 && e3.有修订号 && e3.read含块id && e3.读后未读清零, JSON.stringify(e3));
@@ -368,6 +369,43 @@ const waitPort = async (port, tries = 50) => {
     // E4 note_history 工具：列表含归因与摘要
     const e4 = await page.evaluate(() => window.__ops.call("note_history", { action: "list" }));
     check("E4 note_history 列表归因可读", e4.ok && (e4.result || "").includes("并肩") && (e4.result || "").includes("E组已改"), (e4.result || "").slice(0, 160));
+
+    // E5 用户编辑后 800ms 内切笔记：旧笔记必须保存旧正文，迟到响应不得污染新笔记 N
+    const e5 = await page.evaluate(async oldUid => {
+      await toolSaveNote(null, true);
+      const editor = window.__alongsideBN._editor;
+      editor.setTextCursorPosition(editor.document[editor.document.length - 1], "end"); editor.focus();
+      editor.insertInlineContent("切换前最后一笔");
+      const created = await toolNewNote("竞态目标笔记");
+      await new Promise(r => setTimeout(r, 1100));
+      await revisionChain;
+      const headers = { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") };
+      const oldList = await (await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(oldUid) + "&limit=10", { headers })).json();
+      const userRev = (oldList.revisions || []).find(x => x.origin === "user");
+      const detail = userRev ? await (await fetch("/api/note-revisions/get?id=" + userRev.id, { headers })).json() : null;
+      const currentUid = state.noteUid;
+      const currentList = await (await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(currentUid) + "&limit=1", { headers })).json();
+      return {
+        created, oldUid, currentUid, userContent: detail?.revision?.content_md || "",
+        stateSeq: state.revisionSeq, dbSeq: currentList.revisions?.[0]?.seq ?? 0,
+        currentRevisionId: currentList.revisions?.[0]?.id || null,
+      };
+    }, uid);
+    check("E5 切笔记竞态不串修订正文/微状态", e5.currentUid !== e5.oldUid
+      && e5.userContent.includes("切换前最后一笔") && !e5.userContent.includes("竞态目标笔记")
+      && e5.stateSeq === e5.dbSeq, JSON.stringify(e5));
+
+    // E6 每篇笔记的 agent 已读号独立保存；读新笔记不能抹掉旧笔记 M
+    const e6 = await page.evaluate(async oldUid => {
+      await executeToolCall({ function: { name: "read_workspace", arguments: "{}" } });
+      const loaded = await toolLoadNote(oldUid);
+      return { loaded, readSeq: state.agentReadSeq, prompt: buildSystemPrompt() };
+    }, uid);
+    check("E6 每笔记独立保留 agent 已读号", e6.loaded.includes("已加载到当前可见工作区")
+      && e6.readSeq === e3.readSeq && /自你上次读取后有 [1-9]/.test(e6.prompt), JSON.stringify(e6));
+
+    const e7 = await page.evaluate(id => window.__ops.call("note_history", { action: "detail", id }), e5.currentRevisionId);
+    check("E7 修订明细拒绝跨笔记陈旧 id", !e7.ok && /HTTP 404/.test(e7.error || ""), JSON.stringify(e7));
   }
 
   await browser.close();
