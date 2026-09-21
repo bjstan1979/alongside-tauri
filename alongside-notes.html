@@ -394,8 +394,12 @@ body{
 
 /* ---------- 小家伙「阿伴」（SVG 形象 + 状态动画） ---------- */
 .mascot{ display:block; overflow:visible; }
-.b-avatar{ width: calc(34px * var(--bs)); height: calc(34px * var(--bs)); flex-shrink:0; display:grid; place-items:center; }
-.b-avatar .mascot{ width: calc(32px * var(--bs)); height: calc(32px * var(--bs)); }
+.b-avatar{ width: calc(46px * var(--bs)); height: calc(46px * var(--bs)); flex-shrink:0; display:grid; place-items:center;
+  background: var(--accent-soft); border-radius:50%; border:1px solid var(--accent-line); }
+.b-avatar .mascot{ width: calc(40px * var(--bs)); height: calc(40px * var(--bs)); }
+/* 说话/思考时头像轻微弹跳一下，把注意力引到它身上 */
+.b-avatar .mascot[data-state="talk"]{ animation: mascot-blab 1.6s ease-in-out infinite; }
+.b-avatar .mascot[data-state="thinking"]{ animation: mascot-wave 2.2s ease-in-out infinite; }
 .orb .mascot{ width:38px; height:38px; }
 .mascot .m-body{ fill: color-mix(in srgb, var(--accent) 18%, var(--paper)); stroke: var(--accent-line); stroke-width: 1.5; }
 .mascot .m-belly{ fill: color-mix(in srgb, var(--accent) 8%, var(--paper)); stroke: none; }
