@@ -308,6 +308,26 @@ body{
   animation: statusPulse 1s ease infinite;
 }
 @keyframes statusPulse{ 0%,100%{ opacity:.25; } 50%{ opacity:1; } }
+/* 工具活动块：agent 执行 tool call 的过程实时可见（用户要求看到操作过程） */
+.b-msg.tools{
+  font-size: calc(11.5px * var(--bs)); line-height: 1.6;
+  background: transparent; border: 1px dashed var(--line);
+  border-radius: 3px 10px 10px 10px; color: var(--ink-2);
+}
+.b-msg.tools .t-head{ color: var(--ink-3); margin-bottom: 3px; }
+.b-msg.tools .t-line{ display:flex; gap:6px; align-items:baseline; padding: 1px 0; }
+.b-msg.tools .t-mark{ flex:none; width: 14px; text-align:center; color: var(--ink-3); }
+.b-msg.tools .wait .t-mark{ animation: statusPulse 1s ease infinite; }
+.b-msg.tools .ok .t-mark{ color:#15803d; animation:none; }
+.b-msg.tools .err .t-mark{ color:#b91c1c; animation:none; }
+.b-msg.tools .t-sum{ color: var(--ink-3); }
+.b-msg.tools .t-status{ color: var(--ink-3); font-style: italic; padding-top: 3px; }
+.b-msg.tools .t-status::after{
+  content: ""; display:inline-block; width:5px; height:5px; margin-left:5px;
+  border-radius:50%; background: var(--accent); vertical-align:1px;
+  animation: statusPulse 1s ease infinite;
+}
+.b-msg.tools.done{ opacity:.72; border-style: solid; }
 .b-msg .m-acts{ margin-top: 7px; display:flex; gap:6px; flex-wrap:wrap; }
 .b-msg .m-acts button{
   font-family:var(--font); font-size: calc(11.5px * var(--bs)); padding: 3px 10px;
@@ -1658,6 +1678,53 @@ function addStreamingMsg(){
   threadAdd(aiRow(m));
   return m;
 }
+/* 工具活动块：tool call 逐条亮出来（…执行中 → ✓/✗ + 摘要），跨轮次追加，最终回复后收尾变暗 */
+function toolCallLabel(name, args){
+  const a = args || {};
+  try{
+    switch(name){
+      case "set_title": return "改标题" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
+      case "edit_workspace": return "编辑笔记" + (Array.isArray(a.operations) ? "（" + a.operations.length + " 条操作）" : "");
+      case "new_note": return "新建笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
+      case "search_notes": return "搜笔记" + (a.query ? "：" + firstChars(a.query, 16) : "");
+      case "load_note": return "打开笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
+      case "read_note": return "读笔记";
+      case "save_note": return "保存笔记";
+      case "web_search": return "搜网页" + (a.query ? "：" + firstChars(a.query, 16) : "");
+      case "web_extract": return "读网页" + (a.url ? "：" + firstChars(String(a.url).replace(/^https?:\/\//, ""), 22) : "");
+      case "update_memory": return "更新长期记忆";
+      case "insert_image": return "插图" + (a.prompt ? "：" + firstChars(a.prompt, 14) : "");
+      default: return name;
+    }
+  }catch(e){ return name; }
+}
+function addToolActivityUI(){
+  const box = el("div", "b-msg ai tools", "");
+  box.appendChild(el("div", "t-head", "正在执行操作"));
+  threadAdd(aiRow(box));
+  const scroll = () => { bThread.scrollTop = bThread.scrollHeight; };
+  return {
+    box,
+    line(label){
+      const row = el("div", "t-line wait", "");
+      row.appendChild(el("span", "t-mark", "…"));
+      row.appendChild(el("span", "t-body", label));
+      box.appendChild(row); scroll();
+      return { done(ok, summary){
+        row.className = "t-line " + (ok ? "ok" : "err");
+        row.firstChild.textContent = ok ? "✓" : "✗";
+        if(summary) row.appendChild(el("span", "t-sum", firstChars(summary, 60)));
+        scroll();
+      } };
+    },
+    status(text){
+      const s = el("div", "t-status", text);
+      box.appendChild(s); scroll();
+      return () => s.remove();
+    },
+    finish(){ box.classList.add("done"); },
+  };
+}
 async function aiRespond(userText, quote){
   dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
   state.generating = true;
@@ -1698,16 +1765,18 @@ async function aiRespond(userText, quote){
       // 新协议：tool_calls（真正的工具调用）
       if(reply.toolCalls && reply.toolCalls.length){
         removeMsgRow(m);
+        const toolUI = addToolActivityUI();
         try{
           await handleToolCalls(reply.toolCalls, 0, {
             session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
-            request_id:state.activeRequest, userText, quote, toolHistory:[]
+            request_id:state.activeRequest, userText, quote, toolHistory:[], toolUI
           });
         }catch(err){
           /* 工具回合整体失败（如落库失败）也不能把生成状态卡死 */
           dlogErr("tools", "工具回合异常中断: " + (err?.stack || err));
           addAIMsg({ body:"工具回合异常中断：" + (err?.message || String(err)) + "。你可以重试刚才的指令。", meta:{kind:"tool_result", ok:false} });
         }
+        toolUI.finish();
         finishGenerating(); mascotTalk();
         return;
       }
@@ -1796,6 +1865,9 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls"}, status:"pending" });
   const results = [];
   for(const tc of normalized){
+    let args = {};
+    try{ args = JSON.parse(tc.function?.arguments || "{}"); }catch(e){}
+    const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
     let result;
     try{
       result = await executeToolCall(tc);
@@ -1804,6 +1876,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
       dlogErr("tools", "工具执行抛异常: " + tc.function?.name + " — " + (err?.stack || err));
       result = { ok:false, tool:tc.function?.name || "unknown", error:"工具内部错误：" + (err?.message || String(err)) };
     }
+    ln?.done(result.ok !== false, result.summary || result.error || "");
     results.push({ tc, result });
     await logExchange("tool", {
       session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id,
@@ -1818,18 +1891,21 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   const toolHistory = (ctx.toolHistory?.length ? ctx.toolHistory.slice() : [{ role:"user", content:requestText }]);
   toolHistory.push({ role:"assistant", content:null, tool_calls:normalized });
   for(const {tc, result} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:JSON.stringify(result) });
-  const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory };
+  const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI };
+  const clearWait = ctx.toolUI?.status("工具已执行，模型继续处理…");
   let followup;
   try{
     followup = await callRealAPI("", null, null, {
       continuation:true, session:state.session, historyOverride:toolHistory
     });
   }catch(err){
+    clearWait?.();
     dlogErr("tool", "工具后续请求失败: " + (err.message || err));
     addAIMsg({ body: "工具已执行，但模型后续响应失败：" + friendlyError(err), meta:{kind:"tool_result", ok:false} });
     finishGenerating(); mascotTalk();
     return;
   }
+  clearWait?.();
   if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, depth + 1, nextCtx);
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   addAIMsg({
