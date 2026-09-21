@@ -125,6 +125,8 @@ memory.md              跨会话长期记忆
 
 - `docs/design-decisions.md` —— 设计决策演进线
 - `docs/pm-migration-plan.md` —— ProseMirror 迁移方案与收尾记录
+- `docs/upgrade-policy.md` —— 依赖与升级策略（全量精确锁定、npm test 为升级门禁、
+  `__alongsidePM` 兼容契约清单；BlockNote 0.x 漂移风险的对冲制度）
 - `docs/block_design.md` / `docs/block_protocol_feasibility.md` —— AI Block Protocol v0.1 设计与可行性评估
 - `src/bn/ai-protocol.js` —— 协议引擎：块投影（bnBlockToProto/protoBlockToBN）、导图/流程图语义操作、
   Mermaid/Graphviz/ECharts 转换器、乐观并发（expectedVersion）、变更预览与 AI 撤销事务栈
