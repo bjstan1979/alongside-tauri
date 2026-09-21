@@ -406,6 +406,57 @@ const waitPort = async (port, tries = 50) => {
 
     const e7 = await page.evaluate(id => window.__ops.call("note_history", { action: "detail", id }), e5.currentRevisionId);
     check("E7 修订明细拒绝跨笔记陈旧 id", !e7.ok && /HTTP 404/.test(e7.error || ""), JSON.stringify(e7));
+
+    /* ── E8-E10：块级绑定 + 块级 diff + 块传记（一期半）── */
+    // E8 agent 编辑入账带块级变更（改现有块 + 增表格块）
+    await page.evaluate(() => window.__ops.seedStd());
+    await page.evaluate(() => window.__ops.edit([{ op: "replace", target_id: window.__ops.bid("甲段落一一一一"), markdown: "甲段被改写成新内容" },
+      { op: "insert_after", target_id: window.__ops.bid("乙段落二二二二"), markdown: "| 列A | 列B |\n| --- | --- |\n| 甲1 | 乙2 |" }], "块级验证"));
+    await page.waitForTimeout(700);
+    const e8 = await page.evaluate(async () => {
+      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      const revs = (await r.json()).revisions;
+      const rev = revs.find(x => x.tool_name === "edit_workspace");
+      let bj = null; try{ bj = JSON.parse(rev.blocks_json || "null"); }catch(e){}
+      return {
+        改含目标块: (bj?.["改"] || []).some(x => (x.after || "").includes("甲段被改写成新内容") && x.type === "paragraph" && (x.before || "").includes("甲段落")),
+        增含表格: (bj?.["增"] || []).some(x => x.type === "table" && (x.after || "").includes("列A")),
+      };
+    });
+    check("E8 agent 修订带块级变更（改/增 + 前后文本）", e8.改含目标块 && e8.增含表格, JSON.stringify(e8));
+
+    // E8b 微状态列出未读块变更（本轮修改在 read 之后 → 未读）
+    const e8b = await page.evaluate(() => {
+      const sys = buildSystemPrompt();
+      return { 有未读块行: /未读块变更：/.test(sys), 含表格: sys.includes("表格") && sys.includes("(增·并肩)"), 含段落: sys.includes("段落") && sys.includes("(改·并肩)") };
+    });
+    check("E8b 微状态列出未读块变更（类型+短id+动作+归因）", e8b.有未读块行 && e8b.含表格 && e8b.含段落, JSON.stringify(e8b));
+
+    // E9 note_history 列表带块摘要 + detail 带块级前后文本
+    const e9 = await page.evaluate(async () => {
+      const list = await window.__ops.call("note_history", { action: "list" });
+      const lr = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      const rev = (await lr.json()).revisions.find(x => x.tool_name === "edit_workspace");
+      const det = await window.__ops.call("note_history", { action: "detail", id: rev.id });
+      return { 列表带块: (list.result || "").includes("改段落(") && (list.result || "").includes("增表格("),
+               详情带前后: (det.result || "").includes("块级变更") && (det.result || "").includes("改前:") && (det.result || "").includes("甲段落") && (det.result || "").includes("甲段被改写成新内容") };
+    });
+    check("E9 note_history 列表/详情带块级信息与前后文本", e9.列表带块 && e9.详情带前后, JSON.stringify(e9).slice(0, 160));
+
+    // E10 块传记：表格块 增 → 删，action=block 查生平
+    const e10 = await page.evaluate(async () => {
+      const lr = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=3", { headers: { "X-Alongside-Token": localStorage.getItem("alongside_bridge_token") } });
+      const rev = (await lr.json()).revisions.find(x => x.tool_name === "edit_workspace");
+      let bj = null; try{ bj = JSON.parse(rev.blocks_json || "null"); }catch(e){}
+      const tblId = (bj?.["增"] || []).find(x => x.type === "table")?.id;
+      if(!tblId) return { ok: false, why: "找不到表格块 id" };
+      await window.__ops.edit([{ op: "delete", target_id: tblId }], "删表格");
+      await new Promise(r => setTimeout(r, 600));
+      const bio = await window.__ops.call("note_history", { action: "block", block_id: String(tblId).slice(0, 8) });
+      const txt = bio.result || "";
+      return { ok: true, 增在册: txt.includes("增了表格"), 删在册: txt.includes("删了表格"), 有改前文本: txt.includes("改前:") && txt.includes("列A") };
+    });
+    check("E10 块传记（action=block）：同一块的增→删全程可查", e10.ok && e10.增在册 && e10.删在册 && e10.有改前文本, JSON.stringify(e10).slice(0, 160));
   }
 
   await browser.close();

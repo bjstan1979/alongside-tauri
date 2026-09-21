@@ -1076,6 +1076,8 @@ const state = {
   docEpoch: 0,   // 文档代际：每次全量重建（setEditorHTML）自增，历史消息按代际区分新旧文档状态
   revisionSeq: null,   // 修订账本当前 seq（微状态新鲜度信号 N）
   agentReadSeq: null,  // agent 上次 read_workspace 时的修订号（微状态 M）
+  lastBlocks: null,        // 上次入账时的块签名基线（写入修订时据此算块差异）
+  unreadBlockEvents: [],   // agent 未读的块级变更事件（{seq,id,type,act,origin}），微状态渲染用
   toolExecuting: false,   // agent 工具执行窗口（用户输入熔断旗：窗口内变更不记 user 修订）
   systemReplacing: false, // setEditorHTML 全量替换窗口
   booted: false,          // 启动播种期不写修订
@@ -1630,6 +1632,43 @@ function logExchange(role, payload = {}){
 
 /* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- */
 let revisionChain = Promise.resolve();
+/* 块级绑定（一期半）：类型标签 + 块签名 + 差异（改/增/删带前后文本=块级 diff 原料） */
+const BLOCK_TYPE_LABEL = { table: "表格", image: "图片", heading: "标题", paragraph: "段落", bulletListItem: "列表",
+  numberedListItem: "有序列表", checkListItem: "清单", quote: "引用", codeBlock: "代码", diagram: "图表", mindmap: "导图" };
+function blocksSignature(){
+  const doc = window.__alongsideBN.getDocument();
+  const textOf = b => {
+    const c = b.content;
+    if(Array.isArray(c)) return c.map(x => x.text || "").join("");
+    if(c && typeof c === "object" && Array.isArray(c.rows))   // 表格：行/单元格文本拼一行（content 是对象不是数组——一期半实测坑）
+      return c.rows.map(r => (r.cells || []).map(cell => Array.isArray(cell.content) ? cell.content.map(t => t.text || "").join("") : "").join(" / ")).join(" ⏎ ");
+    if(typeof c === "string") return c;   // diagram/mindmap 源码
+    return "";
+  };
+  const out = [];
+  for(let i = 0; i < doc.length; i++){
+    const b = doc[i];
+    if(b.type === "paragraph" && i === doc.length - 1 && !textOf(b).trim()) continue;   // 文末空段
+    out.push({ id: b.id, type: b.type, text: textOf(b).slice(0, 400) });
+  }
+  return out;
+}
+function diffBlocks(prev, next){
+  if(!prev || !next) return null;
+  const prevMap = new Map(prev.map(b => [b.id, b]));
+  const nextMap = new Map(next.map(b => [b.id, b]));
+  const out = { "改": [], "增": [], "删": [] };
+  for(const b of next){
+    const p = prevMap.get(b.id);
+    if(!p) out["增"].push({ id: b.id, type: b.type, after: b.text });
+    else if(p.text !== b.text || p.type !== b.type) out["改"].push({ id: b.id, type: b.type, before: p.text, after: b.text });
+  }
+  for(const b of prev){
+    if(!nextMap.has(b.id)) out["删"].push({ id: b.id, type: b.type, before: b.text });
+  }
+  return out;
+}
+/* 块级差异也随调用冻结（与 md 同时刻取，切笔记不串账） */
 function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, contentMd }){
   if(location.protocol === "file:") return;   // file:// 降级：账本不可达
   const uid = noteUid || state.noteUid;
@@ -1643,16 +1682,28 @@ function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUi
     dlogErr("revisions", "修订快照失败: 编辑器尚未就绪");
     return Promise.resolve(null);
   }
+  /* 块签名同刻冻结；system=全量替换（代际切换）无块级意义记 null */
+  let sig = null;
+  try{ sig = blocksSignature(); }catch(e){}
+  const blocks = origin === "system" ? null : diffBlocks(state.lastBlocks, sig);
   const run = async () => {
     try{
       const res = await apiFetch("/api/note-revisions", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md }),
+        body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md, blocks }),
       });
       const d = await res.json().catch(() => null);
       if(!res.ok) throw new Error("HTTP " + res.status + (d?.error ? "：" + d.error : ""));
       /* 旧笔记的迟到响应不能污染当前笔记的微状态 N。 */
-      if(state.noteUid === uid && d && d.revision_seq != null) state.revisionSeq = d.revision_seq;
+      if(state.noteUid === uid && d && d.revision_seq != null){
+        state.revisionSeq = d.revision_seq;
+        state.lastBlocks = sig;   // 推进签名基线（内容一致被 skipped 时推进无副作用）
+        if(blocks && !d.skipped){
+          for(const [act, arr] of [["改", blocks["改"]], ["增", blocks["增"]], ["删", blocks["删"]]])
+            for(const x of arr) state.unreadBlockEvents.push({ seq: d.revision_seq, id: x.id, type: x.type, act, origin });
+          if(state.unreadBlockEvents.length > 60) state.unreadBlockEvents = state.unreadBlockEvents.slice(-60);
+        }
+      }
       return d;
     }catch(e){ dlogErr("revisions", "修订写入失败: " + (e && e.message || e)); return null; }
   };
@@ -1670,6 +1721,26 @@ async function refreshRevisionSeq(){
     const d = await res.json();
     if(state.noteUid === uid) state.revisionSeq = d.revisions?.[0]?.seq ?? 0;
   }catch(e){}
+  /* 水合 agent 未读块事件（自 M 以来的 blocks_json）+ 重建块差异基线 */
+  if(state.noteUid !== uid) return;
+  state.unreadBlockEvents = [];
+  if(state.agentReadSeq != null){
+    try{
+      const res2 = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&since_seq=" + state.agentReadSeq + "&limit=30");
+      if(res2.ok){
+        const d2 = await res2.json();
+        for(const rev of (d2.revisions || []).slice().reverse()){
+          if(!rev.blocks_json) continue;
+          try{
+            const bj = JSON.parse(rev.blocks_json);
+            for(const [act, arr] of [["改", bj["改"]], ["增", bj["增"]], ["删", bj["删"]]])
+              for(const x of (arr || [])) state.unreadBlockEvents.push({ seq: rev.seq, id: x.id, type: x.type, act, origin: rev.origin });
+          }catch(e){}
+        }
+      }
+    }catch(e){}
+  }
+  try{ state.lastBlocks = blocksSignature(); }catch(e){}   // 基线从当前文档起算
 }
 /* agent 读取号 M：随 note_uid 持久化（跨刷新保持"未读修改数"正确） */
 function agentReadSeqStore(){
@@ -2790,9 +2861,10 @@ const TOOL_REGISTRY = {
       parameters: {
         type: "object",
         properties: {
-          action: { type: "string", enum: ["list", "detail"], description: "list=修订列表；detail=单条修订详情（含前后版本与当时对话）" },
+          action: { type: "string", enum: ["list", "detail", "block"], description: "list=修订列表（含每条动了哪些块）；detail=单条修订详情（含块级前后文本与当时对话）；block=查一个块的完整生平（它在哪些修订里被增/改/删）" },
           note_uid: { type: "string", description: "目标笔记；省略=当前笔记" },
-          id: { type: "number", description: "detail 时传入 list 返回的修订 id" }
+          id: { type: "number", description: "detail 时传入 list 返回的修订 id" },
+          block_id: { type: "string", description: "block 时传：read_workspace 返回的块 id（可只给前若干位）" }
         },
         required: ["action"]
       },
@@ -2800,6 +2872,41 @@ const TOOL_REGISTRY = {
     async run(args){
       const uid = args.note_uid || state.noteUid;
       if(!uid) return { ok: false, tool: "note_history", error: "没有可查的笔记（当前无笔记且未传 note_uid）" };
+      /* 块级摘要："改了表格(8f3a24b1)、新增图片(b7c2…)" */
+      const blocksSummary = bjText => {
+        if(!bjText) return "";
+        try{
+          const bj = JSON.parse(bjText);
+          const parts = [];
+          for(const [act, arr] of [["改", bj["改"] || []], ["增", bj["增"] || []], ["删", bj["删"] || []]])
+            for(const x of arr) parts.push(act + (BLOCK_TYPE_LABEL[x.type] || x.type) + "(" + String(x.id).slice(0, 8) + ")");
+          return parts.join("、");
+        }catch(e){ return ""; }
+      };
+      if(args.action === "block"){
+        if(!args.block_id) return { ok: false, tool: "note_history", error: "block 需要 block_id（read_workspace 返回的块 id，可前缀）" };
+        const r0 = await apiFetch(`/api/note-revisions?note_uid=${encodeURIComponent(uid)}&block_id=${encodeURIComponent(args.block_id)}&limit=50`);
+        if(!r0.ok) return { ok: false, tool: "note_history", error: "查询失败 HTTP " + r0.status };
+        const d0 = await r0.json();
+        const rows = (d0.revisions || []).slice().reverse();
+        if(!rows.length) return { ok: true, tool: "note_history", summary: "块无档案",
+          result: "没有找到涉及该块的修订（id 前缀不匹配，或该块未在账本记录期间发生变化；全量替换会更换全部块 id）。" };
+        const lines = rows.map(rev => {
+          let bj = null;
+          try{ bj = JSON.parse(rev.blocks_json || "null"); }catch(e){}
+          const hit = [];
+          for(const [act, arr] of [["改", bj?.["改"] || []], ["增", bj?.["增"] || []], ["删", bj?.["删"] || []]])
+            for(const x of arr) if(String(x.id).startsWith(String(args.block_id)))
+              hit.push({ act, x });
+          return hit.map(({ act, x }) =>
+            `#${rev.seq} [${rev.created_at}] ${rev.actor}${rev.tool_name ? "·" + rev.tool_name : ""} ${act}了${BLOCK_TYPE_LABEL[x.type] || x.type}` +
+            (x.before != null ? `\n  改前: ${String(x.before).slice(0, 200)}` : "") +
+            (x.after != null ? `\n  改后: ${String(x.after).slice(0, 200)}` : "") +
+            `\n  摘要: ${rev.summary || ""}`);
+        }).flat();
+        return { ok: true, tool: "note_history", summary: `块 ${String(args.block_id).slice(0, 8)} 生平共 ${rows.length} 条`,
+          result: lines.join("\n") };
+      }
       if(args.action === "detail"){
         if(!args.id) return { ok: false, tool: "note_history", error: "detail 需要 list 返回的修订 id" };
         const r = await apiFetch(`/api/note-revisions/get?id=${Number(args.id)}&note_uid=${encodeURIComponent(uid)}&context=3`);
@@ -2811,6 +2918,19 @@ const TOOL_REGISTRY = {
         const lines = [
           `修订 #${rev.seq}（${rev.created_at}）归因:${rev.actor}(${rev.origin})${rev.tool_name ? " 工具:" + rev.tool_name : ""}`,
           `摘要: ${rev.summary || "（无）"}`,
+          (() => {   // 块级 diff：每块的前后文本
+            const bsum = blocksSummary(rev.blocks_json);
+            if(!bsum || !rev.blocks_json) return "";
+            let bj; try{ bj = JSON.parse(rev.blocks_json); }catch(e){ return ""; }
+            const bl = ["\n—— 块级变更 ——"];
+            for(const [act, arr] of [["改", bj["改"] || []], ["增", bj["增"] || []], ["删", bj["删"] || []]])
+              for(const x of arr){
+                bl.push(`[${act}] ${BLOCK_TYPE_LABEL[x.type] || x.type} id=${x.id}`);
+                if(x.before != null) bl.push(`  改前: ${String(x.before).slice(0, 200)}`);
+                if(x.after != null) bl.push(`  改后: ${String(x.after).slice(0, 200)}`);
+              }
+            return bl.join("\n");
+          })(),
           ctx.before?.length ? "\n—— 修改前对话 ——" : "",
           ...(ctx.before || []).map(fmtMsg),
           ctx.turn?.length ? "\n—— 触发本次修改的完整回合 ——" : "",
@@ -2825,8 +2945,10 @@ const TOOL_REGISTRY = {
       const r = await apiFetch(`/api/note-revisions?note_uid=${encodeURIComponent(uid)}&limit=${Math.min(Number(args.limit) || 30, 100)}`);
       if(!r.ok) return { ok: false, tool: "note_history", error: "查询失败 HTTP " + r.status };
       const d = await r.json();
-      const rows = (d.revisions || []).map(x =>
-        `#${x.seq} [${x.created_at}] ${x.actor}${x.tool_name ? "·" + x.tool_name : ""}: ${x.summary || ""} (${x.content_len}字, id=${x.id})`);
+      const rows = (d.revisions || []).map(x => {
+        const bsum = blocksSummary(x.blocks_json);
+        return `#${x.seq} [${x.created_at}] ${x.actor}${x.tool_name ? "·" + x.tool_name : ""}: ${x.summary || ""}${bsum ? "｜" + bsum : ""} (${x.content_len}字, id=${x.id})`;
+      });
       return { ok: true, tool: "note_history", summary: `共 ${rows.length} 条修订`,
         result: rows.length ? rows.join("\n") : "该笔记暂无修订记录" };
     },
@@ -3023,8 +3145,28 @@ function buildSystemPrompt(){
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
     + "\n\n【工作区微状态（正文全文不在本提示里，需要时调用 read_workspace）】\n修订 #" + (N == null ? "?" : N)
     + "；" + freshness
+    + unreadBlocksLine()
     + "\n锚点1: " + (anchors.a || "未设") + "\n锚点2: " + (anchors.b || "未设")
     + "\n正文约 " + words + " 字；修改历史可用 note_history 查询。";
+}
+
+/* 微状态块级信号：agent 未读的块级变更（类型+短id+动作+归因），与 read_workspace 的 id 同源 */
+function unreadBlocksLine(){
+  const M = state.agentReadSeq;
+  if(M == null) return "";   // 从未读取：不列（列表可能很长），freshness 已提示必须先读
+  const evts = (state.unreadBlockEvents || []).filter(e => e.seq > M);
+  if(!evts.length) return "";
+  /* 同块同动作只留最新一次，最多列 6 处 */
+  const seen = new Set();
+  const parts = [];
+  for(let i = evts.length - 1; i >= 0 && parts.length < 6; i--){
+    const e = evts[i];
+    const key = e.id + ":" + e.act;
+    if(seen.has(key)) continue;
+    seen.add(key);
+    parts.unshift((BLOCK_TYPE_LABEL[e.type] || e.type) + " " + String(e.id).slice(0, 8) + "(" + e.act + "·" + (e.origin === "agent" ? "并肩" : "你") + ")");
+  }
+  return "\n未读块变更：" + parts.join(" · ") + (evts.length > 6 ? "（等 " + evts.length + " 处，note_history 可查全）" : "");
 }
 
 /* 从数据库取当前会话的对话历史，转为多轮 messages */

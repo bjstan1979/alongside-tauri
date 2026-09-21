@@ -138,6 +138,8 @@ for(const [name, type] of [
 }
 try{ db.exec(`ALTER TABLE notes ADD COLUMN version INTEGER NOT NULL DEFAULT 1`); }
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+try{ db.exec(`ALTER TABLE note_revisions ADD COLUMN blocks_json TEXT`); }   // 块级变更绑定（一期半）
+catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 try{ db.exec(`ALTER TABLE notes ADD COLUMN note_uid TEXT`); }
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 /* note_uid 是笔记不可变身份；旧库逐行回填，不按标题去重、也不删除任何历史记录。 */
@@ -548,14 +550,28 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
   const last = db.prepare("SELECT seq, content_md FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1").get(String(b.note_uid), USER);
   if(last && last.content_md === b.content_md)
     return json(res, 200, { ok: true, skipped: true, seq: last.seq, revision_seq: last.seq });
+  /* 块级绑定：{改:[{id,type,before,after}],增:[{id,type,after}],删:[{id,type,before}]}；
+     全量替换（system 代际切换）无意义传 null */
+  let blocksJson = null;
+  if(b.blocks && typeof b.blocks === "object"){
+    try{
+      const cap = t => typeof t === "string" ? t.slice(0, 400) : t;
+      const trim = arr => (Array.isArray(arr) ? arr.slice(0, 20).map(x => x && typeof x === "object" ? {
+        id: String(x.id || "").slice(0, 64), type: String(x.type || "").slice(0, 30),
+        ...(x.before != null ? { before: cap(x.before) } : {}), ...(x.after != null ? { after: cap(x.after) } : {}),
+      } : null).filter(Boolean) : []);
+      blocksJson = JSON.stringify({ 改: trim(b.blocks["改"] || b.blocks.changed), 增: trim(b.blocks["增"] || b.blocks.added), 删: trim(b.blocks["删"] || b.blocks.removed) });
+      if(blocksJson.length > 12000) blocksJson = null;   // 超大保护：退回无块级信息
+    }catch(e){ blocksJson = null; }
+  }
   const seq = (last ? last.seq : 0) + 1;
-  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(USER, String(b.note_uid), seq, b.origin,
       b.origin === "agent" ? "并肩" : b.origin === "user" ? "你" : "系统",
       b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
       b.tool_name ? String(b.tool_name) : null, b.summary ? String(b.summary).slice(0, 300) : null,
-      b.content_md, b.content_md.length);
+      b.content_md, b.content_md.length, blocksJson);
   /* 保留策略：每篇笔记最多 500 条，超出修剪最旧 */
   const keep = 500;
   const oldest = db.prepare("SELECT seq FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1 OFFSET ?").get(String(b.note_uid), USER, keep - 1);
@@ -570,10 +586,13 @@ route("GET", "/api/note-revisions", async ({ u, res, USER }) => {
   if(!note_uid) return json(res, 400, { error: "note_uid required" });
   const limit = clampLimit(u.searchParams.get("limit"), 1, 200);
   const before = Number(u.searchParams.get("before_seq")) || null;
-  const rows = db.prepare(
-    `SELECT id, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_len, created_at
-     FROM note_revisions WHERE user=? AND note_uid=? ${before ? "AND seq<?" : ""} ORDER BY seq DESC LIMIT ?`
-  ).all(...[USER, String(note_uid), ...(before ? [before] : []), limit]);
+  const blockId = u.searchParams.get("block_id");
+  const cols = `id, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_len, blocks_json, created_at`;
+  const since = Number(u.searchParams.get("since_seq")) || null;
+  let rows = db.prepare(
+    `SELECT ${cols} FROM note_revisions WHERE user=? AND note_uid=? ${before ? "AND seq<?" : ""} ${since ? "AND seq>?" : ""} ORDER BY seq DESC LIMIT ?`
+  ).all(...[USER, String(note_uid), ...(before ? [before] : []), ...(since ? [since] : []), blockId ? 500 : limit]);
+  if(blockId) rows = rows.filter(r => r.blocks_json && r.blocks_json.includes(blockId));   // 粗筛无引号（支持前缀），工具层做精确 startsWith
   return json(res, 200, { revisions: rows });
 });
 
