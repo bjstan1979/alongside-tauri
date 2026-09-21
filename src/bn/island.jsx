@@ -881,7 +881,7 @@ function normalizeToolMarkdown(md){
 function withHighlightHTML(md){
   const html = markdownToHTML(md);
   return html
-    .replace(/==([^=<>{}\n]+)==\{(?:yellow|green|blue|pink)\}/g, '<span style="background-color: $2">$1</span>')
+    .replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink)\}/g, '<span style="background-color: $2">$1</span>')
     .replace(/==([^=<>{}\n]+)==/g, '<span style="background-color: yellow">$1</span>');
 }
 async function mdToBlocks(editor, md){

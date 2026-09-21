@@ -25,6 +25,7 @@
 | `_tb.js` | 回归公共底座：令牌注入 + waitSettled 防竞态 | — |
 | `e2e/` | 可编程 mock 模型（mock-model.js）与环境编排（env.sh） |
 | `e2e/real-full-scenario.js` | **真实模型全场景人机交互 E2E**（手动运行，需 `ALONGSIDE_API_*`）：9 类笔记 block 操作场景 + 三模式/吉祥物/主动评论，29 检查项 | — |
+| `e2e/real-markdown-coverage.js` | **真实模型全格式渲染覆盖 E2E**（手动运行，需 `ALONGSIDE_API_*`）：22 种 markdown 词汇逐项断言 BN 块级渲染，24 检查项 | — |
 
 约定：回归脚本全部在 mkdtemp 临时目录起独立桥接（新库 + 随机端口），跑完销毁，零接触真实数据与 8787 服务。真实模型用例需 `ALONGSIDE_API_*` 显式配置，否则自动跳过。
 
