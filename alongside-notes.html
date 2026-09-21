@@ -3493,8 +3493,16 @@ document.addEventListener("click", e => {
   box.id = "lightbox";
   if(svg){
     const clone = svg.cloneNode(true);
-    clone.removeAttribute("width"); clone.removeAttribute("height"); clone.removeAttribute("id");
-    clone.setAttribute("style", "max-width:92vw; max-height:92vh; width:auto; height:auto; background:#fff; border-radius:10px; padding:12px; box-shadow:0 24px 80px rgba(0,0,0,.5);");
+    /* mermaid 内部样式表按 #svg-id 作用域——克隆体必须换新 id 并同步重写选择器，
+       否则规则全部失配、节点填充回落纯黑（实测事故）。style 合并追加，不覆盖。 */
+    const oldId = svg.id || "";
+    const newId = "lb-mermaid-" + Date.now().toString(36);
+    if(oldId) clone.setAttribute("id", newId);
+    const st = clone.querySelector("style");
+    if(st && oldId) st.textContent = st.textContent.split("#" + oldId).join("#" + newId);
+    clone.removeAttribute("width"); clone.removeAttribute("height");
+    clone.setAttribute("style", ((svg.getAttribute("style") || "") +
+      ";max-width:92vw; max-height:92vh; width:auto; height:auto; background:#fff; border-radius:10px; box-shadow:0 24px 80px rgba(0,0,0,.5);"));
     box.appendChild(clone);
   } else {
     const big = document.createElement("img");
