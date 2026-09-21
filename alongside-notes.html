@@ -12,7 +12,7 @@
 <!-- Mermaid：diagram 块预览渲染（strict 安级：标签内 HTML 全转义）。
      离线/CDN 失败时编辑器自动降级为源码摘要占位，功能不受影响 -->
 <script defer src="./vendor/mermaid.min.js"
-  onload="try{window.mermaid&&window.mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral'})}catch(e){}"></script>
+  onload="try{window.mermaid&&window.mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral',themeVariables:{cScale0:'#e8f2fd',cScale1:'#e7f5ec',cScale2:'#fdf3e0',cScale3:'#f5ecfa',cScale4:'#e8f5f5',cScale5:'#fdeef1',cScale6:'#eef0fa',cScale7:'#f2f7e6',cScale8:'#faeee4',cScale9:'#e6f7f3',cScale10:'#eff0f9',cScale11:'#ecf6ea',cScaleLabel0:'#1f2937',cScaleLabel1:'#1f2937',cScaleLabel2:'#1f2937',cScaleLabel3:'#1f2937',cScaleLabel4:'#1f2937',cScaleLabel5:'#1f2937',cScaleLabel6:'#1f2937',cScaleLabel7:'#1f2937',cScaleLabel8:'#1f2937',cScaleLabel9:'#1f2937',cScaleLabel10:'#1f2937',cScaleLabel11:'#1f2937'}})}catch(e){}"></script>
 <script src="./alongside-md.js"></script>
 <link rel="stylesheet" href="./alongside-pm.css">
 <style>
@@ -3791,7 +3791,10 @@ async function restoreWorkspaceForSession(){
     // 旧版静默保本地会丢掉用户在其他设备/标签页的更新，静默换库则会丢本地未保存修改。
     // 改为：检测到冲突时把选择权交给用户（对话流出两个按钮）。
     const localHtml = envelope?.html ?? localStorage.getItem("alongside.note");
-    const dbHtml = note.content_html || (note.content_md ? mdToNoteHTMLSafe(note.content_md) : "");
+    /* 恢复/冲突切换统一以 content_md 为权威源（围栏词汇可无损重建块）；
+       content_html 是派生的有损字段（历史上 BN 官方序列化曾把自定义块存成界面文字），
+       仅在 md 缺失时兜底。与 toolLoadNote 同策略。 */
+    const dbHtml = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || "");
     const norm = h => (h || "").replace(/\s+/g, " ").replace(/ data-block-id="[^"]*"/g, "").trim();
     if(localHtml && dbHtml && norm(localHtml) !== norm(dbHtml)){
       dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
