@@ -138,6 +138,17 @@ db.exec(`
     content TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
+  CREATE TABLE IF NOT EXISTS note_agreements (
+    user TEXT NOT NULL,
+    note_uid TEXT NOT NULL,
+    audience TEXT NOT NULL DEFAULT '',
+    intent TEXT NOT NULL DEFAULT '',
+    preserve TEXT NOT NULL DEFAULT '',
+    next_step TEXT NOT NULL DEFAULT '',
+    version INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY(user, note_uid)
+  );
 `);
 /* 增量迁移：旧数据库保留原消息，新字段用于标准工具回合。 */
 for(const [name, type] of [
@@ -276,6 +287,7 @@ function deleteNote(USER, { note_uid, id }){
   if(!r.changes) return { status: 404, body: { error: "笔记不存在" } };
   /* 修订账本级联删（与笔记硬删策略一致） */
   db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=?").run(String(note_uid), USER);
+  db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   log("笔记删除 " + (note_uid || ("id=" + id)), "by", USER);
   return { status: 200, body: { ok: true } };
 }
@@ -560,6 +572,43 @@ route("POST", "/api/notes/get", async ({ req, res, USER }) => {
   }
   if(!row) return json(res, 404, { error: "笔记不存在" });
   return json(res, 200, { note: row });
+});
+
+/* 每篇笔记的写作约定：独立于正文版本和个人长期记忆。同步 SQL 段无 await，
+   独立 version CAS 防止不同窗口静默覆盖；空字段表示明确清除，省略则保留。 */
+function getNoteAgreement(user, uid){
+  return db.prepare("SELECT note_uid, audience, intent, preserve, next_step, version, updated_at FROM note_agreements WHERE user=? AND note_uid=?").get(user, uid)
+    || { note_uid:uid, audience:"", intent:"", preserve:"", next_step:"", version:0, updated_at:null };
+}
+route("GET", "/api/note-agreement", async ({ u, res, USER }) => {
+  const uid = u.searchParams.get("note_uid");
+  if(!uid) return json(res, 400, { error:"note_uid required" });
+  if(!db.prepare("SELECT 1 FROM notes WHERE user=? AND note_uid=?").get(USER, uid))
+    return json(res, 404, { error:"笔记不存在" });
+  return json(res, 200, { agreement:getNoteAgreement(USER, uid) });
+});
+route("POST", "/api/note-agreement", async ({ req, res, USER }) => {
+  const b = JSON.parse(await readBody(req) || "{}");
+  const uid = b.note_uid;
+  if(typeof uid !== "string" || !Number.isInteger(b.expected_version) || b.expected_version < 0)
+    return json(res, 400, { error:"note_uid and non-negative expected_version required" });
+  const fields = ["audience", "intent", "preserve", "next_step"];
+  if(!b.changes || typeof b.changes !== "object" || Array.isArray(b.changes)
+    || !Object.keys(b.changes).length || Object.keys(b.changes).some(k => !fields.includes(k))
+    || fields.some(k => k in b.changes && (typeof b.changes[k] !== "string" || b.changes[k].length > 600)))
+    return json(res, 400, { error:"changes must contain agreement fields of at most 600 characters each" });
+  if(!db.prepare("SELECT 1 FROM notes WHERE user=? AND note_uid=?").get(USER, uid))
+    return json(res, 404, { error:"笔记不存在" });
+  const old = getNoteAgreement(USER, uid);
+  if(old.version !== b.expected_version)
+    return json(res, 409, { error:"约定已在其他窗口更新，请重新读取后再保存", agreement:old });
+  const next = fields.map(k => k in b.changes ? b.changes[k].trim() : old[k]);
+  if(fields.every((k,i) => old[k] === next[i])) return json(res, 200, { ok:true, agreement:old });
+  db.prepare(`INSERT INTO note_agreements (user, note_uid, audience, intent, preserve, next_step, version)
+    VALUES (?,?,?,?,?,?,1) ON CONFLICT(user,note_uid) DO UPDATE SET audience=excluded.audience,
+    intent=excluded.intent, preserve=excluded.preserve, next_step=excluded.next_step,
+    version=note_agreements.version+1, updated_at=datetime('now','localtime')`).run(USER, uid, ...next);
+  return json(res, 200, { ok:true, agreement:getNoteAgreement(USER, uid) });
 });
 
 /* ---------- 修订账本：写入（seq 原子分配 / 内容去重 / 保留修剪） ---------- */

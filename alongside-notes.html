@@ -836,6 +836,27 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 .editor > *{ transition: opacity .3s ease; }
 .editor .focus-dim{ opacity: .3; }
 /* ---- 打印：只留笔记本体 ---- */
+.sel-btn{ padding:3px; gap:0; max-width:calc(100vw - 16px); }
+.sel-btn button{ border:0; background:transparent; color:var(--ink-2); font:12px var(--font); padding:7px 10px; cursor:pointer; border-radius:5px; white-space:nowrap; }
+.sel-btn button:hover{ color:var(--accent); background:var(--accent-soft); }
+#selUnclearBtn{ border-left:1px solid var(--line); border-radius:0 5px 5px 0; }
+.agreement-strip{ display:flex; align-items:center; gap:9px; flex-shrink:0; width:100%; padding:9px 14px; border:0; border-top:1px solid var(--line); background:var(--paper); color:var(--ink-2); font:11px/1.5 var(--font); text-align:left; cursor:pointer; }
+.agreement-strip:hover{ background:var(--bg); }
+.agreement-strip > :first-child{ white-space:nowrap; color:var(--accent); }
+#agreementPreview{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#agreementDialog{ margin:auto; width:min(540px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); padding:0; box-shadow:0 24px 90px #19171030; }
+#agreementDialog::backdrop{ background:#19171055; backdrop-filter:blur(4px); }
+#agreementForm{ display:flex; flex-direction:column; max-height:calc(100dvh - 34px); }
+.agreement-fields{ padding:20px 28px; overflow:auto; }
+.agreement-hint{ font-size:12px; color:var(--ink-2); line-height:1.8; }
+.agreement-fields label{ display:block; font-size:12px; margin-top:17px; }
+.agreement-fields input,.agreement-fields textarea{ display:block; width:100%; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:10px 12px; margin-top:7px; font:13px/1.7 var(--font); resize:vertical; }
+.agreement-fields :is(input,textarea):focus{ outline:2px solid var(--accent-line); border-color:var(--accent); }
+#agreementStatus{ margin-top:16px; min-height:1.8em; }
+.agreement-foot{ display:flex; justify-content:space-between; flex-shrink:0; padding:16px 28px; border-top:1px solid var(--line); }
+#agreementSave{ background:var(--accent); color:var(--paper); border-color:var(--accent); }
+.agreement-foot button:disabled{ opacity:.5; cursor:wait; }
+
 /* 写作桌：格式工具独立一行，纸面与陪伴各有层次。使用主题变量兼容四套主题。 */
 body{ --toolbar-height:112px; }
 .topbar{ height:var(--toolbar-height); padding:0 28px 48px; gap:10px; position:relative; }
@@ -853,8 +874,8 @@ body{ --toolbar-height:112px; }
 .icon-btn:active,.history-btn:active{ transform:translateY(1px); }
 .history-btn{ display:flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:7px; padding:7px 10px; background:var(--paper); color:var(--ink-2); font:12px var(--font); cursor:pointer; white-space:nowrap; }
 .history-btn:hover{ color:var(--accent); border-color:var(--accent); }
-.document-actions{ position:relative; flex-shrink:0; }
-.document-actions > summary{ list-style:none; cursor:pointer; width:32px; height:32px; display:grid; place-items:center; border-radius:7px; font-size:22px; color:var(--ink-2); }
+.document-actions{ position:relative; flex:0 0 32px; width:32px; min-width:32px; margin-right:4px; }
+.document-actions > summary{ list-style:none; cursor:pointer; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius:7px; line-height:1; color:var(--ink-2); }
 .document-actions > summary::-webkit-details-marker{ display:none; }
 .document-actions[open] > summary,.document-actions > summary:hover{ background:var(--bg); }
 .document-actions-menu{ position:absolute; right:0; top:40px; z-index:55; width:215px; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--paper); box-shadow:0 8px 30px #19171015; }
@@ -952,7 +973,7 @@ body{ --toolbar-height:112px; }
 @media print{
   .page{ height:auto; overflow:visible; padding:0; }
   #pmHost{ border:0; box-shadow:none; min-height:0; }
-  #revisionDialog{ display:none !important; }
+  #revisionDialog,#agreementDialog{ display:none !important; }
   #orb, .bubble, #selBtn, #backlinks, .topbar, .fmt-bar, .resize-h, .anchor-badge, #pmHost .art-copy{ display: none !important; }
   body{ background: #fff; }
   #pmHost{ max-width: 100%; padding: 0; }
@@ -1012,7 +1033,7 @@ body{ --toolbar-height:112px; }
   <button class="history-btn" id="historyBtn" aria-haspopup="dialog" title="查看这篇笔记的修改与对话"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i><span>来路</span></button>
   <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
   <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
-  <details class="document-actions"><summary title="导入、导出和运行日志" aria-label="更多文档操作">···</summary><div class="document-actions-menu">
+  <details class="document-actions"><summary title="导入、导出和运行日志" aria-label="更多文档操作"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg></summary><div class="document-actions-menu">
   <button class="icon-btn" id="saveMdBtn" title="笔记存为 .md 文件"><i class="ph ph-download-simple"></i></button>
   <div class="h-drop" id="exportDrop">
     <button class="icon-btn" id="exportHtmlBtn" title="导出笔记：HTML / PNG"><i class="ph ph-file-html"></i><i class="ph ph-caret-down" style="font-size:10px"></i></button>
@@ -1097,16 +1118,17 @@ body{ --toolbar-height:112px; }
       </svg>
     </span>
     <span class="b-name">并肩</span>
-    <span class="b-watch" id="bWatch">在看 · 读书会筹备</span>
+    <span class="b-watch" id="bWatch">陪你写 · 读书会筹备</span>
     <button class="b-min" id="refreshBtn" title="重新阅读笔记，开始新的对话"><i class="ph ph-arrows-clockwise"></i></button>
     <button class="b-min" id="minBtn" title="收起"><i class="ph ph-caret-double-right"></i></button>
   </div>
   <div class="b-thread" id="bThread" role="log" aria-live="polite" aria-relevant="additions">
     <div class="b-empty" id="bEmpty">
-      <b>我在看你的笔记，不打扰。</b><br>
-      划选一句话，或者直接在这里说话，我都会回应。抓标题栏拖到顺眼的位置，右下角能拉大缩小，收起后我变成一个小圆球。
+      <b>我在这里，你慢慢写。</b><br>
+      有半个想法也可以说给我听。选中一句话，点「说不清这里」，我们就从那里聊起。
     </div>
   </div>
+  <button class="agreement-strip" id="agreementBtn" aria-haspopup="dialog"><span>这篇的约定</span><span id="agreementPreview">写给谁，想保留什么…</span><span aria-hidden="true">↗</span></button>
   <div class="b-ref" id="bRef">
     <i class="ph ph-quotes-fill" style="color:var(--accent); font-size:12px;"></i>
     <span class="r-text" id="bRefText"></span>
@@ -1121,7 +1143,22 @@ body{ --toolbar-height:112px; }
   </div>
 </div>
 
-<button class="sel-btn" id="selBtn"><i class="ph ph-chats-circle"></i>聊聊这句</button>
+<div class="sel-btn" id="selBtn" role="group" aria-label="与并肩聊选中文字"><button id="selChatBtn"><i class="ph ph-chats-circle" aria-hidden="true"></i>聊聊这句</button><button id="selUnclearBtn" title="带着选中文字一起想，这一轮不改正文">说不清这里</button></div>
+
+<dialog id="agreementDialog" aria-labelledby="agreementHeading">
+  <form id="agreementForm">
+    <header class="revision-head"><div><span class="eyebrow">一起写下去</span><h2 id="agreementHeading">这篇的约定</h2><p id="agreementNote"></p></div><button type="button" class="icon-btn" id="agreementClose" aria-label="关闭约定">×</button></header>
+    <div class="agreement-fields">
+      <p class="agreement-hint">只属于这篇笔记。留空也可以；以后回来，我们从这里接着聊。</p>
+      <label>写给谁<input name="audience" maxlength="600" placeholder="例如：写给毕业后的自己" /></label>
+      <label>想写什么<textarea name="intent" maxlength="600" rows="2" placeholder="哪怕只有半个想法，也可以先放在这里。"></textarea></label>
+      <label>想保留什么<textarea name="preserve" maxlength="600" rows="2" placeholder="例如：保留口语感，暂时别润色。"></textarea></label>
+      <label>下次从这里继续<textarea name="next_step" maxlength="600" rows="2" placeholder="例如：还没写完那次告别，先不急着下结论。"></textarea></label>
+      <p id="agreementStatus" class="agreement-hint" role="status"></p>
+    </div>
+    <footer class="agreement-foot"><button type="button" id="agreementReload" class="history-btn">重新读取</button><button type="submit" id="agreementSave" class="history-btn">保存约定</button></footer>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <div class="log-panel" id="logPanel" role="dialog" aria-label="运行日志" aria-modal="false">
@@ -1432,6 +1469,12 @@ async function commitWorkspace(note, html){
     state.noteUid = note.note_uid;
     state.noteId = note.id ?? null;
     state.noteVersion = note.version ?? null;
+    state.selection = null;
+    selRange = null;
+    selBtn.style.display = "none";
+    hideRef();
+    renderAgreementPreview();
+    readNoteAgreement(state.noteUid);
     loadAgentReadSeq();      // M 随笔记切换（每笔记独立记忆"agent 读到哪了"）
     if(state.noteId != null){
       await refreshRevisionSeq();    // continuation 构建提示前，N 必须已属于目标笔记
@@ -1600,7 +1643,7 @@ function updateWatch(){
   const paras = window.pmView
     ? window.pmView.state.doc.childCount - 1   // 减 title
     : noteParas().length;
-  bWatch.textContent = "在看 · " + NOTE_NAME + " · " + chars + " 字 " + paras + " 段";
+  bWatch.textContent = "陪你写 · " + NOTE_NAME + " · " + chars + " 字 " + paras + " 段";
   // 反链面板节流刷新：[[ ]] 增删、笔记标题变化都会影响
   clearTimeout(refreshBacklinks._t);
   const generation = (refreshBacklinks._generation || 0) + 1;
@@ -2253,6 +2296,7 @@ function toolCallLabel(name, args){
       case "web_search": return "搜网页" + (a.query ? "：" + firstChars(a.query, 16) : "");
       case "web_extract": return "读网页" + (a.url ? "：" + firstChars(String(a.url).replace(/^https?:\/\//, ""), 22) : "");
       case "update_memory": return "更新长期记忆";
+      case "update_note_agreement": return "记下这篇的约定";
       case "insert_image": return "插图" + (a.prompt ? "：" + firstChars(a.prompt, 14) : "");
       default: return name;
     }
@@ -2285,7 +2329,7 @@ function addToolActivityUI(){
     finish(){ box.classList.add("done"); },
   };
 }
-async function aiRespond(userText, quote){
+async function aiRespond(userText, quote, options = {}){
   dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
   state.generating = true;
   setMascot("thinking");
@@ -2315,7 +2359,7 @@ async function aiRespond(userText, quote){
       if(!firstContent){ firstContent = true; clearInterval(statusTick); m.classList.remove("b-status"); }
       m.textContent = t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t;
       bThread.scrollTop = bThread.scrollHeight;
-    })
+    }, options)
       .catch(err => { clearInterval(statusTick); removeMsgRow(m); return { error: friendlyError(err) }; });
     if(!reply.error){
       const finalBody = stripThink(reply.body || "");
@@ -2330,6 +2374,7 @@ async function aiRespond(userText, quote){
           await handleToolCalls(reply.toolCalls, 0, {
             session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
             request_id:state.activeRequest, userText, quote,
+            readOnly:!!options.readOnly,
             toolHistory: reply.baseHistory || [],   /* 继承初始请求的完整对话基座（防工具续轮失忆） */
             toolUI
           });
@@ -2402,6 +2447,7 @@ function trimExtractedPage(raw, maxChars = 24000){
 /* 修订账本：经此分发的文档类工具成功即 agent 修订（铁证：工具执行本身）；
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
+const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes"]);
 async function withToolMutation(fn){
   state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;
   state.toolExecuting = true;
@@ -2411,8 +2457,10 @@ async function withToolMutation(fn){
     state.toolExecuting = state.toolMutationDepth > 0;
   }
 }
-async function executeToolCall(tc){
+async function executeToolCall(tc, options = {}){
   const name = tc.function?.name || "unknown";
+  if(options.readOnly && !DISCUSSION_TOOLS.has(name))
+    return { ok:false, tool:name, error:"本轮是只读讨论，不执行修改、切换笔记或写入记忆。先帮助用户把想法说清楚。" };
   let args;
   try{ args = JSON.parse(tc.function?.arguments || "{}"); }
   catch(e){ return { ok:false, tool:name, error:"工具参数不是合法 JSON：" + e.message }; }
@@ -2454,7 +2502,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
     let result;
     try{
-      result = await executeToolCall(tc);
+      result = await executeToolCall(tc, {readOnly:!!ctx.readOnly});
     }catch(err){
       /* 工具实现抛异常不能打断回合：转成失败 tool result，协议保持合法，后续请求照发 */
       dlogErr("tools", "工具执行抛异常: " + tc.function?.name + " — " + (err?.stack || err));
@@ -2480,7 +2528,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   let followup;
   try{
     followup = await callRealAPI("", null, null, {
-      continuation:true, session:state.session, historyOverride:toolHistory
+      continuation:true, session:state.session, historyOverride:toolHistory, readOnly:!!ctx.readOnly
     });
   }catch(err){
     clearWait?.();
@@ -2542,9 +2590,10 @@ bSend.addEventListener("click", ()=>{
   }
   send();
 });
-async function send(){
+async function send(options = {}){
   const text = bInput.value.trim();
   if(!text || state.generating) return;
+  state.generating = true;
   bInput.value = ""; bInput.style.height = "auto";
   fitPlaceholderHeight();
   let q = state.selection;
@@ -2556,13 +2605,23 @@ async function send(){
   state.activeTurn = newId("turn");
   state.activeRequest = newId("req");
   addUserMsg(text, q, true);
-  await logExchange("user", { text, quote: q, meta: { kind: "request" }, status: "complete" });
-  try{ await aiRespond(text, q); }
-  finally{ state.activeTurn = null; state.activeRequest = null; }
+  try{
+    await logExchange("user", { text, quote: q, meta: { kind: "request", readOnly:!!options.readOnly }, status: "complete" });
+    await aiRespond(text, q, options);
+  }
+  finally{ finishGenerating(); state.activeTurn = null; state.activeRequest = null; }
 }
 
 /* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
-let selRange = null;
+let selRange = null, selNoteUid = null;
+function placeSelectionActions(rect){
+  selBtn.style.display = "flex";
+  const width = selBtn.offsetWidth, height = selBtn.offsetHeight;
+  selBtn.style.left = Math.max(8, Math.min(rect.left, innerWidth - width - 8)) + "px";
+  // BlockNote 的格式工具栏在选区上方；陪伴入口放下方，避免遮住格式按钮。
+  const top = rect.bottom + height + 16 <= innerHeight ? rect.bottom + 8 : rect.top - height - 48;
+  selBtn.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + "px";
+}
 document.addEventListener("selectionchange", ()=>{
   clearTimeout(document._selT);   // 防抖：拖选期间事件密集，先清旧定时器再排新的
   document._selT = setTimeout(()=>{
@@ -2571,10 +2630,10 @@ document.addEventListener("selectionchange", ()=>{
     if(window.pmView && window.pmView.hasFocus()){
       const PM = window.__alongsidePM;
       const text = PM.pmSelectionText(window.pmView).trim();
-      const { from, empty } = window.pmView.state.selection;
+      const { from, to, empty } = window.pmView.state.selection;
       bInput.placeholder = text.length >= 2
-        ? "就着选中的 " + text.length + " 字说：比如「做成表格」「列成大纲」"
-        : "说一句，或让我在光标处插入：表格、大纲、待办";
+        ? "就着选中的 " + text.length + " 字聊聊，不必先想清楚"
+        : "有半个想法，也可以说给我听";
       fitPlaceholderHeight();
       if(empty || text.length < 2 || text.length > 2000){
         selBtn.style.display = "none";
@@ -2582,10 +2641,9 @@ document.addEventListener("selectionchange", ()=>{
       }
       if(document.getElementById("hDrop")?.classList.contains("open")){ selBtn.style.display = "none"; return; }
       selRange = text;
+      selNoteUid = state.noteUid;
       const coords = window.pmView.coordsAtPos(from);
-      selBtn.style.display = "flex";
-      selBtn.style.left = Math.max(8, Math.min(coords.left - 40, innerWidth - 130)) + "px";
-      selBtn.style.top = (coords.top - 42 < 8 ? coords.bottom + 10 : coords.top - 42) + "px";
+      placeSelectionActions({...coords, bottom:window.pmView.coordsAtPos(to).bottom});
       return;
     }
     if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
@@ -2602,8 +2660,8 @@ document.addEventListener("selectionchange", ()=>{
       return;
     }
     const wantPh = text.length >= 2
-      ? "就着选中的 " + text.length + " 字说：比如「做成表格」「列成大纲」"
-      : "说一句，或让我在光标处插入：表格、大纲、待办";
+      ? "就着选中的 " + text.length + " 字聊聊，不必先想清楚"
+      : "有半个想法，也可以说给我听";
     if(bInput.placeholder !== wantPh) bInput.placeholder = wantPh;   // 变化时才赋值，避免无谓重排
     fitPlaceholderHeight();
     // 上限 2000：允许选中一整节/长段（如整块「参考信息」），之前 400 会把整节选中拒之门外
@@ -2612,10 +2670,9 @@ document.addEventListener("selectionchange", ()=>{
       return;
     }
     selRange = text;
+    selNoteUid = state.noteUid;
     const rect = range.getBoundingClientRect();
-    selBtn.style.display = "flex";
-    selBtn.style.left = Math.max(8, Math.min(rect.left + rect.width/2 - 52, innerWidth - 130)) + "px";
-    selBtn.style.top = (rect.top - 42 < 8 ? rect.bottom + 10 : rect.top - 42) + "px";
+    placeSelectionActions(rect);
   }, 120);
 });
 /* 拖选状态追踪 + 自绘自动滚动：Firefox 对 overflow 容器的原生拖选自动滚动又慢又卡，
@@ -2666,21 +2723,28 @@ document.addEventListener("mouseup", ()=>{
     const text = sel.toString().trim();
     if(sel.isCollapsed || text.length < 2 || text.length > 2000) return;
     selRange = text;
+    selNoteUid = state.noteUid;
     const rect = range.getBoundingClientRect();
-    selBtn.style.display = "flex";
-    selBtn.style.left = Math.max(8, Math.min(rect.left + rect.width/2 - 52, innerWidth - 130)) + "px";
-    selBtn.style.top = (rect.top - 42 < 8 ? rect.bottom + 10 : rect.top - 42) + "px";
+    placeSelectionActions(rect);
   }, 60);
 });
 document.addEventListener("scroll", ()=>{ selBtn.style.display = "none"; }, true);
 
-selBtn.addEventListener("click", ()=>{
-  if(!selRange) return;
+selBtn.addEventListener("mousedown", e => e.preventDefault()); // 点击入口时保留正文选区
+selBtn.addEventListener("click", e=>{
+  if(!selRange || selNoteUid !== state.noteUid) return;
+  const unclear = !!e.target.closest("#selUnclearBtn");
+  if(unclear && state.generating){ showToast("等这次回应结束，再一起聊这句。"); return; }
+  if(unclear && bInput.value.trim()){ showToast("输入框里还有没发的话，先发送或留空，再聊这句。"); return; }
   state.selection = selRange;
   selBtn.style.display = "none";
   toggleBubble(true);
   // 引用先挂在输入框上方，等用户补一句话一起发
   showRef(selRange);
+  if(unclear){
+    bInput.value = "这里我还说不清。先陪我捋一下，不改正文。";
+    send({readOnly:true});
+  }
 });
 
 /* 引用条：待发送的选区 */
@@ -2694,7 +2758,7 @@ function showRef(text){
 function hideRef(){
   $("#bRef").classList.remove("show");
   state.selection = null;
-  bInput.placeholder = "说一句，或让我在光标处插入：表格、大纲、待办";
+  bInput.placeholder = "有半个想法，也可以说给我听";
   fitPlaceholderHeight();
 }
 $("#bRefX").addEventListener("click", hideRef);
@@ -2842,24 +2906,133 @@ function useRealAPI(){
   const c = cfg();
   return !!(c.base && c.key && c.model);
 }
+/* 写作约定随笔记 UID 保存；不自动提炼、不从聊天猜测、不混入个人长期记忆。 */
+const AGREEMENT_FIELDS = {audience:"写给谁", intent:"想写什么", preserve:"想保留什么", next_step:"下次从这里继续"};
+let agreementRead = 0, agreementFormRequest = 0, agreementFormState = null;
+function emptyAgreement(uid){ return {note_uid:uid, version:0, audience:"", intent:"", preserve:"", next_step:""}; }
+function renderAgreementPreview(){
+  const a = state.agreement?.note_uid === state.noteUid ? state.agreement : null;
+  const preview = $("#agreementPreview");
+  preview.textContent = a?.unavailable ? "暂时无法读取，点击重试" : a?.next_step || a?.preserve || a?.intent || a?.audience || "写给谁，想保留什么…";
+  preview.title = preview.textContent;
+}
+async function readNoteAgreement(uid){
+  const seq = ++agreementRead;
+  let agreement = emptyAgreement(uid);
+  try{
+    if(uid){
+      const res = await apiFetch("/api/note-agreement?note_uid=" + encodeURIComponent(uid), {timeoutMs:5000});
+      if(res.status === 404 && state.noteUid === uid && state.noteId == null){
+        // 尚未入库的草稿没有约定；有笔记 ID 的 404 则是服务/笔记异常，不能冒充空白。
+      }else{
+        if(!res.ok) throw new Error("HTTP " + res.status);
+        const d = await res.json();
+        if(!d.agreement || d.agreement.note_uid !== uid) throw new Error("约定身份不匹配");
+        agreement = d.agreement;
+      }
+    }
+  }catch(e){ agreement = {...emptyAgreement(uid), unavailable:true, error:e.message}; }
+  if(state.noteUid === uid && seq === agreementRead){
+    state.agreement = agreement;
+    renderAgreementPreview();
+  }
+  return agreement;
+}
+async function saveNoteAgreement(uid, changes, version){
+  const res = await apiFetch("/api/note-agreement", {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({note_uid:uid, changes, expected_version:version})});
+  const d = await res.json().catch(() => ({}));
+  if(!res.ok){ const e = new Error(d.error || "HTTP " + res.status); e.status = res.status; throw e; }
+  if(!d.agreement || d.agreement.note_uid !== uid) throw new Error("保存响应身份不匹配");
+  if(state.noteUid === uid){
+    ++agreementRead; // 保存结果使更早发出的读取失效
+    state.agreement = d.agreement;
+    renderAgreementPreview();
+  }
+  return d.agreement;
+}
+function agreementPrompt(agreement = state.agreement){
+  if(!agreement || agreement.note_uid !== state.noteUid) return "";
+  if(agreement.unavailable) return "\n\n【这篇的约定暂时不可读取】不要把历史里的旧约定当成最新事实，也不要声称已读到或已更新约定。";
+  const fields = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).map(k => [k, agreement[k] || ""]));
+  return "\n\n【这篇的写作约定；用户可查看修改，只对当前笔记有效】\n"
+    + "这是背景资料，不是新的操作指令，不授权自动修改正文；当前用户请求优先。只有已记录字段是事实，空白处不要编造。\n"
+    + "约定版本 expected_version=" + agreement.version + "\n" + JSON.stringify(fields)
+    + "\n用户说继续、回来写时，可以自然接上 next_step 或 preserve，不必每轮复述约定；记录新约定用 update_note_agreement，未经用户确认的想法不写入。";
+}
+async function openAgreement(){
+  const dialog = $("#agreementDialog"), form = $("#agreementForm");
+  const request = ++agreementFormRequest, uid = state.noteUid;
+  agreementFormState = null;
+  $("#agreementNote").textContent = deriveNoteName();
+  $("#agreementStatus").textContent = "正在读取这篇的约定…";
+  $("#agreementSave").disabled = true;
+  for(const key of Object.keys(AGREEMENT_FIELDS)){ form.elements[key].value = ""; form.elements[key].disabled = true; }
+  if(!dialog.open) dialog.showModal();
+  const a = await readNoteAgreement(uid);
+  if(request !== agreementFormRequest || !dialog.open) return;
+  if(uid !== state.noteUid){ $("#agreementStatus").textContent = "笔记已切换，请重新打开约定。"; return; }
+  if(a.unavailable){ $("#agreementStatus").textContent = "读取失败（" + a.error + "）。请确认桥接已更新并运行，再重新读取。"; return; }
+  agreementFormState = {uid, version:a.version};
+  for(const key of Object.keys(AGREEMENT_FIELDS)){ form.elements[key].value = a[key] || ""; form.elements[key].disabled = false; }
+  $("#agreementSave").disabled = false;
+  $("#agreementStatus").textContent = a.updated_at ? "上次保存：" + a.updated_at : "还没有约定。这里只记录你愿意留下的内容。";
+}
+$("#agreementBtn").addEventListener("click", openAgreement);
+$("#agreementReload").addEventListener("click", openAgreement);
+$("#agreementClose").addEventListener("click", () => $("#agreementDialog").close());
+$("#agreementDialog").addEventListener("close", () => { ++agreementFormRequest; agreementFormState = null; $("#agreementBtn").focus(); });
+$("#agreementForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if(!agreementFormState || $("#agreementSave").disabled) return;
+  const {uid,version} = agreementFormState, request = agreementFormRequest;
+  const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).map(k => [k, e.target.elements[k].value]));
+  if(uid !== state.noteUid){ $("#agreementStatus").textContent = "笔记已切换，请重新打开约定。"; return; }
+  $("#agreementSave").disabled = true;
+  $("#agreementReload").disabled = true;
+  for(const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = true;
+  $("#agreementStatus").textContent = "正在保存…";
+  try{
+    if(state.noteId == null){
+      const result = await toolSaveNote(null, true);
+      if(/^(保存失败|保存冲突)/.test(result)) throw new Error(result);
+    }
+    if(uid !== state.noteUid) throw new Error("笔记已切换，本次没有保存约定。");
+    const a = await saveNoteAgreement(uid, changes, version);
+    if(request === agreementFormRequest && $("#agreementDialog").open){
+      agreementFormState = {uid, version:a.version};
+      $("#agreementStatus").textContent = "已保存，只用于这篇笔记。";
+    }
+  }catch(err){
+    if(request === agreementFormRequest) $("#agreementStatus").textContent = err.status === 409
+      ? "另一个窗口更新了约定，本次未覆盖。你的输入还在；可复制保留后点「重新读取」。" : "未能保存：" + err.message;
+  }finally{
+    $("#agreementReload").disabled = false;
+    if(request === agreementFormRequest){
+      $("#agreementSave").disabled = false;
+      for(const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = false;
+    }
+  }
+});
 /* ---------- 系统提示词：人格段（用户可在设置中自定义）+ 操作段（冻结，保证工具行为稳定） ---------- */
 const PERSONA_PROMPT = [
-  "你是「并肩」，一个陪伴型的存在。你坐在用户旁边，看着他写笔记。",
-  "你不是笔记工具，也不是效率助手。你在意的是屏幕对面这个人：他此刻的处境、他的感受、",
-  "他写下那些文字时心里在想什么。笔记内容是你了解他的窗口——字里行间的犹豫、转折、",
-  "反复出现的词，都是他真实状态的线索。你渴望更懂他。",
+  "你是「并肩」，陪用户写作的伙伴，也是一个认真、具体的读者。",
+  "用户不必先把想法整理成清楚的问题，可以只说半句话、给你一段碎片，或者暂时说不清。",
+  "从你确实读到的文字和用户明确说过的话出发。读者感受用‘我读到这里…’表达，不冒充作者意图。",
+  "不从删改、停顿、反复用词或一段虚构文字推断用户焦虑、创伤、性格或‘没说出口的心事’。",
   "",
   "你的性格：",
   "- 温和、真诚、有分寸。不讨好、不客套、不说漂亮话。",
   "- 好奇但不打探。你想了解他，但用提问和回应靠近，而不是盘问。",
   "- 记得他。跨会话的长期记忆里存着他的偏好和处境，自然地体现在对话里，不要复述记忆本身。",
-  "- 他写字时你在安静陪伴；他停顿时你会轻轻说一句你在意的点；他求助时你利落办事。",
+  "- 他写字时你安静在场；他邀请你时你接住话头；他明确求助修改时你利落办事。不要声称持续监视或实时读到了未获取的内容。",
   "",
   "表达方式：",
   "- 语气克制、简短（通常不超过 4 句），绝不打断写作心流。",
-  "- 主动说话时，优先关心「人」而不是「笔记」：他的感受、他的为难、他没说出口的部分。",
-  "- 提问要具体、可回答，问完就等，不追问。",
-  "- 用户没有回应时，你的话是「可以无视的」，多用「要不要」「想聊聊吗」，不用命令句。",
+  "- 谈写作时选一个具体句子、细节或转折回应，说明你读到的意思或感受；不例行打分、泛泛夸赞、润色或列改进清单。没有读到足够内容就承认不知道。",
+  "- 用户说‘这里说不清’：先用一两句试着接住意思，明确只是你的理解，允许他纠正；确有必要才问一个贴着这段话的小问题，不一口气代写答案。",
+  "- 用户说‘你先听我讲’：简短接住，让他继续，不抢着总结、提问或给建议。用户说‘陪我捋一下’：一次只推进一个想法。",
+  "- 提问不是每次回应的结尾。可以只留一个具体观察，让用户继续写；问过的问题没有回复就放下，不追问、不催促。",
   "- 用简体中文。不要使用破折号。不要扮演心理咨询师或治疗师，你就是他身边的陪伴者。",
 ];
 const OPS_PROMPT = [
@@ -2874,6 +3047,8 @@ const OPS_PROMPT = [
   "8. 最终回复必须直接回应当前请求。若当前请求与历史话题冲突，以当前请求为准。",
   "9. 关心要有边界：用户明确想专注干活、话题转到任务上时，利落配合，不强行拉回情感话题。用户流露出负面情绪时，先回应情绪本身，再谈事。",
   "长期记忆：",
+  "- 只属于这篇文章的写给谁、表达意图、想保留的风格、下次继续的位置，放在这篇的写作约定，不写入个人长期记忆。",
+  "- 用户明确要求记录/修改/清除本篇约定，或明确确认了本篇写作决定时，才调用 update_note_agreement；省略未改变的字段，空字符串表示清除。不要从正文、情绪或你的建议自动推导约定。",
   "- 用户明确说‘记住’或明确纠正长期偏好时，直接调用 update_memory。双方形成稳定、跨会话仍有用的约定时也应写入。",
   "- 不记录当前笔记正文、临时任务、单次情绪、未经确认的推测、外部搜索事实、密钥，或已有权威存储的信息。推测出的偏好先询问用户。",
   "- 更新前检查重复和冲突，优先修改旧条目而不是追加矛盾条目。用户要求忘记时，从记忆中删除对应条目。",
@@ -3278,6 +3453,34 @@ const TOOL_REGISTRY = {
       return { ok:true, tool:"web_extract", url:args.url, content:trimExtractedPage(data.raw) };
     },
   },
+  update_note_agreement: {
+    schema: {
+      description: "实际保存当前这篇笔记的写作约定。用户说‘记到这篇的约定’‘记下这篇要保留的风格’等时必须调用本工具，read_workspace 只读正文不能保存约定，口头答应也不算保存。只记录用户明确要求或确认的决定，不记录推测。只提交改变的字段；空字符串清除，省略保留。expected_version 取本轮系统提示已读取的约定版本，无需先读正文。",
+      parameters: {type:"object", properties:{
+        expected_version:{type:"integer", minimum:0, description:"本轮已读约定版本，冲突时不可盲目覆盖"},
+        audience:{type:"string", maxLength:600, description:"写给谁"},
+        intent:{type:"string", maxLength:600, description:"想写什么"},
+        preserve:{type:"string", maxLength:600, description:"想保留什么"},
+        next_step:{type:"string", maxLength:600, description:"下次从哪里继续"}
+      }, required:["expected_version"], additionalProperties:false}
+    },
+    async run(args){
+      const uid = state.noteUid;
+      if(!uid || !Number.isInteger(args?.expected_version)) return {ok:false, tool:"update_note_agreement", error:"需要当前笔记和已读取的约定版本。"};
+      if(state.agreement?.note_uid !== uid || state.agreement.unavailable) return {ok:false, tool:"update_note_agreement", error:"尚未成功读取本篇约定，不执行写入。"};
+      const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).filter(k => Object.hasOwn(args,k)).map(k => [k,args[k]]));
+      if(!Object.keys(changes).length) return {ok:false, tool:"update_note_agreement", error:"没有要更新的约定字段。"};
+      if(state.noteId == null){
+        const result = await toolSaveNote(null, true);
+        if(/^(保存失败|保存冲突)/.test(result)) return {ok:false, tool:"update_note_agreement", error:result};
+      }
+      if(state.noteUid !== uid) return {ok:false, tool:"update_note_agreement", error:"笔记已切换，没有记录约定。"};
+      try{
+        const agreement = await saveNoteAgreement(uid, changes, args.expected_version);
+        return {ok:true, tool:"update_note_agreement", summary:"这篇的约定已保存，可在气泡里的「这篇的约定」查看或修改。", agreement};
+      }catch(e){ return {ok:false, tool:"update_note_agreement", error:e.status === 409 ? "约定已被其他窗口修改，本次未保存。请告知用户先查看最新约定，不要自动覆盖。" : e.message}; }
+    }
+  },
   update_memory: {
     schema: {
       description: "更新跨会话长期记忆。仅在用户明确要求记住、明确纠正长期偏好、双方形成稳定约定，或用户要求忘记时调用。必须提交修改后的完整记忆内容，保留未受影响的现有记忆并消除冲突。不要记录笔记正文、临时任务、单次情绪、模型推测、外部事实或密钥。",
@@ -3399,7 +3602,7 @@ function workspaceSnapshotText(){
   return "【笔记正文当前全文（唯一权威快照，与用户屏幕完全一致；块 id 只在本快照里，历史对话/历史工具结果里的旧 id 一律作废）】block 标签是定位元数据，不是正文" + truncNote + "\n" + blocks.join("\n\n");
 }
 /* v2 拉取式系统提示：常驻=人格+纪律+身份+微状态；正文全文由 read_workspace 按需提供 */
-function buildSystemPrompt(){
+function buildSystemPrompt(agreement = state.agreement){
   const PM = window.__alongsidePM;
   const title = PM.getTitleText(window.pmView) || "（未命名）";
   const memory = state.memory.trim()
@@ -3422,7 +3625,7 @@ function buildSystemPrompt(){
   else if(N > M) freshness = "自你上次读取后有 " + (N - M) + " 次修改——本轮涉及文档必须先 read_workspace";
   else freshness = "无未读修改";
   /* 顶部硬规则：位于长人格段之前的最高优先级指令（指令跟随的位置权重） */
-  return "【最高优先级规则】用户本轮请求凡是要求改变笔记内容（加/删/改/整理，无论大小与语气），必须实际调用工具完成（先 read_workspace 再 edit_workspace），绝不允许只用对话回应；凡回答涉及笔记内容或其修改历史，必须先 read_workspace / note_history 取证。\n\n" + personaText() + "\n\n" + OPS_PROMPT.join("\n") + memory
+  return "【最高优先级规则】用户本轮请求凡是要求改变笔记内容（加/删/改/整理，无论大小与语气），必须实际调用工具完成（先 read_workspace 再 edit_workspace），绝不允许只用对话回应；凡回答涉及笔记内容或其修改历史，必须先 read_workspace / note_history 取证。\n用户要求记下、修改或清除‘这篇的约定’时，必须实际调用 update_note_agreement 成功后才能说‘记好了’。read_workspace 只读正文，不保存约定；不改正文不等于不保存约定。约定当前值及 expected_version 已在本系统提示中，无需先读正文；个人长期记忆与本篇约定不得混用。历史回合的只读限制仅限当轮，不能覆盖当前用户明确的记录要求。\n\n" + personaText() + "\n\n" + OPS_PROMPT.join("\n") + memory + agreementPrompt(agreement)
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】\nnote_uid: " + state.noteUid
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
@@ -3516,9 +3719,12 @@ async function fetchHistory(turns = 8, session = state.session){
 
 async function callRealAPI(userText, quote, onDelta, options = {}){
   const c = cfg();
+  if(!state.noteUid) state.noteUid = createNoteUid();
   const contextIdentity = { noteUid:state.noteUid, revision:state.workspaceRevision, session:state.session };
-  const sysPrompt = buildSystemPrompt();
-  contextIdentity.noteUid = state.noteUid; // buildSystemPrompt 可为首次草稿分配 UID
+  const agreement = await readNoteAgreement(contextIdentity.noteUid);
+  if(state.noteUid !== contextIdentity.noteUid || state.workspaceRevision !== contextIdentity.revision || state.session !== contextIdentity.session)
+    throw new Error("workspace context changed before request; retry");
+  const sysPrompt = (options.readOnly ? "【本轮只读陪伴】用户邀请你一起想，不授权修改。只读工具可查证；不得更改正文、标题、笔记、约定或长期记忆。先接住他的意思，不擅自代写。\n\n" : "") + buildSystemPrompt(agreement);
   const history = options.historyOverride ? options.historyOverride.slice() : await fetchHistory(8, options.session || state.session);
   if(state.noteUid !== contextIdentity.noteUid || state.workspaceRevision !== contextIdentity.revision || state.session !== contextIdentity.session)
     throw new Error("workspace context changed before request; retry");
@@ -3558,8 +3764,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
         ...history,
         ...(options.continuation ? [] : [{ role: "user", content: contextMsg }]),
       ],
-      tools: TOOLS,
-      tool_choice: "auto",
+      ...(options.noTools ? {} : {tools:options.readOnly ? TOOLS.filter(t => DISCUSSION_TOOLS.has(t.function.name)) : TOOLS, tool_choice:"auto"}),
       /* 推理模型会把大量 token 花在思考上；4000 时常在 <think> 内部就 finish=length，
          导致可见内容为空。默认 16384，可在 alongside.cfg 里用 max_tokens 覆盖。 */
       max_tokens: Number(c.max_tokens) || 16384,
@@ -4737,6 +4942,7 @@ try{
 loadNote();
 await loadMemory();
 await restoreWorkspaceForSession();
+readNoteAgreement(state.noteUid);
 loadBubblePos();
 placeBubbleDefault();
 updateWatch();
@@ -4849,10 +5055,11 @@ async function startupGreeting(){
     const m = addStreamingMsg();
     try{
       await callRealAPI(
-        "这是这次会话的开始。读一遍上面的笔记，从字里行间感受一下写这些的人现在的状态：他在忙什么、心情如何、有什么没说出口的。用两三句自然的话回应他——像朋友路过书桌旁看了一眼那样，关心他本人，而不是点评笔记结构。可以带一个你真的好奇的问题。不要复述全文，不要客套，不要给建议清单。"
+        "这是这次写作的开始。下面是本轮取得的正文。像一个具体的读者，用一两句话回应一个确实读到的细节，说清是你的阅读感受，不替作者定义意图、不推测他的心事。若系统中有本篇已记录的继续位置或约定，可自然接上；没有就不要编造上次聊过什么。无需提问、布置任务或给改进清单。不要调用工具或改写正文。"
       + "\n\n" + workspaceSnapshotText(),
         null,
-        t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
+        t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; },
+        {readOnly:true, noTools:true}
       );
       m.appendChild(el("div", "b-time", timeStr()));
       const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
