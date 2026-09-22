@@ -2349,7 +2349,11 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   addAIMsg({
     body,
-    actions: normalized.some(tc => tc.function.name === "edit_workspace") ? [{ label:"撤销修改", onClick:()=>undoWorkspaceChange() }] : null,
+    /* 直接模式：edit_workspace 后挂"撤销修改"（回滚快照）。
+       审阅模式不挂——撤销/应用由工作区提案条承载，应用后再留这个按钮
+       既多余又会把已转正的修改回滚出账本外（用户点错就乱）。 */
+    actions: normalized.some(tc => tc.function.name === "edit_workspace") && !proposalModeOn()
+      ? [{ label:"撤销修改", onClick:()=>undoWorkspaceChange() }] : null,
     meta:{kind:"response_after_tool"}, skipLog:true,
   });
   await logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool"}, status:"complete" });
