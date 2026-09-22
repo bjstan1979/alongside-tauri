@@ -3554,7 +3554,15 @@ function noteToMarkdown(){
   catch(e){ dlogErr("export", "PM 序列化失败: " + e.message); return "\n"; }
 }
 function downloadMD(){
-  const blob = new Blob([MD_HEAD + noteToMarkdown()], {type: "text/markdown;charset=utf-8"});
+  /* 下载文件面向人读/外部工具：行尾硬换行标记 \（CommonMark；docToMarkdown 的标准输出）
+     转为真实换行——库内 md 保留 \ 以便往返，出口文件不带走。围栏代码块内不动
+     （``` 围栏里的 \ 可能是真实代码，如 shell 续行符；mindmap/diagram 源码同理）。 */
+  let fence = false;
+  const body = noteToMarkdown().split("\n").map(l => {
+    if(/^\s*(```|~~~)/.test(l)) fence = !fence;
+    return fence ? l : l.replace(/\\+$/, "");
+  }).join("\n");
+  const blob = new Blob([MD_HEAD + body], {type: "text/markdown;charset=utf-8"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = (NOTE_NAME.replace(/ · 草稿$/,"") || "alongside笔记") + ".md";
