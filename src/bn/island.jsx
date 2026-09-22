@@ -328,14 +328,18 @@ function bindAnchorEvents(){
         if(pos == null) return;
       }
       const anchorVal = { id: bid, pos };
-      /* 切换语义（按块判定）：再点已下锚的块 = 取消该锚（a、b 同指一块时一并取消）；
-         未下锚的块：a 空填 a，否则替换 b。取消的精确入口是点徽章 */
-      const same = w => ctx.anchors[w] && ctx.anchors[w].id === bid;
+      /* 位置级语义（与位置级徽章一致）：同位（同块且位置相近）再点 = 取消该锚；
+         异位（哪怕同一块——表格内换格、段内换句）= 新锚位：a 空填 a，b 空填 b，
+         两锚都在 = 替换 b（最新指向优先）。取消的精确入口是点徽章。
+         按块判定的旧语义在表格里表现混乱：整表一个块 id，换格点击被当成
+         "再点已下锚的块"而误取消——用户实测报告的"锚点跳来跳去"根因 */
+      const NEAR = 3;
+      const hitAt = an => an && an.id === bid && Math.abs(pos - an.pos) <= NEAR;
       let na = ctx.anchors.a, nb = ctx.anchors.b;
-      if(same("a") && same("b")){ na = null; nb = null; }
-      else if(same("a")) na = null;
-      else if(same("b")) nb = null;
+      if(hitAt(na)) na = null;
+      else if(hitAt(nb)) nb = null;
       else if(!na) na = anchorVal;
+      else if(!nb) nb = anchorVal;
       else nb = anchorVal;
       setAnchors(na, nb);
     }catch(err){

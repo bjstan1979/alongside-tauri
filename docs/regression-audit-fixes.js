@@ -333,7 +333,7 @@ const model = http.createServer((req, res) => {
     && focusState.dimCount >= 2 && !focusState.dimmed.includes("乙段")
     && focusState.dimsOff === 0 && focusState.storedOff === "0", JSON.stringify(focusState));
 
-  // 锚点（阶段2 BN 版）：块 id 引用。Ctrl+点击语义由 island capture click 实现（切换式：再点已下锚的块=取消该锚）。
+  // 锚点（阶段2 BN 版）：块 id + 精确位置。Ctrl+点击语义（位置级）：同位再点=取消该锚；异位（含同块换格）=新锚位。
   // 快照 marks（anchor1/anchor2）+ insert_image 锚点路径（pmCalcImageAnchor）联动验证。
   const anchorTest = await page.evaluate(async () => {
     const BN = window.__alongsideBN, PM = window.__alongsidePM;
@@ -386,7 +386,7 @@ const model = http.createServer((req, res) => {
     return r0;
   });
   check("锚点双标记与快照 marks（BN 块 id 版）", anchorTest.wA === "a" && anchorTest.wB === "b" && anchorTest.badgeA && anchorTest.badges === 2 && anchorTest.markA && anchorTest.markB, JSON.stringify(anchorTest).slice(0, 300));
-  check("Ctrl+点击同块切换取消锚点", anchorTest.toggleOff.a == null && anchorTest.toggleOff.b != null && anchorTest.toggleBack.a != null && anchorTest.toggleBack.b != null, JSON.stringify({ off: anchorTest.toggleOff, back: anchorTest.toggleBack }));
+  check("Ctrl+点击同位切换取消锚点（位置级语义）", anchorTest.toggleOff.a == null && anchorTest.toggleOff.b != null && anchorTest.toggleBack.a != null && anchorTest.toggleBack.b != null, JSON.stringify({ off: anchorTest.toggleOff, back: anchorTest.toggleBack }));
   check("锚点定位 insert_image 路径与徽章取消", anchorTest.calcAnchor.ok && anchorTest.calcText.ok && anchorTest.afterBadgeClick.a == null && anchorTest.afterBadgeClick.b != null, JSON.stringify({ calcA: anchorTest.calcAnchor, calcT: anchorTest.calcText, after: anchorTest.afterBadgeClick }));
 
   // 行动清单（BN 原生块）：点击条目直接编辑、Enter 拆条目、checkbox 点击切完成态。
