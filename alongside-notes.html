@@ -733,6 +733,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   width:100%; display:flex; align-items:center; gap:10px; text-align:left;
   border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:10px;
   padding:11px 12px; cursor:pointer; font-family:var(--font);
+  font-size:13.33px;   /* button 行原本吃浏览器默认 13.33px，div 行继承 16px——显式统一两种元素 */
 }
 .settings-item:hover{ border-color:var(--accent-line); background:var(--accent-soft); }
 .settings-item i:first-child{ color:var(--accent); font-size:17px; }
@@ -1017,7 +1018,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
       <button class="settings-item" data-settings-view="theme">
         <i class="ph ph-palette"></i><span>外观<small>纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
       </button>
-      <div class="settings-item" style="cursor:default">
+      <div class="settings-item" id="reviewRow" title="点击整行或开关切换修改预览">
         <i class="ph ph-eye-square"></i><span>修改先预览<small>并肩的修改先呈现，应用后才生效</small></span>
         <button id="reviewToggle" class="pill-toggle" title="切换修改预览">开</button>
       </div>
@@ -3792,18 +3793,21 @@ $("#cfgReset").addEventListener("click", async ()=>{
   showToast("已恢复示例笔记");
 });
 $("#memoryReload").addEventListener("click", loadMemory);
-/* 修改预览（审阅模式）开关：默认开；关闭则并肩修改直接生效（回到旧行为） */
+/* 修改预览（审阅模式）开关：默认开；关闭则并肩修改直接生效（回到旧行为）。
+   整行可点（与相邻导航行一致的悬停/指针反馈）；开关本体点击 stopPropagation 防止双次切换 */
 function syncReviewToggle(){
   const b = $("#reviewToggle");
   if(b){ const on = proposalModeOn(); b.textContent = on ? "开" : "关"; b.setAttribute("aria-pressed", on ? "true" : "false"); }
 }
-$("#reviewToggle").addEventListener("click", () => {
+function toggleReview(){
   const on = !proposalModeOn();
   localStorage.setItem("alongside.review", on ? "1" : "0");
   if(!on && activeProposal) confirmProposal("applied");   // 关审阅：未决提案立即转正，不丢修改
   syncReviewToggle();
   showToast(on ? "已开启：并肩的修改会先预览，应用后生效" : "已关闭：并肩的修改将直接生效");
-});
+}
+$("#reviewToggle").addEventListener("click", e => { e.stopPropagation(); toggleReview(); });
+$("#reviewRow").addEventListener("click", toggleReview);
 /* 陪伴人格：自定义存 localStorage（清空＝默认）；操作段永不受影响 */
 $("#personaSave").addEventListener("click", ()=>{
   const t = $("#personaEditor").value.trim().slice(0, 6000);
