@@ -25,8 +25,14 @@ async function beautifyNote(){
 
 /* ---------- 格式工具栏 ---------- */
 function execFmt(cmd){
-  if(cmd === "insertUnorderedList"){ window.__alongsidePM.pmToggleBulletList(window.pmView); saveAll(); return; }
-  if(cmd === "insertOrderedList"){ showToast("有序列表请直接用 1. 开头书写"); return; }
+  if(cmd === "insertUnorderedList" || cmd === "insertOrderedList"){
+    const method = cmd === "insertUnorderedList" ? "pmToggleBulletList" : "pmToggleOrderedList";
+    const toggle = window.__alongsidePM?.[method];
+    const err = typeof toggle === "function" ? toggle(window.pmView) : "编辑器还没就绪";
+    if(err) showToast(err);
+    else { saveAll(); updateWatch(); }
+    return;
+  }
   if(cmd.startsWith("hl-")){ window.__alongsidePM.pmToggleMark(window.pmView, "highlight", cmd.slice(3)); saveAll(); return; }
   const err = window.__alongsidePM.pmToggleMark(window.pmView, cmd);   // null=成功，字符串=失败原因
   if(err) showToast(err);

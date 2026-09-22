@@ -8147,13 +8147,15 @@ ${md2}
     }
   }
   function execFmt(cmd) {
-    if (cmd === "insertUnorderedList") {
-      window.__alongsidePM.pmToggleBulletList(window.pmView);
-      saveAll();
-      return;
-    }
-    if (cmd === "insertOrderedList") {
-      showToast("\u6709\u5E8F\u5217\u8868\u8BF7\u76F4\u63A5\u7528 1. \u5F00\u5934\u4E66\u5199");
+    if (cmd === "insertUnorderedList" || cmd === "insertOrderedList") {
+      const method = cmd === "insertUnorderedList" ? "pmToggleBulletList" : "pmToggleOrderedList";
+      const toggle = window.__alongsidePM?.[method];
+      const err2 = typeof toggle === "function" ? toggle(window.pmView) : "\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA";
+      if (err2) showToast(err2);
+      else {
+        saveAll();
+        updateWatch();
+      }
       return;
     }
     if (cmd.startsWith("hl-")) {

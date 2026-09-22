@@ -30,10 +30,16 @@ span[data-background-color="purple"] { background-color: #cfaaf5; }
 
 /* 斜杠菜单弹层实底：BN 0.54 的 SuggestionMenuController 用 mantine Stack 直接搭面板
    （.bn-suggestion-menu），不经 mantine-Menu-dropdown，官方实底规则选择器不命中 →
-   整个选项框透明、文字浮在正文上。按官方菜单同款变量补实底。 */
-.bn-suggestion-menu {
+   整个选项框透明、文字浮在正文上。浮动格式栏也会在缺少主题变量的 portal 中
+   失去背景；两者共用官方菜单变量和实色兜底。 */
+.bn-suggestion-menu,
+.bn-formatting-toolbar {
   /* !important：运行时注入的 mantine 样式在级联中位于 <link> 之后，同特异性会压过本规则 */
   background-color: var(--bn-colors-menu-background, #ffffff) !important;
+}
+.bn-formatting-toolbar {
+  /* Portal 也可能缺少菜单文字变量；防止夜间继承正文浅色字，落在白底上。 */
+  color: var(--bn-colors-menu-text, #3f3f3f);
 }
 
 /* 导图外壳沿用写作桌的字体与主题；SVG 内嵌独立配色，导出无需依赖这里。 */

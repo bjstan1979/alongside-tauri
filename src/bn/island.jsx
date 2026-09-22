@@ -6,6 +6,7 @@ import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuI
 import { BlockNoteView } from "@blocknote/mantine";
 import { BlockNoteEditor, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
 import Persistence from '../../alongside-core.js';
+import { toggleList } from './list-format.js';
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/core/style.css";   /* BN 调色板：data-style-type 颜色/高亮的视觉规则（缺它高亮无色） */
 import "./ui-overrides.css";            /* 行内荧光笔加深 + 显式光标兜底（须在 core 样式之后导入） */
@@ -862,7 +863,8 @@ const api = {
     else return "不支持的格式: " + mark;
     return null;
   }, "编辑器未初始化"),
-  pmToggleBulletList: () => withEditor(editor => { editor.toggleBulletList(); return null; }, "编辑器未初始化"),
+  pmToggleBulletList: () => withEditor(editor => toggleList(editor, "bulletListItem"), "编辑器未初始化"),
+  pmToggleOrderedList: () => withEditor(editor => toggleList(editor, "numberedListItem"), "编辑器未初始化"),
   pmApplyHeading: (view, cls) => withEditor(editor => {
     const b = editor.getTextCursorPosition().block;
     if(cls === "para"){ editor.updateBlock(b, { type: "paragraph" }); return null; }
