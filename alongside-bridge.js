@@ -9,6 +9,7 @@
    浏览器打开 http://localhost:8787/alongside-notes.html
    数据库文件：同目录 alongside.db，可直接用 sqlite3 命令查看 */
 "use strict";
+const DocumentCodec = require('./alongside-core.js');
 const http = require("http");
 const zlib = require("zlib");
 const { execFile } = require("child_process");
@@ -159,6 +160,11 @@ for(const [name, type] of [
 }
 try{ db.exec(`ALTER TABLE notes ADD COLUMN version INTEGER NOT NULL DEFAULT 1`); }
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+// Additive migration: legacy rows stay untouched until the next editor save.
+for(const table of ['notes', 'note_revisions']){
+  try{ db.exec(`ALTER TABLE ${table} ADD COLUMN content_json TEXT`); }
+  catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+}
 try{ db.exec(`ALTER TABLE note_revisions ADD COLUMN blocks_json TEXT`); }   // 块级变更绑定（一期半）
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 for(const [name,type] of [["session","TEXT"],["source_message_id","INTEGER"],["restored_from","INTEGER"]]){
@@ -476,14 +482,16 @@ route("GET", "/api/messages", async ({ u, res, USER }) => {
 });
 // 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
 route("POST", "/api/session", async ({ req, res, USER }) => {
-  const { action, session, note_uid } = JSON.parse(await readBody(req));
+  const { action, session, note_uid, activate = true } = JSON.parse(await readBody(req));
   if(note_uid != null && !/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(String(note_uid)))
     return json(res, 400, { error:"invalid note_uid" });
   const putState = (key, value) => db.prepare("INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key + USER, value);
   if(action === "new"){
     const s = "s-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex");
-    putState("cur_session_", s);
-    putState("cur_note_uid_", note_uid ? String(note_uid) : "");
+    if(activate !== false){
+      putState("cur_session_", s);
+      putState("cur_note_uid_", note_uid ? String(note_uid) : "");
+    }
     log("新会话:", s, note_uid || "");
     return json(res, 200, { session:s, note_uid:note_uid || null });
   }
@@ -508,6 +516,9 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
   const session = String(b.session || "default").slice(0, 300);
   const contentMd = String(b.content_md);
   const contentHtml = b.content_html == null ? null : String(b.content_html);
+  let contentJson;
+  try{ contentJson = DocumentCodec.encode(b.content_json); }
+  catch(e){ return json(res, 400, {error:e.message}); }
   const words = countWords(contentMd);
   const expectedVersion = b.expected_version == null ? null : Number(b.expected_version);
   if(expectedVersion != null && (!Number.isInteger(expectedVersion) || expectedVersion < 1))
@@ -518,19 +529,21 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
   /* 身份只认 note_uid（旧客户端暂可用 id）。标题和 session 从不参与匹配，
      因而同名同内容笔记也不会互相覆盖。 */
   let existing = requestedUid
-    ? db.prepare("SELECT id, note_uid, version FROM notes WHERE note_uid=? AND user=?").get(requestedUid, USER)
-    : (b.id ? db.prepare("SELECT id, note_uid, version FROM notes WHERE id=? AND user=?").get(Number(b.id), USER) : null);
+    ? db.prepare("SELECT id, note_uid, version, content_json FROM notes WHERE note_uid=? AND user=?").get(requestedUid, USER)
+    : (b.id ? db.prepare("SELECT id, note_uid, version, content_json FROM notes WHERE id=? AND user=?").get(Number(b.id), USER) : null);
   if(b.id && existing && Number(b.id) !== existing.id)
     return json(res, 409, { error:"note identity mismatch", id:existing.id, note_uid:existing.note_uid });
   if((requestedUid || b.id) && !existing && b.id) return json(res, 404, { error:"note not found" });
   if(existing){
+    if(existing.content_json && !contentJson)
+      return json(res, 409, {error:'structured document required; refresh the editor before saving'});
     if(expectedVersion == null)
       return json(res, 409, { error:"expected_version required for existing note", id:existing.id, note_uid:existing.note_uid, version:existing.version });
     if(expectedVersion !== existing.version)
       return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid, version:existing.version });
-    const r = db.prepare(`UPDATE notes SET session=?, title=?, content_md=?, content_html=?, words=?,
+    const r = db.prepare(`UPDATE notes SET session=?, title=?, content_md=?, content_html=?, content_json=?, words=?,
       version=version+1, updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?`)
-      .run(session, title, contentMd, contentHtml, words, existing.id, USER, existing.version);
+      .run(session, title, contentMd, contentHtml, contentJson, words, existing.id, USER, existing.version);
     if(!r.changes) return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid });
     return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, version:existing.version + 1, updated:true });
   }
@@ -538,8 +551,8 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
     return json(res, 409, { error:"note_uid already exists" });
   let uid = requestedUid || noteUid();
   while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid)) uid = noteUid();
-  const r = db.prepare("INSERT INTO notes (user, note_uid, session, title, content_md, content_html, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
-    .run(USER, uid, session, title, contentMd, contentHtml, words);
+  const r = db.prepare("INSERT INTO notes (user, note_uid, session, title, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)")
+    .run(USER, uid, session, title, contentMd, contentHtml, contentJson, words);
   log("笔记保存:", uid, title.slice(0, 30), words + "字");
   return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, version:1, updated:false });
 });
@@ -620,13 +633,16 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
   const b = JSON.parse(await readBody(req) || "{}");
   if(!b.note_uid || typeof b.content_md !== "string" || !["user","agent","system"].includes(b.origin))
     return json(res, 400, { error: "note_uid, content_md, origin(user|agent|system) required" });
+  let contentJson;
+  try{ contentJson = DocumentCodec.encode(b.content_json); }
+  catch(e){ return json(res, 400, {error:e.message}); }
   const note = db.prepare("SELECT note_uid FROM notes WHERE note_uid=? AND user=?").get(String(b.note_uid), USER);
   if(!note) return json(res, 404, { error: "笔记不存在，修订不入账（防孤儿账目）" });
   const source = b.source_message_id == null ? null : db.prepare("SELECT id, session, turn_id FROM messages WHERE id=? AND user=? AND role='assistant' AND text!=''").get(Number(b.source_message_id), USER);
   if(b.source_message_id != null && (!source || b.origin !== "user")) return json(res, 400, {error:"无效的收录来源"});
   /* 去重：与该笔记最新修订内容一致则跳过（系统替换/空转/未产生实际变更） */
-  const last = db.prepare("SELECT seq, content_md FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1").get(String(b.note_uid), USER);
-  if(last && last.content_md === b.content_md)
+  const last = db.prepare("SELECT seq, content_md, content_json FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1").get(String(b.note_uid), USER);
+  if(last && last.content_md === b.content_md && DocumentCodec.equal(last.content_json && JSON.parse(last.content_json), contentJson && JSON.parse(contentJson)))
     return json(res, 200, { ok: true, skipped: true, seq: last.seq, revision_seq: last.seq });
   /* 块级绑定：{改:[{id,type,before,after}],增:[{id,type,after}],删:[{id,type,before}]}；
      全量替换（system 代际切换）无意义传 null */
@@ -643,13 +659,13 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
     }catch(e){ blocksJson = null; }
   }
   const seq = (last ? last.seq : 0) + 1;
-  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json, session, source_message_id)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json, session, source_message_id, content_json)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(USER, String(b.note_uid), seq, b.origin,
       b.origin === "agent" ? "并肩" : b.origin === "user" ? "你" : "系统",
       source ? source.turn_id : b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
       b.tool_name ? String(b.tool_name) : null, b.summary ? String(b.summary).slice(0, 300) : null,
-      b.content_md, b.content_md.length, blocksJson, source?.session || (b.session ? String(b.session) : null), source?.id || null);
+      b.content_md, b.content_md.length, blocksJson, source?.session || (b.session ? String(b.session) : null), source?.id || null, contentJson);
   /* 保留策略：每篇笔记最多 500 条，超出修剪最旧 */
   const keep = 500;
   const oldest = db.prepare("SELECT seq FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1 OFFSET ?").get(String(b.note_uid), USER, keep - 1);
@@ -754,17 +770,19 @@ route("POST", "/api/note-revisions/restore", async ({req,res,USER}) => {
   const note=db.prepare("SELECT * FROM notes WHERE note_uid=? AND user=?").get(String(b.note_uid || ""),USER);
   if(!target || !note) return json(res,404,{error:"笔记或版本不存在"});
   if(!Number.isInteger(b.expected_version) || b.expected_version !== note.version) return json(res,409,{error:"笔记已变化，请重新打开来路再恢复"});
-  if(note.content_md === target.content_md) return json(res,200,{ok:true,unchanged:true,note});
+  const targetJson = DocumentCodec.encode(target.content_json);
+  const same = (a,b) => a?.content_md === b.content_md && DocumentCodec.equal(a?.content_json && JSON.parse(a.content_json), b.content_json && JSON.parse(b.content_json));
+  if(same(note,target)) return json(res,200,{ok:true,unchanged:true,note});
   db.exec("BEGIN IMMEDIATE");
   try{
-    let last=db.prepare("SELECT seq,content_md FROM note_revisions WHERE user=? AND note_uid=? ORDER BY seq DESC LIMIT 1").get(USER,note.note_uid);
+    let last=db.prepare("SELECT seq,content_md,content_json FROM note_revisions WHERE user=? AND note_uid=? ORDER BY seq DESC LIMIT 1").get(USER,note.note_uid);
     let seq=last?.seq || 0;
-    const insert=db.prepare("INSERT INTO note_revisions(user,note_uid,seq,origin,actor,summary,content_md,content_len,session,restored_from) VALUES (?,?,?,'user','你',?,?,?,?,?)");
-    if(last?.content_md !== note.content_md) insert.run(USER,note.note_uid,++seq,"恢复前的版本",note.content_md,note.content_md.length,note.session,null);
-    insert.run(USER,note.note_uid,++seq,"恢复至第 " + target.seq + " 版",target.content_md,target.content_md.length,note.session,target.id);
+    const insert=db.prepare("INSERT INTO note_revisions(user,note_uid,seq,origin,actor,summary,content_md,content_len,session,restored_from,content_json) VALUES (?,?,?,'user','你',?,?,?,?,?,?)");
+    if(!same(last,note)) insert.run(USER,note.note_uid,++seq,"恢复前的版本",note.content_md,note.content_md.length,note.session,null,note.content_json);
+    insert.run(USER,note.note_uid,++seq,"恢复至第 " + target.seq + " 版",target.content_md,target.content_md.length,note.session,target.id,targetJson);
     const title=(target.content_md.match(/^#\s+(.+)$/m)?.[1] || note.title).slice(0,300);
-    const changed=db.prepare("UPDATE notes SET content_md=?,content_html=NULL,title=?,words=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?")
-      .run(target.content_md,title,countWords(target.content_md),note.id,USER,b.expected_version);
+    const changed=db.prepare("UPDATE notes SET content_md=?,content_json=?,content_html=NULL,title=?,words=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?")
+      .run(target.content_md,targetJson,title,countWords(target.content_md),note.id,USER,b.expected_version);
     if(!changed.changes) throw new Error("笔记已变化，恢复未执行");
     db.exec("COMMIT");
     return json(res,200,{ok:true,revision_seq:seq,note:db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(note.id,USER)});
@@ -936,6 +954,7 @@ const server = http.createServer(async (req, res) => {
       ["/alongside-notes.html", "alongside-notes.html"],
       ["/alongside-pm.js", "alongside-pm.js"],
       ["/alongside-md.js", "alongside-md.js"],
+      ["/alongside-core.js", "alongside-core.js"],
       ["/alongside-pm.css", "alongside-pm.css"],
       ["/vendor/mermaid.min.js", "vendor/mermaid.min.js"],   // 本地优先：mermaid 11.17.2 已 vendored，离线可用
     ]);

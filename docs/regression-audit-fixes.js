@@ -10,7 +10,7 @@ const os = require("os");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-audit-fixes-"));
-for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
+for(const f of ["alongside-core.js","alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
 const TOKEN = "AUDIT_FIX_TOKEN";
@@ -268,11 +268,14 @@ const model = http.createServer((req, res) => {
 
   const failedSwitch = await page.evaluate(async targetUid => {
     const before = {uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),html:workspaceHTML()};
-    /* BN 内核：全量替换入口是 island setEditorHTML——强制失败验证原子保持 */
+    /* Both legacy HTML and authoritative JSON imports must fail atomically. */
     const original = window.__alongsidePM.setEditorHTML;
+    const originalDocument = window.__alongsidePM.setDocument;
     window.__alongsidePM.setEditorHTML = () => { throw new Error("forced parse failure"); };
+    window.__alongsidePM.setDocument = () => { throw new Error("forced parse failure"); };
     const result = await toolLoadNote(targetUid);
     window.__alongsidePM.setEditorHTML = original;
+    window.__alongsidePM.setDocument = originalDocument;
     return {before,after:{uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),html:workspaceHTML()},result};
   }, switchedLoad.sourceUid);
   check("load 解析失败时屏幕与身份原子保持原状", failedSwitch.before.uid === failedSwitch.after.uid && failedSwitch.before.session === failedSwitch.after.session && failedSwitch.before.title === failedSwitch.after.title && failedSwitch.before.html === failedSwitch.after.html && failedSwitch.result.includes("均未切换"), JSON.stringify(failedSwitch));
@@ -750,7 +753,7 @@ const model = http.createServer((req, res) => {
 
   // 真实旧 schema 迁移：重复非空 UID 与缺失 UID 都只能重新编号，任何笔记行都不能被删除。
   const migDir = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-uid-migration-"));
-  for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
+  for(const f of ["alongside-core.js","alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(migDir, f));
   const legacy = new DatabaseSync(path.join(migDir, "alongside.db"));
   legacy.exec(`CREATE TABLE notes (

@@ -4,7 +4,8 @@ import { createRoot } from "react-dom/client";
 import React, { useEffect, useRef } from "react";
 import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
-import { markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
+import { BlockNoteEditor, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
+import Persistence from '../../alongside-core.js';
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/core/style.css";   /* BN 调色板：data-style-type 颜色/高亮的视觉规则（缺它高亮无色） */
 import "./ui-overrides.css";            /* 行内荧光笔加深 + 显式光标兜底（须在 core 样式之后导入） */
@@ -18,6 +19,7 @@ const ctx = {
   host: null,
   callbacks: {},
   pendingHtml: null,
+  pendingDocument: null,
   settled: false,        // 播种完成且视图挂载：此后 onChange 才向主文件发事务回调
   settleWaiters: [],     // 等待播种/全量替换真正落地的 resolve 队列（settle() 用）
   focusOn: false,        // 专注模式
@@ -452,15 +454,29 @@ function withEditor(fn, fallback){
   if(ctx.editor) return fn(ctx.editor);
   return fallback;
 }
+/* Validate against the real schema before unmounting a working editor. Never
+   accept a "valid" JSON snapshot that the editor would silently normalize away. */
+function validateDocument(value){
+  const doc = Persistence.document(value);
+  if(!doc) return null;
+  const probe = BlockNoteEditor.create({schema:alongsideSchema, initialContent:doc.blocks});
+  try{
+    if(!Persistence.equal(JSON.parse(JSON.stringify(probe.document)), doc.blocks))
+      throw new Error('文档结构与当前编辑器不兼容，请更新编辑器后重试');
+    return doc;
+  }finally{ probe._tiptapEditor.destroy(); }
+}
 
 /* ---------- 对外 API：window.__alongsidePM 兼容面 ---------- */
 const api = {
   /* 启动：同步返回 shell；BN 异步挂载完成后回放种子内容并开始回调 */
-  createPMEditor(host, seedHtml, { onTransaction, onReplaced } = {}){
+  createPMEditor(host, seedHtml, { onTransaction, onReplaced, document: seedDocument } = {}){
+    seedDocument = validateDocument(seedDocument);
     ctx.host = host;
     ctx.callbacks.onTransaction = onTransaction;
     ctx.callbacks.onReplaced = onReplaced || null;
     ctx.pendingHtml = seedHtml || null;
+    ctx.pendingDocument = seedDocument || null;
     ctx.settled = false;
     ctx.root = createRoot(host);
     const shell = makeShell();
@@ -473,9 +489,19 @@ const api = {
   setEditorHTML: (html) => {
     if(!ctx.root || !ctx.shell) return false;
     ctx.pendingHtml = html == null ? "" : String(html);
+    ctx.pendingDocument = null;
     ctx.settled = false;
     ctx.remountCounter++;
     ctx.root.render(React.createElement(EditorIsland, { key: "bn-" + ctx.remountCounter, shell: ctx.shell }));
+    return true;
+  },
+  setDocument: (doc) => {
+    if(!ctx.root || !ctx.shell) return false;
+    ctx.pendingDocument = validateDocument(doc);
+    ctx.pendingHtml = null;
+    ctx.settled = false;
+    ctx.remountCounter++;
+    ctx.root.render(React.createElement(EditorIsland, {key:'bn-' + ctx.remountCounter, shell:ctx.shell}));
     return true;
   },
   /* 等待当前播种/全量替换真正落地（setEditorHTML 为异步重挂）。已落地时立即 resolve。
@@ -1518,12 +1544,13 @@ function EditorIsland({ shell }){
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === anchorPluginKey.key)) tt.registerPlugin(anchorPlugin);
       }catch(e){ console.error("[BN] decoration 插件注册失败: " + (e && e.message)); }
       if(ctx.remountCounter !== gen) return;   // 已被更新的 setEditorHTML 接管
-      if(ctx.pendingHtml){
+      if(ctx.pendingHtml != null || ctx.pendingDocument){
         const seed = ctx.pendingHtml;
-        const blocks = await htmlToBlocks(editor, seed);
+        const blocks = ctx.pendingDocument ? ctx.pendingDocument.blocks : await htmlToBlocks(editor, seed);
         if(ctx.remountCounter !== gen) return;
         editor.replaceBlocks(editor.document, blocks);
         ctx.pendingHtml = null;
+        ctx.pendingDocument = null;
         markSettled();
         try{ ctx.callbacks.onReplaced && ctx.callbacks.onReplaced(seed); }catch(e){ console.error("[BN] onReplaced 回调失败: " + (e && e.message)); }
         return;

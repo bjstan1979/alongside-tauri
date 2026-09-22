@@ -123,7 +123,8 @@ alongside.db           SQLite（笔记/消息/事件/长期记忆，已 gitignor
 
 - **BlockNote 编辑器**（2026-09 阶段1 内核换装 + 阶段2 协议落地）：编辑器岛 `src/bn/island.jsx` 挂进 #pmHost，对外维持 `window.__alongsidePM` 契约 + `window.__alongsideBN` 协议面。文档 = 标题 h1 + 标准块（paragraph/heading/列表/表格/quote/image/diagram/mindmap）。AI 批量修改（edit_workspace 11 种 op）原子事务 + 块 id 身份保持；旧 art 组件 DOM 在导入时自动迁移为标准块
 - **AI Block Protocol 工具面**（阶段2）：`__alongsideBN` 提供 get_blocks / insert_block / update_block / delete_block / move_block / transform_block / batch（block_design.md §4-9），batch 预演+失败回滚原子性；```mermaid 围栏与【思维导图】md 词汇可往返（快照/工具参数/落库同语法）；锚点为块 id 引用（徽章 = PM decoration，Ctrl+点击下锚/点徽章取消，快照 anchor1/anchor2 marks 联动）
-- **唯一真相源**：笔记正文以 PM doc 为准，`docToMarkdown`/`docToHTML` 序列化供存储与快照；行内格式（加粗/斜体/高亮/链接）全程保留
+- **结构化存储**：编辑时以编辑器文档为准，保存和“来路”采用版本化 BlockNote JSON；Markdown/HTML 作为搜索、导出与阅读投影。旧笔记在正常保存时逐篇升级，无须批量转换。结构、排版与稳定块 ID 一并保留，详见 [持久化契约](docs/structured-persistence.md)。
+- **保存状态**：顶栏分别显示本地草稿与数据库同步状态；失败可重试，版本冲突需选择，不把旧快照的成功响应误报成最新草稿已同步。
 - **快照协议**：系统提示将笔记呈现为 `【笔记标题】`+`【笔记正文】`（按 block ID 的定位元数据），超 24K 自动截断保尾部；正文里的伪造 block 标签会被剥离（注入防御）
 - **陪伴体验**：具体读者式回应、划选只读讨论、按笔记保存的写作约定；陪伴/活跃可在实质新增后留下只读观察，安静禁用。个人长期记忆与单篇写作约定分别存储
 - **构建**：`npm run build`（即 `npx esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js`）

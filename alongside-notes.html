@@ -17,6 +17,7 @@
 <script defer src="./vendor/mermaid.min.js"
   onload="try{window.mermaid&&window.mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral'})}catch(e){}"></script>
 <script src="./alongside-md.js"></script>
+<script src="./alongside-core.js"></script>
 <link rel="stylesheet" href="./alongside-pm.css">
 <style>
 :root{
@@ -70,6 +71,8 @@ body{
 }
 .note-title{ font-size:14px; font-weight:600; letter-spacing:.02em; }
 .note-title .autosave{ font-size:12px; font-weight:400; color:var(--ink-3); margin-left:10px; }
+.note-title .autosave[data-sync="error"],.note-title .autosave[data-sync="conflict"]{color:var(--accent);}
+#saveRetry{border:0;background:none;color:var(--ink-3);font:inherit;font-size:11px;cursor:pointer;padding:2px 4px;}
 .topbar-spacer{ flex:1; }
 
 .mode-switch{
@@ -1053,7 +1056,7 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
 
 <header class="topbar">
   <div class="brand" aria-label="并肩 Alongside"><span class="brand-mark" aria-hidden="true">∥</span><span>并肩<small>Alongside</small></span></div>
-  <div class="note-title"><span id="noteName">正在加载笔记…</span><span class="autosave" id="autosave"></span></div>
+  <div class="note-title"><span id="noteName">正在加载笔记…</span><span class="autosave" id="autosave" role="status" aria-live="polite"></span><button id="saveRetry" hidden title="重新保存当前笔记到数据库">重试同步</button></div>
   <div class="writing-tools" aria-label="文字格式">
   <div class="fmt-bar" id="fmtBar">
     <div class="h-drop" id="hDrop">
@@ -1348,6 +1351,7 @@ const $ = s => document.querySelector(s);
 /* 旧编辑器已删除。editorSeed 是启动种子字符串（localStorage/数据库恢复时填充），
    PM 创建时作为初始文档；workspaceHTML 在 PM 未就绪时退回它。 */
 let editorSeed = "";
+let editorDocumentSeed = null;
 const editor = { get innerHTML(){ return editorSeed; }, set innerHTML(v){ editorSeed = v; }, get textContent(){ return editorSeed.replace(/<[^>]*>/g, ""); } };
 const orb = $("#orb");
 const bubble = $("#bubble");
@@ -1362,7 +1366,7 @@ const CURRENT_NOTE_KEY = "alongside.current_note.v2";
 function readCurrentNoteEnvelope(){
   try{
     const v = JSON.parse(localStorage.getItem(CURRENT_NOTE_KEY) || "null");
-    return v && v.schema === 2 && typeof v.html === "string" ? v : null;
+    return v && [2,3].includes(v.schema) && typeof v.html === "string" ? v : null;
   }catch(e){ return null; }
 }
 function createNoteUid(){
@@ -1400,9 +1404,25 @@ const state = {
   noteId: initialEnvelope?.id || null,
   noteVersion: initialEnvelope?.version || null,
   workspaceRevision: 0,
+  workspaceGeneration: 0,
   switchingWorkspace: false,
   memory: ""
 };
+const workspaceScope = AlongsideCore.createWorkspaceScope(() => state);
+let sessionPointerChain = Promise.resolve();
+function syncSessionPointer(){
+  const scope = workspaceScope.capture({lane:'session-pointer', document:false});
+  const run = async () => {
+    if(!scope.current()) return;
+    const res = await apiFetch('/api/session', {method:'POST',body:JSON.stringify({action:'set',session:scope.session,note_uid:scope.noteUid})});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+  };
+  // Serialize pointer writes so an old save's late request cannot win over a
+  // newer workspace. A planned session is activated only after editor commit.
+  const next = sessionPointerChain.then(run, run);
+  sessionPointerChain = next.catch(e => dlogErr('session', '当前笔记指针同步失败：' + e.message));
+  return sessionPointerChain;
+}
 function syncSendButton(){
   const stopping = state.generating && state.generationAbort?.signal.aborted;
   const label = stopping ? "正在停止…" : state.generating ? "停止生成" : "发送";
@@ -1514,7 +1534,7 @@ async function runProactive(){
   let start = 0;
   while(start < baseline.length && snapshot[start] === baseline[start]) start++;
   const excerpt = snapshot.slice(Math.max(0, start - 600), Math.max(0, start - 600) + 6000);
-  const ctx = {key:proactiveKey(), mode:state.mode, epoch:state.docEpoch, session:state.session,
+  const ctx = {scope:workspaceScope.capture({revision:true}), key:proactiveKey(), mode:state.mode, session:state.session,
     persona:personaText(), config:JSON.stringify(cfg())};
   const controller = new AbortController(); proactive.controller = controller;
   proactive.baseline = snapshot; proactive.dirty = false;
@@ -1536,7 +1556,7 @@ async function runProactive(){
     if(!response.ok) return;
     const result = await response.json(), choice = result.choices?.[0], message = choice?.message;
     if(controller.signal.aborted || proactive.controller !== controller || proactiveBlocked()
-      || ctx.key !== proactiveKey() || ctx.mode !== state.mode || ctx.epoch !== state.docEpoch
+      || !ctx.scope.current() || ctx.key !== proactiveKey() || ctx.mode !== state.mode
       || ctx.persona !== personaText() || ctx.config !== JSON.stringify(cfg()) || snapshot !== proactiveText()
       || proactiveRecord().pending || message?.tool_calls?.length || choice?.finish_reason === "length") return;
     const raw = stripThink(message?.content || "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
@@ -1583,13 +1603,36 @@ const SEED = `
 let dbSaveTimer = null;
 let saveChain = Promise.resolve();
 let savePending = 0;
+let saveStatus = {local:false, phase:'local', error:''};
+function renderSaveStatus(){
+  const local = saveStatus.local ? '本地已保存' : '本地未保存';
+  const labels = {local:'待同步', syncing:'数据库同步中…', synced:'数据库已同步', error:'数据库同步失败', conflict:'版本冲突，未同步'};
+  const node = $('#autosave');
+  node.textContent = local + ' · ' + labels[saveStatus.phase];
+  node.dataset.sync = saveStatus.phase;
+  node.title = saveStatus.error || '本地草稿保存在当前浏览器；数据库保存成功后才能在其他窗口读取。';
+  $('#saveRetry').hidden = saveStatus.phase !== 'error';
+}
+function setSavePhase(phase, error = ''){ saveStatus.phase = phase; saveStatus.error = error; renderSaveStatus(); }
+$('#saveRetry').addEventListener('click', () => toolSaveNote(null, true));
+window.addEventListener('online', () => { if(saveStatus.phase === 'error') toolSaveNote(null, true); });
+function workspaceDocument(){
+  if(window.pmView && window.__alongsideBN){
+    return AlongsideCore.document({format:'alongside-blocknote', schema:1, blocks:window.__alongsideBN.getDocument()});
+  }
+  return editorDocumentSeed;
+}
+function noteDocument(note){ return AlongsideCore.document(note.content_json); }
+function noteHTML(note){ return note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || '<p></p>'); }
 /* 关闭/刷新前总是先同步保存本地身份信封。若已有 CAS 保存排队/在途，则不再发一个
    同 version 的 beacon 与它竞速；最新可见稿由本地信封在下次启动时安全恢复。 */
 function flushBeforeUnload(){
   try{
+    if(!window.pmView || state.systemReplacing || state.switchingWorkspace) return false;
     clearTimeout(dbSaveTimer);
     const html = workspaceHTML();
     persistCurrentWorkspace(html);
+    if(saveStatus.phase === 'conflict' || state.persistenceBlocked) return false;
     if(state.restoringRevision) return false;
     if(savePending > 0) return false;
     if(!state.noteUid) state.noteUid = createNoteUid();
@@ -1601,6 +1644,7 @@ function flushBeforeUnload(){
       title: deriveNoteName().replace(/ · 草稿$/, ""),
       content_md: noteToMarkdown(),
       content_html: html,
+      content_json: workspaceDocument(),
     });
     if(navigator.sendBeacon){
       navigator.sendBeacon(BRIDGE_URL + "/api/notes" + tokenQuery(),
@@ -1621,7 +1665,8 @@ window.addEventListener("beforeunload", flushBeforeUnload);
    BN 内核的替换是异步落地（React 重挂 + 解析），保存/切身份的调用方必须 await
    返回值——否则紧随其后的 noteToMarkdown/workspaceHTML 会读到旧文档（新笔记/撤销
    把旧内容写进数据库的竞态根因）。 */
-async function setEditorHTML(html, reason){
+async function setEditorHTML(html, reason, document = null){
+  document = AlongsideCore.document(document);
   cancelProactive();
   /* 全量替换前若有未决提案：隐式确认转正（提案内容已在本工作区，此刻替换是有意为之） */
   if(activeProposal) confirmProposal("superseded");
@@ -1629,13 +1674,14 @@ async function setEditorHTML(html, reason){
   state.docEpoch = (state.docEpoch || 0) + 1;
   state.systemReplacing = true;   // 系统窗口：期间变更不记 user 修订
   try{
-    return await setEditorHTMLInner(html, reason);
+    return await setEditorHTMLInner(html, reason, document);
   }finally{
     state.systemReplacing = false;
     resetProactiveContext();
   }
 }
-async function setEditorHTMLInner(html, reason){
+async function setEditorHTMLInner(html, reason, document){
+  editorDocumentSeed = document;
   /* BN 内核：island 硬重挂替换（新文档新撤销栈）；settle 等 onReplaced 落地 */
   const doRev = async ok => {
     if(ok && state.booted && !state.switchingWorkspace)
@@ -1644,7 +1690,7 @@ async function setEditorHTMLInner(html, reason){
   };
   if(window.pmView && window.__alongsidePM && window.__alongsidePM.setEditorHTML){
     try{
-      const ok = window.__alongsidePM.setEditorHTML(html);
+      const ok = document ? window.__alongsidePM.setDocument(document) : window.__alongsidePM.setEditorHTML(html);
       if(ok && window.__alongsidePM.settle) await window.__alongsidePM.settle();
       return await doRev(ok);
     }
@@ -1671,18 +1717,23 @@ async function setEditorHTMLInner(html, reason){
 }
 /* 工作区容器判断：PM 模式下 pmHost 也属于工作区（划选/锚点等选区检查用） */
 async function commitWorkspace(note, html){
+  if(state.switchingWorkspace) return false;
+  const document = noteDocument(note);
   /* 用户可能在 800ms 合并窗口内切换笔记。先冻结旧笔记最后一帧，避免定时器
      稍后从新工作区取正文、把 B 的内容记进 A 的账本。写入本身走 revisionChain，
      不阻塞编辑器切换。 */
   flushPendingUserRevision();
   state.switchingWorkspace = true;
+  state.workspaceGeneration++; // Invalidate old save acknowledgements before remount starts.
   try{
     // 先让 PM 完成解析和事务；失败时身份仍是原笔记，屏幕与上下文不会分叉。
-    if(!(await setEditorHTML(html))) return false;   // 修订由外层写：此刻 uid 还是旧笔记
+    if(!(await setEditorHTML(html, null, document))) return false;
     setSession(note.session);
     state.noteUid = note.note_uid;
     state.noteId = note.id ?? null;
     state.noteVersion = note.version ?? null;
+    state.workspaceConflict = false;
+    state.persistenceBlocked = null;
     state.selection = null;
     selRange = null;
     selBtn.style.display = "none";
@@ -1697,6 +1748,8 @@ async function commitWorkspace(note, html){
       state.revisionSeq = 0;         // 新笔记尚未落库，修订由 toolNewNote 在保存后写
     }
     persistCurrentWorkspace(workspaceHTML());
+    setSavePhase(note.id != null ? 'synced' : 'local');
+    syncSessionPointer();
     updateWatch();
     return true;
   }finally{ state.switchingWorkspace = false; resetProactiveContext(); }
@@ -1710,7 +1763,7 @@ function workspaceHTML(){
     ? window.__alongsidePM.docToHTML(window.pmView.state.doc)
     : editor.innerHTML;
 }
-function persistCurrentWorkspace(html = workspaceHTML(), md){
+function persistCurrentWorkspace(html = workspaceHTML(), md, document = workspaceDocument()){
   if(!state.noteUid) state.noteUid = createNoteUid();
   /* 信封同时记 md（与 html 同一瞬间取自编辑器；performSaveNote 传保存快照的 md 与库配对）。
      启动冲突判定用 md 对 md——HTML 与 md 逆向重建的 HTML 出自两条序列化管线，
@@ -1718,25 +1771,33 @@ function persistCurrentWorkspace(html = workspaceHTML(), md){
   let mdCur = md;
   if(mdCur == null){ try{ mdCur = window.__alongsidePM?.docToMarkdown?.() ?? null; }catch(e){ mdCur = null; } }
   const envelope = {
-    schema:2, noteUid:state.noteUid, id:state.noteId, session:state.session,
-    version:state.noteVersion, html, md: mdCur, updatedAt:new Date().toISOString()
+    schema:3, noteUid:state.noteUid, id:state.noteId, session:state.session,
+    version:state.noteVersion, html, md: mdCur, document, updatedAt:new Date().toISOString()
   };
-  localStorage.setItem(CURRENT_NOTE_KEY, JSON.stringify(envelope));
-  localStorage.setItem("alongside.note", html);   // 旧版兼容；身份以同一信封为准
-  localStorage.setItem("alongside.session", state.session);
+  try{
+    localStorage.setItem(CURRENT_NOTE_KEY, JSON.stringify(envelope));
+    saveStatus.local = true;
+    // Compatibility caches are best effort; only the identity envelope is authoritative.
+    try{ localStorage.setItem("alongside.note", html); localStorage.setItem("alongside.session", state.session); }catch(e){}
+  }catch(e){
+    saveStatus.local = false;
+    dlogErr('saveAll', '本地草稿保存失败：' + e.message);
+  }
+  renderSaveStatus();
   return envelope;
 }
 function saveAll(){
   try{
     persistCurrentWorkspace();
     localStorage.setItem("alongside.mode", state.mode);
-    const t = new Date();
-    $("#autosave").textContent = "已保存 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0");
+    if(saveStatus.phase !== 'conflict') setSavePhase('local');
   }catch(e){ dlogErr("saveAll", "localStorage保存失败(可能超限): " + (e && e.message ? e.message : e)); }
   // 数据库自动保存（防抖 5 秒）：笔记与当前会话的对话一一对应，
   // 保证 AI 随时能搜到用户写过的任何内容
   clearTimeout(dbSaveTimer);
+  const scope = workspaceScope.capture();
   dbSaveTimer = setTimeout(() => {
+    if(!scope.current() || saveStatus.phase === 'conflict') return;
     toolSaveNote(null, true).then(result => {
       if(/^保存冲突/.test(result)){
         showToast("自动保存冲突：另一窗口已更新，请刷新处理");
@@ -1772,9 +1833,12 @@ function loadNote(){
   // 只要存过内容就用它（htmlToDoc 能把纯文本/无 <p 的存档包回段落），
   // 只有从未存过才用示例 SEED——不再静默丢弃不合规存档
   editorSeed = (saved && saved.trim()) ? saved : SEED;
+  editorDocumentSeed = AlongsideCore.document(envelope?.document);
+  saveStatus.local = !!saved;
+  renderSaveStatus();
   // 旧版本遗留的纯文本 Markdown（如 ### 开头的段落）升级渲染
   try{
-    const upgraded = upgradeLegacyMarkdown();
+    const upgraded = !editorDocumentSeed && upgradeLegacyMarkdown();
     if(upgraded) showToast("已自动格式化旧版 Markdown 标记");
   }catch(e){
     dlogErr("upgrade", "升级失败: " + e.message);
@@ -1880,6 +1944,7 @@ async function refreshBacklinks(generation){
   }
   const curTitle = (NOTE_NAME || "").replace(/ · 草稿$/, "");
   const noteUid = state.noteUid;
+  const scope = workspaceScope.capture({lane:'backlinks'});
   if(!curTitle){ panel.innerHTML = ""; return; }
   try{
     // 链接目标优先从当前 PM doc 实时取（未保存的 [[ ]] 也能看到）
@@ -1888,7 +1953,7 @@ async function refreshBacklinks(generation){
     // 反向链接：搜其它笔记里引用当前标题的（排除自身）
     const back = await apiFetch("/api/notes?q=" + encodeURIComponent("[[" + curTitle + "]]"));
     const { notes = [] } = back.ok ? await back.json() : { notes: [] };
-    if(generation !== refreshBacklinks._generation || state.noteUid !== noteUid ||
+    if(!scope.current() || generation !== refreshBacklinks._generation || state.noteUid !== noteUid ||
        (NOTE_NAME || "").replace(/ · 草稿$/, "") !== curTitle) return;
     // 列表接口返回的是 excerpt（content_md 前300字）不是 content_md
     const inbounds = notes.filter(n => n.title !== curTitle && (n.content_md || n.excerpt || "").includes("[[" + curTitle + "]]"));
@@ -2007,18 +2072,23 @@ $("#minBtn").addEventListener("click", ()=> toggleBubble(false));
 $("#refreshBtn").addEventListener("click", async ()=>{
   if(state.generating) return;
   beginGenerating();
+  const scope = workspaceScope.capture();
   try{
     bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>划选、下锚点，或直接在这里说话。</div>';
     // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
     try{
       const r = await apiFetch("/api/session", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ action: "new" }),
+        body: JSON.stringify({ action: "new", activate:false }),
       });
       if(!r.ok) throw new Error("HTTP " + r.status);
       const d = await r.json();
+      if(!scope.current()) return;
       if(!d.session) throw new Error("桥接未返回新会话");
       setSession(d.session);
+      clearBubbleThread('<b>好的，我重新读了你的笔记。</b><br>划选、下锚点，或直接在这里说话。');
+      syncSessionPointer();
+      saveAll();
     }catch(e){ showToast("刷新失败：无法创建新会话"); return; }
     hideRef();
     updateWatch();
@@ -2292,10 +2362,12 @@ async function undoProposal(){
 /* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- *//* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- */
 let revisionChain = Promise.resolve();
 /* 块级差异也随调用冻结（与 md 同时刻取，切笔记不串账） */
-function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, contentMd, source_message_id, session:revisionSession }){
+function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, contentMd, contentDocument, source_message_id, session:revisionSession }){
   if(location.protocol === "file:") return;   // file:// 降级：账本不可达
   const uid = noteUid || state.noteUid;
   const session = revisionSession || state.session;
+  const scope = workspaceScope.capture();
+  const document = contentDocument !== undefined ? contentDocument : (contentMd == null ? workspaceDocument() : null);
   if(!uid) return;
   /* 调用时就冻结正文；不能等网络队列轮到本项时再读 PM，否则切笔记会串账。 */
   let md;
@@ -2314,12 +2386,12 @@ function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUi
     try{
       const res = await apiFetch("/api/note-revisions", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md, blocks, session, source_message_id }),
+        body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md, content_json:document, blocks, session, source_message_id }),
       });
       const d = await res.json().catch(() => null);
       if(!res.ok) throw new Error("HTTP " + res.status + (d?.error ? "：" + d.error : ""));
       /* 旧笔记的迟到响应不能污染当前笔记的微状态 N。 */
-      if(state.noteUid === uid && d && d.revision_seq != null){
+      if(scope.current() && state.noteUid === uid && d && d.revision_seq != null){
         state.revisionSeq = d.revision_seq;
         state.lastBlocks = sig;   // 推进签名基线（内容一致被 skipped 时推进无副作用）
         if(blocks && !d.skipped){
@@ -2339,20 +2411,22 @@ function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUi
 async function refreshRevisionSeq(){
   if(location.protocol === "file:" || !state.noteUid) return;
   const uid = state.noteUid;
+  const scope = workspaceScope.capture({lane:'revision-read'});
   try{
     const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=1");
     if(!res.ok) return;
     const d = await res.json();
-    if(state.noteUid === uid) state.revisionSeq = d.revisions?.[0]?.seq ?? 0;
+    if(scope.current()) state.revisionSeq = d.revisions?.[0]?.seq ?? 0;
   }catch(e){}
   /* 水合 agent 未读块事件（自 M 以来的 blocks_json）+ 重建块差异基线 */
-  if(state.noteUid !== uid) return;
+  if(!scope.current()) return;
   state.unreadBlockEvents = [];
   if(state.agentReadSeq != null){
     try{
       const res2 = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&since_seq=" + state.agentReadSeq + "&limit=30");
       if(res2.ok){
         const d2 = await res2.json();
+        if(!scope.current()) return;
         for(const rev of (d2.revisions || []).slice().reverse()){
           if(!rev.blocks_json) continue;
           try{
@@ -2364,7 +2438,7 @@ async function refreshRevisionSeq(){
       }
     }catch(e){}
   }
-  try{ state.lastBlocks = blocksSignature(); }catch(e){}   // 基线从当前文档起算
+  if(scope.current()) try{ state.lastBlocks = blocksSignature(); }catch(e){}
 }
 /* agent 读取号 M：随 note_uid 持久化（跨刷新保持"未读修改数"正确） */
 function agentReadSeqStore(){
@@ -2394,7 +2468,7 @@ function flushPendingUserRevision(){
   clearTimeout(userEditTimer); userEditTimer = null;
   const ctx = userEditCtx; userEditCtx = null;
   if(!ctx || !ctx.note_uid) return Promise.resolve(null);
-  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid, contentMd: ctx.content_md, session:ctx.session });
+  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid, contentMd: ctx.content_md, contentDocument:ctx.document, session:ctx.session });
 }
 function onPossibleUserEdit(){
   /* 提案预览期的编辑属于"未定稿"：不单独入 user 修订，随提案应用/撤销一并处置 */
@@ -2402,7 +2476,7 @@ function onPossibleUserEdit(){
   const content_md = window.__alongsidePM.docToMarkdown(window.pmView);
   if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.session !== state.session))
     flushPendingUserRevision();
-  userEditCtx = { note_uid: state.noteUid, session: state.session, content_md };
+  userEditCtx = { note_uid: state.noteUid, session: state.session, content_md, document:workspaceDocument() };
   clearTimeout(userEditTimer);
   userEditTimer = setTimeout(flushPendingUserRevision, 800);
 }
@@ -2455,12 +2529,12 @@ function offerReplyAppend(message, body){
       showToast("请等回复结束，并先处理正文中的修改提案。"); return;
     }
     if(!state.booted || !window.__alongsideBN?.prepareNoteAppend){ showToast("编辑器尚未就绪，请刷新页面后重试。"); return; }
-    const uid = state.noteUid, epoch = state.docEpoch, session = state.session;
+    const scope = workspaceScope.capture(), uid = scope.noteUid;
     busy = true; button.disabled = true; setButton("正在加入…", "ph-hourglass");
     try{
       const source=await message._sourcePromise;
       const append = await window.__alongsideBN.prepareNoteAppend(body);
-      if(uid !== state.noteUid || epoch !== state.docEpoch || session !== state.session || !message.isConnected)
+      if(!scope.current() || !message.isConnected)
         throw new Error("笔记或对话已切换，本次未加入");
       if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal)
         throw new Error("工作区正在处理其他操作，请稍后重试");
@@ -2473,7 +2547,7 @@ function offerReplyAppend(message, body){
       else resetProactiveContext();
       // 与手动输入相同的保存、user 修订和 Ctrl+Z 路径。
       clearTimeout(userEditTimer); userEditTimer=null; userEditCtx=null;
-      await writeRevision({origin:"user",summary:"收录并肩回复",noteUid:uid,contentMd:noteToMarkdown(),source_message_id:source?.id});
+      await writeRevision({origin:"user",summary:"收录并肩回复",noteUid:uid,contentMd:noteToMarkdown(),contentDocument:workspaceDocument(),source_message_id:source?.id});
       saveAll(); updateWatch();
       setButton("已加入，查看原文", "ph-check");
       button.disabled = false;
@@ -3277,6 +3351,7 @@ function renderAgreementPreview(){
 }
 async function readNoteAgreement(uid){
   const seq = ++agreementRead;
+  const scope = workspaceScope.capture({lane:'agreement'});
   let agreement = emptyAgreement(uid);
   try{
     if(uid){
@@ -3291,19 +3366,21 @@ async function readNoteAgreement(uid){
       }
     }
   }catch(e){ agreement = {...emptyAgreement(uid), unavailable:true, error:e.message}; }
-  if(state.noteUid === uid && seq === agreementRead){
+  if(scope.current() && state.noteUid === uid && seq === agreementRead){
     state.agreement = agreement;
     renderAgreementPreview();
   }
   return agreement;
 }
 async function saveNoteAgreement(uid, changes, version){
+  const scope = workspaceScope.capture();
   const res = await apiFetch("/api/note-agreement", {method:"POST", headers:{"Content-Type":"application/json"},
     body:JSON.stringify({note_uid:uid, changes, expected_version:version})});
   const d = await res.json().catch(() => ({}));
   if(!res.ok){ const e = new Error(d.error || "HTTP " + res.status); e.status = res.status; throw e; }
   if(!d.agreement || d.agreement.note_uid !== uid) throw new Error("保存响应身份不匹配");
-  if(state.noteUid === uid){
+  if(scope.current() && state.noteUid === uid){
+    workspaceScope.invalidate('agreement');
     ++agreementRead; // 保存结果使更早发出的读取失效
     state.agreement = d.agreement;
     renderAgreementPreview();
@@ -3322,6 +3399,7 @@ function agreementPrompt(agreement = state.agreement){
 async function openAgreement(){
   const dialog = $("#agreementDialog"), form = $("#agreementForm");
   const request = ++agreementFormRequest, uid = state.noteUid;
+  const scope = workspaceScope.capture();
   agreementFormState = null;
   $("#agreementNote").textContent = deriveNoteName();
   $("#agreementStatus").textContent = "正在读取这篇的约定…";
@@ -3330,9 +3408,9 @@ async function openAgreement(){
   if(!dialog.open) dialog.showModal();
   const a = await readNoteAgreement(uid);
   if(request !== agreementFormRequest || !dialog.open) return;
-  if(uid !== state.noteUid){ $("#agreementStatus").textContent = "笔记已切换，请重新打开约定。"; return; }
+  if(!scope.current()){ $("#agreementStatus").textContent = "笔记已切换，请重新打开约定。"; return; }
   if(a.unavailable){ $("#agreementStatus").textContent = "读取失败（" + a.error + "）。请确认桥接已更新并运行，再重新读取。"; return; }
-  agreementFormState = {uid, version:a.version};
+  agreementFormState = {uid, version:a.version, scope};
   for(const key of Object.keys(AGREEMENT_FIELDS)){ form.elements[key].value = a[key] || ""; form.elements[key].disabled = false; }
   $("#agreementSave").disabled = false;
   $("#agreementStatus").textContent = a.updated_at ? "上次保存：" + a.updated_at : "还没有约定。这里只记录你愿意留下的内容。";
@@ -3344,9 +3422,9 @@ $("#agreementDialog").addEventListener("close", () => { ++agreementFormRequest; 
 $("#agreementForm").addEventListener("submit", async e => {
   e.preventDefault();
   if(!agreementFormState || $("#agreementSave").disabled) return;
-  const {uid,version} = agreementFormState, request = agreementFormRequest;
+  const {uid,version,scope} = agreementFormState, request = agreementFormRequest;
   const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).map(k => [k, e.target.elements[k].value]));
-  if(uid !== state.noteUid){ $("#agreementStatus").textContent = "笔记已切换，请重新打开约定。"; return; }
+  if(!scope.current()){ $("#agreementStatus").textContent = "笔记已切换，请重新打开约定。"; return; }
   $("#agreementSave").disabled = true;
   $("#agreementReload").disabled = true;
   for(const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = true;
@@ -3356,10 +3434,10 @@ $("#agreementForm").addEventListener("submit", async e => {
       const result = await toolSaveNote(null, true);
       if(/^(保存失败|保存冲突)/.test(result)) throw new Error(result);
     }
-    if(uid !== state.noteUid) throw new Error("笔记已切换，本次没有保存约定。");
+    if(!scope.current()) throw new Error("笔记已切换，本次没有保存约定。");
     const a = await saveNoteAgreement(uid, changes, version);
-    if(request === agreementFormRequest && $("#agreementDialog").open){
-      agreementFormState = {uid, version:a.version};
+    if(scope.current() && request === agreementFormRequest && $("#agreementDialog").open){
+      agreementFormState = {uid, version:a.version, scope};
       $("#agreementStatus").textContent = "已保存，只用于这篇笔记。";
     }
   }catch(err){
@@ -4088,15 +4166,15 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   try{
   const c = cfg();
   if(!state.noteUid) state.noteUid = createNoteUid();
-  const contextIdentity = { noteUid:state.noteUid, revision:state.workspaceRevision, session:state.session };
+  const contextIdentity = workspaceScope.capture({revision:true});
   const agreement = await generationRead(readNoteAgreement(contextIdentity.noteUid), requestCtrl.signal);
   requestCtrl.signal.throwIfAborted();
-  if(state.noteUid !== contextIdentity.noteUid || state.workspaceRevision !== contextIdentity.revision || state.session !== contextIdentity.session)
+  if(!contextIdentity.current())
     throw new Error("workspace context changed before request; retry");
   const sysPrompt = (options.readOnly ? "【本轮只读陪伴】用户邀请你一起想，不授权修改。只读工具可查证；不得更改正文、标题、笔记、约定或长期记忆。先接住他的意思，不擅自代写。\n\n" : "") + buildSystemPrompt(agreement);
   const history = options.historyOverride ? options.historyOverride.slice() : await generationRead(fetchHistory(8, options.session || state.session), requestCtrl.signal);
   requestCtrl.signal.throwIfAborted();
-  if(state.noteUid !== contextIdentity.noteUid || state.workspaceRevision !== contextIdentity.revision || state.session !== contextIdentity.session)
+  if(!contextIdentity.current())
     throw new Error("workspace context changed before request; retry");
   if(!options.continuation){
     const last = history[history.length - 1];
@@ -4761,12 +4839,12 @@ async function loadRevisionConversation(r,aside,current,onAvailable){
 function confirmRevisionRestore(r,detail,current){
   detail.querySelector(".revision-restore-confirm")?.remove();
   const panel=el("section","revision-restore-confirm");panel.setAttribute("aria-label","确认恢复版本");
-  const status=el("p","","恢复至第 "+r.seq+" 版？当前内容会保留在来路中。历史按 Markdown 恢复，复杂组件的布局可能不同。");panel.append(status);
+  const status=el("p","","恢复至第 "+r.seq+" 版？当前内容会保留在来路中。" + (r.content_json ? "排版和组件结构一并恢复。" : "这是旧版 Markdown 快照，复杂组件的布局可能不同。"));panel.append(status);
   const cancel=revisionButton("取消",()=>panel.remove());
   const confirm=revisionButton("确认恢复",async()=>{
     if(!current() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal){status.textContent="请先结束当前生成或处理修改提案，再恢复版本。";return;}
-    const uid=state.noteUid, epoch=state.docEpoch, session=state.session, snapshot=workspaceHTML();
-    const valid=()=>current() && uid===state.noteUid && epoch===state.docEpoch && session===state.session && snapshot===workspaceHTML();
+    const scope=workspaceScope.capture({revision:true}), uid=scope.noteUid, snapshot=workspaceHTML();
+    const valid=()=>current() && scope.current() && snapshot===workspaceHTML();
     confirm.disabled=true;cancel.disabled=true;status.textContent="正在保存当前内容…";
     let locked=false;
     try{
@@ -4776,6 +4854,7 @@ function confirmRevisionRestore(r,detail,current){
       if(!valid())throw new Error("笔记或所选版本已变化，本次未恢复。");
       // 提前验证可生成安全HTML；真正替换只发生在服务端CAS事务成功后。
       const html=mdToNoteHTMLSafe(r.content_md);
+      noteDocument(r);
       state.restoringRevision=true;locked=true;cancelProactive();
       detail.closest("dialog").querySelectorAll("button").forEach(b=>b.disabled=true);
       status.textContent="正在恢复…";
@@ -4824,6 +4903,7 @@ function renderRevisionDiff(target, before, after){
 async function openRevisionHistory(){
   if(state.restoringRevision) return;
   const request = ++revisionRequest, uid = state.noteUid;
+  const scope = workspaceScope.capture();
   ++revisionSelection;
   const list = $("#revisionList"), detail = $("#revisionDetail");
   $("#revisionNote").textContent = $("#noteName").textContent;
@@ -4835,7 +4915,7 @@ async function openRevisionHistory(){
   detail.classList.remove("has-conversation");detail.dataset.view="version";
   revisionState(list, "正在读取修改记录…");
   revisionState(detail, "选择一次修改，看看内容和想法如何演变。");
-  const current = () => revisionDialog.open && request === revisionRequest && uid === state.noteUid;
+  const current = () => revisionDialog.open && request === revisionRequest && scope.current();
   if(!uid){ revisionState(list, "这篇笔记还没有修改记录。保存后，修改会逐步留在这里。"); return; }
   try{
     flushPendingUserRevision();
@@ -5204,6 +5284,8 @@ function cleanTitle(t){
   return String(t || "").replace(/[《》「」"'']/g, "").trim();
 }
 async function toolLoadNote(noteUid){
+  if(state.switchingWorkspace || state.restoringRevision) return '加载失败：工作区正在切换，请稍后重试。';
+  const scope = workspaceScope.capture({lane:'workspace-navigation'});
   noteUid = String(noteUid || "").trim();
   // A model can request the note already on screen. Never replace its fresh
   // draft/version with a snapshot fetched before saving that same draft.
@@ -5216,17 +5298,20 @@ async function toolLoadNote(noteUid){
       body: JSON.stringify({ note_uid:noteUid }),
     });
     const data = await res.json().catch(() => ({}));
+    if(!scope.current()) return '加载已取消：工作区或打开目标已变化。';
     if(!res.ok || !data.note) return "没找到 note_uid=" + noteUid + "。请先用 search_notes 取得准确标识。";
     const note = data.note;
+    noteDocument(note); // Invalid JSON must fail before saving/replacing anything.
     // 获取目标成功后才保存当前笔记；保存失败则绝不替换屏幕。
     clearTimeout(dbSaveTimer);
+    const draft = workspaceScope.capture({revision:true});
     const saveResult = await toolSaveNote(null, true);
+    if(!scope.current() || !draft.current()) return '加载已取消：保存期间工作区发生变化，请重试。';
     if(/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n当前笔记仍保留在工作区，未切换。";
     const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || '<p class="note-title"></p><p></p>');
-    if(!(await commitWorkspace({session:note.session,note_uid:note.note_uid,id:note.id,version:note.version || 1,reason:"加载笔记《" + note.title + "》"}, html)))
+    if(!(await commitWorkspace({...note,version:note.version || 1,reason:"加载笔记《" + note.title + "》"}, html)))
       return "加载失败：目标笔记无法解析，当前工作区和身份均未切换。";
-    apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session, note_uid:note.note_uid}) })
-      .catch(e => dlogErr("load_note", "服务端当前指针更新失败：" + e.message));
+    syncSessionPointer();
     clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。');
     /* 立即重放该会话旧对话（与刷新后 restoreHistory 同一条渲染路径，skipLog 不重复落库）；
        无旧对话则保留上面的占位提示 */
@@ -5240,39 +5325,46 @@ async function toolLoadNote(noteUid){
 }
 
 async function performSaveNote(snapshot, silent){
+  if(snapshot.scope.current()) setSavePhase('syncing');
+  const fail = (message, phase = 'error') => {
+    if(snapshot.scope.current()) setSavePhase(phase, message);
+    return message;
+  };
   try{
     // 同一 UID 的前序串行保存完成后，使用它刚返回的 version；内容仍是调用瞬间的可见快照。
-    const expectedVersion = state.noteUid === snapshot.noteUid ? state.noteVersion : snapshot.version;
-    const id = state.noteUid === snapshot.noteUid ? state.noteId : snapshot.id;
+    const expectedVersion = snapshot.scope.current() ? state.noteVersion : snapshot.version;
+    const id = snapshot.scope.current() ? state.noteId : snapshot.id;
     const res = await apiFetch("/api/notes", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
         note_uid:snapshot.noteUid, id, expected_version:expectedVersion,
         session:snapshot.session, title:snapshot.title,
-        content_md:snapshot.md, content_html:snapshot.html,
+        content_md:snapshot.md, content_html:snapshot.html, content_json:snapshot.document,
       }),
     });
-    if(res.status === 409) return "保存冲突：note_uid=" + snapshot.noteUid + " 已在另一个窗口更新，请先刷新并选择要保留的版本。";
-    if(!res.ok) return "保存失败：HTTP " + res.status;
+    if(res.status === 409) return fail("保存冲突：note_uid=" + snapshot.noteUid + " 已在另一个窗口更新，请先刷新并选择要保留的版本。", 'conflict');
+    if(!res.ok) return fail("保存失败：HTTP " + res.status);
     const data = await res.json();
     // 旧 UID 的迟到响应永远不能改写当前工作区身份或服务端最后打开指针。
-    if(state.noteUid === snapshot.noteUid){
-      apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action:"set", session:snapshot.session, note_uid:snapshot.noteUid}) }).catch(() => {});
+    if(snapshot.scope.current()){
+      syncSessionPointer();
       state.noteId = data.id;
       state.noteVersion = data.version;
       persistCurrentWorkspace();
+      setSavePhase(AlongsideCore.equal(workspaceDocument(), snapshot.document) ? 'synced' : 'local');
     }
     if(!silent) showToast(data.updated ? "笔记已更新到数据库" : "笔记已保存到数据库");
     dlogRes("save_note", (data.updated ? "更新" : "新建") + "[" + snapshot.noteUid + "]《" + snapshot.title + "》");
     return (data.updated ? "已更新" : "已保存") + "当前可见笔记《" + snapshot.title + "》（note_uid=" + snapshot.noteUid + "）。";
   }catch(e){
-    return "保存失败：" + e.message + "\n（桥接服务可能没在运行）";
+    return fail("保存失败：" + e.message + "\n（桥接服务可能没在运行）");
   }
 }
 /* 每次入队捕获完整可见快照，避免切换后再读 PM 而把新内容写进旧笔记。 */
 function toolSaveNote(_ignoredTitle, silent){
   if(state.restoringRevision) return Promise.resolve("保存暂停：正在恢复历史版本。");
+  if(state.persistenceBlocked) return Promise.resolve('保存失败：' + state.persistenceBlocked);
+  if(state.workspaceConflict) return Promise.resolve('保存冲突：请先在对话中选择保留本地草稿或使用数据库版本。');
   if(!state.noteUid) state.noteUid = createNoteUid();
   const saveHtml = workspaceHTML();
   /* 图表块损坏拦截："⊞ 图表 (" 与 "◆ Mermaid Diagram" 是 React 部件的界面文案，
@@ -5283,13 +5375,16 @@ function toolSaveNote(_ignoredTitle, silent){
     const msg = "保存失败：检测到图表块已被破坏成界面文字，已拦截本次保存；请 Ctrl+Z 撤销或重新加载笔记恢复。";
     showToast(msg);
     dlogErr("save_guard", msg + " html开头=" + saveHtml.slice(0, 200));
+    setSavePhase('error', msg);
     return Promise.resolve(msg);
   }
   const snapshot = {
     noteUid:state.noteUid, id:state.noteId, version:state.noteVersion, session:state.session,
-    title:deriveNoteName().replace(/ · 草稿$/, ""), md:noteToMarkdown(), html:saveHtml
+    title:deriveNoteName().replace(/ · 草稿$/, ""), md:noteToMarkdown(), html:saveHtml,
+    document:workspaceDocument(), scope:workspaceScope.capture({document:false})
   };
-  persistCurrentWorkspace(snapshot.html, snapshot.md);   /* md 与即将入库的 content_md 同源，冲突判定据此字节相等 */
+  persistCurrentWorkspace(snapshot.html, snapshot.md, snapshot.document);
+  setSavePhase('syncing');
   const run = () => performSaveNote(snapshot, silent);
   savePending++;
   const next = saveChain.then(run, run).finally(() => { savePending = Math.max(0, savePending - 1); });
@@ -5300,6 +5395,7 @@ function toolSaveNote(_ignoredTitle, silent){
 /* 清空气泡对话流（新会话起点） */
 function clearBubbleThread(hint){
   historyRestoreRequest++;
+  workspaceScope.invalidate('history');
   bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
   hideRef();
   state.activeThread = null;
@@ -5308,8 +5404,8 @@ function clearBubbleThread(hint){
    曾嵌在 boot() 内导致加载笔记时不可见——现在为全局，toolLoadNote 重放与启动恢复共用一条路径 */
 let historyRestoreRequest = 0;
 async function restoreHistory(){
-  const request = ++historyRestoreRequest, uid = state.noteUid, session = state.session, epoch = state.docEpoch;
-  const current = () => request === historyRestoreRequest && uid === state.noteUid && session === state.session && epoch === state.docEpoch;
+  const scope = workspaceScope.capture({lane:'history'}), session = scope.session;
+  const current = () => scope.current();
   try{
     const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(session));
     if(!res.ok) throw new Error("HTTP " + res.status);
@@ -5332,6 +5428,8 @@ async function restoreHistory(){
   }
 }
 async function toolNewNote(title){
+  if(state.switchingWorkspace || state.restoringRevision) return '新建失败：工作区正在切换，请稍后重试。';
+  const scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
   if(state.activeAbort) state.activeAbort.abort("workspace switched");
   title = cleanTitle(title) || "未命名笔记";
   if(!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT){
@@ -5340,21 +5438,21 @@ async function toolNewNote(title){
   }
   clearTimeout(dbSaveTimer);
   const saveResult = await toolSaveNote(null, true);
+  if(!scope.current()) return '新建已取消：保存期间工作区已变化，请重试。';
   if(/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。";
   let newSession;
-  const previousIdentity = {session:state.session, note_uid:state.noteUid};
   const plannedUid = createNoteUid();
   try{
     const r = await apiFetch("/api/session", {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"new", note_uid:plannedUid}),
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"new", note_uid:plannedUid, activate:false}),
     });
     const d = await r.json().catch(() => ({}));
+    if(!scope.current()) return '新建已取消：工作区已变化，请重试。';
     if(!r.ok || !d.session) return "新建失败：无法创建新会话，当前草稿未被覆盖。";
     newSession = d.session;
   }catch(e){ return "新建失败：" + e.message + "。当前草稿未被覆盖。"; }
   const newHtml = '<p class="note-title">' + esc(title) + '</p><p></p>';
   if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,id:null,version:null,reason:"新建笔记《" + NOTE_NAME + "》"}, newHtml))){
-    apiFetch("/api/session", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set",session:previousIdentity.session,note_uid:previousIdentity.note_uid})}).catch(() => {});
     return "新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。";
   }
   clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
@@ -5429,6 +5527,7 @@ async function restorePersistentSession(){
   }
 }
 async function restoreWorkspaceForSession(){
+  const scope = workspaceScope.capture();
   try{
     const envelope = readCurrentNoteEnvelope();
     const res = await apiFetch("/api/notes/get", {
@@ -5437,7 +5536,10 @@ async function restoreWorkspaceForSession(){
     });
     if(!res.ok) return false;
     const { note } = await res.json();
-    if(!note) return false;
+    if(!note || !scope.current()) return false;
+    let dbDocument;
+    try{ dbDocument = noteDocument(note); }
+    catch(e){ state.persistenceBlocked = '数据库文档格式无法读取，请更新编辑器后重新打开，未覆盖原数据。'; throw e; }
     state.noteUid = note.note_uid;
     state.noteId = note.id;
     state.noteVersion = note.version || 1;
@@ -5446,9 +5548,7 @@ async function restoreWorkspaceForSession(){
     // 旧版静默保本地会丢掉用户在其他设备/标签页的更新，静默换库则会丢本地未保存修改。
     // 改为：检测到冲突时把选择权交给用户（对话流出两个按钮）。
     const localHtml = envelope?.html ?? localStorage.getItem("alongside.note");
-    /* 恢复/冲突切换统一以 content_md 为权威源（围栏词汇可无损重建块）；
-       content_html 是派生的有损字段（历史上 BN 官方序列化曾把自定义块存成界面文字），
-       仅在 md 缺失时兜底。与 toolLoadNote 同策略。 */
+    /* JSON is authoritative; Markdown/HTML are only legacy import fallbacks. */
     const dbHtml = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || "");
     const norm = h => (h || "").replace(/\s+/g, " ").replace(/ data-block-id="[^"]*"/g, "").trim();
     /* 冲突判定以 md 对 md：库的 content_md 与信封的 md 同出 docToMarkdown（保存点配对写入），
@@ -5456,33 +5556,51 @@ async function restoreWorkspaceForSession(){
        选边后信封即带 md，此后不再误报）。 */
     const localMd = typeof envelope?.md === "string" ? envelope.md : null;
     const dbMd = note.content_md || "";
-    const differ = localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
+    const differ = envelope?.document && dbDocument
+      ? !AlongsideCore.equal(envelope.document, dbDocument)
+      : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
     if(localHtml && dbHtml && differ){
       dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
       // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
-      state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml };
+      state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
+      state.workspaceConflict = true;
+      setSavePhase('conflict', '本地草稿与数据库不同，请在对话中选择要保留的版本。');
       setTimeout(() => {
         if(!state._conflictPending) return;   // 已由 boot 在历史恢复后处理
-        addAIMsg({
-          body: "这篇笔记有两个不同的版本：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + (note.updated_at || "?") + "）。用哪个？",
-          actions: [
-            { label: "保留本地草稿", onClick: () => { addAIMsg({ body: "好，继续用本地草稿。数据库版本还留着，随时可以在笔记列表里打开对比。" }); } },
-            { label: "用数据库版本", onClick: async () => {
-                await setEditorHTML(dbHtml, "冲突切换到数据库版本");
-                saveAll(); updateWatch();
-                addAIMsg({ body: "已切换到数据库版本，本地草稿已被覆盖。" });
-              } },
-          ],
-          meta:{kind:"conflict_prompt"}, skipLog:true,
-        });
-        state._conflictPending = null;
+        showWorkspaceConflict();
       }, 1500);
       return false;   // 默认先保持本地（现状），用户可一键切换
     }
-    await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "恢复会话工作区");
+    await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "恢复会话工作区", dbDocument);
     persistCurrentWorkspace(workspaceHTML());
+    setSavePhase('synced');
     updateWatch();
-    return true;  }catch(e){ return false; }
+    return true;  }catch(e){
+      if(scope.current()) setSavePhase('error', '暂时无法读取数据库：' + e.message);
+      return false;
+    }
+}
+function showWorkspaceConflict(){
+  const c = state._conflictPending; state._conflictPending = null;
+  if(!c || !c.scope.current()) return;
+  let resolved = false;
+  const valid = () => {
+    if(c.scope.current() && !resolved) return true;
+    showToast('这条版本选择已过期，请重新打开笔记核对。'); return false;
+  };
+  addAIMsg({
+    body:'这篇笔记有两个不同的版本：屏幕上是本地草稿，数据库版本更新于 ' + c.updatedAt + '。用哪个？',
+    actions:[
+      {label:'保留本地草稿', onClick:() => { if(!valid()) return; resolved = true; state.workspaceConflict = false; setSavePhase('local'); saveAll(); addAIMsg({body:'继续用本地草稿，将同步到数据库。'}); }},
+      {label:'用数据库版本', onClick:async() => {
+        if(!valid()) return;
+        if(!await setEditorHTML(c.dbHtml, '冲突切换到数据库版本', c.dbDocument)){ showToast('读取失败，本地草稿未同步，请重新打开笔记核对。'); return; }
+        resolved = true; state.workspaceConflict = false;
+        persistCurrentWorkspace(); setSavePhase('synced'); updateWatch();
+        addAIMsg({body:'已切换到数据库版本。'});
+      }},
+    ],meta:{kind:'conflict_prompt'},skipLog:true,
+  });
 }
 async function boot(){
 try{
@@ -5523,8 +5641,8 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
       window.pmView = window.__alongsidePM.createPMEditor(
         pmHost,
         editorSeed,
-        { onReplaced: (replacedHtml) => {
-            editorSeed = replacedHtml;
+        { document:editorDocumentSeed, onReplaced: (replacedHtml) => {
+            editorSeed = replacedHtml ?? workspaceHTML();
             state.workspaceRevision++;
             // 初始播种/全量替换不触发 onTransaction；等真实文档落地后再同步名称。
             updateWatch();
@@ -5580,19 +5698,7 @@ loadAgentReadSeq();
 refreshRevisionSeq();
 // 库/本地版本冲突询问：等对话历史恢复完再出，避免淹没在恢复消息里
 if(state._conflictPending){
-  const c = state._conflictPending; state._conflictPending = null;
-  addAIMsg({
-    body: "这篇笔记有两个不同的版本：屏幕上正在显示的是本地草稿，数据库里还有一份不同的版本（更新于 " + c.updatedAt + "）。用哪个？",
-    actions: [
-      { label: "保留本地草稿", onClick: () => { addAIMsg({ body: "好，继续用本地草稿。数据库版本还留着，随时可以在笔记列表里打开对比。" }); } },
-      { label: "用数据库版本", onClick: async () => {
-          await setEditorHTML(c.dbHtml, "冲突切换到数据库版本");
-          saveAll(); updateWatch();
-          addAIMsg({ body: "已切换到数据库版本，本地草稿已被覆盖。" });
-        } },
-    ],
-    meta:{kind:"conflict_prompt"}, skipLog:true,
-  });
+  showWorkspaceConflict();
 }
 fitPlaceholderHeight();
 resetProactiveContext();
