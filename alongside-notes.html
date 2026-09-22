@@ -4314,7 +4314,10 @@ async function toolLoadNote(noteUid){
       return "加载失败：目标笔记无法解析，当前工作区和身份均未切换。";
     apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"set", session:note.session, note_uid:note.note_uid}) })
       .catch(e => dlogErr("load_note", "服务端当前指针更新失败：" + e.message));
-    clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。想找之前聊过什么，直接问我。');
+    clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。');
+    /* 立即重放该会话旧对话（与刷新后 restoreHistory 同一条渲染路径，skipLog 不重复落库）；
+       无旧对话则保留上面的占位提示 */
+    await restoreHistory();
     updateWatch();
     clearTimeout(refreshBacklinks._t); refreshBacklinks();
     return "《" + note.title + "》已加载到当前可见工作区（note_uid=" + note.note_uid + "，" + (note.words||0) + " 字）。后续上下文已同步切换。";
@@ -4385,6 +4388,29 @@ function clearBubbleThread(hint){
   bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
   hideRef();
   state.activeThread = null;
+}
+/* 刷新恢复 / 加载笔记时：从数据库重建该会话完整对话历史（渲染层专用，skipLog 不重复落库）。
+   曾嵌在 boot() 内导致加载笔记时不可见——现在为全局，toolLoadNote 重放与启动恢复共用一条路径 */
+async function restoreHistory(){
+  try{
+    const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(state.session));
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const msgs = data.messages || [];
+    let shown = 0;
+    for(const m of msgs){
+      if(m.role === "user" && m.text){ addUserMsg(m.text, m.quote, true); shown++; }
+      else if(m.role === "assistant" && m.text && !m.tool_calls_json){
+        let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
+        if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
+        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at }); shown++;
+      }
+    }
+    return shown > 0;
+  }catch(err){
+    dlogErr("restore", "对话历史恢复失败: " + err.message);
+    return false;
+  }
 }
 async function toolNewNote(title){
   if(state.activeAbort) state.activeAbort.abort("workspace switched");
@@ -4610,29 +4636,6 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
     showToast("编辑器加载失败，请刷新重试");
   };
   document.head.appendChild(script);
-}
-/* 刷新恢复：重放最后一条对话消息（有则不重复打招呼） */
-/* 刷新恢复：从数据库重建完整对话历史（跨会话的陪伴记忆基础） */
-async function restoreHistory(){
-  try{
-    const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(state.session));
-    if(!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
-    const msgs = data.messages || [];
-    let shown = 0;
-    for(const m of msgs){
-      if(m.role === "user" && m.text){ addUserMsg(m.text, m.quote, true); shown++; }
-      else if(m.role === "assistant" && m.text && !m.tool_calls_json){
-        let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
-        if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
-        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at }); shown++;
-      }
-    }
-    return shown > 0;
-  }catch(err){
-    dlogErr("restore", "对话历史恢复失败: " + err.message);
-    return false;
-  }
 }
 const restored = await restoreHistory();
 /* 修订账本启动接线：播种期结束（此后 setEditorHTML/用户编辑开始入账），读取微状态 */

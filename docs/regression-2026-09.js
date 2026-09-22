@@ -42,11 +42,35 @@ const waitPort = async (port, tries = 50) => {
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
   /* vendored 本地依赖（mermaid） */
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
-  const port = 8900 + Math.floor(Math.random() * 90);
-  const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
-  const BASE = "http://localhost:" + port + "/alongside-notes.html";
+  let port = 8900 + Math.floor(Math.random() * 90);
+  let child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  let BASE = "http://localhost:" + port + "/alongside-notes.html";
   if(!await waitPort(port)){ console.error("隔离桥接启动失败"); process.exit(2); }
-  const TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim();
+  /* token 文件与 HTTP 就绪不同步（偶发 ENOENT）：就绪后轮询等待 */
+  let TOKEN = "";
+  for(let i = 0; i < 50; i++){
+    try{ TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim(); if(TOKEN) break; }catch(e){}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  if(!TOKEN){ console.error("令牌文件未生成"); process.exit(2); }
+  /* 防残留实例串台：waitPort 可能探到历史测试中断遗留的僵尸桥接（曾占满本端口池，
+     令牌不匹配 → 全程 401）。用 TOKEN 实探一次 API，401/异常说明活着的不是本实例，换端口重启 */
+  for(let attempt = 0; attempt < 3; attempt++){
+    const probe = await fetch("http://localhost:" + port + "/api/notes?limit=1", { headers: { "X-Alongside-Token": TOKEN } }).catch(() => null);
+    if(probe && probe.ok) break;
+    console.log("[实例自检] " + (probe ? "HTTP " + probe.status : "网络失败") + "——疑似残留旧实例，换端口重启");
+    try{ child.kill("SIGKILL"); }catch(e){}
+    port = 8900 + Math.floor(Math.random() * 90);
+    child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+    BASE = "http://localhost:" + port + "/alongside-notes.html";
+    if(!await waitPort(port)){ console.error("隔离桥接重启失败"); process.exit(2); }
+    TOKEN = "";
+    for(let i = 0; i < 50; i++){
+      try{ TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim(); if(TOKEN) break; }catch(e){}
+      await new Promise(r => setTimeout(r, 100));
+    }
+    if(!TOKEN){ console.error("令牌文件未生成"); process.exit(2); }
+  }
   console.log("[隔离桥接] 端口 " + port + "，令牌 " + TOKEN.slice(0, 8) + "…，目录 " + tmp);
 
   const browser = await firefox.launch({ headless: true });
