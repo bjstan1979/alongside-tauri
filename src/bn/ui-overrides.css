@@ -1,27 +1,27 @@
 /* 荧光笔色板加深：BN 官方默认是粉彩（#fbf3db 一档），浅色界面里几乎看不出标记。
    实测渲染属性是 span[data-style-type=backgroundColor][data-value=…]；只加深行内高亮，
    块背景 tint（.bn-block-content 上的 data-background-color）维持官方浅色——整块加深喧宾夺主。 */
-.bn-inline-content span[data-style-type="backgroundColor"][data-value="yellow"],
-.bn-inline-content [data-text-style="backgroundColor"][data-value="yellow"],
-.bn-inline-content span[data-background-color="yellow"] { background-color: #ffd93d; }
-.bn-inline-content span[data-style-type="backgroundColor"][data-value="green"],
-.bn-inline-content [data-text-style="backgroundColor"][data-value="green"],
-.bn-inline-content span[data-background-color="green"] { background-color: #8ee08a; }
-.bn-inline-content span[data-style-type="backgroundColor"][data-value="blue"],
-.bn-inline-content [data-text-style="backgroundColor"][data-value="blue"],
-.bn-inline-content span[data-background-color="blue"] { background-color: #85c7f0; }
-.bn-inline-content span[data-style-type="backgroundColor"][data-value="pink"],
-.bn-inline-content [data-text-style="backgroundColor"][data-value="pink"],
-.bn-inline-content span[data-background-color="pink"] { background-color: #f7a8d8; }
-.bn-inline-content span[data-style-type="backgroundColor"][data-value="red"],
-.bn-inline-content [data-text-style="backgroundColor"][data-value="red"],
-.bn-inline-content span[data-background-color="red"] { background-color: #f79898; }
-.bn-inline-content span[data-style-type="backgroundColor"][data-value="orange"],
-.bn-inline-content [data-text-style="backgroundColor"][data-value="orange"],
-.bn-inline-content span[data-background-color="orange"] { background-color: #ffc078; }
-.bn-inline-content span[data-style-type="backgroundColor"][data-value="purple"],
-.bn-inline-content [data-text-style="backgroundColor"][data-value="purple"],
-.bn-inline-content span[data-background-color="purple"] { background-color: #cfaaf5; }
+span[data-style-type="backgroundColor"][data-value="yellow"],
+[data-text-style="backgroundColor"][data-value="yellow"],
+span[data-background-color="yellow"] { background-color: #ffd93d; }
+span[data-style-type="backgroundColor"][data-value="green"],
+[data-text-style="backgroundColor"][data-value="green"],
+span[data-background-color="green"] { background-color: #8ee08a; }
+span[data-style-type="backgroundColor"][data-value="blue"],
+[data-text-style="backgroundColor"][data-value="blue"],
+span[data-background-color="blue"] { background-color: #85c7f0; }
+span[data-style-type="backgroundColor"][data-value="pink"],
+[data-text-style="backgroundColor"][data-value="pink"],
+span[data-background-color="pink"] { background-color: #f7a8d8; }
+span[data-style-type="backgroundColor"][data-value="red"],
+[data-text-style="backgroundColor"][data-value="red"],
+span[data-background-color="red"] { background-color: #f79898; }
+span[data-style-type="backgroundColor"][data-value="orange"],
+[data-text-style="backgroundColor"][data-value="orange"],
+span[data-background-color="orange"] { background-color: #ffc078; }
+span[data-style-type="backgroundColor"][data-value="purple"],
+[data-text-style="backgroundColor"][data-value="purple"],
+span[data-background-color="purple"] { background-color: #cfaaf5; }
 
 /* 整个笔记区统一编辑光标（I 形）：此前文本是 I 形、块间隙/边距是 auto→箭头，
    子区域来回切换被感知为光标时有时无。cursor 可继承——根上声明 text 全区生效，

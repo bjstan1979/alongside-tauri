@@ -331,19 +331,46 @@ const api = {
     const customTypes = new Set(["diagram", "mindmap"]);
     /* BN 的 markdown 导出（blocksToMarkdownLossy）会丢弃 backgroundColor 行内样式——
        fmt-bar 划的高亮落库即消失。送 BN 前把该样式改写成字面 ==句子=={color} 文本
-       （md-import 侧再转回原生样式 span，ui-overrides 深色渲染），闭环往返 */
-    const highlightToText = b => {
-      if(!Array.isArray(b.content)) return b;
-      let changed = false;
-      const content = b.content.map(item => {
-        const bg = item && item.styles && item.styles.backgroundColor;
-        if(!bg || typeof item.text !== "string") return item;
-        changed = true;
-        const styles = { ...item.styles };
-        delete styles.backgroundColor;
-        return { ...item, styles, text: "==" + item.text + "=={" + bg + "}" };
-      });
-      return changed ? { ...b, content } : b;
+       （md-import 侧再转回原生样式 span，ui-overrides 深色渲染），闭环往返。
+       递归覆盖表格（content.rows[].cells[] 嵌套），否则表格内高亮照样被 BN 丢弃 */
+    const hlItems = items => items.map(item => {
+      const bg = item && item.styles && item.styles.backgroundColor;
+      if(!bg || typeof item.text !== "string") return item;
+      const styles = { ...item.styles };
+      delete styles.backgroundColor;
+      return { ...item, styles, text: "==" + item.text + "=={" + bg + "}" };
+    });
+    const hlContent = c => {
+      if(Array.isArray(c)) return hlItems(c);
+      return c;
+    };
+    const highlightToText = b => ({ ...b, content: hlContent(b.content) });
+    /* 表格走自有序列化：BN 的表格 markdown 导出不读传入块克隆里的行内容改写
+       （实测表格内高亮被丢），单元格手工拼管道行——==高亮==/粗斜体代码/竖线转义。
+       形状按 core/types：rows[].cells = TableCell（{content: InlineContent[]}）或裸
+       InlineContent[] 两种形态 */
+    const tableToMd = b => {
+      const content = b.content || {};
+      const rows = Array.isArray(content.rows) ? content.rows : [];
+      const cellsOf = r => Array.isArray(r) ? r : (r.cells || []);
+      const itemsOf = cell => Array.isArray(cell) ? cell
+        : (cell && Array.isArray(cell.content) ? cell.content : []);
+      const cellOf = cell => itemsOf(cell).map(it => {
+        if(typeof it.text !== "string") return "";
+        let t = it.text.replace(/\|/g, "\\|");
+        const st = it.styles || {};
+        if(st.backgroundColor) t = "==" + t + "=={" + st.backgroundColor + "}";
+        if(st.code) t = "`" + t + "`";
+        if(st.bold) t = "**" + t + "**";
+        if(st.italic) t = "*" + t + "*";
+        return t;
+      }).join("");
+      const lines = rows.map(r => "| " + cellsOf(r).map(cellOf).join(" | ") + " |");
+      if(lines.length){
+        const cols = Math.max(...rows.map(r => cellsOf(r).length), 1);
+        lines.splice(1, 0, "|" + Array.from({ length: cols }, () => " --- ").join("|") + "|");
+      }
+      return lines.join("\n");
     };
     const doc = editor.document;
     const fn = editor.blocksToMarkdownLossy || editor.blocksToMarkdown;
@@ -363,6 +390,10 @@ const api = {
           const mm = mindmapLinesToMermaid(plain(b.content).split("\n"));
           if(mm) parts.push("```mermaid\n" + mm.join("\n") + "\n```");
         }
+      } else if(b.type === "table"){
+        flush();
+        const t = tableToMd(b);
+        if(t) parts.push(t);
       } else buf.push(highlightToText(b));
     }
     flush();
