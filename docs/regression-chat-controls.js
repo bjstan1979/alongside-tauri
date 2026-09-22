@@ -57,7 +57,7 @@ async function until(fn){
       localStorage.setItem("alongside.mode","quiet");
       localStorage.setItem("alongside.cfg",JSON.stringify(c));
     },{base:"http://127.0.0.1:"+mockPort,key:"fixture",model:"controls"});
-    await page.goto(base+"/alongside-notes.html",{waitUntil:"domcontentloaded"});
+    await page.goto(base+"/alongside-notes.html",{waitUntil:"commit"});
     await tb.waitSettled(page);
     const menu=page.locator(".document-actions"), summary=menu.locator("summary");
     const send=page.locator("#bSend"), input=page.locator("#bInput");
@@ -119,7 +119,7 @@ async function until(fn){
     const mobile=await touch.newPage();await tb(mobile,token);
     mobile.setDefaultTimeout(15000);
     await mobile.addInitScript(()=>localStorage.setItem("alongside.mode","quiet"));
-    await mobile.goto(base+"/alongside-notes.html",{waitUntil:"domcontentloaded"});await tb.waitSettled(mobile);
+    await mobile.goto(base+"/alongside-notes.html",{waitUntil:"commit"});await tb.waitSettled(mobile);
     await mobile.locator(".document-actions summary").tap();await mobile.locator("#bInput").tap();
     check("touch outside closes menu",!await mobile.locator(".document-actions").evaluate(e=>e.open));
     await mobile.evaluate(c=>localStorage.setItem("alongside.cfg",JSON.stringify(c)),{base:"http://127.0.0.1:"+mockPort,key:"fixture",model:"controls"});

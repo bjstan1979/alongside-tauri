@@ -920,11 +920,19 @@ body{ --toolbar-height:112px; }
 #revisionDetail h3{ font-size:17px; margin-bottom:6px; }
 #revisionDetail h4{ font-size:12px; color:var(--ink-2); margin:24px 0 10px; }
 .revision-meta{ color:var(--ink-2); font-size:12px; }
-.revision-change{ border-top:1px solid var(--line); padding:12px 0; }
-.revision-change b{ font-size:11px; font-weight:500; color:var(--accent); }
-.revision-before,.revision-after,.revision-message{ white-space:pre-wrap; overflow-wrap:anywhere; padding:10px 14px; margin-top:7px; border-radius:5px; }
-.revision-before{ background:color-mix(in srgb,#ad5650 9%,var(--paper)); border-left:2px solid #ad5650; }
-.revision-after{ background:var(--accent-soft); border-left:2px solid var(--accent); }
+.revision-message{ white-space:pre-wrap; overflow-wrap:anywhere; padding:10px 14px; margin-top:7px; border-radius:5px; }
+#revisionDialog{ --diff-delete:#a13b35; --diff-insert:#176c49; }
+body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#85d9b1; }
+@media(prefers-color-scheme:dark){ body:not([data-theme]) #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#85d9b1; } }
+.revision-legend{ display:flex; flex-wrap:wrap; gap:8px 20px; margin:16px 0 12px; font-size:12px; }
+.revision-diff{ padding:20px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; font:15px/2 var(--font); }
+#revisionDialog del{ color:var(--diff-delete); background:color-mix(in srgb,var(--diff-delete) 12%,var(--paper)); text-decoration:line-through; text-decoration-thickness:1.5px; }
+#revisionDialog ins{ color:var(--diff-insert); background:color-mix(in srgb,var(--diff-insert) 12%,var(--paper)); text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1.5px; }
+.revision-diff del,.revision-diff ins{ border-radius:2px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+#revisionDetail .revision-unchanged{ white-space:normal; margin:12px 0; font:12px/1.8 var(--font); }
+.revision-unchanged > summary{ padding:7px 12px; border:1px dashed var(--line); border-radius:5px; }
+.revision-unchanged-text{ white-space:pre-wrap; font:15px/2 var(--font); }
+#revisionDetail summary:focus-visible,.revision-row:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
 .revision-message{ background:var(--bg); }
 #revisionDetail details{ margin-top:16px; }
 #revisionDetail summary{ cursor:pointer; color:var(--ink-2); }
@@ -4382,6 +4390,42 @@ const revisionDialog = $("#revisionDialog");
 let revisionRequest = 0, revisionSelection = 0;
 const revisionActor = r => r.origin === "agent" ? "并肩" : r.origin === "user" ? "你" : "系统";
 function revisionState(target, message){ target.replaceChildren(el("p", "revision-state", message)); }
+function renderRevisionDiff(target, before, after){
+  target.append(el("h4", "", "这次改了什么"));
+  const baseline = before == null;
+  const result = baseline ? {parts:[{type:"equal",text:String(after || "")}]} : diffRevisionText(before,after);
+  const changed = result.parts.some(p => p.type !== "equal");
+  if(baseline) target.append(el("p", "revision-meta", "这是首个留存版本，没有更早的版本可比较。"));
+  else if(!changed) target.append(el("p", "revision-meta", "本次记录与上一版文字相同，没有新增或删除的文字。"));
+  else {
+    const legend = el("div", "revision-legend");
+    legend.setAttribute("aria-label", "差异标记说明");
+    legend.append(el("del", "", "− 删去的文字"), el("ins", "", "+ 新增的文字"), el("span", "revision-meta", "其余文字未改动"));
+    target.append(legend);
+  }
+  if(result.coarse) target.append(el("p", "revision-meta", "这次改动较大，部分内容按整段标记；文字均完整保留。"));
+  const view = el("div", "revision-diff");
+  view.setAttribute("aria-label", "完整版本的文字差异");
+  const textPart = (type, text) => {
+    const node = el(type === "insert" ? "ins" : type === "delete" ? "del" : "span", "", text);
+    node.dataset.diffKind = type;
+    if(type !== "equal") node.title = type === "insert" ? "新增的文字" : "删去的文字";
+    return node;
+  };
+  for(const part of result.parts){
+    // Keep context on either side of an edit; the middle stays available without filling the panel.
+    const chars = part.type === "equal" && changed && part.text.length > 600 ? Array.from(part.text) : null;
+    if(chars && chars.length > 600){
+      view.append(textPart("equal",chars.slice(0,120).join("")));
+      const fold = el("details", "revision-unchanged");
+      fold.append(el("summary", "", "中间未改动的内容 · 展开查看"));
+      const body = textPart("equal",chars.slice(120,-120).join(""));
+      body.className = "revision-unchanged-text";
+      fold.append(body);view.append(fold,textPart("equal",chars.slice(-120).join("")));
+    }else view.append(textPart(part.type,part.text));
+  }
+  target.append(view, el("p", "revision-meta", "对比来自完整笔记，不受块摘要长度限制。格式标记也会显示；原始版本可在下方展开。"));
+}
 async function openRevisionHistory(){
   const request = ++revisionRequest, uid = state.noteUid;
   ++revisionSelection;
@@ -4434,22 +4478,9 @@ async function openRevisionHistory(){
         if(!current() || selected !== revisionSelection) return;
         const r = data.revision;
         detail.replaceChildren(el("h3", "", revisionActor(r) + "的这一次修改"), el("p", "revision-meta", "修订 #" + r.seq + " · " + (r.created_at || "")), el("p", "", r.summary || "更新了笔记"));
-        let blocks = {};
-        try{ blocks = JSON.parse(r.blocks_json || "{}") || {}; }catch(e){}
-        let count = 0;
-        for(const [act, label] of [["改","修改"],["增","新增"],["删","删除"]]){
-          for(const block of (Array.isArray(blocks[act]) ? blocks[act] : [])){
-            count++;
-            const change = el("div", "revision-change");
-            change.append(el("b", "", label + " · " + (BLOCK_TYPE_LABEL[block.type] || block.type || "内容")));
-            if(block.before != null) change.append(el("div", "revision-before", "改前\n" + block.before));
-            if(block.after != null) change.append(el("div", "revision-after", "改后\n" + block.after));
-            detail.append(change);
-          }
-        }
-        if(!count) detail.append(el("p", "revision-state", "这次修改没有块级明细，可展开下方的完整版本对照。"));
+        renderRevisionDiff(detail,data.prev_content_md,r.content_md);
         detail.append(el("h4", "", "当时的对话 · 摘录"));
-        detail.append(el("p", "revision-meta", "块级内容为摘要；完整笔记见下方版本。对话每条最多显示 800 字。"));
+        detail.append(el("p", "revision-meta", "对话每条最多显示 800 字。"));
         const turn = data.context?.turn || [];
         const messages = turn.filter(m => (m.role === "user" || m.role === "assistant") && m.text);
         if(messages.length){
