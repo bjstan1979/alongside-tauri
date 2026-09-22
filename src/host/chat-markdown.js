@@ -1,0 +1,84 @@
+// Display only: persistence, model context and note collection keep the original Markdown.
+import MarkdownIt from 'markdown-it';
+
+const md = new MarkdownIt({html:false, breaks:true, linkify:true, typographer:false});
+const escape = md.utils.escapeHtml;
+const defaultValidate = md.validateLink;
+md.validateLink = url => defaultValidate(url) && /^(?:https?:|mailto:|\/(?!\/)|#)/i.test(url)
+  && !/[\u0000-\u0020\\]|%(?:0[0-9a-f]|1[0-9a-f]|5c)/i.test(url);
+
+md.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
+  const token = tokens[index];
+  if (/^(?:https?:|mailto:)/i.test(token.attrGet('href') || '')) {
+    token.attrSet('target', '_blank');
+    token.attrSet('rel', 'noopener noreferrer');
+  }
+  return renderer.renderToken(tokens, index, options);
+};
+// Model output must not silently fetch tracking pixels or other remote resources.
+// Images remain explicit links; uploaded/generated image previews have their own UI.
+md.renderer.rules.image = (tokens, index, options, env, renderer) => {
+  const token = tokens[index], src = token.attrGet('src') || '';
+  const label = escape(renderer.renderInlineAsText(token.children || [], options, env) || '查看图片');
+  return md.validateLink(src)
+    ? `<a href="${escape(src)}" target="_blank" rel="noopener noreferrer" class="chat-image-link">${label}</a>`
+    : label;
+};
+md.renderer.rules.table_open = () => '<div class="chat-table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>\n';
+md.renderer.rules.table_close = () => '</table></div>\n';
+
+// Read-only task lists, with no new plugin or mutable form state in the conversation.
+md.core.ruler.after('inline', 'chat_tasks', state => {
+  for (let i = 2; i < state.tokens.length; i++) {
+    const token = state.tokens[i], first = token.children?.[0];
+    if (token.type !== 'inline' || state.tokens[i-1].type !== 'paragraph_open'
+      || state.tokens[i-2].type !== 'list_item_open' || first?.type !== 'text') continue;
+    const match = /^\[([ xX])\]\s+/.exec(first.content);
+    if (!match) continue;
+    first.content = first.content.slice(match[0].length);
+    const checkbox = new state.Token('html_inline', '', 0);
+    checkbox.content = `<input type="checkbox" disabled${match[1] !== ' ' ? ' checked' : ''} aria-label="${match[1] !== ' ' ? '已完成' : '未完成'}"> `;
+    token.children.unshift(checkbox);
+    state.tokens[i-2].attrJoin('class', 'chat-task');
+  }
+});
+
+export function renderChatMarkdown(text) {
+  const source = String(text ?? '');
+  try { return md.render(source); }
+  catch { return `<div class="chat-plain">${escape(source)}</div>`; }
+}
+
+export function setChatBody(message, text, {stopped = false} = {}) {
+  let body = message.querySelector(':scope > .chat-markdown');
+  if (!body) {
+    body = document.createElement('div');
+    body.className = 'chat-markdown';
+    message.replaceChildren(body);
+  }
+  message.dataset.messageBody = String(text ?? '');
+  const source = String(text ?? '');
+  // Keep the stop notice outside an unfinished code fence (including after reload).
+  body.innerHTML = stopped && source.endsWith('\n\n已停止')
+    ? renderChatMarkdown(source.slice(0, -5)) + '<p class="chat-stopped">已停止</p>'
+    : renderChatMarkdown(source);
+}
+
+// Coalesce network chunks into one paint. Dispose before final metadata or a stopped
+// message is installed so an old frame cannot overwrite the completed reply.
+export function chatStream(message, afterRender) {
+  let frame = null, latest = '';
+  return {
+    update(text) {
+      latest = text;
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        if (!message.isConnected) return;
+        setChatBody(message, latest);
+        afterRender?.();
+      });
+    },
+    dispose() { if (frame !== null) cancelAnimationFrame(frame); frame = null; },
+  };
+}

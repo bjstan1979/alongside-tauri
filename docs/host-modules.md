@@ -12,6 +12,7 @@
 | `workspace`、`notes` | 文档替换、本地信封、数据库保存/CAS/串行队列、笔记导航 |
 | `sessions`、`revisions` | 会话指针与对话持久化、修订串行写入及用户编辑合并窗口 |
 | `chat`、`generation`、`messages` | 对话调度、发送/停止、消息渲染和回复收录 |
+| `chat-markdown` | 消息正文的安全 Markdown 展示与合帧流式渲染；不改原始消息或笔记收录格式 |
 | `model`、`model-config`、`prompts` | 模型请求/SSE/历史、配置、上下文和提示词 |
 | `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
 | `companion`、`agreement` | 三种陪伴模式与主动观察、按笔记保存的写作约定 |
@@ -60,3 +61,12 @@
 共读功能还需复制服务端 `alongside-references.js`；新增数据表与内容块契约见 [reference-reading.md](reference-reading.md)，不改变既有笔记 JSON 格式。
 发布须同时提交 HTML、模块源文件、构建产物及桥接白名单；浏览器刷新后使用新入口。
 此拆分目标是可维护性，不宣称编辑器 bundle 体积或首屏性能已优化。
+
+## 聊天 Markdown
+
+用户消息、模型回复、主动观察及恢复的历史统一渲染 Markdown；引用卡片、来源按钮、工具活动和收录按钮仍是独立 UI。
+支持标题、粗斜体、删除线、列表/只读任务列表、引用、链接、代码块、表格；代码与表格在气泡内横向滚动，使用现有昼夜主题。
+`markdown-it` 固定版本并打入宿主，不使用 CDN。关闭原始 HTML，拒绝非白名单 URL 协议，外链隔离 opener；Markdown 图片展示为显式链接，不自动加载远程追踪资源。
+数据库、模型上下文和“加入笔记”保留原始 Markdown，不能从渲染后的 `innerText` 回写。
+流式内容每动画帧最多更新一次，完成/停止/报错时取消尚未执行的渲染，避免覆盖消息尾部操作。
+`npm run test:chat-markdown` 用隔离桥接与真实 Chrome 检查渲染、流式/停止、历史恢复、原文收录、安全和窄屏昼夜显示；不调用真实模型或写生产数据。

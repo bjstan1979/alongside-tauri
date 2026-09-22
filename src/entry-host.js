@@ -1,5 +1,6 @@
 // Classic IIFE output keeps both HTTP and file:// startup supported.
 import './host/styles.css';
+import './host/chat-markdown.css';
 import { bindLogging } from './host/logging.js';
 import { bindWorkspace } from './host/workspace.js';
 import { bindCompanion } from './host/companion.js';

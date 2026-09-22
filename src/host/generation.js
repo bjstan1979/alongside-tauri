@@ -4,6 +4,7 @@ import { bSend } from './dom.js';
 import { addAIMsg } from './messages.js';
 import { logExchange } from './sessions.js';
 import { state } from './state.js';
+import { setChatBody } from './chat-markdown.js';
 
 function syncSendButton(){
   const stopping = state.generating && state.generationAbort?.signal.aborted;
@@ -48,8 +49,9 @@ function generationRead(promise, signal){
 function showGenerationStopped(message = null, partial = ""){
   if(message){
     message.classList.remove("b-status");
-    message.textContent = partial ? partial + "\n\n已停止" : "已停止";
-    logExchange("assistant", {text:message.textContent, meta:{kind:"stopped"}, status:"cancelled"});
+    const text = partial ? partial + "\n\n已停止" : "已停止";
+    setChatBody(message, text, {stopped:true});
+    logExchange("assistant", {text, meta:{kind:"stopped"}, status:"cancelled"});
   }else addAIMsg({body:"已停止。已完成的操作会保留。", meta:{kind:"stopped"}});
 }
 

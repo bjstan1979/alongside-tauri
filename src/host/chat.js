@@ -13,6 +13,7 @@ import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
 import { addSourceButtons, hasPendingReferences, prepareReferenceSend, mergeSources } from './references.js';
 import { handleToolCalls } from './tool-runner.js';
+import { chatStream, setChatBody } from './chat-markdown.js';
 
 async function aiRespond(userText, quote, options = {}){
   dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
@@ -26,6 +27,7 @@ async function aiRespond(userText, quote, options = {}){
     // 流式：状态反馈分四段：连接中, 思考中(模型输出前的静默), 流式中, 完成/失败
     removeMsgRow(typing);
     const m = addStreamingMsg();
+    const stream = chatStream(m, () => { bThread.scrollTop = bThread.scrollHeight; });
     m.classList.add("b-status");
     // 立即进入"思考中"状态并动态刷新：思考阶段（M3 的 <think> 不产出可见内容）
     // 可能持续数秒，用户必须能看见模型在干活
@@ -45,13 +47,12 @@ async function aiRespond(userText, quote, options = {}){
     reply = await callRealAPI(userText, quote, t => {
       partial = t;
       if(!firstContent){ firstContent = true; clearInterval(statusTick); m.classList.remove("b-status"); }
-      m.textContent = t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t;
-      bThread.scrollTop = bThread.scrollHeight;
+      stream.update(t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t);
     }, {...options, signal})
       .catch(err => {
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
         removeMsgRow(m); return { error: friendlyError(err) };
-      }).finally(()=>clearInterval(statusTick));
+      }).finally(()=>{ clearInterval(statusTick); stream.dispose(); });
     if(reply.stopped){ finishGenerating(); mascotTalk(); return; }
     if(!reply.error){
       const finalBody = stripThink(reply.body || "");
@@ -86,7 +87,7 @@ async function aiRespond(userText, quote, options = {}){
       }
       // 是否调用工具完全由模型决定。无 tool_calls 时正常展示模型回答；框架只执行和记录真实工具调用。
       if(reply.body){
-        m.textContent = reply.body;
+        setChatBody(m, reply.body);
         m.appendChild(el("div", "b-time", timeStr()));
         m._referenceSources=options.sources||[];
         addSourceButtons(m,m._referenceSources);

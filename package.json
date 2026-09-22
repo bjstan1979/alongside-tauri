@@ -10,7 +10,8 @@
     "build:pm": "esbuild src/entry-pm.js --bundle --minify --format=iife --outfile=alongside-pm.js --jsx=automatic --loader:.jsx=jsx --loader:.woff=file --loader:.woff2=file --asset-names=bn-assets/[name]-[hash] --alias:@blocknote/react/style.css=./src/bn/empty.css",
     "build:md": "esbuild src/entry-md.js --bundle --minify --format=iife --outfile=alongside-md.js",
     "test:audit": "node docs/regression-audit-fixes.js",
-    "test": "npm run build && npm run test:unit && node docs/regression-2026-09.js && npm run test:audit && npm run test:ops && npm run test:toolctx && npm run test:companion && npm run test:controls && npm run test:replies && npm run test:modes && npm run test:history-api && npm run test:history-ui && npm run test:diagrams && npm run test:integrity && npm run test:persistence && npm run test:antigravity && npm run test:host && npm run test:references",
+    "test": "npm run build && npm run test:unit && node docs/regression-2026-09.js && npm run test:audit && npm run test:ops && npm run test:toolctx && npm run test:companion && npm run test:controls && npm run test:replies && npm run test:modes && npm run test:history-api && npm run test:history-ui && npm run test:diagrams && npm run test:integrity && npm run test:persistence && npm run test:antigravity && npm run test:host && npm run test:references && npm run test:chat-markdown",
+    "test:chat-markdown": "node docs/regression-chat-markdown.js",
     "test:antigravity": "node docs/regression-antigravity.js",
     "test:host": "node docs/regression-host-modules.js",
     "test:references": "node docs/regression-references.js",
@@ -34,6 +35,7 @@
     "@blocknote/core": "0.54.2",
     "@blocknote/mantine": "0.54.2",
     "@blocknote/react": "0.54.2",
+    "markdown-it": "15.0.2",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

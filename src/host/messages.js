@@ -6,6 +6,7 @@ import { clearPendingUserEdit, flushPendingUserRevision, writeRevision } from '.
 import { findParaByQuote } from './selection.js';
 import { logExchange } from './sessions.js';
 import { state, workspaceScope } from './state.js';
+import { setChatBody } from './chat-markdown.js';
 import { addSourceButtons, sourceMarkdown, openReference } from './references.js';
 import { noteToMarkdown, saveAll, updateWatch, workspaceDocument } from './workspace.js';
 
@@ -111,10 +112,10 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
     });
     threadAdd(q, silent);
   }
-  const m = el("div", "b-msg ai", body);
+  const m = el("div", "b-msg ai");
+  setChatBody(m, body, {stopped:meta?.kind === 'stopped'});
   m._referenceSources=meta?.sources||[];
   addSourceButtons(m,m._referenceSources);
-  m.dataset.messageBody = body || "";
   if(actions && actions.length){
     const acts = el("div", "m-acts");
     actions.forEach(a=>{
@@ -148,7 +149,8 @@ function addUserMsg(text, quote, skipLog,meta={}){
     if(source){qr.tabIndex=0;qr.setAttribute('role','button');qr.title='回到资料原文';const open=()=>openReference(source.id,source.chapter,source.block).catch(e=>showToast(e.message));qr.addEventListener('click',open);qr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});}
     threadAdd(qr);
   }
-  const message=el('div','b-msg user',text);
+  const message=el('div','b-msg user');
+  setChatBody(message, text);
   addSourceButtons(message,[...(meta.sources||[]),...(meta.attachments||[]).map(a=>({...a,chapter:0,block:0}))]);
   threadAdd(userRow(message));
   if(!skipLog) return logExchange("user", { text, quote: quote || null, meta: { kind: "request" } });
