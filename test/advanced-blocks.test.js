@@ -102,10 +102,10 @@ test('N. mindmapOutlineToFlowchartLR: 剥离形状语法，树形布局不显示
   // 常规写法：root((中心))
   const out = mindmapOutlineToFlowchartLR('mindmap\n  root((红楼梦人物关系))\n    荣国府\n      贾母\n        贾宝玉');
   assert.ok(out, '合法大纲应转换成功');
-  assert.ok(!/\broot\b/.test(out), 'root 前缀不得进入节点文字: ' + out);
+  assert.ok(!out.includes('"root'), 'root 前缀不得进入节点文字: ' + out);
   assert.ok(out.includes('"红楼梦人物关系"'), '中心文字应干净: ' + out);
   assert.ok(out.includes('"荣国府"') && out.includes('"贾母"') && out.includes('"贾宝玉"'), '普通行原样保留');
-  assert.ok(out.includes(' --> '), '父子边存在');
+  assert.ok(out.includes(' --- '), '父子关系使用无箭头连线');
   // 用户删掉 root 后的写法：((中心)) 同样干净
   const out2 = mindmapOutlineToFlowchartLR('mindmap\n  ((红楼梦人物关系))\n    林黛玉');
   assert.ok(out2, '无 id 的形状行也应转换成功');

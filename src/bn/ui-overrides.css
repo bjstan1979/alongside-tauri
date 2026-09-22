@@ -36,15 +36,65 @@ span[data-background-color="purple"] { background-color: #cfaaf5; }
   background-color: var(--bn-colors-menu-background, #ffffff) !important;
 }
 
-/* 图表预览放大：mermaid 给 svg 打的 max-width=自然宽度 会卡住放大（小图看不清），
-   预览区 svg 一律撑满块宽、等比缩放；点预览可全屏（lightbox 委托见宿主页） */
-.bn-diagram-preview{ min-height: 120px; }
+/* 导图外壳沿用写作桌的字体与主题；SVG 内嵌独立配色，导出无需依赖这里。 */
+.bn-diagram-block{
+  --diagram-paper:#fbf9f4; --diagram-ink:#343b35; --diagram-muted:#77796d;
+  --diagram-line:#e4e3d9; --diagram-active:#e3e9df; --diagram-code:#f3f1e9;
+  width:100%; min-width:0; margin:12px 0; overflow:hidden;
+  border:1px solid var(--diagram-line); border-radius:12px;
+  background:var(--diagram-paper); color:var(--diagram-ink);
+}
+.bn-diagram-block[data-diagram-tone="dark"]{
+  --diagram-paper:#25231e; --diagram-ink:#e9e5da; --diagram-muted:#b2ad9e;
+  --diagram-line:#403d33; --diagram-active:#3b473b; --diagram-code:#201f1a;
+}
+.bn-diagram-header{
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:8px 16px; padding:10px 14px; border-bottom:1px solid var(--diagram-line);
+  color:var(--diagram-muted); font:12px/1.5 var(--font, sans-serif); user-select:none;
+}
+.bn-diagram-controls,.bn-diagram-layout{ display:flex; align-items:center; gap:2px; flex-wrap:wrap; }
+.bn-diagram-layout{ padding-right:8px; margin-right:6px; border-right:1px solid var(--diagram-line); }
+.bn-diagram-header button{
+  border:0; border-radius:5px; padding:4px 8px; cursor:pointer;
+  background:transparent; color:var(--diagram-muted); font:inherit;
+  transition:background .15s,color .15s;
+}
+.bn-diagram-header button:hover{ background:var(--diagram-code); color:var(--diagram-ink); }
+.bn-diagram-header button[aria-pressed="true"]{ background:var(--diagram-active); color:var(--diagram-ink); font-weight:600; }
+.bn-diagram-header button:focus-visible{ outline:2px solid var(--accent,#0f766e); outline-offset:2px; }
+.bn-diagram-header button:active{ transform:translateY(1px); }
+.bn-diagram-body{ display:flex; flex-direction:column; min-height:100px; }
+[data-diagram-mode="split"] .bn-diagram-body{ flex-direction:row; }
+.bn-diagram-source{
+  min-width:0; padding:16px; background:var(--diagram-code); color:var(--diagram-ink);
+  font:13px/1.7 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.bn-diagram-source:focus-visible{ outline:2px solid var(--accent,#0f766e); outline-offset:-2px; }
+[data-diagram-mode="split"] .bn-diagram-source{ border-right:1px solid var(--diagram-line); }
+.bn-diagram-preview{
+  flex:1; min-width:0; min-height:160px; padding:24px; overflow:auto;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:var(--diagram-paper);
+}
+.bn-diagram-status{ padding:16px 0; color:var(--diagram-muted); font:12px/1.7 var(--font,sans-serif); overflow-wrap:anywhere; }
+/* Keep small maps at their measured size; large maps fit the page and open in
+   the existing lightbox. Stretching a two-node SVG to full width makes huge type. */
 .bn-diagram-preview svg{
-  width: 100% !important;
-  max-width: none !important;
+  width: 100%;
+  max-width: 100%;
   height: auto !important;
+  display:block; margin:auto;
   cursor: zoom-in;
 }
+@media(max-width:640px){
+  .bn-diagram-header{ padding:8px 10px; gap:6px; }
+  .bn-diagram-controls{ margin-left:auto; }
+  .bn-diagram-preview{ padding:16px 10px; }
+  [data-diagram-mode="split"] .bn-diagram-body{ flex-direction:column; }
+  [data-diagram-mode="split"] .bn-diagram-source{ border-right:0; border-bottom:1px solid var(--diagram-line); }
+}
+@media(prefers-reduced-motion:reduce){ .bn-diagram-header button{ transition:none; } }
 /* 块根撑满：BN 的 .bn-block-content 是 flex，自定义块根 div 不设宽会收缩到内容宽，
    svg 的 100% 就永远等于自然宽度（放大无效的根因） */
 #pmHost .bn-diagram-block{ width: 100%; }

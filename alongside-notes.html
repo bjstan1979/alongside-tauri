@@ -14,7 +14,7 @@
 <!-- Mermaid：diagram 块预览渲染（strict 安级：标签内 HTML 全转义）。
      离线/CDN 失败时编辑器自动降级为源码摘要占位，功能不受影响 -->
 <script defer src="./vendor/mermaid.min.js"
-  onload="try{window.mermaid&&window.mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral',themeVariables:{cScale0:'#e8f2fd',cScale1:'#e7f5ec',cScale2:'#fdf3e0',cScale3:'#f5ecfa',cScale4:'#e8f5f5',cScale5:'#fdeef1',cScale6:'#eef0fa',cScale7:'#f2f7e6',cScale8:'#faeee4',cScale9:'#e6f7f3',cScale10:'#eff0f9',cScale11:'#ecf6ea',cScaleLabel0:'#1f2937',cScaleLabel1:'#1f2937',cScaleLabel2:'#1f2937',cScaleLabel3:'#1f2937',cScaleLabel4:'#1f2937',cScaleLabel5:'#1f2937',cScaleLabel6:'#1f2937',cScaleLabel7:'#1f2937',cScaleLabel8:'#1f2937',cScaleLabel9:'#1f2937',cScaleLabel10:'#1f2937',cScaleLabel11:'#1f2937'}})}catch(e){}"></script>
+  onload="try{window.mermaid&&window.mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral'})}catch(e){}"></script>
 <script src="./alongside-md.js"></script>
 <link rel="stylesheet" href="./alongside-pm.css">
 <style>
@@ -3416,6 +3416,7 @@ const OPS_PROMPT = [
   "- 双向链接：在正文里写 [[笔记标题]] 可以链接到另一篇笔记（可点击跳转，笔记下方会显示反向链接）。用户说'链接到某篇笔记''关联一下XX'时，在合适的位置插入 [[标题]]（用 search_notes 确认标题存在；目标笔记不存在也可以先写，用户之后会建）。跨笔记操作必须记住 search_notes 返回的 note_uid，并用它 load_note 精确切换；标题可能重复，绝不能靠标题猜。",
   "- 用户想要图片时，调用 insert_image。anchor_text 是定位片段（用户提到锚点N时，取该锚点段落的原文），prompt 是你根据用户意图和笔记内容创作的画面描述。",
   "- 在 markdown 里可以直接生成结构化组件：表格用标准 markdown 管道表格，必须人类友好——每列表头起有意义的名字（禁止空表头或「列1」这种占位），单元格写实际内容而非留空，行间不要夹空行；行动清单/待办用 '- [ ] 任务'（已完成为 '- [x]'）；思维导图/层级图用 mermaid mindmap 语法放在 ```mermaid 围栏里（首行 mindmap；root((中心主题)) 缩进 2 空格；子节点必须比 root 更深，缩进 4 空格；再下一层 6 空格，逐级 +2；节点文字里不要用半角括号）：\n```mermaid\nmindmap\n  root((中心主题))\n    分支1\n      子项\n    分支2\n```。计划/方案类内容也可以用表格或多级标题组织。结论、提醒、风险类要点用提示块：\n> [!tip] 标题（也可用 [!warn] 注意 / [!note] 备注）\n> 要点内容，一行一条。高亮节制使用：==句子== 为黄色荧光笔，==句子=={green}/{blue}/{pink} 为其它色，每屏最多一两处。",
+  "- 思维导图的配色、字体和昼夜样式由并肩统一处理，不要自行添加 theme、init、classDef 或样式指令。节点写简短且有意义的词组，用层级表达关系；较长的解释留在图外正文，不为凑短标题删去关键意思。",
   "- 排版有分寸：每 3~5 段立一个标题，不碎片化；结论、提醒、风险放进 [!tip]/[!warn]，别滥用；长段（五行以上）试着拆出要点；一篇笔记至多一两个组件块，克制才好看。这些都是你替他把笔记收拾体面的手艺，不是任务清单。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 要看数据库里某篇笔记的全文（对比新旧版本、引用旧内容），用 read_note——它是只读的，不会动当前草稿；把旧笔记的内容并进当前草稿时，先 read_note 取材，再用现有的插入操作放到用户指定的位置。长笔记按返回末尾的 offset 提示分段续读，直到读完再动手。",
@@ -5092,11 +5093,10 @@ document.addEventListener("click", e => {
     const oldId = svg.id || "";
     const newId = "lb-mermaid-" + Date.now().toString(36);
     if(oldId) clone.setAttribute("id", newId);
-    const st = clone.querySelector("style");
-    if(st && oldId) st.textContent = st.textContent.split("#" + oldId).join("#" + newId);
+    if(oldId) for(const st of clone.querySelectorAll("style")) st.textContent = st.textContent.split("#" + oldId).join("#" + newId);
     clone.removeAttribute("width"); clone.removeAttribute("height");
     clone.setAttribute("style", ((svg.getAttribute("style") || "") +
-      ";max-width:92vw; max-height:92vh; width:auto; height:auto; background:#fff; border-radius:10px; box-shadow:0 24px 80px rgba(0,0,0,.5);"));
+      ";max-width:92vw; max-height:92vh; width:auto; height:auto; background:" + (svg.style.backgroundColor || "#fff") + "; border-radius:10px; box-shadow:0 24px 80px rgba(0,0,0,.5);"));
     box.appendChild(clone);
   } else {
     const big = document.createElement("img");

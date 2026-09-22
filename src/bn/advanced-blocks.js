@@ -10,7 +10,8 @@
  * - Extended Slash Menu items
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { diagramTone, mermaidThemeConfig, styleMindmapSVG, MINDMAP_PALETTES } from "./diagram-theme.js";
 import {
   createBlockConfig,
   BlockNoteSchema,
@@ -43,7 +44,9 @@ export function renderMermaidSVG(code, id = "diagram") {
 
 /* 异步渲染真实图表：等待页面 <script> 加载的 mermaid（CDN 慢/离线容忍 waitMs）。
    成功返回 SVG 字符串；mermaid 不可用或语法错误抛 Error，由调用方降级到占位/错误提示。 */
-export async function renderMermaidSVGAsync(code, id = "diagram", waitMs = 8000) {
+let mermaidQueue = Promise.resolve();
+let mermaidRenderId = 0;
+export async function renderMermaidSVGAsync(code, id = "diagram", waitMs = 8000, options = {}) {
   const deadline = Date.now() + waitMs;
   while (!(typeof window !== "undefined" && window.mermaid && typeof window.mermaid.render === "function") && Date.now() < deadline) {
     await new Promise(r => setTimeout(r, 250));
@@ -51,9 +54,32 @@ export async function renderMermaidSVGAsync(code, id = "diagram", waitMs = 8000)
   if (typeof window === "undefined" || !window.mermaid || typeof window.mermaid.render !== "function") {
     throw new Error("mermaid 库未加载（离线或 CDN 失败）");
   }
-  const { svg } = await window.mermaid.render(`mermaid_${id}_${Date.now()}`, String(code || ""));
-  if (!svg) throw new Error("mermaid 渲染结果为空");
-  return svg;
+  // initialize is global. Serialize it WITH render so adjacent diagrams/themes
+  // cannot borrow another block's config; a syntax error must not poison the queue.
+  const task = mermaidQueue.then(async () => {
+    window.mermaid.initialize(mermaidThemeConfig(options.tone || "light", options.mindmap));
+    const safeId = String(id).replace(/[^a-zA-Z0-9_-]/g, "_");
+    const { svg } = await window.mermaid.render(`mermaid_${safeId}_${++mermaidRenderId}`, String(code || ""));
+    if (!svg) throw new Error("mermaid 渲染结果为空");
+    return options.mindmap ? styleMindmapSVG(svg, options.tone || "light") : svg;
+  });
+  mermaidQueue = task.catch(() => {});
+  return task;
+}
+
+function useDiagramTone() {
+  const read = () => diagramTone(document.body.dataset.theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const [tone, setTone] = useState(read);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setTone(read());
+    const observer = new MutationObserver(update);
+    observer.observe(document.body, { attributes: true, attributeFilter: ["data-theme"] });
+    media.addEventListener("change", update);
+    update();
+    return () => { observer.disconnect(); media.removeEventListener("change", update); };
+  }, []);
+  return tone;
 }
 
 /* 块正文 → 纯源码文本。正常情况 content 是含 "\n" 的单段 text；历史脏数据/极端编辑
@@ -83,27 +109,36 @@ function mindmapNodeLabel(raw){
 
 /* mermaid mindmap 大纲（缩进分层）→ flowchart LR 方块结点树源码。
    只读缩进与文字，不改存储内容：同一份源码在放射/树形两种布局间无损。 */
-export function mindmapOutlineToFlowchartLR(code){
+export function mindmapOutlineToFlowchartLR(code, tone = "light"){
   const lines = String(code || "").replace(/\r/g, "").split("\n");
   let start = 0;
   while(start < lines.length && !lines[start].trim()) start++;
   if(!/^mindmap(\s|$)/.test((lines[start] || "").trim())) return null;
   const nodes = [], edges = [], stack = [];
+  let branchIndex = -1;
   for(let i = start + 1; i < lines.length; i++){
     const raw = lines[i];
-    if(!raw.trim()) continue;
-    const depth = Math.floor(raw.match(/^[ \t]*/)[0].replace(/\t/g, "  ").length / 2);
+    if(!raw.trim() || raw.trimStart().startsWith("%%")) continue;
+    // Advanced native syntax must not silently become visible node text.
+    // Leave it to the native renderer and show the fallback in the UI.
+    if(/::|`/.test(raw)) return null;
+    const depth = raw.match(/^[ \t]*/)[0].replace(/\t/g, "  ").length;
     const id = "mn" + nodes.length;
     while(stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
-    if(stack.length) edges.push(stack[stack.length - 1].id + " --> " + id);
+    const parent = stack[stack.length - 1];
+    const level = stack.length;
+    const branch = level === 1 ? ++branchIndex : parent?.branch ?? 0;
+    if(stack.length) edges.push({ text: parent.id + " --- " + id, branch });
     else if(nodes.length) return null;   // 出现第二个根：不是合法 mindmap 大纲
-    nodes.push({ id, label: mindmapNodeLabel(raw) });
-    stack.push({ depth, id });
+    nodes.push({ id, label: mindmapNodeLabel(raw), level, branch });
+    stack.push({ depth, id, branch });
   }
   if(!nodes.length) return null;
-  const q = (s) => '"' + String(s).replace(/"/g, "&quot;") + '"';
+  const q = (s) => '"' + String(s).replace(/&/g, "#38;").replace(/</g, "#60;").replace(/>/g, "#62;").replace(/"/g, "#34;") + '"';
+  const palette = MINDMAP_PALETTES[tone] || MINDMAP_PALETTES.light;
   return "flowchart LR\n" +
-    nodes.map((n) => "    " + n.id + "[" + q(n.label) + "]").concat(edges.map((e) => "    " + e)).join("\n");
+    nodes.map((n) => "    " + n.id + "(" + q(n.label) + "):::" + (n.level === 0 ? "am-root" : "am-depth-" + n.level + ",am-branch-" + n.branch))
+      .concat(edges.map((e) => "    " + e.text), edges.map((e, i) => "    linkStyle " + i + " stroke:" + palette.lines[e.branch % palette.lines.length])).join("\n");
 }
 
 /* 源码型自定义块（diagram/mindmap）的 Enter 拦截：BN/PM 默认把 Enter 当"拆块"，源码里应为换行。
@@ -157,69 +192,66 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
     }, code);
   },
   render: (props) => {
+    const tone = useDiagramTone();
     const code = blockSourceText(props.block.content) || "graph TD\n  A[想法] --> B[行动]\n  B --> C[结果]";
     const isMindmap = /^mindmap(\s|$)/.test(code.trimStart());
     const layout = props.block.props.layout === "tree" ? "tree" : "radial";
     /* 树形布局：同一份 mindmap 大纲实时转 flowchart LR 方块结点树渲染（只影响渲染，不改存储源码） */
     const converted = layout === "tree" && isMindmap ? mindmapOutlineToFlowchartLR(code) : null;
-    const convErr = layout === "tree" && isMindmap && !converted ? "思维导图大纲转换失败（当前按放射布局渲染，修正缩进后可重试）" : "";
+    const convErr = layout === "tree" && isMindmap && !converted ? "这份源码包含树形暂不支持的语法，已保留放射预览。" : "";
     const renderCode = converted || code;
 
     const [mode, setMode] = useState(props.block.props.previewMode || "preview");
-    const [svg, setSvg] = useState("");   // 真实 mermaid SVG（空=未渲染出）
-    const [err, setErr] = useState("");
+    const renderKey = tone + "\n" + renderCode;
+    const [result, setResult] = useState({});
+    const lastMap = useRef(null);
+    const svg = result.key === renderKey ? result.svg : "";
+    const err = result.key === renderKey ? result.err : "";
     /* Enter 在源码里应为换行，而不是 BN 默认的拆块 */
     attachSourceEnterGuard(props.editor);
     useEffect(() => {
       let alive = true;
+      // A theme switch changes paint, not geometry. Native radial layout has a
+      // random initial placement; rerunning it here would shuffle the user's map.
+      if (isMindmap && lastMap.current?.code === renderCode) {
+        setResult({ key: renderKey, svg: styleMindmapSVG(lastMap.current.svg, tone) });
+        return;
+      }
       const timer = setTimeout(() => {   // 防抖：源码逐字编辑时不要每键重渲染
-        renderMermaidSVGAsync(renderCode, props.block.id)
-          .then(s => { if(alive){ setSvg(s); setErr(""); } })
-          .catch(e => { if(alive) setErr(String((e && e.message) || e)); });
+        renderMermaidSVGAsync(renderCode, props.block.id, 8000, { tone, mindmap: isMindmap })
+          .then(svg => { if(alive) {
+            if (isMindmap) lastMap.current = { code: renderCode, svg };
+            setResult({ key: renderKey, svg });
+          } })
+          .catch(e => { if(alive) setResult({ key: renderKey, err: String((e && e.message) || e) }); });
       }, 300);
       return () => { alive = false; clearTimeout(timer); };
-    }, [renderCode, props.block.id]);
-    const previewHtml = svg || renderMermaidSVG(renderCode, props.block.id);   // 未就绪/不可用时同步占位
+    }, [renderCode, tone, isMindmap, props.block.id]);
 
     return React.createElement(
       "div",
       {
         className: "bn-diagram-block",
         "data-block-id": props.block.id,
-        style: {
-          border: "1px solid #e2e8f0",
-          borderRadius: 8,
-          margin: "8px 0",
-          overflow: "hidden",
-          background: "#fff",
-        },
+        "data-diagram-tone": tone,
+        "data-diagram-mode": mode,
       },
       React.createElement(
         "div",
         {
           className: "bn-diagram-header",
-          style: {
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "6px 12px",
-            background: "#f1f5f9",
-            fontSize: 12,
-            color: "#475569",
-            userSelect: "none",
-          },
         },
         React.createElement(
           "span",
           { style: { fontWeight: 600 } },
-          `\u229E 图表 (${props.block.props.engine})`
+          isMindmap ? "思维导图" : "图表"
         ),
         React.createElement(
           "div",
-          { style: { display: "flex", gap: 6, alignItems: "center" } },
+          { className: "bn-diagram-controls" },
           isMindmap && React.createElement(
             "div",
-            { style: { display: "flex", gap: 2, marginRight: 4 }, title: "思维导图布局" },
+            { className: "bn-diagram-layout", role: "group", "aria-label": "思维导图布局" },
             ["radial", "tree"].map((ly) =>
               React.createElement(
                 "button",
@@ -227,15 +259,7 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
                   key: ly,
                   type: "button",
                   onClick: () => props.editor.updateBlock(props.block, { props: { layout: ly } }),
-                  style: {
-                    border: "none",
-                    background: layout === ly ? "#6366f1" : "transparent",
-                    color: layout === ly ? "#fff" : "#64748b",
-                    padding: "2px 8px",
-                    borderRadius: 4,
-                    cursor: "pointer",
-                    fontSize: 11,
-                  },
+                  "aria-pressed": layout === ly,
                 },
                 ly === "radial" ? "放射" : "树形"
               )
@@ -248,15 +272,7 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
                 key: m,
                 type: "button",
                 onClick: () => setMode(m),
-                style: {
-                  border: "none",
-                  background: mode === m ? "#3b82f6" : "transparent",
-                  color: mode === m ? "#fff" : "#64748b",
-                  padding: "2px 8px",
-                  borderRadius: 4,
-                  cursor: "pointer",
-                  fontSize: 11,
-                },
+                "aria-pressed": mode === m,
               },
               m === "preview" ? "预览" : m === "split" ? "分栏" : "源码"
             )
@@ -267,11 +283,6 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
         "div",
         {
           className: "bn-diagram-body",
-          style: {
-            display: "flex",
-            flexDirection: mode === "split" ? "row" : "column",
-            minHeight: 80,
-          },
         },
         // content:"plain" 的块必须在所有模式下挂载 contentRef，否则 ProseMirror
         // 找不到内容挂载点，会把源码文本直接渲染进块外壳（泄漏在图表上方，
@@ -283,15 +294,6 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
           style: {
             flex: 1,
             margin: 0,
-            padding: mode === "preview" ? 0 : "10px 14px",
-            fontFamily: "monospace",
-            fontSize: 13,
-            lineHeight: 1.5,
-            background: "#0f172a",
-            color: "#e2e8f0",
-            outline: "none",
-            whiteSpace: "pre-wrap",
-            borderRight: mode === "split" ? "1px solid #e2e8f0" : "none",
             display: mode === "preview" ? "none" : "block",
           },
         }),
@@ -300,28 +302,19 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
           "div",
           {
             className: "bn-diagram-preview",
-            style: {
-              flex: 1,
-              padding: 12,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#fafafa",
-              overflow: "auto",
-            },
+            "aria-label": isMindmap ? "思维导图预览，点击放大" : "图表预览，点击放大",
           },
-          (err || convErr) && !svg
+          convErr && React.createElement("div", { className: "bn-diagram-status", role: "status" }, convErr),
+          err
             ? React.createElement(
                 "div",
-                { style: { color: "#b91c1c", fontSize: 12, lineHeight: 1.6, textAlign: "center" } },
-                err
-                  ? "图表渲染失败：" + err.slice(0, 200) + "（暂以源码摘要占位，改好源码后自动重绘）"
-                  : convErr
+                { className: "bn-diagram-status", role: "alert" },
+                "图表渲染失败：" + err.slice(0, 200) + "（源码仍保留，修改后自动重绘）"
               )
-            : React.createElement("div", {
+            : svg ? React.createElement("div", {
                 style: { width: "100%" },
-                dangerouslySetInnerHTML: { __html: previewHtml },
-              })
+                dangerouslySetInnerHTML: { __html: svg },
+              }) : React.createElement("div", { className: "bn-diagram-status", role: "status" }, "正在绘制…")
         )
       )
     );
