@@ -32,8 +32,16 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     page.on("pageerror",e=>errors.push(e.message));
     await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem("alongside.mode","quiet"));
+    await page.addInitScript(()=>{
+      if(!localStorage.getItem("alongside.current_note.v2")) localStorage.setItem("alongside.current_note.v2",JSON.stringify({
+        schema:2,noteUid:"n-20260922-120000-abcdef01",session:"s-title-fixture",id:null,version:null,
+        html:"<h1>红楼梦的那些事</h1><p>测试恢复笔记的标题。</p>"
+      }));
+    });
     await page.goto(base+"/alongside-notes.html");
     await tb.waitSettled(page);
+    const titleSynced = expected => page.evaluate(title=>document.querySelector("#noteName").textContent===title && NOTE_NAME===title && document.querySelector("#bWatch").textContent.includes(title),expected);
+    check("startup restored title matches workspace without editing",await titleSynced("红楼梦的那些事"));
     await page.evaluate(async()=>{
       await toolNewNote("那次告别");
       await setEditorHTML('<h1>那次告别</h1><p>临走前，他把那盏灯留在桌上。我没有开灯，也没有收起来。</p>',"测试笔记");
@@ -69,6 +77,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.keyboard.press("Escape");
     await page.setViewportSize({width:1440,height:960});
     await page.reload();await tb.waitSettled(page);
+    check("reload keeps header and companion title in sync",await titleSynced("那次告别"));
     await page.waitForFunction(()=>document.querySelector("#agreementPreview").textContent.includes("那盏"));
     check("agreement resumes after reload",true);
     const invalid=await api("/api/note-agreement",{note_uid:uid,expected_version:2,changes:{intent:"x".repeat(601)}});
@@ -81,6 +90,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     // Note B never inherits A's agreement, and late A responses cannot replace B.
     await page.evaluate(async()=>{await toolNewNote("另一篇草稿");await readNoteAgreement(state.noteUid);});
     const secondUid=await page.evaluate(()=>state.noteUid);
+    check("new note updates displayed title",await titleSynced("另一篇草稿"));
     check("note switching isolates agreement",await page.evaluate(()=>!buildSystemPrompt().includes("那盏没有打开的灯")));
     let release, started;
     const gate=new Promise(r=>release=r), waiting=new Promise(r=>started=r);
@@ -94,6 +104,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     release();await oldRead;await page.unrouteAll({behavior:"wait"});
     check("late old-note agreement cannot poison current context",await page.evaluate(()=>state.agreement.note_uid===state.noteUid && !buildSystemPrompt().includes("那盏没有打开的灯")));
     await page.evaluate(async id=>{await toolLoadNote(id);await readNoteAgreement(id);},uid);
+    check("loading saved note updates displayed title",await titleSynced("那次告别"));
     // Drive the actual selection action with a model that tries an unauthorized edit.
     const requests=[];
     await page.route("**/companion-model/chat/completions",async route=>{
@@ -143,6 +154,15 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     check("clear field retains others",(await api("/api/note-agreement",{note_uid:uid,expected_version:latest.version,changes:{next_step:""}})).data.agreement.intent==="先写动作和物件" && (await api(query)).data.agreement.next_step==="");
     await api("/api/notes/delete",{note_uid:secondUid});
     check("deleted note agreement inaccessible",(await api("/api/note-agreement?note_uid="+secondUid)).status===404);
+    await page.locator('#pmHost [data-content-type="heading"] .bn-inline-content').first().fill("手动修改标题");
+    check("manual title edit updates header and companion",await titleSynced("手动修改标题"));
+    await page.evaluate(()=>executeToolCall({function:{name:"set_title",arguments:JSON.stringify({title:"模型工具修改标题"})}}));
+    check("set_title tool updates header and companion",await titleSynced("模型工具修改标题"));
+    await page.evaluate(()=>setEditorHTML("<p>这是一篇没有标题的笔记。</p>","无标题测试"));
+    check("untitled replacement never uses demo title",await titleSynced("未命名笔记"));
+    await page.evaluate(()=>setEditorHTML("<h1>红楼梦的那些事</h1><p>全量替换后的标题也需要同步。</p>","标题恢复测试"));
+    check("full replacement synchronizes title without saving",await titleSynced("红楼梦的那些事"));
+    await page.screenshot({path:path.join(tmp,"title-synced.png")});
     assert.deepEqual(errors,[]);
     console.log("PASS: no browser errors; screenshots: "+tmp);
   }finally{if(browser)await browser.close();child.kill();}

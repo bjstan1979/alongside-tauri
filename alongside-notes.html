@@ -991,7 +991,7 @@ body{ --toolbar-height:112px; }
 
 <header class="topbar">
   <div class="brand" aria-label="并肩 Alongside"><span class="brand-mark" aria-hidden="true">∥</span><span>并肩<small>Alongside</small></span></div>
-  <div class="note-title"><span id="noteName">读书会筹备 · 草稿</span><span class="autosave" id="autosave"></span></div>
+  <div class="note-title"><span id="noteName">正在加载笔记…</span><span class="autosave" id="autosave"></span></div>
   <div class="writing-tools" aria-label="文字格式">
   <div class="fmt-bar" id="fmtBar">
     <div class="h-drop" id="hDrop">
@@ -1119,7 +1119,7 @@ body{ --toolbar-height:112px; }
       </svg>
     </span>
     <span class="b-name">并肩</span>
-    <span class="b-watch" id="bWatch">陪你写 · 读书会筹备</span>
+    <span class="b-watch" id="bWatch">陪你写 · 正在加载笔记…</span>
     <button class="b-min" id="refreshBtn" title="重新阅读笔记，开始新的对话"><i class="ph ph-arrows-clockwise"></i></button>
     <button class="b-min" id="minBtn" title="收起"><i class="ph ph-caret-double-right"></i></button>
   </div>
@@ -1390,9 +1390,9 @@ function finishGenerating(){
   syncSendButton();
 }
 const COOLDOWN = { quiet: Infinity, companion: 24000, active: 11000 };
-const NOTE_NAME_DEFAULT = "读书会筹备 · 草稿";
+const NOTE_NAME_DEFAULT = "未命名笔记";
 let NOTE_NAME = NOTE_NAME_DEFAULT;
-/* 标题跟随工作区：取笔记第一个 .h 段落（或第一段前 18 字）作为笔记名 */
+/* 标题跟随工作区：通过编辑器契约读取首个标题块，不使用示例笔记名兜底。 */
 function deriveNoteName(){
   // 标题来自 title 节点（一等公民）
   const t = (window.__alongsidePM && window.pmView)
@@ -5071,6 +5071,8 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
         { onReplaced: (replacedHtml) => {
             editorSeed = replacedHtml;
             state.workspaceRevision++;
+            // 初始播种/全量替换不触发 onTransaction；等真实文档落地后再同步名称。
+            updateWatch();
           },
           onTransaction: (tr, state) => {
             // PM doc 变化：blockId 修正 + 保存（不再写任何镜像 DOM；停顿观察已整机制移除）
