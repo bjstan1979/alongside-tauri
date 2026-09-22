@@ -1,0 +1,127 @@
+'use strict';
+// Private reference material. Originals and normalized reading copies live in the
+// same SQLite backup as notes; no file is served from the public /images path.
+const crypto = require('node:crypto');
+const { imageDataUrl } = require('./alongside-antigravity.js');
+const MAX_FILE = 20 * 1024 * 1024;
+function fail(message, status=400){ const e=new Error(message);e.status=status;throw e; }
+function identity(value){ if(typeof value!=='string'||!value||value.length>160)fail('无效的资料或笔记标识。');return value; }
+function index(value,max){const n=Number(value??0);if(!Number.isInteger(n)||n<0||n>max)fail('阅读位置超出范围。');return n;}
+function validateDocument(doc){
+  if(!doc || typeof doc.title!=='string' || !Array.isArray(doc.chapters) || !doc.chapters.length || doc.chapters.length>1500)fail('无法读取资料目录。');
+  let chars=0,blocks=0;
+  const chapters=doc.chapters.map(c=>{
+    if(!c || typeof c.title!=='string' || !Array.isArray(c.blocks) || !c.blocks.length)fail('章节内容无效。');
+    const out=c.blocks.map(b=>{
+      if(!b || !['p','h1','h2','h3','h4','h5','h6','pre','blockquote','li'].includes(b.type) || typeof b.text!=='string' || b.text.length>12000)fail('段落内容无效或过长。');
+      chars+=b.text.length;if(++blocks>40000||chars>3000000)fail('资料过长，第一版最多支持 300 万字符。',413);
+      return {type:b.type,text:b.text};
+    });
+    return {title:c.title.slice(0,240),blocks:out};
+  });
+  return {title:doc.title.slice(0,240),chapters};
+}
+function installReferences({db,route,readBody,json}){
+  db.exec(`CREATE TABLE IF NOT EXISTS reference_assets (
+    id TEXT PRIMARY KEY,user TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,
+    size INTEGER NOT NULL,original BLOB NOT NULL,document TEXT,created_at TEXT DEFAULT (datetime('now','localtime')));
+    CREATE TABLE IF NOT EXISTS note_references (
+    user TEXT NOT NULL,note_uid TEXT NOT NULL,reference_id TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,
+    chapter INTEGER NOT NULL DEFAULT 0,block INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(user,note_uid,reference_id));
+    CREATE INDEX IF NOT EXISTS reference_owner ON reference_assets(user,id);`);
+  const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
+  const getLink=(user,uid,id)=>db.prepare('SELECT * FROM note_references WHERE user=? AND note_uid=? AND reference_id=?').get(user,identity(uid),identity(id));
+  function scope(user,uid){
+    identity(uid);
+    const owner=db.prepare('SELECT user FROM notes WHERE note_uid=?').get(uid);
+    if(owner && owner.user!==user)fail('笔记不存在。',404);
+  }
+  const metadata=row=>({id:row.id,name:row.name,kind:row.kind,mime:row.mime,size:row.size,title:row.document?JSON.parse(row.document).title:row.name,shared:!!row.shared,chapter:row.chapter||0,block:row.block||0});
+  const register=(method,url,fn)=>route(method,'/api/references'+url,async ctx=>{
+    try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'资料处理失败，请检查文件格式后重试。'});}
+  });
+  register('GET','',({USER,u})=>{
+    const uid=u.searchParams.get('note_uid');scope(USER,uid);
+    return {references:db.prepare('SELECT a.id,a.name,a.kind,a.mime,a.size,json_extract(a.document,\'$.title\') title,n.shared,n.chapter,n.block FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? ORDER BY a.created_at,a.id').all(USER,uid).map(row=>({...metadata(row),title:row.title||row.name}))};
+  });
+  register('POST','/upload',async({USER,req})=>{
+    const b=JSON.parse(await readBody(req,34*1024*1024));scope(USER,b.note_uid);
+    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>240||!['image','md','epub'].includes(b.kind))fail('支持图片、Markdown 和未加密 EPUB。');
+    if(typeof b.data!=='string'||b.data.length>Math.ceil(MAX_FILE/3)*4||!b.data.length||!/^[A-Za-z0-9+/]+={0,2}$/.test(b.data))fail('文件过大或编码无效。',413);
+    const bytes=Buffer.from(b.data,'base64');
+    if(bytes.toString('base64')!==b.data||bytes.length>MAX_FILE)fail('文件编码无效。');
+    let document=null,mime=b.mime;
+    if(b.kind==='image'){
+      if(bytes.length>4*1024*1024)fail('单张图片最多 4 MB，请缩小后上传。',413);
+      try{imageDataUrl({mimeType:mime,data:b.data});}catch{fail('图片格式或内容无效。');}
+    }else{
+      if(b.kind==='epub' && !bytes.subarray(0,4).equals(Buffer.from([80,75,3,4])))fail('EPUB 文件格式无效。');
+      if(b.kind==='md' && bytes.length>4*1024*1024)fail('Markdown 文件最多 4 MB。',413);
+      document=JSON.stringify(validateDocument(b.document));mime=b.kind==='md'?'text/markdown':'application/epub+zip';
+    }
+    const count=db.prepare('SELECT count(*) n FROM note_references WHERE user=? AND note_uid=?').get(USER,b.note_uid).n;
+    if(count>=40)fail('这篇笔记最多关联 40 份资料，请先移除不再讨论的资料。',413);
+    const used=db.prepare('SELECT coalesce(sum(size+coalesce(length(CAST(document AS BLOB)),0)),0) n FROM reference_assets WHERE user=?').get(USER).n;
+    if(used+bytes.length+(document?Buffer.byteLength(document):0)>256*1024*1024)fail('本地资料已达 256 MB 上限。',413);
+    const id='ref-'+crypto.randomUUID();
+    db.exec('BEGIN');
+    try{
+      db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document) VALUES(?,?,?,?,?,?,?,?)').run(id,USER,b.name,b.kind,mime,bytes.length,bytes,document);
+      db.prepare('INSERT INTO note_references(user,note_uid,reference_id) VALUES(?,?,?)').run(USER,b.note_uid,id);db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
+    return {reference:metadata(getAsset(USER,id))};
+  });
+  register('POST','/share',async({USER,req})=>{
+    const b=JSON.parse(await readBody(req,16384));scope(USER,b.note_uid);
+    if(!Array.isArray(b.ids)||b.ids.length>40)fail('资料清单无效。');
+    for(const id of b.ids)if(!getLink(USER,b.note_uid,id))fail('资料已移除，请重新选择。',404);
+    const update=db.prepare('UPDATE note_references SET shared=1 WHERE user=? AND note_uid=? AND reference_id=?');
+    db.exec('BEGIN');try{for(const id of b.ids)update.run(USER,b.note_uid,id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+    return {ok:true};
+  });
+  register('DELETE','',async({USER,req})=>{
+    const b=JSON.parse(await readBody(req,16384));scope(USER,b.note_uid);
+    const link=getLink(USER,b.note_uid,b.id);if(!link)fail('资料未关联到当前笔记。',404);
+    db.prepare('DELETE FROM note_references WHERE user=? AND note_uid=? AND reference_id=?').run(USER,b.note_uid,b.id);
+    // Shared originals are retained for historical citations, never silently
+    // break a note's source links. Unsent uploads have no historical consumers.
+    if(!link.shared && !db.prepare('SELECT 1 FROM note_references WHERE reference_id=?').get(b.id))db.prepare('DELETE FROM reference_assets WHERE id=? AND user=?').run(b.id,USER);
+    return {ok:true};
+  });
+  register('POST','/progress',async({USER,req})=>{
+    const b=JSON.parse(await readBody(req,16384)),asset=getAsset(USER,b.id),doc=asset.document?JSON.parse(asset.document):null;
+    const chapter=index(b.chapter,doc?doc.chapters.length-1:0),block=index(b.block,doc?doc.chapters[chapter].blocks.length-1:0);
+    if(!getLink(USER,b.note_uid,b.id))fail('资料不属于这篇笔记。',404);
+    db.prepare('UPDATE note_references SET chapter=?,block=? WHERE user=? AND note_uid=? AND reference_id=?').run(chapter,block,USER,b.note_uid,b.id);return {ok:true};
+  });
+  function readable(USER,u,original=false){
+    const row=getAsset(USER,u.searchParams.get('id'),original);
+    if(u.searchParams.get('shared')==='1' && !getLink(USER,u.searchParams.get('note_uid'),row.id)?.shared)fail('资料尚未发送或已从当前笔记移除。',404);
+    return row;
+  }
+  register('GET','/read',({USER,u})=>{
+    const row=readable(USER,u),doc=row.document?JSON.parse(row.document):null;
+    if(!doc)return {reference:metadata(row),image:true};
+    const chapter=index(u.searchParams.get('chapter'),doc.chapters.length-1),c=doc.chapters[chapter];
+    const offset=index(u.searchParams.get('offset'),c.blocks.length),limit=Math.min(100,Math.max(1,Number(u.searchParams.get('limit'))||40));
+    const blocks=[];let size=0;
+    for(let i=offset;i<c.blocks.length&&blocks.length<limit;i++){if(size+c.blocks[i].text.length>24000&&blocks.length)break;blocks.push({...c.blocks[i],index:i});size+=c.blocks[i].text.length;}
+    return {reference:metadata(row),toc:doc.chapters.map((c,i)=>({index:i,title:c.title,blocks:c.blocks.length})),chapter,title:c.title,blocks,total:c.blocks.length,next:offset+blocks.length<c.blocks.length?offset+blocks.length:null};
+  });
+  register('GET','/image',({USER,u})=>{
+    const row=readable(USER,u,true);if(row.kind!=='image')fail('这份资料不是图片。');
+    return {dataUrl:'data:'+row.mime+';base64,'+Buffer.from(row.original).toString('base64')};
+  });
+  register('GET','/search',({USER,u})=>{
+    const uid=u.searchParams.get('note_uid');scope(USER,uid);
+    const query=(u.searchParams.get('query')||'').trim();if(!query||query.length>200)fail('请输入 1 至 200 字的搜索词。');
+    const rows=db.prepare('SELECT a.id,a.name,a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? AND n.shared=1 AND a.document IS NOT NULL').iterate(USER,uid),matches=[];
+    for(const row of rows){const doc=JSON.parse(row.document);for(let ci=0;ci<doc.chapters.length;ci++){const c=doc.chapters[ci];for(let bi=0;bi<c.blocks.length;bi++){
+      const at=c.blocks[bi].text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
+      if(at>=0){matches.push({id:row.id,title:doc.title,chapter:ci,chapterTitle:c.title,block:bi,text:c.blocks[bi].text.slice(Math.max(0,at-100),at+300)});if(matches.length>=20)return {matches,truncated:true};}
+    }}}
+    return {matches,truncated:false};
+  });
+}
+module.exports={installReferences,validateDocument};

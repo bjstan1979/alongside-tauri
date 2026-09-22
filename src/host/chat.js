@@ -11,6 +11,7 @@ import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
 import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
+import { addSourceButtons, hasPendingReferences, prepareReferenceSend, mergeSources } from './references.js';
 import { handleToolCalls } from './tool-runner.js';
 
 async function aiRespond(userText, quote, options = {}){
@@ -66,6 +67,7 @@ async function aiRespond(userText, quote, options = {}){
             session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
             request_id:state.activeRequest, userText, quote,
             readOnly:!!options.readOnly,
+            sources:options.sources||[],
             signal,
             toolHistory: reply.baseHistory || [],   /* 继承初始请求的完整对话基座（防工具续轮失忆） */
             toolUI
@@ -86,8 +88,10 @@ async function aiRespond(userText, quote, options = {}){
       if(reply.body){
         m.textContent = reply.body;
         m.appendChild(el("div", "b-time", timeStr()));
+        m._referenceSources=options.sources||[];
+        addSourceButtons(m,m._referenceSources);
         offerReplyAppend(m, reply.body);
-        m._sourcePromise=logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response" } });
+        m._sourcePromise=logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response", sources:m._referenceSources } });
       } else {
         removeMsgRow(m);
       }
@@ -110,21 +114,28 @@ async function aiRespond(userText, quote, options = {}){
 }
 
 async function send(options = {}){
-  const text = bInput.value.trim();
+  const draft=bInput.value;
+  const text = draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');
   if(!text || state.generating) return;
   acknowledgeProactive();
   beginGenerating();
-  bInput.value = ""; bInput.style.height = "auto";
+  let references;
+  const sourceQuote=state.referenceQuote;
+  const q=state.selection;
+  try{references=await prepareReferenceSend(state.generationAbort?.signal);}
+  catch(err){if(isGenerationStopped(err))showGenerationStopped();else showToast(err.message);finishGenerating();return;}
+  if(bInput.value===draft){bInput.value = ""; bInput.style.height = "auto";}
   fitPlaceholderHeight();
   // Only an explicit discussion action can attach a passage to this message.
-  const q = state.selection;
-  hideRef(true);   // 消费这次引用，但保留正在讨论的原文；下一条消息不自动重复附带。
+  if(state.selection===q)hideRef(true);   // 消费本次引用，不改等待期间新选的引用。
   state.activeTurn = newId("turn");
   state.activeRequest = newId("req");
-  addUserMsg(text, q, true);
+  const sources=mergeSources(references.sources,sourceQuote?[sourceQuote]:[]);
+  const meta={kind:'request',readOnly:!!options.readOnly,attachments:references.attachments,sources};
+  addUserMsg(text, q, true,meta);
   try{
-    await logExchange("user", { text, quote: q, meta: { kind: "request", readOnly:!!options.readOnly }, status: "complete" });
-    await aiRespond(text, q, options);
+    await logExchange("user", { text, quote: q, meta, status: "complete" });
+    await aiRespond(text, q, {...options,referenceContent:references.content,attachments:references.attachments,sources,sourceQuote});
   }
   catch(err){
     if(isGenerationStopped(err)) showGenerationStopped();

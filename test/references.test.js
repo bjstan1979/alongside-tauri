@@ -1,0 +1,72 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {DatabaseSync}=require('node:sqlite');
+const {installReferences,validateDocument}=require('../alongside-references.js');
+const {buildRequest}=require('../alongside-antigravity.js');
+const {zip,epubEntries,PNG}=require('../docs/reference-fixtures.cjs');
+const document={title:'共读',chapters:[{title:'第一章',blocks:[{type:'h1',text:'第一章'},{type:'p',text:'读书不是赶路'},{type:'p',text:'下一段'}]},{title:'第二章',blocks:[{type:'p',text:'另一个章节'}]}]};
+function fixture(t){
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec('CREATE TABLE notes(note_uid TEXT,user TEXT);INSERT INTO notes VALUES(\'alice-note\',\'alice\'),(\'bob-note\',\'bob\')');
+  const routes=new Map();installReferences({db,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async req=>JSON.stringify(req),json:(res,status,data)=>({status,data})});
+  const api=(method,path,body={},USER='alice')=>{const u=new URL('http://test/api/references'+path);return routes.get(method+' '+u.pathname)({USER,u,req:body});};
+  const upload=()=>api('POST','/upload',{note_uid:'alice-note',name:'书.md',kind:'md',data:Buffer.from('原文').toString('base64'),document});return {db,api,upload};
+}
+test('private reference storage, explicit sharing, tenant isolation and paged reading',async t=>{
+  const {api,upload}=fixture(t),up=await upload();assert.equal(up.status,200);const id=up.data.reference.id;
+  assert.equal((await api('GET','?note_uid=alice-note')).data.references[0].shared,false);
+  assert.equal((await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1')).status,404);
+  for(const path of ['/read?id='+id,'/image?id='+id])assert.equal((await api('GET',path,{},'bob')).status,404);
+  assert.equal((await api('GET','?note_uid=alice-note',{},'bob')).status,404);
+  assert.equal((await api('POST','/share',{note_uid:'alice-note',ids:[id]},'bob')).status,404);
+  assert.equal((await api('POST','/share',{note_uid:'alice-note',ids:[id]})).status,200);
+  const read=await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1&offset=1&limit=1');
+  assert.equal(read.data.blocks[0].text,'读书不是赶路');assert.equal(read.data.next,2);assert.equal(read.data.toc.length,2);
+  assert.equal((await api('GET','/read?id='+id+'&note_uid=other-note&shared=1')).status,404);
+  assert.equal((await api('GET','/read?id='+id+'&chapter=100')).status,400);
+  assert.equal((await api('GET','/search?note_uid=alice-note&query=赶路')).data.matches[0].block,1);
+  await api('POST','/progress',{note_uid:'alice-note',id,chapter:1,block:0});
+  assert.equal((await api('GET','?note_uid=alice-note')).data.references[0].chapter,1);
+  await api('DELETE','',{note_uid:'alice-note',id});
+  assert.equal((await api('GET','/read?id='+id)).status,200,'historical source remains readable');
+  assert.equal((await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1')).status,404,'removed material not agent-readable');
+});
+test('unsent deletion removes bytes; invalid format, unsafe block types and quotas fail closed',async t=>{
+  const {api,upload,db}=fixture(t),id=(await upload()).data.reference.id;
+  await api('DELETE','',{note_uid:'alice-note',id});assert.equal(db.prepare('SELECT count(*) n FROM reference_assets').get().n,0);
+  assert.throws(()=>validateDocument({title:'x',chapters:[{title:'x',blocks:[{type:'script',text:'x'}]}]}));
+  assert.throws(()=>validateDocument({title:'x',chapters:[{title:'x',blocks:[{type:'p',text:'x'.repeat(12001)}]}]}));
+  assert.equal((await api('POST','/upload',{note_uid:'alice-note',kind:'image',name:'x.png',mime:'image/png',data:Buffer.from('<script>').toString('base64')})).status,400);
+  assert.equal((await api('POST','/upload',{note_uid:'alice-note',kind:'image',name:'x.png',mime:'image/png',data:PNG})).status,200);
+  assert.equal((await api('GET','/read?id=../../anything')).status,404);
+});
+test('bounded EPUB ZIP rejects traversal, corrupt CRC, oversized entries and encryption',async()=>{
+  const {readZip,markdownDocument}=await import('../src/host/reference-import.js');
+  const bytes=zip(epubEntries()),z=await readZip(bytes);assert.equal(await z.text('mimetype'),'application/epub+zip');assert.match(await z.text('OPS/second.xhtml'),/第二章/);
+  await assert.rejects(readZip(zip({'../escape':'bad'})),/路径/);
+  const corrupt=Buffer.from(bytes);corrupt.writeUInt32LE(9*1024*1024,corrupt.indexOf(Buffer.from([80,75,1,2]))+24);await assert.rejects(readZip(corrupt),/过大/);
+  const encrypted=Buffer.from(bytes);encrypted.writeUInt16LE(1,encrypted.indexOf(Buffer.from([80,75,1,2]))+8);await assert.rejects(readZip(encrypted),/加密/);
+  const bad=zip({a:'abc'},{deflate:false});bad[31]^=1;const badZip=await readZip(bad);await assert.rejects(badZip.text('a'),/校验/);
+  const md=markdownDocument('# 一本书\n\n第一段\n\n## 第二章\n\n```js\n# not a heading\n```','test.md');assert.equal(md.chapters.length,2);assert.equal(md.chapters[1].blocks[1].type,'pre');
+});
+test('Pi-style direct images and READ image results reach native Gemini 3.8 multimodal parts',()=>{
+  const image={type:'image_url',image_url:{url:'data:image/png;base64,'+PNG}};
+  const model={id:'gemini-3.8-flash',maxTokens:8192},call={id:'image-call',type:'function',function:{name:'read_reference',arguments:'{}'},extra_content:{google:{thought_signature:'sig'}}};
+  const messages=[{role:'user',content:[{type:'text',text:'看看这个'},image]},{role:'assistant',content:null,tool_calls:[call]},{role:'tool',tool_call_id:call.id,content:[{type:'text',text:'{"ok":true}'},image]}];
+  const native=buildRequest({messages},'fixture',model).request.contents;
+  assert.equal(native[0].parts[1].inlineData.data,PNG);assert.equal(native[1].parts[0].thoughtSignature,'sig');assert.equal(native[2].parts[0].functionResponse.parts[0].inlineData.data,PNG);
+  const old=buildRequest({messages},'fixture',{...model,id:'gemini-2.5-flash'}).request.contents;
+  assert.equal(old[2].parts[1].inlineData.data,PNG);
+  for(const url of ['https://evil.test/image','file:///etc/passwd','data:image/svg+xml;base64,'+PNG])assert.throws(()=>buildRequest({messages:[{role:'user',content:[{...image,image_url:{url}}]}]},'fixture',model));
+  assert.throws(()=>buildRequest({messages:[{role:'system',content:[image]}]},'fixture',model));
+});
+test('generic compatible providers receive tool text followed by real image user parts, with complete tool groups',async()=>{
+  const previous=global.window;global.window={};
+  try{
+    const {modelMessages}=await import('../src/host/model-config.js');
+    const tc={id:'one',type:'function',function:{name:'read_reference',arguments:'{}'},extra_content:{google:{thought_signature:'only-google'}}};
+    const image={type:'image_url',image_url:{url:'data:image/png;base64,'+PNG}};
+    const raw=[{role:'assistant',tool_calls:[tc,{...tc,id:'two'}],content:null},{role:'tool',tool_call_id:'one',content:[{type:'text',text:'first'},image]},{role:'tool',tool_call_id:'two',content:'second'}];
+    const out=modelMessages({provider:'compatible'},raw);
+    assert.equal(out[0].tool_calls[0].extra_content,undefined);assert.deepEqual(out.map(m=>m.role),['assistant','tool','tool','user']);assert.equal(out[1].content,'first');assert.equal(out[3].content[1].image_url.url,image.image_url.url);
+    assert.equal(modelMessages({provider:'antigravity'},raw),raw);
+  }finally{if(previous===undefined)delete global.window;else global.window=previous;}
+});

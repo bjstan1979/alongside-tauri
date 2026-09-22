@@ -27,6 +27,7 @@
 | `antigravity.md` | Google OAuth 与模型接入 |
 | `product-direction.md` / `companion-modes.md` | 产品方向与陪伴模式 |
 | `history-browser.md` / `note-lifecycle-design.md` | 来路浏览、修订账本与对话关联 |
+| `reference-reading.md` | 图片/MD/EPUB 参考资料、共读与来源链接 |
 | `diagram-theme.md` | 统一导图样式 |
 | `design-decisions.md` | 设计决策及推翻旧方案的理由 |
 | `code-audit-current.md` / `repair-acceptance-current.md` | 审计与修复验收记录 |

@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),assert=require('node:assert/strict');
 const tb=require('./_tb');
 const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-persistence-'));
-for(const f of ['alongside-antigravity.js','alongside-core.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor']) fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+for(const f of ['alongside-antigravity.js', 'alongside-references.js','alongside-core.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor']) fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
 const token='persistence-fixture';
 const results=[];
 const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'results.json'),JSON.stringify(results,null,2));console.log('PASS: '+name);};

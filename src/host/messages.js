@@ -6,6 +6,7 @@ import { clearPendingUserEdit, flushPendingUserRevision, writeRevision } from '.
 import { findParaByQuote } from './selection.js';
 import { logExchange } from './sessions.js';
 import { state, workspaceScope } from './state.js';
+import { addSourceButtons, sourceMarkdown, openReference } from './references.js';
 import { noteToMarkdown, saveAll, updateWatch, workspaceDocument } from './workspace.js';
 
 function threadAdd(node, silent = false){
@@ -64,7 +65,7 @@ function offerReplyAppend(message, body){
     busy = true; button.disabled = true; setButton("正在加入…", "ph-hourglass");
     try{
       const source=await message._sourcePromise;
-      const append = await window.__alongsideBN.prepareNoteAppend(body);
+      const append = await window.__alongsideBN.prepareNoteAppend(body+sourceMarkdown(message._referenceSources));
       if(!scope.current() || !message.isConnected)
         throw new Error("笔记或对话已切换，本次未加入");
       if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal)
@@ -103,12 +104,16 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
     const q = el("div", "b-quote", firstChars(quote, 46));
     q.title = "点按定位到原文";
     q.addEventListener("click", ()=>{
+      const source=meta?.sources?.find(s=>s.text===quote);
+      if(source){openReference(source.id,source.chapter,source.block).catch(e=>showToast(e.message));return;}
       // pmFlashByQuote 内部完成滚动+高亮；这里只需要触发定位
       findParaByQuote(quote.slice(0, 24));
     });
     threadAdd(q, silent);
   }
   const m = el("div", "b-msg ai", body);
+  m._referenceSources=meta?.sources||[];
+  addSourceButtons(m,m._referenceSources);
   m.dataset.messageBody = body || "";
   if(actions && actions.length){
     const acts = el("div", "m-acts");
@@ -130,7 +135,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   return m;
 }
 
-function addUserMsg(text, quote, skipLog){
+function addUserMsg(text, quote, skipLog,meta={}){
   if(quote){
     const qr = el("div", "b-msg user b-quote");
     qr.style.maxWidth = "100%";
@@ -139,9 +144,13 @@ function addUserMsg(text, quote, skipLog){
     qr.style.border = "1px dashed var(--accent-line)";
     qr.style.borderLeft = "2px solid var(--accent)";
     qr.textContent = "「" + firstChars(quote, 50) + "」";
+    const source=meta.sources?.find(s=>s.text===quote);
+    if(source){qr.tabIndex=0;qr.setAttribute('role','button');qr.title='回到资料原文';const open=()=>openReference(source.id,source.chapter,source.block).catch(e=>showToast(e.message));qr.addEventListener('click',open);qr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});}
     threadAdd(qr);
   }
-  threadAdd(userRow(el("div", "b-msg user", text)));
+  const message=el('div','b-msg user',text);
+  addSourceButtons(message,[...(meta.sources||[]),...(meta.attachments||[]).map(a=>({...a,chapter:0,block:0}))]);
+  threadAdd(userRow(message));
   if(!skipLog) return logExchange("user", { text, quote: quote || null, meta: { kind: "request" } });
 }
 
@@ -186,6 +195,8 @@ function toolCallLabel(name, args){
       case "search_notes": return "搜笔记" + (a.query ? "：" + firstChars(a.query, 16) : "");
       case "load_note": return "打开笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
       case "read_note": return "读笔记";
+      case "read_reference": return "读参考资料";
+      case "search_references": return "查资料" + (a.query?'：'+firstChars(a.query,16):'');
       case "save_note": return "保存笔记";
       case "web_search": return "搜网页" + (a.query ? "：" + firstChars(a.query, 16) : "");
       case "web_extract": return "读网页" + (a.url ? "：" + firstChars(String(a.url).replace(/^https?:\/\//, ""), 22) : "");

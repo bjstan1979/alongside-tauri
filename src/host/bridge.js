@@ -88,7 +88,7 @@ async function generateImageAtBridge(prompt,{signal,aspectRatio='1:1'}={}){
   return data.url || data.dataUrl;
 }
 
-export { BRIDGE_URL, apiFetch, bridgeToken, generateImageAtBridge, tokenQuery };
+export { BRIDGE_URL, apiFetch, bridgeAvailable, bridgeToken, generateImageAtBridge, tokenQuery };
 
 
 

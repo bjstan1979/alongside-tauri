@@ -16,6 +16,8 @@ import { bindHistory } from './host/history.js';
 import { bindNotesList } from './host/notes-list.js';
 import { bindFormatting } from './host/formatting.js';
 import { startHost } from './host/boot.js';
+import { bindReferences } from './host/references.js';
+import './host/references.css';
 
 // Bind after every module is initialized; only then restore the session/editor.
 bindLogging();
@@ -33,4 +35,5 @@ bindOauth();
 bindHistory();
 bindNotesList();
 bindFormatting();
+bindReferences();
 startHost();

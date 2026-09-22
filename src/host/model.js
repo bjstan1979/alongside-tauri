@@ -9,6 +9,7 @@ import { buildSystemPrompt } from './prompts.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
 import { DISCUSSION_TOOLS } from './tool-runner.js';
 import { TOOLS } from './tools.js';
+import { referenceContext } from './references.js';
 
 /* 从数据库取当前会话的对话历史，转为多轮 messages */
 async function fetchHistory(turns = 8, session = state.session){
@@ -57,7 +58,12 @@ async function fetchHistory(turns = 8, session = state.session){
       }
       // 任何其它消息都终结未完成的工具回合（残缺组整体丢弃，不进模型历史）
       flushRound();
-      if(m.role === "user" && m.text){ out.push({ role: "user", content: m.text }); continue; }
+      if(m.role === "user" && m.text){
+        let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}
+        const attached=(meta.attachments||[]).map(r=>({id:r.id,title:r.title,kind:r.kind}));
+        const sources=(meta.sources||[]).map(r=>({id:r.id,title:r.title,chapter:r.chapter,block:r.block}));
+        out.push({ role: "user", content: m.text+(attached.length?'\n【当时附带的资料；图片需 read_reference 重新读取】'+JSON.stringify(attached):'')+(sources.length?'\n【当时的原文引用】'+JSON.stringify(sources)+'\n'+(m.quote||''):'') }); continue;
+      }
       if(m.role === "assistant" && m.text){
         let meta = null;
         try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
@@ -91,21 +97,25 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   requestCtrl.signal.throwIfAborted();
   if(!contextIdentity.current())
     throw new Error("workspace context changed before request; retry");
-  const sysPrompt = (options.readOnly ? "【本轮只读陪伴】用户邀请你一起想，不授权修改。只读工具可查证；不得更改正文、标题、笔记、约定或长期记忆。先接住他的意思，不擅自代写。\n\n" : "") + buildSystemPrompt(agreement);
+  const materials=await generationRead(referenceContext(requestCtrl.signal),requestCtrl.signal);
+  if(!contextIdentity.current())throw new Error('workspace context changed before reference request; retry');
+  const sysPrompt = (options.readOnly ? "【本轮只读陪伴】用户邀请你一起想，不授权修改。只读工具可查证；不得更改正文、标题、笔记、约定或长期记忆。先接住他的意思，不擅自代写。\n\n" : "") + buildSystemPrompt(agreement)+materials;
   const history = options.historyOverride ? options.historyOverride.slice() : await generationRead(fetchHistory(8, options.session || state.session), requestCtrl.signal);
   requestCtrl.signal.throwIfAborted();
   if(!contextIdentity.current())
     throw new Error("workspace context changed before request; retry");
   if(!options.continuation){
     const last = history[history.length - 1];
-    if(last?.role === "user" && last.content === userText) history.pop();
+    if(last?.role === "user" && (last.content === userText || (options.attachments?.length && last.content.startsWith(userText+'\n【')) || (options.sourceQuote && last.content.startsWith(userText+'\n【')))) history.pop();
   }
   const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText;
+  const contextText=contextMsg+(options.attachments?.length?'\n【本轮附带资料】'+JSON.stringify(options.attachments):'')+(options.sourceQuote?'\n【选区来自参考资料，不是笔记正文】'+JSON.stringify(options.sourceQuote):'');
+  const userContent=options.referenceContent?.length?[{type:'text',text:contextText},...options.referenceContent]:contextText;
   /* 初始请求的对话基座（fetchHistory 结果 + 本轮请求消息）。工具续轮的 historyOverride
      会整体取代重新取史——不带基座，模型从第一个工具结果起就看不到任何前文（含它自己
      上一轮说过的话），实测表现为多轮工具后"失忆"、不知道当前请求所指。随 toolCalls
      返回给调用方，由初始 handleToolCalls 继承为 toolHistory 起点。 */
-  const baseHistory = options.continuation ? null : [...history, { role: "user", content: contextMsg }];
+  const baseHistory = options.continuation ? null : [...history, { role: "user", content: userContent }];
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
@@ -121,7 +131,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       messages: modelMessages(c, [
         { role: "system", content: sysPrompt },
         ...history,
-        ...(options.continuation ? [] : [{ role: "user", content: contextMsg }]),
+        ...(options.continuation ? [] : [{ role: "user", content: userContent }]),
       ]),
       ...(options.noTools ? {} : {tools:options.readOnly ? TOOLS.filter(t => DISCUSSION_TOOLS.has(t.function.name)) : TOOLS, tool_choice:"auto"}),
       /* 推理模型会把大量 token 花在思考上；4000 时常在 <think> 内部就 finish=length，

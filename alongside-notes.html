@@ -65,6 +65,7 @@
   </div>
   <button class="icon-btn" id="newNoteBtn" title="新建笔记"><i class="ph ph-note-pencil"></i></button>
   <button class="icon-btn" id="notesBtn" title="历史笔记：查看 / 加载 / 删除"><i class="ph ph-notebook"></i></button>
+  <button class="icon-btn references-entry" id="referencesBtn" title="这篇的参考资料" aria-label="这篇的参考资料"><i class="ph ph-books" aria-hidden="true"></i><span id="referenceCount"></span></button>
   <button class="history-btn" id="historyBtn" aria-haspopup="dialog" title="查看这篇笔记的修改与对话"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i><span>来路</span></button>
   <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
   <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
@@ -100,6 +101,12 @@
   <div class="notes-foot">点击加载到工作区；删除需二次确认，当前笔记不可删。</div>
 </div>
 
+<aside id="referenceReader" class="reference-reader" aria-label="参考资料阅读区" hidden>
+  <header class="reader-head"><div><span class="eyebrow">一起读</span><h2 id="readerTitle"></h2><p id="readerMeta"></p></div><button id="readerClose" class="icon-btn" aria-label="关闭阅读，返回笔记" title="返回笔记">×</button></header>
+  <nav class="reader-nav" aria-label="阅读导航"><select id="readerChapter" aria-label="选择章节"></select><button id="readerStart" title="回到本章开头" aria-label="回到本章开头">↑</button><button id="readerQuote" disabled>聊聊这段</button></nav>
+  <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文"></article>
+  <footer class="reader-foot"><span id="readerLocation" role="status"></span><button id="readerMore" hidden>继续读取</button></footer>
+</aside>
 <div class="page">
   <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->
 </div>
@@ -169,7 +176,11 @@
     </div>
   </div>
   <button class="agreement-strip" id="agreementBtn" aria-haspopup="dialog"><span>这篇的约定</span><span id="agreementPreview">写给谁，想保留什么…</span><span aria-hidden="true">↗</span></button>
+  <div class="reference-tray" id="referenceTray" aria-label="这篇的参考资料" hidden></div>
+  <div class="reference-status" id="referenceStatus" role="status"></div>
+  <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.epub" multiple hidden />
   <div class="b-inputrow">
+    <button class="icon-btn attach-btn" id="attachBtn" title="添加图片、MD 或 EPUB；发送时相关内容会交给模型" aria-label="添加参考资料"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-7 13 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <textarea id="bInput" rows="1" aria-label="给并肩助手留言" placeholder="说一句，或者继续写你的"></textarea>
     <button class="b-send" id="bSend" title="发送" aria-label="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
   </div>

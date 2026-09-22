@@ -95,7 +95,7 @@ test('Gemini JSON Schema and native tool thought signatures round-trip; legacy h
   assert.equal(req.contents[1].parts[0].thoughtSignature,'signed-fixture');assert.equal(req.contents[2].parts[0].functionResponse.name,'read_workspace');
   delete tc.extra_content;const legacy=buildRequest(body,'project',model).request;
   assert.ok(legacy.contents[1].parts[0].text.includes('历史工具调用'));assert.ok(legacy.contents[2].parts[0].text.includes('历史工具结果'));
-  assert.throws(()=>buildRequest({messages:[{role:'user',content:[{type:'image_url'}]}]},'p',model),/文字/);
+  assert.throws(()=>buildRequest({messages:[{role:'user',content:[{type:'image_url'}]}]},'p',model),/图片/);
   assert.deepEqual(catalog({models:{'gemini-text':{},'gemini-image':{},'claude':{},'gemini-invalid':null}}).map(m=>m.id),['gemini-text']);
 });
 test('native streaming handles split UTF-8, hidden thought, tools and final EOF frame',async t=>{

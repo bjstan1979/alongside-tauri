@@ -6,6 +6,7 @@ import { dlogErr } from './logging.js';
 import { addAIMsg, addUserMsg } from './messages.js';
 import { hideRef } from './selection.js';
 import { state, workspaceScope } from './state.js';
+import { refreshReferences, resetReferences } from './references.js';
 
 let sessionPointerChain = Promise.resolve();
 
@@ -61,6 +62,8 @@ function logExchange(role, payload = {}){
 
 /* 清空气泡对话流（新会话起点） */
 function clearBubbleThread(hint){
+  resetReferences();
+  queueMicrotask(()=>refreshReferences().catch(()=>{}));
   historyRestoreRequest++;
   workspaceScope.invalidate('history');
   bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
@@ -73,6 +76,7 @@ function clearBubbleThread(hint){
 let historyRestoreRequest = 0;
 
 async function restoreHistory(){
+  refreshReferences().catch(()=>{});
   const scope = workspaceScope.capture({lane:'history'}), session = scope.session;
   const current = () => scope.current();
   try{
@@ -83,7 +87,7 @@ async function restoreHistory(){
     const msgs = data.messages || [];
     let shown = 0;
     for(const m of msgs){
-      if(m.role === "user" && m.text){ addUserMsg(m.text, m.quote, true); shown++; }
+      if(m.role === "user" && m.text){ let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}addUserMsg(m.text, m.quote, true,meta); shown++; }
       else if(m.role === "assistant" && m.text && !m.tool_calls_json){
         let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
         if(meta?.kind === "tool_claim" || meta?.ok === false) continue;

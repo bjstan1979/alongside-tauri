@@ -176,6 +176,7 @@ npm run test:integrity                 # 数据往返/局部改字/提案/锚点
 npm run test:diagrams                  # 导图昼夜/布局/源码/导出/手机；隔离 Chrome，无模型调用
 npm run test:controls                  # 菜单关闭、发送/停止、取消后恢复；隔离 Chrome + 模拟流式服务
 npm run test:replies                   # 自由悬浮、引用定位、主动收录、用户归因及撤销；隔离 Chrome
+npm run test:references                # 图片/MD/EPUB 共读、真实多模态内容块、进度/来源/身份隔离
 npm run test:audit                     # 安全与审计修复回归
 npm run test:ops                       # edit_workspace 操作、结构化内容、错误自愈与链式场景
 
@@ -185,6 +186,8 @@ git config core.hooksPath scripts/githooks   # 启用 pre-commit 快速档（bui
 真实模型的手动验收素材见 [docs/README.md](docs/README.md)。它们不属于 `npm test` 门禁，运行前须复核当前宿主接口、隔离环境和模型配置，不能直接对日常使用的服务执行。
 
 ### 浏览器测试稳定性约定
+
+参考资料使用输入框旁的附件按钮：支持图片、Markdown 和未加密 EPUB。上传不覆盖笔记，点击资料卡片才展开阅读；段落引用、阅读位置和笔记来源链接见 [共读说明](docs/reference-reading.md)。
 
 - 不用 `networkidle` 判断应用就绪：页面含流式请求、自动保存和卸载保存，网络空闲不是可靠生命周期信号。导航只等待 `commit`，随后显式等待 `window.pmView` 和目标 UI 状态。
 - 涉及刷新/关闭的用例在修改旧版 localStorage 前先移除当前页的 `beforeunload` 监听，或复用同一页面；否则卸载保存可能把测试刚构造的旧状态覆盖。

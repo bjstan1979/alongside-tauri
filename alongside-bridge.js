@@ -10,6 +10,7 @@
    数据库文件：同目录 alongside.db，可直接用 sqlite3 命令查看 */
 "use strict";
 const DocumentCodec = require('./alongside-core.js');
+const {installReferences} = require('./alongside-references.js');
 const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
 const http = require("http");
 const zlib = require("zlib");
@@ -409,6 +410,7 @@ function serveStatic(req, res, file){
    API 路径 + 未注册方法 → 405；GET/HEAD 未注册路径 → 404）。 */
 const ROUTES = [];
 function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
+installReferences({db,route,readBody,json});
 /* Google credentials never cross the authenticated bridge boundary. */
 for(const [method,name,handler] of [
   ['GET','status',({USER})=>antigravity.status(USER)],
@@ -426,7 +428,7 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
   const abort=()=>controller.abort(new Error('Client disconnected'));
   res.once('close',abort);
   try{
-    const body=JSON.parse(await readBody(req));
+    const body=JSON.parse(await readBody(req,24*1024*1024));
     if(!body || typeof body!=='object')throw new ProviderError('无效的请求。',400);
     const onChunk=body.stream?async chunk=>{
       if(controller.signal.aborted)throw controller.signal.reason;

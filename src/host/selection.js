@@ -1,6 +1,7 @@
 // selection: host-page module. See docs/host-modules.md for ownership and startup.
 import { fitPlaceholderHeight, toggleBubble } from './bubble.js';
 import { send } from './chat.js';
+import { openReference } from './references.js';
 import { $, bInput, selBtn, showToast } from './dom.js';
 import { state } from './state.js';
 import { inWorkspace } from './workspace.js';
@@ -72,6 +73,7 @@ function quoteBlocks(){
 
 function showRef(text){
   if(!text) return;
+  state.referenceQuote = null;
   const selection = getSelection();
   const range = selection.rangeCount ? selection.getRangeAt(0) : null;
   const matchesSelection = range && inWorkspace(range.commonAncestorContainer) && quoteComparable(selection.toString()) === quoteComparable(text);
@@ -97,8 +99,18 @@ function hideRef(keepDiscussion = false){
     quoteHighlight.textContent = "";
   }
   state.selection = null;
+  state.referenceQuote = null;
   bInput.placeholder = "有半个想法，也可以说给我听";
   fitPlaceholderHeight();
+}
+
+function showSourceRef(source){
+  hideRef();
+  state.selection=source.text;state.referenceQuote=source;
+  discussionQuote={text:source.text,noteUid:state.noteUid,source};
+  $('#bRefText').textContent=source.title+' · '+source.text;
+  $('#bRef').classList.add('show');
+  bInput.placeholder='就着这段原文，一起聊聊';fitPlaceholderHeight();
 }
 
 export function bindSelection(){
@@ -192,6 +204,7 @@ export function bindSelection(){
   $("#bRefText").addEventListener("click", ()=>{
     const ref = discussionQuote;
     if(!ref || ref.noteUid !== state.noteUid){ hideRef(); return; }
+    if(ref.source){openReference(ref.source.id,ref.source.chapter,ref.source.block).catch(e=>showToast(e.message));return;}
     const blocks = quoteBlocks();
     const targets = ref.ids.map(id=>blocks.find(node=>node.closest("[data-id]")?.dataset.id === id));
     if(!targets.length || targets.some(node=>!node) || !quoteComparable(targets.map(node=>node.textContent).join("\n")).includes(quoteComparable(ref.text))){
@@ -206,7 +219,7 @@ export function bindSelection(){
   });
 }
 
-export { bindDragSelecting, findParaByQuote, hideRef, showRef };
+export { bindDragSelecting, findParaByQuote, hideRef, showRef, showSourceRef };
 
 export function clearSelectionRange(){ selRange = null; }
 

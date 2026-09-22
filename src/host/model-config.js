@@ -20,7 +20,16 @@ function modelThinkingParams(c){return ['low','medium','high'].includes(c.reason
 function modelMessages(c,messages){
   if(c.provider === 'antigravity')return messages;
   // Gemini metadata is not part of the generic OpenAI tool-call contract.
-  return messages.map(m=>m.tool_calls?{...m,tool_calls:m.tool_calls.map(({id,type,function:fn})=>({id,type,function:fn}))}:m);
+  const out=[];let images=[];
+  const flush=()=>{if(images.length){out.push({role:'user',content:[{type:'text',text:'上面读取工具返回的图片内容：'},...images]});images=[];}};
+  for(const m of messages){
+    if(m.role!=='tool')flush();
+    if(m.role==='tool'&&Array.isArray(m.content)){
+      images.push(...m.content.filter(p=>p.type==='image_url'));
+      out.push({...m,content:m.content.filter(p=>p.type==='text').map(p=>p.text).join('\n')});
+    }else out.push(m.tool_calls?{...m,tool_calls:m.tool_calls.map(({id,type,function:fn})=>({id,type,function:fn}))}:m);
+  }
+  flush();return out;
 }
 
 export { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams, useRealAPI };

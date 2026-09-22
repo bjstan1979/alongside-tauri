@@ -124,22 +124,42 @@ function text(content){
   if(typeof content==='string') return content;
   if(content==null) return '';
   if(Array.isArray(content) && content.every(p=>p.type==='text' && typeof p.text==='string')) return content.map(p=>p.text).join('\n');
-  throw new ProviderError('Antigravity 当前接入只支持文字消息。',400);
+  throw new ProviderError('无效的文字消息。',400);
+}
+function contentParts(content){
+  if(!Array.isArray(content)){const value=text(content);return value?[{text:value}]:[];}
+  if(content.length>32)throw new ProviderError('单条消息的内容块过多。',400);
+  return content.map(part=>{
+    if(part?.type==='text'&&typeof part.text==='string')return {text:part.text};
+    if(part?.type==='image_url'){
+      const match=/^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(part.image_url?.url||'');
+      if(!match)throw new ProviderError('图片必须是已上传的图片内容，不接受外部图片地址。',400);
+      try{imageDataUrl({mimeType:match[1],data:match[2]});}catch{throw new ProviderError('图片内容无效或过大。',400);}
+      return {inlineData:{mimeType:match[1],data:match[2]}};
+    }
+    throw new ProviderError('不支持的多模态内容块。',400);
+  });
 }
 function buildRequest(body, project, model){
   if(!Array.isArray(body.messages) || !body.messages.length || body.messages.length>1000) throw new ProviderError('无效的模型消息。',400);
-  const system=[],contents=[],calls=new Map();
+  const system=[],contents=[],calls=new Map();let imageBytes=0;
+  const partsOf=content=>{const parts=contentParts(content);for(const p of parts){imageBytes+=p.inlineData?.data.length||0;if(imageBytes>18*1024*1024)throw new ProviderError('本轮图片总量过大，请减少图片或开启新一轮讨论。',413);}return parts;};
   const append=(role,parts)=>{if(!parts.length)return;const last=contents.at(-1);if(last?.role===role)last.parts.push(...parts);else contents.push({role,parts});};
   for(const m of body.messages){
     if(m.role==='system'||m.role==='developer'){system.push({text:text(m.content)});continue;}
     if(m.role==='tool'){
       const call=calls.get(m.tool_call_id); if(!call) throw new ProviderError('工具回复缺少对应调用。',400);
-      let response;try{response=JSON.parse(text(m.content));}catch{response={output:text(m.content)};}
+      const parts=partsOf(m.content),images=parts.filter(p=>p.inlineData),bodyText=parts.filter(p=>p.text!==undefined).map(p=>p.text).join('\n');
+      let response;try{response=JSON.parse(bodyText);}catch{response={output:bodyText};}
       if(!record(response))response={output:response};
-      append('user',call.signed?[{functionResponse:{id:call.id,name:call.name,response}}]:[{text:'历史工具结果 '+call.name+'：'+JSON.stringify(response)}]);continue;
+      // Match Pi READ's image blocks: Gemini 3+ accepts multimodal function
+      // responses. Older Gemini gets image parts in the adjacent user turn.
+      const native=/^gemini-(?:[3-9]|\d{2})[.-]|^gemini-pro-agent$/.test(model.id);
+      append('user',call.signed?[{functionResponse:{id:call.id,name:call.name,response,...(native&&images.length?{parts:images}:{})}},...(!native?images:[])]:[{text:'历史工具结果 '+call.name+'：'+JSON.stringify(response)},...images]);continue;
     }
     if(!['user','assistant'].includes(m.role))throw new ProviderError('无效的消息角色。',400);
-    const parts=[],bodyText=text(m.content);if(bodyText)parts.push({text:bodyText});
+    const parts=m.role==='user'?partsOf(m.content):contentParts(m.content);
+    if(m.role==='assistant'&&parts.some(p=>p.inlineData))throw new ProviderError('助手历史不接受上传图片。',400);
     if(m.role==='assistant' && m.tool_calls){
       if(!Array.isArray(m.tool_calls))throw new ProviderError('无效的工具调用。',400);
       // History from a different provider has no Gemini signatures. Keep it as

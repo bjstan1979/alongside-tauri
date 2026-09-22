@@ -2,7 +2,7 @@
 
 Alongside 的服务端适配器参考 [pi-antigravity](https://github.com/Rahularya01/pi-antigravity) 的 OAuth、项目/模型发现和原生 Gemini 请求协议。参考本机启用的 `0.8.0-local.6-pi086-source-5365019` 下游源码；不依赖 Pi 进程，不读取或导入 Pi 的账号凭据。
 
-这是非官方 Google 集成，不是 Gemini API Key 接口。使用自己的获授权账号；是否能登录、可用模型、额度及服务持续可用性取决于 Google。没有额度绕过、账号轮换或第三方模型接入。支持 Gemini 文字对话、Alongside 现有工具及固定模型 `gemini-3.1-flash-image` 的图片生成。
+这是非官方 Google 集成，不是 Gemini API Key 接口。使用自己的获授权账号；是否能登录、可用模型、额度及服务持续可用性取决于 Google。没有额度绕过、账号轮换或第三方模型接入。支持 Gemini 文字与图片输入、Alongside 工具及固定模型 `gemini-3.1-flash-image` 的图片生成。
 
 ## 使用
 
@@ -22,6 +22,8 @@ OpenAI 兼容接口收到原生 `reasoning_effort: low | medium | high`，是否
 相关概念见 [Google thinking 文档](https://ai.google.dev/gemini-api/docs/thinking)；此处 Cloud Code 的具体映射以所参考 Pi 下游 `src/models/models.ts` 和运行时目录为准。
 
 ## 图片生成
+
+输入图片与生成图片是两条独立链路。参考资料上传与 `read_reference` 按 Pi READ 的方式发送真实图片内容块：用户图片进入 `inlineData`；Gemini 3+ 的读取结果进入 `functionResponse.parts`，保留工具签名。参考资料保持私有鉴权，不使用下面的公开生成图片路径。详见 [参考资料与共读](reference-reading.md)。
 
 `insert_image` 保留原有笔记锚点插入方式，生成请求采用 Pi-antigravity `generate_image` 的原生 Cloud Code SSE 协议：`requestType: agent`、`imageConfig.aspectRatio`、`candidateCount: 1`，读取 `inlineData`。模型只能是 `gemini-3.1-flash-image`；不允许工具参数换模型，也不自动回退至 Pro Image、MiniMax 或其它模型。当前账号目录中必须包含此模型。
 

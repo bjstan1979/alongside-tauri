@@ -10,6 +10,7 @@ import { proposalModeOn } from './proposals.js';
 import { writeRevision } from './revisions.js';
 import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
+import { mergeSources } from './references.js';
 import { TOOL_REGISTRY } from './tools.js';
 import { undoWorkspaceChange } from './workspace.js';
 
@@ -49,7 +50,7 @@ function trimExtractedPage(raw, maxChars = 24000){
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
 
-const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes"]);
+const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references"]);
 
 async function withToolMutation(fn){
   state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;
@@ -117,10 +118,13 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
       result = { ok:false, tool:tc.function?.name || "unknown", error:"工具内部错误：" + (err?.message || String(err)) };
     }
     ln?.done(result.ok !== false, result.summary || result.error || "");
-    results.push({ tc, result });
+    // Image bytes are transient model input, not JSON text in SQLite or logs.
+    const {imageContent,...storedResult}=result;
+    results.push({ tc, result:storedResult, imageContent });
+    ctx.sources=mergeSources(ctx.sources||[],result.sources||[]);
     await logExchange("tool", {
       session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id,
-      text: JSON.stringify(result), tool_call_id:tc.id, tool_name:tc.function.name,
+      text: JSON.stringify(storedResult), tool_call_id:tc.id, tool_name:tc.function.name,
       meta:{kind:"tool_result", ok:result.ok}, status:result.ok ? "success" : "error",
     });
   }
@@ -130,7 +134,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     "【当前用户请求，优先于全部历史】" + (ctx.userText || "（继续完成当前工具任务）");
   const toolHistory = (ctx.toolHistory?.length ? ctx.toolHistory.slice() : [{ role:"user", content:requestText }]);
   toolHistory.push({ role:"assistant", content:null, tool_calls:normalized });
-  for(const {tc, result} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:JSON.stringify(result) });
+  for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
   const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI };
   ctx.signal?.throwIfAborted();
   const clearWait = ctx.toolUI?.status("工具已执行，模型继续处理…");
@@ -157,9 +161,9 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
        既多余又会把已转正的修改回滚出账本外（用户点错就乱）。 */
     actions: normalized.some(tc => tc.function.name === "edit_workspace") && !proposalModeOn()
       ? [{ label:"撤销修改", onClick:()=>undoWorkspaceChange() }] : null,
-    meta:{kind:"response_after_tool"}, skipLog:true,
+    meta:{kind:"response_after_tool",sources:ctx.sources||[]}, skipLog:true,
   });
-  finalMessage._sourcePromise=logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool"}, status:"complete" });
+  finalMessage._sourcePromise=logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool",sources:ctx.sources||[]}, status:"complete" });
   await finalMessage._sourcePromise;
 }
 
