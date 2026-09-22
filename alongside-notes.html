@@ -736,6 +736,12 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 }
 .settings-item:hover{ border-color:var(--accent-line); background:var(--accent-soft); }
 .settings-item i:first-child{ color:var(--accent); font-size:17px; }
+.settings-item .pill-toggle{
+  border:1px solid var(--line); background:var(--bg); color:var(--ink-2);
+  border-radius:999px; padding:3px 13px; font-size:12px; font-family:var(--font);
+  line-height:1.5; cursor:pointer; flex-shrink:0; transition:all .15s;
+}
+.settings-item .pill-toggle[aria-pressed="true"]{ background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent); font-weight:600; }
 .settings-item span{ flex:1; }
 .settings-item small{ display:block; color:var(--ink-3); font-size:10.5px; margin-top:2px; }
 .settings-view{ display:none; }
@@ -1013,7 +1019,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
       </button>
       <div class="settings-item" style="cursor:default">
         <i class="ph ph-eye-square"></i><span>修改先预览<small>并肩的修改先呈现，应用后才生效</small></span>
-        <button id="reviewToggle" class="mode-btn" title="切换修改预览">开</button>
+        <button id="reviewToggle" class="pill-toggle" title="切换修改预览">开</button>
       </div>
       <button class="settings-item" data-settings-view="persona">
         <i class="ph ph-user-circle"></i><span>陪伴人格<small>自定义 AI 的角色与说话方式</small></span><i class="ph ph-caret-right"></i>
@@ -1317,11 +1323,16 @@ function workspaceHTML(){
     ? window.__alongsidePM.docToHTML(window.pmView.state.doc)
     : editor.innerHTML;
 }
-function persistCurrentWorkspace(html = workspaceHTML()){
+function persistCurrentWorkspace(html = workspaceHTML(), md){
   if(!state.noteUid) state.noteUid = createNoteUid();
+  /* 信封同时记 md（与 html 同一瞬间取自编辑器；performSaveNote 传保存快照的 md 与库配对）。
+     启动冲突判定用 md 对 md——HTML 与 md 逆向重建的 HTML 出自两条序列化管线，
+     结构性差异是常态，按 HTML 比会在内容一致时误报"两个版本" */
+  let mdCur = md;
+  if(mdCur == null){ try{ mdCur = window.__alongsidePM?.docToMarkdown?.() ?? null; }catch(e){ mdCur = null; } }
   const envelope = {
     schema:2, noteUid:state.noteUid, id:state.noteId, session:state.session,
-    version:state.noteVersion, html, updatedAt:new Date().toISOString()
+    version:state.noteVersion, html, md: mdCur, updatedAt:new Date().toISOString()
   };
   localStorage.setItem(CURRENT_NOTE_KEY, JSON.stringify(envelope));
   localStorage.setItem("alongside.note", html);   // 旧版兼容；身份以同一信封为准
@@ -3784,7 +3795,7 @@ $("#memoryReload").addEventListener("click", loadMemory);
 /* 修改预览（审阅模式）开关：默认开；关闭则并肩修改直接生效（回到旧行为） */
 function syncReviewToggle(){
   const b = $("#reviewToggle");
-  if(b) b.textContent = proposalModeOn() ? "开" : "关";
+  if(b){ const on = proposalModeOn(); b.textContent = on ? "开" : "关"; b.setAttribute("aria-pressed", on ? "true" : "false"); }
 }
 $("#reviewToggle").addEventListener("click", () => {
   const on = !proposalModeOn();
@@ -4375,7 +4386,7 @@ function toolSaveNote(_ignoredTitle, silent){
     noteUid:state.noteUid, id:state.noteId, version:state.noteVersion, session:state.session,
     title:deriveNoteName().replace(/ · 草稿$/, ""), md:noteToMarkdown(), html:saveHtml
   };
-  persistCurrentWorkspace(snapshot.html);
+  persistCurrentWorkspace(snapshot.html, snapshot.md);   /* md 与即将入库的 content_md 同源，冲突判定据此字节相等 */
   const run = () => performSaveNote(snapshot, silent);
   savePending++;
   const next = saveChain.then(run, run).finally(() => { savePending = Math.max(0, savePending - 1); });
@@ -4532,7 +4543,13 @@ async function restoreWorkspaceForSession(){
        仅在 md 缺失时兜底。与 toolLoadNote 同策略。 */
     const dbHtml = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || "");
     const norm = h => (h || "").replace(/\s+/g, " ").replace(/ data-block-id="[^"]*"/g, "").trim();
-    if(localHtml && dbHtml && norm(localHtml) !== norm(dbHtml)){
+    /* 冲突判定以 md 对 md：库的 content_md 与信封的 md 同出 docToMarkdown（保存点配对写入），
+       内容一致时字节相等。旧信封无 md 时退回 HTML 归一对比（升级后首次硬刷可能多问一次，
+       选边后信封即带 md，此后不再误报）。 */
+    const localMd = typeof envelope?.md === "string" ? envelope.md : null;
+    const dbMd = note.content_md || "";
+    const differ = localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
+    if(localHtml && dbHtml && differ){
       dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
       // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
       state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml };
