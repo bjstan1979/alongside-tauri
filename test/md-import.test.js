@@ -32,8 +32,11 @@ test("inlineMD 链接协议白名单：javascript: 降级为纯文字", () => {
 test("标题层级映射与孤立 # 丢弃", () => {
   const out = mdToNoteHTML("# 大标题\n### 小节\n##### 更细\n#\n正文");
   assert.ok(out.includes('<p class="h">大标题</p>'), out);
-  assert.ok(out.includes('<p class="h2">小节</p>'), out);
-  assert.ok(out.includes('<p class="h4">更细</p>'), out);
+  assert.ok(out.includes('<p class="h3">小节</p>'), out);
+  assert.ok(out.includes('<p class="h5">更细</p>'), out);
+  for(let level=1;level<=6;level++){
+    assert.ok(mdToNoteHTML('#'.repeat(level)+' 标题').includes('class="'+(level===1?'h':'h'+level)+'"'));
+  }
   assert.ok(!/(^|\n)<p>[^<]*#/.test(out), "孤立 # 不得泄漏为正文: " + out);
   assert.ok(out.includes("<p>正文</p>"), out);
 });

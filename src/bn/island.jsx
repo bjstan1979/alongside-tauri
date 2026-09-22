@@ -57,6 +57,7 @@ let undoBaseline = { done: 0, undone: 0 };
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { addRowAfter } from "prosemirror-tables";
+import { closeHistory } from "prosemirror-history";
 
 const focusKey = new PluginKey("alongsideFocus");
 const focusPlugin = new Plugin({
@@ -883,6 +884,19 @@ window.__alongsideBN = {
     catch(e){ return ""; }
   }, ""),
   getDocument: () => withEditor(editor => editor.document, []),
+  /* 用户主动收录回复：解析不改正文，提交时验证编辑器身份；独立撤销事件。 */
+  prepareNoteAppend: markdown => withEditor(async editor => {
+    const blocks = await mdToBlocks(editor, markdown);
+    if(!blocks.length) throw new Error("回复中没有可加入的内容");
+    return () => {
+      if(ctx.editor !== editor || !ctx.settled) throw new Error("笔记已切换，请重新点击加入");
+      const view = viewOf(editor);
+      view.dispatch(closeHistory(view.state.tr));
+      const inserted = editor.insertBlocks(blocks, editor.document.at(-1), "after");
+      view.dispatch(closeHistory(view.state.tr));
+      return inserted.map(b => b.id);
+    };
+  }, null),
   getBlock: id => withEditor(editor => editor.getBlock(String(id)) || null, null),
   toMarkdown: api.docToMarkdown,
   insertBlocks: (blocks, reference, pos) => withEditor(editor => editor.insertBlocks(blocks, reference, pos), []),
@@ -1275,8 +1289,8 @@ function normalizeLegacyHTML(html){
   const frag = tpl.content;
   /* 旧传输语法的标题段落（p.note-title/p.h/p.h2/p.h3/p.h4）→ 标准 hN。
      只映射 h1 的话，mdToNoteHTML 生成的 ##/###/#### 段会被 BN 当普通段落吃掉。 */
-  const headingOf = { "note-title": "h1", "h": "h1", "h2": "h2", "h3": "h3", "h4": "h4" };
-  frag.querySelectorAll("p.note-title, p.h, p.h2, p.h3, p.h4").forEach(p => {
+  const headingOf = { "note-title": "h1", "h": "h1", "h2": "h2", "h3": "h3", "h4": "h4", "h5": "h5", "h6": "h6" };
+  frag.querySelectorAll("p.note-title, p.h, p.h2, p.h3, p.h4, p.h5, p.h6").forEach(p => {
     const cls = [...p.classList].find(c => headingOf[c]) || "h";
     const h = document.createElement(headingOf[cls]);
     h.innerHTML = p.innerHTML;

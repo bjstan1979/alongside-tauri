@@ -80,6 +80,7 @@ async function until(fn){
     check("stop aborts network before headers and is not an API error",await page.locator("#bThread .b-msg.ai").last().innerText()==="已停止");
     mode="stream";n=calls.length;c=closed;await ask();
     await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
+    assert.equal(await page.locator("#bThread .b-msg.ai").last().locator(".reply-append").count(),0,"streaming reply must not offer collection yet");
     await page.screenshot({path:path.join(tmp,"stop-desktop.png")});
     await input.fill("下一条草稿");await input.press("Enter");
     check("Enter while generating preserves draft and does not send",await input.inputValue()==="下一条草稿" && calls.length===n+1);
@@ -87,6 +88,7 @@ async function until(fn){
     check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n已停止") && await input.inputValue()==="下一条草稿");
     mode="normal";await send.click();await idle();
     check("send works after stopping and restores icon",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。") && await send.locator(".ph-paper-plane-tilt").count()===1);
+    assert.equal(await page.locator("#bThread .b-msg.ai").last().getByRole("button",{name:"加入笔记",exact:true}).count(),1,"completed reply offers collection");
     await page.screenshot({path:path.join(tmp,"send-desktop.png")});
     // Delay preparation independently of the network response. Late reads must never start a request.
     await page.evaluate(()=>{

@@ -254,7 +254,7 @@ body{
 .b-min:hover{ background: var(--bg); color: var(--ink); }
 
 .b-thread{
-  flex: 1; overflow-y: auto;
+  flex: 1; min-height:0; overflow-y: auto;
   padding: 14px 14px 8px;
   display: flex; flex-direction: column; gap: 12px;
 }
@@ -338,6 +338,10 @@ body{
 }
 .b-msg .m-acts button:hover{ color:var(--accent); border-color: var(--accent-line); background:var(--accent-soft); }
 .b-msg .m-acts button.done{ opacity:.6; pointer-events:none; }
+.b-msg .m-acts button:disabled{ opacity:.6; cursor:default; }
+.b-msg .m-acts button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.b-msg .reply-append button{ width:28px; height:28px; padding:0; display:grid; place-items:center; border:0; border-radius:6px; background:transparent; color:var(--ink-3); font-size:16px; }
+.b-msg .reply-append button:hover{ background:var(--accent-soft); color:var(--accent); }
 .b-time{ font-size: calc(10px * var(--bs)); color:var(--ink-3); opacity:.7; margin-top:3px; }
 
 .b-typing{ display:flex; gap:4px; padding:3px 0; }
@@ -364,10 +368,10 @@ body{
 }
 .b-inputrow textarea:focus{ border-color: var(--accent-line); }
 .b-inputrow textarea::placeholder{ color: var(--ink-3); }
-/* 引用条：待发送的选区附在输入框上方 */
+/* 讨论中的原文：发送后仍留在对话顶部 */
 .b-ref{
-  display:none; align-items:center; gap:6px;
-  margin: 0 12px 8px;
+  display:none; align-items:flex-start; gap:6px; flex-shrink:0;
+  margin: 12px 12px 0;
   font-size: 11.5px; color: var(--ink-2);
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
@@ -377,8 +381,14 @@ body{
 }
 .b-ref.show{ display:flex; }
 .b-ref .r-text{
-  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  flex:1; min-width:0; max-height:112px; overflow:auto;
+  border:0; padding:0; background:transparent; color:inherit;
+  font:inherit; line-height:1.7; text-align:left; white-space:pre-wrap;
+  overflow-wrap:anywhere; cursor:pointer;
 }
+.b-ref .r-text:hover{ color:var(--accent); }
+.b-ref button:focus-visible,.b-min:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.b-head,.b-inputrow,.agreement-strip{ flex-shrink:0; }
 .b-ref .r-x{
   border:0; background:transparent; color: var(--ink-3); cursor:pointer;
   width: 20px; height: 20px; border-radius: 5px;
@@ -1130,6 +1140,11 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
     <button class="b-min" id="refreshBtn" title="重新阅读笔记，开始新的对话"><i class="ph ph-arrows-clockwise"></i></button>
     <button class="b-min" id="minBtn" title="收起"><i class="ph ph-caret-double-right"></i></button>
   </div>
+  <div class="b-ref" id="bRef" role="group" aria-label="正在讨论的原文">
+    <i class="ph ph-quotes-fill" aria-hidden="true" style="color:var(--accent); font-size:12px;"></i>
+    <button class="r-text" id="bRefText" title="回到原文"></button>
+    <button class="r-x" id="bRefX" title="移除引用" aria-label="移除引用"><i class="ph ph-x" aria-hidden="true"></i></button>
+  </div>
   <div class="b-thread" id="bThread" role="log" aria-live="polite" aria-relevant="additions">
     <div class="b-empty" id="bEmpty">
       <b>我在这里，你慢慢写。</b><br>
@@ -1137,11 +1152,6 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
     </div>
   </div>
   <button class="agreement-strip" id="agreementBtn" aria-haspopup="dialog"><span>这篇的约定</span><span id="agreementPreview">写给谁，想保留什么…</span><span aria-hidden="true">↗</span></button>
-  <div class="b-ref" id="bRef">
-    <i class="ph ph-quotes-fill" style="color:var(--accent); font-size:12px;"></i>
-    <span class="r-text" id="bRefText"></span>
-    <button class="r-x" id="bRefX" title="移除引用"><i class="ph ph-x"></i></button>
-  </div>
   <div class="b-inputrow">
     <textarea id="bInput" rows="1" aria-label="给并肩助手留言" placeholder="说一句，或者继续写你的"></textarea>
     <button class="b-send" id="bSend" title="发送" aria-label="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
@@ -1873,6 +1883,7 @@ $("#refreshBtn").addEventListener("click", async ()=>{
         const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
         fullText.querySelectorAll(".b-time").forEach(t => t.remove());
         logExchange("assistant", { text: fullText.textContent.trim() });
+        offerReplyAppend(m, fullText.textContent.trim());
       }catch(err){
         if(isGenerationStopped(err)) showGenerationStopped(m, m.textContent);
         else {
@@ -2267,6 +2278,59 @@ function userRow(msgEl){
   row.appendChild(msgEl);
   return row;
 }
+/* 只有用户点击才把回复收录到文末，不经过 agent 工具/提案管线。 */
+function offerReplyAppend(message, body){
+  if(!String(body || "").trim() || message.querySelector(".reply-append")) return;
+  const acts = el("div", "m-acts reply-append");
+  const button = el("button");
+  button.type = "button";
+  const setButton = (label, icon) => {
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.innerHTML = '<i class="ph '+icon+'" aria-hidden="true"></i>';
+  };
+  setButton("加入笔记", "ph-note-pencil");
+  let busy = false, added = null;
+  button.addEventListener("click", async()=>{
+    if(busy || added) return;
+    if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal){
+      showToast("请等回复结束，并先处理正文中的修改提案。"); return;
+    }
+    if(!state.booted || !window.__alongsideBN?.prepareNoteAppend){ showToast("编辑器尚未就绪，请刷新页面后重试。"); return; }
+    const uid = state.noteUid, epoch = state.docEpoch, session = state.session;
+    busy = true; button.disabled = true; setButton("正在加入…", "ph-hourglass");
+    try{
+      const append = await window.__alongsideBN.prepareNoteAppend(body);
+      if(uid !== state.noteUid || epoch !== state.docEpoch || session !== state.session || !message.isConnected)
+        throw new Error("笔记或对话已切换，本次未加入");
+      if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal)
+        throw new Error("工作区正在处理其他操作，请稍后重试");
+      if(typeof append !== "function") throw new Error("编辑器尚未就绪，请刷新页面后重试");
+      flushPendingUserRevision();
+      const ids = append();
+      if(!ids?.length) throw new Error("本次没有加入内容，请重试");
+      added = {uid, ids};
+      // 与手动输入相同的保存、user 修订和 Ctrl+Z 路径。
+      onPossibleUserEdit();
+      flushPendingUserRevision();
+      saveAll(); updateWatch();
+      setButton("已加入，查看原文", "ph-check");
+      button.disabled = false;
+      button.addEventListener("click", ()=>{
+        if(state.noteUid !== added.uid){ showToast("已加入原来的笔记，请先打开那篇笔记。"); return; }
+        const target = document.querySelector('#pmHost [data-id="'+CSS.escape(added.ids[0])+'"]');
+        if(!target){ showToast("加入的内容已撤销或删除。"); return; }
+        target.scrollIntoView({behavior:"smooth", block:"center"});
+      });
+      showToast("已加入笔记文末，可在正文中按 Ctrl+Z 撤销。");
+    }catch(err){
+      setButton("加入笔记", "ph-note-pencil"); button.disabled = false;
+      showToast("未加入：" + (err?.message || "请重试"));
+    }finally{ busy = false; }
+  });
+  acts.appendChild(button);
+  message.insertBefore(acts, message.querySelector(".b-time"));
+}
 function addAIMsg({ quote, body, actions, skipLog, time, meta }){
   if(quote){
     const q = el("div", "b-quote", firstChars(quote, 46));
@@ -2289,6 +2353,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta }){
     m.appendChild(acts);
   }
   m.appendChild(el("div", "b-time", time || timeStr()));
+  if(["response", "response_after_tool"].includes(meta?.kind)) offerReplyAppend(m, body);
   threadAdd(aiRow(m));
   if(!skipLog) logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } });
 }
@@ -2455,6 +2520,7 @@ async function aiRespond(userText, quote, options = {}){
       if(reply.body){
         m.textContent = reply.body;
         m.appendChild(el("div", "b-time", timeStr()));
+        offerReplyAppend(m, reply.body);
         logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response" } });
       } else {
         removeMsgRow(m);
@@ -2664,11 +2730,11 @@ async function send(options = {}){
   bInput.value = ""; bInput.style.height = "auto";
   fitPlaceholderHeight();
   let q = state.selection;
-  if(!q && window.pmView && window.__alongsidePM.pmHasSelection(window.pmView)){
+  if(!q && window.pmView && window.pmView.hasFocus() && window.__alongsidePM.pmHasSelection(window.pmView)){
     q = window.__alongsidePM.pmSelectionText(window.pmView);
   }
-  state.selection = null;
-  hideRef();   // 同步清引用条、复位 placeholder（此前只藏条不reset，placeholder 会残留「就着这句…」）
+  if(q) showRef(q);
+  hideRef(true);   // 消费这次引用，但保留正在讨论的原文；下一条消息不自动重复附带。
   state.activeTurn = newId("turn");
   state.activeRequest = newId("req");
   addUserMsg(text, q, true);
@@ -2713,6 +2779,7 @@ document.addEventListener("selectionchange", ()=>{
       if(document.getElementById("hDrop")?.classList.contains("open")){ selBtn.style.display = "none"; return; }
       selRange = text;
       selNoteUid = state.noteUid;
+      showRef(text);
       const coords = window.pmView.coordsAtPos(from);
       placeSelectionActions({...coords, bottom:window.pmView.coordsAtPos(to).bottom});
       return;
@@ -2742,6 +2809,7 @@ document.addEventListener("selectionchange", ()=>{
     }
     selRange = text;
     selNoteUid = state.noteUid;
+    showRef(text);
     const rect = range.getBoundingClientRect();
     placeSelectionActions(rect);
   }, 120);
@@ -2795,6 +2863,7 @@ document.addEventListener("mouseup", ()=>{
     if(sel.isCollapsed || text.length < 2 || text.length > 2000) return;
     selRange = text;
     selNoteUid = state.noteUid;
+    showRef(text);
     const rect = range.getBoundingClientRect();
     placeSelectionActions(rect);
   }, 60);
@@ -2810,7 +2879,7 @@ selBtn.addEventListener("click", e=>{
   state.selection = selRange;
   selBtn.style.display = "none";
   toggleBubble(true);
-  // 引用先挂在输入框上方，等用户补一句话一起发
+  // 引用留在对话顶部，等用户补一句话一起发
   showRef(selRange);
   if(unclear){
     bInput.value = "这里我还说不清。先陪我捋一下，不改正文。";
@@ -2818,21 +2887,61 @@ selBtn.addEventListener("click", e=>{
   }
 });
 
-/* 引用条：待发送的选区 */
+/* 引用绑定笔记及稳定块 ID；不按短前缀猜位置，避免跳到重复句子。 */
+let discussionQuote = null;
+let quoteFlashTimer = null;
+const quoteHighlight = document.createElement("style");
+quoteHighlight.id = "discussionHighlight";
+document.head.appendChild(quoteHighlight);
+const quoteComparable = text => String(text || "").replace(/\s+/g, "");
+function quoteBlocks(){
+  return [...document.querySelectorAll("#pmHost .bn-block-content")];
+}
 function showRef(text){
   if(!text) return;
-  $("#bRefText").textContent = "「" + firstChars(text, 40) + "」";
+  const selection = getSelection();
+  const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+  const matchesSelection = range && inWorkspace(range.commonAncestorContainer) && quoteComparable(selection.toString()) === quoteComparable(text);
+  let ids = matchesSelection ? quoteBlocks().filter(node=>range.intersectsNode(node)).map(node=>node.closest("[data-id]")?.dataset.id).filter(Boolean) : [];
+  if(!ids.length && discussionQuote?.text === text && discussionQuote.noteUid === state.noteUid) ids = discussionQuote.ids;
+  if(!ids.length){
+    const matches = quoteBlocks().filter(node=>quoteComparable(node.textContent).includes(quoteComparable(text)));
+    if(matches.length === 1) ids = [matches[0].closest("[data-id]")?.dataset.id].filter(Boolean);
+  }
+  discussionQuote = {text, noteUid:state.noteUid, ids:[...new Set(ids)]};
+  state.selection = text;
+  $("#bRefText").textContent = text;
   $("#bRef").classList.add("show");
   bInput.placeholder = "就着这句说点什么，回车一起发送";
   fitPlaceholderHeight();
 }
-function hideRef(){
-  $("#bRef").classList.remove("show");
+function hideRef(keepDiscussion = false){
+  if(keepDiscussion !== true){
+    $("#bRef").classList.remove("show");
+    discussionQuote = null;
+    clearTimeout(quoteFlashTimer);
+    quoteHighlight.textContent = "";
+  }
   state.selection = null;
   bInput.placeholder = "有半个想法，也可以说给我听";
   fitPlaceholderHeight();
 }
 $("#bRefX").addEventListener("click", hideRef);
+$("#bRefText").addEventListener("click", ()=>{
+  const ref = discussionQuote;
+  if(!ref || ref.noteUid !== state.noteUid){ hideRef(); return; }
+  const blocks = quoteBlocks();
+  const targets = ref.ids.map(id=>blocks.find(node=>node.closest("[data-id]")?.dataset.id === id));
+  if(!targets.length || targets.some(node=>!node) || !quoteComparable(targets.map(node=>node.textContent).join("\n")).includes(quoteComparable(ref.text))){
+    showToast("这段原文已改动或无法定位，请重新选择。"); return;
+  }
+  targets[0].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"center"});
+  // 用宿主样式高亮，不改编辑器 DOM，避免被 ProseMirror 识别为正文变动。
+  clearTimeout(quoteFlashTimer);
+  quoteHighlight.textContent = ref.ids.map(id=>'#pmHost [data-id="'+CSS.escape(id)+'"] > .bn-block-content').join(",")
+    + "{background:var(--accent-soft) !important;outline:2px solid var(--accent-line);outline-offset:3px;}";
+  quoteFlashTimer = setTimeout(()=>quoteHighlight.textContent = "", 1400);
+});
 
 /* Ctrl+点击下锚已由 PM 的 anchorInteract 插件接管（editor.js）；
    旧 DOM 锚点状态（setAnchor/clearAnchors）已删除 */
@@ -4894,7 +5003,7 @@ async function restoreHistory(){
       else if(m.role === "assistant" && m.text && !m.tool_calls_json){
         let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
         if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
-        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at }); shown++;
+        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, meta:meta || {kind:"response"} }); shown++;
       }
     }
     return shown > 0;
@@ -5189,6 +5298,7 @@ async function startupGreeting(){
       const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
       fullText.querySelectorAll(".b-time").forEach(t => t.remove());
       logExchange("assistant", { text: fullText.textContent.trim() });
+      offerReplyAppend(m, fullText.textContent.trim());
     }catch(err){
       if(isGenerationStopped(err)) showGenerationStopped(m, m.textContent);
       else {

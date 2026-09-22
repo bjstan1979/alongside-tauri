@@ -173,12 +173,11 @@ function mdToNoteHTML(md){
     }
     const hm = L.match(/^(#{1,6})(?:\s+(.*))?$/);
     if(hm){
-      // h1/h2 都映射为笔记的大标题样式（.h）；3-4级递减映射 .h2/.h3，
-      // 5+个#钳制到最细标题 .h4（不再落入普通段落）
+      // 传输层与编辑器的标题等级一一对应，避免每次恢复都把标题提升一级。
       // 孤立 #（无标题文字，模型清空笔记时常见）不产生任何块，避免 # 号泄漏为可见正文
       const text = (hm[2] || "").trim();
       if(!text){ i++; continue; }
-      const cls = hm[1].length <= 2 ? "h" : ("h" + Math.min(hm[1].length - 1, 4));
+      const cls = hm[1].length === 1 ? "h" : "h" + hm[1].length;
       out.push('<p class="' + cls + '">' + inlineMD(text) + "</p>");
       i++; continue;
     }
