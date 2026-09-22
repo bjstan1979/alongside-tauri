@@ -29,6 +29,26 @@ test("inlineMD 链接协议白名单：javascript: 降级为纯文字", () => {
 });
 
 /* ---------- 块级解析 ---------- */
+test("普通代码围栏不解析内部 Markdown，保留语言、换行和转义", () => {
+  const out = mdToNoteHTMLSafe('```python\n# 注释\n  print("<safe>")\n\\n\n```\n正文');
+  assert.ok(out.includes('<pre><code class="language-python"># 注释\n  print(&quot;&lt;safe&gt;&quot;)\n\\n</code></pre>'), out);
+  assert.ok(!out.includes('class="h"'), out);
+  assert.ok(out.endsWith('<p>正文</p>'), out);
+  assert.equal(mdToNoteHTMLSafe('````text\n```\n# literal\n````'), '<pre><code class="language-text">```\n# literal</code></pre>');
+  assert.equal(mdToNoteHTMLSafe('~~~js\nconst a = 1;\n~~~'), '<pre><code class="language-js">const a = 1;</code></pre>');
+  assert.equal(mdToNoteHTMLSafe('```\n<script>x</script>'), '<pre><code>&lt;script&gt;x&lt;/script&gt;</code></pre>');
+});
+test("导图布局元信息仅作用于紧邻的 Mermaid 块", () => {
+  const out = mdToNoteHTMLSafe('<!-- alongside-diagram-layout: tree -->\n```mermaid\nmindmap\n root((主题))\n```\n\n```mermaid\nmindmap\n root((另一个))\n```');
+  assert.equal(out.match(/data-layout="tree"/g).length, 1);
+  assert.ok(!out.includes('<!--'), out);
+  assert.ok(out.endsWith('<pre class="alongside-mermaid">mindmap\n root((另一个))</pre>'), out);
+});
+test("表格表头也保留安全链接和粗体", () => {
+  const out = mdToNoteHTMLSafe('| [来源](https://example.com) | **标题** |\n| --- | --- |\n| a | b |');
+  assert.ok(out.includes('<th><a href="https://example.com"'), out);
+  assert.ok(out.includes('<th><strong>标题</strong></th>'), out);
+});
 test("标题层级映射与孤立 # 丢弃", () => {
   const out = mdToNoteHTML("# 大标题\n### 小节\n##### 更细\n#\n正文");
   assert.ok(out.includes('<p class="h">大标题</p>'), out);

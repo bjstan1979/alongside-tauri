@@ -168,7 +168,8 @@ alongside.db           SQLite（笔记/消息/事件/长期记忆，已 gitignor
 ## 测试
 
 ```bash
-npm test                               # 构建 + 全部回归（385 项及历史/导图 UI 专项）
+npm test                               # 构建 + 全部回归（含历史/导图 UI 与数据完整性专项）
+npm run test:integrity                 # 数据往返/局部改字/提案/锚点/异常请求；隔离 Chrome
 npm run test:diagrams                  # 导图昼夜/布局/源码/导出/手机；隔离 Chrome，无模型调用
 npm run test:controls                  # 菜单关闭、发送/停止、取消后恢复；隔离 Chrome + 模拟流式服务
 npm run test:replies                   # 自由悬浮、引用定位、主动收录、用户归因及撤销；隔离 Chrome

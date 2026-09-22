@@ -7,10 +7,11 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='11' fill='%230f766e'/><ellipse cx='24' cy='26' rx='17' ry='16' fill='%23d4e8e5' stroke='%2399f6e4' stroke-width='1.5'/><ellipse cx='24' cy='31' rx='9' ry='7' fill='%23ecf4f3'/><ellipse cx='13.5' cy='24' rx='2.6' ry='1.6' fill='%230f766e' opacity='.25'/><ellipse cx='34.5' cy='24' rx='2.6' ry='1.6' fill='%230f766e' opacity='.25'/><circle cx='18' cy='20' r='2.4' fill='%2357534e'/><circle cx='30' cy='20' r='2.4' fill='%2357534e'/><circle cx='18.8' cy='19.2' r='.8' fill='%23ffffff'/><circle cx='30.8' cy='19.2' r='.8' fill='%23ffffff'/><path d='M20 26 Q24 29.5 28 26' stroke='%2357534e' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>">
 <meta name="theme-color" content="#0f766e">
 <!-- build: 20260918-1330 c35dd50 Firefox光标缓存 + no-store -->
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap">
+<!-- Optional CDN styles must never block local editor startup. -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap">
 <!-- 衬线标题字体（离线时自动回退本机宋体栈） -->
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <!-- Mermaid：diagram 块预览渲染（strict 安级：标签内 HTML 全转义）。
      离线/CDN 失败时编辑器自动降级为源码摘要占位，功能不受影响 -->
 <script defer src="./vendor/mermaid.min.js"
@@ -2130,11 +2131,11 @@ let activeProposal = null;   // { agentSig, barEl, expiresAt, timer }
 function proposalModeOn(){ try{ return localStorage.getItem("alongside.review") !== "0"; }catch(e){ return true; } }
 const BLOCK_TYPE_LABEL = { table: "表格", image: "图片", heading: "标题", paragraph: "段落", bulletListItem: "列表",
   numberedListItem: "有序列表", checkListItem: "清单", quote: "引用", codeBlock: "代码", diagram: "图表", mindmap: "导图" };
-function blocksSignature(){
-  const doc = window.__alongsideBN.getDocument();
+function blocksSignature(doc = window.__alongsideBN.getDocument(), includeRaw = false){
+  const inlineText = c => Array.isArray(c) ? c.map(x => x.text ?? inlineText(x.content)).join("") : "";
   const textOf = b => {
     const c = b.content;
-    if(Array.isArray(c)) return c.map(x => x.text || "").join("");
+    if(Array.isArray(c)) return inlineText(c);
     if(c && typeof c === "object" && Array.isArray(c.rows))   // 表格：行/单元格文本拼一行（content 是对象不是数组——一期半实测坑）
       return c.rows.map(r => (r.cells || []).map(cell => Array.isArray(cell.content) ? cell.content.map(t => t.text || "").join("") : "").join(" / ")).join(" ⏎ ");
     if(typeof c === "string") return c;   // diagram/mindmap 源码
@@ -2144,7 +2145,9 @@ function blocksSignature(){
   for(let i = 0; i < doc.length; i++){
     const b = doc[i];
     if(b.type === "paragraph" && i === doc.length - 1 && !textOf(b).trim()) continue;   // 文末空段
-    out.push({ id: b.id, type: b.type, text: textOf(b).slice(0, 400) });
+    // Only the display excerpt is truncated; permissions compare full structure.
+    out.push({ id: b.id, type: b.type, text: textOf(b).slice(0, 400), signature: JSON.stringify(b),
+      ...(includeRaw ? {raw:JSON.parse(JSON.stringify(b))} : {}) });
   }
   return out;
 }
@@ -2156,7 +2159,7 @@ function diffBlocks(prev, next){
   for(const b of next){
     const p = prevMap.get(b.id);
     if(!p) out["增"].push({ id: b.id, type: b.type, after: b.text });
-    else if(p.text !== b.text || p.type !== b.type) out["改"].push({ id: b.id, type: b.type, before: p.text, after: b.text });
+    else if(p.text !== b.text || p.type !== b.type || (p.signature != null && b.signature != null && p.signature !== b.signature)) out["改"].push({ id: b.id, type: b.type, before: p.text, after: b.text });
   }
   for(const b of prev){
     if(!nextMap.has(b.id)) out["删"].push({ id: b.id, type: b.type, before: b.text });
@@ -2194,7 +2197,7 @@ function showProposalBar(p){
   p.barEl = bar;
 }
 function hideProposalBar(){ const bar = document.getElementById("proposalBar"); if(bar) bar.classList.remove("show"); }
-/* 提案守卫兜底：事务后检测。非涉及块内容变化 → 用事务前文本回写（乐观恢复）。
+/* 提案守卫兜底：事务后检测。非涉及块结构变化 → 用事务前完整块回写（乐观恢复）。
    注意：这里只能"改回来"而不是"拒绝"——真正的拦截靠 island 的 filterTransaction，
    本函数是高层 API 绕过时的最后防线。 */
 function enforceProposalGuard(tr){
@@ -2207,11 +2210,9 @@ function enforceProposalGuard(tr){
     for(const b of doc){
       if(allowed.has(b.id)) continue;
       const before = p.beforeSig.find(x => x.id === b.id);
-      const sigText = before ? before.text : (b.content && Array.isArray(b.content)) ? b.content.map(c => c.text || "").join("") : "";
-      const cur = (b.content && Array.isArray(b.content)) ? b.content.map(c => c.text || "").join("") : "";
-      if(before && cur !== before.text){
+      if(before?.raw && before.signature !== JSON.stringify(b)){
         const blk = window.__alongsideBN._editor.document.find(x => x.id === b.id);
-        if(blk) window.__alongsideBN._editor.updateBlock(blk, { content: before.raw ? before.raw.content : [{ type: "text", text: before.text, styles: {} }] });
+        if(blk) window.__alongsideBN._editor.updateBlock(blk, before.raw);
       }
     }
   }catch(e){}
@@ -3149,6 +3150,8 @@ function bridgeAvailable(){
    - 友好错误：friendlyError 已有 /abort|timeout/ 分支，无需各调用点重复处理 */
 function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000, signal, quietAuth = false } = {}){
   const url = path.startsWith("/") ? BRIDGE_URL + path : path;
+  const target = new URL(url, BRIDGE_URL);
+  const isBridgeAPI = target.origin === BRIDGE_URL && target.pathname.startsWith("/api/");
   const ctrl = new AbortController();
   if(signal){
     if(signal.aborted) ctrl.abort(signal.reason);
@@ -3158,11 +3161,15 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000,
   const h = { ...headers };
   if(body !== undefined && !h["Content-Type"]) h["Content-Type"] = "application/json";
   const tok = bridgeToken();
-  if(tok && path.startsWith("/")) h["X-Alongside-Token"] = tok;   // 仅桥接请求带令牌；外部模型 API 带自定义头会触发 CORS 预检被拒
+  if(tok && isBridgeAPI) h["X-Alongside-Token"] = tok;
   return fetch(url, { method, headers: h, body, signal: ctrl.signal })
     .then(res => {
       clearTimeout(timer);
-      if(res.status === 401){ if(!quietAuth) showTokenModal(); throw new Error("需要桥接访问令牌"); }
+      if(res.status === 401){
+        if(!isBridgeAPI) throw new Error("模型服务鉴权失败（HTTP 401），请检查设置中的模型 API Key");
+        if(!quietAuth) showTokenModal();
+        throw new Error("需要桥接访问令牌");
+      }
       return res;
     })
     .catch(err => { clearTimeout(timer); throw err; });
@@ -3525,11 +3532,7 @@ const TOOL_REGISTRY = {
              用户可在其上继续编辑；【应用】转正入账，【撤销】只回滚 agent 动过的块（续改保留） */
           if(proposalModeOn()){
             /* beforeSig：改前文档（preTop 仍持有改前块对象）；带 raw 供撤销还原 */
-            const beforeSig = preTop.map(b => ({ id: b.id, type: b.type,
-              text: (b.content && Array.isArray(b.content)) ? b.content.map(c => c.text || "").join("").slice(0, 400)
-                : (b.content && b.content.rows) ? b.content.rows.map(r => (r.cells || []).map(cell => Array.isArray(cell.content) ? cell.content.map(t => t.text || "").join("") : "").join(" / ")).join(" ⏎ ")
-                : (typeof b.content === "string" ? b.content : ""),
-              raw: JSON.parse(JSON.stringify(b)) }));
+            const beforeSig = blocksSignature(preTop, true);
             beginProposal({
               beforeHtml: snapshotBefore,
               turnId: state.activeTurn, requestId: state.activeRequest,
@@ -5201,8 +5204,12 @@ function cleanTitle(t){
   return String(t || "").replace(/[《》「」"'']/g, "").trim();
 }
 async function toolLoadNote(noteUid){
-  if(state.activeAbort) state.activeAbort.abort("workspace switched");
   noteUid = String(noteUid || "").trim();
+  // A model can request the note already on screen. Never replace its fresh
+  // draft/version with a snapshot fetched before saving that same draft.
+  if(noteUid && noteUid === state.noteUid)
+    return "《" + deriveNoteName() + "》已加载到当前可见工作区（note_uid=" + noteUid + "），保留当前未保存修改，无需重复加载。";
+  if(state.activeAbort) state.activeAbort.abort("workspace switched");
   try{
     const res = await apiFetch("/api/notes/get", {
       method: "POST", headers: {"Content-Type": "application/json"},
@@ -5292,17 +5299,22 @@ function toolSaveNote(_ignoredTitle, silent){
 
 /* 清空气泡对话流（新会话起点） */
 function clearBubbleThread(hint){
+  historyRestoreRequest++;
   bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
   hideRef();
   state.activeThread = null;
 }
 /* 刷新恢复 / 加载笔记时：从数据库重建该会话完整对话历史（渲染层专用，skipLog 不重复落库）。
    曾嵌在 boot() 内导致加载笔记时不可见——现在为全局，toolLoadNote 重放与启动恢复共用一条路径 */
+let historyRestoreRequest = 0;
 async function restoreHistory(){
+  const request = ++historyRestoreRequest, uid = state.noteUid, session = state.session, epoch = state.docEpoch;
+  const current = () => request === historyRestoreRequest && uid === state.noteUid && session === state.session && epoch === state.docEpoch;
   try{
-    const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(state.session));
+    const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(session));
     if(!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
+    if(!current()) return false;
     const msgs = data.messages || [];
     let shown = 0;
     for(const m of msgs){

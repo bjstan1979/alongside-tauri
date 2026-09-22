@@ -84,7 +84,11 @@ const focusPlugin = new Plugin({
         group.forEach(bc => {
           if(bc.type.name === "blockContainer"){
             const id = bc.attrs && bc.attrs.id;
-            if(id && id !== v.curId){
+            let containsCursor = id === v.curId;
+            bc.descendants(node => {
+              if(node.type.name === "blockContainer" && node.attrs.id === v.curId) containsCursor = true;
+            });
+            if(id && !containsCursor){
               /* node decoration 的范围是节点自身 [pos, pos+nodeSize]，
                  blockContainer 的 wrapper 层不透明，dim 加在其上即整个块降透明 */
               decos.push(Decoration.node(pos, pos + bc.nodeSize, { class: "focus-dim" }));
@@ -133,28 +137,46 @@ const editGuardPlugin = new Plugin({
     if(tr.getMeta("alongside-remote")) return true;   // 全量替换/程序写入不受限
     /* 允许集来自 BlockNote 顶层文档差异，因此事务也按顶层 blockContainer 归属判断。
        嵌套条目归属于其顶层祖先；若父子都登记，子 id 不在允许集会误拒合法续改。 */
-    const tops = [];
-    state.doc.forEach((group, groupOffset) => {
-      if(group.type.name !== "blockGroup") return;
-      let pos = groupOffset + 1;
-      group.forEach(block => {
-        if(block.type.name === "blockContainer")
-          tops.push({ id: block.attrs && block.attrs.id, abs: pos, size: block.nodeSize });
-        pos += block.nodeSize;
+    const topBlocks = doc => {
+      const tops = [];
+      doc.forEach((group, groupOffset) => {
+        if(group.type.name !== "blockGroup") return;
+        let pos = groupOffset + 1;
+        group.forEach(block => {
+          if(block.type.name === "blockContainer")
+            tops.push({ id: block.attrs && block.attrs.id, abs: pos, size: block.nodeSize });
+          pos += block.nodeSize;
+        });
       });
-    });
-    const affected = new Set();
-    tr.steps.forEach(step => {
-      step.getMap().forEach((oldStart, oldEnd) => {
-        const end = Math.max(oldEnd, oldStart + 1);   // 纯插入旧区间为 0，也必须归属到块
+      return tops;
+    };
+    // Each step uses the document BEFORE that step, not the transaction's
+    // initial coordinates. Newly split blocks inherit an allowed edit's scope.
+    const allowed = new Set(g.allowedIds);
+    for(let i = 0; i < tr.steps.length; i++){
+      const step = tr.steps[i], tops = topBlocks(tr.docs[i]);
+      const affected = new Set();
+      const touch = (oldStart, oldEnd) => {
+        const end = Math.max(oldEnd, oldStart + 1);
         for(const t of tops){
           if(oldStart < t.abs + t.size && end > t.abs && t.id) affected.add(t.id);
         }
+      };
+      let mapped = false;
+      step.getMap().forEach((oldStart, oldEnd) => {
+        mapped = true; touch(oldStart, oldEnd);
       });
-    });
-    if(!affected.size) return true;   // 未触及任何已登记块（如纯选区元数据）放行
-    for(const id of affected){ if(!g.allowedIds.has(id)) return false; }
-    return true;   // 整个事务触及的所有顶层块都属于提案允许集
+      // AddMark/RemoveMark and node attribute steps have empty StepMaps.
+      if(!mapped){
+        if(Number.isInteger(step.from) && Number.isInteger(step.to)) touch(step.from, step.to);
+        else if(Number.isInteger(step.pos)) touch(step.pos, step.pos + 1);
+        else return false; // Unknown document mutation must not bypass the guard.
+      }
+      if(!affected.size || [...affected].some(id => !allowed.has(id))) return false;
+      const previous = new Set(tops.map(t => t.id));
+      for(const t of topBlocks(tr.docs[i + 1] || tr.doc)) if(!previous.has(t.id)) allowed.add(t.id);
+    }
+    return true;
   },
 });
 
@@ -189,7 +211,9 @@ const anchorPlugin = new Plugin({
          用户点在哪个字徽章都飘到块尾，即"锚点漂移"报告的根因） */
       const mapOne = an => {
         if(!an) return null;
-        const pos = tr.mapping.map(an.pos);
+        const mapped = tr.mapping.mapResult(an.pos);
+        if(mapped.deleted) return null;
+        const pos = mapped.pos;
         const id = blockIdAtPos(tr.doc, pos);
         return id ? { id, pos } : null;   // 所在块被删 → 锚随之失效
       };
@@ -477,6 +501,7 @@ const api = {
        （md-import 侧再转回原生样式 span，ui-overrides 深色渲染），闭环往返。
        递归覆盖表格（content.rows[].cells[] 嵌套），否则表格内高亮照样被 BN 丢弃 */
     const hlItems = items => items.map(item => {
+      if(item?.type === "link") return { ...item, content: hlItems(item.content || []) };
       const bg = item && item.styles && item.styles.backgroundColor;
       if(!bg || typeof item.text !== "string") return item;
       const styles = { ...item.styles };
@@ -487,7 +512,7 @@ const api = {
       if(Array.isArray(c)) return hlItems(c);
       return c;
     };
-    const highlightToText = b => ({ ...b, content: hlContent(b.content) });
+    const highlightToText = b => ({ ...b, content: hlContent(b.content), children: (b.children || []).map(highlightToText) });
     /* 表格走自有序列化：BN 的表格 markdown 导出不读传入块克隆里的行内容改写
        （实测表格内高亮被丢），单元格手工拼管道行——==高亮==/粗斜体代码/竖线转义。
        形状按 core/types：rows[].cells = TableCell（{content: InlineContent[]}）或裸
@@ -498,7 +523,12 @@ const api = {
       const cellsOf = r => Array.isArray(r) ? r : (r.cells || []);
       const itemsOf = cell => Array.isArray(cell) ? cell
         : (cell && Array.isArray(cell.content) ? cell.content : []);
-      const cellOf = cell => itemsOf(cell).map(it => {
+      const inline = items => items.map(it => {
+        if(it.type === "link"){
+          const label = inline(it.content || []);
+          const href = String(it.href || "").replace(/[()\s]/g, c => encodeURIComponent(c).replace(/\(/g,"%28").replace(/\)/g,"%29"));
+          return "[" + label + "](" + href + ")";
+        }
         if(typeof it.text !== "string") return "";
         let t = it.text.replace(/\|/g, "\\|");
         const st = it.styles || {};
@@ -508,6 +538,7 @@ const api = {
         if(st.italic) t = "*" + t + "*";
         return t;
       }).join("");
+      const cellOf = cell => inline(itemsOf(cell));
       const lines = rows.map(r => "| " + cellsOf(r).map(cellOf).join(" | ") + " |");
       if(lines.length){
         const cols = Math.max(...rows.map(r => cellsOf(r).length), 1);
@@ -528,7 +559,7 @@ const api = {
     for(const b of doc){
       if(customTypes.has(b.type)){
         flush();
-        if(b.type === "diagram") parts.push("```mermaid\n" + plain(b.content).trim() + "\n```");
+        if(b.type === "diagram") parts.push((b.props.layout === "tree" ? "<!-- alongside-diagram-layout: tree -->\n" : "") + "```mermaid\n" + plain(b.content).trim() + "\n```");
         else{
           const mm = mindmapLinesToMermaid(plain(b.content).split("\n"));
           if(mm) parts.push("```mermaid\n" + mm.join("\n") + "\n```");
@@ -725,7 +756,18 @@ const api = {
           continue;
         }
         if(kind === "replace_text"){
-          const text = plainOf(target);
+          // Operate on the exact PM inline range. Rebuilding the whole block
+          // from a plain-text projection destroys unrelated links and marks.
+          const view = viewOf(editor);
+          let inlineNode = null, contentStart = null;
+          view.state.doc.descendants((node, pos) => {
+            if(node.type.name === "blockContainer" && node.attrs.id === target.id && node.firstChild?.inlineContent){
+              inlineNode = node.firstChild; contentStart = pos + 2;
+              return false;
+            }
+          });
+          if(!inlineNode) throw new Error("replace_text 仅支持行内文本块，请使用 replace 修改此块");
+          const text = inlineNode.textBetween(0, inlineNode.content.size, "\n", "\n");
           const find = String(op.find_text || "");
           const stripped = find.replace(/^(#{1,4})\s+/, "");
           const candidates = find !== stripped && text.includes(stripped) ? [stripped, find] : [find];
@@ -737,9 +779,7 @@ const api = {
             throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " + (find ? text.split(find).length - 1 : 0) + " 处" +
               (stripped !== find ? "（提示：标题在系统里不带 ## 前缀，请用标题纯文本作为 find_text）" : ""));
           const replacement = String(op.text ?? "");
-          const newText = text.slice(0, hitIdx) + replacement + text.slice(hitIdx + hitLen);
-          /* 空结果用空 text 数组（content: "" 会被 BN 忽略） */
-          editor.updateBlock(target, { content: [{ type: "text", text: newText, styles: {} }] });
+          view.dispatch(view.state.tr.insertText(replacement, contentStart + hitIdx, contentStart + hitIdx + hitLen));
           continue;
         }
         if(kind === "insert_before" || kind === "insert_after"){
@@ -1104,12 +1144,14 @@ function extractCustomBlocks(md){
   let i = 0;
   while(i < lines.length){
     const L = lines[i];
+    if(L.trim() === "<!-- alongside-diagram-layout: tree -->" && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())){ i++; continue; }
     if(/^```mermaid\s*$/.test(L.trim())){
+      const tree = (lines[i - 1] || "").trim() === "<!-- alongside-diagram-layout: tree -->";
       const code = [];
       i++;
       while(i < lines.length && !/^```\s*$/.test(lines[i].trim())){ code.push(lines[i]); i++; }
       i++;   // 跳过收尾 ```
-      out.push({ type: "diagram", props: { engine: "mermaid" }, content: code.join("\n") });
+      out.push({ type: "diagram", props: { engine: "mermaid", ...(tree ? {layout:"tree"} : {}) }, content: code.join("\n") });
       continue;
     }
     if(/^【思维导图（缩进即层级）】\s*$/.test(L.trim())){

@@ -59,6 +59,24 @@ function mdToNoteHTML(md){
   let i = 0;
   while(i < lines.length){
     const L = lines[i];
+    // Parse fences before any heading/list/inline rule: code is literal text.
+    if(L.trim() === "<!-- alongside-diagram-layout: tree -->" && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())){ i++; continue; }
+    const fence = L.match(/^ {0,3}(`{3,}|~{3,})([^`]*)$/);
+    if(fence){
+      const marker = fence[1][0], length = fence[1].length, info = fence[2].trim();
+      const tree = (lines[i - 1] || "").trim() === "<!-- alongside-diagram-layout: tree -->";
+      const code = [];
+      i++;
+      const close = new RegExp("^ {0,3}" + marker + "{" + length + ",}\\s*$");
+      while(i < lines.length && !close.test(lines[i])) code.push(lines[i++]);
+      if(i < lines.length) i++;
+      if(info === "mermaid") out.push('<pre class="alongside-mermaid"' + (tree ? ' data-layout="tree"' : '') + '>' + escT(code.join("\n")) + '</pre>');
+      else{
+        const language = (info.match(/^[\w+-]+/) || [""])[0];
+        out.push('<pre><code' + (language ? ' class="language-' + escT(language) + '"' : '') + '>' + escT(code.join("\n")) + '</code></pre>');
+      }
+      continue;
+    }
     // 版本注释头：解析时丢弃，绝不能当成正文段落（曾泄漏为一条记录）
     if(/<!--\s*alongside-notes/.test(L)){ i++; continue; }
     if(L.startsWith("> [!ALONGSIDE]")){
@@ -155,7 +173,7 @@ function mdToNoteHTML(md){
           .replace(/^\|/, "").replace(/\|$/, "")
           .split("|").map(c => c.replace(/\u0000/g, "|").trim());
         const heads = parseRow(rows[0]).map((h, i) => h.trim() || "列" + (i + 1));   /* 空表头自动起名：人类友好 */
-        let inner = "<tr><th>" + heads.map(escT).join("</th><th>") + "</th></tr>";
+        let inner = "<tr><th>" + heads.map(inlineMD).join("</th><th>") + "</th></tr>";
         rows.slice(1).forEach(r => {
           let cells = parseRow(r);
           while(cells.length < heads.length) cells.push("");   /* 列对齐：不足补空 */
@@ -259,15 +277,6 @@ function mdToNoteHTML(md){
     if(imgM && /^(https?:\/\/|\/+|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(imgM[2])){
       out.push('<img src="' + escT(imgM[2]) + '" alt="' + escT(imgM[1]) + '">');
       i++; continue;
-    }
-    // Mermaid 围栏（```mermaid ... ```）：AI 协议词汇 → 结构化 pre（BN 导入为 diagram 块）
-    if(/^```mermaid\s*$/.test(L.trim())){
-      const code = [];
-      i++;
-      while(i < lines.length && !/^```\s*$/.test(lines[i].trim())){ code.push(lines[i]); i++; }
-      i++;
-      out.push('<pre class="alongside-mermaid">' + escT(code.join("\n")) + "</pre>");
-      continue;
     }
     // 思维导图头（【思维导图（缩进即层级）】）：后续缩进行 → 结构化 pre（BN 导入为 mindmap 块）
     if(/^【思维导图（缩进即层级）】\s*$/.test(L.trim())){

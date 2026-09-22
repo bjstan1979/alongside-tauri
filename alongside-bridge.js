@@ -896,31 +896,33 @@ route("POST", "/api/upload_image", async ({ req, res }) => {
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
   .split(",").map(s => s.trim()).filter(Boolean));
 const server = http.createServer(async (req, res) => {
-  const u = new URL(req.url, "http://localhost:" + PORT);
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  /* 同源部署无需 CORS。只有当前 Host 对应的 origin 或显式 allowlist 才允许跨源 API。 */
-  const origin = req.headers.origin;
-  const sameOrigin = origin && origin === "http://" + req.headers.host;
-  const corsAllowed = !origin || sameOrigin || EXTRA_ORIGINS.has(origin);
-  if(origin && corsAllowed){
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Alongside-Token");
-    res.setHeader("Vary", "Origin");
-  }
-  if(req.method === "OPTIONS"){
-    if(!corsAllowed) return json(res, 403, { error:"origin not allowed" });
-    res.writeHead(204); return res.end();
-  }
-  /* API 鉴权：无/错令牌一律 401；不在 allowlist 的跨源请求直接拒绝。 */
-  let USER = null;
-  if(u.pathname.startsWith("/api/")){
-    if(origin && !corsAllowed) return json(res, 403, { error:"origin not allowed" });
-    USER = authUser(req, u);
-    if(!USER) return json(res, 401, { error: "unauthorized：缺少或错误的访问令牌" });
-  }
-
   try{
+    let u;
+    try{ u = new URL(req.url, "http://localhost:" + PORT); }
+    catch(e){ throw new HttpError(400, "invalid request URL"); }
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    /* 同源部署无需 CORS。只有当前 Host 对应的 origin 或显式 allowlist 才允许跨源 API。 */
+    const origin = req.headers.origin;
+    const sameOrigin = origin && origin === "http://" + req.headers.host;
+    const corsAllowed = !origin || sameOrigin || EXTRA_ORIGINS.has(origin);
+    if(origin && corsAllowed){
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Alongside-Token");
+      res.setHeader("Vary", "Origin");
+    }
+    if(req.method === "OPTIONS"){
+      if(!corsAllowed) return json(res, 403, { error:"origin not allowed" });
+      res.writeHead(204); return res.end();
+    }
+    /* API 鉴权：无/错令牌一律 401；不在 allowlist 的跨源请求直接拒绝。 */
+    let USER = null;
+    if(u.pathname.startsWith("/api/")){
+      if(origin && !corsAllowed) return json(res, 403, { error:"origin not allowed" });
+      USER = authUser(req, u);
+      if(!USER) return json(res, 401, { error: "unauthorized：缺少或错误的访问令牌" });
+    }
+
     const match = ROUTES.find(r => r.pathname === u.pathname && r.method === req.method);
     if(match) return await match.handler({ req, res, u, USER });
 
