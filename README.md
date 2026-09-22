@@ -165,8 +165,7 @@ alongside.db           SQLite（笔记/消息/事件/长期记忆，已 gitignor
 - `docs/regression-2026-09.js` —— 基础综合回归：完全隔离（自带临时桥接实例与临时库）
 - `docs/regression-audit-fixes.js` —— 安全、租户隔离、CAS、编辑器数据完整性、SSE 与 file 模式回归
 - `docs/_tb.js` —— 回归脚本公共底座：令牌注入、真实模型配置（读环境变量）、boot 等稳工具
-- `docs/audit-*.js`、`docs/bughunt*.js`、`docs/pm-ops-test.js`、`docs/fix-verify.js` —— 自动化审计与回归脚本（Playwright，已接入令牌注入；部分脚本需真实模型，读 `ALONGSIDE_API_*` 环境变量）
-- `docs/archive/` —— 历史一次性调试脚本存档（依赖已删除的旧 DOM/API，不可对当前代码运行）
+- `docs/README.md` —— 文档、现行回归与手动验收素材索引；旧的一次性调试脚本可从 Git 历史找回
 
 ## 测试
 
@@ -177,16 +176,13 @@ npm run test:integrity                 # 数据往返/局部改字/提案/锚点
 npm run test:diagrams                  # 导图昼夜/布局/源码/导出/手机；隔离 Chrome，无模型调用
 npm run test:controls                  # 菜单关闭、发送/停止、取消后恢复；隔离 Chrome + 模拟流式服务
 npm run test:replies                   # 自由悬浮、引用定位、主动收录、用户归因及撤销；隔离 Chrome
-npm run test:audit                     # 仅运行 59 项审计修复回归
-npm run test:ops                       # 仅运行 38 项笔记操作全覆盖回归（edit_workspace 11 种 op ×
+npm run test:audit                     # 安全与审计修复回归
+npm run test:ops                       # edit_workspace 操作、结构化内容、错误自愈与链式场景
 
 git config core.hooksPath scripts/githooks   # 启用 pre-commit 快速档（build + 单测，<5s）；全量测试由 CI 执行
-                                       #   全部结构化内容 × 错误自愈 × 链式场景；经真实 executeToolCall 管线）
-ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… \
-  node docs/bughunt-ai-5.js            # 需要真实模型的脚本（MiniMax/DeepSeek 等 OpenAI 兼容接口）
 ```
 
-需要真实模型的脚本从环境变量读配置：`ALONGSIDE_TEST_MODEL`（JSON）或 `ALONGSIDE_API_BASE`/`ALONGSIDE_API_KEY`/`ALONGSIDE_MODEL`；可写入 `~/.config/alongside/test.env`（脚本自动加载，格式 `export ALONGSIDE_API_BASE=…` 三行）。
+真实模型的手动验收素材见 [docs/README.md](docs/README.md)。它们不属于 `npm test` 门禁，运行前须复核当前宿主接口、隔离环境和模型配置，不能直接对日常使用的服务执行。
 
 ### 浏览器测试稳定性约定
 

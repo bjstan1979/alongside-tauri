@@ -1,44 +1,67 @@
 # docs/ 文档与脚本索引
 
+## 目录职责
+
+| 路径 | 用途 |
+|---|---|
+| `../src/` | 可维护源码：宿主模块、编辑器与 Markdown 入口 |
+| `../test/` | Node 单元测试 |
+| `regression-*.js` | 现行隔离回归，由 `../package.json` 的测试命令调度 |
+| `_tb.js` / `antigravity-fixture.cjs` | 回归公共底座与模型接入测试夹具 |
+| `e2e/` / `e2e-lifecycle-ai.js` | 历史手动验收素材，使用前需复核（见下文） |
+| `../scripts/` | 开发辅助脚本与 Git 钩子 |
+| `../openwiki/` | 自动生成的代码证据索引，不手工维护 |
+| `../vendor/` / `../bn-assets/` | 页面实际加载的本地依赖与字体 |
+
+根目录中的 `alongside-host.js`、`alongside-md.js`、`alongside-pm.js` 及其样式是发布产物，由页面直接加载，不是临时文件。`node_modules/` 是本地运行与构建依赖，也不作为垃圾清理。
+
+`alongside.db*`（包括 WAL/SHM）、`images/`、`.alongside-token`、`.alongside-antigravity.json*` 是运行数据或凭据，禁止当作测试残留删除。
+
 ## 核心文档
 
 | 文件 | 内容 |
 |---|---|
 | `../README.md` | 产品说明、运行方式、工具表、架构总览 |
-| `design-decisions.md` | 设计决策史：每次推翻的理由（含 §11 协议引擎冻结决策） |
-| `code-audit-current.md` | 当前代码审计快照（P0/P1/P2 溯源 + 修复记录） |
-| `repair-acceptance-current.md` | 修复验收记录 |
-| `workspace-edit-architecture.md` | 工作区编辑架构：稳定块 ID + DOM 局部事务 |
-| `block_design.md` | AI Block Protocol v0.1 规范 |
-| `BN_advanced.md` | 16 种高级块参考 |
+| `host-modules.md` | 宿主模块划分、构建与兼容接口 |
+| `structured-persistence.md` | 结构化笔记存储与同步状态 |
+| `antigravity.md` | Google OAuth 与模型接入 |
+| `product-direction.md` / `companion-modes.md` | 产品方向与陪伴模式 |
+| `history-browser.md` / `note-lifecycle-design.md` | 来路浏览、修订账本与对话关联 |
+| `diagram-theme.md` | 统一导图样式 |
+| `design-decisions.md` | 设计决策及推翻旧方案的理由 |
+| `code-audit-current.md` / `repair-acceptance-current.md` | 审计与修复验收记录 |
+| `workspace-edit-architecture.md` / `context-integrity.md` | 编辑架构与上下文完整性 |
+| `block_design.md` / `BN_advanced.md` | AI Block Protocol 与高级块参考 |
+| `upgrade-policy.md` | 依赖升级门禁与编辑器兼容契约 |
 | `audit-report.md` / `code-review-2026-09.md` | 历史审计与评审报告 |
-| `pm-migration-plan.md` / `block_protocol_feasibility.md` | 编辑器内核迁移与协议可行性评估（历史档案） |
+| `pm-migration-plan.md` / `block_protocol_feasibility.md` | 编辑器迁移与协议可行性历史记录 |
+| `licenses/` | 第三方许可声明 |
 
-## 测试体系
+## 现行测试与工具
 
-| 路径 | 层级 | 规模 |
-|---|---|---|
-| `../test/*.test.js` | node:test 纯内存单测（ai-protocol / advanced-blocks / md-import） | 68 用例，<0.5s |
-| `regression-2026-09.js` | 隔离桥接 E2E：token 门禁、XSS、MD 往返、**笔记删除链路** | 21 check |
-| `regression-audit-fixes.js` | 隔离桥接 E2E + 假 SSE 模型：安全边界、工具链 | 58 check |
-| `regression-ops-coverage.js` | 隔离桥接 E2E：edit_workspace 11 种 op、错误自愈 | 38 check |
-| `_tb.js` | 回归公共底座：令牌注入 + waitSettled 防竞态 | — |
-| `e2e/` | 可编程 mock 模型（mock-model.js）与环境编排（env.sh） |
-| `e2e/real-full-scenario.js` | **真实模型全场景人机交互 E2E**（手动运行，需 `ALONGSIDE_API_*`）：9 类笔记 block 操作场景 + 三模式/吉祥物/主动评论，29 检查项 | — |
-| `e2e/real-markdown-coverage.js` | **真实模型全格式渲染覆盖 E2E**（手动运行，需 `ALONGSIDE_API_*`）：22 种 markdown 词汇逐项断言 BN 块级渲染，24 检查项 | — |
+测试入口以 `../package.json` 为准，完整门禁为 `npm test`：构建、单元测试，再运行基础、安全、操作覆盖、工具上下文、陪伴、聊天控制、引用与收录、模式、历史、导图、数据完整性、持久化、OAuth 和宿主模块回归。单项命令可通过 `npm run` 查看。
 
-约定：回归脚本全部在 mkdtemp 临时目录起独立桥接（新库 + 随机端口），跑完销毁，零接触真实数据与 8787 服务。真实模型用例需 `ALONGSIDE_API_*` 显式配置，否则自动跳过。
+现行回归使用独立临时桥接、测试库和测试模型服务，不应修改日常笔记库或依赖正在使用的 8787 服务。浏览器测试产生的截图、日志和临时配置应留在任务专用临时目录。
 
-## bughunt 脚本（历史调试轮次，保留作回归素材）
+`revisions-recent.js` 是只读修订账本抽查工具：
 
-- `bughunt-*.js`：第一轮浏览器深挖（AI 链路 / 撤销 / XSS / 锚点 / 标题）
-- `bughunt2-*.js`：第二轮（AI 回合 / 锚点竞态 / 清理 / 深撤销）
-- `bughunt5-clean.js` 等零散验证脚本
-- `archive/`：更早已归档的 35 个调试脚本
-- `audit-full-verify.js` / `fix-verify.js` / `pm-ops-test.js`：审计修复验证
+```bash
+node docs/revisions-recent.js [note_uid]
+node docs/revisions-recent.js <id> --detail
+```
 
-新调试脚本命名建议 `bughunt<N>-<主题>.js`，定位为"一次性复现 + 隔离运行"；转为长期回归的用例应迁入三个 regression-*.js 之一。
+## 手动验收素材
+
+保留 `e2e-lifecycle-ai.js`、`e2e/real-full-scenario.js`、`e2e/real-markdown-coverage.js` 及 `e2e/env.sh`、`e2e/mock-model.js`，用于参考真实模型生命周期、完整交互和 Markdown 格式场景。它们不属于当前自动化门禁，部分环境复制清单和宿主接口已落后于模块拆分，不能视为开箱即用的现行测试。
+
+使用前须复核隔离实例的依赖、当前接口、浏览器与失败清理路径，并显式提供测试模型配置；不要指向生产服务。未配置模型时也不要假定所有脚本都会自动跳过。
+
+## 临时文件约定
+
+- 一次性探针、排障截图和日志放到 `mktemp -d /tmp/alongside-<主题>-XXXXXX` 创建的目录，不再在 `docs/` 堆积 `bughunt` 或 `archive` 脚本。
+- 值得长期保留的复现转为 `test/` 单测或 `regression-*.js`，并接入测试命令；设计结论写入对应文档。
+- 旧一次性调试脚本及 `e2e/final-state.png` 已从工作树移除，可从 Git 历史找回。历史审计报告中的旧路径是当时的证据，不代表现行执行入口。
 
 ## CI
 
-`.github/workflows/ci.yml` 在 push/PR 时跑全量 `npm test`（约 2-4 分钟）；本地提交钩子（build + 单测快速档）用 `git config core.hooksPath scripts/githooks` 启用。
+`.github/workflows/ci.yml` 在 push/PR 时运行 `npm test`。本地提交钩子运行构建与单元测试，可用 `git config core.hooksPath scripts/githooks` 启用。
