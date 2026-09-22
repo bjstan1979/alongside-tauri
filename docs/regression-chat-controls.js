@@ -1,0 +1,139 @@
+"use strict";
+// Real Chrome + isolated bridge + deterministic streaming model; no production data or model calls.
+const {chromium} = require("playwright");
+const {spawn} = require("node:child_process");
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const assert = require("node:assert/strict");
+const tb = require("./_tb");
+process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
+const listen = server => new Promise(resolve => server.listen(0,"127.0.0.1",()=>resolve(server.address().port)));
+async function until(fn){
+  const end = Date.now()+10000;
+  while(!await fn()){
+    assert.ok(Date.now()<end,"condition timed out");
+    await new Promise(resolve=>setTimeout(resolve,30));
+  }
+}
+(async()=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"alongside-controls-"));
+  for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-pm.css","alongside-md.js","bn-assets","vendor"])
+    fs.cpSync(path.join(__dirname,"..",f),path.join(tmp,f),{recursive:true});
+  const probe=http.createServer();const port=await listen(probe);await new Promise(r=>probe.close(r));
+  const token="controls-isolated-test", base="http://127.0.0.1:"+port;
+  const child=spawn(process.execPath,[path.join(tmp,"alongside-bridge.js"),String(port)],{
+    env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_TOKEN:token},stdio:"ignore"
+  });
+  let mode="normal", calls=[], closed=0, browser;
+  const tools=["read_workspace","set_title"].map((name,index)=>({index,id:"control-"+index,type:"function",function:{name,arguments:JSON.stringify(name==="set_title"?{title:"SHOULD NOT RUN"}:{})}}));
+  const mock=http.createServer((req,res)=>{
+    const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+    if(req.method==="OPTIONS"){res.writeHead(204,cors);res.end();return;}
+    let raw="";req.on("data",chunk=>raw+=chunk);
+    req.on("end",()=>{
+      const body=JSON.parse(raw);calls.push(body);
+      res.on("close",()=>closed++);
+      if(mode==="headers" || (mode==="continuation" && !body.stream)) return;
+      if(mode==="error"){res.writeHead(500,cors);res.end("fixture error");return;}
+      res.writeHead(200,{...cors,"Content-Type":"text/event-stream"});
+      const chunk=delta=>res.write("data: "+JSON.stringify({choices:[{delta}]})+"\n\n");
+      if(mode==="tools" || mode==="continuation") chunk({tool_calls:mode==="tools"?tools:tools.slice(0,1)});
+      else chunk({content:mode==="stream"?"这一句已经写出来。":"下一次回复正常。"});
+      if(mode!=="stream")res.end("data: [DONE]\n\n");
+    });
+  });
+  const mockPort=await listen(mock);
+  const check=(name,ok)=>{assert.ok(ok,name);console.log("PASS: "+name);};
+  try{
+    await until(()=>fetch(base+"/alongside-notes.html").then(r=>r.ok).catch(()=>false));
+    browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true});
+    const page=await browser.newPage({viewport:{width:1440,height:960}});
+    page.setDefaultTimeout(15000);
+    const errors=[];page.on("pageerror",err=>errors.push(err.message));
+    await tb(page,token);
+    await page.addInitScript(c=>{
+      localStorage.setItem("alongside.mode","quiet");
+      localStorage.setItem("alongside.cfg",JSON.stringify(c));
+    },{base:"http://127.0.0.1:"+mockPort,key:"fixture",model:"controls"});
+    await page.goto(base+"/alongside-notes.html",{waitUntil:"domcontentloaded"});
+    await tb.waitSettled(page);
+    const menu=page.locator(".document-actions"), summary=menu.locator("summary");
+    const send=page.locator("#bSend"), input=page.locator("#bInput");
+    const idle=()=>page.waitForFunction(()=>!state.generating && !bSend.disabled && bSend.getAttribute("aria-label")==="发送");
+    const ask=async()=>{await input.fill("测试这次回复");await send.click();};
+    await summary.click();await page.locator("#exportHtmlBtn").click();
+    check("nested export menu stays usable",await menu.evaluate(e=>e.open) && await page.locator("#exportDrop").evaluate(e=>e.classList.contains("open")));
+    await page.locator("#settingsBtn").click();
+    check("outside settings click closes both menus without swallowing click",!await menu.evaluate(e=>e.open) && !await page.locator("#exportDrop").evaluate(e=>e.classList.contains("open")) && await page.locator("#settings").evaluate(e=>e.classList.contains("open")));
+    await input.click();await summary.click();await input.click();
+    check("outside input click closes menu",!await menu.evaluate(e=>e.open));
+    await summary.click();await page.keyboard.press("Escape");
+    check("Escape closes and returns focus",!await menu.evaluate(e=>e.open) && await summary.evaluate(e=>e===document.activeElement));
+    await summary.click();await summary.click();
+    check("summary still toggles normally",!await menu.evaluate(e=>e.open));
+    check("idle has send icon and accessible label",await send.getAttribute("aria-label")==="发送" && await send.locator(".ph-paper-plane-tilt").count()===1);
+    mode="headers";let n=calls.length,c=closed;await ask();await until(()=>calls.length===n+1);
+    check("waiting for headers shows stop square",await send.getAttribute("aria-label")==="停止生成" && await send.locator("svg rect").count()===1);
+    await send.click();await idle();await until(()=>closed>c);
+    check("stop aborts network before headers and is not an API error",await page.locator("#bThread .b-msg.ai").last().innerText()==="已停止");
+    mode="stream";n=calls.length;c=closed;await ask();
+    await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
+    await page.screenshot({path:path.join(tmp,"stop-desktop.png")});
+    await input.fill("下一条草稿");await input.press("Enter");
+    check("Enter while generating preserves draft and does not send",await input.inputValue()==="下一条草稿" && calls.length===n+1);
+    await send.click();await idle();await until(()=>closed>c);
+    check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n已停止") && await input.inputValue()==="下一条草稿");
+    mode="normal";await send.click();await idle();
+    check("send works after stopping and restores icon",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。") && await send.locator(".ph-paper-plane-tilt").count()===1);
+    await page.screenshot({path:path.join(tmp,"send-desktop.png")});
+    // Delay preparation independently of the network response. Late reads must never start a request.
+    await page.evaluate(()=>{
+      window.originalAgreementRead=readNoteAgreement;
+      readNoteAgreement=async uid=>{window.preparing=true;await new Promise(r=>window.releasePreparation=r);return originalAgreementRead(uid);};
+    });
+    n=calls.length;await ask();await page.waitForFunction(()=>window.preparing);
+    await send.click();await idle();
+    await page.evaluate(()=>{readNoteAgreement=originalAgreementRead;releasePreparation();});
+    check("stop during preparation prevents model request",calls.length===n);
+    // A tool already started may settle; cancellation must block the next tool and continuation.
+    await page.evaluate(()=>{
+      window.originalReadTool=TOOL_REGISTRY.read_workspace.run;
+      TOOL_REGISTRY.read_workspace.run=async args=>{window.toolWaiting=true;await new Promise(r=>window.releaseTool=r);return originalReadTool(args);};
+    });
+    const before=await page.evaluate(()=>workspaceHTML());
+    mode="tools";n=calls.length;await ask();await page.waitForFunction(()=>window.toolWaiting);
+    await send.click();
+    check("in-flight tool keeps stopping button disabled",await send.isDisabled() && await send.getAttribute("aria-label")==="正在停止…");
+    await page.evaluate(()=>{TOOL_REGISTRY.read_workspace.run=originalReadTool;releaseTool();});await idle();
+    check("stop prevents remaining tools and model continuation",calls.length===n+1 && await page.evaluate(()=>workspaceHTML())===before && (await page.locator("#bThread .b-msg.ai").last().innerText()).includes("已停止"));
+    mode="continuation";n=calls.length;c=closed;await ask();await until(()=>calls.length===n+2);
+    await send.click();await idle();await until(()=>closed>=c+2);
+    check("stop cancels non-streaming tool continuation without error message",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("已停止") && !(await page.locator("#bThread").innerText()).includes("调用模型失败"));
+    mode="error";await ask();await idle();
+    check("genuine API error still reported and button restored",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("模型服务开小差") && await send.locator(".ph-paper-plane-tilt").count()===1);
+    mode="normal";await ask();await idle();
+    check("normal request succeeds after failure",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。"));
+    const touch=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+    const mobile=await touch.newPage();await tb(mobile,token);
+    mobile.setDefaultTimeout(15000);
+    await mobile.addInitScript(()=>localStorage.setItem("alongside.mode","quiet"));
+    await mobile.goto(base+"/alongside-notes.html",{waitUntil:"domcontentloaded"});await tb.waitSettled(mobile);
+    await mobile.locator(".document-actions summary").tap();await mobile.locator("#bInput").tap();
+    check("touch outside closes menu",!await mobile.locator(".document-actions").evaluate(e=>e.open));
+    await mobile.evaluate(c=>localStorage.setItem("alongside.cfg",JSON.stringify(c)),{base:"http://127.0.0.1:"+mockPort,key:"fixture",model:"controls"});
+    mode="stream";await mobile.locator("#bInput").fill("手机停止测试");await mobile.locator("#bSend").tap();
+    await mobile.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
+    await mobile.screenshot({path:path.join(tmp,"stop-mobile.png")});
+    await mobile.getByRole("button",{name:"停止生成",exact:true}).tap();
+    await mobile.waitForFunction(()=>!state.generating);
+    check("mobile stop restores send button",await mobile.locator("#bSend").getAttribute("aria-label")==="发送");
+    await mobile.screenshot({path:path.join(tmp,"send-mobile.png")});
+    await touch.close();
+    assert.deepEqual(errors,[]);console.log("PASS: no browser errors; screenshots: "+tmp);
+  }finally{
+    if(browser)await browser.close();
+    child.kill();mock.closeAllConnections();await new Promise(r=>mock.close(r));
+  }
+})().catch(err=>{console.error(err);process.exitCode=1;});

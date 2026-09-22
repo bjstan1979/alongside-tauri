@@ -393,6 +393,7 @@ body{
 }
 .b-send:hover{ opacity:.9; }
 .b-send:active{ transform: scale(.94); }
+.b-send:disabled{ cursor:wait; opacity:.65; }
 
 /* ---------- 小家伙「阿伴」（SVG 形象 + 状态动画） ---------- */
 .mascot{ display:block; overflow:visible; }
@@ -1136,7 +1137,7 @@ body{ --toolbar-height:112px; }
   </div>
   <div class="b-inputrow">
     <textarea id="bInput" rows="1" aria-label="给并肩助手留言" placeholder="说一句，或者继续写你的"></textarea>
-    <button class="b-send" id="bSend" title="发送"><i class="ph ph-paper-plane-tilt"></i></button>
+    <button class="b-send" id="bSend" title="发送" aria-label="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
   </div>
   <div class="resize-h" id="resizeH" title="拖拽右下角调整大小" role="separator" tabindex="0" aria-label="调整助手窗口大小">
     <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M9.5 1.5 L1.5 9.5 M9.5 6 L6 9.5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>
@@ -1317,6 +1318,7 @@ const state = {
   collapsed: false,
   generating: false,
   activeAbort: null,
+  generationAbort: null,
   noModelTold: false,   // 无模型提醒只完整说一次
   selection: null,      // 划选带来的引用
   dragSelecting: false, // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
@@ -1339,11 +1341,53 @@ const state = {
   switchingWorkspace: false,
   memory: ""
 };
+function syncSendButton(){
+  const stopping = state.generating && state.generationAbort?.signal.aborted;
+  const label = stopping ? "正在停止…" : state.generating ? "停止生成" : "发送";
+  bSend.title = label;
+  bSend.setAttribute("aria-label", label);
+  bSend.disabled = !!stopping;
+  bSend.innerHTML = state.generating
+    ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>'
+    : '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>';
+}
+function beginGenerating(){
+  state.generating = true;
+  state.generationAbort = new AbortController();
+  syncSendButton();
+}
+function isGenerationStopped(err){ return err?.name === "GenerationStopped"; }
+function stopGenerating(){
+  if(!state.generating) return;
+  const reason = new Error("用户停止生成");
+  reason.name = "GenerationStopped";
+  state.generationAbort?.abort(reason);
+  state.activeAbort?.abort(reason);
+  syncSendButton();
+}
+// Only race read-only preparation. An in-flight tool must settle before another turn may start.
+function generationRead(promise, signal){
+  if(!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if(signal.aborted) reject(signal.reason);
+    else signal.addEventListener("abort", abort, {once:true});
+    Promise.resolve(promise).then(resolve, reject).finally(()=>signal.removeEventListener("abort", abort));
+  });
+}
+function showGenerationStopped(message = null, partial = ""){
+  if(message){
+    message.classList.remove("b-status");
+    message.textContent = partial ? partial + "\n\n已停止" : "已停止";
+    logExchange("assistant", {text:message.textContent, meta:{kind:"stopped"}, status:"cancelled"});
+  }else addAIMsg({body:"已停止。已完成的操作会保留。", meta:{kind:"stopped"}});
+}
 function finishGenerating(){
   state.generating = false;
   if(state.activeAbort){ try{ state.activeAbort.abort(); }catch(e){} }
   state.activeAbort = null;
-  bSend.title = "发送";
+  state.generationAbort = null;
+  syncSendButton();
 }
 const COOLDOWN = { quiet: Infinity, companion: 24000, active: 11000 };
 const NOTE_NAME_DEFAULT = "读书会筹备 · 草稿";
@@ -1792,8 +1836,7 @@ $("#minBtn").addEventListener("click", ()=> toggleBubble(false));
 /* 刷新：清空对话流，让并肩重读当前笔记并就最新内容重新开口 */
 $("#refreshBtn").addEventListener("click", async ()=>{
   if(state.generating) return;
-  state.generating = true;
-  bSend.title = "停止生成";
+  beginGenerating();
   try{
     bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>划选、下锚点，或直接在这里说话。</div>';
     // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
@@ -1824,8 +1867,11 @@ $("#refreshBtn").addEventListener("click", async ()=>{
         fullText.querySelectorAll(".b-time").forEach(t => t.remove());
         logExchange("assistant", { text: fullText.textContent.trim() });
       }catch(err){
-        removeMsgRow(m);
-        addAIMsg({ body: "重新阅读失败了：" + friendlyError(err) + "\n笔记内容没问题，重试一次或检查设置。" });
+        if(isGenerationStopped(err)) showGenerationStopped(m, m.textContent);
+        else {
+          removeMsgRow(m);
+          addAIMsg({ body: "重新阅读失败了：" + friendlyError(err) + "\n笔记内容没问题，重试一次或检查设置。" });
+        }
       }
     } else {
       noModelNotice(true);
@@ -2331,7 +2377,9 @@ function addToolActivityUI(){
 }
 async function aiRespond(userText, quote, options = {}){
   dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
-  state.generating = true;
+  if(!state.generating) beginGenerating();
+  const signal = options.signal || state.generationAbort?.signal;
+  signal?.throwIfAborted();
   setMascot("thinking");
   const typing = showTyping();
   let reply;
@@ -2343,7 +2391,7 @@ async function aiRespond(userText, quote, options = {}){
     // 立即进入"思考中"状态并动态刷新：思考阶段（M3 的 <think> 不产出可见内容）
     // 可能持续数秒，用户必须能看见模型在干活
     m.textContent = "正在连接模型…";
-    let dots = 0, elapsed = 0, firstContent = false;
+    let dots = 0, elapsed = 0, firstContent = false, partial = "";
     const statusTick = setInterval(() => {
       if(firstContent || !state.generating){ clearInterval(statusTick); return; }
       elapsed += 0.4;
@@ -2356,11 +2404,16 @@ async function aiRespond(userText, quote, options = {}){
       bThread.scrollTop = bThread.scrollHeight;
     }, 400);
     reply = await callRealAPI(userText, quote, t => {
+      partial = t;
       if(!firstContent){ firstContent = true; clearInterval(statusTick); m.classList.remove("b-status"); }
       m.textContent = t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t;
       bThread.scrollTop = bThread.scrollHeight;
-    }, options)
-      .catch(err => { clearInterval(statusTick); removeMsgRow(m); return { error: friendlyError(err) }; });
+    }, {...options, signal})
+      .catch(err => {
+        if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
+        removeMsgRow(m); return { error: friendlyError(err) };
+      }).finally(()=>clearInterval(statusTick));
+    if(reply.stopped){ finishGenerating(); mascotTalk(); return; }
     if(!reply.error){
       const finalBody = stripThink(reply.body || "");
       // 流式内容在 tool_calls 出现时会被工具回合替代；否则就是正常最终回复。
@@ -2375,13 +2428,17 @@ async function aiRespond(userText, quote, options = {}){
             session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
             request_id:state.activeRequest, userText, quote,
             readOnly:!!options.readOnly,
+            signal,
             toolHistory: reply.baseHistory || [],   /* 继承初始请求的完整对话基座（防工具续轮失忆） */
             toolUI
           });
         }catch(err){
-          /* 工具回合整体失败（如落库失败）也不能把生成状态卡死 */
-          dlogErr("tools", "工具回合异常中断: " + (err?.stack || err));
-          addAIMsg({ body:"工具回合异常中断：" + (err?.message || String(err)) + "。你可以重试刚才的指令。", meta:{kind:"tool_result", ok:false} });
+          if(isGenerationStopped(err)) showGenerationStopped();
+          else {
+            /* 工具回合整体失败（如落库失败）也不能把生成状态卡死 */
+            dlogErr("tools", "工具回合异常中断: " + (err?.stack || err));
+            addAIMsg({ body:"工具回合异常中断：" + (err?.message || String(err)) + "。你可以重试刚才的指令。", meta:{kind:"tool_result", ok:false} });
+          }
         }
         toolUI.finish();
         finishGenerating(); mascotTalk();
@@ -2485,6 +2542,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
     request_id:state.activeRequest, userText:"（继续完成当前工具任务）", quote:null, toolHistory:[]
   };
+  ctx.signal?.throwIfAborted();
   if(depth > 5){
     showToast("工具连续回合过多，先停在这里，你可以继续补充指令");
     dlogErr("tools", "工具回合深度超过 5，停止继续执行");
@@ -2497,6 +2555,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls"}, status:"pending" });
   const results = [];
   for(const tc of normalized){
+    ctx.signal?.throwIfAborted();
     let args = {};
     try{ args = JSON.parse(tc.function?.arguments || "{}"); }catch(e){}
     const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
@@ -2524,14 +2583,16 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   toolHistory.push({ role:"assistant", content:null, tool_calls:normalized });
   for(const {tc, result} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:JSON.stringify(result) });
   const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI };
+  ctx.signal?.throwIfAborted();
   const clearWait = ctx.toolUI?.status("工具已执行，模型继续处理…");
   let followup;
   try{
     followup = await callRealAPI("", null, null, {
-      continuation:true, session:state.session, historyOverride:toolHistory, readOnly:!!ctx.readOnly
+      continuation:true, session:state.session, historyOverride:toolHistory, readOnly:!!ctx.readOnly, signal:ctx.signal
     });
   }catch(err){
     clearWait?.();
+    if(isGenerationStopped(err)) throw err;
     dlogErr("tool", "工具后续请求失败: " + (err.message || err));
     addAIMsg({ body: "工具已执行，但模型后续响应失败：" + friendlyError(err), meta:{kind:"tool_result", ok:false} });
     finishGenerating(); mascotTalk();
@@ -2583,9 +2644,8 @@ bInput.addEventListener("keydown", e=>{
   e.stopPropagation();
 });
 bSend.addEventListener("click", ()=>{
-  if(state.generating && state.activeAbort){
-    state.activeAbort.abort(new Error("用户停止生成"));
-    bSend.title = "发送";
+  if(state.generating){
+    stopGenerating();
     return;
   }
   send();
@@ -2593,7 +2653,7 @@ bSend.addEventListener("click", ()=>{
 async function send(options = {}){
   const text = bInput.value.trim();
   if(!text || state.generating) return;
-  state.generating = true;
+  beginGenerating();
   bInput.value = ""; bInput.style.height = "auto";
   fitPlaceholderHeight();
   let q = state.selection;
@@ -2608,6 +2668,10 @@ async function send(options = {}){
   try{
     await logExchange("user", { text, quote: q, meta: { kind: "request", readOnly:!!options.readOnly }, status: "complete" });
     await aiRespond(text, q, options);
+  }
+  catch(err){
+    if(isGenerationStopped(err)) showGenerationStopped();
+    else addAIMsg({body:friendlyError(err)});
   }
   finally{ finishGenerating(); state.activeTurn = null; state.activeRequest = null; }
 }
@@ -3718,14 +3782,27 @@ async function fetchHistory(turns = 8, session = state.session){
 }
 
 async function callRealAPI(userText, quote, onDelta, options = {}){
+  const signal = options.signal || state.generationAbort?.signal;
+  signal?.throwIfAborted();
+  const requestCtrl = new AbortController();
+  const cancel = () => requestCtrl.abort(signal.reason);
+  signal?.addEventListener("abort", cancel, {once:true});
+  state.activeAbort = requestCtrl;
+  const releaseRequest = () => {
+    signal?.removeEventListener("abort", cancel);
+    if(state.activeAbort === requestCtrl) state.activeAbort = null;
+  };
+  try{
   const c = cfg();
   if(!state.noteUid) state.noteUid = createNoteUid();
   const contextIdentity = { noteUid:state.noteUid, revision:state.workspaceRevision, session:state.session };
-  const agreement = await readNoteAgreement(contextIdentity.noteUid);
+  const agreement = await generationRead(readNoteAgreement(contextIdentity.noteUid), requestCtrl.signal);
+  requestCtrl.signal.throwIfAborted();
   if(state.noteUid !== contextIdentity.noteUid || state.workspaceRevision !== contextIdentity.revision || state.session !== contextIdentity.session)
     throw new Error("workspace context changed before request; retry");
   const sysPrompt = (options.readOnly ? "【本轮只读陪伴】用户邀请你一起想，不授权修改。只读工具可查证；不得更改正文、标题、笔记、约定或长期记忆。先接住他的意思，不擅自代写。\n\n" : "") + buildSystemPrompt(agreement);
-  const history = options.historyOverride ? options.historyOverride.slice() : await fetchHistory(8, options.session || state.session);
+  const history = options.historyOverride ? options.historyOverride.slice() : await generationRead(fetchHistory(8, options.session || state.session), requestCtrl.signal);
+  requestCtrl.signal.throwIfAborted();
   if(state.noteUid !== contextIdentity.noteUid || state.workspaceRevision !== contextIdentity.revision || state.session !== contextIdentity.session)
     throw new Error("workspace context changed before request; retry");
   if(!options.continuation){
@@ -3742,13 +3819,6 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
   const t0 = Date.now();
-  const requestCtrl = new AbortController();
-  state.activeAbort = requestCtrl;
-  bSend.title = "停止生成";
-  const releaseRequest = () => {
-    if(state.activeAbort === requestCtrl) state.activeAbort = null;
-    if(!state.activeAbort) bSend.title = "发送";
-  };
   const res = await apiFetch(c.base.replace(/\/$/,"") + "/chat/completions", {
     method: "POST",
     headers: {
@@ -3780,6 +3850,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   }
   if(!onDelta){
     const data = await res.json();
+    requestCtrl.signal.throwIfAborted();
     const choice = data.choices?.[0] || {};
     const msg = choice.message || {};
     if(msg.tool_calls && msg.tool_calls.length){
@@ -3862,6 +3933,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       throw err;
     }finally{ clearTimeout(timer); }
     const {done, value} = packet;
+    requestCtrl.signal.throwIfAborted();
     if(done){
       buf2 += dec.decode();   // flush 解码器：多字节字符恰在流末尾被截时不再丢字
       if(buf2.trim()) consumeSSELine(buf2);   // 合法 SSE 可在无末尾换行时直接 EOF
@@ -3890,6 +3962,11 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   }
   releaseRequest();
   return { body, finishReason };
+  }catch(err){
+    // Fetch may report a generic AbortError while reading the body; retain the user's intent.
+    if(signal?.aborted) throw signal.reason;
+    throw err;
+  }finally{ releaseRequest(); }
 }
 /* 剥掉推理模型的思考标签（MiniMax-M3 等会输出 <think>…</think>） */
 function stripThink(s){
@@ -4277,6 +4354,28 @@ $("#exportDrop").querySelectorAll("[data-exp]").forEach(btn => btn.addEventListe
 document.addEventListener("click", e => {
   const drop = $("#exportDrop");
   if(drop.classList.contains("open") && !drop.contains(e.target)) drop.classList.remove("open");
+});
+const documentActions = $(".document-actions");
+function closeDocumentActions(){
+  documentActions.open = false;
+  $("#exportDrop").classList.remove("open");
+}
+// Capture also covers buttons/editor controls that stop event bubbling.
+document.addEventListener("pointerdown", e => {
+  if(documentActions.open && !documentActions.contains(e.target)) closeDocumentActions();
+}, true);
+document.addEventListener("click", e => {
+  if(documentActions.open && !documentActions.contains(e.target)) closeDocumentActions();
+}, true);
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape" && documentActions.open){
+    closeDocumentActions();
+    documentActions.querySelector("summary").focus();
+    e.preventDefault();
+  }
+}, true);
+documentActions.addEventListener("toggle", () => {
+  if(!documentActions.open) $("#exportDrop").classList.remove("open");
 });
 /* ---------- 来路：只读修订时间线，所有异步响应绑定打开时的笔记与请求 ---------- */
 const revisionDialog = $("#revisionDialog");
@@ -5049,7 +5148,7 @@ async function startupGreeting(){
   if(state.generating) return;   // 用户首条消息已在处理时不再并发问候（避免两条流交叉写同一对话流）
   const note = noteToMarkdown();
   if(!noteParas().length) return;   // 空笔记不搭话
-  state.generating = true;
+  beginGenerating();
   setMascot("thinking");
   if(useRealAPI()){
     const m = addStreamingMsg();
@@ -5066,8 +5165,11 @@ async function startupGreeting(){
       fullText.querySelectorAll(".b-time").forEach(t => t.remove());
       logExchange("assistant", { text: fullText.textContent.trim() });
     }catch(err){
-      removeMsgRow(m);
-      addAIMsg({ body: "开场问候失败了：" + err.message });
+      if(isGenerationStopped(err)) showGenerationStopped(m, m.textContent);
+      else {
+        removeMsgRow(m);
+        addAIMsg({ body: "开场问候失败了：" + err.message });
+      }
     }
   } else {
     noModelNotice(true);
