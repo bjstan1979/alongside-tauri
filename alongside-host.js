@@ -11194,7 +11194,18 @@ ${md2}
         target.append(more);
       };
       if (data.more) addMore(thread, data.kind === "linked" ? "turn" : "before", data.next_cursor);
+      let surrounding = null, expanded = false;
+      const toggleSurrounding = () => {
+        expanded = !expanded;
+        surrounding.forEach((section) => section.hidden = !expanded);
+        around.textContent = expanded ? "\u6536\u8D77\u524D\u540E\u8BA8\u8BBA" : "\u67E5\u770B\u524D\u540E\u8BA8\u8BBA";
+        around.setAttribute("aria-expanded", String(expanded));
+      };
       const around = revisionButton("\u67E5\u770B\u524D\u540E\u8BA8\u8BBA", async () => {
+        if (surrounding) {
+          toggleSurrounding();
+          return;
+        }
         around.disabled = true;
         try {
           const [before, after] = await Promise.all([get("before", data.before_cursor), get("after", data.after_cursor)]);
@@ -11210,7 +11221,9 @@ ${md2}
           if (after.more) addMore(next, "after", after.next_cursor);
           thread.before(previous);
           thread.after(next);
-          around.remove();
+          surrounding = [previous, next];
+          toggleSurrounding();
+          around.disabled = false;
         } catch (e) {
           if (current()) {
             around.disabled = false;
@@ -11218,6 +11231,7 @@ ${md2}
           }
         }
       });
+      around.setAttribute("aria-expanded", "false");
       aside.append(around);
     } catch (e) {
       if (!current()) return;

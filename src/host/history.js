@@ -81,7 +81,15 @@ async function loadRevisionConversation(r,aside,current,onAvailable){
       target.append(more);
     };
     if(data.more)addMore(thread,data.kind==="linked"?"turn":"before",data.next_cursor);
+    let surrounding=null, expanded=false;
+    const toggleSurrounding=()=>{
+      expanded=!expanded;
+      surrounding.forEach(section=>section.hidden=!expanded);
+      around.textContent=expanded?"收起前后讨论":"查看前后讨论";
+      around.setAttribute("aria-expanded",String(expanded));
+    };
     const around=revisionButton("查看前后讨论",async()=>{
+      if(surrounding){toggleSurrounding();return;}
       around.disabled=true;
       try{
         const [before,after]=await Promise.all([get("before",data.before_cursor),get("after",data.after_cursor)]);
@@ -94,9 +102,10 @@ async function loadRevisionConversation(r,aside,current,onAvailable){
         if(!after.messages.length)next.append(el("p","revision-meta","没有后续讨论。"));
         if(before.more)addMore(previous,"before",before.next_cursor);
         if(after.more)addMore(next,"after",after.next_cursor);
-        thread.before(previous);thread.after(next);around.remove();
+        thread.before(previous);thread.after(next);
+        surrounding=[previous,next];toggleSurrounding();around.disabled=false;
       }catch(e){if(current()){around.disabled=false;around.textContent="读取失败，重试";}}
-    });aside.append(around);
+    });around.setAttribute("aria-expanded","false");aside.append(around);
   }catch(e){
     if(!current())return;onAvailable(true);revisionState(aside,"对话暂时无法读取。");
     aside.append(revisionButton("重试",()=>loadRevisionConversation(r,aside,current,onAvailable)));
