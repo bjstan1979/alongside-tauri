@@ -975,7 +975,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   <div class="b-thread" id="bThread" role="log" aria-live="polite" aria-relevant="additions">
     <div class="b-empty" id="bEmpty">
       <b>我在看你的笔记，不打扰。</b><br>
-      你停顿、划选一句话，或者直接在这里说话，我都会回应。抓标题栏拖到顺眼的位置，右下角能拉大缩小，收起后我变成一个小圆球。
+      划选一句话，或者直接在这里说话，我都会回应。抓标题栏拖到顺眼的位置，右下角能拉大缩小，收起后我变成一个小圆球。
     </div>
   </div>
   <div class="b-ref" id="bRef">
@@ -1178,7 +1178,6 @@ function finishGenerating(){
   state.activeAbort = null;
   bSend.title = "发送";
 }
-const PAUSE_MS = 2200;
 const COOLDOWN = { quiet: Infinity, companion: 24000, active: 11000 };
 const NOTE_NAME_DEFAULT = "读书会筹备 · 草稿";
 let NOTE_NAME = NOTE_NAME_DEFAULT;
@@ -1614,7 +1613,7 @@ $("#refreshBtn").addEventListener("click", async ()=>{
   state.generating = true;
   bSend.title = "停止生成";
   try{
-    bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>停顿、划选、下锚点，或直接在这里说话。</div>';
+    bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>划选、下锚点，或直接在这里说话。</div>';
     // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
     try{
       const r = await apiFetch("/api/session", {
@@ -2377,18 +2376,6 @@ function friendlyError(err){
   }
   return "调用模型失败了：" + msg + "\n检查一下右上角设置里的接口和 Key。";
 }
-/* 并肩主动开口（停顿评论等） */
-function say({ quote, body }){
-  // 主动评论是固定规则文案；同一句已在当前对话出现时不再重复打扰。
-  const alreadyShown = [...bThread.querySelectorAll(".b-msg:not(.user)")]
-    .some(m => m.dataset.messageBody === (body || ""));
-  if(alreadyShown) return false;
-  addAIMsg({ quote, body, meta:{kind:"proactive_comment"} });
-  if(state.collapsed) orb.classList.add("has-new");
-  mascotTalk();
-  return true;
-}
-
 /* ---------- 气泡输入 ---------- */
 bInput.addEventListener("input", ()=>{
   bInput.style.height = "auto";
@@ -2426,109 +2413,6 @@ async function send(){
   await logExchange("user", { text, quote: q, meta: { kind: "request" }, status: "complete" });
   try{ await aiRespond(text, q); }
   finally{ state.activeTurn = null; state.activeRequest = null; }
-}
-
-/* ---------- 停顿观察（AI 主动说话的唯一时机之一） ---------- */
-let pauseTimer = null;
-function armPauseTimer(){
-  clearTimeout(pauseTimer);
-  pauseTimer = setTimeout(onPause, PAUSE_MS);
-}
-/* 旧 editor 的 input 监听已删：输入事件现由 PM onTransaction 触发（armPauseTimer 等） */
-function onPause(){
-  maybeComment();
-}
-
-/* ---------- 主动评论引擎（模拟 AI） ---------- */
-const RULES = [
-  {
-    // 写到选择/为难的地方
-    weight: 3,
-    when: c => /？\s*$/.test(c.para),
-    make: c => ({
-      quote: c.para,
-      body: "这段以问题收尾。听起来你还没想好答案——是想先放着，还是想现在聊聊？",
-    }),
-  },
-  {
-    // 写到时间压力
-    weight: 3,
-    when: c => /待办|周[一二三四五日]|明天|deadline|截止|来不及/.test(c.para),
-    make: c => ({
-      quote: null,
-      body: "看到你写了" + (c.para.match(/周[一二三四五日]|明天|deadline|截止|来不及/)?.[0] || "近期") + "的事。时间紧的时候容易慌——要我把这些整理成一份清单吗？还是先说说哪件最压着你？",
-    }),
-  },
-  {
-    // 写到书/学习（好奇他想到了什么）
-    weight: 2,
-    when: c => /《.+?》/.test(c.para) && !c.seenBook,
-    make: c => ({
-      quote: c.para,
-      body: "你在读《" + (c.para.match(/《(.+?)》/)?.[1] || "…") + "》。是什么让你把这段记下来的？我有点好奇它戳中了你什么。",
-    }),
-  },
-  {
-    // 长段落——可能有很多话想说
-    weight: 1,
-    when: c => c.para.length > 130,
-    make: () => ({
-      quote: null,
-      body: "刚那段写得挺满的，感觉你有不少话想说。想继续写就继续，想说给我听也可以。",
-    }),
-  },
-  {
-    // 反复出现的词——真正在想的东西
-    weight: 3,
-    when: c => c.repeatedWord,
-    make: c => ({
-      quote: null,
-      body: "「" + c.repeatedWord + "」出现好几次了。看起来你心里一直绕着它——它对你来说意味着什么？",
-    }),
-  },
-  {
-    // 转折处——犹豫和矛盾
-    weight: 2,
-    when: c => /但是|其实|不过|然而|说实话/.test(c.para),
-    make: c => ({
-      quote: c.para.slice(0, 60),
-      body: "这里有个「" + (c.para.match(/但是|其实|不过|然而|说实话/)?.[0] || "但是") + "」。转折的地方往往是你还没说服自己的地方——介意说说另一面吗？",
-    }),
-  },
-  {
-    // 情绪词——直接关心
-    weight: 4,
-    when: c => /累|烦|焦虑|担心|害怕|难过|压力大|崩溃|烦死了/.test(c.para),
-    make: c => ({
-      quote: c.para.slice(0, 50),
-      body: "看到你写" + (c.para.match(/累|烦|焦虑|担心|害怕|难过|压力大|崩溃|烦死了/)?.[0] || "这些") + "。最近是不是不太好受？想说的话我在。",
-    }),
-  },
-];
-
-
-function maybeComment(){
-  if(state.mode === "quiet" || state.generating) return;
-  if(!useRealAPI()) return;
-  if(Date.now() - state.lastAI < COOLDOWN[state.mode]) return;   // 未接模型时不主动假装关心，避免误导
-  if(window.pmView){
-    // PM 模式：从 PM doc 取光标段落文本
-    const paraText = window.__alongsidePM.pmCurrentParaText(window.pmView);
-    const noteParasPM = () => [...window.pmView.state.doc.content.content].map(n => n.textContent);
-    const c = { para: paraText, paras: noteParasPM(), note: noteParasPM().join("\n"),
-      repeatedWord: null, seenBook: false };
-    // 复用重复词检测
-    const words = paraText.match(/[\u4e00-\u9fa5]{2,}/g) || [];
-    for(const w of words){ if(paraText.split(w).length - 1 >= 3){ c.repeatedWord = w; break; } }
-    if(!c.para || c.para.length < 12) return;
-    const pool = [];
-    RULES.forEach(r=>{ if(r.when(c)) for(let i=0;i<r.weight;i++) pool.push(r); });   // when=触发条件，满足才入池
-    if(!pool.length) return;
-    const rule = pool[Math.floor(Math.random()*pool.length)];
-    const payload = rule.make(c);
-    if(say(payload)) state.lastAI = Date.now();
-    return;
-  }
 }
 
 /* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
@@ -4623,7 +4507,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
             state.workspaceRevision++;
           },
           onTransaction: (tr, state) => {
-            // PM doc 变化：blockId 修正 + 保存 + 停顿观察（不再写任何镜像 DOM）
+            // PM doc 变化：blockId 修正 + 保存（不再写任何镜像 DOM；停顿观察已整机制移除）
             if (tr.docChanged) {
               state.workspaceRevision++;
               if(!tr.getMeta("alongside-remote") && state.generating && state.activeAbort){
@@ -4633,8 +4517,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
               window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
               if(!state.switchingWorkspace){
                 updateWatch(); saveAll();
-                if(!tr.getMeta("alongside-remote")) armPauseTimer();
-              }    // 停顿观察：用户真实输入（工具批量写入不算）
+              }
               /* 修订账本：用户手动编辑（工具/系统窗口由熔断旗拦下，remote 全量替换不在此记） */
               if(!tr.getMeta("alongside-remote")) onPossibleUserEdit();
               /* 提案期守卫兜底：filterTransaction 若未拦住（高层 API 直改），检测到非涉及块变化立即恢复 */
