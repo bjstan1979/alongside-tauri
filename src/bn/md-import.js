@@ -24,7 +24,7 @@ function inlineMD(s){
   t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*(?![*])/g, "$1<em>$2</em>");
   /* 高亮 ==句子=={color}：输出 BN 原生背景样式 span（import 侧识别 data-style-type，
-     渲染走 ui-overrides 深色板）。旧版输出 <mark class="hl-*"> 会被 BN 导入直接丢弃
+     渲染走 ui-overrides 深色板）。旧版输出 <mark class="hl-*"> 会被 BN 导入丢弃
      ——高亮落库后变纯文本，是"荧光笔消失/变淡"的根因之一 */
   t = t.replace(/==([^=]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, '<span data-style-type="backgroundColor" data-value="$2">$1</span>');   // 带色后缀
   t = t.replace(/==([^=]+)==/g, '<span data-style-type="backgroundColor" data-value="yellow">$1</span>');
@@ -34,6 +34,21 @@ function inlineMD(s){
   t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1（$2）");
   return t;
 }
+/* 行尾反斜杠 = 硬换行（CommonMark；agent 生成常带，BN 导出硬换行也是此形态）。
+   导入端把 行尾\ 与下一行合并为 <br> 连接（剥一个 \ 作换行标记，其余保留字面量），
+   否则 \ 以文字形态落进正文，且导出再补一条 → 每刷新一次多一条（用户实测）。
+   \u0002 占位在 inlineMD 之后还原成 <br>（直接写 <br> 会被 escT 转义；不能用 \u0001——mdToNoteHTMLSafe 的字面量 \n 保护占位符 \u0001ALN_NL\u0001 会撞车）。 */
+const HB = "\u0002";
+const hbJoin = (a, b) => a.replace(/\\+$/, m => "\\".repeat(m.length - 1)) + HB + b;
+const hbMerge = lines => {
+  const out = [];
+  for(const l of lines){
+    if(out.length && /\\$/.test(out[out.length - 1])) out[out.length - 1] = hbJoin(out[out.length - 1], l);
+    else out.push(l);
+  }
+  return out;
+};
+const hbHtml = l => inlineMD(l).replace(/\u0002/g, "<br>");
 function mdToNoteHTML(md){
   const out = [];
   // 容忍模型把 JSON 的 note 值里的 \n 当真实换行转义后出现的残留转义。
@@ -181,7 +196,7 @@ function mdToNoteHTML(md){
         if(!cLines.length){   // 容错：无 > 前缀的懒惰续行（空行或新块标记终止）
           while(i < lines.length && lines[i].trim() && !/^\s*[-*+#>|]/.test(lines[i])){ cLines.push(lines[i]); i++; }
         }
-        out.push(artWrap("callout " + tone, cTitle, cLines.filter(l => l.trim()).map(l => '<div class="callout-line">' + inlineMD(l) + "</div>").join("")));
+        out.push(artWrap("callout " + tone, cTitle, hbMerge(cLines.filter(l => l.trim())).map(l => '<div class="callout-line">' + hbHtml(l) + "</div>").join("")));
         continue;
       }
       const quoteLines = [];
@@ -189,7 +204,7 @@ function mdToNoteHTML(md){
         quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
         i++;
       }
-      out.push("<blockquote>" + quoteLines.map(q => "<p>" + inlineMD(q) + "</p>").join("") + "</blockquote>");
+      out.push("<blockquote>" + hbMerge(quoteLines).map(q => "<p>" + hbHtml(q) + "</p>").join("") + "</blockquote>");
       continue;
     }
     // 裸 Markdown 行动清单（- [ ] / - [x] / ☐ / ☑ 开头的连续行）：收敛为 art.todo（保留完成态）
@@ -234,9 +249,9 @@ function mdToNoteHTML(md){
       if(toneM){
         qLines.shift();
         if(toneM[2].trim()) qLines.unshift(toneM[2]);
-        out.push('<blockquote class="' + toneM[1] + '">' + qLines.filter(Boolean).map(l => "<p>" + inlineMD(l) + "</p>").join("") + "</blockquote>");
+        out.push('<blockquote class="' + toneM[1] + '">' + hbMerge(qLines.filter(Boolean)).map(l => "<p>" + hbHtml(l) + "</p>").join("") + "</blockquote>");
       } else {
-        out.push("<blockquote>" + qLines.filter(Boolean).map(l => "<p>" + inlineMD(l) + "</p>").join("") + "</blockquote>");
+        out.push("<blockquote>" + hbMerge(qLines.filter(Boolean)).map(l => "<p>" + hbHtml(l) + "</p>").join("") + "</blockquote>");
       }
       continue;
     }
@@ -263,7 +278,14 @@ function mdToNoteHTML(md){
       out.push('<pre class="alongside-mindmap">' + escT(body.join("\n")) + "</pre>");
       continue;
     }
-    if(L.trim()){ out.push("<p>" + inlineMD(L) + "</p>"); }
+    if(L.trim()){
+      /* 行尾 \ 与后续普通文本行合并为硬换行段（lookahead：遇空行/块级起始即止） */
+      let buf = L;
+      while(/\\$/.test(buf) && i + 1 < lines.length && lines[i + 1].trim() && !/^\s*(#{1,6}\s|>|\||```|!\[|[-*+]\s|\d+\.\s|\[!)/.test(lines[i + 1])){
+        i++; buf = hbJoin(buf, lines[i]);
+      }
+      out.push("<p>" + hbHtml(buf) + "</p>");
+    }
     i++;
   }
   return out.join("\n");
