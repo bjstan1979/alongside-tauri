@@ -23,8 +23,11 @@ function inlineMD(s){
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
   t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*(?![*])/g, "$1<em>$2</em>");
-  t = t.replace(/==([^=]+)==\{(yellow|green|blue|pink)\}/g, '<mark class="hl-$2">$1</mark>');   // 带色后缀
-  t = t.replace(/==([^=]+)==/g, '<mark class="hl-yellow">$1</mark>');
+  /* 高亮 ==句子=={color}：输出 BN 原生背景样式 span（import 侧识别 data-style-type，
+     渲染走 ui-overrides 深色板）。旧版输出 <mark class="hl-*"> 会被 BN 导入直接丢弃
+     ——高亮落库后变纯文本，是"荧光笔消失/变淡"的根因之一 */
+  t = t.replace(/==([^=]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, '<span data-style-type="backgroundColor" data-value="$2">$1</span>');   // 带色后缀
+  t = t.replace(/==([^=]+)==/g, '<span data-style-type="backgroundColor" data-value="yellow">$1</span>');
   t = t.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, "<u>$1</u>");
   // 链接协议白名单：仅 http(s)/mailto/相对路径 保留 <a>，其余只留文字（防 javascript: 等注入）
   t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|\/[^)\s]*)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');

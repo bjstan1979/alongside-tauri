@@ -329,6 +329,22 @@ const api = {
     /* 分块导出：标准块走 BN 序列化，自定义块（diagram/mindmap）走 AI 可读词汇（blockToMarkdown 同款）。
        连续标准块合并给 BN（保列表/表格结构），遇自定义块切分。 */
     const customTypes = new Set(["diagram", "mindmap"]);
+    /* BN 的 markdown 导出（blocksToMarkdownLossy）会丢弃 backgroundColor 行内样式——
+       fmt-bar 划的高亮落库即消失。送 BN 前把该样式改写成字面 ==句子=={color} 文本
+       （md-import 侧再转回原生样式 span，ui-overrides 深色渲染），闭环往返 */
+    const highlightToText = b => {
+      if(!Array.isArray(b.content)) return b;
+      let changed = false;
+      const content = b.content.map(item => {
+        const bg = item && item.styles && item.styles.backgroundColor;
+        if(!bg || typeof item.text !== "string") return item;
+        changed = true;
+        const styles = { ...item.styles };
+        delete styles.backgroundColor;
+        return { ...item, styles, text: "==" + item.text + "=={" + bg + "}" };
+      });
+      return changed ? { ...b, content } : b;
+    };
     const doc = editor.document;
     const fn = editor.blocksToMarkdownLossy || editor.blocksToMarkdown;
     const plain = c => blockSourceText(c);
@@ -347,7 +363,7 @@ const api = {
           const mm = mindmapLinesToMermaid(plain(b.content).split("\n"));
           if(mm) parts.push("```mermaid\n" + mm.join("\n") + "\n```");
         }
-      } else buf.push(b);
+      } else buf.push(highlightToText(b));
     }
     flush();
     return parts.filter(Boolean).join("\n\n") + "\n";

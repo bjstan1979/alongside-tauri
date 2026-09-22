@@ -16,8 +16,9 @@ test("inlineMD 不放行裸 HTML", () => {
 });
 test("inlineMD 行内样式：粗体/斜体/代码/高亮", () => {
   assert.equal(inlineMD("**b** *i* `c`"), "<strong>b</strong> <em>i</em> <code>c</code>");
-  assert.ok(inlineMD("==重点==").includes('<mark class="hl-yellow">重点</mark>'));
-  assert.ok(inlineMD("==重点=={blue}").includes('<mark class="hl-blue">重点</mark>'));
+  /* 高亮输出 BN 原生背景样式 span（<mark> 会被 BN 导入丢弃——高亮落库消失的根因修复） */
+  assert.ok(inlineMD("==重点==").includes('<span data-style-type="backgroundColor" data-value="yellow">重点</span>'));
+  assert.ok(inlineMD("==重点=={blue}").includes('<span data-style-type="backgroundColor" data-value="blue">重点</span>'));
 });
 test("inlineMD 链接协议白名单：javascript: 降级为纯文字", () => {
   const ok = inlineMD("[点我](https://example.com)");
