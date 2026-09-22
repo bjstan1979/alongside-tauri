@@ -1,0 +1,24 @@
+'use strict';
+// Test preload only, copied next to an isolated bridge. No real Google requests.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const provider=require('./alongside-antigravity.js'),create=provider.createAntigravity;
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status});
+provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:async(url,o)=>{
+  if(url.includes('/token'))return json({access_token:'fixture-access-DO-NOT-LEAK',refresh_token:'fixture-refresh-DO-NOT-LEAK',expires_in:3600});
+  if(url.includes('userinfo'))return json({email:'alongside-fixture@example.test'});
+  if(url.includes('loadCodeAssist'))return json({cloudaicompanionProject:'fixture-project'});
+  if(url.includes('fetchAvailableModels'))return json({models:{'gemini-test':{displayName:'Gemini Test'},'gemini-test-alt':{displayName:'Gemini Test Alternate'},'claude-not-in-scope':{}}});
+  if(url.includes('streamGenerateContent')){
+    const body=JSON.parse(o.body),parts=body.request.contents.flatMap(c=>c.parts);
+    fs.appendFileSync(path.join(options.root,'fixture-requests.jsonl'),JSON.stringify(body)+'\n');
+    const lastUser=body.request.contents.filter(c=>c.role==='user').at(-1)?.parts.map(p=>p.text||'').join('')||'';
+    if(lastUser.includes('quota-test'))return json({error:'fixture-access-DO-NOT-LEAK'},429);
+    const send=d=>'data: '+JSON.stringify({response:{candidates:[d]}})+'\n\n';
+    if(lastUser.includes('stop-test'))return new Response(new ReadableStream({start(c){c.enqueue(new TextEncoder().encode(send({content:{parts:[{text:'等待停止测试'}]}})));o.signal.addEventListener('abort',()=>{fs.writeFileSync(path.join(options.root,'fixture-aborted'),'yes');c.error(o.signal.reason);},{once:true});}}));
+    if(lastUser.includes('truncated-test'))return new Response(send({content:{parts:[{text:'不完整的回复'}]}}));
+    const response=parts.find(p=>p.functionResponse),call=parts.find(p=>p.functionCall);
+    if(response){assert.equal(call.thoughtSignature,'fixture-thought-signature');assert.equal(response.functionResponse.name,'read_workspace');assert.ok(body.request.tools[0].functionDeclarations[0].parametersJsonSchema);}
+    return new Response(send({content:{parts:response?[{text:'已读取笔记，Gemini 工具续接成功。'}]:[{functionCall:{name:'read_workspace',args:{}},thoughtSignature:'fixture-thought-signature'}]},finishReason:'STOP'}));
+  }
+  throw new Error('Unexpected Google fixture endpoint');
+}});

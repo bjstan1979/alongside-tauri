@@ -29,3 +29,6 @@ memory-*.md
 
 # 桥接访问令牌
 .alongside-token
+
+# Google OAuth credentials (server-side, owner-only)
+.alongside-antigravity.json*

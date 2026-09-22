@@ -1,0 +1,65 @@
+'use strict';
+const {chromium}=require('playwright'),{spawn}=require('node:child_process');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
+const tb=require('./_tb');
+async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('test condition timed out');}
+(async()=>{
+  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-antigravity-browser-'));
+  for(const f of ['alongside-antigravity.js','alongside-core.js','alongside-bridge.js','alongside-notes.html','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  fs.copyFileSync(path.join(__dirname,'antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
+  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
+  const base='http://127.0.0.1:'+port,token='google-isolated-bridge';
+  const child=spawn(process.execPath,['--require',path.join(tmp,'fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
+  let logs='',browser;child.stdout.on('data',b=>logs+=b);child.stderr.on('data',b=>logs+=b);
+  const api=async(name,body,auth=token)=>{const r=await fetch(base+'/api/'+name,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
+  try{
+    await until(()=>fetch(base+'/alongside-notes.html').then(r=>r.ok).catch(()=>false));
+    assert.equal((await api('antigravity/status',undefined,'wrong')).status,401);
+    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
+    await page.goto(base+'/alongside-notes.html');await tb.waitSettled(page);
+    const settings=async()=>{await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();};
+    await settings();await page.locator('#cfgBase').fill('https://api.example.test/v1');await page.locator('#cfgKey').fill('old-api-key');await page.locator('#cfgModel').fill('old-model');
+    await page.locator('#cfgProvider').selectOption('antigravity');await page.locator('#agLogin').click();
+    await page.waitForFunction(()=>document.querySelector('#agAuthLink').hasAttribute('href'));
+    const link=new URL(await page.locator('#agAuthLink').getAttribute('href'));
+    assert.equal(link.hostname,'accounts.google.com');assert.equal(link.searchParams.get('code_challenge_method'),'S256');
+    const other=(await api('users',{name:'google-other'})).data.token;
+    const callback='http://localhost:51121/oauth-callback?state='+link.searchParams.get('state')+'&code=fixture-code';
+    assert.equal((await api('antigravity/complete',{callback},other)).status,400);
+    await page.locator('#agCallback').fill(callback);await page.locator('#agComplete').click();
+    await page.waitForFunction(()=>document.querySelector('#agModel').options.length===2);
+    assert.ok((await page.locator('#agStatus').innerText()).includes('已连接 Google'));
+    assert.equal(await page.locator('#agCallback').inputValue(),'');
+    await page.locator('#agModel').selectOption('gemini-test');await page.locator('#cfgSave').click();
+    const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'antigravity');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'old-api-key');
+    await page.locator('#bInput').click();
+    const idle=()=>page.waitForFunction(()=>!state.generating&&!bSend.disabled);
+    const ask=async text=>{await page.locator('#bInput').fill(text);await page.locator('#bSend').click();};
+    await ask('读取笔记并回复');await idle();
+    assert.ok((await page.locator('#bThread').innerText()).includes('Gemini 工具续接成功'));
+    const hist=await page.evaluate(()=>fetchHistory());assert.ok(JSON.stringify(hist).includes('fixture-thought-signature'));
+    await page.reload();await tb.waitSettled(page);assert.equal(await page.evaluate(()=>cfg().provider),'antigravity');
+    await ask('再次回复');await idle();assert.ok((await page.locator('#bThread .b-msg.ai').last().innerText()).includes('Gemini 工具续接成功'));
+    await ask('quota-test');await idle();assert.ok((await page.locator('#bThread').innerText()).includes('额度不足'));assert.equal(await page.locator('#tokModal').count(),0);
+    await ask('truncated-test');await idle();assert.ok((await page.locator('#bThread').innerText()).includes('提前结束'));
+    await ask('stop-test');await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('等待停止测试'));
+    await page.locator('#bSend').click();await idle();await until(()=>fs.existsSync(path.join(tmp,'fixture-aborted')));
+    await settings();await page.locator('#cfgProvider').selectOption('openai');assert.equal(await page.locator('#cfgModel').inputValue(),'old-model');
+    await page.locator('#cfgProvider').selectOption('antigravity');await page.waitForFunction(()=>document.querySelector('#agStatus').textContent.includes('已连接'));
+    await page.screenshot({path:path.join(tmp,'google-settings-desktop.png')});
+    await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'google-settings-mobile.png')});
+    assert.ok(await page.locator('#agLogin').isVisible());
+    assert.equal((await api('antigravity/status',undefined,other)).data.connected,false);
+    for(const url of ['/.alongside-antigravity.json','/alongside-antigravity.js'])assert.equal((await fetch(base+url)).status,404);
+    assert.ok(!JSON.stringify(await page.evaluate(()=>({...localStorage}))).includes('DO-NOT-LEAK'));
+    assert.ok(!logs.includes('DO-NOT-LEAK'));
+    await page.locator('#agLogout').click();await page.waitForFunction(()=>document.querySelector('#agStatus').textContent==='尚未连接 Google。');
+    assert.equal((await api('antigravity/chat/completions',{model:'gemini-test',messages:[{role:'user',content:'hi'}]})).status,409);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: Google OAuth UI, account isolation, native tool continuation/history, quota/error/stop, provider switching, credentials boundary');
+    console.log('Artifacts: '+tmp);
+  }catch(err){console.error(logs);throw err;}
+  finally{await browser?.close();child.kill('SIGTERM');await new Promise(r=>child.exitCode!==null?r():child.once('exit',r));}
+})().catch(e=>{console.error(e);process.exitCode=1;});

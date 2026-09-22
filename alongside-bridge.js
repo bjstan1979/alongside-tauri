@@ -10,6 +10,7 @@
    数据库文件：同目录 alongside.db，可直接用 sqlite3 命令查看 */
 "use strict";
 const DocumentCodec = require('./alongside-core.js');
+const {createAntigravity,ProviderError} = require('./alongside-antigravity.js');
 const http = require("http");
 const zlib = require("zlib");
 const { execFile } = require("child_process");
@@ -22,6 +23,7 @@ const { DatabaseSync } = require("node:sqlite");
 const PORT = parseInt(process.argv[2]) || 8787;
 const HOST = process.env.ALONGSIDE_HOST || "0.0.0.0";
 const ROOT = __dirname;
+const antigravity = createAntigravity({root:ROOT});
 const DB_PATH = path.join(ROOT, "alongside.db");
 const IMG_DIR = path.join(ROOT, "images");
 function noteUid(dateValue){
@@ -424,6 +426,44 @@ function serveStatic(req, res, file){
    API 路径 + 未注册方法 → 405；GET/HEAD 未注册路径 → 404）。 */
 const ROUTES = [];
 function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
+/* Google credentials never cross the authenticated bridge boundary. */
+for(const [method,name,handler] of [
+  ['GET','status',({USER})=>antigravity.status(USER)],
+  ['POST','login',({USER})=>antigravity.start(USER)],
+  ['POST','complete',async({USER,req})=>antigravity.finish(USER,JSON.parse(await readBody(req,16384)).callback)],
+  ['POST','logout',({USER})=>antigravity.logout(USER)],
+  ['GET','models',async({USER,u})=>({models:(await antigravity.models(USER,{force:u.searchParams.get('refresh')==='1'})).map(({id,name})=>({id,name}))})],
+]) route(method,'/api/antigravity/'+name,async ctx=>{
+  ctx.res.setHeader('Cache-Control','no-store');
+  try{return json(ctx.res,200,await handler(ctx));}
+  catch(e){return json(ctx.res,e instanceof ProviderError?e.status:500,{error:e instanceof ProviderError?e.message:'Antigravity 操作未完成，请重试。'});}
+});
+route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
+  const controller=new AbortController();
+  const abort=()=>controller.abort(new Error('Client disconnected'));
+  res.once('close',abort);
+  try{
+    const body=JSON.parse(await readBody(req));
+    if(!body || typeof body!=='object')throw new ProviderError('无效的请求。',400);
+    const onChunk=body.stream?async chunk=>{
+      if(controller.signal.aborted)throw controller.signal.reason;
+      if(!res.headersSent)res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','X-Accel-Buffering':'no'});
+      if(!res.write('data: '+JSON.stringify(chunk)+'\n\n'))await new Promise((resolve,reject)=>{
+        const cleanup=()=>{res.off('drain',done);controller.signal.removeEventListener('abort',stopped);};
+        const done=()=>{cleanup();resolve();};const stopped=()=>{cleanup();reject(controller.signal.reason);};
+        res.once('drain',done);controller.signal.addEventListener('abort',stopped,{once:true});
+      });
+    }:null;
+    const result=await antigravity.generate(USER,body,{signal:controller.signal,onChunk});
+    if(body.stream){res.write('data: [DONE]\n\n');res.end();}
+    else json(res,200,result);
+  }catch(e){
+    if(controller.signal.aborted)return;
+    const error=e instanceof ProviderError?e.message:'Antigravity 请求失败，请重试。';
+    if(res.headersSent)res.end('data: '+JSON.stringify({error})+'\n\n');
+    else json(res,e instanceof ProviderError?e.status:502,{error});
+  }finally{res.off('close',abort);}
+});
 
 /* ---- 跨会话长期记忆（存数据库 memories 表：与笔记/对话一体，目录重 clone 不再丢失） ---- */
 route("GET", "/api/memory", async ({ res, USER }) => {
