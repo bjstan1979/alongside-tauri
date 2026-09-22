@@ -26,6 +26,7 @@ const ctx = {
   remountCounter: 0,
   anchors: { a: null, b: null },   // 锚点：{ 块id, 精确文本位置 }｜null——徽章落在点击处（posAtCoords），随编辑经 mapping 保位
   ctrlDown: false,
+  ctrlAtDown: false,
 };
 
 /* 播种/替换落地完成：记录撤销基线并唤醒所有 settle() 等待者 */
@@ -220,20 +221,44 @@ const anchorPlugin = new Plugin({
   },
 });
 /* 锚点变化 → dispatch meta 刷新徽章（无 doc 变化，不进撤销栈） */
+/* 锚点唯一写入口：先 dispatch 插件态（真相源），ctx 只作镜像同步 */
+function setAnchors(a, b){
+  const tt = ctx.editor && ctx.editor._tiptapEditor;
+  if(tt && tt.view){
+    try{ tt.view.dispatch(tt.view.state.tr.setMeta(anchorPluginKey, { a: a || null, b: b || null }).setMeta("addToHistory", false)); }catch(e){}
+  }
+  ctx.anchors.a = a || null;
+  ctx.anchors.b = b || null;
+  anchorsChanged();
+  refreshAnchorBadges();
+}
 function refreshAnchorBadges(){
   if(!ctx.editor) return;
   const tt = ctx.editor._tiptapEditor;
   if(!tt || !tt.view) return;
   const prev = anchorPluginKey.getState(tt.view.state) || {};
-  if(prev.a === (ctx.anchors.a || null) && prev.b === (ctx.anchors.b || null)) return;
+  const sameAnchor = (x, y) => !x === !y && (!x || (x.id === y.id && x.pos === y.pos));
+  if(sameAnchor(prev.a, ctx.anchors.a) && sameAnchor(prev.b, ctx.anchors.b)) return;
   tt.view.dispatch(tt.view.state.tr.setMeta(anchorPluginKey, { a: ctx.anchors.a, b: ctx.anchors.b }).setMeta("addToHistory", false));
 }
 function anchorsChanged(){
   try{ window.__alongsidePM && window.__alongsidePM.pmGetAnchors && ctx.callbacks.onAnchorsChanged && ctx.callbacks.onAnchorsChanged(window.__alongsidePM.pmGetAnchors()); }catch(e){}
 }
-/* 锚点维护：宿主块已删时清锚 + decoration 刷新（徽章由 PM decoration 渲染） */
+/* 锚点维护：插件态为唯一真相——先把经 mapping 重解析的 {id,pos} 回灌 ctx（否则打字后
+   ctx 持旧 id，取消判定永不匹配），再清已删宿主块的锚 + 刷新徽章 */
 function ensureAnchorBadges(){
   if(!ctx.editor) return;
+  const tt = ctx.editor._tiptapEditor;
+  if(tt && tt.view){
+    const live = anchorPluginKey.getState(tt.view.state) || {};
+    let drifted = false;
+    ["a", "b"].forEach(which => {
+      const cur = ctx.anchors[which], now = live[which] || null;
+      const same = !cur === !now && (!cur || (cur.id === now.id && cur.pos === now.pos));
+      if(!same){ ctx.anchors[which] = now; drifted = true; }
+    });
+    if(drifted) anchorsChanged();
+  }
   let dirty = false;
   ["a", "b"].forEach(which => {
     const id = ctx.anchors[which] && ctx.anchors[which].id;
@@ -248,14 +273,16 @@ function bindAnchorEvents(){
   bindAnchorEvents.done = true;
   document.addEventListener("keydown", e => { ctx.ctrlDown = !!(e.ctrlKey || e.metaKey); }, true);
   document.addEventListener("keyup", e => { ctx.ctrlDown = !!(e.ctrlKey || e.metaKey); }, true);
+  /* mousedown 时刻的 Ctrl 留档：keyup 若抢在 mouseup 前到达（输入事件乱序），
+     click 的 ctrlKey 已失真——以按下时刻兜底 */
+  document.addEventListener("mousedown", e => { ctx.ctrlAtDown = !!(e.ctrlKey || e.metaKey); }, true);
   document.addEventListener("click", e => {
-    if(!ctx.ctrlDown || !ctx.host || !(e.target instanceof Element) || !ctx.host.contains(e.target)) return;
+    if(!(ctx.ctrlDown || ctx.ctrlAtDown || e.ctrlKey || e.metaKey)) return;
+    if(!ctx.host || !(e.target instanceof Element) || !ctx.host.contains(e.target)) return;
     const badge = e.target.closest(".anchor-badge");
     if(badge){
       const which = badge.getAttribute("data-anchor-which");
-      ctx.anchors[which] = null;
-      ensureAnchorBadges();
-      anchorsChanged();
+      setAnchors(which === "a" ? null : ctx.anchors.a, which === "b" ? null : ctx.anchors.b);
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -263,27 +290,58 @@ function bindAnchorEvents(){
     try{
       const editor = ctx.editor;
       const tt = editor._tiptapEditor;
-      /* 精确落点：posAtCoords 取点击处的文档位置（点在哪个字，锚就下在那里）；
-         取不到（块间隙/边缘）退回光标位置 */
+      /* 先回灌插件态：编辑/打字后块 id 可能被重解析，判定必须用最新值 */
+      {
+        const live = anchorPluginKey.getState(tt.view.state) || {};
+        ["a", "b"].forEach(w => { ctx.anchors[w] = live[w] || null; });
+      }
+      /* 块判定以 DOM 为准（BN 块节点原生带 data-id）——posAtCoords 在自定义块/表格/
+         视口边缘可能解析失败或漂移；DOM closest 永远指向用户眼中所点的块 */
+      const idEl = e.target.closest("[data-id]");
+      const domBid = idEl && idEl.getAttribute("data-id");
+      /* 精确落点：posAtCoords 取点击处文档位置（点在哪个字锚就下在那里）；
+         逐级兜底：光标位置 → DOM 块在文档中的起点 */
       let pos = null;
       try{
         const hit = tt.view.posAtCoords({ left: e.clientX, top: e.clientY });
         if(hit && hit.pos != null) pos = hit.pos;
       }catch(e2){}
-      if(pos == null) pos = tt.view.state.selection.from;
-      const bid = blockIdAtPos(tt.view.state.doc, pos) || editor.getTextCursorPosition().block.id;
+      if(pos == null){ try{ pos = tt.view.state.selection.from; }catch(e3){} }
+      let bid = null;
+      try{ bid = blockIdAtPos(tt.view.state.doc, pos); }catch(e4){}
+      bid = domBid || bid;
+      if(!bid){ try{ bid = editor.getTextCursorPosition().block.id; }catch(e5){} }
+      if(!bid) return;   // 块解析不出：无从下锚/取消（位置缺失可由徽章渲染端兜底）
+      if(pos == null){
+        /* 位置彻底取不到：锚在 DOM 块的文档起点——保证功能可用，牺牲落点精度 */
+        try{
+          tt.view.state.doc.forEach(group => {
+            if(pos != null || group.type.name !== "blockGroup") return;
+            let p = 1;
+            group.forEach(bc => {
+              if(pos != null) return;
+              if(bc.type.name === "blockContainer" && bc.attrs && bc.attrs.id === bid) pos = p + 1;
+              p += bc.nodeSize;
+            });
+          });
+        }catch(e6){}
+        if(pos == null) return;
+      }
       const anchorVal = { id: bid, pos };
       /* 切换语义（按块判定）：再点已下锚的块 = 取消该锚（a、b 同指一块时一并取消）；
          未下锚的块：a 空填 a，否则替换 b。取消的精确入口是点徽章 */
       const same = w => ctx.anchors[w] && ctx.anchors[w].id === bid;
-      if(same("a") && same("b")) ctx.anchors = { a: null, b: null };
-      else if(same("a")) ctx.anchors.a = null;
-      else if(same("b")) ctx.anchors.b = null;
-      else if(!ctx.anchors.a) ctx.anchors.a = anchorVal;
-      else ctx.anchors.b = anchorVal;
-      ensureAnchorBadges();
-      anchorsChanged();
-    }catch(err){}
+      let na = ctx.anchors.a, nb = ctx.anchors.b;
+      if(same("a") && same("b")){ na = null; nb = null; }
+      else if(same("a")) na = null;
+      else if(same("b")) nb = null;
+      else if(!na) na = anchorVal;
+      else nb = anchorVal;
+      setAnchors(na, nb);
+    }catch(err){
+      /* 静默吞错曾让"取消不了"无从排查——至少留控制台痕迹 */
+      try{ console.warn("[锚点] Ctrl+点击处理失败:", err && (err.stack || err)); }catch(e7){}
+    }
   }, true);
 }
 
