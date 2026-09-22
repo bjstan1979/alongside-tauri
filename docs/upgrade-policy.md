@@ -29,7 +29,7 @@ minor 版本即可能有破坏性变更（实例：BN 0.54 中 `deleteBlocks` �
 
 ---
 
-## `window.__alongsidePM` 兼容契约（contractVersion = 2）
+## `window.__alongsidePM` 兼容契约（contractVersion = 3）
 
 宿主页（alongside-notes.html）与编辑器岛（src/bn/island.jsx）之间的唯一接缝。
 **方法增删/语义变更必须递增 `contractVersion` 并同步本清单**；宿主可用
@@ -65,6 +65,16 @@ minor 版本即可能有破坏性变更（实例：BN 0.54 中 `deleteBlocks` �
 设锚/清锚已内化为岛内 Ctrl+点击（`bindAnchorEvents`，切换语义：再点已下锚的块=取消该锚），
 不再暴露命令式入口；历史脚本（docs/audit-full-verify.js、docs/bughunt2-anchor-race.js）引用的
 `__alongsidePM.anchorKey` 属旧 PM 内核插件 key，随 `src/pm/editor.js` 一并消亡。
+
+### v2 → v3（2026-09-22，锚点位置化）
+
+- 新增 `pmGetAnchorsDetail()`：`{ a: { id, text } | null, b: … }`——锚点处起 24 字符片段，
+  系统提示据此告知 agent 用户指的是哪一句（`pmGetAnchors` 仍返回块 id，宿主快照
+  anchor1/anchor2 标记逻辑不变）
+- 锚点语义升级：锚值从"块 id"变为 `{ 块id, 精确文本位置 }`——徽章渲染在 Ctrl+点击处
+  （`posAtCoords`），随编辑经 transaction mapping 保位（此前徽章固定挂块内容末尾，
+  点在哪个字都飘到块尾，即用户报告的"锚点漂移"）；所在块删除时锚随之失效
+- 切换语义不变：再点已下锚的块（按块判定）= 取消该锚
 
 > 收缩方法论：判定成员生死须同时核对三种访问形态——全名 `__alongsidePM.X`、
 > 别名 `const PM = window.__alongsidePM; PM.X`、解构 `const { X } = window.__alongsidePM`。

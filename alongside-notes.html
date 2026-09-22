@@ -3261,6 +3261,11 @@ function buildSystemPrompt(){
     : "";
   if(!state.noteUid) state.noteUid = createNoteUid();
   const anchors = PM.pmGetAnchors ? PM.pmGetAnchors() : { a: null, b: null };
+  const anchorDetail = PM.pmGetAnchorsDetail ? PM.pmGetAnchorsDetail() : null;
+  const anchorLine = w => {
+    if(anchorDetail && anchorDetail[w]) return anchorDetail[w].id + (anchorDetail[w].text ? "「" + anchorDetail[w].text.slice(0, 18) + "」" : "");
+    return anchors[w] || "未设";
+  };
   /* 微状态新鲜度信号：修订号 N 与 agent 上次读取号 M（触发"该不该拉"的判断） */
   const N = state.revisionSeq;
   const M = state.agentReadSeq;
@@ -3278,7 +3283,7 @@ function buildSystemPrompt(){
     + "\n\n【工作区微状态（正文全文不在本提示里，需要时调用 read_workspace）】\n修订 #" + (N == null ? "?" : N)
     + "；" + freshness
     + unreadBlocksLine()
-    + "\n锚点1: " + (anchors.a || "未设") + "\n锚点2: " + (anchors.b || "未设")
+    + "\n锚点1: " + anchorLine("a") + "\n锚点2: " + anchorLine("b")
     + "\n正文约 " + words + " 字；修改历史可用 note_history 查询。";
 }
 

@@ -24,7 +24,7 @@ const ctx = {
   root: null,            // React root（硬重挂复用）
   shell: null,
   remountCounter: 0,
-  anchors: { a: null, b: null },   // 锚点：存 BN 块 id（阶段2 块 id 引用版）
+  anchors: { a: null, b: null },   // 锚点：{ 块id, 精确文本位置 }｜null——徽章落在点击处（posAtCoords），随编辑经 mapping 保位
   ctrlDown: false,
 };
 
@@ -160,6 +160,20 @@ const editGuardPlugin = new Plugin({
 });
 
 const anchorPluginKey = new PluginKey("alongsideAnchors");
+/* 位置 → 所在块 id（锚点跟随文本：分块/并块后 id 以映射后位置重新解析为准） */
+function blockIdAtPos(doc, pos){
+  let found = null;
+  doc.forEach(group => {
+    if(found || group.type.name !== "blockGroup") return;
+    let p = 1;
+    group.forEach(bc => {
+      if(found) return;
+      if(bc.type.name === "blockContainer" && pos >= p && pos < p + bc.nodeSize) found = bc.attrs && bc.attrs.id;
+      p += bc.nodeSize;
+    });
+  });
+  return found;
+}
 const anchorPlugin = new Plugin({
   key: anchorPluginKey,
   state: {
@@ -167,7 +181,16 @@ const anchorPlugin = new Plugin({
     apply(tr, val){
       const m = tr.getMeta(anchorPluginKey);
       if(m !== undefined) return { a: m.a || null, b: m.b || null };
-      return val;
+      if(!tr.docChanged) return val;
+      /* 位置随编辑映射（此前锚只存块 id、徽章固定渲染在块内容末尾——
+         用户点在哪个字徽章都飘到块尾，即"锚点漂移"报告的根因） */
+      const mapOne = an => {
+        if(!an) return null;
+        const pos = tr.mapping.map(an.pos);
+        const id = blockIdAtPos(tr.doc, pos);
+        return id ? { id, pos } : null;   // 所在块被删 → 锚随之失效
+      };
+      return { a: mapOne(val.a), b: mapOne(val.b) };
     },
   },
   props: {
@@ -175,27 +198,20 @@ const anchorPlugin = new Plugin({
       const v = anchorPluginKey.getState(state);
       if(!v || (!v.a && !v.b)) return null;
       const decos = [];
-      const build = (id, label, which) => {
-        if(!id) return;
+      const build = (an, label, which) => {
+        if(!an) return;
         const doc = state.doc;
-        doc.forEach(group => {
-          if(group.type.name !== "blockGroup") return;
-          let pos = 1;
-          group.forEach(bc => {
-            if(bc.type.name === "blockContainer" && bc.attrs && bc.attrs.id === id){
-              const innerEnd = pos + bc.nodeSize - 2;
-              decos.push(Decoration.widget(innerEnd, () => {
-                const span = document.createElement("span");
-                span.className = "anchor-badge";
-                span.setAttribute("contenteditable", "false");
-                span.setAttribute("data-anchor-which", which);
-                span.textContent = label;
-                return span;
-              }, { side: 10 }));
-            }
-            pos += bc.nodeSize;
-          });
-        });
+        const id = blockIdAtPos(doc, an.pos);
+        if(!id || id !== an.id) return;
+        const pos = Math.max(1, Math.min(an.pos, doc.content.size));
+        decos.push(Decoration.widget(pos, () => {
+          const span = document.createElement("span");
+          span.className = "anchor-badge";
+          span.setAttribute("contenteditable", "false");
+          span.setAttribute("data-anchor-which", which);
+          span.textContent = label;
+          return span;
+        }, { side: 10 }));
       };
       build(v.a, "锚点1", "a");
       build(v.b, "锚点2", "b");
@@ -220,7 +236,7 @@ function ensureAnchorBadges(){
   if(!ctx.editor) return;
   let dirty = false;
   ["a", "b"].forEach(which => {
-    const id = ctx.anchors[which];
+    const id = ctx.anchors[which] && ctx.anchors[which].id;
     if(id && !ctx.editor.document.some(b => b.id === id)){ ctx.anchors[which] = null; dirty = true; }
   });
   if(dirty) anchorsChanged();
@@ -246,14 +262,25 @@ function bindAnchorEvents(){
     }
     try{
       const editor = ctx.editor;
-      const block = editor.getTextCursorPosition().block;
-      /* 切换语义：再点已下锚的块 = 取消该锚（a、b 同指一块时一并取消）；
+      const tt = editor._tiptapEditor;
+      /* 精确落点：posAtCoords 取点击处的文档位置（点在哪个字，锚就下在那里）；
+         取不到（块间隙/边缘）退回光标位置 */
+      let pos = null;
+      try{
+        const hit = tt.view.posAtCoords({ left: e.clientX, top: e.clientY });
+        if(hit && hit.pos != null) pos = hit.pos;
+      }catch(e2){}
+      if(pos == null) pos = tt.view.state.selection.from;
+      const bid = blockIdAtPos(tt.view.state.doc, pos) || editor.getTextCursorPosition().block.id;
+      const anchorVal = { id: bid, pos };
+      /* 切换语义（按块判定）：再点已下锚的块 = 取消该锚（a、b 同指一块时一并取消）；
          未下锚的块：a 空填 a，否则替换 b。取消的精确入口是点徽章 */
-      if(ctx.anchors.a === block.id && ctx.anchors.b === block.id) ctx.anchors = { a: null, b: null };
-      else if(ctx.anchors.a === block.id) ctx.anchors.a = null;
-      else if(ctx.anchors.b === block.id) ctx.anchors.b = null;
-      else if(!ctx.anchors.a) ctx.anchors.a = block.id;
-      else ctx.anchors.b = block.id;
+      const same = w => ctx.anchors[w] && ctx.anchors[w].id === bid;
+      if(same("a") && same("b")) ctx.anchors = { a: null, b: null };
+      else if(same("a")) ctx.anchors.a = null;
+      else if(same("b")) ctx.anchors.b = null;
+      else if(!ctx.anchors.a) ctx.anchors.a = anchorVal;
+      else ctx.anchors.b = anchorVal;
       ensureAnchorBadges();
       anchorsChanged();
     }catch(err){}
@@ -463,11 +490,31 @@ const api = {
   }, false),
   /* ---------- 锚点 API（块 id 引用版） ---------- */
   /* 读锚点；设锚/清锚走岛内 Ctrl+点击（bindAnchorEvents），不经兼容面 */
-  pmGetAnchors: () => ({ a: ctx.anchors.a, b: ctx.anchors.b }),
+  pmGetAnchors: () => ({ a: ctx.anchors.a && ctx.anchors.a.id, b: ctx.anchors.b && ctx.anchors.b.id }),
+  /* 锚点明细（v3）：{ id, text }——text 为锚点处起 24 字符，系统提示据此告知 agent 用户指的是哪句 */
+  pmGetAnchorsDetail: () => {
+    const out = { a: null, b: null };
+    try{
+      const tt = ctx.editor && ctx.editor._tiptapEditor;
+      if(!tt || !tt.view) return out;
+      const v = anchorPluginKey.getState(tt.view.state) || {};
+      const doc = tt.view.state.doc;
+      for(const which of ["a", "b"]){
+        const an = v[which];
+        if(!an) continue;
+        const id = blockIdAtPos(doc, an.pos);
+        if(!id || id !== an.id) continue;
+        const text = doc.textBetween(an.pos, Math.min(an.pos + 24, doc.content.size), "\n", " ").trim();
+        out[which] = { id, text };
+      }
+    }catch(e){}
+    return out;
+  },
   /* insert_image 定位：锚点序号 → 锚点块 id；锚点未设时按文本片段匹配块 */
   pmCalcImageAnchor: (anchorPos, paraText) => withEditor(editor => {
     if(anchorPos === 1 || anchorPos === 2){
-      const id = ctx.anchors[anchorPos === 1 ? "a" : "b"];
+      const an = ctx.anchors[anchorPos === 1 ? "a" : "b"];
+      const id = an && an.id;
       if(id && editor.document.some(b => b.id === id)) return { ok: true, blockId: id };
     }
     if(paraText){
@@ -682,7 +729,7 @@ try{
 }catch(e){}
 
 /* ---- 契约版本与能力探测：宿主可据此降级，方法增删/语义变更须递增 contractVersion 并同步 docs/upgrade-policy.md ---- */
-api.contractVersion = 2;
+api.contractVersion = 3;   // v3：+pmGetAnchorsDetail；锚点语义升级为位置级（徽章落点击处、随编辑映射）
 api.supports = name => typeof api[name] === "function";
 
 /* ---------- AI Block Protocol（阶段 1 最小面，工具接线在协议任务中扩展） ---------- */
