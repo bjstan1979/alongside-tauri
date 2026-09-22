@@ -272,7 +272,7 @@
     noModelTold: false,
     // 无模型提醒只完整说一次
     selection: null,
-    // 划选带来的引用
+    // 明确点击讨论入口后确认的待发送引用；普通编辑选区不写入
     dragSelecting: false,
     // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
     session: initialEnvelope?.session || localStorage.getItem("alongside.session") || "s-" + Date.now(),
@@ -938,8 +938,6 @@
           const PM = window.__alongsidePM;
           const text2 = PM.pmSelectionText(window.pmView).trim();
           const { from, to, empty } = window.pmView.state.selection;
-          bInput.placeholder = text2.length >= 2 ? "\u5C31\u7740\u9009\u4E2D\u7684 " + text2.length + " \u5B57\u804A\u804A\uFF0C\u4E0D\u5FC5\u5148\u60F3\u6E05\u695A" : "\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C";
-          fitPlaceholderHeight();
           if (empty || text2.length < 2 || text2.length > 2e3) {
             selBtn.style.display = "none";
             return;
@@ -950,7 +948,6 @@
           }
           selRange = text2;
           selNoteUid = state.noteUid;
-          showRef(text2);
           const coords = window.pmView.coordsAtPos(from);
           placeSelectionActions({ ...coords, bottom: window.pmView.coordsAtPos(to).bottom });
           return;
@@ -969,16 +966,12 @@
           selBtn.style.display = "none";
           return;
         }
-        const wantPh = text.length >= 2 ? "\u5C31\u7740\u9009\u4E2D\u7684 " + text.length + " \u5B57\u804A\u804A\uFF0C\u4E0D\u5FC5\u5148\u60F3\u6E05\u695A" : "\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C";
-        if (bInput.placeholder !== wantPh) bInput.placeholder = wantPh;
-        fitPlaceholderHeight();
         if (sel.isCollapsed || text.length < 2 || text.length > 2e3) {
           selBtn.style.display = "none";
           return;
         }
         selRange = text;
         selNoteUid = state.noteUid;
-        showRef(text);
         const rect = range.getBoundingClientRect();
         placeSelectionActions(rect);
       }, 120);
@@ -1001,7 +994,6 @@
         if (sel.isCollapsed || text.length < 2 || text.length > 2e3) return;
         selRange = text;
         selNoteUid = state.noteUid;
-        showRef(text);
         const rect = range.getBoundingClientRect();
         placeSelectionActions(rect);
       }, 60);
@@ -1021,10 +1013,9 @@
         showToast("\u8F93\u5165\u6846\u91CC\u8FD8\u6709\u6CA1\u53D1\u7684\u8BDD\uFF0C\u5148\u53D1\u9001\u6216\u7559\u7A7A\uFF0C\u518D\u804A\u8FD9\u53E5\u3002");
         return;
       }
-      state.selection = selRange;
       selBtn.style.display = "none";
-      toggleBubble(true);
       showRef(selRange);
+      toggleBubble(true);
       if (unclear) {
         bInput.value = "\u8FD9\u91CC\u6211\u8FD8\u8BF4\u4E0D\u6E05\u3002\u5148\u966A\u6211\u634B\u4E00\u4E0B\uFF0C\u4E0D\u6539\u6B63\u6587\u3002";
         send({ readOnly: true });
@@ -3405,11 +3396,7 @@ ${md}
     bInput.value = "";
     bInput.style.height = "auto";
     fitPlaceholderHeight();
-    let q = state.selection;
-    if (!q && window.pmView && window.pmView.hasFocus() && window.__alongsidePM.pmHasSelection(window.pmView)) {
-      q = window.__alongsidePM.pmSelectionText(window.pmView);
-    }
-    if (q) showRef(q);
+    const q = state.selection;
     hideRef(true);
     state.activeTurn = newId("turn");
     state.activeRequest = newId("req");

@@ -28,7 +28,7 @@ const state = {
   activeAbort: null,
   generationAbort: null,
   noModelTold: false,   // 无模型提醒只完整说一次
-  selection: null,      // 划选带来的引用
+  selection: null,      // 明确点击讨论入口后确认的待发送引用；普通编辑选区不写入
   dragSelecting: false, // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
   session: initialEnvelope?.session || localStorage.getItem("alongside.session") || ("s-" + Date.now()),
   activeTurn: null,

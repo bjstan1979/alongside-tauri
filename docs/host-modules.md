@@ -35,6 +35,9 @@
 
 - 版本化 BlockNote JSON、localStorage 键、SQLite/API 格式不变，不进行数据迁移。
 - 异步操作继续捕获工作区身份与代际；旧写入只提交被冻结的快照，不更新新工作区 UI。
+- 编辑选区 `selRange` 仅用于候选入口；点击“聊聊这句”/“说不清这里”后才创建
+  待发送的 `state.selection` 与带块 ID 的 `discussionQuote`。发送只消费已确认引用，
+  不读取当前编辑选区或重新定位；发送后保留的原文卡片不代表下轮仍会附带引用。
 - 编辑器仍动态加载原 `alongside-pm.js`，通过 `window.__alongsidePM` /
   `window.__alongsideBN` 对接。它是生成文件，本轮不拆包或改变加载方式。
 - 宿主编译成经典 IIFE，而非浏览器直接加载 ESM，保留 HTTP 与 `file://` 使用方式。

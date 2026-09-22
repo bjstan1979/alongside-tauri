@@ -8,7 +8,7 @@ import { dlogErr, dlogReq } from './logging.js';
 import { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, offerReplyAppend, removeMsgRow, showTyping } from './messages.js';
 import { callRealAPI, stripThink } from './model.js';
 import { useRealAPI } from './model-config.js';
-import { hideRef, showRef } from './selection.js';
+import { hideRef } from './selection.js';
 import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
 import { handleToolCalls } from './tool-runner.js';
@@ -116,11 +116,8 @@ async function send(options = {}){
   beginGenerating();
   bInput.value = ""; bInput.style.height = "auto";
   fitPlaceholderHeight();
-  let q = state.selection;
-  if(!q && window.pmView && window.pmView.hasFocus() && window.__alongsidePM.pmHasSelection(window.pmView)){
-    q = window.__alongsidePM.pmSelectionText(window.pmView);
-  }
-  if(q) showRef(q);
+  // Only an explicit discussion action can attach a passage to this message.
+  const q = state.selection;
   hideRef(true);   // 消费这次引用，但保留正在讨论的原文；下一条消息不自动重复附带。
   state.activeTurn = newId("turn");
   state.activeRequest = newId("req");

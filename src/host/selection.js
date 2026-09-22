@@ -12,7 +12,7 @@ function findParaByQuote(q){
   return hit ? { textContent: q, scrollIntoView: ()=>{}, classList: { add(){}, remove(){} } } : null;
 }
 
-/* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
+/* 编辑选区只是候选；仅点击讨论入口才写入待发送引用。 */
 let selRange = null, selNoteUid = null;
 
 function placeSelectionActions(rect){
@@ -111,10 +111,6 @@ export function bindSelection(){
         const PM = window.__alongsidePM;
         const text = PM.pmSelectionText(window.pmView).trim();
         const { from, to, empty } = window.pmView.state.selection;
-        bInput.placeholder = text.length >= 2
-          ? "就着选中的 " + text.length + " 字聊聊，不必先想清楚"
-          : "有半个想法，也可以说给我听";
-        fitPlaceholderHeight();
         if(empty || text.length < 2 || text.length > 2000){
           selBtn.style.display = "none";
           return;
@@ -122,7 +118,6 @@ export function bindSelection(){
         if(document.getElementById("hDrop")?.classList.contains("open")){ selBtn.style.display = "none"; return; }
         selRange = text;
         selNoteUid = state.noteUid;
-        showRef(text);
         const coords = window.pmView.coordsAtPos(from);
         placeSelectionActions({...coords, bottom:window.pmView.coordsAtPos(to).bottom});
         return;
@@ -130,7 +125,7 @@ export function bindSelection(){
       if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
       const range = sel.getRangeAt(0);
       if(!inWorkspace(range.commonAncestorContainer)){
-        // 焦点去了气泡等地：什么都不做，保住当前选区
+        // 焦点去了气泡等地：只隐藏候选入口，不改显式确认的引用。
         selBtn.style.display = "none";
         return;
       }
@@ -140,11 +135,6 @@ export function bindSelection(){
         selBtn.style.display = "none";
         return;
       }
-      const wantPh = text.length >= 2
-        ? "就着选中的 " + text.length + " 字聊聊，不必先想清楚"
-        : "有半个想法，也可以说给我听";
-      if(bInput.placeholder !== wantPh) bInput.placeholder = wantPh;   // 变化时才赋值，避免无谓重排
-      fitPlaceholderHeight();
       // 上限 2000：允许选中一整节/长段（如整块「参考信息」），之前 400 会把整节选中拒之门外
       if(sel.isCollapsed || text.length < 2 || text.length > 2000){
         selBtn.style.display = "none";
@@ -152,7 +142,6 @@ export function bindSelection(){
       }
       selRange = text;
       selNoteUid = state.noteUid;
-      showRef(text);
       const rect = range.getBoundingClientRect();
       placeSelectionActions(rect);
     }, 120);
@@ -176,7 +165,6 @@ export function bindSelection(){
       if(sel.isCollapsed || text.length < 2 || text.length > 2000) return;
       selRange = text;
       selNoteUid = state.noteUid;
-      showRef(text);
       const rect = range.getBoundingClientRect();
       placeSelectionActions(rect);
     }, 60);
@@ -189,11 +177,10 @@ export function bindSelection(){
     const unclear = !!e.target.closest("#selUnclearBtn");
     if(unclear && state.generating){ showToast("等这次回应结束，再一起聊这句。"); return; }
     if(unclear && bInput.value.trim()){ showToast("输入框里还有没发的话，先发送或留空，再聊这句。"); return; }
-    state.selection = selRange;
     selBtn.style.display = "none";
-    toggleBubble(true);
-    // 引用留在对话顶部，等用户补一句话一起发
+    // 显式确认引用，并在聊天框夺走焦点前捕获原选区的稳定块 ID。
     showRef(selRange);
+    toggleBubble(true);
     if(unclear){
       bInput.value = "这里我还说不清。先陪我捋一下，不改正文。";
       send({readOnly:true});

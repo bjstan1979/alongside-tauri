@@ -47,20 +47,61 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
       await setEditorHTML('<h1>红楼梦的那些事</h1><p>同一句话，也可能出现在不同的地方。</p>'+Array.from({length:18},(_,i)=>'<p>第'+i+'段：我们先把这一段的来龙去脉写清楚，再慢慢讨论。</p>').join('')+'<p>同一句话，也可能出现在不同的地方。</p><p>这一次，我们谈的是最后的告别。</p>',"引用定位测试");
       await toolSaveNote(null,true);
     });
-    const select=async(text,last=false)=>{
+    const select=async(text,last=false,discuss=true)=>{
       await page.evaluate(({text,last})=>{
         const v=pmView;let ranges=[];
         v.state.doc.descendants((node,pos)=>{if(node.isText && node.text.includes(text)){const from=pos+node.text.indexOf(text);ranges.push({from,to:from+text.length});}});
         const r=last?ranges.at(-1):ranges[0];v.focus();v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc,r.from,r.to)).scrollIntoView());
         document.dispatchEvent(new Event("selectionchange"));
       },{text,last});
-      await page.waitForFunction(t=>document.querySelector("#bRef").classList.contains("show") && document.querySelector("#bRefText").textContent===t,text);
+      await page.locator('#selChatBtn').waitFor({state:'visible'});
+      if(discuss){
+        await page.locator('#selChatBtn').click();
+        await page.waitForFunction(t=>state.selection===t && document.querySelector('#bRefText').textContent===t,text);
+      }
     };
+    const requests=[];
+    await page.route("**/layout-model/chat/completions",async route=>{
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({contentType:"text/event-stream",body:'data: '+JSON.stringify({choices:[{delta:{content:"我读到的是，告别还没有真正结束。\n\n".repeat(24)}}]})+'\n\ndata: [DONE]\n\n'});
+    });
+    await page.evaluate(()=>localStorage.setItem("alongside.cfg",JSON.stringify({base:location.origin+"/layout-model",key:"fixture",model:"layout"})));
     const quote="同一句话，也可能出现在不同的地方。";
+    const beforeEditing=await page.evaluate(()=>workspaceHTML());
     await page.emulateMedia({reducedMotion:"reduce"});
+    await select(quote,false,false);
+    check('ordinary selection does not create a pending quote or change chat placeholder',await page.evaluate(()=>state.selection===null && discussionQuote===null && !document.querySelector('#bRef').classList.contains('show') && !bInput.placeholder.includes('选中')));
+    // Local clipboard events exercise copy/cut/paste without reading or changing the OS clipboard.
+    const moved=await page.evaluate(()=>{
+      const v=window.__alongsideBN._editor._tiptapEditor.view, clipboard=new DataTransfer();
+      v.dom.dispatchEvent(new ClipboardEvent('copy',{clipboardData:clipboard,bubbles:true,cancelable:true}));
+      const copied=clipboard.getData('text/plain');
+      v.dom.dispatchEvent(new ClipboardEvent('cut',{clipboardData:clipboard,bubbles:true,cancelable:true}));
+      v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.atEnd(v.state.doc)).scrollIntoView());
+      v.dom.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clipboard,bubbles:true,cancelable:true}));
+      return {copied,text:v.state.doc.textContent};
+    });
+    assert.equal(moved.copied.trim(),quote,JSON.stringify(moved));
+    await page.waitForFunction(t=>pmView.state.doc.textContent.trim().endsWith(t),quote);
+    check('copy/cut/paste moves text as a normal editor operation',true);
+    await page.locator('#bInput').fill('调整位置完成，接着讨论整体结构');
+    await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);
+    check('editing then chatting sends no quote to model or user message',!requests.at(-1).messages.at(-1).content.includes('【本轮选区') && await page.locator('#bThread .b-msg.user.b-quote').count()===0);
+    const stored=await page.evaluate(async()=>{
+      const r=await apiFetch('/api/messages?session='+encodeURIComponent(state.session)+'&limit=50');return await r.json();
+    });
+    check('ordinary editing quote is not persisted as user intent',stored.messages.filter(m=>m.role==='user').every(m=>!m.quote));
+    await select('这一次，我们谈的是最后的告别。',false,false);
+    await page.evaluate(async()=>{bInput.value='编辑器仍有焦点时发送';await send();});
+    check('send does not fall back to the focused editor selection',!requests.at(-1).messages.at(-1).content.includes('【本轮选区'));
+    await page.evaluate(html=>setEditorHTML(html,'恢复引用定位测试正文'),beforeEditing);
+    requests.length=0;
     await select(quote,true);
     const source=await page.evaluate(()=>workspaceHTML());
-    check("selection shows full quote immediately",await page.locator("#bRefText").innerText()===quote);
+    check("explicit discussion click shows the full quote",await page.locator("#bRefText").innerText()===quote);
+    const confirmedIds=await page.evaluate(()=>discussionQuote.ids);
+    await select('这一次，我们谈的是最后的告别。',false,false);
+    check('ordinary selection cannot overwrite an explicitly confirmed quote',await page.evaluate(t=>state.selection===t && discussionQuote.text===t,quote));
     await page.locator("#bInput").fill("你读到这里是什么感觉？");
     await page.evaluate(()=>document.querySelector(".page").scrollTop=0);
     await page.locator("#bRefText").click();
@@ -72,29 +113,37 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
       return document.querySelector(".page").scrollTop>0 && target.top>=112 && target.bottom<=innerHeight;
     });
     check("quote click scrolls without editing",await page.evaluate(()=>workspaceHTML())===source);
-    const requests=[];
-    await page.route("**/layout-model/chat/completions",async route=>{
-      requests.push(route.request().postDataJSON());
-      await route.fulfill({contentType:"text/event-stream",body:'data: '+JSON.stringify({choices:[{delta:{content:"我读到的是，告别还没有真正结束。\n\n".repeat(24)}}]})+'\n\ndata: [DONE]\n\n'});
-    });
-    await page.evaluate(()=>localStorage.setItem("alongside.cfg",JSON.stringify({base:location.origin+"/layout-model",key:"fixture",model:"layout"})));
-    await page.locator("#bSend").click();await page.waitForFunction(()=>!state.generating && document.querySelector("#bThread").textContent.includes("告别还没有"));
+    await select(quote,false,false);
+    // Even sending while another identical passage has editor focus must keep the
+    // explicitly confirmed source, not re-resolve the quote from the live selection.
+    await page.evaluate(()=>send());
+    await page.waitForFunction(()=>!state.generating && document.querySelector("#bThread").textContent.includes("告别还没有"));
+    assert.deepEqual(await page.evaluate(()=>discussionQuote.ids),confirmedIds);
+    check('sending preserves confirmed block IDs despite an identical editing selection',true);
     check("sent quote stays pinned and pending quote is consumed",await page.locator("#bRefText").innerText()===quote && await page.locator("#bRef").isVisible() && await page.evaluate(()=>state.selection===null));
     check("model receives actual selected passage",requests[0].messages.at(-1).content.includes(quote));
     const scrollBefore=await page.evaluate(()=>document.querySelector(".page").scrollTop);
     await page.locator("#bThread").evaluate(e=>e.scrollTop=0);
     check("long replies scroll independently with input visible",await page.locator("#bSend").isVisible() && await page.locator("#bThread").evaluate(e=>e.scrollHeight>e.clientHeight) && await page.evaluate(()=>document.querySelector(".page").scrollTop)===scrollBefore);
     await page.screenshot({path:path.join(tmp,"chat-quote-desktop.png")});
+    await select('这一次，我们谈的是最后的告别。',false,false);
+    check('editing after sending does not reactivate the pinned quote',await page.evaluate(t=>state.selection===null && discussionQuote.text===t,quote));
     await page.locator("#bInput").fill("我们继续聊");await page.locator("#bSend").click();await page.waitForFunction(()=>!state.generating);
-    check("next message does not silently repeat quotation",!requests.at(-1).messages.at(-1).content.includes(quote));
+    check("next message does not silently repeat quotation",!requests.at(-1).messages.at(-1).content.includes('【本轮选区'));
+    await select(quote);
     await page.locator("#bRefX").click();
     check("quote dismiss clears context",!await page.locator("#bRef").isVisible() && await page.evaluate(()=>discussionQuote===null && state.selection===null));
+    await select(quote,false,false);
+    await page.evaluate(async()=>{bInput.value='已经移除引用的消息';await send();});
+    check('dismissed quote cannot be resurrected by a remaining selection',!requests.at(-1).messages.at(-1).content.includes('【本轮选区'));
     await page.evaluate(()=>{
       const v=pmView;let from,to;
       v.state.doc.descendants((n,pos)=>{if(n.isText && n.text.includes("同一句话"))from=pos;if(n.isText && n.text.includes("最后的告别"))to=pos+n.text.length;});
       v.focus();v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc,from,to)));
       document.dispatchEvent(new Event("selectionchange"));
     });
+    await page.locator('#selChatBtn').waitFor({state:'visible'});
+    await page.locator('#selChatBtn').click();
     await page.waitForFunction(()=>discussionQuote?.ids.length===2);
     await page.locator("#bRefText").click();
     check("multi-paragraph quote retains both source blocks",await page.evaluate(()=>discussionQuote.text.includes("同一句话") && discussionQuote.text.includes("最后的告别") && quoteBlocks().filter(n=>discussionQuote.ids.includes(n.closest('[data-id]')?.dataset.id)).every(n=>getComputedStyle(n).outlineStyle==="solid")));
