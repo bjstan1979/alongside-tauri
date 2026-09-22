@@ -10,6 +10,8 @@ const REDIRECT = 'http://localhost:51121/oauth-callback';
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
 const ENDPOINTS = ['https://daily-cloudcode-pa.googleapis.com','https://daily-cloudcode-pa.sandbox.googleapis.com','https://cloudcode-pa.googleapis.com'];
+const IMAGE_MODEL = 'gemini-3.1-flash-image';
+const IMAGE_RATIOS = ['1:1','2:3','3:2','3:4','4:3','4:5','5:4','9:16','16:9','21:9'];
 const SCOPES = ['aicode','cloud-platform','userinfo.email','userinfo.profile','cclog','experimentsandconfigs'].map(x=>'https://www.googleapis.com/auth/'+x);
 // Public installed-app client, not an account credential. Keep private client overrides server-side.
 const CLIENT_ID = Buffer.from('MTA3MTAwNjA2MDU5MS10bWhzc2luMmgyMWxjcmUyMzV2dG9sb2poNGc0MDNlcC5hcHBzLmdvb2dsZXVzZXJjb250ZW50LmNvbQ==','base64').toString();
@@ -29,12 +31,94 @@ function projectId(data){
   for(const key of ['projects','cloudaicompanionProjects']) if(Array.isArray(data[key])) for(const item of data[key]){const id=projectId(item);if(id)return id;}
   return null;
 }
-function catalog(data){
+function catalog(data,{image=false}={}){
   if(!record(data?.models)) return [];
-  return Object.entries(data.models).filter(([id,v])=>record(v) && /^gemini-[a-z0-9.-]+$/i.test(id) && !/image|embedding|tts|tab|chat/i.test(id)).map(([id,v])=>({
+  return Object.entries(data.models).filter(([id,v])=>record(v) && (image ? id===IMAGE_MODEL && v.isInternal!==true : /^gemini-[a-z0-9.-]+$/i.test(id) && !/image|embedding|tts|tab|chat/i.test(id))).map(([id,v])=>({
     id, name:String(v.displayName || v.name || id).slice(0,160), modelEnum:typeof v.model==='string'?v.model:null,
     maxTokens:Number(v.maxOutputTokens)||65536,
   }));
+}
+const EFFORTS=['low','medium','high'];
+function effortVariant(model){
+  const label=/^(.*?)\s*\((low|medium|high)\)\s*$/i.exec(model.name);
+  if(label)return {family:label[1].trim().toLowerCase(),effort:label[2].toLowerCase()};
+  const id=/^(.*)-(low|medium|high)$/.exec(model.id);
+  return id?{family:id[1],effort:id[2]}:null;
+}
+function thinkingEfforts(models,model){
+  const variant=effortVariant(model);
+  return variant?EFFORTS.filter(e=>models.some(m=>{const v=effortVariant(m);return v?.family===variant.family&&v.effort===e;})):EFFORTS;
+}
+function resolveThinkingModel(models,id,effort){
+  if(effort!==undefined&&!EFFORTS.includes(effort))throw new ProviderError('无效的思考等级。',400);
+  const selected=models.find(m=>m.id===id);if(!selected||!effort)return selected;
+  const variant=effortVariant(selected);if(!variant)return selected;
+  const candidates=models.filter(m=>{const v=effortVariant(m);return v?.family===variant.family&&v.effort===effort;});
+  if(!candidates.length)throw new ProviderError('当前模型不支持所选思考等级，请在设置中改为默认或可用等级。',400);
+  // Pi's agent-compatible high alias is preferred when the catalog advertises both.
+  return candidates.find(m=>m.id==='gemini-pro-agent')||candidates[0];
+}
+function thinkingConfig(model,effort,maxTokens){
+  if(effort===undefined)return undefined;
+  if(!EFFORTS.includes(effort))throw new ProviderError('无效的思考等级。',400);
+  // Cloud Code uses Pi's thinkingBudget wire contract, not the public Interactions API.
+  let budget=effort==='high'?-1:effort==='medium'?4000:1000;
+  if(model.startsWith('gemini-3.5-flash')||model==='gemini-3-flash-agent')budget=effort==='high'?10000:effort==='medium'?4000:1000;
+  if(model.startsWith('gemini-3.1-pro')||model==='gemini-pro-agent')budget=effort==='high'?10001:1001;
+  return {includeThoughts:true,thinkingBudget:budget<0?budget:Math.min(budget,Math.max(1,maxTokens-1))};
+}
+function buildImageRequest(prompt,project,aspectRatio='1:1'){
+  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>8000)throw new ProviderError('图片描述需为 1 至 8000 字。',400);
+  if(!IMAGE_RATIOS.includes(aspectRatio))throw new ProviderError('不支持的图片比例。',400);
+  return {project,model:IMAGE_MODEL,request:{
+    contents:[{role:'user',parts:[{text:prompt.trim()}]}],
+    systemInstruction:{role:'user',parts:[{text:'You are an AI image generator. Generate images based on user descriptions. Focus on creating high-quality, visually appealing images that match the user\'s request.'}]},
+    generationConfig:{imageConfig:{aspectRatio},candidateCount:1},
+  },requestType:'agent',userAgent:'antigravity',requestId:'agent/'+crypto.randomUUID()+'/'+Date.now()+'/'+crypto.randomUUID()+'/1'};
+}
+function imageDataUrl(part){
+  const {mimeType,data}=part||{};
+  if(!['image/png','image/jpeg','image/webp','image/gif'].includes(mimeType) || typeof data!=='string' || !data.length || data.length>16*1024*1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data))throw new ProviderError('Google 返回的图片数据无效或过大。');
+  const bytes=Buffer.from(data,'base64');
+  const valid=mimeType==='image/png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+    :mimeType==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255
+    :mimeType==='image/gif'?/^GIF8[79]a$/.test(bytes.subarray(0,6).toString())
+    :bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP';
+  if(!valid || bytes.toString('base64').replace(/=+$/,'')!==data.replace(/=+$/,''))throw new ProviderError('Google 返回的图片编码无效。');
+  return 'data:'+mimeType+';base64,'+bytes.toString('base64');
+}
+async function collectImage(response,signal){
+  if(!response.body)throw new ProviderError('Google 没有返回图片响应流。');
+  const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',total=0,dataUrl=null,finished=false;
+  function event(frame){
+    const raw=frame.split(/\r?\n/).filter(s=>s.startsWith('data:')).map(s=>s.slice(5).trimStart()).join('\n').trim();
+    if(!raw||raw==='[DONE]')return;
+    let d;try{d=JSON.parse(raw);}catch{throw new ProviderError('Google 图片响应流格式无效。');}
+    if(d.error||d.response?.error)throw new ProviderError('Google 图片生成失败，请重试。');
+    d=d.response||d;
+    if(d.promptFeedback?.blockReason)throw new ProviderError('Google 拒绝了这次图片请求，请调整描述。');
+    const c=d.candidates?.[0];if(!c)return;
+    if(c.finishReason){if(c.finishReason!=='STOP')throw new ProviderError('Google 未能完成图片生成，请调整描述后重试。');finished=true;}
+    for(const p of c.content?.parts||[])if(p.inlineData&&!p.thought){const image=imageDataUrl(p.inlineData);if(!dataUrl)dataUrl=image;}
+  }
+  try{
+    for(;;){
+      signal.throwIfAborted();
+      const readSignal=AbortSignal.any([signal,AbortSignal.timeout(total?30000:60000)]);
+      const packet=await new Promise((resolve,reject)=>{
+        const abort=()=>reject(readSignal.reason);
+        readSignal.addEventListener('abort',abort,{once:true});
+        reader.read().then(resolve,reject).finally(()=>readSignal.removeEventListener('abort',abort));
+      });
+      if(packet.done){buffer+=decoder.decode();if(buffer.trim())event(buffer);break;}
+      total+=packet.value.length;if(total>24*1024*1024)throw new ProviderError('Google 图片响应超出大小限制。');
+      buffer+=decoder.decode(packet.value,{stream:true});let match;
+      while((match=/\r?\n\r?\n/.exec(buffer))){event(buffer.slice(0,match.index));buffer=buffer.slice(match.index+match[0].length);}
+    }
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  if(!finished)throw new ProviderError('Google 图片响应提前结束，请重试。');
+  if(!dataUrl)throw new ProviderError('Google 未返回图片，请调整描述后重试。');
+  return dataUrl;
 }
 function text(content){
   if(typeof content==='string') return content;
@@ -76,6 +160,8 @@ function buildRequest(body, project, model){
     generationConfig:{temperature:Number.isFinite(body.temperature)?Math.min(2,Math.max(0,body.temperature)):0.7,maxOutputTokens:Math.min(model.maxTokens,Math.max(1,Number(body.max_tokens)||16384))},
     sessionId:crypto.randomBytes(8).readBigInt64LE().toString(),
     labels:{last_step_index:String(contents.length-1),request_id:trajectory+'-'+body.messages.filter(m=>m.role==='assistant').length,trajectory_id:trajectory,used_claude:'false',used_claude_conservative:'false',used_non_gemini_model:'false',...(model.modelEnum?{model_enum:model.modelEnum}:{})}};
+  const thinking=thinkingConfig(model.id,body.reasoning_effort,request.generationConfig.maxOutputTokens);
+  if(thinking)request.generationConfig.thinkingConfig=thinking;
   if(body.tools?.length){
     if(!Array.isArray(body.tools) || body.tools.length>100)throw new ProviderError('无效的工具定义。',400);
     request.tools=[{functionDeclarations:body.tools.map(t=>{
@@ -89,7 +175,7 @@ function buildRequest(body, project, model){
 function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientId=process.env.ALONGSIDE_ANTIGRAVITY_CLIENT_ID||CLIENT_ID,clientSecret=process.env.ALONGSIDE_ANTIGRAVITY_CLIENT_SECRET||CLIENT_SECRET,listen=true}={}){
   const file=path.join(root,'.alongside-antigravity.json');
   let accounts=Object.create(null),listener=null,listenerStarting=null;
-  const pending=new Map(),epochs=new Map(),refreshing=new Map(),catalogs=new Map();
+  const pending=new Map(),epochs=new Map(),refreshing=new Map(),catalogs=new Map(),imageCatalogs=new Map(),imageBusy=new Set(),imageActive=new Map();
   try{
     const data=JSON.parse(fs.readFileSync(file,'utf8'));
     if(data.schema!==1 || !record(data.accounts))throw new Error('schema');
@@ -165,7 +251,7 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
       const bytes=crypto.createHash('sha1').update('antigravity:'+(email||user)).digest().subarray(0,16);bytes[6]=(bytes[6]&15)|80;bytes[8]=(bytes[8]&63)|128;
       const hex=bytes.toString('hex'),fallback=hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
       saveAccount(user,{access:d.access_token,refresh:d.refresh_token,expires:now()+d.expires_in*1000,project:project||fallback,email});
-      pending.delete(user);catalogs.delete(user);return status(user);
+      pending.delete(user);catalogs.delete(user);imageCatalogs.delete(user);return status(user);
     }catch(err){if(pending.get(user)===p){p.error=err instanceof ProviderError?err.message:'授权未完成，请重新登录。';p.busy=false;}throw err;}
   }
   async function ensureListener(){
@@ -186,15 +272,17 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
     }).finally(()=>{listenerStarting=null;});return listenerStarting;
   }
   async function start(user){
+    imageActive.get(user)?.abort(new ProviderError('授权已取消或账号已切换。',409));
     epochs.set(user,epoch(user)+1);refreshing.delete(user);
     const verifier=crypto.randomBytes(32).toString('base64url'),state=crypto.randomBytes(32).toString('base64url');
     pending.set(user,{verifier,state,expires:now()+10*60*1000,busy:false});
     const params=new URLSearchParams({client_id:clientId,response_type:'code',redirect_uri:REDIRECT,scope:SCOPES.join(' '),code_challenge:crypto.createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state,access_type:'offline',prompt:'consent'});
     return {url:AUTH+'?'+params,automatic:await ensureListener(),expiresIn:600};
   }
-  function logout(user){epochs.set(user,epoch(user)+1);pending.delete(user);catalogs.delete(user);refreshing.delete(user);saveAccount(user,null);return status(user);}
-  async function models(user,{force=false,signal}={}){
-    const e=epoch(user),a=await access(user),cached=catalogs.get(user);
+  function logout(user){imageActive.get(user)?.abort(new ProviderError('授权已取消或账号已切换。',409));epochs.set(user,epoch(user)+1);pending.delete(user);catalogs.delete(user);imageCatalogs.delete(user);refreshing.delete(user);saveAccount(user,null);return status(user);}
+  async function models(user,{force=false,signal,image=false}={}){
+    const cache=image?imageCatalogs:catalogs;
+    const e=epoch(user),a=await access(user),cached=cache.get(user);
     current(user,e);signal?.throwIfAborted();
     if(!force&&cached&&cached.expires>now())return cached.models;
     const found=new Map();let lastStatus=503;
@@ -202,15 +290,39 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
       signal?.throwIfAborted();
       try{
         const r=await request(endpoint+'/v1internal:fetchAvailableModels',{method:'POST',headers:headers(a.access),body:JSON.stringify({project:a.project}),signal},8000);
-        lastStatus=r.status;if(r.ok)for(const m of catalog(await r.json()))if(!found.has(m.id))found.set(m.id,{...m,endpoint});
+        lastStatus=r.status;if(r.ok)for(const m of catalog(await r.json(),{image}))if(!found.has(m.id))found.set(m.id,{...m,endpoint});
         if([401,429].includes(r.status))break;
       }catch(err){if(signal?.aborted)throw err;}
     }
-    current(user,e);if(!found.size)throw errorFor(lastStatus===200?403:lastStatus);
-    const result=[...found.values()].sort((a,b)=>a.name.localeCompare(b.name));catalogs.set(user,{expires:now()+10*60*1000,models:result});return result;
+    current(user,e);if(!found.size){if(image&&lastStatus===200)throw new ProviderError('当前 Google 账号不可用 '+IMAGE_MODEL+'，请检查账号权限。',403);throw errorFor(lastStatus===200?403:lastStatus);}
+    const result=[...found.values()].sort((a,b)=>a.name.localeCompare(b.name));cache.set(user,{expires:now()+10*60*1000,models:result});return result;
+  }
+  async function generateImage(user,prompt,{signal,aspectRatio='1:1'}={}){
+    // Validate before any billable request; never substitute a different model.
+    const payload=buildImageRequest(prompt,'',aspectRatio),e=epoch(user);
+    const operation=new AbortController(),deadline=AbortSignal.timeout(180000),combined=AbortSignal.any([operation.signal,deadline,...(signal?[signal]:[])]);
+    combined.throwIfAborted();const a=await access(user);current(user,e);combined.throwIfAborted();
+    const key=a.email?.toLowerCase()||a.project||user;
+    if(imageBusy.has(key))throw new ProviderError('这个 Google 账号已有图片正在生成，请等它完成后再试。',409);
+    imageBusy.add(key);
+    imageActive.set(user,operation);
+    try{
+      const available=await models(user,{signal:combined,image:true}),model=available.find(m=>m.id===IMAGE_MODEL);
+      if(!model)throw new ProviderError('当前 Google 账号不可用 '+IMAGE_MODEL+'。',403);
+      payload.project=a.project;current(user,e);combined.throwIfAborted();
+      const response=await request(model.endpoint+'/v1internal:streamGenerateContent?alt=sse',{method:'POST',headers:headers(a.access),body:JSON.stringify(payload),signal:combined},180000);
+      current(user,e);
+      if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});throw errorFor(response.status);}
+      const dataUrl=await collectImage(response,combined);current(user,e);combined.throwIfAborted();
+      return {dataUrl,model:IMAGE_MODEL};
+    }catch(err){
+      if(signal?.aborted)throw signal.reason;
+      if(err?.name==='TimeoutError'||deadline.aborted)throw new ProviderError('Google 图片生成超时，请稍后重试。',504);
+      throw err;
+    }finally{imageBusy.delete(key);if(imageActive.get(user)===operation)imageActive.delete(user);}
   }
   async function generate(user,body,{signal,onChunk}={}){
-    const e=epoch(user),available=await models(user,{signal}),model=available.find(m=>m.id===body.model);
+    const e=epoch(user),available=await models(user,{signal}),model=resolveThinkingModel(available,body.model,body.reasoning_effort);
     if(!model)throw new ProviderError('此 Gemini 模型不在当前账号的可用列表，请刷新模型列表。',400);
     const a=await access(user);current(user,e);const payload=buildRequest(body,a.project,model);
     const response=await request(model.endpoint+'/v1internal:streamGenerateContent?alt=sse',{method:'POST',headers:headers(a.access),body:JSON.stringify(payload),signal},180000);
@@ -252,6 +364,6 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
     return {choices:[choice]};
   }
   const sweep=setInterval(()=>{for(const [u,p]of pending)if(p.expires<=now())pending.delete(u);if(!pending.size&&listener){listener.close();listener=null;}},30000);sweep.unref();
-  return {status,start,finish,logout,models,generate,close(){clearInterval(sweep);listener?.closeAllConnections();listener?.close();}};
+  return {status,start,finish,logout,models,generate,generateImage,close(){for(const ctrl of imageActive.values())ctrl.abort();clearInterval(sweep);listener?.closeAllConnections();listener?.close();}};
 }
-module.exports={createAntigravity,buildRequest,catalog,projectId,ProviderError,REDIRECT};
+module.exports={createAntigravity,buildRequest,buildImageRequest,collectImage,imageDataUrl,catalog,projectId,ProviderError,REDIRECT,IMAGE_MODEL,IMAGE_RATIOS,thinkingEfforts,resolveThinkingModel};

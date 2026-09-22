@@ -1,7 +1,8 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const {createAntigravity,buildRequest,catalog,REDIRECT}=require('../alongside-antigravity');
+const {createAntigravity,buildRequest,buildImageRequest,collectImage,imageDataUrl,IMAGE_MODEL,catalog,REDIRECT,thinkingEfforts,resolveThinkingModel}=require('../alongside-antigravity');
+const PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1ZkAAAAASUVORK5CYII=';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status});
 const model={id:'gemini-fixture',name:'Gemini Fixture',maxTokens:4096};
 const frame=data=>'data: '+JSON.stringify({response:{candidates:[data]}})+'\r\n\r\n';
@@ -14,7 +15,7 @@ function fixture(t){
     if(url.includes('/token')){const p=new URLSearchParams(options.body);if(p.get('grant_type')==='refresh_token')state.refreshes++;return json({access_token:'access-fixture-secret',refresh_token:'refresh-fixture-secret',expires_in:3600});}
     if(url.includes('userinfo'))return json({email:'fixture@example.test'});
     if(url.includes('loadCodeAssist'))return json({cloudaicompanionProject:{id:'fixture-project'}});
-    if(url.includes('fetchAvailableModels'))return json({models:{'gemini-fixture':{displayName:'Gemini Fixture',model:'MODEL_GEMINI',maxOutputTokens:4096},'claude-fixture':{displayName:'not Google'},'gemini-image':{}}});
+    if(url.includes('fetchAvailableModels'))return json({models:{'gemini-fixture':{displayName:'Gemini Fixture',model:'MODEL_GEMINI',maxOutputTokens:4096},'claude-fixture':{displayName:'not Google'},'gemini-image':{},[IMAGE_MODEL]:{displayName:'Gemini Image'}}});
     if(url.includes('streamGenerateContent')){
       const bytes=new TextEncoder().encode(state.stream);let i=0;
       return new Response(new ReadableStream({pull(c){if(i===bytes.length)c.close();else c.enqueue(bytes.slice(i,i+=Math.min(3,bytes.length-i)));}}));
@@ -114,4 +115,73 @@ test('truncated/error/safety-blocked streams cannot masquerade as completed answ
   }
   const ctrl=new AbortController();ctrl.abort(new Error('stopped'));
   await assert.rejects(p.generate('alice',{model:model.id,messages:[{role:'user',content:'hi'}]},{signal:ctrl.signal}),/stopped/);
+});
+test('image wire request fixes the exact model, preserves prompt/ratio and validates inputs',()=>{
+  const p=buildImageRequest(' 中文插画 ','project','16:9');
+  assert.equal(p.model,IMAGE_MODEL);assert.equal(p.request.contents[0].parts[0].text,'中文插画');
+  assert.deepEqual(p.request.generationConfig,{imageConfig:{aspectRatio:'16:9'},candidateCount:1});
+  for(const prompt of ['',null,'x'.repeat(8001)])assert.throws(()=>buildImageRequest(prompt,'p'));
+  assert.throws(()=>buildImageRequest('a','p','invalid'));
+  assert.equal(imageDataUrl({mimeType:'image/png',data:PNG}),'data:image/png;base64,'+PNG);
+  for(const p of [{mimeType:'image/svg+xml',data:PNG},{mimeType:'image/png',data:Buffer.from('<script>x</script>').toString('base64')},{mimeType:'image/png',data:'!INVALID!'}])assert.throws(()=>imageDataUrl(p));
+});
+test('image generation uses separate catalog and original OAuth account with no other model fallback',async t=>{
+  const {provider:p,state,login}=fixture(t);await login();
+  state.stream=frame({content:{parts:[{text:'hidden',thought:true},{inlineData:{mimeType:'image/png',data:PNG}}]},finishReason:'STOP'}).trimEnd();
+  const result=await p.generateImage('alice','生成一张画',{aspectRatio:'3:2'});
+  assert.equal(result.model,IMAGE_MODEL);assert.ok(result.dataUrl.endsWith(PNG));
+  const requests=state.requests.filter(r=>r.url.includes('streamGenerateContent'));assert.equal(requests.length,1);
+  const body=JSON.parse(requests[0].options.body);assert.equal(body.model,IMAGE_MODEL);assert.equal(body.project,'fixture-project');assert.equal(body.request.generationConfig.imageConfig.aspectRatio,'3:2');
+  assert.ok(!(await p.models('alice')).some(m=>m.id===IMAGE_MODEL));
+  await assert.rejects(p.generateImage('unconnected','a'),/登录/);
+  state.override=async url=>url.includes('streamGenerateContent')?json({secret:'NEVER-LEAK'},429):null;
+  await assert.rejects(p.generateImage('alice','quota'),e=>e.status===429&&!e.message.includes('NEVER-LEAK'));
+  assert.equal(state.requests.filter(r=>r.url.includes('streamGenerateContent')).length,2);
+});
+test('image missing in catalog fails closed without trying pro/image-01 or executing generation',async t=>{
+  const {provider:p,state,login}=fixture(t);await login();state.override=async url=>url.includes('fetchAvailableModels')?json({models:{'gemini-3-pro-image':{}}}):null;
+  await assert.rejects(p.generateImage('alice','test'),e=>e.status===403&&e.message.includes(IMAGE_MODEL));
+  assert.ok(!state.requests.some(r=>r.url.includes('streamGenerateContent')));
+});
+test('one image at a time per Google account, logout invalidates pending output and releases gate',async t=>{
+  const {provider:p,state,login}=fixture(t);await login();await login('bob');let release,entered;
+  const ready=new Promise(r=>entered=r);
+  state.override=async url=>{if(url.includes('streamGenerateContent')){entered();await new Promise(r=>release=r);}};
+  state.stream=frame({content:{parts:[{inlineData:{mimeType:'image/png',data:PNG}}]},finishReason:'STOP'});
+  const first=p.generateImage('alice','first');await ready;
+  await assert.rejects(p.generateImage('bob','second'),e=>e.status===409&&e.message.includes('正在生成'));
+  p.logout('alice');release();await assert.rejects(first,/取消|切换/);
+  state.override=null;assert.ok((await p.generateImage('bob','after')).dataUrl.endsWith(PNG));
+});
+test('image parser rejects truncation, text-only and safety/errors; abort cancels a stalled reader',async()=>{
+  for(const stream of [frame({content:{parts:[{inlineData:{mimeType:'image/png',data:PNG}}]}}),frame({content:{parts:[{text:'no image'}]},finishReason:'STOP'}),frame({finishReason:'SAFETY'}),'data: {"error":{"message":"secret"}}\n\n'])await assert.rejects(collectImage(new Response(stream),new AbortController().signal),e=>!e.message.includes('secret'));
+  const ctrl=new AbortController();let cancelled=false;
+  const pending=collectImage(new Response(new ReadableStream({cancel(){cancelled=true;}})),ctrl.signal);
+  ctrl.abort(new Error('cancel image'));await assert.rejects(pending,/cancel image/);assert.equal(cancelled,true);
+});
+test('thinking effort defaults to omission and maps explicit levels to Pi native budgets',()=>{
+  const body={messages:[{role:'user',content:'reason'}]};
+  assert.equal(buildRequest(body,'p',model).request.generationConfig.thinkingConfig,undefined);
+  for(const [effort,budget]of [['low',1000],['medium',4000],['high',-1]])assert.deepEqual(buildRequest({...body,reasoning_effort:effort},'p',model).request.generationConfig.thinkingConfig,{includeThoughts:true,thinkingBudget:budget});
+  const pro={...model,id:'gemini-pro-agent',maxTokens:16384};
+  assert.equal(buildRequest({...body,reasoning_effort:'high'},'p',pro).request.generationConfig.thinkingConfig.thinkingBudget,10001);
+  assert.equal(buildRequest({...body,reasoning_effort:'high',max_tokens:4096},'p',pro).request.generationConfig.thinkingConfig.thinkingBudget,4095);
+  assert.throws(()=>buildRequest({...body,reasoning_effort:'invalid'},'p',model),/思考等级/);
+  assert.equal(buildImageRequest('draw','p').request.generationConfig.thinkingConfig,undefined);
+});
+test('thinking runtime selection stays within the selected family and advertised catalog',()=>{
+  const models=[
+    {id:'gemini-3.8-flash-low',name:'Gemini 3.8 Flash (Low)'},
+    {id:'gemini-3.8-flash-high',name:'Gemini 3.8 Flash (High)'},
+    {id:'gemini-3.1-pro-low',name:'Gemini 3.1 Pro (Low)'},
+    {id:'gemini-3.1-pro-high',name:'Gemini 3.1 Pro (High)'},
+    {id:'gemini-pro-agent',name:'Gemini 3.1 Pro (High)'},
+  ];
+  assert.deepEqual(thinkingEfforts(models,models[0]),['low','high']);
+  assert.equal(resolveThinkingModel(models,models[0].id,'high').id,models[1].id);
+  assert.equal(resolveThinkingModel(models,models[0].id,undefined).id,models[0].id);
+  assert.equal(resolveThinkingModel(models,models[2].id,'high').id,'gemini-pro-agent');
+  assert.throws(()=>resolveThinkingModel(models,models[0].id,'medium'),/不支持/);
+  assert.throws(()=>resolveThinkingModel(models,models[0].id,'invalid'),/无效/);
+  assert.equal(resolveThinkingModel(models,'gemini-missing','high'),undefined);
 });

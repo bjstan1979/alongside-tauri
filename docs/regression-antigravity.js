@@ -2,6 +2,7 @@
 const {chromium}=require('playwright'),{spawn}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const tb=require('./_tb');
+process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('test condition timed out');}
 (async()=>{
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-antigravity-browser-'));
@@ -18,7 +19,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
     const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
-    await page.goto(base+'/alongside-notes.html');await tb.waitSettled(page);
+    await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});await tb.waitSettled(page);
     const settings=async()=>{await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();};
     await settings();await page.locator('#cfgBase').fill('https://api.example.test/v1');await page.locator('#cfgKey').fill('old-api-key');await page.locator('#cfgModel').fill('old-model');
     await page.locator('#cfgProvider').selectOption('antigravity');await page.locator('#agLogin').click();
@@ -32,7 +33,8 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.waitForFunction(()=>document.querySelector('#agModel').options.length===2);
     assert.ok((await page.locator('#agStatus').innerText()).includes('已连接 Google'));
     assert.equal(await page.locator('#agCallback').inputValue(),'');
-    await page.locator('#agModel').selectOption('gemini-test');await page.locator('#cfgSave').click();
+    await page.locator('#agModel').selectOption('gemini-test');assert.equal(await page.locator('#cfgThinking').inputValue(),'');
+    await page.locator('#cfgThinking').selectOption('high');await page.locator('#cfgSave').click();
     const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'antigravity');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'old-api-key');
     await page.locator('#bInput').click();
     const idle=()=>page.waitForFunction(()=>!state.generating&&!bSend.disabled);
@@ -40,23 +42,72 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await ask('读取笔记并回复');await idle();
     assert.ok((await page.locator('#bThread').innerText()).includes('Gemini 工具续接成功'));
     const hist=await page.evaluate(()=>fetchHistory());assert.ok(JSON.stringify(hist).includes('fixture-thought-signature'));
-    await page.reload();await tb.waitSettled(page);assert.equal(await page.evaluate(()=>cfg().provider),'antigravity');
+    const nativeRequests=fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+    assert.ok(nativeRequests.length>=2);assert.ok(nativeRequests.every(r=>r.request.generationConfig.thinkingConfig.thinkingBudget===-1));
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>cfg().provider),'antigravity');
+    assert.equal(await page.evaluate(()=>cfg().reasoning_effort),'high');
     await ask('再次回复');await idle();assert.ok((await page.locator('#bThread .b-msg.ai').last().innerText()).includes('Gemini 工具续接成功'));
     await ask('quota-test');await idle();assert.ok((await page.locator('#bThread').innerText()).includes('额度不足'));assert.equal(await page.locator('#tokModal').count(),0);
     await ask('truncated-test');await idle();assert.ok((await page.locator('#bThread').innerText()).includes('提前结束'));
     await ask('stop-test');await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('等待停止测试'));
     await page.locator('#bSend').click();await idle();await until(()=>fs.existsSync(path.join(tmp,'fixture-aborted')));
-    await settings();await page.locator('#cfgProvider').selectOption('openai');assert.equal(await page.locator('#cfgModel').inputValue(),'old-model');
+    // Actual image bridge, OAuth adapter, filesystem and editor; no CLI involved.
+    assert.equal((await api('image',{prompt:'x'},other)).status,409);
+    assert.equal((await api('image',{prompt:'x',aspect_ratio:'bad'})).status,400);
+    assert.equal((await api('image',{prompt:'quota-test'})).status,429);
+    await page.evaluate(async()=>{await setEditorHTML('<h1>图片测试</h1><p>图片锚点</p>','image fixture');await toolSaveNote(null,true);});
+    const callImage=prompt=>page.evaluate(async prompt=>executeToolCall({id:'image-call',function:{name:'insert_image',arguments:JSON.stringify({anchor_text:'图片锚点',prompt,aspect_ratio:'16:9'})}}),prompt);
+    const result=await callImage('生成一张插画');assert.equal(result.ok,true);
+    const imageUrl=await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='image').props.url);
+    assert.match(imageUrl,/^\/images\/img-.*\.png$/);assert.equal((await fetch(base+imageUrl)).status,200);
+    await page.waitForFunction(()=>[...document.querySelectorAll('#pmHost img')].some(i=>i.complete&&i.naturalWidth>0));
+    await page.evaluate(()=>toolSaveNote(null,true));await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+    assert.ok(await page.evaluate(url=>window.__alongsideBN.getDocument().some(b=>b.type==='image'&&b.props.url===url),imageUrl));
+    const countImages=()=>page.evaluate(()=>window.__alongsideBN.getDocument().filter(b=>b.type==='image').length);
+    const beforeCount=await countImages();
+    await page.evaluate(()=>{beginGenerating();window.pendingImage=TOOL_REGISTRY.insert_image.run({anchor_text:'图片锚点',prompt:'image-wait-stop'});});
+    await until(()=>fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').includes('image-wait-stop'));
+    await page.locator('#bSend').click();const stopped=await page.evaluate(async()=>{const r=await pendingImage;finishGenerating();return r;});
+    assert.equal(stopped.ok,false);assert.equal(await countImages(),beforeCount);await until(()=>fs.existsSync(path.join(tmp,'fixture-image-aborted')));
+    await page.evaluate(()=>{window.lateImage=TOOL_REGISTRY.insert_image.run({anchor_text:'图片锚点',prompt:'image-wait-switch'});});
+    await until(()=>fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').includes('image-wait-switch'));
+    await page.evaluate(()=>state.workspaceGeneration++);
+    const stale=await page.evaluate(()=>lateImage);assert.equal(stale.ok,false);assert.ok(stale.error.includes('工作区已切换'));assert.equal(await countImages(),beforeCount);
+    const imageBodies=fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse).filter(r=>r.model.includes('image'));
+    assert.ok(imageBodies.length>=3);assert.ok(imageBodies.every(r=>r.model==='gemini-3.1-flash-image'));
+    console.log('PASS: Gemini image generation, exact model/ratio, OAuth isolation, disk-backed insertion/reload, stop and stale-workspace fence');
+    const compatibleRequests=[];
+    await page.route('https://api.example.test/v1/chat/completions',async route=>{
+      compatibleRequests.push(JSON.parse(route.request().postData()));
+      await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({choices:[{message:{content:'effort fixture'},finish_reason:'stop'}]})});
+    });
+    await page.evaluate(async()=>{
+      const original=cfg();
+      try{for(const reasoning_effort of ['', 'low','medium','high']){
+        localStorage.setItem('alongside.cfg',JSON.stringify({...original,provider:'openai',model:'old-model',reasoning_effort}));
+        await callRealAPI('思考参数测试',null,null,{noTools:true});
+      }}finally{localStorage.setItem('alongside.cfg',JSON.stringify(original));}
+    });
+    assert.equal(compatibleRequests.length,4);assert.ok(!('reasoning_effort' in compatibleRequests[0]));
+    assert.deepEqual(compatibleRequests.slice(1).map(r=>r.reasoning_effort),['low','medium','high']);
+    await settings();assert.equal(await page.locator('#cfgThinking').inputValue(),'high');
+    await page.locator('#cfgProvider').selectOption('openai');assert.equal(await page.locator('#cfgModel').inputValue(),'old-model');
     await page.locator('#cfgProvider').selectOption('antigravity');await page.waitForFunction(()=>document.querySelector('#agStatus').textContent.includes('已连接'));
     await page.screenshot({path:path.join(tmp,'google-settings-desktop.png')});
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'google-settings-mobile.png')});
     assert.ok(await page.locator('#agLogin').isVisible());
+    await page.locator('#cfgThinking').selectOption('');await page.locator('#cfgSave').click();
+    assert.deepEqual(await page.evaluate(()=>modelThinkingParams(cfg())),{});
+    await page.locator('[data-settings-view="model"]').click();
+    await page.waitForFunction(()=>document.querySelector('#agStatus').textContent.includes('已连接'));
+    console.log('PASS: thinking effort UI persistence, native tool continuation budgets, compatible request parameters and default omission');
     assert.equal((await api('antigravity/status',undefined,other)).data.connected,false);
     for(const url of ['/.alongside-antigravity.json','/alongside-antigravity.js'])assert.equal((await fetch(base+url)).status,404);
     assert.ok(!JSON.stringify(await page.evaluate(()=>({...localStorage}))).includes('DO-NOT-LEAK'));
     assert.ok(!logs.includes('DO-NOT-LEAK'));
     await page.locator('#agLogout').click();await page.waitForFunction(()=>document.querySelector('#agStatus').textContent==='尚未连接 Google。');
     assert.equal((await api('antigravity/chat/completions',{model:'gemini-test',messages:[{role:'user',content:'hi'}]})).status,409);
+    assert.equal((await api('image',{prompt:'after logout'})).status,409);
     assert.deepEqual(errors,[]);
     console.log('PASS: Google OAuth UI, account isolation, native tool continuation/history, quota/error/stop, provider switching, credentials boundary');
     console.log('Artifacts: '+tmp);

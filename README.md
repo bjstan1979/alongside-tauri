@@ -73,7 +73,8 @@ npm start                       # 默认 0.0.0.0:8787，局域网可访问（需
 
 然后在本机打开 `http://localhost:8787/alongside-notes.html`，或从局域网设备打开 `http://<宿主机局域网IP>:8787/alongside-notes.html`。若页面与 API 分属不同 Origin，可通过逗号分隔的 `ALONGSIDE_ALLOWED_ORIGINS` 配置精确 CORS 白名单。桥接服务提供：
 
-- **mmx 图片生成**（MiniMax image-01，需 mmx CLI 已登录）
+- **Google Gemini 图片生成**（固定 `gemini-3.1-flash-image`，复用设置里的 Antigravity OAuth，不依赖 mmx CLI）
+- **思考等级**：模型设置支持默认／低／中／高，适配 Antigravity 与支持 `reasoning_effort` 的 OpenAI 兼容接口
 - **AnySearch 网络搜索 + 网页正文提取**（AI 可 search → extract 连用）
 - **SQLite 持久化**：笔记、完整对话历史、运行日志存 `alongside.db`，刷新自动恢复
 - **跨会话长期记忆**：存 `alongside.db` 的 `memories` 表（与笔记/对话一体，随库同备份）；设置面板可查看编辑，AI 在你明确要求记住时更新它
@@ -98,7 +99,7 @@ npm start                       # 默认 0.0.0.0:8787，局域网可访问（需
 |---|---|
 | `edit_workspace` | 11 种原子操作：insert_before/after、replace、replace_text、replace_range、delete、move_before/after、prepend/append、replace_all；按稳定 block ID 定位，单事务原子应用，失败整批拒绝 |
 | `set_title` | 修改笔记标题（标题是独立节点，不走正文编辑） |
-| `insert_image` | 结合笔记情绪创作画面描述 → 本机 mmx 生图 → 落盘 → 插入 art 节点（支持锚点定位） |
+| `insert_image` | 创作画面描述 → Google Antigravity 生图 → 本机落盘 → 插入 image 块（支持锚点定位和图片比例，逐张生成） |
 | `search_notes` / `load_note` | 找回写过的内容 / 打开历史笔记（AI 承担笔记管理职能） |
 | `save_note` / `new_note` | 保存 / 新开笔记（自动开新会话，旧对话永久保留） |
 | `web_search` / `web_extract` | 网络搜索 / 读取网页正文（带截断与注入防御） |
@@ -117,7 +118,7 @@ src/bn/island.jsx      编辑器岛 + window.__alongsidePM 契约面 + __alongsi
 src/bn/ai-protocol.js  AI Block Protocol 引擎（块投影/导图/流程图/事务栈）
 src/bn/advanced-blocks.js 16 种块 schema：diagram（Mermaid 预览/源码/分栏）、mindmap、Slash 菜单
 src/entry-pm.js        构建入口，暴露 window.__alongsidePM
-alongside-bridge.js    本地桥接（SQLite + mmx + 搜索 + 记忆 + 日志）
+alongside-bridge.js    本地桥接（SQLite + Google OAuth 生图 + 搜索 + 记忆 + 日志）
 alongside.db           SQLite（笔记/消息/事件/长期记忆，已 gitignore）
 ```
 

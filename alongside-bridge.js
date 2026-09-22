@@ -2,7 +2,7 @@
 /* 并肩 · 本地桥接服务（含 SQLite 数据库）
    职责：
    1. 静态托管 alongside-notes.html（含 /images/ 下落盘图片）
-   2. 调用本机 mmx CLI 生成图片
+   2. 通过 Google Antigravity OAuth 生成图片（gemini-3.1-flash-image）
    3. anysearch CLI 网络搜索
    4. SQLite 数据库：完整对话历史 + 笔记 + 运行日志（代替浏览器 localStorage）
    用法：node alongside-bridge.js [端口]   （默认 8787）
@@ -10,7 +10,7 @@
    数据库文件：同目录 alongside.db，可直接用 sqlite3 命令查看 */
 "use strict";
 const DocumentCodec = require('./alongside-core.js');
-const {createAntigravity,ProviderError} = require('./alongside-antigravity.js');
+const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
 const http = require("http");
 const zlib = require("zlib");
 const { execFile } = require("child_process");
@@ -339,23 +339,6 @@ function webExtract(url){
   return runAnySearch(["extract", "--url", parsed.href], 90000, 8 * 1024 * 1024);
 }
 
-/* ---------- mmx 图片生成 ---------- */
-function generateImage(prompt){
-  return new Promise((resolve, reject) => {
-    const out = path.join(os.tmpdir(), "alongside-img-" + Date.now() + "-" + Math.round(Math.random()*1e6) + ".png");
-    const args = ["image", "generate", "--prompt", prompt, "--out", out, "--quiet", "--non-interactive", "--timeout", "240"];
-    log("mmx:", args.join(" ").slice(0, 120) + "…");
-    execFile("mmx", args, { timeout: 250000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if(err){ fs.unlink(out, ()=>{}); return reject(new Error(err.message + (stderr ? "\n" + stderr.slice(0, 300) : ""))); }
-      fs.readFile(out, (e2, buf) => {
-        fs.unlink(out, ()=>{});
-        if(e2) return reject(new Error("生成成功但读取图片失败：" + e2.message));
-        resolve("data:image/png;base64," + buf.toString("base64"));
-      });
-    });
-  });
-}
-
 /* ---------- base64 图片落盘（P1-3：避免 dataUrl 撑爆 localStorage） ---------- */
 function saveDataUrlImage(dataUrl){
   return new Promise((resolve, reject) => {
@@ -432,7 +415,7 @@ for(const [method,name,handler] of [
   ['POST','login',({USER})=>antigravity.start(USER)],
   ['POST','complete',async({USER,req})=>antigravity.finish(USER,JSON.parse(await readBody(req,16384)).callback)],
   ['POST','logout',({USER})=>antigravity.logout(USER)],
-  ['GET','models',async({USER,u})=>({models:(await antigravity.models(USER,{force:u.searchParams.get('refresh')==='1'})).map(({id,name})=>({id,name}))})],
+  ['GET','models',async({USER,u})=>{const models=await antigravity.models(USER,{force:u.searchParams.get('refresh')==='1'});return {models:models.map(m=>({id:m.id,name:m.name,thinking_efforts:thinkingEfforts(models,m)}))};}],
 ]) route(method,'/api/antigravity/'+name,async ctx=>{
   ctx.res.setHeader('Cache-Control','no-store');
   try{return json(ctx.res,200,await handler(ctx));}
@@ -923,17 +906,22 @@ route("POST", "/api/extract", async ({ req, res }) => {
 });
 
 /* ---- 图片生成 ---- */
-route("POST", "/api/image", async ({ req, res }) => {
-  const { prompt } = JSON.parse(await readBody(req));
-  if(!prompt) return json(res, 400, { error: "prompt required" });
+route("POST", "/api/image", async ({ req, res, USER }) => {
+  const controller=new AbortController(),abort=()=>controller.abort(new Error('Client disconnected'));
+  res.once('close',abort);res.setHeader('Cache-Control','no-store');
   try{
-    const dataUrl = await generateImage(String(prompt).slice(0, 2000));
-    log("image OK:", String(prompt).slice(0, 60));
-    return json(res, 200, { dataUrl });
+    const body=JSON.parse(await readBody(req,65536));
+    const {dataUrl,model}=await antigravity.generateImage(USER,body?.prompt,{aspectRatio:body?.aspect_ratio,signal:controller.signal});
+    controller.signal.throwIfAborted();
+    const url=await saveDataUrlImage(dataUrl);
+    if(controller.signal.aborted)return;
+    log("image OK:",model);
+    return json(res,200,{url,model});
   }catch(err){
-    log("image FAIL:", String(err.message).slice(0, 200));
-    return json(res, 500, { error: err.message });
-  }
+    if(controller.signal.aborted)return;
+    const message=err instanceof ProviderError?err.message:'Google 图片生成未完成，请重试。';
+    return json(res,err instanceof ProviderError||err instanceof HttpError?err.status:err instanceof SyntaxError?400:502,{error:message});
+  }finally{res.off('close',abort);}
 });
 
 /* ---- 图片落盘 ---- */
