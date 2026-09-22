@@ -911,14 +911,14 @@ body{ --toolbar-height:112px; }
 .b-avatar{ flex-shrink:0; }
 .b-head > .ph-chats{ display:none; }
 .settings,.notes-panel{ top:72px; max-width:calc(100vw - 24px); }
-#revisionDialog{ margin:auto; width:min(1060px,calc(100vw - 48px)); height:min(760px,calc(100dvh - 64px)); max-height:none; border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); padding:0; box-shadow:0 24px 90px #19171030; }
+#revisionDialog{ margin:auto; width:min(1380px,calc(100vw - 48px)); height:min(880px,calc(100dvh - 48px)); max-height:none; border:1px solid var(--line); border-radius:14px; background:var(--paper); color:var(--ink); padding:0; box-shadow:0 24px 90px #19171030; }
 #revisionDialog[open]{ display:flex; flex-direction:column; }
 #revisionDialog::backdrop{ background:#19171055; backdrop-filter:blur(4px); }
-.revision-head{ display:flex; justify-content:space-between; align-items:flex-start; padding:28px 32px 22px; border-bottom:1px solid var(--line); }
+.revision-head{ display:flex; justify-content:space-between; align-items:center; gap:16px; padding:20px 28px; border-bottom:1px solid var(--line); }
 .eyebrow{ font-size:11px; color:var(--accent); letter-spacing:.12em; }
-.revision-head h2{ font:600 26px/1.6 var(--font-serif); margin-top:6px; }
+.revision-head h2{ font:600 24px/1.4 var(--font-serif); }
 .revision-head p{ font-size:12px; color:var(--ink-2); margin-top:8px; overflow-wrap:anywhere; }
-.revision-layout{ display:grid; grid-template-columns:260px minmax(0,1fr); flex:1; min-height:0; }
+.revision-layout{ display:grid; grid-template-columns:210px minmax(0,1fr); flex:1; min-height:0; }
 #revisionList{ overflow:auto; background:color-mix(in srgb,var(--bg) 60%,var(--paper)); border-right:1px solid var(--line); padding:16px; }
 .revision-row{ display:block; width:100%; text-align:left; padding:14px; margin-bottom:6px; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--ink); font:12px/1.7 var(--font); cursor:pointer; overflow-wrap:anywhere; }
 .revision-row:hover{ background:var(--paper); }
@@ -926,7 +926,46 @@ body{ --toolbar-height:112px; }
 .revision-row strong{ display:block; font-weight:600; }
 .revision-row small{ display:block; color:var(--ink-2); font-size:10px; font-variant-numeric:tabular-nums; }
 .revision-row span{ display:block; margin-top:6px; color:var(--ink-2); }
-#revisionDetail{ padding:26px 30px; overflow:auto; font-size:13px; line-height:1.8; overflow-wrap:anywhere; }
+#revisionDetail{ display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); min-height:0; min-width:0; overflow:hidden; font-size:13px; line-height:1.8; overflow-wrap:anywhere; }
+#revisionDetail.has-conversation{ grid-template-columns:minmax(0,1fr) 300px; }
+.revision-toolbar{ grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:14px 24px; border-bottom:1px solid var(--line); }
+.revision-toolbar .revision-meta{ flex:1; font-variant-numeric:tabular-nums; }
+.revision-tabs{ display:flex; gap:4px; }
+.revision-action{ padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--ink-2); font:12px/1.5 var(--font); cursor:pointer; }
+.revision-action:hover{ background:var(--bg); color:var(--ink); }
+.revision-action[aria-pressed="true"]{ background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent); }
+.revision-action:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
+.revision-action:disabled{ opacity:.5; cursor:default; }
+.revision-body{ min-width:0; overflow:auto; padding:28px 34px 48px; }
+.revision-preview{ max-width:720px; margin:auto; font:16px/1.95 var(--font); }
+.revision-preview h1,.revision-preview .note-title{ font:600 28px/1.5 var(--font-serif); margin:4px 0 28px; }
+.revision-preview h2,.revision-preview h3,.revision-preview .h{ margin:24px 0 12px; font-weight:600; }
+.revision-preview p{ margin:12px 0; }
+.revision-preview ul,.revision-preview ol{ padding-left:24px; }
+.revision-preview blockquote{ padding-left:16px; border-left:2px solid var(--accent-line); color:var(--ink-2); }
+.revision-preview table{ border-collapse:collapse; width:100%; table-layout:fixed; }
+.revision-preview td,.revision-preview th{ border:1px solid var(--line); padding:7px; overflow-wrap:anywhere; }
+.revision-preview .art{ max-width:100%; overflow:auto; }
+.revision-conversation{ min-width:0; overflow:auto; padding:24px 20px; border-left:1px solid var(--line); background:color-mix(in srgb,var(--bg) 50%,var(--paper)); }
+.revision-conversation h3{ font:600 16px/1.6 var(--font-serif); }
+.revision-conversation .revision-message{ padding:12px 0; background:transparent; border-bottom:1px solid var(--line); border-radius:0; }
+.revision-message.is-source{ padding:12px; border:1px solid var(--accent-line); background:var(--accent-soft); }
+.revision-message b{ display:block; color:var(--ink-2); font:600 11px/1.8 var(--font); }
+.revision-message p{ margin-top:6px; }
+.revision-message .revision-action{ margin-top:8px; }
+.revision-conversation .revision-action{ margin-top:12px; }
+.revision-mobile-tab{ display:none; }
+.revision-mobile-tab[hidden],.revision-conversation[hidden]{ display:none !important; }
+.revision-restore-confirm{ grid-column:1/-1; border-top:1px solid var(--line); padding:16px 24px; background:var(--bg); }
+.revision-restore-confirm p{ margin-bottom:10px; }
+.revision-restore-confirm button{ margin-right:8px; }
+@media(max-width:1050px){
+  #revisionDetail.has-conversation{ grid-template-columns:minmax(0,1fr); }
+  .revision-mobile-tab{ display:block; }
+  #revisionDetail .revision-conversation{ display:none; border-left:0; }
+  #revisionDetail[data-view="conversation"] .revision-body{ display:none; }
+  #revisionDetail[data-view="conversation"] .revision-conversation{ display:block; }
+}
 #revisionDetail h3{ font-size:17px; margin-bottom:6px; }
 #revisionDetail h4{ font-size:12px; color:var(--ink-2); margin:24px 0 10px; }
 .revision-meta{ color:var(--ink-2); font-size:12px; }
@@ -985,7 +1024,12 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
   .revision-head h2{ font-size:22px; }
   .revision-layout{ grid-template-columns:1fr; grid-template-rows:150px minmax(0,1fr); }
   #revisionList{ border-right:0; border-bottom:1px solid var(--line); }
-  #revisionDetail{ padding:20px; }
+  #revisionDetail{ padding:0; }
+  .revision-toolbar{ padding:12px; gap:8px; }
+  .revision-toolbar .revision-meta{ flex-basis:100%; }
+  .revision-body{ padding:22px 20px; }
+  .revision-head{ padding:14px 18px; }
+  .revision-head p{ margin-top:4px; }
   .revision-foot{ padding:12px 20px; }
 }
 @media print{
@@ -1068,9 +1112,9 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
 </header>
 
 <dialog id="revisionDialog" aria-labelledby="revisionHeading">
-  <header class="revision-head"><div><span class="eyebrow">笔记的来路</span><h2 id="revisionHeading">每一步，都有迹可循。</h2><p id="revisionNote"></p></div><button class="icon-btn" id="revisionClose" aria-label="关闭修改历史">×</button></header>
+  <header class="revision-head"><div><h2 id="revisionHeading">来路</h2><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭修改历史">返回写作</button></header>
   <div class="revision-layout"><nav id="revisionList" aria-label="修订时间线"></nav><section id="revisionDetail" aria-label="修订详情" aria-live="polite"></section></div>
-  <footer class="revision-foot">留住修改，也留住当时的想法。这里只查看历史，不改变当前笔记。</footer>
+  <footer class="revision-foot">浏览不改变当前笔记；恢复会新增一条记录。</footer>
 </dialog>
 
 <!-- 历史笔记面板：列表 / 加载 / 删除 -->
@@ -1501,8 +1545,8 @@ async function runProactive(){
     if(!body || body.length > 420 || quote.length < 6 || quote.length > 160 || !excerpt.includes(quote)) return;
     const meta = {kind:"proactive_observation", source_quote:quote, observation_id:newId("observation")};
     storeProactiveRecord({...proactiveRecord(), pending:true, pendingId:meta.observation_id});
-    addAIMsg({body, meta, silent:true, skipLog:true});
-    logExchange("assistant", {session:ctx.session, text:body, meta, quietAuth:true});
+    const observedMessage=addAIMsg({body, meta, silent:true, skipLog:true});
+    observedMessage._sourcePromise=logExchange("assistant", {session:ctx.session, text:body, meta, turn_id:null, request_id:null, quietAuth:true});
   }catch(e){ /* 观察可放弃：不弹错误、不打断写作、不自动重试。 */ }
   finally{ clearTimeout(timeout); if(proactive.controller === controller) proactive.controller = null; }
 }
@@ -1545,6 +1589,7 @@ function flushBeforeUnload(){
     clearTimeout(dbSaveTimer);
     const html = workspaceHTML();
     persistCurrentWorkspace(html);
+    if(state.restoringRevision) return false;
     if(savePending > 0) return false;
     if(!state.noteUid) state.noteUid = createNoteUid();
     const payload = JSON.stringify({
@@ -1646,7 +1691,7 @@ async function commitWorkspace(note, html){
     loadAgentReadSeq();      // M 随笔记切换（每笔记独立记忆"agent 读到哪了"）
     if(state.noteId != null){
       await refreshRevisionSeq();    // continuation 构建提示前，N 必须已属于目标笔记
-      await writeRevision({ origin: "system", summary: note.reason || "切换笔记" });
+      if(!note.skipRevision) await writeRevision({ origin: "system", summary: note.reason || "切换笔记" });
     }else{
       state.revisionSeq = 0;         // 新笔记尚未落库，修订由 toolNewNote 在保存后写
     }
@@ -1989,7 +2034,7 @@ $("#refreshBtn").addEventListener("click", async ()=>{
         m.appendChild(el("div", "b-time", timeStr()));
         const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
         fullText.querySelectorAll(".b-time").forEach(t => t.remove());
-        logExchange("assistant", { text: fullText.textContent.trim() });
+        m._sourcePromise=logExchange("assistant", { text: fullText.textContent.trim() });
         offerReplyAppend(m, fullText.textContent.trim());
       }catch(err){
         if(isGenerationStopped(err)) showGenerationStopped(m, m.textContent);
@@ -2064,8 +2109,8 @@ function logExchange(role, payload = {}){
       role,
       quote: payload.quote || null,
       text: payload.text || "",
-      turn_id: payload.turn_id || state.activeTurn || null,
-      request_id: payload.request_id || state.activeRequest || null,
+      turn_id: payload.turn_id === undefined ? state.activeTurn || null : payload.turn_id,
+      request_id: payload.request_id === undefined ? state.activeRequest || null : payload.request_id,
       tool_call_id: payload.tool_call_id || null,
       tool_name: payload.tool_name || null,
       tool_calls: payload.tool_calls || null,
@@ -2246,9 +2291,10 @@ async function undoProposal(){
 /* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- *//* ---------- 修订账本（生命周期一期）：归因铁律——agent 只在工具执行铁证下打标 ---------- */
 let revisionChain = Promise.resolve();
 /* 块级差异也随调用冻结（与 md 同时刻取，切笔记不串账） */
-function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, contentMd }){
+function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, contentMd, source_message_id, session:revisionSession }){
   if(location.protocol === "file:") return;   // file:// 降级：账本不可达
   const uid = noteUid || state.noteUid;
+  const session = revisionSession || state.session;
   if(!uid) return;
   /* 调用时就冻结正文；不能等网络队列轮到本项时再读 PM，否则切笔记会串账。 */
   let md;
@@ -2267,7 +2313,7 @@ function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUi
     try{
       const res = await apiFetch("/api/note-revisions", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md, blocks }),
+        body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md, blocks, session, source_message_id }),
       });
       const d = await res.json().catch(() => null);
       if(!res.ok) throw new Error("HTTP " + res.status + (d?.error ? "：" + d.error : ""));
@@ -2347,7 +2393,7 @@ function flushPendingUserRevision(){
   clearTimeout(userEditTimer); userEditTimer = null;
   const ctx = userEditCtx; userEditCtx = null;
   if(!ctx || !ctx.note_uid) return Promise.resolve(null);
-  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid, contentMd: ctx.content_md });
+  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid, contentMd: ctx.content_md, session:ctx.session });
 }
 function onPossibleUserEdit(){
   /* 提案预览期的编辑属于"未定稿"：不单独入 user 修订，随提案应用/撤销一并处置 */
@@ -2404,13 +2450,14 @@ function offerReplyAppend(message, body){
   let busy = false, added = null;
   button.addEventListener("click", async()=>{
     if(busy || added) return;
-    if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal){
+    if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal){
       showToast("请等回复结束，并先处理正文中的修改提案。"); return;
     }
     if(!state.booted || !window.__alongsideBN?.prepareNoteAppend){ showToast("编辑器尚未就绪，请刷新页面后重试。"); return; }
     const uid = state.noteUid, epoch = state.docEpoch, session = state.session;
     busy = true; button.disabled = true; setButton("正在加入…", "ph-hourglass");
     try{
+      const source=await message._sourcePromise;
       const append = await window.__alongsideBN.prepareNoteAppend(body);
       if(uid !== state.noteUid || epoch !== state.docEpoch || session !== state.session || !message.isConnected)
         throw new Error("笔记或对话已切换，本次未加入");
@@ -2424,8 +2471,8 @@ function offerReplyAppend(message, body){
       if(message.dataset.proactiveKey === proactiveKey() && message.dataset.observationId === proactiveRecord().pendingId) acknowledgeProactive();
       else resetProactiveContext();
       // 与手动输入相同的保存、user 修订和 Ctrl+Z 路径。
-      onPossibleUserEdit();
-      flushPendingUserRevision();
+      clearTimeout(userEditTimer); userEditTimer=null; userEditCtx=null;
+      await writeRevision({origin:"user",summary:"收录并肩回复",noteUid:uid,contentMd:noteToMarkdown(),source_message_id:source?.id});
       saveAll(); updateWatch();
       setButton("已加入，查看原文", "ph-check");
       button.disabled = false;
@@ -2444,7 +2491,7 @@ function offerReplyAppend(message, body){
   acts.appendChild(button);
   message.insertBefore(acts, message.querySelector(".b-time"));
 }
-function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false }){
+function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, sourceId }){
   if(quote){
     const q = el("div", "b-quote", firstChars(quote, 46));
     q.title = "点按定位到原文";
@@ -2472,7 +2519,8 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false })
   }
   if(["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
   threadAdd(aiRow(m), silent);
-  if(!skipLog) logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } });
+  m._sourcePromise=sourceId ? Promise.resolve({id:sourceId}) : !skipLog ? logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } }) : null;
+  return m;
 }
 function addUserMsg(text, quote, skipLog){
   if(quote){
@@ -2638,7 +2686,7 @@ async function aiRespond(userText, quote, options = {}){
         m.textContent = reply.body;
         m.appendChild(el("div", "b-time", timeStr()));
         offerReplyAppend(m, reply.body);
-        logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response" } });
+        m._sourcePromise=logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response" } });
       } else {
         removeMsgRow(m);
       }
@@ -2791,7 +2839,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   clearWait?.();
   if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, depth + 1, nextCtx);
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
-  addAIMsg({
+  const finalMessage=addAIMsg({
     body,
     /* 直接模式：edit_workspace 后挂"撤销修改"（回滚快照）。
        审阅模式不挂——撤销/应用由工作区提案条承载，应用后再留这个按钮
@@ -2800,7 +2848,8 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
       ? [{ label:"撤销修改", onClick:()=>undoWorkspaceChange() }] : null,
     meta:{kind:"response_after_tool"}, skipLog:true,
   });
-  await logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool"}, status:"complete" });
+  finalMessage._sourcePromise=logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool"}, status:"complete" });
+  await finalMessage._sourcePromise;
 }
 
 /* 把底层错误翻译成用户能懂的提示 */
@@ -4622,8 +4671,123 @@ documentActions.addEventListener("toggle", () => {
 /* ---------- 来路：只读修订时间线，所有异步响应绑定打开时的笔记与请求 ---------- */
 const revisionDialog = $("#revisionDialog");
 let revisionRequest = 0, revisionSelection = 0;
+let revisionView="version", revisionReturn=null;
 const revisionActor = r => r.origin === "agent" ? "并肩" : r.origin === "user" ? "你" : "系统";
 function revisionState(target, message){ target.replaceChildren(el("p", "revision-state", message)); }
+function revisionButton(label,callback,cls=""){
+  const b=el("button","revision-action " + cls,label);b.type="button";b.addEventListener("click",callback);return b;
+}
+function revisionPreview(md){
+  // 只使用既有转义后的Markdown解析结果；不挂编辑器，不执行图表，也不自动请求历史图片。
+  const template=document.createElement("template");template.innerHTML=mdToNoteHTMLSafe(String(md || ""));
+  template.content.querySelectorAll("p.h,p.h2,p.h3,p.h4,p.h5,p.h6").forEach(n=>{
+    const level=n.className==="h"?1:Number(n.className.slice(1));
+    const heading=document.createElement("h"+level);heading.append(...n.childNodes);n.replaceWith(heading);
+  });
+  template.content.querySelectorAll("button").forEach(n=>n.remove());
+  template.content.querySelectorAll("[contenteditable]").forEach(n=>n.removeAttribute("contenteditable"));
+  template.content.querySelectorAll("input").forEach(n=>n.disabled=true);
+  template.content.querySelectorAll("img").forEach(n=>{
+    const link=el("a","",n.alt || "查看历史图片");link.href=n.getAttribute("src");link.target="_blank";link.rel="noopener noreferrer";n.replaceWith(link);
+  });
+  const article=el("article","revision-preview");article.append(template.content);return article;
+}
+function renderHistoryMessage(m,sourceId){
+  const box=el("div","revision-message" + (m.id===sourceId?" is-source":""));
+  box.dataset.messageId=m.id;
+  box.append(el("b","",(m.role==="user"?"你":"并肩") + (m.id===sourceId?" · 收录来源":"") + " · " + (m.created_at || "")));
+  if(m.quote) box.append(el("blockquote","",m.quote));
+  const body=el("p","",m.text.length>1200?m.text.slice(0,1200)+"…":m.text);box.append(body);
+  if(m.text.length>1200){
+    let expanded=false;
+    const toggle=revisionButton("展开完整消息",()=>{expanded=!expanded;body.textContent=expanded?m.text:m.text.slice(0,1200)+"…";toggle.textContent=expanded?"收起消息":"展开完整消息";});box.append(toggle);
+  }
+  return box;
+}
+async function loadRevisionConversation(r,aside,current,onAvailable){
+  revisionState(aside,"正在读取关联对话…");
+  const base="/api/note-revisions/conversation?id="+r.id+"&note_uid="+encodeURIComponent(r.note_uid);
+  const get=async(direction="turn",cursor=0)=>{
+    const res=await apiFetch(base+"&direction="+direction+"&cursor="+cursor);
+    if(!res.ok)throw new Error("HTTP "+res.status);return res.json();
+  };
+  try{
+    const data=await get();if(!current())return;
+    aside.replaceChildren();
+    if(!data.messages?.length){ onAvailable(false);return; }
+    onAvailable(true);
+    aside.append(el("h3","",data.kind==="linked"?"当时的对话":"附近的讨论"));
+    if(data.kind!=="linked")aside.append(el("p","revision-meta","按记录时间查找，不代表这次修改由对话引发。"));
+    const thread=el("div","");aside.append(thread);
+    data.messages.forEach(m=>thread.append(renderHistoryMessage(m,data.source_message_id)));
+    const addMore=(target,direction,cursor)=>{
+      const more=revisionButton(direction==="before"?"更早的讨论":"继续查看",async()=>{
+        more.disabled=true;
+        try{
+          const page=await get(direction,cursor);if(!current())return;
+          const fragment=document.createDocumentFragment();page.messages.forEach(m=>fragment.append(renderHistoryMessage(m,data.source_message_id)));
+          if(direction==="before")target.prepend(fragment);else target.append(fragment);
+          more.remove();if(page.more)addMore(target,direction,page.next_cursor);
+        }catch(e){if(current()){more.disabled=false;more.textContent="读取失败，重试";}}
+      });
+      target.append(more);
+    };
+    if(data.more)addMore(thread,data.kind==="linked"?"turn":"before",data.next_cursor);
+    const around=revisionButton("查看前后讨论",async()=>{
+      around.disabled=true;
+      try{
+        const [before,after]=await Promise.all([get("before",data.before_cursor),get("after",data.after_cursor)]);
+        if(!current())return;
+        const previous=el("div",""),next=el("div","");
+        previous.append(el("h4","","之前"));next.append(el("h4","","之后"));
+        before.messages.forEach(m=>previous.append(renderHistoryMessage(m,data.source_message_id)));
+        after.messages.forEach(m=>next.append(renderHistoryMessage(m,data.source_message_id)));
+        if(!before.messages.length)previous.append(el("p","revision-meta","没有更早的讨论。"));
+        if(!after.messages.length)next.append(el("p","revision-meta","没有后续讨论。"));
+        if(before.more)addMore(previous,"before",before.next_cursor);
+        if(after.more)addMore(next,"after",after.next_cursor);
+        thread.before(previous);thread.after(next);around.remove();
+      }catch(e){if(current()){around.disabled=false;around.textContent="读取失败，重试";}}
+    });aside.append(around);
+  }catch(e){
+    if(!current())return;onAvailable(true);revisionState(aside,"对话暂时无法读取。");
+    aside.append(revisionButton("重试",()=>loadRevisionConversation(r,aside,current,onAvailable)));
+  }
+}
+function confirmRevisionRestore(r,detail,current){
+  detail.querySelector(".revision-restore-confirm")?.remove();
+  const panel=el("section","revision-restore-confirm");panel.setAttribute("aria-label","确认恢复版本");
+  const status=el("p","","恢复至第 "+r.seq+" 版？当前内容会保留在来路中。历史按 Markdown 恢复，复杂组件的布局可能不同。");panel.append(status);
+  const cancel=revisionButton("取消",()=>panel.remove());
+  const confirm=revisionButton("确认恢复",async()=>{
+    if(!current() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal){status.textContent="请先结束当前生成或处理修改提案，再恢复版本。";return;}
+    const uid=state.noteUid, epoch=state.docEpoch, session=state.session, snapshot=workspaceHTML();
+    const valid=()=>current() && uid===state.noteUid && epoch===state.docEpoch && session===state.session && snapshot===workspaceHTML();
+    confirm.disabled=true;cancel.disabled=true;status.textContent="正在保存当前内容…";
+    let locked=false;
+    try{
+      clearTimeout(dbSaveTimer);await flushPendingUserRevision();await revisionChain;
+      const saved=await toolSaveNote(null,true);
+      if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
+      if(!valid())throw new Error("笔记或所选版本已变化，本次未恢复。");
+      // 提前验证可生成安全HTML；真正替换只发生在服务端CAS事务成功后。
+      const html=mdToNoteHTMLSafe(r.content_md);
+      state.restoringRevision=true;locked=true;cancelProactive();
+      detail.closest("dialog").querySelectorAll("button").forEach(b=>b.disabled=true);
+      status.textContent="正在恢复…";
+      const res=await apiFetch("/api/note-revisions/restore",{method:"POST",body:JSON.stringify({id:r.id,note_uid:uid,expected_version:state.noteVersion})});
+      const result=await res.json();if(!res.ok)throw new Error(result.error || "恢复失败");
+      if(!valid())throw new Error("原笔记的版本已恢复，但当前工作区已变化，请重新打开原笔记查看。");
+      if(!result.unchanged && !await commitWorkspace({...result.note,skipRevision:true},html))throw new Error("版本已保存，编辑器未能载入，请重新打开这篇笔记。");
+      hideRef();revisionDialog.close();showToast(result.unchanged?"当前已经是这个版本。":"已恢复至第 "+r.seq+" 版，恢复前的内容仍在来路中。");
+    }catch(e){if(current())status.textContent=(e.message || "恢复结果未确认")+"。如连接中断，请重新打开笔记核对，勿重复覆盖。";}
+    finally{
+      if(locked){state.restoringRevision=false;revisionDialog.querySelectorAll("button").forEach(b=>b.disabled=false);}
+      confirm.disabled=false;cancel.disabled=false;
+      if(!revisionDialog.open)$("#historyBtn").focus({preventScroll:true});
+    }
+  });panel.append(cancel,confirm);detail.append(panel);confirm.focus();
+}
 function renderRevisionDiff(target, before, after){
   const baseline = before == null;
   const result = baseline ? {parts:[{type:"equal",text:String(after || "")}]} : diffRevisionText(before,after);
@@ -4654,11 +4818,17 @@ function renderRevisionDiff(target, before, after){
   target.append(view);
 }
 async function openRevisionHistory(){
+  if(state.restoringRevision) return;
   const request = ++revisionRequest, uid = state.noteUid;
   ++revisionSelection;
   const list = $("#revisionList"), detail = $("#revisionDetail");
   $("#revisionNote").textContent = $("#noteName").textContent;
-  if(!revisionDialog.open) revisionDialog.showModal();
+  if(!revisionDialog.open){
+    revisionView="version";
+    revisionReturn={page:$(".page").scrollTop,chat:bThread.scrollTop};
+    revisionDialog.showModal();
+  }
+  detail.classList.remove("has-conversation");detail.dataset.view="version";
   revisionState(list, "正在读取修改记录…");
   revisionState(detail, "选择一次修改，看看内容和想法如何演变。");
   const current = () => revisionDialog.open && request === revisionRequest && uid === state.noteUid;
@@ -4677,7 +4847,7 @@ async function openRevisionHistory(){
       if(!rows.length && !beforeSeq){ revisionState(list, "还没有修订记录。之后的手动编辑和 AI 修改会出现在这里。"); return; }
       for(const rev of rows){
         const row = el("button", "revision-row");
-        row.append(el("strong", "", revisionActor(rev) + " · 第 " + rev.seq + " 次修订"), el("small", "", rev.created_at || ""), el("span", "", rev.summary || "更新了笔记"));
+        row.append(el("strong", "", revisionActor(rev) + " · " + (rev.source_message_id?"收录回复":rev.restored_from?"恢复版本":"第 " + rev.seq + " 版")), el("small", "", rev.created_at || ""), el("span", "", rev.summary || "更新了笔记"));
         row.addEventListener("click", () => showRevision(rev, row));
         list.append(row);
       }
@@ -4693,6 +4863,7 @@ async function openRevisionHistory(){
       }
     }
     async function showRevision(rev, row){
+      if(state.restoringRevision) return;
       if(!current()){ revisionState(detail, "当前笔记已切换，请关闭后重新打开来路。"); return; }
       const selected = ++revisionSelection;
       list.querySelectorAll("[aria-current]").forEach(x => x.removeAttribute("aria-current"));
@@ -4704,24 +4875,29 @@ async function openRevisionHistory(){
         const data = await res.json();
         if(!current() || selected !== revisionSelection) return;
         const r = data.revision;
-        detail.replaceChildren(el("h3", "", revisionActor(r) + "的这一次修改"), el("p", "revision-meta", "修订 #" + r.seq + " · " + (r.created_at || "")), el("p", "", r.summary || "更新了笔记"));
-        renderRevisionDiff(detail,data.prev_content_md,r.content_md);
-        detail.append(el("h4", "", "当时的对话 · 摘录"));
-        detail.append(el("p", "revision-meta", "对话每条最多显示 800 字。"));
-        const turn = data.context?.turn || [];
-        const messages = turn.filter(m => (m.role === "user" || m.role === "assistant") && m.text);
-        if(messages.length){
-          for(const m of messages){
-            const message = el("div", "revision-message");
-            message.append(el("b", "", m.role === "user" ? "你" : "并肩"), el("p", "", m.text));
-            detail.append(message);
-          }
-        }else detail.append(el("p", "revision-meta", r.origin === "agent" ? "这次修订没有可用的关联对话。" : "这次修改未关联 AI 对话。"));
-        for(const [label, content] of [["修改前的完整版本",data.prev_content_md],["修改后的完整版本",r.content_md]]){
-          const fold = el("details", "");
-          fold.append(el("summary", "", label), el("pre", "", content == null ? "没有更早的版本。" : String(content)));
-          detail.append(fold);
+        const chosen=()=>current() && selected===revisionSelection;
+        const toolbar=el("div","revision-toolbar"),tabs=el("div","revision-tabs"),body=el("div","revision-body"),aside=el("aside","revision-conversation");
+        aside.setAttribute("aria-label","历史关联对话");aside.hidden=true;
+        const controls={};
+        const render=()=>{
+          detail.dataset.view=revisionView;
+          Object.entries(controls).forEach(([view,b])=>b.setAttribute("aria-pressed",String(view===revisionView)));
+          body.replaceChildren();
+          if(revisionView==="diff")renderRevisionDiff(body,data.prev_content_md,r.content_md);
+          else body.append(revisionPreview(r.content_md));
+        };
+        for(const [view,label] of [["version","当时版本"],["diff","修改对比"],["conversation","当时对话"]]){
+          controls[view]=revisionButton(label,()=>{revisionView=view;render();},view==="conversation"?"revision-mobile-tab":"");tabs.append(controls[view]);
         }
+        controls.conversation.hidden=true;
+        toolbar.append(el("p","revision-meta",revisionActor(r)+" · 第 "+r.seq+" 版 · "+(r.created_at || "")),tabs,revisionButton("恢复此版本",()=>confirmRevisionRestore(r,detail,chosen)));
+        detail.classList.remove("has-conversation");detail.replaceChildren(toolbar,body,aside);
+        if(revisionView==="conversation")revisionView="version";
+        render();
+        loadRevisionConversation(r,aside,chosen,available=>{
+          aside.hidden=!available;controls.conversation.hidden=!available;detail.classList.toggle("has-conversation",available);
+          if(!available)aside.replaceChildren();
+        });
       }catch(e){ if(current() && selected === revisionSelection) revisionState(detail, "读取失败（" + e.message + "）。点击左侧修订可重试。"); }
     }
     await loadPage();
@@ -4735,7 +4911,11 @@ async function openRevisionHistory(){
 }
 $("#historyBtn").addEventListener("click", openRevisionHistory);
 $("#revisionClose").addEventListener("click", () => revisionDialog.close());
-revisionDialog.addEventListener("close", () => { ++revisionRequest; ++revisionSelection; $("#historyBtn").focus(); });
+revisionDialog.addEventListener("cancel",e=>{if(state.restoringRevision)e.preventDefault();});
+revisionDialog.addEventListener("close", () => {
+  ++revisionRequest; ++revisionSelection; $("#historyBtn").focus({preventScroll:true});
+  if(revisionReturn){$(".page").scrollTop=revisionReturn.page;bThread.scrollTop=revisionReturn.chat;}
+});
 
 /* ---------- 历史笔记面板：列表 / 加载 / 删除 ---------- */
 const notesPanel = $("#notesPanel");
@@ -5085,6 +5265,7 @@ async function performSaveNote(snapshot, silent){
 }
 /* 每次入队捕获完整可见快照，避免切换后再读 PM 而把新内容写进旧笔记。 */
 function toolSaveNote(_ignoredTitle, silent){
+  if(state.restoringRevision) return Promise.resolve("保存暂停：正在恢复历史版本。");
   if(!state.noteUid) state.noteUid = createNoteUid();
   const saveHtml = workspaceHTML();
   /* 图表块损坏拦截："⊞ 图表 (" 与 "◆ Mermaid Diagram" 是 React 部件的界面文案，
@@ -5129,7 +5310,7 @@ async function restoreHistory(){
       else if(m.role === "assistant" && m.text && !m.tool_calls_json){
         let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
         if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
-        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, meta:meta || {kind:"response"} }); shown++;
+        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, sourceId:m.id, meta:meta || {kind:"response"} }); shown++;
       }
     }
     return shown > 0;

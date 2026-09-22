@@ -161,6 +161,10 @@ try{ db.exec(`ALTER TABLE notes ADD COLUMN version INTEGER NOT NULL DEFAULT 1`);
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 try{ db.exec(`ALTER TABLE note_revisions ADD COLUMN blocks_json TEXT`); }   // 块级变更绑定（一期半）
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+for(const [name,type] of [["session","TEXT"],["source_message_id","INTEGER"],["restored_from","INTEGER"]]){
+  try{ db.exec(`ALTER TABLE note_revisions ADD COLUMN ${name} ${type}`); }
+  catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+}
 try{ db.exec(`ALTER TABLE notes ADD COLUMN note_uid TEXT`); }
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 /* note_uid 是笔记不可变身份；旧库逐行回填，不按标题去重、也不删除任何历史记录。 */
@@ -618,6 +622,8 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
     return json(res, 400, { error: "note_uid, content_md, origin(user|agent|system) required" });
   const note = db.prepare("SELECT note_uid FROM notes WHERE note_uid=? AND user=?").get(String(b.note_uid), USER);
   if(!note) return json(res, 404, { error: "笔记不存在，修订不入账（防孤儿账目）" });
+  const source = b.source_message_id == null ? null : db.prepare("SELECT id, session, turn_id FROM messages WHERE id=? AND user=? AND role='assistant' AND text!=''").get(Number(b.source_message_id), USER);
+  if(b.source_message_id != null && (!source || b.origin !== "user")) return json(res, 400, {error:"无效的收录来源"});
   /* 去重：与该笔记最新修订内容一致则跳过（系统替换/空转/未产生实际变更） */
   const last = db.prepare("SELECT seq, content_md FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1").get(String(b.note_uid), USER);
   if(last && last.content_md === b.content_md)
@@ -637,13 +643,13 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
     }catch(e){ blocksJson = null; }
   }
   const seq = (last ? last.seq : 0) + 1;
-  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json, session, source_message_id)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(USER, String(b.note_uid), seq, b.origin,
       b.origin === "agent" ? "并肩" : b.origin === "user" ? "你" : "系统",
-      b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
+      source ? source.turn_id : b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
       b.tool_name ? String(b.tool_name) : null, b.summary ? String(b.summary).slice(0, 300) : null,
-      b.content_md, b.content_md.length, blocksJson);
+      b.content_md, b.content_md.length, blocksJson, source?.session || (b.session ? String(b.session) : null), source?.id || null);
   /* 保留策略：每篇笔记最多 500 条，超出修剪最旧 */
   const keep = 500;
   const oldest = db.prepare("SELECT seq FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1 OFFSET ?").get(String(b.note_uid), USER, keep - 1);
@@ -659,7 +665,7 @@ route("GET", "/api/note-revisions", async ({ u, res, USER }) => {
   const limit = clampLimit(u.searchParams.get("limit"), 1, 200);
   const before = Number(u.searchParams.get("before_seq")) || null;
   const blockId = u.searchParams.get("block_id");
-  const cols = `id, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_len, blocks_json, created_at`;
+  const cols = `id, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_len, blocks_json, created_at, session, source_message_id, restored_from`;
   const since = Number(u.searchParams.get("since_seq")) || null;
   let rows = db.prepare(
     `SELECT ${cols} FROM note_revisions WHERE user=? AND note_uid=? ${before ? "AND seq<?" : ""} ${since ? "AND seq>?" : ""} ORDER BY seq DESC LIMIT ?`
@@ -698,6 +704,71 @@ route("GET", "/api/note-revisions/get", async ({ u, res, USER }) => {
     }
   }
   return json(res, 200, { revision: row, prev_content_md: prev ? prev.content_md : null, context });
+});
+/* 来路专用完整对话分页；模型工具的800字摘要契约保持不变。 */
+route("GET", "/api/note-revisions/conversation", async ({u,res,USER}) => {
+  const row = db.prepare("SELECT * FROM note_revisions WHERE id=? AND note_uid=? AND user=?")
+    .get(Number(u.searchParams.get("id")), u.searchParams.get("note_uid") || "", USER);
+  if(!row) return json(res,404,{error:"修订不存在"});
+  const source = row.source_message_id ? db.prepare("SELECT * FROM messages WHERE id=? AND user=?").get(row.source_message_id,USER) : null;
+  const anchor = source || (row.turn_id ? db.prepare("SELECT * FROM messages WHERE user=? AND turn_id=?"+(row.session?" AND session=?":"")+" ORDER BY id LIMIT 1").get(USER,row.turn_id,...(row.session?[row.session]:[])) : null);
+  const session = anchor?.session || row.session;
+  if(!session) return json(res,200,{kind:"none",messages:[]});
+  const turn = anchor?.turn_id;
+  const direction = u.searchParams.get("direction") || "turn";
+  if(!["turn","before","after"].includes(direction)) return json(res,400,{error:"invalid direction"});
+  const cursor = Math.max(0,Number(u.searchParams.get("cursor")) || 0), limit=30;
+  const cols="id, session, role, text, quote, created_at, turn_id";
+  const readable="user=? AND session=? AND role IN ('user','assistant') AND text!='' AND COALESCE(tool_calls_json,'')=''";
+  const bounds = turn ? db.prepare("SELECT min(id) lo,max(id) hi FROM messages WHERE user=? AND session=? AND turn_id=?").get(USER,session,turn) : {lo:anchor?.id,hi:anchor?.id};
+  const sourceRequest=source && turn ? db.prepare(`SELECT ${cols} FROM messages WHERE ${readable} AND role='user' AND turn_id=? AND id<? ORDER BY id DESC LIMIT 1`).get(USER,session,turn,source.id) : null;
+  if(source){bounds.lo=sourceRequest?.id || source.id;bounds.hi=source.id;}
+  let messages;
+  if(direction === "turn" && source){
+    messages=[...(sourceRequest?[sourceRequest]:[]),...db.prepare(`SELECT ${cols} FROM messages WHERE ${readable} AND id=?`).all(USER,session,source.id)];
+  }else if(direction === "turn" && anchor){
+    messages = turn ? db.prepare(`SELECT ${cols} FROM messages WHERE ${readable} AND turn_id=? AND id>? ORDER BY id LIMIT ?`).all(USER,session,turn,cursor,limit+1)
+      : db.prepare(`SELECT ${cols} FROM messages WHERE ${readable} AND id=?`).all(USER,session,anchor.id);
+  }else if(direction === "turn"){
+    messages = db.prepare(`SELECT ${cols} FROM messages WHERE ${readable} AND created_at<=? ORDER BY id DESC LIMIT ?`).all(USER,session,row.created_at,limit+1);
+    messages.reverse();
+  }else{
+    const edge = cursor || (direction === "before" ? bounds.lo : bounds.hi);
+    if(!edge) return json(res,200,{kind:anchor?"linked":"nearby",messages:[]});
+    messages = db.prepare(`SELECT ${cols} FROM messages WHERE ${readable} AND id${direction === "before" ? "<" : ">"}? ${turn && !source ? "AND (turn_id IS NULL OR turn_id!=?)" : ""} ORDER BY id ${direction === "before" ? "DESC" : "ASC"} LIMIT ?`)
+      .all(USER,session,edge,...(turn && !source?[turn]:[]),limit+1);
+  }
+  const more=messages.length>limit;
+  if(direction === "turn" && !anchor && more) messages.shift();
+  else messages=messages.slice(0,limit);
+  if(direction === "before") messages.reverse();
+  return json(res,200,{kind:anchor?"linked":"nearby",messages,more,
+    next_cursor:direction === "before" || !anchor ? messages[0]?.id : messages.at(-1)?.id,
+    before_cursor:bounds.lo || messages[0]?.id,after_cursor:bounds.hi || messages.at(-1)?.id,source_message_id:source?.id || null});
+});
+
+/* 恢复是新的用户修订。CAS + 同一事务保存恢复前快照和恢复结果，不删除旧版本。 */
+route("POST", "/api/note-revisions/restore", async ({req,res,USER}) => {
+  const b=JSON.parse(await readBody(req) || "{}");
+  const target=db.prepare("SELECT * FROM note_revisions WHERE id=? AND note_uid=? AND user=?").get(Number(b.id),String(b.note_uid || ""),USER);
+  const note=db.prepare("SELECT * FROM notes WHERE note_uid=? AND user=?").get(String(b.note_uid || ""),USER);
+  if(!target || !note) return json(res,404,{error:"笔记或版本不存在"});
+  if(!Number.isInteger(b.expected_version) || b.expected_version !== note.version) return json(res,409,{error:"笔记已变化，请重新打开来路再恢复"});
+  if(note.content_md === target.content_md) return json(res,200,{ok:true,unchanged:true,note});
+  db.exec("BEGIN IMMEDIATE");
+  try{
+    let last=db.prepare("SELECT seq,content_md FROM note_revisions WHERE user=? AND note_uid=? ORDER BY seq DESC LIMIT 1").get(USER,note.note_uid);
+    let seq=last?.seq || 0;
+    const insert=db.prepare("INSERT INTO note_revisions(user,note_uid,seq,origin,actor,summary,content_md,content_len,session,restored_from) VALUES (?,?,?,'user','你',?,?,?,?,?)");
+    if(last?.content_md !== note.content_md) insert.run(USER,note.note_uid,++seq,"恢复前的版本",note.content_md,note.content_md.length,note.session,null);
+    insert.run(USER,note.note_uid,++seq,"恢复至第 " + target.seq + " 版",target.content_md,target.content_md.length,note.session,target.id);
+    const title=(target.content_md.match(/^#\s+(.+)$/m)?.[1] || note.title).slice(0,300);
+    const changed=db.prepare("UPDATE notes SET content_md=?,content_html=NULL,title=?,words=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?")
+      .run(target.content_md,title,countWords(target.content_md),note.id,USER,b.expected_version);
+    if(!changed.changes) throw new Error("笔记已变化，恢复未执行");
+    db.exec("COMMIT");
+    return json(res,200,{ok:true,revision_seq:seq,note:db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(note.id,USER)});
+  }catch(e){ db.exec("ROLLBACK"); throw e; }
 });
 route("DELETE", "/api/notes", async ({ req, res, USER }) => {
   const r = deleteNote(USER, JSON.parse(await readBody(req) || "{}"));

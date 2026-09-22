@@ -161,7 +161,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
     await page.evaluate(()=>finishGenerating());
     await page.setViewportSize({width:390,height:844});await page.reload({waitUntil:"commit"});await tb.waitSettled(page);
     await page.evaluate(()=>addAIMsg({body:"手机上也可以选择留下这句话。",meta:{kind:"response"}}));
-    await append().click();await page.waitForFunction(()=>noteToMarkdown().includes("手机上也可以"));
+    await append().click();await page.waitForFunction(()=>noteToMarkdown().includes("手机上也可以") && [...document.querySelectorAll('.reply-append button')].at(-1)?.getAttribute('aria-label')==='已加入，查看原文');
     check("mobile icon adds reply to note",await append().innerText()==="" && await append().getAttribute("aria-label")==="已加入，查看原文");
     await page.screenshot({path:path.join(tmp,"reply-append-mobile.png")});
     check("no browser errors",errors.length===0);
