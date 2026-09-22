@@ -130,33 +130,30 @@ const editGuardPlugin = new Plugin({
     if(!g || !g.active || !g.allowedIds) return true;
     if(!tr.docChanged) return true;
     if(tr.getMeta("alongside-remote")) return true;   // 全量替换/程序写入不受限
-    /* 受影响顶层块：用 doc.descendants 收集全部 blockContainer（含嵌套 group 里的），
-       abs = 节点在 doc 中的绝对起点（descendants 回调给的是父内相对 pos，需自行累加——
-       这里改用 resolve：对每个候选块 id，用 doc.descendants 一次遍历记绝对 pos） */
+    /* 允许集来自 BlockNote 顶层文档差异，因此事务也按顶层 blockContainer 归属判断。
+       嵌套条目归属于其顶层祖先；若父子都登记，子 id 不在允许集会误拒合法续改。 */
     const tops = [];
-    const walk = (node, pos) => {
-      node.forEach((child, offset) => {
-        const childPos = pos + 1 + offset;
-        if(child.type.name === "blockContainer"){
-          tops.push({ id: child.attrs && child.attrs.id, abs: childPos, size: child.nodeSize });
-          walk(child, childPos);   // 嵌套 blockContainer（子块）也登记
-        } else if(child.type.name === "blockGroup"){
-          walk(child, childPos);
-        }
+    state.doc.forEach((group, groupOffset) => {
+      if(group.type.name !== "blockGroup") return;
+      let pos = groupOffset + 1;
+      group.forEach(block => {
+        if(block.type.name === "blockContainer")
+          tops.push({ id: block.attrs && block.attrs.id, abs: pos, size: block.nodeSize });
+        pos += block.nodeSize;
       });
-    };
-    walk(state.doc, 0);
+    });
     const affected = new Set();
     tr.steps.forEach(step => {
       step.getMap().forEach((oldStart, oldEnd) => {
+        const end = Math.max(oldEnd, oldStart + 1);   // 纯插入旧区间为 0，也必须归属到块
         for(const t of tops){
-          if(oldStart < t.abs + t.size && oldEnd > t.abs && t.id) affected.add(t.id);
+          if(oldStart < t.abs + t.size && end > t.abs && t.id) affected.add(t.id);
         }
       });
     });
     if(!affected.size) return true;   // 未触及任何已登记块（如纯选区元数据）放行
-    for(const id of affected){ if(g.allowedIds.has(id)) return true; }
-    return false;   // 触及了非涉及块：拒绝
+    for(const id of affected){ if(!g.allowedIds.has(id)) return false; }
+    return true;   // 整个事务触及的所有顶层块都属于提案允许集
   },
 });
 
@@ -164,16 +161,20 @@ const anchorPluginKey = new PluginKey("alongsideAnchors");
 /* 位置 → 所在块 id（锚点跟随文本：分块/并块后 id 以映射后位置重新解析为准） */
 function blockIdAtPos(doc, pos){
   let found = null;
-  doc.forEach(group => {
-    if(found || group.type.name !== "blockGroup") return;
-    let p = 1;
-    group.forEach(bc => {
-      if(found) return;
-      if(bc.type.name === "blockContainer" && pos >= p && pos < p + bc.nodeSize) found = bc.attrs && bc.attrs.id;
-      p += bc.nodeSize;
-    });
+  /* 从根 doc 遍历得到绝对位置；外到内持续覆盖，最终得到最深的嵌套块。 */
+  doc.descendants((node, nodePos) => {
+    if(node.type.name === "blockContainer" && pos >= nodePos && pos < nodePos + node.nodeSize)
+      found = node.attrs && node.attrs.id;
   });
   return found;
+}
+function findBlockDeep(blocks, predicate){
+  for(const block of (blocks || [])){
+    if(predicate(block)) return block;
+    const nested = findBlockDeep(block.children, predicate);
+    if(nested) return nested;
+  }
+  return null;
 }
 const anchorPlugin = new Plugin({
   key: anchorPluginKey,
@@ -262,7 +263,7 @@ function ensureAnchorBadges(){
   let dirty = false;
   ["a", "b"].forEach(which => {
     const id = ctx.anchors[which] && ctx.anchors[which].id;
-    if(id && !ctx.editor.document.some(b => b.id === id)){ ctx.anchors[which] = null; dirty = true; }
+    if(id && !findBlockDeep(ctx.editor.document, b => b.id === id)){ ctx.anchors[which] = null; dirty = true; }
   });
   if(dirty) anchorsChanged();
   refreshAnchorBadges();
@@ -369,14 +370,9 @@ function bindAnchorEvents(){
       if(pos == null){
         /* 位置彻底取不到：锚在 DOM 块的文档起点——保证功能可用，牺牲落点精度 */
         try{
-          tt.view.state.doc.forEach(group => {
-            if(pos != null || group.type.name !== "blockGroup") return;
-            let p = 1;
-            group.forEach(bc => {
-              if(pos != null) return;
-              if(bc.type.name === "blockContainer" && bc.attrs && bc.attrs.id === bid) pos = p + 1;
-              p += bc.nodeSize;
-            });
+          tt.view.state.doc.descendants((node, nodePos) => {
+            if(pos == null && node.type.name === "blockContainer" && node.attrs && node.attrs.id === bid)
+              pos = nodePos + 1;
           });
         }catch(e6){}
         if(pos == null) return;
@@ -634,11 +630,11 @@ const api = {
     if(anchorPos === 1 || anchorPos === 2){
       const an = ctx.anchors[anchorPos === 1 ? "a" : "b"];
       const id = an && an.id;
-      if(id && editor.document.some(b => b.id === id)) return { ok: true, blockId: id };
+      if(id && findBlockDeep(editor.document, b => b.id === id)) return { ok: true, blockId: id };
     }
     if(paraText){
       const frag = String(paraText).slice(0, 24);
-      const hit = editor.document.find(b => {
+      const hit = findBlockDeep(editor.document, b => {
         const t = Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
         return t.includes(frag);
       });
@@ -842,7 +838,13 @@ try{
     set(v){ if(ctx.editor && ctx.editor._tiptapEditor && ctx.editor._tiptapEditor.view) ctx.editor._tiptapEditor.view.dispatch(ctx.editor._tiptapEditor.view.state.tr.setMeta(editGuardKey, { active: !!v, allowedIds: window.__alongsideEditGuard.__ids || null }).setMeta("addToHistory", false)); },
   });
   Object.defineProperty(window.__alongsideEditGuard, "allowedIds", {
-    set(v){ window.__alongsideEditGuard.__ids = v; },
+    set(v){
+      window.__alongsideEditGuard.__ids = v;
+      const tt = ctx.editor && ctx.editor._tiptapEditor;
+      const st = tt && tt.view ? editGuardKey.getState(tt.view.state) : null;
+      if(st && st.active)
+        tt.view.dispatch(tt.view.state.tr.setMeta(editGuardKey, { active:true, allowedIds:v || null }).setMeta("addToHistory", false));
+    },
     get(){ return window.__alongsideEditGuard.__ids; },
   });
 }catch(e){}
@@ -881,6 +883,7 @@ window.__alongsideBN = {
     catch(e){ return ""; }
   }, ""),
   getDocument: () => withEditor(editor => editor.document, []),
+  getBlock: id => withEditor(editor => editor.getBlock(String(id)) || null, null),
   toMarkdown: api.docToMarkdown,
   insertBlocks: (blocks, reference, pos) => withEditor(editor => editor.insertBlocks(blocks, reference, pos), []),
   updateBlock: (id, patch) => withEditor(editor => {
@@ -1419,13 +1422,14 @@ function EditorIsland({ shell }){
             }
             if(tableDepth && rowDepth){
               const table = $from.node(tableDepth);
-              const rowIndex = $from.index(rowDepth);
+              const rowIndex = $from.index(tableDepth);
+              const cellIndex = $from.index(rowDepth);
               const rows = table.childCount;
               const row = $from.node(rowDepth);
               if(rowIndex === rows - 1){
-                /* 是最后一行：判最后一格（$from.index(rowDepth) 给格索引） */
+                /* 是最后一行：rowDepth 下的 index 才是格索引 */
                 const cols = row.childCount;
-                if($from.index(rowDepth) === cols - 1){
+                if(cellIndex === cols - 1){
                   addRowAfter(state, view.dispatch);
                   ev.preventDefault();
                 }

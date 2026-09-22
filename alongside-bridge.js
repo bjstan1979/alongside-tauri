@@ -39,7 +39,14 @@ function noteUid(dateValue){
 const TOKEN_PATH = path.join(ROOT, ".alongside-token");
 function loadOrCreateToken(){
   if(process.env.ALONGSIDE_TOKEN) return String(process.env.ALONGSIDE_TOKEN);
-  try{ const t = fs.readFileSync(TOKEN_PATH, "utf8").trim(); if(t) return t; }catch(e){}
+  try{
+    const t = fs.readFileSync(TOKEN_PATH, "utf8").trim();
+    if(t){
+      /* 旧版本或手工创建的 token 可能继承过宽权限；启动时也要收紧已有凭据。 */
+      try{ fs.chmodSync(TOKEN_PATH, 0o600); }catch(e){}
+      return t;
+    }
+  }catch(e){}
   const t = crypto.randomBytes(16).toString("hex");
   fs.writeFileSync(TOKEN_PATH, t + "\n", { mode: 0o600 });
   try{ fs.chmodSync(TOKEN_PATH, 0o600); }catch(e){}

@@ -1163,7 +1163,8 @@ const state = {
   agentReadSeq: null,  // agent 上次 read_workspace 时的修订号（微状态 M）
   lastBlocks: null,        // 上次入账时的块签名基线（写入修订时据此算块差异）
   unreadBlockEvents: [],   // agent 未读的块级变更事件（{seq,id,type,act,origin}），微状态渲染用
-  toolExecuting: false,   // agent 工具执行窗口（用户输入熔断旗：窗口内变更不记 user 修订）
+  toolExecuting: false,   // agent 正在同步修改文档（只在真实 PM mutation 窗口内熔断 user 修订）
+  toolMutationDepth: 0,
   systemReplacing: false, // setEditorHTML 全量替换窗口
   booted: false,          // 启动播种期不写修订
   noteId: initialEnvelope?.id || null,
@@ -1473,7 +1474,9 @@ function updateWatch(){
   bWatch.textContent = "在看 · " + NOTE_NAME + " · " + chars + " 字 " + paras + " 段";
   // 反链面板节流刷新：[[ ]] 增删、笔记标题变化都会影响
   clearTimeout(refreshBacklinks._t);
-  refreshBacklinks._t = setTimeout(refreshBacklinks, 2000);
+  const generation = (refreshBacklinks._generation || 0) + 1;
+  refreshBacklinks._generation = generation;   // 立即废止仍在途的旧笔记查询
+  refreshBacklinks._t = setTimeout(() => refreshBacklinks(generation), 2000);
 }
 
 /* ---------- 双向链接：[[笔记标题]] 跳转 + 反向链接 ---------- */
@@ -1482,10 +1485,15 @@ function wikiTargets(md){
   return [...new Set([...String(md || "").matchAll(WIKI_RE)].map(m => m[1].trim()).filter(Boolean))];
 }
 /* 当前笔记的链接目标与反向链接，渲染 #backlinks 面板 */
-async function refreshBacklinks(){
+async function refreshBacklinks(generation){
   const panel = $("#backlinks");
   if(!panel) return;
+  if(generation == null){
+    generation = (refreshBacklinks._generation || 0) + 1;
+    refreshBacklinks._generation = generation;
+  }
   const curTitle = (NOTE_NAME || "").replace(/ · 草稿$/, "");
+  const noteUid = state.noteUid;
   if(!curTitle){ panel.innerHTML = ""; return; }
   try{
     // 链接目标优先从当前 PM doc 实时取（未保存的 [[ ]] 也能看到）
@@ -1494,6 +1502,8 @@ async function refreshBacklinks(){
     // 反向链接：搜其它笔记里引用当前标题的（排除自身）
     const back = await apiFetch("/api/notes?q=" + encodeURIComponent("[[" + curTitle + "]]"));
     const { notes = [] } = back.ok ? await back.json() : { notes: [] };
+    if(generation !== refreshBacklinks._generation || state.noteUid !== noteUid ||
+       (NOTE_NAME || "").replace(/ · 草稿$/, "") !== curTitle) return;
     // 列表接口返回的是 excerpt（content_md 前300字）不是 content_md
     const inbounds = notes.filter(n => n.title !== curTitle && (n.content_md || n.excerpt || "").includes("[[" + curTitle + "]]"));
     let html = "";
@@ -1823,13 +1833,14 @@ function setEditGuard(p){
   try{
     const g = window.__alongsideEditGuard;
     if(!g) return;
-    if(!p){ g.active = false; g.allowedIds = null; }
+    if(!p){ g.allowedIds = null; g.active = false; }
     else{
       const ids = new Set();
       const d = diffBlocks(p.beforeSig, p.agentSig) || { "改": [], "增": [], "删": [] };
       for(const x of d["改"]) ids.add(x.id);
       for(const x of d["增"]) ids.add(x.id);
-      g.active = true; g.allowedIds = ids;
+      /* island 的 active setter 会把当前 allowedIds 一起写进插件状态，故先放允许集。 */
+      g.allowedIds = ids; g.active = true;
     }
   }catch(e){}
 }
@@ -2262,6 +2273,15 @@ function trimExtractedPage(raw, maxChars = 24000){
 /* 修订账本：经此分发的文档类工具成功即 agent 修订（铁证：工具执行本身）；
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
+async function withToolMutation(fn){
+  state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;
+  state.toolExecuting = true;
+  try{ return await fn(); }
+  finally{
+    state.toolMutationDepth = Math.max(0, (state.toolMutationDepth || 1) - 1);
+    state.toolExecuting = state.toolMutationDepth > 0;
+  }
+}
 async function executeToolCall(tc){
   const name = tc.function?.name || "unknown";
   let args;
@@ -2270,10 +2290,7 @@ async function executeToolCall(tc){
   try{
     const entry = TOOL_REGISTRY[name];
     if(!entry) return { ok:false, tool:name, error:"不支持这个工具" };
-    state.toolExecuting = true;   // 熔断旗：工具窗口内的变更不记 user 修订
-    let result;
-    try{ result = await entry.run(args); }
-    finally{ state.toolExecuting = false; }
+    const result = await entry.run(args);
     /* 审阅模式下 edit_workspace 不在此入账——由提案【应用】时入账（applyProposal）；
        set_title/insert_image 无预览语义仍即时入账 */
     if(DOC_TOOLS.has(name) && result && result.ok !== false && !(name === "edit_workspace" && proposalModeOn())){
@@ -2786,7 +2803,7 @@ const TOOL_REGISTRY = {
         if(args.title == null || typeof args.title !== "string" || !args.title.trim())
           return { ok:false, tool:"set_title", error:"title 参数必须是含文字的字符串" };
         try{
-          const newTitle = setTitleText(window.pmView, args.title);
+          const newTitle = await withToolMutation(() => setTitleText(window.pmView, args.title));
           updateWatch(); saveAll();
           return { ok:true, tool:"set_title", summary: "标题已改为「" + newTitle + "」。当前标题就是「" + newTitle + "」。" };
         }catch(e){ return { ok:false, tool:"set_title", error: e.message }; }
@@ -2844,7 +2861,7 @@ const TOOL_REGISTRY = {
         }));
         const preFirstBodyId = preTop[1]?.id || null;
         const preLastId = preTop[preTop.length - 1]?.attrs?.blockId || null;
-        const errMsg = await window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations);
+        const errMsg = await withToolMutation(() => window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations));
         if(errMsg === null){
           lastSnapshot = snapshotBefore;   // 撤销按钮可用：回到 AI 修改前
           /* 审阅模式（默认开）：这次修改以"提案"形态待确认——工作区已呈现改后样子，
@@ -3199,9 +3216,9 @@ const TOOL_REGISTRY = {
             if(up.ok){ const u = await up.json(); if(u && u.url) imgSrc = u.url; }
           }catch(e2){}
           /* BN 内核：按块 id 在锚点块之后插入 image 块（insertBlocks 挂在 __alongsideBN 协议面上） */
-          const ref = window.__alongsideBN.getDocument().find(b => b.id === calc.blockId);
+          const ref = window.__alongsideBN.getBlock(calc.blockId);
           if(!ref) return { ok:false, tool:"insert_image", error: "锚点块已被删除" };
-          window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: prompt } }], ref, "after");
+          await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: prompt } }], ref, "after"));
           saveAll(); updateWatch(); mascotTalk();
           showToast("图片已插入");
           return { ok:true, tool:"insert_image", summary: "图片已生成并插入工作区" };
@@ -4282,7 +4299,7 @@ function toolSaveNote(_ignoredTitle, silent){
      意味着自定义块已被退化序列化/意外破坏（实测事故 2026-09-22 00:12）。
      拦下保存，等用户撤销/恢复，避免坏版本覆盖库中好版本。 */
   if(/⊞ 图表 \(|◆ Mermaid Diagram/.test(saveHtml)){
-    const msg = "检测到图表块已被破坏成界面文字，已拦截本次保存；请 Ctrl+Z 撤销或重新加载笔记恢复。";
+    const msg = "保存失败：检测到图表块已被破坏成界面文字，已拦截本次保存；请 Ctrl+Z 撤销或重新加载笔记恢复。";
     showToast(msg);
     dlogErr("save_guard", msg + " html开头=" + saveHtml.slice(0, 200));
     return Promise.resolve(msg);

@@ -525,19 +525,38 @@ const waitPort = async (port, tries = 50) => {
       const doc = window.__alongsideBN.getDocument();
       const newBlk = doc.find(b => JSON.stringify(b.content || []).includes("提案追加段"));
       const otherBlk = doc.find(b => JSON.stringify(b.content || []).includes("甲段落"));
-      let otherBlocked = false, innerOk = false;
+      let otherBlocked = false, innerOk = false, mixedBlocked = false, mixedDebug = null;
       try{ e.updateBlock(otherBlk, { content: [{ type: "text", text: "非法改动", styles: {} }] }); }
       catch(err){ otherBlocked = true; }
       if(!otherBlocked) otherBlocked = !JSON.stringify(window.__alongsideBN.getDocument()).includes("非法改动");
       try{ e.updateBlock(newBlk, { content: [{ type: "text", text: "提案追加段（用户续改）", styles: {} }] }); innerOk = true; }
       catch(err){ innerOk = false; }
+      /* 单个 PM 事务同时碰允许块与非允许块：必须整体拒绝，不能“命中任一允许块”就放行。 */
+      try{
+        e.setTextCursorPosition(otherBlk, "end");
+        const otherPos = e._tiptapEditor.view.state.selection.from - 1;   // 块尾边界前一位，确保是可编辑文本位
+        const liveNewBlk = e.document.find(b => b.id === newBlk.id);
+        e.setTextCursorPosition(liveNewBlk, "end");
+        const allowedPos = e._tiptapEditor.view.state.selection.from - 1;
+        const view = e._tiptapEditor.view;
+        const before = JSON.stringify(view.state.doc.toJSON());
+        mixedDebug = { allowedPos, otherPos };
+        if(allowedPos != null && otherPos != null){
+          let tr = view.state.tr;
+          for(const [pos, text] of [[allowedPos, "A"], [otherPos, "B"]].sort((a,b) => b[0] - a[0])) tr = tr.insertText(text, pos);
+          mixedDebug.steps = tr.steps.map(x => x.toJSON());
+          view.dispatch(tr);
+          mixedBlocked = JSON.stringify(view.state.doc.toJSON()) === before;
+          mixedDebug.after = view.state.doc.textContent;
+        }
+      }catch(err){ mixedBlocked = true; }
       const g = window.__alongsideEditGuard;
       const inGuard = g.allowedIds && g.allowedIds.has(otherBlk.id);
       const guardPluginLive = (window.__alongsideBN._editor._tiptapEditor.view.state.plugins || []).some(p => (p.key || "").includes("alongsideEditGuard"));
-      return { otherBlocked, otherId: otherBlk.id, inGuard, guardPluginLive, guardIds: [...(g.allowedIds||[])].map(x=>x.slice(0,8)), innerOk, 续改在工作区: JSON.stringify(window.__alongsideBN.getDocument()).includes("提案追加段（用户续改）"),
+      return { otherBlocked, mixedBlocked, mixedDebug, otherId: otherBlk.id, inGuard, guardPluginLive, guardIds: [...(g.allowedIds||[])].map(x=>x.slice(0,8)), innerOk, 续改在工作区: JSON.stringify(window.__alongsideBN.getDocument()).includes("提案追加段（用户续改）"),
         guardActive: g.active, guardN: g.allowedIds ? g.allowedIds.size : null };
     });
-    check("F2 守卫：非涉及块拒绝、涉及块可续改", f2.otherBlocked && f2.innerOk && f2.续改在工作区, JSON.stringify(f2));
+    check("F2 守卫：非涉及块及混合事务拒绝、涉及块可续改", f2.otherBlocked && f2.mixedBlocked && f2.innerOk && f2.续改在工作区, JSON.stringify(f2));
 
     // F3 应用：转正 + agent 修订入账 + 用户续改随提案一起生效 + 守卫解除
     await page.evaluate(() => applyProposal());

@@ -15,6 +15,7 @@ for(const f of ["alongside-bridge.js","alongside-notes.html","alongside-pm.js","
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
 const TOKEN = "AUDIT_FIX_TOKEN";
 fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode:0o600 });
+fs.chmodSync(path.join(tmp, ".alongside-token"), 0o644);   // 模拟旧版/手工留下的过宽权限
 const bridgePort = 22300 + Math.floor(Math.random() * 200);
 const modelPort = 22600 + Math.floor(Math.random() * 200);
 const BASE = `http://127.0.0.1:${bridgePort}`;
@@ -51,6 +52,7 @@ const model = http.createServer((req, res) => {
   await waitBridge();
 
   // 后端安全边界与租户隔离
+  check("启动会收紧已有令牌文件权限", (fs.statSync(path.join(tmp, ".alongside-token")).mode & 0o777) === 0o600);
   check("敏感令牌不再作为静态文件暴露", (await fetch(BASE + "/.alongside-token")).status === 404);
   check("数据库不再作为静态文件暴露", (await fetch(BASE + "/alongside.db")).status === 404);
   const crossStatic = await fetch(BASE + "/alongside-notes.html", { headers:{ Origin:"https://evil.example" } });
@@ -293,6 +295,18 @@ const model = http.createServer((req, res) => {
   });
   check("save_note CAS 冲突作为工具失败返回", conflictTool.ok === false && /保存冲突/.test(conflictTool.summary || ""), JSON.stringify(conflictTool));
 
+  const corruptSaveGuard = await page.evaluate(async () => {
+    const before = workspaceHTML();
+    await setEditorHTML('<p class="note-title">损坏保护</p><p>◆ Mermaid Diagram</p>');
+    await new Promise(r => setTimeout(r, 450));
+    clearTimeout(dbSaveTimer);
+    const result = await executeToolCall({id:"corrupt-save",type:"function",function:{name:"save_note",arguments:"{}"}});
+    await setEditorHTML(before);
+    clearTimeout(dbSaveTimer);
+    return result;
+  });
+  check("图表损坏拦截会作为工具失败返回", corruptSaveGuard.ok === false && /^保存失败/.test(corruptSaveGuard.summary || ""), JSON.stringify(corruptSaveGuard));
+
   const unloadRace = await page.evaluate(async () => {
     const original = navigator.sendBeacon; let sent = 0;
     try{ Object.defineProperty(navigator, "sendBeacon", {configurable:true,value:()=>{sent++;return true;}}); }catch(e){}
@@ -306,6 +320,31 @@ const model = http.createServer((req, res) => {
     return {flushed,sent,html:envelope.html};
   });
   check("在途保存时卸载不发同版本竞速 beacon 且保留最新本地稿", unloadRace.flushed === false && unloadRace.sent === 0 && unloadRace.html.includes("必须留在本地"), JSON.stringify(unloadRace));
+
+  const backlinkRace = await page.evaluate(async () => {
+    clearTimeout(refreshBacklinks._t);
+    const originalFetch = apiFetch, oldUid = state.noteUid, oldName = NOTE_NAME;
+    let releaseOld = null, calls = 0;
+    apiFetch = async (...args) => {
+      if(String(args[0]).startsWith("/api/notes?q=")){
+        calls++;
+        if(calls === 1) return new Promise(resolve => { releaseOld = () => resolve({ ok:true, json:async () => ({ notes:[{ title:"过时来源", excerpt:"[[旧标题]]" }] }) }); });
+        return { ok:true, json:async () => ({ notes:[] }) };
+      }
+      return originalFetch(...args);
+    };
+    NOTE_NAME = "旧标题"; state.noteUid = "race-old";
+    const oldRequest = refreshBacklinks();
+    for(let i=0;i<20 && !releaseOld;i++) await new Promise(r => setTimeout(r, 0));
+    NOTE_NAME = "新标题"; state.noteUid = "race-new";
+    await refreshBacklinks();
+    const afterNew = document.getElementById("backlinks").textContent;
+    releaseOld(); await oldRequest;
+    const afterOld = document.getElementById("backlinks").textContent;
+    apiFetch = originalFetch; state.noteUid = oldUid; NOTE_NAME = oldName; updateWatch();
+    return { afterNew, afterOld, calls };
+  });
+  check("迟到的反链查询不能覆盖已切换笔记", !backlinkRace.afterNew.includes("过时来源") && !backlinkRace.afterOld.includes("过时来源"), JSON.stringify(backlinkRace));
 
   // 专注模式：开关落 localStorage；光标所在块保持原样，其余块 .focus-dim 降透明（PM decoration 实现）
   const focusMode = await page.evaluate(async () => {
@@ -389,6 +428,25 @@ const model = http.createServer((req, res) => {
   check("Ctrl+点击同位切换取消锚点（位置级语义）", anchorTest.toggleOff.a == null && anchorTest.toggleOff.b != null && anchorTest.toggleBack.a != null && anchorTest.toggleBack.b != null, JSON.stringify({ off: anchorTest.toggleOff, back: anchorTest.toggleBack }));
   check("锚点定位 insert_image 路径与徽章取消", anchorTest.calcAnchor.ok && anchorTest.calcText.ok && anchorTest.afterBadgeClick.a == null && anchorTest.afterBadgeClick.b != null, JSON.stringify({ calcA: anchorTest.calcAnchor, calcT: anchorTest.calcText, after: anchorTest.afterBadgeClick }));
 
+  const nestedAnchor = await page.evaluate(async () => {
+    const PM = window.__alongsidePM;
+    await setEditorHTML('<p class="note-title">嵌套锚点</p><ul><li>父项<ul><li>子锚点文本</li></ul></li></ul>');
+    await new Promise(r => setTimeout(r, 650));
+    const e = window.__alongsideBN._editor;
+    const flat = blocks => (blocks || []).flatMap(b => [b, ...flat(b.children)]);
+    const plain = b => Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
+    const child = flat(e.document).find(b => plain(b).includes("子锚点文本"));
+    if(!child) return { error:"nested block missing" };
+    e.setTextCursorPosition(child, "end"); e.focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key:"Control", ctrlKey:true, bubbles:true }));
+    document.querySelector('[data-id="' + child.id + '"]').dispatchEvent(new MouseEvent("click", { bubbles:true, ctrlKey:true }));
+    document.dispatchEvent(new KeyboardEvent("keyup", { key:"Control", bubbles:true }));
+    await new Promise(r => setTimeout(r, 80));
+    return { id:child.id, anchor:PM.pmGetAnchors().a, detail:PM.pmGetAnchorsDetail().a,
+      badge:!!document.querySelector('.anchor-badge[data-anchor-which="a"]'), calc:PM.pmCalcImageAnchor(1, null) };
+  });
+  check("嵌套块锚点归属、徽章与图片定位一致", nestedAnchor.anchor === nestedAnchor.id && nestedAnchor.detail?.id === nestedAnchor.id && nestedAnchor.badge && nestedAnchor.calc?.blockId === nestedAnchor.id, JSON.stringify(nestedAnchor));
+
   // 行动清单（BN 原生块）：点击条目直接编辑、Enter 拆条目、checkbox 点击切完成态。
   // 旧 art 遮罩编辑器（双击 .art-tag 弹 textarea）随统一架构退役——原生块自带就地编辑。
   await page.evaluate(() => {
@@ -436,6 +494,20 @@ const model = http.createServer((req, res) => {
     return { boomed, threw };
   });
   check("工具抛异常不打断回合（转失败结果）", toolCrash.boomed && toolCrash.threw.length === 0, JSON.stringify(toolCrash));
+
+  const slowToolScope = await page.evaluate(async () => {
+    const original = TOOL_REGISTRY.web_search.run;
+    let release = null;
+    TOOL_REGISTRY.web_search.run = () => new Promise(resolve => { release = resolve; });
+    const pending = executeToolCall({ id:"slow-read", type:"function", function:{ name:"web_search", arguments:'{"query":"x"}' } });
+    for(let i=0;i<20 && !release;i++) await new Promise(r => setTimeout(r, 0));
+    const during = state.toolExecuting;
+    release({ ok:true, tool:"web_search", result:"done" });
+    const result = await pending;
+    TOOL_REGISTRY.web_search.run = original;
+    return { during, after:state.toolExecuting, ok:result.ok };
+  });
+  check("长耗时只读工具不会吞掉同期用户编辑归因", slowToolScope.ok && !slowToolScope.during && !slowToolScope.after, JSON.stringify(slowToolScope));
 
   // agent 视图与用户视图一致：插入清单后笔记与快照各恰好一份；工具回显含真实内容与新块 id
   await page.evaluate(() => setEditorHTML('<p class="note-title">一致性回归</p><p>定位段落独有的句子。</p>'));
@@ -503,7 +575,7 @@ const model = http.createServer((req, res) => {
   check("条目开头退格：提升为段落且内容无损（BN 语义）", joined.all.some(x => x === "paragraph:目标句子") && joined.all.some(x => x === "checkListItem:第一条") && !joined.all.some(x => x === "checkListItem:目标句子"), JSON.stringify(joined));
   /* 表格 Tab：末格自动补行（BN 表格句柄行为） */
   await page.evaluate(async () => {
-    await window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "append", markdown: "| 甲 | 乙 |\n| --- | --- |\n| 1 | 2 |" }]);
+    await window.__alongsidePM.applyWorkspaceOps(window.pmView, [{ op: "append", markdown: "| 甲 | 乙 | 丙 |\n| --- | --- | --- |\n| 1 | 2 | 3 |" }]);
   });
   await page.waitForTimeout(400);
   /* 真实焦点：focus（重置光标）→ 再定位末格文本尾（顺序关键） */
@@ -514,7 +586,7 @@ const model = http.createServer((req, res) => {
     const doc = v.view.state.doc;
     let target = null;
     doc.descendants((node, pos) => {
-      if(node.isText && node.text === "2" && target === null) target = pos + node.nodeSize - 1;
+      if(node.isText && node.text === "3" && target === null) target = pos + node.nodeSize - 1;
       return true;
     });
     if(target !== null) v.commands.setTextSelection(target);
