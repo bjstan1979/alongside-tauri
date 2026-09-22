@@ -12,6 +12,7 @@
     "test": "npm run build && npm run test:unit && node docs/regression-2026-09.js && npm run test:audit && npm run test:ops && npm run test:toolctx",
     "test:unit": "node --test test/*.test.js",
     "test:ops": "node docs/regression-ops-coverage.js",
+    "test:history-ui": "node docs/regression-history-ui.js",
     "test:toolctx": "node docs/regression-tool-continuation.js"
   },
   "engines": {

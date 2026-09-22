@@ -836,7 +836,123 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 .editor > *{ transition: opacity .3s ease; }
 .editor .focus-dim{ opacity: .3; }
 /* ---- 打印：只留笔记本体 ---- */
+/* 写作桌：格式工具独立一行，纸面与陪伴各有层次。使用主题变量兼容四套主题。 */
+body{ --toolbar-height:112px; }
+.topbar{ height:var(--toolbar-height); padding:0 28px 48px; gap:10px; position:relative; }
+.brand{ display:flex; align-items:center; gap:9px; margin-right:18px; flex-shrink:0; font-weight:650; font-size:15px; }
+.brand small{ display:block; font-size:9px; letter-spacing:.13em; font-weight:450; color:var(--ink-2); margin-top:1px; }
+.brand-mark{ width:30px; height:34px; display:grid; place-items:center; background:var(--accent); color:var(--paper); border-radius:10px 3px 10px 3px; font-size:26px; }
+.topbar > .note-title{ min-width:0; max-width:210px; font-size:12px; color:var(--ink-2); display:flex; flex-direction:column; gap:2px; }
+#noteName{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.note-title .autosave{ margin-left:0; font-size:10px; }
+.writing-tools{ position:absolute; left:0; right:0; bottom:0; height:48px; display:flex; align-items:center; justify-content:center; gap:18px; border-top:1px solid var(--line); background:color-mix(in srgb,var(--bg) 45%,var(--paper)); }
+.writing-tools .topbar-spacer{ display:none; }
+.writing-tools .fmt-bar,.writing-tools .font-ctl{ background:transparent; border-color:transparent; }
+.topbar > .icon-btn,.topbar > .h-drop{ flex-shrink:0; }
+.icon-btn:focus-visible,button:focus-visible,summary:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
+.icon-btn:active,.history-btn:active{ transform:translateY(1px); }
+.history-btn{ display:flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:7px; padding:7px 10px; background:var(--paper); color:var(--ink-2); font:12px var(--font); cursor:pointer; white-space:nowrap; }
+.history-btn:hover{ color:var(--accent); border-color:var(--accent); }
+.document-actions{ position:relative; flex-shrink:0; }
+.document-actions > summary{ list-style:none; cursor:pointer; width:32px; height:32px; display:grid; place-items:center; border-radius:7px; font-size:22px; color:var(--ink-2); }
+.document-actions > summary::-webkit-details-marker{ display:none; }
+.document-actions[open] > summary,.document-actions > summary:hover{ background:var(--bg); }
+.document-actions-menu{ position:absolute; right:0; top:40px; z-index:55; width:215px; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--paper); box-shadow:0 8px 30px #19171015; }
+.document-actions-menu .icon-btn{ width:100%; display:flex; gap:10px; padding:0 10px; height:36px; font-size:16px; }
+.document-actions-menu .icon-btn::after{ font:12px var(--font); }
+#saveMdBtn::after{ content:"导出 Markdown"; }
+#exportHtmlBtn::after{ content:"导出 HTML / 图片"; }
+#printBtn::after{ content:"打印 / PDF"; }
+#loadMdBtn::after{ content:"导入 Markdown"; }
+#logBtn::after{ content:"运行日志"; }
+.document-actions-menu .h-menu{ left:auto; right:0; }
+.page{ height:calc(100dvh - var(--toolbar-height)); padding:44px 24px 80px; }
+#pmHost{ max-width:780px; min-height:calc(100dvh - 215px); background:var(--paper); border:1px solid var(--line); border-radius:3px; box-shadow:0 6px 32px color-mix(in srgb,var(--ink) 4%,transparent); padding:48px 30px 120px; }
+#pmHost .bn-editor{ background:transparent; color:var(--ink); font-family:var(--font); font-size:calc(16px * var(--efs,1)); line-height:1.95; padding:0 40px; }
+#pmHost .bn-block-content[data-content-type="heading"]{ font-family:var(--font-serif); letter-spacing:-.025em; line-height:1.5; }
+#pmHost .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content[data-content-type="heading"]{ font-size:calc(30px * var(--efs,1)); padding-bottom:22px; margin-bottom:18px; border-bottom:1px solid var(--line); }
+#pmHost .bn-block-content[data-content-type="paragraph"]{ padding-top:5px; padding-bottom:5px; }
+.bubble{ border-color:var(--line); box-shadow:0 14px 48px color-mix(in srgb,var(--ink) 10%,transparent); }
+.b-head{ background:color-mix(in srgb,var(--bg) 45%,var(--paper)); }
+.b-name{ white-space:nowrap; flex-shrink:0; }
+.b-watch{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.b-avatar{ flex-shrink:0; }
+.b-head > .ph-chats{ display:none; }
+.settings,.notes-panel{ top:72px; max-width:calc(100vw - 24px); }
+#revisionDialog{ margin:auto; width:min(1060px,calc(100vw - 48px)); height:min(760px,calc(100dvh - 64px)); max-height:none; border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); padding:0; box-shadow:0 24px 90px #19171030; }
+#revisionDialog[open]{ display:flex; flex-direction:column; }
+#revisionDialog::backdrop{ background:#19171055; backdrop-filter:blur(4px); }
+.revision-head{ display:flex; justify-content:space-between; align-items:flex-start; padding:28px 32px 22px; border-bottom:1px solid var(--line); }
+.eyebrow{ font-size:11px; color:var(--accent); letter-spacing:.12em; }
+.revision-head h2{ font:600 26px/1.6 var(--font-serif); margin-top:6px; }
+.revision-head p{ font-size:12px; color:var(--ink-2); margin-top:8px; overflow-wrap:anywhere; }
+.revision-layout{ display:grid; grid-template-columns:260px minmax(0,1fr); flex:1; min-height:0; }
+#revisionList{ overflow:auto; background:color-mix(in srgb,var(--bg) 60%,var(--paper)); border-right:1px solid var(--line); padding:16px; }
+.revision-row{ display:block; width:100%; text-align:left; padding:14px; margin-bottom:6px; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--ink); font:12px/1.7 var(--font); cursor:pointer; overflow-wrap:anywhere; }
+.revision-row:hover{ background:var(--paper); }
+.revision-row[aria-current="true"]{ background:var(--paper); border-color:var(--accent-line); box-shadow:0 2px 8px #19171005; }
+.revision-row strong{ display:block; font-weight:600; }
+.revision-row small{ display:block; color:var(--ink-2); font-size:10px; font-variant-numeric:tabular-nums; }
+.revision-row span{ display:block; margin-top:6px; color:var(--ink-2); }
+#revisionDetail{ padding:26px 30px; overflow:auto; font-size:13px; line-height:1.8; overflow-wrap:anywhere; }
+#revisionDetail h3{ font-size:17px; margin-bottom:6px; }
+#revisionDetail h4{ font-size:12px; color:var(--ink-2); margin:24px 0 10px; }
+.revision-meta{ color:var(--ink-2); font-size:12px; }
+.revision-change{ border-top:1px solid var(--line); padding:12px 0; }
+.revision-change b{ font-size:11px; font-weight:500; color:var(--accent); }
+.revision-before,.revision-after,.revision-message{ white-space:pre-wrap; overflow-wrap:anywhere; padding:10px 14px; margin-top:7px; border-radius:5px; }
+.revision-before{ background:color-mix(in srgb,#ad5650 9%,var(--paper)); border-left:2px solid #ad5650; }
+.revision-after{ background:var(--accent-soft); border-left:2px solid var(--accent); }
+.revision-message{ background:var(--bg); }
+#revisionDetail details{ margin-top:16px; }
+#revisionDetail summary{ cursor:pointer; color:var(--ink-2); }
+#revisionDetail pre{ white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.8 var(--font); padding:14px; background:var(--bg); margin-top:8px; }
+.revision-state{ padding:24px 12px; color:var(--ink-2); font-size:13px; line-height:1.8; }
+.revision-foot{ border-top:1px solid var(--line); padding:14px 28px; color:var(--ink-2); font-size:11px; }
+@media (max-width:1200px){
+  .topbar{ padding-left:16px; padding-right:16px; gap:5px; }
+  .brand{ margin-right:6px; }
+  .topbar > .note-title{ max-width:130px; }
+  .topbar .icon-btn{ width:28px; }
+  .mode-switch button{ padding:5px 9px; }
+}
+@media (max-width:900px){
+  body{ --toolbar-height:146px; }
+  .topbar{ flex-wrap:wrap; align-content:center; padding-bottom:48px; row-gap:8px; }
+  .brand{ margin-right:10px; }
+  .topbar > .note-title{ max-width:calc(100vw - 160px); flex:1; }
+  .topbar > .topbar-spacer{ flex-basis:100%; height:0; }
+  .page{ padding:24px 12px 60px; }
+  #pmHost{ padding:30px 8px 100px; }
+  #pmHost .bn-editor{ padding:0 30px; }
+  .settings,.notes-panel{ top:104px; }
+}
+@media (max-width:540px){
+  .topbar{ padding-left:10px; padding-right:10px; gap:3px; }
+  .topbar .icon-btn{ width:23px; height:28px; font-size:15px; }
+  .mode-switch button{ padding:4px 6px; font-size:11px; }
+  .history-btn{ padding:5px; font-size:11px; gap:3px; }
+  .writing-tools{ gap:2px; justify-content:flex-start; padding:0 8px; }
+  .writing-tools .fmt-bar{ flex-shrink:1; min-width:0; }
+  .writing-tools .fmt-bar button{ width:24px; min-width:24px; }
+  .writing-tools .font-ctl{ flex-shrink:0; }
+  .writing-tools #fontReset{ display:none; }
+  .writing-tools .fmt-bar{ gap:0; }
+  .writing-tools .font-ctl{ gap:0; }
+  #pmHost .bn-editor{ font-size:calc(15px * var(--efs,1)); padding:0 22px; }
+  #pmHost .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content[data-content-type="heading"]{ font-size:calc(25px * var(--efs,1)); }
+  #revisionDialog{ width:calc(100vw - 16px); height:calc(100dvh - 24px); }
+  .revision-head{ padding:20px; }
+  .revision-head h2{ font-size:22px; }
+  .revision-layout{ grid-template-columns:1fr; grid-template-rows:150px minmax(0,1fr); }
+  #revisionList{ border-right:0; border-bottom:1px solid var(--line); }
+  #revisionDetail{ padding:20px; }
+  .revision-foot{ padding:12px 20px; }
+}
 @media print{
+  .page{ height:auto; overflow:visible; padding:0; }
+  #pmHost{ border:0; box-shadow:none; min-height:0; }
+  #revisionDialog{ display:none !important; }
   #orb, .bubble, #selBtn, #backlinks, .topbar, .fmt-bar, .resize-h, .anchor-badge, #pmHost .art-copy{ display: none !important; }
   body{ background: #fff; }
   #pmHost{ max-width: 100%; padding: 0; }
@@ -852,7 +968,9 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 <body>
 
 <header class="topbar">
+  <div class="brand" aria-label="并肩 Alongside"><span class="brand-mark" aria-hidden="true">∥</span><span>并肩<small>Alongside</small></span></div>
   <div class="note-title"><span id="noteName">读书会筹备 · 草稿</span><span class="autosave" id="autosave"></span></div>
+  <div class="writing-tools" aria-label="文字格式">
   <div class="fmt-bar" id="fmtBar">
     <div class="h-drop" id="hDrop">
       <button id="hDropBtn" title="标题分级"><i class="ph ph-text-h-one"></i><i class="ph ph-caret-down" style="font-size:10px"></i></button>
@@ -882,6 +1000,8 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
     <button id="fontReset" title="恢复默认"><i class="ph ph-arrow-counter-clockwise"></i></button>
   </div>
   <div class="topbar-spacer"></div>
+  </div>
+  <div class="topbar-spacer"></div>
   <div class="mode-switch" id="modeSwitch" title="AI 陪伴的程度">
     <button data-mode="quiet">安静</button>
     <button data-mode="companion" class="on">陪伴</button>
@@ -889,8 +1009,10 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   </div>
   <button class="icon-btn" id="newNoteBtn" title="新建笔记"><i class="ph ph-note-pencil"></i></button>
   <button class="icon-btn" id="notesBtn" title="历史笔记：查看 / 加载 / 删除"><i class="ph ph-notebook"></i></button>
+  <button class="history-btn" id="historyBtn" aria-haspopup="dialog" title="查看这篇笔记的修改与对话"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i><span>来路</span></button>
   <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
   <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
+  <details class="document-actions"><summary title="导入、导出和运行日志" aria-label="更多文档操作">···</summary><div class="document-actions-menu">
   <button class="icon-btn" id="saveMdBtn" title="笔记存为 .md 文件"><i class="ph ph-download-simple"></i></button>
   <div class="h-drop" id="exportDrop">
     <button class="icon-btn" id="exportHtmlBtn" title="导出笔记：HTML / PNG"><i class="ph ph-file-html"></i><i class="ph ph-caret-down" style="font-size:10px"></i></button>
@@ -902,8 +1024,15 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   <button class="icon-btn" id="printBtn" title="打印 / 导出 PDF"><i class="ph ph-printer"></i></button>
   <button class="icon-btn" id="loadMdBtn" title="从 .md 文件读入笔记"><i class="ph ph-upload-simple"></i></button>
   <button class="icon-btn" id="logBtn" title="运行日志"><i class="ph ph-terminal-window"></i></button>
+  </div></details>
   <button class="icon-btn" id="settingsBtn" title="设置"><i class="ph ph-gear-six"></i></button>
 </header>
+
+<dialog id="revisionDialog" aria-labelledby="revisionHeading">
+  <header class="revision-head"><div><span class="eyebrow">笔记的来路</span><h2 id="revisionHeading">每一步，都有迹可循。</h2><p id="revisionNote"></p></div><button class="icon-btn" id="revisionClose" aria-label="关闭修改历史">×</button></header>
+  <div class="revision-layout"><nav id="revisionList" aria-label="修订时间线"></nav><section id="revisionDetail" aria-label="修订详情" aria-live="polite"></section></div>
+  <footer class="revision-foot">留住修改，也留住当时的想法。这里只查看历史，不改变当前笔记。</footer>
+</dialog>
 
 <!-- 历史笔记面板：列表 / 加载 / 删除 -->
 <div class="notes-panel" id="notesPanel" role="dialog" aria-label="历史笔记">
@@ -3944,6 +4073,108 @@ document.addEventListener("click", e => {
   const drop = $("#exportDrop");
   if(drop.classList.contains("open") && !drop.contains(e.target)) drop.classList.remove("open");
 });
+/* ---------- 来路：只读修订时间线，所有异步响应绑定打开时的笔记与请求 ---------- */
+const revisionDialog = $("#revisionDialog");
+let revisionRequest = 0, revisionSelection = 0;
+const revisionActor = r => r.origin === "agent" ? "并肩" : r.origin === "user" ? "你" : "系统";
+function revisionState(target, message){ target.replaceChildren(el("p", "revision-state", message)); }
+async function openRevisionHistory(){
+  const request = ++revisionRequest, uid = state.noteUid;
+  ++revisionSelection;
+  const list = $("#revisionList"), detail = $("#revisionDetail");
+  $("#revisionNote").textContent = $("#noteName").textContent;
+  if(!revisionDialog.open) revisionDialog.showModal();
+  revisionState(list, "正在读取修改记录…");
+  revisionState(detail, "选择一次修改，看看内容和想法如何演变。");
+  const current = () => revisionDialog.open && request === revisionRequest && uid === state.noteUid;
+  if(!uid){ revisionState(list, "这篇笔记还没有修改记录。保存后，修改会逐步留在这里。"); return; }
+  try{
+    flushPendingUserRevision();
+    await revisionChain;
+    let beforeSeq = null;
+    async function loadPage(){
+      const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=30" + (beforeSeq ? "&before_seq=" + beforeSeq : ""));
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      if(!current()) return;
+      const rows = data.revisions || [];
+      if(!beforeSeq) list.replaceChildren();
+      if(!rows.length && !beforeSeq){ revisionState(list, "还没有修订记录。之后的手动编辑和 AI 修改会出现在这里。"); return; }
+      for(const rev of rows){
+        const row = el("button", "revision-row");
+        row.append(el("strong", "", revisionActor(rev) + " · 第 " + rev.seq + " 次修订"), el("small", "", rev.created_at || ""), el("span", "", rev.summary || "更新了笔记"));
+        row.addEventListener("click", () => showRevision(rev, row));
+        list.append(row);
+      }
+      if(rows.length === 30){
+        beforeSeq = rows[rows.length - 1].seq;
+        const more = el("button", "revision-row", "查看更早的修改");
+        more.addEventListener("click", async () => {
+          more.disabled = true;
+          try{ await loadPage(); if(current()) more.remove(); }
+          catch(e){ if(current()){ more.disabled = false; more.textContent = "读取失败，点击重试"; } }
+        });
+        list.append(more);
+      }
+    }
+    async function showRevision(rev, row){
+      if(!current()){ revisionState(detail, "当前笔记已切换，请关闭后重新打开来路。"); return; }
+      const selected = ++revisionSelection;
+      list.querySelectorAll("[aria-current]").forEach(x => x.removeAttribute("aria-current"));
+      row.setAttribute("aria-current", "true");
+      revisionState(detail, "正在读取这次修改…");
+      try{
+        const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
+        if(!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if(!current() || selected !== revisionSelection) return;
+        const r = data.revision;
+        detail.replaceChildren(el("h3", "", revisionActor(r) + "的这一次修改"), el("p", "revision-meta", "修订 #" + r.seq + " · " + (r.created_at || "")), el("p", "", r.summary || "更新了笔记"));
+        let blocks = {};
+        try{ blocks = JSON.parse(r.blocks_json || "{}") || {}; }catch(e){}
+        let count = 0;
+        for(const [act, label] of [["改","修改"],["增","新增"],["删","删除"]]){
+          for(const block of (Array.isArray(blocks[act]) ? blocks[act] : [])){
+            count++;
+            const change = el("div", "revision-change");
+            change.append(el("b", "", label + " · " + (BLOCK_TYPE_LABEL[block.type] || block.type || "内容")));
+            if(block.before != null) change.append(el("div", "revision-before", "改前\n" + block.before));
+            if(block.after != null) change.append(el("div", "revision-after", "改后\n" + block.after));
+            detail.append(change);
+          }
+        }
+        if(!count) detail.append(el("p", "revision-state", "这次修改没有块级明细，可展开下方的完整版本对照。"));
+        detail.append(el("h4", "", "当时的对话 · 摘录"));
+        detail.append(el("p", "revision-meta", "块级内容为摘要；完整笔记见下方版本。对话每条最多显示 800 字。"));
+        const turn = data.context?.turn || [];
+        const messages = turn.filter(m => (m.role === "user" || m.role === "assistant") && m.text);
+        if(messages.length){
+          for(const m of messages){
+            const message = el("div", "revision-message");
+            message.append(el("b", "", m.role === "user" ? "你" : "并肩"), el("p", "", m.text));
+            detail.append(message);
+          }
+        }else detail.append(el("p", "revision-meta", r.origin === "agent" ? "这次修订没有可用的关联对话。" : "这次修改未关联 AI 对话。"));
+        for(const [label, content] of [["修改前的完整版本",data.prev_content_md],["修改后的完整版本",r.content_md]]){
+          const fold = el("details", "");
+          fold.append(el("summary", "", label), el("pre", "", content == null ? "没有更早的版本。" : String(content)));
+          detail.append(fold);
+        }
+      }catch(e){ if(current() && selected === revisionSelection) revisionState(detail, "读取失败（" + e.message + "）。点击左侧修订可重试。"); }
+    }
+    await loadPage();
+  }catch(e){
+    if(!current()) return;
+    revisionState(list, "暂时无法读取历史（" + e.message + "）。请确认本地桥接已连接。");
+    const retry = el("button", "revision-row", "重新读取");
+    retry.addEventListener("click", openRevisionHistory);
+    list.append(retry);
+  }
+}
+$("#historyBtn").addEventListener("click", openRevisionHistory);
+$("#revisionClose").addEventListener("click", () => revisionDialog.close());
+revisionDialog.addEventListener("close", () => { ++revisionRequest; ++revisionSelection; $("#historyBtn").focus(); });
+
 /* ---------- 历史笔记面板：列表 / 加载 / 删除 ---------- */
 const notesPanel = $("#notesPanel");
 let notesRows = [], notesDelArm = null;
