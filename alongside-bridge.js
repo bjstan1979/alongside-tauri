@@ -980,6 +980,8 @@ const server = http.createServer(async (req, res) => {
     const publicFiles = new Map([
       ["/", "alongside-notes.html"],
       ["/alongside-notes.html", "alongside-notes.html"],
+      ["/alongside-host.js", "alongside-host.js"],
+      ["/alongside-host.css", "alongside-host.css"],
       ["/alongside-pm.js", "alongside-pm.js"],
       ["/alongside-md.js", "alongside-md.js"],
       ["/alongside-core.js", "alongside-core.js"],

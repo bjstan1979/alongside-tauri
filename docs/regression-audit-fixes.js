@@ -10,7 +10,7 @@ const os = require("os");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-audit-fixes-"));
-for(const f of ["alongside-antigravity.js","alongside-core.js","alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
+for(const f of ["alongside-antigravity.js","alongside-core.js","alongside-bridge.js","alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
 const TOKEN = "AUDIT_FIX_TOKEN";
@@ -100,6 +100,7 @@ const model = http.createServer((req, res) => {
   const browser = await firefox.launch({ headless:true });
   browserRef = browser;   /* 供 finally 兜底关闭（FATAL 路径不吊死事件循环） */
   const mismatchPage = await browser.newPage();
+  await require('./_tb').hostHarness(mismatchPage);
   await mismatchPage.addInitScript(({token}) => {
     localStorage.clear(); localStorage.setItem("alongside_bridge_token", token); localStorage.setItem("alongside.mode", "quiet");
     localStorage.setItem("alongside.session", "mismatch-session");
@@ -727,6 +728,7 @@ const model = http.createServer((req, res) => {
   check("半开 SSE 会空闲超时", /stream timeout/.test(stream.error) && stream.elapsed < 3000, JSON.stringify(stream));
   // 纯 file:// 模式仍能加载 PM 编辑器
   const filePage = await browser.newPage();
+  await require('./_tb').hostHarness(filePage);
   await filePage.goto("file://" + path.join(ROOT, "alongside-notes.html"), { waitUntil:"domcontentloaded" });
   await filePage.waitForFunction(() => !!(window.pmView && window.__alongsideBN && window.__alongsideBN.ready()), null, { timeout:20000 });
   check("直接双击 HTML 模式可启动", await filePage.evaluate(() => !!window.pmView));
@@ -753,7 +755,7 @@ const model = http.createServer((req, res) => {
 
   // 真实旧 schema 迁移：重复非空 UID 与缺失 UID 都只能重新编号，任何笔记行都不能被删除。
   const migDir = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-uid-migration-"));
-  for(const f of ["alongside-antigravity.js","alongside-core.js","alongside-bridge.js","alongside-notes.html","alongside-pm.js","alongside-md.js","alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js","alongside-core.js","alongside-bridge.js","alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(migDir, f));
   const legacy = new DatabaseSync(path.join(migDir, "alongside.db"));
   legacy.exec(`CREATE TABLE notes (

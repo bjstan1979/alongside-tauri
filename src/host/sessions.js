@@ -1,0 +1,111 @@
+// sessions: host-page module. See docs/host-modules.md for ownership and startup.
+import { apiFetch } from './bridge.js';
+import { resetProactiveContext } from './companion.js';
+import { bThread } from './dom.js';
+import { dlogErr } from './logging.js';
+import { addAIMsg, addUserMsg } from './messages.js';
+import { hideRef } from './selection.js';
+import { state, workspaceScope } from './state.js';
+
+let sessionPointerChain = Promise.resolve();
+
+function syncSessionPointer(){
+  const scope = workspaceScope.capture({lane:'session-pointer', document:false});
+  const run = async () => {
+    if(!scope.current()) return;
+    const res = await apiFetch('/api/session', {method:'POST',body:JSON.stringify({action:'set',session:scope.session,note_uid:scope.noteUid})});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+  };
+  // Serialize pointer writes so an old save's late request cannot win over a
+  // newer workspace. A planned session is activated only after editor commit.
+  const next = sessionPointerChain.then(run, run);
+  sessionPointerChain = next.catch(e => dlogErr('session', '当前笔记指针同步失败：' + e.message));
+  return sessionPointerChain;
+}
+
+/* ---------- 气泡消息 ---------- */
+/* ---------- 对话持久化 ----------
+   记录结构化事件而非 DOM：刷新后重建最后一条模型回复
+   （不是全历史：对话是易逝的陪伴，笔记才是持久的） */
+function newId(prefix){
+  return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10);
+}
+
+function setSession(session){
+  if(!session) return;
+  state.session = session;
+  localStorage.setItem("alongside.session", session);
+  resetProactiveContext();
+}
+
+function logExchange(role, payload = {}){
+  return apiFetch("/api/messages", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    quietAuth: !!payload.quietAuth,
+    body: JSON.stringify({
+      session: payload.session || state.session,
+      role,
+      quote: payload.quote || null,
+      text: payload.text || "",
+      turn_id: payload.turn_id === undefined ? state.activeTurn || null : payload.turn_id,
+      request_id: payload.request_id === undefined ? state.activeRequest || null : payload.request_id,
+      tool_call_id: payload.tool_call_id || null,
+      tool_name: payload.tool_name || null,
+      tool_calls: payload.tool_calls || null,
+      status: payload.status || null,
+      /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
+      meta: payload.meta ? { ...payload.meta, epoch: state.docEpoch || 0 } : { epoch: state.docEpoch || 0 },
+    }),
+  }).then(r => r.ok ? r.json() : null).catch(()=>null);
+}
+
+/* 清空气泡对话流（新会话起点） */
+function clearBubbleThread(hint){
+  historyRestoreRequest++;
+  workspaceScope.invalidate('history');
+  bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
+  hideRef();
+  state.activeThread = null;
+}
+
+/* 刷新恢复 / 加载笔记时：从数据库重建该会话完整对话历史（渲染层专用，skipLog 不重复落库）。
+   曾嵌在 boot() 内导致加载笔记时不可见——现在为全局，toolLoadNote 重放与启动恢复共用一条路径 */
+let historyRestoreRequest = 0;
+
+async function restoreHistory(){
+  const scope = workspaceScope.capture({lane:'history'}), session = scope.session;
+  const current = () => scope.current();
+  try{
+    const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(session));
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if(!current()) return false;
+    const msgs = data.messages || [];
+    let shown = 0;
+    for(const m of msgs){
+      if(m.role === "user" && m.text){ addUserMsg(m.text, m.quote, true); shown++; }
+      else if(m.role === "assistant" && m.text && !m.tool_calls_json){
+        let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
+        if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
+        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, sourceId:m.id, meta:meta || {kind:"response"} }); shown++;
+      }
+    }
+    return shown > 0;
+  }catch(err){
+    dlogErr("restore", "对话历史恢复失败: " + err.message);
+    return false;
+  }
+}
+
+export { clearBubbleThread, logExchange, newId, restoreHistory, setSession, syncSessionPointer };
+
+
+
+// Opt-in regression instrumentation; no legacy globals are installed in normal pages.
+if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+  get sessionPointerChain(){ return sessionPointerChain; },
+  get newId(){ return newId; },
+  get logExchange(){ return logExchange; },
+  get clearBubbleThread(){ return clearBubbleThread; },
+  get restoreHistory(){ return restoreHistory; },
+});

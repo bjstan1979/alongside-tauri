@@ -1,0 +1,57 @@
+# 宿主页面模块
+
+`alongside-notes.html` 只维护页面结构。宿主逻辑源文件在 `src/host/`，由
+`src/entry-host.js` 组合；`alongside-host.js` / `alongside-host.css` 是提交到仓库的
+构建产物，不手工编辑。`npm run build:host` 只重建宿主，`npm run build` 重建全部产物。
+
+## 职责与状态归属
+
+| 模块 | 负责的边界 |
+| --- | --- |
+| `state` | 唯一工作区身份与共享运行状态、`workspaceScope`；不引入 UI/模型模块 |
+| `workspace`、`notes` | 文档替换、本地信封、数据库保存/CAS/串行队列、笔记导航 |
+| `sessions`、`revisions` | 会话指针与对话持久化、修订串行写入及用户编辑合并窗口 |
+| `chat`、`generation`、`messages` | 对话调度、发送/停止、消息渲染和回复收录 |
+| `model`、`model-config`、`prompts` | 模型请求/SSE/历史、配置、上下文和提示词 |
+| `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
+| `companion`、`agreement` | 三种陪伴模式与主动观察、按笔记保存的写作约定 |
+| `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、笔记列表、双向链接 |
+| `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注 |
+| `bubble`、`selection`、`formatting`、`export` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出 |
+| `bridge`、`logging`、`errors`、`dom` | HTTP/令牌/图片请求、日志、错误文案、基础 DOM 工具 |
+| `boot` | 会话恢复、本地/数据库冲突选择、编辑器装载与回调接线 |
+
+依赖使用显式 ES module imports；计时器、请求计数、保存/修订 Promise 链归所属模块。
+跨模块修改私有绑定须调用所属模块的方法，例如 `clearPendingUserEdit`、
+`rememberWorkspaceSnapshot`，不能直接重绑别的模块变量。共享 `state` 仍沿用现有身份模型，
+本轮没有把它改成新状态管理框架。
+
+这是渐进拆分，不是声称业务依赖已完全单向：保存、修订、聊天之间仍有循环调用。
+模块级初始化仅建立自身状态与 DOM 引用，不启动请求或调用另一模块的运行流程。
+事件注册集中在各模块的 `bind…()`，入口在模块求值完毕后统一调用，最后才 `startHost()`。
+新增依赖时不要在模块顶层读取其他业务模块尚未初始化的状态。
+
+## 不改变的契约
+
+- 版本化 BlockNote JSON、localStorage 键、SQLite/API 格式不变，不进行数据迁移。
+- 异步操作继续捕获工作区身份与代际；旧写入只提交被冻结的快照，不更新新工作区 UI。
+- 编辑器仍动态加载原 `alongside-pm.js`，通过 `window.__alongsidePM` /
+  `window.__alongsideBN` 对接。它是生成文件，本轮不拆包或改变加载方式。
+- 宿主编译成经典 IIFE，而非浏览器直接加载 ESM，保留 HTTP 与 `file://` 使用方式。
+- `styles.css` 按原顺序抽取，保留层叠、媒体查询和主题，不夹带视觉改版。
+- 静态服务仅新增两个明确允许的构建产物，不能将整个 `src/` 暴露给浏览器。
+
+## 回归与调试
+
+`npm run test:host` 检查普通发布页面（不启用测试钩子）的启动、静态资源边界、设置、聊天、
+编辑保存/刷新、桌面/移动/夜间截图和离线 `file://`。unit 验证 HTML 边界与产物可复现。
+完整回归仍使用 `npm test`，原有竞态、停止、工具续轮、历史与 JSON 持久化断言不删减。
+
+旧回归曾直接访问内联脚本的全局变量。`docs/_tb.js` 现在在测试页面导航前安装
+`__ALONGSIDE_TEST_HOOK__`，模块提供实时 getter；只保留原有故障注入需要的少数 setter。
+正式页面没有这些全局变量，也不依赖测试钩子。新验收优先用真实 UI、HTTP 和既有编辑器接口。
+单独启动旧回归页面时可以调用 `require('./_tb').hostHarness(page)`，无需伪造登录信息。
+
+隔离桥接 fixture 必须同时复制 `alongside-host.js` 和 `alongside-host.css`。
+发布须同时提交 HTML、模块源文件、构建产物及桥接白名单；浏览器刷新后使用新入口。
+此拆分目标是可维护性，不宣称编辑器 bundle 体积或首屏性能已优化。

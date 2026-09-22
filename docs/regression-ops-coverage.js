@@ -33,7 +33,7 @@ const waitPort = async (port, tries = 50) => {
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-opstest-"));
-  for(const f of ["alongside-antigravity.js","alongside-core.js","alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js","alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
@@ -360,7 +360,7 @@ const waitPort = async (port, tries = 50) => {
     });
     await page.evaluate(() => window.__ops.edit([{ op: "replace", target_id: window.__ops.bid("乙段落二二二二"), markdown: "乙段被 agent 改写" }], "E组已改"));
     await page.evaluate(() => { state.activeTurn = null; });
-    await page.evaluate(() => { if(window.__activeProposal && window.__activeProposal()) window.__confirmProposalFn()("applied"); });   // E1 测入账：先应用提案
+    await page.evaluate(() => { if(activeProposal) confirmProposal("applied"); });   // E1 测入账：先应用提案
     await page.waitForTimeout(600);
 
     const uidNow = await page.evaluate(() => state.noteUid);

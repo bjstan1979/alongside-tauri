@@ -10,6 +10,6 @@ const run = (name, cmd) => {
   try{ execSync(cmd, { stdio: "pipe" }); console.log("✓"); }
   catch(e){ console.log("✗"); console.error(String(e.stderr || e.message)); fail = 1; }
 };
-run("build (pm+md)", "npm run build");
+run("build (pm+md+host)", "npm run build");
 run("unit (node:test)", "npm run test:unit");
 process.exit(fail);

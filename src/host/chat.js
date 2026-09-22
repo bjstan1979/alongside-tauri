@@ -1,0 +1,191 @@
+// chat: host-page module. See docs/host-modules.md for ownership and startup.
+import { fitPlaceholderHeight, mascotTalk, setMascot } from './bubble.js';
+import { acknowledgeProactive, cancelProactive } from './companion.js';
+import { bInput, bSend, bThread, el, firstChars, showToast, timeStr } from './dom.js';
+import { friendlyError } from './errors.js';
+import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped, stopGenerating } from './generation.js';
+import { dlogErr, dlogReq } from './logging.js';
+import { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, offerReplyAppend, removeMsgRow, showTyping } from './messages.js';
+import { callRealAPI, stripThink } from './model.js';
+import { useRealAPI } from './model-config.js';
+import { hideRef, showRef } from './selection.js';
+import { logExchange, newId } from './sessions.js';
+import { state } from './state.js';
+import { handleToolCalls } from './tool-runner.js';
+
+async function aiRespond(userText, quote, options = {}){
+  dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
+  if(!state.generating) beginGenerating();
+  const signal = options.signal || state.generationAbort?.signal;
+  signal?.throwIfAborted();
+  setMascot("thinking");
+  const typing = showTyping();
+  let reply;
+  if(useRealAPI()){
+    // 流式：状态反馈分四段：连接中, 思考中(模型输出前的静默), 流式中, 完成/失败
+    removeMsgRow(typing);
+    const m = addStreamingMsg();
+    m.classList.add("b-status");
+    // 立即进入"思考中"状态并动态刷新：思考阶段（M3 的 <think> 不产出可见内容）
+    // 可能持续数秒，用户必须能看见模型在干活
+    m.textContent = "正在连接模型…";
+    let dots = 0, elapsed = 0, firstContent = false, partial = "";
+    const statusTick = setInterval(() => {
+      if(firstContent || !state.generating){ clearInterval(statusTick); return; }
+      elapsed += 0.4;
+      dots = (dots + 1) % 4;
+      let label;
+      if(elapsed < 1.2) label = "正在连接模型";
+      else if(elapsed < 25) label = "正在思考";
+      else label = "还在思考（已等 " + Math.floor(elapsed) + " 秒）";
+      m.textContent = label + ".".repeat(dots);
+      bThread.scrollTop = bThread.scrollHeight;
+    }, 400);
+    reply = await callRealAPI(userText, quote, t => {
+      partial = t;
+      if(!firstContent){ firstContent = true; clearInterval(statusTick); m.classList.remove("b-status"); }
+      m.textContent = t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t;
+      bThread.scrollTop = bThread.scrollHeight;
+    }, {...options, signal})
+      .catch(err => {
+        if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
+        removeMsgRow(m); return { error: friendlyError(err) };
+      }).finally(()=>clearInterval(statusTick));
+    if(reply.stopped){ finishGenerating(); mascotTalk(); return; }
+    if(!reply.error){
+      const finalBody = stripThink(reply.body || "");
+      // 流式内容在 tool_calls 出现时会被工具回合替代；否则就是正常最终回复。
+      m.textContent = "";
+      reply.body = finalBody;
+      // 新协议：tool_calls（真正的工具调用）
+      if(reply.toolCalls && reply.toolCalls.length){
+        removeMsgRow(m);
+        const toolUI = addToolActivityUI();
+        try{
+          await handleToolCalls(reply.toolCalls, 0, {
+            session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
+            request_id:state.activeRequest, userText, quote,
+            readOnly:!!options.readOnly,
+            signal,
+            toolHistory: reply.baseHistory || [],   /* 继承初始请求的完整对话基座（防工具续轮失忆） */
+            toolUI
+          });
+        }catch(err){
+          if(isGenerationStopped(err)) showGenerationStopped();
+          else {
+            /* 工具回合整体失败（如落库失败）也不能把生成状态卡死 */
+            dlogErr("tools", "工具回合异常中断: " + (err?.stack || err));
+            addAIMsg({ body:"工具回合异常中断：" + (err?.message || String(err)) + "。你可以重试刚才的指令。", meta:{kind:"tool_result", ok:false} });
+          }
+        }
+        toolUI.finish();
+        finishGenerating(); mascotTalk();
+        return;
+      }
+      // 是否调用工具完全由模型决定。无 tool_calls 时正常展示模型回答；框架只执行和记录真实工具调用。
+      if(reply.body){
+        m.textContent = reply.body;
+        m.appendChild(el("div", "b-time", timeStr()));
+        offerReplyAppend(m, reply.body);
+        m._sourcePromise=logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response" } });
+      } else {
+        removeMsgRow(m);
+      }
+      finishGenerating();
+      mascotTalk();
+      return;
+    }
+  } else {
+    removeMsgRow(typing);
+    reply = { body: "" };
+    noModelNotice(true);
+  }
+  finishGenerating();
+  mascotTalk();
+  if(reply.error){
+    addAIMsg({ body: "调用模型失败了：" + reply.error + "\n检查一下右上角设置里的接口和 Key。" });
+    return;
+  }
+  if(reply.body) addAIMsg({ body: reply.body, meta: { kind: "response" } });
+}
+
+async function send(options = {}){
+  const text = bInput.value.trim();
+  if(!text || state.generating) return;
+  acknowledgeProactive();
+  beginGenerating();
+  bInput.value = ""; bInput.style.height = "auto";
+  fitPlaceholderHeight();
+  let q = state.selection;
+  if(!q && window.pmView && window.pmView.hasFocus() && window.__alongsidePM.pmHasSelection(window.pmView)){
+    q = window.__alongsidePM.pmSelectionText(window.pmView);
+  }
+  if(q) showRef(q);
+  hideRef(true);   // 消费这次引用，但保留正在讨论的原文；下一条消息不自动重复附带。
+  state.activeTurn = newId("turn");
+  state.activeRequest = newId("req");
+  addUserMsg(text, q, true);
+  try{
+    await logExchange("user", { text, quote: q, meta: { kind: "request", readOnly:!!options.readOnly }, status: "complete" });
+    await aiRespond(text, q, options);
+  }
+  catch(err){
+    if(isGenerationStopped(err)) showGenerationStopped();
+    else addAIMsg({body:friendlyError(err)});
+  }
+  finally{ finishGenerating(); state.activeTurn = null; state.activeRequest = null; }
+}
+
+/* artWrap/escT/inlineMD/mdToNoteHTML/mdToNoteHTMLSafe 已抽至 src/bn/md-import.js（单一来源），
+   由 alongside-md.js 同步提供全局符号（岛加载前可用），源码唯一可编辑处在 src/bn/md-import.js */
+/* 旧 art DOM 的删除/复制/勾选/双击遮罩/链接/lightbox 六组事件委托已随统一架构退役：
+   BN 内核里清单/表格/图片全部是原生块（mdToNoteHTML 的 .art HTML 只是传输语法，
+   导入时 normalizeLegacyHTML 即转标准节点，页面上不存在 .art DOM）。 */
+/* ---------- 模拟回复 ---------- */
+/* ---------- 无模型诚实提醒：替代过去的模拟回复 ----------
+   meta 用 proactive_comment：fetchHistory 会过滤，提醒不会混进将来接入模型后的上下文；
+   addAIMsg skipLog 不落库，对话历史里也不留假回复。 */
+function noModelNotice(full){
+  if(full && !state.noModelTold){
+    state.noModelTold = true;
+    addAIMsg({ body: "先说个实话：我还没有接入真实模型，现在没法真正理解与回应你的请求。点右上角 ⚙，填上接口地址、API Key 和模型，我就醒了——聊天、整理笔记、生图都可以。",
+      meta: { kind: "proactive_comment" }, skipLog: true });
+    showToast("未接入真实模型——右上角设置里填写");
+  } else {
+    addAIMsg({ body: "还没接入真实模型，这个请求我暂时无法回应。点右上角 ⚙ 填好模型接口就能唤醒我。",
+      meta: { kind: "proactive_comment" }, skipLog: true });
+  }
+}
+
+export function bindChat(){
+  /* ---------- 气泡输入 ---------- */
+  bInput.addEventListener("input", ()=>{
+    cancelProactive();
+    bInput.style.height = "auto";
+    bInput.style.height = Math.min(bInput.scrollHeight, 100) + "px";
+  });
+  bInput.addEventListener("keydown", e=>{
+    if(e.key === "Enter" && !e.shiftKey && !e.isComposing){
+      e.preventDefault();
+      send();
+    }
+    e.stopPropagation();
+  });
+  bSend.addEventListener("click", ()=>{
+    if(state.generating){
+      stopGenerating();
+      return;
+    }
+    send();
+  });
+}
+
+export { aiRespond, noModelNotice, send };
+
+
+
+// Opt-in regression instrumentation; no legacy globals are installed in normal pages.
+if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+  get aiRespond(){ return aiRespond; },
+  get send(){ return send; },
+});

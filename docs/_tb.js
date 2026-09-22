@@ -13,6 +13,7 @@ function readToken(){
   try{ return fs.readFileSync(path.join(__dirname, "..", ".alongside-token"), "utf8").trim(); }catch(e){ return ""; }
 }
 module.exports = async function __tb(page, token){
+  await module.exports.hostHarness(page);
   if(!token) token = readToken();
   if(!token) throw new Error("未找到桥接令牌：先启动 alongside-bridge.js（自动生成 .alongside-token），或设置 ALONGSIDE_TOKEN 环境变量，或传入 token 参数");
   await page.addInitScript((t) => {
@@ -26,6 +27,15 @@ module.exports = async function __tb(page, token){
       return orig(u, o);
     };
   }, token);
+};
+/* The modular host has no ambient globals. Legacy regression assertions opt in
+   to live getters and a small set of existing fault-injection setters only. */
+module.exports.hostHarness = async function(page){
+  await page.addInitScript(() => {
+    window.__ALONGSIDE_TEST_HOOK__ = bindings => {
+      Object.defineProperties(window, Object.getOwnPropertyDescriptors(bindings));
+    };
+  });
 };
 /* 真实模型配置（需要模型的测试用）：只读环境变量，不依赖任何临时文件。
    - ALONGSIDE_TEST_MODEL：JSON 字符串 {"base":"…","key":"…","model":"…"}（优先）

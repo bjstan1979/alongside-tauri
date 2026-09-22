@@ -1,0 +1,22 @@
+// errors: host-page module. See docs/host-modules.md for ownership and startup.
+
+/* 把底层错误翻译成用户能懂的提示 */
+function friendlyError(err){
+  const msg = String(err.message || err);
+  if(/Failed to fetch|NetworkError|net::/.test(msg))
+    return "连不上模型服务（网络问题或接口地址不对）。检查网络和右上角设置里的接口地址，然后重发一次。";
+  if(/abort|timeout|timed out/i.test(msg))
+    return "模型响应超时了。可能是网络慢或服务繁忙，重发一次通常就好。";
+  const m = msg.match(/HTTP (\d{3})/);
+  if(m){
+    const code = m[1];
+    if(code === "401" || code === "403") return "认证失败（" + code + "）：API Key 不对或过期了，去右上角设置里检查。";
+    if(code === "429") return "请求太频繁（429）：模型服务限流了，等十几秒再试。";
+    if(code === "422") return "搜索结果触发了模型服务的内容审核（422），已被自动精简。如果还失败，换个说法再搜一次。";
+    if(code.startsWith("5")) return "模型服务开小差了（" + code + "）：服务端临时故障，稍后重试。";
+    return "模型返回了错误（" + code + "）：检查设置里的接口地址和模型名。";
+  }
+  return "调用模型失败了：" + msg + "\n检查一下右上角设置里的接口和 Key。";
+}
+
+export { friendlyError };

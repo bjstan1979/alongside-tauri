@@ -1,0 +1,230 @@
+// selection: host-page module. See docs/host-modules.md for ownership and startup.
+import { fitPlaceholderHeight, toggleBubble } from './bubble.js';
+import { send } from './chat.js';
+import { $, bInput, selBtn, showToast } from './dom.js';
+import { state } from './state.js';
+import { inWorkspace } from './workspace.js';
+
+function findParaByQuote(q){
+  if(!q) return null;
+  // PM：直接高亮并滚动到匹配块
+  const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
+  return hit ? { textContent: q, scrollIntoView: ()=>{}, classList: { add(){}, remove(){} } } : null;
+}
+
+/* ---------- 划选即谈：引用进气泡，正文不动 ---------- */
+let selRange = null, selNoteUid = null;
+
+function placeSelectionActions(rect){
+  selBtn.style.display = "flex";
+  const width = selBtn.offsetWidth, height = selBtn.offsetHeight;
+  selBtn.style.left = Math.max(8, Math.min(rect.left, innerWidth - width - 8)) + "px";
+  // BlockNote 的格式工具栏在选区上方；陪伴入口放下方，避免遮住格式按钮。
+  const top = rect.bottom + height + 16 <= innerHeight ? rect.bottom + 8 : rect.top - height - 48;
+  selBtn.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + "px";
+}
+
+function dragAutoScrollTick(){
+  const s = state._dragScroll;
+  if(!state.dragSelecting || !s.vy){ s.raf = 0; return; }
+  const scroller = document.querySelector(".page");
+  const at = scroller.scrollTop + s.vy;
+  scroller.scrollTop = Math.max(0, Math.min(at, scroller.scrollHeight - scroller.clientHeight));
+  // 到头/尾后停止 rAF，等鼠标再动再启动
+  if(scroller.scrollTop === 0 || scroller.scrollTop === scroller.scrollHeight - scroller.clientHeight){
+    s.vy = 0; s.raf = 0; return;
+  }
+  s.raf = requestAnimationFrame(dragAutoScrollTick);
+}
+
+function dragAutoScrollUpdate(e){
+  const s = state._dragScroll;
+  if(!state.dragSelecting){ s.vy = 0; return; }
+  const EDGE = 64, MAXV = 22;
+  const fromTop = e.clientY, fromBottom = innerHeight - e.clientY;
+  if(fromTop < EDGE){
+    s.vy = -Math.ceil((EDGE - fromTop) / EDGE * MAXV);
+  } else if(fromBottom < EDGE){
+    s.vy = Math.ceil((EDGE - fromBottom) / EDGE * MAXV);
+  } else {
+    s.vy = 0;
+  }
+  if(s.vy && !s.raf) s.raf = requestAnimationFrame(dragAutoScrollTick);
+}
+
+/* 拖选状态追踪绑在 PM 视图上（旧 editor 无交互） */
+function bindDragSelecting(){
+  window.pmView.dom.addEventListener("mousedown", ()=>{ state.dragSelecting = true; });
+}
+
+/* 引用绑定笔记及稳定块 ID；不按短前缀猜位置，避免跳到重复句子。 */
+let discussionQuote = null;
+
+let quoteFlashTimer = null;
+
+const quoteHighlight = document.createElement("style");
+
+const quoteComparable = text => String(text || "").replace(/\s+/g, "");
+
+function quoteBlocks(){
+  return [...document.querySelectorAll("#pmHost .bn-block-content")];
+}
+
+function showRef(text){
+  if(!text) return;
+  const selection = getSelection();
+  const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+  const matchesSelection = range && inWorkspace(range.commonAncestorContainer) && quoteComparable(selection.toString()) === quoteComparable(text);
+  let ids = matchesSelection ? quoteBlocks().filter(node=>range.intersectsNode(node)).map(node=>node.closest("[data-id]")?.dataset.id).filter(Boolean) : [];
+  if(!ids.length && discussionQuote?.text === text && discussionQuote.noteUid === state.noteUid) ids = discussionQuote.ids;
+  if(!ids.length){
+    const matches = quoteBlocks().filter(node=>quoteComparable(node.textContent).includes(quoteComparable(text)));
+    if(matches.length === 1) ids = [matches[0].closest("[data-id]")?.dataset.id].filter(Boolean);
+  }
+  discussionQuote = {text, noteUid:state.noteUid, ids:[...new Set(ids)]};
+  state.selection = text;
+  $("#bRefText").textContent = text;
+  $("#bRef").classList.add("show");
+  bInput.placeholder = "就着这句说点什么，回车一起发送";
+  fitPlaceholderHeight();
+}
+
+function hideRef(keepDiscussion = false){
+  if(keepDiscussion !== true){
+    $("#bRef").classList.remove("show");
+    discussionQuote = null;
+    clearTimeout(quoteFlashTimer);
+    quoteHighlight.textContent = "";
+  }
+  state.selection = null;
+  bInput.placeholder = "有半个想法，也可以说给我听";
+  fitPlaceholderHeight();
+}
+
+export function bindSelection(){
+  document.addEventListener("selectionchange", ()=>{
+    clearTimeout(document._selT);   // 防抖：拖选期间事件密集，先清旧定时器再排新的
+    document._selT = setTimeout(()=>{
+      const sel = getSelection();
+      // PM 模式：选区来自 ProseMirror
+      if(window.pmView && window.pmView.hasFocus()){
+        const PM = window.__alongsidePM;
+        const text = PM.pmSelectionText(window.pmView).trim();
+        const { from, to, empty } = window.pmView.state.selection;
+        bInput.placeholder = text.length >= 2
+          ? "就着选中的 " + text.length + " 字聊聊，不必先想清楚"
+          : "有半个想法，也可以说给我听";
+        fitPlaceholderHeight();
+        if(empty || text.length < 2 || text.length > 2000){
+          selBtn.style.display = "none";
+          return;
+        }
+        if(document.getElementById("hDrop")?.classList.contains("open")){ selBtn.style.display = "none"; return; }
+        selRange = text;
+        selNoteUid = state.noteUid;
+        showRef(text);
+        const coords = window.pmView.coordsAtPos(from);
+        placeSelectionActions({...coords, bottom:window.pmView.coordsAtPos(to).bottom});
+        return;
+      }
+      if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
+      const range = sel.getRangeAt(0);
+      if(!inWorkspace(range.commonAncestorContainer)){
+        // 焦点去了气泡等地：什么都不做，保住当前选区
+        selBtn.style.display = "none";
+        return;
+      }
+      const text = sel.toString().trim();
+      // 拖选进行中（鼠标未松开）：不弹按钮、不动 placeholder，避免拉长选区时按钮反复闪烁
+      if(state.dragSelecting){
+        selBtn.style.display = "none";
+        return;
+      }
+      const wantPh = text.length >= 2
+        ? "就着选中的 " + text.length + " 字聊聊，不必先想清楚"
+        : "有半个想法，也可以说给我听";
+      if(bInput.placeholder !== wantPh) bInput.placeholder = wantPh;   // 变化时才赋值，避免无谓重排
+      fitPlaceholderHeight();
+      // 上限 2000：允许选中一整节/长段（如整块「参考信息」），之前 400 会把整节选中拒之门外
+      if(sel.isCollapsed || text.length < 2 || text.length > 2000){
+        selBtn.style.display = "none";
+        return;
+      }
+      selRange = text;
+      selNoteUid = state.noteUid;
+      showRef(text);
+      const rect = range.getBoundingClientRect();
+      placeSelectionActions(rect);
+    }, 120);
+  });
+  /* 拖选状态追踪 + 自绘自动滚动：Firefox 对 overflow 容器的原生拖选自动滚动又慢又卡，
+     自己用 rAF 匀速滚动，跨浏览器一致（靠近视口顶/底 64px 内触发，越靠近越快） */
+  state._dragScroll = { raf: 0, vy: 0 };
+  document.addEventListener("mousemove", dragAutoScrollUpdate);
+  document.addEventListener("mouseup", ()=>{ state._dragScroll.vy = 0; });
+  document.addEventListener("mouseup", ()=>{
+    if(!state.dragSelecting) return;
+    state.dragSelecting = false;
+    // 松开后立即走一次判定，让按钮在拖选结束后正常出现（不等下一次 selectionchange）
+    clearTimeout(document._selT);
+    document._selT = setTimeout(()=>{
+      const sel = getSelection();
+      if(!sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      if(!inWorkspace(range.commonAncestorContainer)) return;
+      const text = sel.toString().trim();
+      if(sel.isCollapsed || text.length < 2 || text.length > 2000) return;
+      selRange = text;
+      selNoteUid = state.noteUid;
+      showRef(text);
+      const rect = range.getBoundingClientRect();
+      placeSelectionActions(rect);
+    }, 60);
+  });
+  document.addEventListener("scroll", ()=>{ selBtn.style.display = "none"; }, true);
+  selBtn.addEventListener("mousedown", e => e.preventDefault());
+  // 点击入口时保留正文选区
+  selBtn.addEventListener("click", e=>{
+    if(!selRange || selNoteUid !== state.noteUid) return;
+    const unclear = !!e.target.closest("#selUnclearBtn");
+    if(unclear && state.generating){ showToast("等这次回应结束，再一起聊这句。"); return; }
+    if(unclear && bInput.value.trim()){ showToast("输入框里还有没发的话，先发送或留空，再聊这句。"); return; }
+    state.selection = selRange;
+    selBtn.style.display = "none";
+    toggleBubble(true);
+    // 引用留在对话顶部，等用户补一句话一起发
+    showRef(selRange);
+    if(unclear){
+      bInput.value = "这里我还说不清。先陪我捋一下，不改正文。";
+      send({readOnly:true});
+    }
+  });
+  quoteHighlight.id = "discussionHighlight";
+  document.head.appendChild(quoteHighlight);
+  $("#bRefX").addEventListener("click", hideRef);
+  $("#bRefText").addEventListener("click", ()=>{
+    const ref = discussionQuote;
+    if(!ref || ref.noteUid !== state.noteUid){ hideRef(); return; }
+    const blocks = quoteBlocks();
+    const targets = ref.ids.map(id=>blocks.find(node=>node.closest("[data-id]")?.dataset.id === id));
+    if(!targets.length || targets.some(node=>!node) || !quoteComparable(targets.map(node=>node.textContent).join("\n")).includes(quoteComparable(ref.text))){
+      showToast("这段原文已改动或无法定位，请重新选择。"); return;
+    }
+    targets[0].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"center"});
+    // 用宿主样式高亮，不改编辑器 DOM，避免被 ProseMirror 识别为正文变动。
+    clearTimeout(quoteFlashTimer);
+    quoteHighlight.textContent = ref.ids.map(id=>'#pmHost [data-id="'+CSS.escape(id)+'"] > .bn-block-content').join(",")
+      + "{background:var(--accent-soft) !important;outline:2px solid var(--accent-line);outline-offset:3px;}";
+    quoteFlashTimer = setTimeout(()=>quoteHighlight.textContent = "", 1400);
+  });
+}
+
+export { bindDragSelecting, findParaByQuote, hideRef, showRef };
+
+export function clearSelectionRange(){ selRange = null; }
+
+// Opt-in regression instrumentation; no legacy globals are installed in normal pages.
+if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+  get discussionQuote(){ return discussionQuote; },
+  get quoteBlocks(){ return quoteBlocks; },
+});

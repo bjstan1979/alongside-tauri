@@ -110,7 +110,8 @@ npm start                       # 默认 0.0.0.0:8787，局域网可访问（需
 ## 技术架构
 
 ```
-alongside-notes.html   主应用（单文件 UI、模型工具链与 Markdown 转换）
+alongside-notes.html   页面结构（宿主源码在 src/host/，不再内联业务逻辑与样式）
+alongside-host.js/css  宿主构建产物（入口 src/entry-host.js，勿手工修改）
 alongside-md.js        Markdown 导入解析器同步产物（源码 src/bn/md-import.js，岛加载前可用）
 alongside-pm.js        编辑器内核（BlockNote 岛，esbuild 构建，源码在 src/bn/）
 vendor/mermaid.min.js  本地 vendored 依赖（mermaid 11.17.2，离线可用，见 vendor/README.md）
@@ -128,7 +129,7 @@ alongside.db           SQLite（笔记/消息/事件/长期记忆，已 gitignor
 - **保存状态**：顶栏分别显示本地草稿与数据库同步状态；失败可重试，版本冲突需选择，不把旧快照的成功响应误报成最新草稿已同步。
 - **快照协议**：系统提示将笔记呈现为 `【笔记标题】`+`【笔记正文】`（按 block ID 的定位元数据），超 24K 自动截断保尾部；正文里的伪造 block 标签会被剥离（注入防御）
 - **陪伴体验**：具体读者式回应、划选只读讨论、按笔记保存的写作约定；陪伴/活跃可在实质新增后留下只读观察，安静禁用。个人长期记忆与单篇写作约定分别存储
-- **构建**：`npm run build`（即 `npx esbuild src/entry-pm.js --bundle --format=iife --outfile=alongside-pm.js`）
+- **构建**：`npm run build` 重建编辑器、Markdown 解析器和宿主；`npm run build:host` 只重建宿主。职责、启动顺序和测试接线见 [宿主模块说明](docs/host-modules.md)。
 
 ## 隐私与安全
 
@@ -171,6 +172,7 @@ alongside.db           SQLite（笔记/消息/事件/长期记忆，已 gitignor
 
 ```bash
 npm test                               # 构建 + 全部回归（含历史/导图 UI 与数据完整性专项）
+npm run test:host                      # 宿主发布产物、无全局变量启动、保存刷新、离线与布局
 npm run test:integrity                 # 数据往返/局部改字/提案/锚点/异常请求；隔离 Chrome
 npm run test:diagrams                  # 导图昼夜/布局/源码/导出/手机；隔离 Chrome，无模型调用
 npm run test:controls                  # 菜单关闭、发送/停止、取消后恢复；隔离 Chrome + 模拟流式服务

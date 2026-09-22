@@ -20,7 +20,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
 (async () => {
   const ROOT = __dirname + "/..";
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-toolctx-"));
-  for(const f of ["alongside-antigravity.js","alongside-core.js","alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js","alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   const TOKEN = "toolctx";
@@ -89,6 +89,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
 
   const browser = await firefox.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  await require('./_tb').hostHarness(page);
   await page.addInitScript(t => { try{ localStorage.setItem("alongside_bridge_token", t); }catch(e){} }, TOKEN);
   await page.addInitScript(c => { try{ localStorage.setItem("alongside.cfg", JSON.stringify(c)); }catch(e){} },
     { base: "http://127.0.0.1:" + mockPort + "/v1", key: "mock-key", model: "mock-1" });
