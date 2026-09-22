@@ -924,8 +924,7 @@ body{ --toolbar-height:112px; }
 #revisionDialog{ --diff-delete:#a13b35; --diff-insert:#176c49; }
 body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#85d9b1; }
 @media(prefers-color-scheme:dark){ body:not([data-theme]) #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#85d9b1; } }
-.revision-legend{ display:flex; flex-wrap:wrap; gap:8px 20px; margin:16px 0 12px; font-size:12px; }
-.revision-diff{ padding:20px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; font:15px/2 var(--font); }
+.revision-diff{ margin-top:16px; padding:20px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; font:15px/2 var(--font); }
 #revisionDialog del{ color:var(--diff-delete); background:color-mix(in srgb,var(--diff-delete) 12%,var(--paper)); text-decoration:line-through; text-decoration-thickness:1.5px; }
 #revisionDialog ins{ color:var(--diff-insert); background:color-mix(in srgb,var(--diff-insert) 12%,var(--paper)); text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1.5px; }
 .revision-diff del,.revision-diff ins{ border-radius:2px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
@@ -4391,18 +4390,11 @@ let revisionRequest = 0, revisionSelection = 0;
 const revisionActor = r => r.origin === "agent" ? "并肩" : r.origin === "user" ? "你" : "系统";
 function revisionState(target, message){ target.replaceChildren(el("p", "revision-state", message)); }
 function renderRevisionDiff(target, before, after){
-  target.append(el("h4", "", "这次改了什么"));
   const baseline = before == null;
   const result = baseline ? {parts:[{type:"equal",text:String(after || "")}]} : diffRevisionText(before,after);
   const changed = result.parts.some(p => p.type !== "equal");
   if(baseline) target.append(el("p", "revision-meta", "这是首个留存版本，没有更早的版本可比较。"));
   else if(!changed) target.append(el("p", "revision-meta", "本次记录与上一版文字相同，没有新增或删除的文字。"));
-  else {
-    const legend = el("div", "revision-legend");
-    legend.setAttribute("aria-label", "差异标记说明");
-    legend.append(el("del", "", "− 删去的文字"), el("ins", "", "+ 新增的文字"), el("span", "revision-meta", "其余文字未改动"));
-    target.append(legend);
-  }
   if(result.coarse) target.append(el("p", "revision-meta", "这次改动较大，部分内容按整段标记；文字均完整保留。"));
   const view = el("div", "revision-diff");
   view.setAttribute("aria-label", "完整版本的文字差异");
@@ -4424,7 +4416,7 @@ function renderRevisionDiff(target, before, after){
       fold.append(body);view.append(fold,textPart("equal",chars.slice(-120).join("")));
     }else view.append(textPart(part.type,part.text));
   }
-  target.append(view, el("p", "revision-meta", "对比来自完整笔记，不受块摘要长度限制。格式标记也会显示；原始版本可在下方展开。"));
+  target.append(view);
 }
 async function openRevisionHistory(){
   const request = ++revisionRequest, uid = state.noteUid;

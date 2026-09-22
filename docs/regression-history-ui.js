@@ -50,6 +50,9 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     assert.equal(await page.locator("#revisionDetail img").count(),0);
     assert.equal(await page.evaluate(()=>window.historyXss),undefined);
     assert.equal(await page.evaluate(()=>workspaceHTML()),original);
+    const detailText=await page.locator("#revisionDetail").innerText();
+    for(const redundant of ["这次改了什么","− 删去的文字","+ 新增的文字","其余文字未改动","对比来自完整笔记"])
+      assert.ok(!detailText.includes(redundant),"no repeated diff explanation: "+redundant);
     const textDiff=await page.locator(".revision-diff").evaluate(e=>{
       const parts=Array.from(e.querySelectorAll("[data-diff-kind]"),n=>({kind:n.dataset.diffKind,text:n.textContent}));
       return {before:parts.filter(p=>p.kind!=="insert").map(p=>p.text).join(""),after:parts.filter(p=>p.kind!=="delete").map(p=>p.text).join(""),
