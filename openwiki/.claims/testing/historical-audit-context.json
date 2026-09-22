@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:62a45282e555feb2fb091a4ec2d78b6a99bc351cd4d783d722e9824f3bfafaea",
+  "pageVersion": "sha256:9a47e74335137b7a74620617c852b8a9a488dc8cf0dd23ce3714b1fc5a57627f",
   "claims": [
     {
       "id": "claim_61d3b28821d043da819a6b9716b397ba",
@@ -180,15 +180,11 @@
     },
     {
       "id": "claim_e133a7b4bb01403e9fff22d89cd5b2c4",
-      "statement": "The current npm test gate runs npm run build, the unit tests at test/*.test.js, docs/regression-2026-09.js, docs/regression-audit-fixes.js, docs/regression-ops-coverage.js, and npm audit --json; docs/archive/ is intentionally not part of this chain.",
+      "statement": "The current `npm test` gate defined in `package.json` line 12 chains thirteen links: `npm run build`, `npm run test:unit` (which runs `node --test test/*.test.js`), `node docs/regression-2026-09.js`, `npm run test:audit` (`docs/regression-audit-fixes.js`), `npm run test:ops` (`docs/regression-ops-coverage.js`), `npm run test:toolctx` (`docs/regression-tool-continuation.js`), `npm run test:companion` (`docs/regression-companion.js`), `npm run test:controls` (`docs/regression-chat-controls.js`), `npm run test:replies` (`docs/regression-reply-actions.js`), `npm run test:modes` (`docs/regression-companion-modes.js`), `npm run test:history-api` (`docs/regression-history-api.js`), `npm run test:history-ui` (`docs/regression-history-ui.js`), and `npm run test:diagrams` (`docs/regression-diagrams.js`). `docs/archive/` is intentionally not part of this chain, and `npm audit --json` is run separately rather than inside `npm test`.",
       "evidence": [
         {
-          "resource": "repo://docs/README.md#L17-L31",
-          "version": "repo-lines-v1:sha256:34cf5e349cca18f76724b10e418ba274ac138de79392baa0e04db9e5a7bcdb92:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkZjI4ZTQ4MWQyMGQyYzZkNDk4NjRjMTUyNjhjMThhOGI0ZjhiNWUyMzhhN2RlOGIxNDFiMmFmYWZiOWJiNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjYmEzODM5YjMyM2RlM2FmNDM1M2U5NGRlMDY0ODFkZDk3NWNkMDkwYTRhZjczZjE3MDZhYTk4YzhhNWM4NDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2MWU5ZDkyYjIxODE4NmE4Y2YzNGUzMzdmNGRhNGQwYWQ1YTgxMTMyMmI3YWFkZDg3NjVmYTgwMGM4YjEyYWMifQ"
-        },
-        {
-          "resource": "repo://docs/repair-acceptance-current.md#L17-L30",
-          "version": "repo-lines-v1:sha256:0859f5236813a618ad6af5571e89824d52a8b8aec828d90fd0f312ff770f7ce6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkZTJmNTMyOGVlNmU4MDUwZThhYWZkOGRjODY5YTA2OWNkOTU4NGVkYWFmNTRmZTU4OWQ3M2MzYjdkY2Q3OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyMzVkN2YzZDVkOTA1ZWEwZjZmZjM3ODlmNTk0ZWI2OWI4ZDE3ODg3MmNjZTZjZGNlZDUzNzc5Y2I1YmI5MWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVmMzc4NjcxNTA1MGQ5YTg3YjUwMmU2OTBlMGIxODU1OWZiZTlmODU2NzY2MzE3MmQ3YzliYTRlZjBlZTA2MTcifQ"
+          "resource": "repo://package.json#L1-L24",
+          "version": "repo-lines-v1:sha256:ef6a4de7a2de0bd62b3001401cee39ebdf78b3ce3dcda5fb8ebfff9cb722fef4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZmIwOGZkYTFhY2I5NTdiNjExNmJkMzc4MTFhMWZlNDFhMDE2MTFjMDYzMWVkYmY3ODZkNjg4OWEyN2E1NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmNjAxNTU0MTIyZWZlODU1ZDU2ZTEwY2M5YmFmMjAzMWNhM2Y0YWIxMWNkYmEyMmYxZWJjNWQzOWE3NTU4MjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxNjc5YjdiNTMzYjNmOWE0NWZmYzJmOTU4NGExYmFkNTk1OGY1ZTRlN2I3MjlmMDAyNzZkYmY2ZThjOTM2ZWEifQ"
         }
       ]
     },
@@ -255,6 +251,6 @@
   ],
   "verification": {
     "by": "openwiki/0.5.2",
-    "at": "2026-09-21T08:34:59.147Z"
+    "at": "2026-09-21T22:54:41.023Z"
   }
 }

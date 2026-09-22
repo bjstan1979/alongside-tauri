@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9d59fc1c4d2b3cf706a0d1a5c547a27db76e1f9a4e23fb4ba93e5d94e59e70bc",
+  "pageVersion": "sha256:92b41e0dd297f80f18ca2f2b4bf1dad9db1ade25bb935e3e9284203597dac6e2",
   "claims": [
     {
       "id": "claim_0667128661574d1ca603457caaa64c6b",
@@ -60,11 +60,11 @@
     },
     {
       "id": "claim_e7e329a9a9864c3e873d9a6a07dbc4d6",
-      "statement": "bnBlockToProto flattens a BlockNote block to {id, type, data} with type-specific data shapes: heading → {text, level}, checkListItem → {text, checked} (boolean-coerced), diagram → {engine, source}, image → {url, caption}, codeBlock → {text, language}, table → {rows: string[][]}, with nested children recursed.",
+      "statement": "bnBlockToProto flattens a BlockNote block to {id, type, data} with type-specific data shapes (heading → {text, level}, checkListItem → {text, checked} boolean-coerced, diagram → {engine, source}, mindmap → {text}, image → {url, caption}, codeBlock → {text, language}, table → {rows: string[][]}, plus {text} for paragraph/quote/bullet/numbered list and a fallback for everything else), recursing nested children with includeData propagated; for diagram and mindmap the inline-content joiner reverses any 'break'-typed inline node back to '\\n' before concatenating, so multi-line Mermaid source survives the round trip.",
       "evidence": [
         {
-          "resource": "repo://src/bn/ai-protocol.js#L23-L45",
-          "version": "repo-lines-v1:sha256:7f3053a3b916f51abe717267d54edac7d71f2b435bea28d418ec6c0ff3776095:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTM2YjI2OGU4ZmNmY2RlZmM3YTdjMmE0OGFlYTBjMTc3NzYyMTg0ZDQ5Y2JmMGVhMDI0MjY0ZWZkZTMwMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwYmVkYTYwODc5ZDNiYTExNWNlMDQyNDQwZmM1NDY0ODYyMGZhOWNkODgxZGFlYjJkYjlhYThmYTE2YTZlOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4MDJmZTA1N2M0ZWFiN2Y5MTZkYmU1NTllYzNiZjhmZWUzODgzYTAwNWZiNWI4Y2UzMDZjMzQ1NTdjMTU0YTQifQ"
+          "resource": "repo://src/bn/ai-protocol.js#L23-L50",
+          "version": "repo-lines-v1:sha256:fde8aaa9f765f23b94c7fb38ee2aa7372d3a9dbe1aa008a58eaec4f4602a1813:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTM2YjI2OGU4ZmNmY2RlZmM3YTdjMmE0OGFlYTBjMTc3NzYyMTg0ZDQ5Y2JmMGVhMDI0MjY0ZWZkZTMwMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwYmVkYTYwODc5ZDNiYTExNWNlMDQyNDQwZmM1NDY0ODYyMGZhOWNkODgxZGFlYjJkYjlhYThmYTE2YTZlOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4MDJmZTA1N2M0ZWFiN2Y5MTZkYmU1NTllYzNiZjhmZWUzODgzYTAwNWZiNWI4Y2UzMDZjMzQ1NTdjMTU0YTQifQ"
         }
       ]
     },
@@ -94,15 +94,15 @@
     },
     {
       "id": "claim_4de40ac8dc344d06b0a909b065c08918",
-      "statement": "The window.__alongsideBN tool surface exposes seven core tools (get_blocks, insert_block, update_block, delete_block, move_block, transform_block, batch); all positioning is by stable block ids ({before, after}), never by numeric indices, so user reordering does not invalidate agent intent.",
+      "statement": "The window.__alongsideBN tool surface exposes seven core tools (get_blocks, insert_block, update_block, delete_block, move_block, transform_block, batch); all positioning uses stable block ids ({before, after}) rather than numeric indices so user reordering does not invalidate agent intent, and update_block refuses type demotion on unpatchable types (file/video/audio/toggleListItem) because protoBlockToBN has no constructor branch for them and would silently drop the block content onto the default paragraph branch.",
       "evidence": [
         {
-          "resource": "repo://docs/block_design.md#L219-L233",
-          "version": "repo-lines-v1:sha256:cf5ef721ff2ebca92a2c6b635a402b736f38c3093b4c59a446770fef1a6cabc0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjY2ZmM2Q5MmNjMzNhNmEzYzQzZjk4NjU1NDQ0NmY4YTViNDQwYjE0NDI0NjJlNTBhNmY4OWM0NmY2NGFkMTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlNzE2YmNlMTY5MjE4ZWEzNmQ0MmNlMTA1OWM3Yzk4ODVlYzllZDZhYTlkN2I2ODA3NDBhOTQ1NWRmNzEzYTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEifQ"
+          "resource": "repo://docs/block_design.md#L218-L229",
+          "version": "repo-lines-v1:sha256:d11aa5988e17d2fab33c1aec2d74dd0330e5042f29067db1293bff07a24f08dd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2MDJlYzVhOGM5NzhmMTBhMGQzNzVlNWMwZTRkNjM2ODAyMWVhNGNkMzQwODY4NTE1ZjU3Yzk3YzVkZDBiMmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwMWYyZWMxNzU5M2MxMDU0ZWI0NjM2N2Q4NDUzZWYyNGExNzNjZTk2YjcxMTdkOTFmOWE2OGQ0NGZlZjhiMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExODMyNTU1MzcxMzZkYWJlNmUxNWFmNDg0YmU5NGRmMzlkZGQ0NGNjZDMwYTczZWYxZGQ2NTU2M2Y4MTg5YzcifQ"
         },
         {
-          "resource": "repo://src/bn/island.jsx#L560-L762",
-          "version": "repo-lines-v1:sha256:3b4a30a48e5b40796b20d7c1a459d3b9e8da10f6c4ea71691f2d1b1c304d621f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOTU4ODNjNGI3NDIwYjlmNWMwNWE5ZWZjODcxZjIxMzEyZjE0MzI0NGFjNWFlMzM0YjJiNjQyMDcxY2U4YjI5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMWRkY2IxYzAzNjMwNDMyNDU1YzE3NGUzODRlOTIxYTIyYThjNWZjNGZkNTRhZTkxNjU5NTgwYzA3NTQ4Yzc0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMDJkOWUxMWJhZDg1NDM0YmI5ZDBiNGZkNzM5ZmQ2M2M5MTcyYTMwYmUxOTFjN2IwOTg0ZjA5YTY3MWFhMzdkIn0"
+          "resource": "repo://src/bn/island.jsx#L865-L1081",
+          "version": "repo-lines-v1:sha256:0eac1e919ea8927f3d811b95bd1b60bc60f12c9a73e08c8f1b9c951f6e572370:eyJzZWxlY3RlZExpbmVDb3VudCI6MjE3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjOTU4ODNjNGI3NDIwYjlmNWMwNWE5ZWZjODcxZjIxMzEyZjE0MzI0NGFjNWFlMzM0YjJiNjQyMDcxY2U4YjI5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMWRkY2IxYzAzNjMwNDMyNDU1YzE3NGUzODRlOTIxYTIyYThjNWZjNGZkNTRhZTkxNjU5NTgwYzA3NTQ4Yzc0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxMDJkOWUxMWJhZDg1NDM0YmI5ZDBiNGZkNzM5ZmQ2M2M5MTcyYTMwYmUxOTFjN2IwOTg0ZjA5YTY3MWFhMzdkIn0"
         }
       ]
     },
@@ -271,10 +271,28 @@
           "version": "repo-lines-v1:sha256:4114369934dc764a48e52848063c6b93ad53da453ebcb41b661931d5402c6eeb:eyJzZWxlY3RlZExpbmVDb3VudCI6ODExLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYWYyMmNmMDczMjU5MmMyNDcxNDFjYmU2MWVmYTExMDEyNjEyZjVhMzEyMmI5YWY5YmJhZjUyZjU3MjRkMTk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
+    },
+    {
+      "id": "claim_63a76051146b46ccad012bca44d3811f",
+      "statement": "For diagram and mindmap source-typed blocks, the projection layer and the markdown/HTML export path both reverse any 'break'-typed inline-content node to '\\n' before joining the text (srcText in bnBlockToProto on the read side; blockSourceText consumed by blockToMarkdown, docToMarkdown, and docToHTML on the export side); without this normalization, multi-line Mermaid source carried over from legacy blocks or pathological edits would silently lose newlines in the protocol's {data} payload and in markdown/HTML exports.",
+      "evidence": [
+        {
+          "resource": "repo://src/bn/advanced-blocks.js#L61-L70",
+          "version": "repo-lines-v1:sha256:4e2c239cf792f2136e25dbd94010070124abcba5d64713df19a6ce37310afbee:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3YmY2MzVlODhiNTczOTE0N2Y3YjM5ZGIyZmY2YmNkNTMwMjgyYjU2N2M5YjZjNjQ3MDhmNjY2OTI2MTNjNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1MGQ1MGFiZWZjZDEwMzlmMDE5NDk1Nzc5ODZiNzkzZjg4ODZiNmI1MmE1NGJlN2EyNDI4ODUzOGY3NTQ2ZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0NWM4YTMyNDYwNjNlN2JiNWViYTgxZDI1Mjg5ZWFjNjIzMWJlY2E2ZmY3ZjI4NzNlZGE2OTY4YjMyZjU2OWMifQ"
+        },
+        {
+          "resource": "repo://src/bn/ai-protocol.js#L23-L50",
+          "version": "repo-lines-v1:sha256:fde8aaa9f765f23b94c7fb38ee2aa7372d3a9dbe1aa008a58eaec4f4602a1813:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4YTM2YjI2OGU4ZmNmY2RlZmM3YTdjMmE0OGFlYTBjMTc3NzYyMTg0ZDQ5Y2JmMGVhMDI0MjY0ZWZkZTMwMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwYmVkYTYwODc5ZDNiYTExNWNlMDQyNDQwZmM1NDY0ODYyMGZhOWNkODgxZGFlYjJkYjlhYThmYTE2YTZlOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4MDJmZTA1N2M0ZWFiN2Y5MTZkYmU1NTllYzNiZjhmZWUzODgzYTAwNWZiNWI4Y2UzMDZjMzQ1NTdjMTU0YTQifQ"
+        },
+        {
+          "resource": "repo://src/bn/island.jsx#L654-L669",
+          "version": "repo-lines-v1:sha256:759cf6330684dff5361d5851b2abffdf40aa3ca18d72eb00a8a29e76d9b193f8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYzExNGVmNjRmMzc1NjJkNTc3M2UyNDU4Yzc5NTIwOTgyMTdhYjk2YzY1NDQ5ZWE0NWM3NGJiMzc5YTA2YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4OTI4M2ZjYWY4MmU4NDE1MmE1OGJlMDk2ZjA2NDI5NTQ0YjU0NjE4MjAwYWQ0MWQyYzk0N2QxOWQzOGM4YzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY3MDFmZmEyMzJmMTZlYTAxNWY4YWJlYzQyNDgzMGUzYjA1YmRhODAwYmM3MWFjNzgwZjBiNmQ2NDMzODZjZTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjOWM5MTk3MDgyZGJmMDQ0ZjFmMjVjZTc2Yjg1MmYwZGEzZjUwYmRhNGYyMmZiYmI0YjExYzEwZjlkZjljYmYifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.2",
-    "at": "2026-09-21T08:34:59.147Z"
+    "at": "2026-09-21T22:54:41.023Z"
   }
 }

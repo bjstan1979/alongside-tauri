@@ -1,25 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c5d4aa75ab1e9e7fb906ebaf2bdc14184f0795ca59e7df7cd285de6f4ccf2b6c",
+  "pageVersion": "sha256:506f7ee7cbef672c0918661d5bad4ac8957741164d7edd99a64fab5169afd1d7",
   "claims": [
-    {
-      "id": "claim_5064c162c85541c79724abd1294d8789",
-      "statement": "The bridge authenticates `/api/*` traffic by reading `X-Alongside-Token` (or `?token=` for no-header callers) and comparing it to the owner token with `tokenEqual()`, which wraps both sides in `Buffer.from(String(...))` of equal length and uses `crypto.timingSafeEqual`; the owner token itself is generated as `crypto.randomBytes(16).toString('hex')` if `.alongside-token` is missing, written with `mode: 0o600` (and a `chmodSync` belt-and-braces), and overridable via the `ALONGSIDE_TOKEN` env var. The audit explicitly flagged the prior plain `===` comparison as a timing leak (P0-1).",
-      "evidence": [
-        {
-          "resource": "repo://.gitignore#L26-L30",
-          "version": "repo-lines-v1:sha256:f857fbdaa52132968281fc616f52dc15751d18c7d214368cd85ab87147d78acf:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA3YThiYWVmNjg4Zjk2YmM1MTVkYmU3NDQwYTEwYTZhYmRlZjM4MTNlMWQyNjZiNzFmYzBlNzY5YzhlMTllNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI4ZGJkZGUzODRhMzdkOGU3MTY3OWI0MGVhZjNjYTYwOTdiOGQwM2YyZjI0MzU4OTRjMTJjNDc1OWI0NWQ4NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzZjODhmM2Y4Y2E2MzE3OTc5NTI1YTEzMTQ2M2EwNTRhNmFmOWU4NTQ1M2Y4NTVmODllNzhiOTg3OTEyNjg2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
-        },
-        {
-          "resource": "repo://alongside-bridge.js#L41-L63",
-          "version": "repo-lines-v1:sha256:209fdee0e0e662703916989a1241ca70d6e3f42b2bd0259c10c10cc7ddcaf214:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyZjVjNzkyNzg4MjkxYWFlNWRiY2FlZjBhNjYyYTU1MTdhMjBmOWJlNzdmNDY1OWQ1YmVjMzdkZDVmOTk2ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3YzJkZTI5NWEzMWM0NzI0N2ViMjFiODZkMGNjMjU0NWY4MjRlNzc3ZjJhZDI5MjViMjcyMmNlMjI2OWU0YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0OTk3ZmU5NTJkMzIxMzM5Y2NmMWIyODA1OWI1M2NiZTZiMTMzMWVkYjRmODY0ZDk1ZTIyMjE4NjI0NWMzMTkifQ"
-        },
-        {
-          "resource": "repo://docs/code-audit-current.md#L13-L19",
-          "version": "repo-lines-v1:sha256:95f7e557ced1040ccff2f67b80534c9919b8d7c9f976c803025fbf26f3b2528f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTMxOTc1OTllZWZkMjJkNjA1YjgyZDU4NDJkNzBmZTY2ZTZlYjRiNTJjNGI0NDU3NWI2NmJhNmU3Y2RjZTZhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTBhYzU4Yjg0ZjJhY2FlMjgyNmE1OGJiODMyMmIyZjBjYjA4YzYxOGI2OTExZmM2ZjlmYjU2OTNmYjUxZWMzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGYxMWNiZTJiYmViMWVlN2JiOGFkZGEyZTBhYmIyMDA3NDlhN2EwZTg4Njk0ZWFlZDdlNGUwOTM1MzIxMmJhMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTE1YjhjMTNhMGEwMTVhNTdiNTViNzMzNmMzN2FmNzY0MTkxOTc2NjgyZTU3NmE1MmE5ZTEyMzNiOTdjMWRmOSJ9"
-        }
-      ]
-    },
     {
       "id": "claim_e568e65aa61742c893e86c9d5e5f05bf",
       "statement": "The literal user name `owner` is reserved with defense in depth: `POST /api/users` rejects `{name:\"owner\"}` with `400 {\"error\":\"owner 是系统保留用户名\"}` at creation, and `authUser()` refuses any `users` row whose lowercased `name` equals `\"owner\"` at authentication time, so no non-owner token can acquire owner privileges even if a legacy row with that name ever exists.",
@@ -40,23 +22,23 @@
     },
     {
       "id": "claim_3834e6030a3b42d5a0b6fa50a4ed9eba",
-      "statement": "Every persisted table that holds user data (`notes`, `messages`, `events`) carries a `user` column added by a guarded migration that backfills pre-existing rows to `'owner'`, every read/write filters by `WHERE user = ?`, and per-user `state` keys `cur_session_<USER>` / `cur_note_uid_<USER>` keep session and note pointers tenant-scoped. `deleteNote()` is module-scope but takes `USER` as an explicit argument so a previous closure-over-`let USER` defect (which crashed in strict mode) cannot recur.",
+      "statement": "Every persisted table that holds user data (`notes`, `messages`, `events`, `note_revisions`, `note_agreements`, `memories`) carries a `user` column added by a guarded migration that backfills pre-existing rows to `'owner'`, every read/write filters by `WHERE user = ?`, and per-user `state` keys `cur_session_<USER>` / `cur_note_uid_<USER>` keep session and note pointers tenant-scoped. `deleteNote()` is module-scope but takes `USER` as its first explicit argument so a previous closure-over-`let USER` defect (which crashed in strict mode under the route's request-callback scope) cannot recur; the route-table dispatch comment documents the lesson.",
       "evidence": [
         {
-          "resource": "repo://alongside-bridge.js#L151-L186",
-          "version": "repo-lines-v1:sha256:84706d28aa4caa2554b1aa48541189829594efaed4a6f274c2915608ad18794e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4OThjZjliZTJjYTliODk4MjAxMTY5NzdkYzg0MDZlMmYwMjUyOTU4ZDQ3YzdlNTY4Y2RhMWRhMjY3ZWFlNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4NWQyMTJiZDkzNTA1YzcwMDQ0MzAxMDI1MDIwMTJhZmJmMDBlMTExOWZjZmJhOGY3M2FiZjU1ZGM5ZTg2NzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0NzEyOTkyOWM1ZjI4ZDFjMGRhOTViOTQ3MjdiNjY2OTIxZThlNGViMmYyMGNkNWU4YTVhYmY2YmQxZDQ4OGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxZmQzYzJiMjhhYWY1NmNkMTU1ZTNlODIzMjI0NmE1MDI1NzJhZjA5YzNlNWMyNDg5NmY5Mzc3M2RiNjhhOTcifQ"
+          "resource": "repo://alongside-bridge.js#L196-L228",
+          "version": "repo-lines-v1:sha256:c9ded8d3e19c0640f4703e87c34497fd94cf82a0bde065b91e35484cdcc0bf6d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4OThjZjliZTJjYTliODk4MjAxMTY5NzdkYzg0MDZlMmYwMjUyOTU4ZDQ3YzdlNTY4Y2RhMWRhMjY3ZWFlNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmN2JlOGMxODdmMzk5MDE4MjNhNzg5MjBmYmI0Y2ZiYWFmZjA5Nzk1ZDY5NWUxOWUyOGRiOTEzYjZhYTAyNzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0NzEyOTkyOWM1ZjI4ZDFjMGRhOTViOTQ3MjdiNjY2OTIxZThlNGViMmYyMGNkNWU4YTVhYmY2YmQxZDQ4OGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2MTFiN2M0NTJlZDljNDU2NmNlMDZhOGFkN2E4ZGI4Nzg0MGFjMWMxZjVjZjlkMzg5ZjRmYTlkOWI4ZTI1M2IifQ"
         },
         {
-          "resource": "repo://alongside-bridge.js#L219-L227",
-          "version": "repo-lines-v1:sha256:2c28b13a3a50e77edc7f979dfe175f1dfb862766aff346c9b1d1743e9ecb18f4:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZjY2MwNjE0ZDBjMzIxYjZiZGYyODA0M2IwODIyN2JhZTY1ODExOTk5MzI5ODM4ZWMyYzEzN2U1NWY5ODdiOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDUyZTMwMDdiMzVlNzg1YTA1NjcxOTFhZTY1YmUwMDBjYzA1ZjJkMTE4YzllYzEyMzViN2E3YmZkNmMzOTViOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDY3ZGViOTNlNGUwNGM1OWVkMWYxYzE3Y2MxYjUxMWMxYTUzYmVkNTYwYjFkZDNlYWY5YmIwYWQxZjNhYmE2NiJ9"
+          "resource": "repo://alongside-bridge.js#L283-L297",
+          "version": "repo-lines-v1:sha256:05327245c721584ce49e6cd1f8adb2c2fd933198d1401c021c19bf9957499d32:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NTJjYmExMmQzZWJlOWEzNzUwOGQ2MjViZjRmMjk1ZWVmN2EyZmI4ZTY0OTk0MmRiOTZlM2YyYmYyODc3MzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyZTRmNTQwYTIwOTNmMDU1YTAwNzY1ZTAyZDZlMzMyNDcwYjNjZjRiODgzMDA5YThiNTBiMWUxNTljN2JhN2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2N2RlYjkzZTRlMDRjNTllZDFmMWMxN2NjMWI1MTFjMWE1M2JlZDU2MGIxZGQzZWFmOWJiMGFkMWYzYWJhNjYifQ"
         },
         {
-          "resource": "repo://alongside-bridge.js#L343-L438",
-          "version": "repo-lines-v1:sha256:eb0f1995a62a814ac5071920b54d1071ca4cd2c49d58e1820f0128dbe5bff96e:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczYjUwZjBlMTk3YWVmZGRhMzM3ZDQ0ZWZkYThjOTEyM2YwMWRiYWI5MGI2NmNjNDMxNjcwYWY5YzI2ODZhZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4NmI0ZTE0MjNjZjRhNjM2MGE0OTE2YmM1NzYzODY4NTEyMTY1NjBlOTQ0YWZlMWI3ZmU5ZjNiMTY3ZTIxZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMGYyZDNhM2FhZGEyNzU4NjQ1NzhkMGE0MzkxNTYzOGQ1NDNmZWNhMmM5NDg1OGRiOTQxMjExZTg2Y2VmMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiNTYxZmM0MzVkNjhjZDhkNWFhMGU1MzQxNzRlNzdlNmI5YzFiODcwMjY4OGNiOWQ1OGI4YjEyZWJlYWZiOWMifQ"
+          "resource": "repo://alongside-bridge.js#L413-L545",
+          "version": "repo-lines-v1:sha256:61b617f6ba35ab087e2fa45994c422e28d7ee7356bd52cd9f98a0da405baab46:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3M2I1MGYwZTE5N2FlZmRkYTMzN2Q0NGVmZGE4YzkxMjNmMDFkYmFiOTBiNjZjYzQzMTY3MGFmOWMyNjg2YWRhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiZDBmMmQzYTNhYWRhMjc1ODY0NTc4ZDBhNDM5MTU2MzhkNTQzZmVjYTJjOTQ4NThkYjk0MTIxMWU4NmNlZjJiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhYmMyZTBjMGYxZjllN2JkYmM3YzVjMWE5MDhmMTAxM2VlMjM2M2Q0MWNiNTBjYjY4MDk1YTlhNzg4YjFmZGM3In0"
         },
         {
-          "resource": "repo://docs/code-audit-current.md#L71-L78",
-          "version": "repo-lines-v1:sha256:db46c7db28ab613fba2add8505c1544558f5dbd162b0ca407debb37eda25b4af:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAzZDA3OGJmZTJkMmRjZGRhMTAxZTliYjZjY2IyMzY1NjdhYmI5ZjgyNTZkMzFlZWRjZmExNzY1ZTBhM2VkMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIzOTM0NjMzODcyMTdiMTI1OGI1ZjJlYzg1NTk3NmI1ODA1M2I3ZjNjNGUzZWYzNTdlYTMyNTQzYzNmNzFlNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGNlZGRkZDNhNDRjYjI5ZGI4NWUxMTJjNTIxY2E3Y2ZkYjRjYTc2YzljMTMwZTFjNDQ5MDMyZmUwOWQ2NDAzZSJ9"
+          "resource": "repo://docs/code-audit-current.md#L70-L76",
+          "version": "repo-lines-v1:sha256:d8e0e60142e66701cea7abac56f3499c64c1f34ba2f79b81478ca7f609d333f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDBjNDk5NDFkZDRkYjFlZTNiYWQyNzA1MDg2MWU5NjVjNDJkMjA3OTRlZjc5YzVlMjgyMWI5Y2JmYWMxOGU1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTllZWZmYzRmZmU4NWZiZThiMWNjNTMzMDNkMjNlM2JiODI1ZjI4NDMwMDVkZWEyN2JlOWQ1NDkwM2FmODhjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGQzZTRhYWUxZGY3MzBiNzVkYzY0ZDdmYjg1ZDgwMGUzOTNmZjk4MTc5M2ZmNTc0MjE3ZTNkYWU4YjVmOWNlYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGE2ZjNkZjk0ZGYyZDFiNWJhMThlYWVlNGRiZDY0YTViMjlhODIzZTZmOTI1MzQ2OTY1MmZhZjE4MWRlYmQ2MyJ9"
         }
       ]
     },
@@ -98,15 +80,27 @@
     },
     {
       "id": "claim_f29115a70d7f454bb2e5c311e7c81f32",
-      "statement": "The Markdown import path (`src/bn/md-import.js`) is XSS-safe by construction: every interpolation passes through `escT()` (mapping `& < > \" '` to entities), `inlineMD()` runs its bold/italic/code/mark/link regexes only on the escaped string so inline HTML is structurally impossible, and `[!ALONGSIDE]` component labels are escaped explicitly so a model-generated header like `<img src=x onerror=alert(1)>` cannot smuggle in event attributes.",
+      "statement": "The Markdown import path (`src/bn/md-import.js`) is XSS-safe by construction: every interpolation passes through `escT()` (mapping `& < > \" '` to entities, lines 11-13), `inlineMD()` runs its bold/italic/code/mark/link regexes only on the escaped string so inline HTML is structurally impossible (lines 21-36), and the `[!ALONGSIDE]` component label is escaped explicitly at line 65 so a model-generated header like `<img src=x onerror=alert(1)>` cannot smuggle in event attributes. The corresponding unit tests pin each property in `test/md-import.test.js` (lines 9-16 for escT/inlineMD-no-raw-HTML, lines 77-81 for the component-label escape).",
       "evidence": [
         {
-          "resource": "repo://src/bn/md-import.js#L11-L47",
-          "version": "repo-lines-v1:sha256:6bdaa100f6decb4377656daad181da71cdedcf35d1bf959e062cd6d2fd933460:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjZGY4ZTViMGI0Nzk1N2ViOTE2ZTFlM2FiODU0YzY1NThiMzNmMGE4ZjRlMjFhMTQ3MGUwN2YyMDU5YzU4ZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MzBmNjU4MDRhZDg1NDJiNzlhZjllYmE5N2Q0MmUxOWM4N2VlYzkyODYxMDFiNWVjMWIxNGJjZGFmMzg5YjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1ZDFjMjI5OTEwZDJhNjFmOTA1YTVhMjQ2Y2IxMThhYTZlNTFiMDNiOTBiZDdlYmE3NzI4NDI4NjE1MjA2MWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmNGM3YmVmZDJmNDc3OTVlZTc2Njc0NWE5N2NhOWM1NTRhNGIwNWMyMmMzMTdiYzJhMDIyZTQyMTIwYTFiN2YifQ"
+          "resource": "repo://src/bn/md-import.js#L11-L13",
+          "version": "repo-lines-v1:sha256:ee2551f8974ef4cc26e2f15ecf4cf702ac58ae45729f8ade148deb6b96aac458:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NkZjhlNWIwYjQ3OTU3ZWI5MTZlMWUzYWI4NTRjNjU1OGIzM2YwYThmNGUyMWExNDcwZTA3ZjIwNTljNThlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDVkMWMyMjk5MTBkMmE2MWY5MDVhNWEyNDZjYjExOGFhNmU1MWIwM2I5MGJkN2ViYTc3Mjg0Mjg2MTUyMDYxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTk1YmE3ZTMzMDJmOTI0ZGU1YmMzYjc4NzBmNmEwMTg0YzY3MDE3ZDA4NDk3ZWM2ZWM2M2NiZWVjYmJhMmIwMiJ9"
         },
         {
-          "resource": "repo://test/md-import.test.js#L8-L77",
-          "version": "repo-lines-v1:sha256:7440499bc5df7c5ec736010352f520ca32c457f69a734abb5589b537a9faddfb:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1YjIyYzBhMGM3ZDk2NmE1MDY0ZjgyODgzZjFlYzJiMjk3ZGJhMzEwZmM1YzMzNTZmYmUwYjEyZmZhODMyYzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3MWQyODNlNWU0ZTg4ODM3YzU0NTU3ZTE4ZDVhMDM0YTQ4NTgzZTViMzFhNjg2ODRmMDcxN2Q3ZTNiMjJmOWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2MjFmMDlmZmJhMDI1MzM1NGUzMjJlNTM0OTE0MGEwNzQ1NWU0ZjIyMGJmNzMwMWJmZWM3OTE2YTA0YjdmNmUifQ"
+          "resource": "repo://src/bn/md-import.js#L21-L36",
+          "version": "repo-lines-v1:sha256:edadadb6e1dc45bd529b32ba856af6d97f77d7e4f83b38e582f34a813b60514a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4MzFkMzNkYjZkYzk2Njc5NjZhMDI5MTljMDA2YWMwNTkxMjBkZWJiOTM4MDMwNmZlNjE3Yzc2YTM0YjcwOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2YjMyYWU0YjJmZTZjODhiMGJmNzdmYTc3NmZmZWRjMjZiNGEwMTdkYTk3ZjgzMzAxYjllYzM1ZmYzYTZhYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk3OTdmMWVkNzZiNTk4YWZhM2FkYTcxYmMyMTdjNDZiYmI0MGRlYzQwNDBmOGE1YTQ0ZTU3OGFlNThjNjhiMDUifQ"
+        },
+        {
+          "resource": "repo://src/bn/md-import.js#L65-L65",
+          "version": "repo-lines-v1:sha256:a730f65804ad8542b79af9eba97d42e19c87eec9286101b5ec1b14bcdaf389b8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTczMGY2NTgwNGFkODU0MmI3OWFmOWViYTk3ZDQyZTE5Yzg3ZWVjOTI4NjEwMWI1ZWMxYjE0YmNkYWYzODliOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTczMGY2NTgwNGFkODU0MmI3OWFmOWViYTk3ZDQyZTE5Yzg3ZWVjOTI4NjEwMWI1ZWMxYjE0YmNkYWYzODliOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTE3MjFiMWU0NDIyZTRlMjQzZDgzNTcyYzM0ODU0MTExNzkzMDlkM2MyZjA5YWFlNzlkMWY4NWFjODE1YThiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2Y0YzdiZWZkMmY0Nzc5NWVlNzY2NzQ1YTk3Y2E5YzU1NGE0YjA1YzIyYzMxN2JjMmEwMjJlNDIxMjBhMWI3ZiJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L77-L81",
+          "version": "repo-lines-v1:sha256:f449944762aeb3629337dbc1fe97f0ff2beb3b35d0573b392002528a78682844:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDQ2NTQzYzhjNjk1NTk5YTIxZDY5NWVhYTY3Njc4NzRhYmZiYmM5Y2U5N2ZkZTYzZWI1MTU0ZWI4YmViZjI0NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODEzZWQ1MGQ4YmZhMTMyYmZmMDQzN2YxOTExOTllMDExNTVkODhmZmM3ZTM0ZDg5ZDliMDk5MjU4MWE0YzA5YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDYyMWYwOWZmYmEwMjUzMzU0ZTMyMmU1MzQ5MTQwYTA3NDU1ZTRmMjIwYmY3MzAxYmZlYzc5MTZhMDRiN2Y2ZSJ9"
+        },
+        {
+          "resource": "repo://test/md-import.test.js#L9-L16",
+          "version": "repo-lines-v1:sha256:78cd6fa7381fa21b3d420571dfbbd6ee07dd447a5316ad644129a81fc2f6cac8:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTIxYmM0Mjk4Yjk0YmVjNzA3YmFjY2MzMDIxODhmNmE0MTYxOWQzZDk1ZGMxYmE5M2MxZTY5N2NjZTNjMmNiZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZmNWI0MGIxNTg0NTdkMTc4NjRmMjE3OTA3ODZkZDVhMmVjZGI2NGI2NmE2NTFmNzg4ZDRlMjVjZDMzMDNkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTE2YzU1MDk5NjVjOWYzMTczN2QwYWQ2NTI2ZWM3MzUzMTI2ZGUzYTRjNjFlNDU5NjBiYWRlZTc3Yzk5MmRkMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjdmNjYyZWRlZGI3YzI5YWUyN2IzNThhZDgxYzE1YjUzZWViOWNkZjlhMmMxMmEwY2IwY2FkMzU4ZmZiOWZhYyJ9"
         }
       ]
     },
@@ -155,22 +149,26 @@
       ]
     },
     {
-      "id": "claim_4d2eba5b826b458280800653b230b3b2",
-      "statement": "`POST /api/memory` writes per-user memory atomically: it caps the body at 256 KB, serializes through `<path>.tmp-<pid>-<ts>` + `renameSync` + `chmodSync(0o600)`, and uses an optimistic `expected_content` compare-and-set that returns `409 {\"error\":\"memory changed\",\"content\":<current>}` on conflict so a crash mid-write or racing save cannot corrupt the file or silently overwrite a peer's edit.",
+      "id": "claim_e39215486d0b4e4fb1f7673c18c64a4a",
+      "statement": "Per-user long-term memory is stored in the `memories` SQLite table with `user TEXT PRIMARY KEY` (one row per user), not in legacy `memory*.md` files; `GET /api/memory` and `POST /api/memory` filter by `WHERE user = ?` against this table, with a 256 KB body cap, an optimistic `expected_content` CAS that returns `409 {\"error\":\"memory changed\",\"content\":<current>}` on conflict, and an `INSERT … ON CONFLICT(user) DO UPDATE` upsert that makes the database the single source of truth. Legacy file-form memory (`memory.md` for owner, `memory-<uid>.md` for secondary users) is read once at boot, written into the `memories` table, and then renamed to `*.migrated` as a one-shot backup; any legacy `memory-owner.md` (a \"secondary user named owner\" file) is explicitly skipped at the migration filter, mirroring the auth-time refuse rule.",
       "evidence": [
         {
-          "resource": "repo://alongside-bridge.js#L25-L26",
-          "version": "repo-lines-v1:sha256:99027bf0ca7864a1e7419bf5ca149570977520b5d28e8b96bc818d25776cab77:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY2MTFkZTlhNjI5NmE1NzYxNjM1ZWJhOWZkYjJlODVlNDFmOWE1MWY5N2U4MGYxNjA4YzA1ZGI0NDMwMzJiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTAxNzFiY2VjNDQ3MjhiMWY1MDRlMDI4MGYwZTMwYTg5NjYzYjdmMzY5MzZmYmU3MDliMTczZTRlOTQ0YjExMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTk3ZmQ0MjcwZGEwMTc3MjIxNmRiNzkyM2FhZTkzMzMxOWU1MmVjYzQ2OGRhZmUwMThkYmViODQyY2JmYjJhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzVkZjVjYzUwOTQ2MGNjZDBmYWRjNWJhNWVlZGRkOTYwZjRhNDhkMzVhZGJlMmQ1ZDhkMTdhNDgwOWUxNzRkYiJ9"
+          "resource": "repo://alongside-bridge.js#L129-L133",
+          "version": "repo-lines-v1:sha256:f9da27f22fa2649d3b795beccb04fd271ddf2d73a506eaa4a4dbc78cf3132e09:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWMwNzRiZTE0YTc1NTUyZTY0Mjc0NzI3YzRjYzFmMzMzNzE4ZjJhZWNhYjU5Mzc0Y2ZlN2QxNTc0ZTNkY2Y4NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTVlZjAxYmMwOGRiYzNiNjNlNGU3NWVhM2QyNmE1Yjk0MTg5MTg3N2UyN2FkODkxMzI5Yzg0MTFkN2Q4ZGM0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmE3ODkwZDYyYWNmMGYyZmZiNGY2NDRlYmExYzJhNGY2YTE2MDEzMjI0YjY0NjNhZWI1MzkyYzZiYTU5NDg5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjljNGVkNTYxNzM1ZGZjYTM3ODY2MGI4MTc1ODE4Zjk4ZjhjYzhlNGNiOTc0OWVhNmI2NWVmNzc5MjFhM2E2NCJ9"
         },
         {
-          "resource": "repo://alongside-bridge.js#L353-L378",
-          "version": "repo-lines-v1:sha256:8da48411946bafe3a20a6e4df97fd8a4f84b199c49ff0e50e1eb8eb0f408d191:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjZjA3NTJmYWRkZDk3NGNkNmE0NWJlZTVkYzVmNTMzMDcwYzQ5MGNiYjMwMDBhMWFhYWIzMzA1ODFiYmViZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljYzA5MmVlZGE3YjhmMzg0OGIzY2VjZmRlYTQ4ZmU0OTI1ZmIzNTZmODc3ZDA2MThjMGQ0NjBmZmYxNmMzMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3NzQ2MGM0MmIwM2Y0ZmU1NjQ3YTliMGJjMmE0ZjE1ZGE0Yjg5ZDI1MWZhOTg4YTcxNmFkMTgyZjJjYzg1ZWIifQ"
+          "resource": "repo://alongside-bridge.js#L210-L228",
+          "version": "repo-lines-v1:sha256:e865619671cdb05082517a40be8be6e2c3ec16176fbf048dc6af0809bc0e143b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5YjM4MDllOTQxOThlMzZjM2Q3ZGEzNDhkZDZiOTIyMmM5MDUzNmU0YjNlNzk0OGZmNzBhNzE2YTBhZmVkNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2MTFiN2M0NTJlZDljNDU2NmNlMDZhOGFkN2E4ZGI4Nzg0MGFjMWMxZjVjZjlkMzg5ZjRmYTlkOWI4ZTI1M2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjOWRhZGIwOTI0OTExMGEzMWVlYjhiN2I4MWEzYzBlNzg3YjgwYTBlY2ZiYjdhM2E3ZGZjOGJhNTIyZjU5N2IifQ"
+        },
+        {
+          "resource": "repo://alongside-bridge.js#L400-L417",
+          "version": "repo-lines-v1:sha256:d155cf9a7a6db254394eeb9f344380937ab38aa246d2f8d9315758ac5fb35cfe:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjZjA3NTJmYWRkZDk3NGNkNmE0NWJlZTVkYzVmNTMzMDcwYzQ5MGNiYjMwMDBhMWFhYWIzMzA1ODFiYmViZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwNjc2NjcxZjJkYjZlYTY3ZTAxOWM5NTg5ZDViOGQ0MDEyMjk5MDk2MmY1YmFhNjgxYjg0M2U2NTExZWM3NzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3NzQ2MGM0MmIwM2Y0ZmU1NjQ3YTliMGJjMmE0ZjE1ZGE0Yjg5ZDI1MWZhOTg4YTcxNmFkMTgyZjJjYzg1ZWIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.5.2",
-    "at": "2026-09-21T08:34:59.147Z"
+    "at": "2026-09-21T22:54:41.023Z"
   }
 }

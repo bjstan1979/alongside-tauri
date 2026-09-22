@@ -1,11 +1,11 @@
 ---
 type: testing
 title: Historical Audit, Code Review & Bug Hunt Archive
-description: Evidence index for the fixed-defect trail (docs/code-audit-current.md, docs/code-review-2026-09.md), the repair-acceptance ledger that records which fixes are wired into regressions (docs/repair-acceptance-current.md), and the frozen one-shot bug-hunt scripts under docs/archive/ that depend on removed APIs and must not be run against current code.
-tags: [audit, code-review, repair-acceptance, archived-scripts, bughunt, evidence-index, historical-context]
+description: Evidence index for the fixed-defect trail (docs/code-audit-current.md, docs/audit-report.md, docs/code-review-2026-09.md), the repair-acceptance ledger that records which fixes are wired into regressions (docs/repair-acceptance-current.md), and the frozen one-shot bug-hunt scripts under docs/archive/ that depend on removed APIs and must not be run against current code.
+tags: [audit, code-review, repair-acceptance, archived-scripts, bughunt, evidence-index, historical-context, regression]
 verified:
   - by: openwiki/0.5.2
-    at: 2026-09-21T08:34:59.147Z
+    at: 2026-09-21T22:54:41.023Z
 sources:
   - id: openwiki-source-84e13b75768fa555152fc456
     resource: repo://docs/archive/audit-inline-debug.js
@@ -23,26 +23,41 @@ sources:
     resource: repo://docs/README.md
   - id: openwiki-source-20ee389e00599480074c5db4
     resource: repo://docs/repair-acceptance-current.md
-generated: { by: "openwiki/0.5.2", at: "2026-09-21T08:34:59.147Z" }
+  - id: openwiki-source-5b54a58d1b51cd490b0e7162
+    resource: repo://package.json
+generated: { by: "openwiki/0.5.2", at: "2026-09-21T22:54:41.023Z" }
 ---
 
 # Historical Audit, Code Review & Bug Hunt Archive
 
 The repository keeps three sources of historical evidence about defects that
-have been found and fixed, plus a directory of one-shot debugging scripts that
-were preserved as regression raw material but are no longer runnable against
-the current product. This page is an evidence index into those four artifacts:
+have been found and fixed — and one directory of one-shot debugging scripts
+that were preserved as regression raw material but are no longer runnable
+against the current product. This page is an evidence index into those four
+artifacts:
 
 - `docs/code-audit-current.md` — the post-fix audit snapshot; each P0/P1/P2
   finding records the original symptom, location, root cause, reproduction,
-  impact, and the fix that closes it.
+  impact, and the fix that closes it. The audit was run against the
+  pre-BlockNote editor era (the standalone `src/pm/editor.js` that commit
+  `02efeab` removed and replaced with the BlockNote island
+  `src/bn/island.jsx`), so line references inside it point at code that has
+  since moved; treat them as a frozen pre-migration snapshot.
+- `docs/audit-report.md` — an earlier (2026-09-17) static-review artifact
+  recorded against md5 `2c9f1ad9d0ae3fc586bb23ed1e83689a` of
+  `alongside-notes.html` and the 171-line `alongside-bridge.js` of that day.
+  Every finding it lists was closed by the same follow-up commits that closed
+  `code-audit-current.md`.
 - `docs/code-review-2026-09.md` — the same-day comprehensive review that
-  bundled the audit with a separate `H1`-`H4`/`M1`-`M10`/low-severity list and
-  a five-batch fix log that was committed in `5917bd1` and `84b9388`.
+  bundled the audit with a separate `H1`-`H4` / `M1`-`M10` / low-severity list
+  and a five-batch fix log (commits `5917bd1` and `84b9388`, plus the bridge
+  token work recorded as Batch 5).
 - `docs/repair-acceptance-current.md` — the ledger of which fixes are wired
-  into the regression suite and what the isolation tests proved end-to-end.
+  into the regression suite and what the isolation tests proved end-to-end;
+  it also collects the dated post-mortems that landed after the initial
+  acceptance pass.
 - `docs/archive/` — 35 frozen one-shot scripts whose assumptions about the
-  editor, the bridge, and the page DOM no longer hold.
+  editor, the bridge, and the page DOM no longer hold (enumerated below).
 
 Together they form the audit trail that any future audit reviewer needs in
 order to (a) understand what was already found and fixed, (b) verify which
@@ -52,8 +67,9 @@ on removed APIs.
 ## What `docs/code-audit-current.md` records
 
 The post-fix audit snapshot covers `alongside-bridge.js`,
-`alongside-notes.html`, `src/pm/editor.js`, the build artifacts, the test
-scripts, and the repository configuration
+`alongside-notes.html`, `src/pm/editor.js` (the now-removed standalone PM
+editor), the build artifacts, the test scripts, and the repository
+configuration
 (`docs/code-audit-current.md` lines 5-9). It labels findings as P0
 ("directly exploitable"), P1 ("high"), and P2 ("medium"), and explicitly
 states that every reproducible defect listed has been repaired in the same
@@ -71,7 +87,8 @@ reproduction that a tokenless request to `/.alongside-token` and
 string, and that `USER === "owner"` gated admin actions; a second user
 named `owner` therefore received a second admin token
 (`docs/code-audit-current.md` lines 21-27). Both fixes are described in
-the same paragraphs.
+the same paragraphs, and the canonical post-fix descriptions live on the
+security-model page.
 
 The P1 items cover data-loss and cross-document pathologies:
 table-component Markdown round-trip swallowing the paragraphs that follow
@@ -103,6 +120,45 @@ tests that reproduced each P0/P1 (`docs/code-audit-current.md` lines
 138-144) is the audit's own ordering; the actual ship order differs and
 is recorded in the acceptance ledger.
 
+## What `docs/audit-report.md` records (the earlier 2026-09-17 snapshot)
+
+This is the *prior* static-review artifact, kept for traceability against
+the same products. Its scope and method differ from `code-audit-current.md`
+in three ways:
+
+- **Scope.** The report's own table records the audit date as 2026-09-17,
+  the targets as `alongside-notes.html` 2520 lines (md5
+  `2c9f1ad9d0ae3fc586bb23ed1e83689a`) and `alongside-bridge.js` 171 lines,
+  and the method as "通读全部源码 + 抽取纯函数至 Node 环境实证 + 桥接服务
+  实端口黑盒验证" (`docs/audit-report.md` lines 3-9). The note on line 11
+  warns that the source file was edited by an external process during the
+  audit (2403 → 2494 → 2520 lines) and that every key assertion was re-run
+  against the final snapshot — but a reviewer should re-verify the md5
+  before relying on a line number.
+- **Severity labels.** It uses `P0` / `P1` / `P2` in the same sense as the
+  current snapshot but classifies two data-loss paths as `P0` (the
+  `[!ALONGSIDE]` art block that swallows everything after it, lines
+  32-83) and the image round-trip that drops the picture (lines 86-129),
+  plus the reference-error crash in `aiRespond` (lines 132-163). The
+  security findings are labeled `P1` here and `P0` in `code-audit-current.md`
+  because the more recent snapshot consolidates CORS / static-file / owner
+  reservation into the top tier once the bridge hardening was scoped.
+- **Bridge checks.** It records the live `curl` repros against a bridge
+  running on port 8799: `Access-Control-Allow-Origin: *` reflected for
+  `Origin: https://evil.example.com` (`docs/audit-report.md` lines
+  181-189), static-file exposure of `/alongside.db` and `/README.md`
+  (lines 200-207), and the cross-origin `DELETE /api/logs` poisoning
+  (lines 192-198). The P1-2 path-prefix flaw is named here too
+  (lines 217-241): `path.normalize(...).replace(...)` plus
+  `startsWith(ROOT)` permits a sibling directory like
+  `/home/stan/projects/alongside-foo/x` to pass.
+
+The "已验证正常的部分" section (`docs/audit-report.md` lines 429-443) is the
+complement to the findings list — it records the parts the reviewer ran
+end-to-end and concluded were healthy (find uniqueness, `<think>` stripping,
+table cell escaping, `noteParas` / `noteToMarkdown` agreement, basic
+path-traversal rejection) so that a future audit does not redo that work.
+
 ## What `docs/code-review-2026-09.md` records
 
 The same-day comprehensive review covers the same files at slightly
@@ -124,7 +180,9 @@ insertion under a swallowed `catch{}` (`docs/code-review-2026-09.md`
 lines 21-27); **H4**: the legacy upgrade regex `/(^|[>\\n])(#{1,4}\s|…)/`
 where `[>\\n]` is the character class `{ >, \, letter-n }` rather than
 `{ >, newline }`, which means `upgradeLegacyMarkdown` is effectively
-dead (`docs/code-review-2026-09.md` lines 29-32).
+dead (`docs/code-review-2026-09.md` lines 29-32). All four are pre-BN
+findings; `pmCalcImagePos` lived in the standalone `src/pm/editor.js` and
+is now gone with that file.
 
 The M-class table (`docs/code-review-2026-09.md` lines 36-49) covers
 fetch with no timeout (`M1`), the SSE `<think>` stripper not preserving
@@ -167,8 +225,9 @@ are noted as refactors not pure deletions. Batch 4 (commit `84b9388`)
 archives the 35 one-shot scripts to `docs/archive/`, drops
 `memory.md`, `audit-snapshots`, and `bughunt-ai-snaps` from tracking
 into `.gitignore`, restores `package-lock.json`, and adds `scripts.build`
-to `package.json`. Batch 5 implements bridge-token verification with
-constant-time header-or-query transport and the `401` modal flow.
+to `package.json`. Batch 5 (the row on `docs/code-review-2026-09.md`
+line 144) implements bridge-token verification with constant-time
+header-or-query transport and the `401` modal flow.
 
 ## What `docs/repair-acceptance-current.md` records
 
@@ -177,11 +236,11 @@ lines 3-11) names the eight categories of fixes that the audit and the
 review agreed to ship — bridge security, data integrity, context
 consistency, editor semantics, injection defense, runtime reliability,
 and repository hygiene. The "自动验收" block (`docs/repair-acceptance-current.md`
-lines 13-31) records the commands run (`npm test`, `npm audit --json`,
-`node --check alongside-bridge.js`, `git diff --check`) and the
-results: 17/17 base regression, 34/34 audit-fix regression, zero
-`npm audit` findings, clean Node syntax check and diff whitespace
-check. The "真实环境验收" block
+lines 13-31) records the commands run at acceptance time (`npm test`,
+`npm audit --json`, `node --check alongside-bridge.js`,
+`git diff --check`) and the snapshot numbers: 17/17 base regression,
+34/34 audit-fix regression, zero `npm audit` findings, clean Node
+syntax check and diff whitespace check. The "真实环境验收" block
 (`docs/repair-acceptance-current.md` lines 33-44) records the same suite
 running through a real OpenAI-compatible provider with the
 `~/.config/alongside/test.env` credentials: PM launches, the real
@@ -220,14 +279,20 @@ and uncovered two regressions that the suite had not caught — a
 therefore destroyed content on Tab indent, and a Shift+Tab promotion
 direction error. The "组件降级为标准文档节点" entry
 (`docs/repair-acceptance-current.md` lines 73-79) is the structural
-decision: the `art` atom node is deleted, checklists become native
-`checklist/check_item` with `checked` as an attribute, mindmaps and
-regular lists become `bullet_list/list_item`, tables become
-`table/table_row/th/td`, callouts become `blockquote` with a `tone`
-attribute, and the image block is the only atom that survives.
-`mdToNoteHTML` continues to emit the legacy `.art` DOM as a transport
-syntax; `htmlToDoc` migrates it back on load so old notes need no
-migration script. The "清单编辑不稳定与工具异常卡死修复" entry
+decision that prefigures the BlockNote migration: the `art` atom node
+is deleted, checklists become native `checklist/check_item` with
+`checked` as an attribute, mindmaps and regular lists become
+`bullet_list/list_item`, tables become `table/table_row/th/td`,
+callouts become `blockquote` with a `tone` attribute, and the image
+block is the only atom that survives. `mdToNoteHTML` continues to emit
+the legacy `.art` DOM as a transport syntax; `htmlToDoc` migrates it
+back on load so old notes need no migration script. These node names
+refer to the intermediate PM-era schema; the current BlockNote
+schema uses `checkListItem`, `bulletListItem`, and friends — the
+property mapping (state attribute on checklist, list items nested
+under bullet list, tone attribute on quote) carries forward verbatim.
+
+The "清单编辑不稳定与工具异常卡死修复" entry
 (`docs/repair-acceptance-current.md` lines 81-87) describes why the
 double-click editor was moved out of PM into a body-level textarea
 overlay and why `handleToolCalls` now wraps `executeToolCall` in a
@@ -266,7 +331,25 @@ instruction at the top of this entry
 describes them as "更早已归档的 35 个调试脚本"
 (`docs/README.md` line 37) and the same-day fix log describes them as
 "一次性调试/过时脚本" archived in `docs/archive/`
-(`docs/code-review-2026-09.md` line 97).
+(`docs/code-review-2026-09.md` line 97). The archive contents are:
+
+- `audit-verify.js` (14.2 KB) — the largest archive member; the only one
+  that still carries documentation value as a frozen pre-fix expectation
+  suite (its `FN_NAMES` array at `docs/archive/audit-verify.js` lines
+  59-62 enumerates the now-deleted `artWrap`, `mindmapHTML`,
+  `todoHTML`, `emptyTableHTML`, `applyEdits`, `extractEditCommands`,
+  `parseCommands`, `noteToMarkdown`, `repairTruncatedEditsJSON`,
+  `extractTopic`, `tableHTML`, and `stripThink`).
+- 11 `audit-*-debug*.js` and `audit-*-mark-*.js` / `audit-typing.js` —
+  30-60 line scripts that drive one page through a single sequence —
+  read state, dispatch one PM transaction, dump the result, close.
+- 4 `bughunt-ai-*.js` and 7 `bughunt4-*.js` / `bughunt5-debug.js` —
+  multi-step pre-BN repros that depend on `?pm=1`, the hard-coded
+  Chrome path, and the pre-fix `[!ALONGSIDE]` art block semantics.
+- 3 `pm-*` anchor / toolbar / title tests and 3 `ff-*` Firefox heading
+  tests — assert on the legacy contenteditable drop-down that the
+  BlockNote slash menu replaced.
+- `_probe.js` — a single-page XSS payload probe.
 
 The dependency surfaces in the archive fall into three categories:
 
@@ -282,8 +365,9 @@ The dependency surfaces in the archive fall into three categories:
   cleanup (`docs/code-review-2026-09.md` lines 90-92), the `applyEdits`
   / `extractEditCommands` edit pipeline was replaced by
   `applyWorkspaceOps` over BN block ids (`docs/code-review-2026-09.md`
-  line 92, also `openwiki/architecture/editor-island.md` lines 38-42),
-  and `parseCommands` was replaced by the model-driven
+  line 92, also `/openwiki/operations/upgrade-policy.md` line 348 and
+  `/openwiki/architecture/editor-island.md` line 42 for the current
+  surface), and `parseCommands` was replaced by the model-driven
   `__alongsideBN` tool surface
   (`docs/code-review-2026-09.md` line 64). Running this script against
   the current HTML would either fail the brace slicer on the rebuilt
@@ -323,15 +407,28 @@ The dependency surfaces in the archive fall into three categories:
   asserts on the legacy contenteditable drop-down that the BlockNote
   slash menu replaced.
 
-The "valid" archive members (`docs/archive/audit-verify.js`) retain
-documentation value because their assertions encode the pre-fix expected
-behavior, but they are not part of `npm test`. The current
-`npm test` gate runs `npm run build`, the unit tests at
-`test/*.test.js`, `docs/regression-2026-09.js`,
-`docs/regression-audit-fixes.js`, `docs/regression-ops-coverage.js`,
-and `npm audit --json`
-(`docs/repair-acceptance-current.md` lines 17-30,
-`openwiki/operations/upgrade-policy.md` lines 102-108). Any future
+The "valid" archive member (`docs/archive/audit-verify.js`) retains
+documentation value because its assertions encode the pre-fix expected
+behavior, but it is not part of `npm test`. The current
+`npm test` gate runs thirteen links (`package.json` line 12, full chain
+enumerated at `/openwiki/operations/upgrade-policy.md` lines 126-242) —
+`npm run build`, the unit tests at `test/*.test.js`,
+`docs/regression-2026-09.js`, `docs/regression-audit-fixes.js`,
+`docs/regression-ops-coverage.js`,
+`docs/regression-tool-continuation.js`,
+`docs/regression-companion.js`,
+`docs/regression-chat-controls.js`,
+`docs/regression-reply-actions.js`,
+`docs/regression-companion-modes.js`,
+`docs/regression-history-api.js`,
+`docs/regression-history-ui.js`, and
+`docs/regression-diagrams.js` — and `docs/archive/` is intentionally
+not part of this chain. The first three of those regression scripts
+(base/audit/ops) are the ones whose acceptance counts the ledger quotes
+(17/17 and 34/34); the nine that landed later are documented under
+`/openwiki/testing/test-suite.md` and the README at `docs/README.md`
+lines 17-31, and they broaden the gate from the original three-tier
+acceptance gate into the current twelve-regression-tier gate. Any future
 audit reviewer should treat `docs/archive/` as a write-protected
 provenance set — its scripts preserve the exact reproduction that
 triggered the fix, not as a toolset to be re-executed.
@@ -344,24 +441,26 @@ regression covers it, and the scripts that originally reproduced the
 defect are moved to `docs/archive/` so the reproduction is preserved
 but cannot be re-run against the fixed product.
 
-<!-- openwiki: mermaid parse failed and this diagram was converted to a text fence so it does not break rendering. Fix the diagram source and restore the mermaid fence. Parser error: Heuristic: an unescaped angle bracket inside a label breaks rendering; rephrase the label. -->
-```text
+```mermaid
 flowchart LR
-    Audit["docs/code-audit-current.md<br/>P0 / P1 / P2 清单"]
-    Review["docs/code-review-2026-09.md<br/>H1-H4 / M1-M10 清单"]
-    Audit --> Fixes["批量修复<br/>5917bd1, 84b9388"]
+    Audit["docs/code-audit-current.md: P0 / P1 / P2 清单"]
+    Report["docs/audit-report.md: 2026-09-17 早期审计（md5 快照）"]
+    Review["docs/code-review-2026-09.md: H1-H4 / M1-M10 清单"]
+    Audit --> Fixes["批量修复: 5917bd1, 84b9388"]
+    Report --> Fixes
     Review --> Fixes
-    Fixes --> Acceptance["docs/repair-acceptance-current.md<br/>修复范围 + 自动验收 + 真实环境验收"]
-    Acceptance --> Tests["回归套件<br/>regression-2026-09 / regression-audit-fixes / regression-ops-coverage"]
-    Audit --> Archive["docs/archive/<br/>35 个一次性脚本（read-only）"]
+    Fixes --> Acceptance["docs/repair-acceptance-current.md: 修复范围 + 自动验收 + 真实环境验收"]
+    Acceptance --> Tests["回归套件: regression-2026-09 + regression-audit-fixes + regression-ops-coverage + 9 个新增 tier"]
+    Audit --> Archive["docs/archive/: 35 个一次性脚本 (read-only)"]
+    Report --> Archive
     Review --> Archive
     Tests -. covers .- Archive
 ```
 
-_Caption: the audit (post-fix snapshot), the same-day review, and the
-acceptance ledger together form the audit trail; the archive preserves
-the original reproduction scripts but is intentionally not wired into
-the regression gate._
+_Caption: the audit (post-fix snapshot), the earlier audit-report md5
+snapshot, the same-day review, and the acceptance ledger together form
+the audit trail; the archive preserves the original reproduction scripts
+but is intentionally not wired into the regression gate._
 
 Two practical implications follow. First, the page-level instruction at
 the top of this entry states the rule: running any script in
@@ -384,11 +483,17 @@ fires against a previously-accepted entry, the script under
   `/openwiki/concepts/identity-and-snapshot.md`.
 - Bridge architecture, data model, and request flow:
   `/openwiki/architecture/local-bridge.md`.
-- BlockNote island, the `__alongsidePM` v2 contract, and the AI Block
-  Protocol projection: `/openwiki/architecture/editor-island.md`.
+- BlockNote island, the `__alongsidePM` v3 contract, and the AI Block
+  Protocol projection: `/openwiki/architecture/editor-island.md`
+  (lines 29-46 for the contract, line 42 for `applyWorkspaceOps`,
+  lines 80-100 for `__alongsideBN`); the canonical member table for
+  the host/island seam is `/openwiki/operations/upgrade-policy.md`
+  lines 348-426.
 - Frozen AI Protocol engine and the parallel-transaction risk:
   `docs/design-decisions.md` §11.
 - Bridge token verification and the audit closure record:
-  `docs/repair-acceptance-current.md` lines 144-146.
+  `docs/code-review-2026-09.md` line 144 (Batch 5 row of the fix log)
+  and `docs/repair-acceptance-current.md` line 5 (the "桥接安全"
+  bullet in the 修复范围 section).
 - Test-suite enumeration and the gate chain: `docs/README.md` lines
-  17-31.
+  17-31 and `/openwiki/operations/upgrade-policy.md` lines 126-242.
