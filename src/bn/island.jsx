@@ -275,11 +275,65 @@ function bindAnchorEvents(){
   document.addEventListener("keyup", e => { ctx.ctrlDown = !!(e.ctrlKey || e.metaKey); }, true);
   /* mousedown 时刻的 Ctrl 留档：keyup 若抢在 mouseup 前到达（输入事件乱序），
      click 的 ctrlKey 已失真——以按下时刻兜底 */
-  document.addEventListener("mousedown", e => { ctx.ctrlAtDown = !!(e.ctrlKey || e.metaKey); }, true);
+  /* 徽章取消在 mousedown 处理（click 版实测两种失灵）：① 编辑打字后 Firefox 对
+     widget 元素只派发 mousedown/mouseup、不派发 click（元素同一性已验证非重渲染所致），
+     挂在 click 上的取消逻辑根本收不到事件；② 无 Ctrl 纯点击徽章也应取消（点击锚点=
+     取消是基本语义），而 click 处理器入口的 Ctrl 门槛会先把纯点击挡掉。
+     另：纯按下（潜在选区手势）时 Firefox 把 user-select:none 徽章的 mousedown
+     目标重定到可选中的段落上——徽章判定必须加坐标层 elementFromPoint 兜底 */
+  const badgeFromEvent = e => {
+    if(!(e.target instanceof Element)) return null;
+    const hit = e.target.closest(".anchor-badge");
+    if(hit) return hit;
+    try{
+      const top = document.elementFromPoint(e.clientX, e.clientY);
+      return top instanceof Element ? top.closest(".anchor-badge") : null;
+    }catch(e9){ return null; }
+  };
+  document.addEventListener("mousedown", e => {
+    ctx.ctrlAtDown = !!(e.ctrlKey || e.metaKey);
+    if(!ctx.host || !(e.target instanceof Element) || !ctx.host.contains(e.target)) return;
+    const badge = badgeFromEvent(e);
+    /* 非徽章 mousedown：清守卫——手势隔离（取消手势的 click 被吞后，
+       新手势的下锚不受影响；不用时间/距离窗口，快速二次点击也不会误吞） */
+    if(!badge){
+      ctx.badgeCancelGuard = null;
+      /* Ctrl+按下即抑制原生选区变化：Linux Firefox Ctrl+点击=选词，留下的非空选区
+         会弹出 BN 格式化工具栏盖住徽章（点击被工具栏吃掉，即“取消不了”现象之一）；
+         下锚是 UI 手势，不应动光标/选区 */
+      if(e.ctrlKey || e.metaKey) e.preventDefault();
+      return;
+    }
+    /* 先回灌插件态（与 click 处理器同源）：编辑后块 id/位置可能已映射变化 */
+    try{
+      const tt = ctx.editor && ctx.editor._tiptapEditor;
+      if(tt && tt.view){
+        const live = anchorPluginKey.getState(tt.view.state) || {};
+        ctx.anchors.a = live.a || null;
+        ctx.anchors.b = live.b || null;
+      }
+    }catch(e0){}
+    const which = badge.getAttribute("data-anchor-which");
+    setAnchors(which === "a" ? null : ctx.anchors.a, which === "b" ? null : ctx.anchors.b);
+    /* 吞掉本手势的 click：徽章移除后 click 可能落到下方文本，Ctrl 按住会被当成重新下锚；
+       下一个非徽章 mousedown 会清除本守卫（见上） */
+    ctx.badgeCancelGuard = { t: Date.now() };
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   document.addEventListener("click", e => {
     if(!(ctx.ctrlDown || ctx.ctrlAtDown || e.ctrlKey || e.metaKey)) return;
+    /* 徽章取消已在 mousedown 完成：取消手势的 click 一律吞掉，防“取消即重下”
+       （Firefox 编辑后对 widget 不派发 click 时，守卫由下一次 mousedown 清除） */
+    const g = ctx.badgeCancelGuard;
+    if(g){
+      ctx.badgeCancelGuard = null;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if(!ctx.host || !(e.target instanceof Element) || !ctx.host.contains(e.target)) return;
-    const badge = e.target.closest(".anchor-badge");
+    const badge = badgeFromEvent(e);
     if(badge){
       const which = badge.getAttribute("data-anchor-which");
       setAnchors(which === "a" ? null : ctx.anchors.a, which === "b" ? null : ctx.anchors.b);
@@ -342,6 +396,9 @@ function bindAnchorEvents(){
       else if(!nb) nb = anchorVal;
       else nb = anchorVal;
       setAnchors(na, nb);
+      /* mousedown 已 preventDefault 抑制选区/聚焦（防选词工具栏盖徽章）：补聚焦，
+         保证“下锚后继续打字”不断流（focus 只恢复旧选区，不移动光标） */
+      try{ tt.view.focus(); }catch(e8){}
     }catch(err){
       /* 静默吞错曾让"取消不了"无从排查——至少留控制台痕迹 */
       try{ console.warn("[锚点] Ctrl+点击处理失败:", err && (err.stack || err)); }catch(e7){}
