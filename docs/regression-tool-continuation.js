@@ -1,0 +1,165 @@
+/* 工具续轮对话基座回归（mock 模型，无外部依赖）：
+   修复"多轮工具后失忆"——handleToolCalls 续轮的 historyOverride 曾只含本轮请求，
+   callRealAPI 里 override 整体取代 fetchHistory，导致第一个工具结果返回起模型看不到
+   任何前文（含自己上一轮的提议），实测表现为不知道"加进去"指什么、走不到 edit_workspace。
+   本脚本用本地 mock OpenAI 接口记录每个 /chat/completions 的 messages，断言：
+   1) 续轮请求携带完整对话基座（更早轮次的用户文本与助手回复）
+   2) 基座在多深工具往返后仍然在
+   3) 协议形状合法（assistant.tool_calls 与 tool 结果相邻成组、顺序正确）
+   4) 最终回复正常渲染 */
+const { firefox } = require("playwright");
+const { spawn } = require("child_process");
+const http = require("http");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+let pass = 0, fail = 0;
+const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? "  ✓ " : "  ✗ ") + name + (detail ? " —— " + String(detail).slice(0, 240) : "")); };
+
+(async () => {
+  const ROOT = __dirname + "/..";
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-toolctx-"));
+  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+    fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
+  fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
+  const TOKEN = "toolctx";
+  fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode: 0o600 });
+
+  /* ---- mock OpenAI 兼容接口：脚本化应答 + 记录请求 ---- */
+  const script = [
+    { text: "记住了，老肖。" },                                                            /* 轮1 初始 */
+    { tools: [{ name: "read_workspace", args: {} }] },                                     /* 轮2 初始 → 工具 */
+    { text: "老肖你好，笔记我看过了。" },                                                   /* 轮2 续轮 */
+    { tools: [{ name: "read_workspace", args: {} }] },                                     /* 轮3 初始 → 工具 */
+    { tools: [{ name: "note_history", args: { action: "list" } }] },                       /* 轮3 深度2 → 工具 */
+    { text: "都查完了，老肖。" },                                                          /* 轮3 深度3 */
+  ];
+  const calls = [];   /* { scriptIdx, messages } 按到达顺序 */
+  let callIdx = 0;
+  const mockPort = 3190 + Math.floor(Math.random() * 90);
+  const mock = http.createServer((req, res) => {
+    const cors = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+    };
+    if(req.method === "OPTIONS"){ res.writeHead(204, cors); return res.end(); }
+    const chunks = [];
+    req.on("data", c => chunks.push(c));
+    req.on("end", () => {
+      let body = {};
+      try{ body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }catch(e){}
+      if(!String(req.url).includes("/chat/completions")){ res.writeHead(404, cors); return res.end(); }
+      const idx = Math.min(callIdx++, script.length - 1);
+      const sc = script[idx];
+      calls.push({ scriptIdx: idx, messages: body.messages || [] });
+      /* 续轮请求不带 onDelta（stream:false）须回普通 JSON；初始请求带流式回调回 SSE */
+      if(!body.stream){
+        const message = { role: "assistant", content: sc.text || "" };
+        if(sc.tools) message.tool_calls = sc.tools.map((t, i) => ({
+          id: "call_" + idx + "_" + i, type: "function", function: { name: t.name, arguments: JSON.stringify(t.args) },
+        }));
+        res.writeHead(200, { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" });
+        return res.end(JSON.stringify({ choices: [{ message, finish_reason: sc.tools ? "tool_calls" : "stop" }] }));
+      }
+      res.writeHead(200, { ...cors, "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+      const out = [];
+      if(sc.tools){
+        out.push({ choices: [{ index: 0, delta: { role: "assistant", tool_calls: sc.tools.map((t, i) => ({
+          index: i, id: "call_" + idx + "_" + i, type: "function", function: { name: t.name, arguments: JSON.stringify(t.args) },
+        })) }, finish_reason: null }] });
+        out.push({ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+      } else {
+        out.push({ choices: [{ index: 0, delta: { role: "assistant", content: sc.text }, finish_reason: null }] });
+        out.push({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+      }
+      for(const c of out) res.write("data: " + JSON.stringify(c) + "\n\n");
+      res.write("data: [DONE]\n\n");
+      res.end();
+    });
+  });
+  await new Promise(r => mock.listen(mockPort, "127.0.0.1", r));
+
+  /* ---- 隔离桥接 ---- */
+  const port = 2290 + Math.floor(Math.random() * 90);
+  const BASE = "http://127.0.0.1:" + port;
+  const bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  for(let i = 0; i < 80; i++){ try{ if((await fetch(BASE + "/")).ok) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
+
+  const browser = await firefox.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  await page.addInitScript(t => { try{ localStorage.setItem("alongside_bridge_token", t); }catch(e){} }, TOKEN);
+  await page.addInitScript(c => { try{ localStorage.setItem("alongside.cfg", JSON.stringify(c)); }catch(e){} },
+    { base: "http://127.0.0.1:" + mockPort + "/v1", key: "mock-key", model: "mock-1" });
+  await page.addInitScript(() => { try{ localStorage.setItem("alongside.mode", "quiet"); }catch(e){} });   // 关主动搭话，排除计划外模型调用
+  page.on("pageerror", e => console.log("  [pageerror]", String(e).slice(0, 160)));
+  await page.goto(BASE + "/", { waitUntil: "commit" });
+  await page.waitForFunction(() => !!(window.pmView && window.__alongsideBN && window.__alongsideBN.ready()), null, { timeout: 20000 });
+  await page.waitForTimeout(1000);
+
+  /* 握手式发送（generating 期间 Enter 可能被吞：以输入框清空为消费信号，未清空重发） */
+  const ask = async text => {
+    for(let attempt = 0; attempt < 3; attempt++){
+      await page.waitForFunction(() => typeof state === "object" && state.generating === false, null, { timeout: 60000 }).catch(() => {});
+      await page.fill("#bInput", text);
+      await page.keyboard.press("Enter");
+      try{
+        await page.waitForFunction(() => { const b = document.getElementById("bInput"); return b && b.value === ""; }, null, { timeout: 8000 });
+        break;
+      }catch(e){ /* 被吞，重发 */ }
+    }
+    await page.waitForFunction(() => typeof state === "object" && state.generating === false, null, { timeout: 30000 });
+    await page.waitForTimeout(500);
+  };
+
+  await ask("我是老肖，47岁心理咨询师");
+  await ask("看看笔记再总结一下我");
+  await ask("再查查修订历史");
+
+  /* ---- 断言 ---- */
+  const byScript = i => calls.find(c => c.scriptIdx === i);
+  const msgText = m => typeof m.content === "string" ? m.content : "";
+
+  const c2 = byScript(2);   /* 轮2 续轮（read_workspace 之后）——修复的核心断言点 */
+  if(!c2) check("轮2 续轮请求到达 mock", false, "script[2] 未被请求；calls=" + calls.map(c => c.scriptIdx).join(","));
+  else{
+    const idxTurn1User = c2.messages.findIndex(m => m.role === "user" && msgText(m).includes("我是老肖"));
+    const idxTurn1Asst = c2.messages.findIndex(m => m.role === "assistant" && msgText(m).includes("记住了，老肖"));
+    const idxTurn2Req = c2.messages.findIndex(m => m.role === "user" && msgText(m).startsWith("【当前用户请求") && msgText(m).includes("看看笔记"));
+    const idxToolRound = c2.messages.findIndex(m => m.role === "assistant" && m.tool_calls && m.tool_calls.some(t => t.function?.name === "read_workspace"));
+    const hasToolResult = c2.messages.some(m => m.role === "tool" && msgText(m).includes("read_workspace"));
+    check("轮2 续轮携带轮1 用户文本", idxTurn1User >= 0);
+    check("轮2 续轮携带轮1 助手回复", idxTurn1Asst >= 0);
+    check("轮2 续轮携带本轮请求（前缀标记）", idxTurn2Req >= 0);
+    check("轮2 续轮含工具回合（calls+结果相邻）", idxToolRound >= 0 && hasToolResult
+      && c2.messages.findIndex(m => m.role === "tool" && msgText(m).includes("read_workspace")) === idxToolRound + 1);
+    check("轮2 续轮顺序：旧对话在前、工具回合最后", idxTurn1User >= 0 && idxTurn1Asst >= 0 && idxTurn2Req >= 0
+      && idxTurn1User < idxTurn2Req && idxTurn2Req < idxToolRound,
+      "positions " + [idxTurn1User, idxTurn1Asst, idxTurn2Req, idxToolRound].join("/"));
+  }
+
+  const c5 = byScript(5);   /* 轮3 深度3 续轮（两次工具往返后） */
+  if(!c5) check("轮3 深度3 续轮请求到达 mock", false, "script[5] 未被请求；calls=" + calls.map(c => c.scriptIdx).join(","));
+  else{
+    check("多深工具往返后轮1 对话仍在（深度续轮不失忆）", c5.messages.some(m => msgText(m).includes("我是老肖"))
+      && c5.messages.some(m => msgText(m).includes("记住了，老肖")));
+    const toolMsgs = c5.messages.filter(m => m.role === "tool");
+    const callIds = new Set();
+    c5.messages.forEach(m => { if(m.tool_calls) m.tool_calls.forEach(t => callIds.add(t.id)); });
+    check("深度续轮协议合法（tool_call_id 均有对应 tool_calls）", toolMsgs.length >= 2 && toolMsgs.every(m => callIds.has(m.tool_call_id)),
+      toolMsgs.length + " tool msgs");
+  }
+
+  const bubbleText = await page.evaluate(() => Array.from(document.querySelectorAll(".b-msg.ai")).map(e => e.textContent).join("|"));
+  check("最终回复正常渲染", bubbleText.includes("老肖你好") && bubbleText.includes("都查完了"), bubbleText.slice(-120));
+
+  check("mock 调用次数恰为脚本数（无计划外模型调用）", calls.length === script.length, calls.map(c => c.scriptIdx).join(","));
+
+  await browser.close();
+  try{ bridge.kill("SIGTERM"); }catch(e){}
+  try{ mock.close(); }catch(e){}
+  try{ fs.rmSync(tmp, { recursive: true, force: true }); }catch(e){}
+  console.log("结果: " + pass + " 通过, " + fail + " 失败");
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error("回归脚本异常:", e); process.exit(2); });

@@ -2178,7 +2178,9 @@ async function aiRespond(userText, quote){
         try{
           await handleToolCalls(reply.toolCalls, 0, {
             session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
-            request_id:state.activeRequest, userText, quote, toolHistory:[], toolUI
+            request_id:state.activeRequest, userText, quote,
+            toolHistory: reply.baseHistory || [],   /* 继承初始请求的完整对话基座（防工具续轮失忆） */
+            toolUI
           });
         }catch(err){
           /* 工具回合整体失败（如落库失败）也不能把生成状态卡死 */
@@ -3474,6 +3476,11 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(last?.role === "user" && last.content === userText) history.pop();
   }
   const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText;
+  /* 初始请求的对话基座（fetchHistory 结果 + 本轮请求消息）。工具续轮的 historyOverride
+     会整体取代重新取史——不带基座，模型从第一个工具结果起就看不到任何前文（含它自己
+     上一轮说过的话），实测表现为多轮工具后"失忆"、不知道当前请求所指。随 toolCalls
+     返回给调用方，由初始 handleToolCalls 继承为 toolHistory 起点。 */
+  const baseHistory = options.continuation ? null : [...history, { role: "user", content: contextMsg }];
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
@@ -3523,7 +3530,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map(t => t.function?.name).join(", "));
       const contentText = stripThink(msg.content?.trim() || "");
       releaseRequest();
-      return { toolCalls: msg.tool_calls, body: contentText };
+      return { toolCalls: msg.tool_calls, body: contentText, baseHistory };
     }
     releaseRequest();
     const body = stripThink(msg.content?.trim() || "") || emptyBodyNotice(choice.finish_reason);
@@ -3616,7 +3623,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     " | finish=" + finishReason + " | visible=" + visible.length + "字 | raw=" + raw.length + "字" +
     (toolCalls ? " | tool_calls=" + toolCalls.length : "") +
     (visible.length === 0 ? " | 可见内容为空! raw=" + JSON.stringify(raw.slice(0,150)) : ""));
-  if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: "", finishReason }; }
+  if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: "", finishReason, baseHistory }; }
   let body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
   if(!body){
     /* finish=length：推理模型在 <think> 内部就用完了 max_tokens，可见内容自然为空。
