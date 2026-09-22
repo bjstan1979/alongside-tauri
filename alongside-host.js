@@ -2775,7 +2775,7 @@ ${md}
             if (!scope.current()) return { ok: false, tool: "insert_image", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u56FE\u7247\u672A\u63D2\u5165\u3002" };
             const ref = window.__alongsideBN.getBlock(calc.blockId);
             if (!ref) return { ok: false, tool: "insert_image", error: "\u951A\u70B9\u5757\u5DF2\u88AB\u5220\u9664" };
-            await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: prompt2 } }], ref, "after"));
+            await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
             saveAll();
             updateWatch();
             mascotTalk();

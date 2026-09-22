@@ -57,12 +57,30 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     assert.equal((await api('image',{prompt:'quota-test'})).status,429);
     await page.evaluate(async()=>{await setEditorHTML('<h1>图片测试</h1><p>图片锚点</p>','image fixture');await toolSaveNote(null,true);});
     const callImage=prompt=>page.evaluate(async prompt=>executeToolCall({id:'image-call',function:{name:'insert_image',arguments:JSON.stringify({anchor_text:'图片锚点',prompt,aspect_ratio:'16:9'})}}),prompt);
-    const result=await callImage('生成一张插画');assert.equal(result.ok,true);
+    const imagePrompt='生成一张插画：暖白色背景，低饱和色彩，细腻的光影和安静的阅读氛围。此段仅作为生图输入，不应出现在笔记正文或图片说明中。';
+    const result=await callImage(imagePrompt);assert.equal(result.ok,true);
     const imageUrl=await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='image').props.url);
     assert.match(imageUrl,/^\/images\/img-.*\.png$/);assert.equal((await fetch(base+imageUrl)).status,200);
     await page.waitForFunction(()=>[...document.querySelectorAll('#pmHost img')].some(i=>i.complete&&i.naturalWidth>0));
+    const assertNoPrompt=async()=>{
+      const image=await page.evaluate(url=>window.__alongsideBN.getDocument().find(b=>b.type==='image'&&b.props.url===url),imageUrl);
+      assert.equal(image.props.caption,'');
+      assert.ok(!(await page.locator('#pmHost').innerText()).includes(imagePrompt));
+      assert.ok(!(await page.evaluate(()=>noteToMarkdown())).includes(imagePrompt));
+      assert.ok(!(await page.evaluate(()=>buildPrettyExportHTML().html)).includes(imagePrompt));
+    };
+    await assertNoPrompt();
+    await page.screenshot({path:path.join(tmp,'image-without-prompt.png'),fullPage:true});
     await page.evaluate(()=>toolSaveNote(null,true));await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
     assert.ok(await page.evaluate(url=>window.__alongsideBN.getDocument().some(b=>b.type==='image'&&b.props.url===url),imageUrl));
+    await assertNoPrompt();
+    // Captions deliberately added by the writer still survive saving/reloading.
+    await page.evaluate(url=>{
+      const editor=window.__alongsideBN._editor;
+      editor.updateBlock(editor.document.find(b=>b.type==='image'&&b.props.url===url),{props:{caption:'读者自己填写的简短图注'}});
+    },imageUrl);
+    await page.evaluate(()=>toolSaveNote(null,true));await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+    assert.equal(await page.evaluate(url=>window.__alongsideBN.getDocument().find(b=>b.type==='image'&&b.props.url===url).props.caption,imageUrl),'读者自己填写的简短图注');
     const countImages=()=>page.evaluate(()=>window.__alongsideBN.getDocument().filter(b=>b.type==='image').length);
     const beforeCount=await countImages();
     await page.evaluate(()=>{beginGenerating();window.pendingImage=TOOL_REGISTRY.insert_image.run({anchor_text:'图片锚点',prompt:'image-wait-stop'});});
@@ -75,6 +93,8 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     const stale=await page.evaluate(()=>lateImage);assert.equal(stale.ok,false);assert.ok(stale.error.includes('工作区已切换'));assert.equal(await countImages(),beforeCount);
     const imageBodies=fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse).filter(r=>r.model.includes('image'));
     assert.ok(imageBodies.length>=3);assert.ok(imageBodies.every(r=>r.model==='gemini-3.1-flash-image'));
+    assert.ok(imageBodies.some(r=>r.request.contents.some(c=>c.parts.some(p=>p.text===imagePrompt))),'full prompt still reaches the image model');
+    console.log('PASS: image prompt is model input only, absent from captions/exports/reload; writer captions remain supported');
     console.log('PASS: Gemini image generation, exact model/ratio, OAuth isolation, disk-backed insertion/reload, stop and stale-workspace fence');
     const compatibleRequests=[];
     await page.route('https://api.example.test/v1/chat/completions',async route=>{

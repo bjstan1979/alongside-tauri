@@ -482,7 +482,8 @@ const TOOL_REGISTRY = {
           /* BN 内核：按块 id 在锚点块之后插入 image 块（insertBlocks 挂在 __alongsideBN 协议面上） */
           const ref = window.__alongsideBN.getBlock(calc.blockId);
           if(!ref) return { ok:false, tool:"insert_image", error: "锚点块已被删除" };
-          await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: prompt } }], ref, "after"));
+          // The generation prompt is model input, not a user-facing image caption.
+          await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
           saveAll(); updateWatch(); mascotTalk();
           showToast("图片已插入");
           return { ok:true, tool:"insert_image", summary: "图片已生成并插入工作区" };
