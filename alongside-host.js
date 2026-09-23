@@ -6714,7 +6714,7 @@
       message.classList.remove("b-status");
       const text2 = partial ? partial + "\n\n\u5DF2\u505C\u6B62" : "\u5DF2\u505C\u6B62";
       setChatBody(message, text2, { stopped: true });
-      logExchange("assistant", { text: text2, meta: { kind: "stopped" }, status: "cancelled" });
+      logExchange("assistant", { text: text2, meta: { kind: "stopped", reasoning: message._reasoning }, status: "cancelled" });
     } else addAIMsg({ body: "\u5DF2\u505C\u6B62\u3002\u5DF2\u5B8C\u6210\u7684\u64CD\u4F5C\u4F1A\u4FDD\u7559\u3002", meta: { kind: "stopped" } });
   }
   function finishGenerating() {
@@ -9294,7 +9294,7 @@ ${md2}
       function: { name: tc.function?.name || "unknown", arguments: tc.function?.arguments || "{}" },
       ...tc.extra_content?.google ? { extra_content: { google: tc.extra_content.google } } : {}
     }));
-    await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: "", tool_calls: normalized, meta: { kind: "tool_calls" }, status: "pending" });
+    await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: "", tool_calls: normalized, meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
     const results = [];
     for (const tc of normalized) {
       ctx.signal?.throwIfAborted();
@@ -9352,7 +9352,10 @@ ${md2}
       return;
     }
     clearWait?.();
-    if (followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, depth + 1, nextCtx);
+    if (followup.toolCalls?.length) {
+      if (followup.reasoning) addAIMsg({ body: "", meta: { kind: "tool_calls", reasoning: followup.reasoning }, skipLog: true });
+      return handleToolCalls(followup.toolCalls, depth + 1, { ...nextCtx, reasoning: followup.reasoning });
+    }
     const body = stripThink(followup.body || "").trim() || "\u5DE5\u5177\u6267\u884C\u5B8C\u6210\uFF0C\u4F46\u6A21\u578B\u6CA1\u6709\u751F\u6210\u8BF4\u660E\u3002";
     const finalMessage = addAIMsg({
       body,
@@ -9360,10 +9363,10 @@ ${md2}
          审阅模式不挂——撤销/应用由工作区提案条承载，应用后再留这个按钮
          既多余又会把已转正的修改回滚出账本外（用户点错就乱）。 */
       actions: normalized.some((tc) => tc.function.name === "edit_workspace") && !proposalModeOn() ? [{ label: "\u64A4\u9500\u4FEE\u6539", onClick: () => undoWorkspaceChange() }] : null,
-      meta: { kind: "response_after_tool", sources: ctx.sources || [] },
+      meta: { kind: "response_after_tool", sources: ctx.sources || [], reasoning: followup.reasoning },
       skipLog: true
     });
-    finalMessage._sourcePromise = logExchange("assistant", { session: state.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: body, meta: { kind: "response_after_tool", sources: ctx.sources || [] }, status: "complete" });
+    finalMessage._sourcePromise = logExchange("assistant", { session: state.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: body, meta: { kind: "response_after_tool", sources: ctx.sources || [], reasoning: followup.reasoning }, status: "complete" });
     await finalMessage._sourcePromise;
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
@@ -9580,19 +9583,26 @@ ${md2}
         requestCtrl.signal.throwIfAborted();
         const choice = data.choices?.[0] || {};
         const msg = choice.message || {};
+        const reasoning2 = ((typeof msg.reasoning_content === "string" ? msg.reasoning_content : typeof msg.reasoning === "string" ? msg.reasoning : "") + [...(msg.content || "").matchAll(/<think>([\s\S]*?)(?:<\/think>|$)/g)].map((m) => m[1]).join("\n\n")).slice(0, 64e3);
+        if (reasoning2) options.onReasoning?.(reasoning2);
         if (msg.tool_calls && msg.tool_calls.length) {
           dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map((t) => t.function?.name).join(", "));
           const contentText = stripThink(msg.content?.trim() || "");
           releaseRequest();
-          return { toolCalls: msg.tool_calls, body: contentText, baseHistory };
+          return { toolCalls: msg.tool_calls, body: contentText, baseHistory, reasoning: reasoning2 };
         }
         releaseRequest();
         const body2 = stripThink(msg.content?.trim() || "") || emptyBodyNotice(choice.finish_reason);
-        return { body: body2, finishReason: choice.finish_reason || null };
+        return { body: body2, finishReason: choice.finish_reason || null, reasoning: reasoning2 };
       }
       const reader2 = res.body.getReader();
       const dec = new TextDecoder();
-      let raw = "", inThink = false, visible2 = "";
+      let raw = "", inThink = false, visible2 = "", reasoning = "";
+      const think = (text2) => {
+        if (typeof text2 !== "string" || !text2 || reasoning.length >= 64e3) return;
+        reasoning = (reasoning + text2).slice(0, 64e3);
+        options.onReasoning?.(reasoning);
+      };
       const tailLen = (s, tag) => {
         for (let l = Math.min(tag.length - 1, s.length); l > 0; l--)
           if (tag.startsWith(s.slice(-l))) return l;
@@ -9605,9 +9615,12 @@ ${md2}
           if (inThink) {
             const j = raw.indexOf("</think>");
             if (j === -1) {
-              raw = raw.slice(raw.length - tailLen(raw, "</think>"));
+              const end = raw.length - tailLen(raw, "</think>");
+              think(raw.slice(0, end));
+              raw = raw.slice(end);
               break;
             }
+            think(raw.slice(0, j));
             raw = raw.slice(j + 8);
             inThink = false;
             continue;
@@ -9648,6 +9661,7 @@ ${md2}
           }
           if (j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
           const delta = j.choices?.[0]?.delta;
+          think(typeof delta?.reasoning_content === "string" ? delta.reasoning_content : delta?.reasoning);
           if (delta?.tool_calls) {
             toolCalls = toolCalls || [];
             for (const tc of delta.tool_calls) {
@@ -9698,7 +9712,7 @@ ${md2}
           if (raw) {
             if (!inThink) {
               visible2 += raw;
-            }
+            } else think(raw);
             raw = "";
           }
           break;
@@ -9717,7 +9731,7 @@ ${md2}
       dlogRes("stream", "chunks=" + sseChunks + " | \u89E3\u6790\u5931\u8D25=" + sseParseFails + " | finish=" + finishReason + " | visible=" + visible2.length + "\u5B57 | raw=" + raw.length + "\u5B57" + (toolCalls ? " | tool_calls=" + toolCalls.length : "") + (visible2.length === 0 ? " | \u53EF\u89C1\u5185\u5BB9\u4E3A\u7A7A! raw=" + JSON.stringify(raw.slice(0, 150)) : ""));
       if (toolCalls && toolCalls.length) {
         releaseRequest();
-        return { toolCalls, body: "", finishReason, baseHistory };
+        return { toolCalls, body: "", finishReason, baseHistory, reasoning };
       }
       let body = (visible2 || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
       if (!body) {
@@ -9726,7 +9740,7 @@ ${md2}
         else dlogErr("callRealAPI", "\u7A7A\u56DE\u590D! finish=" + finishReason + " raw=" + JSON.stringify(raw.slice(0, 200)));
       }
       releaseRequest();
-      return { body, finishReason };
+      return { body, finishReason, reasoning };
     } catch (err) {
       if (signal?.aborted) throw signal.reason;
       throw err;
@@ -9751,6 +9765,35 @@ ${md2}
     }
   });
 
+  // src/host/reasoning.js
+  function setReasoning(message, text2, { pending: pending4 = false } = {}) {
+    const value = typeof text2 === "string" ? text2.slice(0, 64e3) : "";
+    message._reasoning = value;
+    let panel = message.querySelector(":scope > .chat-reasoning");
+    if (!value.trim()) {
+      panel?.remove();
+      return;
+    }
+    if (!panel) {
+      panel = document.createElement("details");
+      panel.className = "chat-reasoning";
+      const summary = document.createElement("summary");
+      const note = document.createElement("p");
+      note.className = "reasoning-note";
+      note.textContent = "\u6A21\u578B\u63D0\u4F9B\u7684\u601D\u8003\u5185\u5BB9\u6216\u6458\u8981\uFF0C\u4E0D\u4EE3\u8868\u5B8C\u6574\u7684\u5185\u90E8\u8FC7\u7A0B\u3002";
+      const body = document.createElement("div");
+      body.className = "reasoning-text";
+      panel.append(summary, note, body);
+      message.prepend(panel);
+      panel.addEventListener("toggle", () => {
+        summary.textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : panel.dataset.pending === "true" ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
+      });
+    }
+    panel.dataset.pending = String(pending4);
+    panel.querySelector("summary").textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : pending4 ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
+    panel.querySelector(".reasoning-text").textContent = value + (value.length === 64e3 ? "\n\uFF08\u601D\u8003\u5185\u5BB9\u8F83\u957F\uFF0C\u4EC5\u4FDD\u7559\u524D 64000 \u5B57\u7B26\uFF09" : "");
+  }
+
   // src/host/chat.js
   async function aiRespond(userText, quote, options = {}) {
     dlogReq("aiRespond", "\u8FDB\u5165 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "\u6709" : "\u65E0"));
@@ -9766,7 +9809,9 @@ ${md2}
         bThread.scrollTop = bThread.scrollHeight;
       });
       m.classList.add("b-status");
-      m.textContent = "\u6B63\u5728\u8FDE\u63A5\u6A21\u578B\u2026";
+      setChatBody(m, "");
+      const status2 = el("div", "chat-status", "\u6B63\u5728\u8FDE\u63A5\u6A21\u578B\u2026");
+      m.append(status2);
       let dots = 0, elapsed = 0, firstContent = false, partial = "", organizing = false;
       const statusTick = setInterval(() => {
         if (firstContent || !state.generating) {
@@ -9780,7 +9825,7 @@ ${md2}
         else if (elapsed < 1.2) label = "\u6B63\u5728\u8FDE\u63A5\u6A21\u578B";
         else if (elapsed < 25) label = "\u6B63\u5728\u601D\u8003";
         else label = "\u8FD8\u5728\u601D\u8003\uFF08\u5DF2\u7B49 " + Math.floor(elapsed) + " \u79D2\uFF09";
-        m.textContent = label + ".".repeat(dots);
+        status2.textContent = label + ".".repeat(dots);
         bThread.scrollTop = bThread.scrollHeight;
       }, 400);
       reply = await callRealAPI(userText, quote, (t) => {
@@ -9788,21 +9833,24 @@ ${md2}
         if (!firstContent) {
           firstContent = true;
           clearInterval(statusTick);
+          status2.remove();
           m.classList.remove("b-status");
         }
         stream.update(t.includes('"edits"') ? "\u6536\u5230\u4FEE\u6539\u6307\u4EE4\uFF0C\u6B63\u5728\u5E94\u7528\u5230\u5DE5\u4F5C\u533A\u2026" : t);
       }, { ...options, signal, onContextStatus: (active) => {
         organizing = active;
-      } }).catch((err) => {
+      }, onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }).catch((err) => {
         if (isGenerationStopped(err)) {
           showGenerationStopped(m, partial);
           return { stopped: true };
         }
         removeMsgRow(m);
-        return { error: friendlyError(err) };
+        return { error: friendlyError(err), reasoning: m._reasoning };
       }).finally(() => {
         clearInterval(statusTick);
+        status2.remove();
         stream.dispose();
+        setReasoning(m, m._reasoning);
       });
       if (reply.stopped) {
         finishGenerating();
@@ -9810,10 +9858,12 @@ ${md2}
       }
       if (!reply.error) {
         const finalBody = stripThink(reply.body || "");
-        m.textContent = "";
+        setChatBody(m, "");
+        m.classList.remove("b-status");
+        setReasoning(m, reply.reasoning);
         reply.body = finalBody;
         if (reply.toolCalls && reply.toolCalls.length) {
-          removeMsgRow(m);
+          if (!reply.reasoning) removeMsgRow(m);
           const toolUI = addToolActivityUI();
           try {
             await handleToolCalls(reply.toolCalls, 0, {
@@ -9824,6 +9874,7 @@ ${md2}
               userText,
               quote,
               readOnly: !!options.readOnly,
+              reasoning: reply.reasoning,
               sources: options.sources || [],
               signal,
               toolHistory: reply.baseHistory || [],
@@ -9847,7 +9898,7 @@ ${md2}
           m._referenceSources = options.sources || [];
           addSourceButtons(m, m._referenceSources);
           offerReplyAppend(m, reply.body);
-          m._sourcePromise = logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response", sources: m._referenceSources } });
+          m._sourcePromise = logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response", sources: m._referenceSources, reasoning: reply.reasoning } });
         } else {
           removeMsgRow(m);
         }
@@ -9861,7 +9912,7 @@ ${md2}
     }
     finishGenerating();
     if (reply.error) {
-      addAIMsg({ body: "\u8C03\u7528\u6A21\u578B\u5931\u8D25\u4E86\uFF1A" + reply.error + "\n\u68C0\u67E5\u4E00\u4E0B\u53F3\u4E0A\u89D2\u8BBE\u7F6E\u91CC\u7684\u63A5\u53E3\u548C Key\u3002" });
+      addAIMsg({ body: "\u8C03\u7528\u6A21\u578B\u5931\u8D25\u4E86\uFF1A" + reply.error + "\n\u68C0\u67E5\u4E00\u4E0B\u53F3\u4E0A\u89D2\u8BBE\u7F6E\u91CC\u7684\u63A5\u53E3\u548C Key\u3002", meta: { kind: "response", reasoning: reply.reasoning } });
       return;
     }
     if (reply.body) addAIMsg({ body: reply.body, meta: { kind: "response" } });
@@ -10137,23 +10188,30 @@ ${md2}
         updateWatch();
         if (useRealAPI()) {
           const m = addStreamingMsg();
+          let partial = "";
+          setChatBody(m, "");
           try {
-            await callRealAPI(
+            const reply = await callRealAPI(
               "\u6211\u91CD\u5199\u4E86\u7B14\u8BB0\uFF0C\u4E0A\u9762\u662F\u6700\u65B0\u5168\u6587\u3002\u8BF7\u5148\u7528\u4E24\u4E09\u53E5\u8BDD\u544A\u8BC9\u6211\u4F60\u73B0\u5728\u770B\u5230\u7684\u6838\u5FC3\u5185\u5BB9\u548C\u4F60\u6CE8\u610F\u5230\u7684\u4E00\u4E24\u4E2A\u503C\u5F97\u5C55\u5F00\u7684\u70B9\uFF0C\u4E0D\u8981\u590D\u8FF0\u5168\u6587\u3002\n\n" + workspaceSnapshotText(),
               null,
               (t) => {
-                m.textContent = t;
+                partial = t;
+                setChatBody(m, t);
                 bThread.scrollTop = bThread.scrollHeight;
-              }
+              },
+              { onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }
             );
+            const body = reply.body || partial;
+            setChatBody(m, body);
+            setReasoning(m, reply.reasoning);
             m.appendChild(el("div", "b-time", timeStr()));
-            const fullText = m.cloneNode(true);
-            fullText.querySelectorAll(".b-time").forEach((t) => t.remove());
-            m._sourcePromise = logExchange("assistant", { text: fullText.textContent.trim() });
-            offerReplyAppend(m, fullText.textContent.trim());
+            m._sourcePromise = logExchange("assistant", { text: body, meta: { kind: "response", reasoning: reply.reasoning } });
+            offerReplyAppend(m, body);
           } catch (err) {
-            if (isGenerationStopped(err)) showGenerationStopped(m, m.textContent);
-            else {
+            if (isGenerationStopped(err)) {
+              showGenerationStopped(m, partial);
+              setReasoning(m, m._reasoning);
+            } else {
               removeMsgRow(m);
               addAIMsg({ body: "\u91CD\u65B0\u9605\u8BFB\u5931\u8D25\u4E86\uFF1A" + friendlyError(err) + "\n\u7B14\u8BB0\u5185\u5BB9\u6CA1\u95EE\u9898\uFF0C\u91CD\u8BD5\u4E00\u6B21\u6216\u68C0\u67E5\u8BBE\u7F6E\u3002" });
             }
@@ -10548,6 +10606,7 @@ ${md2}
     }
     const m = el("div", "b-msg ai");
     setChatBody(m, body, { stopped: meta?.kind === "stopped" });
+    setReasoning(m, meta?.reasoning);
     m._referenceSources = meta?.sources || [];
     addSourceButtons(m, m._referenceSources);
     if (actions && actions.length) {
@@ -10774,15 +10833,22 @@ ${md2}
           }
           addUserMsg(m.text, m.quote, true, meta);
           shown++;
-        } else if (m.role === "assistant" && m.text && !m.tool_calls_json) {
+        } else if (m.role === "assistant") {
           let meta = null;
           try {
             meta = m.meta ? JSON.parse(m.meta) : null;
           } catch (e) {
           }
           if (meta?.kind === "tool_claim" || meta?.ok === false) continue;
-          addAIMsg({ quote: m.quote, body: m.text, skipLog: true, time: m.created_at, sourceId: m.id, meta: meta || { kind: "response" } });
-          shown++;
+          if (m.tool_calls_json || !m.text) {
+            if (typeof meta?.reasoning === "string" && meta.reasoning.trim()) {
+              addAIMsg({ body: "", skipLog: true, time: m.created_at, sourceId: m.id, meta });
+              shown++;
+            }
+          } else {
+            addAIMsg({ quote: m.quote, body: m.text, skipLog: true, time: m.created_at, sourceId: m.id, meta: meta || { kind: "response" } });
+            shown++;
+          }
         }
       }
       return shown > 0;

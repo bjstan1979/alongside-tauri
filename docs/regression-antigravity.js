@@ -41,7 +41,11 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     const ask=async text=>{await page.locator('#bInput').fill(text);await page.locator('#bSend').click();};
     await ask('读取笔记并回复');await idle();
     assert.ok((await page.locator('#bThread').innerText()).includes('Gemini 工具续接成功'));
+    assert.equal(await page.locator('.reasoning-text').filter({hasText:'Google 返回的思考摘要'}).count(),1);
+    assert.equal(await page.locator('.reasoning-text').filter({hasText:'Google 返回的续轮思考摘要'}).count(),1);
+    assert.ok(await page.locator('.chat-reasoning').evaluateAll(es=>es.every(e=>!e.open)));
     const hist=await page.evaluate(()=>fetchHistory());assert.ok(JSON.stringify(hist).includes('fixture-thought-signature'));
+    assert.ok(!JSON.stringify(hist).includes('思考摘要'));
     const nativeRequests=fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
     assert.ok(nativeRequests.length>=2);assert.ok(nativeRequests.every(r=>r.request.generationConfig.thinkingConfig.thinkingBudget===-1));
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>cfg().provider),'antigravity');

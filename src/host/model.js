@@ -178,22 +178,29 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     requestCtrl.signal.throwIfAborted();
     const choice = data.choices?.[0] || {};
     const msg = choice.message || {};
+    const reasoning = ((typeof msg.reasoning_content==='string'?msg.reasoning_content:typeof msg.reasoning==='string'?msg.reasoning:'')
+      + [...(msg.content||'').matchAll(/<think>([\s\S]*?)(?:<\/think>|$)/g)].map(m=>m[1]).join('\n\n')).slice(0,64000);
+    if(reasoning) options.onReasoning?.(reasoning);
     if(msg.tool_calls && msg.tool_calls.length){
       dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map(t => t.function?.name).join(", "));
       const contentText = stripThink(msg.content?.trim() || "");
       releaseRequest();
-      return { toolCalls: msg.tool_calls, body: contentText, baseHistory };
+      return { toolCalls: msg.tool_calls, body: contentText, baseHistory, reasoning };
     }
     releaseRequest();
     const body = stripThink(msg.content?.trim() || "") || emptyBodyNotice(choice.finish_reason);
-    return { body, finishReason: choice.finish_reason || null };
+    return { body, finishReason: choice.finish_reason || null, reasoning };
   }
   /* 流式：边收边剥 think，把可见增量交给 onDelta（需求2 的实时性基础） */
   /* 跨 chunk 安全的 <think> 剥离：标签可能被 chunk 边界切开（如 "<thi"+"nk>"），
      始终保留可能是标签前缀的尾缳到下一 chunk 再判定（修复思考内容泄漏 / 整条回复被吞） */
   const reader = res.body.getReader();
   const dec = new TextDecoder();
-  let raw = "", inThink = false, visible = "";
+  let raw = "", inThink = false, visible = "", reasoning = "";
+  const think = text => {
+    if(typeof text!=='string'||!text||reasoning.length>=64000)return;
+    reasoning=(reasoning+text).slice(0,64000);options.onReasoning?.(reasoning);
+  };
   const tailLen = (s, tag) => {
     for(let l = Math.min(tag.length - 1, s.length); l > 0; l--)
       if(tag.startsWith(s.slice(-l))) return l;
@@ -205,8 +212,8 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     for(;;){
       if(inThink){
         const j = raw.indexOf("</think>");
-        if(j === -1){ raw = raw.slice(raw.length - tailLen(raw, "</think>")); break; }
-        raw = raw.slice(j + 8); inThink = false; continue;
+        if(j === -1){const end=raw.length-tailLen(raw,"</think>");think(raw.slice(0,end));raw=raw.slice(end);break;}
+        think(raw.slice(0,j));raw = raw.slice(j + 8); inThink = false; continue;
       }
       const i = raw.indexOf("<think>");
       if(i === -1){
@@ -231,6 +238,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       if(j.error){providerStreamError = typeof j.error==='string'?j.error:'模型流式生成失败';return;}
       if(j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
       const delta = j.choices?.[0]?.delta;
+      think(typeof delta?.reasoning_content==='string'?delta.reasoning_content:delta?.reasoning);
       if(delta?.tool_calls){
         toolCalls = toolCalls || [];
         for(const tc of delta.tool_calls){
@@ -265,7 +273,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       buf2 += dec.decode();   // flush 解码器：多字节字符恰在流末尾被截时不再丢字
       if(buf2.trim()) consumeSSELine(buf2);   // 合法 SSE 可在无末尾换行时直接 EOF
       if(providerStreamError)throw new Error(providerStreamError);
-      if(raw){ if(!inThink){ visible += raw; } raw = ""; }   // EOF 冲刷；未闭合的 <think> 内容不外泄
+      if(raw){ if(!inThink){ visible += raw; }else think(raw); raw = ""; } // 思考不会混进正文
       break;
     }
     buf2 += dec.decode(value, {stream:true});
@@ -280,7 +288,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     " | finish=" + finishReason + " | visible=" + visible.length + "字 | raw=" + raw.length + "字" +
     (toolCalls ? " | tool_calls=" + toolCalls.length : "") +
     (visible.length === 0 ? " | 可见内容为空! raw=" + JSON.stringify(raw.slice(0,150)) : ""));
-  if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: "", finishReason, baseHistory }; }
+  if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: "", finishReason, baseHistory, reasoning }; }
   let body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
   if(!body){
     /* finish=length：推理模型在 <think> 内部就用完了 max_tokens，可见内容自然为空。
@@ -290,7 +298,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     else dlogErr("callRealAPI", "空回复! finish=" + finishReason + " raw=" + JSON.stringify(raw.slice(0,200)));
   }
   releaseRequest();
-  return { body, finishReason };
+  return { body, finishReason, reasoning };
   }catch(err){
     // Fetch may report a generic AbortError while reading the body; retain the user's intent.
     if(signal?.aborted) throw signal.reason;

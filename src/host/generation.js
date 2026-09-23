@@ -51,7 +51,7 @@ function showGenerationStopped(message = null, partial = ""){
     message.classList.remove("b-status");
     const text = partial ? partial + "\n\n已停止" : "已停止";
     setChatBody(message, text, {stopped:true});
-    logExchange("assistant", {text, meta:{kind:"stopped"}, status:"cancelled"});
+    logExchange("assistant", {text, meta:{kind:"stopped",reasoning:message._reasoning}, status:"cancelled"});
   }else addAIMsg({body:"已停止。已完成的操作会保留。", meta:{kind:"stopped"}});
 }
 

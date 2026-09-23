@@ -86,10 +86,12 @@ async function restoreHistory(){
     let shown = 0;
     for(const m of msgs){
       if(m.role === "user" && m.text){ let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}addUserMsg(m.text, m.quote, true,meta); shown++; }
-      else if(m.role === "assistant" && m.text && !m.tool_calls_json){
+      else if(m.role === "assistant"){
         let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
         if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
-        addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, sourceId:m.id, meta:meta || {kind:"response"} }); shown++;
+        if(m.tool_calls_json || !m.text){
+          if(typeof meta?.reasoning==='string'&&meta.reasoning.trim()){addAIMsg({body:'',skipLog:true,time:m.created_at,sourceId:m.id,meta});shown++;}
+        }else{addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, sourceId:m.id, meta:meta || {kind:"response"} }); shown++;}
       }
     }
     return shown > 0;

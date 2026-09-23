@@ -101,7 +101,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
     ...(tc.extra_content?.google ? {extra_content:{google:tc.extra_content.google}} : {}),
   }));
-  await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls"}, status:"pending" });
+  await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
   const results = [];
   for(const tc of normalized){
     ctx.signal?.throwIfAborted();
@@ -152,7 +152,10 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     return;
   }
   clearWait?.();
-  if(followup.toolCalls?.length) return handleToolCalls(followup.toolCalls, depth + 1, nextCtx);
+  if(followup.toolCalls?.length){
+    if(followup.reasoning)addAIMsg({body:'',meta:{kind:'tool_calls',reasoning:followup.reasoning},skipLog:true});
+    return handleToolCalls(followup.toolCalls, depth + 1, {...nextCtx,reasoning:followup.reasoning});
+  }
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   const finalMessage=addAIMsg({
     body,
@@ -161,9 +164,9 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
        既多余又会把已转正的修改回滚出账本外（用户点错就乱）。 */
     actions: normalized.some(tc => tc.function.name === "edit_workspace") && !proposalModeOn()
       ? [{ label:"撤销修改", onClick:()=>undoWorkspaceChange() }] : null,
-    meta:{kind:"response_after_tool",sources:ctx.sources||[]}, skipLog:true,
+    meta:{kind:"response_after_tool",sources:ctx.sources||[],reasoning:followup.reasoning}, skipLog:true,
   });
-  finalMessage._sourcePromise=logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool",sources:ctx.sources||[]}, status:"complete" });
+  finalMessage._sourcePromise=logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool",sources:ctx.sources||[],reasoning:followup.reasoning}, status:"complete" });
   await finalMessage._sourcePromise;
 }
 

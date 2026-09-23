@@ -6,6 +6,8 @@ import { friendlyError } from './errors.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
 import { addAIMsg, addStreamingMsg, offerReplyAppend, removeMsgRow } from './messages.js';
 import { callRealAPI } from './model.js';
+import { setChatBody } from './chat-markdown.js';
+import { setReasoning } from './reasoning.js';
 import { useRealAPI } from './model-config.js';
 import { workspaceSnapshotText } from './prompts.js';
 import { hideRef } from './selection.js';
@@ -194,20 +196,22 @@ export function bindBubble(){
       // 点按“重新阅读”是用户的明确邀请，按本篇意图回应。
       if(useRealAPI()){
         const m = addStreamingMsg();
+        let partial='';setChatBody(m,'');
         try{
-          await callRealAPI(
+          const reply=await callRealAPI(
             "我重写了笔记，上面是最新全文。请先用两三句话告诉我你现在看到的核心内容和你注意到的一两个值得展开的点，不要复述全文。"
               + "\n\n" + workspaceSnapshotText(),
             null,
-            t => { m.textContent = t; bThread.scrollTop = bThread.scrollHeight; }
+            t => { partial=t;setChatBody(m,t);bThread.scrollTop = bThread.scrollHeight; },
+            {onReasoning:text=>setReasoning(m,text,{pending:true})}
           );
+          const body=reply.body||partial;
+          setChatBody(m,body);setReasoning(m,reply.reasoning);
           m.appendChild(el("div", "b-time", timeStr()));
-          const fullText = m.cloneNode(true);   // 剥掉时间子元素再取正文，避免模型正文恰以 HH:MM 结尾时被截
-          fullText.querySelectorAll(".b-time").forEach(t => t.remove());
-          m._sourcePromise=logExchange("assistant", { text: fullText.textContent.trim() });
-          offerReplyAppend(m, fullText.textContent.trim());
+          m._sourcePromise=logExchange("assistant", { text:body,meta:{kind:'response',reasoning:reply.reasoning} });
+          offerReplyAppend(m,body);
         }catch(err){
-          if(isGenerationStopped(err)) showGenerationStopped(m, m.textContent);
+          if(isGenerationStopped(err)) {showGenerationStopped(m,partial);setReasoning(m,m._reasoning);}
           else {
             removeMsgRow(m);
             addAIMsg({ body: "重新阅读失败了：" + friendlyError(err) + "\n笔记内容没问题，重试一次或检查设置。" });

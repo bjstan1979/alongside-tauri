@@ -59,7 +59,7 @@ function resolveThinkingModel(models,id,effort){
   return candidates.find(m=>m.id==='gemini-pro-agent')||candidates[0];
 }
 function thinkingConfig(model,effort,maxTokens){
-  if(effort===undefined)return undefined;
+  if(effort===undefined)return {includeThoughts:true};
   if(!EFFORTS.includes(effort))throw new ProviderError('无效的思考等级。',400);
   // Cloud Code uses Pi's thinkingBudget wire contract, not the public Interactions API.
   let budget=effort==='high'?-1:effort==='medium'?4000:1000;
@@ -349,7 +349,7 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
     current(user,e);
     if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});const error=errorFor(response.status);error.retrySafe=response.status===429;throw error;}
     if(!response.body)throw new ProviderError('Google 没有返回响应流。');
-    let content='',calls=[],finishReason=null,buf='',received=false,total=0;
+    let content='',reasoning='',calls=[],finishReason=null,buf='',received=false,total=0;
     const emit=async delta=>{current(user,e);if(onChunk)await onChunk({choices:[{index:0,delta,finish_reason:null}]});};
     async function event(frame){
       const raw=frame.split(/\r?\n/).filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trimStart()).join('\n').trim();
@@ -359,6 +359,7 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
       data=data.response||data;const c=data.candidates?.[0];if(!c){if(data.promptFeedback?.blockReason)throw new ProviderError('Google 拒绝了本次请求。');return;}
       received=true;
       for(const part of c.content?.parts||[]){
+        if(part.text&&part.thought){const text=part.text.slice(0,Math.max(0,64000-reasoning.length));reasoning+=text;if(text)await emit({reasoning_content:text});}
         if(part.text&&!part.thought){content+=part.text;await emit({content:part.text});}
         if(part.functionCall){
           const f=part.functionCall,tc={id:f.id||'call_'+crypto.randomBytes(12).toString('hex'),type:'function',function:{name:f.name,arguments:JSON.stringify(f.args||{})},extra_content:{google:{...(part.thoughtSignature?{thought_signature:part.thoughtSignature}:{})}}};
@@ -379,7 +380,7 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
       }
     }finally{await reader.cancel().catch(()=>{});}
     current(user,e);if(!received||!finishReason)throw new ProviderError('Google 响应提前结束，请重试。');
-    const choice={index:0,message:{role:'assistant',content,...(calls.length?{tool_calls:calls}:{})},finish_reason:calls.length?'tool_calls':finishReason};
+    const choice={index:0,message:{role:'assistant',content,...(reasoning?{reasoning_content:reasoning}:{}),...(calls.length?{tool_calls:calls}:{})},finish_reason:calls.length?'tool_calls':finishReason};
     if(onChunk)await onChunk({choices:[{index:0,delta:{},finish_reason:choice.finish_reason}]});
     return {choices:[choice]};
   }

@@ -6,6 +6,7 @@ import { findParaByQuote } from './selection.js';
 import { logExchange } from './sessions.js';
 import { state, workspaceScope } from './state.js';
 import { setChatBody } from './chat-markdown.js';
+import { setReasoning } from './reasoning.js';
 import { addSourceButtons, sourceMarkdown, openReference } from './references.js';
 import { noteToMarkdown, saveAll, updateWatch, workspaceDocument } from './workspace.js';
 
@@ -101,6 +102,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   }
   const m = el("div", "b-msg ai");
   setChatBody(m, body, {stopped:meta?.kind === 'stopped'});
+  setReasoning(m,meta?.reasoning);
   m._referenceSources=meta?.sources||[];
   addSourceButtons(m,m._referenceSources);
   if(actions && actions.length){

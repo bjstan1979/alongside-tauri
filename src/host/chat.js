@@ -13,6 +13,7 @@ import { state } from './state.js';
 import { addSourceButtons, hasPendingReferences, prepareReferenceSend, mergeSources } from './references.js';
 import { handleToolCalls } from './tool-runner.js';
 import { chatStream, setChatBody } from './chat-markdown.js';
+import { setReasoning } from './reasoning.js';
 
 async function aiRespond(userText, quote, options = {}){
   dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
@@ -29,7 +30,8 @@ async function aiRespond(userText, quote, options = {}){
     m.classList.add("b-status");
     // 立即进入"思考中"状态并动态刷新：思考阶段（M3 的 <think> 不产出可见内容）
     // 可能持续数秒，用户必须能看见模型在干活
-    m.textContent = "正在连接模型…";
+    setChatBody(m,'');
+    const status=el('div','chat-status','正在连接模型…');m.append(status);
     let dots = 0, elapsed = 0, firstContent = false, partial = "",organizing=false;
     const statusTick = setInterval(() => {
       if(firstContent || !state.generating){ clearInterval(statusTick); return; }
@@ -40,33 +42,34 @@ async function aiRespond(userText, quote, options = {}){
       else if(elapsed < 1.2) label = "正在连接模型";
       else if(elapsed < 25) label = "正在思考";
       else label = "还在思考（已等 " + Math.floor(elapsed) + " 秒）";
-      m.textContent = label + ".".repeat(dots);
+      status.textContent = label + ".".repeat(dots);
       bThread.scrollTop = bThread.scrollHeight;
     }, 400);
     reply = await callRealAPI(userText, quote, t => {
       partial = t;
-      if(!firstContent){ firstContent = true; clearInterval(statusTick); m.classList.remove("b-status"); }
+      if(!firstContent){ firstContent = true; clearInterval(statusTick); status.remove();m.classList.remove("b-status"); }
       stream.update(t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t);
-    }, {...options, signal,onContextStatus:active=>{organizing=active;}})
+    }, {...options, signal,onContextStatus:active=>{organizing=active;},onReasoning:text=>setReasoning(m,text,{pending:true})})
       .catch(err => {
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
-        removeMsgRow(m); return { error: friendlyError(err) };
-      }).finally(()=>{ clearInterval(statusTick); stream.dispose(); });
+        removeMsgRow(m); return { error: friendlyError(err),reasoning:m._reasoning };
+      }).finally(()=>{ clearInterval(statusTick);status.remove();stream.dispose();setReasoning(m,m._reasoning); });
     if(reply.stopped){ finishGenerating(); return; }
     if(!reply.error){
       const finalBody = stripThink(reply.body || "");
       // 流式内容在 tool_calls 出现时会被工具回合替代；否则就是正常最终回复。
-      m.textContent = "";
+      setChatBody(m,'');m.classList.remove('b-status');setReasoning(m,reply.reasoning);
       reply.body = finalBody;
       // 新协议：tool_calls（真正的工具调用）
       if(reply.toolCalls && reply.toolCalls.length){
-        removeMsgRow(m);
+        if(!reply.reasoning)removeMsgRow(m);
         const toolUI = addToolActivityUI();
         try{
           await handleToolCalls(reply.toolCalls, 0, {
             session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
             request_id:state.activeRequest, userText, quote,
             readOnly:!!options.readOnly,
+            reasoning:reply.reasoning,
             sources:options.sources||[],
             signal,
             toolHistory: reply.baseHistory || [],   /* 继承初始请求的完整对话基座（防工具续轮失忆） */
@@ -91,7 +94,7 @@ async function aiRespond(userText, quote, options = {}){
         m._referenceSources=options.sources||[];
         addSourceButtons(m,m._referenceSources);
         offerReplyAppend(m, reply.body);
-        m._sourcePromise=logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response", sources:m._referenceSources } });
+        m._sourcePromise=logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response", sources:m._referenceSources,reasoning:reply.reasoning } });
       } else {
         removeMsgRow(m);
       }
@@ -105,7 +108,7 @@ async function aiRespond(userText, quote, options = {}){
   }
   finishGenerating();
   if(reply.error){
-    addAIMsg({ body: "调用模型失败了：" + reply.error + "\n检查一下右上角设置里的接口和 Key。" });
+    addAIMsg({ body: "调用模型失败了：" + reply.error + "\n检查一下右上角设置里的接口和 Key。",meta:{kind:'response',reasoning:reply.reasoning} });
     return;
   }
   if(reply.body) addAIMsg({ body: reply.body, meta: { kind: "response" } });

@@ -3014,6 +3014,39 @@ body[data-theme=night] #revisionDialog {
 .chat-markdown .chat-plain {
   white-space: pre-wrap;
 }
+.chat-reasoning {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.chat-reasoning summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--ink-3);
+  padding: 3px 0;
+}
+.chat-reasoning summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.chat-reasoning[open] {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.reasoning-note {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin: 6px 0;
+}
+.reasoning-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 260px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 
 /* src/host/references.css */
 .references-entry {

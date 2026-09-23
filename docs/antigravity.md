@@ -15,7 +15,9 @@ Alongside 的服务端适配器参考 [pi-antigravity](https://github.com/Rahula
 
 ## 思考等级
 
-设置 → 模型参数 → 思考等级提供“默认、低、中、高”，保存在本机模型配置的 `reasoning_effort`。默认不发送此参数，保留旧接口兼容性；明确选择后应用到正常对话、工具续轮与主动观察，不改变人格、主动程度或图片生成。
+设置 → 模型参数 → 思考等级提供“默认、低、中、高”，保存在本机模型配置的 `reasoning_effort`。默认不发送此参数；明确选择后应用到正常对话与工具续轮，不改变陪伴方式或图片生成。
+
+Google 文字请求启用 `includeThoughts`，默认等级不指定思考预算。接口返回的 `thought:true` 文本单独转换为 `reasoning_content`，在聊天的「查看思考」中默认折叠；签名仍只用于工具协议，不展示。兼容接口也支持文本 `reasoning_content`／`reasoning` 和 `<think>` 片段；无返回就无入口。每个模型回合最多保留 64000 字符，随消息元数据保存；不是完整内部过程，不收录到笔记、不作为普通聊天历史回传。停止生成保留已收到的片段；历史旧回复没有保存过的思考无法补回。
 
 OpenAI 兼容接口收到原生 `reasoning_effort: low | medium | high`，是否支持由该接口决定；不支持时请选默认。Google Antigravity 使用 Pi 的 Cloud Code `thinkingConfig` / `thinkingBudget`，不混用 Google 公共 Interactions API 的参数。若账号目录将同族模型按 Low/Medium/High 分成多个 runtime ID，则只在当前账号已公布的同族等级中选择；不换代际、不虚构模型。设置会禁用目录未提供的等级，后端也拒绝不支持的等级。有限预算不超过本次输出上限；模型推理内容不作为普通回复展示。
 

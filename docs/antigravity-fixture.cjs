@@ -42,7 +42,7 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
     if(lastUser.includes('truncated-test'))return new Response(send({content:{parts:[{text:'不完整的回复'}]}}));
     const response=parts.find(p=>p.functionResponse),call=parts.find(p=>p.functionCall);
     if(response){assert.equal(call.thoughtSignature,'fixture-thought-signature');assert.equal(response.functionResponse.name,'read_workspace');assert.ok(body.request.tools[0].functionDeclarations[0].parametersJsonSchema);}
-    return new Response(send({content:{parts:response?[{text:'已读取笔记，Gemini 工具续接成功。'}]:[{functionCall:{name:'read_workspace',args:{}},thoughtSignature:'fixture-thought-signature'}]},finishReason:'STOP'}));
+    return new Response(send({content:{parts:response?[{text:'Google 返回的续轮思考摘要',thought:true},{text:'已读取笔记，Gemini 工具续接成功。'}]:[{text:'Google 返回的思考摘要',thought:true},{functionCall:{name:'read_workspace',args:{}},thoughtSignature:'fixture-thought-signature'}]},finishReason:'STOP'}));
   }
   throw new Error('Unexpected Google fixture endpoint');
 }});

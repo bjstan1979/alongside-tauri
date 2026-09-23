@@ -104,7 +104,9 @@ test('native streaming handles split UTF-8, hidden thought, tools and final EOF 
   const chunks=[],response=await p.generate('alice',{model:model.id,messages:[{role:'user',content:'hi'}]},{onChunk:c=>chunks.push(c)});
   assert.equal(response.choices[0].message.content,'中文回复');assert.equal(response.choices[0].finish_reason,'tool_calls');
   const calls=response.choices[0].message.tool_calls;assert.equal(calls[0].extra_content.google.thought_signature,'signature');assert.deepEqual(calls[1].extra_content.google,{});
-  assert.ok(!JSON.stringify(chunks).includes('private reasoning'));
+  assert.equal(response.choices[0].message.reasoning_content,'private reasoning');
+  assert.equal(chunks.map(c=>c.choices[0].delta.reasoning_content||'').join(''),'private reasoning');
+  assert.ok(chunks.every(c=>!c.choices[0].delta.content?.includes('private reasoning')));
   const native=JSON.parse(state.requests.find(r=>r.url.includes('streamGenerateContent')).options.body);assert.equal(native.project,'fixture-project');assert.equal(native.model,model.id);
   await assert.rejects(p.generate('alice',{model:'gemini-unavailable',messages:[]}),/可用列表/);
 });
@@ -168,7 +170,7 @@ test('image parser rejects truncation, text-only and safety/errors; abort cancel
 });
 test('thinking effort defaults to omission and maps explicit levels to Pi native budgets',()=>{
   const body={messages:[{role:'user',content:'reason'}]};
-  assert.equal(buildRequest(body,'p',model).request.generationConfig.thinkingConfig,undefined);
+  assert.deepEqual(buildRequest(body,'p',model).request.generationConfig.thinkingConfig,{includeThoughts:true});
   for(const [effort,budget]of [['low',1000],['medium',4000],['high',-1]])assert.deepEqual(buildRequest({...body,reasoning_effort:effort},'p',model).request.generationConfig.thinkingConfig,{includeThoughts:true,thinkingBudget:budget});
   const pro={...model,id:'gemini-pro-agent',maxTokens:16384};
   assert.equal(buildRequest({...body,reasoning_effort:'high'},'p',pro).request.generationConfig.thinkingConfig.thinkingBudget,10001);
