@@ -11,13 +11,14 @@ import { createNoteUid, state, workspaceScope } from './state.js';
 import { DISCUSSION_TOOLS } from './tool-runner.js';
 import { TOOLS } from './tools.js';
 import { referenceContext } from './references.js';
+import { compact, wireMessages, MEMORY_RULE, contextClient } from './context.js';
 
 /* 从数据库取当前会话的对话历史，转为多轮 messages */
-async function fetchHistory(turns = 8, session = state.session){
+async function fetchHistory(turns = 8, session = state.session, supplied = null){
   try{
-    const res = await apiFetch("/api/messages?limit=500&turns=" + turns + "&session=" + encodeURIComponent(session));
-    if(!res.ok) return [];
-    const data = await res.json();
+    let data=supplied;
+    if(!data){const res = await apiFetch("/api/messages?limit=500&turns=" + turns + "&session=" + encodeURIComponent(session));
+      if(!res.ok) return [];data=await res.json();}
     const out = [];
     /* 协议完整性：assistant(tool_calls) 必须与其全部 tool 回复相邻成组，
        否则 OpenAI 兼容接口 400。残缺的工具回合（如 tool 消息落库失败）整体丢弃，
@@ -76,7 +77,7 @@ async function fetchHistory(turns = 8, session = state.session){
     }
     flushRound();
     return out;
-  }catch(e){ return []; }
+  }catch(e){ if(supplied)throw e;return []; }
 }
 
 async function callRealAPI(userText, quote, onDelta, options = {}){
@@ -102,7 +103,28 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const materials=await generationRead(referenceContext(requestCtrl.signal),requestCtrl.signal);
   if(!contextIdentity.current())throw new Error('workspace context changed before reference request; retry');
   const sysPrompt = (options.readOnly ? "【本轮只读陪伴】用户邀请你一起想，不授权修改。只读工具可查证；不得更改正文、标题、笔记、约定或长期记忆。先接住他的意思，不擅自代写。\n\n" : "") + buildSystemPrompt(agreement)+materials;
-  const history = options.historyOverride ? options.historyOverride.slice() : await generationRead(fetchHistory(8, options.session || state.session), requestCtrl.signal);
+  const tools=options.noTools?[]:options.readOnly?TOOLS.filter(t=>DISCUSSION_TOOLS.has(t.function.name)):TOOLS;
+  const client=contextClient(c,contextIdentity,options.session||state.session,requestCtrl.signal);
+  let remainingSummaries=12;
+  const reduce=async messages=>{
+    try{return await compact({messages,tools,maxOutput:Number(c.max_tokens)||16384,...client,maxCalls:remainingSummaries,
+      summarize:input=>{remainingSummaries--;return client.summarize(input);},onProgress:()=>options.onContextStatus?.(true)});}
+    finally{options.onContextStatus?.(false);}
+  };
+  let history;
+  if(options.historyOverride)history=options.historyOverride.slice();
+  else{
+    const snapshot=await client.load();client.ensure();
+    const loaded=[...snapshot.history,...await fetchHistory(8,options.session||state.session,snapshot)];
+    // Cached tool errors must not revive block indices from an earlier document epoch.
+    for(const m of loaded)if(m.role==='tool'&&typeof m.content==='string'&&m.content.includes('当前文档前12块')){
+      try{const obj=JSON.parse(m.content);for(const k of ['error','summary'])if(typeof obj[k]==='string')obj[k]=obj[k].replace(/当前文档前12块[\s\S]*/,'旧正文索引已省略，请重新 read_workspace。');m.content=JSON.stringify(obj);}
+      catch{m.content=m.content.replace(/当前文档前12块[\s\S]*/,'旧正文索引已省略，请重新 read_workspace。');}
+    }
+    const reduced=await reduce([{role:'system',content:sysPrompt+'\n'+MEMORY_RULE},...loaded]);
+    history=reduced.messages.slice(1);
+    if(reduced.changed){client.ensure();await client.save({version:snapshot.version,last_id:snapshot.last_id,messages:history});client.ensure();}
+  }
   requestCtrl.signal.throwIfAborted();
   if(!contextIdentity.current())
     throw new Error("workspace context changed before request; retry");
@@ -117,7 +139,9 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
      会整体取代重新取史——不带基座，模型从第一个工具结果起就看不到任何前文（含它自己
      上一轮说过的话），实测表现为多轮工具后"失忆"、不知道当前请求所指。随 toolCalls
      返回给调用方，由初始 handleToolCalls 继承为 toolHistory 起点。 */
-  const baseHistory = options.continuation ? null : [...history, { role: "user", content: userContent }];
+  const prepared=await reduce([{role:'system',content:sysPrompt+'\n'+MEMORY_RULE},...history,...(options.continuation?[]:[{role:'user',content:userContent}])]);
+  client.ensure();
+  const baseHistory=prepared.messages.slice(1);
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
@@ -130,11 +154,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     body: JSON.stringify({
       model: c.model,
       ...modelThinkingParams(c),
-      messages: modelMessages(c, [
-        { role: "system", content: sysPrompt },
-        ...history,
-        ...(options.continuation ? [] : [{ role: "user", content: userContent }]),
-      ]),
+      messages: modelMessages(c, wireMessages(prepared.messages)),
       ...(options.noTools ? {} : {tools:options.readOnly ? TOOLS.filter(t => DISCUSSION_TOOLS.has(t.function.name)) : TOOLS, tool_choice:"auto"}),
       /* 推理模型会把大量 token 花在思考上；4000 时常在 <think> 内部就 finish=length，
          导致可见内容为空。默认 16384，可在 alongside.cfg 里用 max_tokens 覆盖。 */

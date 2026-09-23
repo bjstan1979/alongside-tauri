@@ -36,6 +36,8 @@
 
 上传本身不触发模型、不覆盖正文。发送后，AI 才能按需读取这篇笔记中已分享的资料：书籍按章节和段落读取，不把整本书直接塞进上下文；图片通过真正的多模态内容块传给支持视觉的模型，不只是发送文件名。
 
+讨论和读取内容积累后，会自动整理成可回查的阅读记忆，保留近期讨论、当前问题与引用；原书、完整聊天与笔记不删。前台聊天和后台任务共用上下文预算，摘要会增加模型调用，精确引用仍需回查原文。见 [阅读记忆与边界](docs/reading-memory.md)。
+
 点击资料卡片或顶栏资料按钮打开右侧「资料与任务」；用「聊聊这段」明确引用，阅读位置自动保存。收录相关回复时保留笔记来源链接，方便回到原文。侧栏可收起、调整宽度，正文随之协调布局；聊天气泡仍可自由移动，不停靠。
 
 第一版支持 PNG／JPEG／WebP／GIF、MD／Markdown 和无 DRM EPUB；EPUB 提供文字阅读，不复刻原书排版、内嵌插图或音视频。内部来源链接需要原应用与相应访问权限，不是公开分享链接。格式、容量限制和移除行为见 [共读说明](docs/reference-reading.md)。
@@ -164,6 +166,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `alongside-antigravity.js` | Google OAuth、聊天与图片适配 |
 | `alongside-references.js` | 私有参考资料存储与接口 |
 | `alongside-tasks.js` | 持久任务队列、受限只读执行与成果 |
+| `alongside-context.js`、`alongside-context-store.js` | 共用上下文预算、阅读记忆、用户/笔记/会话隔离的回查存档 |
 | `alongside-host.js/css`、`alongside-pm.js/css`、`alongside-md.js` | 提交到仓库的发布产物，不手工修改 |
 | `vendor/`、`bn-assets/` | 本地依赖与编辑器字体 |
 | `test/`、`docs/regression-*.js` | 单元测试与隔离回归 |
@@ -187,6 +190,7 @@ npm run test:formatting    # 列表按钮、选区与不透明格式栏
 npm run test:chat-markdown # 聊天富文本、流式与安全边界
 npm run test:references    # 图片/MD/EPUB 共读与来源
 npm run test:tasks         # 后台执行、定时/停止/重启边界、成果与侧栏
+npm run test:context       # 阅读记忆、刷新复用、原文回查与停止/切换隔离
 npm run test:history-ui    # 历史阅读、讨论展开/收起、恢复
 npm run test:persistence   # JSON 持久化、冲突与异步身份
 npm run test:antigravity   # OAuth、模型与生图适配

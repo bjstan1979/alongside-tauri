@@ -31,13 +31,14 @@ async function aiRespond(userText, quote, options = {}){
     // 立即进入"思考中"状态并动态刷新：思考阶段（M3 的 <think> 不产出可见内容）
     // 可能持续数秒，用户必须能看见模型在干活
     m.textContent = "正在连接模型…";
-    let dots = 0, elapsed = 0, firstContent = false, partial = "";
+    let dots = 0, elapsed = 0, firstContent = false, partial = "",organizing=false;
     const statusTick = setInterval(() => {
       if(firstContent || !state.generating){ clearInterval(statusTick); return; }
       elapsed += 0.4;
       dots = (dots + 1) % 4;
       let label;
-      if(elapsed < 1.2) label = "正在连接模型";
+      if(organizing)label="正在整理阅读记忆（原文保留）";
+      else if(elapsed < 1.2) label = "正在连接模型";
       else if(elapsed < 25) label = "正在思考";
       else label = "还在思考（已等 " + Math.floor(elapsed) + " 秒）";
       m.textContent = label + ".".repeat(dots);
@@ -47,7 +48,7 @@ async function aiRespond(userText, quote, options = {}){
       partial = t;
       if(!firstContent){ firstContent = true; clearInterval(statusTick); m.classList.remove("b-status"); }
       stream.update(t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t);
-    }, {...options, signal})
+    }, {...options, signal,onContextStatus:active=>{organizing=active;}})
       .catch(err => {
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
         removeMsgRow(m); return { error: friendlyError(err) };

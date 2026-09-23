@@ -1,0 +1,66 @@
+'use strict';
+// Real Chrome, isolated DB, deterministic model. Never touches personal notes.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
+const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
+const {groups}=require('../alongside-context.js');
+async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Context condition timed out');}
+(async()=>{
+  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-context-'));
+  for(const f of ['alongside-bridge.js','alongside-core.js','alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
+  const base='http://127.0.0.1:'+port,token='context-test-only';let child,browser,page,summaryCount=0,mode='normal',pending,arrived,requests=[];
+  const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();assert.equal(r.status,200,JSON.stringify(data));return data;};
+  try{
+    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
+    await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
+    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});page=await browser.newPage({viewport:{width:1440,height:960}});await tb(page,token);
+    await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/synthetic',key:'fixture',model:'context-test'}));});
+    await page.route('**/synthetic/chat/completions',async route=>{
+      const b=route.request().postDataJSON();requests.push(b);groups(b.messages);assert.ok(b.messages.every(m=>!m._context));
+      if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V1')){
+        summaryCount++;assert.equal(b.tools,undefined);
+        if(mode==='hold'){await new Promise(r=>{pending=r;arrived?.();});}
+        if(mode==='fail')return route.fulfill({status:503,body:'synthetic unavailable'});
+        return route.fulfill({json:{choices:[{message:{role:'assistant',content:'用户已纠正：原始证据甲来自第二章，不是第一章；尚未确认人物关系。'},finish_reason:'stop'}]}}).catch(()=>{});
+      }
+      if(mode==='recover'&&!b.messages.some(m=>m.role==='tool'&&m.content?.includes?.('原始证据甲'))){
+        const memory=b.messages.find(m=>m.content?.includes?.('【原始记录回查】'));assert.ok(memory);const id=/id:"([^"]+)"/.exec(memory.content)[1];
+        const call={index:0,id:'recover-one',type:'function',function:{name:'read_context',arguments:JSON.stringify({id})}};
+        return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{tool_calls:[call]},finish_reason:'tool_calls'}]})+'\n\ndata: [DONE]\n\n'});
+      }
+      const text=mode==='recover'?'已回查原始证据甲。':'**记住了**，原始讨论仍在。';
+      if(!b.stream)return route.fulfill({json:{choices:[{message:{role:'assistant',content:text},finish_reason:'stop'}]}});
+      return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});
+    });
+    await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
+    await page.evaluate(()=>setEditorHTML('<h1>共读记忆测试</h1><p>正文保持不变。</p>'));await page.evaluate(()=>toolSaveNote(null,true));
+    const uid=await page.evaluate(()=>state.noteUid),session=await page.evaluate(()=>state.session),before=await page.evaluate(()=>noteToMarkdown());
+    const seed=async(start,count)=>{for(let i=start;i<start+count;i++)for(const role of ['user','assistant'])await api('messages',{session,role,text:role==='user'?'原始证据甲 '+i+'：第二章，不是第一章。':'解释 '+i,turn_id:'seed-'+i,meta:{kind:role==='user'?'user':'response'}});};
+    const ask=async text=>{if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);};
+    await seed(0,13);await ask('请记住我的修正');assert.equal(summaryCount,1);assert.match(await page.locator('#bThread').innerText(),/记住了/);
+    let snapshot=await api('context?'+new URLSearchParams({note_uid:uid,session}));assert.equal(snapshot.version,1);assert.ok(snapshot.history.some(m=>m._context));
+    const originals=await api('messages?limit=1000&session='+encodeURIComponent(session));assert.equal(originals.messages.filter(m=>m.turn_id?.startsWith('seed-')).length,26);
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('继续讨论');assert.equal(summaryCount,1,'persisted memory reused after reload');assert.ok(requests.at(-1).messages.some(m=>m.content?.includes?.('尚未确认人物关系')));
+    mode='recover';await ask('回查最早原文');assert.match(await page.locator('#bThread').innerText(),/已回查原始证据甲/);assert.ok(requests.at(-1).messages.some(m=>m.role==='tool'&&m.content.includes('原始证据甲 0')));
+    assert.equal(await page.evaluate(()=>noteToMarkdown()),before);console.log('PASS: persistent reading memory, raw conversation retained, native read_context recovery and untouched note');
+    mode='normal';const summariesBefore=summaryCount;
+    await page.evaluate(async()=>{
+      const pair=(id,text)=>[{role:'assistant',content:null,tool_calls:[{id,type:'function',function:{name:'read_reference',arguments:'{"id":"ref-book","chapter":2,"offset":7}'}}]},{role:'tool',tool_call_id:id,content:text}];
+      await callRealAPI('',null,null,{continuation:true,readOnly:true,historyOverride:[{role:'user',content:'【本轮选区】精确原文不能丢'},...pair('large-a','中'.repeat(24000)),...pair('large-b','文'.repeat(24000)),...pair('large-c','原'.repeat(8000))]});
+    });
+    assert.ok(summaryCount>summariesBefore);const longRequest=requests.at(-1);assert.ok(longRequest.messages.some(m=>m.content==='【本轮选区】精确原文不能丢'));assert.ok(longRequest.messages.some(m=>m.tool_call_id==='large-c'));assert.ok(!longRequest.messages.some(m=>m.tool_call_id==='large-a'));groups(longRequest.messages);
+    console.log('PASS: long reading continuation uses bounded summary without dropping current quote or breaking tool protocol');
+    await seed(20,8);const baseline=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).version;
+    mode='hold';const held=new Promise(r=>arrived=r);if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill('整理时停止');await page.locator('#bSend').click();await held;
+    await page.getByText('正在整理阅读记忆（原文保留）',{exact:false}).waitFor();await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);pending();
+    assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);console.log('PASS: stop during summarization leaves persistent memory unchanged');
+    mode='fail';await ask('模拟摘要失败');assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);assert.match(await page.locator('#bThread').innerText(),/阅读记忆整理失败/);
+    mode='hold';const switched=new Promise(r=>arrived=r);const call=page.evaluate(()=>callRealAPI('切换时整理',null,null).then(()=>({ok:true}),e=>({error:e.message})));await switched;
+    await page.evaluate(()=>{state.noteUid='note-switched-fixture';});pending();const outcome=await call;assert.match(outcome.error,/变化/);assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);
+    console.log('PASS: model failure and switched-note stale completion cannot replace memory');
+    assert.equal((await fetch(base+'/api/context?note_uid='+uid+'&session='+encodeURIComponent(session))).status,401);
+    for(const f of ['alongside-context.js','alongside-context-store.js'])assert.equal((await fetch(base+'/'+f)).status,404);
+    console.log('PASS: authenticated-only ledger; server modules not publicly served');console.log('Artifacts: '+tmp);
+  }catch(e){console.error('Artifacts: '+tmp);if(page)await page.screenshot({path:path.join(tmp,'failure.png')}).catch(()=>{});throw e;}
+  finally{pending?.();if(browser)await browser.close();if(child&&child.exitCode===null){const exited=new Promise(r=>child.once('exit',r));child.kill();await exited;}}
+})().catch(e=>{console.error(e);process.exitCode=1;});

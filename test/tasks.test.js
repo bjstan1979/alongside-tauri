@@ -6,6 +6,32 @@ const {installReferences}=require('../alongside-references.js');
 const {PNG}=require('../docs/reference-fixtures.cjs');
 const final=text=>({choices:[{message:{role:'assistant',content:text},finish_reason:'stop'}]});
 const calls=(...names)=>({choices:[{message:{role:'assistant',content:null,tool_calls:names.map((n,i)=>({id:'call-'+i,type:'function',function:{name:typeof n==='string'?n:n.name,arguments:JSON.stringify(n.args||{})},extra_content:{google:{thought_signature:'preserve-me'}}}))},finish_reason:'tool_calls'}]});
+test('background memory compaction counts calls, archives exact originals and rereads within the run only',async t=>{
+  let f,normal=0,summaries=0,handle;
+  f=fixture(t,{generate:async(_u,b)=>{
+    if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V1')){summaries++;assert.equal(b.tools,undefined);return final('读过的固定笔记很长，关键句：原始证据甲。需要精确引用时回查。');}
+    normal++;
+    if(normal<=2)return calls('read_note');
+    if(normal===3){const memory=b.messages.find(m=>m.content?.includes?.('【原始记录回查】'));assert.ok(memory);handle=/id:"([^"]+)"/.exec(memory.content)[1];assert.ok(b.messages.every(m=>!m._context));return calls({name:'read_context',args:{id:handle}});}
+    assert.ok(b.messages.some(m=>m.role==='tool'&&m.content.includes('原始证据甲')));return final('有来源的结论');
+  }});
+  const original='原始证据甲。'+'中'.repeat(23990);f.db.prepare("UPDATE notes SET content_md=? WHERE user='alice'").run(original);
+  const a=await f.create();await f.worker.tick();const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(run.status,'completed',run.error);assert.ok(summaries>=1);assert.equal(run.round_count,normal+summaries);
+  const archive=f.db.prepare('SELECT body,scope FROM context_archives WHERE id=?').get(handle);assert.equal(archive.scope,'task:'+a.data.run_id);assert.ok(archive.body.includes(original));
+  assert.equal(f.db.prepare("SELECT content_md FROM notes WHERE user='alice'").get().content_md,original);
+});
+test('uncertain summarizer response requires confirmation and does not replay on worker restart',async t=>{
+  let f,summaryCalls=0;
+  f=fixture(t,{generate:async(_u,b)=>{
+    if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V1')){summaryCalls++;throw new Error('connection lost after request');}
+    return calls('read_note');
+  }});f.db.prepare("UPDATE notes SET content_md=? WHERE user='alice'").run('中'.repeat(24000));
+  const a=await f.create();await f.worker.tick();const before=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(before.status,'awaiting_confirmation');assert.equal(before.phase,'model_pending');assert.equal(before.round_count,3);
+  f.restart();await f.worker.tick();assert.equal(summaryCalls,1);
+  const cp=JSON.parse(f.db.prepare('SELECT checkpoint FROM task_runs WHERE id=?').get(a.data.run_id).checkpoint);assert.equal(cp.messages.filter(m=>m.role==='tool').length,2);
+});
 function fixture(t,options={}){
   const db=new DatabaseSync(':memory:'),routes=new Map();let clock=1_800_000_000_000,worker;
   db.exec(`CREATE TABLE notes(note_uid TEXT,user TEXT,title TEXT,content_md TEXT,version INTEGER);

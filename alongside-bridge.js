@@ -12,6 +12,7 @@
 const DocumentCodec = require('./alongside-core.js');
 const {installReferences} = require('./alongside-references.js');
 const {installTasks} = require('./alongside-tasks.js');
+const {installContext} = require('./alongside-context-store.js');
 const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
 const http = require("http");
 const https = require("https");
@@ -444,6 +445,7 @@ function serveStatic(req, res, file){
 const ROUTES = [];
 function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
 installReferences({db,route,readBody,json});
+installContext({db,route,readBody,json});
 const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
 /* Google credentials never cross the authenticated bridge boundary. */

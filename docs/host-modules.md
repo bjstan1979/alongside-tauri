@@ -14,6 +14,7 @@
 | `chat`、`generation`、`messages` | 对话调度、发送/停止、消息渲染和回复收录 |
 | `chat-markdown` | 消息正文的安全 Markdown 展示与合帧流式渲染；不改原始消息或笔记收录格式 |
 | `model`、`model-config`、`prompts` | 模型请求/SSE/历史、配置、上下文和提示词 |
+| `context` | 前台阅读记忆、版本化缓存与原始记录回查；预算和压缩算法与后台任务共用 |
 | `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
 | `companion`、`agreement` | 三种陪伴模式与主动观察、按笔记保存的写作约定 |
 | `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、笔记列表、双向链接 |
@@ -63,6 +64,8 @@
 
 隔离桥接 fixture 必须同时复制 `alongside-host.js` 和 `alongside-host.css`。
 共读和任务功能还需复制服务端 `alongside-references.js`、`alongside-tasks.js`、`alongside-task-schedule.js`；新增数据表与内容块契约见 [reference-reading.md](reference-reading.md) 和 [planned-tasks.md](planned-tasks.md)，不改变既有笔记 JSON 格式。
+
+阅读记忆还需复制 `alongside-context.js`、`alongside-context-store.js`，隔离回归夹具必须一并带上。后者是服务端存储，不对浏览器静态开放；前者打包进宿主，供前台/任务共用。见 [reading-memory.md](reading-memory.md)。
 发布须同时提交 HTML、模块源文件、构建产物及桥接白名单；浏览器刷新后使用新入口。
 此拆分目标是可维护性，不宣称编辑器 bundle 体积或首屏性能已优化。
 

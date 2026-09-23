@@ -30,7 +30,9 @@ tool(tool_call_id, result)
 assistant(final)
 ```
 
-消息表已增加 `turn_id`、`request_id`、`tool_call_id`、`tool_name`、`tool_calls_json` 与 `status`。上下文按最近完整 turn 截取，`search_notes` 与 `web_search` 的结果都会作为 tool 消息回交模型综合回答。当前笔记 session 同时保存在 localStorage 与 bridge state，刷新后先恢复 session 再恢复对话。
+消息表已增加 `turn_id`、`request_id`、`tool_call_id`、`tool_name`、`tool_calls_json` 与 `status`。`search_notes` 与 `web_search` 的结果作为 tool 消息回交模型综合回答。当前笔记 session 同时保存在 localStorage 与 bridge state，刷新后先恢复 session 再恢复对话。
+
+2026-09-23 起，模型历史不再固定丢弃八轮以前的内容：完整对话仍落库，较早讨论与工具结果整理为可回查记忆，保留最近轮次与完整工具协议；前台与后台共用预算。契约、限额与误差见 [reading-memory.md](reading-memory.md)。本页下方为早期验证记录，不代表当前提供方或生图实现。
 ## 验证
 
 - JavaScript 与 bridge 语法检查通过。

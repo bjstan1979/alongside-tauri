@@ -3,6 +3,7 @@
 /* 把底层错误翻译成用户能懂的提示 */
 function friendlyError(err){
   const msg = String(err.message || err);
+  if(/阅读记忆|上下文预算/.test(msg))return msg;
   if(/Failed to fetch|NetworkError|net::/.test(msg))
     return "连不上模型服务（网络问题或接口地址不对）。检查网络和右上角设置里的接口地址，然后重发一次。";
   if(/abort|timeout|timed out/i.test(msg))

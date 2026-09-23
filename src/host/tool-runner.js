@@ -49,7 +49,7 @@ function trimExtractedPage(raw, maxChars = 24000){
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
 
-const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references"]);
+const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context"]);
 
 async function withToolMutation(fn){
   state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;
@@ -142,6 +142,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     followup = await callRealAPI("", null, null, {
       continuation:true, session:state.session, historyOverride:toolHistory, readOnly:!!ctx.readOnly, signal:ctx.signal
     });
+    if(followup.baseHistory)nextCtx.toolHistory=followup.baseHistory;
   }catch(err){
     clearWait?.();
     if(isGenerationStopped(err)) throw err;
