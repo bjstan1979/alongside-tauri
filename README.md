@@ -4,7 +4,9 @@
 
 从还说不清的念头，到有自己声音的作品。一路的对话、推敲与改变，都有来路。
 
-并肩是一个本地部署的 AI 笔记工作区：左手写笔记，随时与身边的 AI 讨论；值得留下的回应由你收进正文，修改过程与当时的对话可以回看。正文使用 BlockNote 编辑器，对话住在可自由拖动、缩放、收起的悬浮气泡里，不强制停靠。
+并肩是一个本地部署的 AI 陪伴笔记工作区：你掌握作品的方向，AI 陪你讨论与推敲；值得留下的回应由你收进正文，「来路」见证作品怎样一步步成形。正文使用 BlockNote 编辑器，对话住在可自由拖动、缩放、收起的悬浮气泡里，不强制停靠。
+
+它目前是自部署应用，不是云端托管服务。笔记可在未连接模型时编辑；AI、网络搜索与后台任务各有外部服务依赖。成员通过独立访问令牌使用各自的数据空间，不是多人实时共编同一篇笔记。
 
 ## 能做什么
 
@@ -38,11 +40,11 @@
 
 上传本身不触发模型、不覆盖正文。发送后，AI 才能按需读取这篇笔记中已分享的资料：书籍按章节和段落读取，不把整本书直接塞进上下文；图片通过真正的多模态内容块传给支持视觉的模型，不只是发送文件名。
 
-讨论和读取内容积累后，会自动整理成可回查的阅读记忆，保留近期讨论、当前问题与引用；原书、完整聊天与笔记不删。前台聊天和后台任务共用上下文预算，摘要会增加模型调用，精确引用仍需回查原文。见 [阅读记忆与边界](docs/reading-memory.md)。
+讨论轮次或输入压力达到阈值后，会自动整理成可回查的阅读记忆，保留近期讨论、当前问题与引用；原书、完整聊天与笔记不删。前台聊天和后台任务使用同一套预算算法，AI 可通过 `read_context` 分页回查压缩前的记录。摘要有损、会增加模型调用，不是精确 token 计量，也不是自动探测模型上限；精确引用仍需回查原文。存档有容量上限，达到上限会报错，不自动删除证据。见 [阅读记忆与边界](docs/reading-memory.md)。
 
 点击资料卡片或顶栏资料按钮打开右侧「资料与任务」；用「聊聊这段」明确引用，阅读位置自动保存。收录相关回复时保留笔记来源链接，方便回到原文。侧栏可收起、调整宽度，正文随之协调布局；聊天气泡仍可自由移动，不停靠。
 
-第一版支持 PNG／JPEG／WebP／GIF、MD／Markdown 和无 DRM EPUB；EPUB 提供文字阅读，不复刻原书排版、内嵌插图或音视频。内部来源链接需要原应用与相应访问权限，不是公开分享链接。格式、容量限制和移除行为见 [共读说明](docs/reference-reading.md)。
+目前支持 PNG／JPEG／WebP／GIF、MD／Markdown 和无 DRM EPUB；图片与 MD 单文件最多 4 MB，EPUB 上传最多 20 MB，每用户资料总量最多 256 MB（计入原文件与解析内容）。EPUB 提供文字阅读，不复刻原书排版、内嵌插图或音视频；不提供 PDF 导入或复杂书库。内部来源链接需要原应用与相应访问权限，不是公开分享链接。解析限制和移除行为见 [共读说明](docs/reference-reading.md)。
 
 ### 预先安排的任务
 
@@ -50,7 +52,7 @@
 
 后台开始时固定已同步的笔记、约定、人格与指定资料，独立查资料或写报告，不修改正文、不写入聊天。完成后成果进入侧栏资料列表，可阅读、引用讨论、下载 Markdown，或点击无文字收录按钮追加到笔记文末并保留来源。「继续研究」新建关联任务并明确继承资料，不覆盖旧报告；周期成果可展开与上次的文字对照。
 
-**关闭网页不影响后台任务，但电脑、WSL、桥接服务与网络必须保持运行。** 仅使用桥接端 Google OAuth，不读取浏览器里的兼容接口密钥。任务持久保存进度；重启后安全阶段可继续，模型／搜索结果不确定时先等确认，用户停止的任务不会自动恢复。可设置累计时限与请求上限（最多10分钟、9轮模型请求、16次工具调用）；重试计入上限，这不是精确费用预算。完整边界见 [后台任务](docs/planned-tasks.md)。
+**关闭网页不影响后台任务，但运行服务的电脑、桥接服务与网络必须在线；使用 WSL 部署时，WSL 也须保持运行。** 仅使用桥接端 Google OAuth，不读取浏览器里的兼容接口密钥。任务持久保存进度；重启后安全阶段可继续，模型／搜索结果不确定时先等确认，用户停止的任务不会自动恢复。可设置累计时限与请求上限（最多10分钟、9轮模型请求、16次工具调用）；重试计入上限，这不是精确费用预算。完整边界见 [后台任务](docs/planned-tasks.md)。
 
 ### 来路：版本、差异与当时的讨论
 
@@ -73,9 +75,17 @@ npm ci
 npm start
 ```
 
-打开 `http://localhost:8787/alongside-notes.html`。首次启动会生成访问令牌，打印在终端并保存到项目的 `.alongside-token`；页面提示时粘贴，浏览器会记住它。也可用 `ALONGSIDE_TOKEN` 提供令牌，请勿把令牌提交进 Git 或分享给他人。
+打开 `http://localhost:8787/alongside-notes.html`。未配置 `ALONGSIDE_TOKEN` 且没有已有令牌文件时，服务生成主访问令牌并保存到项目的 `.alongside-token`；启动时会打印当前主令牌，请保护终端与服务日志。页面提示时粘贴，浏览器会记住它。`ALONGSIDE_TOKEN` 优先于文件，环境变量中的令牌不会自动写回该文件。
 
-首次进入空工作区会看到简短介绍，可直接开始写作，或创建独立练习笔记，走一遍「写两句 → 只读讨论 → 收录回应 → 查看来路」。已有笔记或本地草稿的用户不会被强制打断。设置 → **使用指南** 随时可打开，也可重进练习；详见 [第一篇笔记](docs/first-note.md)。
+主令牌就是管理员凭据，不是模型 API Key，也不是 Google 登录。不要提交进 Git 或发给普通成员；需要多人使用时，从设置 → 管理员入口创建独立成员令牌，私下交给对方。
+
+### 第一次使用与退出练习
+
+首次进入空工作区会看到简短介绍，可直接开始写作，或创建独立练习笔记，走一遍「写两句 → 只读讨论 → 收录回应 → 查看来路」。已有笔记或本地草稿的用户不会被强制打断。设置 → **使用指南** 随时可打开。
+
+练习每一步都有 **结束练习**，切到其他笔记后也可结束：保留写下的笔记，保存完成状态后，刷新不再自动出现。保存失败会提示并保留引导，可重试；结束不会取消已经发出的模型请求。「×」只是暂时收起，可从指南继续。结束后主动重进「第一篇练习」会新建一次练习，不覆盖旧笔记。详见 [第一篇笔记](docs/first-note.md)。
+
+### 地址、HTTPS 与后台服务
 
 默认监听 `0.0.0.0:8787`，允许局域网访问。只在本机使用时建议：
 
@@ -87,9 +97,13 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 支持原生自签名 HTTPS：运行 `node scripts/create-local-tls.js <访问IP或域名>`，配置 `ALONGSIDE_TLS_KEY`、`ALONGSIDE_TLS_CERT` 后默认新增 HTTPS `8443` 端口。私钥仅留本机，浏览器需要核对并信任证书。HTTP 暂时保留用于迁移；确认草稿同步、在 HTTPS 重新填写浏览器模型设置后，可用 `ALONGSIDE_HTTP_DISABLED=1` 关闭明文入口。生成、systemd 配置、续期及迁移边界见 [HTTPS 部署](docs/https.md)。
 
+`npm start` 不会自动安装 systemd 服务。若已配置 `alongside` 用户服务，日常仍用 `systemctl --user restart alongside` 重启，用 `systemctl --user status alongside` 查看状态；修改 unit 或 drop-in 后先执行 `systemctl --user daemon-reload`。WSL 本机访问可使用 `localhost`；另一台设备需要实际可达的宿主机地址、端口转发／防火墙与匹配证书，不能仅凭服务正在监听就认定局域网可访问。
+
 仓库保留页面所需的构建产物，修改源码后用 `npm run build` 重建。直接打开 `alongside-notes.html` 可用于本地编辑与草稿，但完整功能以 HTTP 桥接模式为准：数据库同步、来路、资料共读、Google OAuth 等依赖桥接；外部模型直连还受提供方 CORS 限制。
 
 聊天的网络搜索与网页提取、后台任务的网络搜索依赖外部 AnySearch：桥接通过 `python3` 调用当前系统用户目录下的 `.agents/skills/anysearch/scripts/anysearch_cli.py`。需另外安装并配置 AnySearch 及其提供方；`npm ci` 不会安装它，缺少时相应工具不可用。后台任务的网页正文读取使用独立的公开地址校验和有界 HTTP 读取器。
+
+仓库默认是 HTTP、自动备份关闭；HTTPS、NAS 路径、备份开关与用户服务均是各部署实例的配置，不能把已有实例的设置当成新安装默认值。
 
 ## 配置模型
 
@@ -120,11 +134,12 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 ## Agent 工具
 
-当前注册表包含 **16 个工具**，定义与执行器位于 [src/host/tools.js](src/host/tools.js)。实际可调用集合受本轮权限限制，例如只读讨论仅开放相关读取工具，后台观察不开放工具。
+前台聊天工具的定义与执行器位于 [src/host/tools.js](src/host/tools.js)，当前清单如下。实际可调用集合受本轮权限限制，例如只读讨论仅开放相关读取工具，后台观察不开放工具；后台任务使用独立的只读工具集合，不开放正文修改工具。
 
 | 工具 | 用途 |
 |---|---|
 | `read_workspace` | 读取当前工作区与块 ID，修改前获取现状 |
+| `read_context` | 按 `ctx-…` 编号分页回查压缩前的阅读与讨论记录，不代表当前正文 |
 | `note_history` | 查询修订列表、详情或某个块的修改轨迹 |
 | `read_note` | 读取其他笔记，不切换当前工作区 |
 | `search_notes` | 搜索笔记 |
@@ -147,7 +162,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 - **结构化存储**：编辑器文档与保存后的版本化 BlockNote JSON 是结构权威；Markdown／HTML 用于阅读、搜索、模型上下文和导出。旧笔记在正常保存时逐篇升级，旧修订仍可阅读。见 [持久化契约](docs/structured-persistence.md)。
 - **保存状态分开显示**：本地草稿已保存，不等于数据库已同步。界面分别显示同步中、成功、失败或冲突；失败可重试，版本冲突需要选择，不静默覆盖。
-- **本地数据**：浏览器 localStorage 保存草稿、模型参数与部分偏好；桥接的 `alongside.db` 保存笔记、修订、对话、约定、名字与人格、长期记忆、共读资料，以及后台任务、执行记录与报告。不同用户的数据按身份隔离。
+- **本地数据**：浏览器 localStorage 保存草稿、模型参数与部分偏好；桥接的 `alongside.db` 保存笔记、修订、对话、约定、名字与人格、长期记忆、共读资料、阅读记忆及回查存档、后台任务、执行记录、报告、成员凭据和引导状态。不同用户的数据按身份隔离；HTTPS／HTTP、不同主机名及端口的浏览器存储不互通。
 - **模型数据边界**：本地部署不代表 AI 离线运行。使用 AI 时，相关正文、引用、对话、约定／记忆和读取的资料会作为上下文发送给所选提供方；搜索词、待提取 URL 也会交给搜索服务。陪伴／活跃另有后台观察请求。
 - **凭据**：兼容接口 Key 在浏览器本地；Google OAuth 凭据在桥接端 `.alongside-antigravity.json`，不把 Google access／refresh token 下发浏览器。访问令牌、凭据、数据库等运行数据不应提交 Git。
 - **公开图片与私有资料不同**：生成图片在 `images/`，通过不鉴权的 `/images/` 提供；上传作为参考资料的图片存入 SQLite，受资料 API 鉴权保护。不要把私密原图放入公开图片目录。
@@ -155,9 +170,21 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 备份应同时考虑代码、SQLite、`images/`、桥接／OAuth 配置和实际使用的服务配置。不要在 WAL 写入期间只复制单个 `alongside.db`：使用 SQLite 一致性备份，或停服务后制作完整目录快照，再验证数据库完整性与归档校验和。
 
-设置 → **管理员入口**（仅主令牌可见）分为「创建和管理成员令牌」与「数据与备份」。成员令牌可创建、按需查看或复制、重置、停用与重新启用；普通成员不能管理其他成员或整库备份。重置/重新启用会生成新令牌，成员数据保留。详见 [成员与管理员](docs/member-access.md)。
+### 管理员入口与成员
+
+设置 → **管理员入口**仅向持有主令牌的用户显示，分为「创建和管理成员令牌」与「数据与备份」。普通成员看不到入口，后端也拒绝其管理请求；Google 授权或人格名字不会改变权限。
+
+成员名使用 1–32 位字母、数字、下划线或短横线，不能使用 `owner`，不允许大小写重复，暂不支持改名。令牌默认遮挡，需主动查看或复制；重置、停用、重新启用都需确认，保留成员的笔记和对话。重置／重新启用生成新令牌，旧令牌无法发起新请求。关闭成员页会清空临时显示，但不会清理已复制的剪贴板。
+
+**停用令牌不是停止任务**：已接受的请求和安排的后台任务不会因此取消。需要停止任务时应先在相应成员的任务安排中处理。详见 [成员与管理员](docs/member-access.md)。
+
+### 自动数据快照与完整备份
 
 管理员入口 → **数据与备份**可开启自动数据快照、立即备份、查看本机/NAS 分别的状态和恢复指引。开启后每小时检查变化、每天同步已配置的 NAS，服务恢复后补检查一次。快照校验 SQLite 完整性和每个文件的 SHA-256，包含整库与 `images/`，但删除快照中的成员访问令牌，不收集 OAuth、TLS、浏览器草稿或模型设置。它不是代码/运行环境的完整 tarball，也未加密。默认未开启；部署配置、保留策略与隔离恢复命令见 [数据保护与恢复](docs/data-protection.md)。
+
+本机保留最近 24 份；NAS 保留最近 7 份及 4 个有快照周的代表副本。内容未变化时沿用已校验副本；NAS 需配置且正确挂载，其失败不等于本机备份失败。备份依赖服务运行，不能唤醒已关机或休眠的电脑。
+
+恢复需先用 `scripts/backup-data.js` 校验，再准备全新的隔离目录，不提供网页一键覆盖当前数据库。准备后的恢复副本暂停任务，成员令牌需按原成员名重新发放；核对并备份现状后才能停服务、替换数据。
 
 项目 tarball **不包含浏览器未同步草稿、浏览器模型设置和系统 Node／浏览器安装**。含凭据的完整包属于敏感备份，应限制访问，必要时加密；Git 推送和 Markdown 导出都不能替代完整数据备份。恢复时先在独立目录校验，避免直接覆盖运行中的项目。
 
@@ -173,8 +200,12 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `alongside-bridge.js` | HTTP、鉴权、SQLite、搜索与运行接口 |
 | `alongside-antigravity.js` | Google OAuth、聊天与图片适配 |
 | `alongside-references.js` | 私有参考资料存储与接口 |
-| `alongside-tasks.js` | 持久任务队列、受限只读执行与成果 |
+| `alongside-tasks.js` | 持久任务队列、错过策略、执行预算、受限只读执行与成果 |
+| `alongside-task-schedule.js` | 时区与周期安排校验、夏令时处理、下次执行时间计算 |
 | `alongside-context.js`、`alongside-context-store.js` | 共用上下文预算、阅读记忆、用户/笔记/会话隔离的回查存档 |
+| `alongside-protection.js`、`alongside-backup-data.js` | 管理员备份接口、引导状态、快照校验与隔离恢复 |
+| `src/host/admin.js`、`src/host/guide.js`、`src/host/protection.js` | 管理员与成员页、使用指南与练习、备份界面 |
+| `scripts/backup-data.js`、`scripts/create-local-tls.js` | 数据快照／恢复 CLI 与自签名证书生成 |
 | `alongside-host.js/css`、`alongside-pm.js/css`、`alongside-md.js` | 提交到仓库的发布产物，不手工修改 |
 | `vendor/`、`bn-assets/` | 本地依赖与编辑器字体 |
 | `test/`、`docs/regression-*.js` | 单元测试与隔离回归 |
@@ -204,6 +235,8 @@ npm run test:persistence   # JSON 持久化、冲突与异步身份
 npm run test:antigravity   # OAuth、模型与生图适配
 npm run test:host          # 发布产物、启动、保存刷新与离线降级
 npm run test:https         # 自签名 TLS、鉴权、浏览器保存与流式模型链路
+npm run test:protection    # 首次引导、独立练习、备份与隔离恢复
+npm run test:admin         # 成员迁移/权限/令牌管理、练习提前结束与保留笔记
 npm test                   # 构建、单元测试及全部已注册回归
 ```
 
@@ -211,11 +244,12 @@ npm test                   # 构建、单元测试及全部已注册回归
 
 当前浏览器测试同时依赖 Playwright Firefox 和系统 Google Chrome：Firefox 可用 `npx playwright install --with-deps firefox` 安装，多项脚本固定读取 `/usr/bin/google-chrome`，运行前需准备该路径下的 Chrome。单装 Playwright Chromium 不能替代这项要求；HTTPS 回归还需要 OpenSSL。
 
-可用 `git config core.hooksPath scripts/githooks` 启用提交前构建与单元测试；CI 在 push／PR 时运行 `npm test`。本地完整测试也需上述浏览器环境，不承诺任意系统开箱即跑。真实模型手动验收素材、隔离要求与临时文件约定见 [维护索引](docs/README.md)，不要直接针对日常笔记库运行历史测试脚本。
+可用 `git config core.hooksPath scripts/githooks` 启用提交前构建与单元测试。[CI 配置](.github/workflows/ci.yml) 在 push／PR 时执行 `npm test`，显式安装 Firefox，Chrome 则依赖 runner 预装的 `/usr/bin/google-chrome`；配置存在不代表每次远端运行已通过。本地完整测试也需上述浏览器环境，不承诺任意系统开箱即跑。真实模型手动验收素材、隔离要求与临时文件约定见 [维护索引](docs/README.md)，不要直接针对日常笔记库运行历史测试脚本。
 
 ## 文档入口
 
-- 使用与功能：[Google OAuth](docs/antigravity.md)、[资料共读](docs/reference-reading.md)、[来路](docs/history-browser.md)、[参与模式](docs/companion-modes.md)、[导图](docs/diagram-theme.md)。
+- 上手与管理：[第一篇笔记／结束练习](docs/first-note.md)、[成员与管理员](docs/member-access.md)、[数据保护与恢复](docs/data-protection.md)、[HTTPS 部署](docs/https.md)。
+- 使用与功能：[Google OAuth](docs/antigravity.md)、[资料共读](docs/reference-reading.md)、[后台任务](docs/planned-tasks.md)、[阅读记忆](docs/reading-memory.md)、[来路](docs/history-browser.md)、[参与模式](docs/companion-modes.md)、[导图](docs/diagram-theme.md)。
 - 架构与维护：[宿主模块](docs/host-modules.md)、[结构化持久化](docs/structured-persistence.md)、[编辑架构](docs/workspace-edit-architecture.md)、[上下文完整性](docs/context-integrity.md)、[依赖升级](docs/upgrade-policy.md)。
 - 设计与历史：[产品方向](docs/product-direction.md)、[设计决策](docs/design-decisions.md)、[修订账本设计](docs/note-lifecycle-design.md)。审计、迁移和验收记录在 [docs 索引](docs/README.md)，反映各自编写时的状态，不代替当前源码和测试。
 - `openwiki/` 是自动生成的代码证据索引，按需参考；不手工维护生成页，以源码及测试为准。
