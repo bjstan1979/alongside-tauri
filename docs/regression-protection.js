@@ -42,9 +42,9 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     await page.locator('#practiceNext').click();await page.locator('#bThread .reply-append button').last().click();
     await until(async()=>((await api('notes/get',{note_uid:uid})).data.note.content_md||'').includes('保留自己的声音'));
     await page.locator('#practiceNext').click();await page.locator('#practiceAction').click();await page.locator('#revisionDialog').waitFor({state:'visible'});assert.match(await page.locator('#revisionList').innerText(),/加入|收录|回应|用户/);await page.locator('#revisionClose').click();
-    await page.locator('#practiceNext').click();await page.locator('#practiceGuide').waitFor({state:'hidden'});
+    await page.locator('#practiceEnd').click();await page.locator('#practiceGuide').waitFor({state:'hidden'});
     assert.equal((await api('guide')).data.step,4);console.log('PASS: explicit practice creation, real typing, readonly discussion, collect to note, and history flow');
-    await page.locator('#settingsBtn').click();await page.locator('#backupSettings').click();await page.locator('#backupRun').click();
+    await page.locator('#settingsBtn').click();await page.locator('#adminSettings').click();await page.locator('#adminOpenBackups').click();await page.locator('#backupRun').click();
     await until(async()=>{const s=(await api('backups')).data;return !s.running&&s.local&&s.nasError;});
     const backup=(await api('backups')).data;assert.ok(backup.local);assert.match(backup.nasError,/未挂载/);assert.equal(fs.existsSync(env.ALONGSIDE_BACKUP_NAS_DIR),false);
     const {verify,prepare}=require('../alongside-backup-data.js'),snapshot=path.join(backup.localDir,backup.local.name);verify(snapshot);prepare(snapshot,path.join(tmp,'restore-rehearsal'));
@@ -57,7 +57,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'guide-mobile.png')});assert.ok(await page.locator('#helpDialog').evaluate(e=>e.getBoundingClientRect().right<=innerWidth&&e.scrollWidth<=e.clientWidth));
     await page.keyboard.press('Escape');assert.equal(await page.locator('#helpDialog').isVisible(),false);
     // Existing account in an entirely new browser must not get the welcome page.
-    const existing=await browser.newPage();await existing.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);await existing.goto(base,{waitUntil:'domcontentloaded'});await ready(existing);await existing.waitForFunction(()=>!document.querySelector('#backupSettings').hidden);assert.equal(await existing.locator('#welcomeDialog').isVisible(),false);await existing.close();
+    const existing=await browser.newPage();await existing.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);await existing.goto(base,{waitUntil:'domcontentloaded'});await ready(existing);await existing.waitForFunction(()=>!document.querySelector('#adminSettings').hidden);assert.equal(await existing.locator('#welcomeDialog').isVisible(),false);await existing.close();
     const member=(await api('users',{name:'guide-member'})).data.token;assert.equal((await api('backups',undefined,member)).status,403);assert.equal((await api('guide',undefined,member)).data.admin,false);
     // Login validates before saving and distinguishes authentication failures.
     const login=await browser.newPage();await login.goto(base,{waitUntil:'domcontentloaded'});await login.locator('#tokInput').fill('wrong');await login.locator('#tokSave').click();await login.getByText('令牌不正确，请核对后重试。笔记未被改动。',{exact:true}).waitFor();assert.equal(await login.evaluate(()=>localStorage.getItem('alongside_bridge_token')),null);await login.close();

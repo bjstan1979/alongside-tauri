@@ -23,7 +23,7 @@
 .practice-guide{width:min(660px,calc(100vw - 500px));margin:16px 0 0 max(24px,calc((100vw - 780px)/2));padding:12px 20px;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:10px;box-sizing:border-box;font-size:12px;color:var(--ink-2)}
 .practice-guide .learning-actions{margin-top:10px}
 body:has(#practiceGuide:not([hidden])) .page{height:calc(100dvh - var(--toolbar-height) - var(--practice-height,120px))}
-.practice-guide[hidden],.learning-dialog [hidden],.practice-guide [hidden],#backupSettings[hidden]{display:none!important}
+.practice-guide[hidden],.learning-dialog [hidden],.practice-guide [hidden],#adminSettings[hidden]{display:none!important}
 .practice-guide strong{font-weight:600;color:var(--ink)}
 .practice-guide p{margin:4px 0 0;max-width:580px}
 .backup-status{padding:16px 0;border-bottom:1px solid var(--line,#8884)}
@@ -36,6 +36,6 @@ body:has(#practiceGuide:not([hidden])) .page{height:calc(100dvh - var(--toolbar-
 .settings-home > .settings-item{padding:9px 12px}
 .settings-utilities{display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
 .settings-utilities .settings-item{flex:1;min-width:0;gap:6px;padding:6px 8px;font-size:12px;border-color:transparent}
-#backupSettings[data-attention=true]{color:var(--danger,#b45309);border-color:currentColor}
+#adminSettings[data-attention=true]{color:var(--danger,#b45309);border-color:currentColor}
 @media(max-width:900px){.practice-guide{margin:16px 12px 0;width:calc(100% - 24px)}}
 @media(max-width:680px){.learning-dialog{padding:20px}.welcome-dialog{padding:28px 24px}.help-layout{grid-template-columns:1fr;gap:16px}.help-layout nav{flex-direction:row;overflow-x:auto;padding-bottom:8px}.help-layout nav button{white-space:nowrap}.learning-dialog footer{flex-wrap:wrap}}

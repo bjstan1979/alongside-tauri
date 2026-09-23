@@ -95,7 +95,7 @@ function tokenEqual(a, b){
 function authUser(req, u){
   const given = String(req.headers["x-alongside-token"] || u.searchParams.get("token") || "");
   if(tokenEqual(given, BRIDGE_TOKEN)) return "owner";
-  const row = db.prepare("SELECT name FROM users WHERE token = ?").get(given);
+  const row = db.prepare("SELECT name FROM users WHERE token = ? AND disabled=0").get(given);
   // 历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。
   return row && String(row.name).toLowerCase() !== "owner" ? row.name : null;
 }
@@ -243,6 +243,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   created_at TEXT DEFAULT (datetime('now','localtime'))
 )`);
+// Stable management identity survives token rotation and database VACUUM.
+for(const column of ["member_id TEXT", "disabled INTEGER NOT NULL DEFAULT 0", "version INTEGER NOT NULL DEFAULT 1"]){
+  try{ db.exec(`ALTER TABLE users ADD COLUMN ${column}`); }catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+}
+for(const row of db.prepare("SELECT rowid FROM users WHERE member_id IS NULL").all()){
+  db.prepare("UPDATE users SET member_id=? WHERE rowid=?").run(crypto.randomUUID(), row.rowid);
+}
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_member_id ON users(member_id)");
 for(const tbl of ["notes", "messages", "events"]){
   try{ db.exec(`ALTER TABLE ${tbl} ADD COLUMN user TEXT`); }catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 }
@@ -899,21 +907,43 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
 /* ---- 用户管理（仅 owner）---- */
 route("POST", "/api/users", async ({ req, res, USER }) => {
   if(USER !== "owner") return json(res, 403, { error: "只有主令牌（owner）可以创建用户" });
-  const { name } = JSON.parse(await readBody(req) || "{}");
+  const name = JSON.parse(await readBody(req, 4096) || "{}")?.name;
   const uname = String(name || "").trim();
   if(!/^[a-zA-Z0-9_-]{1,32}$/.test(uname)) return json(res, 400, { error: "用户名只能用字母/数字/_/-，长度 1-32" });
   if(uname.toLowerCase() === "owner") return json(res, 400, { error: "owner 是系统保留用户名" });
   const existing = db.prepare("SELECT token, name FROM users WHERE lower(name)=lower(?) ORDER BY rowid LIMIT 1").get(uname);
-  if(existing) return json(res, 200, { ok: true, user: existing.name, token: existing.token, existed: true });
+  if(existing) return json(res, 409, { error: "成员名已存在，请在列表中管理已有成员" });
   const token = crypto.randomBytes(16).toString("hex");
-  db.prepare("INSERT INTO users (token, name) VALUES (?, ?)").run(token, uname);
+  const member_id = crypto.randomUUID();
+  db.prepare("INSERT INTO users (token, name, member_id) VALUES (?, ?, ?)").run(token, uname, member_id);
   log("创建用户:", uname);
-  return json(res, 200, { ok: true, user: uname, token });
+  return json(res, 200, { ok: true, user: uname, member_id, token });
 });
 route("GET", "/api/users", async ({ res, USER }) => {
   if(USER !== "owner") return json(res, 403, { error: "只有主令牌可以查看用户列表" });
-  return json(res, 200, { users: db.prepare("SELECT name, token, created_at FROM users ORDER BY created_at").all() });
+  return json(res, 200, { users: db.prepare("SELECT member_id, name, created_at, disabled, version FROM users WHERE lower(name)!='owner' ORDER BY created_at, rowid").all() });
 });
+for(const endpoint of ["token", "manage"]){
+  route("POST", "/api/users/"+endpoint, async ({ req, res, USER }) => {
+    if(USER !== "owner") return json(res, 403, { error: "只有主令牌可以管理成员" });
+    const body = JSON.parse(await readBody(req, 4096) || "{}");
+    if(!body || typeof body.member_id !== "string" || !Number.isSafeInteger(body.version)) return json(res, 400, { error: "成员标识或版本无效" });
+    const member = db.prepare("SELECT * FROM users WHERE member_id=? AND lower(name)!='owner'").get(body.member_id);
+    if(!member) return json(res, 404, { error: "成员不存在" });
+    if(member.version !== body.version) return json(res, 409, { error: "成员状态已变化，请刷新列表后重试" });
+    if(endpoint === "token"){
+      if(member.disabled) return json(res, 409, { error: "成员已停用，请先重新启用" });
+      return json(res, 200, { token: member.token });
+    }
+    const action = body.action;
+    if(!["rotate", "disable", "enable"].includes(action)) return json(res, 400, { error: "未知操作" });
+    if((action === "enable") !== !!member.disabled) return json(res, 409, { error: "成员状态不适合此操作，请刷新列表" });
+    const token = action === "disable" ? member.token : crypto.randomBytes(16).toString("hex");
+    db.prepare("UPDATE users SET token=?, disabled=?, version=version+1 WHERE member_id=? AND version=?")
+      .run(token, action === "disable" ? 1 : 0, member.member_id, member.version);
+    return json(res, 200, { ok: true, ...(action === "disable" ? {} : { token }) });
+  });
+}
 
 /* ---- 运行日志 ---- */
 route("POST", "/api/logs", async ({ req, res, USER }) => {

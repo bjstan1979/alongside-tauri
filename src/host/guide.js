@@ -25,8 +25,7 @@ function renderStep(){
   $('#practiceTitle').textContent=(guide.step+1)+'/4 · '+steps[guide.step][0];
   $('#practiceText').textContent=state.noteUid===guide.practice_uid?steps[guide.step][1]:'你正在写另一篇笔记。练习已暂停，不会影响这篇的内容。';
   $('#practiceReturn').hidden=state.noteUid===guide.practice_uid;
-  $('#practiceNext').hidden=state.noteUid!==guide.practice_uid;
-  $('#practiceNext').textContent=guide.step===3?'结束练习':'下一步 / 跳过';
+  $('#practiceNext').hidden=state.noteUid!==guide.practice_uid||guide.step===3;
   $('#practiceAction').hidden=state.noteUid!==guide.practice_uid||guide.step===0||guide.step===2;
   $('#practiceAction').textContent=guide.step===3?'打开来路':'连接模型';
 }
@@ -63,7 +62,7 @@ async function initialize(){
   if(ready||!state.booted||!window.__alongsideBN?.ready())return;ready=true;
   try{
     guide=await initialRequest||await request();
-    $('#backupSettings').hidden=!guide.admin;
+    $('#adminSettings').hidden=!guide.admin;
     if(!guide.welcomed&&!guide.hasNotes&&!hadDraft&&!state.workspaceConflict&&!$('#tokModal'))openWelcome();
     renderStep();
   }catch{/* Writing stays available offline. Settings offers an explicit retry. */}
@@ -76,7 +75,7 @@ export function bindGuide(){
     <p class="learning-muted">在这里写下想法，和 AI 一起推敲，把值得留下的回应收进笔记。<br>笔记保存在本机；调用模型时，相关内容会发送给你选择的模型服务。</p>
     <div class="learning-actions"><button id="welcomeWrite" class="learning-primary">开始写作</button><button id="welcomePractice">跟着做一遍</button></div><p class="learning-muted">不必现在学会所有功能。使用指南始终在设置里。</p>
   </dialog><dialog class="learning-dialog" id="helpDialog" aria-labelledby="helpTitle"><header><div><p class="learning-kicker">随时回来看看</p><h2 id="helpTitle">使用指南</h2></div><button data-close="helpDialog" aria-label="关闭使用指南">×</button></header><div class="help-layout"><nav aria-label="指南主题" id="helpTopics"></nav><article id="helpArticle"></article></div><footer><button id="showIntro">产品介绍</button><button id="helpPractice">第一篇练习</button></footer></dialog>`);
-  $('.topbar').insertAdjacentHTML('afterend',`<section id="practiceGuide" class="practice-guide" aria-label="第一篇笔记练习" hidden><div><strong id="practiceTitle"></strong><p id="practiceText"></p></div><div class="learning-actions"><button id="practiceReturn" hidden>回到练习</button><button id="practiceAction" hidden>连接模型</button><button id="practiceNext">下一步 / 跳过</button><button id="practiceHide" aria-label="收起练习引导">×</button></div></section>`);
+  $('.topbar').insertAdjacentHTML('afterend',`<section id="practiceGuide" class="practice-guide" aria-label="第一篇笔记练习" hidden><div><strong id="practiceTitle"></strong><p id="practiceText"></p></div><div class="learning-actions"><button id="practiceReturn" hidden>回到练习</button><button id="practiceAction" hidden>连接模型</button><button id="practiceNext">下一步 / 跳过</button><button id="practiceEnd" title="保留笔记，结束引导；刷新后不再自动出现">结束练习</button><button id="practiceHide" aria-label="暂时收起练习引导">×</button></div></section>`);
   const selectTopic=i=>{const t=guideTopics[i];$('#helpArticle').innerHTML='<h3>'+esc(t.title)+'</h3><p>'+esc(t.text)+'</p><button id="helpAction">'+esc(t.label)+'</button>';$('#helpAction').onclick=e=>{e.stopPropagation();action(t.action);};$('#helpTopics').querySelectorAll('button').forEach((b,n)=>b.setAttribute('aria-current',n===i?'page':'false'));};
   guideTopics.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t.title;b.onclick=()=>selectTopic(i);$('#helpTopics').appendChild(b);});selectTopic(0);
   $('#guideSettings').onclick=openGuide;
@@ -87,6 +86,7 @@ export function bindGuide(){
   $('#welcomeWrite').onclick=dismiss;
   $('#welcomeDialog').addEventListener('cancel',e=>{e.preventDefault();dismiss();});
   $('#practiceHide').onclick=()=>{$('#practiceGuide').hidden=true;showToast('已收起练习，可从设置 → 使用指南继续。');};
+  $('#practiceEnd').onclick=async()=>{if(busy)return;busy=true;const button=$('#practiceEnd');button.disabled=true;try{await save({welcomed:true,practice_uid:null,step:4});renderStep();showToast('练习已结束，写下的笔记会保留。');}catch(e){showToast('尚未结束练习：'+e.message);}finally{busy=false;button.disabled=false;}};
   $('#practiceNext').onclick=async()=>{if(busy||state.noteUid!==guide?.practice_uid)return;busy=true;try{await save({step:guide.step+1});renderStep();}catch(e){showToast(e.message);}finally{busy=false;}};
   $('#practiceAction').onclick=e=>{e.stopPropagation();action(guide.step===3?'history':'model');};
   $('#practiceReturn').onclick=async()=>{if(busy)return;busy=true;try{const r=await toolLoadNote(guide.practice_uid);if(state.noteUid!==guide.practice_uid)showToast(r);renderStep();}finally{busy=false;}};

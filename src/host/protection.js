@@ -20,17 +20,18 @@ export function openBackups(){
 }
 export function bindProtection(){
   document.body.insertAdjacentHTML('beforeend',`<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker">让每一次保存多一份保障</p><h2 id="backupTitle">数据与备份</h2></div><button id="backupClose" aria-label="关闭数据与备份">×</button></header>
-    <p class="learning-muted">仅管理员可用，包含所有用户的数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。</p>
+    <button id="backupAdminBack">← 返回管理员入口</button><p class="learning-muted">仅管理员可用，包含所有用户的数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。</p>
     <div class="learning-actions"><button id="backupRun">立即备份</button><button id="backupToggle" aria-pressed="false">读取中…</button></div>
     <p class="learning-muted">开启后每小时检查，内容变化才创建本机快照，保留最近 24 份；每天同步 NAS，保留最近 7 份及 4 周代表副本。服务恢复后补检查一次。电脑、WSL 与服务须运行。</p>
     <div id="backupSummary" role="status">读取备份状态…</div><details><summary>本机备份记录</summary><ol id="backupRecords" class="backup-records"></ol></details>
     <details><summary>如何安全恢复</summary><p class="learning-muted">先校验快照，再准备一个全新的隔离目录；这一步不会启动服务，也不会覆盖当前数据。恢复副本的任务全部暂停，成员访问令牌需要重新发放。</p><p class="learning-muted">在项目目录执行（路径需加引号）：<br><code>node scripts/backup-data.js verify "快照目录"</code><br><code>node scripts/backup-data.js prepare "快照目录" "全新的恢复目录"</code></p><p class="learning-muted">核对后先备份现状、停止服务，将原数据库、WAL 和图片整体移到安全目录，再安装恢复副本。不要向运行中的数据库覆盖文件。完整操作和限制见项目文档 <code>docs/data-protection.md</code>。</p></details></dialog>`);
-  dialog=$('#backupDialog');$('#backupSettings').onclick=openBackups;
+  dialog=$('#backupDialog');
+  $('#backupAdminBack').onclick=()=>{dialog.close();window.dispatchEvent(new Event('alongside:admin-back'));};
   $('#backupClose').onclick=()=>dialog.close();dialog.addEventListener('close',()=>clearInterval(timer));
   $('#backupRun').onclick=async()=>{try{await call('/run',{});await refresh();}catch(e){showToast(e.message);}};
   $('#backupToggle').onclick=async()=>{const b=$('#backupToggle');b.disabled=true;try{await call('/config',{enabled:b.getAttribute('aria-pressed')!=='true'});await refresh();}catch(e){showToast(e.message);}finally{b.disabled=false;}};
   $('#settingsBtn').addEventListener('click',async()=>{
-    if($('#backupSettings').hidden)return;
-    try{const d=await call(),attention=!!(d.error||d.nasError||d.stateError);$('#backupSettings').title=attention?'备份需要检查 · 写作不受影响':d.enabled?'自动备份已开启':'自动备份尚未开启';$('#backupSettings').dataset.attention=String(attention);}catch{}
+    if($('#adminSettings').hidden)return;
+    try{const d=await call(),attention=!!(d.error||d.nasError||d.stateError);$('#adminSettings').title=attention?'管理员入口 · 备份需要检查，写作不受影响':'成员令牌 · 数据与备份';$('#adminSettings').dataset.attention=String(attention);$('#adminOpenBackups').title=attention?'备份需要检查':d.enabled?'自动备份已开启':'自动备份尚未开启';}catch{}
   });
 }
