@@ -26,7 +26,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
     await page.evaluate(()=>addAIMsg({body:"先留住这个画面，我们可以慢慢聊。\n".repeat(28)}));
     await page.locator("#resizeH").press("ArrowRight");
     await page.locator("#bubble").evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)));
-    const handle=await page.locator("#dragHandle .b-name").boundingBox(),beforeDrag=await page.locator("#bubble").boundingBox();
+    const handle=await page.locator("#bWatch").boundingBox(),beforeDrag=await page.locator("#bubble").boundingBox();
     await page.mouse.move(handle.x+5,handle.y+5);await page.mouse.down();await page.mouse.move(handle.x-155,handle.y+45,{steps:5});await page.mouse.up();
     check("floating header still drags",(await page.locator("#bubble").boundingBox()).x<beforeDrag.x-100);
     const floating=await page.locator("#bubble").boundingBox();

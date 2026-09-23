@@ -6,7 +6,8 @@ import { $, showToast } from './dom.js';
 import { friendlyError } from './errors.js';
 import { cfg, modelThinkingParams, useRealAPI } from './model-config.js';
 import { agAccount, syncProviderForm } from './oauth.js';
-import { PERSONA_PROMPT, personaText } from './prompts.js';
+import { PERSONA_PROMPT } from './prompts.js';
+import { companionName, customPersona, loadIdentity, saveIdentity } from './identity.js';
 import { activeProposal, confirmProposal, proposalModeOn } from './proposals.js';
 import { state } from './state.js';
 
@@ -19,7 +20,7 @@ function showSettingsView(name){
   view.classList.add("open");
   if(name === "memory") loadMemory();
   if(name === "theme") syncThemeUI();
-  if(name === "persona"){ $("#personaEditor").value = personaText(); $("#personaStatus").textContent = (localStorage.getItem("alongside.persona") || "").trim() ? "自定义" : "默认"; }
+  if(name === "persona") readPersonaForm();
   if(name === "home") syncReviewToggle();
 }
 
@@ -44,6 +45,46 @@ async function loadMemory(){
    面板内部的 stopPropagation 管不到它，会被"点外收起"误关。记录本次拖按的起点：
    起点在面板内的 click 不关面板，选区得以保留。 */
 let settingsDownIn = false;
+let personaRead = 0;
+let personaSaving = false;
+async function readPersonaForm(){
+  if(personaSaving)return;
+  const seq=++personaRead;
+  $('#personaStatus').textContent='读取中';
+  for(const id of ['companionName','personaEditor','personaSave','personaReset']) $('#'+id).disabled=true;
+  try{
+    const p=await loadIdentity({refresh:true});
+    if(seq!==personaRead)return;
+    $('#companionName').value=companionName();
+    $('#personaEditor').value=customPersona() || PERSONA_PROMPT.join('\n');
+    $('#personaStatus').textContent=!p.version && customPersona() ? '旧人格待同步' : '已读取';
+  }catch(e){if(seq===personaRead){$('#personaStatus').textContent='读取失败';showToast(e.message);}}
+  finally{if(seq===personaRead)for(const id of ['companionName','personaEditor','personaSave','personaReset']) $('#'+id).disabled=false;}
+}
+async function savePersonaForm(reset=false){
+  if(personaSaving)return;
+  const name=reset ? '并肩' : $('#companionName').value.trim();
+  let persona=reset ? '' : $('#personaEditor').value.trim();
+  if(persona===PERSONA_PROMPT.join('\n').trim())persona='';
+  if([...name].length>32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name)){showToast('名字须为单行且不超过32字');return;}
+  if(persona.length>6000){showToast('人格不超过6000字');return;}
+  // Restore visible, editable defaults immediately, even if synchronization
+  // later fails. The active profile changes only after a successful save.
+  if(reset){$('#companionName').value='并肩';$('#personaEditor').value=PERSONA_PROMPT.join('\n');}
+  // Freeze the form while saving, including reload, so a late read cannot
+  // overwrite either the draft or a successful save acknowledgement.
+  ++personaRead;
+  personaSaving=true;
+  for(const id of ['companionName','personaEditor','personaSave','personaReset','personaReload']) $('#'+id).disabled=true;
+  $('#personaStatus').textContent='保存中';
+  resetProactiveContext();
+  try{
+    await saveIdentity(name,persona);
+    $('#personaStatus').textContent=location.protocol==='file:'?'仅本地保存':'已同步';
+    showToast(reset?'已恢复默认人格，名字重置为并肩':'陪伴设置已保存，下一轮对话生效');
+  }catch(e){$('#personaStatus').textContent='保存失败';showToast(e.message);}
+  finally{personaSaving=false;for(const id of ['companionName','personaEditor','personaSave','personaReset','personaReload']) $('#'+id).disabled=false;}
+}
 
 /* 修改预览（审阅模式）开关：默认开；关闭则并肩修改直接生效（回到旧行为）。
    整行可点（与相邻导航行一致的悬停/指针反馈）；开关本体点击 stopPropagation 防止双次切换 */
@@ -102,28 +143,9 @@ export function bindSettings(){
   });
   $("#reviewToggle").addEventListener("click", e => { e.stopPropagation(); toggleReview(); });
   $("#reviewRow").addEventListener("click", toggleReview);
-  /* 陪伴人格：自定义存 localStorage（清空＝默认）；操作段永不受影响 */
-  $("#personaSave").addEventListener("click", ()=>{
-    resetProactiveContext();
-    const t = $("#personaEditor").value.trim().slice(0, 6000);
-    if(t && t === PERSONA_PROMPT.join("\n").trim()){
-      localStorage.removeItem("alongside.persona");
-      $("#personaStatus").textContent = "默认";
-      showToast("人格与默认一致，已回落默认");
-      return;
-    }
-    if(t) localStorage.setItem("alongside.persona", t);
-    else localStorage.removeItem("alongside.persona");
-    $("#personaStatus").textContent = t ? "自定义" : "默认";
-    showToast(t ? "陪伴人格已保存，下句话生效" : "已清空，恢复默认人格「并肩」");
-  });
-  $("#personaReset").addEventListener("click", ()=>{
-    resetProactiveContext();
-    localStorage.removeItem("alongside.persona");
-    $("#personaEditor").value = personaText();
-    $("#personaStatus").textContent = "默认";
-    showToast("已恢复默认人格「并肩」");
-  });
+  $('#personaSave').addEventListener('click',()=>savePersonaForm());
+  $('#personaReset').addEventListener('click',()=>savePersonaForm(true));
+  $('#personaReload').addEventListener('click',readPersonaForm);
   $("#memorySave").addEventListener("click", async ()=>{
     $("#memoryStatus").textContent = "保存中";
     try{

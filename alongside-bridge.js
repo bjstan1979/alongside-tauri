@@ -168,6 +168,12 @@ db.exec(`
     content TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
+  CREATE TABLE IF NOT EXISTS companion_profiles (
+    user TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    persona TEXT NOT NULL DEFAULT '',
+    version INTEGER NOT NULL DEFAULT 1
+  );
   CREATE TABLE IF NOT EXISTS note_agreements (
     user TEXT NOT NULL,
     note_uid TEXT NOT NULL,
@@ -476,7 +482,27 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
   }finally{res.off('close',abort);}
 });
 
-/* ---- 跨会话长期记忆（存数据库 memories 表：与笔记/对话一体，目录重 clone 不再丢失） ---- */
+/* ---- 用户级陪伴身份：称呼与人格独立，显式保存、版本冲突保护 ---- */
+route("GET", "/api/companion-profile", async ({ res, USER }) => {
+  const row = db.prepare('SELECT name, persona, version FROM companion_profiles WHERE user=?').get(USER);
+  return json(res, 200, {...(row || {name:'',persona:'',version:0}), legacy_allowed:USER === 'owner'});
+});
+route("POST", "/api/companion-profile", async ({ req, res, USER }) => {
+  const b = JSON.parse(await readBody(req,32768));
+  if(!b || typeof b.name !== 'string' || typeof b.persona !== 'string' || !Number.isSafeInteger(b.expected_version) || b.expected_version < 0)
+    return json(res,400,{error:'name, persona and expected_version required'});
+  const name=b.name.trim(), persona=b.persona.trim();
+  if([...name].length>32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name) || persona.length>6000)
+    return json(res,400,{error:'名字须为单行且不超过32字，人格不超过6000字'});
+  // Synchronous check/write cannot interleave within this bridge process.
+  const row=db.prepare('SELECT name, persona, version FROM companion_profiles WHERE user=?').get(USER);
+  if((row?.version || 0)!==b.expected_version) return json(res,409,{error:'其它页面已更新陪伴设置，请重新读取后核对',profile:row});
+  const version=(row?.version || 0)+1;
+  db.prepare('INSERT INTO companion_profiles(user,name,persona,version) VALUES (?,?,?,?) ON CONFLICT(user) DO UPDATE SET name=excluded.name,persona=excluded.persona,version=excluded.version').run(USER,name,persona,version);
+  return json(res,200,{name,persona,version,legacy_allowed:USER === 'owner'});
+});
+
+/* ---- 跨会话长期记忆 ---- */
 route("GET", "/api/memory", async ({ res, USER }) => {
   const row = db.prepare("SELECT content FROM memories WHERE user = ?").get(USER);
   return json(res, 200, { content: row ? String(row.content) : "" });

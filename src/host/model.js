@@ -6,6 +6,7 @@ import { generationRead } from './generation.js';
 import { dlogErr, dlogReq, dlogRes } from './logging.js';
 import { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } from './model-config.js';
 import { buildSystemPrompt } from './prompts.js';
+import { loadIdentity } from './identity.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
 import { DISCUSSION_TOOLS } from './tool-runner.js';
 import { TOOLS } from './tools.js';
@@ -93,6 +94,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const c = cfg();
   if(!state.noteUid) state.noteUid = createNoteUid();
   const contextIdentity = workspaceScope.capture({revision:true});
+  await generationRead(loadIdentity(), requestCtrl.signal);
   const agreement = await generationRead(readNoteAgreement(contextIdentity.noteUid), requestCtrl.signal);
   requestCtrl.signal.throwIfAborted();
   if(!contextIdentity.current())

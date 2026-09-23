@@ -1,5 +1,5 @@
 // chat: host-page module. See docs/host-modules.md for ownership and startup.
-import { fitPlaceholderHeight, mascotTalk, setMascot } from './bubble.js';
+import { fitPlaceholderHeight } from './bubble.js';
 import { acknowledgeProactive, cancelProactive } from './companion.js';
 import { bInput, bSend, bThread, el, firstChars, showToast, timeStr } from './dom.js';
 import { friendlyError } from './errors.js';
@@ -20,7 +20,6 @@ async function aiRespond(userText, quote, options = {}){
   if(!state.generating) beginGenerating();
   const signal = options.signal || state.generationAbort?.signal;
   signal?.throwIfAborted();
-  setMascot("thinking");
   const typing = showTyping();
   let reply;
   if(useRealAPI()){
@@ -53,7 +52,7 @@ async function aiRespond(userText, quote, options = {}){
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
         removeMsgRow(m); return { error: friendlyError(err) };
       }).finally(()=>{ clearInterval(statusTick); stream.dispose(); });
-    if(reply.stopped){ finishGenerating(); mascotTalk(); return; }
+    if(reply.stopped){ finishGenerating(); return; }
     if(!reply.error){
       const finalBody = stripThink(reply.body || "");
       // 流式内容在 tool_calls 出现时会被工具回合替代；否则就是正常最终回复。
@@ -82,7 +81,7 @@ async function aiRespond(userText, quote, options = {}){
           }
         }
         toolUI.finish();
-        finishGenerating(); mascotTalk();
+        finishGenerating();
         return;
       }
       // 是否调用工具完全由模型决定。无 tool_calls 时正常展示模型回答；框架只执行和记录真实工具调用。
@@ -97,7 +96,6 @@ async function aiRespond(userText, quote, options = {}){
         removeMsgRow(m);
       }
       finishGenerating();
-      mascotTalk();
       return;
     }
   } else {
@@ -106,7 +104,6 @@ async function aiRespond(userText, quote, options = {}){
     noModelNotice(true);
   }
   finishGenerating();
-  mascotTalk();
   if(reply.error){
     addAIMsg({ body: "调用模型失败了：" + reply.error + "\n检查一下右上角设置里的接口和 Key。" });
     return;

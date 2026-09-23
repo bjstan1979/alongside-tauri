@@ -18,6 +18,7 @@
 | `companion`、`agreement` | 三种陪伴模式与主动观察、按笔记保存的写作约定 |
 | `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、笔记列表、双向链接 |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注 |
+| `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
 | `bubble`、`selection`、`formatting`、`export` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出 |
 | `reference-import`、`references` | 图片/MD/EPUB 资料、只读阅读、章节进度、来源与多模态内容 |
 | `bridge`、`logging`、`errors`、`dom` | HTTP/令牌/图片请求、日志、错误文案、基础 DOM 工具 |
@@ -35,7 +36,7 @@
 
 ## 不改变的契约
 
-- 版本化 BlockNote JSON、localStorage 键、SQLite/API 格式不变，不进行数据迁移。
+- 版本化 BlockNote JSON 与既有笔记 SQLite/API 格式不变。陪伴身份新增独立表及接口，不重写笔记或历史。
 - 异步操作继续捕获工作区身份与代际；旧写入只提交被冻结的快照，不更新新工作区 UI。
 - 编辑选区 `selRange` 仅用于候选入口；点击“聊聊这句”/“说不清这里”后才创建
   待发送的 `state.selection` 与带块 ID 的 `discussionQuote`。发送只消费已确认引用，

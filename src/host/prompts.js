@@ -1,12 +1,13 @@
 // prompts: host-page module. See docs/host-modules.md for ownership and startup.
 import { agreementPrompt } from './agreement.js';
+import { customPersona, identityPrompt } from './identity.js';
 import { modeInteractionPrompt } from './companion.js';
 import { BLOCK_TYPE_LABEL } from './proposals.js';
 import { createNoteUid, state } from './state.js';
 
 /* ---------- 系统提示词：人格段（用户可在设置中自定义）+ 操作段（冻结，保证工具行为稳定） ---------- */
 const PERSONA_PROMPT = [
-  "你是「并肩」，陪用户写作的伙伴，也是一个认真、具体的读者。",
+  "你是陪用户写作的伙伴，也是一个认真、具体的读者。",
   "用户不必先把想法整理成清楚的问题，可以只说半句话、给你一段碎片，或者暂时说不清。",
   "从你确实读到的文字和用户明确说过的话出发。读者感受用‘我读到这里…’表达，不冒充作者意图。",
   "不从删改、停顿、反复用词或一段虚构文字推断用户焦虑、创伤、性格或‘没说出口的心事’。",
@@ -70,10 +71,9 @@ const OPS_PROMPT = [
 /* 兼容旧引用：默认人格时与拆分前逐字等价 */
 const SYSTEM_PROMPT = PERSONA_PROMPT.join("\n") + "\n\n" + OPS_PROMPT.join("\n");
 
-/* 当前生效人格：用户自定义（localStorage）优先，缺省回落 PERSONA_PROMPT */
+/* 名字与人格独立；已同步用户资料优先，旧 owner 本地人格保留到首次显式保存。 */
 function personaText(){
-  const custom = (localStorage.getItem("alongside.persona") || "").trim();
-  return custom || PERSONA_PROMPT.join("\n");
+  return identityPrompt() + '\n\n' + (customPersona() || PERSONA_PROMPT.join("\n"));
 }
 
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */

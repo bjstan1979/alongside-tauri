@@ -1,5 +1,4 @@
 // tool-runner: host-page module. See docs/host-modules.md for ownership and startup.
-import { mascotTalk } from './bubble.js';
 import { showToast } from './dom.js';
 import { friendlyError } from './errors.js';
 import { finishGenerating, isGenerationStopped } from './generation.js';
@@ -148,7 +147,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     if(isGenerationStopped(err)) throw err;
     dlogErr("tool", "工具后续请求失败: " + (err.message || err));
     addAIMsg({ body: "工具已执行，但模型后续响应失败：" + friendlyError(err), meta:{kind:"tool_result", ok:false} });
-    finishGenerating(); mascotTalk();
+    finishGenerating();
     return;
   }
   clearWait?.();

@@ -12,6 +12,7 @@ import { loadAgentReadSeq, onPossibleUserEdit, refreshRevisionSeq } from './revi
 import { bindDragSelecting } from './selection.js';
 import { restoreHistory, setSession } from './sessions.js';
 import { loadMemory } from './settings.js';
+import { loadIdentity } from './identity.js';
 import { createNoteUid, readCurrentNoteEnvelope, state, workspaceScope } from './state.js';
 import { NOTE_NAME, editorDocumentSeed, editorSeed, loadNote, noteDocument, persistCurrentWorkspace, saveAll, setEditorHTML, setEditorSeed, setSavePhase, updateWatch, workspaceHTML } from './workspace.js';
 
@@ -131,6 +132,7 @@ try{
   if(fs && fs >= FS_MIN && fs <= FS_MAX) applyFontSize(fs);
 }catch(e){ dlogErr("boot", "字号恢复失败: " + e.message); }
 loadNote();
+try{await loadIdentity();}catch(e){ /* Editing remains available; settings can retry. */ }
 await loadMemory();
 await restoreWorkspaceForSession();
 readNoteAgreement(state.noteUid);

@@ -1,6 +1,5 @@
 // companion: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
-import { setMascot } from './bubble.js';
 import { $, bInput, showToast } from './dom.js';
 import { addAIMsg } from './messages.js';
 import { stripThink } from './model.js';
@@ -150,7 +149,6 @@ export function bindCompanion(){
     state.mode = b.dataset.mode;
     resetProactiveContext();
     syncModeUI();
-    setMascot(state.mode === "quiet" ? "sleep" : "listen");
     saveAll();
     showToast(state.mode==="quiet" ? "我安静了，划选或直接找我说话" :
               state.mode==="active" ? "可以多想一步，但不打断你" : "偶尔留一句观察，你不必回应");

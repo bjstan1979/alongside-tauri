@@ -18,21 +18,10 @@ function threadAdd(node, silent = false){
   bThread.scrollTop = silent ? scroll : bThread.scrollHeight;
 }
 
-/* 对话行构造：AI 带迷你头像，用户靠右。头像 DOM 与 .b-avatar 同款迷你 mascot */
-const MASCOT_SVG = '<svg class="mascot" data-state="listen" viewBox="0 0 48 48" aria-hidden="true">'
-  + '<ellipse class="m-body" cx="24" cy="26" rx="17" ry="16"/>'
-  + '<ellipse class="m-belly" cx="24" cy="31" rx="9" ry="7"/>'
-  + '<g class="m-eyes"><circle class="m-eye" cx="18" cy="20" r="2.4"/><circle class="m-eye" cx="30" cy="20" r="2.4"/>'
-  + '<circle class="m-eye-glint" cx="18.8" cy="19.2" r=".8"/><circle class="m-eye-glint" cx="30.8" cy="19.2" r=".8"/></g>'
-  + '<ellipse class="m-cheek" cx="13.5" cy="24" rx="2.6" ry="1.6"/><ellipse class="m-cheek" cx="34.5" cy="24" rx="2.6" ry="1.6"/>'
-  + '<g class="m-mouth-g"><path class="m-mouth" d="M20 26 Q24 29.5 28 26"/><ellipse class="m-mouth-open" cx="24" cy="27.5" rx="3" ry="2.4"/></g>'
-  + '<path class="m-arm m-arm-l" d="M8 27 Q6.5 30 8.5 32"/><path class="m-arm m-arm-r" d="M40 27 Q41.5 30 39.5 32"/></svg>';
+/* 无头像对话行：助手靠左，用户靠右。 */
 
 function aiRow(msgEl){
   const row = el("div", "b-row");
-  const av = el("span", "b-avatar-mini");
-  av.innerHTML = MASCOT_SVG;
-  row.appendChild(av);
   row.appendChild(msgEl);
   return row;
 }
@@ -80,7 +69,7 @@ function offerReplyAppend(message, body){
       else resetProactiveContext();
       // 与手动输入相同的保存、user 修订和 Ctrl+Z 路径。
       clearPendingUserEdit();
-      await writeRevision({origin:"user",summary:"收录并肩回复",noteUid:uid,contentMd:noteToMarkdown(),contentDocument:workspaceDocument(),source_message_id:source?.id});
+      await writeRevision({origin:"user",summary:"收录助手回复",noteUid:uid,contentMd:noteToMarkdown(),contentDocument:workspaceDocument(),source_message_id:source?.id});
       saveAll(); updateWatch();
       setButton("已加入，查看原文", "ph-check");
       button.disabled = false;
@@ -158,17 +147,14 @@ function addUserMsg(text, quote, skipLog,meta={}){
 
 function showTyping(){
   const wrap = el("div", "b-row");
-  const av = el("span", "b-avatar-mini");
-  av.innerHTML = MASCOT_SVG;
   const t = el("div", "b-typing");
   t.appendChild(el("i")); t.appendChild(el("i")); t.appendChild(el("i"));
-  wrap.appendChild(av); wrap.appendChild(t);
+  wrap.appendChild(t);
   threadAdd(wrap);
   return t;
 }
 
-/* 移除对话行内的消息元素，并连带清理空壳行（否则头像孤行留在对话流里，
-   视觉上就是"每条回复多了一个头像"） */
+/* 移除消息时一并清理空壳行。 */
 function removeMsgRow(m){
   if(!m) return;
   const row = m.closest(".b-row");

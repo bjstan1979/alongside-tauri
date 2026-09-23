@@ -1,7 +1,6 @@
 // tools: host-page module. See docs/host-modules.md for ownership and startup.
 import { AGREEMENT_FIELDS, saveNoteAgreement } from './agreement.js';
 import { apiFetch, generateImageAtBridge } from './bridge.js';
-import { mascotTalk } from './bubble.js';
 import { $, showToast } from './dom.js';
 import { toolLoadNote, toolNewNote, toolReadNote, toolSearchNotes } from './notes.js';
 import { workspaceSnapshotText } from './prompts.js';
@@ -490,7 +489,7 @@ const TOOL_REGISTRY = {
           if(!ref) return { ok:false, tool:"insert_image", error: "锚点块已被删除" };
           // The generation prompt is model input, not a user-facing image caption.
           await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
-          saveAll(); updateWatch(); mascotTalk();
+          saveAll(); updateWatch();
           showToast("图片已插入");
           return { ok:true, tool:"insert_image", summary: "图片已生成并插入工作区" };
         }catch(err){

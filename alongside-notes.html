@@ -113,53 +113,16 @@
 <div id="backlinks"></div>
 
 <!-- 悬浮气泡：收起时是圆球，展开是面板，可拖到任何位置 -->
-<div class="orb" id="orb" title="并肩" role="button" tabindex="0" aria-label="展开并肩助手">
-  <svg class="mascot" data-state="listen" viewBox="0 0 48 48" aria-hidden="true">
-    <ellipse class="m-body" cx="24" cy="26" rx="17" ry="16"/>
-    <ellipse class="m-belly" cx="24" cy="31" rx="9" ry="7"/>
-    <g class="m-eyes">
-      <circle class="m-eye" cx="18" cy="20" r="2.4"/>
-      <circle class="m-eye" cx="30" cy="20" r="2.4"/>
-      <circle class="m-eye-glint" cx="18.8" cy="19.2" r=".8"/>
-      <circle class="m-eye-glint" cx="30.8" cy="19.2" r=".8"/>
-    </g>
-    <ellipse class="m-cheek" cx="13.5" cy="24" rx="2.6" ry="1.6"/>
-    <ellipse class="m-cheek" cx="34.5" cy="24" rx="2.6" ry="1.6"/>
-    <g class="m-mouth-g">
-      <path class="m-mouth" d="M20 26 Q24 29.5 28 26"/>
-      <ellipse class="m-mouth-open" cx="24" cy="27.5" rx="3" ry="2.4"/>
-    </g>
-    <path class="m-arm m-arm-l" d="M8 27 Q6.5 30 8.5 32"/>
-    <path class="m-arm m-arm-r" d="M40 27 Q41.5 30 39.5 32"/>
-  </svg>
+<div class="orb" id="orb" title="打开对话" role="button" tabindex="0" aria-label="打开对话">
+  <svg class="conversation-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 3v-3a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8M8 13h5"/></svg>
   <span class="new-dot"></span>
-  <span class="orb-tip">并肩有话说</span>
+  <span class="orb-tip">打开对话</span>
 </div>
 
 <div class="bubble" id="bubble">
   <div class="b-head" id="dragHandle">
-    <i class="ph-fill ph-chats" style="color:var(--accent); font-size:15px;"></i>
-    <span class="b-avatar" title="并肩">
-      <svg class="mascot" data-state="listen" viewBox="0 0 48 48" aria-hidden="true">
-        <ellipse class="m-body" cx="24" cy="26" rx="17" ry="16"/>
-        <ellipse class="m-belly" cx="24" cy="31" rx="9" ry="7"/>
-        <g class="m-eyes">
-          <circle class="m-eye" cx="18" cy="20" r="2.4"/>
-          <circle class="m-eye" cx="30" cy="20" r="2.4"/>
-          <circle class="m-eye-glint" cx="18.8" cy="19.2" r=".8"/>
-          <circle class="m-eye-glint" cx="30.8" cy="19.2" r=".8"/>
-        </g>
-        <ellipse class="m-cheek" cx="13.5" cy="24" rx="2.6" ry="1.6"/>
-        <ellipse class="m-cheek" cx="34.5" cy="24" rx="2.6" ry="1.6"/>
-        <g class="m-mouth-g">
-          <path class="m-mouth" d="M20 26 Q24 29.5 28 26"/>
-          <ellipse class="m-mouth-open" cx="24" cy="27.5" rx="3" ry="2.4"/>
-        </g>
-        <path class="m-arm m-arm-l" d="M8 27 Q6.5 30 8.5 32"/>
-        <path class="m-arm m-arm-r" d="M40 27 Q41.5 30 39.5 32"/>
-      </svg>
-    </span>
-    <span class="b-name">并肩</span>
+    <span class="b-name" hidden></span>
+    <span class="b-activity" id="bActivity" title="正在回应" aria-label="正在回应" hidden></span>
     <span class="b-watch" id="bWatch">陪你写 · 正在加载笔记…</span>
     <button class="b-min" id="refreshBtn" title="重新阅读笔记，开始新的对话"><i class="ph ph-arrows-clockwise"></i></button>
     <button class="b-min" id="minBtn" title="收起"><i class="ph ph-caret-double-right"></i></button>
@@ -181,7 +144,7 @@
   <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.epub" multiple hidden />
   <div class="b-inputrow">
     <button class="icon-btn attach-btn" id="attachBtn" title="添加图片、MD 或 EPUB；发送时相关内容会交给模型" aria-label="添加参考资料"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-7 13 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <textarea id="bInput" rows="1" aria-label="给并肩助手留言" placeholder="说一句，或者继续写你的"></textarea>
+    <textarea id="bInput" rows="1" aria-label="给助手留言" placeholder="说一句，或者继续写你的"></textarea>
     <button class="b-send" id="bSend" title="发送" aria-label="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
   </div>
   <div class="resize-h" id="resizeH" title="拖拽右下角调整大小" role="separator" tabindex="0" aria-label="调整助手窗口大小">
@@ -189,7 +152,7 @@
   </div>
 </div>
 
-<div class="sel-btn" id="selBtn" role="group" aria-label="与并肩聊选中文字"><button id="selChatBtn"><i class="ph ph-chats-circle" aria-hidden="true"></i>聊聊这句</button><button id="selUnclearBtn" title="带着选中文字一起想，这一轮不改正文">说不清这里</button></div>
+<div class="sel-btn" id="selBtn" role="group" aria-label="与助手聊选中文字"><button id="selChatBtn"><i class="ph ph-chats-circle" aria-hidden="true"></i>聊聊这句</button><button id="selUnclearBtn" title="带着选中文字一起想，这一轮不改正文">说不清这里</button></div>
 
 <dialog id="agreementDialog" aria-labelledby="agreementHeading">
   <form id="agreementForm">
@@ -231,7 +194,7 @@
         <i class="ph ph-palette"></i><span>外观<small>纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
       </button>
       <div class="settings-item" id="reviewRow" title="点击整行或开关切换修改预览">
-        <i class="ph ph-eye"></i><span>修改先预览<small>并肩的修改先呈现，应用后才生效</small></span>
+        <i class="ph ph-eye"></i><span>修改先预览<small>助手的修改先呈现，应用后才生效</small></span>
         <button id="reviewToggle" class="pill-toggle" title="切换修改预览">开</button>
       </div>
       <button class="settings-item" data-settings-view="persona">
@@ -286,14 +249,18 @@
   </div>
   <div class="settings-view" id="settingsPersona">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>陪伴人格</h3><span class="settings-status" id="personaStatus"></span></div>
-    <textarea id="personaEditor" spellcheck="false" style="height:180px; resize:vertical; font-size:12px;" placeholder="留空使用默认人格「并肩」"></textarea>
-    <div class="hint">定义模型的角色、性格与说话方式，每次对话即时生效；操作纪律与工具规则不受影响。清空保存＝恢复默认。只存在本机浏览器里。</div>
-    <div class="row"><button id="personaSave">保存人格</button><button id="personaReset">恢复默认人格</button></div>
+    <label class="identity-label" for="companionName">名字</label>
+    <input id="companionName" type="text" maxlength="32" autocomplete="off" placeholder="你想怎么称呼它？">
+    <div class="hint">留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。</div>
+    <label class="identity-label" for="personaEditor">陪伴人格</label>
+    <textarea maxlength="6000" id="personaEditor" spellcheck="false" style="height:180px; resize:vertical; font-size:12px;" placeholder="留空使用默认人格"></textarea>
+    <div class="hint">名字独立设置；恢复默认人格会将名字设为「并肩」，下方描述不包含名字。保存后随当前用户同步，下一轮对话生效。旧浏览器人格需点保存才同步。</div>
+    <div class="row"><button id="personaSave">保存</button><button id="personaReset">恢复默认人格</button><button id="personaReload">重新读取</button></div>
   </div>
   <div class="settings-view" id="settingsMemory">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus"></span></div>
     <textarea id="memoryEditor" spellcheck="false" placeholder="正在读取长期记忆…"></textarea>
-    <div class="hint">这是你和并肩共同维护的跨会话记忆。修改后保存，下一轮对话开始生效。</div>
+    <div class="hint">这是你与助手共同维护的跨会话记忆。修改后保存，下一轮对话开始生效。</div>
     <div class="row"><button id="memorySave">保存长期记忆</button><button id="memoryReload">重新读取</button></div>
   </div>
 </div>

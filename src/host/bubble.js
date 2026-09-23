@@ -29,19 +29,6 @@ function loadBubblePos(){
   try{ return JSON.parse(localStorage.getItem("alongside.bubblePos") || "{}"); }catch(e){ return {}; }
 }
 
-/* ---------- 小家伙的状态（先接状态机，动画以后再换） ---------- */
-let mascotT = null;
-
-function setMascot(s){
-  document.querySelectorAll(".mascot").forEach(m => m.dataset.state = s);
-}
-
-function mascotTalk(){
-  setMascot("talk");
-  clearTimeout(mascotT);
-  mascotT = setTimeout(()=> setMascot(state.mode === "quiet" ? "sleep" : "listen"), 2800);
-}
-
 /* ---------- 拖动 ---------- */
 const handle = $("#dragHandle");
 
@@ -245,7 +232,7 @@ export function bindBubble(){
   window.addEventListener("resize", fitPlaceholderHeight);
 }
 
-export { fitPlaceholderHeight, loadBubblePos, mascotTalk, placeBubbleDefault, setMascot, toggleBubble };
+export { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, toggleBubble };
 
 
 
