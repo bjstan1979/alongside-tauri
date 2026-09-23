@@ -4353,6 +4353,8 @@ body:has(#practiceGuide:not([hidden])) .page {
   padding: 24px 0 10px;
   border-top: 1px solid var(--line);
   margin-top: 18px;
+  cursor: text;
+  user-select: none;
 }
 .note-section-heading h2 {
   font: 500 18px/1.6 var(--font-serif);

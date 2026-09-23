@@ -23,6 +23,31 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   console.log('types',await page.evaluate(()=>__alongsideBN.getDocument().map(b=>[b.type,b.props])));
   await page.locator('.note-section-heading').first().waitFor();
   assert.equal(await page.locator('.note-section-heading').count(),4);
+  // Clicking section chrome must land in real editable content, never select its description.
+  for(const key of ['thoughts','jottings','sources','questions']){
+   for(const part of ['h2','p']){
+    await page.locator(`[data-section="${key}"] ${part}`).click();
+    assert.equal(await page.evaluate(key=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section===key);return e.getTextCursorPosition().block.id===s.children[0].id;},key),true);
+    await page.keyboard.type('focus-test');
+    assert.equal(await page.evaluate(key=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section===key);return s.children[0].content.map(x=>x.text||'').join('');},key),'focus-test');
+    await page.evaluate(key=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section===key);e.updateBlock(s.children[0],{content:[]});},key);
+   }
+   await page.locator(`.note-section-heading[data-section="${key}"]`).click({position:{x:5,y:5}});
+   assert.equal(await page.evaluate(key=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section===key);return e.getTextCursorPosition().block.id===s.children[0].id;},key),true,'section padding focuses its own body');
+  }
+  const focusOriginal=await page.evaluate(()=>{
+   const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section==='thoughts'),original=s.children;
+   e.updateBlock(s,{children:[{type:'paragraph',content:'First paragraph'},{type:'paragraph',content:'Second paragraph'}]});return original;
+  });
+  await page.getByText('Second paragraph',{exact:true}).click({position:{x:25,y:10}});
+  await page.waitForFunction(()=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section==='thoughts');return e.getTextCursorPosition().block.id===s.children[1].id;});
+  assert.equal(await page.evaluate(()=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section==='thoughts');return e.getTextCursorPosition().block.id===s.children[1].id;}),true,'body click must not jump to first paragraph');
+  await page.keyboard.press('Home');await page.keyboard.press('Shift+End');
+  assert.equal(await page.evaluate(()=>window.getSelection().toString()),'Second paragraph','native text selection remains usable');
+  await page.evaluate(()=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section==='thoughts');e.updateBlock(s,{children:[{type:'divider'}]});});
+  await page.locator('[data-section="thoughts"] h2').click();await page.keyboard.type('After media');
+  assert.equal(await page.evaluate(()=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section==='thoughts');return s.children[1].content[0].text;}),'After media','non-text-only section gains an editable paragraph');
+  await page.evaluate(children=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section==='thoughts');e.updateBlock(s,{children});},focusOriginal);
   const call=(name,args={})=>page.evaluate(({name,args})=>executeToolCall({function:{name,arguments:JSON.stringify(args)}}),{name,args});
   let r=await call('update_note_section',{section:'thoughts',markdown:'新的理解',reply:'留下一个想法'});assert.equal(r.ok,false);assert.match(r.error,/read_workspace/);
   await call('read_workspace');

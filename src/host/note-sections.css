@@ -17,7 +17,7 @@
 .section-note #pmHost .bn-editor > .bn-block-group > .bn-block-outer:has([data-section="questions"]){grid-column:2;grid-row:3;}
 .section-note #pmHost .bn-block:has(> .node-noteSection) > .bn-block-group{margin-left:0;border-left:0;padding-left:0;}
 .section-note #pmHost [data-content-type="noteSection"]{padding:0;display:block;width:100%;}
-.note-section-heading{padding:24px 0 10px;border-top:1px solid var(--line);margin-top:18px;}
+.note-section-heading{padding:24px 0 10px;border-top:1px solid var(--line);margin-top:18px;cursor:text;user-select:none;}
 .note-section-heading h2{font:500 18px/1.6 var(--font-serif);color:var(--ink);margin:0;}
 .note-section-heading p{font:12px/1.7 var(--font);color:var(--ink-2);margin:5px 0 8px;}
 .section-capacity{border:0;background:transparent;color:var(--ink-2);font:12px/1.6 var(--font);font-variant-numeric:tabular-nums;padding:2px 0;cursor:pointer;text-align:left;}
