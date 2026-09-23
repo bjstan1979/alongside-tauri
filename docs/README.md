@@ -10,7 +10,6 @@
 | `_tb.js` / `antigravity-fixture.cjs` | 回归公共底座与模型接入测试夹具 |
 | `e2e/` / `e2e-lifecycle-ai.js` | 历史手动验收素材，使用前需复核（见下文） |
 | `../scripts/` | 开发辅助脚本与 Git 钩子 |
-| `../openwiki/` | 自动生成的代码证据索引，不手工维护 |
 | `../vendor/` / `../bn-assets/` | 页面实际加载的本地依赖与字体 |
 
 根目录中的 `alongside-host.js`、`alongside-md.js`、`alongside-pm.js` 及其样式是发布产物，由页面直接加载，不是临时文件。`node_modules/` 是本地运行与构建依赖，也不作为垃圾清理。
