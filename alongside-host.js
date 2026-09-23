@@ -7520,6 +7520,10 @@ ${md2}
     if (pane) pane.hidden = true;
     document.dispatchEvent(new Event("alongside:reader-closed"));
   }
+  function closeReaderAndSaveProgress() {
+    if (reader) persistProgress(reader).catch((e) => showToast(e.message));
+    closeReader();
+  }
   async function persistProgress(snapshot) {
     if (!snapshot || !materials.some((r) => r.id === snapshot.ref.id)) return;
     const body = { id: snapshot.ref.id, note_uid: snapshot.uid, chapter: snapshot.chapter, block: snapshot.block };
@@ -7631,15 +7635,7 @@ ${md2}
         uploadReferences([...e.dataTransfer.files]);
       }
     });
-    $("#readerBack").addEventListener("click", () => {
-      persistProgress(reader).catch((e) => showToast(e.message));
-      closeReader();
-    });
-    $("#readerClose").addEventListener("click", () => {
-      persistProgress(reader).catch((e) => showToast(e.message));
-      closeReader();
-      document.dispatchEvent(new Event("alongside:close-materials"));
-    });
+    $("#readerBack").addEventListener("click", closeReaderAndSaveProgress);
     $("#readerChapter").addEventListener("change", () => openReference(reader.ref.id, Number($("#readerChapter").value), 0).catch((e) => showToast(e.message)));
     $("#readerStart").addEventListener("click", () => openReference(reader.ref.id, reader.chapter, 0).catch((e) => showToast(e.message)));
     $("#readerMore").addEventListener("click", async () => {
@@ -12731,19 +12727,24 @@ ${md2}
     return !$("#materialsPanel").hidden;
   }
   function setOpen(open) {
-    const changed = visible() !== open;
-    $("#materialsPanel").hidden = !open;
+    const panel = $("#materialsPanel"), reopen = $("#materialsReopen");
+    const changed = visible() !== open, focusWasInside = panel.contains(document.activeElement), focusWasReopen = document.activeElement === reopen;
+    panel.hidden = !open;
+    reopen.hidden = open;
     document.body.classList.toggle("materials-open", open);
     if (changed && state.booted) avoidMaterials(open);
     $("#referencesBtn").setAttribute("aria-expanded", String(open));
+    reopen.setAttribute("aria-expanded", String(open));
     try {
       localStorage.setItem("alongside.materials.open", open ? "1" : "0");
     } catch {
     }
     if (!open) {
-      closeReader();
+      closeReaderAndSaveProgress();
       readerSequence++;
     } else refresh().catch((e) => showToast(e.message));
+    if (changed && focusWasInside && !open) reopen.focus({ preventScroll: true });
+    if (changed && focusWasReopen && open) $("#materialsClose").focus({ preventScroll: true });
   }
   function switchView(next) {
     if (next !== "form") invalidateTaskForm();
@@ -13064,6 +13065,7 @@ ${md2}
       }
     });
     $("#materialsClose").addEventListener("click", () => setOpen(false));
+    $("#materialsReopen").addEventListener("click", () => setOpen(true));
     $("#materialsTab").addEventListener("click", () => switchView("materials"));
     $("#tasksTab").addEventListener("click", () => switchView("tasks"));
     $("#materialsFilter").addEventListener("input", renderMaterials);

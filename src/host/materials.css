@@ -1,6 +1,10 @@
 :root{ --materials-width:380px; }
 .materials-panel{position:fixed;right:0;top:var(--toolbar-height);bottom:0;width:var(--materials-width);z-index:10;display:flex;flex-direction:column;min-width:0;background:var(--paper);border-left:1px solid var(--line);color:var(--ink);}
 .materials-panel [hidden],.materials-panel[hidden]{display:none!important;}
+.materials-reopen{position:fixed;right:0;top:calc(var(--toolbar-height) + 18px);z-index:11;width:32px;height:52px;padding:0 0 2px;border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;background:var(--paper);color:var(--ink-2);font:24px/1 var(--font);box-shadow:-3px 3px 12px rgba(0,0,0,.07);cursor:pointer;}
+.materials-reopen[hidden]{display:none!important;}
+.materials-reopen:hover{color:var(--accent);background:var(--accent-soft);}
+.materials-reopen:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .materials-head{display:flex;justify-content:space-between;align-items:center;padding:17px 22px 10px;}
 .materials-head h2{font:600 14px var(--font);margin:0;}
 .materials-head button{font-size:25px;}
@@ -78,5 +82,5 @@ body[data-theme=night] .task-diff ins{background:#2c4035;color:#a8d2b3;}
 #readerTaskActions{padding:0 20px 10px;margin:0;}
 #readerTaskActions .reply-append{margin:0;}
 #readerTaskActions .reply-append button{display:grid;place-items:center;width:32px;height:30px;padding:0;}
-@media(max-width:900px){.materials-panel{width:100%;z-index:35;}.materials-resize{display:none;}.materials-open .page{margin-right:0;visibility:hidden;}.materials-open .bubble,.materials-open #orb{z-index:45;}}
-@media print{.materials-panel{display:none!important;}.materials-open .page,.reading-open .page{margin:0;padding:0;visibility:visible;}.materials-open #pmHost{padding:0;}}
+@media(max-width:900px){.materials-panel{width:100%;z-index:35;}.materials-reopen{z-index:34;}.materials-resize{display:none;}.materials-open .page{margin-right:0;visibility:hidden;}.materials-open .bubble,.materials-open #orb{z-index:45;}}
+@media print{.materials-panel,.materials-reopen{display:none!important;}.materials-open .page,.reading-open .page{margin:0;padding:0;visibility:visible;}.materials-open #pmHost{padding:0;}}

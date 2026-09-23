@@ -1,7 +1,7 @@
 import { $,el,showToast } from './dom.js';
 import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
 import { state,workspaceScope } from './state.js';
-import { refreshReferences,openReference,closeReader,isReferencePending,toggleReferencePending,deleteReference } from './references.js';
+import { refreshReferences,openReference,closeReader,closeReaderAndSaveProgress,isReferencePending,toggleReferencePending,deleteReference } from './references.js';
 import { renderChatMarkdown } from './chat-markdown.js';
 import { offerReplyAppend } from './messages.js';
 import { avoidMaterials } from './bubble.js';
@@ -21,12 +21,16 @@ async function request(path='',body){
 }
 function visible(){return !$('#materialsPanel').hidden;}
 function setOpen(open){
-  const changed=visible()!==open;
-  $('#materialsPanel').hidden=!open;document.body.classList.toggle('materials-open',open);
+  const panel=$('#materialsPanel'),reopen=$('#materialsReopen');
+  const changed=visible()!==open,focusWasInside=panel.contains(document.activeElement),focusWasReopen=document.activeElement===reopen;
+  panel.hidden=!open;reopen.hidden=open;document.body.classList.toggle('materials-open',open);
   if(changed&&state.booted)avoidMaterials(open);
   $('#referencesBtn').setAttribute('aria-expanded',String(open));
+  reopen.setAttribute('aria-expanded',String(open));
   try{localStorage.setItem('alongside.materials.open',open?'1':'0');}catch{}
-  if(!open){closeReader();readerSequence++;}else refresh().catch(e=>showToast(e.message));
+  if(!open){closeReaderAndSaveProgress();readerSequence++;}else refresh().catch(e=>showToast(e.message));
+  if(changed&&focusWasInside&&!open)reopen.focus({preventScroll:true});
+  if(changed&&focusWasReopen&&open)$('#materialsClose').focus({preventScroll:true});
 }
 function switchView(next){
   if(next!=='form')invalidateTaskForm();
@@ -160,6 +164,7 @@ export function bindMaterials(){
   document.addEventListener('alongside:reader-open',e=>{view='reader';setOpen(true);for(const selector of ['#materialsListView','#tasksListView','#taskForm','#taskRunView'])$(selector).hidden=true;readerActions(e.detail).catch(err=>{$('#materialsStatus').textContent=err.message;});});
   document.addEventListener('alongside:reader-closed',()=>{readerSequence++;if(view==='reader'){view='materials';$('#materialsListView').hidden=false;$('#materialsTab').setAttribute('aria-pressed','true');$('#tasksTab').setAttribute('aria-pressed','false');}});
   $('#materialsClose').addEventListener('click',()=>setOpen(false));
+  $('#materialsReopen').addEventListener('click',()=>setOpen(true));
   $('#materialsTab').addEventListener('click',()=>switchView('materials'));$('#tasksTab').addEventListener('click',()=>switchView('tasks'));
   $('#materialsFilter').addEventListener('input',renderMaterials);$('#materialsUpload').addEventListener('click',()=>$('#referenceFile').click());
   $('#taskNew').addEventListener('click',()=>newTask().catch(e=>showToast(e.message)));

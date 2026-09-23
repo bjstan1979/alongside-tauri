@@ -167,6 +167,10 @@ export function closeReader(){
   document.body.classList.remove('reading-open');const pane=$('#referenceReader');if(pane)pane.hidden=true;
   document.dispatchEvent(new Event('alongside:reader-closed'));
 }
+export function closeReaderAndSaveProgress(){
+  if(reader)persistProgress(reader).catch(e=>showToast(e.message));
+  closeReader();
+}
 async function persistProgress(snapshot){
   if(!snapshot || !materials.some(r=>r.id===snapshot.ref.id))return;
   const body={id:snapshot.ref.id,note_uid:snapshot.uid,chapter:snapshot.chapter,block:snapshot.block};
@@ -213,8 +217,7 @@ export function bindReferences(){
   const bubble=$('#bubble');bubble.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();bubble.classList.add('reference-drag');}});
   bubble.addEventListener('dragleave',()=>bubble.classList.remove('reference-drag'));
   bubble.addEventListener('drop',e=>{bubble.classList.remove('reference-drag');if(e.dataTransfer?.files.length){e.preventDefault();uploadReferences([...e.dataTransfer.files]);}});
-  $('#readerBack').addEventListener('click',()=>{persistProgress(reader).catch(e=>showToast(e.message));closeReader();});
-  $('#readerClose').addEventListener('click',()=>{persistProgress(reader).catch(e=>showToast(e.message));closeReader();document.dispatchEvent(new Event('alongside:close-materials'));});
+  $('#readerBack').addEventListener('click',closeReaderAndSaveProgress);
   $('#readerChapter').addEventListener('change',()=>openReference(reader.ref.id,Number($('#readerChapter').value),0).catch(e=>showToast(e.message)));
   $('#readerStart').addEventListener('click',()=>openReference(reader.ref.id,reader.chapter,0).catch(e=>showToast(e.message)));
   $('#readerMore').addEventListener('click',async()=>{

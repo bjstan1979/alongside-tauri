@@ -3372,6 +3372,34 @@ body[data-theme=night] #revisionDialog {
 .materials-panel[hidden] {
   display: none !important;
 }
+.materials-reopen {
+  position: fixed;
+  right: 0;
+  top: calc(var(--toolbar-height) + 18px);
+  z-index: 11;
+  width: 32px;
+  height: 52px;
+  padding: 0 0 2px;
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 24px/1 var(--font);
+  box-shadow: -3px 3px 12px rgba(0, 0, 0, .07);
+  cursor: pointer;
+}
+.materials-reopen[hidden] {
+  display: none !important;
+}
+.materials-reopen:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.materials-reopen:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .materials-head {
   display: flex;
   justify-content: space-between;
@@ -3799,6 +3827,9 @@ body[data-theme=night] .task-diff ins {
     width: 100%;
     z-index: 35;
   }
+  .materials-reopen {
+    z-index: 34;
+  }
   .materials-resize {
     display: none;
   }
@@ -3812,7 +3843,8 @@ body[data-theme=night] .task-diff ins {
   }
 }
 @media print {
-  .materials-panel {
+  .materials-panel,
+  .materials-reopen {
     display: none !important;
   }
   .materials-open .page,
