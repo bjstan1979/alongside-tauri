@@ -172,6 +172,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
             // 初始播种/全量替换不触发 onTransaction；等真实文档落地后再同步名称。
             updateWatch();
             resetProactiveContext();
+            window.dispatchEvent(new Event('alongside:ready'));
           },
           onTransaction: (tr) => {
             // PM doc 变化：blockId 修正、保存；背景观察另外只认真实输入事件。
@@ -202,6 +203,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
       console.log("[PM] ProseMirror 主编辑器已启动，doc节点数:", window.pmView.state.doc.childCount);
       bindDragSelecting();
       window.pmView.focus();
+      window.dispatchEvent(new Event('alongside:ready'));
     }catch(e){
       console.error("[PM] 启动失败:", e.message);
       pmHost.innerHTML = '<div style="padding:24px;color:var(--ink-3);font-size:14px">编辑器加载失败：' +
@@ -219,6 +221,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
 await restoreHistory();
 /* 修订账本启动接线：播种期结束（此后 setEditorHTML/用户编辑开始入账），读取微状态 */
 state.booted = true;
+window.dispatchEvent(new Event('alongside:ready'));
 loadAgentReadSeq();
 refreshRevisionSeq();
 // 库/本地版本冲突询问：等对话历史恢复完再出，避免淹没在恢复消息里

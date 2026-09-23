@@ -21,6 +21,9 @@ import { bindReferences } from './host/references.js';
 import './host/references.css';
 import { bindMaterials } from './host/materials.js';
 import './host/materials.css';
+import './host/guide.css';
+import {bindGuide} from './host/guide.js';
+import {bindProtection} from './host/protection.js';
 
 // Bind after every module is initialized; only then restore the session/editor.
 bindLogging();
@@ -40,4 +43,6 @@ bindNotesList();
 bindFormatting();
 bindReferences();
 bindMaterials();
+bindProtection();
+bindGuide();
 startHost();

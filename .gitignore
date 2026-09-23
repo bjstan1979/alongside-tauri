@@ -35,3 +35,7 @@ memory-*.md
 
 # Local self-signed HTTPS certificate and private key
 .alongside-tls/
+
+# Automatic data protection: private state and default snapshot directory
+.alongside-backup*.json*
+.alongside-backups/

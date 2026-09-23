@@ -1,0 +1,41 @@
+.learning-dialog{margin:auto;border:1px solid var(--line,#ddd);border-radius:18px;padding:28px;background:var(--paper);color:var(--ink);width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 40px);box-sizing:border-box;box-shadow:0 24px 80px #0003;line-height:1.8;overflow:auto}
+.learning-dialog::backdrop{background:#1118;backdrop-filter:blur(4px)}
+.learning-dialog h1{font-size:clamp(28px,4vw,42px);font-weight:550;line-height:1.45;letter-spacing:-.025em;margin:20px 0}
+.learning-dialog h2,.learning-dialog h3{margin:0 0 12px;font-weight:550}
+.learning-dialog header,.learning-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.learning-dialog footer{justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--line,#8884)}
+.learning-dialog button,.practice-guide button{border:1px solid var(--line,#8884);background:var(--paper);color:var(--ink-2);padding:8px 13px;border-radius:8px;cursor:pointer;font:inherit;line-height:1.4}
+.learning-dialog button:hover,.practice-guide button:hover{background:var(--accent-soft);color:var(--accent)}
+.learning-dialog button:focus-visible,.practice-guide button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.learning-dialog button:disabled{opacity:.5;cursor:wait}
+.learning-dialog .learning-primary{background:var(--accent);color:white;border-color:var(--accent)}
+.learning-kicker{font-size:12px;letter-spacing:.08em;color:var(--accent);margin:0}
+.learning-muted{font-size:12px;color:var(--ink-2);line-height:1.8}
+.welcome-dialog{width:min(600px,calc(100vw - 32px));padding:40px}
+.welcome-copy{font-size:16px;line-height:1.9;margin-bottom:24px}
+.welcome-dialog .learning-actions{margin:22px 0 14px}
+.learning-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.help-layout{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px;margin-top:16px}
+.help-layout nav{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.help-layout nav button{text-align:left;border-color:transparent;font-size:13px}
+.help-layout nav button[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
+.help-layout article p{color:var(--ink-2);font-size:14px;line-height:2;margin:12px 0 24px}
+.practice-guide{width:min(660px,calc(100vw - 500px));margin:16px 0 0 max(24px,calc((100vw - 780px)/2));padding:12px 20px;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:10px;box-sizing:border-box;font-size:12px;color:var(--ink-2)}
+.practice-guide .learning-actions{margin-top:10px}
+body:has(#practiceGuide:not([hidden])) .page{height:calc(100dvh - var(--toolbar-height) - var(--practice-height,120px))}
+.practice-guide[hidden],.learning-dialog [hidden],.practice-guide [hidden],#backupSettings[hidden]{display:none!important}
+.practice-guide strong{font-weight:600;color:var(--ink)}
+.practice-guide p{margin:4px 0 0;max-width:580px}
+.backup-status{padding:16px 0;border-bottom:1px solid var(--line,#8884)}
+.backup-status p{margin:4px 0;color:var(--ink-2);font-size:13px;overflow-wrap:anywhere}
+.backup-error{color:var(--danger,#b45309)!important}
+.backup-records{padding-left:22px;font-size:12px;color:var(--ink-2);max-height:200px;overflow:auto}
+.backup-records code{font-size:11px;overflow-wrap:anywhere}
+.settings{max-height:calc(100dvh - 84px);overflow:auto}
+.settings-home{gap:6px}
+.settings-home > .settings-item{padding:9px 12px}
+.settings-utilities{display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+.settings-utilities .settings-item{flex:1;min-width:0;gap:6px;padding:6px 8px;font-size:12px;border-color:transparent}
+#backupSettings[data-attention=true]{color:var(--danger,#b45309);border-color:currentColor}
+@media(max-width:900px){.practice-guide{margin:16px 12px 0;width:calc(100% - 24px)}}
+@media(max-width:680px){.learning-dialog{padding:20px}.welcome-dialog{padding:28px 24px}.help-layout{grid-template-columns:1fr;gap:16px}.help-layout nav{flex-direction:row;overflow-x:auto;padding-bottom:8px}.help-layout nav button{white-space:nowrap}.learning-dialog footer{flex-wrap:wrap}}

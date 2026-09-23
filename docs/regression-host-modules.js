@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
 const root = path.resolve(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-host-modules-'));
-for (const file of ['alongside-antigravity.js', 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js', 'alongside-core.js', 'alongside-bridge.js',
+for (const file of ['alongside-antigravity.js', 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js', 'alongside-core.js', 'alongside-bridge.js',
   'alongside-notes.html', 'alongside-host.js', 'alongside-host.css', 'alongside-md.js',
   'alongside-pm.js', 'alongside-pm.css', 'bn-assets', 'vendor']) {
   fs.cpSync(path.join(root, file), path.join(tmp, file), { recursive: true });
@@ -83,7 +83,7 @@ async function until(fn) {
     await page.locator('#cfgThinking').selectOption('high');
     await page.locator('#cfgSave').click();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('alongside.cfg')).reasoning_effort), 'high');
-    await page.locator('#bInput').click();
+    await page.locator('.page').click({position:{x:10,y:10}});
     await page.locator('.document-actions summary').click();
     await page.locator('#bInput').click();
     assert.equal(await page.locator('.document-actions').evaluate(e => e.open), false);

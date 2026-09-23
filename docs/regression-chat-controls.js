@@ -19,7 +19,7 @@ async function until(fn){
 }
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"alongside-controls-"));
-  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js',"alongside-core.js","alongside-bridge.js","alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-pm.css","alongside-md.js","bn-assets","vendor"])
+  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js',"alongside-core.js","alongside-bridge.js","alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-pm.css","alongside-md.js","bn-assets","vendor"])
     fs.cpSync(path.join(__dirname,"..",f),path.join(tmp,f),{recursive:true});
   const probe=http.createServer();const port=await listen(probe);await new Promise(r=>probe.close(r));
   const token="controls-isolated-test", base="http://127.0.0.1:"+port;
@@ -67,7 +67,9 @@ async function until(fn){
     check("nested export menu stays usable",await menu.evaluate(e=>e.open) && await page.locator("#exportDrop").evaluate(e=>e.classList.contains("open")));
     await page.locator("#settingsBtn").click();
     check("outside settings click closes both menus without swallowing click",!await menu.evaluate(e=>e.open) && !await page.locator("#exportDrop").evaluate(e=>e.classList.contains("open")) && await page.locator("#settings").evaluate(e=>e.classList.contains("open")));
-    await input.click();await summary.click();await input.click();
+    // Settings now includes guide/backup links and can cover chat. Close it via
+    // a genuinely outside point before testing the smaller document menu.
+    await page.locator('.page').click({position:{x:10,y:10}});await summary.click();await input.click();
     check("outside input click closes menu",!await menu.evaluate(e=>e.open));
     await summary.click();await page.keyboard.press("Escape");
     check("Escape closes and returns focus",!await menu.evaluate(e=>e.open) && await summary.evaluate(e=>e===document.activeElement));

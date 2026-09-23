@@ -36,7 +36,7 @@ const waitPort = async (port, tries = 50) => {
 (async () => {
   /* ---- 隔离桥接：临时目录 + 随机端口 + 全新库 ---- */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-regtest-"));
-  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js',"alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js',"alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   /* BN 构建产物字体等资源 */
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });

@@ -752,7 +752,11 @@ const api = {
         if(kind === "replace_all"){
           const blocks = await mdBlocks(op.markdown, i, kind);
           const keepTitle = doc()[0] && doc()[0].type === "heading" ? [doc()[0]] : [];
-          editor.replaceBlocks(doc().slice(keepTitle.length), blocks.length ? blocks : [{ type: "paragraph" }]);
+          const targets=doc().slice(keepTitle.length), replacements=blocks.length ? blocks : [{ type: "paragraph" }];
+          // A brand-new note may contain only its title (empty HTML paragraphs
+          // are normalized away). BlockNote cannot replace an empty block set.
+          if(targets.length)editor.replaceBlocks(targets,replacements);
+          else editor.insertBlocks(replacements,keepTitle[0],'after');
           continue;
         }
         const needsTarget = !["append", "prepend"].includes(kind);

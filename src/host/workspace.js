@@ -35,14 +35,8 @@ function deriveNoteName(){
 }
 
 /* ---------- 持久化 ---------- */
-const SEED = `
-<p class="h">《卡片笔记写作法》读书会筹备</p>
-<p>上周说好的事，今天先把想法倒出来，不求顺序。</p>
-<p>这本书最打动我的一点：知识不该被存进抽屉，而应该被放在能被再次找到的地方。卢曼的卡片盒之所以有效，是因为每张卡片都被迫和其他卡片发生关系，孤立的知识等于没有知识。</p>
-<p>那么我们的读书会要不要也用卡片盒的方法来准备？每个人先写三张卡片，会上再连线？</p>
-<p>待办：分工和时间还没定，周四前要发出通知。</p>
-<p>另外我在想，是不是可以邀请隔壁组的人，他们对「个人知识管理」这个话题一直有兴趣。</p>
-`.trim();
+// Fresh workspaces start with the user's words, never a prewritten demo note.
+const SEED = '<p class="note-title">未命名笔记</p><p></p>';
 
 let dbSaveTimer = null;
 
@@ -290,7 +284,7 @@ function loadNote(){
     state.noteUid = state.noteUid || createNoteUid(); state.noteId = null; state.noteVersion = null;
   }
   // 只要存过内容就用它（htmlToDoc 能把纯文本/无 <p 的存档包回段落），
-  // 只有从未存过才用示例 SEED——不再静默丢弃不合规存档
+  // 只有从未存过才用空白 SEED——不再静默丢弃不合规存档
   editorSeed = (saved && saved.trim()) ? saved : SEED;
   editorDocumentSeed = AlongsideCore.document(envelope?.document);
   saveStatus.local = !!saved;

@@ -54,25 +54,40 @@ function showTokenModal(){
   ov.id = "tokModal";
   ov.style.cssText = "position:fixed;inset:0;background:rgba(20,22,30,.38);backdrop-filter:blur(20px) saturate(120%);-webkit-backdrop-filter:blur(20px) saturate(120%);display:flex;align-items:center;justify-content:center;z-index:9999";
   ov.innerHTML =
-    '<div style="background:rgba(255,255,255,.9);border-radius:14px;padding:22px 24px;width:min(92vw,430px);box-shadow:0 18px 60px rgba(0,0,0,.28);font-family:inherit">' +
-    '<div style="font-weight:700;font-size:15px;margin-bottom:6px">并肩桥接需要访问令牌</div>' +
-    '<div style="color:#666;font-size:12.5px;line-height:1.7;margin-bottom:12px">令牌在运行 alongside-bridge.js 的终端里打印（也保存在桥接目录的 .alongside-token 文件）。粘贴一次，本浏览器会记住，无需重复输入。</div>' +
+    '<div role="dialog" aria-modal="true" aria-labelledby="tokTitle" style="background:var(--paper,#fff);color:var(--ink,#222);border-radius:14px;padding:22px 24px;width:min(92vw,430px);box-shadow:0 18px 60px rgba(0,0,0,.28);font-family:inherit">' +
+    '<div id="tokTitle" style="font-weight:700;font-size:15px;margin-bottom:6px">连接你的并肩工作区</div>' +
+    '<div style="color:var(--ink-2,#666);font-size:12.5px;line-height:1.7;margin-bottom:12px">粘贴工作区管理员提供的访问令牌。自行部署时可在项目的 .alongside-token 文件中找到。它用于连接笔记服务，不是模型 API Key；连接后再到设置中选择模型。本浏览器会记住令牌。</div>' +
     '<input id="tokInput" type="password" placeholder="粘贴访问令牌" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #ddd;border-radius:9px;font-size:13px">' +
-    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +
+    '<p id="tokError" role="status" style="font-size:12px;color:var(--ink-2)"></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +
     '<button id="tokCancel" style="padding:7px 14px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer">取消</button>' +
-    '<button id="tokSave" style="padding:7px 14px;border-radius:8px;border:0;background:var(--accent,#4f6ef7);color:#fff;cursor:pointer">保存并刷新</button>' +
+    '<button id="tokSave" style="padding:7px 14px;border-radius:8px;border:0;background:var(--accent,#4f6ef7);color:#fff;cursor:pointer">连接工作区</button>' +
     '</div></div>';
   document.body.appendChild(ov);
-  const close = () => ov.remove();
+  const previousFocus=document.activeElement;
+  const close = () => {ov.remove();previousFocus?.focus();};
   ov.querySelector("#tokCancel").addEventListener("click", close);
-  const save = () => {
+  let saving=false;
+  const save = async () => {
+    if(saving)return;
     const v = ov.querySelector("#tokInput").value.trim();
     if(!v) return;
-    try{ localStorage.setItem(TOKEN_KEY, v); }catch(e){}
-    location.reload();
+    saving=true;ov.querySelector('#tokSave').disabled=true;
+    ov.querySelector('#tokError').textContent='正在连接…';
+    try{
+      const r=await fetch(BRIDGE_URL+'/api/session',{headers:{'X-Alongside-Token':v},signal:AbortSignal.timeout(10000)});
+      if(!ov.isConnected)return;
+      if(r.status===401)throw Error('令牌不正确，请核对后重试。笔记未被改动。');
+      if(!r.ok)throw Error('工作区服务暂不可用（HTTP '+r.status+'），请检查服务。');
+      localStorage.setItem(TOKEN_KEY,v);location.reload();
+    }catch(e){if(ov.isConnected)ov.querySelector('#tokError').textContent=/令牌|HTTP/.test(e.message)?e.message:'无法连接工作区服务，请检查地址、网络和服务是否运行。';}
+    finally{saving=false;ov.querySelector('#tokSave').disabled=false;}
   };
   ov.querySelector("#tokSave").addEventListener("click", save);
   ov.querySelector("#tokInput").addEventListener("keydown", e => { if(e.key === "Enter") save(); });
+  ov.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();close();}
+    if(e.key==='Tab'){const nodes=[...ov.querySelectorAll('input,button')].filter(n=>!n.disabled);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
+  });
   setTimeout(() => ov.querySelector("#tokInput").focus(), 50);
 }
 

@@ -31,6 +31,14 @@ module.exports = async function __tb(page, token){
 /* The modular host has no ambient globals. Legacy regression assertions opt in
    to live getters and a small set of existing fault-injection setters only. */
 module.exports.hostHarness = async function(page){
+  // Legacy suites exercise existing users. Onboarding has its own fresh-browser
+  // suite without this override; do not add test-only switches to shipped code.
+  await page.route('**/api/guide',async route=>{
+    if(route.request().method()!=='GET')return route.continue();
+    const response=await route.fetch();
+    if(!response.ok())return route.fulfill({response});
+    await route.fulfill({response,json:{...await response.json(),welcomed:1}});
+  });
   await page.addInitScript(() => {
     window.__ALONGSIDE_TEST_HOOK__ = bindings => {
       Object.defineProperties(window, Object.getOwnPropertyDescriptors(bindings));
