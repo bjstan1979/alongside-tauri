@@ -17,10 +17,11 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
     const system=body.request.systemInstruction?.parts.map(p=>p.text||'').join('')||'';
     if(system.includes('你正在执行用户明确安排的后台任务')){
       const response=parts.find(p=>p.functionResponse),rid=/ref-[a-f0-9-]{36}/.exec(system)?.[0];
-      const report='# 独立调研成果\n\n阅读后的 **重要结论**，保留给你选择。\n\n| 主题 | 发现 |\n| --- | --- |\n| 共读 | 慢慢理解 |\n\n<script>window.taskXSS=1</script>';
-      const output=send({content:{parts:response?[{text:report}]:[{functionCall:{name:'read_note',args:{}},thoughtSignature:'task-signature'},...(rid?[{functionCall:{name:'read_reference',args:{id:rid}},thoughtSignature:'ref-signature'}]:[])]},finishReason:'STOP'});
+      const previous=system.includes('这是周期任务');
+      const report='# 独立调研成果\n\n阅读后的 **重要结论**，保留给你选择。\n\n'+(previous?'## 本次新增\n\n新的证据改变了之前的判断。\n\n':'')+'| 主题 | 发现 |\n| --- | --- |\n| 共读 | 慢慢理解 |\n\n<script>window.taskXSS=1</script>';
+      const output=send({content:{parts:response?[{text:report}]:[{functionCall:{name:'read_note',args:{}},thoughtSignature:'task-signature'},...(previous?[{functionCall:{name:'read_previous',args:{}},thoughtSignature:'previous-signature'}]:[]),...(rid?[{functionCall:{name:'read_reference',args:{id:rid}},thoughtSignature:'ref-signature'}]:[])]},finishReason:'STOP'});
       if(response){assert.equal(parts.find(p=>p.functionCall).thoughtSignature,'task-signature');assert.equal(response.functionResponse.name,'read_note');}
-      if(response&&(system.includes('task-wait')||system.includes('task-stop')))return new Response(new ReadableStream({start(c){
+      if(response&&(system.includes('task-wait')||system.includes('task-stop'))&&!fs.existsSync(path.join(options.root,'resume-task')))return new Response(new ReadableStream({start(c){
         c.enqueue(new TextEncoder().encode(send({content:{parts:[{text:'正在整理…\n\n'}]}})));
         let timer;const stop=()=>{clearTimeout(timer);c.error(o.signal.reason);};o.signal.addEventListener('abort',stop,{once:true});
         if(!system.includes('task-stop'))timer=setTimeout(()=>{o.signal.removeEventListener('abort',stop);c.enqueue(new TextEncoder().encode(output));c.close();},2500);

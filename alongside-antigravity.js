@@ -347,7 +347,7 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
     const a=await access(user);current(user,e);const payload=buildRequest(body,a.project,model);
     const response=await request(model.endpoint+'/v1internal:streamGenerateContent?alt=sse',{method:'POST',headers:headers(a.access),body:JSON.stringify(payload),signal},180000);
     current(user,e);
-    if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});throw errorFor(response.status);}
+    if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});const error=errorFor(response.status);error.retrySafe=response.status===429;throw error;}
     if(!response.body)throw new ProviderError('Google 没有返回响应流。');
     let content='',calls=[],finishReason=null,buf='',received=false,total=0;
     const emit=async delta=>{current(user,e);if(onChunk)await onChunk({choices:[{index:0,delta,finish_reason:null}]});};

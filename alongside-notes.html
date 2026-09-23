@@ -109,13 +109,16 @@
   <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsUpload" title="上传图片、MD、EPUB" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
   <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>
-    <h3>预先安排的任务</h3><label>任务名称<input name="title" maxlength="120" required placeholder="例如：整理红学研究资料"></label>
+    <h3 id="taskFormTitle">预先安排的任务</h3><p id="taskParent" class="materials-help" hidden></p><label>任务名称<input name="title" maxlength="120" required placeholder="例如：整理红学研究资料"></label>
     <label>要做什么<textarea name="instruction" maxlength="6000" rows="5" required placeholder="说明问题、希望得到的成果和范围。"></textarea></label>
     <fieldset><legend>允许使用的资料（最多8份）</legend><div id="taskReferences"></div></fieldset>
     <label class="task-check"><input type="checkbox" name="web" checked>允许搜索和读取公开网页</label>
     <label>Google 模型<select name="model" required></select></label><label>思考等级<select name="effort"><option value="">模型默认</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label>
-    <label>执行方式<select name="when"><option value="draft">先保存，稍后执行</option><option value="now">立即执行</option><option value="schedule">指定时间（单次）</option></select></label><label id="taskTimeLabel" hidden>执行时间（本机时区）<input type="datetime-local" name="due"></label>
-    <p class="materials-help">后台使用已同步的名字与人格；开始时固定笔记和所选资料。最长10分钟、最多16次工具调用。关闭网页不影响执行，但电脑与服务必须保持运行。成果不自动加入正文。</p>
+    <label>执行方式<select name="when"><option value="draft">先保存，稍后执行</option><option value="now">立即执行</option><option value="schedule">指定时间（单次）</option><option value="daily">每天</option><option value="weekly">每周</option></select></label><label id="taskTimeLabel" hidden>执行时间（本机时区）<input type="datetime-local" name="due"></label>
+    <div id="taskRecurrence" hidden><label id="taskWeekday" hidden>星期<select name="weekday"><option value="1">星期一</option><option value="2">星期二</option><option value="3">星期三</option><option value="4">星期四</option><option value="5">星期五</option><option value="6">星期六</option><option value="0">星期日</option></select></label><label>时间<input type="time" name="time" value="09:00"></label><label>时区<input name="timezone" placeholder="Asia/Shanghai" maxlength="80"></label><p class="materials-help">每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。</p></div>
+    <label>错过执行时间<select name="missed"><option value="skip">跳过，保留记录</option><option value="catch_up">恢复后只补执行一次</option><option value="ask">等我确认后补执行</option></select></label>
+    <details class="task-history"><summary>执行预算</summary><label>累计执行时限（分钟）<input name="minutes" type="number" min="1" max="10" value="10" required></label><label>模型请求上限（含重试）<input name="rounds" type="number" min="1" max="9" value="9" required></label><label>每次请求最多输出 token<input name="tokens" type="number" min="512" max="16384" value="16384" required></label><p class="materials-help">最多16次工具调用。这些是执行上限，不是精确的费用预算；模型与搜索可能消耗额度。</p></details>
+    <p class="materials-help">开始时固定笔记和所选资料；保存进度后可继续，结果不确定的请求须确认。关闭网页不影响执行，但电脑与服务须保持运行。成果不自动加入正文或聊天。</p>
     <div class="materials-actions"><button type="button" id="taskFormBack">返回任务</button><button type="submit" id="taskSave">保存任务</button></div>
   </form>
   <section id="taskRunView" class="materials-view" hidden></section>

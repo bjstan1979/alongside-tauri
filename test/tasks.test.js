@@ -14,7 +14,7 @@ function fixture(t,options={}){
     CREATE TABLE note_agreements(user TEXT,note_uid TEXT,audience TEXT,intent TEXT,preserve TEXT,next_step TEXT);`);
   const shared={db,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async req=>JSON.stringify(req),json:(res,status,data)=>({status,data})};
   installReferences(shared);
-  const boot=()=>worker=installTasks({...shared,now:()=>clock,interval:0,connected:()=>true,generate:async()=>final('# 研究成果\n\n**结论**'),...options});boot();
+  const boot=()=>worker=installTasks({...shared,now:()=>clock,interval:0,retryDelay:1,connected:()=>true,generate:async()=>final('# 研究成果\n\n**结论**'),...options});boot();
   t.after(()=>{worker.close();db.close();});
   const api=(method,path,body={},USER='alice')=>{const u=new URL('http://test/api/'+path);return routes.get(method+' '+u.pathname)({USER,u,req:body,res:{setHeader(){}}});};
   const create=(extra={})=>api('POST','tasks',{note_uid:'alice-note',title:'研究',instruction:'请研究',reference_ids:[],model:'gemini-test',effort:'high',web:false,...extra});
@@ -106,4 +106,91 @@ test('TUN fake DNS is replaced with checked public addresses, never granted a pr
   for(const host of ['198.18.7.13','localhost','book.local','router.lan'])await assert.rejects(resolvePublicIPv4(host,signal,{lookup,fetchDNS}));assert.equal(fetched,1);
   for(const address of ['127.0.0.1','10.0.0.1','198.18.0.1'])await assert.rejects(resolvePublicIPv4('evil.example.com',signal,{lookup,fetchDNS:async()=>({ok:true,json:async()=>({Answer:[{type:1,data:address}]})})}));
   await assert.rejects(resolvePublicIPv4('evil.example.com',signal,{lookup:async()=>[{address:'192.168.0.1',family:4}],fetchDNS}));assert.equal(fetched,1);
+});
+test('uncertain model continuation preserves frozen input, completed tool output and cumulative budgets',async t=>{
+  let requests=0;const f=fixture(t,{generate:async(_u,b)=>{
+    requests++;if(requests===1)return calls('read_note');if(requests===2)throw new Error('socket lost');
+    assert.equal(JSON.parse(b.messages.find(m=>m.role==='tool').content).content_md,'固定正文');
+    assert.equal(b.messages.find(m=>m.tool_calls).tool_calls[0].extra_content.google.thought_signature,'preserve-me');return final('已续完');
+  }}),a=await f.create();await f.worker.tick();
+  let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'awaiting_confirmation');assert.equal(r.recoverable,true);assert.equal(r.tool_count,1);assert.equal(r.checkpoint,undefined);
+  f.db.exec("UPDATE notes SET content_md='现在的新正文' WHERE user='alice'");f.restart();await f.worker.tick();assert.equal(requests,2);
+  assert.equal((await f.api('POST','tasks/resume',{id:r.id})).status,409);
+  assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true},'bob')).status,404);
+  assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,200);await f.worker.tick();
+  r=(await f.api('GET','tasks/run?id='+r.id)).data;assert.equal(r.status,'completed');assert.equal(r.round_count,3);assert.equal(r.tool_count,1);assert.equal(r.recoverable,false);
+});
+test('restart at a safe checkpoint resumes automatically; pending paid search needs consent',async t=>{
+  let searches=0,model=0;const f=fixture(t,{search:async()=>{searches++;if(searches===1)throw new Error('lost');return '摘要';},generate:async()=>++model===1?calls({name:'search_web',args:{query:'研究'}}):final('完成')});
+  const a=await f.create({web:true});await f.worker.tick();let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.phase,'search_pending');assert.equal(r.status,'awaiting_confirmation');
+  // Crash exactly before a read-only stage begins; saved messages/pending cursor are authoritative.
+  f.db.prepare("UPDATE task_runs SET status='running',phase='tools' WHERE id=?").run(r.id);f.restart();await f.worker.tick();
+  r=(await f.api('GET','tasks/run?id='+r.id)).data;assert.equal(r.status,'completed');assert.equal(searches,2);assert.equal(model,2);
+});
+test('only explicitly safe rejections retry; retries bounded and cancelled requests never return',async t=>{
+  let count=0;const f=fixture(t,{generate:async()=>{count++;const e=new Error('quota');e.status=429;e.retrySafe=true;throw e;}}),a=await f.create();
+  for(let i=0;i<4;i++){await f.worker.tick();f.advance(10);}
+  let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(count,3);assert.equal(r.retry_count,2);assert.equal(r.round_count,3);assert.equal(r.status,'failed');
+  await f.api('POST','tasks/cancel',{id:r.id});f.restart();await f.worker.tick();assert.equal(count,3);assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,409);
+});
+test('editing uses optimistic versioning and freezes earlier definitions and scheduling',async t=>{
+  const f=fixture(t),a=await f.create({due_at:1_800_000_100_000});let task=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0];
+  const body={...task,web:false,title:'新标题',expected_version:task.version,due_at:null};
+  assert.equal((await f.api('POST','tasks/edit',body,'bob')).status,404);
+  assert.equal((await f.api('POST','tasks/edit',body)).status,200);assert.equal((await f.api('POST','tasks/edit',body)).status,409);
+  const old=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(old.status,'cancelled');assert.equal(old.task.title,'研究');
+  await f.api('POST','tasks/run',{id:a.data.id});await f.worker.tick();assert.equal((await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0].title,'新标题');
+  task=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0];assert.equal((await f.api('POST','tasks/pause',{id:task.id,expected_version:task.version})).status,200);
+  assert.equal((await f.api('POST','tasks/run',{id:task.id})).status,409);assert.equal((await f.api('POST','tasks/pause',{id:task.id,expected_version:task.version,paused:false})).status,409);
+});
+test('offline recurrence skips, catches up once, or asks; pause and stop disable future cycles',async t=>{
+  for(const policy of ['skip','catch_up','ask'])await t.test(policy,async t=>{
+    let generated=0;const f=fixture(t,{generate:async()=>{generated++;return final('周期成果');}}),a=await f.create({schedule:{kind:'daily',time:'09:00',timezone:'Asia/Shanghai',missed:policy}});
+    assert.equal(a.data.run_id,null);f.advance(8*86400000);f.restart();await f.worker.tick();await f.worker.tick();
+    let data=(await f.api('GET','tasks?note_uid=alice-note')).data;assert.equal(data.runs.length,1);assert.equal(generated,policy==='catch_up'?1:0);assert.equal(data.runs[0].status,{skip:'missed',catch_up:'completed',ask:'awaiting_confirmation'}[policy]);
+    if(policy==='ask'){await f.api('POST','tasks/resume',{id:data.runs[0].id});await f.worker.tick();assert.equal(generated,1);}
+    await f.api('POST','tasks/pause',{id:a.data.id,expected_version:data.tasks[0].version});f.advance(8*86400000);f.restart();await f.worker.tick();assert.equal((await f.api('GET','tasks?note_uid=alice-note')).data.runs.length,1);
+    data=(await f.api('GET','tasks?note_uid=alice-note')).data;await f.api('POST','tasks/pause',{id:a.data.id,expected_version:data.tasks[0].version,paused:false});await f.worker.tick();assert.equal((await f.api('GET','tasks?note_uid=alice-note')).data.runs.length,1);
+    const queued=await f.api('POST','tasks/run',{id:a.data.id});await f.api('POST','tasks/cancel',{id:queued.data.run_id});f.advance(8*86400000);await f.worker.tick();data=(await f.api('GET','tasks?note_uid=alice-note')).data;assert.equal(data.tasks[0].paused,1);assert.equal(data.runs.length,2);
+  });
+});
+test('periodic previous report is explicit, follow-up inherits only selected owned sources, ancestry stays immutable',async t=>{
+  let round=0;const f=fixture(t,{generate:async(_u,b)=>{
+    if(b.messages[0].content.includes('这是周期任务')){if(!b.messages.some(m=>m.role==='tool'))return calls('read_previous');assert.match(b.messages.find(m=>m.role==='tool').content,/成果1/);return final('新增成果2');}
+    return final('成果'+(++round));
+  }}),input=await f.upload(),a=await f.create({reference_ids:[input],schedule:{kind:'daily',time:'09:00',timezone:'UTC'}});
+  const one=await f.api('POST','tasks/run',{id:a.data.id});await f.worker.tick();const first=(await f.api('GET','tasks/run?id='+one.data.run_id)).data;
+  const two=await f.api('POST','tasks/run',{id:a.data.id});await f.worker.tick();const second=(await f.api('GET','tasks/run?id='+two.data.run_id)).data;assert.equal(second.previous_run_id,first.id);assert.match(second.report,/上次周期成果/);assert.doesNotMatch(second.report,/未读取上次/);
+  await f.api('DELETE','references',{note_uid:'alice-note',id:input});
+  const child=await f.create({parent_run_id:first.id,reference_ids:[first.reference_id,input],title:'后续研究'});assert.equal(child.status,200);await f.worker.tick();
+  const result=(await f.api('GET','tasks/run?id='+child.data.run_id)).data;assert.equal(result.status,'completed');assert.equal(result.task.parent_run_id,first.id);assert.ok(result.related.some(r=>r.id===first.id));
+  assert.ok((await f.api('GET','tasks/run?id='+first.id)).data.related.some(r=>r.id===result.id));assert.equal((await f.api('GET','tasks/run?id='+first.id)).data.report,first.report);
+  assert.notEqual((await f.create({parent_run_id:first.id,reference_ids:[]})).status,200);
+  assert.equal((await f.api('POST','tasks',{note_uid:'bob-note',title:'窃取',instruction:'读',reference_ids:[first.reference_id],parent_run_id:first.id,model:'gemini-test',web:false},'bob')).status,404);
+});
+test('pause during a model request preserves checkpoint and requires confirmation; expired checkpoint cannot resume',async t=>{
+  let start;const ready=new Promise(r=>start=r),f=fixture(t,{generate:async(_u,_b,{signal})=>{start();return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));}}),a=await f.create(),work=f.worker.tick();await ready;
+  await f.api('POST','tasks/pause',{id:a.data.id,expected_version:1});await work;
+  let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'paused');assert.ok(r.recoverable);
+  await f.api('POST','tasks/pause',{id:a.data.id,expected_version:2,paused:false});r=(await f.api('GET','tasks/run?id='+r.id)).data;assert.equal(r.status,'awaiting_confirmation');
+  f.advance(8*86400000);await f.worker.tick();r=(await f.api('GET','tasks/run?id='+r.id)).data;assert.equal(r.recoverable,false);assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,409);
+});
+test('legacy run definitions are frozen during migration before a task can be edited',async t=>{
+  const f=fixture(t),a=await f.create();await f.worker.tick();f.db.exec('UPDATE task_runs SET task_config=NULL');f.restart();
+  const task=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0];assert.equal((await f.api('POST','tasks/edit',{...task,web:false,title:'新名称',expected_version:task.version,due_at:null})).status,200);
+  assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.task.title,'研究');
+});
+test('crash during model request never auto-replays; stored budget cannot be reset by continuing',async t=>{
+  let requests=0;const f=fixture(t,{generate:async()=>{requests++;throw new Error('connection lost');}}),a=await f.create({max_rounds:1});await f.worker.tick();
+  f.db.prepare("UPDATE task_runs SET status='running' WHERE id=?").run(a.data.run_id);f.restart();await f.worker.tick();assert.equal(requests,1);
+  const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'awaiting_confirmation');assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,409);
+});
+test('an expired paused execution is not turned into a fresh automatic run by catch-up policy',async t=>{
+  let calls=0;const f=fixture(t,{generate:async()=>{calls++;throw new Error('lost');}}),a=await f.create({schedule:{kind:'once',missed:'catch_up'}});await f.worker.tick();await f.api('POST','tasks/pause',{id:a.data.id,expected_version:1});
+  f.advance(8*86400000);await f.worker.tick();await f.api('POST','tasks/pause',{id:a.data.id,expected_version:2,paused:false});await f.worker.tick();assert.equal(calls,1);assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.status,'interrupted');
+});
+test('scheduler capacity failures pause the task with an actionable reason instead of spinning',async t=>{
+  const f=fixture(t),a=await f.create({schedule:{kind:'daily',time:'09:00',timezone:'UTC',missed:'catch_up'}});
+  const insert=f.db.prepare("INSERT INTO task_runs(id,task_id,user,note_uid,status,due_at,created_at) VALUES(?,?,'alice','alice-note','completed',0,0)");for(let i=0;i<1000;i++)insert.run('old-'+i,a.data.id);
+  f.advance(2*86400000);await f.worker.tick();const task=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0];assert.equal(task.paused,1);assert.match(task.pause_reason,/1000/);assert.equal(f.db.prepare('SELECT count(*) n FROM task_runs').get().n,1000);
 });

@@ -10,7 +10,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const markdown='# 一起读这一段\n\n**留住重点**，也给*疑问*一点空间。~~旧想法~~\n下一行仍然保留。\n\n> 阅读不是赶路。\n\n1. 看见细节\n   - 回到原文\n2. 留下自己的理解\n\n- [x] 已读\n- [ ] 待讨论\n\n| 线索 | 理解 |\n| --- | --- |\n| 人物 | 细微的转变 |\n\n```js\nconst title = "<红楼梦>";\n'+ 'const long = "'+ '中文 long '.repeat(25)+'";\n```\n\n[资料](https://example.com/book)';
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-chat-markdown-'));
-  for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-core.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])
+  for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-core.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])
     fs.cpSync(path.join(__dirname,'..',f),path.join(tmp,f),{recursive:true});
   const probe=http.createServer(),port=await listen(probe);await new Promise(r=>probe.close(r));
   const token='markdown-isolated-test',base='http://127.0.0.1:'+port;
@@ -85,6 +85,8 @@ const markdown='# 一起读这一段\n\n**留住重点**，也给*疑问*一点�
     check('code scrolls inside visible mobile bubble, no thread overflow',await last().locator('pre').evaluate(e=>e.scrollWidth>e.clientWidth) && await page.locator('#bThread').evaluate(e=>e.scrollWidth<=e.clientWidth+1) && await page.locator('#bubble').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth;}));
     await page.screenshot({path:path.join(tmp,'markdown-mobile.png')});
     check('no browser errors',errors.length===0);console.log('Screenshots: '+tmp);
+  }catch(e){
+    console.error('Regression artifacts: '+tmp);fs.writeFileSync(path.join(tmp,'synthetic-requests.json'),JSON.stringify(requests,null,2));throw e;
   }finally{
     if(browser)await browser.close();child.kill();mock.closeAllConnections();await new Promise(r=>mock.close(r));
   }

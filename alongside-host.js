@@ -1773,9 +1773,9 @@
     DecodingMode2[DecodingMode2["Strict"] = 1] = "Strict";
     DecodingMode2[DecodingMode2["Attribute"] = 2] = "Attribute";
   })(DecodingMode || (DecodingMode = {}));
-  function determineBranch(decodeTree, current2, nodeIndex, char) {
-    const branchCount = (current2 & BinTrieFlags.BRANCH_LENGTH) >> 7;
-    const jumpOffset = current2 & BinTrieFlags.JUMP_TABLE;
+  function determineBranch(decodeTree, current3, nodeIndex, char) {
+    const branchCount = (current3 & BinTrieFlags.BRANCH_LENGTH) >> 7;
+    const jumpOffset = current3 & BinTrieFlags.JUMP_TABLE;
     if (jumpOffset) {
       if (branchCount === 0) {
         return char === jumpOffset ? nodeIndex : -1;
@@ -1888,15 +1888,15 @@
         }
         let bestNodeIndex = 0;
         let bestValueLength = 0;
-        let current2 = nodeIndex < 0 ? 0 : decodeTree[nodeIndex];
+        let current3 = nodeIndex < 0 ? 0 : decodeTree[nodeIndex];
         let index = entityStart + 1;
         trie: while (index < inputLength) {
           while (
             // Value-less, non-run node with a nonzero jump offset.
-            (current2 & (BinTrieFlags.VALUE_LENGTH | BinTrieFlags.FLAG13)) === 0 && (current2 & BinTrieFlags.JUMP_TABLE) !== 0
+            (current3 & (BinTrieFlags.VALUE_LENGTH | BinTrieFlags.FLAG13)) === 0 && (current3 & BinTrieFlags.JUMP_TABLE) !== 0
           ) {
-            const jumpOffset = current2 & BinTrieFlags.JUMP_TABLE;
-            const branchCount = (current2 & BinTrieFlags.BRANCH_LENGTH) >> 7;
+            const jumpOffset = current3 & BinTrieFlags.JUMP_TABLE;
+            const branchCount = (current3 & BinTrieFlags.BRANCH_LENGTH) >> 7;
             if (branchCount === 0) {
               if (input.charCodeAt(index) !== jumpOffset)
                 break trie;
@@ -1910,14 +1910,14 @@
                 break trie;
               nodeIndex = nodeIndex + branchCount + stored & 65535;
             }
-            current2 = decodeTree[nodeIndex];
+            current3 = decodeTree[nodeIndex];
             index += 1;
             if (index >= inputLength)
               break trie;
           }
-          if ((current2 & (BinTrieFlags.VALUE_LENGTH | BinTrieFlags.FLAG13)) === BinTrieFlags.FLAG13) {
-            const runLength = (current2 & BinTrieFlags.BRANCH_LENGTH) >> 7;
-            if (input.charCodeAt(index) !== (current2 & BinTrieFlags.JUMP_TABLE)) {
+          if ((current3 & (BinTrieFlags.VALUE_LENGTH | BinTrieFlags.FLAG13)) === BinTrieFlags.FLAG13) {
+            const runLength = (current3 & BinTrieFlags.BRANCH_LENGTH) >> 7;
+            if (input.charCodeAt(index) !== (current3 & BinTrieFlags.JUMP_TABLE)) {
               break;
             }
             index += 1;
@@ -1940,18 +1940,18 @@
               index += 1;
             }
             nodeIndex += 1 + (runLength >> 1);
-            current2 = decodeTree[nodeIndex];
+            current3 = decodeTree[nodeIndex];
             continue;
           }
-          const valueLength = current2 >>> 14;
+          const valueLength = current3 >>> 14;
           const char = input.charCodeAt(index);
           if (valueLength !== 0) {
             if (char === CharCodes.SEMI) {
               consumed = index - entityStart + 1;
-              value = valueLength === 1 ? String.fromCharCode(current2 & BinTrieFlags.VALUE_MASK) : readTrieValue(decodeTree, nodeIndex, valueLength);
+              value = valueLength === 1 ? String.fromCharCode(current3 & BinTrieFlags.VALUE_MASK) : readTrieValue(decodeTree, nodeIndex, valueLength);
               break;
             }
-            if (!isStrict && (current2 & BinTrieFlags.FLAG13) === 0) {
+            if (!isStrict && (current3 & BinTrieFlags.FLAG13) === 0) {
               consumed = index - entityStart;
               bestNodeIndex = nodeIndex;
               bestValueLength = valueLength;
@@ -1959,16 +1959,16 @@
             if (valueLength === 1)
               break;
           }
-          const next = determineBranch(decodeTree, current2, nodeIndex + (valueLength || 1), char);
+          const next = determineBranch(decodeTree, current3, nodeIndex + (valueLength || 1), char);
           if (next < 0)
             break;
           nodeIndex = next;
-          current2 = decodeTree[nodeIndex];
+          current3 = decodeTree[nodeIndex];
           index += 1;
         }
         if (value === "") {
-          const finalVL = current2 >>> 14;
-          if (finalVL !== 0 && !isStrict && (current2 & BinTrieFlags.FLAG13) === 0) {
+          const finalVL = current3 >>> 14;
+          if (finalVL !== 0 && !isStrict && (current3 & BinTrieFlags.FLAG13) === 0) {
             consumed = index - entityStart;
             bestNodeIndex = nodeIndex;
             bestValueLength = finalVL;
@@ -4138,21 +4138,21 @@
     let ch = str.charCodeAt(pos);
     let isEscaped = false;
     let lastPos = 0;
-    let current2 = "";
+    let current3 = "";
     while (pos < max) {
       if (ch === 124) if (!isEscaped) {
-        result.push(current2 + str.substring(lastPos, pos));
-        current2 = "";
+        result.push(current3 + str.substring(lastPos, pos));
+        current3 = "";
         lastPos = pos + 1;
       } else {
-        current2 += str.substring(lastPos, pos - 1);
+        current3 += str.substring(lastPos, pos - 1);
         lastPos = pos;
       }
       isEscaped = ch === 92;
       pos++;
       ch = str.charCodeAt(pos);
     }
-    result.push(current2 + str.substring(lastPos));
+    result.push(current3 + str.substring(lastPos));
     return result;
   }
   function table(state2, startLine, endLine, silent) {
@@ -8810,14 +8810,14 @@ ${md2}
   function trimSearchResults(raw) {
     const lines = String(raw || "").split("\n");
     const entries = [];
-    let current2 = [];
+    let current3 = [];
     for (const l of lines) {
-      if (l.startsWith("### ") && current2.length) {
-        entries.push(current2);
-        current2 = [l];
-      } else current2.push(l);
+      if (l.startsWith("### ") && current3.length) {
+        entries.push(current3);
+        current3 = [l];
+      } else current3.push(l);
     }
-    if (current2.length) entries.push(current2);
+    if (current3.length) entries.push(current3);
     const out = [];
     if (entries.length) {
       out.push(entries[0].join("\n"));
@@ -10044,14 +10044,14 @@ ${md2}
       setButton("\u6B63\u5728\u52A0\u5165\u2026", "ph-hourglass");
       try {
         const source2 = await message._sourcePromise;
-        const append = await window.__alongsideBN.prepareNoteAppend(body + sourceMarkdown(message._referenceSources));
+        const append2 = await window.__alongsideBN.prepareNoteAppend(body + sourceMarkdown(message._referenceSources));
         if (!scope.current() || !message.isConnected)
           throw new Error("\u7B14\u8BB0\u6216\u5BF9\u8BDD\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u672A\u52A0\u5165");
         if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal)
           throw new Error("\u5DE5\u4F5C\u533A\u6B63\u5728\u5904\u7406\u5176\u4ED6\u64CD\u4F5C\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
-        if (typeof append !== "function") throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5");
+        if (typeof append2 !== "function") throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5");
         flushPendingUserRevision();
-        const ids = append();
+        const ids = append2();
         if (!ids?.length) throw new Error("\u672C\u6B21\u6CA1\u6709\u52A0\u5165\u5185\u5BB9\uFF0C\u8BF7\u91CD\u8BD5");
         added = { uid, ids };
         if (message.dataset.proactiveKey === proactiveKey() && message.dataset.observationId === proactiveRecord().pendingId) acknowledgeProactive();
@@ -10486,12 +10486,12 @@ ${md2}
     refreshReferences().catch(() => {
     });
     const scope = workspaceScope.capture({ lane: "history" }), session = scope.session;
-    const current2 = () => scope.current();
+    const current3 = () => scope.current();
     try {
       const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(session));
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      if (!current2()) return false;
+      if (!current3()) return false;
       const msgs = data.messages || [];
       let shown = 0;
       for (const m of msgs) {
@@ -11303,7 +11303,7 @@ ${md2}
     }
     return box;
   }
-  async function loadRevisionConversation(r, aside, current2, onAvailable) {
+  async function loadRevisionConversation(r, aside, current3, onAvailable) {
     revisionState(aside, "\u6B63\u5728\u8BFB\u53D6\u5173\u8054\u5BF9\u8BDD\u2026");
     const base2 = "/api/note-revisions/conversation?id=" + r.id + "&note_uid=" + encodeURIComponent(r.note_uid);
     const get = async (direction = "turn", cursor = 0) => {
@@ -11313,7 +11313,7 @@ ${md2}
     };
     try {
       const data = await get();
-      if (!current2()) return;
+      if (!current3()) return;
       aside.replaceChildren();
       if (!data.messages?.length) {
         onAvailable(false);
@@ -11330,7 +11330,7 @@ ${md2}
           more.disabled = true;
           try {
             const page = await get(direction, cursor);
-            if (!current2()) return;
+            if (!current3()) return;
             const fragment = document.createDocumentFragment();
             page.messages.forEach((m) => fragment.append(renderHistoryMessage(m, data.source_message_id)));
             if (direction === "before") target.prepend(fragment);
@@ -11338,7 +11338,7 @@ ${md2}
             more.remove();
             if (page.more) addMore(target, direction, page.next_cursor);
           } catch (e) {
-            if (current2()) {
+            if (current3()) {
               more.disabled = false;
               more.textContent = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5";
             }
@@ -11362,7 +11362,7 @@ ${md2}
         around.disabled = true;
         try {
           const [before, after] = await Promise.all([get("before", data.before_cursor), get("after", data.after_cursor)]);
-          if (!current2()) return;
+          if (!current3()) return;
           const previous = el("div", ""), next = el("div", "");
           previous.append(el("h4", "", "\u4E4B\u524D"));
           next.append(el("h4", "", "\u4E4B\u540E"));
@@ -11378,7 +11378,7 @@ ${md2}
           toggleSurrounding();
           around.disabled = false;
         } catch (e) {
-          if (current2()) {
+          if (current3()) {
             around.disabled = false;
             around.textContent = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5";
           }
@@ -11387,13 +11387,13 @@ ${md2}
       around.setAttribute("aria-expanded", "false");
       aside.append(around);
     } catch (e) {
-      if (!current2()) return;
+      if (!current3()) return;
       onAvailable(true);
       revisionState(aside, "\u5BF9\u8BDD\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002");
-      aside.append(revisionButton("\u91CD\u8BD5", () => loadRevisionConversation(r, aside, current2, onAvailable)));
+      aside.append(revisionButton("\u91CD\u8BD5", () => loadRevisionConversation(r, aside, current3, onAvailable)));
     }
   }
-  function confirmRevisionRestore(r, detail, current2) {
+  function confirmRevisionRestore(r, detail, current3) {
     detail.querySelector(".revision-restore-confirm")?.remove();
     const panel = el("section", "revision-restore-confirm");
     panel.setAttribute("aria-label", "\u786E\u8BA4\u6062\u590D\u7248\u672C");
@@ -11401,12 +11401,12 @@ ${md2}
     panel.append(status);
     const cancel = revisionButton("\u53D6\u6D88", () => panel.remove());
     const confirm2 = revisionButton("\u786E\u8BA4\u6062\u590D", async () => {
-      if (!current2() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
+      if (!current3() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
         status.textContent = "\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002";
         return;
       }
       const scope = workspaceScope.capture({ revision: true }), uid = scope.noteUid, snapshot = workspaceHTML();
-      const valid = () => current2() && scope.current() && snapshot === workspaceHTML();
+      const valid = () => current3() && scope.current() && snapshot === workspaceHTML();
       confirm2.disabled = true;
       cancel.disabled = true;
       status.textContent = "\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026";
@@ -11434,7 +11434,7 @@ ${md2}
         revisionDialog.close();
         showToast(result.unchanged ? "\u5F53\u524D\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u7248\u672C\u3002" : "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u6062\u590D\u524D\u7684\u5185\u5BB9\u4ECD\u5728\u6765\u8DEF\u4E2D\u3002");
       } catch (e) {
-        if (current2()) status.textContent = (e.message || "\u6062\u590D\u7ED3\u679C\u672A\u786E\u8BA4") + "\u3002\u5982\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\uFF0C\u52FF\u91CD\u590D\u8986\u76D6\u3002";
+        if (current3()) status.textContent = (e.message || "\u6062\u590D\u7ED3\u679C\u672A\u786E\u8BA4") + "\u3002\u5982\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\uFF0C\u52FF\u91CD\u590D\u8986\u76D6\u3002";
       } finally {
         if (locked) {
           state.restoringRevision = false;
@@ -11494,7 +11494,7 @@ ${md2}
     detail.dataset.view = "version";
     revisionState(list2, "\u6B63\u5728\u8BFB\u53D6\u4FEE\u6539\u8BB0\u5F55\u2026");
     revisionState(detail, "\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002");
-    const current2 = () => revisionDialog.open && request3 === revisionRequest && scope.current();
+    const current3 = () => revisionDialog.open && request3 === revisionRequest && scope.current();
     if (!uid) {
       revisionState(list2, "\u8FD9\u7BC7\u7B14\u8BB0\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4FDD\u5B58\u540E\uFF0C\u4FEE\u6539\u4F1A\u9010\u6B65\u7559\u5728\u8FD9\u91CC\u3002");
       return;
@@ -11507,7 +11507,7 @@ ${md2}
         const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=30" + (beforeSeq ? "&before_seq=" + beforeSeq : ""));
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        if (!current2()) return;
+        if (!current3()) return;
         const rows = data.revisions || [];
         if (!beforeSeq) list2.replaceChildren();
         if (!rows.length && !beforeSeq) {
@@ -11527,9 +11527,9 @@ ${md2}
             more.disabled = true;
             try {
               await loadPage();
-              if (current2()) more.remove();
+              if (current3()) more.remove();
             } catch (e) {
-              if (current2()) {
+              if (current3()) {
                 more.disabled = false;
                 more.textContent = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5";
               }
@@ -11540,7 +11540,7 @@ ${md2}
       }
       async function showRevision(rev, row) {
         if (state.restoringRevision) return;
-        if (!current2()) {
+        if (!current3()) {
           revisionState(detail, "\u5F53\u524D\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u65B0\u6253\u5F00\u6765\u8DEF\u3002");
           return;
         }
@@ -11552,9 +11552,9 @@ ${md2}
           const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
           if (!res.ok) throw new Error("HTTP " + res.status);
           const data = await res.json();
-          if (!current2() || selected !== revisionSelection) return;
+          if (!current3() || selected !== revisionSelection) return;
           const r = data.revision;
-          const chosen = () => current2() && selected === revisionSelection;
+          const chosen = () => current3() && selected === revisionSelection;
           const toolbar = el("div", "revision-toolbar"), tabs = el("div", "revision-tabs"), body = el("div", "revision-body"), aside = el("aside", "revision-conversation");
           aside.setAttribute("aria-label", "\u5386\u53F2\u5173\u8054\u5BF9\u8BDD");
           aside.hidden = true;
@@ -11586,12 +11586,12 @@ ${md2}
             if (!available) aside.replaceChildren();
           });
         } catch (e) {
-          if (current2() && selected === revisionSelection) revisionState(detail, "\u8BFB\u53D6\u5931\u8D25\uFF08" + e.message + "\uFF09\u3002\u70B9\u51FB\u5DE6\u4FA7\u4FEE\u8BA2\u53EF\u91CD\u8BD5\u3002");
+          if (current3() && selected === revisionSelection) revisionState(detail, "\u8BFB\u53D6\u5931\u8D25\uFF08" + e.message + "\uFF09\u3002\u70B9\u51FB\u5DE6\u4FA7\u4FEE\u8BA2\u53EF\u91CD\u8BD5\u3002");
         }
       }
       await loadPage();
     } catch (e) {
-      if (!current2()) return;
+      if (!current3()) return;
       revisionState(list2, "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u5386\u53F2\uFF08" + e.message + "\uFF09\u3002\u8BF7\u786E\u8BA4\u672C\u5730\u6865\u63A5\u5DF2\u8FDE\u63A5\u3002");
       const retry = el("button", "revision-row", "\u91CD\u65B0\u8BFB\u53D6");
       retry.addEventListener("click", openRevisionHistory);
@@ -11983,6 +11983,269 @@ ${md2}
     });
   }
 
+  // src/host/task-form.js
+  var current2 = null;
+  var serial2 = 0;
+  var identity = () => bridgeToken() + ":" + state.noteUid;
+  function timing() {
+    const f = $("#taskForm"), when = f.elements.when.value, repeat = ["daily", "weekly"].includes(when);
+    $("#taskTimeLabel").hidden = when !== "schedule";
+    f.elements.due.required = when === "schedule";
+    $("#taskRecurrence").hidden = !repeat;
+    $("#taskWeekday").hidden = when !== "weekly";
+    f.elements.time.required = repeat;
+    f.elements.timezone.required = repeat;
+  }
+  function invalidateTaskForm() {
+    current2 = null;
+    serial2++;
+  }
+  async function openTaskForm({ edit = null, parent = null, scheduled = null, materials: materials3, show, request: request3, refresh: refresh2 }) {
+    if (!bridgeAvailable()) throw new Error("\u540E\u53F0\u4EFB\u52A1\u9700\u8981\u8FD0\u884C\u4E2D\u7684\u6865\u63A5\u670D\u52A1\u3002");
+    if (!state.booted || state.switchingWorkspace) throw new Error("\u8BF7\u7B49\u7B14\u8BB0\u52A0\u8F7D\u5B8C\u6210\u3002");
+    const n = ++serial2, scope = workspaceScope.capture({ document: false }), who = identity();
+    const valid = () => n === serial2 && scope.current() && who === identity();
+    const saved = await toolSaveNote(null, true);
+    if (/^(保存失败|保存冲突)/.test(saved)) throw new Error(saved);
+    if (!valid()) return;
+    await refreshReferences();
+    if (!valid()) return;
+    show();
+    current2 = { scope, who, edit, parent, request: request3, refresh: refresh2, valid };
+    const f = $("#taskForm");
+    f.reset();
+    $("#taskFormTitle").textContent = edit ? "\u7F16\u8F91\u4EFB\u52A1" : parent ? "\u7EE7\u7EED\u7814\u7A76" : "\u9884\u5148\u5B89\u6392\u7684\u4EFB\u52A1";
+    $("#taskParent").hidden = !parent && !edit?.parent_run_id;
+    $("#taskParent").textContent = parent ? "\u57FA\u4E8E\u300C" + parent.task.title + "\u300D\u3002\u539F\u6210\u679C\u4FDD\u7559\uFF1B\u4E0B\u65B9\u5217\u51FA\u672C\u6B21\u7EE7\u627F\u7684\u8D44\u6599\uFF0C\u53EF\u8C03\u6574\u3002" : edit?.parent_run_id ? "\u8FD9\u662F\u5173\u8054\u7814\u7A76\u4EFB\u52A1\uFF0C\u539F\u6210\u679C\u4ECD\u4F5C\u4E3A\u672C\u6B21\u8D44\u6599\u3002" : "";
+    f.elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const source2 = edit || parent?.task;
+    if (source2) {
+      f.elements.title.value = edit ? source2.title : ("\u7EE7\u7EED\uFF1A" + source2.title).slice(0, 120);
+      f.elements.instruction.value = edit ? source2.instruction : "";
+      f.elements.web.checked = !!source2.web;
+      f.elements.minutes.value = source2.budget_ms / 6e4;
+      f.elements.rounds.value = source2.max_rounds;
+      f.elements.tokens.value = source2.max_output_tokens;
+    }
+    if (edit) {
+      const s = edit.schedule;
+      f.elements.when.value = s.kind === "once" ? "draft" : s.kind;
+      f.elements.missed.value = s.missed;
+      f.elements.time.value = s.time || "09:00";
+      f.elements.timezone.value = s.timezone || f.elements.timezone.value;
+      f.elements.weekday.value = String(s.weekday ?? 1);
+    }
+    if (edit?.schedule.kind === "once" && scheduled) {
+      f.elements.when.value = scheduled.due_at > Date.now() ? "schedule" : "now";
+      const local = new Date(scheduled.due_at);
+      f.elements.due.value = new Date(local.getTime() - local.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    }
+    timing();
+    $("#taskReferences").replaceChildren();
+    $("#taskSave").disabled = true;
+    const selected = new Set(edit?.reference_ids || (parent ? [parent.reference_id, ...parent.snapshot?.reference_ids || []].slice(0, 8) : []));
+    const refs = [...materials3()];
+    try {
+      for (const id of selected) if (!refs.some((r) => r.id === id)) {
+        const response2 = await apiFetch("/api/references/read?id=" + encodeURIComponent(id));
+        const d2 = await response2.json();
+        if (!response2.ok) throw new Error("\u7EE7\u627F\u7684\u8D44\u6599\u5DF2\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6765\u6E90\u3002");
+        refs.push(d2.reference);
+      }
+      if (!valid()) return;
+      for (const r of refs) {
+        const label = el("label", "task-check"), input = el("input");
+        input.type = "checkbox";
+        input.name = "reference";
+        input.value = r.id;
+        input.checked = selected.has(r.id);
+        label.append(input, el("span", "", r.title));
+        $("#taskReferences").append(label);
+      }
+      if (!refs.length) $("#taskReferences").append(el("p", "materials-help", "\u8FD9\u7BC7\u8FD8\u6CA1\u6709\u53C2\u8003\u8D44\u6599\u3002\u4EFB\u52A1\u4ECD\u53EF\u8BFB\u53D6\u7B14\u8BB0\u548C\u516C\u5F00\u7F51\u9875\u3002"));
+      const select = f.elements.model;
+      select.replaceChildren(new Option("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026", ""));
+      const response = await apiFetch("/api/antigravity/models");
+      const d = await response.json();
+      if (!response.ok) throw new Error(d.error || "\u8BF7\u5148\u8FDE\u63A5 Google OAuth");
+      if (!valid()) return;
+      select.replaceChildren(new Option("\u9009\u62E9\u540E\u53F0\u4EFB\u52A1\u6A21\u578B", ""));
+      for (const m of d.models) select.add(new Option(m.name || m.id, m.id));
+      const c = cfg(), model = source2?.model || (c.provider === "antigravity" ? c.model : "");
+      if (d.models.some((m) => m.id === model)) select.value = model;
+      const efforts = () => {
+        const previous = f.elements.effort.value, allowed = d.models.find((m) => m.id === select.value)?.thinking_efforts || [];
+        f.elements.effort.replaceChildren(new Option("\u6A21\u578B\u9ED8\u8BA4", ""));
+        for (const level of allowed) if (["low", "medium", "high"].includes(level)) f.elements.effort.add(new Option({ low: "\u4F4E", medium: "\u4E2D", high: "\u9AD8" }[level], level));
+        f.elements.effort.value = allowed.includes(previous) ? previous : "";
+      };
+      select.onchange = efforts;
+      efforts();
+      const effort = source2?.effort ?? c.reasoning_effort;
+      if ([...f.elements.effort.options].some((o) => o.value === effort)) f.elements.effort.value = effort;
+      $("#materialsStatus").textContent = edit ? "\u7F16\u8F91\u4F1A\u66FF\u6362\u5C1A\u672A\u5F00\u59CB\u7684\u5B89\u6392\uFF0C\u5DF2\u6709\u62A5\u544A\u4E0E\u6267\u884C\u914D\u7F6E\u4E0D\u53D8\u3002" : "";
+      $("#taskSave").disabled = false;
+    } catch (e) {
+      if (valid()) $("#materialsStatus").textContent = e.message;
+    }
+  }
+  function bindTaskForm(done) {
+    $("#taskForm").elements.when.addEventListener("change", timing);
+    $("#taskForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ctx = current2;
+      if (!ctx?.valid()) {
+        showToast("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u4EFB\u52A1\u8868\u5355\u3002");
+        return;
+      }
+      const { edit, parent, scope, request: request3, refresh: refresh2 } = ctx, data = new FormData(e.target), when = data.get("when"), repeat = ["daily", "weekly"].includes(when);
+      const payload = {
+        title: data.get("title"),
+        instruction: data.get("instruction"),
+        note_uid: scope.noteUid,
+        reference_ids: data.getAll("reference"),
+        web: data.has("web"),
+        model: data.get("model"),
+        effort: data.get("effort"),
+        schedule: { kind: repeat ? when : "once", missed: data.get("missed"), ...repeat ? { time: data.get("time"), timezone: data.get("timezone").trim(), ...when === "weekly" ? { weekday: Number(data.get("weekday")) } : {} } : {} },
+        budget_ms: Number(data.get("minutes")) * 6e4,
+        max_rounds: Number(data.get("rounds")),
+        max_output_tokens: Number(data.get("tokens")),
+        ...when === "draft" ? { due_at: null } : when === "schedule" ? { due_at: new Date(data.get("due")).getTime() } : {},
+        ...edit ? { id: edit.id, expected_version: edit.version } : parent ? { parent_run_id: parent.id } : {}
+      };
+      if (payload.reference_ids.length > 8) {
+        showToast("\u6BCF\u4E2A\u4EFB\u52A1\u6700\u591A\u9009\u62E98\u4EFD\u8D44\u6599");
+        return;
+      }
+      if (when === "schedule" && (!Number.isFinite(payload.due_at) || payload.due_at <= Date.now())) {
+        showToast("\u8BF7\u9009\u62E9\u5C06\u6765\u7684\u6267\u884C\u65F6\u95F4");
+        return;
+      }
+      $("#taskSave").disabled = true;
+      try {
+        await request3(edit ? "/edit" : "", payload);
+        if (ctx.valid()) {
+          done();
+          await refresh2();
+          showToast(when === "draft" ? "\u4EFB\u52A1\u5DF2\u4FDD\u5B58" : "\u4EFB\u52A1\u5DF2\u5B89\u6392\uFF0C\u6210\u679C\u4F1A\u7559\u5728\u8D44\u6599\u533A\u3002");
+        }
+      } catch (err) {
+        if (ctx.valid()) {
+          showToast(err.message);
+          $("#materialsStatus").textContent = err.message;
+        }
+      } finally {
+        if (ctx.valid()) $("#taskSave").disabled = false;
+      }
+    });
+  }
+
+  // src/revision-diff.js
+  var segmenter = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+  var graphemes = (text2) => Array.from(segmenter.segment(text2), (item) => item.segment);
+  function append(parts, type, text2) {
+    if (!text2) return;
+    if (parts.at(-1)?.type === type) parts.at(-1).text += text2;
+    else parts.push({ type, text: text2 });
+  }
+  function readableReplacements(parts) {
+    const out = [];
+    for (let i = 0; i < parts.length; ) {
+      if (parts[i].type === "equal") {
+        append(out, "equal", parts[i++].text);
+        continue;
+      }
+      let removed = "", added = "";
+      while (i < parts.length) {
+        const part = parts[i];
+        if (part.type !== "equal") {
+          if (part.type === "delete") removed += part.text;
+          else added += part.text;
+          i++;
+          continue;
+        }
+        const changeNext = parts[i + 1] && parts[i + 1].type !== "equal";
+        if (removed && added && changeNext && part.text.length <= 16 && !/[\r\n]/.test(part.text) && graphemes(part.text).length <= 2) {
+          removed += part.text;
+          added += part.text;
+          i++;
+          continue;
+        }
+        break;
+      }
+      append(out, "delete", removed);
+      append(out, "insert", added);
+    }
+    return out;
+  }
+  function align(a, b, budget) {
+    let start = 0, endA = a.length, endB = b.length;
+    while (start < endA && start < endB && a[start] === b[start]) start++;
+    while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+      endA--;
+      endB--;
+    }
+    const parts = [];
+    append(parts, "equal", a.slice(0, start).join(""));
+    const n = endA - start, m = endB - start, cells = (n + 1) * (m + 1);
+    if (!n || !m || cells > budget.left) {
+      if (n && m) budget.coarse = true;
+      append(parts, "delete", a.slice(start, endA).join(""));
+      append(parts, "insert", b.slice(start, endB).join(""));
+    } else {
+      budget.left -= cells;
+      const width = m + 1, table2 = new Uint32Array(cells);
+      for (let i2 = n - 1; i2 >= 0; i2--) for (let j2 = m - 1; j2 >= 0; j2--)
+        table2[i2 * width + j2] = a[start + i2] === b[start + j2] ? table2[(i2 + 1) * width + j2 + 1] + 1 : Math.max(table2[(i2 + 1) * width + j2], table2[i2 * width + j2 + 1]);
+      let i = 0, j = 0;
+      while (i < n || j < m) {
+        if (i < n && j < m && a[start + i] === b[start + j]) {
+          append(parts, "equal", a[start + i]);
+          i++;
+          j++;
+        } else if (i < n && (j === m || table2[(i + 1) * width + j] >= table2[i * width + j + 1])) append(parts, "delete", a[start + i++]);
+        else append(parts, "insert", b[start + j++]);
+      }
+    }
+    append(parts, "equal", a.slice(endA).join(""));
+    return parts;
+  }
+  function diffRevisionText2(before, after) {
+    before = String(before ?? "");
+    after = String(after ?? "");
+    if (before === after) return { parts: before ? [{ type: "equal", text: before }] : [], coarse: false };
+    const lines = (text2) => text2.match(/[^\n]*\n|[^\n]+$/g) || [];
+    const lineBudget = { left: 75e4, coarse: false };
+    const lineParts = align(lines(before), lines(after), lineBudget);
+    const budget = { left: lineBudget.left, coarse: false }, parts = [];
+    for (let i = 0; i < lineParts.length; ) {
+      if (lineParts[i].type === "equal") {
+        append(parts, "equal", lineParts[i++].text);
+        continue;
+      }
+      let removed = "", added = "";
+      while (i < lineParts.length && lineParts[i].type !== "equal") {
+        const part = lineParts[i++];
+        if (part.type === "delete") removed += part.text;
+        else added += part.text;
+      }
+      if (!removed || !added) {
+        append(parts, "delete", removed);
+        append(parts, "insert", added);
+        continue;
+      }
+      if (removed.length + added.length > 24e3) {
+        budget.coarse = true;
+        append(parts, "delete", removed);
+        append(parts, "insert", added);
+        continue;
+      }
+      for (const part of align(graphemes(removed), graphemes(added), budget)) append(parts, part.type, part.text);
+    }
+    return { parts: readableReplacements(parts), coarse: budget.coarse };
+  }
+
   // src/host/materials.js
   var materials2 = [];
   var tasks = [];
@@ -11992,14 +12255,13 @@ ${md2}
   var view = "materials";
   var openedRun = null;
   var runSignature = "";
-  var formScope = null;
   var refreshing = false;
   var readerSequence = 0;
   var listSignature = "";
-  var statusNames = { queued: "\u6392\u961F\u4E2D", scheduled: "\u5DF2\u5B89\u6392", running: "\u6267\u884C\u4E2D", completed: "\u5DF2\u5B8C\u6210", failed: "\u5931\u8D25", cancelled: "\u5DF2\u505C\u6B62", interrupted: "\u5DF2\u4E2D\u65AD", missed: "\u9519\u8FC7\u65F6\u95F4" };
-  var pending2 = (s) => ["queued", "scheduled", "running"].includes(s);
+  var statusNames = { queued: "\u6392\u961F\u4E2D", scheduled: "\u5DF2\u5B89\u6392", running: "\u6267\u884C\u4E2D", retrying: "\u7B49\u5F85\u91CD\u8BD5", awaiting_confirmation: "\u7B49\u5F85\u786E\u8BA4", paused: "\u5DF2\u6682\u505C", completed: "\u5DF2\u5B8C\u6210", failed: "\u5931\u8D25", cancelled: "\u5DF2\u505C\u6B62", interrupted: "\u5DF2\u4E2D\u65AD", missed: "\u5DF2\u8DF3\u8FC7" };
+  var pending2 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
   var date = (t) => t ? new Date(t).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-  var identity = () => bridgeToken() + ":" + state.noteUid;
+  var identity2 = () => bridgeToken() + ":" + state.noteUid;
   var button = (text2, fn, cls = "") => {
     const b = el("button", cls, text2);
     b.type = "button";
@@ -12031,6 +12293,7 @@ ${md2}
     } else refresh().catch((e) => showToast(e.message));
   }
   function switchView(next) {
+    if (next !== "form") invalidateTaskForm();
     closeReader();
     readerSequence++;
     view = next;
@@ -12041,14 +12304,13 @@ ${md2}
     $("#tasksTab").setAttribute("aria-pressed", String(next !== "materials"));
   }
   function scopeChanged() {
-    if (owner3 === identity()) return false;
-    owner3 = identity();
+    if (owner3 === identity2()) return false;
+    owner3 = identity2();
     ++sequence;
     readerSequence++;
     materials2 = [];
     tasks = [];
     runs = [];
-    formScope = null;
     openedRun = null;
     refreshing = false;
     listSignature = "";
@@ -12089,7 +12351,9 @@ ${md2}
       const histories = runs.filter((r) => r.task_id === t.id), last = histories[0], busy = histories.some((r) => pending2(r.status));
       const row = el("section", "task-item");
       row.append(el("h3", "", t.title), el("p", "task-description", t.instruction));
-      row.append(el("p", "task-state", last ? (statusNames[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : "\u5C1A\u672A\u6267\u884C"));
+      row.append(el("p", "task-state", (t.paused ? "\u4EFB\u52A1\u5DF2\u6682\u505C \xB7 " : "") + (last ? (statusNames[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : "\u5C1A\u672A\u6267\u884C")));
+      if (t.schedule.kind !== "once") row.append(el("p", "materials-help", (t.schedule.kind === "daily" ? "\u6BCF\u5929" : "\u6BCF\u5468" + "\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D"[t.schedule.weekday]) + " " + t.schedule.time + " \xB7 " + t.schedule.timezone + (t.next_due && !t.paused ? " \xB7 \u4E0B\u6B21\uFF08\u672C\u673A\uFF09" + date(t.next_due) : "")));
+      if (t.paused && t.pause_reason) row.append(el("p", "task-error", t.pause_reason));
       const actions = el("div", "task-actions");
       if (busy) {
         const active = histories.find((r) => pending2(r.status));
@@ -12097,7 +12361,7 @@ ${md2}
           await request2("/cancel", { id: active.id });
           await refresh();
         }));
-      } else {
+      } else if (!t.paused) {
         actions.append(button("\u7ACB\u5373\u6267\u884C", () => runAgain(t)), button("\u5B9A\u65F6\u6267\u884C", () => {
           if (row.querySelector(".task-schedule")) return;
           const area = el("div", "task-schedule"), input = el("input");
@@ -12109,11 +12373,17 @@ ${md2}
             await runAgain(t, when);
           }), button("\u53D6\u6D88", () => area.remove()));
           row.append(area);
-        }), button("\u5F52\u6863", async () => {
-          await request2("/archive", { id: t.id });
-          await refresh();
         }));
       }
+      actions.append(button(t.paused ? "\u6062\u590D\u4EFB\u52A1" : "\u6682\u505C\u4EFB\u52A1", async () => {
+        await request2("/pause", { id: t.id, expected_version: t.version, paused: !t.paused });
+        await refresh();
+      }));
+      if (!histories.some((r) => ["running", "retrying", "awaiting_confirmation", "paused"].includes(r.status) || r.recoverable)) actions.append(button("\u7F16\u8F91", () => newTask({ edit: t })));
+      if (!busy) actions.append(button("\u5F52\u6863", async () => {
+        await request2("/archive", { id: t.id });
+        await refresh();
+      }));
       if (last) actions.append(button("\u67E5\u770B\u8BB0\u5F55", () => showRun(last.id)));
       row.append(actions);
       if (histories.length > 1) {
@@ -12161,7 +12431,7 @@ ${md2}
     refreshing = true;
     try {
       const data = await request2("?note_uid=" + encodeURIComponent(scope.noteUid));
-      if (!scope.current() || who !== identity() || seq !== sequence) return;
+      if (!scope.current() || who !== identity2() || seq !== sequence) return;
       const sig = JSON.stringify(data);
       tasks = data.tasks;
       runs = data.runs;
@@ -12179,59 +12449,8 @@ ${md2}
       if (seq === sequence) refreshing = false;
     }
   }
-  async function newTask() {
-    if (!bridgeAvailable()) throw new Error("\u540E\u53F0\u4EFB\u52A1\u9700\u8981\u8FD0\u884C\u4E2D\u7684\u6865\u63A5\u670D\u52A1\u3002");
-    if (!state.booted || state.switchingWorkspace) throw new Error("\u8BF7\u7B49\u7B14\u8BB0\u52A0\u8F7D\u5B8C\u6210\u3002");
-    const scope = workspaceScope.capture({ document: false });
-    const saved = await toolSaveNote(null, true);
-    if (/^(保存失败|保存冲突)/.test(saved)) throw new Error(saved);
-    if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6DFB\u52A0\u4EFB\u52A1");
-    await refreshReferences();
-    if (!scope.current()) return;
-    switchView("form");
-    formScope = { scope, who: identity() };
-    const f = $("#taskForm");
-    f.reset();
-    f.elements.due.required = false;
-    $("#taskTimeLabel").hidden = true;
-    $("#taskReferences").replaceChildren();
-    for (const r of materials2) {
-      const label = el("label", "task-check"), input = el("input");
-      input.type = "checkbox";
-      input.name = "reference";
-      input.value = r.id;
-      label.append(input, el("span", "", r.title));
-      $("#taskReferences").append(label);
-    }
-    if (!materials2.length) $("#taskReferences").append(el("p", "materials-help", "\u8FD9\u7BC7\u8FD8\u6CA1\u6709\u53C2\u8003\u8D44\u6599\u3002\u4EFB\u52A1\u4ECD\u53EF\u8BFB\u53D6\u7B14\u8BB0\u548C\u516C\u5F00\u7F51\u9875\u3002"));
-    const select = f.elements.model;
-    select.replaceChildren(new Option("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026", ""));
-    $("#taskSave").disabled = true;
-    try {
-      const response = await apiFetch("/api/antigravity/models");
-      const d = await response.json();
-      if (!response.ok) throw new Error(d.error || "\u8BF7\u5148\u8FDE\u63A5 Google OAuth");
-      if (!scope.current() || view !== "form") return;
-      select.replaceChildren(new Option("\u9009\u62E9\u540E\u53F0\u4EFB\u52A1\u6A21\u578B", ""));
-      for (const m of d.models) select.add(new Option(m.name || m.id, m.id));
-      const c = cfg();
-      if (c.provider === "antigravity" && d.models.some((m) => m.id === c.model)) select.value = c.model;
-      const efforts = () => {
-        const previous = f.elements.effort.value, allowed = d.models.find((m) => m.id === select.value)?.thinking_efforts || [];
-        f.elements.effort.replaceChildren(new Option("\u6A21\u578B\u9ED8\u8BA4", ""));
-        for (const level of allowed) if (["low", "medium", "high"].includes(level)) f.elements.effort.add(new Option({ low: "\u4F4E", medium: "\u4E2D", high: "\u9AD8" }[level], level));
-        f.elements.effort.value = allowed.includes(previous) ? previous : "";
-      };
-      select.onchange = efforts;
-      efforts();
-      if ([...f.elements.effort.options].some((o) => o.value === c.reasoning_effort)) f.elements.effort.value = c.reasoning_effort;
-      $("#materialsStatus").textContent = "\u6267\u884C\u65F6\u95F4\u6309 " + Intl.DateTimeFormat().resolvedOptions().timeZone + " \u4FDD\u5B58\u3002";
-    } catch (e) {
-      select.replaceChildren(new Option("\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u8FDE\u63A5 Google OAuth", ""));
-      $("#materialsStatus").textContent = e.message;
-    } finally {
-      if (scope.current() && view === "form") $("#taskSave").disabled = false;
-    }
+  function newTask(options = {}) {
+    return openTaskForm({ ...options, scheduled: options.edit ? runs.find((r) => r.task_id === options.edit.id && ["queued", "scheduled"].includes(r.status)) : null, materials: () => materials2, show: () => switchView("form"), request: request2, refresh });
   }
   async function showRun(rid) {
     switchView("run");
@@ -12240,9 +12459,9 @@ ${md2}
     await updateRun(rid);
   }
   async function updateRun(rid) {
-    const scope = workspaceScope.capture({ document: false }), who = identity();
+    const scope = workspaceScope.capture({ document: false }), who = identity2();
     const r = await request2("/run?id=" + encodeURIComponent(rid));
-    if (!scope.current() || who !== identity() || openedRun !== rid || view !== "run") return;
+    if (!scope.current() || who !== identity2() || openedRun !== rid || view !== "run") return;
     const sig = JSON.stringify(r);
     if (sig === runSignature) return;
     const sel = getSelection();
@@ -12252,14 +12471,48 @@ ${md2}
     box.replaceChildren();
     box.append(button("\u2190 \u8FD4\u56DE\u4EFB\u52A1", () => switchView("tasks")), el("h3", "task-run-title", r.task.title), el("p", "task-state", statusNames[r.status] + " \xB7 " + date(r.started_at || r.due_at)));
     box.append(el("p", "materials-help", "\u6A21\u578B\uFF1A" + r.task.model + (r.task.effort ? " \xB7 " + r.task.effort : "") + (r.snapshot ? " \xB7 \u7B14\u8BB0\u7248\u672C " + r.snapshot.version : "")));
+    box.append(el("p", "materials-help", (r.recoverable ? "\u8FDB\u5EA6\u5DF2\u4FDD\u5B58 \xB7 " : "") + "\u6A21\u578B\u8BF7\u6C42 " + r.round_count + "/" + r.task.max_rounds + " \xB7 \u5DE5\u5177 " + r.tool_count + "/16 \xB7 \u91CD\u8BD5 " + r.retry_count + " \xB7 \u5DF2\u8BB0\u5F55 " + Math.ceil(r.elapsed_ms / 1e3) + " \u79D2 / " + r.task.budget_ms / 6e4 + " \u5206\u949F"));
     if (r.error) box.append(el("p", "task-error", r.error));
-    if (pending2(r.status)) box.append(button("\u505C\u6B62\u4EFB\u52A1", async () => {
+    if (pending2(r.status) || r.recoverable) box.append(button("\u505C\u6B62\u4EFB\u52A1", async () => {
       await request2("/cancel", { id: rid });
       runSignature = "";
       await updateRun(rid);
     }));
+    if (["awaiting_confirmation", "failed", "interrupted", "missed"].includes(r.status) && (r.recoverable || !r.started_at)) box.append(button(r.recoverable ? "\u7EE7\u7EED\u6267\u884C" : "\u786E\u8BA4\u8865\u6267\u884C", async () => {
+      const uncertain = ["model_pending", "search_pending"].includes(r.phase);
+      if (uncertain && !confirm("\u4E0A\u6B21\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u7684\u7ED3\u679C\u4E0D\u786E\u5B9A\uFF0C\u53EF\u80FD\u5DF2\u7ECF\u6D88\u8017\u989D\u5EA6\u3002\u7EE7\u7EED\u4F1A\u518D\u6B21\u8BF7\u6C42\uFF0C\u4F46\u4FDD\u7559\u5DF2\u5B8C\u6210\u7684\u9605\u8BFB\u8FDB\u5EA6\u3002\u786E\u8BA4\u7EE7\u7EED\uFF1F")) return;
+      await request2("/resume", { id: rid, confirm: uncertain });
+      runSignature = "";
+      await updateRun(rid);
+    }));
     if (r.reference_id) {
-      box.append(button("\u9605\u8BFB\u6210\u679C", () => openReference(r.reference_id)));
+      box.append(button("\u9605\u8BFB\u6210\u679C", () => openReference(r.reference_id)), button("\u7EE7\u7EED\u7814\u7A76", () => newTask({ parent: r })));
+    }
+    if (r.related?.length) {
+      const links = el("div", "task-lineage");
+      links.append(el("h4", "", "\u76F8\u5173\u7814\u7A76"));
+      for (const other of r.related) links.append(button((other.id === r.previous_run_id ? "\u4E0A\u6B21\u6210\u679C" : other.id === r.task.parent_run_id ? "\u7814\u7A76\u8D77\u70B9" : "\u540E\u7EED\u7814\u7A76") + " \xB7 " + other.title, () => showRun(other.id)));
+      box.append(links);
+    }
+    if (r.previous_run_id && r.status === "completed") {
+      const details = el("details", "task-history"), body = el("div", "task-diff");
+      details.append(el("summary", "", "\u4E0E\u4E0A\u6B21\u6210\u679C\u5BF9\u7167"), body);
+      box.append(details);
+      let loading = false;
+      details.addEventListener("toggle", async () => {
+        if (!details.open || loading) return;
+        loading = true;
+        body.textContent = "\u6B63\u5728\u8BFB\u53D6\u2026";
+        try {
+          const previous = await request2("/run?id=" + encodeURIComponent(r.previous_run_id));
+          if (!scope.current() || who !== identity2() || !details.isConnected) return;
+          body.replaceChildren();
+          for (const p of diffRevisionText2(previous.report, r.report).parts) body.append(el(p.type === "insert" ? "ins" : p.type === "delete" ? "del" : "span", "", p.text));
+        } catch (e) {
+          if (details.isConnected) body.textContent = e.message;
+          loading = false;
+        }
+      });
     }
     if (r.events.length) {
       const log = el("details", "task-history");
@@ -12290,19 +12543,19 @@ ${md2}
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
   }
   async function readerActions(ref) {
-    const seq = ++readerSequence, scope = workspaceScope.capture({ document: false }), who = identity();
+    const seq = ++readerSequence, scope = workspaceScope.capture({ document: false }), who = identity2();
     const box = $("#readerTaskActions");
     box.replaceChildren();
     box.hidden = true;
     if (!ref.origin_task_run) return;
     const r = await request2("/run?id=" + encodeURIComponent(ref.origin_task_run));
-    if (seq !== readerSequence || !scope.current() || who !== identity() || view !== "reader") return;
+    if (seq !== readerSequence || !scope.current() || who !== identity2() || view !== "reader") return;
     const actions = el("div", "task-actions");
     box.hidden = false;
     box.append(actions);
     actions._referenceSources = [{ id: ref.id, title: ref.title, chapter: 0, block: 0 }];
     offerReplyAppend(actions, r.report, { localIcons: true });
-    actions.append(button("\u4E0B\u8F7D", () => download(ref.title, r.report)), button("\u6267\u884C\u8BB0\u5F55", () => showRun(r.id)), button("\u8D44\u6599\u5217\u8868", () => switchView("materials")));
+    actions.append(button("\u4E0B\u8F7D", () => download(ref.title, r.report)), button("\u7EE7\u7EED\u7814\u7A76", () => newTask({ parent: r })), button("\u6267\u884C\u8BB0\u5F55", () => showRun(r.id)), button("\u8D44\u6599\u5217\u8868", () => switchView("materials")));
     if (!r.seen) {
       await request2("/seen", { id: r.id });
       const cached = runs.find((x) => x.id === r.id);
@@ -12354,41 +12607,7 @@ ${md2}
       $("#agreementDialog").close();
       open("tasks");
     });
-    $("#taskForm").elements.when.addEventListener("change", (e) => {
-      $("#taskTimeLabel").hidden = e.target.value !== "schedule";
-      $("#taskForm").elements.due.required = e.target.value === "schedule";
-    });
-    $("#taskForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!formScope || !formScope.scope.current() || formScope.who !== identity()) {
-        showToast("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u4EFB\u52A1\u8868\u5355\u3002");
-        return;
-      }
-      const f = e.target, scope = formScope.scope, who = formScope.who, data = new FormData(f), when = data.get("when");
-      const payload = { title: data.get("title"), instruction: data.get("instruction"), note_uid: scope.noteUid, reference_ids: data.getAll("reference"), web: data.has("web"), model: data.get("model"), effort: data.get("effort"), ...when === "draft" ? { due_at: null } : when === "schedule" ? { due_at: new Date(data.get("due")).getTime() } : {} };
-      if (payload.reference_ids.length > 8) {
-        showToast("\u6BCF\u4E2A\u4EFB\u52A1\u6700\u591A\u9009\u62E98\u4EFD\u8D44\u6599");
-        return;
-      }
-      if (when === "schedule" && (!Number.isFinite(payload.due_at) || payload.due_at <= Date.now())) {
-        showToast("\u8BF7\u9009\u62E9\u5C06\u6765\u7684\u6267\u884C\u65F6\u95F4");
-        return;
-      }
-      $("#taskSave").disabled = true;
-      try {
-        await request2("", payload);
-        if (scope.current() && who === identity()) {
-          switchView("tasks");
-          await refresh();
-          showToast(when === "draft" ? "\u4EFB\u52A1\u5DF2\u4FDD\u5B58" : "\u4EFB\u52A1\u5DF2\u5B89\u6392\uFF0C\u5B8C\u6210\u540E\u6210\u679C\u4F1A\u7559\u5728\u8D44\u6599\u533A\u3002");
-        }
-      } catch (err) {
-        showToast(err.message);
-        $("#materialsStatus").textContent = err.message;
-      } finally {
-        $("#taskSave").disabled = false;
-      }
-    });
+    bindTaskForm(() => switchView("tasks"));
     const width = (value) => {
       const w = Math.max(300, Math.min(Number(value) || 380, Math.min(760, innerWidth * 0.58)));
       document.documentElement.style.setProperty("--materials-width", w + "px");

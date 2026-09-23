@@ -143,6 +143,13 @@ test('image missing in catalog fails closed without trying pro/image-01 or execu
   await assert.rejects(p.generateImage('alice','test'),e=>e.status===403&&e.message.includes(IMAGE_MODEL));
   assert.ok(!state.requests.some(r=>r.url.includes('streamGenerateContent')));
 });
+test('text model marks only explicit rate-limit rejection safe for bounded task retry',async t=>{
+  const {provider:p,state,login}=fixture(t);await login();
+  for(const status of [429,503]){
+    state.override=async url=>url.includes('streamGenerateContent')?json({secret:'NEVER-LEAK'},status):null;
+    await assert.rejects(p.generate('alice',{model:model.id,messages:[{role:'user',content:'test'}]}),e=>e.retrySafe===(status===429)&&!e.message.includes('NEVER-LEAK'));
+  }
+});
 test('one image at a time per Google account, logout invalidates pending output and releases gate',async t=>{
   const {provider:p,state,login}=fixture(t);await login();await login('bob');let release,entered;
   const ready=new Promise(r=>entered=r);

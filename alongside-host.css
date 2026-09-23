@@ -3581,6 +3581,78 @@ body[data-theme=night] #revisionDialog {
   font: 13px/1.9 var(--font);
   margin: 20px 0;
 }
+.task-lineage {
+  border-top: 1px solid var(--line);
+  margin: 18px 0;
+  padding-top: 10px;
+}
+.task-lineage h4 {
+  font: 500 11px var(--font);
+  color: var(--ink-3);
+  margin: 0 0 8px;
+}
+.task-lineage button {
+  display: block;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1.7;
+  padding: 5px 0;
+}
+.task-diff {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.9 var(--font);
+  color: var(--ink-2);
+  margin-top: 12px;
+}
+.materials-panel .materials-help,
+.materials-panel .task-history,
+.materials-panel .task-state,
+.materials-status {
+  color: var(--ink-2);
+}
+.task-form {
+  color-scheme: light;
+}
+body[data-theme=night] .task-form {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme]) .task-form {
+    color-scheme: dark;
+  }
+}
+.task-diff del {
+  background: #f4e4df;
+  color: #8b4837;
+  text-decoration-thickness: 1px;
+}
+.task-diff ins {
+  background: #e3eee5;
+  color: #326044;
+  text-decoration: none;
+}
+body[data-theme=night] .task-diff del {
+  background: #46302c;
+  color: #e7ae9e;
+}
+body[data-theme=night] .task-diff ins {
+  background: #2c4035;
+  color: #a8d2b3;
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme]) .task-diff del {
+    background: #46302c;
+    color: #e7ae9e;
+  }
+  body:not([data-theme]) .task-diff ins {
+    background: #2c4035;
+    color: #a8d2b3;
+  }
+}
 .materials-resize {
   position: absolute;
   left: -4px;

@@ -1,0 +1,77 @@
+import { $,el,showToast } from './dom.js';
+import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
+import { state,workspaceScope } from './state.js';
+import { toolSaveNote } from './workspace.js';
+import { cfg } from './model-config.js';
+import { refreshReferences } from './references.js';
+
+// The form owns its async identity: a late model/catalog response cannot replace a newer form.
+let current=null,serial=0;
+const identity=()=>bridgeToken()+':'+state.noteUid;
+function timing(){
+  const f=$('#taskForm'),when=f.elements.when.value,repeat=['daily','weekly'].includes(when);
+  $('#taskTimeLabel').hidden=when!=='schedule';f.elements.due.required=when==='schedule';
+  $('#taskRecurrence').hidden=!repeat;$('#taskWeekday').hidden=when!=='weekly';
+  f.elements.time.required=repeat;f.elements.timezone.required=repeat;
+}
+export function invalidateTaskForm(){current=null;serial++;}
+export async function openTaskForm({edit=null,parent=null,scheduled=null,materials,show,request,refresh}){
+  if(!bridgeAvailable())throw new Error('后台任务需要运行中的桥接服务。');
+  if(!state.booted||state.switchingWorkspace)throw new Error('请等笔记加载完成。');
+  const n=++serial,scope=workspaceScope.capture({document:false}),who=identity();
+  const valid=()=>n===serial&&scope.current()&&who===identity();
+  const saved=await toolSaveNote(null,true);
+  if(/^(保存失败|保存冲突)/.test(saved))throw new Error(saved);if(!valid())return;
+  await refreshReferences();if(!valid())return;
+  show();current={scope,who,edit,parent,request,refresh,valid};
+  const f=$('#taskForm');f.reset();$('#taskFormTitle').textContent=edit?'编辑任务':parent?'继续研究':'预先安排的任务';
+  $('#taskParent').hidden=!parent&&!edit?.parent_run_id;
+  $('#taskParent').textContent=parent?'基于「'+parent.task.title+'」。原成果保留；下方列出本次继承的资料，可调整。':edit?.parent_run_id?'这是关联研究任务，原成果仍作为本次资料。':'';
+  f.elements.timezone.value=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const source=edit||parent?.task;
+  if(source){f.elements.title.value=edit?source.title:('继续：'+source.title).slice(0,120);f.elements.instruction.value=edit?source.instruction:'';f.elements.web.checked=!!source.web;f.elements.minutes.value=source.budget_ms/60000;f.elements.rounds.value=source.max_rounds;f.elements.tokens.value=source.max_output_tokens;}
+  if(edit){const s=edit.schedule;f.elements.when.value=s.kind==='once'?'draft':s.kind;f.elements.missed.value=s.missed;f.elements.time.value=s.time||'09:00';f.elements.timezone.value=s.timezone||f.elements.timezone.value;f.elements.weekday.value=String(s.weekday??1);}
+  if(edit?.schedule.kind==='once'&&scheduled){
+    f.elements.when.value=scheduled.due_at>Date.now()?'schedule':'now';
+    const local=new Date(scheduled.due_at);f.elements.due.value=new Date(local.getTime()-local.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  }
+  timing();$('#taskReferences').replaceChildren();$('#taskSave').disabled=true;
+  const selected=new Set(edit?.reference_ids|| (parent?[parent.reference_id,...(parent.snapshot?.reference_ids||[])].slice(0,8):[]));
+  const refs=[...materials()];
+  try{
+    for(const id of selected)if(!refs.some(r=>r.id===id)){
+      const response=await apiFetch('/api/references/read?id='+encodeURIComponent(id));const d=await response.json();
+      if(!response.ok)throw new Error('继承的资料已不可用，请重新选择来源。');refs.push(d.reference);
+    }
+    if(!valid())return;
+    for(const r of refs){const label=el('label','task-check'),input=el('input');input.type='checkbox';input.name='reference';input.value=r.id;input.checked=selected.has(r.id);label.append(input,el('span','',r.title));$('#taskReferences').append(label);}
+    if(!refs.length)$('#taskReferences').append(el('p','materials-help','这篇还没有参考资料。任务仍可读取笔记和公开网页。'));
+    const select=f.elements.model;select.replaceChildren(new Option('正在读取 Google 模型…',''));
+    const response=await apiFetch('/api/antigravity/models');const d=await response.json();if(!response.ok)throw new Error(d.error||'请先连接 Google OAuth');
+    if(!valid())return;
+    select.replaceChildren(new Option('选择后台任务模型',''));for(const m of d.models)select.add(new Option(m.name||m.id,m.id));
+    const c=cfg(),model=source?.model||(c.provider==='antigravity'?c.model:'');if(d.models.some(m=>m.id===model))select.value=model;
+    const efforts=()=>{const previous=f.elements.effort.value,allowed=d.models.find(m=>m.id===select.value)?.thinking_efforts||[];f.elements.effort.replaceChildren(new Option('模型默认',''));for(const level of allowed)if(['low','medium','high'].includes(level))f.elements.effort.add(new Option({low:'低',medium:'中',high:'高'}[level],level));f.elements.effort.value=allowed.includes(previous)?previous:'';};
+    select.onchange=efforts;efforts();const effort=source?.effort??c.reasoning_effort;if([...f.elements.effort.options].some(o=>o.value===effort))f.elements.effort.value=effort;
+    $('#materialsStatus').textContent=edit?'编辑会替换尚未开始的安排，已有报告与执行配置不变。':'';
+    $('#taskSave').disabled=false;
+  }catch(e){if(valid())$('#materialsStatus').textContent=e.message;}
+}
+export function bindTaskForm(done){
+  $('#taskForm').elements.when.addEventListener('change',timing);
+  $('#taskForm').addEventListener('submit',async e=>{
+    e.preventDefault();const ctx=current;if(!ctx?.valid()){showToast('笔记已变化，请重新打开任务表单。');return;}
+    const {edit,parent,scope,request,refresh}=ctx,data=new FormData(e.target),when=data.get('when'),repeat=['daily','weekly'].includes(when);
+    const payload={title:data.get('title'),instruction:data.get('instruction'),note_uid:scope.noteUid,reference_ids:data.getAll('reference'),web:data.has('web'),model:data.get('model'),effort:data.get('effort'),
+      schedule:{kind:repeat?when:'once',missed:data.get('missed'),...(repeat?{time:data.get('time'),timezone:data.get('timezone').trim(),...(when==='weekly'?{weekday:Number(data.get('weekday'))}:{})}:{})},
+      budget_ms:Number(data.get('minutes'))*60000,max_rounds:Number(data.get('rounds')),max_output_tokens:Number(data.get('tokens')),
+      ...(when==='draft'?{due_at:null}:when==='schedule'?{due_at:new Date(data.get('due')).getTime()}:{}),
+      ...(edit?{id:edit.id,expected_version:edit.version}:parent?{parent_run_id:parent.id}:{})};
+    if(payload.reference_ids.length>8){showToast('每个任务最多选择8份资料');return;}
+    if(when==='schedule'&&(!Number.isFinite(payload.due_at)||payload.due_at<=Date.now())){showToast('请选择将来的执行时间');return;}
+    $('#taskSave').disabled=true;
+    try{await request(edit?'/edit':'',payload);if(ctx.valid()){done();await refresh();showToast(when==='draft'?'任务已保存':'任务已安排，成果会留在资料区。');}}
+    catch(err){if(ctx.valid()){showToast(err.message);$('#materialsStatus').textContent=err.message;}}
+    finally{if(ctx.valid())$('#taskSave').disabled=false;}
+  });
+}

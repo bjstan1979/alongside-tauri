@@ -19,7 +19,7 @@ const sample = `mindmap
 (async () => {
   const root = path.resolve(__dirname, "..");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-diagrams-"));
-  for (const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js',"alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-pm.css", "alongside-md.js", "bn-assets", "vendor"])
+  for (const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js',"alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-pm.css", "alongside-md.js", "bn-assets", "vendor"])
     fs.cpSync(path.join(root, f), path.join(tmp, f), { recursive: true });
   const port = await new Promise(resolve => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
   const token = "isolated-diagram-test";

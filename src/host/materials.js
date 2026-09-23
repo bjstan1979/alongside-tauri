@@ -1,17 +1,17 @@
 import { $,el,showToast } from './dom.js';
 import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
 import { state,workspaceScope } from './state.js';
-import { toolSaveNote } from './workspace.js';
-import { cfg } from './model-config.js';
 import { refreshReferences,openReference,closeReader } from './references.js';
 import { renderChatMarkdown } from './chat-markdown.js';
 import { offerReplyAppend } from './messages.js';
 import { avoidMaterials } from './bubble.js';
+import { openTaskForm,bindTaskForm,invalidateTaskForm } from './task-form.js';
+import { diffRevisionText } from '../revision-diff.js';
 
-let materials=[],tasks=[],runs=[],owner='',sequence=0,view='materials',openedRun=null,runSignature='',formScope=null;
+let materials=[],tasks=[],runs=[],owner='',sequence=0,view='materials',openedRun=null,runSignature='';
 let refreshing=false,readerSequence=0,listSignature='';
-const statusNames={queued:'排队中',scheduled:'已安排',running:'执行中',completed:'已完成',failed:'失败',cancelled:'已停止',interrupted:'已中断',missed:'错过时间'};
-const pending=s=>['queued','scheduled','running'].includes(s);
+const statusNames={queued:'排队中',scheduled:'已安排',running:'执行中',retrying:'等待重试',awaiting_confirmation:'等待确认',paused:'已暂停',completed:'已完成',failed:'失败',cancelled:'已停止',interrupted:'已中断',missed:'已跳过'};
+const pending=s=>['queued','scheduled','running','retrying','awaiting_confirmation','paused'].includes(s);
 const date=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 const identity=()=>bridgeToken()+':'+state.noteUid;
 const button=(text,fn,cls='')=>{const b=el('button',cls,text);b.type='button';b.addEventListener('click',()=>Promise.resolve().then(fn).catch(e=>showToast(e.message)));return b;};
@@ -29,6 +29,7 @@ function setOpen(open){
   if(!open){closeReader();readerSequence++;}else refresh().catch(e=>showToast(e.message));
 }
 function switchView(next){
+  if(next!=='form')invalidateTaskForm();
   closeReader();readerSequence++;view=next;openedRun=null;runSignature='';
   for(const [id,type]of [['materialsListView','materials'],['tasksListView','tasks'],['taskForm','form'],['taskRunView','run']])$('#'+id).hidden=type!==view;
   $('#materialsTab').setAttribute('aria-pressed',String(next==='materials'));
@@ -36,7 +37,7 @@ function switchView(next){
 }
 function scopeChanged(){
   if(owner===identity())return false;
-  owner=identity();++sequence;readerSequence++;materials=[];tasks=[];runs=[];formScope=null;openedRun=null;refreshing=false;listSignature='';
+  owner=identity();++sequence;readerSequence++;materials=[];tasks=[];runs=[];openedRun=null;refreshing=false;listSignature='';
   switchView('materials');$('#materialsStatus').textContent='';renderMaterials();renderTasks();return true;
 }
 function renderMaterials(){
@@ -59,16 +60,21 @@ function renderTasks(){
   for(const t of tasks.filter(t=>!t.archived)){
     const histories=runs.filter(r=>r.task_id===t.id),last=histories[0],busy=histories.some(r=>pending(r.status));
     const row=el('section','task-item');row.append(el('h3','',t.title),el('p','task-description',t.instruction));
-    row.append(el('p','task-state',last?(statusNames[last.status]||last.status)+' · '+date(last.status==='scheduled'?last.due_at:last.created_at):'尚未执行'));
+    row.append(el('p','task-state',(t.paused?'任务已暂停 · ':'')+(last?(statusNames[last.status]||last.status)+' · '+date(last.status==='scheduled'?last.due_at:last.created_at):'尚未执行')));
+    if(t.schedule.kind!=='once')row.append(el('p','materials-help',(t.schedule.kind==='daily'?'每天':'每周'+'日一二三四五六'[t.schedule.weekday])+' '+t.schedule.time+' · '+t.schedule.timezone+(t.next_due&&!t.paused?' · 下次（本机）'+date(t.next_due):'')));
+    if(t.paused&&t.pause_reason)row.append(el('p','task-error',t.pause_reason));
     const actions=el('div','task-actions');
     if(busy){const active=histories.find(r=>pending(r.status));actions.append(button(active.status==='running'?'停止':'取消安排',async()=>{await request('/cancel',{id:active.id});await refresh();}));}
-    else{
+    else if(!t.paused){
       actions.append(button('立即执行',()=>runAgain(t)),button('定时执行',()=>{
         if(row.querySelector('.task-schedule'))return;
         const area=el('div','task-schedule'),input=el('input');input.type='datetime-local';input.setAttribute('aria-label','任务执行时间（本机时区）');
         area.append(input,button('安排',async()=>{const when=new Date(input.value).getTime();if(!Number.isFinite(when)||when<=Date.now())throw new Error('请选择将来的执行时间');await runAgain(t,when);}),button('取消',()=>area.remove()));row.append(area);
-      }),button('归档',async()=>{await request('/archive',{id:t.id});await refresh();}));
+      }));
     }
+    actions.append(button(t.paused?'恢复任务':'暂停任务',async()=>{await request('/pause',{id:t.id,expected_version:t.version,paused:!t.paused});await refresh();}));
+    if(!histories.some(r=>['running','retrying','awaiting_confirmation','paused'].includes(r.status)||r.recoverable))actions.append(button('编辑',()=>newTask({edit:t})));
+    if(!busy)actions.append(button('归档',async()=>{await request('/archive',{id:t.id});await refresh();}));
     if(last)actions.append(button('查看记录',()=>showRun(last.id)));row.append(actions);
     if(histories.length>1){const details=el('details','task-history'),summary=el('summary','',histories.length+' 次执行');details.append(summary);for(const r of histories)details.append(button(date(r.created_at)+' · '+statusNames[r.status],()=>showRun(r.id)));row.append(details);}
     box.append(row);
@@ -97,27 +103,7 @@ async function refresh(){
   }catch(e){if(scope.current()&&seq===sequence&&visible())$('#materialsStatus').textContent=e.message;}
   finally{if(seq===sequence)refreshing=false;}
 }
-async function newTask(){
-  if(!bridgeAvailable())throw new Error('后台任务需要运行中的桥接服务。');
-  if(!state.booted||state.switchingWorkspace)throw new Error('请等笔记加载完成。');
-  const scope=workspaceScope.capture({document:false});const saved=await toolSaveNote(null,true);
-  if(/^(保存失败|保存冲突)/.test(saved))throw new Error(saved);if(!scope.current())throw new Error('笔记已切换，请重新添加任务');
-  await refreshReferences();if(!scope.current())return;
-  switchView('form');formScope={scope,who:identity()};const f=$('#taskForm');f.reset();f.elements.due.required=false;$('#taskTimeLabel').hidden=true;
-  $('#taskReferences').replaceChildren();for(const r of materials){const label=el('label','task-check'),input=el('input');input.type='checkbox';input.name='reference';input.value=r.id;label.append(input,el('span','',r.title));$('#taskReferences').append(label);}
-  if(!materials.length)$('#taskReferences').append(el('p','materials-help','这篇还没有参考资料。任务仍可读取笔记和公开网页。'));
-  const select=f.elements.model;select.replaceChildren(new Option('正在读取 Google 模型…',''));$('#taskSave').disabled=true;
-  try{
-    const response=await apiFetch('/api/antigravity/models');const d=await response.json();if(!response.ok)throw new Error(d.error||'请先连接 Google OAuth');
-    if(!scope.current()||view!=='form')return;
-    select.replaceChildren(new Option('选择后台任务模型',''));for(const m of d.models)select.add(new Option(m.name||m.id,m.id));
-    const c=cfg();if(c.provider==='antigravity'&&d.models.some(m=>m.id===c.model))select.value=c.model;
-    const efforts=()=>{const previous=f.elements.effort.value,allowed=d.models.find(m=>m.id===select.value)?.thinking_efforts||[];f.elements.effort.replaceChildren(new Option('模型默认',''));for(const level of allowed)if(['low','medium','high'].includes(level))f.elements.effort.add(new Option({low:'低',medium:'中',high:'高'}[level],level));f.elements.effort.value=allowed.includes(previous)?previous:'';};
-    select.onchange=efforts;efforts();if([...f.elements.effort.options].some(o=>o.value===c.reasoning_effort))f.elements.effort.value=c.reasoning_effort;
-    $('#materialsStatus').textContent='执行时间按 '+Intl.DateTimeFormat().resolvedOptions().timeZone+' 保存。';
-  }catch(e){select.replaceChildren(new Option('请先在设置里连接 Google OAuth',''));$('#materialsStatus').textContent=e.message;}
-  finally{if(scope.current()&&view==='form')$('#taskSave').disabled=false;}
-}
+function newTask(options={}){return openTaskForm({...options,scheduled:options.edit?runs.find(r=>r.task_id===options.edit.id&&['queued','scheduled'].includes(r.status)):null,materials:()=>materials,show:()=>switchView('form'),request,refresh});}
 async function showRun(rid){switchView('run');openedRun=rid;$('#taskRunView').replaceChildren(el('p','materials-help','正在读取执行记录…'));await updateRun(rid);}
 async function updateRun(rid){
   const scope=workspaceScope.capture({document:false}),who=identity();const r=await request('/run?id='+encodeURIComponent(rid));
@@ -126,9 +112,20 @@ async function updateRun(rid){
   const sel=getSelection();if(sel&&!sel.isCollapsed&&$('#taskRunView').contains(sel.anchorNode))return;runSignature=sig;
   const box=$('#taskRunView');box.replaceChildren();box.append(button('← 返回任务',()=>switchView('tasks')),el('h3','task-run-title',r.task.title),el('p','task-state',statusNames[r.status]+' · '+date(r.started_at||r.due_at)));
   box.append(el('p','materials-help','模型：'+r.task.model+(r.task.effort?' · '+r.task.effort:'')+(r.snapshot?' · 笔记版本 '+r.snapshot.version:'')));
+  box.append(el('p','materials-help',(r.recoverable?'进度已保存 · ':'')+'模型请求 '+r.round_count+'/'+r.task.max_rounds+' · 工具 '+r.tool_count+'/16 · 重试 '+r.retry_count+' · 已记录 '+Math.ceil(r.elapsed_ms/1000)+' 秒 / '+r.task.budget_ms/60000+' 分钟'));
   if(r.error)box.append(el('p','task-error',r.error));
-  if(pending(r.status))box.append(button('停止任务',async()=>{await request('/cancel',{id:rid});runSignature='';await updateRun(rid);}));
-  if(r.reference_id){box.append(button('阅读成果',()=>openReference(r.reference_id)));}
+  if(pending(r.status)||r.recoverable)box.append(button('停止任务',async()=>{await request('/cancel',{id:rid});runSignature='';await updateRun(rid);}));
+  if(['awaiting_confirmation','failed','interrupted','missed'].includes(r.status)&&(r.recoverable||!r.started_at))box.append(button(r.recoverable?'继续执行':'确认补执行',async()=>{
+    const uncertain=['model_pending','search_pending'].includes(r.phase);
+    if(uncertain&&!confirm('上次模型或搜索请求的结果不确定，可能已经消耗额度。继续会再次请求，但保留已完成的阅读进度。确认继续？'))return;
+    await request('/resume',{id:rid,confirm:uncertain});runSignature='';await updateRun(rid);
+  }));
+  if(r.reference_id){box.append(button('阅读成果',()=>openReference(r.reference_id)),button('继续研究',()=>newTask({parent:r})));}
+  if(r.related?.length){const links=el('div','task-lineage');links.append(el('h4','','相关研究'));for(const other of r.related)links.append(button((other.id===r.previous_run_id?'上次成果':other.id===r.task.parent_run_id?'研究起点':'后续研究')+' · '+other.title,()=>showRun(other.id)));box.append(links);}
+  if(r.previous_run_id&&r.status==='completed'){
+    const details=el('details','task-history'),body=el('div','task-diff');details.append(el('summary','','与上次成果对照'),body);box.append(details);
+    let loading=false;details.addEventListener('toggle',async()=>{if(!details.open||loading)return;loading=true;body.textContent='正在读取…';try{const previous=await request('/run?id='+encodeURIComponent(r.previous_run_id));if(!scope.current()||who!==identity()||!details.isConnected)return;body.replaceChildren();for(const p of diffRevisionText(previous.report,r.report).parts)body.append(el(p.type==='insert'?'ins':p.type==='delete'?'del':'span','',p.text));}catch(e){if(details.isConnected)body.textContent=e.message;loading=false;}});
+  }
   if(r.events.length){const log=el('details','task-history');log.append(el('summary','',r.events.length+' 条运行记录'));for(const e of r.events)log.append(el('p','materials-help',date(e.at)+' · '+e.label+(e.ok===false?' · 未完成':'')));box.append(log);}
   if(r.report){const report=el('article','chat-markdown task-report');report.innerHTML=renderChatMarkdown(r.report);box.append(report);if(r.status!=='completed')box.append(el('p','materials-help','这是未完成内容，不代表任务已完成。'));box.append(button('下载 Markdown',()=>download(r.task.title,r.report)));}
   if(r.status==='completed'&&!r.seen){await request('/seen',{id:rid});const cached=runs.find(x=>x.id===rid);if(cached)cached.seen=1;renderTasks();renderMaterials();}
@@ -140,7 +137,7 @@ async function readerActions(ref){
   const r=await request('/run?id='+encodeURIComponent(ref.origin_task_run));if(seq!==readerSequence||!scope.current()||who!==identity()||view!=='reader')return;
   const actions=el('div','task-actions');box.hidden=false;box.append(actions);
   actions._referenceSources=[{id:ref.id,title:ref.title,chapter:0,block:0}];offerReplyAppend(actions,r.report,{localIcons:true});
-  actions.append(button('下载',()=>download(ref.title,r.report)),button('执行记录',()=>showRun(r.id)),button('资料列表',()=>switchView('materials')));
+  actions.append(button('下载',()=>download(ref.title,r.report)),button('继续研究',()=>newTask({parent:r})),button('执行记录',()=>showRun(r.id)),button('资料列表',()=>switchView('materials')));
   if(!r.seen){await request('/seen',{id:r.id});const cached=runs.find(x=>x.id===r.id);if(cached)cached.seen=1;renderTasks();renderMaterials();}
 }
 export function bindMaterials(){
@@ -157,17 +154,7 @@ export function bindMaterials(){
   $('#taskNew').addEventListener('click',()=>newTask().catch(e=>showToast(e.message)));
   $('#taskFormBack').addEventListener('click',()=>switchView('tasks'));
   $('#agreementTasks').addEventListener('click',()=>{$('#agreementDialog').close();open('tasks');});
-  $('#taskForm').elements.when.addEventListener('change',e=>{$('#taskTimeLabel').hidden=e.target.value!=='schedule';$('#taskForm').elements.due.required=e.target.value==='schedule';});
-  $('#taskForm').addEventListener('submit',async e=>{
-    e.preventDefault();if(!formScope||!formScope.scope.current()||formScope.who!==identity()){showToast('笔记已变化，请重新打开任务表单。');return;}
-    const f=e.target,scope=formScope.scope,who=formScope.who,data=new FormData(f),when=data.get('when');
-    const payload={title:data.get('title'),instruction:data.get('instruction'),note_uid:scope.noteUid,reference_ids:data.getAll('reference'),web:data.has('web'),model:data.get('model'),effort:data.get('effort'),...(when==='draft'?{due_at:null}:when==='schedule'?{due_at:new Date(data.get('due')).getTime()}:{})};
-    if(payload.reference_ids.length>8){showToast('每个任务最多选择8份资料');return;}
-    if(when==='schedule'&&(!Number.isFinite(payload.due_at)||payload.due_at<=Date.now())){showToast('请选择将来的执行时间');return;}
-    $('#taskSave').disabled=true;
-    try{await request('',payload);if(scope.current()&&who===identity()){switchView('tasks');await refresh();showToast(when==='draft'?'任务已保存':'任务已安排，完成后成果会留在资料区。');}}
-    catch(err){showToast(err.message);$('#materialsStatus').textContent=err.message;}finally{$('#taskSave').disabled=false;}
-  });
+  bindTaskForm(()=>switchView('tasks'));
   const width=value=>{const w=Math.max(300,Math.min(Number(value)||380,Math.min(760,innerWidth*.58)));document.documentElement.style.setProperty('--materials-width',w+'px');return w;};
   try{width(localStorage.getItem('alongside.materials.width'));if(localStorage.getItem('alongside.materials.open')==='1')setOpen(true);}catch{}
   const grip=$('#materialsResize');let dragging=false;

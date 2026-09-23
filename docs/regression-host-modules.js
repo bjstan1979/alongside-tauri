@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
 const root = path.resolve(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-host-modules-'));
-for (const file of ['alongside-antigravity.js', 'alongside-references.js','alongside-tasks.js', 'alongside-core.js', 'alongside-bridge.js',
+for (const file of ['alongside-antigravity.js', 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js', 'alongside-core.js', 'alongside-bridge.js',
   'alongside-notes.html', 'alongside-host.js', 'alongside-host.css', 'alongside-md.js',
   'alongside-pm.js', 'alongside-pm.css', 'bn-assets', 'vendor']) {
   fs.cpSync(path.join(root, file), path.join(tmp, file), { recursive: true });
