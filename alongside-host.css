@@ -1778,48 +1778,6 @@ ul.note-list.mm ul {
 .sw.night {
   background: #201d19;
 }
-.h-drop {
-  position: relative;
-}
-.h-drop > button {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.h-menu {
-  display: none;
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 55;
-  min-width: 148px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
-  padding: 4px;
-}
-.h-drop.open .h-menu {
-  display: block;
-  animation: popIn .16s cubic-bezier(.16, 1, .3, 1);
-}
-.h-menu button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  font-family: var(--font);
-  font-size: 12.5px;
-  color: var(--ink-2);
-  padding: 7px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.h-menu button:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 .editor mark[class^=hl-] {
   color: inherit;
   padding: 0 2px;
@@ -2135,8 +2093,7 @@ body {
   background: transparent;
   border-color: transparent;
 }
-.topbar > .icon-btn,
-.topbar > .h-drop {
+.topbar > .icon-btn {
   flex-shrink: 0;
 }
 .icon-btn:focus-visible,
@@ -2229,10 +2186,6 @@ summary:focus-visible {
 }
 #logBtn::after {
   content: "\8fd0\884c\65e5\5fd7";
-}
-.document-actions-menu .h-menu {
-  left: auto;
-  right: 0;
 }
 .page {
   height: calc(100dvh - var(--toolbar-height));

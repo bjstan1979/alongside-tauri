@@ -220,7 +220,7 @@ npm run build:md       # 仅重建 Markdown 导入解析器
 
 ```bash
 npm run test:unit          # Node 单元测试
-npm run test:formatting    # 列表按钮、选区与不透明格式栏
+npm run test:formatting    # 原生列表、选区、格式栏实底与标题菜单层级
 npm run test:chat-markdown # 聊天富文本、流式与安全边界
 npm run test:references    # 图片/MD/EPUB 共读与来源
 npm run test:tasks         # 后台执行、定时/停止/重启边界、成果与侧栏

@@ -2,7 +2,7 @@
    对外维持 window.__alongsidePM 契约（旧主文件渐进迁移），同时暴露 window.__alongsideBN（AI Block Protocol）。 */
 import { createRoot } from "react-dom/client";
 import React, { useEffect, useRef } from "react";
-import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
+import { useCreateBlockNote, SuggestionMenuController, FormattingToolbarController, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { BlockNoteEditor, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
 import Persistence from '../../alongside-core.js';
@@ -1568,7 +1568,7 @@ function EditorIsland({ shell }){
     editor,
     theme: "light",
     slashMenu: false,
-    formattingToolbar: true,
+    formattingToolbar: false,
     onChange: () => {
       /* 文档变化后块 id 集合可能变化：刷新专注 decoration */
       if(ctx.focusOn) setTimeout(refreshFocusDecorations, 30);
@@ -1577,7 +1577,10 @@ function EditorIsland({ shell }){
       /* 兼容旧签名 (tr, newState)：主文件回调读 state.doc 等 PM 字段 */
       try{ ctx.callbacks.onTransaction?.({ docChanged: true, getMeta: () => null }, viewOf(editor) ? viewOf(editor).state : undefined); }catch(e){ console.error("[BN] onTransaction 回调失败: " + (e && (e.message || e)) + " @ " + (e && e.stack && String(e.stack).split("\n")[1] || "")); }
     },
-  }, React.createElement(SuggestionMenuController, {
+  }, React.createElement(FormattingToolbarController, {
+    // Above the host discussion buttons (40), including the nested heading menu.
+    floatingUIOptions: { elementProps: { style: { zIndex: 44 } } },
+  }), React.createElement(SuggestionMenuController, {
     triggerCharacter: "/",
     getItems: async query => buildSlashMenuItems(editor, query),
   }));

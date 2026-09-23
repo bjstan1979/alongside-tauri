@@ -39,15 +39,6 @@ function execFmt(cmd){
   else saveAll();
 }
 
-/* 标题分级下拉：把当前段落在 h/h2/h3/h4/正文 之间切换 */
-function applyHeading(cls){
-  const err = window.__alongsidePM.pmApplyHeading(window.pmView, cls);
-  if(err) showToast(err);
-  else { saveAll(); updateWatch(); }
-}
-
-const hDrop = $("#hDrop"), hMenu = $("#hMenu");
-
 function highlightSelection(){
   window.__alongsidePM.pmToggleMark(window.pmView, "highlight");
   saveAll();
@@ -79,22 +70,6 @@ export function bindFormatting(){
     showToast(out.split("。")[0] + "。");
   });
   $("#loadMdBtn").addEventListener("click", loadMDFile);
-  $("#hDropBtn").addEventListener("mousedown", e => e.preventDefault());
-  $("#hDropBtn").addEventListener("click", e => {
-    e.stopPropagation();
-    hDrop.classList.toggle("open");
-  });
-  hMenu.querySelectorAll("button").forEach(b => {
-    b.addEventListener("mousedown", e => e.preventDefault());
-    b.addEventListener("click", e => {
-      e.stopPropagation();
-      applyHeading(b.dataset.h);
-      hDrop.classList.remove("open");
-    });
-  });
-  document.addEventListener("click", e => {
-    if(hDrop.classList.contains("open") && !hDrop.contains(e.target)) hDrop.classList.remove("open");
-  });
   /* 全屏放大：图表预览 SVG / 图片块（样式 #lightbox 沿用；处理逻辑随旧 art 委托退役后重建为通用版） */
   document.addEventListener("click", e => {
     if(e.ctrlKey || e.metaKey) return;   // Ctrl+点击是下锚，别抢

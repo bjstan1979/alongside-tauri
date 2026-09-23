@@ -709,21 +709,6 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 .sw.sepia{ background:#fbf6ea; }
 .sw.bamboo{ background:#fafdfa; }
 .sw.night{ background:#201d19; }
-/* 标题分级下拉 */
-.h-drop{ position:relative; }
-.h-drop > button{ display:flex; align-items:center; gap:2px; }
-.h-menu{
-  display:none; position:absolute; top:calc(100% + 4px); left:0; z-index:55;
-  min-width: 148px; background: var(--paper); border:1px solid var(--line);
-  border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px;
-}
-.h-drop.open .h-menu{ display:block; animation: popIn .16s cubic-bezier(.16,1,.3,1); }
-.h-menu button{
-  display:block; width:100%; text-align:left; border:0; background:transparent;
-  font-family:var(--font); font-size:12.5px; color:var(--ink-2);
-  padding: 7px 10px; border-radius: 7px; cursor:pointer;
-}
-.h-menu button:hover{ background:var(--accent-soft); color:var(--accent); }
 /* 马克笔四色（荧光笔笔触：下半段着色） */
 .editor mark[class^="hl-"]{
   color: inherit;
@@ -800,7 +785,7 @@ body{ --toolbar-height:112px; }
 .writing-tools{ position:absolute; left:0; right:0; bottom:0; height:48px; display:flex; align-items:center; justify-content:center; gap:18px; border-top:1px solid var(--line); background:color-mix(in srgb,var(--bg) 45%,var(--paper)); }
 .writing-tools .topbar-spacer{ display:none; }
 .writing-tools .fmt-bar,.writing-tools .font-ctl{ background:transparent; border-color:transparent; }
-.topbar > .icon-btn,.topbar > .h-drop{ flex-shrink:0; }
+.topbar > .icon-btn{ flex-shrink:0; }
 .icon-btn:focus-visible,button:focus-visible,summary:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
 .icon-btn:active,.history-btn:active{ transform:translateY(1px); }
 .history-btn{ display:flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:7px; padding:7px 10px; background:var(--paper); color:var(--ink-2); font:12px var(--font); cursor:pointer; white-space:nowrap; }
@@ -817,7 +802,6 @@ body{ --toolbar-height:112px; }
 #printBtn::after{ content:"打印 / PDF"; }
 #loadMdBtn::after{ content:"导入 Markdown"; }
 #logBtn::after{ content:"运行日志"; }
-.document-actions-menu .h-menu{ left:auto; right:0; }
 .page{ height:calc(100dvh - var(--toolbar-height)); padding:44px 24px 80px; }
 #pmHost{ max-width:780px; min-height:calc(100dvh - 215px); background:var(--paper); border:1px solid var(--line); border-radius:3px; box-shadow:0 6px 32px color-mix(in srgb,var(--ink) 4%,transparent); padding:48px 30px 120px; }
 #pmHost .bn-editor{ background:transparent; color:var(--ink); font-family:var(--font); font-size:calc(16px * var(--efs,1)); line-height:1.95; padding:0 40px; }

@@ -8033,16 +8033,6 @@ ${md2}
     if (err) showToast(err);
     else saveAll();
   }
-  function applyHeading(cls) {
-    const err = window.__alongsidePM.pmApplyHeading(window.pmView, cls);
-    if (err) showToast(err);
-    else {
-      saveAll();
-      updateWatch();
-    }
-  }
-  var hDrop = $("#hDrop");
-  var hMenu = $("#hMenu");
   function highlightSelection() {
     window.__alongsidePM.pmToggleMark(window.pmView, "highlight");
     saveAll();
@@ -8077,22 +8067,6 @@ ${md2}
       showToast(out.split("\u3002")[0] + "\u3002");
     });
     $("#loadMdBtn").addEventListener("click", loadMDFile);
-    $("#hDropBtn").addEventListener("mousedown", (e) => e.preventDefault());
-    $("#hDropBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      hDrop.classList.toggle("open");
-    });
-    hMenu.querySelectorAll("button").forEach((b) => {
-      b.addEventListener("mousedown", (e) => e.preventDefault());
-      b.addEventListener("click", (e) => {
-        e.stopPropagation();
-        applyHeading(b.dataset.h);
-        hDrop.classList.remove("open");
-      });
-    });
-    document.addEventListener("click", (e) => {
-      if (hDrop.classList.contains("open") && !hDrop.contains(e.target)) hDrop.classList.remove("open");
-    });
     document.addEventListener("click", (e) => {
       if (e.ctrlKey || e.metaKey) return;
       const svg = e.target.closest ? e.target.closest(".bn-diagram-preview svg") : null;
@@ -10415,10 +10389,6 @@ ${md2}
           const text3 = PM.pmSelectionText(window.pmView).trim();
           const { from, to, empty } = window.pmView.state.selection;
           if (empty || text3.length < 2 || text3.length > 2e3) {
-            selBtn.style.display = "none";
-            return;
-          }
-          if (document.getElementById("hDrop")?.classList.contains("open")) {
             selBtn.style.display = "none";
             return;
           }

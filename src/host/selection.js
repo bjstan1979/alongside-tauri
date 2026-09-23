@@ -127,7 +127,6 @@ export function bindSelection(){
           selBtn.style.display = "none";
           return;
         }
-        if(document.getElementById("hDrop")?.classList.contains("open")){ selBtn.style.display = "none"; return; }
         selRange = text;
         selNoteUid = state.noteUid;
         const coords = window.pmView.coordsAtPos(from);

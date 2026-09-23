@@ -28,36 +28,47 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    v.focus();v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc,from,to)));document.dispatchEvent(new Event('selectionchange'));
   },{first,last});
   const doc=()=>page.evaluate(()=>__alongsideBN.getDocument());
+  // Legacy command bridge remains supported; the duplicate topbar controls do not.
+  const toggleList=method=>page.evaluate(method=>__alongsidePM[method](window.pmView),method);
+  assert.equal(await page.locator('#hDrop, #fmtBar [data-cmd="bold"], #fmtBar [data-cmd="italic"], #fmtBar [data-cmd="underline"], #fmtBar [data-cmd="insertUnorderedList"], #fmtBar [data-cmd="insertOrderedList"]').count(),0);
+  assert.equal(await page.locator('#fmtBar button').count(),4);
   const original=await doc();
   await select(1);
   await page.locator('.bn-formatting-toolbar').waitFor({state:'visible'});
   const initialSurface=await page.locator('.bn-formatting-toolbar').evaluate(e=>({background:getComputedStyle(e).backgroundColor,menu:getComputedStyle(e).getPropertyValue('--bn-colors-menu-background')}));
   console.log('Initial toolbar surface: '+JSON.stringify(initialSurface));
-  await page.getByTitle('无序列表',{exact:true}).click();
+  await toggleList('pmToggleBulletList');
   console.log('Bullet result: '+(await doc())[1].type+'; errors: '+JSON.stringify(errors));
   assert.equal((await doc())[1].type,'bulletListItem');
   assert.deepEqual((await doc())[1].content,original[1].content);assert.equal((await doc())[1].id,original[1].id);
   assert.notEqual(initialSurface.background,'rgba(0, 0, 0, 0)');
-  await page.getByTitle('无序列表',{exact:true}).click();assert.equal((await doc())[1].type,'paragraph');
-  await select(1,2);await page.getByTitle('有序列表',{exact:true}).click();
+  await toggleList('pmToggleBulletList');assert.equal((await doc())[1].type,'paragraph');
+  await select(1,2);await toggleList('pmToggleOrderedList');
   let after=await doc();assert.deepEqual(after.slice(1,3).map(b=>b.type),['numberedListItem','numberedListItem']);assert.deepEqual(after[3],original[3]);assert.deepEqual(after[1].content,original[1].content);
   await page.keyboard.press('Control+z');assert.deepEqual((await doc()).slice(1,3),original.slice(1,3),'one undo restores all selected blocks');
   await page.keyboard.press('Control+Shift+z');assert.deepEqual((await doc()).slice(1,3).map(b=>b.type),['numberedListItem','numberedListItem']);
-  await select(1,2);await page.getByTitle('无序列表',{exact:true}).click();assert.deepEqual((await doc()).slice(1,3).map(b=>b.type),['bulletListItem','bulletListItem']);
-  await page.getByTitle('无序列表',{exact:true}).click();assert.deepEqual((await doc()).slice(1,3),original.slice(1,3));
-  console.log('PASS: both list buttons, mixed range conversion, toggle-off, marks/links/IDs, single-step undo and redo');
+  await select(1,2);await toggleList('pmToggleBulletList');assert.deepEqual((await doc()).slice(1,3).map(b=>b.type),['bulletListItem','bulletListItem']);
+  await toggleList('pmToggleBulletList');assert.deepEqual((await doc()).slice(1,3),original.slice(1,3));
+  console.log('PASS: list command bridge, mixed range conversion, toggle-off, marks/links/IDs, single-step undo and redo');
   await select(1,2);
   await page.evaluate(()=>{__alongsideEditGuard.allowedIds=new Set([__alongsideBN.getDocument()[1].id]);__alongsideEditGuard.active=true;});
-  await page.getByTitle('有序列表',{exact:true}).click();assert.deepEqual((await doc()).slice(1,3),original.slice(1,3),'mixed protected range must be rejected atomically');
-  await select(1);await page.getByTitle('有序列表',{exact:true}).click();assert.equal((await doc())[1].type,'numberedListItem');
+  await toggleList('pmToggleOrderedList');assert.deepEqual((await doc()).slice(1,3),original.slice(1,3),'mixed protected range must be rejected atomically');
+  await select(1);await toggleList('pmToggleOrderedList');assert.equal((await doc())[1].type,'numberedListItem');
   await page.evaluate(()=>__alongsideEditGuard.active=false);
-  await page.getByTitle('有序列表',{exact:true}).click();assert.equal((await doc())[1].type,'paragraph');
+  await toggleList('pmToggleOrderedList');assert.equal((await doc())[1].type,'paragraph');
   console.log('PASS: list transactions respect the existing proposal edit guard');
   await page.evaluate(()=>{const ed=__alongsideBN._editor;ed.updateBlock(ed.document[1],{children:[{id:'nested-format',type:'bulletListItem',content:'嵌套文字'}]});});
-  await select(1);await page.getByTitle('有序列表',{exact:true}).click();assert.equal((await doc())[1].children[0].id,'nested-format');
+  await select(1);await toggleList('pmToggleOrderedList');assert.equal((await doc())[1].children[0].id,'nested-format');
   await page.evaluate(()=>toolSaveNote(null,true));
   const saved=await doc();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.deepEqual(await doc(),saved);
   console.log('PASS: nested children and formatted lists persist through save and reload');
+  for(const [name,type]of [['Bullet List','bulletListItem'],['Numbered List','numberedListItem']]){
+   await select(1);await page.locator('.bn-formatting-toolbar button').first().click();
+   await page.locator('.bn-select').getByRole('menuitem',{name,exact:true}).click();
+   assert.equal((await doc())[1].type,type);
+   assert.deepEqual((await doc())[1].content,original[1].content);
+  }
+  console.log('PASS: native BlockNote dropdown offers working bullet and numbered lists without topbar duplicates');
   for(const theme of ['paper','night']){
    await page.evaluate(t=>document.body.dataset.theme=t,theme);await select(1);
    const bar=page.locator('.bn-formatting-toolbar');await bar.waitFor({state:'visible'});
@@ -76,7 +87,17 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    assert.equal(menuSurface.background,barColor,'block-type dropdown matches the opaque toolbar surface');
    assert.equal(menuSurface.color,textColor,'block-type dropdown text stays readable');
    assert.ok(menuSurface.items.length>2);assert.ok(menuSurface.items.every(i=>i.color===textColor));
+   // Force an actual overlap with both host discussion buttons; hit-testing must
+   // still reach the menu, not merely report a larger child z-index.
+   await typeMenu.evaluate(menu=>{
+    const target=[...menu.querySelectorAll('[role="menuitem"]')].find(n=>n.textContent==='Heading 2'),r=target.getBoundingClientRect();
+    window.savedSelectionStyles=[...document.querySelectorAll('.sel-btn')].map(n=>[n,n.getAttribute('style')]);
+    for(const [n]of window.savedSelectionStyles)Object.assign(n.style,{display:'flex',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',animation:'none'});
+   });
+   assert.ok(await typeMenu.evaluate(menu=>{const target=[...menu.querySelectorAll('[role="menuitem"]')].find(n=>n.textContent==='Heading 2'),r=target.getBoundingClientRect();return target.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'heading option stays above discussion buttons');
+   await page.screenshot({path:path.join(tmp,'heading-overlap-'+theme+'.png')});
    await typeMenu.getByRole('menuitem',{name:theme==='paper'?'Paragraph':'Heading 2',exact:true}).click();
+   await page.evaluate(()=>{for(const[n,s]of window.savedSelectionStyles){if(s===null)n.removeAttribute('style');else n.setAttribute('style',s);}delete window.savedSelectionStyles;});
    assert.equal((await doc())[1].type,theme==='paper'?'paragraph':'heading','dropdown selection still changes the block type');
    await typeMenu.waitFor({state:'hidden'});
    await page.evaluate(()=>{const ed=__alongsideBN._editor;ed.setTextCursorPosition(ed.document.at(-1),'end');ed.focus();});
