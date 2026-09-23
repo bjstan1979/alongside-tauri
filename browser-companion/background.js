@@ -1,5 +1,6 @@
 'use strict';
 const APP_HOSTS = new Set(['localhost:8443','127.0.0.1:8443','192.168.0.70:8443','localhost:8787','127.0.0.1:8787']);
+let lastBrowserWindowId = null;
 function allowedApp(sender) {
   try {
     // Chrome documents sender.url as optional; content scripts also provide
@@ -47,6 +48,38 @@ function captureVisiblePage() {
   }
   return {title,url,blocks,truncated:chars >= 300000 || blocks.length >= 3000};
 }
+// Chromium currently exposes Document PiP as a "normal" window, although its
+// tab is about:blank. Remember the last real tabbed window before PiP is focused.
+chrome.windows.onFocusChanged.addListener(async windowId => {
+  if (!Number.isInteger(windowId) || windowId < 0) return;
+  try {
+    const [tab] = await chrome.tabs.query({active:true,windowId});
+    if (tab?.id && tab.url && !tab.url.startsWith('about:blank')) {
+      lastBrowserWindowId = windowId;
+      await chrome.storage.session.set({lastBrowserWindowId:windowId});
+    }
+  } catch { /* A closing or private window may disappear before the query. */ }
+});
+async function activeTab(windowId) {
+  if (!Number.isInteger(windowId) || windowId < 0) return null;
+  try {
+    const [tab] = await chrome.tabs.query({active:true,windowId});
+    return tab || null;
+  } catch { return null; }
+}
+async function selectedPageTab(sender) {
+  const focusedWindow = await chrome.windows.getLastFocused({windowTypes:['normal']});
+  const focusedTab = await activeTab(focusedWindow?.id);
+  // A real browser tab wins even if it is unsupported; never silently capture
+  // an older page when the user is actually looking at chrome:// or similar.
+  if (focusedTab?.id && focusedTab.url && !focusedTab.url.startsWith('about:blank')) return focusedTab;
+  const rememberedWindowId = lastBrowserWindowId ?? (await chrome.storage.session.get('lastBrowserWindowId')).lastBrowserWindowId;
+  for (const windowId of new Set([rememberedWindowId, sender.tab?.windowId])) {
+    const tab = await activeTab(windowId);
+    if (tab?.id && tab.url && !tab.url.startsWith('about:blank')) return tab;
+  }
+  return null;
+}
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== 'capture-current-page') return;
   if (!allowedApp(sender)) {
@@ -54,9 +87,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return;
   }
   (async () => {
-    const normal = await chrome.windows.getLastFocused({windowTypes:['normal']});
-    const [tab] = await chrome.tabs.query({active:true,windowId:normal.id});
-    if (!tab?.id || !/^https?:\/\//.test(tab.url || '')) throw new Error('请先切到要保存的网页标签页。');
+    const tab = await selectedPageTab(sender);
+    if (!tab?.id) throw new Error('未找到要保存的网页标签页。请先打开普通网页，再点置顶对话窗的保存按钮。');
+    if (!/^https?:\/\//.test(tab.url || '')) throw new Error('当前活动标签页不是普通网页；请切到 http(s) 网页后重试。');
     if (APP_HOSTS.has(new URL(tab.url).host)) throw new Error('当前标签页是并肩，请先切到要保存的网页。');
     const [result] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:captureVisiblePage});
     if (!result?.result?.blocks?.length) throw new Error('当前页没有可读取的文字；图片、PDF 和跨域嵌入内容暂不支持。');

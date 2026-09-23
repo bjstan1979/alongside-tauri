@@ -9,7 +9,7 @@ async function until(fn,ms=15000){const end=Date.now()+ms;while(Date.now()<end){
   const appPort=await port(),sitePort=await port(),token='current-page-isolated-token';
   for(const f of ['alongside-bridge.js','alongside-core.js','alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
   const extensionSource=fs.readFileSync(path.join(root,'browser-companion/background.js'),'utf8');
-  const extractor=vm.runInNewContext(extensionSource+'\ncaptureVisiblePage;', {chrome:{runtime:{onMessage:{addListener(){}}}}});
+  const extractor=vm.runInNewContext(extensionSource+'\ncaptureVisiblePage;', {chrome:{runtime:{onMessage:{addListener(){}}},windows:{onFocusChanged:{addListener(){}}},storage:{session:{async get(){return {};},async set(){}}}}});
   const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(appPort)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   const site=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><title>登录后读到的研究材料</title><main><h1>内部研究材料</h1><p>这段需要登录后才能看见，应该进入笔记资料。</p><form><input type="password" value="secret-never-save"></form><nav><p>导航文字不应收录。</p></nav><h2>证据</h2><p>第二段有清晰的来源位置。</p></main>');});
