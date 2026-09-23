@@ -390,13 +390,12 @@ const TOOL_REGISTRY = {
   },
   update_note_agreement: {
     schema: {
-      description: "实际保存当前这篇笔记的写作约定。用户说‘记到这篇的约定’‘记下这篇要保留的风格’等时必须调用本工具，read_workspace 只读正文不能保存约定，口头答应也不算保存。只记录用户明确要求或确认的决定，不记录推测。只提交改变的字段；空字符串清除，省略保留。expected_version 取本轮系统提示已读取的约定版本，无需先读正文。",
+      description: "实际保存当前这篇笔记的写作约定：此刻想写什么、写作意图、需要助手做什么。用户明确要求记下或确认这些决定时调用本工具，read_workspace 只读正文不能保存约定，口头答应也不算保存。不记录推测，不因聊天中临时改变要求就自动更新。只提交改变的字段；空字符串清除，省略保留。expected_version 取本轮系统提示已读取的约定版本，无需先读正文。",
       parameters: {type:"object", properties:{
         expected_version:{type:"integer", minimum:0, description:"本轮已读约定版本，冲突时不可盲目覆盖"},
-        audience:{type:"string", maxLength:600, description:"写给谁"},
-        intent:{type:"string", maxLength:600, description:"想写什么"},
-        preserve:{type:"string", maxLength:600, description:"想保留什么"},
-        next_step:{type:"string", maxLength:600, description:"下次从哪里继续"}
+        writing_now:{type:"string", maxLength:600, description:"此刻想写点什么"},
+        writing_intent:{type:"string", maxLength:600, description:"写这篇笔记的意图"},
+        companion_role:{type:"string", maxLength:600, description:"需要助手做什么：先听我说、陪我理清思路、给我不同的视角、帮我质疑和推敲、和我一起读资料、帮我修改文字；也可以自定义。选择不授权立即行动。"}
       }, required:["expected_version"], additionalProperties:false}
     },
     async run(args){

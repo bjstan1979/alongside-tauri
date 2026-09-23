@@ -58,11 +58,6 @@
   <div class="topbar-spacer"></div>
   </div>
   <div class="topbar-spacer"></div>
-  <div class="mode-switch" id="modeSwitch" title="AI 陪伴的程度">
-    <button data-mode="quiet" title="只在你找我时回应">安静</button>
-    <button data-mode="companion" class="on" title="偶尔留下一条观察，不催你回应">陪伴</button>
-    <button data-mode="active" title="更积极地提供思路，仍不打断写作">活跃</button>
-  </div>
   <button class="icon-btn" id="newNoteBtn" title="新建笔记"><i class="ph ph-note-pencil"></i></button>
   <button class="icon-btn" id="notesBtn" title="历史笔记：查看 / 加载 / 删除"><i class="ph ph-notebook"></i></button>
   <button class="icon-btn references-entry" id="referencesBtn" title="这篇的参考资料" aria-label="这篇的参考资料"><i class="ph ph-books" aria-hidden="true"></i><span id="referenceCount"></span></button>
@@ -163,7 +158,7 @@
       有半个想法也可以说给我听。选中一句话，点「说不清这里」，我们就从那里聊起。
     </div>
   </div>
-  <button class="agreement-strip" id="agreementBtn" aria-haspopup="dialog"><span>这篇的约定</span><span id="agreementPreview">写给谁，想保留什么…</span><span aria-hidden="true">↗</span></button>
+  <button class="agreement-strip" id="agreementBtn" aria-haspopup="dialog"><span>这篇的约定</span><span id="agreementPreview">此刻想写点什么…</span><span aria-hidden="true">↗</span></button>
   <div class="reference-tray" id="referenceTray" aria-label="这篇的参考资料" hidden></div>
   <div class="reference-status" id="referenceStatus" role="status"></div>
   <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.epub" multiple hidden />
@@ -183,11 +178,13 @@
   <form id="agreementForm">
     <header class="revision-head"><div><span class="eyebrow">一起写下去</span><h2 id="agreementHeading">这篇的约定</h2><p id="agreementNote"></p></div><button type="button" class="icon-btn" id="agreementClose" aria-label="关闭约定">×</button></header>
     <div class="agreement-fields">
-      <p class="agreement-hint">只属于这篇笔记。留空也可以；以后回来，我们从这里接着聊。</p>
-      <label>写给谁<input name="audience" maxlength="600" placeholder="例如：写给毕业后的自己" /></label>
-      <label>想写什么<textarea name="intent" maxlength="600" rows="2" placeholder="哪怕只有半个想法，也可以先放在这里。"></textarea></label>
-      <label>想保留什么<textarea name="preserve" maxlength="600" rows="2" placeholder="例如：保留口语感，暂时别润色。"></textarea></label>
-      <label>下次从这里继续<textarea name="next_step" maxlength="600" rows="2" placeholder="例如：还没写完那次告别，先不急着下结论。"></textarea></label>
+      <p class="agreement-hint">我们围绕这些一起写。留空或还没想好都可以，对话中也能随时调整。</p>
+      <label>此刻想写点什么<textarea name="writing_now" maxlength="600" rows="2" placeholder="哪怕只有半个想法，也可以先放在这里。"></textarea></label>
+      <label>写这篇笔记的意图<textarea name="writing_intent" maxlength="600" rows="2" placeholder="例如：弄清自己的看法，暂时不急着下结论。"></textarea></label>
+      <label><span id="agreementRoleLabel">我需要你做什么</span><input name="companion_role" maxlength="600" list="agreementRoles" autocomplete="off" aria-describedby="agreementRoleHelp" placeholder="选择陪伴方式，或自己填写" /></label>
+      <datalist id="agreementRoles"></datalist>
+      <p id="agreementRoleHelp" class="agreement-hint">选择一种陪伴方式，或直接写下你的需要。</p>
+      <details id="agreementLegacy" hidden><summary>此前的约定</summary><p id="agreementLegacyText" class="agreement-hint" style="white-space:pre-wrap"></p></details>
       <p id="agreementStatus" class="agreement-hint" role="status"></p>
       <button type="button" id="agreementTasks" class="agreement-tasks">预先安排的任务 <span id="agreementTaskCount">查看与安排 →</span></button>
     </div>
@@ -224,7 +221,7 @@
         <button id="reviewToggle" class="pill-toggle" title="切换修改预览">开</button>
       </div>
       <button class="settings-item" data-settings-view="persona">
-        <i class="ph ph-user-circle"></i><span>陪伴人格<small>自定义 AI 的角色与说话方式</small></span><i class="ph ph-caret-right"></i>
+        <i class="ph ph-user-circle"></i><span>名字与语气<small>怎么称呼它，以及你喜欢的说话语气</small></span><i class="ph ph-caret-right"></i>
       </button>
       <div class="settings-utilities">
         <button class="settings-item" id="guideSettings" title="从第一句话，到自己的作品"><i class="ph ph-book-open" aria-hidden="true"></i><span>使用指南</span></button>
@@ -262,7 +259,7 @@
     </div>
     <label for="cfgThinking">思考等级（Thinking effort）</label>
     <select id="cfgThinking"><option value="">默认 · 跟随模型</option><option value="low">低 · 更快响应</option><option value="medium">中 · 均衡</option><option value="high">高 · 深入思考</option></select>
-    <div class="hint">等级越高通常越慢。不改变人格或主动程度，不影响生图。兼容接口需支持 reasoning_effort；不支持时选默认。</div>
+    <div class="hint">等级越高通常越慢。不改变语气或陪伴方式，不影响生图。兼容接口需支持 reasoning_effort；不支持时选默认。</div>
     <div class="row"><button id="cfgSave">保存模型参数</button><button id="cfgReset">恢复示例笔记</button></div>
   </div>
   <div class="settings-view" id="settingsTheme">
@@ -278,14 +275,14 @@
     <div class="hint">跟随系统：浅色/深色随系统设置自动切换。主题只影响本机浏览器。</div>
   </div>
   <div class="settings-view" id="settingsPersona">
-    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>陪伴人格</h3><span class="settings-status" id="personaStatus"></span></div>
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>名字与语气</h3><span class="settings-status" id="personaStatus"></span></div>
     <label class="identity-label" for="companionName">名字</label>
     <input id="companionName" type="text" maxlength="32" autocomplete="off" placeholder="你想怎么称呼它？">
     <div class="hint">留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。</div>
-    <label class="identity-label" for="personaEditor">陪伴人格</label>
-    <textarea maxlength="6000" id="personaEditor" spellcheck="false" style="height:180px; resize:vertical; font-size:12px;" placeholder="留空使用默认人格"></textarea>
-    <div class="hint">名字独立设置；恢复默认人格会将名字设为「并肩」，下方描述不包含名字。保存后随当前用户同步，下一轮对话生效。旧浏览器人格需点保存才同步。</div>
-    <div class="row"><button id="personaSave">保存</button><button id="personaReset">恢复默认人格</button><button id="personaReload">重新读取</button></div>
+    <label class="identity-label" for="personaEditor">你喜欢的说话语气</label>
+    <textarea maxlength="6000" id="personaEditor" spellcheck="false" style="height:150px; resize:vertical; font-size:12px;" placeholder="例如：自然直接，温和但不客套。留空使用默认语气。"></textarea>
+    <div class="hint">这里决定怎么说话。要一起做什么、怎样参与，请在「这篇的约定」中选择；你的当前要求和本篇意图始终优先。原人格描述仍保留，其中冲突的行为要求不再作为依据。恢复默认会将名字设为「并肩」。保存后下一轮对话生效。</div>
+    <div class="row"><button id="personaSave">保存</button><button id="personaReset">恢复默认语气</button><button id="personaReload">重新读取</button></div>
   </div>
   <div class="settings-view" id="settingsMemory">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus"></span></div>

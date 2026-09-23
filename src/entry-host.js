@@ -3,7 +3,6 @@ import './host/styles.css';
 import './host/chat-markdown.css';
 import { bindLogging } from './host/logging.js';
 import { bindWorkspace } from './host/workspace.js';
-import { bindCompanion } from './host/companion.js';
 import { bindBubble } from './host/bubble.js';
 import { bindSelection } from './host/selection.js';
 import { bindBacklinks } from './host/backlinks.js';
@@ -32,7 +31,6 @@ import './host/current-page.css';
 // Bind after every module is initialized; only then restore the session/editor.
 bindLogging();
 bindWorkspace();
-bindCompanion();
 bindBubble();
 bindSelection();
 bindBacklinks();

@@ -1,7 +1,6 @@
 // settings: host-page module. See docs/host-modules.md for ownership and startup.
 import { syncThemeUI } from './appearance.js';
 import { apiFetch } from './bridge.js';
-import { resetProactiveContext } from './companion.js';
 import { $, showToast } from './dom.js';
 import { friendlyError } from './errors.js';
 import { cfg, modelThinkingParams, useRealAPI } from './model-config.js';
@@ -67,7 +66,7 @@ async function savePersonaForm(reset=false){
   let persona=reset ? '' : $('#personaEditor').value.trim();
   if(persona===PERSONA_PROMPT.join('\n').trim())persona='';
   if([...name].length>32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name)){showToast('名字须为单行且不超过32字');return;}
-  if(persona.length>6000){showToast('人格不超过6000字');return;}
+  if(persona.length>6000){showToast('语气描述不超过6000字');return;}
   // Restore visible, editable defaults immediately, even if synchronization
   // later fails. The active profile changes only after a successful save.
   if(reset){$('#companionName').value='并肩';$('#personaEditor').value=PERSONA_PROMPT.join('\n');}
@@ -77,11 +76,10 @@ async function savePersonaForm(reset=false){
   personaSaving=true;
   for(const id of ['companionName','personaEditor','personaSave','personaReset','personaReload']) $('#'+id).disabled=true;
   $('#personaStatus').textContent='保存中';
-  resetProactiveContext();
   try{
     await saveIdentity(name,persona);
     $('#personaStatus').textContent=location.protocol==='file:'?'仅本地保存':'已同步';
-    showToast(reset?'已恢复默认人格，名字重置为并肩':'陪伴设置已保存，下一轮对话生效');
+    showToast(reset?'已恢复默认语气，名字重置为并肩':'陪伴设置已保存，下一轮对话生效');
   }catch(e){$('#personaStatus').textContent='保存失败';showToast(e.message);}
   finally{personaSaving=false;for(const id of ['companionName','personaEditor','personaSave','personaReset','personaReload']) $('#'+id).disabled=false;}
 }
@@ -136,7 +134,6 @@ export function bindSettings(){
       openaiModel: $("#cfgModel").value.trim(), antigravityModel: selected || previous.antigravityModel || "",
       reasoning_effort: $("#cfgThinking").value,
     }));
-    resetProactiveContext();
     showSettingsView("home");
     state.noModelTold = false;   // 配置变更后允许再次完整提醒
     showToast(useRealAPI() ? "已接入真实模型" : "已保存——未接入模型时，对话会提醒你");

@@ -1,5 +1,4 @@
 // generation: host-page module. See docs/host-modules.md for ownership and startup.
-import { cancelProactive } from './companion.js';
 import { $, bSend } from './dom.js';
 import { addAIMsg } from './messages.js';
 import { logExchange } from './sessions.js';
@@ -20,7 +19,6 @@ function syncSendButton(){
 }
 
 function beginGenerating(){
-  cancelProactive();
   state.generating = true;
   state.generationAbort = new AbortController();
   syncSendButton();

@@ -59,7 +59,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     await page.route('**/api/companion-profile',async r=>{if(r.request().method()==='POST')await new Promise(resolve=>releaseReset=resolve);await r.continue();});
     await page.locator('#personaReset').click();await until(()=>!!releaseReset);
     assert.equal(await page.locator('#companionName').inputValue(),'并肩');
-    assert.match(await page.locator('#personaEditor').inputValue(),/你是陪用户写作的伙伴/);
+    assert.match(await page.locator('#personaEditor').inputValue(),/语气温和、自然、真诚/);
     await page.locator('#settingsBtn').click();await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="persona"]').click();
     assert.equal(await page.locator('#personaSave').isDisabled(),true,'reopening cannot overwrite pending save draft');
     releaseReset();await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent==='已同步');
@@ -67,7 +67,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     assert.equal((await (await api()).json()).persona,'');assert.equal((await (await api()).json()).name,'并肩');
     assert.equal(await page.locator('#companionName').inputValue(),'并肩');
     const defaultPersona=await page.locator('#personaEditor').inputValue();
-    assert.match(defaultPersona,/你是陪用户写作的伙伴/);
+    assert.match(defaultPersona,/语气温和、自然、真诚/);
     assert.ok(defaultPersona.length>100,'reset must load full default text, not an empty editor');
     assert.ok(!defaultPersona.includes('并肩'));
     await page.locator('#settingsBtn').click();await form(page);

@@ -191,7 +191,7 @@ export function bindBubble(){
       }catch(e){ showToast("刷新失败：无法创建新会话"); return; }
       hideRef();
       updateWatch();
-      // 点按“重新阅读”是用户的明确邀请，安静模式也正常回应。
+      // 点按“重新阅读”是用户的明确邀请，按本篇意图回应。
       if(useRealAPI()){
         const m = addStreamingMsg();
         try{

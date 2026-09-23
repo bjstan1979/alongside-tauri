@@ -47,6 +47,24 @@ function fixture(t,options={}){
   const upload=async(image=false)=>(await api('POST','references/upload',{note_uid:'alice-note',name:image?'图.png':'书.md',kind:image?'image':'md',mime:image?'image/png':'text/markdown',data:image?PNG:Buffer.from('原文').toString('base64'),document:image?undefined:{title:'资料',chapters:[{title:'第一章',blocks:[{type:'p',text:'稳定资料'}]}]}})).data.reference.id;
   return {db,api,create,upload,get worker(){return worker;},advance:ms=>clock+=ms,restart(){worker.close();boot();}};
 }
+test('background task receives frozen intent and deliverable priority over chat role and persona',async t=>{
+  let seen=false;
+  const f=fixture(t,{generate:async(_u,b)=>{
+    const sys=b.messages[0].content;
+    assert.ok(sys.startsWith('【用户意图与陪伴方式'));
+    assert.ok(sys.includes('认识选择的代价'));
+    assert.ok(sys.includes('【本篇陪伴方式：先听我说】'));
+    assert.ok(sys.includes('用户明确安排的任务指令优先于聊天陪伴方式'));
+    assert.ok(sys.indexOf('人格仅提供不冲突')<sys.indexOf('无论如何直接改正文'));
+    seen=true;return final('任务报告');
+  }});
+  for(const field of ['writing_now','writing_intent','companion_role'])f.db.exec('ALTER TABLE note_agreements ADD COLUMN '+field+" TEXT DEFAULT ''");
+  f.db.prepare('INSERT INTO note_agreements(user,note_uid,writing_now,writing_intent,companion_role) VALUES(?,?,?,?,?)').run('alice','alice-note','自由与独处','认识选择的代价','先听我说');
+  f.db.prepare('INSERT INTO companion_profiles VALUES(?,?,?)').run('alice','知微','无论如何直接改正文');
+  const task=await f.create();await f.api('POST','tasks/run',{id:task.data.id});await f.worker.tick();
+  assert.ok(seen);assert.equal(f.db.prepare('SELECT status FROM task_runs').get().status,'completed');
+  assert.equal(f.db.prepare('SELECT content_md FROM notes WHERE user=?').get('alice').content_md,'固定正文');
+});
 test('draft, owner-scoped queue, duplicate prevention, foreground priority and independent report',async t=>{
   const f=fixture(t),a=await f.create({due_at:null});assert.equal(a.status,200);assert.equal(a.data.run_id,null);
   assert.equal((await f.api('GET','tasks?note_uid=alice-note',{},'bob')).status,404);

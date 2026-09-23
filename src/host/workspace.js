@@ -2,7 +2,6 @@
 import { readNoteAgreement, renderAgreementPreview } from './agreement.js';
 import { refreshBacklinks } from './backlinks.js';
 import { BRIDGE_URL, apiFetch, bridgeToken, tokenQuery } from './bridge.js';
-import { MODE_RULES, cancelProactive, resetProactiveContext, syncModeUI } from './companion.js';
 import { $, bWatch, selBtn, showToast } from './dom.js';
 import { dlogErr, dlogRes } from './logging.js';
 import { activeProposal, confirmProposal } from './proposals.js';
@@ -112,7 +111,6 @@ function flushBeforeUnload(){
    把旧内容写进数据库的竞态根因）。 */
 async function setEditorHTML(html, reason, document = null){
   document = AlongsideCore.document(document);
-  cancelProactive();
   /* 全量替换前若有未决提案：隐式确认转正（提案内容已在本工作区，此刻替换是有意为之） */
   if(activeProposal) confirmProposal("superseded");
   /* 全量替换 = 文档代际 +1：此后历史消息里的块 id / 内嵌索引都属于旧文档（撤销/重载/换笔记/replace_all 都走这里） */
@@ -122,7 +120,6 @@ async function setEditorHTML(html, reason, document = null){
     return await setEditorHTMLInner(html, reason, document);
   }finally{
     state.systemReplacing = false;
-    resetProactiveContext();
   }
 }
 
@@ -199,7 +196,7 @@ async function commitWorkspace(note, html){
     syncSessionPointer();
     updateWatch();
     return true;
-  }finally{ state.switchingWorkspace = false; resetProactiveContext(); }
+  }finally{ state.switchingWorkspace = false; }
 }
 
 function inWorkspace(node){
@@ -240,7 +237,6 @@ function persistCurrentWorkspace(html = workspaceHTML(), md, document = workspac
 function saveAll(){
   try{
     persistCurrentWorkspace();
-    localStorage.setItem("alongside.mode", state.mode);
     if(saveStatus.phase !== 'conflict') setSavePhase('local');
   }catch(e){ dlogErr("saveAll", "localStorage保存失败(可能超限): " + (e && e.message ? e.message : e)); }
   // 数据库自动保存（防抖 5 秒）：笔记与当前会话的对话一一对应，
@@ -297,8 +293,6 @@ function loadNote(){
     dlogErr("upgrade", "升级失败: " + e.message);
   }
   if(saved && !envelope) persistCurrentWorkspace(editorSeed);
-  const m = localStorage.getItem("alongside.mode");
-  if(m && MODE_RULES.hasOwnProperty(m)){ state.mode = m; syncModeUI(); }
 }
 
 function noteParas(){

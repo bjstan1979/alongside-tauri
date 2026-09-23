@@ -53,18 +53,6 @@ body{
 #saveRetry{border:0;background:none;color:var(--ink-3);font:inherit;font-size:11px;cursor:pointer;padding:2px 4px;}
 .topbar-spacer{ flex:1; }
 
-.mode-switch{
-  display:flex; background:var(--bg); border:1px solid var(--line);
-  border-radius:999px; padding:2px; gap:2px;
-}
-.mode-switch button{
-  border:0; background:transparent; color:var(--ink-2);
-  font-family:var(--font); font-size:12.5px; padding:5px 14px;
-  border-radius:999px; cursor:pointer; transition: all .18s ease;
-}
-.mode-switch button:hover{ color:var(--ink); }
-.mode-switch button.on{ background:var(--paper); color:var(--accent); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-.mode-switch button:active{ transform: translateY(1px); }
 
 .icon-btn{
   border:0; background:transparent; color:var(--ink-2); cursor:pointer;
@@ -923,7 +911,6 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
   .brand{ margin-right:6px; }
   .topbar > .note-title{ max-width:130px; }
   .topbar .icon-btn{ width:28px; }
-  .mode-switch button{ padding:5px 9px; }
 }
 @media (max-width:900px){
   body{ --toolbar-height:146px; }
@@ -939,7 +926,6 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
 @media (max-width:540px){
   .topbar{ padding-left:10px; padding-right:10px; gap:3px; }
   .topbar .icon-btn{ width:23px; height:28px; font-size:15px; }
-  .mode-switch button{ padding:4px 6px; font-size:11px; }
   .history-btn{ padding:5px; font-size:11px; gap:3px; }
   .writing-tools{ gap:2px; justify-content:flex-start; padding:0 8px; }
   .writing-tools .fmt-bar{ flex-shrink:1; min-width:0; }

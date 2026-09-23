@@ -1,6 +1,5 @@
 // history: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
-import { cancelProactive } from './companion.js';
 import { $, bThread, el, showToast } from './dom.js';
 import { activeProposal } from './proposals.js';
 import { flushPendingUserRevision, revisionChain } from './revisions.js';
@@ -131,7 +130,7 @@ function confirmRevisionRestore(r,detail,current){
       // 提前验证可生成安全HTML；真正替换只发生在服务端CAS事务成功后。
       const html=mdToNoteHTMLSafe(r.content_md);
       noteDocument(r);
-      state.restoringRevision=true;locked=true;cancelProactive();
+      state.restoringRevision=true;locked=true;
       detail.closest("dialog").querySelectorAll("button").forEach(b=>b.disabled=true);
       status.textContent="正在恢复…";
       const res=await apiFetch("/api/note-revisions/restore",{method:"POST",body:JSON.stringify({id:r.id,note_uid:uid,expected_version:state.noteVersion})});

@@ -1,6 +1,5 @@
 // oauth: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
-import { resetProactiveContext } from './companion.js';
 import { $, showToast } from './dom.js';
 import { cfg } from './model-config.js';
 import { loadMemory, showSettingsView } from './settings.js';
@@ -81,7 +80,7 @@ export function bindOauth(){
   });
   $("#agLogout").addEventListener("click",async()=>{
     stopAgPoll();const epoch=++agEpoch;
-    try{const data=await agAPI("logout",{});if(epoch!==agEpoch)return;renderAgStatus(data);resetProactiveContext();}
+    try{const data=await agAPI("logout",{});if(epoch!==agEpoch)return;renderAgStatus(data);}
     catch(err){if(epoch===agEpoch)$("#agStatus").textContent=err.message;}
   });
   $("#agRefresh").addEventListener("click",async()=>{

@@ -189,6 +189,11 @@ db.exec(`
     PRIMARY KEY(user, note_uid)
   );
 `);
+// Additive intent migration: retain all prior agreement fields verbatim.
+for(const name of ['writing_now','writing_intent','companion_role']){
+  try{ db.exec(`ALTER TABLE note_agreements ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`); }
+  catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+}
 /* 增量迁移：旧数据库保留原消息，新字段用于标准工具回合。 */
 for(const [name, type] of [
   ["turn_id","TEXT"], ["request_id","TEXT"], ["tool_call_id","TEXT"],
@@ -687,8 +692,8 @@ route("POST", "/api/notes/get", async ({ req, res, USER }) => {
 /* 每篇笔记的写作约定：独立于正文版本和个人长期记忆。同步 SQL 段无 await，
    独立 version CAS 防止不同窗口静默覆盖；空字段表示明确清除，省略则保留。 */
 function getNoteAgreement(user, uid){
-  return db.prepare("SELECT note_uid, audience, intent, preserve, next_step, version, updated_at FROM note_agreements WHERE user=? AND note_uid=?").get(user, uid)
-    || { note_uid:uid, audience:"", intent:"", preserve:"", next_step:"", version:0, updated_at:null };
+  return db.prepare("SELECT note_uid, audience, intent, preserve, next_step, writing_now, writing_intent, companion_role, version, updated_at FROM note_agreements WHERE user=? AND note_uid=?").get(user, uid)
+    || { note_uid:uid, audience:"", intent:"", preserve:"", next_step:"", writing_now:"", writing_intent:"", companion_role:"", version:0, updated_at:null };
 }
 route("GET", "/api/note-agreement", async ({ u, res, USER }) => {
   const uid = u.searchParams.get("note_uid");
@@ -702,7 +707,7 @@ route("POST", "/api/note-agreement", async ({ req, res, USER }) => {
   const uid = b.note_uid;
   if(typeof uid !== "string" || !Number.isInteger(b.expected_version) || b.expected_version < 0)
     return json(res, 400, { error:"note_uid and non-negative expected_version required" });
-  const fields = ["audience", "intent", "preserve", "next_step"];
+  const fields = ["audience", "intent", "preserve", "next_step", "writing_now", "writing_intent", "companion_role"];
   if(!b.changes || typeof b.changes !== "object" || Array.isArray(b.changes)
     || !Object.keys(b.changes).length || Object.keys(b.changes).some(k => !fields.includes(k))
     || fields.some(k => k in b.changes && (typeof b.changes[k] !== "string" || b.changes[k].length > 600)))
@@ -714,9 +719,10 @@ route("POST", "/api/note-agreement", async ({ req, res, USER }) => {
     return json(res, 409, { error:"约定已在其他窗口更新，请重新读取后再保存", agreement:old });
   const next = fields.map(k => k in b.changes ? b.changes[k].trim() : old[k]);
   if(fields.every((k,i) => old[k] === next[i])) return json(res, 200, { ok:true, agreement:old });
-  db.prepare(`INSERT INTO note_agreements (user, note_uid, audience, intent, preserve, next_step, version)
-    VALUES (?,?,?,?,?,?,1) ON CONFLICT(user,note_uid) DO UPDATE SET audience=excluded.audience,
+  db.prepare(`INSERT INTO note_agreements (user, note_uid, audience, intent, preserve, next_step, writing_now, writing_intent, companion_role, version)
+    VALUES (?,?,?,?,?,?,?,?,?,1) ON CONFLICT(user,note_uid) DO UPDATE SET audience=excluded.audience,
     intent=excluded.intent, preserve=excluded.preserve, next_step=excluded.next_step,
+    writing_now=excluded.writing_now, writing_intent=excluded.writing_intent, companion_role=excluded.companion_role,
     version=note_agreements.version+1, updated_at=datetime('now','localtime')`).run(USER, uid, ...next);
   return json(res, 200, { ok:true, agreement:getNoteAgreement(USER, uid) });
 });

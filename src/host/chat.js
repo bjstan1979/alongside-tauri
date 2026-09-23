@@ -1,6 +1,5 @@
 // chat: host-page module. See docs/host-modules.md for ownership and startup.
 import { fitPlaceholderHeight } from './bubble.js';
-import { acknowledgeProactive, cancelProactive } from './companion.js';
 import { bInput, bSend, bThread, el, firstChars, showToast, timeStr } from './dom.js';
 import { friendlyError } from './errors.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped, stopGenerating } from './generation.js';
@@ -116,7 +115,6 @@ async function send(options = {}){
   const draft=bInput.value;
   const text = draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');
   if(!text || state.generating) return;
-  acknowledgeProactive();
   beginGenerating();
   let references;
   const sourceQuote=state.referenceQuote;
@@ -167,7 +165,6 @@ function noModelNotice(full){
 export function bindChat(){
   /* ---------- 气泡输入 ---------- */
   bInput.addEventListener("input", ()=>{
-    cancelProactive();
     bInput.style.height = "auto";
     bInput.style.height = Math.min(bInput.scrollHeight, 100) + "px";
   });

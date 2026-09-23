@@ -16,7 +16,7 @@
 | `model`、`model-config`、`prompts` | 模型请求/SSE/历史、配置、上下文和提示词 |
 | `context` | 前台阅读记忆、版本化缓存与原始记录回查；预算和压缩算法与后台任务共用 |
 | `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
-| `companion`、`agreement` | 三种陪伴模式与主动观察、按笔记保存的写作约定 |
+| `agreement`、`alongside-core.js` | 按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
 | `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、笔记列表、双向链接 |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
@@ -81,7 +81,7 @@
 
 ## 聊天 Markdown
 
-用户消息、模型回复、主动观察及恢复的历史统一渲染 Markdown；引用卡片、来源按钮、工具活动和收录按钮仍是独立 UI。
+用户消息、模型回复及恢复的历史（含旧主动观察）统一渲染 Markdown；引用卡片、来源按钮、工具活动和收录按钮仍是独立 UI。
 支持标题、粗斜体、删除线、列表/只读任务列表、引用、链接、代码块、表格；代码与表格在气泡内横向滚动，使用现有昼夜主题。
 `markdown-it` 固定版本并打入宿主，不使用 CDN。关闭原始 HTML，拒绝非白名单 URL 协议，外链隔离 opener；Markdown 图片展示为显式链接，不自动加载远程追踪资源。
 数据库、模型上下文和“加入笔记”保留原始 Markdown，不能从渲染后的 `innerText` 回写。

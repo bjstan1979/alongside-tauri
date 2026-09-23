@@ -25,6 +25,7 @@ export function identityPrompt(){
 }
 export function renderIdentity(){
   const name=companionName(), label=companionLabel();
+  const roleLabel=$('#agreementRoleLabel');if(roleLabel)roleLabel.textContent=name?'我需要'+name+'做什么':'我需要你做什么';
   const title=$('.b-name');
   if(title){title.textContent=name;title.title=name;title.hidden=!name;}
   const orb=document.querySelector('#orb');

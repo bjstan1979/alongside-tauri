@@ -21,7 +21,6 @@ function createNoteUid(){
 const initialEnvelope = readCurrentNoteEnvelope();
 
 const state = {
-  mode: "companion",
   lastAI: 0,
   collapsed: false,
   generating: false,

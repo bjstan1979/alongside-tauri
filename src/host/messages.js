@@ -1,5 +1,4 @@
 // messages: host-page module. See docs/host-modules.md for ownership and startup.
-import { acknowledgeProactive, proactiveKey, proactiveRecord, resetProactiveContext } from './companion.js';
 import { $, bThread, el, firstChars, showToast, timeStr } from './dom.js';
 import { activeProposal } from './proposals.js';
 import { clearPendingUserEdit, flushPendingUserRevision, writeRevision } from './revisions.js';
@@ -66,8 +65,6 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
       const ids = append();
       if(!ids?.length) throw new Error("本次没有加入内容，请重试");
       added = {uid, ids};
-      if(message.dataset.proactiveKey === proactiveKey() && message.dataset.observationId === proactiveRecord().pendingId) acknowledgeProactive();
-      else resetProactiveContext();
       // 与手动输入相同的保存、user 修订和 Ctrl+Z 路径。
       clearPendingUserEdit();
       await writeRevision({origin:"user",summary:"收录助手回复",noteUid:uid,contentMd:noteToMarkdown(),contentDocument:workspaceDocument(),source_message_id:source?.id});
@@ -116,10 +113,6 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
     m.appendChild(acts);
   }
   m.appendChild(el("div", "b-time", time || timeStr()));
-  if(meta?.kind === "proactive_observation"){
-    m.dataset.proactiveKey = proactiveKey();
-    m.dataset.observationId = meta.observation_id || "";
-  }
   if(["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
   threadAdd(aiRow(m), silent);
   m._sourcePromise=sourceId ? Promise.resolve({id:sourceId}) : !skipLog ? logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } }) : null;

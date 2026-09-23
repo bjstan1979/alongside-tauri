@@ -33,7 +33,7 @@
     "test:companion": "node docs/regression-companion.js",
     "test:controls": "node docs/regression-chat-controls.js",
     "test:replies": "node docs/regression-reply-actions.js",
-    "test:modes": "node docs/regression-companion-modes.js",
+    "test:modes": "node docs/regression-writing-intent.js",
     "test:toolctx": "node docs/regression-tool-continuation.js"
   },
   "engines": {

@@ -1,6 +1,5 @@
 // sessions: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
-import { resetProactiveContext } from './companion.js';
 import { bThread } from './dom.js';
 import { dlogErr } from './logging.js';
 import { addAIMsg, addUserMsg } from './messages.js';
@@ -36,7 +35,6 @@ function setSession(session){
   if(!session) return;
   state.session = session;
   localStorage.setItem("alongside.session", session);
-  resetProactiveContext();
 }
 
 function logExchange(role, payload = {}){

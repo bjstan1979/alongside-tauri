@@ -3,7 +3,6 @@ import { readNoteAgreement } from './agreement.js';
 import { FS_MAX, FS_MIN, applyFocusPref, applyFontSize, applyTheme, currentTheme } from './appearance.js';
 import { apiFetch } from './bridge.js';
 import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault } from './bubble.js';
-import { cancelProactive, onHumanWriting, proactive, resetProactiveContext, scheduleProactive } from './companion.js';
 import { $, bubble, esc, orb, showToast } from './dom.js';
 import { dlogErr } from './logging.js';
 import { addAIMsg } from './messages.js';
@@ -147,10 +146,6 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
 {
   const pmHost = document.createElement("div");
   pmHost.id = "pmHost";
-  pmHost.addEventListener("beforeinput", cancelProactive);
-  pmHost.addEventListener("compositionstart", ()=>{ proactive.composing = true; cancelProactive(); });
-  pmHost.addEventListener("compositionend", ()=>{ proactive.composing = false; onHumanWriting(); });
-  pmHost.addEventListener("input", event=>{ if(event.isTrusted) queueMicrotask(onHumanWriting); });
   $(".page").prepend(pmHost);
   const script = document.createElement("script");
   script.src = "./alongside-pm.js";
@@ -171,13 +166,11 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
             state.workspaceRevision++;
             // 初始播种/全量替换不触发 onTransaction；等真实文档落地后再同步名称。
             updateWatch();
-            resetProactiveContext();
             window.dispatchEvent(new Event('alongside:ready'));
           },
           onTransaction: (tr) => {
-            // PM doc 变化：blockId 修正、保存；背景观察另外只认真实输入事件。
+            // PM doc 变化：blockId 修正、保存；编辑本身不触发 AI 发言。
             if (tr.docChanged) {
-              cancelProactive();
               state.workspaceRevision++;
               if(!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.activeAbort){
                 state.activeAbort.abort("workspace edited");
@@ -191,9 +184,6 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
               if(!tr.getMeta("alongside-remote")) onPossibleUserEdit();
               /* 提案期守卫兜底：filterTransaction 若未拦住（高层 API 直改），检测到非涉及块变化立即恢复 */
               if(activeProposal && !tr.getMeta("alongside-remote")) enforceProposalGuard(tr);
-              // BlockNote 的变化回调可能晚于 DOM input；重新挂起被取消的空闲计时。
-              if(state.toolExecuting || state.systemReplacing) resetProactiveContext();
-              else scheduleProactive();
             }
           } }
       );
@@ -229,7 +219,6 @@ if(state._conflictPending){
   showWorkspaceConflict();
 }
 fitPlaceholderHeight();
-resetProactiveContext();
 }
 
 export function startHost(){

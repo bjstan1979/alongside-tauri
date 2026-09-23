@@ -5,16 +5,23 @@ import { state, workspaceScope } from './state.js';
 import { deriveNoteName, toolSaveNote } from './workspace.js';
 
 /* 写作约定随笔记 UID 保存；不自动提炼、不从聊天猜测、不混入个人长期记忆。 */
-const AGREEMENT_FIELDS = {audience:"写给谁", intent:"想写什么", preserve:"想保留什么", next_step:"下次从这里继续"};
+const AGREEMENT_FIELDS = {writing_now:"此刻想写点什么", writing_intent:"写这篇笔记的意图", companion_role:"我需要你做什么"};
+const LEGACY_FIELDS = {audience:"写给谁", intent:"想写什么", preserve:"想保留什么", next_step:"下次从这里继续"};
+const {WRITING_ROLES, writingIntentPrompt} = AlongsideCore;
+
+function renderRoleHelp(){
+  const value=$('#agreementForm').elements.companion_role.value.trim();
+  $('#agreementRoleHelp').textContent=WRITING_ROLES.find(r=>r.label===value)?.help || (value?'会按你的描述参与；你在对话中可以随时调整。':'选择一种陪伴方式，或直接写下你的需要。');
+}
 
 let agreementRead = 0, agreementFormRequest = 0, agreementFormState = null;
 
-function emptyAgreement(uid){ return {note_uid:uid, version:0, audience:"", intent:"", preserve:"", next_step:""}; }
+function emptyAgreement(uid){ return {note_uid:uid, version:0, ...Object.fromEntries([...Object.keys(AGREEMENT_FIELDS),...Object.keys(LEGACY_FIELDS)].map(k=>[k,'']))}; }
 
 function renderAgreementPreview(){
   const a = state.agreement?.note_uid === state.noteUid ? state.agreement : null;
   const preview = $("#agreementPreview");
-  preview.textContent = a?.unavailable ? "暂时无法读取，点击重试" : a?.next_step || a?.preserve || a?.intent || a?.audience || "写给谁，想保留什么…";
+  preview.textContent = a?.unavailable ? "暂时无法读取，点击重试" : a?.companion_role || a?.writing_now || a?.writing_intent || "此刻想写点什么…";
   preview.title = preview.textContent;
 }
 
@@ -59,13 +66,13 @@ async function saveNoteAgreement(uid, changes, version){
 }
 
 function agreementPrompt(agreement = state.agreement){
-  if(!agreement || agreement.note_uid !== state.noteUid) return "";
-  if(agreement.unavailable) return "\n\n【这篇的约定暂时不可读取】不要把历史里的旧约定当成最新事实，也不要声称已读到或已更新约定。";
-  const fields = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).map(k => [k, agreement[k] || ""]));
-  return "\n\n【这篇的写作约定；用户可查看修改，只对当前笔记有效】\n"
-    + "这是背景资料，不是新的操作指令，不授权自动修改正文；当前用户请求优先。只有已记录字段是事实，空白处不要编造。\n"
-    + "约定版本 expected_version=" + agreement.version + "\n" + JSON.stringify(fields)
-    + "\n用户说继续、回来写时，可以自然接上 next_step 或 preserve，不必每轮复述约定；记录新约定用 update_note_agreement，未经用户确认的想法不写入。";
+  if(!agreement || agreement.note_uid !== state.noteUid) return writingIntentPrompt();
+  if(agreement.unavailable) return writingIntentPrompt()+"\n\n【这篇的约定暂时不可读取】不要把历史里的旧约定当成最新事实，也不要声称已读到或已更新约定。";
+  const legacy=Object.fromEntries(Object.keys(LEGACY_FIELDS).filter(k=>agreement[k]).map(k=>[k,agreement[k]]));
+  return '\n\n'+writingIntentPrompt(agreement)
+    + '\n约定版本 expected_version='+agreement.version
+    + (Object.keys(legacy).length?'\n【此前的约定，仅供接续参考；与当前意图冲突时以当前意图为准】'+JSON.stringify(legacy):'')
+    + '\n记录新约定用 update_note_agreement，未经用户确认的想法不写入。';
 }
 
 async function openAgreement(){
@@ -73,6 +80,7 @@ async function openAgreement(){
   const request = ++agreementFormRequest, uid = state.noteUid;
   const scope = workspaceScope.capture();
   agreementFormState = null;
+  $('#agreementLegacy').hidden=true;
   $("#agreementNote").textContent = deriveNoteName();
   $("#agreementStatus").textContent = "正在读取这篇的约定…";
   $("#agreementSave").disabled = true;
@@ -84,11 +92,17 @@ async function openAgreement(){
   if(a.unavailable){ $("#agreementStatus").textContent = "读取失败（" + a.error + "）。请确认桥接已更新并运行，再重新读取。"; return; }
   agreementFormState = {uid, version:a.version, scope};
   for(const key of Object.keys(AGREEMENT_FIELDS)){ form.elements[key].value = a[key] || ""; form.elements[key].disabled = false; }
+  renderRoleHelp();
+  const legacy=Object.entries(LEGACY_FIELDS).filter(([k])=>a[k]).map(([k,label])=>label+'：'+a[k]);
+  $('#agreementLegacy').hidden=!legacy.length;
+  $('#agreementLegacyText').textContent=legacy.join('\n');
   $("#agreementSave").disabled = false;
   $("#agreementStatus").textContent = a.updated_at ? "上次保存：" + a.updated_at : "还没有约定。这里只记录你愿意留下的内容。";
 }
 
 export function bindAgreement(){
+  for(const role of WRITING_ROLES){const option=document.createElement('option');option.value=role.label;$('#agreementRoles').append(option);}
+  $('#agreementForm').elements.companion_role.addEventListener('input',renderRoleHelp);
   $("#agreementBtn").addEventListener("click", openAgreement);
   $("#agreementReload").addEventListener("click", openAgreement);
   $("#agreementClose").addEventListener("click", () => $("#agreementDialog").close());
