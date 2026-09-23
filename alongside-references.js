@@ -109,6 +109,11 @@ function installReferences({db,route,readBody,json}){
     if(u.searchParams.get('shared')==='1' && !getLink(USER,u.searchParams.get('note_uid'),row.id)?.shared)fail('资料尚未发送或已从当前笔记移除。',404);
     return row;
   }
+  // Human reader only. Agent tools retain the bounded, chapter-based /read contract.
+  register('GET','/document',({USER,u})=>{
+    const row=readable(USER,u);
+    return {reference:metadata(row),document:row.document?JSON.parse(row.document):null};
+  });
   register('GET','/read',({USER,u})=>{
     const row=readable(USER,u),doc=row.document?JSON.parse(row.document):null;
     if(!doc)return {reference:metadata(row),image:true};

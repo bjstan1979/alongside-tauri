@@ -30,7 +30,8 @@
 .reader-nav select{ min-width:0; flex:1; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:5px; padding:8px; font:12px var(--font); }
 .reader-nav button,.reader-foot button{ border:0; background:var(--accent-soft); color:var(--accent); font:12px var(--font); padding:8px 10px; border-radius:5px; cursor:pointer; white-space:nowrap; }
 .reader-nav button:disabled{ color:var(--ink-3); background:var(--bg); cursor:default; }
-.reader-content{ overflow:auto; min-height:0; flex:1; padding:20px clamp(24px,4vw,60px) 60px; scroll-behavior:smooth; }
+.reader-content{ overflow:auto; min-height:0; flex:1; padding:20px clamp(24px,4vw,60px) 60px; }
+.reader-section-title{font:600 20px/1.6 var(--font-serif);color:var(--ink);padding-top:16px;border-top:1px solid var(--line);}
 .reader-block{ font-family:var(--font-serif); font-size:17px; line-height:2; overflow-wrap:anywhere; white-space:pre-wrap; margin:0 0 1.2em; }
 .reader-content h1,.reader-content h2,.reader-content h3{ font-size:24px; line-height:1.6; margin-top:.8em; }
 .reader-content pre{ font:13px/1.8 monospace; background:var(--bg); padding:16px; border-radius:5px; }

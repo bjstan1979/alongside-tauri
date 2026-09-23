@@ -3233,7 +3233,12 @@ body[data-theme=night] #revisionDialog {
   min-height: 0;
   flex: 1;
   padding: 20px clamp(24px, 4vw, 60px) 60px;
-  scroll-behavior: smooth;
+}
+.reader-section-title {
+  font: 600 20px/1.6 var(--font-serif);
+  color: var(--ink);
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 .reader-block {
   font-family: var(--font-serif);

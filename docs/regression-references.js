@@ -28,7 +28,8 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.evaluate(()=>toolSaveNote(null,true));const uid=await page.evaluate(()=>state.noteUid),before=await page.evaluate(()=>noteToMarkdown());
     const upload=async(name,mimeType,buffer)=>{await page.locator('#referenceFile').setInputFiles({name,mimeType,buffer});await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('已放在这里'));};
     await upload('散步.md','text/markdown',Buffer.from('# 散步\n\n在 **不着急** 的时候读。\n\n## 记下来\n\n- 一个问题\n- 一点自己的理解\n\n<script>window.referenceXSS=2</script>'));
-    await upload('一起读.epub','application/epub+zip',zip(epubEntries()));
+    const bookEntries=epubEntries();bookEntries['OPS/second.xhtml']=bookEntries['OPS/second.xhtml'].replace('</body>',Array.from({length:240},(_,i)=>'<p>批次阅读补充 '+i+'</p>').join('')+'</body>');
+    await upload('一起读.epub','application/epub+zip',zip(bookEntries));
     await upload('观察.png','image/png',Buffer.from(PNG,'base64'));
     const refs=(await api('references?note_uid='+uid)).data.references,book=refs.find(r=>r.kind==='epub'),picture=refs.find(r=>r.kind==='image');assert.equal(refs.length,3);assert.ok(refs.every(r=>!r.shared));
     assert.equal(await page.evaluate(()=>noteToMarkdown()),before);assert.ok(!fs.existsSync(path.join(tmp,'model-requests.jsonl')));
@@ -59,7 +60,11 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.waitForSelector('#readerContent [data-block="1"]');
     assert.equal(await page.locator('#readerClose').count(),0);
     assert.equal(await page.locator('#materialsClose').isVisible(),true);
-    assert.equal(await page.locator('#readerChapter option').first().innerText(),'第一章 · 看见');assert.equal(await page.evaluate(()=>window.referenceXSS),undefined);
+    await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent==='全文已显示');
+    assert.equal(await page.locator('#readerDocument option').count(),3);
+    assert.equal(await page.locator('#readerDocument').inputValue(),book.id);
+    assert.ok(await page.locator('#readerContent [data-chapter="1"][data-block="325"]').count());
+    assert.equal(await page.evaluate(()=>window.referenceXSS),undefined);
     const select=async()=>page.evaluate(()=>{const n=document.querySelector('#readerContent [data-block="1"]'),r=document.createRange();r.selectNodeContents(n);const s=getSelection();s.removeAllRanges();s.addRange(r);});
     await select();assert.equal(await page.locator('#readerQuote').count(),0);
     assert.equal(await page.evaluate(()=>state.selection),null);
@@ -71,16 +76,25 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.locator('.material-item').filter({hasText:'在字里行间一起读'}).click();
     await page.waitForSelector('#readerContent [data-block="1"]');
     check('full text has a direct back path to the library title list');
-    await page.locator('#readerChapter').selectOption('1');await page.waitForSelector('#readerContent [data-block="40"]');
-    await page.locator('#readerContent [data-block="40"]').scrollIntoViewIfNeeded();
+    await page.locator('#readerDocument').selectOption(picture.id);await page.waitForSelector('#readerContent img');
+    await page.locator('#readerDocument').selectOption(refs.find(r=>r.kind==='md').id);
+    await page.waitForSelector('#readerContent [data-chapter="1"]');
+    await page.locator('#readerDocument').selectOption(book.id);
+    await page.waitForSelector('#readerContent [data-chapter="1"][data-block="40"]');
+    await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent==='全文已显示');
+    assert.equal(await page.evaluate(()=>noteToMarkdown()),before);assert.ok(!fs.existsSync(path.join(tmp,'model-requests.jsonl')));
+    await page.locator('#readerContent [data-chapter="1"][data-block="40"]').scrollIntoViewIfNeeded();
     await until(async()=>((await api('references?note_uid='+uid)).data.references.find(r=>r.id===book.id).block)>5);
     const progress=(await api('references?note_uid='+uid)).data.references.find(r=>r.id===book.id);
     await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
     if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     assert.equal(await page.locator('#materialsReopen').isVisible(),true);
     await page.locator('#materialsReopen').click();await page.locator('.material-item').filter({hasText:'在字里行间一起读'}).click();
-    await page.waitForFunction(()=>document.querySelector('#readerChapter').value==='1');
-    assert.ok(Number(await page.locator('#readerContent .reader-block').first().getAttribute('data-block'))>=progress.block);
+    await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent==='全文已显示');
+    assert.equal(await page.locator('#readerDocument').inputValue(),book.id);
+    const visible=async(chapter,block)=>page.locator('#readerContent [data-chapter="'+chapter+'"][data-block="'+block+'"]').evaluate(n=>{const a=n.getBoundingClientRect(),b=document.querySelector('#readerContent').getBoundingClientRect();return a.bottom>b.top&&a.top<b.bottom;});
+    assert.ok(await visible(progress.chapter,progress.block));
+    assert.equal(await page.locator('#readerContent .reader-block').first().getAttribute('data-block'),'0');
     await page.screenshot({path:path.join(tmp,'desktop-reading.png'),fullPage:true});
     await page.locator('#materialsClose').click();check('reading position survives close, refresh and reopening without touching notes');
     await page.locator('#referencesBtn').click();
@@ -100,8 +114,9 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.waitForFunction(()=>noteToMarkdown().includes('/#reference='));
     assert.match(await page.evaluate(()=>noteToMarkdown()),new RegExp(book.id));
     await page.evaluate(()=>toolSaveNote(null,true));await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
-    await page.locator('#pmHost a[href*="'+book.id+'"]').click();await page.waitForFunction(()=>document.querySelector('#readerChapter').value==='1');
-    assert.equal(await page.locator('#readerContent .reader-block').first().getAttribute('data-block'),'7');
+    await page.locator('#pmHost a[href*="'+book.id+'"]').click();await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent==='全文已显示');
+    assert.ok(await visible(1,7));
+    await page.locator('#readerStart').click();await page.waitForFunction(()=>document.querySelector('#readerContent').scrollTop===0);
     check('tool-read sources persist through reply collection and note reload, and return to exact chapter/paragraph');
     await page.locator('#materialsClose').click();
     // Invalid EPUB must show a clear error without corrupting existing refs.
@@ -151,10 +166,10 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     // A late reader response cannot reopen the old book in another note.
     let releaseRead,readStarted=false;
     const readGate=new Promise(r=>releaseRead=r);
-    await page.route('**/api/references/read?*',async route=>{if(!route.request().url().includes(book.id)){await route.continue();return;}const response=await route.fetch();readStarted=true;await readGate;await route.fulfill({response});});
+    await page.route('**/api/references/document?*',async route=>{if(!route.request().url().includes(book.id)){await route.continue();return;}const response=await route.fetch();readStarted=true;await readGate;await route.fulfill({response});});
     await page.locator('#referencesBtn').click();await page.locator('.material-item').filter({hasText:'在字里行间一起读'}).click();await until(()=>readStarted);
     await page.evaluate(()=>toolNewNote('隔离阅读目标'));
-    releaseRead();await page.unroute('**/api/references/read?*');
+    releaseRead();await page.unroute('**/api/references/document?*');
     await page.waitForFunction(()=>document.querySelector('#referenceTray').hidden&&document.querySelector('#referenceReader').hidden);
     const uploadUid=await page.evaluate(()=>state.noteUid);
     let releaseUpload,uploadStarted=false;

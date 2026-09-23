@@ -121,9 +121,9 @@
 <button id="materialsReopen" class="materials-reopen" type="button" title="展开资料与任务" aria-label="展开资料与任务" aria-controls="materialsPanel" aria-expanded="false">‹</button>
 <aside id="referenceReader" class="reference-reader" aria-label="参考资料阅读区" hidden>
   <header class="reader-head"><div><button id="readerBack" class="reader-back" type="button" aria-label="返回资料库列表">← 资料库</button><h2 id="readerTitle"></h2><p id="readerMeta"></p></div></header>
-  <nav class="reader-nav" aria-label="阅读导航"><select id="readerChapter" aria-label="选择章节"></select><button id="readerStart" title="回到本章开头" aria-label="回到本章开头">↑</button></nav><div id="readerTaskActions" class="materials-actions" hidden></div>
+  <nav class="reader-nav" aria-label="阅读导航"><select id="readerDocument" aria-label="选择资料"></select><button id="readerStart" title="回到这份资料的开头">回到开头</button></nav><div id="readerTaskActions" class="materials-actions" hidden></div>
   <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文"></article>
-  <footer class="reader-foot"><span id="readerLocation" role="status"></span><button id="readerMore" hidden>继续读取</button></footer>
+  <footer class="reader-foot"><span id="readerLocation"></span><span id="readerStatus" role="status"></span></footer>
 </aside>
 <div class="page">
   <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->

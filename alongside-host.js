@@ -7274,6 +7274,7 @@ ${md2}
   var readerRequest = 0;
   var uploading = false;
   var progressTimer = null;
+  var readerController = null;
   var pendingIds = /* @__PURE__ */ new Set();
   var progressChain = Promise.resolve();
   var openedHash = "";
@@ -7342,6 +7343,7 @@ ${md2}
     }
     owner2 = scope.noteUid;
     materials = data.references;
+    renderReaderDocuments();
     for (const id of pendingIds) if (!materials.some((r) => r.id === id)) pendingIds.delete(id);
     renderTray();
     if (location.hash.startsWith("#reference=") && openedHash !== location.hash) openHashReference();
@@ -7516,6 +7518,8 @@ ${md2}
   }
   function closeReader() {
     readerRequest++;
+    readerController?.abort();
+    readerController = null;
     clearTimeout(progressTimer);
     reader = null;
     document.body.classList.remove("reading-open");
@@ -7524,81 +7528,136 @@ ${md2}
     document.dispatchEvent(new Event("alongside:reader-closed"));
   }
   function closeReaderAndSaveProgress() {
-    if (reader) persistProgress(reader).catch((e) => showToast(e.message));
+    updateReaderPosition();
+    if (reader && !reader.loading) persistProgress(reader).catch((e) => showToast(e.message));
     closeReader();
   }
   async function persistProgress(snapshot) {
-    if (!snapshot || !materials.some((r) => r.id === snapshot.ref.id)) return;
+    if (!snapshot || snapshot.loading || owner2 !== snapshot.uid || !materials.some((r) => r.id === snapshot.ref.id)) return;
     const body = { id: snapshot.ref.id, note_uid: snapshot.uid, chapter: snapshot.chapter, block: snapshot.block };
+    const cached = materials.find((r) => r.id === snapshot.ref.id);
+    cached.chapter = body.chapter;
+    cached.block = body.block;
     const task = progressChain.catch(() => {
     }).then(() => post("/progress", body));
     progressChain = task;
     await task;
-    if (reader === snapshot) {
-      const r = materials.find((r2) => r2.id === snapshot.ref.id);
-      if (r) {
-        r.chapter = snapshot.chapter;
-        r.block = snapshot.block;
-      }
+  }
+  function renderReaderDocuments() {
+    const select = $("#readerDocument");
+    if (!select) return;
+    const id = reader?.ref.id;
+    select.replaceChildren();
+    const rows = materials.slice();
+    if (reader && !rows.some((r) => r.id === id)) rows.push(reader.ref);
+    for (const r of rows) {
+      const option = el("option", "", (r.origin_task_run ? "\u4EFB\u52A1\u6210\u679C \xB7 " : "") + r.title);
+      option.value = r.id;
+      select.append(option);
     }
+    if (id) select.value = id;
+  }
+  function updateReaderPosition() {
+    if (!reader || reader.loading || !$("#readerContent").getClientRects().length) return;
+    const top = $("#readerContent").getBoundingClientRect().top + 12, nodes = reader.nodes;
+    let lo = 0, hi = nodes.length;
+    while (lo < hi) {
+      const mid = lo + hi >> 1;
+      if (nodes[mid].getBoundingClientRect().bottom <= top) lo = mid + 1;
+      else hi = mid;
+    }
+    const visible2 = nodes[Math.min(lo, nodes.length - 1)];
+    if (visible2) {
+      reader.chapter = Number(visible2.dataset.chapter);
+      reader.block = Number(visible2.dataset.block);
+    }
+    $("#readerLocation").textContent = nodes.length ? "\u7B2C " + (reader.chapter + 1) + " / " + reader.chapterCount + " \u7AE0 \xB7 \u7B2C " + (reader.block + 1) + " \u6BB5" : "";
   }
   async function openReference(id, chapter, block2) {
     if (bubble.ownerDocument !== document) window.focus();
+    if (reader && !reader.loading) {
+      updateReaderPosition();
+      persistProgress(reader).catch((e) => showToast(e.message));
+    }
+    clearTimeout(progressTimer);
+    readerController?.abort();
+    const controller = new AbortController();
+    readerController = controller;
     const scope = currentScope(), seq = ++readerRequest, known = materials.find((r) => r.id === id);
+    const active = () => seq === readerRequest && scope.current() && !controller.signal.aborted;
     chapter = chapter ?? known?.chapter ?? 0;
     block2 = block2 ?? known?.block ?? 0;
-    const data = await request("/read?" + params({ id, chapter, offset: block2, limit: 60 }));
-    if (seq !== readerRequest || !scope.current()) return;
-    reader = { ref: data.reference, uid: scope.noteUid, chapter: data.chapter || 0, block: block2, seq, next: data.next };
-    const pane = $("#referenceReader");
-    pane.hidden = false;
-    document.body.classList.add("reading-open");
-    document.dispatchEvent(new CustomEvent("alongside:reader-open", { detail: data.reference }));
-    $("#readerTitle").textContent = data.reference.title;
-    $("#readerMeta").textContent = data.reference.origin_task_run ? "\u4EFB\u52A1\u6210\u679C \xB7 \u539F\u6587\u53EA\u8BFB" : data.image ? "\u56FE\u7247\u8D44\u6599" : data.reference.kind === "webpage" ? "\u7F51\u9875\u5FEB\u7167 \xB7 \u539F\u6587\u53EA\u8BFB" : "\u6587\u5B57\u9605\u8BFB\u7248 \xB7 \u539F\u6587\u53EA\u8BFB";
-    if (data.reference.kind === "webpage" && data.reference.source_url) {
-      const original = el("a", "reader-original", "\u6253\u5F00\u539F\u7F51\u9875 \u2197");
-      original.href = data.reference.source_url;
-      original.target = "_blank";
-      original.rel = "noopener noreferrer";
-      original.title = "\u539F\u7F51\u9875\u53EF\u80FD\u9700\u8981\u91CD\u65B0\u767B\u5F55\uFF0C\u5185\u5BB9\u4E5F\u53EF\u80FD\u53D1\u751F\u53D8\u5316";
-      $("#readerMeta").append(" \xB7 ", original);
-    }
-    const select = $("#readerChapter");
-    select.replaceChildren();
-    select.hidden = !!data.image;
-    $("#readerStart").hidden = !!data.image;
-    for (const c of data.toc || []) {
-      const option = el("option", "", c.title);
-      option.value = c.index;
-      select.appendChild(option);
-    }
-    select.value = String(chapter);
-    const content = $("#readerContent");
-    content.replaceChildren();
-    if (data.image) {
-      const image2 = await request("/image?" + params({ id }));
-      if (seq !== readerRequest || !scope.current()) return;
-      const img = el("img", "reader-image");
-      img.src = image2.dataUrl;
-      img.alt = data.reference.title;
-      content.appendChild(img);
-    } else appendBlocks(data.blocks);
-    content.scrollTop = 0;
-    $("#readerMore").hidden = data.next == null;
-    $("#readerLocation").textContent = data.image ? "" : String(chapter + 1) + " / " + data.toc.length + " \u7AE0 \xB7 \u7B2C " + (block2 + 1) + " \u6BB5";
-    persistProgress(reader).catch((e) => {
-      $("#readerLocation").textContent = "\u9605\u8BFB\u4F4D\u7F6E\u672A\u4FDD\u5B58\uFF1A" + e.message;
-    });
-  }
-  function appendBlocks(blocks) {
-    for (const b of blocks) {
-      const result = !!reader?.ref.origin_task_run;
-      const node = el(result ? "div" : b.type === "li" ? "p" : b.type, "reader-block" + (result ? " chat-markdown" : "") + (b.type === "li" ? " reader-list" : ""), b.text);
-      if (result) node.innerHTML = renderChatMarkdown(b.text);
-      else if (reader?.ref.kind === "md" && b.type !== "pre") node.innerHTML = (0, import_md_import.inlineMD)(b.text);
-      node.dataset.block = b.index;
-      $("#readerContent").appendChild(node);
+    $("#readerStatus").textContent = "\u6B63\u5728\u8BFB\u53D6\u8D44\u6599\u2026";
+    try {
+      const data = await request("/document?" + params({ id }), { signal: controller.signal });
+      if (!active()) return;
+      const chapters = data.document?.chapters || [], image2 = !data.document;
+      if (!Number.isInteger(chapter) || chapter < 0 || chapter > Math.max(0, chapters.length - 1) || !Number.isInteger(block2) || block2 < 0 || block2 > Math.max(0, (chapters[chapter]?.blocks.length || 1) - 1)) throw new Error("\u9605\u8BFB\u4F4D\u7F6E\u8D85\u51FA\u8303\u56F4\u3002");
+      reader = { ref: data.reference, uid: scope.noteUid, chapter, block: block2, seq, nodes: [], chapterCount: chapters.length, loading: true };
+      const snapshot = reader, pane = $("#referenceReader"), content = $("#readerContent");
+      pane.hidden = false;
+      document.body.classList.add("reading-open");
+      document.dispatchEvent(new CustomEvent("alongside:reader-open", { detail: data.reference }));
+      $("#readerTitle").textContent = data.reference.title;
+      $("#readerMeta").textContent = data.reference.origin_task_run ? "\u4EFB\u52A1\u6210\u679C \xB7 \u539F\u6587\u53EA\u8BFB" : image2 ? "\u56FE\u7247\u8D44\u6599" : data.reference.kind === "webpage" ? "\u7F51\u9875\u5FEB\u7167 \xB7 \u539F\u6587\u53EA\u8BFB" : "\u6587\u5B57\u9605\u8BFB\u7248 \xB7 \u539F\u6587\u53EA\u8BFB";
+      if (data.reference.kind === "webpage" && data.reference.source_url) {
+        const original = el("a", "reader-original", "\u6253\u5F00\u539F\u7F51\u9875 \u2197");
+        original.href = data.reference.source_url;
+        original.target = "_blank";
+        original.rel = "noopener noreferrer";
+        original.title = "\u539F\u7F51\u9875\u53EF\u80FD\u9700\u8981\u91CD\u65B0\u767B\u5F55\uFF0C\u5185\u5BB9\u4E5F\u53EF\u80FD\u53D1\u751F\u53D8\u5316";
+        $("#readerMeta").append(" \xB7 ", original);
+      }
+      renderReaderDocuments();
+      $("#readerStart").disabled = true;
+      content.replaceChildren();
+      content.scrollTop = 0;
+      $("#readerLocation").textContent = "";
+      $("#readerStatus").textContent = "\u6B63\u5728\u5C55\u5F00\u5168\u6587\u2026";
+      if (image2) {
+        const bytes = await request("/image?" + params({ id }), { signal: controller.signal });
+        if (!active()) return;
+        const img = el("img", "reader-image");
+        img.src = bytes.dataUrl;
+        img.alt = data.reference.title;
+        content.append(img);
+      } else {
+        let fragment = document.createDocumentFragment(), count = 0;
+        for (let ci = 0; ci < chapters.length; ci++) {
+          const c = chapters[ci];
+          if (chapters.length > 1 && !(/^h[1-6]$/.test(c.blocks[0]?.type) && c.blocks[0].text.trim() === c.title.trim())) fragment.append(el("h2", "reader-section-title", c.title));
+          for (let bi = 0; bi < c.blocks.length; bi++) {
+            const b = c.blocks[bi], result = !!data.reference.origin_task_run;
+            const node = el(result ? "div" : b.type === "li" ? "p" : b.type, "reader-block" + (result ? " chat-markdown" : "") + (b.type === "li" ? " reader-list" : ""), b.text);
+            if (result) node.innerHTML = renderChatMarkdown(b.text);
+            else if (data.reference.kind === "md" && b.type !== "pre") node.innerHTML = (0, import_md_import.inlineMD)(b.text);
+            node.dataset.chapter = ci;
+            node.dataset.block = bi;
+            fragment.append(node);
+            snapshot.nodes.push(node);
+            if (++count % 200 === 0) {
+              content.append(fragment);
+              await new Promise((resolve) => setTimeout(resolve, 0));
+              if (!active()) return;
+            }
+          }
+        }
+        content.append(fragment);
+        const target = content.querySelector('[data-chapter="' + chapter + '"][data-block="' + block2 + '"]');
+        content.scrollTop = chapter === 0 && block2 === 0 ? 0 : target ? target.getBoundingClientRect().top - content.getBoundingClientRect().top + content.scrollTop : 0;
+      }
+      snapshot.loading = false;
+      $("#readerStart").disabled = false;
+      $("#readerStatus").textContent = image2 ? "" : "\u5168\u6587\u5DF2\u663E\u793A";
+      $("#readerLocation").textContent = image2 ? "" : "\u7B2C " + (chapter + 1) + " / " + chapters.length + " \u7AE0 \xB7 \u7B2C " + (block2 + 1) + " \u6BB5";
+      persistProgress(snapshot).catch((e) => {
+        if (active()) $("#readerStatus").textContent = "\u9605\u8BFB\u4F4D\u7F6E\u672A\u4FDD\u5B58\uFF1A" + e.message;
+      });
+    } catch (e) {
+      if (!active()) return;
+      renderReaderDocuments();
+      $("#readerStatus").textContent = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8D44\u6599";
+      throw e;
     }
   }
   function openHashReference() {
@@ -7638,33 +7697,17 @@ ${md2}
       }
     });
     $("#readerBack").addEventListener("click", closeReaderAndSaveProgress);
-    $("#readerChapter").addEventListener("change", () => openReference(reader.ref.id, Number($("#readerChapter").value), 0).catch((e) => showToast(e.message)));
-    $("#readerStart").addEventListener("click", () => openReference(reader.ref.id, reader.chapter, 0).catch((e) => showToast(e.message)));
-    $("#readerMore").addEventListener("click", async () => {
-      const snapshot = reader, button2 = $("#readerMore");
-      if (!snapshot || snapshot.next == null) return;
-      button2.disabled = true;
-      try {
-        const data = await request("/read?" + params({ id: snapshot.ref.id, chapter: snapshot.chapter, offset: snapshot.next, limit: 60 }));
-        if (reader !== snapshot) return;
-        appendBlocks(data.blocks);
-        snapshot.next = data.next;
-        button2.hidden = data.next == null;
-      } catch (e) {
-        showToast(e.message);
-      } finally {
-        button2.disabled = false;
-      }
+    $("#readerDocument").addEventListener("change", () => openReference($("#readerDocument").value).catch((e) => showToast(e.message)));
+    $("#readerStart").addEventListener("click", () => {
+      if (reader && !reader.loading) $("#readerContent").scrollTo({ top: 0, behavior: "smooth" });
     });
     $("#readerContent").addEventListener("scroll", () => {
-      if (!reader) return;
-      const top = $("#readerContent").getBoundingClientRect().top;
-      const visible2 = [...$("#readerContent").querySelectorAll("[data-block]")].find((n) => n.getBoundingClientRect().bottom > top + 12);
-      if (visible2) reader.block = Number(visible2.dataset.block);
+      if (!reader || reader.loading) return;
+      updateReaderPosition();
       const snapshot = reader;
       clearTimeout(progressTimer);
       progressTimer = setTimeout(() => persistProgress(snapshot).catch((e) => {
-        $("#readerLocation").textContent = "\u9605\u8BFB\u4F4D\u7F6E\u672A\u4FDD\u5B58\uFF1A" + e.message;
+        if (reader === snapshot) $("#readerStatus").textContent = "\u9605\u8BFB\u4F4D\u7F6E\u672A\u4FDD\u5B58\uFF1A" + e.message;
       }), 350);
     });
     document.addEventListener("click", (e) => {
@@ -7684,7 +7727,7 @@ ${md2}
       openReference(id, Number(p.get("chapter") || 0), Number(p.get("block") || 0)).catch((e2) => showToast(e2.message));
     }, true);
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && reader) closeReader();
+      if (e.key === "Escape" && reader) closeReaderAndSaveProgress();
     });
     window.addEventListener("hashchange", openHashReference);
     document.addEventListener("visibilitychange", () => {

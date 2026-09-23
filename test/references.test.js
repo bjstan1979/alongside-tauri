@@ -14,7 +14,9 @@ test('private reference storage, explicit sharing, tenant isolation and paged re
   const {api,upload}=fixture(t),up=await upload();assert.equal(up.status,200);const id=up.data.reference.id;
   assert.equal((await api('GET','?note_uid=alice-note')).data.references[0].shared,false);
   assert.equal((await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1')).status,404);
-  for(const path of ['/read?id='+id,'/image?id='+id])assert.equal((await api('GET',path,{},'bob')).status,404);
+  for(const path of ['/read?id='+id,'/document?id='+id,'/image?id='+id])assert.equal((await api('GET',path,{},'bob')).status,404);
+  assert.deepEqual((await api('GET','/document?id='+id)).data.document,document);
+  assert.equal((await api('GET','/document?id='+id+'&note_uid=alice-note&shared=1')).status,404);
   assert.equal((await api('GET','?note_uid=alice-note',{},'bob')).status,404);
   assert.equal((await api('POST','/share',{note_uid:'alice-note',ids:[id]},'bob')).status,404);
   assert.equal((await api('POST','/share',{note_uid:'alice-note',ids:[id]})).status,200);
@@ -27,7 +29,16 @@ test('private reference storage, explicit sharing, tenant isolation and paged re
   assert.equal((await api('GET','?note_uid=alice-note')).data.references[0].chapter,1);
   await api('DELETE','',{note_uid:'alice-note',id});
   assert.equal((await api('GET','/read?id='+id)).status,200,'historical source remains readable');
+  assert.deepEqual((await api('GET','/document?id='+id)).data.document,document);
   assert.equal((await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1')).status,404,'removed material not agent-readable');
+});
+test('full human document does not change bounded agent reads',async t=>{
+  const {api}=fixture(t),full={title:'长资料',chapters:[{title:'全文',blocks:Array.from({length:250},(_,i)=>({type:'p',text:'段落 '+i}))}]};
+  const up=await api('POST','/upload',{note_uid:'alice-note',name:'长资料.md',kind:'md',data:Buffer.from('原文').toString('base64'),document:full});
+  assert.equal(up.status,200);const id=up.data.reference.id;
+  assert.deepEqual((await api('GET','/document?id='+id)).data.document,full);
+  const bounded=await api('GET','/read?id='+id+'&limit=999');
+  assert.equal(bounded.data.blocks.length,100);assert.equal(bounded.data.next,100);
 });
 test('unsent deletion removes bytes; invalid format, unsafe block types and quotas fail closed',async t=>{
   const {api,upload,db}=fixture(t),id=(await upload()).data.reference.id;
