@@ -705,22 +705,6 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.b-msg .reply-append button {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink-3);
-  font-size: 16px;
-}
-.b-msg .reply-append button:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 .b-time {
   font-size: calc(10px * var(--bs));
   color: var(--ink-3);
@@ -3765,16 +3749,6 @@ body[data-theme=night] .task-diff ins {
   padding: 0 20px 10px;
   margin: 0;
 }
-#readerTaskActions .reply-append {
-  margin: 0;
-}
-#readerTaskActions .reply-append button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 30px;
-  padding: 0;
-}
 @media (max-width: 900px) {
   .materials-panel {
     width: 100%;
@@ -4275,4 +4249,221 @@ body:has(#practiceGuide:not([hidden])) .page {
 }
 .reader-original:hover {
   text-decoration: underline;
+}
+
+/* src/host/note-sections.css */
+.section-note #pmHost {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px 44px 80px;
+}
+#noteIntent {
+  display: block;
+  text-align: left;
+  width: min(1120px, 100%);
+  margin: 0 auto 24px;
+  padding: 0 4px 22px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  font: inherit;
+  cursor: pointer;
+}
+#noteIntent[hidden],
+#convertSections[hidden] {
+  display: none;
+}
+.intent-eyebrow {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-3);
+  font-size: 12px;
+  letter-spacing: .08em;
+  margin-bottom: 14px;
+}
+.intent-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 24px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.intent-fields > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.intent-fields small {
+  color: var(--ink-3);
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.intent-fields [data-intent] {
+  white-space: pre-wrap;
+  max-height: 5.1em;
+  overflow: auto;
+}
+.section-note #pmHost .bn-editor {
+  padding: 0 16px;
+}
+.section-note #pmHost .bn-editor > .bn-block-group > .bn-block-outer:first-child > .bn-block > [data-content-type=heading] {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 10px;
+}
+.section-note #pmHost .bn-editor > .bn-block-group {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  column-gap: 46px;
+  align-items: start;
+}
+.section-note #pmHost .bn-editor > .bn-block-group > .bn-block-outer {
+  min-width: 0;
+  grid-column: 1/-1;
+}
+.section-note #pmHost .bn-editor > .bn-block-group > .bn-block-outer:has([data-section=thoughts]) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.section-note #pmHost .bn-editor > .bn-block-group > .bn-block-outer:has([data-section=jottings]) {
+  grid-column: 1;
+  grid-row: 3;
+}
+.section-note #pmHost .bn-editor > .bn-block-group > .bn-block-outer:has([data-section=sources]) {
+  grid-column: 2;
+  grid-row: 2;
+}
+.section-note #pmHost .bn-editor > .bn-block-group > .bn-block-outer:has([data-section=questions]) {
+  grid-column: 2;
+  grid-row: 3;
+}
+.section-note #pmHost .bn-block:has(> .node-noteSection) > .bn-block-group {
+  margin-left: 0;
+  border-left: 0;
+  padding-left: 0;
+}
+.section-note #pmHost [data-content-type=noteSection] {
+  padding: 0;
+  display: block;
+  width: 100%;
+}
+.note-section-heading {
+  padding: 24px 0 10px;
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+}
+.note-section-heading h2 {
+  font: 500 18px/1.6 var(--font-serif);
+  color: var(--ink);
+  margin: 0;
+}
+.note-section-heading p {
+  font: 12px/1.7 var(--font);
+  color: var(--ink-2);
+  margin: 5px 0 8px;
+}
+.section-capacity {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 12px/1.6 var(--font);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 0;
+  cursor: pointer;
+  text-align: left;
+}
+.section-capacity:hover {
+  color: var(--accent);
+}
+.section-capacity.over {
+  color: var(--accent);
+}
+.section-capacity span {
+  display: block;
+}
+.convert-sections {
+  display: block;
+  margin: 24px auto;
+  padding: 8px 12px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink-3);
+  font: 12px var(--font);
+  cursor: pointer;
+}
+#sectionCapacityDialog {
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 24px;
+  width: min(420px, 90vw);
+}
+#sectionCapacityDialog::backdrop {
+  background: #0005;
+}
+#sectionCapacityDialog h2 {
+  font: 500 20px var(--font-serif);
+}
+#sectionCapacityDialog p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+#sectionCapacityDialog label {
+  display: block;
+  font-size: 13px;
+  margin: 14px 0;
+}
+#sectionCapacityDialog input {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  padding: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+#sectionCapacityDialog form > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+#sectionCapacityDialog button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.materials-open.section-note #pmHost .bn-editor > .bn-block-group {
+  display: block;
+}
+@media (max-width: 1000px) {
+  .section-note #pmHost .bn-editor > .bn-block-group {
+    display: block;
+  }
+  .section-note #pmHost {
+    padding: 28px 20px 60px;
+  }
+  .intent-fields {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+@media print {
+  #noteIntent,
+  .convert-sections,
+  .section-capacity {
+    display: none !important;
+  }
+  .section-note #pmHost .bn-editor > .bn-block-group {
+    display: block;
+  }
 }

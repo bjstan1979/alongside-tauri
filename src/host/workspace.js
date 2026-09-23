@@ -310,6 +310,7 @@ function noteParas(){
 
 /* ---------- 「在看」状态：气泡知道自己看着什么 ---------- */
 function updateWatch(){
+  window.dispatchEvent(new Event('alongside-workspace-updated'));
   deriveNoteName();
   const chars = window.pmView
     ? window.pmView.state.doc.textContent.replace(/\s/g,"").length

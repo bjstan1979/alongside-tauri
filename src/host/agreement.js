@@ -23,6 +23,7 @@ function renderAgreementPreview(){
   const preview = $("#agreementPreview");
   preview.textContent = a?.unavailable ? "暂时无法读取，点击重试" : a?.companion_role || a?.writing_now || a?.writing_intent || "此刻想写点什么…";
   preview.title = preview.textContent;
+  window.dispatchEvent(new Event('alongside-agreement-updated'));
 }
 
 async function readNoteAgreement(uid){

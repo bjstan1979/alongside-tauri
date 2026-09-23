@@ -1,15 +1,12 @@
 // messages: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, bThread, el, firstChars, showToast, timeStr } from './dom.js';
-import { activeProposal } from './proposals.js';
-import { clearPendingUserEdit, flushPendingUserRevision, writeRevision } from './revisions.js';
 import { findParaByQuote } from './selection.js';
 import { logExchange } from './sessions.js';
-import { state, workspaceScope } from './state.js';
+import { state } from './state.js';
 import { setChatBody } from './chat-markdown.js';
 import { setReasoning } from './reasoning.js';
 import { followChat } from './chat-scroll.js';
-import { addSourceButtons, sourceMarkdown, openReference } from './references.js';
-import { noteToMarkdown, saveAll, updateWatch, workspaceDocument } from './workspace.js';
+import { addSourceButtons, openReference } from './references.js';
 
 function threadAdd(node, silent = false){
   const scroll = bThread.scrollTop;
@@ -33,61 +30,6 @@ function userRow(msgEl){
   return row;
 }
 
-/* 只有用户点击才把回复收录到文末，不经过 agent 工具/提案管线。 */
-function offerReplyAppend(message, body, {localIcons=false}={}){
-  if(!String(body || "").trim() || message.querySelector(".reply-append")) return;
-  const acts = el("div", "m-acts reply-append");
-  const button = el("button");
-  button.type = "button";
-  const setButton = (label, icon) => {
-    button.title = label;
-    button.setAttribute("aria-label", label);
-    const path=icon==='ph-check'?'M5 12l4 4L19 6':icon==='ph-hourglass'?'M6 3h12M6 21h12M7 3v4l10 10v4M17 3v4L7 17v4':'M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8M10 14l1-4 8-8 3 3-8 8-4 1Z';
-    button.innerHTML = localIcons?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>':'<i class="ph '+icon+'" aria-hidden="true"></i>';
-  };
-  setButton("加入笔记", "ph-note-pencil");
-  let busy = false, added = null;
-  button.addEventListener("click", async()=>{
-    if(busy || added) return;
-    if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal){
-      showToast("请等回复结束，并先处理正文中的修改提案。"); return;
-    }
-    if(!state.booted || !window.__alongsideBN?.prepareNoteAppend){ showToast("编辑器尚未就绪，请刷新页面后重试。"); return; }
-    const scope = workspaceScope.capture(), uid = scope.noteUid;
-    busy = true; button.disabled = true; setButton("正在加入…", "ph-hourglass");
-    try{
-      const source=await message._sourcePromise;
-      const append = await window.__alongsideBN.prepareNoteAppend(body+sourceMarkdown(message._referenceSources));
-      if(!scope.current() || !message.isConnected)
-        throw new Error("笔记或对话已切换，本次未加入");
-      if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal)
-        throw new Error("工作区正在处理其他操作，请稍后重试");
-      if(typeof append !== "function") throw new Error("编辑器尚未就绪，请刷新页面后重试");
-      flushPendingUserRevision();
-      const ids = append();
-      if(!ids?.length) throw new Error("本次没有加入内容，请重试");
-      added = {uid, ids};
-      // 与手动输入相同的保存、user 修订和 Ctrl+Z 路径。
-      clearPendingUserEdit();
-      await writeRevision({origin:"user",summary:"收录助手回复",noteUid:uid,contentMd:noteToMarkdown(),contentDocument:workspaceDocument(),source_message_id:source?.id});
-      saveAll(); updateWatch();
-      setButton("已加入，查看原文", "ph-check");
-      button.disabled = false;
-      button.addEventListener("click", ()=>{
-        if(state.noteUid !== added.uid){ showToast("已加入原来的笔记，请先打开那篇笔记。"); return; }
-        const target = document.querySelector('#pmHost [data-id="'+CSS.escape(added.ids[0])+'"]');
-        if(!target){ showToast("加入的内容已撤销或删除。"); return; }
-        target.scrollIntoView({behavior:"smooth", block:"center"});
-      });
-      showToast("已加入笔记文末，可在正文中按 Ctrl+Z 撤销。");
-    }catch(err){
-      setButton("加入笔记", "ph-note-pencil"); button.disabled = false;
-      showToast("未加入：" + (err?.message || "请重试"));
-    }finally{ busy = false; }
-  });
-  acts.appendChild(button);
-  message.insertBefore(acts, message.querySelector(".b-time"));
-}
 
 function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, sourceId }){
   if(quote){
@@ -116,7 +58,6 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
     m.appendChild(acts);
   }
   m.appendChild(el("div", "b-time", time || timeStr()));
-  if(["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
   threadAdd(aiRow(m), silent);
   m._sourcePromise=sourceId ? Promise.resolve({id:sourceId}) : !skipLog ? logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } }) : null;
   return m;
@@ -176,6 +117,7 @@ function toolCallLabel(name, args){
     switch(name){
       case "set_title": return "改标题" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
       case "edit_workspace": return "编辑笔记" + (Array.isArray(a.operations) ? "（" + a.operations.length + " 条操作）" : "");
+      case "update_note_section": return '精炼'+(AlongsideCore.NOTE_SECTIONS.find(s=>s.key===a.section)?.title || '笔记区块');
       case "new_note": return "新建笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
       case "search_notes": return "搜笔记" + (a.query ? "：" + firstChars(a.query, 16) : "");
       case "load_note": return "打开笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
@@ -222,7 +164,7 @@ function addToolActivityUI(){
   };
 }
 
-export { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, offerReplyAppend, removeMsgRow, showTyping, toolCallLabel };
+export { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, removeMsgRow, showTyping, toolCallLabel };
 
 
 

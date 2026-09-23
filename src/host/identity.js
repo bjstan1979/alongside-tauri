@@ -33,6 +33,7 @@ export function renderIdentity(){
   const tip=document.querySelector('.orb-tip');if(tip)tip.textContent=name ? '与'+name+'对话' : '打开对话';
   $('#bInput')?.setAttribute('aria-label','给'+label+'留言');
   document.querySelector('#selBtn')?.setAttribute('aria-label','与'+label+'聊选中文字');
+  window.dispatchEvent(new Event('alongside-identity-updated'));
 }
 export async function loadIdentity({refresh=false}={}){
   const who=token();

@@ -184,6 +184,14 @@ export function bindSelection(){
   selBtn.addEventListener("mousedown", e => e.preventDefault());
   // 点击入口时保留正文选区
   selBtn.addEventListener("click", e=>{
+    // The button may still be visible while the 120ms selection debounce is
+    // pending. An explicit click must discuss the CURRENT selection, not the
+    // previous paragraph (also important across semantic note sections).
+    if(window.pmView?.hasFocus() && !window.pmView.state.selection.empty){
+      const current=window.__alongsidePM.pmSelectionText(window.pmView).trim();
+      if(current.length>=2 && current.length<=2000){selRange=current;selNoteUid=state.noteUid;}
+      else return;
+    }
     if(!selRange || selNoteUid !== state.noteUid) return;
     const unclear = !!e.target.closest("#selUnclearBtn");
     if(unclear && state.generating){ showToast("等这次回应结束，再一起聊这句。"); return; }

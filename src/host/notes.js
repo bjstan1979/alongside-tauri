@@ -134,7 +134,8 @@ async function toolNewNote(title){
     newSession = d.session;
   }catch(e){ return "新建失败：" + e.message + "。当前草稿未被覆盖。"; }
   const newHtml = '<p class="note-title">' + esc(title) + '</p><p></p>';
-  if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,id:null,version:null,reason:"新建笔记《" + NOTE_NAME + "》"}, newHtml))){
+  const content_json=window.__alongsideBN.createSectionDocument(title);
+  if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,id:null,version:null,content_json,reason:"新建笔记《" + title + "》"}, newHtml))){
     return "新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。";
   }
   clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');

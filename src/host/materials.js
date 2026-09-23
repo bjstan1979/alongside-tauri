@@ -3,7 +3,6 @@ import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
 import { state,workspaceScope } from './state.js';
 import { refreshReferences,openReference,closeReader,closeReaderAndSaveProgress,isReferencePending,toggleReferencePending,deleteReference } from './references.js';
 import { renderChatMarkdown } from './chat-markdown.js';
-import { offerReplyAppend } from './messages.js';
 import { avoidMaterials } from './bubble.js';
 import { openTaskForm,bindTaskForm,invalidateTaskForm } from './task-form.js';
 import { diffRevisionText } from '../revision-diff.js';
@@ -151,7 +150,7 @@ async function readerActions(ref){
   if(!ref.origin_task_run)return;
   const r=await request('/run?id='+encodeURIComponent(ref.origin_task_run));if(seq!==readerSequence||!scope.current()||who!==identity()||view!=='reader')return;
   const actions=el('div','task-actions');box.hidden=false;box.append(actions);
-  actions._referenceSources=[{id:ref.id,title:ref.title,chapter:0,block:0}];offerReplyAppend(actions,r.report,{localIcons:true});
+  // Full reports remain reference material; discuss and refine before writing.
   actions.append(button('下载',()=>download(ref.title,r.report)),button('继续研究',()=>newTask({parent:r})),button('执行记录',()=>showRun(r.id)),button('资料列表',()=>switchView('materials')));
   if(!r.seen){await request('/seen',{id:r.id});const cached=runs.find(x=>x.id===r.id);if(cached)cached.seen=1;renderTasks();renderMaterials();}
 }

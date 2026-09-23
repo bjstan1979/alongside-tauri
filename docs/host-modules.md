@@ -11,19 +11,20 @@
 | `state` | 唯一工作区身份与共享运行状态、`workspaceScope`；不引入 UI/模型模块 |
 | `workspace`、`notes` | 文档替换、本地信封、数据库保存/CAS/串行队列、笔记导航 |
 | `sessions`、`revisions` | 会话指针与对话持久化、修订串行写入及用户编辑合并窗口 |
-| `chat`、`generation`、`messages` | 对话调度、发送/停止、消息渲染和回复收录 |
-| `chat-markdown` | 消息正文的安全 Markdown 展示与合帧流式渲染；不改原始消息或笔记收录格式 |
+| `chat`、`generation`、`messages` | 对话调度、发送/停止、消息渲染（无整段收录） |
+| `chat-markdown` | 消息正文的安全 Markdown 展示与合帧流式渲染；不改原始消息 |
 | `chat-scroll` | 聊天自动跟随：主动上翻暂停，回到底部恢复；统一思考计时、回复流式及工具活动的滚动入口，新会话重置 |
 | `model`、`model-config`、`prompts` | 模型请求/SSE/历史、配置、上下文和提示词 |
 | `context` | 前台阅读记忆、版本化缓存与原始记录回查；预算和压缩算法与后台任务共用 |
 | `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
 | `agreement`、`alongside-core.js` | 按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
+| `note-sections`、`bn/note-sections` | 四个容量区块、共享约定预览、用户容量设置与显式旧笔记转换；JSON 与容量规则在 core，模型写入经 tools 的提案通道 |
 | `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、笔记列表、双向链接 |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
 | `bubble`、`selection`、`formatting`、`export` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出 |
 | `reference-import`、`references` | 图片/MD/EPUB 资料、只读阅读、章节进度、来源与多模态内容 |
-| `materials` | 右侧资料/任务视图、执行记录／研究关联／成果对照、成果收录；不在浏览器调度任务 |
+| `materials` | 右侧资料/任务视图、执行记录／研究关联／成果对照、成果引用讨论；不在浏览器调度任务 |
 | `task-form` | 任务创建／编辑／继续研究表单、周期与预算、明确继承资料；异步表单拥有独立代际 |
 | `guide`、`guide-content` | 首次介绍、可跳过的独立练习与本地使用指南；不自行发送模型请求或恢复版本 |
 | `protection` | 管理员备份状态、开启开关与恢复指引；调度和磁盘操作只在桥接端执行 |
@@ -82,9 +83,9 @@
 
 ## 聊天 Markdown
 
-用户消息、模型回复及恢复的历史（含旧主动观察）统一渲染 Markdown；引用卡片、来源按钮、工具活动和收录按钮仍是独立 UI。
+用户消息、模型回复及恢复的历史（含旧主动观察）统一渲染 Markdown；引用卡片、来源按钮、工具活动仍是独立 UI。
 支持标题、粗斜体、删除线、列表/只读任务列表、引用、链接、代码块、表格；代码与表格在气泡内横向滚动，使用现有昼夜主题。
 `markdown-it` 固定版本并打入宿主，不使用 CDN。关闭原始 HTML，拒绝非白名单 URL 协议，外链隔离 opener；Markdown 图片展示为显式链接，不自动加载远程追踪资源。
-数据库、模型上下文和“加入笔记”保留原始 Markdown，不能从渲染后的 `innerText` 回写。
+数据库和模型上下文保留原始 Markdown，不能从渲染后的 `innerText` 回写；聊天不再提供整段“加入笔记”。
 流式内容每动画帧最多更新一次，完成/停止/报错时取消尚未执行的渲染，避免覆盖消息尾部操作。
-`npm run test:chat-markdown` 用隔离桥接与真实 Chrome 检查渲染、流式/停止、历史恢复、原文收录、安全和窄屏昼夜显示；不调用真实模型或写生产数据。
+`npm run test:chat-markdown` 用隔离桥接与真实 Chrome 检查渲染、流式/停止、历史恢复、无整段收录、安全和窄屏昼夜显示；不调用真实模型或写生产数据。

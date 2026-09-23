@@ -36,12 +36,14 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     await page.locator('#cfgBase').fill(base+'/fixture-model');await page.locator('#cfgKey').fill('fixture');await page.locator('#cfgModel').fill('fixture');await page.locator('#cfgSave').click();await page.locator('#settingsBtn').click();
     await page.evaluate(()=>{const v=window.pmView,text='但开头还说不清。';let start;v.state.doc.descendants((n,p)=>{if(n.isText&&n.text.includes(text))start=p+n.text.indexOf(text);});v.focus();v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc,start,start+text.length)).scrollIntoView());document.dispatchEvent(new Event('selectionchange'));});
     await page.locator('#selUnclearBtn').click();
-    await page.locator('#bThread .reply-append button').last().waitFor();assert.ok(requests.length>0);
+    await page.locator('#bThread .b-msg.ai strong').last().waitFor();assert.ok(requests.length>0);
     assert.equal((await api('notes/get',{note_uid:uid})).data.note.content_md,original);
     const tools=requests.at(-1).tools?.map(x=>x.function.name)||[];assert.ok(!tools.some(n=>/^(edit_|insert_|new_note|load_note|save_note|remember)/.test(n)),tools.join(','));
-    await page.locator('#practiceNext').click();await page.locator('#bThread .reply-append button').last().click();
+    await page.locator('#practiceNext').click();assert.equal(await page.locator('.reply-append').count(),0);
+    await page.evaluate(()=>{const e=__alongsideBN._editor,s=e.document.find(b=>b.props.section==='thoughts');e.setTextCursorPosition(s.children[0],'end');e.focus();});
+    await page.keyboard.type('保留自己的声音，先写最想说的那件事。');
     await until(async()=>((await api('notes/get',{note_uid:uid})).data.note.content_md||'').includes('保留自己的声音'));
-    await page.locator('#practiceNext').click();await page.locator('#practiceAction').click();await page.locator('#revisionDialog').waitFor({state:'visible'});assert.match(await page.locator('#revisionList').innerText(),/加入|收录|回应|用户/);await page.locator('#revisionClose').click();
+    await page.locator('#practiceNext').click();await page.locator('#practiceAction').click();await page.locator('#revisionDialog').waitFor({state:'visible'});assert.match(await page.locator('#revisionList').innerText(),/手动编辑/);await page.locator('#revisionClose').click();
     await page.locator('#practiceEnd').click();await page.locator('#practiceGuide').waitFor({state:'hidden'});
     assert.equal((await api('guide')).data.step,4);console.log('PASS: explicit practice creation, real typing, readonly discussion, collect to note, and history flow');
     await page.locator('#settingsBtn').click();await page.locator('#adminSettings').click();await page.locator('#adminOpenBackups').click();await page.locator('#backupRun').click();

@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useEffect, useRef } from "react";
+import {noteSectionSpec} from './note-sections.js';
 import { diagramTone, mermaidThemeConfig, styleMindmapSVG, MINDMAP_PALETTES } from "./diagram-theme.js";
 import {
   createBlockConfig,
@@ -408,6 +409,7 @@ export const mindmapBlockSpec = createReactBlockSpec(mindmapBlockConfig, {
 
 export const alongsideBlockSpecs = {
   ...defaultBlockSpecs,
+  noteSection: noteSectionSpec,
   diagram: diagramBlockSpec,
   mindmap: mindmapBlockSpec,
 };
@@ -418,7 +420,8 @@ export const alongsideSchema = BlockNoteSchema.create({
   styleSpecs: defaultStyleSpecs,
 });
 
-export const ALL_16_BLOCK_TYPES = Object.keys(alongsideBlockSpecs).sort();
+// Content vocabulary stays the same; noteSection is a structural container.
+export const ALL_16_BLOCK_TYPES = Object.keys(alongsideBlockSpecs).filter(t=>t!=='noteSection').sort();
 
 /* ------------------------------------------------------------------ */
 /* 4. Extended Slash Menu Items                                        */

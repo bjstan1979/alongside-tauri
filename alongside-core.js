@@ -5,7 +5,37 @@
   else root.AlongsideCore = api;
 })(globalThis, function(){
   'use strict';
-  const types = new Set(['paragraph','heading','bulletListItem','numberedListItem','checkListItem','toggleListItem','quote','codeBlock','table','image','video','audio','file','divider','diagram','mindmap']);
+  const types = new Set(['paragraph','heading','bulletListItem','numberedListItem','checkListItem','toggleListItem','quote','codeBlock','table','image','video','audio','file','divider','diagram','mindmap','noteSection']);
+  const NOTE_SECTIONS = [
+    {key:'thoughts', title:'留下的想法', purpose:'留下与你的意图有关的理解；合并、修订已有想法，保留不确定，不堆叠聊天。', capacity:600, items:0, itemCapacity:0},
+    {key:'jottings', title:'随手记', purpose:'保留自己的片段和原话，允许零散；未经邀请不替你提炼。', capacity:400, items:0, itemCapacity:0},
+    {key:'sources', title:'线索与依据', purpose:'只留简短线索与来源链接，资料全文留在资料库。', capacity:480, items:4, itemCapacity:120},
+    {key:'questions', title:'还想继续', purpose:'留下尚未解决的疑问、分歧或下一步；不强行凑满。', capacity:240, items:3, itemCapacity:80},
+  ];
+  function sectionText(b){
+    const inline = c => Array.isArray(c) ? c.map(x => x.text ?? inline(x.content)).join('') : '';
+    const own = Array.isArray(b.content) ? inline(b.content) : b.content?.rows ? b.content.rows.map(r=>r.cells.map(c=>inline(Array.isArray(c)?c:c.content)).join(' ')).join('\n') : '';
+    const media = ['image','video','audio','file'].includes(b.type) ? (b.props?.caption || b.props?.name || '附件') : '';
+    return [own,media,...(b.children||[]).map(sectionText)].filter(Boolean).join('\n');
+  }
+  const charCount = s => Array.from(String(s).replace(/\s/g,'')).length;
+  function sectionUsage(b){
+    const entries=(b.children||[]).map(sectionText).filter(s=>s.trim());
+    const count=charCount(entries.join('')), p=b.props;
+    const over=count>p.capacity || (p.items>0 && entries.length>p.items) || (p.itemCapacity>0 && entries.some(s=>charCount(s)>p.itemCapacity));
+    return {count, entries:entries.length, over, remaining:Math.max(0,p.capacity-count)};
+  }
+  function sectionProps(p){
+    return NOTE_SECTIONS.some(s=>s.key===p?.section) && ['capacity','items','itemCapacity'].every(k=>Number.isSafeInteger(p[k]) && p[k]>= (k==='capacity'?1:0) && p[k]<=100000);
+  }
+  function validateSectionWrite(section, children){
+    if(!sectionProps(section.props)) throw new Error('区块配置无效');
+    const walk=bs=>{for(const b of bs){if(b.type==='noteSection')throw new Error('不能增加或嵌套笔记区块');walk(b.children||[]);}};
+    walk(children);
+    const usage=sectionUsage({...section,children});
+    if(usage.over)throw new Error('超出区块容量：请精炼或合并，不得扩容或另起区块。上限 '+section.props.capacity+' 字'+(section.props.items?'、'+section.props.items+' 条，每条 '+section.props.itemCapacity+' 字':''));
+    return usage;
+  }
   const plain = x => x && typeof x === 'object' && !Array.isArray(x);
   function document(value){
     if(value == null) return null; // Only absent JSON permits legacy Markdown import.
@@ -41,13 +71,16 @@
             if(!Array.isArray(row.cells) || !row.cells.length) fail();
             for(const cell of row.cells) inline(Array.isArray(cell) ? cell : cell?.content);
           }
-        }else if(['image','video','audio','file','divider'].includes(b.type)){
+        }else if(['image','video','audio','file','divider','noteSection'].includes(b.type)){
           if(b.content != null) fail();
+          if(b.type==='noteSection' && (depth!==0 || !sectionProps(b.props))) fail();
         }else inline(b.content);
         blocks(b.children, depth + 1);
       }
     }
     blocks(d.blocks, 0);
+    const sections=d.blocks.filter(b=>b.type==='noteSection');
+    if(sections.length && (sections.length!==4 || new Set(sections.map(b=>b.props.section)).size!==4)) fail();
     return JSON.parse(JSON.stringify(d)); // snapshot; never retain mutable editor objects
   }
   function encode(value){ const d = document(value); return d == null ? null : JSON.stringify(d); }
@@ -93,5 +126,5 @@
       + '\n当前用户说先听我讲、还没说完时，只简短接住，不加追问或建议，不问“你想先说什么”；这项即时要求也优先于已有陪伴方式。不要从停顿、删改或虚构文字推断用户的心理、性格或未说出口的心事。'
       + (background?'\n【本次后台任务】用户明确安排的任务指令优先于聊天陪伴方式；围绕写作意图完成任务产物，即使约定是先听我说也不能停在陪聊。只使用后台授权的只读工具，产物不直接写入正文。':'');
   }
-  return {document, encode, equal, createWorkspaceScope, WRITING_ROLES, writingIntentPrompt};
+  return {document, encode, equal, createWorkspaceScope, WRITING_ROLES, writingIntentPrompt, NOTE_SECTIONS, sectionText, sectionUsage, validateSectionWrite};
 });

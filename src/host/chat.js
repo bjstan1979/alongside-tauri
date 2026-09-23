@@ -4,7 +4,7 @@ import { bInput, bSend, el, firstChars, showToast, timeStr } from './dom.js';
 import { friendlyError } from './errors.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped, stopGenerating } from './generation.js';
 import { dlogErr, dlogReq } from './logging.js';
-import { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, offerReplyAppend, removeMsgRow, showTyping } from './messages.js';
+import { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, removeMsgRow, showTyping } from './messages.js';
 import { callRealAPI, stripThink } from './model.js';
 import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
@@ -94,7 +94,6 @@ async function aiRespond(userText, quote, options = {}){
         m.appendChild(el("div", "b-time", timeStr()));
         m._referenceSources=options.sources||[];
         addSourceButtons(m,m._referenceSources);
-        offerReplyAppend(m, reply.body);
         m._sourcePromise=logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response", sources:m._referenceSources,reasoning:reply.reasoning } });
       } else {
         removeMsgRow(m);

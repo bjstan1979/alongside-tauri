@@ -15,11 +15,12 @@ let activeProposal = null;
 function proposalModeOn(){ try{ return localStorage.getItem("alongside.review") !== "0"; }catch(e){ return true; } }
 
 const BLOCK_TYPE_LABEL = { table: "表格", image: "图片", heading: "标题", paragraph: "段落", bulletListItem: "列表",
-  numberedListItem: "有序列表", checkListItem: "清单", quote: "引用", codeBlock: "代码", diagram: "图表", mindmap: "导图" };
+  numberedListItem: "有序列表", checkListItem: "清单", quote: "引用", codeBlock: "代码", diagram: "图表", mindmap: "导图", noteSection:"笔记区块" };
 
 function blocksSignature(doc = window.__alongsideBN.getDocument(), includeRaw = false){
   const inlineText = c => Array.isArray(c) ? c.map(x => x.text ?? inlineText(x.content)).join("") : "";
   const textOf = b => {
+    if(b.type==='noteSection')return AlongsideCore.NOTE_SECTIONS.find(s=>s.key===b.props.section).title+'\n'+AlongsideCore.sectionText(b);
     const c = b.content;
     if(Array.isArray(c)) return inlineText(c);
     if(c && typeof c === "object" && Array.isArray(c.rows))   // 表格：行/单元格文本拼一行（content 是对象不是数组——一期半实测坑）
@@ -57,7 +58,7 @@ function diffBlocks(prev, next){
 /* 撤销提案：整体回滚到提案前的完整文档（agent 与用户在预览期的修改一并撤销——用户语义：
    "回到 agent 和用户都没有修改的状态"）。beforeHtml 在提案建立时冻结。 */
 async function undoProposalBlocks(p){
-  const ok = await setEditorHTML(p.beforeHtml);
+  const ok = await setEditorHTML(p.beforeHtml, '撤销修改', p.beforeDocument || null);
   return { done: ok, userTouched: 0 };
 }
 
@@ -126,9 +127,9 @@ function setEditGuard(p){
   }catch(e){}
 }
 
-function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId }){
+function beginProposal({ agentSig, beforeSig, beforeHtml, beforeDocument, summary, turnId, requestId, toolName='edit_workspace' }){
   if(activeProposal) confirmProposal("applied_by_new");   // 上一提案尚未处理：视为接受（新提案建立在旧结果上）
-  const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
+  const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), beforeDocument, toolName, summary, turnId, requestId, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
   activeProposal = p;
   setEditGuard(p);
   showProposalBar(p);
@@ -156,7 +157,7 @@ function confirmProposal(reason){
   /* 显式应用（用户点按钮）才入账为 agent 修订；隐式场景（超时/被替代/全量替换前）
      只解除提案态不入账——用户从未认可过的修改不该在账本里冒充已应用修订 */
   if(reason === "applied"){
-    writeRevision({ origin: "agent", tool_name: "edit_workspace",
+    writeRevision({ origin: "agent", tool_name: p.toolName,
       summary: String(p.summary || "应用修改").split("\n")[0].slice(0, 110),
       turn_id: p.turnId, request_id: p.requestId });
   }else if(reason === "timeout"){
