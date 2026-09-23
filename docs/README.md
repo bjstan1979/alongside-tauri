@@ -36,6 +36,7 @@
 | `workspace-edit-architecture.md` / `context-integrity.md` | 编辑架构与上下文完整性 |
 | `block_design.md` / `BN_advanced.md` | AI Block Protocol 与高级块参考 |
 | `upgrade-policy.md` | 依赖升级门禁与编辑器兼容契约 |
+| `project-assessment-2026-09.md` | 2026-09 全项目评估：分维度评价与分优先级改进建议 |
 | `audit-report.md` / `code-review-2026-09.md` | 历史审计与评审报告 |
 | `pm-migration-plan.md` / `block_protocol_feasibility.md` | 编辑器迁移与协议可行性历史记录 |
 | `licenses/` | 第三方许可声明 |
