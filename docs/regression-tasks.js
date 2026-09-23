@@ -43,8 +43,13 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.locator('#readerTaskActions .reply-append button').click();await page.waitForFunction(()=>noteToMarkdown().includes('独立调研成果'));assert.match(await page.evaluate(()=>noteToMarkdown()),new RegExp(run.reference_id));
     await page.evaluate(()=>window.pmView.focus());await page.keyboard.press('Control+z');await page.waitForFunction(text=>noteToMarkdown()===text,before);
     check('saved tasks, stable scheduling form, browser-closed execution, rich report, explicit append and undo without chat pollution');
-    await page.locator('#readerContent').focus();await page.evaluate(()=>{const n=document.querySelector('#readerContent strong'),r=document.createRange();r.selectNodeContents(n);const s=getSelection();s.removeAllRanges();s.addRange(r);});await page.waitForFunction(()=>!document.querySelector('#readerQuote').disabled);await page.locator('#readerQuote').click();assert.equal(await page.evaluate(()=>state.referenceQuote.id),run.reference_id);
-    await page.locator('#bRefX').click();if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
+    assert.equal(await page.locator('#readerQuote').count(),0);
+    await page.locator('#readerBack').click();
+    await page.locator('.material-row').filter({hasText:'读书调研'}).getByRole('button',{name:'在下一条消息引用'}).click();
+    assert.equal(await page.locator('.reference-chip').filter({hasText:'读书调研'}).count(),1);
+    assert.equal(await page.evaluate(()=>state.referenceQuote??null),null);
+    await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerContent strong');
+    if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
     await page.locator('#materialsResize').focus();await page.keyboard.press('ArrowLeft');const width=await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth);assert.equal(width,410);
     await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'night-results.png'),fullPage:true});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth),width);
     const shifted=await page.locator('#bubble').evaluate(n=>parseFloat(n.style.left));await page.locator('#materialsClose').click();assert.ok(await page.locator('#bubble').evaluate((n,x)=>parseFloat(n.style.left)>x,shifted),'untouched chat returns after panel closes');await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.ok(await page.locator('#materialsPanel').isHidden());
@@ -52,7 +57,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     const handle=await page.locator('#bWatch').boundingBox();await page.mouse.move(handle.x+15,handle.y+8);await page.mouse.down();await page.mouse.move(handle.x-25,handle.y+48,{steps:5});await page.mouse.up();
     const dragged=await page.locator('#bubble').evaluate(n=>n.style.left);await page.locator('#materialsClose').click();assert.equal(await page.locator('#bubble').evaluate(n=>n.style.left),dragged,'manual dragging wins over temporary avoidance');await page.locator('#minBtn').click();
     await page.setViewportSize({width:390,height:844});await page.locator('#referencesBtn').click();await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerContent strong');await page.screenshot({path:path.join(tmp,'mobile-results.png'),fullPage:true});assert.equal(await page.locator('.page').evaluate(n=>getComputedStyle(n).visibility),'hidden');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.locator('#materialsClose').click();assert.ok(await page.locator('.page').isVisible());
-    check('result quotation, coordinated desktop layout, remembered collapse/width, day/night and narrow screens');
+    check('result library reference, coordinated desktop layout, remembered collapse/width, day/night and narrow screens');
     await page.setViewportSize({width:1520,height:1000});await page.locator('#referencesBtn').click();await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.locator('#readerTaskActions').getByRole('button',{name:'继续研究',exact:true}).click();
     await page.waitForFunction(()=>!document.querySelector('#taskForm').hidden&&!document.querySelector('#taskSave').disabled);assert.equal(await page.locator('#taskReferences input:checked').count(),2);assert.match(await page.locator('#taskParent').innerText(),/原成果保留/);
     await page.locator('#taskForm [name=title]').fill('继续研究读书问题');await page.locator('#taskForm [name=instruction]').fill('请核实原报告的结论');await page.locator('#taskSave').click();await page.waitForSelector('.task-item');

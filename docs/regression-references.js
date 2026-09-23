@@ -61,12 +61,10 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.equal(await page.locator('#materialsClose').isVisible(),true);
     assert.equal(await page.locator('#readerChapter option').first().innerText(),'第一章 · 看见');assert.equal(await page.evaluate(()=>window.referenceXSS),undefined);
     const select=async()=>page.evaluate(()=>{const n=document.querySelector('#readerContent [data-block="1"]'),r=document.createRange();r.selectNodeContents(n);const s=getSelection();s.removeAllRanges();s.addRange(r);});
-    await select();await page.waitForFunction(()=>!document.querySelector('#readerQuote').disabled);
+    await select();assert.equal(await page.locator('#readerQuote').count(),0);
     assert.equal(await page.evaluate(()=>state.selection),null);
-    await page.locator('#readerQuote').click();assert.match(await page.locator('#bRefText').innerText(),/在字里行间/);
-    assert.equal(await page.evaluate(()=>state.referenceQuote.id),book.id);
-    await page.locator('#bRefX').click();assert.equal(await page.evaluate(()=>state.referenceQuote),null);
-    check('EPUB spine order, inert publisher text and explicit-only paragraph quotation');
+    assert.equal(await page.evaluate(()=>state.referenceQuote??null),null);
+    check('EPUB spine order, inert publisher text; reader selection creates no chat quote and has no discussion button');
     await page.locator('#readerBack').click();
     assert.equal(await page.locator('#materialsListView').isVisible(),true);
     assert.equal(await page.locator('#materialsPanel').isVisible(),true);
@@ -93,12 +91,6 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     const bodies=()=>fs.readFileSync(path.join(tmp,'model-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
     assert.ok(bodies()[0].request.contents.some(c=>c.parts.some(p=>p.inlineData?.data===PNG)));
     assert.ok(bodies()[0].request.systemInstruction.parts[0].text.includes(book.id));
-    await page.locator('#referencesBtn').click();await page.locator('.material-item').filter({hasText:'在字里行间一起读'}).click();
-    await page.locator('#readerChapter').selectOption('0');await page.waitForSelector('#readerContent [data-block="1"]');await select();await page.waitForFunction(()=>!document.querySelector('#readerQuote').disabled);await page.locator('#readerQuote').click();
-    await send('就这一段聊聊');await page.locator('#materialsClose').click();
-    await page.locator('.b-msg.user.b-quote').last().click();await page.waitForSelector('#readerContent [data-block="1"]');
-    assert.equal(await page.locator('#readerChapter').inputValue(),'0');assert.equal(await page.evaluate(()=>state.selection),null);
-    await page.locator('#materialsClose').click();check('sent material quotes return to the source, not a matching sentence in the note');
     await send('读取工具图片 '+picture.id);assert.match(await page.locator('#bThread').innerText(),/读取工具把真实图片/);
     assert.ok(bodies().some(b=>b.request.contents.some(c=>c.parts.some(p=>p.functionResponse?.parts?.some(i=>i.inlineData?.data===PNG)))));
     const messages=(await api('messages?session='+encodeURIComponent(await page.evaluate(()=>state.session)))).data.messages;

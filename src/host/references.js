@@ -1,8 +1,6 @@
 import { apiFetch, bridgeAvailable } from './bridge.js';
 import { $, bInput, bubble, el, showToast } from './dom.js';
 import { state, workspaceScope } from './state.js';
-import { toggleBubble } from './bubble.js';
-import { showSourceRef } from './selection.js';
 import { parseReference } from './reference-import.js';
 import { inlineMD } from '../bn/md-import.js';
 import { renderChatMarkdown } from './chat-markdown.js';
@@ -199,7 +197,7 @@ export async function openReference(id,chapter,block){
     const image=await request('/image?'+params({id}));if(seq!==readerRequest||!scope.current())return;
     const img=el('img','reader-image');img.src=image.dataUrl;img.alt=data.reference.title;content.appendChild(img);
   }else appendBlocks(data.blocks);
-  content.scrollTop=0;$('#readerMore').hidden=data.next==null;$('#readerQuote').disabled=true;
+  content.scrollTop=0;$('#readerMore').hidden=data.next==null;
   $('#readerLocation').textContent=data.image?'':String(chapter+1)+' / '+data.toc.length+' 章 · 第 '+(block+1)+' 段';
   persistProgress(reader).catch(e=>{$('#readerLocation').textContent='阅读位置未保存：'+e.message;});
 }
@@ -231,10 +229,6 @@ export function bindReferences(){
     if(visible)reader.block=Number(visible.dataset.block);
     const snapshot=reader;clearTimeout(progressTimer);progressTimer=setTimeout(()=>persistProgress(snapshot).catch(e=>{$('#readerLocation').textContent='阅读位置未保存：'+e.message;}),350);
   });
-  const selected=()=>{const sel=getSelection();if(!reader||!sel.rangeCount||sel.isCollapsed)return null;const range=sel.getRangeAt(0),container=$('#readerContent');if(!container.contains(range.startContainer)||!container.contains(range.endContainer))return null;const text=sel.toString().trim();if(!text||text.length>2000)return null;const start=(range.startContainer.nodeType===1?range.startContainer:range.startContainer.parentElement).closest('[data-block]');return start?{...source(reader.ref,reader.chapter,Number(start.dataset.block),$('#readerChapter').selectedOptions[0]?.textContent),text}:null;};
-  document.addEventListener('selectionchange',()=>{$('#readerQuote').disabled=!selected();});
-  $('#readerQuote').addEventListener('mousedown',e=>e.preventDefault());
-  $('#readerQuote').addEventListener('click',()=>{const s=selected();if(!s)return;pendingIds.add(s.id);renderTray();showSourceRef(s);toggleBubble(true);bInput.focus();});
   document.addEventListener('click',e=>{
     const a=e.target.closest('a[href]');if(!a)return;let url;try{url=new URL(a.getAttribute('href'),location.href);}catch{return;}
     if(url.origin!==location.origin||!url.hash.startsWith('#reference='))return;

@@ -7586,7 +7586,6 @@ ${md2}
     } else appendBlocks(data.blocks);
     content.scrollTop = 0;
     $("#readerMore").hidden = data.next == null;
-    $("#readerQuote").disabled = true;
     $("#readerLocation").textContent = data.image ? "" : String(chapter + 1) + " / " + data.toc.length + " \u7AE0 \xB7 \u7B2C " + (block2 + 1) + " \u6BB5";
     persistProgress(reader).catch((e) => {
       $("#readerLocation").textContent = "\u9605\u8BFB\u4F4D\u7F6E\u672A\u4FDD\u5B58\uFF1A" + e.message;
@@ -7667,29 +7666,6 @@ ${md2}
       progressTimer = setTimeout(() => persistProgress(snapshot).catch((e) => {
         $("#readerLocation").textContent = "\u9605\u8BFB\u4F4D\u7F6E\u672A\u4FDD\u5B58\uFF1A" + e.message;
       }), 350);
-    });
-    const selected = () => {
-      const sel = getSelection();
-      if (!reader || !sel.rangeCount || sel.isCollapsed) return null;
-      const range = sel.getRangeAt(0), container = $("#readerContent");
-      if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) return null;
-      const text2 = sel.toString().trim();
-      if (!text2 || text2.length > 2e3) return null;
-      const start = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement).closest("[data-block]");
-      return start ? { ...source(reader.ref, reader.chapter, Number(start.dataset.block), $("#readerChapter").selectedOptions[0]?.textContent), text: text2 } : null;
-    };
-    document.addEventListener("selectionchange", () => {
-      $("#readerQuote").disabled = !selected();
-    });
-    $("#readerQuote").addEventListener("mousedown", (e) => e.preventDefault());
-    $("#readerQuote").addEventListener("click", () => {
-      const s = selected();
-      if (!s) return;
-      pendingIds.add(s.id);
-      renderTray();
-      showSourceRef(s);
-      toggleBubble(true);
-      bInput.focus();
     });
     document.addEventListener("click", (e) => {
       const a = e.target.closest("a[href]");
@@ -10358,16 +10334,6 @@ ${md2}
     state.selection = null;
     state.referenceQuote = null;
     bInput.placeholder = "\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C";
-    fitPlaceholderHeight();
-  }
-  function showSourceRef(source2) {
-    hideRef();
-    state.selection = source2.text;
-    state.referenceQuote = source2;
-    discussionQuote = { text: source2.text, noteUid: state.noteUid, source: source2 };
-    $("#bRefText").textContent = source2.title + " \xB7 " + source2.text;
-    $("#bRef").classList.add("show");
-    bInput.placeholder = "\u5C31\u7740\u8FD9\u6BB5\u539F\u6587\uFF0C\u4E00\u8D77\u804A\u804A";
     fitPlaceholderHeight();
   }
   function bindSelection() {
