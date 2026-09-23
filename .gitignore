@@ -32,3 +32,6 @@ memory-*.md
 
 # Google OAuth credentials (server-side, owner-only)
 .alongside-antigravity.json*
+
+# Local self-signed HTTPS certificate and private key
+.alongside-tls/

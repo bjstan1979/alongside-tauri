@@ -13,6 +13,8 @@ const DocumentCodec = require('./alongside-core.js');
 const {installReferences} = require('./alongside-references.js');
 const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
 const http = require("http");
+const https = require("https");
+const tls = require("tls");
 const zlib = require("zlib");
 const { execFile } = require("child_process");
 const fs = require("fs");
@@ -24,6 +26,30 @@ const { DatabaseSync } = require("node:sqlite");
 const PORT = parseInt(process.argv[2]) || 8787;
 const HOST = process.env.ALONGSIDE_HOST || "0.0.0.0";
 const ROOT = __dirname;
+// Validate TLS before opening the database or any listener. A partial/broken
+// configuration must never silently fall back to an HTTP-only deployment.
+const TLS_KEY = process.env.ALONGSIDE_TLS_KEY;
+const TLS_CERT = process.env.ALONGSIDE_TLS_CERT;
+const HTTP_DISABLED = process.env.ALONGSIDE_HTTP_DISABLED === '1';
+let tlsOptions = null;
+let httpsPort = null;
+try{
+  if(TLS_KEY || TLS_CERT){
+    if(!TLS_KEY || !TLS_CERT) throw new Error('ALONGSIDE_TLS_KEY and ALONGSIDE_TLS_CERT must be set together');
+    const portValue = process.env.ALONGSIDE_HTTPS_PORT || '8443';
+    if(!/^\d+$/.test(portValue) || Number(portValue) < 1 || Number(portValue) > 65535)
+      throw new Error('ALONGSIDE_HTTPS_PORT must be an integer from 1 to 65535');
+    httpsPort = Number(portValue);
+    if(!HTTP_DISABLED && httpsPort === PORT) throw new Error('HTTP and HTTPS must use different ports');
+    tlsOptions = { key:fs.readFileSync(path.resolve(ROOT, TLS_KEY)), cert:fs.readFileSync(path.resolve(ROOT, TLS_CERT)), minVersion:'TLSv1.2' };
+    tls.createSecureContext(tlsOptions);
+  }else if(HTTP_DISABLED || process.env.ALONGSIDE_HTTPS_PORT){
+    throw new Error('HTTPS requires ALONGSIDE_TLS_KEY and ALONGSIDE_TLS_CERT');
+  }
+}catch(err){
+  console.error('HTTPS configuration error:', err.message);
+  process.exit(1);
+}
 const antigravity = createAntigravity({root:ROOT});
 const DB_PATH = path.join(ROOT, "alongside.db");
 const IMG_DIR = path.join(ROOT, "images");
@@ -940,18 +966,20 @@ route("POST", "/api/upload_image", async ({ req, res }) => {
   }
 });
 
-/* ---------- HTTP 服务 ---------- */
+/* ---------- HTTP / HTTPS 共用路由与鉴权 ---------- */
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
   .split(",").map(s => s.trim()).filter(Boolean));
-const server = http.createServer(async (req, res) => {
+const handleRequest = async (req, res) => {
   try{
+    // Use the actual socket, never client-supplied X-Forwarded-Proto.
+    const protocol = req.socket.encrypted ? 'https:' : 'http:';
     let u;
-    try{ u = new URL(req.url, "http://localhost:" + PORT); }
+    try{ u = new URL(req.url, protocol + "//localhost:" + req.socket.localPort); }
     catch(e){ throw new HttpError(400, "invalid request URL"); }
     res.setHeader("X-Content-Type-Options", "nosniff");
     /* 同源部署无需 CORS。只有当前 Host 对应的 origin 或显式 allowlist 才允许跨源 API。 */
     const origin = req.headers.origin;
-    const sameOrigin = origin && origin === "http://" + req.headers.host;
+    const sameOrigin = origin && origin === protocol + "//" + req.headers.host;
     const corsAllowed = !origin || sameOrigin || EXTRA_ORIGINS.has(origin);
     if(origin && corsAllowed){
       res.setHeader("Access-Control-Allow-Origin", origin);
@@ -1002,11 +1030,21 @@ const server = http.createServer(async (req, res) => {
     const status = err.status || (err instanceof SyntaxError ? 400 : 500);
     json(res, status, { error: err.message });
   }
-});
+};
 
-server.listen(PORT, HOST, () => {
-  log("并肩桥接服务已启动（侦听 " + HOST + "）: http://" + (HOST === "0.0.0.0" ? "localhost" : HOST) + ":" + PORT + "/alongside-notes.html");
-  log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
-  log("访问令牌:", BRIDGE_TOKEN);
-  log("  ↑ 浏览器首次打开页面时粘贴一次即可（长期保存在桥接目录 .alongside-token，环境变量 ALONGSIDE_TOKEN 可覆盖）");
-});
+const listeners = [];
+if(tlsOptions) listeners.push({server:https.createServer(tlsOptions, handleRequest), protocol:'https', port:httpsPort});
+if(!HTTP_DISABLED) listeners.push({server:http.createServer(handleRequest), protocol:'http', port:PORT});
+for(const {server, protocol, port} of listeners){
+  server.on('error', err => {
+    console.error(protocol.toUpperCase() + ' listener failed:', err.code || err.message);
+    process.exit(1);
+  });
+  server.listen(port, HOST, () => {
+    const host = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST.includes(':') ? '[' + HOST + ']' : HOST;
+    log("并肩桥接服务已启动（侦听 " + HOST + "）: " + protocol + "://" + host + ":" + port + "/alongside-notes.html");
+  });
+}
+log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
+log("访问令牌:", BRIDGE_TOKEN);
+log("  ↑ 浏览器首次打开页面时粘贴一次即可（长期保存在桥接目录 .alongside-token，环境变量 ALONGSIDE_TOKEN 可覆盖）");

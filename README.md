@@ -67,7 +67,9 @@ npm start
 ALONGSIDE_HOST=127.0.0.1 npm start
 ```
 
-局域网访问地址为 `http://<宿主机局域网IP>:8787/alongside-notes.html`。如页面与 API 分属不同 Origin，可用逗号分隔的 `ALONGSIDE_ALLOWED_ORIGINS` 配置精确白名单。不要将默认 HTTP 服务直接暴露到公网；不可信网络应使用 HTTPS 反向代理或安全隧道。
+局域网访问地址为 `http://<宿主机局域网IP>:8787/alongside-notes.html`。如页面与 API 分属不同 Origin，可用逗号分隔的 `ALONGSIDE_ALLOWED_ORIGINS` 配置精确白名单。不要将默认 HTTP 服务直接暴露到公网；不可信网络应使用可信 HTTPS 或安全隧道。
+
+支持原生自签名 HTTPS：运行 `node scripts/create-local-tls.js <访问IP或域名>`，配置 `ALONGSIDE_TLS_KEY`、`ALONGSIDE_TLS_CERT` 后默认新增 HTTPS `8443` 端口。私钥仅留本机，浏览器需要核对并信任证书。HTTP 暂时保留用于迁移；确认草稿同步、在 HTTPS 重新填写浏览器模型设置后，可用 `ALONGSIDE_HTTP_DISABLED=1` 关闭明文入口。生成、systemd 配置、续期及迁移边界见 [HTTPS 部署](docs/https.md)。
 
 仓库保留页面所需的构建产物，修改源码后用 `npm run build` 重建。直接打开 `alongside-notes.html` 可用于本地编辑与草稿，但完整功能以 HTTP 桥接模式为准：数据库同步、来路、资料共读、Google OAuth 等依赖桥接；外部模型直连还受提供方 CORS 限制。
 
@@ -177,12 +179,13 @@ npm run test:history-ui    # 历史阅读、讨论展开/收起、恢复
 npm run test:persistence   # JSON 持久化、冲突与异步身份
 npm run test:antigravity   # OAuth、模型与生图适配
 npm run test:host          # 发布产物、启动、保存刷新与离线降级
+npm run test:https         # 自签名 TLS、鉴权、浏览器保存与流式模型链路
 npm test                   # 构建、单元测试及全部已注册回归
 ```
 
 完整命令表以 [package.json](package.json) 为准，不在 README 固定测试数量。浏览器回归主要使用隔离桥接、临时数据库和受控模型服务，不能把模拟上游通过等同于真实账号／模型可用。
 
-当前浏览器测试同时依赖 Playwright Firefox 和系统 Google Chrome：Firefox 可用 `npx playwright install --with-deps firefox` 安装，多项脚本固定读取 `/usr/bin/google-chrome`，运行前需准备该路径下的 Chrome。单装 Playwright Chromium 不能替代这项要求。
+当前浏览器测试同时依赖 Playwright Firefox 和系统 Google Chrome：Firefox 可用 `npx playwright install --with-deps firefox` 安装，多项脚本固定读取 `/usr/bin/google-chrome`，运行前需准备该路径下的 Chrome。单装 Playwright Chromium 不能替代这项要求；HTTPS 回归还需要 OpenSSL。
 
 可用 `git config core.hooksPath scripts/githooks` 启用提交前构建与单元测试；CI 在 push／PR 时运行 `npm test`。本地完整测试也需上述浏览器环境，不承诺任意系统开箱即跑。真实模型手动验收素材、隔离要求与临时文件约定见 [维护索引](docs/README.md)，不要直接针对日常笔记库运行历史测试脚本。
 

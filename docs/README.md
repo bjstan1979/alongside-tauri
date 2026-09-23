@@ -25,6 +25,7 @@
 | `host-modules.md` | 宿主模块划分、构建与兼容接口 |
 | `structured-persistence.md` | 结构化笔记存储与同步状态 |
 | `antigravity.md` | Google OAuth 与模型接入 |
+| `https.md` | 自签名 HTTPS、证书信任与 HTTP 迁移 |
 | `product-direction.md` / `companion-modes.md` | 产品方向与陪伴模式 |
 | `history-browser.md` / `note-lifecycle-design.md` | 来路浏览、修订账本与对话关联 |
 | `reference-reading.md` | 图片/MD/EPUB 参考资料、共读与来源链接 |
