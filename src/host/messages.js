@@ -185,6 +185,7 @@ function toolCallLabel(name, args){
       case "load_note": return "打开笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
       case "read_note": return "读笔记";
       case "read_reference": return "读参考资料";
+      case "save_current_page": return "保存当前网页";
       case "search_references": return "查资料" + (a.query?'：'+firstChars(a.query,16):'');
       case "save_note": return "保存笔记";
       case "web_search": return "搜网页" + (a.query ? "：" + firstChars(a.query, 16) : "");

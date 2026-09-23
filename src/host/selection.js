@@ -2,7 +2,7 @@
 import { fitPlaceholderHeight, toggleBubble } from './bubble.js';
 import { send } from './chat.js';
 import { openReference } from './references.js';
-import { $, bInput, selBtn, showToast } from './dom.js';
+import { $, bInput, bubble, selBtn, showToast } from './dom.js';
 import { state } from './state.js';
 import { inWorkspace } from './workspace.js';
 
@@ -202,6 +202,7 @@ export function bindSelection(){
   document.head.appendChild(quoteHighlight);
   $("#bRefX").addEventListener("click", hideRef);
   $("#bRefText").addEventListener("click", ()=>{
+    if(bubble.ownerDocument!==document)window.focus();
     const ref = discussionQuote;
     if(!ref || ref.noteUid !== state.noteUid){ hideRef(); return; }
     if(ref.source){openReference(ref.source.id,ref.source.chapter,ref.source.block).catch(e=>showToast(e.message));return;}

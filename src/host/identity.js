@@ -1,5 +1,6 @@
 // User-scoped companion identity. Never put a name into innerHTML or rewrite history.
 import { apiFetch, bridgeToken, bridgeAvailable } from './bridge.js';
+import { $ } from './dom.js';
 let profile = {name:'',persona:'',version:0,legacy_allowed:false};
 let owner = null, ready = false, serial = 0, pending = null, writing = false;
 const FILE_KEY = 'alongside.companion.file';
@@ -24,12 +25,12 @@ export function identityPrompt(){
 }
 export function renderIdentity(){
   const name=companionName(), label=companionLabel();
-  const title=document.querySelector('.b-name');
+  const title=$('.b-name');
   if(title){title.textContent=name;title.title=name;title.hidden=!name;}
   const orb=document.querySelector('#orb');
   if(orb){orb.title=name ? '与'+name+'对话' : '打开对话';orb.setAttribute('aria-label',orb.title);}
   const tip=document.querySelector('.orb-tip');if(tip)tip.textContent=name ? '与'+name+'对话' : '打开对话';
-  document.querySelector('#bInput')?.setAttribute('aria-label','给'+label+'留言');
+  $('#bInput')?.setAttribute('aria-label','给'+label+'留言');
   document.querySelector('#selBtn')?.setAttribute('aria-label','与'+label+'聊选中文字');
 }
 export async function loadIdentity({refresh=false}={}){

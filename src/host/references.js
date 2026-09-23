@@ -1,5 +1,5 @@
 import { apiFetch, bridgeAvailable } from './bridge.js';
-import { $, bInput, el, showToast } from './dom.js';
+import { $, bInput, bubble, el, showToast } from './dom.js';
 import { state, workspaceScope } from './state.js';
 import { toggleBubble } from './bubble.js';
 import { showSourceRef } from './selection.js';
@@ -55,7 +55,7 @@ function renderTray(){
   const tray=$('#referenceTray');if(!tray)return;tray.replaceChildren();
   for(const r of materials){
     const card=el('div','reference-chip'+(pendingIds.has(r.id)?' pending':''));
-    const open=el('button','reference-open',(r.kind==='image'?'▧ ':r.kind==='epub'?'▤ ':'≡ ')+r.title);open.type='button';open.title='打开 '+r.name;open.addEventListener('click',()=>openReference(r.id).catch(e=>showToast(e.message)));card.appendChild(open);
+    const open=el('button','reference-open',(r.kind==='image'?'▧ ':r.kind==='epub'?'▤ ':r.kind==='webpage'?'↗ ':'≡ ')+r.title);open.type='button';open.title='打开 '+r.name;open.addEventListener('click',()=>openReference(r.id).catch(e=>showToast(e.message)));card.appendChild(open);
     const send=el('button','reference-mark',pendingIds.has(r.id)?'待发送':'引用');send.type='button';send.title=pendingIds.has(r.id)?'取消本次附带':'在下一条消息附带此资料';send.setAttribute('aria-label',send.title+'：'+r.name);send.addEventListener('click',()=>{if(state.generating)return;if(pendingIds.has(r.id))pendingIds.delete(r.id);else pendingIds.add(r.id);renderTray();});card.appendChild(send);
     const remove=el('button','reference-remove','×');remove.type='button';remove.title='从这篇笔记移除资料';remove.setAttribute('aria-label',remove.title+'：'+r.name);remove.addEventListener('click',async()=>{
       if(state.generating||uploading){showToast('请等当前操作结束。');return;}
@@ -81,6 +81,28 @@ export async function uploadReferences(files){
     }
     $('#referenceStatus').textContent='已放在这里。发送时，相关内容会交给你配置的模型。';
   }catch(e){if(scope.current())$('#referenceStatus').textContent=e.message;showToast(e.message);}
+  finally{uploading=false;}
+}
+export async function saveWebPageCapture(page){
+  if(uploading||!state.booted||state.switchingWorkspace)throw new Error('请等当前操作结束，再保存网页。');
+  if(!bridgeAvailable())throw new Error('保存网页需要连接本地工作区服务。');
+  if(!page || typeof page.title!=='string' || typeof page.url!=='string' || !Array.isArray(page.blocks))throw new Error('网页资料无效。');
+  const blocks=page.blocks.filter(b=>b && ['p','h1','h2','h3','h4','h5','h6','blockquote','li','pre'].includes(b.type) && typeof b.text==='string' && b.text.trim()).map(b=>({type:b.type,text:b.text.slice(0,12000)}));
+  if(!blocks.length)throw new Error('网页中没有可保存的文字。');
+  const scope=currentScope(),title=page.title.trim().slice(0,240)||'未命名网页';
+  const markdown=blocks.map(b=>({p:'',li:'- ',blockquote:'> ',pre:'',h1:'# ',h2:'## ',h3:'### ',h4:'#### ',h5:'##### ',h6:'###### '}[b.type]||'')+b.text).join('\n\n');
+  const blob=new Blob([markdown],{type:'text/markdown'});
+  if(blob.size>4*1024*1024)throw new Error('网页正文太长，无法保存。');
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('网页内容编码失败。'));reader.readAsDataURL(blob);});
+  if(!scope.current())throw new Error('笔记已切换，未保存网页。');
+  uploading=true;$('#referenceStatus').textContent='正在保存网页文字…';
+  try{
+    const result=await post('/upload',{note_uid:scope.noteUid,name:title,kind:'webpage',mime:'text/markdown',data,document:{title,chapters:[{title,blocks}]},source_url:page.url});
+    if(!scope.current())throw new Error('网页已保存到原来的笔记，未带入新笔记。');
+    await refreshReferences();
+    $('#referenceStatus').textContent='网页已保存。发送消息时，相关内容才会交给模型。';
+    return result.reference;
+  }catch(error){if(scope.current())$('#referenceStatus').textContent=error.message;throw error;}
   finally{uploading=false;}
 }
 export function hasPendingReferences(){return owner===state.noteUid&&pendingIds.size>0;}
@@ -135,6 +157,7 @@ async function persistProgress(snapshot){
   if(reader===snapshot){const r=materials.find(r=>r.id===snapshot.ref.id);if(r){r.chapter=snapshot.chapter;r.block=snapshot.block;}}
 }
 export async function openReference(id,chapter,block){
+  if(bubble.ownerDocument!==document)window.focus();
   const scope=currentScope(),seq=++readerRequest,known=materials.find(r=>r.id===id);
   chapter=chapter??known?.chapter??0;block=block??known?.block??0;
   const data=await request('/read?'+params({id,chapter,offset:block,limit:60}));
@@ -142,7 +165,10 @@ export async function openReference(id,chapter,block){
   reader={ref:data.reference,uid:scope.noteUid,chapter:data.chapter||0,block,seq,next:data.next};
   const pane=$('#referenceReader');pane.hidden=false;document.body.classList.add('reading-open');
   document.dispatchEvent(new CustomEvent('alongside:reader-open',{detail:data.reference}));
-  $('#readerTitle').textContent=data.reference.title;$('#readerMeta').textContent=data.reference.origin_task_run?'任务成果 · 原文只读':data.image?'图片资料':'文字阅读版 · 原文只读';
+  $('#readerTitle').textContent=data.reference.title;$('#readerMeta').textContent=data.reference.origin_task_run?'任务成果 · 原文只读':data.image?'图片资料':data.reference.kind==='webpage'?'网页快照 · 原文只读':'文字阅读版 · 原文只读';
+  if(data.reference.kind==='webpage'&&data.reference.source_url){
+    const original=el('a','reader-original','打开原网页 ↗');original.href=data.reference.source_url;original.target='_blank';original.rel='noopener noreferrer';original.title='原网页可能需要重新登录，内容也可能发生变化';$('#readerMeta').append(' · ',original);
+  }
   const select=$('#readerChapter');select.replaceChildren();select.hidden=!!data.image;
   $('#readerStart').hidden=!!data.image;
   for(const c of data.toc||[]){const option=el('option','',c.title);option.value=c.index;select.appendChild(option);}select.value=String(chapter);

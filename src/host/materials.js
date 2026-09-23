@@ -47,7 +47,7 @@ function renderMaterials(){
     if(result)rows.sort((a,b)=>(runs.find(r=>r.id===b.origin_task_run)?.finished_at||0)-(runs.find(r=>r.id===a.origin_task_run)?.finished_at||0));
     box.appendChild(el('h3','materials-group',label));
     for(const r of rows){const run=runs.find(x=>x.id===r.origin_task_run);const item=button('',()=>openReference(r.id),'material-item');
-      item.append(el('span','material-icon',result?'▤':r.kind==='image'?'▧':'≡'),el('span','material-title',r.title));
+      item.append(el('span','material-icon',result?'▤':r.kind==='image'?'▧':r.kind==='webpage'?'↗':'≡'),el('span','material-title',r.title));
       if(run)item.append(el('small','materials-help',date(run.finished_at)));
       if(run&&!run.seen)item.append(el('span','material-unread','未读'));box.append(item);
     }

@@ -33,24 +33,30 @@ function installReferences({db,route,readBody,json}){
   const columns=db.prepare('PRAGMA table_info(reference_assets)').all().map(c=>c.name);
   if(!columns.includes('origin_task_run'))db.exec('ALTER TABLE reference_assets ADD COLUMN origin_task_run TEXT');
   if(!columns.includes('retained'))db.exec('ALTER TABLE reference_assets ADD COLUMN retained INTEGER NOT NULL DEFAULT 0');
-  const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document,origin_task_run'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
+  if(!columns.includes('source_url'))db.exec('ALTER TABLE reference_assets ADD COLUMN source_url TEXT');
+  const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document,origin_task_run,source_url'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
   const getLink=(user,uid,id)=>db.prepare('SELECT * FROM note_references WHERE user=? AND note_uid=? AND reference_id=?').get(user,identity(uid),identity(id));
   function scope(user,uid){
     identity(uid);
     const owner=db.prepare('SELECT user FROM notes WHERE note_uid=?').get(uid);
     if(owner && owner.user!==user)fail('笔记不存在。',404);
   }
-  const metadata=row=>({id:row.id,name:row.name,kind:row.kind,mime:row.mime,size:row.size,title:row.document?JSON.parse(row.document).title:row.name,shared:!!row.shared,chapter:row.chapter||0,block:row.block||0,origin_task_run:row.origin_task_run||null});
+  const metadata=row=>({id:row.id,name:row.name,kind:row.kind,mime:row.mime,size:row.size,title:row.document?JSON.parse(row.document).title:row.name,shared:!!row.shared,chapter:row.chapter||0,block:row.block||0,origin_task_run:row.origin_task_run||null,source_url:row.source_url||null});
   const register=(method,url,fn)=>route(method,'/api/references'+url,async ctx=>{
     try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'资料处理失败，请检查文件格式后重试。'});}
   });
   register('GET','',({USER,u})=>{
     const uid=u.searchParams.get('note_uid');scope(USER,uid);
-    return {references:db.prepare('SELECT a.id,a.name,a.kind,a.mime,a.size,a.origin_task_run,json_extract(a.document,\'$.title\') title,n.shared,n.chapter,n.block FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? ORDER BY a.created_at,a.id').all(USER,uid).map(row=>({...metadata(row),title:row.title||row.name}))};
+    return {references:db.prepare('SELECT a.id,a.name,a.kind,a.mime,a.size,a.origin_task_run,a.source_url,json_extract(a.document,\'$.title\') title,n.shared,n.chapter,n.block FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? ORDER BY a.created_at,a.id').all(USER,uid).map(row=>({...metadata(row),title:row.title||row.name}))};
   });
   register('POST','/upload',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,34*1024*1024));scope(USER,b.note_uid);
-    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>240||!['image','md','epub'].includes(b.kind))fail('支持图片、Markdown 和未加密 EPUB。');
+    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>240||!['image','md','epub','webpage'].includes(b.kind))fail('支持图片、Markdown、EPUB 和网页文字。');
+    let sourceUrl=null;
+    if(b.kind==='webpage'){
+      try{const u=new URL(b.source_url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.href.length>4096)throw new Error();u.hash='';sourceUrl=u.href;}
+      catch{fail('网页来源地址无效。');}
+    }
     if(typeof b.data!=='string'||b.data.length>Math.ceil(MAX_FILE/3)*4||!b.data.length||!/^[A-Za-z0-9+/]+={0,2}$/.test(b.data))fail('文件过大或编码无效。',413);
     const bytes=Buffer.from(b.data,'base64');
     if(bytes.toString('base64')!==b.data||bytes.length>MAX_FILE)fail('文件编码无效。');
@@ -60,8 +66,8 @@ function installReferences({db,route,readBody,json}){
       try{imageDataUrl({mimeType:mime,data:b.data});}catch{fail('图片格式或内容无效。');}
     }else{
       if(b.kind==='epub' && !bytes.subarray(0,4).equals(Buffer.from([80,75,3,4])))fail('EPUB 文件格式无效。');
-      if(b.kind==='md' && bytes.length>4*1024*1024)fail('Markdown 文件最多 4 MB。',413);
-      document=JSON.stringify(validateDocument(b.document));mime=b.kind==='md'?'text/markdown':'application/epub+zip';
+      if(['md','webpage'].includes(b.kind) && bytes.length>4*1024*1024)fail('文字资料最多 4 MB。',413);
+      document=JSON.stringify(validateDocument(b.document));mime=['md','webpage'].includes(b.kind)?'text/markdown':'application/epub+zip';
     }
     const count=db.prepare('SELECT count(*) n FROM note_references WHERE user=? AND note_uid=?').get(USER,b.note_uid).n;
     if(count>=40)fail('这篇笔记最多关联 40 份资料，请先移除不再讨论的资料。',413);
@@ -70,7 +76,7 @@ function installReferences({db,route,readBody,json}){
     const id='ref-'+crypto.randomUUID();
     db.exec('BEGIN');
     try{
-      db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document) VALUES(?,?,?,?,?,?,?,?)').run(id,USER,b.name,b.kind,mime,bytes.length,bytes,document);
+      db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,source_url) VALUES(?,?,?,?,?,?,?,?,?)').run(id,USER,b.name,b.kind,mime,bytes.length,bytes,document,sourceUrl);
       db.prepare('INSERT INTO note_references(user,note_uid,reference_id) VALUES(?,?,?)').run(USER,b.note_uid,id);db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
     return {reference:metadata(getAsset(USER,id))};

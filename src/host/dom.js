@@ -1,6 +1,8 @@
 // dom: host-page module. See docs/host-modules.md for ownership and startup.
 
-const $ = s => document.querySelector(s);
+let secondaryDocument = null;
+const $ = s => document.querySelector(s) || secondaryDocument?.querySelector(s) || null;
+function setSecondaryDocument(value){ secondaryDocument = value; }
 
 const orb = $("#orb");
 
@@ -38,15 +40,16 @@ function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
 let _toastTimer = null;
 
 function showToast(msg){
-  toast.textContent = msg;
-  toast.classList.add("show");
+  const target = secondaryDocument?.querySelector('#pipToast') || toast;
+  target.textContent = msg;
+  target.classList.add("show");
   clearTimeout(_toastTimer);   // 连续弹toast时重置计时，避免后一个被前一个的定时器提前隐藏
-  _toastTimer = setTimeout(()=> toast.classList.remove("show"), 2400);
+  _toastTimer = setTimeout(()=> target.classList.remove("show"), 2400);
 }
 
 function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 
-export { $, bInput, bSend, bThread, bWatch, bubble, el, esc, firstChars, orb, selBtn, showToast, timeStr };
+export { $, bInput, bSend, bThread, bWatch, bubble, el, esc, firstChars, orb, selBtn, setSecondaryDocument, showToast, timeStr };
 
 
 

@@ -26,6 +26,8 @@ import {bindGuide} from './host/guide.js';
 import {bindProtection} from './host/protection.js';
 import {bindAdmin} from './host/admin.js';
 import './host/admin.css';
+import {bindCurrentPage} from './host/current-page.js';
+import './host/current-page.css';
 
 // Bind after every module is initialized; only then restore the session/editor.
 bindLogging();
@@ -47,5 +49,6 @@ bindReferences();
 bindMaterials();
 bindProtection();
 bindAdmin();
+bindCurrentPage();
 bindGuide();
 startHost();

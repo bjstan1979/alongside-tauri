@@ -1,6 +1,6 @@
 // generation: host-page module. See docs/host-modules.md for ownership and startup.
 import { cancelProactive } from './companion.js';
-import { bSend } from './dom.js';
+import { $, bSend } from './dom.js';
 import { addAIMsg } from './messages.js';
 import { logExchange } from './sessions.js';
 import { state } from './state.js';
@@ -12,7 +12,7 @@ function syncSendButton(){
   bSend.title = label;
   bSend.setAttribute("aria-label", label);
   bSend.disabled = !!stopping;
-  document.querySelector('#bActivity').hidden = !state.generating;
+  $('#bActivity').hidden = !state.generating;
   document.querySelector('#orb').setAttribute('aria-busy',String(state.generating));
   bSend.innerHTML = state.generating
     ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>'

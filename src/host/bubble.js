@@ -112,7 +112,7 @@ function fitPlaceholderHeight(){
   }
   const ph = bInput.placeholder || "";
   // 大致估算：每行可容纳 (气泡宽-按钮-边距) / 字号 的中文字符
-  const perLine = Math.max(8, Math.floor((bubble.clientWidth - 90) / (12.5 * (parseFloat(document.querySelector(".bubble").style.getPropertyValue("--bs")) || 1))));
+  const perLine = Math.max(8, Math.floor((bubble.clientWidth - 90) / (12.5 * (parseFloat(bubble.style.getPropertyValue("--bs")) || 1))));
   const lines = Math.min(3, Math.max(1, Math.ceil(ph.length / perLine)));
   const lineH = 12.5 * (parseFloat(bubble.style.getPropertyValue("--bs")) || 1) * 1.6;
   bInput.style.height = Math.min(100, 8 + lines * lineH + 6) + "px";
@@ -120,6 +120,7 @@ function fitPlaceholderHeight(){
 
 export function bindBubble(){
   handle.addEventListener("pointerdown", e=>{
+    if(bubble.ownerDocument!==document)return;
     if(e.target.closest("button")) return;
     dragging = true;
     handle.setPointerCapture(e.pointerId);
@@ -165,7 +166,7 @@ export function bindBubble(){
   orb.addEventListener("keydown", e => {
     if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggleBubble(); }
   });
-  $("#minBtn").addEventListener("click", ()=> toggleBubble(false));
+  $("#minBtn").addEventListener("click", ()=> bubble.ownerDocument!==document ? bubble.ownerDocument.defaultView.close() : toggleBubble(false));
   /* 刷新：清空对话流，让并肩重读当前笔记并就最新内容重新开口 */
   $("#refreshBtn").addEventListener("click", async ()=>{
     if(state.generating) return;
@@ -220,6 +221,7 @@ export function bindBubble(){
     }
   });
   resizeH.addEventListener("pointerdown", e=>{
+    if(bubble.ownerDocument!==document)return;
     resizing = true;
     resizeH.setPointerCapture(e.pointerId);
     e.preventDefault();
@@ -240,6 +242,7 @@ export function bindBubble(){
   resizeH.addEventListener("pointercancel", finishResize);
   resizeH.addEventListener("lostpointercapture", finishResize);
   resizeH.addEventListener("keydown", e => {
+    if(bubble.ownerDocument!==document)return;
     const dx = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
     const dy = e.key === "ArrowDown" ? 16 : e.key === "ArrowUp" ? -16 : 0;
     if(!dx && !dy) return;

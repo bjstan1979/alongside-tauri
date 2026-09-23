@@ -44,7 +44,7 @@
 
 点击资料卡片或顶栏资料按钮打开右侧「资料与任务」；用「聊聊这段」明确引用，阅读位置自动保存。收录相关回复时保留笔记来源链接，方便回到原文。侧栏可收起、调整宽度，正文随之协调布局；聊天气泡仍可自由移动，不停靠。
 
-目前支持 PNG／JPEG／WebP／GIF、MD／Markdown 和无 DRM EPUB；图片与 MD 单文件最多 4 MB，EPUB 上传最多 20 MB，每用户资料总量最多 256 MB（计入原文件与解析内容）。EPUB 提供文字阅读，不复刻原书排版、内嵌插图或音视频；不提供 PDF 导入或复杂书库。内部来源链接需要原应用与相应访问权限，不是公开分享链接。解析限制和移除行为见 [共读说明](docs/reference-reading.md)。
+目前支持 PNG／JPEG／WebP／GIF、MD／Markdown 和无 DRM EPUB；图片与 MD 单文件最多 4 MB，EPUB 上传最多 20 MB，每用户资料总量最多 256 MB（计入原文件与解析内容）。在浏览网页的同一个 Windows Chrome 安装可选的[当前页连接组件](docs/browser-companion.md)后，还能把已登录网页当前可读的文字从置顶对话窗预览并保存为带来源网址的资料，不自动发给模型。EPUB 提供文字阅读，不复刻原书排版、内嵌插图或音视频；不提供 PDF 导入或复杂书库。内部来源链接需要原应用与相应访问权限，不是公开分享链接。解析限制和移除行为见 [共读说明](docs/reference-reading.md)。
 
 ### 预先安排的任务
 
@@ -144,7 +144,8 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `read_note` | 读取其他笔记，不切换当前工作区 |
 | `search_notes` | 搜索笔记 |
 | `read_reference` | 读取当前笔记已分享的图片或分页文本资料 |
-| `search_references` | 在当前笔记已分享的 MD／EPUB 中检索片段 |
+| `save_current_page` | 在置顶对话窗中预览、确认并保存当前浏览器标签页的可读文字 |
+| `search_references` | 在当前笔记已分享的 MD／EPUB／网页快照中检索片段 |
 | `set_title` | 修改当前笔记标题 |
 | `edit_workspace` | 按块 ID 插入、替换、局部改字、删除、移动或重写正文，共 11 种操作 |
 | `new_note` | 保存当前笔记并新建笔记 |
