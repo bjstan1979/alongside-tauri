@@ -33,7 +33,7 @@ function userRow(msgEl){
 }
 
 /* 只有用户点击才把回复收录到文末，不经过 agent 工具/提案管线。 */
-function offerReplyAppend(message, body){
+function offerReplyAppend(message, body, {localIcons=false}={}){
   if(!String(body || "").trim() || message.querySelector(".reply-append")) return;
   const acts = el("div", "m-acts reply-append");
   const button = el("button");
@@ -41,7 +41,8 @@ function offerReplyAppend(message, body){
   const setButton = (label, icon) => {
     button.title = label;
     button.setAttribute("aria-label", label);
-    button.innerHTML = '<i class="ph '+icon+'" aria-hidden="true"></i>';
+    const path=icon==='ph-check'?'M5 12l4 4L19 6':icon==='ph-hourglass'?'M6 3h12M6 21h12M7 3v4l10 10v4M17 3v4L7 17v4':'M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8M10 14l1-4 8-8 3 3-8 8-4 1Z';
+    button.innerHTML = localIcons?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>':'<i class="ph '+icon+'" aria-hidden="true"></i>';
   };
   setButton("加入笔记", "ph-note-pencil");
   let busy = false, added = null;

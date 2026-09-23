@@ -36,9 +36,17 @@
 
 上传本身不触发模型、不覆盖正文。发送后，AI 才能按需读取这篇笔记中已分享的资料：书籍按章节和段落读取，不把整本书直接塞进上下文；图片通过真正的多模态内容块传给支持视觉的模型，不只是发送文件名。
 
-点击资料卡片打开只读阅读区；用「聊聊这段」明确引用，阅读位置自动保存。收录相关回复时保留笔记来源链接，方便回到原文。聊天气泡仍可自由移动。
+点击资料卡片或顶栏资料按钮打开右侧「资料与任务」；用「聊聊这段」明确引用，阅读位置自动保存。收录相关回复时保留笔记来源链接，方便回到原文。侧栏可收起、调整宽度，正文随之协调布局；聊天气泡仍可自由移动，不停靠。
 
 第一版支持 PNG／JPEG／WebP／GIF、MD／Markdown 和无 DRM EPUB；EPUB 提供文字阅读，不复刻原书排版、内嵌插图或音视频。内部来源链接需要原应用与相应访问权限，不是公开分享链接。格式、容量限制和移除行为见 [共读说明](docs/reference-reading.md)。
+
+### 预先安排的任务
+
+从「这篇的约定」进入任务列表，也可直接打开右侧「资料与任务 → 任务」。填写任务、勾选允许读取的资料，选择 Google 模型与思考等级，可先保存、立即执行或指定一次性执行时间。任务可以累积、重复执行、停止、归档；每次执行各自留有记录。
+
+后台开始时固定已同步的笔记、约定、人格与指定资料，独立查资料或写报告，不修改正文、不写入聊天。完成后成果进入侧栏资料列表，可阅读、引用讨论、下载 Markdown，或点击无文字收录按钮追加到笔记文末并保留来源。
+
+**关闭网页不影响后台任务，但电脑、WSL、桥接服务与网络必须保持运行。** 第一版仅使用桥接端 Google OAuth；不读取浏览器里的兼容接口密钥。重启中断或离线错过的任务不会自动补跑，需手动执行；没有周期任务或任务链。单次最多10分钟、9轮模型请求、16次工具调用，可能消耗模型及搜索额度。完整边界见 [后台任务](docs/planned-tasks.md)。
 
 ### 来路：版本、差异与当时的讨论
 
@@ -75,7 +83,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 仓库保留页面所需的构建产物，修改源码后用 `npm run build` 重建。直接打开 `alongside-notes.html` 可用于本地编辑与草稿，但完整功能以 HTTP 桥接模式为准：数据库同步、来路、资料共读、Google OAuth 等依赖桥接；外部模型直连还受提供方 CORS 限制。
 
-网络搜索与网页提取是可选外部依赖：桥接通过 `python3` 调用当前系统用户目录下的 `.agents/skills/anysearch/scripts/anysearch_cli.py`。需另外安装并配置 AnySearch 及其提供方；`npm ci` 不会安装它，缺少时相应工具不可用。
+聊天的网络搜索与网页提取、后台任务的网络搜索依赖外部 AnySearch：桥接通过 `python3` 调用当前系统用户目录下的 `.agents/skills/anysearch/scripts/anysearch_cli.py`。需另外安装并配置 AnySearch 及其提供方；`npm ci` 不会安装它，缺少时相应工具不可用。后台任务的网页正文读取使用独立的公开地址校验和有界 HTTP 读取器。
 
 ## 配置模型
 
@@ -133,7 +141,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 - **结构化存储**：编辑器文档与保存后的版本化 BlockNote JSON 是结构权威；Markdown／HTML 用于阅读、搜索、模型上下文和导出。旧笔记在正常保存时逐篇升级，旧修订仍可阅读。见 [持久化契约](docs/structured-persistence.md)。
 - **保存状态分开显示**：本地草稿已保存，不等于数据库已同步。界面分别显示同步中、成功、失败或冲突；失败可重试，版本冲突需要选择，不静默覆盖。
-- **本地数据**：浏览器 localStorage 保存草稿、模型参数与部分偏好；桥接的 `alongside.db` 保存笔记、修订、对话、约定、名字与人格、长期记忆及共读资料。不同用户的数据按身份隔离。
+- **本地数据**：浏览器 localStorage 保存草稿、模型参数与部分偏好；桥接的 `alongside.db` 保存笔记、修订、对话、约定、名字与人格、长期记忆、共读资料，以及后台任务、执行记录与报告。不同用户的数据按身份隔离。
 - **模型数据边界**：本地部署不代表 AI 离线运行。使用 AI 时，相关正文、引用、对话、约定／记忆和读取的资料会作为上下文发送给所选提供方；搜索词、待提取 URL 也会交给搜索服务。陪伴／活跃另有后台观察请求。
 - **凭据**：兼容接口 Key 在浏览器本地；Google OAuth 凭据在桥接端 `.alongside-antigravity.json`，不把 Google access／refresh token 下发浏览器。访问令牌、凭据、数据库等运行数据不应提交 Git。
 - **公开图片与私有资料不同**：生成图片在 `images/`，通过不鉴权的 `/images/` 提供；上传作为参考资料的图片存入 SQLite，受资料 API 鉴权保护。不要把私密原图放入公开图片目录。
@@ -155,6 +163,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `alongside-bridge.js` | HTTP、鉴权、SQLite、搜索与运行接口 |
 | `alongside-antigravity.js` | Google OAuth、聊天与图片适配 |
 | `alongside-references.js` | 私有参考资料存储与接口 |
+| `alongside-tasks.js` | 持久任务队列、受限只读执行与成果 |
 | `alongside-host.js/css`、`alongside-pm.js/css`、`alongside-md.js` | 提交到仓库的发布产物，不手工修改 |
 | `vendor/`、`bn-assets/` | 本地依赖与编辑器字体 |
 | `test/`、`docs/regression-*.js` | 单元测试与隔离回归 |
@@ -177,6 +186,7 @@ npm run test:unit          # Node 单元测试
 npm run test:formatting    # 列表按钮、选区与不透明格式栏
 npm run test:chat-markdown # 聊天富文本、流式与安全边界
 npm run test:references    # 图片/MD/EPUB 共读与来源
+npm run test:tasks         # 后台执行、定时/停止/重启边界、成果与侧栏
 npm run test:history-ui    # 历史阅读、讨论展开/收起、恢复
 npm run test:persistence   # JSON 持久化、冲突与异步身份
 npm run test:antigravity   # OAuth、模型与生图适配

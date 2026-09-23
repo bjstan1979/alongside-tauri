@@ -13,10 +13,28 @@ import { clearBubbleThread, logExchange, setSession, syncSessionPointer } from '
 import { state, workspaceScope } from './state.js';
 import { saveAll, updateWatch } from './workspace.js';
 
+let materialPlacement=null;
+const temporaryPlacement=()=>materialPlacement&&bubble.style.left===materialPlacement.shifted&&bubble.style.top===materialPlacement.top;
+// A one-time courtesy move on opening the material panel, never a docking rule.
+// Manual dragging remains unrestricted. Closing restores an untouched position.
+export function avoidMaterials(open){
+  if(!open){
+    if(temporaryPlacement()){bubble.style.left=materialPlacement.left;orb.style.left=materialPlacement.orbLeft;}
+    materialPlacement=null;return;
+  }
+  if(innerWidth<=900){if(!state.collapsed)toggleBubble(false);return;}
+  const panel=$('#materialsPanel').getBoundingClientRect(),rect=bubble.getBoundingClientRect();
+  const left=parseFloat(bubble.style.left)||rect.left,w=parseFloat(bubble.style.width)||340;
+  if(left+w<=panel.left-12)return;
+  const x=Math.max(8,panel.left-w-16)+'px';
+  materialPlacement={left:bubble.style.left,top:bubble.style.top,orbLeft:orb.style.left,shifted:x};
+  bubble.style.left=x;orb.style.left=(parseFloat(x)+w-66)+'px';
+}
+
 function saveBubblePos(){
   try{
     localStorage.setItem("alongside.bubblePos", JSON.stringify({
-      x: parseInt(bubble.style.left) || null,
+      x: parseInt(temporaryPlacement()?materialPlacement.left:bubble.style.left) || null,
       y: parseInt(bubble.style.top) || null,
       w: parseInt(bubble.style.width) || null,
       h: parseInt(bubble.style.height) || null,
@@ -59,6 +77,7 @@ function placeBubbleDefault(){
   bubble.style.top = p.y + "px";
   orb.style.left = (p.x + w - 66) + "px";
   orb.style.top = p.y + "px";
+  if(!$('#materialsPanel')?.hidden&&!materialPlacement)avoidMaterials(true);
 }
 
 function toggleBubble(force){
@@ -109,6 +128,7 @@ export function bindBubble(){
   });
   handle.addEventListener("pointermove", e=>{
     if(!dragging) return;
+    materialPlacement=null;
     const p = clamp(e.clientX - dx, e.clientY - dy, bubble.offsetWidth, bubble.offsetHeight);
     bubble.style.left = p.x + "px";
     bubble.style.top = p.y + "px";
@@ -206,6 +226,7 @@ export function bindBubble(){
   });
   resizeH.addEventListener("pointermove", e=>{
     if(!resizing) return;
+    materialPlacement=null;
     const minW = Math.min(280, innerWidth - 16);
     const w = Math.max(minW, Math.min(e.clientX - bubble.offsetLeft + 12, innerWidth - bubble.offsetLeft - 8));
     const minH = Math.min(280, innerHeight - 16);
@@ -222,6 +243,7 @@ export function bindBubble(){
     const dx = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
     const dy = e.key === "ArrowDown" ? 16 : e.key === "ArrowUp" ? -16 : 0;
     if(!dx && !dy) return;
+    materialPlacement=null;
     e.preventDefault();
     const w = Math.max(Math.min(280, innerWidth - 16), Math.min(bubble.offsetWidth + dx, innerWidth - bubble.offsetLeft - 8));
     const h = Math.max(Math.min(280, innerHeight - 16), Math.min(bubble.offsetHeight + dy, innerHeight - bubble.offsetTop - 8));

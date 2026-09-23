@@ -20,7 +20,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
 (async () => {
   const ROOT = __dirname + "/..";
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-toolctx-"));
-  for(const f of ["alongside-antigravity.js", 'alongside-references.js',"alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js',"alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   const TOKEN = "toolctx";

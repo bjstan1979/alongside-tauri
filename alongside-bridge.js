@@ -11,6 +11,7 @@
 "use strict";
 const DocumentCodec = require('./alongside-core.js');
 const {installReferences} = require('./alongside-references.js');
+const {installTasks} = require('./alongside-tasks.js');
 const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
 const http = require("http");
 const https = require("https");
@@ -350,18 +351,18 @@ function countWords(s){
 
 /* ---------- AnySearch 网络搜索与网页正文提取 ---------- */
 const ANYSEARCH = path.join(os.homedir(), ".agents/skills/anysearch/scripts/anysearch_cli.py");
-function runAnySearch(args, timeout = 60000, maxBuffer = 4 * 1024 * 1024){
+function runAnySearch(args, timeout = 60000, maxBuffer = 4 * 1024 * 1024, signal){
   return new Promise((resolve, reject) => {
     execFile("python3", [ANYSEARCH, ...args],
-      { timeout, maxBuffer, cwd: path.dirname(ANYSEARCH) },
+      { timeout, maxBuffer, signal, cwd: path.dirname(ANYSEARCH) },
       (err, stdout, stderr) => {
         if(err) return reject(new Error(err.message + (stderr ? " " + stderr.slice(0, 300) : "")));
         resolve(stdout || "");
       });
   });
 }
-function webSearch(query, maxResults = 5){
-  return runAnySearch(["search", String(query).slice(0, 300), "--max_results", String(maxResults)]);
+function webSearch(query, maxResults = 5, signal){
+  return runAnySearch(["search", String(query).slice(0, 300), "--max_results", String(maxResults)],60000,4*1024*1024,signal);
 }
 function webExtract(url){
   let parsed;
@@ -443,6 +444,8 @@ function serveStatic(req, res, file){
 const ROUTES = [];
 function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
 installReferences({db,route,readBody,json});
+const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
+  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
 /* Google credentials never cross the authenticated bridge boundary. */
 for(const [method,name,handler] of [
   ['GET','status',({USER})=>antigravity.status(USER)],
@@ -456,6 +459,7 @@ for(const [method,name,handler] of [
   catch(e){return json(ctx.res,e instanceof ProviderError?e.status:500,{error:e instanceof ProviderError?e.message:'Antigravity 操作未完成，请重试。'});}
 });
 route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
+  tasks.foreground(1);
   const controller=new AbortController();
   const abort=()=>controller.abort(new Error('Client disconnected'));
   res.once('close',abort);
@@ -479,7 +483,7 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
     const error=e instanceof ProviderError?e.message:'Antigravity 请求失败，请重试。';
     if(res.headersSent)res.end('data: '+JSON.stringify({error})+'\n\n');
     else json(res,e instanceof ProviderError?e.status:502,{error});
-  }finally{res.off('close',abort);}
+  }finally{res.off('close',abort);tasks.foreground(-1);}
 });
 
 /* ---- 用户级陪伴身份：称呼与人格独立，显式保存、版本冲突保护 ---- */

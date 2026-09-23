@@ -21,6 +21,7 @@
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
 | `bubble`、`selection`、`formatting`、`export` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出 |
 | `reference-import`、`references` | 图片/MD/EPUB 资料、只读阅读、章节进度、来源与多模态内容 |
+| `materials` | 右侧资料/任务视图、任务表单与执行记录、成果收录；不在浏览器调度任务 |
 | `bridge`、`logging`、`errors`、`dom` | HTTP/令牌/图片请求、日志、错误文案、基础 DOM 工具 |
 | `boot` | 会话恢复、本地/数据库冲突选择、编辑器装载与回调接线 |
 
@@ -60,7 +61,7 @@
 单独启动旧回归页面时可以调用 `require('./_tb').hostHarness(page)`，无需伪造登录信息。
 
 隔离桥接 fixture 必须同时复制 `alongside-host.js` 和 `alongside-host.css`。
-共读功能还需复制服务端 `alongside-references.js`；新增数据表与内容块契约见 [reference-reading.md](reference-reading.md)，不改变既有笔记 JSON 格式。
+共读和任务功能还需复制服务端 `alongside-references.js`、`alongside-tasks.js`；新增数据表与内容块契约见 [reference-reading.md](reference-reading.md) 和 [planned-tasks.md](planned-tasks.md)，不改变既有笔记 JSON 格式。
 发布须同时提交 HTML、模块源文件、构建产物及桥接白名单；浏览器刷新后使用新入口。
 此拆分目标是可维护性，不宣称编辑器 bundle 体积或首屏性能已优化。
 

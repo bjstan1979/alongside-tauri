@@ -734,7 +734,7 @@
   }
   async function openAgreement() {
     const dialog = $("#agreementDialog"), form = $("#agreementForm");
-    const request2 = ++agreementFormRequest, uid = state.noteUid;
+    const request3 = ++agreementFormRequest, uid = state.noteUid;
     const scope = workspaceScope.capture();
     agreementFormState = null;
     $("#agreementNote").textContent = deriveNoteName();
@@ -746,7 +746,7 @@
     }
     if (!dialog.open) dialog.showModal();
     const a = await readNoteAgreement(uid);
-    if (request2 !== agreementFormRequest || !dialog.open) return;
+    if (request3 !== agreementFormRequest || !dialog.open) return;
     if (!scope.current()) {
       $("#agreementStatus").textContent = "\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7EA6\u5B9A\u3002";
       return;
@@ -775,7 +775,7 @@
     $("#agreementForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!agreementFormState || $("#agreementSave").disabled) return;
-      const { uid, version, scope } = agreementFormState, request2 = agreementFormRequest;
+      const { uid, version, scope } = agreementFormState, request3 = agreementFormRequest;
       const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).map((k) => [k, e.target.elements[k].value]));
       if (!scope.current()) {
         $("#agreementStatus").textContent = "\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7EA6\u5B9A\u3002";
@@ -792,15 +792,15 @@
         }
         if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u6CA1\u6709\u4FDD\u5B58\u7EA6\u5B9A\u3002");
         const a = await saveNoteAgreement(uid, changes, version);
-        if (scope.current() && request2 === agreementFormRequest && $("#agreementDialog").open) {
+        if (scope.current() && request3 === agreementFormRequest && $("#agreementDialog").open) {
           agreementFormState = { uid, version: a.version, scope };
           $("#agreementStatus").textContent = "\u5DF2\u4FDD\u5B58\uFF0C\u53EA\u7528\u4E8E\u8FD9\u7BC7\u7B14\u8BB0\u3002";
         }
       } catch (err) {
-        if (request2 === agreementFormRequest) $("#agreementStatus").textContent = err.status === 409 ? "\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\u4E86\u7EA6\u5B9A\uFF0C\u672C\u6B21\u672A\u8986\u76D6\u3002\u4F60\u7684\u8F93\u5165\u8FD8\u5728\uFF1B\u53EF\u590D\u5236\u4FDD\u7559\u540E\u70B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002" : "\u672A\u80FD\u4FDD\u5B58\uFF1A" + err.message;
+        if (request3 === agreementFormRequest) $("#agreementStatus").textContent = err.status === 409 ? "\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\u4E86\u7EA6\u5B9A\uFF0C\u672C\u6B21\u672A\u8986\u76D6\u3002\u4F60\u7684\u8F93\u5165\u8FD8\u5728\uFF1B\u53EF\u590D\u5236\u4FDD\u7559\u540E\u70B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002" : "\u672A\u80FD\u4FDD\u5B58\uFF1A" + err.message;
       } finally {
         $("#agreementReload").disabled = false;
-        if (request2 === agreementFormRequest) {
+        if (request3 === agreementFormRequest) {
           $("#agreementSave").disabled = false;
           for (const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = false;
         }
@@ -6656,7 +6656,7 @@
     document.querySelector("#bInput")?.setAttribute("aria-label", "\u7ED9" + label + "\u7559\u8A00");
     document.querySelector("#selBtn")?.setAttribute("aria-label", "\u4E0E" + label + "\u804A\u9009\u4E2D\u6587\u5B57");
   }
-  async function loadIdentity({ refresh = false } = {}) {
+  async function loadIdentity({ refresh: refresh2 = false } = {}) {
     const who = token();
     if (!current()) {
       owner = who;
@@ -6667,7 +6667,7 @@
     }
     if (writing) return profile;
     if (pending?.who === who) return pending.promise;
-    if (ready && !refresh) return profile;
+    if (ready && !refresh2) return profile;
     const seq = ++serial;
     const promise = (async () => {
       let data;
@@ -7149,11 +7149,11 @@ ${md2}
     if (!list2.length) return;
     const row = el("div", "reference-citations");
     for (const s of list2) {
-      const button = el("button", "reference-source", s.title + (s.chapterTitle ? " \xB7 " + s.chapterTitle : ""));
-      button.type = "button";
-      button.title = "\u56DE\u5230\u8D44\u6599\u539F\u6587";
-      button.addEventListener("click", () => openReference(s.id, s.chapter, s.block).catch((e) => showToast(e.message)));
-      row.appendChild(button);
+      const button2 = el("button", "reference-source", s.title + (s.chapterTitle ? " \xB7 " + s.chapterTitle : ""));
+      button2.type = "button";
+      button2.title = "\u56DE\u5230\u8D44\u6599\u539F\u6587";
+      button2.addEventListener("click", () => openReference(s.id, s.chapter, s.block).catch((e) => showToast(e.message)));
+      row.appendChild(button2);
     }
     node.appendChild(row);
   }
@@ -7230,6 +7230,7 @@ ${md2}
     }
     tray.hidden = !materials.length;
     $("#referenceCount").textContent = materials.length ? String(materials.length) : "";
+    document.dispatchEvent(new CustomEvent("alongside:materials", { detail: materials.slice() }));
   }
   async function uploadReferences(files) {
     if (uploading || state.generating || !state.booted || state.switchingWorkspace) {
@@ -7319,6 +7320,7 @@ ${md2}
     document.body.classList.remove("reading-open");
     const pane = $("#referenceReader");
     if (pane) pane.hidden = true;
+    document.dispatchEvent(new Event("alongside:reader-closed"));
   }
   async function persistProgress(snapshot) {
     if (!snapshot || !materials.some((r) => r.id === snapshot.ref.id)) return;
@@ -7345,8 +7347,9 @@ ${md2}
     const pane = $("#referenceReader");
     pane.hidden = false;
     document.body.classList.add("reading-open");
+    document.dispatchEvent(new CustomEvent("alongside:reader-open", { detail: data.reference }));
     $("#readerTitle").textContent = data.reference.title;
-    $("#readerMeta").textContent = data.image ? "\u56FE\u7247\u8D44\u6599" : "\u6587\u5B57\u9605\u8BFB\u7248 \xB7 \u539F\u6587\u53EA\u8BFB";
+    $("#readerMeta").textContent = data.reference.origin_task_run ? "\u4EFB\u52A1\u6210\u679C \xB7 \u539F\u6587\u53EA\u8BFB" : data.image ? "\u56FE\u7247\u8D44\u6599" : "\u6587\u5B57\u9605\u8BFB\u7248 \xB7 \u539F\u6587\u53EA\u8BFB";
     const select = $("#readerChapter");
     select.replaceChildren();
     select.hidden = !!data.image;
@@ -7377,8 +7380,10 @@ ${md2}
   }
   function appendBlocks(blocks) {
     for (const b of blocks) {
-      const node = el(b.type === "li" ? "p" : b.type, "reader-block" + (b.type === "li" ? " reader-list" : ""), b.text);
-      if (reader?.ref.kind === "md" && b.type !== "pre") node.innerHTML = (0, import_md_import.inlineMD)(b.text);
+      const result = !!reader?.ref.origin_task_run;
+      const node = el(result ? "div" : b.type === "li" ? "p" : b.type, "reader-block" + (result ? " chat-markdown" : "") + (b.type === "li" ? " reader-list" : ""), b.text);
+      if (result) node.innerHTML = renderChatMarkdown(b.text);
+      else if (reader?.ref.kind === "md" && b.type !== "pre") node.innerHTML = (0, import_md_import.inlineMD)(b.text);
       node.dataset.block = b.index;
       $("#readerContent").appendChild(node);
     }
@@ -7392,16 +7397,7 @@ ${md2}
   function bindReferences() {
     const input = $("#referenceFile");
     $("#attachBtn").addEventListener("click", () => input.click());
-    $("#referencesBtn").addEventListener("click", async () => {
-      toggleBubble(true);
-      try {
-        await refreshReferences();
-        if (!materials.length) input.click();
-        else $("#referenceTray").scrollIntoView({ block: "nearest" });
-      } catch (e) {
-        showToast(e.message);
-      }
-    });
+    $("#referencesBtn").addEventListener("click", () => document.dispatchEvent(new Event("alongside:open-materials")));
     input.addEventListener("change", () => {
       uploadReferences([...input.files]);
       input.value = "";
@@ -7431,30 +7427,31 @@ ${md2}
     $("#readerClose").addEventListener("click", () => {
       persistProgress(reader).catch((e) => showToast(e.message));
       closeReader();
+      document.dispatchEvent(new Event("alongside:close-materials"));
     });
     $("#readerChapter").addEventListener("change", () => openReference(reader.ref.id, Number($("#readerChapter").value), 0).catch((e) => showToast(e.message)));
     $("#readerStart").addEventListener("click", () => openReference(reader.ref.id, reader.chapter, 0).catch((e) => showToast(e.message)));
     $("#readerMore").addEventListener("click", async () => {
-      const snapshot = reader, button = $("#readerMore");
+      const snapshot = reader, button2 = $("#readerMore");
       if (!snapshot || snapshot.next == null) return;
-      button.disabled = true;
+      button2.disabled = true;
       try {
         const data = await request("/read?" + params({ id: snapshot.ref.id, chapter: snapshot.chapter, offset: snapshot.next, limit: 60 }));
         if (reader !== snapshot) return;
         appendBlocks(data.blocks);
         snapshot.next = data.next;
-        button.hidden = data.next == null;
+        button2.hidden = data.next == null;
       } catch (e) {
         showToast(e.message);
       } finally {
-        button.disabled = false;
+        button2.disabled = false;
       }
     });
     $("#readerContent").addEventListener("scroll", () => {
       if (!reader) return;
       const top = $("#readerContent").getBoundingClientRect().top;
-      const visible = [...$("#readerContent").querySelectorAll("[data-block]")].find((n) => n.getBoundingClientRect().bottom > top + 12);
-      if (visible) reader.block = Number(visible.dataset.block);
+      const visible2 = [...$("#readerContent").querySelectorAll("[data-block]")].find((n) => n.getBoundingClientRect().bottom > top + 12);
+      if (visible2) reader.block = Number(visible2.dataset.block);
       const snapshot = reader;
       clearTimeout(progressTimer);
       progressTimer = setTimeout(() => persistProgress(snapshot).catch((e) => {
@@ -8104,8 +8101,8 @@ ${md2}
   var settings = $("#settings");
   function showSettingsView(name) {
     settings.querySelectorAll(".settings-view").forEach((v) => v.classList.remove("open"));
-    const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === "theme" ? $("#settingsTheme") : name === "persona" ? $("#settingsPersona") : $("#settingsHome");
-    view.classList.add("open");
+    const view2 = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === "theme" ? $("#settingsTheme") : name === "persona" ? $("#settingsPersona") : $("#settingsHome");
+    view2.classList.add("open");
     if (name === "memory") loadMemory();
     if (name === "theme") syncThemeUI();
     if (name === "persona") readPersonaForm();
@@ -9082,9 +9079,9 @@ ${md2}
       requestCtrl.signal.throwIfAborted();
       if (!contextIdentity.current())
         throw new Error("workspace context changed before request; retry");
-      const materials2 = await generationRead(referenceContext(requestCtrl.signal), requestCtrl.signal);
+      const materials3 = await generationRead(referenceContext(requestCtrl.signal), requestCtrl.signal);
       if (!contextIdentity.current()) throw new Error("workspace context changed before reference request; retry");
-      const sysPrompt = (options.readOnly ? "\u3010\u672C\u8F6E\u53EA\u8BFB\u966A\u4F34\u3011\u7528\u6237\u9080\u8BF7\u4F60\u4E00\u8D77\u60F3\uFF0C\u4E0D\u6388\u6743\u4FEE\u6539\u3002\u53EA\u8BFB\u5DE5\u5177\u53EF\u67E5\u8BC1\uFF1B\u4E0D\u5F97\u66F4\u6539\u6B63\u6587\u3001\u6807\u9898\u3001\u7B14\u8BB0\u3001\u7EA6\u5B9A\u6216\u957F\u671F\u8BB0\u5FC6\u3002\u5148\u63A5\u4F4F\u4ED6\u7684\u610F\u601D\uFF0C\u4E0D\u64C5\u81EA\u4EE3\u5199\u3002\n\n" : "") + buildSystemPrompt(agreement) + materials2;
+      const sysPrompt = (options.readOnly ? "\u3010\u672C\u8F6E\u53EA\u8BFB\u966A\u4F34\u3011\u7528\u6237\u9080\u8BF7\u4F60\u4E00\u8D77\u60F3\uFF0C\u4E0D\u6388\u6743\u4FEE\u6539\u3002\u53EA\u8BFB\u5DE5\u5177\u53EF\u67E5\u8BC1\uFF1B\u4E0D\u5F97\u66F4\u6539\u6B63\u6587\u3001\u6807\u9898\u3001\u7B14\u8BB0\u3001\u7EA6\u5B9A\u6216\u957F\u671F\u8BB0\u5FC6\u3002\u5148\u63A5\u4F4F\u4ED6\u7684\u610F\u601D\uFF0C\u4E0D\u64C5\u81EA\u4EE3\u5199\u3002\n\n" : "") + buildSystemPrompt(agreement) + materials3;
       const history = options.historyOverride ? options.historyOverride.slice() : await generationRead(fetchHistory(8, options.session || state.session), requestCtrl.signal);
       requestCtrl.signal.throwIfAborted();
       if (!contextIdentity.current())
@@ -9152,7 +9149,7 @@ ${md2}
       }
       const reader2 = res.body.getReader();
       const dec = new TextDecoder();
-      let raw = "", inThink = false, visible = "";
+      let raw = "", inThink = false, visible2 = "";
       const tailLen = (s, tag) => {
         for (let l = Math.min(tag.length - 1, s.length); l > 0; l--)
           if (tag.startsWith(s.slice(-l))) return l;
@@ -9176,20 +9173,20 @@ ${md2}
           if (i === -1) {
             const keep = tailLen(raw, "<think>");
             if (raw.length > keep) {
-              visible += raw.slice(0, raw.length - keep);
+              visible2 += raw.slice(0, raw.length - keep);
               dirty = true;
             }
             raw = raw.slice(raw.length - keep);
             break;
           }
           if (i > 0) {
-            visible += raw.slice(0, i);
+            visible2 += raw.slice(0, i);
             dirty = true;
           }
           raw = raw.slice(i + 7);
           inThink = true;
         }
-        if (dirty) onDelta(visible);
+        if (dirty) onDelta(visible2);
       };
       let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0, toolCalls = null, providerStreamError = null;
       const consumeSSELine = (line) => {
@@ -9257,7 +9254,7 @@ ${md2}
           if (providerStreamError) throw new Error(providerStreamError);
           if (raw) {
             if (!inThink) {
-              visible += raw;
+              visible2 += raw;
             }
             raw = "";
           }
@@ -9274,12 +9271,12 @@ ${md2}
           buf2 = buf2.slice(nl + 1);
         }
       }
-      dlogRes("stream", "chunks=" + sseChunks + " | \u89E3\u6790\u5931\u8D25=" + sseParseFails + " | finish=" + finishReason + " | visible=" + visible.length + "\u5B57 | raw=" + raw.length + "\u5B57" + (toolCalls ? " | tool_calls=" + toolCalls.length : "") + (visible.length === 0 ? " | \u53EF\u89C1\u5185\u5BB9\u4E3A\u7A7A! raw=" + JSON.stringify(raw.slice(0, 150)) : ""));
+      dlogRes("stream", "chunks=" + sseChunks + " | \u89E3\u6790\u5931\u8D25=" + sseParseFails + " | finish=" + finishReason + " | visible=" + visible2.length + "\u5B57 | raw=" + raw.length + "\u5B57" + (toolCalls ? " | tool_calls=" + toolCalls.length : "") + (visible2.length === 0 ? " | \u53EF\u89C1\u5185\u5BB9\u4E3A\u7A7A! raw=" + JSON.stringify(raw.slice(0, 150)) : ""));
       if (toolCalls && toolCalls.length) {
         releaseRequest();
         return { toolCalls, body: "", finishReason, baseHistory };
       }
-      let body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
+      let body = (visible2 || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
       if (!body) {
         body = emptyBodyNotice(finishReason);
         if (finishReason === "length") dlogErr("callRealAPI", "finish=length \u622A\u65AD\uFF08\u63A8\u7406\u6216\u8F93\u51FA\u8D85\u8FC7 max_tokens\uFF09\uFF0C\u53EF\u89C1\u5185\u5BB9\u4E3A\u7A7A");
@@ -9511,10 +9508,33 @@ ${md2}
   });
 
   // src/host/bubble.js
+  var materialPlacement = null;
+  var temporaryPlacement = () => materialPlacement && bubble.style.left === materialPlacement.shifted && bubble.style.top === materialPlacement.top;
+  function avoidMaterials(open) {
+    if (!open) {
+      if (temporaryPlacement()) {
+        bubble.style.left = materialPlacement.left;
+        orb.style.left = materialPlacement.orbLeft;
+      }
+      materialPlacement = null;
+      return;
+    }
+    if (innerWidth <= 900) {
+      if (!state.collapsed) toggleBubble(false);
+      return;
+    }
+    const panel = $("#materialsPanel").getBoundingClientRect(), rect = bubble.getBoundingClientRect();
+    const left = parseFloat(bubble.style.left) || rect.left, w = parseFloat(bubble.style.width) || 340;
+    if (left + w <= panel.left - 12) return;
+    const x = Math.max(8, panel.left - w - 16) + "px";
+    materialPlacement = { left: bubble.style.left, top: bubble.style.top, orbLeft: orb.style.left, shifted: x };
+    bubble.style.left = x;
+    orb.style.left = parseFloat(x) + w - 66 + "px";
+  }
   function saveBubblePos() {
     try {
       localStorage.setItem("alongside.bubblePos", JSON.stringify({
-        x: parseInt(bubble.style.left) || null,
+        x: parseInt(temporaryPlacement() ? materialPlacement.left : bubble.style.left) || null,
         y: parseInt(bubble.style.top) || null,
         w: parseInt(bubble.style.width) || null,
         h: parseInt(bubble.style.height) || null,
@@ -9557,6 +9577,7 @@ ${md2}
     bubble.style.top = p.y + "px";
     orb.style.left = p.x + w - 66 + "px";
     orb.style.top = p.y + "px";
+    if (!$("#materialsPanel")?.hidden && !materialPlacement) avoidMaterials(true);
   }
   function toggleBubble(force) {
     const show = force != null ? force : state.collapsed;
@@ -9599,6 +9620,7 @@ ${md2}
     });
     handle.addEventListener("pointermove", (e) => {
       if (!dragging) return;
+      materialPlacement = null;
       const p = clamp(e.clientX - dx, e.clientY - dy, bubble.offsetWidth, bubble.offsetHeight);
       bubble.style.left = p.x + "px";
       bubble.style.top = p.y + "px";
@@ -9705,6 +9727,7 @@ ${md2}
     });
     resizeH.addEventListener("pointermove", (e) => {
       if (!resizing) return;
+      materialPlacement = null;
       const minW = Math.min(280, innerWidth - 16);
       const w = Math.max(minW, Math.min(e.clientX - bubble.offsetLeft + 12, innerWidth - bubble.offsetLeft - 8));
       const minH = Math.min(280, innerHeight - 16);
@@ -9721,6 +9744,7 @@ ${md2}
       const dx2 = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
       const dy2 = e.key === "ArrowDown" ? 16 : e.key === "ArrowUp" ? -16 : 0;
       if (!dx2 && !dy2) return;
+      materialPlacement = null;
       e.preventDefault();
       const w = Math.max(Math.min(280, innerWidth - 16), Math.min(bubble.offsetWidth + dx2, innerWidth - bubble.offsetLeft - 8));
       const h = Math.max(Math.min(280, innerHeight - 16), Math.min(bubble.offsetHeight + dy2, innerHeight - bubble.offsetTop - 8));
@@ -9991,19 +10015,20 @@ ${md2}
     row.appendChild(msgEl);
     return row;
   }
-  function offerReplyAppend(message, body) {
+  function offerReplyAppend(message, body, { localIcons = false } = {}) {
     if (!String(body || "").trim() || message.querySelector(".reply-append")) return;
     const acts = el("div", "m-acts reply-append");
-    const button = el("button");
-    button.type = "button";
+    const button2 = el("button");
+    button2.type = "button";
     const setButton = (label, icon) => {
-      button.title = label;
-      button.setAttribute("aria-label", label);
-      button.innerHTML = '<i class="ph ' + icon + '" aria-hidden="true"></i>';
+      button2.title = label;
+      button2.setAttribute("aria-label", label);
+      const path = icon === "ph-check" ? "M5 12l4 4L19 6" : icon === "ph-hourglass" ? "M6 3h12M6 21h12M7 3v4l10 10v4M17 3v4L7 17v4" : "M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8M10 14l1-4 8-8 3 3-8 8-4 1Z";
+      button2.innerHTML = localIcons ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>' : '<i class="ph ' + icon + '" aria-hidden="true"></i>';
     };
     setButton("\u52A0\u5165\u7B14\u8BB0", "ph-note-pencil");
     let busy = false, added = null;
-    button.addEventListener("click", async () => {
+    button2.addEventListener("click", async () => {
       if (busy || added) return;
       if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal) {
         showToast("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002");
@@ -10015,7 +10040,7 @@ ${md2}
       }
       const scope = workspaceScope.capture(), uid = scope.noteUid;
       busy = true;
-      button.disabled = true;
+      button2.disabled = true;
       setButton("\u6B63\u5728\u52A0\u5165\u2026", "ph-hourglass");
       try {
         const source2 = await message._sourcePromise;
@@ -10036,8 +10061,8 @@ ${md2}
         saveAll();
         updateWatch();
         setButton("\u5DF2\u52A0\u5165\uFF0C\u67E5\u770B\u539F\u6587", "ph-check");
-        button.disabled = false;
-        button.addEventListener("click", () => {
+        button2.disabled = false;
+        button2.addEventListener("click", () => {
           if (state.noteUid !== added.uid) {
             showToast("\u5DF2\u52A0\u5165\u539F\u6765\u7684\u7B14\u8BB0\uFF0C\u8BF7\u5148\u6253\u5F00\u90A3\u7BC7\u7B14\u8BB0\u3002");
             return;
@@ -10052,13 +10077,13 @@ ${md2}
         showToast("\u5DF2\u52A0\u5165\u7B14\u8BB0\u6587\u672B\uFF0C\u53EF\u5728\u6B63\u6587\u4E2D\u6309 Ctrl+Z \u64A4\u9500\u3002");
       } catch (err) {
         setButton("\u52A0\u5165\u7B14\u8BB0", "ph-note-pencil");
-        button.disabled = false;
+        button2.disabled = false;
         showToast("\u672A\u52A0\u5165\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
       } finally {
         busy = false;
       }
     });
-    acts.appendChild(button);
+    acts.appendChild(button2);
     message.insertBefore(acts, message.querySelector(".b-time"));
   }
   function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, sourceId }) {
@@ -11431,8 +11456,8 @@ ${md2}
     if (baseline) target.append(el("p", "revision-meta", "\u8FD9\u662F\u9996\u4E2A\u7559\u5B58\u7248\u672C\uFF0C\u6CA1\u6709\u66F4\u65E9\u7684\u7248\u672C\u53EF\u6BD4\u8F83\u3002"));
     else if (!changed) target.append(el("p", "revision-meta", "\u672C\u6B21\u8BB0\u5F55\u4E0E\u4E0A\u4E00\u7248\u6587\u5B57\u76F8\u540C\uFF0C\u6CA1\u6709\u65B0\u589E\u6216\u5220\u9664\u7684\u6587\u5B57\u3002"));
     if (result.coarse) target.append(el("p", "revision-meta", "\u8FD9\u6B21\u6539\u52A8\u8F83\u5927\uFF0C\u90E8\u5206\u5185\u5BB9\u6309\u6574\u6BB5\u6807\u8BB0\uFF1B\u6587\u5B57\u5747\u5B8C\u6574\u4FDD\u7559\u3002"));
-    const view = el("div", "revision-diff");
-    view.setAttribute("aria-label", "\u5B8C\u6574\u7248\u672C\u7684\u6587\u5B57\u5DEE\u5F02");
+    const view2 = el("div", "revision-diff");
+    view2.setAttribute("aria-label", "\u5B8C\u6574\u7248\u672C\u7684\u6587\u5B57\u5DEE\u5F02");
     const textPart = (type, text2) => {
       const node = el(type === "insert" ? "ins" : type === "delete" ? "del" : "span", "", text2);
       node.dataset.diffKind = type;
@@ -11442,20 +11467,20 @@ ${md2}
     for (const part of result.parts) {
       const chars = part.type === "equal" && changed && part.text.length > 600 ? Array.from(part.text) : null;
       if (chars && chars.length > 600) {
-        view.append(textPart("equal", chars.slice(0, 120).join("")));
+        view2.append(textPart("equal", chars.slice(0, 120).join("")));
         const fold = el("details", "revision-unchanged");
         fold.append(el("summary", "", "\u4E2D\u95F4\u672A\u6539\u52A8\u7684\u5185\u5BB9 \xB7 \u5C55\u5F00\u67E5\u770B"));
         const body = textPart("equal", chars.slice(120, -120).join(""));
         body.className = "revision-unchanged-text";
         fold.append(body);
-        view.append(fold, textPart("equal", chars.slice(-120).join("")));
-      } else view.append(textPart(part.type, part.text));
+        view2.append(fold, textPart("equal", chars.slice(-120).join("")));
+      } else view2.append(textPart(part.type, part.text));
     }
-    target.append(view);
+    target.append(view2);
   }
   async function openRevisionHistory() {
     if (state.restoringRevision) return;
-    const request2 = ++revisionRequest, uid = state.noteUid;
+    const request3 = ++revisionRequest, uid = state.noteUid;
     const scope = workspaceScope.capture();
     ++revisionSelection;
     const list2 = $("#revisionList"), detail = $("#revisionDetail");
@@ -11469,7 +11494,7 @@ ${md2}
     detail.dataset.view = "version";
     revisionState(list2, "\u6B63\u5728\u8BFB\u53D6\u4FEE\u6539\u8BB0\u5F55\u2026");
     revisionState(detail, "\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002");
-    const current2 = () => revisionDialog.open && request2 === revisionRequest && scope.current();
+    const current2 = () => revisionDialog.open && request3 === revisionRequest && scope.current();
     if (!uid) {
       revisionState(list2, "\u8FD9\u7BC7\u7B14\u8BB0\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4FDD\u5B58\u540E\uFF0C\u4FEE\u6539\u4F1A\u9010\u6B65\u7559\u5728\u8FD9\u91CC\u3002");
       return;
@@ -11536,17 +11561,17 @@ ${md2}
           const controls = {};
           const render = () => {
             detail.dataset.view = revisionView;
-            Object.entries(controls).forEach(([view, b]) => b.setAttribute("aria-pressed", String(view === revisionView)));
+            Object.entries(controls).forEach(([view2, b]) => b.setAttribute("aria-pressed", String(view2 === revisionView)));
             body.replaceChildren();
             if (revisionView === "diff") renderRevisionDiff(body, data.prev_content_md, r.content_md);
             else body.append(revisionPreview(r.content_md));
           };
-          for (const [view, label] of [["version", "\u5F53\u65F6\u7248\u672C"], ["diff", "\u4FEE\u6539\u5BF9\u6BD4"], ["conversation", "\u5F53\u65F6\u5BF9\u8BDD"]]) {
-            controls[view] = revisionButton(label, () => {
-              revisionView = view;
+          for (const [view2, label] of [["version", "\u5F53\u65F6\u7248\u672C"], ["diff", "\u4FEE\u6539\u5BF9\u6BD4"], ["conversation", "\u5F53\u65F6\u5BF9\u8BDD"]]) {
+            controls[view2] = revisionButton(label, () => {
+              revisionView = view2;
               render();
-            }, view === "conversation" ? "revision-mobile-tab" : "");
-            tabs.append(controls[view]);
+            }, view2 === "conversation" ? "revision-mobile-tab" : "");
+            tabs.append(controls[view2]);
           }
           controls.conversation.hidden = true;
           toolbar.append(el("p", "revision-meta", revisionActor(r) + " \xB7 \u7B2C " + r.seq + " \u7248 \xB7 " + (r.created_at || "")), tabs, revisionButton("\u6062\u590D\u6B64\u7248\u672C", () => confirmRevisionRestore(r, detail, chosen)));
@@ -11958,6 +11983,464 @@ ${md2}
     });
   }
 
+  // src/host/materials.js
+  var materials2 = [];
+  var tasks = [];
+  var runs = [];
+  var owner3 = "";
+  var sequence = 0;
+  var view = "materials";
+  var openedRun = null;
+  var runSignature = "";
+  var formScope = null;
+  var refreshing = false;
+  var readerSequence = 0;
+  var listSignature = "";
+  var statusNames = { queued: "\u6392\u961F\u4E2D", scheduled: "\u5DF2\u5B89\u6392", running: "\u6267\u884C\u4E2D", completed: "\u5DF2\u5B8C\u6210", failed: "\u5931\u8D25", cancelled: "\u5DF2\u505C\u6B62", interrupted: "\u5DF2\u4E2D\u65AD", missed: "\u9519\u8FC7\u65F6\u95F4" };
+  var pending2 = (s) => ["queued", "scheduled", "running"].includes(s);
+  var date = (t) => t ? new Date(t).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  var identity = () => bridgeToken() + ":" + state.noteUid;
+  var button = (text2, fn, cls = "") => {
+    const b = el("button", cls, text2);
+    b.type = "button";
+    b.addEventListener("click", () => Promise.resolve().then(fn).catch((e) => showToast(e.message)));
+    return b;
+  };
+  async function request2(path = "", body) {
+    const r = await apiFetch("/api/tasks" + path, body === void 0 ? {} : { method: "POST", body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "\u4EFB\u52A1\u8BFB\u53D6\u5931\u8D25");
+    return d;
+  }
+  function visible() {
+    return !$("#materialsPanel").hidden;
+  }
+  function setOpen(open) {
+    const changed = visible() !== open;
+    $("#materialsPanel").hidden = !open;
+    document.body.classList.toggle("materials-open", open);
+    if (changed && state.booted) avoidMaterials(open);
+    $("#referencesBtn").setAttribute("aria-expanded", String(open));
+    try {
+      localStorage.setItem("alongside.materials.open", open ? "1" : "0");
+    } catch {
+    }
+    if (!open) {
+      closeReader();
+      readerSequence++;
+    } else refresh().catch((e) => showToast(e.message));
+  }
+  function switchView(next) {
+    closeReader();
+    readerSequence++;
+    view = next;
+    openedRun = null;
+    runSignature = "";
+    for (const [id, type] of [["materialsListView", "materials"], ["tasksListView", "tasks"], ["taskForm", "form"], ["taskRunView", "run"]]) $("#" + id).hidden = type !== view;
+    $("#materialsTab").setAttribute("aria-pressed", String(next === "materials"));
+    $("#tasksTab").setAttribute("aria-pressed", String(next !== "materials"));
+  }
+  function scopeChanged() {
+    if (owner3 === identity()) return false;
+    owner3 = identity();
+    ++sequence;
+    readerSequence++;
+    materials2 = [];
+    tasks = [];
+    runs = [];
+    formScope = null;
+    openedRun = null;
+    refreshing = false;
+    listSignature = "";
+    switchView("materials");
+    $("#materialsStatus").textContent = "";
+    renderMaterials();
+    renderTasks();
+    return true;
+  }
+  function renderMaterials() {
+    const box = $("#materialsList");
+    box.replaceChildren();
+    const q = $("#materialsFilter").value.trim().toLowerCase();
+    for (const [label, result] of [["\u4EFB\u52A1\u6210\u679C", true], ["\u4E0A\u4F20\u8D44\u6599", false]]) {
+      const rows = materials2.filter((r) => !!r.origin_task_run === result && r.title.toLowerCase().includes(q));
+      if (!rows.length) continue;
+      if (result) rows.sort((a, b) => (runs.find((r) => r.id === b.origin_task_run)?.finished_at || 0) - (runs.find((r) => r.id === a.origin_task_run)?.finished_at || 0));
+      box.appendChild(el("h3", "materials-group", label));
+      for (const r of rows) {
+        const run = runs.find((x) => x.id === r.origin_task_run);
+        const item = button("", () => openReference(r.id), "material-item");
+        item.append(el("span", "material-icon", result ? "\u25A4" : r.kind === "image" ? "\u25A7" : "\u2261"), el("span", "material-title", r.title));
+        if (run) item.append(el("small", "materials-help", date(run.finished_at)));
+        if (run && !run.seen) item.append(el("span", "material-unread", "\u672A\u8BFB"));
+        box.append(item);
+      }
+    }
+    if (!box.childElementCount) box.append(el("p", "materials-empty", q ? "\u6CA1\u6709\u5339\u914D\u7684\u8D44\u6599\u3002" : "\u628A\u4E66\u3001\u56FE\u7247\u6216\u6458\u5F55\u653E\u5728\u8FD9\u91CC\u3002\u4EFB\u52A1\u5B8C\u6210\u540E\u7684\u6210\u679C\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u4F1A\u76F4\u63A5\u5199\u8FDB\u6B63\u6587\u3002"));
+  }
+  async function runAgain(t, due) {
+    await request2("/run", { id: t.id, ...due !== void 0 ? { due_at: due } : {} });
+    await refresh();
+  }
+  function renderTasks() {
+    const box = $("#tasksList");
+    box.replaceChildren();
+    for (const t of tasks.filter((t2) => !t2.archived)) {
+      const histories = runs.filter((r) => r.task_id === t.id), last = histories[0], busy = histories.some((r) => pending2(r.status));
+      const row = el("section", "task-item");
+      row.append(el("h3", "", t.title), el("p", "task-description", t.instruction));
+      row.append(el("p", "task-state", last ? (statusNames[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : "\u5C1A\u672A\u6267\u884C"));
+      const actions = el("div", "task-actions");
+      if (busy) {
+        const active = histories.find((r) => pending2(r.status));
+        actions.append(button(active.status === "running" ? "\u505C\u6B62" : "\u53D6\u6D88\u5B89\u6392", async () => {
+          await request2("/cancel", { id: active.id });
+          await refresh();
+        }));
+      } else {
+        actions.append(button("\u7ACB\u5373\u6267\u884C", () => runAgain(t)), button("\u5B9A\u65F6\u6267\u884C", () => {
+          if (row.querySelector(".task-schedule")) return;
+          const area = el("div", "task-schedule"), input = el("input");
+          input.type = "datetime-local";
+          input.setAttribute("aria-label", "\u4EFB\u52A1\u6267\u884C\u65F6\u95F4\uFF08\u672C\u673A\u65F6\u533A\uFF09");
+          area.append(input, button("\u5B89\u6392", async () => {
+            const when = new Date(input.value).getTime();
+            if (!Number.isFinite(when) || when <= Date.now()) throw new Error("\u8BF7\u9009\u62E9\u5C06\u6765\u7684\u6267\u884C\u65F6\u95F4");
+            await runAgain(t, when);
+          }), button("\u53D6\u6D88", () => area.remove()));
+          row.append(area);
+        }), button("\u5F52\u6863", async () => {
+          await request2("/archive", { id: t.id });
+          await refresh();
+        }));
+      }
+      if (last) actions.append(button("\u67E5\u770B\u8BB0\u5F55", () => showRun(last.id)));
+      row.append(actions);
+      if (histories.length > 1) {
+        const details = el("details", "task-history"), summary = el("summary", "", histories.length + " \u6B21\u6267\u884C");
+        details.append(summary);
+        for (const r of histories) details.append(button(date(r.created_at) + " \xB7 " + statusNames[r.status], () => showRun(r.id)));
+        row.append(details);
+      }
+      box.append(row);
+    }
+    const archived = tasks.filter((t) => t.archived);
+    if (archived.length) {
+      const d = el("details", "task-history");
+      d.append(el("summary", "", archived.length + " \u4E2A\u5DF2\u5F52\u6863\u4EFB\u52A1"));
+      for (const t of archived) {
+        const row = el("div", "task-actions");
+        row.append(el("span", "", t.title), button("\u6062\u590D", async () => {
+          await request2("/archive", { id: t.id, archived: false });
+          await refresh();
+        }));
+        const last = runs.find((r) => r.task_id === t.id);
+        if (last) row.append(button("\u8BB0\u5F55", () => showRun(last.id)));
+        d.append(row);
+      }
+      box.append(d);
+    }
+    if (!tasks.length) box.append(el("p", "materials-empty", "\u7559\u4E0B\u4E00\u4EF6\u60F3\u505A\u7684\u4E8B\uFF1A\u67E5\u8D44\u6599\u3001\u8BFB\u4E00\u7AE0\u4E66\uFF0C\u6216\u51C6\u5907\u4E00\u4EFD\u62A5\u544A\u3002\u4F60\u7EE7\u7EED\u5199\uFF0C\u6210\u679C\u7A0D\u540E\u5728\u8FD9\u91CC\u7B49\u4F60\u3002"));
+    const unread = runs.filter((r) => r.status === "completed" && !r.seen).length;
+    $("#taskUnread").textContent = unread ? String(unread) : "";
+    $("#referencesBtn").classList.toggle("has-task-results", unread > 0);
+    $("#referencesBtn").title = unread ? "\u8D44\u6599\u4E0E\u4EFB\u52A1 \xB7 " + unread + " \u4EFD\u65B0\u6210\u679C" : "\u8FD9\u7BC7\u7684\u8D44\u6599\u4E0E\u4EFB\u52A1";
+    $("#agreementTaskCount").textContent = tasks.filter((t) => !t.archived).length + " \u4E2A\u4EFB\u52A1 \u2192";
+  }
+  async function refresh() {
+    if (!state.booted || state.switchingWorkspace || !bridgeAvailable()) return;
+    scopeChanged();
+    if (refreshing) return;
+    if (state.noteId == null) {
+      tasks = [];
+      runs = [];
+      renderTasks();
+      return;
+    }
+    const scope = workspaceScope.capture({ document: false }), who = owner3, seq = ++sequence;
+    refreshing = true;
+    try {
+      const data = await request2("?note_uid=" + encodeURIComponent(scope.noteUid));
+      if (!scope.current() || who !== identity() || seq !== sequence) return;
+      const sig = JSON.stringify(data);
+      tasks = data.tasks;
+      runs = data.runs;
+      if (sig !== listSignature) {
+        listSignature = sig;
+        renderTasks();
+        renderMaterials();
+      }
+      if (view === "run" && openedRun) await updateRun(openedRun);
+      if (runs.some((r) => r.reference_id && !materials2.some((m) => m.id === r.reference_id))) await refreshReferences();
+      if (view !== "form") $("#materialsStatus").textContent = "";
+    } catch (e) {
+      if (scope.current() && seq === sequence && visible()) $("#materialsStatus").textContent = e.message;
+    } finally {
+      if (seq === sequence) refreshing = false;
+    }
+  }
+  async function newTask() {
+    if (!bridgeAvailable()) throw new Error("\u540E\u53F0\u4EFB\u52A1\u9700\u8981\u8FD0\u884C\u4E2D\u7684\u6865\u63A5\u670D\u52A1\u3002");
+    if (!state.booted || state.switchingWorkspace) throw new Error("\u8BF7\u7B49\u7B14\u8BB0\u52A0\u8F7D\u5B8C\u6210\u3002");
+    const scope = workspaceScope.capture({ document: false });
+    const saved = await toolSaveNote(null, true);
+    if (/^(保存失败|保存冲突)/.test(saved)) throw new Error(saved);
+    if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6DFB\u52A0\u4EFB\u52A1");
+    await refreshReferences();
+    if (!scope.current()) return;
+    switchView("form");
+    formScope = { scope, who: identity() };
+    const f = $("#taskForm");
+    f.reset();
+    f.elements.due.required = false;
+    $("#taskTimeLabel").hidden = true;
+    $("#taskReferences").replaceChildren();
+    for (const r of materials2) {
+      const label = el("label", "task-check"), input = el("input");
+      input.type = "checkbox";
+      input.name = "reference";
+      input.value = r.id;
+      label.append(input, el("span", "", r.title));
+      $("#taskReferences").append(label);
+    }
+    if (!materials2.length) $("#taskReferences").append(el("p", "materials-help", "\u8FD9\u7BC7\u8FD8\u6CA1\u6709\u53C2\u8003\u8D44\u6599\u3002\u4EFB\u52A1\u4ECD\u53EF\u8BFB\u53D6\u7B14\u8BB0\u548C\u516C\u5F00\u7F51\u9875\u3002"));
+    const select = f.elements.model;
+    select.replaceChildren(new Option("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026", ""));
+    $("#taskSave").disabled = true;
+    try {
+      const response = await apiFetch("/api/antigravity/models");
+      const d = await response.json();
+      if (!response.ok) throw new Error(d.error || "\u8BF7\u5148\u8FDE\u63A5 Google OAuth");
+      if (!scope.current() || view !== "form") return;
+      select.replaceChildren(new Option("\u9009\u62E9\u540E\u53F0\u4EFB\u52A1\u6A21\u578B", ""));
+      for (const m of d.models) select.add(new Option(m.name || m.id, m.id));
+      const c = cfg();
+      if (c.provider === "antigravity" && d.models.some((m) => m.id === c.model)) select.value = c.model;
+      const efforts = () => {
+        const previous = f.elements.effort.value, allowed = d.models.find((m) => m.id === select.value)?.thinking_efforts || [];
+        f.elements.effort.replaceChildren(new Option("\u6A21\u578B\u9ED8\u8BA4", ""));
+        for (const level of allowed) if (["low", "medium", "high"].includes(level)) f.elements.effort.add(new Option({ low: "\u4F4E", medium: "\u4E2D", high: "\u9AD8" }[level], level));
+        f.elements.effort.value = allowed.includes(previous) ? previous : "";
+      };
+      select.onchange = efforts;
+      efforts();
+      if ([...f.elements.effort.options].some((o) => o.value === c.reasoning_effort)) f.elements.effort.value = c.reasoning_effort;
+      $("#materialsStatus").textContent = "\u6267\u884C\u65F6\u95F4\u6309 " + Intl.DateTimeFormat().resolvedOptions().timeZone + " \u4FDD\u5B58\u3002";
+    } catch (e) {
+      select.replaceChildren(new Option("\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u8FDE\u63A5 Google OAuth", ""));
+      $("#materialsStatus").textContent = e.message;
+    } finally {
+      if (scope.current() && view === "form") $("#taskSave").disabled = false;
+    }
+  }
+  async function showRun(rid) {
+    switchView("run");
+    openedRun = rid;
+    $("#taskRunView").replaceChildren(el("p", "materials-help", "\u6B63\u5728\u8BFB\u53D6\u6267\u884C\u8BB0\u5F55\u2026"));
+    await updateRun(rid);
+  }
+  async function updateRun(rid) {
+    const scope = workspaceScope.capture({ document: false }), who = identity();
+    const r = await request2("/run?id=" + encodeURIComponent(rid));
+    if (!scope.current() || who !== identity() || openedRun !== rid || view !== "run") return;
+    const sig = JSON.stringify(r);
+    if (sig === runSignature) return;
+    const sel = getSelection();
+    if (sel && !sel.isCollapsed && $("#taskRunView").contains(sel.anchorNode)) return;
+    runSignature = sig;
+    const box = $("#taskRunView");
+    box.replaceChildren();
+    box.append(button("\u2190 \u8FD4\u56DE\u4EFB\u52A1", () => switchView("tasks")), el("h3", "task-run-title", r.task.title), el("p", "task-state", statusNames[r.status] + " \xB7 " + date(r.started_at || r.due_at)));
+    box.append(el("p", "materials-help", "\u6A21\u578B\uFF1A" + r.task.model + (r.task.effort ? " \xB7 " + r.task.effort : "") + (r.snapshot ? " \xB7 \u7B14\u8BB0\u7248\u672C " + r.snapshot.version : "")));
+    if (r.error) box.append(el("p", "task-error", r.error));
+    if (pending2(r.status)) box.append(button("\u505C\u6B62\u4EFB\u52A1", async () => {
+      await request2("/cancel", { id: rid });
+      runSignature = "";
+      await updateRun(rid);
+    }));
+    if (r.reference_id) {
+      box.append(button("\u9605\u8BFB\u6210\u679C", () => openReference(r.reference_id)));
+    }
+    if (r.events.length) {
+      const log = el("details", "task-history");
+      log.append(el("summary", "", r.events.length + " \u6761\u8FD0\u884C\u8BB0\u5F55"));
+      for (const e of r.events) log.append(el("p", "materials-help", date(e.at) + " \xB7 " + e.label + (e.ok === false ? " \xB7 \u672A\u5B8C\u6210" : "")));
+      box.append(log);
+    }
+    if (r.report) {
+      const report = el("article", "chat-markdown task-report");
+      report.innerHTML = renderChatMarkdown(r.report);
+      box.append(report);
+      if (r.status !== "completed") box.append(el("p", "materials-help", "\u8FD9\u662F\u672A\u5B8C\u6210\u5185\u5BB9\uFF0C\u4E0D\u4EE3\u8868\u4EFB\u52A1\u5DF2\u5B8C\u6210\u3002"));
+      box.append(button("\u4E0B\u8F7D Markdown", () => download(r.task.title, r.report)));
+    }
+    if (r.status === "completed" && !r.seen) {
+      await request2("/seen", { id: rid });
+      const cached = runs.find((x) => x.id === rid);
+      if (cached) cached.seen = 1;
+      renderTasks();
+      renderMaterials();
+    }
+  }
+  function download(title, body) {
+    const blob = new Blob([body], { type: "text/markdown;charset=utf-8" }), url = URL.createObjectURL(blob), a = el("a");
+    a.href = url;
+    a.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".md";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+  }
+  async function readerActions(ref) {
+    const seq = ++readerSequence, scope = workspaceScope.capture({ document: false }), who = identity();
+    const box = $("#readerTaskActions");
+    box.replaceChildren();
+    box.hidden = true;
+    if (!ref.origin_task_run) return;
+    const r = await request2("/run?id=" + encodeURIComponent(ref.origin_task_run));
+    if (seq !== readerSequence || !scope.current() || who !== identity() || view !== "reader") return;
+    const actions = el("div", "task-actions");
+    box.hidden = false;
+    box.append(actions);
+    actions._referenceSources = [{ id: ref.id, title: ref.title, chapter: 0, block: 0 }];
+    offerReplyAppend(actions, r.report, { localIcons: true });
+    actions.append(button("\u4E0B\u8F7D", () => download(ref.title, r.report)), button("\u6267\u884C\u8BB0\u5F55", () => showRun(r.id)), button("\u8D44\u6599\u5217\u8868", () => switchView("materials")));
+    if (!r.seen) {
+      await request2("/seen", { id: r.id });
+      const cached = runs.find((x) => x.id === r.id);
+      if (cached) cached.seen = 1;
+      renderTasks();
+      renderMaterials();
+    }
+  }
+  function bindMaterials() {
+    $("#materialsPanel").appendChild($("#referenceReader"));
+    const open = (tab) => {
+      scopeChanged();
+      setOpen(true);
+      switchView(tab);
+      refreshReferences().catch((e) => {
+        $("#materialsStatus").textContent = e.message;
+      });
+    };
+    document.addEventListener("alongside:open-materials", () => open("materials"));
+    document.addEventListener("alongside:close-materials", () => setOpen(false));
+    document.addEventListener("alongside:materials", (e) => {
+      scopeChanged();
+      materials2 = e.detail;
+      renderMaterials();
+    });
+    document.addEventListener("alongside:reader-open", (e) => {
+      view = "reader";
+      setOpen(true);
+      for (const selector of ["#materialsListView", "#tasksListView", "#taskForm", "#taskRunView"]) $(selector).hidden = true;
+      readerActions(e.detail).catch((err) => {
+        $("#materialsStatus").textContent = err.message;
+      });
+    });
+    document.addEventListener("alongside:reader-closed", () => {
+      readerSequence++;
+      if (view === "reader") {
+        view = "materials";
+        $("#materialsListView").hidden = false;
+      }
+    });
+    $("#materialsClose").addEventListener("click", () => setOpen(false));
+    $("#materialsTab").addEventListener("click", () => switchView("materials"));
+    $("#tasksTab").addEventListener("click", () => switchView("tasks"));
+    $("#materialsFilter").addEventListener("input", renderMaterials);
+    $("#materialsUpload").addEventListener("click", () => $("#referenceFile").click());
+    $("#taskNew").addEventListener("click", () => newTask().catch((e) => showToast(e.message)));
+    $("#taskFormBack").addEventListener("click", () => switchView("tasks"));
+    $("#agreementTasks").addEventListener("click", () => {
+      $("#agreementDialog").close();
+      open("tasks");
+    });
+    $("#taskForm").elements.when.addEventListener("change", (e) => {
+      $("#taskTimeLabel").hidden = e.target.value !== "schedule";
+      $("#taskForm").elements.due.required = e.target.value === "schedule";
+    });
+    $("#taskForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!formScope || !formScope.scope.current() || formScope.who !== identity()) {
+        showToast("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u4EFB\u52A1\u8868\u5355\u3002");
+        return;
+      }
+      const f = e.target, scope = formScope.scope, who = formScope.who, data = new FormData(f), when = data.get("when");
+      const payload = { title: data.get("title"), instruction: data.get("instruction"), note_uid: scope.noteUid, reference_ids: data.getAll("reference"), web: data.has("web"), model: data.get("model"), effort: data.get("effort"), ...when === "draft" ? { due_at: null } : when === "schedule" ? { due_at: new Date(data.get("due")).getTime() } : {} };
+      if (payload.reference_ids.length > 8) {
+        showToast("\u6BCF\u4E2A\u4EFB\u52A1\u6700\u591A\u9009\u62E98\u4EFD\u8D44\u6599");
+        return;
+      }
+      if (when === "schedule" && (!Number.isFinite(payload.due_at) || payload.due_at <= Date.now())) {
+        showToast("\u8BF7\u9009\u62E9\u5C06\u6765\u7684\u6267\u884C\u65F6\u95F4");
+        return;
+      }
+      $("#taskSave").disabled = true;
+      try {
+        await request2("", payload);
+        if (scope.current() && who === identity()) {
+          switchView("tasks");
+          await refresh();
+          showToast(when === "draft" ? "\u4EFB\u52A1\u5DF2\u4FDD\u5B58" : "\u4EFB\u52A1\u5DF2\u5B89\u6392\uFF0C\u5B8C\u6210\u540E\u6210\u679C\u4F1A\u7559\u5728\u8D44\u6599\u533A\u3002");
+        }
+      } catch (err) {
+        showToast(err.message);
+        $("#materialsStatus").textContent = err.message;
+      } finally {
+        $("#taskSave").disabled = false;
+      }
+    });
+    const width = (value) => {
+      const w = Math.max(300, Math.min(Number(value) || 380, Math.min(760, innerWidth * 0.58)));
+      document.documentElement.style.setProperty("--materials-width", w + "px");
+      return w;
+    };
+    try {
+      width(localStorage.getItem("alongside.materials.width"));
+      if (localStorage.getItem("alongside.materials.open") === "1") setOpen(true);
+    } catch {
+    }
+    const grip = $("#materialsResize");
+    let dragging2 = false;
+    grip.addEventListener("pointerdown", (e) => {
+      dragging2 = true;
+      grip.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    grip.addEventListener("pointermove", (e) => {
+      if (dragging2) width(innerWidth - e.clientX);
+    });
+    const done = () => {
+      if (dragging2) {
+        dragging2 = false;
+        try {
+          localStorage.setItem("alongside.materials.width", String($("#materialsPanel").offsetWidth));
+        } catch {
+        }
+      }
+    };
+    grip.addEventListener("pointerup", done);
+    grip.addEventListener("pointercancel", done);
+    grip.addEventListener("keydown", (e) => {
+      if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        const w = width($("#materialsPanel").offsetWidth + (e.key === "ArrowLeft" ? 30 : -30));
+        try {
+          localStorage.setItem("alongside.materials.width", String(w));
+        } catch {
+        }
+      }
+    });
+    window.addEventListener("resize", () => width(parseFloat(document.documentElement.style.getPropertyValue("--materials-width"))));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && visible() && !document.querySelector("dialog[open]")) setOpen(false);
+    });
+    setInterval(() => {
+      scopeChanged();
+      if (document.visibilityState !== "hidden") refresh().catch(() => {
+      });
+    }, 3e3);
+  }
+
   // src/entry-host.js
   bindLogging();
   bindWorkspace();
@@ -11975,6 +12458,7 @@ ${md2}
   bindNotesList();
   bindFormatting();
   bindReferences();
+  bindMaterials();
   startHost();
 })();
 /*! Bundled license information:

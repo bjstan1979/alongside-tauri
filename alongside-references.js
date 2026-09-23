@@ -30,20 +30,23 @@ function installReferences({db,route,readBody,json}){
     chapter INTEGER NOT NULL DEFAULT 0,block INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user,note_uid,reference_id));
     CREATE INDEX IF NOT EXISTS reference_owner ON reference_assets(user,id);`);
-  const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
+  const columns=db.prepare('PRAGMA table_info(reference_assets)').all().map(c=>c.name);
+  if(!columns.includes('origin_task_run'))db.exec('ALTER TABLE reference_assets ADD COLUMN origin_task_run TEXT');
+  if(!columns.includes('retained'))db.exec('ALTER TABLE reference_assets ADD COLUMN retained INTEGER NOT NULL DEFAULT 0');
+  const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document,origin_task_run'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
   const getLink=(user,uid,id)=>db.prepare('SELECT * FROM note_references WHERE user=? AND note_uid=? AND reference_id=?').get(user,identity(uid),identity(id));
   function scope(user,uid){
     identity(uid);
     const owner=db.prepare('SELECT user FROM notes WHERE note_uid=?').get(uid);
     if(owner && owner.user!==user)fail('笔记不存在。',404);
   }
-  const metadata=row=>({id:row.id,name:row.name,kind:row.kind,mime:row.mime,size:row.size,title:row.document?JSON.parse(row.document).title:row.name,shared:!!row.shared,chapter:row.chapter||0,block:row.block||0});
+  const metadata=row=>({id:row.id,name:row.name,kind:row.kind,mime:row.mime,size:row.size,title:row.document?JSON.parse(row.document).title:row.name,shared:!!row.shared,chapter:row.chapter||0,block:row.block||0,origin_task_run:row.origin_task_run||null});
   const register=(method,url,fn)=>route(method,'/api/references'+url,async ctx=>{
     try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'资料处理失败，请检查文件格式后重试。'});}
   });
   register('GET','',({USER,u})=>{
     const uid=u.searchParams.get('note_uid');scope(USER,uid);
-    return {references:db.prepare('SELECT a.id,a.name,a.kind,a.mime,a.size,json_extract(a.document,\'$.title\') title,n.shared,n.chapter,n.block FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? ORDER BY a.created_at,a.id').all(USER,uid).map(row=>({...metadata(row),title:row.title||row.name}))};
+    return {references:db.prepare('SELECT a.id,a.name,a.kind,a.mime,a.size,a.origin_task_run,json_extract(a.document,\'$.title\') title,n.shared,n.chapter,n.block FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? ORDER BY a.created_at,a.id').all(USER,uid).map(row=>({...metadata(row),title:row.title||row.name}))};
   });
   register('POST','/upload',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,34*1024*1024));scope(USER,b.note_uid);
@@ -86,7 +89,7 @@ function installReferences({db,route,readBody,json}){
     db.prepare('DELETE FROM note_references WHERE user=? AND note_uid=? AND reference_id=?').run(USER,b.note_uid,b.id);
     // Shared originals are retained for historical citations, never silently
     // break a note's source links. Unsent uploads have no historical consumers.
-    if(!link.shared && !db.prepare('SELECT 1 FROM note_references WHERE reference_id=?').get(b.id))db.prepare('DELETE FROM reference_assets WHERE id=? AND user=?').run(b.id,USER);
+    if(!link.shared && !db.prepare('SELECT 1 FROM note_references WHERE reference_id=?').get(b.id))db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL').run(b.id,USER);
     return {ok:true};
   });
   register('POST','/progress',async({USER,req})=>{

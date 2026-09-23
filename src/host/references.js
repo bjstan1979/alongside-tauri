@@ -5,6 +5,7 @@ import { toggleBubble } from './bubble.js';
 import { showSourceRef } from './selection.js';
 import { parseReference } from './reference-import.js';
 import { inlineMD } from '../bn/md-import.js';
+import { renderChatMarkdown } from './chat-markdown.js';
 
 let materials=[],owner=null,reader=null,readerRequest=0,uploading=false,progressTimer=null;
 let pendingIds=new Set();
@@ -64,6 +65,7 @@ function renderTray(){
   }
   tray.hidden=!materials.length;
   $('#referenceCount').textContent=materials.length?String(materials.length):'';
+  document.dispatchEvent(new CustomEvent('alongside:materials',{detail:materials.slice()}));
 }
 export async function uploadReferences(files){
   if(uploading||state.generating||!state.booted||state.switchingWorkspace){showToast('请等当前操作结束，再添加资料。');return;}
@@ -123,6 +125,7 @@ export async function searchReferencesTool(args){
 export function closeReader(){
   readerRequest++;clearTimeout(progressTimer);reader=null;
   document.body.classList.remove('reading-open');const pane=$('#referenceReader');if(pane)pane.hidden=true;
+  document.dispatchEvent(new Event('alongside:reader-closed'));
 }
 async function persistProgress(snapshot){
   if(!snapshot || !materials.some(r=>r.id===snapshot.ref.id))return;
@@ -138,7 +141,8 @@ export async function openReference(id,chapter,block){
   if(seq!==readerRequest||!scope.current())return;
   reader={ref:data.reference,uid:scope.noteUid,chapter:data.chapter||0,block,seq,next:data.next};
   const pane=$('#referenceReader');pane.hidden=false;document.body.classList.add('reading-open');
-  $('#readerTitle').textContent=data.reference.title;$('#readerMeta').textContent=data.image?'图片资料':'文字阅读版 · 原文只读';
+  document.dispatchEvent(new CustomEvent('alongside:reader-open',{detail:data.reference}));
+  $('#readerTitle').textContent=data.reference.title;$('#readerMeta').textContent=data.reference.origin_task_run?'任务成果 · 原文只读':data.image?'图片资料':'文字阅读版 · 原文只读';
   const select=$('#readerChapter');select.replaceChildren();select.hidden=!!data.image;
   $('#readerStart').hidden=!!data.image;
   for(const c of data.toc||[]){const option=el('option','',c.title);option.value=c.index;select.appendChild(option);}select.value=String(chapter);
@@ -152,22 +156,20 @@ export async function openReference(id,chapter,block){
   persistProgress(reader).catch(e=>{$('#readerLocation').textContent='阅读位置未保存：'+e.message;});
 }
 function appendBlocks(blocks){
-  for(const b of blocks){const node=el(b.type==='li'?'p':b.type,'reader-block'+(b.type==='li'?' reader-list':''),b.text);if(reader?.ref.kind==='md'&&b.type!=='pre')node.innerHTML=inlineMD(b.text);node.dataset.block=b.index;$('#readerContent').appendChild(node);}
+  for(const b of blocks){const result=!!reader?.ref.origin_task_run;const node=el(result?'div':b.type==='li'?'p':b.type,'reader-block'+(result?' chat-markdown':'')+(b.type==='li'?' reader-list':''),b.text);if(result)node.innerHTML=renderChatMarkdown(b.text);else if(reader?.ref.kind==='md'&&b.type!=='pre')node.innerHTML=inlineMD(b.text);node.dataset.block=b.index;$('#readerContent').appendChild(node);}
 }
 function openHashReference(){
   const p=new URLSearchParams(location.hash.slice(1)),id=p.get('reference');if(!/^ref-[a-f0-9-]{36}$/.test(id||''))return;
   openedHash=location.hash;openReference(id,Number(p.get('chapter')||0),Number(p.get('block')||0)).catch(e=>showToast(e.message));
 }
 export function bindReferences(){
-  const input=$('#referenceFile');$('#attachBtn').addEventListener('click',()=>input.click());$('#referencesBtn').addEventListener('click',async()=>{
-    toggleBubble(true);try{await refreshReferences();if(!materials.length)input.click();else $('#referenceTray').scrollIntoView({block:'nearest'});}catch(e){showToast(e.message);}
-  });
+  const input=$('#referenceFile');$('#attachBtn').addEventListener('click',()=>input.click());$('#referencesBtn').addEventListener('click',()=>document.dispatchEvent(new Event('alongside:open-materials')));
   input.addEventListener('change',()=>{uploadReferences([...input.files]);input.value='';});
   bInput.addEventListener('paste',e=>{const files=[...(e.clipboardData?.files||[])];if(files.length){e.preventDefault();uploadReferences(files);}});
   const bubble=$('#bubble');bubble.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();bubble.classList.add('reference-drag');}});
   bubble.addEventListener('dragleave',()=>bubble.classList.remove('reference-drag'));
   bubble.addEventListener('drop',e=>{bubble.classList.remove('reference-drag');if(e.dataTransfer?.files.length){e.preventDefault();uploadReferences([...e.dataTransfer.files]);}});
-  $('#readerClose').addEventListener('click',()=>{persistProgress(reader).catch(e=>showToast(e.message));closeReader();});
+  $('#readerClose').addEventListener('click',()=>{persistProgress(reader).catch(e=>showToast(e.message));closeReader();document.dispatchEvent(new Event('alongside:close-materials'));});
   $('#readerChapter').addEventListener('change',()=>openReference(reader.ref.id,Number($('#readerChapter').value),0).catch(e=>showToast(e.message)));
   $('#readerStart').addEventListener('click',()=>openReference(reader.ref.id,reader.chapter,0).catch(e=>showToast(e.message)));
   $('#readerMore').addEventListener('click',async()=>{

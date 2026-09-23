@@ -101,9 +101,28 @@
   <div class="notes-foot">点击加载到工作区；删除需二次确认，当前笔记不可删。</div>
 </div>
 
+<aside id="materialsPanel" class="materials-panel" aria-label="资料与任务" hidden>
+  <div id="materialsResize" class="materials-resize" role="separator" tabindex="0" aria-label="调整资料侧栏宽度"></div>
+  <header class="materials-head"><h2>资料与任务</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" aria-label="收起资料与任务">›</button></header>
+  <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button></nav>
+  <p id="materialsStatus" class="materials-status" role="status"></p>
+  <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsUpload" title="上传图片、MD、EPUB" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
+  <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><div id="tasksList"></div></section>
+  <form id="taskForm" class="task-form" hidden>
+    <h3>预先安排的任务</h3><label>任务名称<input name="title" maxlength="120" required placeholder="例如：整理红学研究资料"></label>
+    <label>要做什么<textarea name="instruction" maxlength="6000" rows="5" required placeholder="说明问题、希望得到的成果和范围。"></textarea></label>
+    <fieldset><legend>允许使用的资料（最多8份）</legend><div id="taskReferences"></div></fieldset>
+    <label class="task-check"><input type="checkbox" name="web" checked>允许搜索和读取公开网页</label>
+    <label>Google 模型<select name="model" required></select></label><label>思考等级<select name="effort"><option value="">模型默认</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label>
+    <label>执行方式<select name="when"><option value="draft">先保存，稍后执行</option><option value="now">立即执行</option><option value="schedule">指定时间（单次）</option></select></label><label id="taskTimeLabel" hidden>执行时间（本机时区）<input type="datetime-local" name="due"></label>
+    <p class="materials-help">后台使用已同步的名字与人格；开始时固定笔记和所选资料。最长10分钟、最多16次工具调用。关闭网页不影响执行，但电脑与服务必须保持运行。成果不自动加入正文。</p>
+    <div class="materials-actions"><button type="button" id="taskFormBack">返回任务</button><button type="submit" id="taskSave">保存任务</button></div>
+  </form>
+  <section id="taskRunView" class="materials-view" hidden></section>
+</aside>
 <aside id="referenceReader" class="reference-reader" aria-label="参考资料阅读区" hidden>
   <header class="reader-head"><div><span class="eyebrow">一起读</span><h2 id="readerTitle"></h2><p id="readerMeta"></p></div><button id="readerClose" class="icon-btn" aria-label="关闭阅读，返回笔记" title="返回笔记">×</button></header>
-  <nav class="reader-nav" aria-label="阅读导航"><select id="readerChapter" aria-label="选择章节"></select><button id="readerStart" title="回到本章开头" aria-label="回到本章开头">↑</button><button id="readerQuote" disabled>聊聊这段</button></nav>
+  <nav class="reader-nav" aria-label="阅读导航"><select id="readerChapter" aria-label="选择章节"></select><button id="readerStart" title="回到本章开头" aria-label="回到本章开头">↑</button><button id="readerQuote" disabled>聊聊这段</button></nav><div id="readerTaskActions" class="materials-actions" hidden></div>
   <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文"></article>
   <footer class="reader-foot"><span id="readerLocation" role="status"></span><button id="readerMore" hidden>继续读取</button></footer>
 </aside>
@@ -164,6 +183,7 @@
       <label>想保留什么<textarea name="preserve" maxlength="600" rows="2" placeholder="例如：保留口语感，暂时别润色。"></textarea></label>
       <label>下次从这里继续<textarea name="next_step" maxlength="600" rows="2" placeholder="例如：还没写完那次告别，先不急着下结论。"></textarea></label>
       <p id="agreementStatus" class="agreement-hint" role="status"></p>
+      <button type="button" id="agreementTasks" class="agreement-tasks">预先安排的任务 <span id="agreementTaskCount">查看与安排 →</span></button>
     </div>
     <footer class="agreement-foot"><button type="button" id="agreementReload" class="history-btn">重新读取</button><button type="submit" id="agreementSave" class="history-btn">保存约定</button></footer>
   </form>

@@ -14,6 +14,19 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
     const lastUser=body.request.contents.filter(c=>c.role==='user').at(-1)?.parts.map(p=>p.text||'').join('')||'';
     if(lastUser.includes('quota-test'))return json({error:'fixture-access-DO-NOT-LEAK'},429);
     const send=d=>'data: '+JSON.stringify({response:{candidates:[d]}})+'\n\n';
+    const system=body.request.systemInstruction?.parts.map(p=>p.text||'').join('')||'';
+    if(system.includes('你正在执行用户明确安排的后台任务')){
+      const response=parts.find(p=>p.functionResponse),rid=/ref-[a-f0-9-]{36}/.exec(system)?.[0];
+      const report='# 独立调研成果\n\n阅读后的 **重要结论**，保留给你选择。\n\n| 主题 | 发现 |\n| --- | --- |\n| 共读 | 慢慢理解 |\n\n<script>window.taskXSS=1</script>';
+      const output=send({content:{parts:response?[{text:report}]:[{functionCall:{name:'read_note',args:{}},thoughtSignature:'task-signature'},...(rid?[{functionCall:{name:'read_reference',args:{id:rid}},thoughtSignature:'ref-signature'}]:[])]},finishReason:'STOP'});
+      if(response){assert.equal(parts.find(p=>p.functionCall).thoughtSignature,'task-signature');assert.equal(response.functionResponse.name,'read_note');}
+      if(response&&(system.includes('task-wait')||system.includes('task-stop')))return new Response(new ReadableStream({start(c){
+        c.enqueue(new TextEncoder().encode(send({content:{parts:[{text:'正在整理…\n\n'}]}})));
+        let timer;const stop=()=>{clearTimeout(timer);c.error(o.signal.reason);};o.signal.addEventListener('abort',stop,{once:true});
+        if(!system.includes('task-stop'))timer=setTimeout(()=>{o.signal.removeEventListener('abort',stop);c.enqueue(new TextEncoder().encode(output));c.close();},2500);
+      }}));
+      return new Response(output);
+    }
     if(body.model==='gemini-3.1-flash-image'){
       assert.equal(body.request.generationConfig.candidateCount,1);
       const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1ZkAAAAASUVORK5CYII=';

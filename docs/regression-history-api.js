@@ -7,6 +7,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
   fs.copyFileSync(path.join(__dirname,'../alongside-core.js'),path.join(tmp,'alongside-core.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-antigravity.js'),path.join(tmp,'alongside-antigravity.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-references.js'),path.join(tmp,'alongside-references.js'));
+  fs.copyFileSync(path.join(__dirname,'../alongside-tasks.js'),path.join(tmp,'alongside-tasks.js'));
   const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
   const base='http://127.0.0.1:'+port,token='history-api-fixture';
   let child,db,count=0;
