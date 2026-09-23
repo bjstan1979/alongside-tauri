@@ -37,7 +37,7 @@ function reviewPage(page){
     const notice=el('p','',`将保存 ${page.blocks?.length||0} 段可读文字${page.truncated?'（已截取前面部分）':''}。不保存表单、密码、图片或登录凭据；确认后也不会自动发送给模型。`);
     const sample=el('div','current-page-sample',(page.blocks||[]).slice(0,3).map(b=>b.text).join('\n').slice(0,700));
     const actions=el('div','current-page-actions');
-    const cancel=el('button','','取消'),save=el('button','primary','保存到这篇');
+    const cancel=el('button','','取消'),save=el('button','primary','发送到资料库');
     cancel.type=save.type='button';actions.append(cancel,save);panel.append(heading,title,url,notice,sample,actions);bubble.appendChild(panel);
     function done(accept){panel.remove();cancelReview=null;resolve(accept);}
     cancelReview=()=>done(false);

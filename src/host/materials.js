@@ -1,7 +1,7 @@
 import { $,el,showToast } from './dom.js';
 import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
 import { state,workspaceScope } from './state.js';
-import { refreshReferences,openReference,closeReader } from './references.js';
+import { refreshReferences,openReference,closeReader,isReferencePending,toggleReferencePending,deleteReference } from './references.js';
 import { renderChatMarkdown } from './chat-markdown.js';
 import { offerReplyAppend } from './messages.js';
 import { avoidMaterials } from './bubble.js';
@@ -46,10 +46,21 @@ function renderMaterials(){
     const rows=materials.filter(r=>!!r.origin_task_run===result&&r.title.toLowerCase().includes(q));if(!rows.length)continue;
     if(result)rows.sort((a,b)=>(runs.find(r=>r.id===b.origin_task_run)?.finished_at||0)-(runs.find(r=>r.id===a.origin_task_run)?.finished_at||0));
     box.appendChild(el('h3','materials-group',label));
-    for(const r of rows){const run=runs.find(x=>x.id===r.origin_task_run);const item=button('',()=>openReference(r.id),'material-item');
+    for(const r of rows){const run=runs.find(x=>x.id===r.origin_task_run),row=el('div','material-row');const item=button('',()=>openReference(r.id),'material-item');
       item.append(el('span','material-icon',result?'▤':r.kind==='image'?'▧':r.kind==='webpage'?'↗':'≡'),el('span','material-title',r.title));
       if(run)item.append(el('small','materials-help',date(run.finished_at)));
-      if(run&&!run.seen)item.append(el('span','material-unread','未读'));box.append(item);
+      if(run&&!run.seen)item.append(el('span','material-unread','未读'));
+      const actions=el('div','material-row-actions');
+      const selected=isReferencePending(r.id);
+      const attach=button(selected?'取消引用':'引用',()=>toggleReferencePending(r.id),'material-select');
+      attach.setAttribute('aria-label',(selected?'取消本次引用':'在下一条消息引用')+'：'+r.title);
+      const remove=button('删除',async()=>{
+        const consequence=r.shared?'历史引用的原件仍保留。':r.origin_task_run?'对应任务记录和成果原件仍保留。':'原文件会被删除，无法从资料库恢复。';
+        if(!confirm('从这篇资料库删除「'+r.title+'」？'+consequence))return;
+        await deleteReference(r.id);
+      },'material-delete');
+      remove.setAttribute('aria-label','从资料库删除：'+r.title);
+      actions.append(attach,remove);row.append(item,actions);box.append(row);
     }
   }
   if(!box.childElementCount)box.append(el('p','materials-empty',q?'没有匹配的资料。':'把书、图片或摘录放在这里。任务完成后的成果也会留在这里，不会直接写进正文。'));
@@ -147,7 +158,7 @@ export function bindMaterials(){
   document.addEventListener('alongside:close-materials',()=>setOpen(false));
   document.addEventListener('alongside:materials',e=>{scopeChanged();materials=e.detail;renderMaterials();});
   document.addEventListener('alongside:reader-open',e=>{view='reader';setOpen(true);for(const selector of ['#materialsListView','#tasksListView','#taskForm','#taskRunView'])$(selector).hidden=true;readerActions(e.detail).catch(err=>{$('#materialsStatus').textContent=err.message;});});
-  document.addEventListener('alongside:reader-closed',()=>{readerSequence++;if(view==='reader'){view='materials';$('#materialsListView').hidden=false;}});
+  document.addEventListener('alongside:reader-closed',()=>{readerSequence++;if(view==='reader'){view='materials';$('#materialsListView').hidden=false;$('#materialsTab').setAttribute('aria-pressed','true');$('#tasksTab').setAttribute('aria-pressed','false');}});
   $('#materialsClose').addEventListener('click',()=>setOpen(false));
   $('#materialsTab').addEventListener('click',()=>switchView('materials'));$('#tasksTab').addEventListener('click',()=>switchView('tasks'));
   $('#materialsFilter').addEventListener('input',renderMaterials);$('#materialsUpload').addEventListener('click',()=>$('#referenceFile').click());

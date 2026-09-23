@@ -39,6 +39,7 @@ async function until(fn,ms=15000){const end=Date.now()+ms;while(Date.now()<end){
     }),captured);
     await pip.locator('#currentPageBtn').click();
     await pip.locator('.current-page-preview').waitFor({timeout:15000});
+    assert.equal(await pip.locator('.current-page-actions .primary').innerText(),'发送到资料库');
     await pip.screenshot({path:path.join(tmp,'current-page-preview.png')});
     assert.match(await pip.locator('.current-page-preview').innerText(),/登录后读到的研究材料/);
     assert.doesNotMatch(await pip.locator('.current-page-preview').innerText(),/secret-never-save|导航文字/);
@@ -49,6 +50,7 @@ async function until(fn,ms=15000){const end=Date.now()+ms;while(Date.now()<end){
     await pip.locator('#currentPageBtn').click();await pip.locator('.current-page-actions .primary').click();
     await until(async()=>((await refs()).length===1));
     const [ref]=await refs();assert.equal(ref.kind,'webpage');assert.equal(ref.shared,false);assert.equal(ref.source_url,`http://127.0.0.1:${sitePort}/protected`);
+    assert.equal(await pip.locator('.reference-chip').count(),0);
     const read=await fetch(`http://127.0.0.1:${appPort}/api/references/read?id=${ref.id}`,{headers}).then(r=>r.json());
     assert.match(JSON.stringify(read.blocks),/这段需要登录后才能看见/);assert.doesNotMatch(JSON.stringify(read.blocks),/secret-never-save|导航文字/);
     assert.equal((await fetch(`http://127.0.0.1:${appPort}/api/references/read?id=${ref.id}&note_uid=${uid}&shared=1`,{headers})).status,404);
@@ -61,8 +63,13 @@ async function until(fn,ms=15000){const end=Date.now()+ms;while(Date.now()<end){
     assert.equal((await pending).cancelled,true);assert.equal((await refs()).length,1);
     await pip.locator('#bInput').fill('继续陪我看这页');await pip.locator('#bSend').click();
     await pip.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('还没有接入真实模型'));
-    await pip.locator('.reference-open').click();await app.locator('#referenceReader').waitFor({state:'visible'});
+    await app.locator('#referencesBtn').click();await app.locator('.material-item').filter({hasText:'登录后读到的研究材料'}).click();await app.locator('#referenceReader').waitFor({state:'visible'});
     assert.equal(await app.locator('#readerMeta a').getAttribute('href'),ref.source_url);
+    await app.locator('#readerBack').click();assert.equal(await app.locator('.material-item').filter({hasText:'登录后读到的研究材料'}).isVisible(),true);
+    await app.locator('.material-row').filter({hasText:'登录后读到的研究材料'}).getByRole('button',{name:'在下一条消息引用'}).click();
+    await pip.locator('.reference-chip').filter({hasText:'登录后读到的研究材料'}).locator('.reference-remove').click();
+    assert.equal((await refs()).length,1);
+    assert.equal((await refs())[0].shared,false);
     await pip.close();await app.locator('#bubble').waitFor({state:'attached'});
     assert.equal(await app.locator('#bInput').count(),1);
     assert.deepEqual(errors,[]);

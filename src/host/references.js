@@ -46,26 +46,42 @@ export async function refreshReferences(){
   if(!scope.current())return;
   if(owner!==scope.noteUid){closeReader();pendingIds.clear();}
   owner=scope.noteUid;materials=data.references;
-  for(const r of materials)if(!r.shared)pendingIds.add(r.id);
   for(const id of pendingIds)if(!materials.some(r=>r.id===id))pendingIds.delete(id);
   renderTray();
   if(location.hash.startsWith('#reference=')&&openedHash!==location.hash)openHashReference();
 }
 function renderTray(){
   const tray=$('#referenceTray');if(!tray)return;tray.replaceChildren();
-  for(const r of materials){
-    const card=el('div','reference-chip'+(pendingIds.has(r.id)?' pending':''));
+  for(const r of materials.filter(r=>pendingIds.has(r.id))){
+    const card=el('div','reference-chip pending');
     const open=el('button','reference-open',(r.kind==='image'?'▧ ':r.kind==='epub'?'▤ ':r.kind==='webpage'?'↗ ':'≡ ')+r.title);open.type='button';open.title='打开 '+r.name;open.addEventListener('click',()=>openReference(r.id).catch(e=>showToast(e.message)));card.appendChild(open);
-    const send=el('button','reference-mark',pendingIds.has(r.id)?'待发送':'引用');send.type='button';send.title=pendingIds.has(r.id)?'取消本次附带':'在下一条消息附带此资料';send.setAttribute('aria-label',send.title+'：'+r.name);send.addEventListener('click',()=>{if(state.generating)return;if(pendingIds.has(r.id))pendingIds.delete(r.id);else pendingIds.add(r.id);renderTray();});card.appendChild(send);
-    const remove=el('button','reference-remove','×');remove.type='button';remove.title='从这篇笔记移除资料';remove.setAttribute('aria-label',remove.title+'：'+r.name);remove.addEventListener('click',async()=>{
-      if(state.generating||uploading){showToast('请等当前操作结束。');return;}
-      if(r.shared&&!confirm('从当前笔记移除「'+r.name+'」？历史引用的原文件仍保留。'))return;
-      const scope=currentScope();try{await request('',{method:'DELETE',body:JSON.stringify({note_uid:scope.noteUid,id:r.id})});if(scope.current()){pendingIds.delete(r.id);if(reader?.ref.id===r.id)closeReader();await refreshReferences();}}catch(e){showToast(e.message);}
-    });card.appendChild(remove);tray.appendChild(card);
+    card.appendChild(el('span','reference-mark','待引用'));
+    const remove=el('button','reference-remove','×');remove.type='button';remove.title='取消本次引用，不删除资料';remove.setAttribute('aria-label',remove.title+'：'+r.name);remove.addEventListener('click',()=>{if(state.generating)return;pendingIds.delete(r.id);if(state.referenceQuote?.id===r.id)$('#bRefX').click();renderTray();});card.appendChild(remove);tray.appendChild(card);
   }
-  tray.hidden=!materials.length;
+  tray.hidden=!tray.childElementCount;
   $('#referenceCount').textContent=materials.length?String(materials.length):'';
   document.dispatchEvent(new CustomEvent('alongside:materials',{detail:materials.slice()}));
+}
+export function isReferencePending(id){return pendingIds.has(id);}
+export function toggleReferencePending(id){
+  if(state.generating||uploading)throw new Error('请等当前操作结束。');
+  if(!materials.some(r=>r.id===id))throw new Error('这份资料已不在当前资料库。');
+  if(pendingIds.has(id)){
+    pendingIds.delete(id);
+    if(state.referenceQuote?.id===id)$('#bRefX').click();
+  }else pendingIds.add(id);
+  renderTray();
+}
+export async function deleteReference(id){
+  if(state.generating||uploading)throw new Error('请等当前操作结束。');
+  if(!materials.some(r=>r.id===id))throw new Error('这份资料已不在当前资料库。');
+  const scope=currentScope();
+  await request('',{method:'DELETE',body:JSON.stringify({note_uid:scope.noteUid,id})});
+  if(!scope.current())return;
+  pendingIds.delete(id);
+  if(state.referenceQuote?.id===id)$('#bRefX').click();
+  if(reader?.ref.id===id)closeReader();
+  await refreshReferences();
 }
 export async function uploadReferences(files){
   if(uploading||state.generating||!state.booted||state.switchingWorkspace){showToast('请等当前操作结束，再添加资料。');return;}
@@ -75,9 +91,11 @@ export async function uploadReferences(files){
   try{
     for(const file of files){
       const payload=await parseReference(file);if(!scope.current())throw new Error('笔记已切换，未继续添加资料。');
-      await post('/upload',{...payload,note_uid:scope.noteUid});
+      const result=await post('/upload',{...payload,note_uid:scope.noteUid});
       if(!scope.current())throw new Error('资料已保留在原来的笔记，未带入新笔记。');
       await refreshReferences();
+      if(!scope.current())throw new Error('资料已保留在原来的笔记，未带入新笔记。');
+      pendingIds.add(result.reference.id);renderTray();
     }
     $('#referenceStatus').textContent='已放在这里。发送时，相关内容会交给你配置的模型。';
   }catch(e){if(scope.current())$('#referenceStatus').textContent=e.message;showToast(e.message);}
@@ -195,6 +213,7 @@ export function bindReferences(){
   const bubble=$('#bubble');bubble.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();bubble.classList.add('reference-drag');}});
   bubble.addEventListener('dragleave',()=>bubble.classList.remove('reference-drag'));
   bubble.addEventListener('drop',e=>{bubble.classList.remove('reference-drag');if(e.dataTransfer?.files.length){e.preventDefault();uploadReferences([...e.dataTransfer.files]);}});
+  $('#readerBack').addEventListener('click',()=>{persistProgress(reader).catch(e=>showToast(e.message));closeReader();});
   $('#readerClose').addEventListener('click',()=>{persistProgress(reader).catch(e=>showToast(e.message));closeReader();document.dispatchEvent(new Event('alongside:close-materials'));});
   $('#readerChapter').addEventListener('change',()=>openReference(reader.ref.id,Number($('#readerChapter').value),0).catch(e=>showToast(e.message)));
   $('#readerStart').addEventListener('click',()=>openReference(reader.ref.id,reader.chapter,0).catch(e=>showToast(e.message)));

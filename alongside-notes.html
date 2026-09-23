@@ -104,7 +104,7 @@
 <aside id="materialsPanel" class="materials-panel" aria-label="资料与任务" hidden>
   <div id="materialsResize" class="materials-resize" role="separator" tabindex="0" aria-label="调整资料侧栏宽度"></div>
   <header class="materials-head"><h2>资料与任务</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" aria-label="收起资料与任务">›</button></header>
-  <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button></nav>
+  <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料库</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button></nav>
   <p id="materialsStatus" class="materials-status" role="status"></p>
   <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsUpload" title="上传图片、MD、EPUB" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
   <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><div id="tasksList"></div></section>
@@ -124,7 +124,7 @@
   <section id="taskRunView" class="materials-view" hidden></section>
 </aside>
 <aside id="referenceReader" class="reference-reader" aria-label="参考资料阅读区" hidden>
-  <header class="reader-head"><div><span class="eyebrow">一起读</span><h2 id="readerTitle"></h2><p id="readerMeta"></p></div><button id="readerClose" class="icon-btn" aria-label="关闭阅读，返回笔记" title="返回笔记">×</button></header>
+  <header class="reader-head"><div><button id="readerBack" class="reader-back" type="button" aria-label="返回资料库列表">← 资料库</button><h2 id="readerTitle"></h2><p id="readerMeta"></p></div><button id="readerClose" class="icon-btn" aria-label="关闭资料侧栏，返回笔记" title="关闭资料侧栏">×</button></header>
   <nav class="reader-nav" aria-label="阅读导航"><select id="readerChapter" aria-label="选择章节"></select><button id="readerStart" title="回到本章开头" aria-label="回到本章开头">↑</button><button id="readerQuote" disabled>聊聊这段</button></nav><div id="readerTaskActions" class="materials-actions" hidden></div>
   <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文"></article>
   <footer class="reader-foot"><span id="readerLocation" role="status"></span><button id="readerMore" hidden>继续读取</button></footer>

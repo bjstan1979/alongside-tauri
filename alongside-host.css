@@ -3120,6 +3120,9 @@ body[data-theme=night] #revisionDialog {
   color: var(--accent);
   white-space: nowrap;
 }
+.reference-chip span.reference-mark {
+  padding: 6px;
+}
 .reference-chip .reference-remove {
   font-size: 16px;
 }
@@ -3174,6 +3177,17 @@ body[data-theme=night] #revisionDialog {
   font: 600 21px/1.5 var(--font-serif);
   margin: 5px 0;
   overflow-wrap: anywhere;
+}
+.reader-head .reader-back {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: 11px var(--font);
+  padding: 0;
+  cursor: pointer;
+}
+.reader-head .reader-back:hover {
+  text-decoration: underline;
 }
 .reader-head p {
   font-size: 11px;
@@ -3472,17 +3486,48 @@ body[data-theme=night] #revisionDialog {
   color: var(--ink-3);
   margin: 24px 0 9px;
 }
+.material-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
 .material-item {
   display: flex;
   gap: 10px;
   align-items: center;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 11px 4px;
   border: 0;
-  border-bottom: 1px solid var(--line);
   background: transparent;
   text-align: left;
   color: var(--ink);
+}
+.material-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.material-row-actions button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 11px;
+  padding: 5px 6px;
+  border-radius: 4px;
+}
+.material-row-actions .material-select {
+  color: var(--accent);
+}
+.material-row-actions .material-delete:hover {
+  color: #9b4d3c;
+  background: #f4e4df;
+}
+body[data-theme=night] .material-row-actions .material-delete:hover {
+  color: #e7ae9e;
+  background: #46302c;
 }
 .material-title {
   flex: 1;

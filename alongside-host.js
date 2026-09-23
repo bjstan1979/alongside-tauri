@@ -7339,7 +7339,6 @@ ${md2}
     }
     owner2 = scope.noteUid;
     materials = data.references;
-    for (const r of materials) if (!r.shared) pendingIds.add(r.id);
     for (const id of pendingIds) if (!materials.some((r) => r.id === id)) pendingIds.delete(id);
     renderTray();
     if (location.hash.startsWith("#reference=") && openedHash !== location.hash) openHashReference();
@@ -7348,52 +7347,53 @@ ${md2}
     const tray = $("#referenceTray");
     if (!tray) return;
     tray.replaceChildren();
-    for (const r of materials) {
-      const card = el("div", "reference-chip" + (pendingIds.has(r.id) ? " pending" : ""));
+    for (const r of materials.filter((r2) => pendingIds.has(r2.id))) {
+      const card = el("div", "reference-chip pending");
       const open = el("button", "reference-open", (r.kind === "image" ? "\u25A7 " : r.kind === "epub" ? "\u25A4 " : r.kind === "webpage" ? "\u2197 " : "\u2261 ") + r.title);
       open.type = "button";
       open.title = "\u6253\u5F00 " + r.name;
       open.addEventListener("click", () => openReference(r.id).catch((e) => showToast(e.message)));
       card.appendChild(open);
-      const send2 = el("button", "reference-mark", pendingIds.has(r.id) ? "\u5F85\u53D1\u9001" : "\u5F15\u7528");
-      send2.type = "button";
-      send2.title = pendingIds.has(r.id) ? "\u53D6\u6D88\u672C\u6B21\u9644\u5E26" : "\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u9644\u5E26\u6B64\u8D44\u6599";
-      send2.setAttribute("aria-label", send2.title + "\uFF1A" + r.name);
-      send2.addEventListener("click", () => {
-        if (state.generating) return;
-        if (pendingIds.has(r.id)) pendingIds.delete(r.id);
-        else pendingIds.add(r.id);
-        renderTray();
-      });
-      card.appendChild(send2);
+      card.appendChild(el("span", "reference-mark", "\u5F85\u5F15\u7528"));
       const remove = el("button", "reference-remove", "\xD7");
       remove.type = "button";
-      remove.title = "\u4ECE\u8FD9\u7BC7\u7B14\u8BB0\u79FB\u9664\u8D44\u6599";
+      remove.title = "\u53D6\u6D88\u672C\u6B21\u5F15\u7528\uFF0C\u4E0D\u5220\u9664\u8D44\u6599";
       remove.setAttribute("aria-label", remove.title + "\uFF1A" + r.name);
-      remove.addEventListener("click", async () => {
-        if (state.generating || uploading) {
-          showToast("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\u3002");
-          return;
-        }
-        if (r.shared && !confirm("\u4ECE\u5F53\u524D\u7B14\u8BB0\u79FB\u9664\u300C" + r.name + "\u300D\uFF1F\u5386\u53F2\u5F15\u7528\u7684\u539F\u6587\u4EF6\u4ECD\u4FDD\u7559\u3002")) return;
-        const scope = currentScope();
-        try {
-          await request("", { method: "DELETE", body: JSON.stringify({ note_uid: scope.noteUid, id: r.id }) });
-          if (scope.current()) {
-            pendingIds.delete(r.id);
-            if (reader?.ref.id === r.id) closeReader();
-            await refreshReferences();
-          }
-        } catch (e) {
-          showToast(e.message);
-        }
+      remove.addEventListener("click", () => {
+        if (state.generating) return;
+        pendingIds.delete(r.id);
+        if (state.referenceQuote?.id === r.id) $("#bRefX").click();
+        renderTray();
       });
       card.appendChild(remove);
       tray.appendChild(card);
     }
-    tray.hidden = !materials.length;
+    tray.hidden = !tray.childElementCount;
     $("#referenceCount").textContent = materials.length ? String(materials.length) : "";
     document.dispatchEvent(new CustomEvent("alongside:materials", { detail: materials.slice() }));
+  }
+  function isReferencePending(id) {
+    return pendingIds.has(id);
+  }
+  function toggleReferencePending(id) {
+    if (state.generating || uploading) throw new Error("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\u3002");
+    if (!materials.some((r) => r.id === id)) throw new Error("\u8FD9\u4EFD\u8D44\u6599\u5DF2\u4E0D\u5728\u5F53\u524D\u8D44\u6599\u5E93\u3002");
+    if (pendingIds.has(id)) {
+      pendingIds.delete(id);
+      if (state.referenceQuote?.id === id) $("#bRefX").click();
+    } else pendingIds.add(id);
+    renderTray();
+  }
+  async function deleteReference(id) {
+    if (state.generating || uploading) throw new Error("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\u3002");
+    if (!materials.some((r) => r.id === id)) throw new Error("\u8FD9\u4EFD\u8D44\u6599\u5DF2\u4E0D\u5728\u5F53\u524D\u8D44\u6599\u5E93\u3002");
+    const scope = currentScope();
+    await request("", { method: "DELETE", body: JSON.stringify({ note_uid: scope.noteUid, id }) });
+    if (!scope.current()) return;
+    pendingIds.delete(id);
+    if (state.referenceQuote?.id === id) $("#bRefX").click();
+    if (reader?.ref.id === id) closeReader();
+    await refreshReferences();
   }
   async function uploadReferences(files) {
     if (uploading || state.generating || !state.booted || state.switchingWorkspace) {
@@ -7415,9 +7415,12 @@ ${md2}
       for (const file of files) {
         const payload = await parseReference(file);
         if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u672A\u7EE7\u7EED\u6DFB\u52A0\u8D44\u6599\u3002");
-        await post("/upload", { ...payload, note_uid: scope.noteUid });
+        const result = await post("/upload", { ...payload, note_uid: scope.noteUid });
         if (!scope.current()) throw new Error("\u8D44\u6599\u5DF2\u4FDD\u7559\u5728\u539F\u6765\u7684\u7B14\u8BB0\uFF0C\u672A\u5E26\u5165\u65B0\u7B14\u8BB0\u3002");
         await refreshReferences();
+        if (!scope.current()) throw new Error("\u8D44\u6599\u5DF2\u4FDD\u7559\u5728\u539F\u6765\u7684\u7B14\u8BB0\uFF0C\u672A\u5E26\u5165\u65B0\u7B14\u8BB0\u3002");
+        pendingIds.add(result.reference.id);
+        renderTray();
       }
       $("#referenceStatus").textContent = "\u5DF2\u653E\u5728\u8FD9\u91CC\u3002\u53D1\u9001\u65F6\uFF0C\u76F8\u5173\u5185\u5BB9\u4F1A\u4EA4\u7ED9\u4F60\u914D\u7F6E\u7684\u6A21\u578B\u3002";
     } catch (e) {
@@ -7627,6 +7630,10 @@ ${md2}
         e.preventDefault();
         uploadReferences([...e.dataTransfer.files]);
       }
+    });
+    $("#readerBack").addEventListener("click", () => {
+      persistProgress(reader).catch((e) => showToast(e.message));
+      closeReader();
     });
     $("#readerClose").addEventListener("click", () => {
       persistProgress(reader).catch((e) => showToast(e.message));
@@ -8570,7 +8577,7 @@ ${md2}
       const notice = el("p", "", `\u5C06\u4FDD\u5B58 ${page.blocks?.length || 0} \u6BB5\u53EF\u8BFB\u6587\u5B57${page.truncated ? "\uFF08\u5DF2\u622A\u53D6\u524D\u9762\u90E8\u5206\uFF09" : ""}\u3002\u4E0D\u4FDD\u5B58\u8868\u5355\u3001\u5BC6\u7801\u3001\u56FE\u7247\u6216\u767B\u5F55\u51ED\u636E\uFF1B\u786E\u8BA4\u540E\u4E5F\u4E0D\u4F1A\u81EA\u52A8\u53D1\u9001\u7ED9\u6A21\u578B\u3002`);
       const sample = el("div", "current-page-sample", (page.blocks || []).slice(0, 3).map((b) => b.text).join("\n").slice(0, 700));
       const actions = el("div", "current-page-actions");
-      const cancel = el("button", "", "\u53D6\u6D88"), save2 = el("button", "primary", "\u4FDD\u5B58\u5230\u8FD9\u7BC7");
+      const cancel = el("button", "", "\u53D6\u6D88"), save2 = el("button", "primary", "\u53D1\u9001\u5230\u8D44\u6599\u5E93");
       cancel.type = save2.type = "button";
       actions.append(cancel, save2);
       panel.append(heading2, title, url, notice, sample, actions);
@@ -12776,12 +12783,24 @@ ${md2}
       if (result) rows.sort((a, b) => (runs.find((r) => r.id === b.origin_task_run)?.finished_at || 0) - (runs.find((r) => r.id === a.origin_task_run)?.finished_at || 0));
       box.appendChild(el("h3", "materials-group", label));
       for (const r of rows) {
-        const run = runs.find((x) => x.id === r.origin_task_run);
+        const run = runs.find((x) => x.id === r.origin_task_run), row = el("div", "material-row");
         const item = button("", () => openReference(r.id), "material-item");
         item.append(el("span", "material-icon", result ? "\u25A4" : r.kind === "image" ? "\u25A7" : r.kind === "webpage" ? "\u2197" : "\u2261"), el("span", "material-title", r.title));
         if (run) item.append(el("small", "materials-help", date(run.finished_at)));
         if (run && !run.seen) item.append(el("span", "material-unread", "\u672A\u8BFB"));
-        box.append(item);
+        const actions = el("div", "material-row-actions");
+        const selected = isReferencePending(r.id);
+        const attach = button(selected ? "\u53D6\u6D88\u5F15\u7528" : "\u5F15\u7528", () => toggleReferencePending(r.id), "material-select");
+        attach.setAttribute("aria-label", (selected ? "\u53D6\u6D88\u672C\u6B21\u5F15\u7528" : "\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u5F15\u7528") + "\uFF1A" + r.title);
+        const remove = button("\u5220\u9664", async () => {
+          const consequence = r.shared ? "\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : r.origin_task_run ? "\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : "\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002";
+          if (!confirm("\u4ECE\u8FD9\u7BC7\u8D44\u6599\u5E93\u5220\u9664\u300C" + r.title + "\u300D\uFF1F" + consequence)) return;
+          await deleteReference(r.id);
+        }, "material-delete");
+        remove.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + r.title);
+        actions.append(attach, remove);
+        row.append(item, actions);
+        box.append(row);
       }
     }
     if (!box.childElementCount) box.append(el("p", "materials-empty", q ? "\u6CA1\u6709\u5339\u914D\u7684\u8D44\u6599\u3002" : "\u628A\u4E66\u3001\u56FE\u7247\u6216\u6458\u5F55\u653E\u5728\u8FD9\u91CC\u3002\u4EFB\u52A1\u5B8C\u6210\u540E\u7684\u6210\u679C\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u4F1A\u76F4\u63A5\u5199\u8FDB\u6B63\u6587\u3002"));
@@ -13040,6 +13059,8 @@ ${md2}
       if (view === "reader") {
         view = "materials";
         $("#materialsListView").hidden = false;
+        $("#materialsTab").setAttribute("aria-pressed", "true");
+        $("#tasksTab").setAttribute("aria-pressed", "false");
       }
     });
     $("#materialsClose").addEventListener("click", () => setOpen(false));
