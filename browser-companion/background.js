@@ -2,9 +2,11 @@
 const APP_HOSTS = new Set(['localhost:8443','127.0.0.1:8443','192.168.0.70:8443','localhost:8787','127.0.0.1:8787']);
 function allowedApp(sender) {
   try {
-    const url = new URL(sender.url || '');
+    // Chrome documents sender.url as optional; content scripts also provide
+    // the owning tab URL. Never trust a URL supplied by the message body.
+    const url = new URL(sender.url || sender.tab?.url || '');
     return APP_HOSTS.has(url.host) && /^(https?:)$/.test(url.protocol) &&
-      url.pathname.endsWith('/alongside-notes.html');
+      (url.pathname === '/' || url.pathname === '/alongside-notes.html');
   } catch { return false; }
 }
 function captureVisiblePage() {
@@ -46,7 +48,11 @@ function captureVisiblePage() {
   return {title,url,blocks,truncated:chars >= 300000 || blocks.length >= 3000};
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type !== 'capture-current-page' || !allowedApp(sender)) return;
+  if (message?.type !== 'capture-current-page') return;
+  if (!allowedApp(sender)) {
+    sendResponse({ok:false,error:'扩展拒绝了并肩页面：当前地址不在连接组件的允许清单中。请核对地址并重新加载扩展。'});
+    return;
+  }
   (async () => {
     const normal = await chrome.windows.getLastFocused({windowTypes:['normal']});
     const [tab] = await chrome.tabs.query({active:true,windowId:normal.id});

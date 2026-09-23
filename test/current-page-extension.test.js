@@ -9,9 +9,9 @@ test('current-page extension only accepts Alongside messages and never receives 
   const manifest=JSON.parse(fs.readFileSync(path.join(root,'browser-companion/manifest.json'),'utf8'));
   assert.ok(manifest.content_scripts[0].matches.includes('https://192.168.0.70:8443/*'));
   assert.ok(!manifest.permissions.includes('cookies'));
-  let listener,request,posted;
+  let listener,request,posted,runtimeReply={ok:true,page:{title:'资料',blocks:[{type:'p',text:'正文'}]}};
   const window={addEventListener(type,fn){if(type==='message')listener=fn;},postMessage(value,origin){posted={value,origin};}};
-  const chrome={runtime:{async sendMessage(value){request=value;return {ok:true,page:{title:'资料',blocks:[{type:'p',text:'正文'}]}};}}};
+  const chrome={runtime:{async sendMessage(value){request=value;return runtimeReply;}}};
   const source=fs.readFileSync(path.join(root,'browser-companion/alongside.js'),'utf8');
   vm.runInNewContext(source,{window,chrome,location:{origin:'https://192.168.0.70:8443'}});
   const id='11111111-1111-4111-8111-111111111111';
@@ -22,6 +22,10 @@ test('current-page extension only accepts Alongside messages and never receives 
   assert.equal(posted.origin,'https://192.168.0.70:8443');
   assert.equal(posted.value.id,id);
   assert.equal(JSON.stringify(posted.value).includes('must-not-leave'),false);
+  runtimeReply=undefined;
+  await listener({source:window,origin:'https://192.168.0.70:8443',data:{channel:'alongside-current-page-v1',type:'capture',id}});
+  assert.equal(posted.value.reply.ok,false);
+  assert.match(posted.value.reply.error,/扩展后台没有回应/);
 });
 
 test('current-page background enforces sender and target tab boundaries',async()=>{
@@ -38,14 +42,21 @@ test('current-page background enforces sender and target tab boundaries',async()
     const keep=listener({type:'capture-current-page'},sender,resolve);
     if(keep!==true)resolve(undefined);
   });
-  assert.equal(await ask({url:'https://other.example/alongside-notes.html'}),undefined);
+  const denied=await ask({url:'https://other.example/alongside-notes.html'});
+  assert.equal(denied.ok,false);assert.match(denied.error,/允许清单/);
   assert.equal(queried,0);
   const sender={url:'https://192.168.0.70:8443/alongside-notes.html'};
   assert.equal((await ask(sender)).ok,true);
   assert.equal(executions,1);
+  assert.equal((await ask({url:'https://192.168.0.70:8443/'})).ok,true);
+  assert.equal(executions,2);
+  assert.equal((await ask({url:'http://localhost:8787/'})).ok,true);
+  assert.equal(executions,3);
+  assert.equal((await ask({tab:{url:sender.url}})).ok,true);
+  assert.equal(executions,4);
   target='https://192.168.0.70:8443/alongside-notes.html';
   const own=await ask(sender);assert.equal(own.ok,false);assert.match(own.error,/当前标签页是并肩/);
-  assert.equal(executions,1);
+  assert.equal(executions,4);
   target='chrome://settings/';
-  const browserPage=await ask(sender);assert.equal(browserPage.ok,false);assert.equal(executions,1);
+  const browserPage=await ask(sender);assert.equal(browserPage.ok,false);assert.equal(executions,4);
 });

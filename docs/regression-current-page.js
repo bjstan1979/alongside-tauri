@@ -20,7 +20,7 @@ async function until(fn,ms=15000){const end=Date.now()+ms;while(Date.now()<end){
     context=await chromium.launchPersistentContext(path.join(tmp,'chrome-profile'),{executablePath:'/usr/bin/google-chrome',headless:false,viewport:{width:1440,height:960}});
     const app=context.pages()[0]||await context.newPage(),errors=[];app.on('pageerror',e=>errors.push(e.message));
     await tb(app,token);await app.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
-    await app.goto(`http://127.0.0.1:${appPort}/alongside-notes.html`,{waitUntil:'domcontentloaded'});await tb.waitSettled(app);
+    await app.goto(`http://127.0.0.1:${appPort}/`,{waitUntil:'domcontentloaded'});await tb.waitSettled(app);
     await app.evaluate(()=>toolSaveNote(null,true));const uid=await app.evaluate(()=>state.noteUid);
     await app.locator('#pipBtn').click();
     await until(()=>context.pages().some(p=>p!==app&&p.url().startsWith('about:blank')));
