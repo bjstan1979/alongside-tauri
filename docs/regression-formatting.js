@@ -66,13 +66,36 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    const textColor=await bar.locator('button').first().evaluate(e=>getComputedStyle(e).color);
    assert.equal(textColor,'rgb(63, 63, 63)','portal controls keep readable dark text on the menu surface');
    await page.screenshot({path:path.join(tmp,'formatting-'+theme+'.png')});
+   // The block-type dropdown has its own surface; the opaque bar cannot cover it.
+   await bar.locator('button').first().click();
+   const typeMenu=page.locator('.bn-select');await typeMenu.waitFor({state:'visible'});
+   await page.waitForFunction(()=>{let e=document.querySelector('.bn-select');if(!e)return false;for(;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.99)return false;return true;});
+   const menuSurface=await typeMenu.evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,classes:e.className,items:[...e.querySelectorAll('[role="menuitem"]')].map(i=>({text:i.textContent,color:getComputedStyle(i).color}))}));
+   console.log('Block-type menu '+theme+': '+JSON.stringify(menuSurface));
+   await page.screenshot({path:path.join(tmp,'block-type-'+theme+'.png')});
+   assert.equal(menuSurface.background,barColor,'block-type dropdown matches the opaque toolbar surface');
+   assert.equal(menuSurface.color,textColor,'block-type dropdown text stays readable');
+   assert.ok(menuSurface.items.length>2);assert.ok(menuSurface.items.every(i=>i.color===textColor));
+   await typeMenu.getByRole('menuitem',{name:theme==='paper'?'Paragraph':'Heading 2',exact:true}).click();
+   assert.equal((await doc())[1].type,theme==='paper'?'paragraph':'heading','dropdown selection still changes the block type');
+   await typeMenu.waitFor({state:'hidden'});
    await page.evaluate(()=>{const ed=__alongsideBN._editor;ed.setTextCursorPosition(ed.document.at(-1),'end');ed.focus();});
    await page.keyboard.press('Enter');await page.keyboard.type('/');
    const menu=page.locator('.bn-suggestion-menu');await menu.waitFor({state:'visible'});
    assert.equal(await menu.evaluate(e=>getComputedStyle(e).backgroundColor),barColor,'formatting toolbar matches slash menu surface');
    await page.keyboard.press('Escape');await page.keyboard.press('Backspace');
   }
-  console.log('PASS: selection toolbar has the same opaque surface as slash menu in day/night themes');
+  console.log('PASS: toolbar and block-type dropdown match the opaque slash menu in day/night; type selection works');
+  await page.setViewportSize({width:390,height:844});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+  if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
+  await page.evaluate(()=>document.body.dataset.theme='paper');await select(1);
+  const mobileBar=page.locator('.bn-formatting-toolbar');await mobileBar.waitFor({state:'visible'});
+  await mobileBar.locator('button').first().click();
+  const mobileMenu=page.locator('.bn-select');await mobileMenu.waitFor({state:'visible'});
+  await page.waitForFunction(()=>{let e=document.querySelector('.bn-select');if(!e)return false;for(;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.99)return false;return true;});
+  assert.equal(await mobileMenu.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+  await page.screenshot({path:path.join(tmp,'block-type-mobile.png')});
+  console.log('PASS: narrow-screen dropdown has the same opaque surface');
   assert.deepEqual(errors,[]);console.log('Screenshots: '+tmp);
  }finally{if(browser)await browser.close();child.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

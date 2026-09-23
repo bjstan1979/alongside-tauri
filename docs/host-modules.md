@@ -42,7 +42,7 @@
   不读取当前编辑选区或重新定位；发送后保留的原文卡片不代表下轮仍会附带引用。
 - 编辑器仍动态加载原 `alongside-pm.js`，通过 `window.__alongsidePM` /
   `window.__alongsideBN` 对接。它是生成文件，本轮不拆包或改变加载方式。
-- 顶部列表按钮通过 `src/bn/list-format.js` 将选中块（无选区时为光标所在块）切换为 BlockNote 的 `bulletListItem` / `numberedListItem`，不能调用不存在的 `editor.toggleBulletList()`。同类型再次点击还原段落，多块更新合入一个原生事务；仅改类型，保留 ID、行内格式、链接及子块，表格/图片/代码等不静默降级。浮动格式栏与斜杠菜单共用 `ui-overrides.css` 的实色背景兜底。
+- 顶部列表按钮通过 `src/bn/list-format.js` 将选中块（无选区时为光标所在块）切换为 BlockNote 的 `bulletListItem` / `numberedListItem`，不能调用不存在的 `editor.toggleBulletList()`。同类型再次点击还原段落，多块更新合入一个原生事务；仅改类型，保留 ID、行内格式、链接及子块，表格/图片/代码等不静默降级。浮动格式栏、其中的块类型下拉（`.bn-formatting-toolbar .bn-select`）与斜杠菜单共用 `ui-overrides.css` 的实色背景兜底；只给工具栏本体上色不能覆盖下拉面板，回归需实际点开检查。
 - 宿主编译成经典 IIFE，而非浏览器直接加载 ESM，保留 HTTP 与 `file://` 使用方式。
 - `styles.css` 按原顺序抽取，保留层叠、媒体查询和主题，不夹带视觉改版。
 - 静态服务仅新增两个明确允许的构建产物，不能将整个 `src/` 暴露给浏览器。
