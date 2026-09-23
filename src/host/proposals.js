@@ -69,14 +69,12 @@ function ensureProposalBar(){
   bar.innerHTML =
     '<span class="pb-text"></span>' +
     '<span class="pb-acts">' +
-    '<button class="pb-apply">应用修改</button>' +
+    '<button class="pb-apply">应用</button>' +
     '<button class="pb-undo">撤销</button>' +
-    '<button class="pb-dismiss">忽略</button>' +
     "</span>";
   document.body.appendChild(bar);
   bar.querySelector(".pb-apply").addEventListener("click", applyProposal);
   bar.querySelector(".pb-undo").addEventListener("click", undoProposal);
-  bar.querySelector(".pb-dismiss").addEventListener("click", confirmProposal);
   return bar;
 }
 

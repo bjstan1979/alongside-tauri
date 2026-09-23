@@ -1064,11 +1064,10 @@
     if (bar) return bar;
     bar = document.createElement("div");
     bar.id = "proposalBar";
-    bar.innerHTML = '<span class="pb-text"></span><span class="pb-acts"><button class="pb-apply">\u5E94\u7528\u4FEE\u6539</button><button class="pb-undo">\u64A4\u9500</button><button class="pb-dismiss">\u5FFD\u7565</button></span>';
+    bar.innerHTML = '<span class="pb-text"></span><span class="pb-acts"><button class="pb-apply">\u5E94\u7528</button><button class="pb-undo">\u64A4\u9500</button></span>';
     document.body.appendChild(bar);
     bar.querySelector(".pb-apply").addEventListener("click", applyProposal);
     bar.querySelector(".pb-undo").addEventListener("click", undoProposal);
-    bar.querySelector(".pb-dismiss").addEventListener("click", confirmProposal);
     return bar;
   }
   function showProposalBar(p) {

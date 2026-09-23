@@ -11,7 +11,7 @@ const results={};
 const assert=require('node:assert/strict');
 const checks={
  table_link(v){assert.match(v.md,/IMPORTANT REFERENCE/);assert.match(v.after,/IMPORTANT REFERENCE/);},
- guard_marks(v){assert.equal(v.guardActive,true);assert.ok(!v.block.content.some(c=>c.styles?.bold));},
+ guard_marks(v){assert.equal(v.guardActive,true);assert.ok(!v.block.content.some(c=>c.styles?.bold));assert.deepEqual(v.buttons,['应用','撤销']);},
  guard_steps(v){assert.equal(v.mixedUnchanged,true);assert.equal(v.allowedChanged,true);assert.equal(v.allowedBold,true);assert.equal(v.attributeBlocked,true);},
  nested_focus(v){assert.equal(v.cursor,'child-focus');assert.ok(!v.dimmed.includes('parent-focus'));assert.ok(v.dimmed.length>=1);},
  deleted_anchor(v){assert.equal(v.after.a,null);},
@@ -68,7 +68,7 @@ const record=(k,v)=>{results[k]=v;fs.writeFileSync(tmp+'/results.json',JSON.stri
    const tr=v.state.tr.addMark(pos,pos+9,v.state.schema.marks.bold.create());
    const maps=tr.steps.map(s=>s.getMap().toString());v.dispatch(tr);
    await new Promise(r=>setTimeout(r,100));
-   const result={allowed,blocked,guardActive:__alongsideEditGuard.active,maps,block:__alongsideBN.getBlock(blocked)};
+   const result={allowed,blocked,guardActive:__alongsideEditGuard.active,maps,block:__alongsideBN.getBlock(blocked),buttons:Array.from(document.querySelectorAll('#proposalBar button'),b=>b.textContent)};
    confirmProposal('test_cleanup');return result;
   }));
   record('nested_focus',await page.evaluate(async()=>{
