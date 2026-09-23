@@ -7,6 +7,7 @@ import { logExchange } from './sessions.js';
 import { state, workspaceScope } from './state.js';
 import { setChatBody } from './chat-markdown.js';
 import { setReasoning } from './reasoning.js';
+import { followChat } from './chat-scroll.js';
 import { addSourceButtons, sourceMarkdown, openReference } from './references.js';
 import { noteToMarkdown, saveAll, updateWatch, workspaceDocument } from './workspace.js';
 
@@ -15,7 +16,7 @@ function threadAdd(node, silent = false){
   $("#bEmpty")?.remove();
   if(silent){ node.setAttribute("aria-live", "off"); node.querySelectorAll(".b-msg").forEach(m=>m.style.animation="none"); }
   bThread.appendChild(node);
-  bThread.scrollTop = silent ? scroll : bThread.scrollHeight;
+  if(silent)bThread.scrollTop=scroll;else followChat();
 }
 
 /* 无头像对话行：助手靠左，用户靠右。 */
@@ -197,7 +198,7 @@ function addToolActivityUI(){
   const box = el("div", "b-msg ai tools", "");
   box.appendChild(el("div", "t-head", "正在执行操作"));
   threadAdd(aiRow(box));
-  const scroll = () => { bThread.scrollTop = bThread.scrollHeight; };
+  const scroll = followChat;
   return {
     box,
     line(label){
@@ -229,4 +230,5 @@ export { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, offerReplyApp
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
   get addAIMsg(){ return addAIMsg; },
   get addStreamingMsg(){ return addStreamingMsg; },
+  get addToolActivityUI(){ return addToolActivityUI; },
 });

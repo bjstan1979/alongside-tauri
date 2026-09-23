@@ -8,6 +8,7 @@ import { addAIMsg, addStreamingMsg, offerReplyAppend, removeMsgRow } from './mes
 import { callRealAPI } from './model.js';
 import { setChatBody } from './chat-markdown.js';
 import { setReasoning } from './reasoning.js';
+import { followChat, resetChatScroll } from './chat-scroll.js';
 import { useRealAPI } from './model-config.js';
 import { workspaceSnapshotText } from './prompts.js';
 import { hideRef } from './selection.js';
@@ -176,6 +177,7 @@ export function bindBubble(){
     const scope = workspaceScope.capture();
     try{
       bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>划选、下锚点，或直接在这里说话。</div>';
+      resetChatScroll();
       // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
       try{
         const r = await apiFetch("/api/session", {
@@ -202,7 +204,7 @@ export function bindBubble(){
             "我重写了笔记，上面是最新全文。请先用两三句话告诉我你现在看到的核心内容和你注意到的一两个值得展开的点，不要复述全文。"
               + "\n\n" + workspaceSnapshotText(),
             null,
-            t => { partial=t;setChatBody(m,t);bThread.scrollTop = bThread.scrollHeight; },
+            t => { partial=t;setChatBody(m,t);followChat(); },
             {onReasoning:text=>setReasoning(m,text,{pending:true})}
           );
           const body=reply.body||partial;

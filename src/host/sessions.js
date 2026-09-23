@@ -1,6 +1,7 @@
 // sessions: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
 import { bThread } from './dom.js';
+import { resetChatScroll } from './chat-scroll.js';
 import { dlogErr } from './logging.js';
 import { addAIMsg, addUserMsg } from './messages.js';
 import { hideRef } from './selection.js';
@@ -65,6 +66,7 @@ function clearBubbleThread(hint){
   historyRestoreRequest++;
   workspaceScope.invalidate('history');
   bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
+  resetChatScroll();
   hideRef();
   state.activeThread = null;
 }

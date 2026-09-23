@@ -1342,6 +1342,34 @@
     }
   });
 
+  // src/host/chat-scroll.js
+  var following = true;
+  var lastTop = 0;
+  var lastMax = 0;
+  function track(beforeUpdate = false) {
+    const top = bThread.scrollTop;
+    const max = bThread.scrollHeight - bThread.clientHeight;
+    if (top < lastTop - 1) following = false;
+    else if (top > lastTop && (beforeUpdate ? lastMax : max) - top <= 8) following = true;
+    lastTop = top;
+    lastMax = max;
+  }
+  bThread.addEventListener("scroll", () => track(), { passive: true });
+  bThread.addEventListener("wheel", (e) => {
+    if (e.deltaY < 0) following = false;
+  }, { passive: true });
+  function followChat() {
+    track(true);
+    if (!following) return;
+    bThread.scrollTop = bThread.scrollHeight;
+    lastTop = bThread.scrollTop;
+  }
+  function resetChatScroll() {
+    following = true;
+    lastTop = bThread.scrollTop;
+    lastMax = bThread.scrollHeight - bThread.clientHeight;
+  }
+
   // src/host/errors.js
   function friendlyError(err) {
     const msg = String(err.message || err);
@@ -9824,9 +9852,7 @@ ${md2}
     if (useRealAPI()) {
       removeMsgRow(typing);
       const m = addStreamingMsg();
-      const stream = chatStream(m, () => {
-        bThread.scrollTop = bThread.scrollHeight;
-      });
+      const stream = chatStream(m, followChat);
       m.classList.add("b-status");
       setChatBody(m, "");
       const status2 = el("div", "chat-status", "\u6B63\u5728\u8FDE\u63A5\u6A21\u578B\u2026");
@@ -9845,7 +9871,7 @@ ${md2}
         else if (elapsed < 25) label = "\u6B63\u5728\u601D\u8003";
         else label = "\u8FD8\u5728\u601D\u8003\uFF08\u5DF2\u7B49 " + Math.floor(elapsed) + " \u79D2\uFF09";
         status2.textContent = label + ".".repeat(dots);
-        bThread.scrollTop = bThread.scrollHeight;
+        followChat();
       }, 400);
       reply = await callRealAPI(userText, quote, (t) => {
         partial = t;
@@ -10185,6 +10211,7 @@ ${md2}
       const scope = workspaceScope.capture();
       try {
         bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>\u597D\u7684\uFF0C\u6211\u91CD\u65B0\u8BFB\u4E86\u4F60\u7684\u7B14\u8BB0\u3002</b><br>\u5212\u9009\u3001\u4E0B\u951A\u70B9\uFF0C\u6216\u76F4\u63A5\u5728\u8FD9\u91CC\u8BF4\u8BDD\u3002</div>';
+        resetChatScroll();
         try {
           const r = await apiFetch("/api/session", {
             method: "POST",
@@ -10216,7 +10243,7 @@ ${md2}
               (t) => {
                 partial = t;
                 setChatBody(m, t);
-                bThread.scrollTop = bThread.scrollHeight;
+                followChat();
               },
               { onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }
             );
@@ -10518,7 +10545,8 @@ ${md2}
       node.querySelectorAll(".b-msg").forEach((m) => m.style.animation = "none");
     }
     bThread.appendChild(node);
-    bThread.scrollTop = silent ? scroll : bThread.scrollHeight;
+    if (silent) bThread.scrollTop = scroll;
+    else followChat();
   }
   function aiRow(msgEl) {
     const row = el("div", "b-row");
@@ -10730,9 +10758,7 @@ ${md2}
     const box = el("div", "b-msg ai tools", "");
     box.appendChild(el("div", "t-head", "\u6B63\u5728\u6267\u884C\u64CD\u4F5C"));
     threadAdd(aiRow(box));
-    const scroll = () => {
-      bThread.scrollTop = bThread.scrollHeight;
-    };
+    const scroll = followChat;
     return {
       box,
       line(label) {
@@ -10765,6 +10791,9 @@ ${md2}
     },
     get addStreamingMsg() {
       return addStreamingMsg;
+    },
+    get addToolActivityUI() {
+      return addToolActivityUI;
     }
   });
 
@@ -10817,6 +10846,7 @@ ${md2}
     historyRestoreRequest++;
     workspaceScope.invalidate("history");
     bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + "</div>";
+    resetChatScroll();
     hideRef();
     state.activeThread = null;
   }

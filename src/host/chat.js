@@ -1,6 +1,6 @@
 // chat: host-page module. See docs/host-modules.md for ownership and startup.
 import { fitPlaceholderHeight } from './bubble.js';
-import { bInput, bSend, bThread, el, firstChars, showToast, timeStr } from './dom.js';
+import { bInput, bSend, el, firstChars, showToast, timeStr } from './dom.js';
 import { friendlyError } from './errors.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped, stopGenerating } from './generation.js';
 import { dlogErr, dlogReq } from './logging.js';
@@ -14,6 +14,7 @@ import { addSourceButtons, hasPendingReferences, prepareReferenceSend, mergeSour
 import { handleToolCalls } from './tool-runner.js';
 import { chatStream, setChatBody } from './chat-markdown.js';
 import { setReasoning } from './reasoning.js';
+import { followChat } from './chat-scroll.js';
 
 async function aiRespond(userText, quote, options = {}){
   dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
@@ -26,7 +27,7 @@ async function aiRespond(userText, quote, options = {}){
     // 流式：状态反馈分四段：连接中, 思考中(模型输出前的静默), 流式中, 完成/失败
     removeMsgRow(typing);
     const m = addStreamingMsg();
-    const stream = chatStream(m, () => { bThread.scrollTop = bThread.scrollHeight; });
+    const stream = chatStream(m, followChat);
     m.classList.add("b-status");
     // 立即进入"思考中"状态并动态刷新：思考阶段（M3 的 <think> 不产出可见内容）
     // 可能持续数秒，用户必须能看见模型在干活
@@ -43,7 +44,7 @@ async function aiRespond(userText, quote, options = {}){
       else if(elapsed < 25) label = "正在思考";
       else label = "还在思考（已等 " + Math.floor(elapsed) + " 秒）";
       status.textContent = label + ".".repeat(dots);
-      bThread.scrollTop = bThread.scrollHeight;
+      followChat();
     }, 400);
     reply = await callRealAPI(userText, quote, t => {
       partial = t;

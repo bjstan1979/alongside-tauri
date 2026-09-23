@@ -26,7 +26,7 @@ async function until(fn){
   const child=spawn(process.execPath,[path.join(tmp,"alongside-bridge.js"),String(port)],{
     env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_TOKEN:token},stdio:"ignore"
   });
-  let mode="normal", calls=[], closed=0, browser;
+  let mode="normal", calls=[], closed=0, browser,streamChunk;
   const tools=["read_workspace","set_title"].map((name,index)=>({index,id:"control-"+index,type:"function",function:{name,arguments:JSON.stringify(name==="set_title"?{title:"SHOULD NOT RUN"}:{})}}));
   const mock=http.createServer((req,res)=>{
     const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -39,6 +39,7 @@ async function until(fn){
       if(mode==="error"){res.writeHead(500,cors);res.end("fixture error");return;}
       res.writeHead(200,{...cors,"Content-Type":"text/event-stream"});
       const chunk=delta=>res.write("data: "+JSON.stringify({choices:[{delta}]})+"\n\n");
+      streamChunk=chunk;
       if(mode==="tools" || mode==="continuation") chunk({tool_calls:mode==="tools"?tools:tools.slice(0,1)});
       else chunk({content:mode==="stream"?"这一句已经写出来。":"下一次回复正常。"});
       if(mode!=="stream")res.end("data: [DONE]\n\n");
@@ -76,18 +77,41 @@ async function until(fn){
     await summary.click();await summary.click();
     check("summary still toggles normally",!await menu.evaluate(e=>e.open));
     check("idle has send icon and accessible label",await send.getAttribute("aria-label")==="发送" && await send.locator(".ph-paper-plane-tilt").count()===1);
+    await page.evaluate(()=>{for(let i=0;i<25;i++)addAIMsg({body:'历史消息 '+i+'\n\n用来验证阅读时不会被新消息打断。',skipLog:true});});
     mode="headers";let n=calls.length,c=closed;await ask();await until(()=>calls.length===n+1);
     check("waiting for headers shows stop square",await send.getAttribute("aria-label")==="停止生成" && await send.locator("svg rect").count()===1);
+    await page.locator('#bThread').hover();await page.mouse.wheel(0,-600);
+    await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop>200);
+    const held=await page.locator('#bThread').evaluate(n=>n.scrollTop);
+    const status=await page.locator('.chat-status').innerText();
+    await page.waitForFunction(old=>document.querySelector('.chat-status').textContent!==old,status);
+    assert.ok(Math.abs(await page.locator('#bThread').evaluate(n=>n.scrollTop)-held)<3,'thinking tick respects manual scroll');
+    await page.evaluate(()=>{window.scrollTools=addToolActivityUI();scrollTools.line('读取资料').done(true,'已读');scrollTools.status('继续处理');addAIMsg({body:'工具完成后的回复',skipLog:true});});
+    assert.ok(Math.abs(await page.locator('#bThread').evaluate(n=>n.scrollTop)-held)<3,'tool and new reply updates respect manual scroll');
+    await page.locator('#bThread').evaluate(n=>n.scrollTop=n.scrollHeight);
+    await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop<2);
+    await page.evaluate(()=>scrollTools.line('继续读取资料').done(true,'新的资料'));
+    assert.ok(await page.locator('#bThread').evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop<3),'returning to bottom resumes following');
+    await page.evaluate(()=>{scrollTools.box.closest('.b-row').remove();document.querySelector('#bThread .b-row:last-child').remove();delete window.scrollTools;});
     await send.click();await idle();await until(()=>closed>c);
     check("stop aborts network before headers and is not an API error",await page.locator("#bThread .b-msg.ai").last().innerText()==="已停止");
     mode="stream";n=calls.length;c=closed;await ask();
     await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
+    await page.locator('#bThread').evaluate(n=>n.scrollTop=n.scrollHeight);
+    await page.locator('#bThread').hover();await page.mouse.wheel(0,-500);
+    await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop>200);
+    const streamHeld=await page.locator('#bThread').evaluate(n=>n.scrollTop);
+    streamChunk({content:'\n\n流式继续输出，但不打断历史阅读。'});
+    await page.waitForFunction(()=>bThread.textContent.includes('流式继续输出'));
+    assert.ok(Math.abs(await page.locator('#bThread').evaluate(n=>n.scrollTop)-streamHeld)<3,'stream chunks respect manual scroll');
     assert.equal(await page.locator("#bThread .b-msg.ai").last().locator(".reply-append").count(),0,"streaming reply must not offer collection yet");
     await page.screenshot({path:path.join(tmp,"stop-desktop.png")});
     await input.fill("下一条草稿");await input.press("Enter");
     check("Enter while generating preserves draft and does not send",await input.inputValue()==="下一条草稿" && calls.length===n+1);
+    const beforeStop=await page.locator('#bThread').evaluate(n=>n.scrollTop);
     await send.click();await idle();await until(()=>closed>c);
-    check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n已停止") && await input.inputValue()==="下一条草稿");
+    assert.ok(Math.abs(await page.locator('#bThread').evaluate(n=>n.scrollTop)-beforeStop)<3,'stopping keeps history reading position');
+    check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n流式继续输出，但不打断历史阅读。\n\n已停止") && await input.inputValue()==="下一条草稿");
     mode="normal";await send.click();await idle();
     check("send works after stopping and restores icon",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。") && await send.locator(".ph-paper-plane-tilt").count()===1);
     assert.equal(await page.locator("#bThread .b-msg.ai").last().getByRole("button",{name:"加入笔记",exact:true}).count(),1,"completed reply offers collection");
