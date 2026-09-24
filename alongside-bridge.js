@@ -1173,10 +1173,13 @@ const handleRequest = async (req, res) => {
     try{ u = new URL(req.url, protocol + "//localhost:" + req.socket.localPort); }
     catch(e){ throw new HttpError(400, "invalid request URL"); }
     res.setHeader("X-Content-Type-Options", "nosniff");
-    /* 同源部署无需 CORS。只有当前 Host 对应的 origin 或显式 allowlist 才允许跨源 API。 */
+    /* 同源部署无需 CORS。只有当前 Host 对应的 origin 或显式 allowlist 才允许跨源 API。
+       chrome-extension:// 前缀放行：该 Origin 头只能由真实浏览器扩展上下文产生（网页无法
+       伪造），认证仍必须携带有效令牌——这是工具栏扩展直存资料库的通路。 */
     const origin = req.headers.origin;
     const sameOrigin = origin && origin === protocol + "//" + req.headers.host;
-    const corsAllowed = !origin || sameOrigin || EXTRA_ORIGINS.has(origin);
+    const extensionOrigin = origin && origin.startsWith("chrome-extension://");
+    const corsAllowed = !origin || sameOrigin || extensionOrigin || EXTRA_ORIGINS.has(origin);
     if(origin && corsAllowed){
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");

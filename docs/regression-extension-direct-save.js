@@ -54,8 +54,8 @@ async function main(){
   try{
     const base = 'http://127.0.0.1:' + port;
     for(let i = 0; i < 100; i++){ if(await fetch(base + '/api/session').then(r => r.status === 401).catch(() => false)) break; await new Promise(r => setTimeout(r, 100)); }
-    const api = async(p, body) => {
-      const r = await fetch(base + p, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Alongside-Token': 'extsave-fixture', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const api = async(p, body, extraHeaders) => {
+      const r = await fetch(base + p, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Alongside-Token': 'extsave-fixture', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(extraHeaders || {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: r.status, data: await r.json().catch(() => ({})) };
     };
     /* 建笔记并设为当前（popup 依赖 state 表的 cur_note_uid，由页面保存流程写入；此处直接模拟） */
@@ -66,10 +66,13 @@ async function main(){
     assert.ok(uid, '应有笔记');
     await api('/api/session', { action: 'set', session: 'extsave-s1', note_uid: uid }); /* 页面每次保存都会同步当前笔记状态 */
 
-    /* popup.js 的完整请求序列 */
-    const sess = await api('/api/session');
+    /* popup.js 的完整请求序列（真实扩展请求带 chrome-extension:// Origin，须被放行） */
+    const EXT_ORIGIN = { Origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' };
+    const evil = await fetch(base + '/api/session', { headers: { 'X-Alongside-Token': 'extsave-fixture', Origin: 'https://evil.example' } });
+    assert.equal(evil.status, 403, '陌生网页 origin 必须仍被拒绝（CSRF 防线不回归）');
+    const sess = await api('/api/session', undefined, EXT_ORIGIN);
     assert.equal(sess.status, 200); assert.equal(sess.data.note_uid, uid);
-    const got = await api('/api/notes/get', { note_uid: uid });
+    const got = await api('/api/notes/get', { note_uid: uid }, EXT_ORIGIN);
     assert.equal(got.status, 200); assert.ok(got.data.note?.title);
     const page = { title: '曹雪芹的家世与生平', url: 'https://example.com/a?x=1#frag',
       blocks: [ { type: 'h2', text: '曹雪芹的家世' }, { type: 'p', text: '中国古典名著《红楼梦》作者。' } ], truncated: false };
@@ -79,7 +82,7 @@ async function main(){
       note_uid: uid, name: title, kind: 'webpage', mime: 'text/markdown',
       data: utf8Base64(markdown), document: { title, chapters: [{ title, blocks: page.blocks }] },
       source_url: page.url,
-    });
+    }, EXT_ORIGIN);
     assert.equal(up.status, 200, JSON.stringify(up.data));
     const refs = await api('/api/references?note_uid=' + encodeURIComponent(uid));
     const saved = refs.data.references?.find(r => r.kind === 'webpage');
