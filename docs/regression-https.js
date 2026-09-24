@@ -15,7 +15,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-https-'));
 const token = 'isolated-https-token';
 const baseEnv = { ...process.env, ALONGSIDE_HOST:'127.0.0.1', ALONGSIDE_TOKEN:token };
 for(const name of ['ALONGSIDE_TLS_KEY', 'ALONGSIDE_TLS_CERT', 'ALONGSIDE_HTTPS_PORT', 'ALONGSIDE_HTTP_DISABLED', 'ALONGSIDE_ALLOWED_ORIGINS']) delete baseEnv[name];
-const files = ['alongside-bridge.js', 'alongside-antigravity.js', 'alongside-core.js','alongside-pages.js', 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js'];
+const files = ['alongside-bridge.js', 'alongside-antigravity.js', 'alongside-core.js','alongside-pages.js', 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js'];
 function copyBridge(dir, assets = false){
   fs.mkdirSync(dir, { recursive:true });
   for(const file of [...files, ...(assets ? ['alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'] : [])])

@@ -16,6 +16,7 @@ import { handleToolCalls } from './tool-runner.js';
 import { chatStream, setChatBody } from './chat-markdown.js';
 import { setReasoning } from './reasoning.js';
 import { followChat } from './chat-scroll.js';
+import {acquireTaskForeground} from './task-session.js';
 
 async function aiRespond(userText, quote, options = {}){
   dlogReq("aiRespond", "进入 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "有" : "无"));
@@ -125,7 +126,7 @@ async function send(options = {}){
   let references;
   const sourceQuote=state.referenceQuote;
   const q=state.selection;
-  try{await flushMessages(state.session);state.generationAbort?.signal.throwIfAborted();references=await prepareReferenceSend(state.generationAbort?.signal);}
+  try{await acquireTaskForeground();await flushMessages(state.session);state.generationAbort?.signal.throwIfAborted();references=await prepareReferenceSend(state.generationAbort?.signal);}
   catch(err){if(isGenerationStopped(err))showGenerationStopped();else showToast(err.message);finishGenerating();return;}
   if(bInput.value===draft){bInput.value = ""; bInput.style.height = "auto";}
   fitPlaceholderHeight();

@@ -50,4 +50,8 @@ export function queueMessage(body){
   }).catch(e=>{notice(e);return null;});
 }
 export function flushMessages(session){return serialize(async()=>deliver(await owner(),session)).catch(e=>{notice(e);throw e;});}
+export function hasPendingMessages(session){
+  try{return entries(identity?.token===bridgeToken()?identity.user:undefined,session).length>0||[...volatile.values()].some(e=>e.body.session===session)||Object.keys(localStorage).some(k=>k.startsWith(prefix)&&JSON.parse(localStorage.getItem(k))?.body?.session===session);}
+  catch{return true;}
+}
 window.addEventListener('online',()=>flushMessages().catch(()=>{}));

@@ -10,6 +10,7 @@ import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
 import { saveAll, updateWatch } from './workspace.js';
+import {acquireTaskForeground} from './task-session.js';
 
 async function beautifyNote(){
   if(!window.pmView){ showToast("编辑器还没就绪"); return; }
@@ -20,6 +21,7 @@ async function beautifyNote(){
   state.activeTurn = newId("turn"); state.activeRequest = newId("req");
   try{
     beginGenerating();
+    await acquireTaskForeground();
     addUserMsg(prompt, null, true);
     await logExchange("user", { text: prompt, quote: null, meta: { kind: "request" }, status: "complete" });
     await aiRespond(prompt, null); saveAll();

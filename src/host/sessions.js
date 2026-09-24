@@ -87,6 +87,7 @@ async function restoreHistory(){
     for(const m of msgs){
       if(m.role === "user" && m.text){ let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}addUserMsg(m.text, m.quote, true,meta); shown++; }
       else if(m.role === "assistant"){
+        if(bThread.querySelector('[data-source-message="'+m.id+'"]'))continue;
         let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
         if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
         if(m.tool_calls_json || !m.text){

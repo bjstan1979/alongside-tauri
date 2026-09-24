@@ -121,6 +121,8 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   m.appendChild(el("div", "b-time", time || timeStr()));
   if(["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
   threadAdd(aiRow(m), silent);
+  if(sourceId)m.dataset.sourceMessage=String(sourceId);
+  if(meta?.kind==='task_wake')m.prepend(el('div','b-time','任务唤醒 · 延续本篇讨论'));
   m._sourcePromise=sourceId ? Promise.resolve({id:sourceId}) : !skipLog ? logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } }) : null;
   return m;
 }
@@ -183,6 +185,8 @@ function toolCallLabel(name, args){
       case "search_notes": return "搜笔记" + (a.query ? "：" + firstChars(a.query, 16) : "");
       case "load_note": return "打开笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
       case "read_note": return "读笔记";
+      case "task_status": return '查看任务进展';
+      case "task_manage": return '安排与管理任务';
       case "read_page": return a.query?'查笔记中的页':'读笔记页';
       case "open_page": return '翻到笔记页';
       case "new_page": return '另起一页';

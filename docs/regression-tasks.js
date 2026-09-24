@@ -6,7 +6,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Task condition timed out');}
 (async()=>{
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-tasks-'));
-  for(const f of ['alongside-bridge.js','alongside-core.js','alongside-pages.js','alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  for(const f of ['alongside-bridge.js','alongside-core.js','alongside-pages.js','alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
   fs.copyFileSync(path.join(__dirname,'antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
   const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
   const base='http://127.0.0.1:'+port,token='tasks-test-only-token',errors=[];
@@ -86,6 +86,25 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     assert.equal((await api('tasks?note_uid='+uid,undefined,'wrong')).status,401);assert.equal((await fetch(base+'/alongside-tasks.js')).status,404);assert.equal((await fetch(base+'/alongside-task-schedule.js')).status,404);
     const bob=(await api('users',{name:'task-bob'})).data;assert.equal((await api('tasks/run?id='+run.id,undefined,bob.token)).status,404);
     assert.deepEqual(errors,[]);check('scheduled run survives restart, stop aborts stream, interrupted requests never auto-replay, private routes and tenant boundaries');
+    await page.evaluate(()=>logExchange('user',{text:'同一会话的记忆锚点：我们关注理解而非效率',meta:{kind:'request'}}));
+    const delegated=await page.evaluate(()=>executeToolCall({id:'delegate-check',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'AI委派验证',instruction:'按背景调查',due_at:null,web:false}})}}));
+    assert.ok(delegated.ok,JSON.stringify(delegated));let delegatedTask=(await api('tasks?note_uid='+uid)).data.tasks.find(t=>t.id===delegated.id);assert.equal(delegatedTask.created_by,'agent');
+    const denied=await page.evaluate(()=>executeToolCall({id:'denied-wake',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'未授权唤醒',instruction:'继续思考',execution_mode:'wake',due_at:null}})}}));assert.equal(denied.ok,false);
+    await page.locator('#tasksTab').click();await page.locator('#taskAllowAIWake').check();await until(async()=>(await api('tasks/preferences?note_uid='+uid)).data.allow_ai_wake);
+    await page.locator('#taskNew').click();await page.waitForFunction(()=>!document.querySelector('#taskSave').disabled);await page.locator('#taskForm [name=execution_mode]').selectOption('wake');assert.ok(await page.locator('#taskNotifyLabel').isHidden());
+    await page.screenshot({path:path.join(tmp,'wake-form.png'),fullPage:true});await page.locator('#taskFormBack').click();
+    const gate={note_uid:uid,session,client_id:'test-foreground'};await api('tasks/foreground',{...gate,action:'acquire'});
+    const waking=await page.evaluate(()=>executeToolCall({id:'wake-check',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'原会话唤醒',instruction:'延续同一会话，看看任务状态',execution_mode:'wake',web:false}})}}));assert.ok(waking.ok,JSON.stringify(waking));
+    assert.equal((await api('tasks/run?id='+waking.run_id)).data.status,'queued');
+    await page.evaluate(()=>toolNewNote('另一本笔记'));await page.evaluate(()=>toolSaveNote(null,true));const otherUid=await page.evaluate(()=>state.noteUid);
+    await api('tasks/foreground',{...gate,action:'release'});await page.close();
+    await until(async()=>(await api('tasks/run?id='+waking.run_id)).data.status==='completed');
+    page=await openPage();assert.equal(await page.evaluate(()=>state.noteUid),otherUid);assert.ok(!(await page.locator('#bThread').innerText()).includes('沿着同一会话'));
+    await page.evaluate(uid=>toolLoadNote(uid),uid);assert.equal(await page.evaluate(()=>state.session),session);await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('沿着同一会话'));
+    const replies=(await api('tasks/replies?note_uid='+uid+'&session='+session)).data.messages;assert.equal(replies.length,1);assert.equal(await page.locator('[data-source-message="'+replies[0].id+'"]').count(),1);
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.locator('[data-source-message="'+replies[0].id+'"]').count(),1);assert.equal(await page.evaluate(()=>noteToMarkdown()),before);
+    assert.equal((await fetch(base+'/alongside-task-session.js')).status,404);assert.deepEqual(errors,[]);
+    check('real agent task tools, explicit wake opt-in, foreground deferral, browser-closed original-memory wake, cross-note isolation and reload deduplication');
     console.log('Task regression artifacts: '+tmp);
   }catch(e){console.error('Task regression artifacts: '+tmp);if(page&&!page.isClosed())await page.screenshot({path:path.join(tmp,'failure.png'),fullPage:true}).catch(()=>{});throw e;}
   finally{await browser?.close();await stop();}

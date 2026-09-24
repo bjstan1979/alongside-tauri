@@ -14,6 +14,8 @@ import { saveCurrentPage } from './current-page.js';
 import {readNotePage,turnNotePage} from './note-pages.js';
 import { trimExtractedPage, trimSearchResults, withToolMutation } from './tool-runner.js';
 import webContract from '../../alongside-web.js';
+import taskTools from '../../alongside-task-tools.js';
+import {taskAgentTool} from './task-session.js';
 import { rememberWorkspaceSnapshot, saveAll, toolSaveNote, updateWatch, workspaceHTML } from './workspace.js';
 
 /* ---------- 工具定义：真正暴露给模型（非提示词技巧） ----------
@@ -22,6 +24,8 @@ import { rememberWorkspaceSnapshot, saveAll, toolSaveNote, updateWatch, workspac
   （那是按工作流组织的政策散文，顺序与措辞经过实调校，不随注册表机械派生）。
    各 run 的返回形状与错误文案是协议的一部分，回归测试依赖，不得随意改动。 */
 const TOOL_REGISTRY = {
+  task_status:{schema:taskTools.taskStatusSchema,run:args=>taskAgentTool(args,true)},
+  task_manage:{schema:taskTools.taskManageSchema,run:args=>taskAgentTool(args)},
   read_page:{schema:{description:'读取同一本笔记的页目录、指定页原文，或query搜索所有页。不翻动用户的页面。当前页以屏幕正文为准；旧页块ID不得用于当前页修改。',parameters:{type:'object',properties:{page_id:{type:'string'},query:{type:'string'},offset:{type:'integer',minimum:0}}}},run:readNotePage},
   open_page:{schema:{description:'打开同一本笔记的任意已有页以继续编辑，会同步翻动用户眼前的页面。page_id从read_page目录获取。先保存当前页，不改变session；成功后必须read_workspace获取该页最新正文和块ID再编辑。仅查资料用read_page，不必翻页；有未处理提案时先等待用户应用或撤销。',parameters:{type:'object',properties:{page_id:{type:'string',description:'read_page目录中的目标页ID'}},required:['page_id']}},run:args=>turnNotePage('open',args?.page_id,{agent:true})},
   new_page:{schema:{description:'根据当前写作任务需要，自行在同一本笔记文末创建并打开新页，然后read_workspace并用edit_workspace写入内容。先保存当前页，不新建会话，不需要用户逐次指定新建页。遵守用户意图和写作约定；不能仅因篇幅长就自动切割、搬移或删减已有正文；未处理提案须等待应用或撤销。',parameters:{type:'object',properties:{}}},run:()=>turnNotePage('create',undefined,{agent:true})},

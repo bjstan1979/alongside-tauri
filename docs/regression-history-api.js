@@ -9,6 +9,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
   fs.copyFileSync(path.join(__dirname,'../alongside-antigravity.js'),path.join(tmp,'alongside-antigravity.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-references.js'),path.join(tmp,'alongside-references.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-tasks.js'),path.join(tmp,'alongside-tasks.js'));
+  for(const f of ['alongside-task-session.js','alongside-task-tools.js','alongside-history.js'])fs.copyFileSync(path.join(__dirname,'..',f),path.join(tmp,f));
   fs.copyFileSync(path.join(__dirname,'../alongside-task-schedule.js'),path.join(tmp,'alongside-task-schedule.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-context.js'),path.join(tmp,'alongside-context.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-web.js'),path.join(tmp,'alongside-web.js'));

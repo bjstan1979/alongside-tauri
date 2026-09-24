@@ -6,6 +6,97 @@ const {installReferences}=require('../alongside-references.js');
 const {PNG}=require('../docs/reference-fixtures.cjs');
 const final=text=>({choices:[{message:{role:'assistant',content:text},finish_reason:'stop'}]});
 const calls=(...names)=>({choices:[{message:{role:'assistant',content:null,tool_calls:names.map((n,i)=>({id:'call-'+i,type:'function',function:{name:typeof n==='string'?n:n.name,arguments:JSON.stringify(n.args||{})},extra_content:{google:{thought_signature:'preserve-me'}}}))},finish_reason:'tool_calls'}]});
+test('agent task CRUD is note-scoped, CAS checked, and wake authorization cannot be self-granted',async t=>{
+  const f=fixture(t,{mainSession:true});
+  const agent=(action,options={},scope={})=>f.api('POST','tasks/agent',{action,options,note_uid:'alice-note',session:'alice-session',...scope});
+  const created=await agent('create',{title:'委派',instruction:'问题背景明确',model:'gemini-test',due_at:null});assert.equal(created.status,200,JSON.stringify(created));
+  let task=(await agent('list')).data.tasks[0];assert.equal(task.created_by,'agent');assert.equal(task.execution_mode,'background');
+  assert.equal((await agent('edit',{id:task.id,expected_version:999,title:'冲突'})).status,409);
+  assert.equal((await agent('edit',{id:task.id,expected_version:task.version,title:'新安排',schedule:{kind:'daily',time:'09:00',timezone:'Asia/Shanghai'}})).status,200);
+  task=(await agent('list')).data.tasks[0];assert.equal(task.version,2);assert.equal(task.schedule.kind,'daily');
+  assert.equal((await agent('list',{}, {note_uid:'bob-note',session:'bob-session'})).status,409);
+  assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gemini-test',execution_mode:'wake'})).status,403);
+  assert.equal((await agent('create',{title:'回报唤醒',instruction:'查资料',model:'gemini-test',notify:true})).status,403);
+  assert.equal((await f.api('POST','tasks/preferences',{note_uid:'alice-note',allow_ai_wake:true})).status,200);
+  assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gemini-test',execution_mode:'wake',due_at:null})).status,200);
+});
+test('background completion is delivered once to original session without a model turn or full report',async t=>{
+  let calls=0;const f=fixture(t,{mainSession:true,generate:async()=>{calls++;return final('报告'.repeat(3000));}});
+  const a=await f.create();await f.worker.tick();await f.worker.tick();assert.equal(calls,1);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM messages').get().n,0);
+  const b={note_uid:'alice-note',session:'alice-session',client_id:'window-a',action:'acquire'};
+  await f.api('POST','tasks/foreground',b);await f.api('POST','tasks/foreground',b);
+  const rows=f.db.prepare('SELECT * FROM messages').all();assert.equal(rows.length,1);assert.equal(rows[0].role,'system');assert.equal(rows[0].session,'alice-session');assert.ok(rows[0].text.length<1600);
+  assert.equal(JSON.parse(rows[0].text).run_id,a.data.run_id);assert.equal(calls,1);
+  assert.equal((await f.api('GET','tasks/replies?note_uid=alice-note&session=bob-session')).status,409);
+});
+test('wake retains main memory, identity and tools while forbidding recursion and waiting for foreground',async t=>{
+  let requests=0;const f=fixture(t,{mainSession:true,generate:async(_u,b)=>{
+    requests++;assert.ok(b.messages[0].content.includes('知微'));assert.ok(b.messages[0].content.includes('长期偏好原文'));
+    assert.ok(b.messages.some(m=>m.content==='以前讨论的原始想法'));assert.ok(b.messages.some(m=>m.content==='原来的回答'));
+    assert.ok(!b.messages.some(m=>m.content==='已隔离的内容'));
+    assert.ok(b.tools.some(t=>t.function.name==='task_status'));assert.ok(!b.tools.some(t=>['task_manage','edit_workspace'].includes(t.function.name)));
+    return final('沿着刚才的想法继续，而不是研究报告。');
+  }});
+  f.db.exec(`INSERT INTO companion_profiles VALUES('alice','知微','温和具体');INSERT INTO memories VALUES('alice','长期偏好原文');
+    INSERT INTO messages(user,session,role,text,meta,turn_id) VALUES('alice','alice-session','user','以前讨论的原始想法','{}','u1'),('alice','alice-session','assistant','原来的回答','{"kind":"response"}','u1'),('alice','alice-session','user','已隔离的内容','{}','blocked');
+    INSERT INTO context_excluded_turns VALUES('alice','alice-note','alice-session','blocked',0);`);
+  const a=await f.create({execution_mode:'wake'}),lease={note_uid:'alice-note',session:'alice-session',client_id:'window-a'};
+  await f.api('POST','tasks/foreground',{...lease,action:'acquire'});await f.worker.tick();assert.equal(requests,0);
+  await f.api('POST','tasks/foreground',{...lease,action:'release'});await f.worker.tick();assert.equal(requests,1);
+  const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(run.status,'completed',run.error);assert.equal(run.reference_id,null);
+  const reply=(await f.api('GET','tasks/replies?note_uid=alice-note&session=alice-session')).data.messages;assert.equal(reply.length,1);assert.equal(JSON.parse(reply[0].meta).kind,'task_wake');
+  assert.equal(f.db.prepare('SELECT count(*) n FROM task_notifications').get().n,0);
+  assert.equal(f.db.prepare('SELECT content_md FROM notes WHERE user=?').get('alice').content_md,'固定正文');
+});
+test('completion wake is durable, single-shot and reads the report without recursively creating work',async t=>{
+  let requests=0;const f=fixture(t,{mainSession:true,generate:async(_u,b)=>{requests++;return final(b.messages[0].content.includes('原主会话')?'主会话接回结果':'独立研究成果');}});
+  const a=await f.create({notify:true});await f.worker.tick();assert.equal(requests,1);
+  f.restart();await f.worker.tick();assert.equal(requests,2);await f.worker.tick();assert.equal(requests,2);
+  const runs=(await f.api('GET','tasks?note_uid=alice-note')).data.runs;assert.equal(runs.length,2);assert.ok(runs.every(r=>r.status==='completed'),JSON.stringify(runs));
+  const wake=f.db.prepare("SELECT * FROM task_runs WHERE id<>?").get(a.data.run_id);const config=JSON.parse(wake.task_config);
+  assert.equal(config.execution_mode,'wake');assert.equal(config.notify,0);assert.equal(config.parent_run_id,a.data.run_id);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM reference_assets').get().n,1);
+  assert.equal(f.db.prepare("SELECT count(*) n FROM messages WHERE role='assistant'").get().n,1);
+});
+test('foreground cannot race an active wake; busy heartbeats and expired leases behave explicitly',async t=>{
+  let entered,release;const ready=new Promise(r=>entered=r),wait=new Promise(r=>release=r);
+  const f=fixture(t,{mainSession:true,generate:async()=>{entered();await wait;return final('完成');}});
+  await f.create({execution_mode:'wake'});const b={note_uid:'alice-note',session:'alice-session',client_id:'window-a'};
+  await f.api('POST','tasks/foreground',{...b,action:'heartbeat',busy:true});await f.worker.tick();
+  assert.equal(f.db.prepare('SELECT status FROM task_runs').get().status,'queued');f.advance(90001);
+  const running=f.worker.tick();await ready;assert.equal((await f.api('POST','tasks/foreground',{...b,action:'acquire'})).status,409);
+  release();await running;assert.equal((await f.api('POST','tasks/foreground',{...b,action:'acquire'})).status,200);
+});
+test('editing a running task leaves immutable run options and future schedule separate',async t=>{
+  let entered,release;const ready=new Promise(r=>entered=r),wait=new Promise(r=>release=r);
+  const f=fixture(t,{generate:async()=>{entered();await wait;return final('旧配置成果');}}),a=await f.create();
+  const running=f.worker.tick();await ready;const old=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0];
+  const edited=await f.api('POST','tasks/edit',{...old,web:false,title:'新配置',expected_version:old.version,due_at:null});assert.equal(edited.status,200);
+  release();await running;assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.task.title,'研究');assert.equal((await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0].title,'新配置');
+});
+test('wake evidence and native tool signatures persist in the original session',async t=>{
+  const f=fixture(t,{mainSession:true,generate:async(_u,b)=>b.messages.some(m=>m.role==='tool')?final('依据正文继续想'):calls('read_note')});
+  const a=await f.create({execution_mode:'wake'});await f.worker.tick();assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.status,'completed');
+  const rows=f.db.prepare('SELECT * FROM messages ORDER BY id').all(),project=require('../alongside-history').projectHistory(rows);
+  assert.deepEqual(project.map(m=>m.role),['user','assistant','tool','assistant']);
+  assert.equal(project[1].tool_calls[0].extra_content.google.thought_signature,'preserve-me');assert.match(project[2].content,/固定正文/);
+});
+test('wake attempts are bounded and revoking AI permission blocks queued autonomous wake',async t=>{
+  let count=0;const f=fixture(t,{mainSession:true,generate:async()=>{count++;return final('回应');}});
+  await f.api('POST','tasks/preferences',{note_uid:'alice-note',allow_ai_wake:true});
+  const a=await f.create({execution_mode:'wake',created_by:'agent'});
+  await f.api('POST','tasks/preferences',{note_uid:'alice-note',allow_ai_wake:false});await f.worker.tick();assert.equal(count,0);
+  assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.status,'failed');
+  for(let i=0;i<7;i++){await f.create({execution_mode:'wake'});await f.worker.tick();}assert.equal(count,6);
+  const rows=f.db.prepare("SELECT * FROM task_runs WHERE status='failed'").all();assert.equal(rows.length,2);assert.match(rows[1].error,/24小时/);
+});
+test('an uncertain report followed by confirmed success updates the durable event without duplicate deliveries',async t=>{
+  let fail=true;const f=fixture(t,{mainSession:true,generate:async()=>{if(fail)throw new Error('uncertain');return final('恢复成功');}}),a=await f.create();await f.worker.tick();
+  const b={note_uid:'alice-note',session:'alice-session',client_id:'window-a',action:'acquire'};await f.api('POST','tasks/foreground',b);assert.match(f.db.prepare('SELECT text FROM messages').get().text,/awaiting_confirmation/);
+  fail=false;await f.api('POST','tasks/resume',{id:a.data.run_id,confirm:true});await f.worker.tick();await f.api('POST','tasks/foreground',b);await f.api('POST','tasks/foreground',b);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM messages').get().n,2);assert.match(f.db.prepare('SELECT text FROM messages ORDER BY id DESC LIMIT 1').get().text,/completed/);
+});
 test('background memory compaction counts calls, archives exact originals and rereads within the run only',async t=>{
   let f,normal=0,summaries=0,handle;
   f=fixture(t,{generate:async(_u,b)=>{
@@ -39,6 +130,10 @@ function fixture(t,options={}){
     CREATE TABLE companion_profiles(user TEXT,name TEXT,persona TEXT);
     CREATE TABLE note_agreements(user TEXT,note_uid TEXT,audience TEXT,intent TEXT,preserve TEXT,next_step TEXT);`);
   const shared={db,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async req=>JSON.stringify(req),json:(res,status,data)=>({status,data})};
+  if(options.mainSession)db.exec(`ALTER TABLE notes ADD COLUMN session TEXT;UPDATE notes SET session=user||'-session';
+    CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT,session TEXT,role TEXT,text TEXT,quote TEXT,meta TEXT,turn_id TEXT,tool_call_id TEXT,tool_name TEXT,tool_calls_json TEXT,status TEXT,client_id TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE UNIQUE INDEX message_client ON messages(user,client_id);
+    CREATE TABLE memories(user TEXT,content TEXT);`);
   installReferences(shared);
   const boot=()=>worker=installTasks({...shared,now:()=>clock,interval:0,retryDelay:1,connected:()=>true,generate:async()=>final('# 研究成果\n\n**结论**'),...options});boot();
   t.after(()=>{worker.close();db.close();});
@@ -74,7 +169,9 @@ test('background task receives frozen intent and deliverable priority over chat 
     assert.ok(sys.includes('认识选择的代价'));
     assert.ok(sys.includes('【本篇陪伴方式：先听我说】'));
     assert.ok(sys.includes('用户明确安排的任务指令优先于聊天陪伴方式'));
-    assert.ok(sys.indexOf('人格仅提供不冲突')<sys.indexOf('无论如何直接改正文'));
+    assert.ok(sys.includes('独立的后台研究执行者'));
+    assert.ok(!sys.includes('无论如何直接改正文'));
+    assert.ok(!sys.includes('知微'));
     seen=true;return final('任务报告');
   }});
   for(const field of ['writing_now','writing_intent','companion_role'])f.db.exec('ALTER TABLE note_agreements ADD COLUMN '+field+" TEXT DEFAULT ''");

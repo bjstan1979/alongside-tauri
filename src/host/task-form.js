@@ -13,6 +13,8 @@ function timing(){
   $('#taskTimeLabel').hidden=when!=='schedule';f.elements.due.required=when==='schedule';
   $('#taskRecurrence').hidden=!repeat;$('#taskWeekday').hidden=when!=='weekly';
   f.elements.time.required=repeat;f.elements.timezone.required=repeat;
+  $('#taskNotifyLabel').hidden=f.elements.execution_mode.value==='wake';
+  $('#taskReferencesLegend').textContent=f.elements.execution_mode.value==='wake'?'额外指定资料（最多8份；本篇已共享资料可按需读取）':'允许使用的资料（最多8份）';
 }
 export function invalidateTaskForm(){current=null;serial++;}
 export async function openTaskForm({edit=null,parent=null,scheduled=null,materials,show,request,refresh}){
@@ -29,6 +31,7 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
   $('#taskParent').textContent=parent?'基于「'+parent.task.title+'」。原成果保留；下方列出本次继承的资料，可调整。':edit?.parent_run_id?'这是关联研究任务，原成果仍作为本次资料。':'';
   f.elements.timezone.value=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const source=edit||parent?.task;
+  f.elements.execution_mode.value=source?.execution_mode||'background';f.elements.notify.checked=!!source?.notify;
   if(source){f.elements.title.value=edit?source.title:('继续：'+source.title).slice(0,120);f.elements.instruction.value=edit?source.instruction:'';f.elements.web.checked=!!source.web;f.elements.minutes.value=source.budget_ms/60000;f.elements.rounds.value=source.max_rounds;f.elements.tokens.value=source.max_output_tokens;}
   if(edit){const s=edit.schedule;f.elements.when.value=s.kind==='once'?'draft':s.kind;f.elements.missed.value=s.missed;f.elements.time.value=s.time||'09:00';f.elements.timezone.value=s.timezone||f.elements.timezone.value;f.elements.weekday.value=String(s.weekday??1);}
   if(edit?.schedule.kind==='once'&&scheduled){
@@ -58,12 +61,14 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
   }catch(e){if(valid())$('#materialsStatus').textContent=e.message;}
 }
 export function bindTaskForm(done){
+  $('#taskForm').elements.execution_mode.addEventListener('change',timing);
   $('#taskForm').elements.when.addEventListener('change',timing);
   $('#taskForm').addEventListener('submit',async e=>{
     e.preventDefault();const ctx=current;if(!ctx?.valid()){showToast('笔记已变化，请重新打开任务表单。');return;}
     const {edit,parent,scope,request,refresh}=ctx,data=new FormData(e.target),when=data.get('when'),repeat=['daily','weekly'].includes(when);
     const payload={title:data.get('title'),instruction:data.get('instruction'),note_uid:scope.noteUid,reference_ids:data.getAll('reference'),web:data.has('web'),model:data.get('model'),effort:data.get('effort'),
       schedule:{kind:repeat?when:'once',missed:data.get('missed'),...(repeat?{time:data.get('time'),timezone:data.get('timezone').trim(),...(when==='weekly'?{weekday:Number(data.get('weekday'))}:{})}:{})},
+      execution_mode:data.get('execution_mode'),notify:data.get('execution_mode')==='background'&&data.has('notify'),
       budget_ms:Number(data.get('minutes'))*60000,max_rounds:Number(data.get('rounds')),max_output_tokens:Number(data.get('tokens')),
       ...(when==='draft'?{due_at:null}:when==='schedule'?{due_at:new Date(data.get('due')).getTime()}:{}),
       ...(edit?{id:edit.id,expected_version:edit.version}:parent?{parent_run_id:parent.id}:{})};

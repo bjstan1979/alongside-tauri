@@ -4,6 +4,7 @@ import { addAIMsg } from './messages.js';
 import { logExchange } from './sessions.js';
 import { state } from './state.js';
 import { setChatBody } from './chat-markdown.js';
+import {releaseTaskForeground} from './task-session.js';
 
 function syncSendButton(){
   const stopping = state.generating && state.generationAbort?.signal.aborted;
@@ -56,6 +57,7 @@ function showGenerationStopped(message = null, partial = ""){
 }
 
 function finishGenerating(){
+  releaseTaskForeground();
   state.generating = false;
   if(state.activeAbort){ try{ state.activeAbort.abort(); }catch(e){} }
   state.activeAbort = null;

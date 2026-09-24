@@ -29,6 +29,7 @@ import {bindCurrentPage} from './host/current-page.js';
 import './host/current-page.css';
 import './host/note-pages.css';
 import {bindNotePages} from './host/note-pages.js';
+import {bindTaskSession} from './host/task-session.js';
 
 // Bind after every module is initialized; only then restore the session/editor.
 bindLogging();
@@ -52,4 +53,5 @@ bindAdmin();
 bindCurrentPage();
 bindGuide();
 bindNotePages();
+bindTaskSession();
 startHost();

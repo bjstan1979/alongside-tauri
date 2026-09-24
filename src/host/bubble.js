@@ -1,4 +1,5 @@
 // bubble: host-page module. See docs/host-modules.md for ownership and startup.
+import {acquireTaskForeground} from './task-session.js';
 import { noModelNotice, aiRespond } from './chat.js';
 import { $, bInput, bubble, orb, showToast } from './dom.js';
 import { beginGenerating, finishGenerating } from './generation.js';
@@ -168,6 +169,7 @@ export function bindBubble(){
     beginGenerating();
     state.activeTurn=newId('turn');state.activeRequest=newId('req');
     try{
+      await acquireTaskForeground();
       hideRef();
       updateWatch();
       // 点按“重新阅读”是用户的明确邀请，按本篇意图回应。

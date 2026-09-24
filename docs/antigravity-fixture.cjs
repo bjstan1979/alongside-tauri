@@ -15,7 +15,13 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
     if(lastUser.includes('quota-test'))return json({error:'fixture-access-DO-NOT-LEAK'},429);
     const send=d=>'data: '+JSON.stringify({response:{candidates:[d]}})+'\n\n';
     const system=body.request.systemInstruction?.parts.map(p=>p.text||'').join('')||'';
-    if(system.includes('你正在执行用户明确安排的后台任务')){
+    if(system.includes('原主会话中的陪伴者')){
+      assert.ok(parts.some(p=>p.text?.includes('同一会话的记忆锚点')),'wake retains original conversation');
+      const names=body.request.tools[0].functionDeclarations.map(t=>t.name);assert.ok(names.includes('task_status'));assert.ok(!names.includes('task_manage'));
+      const response=body.request.contents.at(-1)?.parts.find(p=>p.functionResponse);
+      return new Response(send({content:{parts:response?[{text:'沿着同一会话的记忆锚点继续讨论，成果值得继续想。'}]:[{functionCall:{name:'task_status',args:{action:'list'}},thoughtSignature:'wake-signature'}]},finishReason:'STOP'}));
+    }
+    if(system.includes('独立的后台研究执行者')){
       const response=parts.find(p=>p.functionResponse),rid=/ref-[a-f0-9-]{36}/.exec(system)?.[0];
       const previous=system.includes('这是周期任务');
       const report='# 独立调研成果\n\n阅读后的 **重要结论**，保留给你选择。\n\n'+(previous?'## 本次新增\n\n新的证据改变了之前的判断。\n\n':'')+'| 主题 | 发现 |\n| --- | --- |\n| 共读 | 慢慢理解 |\n\n<script>window.taskXSS=1</script>';
