@@ -25,6 +25,7 @@ const path = require("path");
 const os = require("os");
 const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
+const {createPages}=require('./alongside-pages.js');
 
 const PORT = parseInt(process.argv[2]) || 8787;
 const HOST = process.env.ALONGSIDE_HOST || "0.0.0.0";
@@ -402,6 +403,7 @@ function deleteNote(USER, { note_uid, id }){
   /* 修订账本级联删（与笔记硬删策略一致） */
   db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
+  db.prepare('DELETE FROM note_pages WHERE note_uid=? AND user=?').run(String(note_uid),USER);
   const disposable=db.prepare('SELECT reference_id FROM note_references WHERE user=? AND note_uid=? AND shared=0').all(USER,String(note_uid));
   for(const table of ['note_references','task_runs','planned_tasks','context_views','context_bindings','context_excluded_turns'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
   for(const {reference_id} of disposable)db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL AND NOT EXISTS (SELECT 1 FROM note_references WHERE reference_id=reference_assets.id)').run(reference_id,USER);
@@ -515,6 +517,39 @@ function serveStatic(req, res, file){
    API 路径 + 未注册方法 → 405；GET/HEAD 未注册路径 → 404）。 */
 const ROUTES = [];
 function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
+const pages=createPages(db);
+route('GET','/api/note-pages',({u,res,USER})=>{
+  try{
+  const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,u.searchParams.get('note_uid')||'');
+  if(!n)return json(res,404,{error:'笔记不存在'});
+  const id=u.searchParams.get('page_id');
+  if(id&&!pages.page(n,id))return json(res,404,{error:'笔记页不存在'});
+  const q=u.searchParams.get('q')?.slice(0,200);
+  return json(res,200,{pages:pages.list(n),...(id?{note:pages.view(n,id)}:{}),...(u.searchParams.get('full')==='1'?{markdown:pages.full(n)}:{}),...(q?{matches:pages.search(n,q),notice:'搜索最多返回20页命中；需要时按页读取。'}:{})});
+  }catch(e){if(e.status)return json(res,e.status,{error:e.message});throw e;}
+});
+route('POST','/api/note-pages',async({req,res,USER})=>{
+  const b=JSON.parse(await readBody(req,16384));
+  const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,b.note_uid||'');
+  if(!n)return json(res,404,{error:'笔记不存在'});
+  if(!Number.isInteger(b.expected_version)||b.expected_version!==n.version)return json(res,409,{error:'笔记已在其他窗口变化，请先刷新核对。'});
+  if(!['create','open'].includes(b.action))return json(res,400,{error:'无效的翻页操作'});
+  if(b.action==='open'&&(typeof b.page_id!=='string'||b.page_id.length>100))return json(res,400,{error:'无效的页身份'});
+  let id=b.page_id;
+  if(b.action==='open'&&(!id||!pages.page(n,id)))return json(res,404,{error:'笔记页不存在'});
+  const count=pages.list(n).length;
+  if(b.action==='create'&&count>=1000)return json(res,413,{error:'每篇笔记最多1000页'});
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    if(b.action==='create'){
+      id='p-'+crypto.randomUUID();const title='第 '+(count+1)+' 页';
+      db.prepare('INSERT INTO note_pages(user,note_uid,page_id,position,title,content_md,content_html) VALUES(?,?,?,?,?,?,?)').run(USER,n.note_uid,id,count+1,title,'# '+title+'\n\n','<h1>'+title+'</h1><p></p>');
+    }
+    db.prepare('UPDATE notes SET current_page_id=?,version=version+1 WHERE user=? AND note_uid=? AND version=?').run(id,USER,n.note_uid,n.version);
+    db.exec('COMMIT');
+    return json(res,200,{note:pages.view(db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid),id)});
+  }catch(e){db.exec('ROLLBACK');throw e;}
+});
 installReferences({db,route,readBody,json});
 installContext({db,route,readBody,json});
 installProtection({db,route,readBody,json,root:ROOT});
@@ -671,6 +706,7 @@ route("GET", "/api/session", async ({ res, USER }) => {
 route("POST", "/api/notes", async ({ req, res, USER }) => {
   const b = JSON.parse(await readBody(req));
   if(!b.title || typeof b.content_md !== "string") return json(res, 400, { error: "title and content_md required" });
+  if(b.page_id!==undefined&&(typeof b.page_id!=='string'||!b.page_id||b.page_id.length>100))return json(res,400,{error:'无效的页身份'});
   const title = String(b.title).slice(0, 300);
   const session = String(b.session || "default").slice(0, 300);
   const contentMd = String(b.content_md);
@@ -688,26 +724,33 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
   /* 身份只认 note_uid（旧客户端暂可用 id）。标题和 session 从不参与匹配，
      因而同名同内容笔记也不会互相覆盖。 */
   let existing = requestedUid
-    ? db.prepare("SELECT id, note_uid, version, content_json FROM notes WHERE note_uid=? AND user=?").get(requestedUid, USER)
-    : (b.id ? db.prepare("SELECT id, note_uid, version, content_json FROM notes WHERE id=? AND user=?").get(Number(b.id), USER) : null);
+    ? db.prepare("SELECT * FROM notes WHERE note_uid=? AND user=?").get(requestedUid, USER)
+    : (b.id ? db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(Number(b.id), USER) : null);
   if(b.id && existing && Number(b.id) !== existing.id)
     return json(res, 409, { error:"note identity mismatch", id:existing.id, note_uid:existing.note_uid });
   if((requestedUid || b.id) && !existing && b.id) return json(res, 404, { error:"note not found" });
   if(existing){
-    if(existing.content_json && !contentJson)
+    const pageId=b.page_id||'page-1',page=pages.page(existing,pageId);
+    if(!page)return json(res,404,{error:'笔记页不存在'});
+    if(!b.page_id&&pages.list(existing).length>1)return json(res,409,{error:'分页笔记需要新版编辑器，请刷新后保存'});
+    if(page.content_json && !contentJson)
       return json(res, 409, {error:'structured document required; refresh the editor before saving'});
     if(expectedVersion == null)
       return json(res, 409, { error:"expected_version required for existing note", id:existing.id, note_uid:existing.note_uid, version:existing.version });
     if(expectedVersion !== existing.version)
       return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid, version:existing.version });
-    const r = db.prepare(`UPDATE notes SET session=?, title=?, content_md=?, content_html=?, content_json=?, words=?,
-      version=version+1, updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?`)
-      .run(session, title, contentMd, contentHtml, contentJson, words, existing.id, USER, existing.version);
-    if(!r.changes) return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid });
+    if(pages.list(existing).length>1&&session!==existing.session)return json(res,409,{error:'分页笔记不能替换会话'});
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      pages.write(existing,pageId,{title,content_md:contentMd,content_html:contentHtml,content_json:contentJson,words});
+      db.prepare("UPDATE notes SET session=?,current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?").run(session,pageId,existing.id,USER,existing.version);
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
     return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, version:existing.version + 1, updated:true });
   }
   if(requestedUid && db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(requestedUid))
     return json(res, 409, { error:"note_uid already exists" });
+  if(b.page_id&&b.page_id!=='page-1')return json(res,409,{error:'新笔记必须先创建第一页'});
   let uid = requestedUid || noteUid();
   while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid)) uid = noteUid();
   const r = db.prepare("INSERT INTO notes (user, note_uid, session, title, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)")
@@ -723,17 +766,17 @@ route("GET", "/api/notes", async ({ u, res, USER }) => {
   if(q){
     const like = literalLike(q);
     rows = db.prepare(
-      "SELECT id, note_uid, session, title, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT ?"
-    ).all(USER, like, like, limit);
+      "SELECT id, note_uid, session, title, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM note_pages p WHERE p.user=notes.user AND p.note_uid=notes.note_uid AND p.content_md LIKE ? ESCAPE '\\')) ORDER BY updated_at DESC LIMIT ?"
+    ).all(USER, like, like, like, limit);
   } else {
     rows = db.prepare(
       "SELECT id, note_uid, session, title, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?"
     ).all(USER, limit);
   }
-  return json(res, 200, { notes: rows });
+  return json(res, 200, { notes: rows.map(n=>{const extra=db.prepare('SELECT count(*) count,coalesce(sum(words),0) words FROM note_pages WHERE user=? AND note_uid=?').get(USER,n.note_uid);return {...n,words:n.words+extra.words,page_count:1+extra.count};}) });
 });
 route("POST", "/api/notes/get", async ({ req, res, USER }) => {
-  const { note_uid, id, title, session } = JSON.parse(await readBody(req));
+  const { note_uid, id, title, session, page_id } = JSON.parse(await readBody(req));
   let row;
   if(note_uid) row = db.prepare("SELECT * FROM notes WHERE note_uid=? AND user=?").get(String(note_uid), USER);
   else if(id) row = db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(Number(id), USER);
@@ -747,7 +790,8 @@ route("POST", "/api/notes/get", async ({ req, res, USER }) => {
     row = rows[0];
   }
   if(!row) return json(res, 404, { error: "笔记不存在" });
-  return json(res, 200, { note: row });
+  if(page_id&&!pages.page(row,page_id))return json(res,404,{error:'笔记页不存在'});
+  return json(res, 200, { note: pages.view(row,page_id||row.current_page_id) });
 });
 
 /* 每篇笔记的写作约定：独立于正文版本和个人长期记忆。同步 SQL 段无 await，
@@ -796,14 +840,17 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
   let contentJson;
   try{ contentJson = DocumentCodec.encode(b.content_json); }
   catch(e){ return json(res, 400, {error:e.message}); }
-  const note = db.prepare("SELECT note_uid FROM notes WHERE note_uid=? AND user=?").get(String(b.note_uid), USER);
+  const note = db.prepare("SELECT * FROM notes WHERE note_uid=? AND user=?").get(String(b.note_uid), USER);
   if(!note) return json(res, 404, { error: "笔记不存在，修订不入账（防孤儿账目）" });
+  const pageId=b.page_id||'page-1';
+  if(!pages.page(note,pageId))return json(res,404,{error:'笔记页不存在'});
+  if(!b.page_id&&pages.list(note).length>1)return json(res,409,{error:'分页修订需要page_id'});
   const source = b.source_message_id == null ? null : db.prepare("SELECT id, session, turn_id FROM messages WHERE id=? AND user=? AND role='assistant' AND text!=''").get(Number(b.source_message_id), USER);
   if(b.source_message_id != null && (!source || b.origin !== "user")) return json(res, 400, {error:"无效的收录来源"});
   /* 去重：与该笔记最新修订内容一致则跳过（系统替换/空转/未产生实际变更） */
-  const last = db.prepare("SELECT seq, content_md, content_json FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1").get(String(b.note_uid), USER);
+  const last = db.prepare("SELECT seq, content_md, content_json FROM note_revisions WHERE note_uid=? AND user=? AND page_id=? ORDER BY seq DESC LIMIT 1").get(String(b.note_uid), USER,pageId);
   if(last && last.content_md === b.content_md && DocumentCodec.equal(last.content_json && JSON.parse(last.content_json), contentJson && JSON.parse(contentJson)))
-    return json(res, 200, { ok: true, skipped: true, seq: last.seq, revision_seq: last.seq });
+    return json(res, 200, { ok: true, skipped: true, seq: last.seq, revision_seq: db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,String(b.note_uid)).seq });
   /* 块级绑定：{改:[{id,type,before,after}],增:[{id,type,after}],删:[{id,type,before}]}；
      全量替换（system 代际切换）无意义传 null */
   let blocksJson = null;
@@ -818,14 +865,14 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
       if(blocksJson.length > 12000) blocksJson = null;   // 超大保护：退回无块级信息
     }catch(e){ blocksJson = null; }
   }
-  const seq = (last ? last.seq : 0) + 1;
-  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json, session, source_message_id, content_json)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+  const seq = (db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,String(b.note_uid)).seq||0)+1;
+  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json, session, source_message_id, content_json,page_id)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(USER, String(b.note_uid), seq, b.origin,
       b.origin === "agent" ? "并肩" : b.origin === "user" ? "你" : "系统",
       source ? source.turn_id : b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
       b.tool_name ? String(b.tool_name) : null, b.summary ? String(b.summary).slice(0, 300) : null,
-      b.content_md, b.content_md.length, blocksJson, source?.session || (b.session ? String(b.session) : null), source?.id || null, contentJson);
+      b.content_md, b.content_md.length, blocksJson, source?.session || (b.session ? String(b.session) : null), source?.id || null, contentJson,pageId);
   /* 保留策略：每篇笔记最多 500 条，超出修剪最旧 */
   const keep = 500;
   const oldest = db.prepare("SELECT seq FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1 OFFSET ?").get(String(b.note_uid), USER, keep - 1);
@@ -841,7 +888,7 @@ route("GET", "/api/note-revisions", async ({ u, res, USER }) => {
   const limit = clampLimit(u.searchParams.get("limit"), 1, 200);
   const before = Number(u.searchParams.get("before_seq")) || null;
   const blockId = u.searchParams.get("block_id");
-  const cols = `id, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_len, blocks_json, created_at, session, source_message_id, restored_from`;
+  const cols = `id, note_uid, page_id, seq, origin, actor, turn_id, request_id, tool_name, summary, content_len, blocks_json, created_at, session, source_message_id, restored_from`;
   const since = Number(u.searchParams.get("since_seq")) || null;
   let rows = db.prepare(
     `SELECT ${cols} FROM note_revisions WHERE user=? AND note_uid=? ${before ? "AND seq<?" : ""} ${since ? "AND seq>?" : ""} ORDER BY seq DESC LIMIT ?`
@@ -860,7 +907,7 @@ route("GET", "/api/note-revisions/get", async ({ u, res, USER }) => {
     : db.prepare("SELECT * FROM note_revisions WHERE id=? AND user=?").get(id, USER);
   if(!row) return json(res, 404, { error: "修订不存在" });
   const ctxN = clampLimit(u.searchParams.get("context"), 3, 10);
-  const prev = db.prepare("SELECT content_md FROM note_revisions WHERE note_uid=? AND user=? AND seq<? ORDER BY seq DESC LIMIT 1").get(row.note_uid, USER, row.seq);
+  const prev = db.prepare("SELECT content_md FROM note_revisions WHERE note_uid=? AND user=? AND page_id=? AND seq<? ORDER BY seq DESC LIMIT 1").get(row.note_uid, USER,row.page_id, row.seq);
   /* 对话关联：agent 修订取整回合 + 前后近 N 条；user/system 按时间前后 N 条 */
   const stripMsg = m => ({ role: m.role, text: String(m.text || "").slice(0, 800), tool_name: m.tool_name, created_at: m.created_at });
   let context = { turn: null, before: [], after: [] };
@@ -931,21 +978,24 @@ route("POST", "/api/note-revisions/restore", async ({req,res,USER}) => {
   if(!target || !note) return json(res,404,{error:"笔记或版本不存在"});
   if(!Number.isInteger(b.expected_version) || b.expected_version !== note.version) return json(res,409,{error:"笔记已变化，请重新打开来路再恢复"});
   const targetJson = DocumentCodec.encode(target.content_json);
+  const page=pages.page(note,target.page_id);
+  if(!page)return json(res,404,{error:'版本所属页不存在'});
   const same = (a,b) => a?.content_md === b.content_md && DocumentCodec.equal(a?.content_json && JSON.parse(a.content_json), b.content_json && JSON.parse(b.content_json));
-  if(same(note,target)) return json(res,200,{ok:true,unchanged:true,note});
+  if(same(page,target)) return json(res,200,{ok:true,unchanged:true,note:pages.view(note,target.page_id)});
   db.exec("BEGIN IMMEDIATE");
   try{
-    let last=db.prepare("SELECT seq,content_md,content_json FROM note_revisions WHERE user=? AND note_uid=? ORDER BY seq DESC LIMIT 1").get(USER,note.note_uid);
-    let seq=last?.seq || 0;
-    const insert=db.prepare("INSERT INTO note_revisions(user,note_uid,seq,origin,actor,summary,content_md,content_len,session,restored_from,content_json) VALUES (?,?,?,'user','你',?,?,?,?,?,?)");
-    if(!same(last,note)) insert.run(USER,note.note_uid,++seq,"恢复前的版本",note.content_md,note.content_md.length,note.session,null,note.content_json);
-    insert.run(USER,note.note_uid,++seq,"恢复至第 " + target.seq + " 版",target.content_md,target.content_md.length,note.session,target.id,targetJson);
-    const title=(target.content_md.match(/^#\s+(.+)$/m)?.[1] || note.title).slice(0,300);
-    const changed=db.prepare("UPDATE notes SET content_md=?,content_json=?,content_html=NULL,title=?,words=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?")
-      .run(target.content_md,targetJson,title,countWords(target.content_md),note.id,USER,b.expected_version);
+    let last=db.prepare("SELECT seq,content_md,content_json FROM note_revisions WHERE user=? AND note_uid=? AND page_id=? ORDER BY seq DESC LIMIT 1").get(USER,note.note_uid,target.page_id);
+    let seq=db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,note.note_uid).seq||0;
+    const insert=db.prepare("INSERT INTO note_revisions(user,note_uid,seq,origin,actor,summary,content_md,content_len,session,restored_from,content_json,page_id) VALUES (?,?,?,'user','你',?,?,?,?,?,?,?)");
+    if(!same(last,page)) insert.run(USER,note.note_uid,++seq,"恢复前的版本",page.content_md,page.content_md.length,note.session,null,page.content_json,target.page_id);
+    insert.run(USER,note.note_uid,++seq,"恢复至第 " + target.seq + " 版",target.content_md,target.content_md.length,note.session,target.id,targetJson,target.page_id);
+    const title=(target.content_md.match(/^#\s+(.+)$/m)?.[1] || page.title).slice(0,300);
+    pages.write(note,target.page_id,{title,content_md:target.content_md,content_json:targetJson,content_html:null,words:countWords(target.content_md)});
+    const changed=db.prepare("UPDATE notes SET current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?")
+      .run(target.page_id,note.id,USER,b.expected_version);
     if(!changed.changes) throw new Error("笔记已变化，恢复未执行");
     db.exec("COMMIT");
-    return json(res,200,{ok:true,revision_seq:seq,note:db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(note.id,USER)});
+    return json(res,200,{ok:true,revision_seq:seq,note:pages.view(db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(note.id,USER),target.page_id)});
   }catch(e){ db.exec("ROLLBACK"); throw e; }
 });
 route("DELETE", "/api/notes", async ({ req, res, USER }) => {
@@ -968,7 +1018,8 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   const msgHits = db.prepare(
     "SELECT 'message' as kind, id, session as ref, substr(text, 1, 400) as snippet, created_at as at FROM messages WHERE user=? AND text LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 20"
   ).all(USER, like);
-  return json(res, 200, { notes: noteHits, messages: msgHits });
+  const pageHits=db.prepare("SELECT 'note' AS kind,n.id,n.note_uid,n.title AS ref,p.words,p.page_id,p.position AS page,substr(p.content_md,1,400) AS snippet,n.updated_at AS at FROM note_pages p JOIN notes n ON n.note_uid=p.note_uid AND n.user=p.user WHERE p.user=? AND (p.content_md LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT 20").all(USER,like,like);
+  return json(res, 200, { notes: [...noteHits,...pageHits].slice(0,40), messages: msgHits });
 });
 
 /* ---- 用户管理（仅 owner）---- */

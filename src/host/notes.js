@@ -17,14 +17,18 @@ async function toolReadNote(noteUid, offset){
     });
     const data = await res.json().catch(() => ({}));
     if(!res.ok || !data.note) return "没找到 note_uid=" + noteUid + "。请先用 search_notes 取得准确标识。";
-    const md = data.note.content_md || "";
+    let md = data.note.content_md || "";
+    if(data.note.page_count>1){
+      const full=await apiFetch('/api/note-pages?'+new URLSearchParams({note_uid:noteUid,full:1}));
+      if(!full.ok)return '读取分页笔记失败，请重试。';md=(await full.json()).markdown;
+    }
     const total = md.length;
     let start = Math.max(0, parseInt(offset, 10) || 0);
     if(start >= total) return "《" + data.note.title + "》全文共 " + total + " 字符，offset=" + start + " 已超出末尾——全文你已读完。";
     const CHUNK = 12000;   // 单次返回上限；更长用 offset 续读
     const slice = md.slice(start, start + CHUNK);
     const end = start + slice.length;
-    let head = "《" + data.note.title + "》（note_uid=" + data.note.note_uid + "，" + (data.note.words || "?") + " 字，最后更新 " + (data.note.updated_at || "?") + "，全文共 " + total + " 字符）";
+    let head = "《" + (data.note.note_title||data.note.title) + "》（note_uid=" + data.note.note_uid + "，共 " + (data.note.page_count||1) + " 页，最后更新 " + (data.note.updated_at || "?") + "，全文共 " + total + " 字符）";
     head += "\n内容为 Markdown：图片以 ![](/images/…) 路径表示，其 alt 说明在紧随的注释里；表格为管道行。";
     head += "\n【本次返回第 " + (start + 1) + "–" + end + " 字符】\n\n";
     const foot = end < total
@@ -69,6 +73,7 @@ function cleanTitle(t){
 }
 
 async function toolLoadNote(noteUid){
+  if(state.turningPage)return '加载失败：正在翻页，请稍后重试。';
   if(state.switchingWorkspace || state.restoringRevision) return '加载失败：工作区正在切换，请稍后重试。';
   const scope = workspaceScope.capture({lane:'workspace-navigation'});
   noteUid = String(noteUid || "").trim();
@@ -110,6 +115,7 @@ async function toolLoadNote(noteUid){
 }
 
 async function toolNewNote(title){
+  if(state.turningPage)return '新建失败：正在翻页，请稍后重试。';
   if(state.switchingWorkspace || state.restoringRevision) return '新建失败：工作区正在切换，请稍后重试。';
   const scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
   if(state.activeAbort) state.activeAbort.abort("workspace switched");

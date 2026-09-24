@@ -54,7 +54,7 @@ function logExchange(role, payload = {}){
       tool_calls: payload.tool_calls || null,
       status: payload.status || null,
       /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
-      meta: payload.meta ? { ...payload.meta, epoch: state.docEpoch || 0 } : { epoch: state.docEpoch || 0 },
+      meta: { ...payload.meta, epoch: state.docEpoch || 0,...(state.pageList.length>1?{page_id:state.pageId,page_number:state.pageList.findIndex(p=>p.page_id===state.pageId)+1}:{}) },
     }),
   }).then(r => r.ok ? r.json() : null).catch(()=>null);
 }

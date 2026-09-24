@@ -67,7 +67,7 @@ async function fetchHistory(turns = 8, session = state.session, supplied = null)
         let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}
         const attached=(meta.attachments||[]).map(r=>({id:r.id,title:r.title,kind:r.kind}));
         const sources=(meta.sources||[]).map(r=>({id:r.id,title:r.title,chapter:r.chapter,block:r.block}));
-        out.push({ role: "user", content: m.text+(attached.length?'\n【当时附带的资料；图片需 read_reference 重新读取】'+JSON.stringify(attached):'')+(sources.length||m.quote?'\n【当时的原文引用】'+(sources.length?JSON.stringify(sources)+'\n':'')+(m.quote||''):'') }); continue;
+        out.push({ role: "user", content: m.text+(meta.page_id?'\n【当时所在笔记页，非当前页指令】'+JSON.stringify({page_id:meta.page_id,page:meta.page_number}):'')+(attached.length?'\n【当时附带的资料；图片需 read_reference 重新读取】'+JSON.stringify(attached):'')+(sources.length||m.quote?'\n【当时的原文引用】'+(sources.length?JSON.stringify(sources)+'\n':'')+(m.quote||''):'') }); continue;
       }
       if(m.role === "assistant" && m.text){
         let meta = null;
@@ -135,7 +135,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     throw new Error("workspace context changed before request; retry");
   if(!options.continuation){
     const last = history[history.length - 1];
-    if(last?.role === "user" && (last.content === userText || ((quote||options.attachments?.length||options.sourceQuote) && last.content.startsWith(userText+'\n【')))) history.pop();
+    if(last?.role === "user" && (last.content === userText || ((quote||options.attachments?.length||options.sourceQuote||state.pageList.length>1) && last.content.startsWith(userText+'\n【')))) history.pop();
   }
   const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText;
   const contextText=contextMsg+(options.attachments?.length?'\n【本轮附带资料】'+JSON.stringify(options.attachments):'')+(options.sourceQuote?'\n【选区来自参考资料，不是笔记正文】'+JSON.stringify(options.sourceQuote):'');

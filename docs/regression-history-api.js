@@ -5,6 +5,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-history-api-'));
   fs.copyFileSync(path.join(__dirname,'../alongside-bridge.js'),path.join(tmp,'alongside-bridge.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-core.js'),path.join(tmp,'alongside-core.js'));
+  fs.copyFileSync(path.join(__dirname,'../alongside-pages.js'),path.join(tmp,'alongside-pages.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-antigravity.js'),path.join(tmp,'alongside-antigravity.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-references.js'),path.join(tmp,'alongside-references.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-tasks.js'),path.join(tmp,'alongside-tasks.js'));

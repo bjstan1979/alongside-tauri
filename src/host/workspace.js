@@ -28,9 +28,16 @@ function deriveNoteName(){
   const t = (window.__alongsidePM && window.pmView)
     ? window.__alongsidePM.getTitleText(window.pmView) : null;
   NOTE_NAME = (t || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
+  if(state.pageId==='page-1')state.bookTitle=NOTE_NAME;
   const elName = $("#noteName");
-  if(elName) elName.textContent = NOTE_NAME;
-  return NOTE_NAME;
+  if(elName) elName.textContent = state.bookTitle||NOTE_NAME;
+  return state.bookTitle||NOTE_NAME;
+}
+
+function currentPageTitle(){return window.__alongsidePM?.getTitleText(window.pmView)?.trim()||NOTE_NAME_DEFAULT;}
+export function acceptPageIdentity(note){
+  state.pageId=note.page_id||'page-1';state.pageList=note.pages||[{page_id:'page-1',position:1,title:note.title}];state.bookTitle=note.note_title||note.title||'';
+  document.dispatchEvent(new Event('alongside:page'));
 }
 
 /* ---------- 持久化 ---------- */
@@ -82,10 +89,11 @@ function flushBeforeUnload(){
     if(!state.noteUid) state.noteUid = createNoteUid();
     const payload = JSON.stringify({
       note_uid: state.noteUid,
+      page_id: state.pageId,
       id: state.noteId,
       expected_version: state.noteVersion,
       session: state.session,
-      title: deriveNoteName().replace(/ · 草稿$/, ""),
+      title: currentPageTitle(),
       content_md: noteToMarkdown(),
       content_html: html,
       content_json: workspaceDocument(),
@@ -176,6 +184,8 @@ async function commitWorkspace(note, html){
     state.noteUid = note.note_uid;
     state.noteId = note.id ?? null;
     state.noteVersion = note.version ?? null;
+    acceptPageIdentity(note);
+    lastSnapshot=null; // Undo must never import a previous page into this one.
     state.workspaceConflict = false;
     state.persistenceBlocked = null;
     state.selection = null;
@@ -218,7 +228,7 @@ function persistCurrentWorkspace(html = workspaceHTML(), md, document = workspac
   let mdCur = md;
   if(mdCur == null){ try{ mdCur = window.__alongsidePM?.docToMarkdown?.() ?? null; }catch(e){ mdCur = null; } }
   const envelope = {
-    schema:3, noteUid:state.noteUid, id:state.noteId, session:state.session,
+    schema:3, noteUid:state.noteUid, id:state.noteId, session:state.session,pageId:state.pageId,pages:state.pageList,bookTitle:state.bookTitle,
     version:state.noteVersion, html, md: mdCur, document, updatedAt:new Date().toISOString()
   };
   try{
@@ -363,7 +373,7 @@ async function performSaveNote(snapshot, silent){
     const res = await apiFetch("/api/notes", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
-        note_uid:snapshot.noteUid, id, expected_version:expectedVersion,
+        note_uid:snapshot.noteUid, page_id:snapshot.pageId,id, expected_version:expectedVersion,
         session:snapshot.session, title:snapshot.title,
         content_md:snapshot.md, content_html:snapshot.html, content_json:snapshot.document,
       }),
@@ -406,8 +416,8 @@ function toolSaveNote(_ignoredTitle, silent){
     return Promise.resolve(msg);
   }
   const snapshot = {
-    noteUid:state.noteUid, id:state.noteId, version:state.noteVersion, session:state.session,
-    title:deriveNoteName().replace(/ · 草稿$/, ""), md:noteToMarkdown(), html:saveHtml,
+    noteUid:state.noteUid,pageId:state.pageId, id:state.noteId, version:state.noteVersion, session:state.session,
+    title:currentPageTitle(), md:noteToMarkdown(), html:saveHtml,
     document:workspaceDocument(), scope:workspaceScope.capture({document:false})
   };
   persistCurrentWorkspace(snapshot.html, snapshot.md, snapshot.document);

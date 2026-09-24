@@ -32,7 +32,7 @@ function trimExtractedPage(raw, maxChars = 200000){
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
 
-const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context"]);
+const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page"]);
 
 async function withToolMutation(fn){
   state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;

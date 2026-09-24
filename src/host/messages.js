@@ -66,7 +66,7 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
       flushPendingUserRevision();
       const ids = append();
       if(!ids?.length) throw new Error("本次没有加入内容，请重试");
-      added = {uid, ids};
+      added = {uid, ids,pageId:scope.pageId};
       // 与手动输入相同的保存、user 修订和 Ctrl+Z 路径。
       clearPendingUserEdit();
       await writeRevision({origin:"user",summary:"收录助手回复",noteUid:uid,contentMd:noteToMarkdown(),contentDocument:workspaceDocument(),source_message_id:source?.id});
@@ -75,6 +75,7 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
       button.disabled = false;
       button.addEventListener("click", ()=>{
         if(state.noteUid !== added.uid){ showToast("已加入原来的笔记，请先打开那篇笔记。"); return; }
+        if(state.pageId!==added.pageId){showToast('已加入这篇笔记的另一页，请先翻回那一页。');return;}
         const target = document.querySelector('#pmHost [data-id="'+CSS.escape(added.ids[0])+'"]');
         if(!target){ showToast("加入的内容已撤销或删除。"); return; }
         target.scrollIntoView({behavior:"smooth", block:"center"});
@@ -90,6 +91,7 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
 }
 
 function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, sourceId }){
+  const quotePage=meta?.page_id||state.pageId;
   if(quote){
     const q = el("div", "b-quote", firstChars(quote, 46));
     q.title = "点按定位到原文";
@@ -97,6 +99,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
       const source=meta?.sources?.find(s=>s.text===quote);
       if(source){openReference(source.id,source.chapter,source.block).catch(e=>showToast(e.message));return;}
       // pmFlashByQuote 内部完成滚动+高亮；这里只需要触发定位
+      if(quotePage!==state.pageId){showToast('这句话来自另一页，请先翻回那一页。');return;}
       findParaByQuote(quote.slice(0, 24));
     });
     threadAdd(q, silent);
@@ -180,6 +183,8 @@ function toolCallLabel(name, args){
       case "search_notes": return "搜笔记" + (a.query ? "：" + firstChars(a.query, 16) : "");
       case "load_note": return "打开笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
       case "read_note": return "读笔记";
+      case "read_page": return a.query?'查笔记中的页':'读笔记页';
+      case "new_page": return '另起一页';
       case "read_reference": return "读参考资料";
       case "save_current_page": return "保存当前网页";
       case "search_references": return "查资料" + (a.query?'：'+firstChars(a.query,16):'');

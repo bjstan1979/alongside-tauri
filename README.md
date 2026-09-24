@@ -138,11 +138,13 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `read_context` | 按 `ctx-…` 编号分页回查压缩前的阅读与讨论记录，不代表当前正文 |
 | `note_history` | 查询修订列表、详情或某个块的修改轨迹 |
 | `read_note` | 读取其他笔记，不切换当前工作区 |
+| `read_page` | 读取同一本笔记的页目录、指定页或搜索所有页，不翻动用户页面 |
+| `new_page` | 按明确请求在同一本笔记另起一页，保持原 session |
 | `search_notes` | 搜索笔记 |
 | `read_reference` | 读取已分享资料；PDF 按页看图/裁图，EPUB 按章节读取文字或指定插图 |
 | `save_current_page` | 在置顶对话窗中预览、确认并保存当前浏览器标签页的可读文字 |
 | `search_references` | 在已分享的 MD／EPUB／PDF 提取文字／网页快照中检索片段 |
-| `set_title` | 修改当前笔记标题 |
+| `set_title` | 修改当前页标题；第一页标题也是整本笔记名称 |
 | `edit_workspace` | 按块 ID 插入、替换、局部改字、删除、移动或重写正文，共 11 种操作 |
 | `new_note` | 保存当前笔记并新建笔记 |
 | `load_note` | 打开已有笔记并切换工作区 |
@@ -156,6 +158,10 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 `note_history` 本身不能恢复版本；工具返回的关联讨论会截断，不等于 UI 中可展开的完整消息。工具结果是模型判断是否完成操作的依据，模型回复并非独立的成功凭证。
 
 ## 保存、隐私与备份
+
+### 同一本笔记，多页续写
+
+纸张旁的 ↑／↓ 可前后翻页；在最后一页点击 ↓ 新开空白页，光标自动进入正文。每页独立保存，但仍是同一篇笔记、同一个聊天 session，共用约定和资料库。模型可按需读取旧页，也能在你明确要求时另起一页。来路区分所属页，恢复不会覆盖其他页；Markdown 按页序导出整本，HTML／图片／打印仅当前页。既有笔记保留为第一页，不自动切割正文。见[分页笔记说明](docs/note-pages.md)。
 
 - **结构化存储**：编辑器文档与保存后的版本化 BlockNote JSON 是结构权威；Markdown／HTML 用于阅读、搜索、模型上下文和导出。旧笔记在正常保存时逐篇升级，旧修订仍可阅读。见 [持久化契约](docs/structured-persistence.md)。
 - **保存状态分开显示**：本地草稿已保存，不等于数据库已同步。界面分别显示同步中、成功、失败或冲突；失败可重试，版本冲突需要选择，不静默覆盖。
@@ -228,6 +234,7 @@ npm run test:chat-markdown # 聊天富文本、流式与安全边界
 npm run test:references    # 图片/MD/EPUB 共读与来源
 npm run test:pdf           # PDF 原页、翻页/缩放、按页多模态与权限
 npm run test:epub          # EPUB 原样式、插图多模态、旧来源兼容与安全隔离
+npm run test:pages         # 同会话多页续写、翻页保存、跨页来路与模型新开页
 npm run test:tasks         # 后台执行、定时/停止/重启边界、成果与侧栏
 npm run test:context       # 阅读记忆、刷新复用、原文回查与停止/切换隔离
 npm run test:history-ui    # 历史阅读、讨论展开/收起、恢复

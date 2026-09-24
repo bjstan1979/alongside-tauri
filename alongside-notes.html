@@ -54,11 +54,11 @@
   <div class="h-drop" id="exportDrop">
     <button class="icon-btn" id="exportHtmlBtn" title="导出笔记：HTML / PNG"><i class="ph ph-file-html"></i><i class="ph ph-caret-down" style="font-size:10px"></i></button>
     <div class="h-menu" id="exportMenu">
-      <button data-exp="html">导出 HTML（单文件）</button>
-      <button data-exp="png">导出 PNG 图片</button>
+      <button data-exp="html">导出当前页 HTML（单文件）</button>
+      <button data-exp="png">导出当前页 PNG 图片</button>
     </div>
   </div>
-  <button class="icon-btn" id="printBtn" title="打印 / 导出 PDF"><i class="ph ph-printer"></i></button>
+  <button class="icon-btn" id="printBtn" title="打印当前页 / 导出 PDF"><i class="ph ph-printer"></i></button>
   <button class="icon-btn" id="loadMdBtn" title="从 .md 文件读入笔记"><i class="ph ph-download-simple"></i></button>
   <button class="icon-btn" id="logBtn" title="运行日志"><i class="ph ph-terminal-window"></i></button>
   </div></details>
@@ -112,6 +112,7 @@
   <footer class="reader-foot"><span id="readerLocation"></span><span id="readerStatus" role="status"></span></footer>
 </aside>
 <div class="page">
+  <nav class="note-page-nav" aria-label="笔记翻页"><button id="notePagePrevious" aria-label="上一页" title="上一页">↑</button><span id="notePageNumber" aria-live="polite">1 / 1</span><button id="notePageNext" aria-label="下一张空白页" title="下一张空白页">↓</button></nav>
   <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->
 </div>
 <div id="backlinks"></div>

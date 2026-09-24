@@ -6,6 +6,8 @@ import { flushPendingUserRevision, revisionChain } from './revisions.js';
 import { hideRef } from './selection.js';
 import { state, workspaceScope } from './state.js';
 import { commitWorkspace, dbSaveTimer, noteDocument, toolSaveNote, workspaceHTML } from './workspace.js';
+import {turnNotePage} from './note-pages.js';
+const pageLabel=r=>'第 '+(state.pageList.find(p=>p.page_id===(r.page_id||'page-1'))?.position||1)+' 页';
 
 /* ---------- 来路：只读修订时间线，所有异步响应绑定打开时的笔记与请求 ---------- */
 const revisionDialog = $("#revisionDialog");
@@ -136,7 +138,7 @@ function confirmRevisionRestore(r,detail,current){
       const res=await apiFetch("/api/note-revisions/restore",{method:"POST",body:JSON.stringify({id:r.id,note_uid:uid,expected_version:state.noteVersion})});
       const result=await res.json();if(!res.ok)throw new Error(result.error || "恢复失败");
       if(!valid())throw new Error("原笔记的版本已恢复，但当前工作区已变化，请重新打开原笔记查看。");
-      if(!result.unchanged && !await commitWorkspace({...result.note,skipRevision:true},html))throw new Error("版本已保存，编辑器未能载入，请重新打开这篇笔记。");
+      if((!result.unchanged||state.pageId!==result.note.page_id) && !await commitWorkspace({...result.note,skipRevision:true},html))throw new Error("版本已保存，编辑器未能载入，请重新打开这篇笔记。");
       hideRef();revisionDialog.close();showToast(result.unchanged?"当前已经是这个版本。":"已恢复至第 "+r.seq+" 版，恢复前的内容仍在来路中。");
     }catch(e){if(current())status.textContent=(e.message || "恢复结果未确认")+"。如连接中断，请重新打开笔记核对，勿重复覆盖。";}
     finally{
@@ -208,7 +210,7 @@ async function openRevisionHistory(){
       if(!rows.length && !beforeSeq){ revisionState(list, "还没有修订记录。之后的手动编辑和 AI 修改会出现在这里。"); return; }
       for(const rev of rows){
         const row = el("button", "revision-row");
-        row.append(el("strong", "", revisionActor(rev) + " · " + (rev.source_message_id?"收录回复":rev.restored_from?"恢复版本":"第 " + rev.seq + " 版")), el("small", "", rev.created_at || ""), el("span", "", rev.summary || "更新了笔记"));
+        row.append(el("strong", "", revisionActor(rev) + " · " + (rev.source_message_id?"收录回复":rev.restored_from?"恢复版本":"第 " + rev.seq + " 版")), el("small", "", pageLabel(rev)+' · '+(rev.created_at || "")), el("span", "", rev.summary || "更新了笔记"));
         row.addEventListener("click", () => showRevision(rev, row));
         list.append(row);
       }
@@ -252,6 +254,7 @@ async function openRevisionHistory(){
         }
         controls.conversation.hidden=true;
         toolbar.append(el("p","revision-meta",revisionActor(r)+" · 第 "+r.seq+" 版 · "+(r.created_at || "")),tabs,revisionButton("恢复此版本",()=>confirmRevisionRestore(r,detail,chosen)));
+        toolbar.append(revisionButton('回到'+pageLabel(r),async()=>{try{await turnNotePage('open',r.page_id||'page-1');revisionDialog.close();}catch(e){showToast(e.message);}}));
         detail.classList.remove("has-conversation");detail.replaceChildren(toolbar,body,aside);
         if(revisionView==="conversation")revisionView="version";
         render();

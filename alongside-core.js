@@ -73,10 +73,10 @@
     function capture({lane, revision = false, document = true} = {}){
       if(lane) invalidate(lane);
       const s = read(), token = lane ? lanes.get(lane) : null;
-      const identity = {noteUid:s.noteUid, session:s.session, docEpoch:s.docEpoch, workspaceGeneration:s.workspaceGeneration, workspaceRevision:s.workspaceRevision};
+      const identity = {noteUid:s.noteUid, pageId:s.pageId, session:s.session, docEpoch:s.docEpoch, workspaceGeneration:s.workspaceGeneration, workspaceRevision:s.workspaceRevision};
       return Object.freeze({...identity, current(){
         const now = read();
-        return now.noteUid === identity.noteUid && now.session === identity.session && now.workspaceGeneration === identity.workspaceGeneration
+        return now.noteUid === identity.noteUid && now.pageId === identity.pageId && now.session === identity.session && now.workspaceGeneration === identity.workspaceGeneration
           && (!document || now.docEpoch === identity.docEpoch)
           && (!revision || now.workspaceRevision === identity.workspaceRevision) && (!lane || lanes.get(lane) === token);
       }});

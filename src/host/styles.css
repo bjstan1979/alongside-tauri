@@ -799,7 +799,7 @@ body{ --toolbar-height:112px; }
 .document-actions-menu .icon-btn::after{ font:12px var(--font); }
 #saveMdBtn::after{ content:"导出 Markdown"; }
 #exportHtmlBtn::after{ content:"导出 HTML / 图片"; }
-#printBtn::after{ content:"打印 / PDF"; }
+#printBtn::after{ content:"打印当前页 / PDF"; }
 #loadMdBtn::after{ content:"导入 Markdown"; }
 #logBtn::after{ content:"运行日志"; }
 .page{ height:calc(100dvh - var(--toolbar-height)); padding:44px 24px 80px; }

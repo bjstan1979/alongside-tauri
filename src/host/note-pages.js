@@ -1,0 +1,70 @@
+import {apiFetch,bridgeAvailable} from './bridge.js';
+import {$,showToast} from './dom.js';
+import {state,workspaceScope} from './state.js';
+import {activeProposal} from './proposals.js';
+import {flushPendingUserRevision,revisionChain,writeRevision} from './revisions.js';
+import {commitWorkspace,dbSaveTimer,noteToMarkdown,toolSaveNote} from './workspace.js';
+
+async function request(params,body){
+  const res=await apiFetch('/api/note-pages'+(params?'?'+new URLSearchParams(params):''),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const data=await res.json();if(!res.ok)throw new Error(data.error||'笔记页读取失败');return data;
+}
+export function renderPageNav(){
+  const i=state.pageList.findIndex(p=>p.page_id===state.pageId),count=state.pageList.length;
+  $('#notePageNumber').textContent=(i+1||1)+' / '+count;
+  $('#notePagePrevious').disabled=state.turningPage||i<=0;
+  $('#notePageNext').disabled=state.turningPage;
+  const label=i>=count-1?'下一张空白页':'下一页';$('#notePageNext').title=label;$('#notePageNext').setAttribute('aria-label',label);
+}
+export async function turnNotePage(action,pageId,{agent=false}={}){
+  if(!state.booted||!window.__alongsideBN||!window.pmView)throw new Error('编辑器尚未就绪，请稍后再翻页。');
+  if(state.turningPage||state.switchingWorkspace||state.restoringRevision)throw new Error('正在切换，请稍后再翻页。');
+  if(state.generating&&!agent)throw new Error('请等回复结束，或停止生成后再翻页。');
+  if(activeProposal)throw new Error('请先应用或撤销当前修改，再翻页。');
+  if(!bridgeAvailable())throw new Error('分页需要连接桥接服务；当前页仍可继续写。');
+  const scope=workspaceScope.capture({revision:true});
+  state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
+  try{
+    await flushPendingUserRevision();await revisionChain;
+    const saved=await toolSaveNote(null,true);if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
+    if(!scope.current())throw new Error('保存期间正文已变化，请重试翻页。');
+    // Lock the editor while an acknowledged page transition is in flight.
+    state.pageTransitionLocked=true;
+    $('#pmHost').inert=true;
+    const {note}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,action,page_id:pageId});
+    if(!scope.current())throw new Error('笔记已变化，翻页结果未载入，请重新打开笔记核对。');
+    if(!await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md)))throw new Error('该页已保留在数据库，编辑器未能载入，请重新打开笔记。');
+    if(action==='create')await writeRevision({origin:agent?'agent':'user',summary:'新开第 '+note.position+' 页',tool_name:agent?'new_page':undefined,turn_id:agent?state.activeTurn:undefined});
+    $('#pmHost')?.animate?.([{opacity:.25,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:180});
+    $('#pmHost').inert=false;window.__alongsidePM?.pmMoveCursorToEnd?.();$('#pmHost')?.scrollIntoView({block:'start',behavior:'instant'});
+    return {ok:true,page_id:state.pageId,page:note.position,pages:note.pages,session:state.session,summary:'已打开第 '+note.position+' 页；原笔记和对话会话保持不变，请重新 read_workspace 后编辑。'};
+  }finally{state.pageTransitionLocked=false;$('#pmHost').inert=false;state.turningPage=false;renderPageNav();}
+}
+export async function readNotePage(args={}){
+  const scope=workspaceScope.capture(),data=await request({note_uid:state.noteUid,...(args.page_id?{page_id:args.page_id}:{}),...(args.query?{q:String(args.query).slice(0,200)}:{})});
+  if(!scope.current())throw new Error('工作区已变化，请重读。');
+  if(data.note){
+    const text=args.page_id===state.pageId?noteToMarkdown():data.note.content_md;
+    const offset=args.offset??0;if(!Number.isInteger(offset)||offset<0)throw new Error('offset须为非负整数');
+    return {ok:true,pages:data.pages,page_id:args.page_id,content_md:text.slice(offset,offset+24000),next:offset+24000<text.length?offset+24000:null,notice:'只读旧页，不改变用户当前页；这里的历史块ID不可用于当前页编辑。'};
+  }
+  if(args.query){
+    const query=String(args.query).slice(0,200),text=noteToMarkdown(),i=text.indexOf(query);
+    data.matches=(data.matches||[]).filter(p=>p.page_id!==state.pageId);
+    if(i>=0)data.matches.unshift({...state.pageList.find(p=>p.page_id===state.pageId),snippet:text.slice(Math.max(0,i-100),i+500)});
+    data.matches=data.matches.slice(0,20);
+  }
+  return {ok:true,current_page_id:state.pageId,...data};
+}
+export async function wholeNoteMarkdown(){
+  if(state.pageList.length<=1)return noteToMarkdown();
+  const scope=workspaceScope.capture({revision:true}),saved=await toolSaveNote(null,true);
+  if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
+  const data=await request({note_uid:state.noteUid,full:1});if(!scope.current())throw new Error('导出期间笔记已变化，请重试。');return data.markdown;
+}
+export function bindNotePages(){
+  const click=direction=>async()=>{try{const i=state.pageList.findIndex(p=>p.page_id===state.pageId),target=state.pageList[i+direction];await turnNotePage(target?'open':'create',target?.page_id);}catch(e){showToast(e.message);}};
+  $('#notePagePrevious').onclick=click(-1);$('#notePageNext').onclick=click(1);
+  document.addEventListener('alongside:page',renderPageNav);window.addEventListener('alongside:ready',renderPageNav);renderPageNav();
+}
+if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get turnNotePage(){return turnNotePage;},get readNotePage(){return readNotePage;},get wholeNoteMarkdown(){return wholeNoteMarkdown;}});

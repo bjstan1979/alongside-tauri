@@ -92,7 +92,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,extract=
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS task_schedule_slot ON task_runs(task_id,schedule_due) WHERE schedule_due IS NOT NULL');
   let active=null,closed=false,foreground=0,lastTick=now(),firstTick=true;
-  const note=(user,uid)=>{const n=db.prepare('SELECT note_uid,title,content_md,version FROM notes WHERE user=? AND note_uid=?').get(user,uid);if(!n)bad('笔记不存在，请先保存笔记。',404);return n;};
+  const note=(user,uid)=>{const n=db.prepare('SELECT note_uid,title,content_md,version FROM notes WHERE user=? AND note_uid=?').get(user,uid);if(!n)bad('笔记不存在，请先保存笔记。',404);if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get())n.content_md=[n.content_md,...db.prepare('SELECT content_md FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(user,uid).map(p=>p.content_md)].join('\n\n---\n\n');return n;};
   const task=(user,tid)=>{const t=db.prepare('SELECT * FROM planned_tasks WHERE user=? AND id=?').get(user,tid);if(!t)bad('任务不存在。',404);return t;};
   const run=(user,rid)=>{const r=db.prepare('SELECT * FROM task_runs WHERE user=? AND id=?').get(user,rid);if(!r)bad('执行记录不存在。',404);return r;};
   const config=t=>({...t,schedule:typeof t.schedule==='string'?parse(t.schedule):t.schedule||normalizeSchedule(),reference_ids:typeof t.reference_ids==='string'?parse(t.reference_ids):t.reference_ids});

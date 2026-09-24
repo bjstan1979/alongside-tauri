@@ -9,10 +9,11 @@ import { workspaceDocument } from './workspace.js';
 let revisionChain = Promise.resolve();
 
 /* 块级差异也随调用冻结（与 md 同时刻取，切笔记不串账） */
-function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, contentMd, contentDocument, source_message_id, session:revisionSession }){
+function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, pageId, contentMd, contentDocument, source_message_id, session:revisionSession }){
   if(location.protocol === "file:") return;   // file:// 降级：账本不可达
   const uid = noteUid || state.noteUid;
   const session = revisionSession || state.session;
+  const page=pageId||state.pageId;
   const scope = workspaceScope.capture();
   const document = contentDocument !== undefined ? contentDocument : (contentMd == null ? workspaceDocument() : null);
   if(!uid) return;
@@ -33,7 +34,7 @@ function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUi
     try{
       const res = await apiFetch("/api/note-revisions", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note_uid: uid, origin, summary, tool_name, turn_id, request_id, content_md: md, content_json:document, blocks, session, source_message_id }),
+        body: JSON.stringify({ note_uid: uid,page_id:page, origin, summary, tool_name, turn_id, request_id, content_md: md, content_json:document, blocks, session, source_message_id }),
       });
       const d = await res.json().catch(() => null);
       if(!res.ok) throw new Error("HTTP " + res.status + (d?.error ? "：" + d.error : ""));
@@ -76,7 +77,7 @@ async function refreshRevisionSeq(){
         const d2 = await res2.json();
         if(!scope.current()) return;
         for(const rev of (d2.revisions || []).slice().reverse()){
-          if(!rev.blocks_json) continue;
+          if(!rev.blocks_json || (rev.page_id||'page-1')!==state.pageId) continue;
           try{
             const bj = JSON.parse(rev.blocks_json);
             for(const [act, arr] of [["改", bj["改"]], ["增", bj["增"]], ["删", bj["删"]]])
@@ -101,7 +102,7 @@ function agentReadSeqStore(){
 }
 
 function loadAgentReadSeq(){
-  const seq = agentReadSeqStore()[state.noteUid];
+  const seq = agentReadSeqStore()[state.noteUid+(state.pageId==='page-1'?'':':'+state.pageId)];
   state.agentReadSeq = Number.isFinite(seq) ? seq : null;
 }
 
@@ -109,7 +110,7 @@ function saveAgentReadSeq(seq){
   state.agentReadSeq = seq;
   try{
     const notes = agentReadSeqStore();
-    notes[state.noteUid] = seq;
+    notes[state.noteUid+(state.pageId==='page-1'?'':':'+state.pageId)] = seq;
     localStorage.setItem("alongside.readSeq", JSON.stringify({ schema: 2, notes }));
   }catch(e){}
 }
@@ -121,17 +122,17 @@ function flushPendingUserRevision(){
   clearTimeout(userEditTimer); userEditTimer = null;
   const ctx = userEditCtx; userEditCtx = null;
   if(!ctx || !ctx.note_uid) return Promise.resolve(null);
-  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid, contentMd: ctx.content_md, contentDocument:ctx.document, session:ctx.session });
+  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid,pageId:ctx.page_id, contentMd: ctx.content_md, contentDocument:ctx.document, session:ctx.session });
 }
 
 function onPossibleUserEdit(snapshot){
   /* 提案预览期的编辑属于"未定稿"：不单独入 user 修订，随提案应用/撤销一并处置 */
   if(!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
-  const current = snapshot?.noteUid===state.noteUid && snapshot?.session===state.session && typeof snapshot.md==='string' ? snapshot : null;
+  const current = snapshot?.noteUid===state.noteUid && snapshot?.pageId===state.pageId && snapshot?.session===state.session && typeof snapshot.md==='string' ? snapshot : null;
   const content_md = current ? current.md : window.__alongsidePM.docToMarkdown(window.pmView);
-  if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.session !== state.session))
+  if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.page_id !== state.pageId || userEditCtx.session !== state.session))
     flushPendingUserRevision();
-  userEditCtx = { note_uid: state.noteUid, session: state.session, content_md, document:current ? current.document : workspaceDocument() };
+  userEditCtx = { note_uid: state.noteUid,page_id:state.pageId, session: state.session, content_md, document:current ? current.document : workspaceDocument() };
   clearTimeout(userEditTimer);
   userEditTimer = setTimeout(flushPendingUserRevision, 800);
 }

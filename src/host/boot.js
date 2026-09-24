@@ -13,7 +13,7 @@ import { restoreHistory, setSession } from './sessions.js';
 import { loadMemory } from './settings.js';
 import { loadIdentity } from './identity.js';
 import { createNoteUid, readCurrentNoteEnvelope, state, workspaceScope } from './state.js';
-import { NOTE_NAME, editorDocumentSeed, editorSeed, loadNote, noteDocument, persistCurrentWorkspace, saveAll, setEditorHTML, setEditorSeed, setSavePhase, updateWatch, workspaceHTML } from './workspace.js';
+import { NOTE_NAME, acceptPageIdentity, editorDocumentSeed, editorSeed, loadNote, noteDocument, persistCurrentWorkspace, saveAll, setEditorHTML, setEditorSeed, setSavePhase, updateWatch, workspaceHTML } from './workspace.js';
 
 /* ---------- 启动 ---------- */
 async function restorePersistentSession(){
@@ -53,7 +53,7 @@ async function restoreWorkspaceForSession(){
     const envelope = readCurrentNoteEnvelope();
     const res = await apiFetch("/api/notes/get", {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify(state.noteUid ? { note_uid:state.noteUid } : { session:state.session }),
+      body:JSON.stringify(state.noteUid ? { note_uid:state.noteUid,...(envelope?.noteUid===state.noteUid?{page_id:envelope.pageId||'page-1'}:{}) } : { session:state.session }),
     });
     if(!res.ok) return false;
     const { note } = await res.json();
@@ -64,6 +64,7 @@ async function restoreWorkspaceForSession(){
     state.noteUid = note.note_uid;
     state.noteId = note.id;
     state.noteVersion = note.version || 1;
+    acceptPageIdentity(note);
     setSession(note.session);
     // 一致性保护：本地草稿与库内版本不同时，不再静默选边——
     // 旧版静默保本地会丢掉用户在其他设备/标签页的更新，静默换库则会丢本地未保存修改。
@@ -146,7 +147,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
 {
   const pmHost = document.createElement("div");
   pmHost.id = "pmHost";
-  $(".page").prepend(pmHost);
+  $(".page").append(pmHost);
   const script = document.createElement("script");
   script.src = "./alongside-pm.js";
   script.onload = () => {

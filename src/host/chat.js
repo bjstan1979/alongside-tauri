@@ -116,6 +116,7 @@ async function aiRespond(userText, quote, options = {}){
 }
 
 async function send(options = {}){
+  if(state.turningPage){showToast('正在翻页，稍后再发送。');return;}
   const draft=bInput.value;
   const text = draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');
   if(!text || state.generating) return;

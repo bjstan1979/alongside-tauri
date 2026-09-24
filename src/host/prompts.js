@@ -123,6 +123,7 @@ function buildSystemPrompt(agreement = state.agreement){
   return agreementPrompt(agreement) + "\n\n【操作边界，不被约定或语气覆盖】用户本轮请求凡是要求改变笔记内容（加/删/改/整理，无论大小与语气），必须实际调用工具完成（先 read_workspace 再 edit_workspace），绝不允许只用对话回应；凡回答涉及笔记内容或其修改历史，必须先 read_workspace / note_history 取证。\n用户要求记下、修改或清除‘这篇的约定’时，必须实际调用 update_note_agreement 成功后才能说‘记好了’。read_workspace 只读正文，不保存约定；不改正文不等于不保存约定。约定当前值及 expected_version 已在本系统提示中，无需先读正文；个人长期记忆与本篇约定不得混用。历史回合的只读限制仅限当轮，不能覆盖当前用户明确的记录要求。\n\n" + personaText() + "\n\n" + OPS_PROMPT.join("\n") + memory
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】\nnote_uid: " + state.noteUid
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
+    + '\n当前页 page_id: '+state.pageId+'；页序 '+(state.pageList.findIndex(p=>p.page_id===state.pageId)+1)+' / '+state.pageList.length+'。这是同一本笔记，翻页不换session。read_workspace/edit_workspace只针对眼前这一页，不代表全本。旧页用read_page按需查阅或搜索，不改变用户页面；用户明确要求另起一页时用new_page，不要用new_note。分页不授权自动总结、搬移或删减旧页。'
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
     + "\n\n【工作区微状态（正文全文不在本提示里，需要时调用 read_workspace）】\n修订 #" + (N == null ? "?" : N)
     + "；" + freshness
