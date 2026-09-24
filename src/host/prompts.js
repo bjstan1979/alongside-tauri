@@ -4,12 +4,6 @@ import { customPersona, identityPrompt } from './identity.js';
 
 import { BLOCK_TYPE_LABEL } from './proposals.js';
 import { createNoteUid, state } from './state.js';
-import {hasNoteSections} from './note-sections.js';
-
-function sectionPrompt(){
-  if(!hasNoteSections())return '';
-  return '\n【区块笔记写入规则，优先于普通文档编辑建议】\n聊天可以充分展开，笔记只留值得回看的内容。用户明确要求记录时，先 read_workspace，再 update_note_section；不要使用 edit_workspace 堆叠整段回复。按当前写作意图决定保留什么，不以填满为目标。容量由用户决定，不能扩容、新增区块或把溢出内容塞进别的区块；超限先合并、精炼，不能删除用户未授权删除的内容来腾位置。做不到就解释并询问。\n随手记保留个人原话，不主动润色；留下的想法保留形成中的理解，修订而非重复追加；线索与依据只留依据和可回查的来源链接；还想继续保留未决问题，不把猜测写成定论。\n六种陪伴方式只影响怎样一起想，不授权写入：先听我说时不自动提炼；理清思路时协助形成重点；不同视角时保留分歧；质疑推敲时核对依据、标明疑点；共读时以资料来源支撑理解；修改文字时只改授权范围并保留个人声音。选择方式或停顿都不触发自动写入。已有约定决定目标，人格只能影响措辞。\n修改作为应用/撤销提案，不能说已获用户接受。区块完整替换时必须保留用户未要求改变的现有内容。';
-}
 
 /* ---------- 系统提示词：人格段（用户可在设置中自定义）+ 操作段（冻结，保证工具行为稳定） ---------- */
 const PERSONA_PROMPT = [
@@ -39,7 +33,7 @@ const OPS_PROMPT = [
   "- ‘待确认’部分不是真实记忆，不得作为事实使用。只有 update_memory 成功后才能说已经记住。",
   "工具使用：",
   "- 本轮要修改、整理、引用笔记具体内容前，先调用 read_workspace 取当前快照与块 id（系统提示只带微状态，不带全文）；微状态显示'自你上次读取后有修改'时尤其必须。read_workspace 之外的任何历史 id 一律作废。",
-  "- 用户消息只要表达了让笔记内容变化的意图（加一条/删掉/改一下/整理/排个表，哪怕语气再轻松、内容再小），这就是修改请求：本轮必须实际调用工具完成（先 read_workspace，再使用对应笔记的编辑工具），不允许只用嘴回应或答应着不做。",
+  "- 用户消息只要表达了让笔记内容变化的意图（加一条/删掉/改一下/整理/排个表，哪怕语气再轻松、内容再小），这就是修改请求：本轮必须实际调用工具完成（先 read_workspace 再 edit_workspace），不允许只用嘴回应或答应着不做。",
   "- edit_workspace 按 read_workspace 返回的稳定 block ID 定位。局部改字用 replace_text；单块改写用 replace；改写横跨多个块的一整节（如一个大标题下的整节）用 replace_range（target_id=节首块ID，end_id=节尾块ID，一次换成新内容）；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。op 只能是这十一种之一；find_text 是 replace_text 的参数名，不是操作类型。",
   "- 回答涉及笔记内容或其历史（写了什么/改成什么样/之前是什么/谁改的/什么时候改的）时，必须先 read_workspace 或 note_history 取事实再回答；手里没有事实就不作答、不猜测。",
   "- 一次请求可提交多条 operations。不要因为修改范围大而退回纯文本建议；只要用户要求改，就实际修改。",
@@ -81,8 +75,7 @@ function workspaceSnapshotText(){
   bnDoc.forEach((b, i) => {
     /* 文末常驻空段（BN trailing 节点）不进快照：对模型是纯噪音 */
     if(b.type === "paragraph" && !bnPlain(b).trim() && i === bnDoc.length - 1) return;
-    const section=b.type==='noteSection'?AlongsideCore.NOTE_SECTIONS.find(s=>s.key===b.props.section):null;
-    const md0 = (section?'【区块 '+section.key+'】用途：'+section.purpose+'\n容量配置：'+JSON.stringify(b.props)+'；已用：'+JSON.stringify(AlongsideCore.sectionUsage(b))+'\n':'')+BN.blockToMarkdown(b);
+    const md0 = BN.blockToMarkdown(b);
     const bid = b.id || "";
     // 防注入：正文里的伪造 block 标签会让快照出现双层定位标记，模型按伪 id 定位就插错块。
     // 正文与元数据语法隔离：剥掉所有 [block ...] / [/block] 形式的行。
@@ -127,7 +120,7 @@ function buildSystemPrompt(agreement = state.agreement){
   else if(N > M) freshness = "自你上次读取后有 " + (N - M) + " 次修改——本轮涉及文档必须先 read_workspace";
   else freshness = "无未读修改";
   /* 顶部硬规则：位于长人格段之前的最高优先级指令（指令跟随的位置权重） */
-  return agreementPrompt(agreement) + sectionPrompt() + "\n\n【操作边界，不被约定或语气覆盖】用户本轮请求凡是要求改变笔记内容（加/删/改/整理，无论大小与语气），必须实际调用工具完成（先 read_workspace，再使用对应笔记的编辑工具），绝不允许只用对话回应；凡回答涉及笔记内容或其修改历史，必须先 read_workspace / note_history 取证。\n用户要求记下、修改或清除‘这篇的约定’时，必须实际调用 update_note_agreement 成功后才能说‘记好了’。read_workspace 只读正文，不保存约定；不改正文不等于不保存约定。约定当前值及 expected_version 已在本系统提示中，无需先读正文；个人长期记忆与本篇约定不得混用。历史回合的只读限制仅限当轮，不能覆盖当前用户明确的记录要求。\n\n" + personaText() + "\n\n" + OPS_PROMPT.join("\n") + memory
+  return agreementPrompt(agreement) + "\n\n【操作边界，不被约定或语气覆盖】用户本轮请求凡是要求改变笔记内容（加/删/改/整理，无论大小与语气），必须实际调用工具完成（先 read_workspace 再 edit_workspace），绝不允许只用对话回应；凡回答涉及笔记内容或其修改历史，必须先 read_workspace / note_history 取证。\n用户要求记下、修改或清除‘这篇的约定’时，必须实际调用 update_note_agreement 成功后才能说‘记好了’。read_workspace 只读正文，不保存约定；不改正文不等于不保存约定。约定当前值及 expected_version 已在本系统提示中，无需先读正文；个人长期记忆与本篇约定不得混用。历史回合的只读限制仅限当轮，不能覆盖当前用户明确的记录要求。\n\n" + personaText() + "\n\n" + OPS_PROMPT.join("\n") + memory
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】\nnote_uid: " + state.noteUid
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
@@ -135,7 +128,7 @@ function buildSystemPrompt(agreement = state.agreement){
     + "；" + freshness
     + unreadBlocksLine()
     + "\n锚点1: " + anchorLine("a") + "\n锚点2: " + anchorLine("b")
-    + "\n正文约 " + words + " 字；修改历史可用 note_history 查询。" ;
+    + "\n正文约 " + words + " 字；修改历史可用 note_history 查询。";
 }
 
 /* 微状态块级信号：agent 未读的块级变更（类型+短id+动作+归因），与 read_workspace 的 id 同源 */

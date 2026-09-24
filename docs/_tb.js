@@ -34,7 +34,6 @@ module.exports.hostHarness = async function(page){
   // Legacy suites exercise existing users. Onboarding has its own fresh-browser
   // suite without this override; do not add test-only switches to shipped code.
   await page.route('**/api/guide',async route=>{
-    if(!/^https?:/.test(route.request().url()))return route.continue();
     if(route.request().method()!=='GET')return route.continue();
     const response=await route.fetch();
     if(!response.ok())return route.fulfill({response});

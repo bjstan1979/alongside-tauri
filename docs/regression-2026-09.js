@@ -145,9 +145,6 @@ const waitPort = async (port, tries = 50) => {
   /* ---- T3 表格往返 ---- */
   {
     const r = await page.evaluate(async () => {
-      // Exercise the ordinary-document serializer; new section notes use the
-      // bounded update_note_section path, tested separately.
-      await setEditorHTML('<h1>表格往返</h1><p></p>');
       const out = {};
       const d = document.createElement("div");
       d.innerHTML = mdToNoteHTMLSafe("| A | B\\|C |\n| --- | --- |\n| 1 | 2");

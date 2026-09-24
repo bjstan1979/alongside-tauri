@@ -1,12 +1,5 @@
 # Structured note persistence and async ownership
 
-Section notes still use schema 1, with four top-level `noteSection` containers.
-Their purposes, user-configured capacities and native children live in the
-authoritative JSON. Markdown/HTML export headings and content, not capacities.
-Old notes convert only after confirmation, retaining a recoverable pre-conversion
-revision. Older clients reject the new type instead of silently downgrading it.
-See [区块笔记](note-sections.md).
-
 ## Storage contract
 
 `alongside-core.js` is shared by the bridge and browser. `notes.content_json` and

@@ -110,16 +110,14 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     const messages=(await api('messages?session='+encodeURIComponent(await page.evaluate(()=>state.session)))).data.messages;
     assert.ok(!JSON.stringify(messages).includes(PNG));check('direct upload and Pi-style READ images reach Gemini native parts, not text-only placeholders or history blobs');
     await send('阅读第二章 '+book.id);assert.match(await page.locator('#bThread').innerText(),/这一段谈的是相伴阅读/);
-    const final=page.locator('.b-msg.ai').filter({hasText:'这一段谈的是相伴阅读'}).last();assert.equal(await final.locator('.reply-append').count(),0);
-    // A deliberately written short source note, never a whole chat reply.
-    await page.evaluate(id=>{const e=__alongsideBN._editor;e.insertBlocks([{type:'paragraph',content:[{type:'link',href:'/#reference='+id+'&chapter=1&block=7',content:'共读线索'}]}],e.document.at(-1),'after');},book.id);
+    const final=page.locator('.b-msg.ai').filter({hasText:'这一段谈的是相伴阅读'}).last();await final.locator('.reply-append button').click();
     await page.waitForFunction(()=>noteToMarkdown().includes('/#reference='));
     assert.match(await page.evaluate(()=>noteToMarkdown()),new RegExp(book.id));
     await page.evaluate(()=>toolSaveNote(null,true));await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
     await page.locator('#pmHost a[href*="'+book.id+'"]').click();await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent==='全文已显示');
     assert.ok(await visible(1,7));
     await page.locator('#readerStart').click();await page.waitForFunction(()=>document.querySelector('#readerContent').scrollTop===0);
-    check('a deliberately written source link survives reload and returns to exact chapter/paragraph without chat append');
+    check('tool-read sources persist through reply collection and note reload, and return to exact chapter/paragraph');
     await page.locator('#materialsClose').click();
     // Invalid EPUB must show a clear error without corrupting existing refs.
     await page.locator('#referenceFile').setInputFiles({name:'损坏.epub',mimeType:'application/epub+zip',buffer:Buffer.from('not a zip')});await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('完整'));

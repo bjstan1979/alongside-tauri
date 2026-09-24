@@ -4,7 +4,7 @@ import { noModelNotice } from './chat.js';
 import { $, bInput, bThread, bubble, el, orb, showToast, timeStr } from './dom.js';
 import { friendlyError } from './errors.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
-import { addAIMsg, addStreamingMsg, removeMsgRow } from './messages.js';
+import { addAIMsg, addStreamingMsg, offerReplyAppend, removeMsgRow } from './messages.js';
 import { callRealAPI } from './model.js';
 import { setChatBody } from './chat-markdown.js';
 import { setReasoning } from './reasoning.js';
@@ -211,6 +211,7 @@ export function bindBubble(){
           setChatBody(m,body);setReasoning(m,reply.reasoning);
           m.appendChild(el("div", "b-time", timeStr()));
           m._sourcePromise=logExchange("assistant", { text:body,meta:{kind:'response',reasoning:reply.reasoning} });
+          offerReplyAppend(m,body);
         }catch(err){
           if(isGenerationStopped(err)) {showGenerationStopped(m,partial);setReasoning(m,m._reasoning);}
           else {

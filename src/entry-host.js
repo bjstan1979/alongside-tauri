@@ -27,8 +27,6 @@ import {bindAdmin} from './host/admin.js';
 import './host/admin.css';
 import {bindCurrentPage} from './host/current-page.js';
 import './host/current-page.css';
-import {bindNoteSections} from './host/note-sections.js';
-import './host/note-sections.css';
 
 // Bind after every module is initialized; only then restore the session/editor.
 bindLogging();
@@ -51,5 +49,4 @@ bindProtection();
 bindAdmin();
 bindCurrentPage();
 bindGuide();
-bindNoteSections();
 startHost();

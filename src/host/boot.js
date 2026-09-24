@@ -47,7 +47,6 @@ async function restorePersistentSession(){
   }
 }
 
-let freshWorkspace=false;
 async function restoreWorkspaceForSession(){
   const scope = workspaceScope.capture();
   try{
@@ -56,12 +55,7 @@ async function restoreWorkspaceForSession(){
       method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify(state.noteUid ? { note_uid:state.noteUid } : { session:state.session }),
     });
-    if(!res.ok){
-      // Only a confirmed absent server note AND absent local draft can start a
-      // new section sheet. Network errors or old drafts must never migrate.
-      if(res.status===404 && scope.current() && !envelope && !localStorage.getItem('alongside.note'))freshWorkspace=true;
-      return false;
-    }
+    if(!res.ok) return false;
     const { note } = await res.json();
     if(!note || !scope.current()) return false;
     let dbDocument;
@@ -84,7 +78,7 @@ async function restoreWorkspaceForSession(){
     const localMd = typeof envelope?.md === "string" ? envelope.md : null;
     const dbMd = note.content_md || "";
     const differ = envelope?.document && dbDocument
-      ? !AlongsideCore.equal(envelope.document, dbDocument)
+      ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument)
       : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
     if(localHtml && dbHtml && differ){
       dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
@@ -152,7 +146,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
 {
   const pmHost = document.createElement("div");
   pmHost.id = "pmHost";
-  $(".page").insertBefore(pmHost, document.getElementById('convertSections'));
+  $(".page").prepend(pmHost);
   const script = document.createElement("script");
   script.src = "./alongside-pm.js";
   script.onload = () => {
@@ -167,7 +161,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
       window.pmView = window.__alongsidePM.createPMEditor(
         pmHost,
         editorSeed,
-        { document:editorDocumentSeed || (freshWorkspace ? window.__alongsideBN.createSectionDocument('未命名笔记') : null), onReplaced: (replacedHtml) => {
+        { document:editorDocumentSeed, onReplaced: (replacedHtml) => {
             setEditorSeed(replacedHtml ?? workspaceHTML());
             state.workspaceRevision++;
             // 初始播种/全量替换不触发 onTransaction；等真实文档落地后再同步名称。

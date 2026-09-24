@@ -37,11 +37,12 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.close();await until(async()=>(await api('tasks?note_uid='+uid)).data.runs[0]?.status==='completed');
     let run=(await api('tasks?note_uid='+uid)).data.runs[0];assert.equal((await api('messages?session='+encodeURIComponent(session))).data.messages.length,originalMessages.length);
     page=await openPage();assert.equal(await page.evaluate(()=>noteToMarkdown()),before);await page.locator('#referencesBtn').click();await page.waitForSelector('.material-item');
-    await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerTaskActions button');await page.waitForSelector('#readerContent strong');assert.equal(await page.evaluate(()=>window.taskXSS),undefined);
-    assert.equal(await page.locator('#readerTaskActions .reply-append').count(),0,'reports stay in references, not whole-response append');await page.screenshot({path:path.join(tmp,'desktop-results.png'),fullPage:true});
+    await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerTaskActions .reply-append button');await page.waitForSelector('#readerContent strong');assert.equal(await page.evaluate(()=>window.taskXSS),undefined);
+    assert.equal(await page.locator('#readerTaskActions .reply-append svg').count(),1,'collection icon works without CDN fonts');await page.screenshot({path:path.join(tmp,'desktop-results.png'),fullPage:true});
     const bounds=await page.evaluate(()=>({note:document.querySelector('#pmHost').getBoundingClientRect().right,panel:document.querySelector('#materialsPanel').getBoundingClientRect().left,overflow:document.documentElement.scrollWidth>innerWidth}));assert.ok(bounds.note<=bounds.panel);assert.equal(bounds.overflow,false);
-    assert.equal(await page.evaluate(()=>noteToMarkdown()),before);
-    check('saved tasks, stable scheduling, browser-closed execution and rich reports without polluting notes or chat');
+    await page.locator('#readerTaskActions .reply-append button').click();await page.waitForFunction(()=>noteToMarkdown().includes('独立调研成果'));assert.match(await page.evaluate(()=>noteToMarkdown()),new RegExp(run.reference_id));
+    await page.evaluate(()=>window.pmView.focus());await page.keyboard.press('Control+z');await page.waitForFunction(text=>noteToMarkdown()===text,before);
+    check('saved tasks, stable scheduling form, browser-closed execution, rich report, explicit append and undo without chat pollution');
     assert.equal(await page.locator('#readerQuote').count(),0);
     await page.locator('#readerBack').click();
     await page.locator('.material-row').filter({hasText:'读书调研'}).getByRole('button',{name:'在下一条消息引用'}).click();

@@ -198,16 +198,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
       window.historySource=addAIMsg({body:'值得收录的一段回应。',meta:{kind:'response'}});
       window.historySourceId=(await window.historySource._sourcePromise).id;
     });
-    assert.equal(await page.locator('.reply-append').count(),0);
-    // Preserve compatibility with source-linked revisions created before the
-    // whole-response collection UI was retired.
-    await page.evaluate(async()=>{
-      const ed=__alongsideBN._editor,s=ed.document.find(b=>b.props.section==='thoughts');
-      state.toolExecuting=true;
-      try{ed.updateBlock(s,{children:[{type:'paragraph',content:'值得留下的一句理解。'}]});}finally{state.toolExecuting=false;}
-      await writeRevision({origin:'user',summary:'兼容旧收录来源',source_message_id:window.historySourceId});
-      await toolSaveNote(null,true);
-    });
+    await page.locator('.reply-append button').last().click();
+    await page.waitForFunction(()=>document.querySelector('.reply-append button')?.getAttribute('aria-label')==='已加入，查看原文');
     const collectedUid=await page.evaluate(()=>state.noteUid),sourceId=await page.evaluate(()=>window.historySourceId);
     await page.evaluate(()=>revisionChain);
     const collected=(await get('/api/note-revisions?note_uid='+collectedUid)).data.revisions;

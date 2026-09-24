@@ -23,6 +23,22 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+    await page.evaluate(async()=>{
+      const old={format:'alongside-blocknote',schema:1,blocks:[{id:'retired-section',type:'noteSection',props:{section:'thoughts',capacity:600,items:0,itemCapacity:0},children:[{id:'retained-child',type:'paragraph',props:{textColor:'default',backgroundColor:'default',textAlignment:'left'},content:[{type:'text',text:'区块里的原话仍然保留',styles:{bold:true}}],children:[]}]}]};
+      await setEditorHTML('',undefined,old);await toolSaveNote(null,true);
+      clearTimeout(dbSaveTimer);window.removeEventListener('beforeunload',flushBeforeUnload);
+      const envelope=JSON.parse(localStorage.getItem('alongside.current_note.v2'));envelope.document=old;
+      localStorage.setItem('alongside.current_note.v2',JSON.stringify(envelope));
+    });
+    await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+    const retired=await page.evaluate(()=>({doc:workspaceDocument(),phase:saveStatus.phase}));
+    check('retired section browser draft opens as ordinary editable blocks without a false conflict',()=>{
+      assert.equal(retired.doc.blocks[0].type,'heading');assert.equal(retired.doc.blocks[1].id,'retained-child');
+      assert.equal(retired.doc.blocks[1].content[0].styles.bold,true);assert.notEqual(retired.phase,'conflict');
+    });
+    await page.getByText('区块里的原话仍然保留',{exact:true}).click({position:{x:20,y:8}});
+    await page.keyboard.press('End');await page.keyboard.type(' unrestricted');
+    assert.match(await page.locator('#pmHost').innerText(),/unrestricted/);
     const rich=await page.evaluate(async()=>{
       await setEditorHTML('<h1>结构完整性</h1><p>正文</p>');
       const ed=__alongsideBN._editor;

@@ -11,12 +11,12 @@ import {
   mindmapOutlineToFlowchartLR
 } from '../src/bn/advanced-blocks.js';
 
-test('1. Schema Validation: 16 content types and a note section container', () => {
+test('1. Schema Validation: Exactly 16 Block Types are Supported', () => {
   const result = validate16BlockTypes(alongsideSchema);
   assert.equal(result.valid, true, 'All 16 block types must be present');
-  assert.equal(result.total, 17, 'Content blocks plus noteSection');
+  assert.equal(result.total, 16, 'Expected exactly 16 block types');
   assert.deepEqual(result.missing, [], 'No block types should be missing');
-  assert.deepEqual(result.types, [...ALL_16_BLOCK_TYPES,'noteSection'].sort());
+  assert.deepEqual(result.types, ALL_16_BLOCK_TYPES);
 });
 
 test('2. Built-in & Advanced Blocks Creation and Manipulation', () => {

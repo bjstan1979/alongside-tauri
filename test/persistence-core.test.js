@@ -4,6 +4,18 @@ import {BlockNoteEditor} from '@blocknote/core';
 import {alongsideSchema, ALL_16_BLOCK_TYPES} from '../src/bn/advanced-blocks.js';
 import core from '../alongside-core.js';
 
+test('retired sections open as unrestricted headings and preserve rich children without mutating stored data',()=>{
+  const child={id:'child',type:'paragraph',props:{textColor:'default',backgroundColor:'default',textAlignment:'left'},content:[{type:'text',text:'保留原话',styles:{bold:true}}],children:[]};
+  const old={format:'alongside-blocknote',schema:1,blocks:[{id:'section',type:'noteSection',props:{section:'thoughts',capacity:600,items:0,itemCapacity:0},children:[child]}]};
+  const raw=JSON.stringify(old),doc=core.document(raw);
+  assert.equal(doc.blocks[0].type,'heading');assert.equal(doc.blocks[0].id,'section');
+  assert.deepEqual(doc.blocks[1],child);assert.equal(JSON.stringify(old),raw);
+  assert.deepEqual(core.document(doc),doc);
+  const editor=BlockNoteEditor.create({schema:alongsideSchema,initialContent:doc.blocks});
+  assert.deepEqual(JSON.parse(JSON.stringify(editor.document)),doc.blocks);
+  assert.throws(()=>core.document({...old,blocks:[{...old.blocks[0],props:{section:'unknown'}}]}));
+});
+
 test('versioned document covers every editor block without losing IDs, props or inline styles', () => {
   const editor = BlockNoteEditor.create({schema:alongsideSchema});
   for(const type of ALL_16_BLOCK_TYPES){

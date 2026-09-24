@@ -60,6 +60,7 @@ let undoBaseline = { done: 0, undone: 0 };
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { addRowAfter } from "prosemirror-tables";
+import { closeHistory } from "prosemirror-history";
 
 const focusKey = new PluginKey("alongsideFocus");
 const focusPlugin = new Plugin({
@@ -124,18 +125,6 @@ function refreshFocusDecorations(){
 const editGuardKey = new PluginKey("alongsideEditGuard");
 const editGuardPlugin = new Plugin({
   key: editGuardKey,
-  appendTransaction(transactions,oldState,newState){
-    if(!transactions.some(t=>t.docChanged))return null;
-    const empty=[];
-    newState.doc.descendants((node,pos)=>{if(node.type.name==='blockContainer' && node.firstChild?.type.name==='noteSection' && node.childCount===1)empty.push(pos+node.nodeSize-1);});
-    if(!empty.length)return null;
-    const tr=newState.tr,s=newState.schema;
-    for(const pos of empty.reverse()){
-      const id=globalThis.crypto?.randomUUID?.() || 'empty-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-      tr.insert(pos,s.nodes.blockGroup.create(null,s.nodes.blockContainer.create({id},s.nodes.paragraph.create())));
-    }
-    return tr;
-  },
   state: {
     init: () => ({ active: false, allowedIds: null }),
     apply(tr, val){
@@ -145,18 +134,6 @@ const editGuardPlugin = new Plugin({
     },
   },
   filterTransaction(tr, state){
-    // Section identities are structural, not editable paragraph formatting.
-    // Keep the four containers and their order; manual content may exceed budgets.
-    if(tr.docChanged){
-      const roots=doc=>{const out=[];doc.forEach(g=>{if(g.type.name==='blockGroup')g.forEach(b=>out.push(b));});return out;};
-      const old=roots(state.doc).filter(b=>b.firstChild?.type.name==='noteSection');
-      if(old.length){
-        const next=roots(tr.doc), sections=next.filter(b=>b.firstChild?.type.name==='noteSection');
-        if(sections.length!==old.length || sections.some((b,i)=>b.attrs.id!==old[i].attrs.id || b.firstChild.attrs.section!==old[i].firstChild.attrs.section))return false;
-        let count=0;tr.doc.descendants(n=>{if(n.type.name==='noteSection')count++;});
-        if(count!==4 || next.some((b,i)=>b.firstChild?.type.name!=='noteSection' && !(i===0 && b.firstChild?.type.name==='heading') && !(b.firstChild?.type.name==='paragraph' && b.textContent==='' && b.childCount===1)))return false;
-      }
-    }
     const g = editGuardKey.getState(state);
     if(!g || !g.active || !g.allowedIds) return true;
     if(!tr.docChanged) return true;
@@ -596,8 +573,7 @@ const api = {
       }
       return lines.join("\n");
     };
-    const flattenSections = bs => bs.flatMap(b => b.type==='noteSection' ? [{type:'heading',props:{level:2},content:Persistence.NOTE_SECTIONS.find(s=>s.key===b.props.section).title},...flattenSections(b.children)] : [b]);
-    const doc = flattenSections(editor.document);
+    const doc = editor.document;
     const fn = editor.blocksToMarkdownLossy || editor.blocksToMarkdown;
     const plain = c => blockSourceText(c);
     const parts = [];
@@ -644,8 +620,7 @@ const api = {
       }catch(e){ parts.push(buf.map(b => "<p>" + escH(plain(b)) + "</p>").join("\n")); }
       buf = [];
     };
-    const flattenSections = bs => bs.flatMap(b => b.type==='noteSection' ? [{type:'heading',props:{level:2},content:Persistence.NOTE_SECTIONS.find(s=>s.key===b.props.section).title},...flattenSections(b.children)] : [b]);
-    for(const b of flattenSections(editor.document)){
+    for(const b of editor.document){
       if(customTypes.has(b.type)){
         flush();
         if(b.type === "diagram") parts.push('<pre class="alongside-mermaid"' + (b.props && b.props.layout === "tree" ? ' data-layout="tree"' : "") + '>' + escH(plain(b).trim()) + "</pre>");
@@ -681,8 +656,7 @@ const api = {
   /* 光标移到文档末尾（新笔记落焦） */
   pmMoveCursorToEnd: () => withEditor(editor => {
     try{
-      const section=editor.document.find(b=>b.type==='noteSection' && b.props.section==='jottings');
-      const last = section ? section.children.at(-1) : editor.document[editor.document.length - 1];
+      const last = editor.document[editor.document.length - 1];
       if(last) editor.setTextCursorPosition(last, "end");
       editor.focus();
       return true;
@@ -731,8 +705,6 @@ const api = {
   /* 尾段续写：末块非空段落时在文档末尾追加段落并聚焦（旧 trailingParaPlugin + 点击空白的等价） */
   pmFocusTrailing: () => withEditor(editor => {
     try{
-      const section=editor.document.find(b=>b.type==='noteSection' && b.props.section==='jottings');
-      if(section){editor.setTextCursorPosition(section.children.at(-1),'end');editor.focus();return true;}
       const plain = b => Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
       const last = editor.document[editor.document.length - 1];
       if(last && last.type === "paragraph" && !plain(last).trim()){
@@ -756,7 +728,6 @@ const api = {
      工具描述向模型承诺"失败不改变工作区"，BN 的逐 op 独立事务必须靠回滚兑现。
      返回 null=成功，字符串=给模型的错误。async：md 解析需要 await。 */
   applyWorkspaceOps: (view, ops) => withEditor(async editor => {
-    if(editor.document.some(b=>b.type==='noteSection')) return '这篇使用容量区块，请先 read_workspace，再用 update_note_section 精炼指定区块；不能全文追加或覆盖。';
     const doc = () => editor.document;
     const snapshot = JSON.parse(JSON.stringify(editor.document));
     const restore = () => {
@@ -970,7 +941,6 @@ window.__alongsideBN = {
      自定义块（diagram/mindmap）BN 默认序列化会把 React 组件 UI 文案卷进来——改为 AI 可读的源码形态。 */
   blockToMarkdown: b => withEditor(editor => {
     try{
-      if(b.type==='noteSection') return '## '+Persistence.NOTE_SECTIONS.find(s=>s.key===b.props.section).title+'\n\n'+b.children.map(child=>window.__alongsideBN.blockToMarkdown(child)).join('\n\n');
       const plain = c => blockSourceText(c);
       if(b.type === "diagram"){
         const code = plain(b.content).trim();
@@ -986,39 +956,19 @@ window.__alongsideBN = {
     catch(e){ return ""; }
   }, ""),
   getDocument: () => withEditor(editor => editor.document, []),
-  createSectionDocument: (title, original=[]) => {
-    const hasTitle=original[0]?.type==='heading';
-    const body=original.slice(hasTitle?1:0);
-    const blocks=[hasTitle?original[0]:{type:'heading',props:{level:1},content:title},...Persistence.NOTE_SECTIONS.map(s=>({
-      type:'noteSection',props:{section:s.key,capacity:s.capacity,items:s.items,itemCapacity:s.itemCapacity},
-      children:s.key==='jottings' && body.length ? body : [{type:'paragraph'}],
-    }))];
-    const probe=BlockNoteEditor.create({schema:alongsideSchema,initialContent:blocks});
-    try{return Persistence.document({format:'alongside-blocknote',schema:1,blocks:probe.document});}
-    finally{probe._tiptapEditor.destroy();}
-  },
-  prepareSectionWrite: (id, markdown) => withEditor(async editor => {
-    const before=JSON.stringify(editor.document), section=editor.document.find(b=>b.type==='noteSection' && b.props.section===id);
-    if(!section)throw new Error('找不到这个笔记区块');
-    const children=await mdToBlocks(editor,markdown);
-    // Canonicalize parsed blocks before counting inline/table/children content.
-    const probe=BlockNoteEditor.create({schema:alongsideSchema,initialContent:children.length?children:[{type:'paragraph'}]});
-    let normalized;
-    try{normalized=JSON.parse(JSON.stringify(probe.document));Persistence.validateSectionWrite(section,normalized);}
-    finally{probe._tiptapEditor.destroy();}
-    return ()=>{
-      if(ctx.editor!==editor || !ctx.settled || JSON.stringify(editor.document)!==before)throw new Error('笔记已变化，请重新读取后修改');
-      editor.updateBlock(section,{children:normalized});
+  /* 用户主动收录回复：解析不改正文，提交时验证编辑器身份；独立撤销事件。 */
+  prepareNoteAppend: markdown => withEditor(async editor => {
+    const blocks = await mdToBlocks(editor, markdown);
+    if(!blocks.length) throw new Error("回复中没有可加入的内容");
+    return () => {
+      if(ctx.editor !== editor || !ctx.settled) throw new Error("笔记已切换，请重新点击加入");
+      const view = viewOf(editor);
+      view.dispatch(closeHistory(view.state.tr));
+      const inserted = editor.insertBlocks(blocks, editor.document.at(-1), "after");
+      view.dispatch(closeHistory(view.state.tr));
+      return inserted.map(b => b.id);
     };
-  },null),
-  prepareSectionImage: (anchorId, url) => withEditor(editor => {
-    const section=editor.document.find(b=>b.type==='noteSection' && findBlockDeep(b.children,x=>x.id===anchorId));
-    if(!section)throw new Error('图片必须放在某个内容区块内，请指定区块中的原文');
-    const children=JSON.parse(JSON.stringify(section.children));
-    const insert=bs=>{for(let i=0;i<bs.length;i++){if(bs[i].id===anchorId){bs.splice(i+1,0,{type:'image',props:{url,caption:''},children:[]});return true;}if(insert(bs[i].children||[]))return true;}return false;};
-    insert(children);Persistence.validateSectionWrite(section,children);
-    return ()=>editor.updateBlock(section,{children});
-  },null),
+  }, null),
   getBlock: id => withEditor(editor => editor.getBlock(String(id)) || null, null),
   toMarkdown: api.docToMarkdown,
   insertBlocks: (blocks, reference, pos) => withEditor(editor => editor.insertBlocks(blocks, reference, pos), []),

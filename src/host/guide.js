@@ -21,7 +21,7 @@ function renderStep(){
   const bar=$('#practiceGuide');
   if(!guide?.practice_uid||guide.step>=4){bar.hidden=true;return;}
   bar.hidden=false;
-  const steps=[['写下两句话','在“随手记”写下你正在想的事。不必完整，也不必写得漂亮。'],['一起把想法说清','选中一句话，点「说不清这里」即发起讨论。这一轮只讨论，不改正文；还没配置模型也可以跳过。'],['精炼一个想法','自己在“留下的想法”写一句话，或明确请助手精炼到这个区块。看过修改后再应用；不满意就撤销，不必留下整段聊天。'],['回头看看来路','打开「来路」，看刚才文字如何变化，以及当时的讨论。查看不会恢复旧版本。']];
+  const steps=[['写下两句话','在正文写下你正在想的事。不必完整，也不必写得漂亮。'],['一起把想法说清','选中一句话，点「说不清这里」即发起讨论。这一轮只讨论，不改正文；还没配置模型也可以跳过。'],['留下值得留下的回应','点助手回复下方的纸笔图标，将这段回应追加到文末。不想留下就不点。'],['回头看看来路','打开「来路」，看刚才文字如何变化，以及当时的讨论。查看不会恢复旧版本。']];
   $('#practiceTitle').textContent=(guide.step+1)+'/4 · '+steps[guide.step][0];
   $('#practiceText').textContent=state.noteUid===guide.practice_uid?steps[guide.step][1]:'你正在写另一篇笔记。练习已暂停，不会影响这篇的内容。';
   $('#practiceReturn').hidden=state.noteUid===guide.practice_uid;
@@ -72,7 +72,7 @@ export function bindGuide(){
   document.body.insertAdjacentHTML('beforeend',`<dialog class="learning-dialog welcome-dialog" id="welcomeDialog" aria-labelledby="welcomeTitle">
     <p class="learning-kicker">并肩陪伴笔记</p><h1 id="welcomeTitle">你慢慢写，<br>我陪你一起想。</h1>
     <p class="welcome-copy">从还说不清的念头，到有自己声音的作品。<br>一路的对话、推敲与改变，都有来路。</p>
-    <p class="learning-muted">在这里写下想法，和 AI 一起推敲，把值得留下的理解精炼成笔记。<br>笔记保存在本机；调用模型时，相关内容会发送给你选择的模型服务。</p>
+    <p class="learning-muted">在这里写下想法，和 AI 一起推敲，把值得留下的回应收进笔记。<br>笔记保存在本机；调用模型时，相关内容会发送给你选择的模型服务。</p>
     <div class="learning-actions"><button id="welcomeWrite" class="learning-primary">开始写作</button><button id="welcomePractice">跟着做一遍</button></div><p class="learning-muted">不必现在学会所有功能。使用指南始终在设置里。</p>
   </dialog><dialog class="learning-dialog" id="helpDialog" aria-labelledby="helpTitle"><header><div><p class="learning-kicker">随时回来看看</p><h2 id="helpTitle">使用指南</h2></div><button data-close="helpDialog" aria-label="关闭使用指南">×</button></header><div class="help-layout"><nav aria-label="指南主题" id="helpTopics"></nav><article id="helpArticle"></article></div><footer><button id="showIntro">产品介绍</button><button id="helpPractice">第一篇练习</button></footer></dialog>`);
   $('.topbar').insertAdjacentHTML('afterend',`<section id="practiceGuide" class="practice-guide" aria-label="第一篇笔记练习" hidden><div><strong id="practiceTitle"></strong><p id="practiceText"></p></div><div class="learning-actions"><button id="practiceReturn" hidden>回到练习</button><button id="practiceAction" hidden>连接模型</button><button id="practiceNext">下一步 / 跳过</button><button id="practiceEnd" title="保留笔记，结束引导；刷新后不再自动出现">结束练习</button><button id="practiceHide" aria-label="暂时收起练习引导">×</button></div></section>`);

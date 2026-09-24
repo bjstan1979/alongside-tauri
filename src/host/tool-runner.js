@@ -47,7 +47,7 @@ function trimExtractedPage(raw, maxChars = 24000){
    返回形状（ok/tool/error/summary/...）与错误文案是协议的一部分，回归测试依赖，不得随意改动。 */
 /* 修订账本：经此分发的文档类工具成功即 agent 修订（铁证：工具执行本身）；
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
-const DOC_TOOLS = new Set(["edit_workspace", "update_note_section", "set_title", "insert_image"]);
+const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
 
 const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context"]);
 
@@ -74,7 +74,7 @@ async function executeToolCall(tc, options = {}){
     const result = await entry.run(args);
     /* 审阅模式下 edit_workspace 不在此入账——由提案【应用】时入账（applyProposal）；
        set_title/insert_image 无预览语义仍即时入账 */
-    if(DOC_TOOLS.has(name) && name !== 'update_note_section' && result && !result.pendingReview && result.ok !== false && !(name === "edit_workspace" && proposalModeOn())){
+    if(DOC_TOOLS.has(name) && result && result.ok !== false && !(name === "edit_workspace" && proposalModeOn())){
       await writeRevision({
         origin: "agent", tool_name: name,
         summary: String(result.summary || name).split("\n")[0].slice(0, 120),
