@@ -10,6 +10,15 @@ const { startServer } = require('./server-runner.js');
 
 app.setName('alongside'); /* 数据目录固定为 <userData>=C:\Users\<用户>\AppData\Roaming\alongside */
 
+/* 便携版（U 盘/免安装）：electron-builder 的 portable 目标运行时注入 PORTABLE_EXECUTABLE_DIR
+   （exe 实际所在目录）。此时数据目录改到 exe 旁的 alongside-data\，整个目录拷走即带走全部
+   笔记/令牌/图片；安装版（NSIS）不受影响，仍走 %APPDATA%。须在 app ready 前设置。 */
+if(process.env.PORTABLE_EXECUTABLE_DIR){
+  const portableData = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'alongside-data');
+  try{ fs.mkdirSync(portableData, { recursive: true }); }catch(e){}
+  app.setPath('userData', portableData);
+}
+
 let win = null;
 let server = null;
 let quitting = false;

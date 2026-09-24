@@ -23,6 +23,7 @@ win:
   icon: build/icon.ico
   target:
     - nsis
+    - portable
 nsis:
   oneClick: true
   perMachine: false
