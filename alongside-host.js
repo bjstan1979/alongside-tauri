@@ -17016,7 +17016,7 @@ ${md2}
       if (cancelReview) cancelReview();
       const panel = el("section", "current-page-preview");
       panel.setAttribute("role", "dialog");
-      panel.setAttribute("aria-modal", "true");
+      panel.setAttribute("aria-modal", "false");
       panel.setAttribute("aria-label", "\u786E\u8BA4\u4FDD\u5B58\u5F53\u524D\u7F51\u9875");
       const heading2 = el("h3", "", "\u4FDD\u5B58\u8FD9\u9875\u5230\u8D44\u6599\uFF1F");
       const title = el("strong", "", page.title || "\u672A\u547D\u540D\u7F51\u9875");

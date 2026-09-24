@@ -30,7 +30,7 @@ function reviewPage(page){
   return new Promise(resolve=>{
     if(cancelReview)cancelReview();
     const panel=el('section','current-page-preview');
-    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','确认保存当前网页');
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','false');panel.setAttribute('aria-label','确认保存当前网页');
     const heading=el('h3','', '保存这页到资料？');
     const title=el('strong','',page.title||'未命名网页');
     const url=el('p','current-page-url',page.url||'');
