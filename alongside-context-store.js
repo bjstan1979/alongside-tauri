@@ -6,7 +6,8 @@ function createContextStore(db){
   db.exec(`CREATE TABLE IF NOT EXISTS context_archives(id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,scope TEXT NOT NULL,body TEXT NOT NULL,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS context_archive_owner ON context_archives(user,note_uid,scope);
     CREATE TABLE IF NOT EXISTS context_views(user TEXT NOT NULL,note_uid TEXT NOT NULL,session TEXT NOT NULL,version INTEGER NOT NULL,last_id INTEGER NOT NULL,messages TEXT NOT NULL,PRIMARY KEY(user,note_uid,session));
-    CREATE TABLE IF NOT EXISTS context_bindings(user TEXT NOT NULL,session TEXT NOT NULL,note_uid TEXT NOT NULL,PRIMARY KEY(user,session));`);
+    CREATE TABLE IF NOT EXISTS context_bindings(user TEXT NOT NULL,session TEXT NOT NULL,note_uid TEXT NOT NULL,PRIMARY KEY(user,session));
+    CREATE TABLE IF NOT EXISTS context_excluded_turns(user TEXT NOT NULL,note_uid TEXT NOT NULL,session TEXT NOT NULL,turn_id TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user,note_uid,session,turn_id));`);
   return {
     archive(user,uid,scope,messages){
       if(!Array.isArray(messages)||!messages.length)bad('压缩记录无效。');
@@ -49,9 +50,22 @@ function installContext({db,route,json,readBody}){
     const history=view?JSON.parse(view.messages):[];
     // Rebuild legacy lossy views from the durable conversation, retaining CAS.
     const rebuild=history.some(m=>m._context&&m._contextVersion!==2);
-    const rows=db.prepare('SELECT * FROM messages WHERE user=? AND session=? AND id>? ORDER BY id LIMIT 20001').all(USER,session,rebuild?0:view?.last_id||0);
+    const rows=db.prepare('SELECT * FROM messages WHERE user=? AND session=? AND id>? AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.note_uid=? AND e.turn_id=messages.turn_id) ORDER BY id LIMIT 20001').all(USER,session,rebuild?0:view?.last_id||0,uid);
     if(rows.length>20000)bad('尚未整理的历史超过20000条；没有丢弃旧讨论，请先整理会话。',413);
     return {version:view?.version||0,last_id:rows.at(-1)?.id||view?.last_id||0,history:rebuild?[]:history,messages:rows,rebuilt:rebuild};
+  });
+  reg('POST','/exclude-turn',async({USER,req})=>{
+    const b=JSON.parse(await readBody(req,4096));owner(USER,b.note_uid,b.session);
+    if(typeof b.turn_id!=='string'||!b.turn_id||b.turn_id.length>200)bad('对话轮次无效。');
+    if(!db.prepare("SELECT 1 FROM messages WHERE user=? AND session=? AND turn_id=? AND role='user'").get(USER,b.session,b.turn_id))bad('没有找到本轮用户消息。',404);
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const added=db.prepare('INSERT OR IGNORE INTO context_excluded_turns VALUES(?,?,?,?,?)').run(USER,b.note_uid,b.session,b.turn_id,Date.now());
+      // Invalidate summaries and raw caches which may contain the rejected turn.
+      // Keep/increment CAS even if no previous view exists, rejecting in-flight writes.
+      if(added.changes)db.prepare("INSERT INTO context_views VALUES(?,?,?,1,0,'[]') ON CONFLICT(user,note_uid,session) DO UPDATE SET version=version+1,last_id=0,messages='[]'").run(USER,b.note_uid,b.session);
+      db.exec('COMMIT');return {ok:true};
+    }catch(e){db.exec('ROLLBACK');throw e;}
   });
   reg('POST','/view',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,16*1024*1024));owner(USER,b.note_uid,b.session);

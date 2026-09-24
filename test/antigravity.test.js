@@ -118,6 +118,12 @@ test('truncated/error/safety-blocked streams cannot masquerade as completed answ
   const ctrl=new AbortController();ctrl.abort(new Error('stopped'));
   await assert.rejects(p.generate('alice',{model:model.id,messages:[{role:'user',content:'hi'}]},{signal:ctrl.signal}),/stopped/);
 });
+test('Google safety finish and prompt refusal preserve a typed content-blocked error',async t=>{
+  const {provider:p,state,login}=fixture(t);await login();
+  for(const stream of [frame({finishReason:'SAFETY'}),'data: '+JSON.stringify({response:{promptFeedback:{blockReason:'PROHIBITED_CONTENT'}}})+'\n\n']){
+    state.stream=stream;await assert.rejects(p.generate('alice',{model:model.id,messages:[{role:'user',content:'fixture'}]}),e=>e.code==='CONTENT_BLOCKED'&&e.status===422);
+  }
+});
 test('image wire request fixes the exact model, preserves prompt/ratio and validates inputs',()=>{
   const p=buildImageRequest(' 中文插画 ','project','16:9');
   assert.equal(p.model,IMAGE_MODEL);assert.equal(p.request.contents[0].parts[0].text,'中文插画');

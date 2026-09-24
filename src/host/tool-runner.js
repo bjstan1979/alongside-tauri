@@ -13,30 +13,13 @@ import { mergeSources } from './references.js';
 import { TOOL_REGISTRY } from './tools.js';
 import { undoWorkspaceChange } from './workspace.js';
 
-/* 精简搜索结果：最多4条、每条250字。
-   完整新闻聚合页（多条政治敏感词条共现）会触发 MiniMax 审核 422。 */
+/* Compatibility with older bridges; structured Tavily results retain all returned sources. */
 function trimSearchResults(raw){
-  const lines = String(raw || "").split("\n");
-  const entries = [];
-  let current = [];
-  for(const l of lines){
-    if(l.startsWith("### ") && current.length){ entries.push(current); current = [l]; }
-    else current.push(l);
-  }
-  if(current.length) entries.push(current);
-  const out = [];
-  if(entries.length){ out.push(entries[0].join("\n")); }   // 头部统计行
-  let count = 0;
-  for(let i = 1; i < entries.length && count < 4; i++){
-    out.push(entries[i].slice(0, 8).join("\n").slice(0, 250));
-    count++;
-  }
-  if(entries.length > 5) out.push("（其余 " + (entries.length - 1 - count) + " 条结果已省略）");
-  return out.join("\n");
+  return trimExtractedPage(raw);
 }
 
 /* 页面正文会进入模型上下文，限制长度以避免单页挤占全部上下文。 */
-function trimExtractedPage(raw, maxChars = 24000){
+function trimExtractedPage(raw, maxChars = 200000){
   const text = String(raw || "").trim();
   if(text.length <= maxChars) return text;
   return text.slice(0, maxChars) + "\n\n（页面正文过长，后续内容已截断）";
@@ -110,7 +93,10 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
     let result;
     try{
-      result = await executeToolCall(tc, {readOnly:!!ctx.readOnly});
+      result = ctx.webBlocked&&['web_search','web_extract'].includes(tc.function.name)
+        ? {ok:false,tool:tc.function.name,code:'CONTENT_BLOCKED',error:'本轮搜索已被服务拦截，不重复请求或绕过过滤。请继续其他讨论。'}
+        : await executeToolCall(tc, {readOnly:!!ctx.readOnly});
+      if(result.code==='CONTENT_BLOCKED')ctx.webBlocked=true;
     }catch(err){
       /* 工具实现抛异常不能打断回合：转成失败 tool result，协议保持合法，后续请求照发 */
       dlogErr("tools", "工具执行抛异常: " + tc.function?.name + " — " + (err?.stack || err));

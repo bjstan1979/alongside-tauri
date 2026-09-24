@@ -10,6 +10,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
   fs.copyFileSync(path.join(__dirname,'../alongside-tasks.js'),path.join(tmp,'alongside-tasks.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-task-schedule.js'),path.join(tmp,'alongside-task-schedule.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-context.js'),path.join(tmp,'alongside-context.js'));
+  fs.copyFileSync(path.join(__dirname,'../alongside-web.js'),path.join(tmp,'alongside-web.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-context-store.js'),path.join(tmp,'alongside-context-store.js'));
   for(const f of ['alongside-protection.js','alongside-backup-data.js'])fs.copyFileSync(path.join(__dirname,'..',f),path.join(tmp,f));
   const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});

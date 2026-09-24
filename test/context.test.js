@@ -71,6 +71,7 @@ test('archive is exact, deduplicated, paginated, and isolated by user, note and 
 test('persistent view uses CAS, delta watermark, explicit backlog errors and owner/session binding; originals untouched',async()=>{
   const db=new DatabaseSync(':memory:'),routes=new Map();try{
     db.exec(`CREATE TABLE notes(user TEXT,note_uid TEXT,session TEXT);INSERT INTO notes VALUES('alice','n1','s1'),('alice','n2','s2'),('bob','n3','s3');CREATE TABLE state(key TEXT,value TEXT);CREATE TABLE messages(id INTEGER PRIMARY KEY,user TEXT,session TEXT,role TEXT,text TEXT);INSERT INTO messages VALUES(1,'alice','s1','user','最早的问题'),(2,'alice','s1','assistant','完整回复');`);
+    db.exec('ALTER TABLE messages ADD COLUMN turn_id TEXT');
     installContext({db,route:(m,p,f)=>routes.set(m+' '+p,f),readBody:async b=>JSON.stringify(b),json:(_r,status,data)=>({status,data})});
     const api=(method,suffix='',body={},USER='alice')=>{const u=new URL('http://test/api/context'+suffix);return routes.get(method+' '+u.pathname)({USER,u,req:body,res:{setHeader(){}}});};
     const snapshot=await api('GET','?note_uid=n1&session=s1');assert.equal(snapshot.data.last_id,2);assert.equal(snapshot.data.messages.length,2);
@@ -78,8 +79,14 @@ test('persistent view uses CAS, delta watermark, explicit backlog errors and own
     assert.equal((await api('POST','/view',{...body,version:1,messages:[{role:'system',content:'不能升为系统权限'}]})).status,400);
     assert.equal((await api('POST','/view',{...body,version:1,messages:[{role:'user',content:'外来记忆',_context:'ctx-foreign'}]})).status,400);
     assert.equal((await api('POST','/view',body)).status,409);
-    db.exec("INSERT INTO messages VALUES(3,'alice','s1','user','新问题')");const delta=(await api('GET','?note_uid=n1&session=s1')).data;assert.equal(delta.messages.length,1);assert.equal(delta.history[0].content,'记忆');
+    db.exec("INSERT INTO messages VALUES(3,'alice','s1','user','新问题','blocked-turn')");const delta=(await api('GET','?note_uid=n1&session=s1')).data;assert.equal(delta.messages.length,1);assert.equal(delta.history[0].content,'记忆');
     assert.equal((await api('GET','?note_uid=n1&session=s2')).status,409);assert.equal((await api('GET','?note_uid=n1&session=s1',{},'bob')).status,409);
     assert.equal(db.prepare('SELECT text FROM messages WHERE id=1').get().text,'最早的问题');
+    assert.equal((await api('POST','/exclude-turn',{note_uid:'n1',session:'s1',turn_id:'blocked-turn'},'bob')).status,409);
+    assert.equal((await api('POST','/exclude-turn',{note_uid:'n1',session:'s1',turn_id:'blocked-turn'})).status,200);
+    const isolated=(await api('GET','?note_uid=n1&session=s1')).data;
+    assert.equal(isolated.version,2);assert.deepEqual(isolated.history,[]);assert.equal(isolated.messages.length,2);
+    assert.equal(db.prepare('SELECT text FROM messages WHERE id=3').get().text,'新问题');
+    assert.equal((await api('POST','/view',{...body,version:1})).status,409);
   }finally{db.close();}
 });

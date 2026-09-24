@@ -3,7 +3,7 @@
    职责：
    1. 静态托管 alongside-notes.html（含 /images/ 下落盘图片）
    2. 通过 Google Antigravity OAuth 生成图片（gemini-3.1-flash-image）
-   3. anysearch CLI 网络搜索
+   3. tvly CLI 网络搜索与网页提取
    4. SQLite 数据库：完整对话历史 + 笔记 + 运行日志（代替浏览器 localStorage）
    用法：node alongside-bridge.js [端口]   （默认 8787）
    浏览器打开 http://localhost:8787/alongside-notes.html
@@ -403,7 +403,7 @@ function deleteNote(USER, { note_uid, id }){
   db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   const disposable=db.prepare('SELECT reference_id FROM note_references WHERE user=? AND note_uid=? AND shared=0').all(USER,String(note_uid));
-  for(const table of ['note_references','task_runs','planned_tasks','context_views','context_bindings'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
+  for(const table of ['note_references','task_runs','planned_tasks','context_views','context_bindings','context_excluded_turns'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
   for(const {reference_id} of disposable)db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL AND NOT EXISTS (SELECT 1 FROM note_references WHERE reference_id=reference_assets.id)').run(reference_id,USER);
   db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
@@ -422,28 +422,26 @@ function countWords(s){
   return n;
 }
 
-/* ---------- AnySearch 网络搜索与网页正文提取 ---------- */
-const ANYSEARCH = path.join(os.homedir(), ".agents/skills/anysearch/scripts/anysearch_cli.py");
-function runAnySearch(args, timeout = 60000, maxBuffer = 4 * 1024 * 1024, signal){
+/* ---------- Tavily CLI 网络搜索与网页正文提取 ---------- */
+const {buildArgs,boundedResult,searchError}=require('./alongside-web.js');
+const TVLY = process.env.ALONGSIDE_TVLY_BIN || path.join(os.homedir(), '.local/bin/tvly');
+function runTvly(kind, input, signal){
+  const args=buildArgs(kind,input);
   return new Promise((resolve, reject) => {
-    execFile("python3", [ANYSEARCH, ...args],
-      { timeout, maxBuffer, signal, cwd: path.dirname(ANYSEARCH) },
+    execFile(TVLY, args,
+      { timeout:90000, maxBuffer:16*1024*1024, signal, cwd:ROOT },
       (err, stdout, stderr) => {
-        if(err) return reject(new Error(err.message + (stderr ? " " + stderr.slice(0, 300) : "")));
-        resolve(stdout || "");
+        if(err)return reject(signal?.aborted?signal.reason:searchError(err,stderr,stdout));
+        try{const data=JSON.parse(stdout);if(data.error)throw searchError(null,'',JSON.stringify(data.error));const result=boundedResult(data);const raw=JSON.stringify(result);if(Buffer.byteLength(raw)>900000)throw Object.assign(new Error('搜索结果编码后过大，请分批读取。'),{code:'SEARCH_RESULT_TOO_LARGE'});resolve(raw);}
+        catch(e){reject(e.code?e:searchError(e));}
       });
   });
 }
 function webSearch(query, maxResults = 5, signal){
-  return runAnySearch(["search", String(query).slice(0, 300), "--max_results", String(maxResults)],60000,4*1024*1024,signal);
+  return runTvly('search',typeof query==='object'?query:{query,max_results:maxResults},signal);
 }
-function webExtract(url){
-  let parsed;
-  try{ parsed = new URL(String(url)); }
-  catch(e){ return Promise.reject(new Error("无效的网址")); }
-  if(!["http:", "https:"].includes(parsed.protocol)) return Promise.reject(new Error("只支持 http 或 https 网址"));
-  if(parsed.username || parsed.password) return Promise.reject(new Error("网址不能包含登录凭据"));
-  return runAnySearch(["extract", "--url", parsed.href], 90000, 8 * 1024 * 1024);
+function webExtract(input,signal){
+  return runTvly('extract',typeof input==='string'?{url:input}:input,signal);
 }
 
 /* ---------- base64 图片落盘（P1-3：避免 dataUrl 撑爆 localStorage） ---------- */
@@ -557,8 +555,8 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
   }catch(e){
     if(controller.signal.aborted)return;
     const error=e instanceof ProviderError?e.message:'Antigravity 请求失败，请重试。';
-    if(res.headersSent)res.end('data: '+JSON.stringify({error})+'\n\n');
-    else json(res,e instanceof ProviderError?e.status:502,{error});
+    if(res.headersSent)res.end('data: '+JSON.stringify({error,code:e.code})+'\n\n');
+    else json(res,e instanceof ProviderError?e.status:502,{error,code:e.code});
   }finally{res.off('close',abort);tasks.foreground(-1);}
 });
 
@@ -1040,30 +1038,26 @@ route("DELETE", "/api/logs", async ({ res, USER }) => {
 
 /* ---- 网络搜索 ---- */
 route("POST", "/api/search", async ({ req, res }) => {
-  const { query, max_results } = JSON.parse(await readBody(req));
-  if(!query) return json(res, 400, { error: "query required" });
+  const controller=new AbortController(),abort=()=>controller.abort();res.once('close',abort);
   try{
-    const raw = await webSearch(query, clampLimit(max_results, 5, 10));
-    log("search OK:", String(query).slice(0, 50));
-    return json(res, 200, { raw });
+    const input=JSON.parse(await readBody(req,65536));
+    const raw = await webSearch(input,5,controller.signal);
+    return json(res, 200, { raw,result:JSON.parse(raw) });
   }catch(err){
-    log("search FAIL:", String(err.message).slice(0, 150));
-    return json(res, 500, { error: err.message });
-  }
+    if(!controller.signal.aborted)return json(res,err.status||502,{error:err.message,code:err.code||'SEARCH_FAILED'});
+  }finally{res.off('close',abort);}
 });
 
 /* ---- 网页正文提取 ---- */
 route("POST", "/api/extract", async ({ req, res }) => {
-  const { url } = JSON.parse(await readBody(req) || "{}");
-  if(!url) return json(res, 400, { error: "url required" });
+  const controller=new AbortController(),abort=()=>controller.abort();res.once('close',abort);
   try{
-    const raw = await webExtract(url);
-    log("extract OK:", String(url).slice(0, 120));
-    return json(res, 200, { raw });
+    const input=JSON.parse(await readBody(req,65536));
+    const raw = await webExtract(input,controller.signal);
+    return json(res, 200, { raw,result:JSON.parse(raw) });
   }catch(err){
-    log("extract FAIL:", String(err.message).slice(0, 150));
-    return json(res, 500, { error: err.message });
-  }
+    if(!controller.signal.aborted)return json(res,err.status||502,{error:err.message,code:err.code||'SEARCH_FAILED'});
+  }finally{res.off('close',abort);}
 });
 
 /* ---- 图片生成 ---- */

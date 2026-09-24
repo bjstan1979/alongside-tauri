@@ -11,7 +11,7 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
   if(url.includes('streamGenerateContent')){
     const body=JSON.parse(o.body),parts=body.request.contents.flatMap(c=>c.parts);
     fs.appendFileSync(path.join(options.root,'fixture-requests.jsonl'),JSON.stringify(body)+'\n');
-    const lastUser=body.request.contents.filter(c=>c.role==='user').at(-1)?.parts.map(p=>p.text||'').join('')||'';
+    const lastUser=(body.request.contents.filter(c=>c.role==='user').at(-1)?.parts.map(p=>p.text||'').join('')||'').split('【当前用户请求，优先于全部历史】').at(-1);
     if(lastUser.includes('quota-test'))return json({error:'fixture-access-DO-NOT-LEAK'},429);
     const send=d=>'data: '+JSON.stringify({response:{candidates:[d]}})+'\n\n';
     const system=body.request.systemInstruction?.parts.map(p=>p.text||'').join('')||'';
@@ -40,6 +40,7 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
     }
     if(lastUser.includes('stop-test'))return new Response(new ReadableStream({start(c){c.enqueue(new TextEncoder().encode(send({content:{parts:[{text:'等待停止测试'}]}})));o.signal.addEventListener('abort',()=>{fs.writeFileSync(path.join(options.root,'fixture-aborted'),'yes');c.error(o.signal.reason);},{once:true});}}));
     if(lastUser.includes('truncated-test'))return new Response(send({content:{parts:[{text:'不完整的回复'}]}}));
+    if(lastUser.includes('safety-test'))return new Response(send({finishReason:'SAFETY'}));
     const response=parts.find(p=>p.functionResponse),call=parts.find(p=>p.functionCall);
     if(response){assert.equal(call.thoughtSignature,'fixture-thought-signature');assert.equal(response.functionResponse.name,'read_workspace');assert.ok(body.request.tools[0].functionDeclarations[0].parametersJsonSchema);}
     return new Response(send({content:{parts:response?[{text:'Google 返回的续轮思考摘要',thought:true},{text:'已读取笔记，Gemini 工具续接成功。'}]:[{text:'Google 返回的思考摘要',thought:true},{functionCall:{name:'read_workspace',args:{}},thoughtSignature:'fixture-thought-signature'}]},finishReason:'STOP'}));

@@ -153,8 +153,14 @@ test('bounded tool loops, truncated output, vanished notes, time limit, authoriz
 test('public-web reads are opt-in, record evidence and preserve failed extraction status',async t=>{
   let round=0;const f=fixture(t,{search:async()=>'搜索摘要',extract:async url=>{if(url.includes('fail'))throw new Error('private raw error');return {url,text:'公开正文'};},generate:async(_u,b)=>{
     if(!round++)return calls({name:'search_web',args:{query:'公开资料'}},{name:'extract_web',args:{url:'https://example.com/ok'}},{name:'extract_web',args:{url:'https://example.com/fail'}});
-    const out=b.messages.filter(m=>m.role==='tool');assert.match(out[0].content,/仅搜索摘要/);assert.match(out[1].content,/公开正文/);assert.ok(!out[2].content.includes('private raw error'));return final('调研');
+    const out=b.messages.filter(m=>m.role==='tool');assert.match(out[0].content,/搜索片段不等于完整原文/);assert.match(out[1].content,/公开正文/);assert.ok(!out[2].content.includes('private raw error'));return final('调研');
   }});const a=await f.create({web:true});await f.worker.tick();const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'completed');assert.match(r.report,/已提取网页/);assert.match(r.report,/读取失败/);
+});
+test('definitive search content refusal is a recoverable tool result, not a paid-request replay',async t=>{
+  let searches=0,rounds=0;
+  const f=fixture(t,{search:async()=>{searches++;throw Object.assign(new Error('搜索服务拒绝内容'),{code:'CONTENT_BLOCKED',status:422});},generate:async()=>++rounds<=2?calls({name:'search_web',args:{query:'fixture'}}):final('本次搜索没有完成，未取得新资料。')});
+  const a=await f.create({web:true});await f.worker.tick();const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(searches,1);assert.equal(r.status,'completed');assert.match(r.report,/没有完成/);
 });
 test('public extraction rejects private/reserved addresses; reports preserve Markdown and stable blocks',async()=>{
   for(const ip of ['127.0.0.1','10.1.2.3','192.168.0.70','169.254.169.254','172.16.0.1','0.0.0.0','100.64.0.1','198.18.0.1','224.0.0.1','255.255.255.255','203.0.113.1'])assert.equal(publicIPv4(ip),false,ip);

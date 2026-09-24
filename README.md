@@ -95,7 +95,9 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 仓库保留页面所需的构建产物，修改源码后用 `npm run build` 重建。直接打开 `alongside-notes.html` 可用于本地编辑与草稿，但完整功能以 HTTP 桥接模式为准：数据库同步、来路、资料共读、Google OAuth 等依赖桥接；外部模型直连还受提供方 CORS 限制。
 
-聊天的网络搜索与网页提取、后台任务的网络搜索依赖外部 AnySearch：桥接通过 `python3` 调用当前系统用户目录下的 `.agents/skills/anysearch/scripts/anysearch_cli.py`。需另外安装并配置 AnySearch 及其提供方；`npm ci` 不会安装它，缺少时相应工具不可用。后台任务的网页正文读取使用独立的公开地址校验和有界 HTTP 读取器。
+聊天的网络搜索与网页提取、后台任务的网络搜索使用 **Tavily CLI (`tvly`)**。默认执行当前用户的 `~/.local/bin/tvly`，可由服务端 `ALONGSIDE_TVLY_BIN` 指定绝对路径；认证使用该 CLI 的服务端配置或 `TAVILY_API_KEY`，不接受网页传入密钥。`npm ci` 不安装 CLI。后台任务的网页正文读取仍使用独立的公开地址校验和有界 HTTP 读取器。
+
+搜索支持深度、最多20条结果、主题、日期/时间范围、包含/排除域名、国家、答案、原文及图片选项；提取支持最多20个URL及相关性查询。单次工具正文总预算20万字符，单页原文最多10万字符，保留来源信息并明确标记截断，配合1M上下文预算使用。模型明确内容安全拦截时，本轮原始聊天不删除，但从后续自动上下文中隔离，旧上下文缓存失效；不自动重发被拒请求，可以继续新的讨论。不是绕过审核，也不能保证上游不会拒绝新的内容。见[搜索与内容安全恢复](docs/web-search.md)。
 
 仓库默认是 HTTP、自动备份关闭；HTTPS、NAS 路径、备份开关与用户服务均是各部署实例的配置，不能把已有实例的设置当成新安装默认值。
 
@@ -146,7 +148,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `load_note` | 打开已有笔记并切换工作区 |
 | `save_note` | 保存当前笔记 |
 | `insert_image` | 经桥接生成图片并插入正文 |
-| `web_search` | 通过 AnySearch 搜索网络 |
+| `web_search` | 通过 Tavily 搜索网络，支持时间、域名、深度等参数 |
 | `web_extract` | 提取网页正文 |
 | `update_note_agreement` | 更新当前笔记的写作约定 |
 | `update_memory` | 更新跨会话长期记忆 |

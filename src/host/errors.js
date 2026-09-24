@@ -3,6 +3,7 @@
 /* 把底层错误翻译成用户能懂的提示 */
 function friendlyError(err){
   const msg = String(err.message || err);
+  if(err.code==='CONTENT_BLOCKED')return msg;
   if(/阅读记忆|上下文预算/.test(msg))return msg;
   if(/Failed to fetch|NetworkError|net::/.test(msg))
     return "连不上模型服务（网络问题或接口地址不对）。检查网络和右上角设置里的接口地址，然后重发一次。";
@@ -13,7 +14,7 @@ function friendlyError(err){
     const code = m[1];
     if(code === "401" || code === "403") return "认证失败（" + code + "）：API Key 不对或过期了，去右上角设置里检查。";
     if(code === "429") return "请求太频繁（429）：模型服务限流了，等十几秒再试。";
-    if(code === "422") return "搜索结果触发了模型服务的内容审核（422），已被自动精简。如果还失败，换个说法再搜一次。";
+    if(code === "422") return "模型拒绝了本次请求（422）。尚不能确认原因；本轮未完成，请查看服务返回的信息。";
     if(code.startsWith("5")) return "模型服务开小差了（" + code + "）：服务端临时故障，稍后重试。";
     return "模型返回了错误（" + code + "）：检查设置里的接口地址和模型名。";
   }

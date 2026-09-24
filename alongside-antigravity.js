@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const crypto = require('node:crypto');
+const {isContentBlocked}=require('./alongside-web.js');
 
 const REDIRECT = 'http://localhost:51121/oauth-callback';
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -19,6 +20,7 @@ const CLIENT_SECRET = Buffer.from('R09DU1BYLUs1OEZXUjQ4NkxkTEoxbUxCOHNYQzR6NnFEQ
 class ProviderError extends Error {
   constructor(message, status=502){ super(message); this.status=status; }
 }
+const contentBlocked=()=>Object.assign(new ProviderError('模型服务触发内容安全拦截，本轮未完成。',422),{code:'CONTENT_BLOCKED'});
 const errorFor = status => new ProviderError(status===401 ? 'Google 登录已失效，请重新授权。' : status===403 ? 'Google 账号没有此服务或模型的访问权限。' : status===429 ? 'Google 模型额度不足或请求过快，请稍后再试。' : 'Google 模型服务暂时不可用（HTTP '+status+'）。', status===429?429:502);
 const headers = token => ({Authorization:'Bearer '+token,'Content-Type':'application/json','User-Agent':'antigravity/cli/1.1.23 (aidev_client; os_type=linux; arch=amd64; cl=974125021; auth_method=consumer)'});
 const record = x => x && typeof x==='object' && !Array.isArray(x);
@@ -347,7 +349,7 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
     const a=await access(user);current(user,e);const payload=buildRequest(body,a.project,model);
     const response=await request(model.endpoint+'/v1internal:streamGenerateContent?alt=sse',{method:'POST',headers:headers(a.access),body:JSON.stringify(payload),signal},180000);
     current(user,e);
-    if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});const error=errorFor(response.status);error.retrySafe=response.status===429;throw error;}
+    if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});if([400,403,422].includes(response.status)&&isContentBlocked(await response.text()))throw contentBlocked();const error=errorFor(response.status);error.retrySafe=response.status===429;throw error;}
     if(!response.body)throw new ProviderError('Google 没有返回响应流。');
     let content='',reasoning='',calls=[],finishReason=null,buf='',received=false,total=0;
     const emit=async delta=>{current(user,e);if(onChunk)await onChunk({choices:[{index:0,delta,finish_reason:null}]});};
@@ -355,8 +357,8 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
       const raw=frame.split(/\r?\n/).filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trimStart()).join('\n').trim();
       if(!raw||raw==='[DONE]')return;
       let data;try{data=JSON.parse(raw);}catch{throw new ProviderError('Google 响应流格式无效。');}
-      if(data.error||data.response?.error)throw new ProviderError('Google 流式生成失败，请重试。');
-      data=data.response||data;const c=data.candidates?.[0];if(!c){if(data.promptFeedback?.blockReason)throw new ProviderError('Google 拒绝了本次请求。');return;}
+      if(data.error||data.response?.error){if(isContentBlocked(data.error||data.response.error))throw contentBlocked();throw new ProviderError('Google 流式生成失败，请重试。');}
+      data=data.response||data;const c=data.candidates?.[0];if(data.promptFeedback?.blockReason){if(isContentBlocked(data.promptFeedback.blockReason))throw contentBlocked();throw new ProviderError('Google 拒绝了本次请求。');}if(!c)return;
       received=true;
       for(const part of c.content?.parts||[]){
         if(part.text&&part.thought){const text=part.text.slice(0,Math.max(0,64000-reasoning.length));reasoning+=text;if(text)await emit({reasoning_content:text});}
@@ -366,7 +368,7 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
           const index=calls.length;calls.push(tc);await emit({tool_calls:[{index,...tc}]});
         }
       }
-      if(c.finishReason){if(!['STOP','MAX_TOKENS'].includes(c.finishReason))throw new ProviderError('Google 未能完成本次生成，请调整请求后重试。');finishReason=c.finishReason==='MAX_TOKENS'?'length':'stop';}
+      if(c.finishReason){if(isContentBlocked(c.finishReason))throw contentBlocked();if(!['STOP','MAX_TOKENS'].includes(c.finishReason))throw new ProviderError('Google 未能完成本次生成，请调整请求后重试。');finishReason=c.finishReason==='MAX_TOKENS'?'length':'stop';}
     }
     const reader=response.body.getReader(),decoder=new TextDecoder();
     try{

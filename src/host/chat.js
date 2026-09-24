@@ -109,7 +109,7 @@ async function aiRespond(userText, quote, options = {}){
   }
   finishGenerating();
   if(reply.error){
-    addAIMsg({ body: "调用模型失败了：" + reply.error + "\n检查一下右上角设置里的接口和 Key。",meta:{kind:'response',reasoning:reply.reasoning} });
+    addAIMsg({ body: reply.error,meta:{kind:'response',ok:false,reasoning:reply.reasoning} });
     return;
   }
   if(reply.body) addAIMsg({ body: reply.body, meta: { kind: "response" } });

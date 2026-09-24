@@ -8,6 +8,9 @@ import { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } 
 import { buildSystemPrompt } from './prompts.js';
 import { loadIdentity } from './identity.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
+import webContract from '../../alongside-web.js';
+import { excludeBlockedTurn } from './context.js';
+const blockedError=()=>Object.assign(new Error('模型服务触发内容安全拦截。'),{code:'CONTENT_BLOCKED'});
 import { DISCUSSION_TOOLS } from './tool-runner.js';
 import { TOOLS } from './tools.js';
 import { referenceContext } from './references.js';
@@ -81,6 +84,8 @@ async function fetchHistory(turns = 8, session = state.session, supplied = null)
 }
 
 async function callRealAPI(userText, quote, onDelta, options = {}){
+  if(!state.noteUid) state.noteUid = createNoteUid();
+  const blockedScope={note_uid:state.noteUid,session:options.session||state.session},blockedTurn=state.activeTurn;
   const signal = options.signal || state.generationAbort?.signal;
   signal?.throwIfAborted();
   const requestCtrl = new AbortController();
@@ -166,6 +171,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   dlogRes("callRealAPI", "HTTP " + res.status + " | " + ((Date.now()-t0)/1000).toFixed(1) + "s | " + res.headers.get("content-type"));
   if(!res.ok){
     const errBody = await res.text().catch(() => "");
+    if(webContract.isContentBlocked(errBody))throw blockedError();
     if(c.provider === 'antigravity'){
       let msg;try{msg=JSON.parse(errBody).error;}catch{}
       throw new Error(typeof msg==='string'?msg:'Google 模型请求失败（HTTP '+res.status+'）。');
@@ -177,6 +183,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     const data = await res.json();
     requestCtrl.signal.throwIfAborted();
     const choice = data.choices?.[0] || {};
+    if(webContract.isContentBlocked(data.error||choice.finish_reason))throw blockedError();
     const msg = choice.message || {};
     const reasoning = ((typeof msg.reasoning_content==='string'?msg.reasoning_content:typeof msg.reasoning==='string'?msg.reasoning:'')
       + [...(msg.content||'').matchAll(/<think>([\s\S]*?)(?:<\/think>|$)/g)].map(m=>m[1]).join('\n\n')).slice(0,64000);
@@ -235,7 +242,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(p === "[DONE]") return;
     try{
       const j = JSON.parse(p);
-      if(j.error){providerStreamError = typeof j.error==='string'?j.error:'模型流式生成失败';return;}
+      if(j.error){providerStreamError = webContract.isContentBlocked(j.code||j.error)?blockedError():new Error(typeof j.error==='string'?j.error:'模型流式生成失败');return;}
       if(j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
       const delta = j.choices?.[0]?.delta;
       think(typeof delta?.reasoning_content==='string'?delta.reasoning_content:delta?.reasoning);
@@ -272,7 +279,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(done){
       buf2 += dec.decode();   // flush 解码器：多字节字符恰在流末尾被截时不再丢字
       if(buf2.trim()) consumeSSELine(buf2);   // 合法 SSE 可在无末尾换行时直接 EOF
-      if(providerStreamError)throw new Error(providerStreamError);
+      if(providerStreamError)throw providerStreamError;
       if(raw){ if(!inThink){ visible += raw; }else think(raw); raw = ""; } // 思考不会混进正文
       break;
     }
@@ -280,7 +287,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     let nl;
     while((nl = buf2.indexOf("\n")) >= 0){
       consumeSSELine(buf2.slice(0, nl));
-      if(providerStreamError){requestCtrl.abort();throw new Error(providerStreamError);}
+      if(providerStreamError){requestCtrl.abort();throw providerStreamError;}
       buf2 = buf2.slice(nl + 1);
     }
   }
@@ -288,6 +295,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     " | finish=" + finishReason + " | visible=" + visible.length + "字 | raw=" + raw.length + "字" +
     (toolCalls ? " | tool_calls=" + toolCalls.length : "") +
     (visible.length === 0 ? " | 可见内容为空! raw=" + JSON.stringify(raw.slice(0,150)) : ""));
+  if(webContract.isContentBlocked(finishReason))throw blockedError();
   if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: "", finishReason, baseHistory, reasoning }; }
   let body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
   if(!body){
@@ -302,6 +310,10 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   }catch(err){
     // Fetch may report a generic AbortError while reading the body; retain the user's intent.
     if(signal?.aborted) throw signal.reason;
+    if(err.code==='CONTENT_BLOCKED'){
+      try{await excludeBlockedTurn(blockedScope,blockedTurn);err.message='本轮被模型服务的内容安全机制拦截。原始记录仍保留，但本轮请求与工具资料已从后续自动上下文中隔离；没有重发被拒请求。你可以继续其他讨论。';}
+      catch{err.message='本轮被内容安全机制拦截，隔离记录暂未保存成功。请恢复服务连接后再继续；不会自动重发被拒请求。';}
+    }
     throw err;
   }finally{ releaseRequest(); }
 }

@@ -7,7 +7,7 @@
    2) 基座在多深工具往返后仍然在
    3) 协议形状合法（assistant.tool_calls 与 tool 结果相邻成组、顺序正确）
    4) 最终回复正常渲染 */
-const { firefox } = require("playwright");
+const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const http = require("http");
 const fs = require("fs");
@@ -20,7 +20,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
 (async () => {
   const ROOT = __dirname + "/..";
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-toolctx-"));
-  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js',"alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js',"alongside-core.js","alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   const TOKEN = "toolctx";
@@ -87,7 +87,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   const bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
   for(let i = 0; i < 80; i++){ try{ if((await fetch(BASE + "/")).ok) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
 
-  const browser = await firefox.launch({ headless: true });
+  const browser = await chromium.launch({ executablePath:'/usr/bin/google-chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   await require('./_tb').hostHarness(page);
   await page.addInitScript(t => { try{ localStorage.setItem("alongside_bridge_token", t); }catch(e){} }, TOKEN);
