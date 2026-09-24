@@ -43,6 +43,9 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     });
     await page.waitForFunction(()=>!state.generating&&!bSend.disabled&&state.activeTurn===null&&state.activeRequest===null);
     assert.equal(await page.locator('#bSend').getAttribute('aria-label'),'发送','beautify exception always releases generation state');
+    // 设置面板保存后按设计保持打开（见 regression-protection.js 的同款处理）；它是右上角同宽的 z-index 更高面板，
+    // 会几何覆盖聊天气泡输入区，必须显式关闭后才能点到 #bInput。
+    await page.locator('#settingsBtn').click();
     await page.locator('#bInput').click();
     const idle=()=>page.waitForFunction(()=>!state.generating&&!bSend.disabled);
     const ask=async text=>{await page.locator('#bInput').fill(text);await page.locator('#bSend').click();};

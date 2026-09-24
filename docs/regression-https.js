@@ -169,6 +169,8 @@ function request(url, options = {}, body){
     await page.waitForFunction(() => document.querySelector('#agModel').options.length === 2);
     await page.locator('#agModel').selectOption('gemini-test');
     await page.locator('#cfgSave').click();
+    // 同 regression-protection.js：保存后设置面板保持打开，需显式关闭以避免几何覆盖聊天输入区。
+    await page.locator('#settingsBtn').click();
     await page.locator('#bInput').fill('通过 HTTPS 读取正文并回复');
     await page.locator('#bSend').click();
     await page.waitForFunction(() => !state.generating && document.querySelector('#bThread').textContent.includes('Gemini 工具续接成功'));
