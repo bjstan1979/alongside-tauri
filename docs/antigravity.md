@@ -25,7 +25,7 @@ OpenAI 兼容接口收到原生 `reasoning_effort: low | medium | high`，是否
 
 ## 图片生成
 
-输入图片与生成图片是两条独立链路。参考资料上传与 `read_reference` 按 Pi READ 的方式发送真实图片内容块：用户图片进入 `inlineData`；Gemini 3+ 的读取结果进入 `functionResponse.parts`，保留工具签名。参考资料保持私有鉴权，不使用下面的公开生成图片路径。详见 [参考资料与共读](reference-reading.md)。
+输入图片与生成图片是两条独立链路。参考资料上传与 `read_reference` 按 Pi READ 的方式发送真实图片内容块：用户图片进入 `inlineData`；Gemini 3+ 的读取结果进入 `functionResponse.parts`，保留工具签名。参考资料保持私有鉴权，不使用生成图片的文件路径。详见 [参考资料与共读](reference-reading.md)。
 
 `insert_image` 保留原有笔记锚点插入方式，生成请求采用 Pi-antigravity `generate_image` 的原生 Cloud Code SSE 协议：`requestType: agent`、`imageConfig.aspectRatio`、`candidateCount: 1`，读取 `inlineData`。模型只能是 `gemini-3.1-flash-image`；不允许工具参数换模型，也不自动回退至 Pro Image、MiniMax 或其它模型。当前账号目录中必须包含此模型。
 
@@ -33,7 +33,7 @@ OpenAI 兼容接口收到原生 `reasoning_effort: low | medium | high`，是否
 
 工具支持 `aspect_ratio`（默认 `1:1`），比例枚举与 Pi 一致；描述最多 8000 字。一次一张；同一 Google 账号并发生图会明确提示等待，不批量并发或自动重试消耗额度。总预算 180 秒；SSE 首字节 60 秒、空闲 30 秒；检查格式、图像 MIME/魔数/Base64 与响应大小，拒绝截断、无图、拒绝/错误流。不把模型的原始错误或推理文本回显到用户或日志。
 
-桥接 `/api/image` 校验当前用户的 Google OAuth，完成后直接保存到 `/images/`，返回 `{url,model}`，前端插入 URL 而非大段 Base64。旧图片无需迁移；`/api/upload_image` 仍用于其它图片上传。仍沿用现有 `/images/` 公开静态展示边界，不应用于不愿在受信网络共享的敏感图像。更新后请刷新浏览器加载匹配的新前端。
+桥接 `/api/image` 校验当前用户的 Google OAuth，完成后保存到 `/images/` 并登记用户归属，返回 `{url,model}`，前端插入 URL 而非大段 Base64；`/api/upload_image` 同样登记归属。图片读取需登录且归属匹配，浏览器使用图片专用 HttpOnly Cookie，不在 URL 中附加主令牌。旧文件不改名，仅在首次升级时根据历史记录登记唯一归属；无法确认归属的文件保持私有且不删除。更新后请刷新浏览器加载匹配的新前端。
 
 停止生成/浏览器断线中止上游；断开账号/重新授权使旧操作失效。图片回到页面时还会复核工作区代际、取消信号和锚点是否仍存在，避免插到另一篇笔记。
 

@@ -20,7 +20,7 @@ async function notesListRefresh(){
     notesDelArm = null;
     notesRender();
   }catch(e){
-    list.innerHTML = '<div class="notes-empty">加载失败：' + (e.message || e) + "</div>";
+    list.replaceChildren(el('div','notes-empty','加载失败：'+(e.message || e)));
   }
 }
 

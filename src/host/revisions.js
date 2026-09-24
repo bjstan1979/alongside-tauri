@@ -124,13 +124,14 @@ function flushPendingUserRevision(){
   return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid, contentMd: ctx.content_md, contentDocument:ctx.document, session:ctx.session });
 }
 
-function onPossibleUserEdit(){
+function onPossibleUserEdit(snapshot){
   /* 提案预览期的编辑属于"未定稿"：不单独入 user 修订，随提案应用/撤销一并处置 */
   if(!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
-  const content_md = window.__alongsidePM.docToMarkdown(window.pmView);
+  const current = snapshot?.noteUid===state.noteUid && snapshot?.session===state.session && typeof snapshot.md==='string' ? snapshot : null;
+  const content_md = current ? current.md : window.__alongsidePM.docToMarkdown(window.pmView);
   if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.session !== state.session))
     flushPendingUserRevision();
-  userEditCtx = { note_uid: state.noteUid, session: state.session, content_md, document:workspaceDocument() };
+  userEditCtx = { note_uid: state.noteUid, session: state.session, content_md, document:current ? current.document : workspaceDocument() };
   clearTimeout(userEditTimer);
   userEditTimer = setTimeout(flushPendingUserRevision, 800);
 }

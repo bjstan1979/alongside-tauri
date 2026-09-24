@@ -36,6 +36,13 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.locator('#agModel').selectOption('gemini-test');assert.equal(await page.locator('#cfgThinking').inputValue(),'');
     await page.locator('#cfgThinking').selectOption('high');await page.locator('#cfgSave').click();
     const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'antigravity');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'old-api-key');
+    await page.evaluate(()=>{
+      const original=document.createElement;
+      document.createElement=function(...args){document.createElement=original;throw new Error('fixture beautify UI failure');};
+      document.querySelector('#beautifyBtn').click();
+    });
+    await page.waitForFunction(()=>!state.generating&&!bSend.disabled&&state.activeTurn===null&&state.activeRequest===null);
+    assert.equal(await page.locator('#bSend').getAttribute('aria-label'),'发送','beautify exception always releases generation state');
     await page.locator('#bInput').click();
     const idle=()=>page.waitForFunction(()=>!state.generating&&!bSend.disabled);
     const ask=async text=>{await page.locator('#bInput').fill(text);await page.locator('#bSend').click();};
@@ -64,7 +71,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     const imagePrompt='生成一张插画：暖白色背景，低饱和色彩，细腻的光影和安静的阅读氛围。此段仅作为生图输入，不应出现在笔记正文或图片说明中。';
     const result=await callImage(imagePrompt);assert.equal(result.ok,true);
     const imageUrl=await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='image').props.url);
-    assert.match(imageUrl,/^\/images\/img-.*\.png$/);assert.equal((await fetch(base+imageUrl)).status,200);
+    assert.match(imageUrl,/^\/images\/img-.*\.png$/);assert.equal((await fetch(base+imageUrl)).status,401);
     await page.waitForFunction(()=>[...document.querySelectorAll('#pmHost img')].some(i=>i.complete&&i.naturalWidth>0));
     const assertNoPrompt=async()=>{
       const image=await page.evaluate(url=>window.__alongsideBN.getDocument().find(b=>b.type==='image'&&b.props.url===url),imageUrl);

@@ -235,8 +235,9 @@ function persistCurrentWorkspace(html = workspaceHTML(), md, document = workspac
 }
 
 function saveAll(){
+  let snapshot;
   try{
-    persistCurrentWorkspace();
+    snapshot = persistCurrentWorkspace();
     if(saveStatus.phase !== 'conflict') setSavePhase('local');
   }catch(e){ dlogErr("saveAll", "localStorage保存失败(可能超限): " + (e && e.message ? e.message : e)); }
   // 数据库自动保存（防抖 5 秒）：笔记与当前会话的对话一一对应，
@@ -252,6 +253,7 @@ function saveAll(){
       }
     });
   }, 5000);
+  return snapshot;
 }
 
 /* 旧版遗留 AI 块补删除按钮：已无 #editor 容器，整段移除（PM 渲染自带完整结构） */

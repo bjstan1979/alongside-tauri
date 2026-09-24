@@ -47,6 +47,25 @@ function fixture(t,options={}){
   const upload=async(image=false)=>(await api('POST','references/upload',{note_uid:'alice-note',name:image?'图.png':'书.md',kind:image?'image':'md',mime:image?'image/png':'text/markdown',data:image?PNG:Buffer.from('原文').toString('base64'),document:image?undefined:{title:'资料',chapters:[{title:'第一章',blocks:[{type:'p',text:'稳定资料'}]}]}})).data.reference.id;
   return {db,api,create,upload,get worker(){return worker;},advance:ms=>clock+=ms,restart(){worker.close();boot();}};
 }
+test('stream previews do not rewrite full checkpoints, while active note protection covers cancellation unwind',async t=>{
+  let f,release,entered;
+  const ready=new Promise(r=>entered=r),wait=new Promise(r=>release=r);
+  f=fixture(t,{generate:async(_user,_body,{onChunk,signal})=>{
+    const before=f.db.prepare('SELECT n FROM checkpoint_writes').get().n;
+    for(let i=0;i<20;i++){f.advance(701);await onChunk({choices:[{delta:{content:'片段'}}]});}
+    assert.equal(f.db.prepare('SELECT n FROM checkpoint_writes').get().n,before);
+    assert.equal(f.db.prepare('SELECT report FROM task_runs').get().report,'片段'.repeat(20));
+    assert.equal(f.db.prepare('SELECT phase FROM task_runs').get().phase,'model_pending');
+    entered();await wait;signal.throwIfAborted();return final('完成');
+  }});
+  f.db.exec('CREATE TABLE checkpoint_writes(n INTEGER);INSERT INTO checkpoint_writes VALUES(0);CREATE TRIGGER count_checkpoint AFTER UPDATE OF checkpoint ON task_runs BEGIN UPDATE checkpoint_writes SET n=n+1;END;');
+  const a=await f.create();const running=f.worker.tick();await ready;
+  assert.equal(f.worker.hasActiveNote('alice','alice-note'),true);
+  assert.equal(f.worker.hasActiveNote('bob','alice-note'),false);
+  await f.api('POST','tasks/cancel',{id:a.data.run_id});
+  assert.equal(f.worker.hasActiveNote('alice','alice-note'),true,'still protected while awaiting in-flight request');
+  release();await running;assert.equal(f.worker.hasActiveNote('alice','alice-note'),false);
+});
 test('background task receives frozen intent and deliverable priority over chat role and persona',async t=>{
   let seen=false;
   const f=fixture(t,{generate:async(_u,b)=>{

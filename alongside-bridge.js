@@ -68,7 +68,7 @@ function noteUid(dateValue){
 /* ---------- 访问令牌 ----------
    首次启动自动生成并保存 .alongside-token（0600），环境变量 ALONGSIDE_TOKEN 可覆盖。
    所有 /api/* 请求需带 X-Alongside-Token 头（或 ?token= 查询参数，供 sendBeacon 等
-   无法设头的场景）。静态文件（页面/图片）不设防：<img> 无法携带请求头。 */
+   无法设头的场景）。页面/字体公开；图片使用独立归属与 HttpOnly 图片凭据。 */
 const TOKEN_PATH = path.join(ROOT, ".alongside-token");
 function loadOrCreateToken(){
   if(process.env.ALONGSIDE_TOKEN) return String(process.env.ALONGSIDE_TOKEN);
@@ -98,6 +98,25 @@ function authUser(req, u){
   const row = db.prepare("SELECT name FROM users WHERE token = ? AND disabled=0").get(given);
   // 历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。
   return row && String(row.name).toLowerCase() !== "owner" ? row.name : null;
+}
+const imageSignature = value => crypto.createHmac('sha256',BRIDGE_TOKEN).update('image-only:'+value).digest('base64url');
+const imageCookieName = req => req.socket.encrypted?'alongside_image_s':'alongside_image_h';
+function issueImageCookie(req,res,user){
+  const token=user==='owner'?BRIDGE_TOKEN:db.prepare('SELECT token FROM users WHERE name=? AND disabled=0').get(user)?.token;
+  if(!token)return;
+  const data=Buffer.from(JSON.stringify({user,credential:imageSignature(token),expires:Date.now()+12*3600000})).toString('base64url');
+  res.setHeader('Set-Cookie',imageCookieName(req)+'='+data+'.'+imageSignature(data)+'; Path=/images/; HttpOnly; SameSite=Strict; Max-Age=43200'+(req.socket.encrypted?'; Secure':''));
+}
+function imageUser(req,u){
+  if(req.headers['x-alongside-token']||u.searchParams.has('token'))return authUser(req,u);
+  try{
+    const entry=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(imageCookieName(req)+'='));
+    const [data,sig]=entry.slice(entry.indexOf('=')+1).split('.');
+    if(!tokenEqual(sig,imageSignature(data)))return null;
+    const c=JSON.parse(Buffer.from(data,'base64url').toString());if(!Number.isFinite(c.expires)||c.expires<Date.now())return null;
+    const token=c.user==='owner'?BRIDGE_TOKEN:db.prepare("SELECT token FROM users WHERE name=? AND disabled=0 AND lower(name)<>'owner'").get(c.user)?.token;
+    return token&&tokenEqual(c.credential,imageSignature(token))?c.user:null;
+  }catch{return null;}
 }
 
 function log(...a){ console.log(new Date().toLocaleTimeString("zh-CN", {hour12:false}), ...a); }
@@ -306,6 +325,25 @@ for(const [memUser, memFile] of (() => {
   log("长期记忆迁移入库:", memUser, "(" + legacy.length + " 字符)");
 }
 
+db.exec('CREATE TABLE IF NOT EXISTS image_owners(name TEXT PRIMARY KEY,user TEXT NOT NULL)');
+// One-time legacy attribution, only when existing records identify exactly one
+// owner. Unknown/ambiguous files stay private; do not trust future URL mentions.
+db.exec('CREATE TABLE IF NOT EXISTS image_migrations(version INTEGER PRIMARY KEY)');
+if(!db.prepare('SELECT 1 FROM image_migrations WHERE version=1').get()){
+  db.exec('BEGIN');
+  try{
+    for(const name of fs.existsSync(IMG_DIR)?fs.readdirSync(IMG_DIR):[]){
+      if(!/^img-[A-Za-z0-9._-]+$/.test(name))continue;
+      const owners=new Set();
+      for(const [table,cols] of [['notes',['content_md','content_html','content_json']],['note_revisions',['content_md','content_json']],['messages',['text']]]){
+        for(const row of db.prepare('SELECT DISTINCT user FROM '+table+' WHERE '+cols.map(c=>"instr(coalesce("+c+",''),?)>0").join(' OR ')).all(...cols.map(()=>'/images/'+name)))owners.add(row.user);
+      }
+      if(owners.size===1)db.prepare('INSERT OR IGNORE INTO image_owners VALUES(?,?)').run(name,[...owners][0]);
+      else log('历史图片归属不明确，保持私有:',name);
+    }
+    db.prepare('INSERT INTO image_migrations VALUES(1)').run();db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+}
 log("数据库就绪:", DB_PATH);
 
 class HttpError extends Error {
@@ -325,10 +363,22 @@ function readBody(req, limit = 8 * 1024 * 1024){
       }
       chunks.push(c);   // 收 Buffer，结束时一次性解码：多字节 UTF-8 字符跨 chunk 不再损坏
     });
-    req.on("end", () => { if(!settled) resolve(Buffer.concat(chunks).toString("utf8")); });
+    req.on("end", () => {
+      if(settled)return;
+      const raw=Buffer.concat(chunks).toString('utf8');
+      try{
+        if(raw.trim()){
+          const value=JSON.parse(raw),allowArray=new URL(req.url,'http://local').pathname==='/api/logs';
+          if(!value || typeof value!=='object' || Array.isArray(value)&&!allowArray)throw new HttpError(400,'请求体必须是 JSON 对象');
+          if(allowArray&&Array.isArray(value)&&value.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw new HttpError(400,'日志条目必须是 JSON 对象');
+        }
+        resolve(raw);
+      }catch(e){reject(e);}
+    });
     req.on("error", err => { if(!settled){ settled = true; reject(err); } });
   });
 }
+function literalLike(value){ return '%'+String(value).replace(/[\\%_]/g,'\\$&')+'%'; }
 function clampLimit(value, fallback, max){
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) ? Math.max(1, Math.min(n, max)) : fallback;
@@ -342,13 +392,21 @@ function json(res, code, obj){
 function deleteNote(USER, { note_uid, id }){
   if(!note_uid && !id) return { status: 400, body: { error: "note_uid required" } };
   if(!note_uid) note_uid = db.prepare("SELECT note_uid FROM notes WHERE id=? AND user=?").pluck().get(Number(id)) || "";
+  if(tasks.hasActiveNote(USER,String(note_uid)) || db.prepare("SELECT 1 FROM task_runs WHERE user=? AND note_uid=? AND status='running'").get(USER,String(note_uid)))return {status:409,body:{error:'这篇笔记有任务正在运行或收尾，请先停止任务，稍后再删除。'}};
+  db.exec('BEGIN');
+  try{
   const r = note_uid
     ? db.prepare("DELETE FROM notes WHERE note_uid=? AND user=?").run(String(note_uid), USER)
     : db.prepare("DELETE FROM notes WHERE id=? AND user=?").run(Number(id), USER);
-  if(!r.changes) return { status: 404, body: { error: "笔记不存在" } };
+  if(!r.changes){ db.exec('ROLLBACK');return { status: 404, body: { error: "笔记不存在" } }; }
   /* 修订账本级联删（与笔记硬删策略一致） */
   db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
+  const disposable=db.prepare('SELECT reference_id FROM note_references WHERE user=? AND note_uid=? AND shared=0').all(USER,String(note_uid));
+  for(const table of ['note_references','task_runs','planned_tasks','context_views','context_bindings'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
+  for(const {reference_id} of disposable)db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL AND NOT EXISTS (SELECT 1 FROM note_references WHERE reference_id=reference_assets.id)').run(reference_id,USER);
+  db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
   log("笔记删除 " + (note_uid || ("id=" + id)), "by", USER);
   return { status: 200, body: { ok: true } };
 }
@@ -389,7 +447,7 @@ function webExtract(url){
 }
 
 /* ---------- base64 图片落盘（P1-3：避免 dataUrl 撑爆 localStorage） ---------- */
-function saveDataUrlImage(dataUrl){
+function saveDataUrlImage(dataUrl,user){
   return new Promise((resolve, reject) => {
     const m = /^data:image\/(png|jpe?g|gif|webp);base64,(.+)$/.exec(String(dataUrl || ""));
     if(!m) return reject(new Error("无效的 dataUrl"));
@@ -397,11 +455,12 @@ function saveDataUrlImage(dataUrl){
     let buf;
     try{ buf = Buffer.from(m[2], "base64"); }catch(e){ return reject(e); }
     if(!buf || !buf.length) return reject(new Error("空图片数据"));
-    const name = "img-" + Date.now() + "-" + Math.round(Math.random() * 1e6) + "." + ext;
+    const name = 'img-' + crypto.randomUUID() + '.' + ext;
     fs.mkdir(IMG_DIR, { recursive: true }, (e1) => {
       if(e1) return reject(e1);
-      fs.writeFile(path.join(IMG_DIR, name), buf, (e2) => {
+      fs.writeFile(path.join(IMG_DIR, name), buf, {flag:'wx',mode:0o600}, (e2) => {
         if(e2) return reject(e2);
+        try{db.prepare('INSERT INTO image_owners VALUES(?,?)').run(name,user);}catch(e){return reject(e);}
         resolve("/images/" + name);
       });
     });
@@ -473,7 +532,7 @@ for(const [method,name,handler] of [
 ]) route(method,'/api/antigravity/'+name,async ctx=>{
   ctx.res.setHeader('Cache-Control','no-store');
   try{return json(ctx.res,200,await handler(ctx));}
-  catch(e){return json(ctx.res,e instanceof ProviderError?e.status:500,{error:e instanceof ProviderError?e.message:'Antigravity 操作未完成，请重试。'});}
+  catch(e){return json(ctx.res,e instanceof ProviderError||e instanceof HttpError?e.status:e instanceof SyntaxError?400:500,{error:e instanceof ProviderError||e instanceof HttpError?e.message:'Antigravity 操作未完成，请重试。'});}
 });
 route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
   tasks.foreground(1);
@@ -546,6 +605,10 @@ route("POST", "/api/memory", async ({ req, res, USER }) => {
 /* ---- 对话历史 ---- */
 route("POST", "/api/messages", async ({ req, res, USER }) => {
   const b = JSON.parse(await readBody(req));
+  if(!['user','assistant','tool','system'].includes(b.role))return json(res,400,{error:'invalid message role'});
+  for(const [key,max] of [['text',1048576],['quote',65536]])if(b[key]!=null&&(typeof b[key]!=='string'||Buffer.byteLength(b[key])>max))return json(res,400,{error:key+' 无效或过长'});
+  if(b.tool_calls!=null&&!Array.isArray(b.tool_calls))return json(res,400,{error:'tool_calls must be an array'});
+  if(Buffer.byteLength(JSON.stringify(b.meta||{}))>65536 || Buffer.byteLength(JSON.stringify(b.tool_calls||[]))>1048576)return json(res,413,{error:'消息附加信息过大'});
   if(!b.role || (!b.text && !b.tool_calls)) return json(res, 400, { error: "role and text/tool_calls required" });
   const r = db.prepare(`INSERT INTO messages
     (user, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status)
@@ -660,9 +723,9 @@ route("GET", "/api/notes", async ({ u, res, USER }) => {
   const limit = clampLimit(u.searchParams.get("limit"), 50, 200);
   let rows;
   if(q){
-    const like = "%" + q + "%";
+    const like = literalLike(q);
     rows = db.prepare(
-      "SELECT id, note_uid, session, title, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? OR content_md LIKE ?) ORDER BY updated_at DESC LIMIT ?"
+      "SELECT id, note_uid, session, title, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT ?"
     ).all(USER, like, like, limit);
   } else {
     rows = db.prepare(
@@ -900,12 +963,12 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   // 全文搜索（对话+笔记一起搜，供 AI 回答"我当时写了什么/说过什么"）
   const { q } = JSON.parse(await readBody(req) || "{}");
   if(!q) return json(res, 400, { error: "q required" });
-  const like = "%" + q + "%";
+  const like = literalLike(q);
   const noteHits = db.prepare(
-    "SELECT 'note' as kind, id, note_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? OR title LIKE ?) ORDER BY updated_at DESC LIMIT 20"
+    "SELECT 'note' as kind, id, note_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 20"
   ).all(USER, like, like);
   const msgHits = db.prepare(
-    "SELECT 'message' as kind, id, session as ref, substr(text, 1, 400) as snippet, created_at as at FROM messages WHERE user=? AND text LIKE ? ORDER BY id DESC LIMIT 20"
+    "SELECT 'message' as kind, id, session as ref, substr(text, 1, 400) as snippet, created_at as at FROM messages WHERE user=? AND text LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 20"
   ).all(USER, like);
   return json(res, 200, { notes: noteHits, messages: msgHits });
 });
@@ -1011,7 +1074,7 @@ route("POST", "/api/image", async ({ req, res, USER }) => {
     const body=JSON.parse(await readBody(req,65536));
     const {dataUrl,model}=await antigravity.generateImage(USER,body?.prompt,{aspectRatio:body?.aspect_ratio,signal:controller.signal});
     controller.signal.throwIfAborted();
-    const url=await saveDataUrlImage(dataUrl);
+    const url=await saveDataUrlImage(dataUrl,USER);
     if(controller.signal.aborted)return;
     log("image OK:",model);
     return json(res,200,{url,model});
@@ -1023,11 +1086,11 @@ route("POST", "/api/image", async ({ req, res, USER }) => {
 });
 
 /* ---- 图片落盘 ---- */
-route("POST", "/api/upload_image", async ({ req, res }) => {
+route("POST", "/api/upload_image", async ({ req, res, USER }) => {
   const { dataUrl } = JSON.parse(await readBody(req));
   if(!dataUrl) return json(res, 400, { error: "dataUrl required" });
   try{
-    const url = await saveDataUrlImage(dataUrl);
+    const url = await saveDataUrlImage(dataUrl,USER);
     log("upload_image OK:", url);
     return json(res, 200, { url });
   }catch(err){
@@ -1067,6 +1130,7 @@ const handleRequest = async (req, res) => {
       if(origin && !corsAllowed) return json(res, 403, { error:"origin not allowed" });
       USER = authUser(req, u);
       if(!USER) return json(res, 401, { error: "unauthorized：缺少或错误的访问令牌" });
+      issueImageCookie(req,res,USER);
     }
 
     const match = ROUTES.find(r => r.pathname === u.pathname && r.method === req.method);
@@ -1089,7 +1153,15 @@ const handleRequest = async (req, res) => {
       ["/vendor/mermaid.min.js", "vendor/mermaid.min.js"],   // 本地优先：mermaid 11.17.2 已 vendored，离线可用
     ]);
     let file = publicFiles.get(pathname);
-    if(!file && /^\/images\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) file = pathname.slice(1);
+    if(!file && /^\/images\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)){
+      const user=imageUser(req,u),name=pathname.slice('/images/'.length);
+      if(!user)return json(res,401,{error:'图片需要登录'});
+      if(!db.prepare('SELECT 1 FROM image_owners WHERE name=? AND user=?').get(name,user))return json(res,404,{error:'图片不存在或无权访问'});
+      const buf=await fs.promises.readFile(path.join(IMG_DIR,name)).catch(()=>null);
+      if(!buf)return json(res,404,{error:'图片不存在'});
+      res.writeHead(200,{'Content-Type':({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif'})[name.split('.').pop()]||'application/octet-stream','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});
+      return res.end(req.method==='HEAD'?undefined:buf);
+    }
     // BN 构建产物的哈希名字体：文件名即白名单（哈希名不可预测，禁止路径分隔与点前缀）
     if(!file && /^\/bn-assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) file = pathname.slice(1);
     if(!file){ res.writeHead(404, {"Cache-Control":"no-store"}); return res.end("not found"); }

@@ -8,6 +8,7 @@ import { toolNewNote } from './notes.js';
 import { hideRef } from './selection.js';
 import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
+import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
 import { saveAll, updateWatch } from './workspace.js';
 
 async function beautifyNote(){
@@ -17,10 +18,15 @@ async function beautifyNote(){
   const prompt = "请把这篇笔记重排得更好看：不改变原意、不增删观点；拆开过长的段落；三点以上并列的内容整理成表格或清单；结论、提醒、风险放进 [!tip]/[!warn] 提示块；统一标题层级与密度；高亮最多保留一两处最关键的。完成后用一句话说说你动了哪里。";
   state.selection = null; hideRef();
   state.activeTurn = newId("turn"); state.activeRequest = newId("req");
-  addUserMsg(prompt, null, true);
-  await logExchange("user", { text: prompt, quote: null, meta: { kind: "request" }, status: "complete" });
-  try{ await aiRespond(prompt, null); saveAll(); }
-  finally{ state.activeTurn = null; state.activeRequest = null; }
+  try{
+    beginGenerating();
+    addUserMsg(prompt, null, true);
+    await logExchange("user", { text: prompt, quote: null, meta: { kind: "request" }, status: "complete" });
+    await aiRespond(prompt, null); saveAll();
+  }catch(err){
+    if(isGenerationStopped(err)) showGenerationStopped();
+    else showToast('排版未完成：'+(err?.message || '请重试'));
+  }finally{ finishGenerating(); state.activeTurn = null; state.activeRequest = null; }
 }
 
 /* ---------- 格式工具栏 ---------- */
@@ -111,7 +117,11 @@ export function bindFormatting(){
     });
   });
   /* 选中文字时同步按钮激活态 */
-  document.addEventListener("selectionchange", () => setTimeout(updateFmtBtnState, 10));
+  let frame = null;
+  document.addEventListener("selectionchange", () => {
+    if(frame !== null)return;
+    frame = requestAnimationFrame(()=>{frame=null;updateFmtBtnState();});
+  });
 }
 
 export { beautifyNote };

@@ -182,7 +182,11 @@ function request(url, options = {}, body){
       return (await response.json()).url;
     });
     assert.match(result, /^\/images\//);
-    assert.equal((await secure(result)).status, 200);
+    assert.equal((await secure(result)).status, 401);
+    assert.equal((await secure(result,{headers:auth})).status, 200);
+    const imageCookie=(await context.cookies()).find(c=>c.name==='alongside_image_s');
+    assert.ok(imageCookie?.secure&&imageCookie.httpOnly&&imageCookie.sameSite==='Strict');
+    assert.equal(await page.evaluate(url=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img.naturalWidth>0);img.onerror=()=>resolve(false);img.src=url;}),result),true);
     assert.deepEqual(errors, []);
     console.log('PASS: HTTPS OAuth manual callback, streaming tool continuation, stop propagation and image delivery (mock Google)');
     await context.close();

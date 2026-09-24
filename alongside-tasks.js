@@ -164,7 +164,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,extract=
     const deadline=setTimeout(()=>ctrl.abort(new Error('任务达到累计执行时限，已停止。')),Math.max(1,limit-r.elapsed_ms));deadline.unref?.();
     const ensure=()=>{ctrl.signal.throwIfAborted();note(t.user,t.note_uid);if(!connected(t.user))bad('Google授权已失效，请重新登录后手动重试。');};
     const save=()=>db.prepare('UPDATE task_runs SET report=?,events=? WHERE id=?').run(report,JSON.stringify(events),r.id);
-    const log=(kind,label,extra={})=>{events.push({kind,label,at:now(),...extra});save();};
+    const log=(kind,label,extra={})=>{events.push({kind,label,at:now(),...extra});db.prepare('UPDATE task_runs SET events=? WHERE id=?').run(JSON.stringify(events),r.id);};
     const checkpoint=next=>{
       ensure();phase=next;const data=JSON.stringify(cp);if(Buffer.byteLength(data)>16*1024*1024)bad('检查点超过16MB上限，请缩小任务范围。',413);
       const used=db.prepare('SELECT coalesce(sum(coalesce(length(CAST(snapshot AS BLOB)),0)+CASE WHEN id<>? THEN coalesce(length(CAST(checkpoint AS BLOB)),0) ELSE 0 END),0) n FROM task_runs WHERE user=?').get(r.id,t.user).n;
@@ -200,7 +200,11 @@ function installTasks({db,route,json,readBody,generate,connected,search,extract=
         report='';lastWrite=0;rounds++;checkpoint('model_pending');
         let response;
         try{response=await generate(t.user,{model:t.model,...(t.effort?{reasoning_effort:t.effort}:{}),stream:true,max_tokens:t.max_output_tokens,messages:wireMessages(messages),tools:TOOLS.filter(x=>t.web||!['search_web','extract_web'].includes(x.function.name))},{signal:ctrl.signal,onChunk:async chunk=>{
-          ensure();const text=chunk.choices?.[0]?.delta?.content;if(text){report+=text;if(report.length>120000){report=report.slice(0,120000);bad('报告超过12万字符上限。');}if(now()-lastWrite>700){checkpoint('model_pending');lastWrite=now();}}
+          ensure();const text=chunk.choices?.[0]?.delta?.content;if(text){report+=text;if(report.length>120000){report=report.slice(0,120000);bad('报告超过12万字符上限。');}if(now()-lastWrite>700){
+            // model_pending was persisted before the request. Stream chunks change
+            // only the preview, not the durable resumable message history.
+            db.prepare('UPDATE task_runs SET report=?,checkpoint_at=?,elapsed_ms=? WHERE id=?').run(report,now(),elapsed(),r.id);lastWrite=now();
+          }}
         }});}catch(e){
           ctrl.signal.throwIfAborted();
           if(e.retrySafe===true&&retries<2&&rounds<t.max_rounds){retries++;log('retry','请求被明确拒绝，稍后有限重试');checkpoint('ready');db.prepare("UPDATE task_runs SET status='retrying',due_at=?,error='限流后等待重试' WHERE id=?").run(now()+retryDelay*2**(retries-1),r.id);return;}
@@ -266,10 +270,10 @@ function installTasks({db,route,json,readBody,generate,connected,search,extract=
     scheduleDue(at,firstTick);firstTick=false;lastTick=at;if(active||foreground)return;
     const r=db.prepare("SELECT r.* FROM task_runs r JOIN planned_tasks t ON r.task_id=t.id WHERE r.status IN ('queued','scheduled','retrying') AND r.due_at<=? AND t.paused=0 AND t.archived=0 ORDER BY r.due_at,r.created_at,r.rowid LIMIT 1").get(at);if(!r)return;
     const changed=db.prepare("UPDATE task_runs SET status='running',started_at=coalesce(started_at,?),finished_at=NULL,error='' WHERE id=? AND status IN ('queued','scheduled','retrying')").run(at,r.id);if(!changed.changes)return;
-    const ctrl=new AbortController();active={id:r.id,ctrl};
+    const ctrl=new AbortController();active={id:r.id,user:r.user,note_uid:r.note_uid,ctrl};
     try{await execute(config(parse(r.task_config)||task(r.user,r.task_id)),r,ctrl);}finally{active=null;}
   }
-  const timer=interval?setInterval(()=>tick().catch(()=>{}),interval):null;timer?.unref();
+  const timer=interval?setInterval(()=>tick().catch(e=>console.error('[tasks] 调度异常',e?.stack||e)),interval):null;timer?.unref();
   const reg=(method,suffix,fn)=>route(method,'/api/tasks'+suffix,async ctx=>{ctx.res.setHeader('Cache-Control','no-store');try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'任务操作失败，请重试。'});}});
   reg('GET','',({USER,u})=>{
     const uid=u.searchParams.get('note_uid');note(USER,uid);
@@ -326,6 +330,6 @@ function installTasks({db,route,json,readBody,generate,connected,search,extract=
   reg('POST','/archive',async({USER,req})=>{const b=JSON.parse(await readBody(req,4096)),t=task(USER,b.id);if(busy(t.id))bad('请先停止任务再归档。',409);db.prepare('UPDATE planned_tasks SET archived=?,paused=CASE WHEN ? THEN 1 ELSE paused END,version=version+1 WHERE id=?').run(b.archived===false?0:1,parse(t.schedule).kind!=='once'?1:0,t.id);return {ok:true};});
   reg('GET','/run',({USER,u})=>{const r=run(USER,u.searchParams.get('id'));const {snapshot:raw,snapshot_meta,checkpoint,task_config,...rest}=r;const related=db.prepare("SELECT id,task_id,reference_id,status,created_at,task_config FROM task_runs WHERE user=? AND note_uid=? AND status='completed' ORDER BY created_at,rowid").all(USER,r.note_uid);return {...rest,recoverable:!!checkpoint,events:parse(r.events),task:config(parse(task_config)||task(USER,r.task_id)),snapshot:parse(snapshot_meta),related:related.map(x=>({...x,task_config:undefined,parent_run_id:parse(x.task_config)?.parent_run_id,title:parse(x.task_config)?.title||''})).filter(x=>x.id===r.previous_run_id||x.id===(parse(task_config)?.parent_run_id)||x.parent_run_id===r.id)};});
   reg('POST','/seen',async({USER,req})=>{const b=JSON.parse(await readBody(req,4096)),r=run(USER,b.id);db.prepare('UPDATE task_runs SET seen=1 WHERE id=?').run(r.id);return {ok:true};});
-  return {tick,foreground(delta){foreground=Math.max(0,foreground+delta);},close(){closed=true;clearInterval(timer);active?.ctrl.abort(new Error('服务正在关闭，任务已中断。'));}};
+  return {tick,hasActiveNote(user,uid){return active?.user===user&&active?.note_uid===uid;},foreground(delta){foreground=Math.max(0,foreground+delta);},close(){closed=true;clearInterval(timer);active?.ctrl.abort(new Error('服务正在关闭，任务已中断。'));}};
 }
 module.exports={installTasks,reportDocument,publicIPv4,publicText,resolvePublicIPv4};

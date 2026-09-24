@@ -1312,12 +1312,13 @@
     if (!ctx || !ctx.note_uid) return Promise.resolve(null);
     return writeRevision({ origin: "user", summary: "\u624B\u52A8\u7F16\u8F91", noteUid: ctx.note_uid, contentMd: ctx.content_md, contentDocument: ctx.document, session: ctx.session });
   }
-  function onPossibleUserEdit() {
+  function onPossibleUserEdit(snapshot) {
     if (!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
-    const content_md = window.__alongsidePM.docToMarkdown(window.pmView);
+    const current3 = snapshot?.noteUid === state.noteUid && snapshot?.session === state.session && typeof snapshot.md === "string" ? snapshot : null;
+    const content_md = current3 ? current3.md : window.__alongsidePM.docToMarkdown(window.pmView);
     if (userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.session !== state.session))
       flushPendingUserRevision();
-    userEditCtx = { note_uid: state.noteUid, session: state.session, content_md, document: workspaceDocument() };
+    userEditCtx = { note_uid: state.noteUid, session: state.session, content_md, document: current3 ? current3.document : workspaceDocument() };
     clearTimeout(userEditTimer);
     userEditTimer = setTimeout(flushPendingUserRevision, 800);
   }
@@ -8002,12 +8003,17 @@ ${md2}
     hideRef();
     state.activeTurn = newId("turn");
     state.activeRequest = newId("req");
-    addUserMsg(prompt2, null, true);
-    await logExchange("user", { text: prompt2, quote: null, meta: { kind: "request" }, status: "complete" });
     try {
+      beginGenerating();
+      addUserMsg(prompt2, null, true);
+      await logExchange("user", { text: prompt2, quote: null, meta: { kind: "request" }, status: "complete" });
       await aiRespond(prompt2, null);
       saveAll();
+    } catch (err) {
+      if (isGenerationStopped(err)) showGenerationStopped();
+      else showToast("\u6392\u7248\u672A\u5B8C\u6210\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
     } finally {
+      finishGenerating();
       state.activeTurn = null;
       state.activeRequest = null;
     }
@@ -8102,7 +8108,14 @@ ${md2}
         setTimeout(updateFmtBtnState, 10);
       });
     });
-    document.addEventListener("selectionchange", () => setTimeout(updateFmtBtnState, 10));
+    let frame = null;
+    document.addEventListener("selectionchange", () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        updateFmtBtnState();
+      });
+    });
   }
 
   // src/host/appearance.js
@@ -10449,6 +10462,13 @@ ${md2}
     }, true);
     selBtn.addEventListener("mousedown", (e) => e.preventDefault());
     selBtn.addEventListener("click", (e) => {
+      if (window.pmView?.hasFocus() && !window.pmView.state.selection.empty) {
+        const current3 = window.__alongsidePM.pmSelectionText(window.pmView).trim();
+        if (current3.length >= 2 && current3.length <= 2e3) {
+          selRange = current3;
+          selNoteUid = state.noteUid;
+        } else return;
+      }
       if (!selRange || selNoteUid !== state.noteUid) return;
       const unclear = !!e.target.closest("#selUnclearBtn");
       if (unclear && state.generating) {
@@ -11331,8 +11351,9 @@ ${md2}
     return envelope;
   }
   function saveAll() {
+    let snapshot;
     try {
-      persistCurrentWorkspace();
+      snapshot = persistCurrentWorkspace();
       if (saveStatus.phase !== "conflict") setSavePhase("local");
     } catch (e) {
       dlogErr("saveAll", "localStorage\u4FDD\u5B58\u5931\u8D25(\u53EF\u80FD\u8D85\u9650): " + (e && e.message ? e.message : e));
@@ -11348,6 +11369,7 @@ ${md2}
         }
       });
     }, 5e3);
+    return snapshot;
   }
   function upgradeLegacyMarkdown() {
     const html = editorSeed;
@@ -11966,7 +11988,7 @@ ${md2}
       notesDelArm = null;
       notesRender();
     } catch (e) {
-      list2.innerHTML = '<div class="notes-empty">\u52A0\u8F7D\u5931\u8D25\uFF1A' + (e.message || e) + "</div>";
+      list2.replaceChildren(el("div", "notes-empty", "\u52A0\u8F7D\u5931\u8D25\uFF1A" + (e.message || e)));
     }
   }
   function notesRender() {
@@ -12243,11 +12265,12 @@ ${md2}
                     showToast("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
                   }
                   window.__alongsidePM.ensurePMBlockIds(window.pmView);
+                  let editSnapshot;
                   if (!state.switchingWorkspace) {
                     updateWatch();
-                    saveAll();
+                    editSnapshot = saveAll();
                   }
-                  if (!tr.getMeta("alongside-remote")) onPossibleUserEdit();
+                  if (!tr.getMeta("alongside-remote")) onPossibleUserEdit(editSnapshot);
                   if (activeProposal && !tr.getMeta("alongside-remote")) enforceProposalGuard(tr);
                 }
               }
@@ -12829,10 +12852,10 @@ ${md2}
       const details = el("details", "task-history"), body = el("div", "task-diff");
       details.append(el("summary", "", "\u4E0E\u4E0A\u6B21\u6210\u679C\u5BF9\u7167"), body);
       box.append(details);
-      let loading2 = false;
+      let requested = false;
       details.addEventListener("toggle", async () => {
-        if (!details.open || loading2) return;
-        loading2 = true;
+        if (!details.open || requested) return;
+        requested = true;
         body.textContent = "\u6B63\u5728\u8BFB\u53D6\u2026";
         try {
           const previous = await request2("/run?id=" + encodeURIComponent(r.previous_run_id));
@@ -12841,7 +12864,7 @@ ${md2}
           for (const p of diffRevisionText2(previous.report, r.report).parts) body.append(el(p.type === "insert" ? "ins" : p.type === "delete" ? "del" : "span", "", p.text));
         } catch (e) {
           if (details.isConnected) body.textContent = e.message;
-          loading2 = false;
+          requested = false;
         }
       });
     }

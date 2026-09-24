@@ -23,6 +23,13 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+    const snapshotCounts=await page.evaluate(()=>{
+      const pm=__alongsidePM,original=pm.docToMarkdown;let calls=0;
+      pm.docToMarkdown=(...args)=>{calls++;return original(...args);};
+      try{const e=__alongsideBN._editor;e.updateBlock(e.document[0],{content:'同一事务共用快照'});return calls;}
+      finally{pm.docToMarkdown=original;}
+    });
+    check('editing serializes Markdown once for both local save and revision capture',()=>assert.equal(snapshotCounts,1));
     await page.evaluate(async()=>{
       const old={format:'alongside-blocknote',schema:1,blocks:[{id:'retired-section',type:'noteSection',props:{section:'thoughts',capacity:600,items:0,itemCapacity:0},children:[{id:'retained-child',type:'paragraph',props:{textColor:'default',backgroundColor:'default',textAlignment:'left'},content:[{type:'text',text:'区块里的原话仍然保留',styles:{bold:true}}],children:[]}]}]};
       await setEditorHTML('',undefined,old);await toolSaveNote(null,true);

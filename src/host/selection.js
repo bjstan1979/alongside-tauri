@@ -184,6 +184,13 @@ export function bindSelection(){
   selBtn.addEventListener("mousedown", e => e.preventDefault());
   // 点击入口时保留正文选区
   selBtn.addEventListener("click", e=>{
+    // A visible action can outlive its 120ms debounced candidate. Explicit
+    // discussion must use the selection at click time, not the previous one.
+    if(window.pmView?.hasFocus() && !window.pmView.state.selection.empty){
+      const current=window.__alongsidePM.pmSelectionText(window.pmView).trim();
+      if(current.length>=2 && current.length<=2000){selRange=current;selNoteUid=state.noteUid;}
+      else return;
+    }
     if(!selRange || selNoteUid !== state.noteUid) return;
     const unclear = !!e.target.closest("#selUnclearBtn");
     if(unclear && state.generating){ showToast("等这次回应结束，再一起聊这句。"); return; }

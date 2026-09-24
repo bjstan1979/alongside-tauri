@@ -4,6 +4,19 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
 const {snapshot,verify,prepare,mounted,prune,records,copyNAS}=require('../alongside-backup-data.js');
 const {installProtection}=require('../alongside-protection.js');
+test('a successful state write clears an old disk error in the persisted status immediately',async()=>{
+  const f=fixture(),routes=new Map();let service;
+  const paths={localDir:path.join(f.root,'.alongside-backups'),nasDir:'',nasMount:'',nasSource:''};
+  const configuration=require('node:crypto').createHash('sha256').update(JSON.stringify(paths)).digest('hex');
+  const statusFile=path.join(f.root,'.alongside-backup-state.json');
+  fs.writeFileSync(statusFile,JSON.stringify({configuration,stateError:'previous disk failure'}));
+  const worker=new (require('node:events').EventEmitter)();worker.send=()=>{};worker.kill=()=>{};
+  try{
+    service=installProtection({db:f.db,root:f.root,env:{},forkWorker:()=>worker,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async b=>JSON.stringify(b),json:()=>{}});
+    await routes.get('POST /api/backups/run')({USER:'owner',res:{}});
+    assert.equal(JSON.parse(fs.readFileSync(statusFile)).stateError,undefined);
+  }finally{service?.close();f.close();}
+});
 function fixture(){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-backup-test-'));
   const cfg={owner:'test-owner',localDir:path.join(root,'snapshots'),db:path.join(root,'alongside.db'),images:path.join(root,'images')};

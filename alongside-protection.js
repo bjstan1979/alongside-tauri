@@ -10,7 +10,7 @@ function installProtection({db,route,readBody,json,root,now=Date.now,intervalMs=
   const paths={localDir:path.resolve(env.ALONGSIDE_BACKUP_DIR||path.join(root,'.alongside-backups')),nasDir:env.ALONGSIDE_BACKUP_NAS_DIR||'',nasMount:env.ALONGSIDE_BACKUP_NAS_MOUNT||'',nasSource:env.ALONGSIDE_BACKUP_NAS_SOURCE||''};
   const configuration=crypto.createHash('sha256').update(JSON.stringify(paths)).digest('hex');
   if(status.configuration!==configuration)status={configuration}; // Do not show an old location's success as protection at a new location.
-  const save=()=>{try{write(statePath,status);delete status.stateError;}catch{status.stateError='备份状态写入失败，请检查本机磁盘空间与目录权限';}};
+  const save=()=>{try{delete status.stateError;write(statePath,status);}catch{status.stateError='备份状态写入失败，请检查本机磁盘空间与目录权限';}};
   const fail=error=>{status.error=error;status.failures=(status.failures||0)+1;status.failedAt=now();save();};
   function run(manual=false){
     if(child)return false;
