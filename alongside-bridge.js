@@ -436,7 +436,9 @@ function runTvly(kind, input, signal){
   const args=buildArgs(kind,input);
   return new Promise((resolve, reject) => {
     execFile(TVLY, args,
-      { timeout:90000, maxBuffer:16*1024*1024, signal, cwd:ROOT },
+      /* Windows 上 Python 子进程管道默认按系统 ANSI 代码页（GBK）输出，中文结果会
+         被 UTF-8 解码弄坏；PYTHONUTF8=1 强制 UTF-8，对 Linux（本就 UTF-8）无影响 */
+      { timeout:90000, maxBuffer:16*1024*1024, signal, cwd:ROOT, env:{...process.env, PYTHONUTF8:'1'} },
       (err, stdout, stderr) => {
         if(err)return reject(signal?.aborted?signal.reason:searchError(err,stderr,stdout));
         try{const data=JSON.parse(stdout);if(data.error)throw searchError(null,'',JSON.stringify(data.error));const result=boundedResult(data);const raw=JSON.stringify(result);if(Buffer.byteLength(raw)>900000)throw Object.assign(new Error('搜索结果编码后过大，请分批读取。'),{code:'SEARCH_RESULT_TOO_LARGE'});resolve(raw);}
