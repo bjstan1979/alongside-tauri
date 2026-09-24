@@ -17,10 +17,13 @@ export function renderPageNav(){
   const label=i>=count-1?'下一张空白页':'下一页';$('#notePageNext').title=label;$('#notePageNext').setAttribute('aria-label',label);
 }
 export async function turnNotePage(action,pageId,{agent=false}={}){
+  if(action!=='create'&&action!=='open')throw new Error('未知翻页操作');
+  if(action==='open'&&(typeof pageId!=='string'||!pageId||pageId.length>100))throw new Error('请提供read_page目录中的有效page_id');
   if(!state.booted||!window.__alongsideBN||!window.pmView)throw new Error('编辑器尚未就绪，请稍后再翻页。');
   if(state.turningPage||state.switchingWorkspace||state.restoringRevision)throw new Error('正在切换，请稍后再翻页。');
   if(state.generating&&!agent)throw new Error('请等回复结束，或停止生成后再翻页。');
   if(activeProposal)throw new Error('请先应用或撤销当前修改，再翻页。');
+  if(action==='open'&&pageId===state.pageId)return {ok:true,page_id:state.pageId,pages:state.pageList,session:state.session,summary:'已在目标页，保留当前未保存内容；请read_workspace后编辑。'};
   if(!bridgeAvailable())throw new Error('分页需要连接桥接服务；当前页仍可继续写。');
   const scope=workspaceScope.capture({revision:true});
   state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
