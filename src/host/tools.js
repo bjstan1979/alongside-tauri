@@ -10,7 +10,6 @@ import { loadMemory } from './settings.js';
 import { state, workspaceScope } from './state.js';
 import { readReferenceTool, searchReferencesTool } from './references.js';
 import { readContextTool } from './context.js';
-import { saveCurrentPage } from './current-page.js';
 import {readNotePage,turnNotePage} from './note-pages.js';
 import { trimExtractedPage, trimSearchResults, withToolMutation } from './tool-runner.js';
 import webContract from '../../alongside-web.js';
@@ -35,7 +34,6 @@ const TOOL_REGISTRY = {
     run:readReferenceTool,
   },
   search_references:{schema:{description:'搜索当前笔记已发送文字资料（包括PDF可提取文字），返回片段与章节段落坐标。PDF chapter=文件页码减1；扫描页没有OCR索引，未命中不代表书中没有。需要上下文再 read_reference。',parameters:{type:'object',properties:{query:{type:'string',description:'搜索词，最多 200 字'}},required:['query']}},run:searchReferencesTool},
-  save_current_page:{schema:{description:'用户明确要求把此刻正在浏览器普通标签页查看的页面存进当前笔记资料时调用。仅适用于已置顶的对话窗和已安装的浏览器当前页组件；会先向用户展示页面标题、来源和文字预览，必须由用户确认。不会自动把资料发送给模型。不要用 web_extract 替代登录页面的这项操作。',parameters:{type:'object',properties:{}}},async run(){return {tool:'save_current_page',...await saveCurrentPage()};}},
   set_title: {
     schema: {
       description: "修改当前页标题。第一页标题也是整篇笔记名称；后续页标题仅属于这一页。用户说'改标题''标题换成XX'时调用。",

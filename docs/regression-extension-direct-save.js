@@ -30,7 +30,8 @@ async function main(){
   /* 2) 扩展文件结构 */
   {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'browser-companion', 'manifest.json'), 'utf8'));
-    assert.equal(manifest.version, '1.1.0');
+    assert.equal(manifest.version, '1.2.0');
+    assert.ok(!manifest.content_scripts, '旧页面注入链路应已移除');
     assert.ok(manifest.action?.default_popup === 'popup.html', '必须有工具栏 popup');
     for(const icon of Object.values({ ...manifest.icons, ...manifest.action.default_icon }))
       assert.ok(fs.existsSync(path.join(root, 'browser-companion', icon)), '图标缺失: ' + icon);
@@ -39,7 +40,7 @@ async function main(){
     const bg = fs.readFileSync(path.join(root, 'browser-companion', 'background.js'), 'utf8');
     assert.ok(bg.includes("sender.id === chrome.runtime.id"), 'background 必须放行扩展自身 popup');
   }
-  console.log('PASS: manifest 1.1.0 带 popup/图标，脚本语法与 popup 放行齐备');
+  console.log('PASS: manifest 1.2.0 带 popup/图标，旧页面注入链路已移除，脚本语法与 popup 放行齐备');
 
   /* 3) 端到端：隔离 bridge + popup 三连 */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-extsave-'));

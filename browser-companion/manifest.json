@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "并肩 · 当前页连接",
-  "version": "1.1.0",
-  "description": "点工具栏图标把当前网页直接存入并肩资料库；或只在你从并肩确认时，读取当前标签页的可见文字。",
+  "version": "1.2.0",
+  "description": "点工具栏图标把当前网页直接存入并肩资料库。",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -19,16 +19,5 @@
       "128": "icons/icon128.png"
     }
   },
-  "background": { "service_worker": "background.js" },
-  "content_scripts": [{
-    "matches": [
-      "https://localhost:8443/*",
-      "https://127.0.0.1:8443/*",
-      "https://192.168.0.70:8443/*",
-      "http://localhost:8787/*",
-      "http://127.0.0.1:8787/*"
-    ],
-    "js": ["alongside.js"],
-    "run_at": "document_start"
-  }]
+  "background": { "service_worker": "background.js" }
 }
