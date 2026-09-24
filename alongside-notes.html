@@ -87,7 +87,7 @@
   <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料库</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button></nav>
   <p id="materialsStatus" class="materials-status" role="status"></p>
   <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsUpload" title="上传图片、MD、EPUB、PDF" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
-  <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><label class="task-check"><input id="taskAllowAIWake" type="checkbox">允许陪伴者为本篇安排唤醒</label><p class="materials-help">默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，不自动改正文，也不连续自我唤醒。</p><div id="tasksList"></div></section>
+  <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><label class="task-check"><input id="taskAllowAIWake" type="checkbox">允许陪伴者为本篇安排唤醒</label><p class="materials-help">默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。</p><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>
     <h3 id="taskFormTitle">预先安排的任务</h3><p id="taskParent" class="materials-help" hidden></p><label>任务名称<input name="title" maxlength="120" required placeholder="例如：整理红学研究资料"></label>
     <label>要做什么<textarea name="instruction" maxlength="6000" rows="5" required placeholder="说明问题、希望得到的成果和范围。"></textarea></label>
@@ -100,7 +100,7 @@
     <div id="taskRecurrence" hidden><label id="taskWeekday" hidden>星期<select name="weekday"><option value="1">星期一</option><option value="2">星期二</option><option value="3">星期三</option><option value="4">星期四</option><option value="5">星期五</option><option value="6">星期六</option><option value="0">星期日</option></select></label><label>时间<input type="time" name="time" value="09:00"></label><label>时区<input name="timezone" placeholder="Asia/Shanghai" maxlength="80"></label><p class="materials-help">每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。</p></div>
     <label>错过执行时间<select name="missed"><option value="skip">跳过，保留记录</option><option value="catch_up">恢复后只补执行一次</option><option value="ask">等我确认后补执行</option></select></label>
     <details class="task-history"><summary>执行预算</summary><label>累计执行时限（分钟）<input name="minutes" type="number" min="1" max="10" value="10" required></label><label>模型请求上限（含重试）<input name="rounds" type="number" min="1" max="9" value="9" required></label><label>每次请求最多输出 token<input name="tokens" type="number" min="512" max="16384" value="16384" required></label><p class="materials-help">最多16次工具调用。这些是执行上限，不是精确的费用预算；模型与搜索可能消耗额度。</p></details>
-    <p class="materials-help">后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，不自动改正文。每篇24小时最多6次唤醒；写作、输入或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。</p>
+    <p class="materials-help">后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，有值得留下的想法时写入本篇专属页，不改你的页、不替你翻页。每篇24小时最多6次唤醒；写作、输入、查看专属页或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。</p>
     <div class="materials-actions"><button type="button" id="taskFormBack">返回任务</button><button type="submit" id="taskSave">保存任务</button></div>
   </form>
   <section id="taskRunView" class="materials-view" hidden></section>

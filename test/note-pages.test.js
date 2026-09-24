@@ -11,3 +11,31 @@ test('secondary page content and title stay independent, shared book title and w
 test('page identity invalidates even document-independent async acknowledgements',()=>{
   const state={noteUid:'same',session:'same',pageId:'page-1',workspaceGeneration:1,docEpoch:1};const s=core.createWorkspaceScope(()=>state).capture({document:false});state.pageId='p-two';assert.equal(s.current(),false);
 });
+function wakeFixture(t){
+  const f=fixture(t);f.db.exec("ALTER TABLE notes ADD COLUMN updated_at TEXT");
+  for(const name of ['user','seq','origin','actor','turn_id','request_id','tool_name','summary','content_len','session','content_json'])f.db.exec('ALTER TABLE note_revisions ADD COLUMN '+name+' '+(name==='seq'?'INTEGER':'TEXT'));
+  f.append=(id,text='精炼的想法')=>{f.db.exec('BEGIN');try{const result=f.pages.appendWake(f.note(),{id},text,'知微',1800000000000);f.db.exec('COMMIT');return result;}catch(e){f.db.exec('ROLLBACK');throw e;}};
+  return f;
+}
+test('wake appends to one real page, preserves original selection/session, records provenance and retries idempotently',t=>{
+  const f=wakeFixture(t),first=f.append('run-one'),n=f.note();
+  assert.equal(n.content_md,'# 原文');assert.equal(n.current_page_id,'page-1');assert.equal(n.session,'s-original');assert.equal(n.version,8);
+  const p=f.pages.page(n,first.page_id);assert.ok(core.document(p.content_json));assert.match(p.content_md,/精炼的想法/);
+  assert.equal(f.db.prepare("SELECT turn_id FROM note_revisions WHERE origin='agent'").get().turn_id,'task-run-one');
+  f.append('run-one');assert.equal(f.note().version,8);f.append('run-two','另一个角度');assert.equal(f.pages.list(f.note()).length,2);assert.equal(f.note().version,9);
+  assert.match(f.pages.page(f.note(),first.page_id).content_md,/精炼的想法[\s\S]*另一个角度/);
+});
+test('wake-only version suffix rebases untouched user pages, never stale companion pages or ordinary concurrent saves',t=>{
+  const f=wakeFixture(t);f.append('one');f.append('two');let n=f.note();
+  assert.equal(f.pages.canSave(n,7,'page-1',n.session),true);assert.equal(f.pages.canSave(n,6,'page-1',n.session),false);
+  assert.equal(f.pages.canSave(n,7,n.wake_page_id,n.session),false);assert.equal(f.pages.canSave(n,7,'page-1','other-session'),false);
+  f.db.exec('UPDATE notes SET version=version+1');assert.equal(f.pages.canSave(f.note(),7,'page-1',n.session),false);
+  f.append('three');n=f.note();assert.equal(f.pages.canSave(n,10,'page-1',n.session),true);assert.equal(f.pages.canSave(n,9,'page-1',n.session),false);
+});
+test('wake keeps user-edited structured content and rollback leaves no page or revision',t=>{
+  const f=wakeFixture(t);f.db.exec('BEGIN');f.pages.appendWake(f.note(),{id:'rollback'},'不应留下','知微');f.db.exec('ROLLBACK');assert.equal(f.pages.list(f.note()).length,1);assert.equal(f.note().version,7);
+  const {page_id}=f.append('first'),p=f.pages.page(f.note(),page_id),d=core.document(p.content_json);d.blocks[1].content[0].styles.bold=true;
+  f.pages.write(f.note(),page_id,{...p,title:'用户改过名字',content_json:JSON.stringify(d)});f.append('second');const after=f.pages.page(f.note(),page_id);
+  assert.equal(after.title,'用户改过名字');assert.deepEqual(core.document(after.content_json).blocks.slice(0,d.blocks.length),d.blocks);
+  assert.throws(()=>f.append('huge','字'.repeat(12001)));assert.equal(f.pages.list(f.note()).length,2);
+});

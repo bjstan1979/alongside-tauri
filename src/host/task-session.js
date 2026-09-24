@@ -12,7 +12,7 @@ let held=null,acquiring=null,lastInput=0,polling=false;
 let leaseChain=Promise.resolve();
 const knownLeases=new Map();
 function lease(value,signal){const who=bridgeToken();const next=leaseChain.then(async()=>{if(who!==bridgeToken())throw new Error('访问身份已变化');const result=await post('/foreground',value,signal);if(value.action==='release')knownLeases.delete(value.note_uid);else knownLeases.set(value.note_uid,{...value,who});return result;});leaseChain=next.catch(()=>{});return next;}
-const body=()=>({client_id,note_uid:state.noteUid,session:state.session});
+const body=()=>({client_id,note_uid:state.noteUid,session:state.session,page_id:state.pageId});
 const busy=()=>state.generating||state.switchingWorkspace||state.turningPage||!!activeProposal||!!bInput.value.trim()||hasPendingMessages(state.session)||Date.now()-lastInput<15000;
 async function post(path,value,signal){
   const r=await apiFetch('/api/tasks'+path,{method:'POST',body:JSON.stringify(value),signal});
@@ -25,6 +25,12 @@ async function syncReplies(scope,who,idle=true){
   const r=await apiFetch('/api/tasks/replies?'+new URLSearchParams({note_uid:scope.noteUid,session:scope.session,after}));
   if(!r.ok)return;const d=await r.json();if(!scope.current()||who!==bridgeToken()||idle&&busy())return;
   for(const m of d.messages)if(!bThread.querySelector('[data-source-message="'+m.id+'"]'))addAIMsg({body:m.text,meta:JSON.parse(m.meta),time:m.created_at,sourceId:m.id,skipLog:true,silent:true});
+  // Refresh navigation only: never replace the editor, selection or CAS token.
+  const pages=await apiFetch('/api/note-pages?'+new URLSearchParams({note_uid:scope.noteUid}));
+  if(!pages.ok)return;const index=await pages.json();
+  if(scope.current()&&who===bridgeToken()&&JSON.stringify(state.pageList)!==JSON.stringify(index.pages)){
+    state.pageList=index.pages;document.dispatchEvent(new Event('alongside:page'));
+  }
 }
 export async function acquireTaskForeground(){
   if(!bridgeAvailable())return;

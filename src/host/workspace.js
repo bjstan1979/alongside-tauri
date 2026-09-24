@@ -386,6 +386,7 @@ async function performSaveNote(snapshot, silent){
       syncSessionPointer();
       state.noteId = data.id;
       state.noteVersion = data.version;
+      if(data.pages){state.pageList=data.pages;document.dispatchEvent(new Event('alongside:page'));}
       persistCurrentWorkspace();
       setSavePhase(AlongsideCore.equal(workspaceDocument(), snapshot.document) ? 'synced' : 'local');
     }

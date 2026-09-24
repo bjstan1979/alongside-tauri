@@ -19,7 +19,9 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
       assert.ok(parts.some(p=>p.text?.includes('同一会话的记忆锚点')),'wake retains original conversation');
       const names=body.request.tools[0].functionDeclarations.map(t=>t.name);assert.ok(names.includes('task_status'));assert.ok(!names.includes('task_manage'));
       const response=body.request.contents.at(-1)?.parts.find(p=>p.functionResponse);
-      return new Response(send({content:{parts:response?[{text:'沿着同一会话的记忆锚点继续讨论，成果值得继续想。'}]:[{functionCall:{name:'task_status',args:{action:'list'}},thoughtSignature:'wake-signature'}]},finishReason:'STOP'}));
+      assert.ok(names.includes('write_wake_page'));
+      const next=response?.functionResponse.name==='task_status'?[{functionCall:{name:'write_wake_page',args:{text:'醒来后留下的精炼想法：慢一点，也可以看得更清楚。'}},thoughtSignature:'wake-write-signature'}]:response?[{text:'沿着同一会话的记忆锚点继续讨论，成果值得继续想。'}]:[{functionCall:{name:'task_status',args:{action:'list'}},thoughtSignature:'wake-signature'}];
+      return new Response(send({content:{parts:next},finishReason:'STOP'}));
     }
     if(system.includes('独立的后台研究执行者')){
       const response=parts.find(p=>p.functionResponse),rid=/ref-[a-f0-9-]{36}/.exec(system)?.[0];

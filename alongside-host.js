@@ -2949,7 +2949,7 @@
     });
     return next;
   }
-  var body = () => ({ client_id, note_uid: state.noteUid, session: state.session });
+  var body = () => ({ client_id, note_uid: state.noteUid, session: state.session, page_id: state.pageId });
   var busy = () => state.generating || state.switchingWorkspace || state.turningPage || !!activeProposal || !!bInput.value.trim() || hasPendingMessages(state.session) || Date.now() - lastInput < 15e3;
   async function post(path, value, signal) {
     const r = await apiFetch("/api/tasks" + path, { method: "POST", body: JSON.stringify(value), signal });
@@ -2965,6 +2965,13 @@
     const d = await r.json();
     if (!scope.current() || who !== bridgeToken() || idle && busy()) return;
     for (const m of d.messages) if (!bThread.querySelector('[data-source-message="' + m.id + '"]')) addAIMsg({ body: m.text, meta: JSON.parse(m.meta), time: m.created_at, sourceId: m.id, skipLog: true, silent: true });
+    const pages = await apiFetch("/api/note-pages?" + new URLSearchParams({ note_uid: scope.noteUid }));
+    if (!pages.ok) return;
+    const index = await pages.json();
+    if (scope.current() && who === bridgeToken() && JSON.stringify(state.pageList) !== JSON.stringify(index.pages)) {
+      state.pageList = index.pages;
+      document.dispatchEvent(new Event("alongside:page"));
+    }
   }
   async function acquireTaskForeground() {
     if (!bridgeAvailable()) return;
@@ -19745,6 +19752,10 @@ ${md2}
         syncSessionPointer();
         state.noteId = data.id;
         state.noteVersion = data.version;
+        if (data.pages) {
+          state.pageList = data.pages;
+          document.dispatchEvent(new Event("alongside:page"));
+        }
         persistCurrentWorkspace();
         setSavePhase(AlongsideCore.equal(workspaceDocument(), snapshot.document) ? "synced" : "local");
       }

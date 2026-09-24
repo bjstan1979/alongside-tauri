@@ -82,6 +82,27 @@ test('wake evidence and native tool signatures persist in the original session',
   assert.deepEqual(project.map(m=>m.role),['user','assistant','tool','assistant']);
   assert.equal(project[1].tool_calls[0].extra_content.google.thought_signature,'preserve-me');assert.match(project[2].content,/固定正文/);
 });
+test('wake page draft is replaced within a run and committed only with successful original-session reply',async t=>{
+  let round=0;const writes=[];
+  const f=fixture(t,{mainSession:true,writeWake:(task,run,text)=>writes.push({task,run,text}),generate:async()=>{
+    if(++round===1)return calls({name:'write_wake_page',args:{text:'第一稿'}});
+    if(round===2){assert.equal(writes.length,0);return calls({name:'write_wake_page',args:{text:'精炼后的想法'}});}
+    return final('想法已留在专属页。');
+  }});
+  const a=await f.create({execution_mode:'wake'});await f.worker.tick();assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.status,'completed');
+  assert.equal(writes.length,1);assert.equal(writes[0].text,'精炼后的想法');assert.equal(writes[0].task.origin_session,'alice-session');
+  await f.worker.tick();assert.equal(writes.length,1);
+});
+test('unsuccessful wake does not publish staged writing; independent workers cannot use the write tool',async t=>{
+  let writes=0,round=0;const f=fixture(t,{mainSession:true,writeWake:()=>writes++,generate:async()=>++round===1?calls({name:'write_wake_page',args:{text:'未完成'}}):Promise.reject(new Error('upstream failure'))});
+  await f.create({execution_mode:'wake'});await f.worker.tick();assert.equal(writes,0);assert.equal(f.db.prepare('SELECT count(*) n FROM messages').get().n,0);
+  const g=fixture(t,{writeWake:()=>writes++,generate:async(_u,b)=>{assert.ok(!b.tools.some(t=>t.function.name==='write_wake_page'));return b.messages.some(m=>m.role==='tool')?final('普通报告'):calls({name:'write_wake_page',args:{text:'越界'}});}});
+  await g.create();await g.worker.tick();assert.equal(writes,0);
+});
+test('wake can withdraw its staged writing without cancelling the conversation',async t=>{
+  let round=0,writes=0;const f=fixture(t,{mainSession:true,writeWake:()=>writes++,generate:async()=>++round<3?calls({name:'write_wake_page',args:{text:round===1?'暂存想法':''}}):final('这次不留笔记。')});
+  const a=await f.create({execution_mode:'wake'});await f.worker.tick();assert.equal(writes,0);assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.status,'completed');
+});
 test('wake attempts are bounded and revoking AI permission blocks queued autonomous wake',async t=>{
   let count=0;const f=fixture(t,{mainSession:true,generate:async()=>{count++;return final('回应');}});
   await f.api('POST','tasks/preferences',{note_uid:'alice-note',allow_ai_wake:true});
@@ -90,6 +111,17 @@ test('wake attempts are bounded and revoking AI permission blocks queued autonom
   assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.status,'failed');
   for(let i=0;i<7;i++){await f.create({execution_mode:'wake'});await f.worker.tick();}assert.equal(count,6);
   const rows=f.db.prepare("SELECT * FROM task_runs WHERE status='failed'").all();assert.equal(rows.length,2);assert.match(rows[1].error,/24小时/);
+});
+test('page publication failure rolls back both writing and original-session completion',async t=>{
+  let f,round=0;f=fixture(t,{mainSession:true,writeWake:()=>{f.db.exec("UPDATE notes SET content_md='should rollback' WHERE user='alice'");throw Object.assign(new Error('write failure'),{status:409});},generate:async()=>++round===1?calls({name:'write_wake_page',args:{text:'草稿'}}):final('即将提交')});
+  await f.create({execution_mode:'wake'});await f.worker.tick();assert.equal(f.db.prepare("SELECT content_md FROM notes WHERE user='alice'").get().content_md,'固定正文');assert.equal(f.db.prepare('SELECT count(*) n FROM messages').get().n,0);
+});
+test('viewing the dedicated page postpones a wake even without active typing',async t=>{
+  let requests=0;const f=fixture(t,{mainSession:true,generate:async()=>{requests++;return final('回应');}});
+  f.db.exec("ALTER TABLE notes ADD COLUMN wake_page_id TEXT;UPDATE notes SET wake_page_id='own-page' WHERE user='alice'");
+  await f.create({execution_mode:'wake'});const b={note_uid:'alice-note',session:'alice-session',client_id:'window-a',action:'heartbeat',busy:false};
+  await f.api('POST','tasks/foreground',{...b,page_id:'own-page'});await f.worker.tick();assert.equal(requests,0);
+  await f.api('POST','tasks/foreground',{...b,page_id:'page-1'});await f.worker.tick();assert.equal(requests,1);
 });
 test('an uncertain report followed by confirmed success updates the durable event without duplicate deliveries',async t=>{
   let fail=true;const f=fixture(t,{mainSession:true,generate:async()=>{if(fail)throw new Error('uncertain');return final('恢复成功');}}),a=await f.create();await f.worker.tick();

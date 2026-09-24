@@ -554,6 +554,12 @@ installReferences({db,route,readBody,json});
 installContext({db,route,readBody,json});
 installProtection({db,route,readBody,json,root:ROOT});
 const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
+  writeWake:(t,r,text,at)=>{
+    const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=? AND session=?').get(t.user,t.note_uid,t.origin_session);
+    if(!n)throw Object.assign(new Error('原笔记或会话已变化。'),{status:409});
+    const p=db.prepare('SELECT name FROM companion_profiles WHERE user=?').get(t.user);
+    return pages.appendWake(n,r,text,p?.name,at);
+  },
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
 /* Google credentials never cross the authenticated bridge boundary. */
 for(const [method,name,handler] of [
@@ -741,7 +747,7 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
       return json(res, 409, {error:'structured document required; refresh the editor before saving'});
     if(expectedVersion == null)
       return json(res, 409, { error:"expected_version required for existing note", id:existing.id, note_uid:existing.note_uid, version:existing.version });
-    if(expectedVersion !== existing.version)
+    if(!pages.canSave(existing,expectedVersion,pageId,session))
       return json(res, 409, { error:"note changed", id:existing.id, note_uid:existing.note_uid, version:existing.version });
     if(pages.list(existing).length>1&&session!==existing.session)return json(res,409,{error:'分页笔记不能替换会话'});
     db.exec('BEGIN IMMEDIATE');
@@ -750,7 +756,7 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
       db.prepare("UPDATE notes SET session=?,current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?").run(session,pageId,existing.id,USER,existing.version);
       db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
-    return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, version:existing.version + 1, updated:true });
+    return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, version:existing.version + 1, pages:pages.list(db.prepare('SELECT * FROM notes WHERE id=?').get(existing.id)), updated:true });
   }
   if(requestedUid && db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(requestedUid))
     return json(res, 409, { error:"note_uid already exists" });
