@@ -8408,6 +8408,7 @@
     bSend.innerHTML = state.generating ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>' : '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>';
   }
   function beginGenerating() {
+    state.generationSerial = (state.generationSerial || 0) + 1;
     state.generating = true;
     state.generationAbort = new AbortController();
     syncSendButton();
@@ -8770,6 +8771,15 @@ ${md2}
     const result = await contextJSON("/read?" + new URLSearchParams({ note_uid: identity4.noteUid, session: state.session, id: args.id, offset: args.offset ?? 0 }), { signal });
     if (!identity4.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\u3002");
     return { ok: true, ...result };
+  }
+
+  // src/host/tool-budget.js
+  var TOOL_RUN_LIMITS = Object.freeze({ rounds: 32, tools: 128, milliseconds: 20 * 60 * 1e3 });
+  function toolBudgetReason(budget, pending4, now = Date.now()) {
+    if (budget.rounds >= TOOL_RUN_LIMITS.rounds) return "\u5DF2\u5B8C\u621032\u8F6E\u5DE5\u5177\u64CD\u4F5C";
+    if (budget.tools + pending4 > TOOL_RUN_LIMITS.tools) return "\u5DF2\u8FBE\u5230\u672C\u6BB5\u5DE5\u5177\u6570\u91CF\u9884\u7B97";
+    if (now - budget.startedAt >= TOOL_RUN_LIMITS.milliseconds) return "\u672C\u6BB5\u5DE5\u5177\u5904\u7406\u5DF2\u6301\u7EED20\u5206\u949F";
+    return "";
   }
 
   // src/host/reference-import.js
@@ -17696,6 +17706,39 @@ ${md2}
       return { ok: false, tool: name50, error: String(err.message || err) };
     }
   }
+  function offerToolContinuation(ctx, body2, resume) {
+    const scope = workspaceScope.capture({ revision: true }), who = bridgeToken(), serial3 = state.generationSerial;
+    let used = false;
+    addAIMsg({ body: body2 + "\n\u5DF2\u5B8C\u6210\u7684\u64CD\u4F5C\u4FDD\u7559\u3002\u5F53\u524D\u9875\u9762\u53EF\u70B9\u51FB\u201C\u7EE7\u7EED\u5B8C\u6210\u201D\uFF0C\u4ECE\u6682\u505C\u5904\u63A5\u7740\u5904\u7406\u3002\u5237\u65B0\u540E\u4E5F\u53EF\u5728\u539F\u5BF9\u8BDD\u91CC\u544A\u8BC9\u6211\u7EE7\u7EED\u3002", meta: { kind: "tool_pause", ok: false }, actions: [{ label: "\u7EE7\u7EED\u5B8C\u6210", onClick: async (button2) => {
+      if (used || state.generating) return;
+      if (!scope.current() || who !== bridgeToken() || serial3 !== state.generationSerial) {
+        button2.disabled = true;
+        showToast("\u7B14\u8BB0\u6216\u5BF9\u8BDD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5728\u5F53\u524D\u5BF9\u8BDD\u4E2D\u7EE7\u7EED\uFF0C\u907F\u514D\u6267\u884C\u65E7\u6307\u4EE4\u3002");
+        return;
+      }
+      used = true;
+      button2.disabled = true;
+      beginGenerating();
+      let toolUI;
+      try {
+        await acquireTaskForeground();
+        state.generationAbort.signal.throwIfAborted();
+        if (!scope.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u672A\u7EE7\u7EED\u6267\u884C\u65E7\u6307\u4EE4\u3002");
+        state.activeTurn = ctx.turn_id;
+        state.activeRequest = ctx.request_id;
+        toolUI = addToolActivityUI();
+        await resume({ ...ctx, signal: state.generationAbort.signal, toolUI, budget: { rounds: 0, tools: 0, startedAt: Date.now() } });
+      } catch (err) {
+        if (isGenerationStopped(err)) showGenerationStopped();
+        else addAIMsg({ body: "\u7EE7\u7EED\u5904\u7406\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), meta: { kind: "tool_result", ok: false } });
+      } finally {
+        toolUI?.finish();
+        finishGenerating();
+        state.activeTurn = null;
+        state.activeRequest = null;
+      }
+    } }] });
+  }
   async function handleToolCalls(toolCalls, depth = 0, context2 = null) {
     const ctx = context2 || {
       session: state.session,
@@ -17707,11 +17750,18 @@ ${md2}
       toolHistory: []
     };
     ctx.signal?.throwIfAborted();
-    if (depth > 5) {
-      showToast("\u5DE5\u5177\u8FDE\u7EED\u56DE\u5408\u8FC7\u591A\uFF0C\u5148\u505C\u5728\u8FD9\u91CC\uFF0C\u4F60\u53EF\u4EE5\u7EE7\u7EED\u8865\u5145\u6307\u4EE4");
-      dlogErr("tools", "\u5DE5\u5177\u56DE\u5408\u6DF1\u5EA6\u8D85\u8FC7 5\uFF0C\u505C\u6B62\u7EE7\u7EED\u6267\u884C");
+    if (toolCalls.length > TOOL_RUN_LIMITS.tools) {
+      addAIMsg({ body: "\u6A21\u578B\u4E00\u6B21\u8BF7\u6C42\u4E86\u8FC7\u591A\u5DE5\u5177\uFF0C\u5C1A\u672A\u6267\u884C\u8FD9\u6279\u64CD\u4F5C\u3002\u8BF7\u8BA9\u5B83\u5206\u6B65\u9AA4\u5904\u7406\u3002", meta: { kind: "tool_pause", ok: false } });
       return;
     }
+    const budget = ctx.budget ??= { rounds: 0, tools: 0, startedAt: Date.now() };
+    const pause = toolBudgetReason(budget, toolCalls.length);
+    if (pause) {
+      offerToolContinuation(ctx, pause + "\uFF0C\u5148\u6682\u505C\u4EE5\u907F\u514D\u65E0\u754C\u6267\u884C\u3002", (next) => handleToolCalls(toolCalls, 0, next));
+      return;
+    }
+    budget.rounds++;
+    budget.tools += toolCalls.length;
     const normalized = toolCalls.map((tc) => ({
       id: tc.id || newId("call"),
       type: "function",
@@ -17756,6 +17806,9 @@ ${md2}
     toolHistory.push({ role: "assistant", content: null, tool_calls: normalized });
     for (const { tc, result, imageContent } of results) toolHistory.push({ role: "tool", tool_call_id: tc.id, content: imageContent ? [{ type: "text", text: JSON.stringify(result) }, imageContent] : JSON.stringify(result) });
     const nextCtx = { ...ctx, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI };
+    return continueToolCalls(nextCtx, normalized, depth);
+  }
+  async function continueToolCalls(ctx, normalized, depth) {
     ctx.signal?.throwIfAborted();
     const clearWait = ctx.toolUI?.status("\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u6A21\u578B\u7EE7\u7EED\u5904\u7406\u2026");
     let followup;
@@ -17763,23 +17816,23 @@ ${md2}
       followup = await callRealAPI("", null, null, {
         continuation: true,
         session: state.session,
-        historyOverride: toolHistory,
+        historyOverride: ctx.toolHistory,
         readOnly: !!ctx.readOnly,
         signal: ctx.signal
       });
-      if (followup.baseHistory) nextCtx.toolHistory = followup.baseHistory;
+      if (followup.baseHistory) ctx.toolHistory = followup.baseHistory;
     } catch (err) {
       clearWait?.();
       if (isGenerationStopped(err)) throw err;
       dlogErr("tool", "\u5DE5\u5177\u540E\u7EED\u8BF7\u6C42\u5931\u8D25: " + (err.message || err));
-      addAIMsg({ body: "\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u4F46\u6A21\u578B\u540E\u7EED\u54CD\u5E94\u5931\u8D25\uFF1A" + friendlyError(err), meta: { kind: "tool_result", ok: false } });
-      finishGenerating();
+      if (err.code === "CONTENT_BLOCKED") addAIMsg({ body: friendlyError(err), meta: { kind: "tool_result", ok: false } });
+      else offerToolContinuation(ctx, "\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u540E\u7EED\u6A21\u578B\u8BF7\u6C42\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), (next) => continueToolCalls(next, normalized, 0));
       return;
     }
     clearWait?.();
     if (followup.toolCalls?.length) {
       if (followup.reasoning) addAIMsg({ body: "", meta: { kind: "tool_calls", reasoning: followup.reasoning }, skipLog: true });
-      return handleToolCalls(followup.toolCalls, depth + 1, { ...nextCtx, reasoning: followup.reasoning });
+      return handleToolCalls(followup.toolCalls, depth + 1, { ...ctx, reasoning: followup.reasoning });
     }
     const body2 = stripThink(followup.body || "").trim() || "\u5DE5\u5177\u6267\u884C\u5B8C\u6210\uFF0C\u4F46\u6A21\u578B\u6CA1\u6709\u751F\u6210\u8BF4\u660E\u3002";
     const finalMessage = addAIMsg({

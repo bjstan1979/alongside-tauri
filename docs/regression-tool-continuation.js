@@ -54,6 +54,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
       const idx = Math.min(callIdx++, script.length - 1);
       const sc = script[idx];
       calls.push({ scriptIdx: idx, messages: body.messages || [] });
+      if(sc.error){res.writeHead(sc.error,{...cors,'Content-Type':'application/json'});return res.end(JSON.stringify({error:'fixture temporary failure'}));}
       /* 续轮请求不带 onDelta（stream:false）须回普通 JSON；初始请求带流式回调回 SSE */
       if(!body.stream){
         const message = { role: "assistant", content: sc.text || "" };
@@ -156,6 +157,41 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   check("最终回复正常渲染", bubbleText.includes("老肖你好") && bubbleText.includes("都查完了"), bubbleText.slice(-120));
 
   check("mock 调用次数恰为脚本数（无计划外模型调用）", calls.length === script.length, calls.map(c => c.scriptIdx).join(","));
+
+  await page.evaluate(()=>localStorage.setItem('alongside.review','0'));
+  const readStep=()=>({tools:[{name:'read_workspace',args:{}}]});
+  const editStep=text=>({tools:[{name:'edit_workspace',args:{reply:'写入测试',operations:[{op:'append',markdown:text}]}}]});
+  script.push(...Array.from({length:9},readStep),editStep('长写作唯一落笔'),{text:'长写作顺利完成'});
+  await ask('请完成多步骤写作，不要在第六轮停下');
+  check('超过原六轮限制仍完成真实修改和最终回复',(await page.locator('#bThread').innerText()).includes('长写作顺利完成')&&(await page.evaluate(()=>noteToMarkdown())).includes('长写作唯一落笔'));
+
+  script.push(...Array.from({length:32},readStep),editStep('预算继续唯一落笔'),{text:'预算继续完成'});
+  await ask('请继续完成更长的分步任务');
+  const pauseButton=page.getByRole('button',{name:'继续完成',exact:true}).last();
+  check('32轮后保留进度并出现继续按钮',await pauseButton.isVisible()&&!(await page.evaluate(()=>noteToMarkdown())).includes('预算继续唯一落笔'));
+  await pauseButton.click();await page.waitForFunction(()=>!state.generating);
+  check('继续仅执行未执行步骤，保持原会话上下文',(await page.evaluate(()=>noteToMarkdown())).split('预算继续唯一落笔').length===2&&(await page.locator('#bThread').innerText()).includes('预算继续完成')&&calls.at(-1).messages.some(m=>msgText(m).includes('我是老肖')));
+  check('继续按钮防止重复执行',await pauseButton.isDisabled());
+
+  script.push(editStep('网络续接不重复落笔'),{error:429},{text:'网络续接完成'});
+  await ask('请写一点内容，然后继续说明');
+  const retry=page.getByRole('button',{name:'继续完成',exact:true}).last();
+  check('工具后网络失败保留已完成的修改',(await page.evaluate(()=>noteToMarkdown())).split('网络续接不重复落笔').length===2&&await retry.isVisible());
+  await retry.click();await page.waitForFunction(()=>!state.generating);
+  check('网络继续只重试模型，不重跑已完成工具',(await page.evaluate(()=>noteToMarkdown())).split('网络续接不重复落笔').length===2&&(await page.locator('#bThread').innerText()).includes('网络续接完成'));
+
+  script.push(readStep(),{error:429},{text:'不得发出这个请求'});
+  await ask('再验证旧继续按钮');const stale=page.getByRole('button',{name:'继续完成',exact:true}).last(),beforeCalls=calls.length;
+  await page.evaluate(()=>setEditorHTML('<h1>用户的新内容</h1><p>不执行旧指令</p>'));
+  await stale.click();check('正文变化使旧继续按钮失效',await stale.isDisabled()&&calls.length===beforeCalls);
+
+  script.pop(); // Remove the request that the stale button correctly never sent.
+  script.push(readStep(),{error:429},{text:'新的对话已完成'});
+  await ask('暂停后改聊其他事情');
+  const oldTurn=page.getByRole('button',{name:'继续完成',exact:true}).last();
+  await ask('这是新的用户请求');const afterNewTurn=calls.length;
+  await oldTurn.click();
+  check('开始新对话后旧继续按钮失效',await oldTurn.isDisabled()&&calls.length===afterNewTurn);
 
   await browser.close();
   try{ bridge.kill("SIGTERM"); }catch(e){}

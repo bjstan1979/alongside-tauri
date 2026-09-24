@@ -1,14 +1,17 @@
 // tool-runner: host-page module. See docs/host-modules.md for ownership and startup.
 import { showToast } from './dom.js';
 import { friendlyError } from './errors.js';
-import { finishGenerating, isGenerationStopped } from './generation.js';
+import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
 import { dlogErr } from './logging.js';
-import { addAIMsg, toolCallLabel } from './messages.js';
+import { addAIMsg, addToolActivityUI, toolCallLabel } from './messages.js';
 import { callRealAPI, stripThink } from './model.js';
 import { proposalModeOn } from './proposals.js';
 import { writeRevision } from './revisions.js';
 import { logExchange, newId } from './sessions.js';
-import { state } from './state.js';
+import { state, workspaceScope } from './state.js';
+import {bridgeToken} from './bridge.js';
+import {acquireTaskForeground} from './task-session.js';
+import {TOOL_RUN_LIMITS,toolBudgetReason} from './tool-budget.js';
 import { mergeSources } from './references.js';
 import { TOOL_REGISTRY } from './tools.js';
 import { undoWorkspaceChange } from './workspace.js';
@@ -68,17 +71,38 @@ async function executeToolCall(tc, options = {}){
   }catch(err){ return { ok:false, tool:name, error:String(err.message || err) }; }
 }
 
+function offerToolContinuation(ctx,body,resume){
+  const scope=workspaceScope.capture({revision:true}),who=bridgeToken(),serial=state.generationSerial;
+  let used=false;
+  addAIMsg({body:body+'\n已完成的操作保留。当前页面可点击“继续完成”，从暂停处接着处理。刷新后也可在原对话里告诉我继续。',meta:{kind:'tool_pause',ok:false},actions:[{label:'继续完成',onClick:async button=>{
+    if(used||state.generating)return;
+    if(!scope.current()||who!==bridgeToken()||serial!==state.generationSerial){button.disabled=true;showToast('笔记或对话已变化，请在当前对话中继续，避免执行旧指令。');return;}
+    used=true;button.disabled=true;beginGenerating();let toolUI;
+    try{
+      await acquireTaskForeground();state.generationAbort.signal.throwIfAborted();
+      if(!scope.current()||who!==bridgeToken())throw new Error('笔记已变化，未继续执行旧指令。');
+      state.activeTurn=ctx.turn_id;state.activeRequest=ctx.request_id;
+      toolUI=addToolActivityUI();
+      await resume({...ctx,signal:state.generationAbort.signal,toolUI,budget:{rounds:0,tools:0,startedAt:Date.now()}});
+    }catch(err){if(isGenerationStopped(err))showGenerationStopped();else addAIMsg({body:'继续处理未完成：'+friendlyError(err),meta:{kind:'tool_result',ok:false}});}
+    finally{toolUI?.finish();finishGenerating();state.activeTurn=null;state.activeRequest=null;}
+  }}]});
+}
+
 async function handleToolCalls(toolCalls, depth = 0, context = null){
   const ctx = context || {
     session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
     request_id:state.activeRequest, userText:"（继续完成当前工具任务）", quote:null, toolHistory:[]
   };
   ctx.signal?.throwIfAborted();
-  if(depth > 5){
-    showToast("工具连续回合过多，先停在这里，你可以继续补充指令");
-    dlogErr("tools", "工具回合深度超过 5，停止继续执行");
+  if(toolCalls.length>TOOL_RUN_LIMITS.tools){addAIMsg({body:'模型一次请求了过多工具，尚未执行这批操作。请让它分步骤处理。',meta:{kind:'tool_pause',ok:false}});return;}
+  const budget=ctx.budget??={rounds:0,tools:0,startedAt:Date.now()};
+  const pause=toolBudgetReason(budget,toolCalls.length);
+  if(pause){
+    offerToolContinuation(ctx,pause+'，先暂停以避免无界执行。',next=>handleToolCalls(toolCalls,0,next));
     return;
   }
+  budget.rounds++;budget.tools+=toolCalls.length;
   const normalized = toolCalls.map(tc => ({
     id: tc.id || newId("call"), type:"function",
     function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
@@ -121,26 +145,30 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   toolHistory.push({ role:"assistant", content:null, tool_calls:normalized });
   for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
   const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI };
+  return continueToolCalls(nextCtx,normalized,depth);
+}
+
+async function continueToolCalls(ctx,normalized,depth){
   ctx.signal?.throwIfAborted();
   const clearWait = ctx.toolUI?.status("工具已执行，模型继续处理…");
   let followup;
   try{
     followup = await callRealAPI("", null, null, {
-      continuation:true, session:state.session, historyOverride:toolHistory, readOnly:!!ctx.readOnly, signal:ctx.signal
+      continuation:true, session:state.session, historyOverride:ctx.toolHistory, readOnly:!!ctx.readOnly, signal:ctx.signal
     });
-    if(followup.baseHistory)nextCtx.toolHistory=followup.baseHistory;
+    if(followup.baseHistory)ctx.toolHistory=followup.baseHistory;
   }catch(err){
     clearWait?.();
     if(isGenerationStopped(err)) throw err;
     dlogErr("tool", "工具后续请求失败: " + (err.message || err));
-    addAIMsg({ body: "工具已执行，但模型后续响应失败：" + friendlyError(err), meta:{kind:"tool_result", ok:false} });
-    finishGenerating();
+    if(err.code==='CONTENT_BLOCKED')addAIMsg({body:friendlyError(err),meta:{kind:'tool_result',ok:false}});
+    else offerToolContinuation(ctx,'工具已执行，后续模型请求未完成：'+friendlyError(err),next=>continueToolCalls(next,normalized,0));
     return;
   }
   clearWait?.();
   if(followup.toolCalls?.length){
     if(followup.reasoning)addAIMsg({body:'',meta:{kind:'tool_calls',reasoning:followup.reasoning},skipLog:true});
-    return handleToolCalls(followup.toolCalls, depth + 1, {...nextCtx,reasoning:followup.reasoning});
+    return handleToolCalls(followup.toolCalls, depth + 1, {...ctx,reasoning:followup.reasoning});
   }
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   const finalMessage=addAIMsg({

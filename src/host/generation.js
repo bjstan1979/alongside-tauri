@@ -20,6 +20,7 @@ function syncSendButton(){
 }
 
 function beginGenerating(){
+  state.generationSerial=(state.generationSerial||0)+1;
   state.generating = true;
   state.generationAbort = new AbortController();
   syncSendButton();
