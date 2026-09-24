@@ -46,13 +46,16 @@ function installContext({db,route,json,readBody}){
   reg('GET','',({USER,u})=>{
     const uid=u.searchParams.get('note_uid'),session=u.searchParams.get('session');owner(USER,uid,session);
     const view=db.prepare('SELECT * FROM context_views WHERE user=? AND note_uid=? AND session=?').get(USER,uid,session);
-    const rows=db.prepare('SELECT * FROM messages WHERE user=? AND session=? AND id>? ORDER BY id LIMIT 4001').all(USER,session,view?.last_id||0);
-    if(rows.length>4000)bad('尚未整理的历史超过4000条，请先分批整理会话；没有丢弃旧讨论。',413);
-    return {version:view?.version||0,last_id:rows.at(-1)?.id||view?.last_id||0,history:view?JSON.parse(view.messages):[],messages:rows};
+    const history=view?JSON.parse(view.messages):[];
+    // Rebuild legacy lossy views from the durable conversation, retaining CAS.
+    const rebuild=history.some(m=>m._context&&m._contextVersion!==2);
+    const rows=db.prepare('SELECT * FROM messages WHERE user=? AND session=? AND id>? ORDER BY id LIMIT 20001').all(USER,session,rebuild?0:view?.last_id||0);
+    if(rows.length>20000)bad('尚未整理的历史超过20000条；没有丢弃旧讨论，请先整理会话。',413);
+    return {version:view?.version||0,last_id:rows.at(-1)?.id||view?.last_id||0,history:rebuild?[]:history,messages:rows,rebuilt:rebuild};
   });
   reg('POST','/view',async({USER,req})=>{
-    const b=JSON.parse(await readBody(req,4*1024*1024));owner(USER,b.note_uid,b.session);
-    if(!Number.isSafeInteger(b.version)||b.version<0||!Number.isSafeInteger(b.last_id)||b.last_id<0||!Array.isArray(b.messages)||b.messages.length>4000)bad('阅读记忆版本无效。');
+    const b=JSON.parse(await readBody(req,16*1024*1024));owner(USER,b.note_uid,b.session);
+    if(!Number.isSafeInteger(b.version)||b.version<0||!Number.isSafeInteger(b.last_id)||b.last_id<0||!Array.isArray(b.messages)||b.messages.length>20000)bad('阅读记忆版本无效。');
     for(const m of b.messages){
       if(!m||!['user','assistant','tool'].includes(m.role)||!(m.content===null||typeof m.content==='string'||Array.isArray(m.content)))bad('阅读记忆消息格式无效。');
       if(m._context&&(m.role!=='user'||typeof m._context!=='string'||!db.prepare('SELECT 1 FROM context_archives WHERE id=? AND user=? AND note_uid=? AND scope=?').get(m._context,USER,b.note_uid,'chat:'+b.session)))bad('阅读记忆回查来源无效。');
