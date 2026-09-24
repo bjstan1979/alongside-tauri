@@ -70,6 +70,34 @@ function renderTray(){
   $('#referenceCount').textContent=materials.length?String(materials.length):'';
   document.dispatchEvent(new CustomEvent('alongside:materials',{detail:materials.slice()}));
 }
+/* 外部入库（工具栏扩展直存等）自动感知：窗口重新聚焦或前台期间定时与库轻量对账，
+   出现本地还没有的资料时刷新角标与列表并提示一次；首次只建立基线，不提示。 */
+let reconcileOwner=null,reconcileIds=null,reconcileAt=0,reconciling=false;
+async function reconcileReferences(){
+  if(reconciling||!bridgeAvailable()||!state.noteUid||uploading||state.switchingWorkspace)return;
+  const scope=currentScope();
+  if(reconcileOwner!==scope.noteUid){reconcileOwner=scope.noteUid;reconcileIds=null;}
+  reconciling=true;
+  try{
+    const data=await request('?'+params({note_uid:scope.noteUid}));
+    if(!scope.current())return;
+    const incoming=data.references||[];
+    if(reconcileIds===null){reconcileIds=new Set(incoming.map(r=>r.id));return;}
+    const fresh=incoming.filter(r=>!reconcileIds.has(r.id));
+    reconcileIds=new Set(incoming.map(r=>r.id));
+    if(fresh.length){
+      await refreshReferences();
+      showToast('资料库收到 '+fresh.length+' 份新资料');
+    }
+  }catch(e){/* 对账失败静默，聚焦后再试 */}
+  finally{reconcileAt=Date.now();reconciling=false;}
+}
+function bindExternalReconcile(){
+  const due=()=>Date.now()-reconcileAt>=8000;
+  window.addEventListener('focus',()=>{if(due())reconcileReferences();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&due())reconcileReferences();});
+  setInterval(()=>{if(document.hasFocus()&&due())reconcileReferences();},15000);
+}
 export function isReferencePending(id){return pendingIds.has(id);}
 export function toggleReferencePending(id){
   if(state.generating||uploading)throw new Error('请等当前操作结束。');
@@ -334,6 +362,7 @@ export function bindReferences(){
   const bubble=$('#bubble');bubble.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();bubble.classList.add('reference-drag');}});
   bubble.addEventListener('dragleave',()=>bubble.classList.remove('reference-drag'));
   bubble.addEventListener('drop',e=>{bubble.classList.remove('reference-drag');if(e.dataTransfer?.files.length){e.preventDefault();uploadReferences([...e.dataTransfer.files]);}});
+  bindExternalReconcile();
   $('#readerBack').addEventListener('click',closeReaderAndSaveProgress);
   $('#readerDocument').addEventListener('change',()=>openReference($('#readerDocument').value).catch(e=>showToast(e.message)));
   $('#readerStart').addEventListener('click',()=>{if(reader?.pdfView)reader.pdfView.start();else if(reader?.epubView)reader.epubView.start();else if(reader&&!reader.loading)$('#readerContent').scrollTo({top:0,behavior:'smooth'});});

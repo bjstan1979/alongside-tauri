@@ -90,6 +90,47 @@ async function main(){
     assert.equal(saved.source_url, 'https://example.com/a?x=1'); /* bridge 会去掉 hash */
   } finally { child.kill(); }
   console.log('PASS: 端到端——popup 三连（session/notes/get/upload）把网页快照存进资料库');
+
+  /* 4) 页面自动感知：外部入库后窗口聚焦，角标/提示/列表自动更新（无需重开面板） */
+  const { chromium } = require('playwright');
+  const tb = require('./_tb');
+  const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-extsave-ui-'));
+  for(const f of fs.readdirSync(root))
+    if(/^alongside-[A-Za-z0-9-]+\.(js|css)$/.test(f) || f === 'alongside-notes.html')
+      fs.copyFileSync(path.join(root, f), path.join(tmp2, f));
+  fs.cpSync(path.join(root, 'vendor'), path.join(tmp2, 'vendor'), { recursive: true });
+  fs.cpSync(path.join(root, 'bn-assets'), path.join(tmp2, 'bn-assets'), { recursive: true });
+  const port2 = await new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const child2 = spawn(process.execPath, [path.join(tmp2, 'alongside-bridge.js'), String(port2)],
+    { env: { ...process.env, ALONGSIDE_HOST: '127.0.0.1', ALONGSIDE_TOKEN: 'extsave-fixture' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  let browser;
+  try{
+    for(let i = 0; i < 100; i++){ if(await fetch('http://127.0.0.1:' + port2).then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 100)); }
+    browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+    await tb(page, 'extsave-fixture');
+    await page.addInitScript(() => localStorage.setItem('alongside.mode', 'quiet'));
+    await page.goto('http://127.0.0.1:' + port2 + '/', { waitUntil: 'domcontentloaded' });
+    await tb.waitSettled(page);
+    await page.evaluate(() => setEditorHTML('<h1>自动感知</h1><p>外部入库对账</p>'));
+    await page.evaluate(() => toolSaveNote(null, true));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); /* 首次聚焦建立基线 */
+    await page.waitForTimeout(1500);
+    const uid2 = await page.evaluate(() => state.noteUid);
+    const blocks2 = [ { type: 'h1', text: '智谱丨BigModel 平台' }, { type: 'p', text: '自动感知验证。' } ];
+    const up2 = await fetch('http://127.0.0.1:' + port2 + '/api/references/upload', { method: 'POST',
+      headers: { 'X-Alongside-Token': 'extsave-fixture', 'Content-Type': 'application/json', Origin: 'chrome-extension://diag' },
+      body: JSON.stringify({ note_uid: uid2, name: '智谱丨BigModel 平台', kind: 'webpage', mime: 'text/markdown',
+        data: utf8Base64(blocksToMarkdown(blocks2)), document: { title: '智谱丨BigModel 平台', chapters: [{ title: '智谱丨BigModel 平台', blocks: blocks2 }] }, source_url: 'https://bigmodel.cn/' }) });
+    assert.equal(up2.status, 200);
+    await page.waitForTimeout(8600); /* 对账节流 8 秒 */
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(() => document.querySelector('#referenceCount')?.textContent === '1', null, { timeout: 10000 });
+    assert.ok(await page.evaluate(() => document.body.textContent.includes('资料库收到')), '应有「资料库收到」提示');
+    await page.locator('#referencesBtn').click();
+    await page.waitForFunction(() => [...document.querySelectorAll('#materialsListView button')].some(b => b.textContent.includes('BigModel')), null, { timeout: 8000 });
+    console.log('PASS: 外部入库自动感知——聚焦后角标/提示/列表自动更新');
+  } finally { try{ browser && await browser.close(); }catch(e){} child2.kill(); }
   process.exit(0);
 }
 main().catch(e => { console.error('FAIL:', e && e.message || e); process.exit(1); });
