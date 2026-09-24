@@ -197,10 +197,12 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
   CREATE TABLE IF NOT EXISTS companion_profiles (
-    user TEXT PRIMARY KEY,
+    user TEXT NOT NULL,
+    note_uid TEXT NOT NULL,
     name TEXT NOT NULL DEFAULT '',
     persona TEXT NOT NULL DEFAULT '',
-    version INTEGER NOT NULL DEFAULT 1
+    version INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY(user, note_uid)
   );
   CREATE TABLE IF NOT EXISTS note_agreements (
     user TEXT NOT NULL,
@@ -219,6 +221,21 @@ for(const name of ['writing_now','writing_intent','companion_role']){
   try{ db.exec(`ALTER TABLE note_agreements ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`); }
   catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 }
+/* 陪伴人格从用户级迁到笔记级：旧全局名字/语气展开为每篇现存笔记的独立副本，
+   此后各笔记互不影响；新笔记从默认「并肩」开始。 */
+try{
+  const ddl=db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='companion_profiles'").get();
+  if(ddl && /user\s+TEXT\s+PRIMARY\s+KEY/i.test(ddl.sql)){
+    db.exec(`CREATE TABLE companion_profiles_note(user TEXT NOT NULL, note_uid TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '', persona TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY(user, note_uid))`);
+    db.exec(`INSERT INTO companion_profiles_note SELECT n.user,n.note_uid,p.name,p.persona,1
+      FROM companion_profiles p JOIN notes n ON n.user=p.user`);
+    db.exec('DROP TABLE companion_profiles');
+    db.exec('ALTER TABLE companion_profiles_note RENAME TO companion_profiles');
+    log('陪伴人格已按笔记迁移：每篇笔记获得独立的名字与语气副本');
+  }
+}catch(e){ /* 新库建表已是笔记级结构；迁移失败不阻塞启动，旧表保持可用 */ }
 /* 增量迁移：旧数据库保留原消息，新字段用于标准工具回合。 */
 for(const [name, type] of [
   ["turn_id","TEXT"], ["request_id","TEXT"], ["tool_call_id","TEXT"],
@@ -609,23 +626,31 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
   }finally{res.off('close',abort);tasks.foreground(-1);}
 });
 
-/* ---- 用户级陪伴身份：称呼与人格独立，显式保存、版本冲突保护 ---- */
-route("GET", "/api/companion-profile", async ({ res, USER }) => {
-  const row = db.prepare('SELECT name, persona, version FROM companion_profiles WHERE user=?').get(USER);
+/* ---- 笔记级陪伴身份：称呼与人格随笔记独立保存，显式保存、版本冲突保护 ---- */
+route("GET", "/api/companion-profile", async ({ res, USER, u }) => {
+  const uid = u.searchParams.get("note_uid") || "";
+  if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid)) return json(res, 400, { error:"note_uid required" });
+  const owner = db.prepare("SELECT user FROM notes WHERE note_uid=?").get(uid);
+  if(!owner || owner.user !== USER) return json(res, 404, { error:"笔记不存在" });
+  const row = db.prepare('SELECT name, persona, version FROM companion_profiles WHERE user=? AND note_uid=?').get(USER, uid);
   return json(res, 200, {...(row || {name:'',persona:'',version:0}), legacy_allowed:USER === 'owner'});
 });
 route("POST", "/api/companion-profile", async ({ req, res, USER }) => {
   const b = JSON.parse(await readBody(req,32768));
   if(!b || typeof b.name !== 'string' || typeof b.persona !== 'string' || !Number.isSafeInteger(b.expected_version) || b.expected_version < 0)
     return json(res,400,{error:'name, persona and expected_version required'});
+  const uid=String(b.note_uid||'');
+  if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid)) return json(res,400,{error:'invalid note_uid'});
+  const owner = db.prepare("SELECT user FROM notes WHERE note_uid=?").get(uid);
+  if(!owner || owner.user !== USER) return json(res, 404, { error:"笔记尚未存档，请先保存笔记再设置陪伴身份" });
   const name=b.name.trim(), persona=b.persona.trim();
   if([...name].length>32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name) || persona.length>6000)
     return json(res,400,{error:'名字须为单行且不超过32字，人格不超过6000字'});
   // Synchronous check/write cannot interleave within this bridge process.
-  const row=db.prepare('SELECT name, persona, version FROM companion_profiles WHERE user=?').get(USER);
+  const row=db.prepare('SELECT name, persona, version FROM companion_profiles WHERE user=? AND note_uid=?').get(USER,uid);
   if((row?.version || 0)!==b.expected_version) return json(res,409,{error:'其它页面已更新陪伴设置，请重新读取后核对',profile:row});
   const version=(row?.version || 0)+1;
-  db.prepare('INSERT INTO companion_profiles(user,name,persona,version) VALUES (?,?,?,?) ON CONFLICT(user) DO UPDATE SET name=excluded.name,persona=excluded.persona,version=excluded.version').run(USER,name,persona,version);
+  db.prepare('INSERT INTO companion_profiles(user,note_uid,name,persona,version) VALUES (?,?,?,?,?) ON CONFLICT(user,note_uid) DO UPDATE SET name=excluded.name,persona=excluded.persona,version=excluded.version').run(USER,uid,name,persona,version);
   return json(res,200,{name,persona,version,legacy_allowed:USER === 'owner'});
 });
 

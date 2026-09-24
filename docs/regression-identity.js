@@ -15,16 +15,21 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
   const base='http://127.0.0.1:'+port, token='identity-isolated-owner';
   const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
-  const api=(route='/api/companion-profile',data,auth=token)=>fetch(base+route,{method:data===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
+  const api=(route,data,auth=token)=>fetch(base+(route||'/api/companion-profile'),{method:data===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
   let browser;
   try{
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     assert.equal((await api('/api/companion-profile',undefined,'')).status,401);
-    assert.deepEqual(await (await api()).json(),{name:'',persona:'',version:0,legacy_allowed:true});
+    /* 笔记级人格：先建档，后续读写都带 note_uid */
+    const uid=(await (await api('/api/notes',{title:'身份测试',content_md:'# 身份测试',session:'identity-s1'})).json()).note_uid;
+    const profileUrl='/api/companion-profile?note_uid='+encodeURIComponent(uid);
+    assert.equal((await api('/api/companion-profile')).status,400,'无 note_uid 应被拒绝');
+    assert.deepEqual(await (await api(profileUrl)).json(),{name:'',persona:'',version:0,legacy_allowed:true});
     for(const bad of [null,{name:42,persona:'',expected_version:0},{name:'x'.repeat(33),persona:'',expected_version:0},{name:'a\nb',persona:'',expected_version:0},{name:'a',persona:'x'.repeat(6001),expected_version:0},{name:'a',persona:'',expected_version:-1}])assert.equal((await api('/api/companion-profile',bad)).status,400);
     const other=(await (await api('/api/users',{name:'identity_reader'})).json()).token;
-    assert.deepEqual(await (await api('/api/companion-profile',undefined,other)).json(),{name:'',persona:'',version:0,legacy_allowed:false});
-    check('profile authentication, field validation, and user isolation');
+    assert.equal((await api(profileUrl,undefined,other)).status,404,'他人笔记的人格不可读');
+    assert.equal((await api('/api/companion-profile',{name:'越权',persona:'',expected_version:0,note_uid:uid},other)).status,404,'他人笔记的人格不可写');
+    check('profile authentication, field validation, and per-note user isolation');
     browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
     const errors=[];
     async function newPage(auth=token,legacy='旧人格：耐心而坦诚。'){
@@ -33,7 +38,9 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
       await tb(p,auth);
       await p.addInitScript(persona=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.persona',persona);},legacy);
       await p.route(/https?:\/\/(?!127\.0\.0\.1|localhost)/,r=>r.abort());
-      await p.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(p);return p;
+      await p.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(p);
+      await p.evaluate(()=>toolSaveNote(null,true)); /* 人格随笔记保存：确保笔记已建档 */
+      return p;
     }
     const page=await newPage();
     const form=async p=>{await p.locator('#settingsBtn').click();await p.locator('[data-settings-view="persona"]').click();await p.waitForFunction(()=>!document.querySelector('#personaSave').disabled && document.querySelector('#personaStatus').textContent!=='读取中');};
@@ -42,7 +49,8 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     assert.equal(await page.locator('.mascot,.b-avatar,.b-avatar-mini').count(),0);
     assert.equal(await page.locator('#bWatch').evaluate(e=>getComputedStyle(e).textAlign),'left');
     await form(page);assert.equal(await page.locator('#personaEditor').inputValue(),'旧人格：耐心而坦诚。');
-    assert.equal((await (await api()).json()).version,0,'legacy is not auto-uploaded');
+    const pageProfile='/api/companion-profile?note_uid='+encodeURIComponent(await page.evaluate(()=>state.noteUid));
+    assert.equal((await (await api(pageProfile)).json()).version,0,'legacy is not auto-uploaded');
     await save(page,'知微');assert.equal(await page.locator('.b-name').innerText(),'知微');
     assert.match(await page.evaluate(()=>buildSystemPrompt()),/用户为你设置的名字是 "知微"/);
     assert.match(await page.evaluate(()=>buildSystemPrompt()),/旧人格：耐心而坦诚/);
@@ -53,7 +61,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     await page.locator('#companionName').fill('不能覆盖');await page.locator('#personaSave').click();
     await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent==='保存失败');
     assert.equal(await page.locator('#companionName').inputValue(),'不能覆盖');
-    assert.equal((await (await api()).json()).name,'青禾');
+    assert.equal((await (await api(pageProfile)).json()).name,'青禾');
     await page.locator('#personaReload').click();await page.waitForFunction(()=>document.querySelector('#companionName').value==='青禾');
     let releaseReset;
     await page.route('**/api/companion-profile',async r=>{if(r.request().method()==='POST')await new Promise(resolve=>releaseReset=resolve);await r.continue();});
@@ -64,7 +72,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     assert.equal(await page.locator('#personaSave').isDisabled(),true,'reopening cannot overwrite pending save draft');
     releaseReset();await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent==='已同步');
     await page.unroute('**/api/companion-profile');
-    assert.equal((await (await api()).json()).persona,'');assert.equal((await (await api()).json()).name,'并肩');
+    assert.equal((await (await api(pageProfile)).json()).persona,'');assert.equal((await (await api(pageProfile)).json()).name,'并肩');
     assert.equal(await page.locator('#companionName').inputValue(),'并肩');
     const defaultPersona=await page.locator('#personaEditor').inputValue();
     assert.match(defaultPersona,/语气温和、自然、真诚/);

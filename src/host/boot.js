@@ -135,6 +135,7 @@ loadNote();
 try{await loadIdentity();}catch(e){ /* Editing remains available; settings can retry. */ }
 await loadMemory();
 await restoreWorkspaceForSession();
+loadIdentity().catch(() => {}); /* 恢复出最终笔记后重读：名字/语气随笔记绑定 */
 readNoteAgreement(state.noteUid);
 loadBubblePos();
 placeBubbleDefault();

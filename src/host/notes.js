@@ -2,6 +2,7 @@
 import { refreshBacklinks } from './backlinks.js';
 import { apiFetch } from './bridge.js';
 import { esc } from './dom.js';
+import { loadIdentity } from './identity.js';
 import { refreshRevisionSeq, writeRevision } from './revisions.js';
 import { clearBubbleThread, restoreHistory, syncSessionPointer } from './sessions.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
@@ -107,6 +108,7 @@ async function toolLoadNote(noteUid){
        无旧对话则保留上面的占位提示 */
     await restoreHistory();
     updateWatch();
+    loadIdentity().catch(() => {}); /* 名字/语气随笔记切换，静默重载刷新气泡 */
     clearTimeout(refreshBacklinks._t); refreshBacklinks();
     return "《" + note.title + "》已加载到当前可见工作区（note_uid=" + note.note_uid + "，" + (note.words||0) + " 字）。后续上下文已同步切换。";
   }catch(e){
@@ -145,6 +147,7 @@ async function toolNewNote(title){
   }
   clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
   updateWatch();
+  loadIdentity().catch(() => {}); /* 新笔记从默认人格开始，刷新气泡显示 */
   // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
   clearTimeout(dbSaveTimer);
   const initialSave = await toolSaveNote(null, true);

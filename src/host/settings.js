@@ -102,6 +102,7 @@ function toggleReview(){
 export function bindSettings(){
   $("#settingsBtn").addEventListener("click", e=>{
     e.stopPropagation();
+    $("#notesPanel").classList.remove("open"); /* 顶栏弹层互斥：开设置先收历史笔记面板 */
     const opening = !settings.classList.contains("open");
     if(opening){ showSettingsView("home"); settings.classList.add("open"); }
     else settings.classList.remove("open");

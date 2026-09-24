@@ -77,6 +77,7 @@ let notesDownIn = false;
 export function bindNotesList(){
   $("#notesBtn").addEventListener("click", e => {
     e.stopPropagation();
+    $("#settings").classList.remove("open"); /* 顶栏弹层互斥：开历史笔记先收设置面板 */
     const opening = !notesPanel.classList.contains("open");
     notesPanel.classList.toggle("open");
     if(opening){ $("#notesFilter").value = ""; notesListRefresh(); }

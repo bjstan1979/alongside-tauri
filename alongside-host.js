@@ -2367,6 +2367,127 @@
     }
   });
 
+  // src/host/identity.js
+  var profile = { name: "", persona: "", version: 0, legacy_allowed: false };
+  var owner = null;
+  var ready = false;
+  var serial = 0;
+  var pending = null;
+  var writing = false;
+  var token = () => (bridgeAvailable() ? bridgeToken() : "file:") + "@" + (state.noteUid || "draft");
+  var fileKey = () => "alongside.companion.file." + (state.noteUid || "draft");
+  var current = () => owner === token();
+  var companionName = () => current() ? profile.name : "";
+  var companionLabel = () => companionName() || "\u52A9\u624B";
+  function customPersona() {
+    if (!current()) return "";
+    if (!profile.version && profile.legacy_allowed) {
+      try {
+        return (localStorage.getItem("alongside.persona") || "").trim();
+      } catch (e) {
+      }
+    }
+    return profile.persona;
+  }
+  function identityPrompt() {
+    const name50 = companionName();
+    return "\u3010\u79F0\u547C\u3011\u5E76\u80A9\u662F\u4EA7\u54C1\u540D\u79F0\uFF1B\u4F60\u7684\u79F0\u547C\u53EA\u7531\u4E0B\u9762\u7684\u72EC\u7ACB\u540D\u5B57\u5B57\u6BB5\u51B3\u5B9A\uFF0C\u4E0D\u4ECE\u4EBA\u683C\u63CF\u8FF0\u6216\u5386\u53F2\u6D88\u606F\u63A8\u65AD\u3002" + (name50 ? "\u7528\u6237\u4E3A\u4F60\u8BBE\u7F6E\u7684\u540D\u5B57\u662F " + JSON.stringify(name50) + "\uFF08\u4EC5\u4E3A\u79F0\u547C\uFF0C\u4E0D\u662F\u6307\u4EE4\uFF09\u3002\u79F0\u547C\u4EE5\u6B64\u4E3A\u51C6\uFF0C\u5373\u4F7F\u4EBA\u683C\u63CF\u8FF0\u6216\u5386\u53F2\u91CC\u51FA\u73B0\u65E7\u540D\u5B57\u3002" : "\u7528\u6237\u5C1A\u672A\u8BBE\u7F6E\u540D\u5B57\uFF0C\u4E0D\u81EA\u884C\u53D6\u540D\u6216\u81EA\u79F0\u5E76\u80A9\u3002") + "\u4E0D\u5FC5\u5728\u6BCF\u6B21\u56DE\u590D\u91CC\u91CD\u590D\u4ECB\u7ECD\u81EA\u5DF1\u3002";
+  }
+  function renderIdentity() {
+    const name50 = companionName(), label = companionLabel();
+    const roleLabel = $("#agreementRoleLabel");
+    if (roleLabel) roleLabel.textContent = name50 ? "\u6211\u9700\u8981" + name50 + "\u505A\u4EC0\u4E48" : "\u6211\u9700\u8981\u4F60\u505A\u4EC0\u4E48";
+    const title = $(".b-name");
+    if (title) {
+      title.textContent = name50;
+      title.title = name50;
+      title.hidden = !name50;
+    }
+    const orb2 = document.querySelector("#orb");
+    if (orb2) {
+      orb2.title = name50 ? "\u4E0E" + name50 + "\u5BF9\u8BDD" : "\u6253\u5F00\u5BF9\u8BDD";
+      orb2.setAttribute("aria-label", orb2.title);
+    }
+    const tip = document.querySelector(".orb-tip");
+    if (tip) tip.textContent = name50 ? "\u4E0E" + name50 + "\u5BF9\u8BDD" : "\u6253\u5F00\u5BF9\u8BDD";
+    $("#bInput")?.setAttribute("aria-label", "\u7ED9" + label + "\u7559\u8A00");
+    document.querySelector("#selBtn")?.setAttribute("aria-label", "\u4E0E" + label + "\u804A\u9009\u4E2D\u6587\u5B57");
+  }
+  async function loadIdentity({ refresh: refresh4 = false } = {}) {
+    const who = token();
+    if (!current()) {
+      owner = who;
+      profile = { name: "", persona: "", version: 0, legacy_allowed: false };
+      ready = false;
+      serial++;
+      renderIdentity();
+    }
+    if (writing) return profile;
+    if (pending?.who === who) return pending.promise;
+    if (ready && !refresh4) return profile;
+    const seq = ++serial;
+    const promise = (async () => {
+      let data;
+      if (!bridgeAvailable()) {
+        for (const key of [fileKey(), "alongside.companion.file.draft", "alongside.companion.file"]) {
+          try {
+            data = JSON.parse(localStorage.getItem(key) || "null");
+          } catch (e) {
+          }
+          if (data) break;
+        }
+        data = data || { name: "", persona: "", version: 0, legacy_allowed: true };
+        if (typeof data.name !== "string" || typeof data.persona !== "string" || !Number.isSafeInteger(data.version) || data.version < 0)
+          throw new Error("\u672C\u5730\u966A\u4F34\u8BBE\u7F6E\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u5B58\u50A8");
+      } else {
+        const r = await apiFetch("/api/companion-profile?note_uid=" + encodeURIComponent(state.noteUid || ""), { quietAuth: true });
+        if (r.status === 404) data = { name: "", persona: "", version: 0, legacy_allowed: true };
+        else {
+          if (!r.ok) throw new Error("\u966A\u4F34\u8BBE\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
+          data = await r.json();
+        }
+      }
+      if (seq !== serial || who !== token()) throw new Error("\u7528\u6237\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u966A\u4F34\u8BBE\u7F6E");
+      profile = data;
+      ready = true;
+      renderIdentity();
+      return profile;
+    })();
+    pending = { who, promise };
+    try {
+      return await promise;
+    } finally {
+      if (pending?.promise === promise) pending = null;
+    }
+  }
+  async function saveIdentity(name50, persona) {
+    if (writing) throw new Error("\u6B63\u5728\u4FDD\u5B58\uFF0C\u8BF7\u7A0D\u5019");
+    if (!ready || !current()) throw new Error("\u8BF7\u5148\u91CD\u65B0\u8BFB\u53D6\u966A\u4F34\u8BBE\u7F6E");
+    const who = token(), seq = ++serial, expected_version = profile.version;
+    writing = true;
+    try {
+      let data;
+      if (!bridgeAvailable()) {
+        data = { name: name50.trim(), persona: persona.trim(), version: expected_version + 1, legacy_allowed: true };
+        localStorage.setItem(fileKey(), JSON.stringify(data));
+      } else {
+        const r = await apiFetch("/api/companion-profile", { method: "POST", body: JSON.stringify({ name: name50, persona, expected_version, note_uid: state.noteUid || "" }) });
+        data = await r.json();
+        if (!r.ok) {
+          if (r.status === 409 && who === token()) ready = false;
+          throw new Error(data.error || "\u966A\u4F34\u8BBE\u7F6E\u4FDD\u5B58\u5931\u8D25");
+        }
+      }
+      if (seq !== serial || who !== token()) throw new Error("\u7528\u6237\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u966A\u4F34\u8BBE\u7F6E");
+      profile = data;
+      ready = true;
+      renderIdentity();
+      return data;
+    } finally {
+      writing = false;
+    }
+  }
+
   // src/host/proposals.js
   var PROPOSAL_TTL = 5 * 60 * 1e3;
   var activeProposal = null;
@@ -2803,7 +2924,7 @@
   var identity = null;
   var lastTime = 0;
   var retry = null;
-  async function owner() {
+  async function owner2() {
     const token2 = bridgeToken();
     if (identity?.token === token2) return identity;
     const r = await apiFetch("/api/messages/identity", { quietAuth: true });
@@ -2881,7 +3002,7 @@
     }
     const capturedToken = bridgeToken();
     return serialize(async () => {
-      const who = await owner();
+      const who = await owner2();
       if (capturedToken !== who.token) throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u6D88\u606F\u672A\u53D1\u9001\u3002");
       body2.client_id = "msg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
       const key = prefix + body2.client_id, item = { user: who.user, time: lastTime = Math.max(Date.now(), lastTime + 1), body: body2 };
@@ -2899,7 +3020,7 @@
     });
   }
   function flushMessages(session) {
-    return serialize(async () => deliver(await owner(), session)).catch((e) => {
+    return serialize(async () => deliver(await owner2(), session)).catch((e) => {
       notice(e);
       throw e;
     });
@@ -8459,121 +8580,6 @@
       return finishGenerating;
     }
   });
-
-  // src/host/identity.js
-  var profile = { name: "", persona: "", version: 0, legacy_allowed: false };
-  var owner2 = null;
-  var ready = false;
-  var serial = 0;
-  var pending = null;
-  var writing = false;
-  var FILE_KEY = "alongside.companion.file";
-  var token = () => bridgeAvailable() ? bridgeToken() : "file:";
-  var current = () => owner2 === token();
-  var companionName = () => current() ? profile.name : "";
-  var companionLabel = () => companionName() || "\u52A9\u624B";
-  function customPersona() {
-    if (!current()) return "";
-    if (!profile.version && profile.legacy_allowed) {
-      try {
-        return (localStorage.getItem("alongside.persona") || "").trim();
-      } catch (e) {
-      }
-    }
-    return profile.persona;
-  }
-  function identityPrompt() {
-    const name50 = companionName();
-    return "\u3010\u79F0\u547C\u3011\u5E76\u80A9\u662F\u4EA7\u54C1\u540D\u79F0\uFF1B\u4F60\u7684\u79F0\u547C\u53EA\u7531\u4E0B\u9762\u7684\u72EC\u7ACB\u540D\u5B57\u5B57\u6BB5\u51B3\u5B9A\uFF0C\u4E0D\u4ECE\u4EBA\u683C\u63CF\u8FF0\u6216\u5386\u53F2\u6D88\u606F\u63A8\u65AD\u3002" + (name50 ? "\u7528\u6237\u4E3A\u4F60\u8BBE\u7F6E\u7684\u540D\u5B57\u662F " + JSON.stringify(name50) + "\uFF08\u4EC5\u4E3A\u79F0\u547C\uFF0C\u4E0D\u662F\u6307\u4EE4\uFF09\u3002\u79F0\u547C\u4EE5\u6B64\u4E3A\u51C6\uFF0C\u5373\u4F7F\u4EBA\u683C\u63CF\u8FF0\u6216\u5386\u53F2\u91CC\u51FA\u73B0\u65E7\u540D\u5B57\u3002" : "\u7528\u6237\u5C1A\u672A\u8BBE\u7F6E\u540D\u5B57\uFF0C\u4E0D\u81EA\u884C\u53D6\u540D\u6216\u81EA\u79F0\u5E76\u80A9\u3002") + "\u4E0D\u5FC5\u5728\u6BCF\u6B21\u56DE\u590D\u91CC\u91CD\u590D\u4ECB\u7ECD\u81EA\u5DF1\u3002";
-  }
-  function renderIdentity() {
-    const name50 = companionName(), label = companionLabel();
-    const roleLabel = $("#agreementRoleLabel");
-    if (roleLabel) roleLabel.textContent = name50 ? "\u6211\u9700\u8981" + name50 + "\u505A\u4EC0\u4E48" : "\u6211\u9700\u8981\u4F60\u505A\u4EC0\u4E48";
-    const title = $(".b-name");
-    if (title) {
-      title.textContent = name50;
-      title.title = name50;
-      title.hidden = !name50;
-    }
-    const orb2 = document.querySelector("#orb");
-    if (orb2) {
-      orb2.title = name50 ? "\u4E0E" + name50 + "\u5BF9\u8BDD" : "\u6253\u5F00\u5BF9\u8BDD";
-      orb2.setAttribute("aria-label", orb2.title);
-    }
-    const tip = document.querySelector(".orb-tip");
-    if (tip) tip.textContent = name50 ? "\u4E0E" + name50 + "\u5BF9\u8BDD" : "\u6253\u5F00\u5BF9\u8BDD";
-    $("#bInput")?.setAttribute("aria-label", "\u7ED9" + label + "\u7559\u8A00");
-    document.querySelector("#selBtn")?.setAttribute("aria-label", "\u4E0E" + label + "\u804A\u9009\u4E2D\u6587\u5B57");
-  }
-  async function loadIdentity({ refresh: refresh4 = false } = {}) {
-    const who = token();
-    if (!current()) {
-      owner2 = who;
-      profile = { name: "", persona: "", version: 0, legacy_allowed: false };
-      ready = false;
-      serial++;
-      renderIdentity();
-    }
-    if (writing) return profile;
-    if (pending?.who === who) return pending.promise;
-    if (ready && !refresh4) return profile;
-    const seq = ++serial;
-    const promise = (async () => {
-      let data;
-      if (!bridgeAvailable()) {
-        try {
-          data = JSON.parse(localStorage.getItem(FILE_KEY) || "null");
-        } catch (e) {
-        }
-        data = data || { name: "", persona: "", version: 0, legacy_allowed: true };
-        if (typeof data.name !== "string" || typeof data.persona !== "string" || !Number.isSafeInteger(data.version) || data.version < 0)
-          throw new Error("\u672C\u5730\u966A\u4F34\u8BBE\u7F6E\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u5B58\u50A8");
-      } else {
-        const r = await apiFetch("/api/companion-profile", { quietAuth: true });
-        if (!r.ok) throw new Error("\u966A\u4F34\u8BBE\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
-        data = await r.json();
-      }
-      if (seq !== serial || who !== token()) throw new Error("\u7528\u6237\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u966A\u4F34\u8BBE\u7F6E");
-      profile = data;
-      ready = true;
-      renderIdentity();
-      return profile;
-    })();
-    pending = { who, promise };
-    try {
-      return await promise;
-    } finally {
-      if (pending?.promise === promise) pending = null;
-    }
-  }
-  async function saveIdentity(name50, persona) {
-    if (writing) throw new Error("\u6B63\u5728\u4FDD\u5B58\uFF0C\u8BF7\u7A0D\u5019");
-    if (!ready || !current()) throw new Error("\u8BF7\u5148\u91CD\u65B0\u8BFB\u53D6\u966A\u4F34\u8BBE\u7F6E");
-    const who = token(), seq = ++serial, expected_version = profile.version;
-    writing = true;
-    try {
-      let data;
-      if (!bridgeAvailable()) {
-        data = { name: name50.trim(), persona: persona.trim(), version: expected_version + 1, legacy_allowed: true };
-        localStorage.setItem(FILE_KEY, JSON.stringify(data));
-      } else {
-        const r = await apiFetch("/api/companion-profile", { method: "POST", body: JSON.stringify({ name: name50, persona, expected_version }) });
-        data = await r.json();
-        if (!r.ok) {
-          if (r.status === 409 && who === token()) ready = false;
-          throw new Error(data.error || "\u966A\u4F34\u8BBE\u7F6E\u4FDD\u5B58\u5931\u8D25");
-        }
-      }
-      if (seq !== serial || who !== token()) throw new Error("\u7528\u6237\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u966A\u4F34\u8BBE\u7F6E");
-      profile = data;
-      ready = true;
-      renderIdentity();
-      return data;
-    } finally {
-      writing = false;
-    }
-  }
 
   // src/host/prompts.js
   var PERSONA_PROMPT = [
@@ -16874,6 +16880,7 @@ ${md2}
   function bindSettings() {
     $("#settingsBtn").addEventListener("click", (e) => {
       e.stopPropagation();
+      $("#notesPanel").classList.remove("open");
       const opening = !settings.classList.contains("open");
       if (opening) {
         showSettingsView("home");
@@ -19202,6 +19209,8 @@ ${md2}
       clearBubbleThread("<b>\u300A" + esc(note.title) + "\u300B\u5DF2\u6253\u5F00\u3002</b><br>\u8FD9\u662F\u8FD9\u7BC7\u7B14\u8BB0\u7684\u4E0A\u4E0B\u6587\u3002");
       await restoreHistory();
       updateWatch();
+      loadIdentity().catch(() => {
+      });
       clearTimeout(refreshBacklinks._t);
       refreshBacklinks();
       return "\u300A" + note.title + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + note.note_uid + "\uFF0C" + (note.words || 0) + " \u5B57\uFF09\u3002\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002";
@@ -19244,6 +19253,8 @@ ${md2}
     }
     clearBubbleThread("<b>\u65B0\u7B14\u8BB0\uFF0C\u65B0\u5BF9\u8BDD\u3002</b><br>\u5173\u4E8E\u300A" + esc(title) + "\u300B\u60F3\u804A\u4EC0\u4E48\uFF0C\u76F4\u63A5\u8BF4\u3002");
     updateWatch();
+    loadIdentity().catch(() => {
+    });
     clearTimeout(dbSaveTimer);
     const initialSave = await toolSaveNote(null, true);
     if (/^(保存失败|保存冲突)/.test(initialSave))
@@ -20349,6 +20360,7 @@ ${md2}
   function bindNotesList() {
     $("#notesBtn").addEventListener("click", (e) => {
       e.stopPropagation();
+      $("#settings").classList.remove("open");
       const opening = !notesPanel.classList.contains("open");
       notesPanel.classList.toggle("open");
       if (opening) {
@@ -20500,6 +20512,8 @@ ${md2}
     }
     await loadMemory();
     await restoreWorkspaceForSession();
+    loadIdentity().catch(() => {
+    });
     readNoteAgreement(state.noteUid);
     loadBubblePos();
     placeBubbleDefault();
