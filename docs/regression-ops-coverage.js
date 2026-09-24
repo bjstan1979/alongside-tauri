@@ -340,7 +340,7 @@ const waitPort = async (port, tries = 50) => {
     await page.evaluate(() => window.__ops.edit([{ op: "append", markdown: "## 图节\n\n```mermaid\nmindmap\n  root((往返验证))\n    甲支\n      孙\n    乙支\n```" }], "加图"));
     const rt = await page.evaluate(async () => {
       const html = window.__alongsidePM.docToHTML();
-      const hasPre = /<pre class="alongside-mermaid">[\s\S]*root\(\(往返验证\)\)[\s\S]*<\/pre>/.test(html);
+      const hasPre = /<pre class="alongside-mermaid" data-layout="(?:tree|radial)">[\s\S]*root\(\(往返验证\)\)[\s\S]*<\/pre>/.test(html);
       const noUiText = !html.includes("预览分栏") && !html.includes("Mermaid Diagram");
       await setEditorHTML(html);
       await new Promise(r => setTimeout(r, 900));
