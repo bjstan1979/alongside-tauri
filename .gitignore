@@ -16,6 +16,9 @@ alongside.db*
 # node 依赖
 node_modules/
 
+# Windows 桌面打包产物（build/icon.ico 是入库的生成图标，勿忽略整个 build/）
+desktop-dist/
+
 minimax.txt
 
 # 历史快照与截图（曾误提交，规则后补）

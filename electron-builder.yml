@@ -1,0 +1,29 @@
+# 并肩 · Windows 桌面打包配置（electron-builder）
+# 构建：npm run desktop:package（先 node scripts/make-icon.cjs 生成 build/icon.ico）
+# 产物：desktop-dist/ 下的 NSIS 安装包；服务端以纯文件形式置于 resources/server（node:sqlite
+# 与 fork(backup-data.js) 需要 asar 外的真实文件）。
+appId: io.github.bjstan1979.alongside
+productName: alongside
+directories:
+  output: desktop-dist
+files:
+  - electron/**/*
+extraResources:
+  - from: .
+    to: server
+    filter:
+      - alongside-*.js
+      - alongside-*.css
+      - alongside-notes.html
+      - vendor/**/*
+      - bn-assets/**/*
+asar: true
+npmRebuild: false
+win:
+  icon: build/icon.ico
+  target:
+    - nsis
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
