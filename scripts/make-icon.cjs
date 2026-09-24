@@ -11,11 +11,14 @@ const outFile = path.join(root, 'build', 'icon.ico');
 const trayFile = path.join(root, 'electron', 'tray.png');
 const SIZES = [256, 128, 64, 48, 32, 16];
 
+/* 品牌 logo（依据用户提供的应用内 logo 截图实测）：暖沙橙 #d3a76b 圆角方块 +
+   两条深色斜向双竖线（自竖直顺时针约 20°，圆角端头，色 #232a35）。 */
 const BRAND_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>` +
-  `<rect width='48' height='48' rx='11' fill='#0f766e'/>` +
-  `<rect x='14.5' y='12' width='5.4' height='24' rx='2.7' fill='#ecf4f3'/>` +
-  `<rect x='28.1' y='12' width='5.4' height='24' rx='2.7' fill='#ecf4f3'/>` +
-  `</svg>`;
+  `<rect width='48' height='48' rx='14' fill='#d3a76b'/>` +
+  `<g transform='rotate(22 24 24)' fill='#232a35'>` +
+  `<rect x='17.4' y='12.2' width='4.9' height='23.6' rx='2.45'/>` +
+  `<rect x='25.7' y='12.2' width='4.9' height='23.6' rx='2.45'/>` +
+  `</g></svg>`;
 
 (async () => {
   if(fs.existsSync(outFile) && fs.existsSync(trayFile) && !process.argv.includes('--force')){
