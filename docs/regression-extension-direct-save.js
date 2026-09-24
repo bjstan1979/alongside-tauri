@@ -124,13 +124,12 @@ async function main(){
       body: JSON.stringify({ note_uid: uid2, name: '智谱丨BigModel 平台', kind: 'webpage', mime: 'text/markdown',
         data: utf8Base64(blocksToMarkdown(blocks2)), document: { title: '智谱丨BigModel 平台', chapters: [{ title: '智谱丨BigModel 平台', blocks: blocks2 }] }, source_url: 'https://bigmodel.cn/' }) });
     assert.equal(up2.status, 200);
-    await page.waitForTimeout(8600); /* 对账节流 8 秒 */
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await page.waitForFunction(() => document.querySelector('#referenceCount')?.textContent === '1', null, { timeout: 10000 });
-    assert.ok(await page.evaluate(() => document.body.textContent.includes('资料库收到')), '应有「资料库收到」提示');
     await page.locator('#referencesBtn').click();
+    assert.equal(await page.evaluate(() => document.querySelector('#referenceCount')?.textContent), '', '外部入库后未刷新前角标应为空');
+    await page.locator('#materialsRefresh').click();
+    await page.waitForFunction(() => document.querySelector('#referenceCount')?.textContent === '1', null, { timeout: 10000 });
     await page.waitForFunction(() => [...document.querySelectorAll('#materialsListView button')].some(b => b.textContent.includes('BigModel')), null, { timeout: 8000 });
-    console.log('PASS: 外部入库自动感知——聚焦后角标/提示/列表自动更新');
+    console.log('PASS: 刷新按钮——外部入库后一键可见（角标与列表）');
   } finally { try{ browser && await browser.close(); }catch(e){} child2.kill(); }
   process.exit(0);
 }

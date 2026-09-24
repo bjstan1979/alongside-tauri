@@ -15503,50 +15503,6 @@ ${md2}
     $("#referenceCount").textContent = materials.length ? String(materials.length) : "";
     document.dispatchEvent(new CustomEvent("alongside:materials", { detail: materials.slice() }));
   }
-  var reconcileOwner = null;
-  var reconcileIds = null;
-  var reconcileAt = 0;
-  var reconciling = false;
-  async function reconcileReferences() {
-    if (reconciling || !bridgeAvailable() || !state.noteUid || uploading || state.switchingWorkspace) return;
-    const scope = currentScope();
-    if (reconcileOwner !== scope.noteUid) {
-      reconcileOwner = scope.noteUid;
-      reconcileIds = null;
-    }
-    reconciling = true;
-    try {
-      const data = await request("?" + params({ note_uid: scope.noteUid }));
-      if (!scope.current()) return;
-      const incoming = data.references || [];
-      if (reconcileIds === null) {
-        reconcileIds = new Set(incoming.map((r) => r.id));
-        return;
-      }
-      const fresh = incoming.filter((r) => !reconcileIds.has(r.id));
-      reconcileIds = new Set(incoming.map((r) => r.id));
-      if (fresh.length) {
-        await refreshReferences();
-        showToast("\u8D44\u6599\u5E93\u6536\u5230 " + fresh.length + " \u4EFD\u65B0\u8D44\u6599");
-      }
-    } catch (e) {
-    } finally {
-      reconcileAt = Date.now();
-      reconciling = false;
-    }
-  }
-  function bindExternalReconcile() {
-    const due = () => Date.now() - reconcileAt >= 8e3;
-    window.addEventListener("focus", () => {
-      if (due()) reconcileReferences();
-    });
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && due()) reconcileReferences();
-    });
-    setInterval(() => {
-      if (document.hasFocus() && due()) reconcileReferences();
-    }, 15e3);
-  }
   function isReferencePending(id) {
     return pendingIds.has(id);
   }
@@ -15986,7 +15942,18 @@ ${md2}
         uploadReferences([...e.dataTransfer.files]);
       }
     });
-    bindExternalReconcile();
+    const refreshBtn = $("#materialsRefresh");
+    if (refreshBtn) refreshBtn.addEventListener("click", async () => {
+      if (refreshBtn.disabled) return;
+      refreshBtn.disabled = true;
+      try {
+        await refreshReferences();
+      } catch (e) {
+        showToast(e.message || "\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    });
     $("#readerBack").addEventListener("click", closeReaderAndSaveProgress);
     $("#readerDocument").addEventListener("change", () => openReference($("#readerDocument").value).catch((e) => showToast(e.message)));
     $("#readerStart").addEventListener("click", () => {

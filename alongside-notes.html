@@ -86,7 +86,7 @@
   <header class="materials-head"><h2>资料与任务</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" aria-label="收起资料与任务">›</button></header>
   <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料库</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button></nav>
   <p id="materialsStatus" class="materials-status" role="status"></p>
-  <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsUpload" title="上传图片、MD、EPUB、PDF" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
+  <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsRefresh" title="刷新资料列表" aria-label="刷新资料列表"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i></button><button id="materialsUpload" title="上传图片、MD、EPUB、PDF" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
   <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><label class="task-check"><input id="taskAllowAIWake" type="checkbox">允许陪伴者为本篇安排唤醒</label><p class="materials-help">默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。</p><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>
     <h3 id="taskFormTitle">预先安排的任务</h3><p id="taskParent" class="materials-help" hidden></p><label>任务名称<input name="title" maxlength="120" required placeholder="例如：整理红学研究资料"></label>
