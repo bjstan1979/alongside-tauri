@@ -3,7 +3,7 @@
    形态：Electron 窗口 + 本机桥接服务子进程（ELECTRON_RUN_AS_NODE，node:sqlite 同内核）。
    数据落 app.getPath('userData')（Windows 为 %APPDATA%\alongside），程序目录只读；
    服务监听 127.0.0.1 随机端口，不触发防火墙弹窗；令牌经 preload 自动注入，无需手动粘贴。 */
-const { app, BrowserWindow, Menu, dialog, shell, clipboard, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, clipboard, session, Tray, nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { startServer } = require('./server-runner.js');
@@ -22,6 +22,32 @@ if(process.env.PORTABLE_EXECUTABLE_DIR){
 let win = null;
 let server = null;
 let quitting = false;
+let tray = null;
+let ready = null; /* {port, token, base}——托盘重建窗口时复用，不再重启桥接 */
+let dataDirRef = null;
+let importedFlag = false;
+/* 最小化（及关闭）缩到通知区域而非任务栏；从托盘单击或菜单恢复 */
+
+function showMainWindow(){
+  if(!win){ if(ready) createWindow(); return; }
+  if(win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function setupTray(){
+  const iconPath = path.join(__dirname, 'tray.png');
+  const icon = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : null;
+  tray = new Tray(icon && !icon.isEmpty() ? icon : nativeImage.createEmpty());
+  tray.setToolTip('并肩 Alongside');
+  tray.on('click', showMainWindow);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '打开并肩', click: showMainWindow },
+    { label: '打开数据目录', click: () => shell.openPath(dataDirRef) },
+    { type: 'separator' },
+    { label: '退出', click: () => { quitting = true; app.quit(); } },
+  ]));
+}
 
 /* 一次性迁移：把用户手工放进 <数据目录>\import\ 的旧数据（alongside.db/-wal/-shm、
    .alongside-token、images\）收编进数据目录根。仅在数据目录还没有数据库时执行，且只移动不删除。 */
@@ -49,7 +75,8 @@ function bridgeLog(dataDir){
 
 async function boot(){
   const dataDir = app.getPath('userData');
-  const imported = adoptImportedData(dataDir);
+  dataDirRef = dataDir;
+  importedFlag = adoptImportedData(dataDir);
   const serverDir = app.isPackaged ? path.join(process.resourcesPath, 'server') : path.join(__dirname, '..');
   server = await startServer({ serverDir, dataDir, port: Number(process.env.ALONGSIDE_DESKTOP_PORT) || 8787 });
   const logTail = bridgeLog(dataDir);
@@ -63,7 +90,6 @@ async function boot(){
     }
   });
 
-  let ready;
   try{
     ready = await server.ready;
   }catch(err){
@@ -73,6 +99,11 @@ async function boot(){
     return;
   }
 
+  setupTray();
+  await createWindow();
+}
+
+async function createWindow(){
   /* 兜底注入：即使 localStorage 被清空，发给桥接的请求也带上令牌头。 */
   const filter = { urls: [ready.base + '/*'] };
   session.defaultSession.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
@@ -87,6 +118,11 @@ async function boot(){
     webPreferences: { preload: path.join(__dirname, 'preload.js'), additionalArguments: ['--alongside-token=' + ready.token] }
   });
   win.once('ready-to-show', () => win.show());
+  /* 最小化 → 通知区域（任务栏不再保留）；关闭 → 隐藏进托盘，托盘菜单才真正退出 */
+  win.on('minimize', e => { e.preventDefault(); win.hide(); tray?.displayBalloon?.({ title: '并肩仍在运行', content: '已最小化到通知区域，点击托盘图标即可回到写作。' }); });
+  win.on('close', e => {
+    if(!quitting){ e.preventDefault(); win.hide(); return; }
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if(/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -105,14 +141,13 @@ async function boot(){
     {
       label: '并肩',
       submenu: [
-        { label: '打开数据目录', click: () => shell.openPath(dataDir) },
+        { label: '打开数据目录', click: () => shell.openPath(dataDirRef) },
         { label: '复制访问令牌', click: () => clipboard.writeText(ready.token) },
-        ...(imported ? [{ label: '已从 import\\ 迁移旧数据', enabled: false }] : []),
+        { label: '退出并肩（点 × 会最小化到通知区域）', click: () => { quitting = true; app.quit(); } },
+        ...(importedFlag ? [{ label: '已从 import\\ 迁移旧数据', enabled: false }] : []),
         { type: 'separator' },
         { role: 'reload', label: '重新加载' },
-        { role: 'toggleDevTools', label: '开发者工具' },
-        { type: 'separator' },
-        { role: 'quit', label: '退出' }
+        { role: 'toggleDevTools', label: '开发者工具' }
       ]
     }
   ]);
@@ -123,12 +158,17 @@ const gotLock = app.requestSingleInstanceLock();
 if(!gotLock){
   app.quit();
 }else{
-  app.on('second-instance', () => { if(win){ if(win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', () => showMainWindow());
   app.whenReady().then(boot).catch(err => {
     dialog.showErrorBox('并肩 · 启动失败', String((err && err.message) || err));
     if(server) server.stop();
     app.quit();
   });
+  /* 窗口只是隐藏时不会触发 window-all-closed；真正的退出都带 quitting=true */
   app.on('window-all-closed', () => { if(!quitting){ quitting = true; if(server) server.stop(); app.quit(); } });
-  app.on('before-quit', () => { if(server && !quitting){ quitting = true; server.stop(); } });
+  app.on('before-quit', () => {
+    quitting = true;
+    if(server) server.stop();
+    try{ tray?.destroy(); }catch(e){} tray = null;
+  });
 }
