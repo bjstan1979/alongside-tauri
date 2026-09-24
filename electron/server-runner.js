@@ -6,6 +6,7 @@ const { spawn } = require('node:child_process');
 const net = require('node:net');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
 /* 选一个本机可绑定的端口：优先 preferred，被占用则顺延 9 个，再不行交给内核分配。 */
 function freePort(preferred){
@@ -28,12 +29,26 @@ function freePort(preferred){
   });
 }
 
+/* tvly CLI 探测：桌面版不依赖用户环境变量（setx 后 explorer 不一定把新变量传给桌面启动的
+   应用，且带引号的 setx 值会坏路径）。未显式配置时按常见安装位置探测 Windows 的 tvly.exe；
+   Linux 的默认路径（~/.local/bin/tvly）由 bridge 自身兜底，这里无需介入。 */
+function detectTvly(env, home = os.homedir()){
+  if(env.ALONGSIDE_TVLY_BIN) return env;
+  const candidates = [
+    path.join(home, '.local', 'bin', 'tvly.exe'),
+    ...['Python313', 'Python312', 'Python311', 'Python310']
+      .map(v => path.join(home, 'AppData', 'Local', 'Programs', 'Python', v, 'Scripts', 'tvly.exe')),
+  ];
+  const hit = candidates.find(p => { try{ return fs.existsSync(p); }catch(e){ return false; } });
+  return hit ? { ...env, ALONGSIDE_TVLY_BIN: hit } : env;
+}
+
 async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8787, readyTimeoutMs = 45000 }){
   const script = path.join(serverDir, 'alongside-bridge.js');
   if(!fs.existsSync(script)) throw new Error('桥接服务缺失：' + script);
   fs.mkdirSync(dataDir, { recursive: true });
   const chosen = await freePort(port);
-  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ALONGSIDE_HOST: host, ALONGSIDE_DATA_DIR: dataDir };
+  const env = detectTvly({ ...process.env, ELECTRON_RUN_AS_NODE: '1', ALONGSIDE_HOST: host, ALONGSIDE_DATA_DIR: dataDir });
   delete env.NODE_OPTIONS; /* 用户环境的 NODE_OPTIONS 可能带 Electron 不兼容的开关，纯 Node 子进程不需要它 */
   const child = spawn(process.execPath, [script, String(chosen)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let stderrTail = '';
@@ -59,4 +74,4 @@ async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8787
   return { child, port: chosen, base, ready, stderrTail: () => stderrTail, stop: () => { try{ child.kill(); }catch(e){} } };
 }
 
-module.exports = { startServer, freePort };
+module.exports = { startServer, freePort, detectTvly };
