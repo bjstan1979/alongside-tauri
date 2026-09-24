@@ -23,6 +23,27 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+    assert.equal(await page.locator('#newNoteBtn + #archiveNoteBtn').count(),1);
+    await page.evaluate(async()=>{await setEditorHTML('<h1>手动存档测试</h1><p>不等自动保存</p>');clearTimeout(dbSaveTimer);});
+    let releaseSave,saveArrived;
+    const arrived=new Promise(r=>saveArrived=r),held=new Promise(r=>releaseSave=r);
+    const holdSave=async route=>{saveArrived();await held;await route.continue();};
+    await page.route('**/api/notes',holdSave);
+    await page.getByRole('button',{name:'笔记存档',exact:true}).click();await arrived;
+    assert.equal(await page.locator('#archiveNoteBtn').isDisabled(),true);
+    releaseSave();await page.waitForFunction(()=>!document.querySelector('#archiveNoteBtn').disabled&&saveStatus.phase==='synced');
+    await page.unroute('**/api/notes',holdSave);
+    const manualUid=await page.evaluate(()=>state.noteUid);
+    const manualSaved=(await api('/api/notes/get',{note_uid:manualUid})).data.note;
+    check('manual archive immediately persists structured note through the save queue',()=>{assert.match(manualSaved.content_md,/不等自动保存/);assert.ok(manualSaved.content_json);});
+    for(const [status,phase] of [[503,'error'],[409,'conflict']]){
+      const fail=route=>route.fulfill({status,contentType:'application/json',body:'{}'});
+      await page.route('**/api/notes',fail);await page.locator('#archiveNoteBtn').click();
+      await page.waitForFunction(p=>!document.querySelector('#archiveNoteBtn').disabled&&saveStatus.phase===p,phase);
+      await page.unroute('**/api/notes',fail);
+    }
+    check('manual archive exposes failure and version conflict and always releases its button',()=>{});
+    await page.locator('#archiveNoteBtn').click();await page.waitForFunction(()=>saveStatus.phase==='synced');
     const snapshotCounts=await page.evaluate(()=>{
       const pm=__alongsidePM,original=pm.docToMarkdown;let calls=0;
       pm.docToMarkdown=(...args)=>{calls++;return original(...args);};

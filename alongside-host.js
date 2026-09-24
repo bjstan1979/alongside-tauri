@@ -11519,6 +11519,26 @@ ${md2}
     return next;
   }
   function bindWorkspace() {
+    const archiveBtn = $("#archiveNoteBtn");
+    archiveBtn.addEventListener("click", async () => {
+      if (archiveBtn.disabled) return;
+      const scope = workspaceScope.capture({ document: false });
+      archiveBtn.disabled = true;
+      archiveBtn.setAttribute("aria-busy", "true");
+      clearTimeout(dbSaveTimer);
+      try {
+        const result = await toolSaveNote(null, true);
+        if (scope.current()) showToast(/^(已更新|已保存)/.test(result) ? saveStatus.phase === "synced" ? "\u7B14\u8BB0\u5DF2\u5B58\u6863\u5230\u6570\u636E\u5E93" : "\u70B9\u51FB\u65F6\u7684\u5185\u5BB9\u5DF2\u5B58\u6863\uFF0C\u540E\u7EED\u4FEE\u6539\u5F85\u540C\u6B65" : result);
+      } catch (e) {
+        if (scope.current()) {
+          setSavePhase("error", e.message);
+          showToast("\u7B14\u8BB0\u5B58\u6863\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
+        }
+      } finally {
+        archiveBtn.disabled = false;
+        archiveBtn.removeAttribute("aria-busy");
+      }
+    });
     $("#saveRetry").addEventListener("click", () => toolSaveNote(null, true));
     window.addEventListener("online", () => {
       if (saveStatus.phase === "error") toolSaveNote(null, true);

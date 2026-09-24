@@ -55,6 +55,12 @@ or workspace state is changed. A→B→A is a new visit, not the original reques
 
 ## Save feedback
 
+The “笔记存档” button beside “新建笔记” immediately queues the current snapshot
+for database save, using the same identity, CAS and serialized save pipeline.
+It does not export a file, create a backup or hide/archive the note. The button
+is disabled while its save is pending; success, failure and conflict are explicit.
+Automatic local drafts and the five-second debounced database save remain enabled.
+
 The top bar shows local durability independently of database state:
 pending, syncing, synced, failed or conflict. Failed synchronization offers a
 retry; an online event retries a failed current note. A successful response to

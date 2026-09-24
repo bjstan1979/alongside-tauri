@@ -420,6 +420,25 @@ function toolSaveNote(_ignoredTitle, silent){
 }
 
 export function bindWorkspace(){
+  const archiveBtn = $('#archiveNoteBtn');
+  archiveBtn.addEventListener('click', async () => {
+    if(archiveBtn.disabled) return;
+    const scope = workspaceScope.capture({document:false});
+    archiveBtn.disabled = true;
+    archiveBtn.setAttribute('aria-busy', 'true');
+    clearTimeout(dbSaveTimer);
+    try{
+      const result = await toolSaveNote(null, true);
+      if(scope.current()) showToast(/^(已更新|已保存)/.test(result)
+        ? (saveStatus.phase === 'synced' ? '笔记已存档到数据库' : '点击时的内容已存档，后续修改待同步')
+        : result);
+    }catch(e){
+      if(scope.current()){ setSavePhase('error', e.message); showToast('笔记存档失败，请重试'); }
+    }finally{
+      archiveBtn.disabled = false;
+      archiveBtn.removeAttribute('aria-busy');
+    }
+  });
   $('#saveRetry').addEventListener('click', () => toolSaveNote(null, true));
   window.addEventListener('online', () => { if(saveStatus.phase === 'error') toolSaveNote(null, true); });
   window.addEventListener("beforeunload", flushBeforeUnload);
