@@ -30,6 +30,11 @@ const {createPages}=require('./alongside-pages.js');
 const PORT = parseInt(process.argv[2]) || 8787;
 const HOST = process.env.ALONGSIDE_HOST || "0.0.0.0";
 const ROOT = __dirname;
+/* 数据目录与程序目录分离（桌面版打包用）：设置 ALONGSIDE_DATA_DIR 后，数据库/令牌/图片
+   等运行期数据写入该目录（可位于 %APPDATA%），程序目录保持只读；未设置时行为与旧版完全
+   一致（数据与代码同目录），systemd 等既有部署不受影响。 */
+const DATA = process.env.ALONGSIDE_DATA_DIR ? path.resolve(process.env.ALONGSIDE_DATA_DIR) : ROOT;
+if(DATA !== ROOT){ try{ fs.mkdirSync(DATA,{recursive:true}); }catch(e){} }
 // Validate TLS before opening the database or any listener. A partial/broken
 // configuration must never silently fall back to an HTTP-only deployment.
 const TLS_KEY = process.env.ALONGSIDE_TLS_KEY;
@@ -54,9 +59,9 @@ try{
   console.error('HTTPS configuration error:', err.message);
   process.exit(1);
 }
-const antigravity = createAntigravity({root:ROOT});
-const DB_PATH = path.join(ROOT, "alongside.db");
-const IMG_DIR = path.join(ROOT, "images");
+const antigravity = createAntigravity({root:DATA});
+const DB_PATH = path.join(DATA, "alongside.db");
+const IMG_DIR = path.join(DATA, "images");
 function noteUid(dateValue){
   const d = dateValue ? new Date(String(dateValue).replace(" ", "T")) : new Date();
   const safe = Number.isNaN(d.getTime()) ? new Date() : d;
@@ -70,7 +75,7 @@ function noteUid(dateValue){
    首次启动自动生成并保存 .alongside-token（0600），环境变量 ALONGSIDE_TOKEN 可覆盖。
    所有 /api/* 请求需带 X-Alongside-Token 头（或 ?token= 查询参数，供 sendBeacon 等
    无法设头的场景）。页面/字体公开；图片使用独立归属与 HttpOnly 图片凭据。 */
-const TOKEN_PATH = path.join(ROOT, ".alongside-token");
+const TOKEN_PATH = path.join(DATA, ".alongside-token");
 function loadOrCreateToken(){
   if(process.env.ALONGSIDE_TOKEN) return String(process.env.ALONGSIDE_TOKEN);
   try{
@@ -553,7 +558,7 @@ route('POST','/api/note-pages',async({req,res,USER})=>{
 });
 installReferences({db,route,readBody,json});
 installContext({db,route,readBody,json});
-installProtection({db,route,readBody,json,root:ROOT});
+installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   writeWake:(t,r,text,at)=>{
     const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=? AND session=?').get(t.user,t.note_uid,t.origin_session);

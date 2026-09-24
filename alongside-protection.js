@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {fork}=require('node:child_process');
-function installProtection({db,route,readBody,json,root,now=Date.now,intervalMs=60000,startupMs=3000,timeoutMs=180000,forkWorker=fork,env=process.env}){
+function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,intervalMs=60000,startupMs=3000,timeoutMs=180000,forkWorker=fork,env=process.env}){
   const owner=crypto.createHash('sha256').update(fs.realpathSync(root)).digest('hex');
   const configPath=path.join(root,'.alongside-backup.json'),statePath=path.join(root,'.alongside-backup-state.json');
   const read=p=>{try{return JSON.parse(fs.readFileSync(p,'utf8'));}catch{return {};}};
@@ -16,7 +16,7 @@ function installProtection({db,route,readBody,json,root,now=Date.now,intervalMs=
     if(child)return false;
     status.lastAttempt=now();status.error='';let localDone=false;save();
     const nasDue=!blockedNAS&&!!paths.nasDir&&(manual||!status.nasCheckedAt||now()-status.nasCheckedAt>=86400000||!!status.nasError);
-    const worker=child=forkWorker(path.join(root,'alongside-backup-data.js'),[],{stdio:['ignore','ignore','ignore','ipc']});
+    const worker=child=forkWorker(workerFile||path.join(root,'alongside-backup-data.js'),[],{stdio:['ignore','ignore','ignore','ipc']});
     const deadline=timeout=setTimeout(()=>{
       if(child!==worker)return;
       if(localDone){
