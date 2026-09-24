@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 340px; margin: 0; padding: 14px 16px; background: #14181f; color: #e8e6df;
+         font: 13px/1.65 system-ui, "Microsoft YaHei", sans-serif; }
+  h1 { font-size: 14px; margin: 0 0 10px; color: #5eead4; }
+  .meta { color: #9aa3b2; font-size: 12px; word-break: break-all; margin-bottom: 8px; }
+  .excerpt { max-height: 120px; overflow: auto; background: #1b212b; border-radius: 8px;
+             padding: 8px 10px; font-size: 12.5px; color: #c8cdd6; margin-bottom: 8px; }
+  .note-line { margin-bottom: 10px; }
+  .note-line b { color: #ffd93d; font-weight: 600; }
+  .warn { color: #fbbf24; font-size: 12px; }
+  button { width: 100%; padding: 9px 0; border: 0; border-radius: 8px; font-size: 13.5px;
+           background: #0f766e; color: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { background: #14919b; }
+  button:disabled { background: #2a313d; color: #78808d; cursor: default; }
+  input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #333c49;
+          border-radius: 8px; background: #1b212b; color: #e8e6df; font-size: 13px; margin-bottom: 8px; }
+  .done { color: #5eead4; }
+  .err { color: #f87171; }
+  .hint { color: #78808d; font-size: 11.5px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>保存当前网页到并肩资料库</h1>
+  <div id="main">
+    <div class="meta" id="pageMeta"></div>
+    <div class="excerpt" id="excerpt" hidden></div>
+    <div class="note-line" id="noteLine"></div>
+    <div id="msg"></div>
+    <button id="save" disabled>保存到资料库</button>
+  </div>
+  <div id="setup" hidden>
+    <div class="meta">连接本地并肩桌面应用（127.0.0.1）。<br>
+      在并肩窗口菜单点「复制访问令牌」，粘贴到下面，只需一次。</div>
+    <input id="tokenInput" type="password" placeholder="粘贴访问令牌" autocomplete="off" spellcheck="false">
+    <button id="saveToken">连接</button>
+    <div id="setupMsg"></div>
+  </div>
+  <div class="hint">保存的是当前标签页的文字快照；不会自动发给模型，打开笔记的资料库即可查看。</div>
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

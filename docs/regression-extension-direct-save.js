@@ -1,0 +1,92 @@
+'use strict';
+/* 扩展直存资料库：shared.js 纯函数单测 + manifest/popup 结构校验 + 真实端到端
+   （隔离 bridge：GET /api/session → POST /api/notes/get → POST /api/references/upload，
+   完全复刻 popup.js 的请求序列与 payload 构造）。 */
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), net = require('node:net');
+const { spawn } = require('node:child_process'), assert = require('node:assert/strict');
+const { blocksToMarkdown, utf8Base64 } = require('../browser-companion/shared.js');
+const root = path.resolve(__dirname, '..');
+
+async function main(){
+  /* 1) 纯函数 */
+  {
+    const blocks = [
+      { type: 'h1', text: '标题一' },
+      { type: 'p', text: '段落。' },
+      { type: 'li', text: '列表项' },
+      { type: 'blockquote', text: '引用' },
+      { type: 'script', text: '应被过滤' },
+      { type: 'p', text: '   ' },
+      { type: 'pre', text: 'code()' },
+    ];
+    assert.equal(blocksToMarkdown(blocks), '# 标题一\n\n段落。\n\n- 列表项\n\n> 引用\n\ncode()');
+    assert.equal(blocksToMarkdown(null), '');
+    assert.equal(blocksToMarkdown([{ type: 'p', text: 'x'.repeat(13000) }]).length, 12000 + 0);
+    const md = '中文内容 红楼梦 曹雪芹\n\n第二段';
+    assert.equal(Buffer.from(utf8Base64(md), 'base64').toString('utf8'), md, 'utf8Base64 必须与 Buffer 口径一致');
+  }
+  console.log('PASS: shared.js markdown 前缀/过滤/截断与 UTF-8 base64 与服务端口径一致');
+
+  /* 2) 扩展文件结构 */
+  {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'browser-companion', 'manifest.json'), 'utf8'));
+    assert.equal(manifest.version, '1.1.0');
+    assert.ok(manifest.action?.default_popup === 'popup.html', '必须有工具栏 popup');
+    for(const icon of Object.values({ ...manifest.icons, ...manifest.action.default_icon }))
+      assert.ok(fs.existsSync(path.join(root, 'browser-companion', icon)), '图标缺失: ' + icon);
+    for(const f of ['popup.js', 'background.js', 'shared.js'])
+      new Function(fs.readFileSync(path.join(root, 'browser-companion', f), 'utf8')); /* 语法检查 */
+    const bg = fs.readFileSync(path.join(root, 'browser-companion', 'background.js'), 'utf8');
+    assert.ok(bg.includes("sender.id === chrome.runtime.id"), 'background 必须放行扩展自身 popup');
+  }
+  console.log('PASS: manifest 1.1.0 带 popup/图标，脚本语法与 popup 放行齐备');
+
+  /* 3) 端到端：隔离 bridge + popup 三连 */
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-extsave-'));
+  for(const f of fs.readdirSync(root))
+    if(/^alongside-[A-Za-z0-9-]+\.(js|css)$/.test(f) || f === 'alongside-notes.html')
+      fs.copyFileSync(path.join(root, f), path.join(tmp, f));
+  fs.cpSync(path.join(root, 'vendor'), path.join(tmp, 'vendor'), { recursive: true });
+  fs.cpSync(path.join(root, 'bn-assets'), path.join(tmp, 'bn-assets'), { recursive: true });
+  const port = await new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const child = spawn(process.execPath, [path.join(tmp, 'alongside-bridge.js'), String(port)],
+    { env: { ...process.env, ALONGSIDE_HOST: '127.0.0.1', ALONGSIDE_TOKEN: 'extsave-fixture' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  try{
+    const base = 'http://127.0.0.1:' + port;
+    for(let i = 0; i < 100; i++){ if(await fetch(base + '/api/session').then(r => r.status === 401).catch(() => false)) break; await new Promise(r => setTimeout(r, 100)); }
+    const api = async(p, body) => {
+      const r = await fetch(base + p, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Alongside-Token': 'extsave-fixture', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      return { status: r.status, data: await r.json().catch(() => ({})) };
+    };
+    /* 建笔记并设为当前（popup 依赖 state 表的 cur_note_uid，由页面保存流程写入；此处直接模拟） */
+    await api('/api/notes', { title: '扩展直存测试', content_md: '# 扩展直存测试', session: 'extsave-s1' });
+    const listed = await api('/api/notes', { });  /* 列表 POST？用 GET */
+    const list = await fetch(base + '/api/notes', { headers: { 'X-Alongside-Token': 'extsave-fixture' } }).then(r => r.json());
+    const uid = list.notes?.[0]?.note_uid || list.notes?.[0]?.uid;
+    assert.ok(uid, '应有笔记');
+    await api('/api/session', { action: 'set', session: 'extsave-s1', note_uid: uid }); /* 页面每次保存都会同步当前笔记状态 */
+
+    /* popup.js 的完整请求序列 */
+    const sess = await api('/api/session');
+    assert.equal(sess.status, 200); assert.equal(sess.data.note_uid, uid);
+    const got = await api('/api/notes/get', { note_uid: uid });
+    assert.equal(got.status, 200); assert.ok(got.data.note?.title);
+    const page = { title: '曹雪芹的家世与生平', url: 'https://example.com/a?x=1#frag',
+      blocks: [ { type: 'h2', text: '曹雪芹的家世' }, { type: 'p', text: '中国古典名著《红楼梦》作者。' } ], truncated: false };
+    const title = page.title.slice(0, 240);
+    const markdown = blocksToMarkdown(page.blocks);
+    const up = await api('/api/references/upload', {
+      note_uid: uid, name: title, kind: 'webpage', mime: 'text/markdown',
+      data: utf8Base64(markdown), document: { title, chapters: [{ title, blocks: page.blocks }] },
+      source_url: page.url,
+    });
+    assert.equal(up.status, 200, JSON.stringify(up.data));
+    const refs = await api('/api/references?note_uid=' + encodeURIComponent(uid));
+    const saved = refs.data.references?.find(r => r.kind === 'webpage');
+    assert.ok(saved && saved.title === title, '网页快照应出现在资料库');
+    assert.equal(saved.source_url, 'https://example.com/a?x=1'); /* bridge 会去掉 hash */
+  } finally { child.kill(); }
+  console.log('PASS: 端到端——popup 三连（session/notes/get/upload）把网页快照存进资料库');
+  process.exit(0);
+}
+main().catch(e => { console.error('FAIL:', e && e.message || e); process.exit(1); });

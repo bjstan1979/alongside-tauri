@@ -3,6 +3,9 @@ const APP_HOSTS = new Set(['localhost:8443','127.0.0.1:8443','192.168.0.70:8443'
 let lastBrowserWindowId = null;
 function allowedApp(sender) {
   try {
+    // The extension's own popup initiates direct saves; it carries no web origin.
+    if (sender.id === chrome.runtime.id && (sender.url || '').startsWith('chrome-extension://'))
+      return true;
     // Chrome documents sender.url as optional; content scripts also provide
     // the owning tab URL. Never trust a URL supplied by the message body.
     const url = new URL(sender.url || sender.tab?.url || '');
