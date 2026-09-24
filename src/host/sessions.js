@@ -7,6 +7,7 @@ import { addAIMsg, addUserMsg } from './messages.js';
 import { hideRef } from './selection.js';
 import { state, workspaceScope } from './state.js';
 import { refreshReferences, resetReferences } from './references.js';
+import {queueMessage,flushMessages} from './message-outbox.js';
 
 let sessionPointerChain = Promise.resolve();
 
@@ -39,10 +40,7 @@ function setSession(session){
 }
 
 function logExchange(role, payload = {}){
-  return apiFetch("/api/messages", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    quietAuth: !!payload.quietAuth,
-    body: JSON.stringify({
+  return queueMessage({
       session: payload.session || state.session,
       role,
       quote: payload.quote || null,
@@ -55,8 +53,7 @@ function logExchange(role, payload = {}){
       status: payload.status || null,
       /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
       meta: { ...payload.meta, epoch: state.docEpoch || 0,...(state.pageList.length>1?{page_id:state.pageId,page_number:state.pageList.findIndex(p=>p.page_id===state.pageId)+1}:{}) },
-    }),
-  }).then(r => r.ok ? r.json() : null).catch(()=>null);
+    });
 }
 
 /* 清空气泡对话流（新会话起点） */
@@ -80,6 +77,7 @@ async function restoreHistory(){
   const scope = workspaceScope.capture({lane:'history'}), session = scope.session;
   const current = () => scope.current();
   try{
+    await flushMessages(session);
     const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(session));
     if(!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();

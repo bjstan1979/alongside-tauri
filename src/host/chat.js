@@ -10,6 +10,7 @@ import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
 import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
+import {flushMessages} from './message-outbox.js';
 import { addSourceButtons, hasPendingReferences, prepareReferenceSend, mergeSources } from './references.js';
 import { handleToolCalls } from './tool-runner.js';
 import { chatStream, setChatBody } from './chat-markdown.js';
@@ -124,7 +125,7 @@ async function send(options = {}){
   let references;
   const sourceQuote=state.referenceQuote;
   const q=state.selection;
-  try{references=await prepareReferenceSend(state.generationAbort?.signal);}
+  try{await flushMessages(state.session);state.generationAbort?.signal.throwIfAborted();references=await prepareReferenceSend(state.generationAbort?.signal);}
   catch(err){if(isGenerationStopped(err))showGenerationStopped();else showToast(err.message);finishGenerating();return;}
   if(bInput.value===draft){bInput.value = ""; bInput.style.height = "auto";}
   fitPlaceholderHeight();

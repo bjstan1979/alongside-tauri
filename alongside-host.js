@@ -1141,7 +1141,7 @@
         var obj = /* @__PURE__ */ Object.create(null);
         return !("__proto__" in obj);
       })();
-      function identity3(s) {
+      function identity4(s) {
         return s;
       }
       function toSetString(aStr) {
@@ -1150,14 +1150,14 @@
         }
         return aStr;
       }
-      exports.toSetString = supportsNullProto ? identity3 : toSetString;
+      exports.toSetString = supportsNullProto ? identity4 : toSetString;
       function fromSetString(aStr) {
         if (isProtoString(aStr)) {
           return aStr.slice(1);
         }
         return aStr;
       }
-      exports.fromSetString = supportsNullProto ? identity3 : fromSetString;
+      exports.fromSetString = supportsNullProto ? identity4 : fromSetString;
       function isProtoString(s) {
         if (!s) {
           return false;
@@ -3681,8 +3681,8 @@
     const result = tlds_default.split("|");
     tlds_2ch.split("|").forEach((item) => {
       const sep = item.indexOf(":");
-      const prefix = item.slice(0, sep);
-      for (const suffix of item.slice(sep + 1)) result.push(prefix + suffix);
+      const prefix2 = item.slice(0, sep);
+      for (const suffix of item.slice(sep + 1)) result.push(prefix2 + suffix);
     });
     return result;
   }
@@ -3943,14 +3943,14 @@
             continue;
           }
           if (fuzzyCandidate && schemaPrefix.index > fuzzyCandidate.index) break;
-          const prefix = schemaPrefix;
+          const prefix2 = schemaPrefix;
           schemaPrefix = void 0;
-          const len = this.testSchemaAt(text2, prefix.schema, prefix.lastIndex);
+          const len = this.testSchemaAt(text2, prefix2.schema, prefix2.lastIndex);
           if (len) {
             schemaCandidate = {
-              schema: prefix.schema,
-              index: prefix.index,
-              lastIndex: prefix.lastIndex + len
+              schema: prefix2.schema,
+              index: prefix2.index,
+              lastIndex: prefix2.lastIndex + len
             };
             break;
           }
@@ -4765,10 +4765,10 @@
       this.__rules__.forEach((rule) => {
         if (rule.enabled) this.__cache__[""].push(rule.fn);
       });
-      chains.forEach((chain) => {
-        this.__cache__[chain] = [];
+      chains.forEach((chain2) => {
+        this.__cache__[chain2] = [];
         this.__rules__.forEach((rule) => {
-          if (rule.enabled && rule.alt.indexOf(chain) >= 0) this.__cache__[chain].push(rule.fn);
+          if (rule.enabled && rule.alt.indexOf(chain2) >= 0) this.__cache__[chain2].push(rule.fn);
         });
       });
     }
@@ -7805,8 +7805,8 @@
         "core",
         "block",
         "inline"
-      ].forEach((chain) => {
-        result = result.concat(this[chain].ruler.enable(list2, true));
+      ].forEach((chain2) => {
+        result = result.concat(this[chain2].ruler.enable(list2, true));
       });
       result = result.concat(this.inline.ruler2.enable(list2, true));
       const missed = list2.filter((name50) => result.indexOf(name50) < 0);
@@ -7823,8 +7823,8 @@
         "core",
         "block",
         "inline"
-      ].forEach((chain) => {
-        result = result.concat(this[chain].ruler.disable(list2, true));
+      ].forEach((chain2) => {
+        result = result.concat(this[chain2].ruler.disable(list2, true));
       });
       result = result.concat(this.inline.ruler2.disable(list2, true));
       const missed = list2.filter((name50) => result.indexOf(name50) < 0);
@@ -8349,11 +8349,11 @@ ${md2}
     if (!r.ok) throw new Error(data.error || "\u8BFB\u53D6\u8BA8\u8BBA\u8BB0\u5FC6\u5931\u8D25\u3002");
     return data;
   }
-  function contextClient(c, identity3, session, signal) {
-    const scope = { note_uid: identity3.noteUid, session };
+  function contextClient(c, identity4, session, signal) {
+    const scope = { note_uid: identity4.noteUid, session };
     const ensure = () => {
       signal.throwIfAborted();
-      if (!identity3.current() || JSON.stringify(cfg()) !== JSON.stringify(c)) throw new Error("\u8BA8\u8BBA\u6216\u6A21\u578B\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+      if (!identity4.current() || JSON.stringify(cfg()) !== JSON.stringify(c)) throw new Error("\u8BA8\u8BBA\u6216\u6A21\u578B\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     };
     const post2 = (path, body) => {
       ensure();
@@ -8398,11 +8398,122 @@ ${md2}
     await flushExclusions(scope);
   }
   async function readContextTool(args) {
-    const identity3 = workspaceScope.capture(), signal = state.generationAbort?.signal;
-    const result = await contextJSON("/read?" + new URLSearchParams({ note_uid: identity3.noteUid, session: state.session, id: args.id, offset: args.offset ?? 0 }), { signal });
-    if (!identity3.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\u3002");
+    const identity4 = workspaceScope.capture(), signal = state.generationAbort?.signal;
+    const result = await contextJSON("/read?" + new URLSearchParams({ note_uid: identity4.noteUid, session: state.session, id: args.id, offset: args.offset ?? 0 }), { signal });
+    if (!identity4.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\u3002");
     return { ok: true, ...result };
   }
+
+  // src/host/message-outbox.js
+  var prefix = "alongside.message-outbox.v1.";
+  var volatile = /* @__PURE__ */ new Map();
+  var chain = Promise.resolve();
+  var identity = null;
+  var lastTime = 0;
+  var retry = null;
+  async function owner2() {
+    const token2 = bridgeToken();
+    if (identity?.token === token2) return identity;
+    const r = await apiFetch("/api/messages/identity", { quietAuth: true });
+    if (!r.ok) throw Object.assign(Error("\u65E0\u6CD5\u786E\u8BA4\u5BF9\u8BDD\u8BB0\u5F55\u5F52\u5C5E\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u3002"), { retryable: r.status >= 500 || r.status === 429 });
+    const data = await r.json();
+    if (token2 !== bridgeToken()) throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    return identity = { token: token2, user: data.user };
+  }
+  function notice(error2) {
+    let b = document.getElementById("messageSyncStatus");
+    if (!b) {
+      b = document.createElement("button");
+      b.id = "messageSyncStatus";
+      b.type = "button";
+      b.setAttribute("role", "status");
+      b.onclick = () => flushMessages().catch(() => {
+      });
+      document.getElementById("bubble")?.append(b);
+    }
+    b.hidden = !error2;
+    b.textContent = error2 ? "\u5BF9\u8BDD\u5C1A\u672A\u540C\u6B65\uFF0C\u5DF2\u6682\u505C\u540E\u7EED\u6A21\u578B\u8BF7\u6C42\u3002\u70B9\u51FB\u91CD\u8BD5\u3002" : "";
+    if (error2) {
+      showToast(error2.message);
+      clearTimeout(retry);
+      if (error2.retryable !== false) retry = setTimeout(() => flushMessages().catch(() => {
+      }), 1e4);
+    }
+  }
+  function entries(user, session) {
+    const all = new Map(volatile);
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix)) {
+        const item = JSON.parse(localStorage.getItem(key));
+        all.set(key, item);
+      }
+    }
+    return [...all].filter(([, e]) => e.user === user && (!session || e.body.session === session)).sort((a, b) => a[1].time - b[1].time);
+  }
+  function serialize(fn) {
+    const next = chain.then(fn, fn);
+    chain = next.catch(() => {
+    });
+    return next;
+  }
+  async function deliver(who, session) {
+    const results = /* @__PURE__ */ new Map();
+    for (const [key, item] of entries(who.user, session)) {
+      if (bridgeToken() !== who.token) throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u672A\u53D1\u9001\u5F85\u540C\u6B65\u5BF9\u8BDD\u3002");
+      const r = await apiFetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.body), quietAuth: true });
+      if (!r.ok) throw Object.assign(Error("\u5BF9\u8BDD\u8BB0\u5F55\u672A\u4FDD\u5B58\uFF08HTTP " + r.status + "\uFF09\uFF0C\u4FDD\u7559\u5F85\u540C\u6B65\u8BB0\u5F55\uFF0C\u8FDE\u63A5\u6062\u590D\u540E\u91CD\u8BD5\u3002"), { retryable: r.status >= 500 || r.status === 429 });
+      const result = await r.json();
+      results.set(item.body.client_id, result);
+      localStorage.removeItem(key);
+      volatile.delete(key);
+    }
+    if (!entries(who.user).length) {
+      clearTimeout(retry);
+      notice(null);
+    }
+    return results;
+  }
+  function queueMessage(body) {
+    if (typeof body.meta?.reasoning === "string" && new TextEncoder().encode(JSON.stringify(body.meta)).length > 65536) {
+      const text2 = body.meta.reasoning;
+      body.meta = { ...body.meta, reasoning_truncated: true };
+      let lo = 0, hi = text2.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        body.meta.reasoning = text2.slice(0, mid) + "\n\uFF08\u601D\u8003\u5C55\u793A\u5DF2\u622A\u53D6\uFF0C\u56DE\u590D\u6B63\u6587\u5B8C\u6574\u4FDD\u7559\u3002\uFF09";
+        if (new TextEncoder().encode(JSON.stringify(body.meta)).length <= 65536) lo = mid;
+        else hi = mid - 1;
+      }
+      body.meta.reasoning = text2.slice(0, lo) + "\n\uFF08\u601D\u8003\u5C55\u793A\u5DF2\u622A\u53D6\uFF0C\u56DE\u590D\u6B63\u6587\u5B8C\u6574\u4FDD\u7559\u3002\uFF09";
+    }
+    const capturedToken = bridgeToken();
+    return serialize(async () => {
+      const who = await owner2();
+      if (capturedToken !== who.token) throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u6D88\u606F\u672A\u53D1\u9001\u3002");
+      body.client_id = "msg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
+      const key = prefix + body.client_id, item = { user: who.user, time: lastTime = Math.max(Date.now(), lastTime + 1), body };
+      volatile.set(key, item);
+      try {
+        localStorage.setItem(key, JSON.stringify(item));
+      } catch {
+        showToast("\u6D4F\u89C8\u5668\u65E0\u6CD5\u4FDD\u5B58\u5F85\u540C\u6B65\u5BF9\u8BDD\uFF1B\u8BF7\u52FF\u5173\u95ED\u9875\u9762\uFF0C\u5FC5\u8981\u65F6\u590D\u5236\u56DE\u590D\u5907\u4EFD\u3002");
+      }
+      const results = await deliver(who, body.session);
+      return results.get(body.client_id) || null;
+    }).catch((e) => {
+      notice(e);
+      return null;
+    });
+  }
+  function flushMessages(session) {
+    return serialize(async () => deliver(await owner2(), session)).catch((e) => {
+      notice(e);
+      throw e;
+    });
+  }
+  window.addEventListener("online", () => flushMessages().catch(() => {
+  }));
 
   // src/host/reference-import.js
   var decoder = new TextDecoder("utf-8", { fatal: true });
@@ -8429,7 +8540,7 @@ ${md2}
     if (end < 0) throw new Error("\u4E0D\u662F\u5B8C\u6574\u7684 EPUB \u6587\u4EF6\u3002");
     const count = u16(end + 10), start = u32(end + 16), size = u32(end + 12);
     if (u16(end + 4) || u16(end + 6) || u16(end + 8) !== count || count > 5e3 || !count || start + size !== end) throw new Error("\u4E0D\u652F\u6301\u8FD9\u79CD EPUB \u538B\u7F29\u683C\u5F0F\u6216\u6587\u4EF6\u8FC7\u5927\u3002");
-    const entries = /* @__PURE__ */ new Map();
+    const entries2 = /* @__PURE__ */ new Map();
     let p = start, total = 0;
     for (let n = 0; n < count; n++) {
       if (p + 46 > end || u32(p) !== 33639248) throw new Error("EPUB \u76EE\u5F55\u635F\u574F\u3002");
@@ -8438,18 +8549,18 @@ ${md2}
       const name50 = safePath(decoder.decode(bytes.subarray(p + 46, p + 46 + nameLen)));
       if (flags & 1) throw new Error("\u6682\u4E0D\u652F\u6301\u52A0\u5BC6 EPUB\uFF0C\u8BF7\u4F7F\u7528\u65E0\u52A0\u5BC6\u7248\u672C\u3002");
       total += unpacked;
-      if (total > limit || unpacked > 8 * 1024 * 1024 || ![0, 8].includes(method) || entries.has(name50) || offset + 30 > start || u32(offset) !== 67324752) throw new Error("EPUB \u5185\u5BB9\u8FC7\u5927\u3001\u91CD\u590D\u6216\u538B\u7F29\u683C\u5F0F\u65E0\u6548\u3002");
+      if (total > limit || unpacked > 8 * 1024 * 1024 || ![0, 8].includes(method) || entries2.has(name50) || offset + 30 > start || u32(offset) !== 67324752) throw new Error("EPUB \u5185\u5BB9\u8FC7\u5927\u3001\u91CD\u590D\u6216\u538B\u7F29\u683C\u5F0F\u65E0\u6548\u3002");
       const dataStart = offset + 30 + u16(offset + 26) + u16(offset + 28);
       if (dataStart + packed > start || u16(offset + 8) !== method || u16(offset + 6) !== flags || decoder.decode(bytes.subarray(offset + 30, offset + 30 + u16(offset + 26))) !== name50) throw new Error("EPUB \u6587\u4EF6\u6761\u76EE\u635F\u574F\u3002");
-      entries.set(name50, { method, crc, unpacked, data: bytes.subarray(dataStart, dataStart + packed) });
+      entries2.set(name50, { method, crc, unpacked, data: bytes.subarray(dataStart, dataStart + packed) });
       p += 46 + nameLen + extra + comment;
     }
     if (p !== end) throw new Error("EPUB \u76EE\u5F55\u4E0D\u5B8C\u6574\u3002");
     const cache = /* @__PURE__ */ new Map();
-    const zip = { has: (name50) => entries.has(name50), async bytes(name50) {
+    const zip = { has: (name50) => entries2.has(name50), async bytes(name50) {
       safePath(name50);
       if (cache.has(name50)) return cache.get(name50);
-      const e = entries.get(name50);
+      const e = entries2.get(name50);
       if (!e) throw new Error("EPUB \u7F3A\u5C11\u7AE0\u8282\u6587\u4EF6\uFF1A" + name50);
       let out = e.data;
       if (e.method === 8) {
@@ -14497,7 +14608,7 @@ ${md2}
   function epubResources(book, signal) {
     const cache = /* @__PURE__ */ new Map(), warnings = /* @__PURE__ */ new Set();
     let used = 0, embedded = 0;
-    const deliver = (value) => {
+    const deliver2 = (value) => {
       signal?.throwIfAborted();
       embedded += value.length;
       if (embedded > 24 * 1024 * 1024) throw new Error("\u672C\u7AE0\u5D4C\u5165\u8D44\u6E90\u8D85\u8FC7 24 MB\uFF0C\u8BF7\u5207\u6362\u6587\u5B57\u6A21\u5F0F\u6216\u6309\u5F20\u8BFB\u56FE\u3002");
@@ -14518,7 +14629,7 @@ ${md2}
       }
       if (stack.includes(path) || stack.length > 5) return "";
       const key = kind + ":" + path;
-      if (cache.has(key)) return deliver(await cache.get(key));
+      if (cache.has(key)) return deliver2(await cache.get(key));
       const result = (async () => {
         let bytes = await book.zip.bytes(path);
         signal?.throwIfAborted();
@@ -14556,7 +14667,7 @@ ${md2}
         return "";
       })();
       cache.set(key, result);
-      return deliver(await result);
+      return deliver2(await result);
     };
     return { asset, warnings };
   }
@@ -15016,7 +15127,7 @@ ${md2}
 
   // src/host/references.js
   var materials = [];
-  var owner2 = null;
+  var owner3 = null;
   var reader = null;
   var readerRequest = 0;
   var uploading = false;
@@ -15077,7 +15188,7 @@ ${md2}
     node.appendChild(row);
   }
   function resetReferences() {
-    owner2 = null;
+    owner3 = null;
     materials = [];
     pendingIds.clear();
     closeReader();
@@ -15089,11 +15200,11 @@ ${md2}
     const scope = currentScope();
     const data = await request("?" + params({ note_uid: scope.noteUid }));
     if (!scope.current()) return;
-    if (owner2 !== scope.noteUid) {
+    if (owner3 !== scope.noteUid) {
       closeReader();
       pendingIds.clear();
     }
-    owner2 = scope.noteUid;
+    owner3 = scope.noteUid;
     materials = data.references;
     renderReaderDocuments();
     for (const id of pendingIds) if (!materials.some((r) => r.id === id)) pendingIds.delete(id);
@@ -15222,12 +15333,12 @@ ${md2}
     }
   }
   function hasPendingReferences() {
-    return owner2 === state.noteUid && pendingIds.size > 0;
+    return owner3 === state.noteUid && pendingIds.size > 0;
   }
   async function prepareReferenceSend(signal) {
     if (uploading) throw new Error("\u8D44\u6599\u8FD8\u5728\u6574\u7406\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002");
     if (!bridgeAvailable()) return { attachments: [], content: [], sources: [] };
-    if (owner2 !== state.noteUid) await refreshReferences();
+    if (owner3 !== state.noteUid) await refreshReferences();
     const scope = currentScope(), selected = materials.filter((r) => pendingIds.has(r.id));
     if (selected.filter((r) => r.kind === "image").length > 3) throw new Error("\u6BCF\u6B21\u6700\u591A\u53D1\u9001 3 \u5F20\u56FE\u7247\uFF0C\u5176\u4F59\u53EF\u4EE5\u968F\u540E\u901A\u8FC7\u8BFB\u53D6\u5DE5\u5177\u8BA8\u8BBA\u3002");
     const content = [];
@@ -15338,7 +15449,7 @@ ${md2}
     closeReader();
   }
   async function persistProgress(snapshot) {
-    if (!snapshot || snapshot.loading || owner2 !== snapshot.uid || !materials.some((r) => r.id === snapshot.ref.id)) return;
+    if (!snapshot || snapshot.loading || owner3 !== snapshot.uid || !materials.some((r) => r.id === snapshot.ref.id)) return;
     const body = { id: snapshot.ref.id, note_uid: snapshot.uid, chapter: snapshot.chapter, block: snapshot.block };
     const cached = materials.find((r) => r.id === snapshot.ref.id);
     cached.chapter = body.chapter;
@@ -15956,7 +16067,7 @@ ${md2}
     });
     $("#exportDrop").querySelectorAll("[data-exp]").forEach((btn) => btn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      $("#exportDrop").classList.remove("open");
+      closeDocumentActions();
       if (btn.dataset.exp === "png") await exportNotePNG();
       else exportPrettyHTML();
     }));
@@ -16566,13 +16677,13 @@ ${md2}
       const heading2 = el("h3", "", "\u4FDD\u5B58\u8FD9\u9875\u5230\u8D44\u6599\uFF1F");
       const title = el("strong", "", page.title || "\u672A\u547D\u540D\u7F51\u9875");
       const url = el("p", "current-page-url", page.url || "");
-      const notice = el("p", "", `\u5C06\u4FDD\u5B58 ${page.blocks?.length || 0} \u6BB5\u53EF\u8BFB\u6587\u5B57${page.truncated ? "\uFF08\u5DF2\u622A\u53D6\u524D\u9762\u90E8\u5206\uFF09" : ""}\u3002\u4E0D\u4FDD\u5B58\u8868\u5355\u3001\u5BC6\u7801\u3001\u56FE\u7247\u6216\u767B\u5F55\u51ED\u636E\uFF1B\u786E\u8BA4\u540E\u4E5F\u4E0D\u4F1A\u81EA\u52A8\u53D1\u9001\u7ED9\u6A21\u578B\u3002`);
+      const notice2 = el("p", "", `\u5C06\u4FDD\u5B58 ${page.blocks?.length || 0} \u6BB5\u53EF\u8BFB\u6587\u5B57${page.truncated ? "\uFF08\u5DF2\u622A\u53D6\u524D\u9762\u90E8\u5206\uFF09" : ""}\u3002\u4E0D\u4FDD\u5B58\u8868\u5355\u3001\u5BC6\u7801\u3001\u56FE\u7247\u6216\u767B\u5F55\u51ED\u636E\uFF1B\u786E\u8BA4\u540E\u4E5F\u4E0D\u4F1A\u81EA\u52A8\u53D1\u9001\u7ED9\u6A21\u578B\u3002`);
       const sample = el("div", "current-page-sample", (page.blocks || []).slice(0, 3).map((b) => b.text).join("\n").slice(0, 700));
       const actions = el("div", "current-page-actions");
       const cancel = el("button", "", "\u53D6\u6D88"), save2 = el("button", "primary", "\u53D1\u9001\u5230\u8D44\u6599\u5E93");
       cancel.type = save2.type = "button";
       actions.append(cancel, save2);
-      panel.append(heading2, title, url, notice, sample, actions);
+      panel.append(heading2, title, url, notice2, sample, actions);
       bubble.appendChild(panel);
       function done(accept) {
         panel.remove();
@@ -17397,15 +17508,15 @@ ${md2}
           } catch (e) {
           }
           if ((toolMeta?.epoch ?? 0) < (state.docEpoch || 0) && /当前文档前12块/.test(content)) {
-            const notice = "\u3002\uFF08\u8BE5\u7ED3\u679C\u6765\u81EA\u6587\u6863\u88AB\u6574\u4F53\u91CD\u5EFA\u4E4B\u524D\uFF0C\u5176\u4E2D\u5757 id \u5DF2\u5168\u90E8\u5931\u6548\u5E76\u7701\u7565\uFF1B\u5F53\u524D\u5757\u7D22\u5F15\u53EA\u4EE5\u672C\u8F6E\u7CFB\u7EDF\u63D0\u793A\u5FEB\u7167\u4E3A\u51C6\uFF09";
+            const notice2 = "\u3002\uFF08\u8BE5\u7ED3\u679C\u6765\u81EA\u6587\u6863\u88AB\u6574\u4F53\u91CD\u5EFA\u4E4B\u524D\uFF0C\u5176\u4E2D\u5757 id \u5DF2\u5168\u90E8\u5931\u6548\u5E76\u7701\u7565\uFF1B\u5F53\u524D\u5757\u7D22\u5F15\u53EA\u4EE5\u672C\u8F6E\u7CFB\u7EDF\u63D0\u793A\u5FEB\u7167\u4E3A\u51C6\uFF09";
             try {
               const obj = JSON.parse(content);
               for (const k of ["error", "summary"])
                 if (typeof obj[k] === "string" && obj[k].includes("\u5F53\u524D\u6587\u6863\u524D12\u5757"))
-                  obj[k] = obj[k].replace(/。?当前文档前12块：[\s\S]*$/, notice);
+                  obj[k] = obj[k].replace(/。?当前文档前12块：[\s\S]*$/, notice2);
               content = JSON.stringify(obj);
             } catch (e) {
-              content = content.replace(/。?当前文档前12块：[\s\S]*$/, notice);
+              content = content.replace(/。?当前文档前12块：[\s\S]*$/, notice2);
             }
           }
           round.entries.push({ role: "tool", tool_call_id: m.tool_call_id, content });
@@ -17456,6 +17567,7 @@ ${md2}
       if (state.activeAbort === requestCtrl) state.activeAbort = null;
     };
     try {
+      await flushMessages(options.session || state.session);
       const c = cfg();
       if (!state.noteUid) state.noteUid = createNoteUid();
       const contextIdentity = workspaceScope.capture({ revision: true });
@@ -17919,6 +18031,8 @@ ${md2}
     const sourceQuote = state.referenceQuote;
     const q = state.selection;
     try {
+      await flushMessages(state.session);
+      state.generationAbort?.signal.throwIfAborted();
       references = await prepareReferenceSend(state.generationAbort?.signal);
     } catch (err) {
       if (isGenerationStopped(err)) showGenerationStopped();
@@ -18154,67 +18268,26 @@ ${md2}
     });
     $("#minBtn").addEventListener("click", () => bubble.ownerDocument !== document ? bubble.ownerDocument.defaultView.close() : toggleBubble(false));
     $("#refreshBtn").addEventListener("click", async () => {
-      if (state.generating) return;
+      if (state.generating || state.turningPage || state.switchingWorkspace) return;
       beginGenerating();
-      const scope = workspaceScope.capture();
+      state.activeTurn = newId("turn");
+      state.activeRequest = newId("req");
       try {
-        bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>\u597D\u7684\uFF0C\u6211\u91CD\u65B0\u8BFB\u4E86\u4F60\u7684\u7B14\u8BB0\u3002</b><br>\u5212\u9009\u3001\u4E0B\u951A\u70B9\uFF0C\u6216\u76F4\u63A5\u5728\u8FD9\u91CC\u8BF4\u8BDD\u3002</div>';
-        resetChatScroll();
-        try {
-          const r = await apiFetch("/api/session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "new", activate: false })
-          });
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          const d = await r.json();
-          if (!scope.current()) return;
-          if (!d.session) throw new Error("\u6865\u63A5\u672A\u8FD4\u56DE\u65B0\u4F1A\u8BDD");
-          setSession(d.session);
-          clearBubbleThread("<b>\u597D\u7684\uFF0C\u6211\u91CD\u65B0\u8BFB\u4E86\u4F60\u7684\u7B14\u8BB0\u3002</b><br>\u5212\u9009\u3001\u4E0B\u951A\u70B9\uFF0C\u6216\u76F4\u63A5\u5728\u8FD9\u91CC\u8BF4\u8BDD\u3002");
-          syncSessionPointer();
-          saveAll();
-        } catch (e) {
-          showToast("\u5237\u65B0\u5931\u8D25\uFF1A\u65E0\u6CD5\u521B\u5EFA\u65B0\u4F1A\u8BDD");
-          return;
-        }
         hideRef();
         updateWatch();
         if (useRealAPI()) {
-          const m = addStreamingMsg();
-          let partial = "";
-          setChatBody(m, "");
-          try {
-            const reply = await callRealAPI(
-              "\u6211\u91CD\u5199\u4E86\u7B14\u8BB0\uFF0C\u4E0A\u9762\u662F\u6700\u65B0\u5168\u6587\u3002\u8BF7\u5148\u7528\u4E24\u4E09\u53E5\u8BDD\u544A\u8BC9\u6211\u4F60\u73B0\u5728\u770B\u5230\u7684\u6838\u5FC3\u5185\u5BB9\u548C\u4F60\u6CE8\u610F\u5230\u7684\u4E00\u4E24\u4E2A\u503C\u5F97\u5C55\u5F00\u7684\u70B9\uFF0C\u4E0D\u8981\u590D\u8FF0\u5168\u6587\u3002\n\n" + workspaceSnapshotText(),
-              null,
-              (t) => {
-                partial = t;
-                setChatBody(m, t);
-                followChat();
-              },
-              { onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }
-            );
-            const body = reply.body || partial;
-            setChatBody(m, body);
-            setReasoning(m, reply.reasoning);
-            m.appendChild(el("div", "b-time", timeStr()));
-            m._sourcePromise = logExchange("assistant", { text: body, meta: { kind: "response", reasoning: reply.reasoning } });
-            offerReplyAppend(m, body);
-          } catch (err) {
-            if (isGenerationStopped(err)) {
-              showGenerationStopped(m, partial);
-              setReasoning(m, m._reasoning);
-            } else {
-              removeMsgRow(m);
-              addAIMsg({ body: "\u91CD\u65B0\u9605\u8BFB\u5931\u8D25\u4E86\uFF1A" + friendlyError(err) + "\n\u7B14\u8BB0\u5185\u5BB9\u6CA1\u95EE\u9898\uFF0C\u91CD\u8BD5\u4E00\u6B21\u6216\u68C0\u67E5\u8BBE\u7F6E\u3002" });
-            }
-          }
+          const prompt2 = "\u8BF7\u7ED3\u5408\u6211\u4EEC\u6B64\u524D\u7684\u8BA8\u8BBA\uFF0C\u91CD\u65B0\u8BFB\u53D6\u5F53\u524D\u9875\u7684\u6700\u65B0\u6B63\u6587\uFF0C\u7528\u4E24\u4E09\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u770B\u5230\u7684\u6838\u5FC3\u5185\u5BB9\u548C\u503C\u5F97\u7EE7\u7EED\u60F3\u7684\u5730\u65B9\uFF1B\u4E0D\u8981\u4FEE\u6539\u6B63\u6587\u3002";
+          await logExchange("user", { text: prompt2, meta: { kind: "request", readOnly: true } });
+          await aiRespond(prompt2, null, { readOnly: true });
         } else {
           noModelNotice(true);
         }
+      } catch (e) {
+        showToast("\u91CD\u65B0\u9605\u8BFB\u672A\u5B8C\u6210\uFF1A" + e.message);
       } finally {
         finishGenerating();
+        state.activeTurn = null;
+        state.activeRequest = null;
       }
     });
     resizeH.addEventListener("pointerdown", (e) => {
@@ -18776,8 +18849,8 @@ ${md2}
     sessionPointerChain = next.catch((e) => dlogErr("session", "\u5F53\u524D\u7B14\u8BB0\u6307\u9488\u540C\u6B65\u5931\u8D25\uFF1A" + e.message));
     return sessionPointerChain;
   }
-  function newId(prefix) {
-    return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  function newId(prefix2) {
+    return prefix2 + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
   }
   function setSession(session) {
     if (!session) return;
@@ -18785,25 +18858,20 @@ ${md2}
     localStorage.setItem("alongside.session", session);
   }
   function logExchange(role, payload = {}) {
-    return apiFetch("/api/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      quietAuth: !!payload.quietAuth,
-      body: JSON.stringify({
-        session: payload.session || state.session,
-        role,
-        quote: payload.quote || null,
-        text: payload.text || "",
-        turn_id: payload.turn_id === void 0 ? state.activeTurn || null : payload.turn_id,
-        request_id: payload.request_id === void 0 ? state.activeRequest || null : payload.request_id,
-        tool_call_id: payload.tool_call_id || null,
-        tool_name: payload.tool_name || null,
-        tool_calls: payload.tool_calls || null,
-        status: payload.status || null,
-        /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
-        meta: { ...payload.meta, epoch: state.docEpoch || 0, ...state.pageList.length > 1 ? { page_id: state.pageId, page_number: state.pageList.findIndex((p) => p.page_id === state.pageId) + 1 } : {} }
-      })
-    }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    return queueMessage({
+      session: payload.session || state.session,
+      role,
+      quote: payload.quote || null,
+      text: payload.text || "",
+      turn_id: payload.turn_id === void 0 ? state.activeTurn || null : payload.turn_id,
+      request_id: payload.request_id === void 0 ? state.activeRequest || null : payload.request_id,
+      tool_call_id: payload.tool_call_id || null,
+      tool_name: payload.tool_name || null,
+      tool_calls: payload.tool_calls || null,
+      status: payload.status || null,
+      /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
+      meta: { ...payload.meta, epoch: state.docEpoch || 0, ...state.pageList.length > 1 ? { page_id: state.pageId, page_number: state.pageList.findIndex((p) => p.page_id === state.pageId) + 1 } : {} }
+    });
   }
   function clearBubbleThread(hint) {
     resetReferences();
@@ -18823,6 +18891,7 @@ ${md2}
     const scope = workspaceScope.capture({ lane: "history" }), session = scope.session;
     const current3 = () => scope.current();
     try {
+      await flushMessages(session);
       const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(session));
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
@@ -19990,9 +20059,9 @@ ${md2}
     } catch (e) {
       if (!current3()) return;
       revisionState(list2, "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u5386\u53F2\uFF08" + e.message + "\uFF09\u3002\u8BF7\u786E\u8BA4\u672C\u5730\u6865\u63A5\u5DF2\u8FDE\u63A5\u3002");
-      const retry = el("button", "revision-row", "\u91CD\u65B0\u8BFB\u53D6");
-      retry.addEventListener("click", openRevisionHistory);
-      list2.append(retry);
+      const retry2 = el("button", "revision-row", "\u91CD\u65B0\u8BFB\u53D6");
+      retry2.addEventListener("click", openRevisionHistory);
+      list2.append(retry2);
     }
   }
   function bindHistory() {
@@ -20371,7 +20440,7 @@ ${md2}
   // src/host/task-form.js
   var current2 = null;
   var serial2 = 0;
-  var identity = () => bridgeToken() + ":" + state.noteUid;
+  var identity2 = () => bridgeToken() + ":" + state.noteUid;
   function timing() {
     const f = $("#taskForm"), when = f.elements.when.value, repeat = ["daily", "weekly"].includes(when);
     $("#taskTimeLabel").hidden = when !== "schedule";
@@ -20388,8 +20457,8 @@ ${md2}
   async function openTaskForm({ edit = null, parent = null, scheduled = null, materials: materials3, show, request: request5, refresh: refresh4 }) {
     if (!bridgeAvailable()) throw new Error("\u540E\u53F0\u4EFB\u52A1\u9700\u8981\u8FD0\u884C\u4E2D\u7684\u6865\u63A5\u670D\u52A1\u3002");
     if (!state.booted || state.switchingWorkspace) throw new Error("\u8BF7\u7B49\u7B14\u8BB0\u52A0\u8F7D\u5B8C\u6210\u3002");
-    const n = ++serial2, scope = workspaceScope.capture({ document: false }), who = identity();
-    const valid = () => n === serial2 && scope.current() && who === identity();
+    const n = ++serial2, scope = workspaceScope.capture({ document: false }), who = identity2();
+    const valid = () => n === serial2 && scope.current() && who === identity2();
     const saved = await toolSaveNote(null, true);
     if (/^(保存失败|保存冲突)/.test(saved)) throw new Error(saved);
     if (!valid()) return;
@@ -20635,7 +20704,7 @@ ${md2}
   var materials2 = [];
   var tasks = [];
   var runs = [];
-  var owner3 = "";
+  var owner4 = "";
   var sequence = 0;
   var view = "materials";
   var openedRun = null;
@@ -20646,7 +20715,7 @@ ${md2}
   var statusNames = { queued: "\u6392\u961F\u4E2D", scheduled: "\u5DF2\u5B89\u6392", running: "\u6267\u884C\u4E2D", retrying: "\u7B49\u5F85\u91CD\u8BD5", awaiting_confirmation: "\u7B49\u5F85\u786E\u8BA4", paused: "\u5DF2\u6682\u505C", completed: "\u5DF2\u5B8C\u6210", failed: "\u5931\u8D25", cancelled: "\u5DF2\u505C\u6B62", interrupted: "\u5DF2\u4E2D\u65AD", missed: "\u5DF2\u8DF3\u8FC7" };
   var pending2 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
   var date = (t) => t ? new Date(t).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-  var identity2 = () => bridgeToken() + ":" + state.noteUid;
+  var identity3 = () => bridgeToken() + ":" + state.noteUid;
   var button = (text2, fn, cls = "") => {
     const b = el("button", cls, text2);
     b.type = "button";
@@ -20694,8 +20763,8 @@ ${md2}
     $("#tasksTab").setAttribute("aria-pressed", String(next !== "materials"));
   }
   function scopeChanged() {
-    if (owner3 === identity2()) return false;
-    owner3 = identity2();
+    if (owner4 === identity3()) return false;
+    owner4 = identity3();
     ++sequence;
     readerSequence++;
     materials2 = [];
@@ -20829,11 +20898,11 @@ ${md2}
       renderTasks();
       return;
     }
-    const scope = workspaceScope.capture({ document: false }), who = owner3, seq = ++sequence;
+    const scope = workspaceScope.capture({ document: false }), who = owner4, seq = ++sequence;
     refreshing = true;
     try {
       const data = await request3("?note_uid=" + encodeURIComponent(scope.noteUid));
-      if (!scope.current() || who !== identity2() || seq !== sequence) return;
+      if (!scope.current() || who !== identity3() || seq !== sequence) return;
       const sig = JSON.stringify(data);
       tasks = data.tasks;
       runs = data.runs;
@@ -20861,9 +20930,9 @@ ${md2}
     await updateRun(rid);
   }
   async function updateRun(rid) {
-    const scope = workspaceScope.capture({ document: false }), who = identity2();
+    const scope = workspaceScope.capture({ document: false }), who = identity3();
     const r = await request3("/run?id=" + encodeURIComponent(rid));
-    if (!scope.current() || who !== identity2() || openedRun !== rid || view !== "run") return;
+    if (!scope.current() || who !== identity3() || openedRun !== rid || view !== "run") return;
     const sig = JSON.stringify(r);
     if (sig === runSignature) return;
     const sel = getSelection();
@@ -20907,7 +20976,7 @@ ${md2}
         body.textContent = "\u6B63\u5728\u8BFB\u53D6\u2026";
         try {
           const previous = await request3("/run?id=" + encodeURIComponent(r.previous_run_id));
-          if (!scope.current() || who !== identity2() || !details.isConnected) return;
+          if (!scope.current() || who !== identity3() || !details.isConnected) return;
           body.replaceChildren();
           for (const p of diffRevisionText2(previous.report, r.report).parts) body.append(el(p.type === "insert" ? "ins" : p.type === "delete" ? "del" : "span", "", p.text));
         } catch (e) {
@@ -20945,13 +21014,13 @@ ${md2}
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
   }
   async function readerActions(ref) {
-    const seq = ++readerSequence, scope = workspaceScope.capture({ document: false }), who = identity2();
+    const seq = ++readerSequence, scope = workspaceScope.capture({ document: false }), who = identity3();
     const box = $("#readerTaskActions");
     box.replaceChildren();
     box.hidden = true;
     if (!ref.origin_task_run) return;
     const r = await request3("/run?id=" + encodeURIComponent(ref.origin_task_run));
-    if (seq !== readerSequence || !scope.current() || who !== identity2() || view !== "reader") return;
+    if (seq !== readerSequence || !scope.current() || who !== identity3() || view !== "reader") return;
     const actions = el("div", "task-actions");
     box.hidden = false;
     box.append(actions);

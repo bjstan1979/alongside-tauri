@@ -799,6 +799,13 @@ body{ --toolbar-height:112px; }
 .document-actions-menu .icon-btn::after{ font:12px var(--font); }
 #saveMdBtn::after{ content:"导出 Markdown"; }
 #exportHtmlBtn::after{ content:"导出 HTML / 图片"; }
+.h-drop{position:relative}
+.h-menu{display:none;padding:4px 0 4px 12px}
+.h-drop.open > .h-menu{display:flex;flex-direction:column;gap:3px}
+.h-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 6px;border:0;border-radius:6px;background:var(--paper);color:var(--ink-2);font:12px/1.5 var(--font);text-align:left;cursor:pointer}
+.h-menu button:hover{background:var(--bg);color:var(--ink)}
+.h-menu svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#messageSyncStatus{flex:none;margin:6px 12px;padding:8px;border:1px solid var(--accent-line);border-radius:8px;background:var(--paper);color:var(--ink);font:12px/1.5 var(--font);cursor:pointer}
 #printBtn::after{ content:"打印当前页 / PDF"; }
 #loadMdBtn::after{ content:"导入 Markdown"; }
 #logBtn::after{ content:"运行日志"; }
@@ -896,7 +903,7 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
   .topbar{ padding-left:16px; padding-right:16px; gap:5px; }
   .brand{ margin-right:6px; }
   .topbar > .note-title{ max-width:130px; }
-  .topbar .icon-btn{ width:28px; }
+  .topbar > .icon-btn{ width:28px; }
 }
 @media (max-width:900px){
   body{ --toolbar-height:146px; }
@@ -911,7 +918,7 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
 }
 @media (max-width:540px){
   .topbar{ padding-left:10px; padding-right:10px; gap:3px; }
-  .topbar .icon-btn{ width:23px; height:28px; font-size:15px; }
+  .topbar > .icon-btn{ width:23px; height:28px; font-size:15px; }
   .history-btn{ padding:5px; font-size:11px; gap:3px; }
   .writing-tools{ gap:2px; justify-content:flex-start; padding:0 8px; }
   .writing-tools .fmt-bar{ flex-shrink:1; min-width:0; }

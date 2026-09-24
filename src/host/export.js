@@ -198,7 +198,7 @@ export function bindExport(){
   $("#exportHtmlBtn").addEventListener("click", e => { e.stopPropagation(); $("#exportDrop").classList.toggle("open"); });
   $("#exportDrop").querySelectorAll("[data-exp]").forEach(btn => btn.addEventListener("click", async e => {
     e.stopPropagation();
-    $("#exportDrop").classList.remove("open");
+    closeDocumentActions();
     if(btn.dataset.exp === "png") await exportNotePNG();
     else exportPrettyHTML();
   }));

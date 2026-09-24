@@ -1,0 +1,53 @@
+// Durable, owner-scoped message delivery. Model requests must flush before reading history.
+import {apiFetch,bridgeToken} from './bridge.js';
+import {showToast} from './dom.js';
+const prefix='alongside.message-outbox.v1.';
+const volatile=new Map();let chain=Promise.resolve(),identity=null,lastTime=0,retry=null;
+async function owner(){
+  const token=bridgeToken();
+  if(identity?.token===token)return identity;
+  const r=await apiFetch('/api/messages/identity',{quietAuth:true});if(!r.ok)throw Object.assign(Error('无法确认对话记录归属，请检查连接。'),{retryable:r.status>=500||r.status===429});
+  const data=await r.json();if(token!==bridgeToken())throw Error('访问身份已变化，请重试。');
+  return identity={token,user:data.user};
+}
+function notice(error){
+  let b=document.getElementById('messageSyncStatus');
+  if(!b){b=document.createElement('button');b.id='messageSyncStatus';b.type='button';b.setAttribute('role','status');b.onclick=()=>flushMessages().catch(()=>{});document.getElementById('bubble')?.append(b);}
+  b.hidden=!error;b.textContent=error?'对话尚未同步，已暂停后续模型请求。点击重试。':'';
+  if(error){showToast(error.message);clearTimeout(retry);if(error.retryable!==false)retry=setTimeout(()=>flushMessages().catch(()=>{}),10000);}
+}
+function entries(user,session){
+  const all=new Map(volatile);
+  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(prefix)){const item=JSON.parse(localStorage.getItem(key));all.set(key,item);}}
+  return [...all].filter(([,e])=>e.user===user&&(!session||e.body.session===session)).sort((a,b)=>a[1].time-b[1].time);
+}
+function serialize(fn){const next=chain.then(fn,fn);chain=next.catch(()=>{});return next;}
+async function deliver(who,session){
+  const results=new Map();
+  for(const [key,item] of entries(who.user,session)){
+    if(bridgeToken()!==who.token)throw Error('访问身份已变化，未发送待同步对话。');
+    const r=await apiFetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item.body),quietAuth:true});
+    if(!r.ok)throw Object.assign(Error('对话记录未保存（HTTP '+r.status+'），保留待同步记录，连接恢复后重试。'),{retryable:r.status>=500||r.status===429});
+    const result=await r.json();results.set(item.body.client_id,result);localStorage.removeItem(key);volatile.delete(key);
+  }
+  if(!entries(who.user).length){clearTimeout(retry);notice(null);}return results;
+}
+export function queueMessage(body){
+  // Reasoning is optional display metadata, not dialogue memory. Keep the answer
+  // intact when long reasoning would exceed the bridge's 64 KiB metadata limit.
+  if(typeof body.meta?.reasoning==='string'&&new TextEncoder().encode(JSON.stringify(body.meta)).length>65536){
+    const text=body.meta.reasoning;body.meta={...body.meta,reasoning_truncated:true};let lo=0,hi=text.length;
+    while(lo<hi){const mid=Math.ceil((lo+hi)/2);body.meta.reasoning=text.slice(0,mid)+'\n（思考展示已截取，回复正文完整保留。）';if(new TextEncoder().encode(JSON.stringify(body.meta)).length<=65536)lo=mid;else hi=mid-1;}
+    body.meta.reasoning=text.slice(0,lo)+'\n（思考展示已截取，回复正文完整保留。）';
+  }
+  const capturedToken=bridgeToken();
+  return serialize(async()=>{
+    const who=await owner();if(capturedToken!==who.token)throw Error('访问身份已变化，消息未发送。');
+    body.client_id='msg-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+    const key=prefix+body.client_id,item={user:who.user,time:lastTime=Math.max(Date.now(),lastTime+1),body};volatile.set(key,item);
+    try{localStorage.setItem(key,JSON.stringify(item));}catch{showToast('浏览器无法保存待同步对话；请勿关闭页面，必要时复制回复备份。');}
+    const results=await deliver(who,body.session);return results.get(body.client_id)||null;
+  }).catch(e=>{notice(e);return null;});
+}
+export function flushMessages(session){return serialize(async()=>deliver(await owner(),session)).catch(e=>{notice(e);throw e;});}
+window.addEventListener('online',()=>flushMessages().catch(()=>{}));

@@ -10,6 +10,7 @@ import { loadIdentity } from './identity.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
 import webContract from '../../alongside-web.js';
 import { excludeBlockedTurn } from './context.js';
+import {flushMessages} from './message-outbox.js';
 const blockedError=()=>Object.assign(new Error('模型服务触发内容安全拦截。'),{code:'CONTENT_BLOCKED'});
 import { DISCUSSION_TOOLS } from './tool-runner.js';
 import { TOOLS } from './tools.js';
@@ -97,6 +98,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(state.activeAbort === requestCtrl) state.activeAbort = null;
   };
   try{
+  await flushMessages(options.session||state.session);
   const c = cfg();
   if(!state.noteUid) state.noteUid = createNoteUid();
   const contextIdentity = workspaceScope.capture({revision:true});

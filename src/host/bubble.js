@@ -1,20 +1,12 @@
 // bubble: host-page module. See docs/host-modules.md for ownership and startup.
-import { apiFetch } from './bridge.js';
-import { noModelNotice } from './chat.js';
-import { $, bInput, bThread, bubble, el, orb, showToast, timeStr } from './dom.js';
-import { friendlyError } from './errors.js';
-import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
-import { addAIMsg, addStreamingMsg, offerReplyAppend, removeMsgRow } from './messages.js';
-import { callRealAPI } from './model.js';
-import { setChatBody } from './chat-markdown.js';
-import { setReasoning } from './reasoning.js';
-import { followChat, resetChatScroll } from './chat-scroll.js';
+import { noModelNotice, aiRespond } from './chat.js';
+import { $, bInput, bubble, orb, showToast } from './dom.js';
+import { beginGenerating, finishGenerating } from './generation.js';
 import { useRealAPI } from './model-config.js';
-import { workspaceSnapshotText } from './prompts.js';
 import { hideRef } from './selection.js';
-import { clearBubbleThread, logExchange, setSession, syncSessionPointer } from './sessions.js';
-import { state, workspaceScope } from './state.js';
-import { saveAll, updateWatch } from './workspace.js';
+import { logExchange, newId } from './sessions.js';
+import { state } from './state.js';
+import { updateWatch } from './workspace.js';
 
 let materialPlacement=null;
 const temporaryPlacement=()=>materialPlacement&&bubble.style.left===materialPlacement.shifted&&bubble.style.top===materialPlacement.top;
@@ -170,60 +162,24 @@ export function bindBubble(){
     if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggleBubble(); }
   });
   $("#minBtn").addEventListener("click", ()=> bubble.ownerDocument!==document ? bubble.ownerDocument.defaultView.close() : toggleBubble(false));
-  /* 刷新：清空对话流，让并肩重读当前笔记并就最新内容重新开口 */
+  /* 重读正文，不更换会话或清除对话。 */
   $("#refreshBtn").addEventListener("click", async ()=>{
-    if(state.generating) return;
+    if(state.generating||state.turningPage||state.switchingWorkspace) return;
     beginGenerating();
-    const scope = workspaceScope.capture();
+    state.activeTurn=newId('turn');state.activeRequest=newId('req');
     try{
-      bThread.innerHTML = '<div class="b-empty" id="bEmpty"><b>好的，我重新读了你的笔记。</b><br>划选、下锚点，或直接在这里说话。</div>';
-      resetChatScroll();
-      // 翻篇 = 开新会话：旧对话永久留在数据库，之后的消息归属新会话
-      try{
-        const r = await apiFetch("/api/session", {
-          method: "POST", headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({ action: "new", activate:false }),
-        });
-        if(!r.ok) throw new Error("HTTP " + r.status);
-        const d = await r.json();
-        if(!scope.current()) return;
-        if(!d.session) throw new Error("桥接未返回新会话");
-        setSession(d.session);
-        clearBubbleThread('<b>好的，我重新读了你的笔记。</b><br>划选、下锚点，或直接在这里说话。');
-        syncSessionPointer();
-        saveAll();
-      }catch(e){ showToast("刷新失败：无法创建新会话"); return; }
       hideRef();
       updateWatch();
       // 点按“重新阅读”是用户的明确邀请，按本篇意图回应。
       if(useRealAPI()){
-        const m = addStreamingMsg();
-        let partial='';setChatBody(m,'');
-        try{
-          const reply=await callRealAPI(
-            "我重写了笔记，上面是最新全文。请先用两三句话告诉我你现在看到的核心内容和你注意到的一两个值得展开的点，不要复述全文。"
-              + "\n\n" + workspaceSnapshotText(),
-            null,
-            t => { partial=t;setChatBody(m,t);followChat(); },
-            {onReasoning:text=>setReasoning(m,text,{pending:true})}
-          );
-          const body=reply.body||partial;
-          setChatBody(m,body);setReasoning(m,reply.reasoning);
-          m.appendChild(el("div", "b-time", timeStr()));
-          m._sourcePromise=logExchange("assistant", { text:body,meta:{kind:'response',reasoning:reply.reasoning} });
-          offerReplyAppend(m,body);
-        }catch(err){
-          if(isGenerationStopped(err)) {showGenerationStopped(m,partial);setReasoning(m,m._reasoning);}
-          else {
-            removeMsgRow(m);
-            addAIMsg({ body: "重新阅读失败了：" + friendlyError(err) + "\n笔记内容没问题，重试一次或检查设置。" });
-          }
-        }
+        const prompt='请结合我们此前的讨论，重新读取当前页的最新正文，用两三句话说说你看到的核心内容和值得继续想的地方；不要修改正文。';
+        await logExchange('user',{text:prompt,meta:{kind:'request',readOnly:true}});
+        await aiRespond(prompt,null,{readOnly:true});
       } else {
         noModelNotice(true);
       }
-    } finally {
-      finishGenerating();
+    } catch(e){showToast('重新阅读未完成：'+e.message);} finally {
+      finishGenerating();state.activeTurn=null;state.activeRequest=null;
     }
   });
   resizeH.addEventListener("pointerdown", e=>{

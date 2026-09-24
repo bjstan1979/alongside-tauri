@@ -217,7 +217,7 @@ for(const name of ['writing_now','writing_intent','companion_role']){
 /* 增量迁移：旧数据库保留原消息，新字段用于标准工具回合。 */
 for(const [name, type] of [
   ["turn_id","TEXT"], ["request_id","TEXT"], ["tool_call_id","TEXT"],
-  ["tool_name","TEXT"], ["tool_calls_json","TEXT"], ["status","TEXT"],
+  ["tool_name","TEXT"], ["tool_calls_json","TEXT"], ["status","TEXT"], ["client_id","TEXT"],
 ]){
   try{ db.exec(`ALTER TABLE messages ADD COLUMN ${name} ${type}`); }catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 }
@@ -636,21 +636,25 @@ route("POST", "/api/memory", async ({ req, res, USER }) => {
 });
 
 /* ---- 对话历史 ---- */
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS messages_client_id ON messages(user,client_id) WHERE client_id IS NOT NULL');
+route("GET", "/api/messages/identity", ({res,USER})=>json(res,200,{user:USER}));
 route("POST", "/api/messages", async ({ req, res, USER }) => {
   const b = JSON.parse(await readBody(req));
+  if(b.client_id!=null&&(typeof b.client_id!=='string'||!/^msg-[a-zA-Z0-9-]{10,100}$/.test(b.client_id)))return json(res,400,{error:'invalid client_id'});
+  if(b.client_id){const prior=db.prepare('SELECT id FROM messages WHERE user=? AND client_id=?').get(USER,b.client_id);if(prior)return json(res,200,{ok:true,id:prior.id});}
   if(!['user','assistant','tool','system'].includes(b.role))return json(res,400,{error:'invalid message role'});
   for(const [key,max] of [['text',1048576],['quote',65536]])if(b[key]!=null&&(typeof b[key]!=='string'||Buffer.byteLength(b[key])>max))return json(res,400,{error:key+' 无效或过长'});
   if(b.tool_calls!=null&&!Array.isArray(b.tool_calls))return json(res,400,{error:'tool_calls must be an array'});
   if(Buffer.byteLength(JSON.stringify(b.meta||{}))>65536 || Buffer.byteLength(JSON.stringify(b.tool_calls||[]))>1048576)return json(res,413,{error:'消息附加信息过大'});
   if(!b.role || (!b.text && !b.tool_calls)) return json(res, 400, { error: "role and text/tool_calls required" });
   const r = db.prepare(`INSERT INTO messages
-    (user, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    (user, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status, client_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(USER, String(b.session || "default"), String(b.role), b.quote ? String(b.quote) : null,
       String(b.text || ""), b.meta ? JSON.stringify(b.meta) : null,
       b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
       b.tool_call_id ? String(b.tool_call_id) : null, b.tool_name ? String(b.tool_name) : null,
-      b.tool_calls ? JSON.stringify(b.tool_calls) : null, b.status ? String(b.status) : null);
+      b.tool_calls ? JSON.stringify(b.tool_calls) : null, b.status ? String(b.status) : null,b.client_id||null);
   return json(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
 });
 route("GET", "/api/messages", async ({ u, res, USER }) => {
