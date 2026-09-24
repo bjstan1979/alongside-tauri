@@ -24,6 +24,8 @@ test('wake appends to one real page, preserves original selection/session, recor
   assert.equal(f.db.prepare("SELECT turn_id FROM note_revisions WHERE origin='agent'").get().turn_id,'task-run-one');
   f.append('run-one');assert.equal(f.note().version,8);f.append('run-two','另一个角度');assert.equal(f.pages.list(f.note()).length,2);assert.equal(f.note().version,9);
   assert.match(f.pages.page(f.note(),first.page_id).content_md,/精炼的想法[\s\S]*另一个角度/);
+  assert.deepEqual(f.pages.markdown(f.note()).map(p=>p.page_id),['page-1',first.page_id]);
+  assert.match(f.pages.markdown(f.note())[1].content_md,/另一个角度/);
 });
 test('wake-only version suffix rebases untouched user pages, never stale companion pages or ordinary concurrent saves',t=>{
   const f=wakeFixture(t);f.append('one');f.append('two');let n=f.note();

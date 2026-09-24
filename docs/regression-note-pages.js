@@ -29,6 +29,10 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     const identity=await page.evaluate(()=>({uid:state.noteUid,session:state.session}));
     const ask=async text=>{if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value);};
     await ask('请记住：我们的主题是自由与理解。');
+    await page.locator('.document-actions > summary').click();
+    const singlePending=page.waitForEvent('download');await page.locator('#saveMdBtn').click();const singleDownload=await singlePending;
+    const singlePath=path.join(tmp,'single.zip');await singleDownload.saveAs(singlePath);
+    assert.equal(require('node:child_process').execFileSync('unzip',['-Z1',singlePath],{encoding:'utf8'}).trim().split('\n').length,1);
     await page.locator('#notePageNext').click();await page.waitForFunction(()=>state.pageList.length===2&&!state.turningPage);const second=await page.evaluate(()=>state.pageId);
     assert.notEqual(second,'page-1');assert.equal(await page.locator('#noteName').innerText(),'一本慢慢写的笔记');assert.equal(await page.evaluate(()=>state.session),identity.session);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第一页原文')));
     await page.keyboard.type('第二页独立的思考。');assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
@@ -38,6 +42,22 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     await page.locator('#notePageNext').click();await page.waitForFunction(p=>state.pageId===p&&!state.turningPage,second);assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>state.pageId),second);assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);assert.equal(await page.evaluate(()=>state.workspaceConflict),undefined);
     const full=await page.evaluate(()=>wholeNoteMarkdown());assert.match(full,/第一页原文/);assert.match(full,/第二页独立/);assert.match(full,/\n\n---\n\n/);
+    // Real user download, then an independent system unzip verifies CRC and pages.
+    await page.evaluate(()=>{const e=__alongsideBN._editor;e.setTextCursorPosition(e.document.at(-1),'end');e.focus();});await page.keyboard.type('导出前刚写的内容');
+    await page.locator('.document-actions > summary').click();
+    const pendingZip=page.waitForEvent('download');await page.locator('#saveMdBtn').click();const download=await pendingZip;
+    assert.ok(download.suggestedFilename().endsWith('.zip'));const archive=path.join(tmp,'pages.zip');await download.saveAs(archive);
+    const {execFileSync}=require('node:child_process');execFileSync('unzip',['-t',archive]);
+    const names=execFileSync('unzip',['-Z1',archive],{encoding:'utf8'}).trim().split('\n');assert.equal(names.length,2);assert.ok(names[0].startsWith('001-'));assert.ok(names[1].startsWith('002-'));
+    assert.match(execFileSync('unzip',['-p',archive,names[0]],{encoding:'utf8'}),/第一页原文/);assert.match(execFileSync('unzip',['-p',archive,names[1]],{encoding:'utf8'}),/导出前刚写的内容/);
+    assert.equal(await page.evaluate(()=>state.pageId),second);assert.equal(await page.evaluate(()=>state.session),identity.session);
+    console.log('PASS: real ZIP download, UTF8 per-page files, current unsaved edits, independent unzip CRC validation');
+    let unexpectedDownloads=0;page.on('download',()=>unexpectedDownloads++);
+    await page.route('**/api/note-pages?*',route=>route.fulfill({status:503,json:{error:'export fixture unavailable'}}));
+    await page.locator('.document-actions > summary').click();await page.locator('#saveMdBtn').click();
+    await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('导出失败：export fixture unavailable'));
+    assert.equal(unexpectedDownloads,0);await page.unroute('**/api/note-pages?*');
+    assert.equal(await page.evaluate(()=>state.pageId),second);
     assert.ok((await api('notes/search',{q:'第二页独立'})).notes.some(n=>n.note_uid===identity.uid&&n.page_id===second));
     await page.route('**/api/notes',route=>route.request().method()==='POST'?route.fulfill({status:503,json:{error:'isolated save failure'}}):route.continue());
     const failed=await page.evaluate(()=>turnNotePage('create').then(()=>'',e=>e.message));assert.match(failed,/保存失败/);assert.equal(await page.evaluate(()=>state.pageId),second);assert.equal((await api('note-pages?note_uid='+identity.uid)).pages.length,2);await page.unroute('**/api/notes');

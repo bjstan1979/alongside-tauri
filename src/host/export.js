@@ -1,29 +1,35 @@
 // export: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, showToast } from './dom.js';
-import { NOTE_NAME, noteToMarkdown, saveAll, setEditorHTML, updateWatch, workspaceHTML } from './workspace.js';
-import {wholeNoteMarkdown} from './note-pages.js';
-import {state} from './state.js';
+import { NOTE_NAME, saveAll, setEditorHTML, updateWatch, workspaceHTML } from './workspace.js';
+import {noteMarkdownPages} from './note-pages.js';
+import {markdownZip,safeExportName} from './zip.js';
 
 /* ---------- 存储：笔记存为 / 读取 .md（需求3） ---------- */
 const MD_HEAD = "<!-- alongside-notes v1 -->\n";
 
 async function downloadMD(){
-  let markdown;try{markdown=await wholeNoteMarkdown();}catch(e){showToast('导出失败：'+e.message);return;}
+  $('.document-actions')?.removeAttribute('open');
+  try{
+  const notebook=await noteMarkdownPages();
   /* 下载文件面向人读/外部工具：行尾硬换行标记 \（CommonMark；docToMarkdown 的标准输出）
      转为真实换行——库内 md 保留 \ 以便往返，出口文件不带走。围栏代码块内不动
      （``` 围栏里的 \ 可能是真实代码，如 shell 续行符；mindmap/diagram 源码同理）。 */
+  const files=notebook.documents.map((page,index)=>{
   let fence = false;
-  const body = markdown.split("\n").map(l => {
+  const body = page.content_md.split("\n").map(l => {
     if(/^\s*(```|~~~)/.test(l)) fence = !fence;
     return fence ? l : l.replace(/\\+$/, "");
   }).join("\n");
-  const blob = new Blob([MD_HEAD + body], {type: "text/markdown;charset=utf-8"});
+  return {name:String(index+1).padStart(Math.max(3,String(notebook.documents.length).length),'0')+'-'+safeExportName(page.title)+'.md',text:MD_HEAD+body};
+  });
+  const blob = markdownZip(files);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = ((state.bookTitle||NOTE_NAME).replace(/ · 草稿$/,"") || "alongside笔记") + ".md";
+  a.download = safeExportName(notebook.title.replace(/ · 草稿$/,"")) + ".zip";
   a.click();
-  URL.revokeObjectURL(a.href);
-  showToast("已存为 .md 文件");
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  showToast('已导出 '+files.length+' 页 Markdown（ZIP）');
+  }catch(e){showToast('导出失败：'+e.message);}
 }
 
 function loadMDFile(){

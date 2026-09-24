@@ -525,6 +525,7 @@ route('GET','/api/note-pages',({u,res,USER})=>{
   const id=u.searchParams.get('page_id');
   if(id&&!pages.page(n,id))return json(res,404,{error:'笔记页不存在'});
   const q=u.searchParams.get('q')?.slice(0,200);
+  if(u.searchParams.get('full')==='pages')return json(res,200,{note_uid:n.note_uid,title:n.title,version:n.version,documents:pages.markdown(n)});
   return json(res,200,{pages:pages.list(n),...(id?{note:pages.view(n,id)}:{}),...(u.searchParams.get('full')==='1'?{markdown:pages.full(n)}:{}),...(q?{matches:pages.search(n,q),notice:'搜索最多返回20页命中；需要时按页读取。'}:{})});
   }catch(e){if(e.status)return json(res,e.status,{error:e.message});throw e;}
 });

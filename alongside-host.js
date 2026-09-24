@@ -3511,14 +3511,14 @@
 
   // node_modules/entities/dist/internal/decode-shared.js
   var BASE91_INVERSE = /* @__PURE__ */ (() => {
-    const table2 = new Uint8Array(127);
+    const table3 = new Uint8Array(127);
     let code3 = 0;
     for (let char = 33; char <= 126; char++) {
       if (char !== 34 && char !== 36 && char !== 92) {
-        table2[char] = code3++;
+        table3[char] = code3++;
       }
     }
-    return table2;
+    return table3;
   })();
   function decodeTrieDict(input, resultLength, atomCount, dict1AtomCount, ngramCount, dictSize) {
     const base2 = 91;
@@ -16088,6 +16088,18 @@ ${md2}
     if (!scope.current()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     return data.markdown;
   }
+  async function noteMarkdownPages() {
+    const scope = workspaceScope.capture({ revision: true }), who = bridgeToken();
+    if (state.noteId == null && state.pageList.length <= 1) return { title: state.bookTitle || "\u672A\u547D\u540D\u7B14\u8BB0", documents: [{ title: state.bookTitle || "\u672A\u547D\u540D\u7B14\u8BB0", content_md: noteToMarkdown() }] };
+    const saved = await toolSaveNote(null, true);
+    if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
+    if (!scope.current() || who !== bridgeToken()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    const data = await request2({ note_uid: scope.noteUid, full: "pages" });
+    if (!scope.current() || who !== bridgeToken()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    if (!Array.isArray(data.documents) || !data.documents.length) throw new Error("\u670D\u52A1\u7248\u672C\u5C1A\u672A\u652F\u6301\u9010\u9875\u5BFC\u51FA\uFF0C\u8BF7\u66F4\u65B0\u670D\u52A1\u540E\u91CD\u8BD5\u3002");
+    if (data.version !== state.noteVersion) throw new Error("\u5BFC\u51FA\u671F\u95F4\u6570\u636E\u5E93\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    return data;
+  }
   function bindNotePages() {
     const position = () => {
       const paper = $("#pmHost"), area = $(".page"), nav = $(".note-page-nav");
@@ -16128,28 +16140,92 @@ ${md2}
     return wholeNoteMarkdown;
   } });
 
+  // src/host/zip.js
+  var encoder = new TextEncoder();
+  var table2 = Uint32Array.from({ length: 256 }, (_, i) => {
+    for (let j = 0; j < 8; j++) i = i & 1 ? 3988292384 ^ i >>> 1 : i >>> 1;
+    return i >>> 0;
+  });
+  function crc322(bytes) {
+    let crc = 4294967295;
+    for (const b of bytes) crc = table2[(crc ^ b) & 255] ^ crc >>> 8;
+    return (crc ^ 4294967295) >>> 0;
+  }
+  function safeExportName(value) {
+    return Array.from(String(value || "").replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g, "_").replace(/[. ]+$/g, "").trim()).slice(0, 80).join("") || "\u672A\u547D\u540D\u7B14\u8BB0";
+  }
+  function markdownZip(files) {
+    if (!Array.isArray(files) || !files.length || files.length > 1e3) throw new Error("\u5BFC\u51FA\u9875\u6570\u65E0\u6548");
+    const chunks = [], directory = [], seen = /* @__PURE__ */ new Set();
+    let offset = 0, centralSize = 0, total = 0;
+    const header = (size) => {
+      const bytes = new Uint8Array(size);
+      return { bytes, v: new DataView(bytes.buffer) };
+    };
+    for (const file of files) {
+      if (typeof file.name !== "string" || /[\/\\\x00]/.test(file.name) || seen.has(file.name)) throw new Error("\u5BFC\u51FA\u6587\u4EF6\u540D\u65E0\u6548\u6216\u91CD\u590D");
+      seen.add(file.name);
+      if (typeof file.text !== "string") throw new Error("\u5BFC\u51FA\u6B63\u6587\u65E0\u6548");
+      const name50 = encoder.encode(file.name), data = encoder.encode(file.text);
+      total += data.length;
+      if (!name50.length || name50.length > 65535 || total > 65 * 1024 * 1024) throw new Error("\u5BFC\u51FA\u5185\u5BB9\u8FC7\u5927");
+      const crc = crc322(data), local = header(30), central = header(46);
+      local.v.setUint32(0, 67324752, true);
+      local.v.setUint16(4, 20, true);
+      local.v.setUint16(6, 2048, true);
+      local.v.setUint16(12, 33, true);
+      local.v.setUint32(14, crc, true);
+      local.v.setUint32(18, data.length, true);
+      local.v.setUint32(22, data.length, true);
+      local.v.setUint16(26, name50.length, true);
+      central.v.setUint32(0, 33639248, true);
+      central.v.setUint16(4, 20, true);
+      central.v.setUint16(6, 20, true);
+      central.v.setUint16(8, 2048, true);
+      central.v.setUint16(14, 33, true);
+      central.v.setUint32(16, crc, true);
+      central.v.setUint32(20, data.length, true);
+      central.v.setUint32(24, data.length, true);
+      central.v.setUint16(28, name50.length, true);
+      central.v.setUint32(42, offset, true);
+      chunks.push(local.bytes, name50, data);
+      directory.push(central.bytes, name50);
+      offset += 30 + name50.length + data.length;
+      centralSize += 46 + name50.length;
+    }
+    const end = header(22);
+    end.v.setUint32(0, 101010256, true);
+    end.v.setUint16(8, files.length, true);
+    end.v.setUint16(10, files.length, true);
+    end.v.setUint32(12, centralSize, true);
+    end.v.setUint32(16, offset, true);
+    return new Blob([...chunks, ...directory, end.bytes], { type: "application/zip" });
+  }
+
   // src/host/export.js
   var MD_HEAD = "<!-- alongside-notes v1 -->\n";
   async function downloadMD() {
-    let markdown;
+    $(".document-actions")?.removeAttribute("open");
     try {
-      markdown = await wholeNoteMarkdown();
+      const notebook = await noteMarkdownPages();
+      const files = notebook.documents.map((page, index) => {
+        let fence2 = false;
+        const body2 = page.content_md.split("\n").map((l) => {
+          if (/^\s*(```|~~~)/.test(l)) fence2 = !fence2;
+          return fence2 ? l : l.replace(/\\+$/, "");
+        }).join("\n");
+        return { name: String(index + 1).padStart(Math.max(3, String(notebook.documents.length).length), "0") + "-" + safeExportName(page.title) + ".md", text: MD_HEAD + body2 };
+      });
+      const blob = markdownZip(files);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = safeExportName(notebook.title.replace(/ · 草稿$/, "")) + ".zip";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3e4);
+      showToast("\u5DF2\u5BFC\u51FA " + files.length + " \u9875 Markdown\uFF08ZIP\uFF09");
     } catch (e) {
       showToast("\u5BFC\u51FA\u5931\u8D25\uFF1A" + e.message);
-      return;
     }
-    let fence2 = false;
-    const body2 = markdown.split("\n").map((l) => {
-      if (/^\s*(```|~~~)/.test(l)) fence2 = !fence2;
-      return fence2 ? l : l.replace(/\\+$/, "");
-    }).join("\n");
-    const blob = new Blob([MD_HEAD + body2], { type: "text/markdown;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = ((state.bookTitle || NOTE_NAME).replace(/ · 草稿$/, "") || "alongside\u7B14\u8BB0") + ".md";
-    a.click();
-    URL.revokeObjectURL(a.href);
-    showToast("\u5DF2\u5B58\u4E3A .md \u6587\u4EF6");
   }
   function loadMDFile() {
     if (!confirm("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F")) return;
@@ -20863,16 +20939,16 @@ ${md2}
       append(parts, "insert", b.slice(start, endB).join(""));
     } else {
       budget.left -= cells;
-      const width = m + 1, table2 = new Uint32Array(cells);
+      const width = m + 1, table3 = new Uint32Array(cells);
       for (let i2 = n - 1; i2 >= 0; i2--) for (let j2 = m - 1; j2 >= 0; j2--)
-        table2[i2 * width + j2] = a[start + i2] === b[start + j2] ? table2[(i2 + 1) * width + j2 + 1] + 1 : Math.max(table2[(i2 + 1) * width + j2], table2[i2 * width + j2 + 1]);
+        table3[i2 * width + j2] = a[start + i2] === b[start + j2] ? table3[(i2 + 1) * width + j2 + 1] + 1 : Math.max(table3[(i2 + 1) * width + j2], table3[i2 * width + j2 + 1]);
       let i = 0, j = 0;
       while (i < n || j < m) {
         if (i < n && j < m && a[start + i] === b[start + j]) {
           append(parts, "equal", a[start + i]);
           i++;
           j++;
-        } else if (i < n && (j === m || table2[(i + 1) * width + j] >= table2[i * width + j + 1])) append(parts, "delete", a[start + i++]);
+        } else if (i < n && (j === m || table3[(i + 1) * width + j] >= table3[i * width + j + 1])) append(parts, "delete", a[start + i++]);
         else append(parts, "insert", b[start + j++]);
       }
     }

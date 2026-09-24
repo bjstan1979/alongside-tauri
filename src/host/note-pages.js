@@ -1,4 +1,4 @@
-import {apiFetch,bridgeAvailable} from './bridge.js';
+import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
 import {$,showToast} from './dom.js';
 import {state,workspaceScope} from './state.js';
 import {activeProposal} from './proposals.js';
@@ -64,6 +64,18 @@ export async function wholeNoteMarkdown(){
   const scope=workspaceScope.capture({revision:true}),saved=await toolSaveNote(null,true);
   if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
   const data=await request({note_uid:state.noteUid,full:1});if(!scope.current())throw new Error('导出期间笔记已变化，请重试。');return data.markdown;
+}
+export async function noteMarkdownPages(){
+  const scope=workspaceScope.capture({revision:true}),who=bridgeToken();
+  if(state.noteId==null&&state.pageList.length<=1)return {title:state.bookTitle||'未命名笔记',documents:[{title:state.bookTitle||'未命名笔记',content_md:noteToMarkdown()}]};
+  const saved=await toolSaveNote(null,true);
+  if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
+  if(!scope.current()||who!==bridgeToken())throw new Error('导出期间笔记已变化，请重试。');
+  const data=await request({note_uid:scope.noteUid,full:'pages'});
+  if(!scope.current()||who!==bridgeToken())throw new Error('导出期间笔记已变化，请重试。');
+  if(!Array.isArray(data.documents)||!data.documents.length)throw new Error('服务版本尚未支持逐页导出，请更新服务后重试。');
+  if(data.version!==state.noteVersion)throw new Error('导出期间数据库版本已变化，请重试。');
+  return data;
 }
 export function bindNotePages(){
   const position=()=>{
