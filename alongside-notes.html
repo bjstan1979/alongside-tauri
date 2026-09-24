@@ -86,7 +86,7 @@
   <header class="materials-head"><h2>资料与任务</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" aria-label="收起资料与任务">›</button></header>
   <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料库</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button></nav>
   <p id="materialsStatus" class="materials-status" role="status"></p>
-  <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsUpload" title="上传图片、MD、EPUB" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
+  <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsUpload" title="上传图片、MD、EPUB、PDF" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
   <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>
     <h3 id="taskFormTitle">预先安排的任务</h3><p id="taskParent" class="materials-help" hidden></p><label>任务名称<input name="title" maxlength="120" required placeholder="例如：整理红学研究资料"></label>
@@ -98,7 +98,7 @@
     <div id="taskRecurrence" hidden><label id="taskWeekday" hidden>星期<select name="weekday"><option value="1">星期一</option><option value="2">星期二</option><option value="3">星期三</option><option value="4">星期四</option><option value="5">星期五</option><option value="6">星期六</option><option value="0">星期日</option></select></label><label>时间<input type="time" name="time" value="09:00"></label><label>时区<input name="timezone" placeholder="Asia/Shanghai" maxlength="80"></label><p class="materials-help">每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。</p></div>
     <label>错过执行时间<select name="missed"><option value="skip">跳过，保留记录</option><option value="catch_up">恢复后只补执行一次</option><option value="ask">等我确认后补执行</option></select></label>
     <details class="task-history"><summary>执行预算</summary><label>累计执行时限（分钟）<input name="minutes" type="number" min="1" max="10" value="10" required></label><label>模型请求上限（含重试）<input name="rounds" type="number" min="1" max="9" value="9" required></label><label>每次请求最多输出 token<input name="tokens" type="number" min="512" max="16384" value="16384" required></label><p class="materials-help">最多16次工具调用。这些是执行上限，不是精确的费用预算；模型与搜索可能消耗额度。</p></details>
-    <p class="materials-help">开始时固定笔记和所选资料；保存进度后可继续，结果不确定的请求须确认。关闭网页不影响执行，但电脑与服务须保持运行。成果不自动加入正文或聊天。</p>
+    <p class="materials-help">开始时固定笔记和所选资料；保存进度后可继续，结果不确定的请求须确认。关闭网页不影响执行，但电脑与服务须保持运行。后台任务暂只读 PDF 提取文字；扫描页和图表请在聊天中按页讨论。成果不自动加入正文或聊天。</p>
     <div class="materials-actions"><button type="button" id="taskFormBack">返回任务</button><button type="submit" id="taskSave">保存任务</button></div>
   </form>
   <section id="taskRunView" class="materials-view" hidden></section>
@@ -107,6 +107,7 @@
 <aside id="referenceReader" class="reference-reader" aria-label="参考资料阅读区" hidden>
   <header class="reader-head"><div><button id="readerBack" class="reader-back" type="button" aria-label="返回资料库列表">← 资料库</button><h2 id="readerTitle"></h2><p id="readerMeta"></p></div></header>
   <nav class="reader-nav" aria-label="阅读导航"><select id="readerDocument" aria-label="选择资料"></select><button id="readerStart" title="回到这份资料的开头">回到开头</button></nav><div id="readerTaskActions" class="materials-actions" hidden></div>
+  <div id="readerPdfControls" hidden></div>
   <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文"></article>
   <footer class="reader-foot"><span id="readerLocation"></span><span id="readerStatus" role="status"></span></footer>
 </aside>
@@ -146,9 +147,9 @@
   <button class="agreement-strip" id="agreementBtn" aria-haspopup="dialog"><span>这篇的约定</span><span id="agreementPreview">此刻想写点什么…</span><span aria-hidden="true">↗</span></button>
   <div class="reference-tray" id="referenceTray" aria-label="这篇的参考资料" hidden></div>
   <div class="reference-status" id="referenceStatus" role="status"></div>
-  <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.epub" multiple hidden />
+  <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.epub,.pdf" multiple hidden />
   <div class="b-inputrow">
-    <button class="icon-btn attach-btn" id="attachBtn" title="添加图片、MD 或 EPUB；发送时相关内容会交给模型" aria-label="添加参考资料"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-7 13 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="icon-btn attach-btn" id="attachBtn" title="添加图片、MD、EPUB 或 PDF；发送时相关内容会交给模型" aria-label="添加参考资料"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-7 13 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <textarea id="bInput" rows="1" aria-label="给助手留言" placeholder="说一句，或者继续写你的"></textarea>
     <button class="b-send" id="bSend" title="发送" aria-label="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
   </div>

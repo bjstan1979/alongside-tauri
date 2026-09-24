@@ -472,7 +472,7 @@ function saveDataUrlImage(dataUrl,user){
 const TEXT_MIME = new Set(["text/html; charset=utf-8", "text/javascript; charset=utf-8", "text/css; charset=utf-8"]);
 const staticCache = new Map();   // file -> { mtimeMs, size, raw, gz }
 function mimeByExt(p){
-  return { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8",
+  return { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".mjs":"text/javascript; charset=utf-8", ".wasm":"application/wasm", ".css":"text/css; charset=utf-8",
     ".png":"image/png", ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".gif":"image/gif", ".webp":"image/webp",
     ".woff":"font/woff", ".woff2":"font/woff2" }[path.extname(p).toLowerCase()] || "application/octet-stream";
 }
@@ -1158,6 +1158,8 @@ const handleRequest = async (req, res) => {
     }
     // BN 构建产物的哈希名字体：文件名即白名单（哈希名不可预测，禁止路径分隔与点前缀）
     if(!file && /^\/bn-assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) file = pathname.slice(1);
+    // Only vendored PDF runtime files, not originals, maps, sandbox or node_modules.
+    if(!file && /^\/vendor\/pdfjs\/(?:pdf(?:\.worker)?\.min\.mjs|(?:cmaps|standard_fonts|iccs)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:bcmap|pfb|ttf|icc)|wasm\/(?:jbig2|openjpeg)(?:\.wasm|_nowasm_fallback\.js)|wasm\/qcms_bg\.wasm)$/.test(pathname))file=pathname.slice(1);
     if(!file){ res.writeHead(404, {"Cache-Control":"no-store"}); return res.end("not found"); }
     return serveStatic(req, res, file);
   }catch(err){

@@ -3,11 +3,12 @@ const {DatabaseSync}=require('node:sqlite');
 const {installReferences,validateDocument}=require('../alongside-references.js');
 const {buildRequest}=require('../alongside-antigravity.js');
 const {zip,epubEntries,PNG}=require('../docs/reference-fixtures.cjs');
+const {pdfFixture}=require('../docs/pdf-fixture.cjs');
 const document={title:'共读',chapters:[{title:'第一章',blocks:[{type:'h1',text:'第一章'},{type:'p',text:'读书不是赶路'},{type:'p',text:'下一段'}]},{title:'第二章',blocks:[{type:'p',text:'另一个章节'}]}]};
 function fixture(t){
   const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec('CREATE TABLE notes(note_uid TEXT,user TEXT);INSERT INTO notes VALUES(\'alice-note\',\'alice\'),(\'bob-note\',\'bob\')');
   const routes=new Map();installReferences({db,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async req=>JSON.stringify(req),json:(res,status,data)=>({status,data})});
-  const api=(method,path,body={},USER='alice')=>{const u=new URL('http://test/api/references'+path);return routes.get(method+' '+u.pathname)({USER,u,req:body});};
+  const api=(method,path,body={},USER='alice')=>{const u=new URL('http://test/api/references'+path),res={writeHead(status,headers){this.status=status;this.headers=headers;},end(bytes){return {status:this.status,headers:this.headers,bytes};}};return routes.get(method+' '+u.pathname)({USER,u,req:body,res});};
   const upload=()=>api('POST','/upload',{note_uid:'alice-note',name:'书.md',kind:'md',data:Buffer.from('原文').toString('base64'),document});return {db,api,upload};
 }
 test('private reference storage, explicit sharing, tenant isolation and paged reading',async t=>{
@@ -39,6 +40,23 @@ test('full human document does not change bounded agent reads',async t=>{
   assert.deepEqual((await api('GET','/document?id='+id)).data.document,full);
   const bounded=await api('GET','/read?id='+id+'&limit=999');
   assert.equal(bounded.data.blocks.length,100);assert.equal(bounded.data.next,100);
+});
+test('PDF originals are private, explicitly shared, byte-identical and retained for citations',async t=>{
+  const {api}=fixture(t),bytes=pdfFixture();
+  const payload={note_uid:'alice-note',name:'原书.pdf',kind:'pdf',data:bytes.toString('base64'),document};
+  assert.equal((await api('POST','/upload',{...payload,data:Buffer.from('no pdf').toString('base64')})).status,400);
+  const uploaded=await api('POST','/upload',payload);assert.equal(uploaded.status,200);
+  const id=uploaded.data.reference.id,path='/original?id='+id;
+  const original=await api('GET',path);assert.deepEqual(original.bytes,bytes);
+  assert.equal(original.headers['Content-Type'],'application/pdf');assert.match(original.headers['Cache-Control'],/no-store/);
+  assert.equal((await api('GET',path,{},'bob')).status,404);
+  assert.equal((await api('GET',path+'&shared=1&note_uid=alice-note')).status,404);
+  await api('POST','/share',{note_uid:'alice-note',ids:[id]});
+  assert.equal((await api('GET',path+'&shared=1&note_uid=alice-note')).status,200);
+  assert.equal((await api('GET',path+'&shared=1&note_uid=other-note')).status,404);
+  await api('DELETE','',{note_uid:'alice-note',id});
+  assert.equal((await api('GET',path)).status,200);
+  assert.equal((await api('GET',path+'&shared=1&note_uid=alice-note')).status,404);
 });
 test('unsent deletion removes bytes; invalid format, unsafe block types and quotas fail closed',async t=>{
   const {api,upload,db}=fixture(t),id=(await upload()).data.reference.id;

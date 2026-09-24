@@ -3229,6 +3229,76 @@ body[data-theme=night] #revisionDialog {
   height: auto;
   margin: 12px auto;
 }
+#readerPdfControls[hidden] {
+  display: none;
+}
+.reader-pdf-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  background: var(--paper);
+}
+.reader-pdf-controls button,
+.reader-pdf-controls select,
+.reader-pdf-controls input {
+  font: 12px var(--font);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  min-height: 30px;
+  box-sizing: border-box;
+}
+.reader-pdf-controls button {
+  min-width: 30px;
+  cursor: pointer;
+  font-size: 18px;
+}
+.reader-pdf-controls button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.reader-pdf-controls input {
+  width: 58px;
+  padding: 4px;
+}
+.reader-pdf-controls select {
+  padding: 4px;
+  max-width: 110px;
+}
+.reader-pdf-controls span {
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.reader-content:has(.reader-pdf-surface) {
+  padding: 16px 12px 32px;
+  background: var(--bg);
+}
+.reader-pdf-surface {
+  min-height: 100%;
+  width: 100%;
+}
+.reader-pdf-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  box-shadow: 0 2px 12px #00000012;
+  margin: 0 auto;
+}
+.reader-pdf-text {
+  box-sizing: border-box;
+  background: var(--paper);
+  padding: 20px;
+  color: var(--ink);
+}
+.reader-content[aria-busy=true] {
+  opacity: .65;
+}
 .reader-foot {
   display: flex;
   justify-content: space-between;

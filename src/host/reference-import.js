@@ -124,17 +124,23 @@ export async function epubDocument(bytes,name){
   }
   if(!chapters.length)throw new Error('EPUB 中没有可阅读的文字章节。');return {title,chapters};
 }
-export async function parseReference(file){
+export async function parseReference(file,options={}){
   const name=file.name||'粘贴的图片.png';
   if(file.size>20*1024*1024)throw new Error('单份资料最多 20 MB。');
   const bytes=new Uint8Array(await file.arrayBuffer());
   let kind,mime=file.type,document=null;
   if(/\.(md|markdown)$/i.test(name)){kind='md';if(file.size>4*1024*1024)throw new Error('Markdown 文件最多 4 MB。');document=markdownDocument(decoder.decode(bytes),name);}
   else if(/\.epub$/i.test(name)){kind='epub';document=await epubDocument(bytes,name);}
+  else if(/\.pdf$/i.test(name)){
+    if(!new TextDecoder().decode(bytes.subarray(0,1024)).includes('%PDF-'))throw new Error('PDF 文件格式无效。');
+    kind='pdf';mime='application/pdf';
+    const {pdfDocument}=await import('./reference-pdf.js');
+    document=await pdfDocument(bytes,name,options);
+  }
   else {
     kind='image';if(file.size>4*1024*1024)throw new Error('单张图片最多 4 MB，请缩小后上传。');
     mime=bytes[0]===137&&bytes[1]===80?'image/png':bytes[0]===255&&bytes[1]===216?'image/jpeg':String.fromCharCode(...bytes.slice(0,3))==='GIF'?'image/gif':String.fromCharCode(...bytes.slice(8,12))==='WEBP'?'image/webp':'';
-    if(!mime)throw new Error('支持 PNG、JPEG、WebP、GIF、MD 和 EPUB。');
+    if(!mime)throw new Error('支持 PNG、JPEG、WebP、GIF、MD、EPUB 和 PDF。');
   }
   // FileReader avoids spreading multi-megabyte buffers into a JS call stack.
   const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(new Error('文件读取失败。'));r.readAsDataURL(file);});

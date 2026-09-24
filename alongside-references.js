@@ -51,7 +51,7 @@ function installReferences({db,route,readBody,json}){
   });
   register('POST','/upload',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,34*1024*1024));scope(USER,b.note_uid);
-    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>240||!['image','md','epub','webpage'].includes(b.kind))fail('支持图片、Markdown、EPUB 和网页文字。');
+    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>240||!['image','md','epub','pdf','webpage'].includes(b.kind))fail('支持图片、Markdown、EPUB、PDF 和网页文字。');
     let sourceUrl=null;
     if(b.kind==='webpage'){
       try{const u=new URL(b.source_url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.href.length>4096)throw new Error();u.hash='';sourceUrl=u.href;}
@@ -66,8 +66,9 @@ function installReferences({db,route,readBody,json}){
       try{imageDataUrl({mimeType:mime,data:b.data});}catch{fail('图片格式或内容无效。');}
     }else{
       if(b.kind==='epub' && !bytes.subarray(0,4).equals(Buffer.from([80,75,3,4])))fail('EPUB 文件格式无效。');
+      if(b.kind==='pdf' && !bytes.subarray(0,1024).includes(Buffer.from('%PDF-')))fail('PDF 文件格式无效。');
       if(['md','webpage'].includes(b.kind) && bytes.length>4*1024*1024)fail('文字资料最多 4 MB。',413);
-      document=JSON.stringify(validateDocument(b.document));mime=['md','webpage'].includes(b.kind)?'text/markdown':'application/epub+zip';
+      document=JSON.stringify(validateDocument(b.document));mime=b.kind==='pdf'?'application/pdf':['md','webpage'].includes(b.kind)?'text/markdown':'application/epub+zip';
     }
     const count=db.prepare('SELECT count(*) n FROM note_references WHERE user=? AND note_uid=?').get(USER,b.note_uid).n;
     if(count>=40)fail('这篇笔记最多关联 40 份资料，请先移除不再讨论的资料。',413);
@@ -113,6 +114,17 @@ function installReferences({db,route,readBody,json}){
   register('GET','/document',({USER,u})=>{
     const row=readable(USER,u);
     return {reference:metadata(row),document:row.document?JSON.parse(row.document):null};
+  });
+  // Binary is fetched by our reader, not navigated as an active PDF document.
+  // Authorization is identical to text reads, including explicit tool sharing.
+  route('GET','/api/references/original',({USER,u,res})=>{
+    try{
+      const row=readable(USER,u,true);if(row.kind!=='pdf')fail('此接口仅提供 PDF 原件。');
+      res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':row.size,
+        'Cache-Control':'private, no-store','Content-Disposition':'attachment; filename="reference.pdf"',
+        'X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'",'Cross-Origin-Resource-Policy':'same-origin'});
+      return res.end(Buffer.from(row.original));
+    }catch(e){return json(res,e.status||400,{error:e.status?e.message:'资料读取失败。'});}
   });
   register('GET','/read',({USER,u})=>{
     const row=readable(USER,u),doc=row.document?JSON.parse(row.document):null;
