@@ -677,20 +677,20 @@
         let i = 0;
         while (i < lines.length) {
           const L = lines[i];
-          if (L.trim() === "<!-- alongside-diagram-layout: tree -->" && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())) {
+          if (/^<!-- alongside-diagram-layout: (tree|radial) -->$/.test(L.trim()) && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())) {
             i++;
             continue;
           }
           const fence2 = L.match(/^ {0,3}(`{3,}|~{3,})([^`]*)$/);
           if (fence2) {
             const marker = fence2[1][0], length = fence2[1].length, info = fence2[2].trim();
-            const tree = (lines[i - 1] || "").trim() === "<!-- alongside-diagram-layout: tree -->";
+            const layout = /^<!-- alongside-diagram-layout: (tree|radial) -->$/.exec((lines[i - 1] || "").trim())?.[1];
             const code3 = [];
             i++;
             const close = new RegExp("^ {0,3}" + marker + "{" + length + ",}\\s*$");
             while (i < lines.length && !close.test(lines[i])) code3.push(lines[i++]);
             if (i < lines.length) i++;
-            if (info === "mermaid") out.push('<pre class="alongside-mermaid"' + (tree ? ' data-layout="tree"' : "") + ">" + escT2(code3.join("\n")) + "</pre>");
+            if (info === "mermaid") out.push('<pre class="alongside-mermaid"' + (layout ? ' data-layout="' + layout + '"' : "") + ">" + escT2(code3.join("\n")) + "</pre>");
             else {
               const language = (info.match(/^[\w+-]+/) || [""])[0];
               out.push("<pre><code" + (language ? ' class="language-' + escT2(language) + '"' : "") + ">" + escT2(code3.join("\n")) + "</code></pre>");

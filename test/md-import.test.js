@@ -44,6 +44,11 @@ test("导图布局元信息仅作用于紧邻的 Mermaid 块", () => {
   assert.ok(!out.includes('<!--'), out);
   assert.ok(out.endsWith('<pre class="alongside-mermaid">mindmap\n root((另一个))</pre>'), out);
 });
+test("显式放射布局导入不被新的树形默认值覆盖", () => {
+  const out = mdToNoteHTMLSafe('<!-- alongside-diagram-layout: radial -->\n```mermaid\nmindmap\n root((主题))\n```');
+  assert.ok(out.includes('data-layout="radial"'), out);
+  assert.ok(!out.includes('<!--'), out);
+});
 test("表格表头也保留安全链接和粗体", () => {
   const out = mdToNoteHTMLSafe('| [来源](https://example.com) | **标题** |\n| --- | --- |\n| a | b |');
   assert.ok(out.includes('<th><a href="https://example.com"'), out);

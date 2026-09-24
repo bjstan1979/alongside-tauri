@@ -171,7 +171,7 @@ export const diagramBlockConfig = createBlockConfig(() => ({
     engine: { default: "mermaid", values: ["mermaid", "plantuml", "graphviz"] },
     caption: { default: "" },
     previewMode: { default: "preview", values: ["preview", "source", "split"] },
-    layout: { default: "radial", values: ["radial", "tree"] },
+    layout: { default: "tree", values: ["radial", "tree"] },
   },
   content: "plain",
 }));
@@ -188,6 +188,7 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
     return React.createElement("pre", {
       ref: props.contentRef,
       className: "alongside-mermaid",
+      "data-layout": props.block.props.layout === "radial" ? "radial" : "tree",
       style: { fontFamily: "monospace", fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap", padding: 10, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 6 },
     }, code);
   },
@@ -195,7 +196,7 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
     const tone = useDiagramTone();
     const code = blockSourceText(props.block.content) || "graph TD\n  A[想法] --> B[行动]\n  B --> C[结果]";
     const isMindmap = /^mindmap(\s|$)/.test(code.trimStart());
-    const layout = props.block.props.layout === "tree" ? "tree" : "radial";
+    const layout = props.block.props.layout === "radial" ? "radial" : "tree";
     /* 树形布局：同一份 mindmap 大纲实时转 flowchart LR 方块结点树渲染（只影响渲染，不改存储源码） */
     const converted = layout === "tree" && isMindmap ? mindmapOutlineToFlowchartLR(code) : null;
     const convErr = layout === "tree" && isMindmap && !converted ? "这份源码包含树形暂不支持的语法，已保留放射预览。" : "";

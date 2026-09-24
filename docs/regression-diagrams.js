@@ -52,7 +52,12 @@ const sample = `mindmap
       await map.locator(`svg[data-alongside-mindmap="${tone}"] .node${tree ? '.am-root' : '.section-root'}`).waitFor();
     };
     const source = () => page.evaluate(() => __alongsideBN.getBlock('map-test').content.map(c => c.text || '').join(''));
+    await waitMap('light', true);
+    assert.equal(await page.evaluate(() => __alongsideBN.getBlock('map-test').props.layout), 'tree');
+    await map.getByRole('button', { name: '放射', exact: true }).click();
     await waitMap();
+    assert.match(await page.evaluate(() => noteToMarkdown()), /alongside-diagram-layout: radial/);
+    assert.match(await page.evaluate(() => workspaceHTML()), /data-layout="radial"/);
     assert.equal(await map.locator('svg g.node').count(), 10);
     const paints = await map.locator('svg g.node').evaluateAll(nodes => nodes.map(n => ({ depth: n.dataset.mapDepth, branch: n.dataset.mapBranch, fill: n.querySelector(':scope > path, :scope > circle, :scope > rect').style.fill })));
     assert.equal(paints[0].depth, '0');
@@ -130,6 +135,7 @@ const sample = `mindmap
     await require('./_tb').waitSettled(page);
     await page.locator('.bn-diagram-preview svg[data-alongside-mindmap]').waitFor();
     assert.equal(await page.evaluate(() => __alongsideBN.getDocument().find(b => b.type === 'diagram').content.map(c => c.text || '').join('')), sample + '\n    新的阅读线索');
+    assert.equal(await page.evaluate(() => __alongsideBN.getDocument().find(b => b.type === 'diagram').props.layout), 'radial');
     console.log('PASS: mobile split, real source Enter/edit, HTML roundtrip and save/reload preserve source');
 
     // Concurrent normal diagram and map must not share mutable Mermaid config.

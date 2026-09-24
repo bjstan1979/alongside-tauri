@@ -586,7 +586,7 @@ const api = {
     for(const b of doc){
       if(customTypes.has(b.type)){
         flush();
-        if(b.type === "diagram") parts.push((b.props.layout === "tree" ? "<!-- alongside-diagram-layout: tree -->\n" : "") + "```mermaid\n" + plain(b.content).trim() + "\n```");
+        if(b.type === "diagram") parts.push("<!-- alongside-diagram-layout: " + (b.props.layout === "radial" ? "radial" : "tree") + " -->\n```mermaid\n" + plain(b.content).trim() + "\n```");
         else{
           const mm = mindmapLinesToMermaid(plain(b.content).split("\n"));
           if(mm) parts.push("```mermaid\n" + mm.join("\n") + "\n```");
@@ -623,7 +623,7 @@ const api = {
     for(const b of editor.document){
       if(customTypes.has(b.type)){
         flush();
-        if(b.type === "diagram") parts.push('<pre class="alongside-mermaid"' + (b.props && b.props.layout === "tree" ? ' data-layout="tree"' : "") + '>' + escH(plain(b).trim()) + "</pre>");
+        if(b.type === "diagram") parts.push('<pre class="alongside-mermaid" data-layout="' + (b.props?.layout === "radial" ? "radial" : "tree") + '">' + escH(plain(b).trim()) + "</pre>");
         else{
           const mm = mindmapLinesToMermaid(plain(b).split("\n"));
           if(mm) parts.push('<pre class="alongside-mermaid">' + escH(mm.join("\n")) + "</pre>");
@@ -1176,14 +1176,14 @@ function extractCustomBlocks(md){
   let i = 0;
   while(i < lines.length){
     const L = lines[i];
-    if(L.trim() === "<!-- alongside-diagram-layout: tree -->" && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())){ i++; continue; }
+    if(/^<!-- alongside-diagram-layout: (tree|radial) -->$/.test(L.trim()) && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())){ i++; continue; }
     if(/^```mermaid\s*$/.test(L.trim())){
-      const tree = (lines[i - 1] || "").trim() === "<!-- alongside-diagram-layout: tree -->";
+      const layout = (lines[i - 1] || "").trim() === "<!-- alongside-diagram-layout: radial -->" ? "radial" : "tree";
       const code = [];
       i++;
       while(i < lines.length && !/^```\s*$/.test(lines[i].trim())){ code.push(lines[i]); i++; }
       i++;   // 跳过收尾 ```
-      out.push({ type: "diagram", props: { engine: "mermaid", ...(tree ? {layout:"tree"} : {}) }, content: code.join("\n") });
+      out.push({ type: "diagram", props: { engine: "mermaid", layout }, content: code.join("\n") });
       continue;
     }
     if(/^【思维导图（缩进即层级）】\s*$/.test(L.trim())){
@@ -1451,7 +1451,7 @@ async function htmlToBlocks(editor, html){
       const src = node.textContent.trim();
       if(node.classList.contains("alongside-mermaid")){
         const block = { type: "diagram", props: { engine: "mermaid" }, content: src };
-        if(node.getAttribute("data-layout") === "tree") block.props.layout = "tree";
+        block.props.layout = node.getAttribute("data-layout") === "radial" ? "radial" : "tree";
         segs.push(block);
       } else segs.push({ type: "mindmap", content: src });
     } else buf.push(node.cloneNode(true));

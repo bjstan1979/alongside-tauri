@@ -60,17 +60,17 @@ function mdToNoteHTML(md){
   while(i < lines.length){
     const L = lines[i];
     // Parse fences before any heading/list/inline rule: code is literal text.
-    if(L.trim() === "<!-- alongside-diagram-layout: tree -->" && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())){ i++; continue; }
+    if(/^<!-- alongside-diagram-layout: (tree|radial) -->$/.test(L.trim()) && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())){ i++; continue; }
     const fence = L.match(/^ {0,3}(`{3,}|~{3,})([^`]*)$/);
     if(fence){
       const marker = fence[1][0], length = fence[1].length, info = fence[2].trim();
-      const tree = (lines[i - 1] || "").trim() === "<!-- alongside-diagram-layout: tree -->";
+      const layout = /^<!-- alongside-diagram-layout: (tree|radial) -->$/.exec((lines[i - 1] || "").trim())?.[1];
       const code = [];
       i++;
       const close = new RegExp("^ {0,3}" + marker + "{" + length + ",}\\s*$");
       while(i < lines.length && !close.test(lines[i])) code.push(lines[i++]);
       if(i < lines.length) i++;
-      if(info === "mermaid") out.push('<pre class="alongside-mermaid"' + (tree ? ' data-layout="tree"' : '') + '>' + escT(code.join("\n")) + '</pre>');
+      if(info === "mermaid") out.push('<pre class="alongside-mermaid"' + (layout ? ' data-layout="' + layout + '"' : '') + '>' + escT(code.join("\n")) + '</pre>');
       else{
         const language = (info.match(/^[\w+-]+/) || [""])[0];
         out.push('<pre><code' + (language ? ' class="language-' + escT(language) + '"' : '') + '>' + escT(code.join("\n")) + '</code></pre>');
