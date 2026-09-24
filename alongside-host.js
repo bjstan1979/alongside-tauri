@@ -15718,6 +15718,23 @@ ${md2}
     return data.markdown;
   }
   function bindNotePages() {
+    const position = () => {
+      const paper = $("#pmHost"), area = $(".page"), nav = $(".note-page-nav");
+      if (!paper) return;
+      const p = paper.getBoundingClientRect(), a = area.getBoundingClientRect();
+      nav.style.left = Math.min(p.right + 12, a.right - 36) + "px";
+      nav.style.right = "auto";
+      nav.style.top = (Math.max(p.top, a.top) + Math.min(p.bottom, a.bottom)) / 2 + "px";
+    };
+    const observer = new ResizeObserver(position);
+    observer.observe($(".page"));
+    window.addEventListener("alongside:ready", () => {
+      observer.observe($("#pmHost"));
+      position();
+    });
+    $(".page").addEventListener("scroll", position, { passive: true });
+    window.addEventListener("resize", position);
+    position();
     const click = (direction) => async () => {
       try {
         const i = state.pageList.findIndex((p) => p.page_id === state.pageId), target = state.pageList[i + direction];
@@ -19746,11 +19763,23 @@ ${md2}
   }
   function confirmRevisionRestore(r, detail, current3) {
     detail.querySelector(".revision-restore-confirm")?.remove();
-    const panel = el("section", "revision-restore-confirm");
-    panel.setAttribute("aria-label", "\u786E\u8BA4\u6062\u590D\u7248\u672C");
-    const status2 = el("p", "", "\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF1F\u5F53\u524D\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? "\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002" : "\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002"));
+    const panel = el("dialog", "revision-restore-confirm");
+    panel.setAttribute("aria-labelledby", "restoreConfirmHeading");
+    const heading2 = el("h3", "", "\u786E\u8BA4\u6062\u590D\u7248\u672C\uFF1F");
+    heading2.id = "restoreConfirmHeading";
+    panel.append(heading2);
+    const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? "\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002" : "\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002"));
     panel.append(status2);
-    const cancel = revisionButton("\u53D6\u6D88", () => panel.remove());
+    let busy3 = false;
+    const dismiss = () => {
+      panel.close();
+      panel.remove();
+    };
+    panel.addEventListener("cancel", (e) => {
+      if (busy3) e.preventDefault();
+    });
+    panel.addEventListener("close", () => panel.remove());
+    const cancel = revisionButton("\u53D6\u6D88", dismiss);
     const confirm2 = revisionButton("\u786E\u8BA4\u6062\u590D", async () => {
       if (!current3() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
         status2.textContent = "\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002";
@@ -19758,6 +19787,7 @@ ${md2}
       }
       const scope = workspaceScope.capture({ revision: true }), uid = scope.noteUid, snapshot = workspaceHTML();
       const valid = () => current3() && scope.current() && snapshot === workspaceHTML();
+      busy3 = true;
       confirm2.disabled = true;
       cancel.disabled = true;
       status2.textContent = "\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026";
@@ -19781,6 +19811,7 @@ ${md2}
         if (!valid()) throw new Error("\u539F\u7B14\u8BB0\u7684\u7248\u672C\u5DF2\u6062\u590D\uFF0C\u4F46\u5F53\u524D\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u539F\u7B14\u8BB0\u67E5\u770B\u3002");
         if ((!result.unchanged || state.pageId !== result.note.page_id) && !await commitWorkspace({ ...result.note, skipRevision: true }, html)) throw new Error("\u7248\u672C\u5DF2\u4FDD\u5B58\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8FD9\u7BC7\u7B14\u8BB0\u3002");
         hideRef();
+        dismiss();
         revisionDialog.close();
         showToast(result.unchanged ? "\u5F53\u524D\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u7248\u672C\u3002" : "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u6062\u590D\u524D\u7684\u5185\u5BB9\u4ECD\u5728\u6765\u8DEF\u4E2D\u3002");
       } catch (e) {
@@ -19790,6 +19821,7 @@ ${md2}
           state.restoringRevision = false;
           revisionDialog.querySelectorAll("button").forEach((b) => b.disabled = false);
         }
+        busy3 = false;
         confirm2.disabled = false;
         cancel.disabled = false;
         if (!revisionDialog.open) $("#historyBtn").focus({ preventScroll: true });
@@ -19797,7 +19829,8 @@ ${md2}
     });
     panel.append(cancel, confirm2);
     detail.append(panel);
-    confirm2.focus();
+    panel.showModal();
+    cancel.focus();
   }
   function renderRevisionDiff(target, before, after) {
     const baseline = before == null;

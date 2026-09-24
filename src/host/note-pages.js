@@ -63,6 +63,15 @@ export async function wholeNoteMarkdown(){
   const data=await request({note_uid:state.noteUid,full:1});if(!scope.current())throw new Error('导出期间笔记已变化，请重试。');return data.markdown;
 }
 export function bindNotePages(){
+  const position=()=>{
+    const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper)return;
+    const p=paper.getBoundingClientRect(),a=area.getBoundingClientRect();
+    nav.style.left=Math.min(p.right+12,a.right-36)+'px';nav.style.right='auto';
+    nav.style.top=(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2+'px';
+  };
+  const observer=new ResizeObserver(position);observer.observe($('.page'));
+  window.addEventListener('alongside:ready',()=>{observer.observe($('#pmHost'));position();});
+  $('.page').addEventListener('scroll',position,{passive:true});window.addEventListener('resize',position);position();
   const click=direction=>async()=>{try{const i=state.pageList.findIndex(p=>p.page_id===state.pageId),target=state.pageList[i+direction];await turnNotePage(target?'open':'create',target?.page_id);}catch(e){showToast(e.message);}};
   $('#notePagePrevious').onclick=click(-1);$('#notePageNext').onclick=click(1);
   document.addEventListener('alongside:page',renderPageNav);window.addEventListener('alongside:ready',renderPageNav);renderPageNav();

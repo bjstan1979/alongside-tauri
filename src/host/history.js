@@ -115,14 +115,19 @@ async function loadRevisionConversation(r,aside,current,onAvailable){
 
 function confirmRevisionRestore(r,detail,current){
   detail.querySelector(".revision-restore-confirm")?.remove();
-  const panel=el("section","revision-restore-confirm");panel.setAttribute("aria-label","确认恢复版本");
-  const status=el("p","","恢复至第 "+r.seq+" 版？当前内容会保留在来路中。" + (r.content_json ? "排版和组件结构一并恢复。" : "这是旧版 Markdown 快照，复杂组件的布局可能不同。"));panel.append(status);
-  const cancel=revisionButton("取消",()=>panel.remove());
+  const panel=el("dialog","revision-restore-confirm");panel.setAttribute("aria-labelledby","restoreConfirmHeading");
+  const heading=el("h3","","确认恢复版本？");heading.id="restoreConfirmHeading";panel.append(heading);
+  const status=el("p","","将恢复"+pageLabel(r)+"的第 "+r.seq+" 版。只替换这一页，其他页不变；恢复前的内容会保留在来路中。" + (r.content_json ? "排版和组件结构一并恢复。" : "这是旧版 Markdown 快照，复杂组件的布局可能不同。"));panel.append(status);
+  let busy=false;
+  const dismiss=()=>{panel.close();panel.remove();};
+  panel.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+  panel.addEventListener('close',()=>panel.remove());
+  const cancel=revisionButton("取消",dismiss);
   const confirm=revisionButton("确认恢复",async()=>{
     if(!current() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal){status.textContent="请先结束当前生成或处理修改提案，再恢复版本。";return;}
     const scope=workspaceScope.capture({revision:true}), uid=scope.noteUid, snapshot=workspaceHTML();
     const valid=()=>current() && scope.current() && snapshot===workspaceHTML();
-    confirm.disabled=true;cancel.disabled=true;status.textContent="正在保存当前内容…";
+    busy=true;confirm.disabled=true;cancel.disabled=true;status.textContent="正在保存当前内容…";
     let locked=false;
     try{
       clearTimeout(dbSaveTimer);await flushPendingUserRevision();await revisionChain;
@@ -139,14 +144,14 @@ function confirmRevisionRestore(r,detail,current){
       const result=await res.json();if(!res.ok)throw new Error(result.error || "恢复失败");
       if(!valid())throw new Error("原笔记的版本已恢复，但当前工作区已变化，请重新打开原笔记查看。");
       if((!result.unchanged||state.pageId!==result.note.page_id) && !await commitWorkspace({...result.note,skipRevision:true},html))throw new Error("版本已保存，编辑器未能载入，请重新打开这篇笔记。");
-      hideRef();revisionDialog.close();showToast(result.unchanged?"当前已经是这个版本。":"已恢复至第 "+r.seq+" 版，恢复前的内容仍在来路中。");
+      hideRef();dismiss();revisionDialog.close();showToast(result.unchanged?"当前已经是这个版本。":"已恢复至第 "+r.seq+" 版，恢复前的内容仍在来路中。");
     }catch(e){if(current())status.textContent=(e.message || "恢复结果未确认")+"。如连接中断，请重新打开笔记核对，勿重复覆盖。";}
     finally{
       if(locked){state.restoringRevision=false;revisionDialog.querySelectorAll("button").forEach(b=>b.disabled=false);}
-      confirm.disabled=false;cancel.disabled=false;
+      busy=false;confirm.disabled=false;cancel.disabled=false;
       if(!revisionDialog.open)$("#historyBtn").focus({preventScroll:true});
     }
-  });panel.append(cancel,confirm);detail.append(panel);confirm.focus();
+  });panel.append(cancel,confirm);detail.append(panel);panel.showModal();cancel.focus();
 }
 
 function renderRevisionDiff(target, before, after){

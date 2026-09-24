@@ -859,7 +859,9 @@ body{ --toolbar-height:112px; }
 .revision-conversation .revision-action{ margin-top:12px; }
 .revision-mobile-tab{ display:none; }
 .revision-mobile-tab[hidden],.revision-conversation[hidden]{ display:none !important; }
-.revision-restore-confirm{ grid-column:1/-1; border-top:1px solid var(--line); padding:16px 24px; background:var(--bg); }
+.revision-restore-confirm{ width:min(440px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); margin:auto; padding:24px; border:1px solid var(--line); border-radius:14px; background:var(--paper); color:var(--ink); box-shadow:0 20px 70px #0003; }
+.revision-restore-confirm::backdrop{background:#0006}
+.revision-restore-confirm h3{font-size:18px;margin:0 0 14px}
 .revision-restore-confirm p{ margin-bottom:10px; }
 .revision-restore-confirm button{ margin-right:8px; }
 @media(max-width:1050px){
