@@ -17,7 +17,14 @@ function validateDocument(doc){
       chars+=b.text.length;if(++blocks>40000||chars>3000000)fail('资料过长，第一版最多支持 300 万字符。',413);
       return {type:b.type,text:b.text};
     });
-    return {title:c.title.slice(0,240),blocks:out};
+    const extra={};
+    if(c.epubPath!==undefined){
+      if(typeof c.epubPath!=='string'||!c.epubPath||c.epubPath.length>1024||/^[\/]|[\\\x00-\x1f]|^[a-z][a-z\d+.-]*:/i.test(c.epubPath)||c.epubPath.split('/').some(p=>p==='..'))fail('EPUB 章节路径无效。');
+      extra.epubPath=c.epubPath;
+      if(!Array.isArray(c.images)||c.images.length>2000)fail('EPUB 插图目录无效。');
+      extra.images=c.images.map((x,i)=>{if(!x||x.index!==i||typeof x.alt!=='string'||x.alt.length>240||!Number.isInteger(x.block)||x.block<0||x.block>=out.length)fail('EPUB 插图位置无效。');return {index:i,alt:x.alt,block:x.block};});
+    }
+    return {title:c.title.slice(0,240),blocks:out,...extra};
   });
   return {title:doc.title.slice(0,240),chapters};
 }
@@ -119,9 +126,9 @@ function installReferences({db,route,readBody,json}){
   // Authorization is identical to text reads, including explicit tool sharing.
   route('GET','/api/references/original',({USER,u,res})=>{
     try{
-      const row=readable(USER,u,true);if(row.kind!=='pdf')fail('此接口仅提供 PDF 原件。');
-      res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':row.size,
-        'Cache-Control':'private, no-store','Content-Disposition':'attachment; filename="reference.pdf"',
+      const row=readable(USER,u,true);if(!['pdf','epub'].includes(row.kind))fail('此接口仅提供 PDF 或 EPUB 原件。');
+      res.writeHead(200,{'Content-Type':row.kind==='pdf'?'application/pdf':'application/epub+zip','Content-Length':row.size,
+        'Cache-Control':'private, no-store','Content-Disposition':'attachment; filename="reference.'+row.kind+'"',
         'X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'",'Cross-Origin-Resource-Policy':'same-origin'});
       return res.end(Buffer.from(row.original));
     }catch(e){return json(res,e.status||400,{error:e.status?e.message:'资料读取失败。'});}
@@ -133,7 +140,7 @@ function installReferences({db,route,readBody,json}){
     const offset=index(u.searchParams.get('offset'),c.blocks.length),limit=Math.min(100,Math.max(1,Number(u.searchParams.get('limit'))||40));
     const blocks=[];let size=0;
     for(let i=offset;i<c.blocks.length&&blocks.length<limit;i++){if(size+c.blocks[i].text.length>24000&&blocks.length)break;blocks.push({...c.blocks[i],index:i});size+=c.blocks[i].text.length;}
-    return {reference:metadata(row),toc:doc.chapters.map((c,i)=>({index:i,title:c.title,blocks:c.blocks.length})),chapter,title:c.title,blocks,total:c.blocks.length,next:offset+blocks.length<c.blocks.length?offset+blocks.length:null};
+    return {reference:metadata(row),toc:doc.chapters.map((c,i)=>({index:i,title:c.title,blocks:c.blocks.length})),chapter,title:c.title,blocks,total:c.blocks.length,next:offset+blocks.length<c.blocks.length?offset+blocks.length:null,...(row.kind==='epub'&&c.images?{images:c.images}: {})};
   });
   register('GET','/image',({USER,u})=>{
     const row=readable(USER,u,true);if(row.kind!=='image')fail('这份资料不是图片。');

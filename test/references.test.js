@@ -58,6 +58,18 @@ test('PDF originals are private, explicitly shared, byte-identical and retained 
   assert.equal((await api('GET',path)).status,200);
   assert.equal((await api('GET',path+'&shared=1&note_uid=alice-note')).status,404);
 });
+test('EPUB original and illustration metadata follow owner, note and sharing boundaries',async t=>{
+  const {api}=fixture(t),bytes=zip(epubEntries()),doc={title:'原样式',chapters:[{...document.chapters[0],epubPath:'OPS/first.xhtml',images:[{index:0,alt:'图',block:1}]}]};
+  const up=await api('POST','/upload',{note_uid:'alice-note',name:'book.epub',kind:'epub',data:bytes.toString('base64'),document:doc});assert.equal(up.status,200);const id=up.data.reference.id;
+  const raw=await api('GET','/original?id='+id);assert.deepEqual(raw.bytes,bytes);assert.equal(raw.headers['Content-Type'],'application/epub+zip');
+  assert.deepEqual((await api('GET','/document?id='+id)).data.document,doc);
+  assert.equal((await api('GET','/original?id='+id,{},'bob')).status,404);
+  assert.equal((await api('GET','/original?id='+id+'&shared=1&note_uid=alice-note')).status,404);
+  await api('POST','/share',{note_uid:'alice-note',ids:[id]});
+  assert.equal((await api('GET','/original?id='+id+'&shared=1&note_uid=alice-note')).status,200);
+  assert.equal((await api('GET','/original?id='+id+'&shared=1&note_uid=another')).status,404);
+  assert.deepEqual((await api('GET','/read?id='+id+'&shared=1&note_uid=alice-note')).data.images,doc.chapters[0].images);
+});
 test('unsent deletion removes bytes; invalid format, unsafe block types and quotas fail closed',async t=>{
   const {api,upload,db}=fixture(t),id=(await upload()).data.reference.id;
   await api('DELETE','',{note_uid:'alice-note',id});assert.equal(db.prepare('SELECT count(*) n FROM reference_assets').get().n,0);

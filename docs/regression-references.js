@@ -23,6 +23,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     const page=await browser.newPage({viewport:{width:1520,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'}));});
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+    await page.addInitScript(()=>localStorage.setItem('alongside.epub.mode','text'));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<h1>共读笔记</h1><p>读书不是赶路，是把注意力交还给自己。</p>'));
     await page.evaluate(()=>toolSaveNote(null,true));const uid=await page.evaluate(()=>state.noteUid),before=await page.evaluate(()=>noteToMarkdown());
@@ -131,6 +132,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.equal(await page.locator('#referenceReader').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(32, 29, 25)');
     await page.screenshot({path:path.join(tmp,'night-reading.png'),fullPage:true});
     const mobile=await browser.newPage({viewport:{width:390,height:844}});await tb(mobile,token);await mobile.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+    await mobile.addInitScript(()=>localStorage.setItem('alongside.epub.mode','text'));
     await mobile.goto(base,{waitUntil:'commit'});await tb.waitSettled(mobile);if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();await mobile.locator('#pmHost a[href*="'+book.id+'"]').click();await mobile.waitForSelector('#readerContent .reader-block');
     assert.ok(await mobile.locator('.page').evaluate(n=>getComputedStyle(n).visibility==='hidden'));
     assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

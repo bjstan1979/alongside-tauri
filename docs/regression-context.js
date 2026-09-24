@@ -46,7 +46,10 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('继续讨论');assert.equal(summaryCount,0);assert.ok(requests.at(-1).messages.some(m=>m.content==='原始证据甲 0：第二章，不是第一章。'));assert.ok(!requests.at(-1).messages.some(m=>m.content==='旧的模糊摘要'));
     await api('messages',{session,role:'user',text:'这句话有歧义',quote:'不可丢失的历史正文选句',meta:{kind:'user'}});
     await ask('记得刚才那句话吗');assert.ok(requests.at(-1).messages.some(m=>m.content.includes('不可丢失的历史正文选句')));
-    await seed(100,8,'中'.repeat(60000));await ask('继续大量讨论');assert.ok(summaryCount>0);
+    // Cross the pressure threshold, but leave room after one segment is reduced.
+    // Tool schema growth must not turn the following short turn into a new
+    // legitimate pressure event: this assertion tests persistence, not sizing.
+    await seed(100,8,'中'.repeat(59000));await ask('继续大量讨论');assert.ok(summaryCount>0);
     const saved=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).history.filter(m=>m._context);
     const countBeforeReload=summaryCount;await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('接着聊');assert.equal(summaryCount,countBeforeReload);
     for(const memory of saved)assert.ok(requests.at(-1).messages.some(m=>m.content===memory.content));

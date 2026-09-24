@@ -1,4 +1,5 @@
-// Reading copies are inert text blocks, never publisher HTML/CSS or scripts.
+// Reading indexes are inert text blocks. Publisher rendering is separately
+// sanitized and sandboxed by reference-epub.js; originals are never injected.
 // EPUB ZIP entries stay in memory; nothing is extracted to filesystem paths.
 const decoder=new TextDecoder('utf-8',{fatal:true});
 const limit=32*1024*1024;
@@ -29,7 +30,7 @@ export async function readZip(bytes){
   }
   if(p!==end)throw new Error('EPUB 目录不完整。');
   const cache=new Map();
-  return {has:name=>entries.has(name),async text(name){
+  const zip={has:name=>entries.has(name),async bytes(name){
     safePath(name);if(cache.has(name))return cache.get(name);
     const e=entries.get(name);if(!e)throw new Error('EPUB 缺少章节文件：'+name);
     let out=e.data;
@@ -41,10 +42,11 @@ export async function readZip(bytes){
       out=new Uint8Array(size);let pos=0;for(const c of chunks){out.set(c,pos);pos+=c.length;}
     }
     if(out.length!==e.unpacked||crc32(out)!==e.crc)throw new Error('EPUB 文件校验失败，可能已损坏。');
-    const text=decoder.decode(out);cache.set(name,text);return text;
-  }};
+    cache.set(name,out);return out;
+  },async text(name){return decoder.decode(await zip.bytes(name));}};
+  return zip;
 }
-function xml(text){
+export function epubXML(text){
   // DTDs are unnecessary for reading text and could hide entity expansion.
   if(/<!ENTITY/i.test(text))throw new Error('EPUB 包含不支持的 XML 实体声明。');
   // XHTML ebooks often use HTML named entities supplied by an external DTD.
@@ -58,6 +60,7 @@ function xml(text){
   const doc=new DOMParser().parseFromString(text.replace(/<!DOCTYPE[^>]*>/gi,''),'application/xhtml+xml');
   if(doc.getElementsByTagName('parsererror').length)throw new Error('EPUB XML 无法解析。');return doc;
 }
+const xml=epubXML;
 const elements=(root,name)=>[...root.getElementsByTagNameNS('*',name)];
 const blocksFrom=(type,text)=>{
   text=String(text||'').replace(/\r/g,'').trim();const result=[];
@@ -84,45 +87,78 @@ export function markdownDocument(text,name){
   if(!chapters.length)throw new Error('文件里没有可阅读的文字。');
   return {title:chapters[0].title||name,chapters};
 }
-export async function epubDocument(bytes,name){
+export function epubPath(base,href){
+  if(!href||/^[a-z][a-z\d+.-]*:|^\/|[\\\x00-\x20]/i.test(href))throw new Error('EPUB 包含外部或无效路径。');
+  const raw=decodeURIComponent(href.split('#')[0]);
+  if(/^[a-z][a-z\d+.-]*:|^\/|[\\\x00-\x1f?]/i.test(raw))throw new Error('EPUB 路径无效。');
+  const parts=[];for(const part of ((base.includes('/')?base.slice(0,base.lastIndexOf('/')+1):'')+raw).split('/')){if(part==='..'){if(!parts.length)throw new Error('EPUB 路径越界。');parts.pop();}else if(part&&part!=='.')parts.push(part);}
+  return safePath(parts.join('/'));
+}
+export async function openEPUB(bytes){
   const zip=await readZip(bytes);
   if(!zip.has('mimetype')||(await zip.text('mimetype')).trim()!=='application/epub+zip')throw new Error('不是有效的 EPUB 文件。');
+  const encryptionMethods=new Map();
   if(zip.has('META-INF/encryption.xml')){
     const encryption=xml(await zip.text('META-INF/encryption.xml'));
-    // Font obfuscation is common and is not book DRM; fonts are never loaded.
     if(elements(encryption,'EncryptionMethod').some(n=>!['http://www.idpf.org/2008/embedding','http://ns.adobe.com/pdf/enc#RC'].includes(n.getAttribute('Algorithm'))))throw new Error('暂不支持有 DRM 加密的 EPUB。');
+    for(const node of elements(encryption,'EncryptedData')){
+      const uri=elements(node,'CipherReference')[0]?.getAttribute('URI'),method=elements(node,'EncryptionMethod')[0]?.getAttribute('Algorithm');
+      if(uri)encryptionMethods.set(epubPath('',uri),method);
+    }
   }
   const container=xml(await zip.text('META-INF/container.xml'));
   const opf=elements(container,'rootfile')[0]?.getAttribute('full-path');if(!opf)throw new Error('EPUB 缺少阅读目录。');
-  const pkg=xml(await zip.text(opf)),base=opf.includes('/')?opf.slice(0,opf.lastIndexOf('/')+1):'';
-  const resolve=href=>{
-    if(!href || /^[a-z]+:|^\/|\\/i.test(href))throw new Error('EPUB 包含外部章节。');
-    const parts=[];for(const part of (base+decodeURIComponent(href.split('#')[0])).split('/')){if(part==='..'){if(!parts.length)throw new Error('EPUB 路径越界。');parts.pop();}else if(part&&part!=='.')parts.push(part);}return safePath(parts.join('/'));
-  };
+  const pkg=xml(await zip.text(opf));
   const items=new Map(elements(pkg,'item').map(n=>[n.getAttribute('id'),n]));
-  const title=elements(pkg,'title')[0]?.textContent.trim()||name,chapters=[];let total=0,blockCount=0;
+  const metadata=elements(pkg,'meta'),fixed=metadata.some(n=>n.getAttribute('property')==='rendition:layout'&&n.textContent.trim()==='pre-paginated');
+  const uid=pkg.documentElement.getAttribute('unique-identifier');
+  const identifier=elements(pkg,'identifier').find(n=>n.getAttribute('id')===uid)?.textContent.replace(/[\x20\t\r\n]/g,'')||'';
+  const spine=[],media=new Map();
+  for(const item of items.values()){try{media.set(epubPath(opf,item.getAttribute('href')),item.getAttribute('media-type'));}catch{}}
   for(const ref of elements(pkg,'itemref')){
     const item=items.get(ref.getAttribute('idref'));if(!item)throw new Error('EPUB 章节顺序不完整。');
-    if(!['application/xhtml+xml','text/html'].includes(item.getAttribute('media-type')))continue;
-    const doc=xml(await zip.text(resolve(item.getAttribute('href')))),body=elements(doc,'body')[0];if(!body)continue;
-    const blocks=[];
-    const add=(type,text)=>{for(const block of blocksFrom(type,text)){total+=block.text.length;if(++blockCount>40000||total>3000000)throw new Error('这本书超过第一版的阅读容量。');blocks.push(block);}};
-    const walk=node=>{
-      if(node.nodeType===3){add('p',node.textContent);return;}
+    if(!['application/xhtml+xml','text/html','image/svg+xml'].includes(item.getAttribute('media-type')))continue;
+    const properties=(ref.getAttribute('properties')||'').split(/\s+/);
+    spine.push({path:epubPath(opf,item.getAttribute('href')),fixed:properties.includes('rendition:layout-pre-paginated')||fixed&&!properties.includes('rendition:layout-reflowable')});
+  }
+  if(spine.length>1500)throw new Error('EPUB 最多支持 1500 个章节文件。');
+  return {zip,spine,media,identifier,encryptionMethods,title:elements(pkg,'title')[0]?.textContent.trim()||''};
+}
+export function epubChapter(doc,{legacy=false}={}){
+  const body=elements(doc,'body')[0]||(doc.documentElement.localName==='svg'?doc.documentElement:null),blocks=[],nodes=[],images=[];
+  if(!body)return {blocks,nodes,images,title:''};
+  const add=(node,type,text)=>{const out=blocksFrom(type,text);for(const b of out){nodes.push(node);blocks.push(b);}};
+  const walk=node=>{
+      if(node.nodeType===3){add(node,'p',node.textContent);return;}
       if(node.nodeType!==1||['script','style','iframe','object','svg','noscript','head'].includes(node.localName))return;
-      if(node.localName==='img'){add('p','〔插图'+(node.getAttribute('alt')?'：'+node.getAttribute('alt'):'')+'；当前为文字阅读版〕');return;}
+      if(node.localName==='img'){add(node,'p','〔插图'+(node.getAttribute('alt')?'：'+node.getAttribute('alt'):'')+'；当前为文字阅读版〕');return;}
       if(['p','h1','h2','h3','h4','h5','h6','pre','blockquote','li'].includes(node.localName)){
-        for(const unsafe of node.querySelectorAll('script,style,iframe,object,svg'))unsafe.remove();
-        add(node.localName,node.textContent);return;
+        const clean=node.cloneNode(true);for(const unsafe of clean.querySelectorAll('script,style,iframe,object,svg'))unsafe.remove();
+        add(node,node.localName,clean.textContent);return;
       }
       for(const child of node.childNodes)walk(child);
     };
-    walk(body);if(!blocks.length)continue;
-    if(chapters.length>=1500)throw new Error('这本书超过第一版的阅读容量。');
-    const heading=blocks.find(b=>/^h[1-6]$/.test(b.type));
-    chapters.push({title:heading?.text||elements(doc,'title')[0]?.textContent.trim()||'第 '+(chapters.length+1)+' 节',blocks});
+  walk(body);
+  // Preserve old text coordinates exactly. New image-only chapters get one
+  // placeholder; old indexes can be mapped without rewriting any stored record.
+  for(const node of [...(body.localName==='svg'?[body]:[]),...body.querySelectorAll('img,svg')]){
+    if(node.parentElement?.closest('svg,script,style,object,iframe'))continue;
+    if(images.length>=2000)throw new Error('单章插图过多，最多支持 2000 张。');
+    const at=nodes.findIndex(n=>n===node||n.nodeType===1&&n.contains(node));
+    images.push({node,index:images.length,alt:(node.getAttribute('alt')||node.querySelector('title')?.textContent||'插图 '+(images.length+1)).slice(0,240),block:Math.max(0,at)});
   }
-  if(!chapters.length)throw new Error('EPUB 中没有可阅读的文字章节。');return {title,chapters};
+  if(!blocks.length&&!legacy&&images.length)add(body,'p','〔本章为插图，请按需读取图片。〕');
+  const heading=blocks.find(b=>/^h[1-6]$/.test(b.type));
+  return {blocks,nodes,images,title:heading?.text||elements(doc,'title')[0]?.textContent.trim()||''};
+}
+export async function epubDocument(bytes,name){
+  const book=await openEPUB(bytes),chapters=[];let chars=0,count=0;
+  for(const item of book.spine){
+    const c=epubChapter(xml(await book.zip.text(item.path)));if(!c.blocks.length)continue;
+    for(const b of c.blocks){chars+=b.text.length;if(++count>40000||chars>3000000)throw new Error('这本书超过阅读容量。');}
+    chapters.push({title:c.title||'第 '+(chapters.length+1)+' 节',blocks:c.blocks,epubPath:item.path,images:c.images.map(({node,...info})=>info)});
+  }
+  if(!chapters.length)throw new Error('EPUB 中没有可阅读的章节。');return {title:book.title||name,chapters};
 }
 export async function parseReference(file,options={}){
   const name=file.name||'粘贴的图片.png';

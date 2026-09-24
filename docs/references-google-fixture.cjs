@@ -14,13 +14,20 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
     let parts;
     if(response){
       if(response.functionResponse.response.reference_id===undefined)throw new Error('Missing reference result');
-      if(response.functionResponse.response.page){
+      if(response.functionResponse.response.image_index!==undefined){
+        assert.equal(response.functionResponse.parts[0].inlineData.mimeType,'image/jpeg');
+        parts=[{text:'已读取 EPUB 书中插图，可以结合这一张图继续讨论。'}];
+      }
+      else if(response.functionResponse.response.page){
         const r=response.functionResponse.response;
         if(r.page===2)assert.equal(response.functionResponse.parts[0].inlineData.mimeType,'image/jpeg');
         parts=[{text:'已读取 PDF 第 '+r.page+' 页'+(r.crop?'局部图像':'原页')+'，可以围绕这一页讨论。'}];
       }
       else if(response.functionResponse.parts?.length){assert.equal(response.functionResponse.parts[0].inlineData.mimeType,'image/png');parts=[{text:'读取工具把真实图片交给了我，我们可以一起看它。'}];}
       else{assert.ok(response.functionResponse.response.blocks?.length);parts=[{text:'这一段谈的是相伴阅读：把注意力留给原文，再把自己的想法写下来。'}];}
+    }else if(/读取EPUB插图/.test(text)){
+      const id=/ref-[a-f0-9-]{36}/.exec(text)?.[0];assert.ok(id);
+      parts=[{functionCall:{name:'read_reference',args:{id,chapter:0,image_index:0}},thoughtSignature:'epub-signature'}];
     }else if(/读取PDF/.test(text)){
       const id=/ref-[a-f0-9-]{36}/.exec(text)?.[0];assert.ok(id);
       parts=[{functionCall:{name:'read_reference',args:{id,page:2,...(text.includes('局部')?{crop:{x:0.2,y:0.25,width:0.6,height:0.5}}:{})}},thoughtSignature:'pdf-signature'}];

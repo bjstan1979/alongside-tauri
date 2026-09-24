@@ -98,7 +98,7 @@
     <div id="taskRecurrence" hidden><label id="taskWeekday" hidden>星期<select name="weekday"><option value="1">星期一</option><option value="2">星期二</option><option value="3">星期三</option><option value="4">星期四</option><option value="5">星期五</option><option value="6">星期六</option><option value="0">星期日</option></select></label><label>时间<input type="time" name="time" value="09:00"></label><label>时区<input name="timezone" placeholder="Asia/Shanghai" maxlength="80"></label><p class="materials-help">每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。</p></div>
     <label>错过执行时间<select name="missed"><option value="skip">跳过，保留记录</option><option value="catch_up">恢复后只补执行一次</option><option value="ask">等我确认后补执行</option></select></label>
     <details class="task-history"><summary>执行预算</summary><label>累计执行时限（分钟）<input name="minutes" type="number" min="1" max="10" value="10" required></label><label>模型请求上限（含重试）<input name="rounds" type="number" min="1" max="9" value="9" required></label><label>每次请求最多输出 token<input name="tokens" type="number" min="512" max="16384" value="16384" required></label><p class="materials-help">最多16次工具调用。这些是执行上限，不是精确的费用预算；模型与搜索可能消耗额度。</p></details>
-    <p class="materials-help">开始时固定笔记和所选资料；保存进度后可继续，结果不确定的请求须确认。关闭网页不影响执行，但电脑与服务须保持运行。后台任务暂只读 PDF 提取文字；扫描页和图表请在聊天中按页讨论。成果不自动加入正文或聊天。</p>
+    <p class="materials-help">开始时固定笔记和所选资料；保存进度后可继续，结果不确定的请求须确认。关闭网页不影响执行，但电脑与服务须保持运行。后台任务暂只读 PDF／EPUB 文字；扫描页和书中插图请在聊天中讨论。成果不自动加入正文或聊天。</p>
     <div class="materials-actions"><button type="button" id="taskFormBack">返回任务</button><button type="submit" id="taskSave">保存任务</button></div>
   </form>
   <section id="taskRunView" class="materials-view" hidden></section>

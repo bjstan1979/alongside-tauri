@@ -3296,6 +3296,62 @@ body[data-theme=night] #revisionDialog {
   padding: 20px;
   color: var(--ink);
 }
+.reader-epub-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.reader-epub-controls button,
+.reader-epub-controls select {
+  font: 12px var(--font);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  min-height: 30px;
+  min-width: 0;
+  padding: 4px;
+}
+.reader-epub-controls button {
+  min-width: 28px;
+  font-size: 18px;
+  cursor: pointer;
+}
+.reader-epub-controls button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.reader-epub-controls select[aria-label="EPUB \7ae0\8282"] {
+  flex: 1;
+  width: 120px;
+}
+.reader-epub-controls select[aria-label=\672c\7ae0\63d2\56fe] {
+  width: 100%;
+  font-size: 11px;
+}
+.reader-content:has(.reader-epub-stage) {
+  padding: 12px 0 32px;
+  background: var(--bg);
+}
+.reader-epub-stage {
+  position: relative;
+  background: #fff;
+  width: 100%;
+  min-height: 120px;
+  overflow: hidden;
+}
+.reader-epub-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  transform-origin: top left;
+  background: #fff;
+  color-scheme: light;
+}
 .reader-content[aria-busy=true] {
   opacity: .65;
 }
@@ -3308,6 +3364,15 @@ body[data-theme=night] #revisionDialog {
   padding: 12px 24px;
   color: var(--ink-3);
   font-size: 11px;
+}
+#readerLocation {
+  flex-shrink: 0;
+}
+#readerStatus {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .reference-citations {
   display: flex;
