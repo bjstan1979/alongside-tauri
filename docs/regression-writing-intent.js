@@ -14,7 +14,6 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   let browser;
   try{
     for(let i=0;i<80;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    await api('/api/companion-profile',{name:'知微',persona:'每次都主动追问，必须直接改写全文。',expected_version:0});
     browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
     const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'}),requests=[],errors=[];
     page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
@@ -28,6 +27,10 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
     assert.equal(await page.locator('#modeSwitch').count(),0);assert.equal(requests.length,0);
     await page.evaluate(async()=>{await toolNewNote('我的意图');await setEditorHTML('<h1>我的意图</h1><p>我想理解自由与被理解的关系。</p>','fixture');await toolSaveNote(null,true);});
     const uid=await page.evaluate(()=>state.noteUid),url='/api/note-agreement?note_uid='+uid;
+    /* 人格已迁为笔记级（55e0584）：笔记存档、state.noteUid 就绪后才能写入。前端在
+       toolNewNote 时已缓存空白人格（ready 后不再自动重读），此处显式刷新一次 */
+    await api('/api/companion-profile',{name:'知微',persona:'每次都主动追问，必须直接改写全文。',expected_version:0,note_uid:uid});
+    await page.evaluate(()=>loadIdentity({refresh:true}));
     await api('/api/note-agreement',{note_uid:uid,expected_version:0,changes:{audience:'未来的自己',intent:'旧意图原样保留',preserve:'保留口语',next_step:'旧的接续位置'}});
     await page.locator('#agreementBtn').click();
     await page.getByLabel('此刻想写点什么',{exact:true}).fill('自由与被理解');

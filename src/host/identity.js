@@ -88,3 +88,8 @@ export async function saveIdentity(name,persona){
     profile=data;ready=true;renderIdentity();return data;
   }finally{writing=false;}
 }
+
+// Opt-in regression instrumentation; no legacy globals are installed in normal pages.
+if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+  get loadIdentity(){ return loadIdentity; },
+});

@@ -2515,6 +2515,11 @@
       writing = false;
     }
   }
+  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+    get loadIdentity() {
+      return loadIdentity;
+    }
+  });
 
   // src/host/proposals.js
   var PROPOSAL_TTL = 5 * 60 * 1e3;
