@@ -36,7 +36,7 @@ const waitPort = async (port, tries = 50) => {
 (async () => {
   /* ---- 隔离桥接：临时目录 + 随机端口 + 全新库 ---- */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-regtest-"));
-  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js',"alongside-core.js",'alongside-pages.js',"alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js',"alongside-core.js",'alongside-pages.js',"alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   /* BN 构建产物字体等资源 */
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
@@ -228,7 +228,19 @@ const waitPort = async (port, tries = 50) => {
     check("T7 正文恰以 HH:MM 结尾不被截", ok);
   }
 
-  /* ---- T8 真实模型流式 + think 剥离；T9 真 provider 工具切换链路 ---- */
+  /* ---- T8 真实模型流式 + think 剥离；T9 真 provider 工具切换链路 ----
+     P2-10 配额解耦：429/限流/额度类失败记 SKIP，不计失败、不中断 npm test 的 && 链——
+     真实用例保留日常档，配额耗尽自动降级为跳过；回放 mock 无法验证真实模型行为，
+     故选择诚实跳过而非回放。ALONGSIDE_STRICT_REAL=1（手动验收档）时跳过也判失败。
+     T8 通过后 T9 失败仍先按真回归报；若失败详情呈配额特征（聊天区 429/限流文案）再兜底跳过。 */
+  const strictReal = process.env.ALONGSIDE_STRICT_REAL === "1";
+  const isQuotaError = s => /429|限流|太频繁|rate.?limit|too many requests|quota|额度/i.test(String(s));
+  let realSkipped = 0;
+  const quotaSkip = name => {
+    realSkipped++;
+    if(strictReal) check(name, false, "模型配额不可用（ALONGSIDE_STRICT_REAL=1：跳过也判失败）");
+    else console.log("  ⚠ " + name + " —— 跳过（模型配额不可用，未计入失败）");
+  };
   if(cfg){
     try{
       const r = await page.evaluate(() => new Promise((resolve) => {
@@ -240,28 +252,37 @@ const waitPort = async (port, tries = 50) => {
         }).then(rep => { m.remove(); resolve({ body: rep.body, leaked }); })
           .catch(e => resolve({ err: String(e && e.message || e).slice(0, 120) }));
       }));
-      if(r.err) check("T8 真实模型流式（" + cfg.model + "）", false, r.err);
-      else {
+      if(r.err){
+        if(isQuotaError(r.err)) quotaSkip("T8 真实模型流式（" + cfg.model + "）");
+        else check("T8 真实模型流式（" + cfg.model + "）", false, r.err);
+      } else {
         check("T8a 流式回复无 <think> 泄漏", !r.leaked && !r.body.includes("<think"), r.body.slice(0, 60));
         check("T8b 回复非空", r.body && r.body.length > 4, JSON.stringify(r.body || "").slice(0, 60));
       }
-      const marker = "真实链路-" + Date.now();
-      const e2e = await page.evaluate(async marker => {
-        const beforeUid = state.noteUid;
-        state.generating = false;
-        state.activeTurn = newId("turn"); state.activeRequest = newId("req");
-        await aiRespond("请新开一篇标题为“" + marker + "”的空白笔记。", null);
-        if(__alongsidePM.getTitleText(pmView) !== marker){
-          state.generating = false; state.activeTurn = newId("turn"); state.activeRequest = newId("req");
-          await aiRespond("请现在新建笔记，标题必须是“" + marker + "”。", null);
+      if(!r.err || !isQuotaError(r.err)){
+        const marker = "真实链路-" + Date.now();
+        const e2e = await page.evaluate(async marker => {
+          const beforeUid = state.noteUid;
+          state.generating = false;
+          state.activeTurn = newId("turn"); state.activeRequest = newId("req");
+          await aiRespond("请新开一篇标题为“" + marker + "”的空白笔记。", null);
+          if(__alongsidePM.getTitleText(pmView) !== marker){
+            state.generating = false; state.activeTurn = newId("turn"); state.activeRequest = newId("req");
+            await aiRespond("请现在新建笔记，标题必须是“" + marker + "”。", null);
+          }
+          const title = __alongsidePM.getTitleText(pmView), uid = state.noteUid;
+          const res = await apiFetch("/api/notes/get", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:uid})});
+          const data = await res.json().catch(() => ({}));
+          return {beforeUid,title,uid,storedUid:data.note?.note_uid,storedTitle:data.note?.title,prompt:buildSystemPrompt()};
+        }, marker);
+        const t9cond = e2e.uid !== e2e.beforeUid && e2e.title === marker && e2e.storedTitle === marker && e2e.storedUid === e2e.uid && e2e.prompt.includes(e2e.uid) && e2e.prompt.includes(marker);
+        if(t9cond) check("T9 真模型 new_note 后屏幕/提示/数据库 UID 一致", true);
+        else{
+          const threadText = await page.evaluate(() => { try{ return (document.querySelector("#bThread") || {}).textContent || ""; }catch(e){ return ""; } });
+          if(isQuotaError(threadText)) quotaSkip("T9 真模型 new_note 后屏幕/提示/数据库 UID 一致");
+          else check("T9 真模型 new_note 后屏幕/提示/数据库 UID 一致", false, JSON.stringify(e2e).slice(0,300));
         }
-        const title = __alongsidePM.getTitleText(pmView), uid = state.noteUid;
-        const res = await apiFetch("/api/notes/get", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:uid})});
-        const data = await res.json().catch(() => ({}));
-        return {beforeUid,title,uid,storedUid:data.note?.note_uid,storedTitle:data.note?.title,prompt:buildSystemPrompt()};
-      }, marker);
-      check("T9 真模型 new_note 后屏幕/提示/数据库 UID 一致",
-        e2e.uid !== e2e.beforeUid && e2e.title === marker && e2e.storedTitle === marker && e2e.storedUid === e2e.uid && e2e.prompt.includes(e2e.uid) && e2e.prompt.includes(marker), JSON.stringify(e2e).slice(0,300));
+      }
     }catch(e){ check("T8/T9 真实模型链路", false, String(e).slice(0, 160)); }
   }
 
@@ -269,6 +290,6 @@ const waitPort = async (port, tries = 50) => {
   child.kill();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log("[隔离桥接] 已销毁");
-  console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
+  console.log(`\n结果: ${pass} 通过, ${fail} 失败${realSkipped ? ", " + realSkipped + " 项因模型配额跳过（未计入失败）" : ""}`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error("脚本失败:", e); process.exit(2); });

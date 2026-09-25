@@ -168,8 +168,8 @@
       <p class="agreement-hint">我们围绕这些一起写。留空或还没想好都可以，对话中也能随时调整。</p>
       <label>此刻想写点什么<textarea name="writing_now" maxlength="600" rows="2" placeholder="哪怕只有半个想法，也可以先放在这里。"></textarea></label>
       <label>写这篇笔记的意图<textarea name="writing_intent" maxlength="600" rows="2" placeholder="例如：弄清自己的看法，暂时不急着下结论。"></textarea></label>
-      <label><span id="agreementRoleLabel">我需要你做什么</span><input name="companion_role" maxlength="600" list="agreementRoles" autocomplete="off" aria-describedby="agreementRoleHelp" placeholder="选择陪伴方式，或自己填写" /></label>
-      <datalist id="agreementRoles"></datalist>
+      <label><span id="agreementRoleLabel">我需要你做什么</span><input name="companion_role" maxlength="600" autocomplete="off" aria-describedby="agreementRoleHelp" placeholder="选择下方陪伴方式，或自己填写" /></label>
+      <div class="agreement-role-chips" id="agreementRoles"></div>
       <p id="agreementRoleHelp" class="agreement-hint">选择一种陪伴方式，或直接写下你的需要。</p>
       <details id="agreementLegacy" hidden><summary>此前的约定</summary><p id="agreementLegacyText" class="agreement-hint" style="white-space:pre-wrap"></p></details>
       <p id="agreementStatus" class="agreement-hint" role="status"></p>
@@ -264,6 +264,12 @@
   <div class="settings-view" id="settingsPersona">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>名字与语气</h3><span class="settings-status" id="personaStatus"></span></div>
     <div class="hint">名字与语气<b>随当前笔记保存</b>：每篇笔记有各自的陪伴身份，互不影响；切换笔记自动跟随。</div>
+    <label class="identity-label">快速开始（选一个模板，填入后可自由修改）</label>
+    <div class="persona-templates" id="personaTemplates">
+      <button type="button" class="persona-template" data-template="0"><b>温和陪伴 · 小暖</b><span>温和真诚，有分寸；像个安静可靠的老朋友，不客套不夸夸。</span></button>
+      <button type="button" class="persona-template" data-template="1"><b>干脆利落 · 阿简</b><span>直接了当，先结论后原因；不绕弯子，能一句说清就不说两句。</span></button>
+      <button type="button" class="persona-template" data-template="2"><b>灵感搭子 · 阿澈</b><span>好奇心旺盛，爱追问和联想；聊到有趣处会兴奋，帮你把模糊想法碰撞成形。</span></button>
+    </div>
     <label class="identity-label" for="companionName">名字</label>
     <input id="companionName" type="text" maxlength="32" autocomplete="off" placeholder="你想怎么称呼它？">
     <div class="hint">留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。</div>

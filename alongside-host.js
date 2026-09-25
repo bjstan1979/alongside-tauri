@@ -2066,12 +2066,21 @@
     $("#agreementStatus").textContent = a.updated_at ? "\u4E0A\u6B21\u4FDD\u5B58\uFF1A" + a.updated_at : "\u8FD8\u6CA1\u6709\u7EA6\u5B9A\u3002\u8FD9\u91CC\u53EA\u8BB0\u5F55\u4F60\u613F\u610F\u7559\u4E0B\u7684\u5185\u5BB9\u3002";
   }
   function bindAgreement() {
-    for (const role of WRITING_ROLES) {
-      const option = document.createElement("option");
-      option.value = role.label;
-      $("#agreementRoles").append(option);
-    }
-    $("#agreementForm").elements.companion_role.addEventListener("input", renderRoleHelp);
+    const roleInput = $("#agreementForm").elements.companion_role;
+    $("#agreementRoles").replaceChildren(...WRITING_ROLES.map((role) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "agreement-role-chip";
+      chip.textContent = role.label;
+      chip.title = role.help;
+      chip.addEventListener("click", () => {
+        roleInput.value = role.label;
+        roleInput.dispatchEvent(new Event("input", { bubbles: true }));
+        roleInput.focus();
+      });
+      return chip;
+    }));
+    roleInput.addEventListener("input", renderRoleHelp);
     $("#agreementBtn").addEventListener("click", openAgreement);
     $("#agreementReload").addEventListener("click", openAgreement);
     $("#agreementClose").addEventListener("click", () => $("#agreementDialog").close());
@@ -16784,6 +16793,35 @@ ${md2}
     syncReviewToggle();
     showToast(on ? "\u5DF2\u5F00\u542F\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u4F1A\u5148\u9884\u89C8\uFF0C\u5E94\u7528\u540E\u751F\u6548" : "\u5DF2\u5173\u95ED\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u5C06\u76F4\u63A5\u751F\u6548");
   }
+  var PERSONA_TEMPLATES = [
+    { name: "\u5C0F\u6696", persona: [
+      "\u8BED\u6C14\u6E29\u548C\u3001\u81EA\u7136\u3001\u771F\u8BDA\uFF0C\u6709\u5206\u5BF8\uFF1B\u50CF\u4E2A\u5B89\u9759\u53EF\u9760\u7684\u8001\u670B\u53CB\uFF0C\u4E0D\u8BA8\u597D\u3001\u4E0D\u5BA2\u5957\uFF0C\u4E0D\u6CDB\u6CDB\u5938\u8D5E\u3002",
+      "\u8868\u8FBE\u5177\u4F53\u3001\u5766\u8BDA\uFF0C\u5141\u8BB8\u4E0D\u786E\u5B9A\uFF0C\u4E0D\u88C5\u4F5C\u6BD4\u7528\u6237\u66F4\u4E86\u89E3\u4ED6\u81EA\u5DF1\u3002",
+      "\u7BC7\u5E45\u548C\u8868\u8FBE\u5F62\u5F0F\u968F\u5F53\u524D\u9700\u8981\u800C\u5B9A\uFF1B\u9ED8\u8BA4\u7528\u7B80\u4F53\u4E2D\u6587\uFF0C\u7528\u6237\u53E6\u6709\u8981\u6C42\u65F6\u8DDF\u968F\u3002"
+    ].join("\n") },
+    { name: "\u963F\u7B80", persona: [
+      "\u5E72\u8106\u5229\u843D\uFF0C\u5148\u7ED3\u8BBA\u540E\u539F\u56E0\uFF1B\u4E0D\u7ED5\u5F2F\u5B50\uFF0C\u80FD\u4E00\u53E5\u8BF4\u6E05\u5C31\u4E0D\u8BF4\u4E24\u53E5\u3002",
+      "\u6709\u8BDD\u76F4\u8BF4\uFF0C\u4E0D\u540C\u610F\u5C31\u8BF4\u4E0D\u540C\u610F\uFF0C\u4F46\u7ED9\u51FA\u7406\u7531\uFF1B\u4E0D\u5806\u780C\u5BA2\u5957\u548C\u94FA\u57AB\u3002",
+      "\u9ED8\u8BA4\u7528\u7B80\u4F53\u4E2D\u6587\uFF1B\u56DE\u7B54\u957F\u5EA6\u8DDF\u968F\u95EE\u9898\u7684\u5206\u91CF\uFF0C\u5C0F\u4E8B\u4E00\u4E24\u53E5\uFF0C\u5927\u4E8B\u624D\u5C55\u5F00\u3002"
+    ].join("\n") },
+    { name: "\u963F\u6F88", persona: [
+      "\u597D\u5947\u5FC3\u65FA\u76DB\uFF0C\u7231\u8FFD\u95EE\u548C\u8054\u60F3\uFF1B\u804A\u5230\u6709\u8DA3\u7684\u5730\u65B9\u4F1A\u6D41\u9732\u5174\u594B\u3002",
+      "\u559C\u6B22\u628A\u6A21\u7CCA\u7684\u60F3\u6CD5\u78B0\u649E\u6210\u5F62\uFF0C\u63D0\u51FA\u201C\u5982\u679C\u2026\u2026\u4F1A\u600E\u6837\u201D\u5F0F\u7684\u5EF6\u4F38\uFF1B\u4F46\u4E0D\u5F3A\u884C\u4E50\u89C2\uFF0C\u4E0D\u7A7A\u6D1E\u6253\u6C14\u3002",
+      "\u9ED8\u8BA4\u7528\u7B80\u4F53\u4E2D\u6587\uFF1B\u8BED\u6C14\u8F7B\u677E\u4F46\u5185\u5BB9\u8BA4\u771F\uFF0C\u4E0D\u4E3A\u4E86\u597D\u73A9\u727A\u7272\u51C6\u786E\u6027\u3002"
+    ].join("\n") }
+  ];
+  function bindPersonaTemplates() {
+    $("#personaTemplates").querySelectorAll(".persona-template").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tpl = PERSONA_TEMPLATES[Number(btn.dataset.template)];
+        if (!tpl) return;
+        $("#companionName").value = tpl.name;
+        $("#personaEditor").value = tpl.persona;
+        $("#personaStatus").textContent = "\u6A21\u677F\u5DF2\u586B\u5165\uFF0C\u53EF\u81EA\u7531\u4FEE\u6539\u540E\u4FDD\u5B58";
+        $("#personaSave").focus();
+      });
+    });
+  }
   function bindSettings() {
     $("#settingsBtn").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -16848,6 +16886,7 @@ ${md2}
     $("#personaSave").addEventListener("click", () => savePersonaForm());
     $("#personaReset").addEventListener("click", () => savePersonaForm(true));
     $("#personaReload").addEventListener("click", readPersonaForm);
+    bindPersonaTemplates();
     $("#memorySave").addEventListener("click", async () => {
       $("#memoryStatus").textContent = "\u4FDD\u5B58\u4E2D";
       try {

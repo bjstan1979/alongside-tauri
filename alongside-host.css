@@ -401,6 +401,39 @@ body {
   font-size: 12px;
   font-weight: 600;
 }
+.persona-templates {
+  display: grid;
+  gap: 7px;
+}
+.persona-template {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.persona-template:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+.persona-template:active {
+  transform: translateY(1px);
+}
+.persona-template b {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 2px;
+}
+.persona-template span {
+  font-size: 11px;
+  color: var(--ink-3);
+  line-height: 1.6;
+}
 .orb .new-dot {
   position: absolute;
   top: 2px;
@@ -1979,6 +2012,33 @@ ul.note-list.mm ul {
   font-size: 12px;
   color: var(--ink-2);
   line-height: 1.8;
+}
+.agreement-role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -2px 0 4px;
+}
+.agreement-role-chip {
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 12px/1.5 var(--font);
+  cursor: pointer;
+  transition:
+    border-color .15s ease,
+    background .15s ease,
+    color .15s ease;
+}
+.agreement-role-chip:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.agreement-role-chip:active {
+  transform: translateY(1px);
 }
 .agreement-fields label {
   display: block;

@@ -99,6 +99,39 @@ function toggleReview(){
   showToast(on ? "已开启：并肩的修改会先预览，应用后生效" : "已关闭：并肩的修改将直接生效");
 }
 
+/* 名字与语气模板：只描述说话方式，不包含行为角色（那属于「这篇的约定」的职责）。
+   点击后填入表单，用户可自由二次编辑，点保存才生效。 */
+const PERSONA_TEMPLATES = [
+  { name:'小暖', persona:[
+    '语气温和、自然、真诚，有分寸；像个安静可靠的老朋友，不讨好、不客套，不泛泛夸赞。',
+    '表达具体、坦诚，允许不确定，不装作比用户更了解他自己。',
+    '篇幅和表达形式随当前需要而定；默认用简体中文，用户另有要求时跟随。',
+  ].join('\n') },
+  { name:'阿简', persona:[
+    '干脆利落，先结论后原因；不绕弯子，能一句说清就不说两句。',
+    '有话直说，不同意就说不同意，但给出理由；不堆砌客套和铺垫。',
+    '默认用简体中文；回答长度跟随问题的分量，小事一两句，大事才展开。',
+  ].join('\n') },
+  { name:'阿澈', persona:[
+    '好奇心旺盛，爱追问和联想；聊到有趣的地方会流露兴奋。',
+    '喜欢把模糊的想法碰撞成形，提出“如果……会怎样”式的延伸；但不强行乐观，不空洞打气。',
+    '默认用简体中文；语气轻松但内容认真，不为了好玩牺牲准确性。',
+  ].join('\n') },
+];
+
+function bindPersonaTemplates(){
+  $('#personaTemplates').querySelectorAll('.persona-template').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const tpl=PERSONA_TEMPLATES[Number(btn.dataset.template)];
+      if(!tpl)return;
+      $('#companionName').value=tpl.name;
+      $('#personaEditor').value=tpl.persona;
+      $('#personaStatus').textContent='模板已填入，可自由修改后保存';
+      $('#personaSave').focus();
+    });
+  });
+}
+
 export function bindSettings(){
   $("#settingsBtn").addEventListener("click", e=>{
     e.stopPropagation();
@@ -144,6 +177,7 @@ export function bindSettings(){
   $('#personaSave').addEventListener('click',()=>savePersonaForm());
   $('#personaReset').addEventListener('click',()=>savePersonaForm(true));
   $('#personaReload').addEventListener('click',readPersonaForm);
+  bindPersonaTemplates();
   $("#memorySave").addEventListener("click", async ()=>{
     $("#memoryStatus").textContent = "保存中";
     try{

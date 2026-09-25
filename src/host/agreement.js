@@ -101,8 +101,17 @@ async function openAgreement(){
 }
 
 export function bindAgreement(){
-  for(const role of WRITING_ROLES){const option=document.createElement('option');option.value=role.label;$('#agreementRoles').append(option);}
-  $('#agreementForm').elements.companion_role.addEventListener('input',renderRoleHelp);
+  /* 陪伴方式选择：chips 点击填入（替代 datalist——桌面版弹层交互不可靠，且已有值时
+     建议列表被子串过滤成空，看起来就是“选不了”）；输入框仍可自由填写。 */
+  const roleInput=$('#agreementForm').elements.companion_role;
+  $('#agreementRoles').replaceChildren(...WRITING_ROLES.map(role=>{
+    const chip=document.createElement('button');
+    chip.type='button';chip.className='agreement-role-chip';chip.textContent=role.label;
+    chip.title=role.help;
+    chip.addEventListener('click',()=>{roleInput.value=role.label;roleInput.dispatchEvent(new Event('input',{bubbles:true}));roleInput.focus();});
+    return chip;
+  }));
+  roleInput.addEventListener('input',renderRoleHelp);
   $("#agreementBtn").addEventListener("click", openAgreement);
   $("#agreementReload").addEventListener("click", openAgreement);
   $("#agreementClose").addEventListener("click", () => $("#agreementDialog").close());

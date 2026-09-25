@@ -175,6 +175,13 @@ body{
 .b-activity[hidden]{ display:none; }
 .orb[aria-busy="true"]{ border-color:var(--accent); }
 .identity-label{ display:block; margin:14px 0 7px; color:var(--ink-2); font-size:12px; font-weight:600; }
+/* 名字与语气模板卡：选中即填入表单，可二次编辑 */
+.persona-templates{ display:grid; gap:7px; }
+.persona-template{ display:block; width:100%; text-align:left; padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); cursor:pointer; transition:border-color .15s ease, background .15s ease; }
+.persona-template:hover{ border-color:var(--accent-line); background:var(--accent-soft); }
+.persona-template:active{ transform:translateY(1px); }
+.persona-template b{ display:block; font-size:12.5px; margin-bottom:2px; }
+.persona-template span{ font-size:11px; color:var(--ink-3); line-height:1.6; }
 .orb .new-dot{
   position:absolute; top: 2px; right: 2px;
   width: 10px; height: 10px; border-radius: 50%;
@@ -768,6 +775,11 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 #agreementForm{ display:flex; flex-direction:column; max-height:calc(100dvh - 34px); }
 .agreement-fields{ padding:20px 28px; overflow:auto; }
 .agreement-hint{ font-size:12px; color:var(--ink-2); line-height:1.8; }
+/* 陪伴方式快捷选项：点击填入输入框，可再自由编辑 */
+.agreement-role-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:-2px 0 4px; }
+.agreement-role-chip{ padding:4px 11px; border:1px solid var(--line); border-radius:999px; background:var(--paper); color:var(--ink-2); font:12px/1.5 var(--font); cursor:pointer; transition:border-color .15s ease, background .15s ease, color .15s ease; }
+.agreement-role-chip:hover{ border-color:var(--accent-line); background:var(--accent-soft); color:var(--accent); }
+.agreement-role-chip:active{ transform:translateY(1px); }
 .agreement-fields label{ display:block; font-size:12px; margin-top:17px; }
 .agreement-fields input,.agreement-fields textarea{ display:block; width:100%; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:10px 12px; margin-top:7px; font:13px/1.7 var(--font); resize:vertical; }
 .agreement-fields :is(input,textarea):focus{ outline:2px solid var(--accent-line); border-color:var(--accent); }
