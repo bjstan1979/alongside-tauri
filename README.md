@@ -6,6 +6,8 @@
 
 并肩是一个本地部署的 AI 陪伴笔记工作区：你掌握作品的方向，AI 陪你讨论与推敲；值得留下的回应由你收进正文，「来路」见证作品怎样一步步成形。正文使用 BlockNote 编辑器，对话住在可自由拖动、缩放、收起的悬浮气泡里，不强制停靠。
 
+它当前给谁、三个核心场景是什么、新功能按什么标准取舍，以[产品叙事](docs/product-narrative.md)为准。
+
 它目前是自部署应用，不是云端托管服务。笔记可在未连接模型时编辑；AI、网络搜索与后台任务各有外部服务依赖。成员通过独立访问令牌使用各自的数据空间，不是多人实时共编同一篇笔记。
 
 ## 能做什么
@@ -271,4 +273,4 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 - 上手与管理：[第一篇笔记／结束练习](docs/first-note.md)、[成员与管理员](docs/member-access.md)、[数据保护与恢复](docs/data-protection.md)、[HTTPS 部署](docs/https.md)。
 - 使用与功能：[Google OAuth](docs/antigravity.md)、[资料共读](docs/reference-reading.md)、[后台任务](docs/planned-tasks.md)、[阅读记忆](docs/reading-memory.md)、[来路](docs/history-browser.md)、[参与模式](docs/companion-modes.md)、[导图](docs/diagram-theme.md)。
 - 架构与维护：[宿主模块](docs/host-modules.md)、[结构化持久化](docs/structured-persistence.md)、[编辑架构](docs/workspace-edit-architecture.md)、[上下文完整性](docs/context-integrity.md)、[依赖升级](docs/upgrade-policy.md)。
-- 设计与历史：[产品方向](docs/product-direction.md)、[设计决策](docs/design-decisions.md)、[修订账本设计](docs/note-lifecycle-design.md)。审计、迁移和验收记录在 [docs 索引](docs/README.md)，反映各自编写时的状态，不代替当前源码和测试。
+- 设计与历史：[产品叙事（取舍裁判）](docs/product-narrative.md)、[产品方向](docs/product-direction.md)、[设计决策](docs/design-decisions.md)、[修订账本设计](docs/note-lifecycle-design.md)。审计、迁移和验收记录在 [docs 索引](docs/README.md)，反映各自编写时的状态，不代替当前源码和测试。
