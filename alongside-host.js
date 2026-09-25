@@ -21459,7 +21459,6 @@ ${md2}
       try {
         const d = await call(), attention = !!(d.error || d.nasError || d.stateError);
         $("#adminSettings").title = attention ? "\u7BA1\u7406\u5458\u5165\u53E3 \xB7 \u5907\u4EFD\u9700\u8981\u68C0\u67E5\uFF0C\u5199\u4F5C\u4E0D\u53D7\u5F71\u54CD" : "\u6210\u5458\u4EE4\u724C \xB7 \u6570\u636E\u4E0E\u5907\u4EFD";
-        $("#adminSettings").dataset.attention = String(attention);
         $("#adminOpenBackups").title = attention ? "\u5907\u4EFD\u9700\u8981\u68C0\u67E5" : d.enabled ? "\u81EA\u52A8\u5907\u4EFD\u5DF2\u5F00\u542F" : "\u81EA\u52A8\u5907\u4EFD\u5C1A\u672A\u5F00\u542F";
       } catch {
       }

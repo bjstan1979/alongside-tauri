@@ -38,6 +38,5 @@ body:has(#practiceGuide:not([hidden])) .page{height:calc(100dvh - var(--toolbar-
 .settings-home > .settings-item{padding:9px 12px}
 .settings-utilities{display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
 .settings-utilities .settings-item{flex:1;min-width:0;gap:6px;padding:6px 8px;font-size:12px;border-color:transparent}
-#adminSettings[data-attention=true]{color:var(--danger,#b45309);border-color:currentColor}
 @media(max-width:900px){.practice-guide{margin:16px 12px 0;width:calc(100% - 24px)}}
 @media(max-width:680px){.learning-dialog{padding:20px}.welcome-dialog{padding:28px 24px}.help-layout{grid-template-columns:1fr;gap:16px}.help-layout nav{flex-direction:row;overflow-x:auto;padding-bottom:8px}.help-layout nav button{white-space:nowrap}.learning-dialog footer{flex-wrap:wrap}}

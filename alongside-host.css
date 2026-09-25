@@ -4237,10 +4237,6 @@ body:has(#practiceGuide:not([hidden])) .page {
   font-size: 12px;
   border-color: transparent;
 }
-#adminSettings[data-attention=true] {
-  color: var(--danger,#b45309);
-  border-color: currentColor;
-}
 @media (max-width: 900px) {
   .practice-guide {
     margin: 16px 12px 0;

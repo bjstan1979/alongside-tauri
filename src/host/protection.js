@@ -53,6 +53,6 @@ export function bindProtection(){
   };
   $('#settingsBtn').addEventListener('click',async()=>{
     if($('#adminSettings').hidden)return;
-    try{const d=await call(),attention=!!(d.error||d.nasError||d.stateError);$('#adminSettings').title=attention?'管理员入口 · 备份需要检查，写作不受影响':'成员令牌 · 数据与备份';$('#adminSettings').dataset.attention=String(attention);$('#adminOpenBackups').title=attention?'备份需要检查':d.enabled?'自动备份已开启':'自动备份尚未开启';}catch{}
+    try{const d=await call(),attention=!!(d.error||d.nasError||d.stateError);$('#adminSettings').title=attention?'管理员入口 · 备份需要检查，写作不受影响':'成员令牌 · 数据与备份';$('#adminOpenBackups').title=attention?'备份需要检查':d.enabled?'自动备份已开启':'自动备份尚未开启';}catch{}
   });
 }
