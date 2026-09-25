@@ -21001,6 +21001,7 @@ ${md2}
   var view = "materials";
   var openedRun = null;
   var runSignature = "";
+  var armedDelete = null;
   var refreshing = false;
   var readerSequence = 0;
   var listSignature = "";
@@ -21090,9 +21091,10 @@ ${md2}
         const selected = isReferencePending(r.id);
         const attach = button(selected ? "\u53D6\u6D88\u5F15\u7528" : "\u5F15\u7528", () => toggleReferencePending(r.id), "material-select");
         attach.setAttribute("aria-label", (selected ? "\u53D6\u6D88\u672C\u6B21\u5F15\u7528" : "\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u5F15\u7528") + "\uFF1A" + r.title);
+        const consequence = r.shared ? "\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : r.origin_task_run ? "\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : "\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002";
         const remove = button("\u5220\u9664", async () => {
-          const consequence = r.shared ? "\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : r.origin_task_run ? "\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : "\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002";
           if (remove.dataset.armed !== "1") {
+            armedDelete = { id: r.id, expires: Date.now() + 3e3 };
             remove.dataset.armed = "1";
             remove.classList.add("arm");
             remove.title = "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002" + consequence;
@@ -21101,24 +21103,45 @@ ${md2}
             setTimeout(() => {
               if (remove.isConnected && remove.dataset.armed === "1") {
                 remove.dataset.armed = "0";
-                remove.classList.remove("arm");
-                remove.title = "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + r.title;
-                remove.textContent = "\u5220\u9664";
-                remove.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + r.title);
+                disarmDelete(remove, r.title);
+                if (armedDelete && armedDelete.id === r.id) armedDelete = null;
               }
             }, 3e3);
             return;
           }
           remove.dataset.armed = "0";
+          if (armedDelete && armedDelete.id === r.id) armedDelete = null;
           await deleteReference(r.id);
         }, "material-delete");
         remove.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + r.title);
+        if (armedDelete && armedDelete.id === r.id) {
+          if (Date.now() < armedDelete.expires) {
+            remove.dataset.armed = "1";
+            remove.classList.add("arm");
+            remove.title = "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002" + consequence;
+            remove.textContent = "\u786E\u8BA4\u5220\u9664";
+            remove.setAttribute("aria-label", "\u786E\u8BA4\u5220\u9664\uFF1A" + r.title);
+            setTimeout(() => {
+              if (remove.isConnected && remove.dataset.armed === "1") {
+                remove.dataset.armed = "0";
+                disarmDelete(remove, r.title);
+                if (armedDelete && armedDelete.id === r.id) armedDelete = null;
+              }
+            }, armedDelete.expires - Date.now());
+          } else armedDelete = null;
+        }
         actions.append(attach, remove);
         row.append(item, actions);
         box.append(row);
       }
     }
     if (!box.childElementCount) box.append(el("p", "materials-empty", q ? "\u6CA1\u6709\u5339\u914D\u7684\u8D44\u6599\u3002" : "\u628A\u4E66\u3001\u56FE\u7247\u6216\u6458\u5F55\u653E\u5728\u8FD9\u91CC\u3002\u4EFB\u52A1\u5B8C\u6210\u540E\u7684\u6210\u679C\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u4F1A\u76F4\u63A5\u5199\u8FDB\u6B63\u6587\u3002"));
+  }
+  function disarmDelete(btn, title) {
+    btn.classList.remove("arm");
+    btn.title = "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + title;
+    btn.textContent = "\u5220\u9664";
+    btn.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + title);
   }
   async function runAgain(t, due) {
     await request3("/run", { id: t.id, ...due !== void 0 ? { due_at: due } : {} });

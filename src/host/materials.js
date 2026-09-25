@@ -10,6 +10,9 @@ import { diffRevisionText } from '../revision-diff.js';
 import {toolSaveNote} from './workspace.js';
 
 let materials=[],tasks=[],runs=[],owner='',sequence=0,view='materials',openedRun=null,runSignature='';
+/* 两击删除的武装状态：挂在模块级而非 DOM，避免 3 秒轮询重渲染时丢失
+   （任务运行中时 run 计数频繁变化，列表频繁重建，会打断正在进行的确认） */
+let armedDelete=null;
 let refreshing=false,readerSequence=0,listSignature='';
 const statusNames={queued:'排队中',scheduled:'已安排',running:'执行中',retrying:'等待重试',awaiting_confirmation:'等待确认',paused:'已暂停',completed:'已完成',failed:'失败',cancelled:'已停止',interrupted:'已中断',missed:'已跳过'};
 const pending=s=>['queued','scheduled','running','retrying','awaiting_confirmation','paused'].includes(s);
@@ -59,17 +62,27 @@ function renderMaterials(){
       const selected=isReferencePending(r.id);
       const attach=button(selected?'取消引用':'引用',()=>toggleReferencePending(r.id),'material-select');
       attach.setAttribute('aria-label',(selected?'取消本次引用':'在下一条消息引用')+'：'+r.title);
+      const consequence=r.shared?'历史引用的原件仍保留。':r.origin_task_run?'对应任务记录和成果原件仍保留。':'原文件会被删除，无法从资料库恢复。';
       const remove=button('删除',async()=>{
-        const consequence=r.shared?'历史引用的原件仍保留。':r.origin_task_run?'对应任务记录和成果原件仍保留。':'原文件会被删除，无法从资料库恢复。';
-        if(remove.dataset.armed!=='1'){remove.dataset.armed='1';remove.classList.add('arm');remove.title='再次点击确认删除。'+consequence;remove.textContent='确认删除';remove.setAttribute('aria-label','确认删除：'+r.title);setTimeout(()=>{if(remove.isConnected&&remove.dataset.armed==='1'){remove.dataset.armed='0';remove.classList.remove('arm');remove.title='从资料库删除：'+r.title;remove.textContent='删除';remove.setAttribute('aria-label','从资料库删除：'+r.title);}},3000);return;}
-        remove.dataset.armed='0';
+        if(remove.dataset.armed!=='1'){armedDelete={id:r.id,expires:Date.now()+3000};remove.dataset.armed='1';remove.classList.add('arm');remove.title='再次点击确认删除。'+consequence;remove.textContent='确认删除';remove.setAttribute('aria-label','确认删除：'+r.title);setTimeout(()=>{if(remove.isConnected&&remove.dataset.armed==='1'){remove.dataset.armed='0';disarmDelete(remove,r.title);if(armedDelete&&armedDelete.id===r.id)armedDelete=null;}},3000);return;}
+        remove.dataset.armed='0';if(armedDelete&&armedDelete.id===r.id)armedDelete=null;
         await deleteReference(r.id);
       },'material-delete');
       remove.setAttribute('aria-label','从资料库删除：'+r.title);
+      /* 轮询重建后恢复未过期的武装态（含剩余倒计时）；行已消失则丢弃 */
+      if(armedDelete&&armedDelete.id===r.id){
+        if(Date.now()<armedDelete.expires){
+          remove.dataset.armed='1';remove.classList.add('arm');remove.title='再次点击确认删除。'+consequence;remove.textContent='确认删除';remove.setAttribute('aria-label','确认删除：'+r.title);
+          setTimeout(()=>{if(remove.isConnected&&remove.dataset.armed==='1'){remove.dataset.armed='0';disarmDelete(remove,r.title);if(armedDelete&&armedDelete.id===r.id)armedDelete=null;}},armedDelete.expires-Date.now());
+        }else armedDelete=null;
+      }
       actions.append(attach,remove);row.append(item,actions);box.append(row);
     }
   }
   if(!box.childElementCount)box.append(el('p','materials-empty',q?'没有匹配的资料。':'把书、图片或摘录放在这里。任务完成后的成果也会留在这里，不会直接写进正文。'));
+}
+function disarmDelete(btn,title){
+  btn.classList.remove('arm');btn.title='从资料库删除：'+title;btn.textContent='删除';btn.setAttribute('aria-label','从资料库删除：'+title);
 }
 async function runAgain(t,due){await request('/run',{id:t.id,...(due!==undefined?{due_at:due}:{})});await refresh();}
 function renderTasks(){

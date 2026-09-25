@@ -1,7 +1,7 @@
 'use strict';
 /* popup：点击扩展图标 → 抓当前标签页 → 预览 → 直接上传到本地并肩的当前笔记资料库。
    桥地址探测 8787–8790（桌面版端口顺延）；令牌存 chrome.storage.local，粘一次即可。 */
-const PORTS = [8787, 8788, 8789, 8790];
+const PORTS = [8787, 8788, 8789, 8790, 8791, 8792, 8793, 8794, 8795, 8796];
 const $ = id => document.getElementById(id);
 
 let bridgeBase = '';

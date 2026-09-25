@@ -35,6 +35,17 @@ const ROOT = __dirname;
    一致（数据与代码同目录），systemd 等既有部署不受影响。 */
 const DATA = process.env.ALONGSIDE_DATA_DIR ? path.resolve(process.env.ALONGSIDE_DATA_DIR) : ROOT;
 if(DATA !== ROOT){ try{ fs.mkdirSync(DATA,{recursive:true}); }catch(e){} }
+/* 临时目录副本孤儿自杀：回归测试把桥搭贝到 os.tmpdir() 下运行，当测试进程被外部
+   timeout/SIGTERM 杀死时（finally 不执行），子进程会作为孤儿无限存活。检测到父进程
+   已死亡（PPID 变为 1）即自退。生产副本在仓库/安装目录，不受影响。轮询间隔 30s，
+   孤儿最多多活半分钟。 */
+if(ROOT.startsWith(os.tmpdir()) && process.ppid === 1){
+  console.error('[bridge] 临时副本检测到父进程已退出，自杀退出（回归测试进程被外部杀死的孤儿）');
+  process.exit(0);
+}
+if(ROOT.startsWith(os.tmpdir())){
+  setInterval(()=>{ if(process.ppid === 1){ console.error('[bridge] 临时副本父进程已退出，自动退出'); process.exit(0); } },30000).unref();
+}
 // Validate TLS before opening the database or any listener. A partial/broken
 // configuration must never silently fall back to an HTTP-only deployment.
 const TLS_KEY = process.env.ALONGSIDE_TLS_KEY;
@@ -614,7 +625,7 @@ route('POST','/api/note-pages/delete',async({req,res,USER})=>{
 });
 installReferences({db,route,readBody,json});
 installContext({db,route,readBody,json});
-installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
+const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   writeWake:(t,r,text,at)=>{
     const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=? AND session=?').get(t.user,t.note_uid,t.origin_session);
@@ -1330,6 +1341,12 @@ for(const {server, protocol, port} of listeners){
   };
   tryListen(port);
 }
+/* 退出时回收后台设施：保护定时器与备份 worker、任务调度定时器与运行中任务中止。
+   两个安装器都返回 close()，此前未接线；SIGKILL 之外的所有退出路径都会走到。 */
+const shutdown=()=>{try{protection.close();}catch(e){}try{tasks.close();}catch(e){}};
+process.once('exit',shutdown);
+process.once('SIGTERM',()=>{shutdown();process.exit(0);});
+process.once('SIGINT',()=>{shutdown();process.exit(0);});
 log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
 log("访问令牌:", BRIDGE_TOKEN);
 log("  ↑ 浏览器首次打开页面时粘贴一次即可（长期保存在桥接目录 .alongside-token，环境变量 ALONGSIDE_TOKEN 可覆盖）");

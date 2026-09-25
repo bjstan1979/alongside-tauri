@@ -1,5 +1,6 @@
 'use strict';
-const APP_HOSTS = new Set(['localhost:8443','127.0.0.1:8443','192.168.0.70:8443','localhost:8787','127.0.0.1:8787','localhost:8788','127.0.0.1:8788','localhost:8789','127.0.0.1:8789','localhost:8790','127.0.0.1:8790']);
+/* 端口范围与服务端顺延上限对齐：alongside-bridge.js 默认 8787 起最多尝试 10 个端口（至 8796，ALONGSIDE_PORT_ATTEMPTS 可调） */
+const APP_HOSTS = new Set(['localhost:8443','127.0.0.1:8443','192.168.0.70:8443',...[8787,8788,8789,8790,8791,8792,8793,8794,8795,8796].flatMap(p=>['localhost:'+p,'127.0.0.1:'+p])]);
 let lastBrowserWindowId = null;
 function allowedApp(sender) {
   try {
