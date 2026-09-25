@@ -124,6 +124,9 @@ async function createWindow(){
     if(!quitting){ e.preventDefault(); win.hide(); return; }
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
+    /* 同源链接（如来路里的历史图片 /images/...）在应用内新窗口打开：
+       共享会话与图片凭据 cookie；外部网址才交给系统浏览器。 */
+    if(url.startsWith(ready.base+'/'))return { action:'allow', overrideBrowserWindowOptions:{ autoHideMenuBar:true, webPreferences:{ preload:path.join(__dirname,'preload.js'), additionalArguments:['--alongside-token='+ready.token] } } };
     if(/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
