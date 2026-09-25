@@ -17768,9 +17768,28 @@ ${md2}
       if (isGenerationStopped(err)) throw err;
       dlogErr("tool", "\u5DE5\u5177\u540E\u7EED\u8BF7\u6C42\u5931\u8D25: " + (err.message || err));
       if (err.code === "CONTENT_BLOCKED") addAIMsg({ body: friendlyError(err), meta: { kind: "tool_result", ok: false } });
-      else offerToolContinuation(ctx, "\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u540E\u7EED\u6A21\u578B\u8BF7\u6C42\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), (next) => continueToolCalls(next, normalized, 0));
+      else if (err.retrySafe === true && !(ctx.autoRetries >= 2)) {
+        const attempt = (ctx.autoRetries ?? 0) + 1, waitMs = 15e3 * 2 ** (attempt - 1);
+        ctx.autoRetries = attempt;
+        const waitUI = ctx.toolUI?.status("\u6A21\u578B\u9650\u6D41\u4E2D\uFF0C" + Math.round(waitMs / 1e3) + "\u79D2\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C" + attempt + "/2\u6B21\uFF09\u2026") || null;
+        try {
+          await new Promise((resolve, reject) => {
+            const t = setTimeout(resolve, waitMs);
+            ctx.signal?.addEventListener("abort", () => {
+              clearTimeout(t);
+              reject(ctx.signal.reason);
+            }, { once: true });
+          });
+        } catch (abortErr) {
+          if (isGenerationStopped(abortErr)) throw abortErr;
+          return;
+        }
+        dlogErr("tool", "\u9650\u6D41\u9000\u907F\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C" + attempt + "\u6B21\uFF09");
+        return continueToolCalls(ctx, normalized, depth);
+      } else offerToolContinuation(ctx, "\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u540E\u7EED\u6A21\u578B\u8BF7\u6C42\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), (next) => continueToolCalls(next, normalized, 0));
       return;
     }
+    ctx.autoRetries = 0;
     clearWait?.();
     if (followup.toolCalls?.length) {
       if (followup.reasoning) addAIMsg({ body: "", meta: { kind: "tool_calls", reasoning: followup.reasoning }, skipLog: true });
@@ -17931,10 +17950,16 @@ ${md2}
             msg = JSON.parse(errBody).error;
           } catch {
           }
-          throw new Error(typeof msg === "string" ? msg : "Google \u6A21\u578B\u8BF7\u6C42\u5931\u8D25\uFF08HTTP " + res.status + "\uFF09\u3002");
+          const err2 = new Error(typeof msg === "string" ? msg : "Google \u6A21\u578B\u8BF7\u6C42\u5931\u8D25\uFF08HTTP " + res.status + "\uFF09\u3002");
+          err2.status = res.status;
+          err2.retrySafe = res.status === 429;
+          throw err2;
         }
         dlogErr("callRealAPI", "HTTP " + res.status + " body: " + errBody.slice(0, 300));
-        throw new Error("HTTP " + res.status);
+        const err = new Error("HTTP " + res.status);
+        err.status = res.status;
+        err.retrySafe = res.status === 429;
+        throw err;
       }
       if (!onDelta) {
         const data = await res.json();

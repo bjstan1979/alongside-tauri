@@ -121,10 +121,14 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(webContract.isContentBlocked(errBody))throw blockedError();
     if(c.provider === 'antigravity'){
       let msg;try{msg=JSON.parse(errBody).error;}catch{}
-      throw new Error(typeof msg==='string'?msg:'Google 模型请求失败（HTTP '+res.status+'）。');
+      const err = new Error(typeof msg==='string'?msg:'Google 模型请求失败（HTTP '+res.status+'）。');
+      err.status=res.status;err.retrySafe=res.status===429; /* 与服务端 retrySafe 同口径，工具续轮自动退避重试用 */
+      throw err;
     }
     dlogErr("callRealAPI", "HTTP " + res.status + " body: " + errBody.slice(0, 300));
-    throw new Error("HTTP " + res.status);
+    const err = new Error("HTTP " + res.status);
+    err.status=res.status;err.retrySafe=res.status===429; /* 429 限流可安全重试 */
+    throw err;
   }
   if(!onDelta){
     const data = await res.json();

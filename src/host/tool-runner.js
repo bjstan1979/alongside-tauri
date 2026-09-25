@@ -162,9 +162,20 @@ async function continueToolCalls(ctx,normalized,depth){
     if(isGenerationStopped(err)) throw err;
     dlogErr("tool", "工具后续请求失败: " + (err.message || err));
     if(err.code==='CONTENT_BLOCKED')addAIMsg({body:friendlyError(err),meta:{kind:'tool_result',ok:false}});
+    else if(err.retrySafe===true && !(ctx.autoRetries>=2)){
+      /* 429 限流：自动指数退避重试（15s/45s），与任务系统同策略；重试不重复工具，只重发后续模型请求 */
+      const attempt=(ctx.autoRetries??0)+1,waitMs=15000*2**(attempt-1);
+      ctx.autoRetries=attempt;
+      const waitUI=ctx.toolUI?.status('模型限流中，'+Math.round(waitMs/1000)+'秒后自动重试（第'+attempt+'/2次）…')||null;
+      try{ await new Promise((resolve,reject)=>{ const t=setTimeout(resolve,waitMs); ctx.signal?.addEventListener('abort',()=>{clearTimeout(t);reject(ctx.signal.reason);},{once:true}); }); }
+      catch(abortErr){ if(isGenerationStopped(abortErr)) throw abortErr; return; }
+      dlogErr("tool", "限流退避后自动重试（第"+attempt+"次）");
+      return continueToolCalls(ctx,normalized,depth);
+    }
     else offerToolContinuation(ctx,'工具已执行，后续模型请求未完成：'+friendlyError(err),next=>continueToolCalls(next,normalized,0));
     return;
   }
+  ctx.autoRetries=0; /* 成功后重置重试计数，后续轮次各自有完整预算 */
   clearWait?.();
   if(followup.toolCalls?.length){
     if(followup.reasoning)addAIMsg({body:'',meta:{kind:'tool_calls',reasoning:followup.reasoning},skipLog:true});

@@ -175,19 +175,26 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
 
   script.push(editStep('网络续接不重复落笔'),{error:429},{text:'网络续接完成'});
   await ask('请写一点内容，然后继续说明');
-  const retry=page.getByRole('button',{name:'继续完成',exact:true}).last();
-  check('工具后网络失败保留已完成的修改',(await page.evaluate(()=>noteToMarkdown())).split('网络续接不重复落笔').length===2&&await retry.isVisible());
-  await retry.click();await page.waitForFunction(()=>!state.generating);
-  check('网络继续只重试模型，不重跑已完成工具',(await page.evaluate(()=>noteToMarkdown())).split('网络续接不重复落笔').length===2&&(await page.locator('#bThread').innerText()).includes('网络续接完成'));
+  /* 429 限流现在自动退避重试（15s），不再弹“继续完成”按钮；直接等自动续接完成 */
+  await page.waitForFunction(()=>!state.generating,null,{timeout:30000});
+  check('工具后限流自动退避重试且保留已完成的修改',(await page.evaluate(()=>noteToMarkdown())).split('网络续接不重复落笔').length===2);
+  check('自动重试只重发模型请求，不重跑已完成工具',(await page.evaluate(()=>noteToMarkdown())).split('网络续接不重复落笔').length===2&&(await page.locator('#bThread').innerText()).includes('网络续接完成'));
 
-  script.push(readStep(),{error:429},{text:'不得发出这个请求'});
-  await ask('再验证旧继续按钮');const stale=page.getByRole('button',{name:'继续完成',exact:true}).last(),beforeCalls=calls.length;
+  script.push(readStep(),{error:429},{error:429},{error:429},{text:'不得发出这个请求'});
+  /* 三连 429 耗尽自动重试预算（15s+45s）后降级为“继续完成”按钮，旧按钮失效语义不变。
+     自动重试期间 generating 持续 true 超 ask() 的 30s 预算，改用延长等待的专用发送 */
+  await page.fill("#bInput", '再验证旧继续按钮');
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>!state.generating,null,{timeout:120000});
+  const stale=page.getByRole('button',{name:'继续完成',exact:true}).last(),beforeCalls=calls.length;
   await page.evaluate(()=>setEditorHTML('<h1>用户的新内容</h1><p>不执行旧指令</p>'));
   await stale.click();check('正文变化使旧继续按钮失效',await stale.isDisabled()&&calls.length===beforeCalls);
 
-  script.pop(); // Remove the request that the stale button correctly never sent.
-  script.push(readStep(),{error:429},{text:'新的对话已完成'});
-  await ask('暂停后改聊其他事情');
+  script.pop(); // Remove the requests that the stale button correctly never sent.
+  script.push(readStep(),{error:429},{error:429},{error:429},{text:'新的对话已完成'});
+  await page.fill("#bInput", '暂停后改聊其他事情');
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>!state.generating,null,{timeout:120000});
   const oldTurn=page.getByRole('button',{name:'继续完成',exact:true}).last();
   await ask('这是新的用户请求');const afterNewTurn=calls.length;
   await oldTurn.click();
