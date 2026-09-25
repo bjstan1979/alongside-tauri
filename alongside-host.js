@@ -1630,11 +1630,11 @@
     });
     setTimeout(() => ov.querySelector("#tokInput").focus(), 50);
   }
-  async function generateImageAtBridge(prompt2, { signal, aspectRatio = "1:1" } = {}) {
+  async function generateImageAtBridge(prompt, { signal, aspectRatio = "1:1" } = {}) {
     const res = await apiFetch("/api/image", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: prompt2, aspect_ratio: aspectRatio }),
+      body: JSON.stringify({ prompt, aspect_ratio: aspectRatio }),
       signal,
       timeoutMs: 19e4
       // 后端 Google 生图总预算 180s
@@ -1714,6 +1714,45 @@
       document.body.appendChild(d);
       d.showModal();
       yes.focus();
+    });
+  }
+  function askInput(message, { placeholder = "", initial = "" } = {}) {
+    return new Promise((resolve) => {
+      const d = el("dialog", "ask-confirm-dialog");
+      d.append(el("p", "ask-confirm-text", message));
+      const input = el("input", "ask-input-field");
+      input.type = "text";
+      input.placeholder = placeholder;
+      input.value = initial;
+      const row = el("div", "ask-confirm-actions");
+      const no = el("button", "", "\u53D6\u6D88"), yes = el("button", "ask-confirm-yes", "\u786E\u5B9A");
+      no.type = yes.type = "button";
+      let done = false;
+      const close = (v) => {
+        if (done) return;
+        done = true;
+        d.close();
+        d.remove();
+        resolve(v);
+      };
+      no.addEventListener("click", () => close(null));
+      yes.addEventListener("click", () => close(input.value));
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          close(input.value);
+        }
+      });
+      d.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        close(null);
+      });
+      row.append(no, yes);
+      d.append(input, row);
+      document.body.appendChild(d);
+      d.showModal();
+      input.focus();
+      input.select();
     });
   }
   function esc(s) {
@@ -16305,7 +16344,7 @@ ${md2}
       showToast("\u5148\u7B49\u5F53\u524D\u56DE\u5E94\u7ED3\u675F");
       return;
     }
-    const prompt2 = "\u8BF7\u628A\u8FD9\u7BC7\u7B14\u8BB0\u91CD\u6392\u5F97\u66F4\u597D\u770B\uFF1A\u4E0D\u6539\u53D8\u539F\u610F\u3001\u4E0D\u589E\u5220\u89C2\u70B9\uFF1B\u62C6\u5F00\u8FC7\u957F\u7684\u6BB5\u843D\uFF1B\u4E09\u70B9\u4EE5\u4E0A\u5E76\u5217\u7684\u5185\u5BB9\u6574\u7406\u6210\u8868\u683C\u6216\u6E05\u5355\uFF1B\u7ED3\u8BBA\u3001\u63D0\u9192\u3001\u98CE\u9669\u653E\u8FDB [!tip]/[!warn] \u63D0\u793A\u5757\uFF1B\u7EDF\u4E00\u6807\u9898\u5C42\u7EA7\u4E0E\u5BC6\u5EA6\uFF1B\u9AD8\u4EAE\u6700\u591A\u4FDD\u7559\u4E00\u4E24\u5904\u6700\u5173\u952E\u7684\u3002\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u52A8\u4E86\u54EA\u91CC\u3002";
+    const prompt = "\u8BF7\u628A\u8FD9\u7BC7\u7B14\u8BB0\u91CD\u6392\u5F97\u66F4\u597D\u770B\uFF1A\u4E0D\u6539\u53D8\u539F\u610F\u3001\u4E0D\u589E\u5220\u89C2\u70B9\uFF1B\u62C6\u5F00\u8FC7\u957F\u7684\u6BB5\u843D\uFF1B\u4E09\u70B9\u4EE5\u4E0A\u5E76\u5217\u7684\u5185\u5BB9\u6574\u7406\u6210\u8868\u683C\u6216\u6E05\u5355\uFF1B\u7ED3\u8BBA\u3001\u63D0\u9192\u3001\u98CE\u9669\u653E\u8FDB [!tip]/[!warn] \u63D0\u793A\u5757\uFF1B\u7EDF\u4E00\u6807\u9898\u5C42\u7EA7\u4E0E\u5BC6\u5EA6\uFF1B\u9AD8\u4EAE\u6700\u591A\u4FDD\u7559\u4E00\u4E24\u5904\u6700\u5173\u952E\u7684\u3002\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u52A8\u4E86\u54EA\u91CC\u3002";
     state.selection = null;
     hideRef();
     state.activeTurn = newId("turn");
@@ -16313,9 +16352,9 @@ ${md2}
     try {
       beginGenerating();
       await acquireTaskForeground();
-      addUserMsg(prompt2, null, true);
-      await logExchange("user", { text: prompt2, quote: null, meta: { kind: "request" }, status: "complete" });
-      await aiRespond(prompt2, null);
+      addUserMsg(prompt, null, true);
+      await logExchange("user", { text: prompt, quote: null, meta: { kind: "request" }, status: "complete" });
+      await aiRespond(prompt, null);
       saveAll();
     } catch (err) {
       if (isGenerationStopped(err)) showGenerationStopped();
@@ -16375,7 +16414,7 @@ ${md2}
   }
   function bindFormatting() {
     $("#newNoteBtn").addEventListener("click", async () => {
-      const title = prompt("\u65B0\u7B14\u8BB0\u7684\u6807\u9898\uFF1A", "");
+      const title = await askInput("\u65B0\u7B14\u8BB0\u7684\u6807\u9898\uFF1A", { placeholder: "\u672A\u547D\u540D\u7B14\u8BB0" });
       if (title === null) return;
       const out = await toolNewNote(title.trim() || "\u672A\u547D\u540D\u7B14\u8BB0");
       showToast(out.split("\u3002")[0] + "\u3002");
@@ -17311,12 +17350,12 @@ ${md2}
       async run(args) {
         if (window.pmView) {
           const scope = workspaceScope.capture(), signal = state.generationAbort?.signal;
-          const prompt2 = args.prompt || "\u63D2\u753B";
+          const prompt = args.prompt || "\u63D2\u753B";
           const anchorPos = args.anchor_text === "\u951A\u70B91" || args.anchor_text === "\u951A\u70B9 1" ? 1 : args.anchor_text === "\u951A\u70B92" || args.anchor_text === "\u951A\u70B9 2" ? 2 : null;
           const calc = window.__alongsidePM.pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
           if (!calc.ok) return { ok: false, tool: "insert_image", error: calc.error || "\u627E\u4E0D\u5230\u951A\u70B9\u6216\u5B9A\u4F4D\u6BB5\u843D" };
           try {
-            const dataUrl = await generateImageAtBridge(prompt2, { signal, aspectRatio: args.aspect_ratio || "1:1" });
+            const dataUrl = await generateImageAtBridge(prompt, { signal, aspectRatio: args.aspect_ratio || "1:1" });
             signal?.throwIfAborted();
             if (!scope.current()) return { ok: false, tool: "insert_image", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u56FE\u7247\u672A\u63D2\u5165\u3002" };
             let imgSrc = dataUrl;
@@ -18329,9 +18368,9 @@ ${md2}
         hideRef();
         updateWatch();
         if (useRealAPI()) {
-          const prompt2 = "\u8BF7\u7ED3\u5408\u6211\u4EEC\u6B64\u524D\u7684\u8BA8\u8BBA\uFF0C\u91CD\u65B0\u8BFB\u53D6\u5F53\u524D\u9875\u7684\u6700\u65B0\u6B63\u6587\uFF0C\u7528\u4E24\u4E09\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u770B\u5230\u7684\u6838\u5FC3\u5185\u5BB9\u548C\u503C\u5F97\u7EE7\u7EED\u60F3\u7684\u5730\u65B9\uFF1B\u4E0D\u8981\u4FEE\u6539\u6B63\u6587\u3002";
-          await logExchange("user", { text: prompt2, meta: { kind: "request", readOnly: true } });
-          await aiRespond(prompt2, null, { readOnly: true });
+          const prompt = "\u8BF7\u7ED3\u5408\u6211\u4EEC\u6B64\u524D\u7684\u8BA8\u8BBA\uFF0C\u91CD\u65B0\u8BFB\u53D6\u5F53\u524D\u9875\u7684\u6700\u65B0\u6B63\u6587\uFF0C\u7528\u4E24\u4E09\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u770B\u5230\u7684\u6838\u5FC3\u5185\u5BB9\u548C\u503C\u5F97\u7EE7\u7EED\u60F3\u7684\u5730\u65B9\uFF1B\u4E0D\u8981\u4FEE\u6539\u6B63\u6587\u3002";
+          await logExchange("user", { text: prompt, meta: { kind: "request", readOnly: true } });
+          await aiRespond(prompt, null, { readOnly: true });
         } else {
           noModelNotice(true);
         }

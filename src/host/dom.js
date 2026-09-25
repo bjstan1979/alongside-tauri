@@ -65,9 +65,30 @@ function askConfirm(message,confirmText='确认'){
   });
 }
 
+/* 应用内输入对话框：替代原生 prompt（Electron 渲染进程不支持 window.prompt，
+   调用即抛错且无 UI——桌面版“新建笔记”按钮因此完全无响应）。 */
+function askInput(message,{placeholder='',initial=''}={}){
+  return new Promise(resolve=>{
+    const d=el('dialog','ask-confirm-dialog');
+    d.append(el('p','ask-confirm-text',message));
+    const input=el('input','ask-input-field');
+    input.type='text';input.placeholder=placeholder;input.value=initial;
+    const row=el('div','ask-confirm-actions');
+    const no=el('button','','取消'),yes=el('button','ask-confirm-yes','确定');
+    no.type=yes.type='button';
+    let done=false;
+    const close=v=>{if(done)return;done=true;d.close();d.remove();resolve(v);};
+    no.addEventListener('click',()=>close(null));
+    yes.addEventListener('click',()=>close(input.value));
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();close(input.value);}});
+    d.addEventListener('cancel',e=>{e.preventDefault();close(null);});
+    row.append(no,yes);d.append(input,row);document.body.appendChild(d);d.showModal();input.focus();input.select();
+  });
+}
+
 function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 
-export { askConfirm, $, bInput, bSend, bThread, bWatch, bubble, el, esc, firstChars, orb, selBtn, setSecondaryDocument, showToast, timeStr };
+export { askConfirm, askInput, $, bInput, bSend, bThread, bWatch, bubble, el, esc, firstChars, orb, selBtn, setSecondaryDocument, showToast, timeStr };
 
 
 

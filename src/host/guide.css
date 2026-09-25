@@ -37,6 +37,8 @@ body:has(#practiceGuide:not([hidden])) .page{height:calc(100dvh - var(--toolbar-
 .ask-confirm-actions{display:flex;gap:8px;justify-content:flex-end}
 .ask-confirm-actions button{padding:8px 16px;border-radius:9px;border:1px solid var(--line,#8886);background:var(--paper,#fff);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .ask-confirm-actions .ask-confirm-yes{background:#b45309;border-color:#b45309;color:#fff}
+.ask-input-field{display:block;width:100%;box-sizing:border-box;margin:0 0 16px;padding:9px 12px;border:1px solid var(--line,#8886);border-radius:9px;background:var(--paper,#fff);color:var(--ink);font:inherit;font-size:13.5px;outline:none}
+.ask-input-field:focus{border-color:#b45309;box-shadow:0 0 0 2px rgba(180,83,9,.12)}
 .nas-field{display:block;margin:10px 0;font-size:13px;color:var(--ink-2)}
 .nas-field input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1px solid var(--line,#8886);border-radius:8px;background:var(--paper,#fff);color:var(--ink);font:inherit;font-size:13px}
 .settings{max-height:calc(100dvh - 84px);overflow:auto}

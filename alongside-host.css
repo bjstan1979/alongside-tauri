@@ -4289,6 +4289,24 @@ body:has(#practiceGuide:not([hidden])) .page {
   border-color: #b45309;
   color: #fff;
 }
+.ask-input-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 16px;
+  padding: 9px 12px;
+  border: 1px solid var(--line,#8886);
+  border-radius: 9px;
+  background: var(--paper,#fff);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+.ask-input-field:focus {
+  border-color: #b45309;
+  box-shadow: 0 0 0 2px rgba(180, 83, 9, .12);
+}
 .nas-field {
   display: block;
   margin: 10px 0;

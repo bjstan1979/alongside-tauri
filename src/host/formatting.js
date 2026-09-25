@@ -1,6 +1,6 @@
 // formatting: host-page module. See docs/host-modules.md for ownership and startup.
 import { aiRespond } from './chat.js';
-import { $, showToast } from './dom.js';
+import { $, askInput, showToast } from './dom.js';
 import { loadMDFile } from './export.js';
 import { addUserMsg } from './messages.js';
 import { useRealAPI } from './model-config.js';
@@ -72,7 +72,9 @@ function updateFmtBtnState(){
 
 export function bindFormatting(){
   $("#newNoteBtn").addEventListener("click", async () => {
-    const title = prompt("新笔记的标题：", "");
+    /* Electron 渲染进程无 window.prompt（调用即抛错且无 UI），必须用应用内输入框；
+       toolNewNote 新建的是整本笔记（新 note_uid/新会话/新数据库记录），不是新页。 */
+    const title = await askInput("新笔记的标题：", { placeholder: "未命名笔记" });
     if(title === null) return;   // 取消
     const out = await toolNewNote(title.trim() || "未命名笔记");
     showToast(out.split("。")[0] + "。");
