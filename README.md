@@ -8,6 +8,8 @@
 
 它当前给谁、三个核心场景是什么、新功能按什么标准取舍，以[产品叙事](docs/product-narrative.md)为准。
 
+> **由多个 AI agent 并行开发维护。** 动工前先读完本文末尾的[「给并行 Agent 的开发规范」](#给并行-agent-的开发规范)并全程遵守——每一条都是真实事故换来的。
+
 它目前是自部署应用，不是云端托管服务。笔记可在未连接模型时编辑；AI、网络搜索与后台任务各有外部服务依赖。成员通过独立访问令牌使用各自的数据空间，不是多人实时共编同一篇笔记。
 
 ## 能做什么
@@ -258,6 +260,9 @@ npm run test:protection    # 首次引导、独立练习、备份与隔离恢复
 npm run test:admin         # 成员迁移/权限/令牌管理、练习提前结束与保留笔记
 npm run test:desktop       # 桌面数据目录分离、旧部署不回归、启动器握手
 npm run test:extsave       # 扩展直存：纯函数口径、请求契约与资料面板刷新
+npm run test:deps          # 宿主/编辑器依赖边界门禁（dependency-cruiser）
+npm run test:roundtrip     # Markdown 往返黄金语料（忠实/幂等/结构/黄金四层）
+npm run test:migrate       # 多设备迁移包：导出/校验/暂存/收编/失败保现场
 npm test                   # 构建、单元测试及全部已注册回归
 npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单文件 exe
 ```
@@ -274,3 +279,37 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 - 使用与功能：[Google OAuth](docs/antigravity.md)、[资料共读](docs/reference-reading.md)、[后台任务](docs/planned-tasks.md)、[阅读记忆](docs/reading-memory.md)、[来路](docs/history-browser.md)、[参与模式](docs/companion-modes.md)、[导图](docs/diagram-theme.md)。
 - 架构与维护：[宿主模块](docs/host-modules.md)、[结构化持久化](docs/structured-persistence.md)、[编辑架构](docs/workspace-edit-architecture.md)、[上下文完整性](docs/context-integrity.md)、[依赖升级](docs/upgrade-policy.md)。
 - 设计与历史：[产品叙事（取舍裁判）](docs/product-narrative.md)、[产品方向](docs/product-direction.md)、[设计决策](docs/design-decisions.md)、[修订账本设计](docs/note-lifecycle-design.md)。审计、迁移和验收记录在 [docs 索引](docs/README.md)，反映各自编写时的状态，不代替当前源码和测试。
+
+## 给并行 Agent 的开发规范
+
+本仓库由多个 AI agent 并行开发维护。动工前先读完本节与[产品叙事](docs/product-narrative.md)；以下每一条都有对应的历史事故。
+
+**协作纪律**
+
+1. 开工先 `git log` 摸现状：并行施工是常态，别的 agent 可能刚落提交，不要信上一会话的代码记忆；插编号、改同文件前先确认没人正在做。
+2. 提交按文件名单逐个 `git add`；**禁止 `git add -A` / `git add .`**——宽域 add 会把别人的未跟踪文件扫进你的提交（已发生多次）。
+3. 别人的未跟踪文件（调试脚本等）不要动、不要提交、也不要当作问题上报；产物目录（desktop-dist/）与运行数据（db/token/backups）已在 .gitignore。
+
+**改代码之前**
+
+4. **序列化红线**：动 `docToMarkdown` / `md-import` / 高亮 / 表格 / mindmap 任何一侧，必须先跑 `npm run test:roundtrip`（黄金语料四层断言）；行为变化用 `--bless` 重锁并人工审查 diff，幂等/结构不过会拒绝带病锁定。
+5. **依赖边界**：`npm run test:deps` 是机器门禁（规则在 `.dependency-cruiser.cjs`，约定见 [host-modules](docs/host-modules.md)）；宿主与编辑器岛只经 `window.__alongsidePM` / `__alongsideBN` 契约通信，新增例外须同步该文档。
+6. 改 `src/` 后必须 `npm run build`——`alongside-host/pm/md.js` 是被 git 跟踪的发布产物，产物 diff 提交时不要当垃圾丢弃；**改桥接的 require 清单（新增 alongside-*.js 模块）必须同步全部测试夹具的拷贝列表**（`grep -l "alongside-bridge.js" docs/*.js`），漏一个整套件起不来。
+7. 系统提示词的「操作纪律」段永远冻结；只有用户能改「陪伴人格」。任何需求都不得触碰操作段。
+
+**测试与验证**
+
+8. 新回归进 `package.json` 的 `npm test` 链并配 `npm run test:*` 脚本；隔离实例的 FATAL/异常退出路径必须 finally 杀掉子进程，否则占死端口池、后续套件莫名失败（先 `ss -tlnp | grep 端口段` 查僵尸）。引用测试计数以 package.json 与实测为准，别引旧数字。
+9. 夹具健康检查打 `/api/session`（无令牌回 401 即在线），别依赖 `/`——夹具经常不拷静态文件。
+10. `npm test` 是 `&&` 链：某段失败后要单独补跑剩余套件再下结论；真实模型用例配额耗尽会自动 SKIP（`ALONGSIDE_STRICT_REAL=1` 恢复严格档）。
+11. **生产铁律**：未经隔离实例三轮验证的序列化/写入类改动，绝不直打运行中的 8787 实例；出事以修订账本回滚。改动桥接后 `systemctl --user restart alongside`，只改静态产物不用重启；不要手工起桥抢占 8787（会让 systemd 服务崩溃循环）。
+
+**产品与交互**
+
+12. 功能取舍先过[产品叙事](docs/product-narrative.md)的三问与四条底线；功能数量不是成功指标。
+13. UI 偏好：少弹窗、不打断输入流、深对比、内容大而可读；agent 工具过程必须可见（逐工具一行状态），不做静默执行；「聪明的自动机制不如可靠的显式操作」——做自动化先想高频路径会不会被自己的防抖挡住；品牌视觉忌幼稚可爱（图标以暖沙橙 #d3a76b 双竖线为准）。
+
+**分发与性能**
+
+14. Windows 桌面版打补丁/重打包流程与 wine 坑见 [desktop-windows](docs/desktop-windows.md)；对外分发前的安全检查单见 [distribution-security-review](docs/distribution-security-review.md)。
+15. 感知到变慢先跑 `node docs/benchmark-perf.js` 与 [perf-baseline](docs/perf-baseline.md) 对照，定位是编辑器挂载、服务端保存还是列表/搜索层退化。

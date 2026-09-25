@@ -20,7 +20,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `../README.md` | 产品说明、运行方式、工具表、架构总览 |
+| `../README.md` | 产品说明、运行方式、工具表、架构总览、**给并行 Agent 的开发规范（动工前必读）** |
 | `host-modules.md` | 宿主模块划分、构建与兼容接口 |
 | `structured-persistence.md` | 结构化笔记存储与同步状态 |
 | `antigravity.md` | Google OAuth 与模型接入 |
