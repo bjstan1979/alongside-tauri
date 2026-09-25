@@ -172,7 +172,7 @@ body {
 .editor .h3,
 .editor .h4 {
   font-family: var(--font-serif);
-  letter-spacing: .01em;
+  letter-spacing: -.015em;
   text-wrap: balance;
 }
 .editor .h {
@@ -3307,6 +3307,15 @@ button[aria-disabled="true"] {
   min-height: 0;
   flex: 1;
   padding: 20px clamp(24px, 4vw, 60px) 60px;
+}
+/* 阅读行长约束：与 .editor 同语言（≤65ch），宽屏不过行 */
+.reader-content > .reader-section-title,
+.reader-content > .reader-block,
+.reader-content > .reader-image,
+.reader-content > .reader-original {
+  max-width: 42em;
+  margin-left: auto;
+  margin-right: auto;
 }
 .reader-section-title {
   font: 600 20px/1.6 var(--font-serif);
