@@ -2,7 +2,8 @@ import { apiFetch, bridgeAvailable } from './bridge.js';
 import { $, bInput, bubble, el, showToast } from './dom.js';
 import { state, workspaceScope } from './state.js';
 import { parseReference } from './reference-import.js';
-import { inlineMD } from '../bn/md-import.js';
+/* inlineMD 走页面全局（alongside-md.js 同步加载，src/bn/md-import.js 唯一实现）；
+   宿主不直接 import 编辑器岛内部（依赖门禁 host-no-bn） */
 import { renderChatMarkdown } from './chat-markdown.js';
 import { mountPDFReader, pdfPageImage } from './reference-pdf.js';
 import { mountEPUBReader } from './reference-epub.js';

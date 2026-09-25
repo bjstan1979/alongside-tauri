@@ -1,131 +1,141 @@
 {
-  "comment": "Markdown 往返黄金语料（docs/regression-md-roundtrip.js 读取）。golden=当前规范导出形态（md1）；foreign=true 表示语料不是 app 方言或属已知 md 边界（组件词汇收敛、空行/字面量反斜杠归一），只断言幂等+结构+黄金，不断言忠实。已知 md 不承载：下划线、块背景色、对齐、列宽。--bless 重锁前必须人工审查 diff。",
+  "comment": "Markdown 往返黄金语料（docs/regression-md-roundtrip.js 读取）。语料用 app 方言书写（docToMarkdown 的规范形态：尾随换行、* 列表标记、标题间空行）。golden=当前规范导出形态（md1）；foreign=true 表示语料不是 app 方言或属已知 md 边界（组件词汇收敛、空行归一），只断言幂等+结构+黄金，不断言忠实。已知 md 不承载：下划线、块背景色、对齐、列宽。--bless 重锁前必须人工审查 diff。",
   "cases": [
     {
       "name": "标题层级 h1-h6",
-      "md": "# 一级标题\n## 二级标题\n### 三级标题\n#### 四级标题\n##### 五级标题\n###### 六级标题",
+      "md": "# 一级标题\n\n## 二级标题\n\n### 三级标题\n\n#### 四级标题\n\n##### 五级标题\n\n###### 六级标题\n",
       "foreign": false,
-      "golden": null
+      "golden": "# 一级标题\n\n## 二级标题\n\n### 三级标题\n\n#### 四级标题\n\n##### 五级标题\n\n###### 六级标题\n"
     },
     {
       "name": "段落行内样式与硬换行",
-      "md": "第一段：**粗体**、*斜体*、`行内代码`和[链接](https://example.com)。\n\n第二段带硬换行\\\n续行内容直接相连。\n\n第三段收尾。",
+      "md": "第一段：**粗体**、*斜体*、`行内代码`和[链接](https://example.com)。\n\n第二段带硬换行\\\n续行内容直接相连。\n\n第三段收尾。\n",
       "foreign": false,
-      "golden": null
+      "golden": "第一段：**粗体**、*斜体*、`行内代码`和[链接](https://example.com)。\n\n第二段带硬换行\\\n续行内容直接相连。\n\n第三段收尾。\n"
     },
     {
       "name": "删除线",
-      "md": "普通~~删除内容~~恢复原文。",
+      "md": "普通~~删除内容~~恢复原文。\n",
       "foreign": false,
-      "golden": null
+      "golden": "普通~~删除内容~~恢复原文。\n"
+    },
+    {
+      "name": "删除线样式真实保真",
+      "html": "<p>普通<s>删除内容</s>恢复原文。</p>",
+      "golden": "普通~~删除内容~~恢复原文。\n"
     },
     {
       "name": "荧光笔七色",
-      "md": "==黄色=={yellow} ==绿色=={green} ==蓝色=={blue} ==粉色=={pink} ==红色=={red} ==橙色=={orange} ==紫色=={purple}",
+      "md": "==黄色=={yellow} ==绿色=={green} ==蓝色=={blue} ==粉色=={pink} ==红色=={red} ==橙色=={orange} ==紫色=={purple}\n",
       "foreign": false,
-      "golden": null
+      "golden": "==黄色=={yellow} ==绿色=={green} ==蓝色=={blue} ==粉色=={pink} ==红色=={red} ==橙色=={orange} ==紫色=={purple}\n"
     },
     {
       "name": "标准表格含行内样式与竖线转义",
-      "md": "| 城市 | 人口 | 备注 |\n| --- | --- | --- |\n| 上海 | 2400 | **一线**城市 |\n| 深圳 | 1700 | ==高亮=={pink} |\n| 竖线 | a\\|b | 转义还原 |",
+      "md": "| 城市 | 人口 | 备注 |\n| --- | --- | --- |\n| 上海 | 2400 | **一线**城市 |\n| 深圳 | 1700 | ==高亮=={pink} |\n| 竖线 | a\\|b | 转义还原 |\n",
       "foreign": false,
-      "golden": null
+      "golden": "| 城市 | 人口 | 备注 |\n| --- | --- | --- |\n| 上海 | 2400 | **一线**城市 |\n| 深圳 | 1700 | ==高亮=={pink} |\n| 竖线 | a\\|b | 转义还原 |\n"
     },
     {
       "name": "表格空数据行保留",
-      "md": "| A | B | C |\n| --- | --- | --- |\n|  |  |  |",
+      "md": "| A | B | C |\n| --- | --- | --- |\n|  |  |  |\n",
       "foreign": false,
-      "golden": null
+      "golden": "| A | B | C |\n| --- | --- | --- |\n|  |  |  |\n"
     },
     {
       "name": "嵌套列表与有序列表",
-      "md": "- 顶层一\n- 顶层二\n  - 子项甲\n  - 子项乙\n    - 孙项\n1. 有序一\n2. 有序二\n   1. 嵌套有序",
+      "md": "* 顶层一\n* 顶层二\n  * 子项甲\n  * 子项乙\n    * 孙项\n\n1. 有序一\n2. 有序二\n   1. 嵌套有序\n",
       "foreign": false,
-      "golden": null
+      "golden": "* 顶层一\n* 顶层二\n  * 子项甲\n  * 子项乙\n    * 孙项\n\n1. 有序一\n2. 有序二\n   1. 嵌套有序\n"
     },
     {
       "name": "待办清单含勾选态",
-      "md": "- [ ] 未完成事项\n- [x] 已完成事项\n- [ ] 另一项未完成",
+      "md": "* [ ] 未完成事项\n* [x] 已完成事项\n* [ ] 另一项未完成\n",
       "foreign": false,
-      "golden": null
+      "golden": "* [ ] 未完成事项\n* [x] 已完成事项\n* [ ] 另一项未完成\n"
     },
     {
       "name": "引用块多行硬换行",
-      "md": "> 引用第一行\\\n> 续行硬换行相连\n> 第二段引用",
+      "md": "> 引用第一行\\\n> 续行硬换行相连\\\n> 第二段引用\n",
       "foreign": false,
-      "golden": null
+      "golden": "> 引用第一行\\\n> 续行硬换行相连\\\n> 第二段引用\n"
     },
     {
-      "name": "callout 提示块",
-      "md": "> [!tip] 提示标题\n> 第一行内容\n> 第二行内容",
-      "foreign": false,
-      "golden": null
+      "name": "callout 提示块收敛为引用",
+      "md": "> [!tip] 提示标题\n> 第一行内容\n> 第二行内容\n",
+      "foreign": true,
+      "note": "callout 是导入侧容错词汇：载入收敛为引用块，标题语气不保留；导出侧不产出 [!tip]，锁定收敛形态防止无声漂移。",
+      "golden": "> 第一行内容\\\n> 第二行内容\n"
     },
     {
       "name": "代码围栏",
-      "md": "```js\nconst a = 1;\n// 注释行\n```\n\n围栏后的正文。",
+      "md": "```js\nconst a = 1;\n// 注释行\n```\n\n围栏后的正文。\n",
       "foreign": false,
-      "golden": null
+      "golden": "```js\nconst a = 1;\n// 注释行\n```\n\n围栏后的正文。\n"
     },
     {
       "name": "导图树形布局往返",
-      "md": "<!-- alongside-diagram-layout: tree -->\n```mermaid\ngraph TD\n  A[中心] --> B[分支一]\n  B --> C[叶子]\n```",
+      "md": "<!-- alongside-diagram-layout: tree -->\n```mermaid\ngraph TD\n  A[中心] --> B[分支一]\n  B --> C[叶子]\n```\n",
       "foreign": false,
-      "golden": null
+      "golden": "<!-- alongside-diagram-layout: tree -->\n```mermaid\ngraph TD\n  A[中心] --> B[分支一]\n  B --> C[叶子]\n```\n"
     },
     {
       "name": "导图放射布局往返",
-      "md": "<!-- alongside-diagram-layout: radial -->\n```mermaid\ngraph TD\n  X[放射] --> Y[瓣一]\n  X --> Z[瓣二]\n```",
+      "md": "<!-- alongside-diagram-layout: radial -->\n```mermaid\ngraph TD\n  X[放射] --> Y[瓣一]\n  X --> Z[瓣二]\n```\n",
       "foreign": false,
-      "golden": null
+      "golden": "<!-- alongside-diagram-layout: radial -->\n```mermaid\ngraph TD\n  X[放射] --> Y[瓣一]\n  X --> Z[瓣二]\n```\n"
     },
     {
       "name": "旧版思维导图词汇收敛为导图",
-      "md": "【思维导图（缩进即层级）】\n中心主题\n  分支一\n    叶子甲\n  分支二",
+      "md": "【思维导图（缩进即层级）】\n中心主题\n  分支一\n    叶子甲\n  分支二\n",
       "foreign": true,
-      "golden": null
+      "note": "旧 mindmap 词汇载入后成为 diagram(tree)（导图一律 mermaid 的既定方向）；导出与 diagram 同形（带 layout 注释），保证一轮后幂等。",
+      "golden": "<!-- alongside-diagram-layout: tree -->\n```mermaid\nmindmap\n  root((中心主题))\n    分支一\n      叶子甲\n    分支二\n```\n"
     },
     {
       "name": "分隔线",
-      "md": "前文段落。\n\n---\n\n后文段落。",
+      "md": "前文段落。\n\n***\n\n后文段落。\n",
       "foreign": false,
-      "golden": null
+      "note": "BN 规范导出为 ***；用户手写的 --- 载入同样成为 divider，导出一轮后归一为 ***。",
+      "golden": "前文段落。\n\n***\n\n后文段落。\n"
     },
     {
       "name": "本地图片与说明",
-      "md": "![说明文字](/images/x.png)\n\n图片后的段落。",
+      "md": "![说明文字](/images/x.png)\n\n图片后的段落。\n",
       "foreign": false,
-      "golden": null
+      "golden": "![说明文字](/images/x.png)\n\n图片后的段落。\n"
     },
     {
       "name": "旧版清单组件收敛为待办",
-      "md": "> [!ALONGSIDE] 清单\n> - [ ] 甲\n> - [x] 乙",
+      "md": "> [!ALONGSIDE] 清单\n> - [ ] 甲\n> - [x] 乙\n",
       "foreign": true,
-      "golden": null
+      "golden": "* [ ] 甲\n* [x] 乙\n"
     },
     {
       "name": "旧版故事组件收敛为引用",
-      "md": "> [!ALONGSIDE] 故事\n> 第一行\n> 第二行",
+      "md": "> [!ALONGSIDE] 故事\n> 第一行\n> 第二行\n",
       "foreign": true,
-      "golden": null
+      "golden": "> 第一行\\\n> 第二行\n"
     },
     {
       "name": "连续空行收敛",
-      "md": "首段。\n\n\n\n中间空行收敛。\n\n\n\n尾段。",
+      "md": "首段。\n\n\n\n中间空行收敛。\n\n\n\n尾段。\n",
       "foreign": true,
-      "golden": null
+      "note": "块间空行数不承载，一律归一为单空行。",
+      "golden": "首段。\n\n中间空行收敛。\n\n尾段。\n"
     },
     {
       "name": "字面量反斜杠n 保留",
-      "md": "第一行字面量\\n第二行同段。",
-      "foreign": true,
-      "golden": null
+      "md": "第一行字面量\\n第二行同段。\n",
+      "foreign": false,
+      "note": "mdToNoteHTMLSafe 的字面量保护与 BN 导出双向兼容。",
+      "golden": "第一行字面量\\n第二行同段。\n"
     },
     {
       "name": "中英混排长文综合",
-      "md": "# 项目复盘\n\n这周完成了**资料共读**与==重点标注=={green}两个功能，覆盖中英文混排 Mixed text 与表情 🎉。\n\n- 记录来路\n- 保持简洁",
+      "md": "# 项目复盘\n\n这周完成了**资料共读**与==重点标注=={green}两个功能，覆盖中英文混排 Mixed text 与表情 🎉。\n\n* 记录来路\n* 保持简洁\n",
       "foreign": false,
-      "golden": null
+      "golden": "# 项目复盘\n\n这周完成了**资料共读**与==重点标注=={green}两个功能，覆盖中英文混排 Mixed text 与表情 🎉。\n\n* 记录来路\n* 保持简洁\n"
     }
   ]
 }

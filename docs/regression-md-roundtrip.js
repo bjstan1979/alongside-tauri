@@ -63,11 +63,19 @@ const firstDiff = (a, b) => {
 
   for(const c of corpus.cases){
     console.log("▸ " + c.name);
-    const r = await page.evaluate(async md0 => {
+    const r = await page.evaluate(async c => {
       const PM = window.__alongsidePM, BN = window.__alongsideBN;
       const setDoc = async html => {
         if(!setEditorHTML(html)) throw new Error("setEditorHTML 返回 false");
         await new Promise(r2 => setTimeout(r2, 450));
+        /* 硬重挂后文档可能尚未稳定：连续两次采样一致才继续，防读取时序抖动 */
+        let last = null;
+        for(let k = 0; k < 10; k++){
+          const cur = JSON.stringify(BN.getDocument());
+          if(cur === last) break;
+          last = cur;
+          await new Promise(r2 => setTimeout(r2, 120));
+        }
         if(!BN.ready()) throw new Error("替换后编辑器未就绪");
       };
       /* 块 id 按文档序归一：md 不携带 id，导入必然重新生成 uuid，结构比较只看形状 */
@@ -81,7 +89,10 @@ const firstDiff = (a, b) => {
         return walk(blocks);
       };
       const types = bs => (bs || []).map(b => b.type + (b.children && b.children.length ? "(" + types(b.children) + ")" : ""));
-      await setDoc(mdToNoteHTMLSafe(md0));
+      /* md 语料走载入管线（mdToNoteHTMLSafe）；html 语料直接注入真实样式，
+         用于固定点盲区（如 ~~文字~~ 字面量与 strike 样式往返同形，只有样式种子能区分） */
+      const seed = c.html != null ? c.html : mdToNoteHTMLSafe(c.md);
+      await setDoc(seed);
       const doc0 = BN.getDocument();
       const md1 = PM.docToMarkdown();
       await setDoc(mdToNoteHTMLSafe(md1));
@@ -92,13 +103,16 @@ const firstDiff = (a, b) => {
       const md3 = PM.docToMarkdown();
       return { types0: types(doc0), types1: types(doc1), md1, md2, md3,
         idem: md1 === md2 && md2 === md3,
-        struct: window.AlongsideCore ? AlongsideCore.equal(norm(doc1), norm(doc2)) : JSON.stringify(norm(doc1)) === JSON.stringify(norm(doc2)) };
-    }, c.md);
+        struct: window.AlongsideCore ? AlongsideCore.equal(norm(doc1), norm(doc2)) : JSON.stringify(norm(doc1)) === JSON.stringify(norm(doc2)),
+        struct0: window.AlongsideCore ? AlongsideCore.equal(norm(doc0), norm(doc1)) : JSON.stringify(norm(doc0)) === JSON.stringify(norm(doc1)),
+        n0: JSON.stringify(norm(doc0)), n1: JSON.stringify(norm(doc1)) };
+    }, c);
     const canonical = r.md1;
     const golden = c.golden == null ? canonical : c.golden;
-    if(!BLESS) check("忠实（md1===md0）", c.foreign || r.md1 === c.md, c.foreign ? "foreign 语料豁免" : firstDiff(r.md1, c.md));
+    if(!BLESS && c.md != null) check("忠实（md1===md0）", c.foreign || r.md1 === c.md, c.foreign ? "foreign 语料豁免" : firstDiff(r.md1, c.md));
     check("幂等（md1===md2===md3）", r.idem, firstDiff(r.md2, r.md3));
     check("结构等价（doc1≡doc2）", r.struct);
+    if(c.html != null) check("样式保真（doc0≡doc1）", r.struct0, r.struct0 ? "" : firstDiff(r.n0, r.n1) + " | md1=" + JSON.stringify(r.md1));
     if(!BLESS) check("黄金锁定（md1===golden）", canonical === golden, canonical === golden ? "" : firstDiff(canonical, golden));
     if(BLESS){
       c.golden = canonical;

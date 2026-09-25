@@ -25,7 +25,7 @@
 | `structured-persistence.md` | 结构化笔记存储与同步状态 |
 | `antigravity.md` | Google OAuth 与模型接入 |
 | `https.md` | 自签名 HTTPS、证书信任与 HTTP 迁移 |
-| `product-direction.md` / `companion-modes.md` | 产品方向与陪伴模式 |
+| `product-narrative.md` / `product-direction.md` / `companion-modes.md` | 产品取舍裁判、产品方向与陪伴模式 |
 | `history-browser.md` / `note-lifecycle-design.md` | 来路浏览、修订账本与对话关联 |
 | `reference-reading.md` | 图片/MD/EPUB 参考资料、共读与来源链接 |
 | `planned-tasks.md` | 后台任务、定时与重启边界、右侧资料和成果 |
@@ -44,7 +44,7 @@
 
 测试入口以 `../package.json` 为准，完整门禁为 `npm test`：构建、单元测试，再运行基础、安全、操作覆盖、工具上下文、陪伴、聊天控制、引用与收录、模式、历史、导图、数据完整性、持久化、OAuth 和宿主模块回归。单项命令可通过 `npm run` 查看。
 
-现行回归使用独立临时桥接、测试库和测试模型服务，不应修改日常笔记库或依赖正在使用的 8787 服务。浏览器测试产生的截图、日志和临时配置应留在任务专用临时目录。
+现行回归使用独立临时桥接、测试库和测试模型服务，不应修改日常笔记库或依赖正在使用的 8787 服务。浏览器测试产生的截图、日志和临时配置应留在任务专用临时目录。`regression-md-roundtrip.js` + `md-roundtrip-corpus.json` 是 Markdown 往返黄金语料性质门禁（忠实/幂等/结构/黄金四层断言；序列化改动或 BlockNote 升级导致输出漂移时变红，重锁须 `--bless` 并人工审查 diff）；`npm run test:deps` 是宿主/编辑器依赖边界门禁（规则见 `.dependency-cruiser.cjs` 头注与 [host-modules.md](host-modules.md)）。
 
 `revisions-recent.js` 是只读修订账本抽查工具：
 

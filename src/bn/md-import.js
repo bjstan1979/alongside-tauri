@@ -23,6 +23,8 @@ function inlineMD(s){
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
   t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*(?![*])/g, "$1<em>$2</em>");
+  /* 删除线：BN 导出 ~~文字~~；不识别会当字面量落进正文（样式无声丢失） */
+  t = t.replace(/~~([^~]+)~~/g, "<s>$1</s>");
   /* 高亮 ==句子=={color}：输出 BN 原生背景样式 span（import 侧识别 data-style-type，
      渲染走 ui-overrides 深色板）。旧版输出 <mark class="hl-*"> 会被 BN 导入丢弃
      ——高亮落库后变纯文本，是"荧光笔消失/变淡"的根因之一 */

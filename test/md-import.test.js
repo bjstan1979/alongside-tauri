@@ -20,6 +20,10 @@ test("inlineMD 行内样式：粗体/斜体/代码/高亮", () => {
   assert.ok(inlineMD("==重点==").includes('<span data-style-type="backgroundColor" data-value="yellow">重点</span>'));
   assert.ok(inlineMD("==重点=={blue}").includes('<span data-style-type="backgroundColor" data-value="blue">重点</span>'));
 });
+test("inlineMD 删除线：~~文字~~ 转 BN 可解析的 <s>（样式往返依赖，丢了就成字面量）", () => {
+  assert.equal(inlineMD("普通~~删除内容~~恢复"), "普通<s>删除内容</s>恢复");
+  assert.equal(inlineMD("波浪号 ~~~ 单个不成对"), "波浪号 ~~~ 单个不成对");
+});
 test("inlineMD 链接协议白名单：javascript: 降级为纯文字", () => {
   const ok = inlineMD("[点我](https://example.com)");
   assert.ok(ok.includes('<a href="https://example.com"'), ok);

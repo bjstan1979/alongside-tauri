@@ -35,6 +35,12 @@
 `rememberWorkspaceSnapshot`，不能直接重绑别的模块变量。共享 `state` 仍沿用现有身份模型，
 本轮没有把它改成新状态管理框架。
 
+上述边界由机器门禁固化：`npm run test:deps`（dependency-cruiser，规则在
+`.dependency-cruiser.cjs`）已在 `npm test` 链中——宿主不得 import `src/bn/`（岛与宿主只走
+window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` 只依赖底座、`boot` 只被
+入口引用、浏览器打包不得引入 Node 内置模块、根级 `alongside-*.js` 仅白名单内的 UMD 共享契约
+（core/web/context/task-tools/history）可被引用。新增例外须改规则并同步本文件。
+
 这是渐进拆分，不是声称业务依赖已完全单向：保存、修订、聊天之间仍有循环调用。
 模块级初始化仅建立自身状态与 DOM 引用，不启动请求或调用另一模块的运行流程。
 事件注册集中在各模块的 `bind…()`，入口在模块求值完毕后统一调用，最后才 `startHost()`。

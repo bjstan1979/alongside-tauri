@@ -589,7 +589,8 @@ const api = {
         if(b.type === "diagram") parts.push("<!-- alongside-diagram-layout: " + (b.props.layout === "radial" ? "radial" : "tree") + " -->\n```mermaid\n" + plain(b.content).trim() + "\n```");
         else{
           const mm = mindmapLinesToMermaid(plain(b.content).split("\n"));
-          if(mm) parts.push("```mermaid\n" + mm.join("\n") + "\n```");
+          /* 带 layout 注释：mindmap 块导入后即 diagram(tree)，导出与其同形才能幂等 */
+          if(mm) parts.push("<!-- alongside-diagram-layout: tree -->\n```mermaid\n" + mm.join("\n") + "\n```");
         }
       } else if(b.type === "table"){
         flush();
@@ -1293,7 +1294,7 @@ function normalizeToolMarkdown(md){
 function withHighlightHTML(md){
   const html = markdownToHTML(md);
   return html
-    .replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink)\}/g, '<span style="background-color: $2">$1</span>')
+    .replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, '<span style="background-color: $2">$1</span>')
     .replace(/==([^=<>{}\n]+)==/g, '<span style="background-color: yellow">$1</span>');
 }
 async function mdToBlocks(editor, md){
@@ -1409,7 +1410,7 @@ function normalizeLegacyHTML(html){
     }
     art.replaceWith(out);
   });
-  frag.querySelectorAll("hr").forEach(hr => hr.replaceWith(document.createElement("p")));
+  /* hr 保留：BN 导入为 divider 块（旧版替换成空段会让分隔线载入即丢，导出侧再无痕迹） */
   /* md 协议词汇（pre.alongside-mermaid/mindmap）原样保留——htmlToBlocks 分段解析时转块 */
   const div = document.createElement("div");
   div.appendChild(frag);
@@ -1437,7 +1438,7 @@ async function htmlToBlocks(editor, html){
     const holder = document.createElement("div");
     buf.forEach(n => holder.appendChild(n));
     buf = [];
-    if(!holder.textContent.trim() && !holder.querySelector("img,table,ul,ol,h1,h2,h3,h4,blockquote")) return;
+    if(!holder.textContent.trim() && !holder.querySelector("img,table,ul,ol,h1,h2,h3,h4,h5,h6,hr,blockquote")) return;
     try{
       const bs = await editor.tryParseHTMLToBlocks(holder.innerHTML);
       if(bs && bs.length){ segs.push(...bs); return; }
