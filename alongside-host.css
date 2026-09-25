@@ -4,7 +4,7 @@
   --paper: #ffffff;
   --ink: #1c1917;
   --ink-2: #57534e;
-  --ink-3: #a8a29e;
+  --ink-3: #6b655d;
   --line: #e7e5e4;
   --accent: #0f766e;
   --accent-soft: #f0fdfa;
@@ -20,7 +20,7 @@ body[data-theme=paper] {
   --paper:#ffffff;
   --ink:#1c1917;
   --ink-2:#57534e;
-  --ink-3:#a8a29e;
+  --ink-3:#6b655d;
   --line:#e7e5e4;
   --accent:#0f766e;
   --accent-soft:#f0fdfa;
@@ -31,7 +31,7 @@ body[data-theme=sepia] {
   --paper:#fbf6ea;
   --ink:#3f342a;
   --ink-2:#7a6a58;
-  --ink-3:#b3a48e;
+  --ink-3:#7d6f5c;
   --line:#e7dcc6;
   --accent:#8c6d3f;
   --accent-soft:#f4ead4;
@@ -42,7 +42,7 @@ body[data-theme=bamboo] {
   --paper:#fafdfa;
   --ink:#1e2d23;
   --ink-2:#536551;
-  --ink-3:#9db09a;
+  --ink-3:#5f7463;
   --line:#d7e4d5;
   --accent:#2f7d4f;
   --accent-soft:#e7f4ea;
@@ -53,7 +53,7 @@ body[data-theme=night] {
   --paper:#201d19;
   --ink:#e9e3d7;
   --ink-2:#a99f8e;
-  --ink-3:#6f675a;
+  --ink-3:#8d8375;
   --line:#363028;
   --accent:#d3a76b;
   --accent-soft:#2b241b;
@@ -65,7 +65,7 @@ body[data-theme=night] {
     --paper: #242220;
     --ink: #e7e5e4;
     --ink-2: #a8a29e;
-    --ink-3: #78716c;
+    --ink-3: #8f887e;
     --line: #38342f;
     --accent: #2dd4bf;
     --accent-soft: #13312e;
@@ -116,7 +116,7 @@ body {
   background: none;
   color: var(--ink-3);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   padding: 2px 4px;
 }
@@ -307,7 +307,7 @@ body {
   display: none;
 }
 #backlinks .bl-head {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-bottom: 6px;
   letter-spacing: .04em;
@@ -431,7 +431,7 @@ body {
   transform: translateY(-50%);
   background: var(--ink);
   color: var(--bg);
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 5px 10px;
   border-radius: 7px;
   white-space: nowrap;
@@ -787,7 +787,7 @@ body {
   gap: 6px;
   flex-shrink: 0;
   margin: 12px 12px 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-2);
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
@@ -894,7 +894,7 @@ body {
   font-size: calc(14px * var(--efs, 1));
 }
 .art-tag {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--accent);
   background: var(--accent-soft);
   border-radius: 99px;
@@ -1062,7 +1062,7 @@ blockquote.callout {
 blockquote.callout::before {
   content: "\63d0\793a";
   display: inline-flex;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--accent);
   background: var(--accent-soft);
   border-radius: 99px;
@@ -1213,7 +1213,7 @@ ul.note-list.mm ul {
   padding: 16px;
   text-align: center;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .art.img .ph-box i {
@@ -1223,7 +1223,7 @@ ul.note-list.mm ul {
 }
 .anchor-badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--accent);
   background: var(--accent-soft);
@@ -1249,7 +1249,7 @@ ul.note-list.mm ul {
   background: var(--paper);
   color: var(--accent);
   font-family: var(--font);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   padding: 6px 12px;
   border-radius: 999px;
@@ -1280,7 +1280,7 @@ ul.note-list.mm ul {
   transform: translateX(-50%);
   background: var(--ink);
   color: var(--bg);
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 9px 16px;
   border-radius: 8px;
   opacity: 0;
@@ -1328,7 +1328,7 @@ ul.note-list.mm ul {
   background: var(--paper);
   color: var(--ink-2);
   font-family: var(--font);
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 10px;
   border-radius: 6px;
   cursor: pointer;
@@ -1342,7 +1342,7 @@ ul.note-list.mm ul {
   overflow: auto;
   padding: 10px 12px;
   font-family: ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--ink-2);
   white-space: pre-wrap;
@@ -1372,7 +1372,7 @@ ul.note-list.mm ul {
   transform: translateX(-50%) translateY(0);
 }
 #proposalBar .pb-text {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 #proposalBar .pb-acts {
@@ -1473,7 +1473,7 @@ ul.note-list.mm ul {
   text-overflow: ellipsis;
 }
 .note-row .n-title .cur {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--accent);
   border: 1px solid var(--accent-line);
   border-radius: 99px;
@@ -1481,7 +1481,7 @@ ul.note-list.mm ul {
   margin-left: 6px;
 }
 .note-row .n-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-top: 2px;
 }
@@ -1492,7 +1492,7 @@ ul.note-list.mm ul {
   color: var(--ink-3);
   border-radius: 6px;
   padding: 3px 7px;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   font-family: var(--font);
 }
@@ -1510,7 +1510,7 @@ ul.note-list.mm ul {
   cursor: not-allowed;
 }
 .notes-foot {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-top: 8px;
 }
@@ -1543,7 +1543,7 @@ ul.note-list.mm ul {
 }
 .settings label {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-2);
   margin: 10px 0 4px;
 }
@@ -1591,7 +1591,7 @@ ul.note-list.mm ul {
   border-color: var(--ink-3);
 }
 .settings .hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-top: 10px;
   line-height: 1.7;
@@ -1649,7 +1649,7 @@ ul.note-list.mm ul {
 .settings-item small {
   display: block;
   color: var(--ink-3);
-  font-size: 10.5px;
+  font-size: 11px;
   margin-top: 2px;
 }
 .settings-view {
@@ -1673,7 +1673,7 @@ ul.note-list.mm ul {
   font-size: 16px;
 }
 .settings-status {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-left: auto;
 }
@@ -1745,7 +1745,7 @@ ul.note-list.mm ul {
   border-radius: 9px;
   background: var(--paper);
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink);
 }
 .theme-grid button.on {
@@ -1879,7 +1879,7 @@ ul.note-list.mm ul {
   transform: scale(.92);
 }
 .font-ctl #fontVal {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   min-width: 30px;
   text-align: center;
@@ -2101,6 +2101,17 @@ button:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+/* 全局焦点兜底：链接/输入类/可编辑区域也必须可见焦点（WCAG 2.4.7），
+   上面的专门化规则优先，这里只接住没有专门 focus 样式的控件 */
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[contenteditable]:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .icon-btn:active,
 .history-btn:active {
@@ -2328,7 +2339,7 @@ summary:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 .eyebrow {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent);
   letter-spacing: .12em;
 }
@@ -2688,7 +2699,7 @@ body[data-theme=night] #revisionDialog {
   border-top: 1px solid var(--line);
   padding: 14px 28px;
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 12px;
 }
 @media (max-width: 1200px) {
   .topbar {
@@ -2754,7 +2765,7 @@ body[data-theme=night] #revisionDialog {
   }
   .history-btn {
     padding: 5px;
-    font-size: 11px;
+    font-size: 12px;
     gap: 3px;
   }
   .writing-tools {
@@ -3052,7 +3063,7 @@ body[data-theme=night] #revisionDialog {
   padding-bottom: 10px;
 }
 .reasoning-note {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin: 6px 0;
 }
@@ -3201,7 +3212,7 @@ body[data-theme=night] #revisionDialog {
   text-decoration: underline;
 }
 .reader-head p {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin: 0;
 }
@@ -3333,7 +3344,7 @@ body[data-theme=night] #revisionDialog {
   max-width: 110px;
 }
 .reader-pdf-controls span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -3394,7 +3405,7 @@ body[data-theme=night] #revisionDialog {
 }
 .reader-epub-controls select[aria-label=\672c\7ae0\63d2\56fe] {
   width: 100%;
-  font-size: 11px;
+  font-size: 12px;
 }
 .reader-content:has(.reader-epub-stage) {
   padding: 12px 0 32px;
@@ -3426,7 +3437,7 @@ body[data-theme=night] #revisionDialog {
   border-top: 1px solid var(--line);
   padding: 12px 24px;
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 #readerLocation {
   flex-shrink: 0;
@@ -3630,7 +3641,7 @@ body[data-theme=night] #revisionDialog {
 .task-actions button,
 .task-history button,
 #taskRunView > button {
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink-2);
@@ -3693,7 +3704,7 @@ body[data-theme=night] #revisionDialog {
   border: 0;
   background: transparent;
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
   padding: 5px 6px;
   border-radius: 4px;
 }
@@ -3774,7 +3785,7 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   margin: 20px 0;
 }
 .task-form legend {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   padding-right: 8px;
 }
@@ -3910,7 +3921,7 @@ body[data-theme=night] .task-diff ins {
 }
 .agreement-tasks span {
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
 }
 .reading-open .page {
   margin-left: 0;
@@ -4191,7 +4202,7 @@ body:has(#practiceGuide:not([hidden])) .page {
   overflow: auto;
 }
 .backup-records code {
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .material-delete.arm {
@@ -4235,7 +4246,7 @@ body:has(#practiceGuide:not([hidden])) .page {
 .nas-field {
   display: block;
   margin: 10px 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 .nas-field input {
@@ -4435,7 +4446,7 @@ body:has(#practiceGuide:not([hidden])) .page {
   gap: 8px;
   color: var(--ink-3);
   z-index: 47;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .note-page-nav button {
