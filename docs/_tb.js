@@ -34,10 +34,12 @@ module.exports.hostHarness = async function(page){
   /* 隔离性：默认掐断所有外部请求（CDN 字体/图标等），保证 document.fonts.ready
      在无外网环境（如虚拟机）也能结束、截图不悬挂。必须最先注册（playwright
      LIFO：后注册者优先），让下面的 guide 强制路由仍能命中；套件自己的 mock
-     更晚注册，同样优先于本条。 */
+     更晚注册，同样优先于本条。真实模型 API 主机豁免（T8/T9 直连模型套件）。 */
+  const modelHost=(()=>{try{return new URL(module.exports.modelCfg().base).host;}catch(e){return '';}})();
   await page.route(/^https?:\/\//,route=>{
     const host=route.request().url().split('/')[2]||'';
     if(/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return route.continue();
+    if(modelHost&&host===modelHost)return route.continue();
     return route.abort();
   });
   // Legacy suites exercise existing users. Onboarding has its own fresh-browser

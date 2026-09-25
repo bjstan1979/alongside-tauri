@@ -5,7 +5,7 @@
    2. 通过 Google Antigravity OAuth 生成图片（gemini-3.1-flash-image）
    3. tvly CLI 网络搜索与网页提取
    4. SQLite 数据库：完整对话历史 + 笔记 + 运行日志（代替浏览器 localStorage）
-   用法：node alongside-bridge.js [端口]   （默认 8787）
+   用法：node alongside-bridge.js [端口]   （默认 8787；被占用时自动顺延 8788、8789…）
    浏览器打开 http://localhost:8787/alongside-notes.html
    数据库文件：同目录 alongside.db，可直接用 sqlite3 命令查看 */
 "use strict";
@@ -1310,14 +1310,25 @@ const listeners = [];
 if(tlsOptions) listeners.push({server:https.createServer(tlsOptions, handleRequest), protocol:'https', port:httpsPort});
 if(!HTTP_DISABLED) listeners.push({server:http.createServer(handleRequest), protocol:'http', port:PORT});
 for(const {server, protocol, port} of listeners){
-  server.on('error', err => {
-    console.error(protocol.toUpperCase() + ' listener failed:', err.code || err.message);
-    process.exit(1);
-  });
-  server.listen(port, HOST, () => {
-    const host = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST.includes(':') ? '[' + HOST + ']' : HOST;
-    log("并肩桥接服务已启动（侦听 " + HOST + "）: " + protocol + "://" + host + ":" + port + "/alongside-notes.html");
-  });
+  // HTTP 端口自适应：被占用（EADDRINUSE）时顺延到下一个端口；HTTPS 保持原行为
+  const maxPortAttempts = protocol === 'http' ? (parseInt(process.env.ALONGSIDE_PORT_ATTEMPTS, 10) || 10) : 1;
+  let portAttempt = 1;
+  const tryListen = p => {
+    server.once('error', err => {
+      if(err.code === 'EADDRINUSE' && portAttempt++ < maxPortAttempts){
+        console.error(protocol.toUpperCase() + ' listener failed: 端口 ' + p + ' 被占用（EADDRINUSE），顺延尝试 ' + (p + 1));
+        tryListen(p + 1);
+      } else {
+        console.error(protocol.toUpperCase() + ' listener failed:', err.code || err.message);
+        process.exit(1);
+      }
+    });
+    server.listen(p, HOST, () => {
+      const host = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST.includes(':') ? '[' + HOST + ']' : HOST;
+      log("并肩桥接服务已启动（侦听 " + HOST + "）: " + protocol + "://" + host + ":" + p + "/alongside-notes.html");
+    });
+  };
+  tryListen(port);
 }
 log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
 log("访问令牌:", BRIDGE_TOKEN);

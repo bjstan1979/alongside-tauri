@@ -1,5 +1,5 @@
 'use strict';
-const APP_HOSTS = new Set(['localhost:8443','127.0.0.1:8443','192.168.0.70:8443','localhost:8787','127.0.0.1:8787']);
+const APP_HOSTS = new Set(['localhost:8443','127.0.0.1:8443','192.168.0.70:8443','localhost:8787','127.0.0.1:8787','localhost:8788','127.0.0.1:8788','localhost:8789','127.0.0.1:8789','localhost:8790','127.0.0.1:8790']);
 let lastBrowserWindowId = null;
 function allowedApp(sender) {
   try {
