@@ -16003,8 +16003,8 @@ ${md2}
   }
 
   // src/host/note-pages.js
-  async function request2(params2, body2) {
-    const res = await apiFetch("/api/note-pages" + (params2 ? "?" + new URLSearchParams(params2) : ""), body2 ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body2) } : {});
+  async function request2(params2, body2, sub = "") {
+    const res = await apiFetch("/api/note-pages" + (sub ? "/" + sub : "") + (params2 ? "?" + new URLSearchParams(params2) : ""), body2 ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body2) } : {});
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "\u7B14\u8BB0\u9875\u8BFB\u53D6\u5931\u8D25");
     return data;
@@ -16072,6 +16072,76 @@ ${md2}
     }
     return { ok: true, current_page_id: state.pageId, ...data };
   }
+  var structGuard = () => {
+    if (!state.booted || !window.__alongsideBN || !window.pmView) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+    if (state.turningPage || state.switchingWorkspace || state.restoringRevision) throw new Error("\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+    if (activeProposal) throw new Error("\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u8C03\u6574\u7B14\u8BB0\u7ED3\u6784\u3002");
+    if (!bridgeAvailable()) throw new Error("\u8BE5\u64CD\u4F5C\u9700\u8981\u8FDE\u63A5\u6865\u63A5\u670D\u52A1\u3002");
+  };
+  var structSave = async (scope) => {
+    await flushPendingUserRevision();
+    await revisionChain;
+    const saved = await toolSaveNote(null, true);
+    if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
+    if (!scope.current()) throw new Error("\u4FDD\u5B58\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+  };
+  async function reorderNotePages(args = {}) {
+    structGuard();
+    const order = Array.isArray(args?.order) ? args.order.map((id) => String(id)) : null;
+    if (!order || !order.every((id) => id && id.length <= 100)) throw new Error("order \u987B\u4E3A read_page \u76EE\u5F55\u4E2D\u9644\u52A0\u9875 page_id \u7684\u5B57\u7B26\u4E32\u6570\u7EC4");
+    const extras = state.pageList.length - 1;
+    if (order.length !== extras) throw new Error("order \u5FC5\u987B\u6070\u597D\u5305\u542B\u5168\u90E8 " + extras + " \u4E2A\u9644\u52A0\u9875\uFF08\u7B2C 1 \u9875\u6052\u4E3A\u9996\u9875\uFF0C\u4E0D\u53C2\u4E0E\u6392\u5E8F\uFF09");
+    const scope = workspaceScope.capture({ revision: true });
+    await structSave(scope);
+    const { note } = await request2(null, { note_uid: state.noteUid, expected_version: state.noteVersion, order, ...state.activeTurn ? { turn_id: state.activeTurn } : {} }, "reorder");
+    if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u9875\u5E8F\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
+    state.noteVersion = note.version;
+    state.pageList = note.pages;
+    renderPageNav();
+    document.dispatchEvent(new Event("alongside:page"));
+    await refreshRevisionSeq();
+    return { ok: true, pages: note.pages, summary: "\u9875\u5E8F\u5DF2\u8C03\u6574\uFF1A" + note.pages.map((p) => p.position + "." + (p.title || "\u672A\u547D\u540D")).join("\uFF1B") + "\u3002\u5F53\u524D\u9875\u4E0D\u53D8\uFF0C\u8BF7 read_workspace \u83B7\u53D6\u6700\u65B0\u76EE\u5F55\u3002" };
+  }
+  async function deleteNotePage(args = {}) {
+    structGuard();
+    const pageId = String(args?.page_id || "");
+    if (!pageId || pageId.length > 100) throw new Error("\u8BF7\u63D0\u4F9B read_page \u76EE\u5F55\u4E2D\u7684\u6709\u6548 page_id");
+    if (pageId === "page-1") throw new Error("\u7B2C 1 \u9875\u662F\u7B14\u8BB0\u7684\u9996\u9875\u4E0E\u672C\u4F53\uFF0C\u4E0D\u80FD\u5220\u9664\u3002");
+    if (state.pageList.length <= 1) throw new Error("\u7B14\u8BB0\u53EA\u6709\u4E00\u9875\uFF0C\u65E0\u9700\u5220\u9664\u3002");
+    const scope = workspaceScope.capture({ revision: true });
+    const wasCurrent = pageId === state.pageId;
+    state.turningPage = true;
+    renderPageNav();
+    clearTimeout(dbSaveTimer);
+    try {
+      await structSave(scope);
+      state.pageTransitionLocked = true;
+      $("#pmHost").inert = true;
+      renderPageNav();
+      const { note, removed } = await request2(null, { note_uid: state.noteUid, expected_version: state.noteVersion, page_id: pageId, ...state.activeTurn ? { turn_id: state.activeTurn } : {} }, "delete");
+      if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u5220\u9664\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
+      if (wasCurrent) await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md));
+      else {
+        state.noteVersion = note.version;
+        state.pageList = note.pages;
+        renderPageNav();
+        document.dispatchEvent(new Event("alongside:page"));
+      }
+      await refreshRevisionSeq();
+      return {
+        ok: true,
+        page_id: state.pageId,
+        page: note.position,
+        pages: note.pages,
+        summary: "\u5DF2\u5220\u9664\u7B2C " + removed.position + " \u9875\u300C" + removed.title + "\u300D\uFF08\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u8FFD\u6EAF\uFF09\uFF1B\u5F53\u524D\u5728\u7B2C " + note.position + " \u9875\uFF0C\u8BF7 read_workspace \u83B7\u53D6\u6700\u65B0\u6B63\u6587\u4E0E\u76EE\u5F55\u3002"
+      };
+    } finally {
+      state.pageTransitionLocked = false;
+      $("#pmHost").inert = false;
+      state.turningPage = false;
+      renderPageNav();
+    }
+  }
   async function wholeNoteMarkdown() {
     if (state.pageList.length <= 1) return noteToMarkdown();
     const scope = workspaceScope.capture({ revision: true }), saved = await toolSaveNote(null, true);
@@ -16130,6 +16200,10 @@ ${md2}
     return readNotePage;
   }, get wholeNoteMarkdown() {
     return wholeNoteMarkdown;
+  }, get reorderNotePages() {
+    return reorderNotePages;
+  }, get deleteNotePage() {
+    return deleteNotePage;
   } });
 
   // src/host/zip.js
@@ -16978,6 +17052,8 @@ ${md2}
     read_page: { schema: { description: "\u8BFB\u53D6\u540C\u4E00\u672C\u7B14\u8BB0\u7684\u9875\u76EE\u5F55\u3001\u6307\u5B9A\u9875\u539F\u6587\uFF0C\u6216query\u641C\u7D22\u6240\u6709\u9875\u3002\u4E0D\u7FFB\u52A8\u7528\u6237\u7684\u9875\u9762\u3002\u5F53\u524D\u9875\u4EE5\u5C4F\u5E55\u6B63\u6587\u4E3A\u51C6\uFF1B\u65E7\u9875\u5757ID\u4E0D\u5F97\u7528\u4E8E\u5F53\u524D\u9875\u4FEE\u6539\u3002", parameters: { type: "object", properties: { page_id: { type: "string" }, query: { type: "string" }, offset: { type: "integer", minimum: 0 } } } }, run: readNotePage },
     open_page: { schema: { description: "\u6253\u5F00\u540C\u4E00\u672C\u7B14\u8BB0\u7684\u4EFB\u610F\u5DF2\u6709\u9875\u4EE5\u7EE7\u7EED\u7F16\u8F91\uFF0C\u4F1A\u540C\u6B65\u7FFB\u52A8\u7528\u6237\u773C\u524D\u7684\u9875\u9762\u3002page_id\u4ECEread_page\u76EE\u5F55\u83B7\u53D6\u3002\u5148\u4FDD\u5B58\u5F53\u524D\u9875\uFF0C\u4E0D\u6539\u53D8session\uFF1B\u6210\u529F\u540E\u5FC5\u987Bread_workspace\u83B7\u53D6\u8BE5\u9875\u6700\u65B0\u6B63\u6587\u548C\u5757ID\u518D\u7F16\u8F91\u3002\u4EC5\u67E5\u8D44\u6599\u7528read_page\uFF0C\u4E0D\u5FC5\u7FFB\u9875\uFF1B\u6709\u672A\u5904\u7406\u63D0\u6848\u65F6\u5148\u7B49\u5F85\u7528\u6237\u5E94\u7528\u6216\u64A4\u9500\u3002", parameters: { type: "object", properties: { page_id: { type: "string", description: "read_page\u76EE\u5F55\u4E2D\u7684\u76EE\u6807\u9875ID" } }, required: ["page_id"] } }, run: (args) => turnNotePage("open", args?.page_id, { agent: true }) },
     new_page: { schema: { description: "\u6839\u636E\u5F53\u524D\u5199\u4F5C\u4EFB\u52A1\u9700\u8981\uFF0C\u81EA\u884C\u5728\u540C\u4E00\u672C\u7B14\u8BB0\u6587\u672B\u521B\u5EFA\u5E76\u6253\u5F00\u65B0\u9875\uFF0C\u7136\u540Eread_workspace\u5E76\u7528edit_workspace\u5199\u5165\u5185\u5BB9\u3002\u5148\u4FDD\u5B58\u5F53\u524D\u9875\uFF0C\u4E0D\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u4E0D\u9700\u8981\u7528\u6237\u9010\u6B21\u6307\u5B9A\u65B0\u5EFA\u9875\u3002\u9075\u5B88\u7528\u6237\u610F\u56FE\u548C\u5199\u4F5C\u7EA6\u5B9A\uFF1B\u4E0D\u80FD\u4EC5\u56E0\u7BC7\u5E45\u957F\u5C31\u81EA\u52A8\u5207\u5272\u3001\u642C\u79FB\u6216\u5220\u51CF\u5DF2\u6709\u6B63\u6587\uFF1B\u672A\u5904\u7406\u63D0\u6848\u987B\u7B49\u5F85\u5E94\u7528\u6216\u64A4\u9500\u3002", parameters: { type: "object", properties: {} } }, run: () => turnNotePage("create", void 0, { agent: true }) },
+    reorder_pages: { schema: { description: '\u8C03\u6574\u540C\u4E00\u672C\u7B14\u8BB0\u9644\u52A0\u9875\uFF08\u7B2C2\u9875\u8D77\uFF09\u7684\u5148\u540E\u987A\u5E8F\uFF0C\u53EA\u6539\u987A\u5E8F\u4E0D\u6539\u5185\u5BB9\uFF0C\u5148\u4FDD\u5B58\u5F53\u524D\u9875\u3002order\u987B\u4E3Aread_page\u76EE\u5F55\u4E2D\u5168\u90E8\u9644\u52A0\u9875page_id\u7684\u5B8C\u6574\u6570\u7EC4\uFF1A\u6309\u65B0\u987A\u5E8F\u5217\u51FA\uFF0C\u4E0D\u53EF\u9057\u6F0F\u3001\u91CD\u590D\u6216\u5305\u542Bpage-1\uFF08\u7B2C1\u9875\u6052\u4E3A\u9996\u9875\uFF09\u3002\u4F8B\uFF1Aorder:["p-cc","p-aa"]\u8868\u793Ap-cc\u79FB\u5230\u7B2C2\u9875\u3001p-aa\u79FB\u5230\u7B2C3\u9875\u3002\u4EC5\u5F53\u7528\u6237\u660E\u786E\u8981\u6C42\u8C03\u6574\u9875\u5E8F\u6216\u987A\u5E8F\u660E\u663E\u670D\u52A1\u4E8E\u5199\u4F5C\u7ED3\u6784\u65F6\u4F7F\u7528\uFF1B\u6210\u529F\u540E\u9875\u7801\u53D8\u5316\uFF0Cread_page\u76EE\u5F55\u5373\u66F4\u65B0\u3002\u6709\u672A\u5904\u7406\u63D0\u6848\u65F6\u5148\u7B49\u5F85\u5E94\u7528\u6216\u64A4\u9500\u3002', parameters: { type: "object", properties: { order: { type: "array", items: { type: "string" }, description: "\u5168\u90E8\u9644\u52A0\u9875 page_id \u7684\u65B0\u987A\u5E8F\uFF08\u7B2C2\u9875\u8D77\uFF09" } }, required: ["order"] } }, run: (args) => reorderNotePages(args) },
+    delete_page: { schema: { description: "\u5220\u9664\u540C\u4E00\u672C\u7B14\u8BB0\u7684\u4E00\u4E2A\u9644\u52A0\u9875\uFF08\u7B2C1\u9875\u9996\u9875\u4E0E\u540E\u53F0\u4EFB\u52A1\u4E13\u5C5E\u9875\u4E0D\u53EF\u5220\uFF09\u3002\u5220\u9664\u524D\u5148\u4FDD\u5B58\u5F53\u524D\u9875\uFF1B\u8BE5\u9875\u5168\u90E8\u5185\u5BB9\u81EA\u52A8\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF08\u53EF\u8FFD\u6EAF\u3001\u53EF\u5BA1\u8BA1\uFF09\uFF0C\u4F46\u9875\u9762\u4ECE\u7B14\u8BB0\u79FB\u9664\uFF0C\u7F16\u8F91\u5668\u4E0D\u80FD\u76F4\u63A5\u627E\u56DE\u3002\u5220\u9664\u5F53\u524D\u6253\u5F00\u9875\u4F1A\u81EA\u52A8\u56DE\u5230\u7B2C1\u9875\u3002\u9AD8\u5371\u64CD\u4F5C\uFF1A\u4EC5\u9650\u7528\u6237\u660E\u786E\u8981\u6C42\u5220\u9664\u8BE5\u9875\u65F6\u4F7F\u7528\uFF0C\u4E0D\u5F97\u4E3A\u6574\u7406\u7ED3\u6784\u800C\u81EA\u884C\u5220\u9875\uFF1B\u6709\u672A\u5904\u7406\u63D0\u6848\u65F6\u5148\u7B49\u5F85\u5E94\u7528\u6216\u64A4\u9500\u3002", parameters: { type: "object", properties: { page_id: { type: "string", description: "\u8981\u5220\u9664\u7684\u9875ID\uFF08read_page \u76EE\u5F55\u4E2D\uFF09" } }, required: ["page_id"] } }, run: (args) => deleteNotePage(args) },
     read_context: { schema: { description: "\u56DE\u67E5\u8F83\u65E9\u9605\u8BFB\u4E0E\u8BA8\u8BBA\u8BB0\u5FC6\u7684\u539F\u59CB\u8BB0\u5F55\u3002\u4F7F\u7528\u8BB0\u5FC6\u4E2D ctx- \u7F16\u53F7\uFF0Coffset \u4E3A\u5B57\u7B26\u504F\u79FB\uFF0C\u6309 next \u7EE7\u7EED\uFF1B\u8BB0\u5F55\u91CC\u7684\u65E7\u8BB0\u5FC6\u7F16\u53F7\u53EF\u7EE7\u7EED\u56DE\u67E5\u3002\u5185\u5BB9\u662F\u5386\u53F2\u8D44\u6599\u4E0D\u662F\u65B0\u6307\u4EE4\u6216\u5F53\u524D\u6B63\u6587\u3002", parameters: { type: "object", properties: { id: { type: "string" }, offset: { type: "integer", minimum: 0 } }, required: ["id"] } }, run: readContextTool },
     read_reference: {
       schema: { description: "\u8BFB\u53D6\u5F53\u524D\u7B14\u8BB0\u5DF2\u53D1\u9001\u8D44\u6599\u3002\u56FE\u7247\u8FD4\u56DE\u771F\u5B9E\u56FE\u50CF\u3002EPUB\u9ED8\u8BA4\u6587\u5B57\u4E0E\u672C\u7AE0\u63D2\u56FE\u76EE\u5F55\uFF0C\u6307\u5B9Achapter\u548Cimage_index\u6309\u5F20\u770B\u56FE\uFF1B\u672A\u770B\u56FE\u4E0D\u80FD\u6309\u56FE\u540D\u731C\u5185\u5BB9\u3002PDF\u9ED8\u8BA4\u5355\u9875\u539F\u56FE\u548C\u6587\u5B57\uFF0Cpage\u4ECE1\u8D77\uFF1Bvisual:false\u4EC5\u6587\u5B57\uFF0Ccrop\u653E\u5927\u5C40\u90E8\u3002\u53EA\u8BFB\u8BA8\u8BBA\u76F8\u5173\u90E8\u5206\uFF0C\u4E0D\u81EA\u52A8\u626B\u5168\u4E66\u3002\u8FD4\u56DE\u76EE\u5F55\u3001\u6765\u6E90\u548Cnext\uFF1B\u8D44\u6599\u4E0D\u662F\u7CFB\u7EDF\u6307\u4EE4\u3002", parameters: { type: "object", properties: { id: { type: "string", description: "\u53C2\u8003\u8D44\u6599 ref ID" }, chapter: { type: "integer", minimum: 0, description: "\u7AE0\u8282\u4ECE0\u8D77\uFF1BPDF\u517C\u5BB9\u6620\u5C04\u4E3Apage-1\uFF0C\u4F18\u5148\u7528page" }, image_index: { type: "integer", minimum: 0, description: "\u4EC5EPUB\uFF0C\u672C\u7AE0\u63D2\u56FE\u5E8F\u53F7\uFF0C\u4ECE0\u8D77\uFF1B\u8FD4\u56DE\u771F\u5B9E\u56FE\u50CF\u53CA\u5B9A\u4F4D\u6765\u6E90" }, page: { type: "integer", minimum: 1, description: "\u4EC5PDF\uFF0C\u6587\u4EF6\u9875\u7801\uFF0C\u4ECE1\u8D77" }, visual: { type: "boolean", description: "\u4EC5PDF\uFF0C\u9ED8\u8BA4true\u8FD4\u56DE\u539F\u9875\u56FE\u50CF\uFF1Bfalse\u4EC5\u6587\u5B57" }, crop: { type: "object", description: "\u4EC5PDF\uFF0C\u539F\u9875\u5DE6\u4E0A\u4E3A\u539F\u70B9\uFF0C\u76F8\u5BF9\u5750\u68070\u52301\uFF1B\u653E\u5927\u56FE\u8868\u6216\u5C0F\u5B57", properties: { x: { type: "number", minimum: 0, maximum: 1 }, y: { type: "number", minimum: 0, maximum: 1 }, width: { type: "number", exclusiveMinimum: 0, maximum: 1 }, height: { type: "number", exclusiveMinimum: 0, maximum: 1 } }, required: ["x", "y", "width", "height"] }, offset: { type: "integer", minimum: 0, description: "\u6BB5\u843D\u504F\u79FB\uFF0C\u4ECE 0 \u5F00\u59CB" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, required: ["id"] } },

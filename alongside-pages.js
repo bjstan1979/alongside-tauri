@@ -30,6 +30,46 @@ function createPages(db){
   const canSave=(n,expected,id,session)=>expected===n.version||(
     Number.isInteger(expected)&&expected>=n.wake_base_version&&expected<n.version&&
     n.version===n.wake_version&&id!==n.wake_page_id&&session===n.session);
+  /* ---- 结构操作（页序调整/删除页）：由 agent 工具路由在事务内调用，账本记录结构变更 ---- */
+  const seqNext=n=>db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(n.user,n.note_uid).seq||0;
+  const recordRevision=(n,pageId,e)=>db.prepare("INSERT INTO note_revisions(user,note_uid,seq,origin,actor,turn_id,tool_name,summary,content_md,content_len,session,content_json,page_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(n.user,n.note_uid,e.seq,e.origin,e.actor||'并肩',e.turn_id||null,e.tool_name||null,String(e.summary).slice(0,300),e.content_md,Buffer.byteLength(e.content_md),e.session||n.session,e.content_json??null,pageId);
+  const reorder=(n,order)=>{
+    const fail=message=>{throw Object.assign(new Error(message),{status:400});};
+    if(!Array.isArray(order))fail('order 须为附加页 page_id 的数组');
+    const extra=db.prepare('SELECT page_id,title FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(n.user,n.note_uid);
+    const ids=extra.map(p=>p.page_id);
+    if(order.length!==ids.length)fail('order 必须恰好包含全部 '+ids.length+' 个附加页的 page_id（第 1 页恒为首页，不参与排序）');
+    if(new Set(order).size!==order.length||!order.every(id=>typeof id==='string'&&ids.includes(id)))fail('order 与现有页不一致：须为现有 page_id 的完整重排，不可重复、遗漏或虚构');
+    // Position is UNIQUE: shift everything out of the way before renumbering.
+    db.prepare('UPDATE note_pages SET position=position+10000 WHERE user=? AND note_uid=?').run(n.user,n.note_uid);
+    const result=order.map((id,i)=>{const row=extra.find(p=>p.page_id===id);db.prepare('UPDATE note_pages SET position=? WHERE user=? AND note_uid=? AND page_id=?').run(i+2,n.user,n.note_uid,id);return {page_id:id,position:i+2,title:row.title};});
+    return result;
+  };
+  const removePage=(n,pageId)=>{
+    const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
+    if(typeof pageId!=='string'||!pageId||pageId.length>100)fail('无效的页身份');
+    if(pageId==='page-1')fail('第 1 页是笔记的首页与本体，不能删除。');
+    const p=db.prepare('SELECT * FROM note_pages WHERE user=? AND note_uid=? AND page_id=?').get(n.user,n.note_uid,pageId);
+    if(!p)fail('笔记页不存在',404);
+    if(n.wake_page_id===pageId)fail('该页是后台任务的专属页，任务来路仍指向它，暂不支持删除。');
+    const index=list(n);
+    if(index.length<=1)fail('笔记至少要保留一页。');
+    const position=index.find(x=>x.page_id===pageId).position;
+    const codec=require('./alongside-core.js');
+    let seq=seqNext(n);
+    // The ledger is the only recovery path once the row is gone: always keep a
+    // full snapshot of the page unless the latest entry is already identical.
+    const last=db.prepare('SELECT content_md,content_json FROM note_revisions WHERE user=? AND note_uid=? AND page_id=? ORDER BY seq DESC LIMIT 1').get(n.user,n.note_uid,pageId);
+    if(!last||last.content_md!==p.content_md||!codec.equal(codec.document(last.content_json),codec.document(p.content_json))){
+      recordRevision(n,pageId,{seq:++seq,origin:'system',actor:'系统',tool_name:'delete_page',summary:'删除第 '+position+' 页「'+p.title+'」前的最后版本',content_md:p.content_md,content_json:p.content_json});
+    }
+    db.prepare('DELETE FROM note_pages WHERE user=? AND note_uid=? AND page_id=?').run(n.user,n.note_uid,pageId);
+    const rest=db.prepare('SELECT page_id FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(n.user,n.note_uid);
+    db.prepare('UPDATE note_pages SET position=position+10000 WHERE user=? AND note_uid=?').run(n.user,n.note_uid);
+    rest.forEach((row,i)=>db.prepare('UPDATE note_pages SET position=? WHERE user=? AND note_uid=? AND page_id=?').run(i+2,n.user,n.note_uid,row.page_id));
+    return {page_id:pageId,title:p.title,position};
+  };
   function appendWake(n,run,text,actor,at=Date.now()){
     // Caller owns the transaction with task completion and chat publication.
     const codec=require('./alongside-core.js'),uuid=()=>require('node:crypto').randomUUID();
@@ -64,6 +104,6 @@ function createPages(db){
     db.prepare("UPDATE notes SET wake_page_id=?,wake_base_version=?,wake_version=version+1,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=?").run(pageId,n.version===n.wake_version?n.wake_base_version:n.version,n.user,n.note_uid);
     return {page_id:pageId};
   }
-  return {all,list,page,view,full,markdown,search,write,canSave,appendWake};
+  return {all,list,page,view,full,markdown,search,write,canSave,appendWake,reorder,removePage,recordRevision};
 }
 module.exports={createPages};

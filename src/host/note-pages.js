@@ -2,11 +2,11 @@ import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
 import {$,showToast} from './dom.js';
 import {state,workspaceScope} from './state.js';
 import {activeProposal} from './proposals.js';
-import {flushPendingUserRevision,revisionChain,writeRevision} from './revisions.js';
+import {flushPendingUserRevision,refreshRevisionSeq,revisionChain,writeRevision} from './revisions.js';
 import {commitWorkspace,dbSaveTimer,noteToMarkdown,toolSaveNote} from './workspace.js';
 
-async function request(params,body){
-  const res=await apiFetch('/api/note-pages'+(params?'?'+new URLSearchParams(params):''),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+async function request(params,body,sub=''){
+  const res=await apiFetch('/api/note-pages'+(sub?'/'+sub:'')+(params?'?'+new URLSearchParams(params):''),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
   const data=await res.json();if(!res.ok)throw new Error(data.error||'笔记页读取失败');return data;
 }
 export function renderPageNav(){
@@ -59,8 +59,54 @@ export async function readNotePage(args={}){
   }
   return {ok:true,current_page_id:state.pageId,...data};
 }
-export async function wholeNoteMarkdown(){
-  if(state.pageList.length<=1)return noteToMarkdown();
+/* ---- agent 工具：调整附加页顺序 / 删除附加页（结构变更由服务端入账本，agent 归因） ---- */
+const structGuard=()=>{
+  if(!state.booted||!window.__alongsideBN||!window.pmView)throw new Error('编辑器尚未就绪，请稍后再试。');
+  if(state.turningPage||state.switchingWorkspace||state.restoringRevision)throw new Error('正在切换，请稍后再试。');
+  if(activeProposal)throw new Error('请先应用或撤销当前修改，再调整笔记结构。');
+  if(!bridgeAvailable())throw new Error('该操作需要连接桥接服务。');
+};
+const structSave=async scope=>{
+  await flushPendingUserRevision();await revisionChain;
+  const saved=await toolSaveNote(null,true);if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
+  if(!scope.current())throw new Error('保存期间笔记已变化，请重试。');
+};
+export async function reorderNotePages(args={}){
+  structGuard();
+  const order=Array.isArray(args?.order)?args.order.map(id=>String(id)):null;
+  if(!order||!order.every(id=>id&&id.length<=100))throw new Error('order 须为 read_page 目录中附加页 page_id 的字符串数组');
+  const extras=state.pageList.length-1;
+  if(order.length!==extras)throw new Error('order 必须恰好包含全部 '+extras+' 个附加页（第 1 页恒为首页，不参与排序）');
+  const scope=workspaceScope.capture({revision:true});
+  await structSave(scope);
+  const {note}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,order,...(state.activeTurn?{turn_id:state.activeTurn}:{})},'reorder');
+  if(!scope.current())throw new Error('笔记已变化，页序结果未载入，请重新打开笔记核对。');
+  state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));
+  await refreshRevisionSeq();
+  return {ok:true,pages:note.pages,summary:'页序已调整：'+note.pages.map(p=>p.position+'.'+(p.title||'未命名')).join('；')+'。当前页不变，请 read_workspace 获取最新目录。'};
+}
+export async function deleteNotePage(args={}){
+  structGuard();
+  const pageId=String(args?.page_id||'');
+  if(!pageId||pageId.length>100)throw new Error('请提供 read_page 目录中的有效 page_id');
+  if(pageId==='page-1')throw new Error('第 1 页是笔记的首页与本体，不能删除。');
+  if(state.pageList.length<=1)throw new Error('笔记只有一页，无需删除。');
+  const scope=workspaceScope.capture({revision:true});
+  const wasCurrent=pageId===state.pageId;
+  state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
+  try{
+    await structSave(scope);
+    state.pageTransitionLocked=true;$('#pmHost').inert=true;renderPageNav();
+    const {note,removed}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,page_id:pageId,...(state.activeTurn?{turn_id:state.activeTurn}:{})},'delete');
+    if(!scope.current())throw new Error('笔记已变化，删除结果未载入，请重新打开笔记核对。');
+    if(wasCurrent)await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md));
+    else{state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));}
+    await refreshRevisionSeq();
+    return {ok:true,page_id:state.pageId,page:note.position,pages:note.pages,
+      summary:'已删除第 '+removed.position+' 页「'+removed.title+'」（内容保留在来路账本，可追溯）；当前在第 '+note.position+' 页，请 read_workspace 获取最新正文与目录。'};
+  }finally{state.pageTransitionLocked=false;$('#pmHost').inert=false;state.turningPage=false;renderPageNav();}
+}
+export async function wholeNoteMarkdown(){  if(state.pageList.length<=1)return noteToMarkdown();
   const scope=workspaceScope.capture({revision:true}),saved=await toolSaveNote(null,true);
   if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
   const data=await request({note_uid:state.noteUid,full:1});if(!scope.current())throw new Error('导出期间笔记已变化，请重试。');return data.markdown;
@@ -91,4 +137,4 @@ export function bindNotePages(){
   $('#notePagePrevious').onclick=click(-1);$('#notePageNext').onclick=click(1);
   document.addEventListener('alongside:page',renderPageNav);window.addEventListener('alongside:ready',renderPageNav);renderPageNav();
 }
-if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get turnNotePage(){return turnNotePage;},get readNotePage(){return readNotePage;},get wholeNoteMarkdown(){return wholeNoteMarkdown;}});
+if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get turnNotePage(){return turnNotePage;},get readNotePage(){return readNotePage;},get wholeNoteMarkdown(){return wholeNoteMarkdown;},get reorderNotePages(){return reorderNotePages;},get deleteNotePage(){return deleteNotePage;}});

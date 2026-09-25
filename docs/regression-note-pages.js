@@ -88,6 +88,52 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     const currentPage=await page.evaluate(()=>state.pageId),beforeNoop=await page.evaluate(()=>workspaceHTML());assert.equal((await run('open_page',{page_id:currentPage})).ok,true);assert.equal(await page.evaluate(()=>workspaceHTML()),beforeNoop);
     await page.evaluate(()=>localStorage.setItem('alongside.review','1'));await run('edit_workspace',{reply:'待审核',operations:[{op:'append',markdown:'待审核内容'}]});assert.equal((await run('open_page',{page_id:'page-1'})).ok,false);assert.equal((await run('new_page')).ok,false);await page.evaluate(()=>undoProposal());assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('待审核内容')));
     console.log('PASS: model opens/reads/edits old page and independently creates/reads/writes new page; same session, scoped ledger, invalid/read-only/proposal guards');
+    /* ---- 页序调整与删除页（agent 工具）：结构变更入账、内容可追溯、CAS/校验/围栏 ---- */
+    await page.evaluate(()=>toolSaveNote(null,true));
+    const uidRef=identity.uid,ver0=(await api('notes/get',{note_uid:uidRef})).note.version;
+    const orderList=await api('note-pages?note_uid='+uidRef);
+    const extras=orderList.pages.filter(p=>p.page_id!=='page-1').map(p=>p.page_id); // [second, third, fresh]
+    assert.equal((await run('reorder_pages',{order:[...extras.slice(0,-1)]})).ok,false,'缺页的 order 必须被拒');
+    assert.equal((await run('reorder_pages',{order:[extras[0],extras[1],extras[2],'page-1']})).ok,false,'包含首页的 order 必须被拒');
+    assert.equal((await run('reorder_pages',{order:[extras[0],extras[0],extras[2]]})).ok,false,'重复页的 order 必须被拒');
+    assert.equal((await api('note-pages/reorder',{note_uid:uidRef,expected_version:ver0-1,order:extras})).status,409,'CAS 过期必须 409');
+    assert.equal((await api('note-pages/reorder',{note_uid:'n-00000000-0000-aaaa',expected_version:1,order:[]})).status,404,'他人/不存在笔记必须 404');
+    assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,4,'被拒操作不得改动页集');
+    const freshId=await page.evaluate(()=>state.pageId);
+    const reordered=await run('reorder_pages',{order:[extras[2],extras[1],extras[0]]});assert.equal(reordered.ok,true,'reorder 失败：'+(reordered.error||JSON.stringify(reordered)));
+    assert.deepEqual(reordered.pages.map(p=>p.page_id),['page-1',extras[2],extras[1],extras[0]]);
+    assert.equal(await page.evaluate(()=>state.pageId),freshId,'页序调整不得改变当前打开页');
+    const afterReorder=await api('note-pages?note_uid='+uidRef+'&full=1');
+    const parts=afterReorder.markdown.split('\n\n---\n\n');
+    assert.match(parts[1],/Agent自主新页写入验证/);assert.match(parts[2],/第三页保留内容/);assert.match(parts[3],/第二页独立/);
+    const revAfterReorder=await api('note-revisions?note_uid='+uidRef+'&limit=100');
+    const reorderRev=revAfterReorder.revisions.find(r=>r.tool_name==='reorder_pages');
+    assert.ok(reorderRev&&reorderRev.origin==='agent'&&reorderRev.page_id==='page-1','页序调整必须以 agent 归因入账本（page-1）');
+    const deleted=extras[0]; // 第二页独立（现位置第 4 页），非当前页
+    const del=await run('delete_page',{page_id:deleted});assert.equal(del.ok,true,'delete 失败：'+(del.error||JSON.stringify(del)));
+    assert.equal(await page.evaluate(()=>state.pageList.map(p=>p.page_id).join(',')),['page-1',extras[2],extras[1]].join(','));
+    assert.equal(await page.evaluate(()=>state.pageId),freshId,'删除非当前页不得翻页');
+    const revAfterDelete=await api('note-revisions?note_uid='+uidRef+'&limit=100');
+    const delSnap=revAfterDelete.revisions.filter(r=>r.page_id===deleted).at(0); /* 列表按 seq 降序，at(0) 即最新 */
+    assert.ok(delSnap,'被删页内容必须留在账本（删除前快照或既有最新快照）');
+    const snapDetail=await api('note-revisions/get?note_uid='+uidRef+'&id='+delSnap.id);
+    assert.match((snapDetail.revision?.content_md||'')+(snapDetail.prev_content_md||''),/第二页独立/,'账本必须可追溯被删页全文');
+    const delRev=revAfterDelete.revisions.find(r=>r.tool_name==='delete_page'&&r.page_id==='page-1');
+    assert.ok(delRev&&delRev.origin==='agent','删除必须以 agent 归因在 page-1 入账');
+    assert.ok(!/第二页独立/.test((await api('note-pages?note_uid='+uidRef+'&full=1')).markdown),'删除后正文导出不再含该页');
+    assert.equal((await run('delete_page',{page_id:'page-1'})).ok,false,'首页必须拒删');
+    assert.equal((await run('delete_page',{page_id:deleted})).ok,false,'已删除的页再删必须 404');
+    assert.equal((await run('delete_page',{page_id:'page-1'},{readOnly:true})).ok,false,'只读模式必须拒绝结构操作');
+    assert.equal((await run('reorder_pages',{order:[extras[2],extras[1]]},{readOnly:true})).ok,false,'只读模式必须拒绝页序调整');
+    const delCurrent=await run('delete_page',{page_id:await page.evaluate(()=>state.pageId)});assert.equal(delCurrent.ok,true,'删除当前页失败：'+(delCurrent.error||''));
+    assert.equal(await page.evaluate(()=>state.pageId),'page-1');assert.match(await page.evaluate(()=>noteToMarkdown()),/第一页原文/);
+    assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,2,'仅剩首页与一个附加页');
+    await page.evaluate(()=>{const e=__alongsideBN._editor;e.updateBlock(e.document[0],{content:'删除测试后的首页'});});await page.evaluate(()=>toolSaveNote(null,true));
+    const lastExtra=(await api('note-pages?note_uid='+uidRef)).pages.find(p=>p.page_id!=='page-1').page_id;
+    assert.equal((await run('delete_page',{page_id:lastExtra})).ok,true);
+    assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,1,'附加页删尽后仅剩首页');
+    assert.equal((await run('reorder_pages',{order:[]})).ok,true,'无附加页时空 order 是合法 no-op');
+    console.log('PASS: reorder/delete tools — structural ops ledgered with agent attribution, deleted content recoverable, validation/CAS/readonly fences');
     await page.evaluate(async()=>{await toolNewNote('另外一本');});await page.evaluate(uid=>toolLoadNote(uid),identity.uid);assert.equal(await page.evaluate(()=>state.session),identity.session);assert.match(await page.locator('#bThread').innerText(),/我们的主题是自由与理解/);
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.screenshot({path:path.join(tmp,'pages-desktop.png'),fullPage:true});await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'pages-night.png'),fullPage:true});
     await page.setViewportSize({width:390,height:844});await assertNav();await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await page.locator('#notePageNext').isVisible());

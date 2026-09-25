@@ -575,6 +575,43 @@ route('POST','/api/note-pages',async({req,res,USER})=>{
     return json(res,200,{note:pages.view(db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid),id)});
   }catch(e){db.exec('ROLLBACK');throw e;}
 });
+/* ---- 页序调整/删除页（agent 工具）：结构变更入账本（agent 归因 + 工具名），CAS + 事务 ---- */
+route('POST','/api/note-pages/reorder',async({req,res,USER})=>{
+  const b=JSON.parse(await readBody(req,16384));
+  const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,b.note_uid||'');
+  if(!n)return json(res,404,{error:'笔记不存在'});
+  if(!Number.isInteger(b.expected_version)||b.expected_version!==n.version)return json(res,409,{error:'笔记已在其他窗口变化，请先刷新核对。'});
+  if(b.turn_id!==undefined&&(typeof b.turn_id!=='string'||b.turn_id.length>100))return json(res,400,{error:'无效的 turn_id'});
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const order=pages.reorder(n,b.order);
+    db.prepare('UPDATE notes SET version=version+1 WHERE user=? AND note_uid=? AND version=?').run(USER,n.note_uid,n.version);
+    const seq=db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,n.note_uid).seq||0;
+    const summary='调整页序：'+order.map(p=>'第'+p.position+'页「'+p.title+'」').join('、');
+    pages.recordRevision(db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid),'page-1',
+      {seq:seq+1,origin:'agent',actor:'并肩',turn_id:b.turn_id,tool_name:'reorder_pages',summary,content_md:n.content_md,content_json:n.content_json});
+    db.exec('COMMIT');
+    return json(res,200,{note:pages.view(db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid),n.current_page_id||'page-1'),order});
+  }catch(e){db.exec('ROLLBACK');throw e;}
+});
+route('POST','/api/note-pages/delete',async({req,res,USER})=>{
+  const b=JSON.parse(await readBody(req,16384));
+  const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,b.note_uid||'');
+  if(!n)return json(res,404,{error:'笔记不存在'});
+  if(!Number.isInteger(b.expected_version)||b.expected_version!==n.version)return json(res,409,{error:'笔记已在其他窗口变化，请先刷新核对。'});
+  if(b.turn_id!==undefined&&(typeof b.turn_id!=='string'||b.turn_id.length>100))return json(res,400,{error:'无效的 turn_id'});
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const removed=pages.removePage(n,b.page_id);
+    db.prepare("UPDATE notes SET version=version+1,current_page_id=CASE WHEN current_page_id=? THEN 'page-1' ELSE current_page_id END WHERE user=? AND note_uid=? AND version=?").run(removed.page_id,USER,n.note_uid,n.version);
+    const fresh=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid);
+    const seq=db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,n.note_uid).seq||0;
+    pages.recordRevision(fresh,'page-1',
+      {seq:seq+1,origin:'agent',actor:'并肩',turn_id:b.turn_id,tool_name:'delete_page',summary:'删除第 '+removed.position+' 页「'+removed.title+'」（内容保留在来路账本）',content_md:fresh.content_md,content_json:fresh.content_json});
+    db.exec('COMMIT');
+    return json(res,200,{note:pages.view(fresh,fresh.current_page_id||'page-1'),removed});
+  }catch(e){db.exec('ROLLBACK');throw e;}
+});
 installReferences({db,route,readBody,json});
 installContext({db,route,readBody,json});
 installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
