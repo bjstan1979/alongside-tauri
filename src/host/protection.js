@@ -1,6 +1,6 @@
 import {apiFetch} from './bridge.js';
 import {$,esc,showToast} from './dom.js';
-let dialog,timer,loading=false;
+let dialog,timer,loading=false,nasPrefill=false;
 const date=t=>t?new Date(t).toLocaleString('zh-CN'):'尚无成功副本';
 async function call(path='',body){const r=await apiFetch('/api/backups'+path,body?{method:'POST',body:JSON.stringify(body)}:{});const d=await r.json();if(!r.ok)throw Error(d.error||'备份操作失败');return d;}
 async function refresh(){
@@ -10,16 +10,23 @@ async function refresh(){
     $('#backupToggle').textContent=d.enabled?'自动备份：已开启':'开启自动备份';$('#backupToggle').setAttribute('aria-pressed',String(d.enabled));
     $('#backupRun').disabled=d.running;$('#backupRun').textContent=d.running?'备份与校验中…':'立即备份';
     $('#backupSummary').innerHTML='<section class="backup-status"><strong>本机副本</strong><p>'+esc(date(d.local?.createdAt))+'</p><p>最近检查：'+esc(date(d.checkedAt))+(d.local?.unchanged?' · 内容未变，沿用已校验副本':'')+'</p><p>'+esc(d.localDir)+'</p>'+(d.error?'<p class="backup-error">'+esc(d.error)+'</p>':'')+'</section><section class="backup-status"><strong>NAS 副本</strong><p>'+esc(d.nasConfigured?date(d.nas?.createdAt):'尚未配置，在下方“NAS 副本设置”填写挂载路径')+'</p>'+(d.nasDir?'<p>'+esc(d.nasDir)+'</p>':'')+(d.nasError?'<p class="backup-error">'+esc(d.nasError)+'（本机副本不受影响）</p>':'')+'</section>';
-    if(document.activeElement!==$('#nasDirInput'))$('#nasDirInput').value=d.nasDir||'';
-    if(document.activeElement!==$('#nasMountInput'))$('#nasMountInput').value=d.nasMount||'';
-    if(document.activeElement!==$('#nasSourceInput'))$('#nasSourceInput').value=d.nasSource||'';
-    $('#nasHint').textContent=d.nasEnvLocked?'NAS 路径已由服务端环境变量指定，此处配置不生效。':'Windows：先在文件资源管理器把 NAS 映射为网络驱动器（映射时勾选“登录时重新连接”），再填上面的盘符。三个字段留空即不启用 NAS 副本；服务器部署可用环境变量覆盖（届时此处只读）。';
+    /* NAS 输入框只在打开对话框/保存成功后回填一次，周期刷新绝不覆盖（避免打断输入） */
+    if(nasPrefill){
+      nasPrefill=false;
+      $('#nasDirInput').value=d.nasDir||'';
+      $('#nasMountInput').value=d.nasMount||'';
+      $('#nasSourceInput').value=d.nasSource||'';
+    }
+    const staleBridge=d.nasEnvLocked===undefined; /* 旧版桥接的 GET 响应没有该字段 */
+    $('#backupNasSave').disabled=staleBridge;
+    $('#nasHint').textContent=staleBridge?'检测到桥接服务为旧版本，请完全退出并肩（托盘图标 → 退出）并重新打开后再配置 NAS。':d.nasEnvLocked?'NAS 路径已由服务端环境变量指定，此处配置不生效。':'Windows：先在文件资源管理器把 NAS 映射为网络驱动器（映射时勾选“登录时重新连接”），再填上面的盘符。三个字段留空即不启用 NAS 副本；服务器部署可用环境变量覆盖（届时此处只读）。';
     if(d.stateError)$('#backupSummary').insertAdjacentHTML('beforeend','<p class="backup-error">'+esc(d.stateError)+'</p>');
     $('#backupRecords').innerHTML=(d.records||[]).map(r=>'<li>'+esc(date(r.createdAt))+' · '+esc(String(r.counts?.notes??'?'))+' 篇笔记<br><code>'+esc(r.name)+'</code></li>').join('')||'<li>还没有自动备份记录。立即备份即可创建第一份。</li>';
   }catch(e){if(dialog.open)$('#backupSummary').textContent=e.message;}finally{loading=false;}
 }
 export function openBackups(){
   $('#settings').classList.remove('open');
+  nasPrefill=true;
   if(!dialog.open)dialog.showModal();refresh();clearInterval(timer);timer=setInterval(refresh,2500);
 }
 export function bindProtection(){
@@ -47,8 +54,10 @@ export function bindProtection(){
     try{
       await call('/config',{enabled:$('#backupToggle').getAttribute('aria-pressed')==='true',
         nasDir:$('#nasDirInput').value.trim(),nasMount:$('#nasMountInput').value.trim(),nasSource:$('#nasSourceInput').value.trim()});
+      nasPrefill=true; /* 保存成功后下一帧回填服务器确认值 */
       showToast('NAS 设置已保存');
-    }catch(e){showToast(e.message);}finally{b.disabled=false;}
+    }catch(e){showToast('保存失败：'+e.message+'（输入内容已保留）');}
+    finally{b.disabled=false;}
     await refresh();
   };
   $('#settingsBtn').addEventListener('click',async()=>{

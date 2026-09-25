@@ -21433,6 +21433,7 @@ ${md2}
   var dialog;
   var timer;
   var loading = false;
+  var nasPrefill = false;
   var date2 = (t) => t ? new Date(t).toLocaleString("zh-CN") : "\u5C1A\u65E0\u6210\u529F\u526F\u672C";
   async function call(path = "", body2) {
     const r = await apiFetch("/api/backups" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
@@ -21451,10 +21452,15 @@ ${md2}
       $("#backupRun").disabled = d.running;
       $("#backupRun").textContent = d.running ? "\u5907\u4EFD\u4E0E\u6821\u9A8C\u4E2D\u2026" : "\u7ACB\u5373\u5907\u4EFD";
       $("#backupSummary").innerHTML = '<section class="backup-status"><strong>\u672C\u673A\u526F\u672C</strong><p>' + esc(date2(d.local?.createdAt)) + "</p><p>\u6700\u8FD1\u68C0\u67E5\uFF1A" + esc(date2(d.checkedAt)) + (d.local?.unchanged ? " \xB7 \u5185\u5BB9\u672A\u53D8\uFF0C\u6CBF\u7528\u5DF2\u6821\u9A8C\u526F\u672C" : "") + "</p><p>" + esc(d.localDir) + "</p>" + (d.error ? '<p class="backup-error">' + esc(d.error) + "</p>" : "") + '</section><section class="backup-status"><strong>NAS \u526F\u672C</strong><p>' + esc(d.nasConfigured ? date2(d.nas?.createdAt) : "\u5C1A\u672A\u914D\u7F6E\uFF0C\u5728\u4E0B\u65B9\u201CNAS \u526F\u672C\u8BBE\u7F6E\u201D\u586B\u5199\u6302\u8F7D\u8DEF\u5F84") + "</p>" + (d.nasDir ? "<p>" + esc(d.nasDir) + "</p>" : "") + (d.nasError ? '<p class="backup-error">' + esc(d.nasError) + "\uFF08\u672C\u673A\u526F\u672C\u4E0D\u53D7\u5F71\u54CD\uFF09</p>" : "") + "</section>";
-      if (document.activeElement !== $("#nasDirInput")) $("#nasDirInput").value = d.nasDir || "";
-      if (document.activeElement !== $("#nasMountInput")) $("#nasMountInput").value = d.nasMount || "";
-      if (document.activeElement !== $("#nasSourceInput")) $("#nasSourceInput").value = d.nasSource || "";
-      $("#nasHint").textContent = d.nasEnvLocked ? "NAS \u8DEF\u5F84\u5DF2\u7531\u670D\u52A1\u7AEF\u73AF\u5883\u53D8\u91CF\u6307\u5B9A\uFF0C\u6B64\u5904\u914D\u7F6E\u4E0D\u751F\u6548\u3002" : "Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002";
+      if (nasPrefill) {
+        nasPrefill = false;
+        $("#nasDirInput").value = d.nasDir || "";
+        $("#nasMountInput").value = d.nasMount || "";
+        $("#nasSourceInput").value = d.nasSource || "";
+      }
+      const staleBridge = d.nasEnvLocked === void 0;
+      $("#backupNasSave").disabled = staleBridge;
+      $("#nasHint").textContent = staleBridge ? "\u68C0\u6D4B\u5230\u6865\u63A5\u670D\u52A1\u4E3A\u65E7\u7248\u672C\uFF0C\u8BF7\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8\u56FE\u6807 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u518D\u914D\u7F6E NAS\u3002" : d.nasEnvLocked ? "NAS \u8DEF\u5F84\u5DF2\u7531\u670D\u52A1\u7AEF\u73AF\u5883\u53D8\u91CF\u6307\u5B9A\uFF0C\u6B64\u5904\u914D\u7F6E\u4E0D\u751F\u6548\u3002" : "Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002";
       if (d.stateError) $("#backupSummary").insertAdjacentHTML("beforeend", '<p class="backup-error">' + esc(d.stateError) + "</p>");
       $("#backupRecords").innerHTML = (d.records || []).map((r) => "<li>" + esc(date2(r.createdAt)) + " \xB7 " + esc(String(r.counts?.notes ?? "?")) + " \u7BC7\u7B14\u8BB0<br><code>" + esc(r.name) + "</code></li>").join("") || "<li>\u8FD8\u6CA1\u6709\u81EA\u52A8\u5907\u4EFD\u8BB0\u5F55\u3002\u7ACB\u5373\u5907\u4EFD\u5373\u53EF\u521B\u5EFA\u7B2C\u4E00\u4EFD\u3002</li>";
     } catch (e) {
@@ -21465,6 +21471,7 @@ ${md2}
   }
   function openBackups() {
     $("#settings").classList.remove("open");
+    nasPrefill = true;
     if (!dialog.open) dialog.showModal();
     refresh2();
     clearInterval(timer);
@@ -21522,9 +21529,10 @@ ${md2}
           nasMount: $("#nasMountInput").value.trim(),
           nasSource: $("#nasSourceInput").value.trim()
         });
+        nasPrefill = true;
         showToast("NAS \u8BBE\u7F6E\u5DF2\u4FDD\u5B58");
       } catch (e) {
-        showToast(e.message);
+        showToast("\u4FDD\u5B58\u5931\u8D25\uFF1A" + e.message + "\uFF08\u8F93\u5165\u5185\u5BB9\u5DF2\u4FDD\u7559\uFF09");
       } finally {
         b.disabled = false;
       }
