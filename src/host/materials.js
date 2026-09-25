@@ -100,7 +100,9 @@ function renderTasks(){
       actions.append(button('立即执行',()=>runAgain(t)),button('定时执行',()=>{
         if(row.querySelector('.task-schedule'))return;
         const area=el('div','task-schedule'),input=el('input');input.type='datetime-local';input.setAttribute('aria-label','任务执行时间（本机时区）');
-        area.append(input,button('安排',async()=>{const when=new Date(input.value).getTime();if(!Number.isFinite(when)||when<=Date.now())throw new Error('请选择将来的执行时间');await runAgain(t,when);}),button('取消',()=>area.remove()));row.append(area);
+        const hint=el('p','materials-help','只安排这一次。需要反复执行（每天/每周）：点「编辑」→ 执行方式选「每天」或「每周」。');
+        hint.style.flexBasis='100%';
+        area.append(input,button('安排',async()=>{const when=new Date(input.value).getTime();if(!Number.isFinite(when)||when<=Date.now())throw new Error('请选择将来的执行时间');await runAgain(t,when);}),button('取消',()=>area.remove()),hint);row.append(area);
       }));
     }
     actions.append(button(t.paused?'恢复任务':'暂停任务',async()=>{await request('/pause',{id:t.id,expected_version:t.version,paused:!t.paused});await refresh();}));

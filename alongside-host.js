@@ -20996,11 +20996,13 @@ ${md2}
           const area = el("div", "task-schedule"), input = el("input");
           input.type = "datetime-local";
           input.setAttribute("aria-label", "\u4EFB\u52A1\u6267\u884C\u65F6\u95F4\uFF08\u672C\u673A\u65F6\u533A\uFF09");
+          const hint = el("p", "materials-help", "\u53EA\u5B89\u6392\u8FD9\u4E00\u6B21\u3002\u9700\u8981\u53CD\u590D\u6267\u884C\uFF08\u6BCF\u5929/\u6BCF\u5468\uFF09\uFF1A\u70B9\u300C\u7F16\u8F91\u300D\u2192 \u6267\u884C\u65B9\u5F0F\u9009\u300C\u6BCF\u5929\u300D\u6216\u300C\u6BCF\u5468\u300D\u3002");
+          hint.style.flexBasis = "100%";
           area.append(input, button("\u5B89\u6392", async () => {
             const when = new Date(input.value).getTime();
             if (!Number.isFinite(when) || when <= Date.now()) throw new Error("\u8BF7\u9009\u62E9\u5C06\u6765\u7684\u6267\u884C\u65F6\u95F4");
             await runAgain(t, when);
-          }), button("\u53D6\u6D88", () => area.remove()));
+          }), button("\u53D6\u6D88", () => area.remove()), hint);
           row.append(area);
         }));
       }
