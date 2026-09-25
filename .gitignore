@@ -42,3 +42,9 @@ memory-*.md
 # Automatic data protection: private state and default snapshot directory
 .alongside-backup*.json*
 .alongside-backups/
+
+# Multi-device migration bundles and boot-adoption backups (runtime data)
+migrate-export/
+.migrate-pending*
+.pre-migrate-*
+.migrate-corrupt-*

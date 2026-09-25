@@ -10,9 +10,15 @@
 > （[regression-md-roundtrip.js](regression-md-roundtrip.js) + [md-roundtrip-corpus.json](md-roundtrip-corpus.json)，
 > 22 条语料 × 忠实/幂等/结构/黄金四层断言）、P1-5 依赖边界门禁（`.dependency-cruiser.cjs`，`npm run test:deps`）、
 > P1-6 产品叙事收敛页（[product-narrative.md](product-narrative.md)，README 首屏已对齐）、
-> P1-7 测试口径（README 已改为以 package.json 为准）。仍开放：P2 全部
-> （多设备迁移包、分发安全加固、真实模型配额解耦、性能基线）与 [product-direction.md](product-direction.md)
-> 的三个产品方向（段落来路、跨笔记连续性、块级逐条审阅，取舍标准见 [product-narrative.md](product-narrative.md)）。
+> P1-7 测试口径（README 已改为以 package.json 为准）。
+> **P2 四项亦已完工（2026-09-26 第二批）**：P2-10 真实模型用例配额解耦（429/限流类失败自动降级为 SKIP
+> 不中断测试链，`ALONGSIDE_STRICT_REAL=1` 保留手动严格档；未采用 mock 回放——回放无法验证真实模型行为，
+> 诚实跳过优于假装通过）、P2-11 性能基线（[perf-baseline.md](perf-baseline.md) + benchmark-perf.js，120 篇规模无悬崖）、
+> P2-8 多设备迁移包（管理员备份页导出/导入整包，收编前旧数据自动备份，见 [data-protection.md](data-protection.md)）、
+> P2-9 分发安全复审（[distribution-security-review.md](distribution-security-review.md)，令牌日志掩码已修复，
+> 代码签名留作对外分发前置项）。
+> 剩余开放项：[product-direction.md](product-direction.md) 的三个产品方向（段落来路、跨笔记连续性、
+> 块级逐条审阅，取舍标准见 [product-narrative.md](product-narrative.md)）。
 
 ## 一、现状快照
 

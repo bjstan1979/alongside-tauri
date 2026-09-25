@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),tb=require('./_tb'),{WRITING_ROLES}=r
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-intent-'));
-  for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-core.js','alongside-pages.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(__dirname,'..',f),path.join(tmp,f),{recursive:true});
+  for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-core.js','alongside-pages.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(__dirname,'..',f),path.join(tmp,f),{recursive:true});
   const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
   const token='intent-fixture',base='http://127.0.0.1:'+port;
   const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_CERT:'',ALONGSIDE_TLS_KEY:''},stdio:'ignore'});
@@ -35,7 +35,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
     await page.locator('#agreementBtn').click();
     await page.getByLabel('此刻想写点什么',{exact:true}).fill('自由与被理解');
     await page.getByLabel('写这篇笔记的意图',{exact:true}).fill('不是求结论，而是看清自己的选择');
-    assert.deepEqual(await page.locator('#agreementRoles option').evaluateAll(es=>es.map(e=>e.value)),WRITING_ROLES.map(r=>r.label));
+    /* 55abbed 起 datalist 改为 chips（button.agreement-role-chip），断言读 chips 文本 */
+    assert.deepEqual(await page.locator('#agreementRoles .agreement-role-chip').evaluateAll(es=>es.map(e=>e.textContent)),WRITING_ROLES.map(r=>r.label));
     await page.getByText('此前的约定',{exact:true}).click();
     assert.match(await page.locator('#agreementLegacyText').innerText(),/旧意图原样保留/);
     const before=await page.evaluate(()=>workspaceHTML());

@@ -24,7 +24,7 @@ const {spawn}=require('child_process'),{chromium}=require('playwright'),tb=requi
 
   const body={client_id:'msg-dedup-fixture-123456',session:multiSession,role:'user',text:'delivery ack lost'};
   const first=await api('messages',body),second=await api('messages',body);assert.equal(first.id,second.id);
-  await page.locator('.document-actions > summary').click();await page.click('#exportHtmlBtn');assert.ok(await page.locator('#exportMenu').isVisible());assert.equal(await page.locator('#exportMenu svg').count(),2);
+  await page.locator('.document-actions > summary').click();await page.click('#exportHtmlBtn');assert.ok(await page.locator('#exportMenu').isVisible());assert.equal(await page.locator('#exportMenu svg').count(),3);   // html/png + docx（55abbed 起 Word 整本导出）
   await page.screenshot({path:path.join(tmp,'export-menu.png')});await page.click('#exportHtmlBtn');assert.ok(await page.locator('#exportMenu').isHidden());await page.click('#exportHtmlBtn');
   const download=page.waitForEvent('download');await page.locator('[data-exp="html"]').click();await download;assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
   await page.locator('.document-actions > summary').click();await page.click('#exportHtmlBtn');await page.locator('#pmHost').click();assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);

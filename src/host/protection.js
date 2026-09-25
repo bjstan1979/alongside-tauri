@@ -3,6 +3,7 @@ import {$,esc,showToast} from './dom.js';
 let dialog,timer,loading=false,nasPrefill=false;
 const date=t=>t?new Date(t).toLocaleString('zh-CN'):'尚无成功副本';
 async function call(path='',body){const r=await apiFetch('/api/backups'+path,body?{method:'POST',body:JSON.stringify(body)}:{});const d=await r.json();if(!r.ok)throw Error(d.error||'备份操作失败');return d;}
+async function mcall(path='',body){const r=await apiFetch('/api/migrate'+path,body?{method:'POST',body:JSON.stringify(body)}:{});const d=await r.json();if(!r.ok)throw Error(d.error||'迁移操作失败');return d;}
 async function refresh(){
   if(loading||!dialog.open)return;loading=true;
   try{
@@ -28,6 +29,10 @@ export function openBackups(){
   $('#settings').classList.remove('open');
   nasPrefill=true;
   if(!dialog.open)dialog.showModal();refresh();clearInterval(timer);timer=setInterval(refresh,2500);
+  /* 迁移包暂存状态只在打开时查一次（不参与周期刷新） */
+  mcall('/pending').then(d=>{
+    if(d.pending)$('#migrateOut').innerHTML='有一个已暂存的迁移包（'+esc(date(d.stagedAt))+'，来源 '+esc(d.source||'未知')+'）等待收编：完全退出并重新打开并肩后生效。';
+  }).catch(()=>{});
 }
 export function bindProtection(){
   document.body.insertAdjacentHTML('beforeend',`<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker">让每一次保存多一份保障</p><h2 id="backupTitle">数据与备份</h2></div><button id="backupClose" aria-label="关闭数据与备份">×</button></header>
@@ -41,6 +46,14 @@ export function bindProtection(){
       <label class="nas-field">网络来源<input id="nasSourceInput" placeholder="例如 \\\\192.168.0.203\\Files" autocomplete="off" spellcheck="false"></label>
       <div class="learning-actions"><button id="backupNasSave">保存 NAS 设置</button></div>
       <p class="learning-muted" id="nasHint">Windows：先在文件资源管理器把 NAS 映射为网络驱动器（映射时勾选“登录时重新连接”），再填上面的盘符。三个字段留空即不启用 NAS 副本；服务器部署可用环境变量覆盖（届时此处只读）。</p>
+    </details>
+    <details id="migrateBox"><summary>迁移到另一台设备（导出 / 导入整包）</summary>
+      <p class="learning-muted">导出 = 当前全部数据（所有用户的笔记、对话、来路、资料、任务与图片）打包为一份已校验快照，成员令牌不随包（换机后同名重建账号并重发）。导入 = 先校验出报告不动数据，确认后暂存，重启桥接时自动收编；收编前旧库与图片会整体备份。迁移前先停掉旧设备上的并肩，避免任务双跑。NAS/TLS 等部署配置与浏览器里的模型设置不随包迁移。</p>
+      <div class="learning-actions"><button id="migrateExport">导出迁移包</button></div>
+      <p class="learning-muted" id="migrateExportOut">默认导出到数据目录的 migrate-export 文件夹。</p>
+      <label class="nas-field">迁移包目录（快照文件夹路径，含 manifest.json）<input id="migrateImportInput" placeholder="把导出的快照文件夹拷到本机后填它的路径" autocomplete="off" spellcheck="false"></label>
+      <div class="learning-actions"><button id="migrateVerify">校验并出报告</button><button id="migrateImport" disabled>确认暂存（重启后收编）</button></div>
+      <p class="learning-muted" id="migrateOut"></p>
     </details>
     <details><summary>本机备份记录</summary><ol id="backupRecords" class="backup-records"></ol></details>
     <details><summary>如何安全恢复</summary><p class="learning-muted">先校验快照，再准备一个全新的隔离目录；这一步不会启动服务，也不会覆盖当前数据。恢复副本的任务全部暂停，成员访问令牌需要重新发放。</p><p class="learning-muted">在项目目录执行（路径需加引号）：<br><code>node scripts/backup-data.js verify "快照目录"</code><br><code>node scripts/backup-data.js prepare "快照目录" "全新的恢复目录"</code></p><p class="learning-muted">核对后先备份现状、停止服务，将原数据库、WAL 和图片整体移到安全目录，再安装恢复副本。不要向运行中的数据库覆盖文件。完整操作和限制见项目文档 <code>docs/data-protection.md</code>。</p></details></dialog>`);
@@ -59,6 +72,34 @@ export function bindProtection(){
     }catch(e){showToast('保存失败：'+e.message+'（输入内容已保留）');}
     finally{b.disabled=false;}
     await refresh();
+  };
+  $('#migrateExport').onclick=async()=>{
+    const b=$('#migrateExport');b.disabled=true;$('#migrateExportOut').textContent='导出中（含校验）…';
+    try{
+      const d=await mcall('/export',{});
+      $('#migrateExportOut').innerHTML='已导出 <code>'+esc(d.path)+'</code>（'+d.files+' 个文件，'+d.mb+'MB，笔记 '+esc(String(d.counts?.notes??'?'))+' 篇）。把整个文件夹拷到目标设备，在那边用下方导入。';
+    }catch(e){$('#migrateExportOut').textContent='导出失败：'+e.message;}
+    finally{b.disabled=false;}
+  };
+  const LABELS={notes:'笔记',messages:'对话消息',note_revisions:'修订',reference_assets:'资料','note_references':'资料关联',companion_profiles:'陪伴人格',note_agreements:'笔记约定',planned_tasks:'计划任务',task_runs:'执行记录',note_pages:'笔记页'};
+  $('#migrateVerify').onclick=async()=>{
+    const p=$('#migrateImportInput').value.trim();if(!p)return showToast('先填迁移包目录路径');
+    const b=$('#migrateVerify');b.disabled=true;$('#migrateOut').textContent='校验中…';$('#migrateImport').disabled=true;
+    try{
+      const d=await mcall('/import',{path:p,confirm:false});
+      const counts=Object.entries(d.report.counts||{}).map(([k,v])=>(LABELS[k]||k)+' '+v).join(' · ');
+      $('#migrateOut').innerHTML='校验通过：'+esc(counts)+'（'+d.report.files+' 个文件，'+d.report.mb+'MB，导出于 '+esc(date(d.report.createdAt))+'）。确认无误后点「确认暂存」——不会立即改动现有数据，重启桥接时才收编。';
+      $('#migrateImport').disabled=false;$('#migrateImport').dataset.path=d.report.path;
+    }catch(e){$('#migrateOut').textContent=e.message;}
+    finally{b.disabled=false;}
+  };
+  $('#migrateImport').onclick=async()=>{
+    const p=$('#migrateImport').dataset.path;if(!p)return;
+    const b=$('#migrateImport');b.disabled=true;
+    try{
+      const d=await mcall('/import',{path:p,confirm:true});
+      $('#migrateOut').textContent='已暂存。完全退出并肩（托盘 → 退出）并重新打开后自动收编，旧数据备份在数据目录 .pre-migrate-* 文件夹。';
+    }catch(e){$('#migrateOut').textContent='暂存失败：'+e.message;$('#migrateImport').disabled=false;}
   };
   $('#settingsBtn').addEventListener('click',async()=>{
     if($('#adminSettings').hidden)return;
