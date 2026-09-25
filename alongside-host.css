@@ -2889,6 +2889,53 @@ body[data-theme=night] #revisionDialog {
     color: #666;
   }
 }
+
+/* disabled 全局兜底：无专门样式的禁用控件统一视觉语言 */
+button:disabled,
+button[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* ---- 交互状态统一（第二批视觉升级）：缺 hover 的按钮群补齐，
+   语言沿用既有三种：幽灵按钮→accent-soft 底、填充按钮→加深、描边按钮→border 变深 ---- */
+/* 幽灵/无边框按钮：accent-soft 底 + accent 字（与 .b-msg .m-acts 一致） */
+.reader-nav button:hover,
+.reader-foot button:hover,
+.task-lineage button:hover,
+.member-list .learning-actions button:hover,
+#readerTaskActions .reply-append button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* 描边按钮：border 加深 + 字变主色（与 .settings .row 一致） */
+#proposalBar .pb-acts button:hover,
+.admin-items button:hover,
+.theme-grid button:hover,
+.help-layout nav button:hover {
+  border-color: var(--ink-3);
+  color: var(--accent);
+}
+/* 填充按钮（accent-soft 底的 reader 控件群）：hover 加深一档 */
+.reader-pdf-controls button:hover,
+.reader-epub-controls button:hover {
+  filter: brightness(0.96);
+}
+/* ask-confirm 对话框按钮（应用内确认）：确认键加深、取消键描边语言 */
+.ask-confirm-actions button:hover {
+  border-color: var(--ink-3);
+}
+.ask-confirm-actions .ask-confirm-yes:hover {
+  filter: brightness(1.08);
+}
+/* active 下压反馈补齐（与 .icon-btn:active 一致） */
+.reader-nav button:active,
+.reader-foot button:active,
+.theme-grid button:active,
+.admin-items button:active,
+#proposalBar .pb-acts button:active {
+  transform: translateY(1px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
