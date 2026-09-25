@@ -825,6 +825,7 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 #messageSyncStatus{flex:none;margin:6px 12px;padding:8px;border:1px solid var(--accent-line);border-radius:8px;background:var(--paper);color:var(--ink);font:12px/1.5 var(--font);cursor:pointer}
 #printBtn::after{ content:"打印当前页 / PDF"; }
 #loadMdBtn::after{ content:"导入 Markdown"; }
+#loadDocxBtn::after{ content:"导入 Word 文档"; }
 #logBtn::after{ content:"运行日志"; }
 .page{ height:calc(100dvh - var(--toolbar-height)); padding:44px 24px 80px; }
 #pmHost{ max-width:780px; min-height:calc(100dvh - 215px); background:var(--paper); border:1px solid var(--line); border-radius:3px; box-shadow:0 6px 32px color-mix(in srgb,var(--ink) 4%,transparent); padding:48px 30px 120px; }
