@@ -1,5 +1,5 @@
 // export: host-page module. See docs/host-modules.md for ownership and startup.
-import { $, showToast } from './dom.js';
+import { $, askConfirm, showToast } from './dom.js';
 import { NOTE_NAME, saveAll, setEditorHTML, updateWatch, workspaceHTML } from './workspace.js';
 import {noteMarkdownPages} from './note-pages.js';
 import {markdownZip,safeExportName} from './zip.js';
@@ -32,8 +32,8 @@ async function downloadMD(){
   }catch(e){showToast('导出失败：'+e.message);}
 }
 
-function loadMDFile(){
-  if(!confirm("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？")) return;
+async function loadMDFile(){
+  if(!await askConfirm("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？")) return;
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = ".md,.markdown,.txt";
   inp.onchange = () => {

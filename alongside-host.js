@@ -1998,6 +1998,34 @@
     clearTimeout(_toastTimer);
     _toastTimer = setTimeout(() => target.classList.remove("show"), 2400);
   }
+  function askConfirm(message, confirmText = "\u786E\u8BA4") {
+    return new Promise((resolve) => {
+      const d = el("dialog", "ask-confirm-dialog");
+      d.append(el("p", "ask-confirm-text", message));
+      const row = el("div", "ask-confirm-actions");
+      const no = el("button", "", "\u53D6\u6D88"), yes = el("button", "ask-confirm-yes", confirmText);
+      no.type = yes.type = "button";
+      let done = false;
+      const close = (v) => {
+        if (done) return;
+        done = true;
+        d.close();
+        d.remove();
+        resolve(v);
+      };
+      no.addEventListener("click", () => close(false));
+      yes.addEventListener("click", () => close(true));
+      d.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        close(false);
+      });
+      row.append(no, yes);
+      d.append(row);
+      document.body.appendChild(d);
+      d.showModal();
+      yes.focus();
+    });
+  }
   function esc(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
@@ -16293,8 +16321,8 @@ ${md2}
       showToast("\u5BFC\u51FA\u5931\u8D25\uFF1A" + e.message);
     }
   }
-  function loadMDFile() {
-    if (!confirm("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F")) return;
+  async function loadMDFile() {
+    if (!await askConfirm("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F")) return;
     const inp = document.createElement("input");
     inp.type = "file";
     inp.accept = ".md,.markdown,.txt";
@@ -20104,7 +20132,7 @@ ${md2}
     });
     panel.addEventListener("close", () => panel.remove());
     const cancel = revisionButton("\u53D6\u6D88", dismiss);
-    const confirm2 = revisionButton("\u786E\u8BA4\u6062\u590D", async () => {
+    const confirm = revisionButton("\u786E\u8BA4\u6062\u590D", async () => {
       if (!current3() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
         status2.textContent = "\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002";
         return;
@@ -20112,7 +20140,7 @@ ${md2}
       const scope = workspaceScope.capture({ revision: true }), uid = scope.noteUid, snapshot = workspaceHTML();
       const valid = () => current3() && scope.current() && snapshot === workspaceHTML();
       busy4 = true;
-      confirm2.disabled = true;
+      confirm.disabled = true;
       cancel.disabled = true;
       status2.textContent = "\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026";
       let locked = false;
@@ -20146,12 +20174,12 @@ ${md2}
           revisionDialog.querySelectorAll("button").forEach((b) => b.disabled = false);
         }
         busy4 = false;
-        confirm2.disabled = false;
+        confirm.disabled = false;
         cancel.disabled = false;
         if (!revisionDialog.open) $("#historyBtn").focus({ preventScroll: true });
       }
     });
-    panel.append(cancel, confirm2);
+    panel.append(cancel, confirm);
     detail.append(panel);
     panel.showModal();
     cancel.focus();
@@ -21059,7 +21087,24 @@ ${md2}
         attach.setAttribute("aria-label", (selected ? "\u53D6\u6D88\u672C\u6B21\u5F15\u7528" : "\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u5F15\u7528") + "\uFF1A" + r.title);
         const remove = button("\u5220\u9664", async () => {
           const consequence = r.shared ? "\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : r.origin_task_run ? "\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : "\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002";
-          if (!confirm("\u4ECE\u8FD9\u7BC7\u8D44\u6599\u5E93\u5220\u9664\u300C" + r.title + "\u300D\uFF1F" + consequence)) return;
+          if (remove.dataset.armed !== "1") {
+            remove.dataset.armed = "1";
+            remove.classList.add("arm");
+            remove.title = "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002" + consequence;
+            remove.textContent = "\u786E\u8BA4\u5220\u9664";
+            remove.setAttribute("aria-label", "\u786E\u8BA4\u5220\u9664\uFF1A" + r.title);
+            setTimeout(() => {
+              if (remove.isConnected && remove.dataset.armed === "1") {
+                remove.dataset.armed = "0";
+                remove.classList.remove("arm");
+                remove.title = "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + r.title;
+                remove.textContent = "\u5220\u9664";
+                remove.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + r.title);
+              }
+            }, 3e3);
+            return;
+          }
+          remove.dataset.armed = "0";
           await deleteReference(r.id);
         }, "material-delete");
         remove.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + r.title);
@@ -21212,7 +21257,7 @@ ${md2}
     }));
     if (["awaiting_confirmation", "failed", "interrupted", "missed"].includes(r.status) && (r.recoverable || !r.started_at)) box.append(button(r.recoverable ? "\u7EE7\u7EED\u6267\u884C" : "\u786E\u8BA4\u8865\u6267\u884C", async () => {
       const uncertain = ["model_pending", "search_pending"].includes(r.phase);
-      if (uncertain && !confirm("\u4E0A\u6B21\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u7684\u7ED3\u679C\u4E0D\u786E\u5B9A\uFF0C\u53EF\u80FD\u5DF2\u7ECF\u6D88\u8017\u989D\u5EA6\u3002\u7EE7\u7EED\u4F1A\u518D\u6B21\u8BF7\u6C42\uFF0C\u4F46\u4FDD\u7559\u5DF2\u5B8C\u6210\u7684\u9605\u8BFB\u8FDB\u5EA6\u3002\u786E\u8BA4\u7EE7\u7EED\uFF1F")) return;
+      if (uncertain && !await askConfirm("\u4E0A\u6B21\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u7684\u7ED3\u679C\u4E0D\u786E\u5B9A\uFF0C\u53EF\u80FD\u5DF2\u7ECF\u6D88\u8017\u989D\u5EA6\u3002\u7EE7\u7EED\u4F1A\u518D\u6B21\u8BF7\u6C42\uFF0C\u4F46\u4FDD\u7559\u5DF2\u5B8C\u6210\u7684\u9605\u8BFB\u8FDB\u5EA6\u3002\u786E\u8BA4\u7EE7\u7EED\uFF1F")) return;
       await request3("/resume", { id: rid, confirm: uncertain });
       runSignature = "";
       await updateRun(rid);

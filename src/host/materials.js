@@ -1,4 +1,4 @@
-import { $,el,showToast } from './dom.js';
+import { $,askConfirm,el,showToast } from './dom.js';
 import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
 import { state,workspaceScope } from './state.js';
 import { refreshReferences,openReference,closeReader,closeReaderAndSaveProgress,isReferencePending,toggleReferencePending,deleteReference } from './references.js';
@@ -61,7 +61,8 @@ function renderMaterials(){
       attach.setAttribute('aria-label',(selected?'取消本次引用':'在下一条消息引用')+'：'+r.title);
       const remove=button('删除',async()=>{
         const consequence=r.shared?'历史引用的原件仍保留。':r.origin_task_run?'对应任务记录和成果原件仍保留。':'原文件会被删除，无法从资料库恢复。';
-        if(!confirm('从这篇资料库删除「'+r.title+'」？'+consequence))return;
+        if(remove.dataset.armed!=='1'){remove.dataset.armed='1';remove.classList.add('arm');remove.title='再次点击确认删除。'+consequence;remove.textContent='确认删除';remove.setAttribute('aria-label','确认删除：'+r.title);setTimeout(()=>{if(remove.isConnected&&remove.dataset.armed==='1'){remove.dataset.armed='0';remove.classList.remove('arm');remove.title='从资料库删除：'+r.title;remove.textContent='删除';remove.setAttribute('aria-label','从资料库删除：'+r.title);}},3000);return;}
+        remove.dataset.armed='0';
         await deleteReference(r.id);
       },'material-delete');
       remove.setAttribute('aria-label','从资料库删除：'+r.title);
@@ -135,7 +136,7 @@ async function updateRun(rid){
   if(pending(r.status)||r.recoverable)box.append(button('停止任务',async()=>{await request('/cancel',{id:rid});runSignature='';await updateRun(rid);}));
   if(['awaiting_confirmation','failed','interrupted','missed'].includes(r.status)&&(r.recoverable||!r.started_at))box.append(button(r.recoverable?'继续执行':'确认补执行',async()=>{
     const uncertain=['model_pending','search_pending'].includes(r.phase);
-    if(uncertain&&!confirm('上次模型或搜索请求的结果不确定，可能已经消耗额度。继续会再次请求，但保留已完成的阅读进度。确认继续？'))return;
+    if(uncertain&&!await askConfirm('上次模型或搜索请求的结果不确定，可能已经消耗额度。继续会再次请求，但保留已完成的阅读进度。确认继续？'))return;
     await request('/resume',{id:rid,confirm:uncertain});runSignature='';await updateRun(rid);
   }));
   if(r.reference_id){box.append(button('阅读成果',()=>openReference(r.reference_id)),button('继续研究',()=>newTask({parent:r})));}

@@ -47,9 +47,27 @@ function showToast(msg){
   _toastTimer = setTimeout(()=> target.classList.remove("show"), 2400);
 }
 
+
+/* 应用内确认对话框：替代原生 confirm（Windows 上原生模态会冻结后续鼠标事件投递） */
+function askConfirm(message,confirmText='确认'){
+  return new Promise(resolve=>{
+    const d=el('dialog','ask-confirm-dialog');
+    d.append(el('p','ask-confirm-text',message));
+    const row=el('div','ask-confirm-actions');
+    const no=el('button','','取消'),yes=el('button','ask-confirm-yes',confirmText);
+    no.type=yes.type='button';
+    let done=false;
+    const close=v=>{if(done)return;done=true;d.close();d.remove();resolve(v);};
+    no.addEventListener('click',()=>close(false));
+    yes.addEventListener('click',()=>close(true));
+    d.addEventListener('cancel',e=>{e.preventDefault();close(false);});
+    row.append(no,yes);d.append(row);document.body.appendChild(d);d.showModal();yes.focus();
+  });
+}
+
 function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 
-export { $, bInput, bSend, bThread, bWatch, bubble, el, esc, firstChars, orb, selBtn, setSecondaryDocument, showToast, timeStr };
+export { askConfirm, $, bInput, bSend, bThread, bWatch, bubble, el, esc, firstChars, orb, selBtn, setSecondaryDocument, showToast, timeStr };
 
 
 

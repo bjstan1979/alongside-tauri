@@ -4194,6 +4194,44 @@ body:has(#practiceGuide:not([hidden])) .page {
   font-size: 11px;
   overflow-wrap: anywhere;
 }
+.material-delete.arm {
+  color: #fff;
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+.ask-confirm-dialog {
+  padding: 22px 24px;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .28);
+  width: min(92vw, 430px);
+}
+.ask-confirm-text {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.ask-confirm-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.ask-confirm-actions button {
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: 1px solid var(--line,#8886);
+  background: var(--paper,#fff);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ask-confirm-actions .ask-confirm-yes {
+  background: #b45309;
+  border-color: #b45309;
+  color: #fff;
+}
 .nas-field {
   display: block;
   margin: 10px 0;

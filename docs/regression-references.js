@@ -157,9 +157,11 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     const disposable=(await api('references?note_uid='+uid)).data.references.find(r=>r.name==='删除演练.md');
     await page.locator('#referencesBtn').click();
     const disposableRow=page.locator('.material-row').filter({hasText:'删除演练'});
-    page.once('dialog',dialog=>dialog.dismiss());await disposableRow.getByRole('button',{name:'从资料库删除'}).click();
-    assert.equal((await api('references?note_uid='+uid)).data.references.length,5);
-    page.once('dialog',dialog=>dialog.accept());await disposableRow.getByRole('button',{name:'从资料库删除'}).click();
+    /* 两击确认：首击只武装按钮（无原生 confirm，Windows 上原生模态会冻结后续鼠标事件） */
+    await disposableRow.getByRole('button',{name:'从资料库删除'}).click();
+    await disposableRow.getByRole('button',{name:'确认删除'}).waitFor({state:'visible'});
+    assert.equal((await api('references?note_uid='+uid)).data.references.length,5,'首击武装后不得删除');
+    await disposableRow.getByRole('button',{name:'确认删除'}).click();
     await until(async()=>((await api('references?note_uid='+uid)).data.references.length)===4);
     assert.equal((await api('references/read?id='+disposable.id)).status,404);
     await page.locator('.reference-chip').filter({hasText:'删除演练'}).waitFor({state:'detached'});
