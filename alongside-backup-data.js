@@ -87,9 +87,11 @@ function prune(dir,owner,nas=false){
   if(nas){const weeks=new Set();for(const r of list){const w=Math.floor(r.createdAt/(7*86400000));if(!weeks.has(w)&&weeks.size<4){weeks.add(w);keep.add(r.name);}}}
   for(const r of list){if(keep.has(r.name))continue;const target=path.join(dir,r.name);try{const m=verify(target);if(m.owner===owner)fs.rmSync(target,{recursive:true});}catch{/* Unknown/corrupt artifacts are never automatically removed. */}}
 }
-function mounted(cfg, mountInfo=fs.readFileSync('/proc/self/mountinfo','utf8')){
+function mounted(cfg, mountInfo){
   if(!cfg.nasDir||!cfg.nasMount||!cfg.nasSource)throw Error('NAS 未配置：需要目录、挂载点和来源');
   if(cfg.platform==='win32')return mountedWin(cfg);
+  /* 惰性读取：/proc 只在 POSIX 分支需要，默认参数求值会让 Windows 直接 ENOENT */
+  mountInfo=mountInfo||fs.readFileSync('/proc/self/mountinfo','utf8');
   const mount=path.resolve(cfg.nasMount), dest=path.resolve(cfg.nasDir);
   if(mount===path.parse(mount).root||!dest.startsWith(mount+path.sep))throw Error('NAS 目录必须在指定挂载点内');
   const unescape=s=>s.replace(/\\([0-7]{3})/g,(_,n)=>String.fromCharCode(parseInt(n,8)));
