@@ -23,7 +23,7 @@
 .reader-head h2{ font:600 21px/1.5 var(--font-serif); margin:5px 0; overflow-wrap:anywhere; }
 .reader-head .reader-back{ border:0; background:transparent; color:var(--accent); font:11px var(--font); padding:0; cursor:pointer; }
 .reader-head .reader-back:hover{ text-decoration:underline; }
-.reader-head p{ font-size:11px; color:var(--ink-3); margin:0; }
+.reader-head p{ font-size:12px; color:var(--ink-3); margin:0; }
 .reader-head>div{ min-width:0; }
 .reader-head .icon-btn{ flex-shrink:0; }
 .reader-nav{ display:flex; gap:12px; align-items:center; padding:0 30px 16px; border-bottom:1px solid var(--line); }
@@ -31,6 +31,8 @@
 .reader-nav button,.reader-foot button{ border:0; background:var(--accent-soft); color:var(--accent); font:12px var(--font); padding:8px 10px; border-radius:5px; cursor:pointer; white-space:nowrap; }
 .reader-nav button:disabled{ color:var(--ink-3); background:var(--bg); cursor:default; }
 .reader-content{ overflow:auto; min-height:0; flex:1; padding:20px clamp(24px,4vw,60px) 60px; }
+/* 阅读行长约束:与 .editor 同语言(<=65ch),宽屏不过行 */
+.reader-content > .reader-section-title,.reader-content > .reader-block,.reader-content > .reader-image,.reader-content > .reader-original{ max-width:42em; margin-left:auto; margin-right:auto; }
 .reader-section-title{font:600 20px/1.6 var(--font-serif);color:var(--ink);padding-top:16px;border-top:1px solid var(--line);}
 .reader-block{ font-family:var(--font-serif); font-size:17px; line-height:2; overflow-wrap:anywhere; white-space:pre-wrap; margin:0 0 1.2em; }
 .reader-content h1,.reader-content h2,.reader-content h3{ font-size:24px; line-height:1.6; margin-top:.8em; }
@@ -42,7 +44,7 @@
 .reader-pdf-controls{display:flex;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--paper)}
 .reader-pdf-controls button,.reader-pdf-controls select,.reader-pdf-controls input{font:12px var(--font);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px;min-height:30px;box-sizing:border-box}
 .reader-pdf-controls button{min-width:30px;cursor:pointer;font-size:18px}.reader-pdf-controls button:disabled{opacity:.35;cursor:default}
-.reader-pdf-controls input{width:58px;padding:4px}.reader-pdf-controls select{padding:4px;max-width:110px}.reader-pdf-controls span{font-size:11px;color:var(--ink-3);white-space:nowrap}
+.reader-pdf-controls input{width:58px;padding:4px}.reader-pdf-controls select{padding:4px;max-width:110px}.reader-pdf-controls span{font-size:12px;color:var(--ink-3);white-space:nowrap}
 .reader-content:has(.reader-pdf-surface){padding:16px 12px 32px;background:var(--bg)}
 .reader-pdf-surface{min-height:100%;width:100%}.reader-pdf-canvas{display:block;width:100%;height:auto;background:#fff;box-shadow:0 2px 12px #00000012;margin:0 auto}
 .reader-pdf-text{box-sizing:border-box;background:var(--paper);padding:20px;color:var(--ink)}
@@ -54,7 +56,7 @@
 .reader-epub-stage{position:relative;background:#fff;width:100%;min-height:120px;overflow:hidden}
 .reader-epub-frame{display:block;width:100%;border:0;transform-origin:top left;background:#fff;color-scheme:light}
 .reader-content[aria-busy=true]{opacity:.65}
-.reader-foot{ display:flex; justify-content:space-between; gap:12px; align-items:center; border-top:1px solid var(--line); padding:12px 24px; color:var(--ink-3); font-size:11px; }
+.reader-foot{ display:flex; justify-content:space-between; gap:12px; align-items:center; border-top:1px solid var(--line); padding:12px 24px; color:var(--ink-3); font-size:12px; }
 #readerLocation{flex-shrink:0}#readerStatus{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reference-citations{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .reference-source{ text-align:left; font:11px/1.6 var(--font); color:var(--accent); background:var(--accent-soft); border:0; border-radius:4px; padding:4px 7px; cursor:pointer; max-width:100%; overflow-wrap:anywhere; }

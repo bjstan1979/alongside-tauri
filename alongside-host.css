@@ -172,7 +172,7 @@ body {
 .editor .h3,
 .editor .h4 {
   font-family: var(--font-serif);
-  letter-spacing: -.015em;
+  letter-spacing: .01em;
   text-wrap: balance;
 }
 .editor .h {
@@ -1213,7 +1213,7 @@ ul.note-list.mm ul {
   padding: 16px;
   text-align: center;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.8;
 }
 .art.img .ph-box i {
@@ -1249,7 +1249,7 @@ ul.note-list.mm ul {
   background: var(--paper);
   color: var(--accent);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   padding: 6px 12px;
   border-radius: 999px;
@@ -1280,7 +1280,7 @@ ul.note-list.mm ul {
   transform: translateX(-50%);
   background: var(--ink);
   color: var(--bg);
-  font-size: 13px;
+  font-size: 12.5px;
   padding: 9px 16px;
   border-radius: 8px;
   opacity: 0;
@@ -1372,7 +1372,7 @@ ul.note-list.mm ul {
   transform: translateX(-50%) translateY(0);
 }
 #proposalBar .pb-text {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink-2);
 }
 #proposalBar .pb-acts {
@@ -2102,8 +2102,6 @@ summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-/* 全局焦点兜底：链接/输入类/可编辑区域也必须可见焦点（WCAG 2.4.7），
-   上面的专门化规则优先，这里只接住没有专门 focus 样式的控件 */
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -2889,16 +2887,6 @@ body[data-theme=night] #revisionDialog {
     color: #666;
   }
 }
-
-/* disabled 全局兜底：无专门样式的禁用控件统一视觉语言 */
-button:disabled,
-button[aria-disabled="true"] {
-  cursor: not-allowed;
-}
-
-/* ---- 交互状态统一（第二批视觉升级）：缺 hover 的按钮群补齐，
-   语言沿用既有三种：幽灵按钮→accent-soft 底、填充按钮→加深、描边按钮→border 变深 ---- */
-/* 幽灵/无边框按钮：accent-soft 底 + accent 字（与 .b-msg .m-acts 一致） */
 .reader-nav button:hover,
 .reader-foot button:hover,
 .task-lineage button:hover,
@@ -2907,7 +2895,6 @@ button[aria-disabled="true"] {
   background: var(--accent-soft);
   color: var(--accent);
 }
-/* 描边按钮：border 加深 + 字变主色（与 .settings .row 一致） */
 #proposalBar .pb-acts button:hover,
 .admin-items button:hover,
 .theme-grid button:hover,
@@ -2915,19 +2902,16 @@ button[aria-disabled="true"] {
   border-color: var(--ink-3);
   color: var(--accent);
 }
-/* 填充按钮（accent-soft 底的 reader 控件群）：hover 加深一档 */
 .reader-pdf-controls button:hover,
 .reader-epub-controls button:hover {
   filter: brightness(0.96);
 }
-/* ask-confirm 对话框按钮（应用内确认）：确认键加深、取消键描边语言 */
 .ask-confirm-actions button:hover {
   border-color: var(--ink-3);
 }
 .ask-confirm-actions .ask-confirm-yes:hover {
   filter: brightness(1.08);
 }
-/* active 下压反馈补齐（与 .icon-btn:active 一致） */
 .reader-nav button:active,
 .reader-foot button:active,
 .theme-grid button:active,
@@ -2935,7 +2919,10 @@ button[aria-disabled="true"] {
 #proposalBar .pb-acts button:active {
   transform: translateY(1px);
 }
-
+button:disabled,
+button[aria-disabled=true] {
+  cursor: not-allowed;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -3308,7 +3295,6 @@ button[aria-disabled="true"] {
   flex: 1;
   padding: 20px clamp(24px, 4vw, 60px) 60px;
 }
-/* 阅读行长约束：与 .editor 同语言（≤65ch），宽屏不过行 */
 .reader-content > .reader-section-title,
 .reader-content > .reader-block,
 .reader-content > .reader-image,
@@ -3461,7 +3447,7 @@ button[aria-disabled="true"] {
 }
 .reader-epub-controls select[aria-label=\672c\7ae0\63d2\56fe] {
   width: 100%;
-  font-size: 12px;
+  font-size: 11px;
 }
 .reader-content:has(.reader-epub-stage) {
   padding: 12px 0 32px;
