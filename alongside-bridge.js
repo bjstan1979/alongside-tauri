@@ -13,6 +13,7 @@ const DocumentCodec = require('./alongside-core.js');
 const {installReferences} = require('./alongside-references.js');
 const {installTasks} = require('./alongside-tasks.js');
 const {installProtection} = require('./alongside-protection.js');
+const {installMigrate, adoptPending} = require('./alongside-migrate.js');
 const {installContext} = require('./alongside-context-store.js');
 const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
 const http = require("http");
@@ -143,6 +144,8 @@ function imageUser(req,u){
 function log(...a){ console.log(new Date().toLocaleTimeString("zh-CN", {hour12:false}), ...a); }
 
 /* ---------- 数据库 ---------- */
+/* 迁移包收编必须在打开数据库之前：校验 .migrate-pending 整包，旧库先备份，再落位 */
+adoptPending(DATA, log);
 const db = new DatabaseSync(DB_PATH);
 db.exec("PRAGMA journal_mode = WAL;");
 db.exec("PRAGMA busy_timeout = 3000;");   // 外部进程（sqlite3 CLI 等）同写时等待而非立即 SQLITE_BUSY
@@ -630,6 +633,7 @@ route('POST','/api/note-pages/delete',async({req,res,USER})=>{
 installReferences({db,route,readBody,json});
 installContext({db,route,readBody,json});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
+installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
 const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   writeWake:(t,r,text,at)=>{
     const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=? AND session=?').get(t.user,t.note_uid,t.origin_session);
@@ -1294,6 +1298,10 @@ const handleRequest = async (req, res) => {
       ["/alongside-core.js", "alongside-core.js"],
       ["/alongside-pm.css", "alongside-pm.css"],
       ["/vendor/mermaid.min.js", "vendor/mermaid.min.js"],   // 本地优先：mermaid 11.17.2 已 vendored，离线可用
+      ["/vendor/mammoth.browser.min.js", "vendor/mammoth.browser.min.js"], // 本地优先：Word .docx 导入（docx→HTML）
+      ["/vendor/html-to-docx.browser.js", "vendor/html-to-docx.browser.js"], // 本地优先：Word .docx 导出（HTML→OOXML）
+      ["/vendor/turndown.js", "vendor/turndown.js"],          // 本地优先：HTML→Markdown（Word 导入后转正文存储）
+      ["/vendor/global-shim.js", "vendor/global-shim.js"],    // 浏览器 global 垫片（docx 链路依赖，见 vendor/global-shim.js）
     ]);
     let file = publicFiles.get(pathname);
     if(!file && /^\/images\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)){
@@ -1352,5 +1360,9 @@ process.once('exit',shutdown);
 process.once('SIGTERM',()=>{shutdown();process.exit(0);});
 process.once('SIGINT',()=>{shutdown();process.exit(0);});
 log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
-log("访问令牌:", BRIDGE_TOKEN);
+/* 分发安全：桌面版（ALONGSIDE_DATA_DIR 注入）stdout 全量进 bridge.log，令牌掩码——
+   令牌经 preload/webRequest 三重注入，无需从日志读取；服务器部署保留全量打印供首次启动取用。 */
+log("访问令牌:", process.env.ALONGSIDE_DATA_DIR
+  ? BRIDGE_TOKEN.slice(0, 8) + "…（已隐藏；Alt 菜单「复制访问令牌」，或见数据目录 .alongside-token）"
+  : BRIDGE_TOKEN);
 log("  ↑ 浏览器首次打开页面时粘贴一次即可（长期保存在桥接目录 .alongside-token，环境变量 ALONGSIDE_TOKEN 可覆盖）");

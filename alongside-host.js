@@ -19834,6 +19834,145 @@ ${md2}
     }
   });
 
+  // src/host/word.js
+  function requireWordLibs() {
+    if (typeof window.mammoth !== "object" || typeof window.mammoth.convertToHtml !== "function")
+      throw new Error("Word \u7EC4\u4EF6\uFF08mammoth\uFF09\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
+    if (typeof window.TurndownService !== "function")
+      throw new Error("Word \u7EC4\u4EF6\uFF08turndown\uFF09\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
+    if (typeof window.HTMLToDOCX !== "function")
+      throw new Error("Word \u7EC4\u4EF6\uFF08html-to-docx\uFF09\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
+  }
+  function currentNoteHTML() {
+    if (!window.__alongsidePM || !window.pmView) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
+    return window.__alongsidePM.docToHTML(window.pmView.state.doc);
+  }
+  async function buildWholeNoteHTML() {
+    const notebook = await noteMarkdownPages();
+    return notebook.documents.map((p) => ({
+      title: p.title,
+      // content_md 已是存储格式 markdown，直接用单源解析器转编辑器 HTML（md→HTML 方向，无需 turndown）
+      html: window.mdToNoteHTMLSafe ? window.mdToNoteHTMLSafe(p.content_md) : ""
+    }));
+  }
+  var _td = null;
+  function htmlToMarkdownConverter() {
+    if (_td) return _td;
+    const TurndownService = window.TurndownService;
+    const td = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*" });
+    td.addRule("dropPageBreak", { filter: (node) => node.type === "element" && (node.getAttribute?.("style") || "").includes("page-break"), replacement: () => "" });
+    td.addRule("keepDataImage", { filter: (node) => node.nodeName === "IMG", replacement: (content, node) => "![" + (node.getAttribute("alt") || "") + "](" + (node.getAttribute("src") || "") + ")" });
+    td.addRule("tableCell", {
+      filter: ["th", "td"],
+      replacement: (content, node) => {
+        const cell = content.replace(/\n+/g, " ").replace(/\|/g, "\\|").trim() || " ";
+        return " " + cell + " |";
+      }
+    });
+    td.addRule("tableRow", {
+      filter: "tr",
+      replacement: (content) => "|" + content + "\n"
+    });
+    td.addRule("tableBody", {
+      filter: "table",
+      // 只匹配最外层 table——thead/tbody 若也匹配会嵌套触发两次补分隔行
+      replacement: (content) => {
+        const rows = content.trim().split("\n");
+        const out = [];
+        rows.forEach((row, i) => {
+          out.push(row);
+          if (i === 0 && rows.length > 1 && !row.includes(" --- ")) {
+            const cols = (row.match(/\|/g) || []).length - 1;
+            if (cols > 0) out.push("|" + " --- |".repeat(cols));
+          }
+        });
+        return "\n\n" + out.join("\n") + "\n\n";
+      }
+    });
+    _td = { turndown: (html) => td.turndown(html) };
+    _td.markdownToSimpleHTML = (md2) => window.mdToNoteHTMLSafe ? window.mdToNoteHTMLSafe(md2) : null;
+    return _td;
+  }
+  async function exportDocx() {
+    requireWordLibs();
+    if (!window.__alongsidePM || !window.pmView) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
+    const title = (window.__alongsidePM.getTitleText(window.pmView) || NOTE_NAME || "\u672A\u547D\u540D\u7B14\u8BB0").replace(/ · 草稿$/, "");
+    let bodyHtml = "";
+    if (state.pageList && state.pageList.length > 1) {
+      const pages = await buildWholeNoteHTML();
+      bodyHtml = pages.map(
+        (p, i) => '<div style="page-break-before: ' + (i ? "always" : "auto") + '"><h1>' + p.title.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]) + "</h1>" + (p.html || "") + "</div>"
+      ).join("");
+    } else {
+      bodyHtml = currentNoteHTML();
+    }
+    const html = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + bodyHtml + "</body></html>";
+    const blob = await window.HTMLToDOCX(html, { orientation: "portrait", title, creator: "\u5E76\u80A9" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = safeExportName(title) + ".docx";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3e4);
+    showToast("\u5DF2\u5BFC\u51FA Word \u6587\u6863\uFF08.docx\uFF09");
+  }
+  async function importDocx() {
+    if (!await askConfirm("\u5BFC\u5165 Word \u6587\u6863\u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F")) return;
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = ".docx";
+    inp.onchange = () => {
+      const f = inp.files[0];
+      if (!f) return;
+      if (f.size > 20 * 1024 * 1024) {
+        showToast("\u6587\u4EF6\u8D85\u8FC7 20MB \u4E0A\u9650");
+        return;
+      }
+      const r = new FileReader();
+      r.onerror = () => showToast("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
+      r.onload = async () => {
+        try {
+          requireWordLibs();
+          try {
+            localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
+          } catch (e) {
+            showToast("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165");
+            return;
+          }
+          const res = await window.mammoth.convertToHtml({ arrayBuffer: r.result });
+          const warnings = (res.messages || []).filter((m) => m.type === "warning").length;
+          const td = htmlToMarkdownConverter();
+          const md2 = td.turndown(res.value || "");
+          if (!md2.trim()) {
+            showToast("\u6587\u6863\u5185\u5BB9\u4E3A\u7A7A\u6216\u65E0\u6CD5\u8BC6\u522B");
+            return;
+          }
+          if (!window.mdToNoteHTMLSafe) throw new Error("Markdown \u89E3\u6790\u5668\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
+          await setEditorHTML(window.mdToNoteHTMLSafe(md2), "\u6062\u590D\u65E7\u7248\u672C");
+          saveAll();
+          updateWatch();
+          showToast("\u5DF2\u8BFB\u5165\u300C" + f.name + "\u300D" + (warnings ? "\uFF08" + warnings + " \u5904\u683C\u5F0F\u5DF2\u7B80\u5316\uFF09" : "") + "\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD");
+        } catch (e) {
+          showToast("Word \u5BFC\u5165\u5931\u8D25\uFF1A" + e.message);
+        }
+      };
+      r.readAsArrayBuffer(f);
+    };
+    inp.click();
+  }
+  function bindWord() {
+    $("#exportDocxBtn")?.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      $(".document-actions")?.removeAttribute("open");
+      $("#exportDrop")?.classList.remove("open");
+      try {
+        await exportDocx();
+      } catch (err) {
+        showToast("\u5BFC\u51FA\u5931\u8D25\uFF1A" + err.message);
+      }
+    });
+    $("#loadDocxBtn")?.addEventListener("click", () => importDocx().catch((e) => showToast(e.message)));
+  }
+
   // src/host/history.js
   var pageLabel = (r) => "\u7B2C " + (state.pageList.find((p) => p.page_id === (r.page_id || "page-1"))?.position || 1) + " \u9875";
   var revisionDialog = $("#revisionDialog");
@@ -21380,6 +21519,12 @@ ${md2}
     if (!r.ok) throw Error(d.error || "\u5907\u4EFD\u64CD\u4F5C\u5931\u8D25");
     return d;
   }
+  async function mcall(path = "", body2) {
+    const r = await apiFetch("/api/migrate" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
+    const d = await r.json();
+    if (!r.ok) throw Error(d.error || "\u8FC1\u79FB\u64CD\u4F5C\u5931\u8D25");
+    return d;
+  }
   async function refresh2() {
     if (loading || !dialog.open) return;
     loading = true;
@@ -21415,6 +21560,10 @@ ${md2}
     refresh2();
     clearInterval(timer);
     timer = setInterval(refresh2, 2500);
+    mcall("/pending").then((d) => {
+      if (d.pending) $("#migrateOut").innerHTML = "\u6709\u4E00\u4E2A\u5DF2\u6682\u5B58\u7684\u8FC1\u79FB\u5305\uFF08" + esc(date2(d.stagedAt)) + "\uFF0C\u6765\u6E90 " + esc(d.source || "\u672A\u77E5") + "\uFF09\u7B49\u5F85\u6536\u7F16\uFF1A\u5B8C\u5168\u9000\u51FA\u5E76\u91CD\u65B0\u6253\u5F00\u5E76\u80A9\u540E\u751F\u6548\u3002";
+    }).catch(() => {
+    });
   }
   function bindProtection() {
     document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker">\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C</p><h2 id="backupTitle">\u6570\u636E\u4E0E\u5907\u4EFD</h2></div><button id="backupClose" aria-label="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD">\xD7</button></header>
@@ -21428,6 +21577,14 @@ ${md2}
       <label class="nas-field">\u7F51\u7EDC\u6765\u6E90<input id="nasSourceInput" placeholder="\u4F8B\u5982 \\\\192.168.0.203\\Files" autocomplete="off" spellcheck="false"></label>
       <div class="learning-actions"><button id="backupNasSave">\u4FDD\u5B58 NAS \u8BBE\u7F6E</button></div>
       <p class="learning-muted" id="nasHint">Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002</p>
+    </details>
+    <details id="migrateBox"><summary>\u8FC1\u79FB\u5230\u53E6\u4E00\u53F0\u8BBE\u5907\uFF08\u5BFC\u51FA / \u5BFC\u5165\u6574\u5305\uFF09</summary>
+      <p class="learning-muted">\u5BFC\u51FA = \u5F53\u524D\u5168\u90E8\u6570\u636E\uFF08\u6240\u6709\u7528\u6237\u7684\u7B14\u8BB0\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u56FE\u7247\uFF09\u6253\u5305\u4E3A\u4E00\u4EFD\u5DF2\u6821\u9A8C\u5FEB\u7167\uFF0C\u6210\u5458\u4EE4\u724C\u4E0D\u968F\u5305\uFF08\u6362\u673A\u540E\u540C\u540D\u91CD\u5EFA\u8D26\u53F7\u5E76\u91CD\u53D1\uFF09\u3002\u5BFC\u5165 = \u5148\u6821\u9A8C\u51FA\u62A5\u544A\u4E0D\u52A8\u6570\u636E\uFF0C\u786E\u8BA4\u540E\u6682\u5B58\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u81EA\u52A8\u6536\u7F16\uFF1B\u6536\u7F16\u524D\u65E7\u5E93\u4E0E\u56FE\u7247\u4F1A\u6574\u4F53\u5907\u4EFD\u3002\u8FC1\u79FB\u524D\u5148\u505C\u6389\u65E7\u8BBE\u5907\u4E0A\u7684\u5E76\u80A9\uFF0C\u907F\u514D\u4EFB\u52A1\u53CC\u8DD1\u3002NAS/TLS \u7B49\u90E8\u7F72\u914D\u7F6E\u4E0E\u6D4F\u89C8\u5668\u91CC\u7684\u6A21\u578B\u8BBE\u7F6E\u4E0D\u968F\u5305\u8FC1\u79FB\u3002</p>
+      <div class="learning-actions"><button id="migrateExport">\u5BFC\u51FA\u8FC1\u79FB\u5305</button></div>
+      <p class="learning-muted" id="migrateExportOut">\u9ED8\u8BA4\u5BFC\u51FA\u5230\u6570\u636E\u76EE\u5F55\u7684 migrate-export \u6587\u4EF6\u5939\u3002</p>
+      <label class="nas-field">\u8FC1\u79FB\u5305\u76EE\u5F55\uFF08\u5FEB\u7167\u6587\u4EF6\u5939\u8DEF\u5F84\uFF0C\u542B manifest.json\uFF09<input id="migrateImportInput" placeholder="\u628A\u5BFC\u51FA\u7684\u5FEB\u7167\u6587\u4EF6\u5939\u62F7\u5230\u672C\u673A\u540E\u586B\u5B83\u7684\u8DEF\u5F84" autocomplete="off" spellcheck="false"></label>
+      <div class="learning-actions"><button id="migrateVerify">\u6821\u9A8C\u5E76\u51FA\u62A5\u544A</button><button id="migrateImport" disabled>\u786E\u8BA4\u6682\u5B58\uFF08\u91CD\u542F\u540E\u6536\u7F16\uFF09</button></div>
+      <p class="learning-muted" id="migrateOut"></p>
     </details>
     <details><summary>\u672C\u673A\u5907\u4EFD\u8BB0\u5F55</summary><ol id="backupRecords" class="backup-records"></ol></details>
     <details><summary>\u5982\u4F55\u5B89\u5168\u6062\u590D</summary><p class="learning-muted">\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002</p><p class="learning-muted">\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A<br><code>node scripts/backup-data.js verify "\u5FEB\u7167\u76EE\u5F55"</code><br><code>node scripts/backup-data.js prepare "\u5FEB\u7167\u76EE\u5F55" "\u5168\u65B0\u7684\u6062\u590D\u76EE\u5F55"</code></p><p class="learning-muted">\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002\u5B8C\u6574\u64CD\u4F5C\u548C\u9650\u5236\u89C1\u9879\u76EE\u6587\u6863 <code>docs/data-protection.md</code>\u3002</p></details></dialog>`);
@@ -21476,6 +21633,52 @@ ${md2}
         b.disabled = false;
       }
       await refresh2();
+    };
+    $("#migrateExport").onclick = async () => {
+      const b = $("#migrateExport");
+      b.disabled = true;
+      $("#migrateExportOut").textContent = "\u5BFC\u51FA\u4E2D\uFF08\u542B\u6821\u9A8C\uFF09\u2026";
+      try {
+        const d = await mcall("/export", {});
+        $("#migrateExportOut").innerHTML = "\u5DF2\u5BFC\u51FA <code>" + esc(d.path) + "</code>\uFF08" + d.files + " \u4E2A\u6587\u4EF6\uFF0C" + d.mb + "MB\uFF0C\u7B14\u8BB0 " + esc(String(d.counts?.notes ?? "?")) + " \u7BC7\uFF09\u3002\u628A\u6574\u4E2A\u6587\u4EF6\u5939\u62F7\u5230\u76EE\u6807\u8BBE\u5907\uFF0C\u5728\u90A3\u8FB9\u7528\u4E0B\u65B9\u5BFC\u5165\u3002";
+      } catch (e) {
+        $("#migrateExportOut").textContent = "\u5BFC\u51FA\u5931\u8D25\uFF1A" + e.message;
+      } finally {
+        b.disabled = false;
+      }
+    };
+    const LABELS = { notes: "\u7B14\u8BB0", messages: "\u5BF9\u8BDD\u6D88\u606F", note_revisions: "\u4FEE\u8BA2", reference_assets: "\u8D44\u6599", "note_references": "\u8D44\u6599\u5173\u8054", companion_profiles: "\u966A\u4F34\u4EBA\u683C", note_agreements: "\u7B14\u8BB0\u7EA6\u5B9A", planned_tasks: "\u8BA1\u5212\u4EFB\u52A1", task_runs: "\u6267\u884C\u8BB0\u5F55", note_pages: "\u7B14\u8BB0\u9875" };
+    $("#migrateVerify").onclick = async () => {
+      const p = $("#migrateImportInput").value.trim();
+      if (!p) return showToast("\u5148\u586B\u8FC1\u79FB\u5305\u76EE\u5F55\u8DEF\u5F84");
+      const b = $("#migrateVerify");
+      b.disabled = true;
+      $("#migrateOut").textContent = "\u6821\u9A8C\u4E2D\u2026";
+      $("#migrateImport").disabled = true;
+      try {
+        const d = await mcall("/import", { path: p, confirm: false });
+        const counts = Object.entries(d.report.counts || {}).map(([k, v]) => (LABELS[k] || k) + " " + v).join(" \xB7 ");
+        $("#migrateOut").innerHTML = "\u6821\u9A8C\u901A\u8FC7\uFF1A" + esc(counts) + "\uFF08" + d.report.files + " \u4E2A\u6587\u4EF6\uFF0C" + d.report.mb + "MB\uFF0C\u5BFC\u51FA\u4E8E " + esc(date2(d.report.createdAt)) + "\uFF09\u3002\u786E\u8BA4\u65E0\u8BEF\u540E\u70B9\u300C\u786E\u8BA4\u6682\u5B58\u300D\u2014\u2014\u4E0D\u4F1A\u7ACB\u5373\u6539\u52A8\u73B0\u6709\u6570\u636E\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u624D\u6536\u7F16\u3002";
+        $("#migrateImport").disabled = false;
+        $("#migrateImport").dataset.path = d.report.path;
+      } catch (e) {
+        $("#migrateOut").textContent = e.message;
+      } finally {
+        b.disabled = false;
+      }
+    };
+    $("#migrateImport").onclick = async () => {
+      const p = $("#migrateImport").dataset.path;
+      if (!p) return;
+      const b = $("#migrateImport");
+      b.disabled = true;
+      try {
+        const d = await mcall("/import", { path: p, confirm: true });
+        $("#migrateOut").textContent = "\u5DF2\u6682\u5B58\u3002\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u81EA\u52A8\u6536\u7F16\uFF0C\u65E7\u6570\u636E\u5907\u4EFD\u5728\u6570\u636E\u76EE\u5F55 .pre-migrate-* \u6587\u4EF6\u5939\u3002";
+      } catch (e) {
+        $("#migrateOut").textContent = "\u6682\u5B58\u5931\u8D25\uFF1A" + e.message;
+        $("#migrateImport").disabled = false;
+      }
     };
     $("#settingsBtn").addEventListener("click", async () => {
       if ($("#adminSettings").hidden) return;
@@ -21899,6 +22102,7 @@ ${md2}
   bindChat();
   bindAgreement();
   bindExport();
+  bindWord();
   bindSettings();
   bindAppearance();
   bindOauth();
