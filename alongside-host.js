@@ -2887,20 +2887,46 @@
   bThread.addEventListener("wheel", (e) => {
     if (e.deltaY < 0) following = false;
   }, { passive: true });
-  function grabbable(e) {
-    if (e.pointerType && e.pointerType !== "mouse") return false;
-    if (e.button !== void 0 && e.button !== 0) return false;
-    if (e.target.closest("button,a,input,textarea,select,[contenteditable],dialog,summary,.m-acts,.ask-confirm-dialog")) return false;
-    if (e.target.closest(".b-msg,.b-empty,.revision-message,.b-source,.proposal,.task-card")) return false;
-    return true;
+  function interactive(e) {
+    return e.target.closest("button,a,input,textarea,select,[contenteditable],dialog,summary,.m-acts,.ask-confirm-dialog,.b-quote,.b-source,.proposal,.task-card");
   }
+  function textHit(e) {
+    let n = e.target;
+    while (n && n !== bThread) {
+      if (n.nodeType === 1) {
+        for (const c of n.childNodes) if (c.nodeType === 3 && c.textContent.trim()) return true;
+      }
+      n = n.parentElement;
+    }
+    return false;
+  }
+  var lastCX = -99;
+  var lastCY = -99;
+  function updateCursor(e) {
+    if (e.buttons) return;
+    if (Math.abs(e.clientX - lastCX) < 3 && Math.abs(e.clientY - lastCY) < 3) return;
+    lastCX = e.clientX;
+    lastCY = e.clientY;
+    if (interactive(e)) {
+      bThread.style.cursor = "";
+      return;
+    }
+    bThread.style.cursor = textHit(e) ? "text" : "grab";
+  }
+  bThread.addEventListener("pointermove", updateCursor, { passive: true });
+  bThread.addEventListener("pointerleave", () => {
+    bThread.style.cursor = "";
+  }, { passive: true });
   var grabbing = false;
   var startY = 0;
   var startTop = 0;
   var moved = false;
   var pointerId = -1;
   bThread.addEventListener("pointerdown", (e) => {
-    if (!grabbable(e)) return;
+    if (e.pointerType && e.pointerType !== "mouse") return;
+    if (e.button !== void 0 && e.button !== 0) return;
+    if (interactive(e)) return;
+    if (textHit(e)) return;
     grabbing = true;
     moved = false;
     pointerId = e.pointerId;

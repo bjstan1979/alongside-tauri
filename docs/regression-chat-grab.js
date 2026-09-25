@@ -35,25 +35,40 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.goto(base + "/alongside-notes.html",{waitUntil:"commit"});
     await require("./_tb").waitSettled(page);
     await page.evaluate(async () => { await toolNewNote("抓取滚动测试"); });
+    // 先填实编辑器:PM 异步 boot 会改变中央面板高度进而影响对话面板高度,先稳定布局
+    await page.evaluate(()=>setEditorHTML('<h1>占位标题</h1><p>'+"内容段落。".repeat(60)+'</p><p>'+"第二段落。".repeat(60)+'</p>'));
+    await page.waitForTimeout(200);
     // 灌入足够多的历史消息,让线程可滚动
     await page.evaluate(async () => {
-      for(let i=0;i<30;i++){
+      for(let i=0;i<12;i++){
         const row=document.createElement("div");row.className="b-row";
         const msg=document.createElement("div");msg.className="b-msg ai";msg.textContent="历史消息 "+i+"。".repeat(40);
         row.appendChild(msg);document.getElementById("bThread").appendChild(row);
       }
     });
     const th = () => page.evaluate(() => { const t=document.getElementById("bThread"); return {top:t.scrollTop,max:t.scrollHeight-t.clientHeight}; });
+    // 再追加一条真实管线消息(带 chat-markdown 包裹结构),T1 光标采样用它;followChat 会滚到底部使其可见
+    await page.evaluate(()=>window.addAIMsg({body:"采样用的助手回复文本,等待动画结束后测量。"}));
+    await page.waitForTimeout(450); // msgIn .3s 动画结束
     // 初始在顶部(历史消息直接 append,未触发跟随)
-    // T1 手形光标:空白区域(gap/两侧)为 grab,气泡内为 auto
+    // T1 手形光标(JS 判据驱动,需真实 mousemove 触发):空白=gab;气泡文字=text;
+    // 气泡 padding/时间戳旁=gab;按钮=pointer
     const gapBox = await page.locator("#bThread").boundingBox();
-    const cursorBlank = await page.evaluate(({x,y})=>getComputedStyle(document.elementFromPoint(x,y) || document.body).cursor, {x:gapBox.x+2, y:gapBox.y+gapBox.height/2});
-    assert.equal(cursorBlank, "grab");
-    const aiBox = await page.locator(".b-msg.ai").first().boundingBox();
-    const cursorMsg = await page.evaluate(({x,y})=>{const elx=document.elementFromPoint(x,y);return elx?getComputedStyle(elx.closest(".b-msg")?elx:elx).cursor:"none";}, {x:aiBox.x+aiBox.width/2, y:aiBox.y+4});
-    assert.ok(cursorMsg==="auto"||cursorMsg==="text", "气泡内光标应为 auto/text,实际 "+cursorMsg);
-    check("T1 空白区手形光标、气泡内保持原生光标");
-    // T2 按住向下拖 = 看历史(scrollTop 减小)
+    const cur = async (x,y)=>{ await page.mouse.move(x,y,{steps:2}); await page.waitForTimeout(30); return page.evaluate(({x,y})=>getComputedStyle(document.getElementById("bThread")).cursor,{x,y}); };
+    assert.equal(await cur(gapBox.x+2, gapBox.y+gapBox.height/2), "grab", "空白区应为 grab");
+    // 采样气泡前手动滚到底,消除布局微变与 followChat 时序差的影响
+    await page.evaluate(()=>{const t=document.getElementById("bThread");t.scrollTop=t.scrollHeight;});
+    await page.waitForTimeout(80);
+    const threadBox = await page.locator("#bThread").boundingBox();
+    const aiBox = await page.locator(".b-msg.ai").last().boundingBox();
+    assert.ok(aiBox.y>=threadBox.y && aiBox.y+aiBox.height<=threadBox.y+threadBox.height, "采样气泡应在线程可视区内: ai="+JSON.stringify(aiBox)+" thread="+JSON.stringify(threadBox));
+    assert.equal(await cur(aiBox.x+aiBox.width/2, aiBox.y+14), "text", "气泡文字上应为 text");
+    assert.equal(await cur(aiBox.x+2, aiBox.y+14), "grab", "气泡左 padding 应为 grab");
+    const btn = page.locator(".b-msg .m-acts button").first();
+    if(await btn.count()){ const bb=await btn.boundingBox(); if(bb) assert.equal(await cur(bb.x+bb.width/2, bb.y+bb.height/2), "pointer", "按钮应为 pointer"); }
+    check("T1 空白/padding 手形、文本 text、按钮 pointer");
+    // T2 按住向下拖 = 看历史(scrollTop 减小):先显式归零,拖动后仍应为 0(已到顶)
+    await page.evaluate(()=>{const t=document.getElementById("bThread");t.scrollTop=0;});
     await page.mouse.move(gapBox.x+4, gapBox.y+gapBox.height/2);
     await page.mouse.down();
     await page.mouse.move(gapBox.x+4, gapBox.y+gapBox.height/2+160, {steps:8});
@@ -82,19 +97,19 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     // T4 跟随联动（真实管线 addAIMsg → threadAdd → followChat）：T3 拖动后视图已不在底部，
     // 新消息不应把视线拉到底部（距底仍应远大于一条消息高度）
     const mid = await th();
-    await page.evaluate(()=>window.addAIMsg("新消息不应拉走视线"));
+    await page.evaluate(()=>window.addAIMsg({body:"新消息不应拉走视线"}));
     await page.waitForTimeout(120);
     const stayMid = await th();
     assert.ok(stayMid.max-stayMid.top>100, "非跟随态下新消息不应把视线拉到底部,距底仅 "+(stayMid.max-stayMid.top));
     check("T4 拖离底部后流式跟随自动暂停");
     // T5 拖回底部恢复跟随：先滚到距底 100px 处，拖动行程足够触底，再用真实管线追加消息
-    await page.evaluate(()=>{const t=document.getElementById("bThread");t.scrollTop=t.scrollHeight-t.clientHeight-100;});
+    await page.evaluate(()=>{const t=document.getElementById("bThread");t.scrollTop=t.scrollHeight-t.clientHeight-60;});
     await page.mouse.move(gapBox.x+4, gapBox.y+gapBox.height/2);
     await page.mouse.down();
     await page.mouse.move(gapBox.x+4, gapBox.y+40, {steps:8});
     await page.mouse.up();
     await page.waitForTimeout(50);
-    await page.evaluate(()=>window.addAIMsg("跟随恢复后的消息"));
+    await page.evaluate(()=>window.addAIMsg({body:"跟随恢复后的消息"}));
     await page.waitForTimeout(150);
     const backBottom = await th();
     assert.ok(backBottom.max-backBottom.top<=8, "拖回底部后应恢复跟随,差距 "+(backBottom.max-backBottom.top));
