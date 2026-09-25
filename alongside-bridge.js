@@ -1292,6 +1292,8 @@ const handleRequest = async (req, res) => {
     }
     // BN 构建产物的哈希名字体：文件名即白名单（哈希名不可预测，禁止路径分隔与点前缀）
     if(!file && /^\/bn-assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) file = pathname.slice(1);
+    // 本地优先：Phosphor 图标字体已 vendored，离线可用
+    if(!file && /^\/vendor\/phosphor\/(regular|fill)\/(?:style\.css|Phosphor(?:-Fill)?\.(?:woff2|woff|ttf|svg))$/.test(pathname)) file = pathname.slice(1);
     // Only vendored PDF runtime files, not originals, maps, sandbox or node_modules.
     if(!file && /^\/vendor\/pdfjs\/(?:pdf(?:\.worker)?\.min\.mjs|(?:cmaps|standard_fonts|iccs)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:bcmap|pfb|ttf|icc)|wasm\/(?:jbig2|openjpeg)(?:\.wasm|_nowasm_fallback\.js)|wasm\/qcms_bg\.wasm)$/.test(pathname))file=pathname.slice(1);
     if(!file){ res.writeHead(404, {"Cache-Control":"no-store"}); return res.end("not found"); }

@@ -31,6 +31,15 @@ module.exports = async function __tb(page, token){
 /* The modular host has no ambient globals. Legacy regression assertions opt in
    to live getters and a small set of existing fault-injection setters only. */
 module.exports.hostHarness = async function(page){
+  /* 隔离性：默认掐断所有外部请求（CDN 字体/图标等），保证 document.fonts.ready
+     在无外网环境（如虚拟机）也能结束、截图不悬挂。必须最先注册（playwright
+     LIFO：后注册者优先），让下面的 guide 强制路由仍能命中；套件自己的 mock
+     更晚注册，同样优先于本条。 */
+  await page.route(/^https?:\/\//,route=>{
+    const host=route.request().url().split('/')[2]||'';
+    if(/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return route.continue();
+    return route.abort();
+  });
   // Legacy suites exercise existing users. Onboarding has its own fresh-browser
   // suite without this override; do not add test-only switches to shipped code.
   await page.route('**/api/guide',async route=>{

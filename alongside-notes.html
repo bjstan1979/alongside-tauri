@@ -7,11 +7,11 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='11' fill='%230f766e'/><ellipse cx='24' cy='26' rx='17' ry='16' fill='%23d4e8e5' stroke='%2399f6e4' stroke-width='1.5'/><ellipse cx='24' cy='31' rx='9' ry='7' fill='%23ecf4f3'/><ellipse cx='13.5' cy='24' rx='2.6' ry='1.6' fill='%230f766e' opacity='.25'/><ellipse cx='34.5' cy='24' rx='2.6' ry='1.6' fill='%230f766e' opacity='.25'/><circle cx='18' cy='20' r='2.4' fill='%2357534e'/><circle cx='30' cy='20' r='2.4' fill='%2357534e'/><circle cx='18.8' cy='19.2' r='.8' fill='%23ffffff'/><circle cx='30.8' cy='19.2' r='.8' fill='%23ffffff'/><path d='M20 26 Q24 29.5 28 26' stroke='%2357534e' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>">
 <meta name="theme-color" content="#0f766e">
 <!-- build: 20260918-1330 c35dd50 Firefox光标缓存 + no-store -->
-<!-- Optional CDN styles must never block local editor startup. -->
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<!-- Phosphor 图标已本地 vendored（离线可用）；衬线标题字体为可选 CDN，失败自动回退本机字体栈。 -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="./vendor/phosphor/regular/style.css">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap">
 <!-- 衬线标题字体（离线时自动回退本机宋体栈） -->
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="./vendor/phosphor/fill/style.css">
 <!-- Mermaid：diagram 块预览渲染（strict 安级：标签内 HTML 全转义）。
      离线/CDN 失败时编辑器自动降级为源码摘要占位，功能不受影响 -->
 <script defer src="./vendor/mermaid.min.js"
