@@ -2887,6 +2887,52 @@
   bThread.addEventListener("wheel", (e) => {
     if (e.deltaY < 0) following = false;
   }, { passive: true });
+  function grabbable(e) {
+    if (e.pointerType && e.pointerType !== "mouse") return false;
+    if (e.button !== void 0 && e.button !== 0) return false;
+    if (e.target.closest("button,a,input,textarea,select,[contenteditable],dialog,summary,.m-acts,.ask-confirm-dialog")) return false;
+    if (e.target.closest(".b-msg,.b-empty,.revision-message,.b-source,.proposal,.task-card")) return false;
+    return true;
+  }
+  var grabbing = false;
+  var startY = 0;
+  var startTop = 0;
+  var moved = false;
+  var pointerId = -1;
+  bThread.addEventListener("pointerdown", (e) => {
+    if (!grabbable(e)) return;
+    grabbing = true;
+    moved = false;
+    pointerId = e.pointerId;
+    startY = e.clientY;
+    startTop = bThread.scrollTop;
+    e.preventDefault();
+    try {
+      bThread.setPointerCapture(pointerId);
+    } catch {
+    }
+  });
+  bThread.addEventListener("pointermove", (e) => {
+    if (!grabbing) return;
+    if (e.pointerId !== pointerId) return;
+    const dy2 = e.clientY - startY;
+    if (!moved && Math.abs(dy2) < 4) return;
+    if (!moved) bThread.classList.add("is-grabbing");
+    moved = true;
+    bThread.scrollTop = startTop - dy2;
+  });
+  function endGrab(e) {
+    if (!grabbing) return;
+    grabbing = false;
+    bThread.classList.remove("is-grabbing");
+    if (moved && e.pointerId === pointerId) e.preventDefault();
+    try {
+      bThread.releasePointerCapture(pointerId);
+    } catch {
+    }
+  }
+  bThread.addEventListener("pointerup", endGrab, { passive: false });
+  bThread.addEventListener("pointercancel", endGrab);
   function followChat() {
     track(true);
     if (!following) return;
@@ -18530,9 +18576,9 @@ ${md2}
     orb.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       const ox = e.clientX - orb.offsetLeft, oy = e.clientY - orb.offsetTop;
-      let moved = false;
+      let moved2 = false;
       const move = (ev) => {
-        moved = true;
+        moved2 = true;
         const p = clamp(ev.clientX - ox, ev.clientY - oy, orb.offsetWidth, orb.offsetHeight);
         orb.style.left = p.x + "px";
         orb.style.top = p.y + "px";
@@ -18544,7 +18590,7 @@ ${md2}
       };
       const up = () => {
         cancel();
-        if (moved) saveBubblePos();
+        if (moved2) saveBubblePos();
         else toggleBubble();
       };
       window.addEventListener("pointermove", move);
