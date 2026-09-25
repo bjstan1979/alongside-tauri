@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {DatabaseSync, backup} = require('node:sqlite');
+const {execFileSync} = require('node:child_process');
+const PLATFORM = process.platform;
 const FORMAT = 'alongside-data-v1';
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 function regular(file){ const s=fs.lstatSync(file); if(!s.isFile()||s.isSymbolicLink())throw Error('不是普通文件：'+path.basename(file)); return s; }
@@ -21,7 +23,19 @@ function directory(dir){
   }
   return abs;
 }
-function sync(file,dir=false){const fd=fs.openSync(file,'r');try{fs.fsyncSync(fd);}catch(e){if(!dir||!['EINVAL','ENOTSUP'].includes(e.code))throw e;}finally{fs.closeSync(fd);}}
+function sync(file,dir=false){
+  /* Windows：只读句柄的 fsync 一律 EPERM（FlushFileBuffers 需要写句柄），文件改用 'r+'；
+     目录 openSync 在 Windows 直接 EPERM，跳过目录刷盘（快照完整性由文件 fsync+verify 保证）。 */
+  try{
+    const fd=fs.openSync(file,dir?'r':'r+');
+    try{fs.fsyncSync(fd);}
+    catch(e){if(PLATFORM==='win32'&&e.code==='EPERM')return;if(dir&&['EINVAL','ENOTSUP'].includes(e.code))return;throw e;}
+    finally{fs.closeSync(fd);}
+  }catch(e){
+    if(dir&&['EPERM','EBADF','EISDIR','EINVAL','ENOTSUP'].includes(e.code))return;
+    throw e;
+  }
+}
 function writeJSON(file,value){fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n',{mode:0o600,flag:'wx'});sync(file);}
 function ownRoot(dir,owner){
   directory(dir); const marker=path.join(dir,'.alongside-backup-root.json');
@@ -75,11 +89,28 @@ function prune(dir,owner,nas=false){
 }
 function mounted(cfg, mountInfo=fs.readFileSync('/proc/self/mountinfo','utf8')){
   if(!cfg.nasDir||!cfg.nasMount||!cfg.nasSource)throw Error('NAS 未配置：需要目录、挂载点和来源');
+  if(cfg.platform==='win32')return mountedWin(cfg);
   const mount=path.resolve(cfg.nasMount), dest=path.resolve(cfg.nasDir);
   if(mount===path.parse(mount).root||!dest.startsWith(mount+path.sep))throw Error('NAS 目录必须在指定挂载点内');
   const unescape=s=>s.replace(/\\([0-7]{3})/g,(_,n)=>String.fromCharCode(parseInt(n,8)));
   const ok=mountInfo.split('\n').some(line=>{const [a,b]=line.split(' - ');if(!b)return false;const fields=a.split(' '),tail=b.split(' ');return unescape(fields[4])===mount&&unescape(tail[1])===cfg.nasSource;});
   if(!ok)throw Error('NAS 未挂载或来源不符；未写入备用目录');
+}
+/* Windows：挂载点=盘符根（如 Z:\），来源=UNC（\\server\share），用 `net use` 核对映射。
+   没有等价于 /proc/self/fd 的挂载锚定，完整性由先 verify 后 rename 的快照流程保证。 */
+function mountedWin(cfg){
+  const w=path.win32, mount=w.resolve(cfg.nasMount), dest=w.resolve(cfg.nasDir);
+  if(mount!==w.parse(mount).root)throw Error('Windows 的挂载点须为盘符根（如 Z:\\）');
+  if(!dest.startsWith(mount))throw Error('NAS 目录必须在挂载盘符内');
+  let st;try{st=fs.statSync(mount);}catch{throw Error('NAS 未挂载：'+mount+'（请先映射网络驱动器）');}
+  if(!st.isDirectory())throw Error('挂载点不是目录');
+  let out='';try{out=String(execFileSync('net',['use',mount.slice(0,2)],{timeout:8000,stdio:['ignore','pipe','ignore']}));}
+  catch(e){throw Error('NAS 未挂载或来源不符（'+(e.code||e.message||'未知')+'）；未写入备用目录');}
+  const unc=/\\\\[^\s*]+/.exec(out);
+  /* 折叠连续分隔符再比较：Windows 路径语义下多个连续反斜杠等价，避免书写风格差异误判 */
+  const norm=s=>String(s).replace(/[\\/]+/g,'\\').replace(/[\\/]+$/,'').toLowerCase();
+  if(!unc||norm(unc[0])!==norm(cfg.nasSource))throw Error('NAS 未挂载或来源不符；未写入备用目录');
+  return st;
 }
 function copyFile(src,dest){regular(src);fs.copyFileSync(src,dest,fs.constants.COPYFILE_EXCL);fs.chmodSync(dest,0o600);sync(dest);}
 async function snapshot(cfg){
@@ -133,6 +164,7 @@ async function snapshot(cfg){
   finally{fs.unlinkSync(lock);}
 }
 function copyNAS(cfg,record){
+  if(cfg.platform==='win32')return copyNASWin(cfg,record);
   mounted(cfg);
   const fd=fs.openSync(cfg.nasMount,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);
   try{
@@ -147,6 +179,17 @@ function copyNAS(cfg,record){
     copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);if(fs.existsSync(path.join(temp,'images')))sync(path.join(temp,'images'),true);sync(temp,true);mounted(cfg);fs.renameSync(temp,dest);sync(nasDir,true);prune(nasDir,cfg.owner,true);return record;
   }catch(e){/* Leave partial data for diagnosis; never clean a now-unmounted NAS path. */throw e;}
   }finally{fs.closeSync(fd);}
+}
+function copyNASWin(cfg,record){
+  mounted(cfg);
+  ownRoot(cfg.nasDir,cfg.owner);
+  const src=path.join(cfg.localDir,record.name),m=verify(src),dest=path.join(cfg.nasDir,record.name);
+  if(fs.existsSync(dest)){verify(dest);return record;}
+  const temp=path.join(cfg.nasDir,'.partial-'+crypto.randomUUID());fs.mkdirSync(temp,{mode:0o700});
+  try{
+    for(const f of m.files){if(f.path.startsWith('images/')&&!fs.existsSync(path.join(temp,'images')))fs.mkdirSync(path.join(temp,'images'),{mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
+    copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);fs.renameSync(temp,dest);prune(cfg.nasDir,cfg.owner,true);return record;
+  }catch(e){/* Partial data stays for diagnosis, mirroring the POSIX path. */throw e;}
 }
 function prepare(src,dest){
   const m=verify(src);const target=path.resolve(dest);

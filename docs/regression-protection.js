@@ -1,7 +1,7 @@
 'use strict';
 // Fresh Chrome profile, real bridge/SQLite. Only the model response is synthetic.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
-const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+const {spawn,fork}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promise(r=>setTimeout(r,75));}throw Error('等待验证条件超时');};
 (async()=>{
@@ -51,6 +51,51 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     await page.locator('#backupToggle').click();await until(async()=>(await api('backups')).data.enabled);await page.locator('#backupClose').click();
     await stop();await start();assert.equal((await api('backups')).data.enabled,true);assert.equal((await api('backups')).data.local.name,backup.local.name);
     console.log('PASS: real backup worker, NAS failure isolation, recovery rehearsal and settings persist across restart');
+
+    /* Windows 形态模拟：fsync 全部 EPERM（真实 Windows 只读句柄行为）下本机快照仍成功；
+       win32 平台注入下 NAS 拷贝（盘符根校验/net use 来源核对/verify+rename）端到端成功，来源不符被拒。 */
+    {
+      const wrapper=path.join(tmp,'backup-win32-child.js');
+      fs.writeFileSync(wrapper,`
+        process.on('uncaughtException',e=>{try{process.send({ok:false,error:'uncaught: '+e.stack});}catch{}process.exit(3);});
+        Object.defineProperty(process,'platform',{get:()=> 'win32'});
+        const fs=require('node:fs'),cp=require('node:child_process');
+        fs.fsyncSync=()=>{const e=new Error('EPERM: simulated Windows read-handle fsync');e.code='EPERM';throw e;};
+        const realStat=fs.statSync;
+        fs.statSync=(p,...rest)=>String(p)==='Z:\\\\'?{isDirectory:()=>true}:realStat(p,...rest);
+        const realExec=cp.execFileSync;
+        cp.execFileSync=(file,args,...rest)=>{console.error('STUB exec:',file);return file==='net'?Buffer.from('Remote name \\\\\\\\192.168.0.203\\\\Files'):realExec(file,args,...rest);};
+        process.on('message',async msg=>{
+          try{
+            const worker=require(${JSON.stringify(path.join(root,'alongside-backup-data.js'))});
+            const local=await worker.snapshot(msg.cfg);
+            const nas=worker.copyNAS({...msg.cfg,platform:'win32',nasDir:msg.nasDir,nasMount:msg.nasMount,nasSource:msg.nasSource},local);
+            process.send({ok:true,local,nas});
+          }catch(e){try{process.send({ok:false,error:e.message});}catch{}}
+          process.exit(0);
+        });`);
+      const winLocal=path.join(tmp,'win-local');
+      fs.mkdirSync(winLocal,{recursive:true});
+      const runChild=(nasSource,nasMount)=>new Promise((resolve,reject)=>{
+        const c=fork(wrapper,[],{cwd:tmp,stdio:['ignore','pipe','pipe','ipc']});
+        let err='';const done=(fn,v)=>{if(!finished){finished=true;fn(v);}};
+        let finished=false;
+        c.stderr.on('data',d=>err+=d);
+        c.on('message',m=>{c.kill();done(m.ok?resolve:reject,m.ok?m:new Error(m.error||err));});
+        c.on('exit',code=>done(reject,new Error('win32 模拟子进程提前退出 code='+code+' '+err)));
+        c.on('error',e=>done(reject,e));
+        c.send({cfg:{localDir:winLocal,db:path.join(tmp,'alongside.db'),images:path.join(tmp,'images'),owner:'win32-sim'},
+          nasDir:'Z:\\backups',nasMount:nasMount,nasSource});
+        setTimeout(()=>done(reject,new Error('win32 模拟子进程 30s 无回应；stderr: '+err+'；wrapper: '+wrapper)),30000);
+      });
+      const zDir='Z:\\backups';
+      const r1=await runChild('\\\\192.168.0.203\\\\Files','Z:\\');
+      assert.ok(r1.local.name&&r1.local.counts,'EPERM 下快照必须成功');
+      assert.ok(fs.existsSync(path.join(tmp,zDir,r1.nas.name,'manifest.json')),'NAS 拷贝必须落盘');
+      await assert.rejects(()=>runChild('\\\\other\\\\share','Z:\\'),/NAS 未挂载或来源不符/,'来源不符必须被拒');
+      await assert.rejects(()=>runChild('\\\\192.168.0.203\\\\Files','Z:\\nested\\\\mount'),/盘符根/,'挂载点必须是盘符根');
+      console.log('PASS: win32 simulation — EPERM fsync local snapshot succeeds, NAS copy verified and source-checked');
+    }
     await page.reload();await ready(page);await page.locator('#settingsBtn').click();await page.locator('#guideSettings').click();
     await page.locator('#helpTopics button').filter({hasText:'看见作品的来路'}).click();assert.match(await page.locator('#helpArticle').innerText(),/查看不会替换正文/);
     await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'guide-night.png')});

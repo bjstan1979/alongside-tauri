@@ -9,7 +9,11 @@ async function refresh(){
     const d=await call();if(!dialog.open)return;
     $('#backupToggle').textContent=d.enabled?'自动备份：已开启':'开启自动备份';$('#backupToggle').setAttribute('aria-pressed',String(d.enabled));
     $('#backupRun').disabled=d.running;$('#backupRun').textContent=d.running?'备份与校验中…':'立即备份';
-    $('#backupSummary').innerHTML='<section class="backup-status"><strong>本机副本</strong><p>'+esc(date(d.local?.createdAt))+'</p><p>最近检查：'+esc(date(d.checkedAt))+(d.local?.unchanged?' · 内容未变，沿用已校验副本':'')+'</p><p>'+esc(d.localDir)+'</p>'+(d.error?'<p class="backup-error">'+esc(d.error)+'</p>':'')+'</section><section class="backup-status"><strong>NAS 副本</strong><p>'+esc(d.nasConfigured?date(d.nas?.createdAt):'尚未配置，请由管理员设置挂载路径')+'</p>'+(d.nasDir?'<p>'+esc(d.nasDir)+'</p>':'')+(d.nasError?'<p class="backup-error">'+esc(d.nasError)+'（本机副本不受影响）</p>':'')+'</section>';
+    $('#backupSummary').innerHTML='<section class="backup-status"><strong>本机副本</strong><p>'+esc(date(d.local?.createdAt))+'</p><p>最近检查：'+esc(date(d.checkedAt))+(d.local?.unchanged?' · 内容未变，沿用已校验副本':'')+'</p><p>'+esc(d.localDir)+'</p>'+(d.error?'<p class="backup-error">'+esc(d.error)+'</p>':'')+'</section><section class="backup-status"><strong>NAS 副本</strong><p>'+esc(d.nasConfigured?date(d.nas?.createdAt):'尚未配置，在下方“NAS 副本设置”填写挂载路径')+'</p>'+(d.nasDir?'<p>'+esc(d.nasDir)+'</p>':'')+(d.nasError?'<p class="backup-error">'+esc(d.nasError)+'（本机副本不受影响）</p>':'')+'</section>';
+    if(document.activeElement!==$('#nasDirInput'))$('#nasDirInput').value=d.nasDir||'';
+    if(document.activeElement!==$('#nasMountInput'))$('#nasMountInput').value=d.nasMount||'';
+    if(document.activeElement!==$('#nasSourceInput'))$('#nasSourceInput').value=d.nasSource||'';
+    $('#nasHint').textContent=d.nasEnvLocked?'NAS 路径已由服务端环境变量指定，此处配置不生效。':'Windows：先在文件资源管理器把 NAS 映射为网络驱动器（映射时勾选“登录时重新连接”），再填上面的盘符。三个字段留空即不启用 NAS 副本；服务器部署可用环境变量覆盖（届时此处只读）。';
     if(d.stateError)$('#backupSummary').insertAdjacentHTML('beforeend','<p class="backup-error">'+esc(d.stateError)+'</p>');
     $('#backupRecords').innerHTML=(d.records||[]).map(r=>'<li>'+esc(date(r.createdAt))+' · '+esc(String(r.counts?.notes??'?'))+' 篇笔记<br><code>'+esc(r.name)+'</code></li>').join('')||'<li>还没有自动备份记录。立即备份即可创建第一份。</li>';
   }catch(e){if(dialog.open)$('#backupSummary').textContent=e.message;}finally{loading=false;}
@@ -23,13 +27,30 @@ export function bindProtection(){
     <button id="backupAdminBack">← 返回管理员入口</button><p class="learning-muted">仅管理员可用，包含所有用户的数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。</p>
     <div class="learning-actions"><button id="backupRun">立即备份</button><button id="backupToggle" aria-pressed="false">读取中…</button></div>
     <p class="learning-muted">开启后每小时检查，内容变化才创建本机快照，保留最近 24 份；每天同步 NAS，保留最近 7 份及 4 周代表副本。服务恢复后补检查一次。电脑、WSL 与服务须运行。</p>
-    <div id="backupSummary" role="status">读取备份状态…</div><details><summary>本机备份记录</summary><ol id="backupRecords" class="backup-records"></ol></details>
+    <div id="backupSummary" role="status">读取备份状态…</div>
+    <details id="backupNasBox"><summary>NAS 副本设置</summary>
+      <label class="nas-field">备份目录（须在挂载盘符内）<input id="nasDirInput" placeholder="例如 Z:\\alongside-backups" autocomplete="off" spellcheck="false"></label>
+      <label class="nas-field">挂载点（Windows 为盘符根）<input id="nasMountInput" placeholder="例如 Z:\\" autocomplete="off" spellcheck="false"></label>
+      <label class="nas-field">网络来源<input id="nasSourceInput" placeholder="例如 \\\\192.168.0.203\\Files" autocomplete="off" spellcheck="false"></label>
+      <div class="learning-actions"><button id="backupNasSave">保存 NAS 设置</button></div>
+      <p class="learning-muted" id="nasHint">Windows：先在文件资源管理器把 NAS 映射为网络驱动器（映射时勾选“登录时重新连接”），再填上面的盘符。三个字段留空即不启用 NAS 副本；服务器部署可用环境变量覆盖（届时此处只读）。</p>
+    </details>
+    <details><summary>本机备份记录</summary><ol id="backupRecords" class="backup-records"></ol></details>
     <details><summary>如何安全恢复</summary><p class="learning-muted">先校验快照，再准备一个全新的隔离目录；这一步不会启动服务，也不会覆盖当前数据。恢复副本的任务全部暂停，成员访问令牌需要重新发放。</p><p class="learning-muted">在项目目录执行（路径需加引号）：<br><code>node scripts/backup-data.js verify "快照目录"</code><br><code>node scripts/backup-data.js prepare "快照目录" "全新的恢复目录"</code></p><p class="learning-muted">核对后先备份现状、停止服务，将原数据库、WAL 和图片整体移到安全目录，再安装恢复副本。不要向运行中的数据库覆盖文件。完整操作和限制见项目文档 <code>docs/data-protection.md</code>。</p></details></dialog>`);
   dialog=$('#backupDialog');
   $('#backupAdminBack').onclick=()=>{dialog.close();window.dispatchEvent(new Event('alongside:admin-back'));};
   $('#backupClose').onclick=()=>dialog.close();dialog.addEventListener('close',()=>clearInterval(timer));
   $('#backupRun').onclick=async()=>{try{await call('/run',{});await refresh();}catch(e){showToast(e.message);}};
   $('#backupToggle').onclick=async()=>{const b=$('#backupToggle');b.disabled=true;try{await call('/config',{enabled:b.getAttribute('aria-pressed')!=='true'});await refresh();}catch(e){showToast(e.message);}finally{b.disabled=false;}};
+  $('#backupNasSave').onclick=async()=>{
+    const b=$('#backupNasSave');b.disabled=true;
+    try{
+      await call('/config',{enabled:$('#backupToggle').getAttribute('aria-pressed')==='true',
+        nasDir:$('#nasDirInput').value.trim(),nasMount:$('#nasMountInput').value.trim(),nasSource:$('#nasSourceInput').value.trim()});
+      showToast('NAS 设置已保存');
+    }catch(e){showToast(e.message);}finally{b.disabled=false;}
+    await refresh();
+  };
   $('#settingsBtn').addEventListener('click',async()=>{
     if($('#adminSettings').hidden)return;
     try{const d=await call(),attention=!!(d.error||d.nasError||d.stateError);$('#adminSettings').title=attention?'管理员入口 · 备份需要检查，写作不受影响':'成员令牌 · 数据与备份';$('#adminSettings').dataset.attention=String(attention);$('#adminOpenBackups').title=attention?'备份需要检查':d.enabled?'自动备份已开启':'自动备份尚未开启';}catch{}

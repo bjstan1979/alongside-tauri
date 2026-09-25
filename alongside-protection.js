@@ -7,15 +7,23 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
   const read=p=>{try{return JSON.parse(fs.readFileSync(p,'utf8'));}catch{return {};}};
   const write=(p,v)=>{const tmp=p+'.tmp';fs.writeFileSync(tmp,JSON.stringify(v),{mode:0o600});fs.renameSync(tmp,p);};
   let config=read(configPath),status=read(statePath),child=null,blockedNAS=null,timeout=null;
-  const paths={localDir:path.resolve(env.ALONGSIDE_BACKUP_DIR||path.join(root,'.alongside-backups')),nasDir:env.ALONGSIDE_BACKUP_NAS_DIR||'',nasMount:env.ALONGSIDE_BACKUP_NAS_MOUNT||'',nasSource:env.ALONGSIDE_BACKUP_NAS_SOURCE||''};
-  const configuration=crypto.createHash('sha256').update(JSON.stringify(paths)).digest('hex');
+  /* NAS 路径：环境变量优先（服务器部署），其次管理界面写入的配置文件（桌面部署）。 */
+  const paths=()=>({
+    localDir:path.resolve(env.ALONGSIDE_BACKUP_DIR||path.join(root,'.alongside-backups')),
+    nasDir:env.ALONGSIDE_BACKUP_NAS_DIR||config.nasDir||'',
+    nasMount:env.ALONGSIDE_BACKUP_NAS_MOUNT||config.nasMount||'',
+    nasSource:env.ALONGSIDE_BACKUP_NAS_SOURCE||config.nasSource||'',
+    platform:process.platform,
+  });
+  const nasEnvLocked=!!(env.ALONGSIDE_BACKUP_NAS_DIR||env.ALONGSIDE_BACKUP_NAS_MOUNT||env.ALONGSIDE_BACKUP_NAS_SOURCE);
+  const configuration=crypto.createHash('sha256').update(JSON.stringify(paths())).digest('hex');
   if(status.configuration!==configuration)status={configuration}; // Do not show an old location's success as protection at a new location.
   const save=()=>{try{delete status.stateError;write(statePath,status);}catch{status.stateError='备份状态写入失败，请检查本机磁盘空间与目录权限';}};
   const fail=error=>{status.error=error;status.failures=(status.failures||0)+1;status.failedAt=now();save();};
   function run(manual=false){
     if(child)return false;
     status.lastAttempt=now();status.error='';let localDone=false;save();
-    const nasDue=!blockedNAS&&!!paths.nasDir&&(manual||!status.nasCheckedAt||now()-status.nasCheckedAt>=86400000||!!status.nasError);
+    const nasDue=!blockedNAS&&!!paths().nasDir&&(manual||!status.nasCheckedAt||now()-status.nasCheckedAt>=86400000||!!status.nasError);
     const worker=child=forkWorker(workerFile||path.join(root,'alongside-backup-data.js'),[],{stdio:['ignore','ignore','ignore','ipc']});
     const deadline=timeout=setTimeout(()=>{
       if(child!==worker)return;
@@ -37,24 +45,28 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
     });
     worker.on('error',()=>{if(child===worker)fail('备份进程未能启动');});
     worker.on('exit',()=>{clearTimeout(deadline);if(blockedNAS===worker)blockedNAS=null;if(child!==worker)return;child=null;if(!localDone&&!status.error)fail('备份中断，下次检查会重试');});
-    worker.send({...paths,owner,db:path.join(root,'alongside.db'),images:path.join(root,'images'),nasDue});
+    worker.send({...paths(),owner,db:path.join(root,'alongside.db'),images:path.join(root,'images'),nasDue});
     return true;
   }
   const tick=()=>{
     if(!config.enabled||child)return;
     if(now()-(status.lastAttempt||0)<300000)return;
-    if(!status.checkedAt||now()-status.checkedAt>=3600000||status.error||status.nasError||(paths.nasDir&&now()-(status.nasCheckedAt||0)>=86400000)){
+    if(!status.checkedAt||now()-status.checkedAt>=3600000||status.error||status.nasError||(paths().nasDir&&now()-(status.nasCheckedAt||0)>=86400000)){
       try{run();}catch(e){fail('备份未能启动：'+e.message);}
     }
   };
   const timer=setInterval(tick,intervalMs);timer.unref();const startup=setTimeout(tick,startupMs);startup.unref();
   const admin=ctx=>{if(ctx.USER!=='owner'){json(ctx.res,403,{error:'整库备份仅管理员可用'});return false;}return true;};
-  route('GET','/api/backups',ctx=>{if(admin(ctx))json(ctx.res,200,{...status,enabled:!!config.enabled,running:!!child,localDir:paths.localDir,nasConfigured:!!paths.nasDir,nasDir:paths.nasDir});});
+  route('GET','/api/backups',ctx=>{if(admin(ctx)){const p=paths();json(ctx.res,200,{...status,enabled:!!config.enabled,running:!!child,localDir:p.localDir,nasConfigured:!!p.nasDir,nasDir:p.nasDir,nasMount:p.nasMount,nasSource:p.nasSource,nasEnvLocked});}});
   route('POST','/api/backups/run',ctx=>{if(admin(ctx))json(ctx.res,202,{started:run(true),running:true});});
   route('POST','/api/backups/config',async ctx=>{
-    if(!admin(ctx))return;const b=JSON.parse(await readBody(ctx.req,1024));
+    if(!admin(ctx))return;const b=JSON.parse(await readBody(ctx.req,2048));
     if(typeof b.enabled!=='boolean')return json(ctx.res,400,{error:'enabled 必须是布尔值'});
-    config={enabled:b.enabled};write(configPath,config);if(config.enabled)tick();json(ctx.res,200,config);
+    const clean=v=>{if(v===undefined)return undefined;const s=String(v).trim().slice(0,240);return /[\x00-\x1f\x7f]/.test(s)?undefined:s;};
+    const next={enabled:b.enabled};
+    for(const k of ['nasDir','nasMount','nasSource']){const v=clean(b[k]);if(v!==undefined)next[k]=v;}
+    config={...config,...next};write(configPath,config);if(config.enabled)tick();
+    const p=paths();json(ctx.res,200,{enabled:config.enabled,nasConfigured:!!p.nasDir,nasDir:p.nasDir,nasMount:p.nasMount,nasSource:p.nasSource,nasEnvLocked});
   });
   db.exec(`CREATE TABLE IF NOT EXISTS user_guides (user TEXT PRIMARY KEY, welcomed INTEGER NOT NULL DEFAULT 0, practice_uid TEXT, step INTEGER NOT NULL DEFAULT 0)`);
   route('GET','/api/guide',({USER,res})=>{

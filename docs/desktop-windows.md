@@ -43,7 +43,7 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 - 网络搜索依赖 Tavily CLI：桌面机默认没有 `tvly`，聊天里的搜索/提取工具会返回不可用。安装后
   `setx ALONGSIDE_TVLY_BIN "C:\路径\tvly.exe"` 并重启应用即可启用。
 - 环境变量沿用服务端约定（`ALONGSIDE_TOKEN`、`ALONGSIDE_TVLY_BIN` 等，经 Windows 用户环境变量设置后重启生效）；桌面端口可用 `ALONGSIDE_DESKTOP_PORT` 指定首选值。
-- 自动备份（设置 → 数据保护）照常可用，快照落在数据目录 `.alongside-backups\`。
+- 自动备份（设置 → 管理员入口 → 数据与备份）照常可用，快照落在数据目录 `.alongside-backups\`。NAS 副本可在该界面直接配置：先把 NAS 映射为网络驱动器（如 `Z:\`，映射时勾选"登录时重新连接"），再填备份目录（`Z:\alongside-backups`）、挂载点（`Z:\`）和网络来源（`\\192.168.x.x\共享名`）；界面保存即持久化到数据目录的 `.alongside-backup.json`。
 
 ## 排障
 

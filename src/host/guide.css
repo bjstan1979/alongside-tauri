@@ -31,6 +31,8 @@ body:has(#practiceGuide:not([hidden])) .page{height:calc(100dvh - var(--toolbar-
 .backup-error{color:var(--danger,#b45309)!important}
 .backup-records{padding-left:22px;font-size:12px;color:var(--ink-2);max-height:200px;overflow:auto}
 .backup-records code{font-size:11px;overflow-wrap:anywhere}
+.nas-field{display:block;margin:10px 0;font-size:12.5px;color:var(--ink-2)}
+.nas-field input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1px solid var(--line,#8886);border-radius:8px;background:var(--paper,#fff);color:var(--ink);font:inherit;font-size:13px}
 .settings{max-height:calc(100dvh - 84px);overflow:auto}
 .settings-home{gap:6px}
 .settings-home > .settings-item{padding:9px 12px}
