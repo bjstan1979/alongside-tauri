@@ -34,6 +34,10 @@ const ROOT = __dirname;
    等运行期数据写入该目录（可位于 %APPDATA%），程序目录保持只读；未设置时行为与旧版完全
    一致（数据与代码同目录），systemd 等既有部署不受影响。 */
 const DATA = process.env.ALONGSIDE_DATA_DIR ? path.resolve(process.env.ALONGSIDE_DATA_DIR) : ROOT;
+/* 实例身份：多实例并存（桌面版+WSL 服务）时供扩展 popup 显示“将存入哪边”的库。
+   ALONGSIDE_DATA_DIR 仅桌面版 server-runner 注入 → 以它为桌面版默认名；
+   显式 ALONGSIDE_INSTANCE_NAME 优先，两者都无（裸 node/systemd）默认“WSL 版”。 */
+const INSTANCE_NAME = (process.env.ALONGSIDE_INSTANCE_NAME || (process.env.ALONGSIDE_DATA_DIR ? '桌面版' : 'WSL 版')).slice(0, 30);
 if(DATA !== ROOT){ try{ fs.mkdirSync(DATA,{recursive:true}); }catch(e){} }
 /* 临时目录副本孤儿自杀：回归测试把桥搭贝到 os.tmpdir() 下运行，当测试进程被外部
    timeout/SIGTERM 杀死时（finally 不执行），子进程会作为孤儿无限存活。检测到父进程
@@ -790,7 +794,7 @@ route("POST", "/api/session", async ({ req, res, USER }) => {
 route("GET", "/api/session", async ({ res, USER }) => {
   const row = db.prepare("SELECT value FROM state WHERE key=?").get("cur_session_" + USER);
   const note = db.prepare("SELECT value FROM state WHERE key=?").get("cur_note_uid_" + USER);
-  return json(res, 200, { session:row?.value || null, note_uid:note?.value || null });
+  return json(res, 200, { session:row?.value || null, note_uid:note?.value || null, instance:INSTANCE_NAME });
 });
 
 /* ---- 笔记存取 ---- */

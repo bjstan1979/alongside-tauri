@@ -67,9 +67,10 @@ async function loadFlow(){
   $('excerpt').hidden = false;
   $('excerpt').textContent = excerpt + (page.blocks.length > 6 ? ' …' : '');
   const chars = page.blocks.reduce((n, b) => n + b.text.length, 0);
-  $('noteLine').innerHTML = '将存入当前笔记 <b></b> 的资料库' +
+  $('noteLine').innerHTML = '将存入 <b class="inst"></b> · 当前笔记 <b></b> 的资料库' +
     (page.truncated ? '<span class="warn">（页面过长，已截取）</span>' : '');
-  $('noteLine').querySelector('b').textContent = '《' + note.title + '》';
+  $('noteLine').querySelectorAll('b')[0].textContent = '〔' + (session.instance || 'WSL 版') + '〕';
+  $('noteLine').querySelectorAll('b')[1].textContent = '《' + note.title + '》';
   $('save').disabled = false;
   setMsg(page.blocks.length + ' 段 / 约 ' + chars + ' 字', '');
 }

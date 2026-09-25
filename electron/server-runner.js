@@ -48,7 +48,7 @@ async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8787
   if(!fs.existsSync(script)) throw new Error('桥接服务缺失：' + script);
   fs.mkdirSync(dataDir, { recursive: true });
   const chosen = await freePort(port);
-  const env = detectTvly({ ...process.env, ELECTRON_RUN_AS_NODE: '1', ALONGSIDE_HOST: host, ALONGSIDE_DATA_DIR: dataDir });
+  const env = detectTvly({ ...process.env, ELECTRON_RUN_AS_NODE: '1', ALONGSIDE_HOST: host, ALONGSIDE_DATA_DIR: dataDir, ALONGSIDE_INSTANCE_NAME: '桌面版' });
   delete env.NODE_OPTIONS; /* 用户环境的 NODE_OPTIONS 可能带 Electron 不兼容的开关，纯 Node 子进程不需要它 */
   const child = spawn(process.execPath, [script, String(chosen)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let stderrTail = '';
