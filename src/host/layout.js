@@ -1,14 +1,16 @@
 // layout: host-page module. 正文列智能宽度与最小避让。
-// 资料栏开合/拖宽、阅读器开合、聊天气泡拖动/缩放/开合时，正文列在剩余空档内伸缩（460–920px）
+// 资料栏开合/拖宽、阅读器开合、聊天气泡拖动/缩放/开合时，正文列在剩余空档内伸缩（460px 起，上限随空闲空间放宽至内容盒 80%、最高 1360px）
 // 并默认自然居中；仅当气泡与正文列实际重叠时，才向气泡两侧空档里离原位居中最近的一侧
 // 最小幅平移/收窄（保持 16px 间隙），不再把整列推离气泡、留下大段空白。
 // 变量（写入根元素，小屏 <900px 移除以保持移动端布局）：
-//   --paper-max   正文列宽度上限（夹在 460–920）
+//   --paper-max   正文列宽度上限（≥460；上限随空闲空间放宽，920–1360）
 //   --paper-shift 自然居中位置上的水平平移（translateX，可正可负）
 // 触发点：窗口缩放、materials 宽度/开合、reader 开合、气泡拖动/缩放/开合 + ResizeObserver 兜底。
 import { $ } from './dom.js';
 
-const MIN_W=460,MAX_W=920,DEFAULT_W=660,GAP=16;
+const MIN_W=460,DEFAULT_W=660,GAP=16;
+/* 宽度上限随空闲空间放宽：内容盒 80%，夹在 920–1360（超宽屏不再无限拉长，保可读性） */
+const capOf=content=>Math.max(920,Math.min(1360,content*0.8));
 
 function setVars(max,shift){
   const root=document.documentElement;
@@ -26,7 +28,7 @@ export function relayoutPaper(){
   const pr=page.getBoundingClientRect(),cs=getComputedStyle(page);
   /* 内容盒（padding 之内）；padding 过渡期读数偏差 ≤ 数 px 且逐帧收敛 */
   const cL=pr.left+parseFloat(cs.paddingLeft),cR=pr.right-parseFloat(cs.paddingRight);
-  let w=Math.max(MIN_W,Math.min(MAX_W,cR-cL));   // 自然宽度：呼吸位由 .page 自身 padding 提供
+  let w=Math.max(MIN_W,Math.min(capOf(cR-cL),cR-cL));   // 自然宽度：呼吸位由 .page 自身 padding 提供
   const natC=(cL+cR)/2,natLeft=natC-w/2;
   let left=natLeft;
   const bubble=$('#bubble');

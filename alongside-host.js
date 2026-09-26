@@ -18760,9 +18760,9 @@ ${md2}
 
   // src/host/layout.js
   var MIN_W = 460;
-  var MAX_W = 920;
   var DEFAULT_W = 660;
   var GAP = 16;
+  var capOf = (content) => Math.max(920, Math.min(1360, content * 0.8));
   function setVars(max, shift) {
     const root = document.documentElement;
     root.style.setProperty("--paper-max", Math.round(max) + "px");
@@ -18781,7 +18781,7 @@ ${md2}
     }
     const pr = page.getBoundingClientRect(), cs = getComputedStyle(page);
     const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
-    let w = Math.max(MIN_W, Math.min(MAX_W, cR - cL));
+    let w = Math.max(MIN_W, Math.min(capOf(cR - cL), cR - cL));
     const natC = (cL + cR) / 2, natLeft = natC - w / 2;
     let left = natLeft;
     const bubble2 = $("#bubble");
