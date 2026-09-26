@@ -48,8 +48,10 @@ test('发酵：默认关闭，开启需要合法配置', async () => {
   const h = harness();
   const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
   assert.equal(st.config, null);
-  await assert.rejects(() => h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 5, model: 'm', web: true } }), /循环间隔/);
-  await assert.rejects(() => h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: '', web: true } }), /模型配置/);
+  const bad1 = await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 5, model: 'm', web: true } });
+  assert.match(bad1.error, /循环间隔/);
+  const bad2 = await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: '', web: true } });
+  assert.match(bad2.error, /模型配置/);
   await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'gemini-test', web: true } });
   const on = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
   assert.equal(on.config.enabled, true);
@@ -160,8 +162,10 @@ test('发酵：web 开启才搜索，查询词来自痕迹；关闭不搜索', a
 
 test('发酵：按用户隔离，别人的笔记不可见不可配', async () => {
   const h = harness();
-  await assert.rejects(() => h.call('GET', '/api/ferment', { user: 'alice', query: 'note_uid=n-1' }), /笔记不存在/);
-  await assert.rejects(() => h.call('POST', '/api/ferment', { user: 'alice', body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: true } }), /笔记不存在/);
+  const g = await h.call('GET', '/api/ferment', { user: 'alice', query: 'note_uid=n-1' });
+  assert.match(g.error, /笔记不存在/);
+  const p = await h.call('POST', '/api/ferment', { user: 'alice', body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: true } });
+  assert.match(p.error, /笔记不存在/);
 });
 
 test('发酵：模型返回坏 JSON 不崩溃，失败退避后可重试', async () => {

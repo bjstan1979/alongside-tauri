@@ -144,12 +144,17 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     return c;};
   const cyclesToday=(c,at)=>{const day=new Date(at).toISOString().slice(0,10);return c.cycles_day===day?c.cycles_count:0;};
   const owner=(u,uid)=>{const n=note(u,uid);if(!n)bad('笔记不存在。',404);return n;};
-  route('GET','/api/ferment',({USER,u,res})=>{res.setHeader('Cache-Control','no-store');
+  /* 桥接的 route() 不自动序列化返回值——处理器必须自己 json() 发送响应，
+     否则响应永不结束、客户端干等超时（实测事故）。与 tasks 的 reg 同款包装。 */
+  const reg=(method,path,fn)=>route(method,path,async ctx=>{ctx.res.setHeader('Cache-Control','no-store');
+    try{return json(ctx.res,200,await fn(ctx));}
+    catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'发酵操作失败，请重试。'});}});
+  reg('GET','/api/ferment',({USER,u})=>{
     const uid=u.searchParams.get('note_uid');owner(USER,uid);
     const c=cfg(USER,uid);
     return {config:c?{enabled:!!c.enabled,interval_hours:c.interval_hours,web:!!c.web,model:c.model,effort:c.effort,last_cycle_at:c.last_cycle_at,cycles_today:c.cycles_day===new Date(now()).toISOString().slice(0,10)?c.cycles_count:0}:null,
       queue:db.prepare("SELECT id,title,body,old_quote,new_title,new_url,created_at,status,delivered_at FROM note_ferment WHERE user=? AND note_uid=? AND status IN ('queued','delivered') ORDER BY created_at DESC LIMIT 20").all(USER,uid)};});
-  route('POST','/api/ferment',async({USER,req,res})=>{res.setHeader('Cache-Control','no-store');
+  reg('POST','/api/ferment',async({USER,req})=>{
     const b=await readBody(req,4096);owner(USER,b.note_uid);
     if(!b||typeof b.enabled!=='boolean')bad('参数无效。');
     if(b.enabled){
@@ -161,7 +166,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
       ON CONFLICT(user,note_uid) DO UPDATE SET enabled=excluded.enabled,interval_hours=excluded.interval_hours,web=excluded.web,model=excluded.model,effort=excluded.effort,fail_count=0`).run(USER,b.note_uid,b.enabled?1:0,b.interval_hours??6,b.web?1:0,b.model||'',b.effort||'');
     return {ok:true};
   });
-  route('POST','/api/ferment/dismiss',async({USER,req,res})=>{res.setHeader('Cache-Control','no-store');
+  reg('POST','/api/ferment/dismiss',async({USER,req})=>{
     const b=await readBody(req,4096),item=db.prepare('SELECT * FROM note_ferment WHERE user=? AND id=?').get(USER,b.id);
     if(!item||item.note_uid!==b.note_uid)bad('联想不存在。',404);
     db.prepare("UPDATE note_ferment SET status='dismissed' WHERE id=?").run(item.id);return {ok:true};});
