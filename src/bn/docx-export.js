@@ -14,7 +14,8 @@ import geistFontChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/
 import stylesXmlChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/styles-B_Mmarxi.js";
 
 /* SVG → PNG dataURL：mermaid 输出 SVG，Word 兼容性最稳的嵌入形态是位图。
-   canvas 栅格化 2x 清晰度；离线/渲染失败由调用方降级。 */
+   canvas 栅格化 2x 清晰度；返回真实 viewBox 尺寸供 Word 内按纵横比排版。
+   离线/渲染失败由调用方降级。 */
 async function svgToPngDataUrl(svgString){
   const div = document.createElement("div");
   div.style.cssText = "position:fixed;left:-99999px;top:0";
@@ -38,39 +39,49 @@ async function svgToPngDataUrl(svgString){
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);   // Word 里透明底会变黑
     ctx.drawImage(img, 0, 0);
-    return canvas.toDataURL("image/png");
+    return { dataUrl: canvas.toDataURL("image/png"), width: w, height: h };
   }finally{ div.remove(); }
 }
 
 /* 自定义块 mapping：diagram/mindmap → 图片（mermaid 渲染成功）或代码块（降级）。
    mapping 的目标形态是 docx.js 对象树（Paragraph / ImageRun 等）。 */
 async function diagramBlockToDocx(block){
-  const isMindmap = block.type === "mindmap";
+  const isLegacyMindmap = block.type === "mindmap";
   // 块 content 是富文本数组（[{type:"text",text:...}]）或字符串，blockSourceText 统一取纯文本
-  const raw = blockSourceText(block.content);
+  let raw = blockSourceText(block.content);
+  /* 旧 mindmap 块存的是不带 mindmap 关键字的缩进大纲：补上关键字再交给转换/渲染
+     （与岛内 mindmapLinesToMermaid 的归一化同口径），否则两条路都会失败降级成源码文本 */
+  if(isLegacyMindmap && !/^mindmap(\s|$)/.test(raw.trimStart())) raw = "mindmap\n" + raw;
+  /* mindmap 按内容识别（与编辑器预览 advanced-blocks render 同源判定），不按块类型——
+     现行导图普遍是 diagram 块装 mindmap 语法，按类型判断会漏掉树形转换，
+     被 mermaid 原生渲染成放射状（实测事故）。 */
+  const isMindmap = /^mindmap(\s|$)/.test(raw.trimStart());
+  // 布局与编辑器同源：props.layout 默认 tree。树形 = 大纲实时转 flowchart LR 方块结点树（只影响渲染，不改存储）
   const layout = (block.props?.layout === "radial") ? "radial" : "tree";
-  // 树形布局：与编辑器预览一致，mindmap 大纲转 flowchart LR 方块结点树
   const converted = (layout === "tree" && isMindmap) ? mindmapOutlineToFlowchartLR(raw) : null;
   const code = converted || raw;
   try{
     // 如果已转为 flowchart 则不再以 mindmap 模式渲染
     const svg = await renderMermaidSVGAsync(code, "docx_" + block.id, 8000, { mindmap: isMindmap && !converted });
-    const dataUrl = await svgToPngDataUrl(svg);
+    const { dataUrl, width, height } = await svgToPngDataUrl(svg);
     const m = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/);
     const mime = m ? m[1] : "png";
     const { ImageRun, Paragraph, TextRun } = await import("docx");
+    /* Word 版心宽约 620px；高按真实纵横比换算（上限 900 防超页），不写死拉伸变形 */
+    let outW = 620, outH = Math.round(620 * height / Math.max(1, width)) || 400;
+    if(outH > 900){ outH = 900; outW = Math.round(900 * width / Math.max(1, height)); }
     const children = [new Paragraph({ children: [new ImageRun({
       data: Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)),
-      transformation: { width: 620, height: 400 },
+      transformation: { width: outW, height: outH },
       type: mime === "png" ? "png" : mime,
     })] })];
-    const caption = isMindmap ? (block.props?.title || "思维导图") : (block.props?.caption || "");
+    const caption = isLegacyMindmap ? (block.props?.title || "思维导图") : (block.props?.caption || "");
     if(caption) children.push(new Paragraph({ children: [new TextRun({ text: caption, italics: true, size: 20 })], alignment: "center" }));
     return children;
   }catch(e){
     // 降级：源码代码块（Word 里可读，至少不丢内容）
     const { Paragraph, TextRun } = await import("docx");
-    return [new Paragraph({ children: [new TextRun({ text: (isMindmap ? "思维导图" : "图表") + "（渲染失败：" + (e.message||e) + "，保留源码）：" + code, font: "Consolas", size: 18 })] })];
+    return [new Paragraph({ children: [new TextRun({ text: (isLegacyMindmap ? "思维导图" : "图表") + "（渲染失败：" + (e.message||e) + "，保留源码）：" + code, font: "Consolas", size: 18 })] })];
   }
 }
 
