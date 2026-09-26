@@ -12,6 +12,7 @@
 const DocumentCodec = require('./alongside-core.js');
 const {installReferences} = require('./alongside-references.js');
 const {installTasks} = require('./alongside-tasks.js');
+const {installFerment} = require('./alongside-ferment.js');
 const {installProtection} = require('./alongside-protection.js');
 const {installMigrate, adoptPending} = require('./alongside-migrate.js');
 const {installContext} = require('./alongside-context-store.js');
@@ -642,6 +643,8 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
     const p=db.prepare('SELECT name FROM companion_profiles WHERE user=?').get(t.user);
     return pages.appendWake(n,r,text,p?.name,at);
   },
+  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
+installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
 /* Google credentials never cross the authenticated bridge boundary. */
 for(const [method,name,handler] of [

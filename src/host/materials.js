@@ -46,6 +46,7 @@ function switchView(next){
 function scopeChanged(){
   if(owner===identity())return false;
   owner=identity();++sequence;readerSequence++;materials=[];tasks=[];runs=[];openedRun=null;refreshing=false;listSignature='';
+  fermentData=null;fermentOpen=false;
   switchView('materials');$('#materialsStatus').textContent='';renderMaterials();renderTasks();return true;
 }
 function renderMaterials(){
@@ -120,6 +121,76 @@ function renderTasks(){
   $('#referencesBtn').classList.toggle('has-task-results',unread>0);
   $('#referencesBtn').title=unread?'资料与任务 · '+unread+' 份新成果':'这篇的资料与任务';
   $('#agreementTaskCount').textContent=tasks.filter(t=>!t.archived).length+' 个任务 →';
+  renderFermentSection(box);
+}
+/* ---------- 后台发酵（认知循环）：默认关闭，按篇显式开启 ---------- */
+let fermentData=null,fermentOpen=false;
+const fermentRequest=async(path='',body)=>{
+  const r=await apiFetch('/api/ferment'+path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||'发酵设置读取失败');return d;
+};
+async function loadFermentBody(body){
+  body.replaceChildren(el('p','materials-help','读取中…'));
+  try{
+    fermentData=await fermentRequest('?note_uid='+encodeURIComponent(state.noteUid));
+  }catch(e){body.replaceChildren(el('p','task-error',e.message));return;}
+  body.replaceChildren();
+  const cfg=fermentData.config,queue=fermentData.queue||[];
+  body.append(el('p','materials-help','你离线的时候，后台会定期把这篇的旧思考（历史对话、笔记旧段、约定与记忆）与可选的网页新资料静默碰撞。碰出有据可依的联想时排入队列，最多留 5 条；你回来后以系统事件进入会话，陪伴者在合适的时机自然提起——不是用户发言，也不会改正文。每天最多循环 3 次、投递 1 条；只在离线半小时后运行。搜索的查询词由笔记内容提炼，会发给搜索服务。'));
+  if(!cfg||!cfg.enabled){
+    const form=el('div','task-actions');
+    const interval=el('select');interval.setAttribute('aria-label','发酵间隔');interval.style.flex='0 1 9em';
+    for(const [v,label] of [[2,'每 2 小时'],[6,'每 6 小时'],[12,'每 12 小时'],[24,'每天一次']])interval.append(new Option(label,String(v)));interval.value='6';
+    const web=el('input');web.type='checkbox';web.id='fermentWeb';web.checked=true;
+    const webLabel=el('label','', '');webLabel.append(web,document.createTextNode(' 结合网页新资料'));webLabel.style.flex='0 1 auto';
+    const model=el('select');model.setAttribute('aria-label','发酵模型');model.style.flex='1 1 12em';
+    const effort=el('select');effort.setAttribute('aria-label','思考力度');effort.style.flex='0 1 7em';
+    form.append(interval,webLabel,model,effort);
+    body.append(form,button('开启后台发酵',async()=>{
+      if(!model.value)throw new Error('请选择发酵模型');
+      await fermentRequest('',{note_uid:state.noteUid,enabled:true,interval_hours:Number(interval.value),web:web.checked,model:model.value,effort:effort.value});
+      showToast('后台发酵已开启');await loadFermentBody(body);
+    },''));
+    body.append(el('p','materials-help','模型列表来自设置里的 Google 账号。开启后可随时在此停止。'));
+    model.replaceChildren(new Option('正在读取 Google 模型…',''));
+    try{
+      const r=await apiFetch('/api/antigravity/models');const d=await r.json();if(!r.ok)throw new Error(d.error||'请先连接 Google OAuth');
+      model.replaceChildren(new Option('选择发酵模型',''));
+      for(const m of d.models)model.add(new Option(m.name||m.id,m.id));
+      effort.replaceChildren(new Option('模型默认',''));
+      for(const level of (d.models.find(x=>x.id===model.value)?.thinking_efforts||[]))if(['low','medium','high'].includes(level))effort.add(new Option({low:'低',medium:'中',high:'高'}[level],level));
+      model.addEventListener('change',()=>{effort.replaceChildren(new Option('模型默认',''));for(const level of (d.models.find(x=>x.id===model.value)?.thinking_efforts||[]))if(['low','medium','high'].includes(level))effort.add(new Option({low:'低',medium:'中',high:'高'}[level],level));});
+    }catch(e){model.replaceChildren(new Option('模型列表读取失败',''));body.append(el('p','task-error',e.message+'（开启前请先在设置里连接 Google 账号）'));}
+    return;
+  }
+  const status=el('p','materials-help','已开启 · '+(cfg.interval_hours>=24?'每天一次':'每 '+cfg.interval_hours+' 小时')+' · 今日循环 '+cfg.cycles_today+'/3'+(cfg.last_cycle_at?' · 上次循环 '+date(cfg.last_cycle_at):' · 等待第一次离线循环')+(cfg.web?' · 结合网页资料':' · 不搜网页'));
+  body.append(status);
+  const actions=el('div','task-actions');
+  actions.append(button('停止发酵',async()=>{
+    if(!await askConfirm('停止后不再循环，已排队的联想保留。确认停止？'))return;
+    await fermentRequest('',{note_uid:state.noteUid,enabled:false,interval_hours:cfg.interval_hours,web:cfg.web,model:cfg.model,effort:cfg.effort});
+    await loadFermentBody(body);
+  }));
+  body.append(actions);
+  if(!queue.length)body.append(el('p','materials-empty','还没有发酵出的联想。等你离开一会儿，它自己会工作。'));
+  for(const item of queue){
+    const row=el('section','task-item');
+    row.append(el('h3','',item.title+(item.status==='delivered'?'（已提起）':'（待提起）')));
+    row.append(el('p','task-description',item.body));
+    row.append(el('p','materials-help','旧想法原文：'+item.old_quote));
+    if(item.new_title)row.append(el('p','materials-help','新材料：'+item.new_title+(item.new_url?'（'+item.new_url+'）':'')));
+    row.append(el('p','materials-help',date(item.created_at)+(item.delivered_at?' · 投递于 '+date(item.delivered_at):'')));
+    if(item.status==='queued')row.append(button('忽略这条',async()=>{await fermentRequest('/dismiss',{note_uid:state.noteUid,id:item.id});await loadFermentBody(body);}));
+    body.append(row);
+  }
+}
+function renderFermentSection(box){
+  const details=el('details','task-history');details.open=fermentOpen;
+  details.append(el('summary','','后台发酵（离线认知循环）'));
+  const body=el('div');details.append(body);
+  details.addEventListener('toggle',()=>{fermentOpen=details.open;if(details.open)loadFermentBody(body).catch(e=>showToast(e.message));});
+  if(fermentOpen)loadFermentBody(body).catch(e=>showToast(e.message));
+  box.append(details);
 }
 async function refresh(){
   if(!state.booted||state.switchingWorkspace||!bridgeAvailable())return;scopeChanged();if(refreshing)return;

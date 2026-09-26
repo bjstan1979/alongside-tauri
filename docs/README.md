@@ -29,6 +29,7 @@
 | `history-browser.md` / `note-lifecycle-design.md` | 来路浏览、修订账本与对话关联 |
 | `reference-reading.md` | 图片/MD/EPUB 参考资料、共读与来源链接 |
 | `planned-tasks.md` | 后台任务、定时与重启边界、右侧资料和成果 |
+| `cognitive-fermentation.md` | 后台发酵：离线认知循环、碰撞源与限额 |
 | `data-protection.md` | 自动备份、恢复演练与多设备迁移包 |
 | `perf-baseline.md`（工具 `benchmark-perf.js`） | 性能基线数据与复跑对照（120 篇笔记规模） |
 | `distribution-security-review.md` | 分发安全复审：陌生环境标准逐项结论与对外分发检查单 |

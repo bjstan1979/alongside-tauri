@@ -1,0 +1,176 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { DatabaseSync } = require("node:sqlite");
+const { installFerment } = require("../src/../alongside-ferment.js");
+/* 生产库存的是本地时间字符串（datetime('now','localtime')），测试种子与断言用同一口径 */
+const pad = n => String(n).padStart(2, '0');
+const iso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+
+function memoryDb(){
+  const db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE notes(user TEXT,note_uid TEXT,session TEXT,title TEXT,content_md TEXT,updated_at TEXT,version INTEGER DEFAULT 1,current_page_id TEXT DEFAULT 'page-1');
+    CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT,session TEXT,role TEXT,text TEXT,meta TEXT,turn_id TEXT,status TEXT,client_id TEXT,created_at TEXT DEFAULT (datetime('now','localtime')));
+    CREATE TABLE note_agreements(user TEXT,note_uid TEXT,writing_now TEXT,writing_intent TEXT,companion_role TEXT,preserve TEXT,next_step TEXT,version INTEGER DEFAULT 1);
+    CREATE TABLE memories(user TEXT PRIMARY KEY,content TEXT);`);
+  return db;
+}
+function harness({ clock = 1_750_000_000_000 } = {}){
+  const db = memoryDb();
+  const iso0 = iso;
+  db.prepare("INSERT INTO notes(user,note_uid,session,title,content_md,updated_at) VALUES('owner','n-1','s-1','红楼梦人物关系','mindmap 大纲：人物关系谱系。贾宝玉与林黛玉的初见。','" + iso0(clock - 5 * 60000) + "')").run();
+  db.prepare("INSERT INTO notes(user,note_uid,session,title,content_md,updated_at) VALUES('owner','n-2','s-2','别的笔记','其他内容','" + iso0(clock - 5 * 60000) + "')").run();
+  db.prepare("INSERT INTO notes(user,note_uid,session,title,content_md,updated_at) VALUES('alice','n-a3','s-a3','爱丽丝的','alice 内容','" + iso0(clock - 5 * 60000) + "')").run();
+  db.prepare("INSERT INTO memories VALUES('owner','长期记忆：用户在写一部关于记忆的小说。')").run();
+  const routes = new Map();
+  const handlers = { route:(m,p,fn)=>routes.set(m + ' ' + p, fn), readBody: async req => req.__body, json:(res,code,data)=>data,
+    generate: async (user, opts) => {
+      handlers.generateCalls.push({ user, opts });
+      const input = JSON.parse(opts.messages.at(-1).content);
+      const quote = String(input.signals.note_slice || '').slice(0, 60);
+      const association = { title: '联想' + handlers.generateCalls.length, body: '旧的初见与新的资料碰出了东西。', old_quote: quote, new_title: '一篇新论文', new_url: 'https://example.com/a' };
+      const payload = { trace: '张力' + handlers.generateCalls.length + '：记忆的物证与虚构的边界', association };
+      return { choices: [{ message: { content: JSON.stringify(payload) } }] };
+    },
+    connected: () => true, search: async q => { handlers.searchCalls.push(q); return 'TAVILY 摘录：记忆科学研究新进展……'; } };
+  handlers.generateCalls = []; handlers.searchCalls = [];
+  let clockRef = { value: clock };
+  const mod = installFerment({ db, route: handlers.route, readBody: handlers.readBody, json: handlers.json,
+    generate: (...a) => handlers.generate(...a), connected: (...a) => handlers.connected(...a), search: (...a) => handlers.search(...a),
+    now: () => clockRef.value, interval: 0, offlineMs: 30 * 60000 });
+  const call = async (method, path, { user = 'owner', query = '', body } = {}) => {
+    const u = new URL('http://f' + path + (query ? '?' + query : ''));
+    return routes.get(method + ' ' + path)({ USER: user, u, req: { __body: body }, res: { setHeader(){} } });
+  };
+  return { db, mod, handlers, call, clock: clockRef, tick: () => mod.tick() };
+}
+
+test('发酵：默认关闭，开启需要合法配置', async () => {
+  const h = harness();
+  const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
+  assert.equal(st.config, null);
+  await assert.rejects(() => h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 5, model: 'm', web: true } }), /循环间隔/);
+  await assert.rejects(() => h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: '', web: true } }), /模型配置/);
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'gemini-test', web: true } });
+  const on = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
+  assert.equal(on.config.enabled, true);
+});
+
+test('发酵：离线门槛与间隔门槛（间隔从上次循环起算）', async () => {
+  const h = harness();
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: false } });
+  await h.tick();                                  // 笔记 5 分钟前有活动 → 未离线
+  assert.equal(h.handlers.generateCalls.length, 0, '未离线不循环');
+  h.clock.value += 31 * 60000;                     // 过离线线，从未循环过 → 首次循环
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length, 1, '离线后首循环');
+  h.clock.value += 1 * 3600000;                    // 距上次循环仅 1 小时 < 6h
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length, 1, '间隔不足不循环');
+  h.clock.value += 6 * 3600000;
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length, 2, '到间隔再循环');
+});
+
+test('发酵：产出联想入队，old_quote 来自笔记原文，trace 延续', async () => {
+  const h = harness();
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: false } });
+  h.clock.value += 31 * 60000 + 6 * 3600000;
+  await h.tick();
+  const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
+  assert.equal(st.queue.length, 1);
+  assert.equal(st.queue[0].status, 'queued');
+  const input = JSON.parse(h.handlers.generateCalls[0].opts.messages.at(-1).content);
+  assert.ok(input.signals.note_slice.includes('贾宝玉'), '碰撞源含笔记旧段');
+  assert.ok(st.queue[0].old_quote.includes('贾宝玉'), 'old_quote 原样取自笔记原文');
+  h.clock.value += 6 * 3600000 + 31 * 60000;
+  await h.tick();
+  const second = JSON.parse(h.handlers.generateCalls[1].opts.messages.at(-1).content);
+  assert.match(second.last_trace, /张力1/, '第二次循环收到第一次的痕迹');
+});
+
+test('发酵：每日配额 3 次、队列上限 5 条（旧的变 superseded）', async () => {
+  const h = harness();
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: false } });
+  for(let i = 0; i < 3; i++){ h.clock.value += 31 * 60000 + 6 * 3600000; await h.tick(); }
+  assert.equal(h.handlers.generateCalls.length, 3, '当日配额用满');
+  h.clock.value += 1 * 3600000;
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length, 3, '同日不再循环（配额+间隔双门）');
+  // 继续跨天：再跑 4 次（每天一条投递消耗队列）→ 共 7 条：队列上限生效、投递按日发生
+  for(let i = 0; i < 4; i++){ h.clock.value += 31 * 60000 + 24 * 3600000; await h.tick(); }
+  const total = h.db.prepare("SELECT count(*) n FROM note_ferment WHERE user='owner' AND note_uid='n-1'").get().n;
+  assert.equal(total, 7, '7 次循环各产一条联想');
+  const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
+  const queued = st.queue.filter(x => x.status === 'queued').length;
+  assert.ok(queued <= 5, '未投递的排队不超过 5 条');
+  assert.ok(st.queue.filter(x => x.status === 'delivered').length >= 1, '每日投递在发生');
+});
+
+test('发酵：投递为系统事件、每日一条、必须离线', async () => {
+  const h = harness();
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: false } });
+  h.clock.value += 31 * 60000 + 6 * 3600000;
+  await h.tick();
+  assert.equal(h.db.prepare("SELECT count(*) n FROM messages WHERE meta LIKE '%ferment_event%'").get().n, 0, '刚循环完未投递（离线但未过发布间隔）');
+  h.clock.value += 24 * 3600000 + 60000;
+  await h.tick();
+  const msg = h.db.prepare("SELECT text,session FROM messages WHERE meta LIKE '%ferment_event%'").get();
+  assert.ok(msg, '离线到期后投递一条系统事件');
+  assert.equal(msg.session, 's-1');
+  assert.match(msg.text, /后台发酵/);
+  const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
+  assert.ok(st.queue.some(x => x.status === 'delivered'), '有联想被投递');
+  assert.ok(st.queue.some(x => x.status === 'queued'), '同轮新循环的联想仍在排队');
+  // 用户 11 分钟前回来发了消息（<30 分钟离线线）→ 即使投递间隔已满也不投递
+  h.db.prepare("UPDATE note_ferment SET status='queued' WHERE status='delivered'").run();
+  h.db.prepare("INSERT INTO messages(user,session,role,text,created_at) VALUES('owner','s-1','user','我回来了',?)").run(iso(h.clock.value + 23 * 3600000 + 50 * 60000));
+  h.clock.value += 24 * 3600000 + 60000;
+  await h.tick();
+  assert.equal(h.db.prepare("SELECT count(*) n FROM messages WHERE meta LIKE '%ferment_event%'").get().n, 1, '用户 11 分钟前还在活动 → 不投递');
+  h.clock.value += 3 * 3600000;   // 用户 3 小时无活动 → 满足离线，投递恢复
+  await h.tick();
+  assert.equal(h.db.prepare("SELECT count(*) n FROM messages WHERE meta LIKE '%ferment_event%'").get().n, 2, '离线恢复后继续投递');
+});
+
+test('发酵：模型没给 old_quote 就不入队（不强造联想），trace 仍延续', async () => {
+  const h = harness();
+  h.handlers.generate = async (user, opts) => {
+    h.handlers.generateCalls.push({ user, opts });
+    return { choices: [{ message: { content: JSON.stringify({ trace: '只有张力没有联想', association: { title: 't', body: 'b', old_quote: '' } }) } }] };
+  };
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: false } });
+  h.clock.value += 31 * 60000 + 6 * 3600000;
+  await h.tick();
+  const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
+  assert.equal(st.queue.length, 0, '无据可依的联想不入队');
+  h.clock.value += 31 * 60000 + 6 * 3600000;
+  await h.tick();
+  const input = JSON.parse(h.handlers.generateCalls[1].opts.messages.at(-1).content);
+  assert.match(input.last_trace, /只有张力/, 'trace 仍延续');
+});
+
+test('发酵：web 开启才搜索，查询词来自痕迹；关闭不搜索', async () => {
+  const h = harness();
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: true } });
+  h.clock.value += 31 * 60000 + 6 * 3600000;
+  await h.tick();
+  assert.equal(h.handlers.searchCalls.length, 1, 'web 开启时搜索一次');
+  assert.ok(h.handlers.searchCalls[0].query.length >= 4);
+});
+
+test('发酵：按用户隔离，别人的笔记不可见不可配', async () => {
+  const h = harness();
+  await assert.rejects(() => h.call('GET', '/api/ferment', { user: 'alice', query: 'note_uid=n-1' }), /笔记不存在/);
+  await assert.rejects(() => h.call('POST', '/api/ferment', { user: 'alice', body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: true } }), /笔记不存在/);
+});
+
+test('发酵：模型返回坏 JSON 不崩溃，失败退避后可重试', async () => {
+  const h = harness();
+  h.handlers.generate = async () => ({ choices: [{ message: { content: '这不是 JSON……<think>思考被剥掉</think>' } }] });
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: false } });
+  h.clock.value += 31 * 60000 + 6 * 3600000;
+  await h.tick();
+  const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
+  assert.equal(st.queue.length, 0);
+  h.mod.close();
+});

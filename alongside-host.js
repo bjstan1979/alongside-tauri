@@ -21080,6 +21080,8 @@ ${md2}
     openedRun = null;
     refreshing = false;
     listSignature = "";
+    fermentData = null;
+    fermentOpen = false;
     switchView("materials");
     $("#materialsStatus").textContent = "";
     renderMaterials();
@@ -21236,6 +21238,110 @@ ${md2}
     $("#referencesBtn").classList.toggle("has-task-results", unread > 0);
     $("#referencesBtn").title = unread ? "\u8D44\u6599\u4E0E\u4EFB\u52A1 \xB7 " + unread + " \u4EFD\u65B0\u6210\u679C" : "\u8FD9\u7BC7\u7684\u8D44\u6599\u4E0E\u4EFB\u52A1";
     $("#agreementTaskCount").textContent = tasks.filter((t) => !t.archived).length + " \u4E2A\u4EFB\u52A1 \u2192";
+    renderFermentSection(box);
+  }
+  var fermentData = null;
+  var fermentOpen = false;
+  var fermentRequest = async (path = "", body2) => {
+    const r = await apiFetch("/api/ferment" + path, body2 === void 0 ? {} : { method: "POST", body: JSON.stringify(body2) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "\u53D1\u9175\u8BBE\u7F6E\u8BFB\u53D6\u5931\u8D25");
+    return d;
+  };
+  async function loadFermentBody(body2) {
+    body2.replaceChildren(el("p", "materials-help", "\u8BFB\u53D6\u4E2D\u2026"));
+    try {
+      fermentData = await fermentRequest("?note_uid=" + encodeURIComponent(state.noteUid));
+    } catch (e) {
+      body2.replaceChildren(el("p", "task-error", e.message));
+      return;
+    }
+    body2.replaceChildren();
+    const cfg2 = fermentData.config, queue = fermentData.queue || [];
+    body2.append(el("p", "materials-help", "\u4F60\u79BB\u7EBF\u7684\u65F6\u5019\uFF0C\u540E\u53F0\u4F1A\u5B9A\u671F\u628A\u8FD9\u7BC7\u7684\u65E7\u601D\u8003\uFF08\u5386\u53F2\u5BF9\u8BDD\u3001\u7B14\u8BB0\u65E7\u6BB5\u3001\u7EA6\u5B9A\u4E0E\u8BB0\u5FC6\uFF09\u4E0E\u53EF\u9009\u7684\u7F51\u9875\u65B0\u8D44\u6599\u9759\u9ED8\u78B0\u649E\u3002\u78B0\u51FA\u6709\u636E\u53EF\u4F9D\u7684\u8054\u60F3\u65F6\u6392\u5165\u961F\u5217\uFF0C\u6700\u591A\u7559 5 \u6761\uFF1B\u4F60\u56DE\u6765\u540E\u4EE5\u7CFB\u7EDF\u4E8B\u4EF6\u8FDB\u5165\u4F1A\u8BDD\uFF0C\u966A\u4F34\u8005\u5728\u5408\u9002\u7684\u65F6\u673A\u81EA\u7136\u63D0\u8D77\u2014\u2014\u4E0D\u662F\u7528\u6237\u53D1\u8A00\uFF0C\u4E5F\u4E0D\u4F1A\u6539\u6B63\u6587\u3002\u6BCF\u5929\u6700\u591A\u5FAA\u73AF 3 \u6B21\u3001\u6295\u9012 1 \u6761\uFF1B\u53EA\u5728\u79BB\u7EBF\u534A\u5C0F\u65F6\u540E\u8FD0\u884C\u3002\u641C\u7D22\u7684\u67E5\u8BE2\u8BCD\u7531\u7B14\u8BB0\u5185\u5BB9\u63D0\u70BC\uFF0C\u4F1A\u53D1\u7ED9\u641C\u7D22\u670D\u52A1\u3002"));
+    if (!cfg2 || !cfg2.enabled) {
+      const form = el("div", "task-actions");
+      const interval = el("select");
+      interval.setAttribute("aria-label", "\u53D1\u9175\u95F4\u9694");
+      interval.style.flex = "0 1 9em";
+      for (const [v, label] of [[2, "\u6BCF 2 \u5C0F\u65F6"], [6, "\u6BCF 6 \u5C0F\u65F6"], [12, "\u6BCF 12 \u5C0F\u65F6"], [24, "\u6BCF\u5929\u4E00\u6B21"]]) interval.append(new Option(label, String(v)));
+      interval.value = "6";
+      const web = el("input");
+      web.type = "checkbox";
+      web.id = "fermentWeb";
+      web.checked = true;
+      const webLabel = el("label", "", "");
+      webLabel.append(web, document.createTextNode(" \u7ED3\u5408\u7F51\u9875\u65B0\u8D44\u6599"));
+      webLabel.style.flex = "0 1 auto";
+      const model = el("select");
+      model.setAttribute("aria-label", "\u53D1\u9175\u6A21\u578B");
+      model.style.flex = "1 1 12em";
+      const effort = el("select");
+      effort.setAttribute("aria-label", "\u601D\u8003\u529B\u5EA6");
+      effort.style.flex = "0 1 7em";
+      form.append(interval, webLabel, model, effort);
+      body2.append(form, button("\u5F00\u542F\u540E\u53F0\u53D1\u9175", async () => {
+        if (!model.value) throw new Error("\u8BF7\u9009\u62E9\u53D1\u9175\u6A21\u578B");
+        await fermentRequest("", { note_uid: state.noteUid, enabled: true, interval_hours: Number(interval.value), web: web.checked, model: model.value, effort: effort.value });
+        showToast("\u540E\u53F0\u53D1\u9175\u5DF2\u5F00\u542F");
+        await loadFermentBody(body2);
+      }, ""));
+      body2.append(el("p", "materials-help", "\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 Google \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002"));
+      model.replaceChildren(new Option("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026", ""));
+      try {
+        const r = await apiFetch("/api/antigravity/models");
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || "\u8BF7\u5148\u8FDE\u63A5 Google OAuth");
+        model.replaceChildren(new Option("\u9009\u62E9\u53D1\u9175\u6A21\u578B", ""));
+        for (const m of d.models) model.add(new Option(m.name || m.id, m.id));
+        effort.replaceChildren(new Option("\u6A21\u578B\u9ED8\u8BA4", ""));
+        for (const level of d.models.find((x) => x.id === model.value)?.thinking_efforts || []) if (["low", "medium", "high"].includes(level)) effort.add(new Option({ low: "\u4F4E", medium: "\u4E2D", high: "\u9AD8" }[level], level));
+        model.addEventListener("change", () => {
+          effort.replaceChildren(new Option("\u6A21\u578B\u9ED8\u8BA4", ""));
+          for (const level of d.models.find((x) => x.id === model.value)?.thinking_efforts || []) if (["low", "medium", "high"].includes(level)) effort.add(new Option({ low: "\u4F4E", medium: "\u4E2D", high: "\u9AD8" }[level], level));
+        });
+      } catch (e) {
+        model.replaceChildren(new Option("\u6A21\u578B\u5217\u8868\u8BFB\u53D6\u5931\u8D25", ""));
+        body2.append(el("p", "task-error", e.message + "\uFF08\u5F00\u542F\u524D\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u8FDE\u63A5 Google \u8D26\u53F7\uFF09"));
+      }
+      return;
+    }
+    const status2 = el("p", "materials-help", "\u5DF2\u5F00\u542F \xB7 " + (cfg2.interval_hours >= 24 ? "\u6BCF\u5929\u4E00\u6B21" : "\u6BCF " + cfg2.interval_hours + " \u5C0F\u65F6") + " \xB7 \u4ECA\u65E5\u5FAA\u73AF " + cfg2.cycles_today + "/3" + (cfg2.last_cycle_at ? " \xB7 \u4E0A\u6B21\u5FAA\u73AF " + date(cfg2.last_cycle_at) : " \xB7 \u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF") + (cfg2.web ? " \xB7 \u7ED3\u5408\u7F51\u9875\u8D44\u6599" : " \xB7 \u4E0D\u641C\u7F51\u9875"));
+    body2.append(status2);
+    const actions = el("div", "task-actions");
+    actions.append(button("\u505C\u6B62\u53D1\u9175", async () => {
+      if (!await askConfirm("\u505C\u6B62\u540E\u4E0D\u518D\u5FAA\u73AF\uFF0C\u5DF2\u6392\u961F\u7684\u8054\u60F3\u4FDD\u7559\u3002\u786E\u8BA4\u505C\u6B62\uFF1F")) return;
+      await fermentRequest("", { note_uid: state.noteUid, enabled: false, interval_hours: cfg2.interval_hours, web: cfg2.web, model: cfg2.model, effort: cfg2.effort });
+      await loadFermentBody(body2);
+    }));
+    body2.append(actions);
+    if (!queue.length) body2.append(el("p", "materials-empty", "\u8FD8\u6CA1\u6709\u53D1\u9175\u51FA\u7684\u8054\u60F3\u3002\u7B49\u4F60\u79BB\u5F00\u4E00\u4F1A\u513F\uFF0C\u5B83\u81EA\u5DF1\u4F1A\u5DE5\u4F5C\u3002"));
+    for (const item of queue) {
+      const row = el("section", "task-item");
+      row.append(el("h3", "", item.title + (item.status === "delivered" ? "\uFF08\u5DF2\u63D0\u8D77\uFF09" : "\uFF08\u5F85\u63D0\u8D77\uFF09")));
+      row.append(el("p", "task-description", item.body));
+      row.append(el("p", "materials-help", "\u65E7\u60F3\u6CD5\u539F\u6587\uFF1A" + item.old_quote));
+      if (item.new_title) row.append(el("p", "materials-help", "\u65B0\u6750\u6599\uFF1A" + item.new_title + (item.new_url ? "\uFF08" + item.new_url + "\uFF09" : "")));
+      row.append(el("p", "materials-help", date(item.created_at) + (item.delivered_at ? " \xB7 \u6295\u9012\u4E8E " + date(item.delivered_at) : "")));
+      if (item.status === "queued") row.append(button("\u5FFD\u7565\u8FD9\u6761", async () => {
+        await fermentRequest("/dismiss", { note_uid: state.noteUid, id: item.id });
+        await loadFermentBody(body2);
+      }));
+      body2.append(row);
+    }
+  }
+  function renderFermentSection(box) {
+    const details = el("details", "task-history");
+    details.open = fermentOpen;
+    details.append(el("summary", "", "\u540E\u53F0\u53D1\u9175\uFF08\u79BB\u7EBF\u8BA4\u77E5\u5FAA\u73AF\uFF09"));
+    const body2 = el("div");
+    details.append(body2);
+    details.addEventListener("toggle", () => {
+      fermentOpen = details.open;
+      if (details.open) loadFermentBody(body2).catch((e) => showToast(e.message));
+    });
+    if (fermentOpen) loadFermentBody(body2).catch((e) => showToast(e.message));
+    box.append(details);
   }
   async function refresh() {
     if (!state.booted || state.switchingWorkspace || !bridgeAvailable()) return;
