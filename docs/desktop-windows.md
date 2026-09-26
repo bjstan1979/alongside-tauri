@@ -1,6 +1,6 @@
 # Windows 桌面应用（Electron）
 
-并肩提供 Windows 桌面形态：Electron 窗口 + 内嵌桥接服务子进程。内核与服务器部署完全同一套代码（`alongside-bridge.js` 原样运行在 Electron 自带的 Node 上，`node:sqlite` 同为 22.x 内核），无原生模块、无独立数据库。
+并肩提供 Windows 桌面形态：Electron 窗口 + 内嵌桥接服务子进程。内核与服务器部署完全同一套代码（`alongside-bridge.js` 原样运行在 Electron 自带的 Node 上；当前 Electron 44.4.5 内置 Node 24.21.0，提供 `node:sqlite`），无原生模块、无独立数据库。
 
 ## 形态要点
 
@@ -24,6 +24,12 @@ npm ci
 node scripts/make-icon.cjs   # 生成 build/icon.ico；无 Chrome 环境可跳过并删去 electron-builder.yml 的 win.icon
 npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本>.exe
 ```
+
+升级 Electron 时还要运行完整 `npm test` 与 `npm audit`，并核对 NSIS、portable 两个 exe
+中 `resources/server/` 的代码与本次源码一致。`npm run test:desktop` 用普通 Node
+检查启动器和数据目录契约；主版本升级还需用候选 Windows `alongside.exe` 的
+`ELECTRON_RUN_AS_NODE=1` 模式，在隔离数据目录实际拉起打包后的桥接服务，验证鉴权接口。
+窗口与安装/卸载操作应在原生 Windows 环境另行验收。
 
 开发调试用 `npm run desktop`，直接以仓库为服务端目录、数据照常落用户数据目录。
 

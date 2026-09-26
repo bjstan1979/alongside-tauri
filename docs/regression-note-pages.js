@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
-const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
+const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'),{chromium}=require('playwright'),tb=require('./_tb');
 (async()=>{
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-note-pages-'));
   for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
@@ -25,6 +25,28 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     const assertNav=async()=>{await page.waitForFunction(()=>{const p=document.querySelector('#pmHost').getBoundingClientRect(),a=document.querySelector('.page').getBoundingClientRect(),n=document.querySelector('.note-page-nav').getBoundingClientRect();return n.left>=p.right && Math.abs((n.top+n.bottom)/2-(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2)<2;});};
     await assertNav();
+    // A paper-only transform transition does not resize #pmHost. The page rail must follow it
+    // throughout the animation and settle at the new edge without a scroll/resize nudge.
+    const railMotion=await page.evaluate(async()=>{
+      const paper=document.querySelector('#pmHost'),area=document.querySelector('.page'),nav=document.querySelector('.note-page-nav');
+      const room=area.getBoundingClientRect().right-44-paper.getBoundingClientRect().right-12;
+      const shift=Math.min(80,Math.floor(room-8));if(shift<40)throw Error('insufficient paper rail test room: '+room);
+      const samples=[];let ended=false;
+      const onEnd=e=>{if(e.propertyName==='transform'){ended=true;paper.removeEventListener('transitionend',onEnd);}};
+      paper.addEventListener('transitionend',onEnd);
+      paper.style.transform='translateX(calc(var(--paper-shift, 0px) + '+shift+'px))';
+      await new Promise(resolve=>{const sample=()=>{samples.push(nav.getBoundingClientRect().left-paper.getBoundingClientRect().right);if(ended)resolve();else requestAnimationFrame(sample);};requestAnimationFrame(sample);});
+      const settled=nav.getBoundingClientRect().left-paper.getBoundingClientRect().right;
+      return {shift,samples,settled};
+    });
+    assert.ok(railMotion.samples.slice(2).every(gap=>gap>=-3),'翻页按钮不得在正文列过渡中落进正文：'+JSON.stringify(railMotion));
+    assert.ok(railMotion.settled>=-1,'翻页按钮须在过渡结束后贴回正文右侧：'+JSON.stringify(railMotion));
+    await page.evaluate(async()=>{
+      const paper=document.querySelector('#pmHost');
+      const done=new Promise(resolve=>{const end=e=>{if(e.propertyName==='transform'){paper.removeEventListener('transitionend',end);resolve();}};paper.addEventListener('transitionend',end);});
+      paper.style.removeProperty('transform');await done;
+    });
+    await assertNav();
     await page.evaluate(async()=>{await setEditorHTML('<h1>一本慢慢写的笔记</h1><p>第一页原文，不能丢。</p>');await toolSaveNote(null,true);await writeRevision({origin:'user',summary:'第一页原文'});});
     const identity=await page.evaluate(()=>({uid:state.noteUid,session:state.session}));
     const ask=async text=>{if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value);};
@@ -33,13 +55,13 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     const singlePending=page.waitForEvent('download');await page.locator('#saveMdBtn').click();const singleDownload=await singlePending;
     const singlePath=path.join(tmp,'single.zip');await singleDownload.saveAs(singlePath);
     assert.equal(require('node:child_process').execFileSync('unzip',['-Z1',singlePath],{encoding:'utf8'}).trim().split('\n').length,1);
-    await page.locator('#notePageNext').click();await page.waitForFunction(()=>state.pageList.length===2&&!state.turningPage);const second=await page.evaluate(()=>state.pageId);
+    await page.locator('#notePageNext').click();await page.waitForFunction(()=>state.pageList.length===2&&!state.turningPage);await assertNav();const second=await page.evaluate(()=>state.pageId);
     assert.notEqual(second,'page-1');assert.equal(await page.locator('#noteName').innerText(),'一本慢慢写的笔记');assert.equal(await page.evaluate(()=>state.session),identity.session);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第一页原文')));
     await page.keyboard.type('第二页独立的思考。');assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
     await page.evaluate(()=>toolSaveNote(null,true));await ask('接着刚才的话题。');assert.ok(requests.at(-1).messages.some(m=>JSON.stringify(m.content).includes('我们的主题是自由与理解')));assert.ok(requests.at(-1).messages[0].content.includes(second));
     const read=await page.evaluate(()=>readNotePage({page_id:'page-1'}));assert.match(read.content_md,/第一页原文/);assert.equal(await page.evaluate(()=>state.pageId),second);
-    await page.locator('#notePagePrevious').click();await page.waitForFunction(()=>state.pageId==='page-1'&&!state.turningPage);assert.match(await page.evaluate(()=>noteToMarkdown()),/第一页原文/);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第二页独立')));
-    await page.locator('#notePageNext').click();await page.waitForFunction(p=>state.pageId===p&&!state.turningPage,second);assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
+    await page.locator('#notePagePrevious').click();await page.waitForFunction(()=>state.pageId==='page-1'&&!state.turningPage);await assertNav();assert.match(await page.evaluate(()=>noteToMarkdown()),/第一页原文/);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第二页独立')));
+    await page.locator('#notePageNext').click();await page.waitForFunction(p=>state.pageId===p&&!state.turningPage,second);await assertNav();assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>state.pageId),second);assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);assert.equal(await page.evaluate(()=>state.workspaceConflict),undefined);
     const full=await page.evaluate(()=>wholeNoteMarkdown());assert.match(full,/第一页原文/);assert.match(full,/第二页独立/);assert.match(full,/\n\n---\n\n/);
     // Real user download, then an independent system unzip verifies CRC and pages.
@@ -78,6 +100,8 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     assert.equal((await api('notes',{note_uid:identity.uid,title:'old-client',session:identity.session,content_md:'overwrite',expected_version:n.version})).status,409);
     console.log('PASS: agent creates pages, read-only mode denies mutation, page-specific history, restore isolation, tenant/CAS/legacy-client fences');
     const run=async(name,args={},options={})=>page.evaluate(({name,args,options})=>executeToolCall({function:{name,arguments:JSON.stringify(args)}},options),{name,args,options});
+    /* delete_page 现在复用提案条做应用/撤销审核：answer 自动点 .pb-apply 或 .pb-undo */
+    const runDelete=async(args,answer='apply')=>{const clicker=page.waitForSelector('#proposalBar.show',{timeout:8000}).then(()=>page.click(answer==='apply'?'#proposalBar .pb-apply':'#proposalBar .pb-undo')).catch(()=>{});const r=await run('delete_page',args);await clicker;return r;};
     assert.equal((await run('open_page',{page_id:'page-1'},{readOnly:true})).ok,false);assert.equal(await page.evaluate(()=>state.pageId),third);
     assert.equal((await run('open_page',{})).ok,false);assert.equal((await run('open_page',{page_id:'missing-page'})).ok,false);assert.equal(await page.evaluate(()=>state.pageId),third);
     await page.evaluate(()=>localStorage.setItem('alongside.review','0'));
@@ -110,7 +134,22 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     const reorderRev=revAfterReorder.revisions.find(r=>r.tool_name==='reorder_pages');
     assert.ok(reorderRev&&reorderRev.origin==='agent'&&reorderRev.page_id==='page-1','页序调整必须以 agent 归因入账本（page-1）');
     const deleted=extras[0]; // 第二页独立（现位置第 4 页），非当前页
-    const del=await run('delete_page',{page_id:deleted});assert.equal(del.ok,true,'delete 失败：'+(del.error||JSON.stringify(del)));
+    await page.evaluate(()=>{state.generationAbort=new AbortController();});
+    const stoppedApproval=page.evaluate(id=>deleteNotePage({page_id:id}),deleted);
+    await page.waitForSelector('#proposalBar.show');
+    await page.evaluate(()=>state.generationAbort.abort(new Error('用户停止生成')));
+    assert.equal((await stoppedApproval).cancelled,true,'停止生成应立即取消待审核删除');
+    await page.evaluate(()=>{state.generationAbort=null;});
+    assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,4);
+    const staleApproval=page.evaluate(id=>deleteNotePage({page_id:id}).then(()=>'',e=>e.message),deleted);
+    await page.waitForSelector('#proposalBar.show');
+    await page.evaluate(()=>turnNotePage('open','page-1'));
+    await page.locator('#proposalBar .pb-apply').click();
+    assert.match(await staleApproval,/审核期间笔记已变化/,'切页后的旧审核不得删除页面');
+    assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,4);
+    await page.evaluate(id=>turnNotePage('open',id),freshId);
+    const refused=await runDelete({page_id:deleted},'cancel');assert.equal(refused.ok,false,'用户撤销时删除不得生效');assert.equal(refused.cancelled,true,'撤销必须以 cancelled 标记返回');assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,4,'撤销后页集不变');
+    const del=await runDelete({page_id:deleted});assert.equal(del.ok,true,'delete 失败：'+(del.error||JSON.stringify(del)));
     assert.equal(await page.evaluate(()=>state.pageList.map(p=>p.page_id).join(',')),['page-1',extras[2],extras[1]].join(','));
     assert.equal(await page.evaluate(()=>state.pageId),freshId,'删除非当前页不得翻页');
     const revAfterDelete=await api('note-revisions?note_uid='+uidRef+'&limit=100');
@@ -122,17 +161,39 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     assert.ok(delRev&&delRev.origin==='agent','删除必须以 agent 归因在 page-1 入账');
     assert.ok(!/第二页独立/.test((await api('note-pages?note_uid='+uidRef+'&full=1')).markdown),'删除后正文导出不再含该页');
     assert.equal((await run('delete_page',{page_id:'page-1'})).ok,false,'首页必须拒删');
-    assert.equal((await run('delete_page',{page_id:deleted})).ok,false,'已删除的页再删必须 404');
+    assert.equal((await runDelete({page_id:deleted})).ok,false,'已删除的页再删必须 404');
     assert.equal((await run('delete_page',{page_id:'page-1'},{readOnly:true})).ok,false,'只读模式必须拒绝结构操作');
     assert.equal((await run('reorder_pages',{order:[extras[2],extras[1]]},{readOnly:true})).ok,false,'只读模式必须拒绝页序调整');
-    const delCurrent=await run('delete_page',{page_id:await page.evaluate(()=>state.pageId)});assert.equal(delCurrent.ok,true,'删除当前页失败：'+(delCurrent.error||''));
+    const currentId=await page.evaluate(()=>state.pageId);
+    const cancelCurrent=await runDelete({page_id:currentId},'cancel');assert.equal(cancelCurrent.ok,false,'撤销删除当前页不得生效');assert.equal(await page.evaluate(()=>state.pageId),currentId,'撤销后当前页不变');
+    const delCurrent=await runDelete({page_id:currentId});assert.equal(delCurrent.ok,true,'删除当前页失败：'+(delCurrent.error||''));
     assert.equal(await page.evaluate(()=>state.pageId),'page-1');assert.match(await page.evaluate(()=>noteToMarkdown()),/第一页原文/);
     assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,2,'仅剩首页与一个附加页');
     await page.evaluate(()=>{const e=__alongsideBN._editor;e.updateBlock(e.document[0],{content:'删除测试后的首页'});});await page.evaluate(()=>toolSaveNote(null,true));
     const lastExtra=(await api('note-pages?note_uid='+uidRef)).pages.find(p=>p.page_id!=='page-1').page_id;
-    assert.equal((await run('delete_page',{page_id:lastExtra})).ok,true);
+    assert.equal((await runDelete({page_id:lastExtra})).ok,true);
     assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,1,'附加页删尽后仅剩首页');
     assert.equal((await run('reorder_pages',{order:[]})).ok,true,'无附加页时空 order 是合法 no-op');
+    /* 审计闭环：被删页的来路快照可恢复——按原 page_id 重建（追加到末页），内容与删除前一致 */
+    const verB=(await api('note-pages?note_uid='+uidRef+'&full=pages')).version;
+    const beforeFailedRestore=await api('note-revisions?note_uid='+uidRef+'&limit=100');
+    const restoreDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+    try{
+      restoreDb.exec("CREATE TRIGGER fail_page_restore BEFORE UPDATE ON notes BEGIN SELECT RAISE(ABORT,'fixture restore failure'); END");
+      assert.equal((await api('note-revisions/restore',{note_uid:uidRef,id:delSnap.id,expected_version:verB})).status,500,'恢复中途失败必须返回错误');
+      assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,1,'恢复失败不得留下已重建的孤页');
+      assert.deepEqual((await api('note-revisions?note_uid='+uidRef+'&limit=100')).revisions,beforeFailedRestore.revisions,'恢复失败不得留下修订');
+    }finally{restoreDb.exec('DROP TRIGGER IF EXISTS fail_page_restore');restoreDb.close();}
+    const rsData=await api('note-revisions/restore',{note_uid:uidRef,id:delSnap.id,expected_version:verB});
+    assert.equal(rsData.status,200,'被删页快照必须可恢复：'+JSON.stringify(rsData));
+    assert.equal(rsData.recreated,true,'恢复被删页必须标记重建');
+    assert.ok(rsData.note.pages.some(p=>p.page_id===deleted)&&rsData.note.pages.at(-1).page_id===deleted,'重建页同 id 且追加到末页');
+    assert.match(rsData.note.content_md,/第二页独立/,'重建页正文与删除前快照一致');
+    const rsLedger=await api('note-revisions?note_uid='+uidRef+'&limit=10');
+    assert.ok(rsLedger.revisions.some(r=>r.origin==='user'&&r.page_id===deleted&&/重建/.test(r.summary||'')),'重建必须以 user 归因入账本');
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);   // 裸 API 恢复后同步客户端页列表（真实用户走来路 UI 会由 commitWorkspace 同步）
+    assert.equal((await runDelete({page_id:deleted})).ok,true,'清理：审核应用后可再删');
+    assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,1,'清理后回到单页');
     console.log('PASS: reorder/delete tools — structural ops ledgered with agent attribution, deleted content recoverable, validation/CAS/readonly fences');
     await page.evaluate(async()=>{await toolNewNote('另外一本');});await page.evaluate(uid=>toolLoadNote(uid),identity.uid);assert.equal(await page.evaluate(()=>state.session),identity.session);assert.match(await page.locator('#bThread').innerText(),/我们的主题是自由与理解/);
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.screenshot({path:path.join(tmp,'pages-desktop.png'),fullPage:true});await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'pages-night.png'),fullPage:true});

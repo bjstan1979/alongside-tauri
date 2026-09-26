@@ -74,6 +74,7 @@
 
 /* ---------- 全文搜索栏（文字阅读版：md/webpage/zip/任务成果） ---------- */
 .reader-search{ display:flex; gap:8px; align-items:center; padding:10px 30px; border-bottom:1px solid var(--line); }
+.reader-search[hidden]{ display:none; }   /* display:flex 会压过 UA 的 [hidden]，无 document 资料（PDF/EPUB/图片）时不得露出 */
 .reader-search input[type=search]{ font:12.5px var(--font); color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:5px; min-height:30px; padding:4px 9px; width:250px; box-sizing:border-box; }
 .reader-search input[type=search]:focus{ outline:none; border-color:var(--accent); }
 .reader-search span{ font-size:12px; color:var(--ink-3); white-space:nowrap; min-width:56px; }

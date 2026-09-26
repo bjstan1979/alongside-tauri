@@ -620,14 +620,19 @@ route('POST','/api/note-pages/delete',async({req,res,USER})=>{
   if(!n)return json(res,404,{error:'笔记不存在'});
   if(!Number.isInteger(b.expected_version)||b.expected_version!==n.version)return json(res,409,{error:'笔记已在其他窗口变化，请先刷新核对。'});
   if(b.turn_id!==undefined&&(typeof b.turn_id!=='string'||b.turn_id.length>100))return json(res,400,{error:'无效的 turn_id'});
+  if(b.origin!==undefined&&!['user','agent'].includes(b.origin))return json(res,400,{error:'无效的删除来源'});
+  const deleteOrigin=b.origin||'agent';   // 账本归因：用户手删=用户，agent 工具=并肩（默认兼容旧客户端）
   db.exec('BEGIN IMMEDIATE');
   try{
+    // 删除当前页时落到它的上一页（首个附加页的上一页即首页）；删非当前页不动
+    const order=pages.list(n),idx=order.findIndex(x=>x.page_id===b.page_id);
+    const prevId=idx>1?order[idx-1].page_id:'page-1';
     const removed=pages.removePage(n,b.page_id);
-    db.prepare("UPDATE notes SET version=version+1,current_page_id=CASE WHEN current_page_id=? THEN 'page-1' ELSE current_page_id END WHERE user=? AND note_uid=? AND version=?").run(removed.page_id,USER,n.note_uid,n.version);
+    db.prepare("UPDATE notes SET version=version+1,current_page_id=CASE WHEN current_page_id=? THEN ? ELSE current_page_id END WHERE user=? AND note_uid=? AND version=?").run(removed.page_id,prevId,USER,n.note_uid,n.version);
     const fresh=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid);
     const seq=db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,n.note_uid).seq||0;
     pages.recordRevision(fresh,'page-1',
-      {seq:seq+1,origin:'agent',actor:'并肩',turn_id:b.turn_id,tool_name:'delete_page',summary:'删除第 '+removed.position+' 页「'+removed.title+'」（内容保留在来路账本）',content_md:fresh.content_md,content_json:fresh.content_json});
+      {seq:seq+1,origin:deleteOrigin,actor:deleteOrigin==='user'?'用户':'并肩',turn_id:deleteOrigin==='agent'?b.turn_id:undefined,tool_name:deleteOrigin==='agent'?'delete_page':undefined,summary:'删除第 '+removed.position+' 页「'+removed.title+'」（内容保留在来路账本）',content_md:fresh.content_md,content_json:fresh.content_json});
     db.exec('COMMIT');
     return json(res,200,{note:pages.view(fresh,fresh.current_page_id||'page-1'),removed});
   }catch(e){db.exec('ROLLBACK');throw e;}
@@ -1081,24 +1086,33 @@ route("POST", "/api/note-revisions/restore", async ({req,res,USER}) => {
   if(!target || !note) return json(res,404,{error:"笔记或版本不存在"});
   if(!Number.isInteger(b.expected_version) || b.expected_version !== note.version) return json(res,409,{error:"笔记已变化，请重新打开来路再恢复"});
   const targetJson = DocumentCodec.encode(target.content_json);
-  const page=pages.page(note,target.page_id);
-  if(!page)return json(res,404,{error:'版本所属页不存在'});
+  let page=pages.page(note,target.page_id);
+  const recreated=!page;
+  if(recreated&&pages.list(note).length>=1000) return json(res,413,{error:'每篇笔记最多1000页，无法重建被删除的页'});
   const same = (a,b) => a?.content_md === b.content_md && DocumentCodec.equal(a?.content_json && JSON.parse(a.content_json), b.content_json && JSON.parse(b.content_json));
-  if(same(page,target)) return json(res,200,{ok:true,unchanged:true,note:pages.view(note,target.page_id)});
+  if(!recreated && same(page,target)) return json(res,200,{ok:true,unchanged:true,note:pages.view(note,target.page_id)});
   db.exec("BEGIN IMMEDIATE");
   try{
+    if(recreated){
+      // 重建页与修订、版本更新必须一起提交；后续任何失败都不留下孤页。
+      const title=(target.content_md.match(/^#\s+(.+)$/m)?.[1] || '恢复的页').slice(0,300);
+      db.prepare("INSERT INTO note_pages(user,note_uid,page_id,position,title,content_md,content_json,content_html) VALUES(?,?,?,?,?,?,?,?)")
+        .run(USER,note.note_uid,target.page_id,pages.list(note).length+1,title,target.content_md,targetJson,null);
+      page=pages.page(note,target.page_id);
+      if(!page)throw new Error('重建页失败，请重试');
+    }
     let last=db.prepare("SELECT seq,content_md,content_json FROM note_revisions WHERE user=? AND note_uid=? AND page_id=? ORDER BY seq DESC LIMIT 1").get(USER,note.note_uid,target.page_id);
     let seq=db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,note.note_uid).seq||0;
     const insert=db.prepare("INSERT INTO note_revisions(user,note_uid,seq,origin,actor,summary,content_md,content_len,session,restored_from,content_json,page_id) VALUES (?,?,?,'user','你',?,?,?,?,?,?,?)");
-    if(!same(last,page)) insert.run(USER,note.note_uid,++seq,"恢复前的版本",page.content_md,page.content_md.length,note.session,null,page.content_json,target.page_id);
-    insert.run(USER,note.note_uid,++seq,"恢复至第 " + target.seq + " 版",target.content_md,target.content_md.length,note.session,target.id,targetJson,target.page_id);
+    if(!recreated && !same(last,page)) insert.run(USER,note.note_uid,++seq,"恢复前的版本",page.content_md,page.content_md.length,note.session,null,page.content_json,target.page_id);
+    insert.run(USER,note.note_uid,++seq,"恢复至第 " + target.seq + " 版" + (recreated?"（重建已删除的页）":""),target.content_md,target.content_md.length,note.session,target.id,targetJson,target.page_id);
     const title=(target.content_md.match(/^#\s+(.+)$/m)?.[1] || page.title).slice(0,300);
     pages.write(note,target.page_id,{title,content_md:target.content_md,content_json:targetJson,content_html:null,words:countWords(target.content_md)});
     const changed=db.prepare("UPDATE notes SET current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?")
       .run(target.page_id,note.id,USER,b.expected_version);
     if(!changed.changes) throw new Error("笔记已变化，恢复未执行");
     db.exec("COMMIT");
-    return json(res,200,{ok:true,revision_seq:seq,note:pages.view(db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(note.id,USER),target.page_id)});
+    return json(res,200,{ok:true,revision_seq:seq,recreated,note:pages.view(db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(note.id,USER),target.page_id)});
   }catch(e){ db.exec("ROLLBACK"); throw e; }
 });
 route("DELETE", "/api/notes", async ({ req, res, USER }) => {

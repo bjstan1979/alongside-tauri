@@ -1,7 +1,7 @@
 import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
-import {$,showToast} from './dom.js';
+import {$,askConfirm,showToast} from './dom.js';
 import {state,workspaceScope} from './state.js';
-import {activeProposal} from './proposals.js';
+import {activeProposal,requestBarConfirm} from './proposals.js';
 import {flushPendingUserRevision,refreshRevisionSeq,revisionChain,writeRevision} from './revisions.js';
 import {commitWorkspace,dbSaveTimer,noteToMarkdown,toolSaveNote} from './workspace.js';
 
@@ -14,6 +14,14 @@ export function renderPageNav(){
   $('#notePageNumber').textContent=(i+1||1)+' / '+count;
   $('#notePagePrevious').disabled=state.turningPage||i<=0;
   $('#notePageNext').disabled=state.turningPage;
+  const del=$('#pageDeleteBtn');if(del)del.disabled=state.turningPage||state.pageId==='page-1';
+  const jump=$('#pageJumpSelect');
+  if(jump){
+    jump.disabled=state.turningPage||count<=1;
+    const sig=state.pageList.map(p=>p.page_id+':'+(p.title||'')).join('|');
+    if(jump.dataset.sig!==sig){jump.replaceChildren(...state.pageList.map((p,idx)=>new Option((idx+1)+' · '+(p.title||'未命名'),p.page_id)));jump.dataset.sig=sig;}
+    if(state.pageId)jump.value=state.pageId;
+  }
   const label=i>=count-1?'下一张空白页':'下一页';$('#notePageNext').title=label;$('#notePageNext').setAttribute('aria-label',label);
 }
 export async function turnNotePage(action,pageId,{agent=false}={}){
@@ -91,13 +99,23 @@ export async function deleteNotePage(args={}){
   if(!pageId||pageId.length>100)throw new Error('请提供 read_page 目录中的有效 page_id');
   if(pageId==='page-1')throw new Error('第 1 页是笔记的首页与本体，不能删除。');
   if(state.pageList.length<=1)throw new Error('笔记只有一页，无需删除。');
+  const origin=args.origin==='user'?'user':'agent';
+  const approvalScope=workspaceScope.capture({revision:true});
+  if(origin==='agent'){   // 高危结构变更先过用户审核：复用提案条（应用/撤销），应用后才真正删除
+    const target=state.pageList.find(p=>p.page_id===pageId);
+    const label=target?('第 '+target.position+' 页「'+target.title+'」'):('页 '+pageId);
+    const ok=await requestBarConfirm('并肩请求删除'+label+'——应用后页面才会移除；该页内容保留在来路账本，可随时恢复',{signal:state.generationAbort?.signal});
+    if(!ok)return {ok:false,cancelled:true,summary:'用户未应用这次删除（点了撤销或未在时限内确认），页面原样保留。除非用户再次明确要求，否则不要重复请求删除同一页。'};
+    if(!approvalScope.current()||state.turningPage||state.switchingWorkspace||state.restoringRevision||activeProposal)
+      throw new Error('审核期间笔记已变化，请重新读取页面后再操作。');
+  }
   const scope=workspaceScope.capture({revision:true});
   const wasCurrent=pageId===state.pageId;
   state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
   try{
     await structSave(scope);
     state.pageTransitionLocked=true;$('#pmHost').inert=true;renderPageNav();
-    const {note,removed}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,page_id:pageId,...(state.activeTurn?{turn_id:state.activeTurn}:{})},'delete');
+    const {note,removed}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,page_id:pageId,origin,...(state.activeTurn&&origin==='agent'?{turn_id:state.activeTurn}:{})},'delete');
     if(!scope.current())throw new Error('笔记已变化，删除结果未载入，请重新打开笔记核对。');
     if(wasCurrent)await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md));
     else{state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));}
@@ -125,16 +143,53 @@ export async function noteMarkdownPages(){
 }
 export function bindNotePages(){
   const position=()=>{
-    const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper)return;
+    const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper||!area||!nav)return;
     const p=paper.getBoundingClientRect(),a=area.getBoundingClientRect();
-    nav.style.left=Math.min(p.right+12,a.right-36)+'px';nav.style.right='auto';
+    // 右侧 44px 是预留空白条（.page padding-right），导航不落在正文上
+    nav.style.left=Math.min(p.right+20,a.right-44)+'px';nav.style.right='auto';
     nav.style.top=(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2+'px';
   };
   const observer=new ResizeObserver(position);observer.observe($('.page'));
-  window.addEventListener('alongside:ready',()=>{observer.observe($('#pmHost'));position();});
+  let trackedPaper=null,frame=0;
+  const moving=new Set();
+  const follow=()=>{frame=0;position();if(moving.size)frame=requestAnimationFrame(follow);};
+  const onPaperTransition=e=>{
+    if(e.target!==trackedPaper||!['transform','max-width'].includes(e.propertyName))return;
+    if(e.type==='transitionrun'){
+      moving.add(e.propertyName);
+      if(!frame)frame=requestAnimationFrame(follow);
+    }else{
+      moving.delete(e.propertyName);
+      position();
+    }
+  };
+  const watchPaper=()=>{
+    const paper=$('#pmHost');if(!paper||paper===trackedPaper)return;
+    if(trackedPaper){observer.unobserve(trackedPaper);for(const type of ['transitionrun','transitionend','transitioncancel'])trackedPaper.removeEventListener(type,onPaperTransition);}
+    trackedPaper=paper;moving.clear();
+    observer.observe(paper);
+    for(const type of ['transitionrun','transitionend','transitioncancel'])paper.addEventListener(type,onPaperTransition);
+    position();
+  };
+  window.addEventListener('alongside:ready',watchPaper);
+  // --paper-shift changes the visual edge without resizing the editor; a style change must also reposition the rail.
+  new MutationObserver(position).observe(document.documentElement,{attributes:true,attributeFilter:['style']});
+  watchPaper();
   $('.page').addEventListener('scroll',position,{passive:true});window.addEventListener('resize',position);position();
   const click=direction=>async()=>{try{const i=state.pageList.findIndex(p=>p.page_id===state.pageId),target=state.pageList[i+direction];await turnNotePage(target?'open':'create',target?.page_id);}catch(e){showToast(e.message);}};
   $('#notePagePrevious').onclick=click(-1);$('#notePageNext').onclick=click(1);
-  document.addEventListener('alongside:page',renderPageNav);window.addEventListener('alongside:ready',renderPageNav);renderPageNav();
+  $('#pageDeleteBtn').onclick=async()=>{
+    const pageId=state.pageId;
+    if(pageId==='page-1'){showToast('第 1 页是首页与本体，不能删除。');return;}
+    const target=state.pageList.find(p=>p.page_id===pageId);
+    const label=target?('第 '+target.position+' 页「'+target.title+'」'):'当前页';
+    try{
+      if(!await askConfirm('删除'+label+'？页面将从笔记移除；该页内容保留在来路账本，可在来路里恢复。','删除'))return;
+      await deleteNotePage({page_id:pageId,origin:'user'});
+      showToast('已删除'+label);
+    }catch(e){showToast(e.message);}
+  };
+  $('#pageJumpSelect').onchange=e=>{const id=e.target.value;if(id&&id!==state.pageId)turnNotePage('open',id).catch(err=>showToast(err.message));};
+  document.addEventListener('alongside:page',()=>{renderPageNav();position();});window.addEventListener('alongside:ready',renderPageNav);renderPageNav();
 }
 if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get turnNotePage(){return turnNotePage;},get readNotePage(){return readNotePage;},get wholeNoteMarkdown(){return wholeNoteMarkdown;},get reorderNotePages(){return reorderNotePages;},get deleteNotePage(){return deleteNotePage;}});

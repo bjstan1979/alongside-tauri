@@ -1303,6 +1303,10 @@ ul.note-list.mm ul {
   background: var(--accent-soft);
   border-color: var(--accent-line);
 }
+#pmHost:has(.bn-select) {
+  position: relative;
+  z-index: 41;
+}
 @keyframes popIn {
   from {
     opacity: 0;
@@ -1389,10 +1393,10 @@ ul.note-list.mm ul {
 }
 #proposalBar {
   position: fixed;
-  top: 64px;
+  top: calc(var(--toolbar-height, 112px) + 14px);
   left: 50%;
   transform: translateX(-50%) translateY(-8px);
-  z-index: 60;
+  z-index: 120;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -3630,6 +3634,9 @@ button[aria-disabled=true] {
   padding: 10px 30px;
   border-bottom: 1px solid var(--line);
 }
+.reader-search[hidden] {
+  display: none;
+}
 .reader-search input[type=search] {
   font: 12.5px var(--font);
   color: var(--ink);
@@ -4141,6 +4148,9 @@ body[data-theme=night] .task-diff ins {
 #readerTaskActions {
   padding: 0 20px 10px;
   margin: 0;
+}
+#readerTaskActions .task-actions {
+  margin-bottom: 0;
 }
 #readerTaskActions .reply-append {
   margin: 0;
@@ -4661,14 +4671,41 @@ body:has(#practiceGuide:not([hidden])) .page {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+@media (max-width: 1200px) {
+  .page {
+    padding-right: 64px;
+  }
+}
 @media (max-width: 900px) {
   .page {
     padding-left: 48px;
-    padding-right: 48px;
+    padding-right: 64px;
   }
 }
 @media print {
   .note-page-nav {
     display: none !important;
   }
+}
+.page-jump {
+  max-width: 11em;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 12.5px var(--font);
+  padding: 0 8px;
+  cursor: pointer;
+}
+.page-jump:hover {
+  border-color: var(--accent);
+}
+.page-jump:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.page-jump:disabled {
+  opacity: .4;
+  cursor: default;
 }

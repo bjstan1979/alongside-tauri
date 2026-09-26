@@ -85,6 +85,34 @@ function showProposalBar(p){
   p.barEl = bar;
 }
 
+/* 结构操作（如删除页）复用同一条提案条做应用/撤销确认：与内容提案同一交互形态，不另搞弹窗。
+   前提：调用方已确保当前无内容提案（activeProposal 为空）。超时视为撤销，避免工具无限等待。 */
+function requestBarConfirm(text, { timeoutMs = 120 * 1000, signal } = {}){
+  if(activeProposal) return Promise.resolve(false);
+  if(signal?.aborted) return Promise.resolve(false);
+  const bar = ensureProposalBar();
+  return new Promise(resolve => {
+    let timer = 0;
+    const done = v => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      bar.querySelector(".pb-apply").removeEventListener("click", onApply);
+      bar.querySelector(".pb-undo").removeEventListener("click", onUndo);
+      bar.classList.remove("show");
+      resolve(v);
+    };
+    const onApply = () => done(true);
+    const onUndo = () => done(false);
+    const onAbort = () => done(false);
+    bar.querySelector(".pb-apply").addEventListener("click", onApply);
+    bar.querySelector(".pb-undo").addEventListener("click", onUndo);
+    signal?.addEventListener('abort', onAbort, {once:true});
+    timer = setTimeout(() => done(false), timeoutMs);
+    bar.querySelector(".pb-text").textContent = text;
+    bar.classList.add("show");
+  });
+}
+
 function hideProposalBar(){ const bar = document.getElementById("proposalBar"); if(bar) bar.classList.remove("show"); }
 
 /* 提案守卫兜底：事务后检测。非涉及块结构变化 → 用事务前完整块回写（乐观恢复）。
@@ -179,7 +207,7 @@ async function undoProposal(){
   showToast(r && r.userTouched ? "已撤销并肩的修改（你在预览上的续改已保留）" : "已撤销，笔记回到修改前");
 }
 
-export { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, diffBlocks, enforceProposalGuard, proposalModeOn };
+export { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, diffBlocks, enforceProposalGuard, proposalModeOn, requestBarConfirm };
 
 
 

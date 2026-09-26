@@ -25,18 +25,31 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     model TEXT NOT NULL DEFAULT '',effort TEXT NOT NULL DEFAULT '',
     trace TEXT NOT NULL DEFAULT '',last_cycle_at INTEGER,cycles_day TEXT NOT NULL DEFAULT '',
     cycles_count INTEGER NOT NULL DEFAULT 0,fail_count INTEGER NOT NULL DEFAULT 0,
-    last_publish_at INTEGER,PRIMARY KEY(user,note_uid));
+    last_publish_at INTEGER,slice_cursor INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
     CREATE TABLE IF NOT EXISTS note_ferment (
     id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,created_at INTEGER NOT NULL,
     title TEXT NOT NULL,body TEXT NOT NULL,old_quote TEXT NOT NULL DEFAULT '',
     new_title TEXT NOT NULL DEFAULT '',new_url TEXT NOT NULL DEFAULT '',
     trace TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'queued',delivered_at INTEGER);`);
+  if(!db.prepare('PRAGMA table_info(note_ferment_config)').all().some(c=>c.name==='slice_cursor'))
+    db.exec('ALTER TABLE note_ferment_config ADD COLUMN slice_cursor INTEGER NOT NULL DEFAULT 0');
   if(!db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='session'))return {close(){},tick:async()=>{}};
   let active=null,closed=false;
   const cfg=(u,uid)=>db.prepare('SELECT * FROM note_ferment_config WHERE user=? AND note_uid=?').get(u,uid);
-  const note=(u,uid)=>db.prepare('SELECT note_uid,title,session,content_md,updated_at FROM notes WHERE user=? AND note_uid=?').get(u,uid);
-  const noteBody=u=>{if(!db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get())return u.content_md;
-    return [u.content_md,...db.prepare('SELECT content_md FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(u,u.note_uid).map(p=>p.content_md)].join('\n\n');};
+  const note=(u,uid)=>uid?db.prepare('SELECT note_uid,title,session,updated_at FROM notes WHERE user=? AND note_uid=?').get(u,uid):undefined;
+  // 只从本轮轮到的页读取 1200 字；游标跨天递增，避免每日配额重置后永远只读开头几段。
+  const noteWindow=(u,n,cursor)=>{
+    const hasPages=!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get();
+    const extras=hasPages?db.prepare('SELECT count(*) AS count FROM note_pages WHERE user=? AND note_uid=?').get(u,n.note_uid).count:0;
+    const pageCount=extras+1,ordinal=cursor%pageCount,round=Math.floor(cursor/pageCount),limit=1200;
+    const page=ordinal===0?null:db.prepare('SELECT page_id FROM note_pages WHERE user=? AND note_uid=? ORDER BY position LIMIT 1 OFFSET ?').get(u,n.note_uid,ordinal-1);
+    const args=page?[u,n.note_uid,page.page_id]:[u,n.note_uid];
+    const table=page?'note_pages':'notes',where=page?'user=? AND note_uid=? AND page_id=?':'user=? AND note_uid=?';
+    const length=db.prepare(`SELECT length(content_md) AS chars FROM ${table} WHERE ${where}`).get(...args)?.chars||0;
+    const start=length>limit?(round*limit)%length:0;
+    const raw=db.prepare(`SELECT substr(content_md,?,?) AS part FROM ${table} WHERE ${where}`).get(start+1,limit,...args)?.part||'';
+    return raw.trim()?(ordinal||start?'……':'')+raw+(ordinal<extras||start+limit<length?'……':''):'（笔记还没有正文）';
+  };
   // 用户离线判定：本篇会话最近一条消息与笔记更新时间，都早于 offlineMs 才算离线
   const hasMessages=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='messages'").get();
   // 用户离线判定：只看用户的真实活动——本篇会话里 role='user' 的消息与笔记保存时间。
@@ -58,11 +71,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
       const hits=db.prepare("SELECT text FROM messages WHERE user=? AND session=? AND role IN ('user','assistant') AND text LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 8").all(u,n.session,'%'+keyword.replace(/[%_\\]/g,c=>'\\'+c)+'%');
       if(hits.length)signals.echo=hits[Math.floor(Math.random()*hits.length)].text.slice(0,300);
     }
-    const body=noteBody(n);
-    if(body.trim()){
-      const window=1200,start=body.length>window?(cycleIndex*window)%(body.length-window):0;
-      signals.note_slice=(start?'……':'')+body.slice(start,start+window)+(start+window<body.length?'……':'');
-    }else signals.note_slice='（笔记还没有正文）';
+    signals.note_slice=noteWindow(u,n,cycleIndex);
     signals.memory=(db.prepare("SELECT 1 FROM sqlite_master WHERE name='memories'").get()?db.prepare('SELECT content FROM memories WHERE user=?').get(u)?.content:'')?.slice(0,800)||'';
     const agreement=db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(u,n.note_uid);
     signals.agreement=agreement?{writing_now:agreement.writing_now||'',writing_intent:agreement.writing_intent||'',companion_role:agreement.companion_role||''}:null;
@@ -70,7 +79,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
   }
   async function cycle(c,at){
     const n=note(c.user,c.note_uid);if(!n)return;
-    const signals=gather(c.user,n,c.trace,c.cycles_count,at);
+    const signals=gather(c.user,n,c.trace,c.slice_cursor,at);
     let webExcerpt=null;
     if(c.web){
       const query=deriveQuery(c.trace)||n.title.slice(0,24);
@@ -88,16 +97,22 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     let out=null;try{const m=raw.match(/\{[\s\S]*\}/);if(m)out=JSON.parse(m[0]);}catch{out=null;}
     const trace=typeof out?.trace==='string'&&out.trace.trim()?out.trace.trim().slice(0,500):c.trace;
     const a=out&&out.association&&typeof out.association==='object'?out.association:null;
-    const usable=a&&typeof a.title==='string'&&a.title.trim()&&typeof a.body==='string'&&a.body.trim().length<=400&&typeof a.old_quote==='string'&&a.old_quote.trim()&&a.old_quote.length<=300;
-    db.prepare('UPDATE note_ferment_config SET trace=?,last_cycle_at=?,cycles_count=cycles_count+1,fail_count=0 WHERE user=? AND note_uid=?').run(trace,at,c.user,c.note_uid);
+    const quote=typeof a?.old_quote==='string'?a.old_quote.trim():'';
+    const noteSource=signals.note_slice?.replace(/^……/,'').replace(/……$/,'');
+    const quotedSource=quote&&([noteSource,signals.echo].some(source=>typeof source==='string'&&source.includes(quote)));
+    const usable=a&&typeof a.title==='string'&&a.title.trim()&&typeof a.body==='string'&&a.body.trim().length<=400&&quote&&quote.length<=200&&quotedSource;
+    db.prepare('UPDATE note_ferment_config SET trace=?,last_cycle_at=?,cycles_count=cycles_count+1,slice_cursor=slice_cursor+1,fail_count=0 WHERE user=? AND note_uid=?').run(trace,at,c.user,c.note_uid);
     if(!usable)return {association:false};
     const day=new Date(at).toISOString().slice(0,10);
     db.prepare("UPDATE note_ferment SET status='superseded' WHERE user=? AND note_uid=? AND status='queued' AND id NOT IN (SELECT id FROM note_ferment WHERE user=? AND note_uid=? AND status='queued' ORDER BY created_at DESC LIMIT ?)").run(c.user,c.note_uid,c.user,c.note_uid,QUEUE_CAP-1);
     const fid='ferment-'+crypto.randomUUID();
+    const proposedUrl=typeof a.new_url==='string'?a.new_url.trim():'';
+    const sourceUrl=/^https?:\/\//.test(proposedUrl)&&webExcerpt?.excerpt.includes(proposedUrl)?proposedUrl.slice(0,300):'';
+    const proposedTitle=typeof a.new_title==='string'?a.new_title.trim():'';
+    const sourceTitle=proposedTitle&&webExcerpt?.excerpt.includes(proposedTitle)?proposedTitle.slice(0,160):'';
     db.prepare('INSERT INTO note_ferment(id,user,note_uid,created_at,title,body,old_quote,new_title,new_url,trace) VALUES(?,?,?,?,?,?,?,?,?,?)').run(fid,c.user,c.note_uid,at,
-      a.title.trim().slice(0,80),a.body.trim().slice(0,400),a.old_quote.trim().slice(0,200),
-      typeof a.new_title==='string'?a.new_title.trim().slice(0,160):'',
-      /^https?:\/\//.test(String(a.new_url||''))?String(a.new_url).slice(0,300):'',trace);
+      a.title.trim().slice(0,80),a.body.trim().slice(0,400),quote,
+      sourceTitle,sourceUrl,trace);
     return {association:true,fid,day};
   }
   function publish(c,at){
@@ -155,8 +170,11 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     return {config:c?{enabled:!!c.enabled,interval_hours:c.interval_hours,web:!!c.web,model:c.model,effort:c.effort,last_cycle_at:c.last_cycle_at,cycles_today:c.cycles_day===new Date(now()).toISOString().slice(0,10)?c.cycles_count:0}:null,
       queue:db.prepare("SELECT id,title,body,old_quote,new_title,new_url,created_at,status,delivered_at FROM note_ferment WHERE user=? AND note_uid=? AND status IN ('queued','delivered') ORDER BY created_at DESC LIMIT 20").all(USER,uid)};});
   reg('POST','/api/ferment',async({USER,req})=>{
-    const b=await readBody(req,4096);owner(USER,b.note_uid);
+    // readBody 返回原始 JSON 字符串（与 tasks/references 同款），必须先 parse——
+    // 直接取属性会得到 undefined，绑参时 TypeError 落进兜底提示「发酵操作失败」。
+    const b=parse(await readBody(req,4096));
     if(!b||typeof b.enabled!=='boolean')bad('参数无效。');
+    owner(USER,b.note_uid);
     if(b.enabled){
       if(!Number.isInteger(b.interval_hours)||![2,6,12,24].includes(b.interval_hours))bad('循环间隔仅支持 2/6/12/24 小时。');
       if(typeof b.model!=='string'||!b.model||b.model.length>200||!['','low','medium','high'].includes(b.effort||''))bad('发酵模型配置无效。');
@@ -167,7 +185,9 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     return {ok:true};
   });
   reg('POST','/api/ferment/dismiss',async({USER,req})=>{
-    const b=await readBody(req,4096),item=db.prepare('SELECT * FROM note_ferment WHERE user=? AND id=?').get(USER,b.id);
+    const b=parse(await readBody(req,4096));
+    if(!b||typeof b.id!=='string'||!b.id)bad('联想不存在。',404);
+    const item=db.prepare('SELECT * FROM note_ferment WHERE user=? AND id=?').get(USER,b.id);
     if(!item||item.note_uid!==b.note_uid)bad('联想不存在。',404);
     db.prepare("UPDATE note_ferment SET status='dismissed' WHERE id=?").run(item.id);return {ok:true};});
   const timer=interval?setInterval(()=>Promise.resolve().then(tick).catch(e=>console.error('[ferment] 调度异常',e?.stack||e)),interval):null;timer?.unref();

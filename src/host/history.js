@@ -7,7 +7,7 @@ import { hideRef } from './selection.js';
 import { state, workspaceScope } from './state.js';
 import { commitWorkspace, dbSaveTimer, noteDocument, toolSaveNote, workspaceHTML } from './workspace.js';
 import {turnNotePage} from './note-pages.js';
-const pageLabel=r=>'第 '+(state.pageList.find(p=>p.page_id===(r.page_id||'page-1'))?.position||1)+' 页';
+const pageLabel=r=>{const pid=r.page_id||'page-1',p=state.pageList.find(x=>x.page_id===pid);return p?'第 '+p.position+' 页':pid==='page-1'?'第 1 页':'已删除的页';};
 
 /* ---------- 来路：只读修订时间线，所有异步响应绑定打开时的笔记与请求 ---------- */
 const revisionDialog = $("#revisionDialog");
@@ -144,7 +144,7 @@ function confirmRevisionRestore(r,detail,current){
       const result=await res.json();if(!res.ok)throw new Error(result.error || "恢复失败");
       if(!valid())throw new Error("原笔记的版本已恢复，但当前工作区已变化，请重新打开原笔记查看。");
       if((!result.unchanged||state.pageId!==result.note.page_id) && !await commitWorkspace({...result.note,skipRevision:true},html))throw new Error("版本已保存，编辑器未能载入，请重新打开这篇笔记。");
-      hideRef();dismiss();revisionDialog.close();showToast(result.unchanged?"当前已经是这个版本。":"已恢复至第 "+r.seq+" 版，恢复前的内容仍在来路中。");
+      hideRef();dismiss();revisionDialog.close();showToast(result.unchanged?"当前已经是这个版本。":result.recreated?"已恢复至第 "+r.seq+" 版，被删除的页已重建。":"已恢复至第 "+r.seq+" 版，恢复前的内容仍在来路中。");
     }catch(e){if(current())status.textContent=(e.message || "恢复结果未确认")+"。如连接中断，请重新打开笔记核对，勿重复覆盖。";}
     finally{
       if(locked){state.restoringRevision=false;revisionDialog.querySelectorAll("button").forEach(b=>b.disabled=false);}

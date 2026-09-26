@@ -48,19 +48,21 @@ function showToast(msg){
 }
 
 
-/* 应用内确认对话框：替代原生 confirm（Windows 上原生模态会冻结后续鼠标事件投递） */
-function askConfirm(message,confirmText='确认'){
+/* 应用内确认对话框：替代原生 confirm（Windows 上原生模态会冻结后续鼠标事件投递）。
+   options.timeoutMs：超时自动按取消关闭（agent 工具等用户审核时不能无限挂住生成回合）。 */
+function askConfirm(message,confirmText='确认',{cancelText='取消',timeoutMs=0}={}){
   return new Promise(resolve=>{
     const d=el('dialog','ask-confirm-dialog');
     d.append(el('p','ask-confirm-text',message));
     const row=el('div','ask-confirm-actions');
-    const no=el('button','','取消'),yes=el('button','ask-confirm-yes',confirmText);
+    const no=el('button','',cancelText),yes=el('button','ask-confirm-yes',confirmText);
     no.type=yes.type='button';
-    let done=false;
-    const close=v=>{if(done)return;done=true;d.close();d.remove();resolve(v);};
+    let done=false,timer=0;
+    const close=v=>{if(done)return;done=true;clearTimeout(timer);d.close();d.remove();resolve(v);};
     no.addEventListener('click',()=>close(false));
     yes.addEventListener('click',()=>close(true));
     d.addEventListener('cancel',e=>{e.preventDefault();close(false);});
+    if(timeoutMs>0)timer=setTimeout(()=>close(false),timeoutMs);
     row.append(no,yes);d.append(row);document.body.appendChild(d);d.showModal();yes.focus();
   });
 }

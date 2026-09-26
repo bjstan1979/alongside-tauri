@@ -550,6 +550,9 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   animation: popIn .16s cubic-bezier(.16,1,.3,1);
 }
 .sel-btn:hover{ background: var(--accent-soft); border-color: var(--accent-line); }
+/* pmHost 的位移 transform 形成层叠上下文；块类型菜单打开时抬高整个编辑器，
+   否则宿主的选区讨论按钮会盖住菜单选项，即使菜单本身 z-index 更高。 */
+#pmHost:has(.bn-select){position:relative;z-index:41;}
 @keyframes popIn{ from{ opacity:0; transform: translateY(4px) scale(.96);} to{ opacity:1; } }
 
 .toast{
@@ -589,10 +592,11 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   color: var(--ink-2); white-space: pre-wrap; word-break: break-all;
 }
 
-/* 变更提案条：工作区顶部浮动 */
+/* 变更提案条：顶栏（含底部工具带）下方浮动——top:64px 是旧单行顶栏的遗留，
+   顶栏加高后会被 .writing-tools 带盖住，按钮点不到 */
 #proposalBar{
-  position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-8px);
-  z-index: 60; display: flex; align-items: center; gap: 10px;
+  position: fixed; top: calc(var(--toolbar-height, 112px) + 14px); left: 50%; transform: translateX(-50%) translateY(-8px);
+  z-index: 120; display: flex; align-items: center; gap: 10px;   /* 高于工作区（pmHost 有 transform 层叠上下文）与 log-panel，仅低于全屏 overlay */
   background: var(--paper); border: 1px solid var(--accent-line);
   border-radius: 999px; padding: 7px 8px 7px 16px;
   box-shadow: 0 10px 30px rgba(0,0,0,.13); opacity: 0; pointer-events: none;
