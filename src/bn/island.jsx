@@ -930,8 +930,14 @@ api.supports = name => typeof api[name] === "function";
 
 /* Word .docx 导出（块结构直转，官方导出器）：宿主传块数组与标题，拿回 Blob。
    单页传当前文档，多页传各页 content_json 反序列化的 blocks。 */
-api.docxExportBlocks = (blocks, title) => exportBlocksToDocxBlob(editor, blocks || editor.document, { title });
-api.docxExportPages = (pages, title) => exportPagesToDocxBlob(editor, pages, { title });
+api.docxExportBlocks = (blocks, title) => {
+  if(!ctx.editor) return Promise.reject(new Error('编辑器尚未就绪，请稍后重试'));
+  return exportBlocksToDocxBlob(ctx.editor, blocks || ctx.editor.document, { title });
+};
+api.docxExportPages = (pages, title) => {
+  if(!ctx.editor) return Promise.reject(new Error('编辑器尚未就绪，请稍后重试'));
+  return exportPagesToDocxBlob(ctx.editor, pages, { title });
+};
 
 /* ---------- AI Block Protocol（阶段 1 最小面，工具接线在协议任务中扩展） ---------- */
 /* 协议块投影：BN block ↔ {id, type, data}（block_design.md v0.1 形状） */
