@@ -64,9 +64,10 @@ body{
 
 /* ---------- 工作区：纯净的纸 ---------- */
 .page{ height: calc(100vh - 52px); overflow-y:auto; }
-#pmHost{ max-width: 660px; margin: 0 auto; }
+/* 正文列智能宽度：--paper-max/--paper-inset-l/r 由 layout.js 按可用空档与气泡遮挡动态写入；小屏回退 660 */
+#pmHost{ max-width: min(var(--paper-max, 660px), 100%); margin: 0 auto; transition: max-width .18s ease; }
 .editor{
-  max-width: 660px;
+  max-width: min(var(--paper-max, 660px), 100%);
   margin: 0 auto;
   padding: 52px 32px 30vh 32px;
   outline: none;
@@ -132,7 +133,7 @@ body{
 .editor .wikilink:hover{ transform: translateY(-1px); box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 20%, transparent); }
 /* 反向链接面板 */
 #backlinks{
-  max-width: 660px; margin: 0 auto; padding: 0 32px 18px;
+  max-width: min(var(--paper-max, 660px), 100%); margin: 0 auto; padding: 0 32px 18px;
   font-size: calc(13px * var(--efs, 1)); color: var(--ink-2);
 }
 #backlinks:empty{ display: none; }
@@ -827,8 +828,8 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 #loadMdBtn::after{ content:"导入 Markdown"; }
 #loadDocxBtn::after{ content:"导入 Word 文档"; }
 #logBtn::after{ content:"运行日志"; }
-.page{ height:calc(100dvh - var(--toolbar-height)); padding:44px 24px 80px; }
-#pmHost{ max-width:780px; min-height:calc(100dvh - 215px); background:var(--paper); border:1px solid var(--line); border-radius:3px; box-shadow:0 6px 32px color-mix(in srgb,var(--ink) 4%,transparent); padding:48px 30px 120px; }
+.page{ height:calc(100dvh - var(--toolbar-height)); padding:44px calc(24px + var(--paper-inset-r,0px)) 80px calc(24px + var(--paper-inset-l,0px)); transition:padding .18s ease; }
+#pmHost{ max-width:min(var(--paper-max, 780px), 100%); min-height:calc(100dvh - 215px); background:var(--paper); border:1px solid var(--line); border-radius:3px; box-shadow:0 6px 32px color-mix(in srgb,var(--ink) 4%,transparent); padding:48px 30px 120px; }
 #pmHost .bn-editor{ background:transparent; color:var(--ink); font-family:var(--font); font-size:calc(16px * var(--efs,1)); line-height:1.95; padding:0 40px; }
 #pmHost .bn-block-content[data-content-type="heading"]{ font-family:var(--font-serif); letter-spacing:-.025em; line-height:1.5; }
 #pmHost .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content[data-content-type="heading"]{ font-size:calc(30px * var(--efs,1)); padding-bottom:22px; margin-bottom:18px; border-bottom:1px solid var(--line); }

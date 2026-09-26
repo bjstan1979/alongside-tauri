@@ -5,6 +5,7 @@ import { refreshReferences,openReference,closeReader,closeReaderAndSaveProgress,
 import { renderChatMarkdown } from './chat-markdown.js';
 import { offerReplyAppend } from './messages.js';
 import { avoidMaterials } from './bubble.js';
+import { relayoutPaper } from './layout.js';
 import { openTaskForm,bindTaskForm,invalidateTaskForm } from './task-form.js';
 import { diffRevisionText } from '../revision-diff.js';
 import {toolSaveNote} from './workspace.js';
@@ -29,6 +30,7 @@ function setOpen(open){
   const changed=visible()!==open,focusWasInside=panel.contains(document.activeElement),focusWasReopen=document.activeElement===reopen;
   panel.hidden=!open;reopen.hidden=open;document.body.classList.toggle('materials-open',open);
   if(changed&&state.booted)avoidMaterials(open);
+  relayoutPaper();
   $('#referencesBtn').setAttribute('aria-expanded',String(open));
   reopen.setAttribute('aria-expanded',String(open));
   try{localStorage.setItem('alongside.materials.open',open?'1':'0');}catch{}
@@ -269,15 +271,15 @@ export function bindMaterials(){
   $('#taskFormBack').addEventListener('click',()=>switchView('tasks'));
   $('#agreementTasks').addEventListener('click',()=>{$('#agreementDialog').close();open('tasks');});
   bindTaskForm(()=>switchView('tasks'));
-  const width=value=>{const w=Math.max(300,Math.min(Number(value)||380,Math.min(760,innerWidth*.58)));document.documentElement.style.setProperty('--materials-width',w+'px');return w;};
+  const width=value=>{const w=Math.max(300,Math.min(Number(value)||380,Math.min(760,innerWidth*.58)));document.documentElement.style.setProperty('--materials-width',w+'px');relayoutPaper();return w;};
   try{width(localStorage.getItem('alongside.materials.width'));if(localStorage.getItem('alongside.materials.open')==='1')setOpen(true);}catch{}
   const grip=$('#materialsResize');let dragging=false;
   grip.addEventListener('pointerdown',e=>{dragging=true;grip.setPointerCapture(e.pointerId);e.preventDefault();});
   grip.addEventListener('pointermove',e=>{if(dragging)width(innerWidth-e.clientX);});
-  const done=()=>{if(dragging){dragging=false;try{localStorage.setItem('alongside.materials.width',String($('#materialsPanel').offsetWidth));}catch{}}};
+  const done=()=>{if(dragging){dragging=false;relayoutPaper();try{localStorage.setItem('alongside.materials.width',String($('#materialsPanel').offsetWidth));}catch{}}};
   grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
   grip.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const w=width($('#materialsPanel').offsetWidth+(e.key==='ArrowLeft'?30:-30));try{localStorage.setItem('alongside.materials.width',String(w));}catch{}}});
-  window.addEventListener('resize',()=>width(parseFloat(document.documentElement.style.getPropertyValue('--materials-width'))));
+  window.addEventListener('resize',()=>{width(parseFloat(document.documentElement.style.getPropertyValue('--materials-width')));});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&visible()&&!document.querySelector('dialog[open]'))setOpen(false);});
   setInterval(()=>{scopeChanged();if(document.visibilityState!=='hidden')refresh().catch(()=>{});},3000);
 }

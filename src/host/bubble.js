@@ -10,6 +10,7 @@ import { state } from './state.js';
 import { updateWatch } from './workspace.js';
 
 let materialPlacement=null;
+import { relayoutPaper } from './layout.js';
 const temporaryPlacement=()=>materialPlacement&&bubble.style.left===materialPlacement.shifted&&bubble.style.top===materialPlacement.top;
 // A one-time courtesy move on opening the material panel, never a docking rule.
 // Manual dragging remains unrestricted. Closing restores an untouched position.
@@ -74,6 +75,7 @@ function placeBubbleDefault(){
   orb.style.left = (p.x + w - 66) + "px";
   orb.style.top = p.y + "px";
   if(!$('#materialsPanel')?.hidden&&!materialPlacement)avoidMaterials(true);
+  relayoutPaper();
 }
 
 function toggleBubble(force){
@@ -84,6 +86,7 @@ function toggleBubble(force){
   orb.classList.remove("has-new");
   if(show){ bInput.focus(); }
   saveBubblePos();
+  relayoutPaper();   // 可见性切换后再测量，避免用旧状态算让位
 }
 
 /* ---------- 调整大小（右下角手柄） ---------- */
@@ -92,6 +95,7 @@ const resizeH = $("#resizeH");
 let resizing = false;
 
 const finishResize = ()=>{
+  relayoutPaper();
   if(resizing){ resizing = false; saveBubblePos(); }
 };
 
@@ -133,7 +137,7 @@ export function bindBubble(){
     orb.style.top = p.y + "px";
   });
   handle.addEventListener("pointerup", ()=>{
-    if(dragging){ dragging = false; saveBubblePos(); }
+    if(dragging){ dragging = false; saveBubblePos(); relayoutPaper(); }
   });
   /* 圆球也能拖 */
   orb.addEventListener("pointerdown", e=>{
@@ -152,7 +156,7 @@ export function bindBubble(){
     };
     const up = ()=>{
       cancel();
-      if(moved) saveBubblePos();
+      if(moved){ saveBubblePos(); relayoutPaper(); }
       else toggleBubble();      // 原地点击 = 展开
     };
     window.addEventListener("pointermove", move);
@@ -216,6 +220,7 @@ export function bindBubble(){
     const h = Math.max(Math.min(280, innerHeight - 16), Math.min(bubble.offsetHeight + dy, innerHeight - bubble.offsetTop - 8));
     bubble.style.width = w + "px"; bubble.style.height = h + "px";
     bubble.style.maxHeight = "none"; saveBubblePos();
+    relayoutPaper();
   });
   // placeholder 赋值时自动触发（用属性代理太重，改为在所有赋值点后调用 fitPlaceholderHeight）
   window.addEventListener("resize", fitPlaceholderHeight);

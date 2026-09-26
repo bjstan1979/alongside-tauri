@@ -18758,6 +18758,61 @@ ${md2}
     }
   });
 
+  // src/host/layout.js
+  var MIN_W = 460;
+  var MAX_W = 920;
+  var DEFAULT_W = 660;
+  function setVars(max, insetL, insetR) {
+    const root = document.documentElement;
+    root.style.setProperty("--paper-max", max + "px");
+    root.style.setProperty("--paper-inset-l", insetL + "px");
+    root.style.setProperty("--paper-inset-r", insetR + "px");
+  }
+  function relayoutPaper() {
+    const root = document.documentElement, page = $(".page");
+    if (!page) {
+      setVars(DEFAULT_W, 0, 0);
+      return;
+    }
+    if (innerWidth < 900) {
+      root.style.removeProperty("--paper-max");
+      root.style.removeProperty("--paper-inset-l");
+      root.style.removeProperty("--paper-inset-r");
+      return;
+    }
+    const pr = page.getBoundingClientRect();
+    let insetL = 0, insetR = 0;
+    const bubble2 = $("#bubble");
+    const visible2 = (el2) => el2 && el2.getClientRects().length && !el2.hidden && getComputedStyle(el2).display !== "none";
+    if (visible2(bubble2)) {
+      const b = bubble2.getBoundingClientRect();
+      const overlapY = Math.min(b.bottom, pr.bottom) - Math.max(b.top, pr.top);
+      if (overlapY > Math.min(160, b.height * 0.4) && b.right > pr.left + 24 && b.left < pr.right - 24) {
+        const leftGap = Math.max(0, b.left - pr.left), rightGap = Math.max(0, pr.right - b.right);
+        if (leftGap > rightGap && leftGap >= MIN_W) insetR = Math.round(pr.right - b.left + 16);
+        else if (rightGap > leftGap && rightGap >= MIN_W) insetL = Math.round(b.right - pr.left + 16);
+      }
+    }
+    const avail = page.clientWidth - insetL - insetR - 48;
+    setVars(Math.round(Math.max(MIN_W, Math.min(MAX_W, avail))), insetL, insetR);
+  }
+  function bindLayout() {
+    let frame = null;
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        relayoutPaper();
+      });
+    };
+    window.addEventListener("resize", schedule);
+    document.addEventListener("alongside:reader-open", schedule);
+    document.addEventListener("alongside:reader-closed", schedule);
+    const bubble2 = $("#bubble");
+    if (typeof ResizeObserver === "function" && bubble2) new ResizeObserver(schedule).observe(bubble2);
+    relayoutPaper();
+  }
+
   // src/host/bubble.js
   var materialPlacement = null;
   var temporaryPlacement = () => materialPlacement && bubble.style.left === materialPlacement.shifted && bubble.style.top === materialPlacement.top;
@@ -18829,6 +18884,7 @@ ${md2}
     orb.style.left = p.x + w - 66 + "px";
     orb.style.top = p.y + "px";
     if (!$("#materialsPanel")?.hidden && !materialPlacement) avoidMaterials(true);
+    relayoutPaper();
   }
   function toggleBubble(force) {
     const show = force != null ? force : state.collapsed;
@@ -18840,10 +18896,12 @@ ${md2}
       bInput.focus();
     }
     saveBubblePos();
+    relayoutPaper();
   }
   var resizeH = $("#resizeH");
   var resizing = false;
   var finishResize = () => {
+    relayoutPaper();
     if (resizing) {
       resizing = false;
       saveBubblePos();
@@ -18883,6 +18941,7 @@ ${md2}
       if (dragging) {
         dragging = false;
         saveBubblePos();
+        relayoutPaper();
       }
     });
     orb.addEventListener("pointerdown", (e) => {
@@ -18902,8 +18961,10 @@ ${md2}
       };
       const up = () => {
         cancel();
-        if (moved2) saveBubblePos();
-        else toggleBubble();
+        if (moved2) {
+          saveBubblePos();
+          relayoutPaper();
+        } else toggleBubble();
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
@@ -18974,6 +19035,7 @@ ${md2}
       bubble.style.height = h + "px";
       bubble.style.maxHeight = "none";
       saveBubblePos();
+      relayoutPaper();
     });
     window.addEventListener("resize", fitPlaceholderHeight);
   }
@@ -21564,6 +21626,7 @@ ${md2}
     reopen.hidden = open;
     document.body.classList.toggle("materials-open", open);
     if (changed && state.booted) avoidMaterials(open);
+    relayoutPaper();
     $("#referencesBtn").setAttribute("aria-expanded", String(open));
     reopen.setAttribute("aria-expanded", String(open));
     try {
@@ -22081,6 +22144,7 @@ ${md2}
     const width = (value) => {
       const w = Math.max(300, Math.min(Number(value) || 380, Math.min(760, innerWidth * 0.58)));
       document.documentElement.style.setProperty("--materials-width", w + "px");
+      relayoutPaper();
       return w;
     };
     try {
@@ -22101,6 +22165,7 @@ ${md2}
     const done = () => {
       if (dragging2) {
         dragging2 = false;
+        relayoutPaper();
         try {
           localStorage.setItem("alongside.materials.width", String($("#materialsPanel").offsetWidth));
         } catch {
@@ -22119,7 +22184,9 @@ ${md2}
         }
       }
     });
-    window.addEventListener("resize", () => width(parseFloat(document.documentElement.style.getPropertyValue("--materials-width"))));
+    window.addEventListener("resize", () => {
+      width(parseFloat(document.documentElement.style.getPropertyValue("--materials-width")));
+    });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && visible() && !document.querySelector("dialog[open]")) setOpen(false);
     });
@@ -22745,6 +22812,7 @@ ${md2}
   bindHistory();
   bindNotesList();
   bindFormatting();
+  bindLayout();
   bindReferences();
   bindMaterials();
   bindProtection();

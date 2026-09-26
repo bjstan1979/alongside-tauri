@@ -149,11 +149,12 @@ body {
   overflow-y: auto;
 }
 #pmHost {
-  max-width: 660px;
+  max-width: min(var(--paper-max, 660px), 100%);
   margin: 0 auto;
+  transition: max-width .18s ease;
 }
 .editor {
-  max-width: 660px;
+  max-width: min(var(--paper-max, 660px), 100%);
   margin: 0 auto;
   padding: 52px 32px 30vh 32px;
   outline: none;
@@ -297,7 +298,7 @@ body {
   box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 #backlinks {
-  max-width: 660px;
+  max-width: min(var(--paper-max, 660px), 100%);
   margin: 0 auto;
   padding: 0 32px 18px;
   font-size: calc(13px * var(--efs, 1));
@@ -2316,10 +2317,11 @@ textarea:focus-visible,
 }
 .page {
   height: calc(100dvh - var(--toolbar-height));
-  padding: 44px 24px 80px;
+  padding: 44px calc(24px + var(--paper-inset-r,0px)) 80px calc(24px + var(--paper-inset-l,0px));
+  transition: padding .18s ease;
 }
 #pmHost {
-  max-width: 780px;
+  max-width: min(var(--paper-max, 780px), 100%);
   min-height: calc(100dvh - 215px);
   background: var(--paper);
   border: 1px solid var(--line);
@@ -3280,7 +3282,7 @@ button[aria-disabled=true] {
 .reading-open .page {
   margin-left: 46%;
   width: 54%;
-  padding: 28px 20px 80px;
+  padding: 28px calc(20px + var(--paper-inset-r,0px)) 80px calc(20px + var(--paper-inset-l,0px));
 }
 .reading-open #pmHost {
   margin: 0 auto;
@@ -4095,7 +4097,8 @@ body[data-theme=night] .task-diff ins {
 }
 .materials-open .page {
   margin-right: var(--materials-width);
-  padding: 32px 24px 80px;
+  padding: 32px calc(24px + var(--paper-inset-r,0px)) 80px calc(24px + var(--paper-inset-l,0px));
+  transition: padding .18s ease;
 }
 .materials-open #pmHost {
   margin: 0 auto;
