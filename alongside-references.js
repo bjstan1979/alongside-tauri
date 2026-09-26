@@ -22,11 +22,28 @@ function validateDocument(doc){
       if(typeof c.epubPath!=='string'||!c.epubPath||c.epubPath.length>1024||/^[\/]|[\\\x00-\x1f]|^[a-z][a-z\d+.-]*:/i.test(c.epubPath)||c.epubPath.split('/').some(p=>p==='..'))fail('EPUB 章节路径无效。');
       extra.epubPath=c.epubPath;
       if(!Array.isArray(c.images)||c.images.length>2000)fail('EPUB 插图目录无效。');
-      extra.images=c.images.map((x,i)=>{if(!x||x.index!==i||typeof x.alt!=='string'||x.alt.length>240||!Number.isInteger(x.block)||x.block<0||x.block>=out.length)fail('EPUB 插图位置无效。');return {index:i,alt:x.alt,block:x.block};});
+      extra.images=c.images.map((x,i)=>{
+        if(!x||x.index!==i||typeof x.alt!=='string'||x.alt.length>240||!Number.isInteger(x.block)||x.block<0||x.block>=out.length)fail('EPUB 插图位置无效。');
+        const img={index:i,alt:x.alt,block:x.block};
+        if(x.zipPath!==undefined){validateZipPath(x.zipPath);img.zipPath=x.zipPath;}
+        return img;
+      });
     }
     return {title:c.title.slice(0,240),blocks:out,...extra};
   });
+  const zipImages=chapters.flatMap(c=>c.images||[]).filter(x=>x.zipPath);
+  if(zipImages.filter(x=>x.zipPath.startsWith('data:')).length>32)fail('ZIP 内嵌插图过多，最多 32 张。');
+  if(zipImages.length>4000)fail('ZIP 插图过多，最多 4000 张。');
   return {title:doc.title.slice(0,240),chapters};
+}
+function validateZipPath(v){
+  // ZIP 资料插图的可取回位置：包内安全路径，或 mammoth 从 docx 抽出的内嵌 data URL。
+  if(typeof v!=='string'||!v)fail('ZIP 插图位置无效。');
+  if(v.startsWith('data:')){
+    if(!/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(v)||v.length>2*1024*1024)fail('ZIP 内嵌插图无效或过大。');
+    return;
+  }
+  if(v.length>1024||/^[\/]|[\\\x00-\x1f]|^[a-z][a-z\d+.-]*:/i.test(v)||v.split('/').some(p=>p==='..'))fail('ZIP 插图位置无效。');
 }
 function installReferences({db,route,readBody,json}){
   db.exec(`CREATE TABLE IF NOT EXISTS reference_assets (
@@ -58,7 +75,7 @@ function installReferences({db,route,readBody,json}){
   });
   register('POST','/upload',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,34*1024*1024));scope(USER,b.note_uid);
-    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>240||!['image','md','epub','pdf','webpage'].includes(b.kind))fail('支持图片、Markdown、EPUB、PDF 和网页文字。');
+    if(typeof b.name!=='string'||!b.name.trim()||b.name.length>240||!['image','md','epub','pdf','webpage','zip'].includes(b.kind))fail('支持图片、Markdown、EPUB、PDF、网页文字和 ZIP 压缩包。');
     let sourceUrl=null;
     if(b.kind==='webpage'){
       try{const u=new URL(b.source_url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.href.length>4096)throw new Error();u.hash='';sourceUrl=u.href;}
@@ -73,9 +90,10 @@ function installReferences({db,route,readBody,json}){
       try{imageDataUrl({mimeType:mime,data:b.data});}catch{fail('图片格式或内容无效。');}
     }else{
       if(b.kind==='epub' && !bytes.subarray(0,4).equals(Buffer.from([80,75,3,4])))fail('EPUB 文件格式无效。');
+      if(b.kind==='zip' && !bytes.subarray(0,4).equals(Buffer.from([80,75,3,4])))fail('ZIP 文件格式无效。');
       if(b.kind==='pdf' && !bytes.subarray(0,1024).includes(Buffer.from('%PDF-')))fail('PDF 文件格式无效。');
       if(['md','webpage'].includes(b.kind) && bytes.length>4*1024*1024)fail('文字资料最多 4 MB。',413);
-      document=JSON.stringify(validateDocument(b.document));mime=b.kind==='pdf'?'application/pdf':['md','webpage'].includes(b.kind)?'text/markdown':'application/epub+zip';
+      document=JSON.stringify(validateDocument(b.document));mime=b.kind==='pdf'?'application/pdf':b.kind==='zip'?'application/zip':['md','webpage'].includes(b.kind)?'text/markdown':'application/epub+zip';
     }
     const count=db.prepare('SELECT count(*) n FROM note_references WHERE user=? AND note_uid=?').get(USER,b.note_uid).n;
     if(count>=40)fail('这篇笔记最多关联 40 份资料，请先移除不再讨论的资料。',413);
@@ -126,8 +144,8 @@ function installReferences({db,route,readBody,json}){
   // Authorization is identical to text reads, including explicit tool sharing.
   route('GET','/api/references/original',({USER,u,res})=>{
     try{
-      const row=readable(USER,u,true);if(!['pdf','epub'].includes(row.kind))fail('此接口仅提供 PDF 或 EPUB 原件。');
-      res.writeHead(200,{'Content-Type':row.kind==='pdf'?'application/pdf':'application/epub+zip','Content-Length':row.size,
+      const row=readable(USER,u,true);if(!['pdf','epub','zip'].includes(row.kind))fail('此接口仅提供 PDF、EPUB 或 ZIP 原件。');
+      res.writeHead(200,{'Content-Type':row.kind==='pdf'?'application/pdf':row.kind==='zip'?'application/zip':'application/epub+zip','Content-Length':row.size,
         'Cache-Control':'private, no-store','Content-Disposition':'attachment; filename="reference.'+row.kind+'"',
         'X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'",'Cross-Origin-Resource-Policy':'same-origin'});
       return res.end(Buffer.from(row.original));
@@ -140,7 +158,7 @@ function installReferences({db,route,readBody,json}){
     const offset=index(u.searchParams.get('offset'),c.blocks.length),limit=Math.min(100,Math.max(1,Number(u.searchParams.get('limit'))||40));
     const blocks=[];let size=0;
     for(let i=offset;i<c.blocks.length&&blocks.length<limit;i++){if(size+c.blocks[i].text.length>24000&&blocks.length)break;blocks.push({...c.blocks[i],index:i});size+=c.blocks[i].text.length;}
-    return {reference:metadata(row),toc:doc.chapters.map((c,i)=>({index:i,title:c.title,blocks:c.blocks.length})),chapter,title:c.title,blocks,total:c.blocks.length,next:offset+blocks.length<c.blocks.length?offset+blocks.length:null,...(row.kind==='epub'&&c.images?{images:c.images}: {})};
+    return {reference:metadata(row),toc:doc.chapters.map((c,i)=>({index:i,title:c.title,blocks:c.blocks.length})),chapter,title:c.title,blocks,total:c.blocks.length,next:offset+blocks.length<c.blocks.length?offset+blocks.length:null,...(['epub','zip'].includes(row.kind)&&c.images?{images:c.images}: {})};
   });
   register('GET','/image',({USER,u})=>{
     const row=readable(USER,u,true);if(row.kind!=='image')fail('这份资料不是图片。');

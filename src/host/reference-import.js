@@ -30,7 +30,7 @@ export async function readZip(bytes){
   }
   if(p!==end)throw new Error('EPUB 目录不完整。');
   const cache=new Map();
-  const zip={has:name=>entries.has(name),async bytes(name){
+  const zip={has:name=>entries.has(name),names:()=>[...entries.keys()],async bytes(name){
     safePath(name);if(cache.has(name))return cache.get(name);
     const e=entries.get(name);if(!e)throw new Error('EPUB 缺少章节文件：'+name);
     let out=e.data;
@@ -167,6 +167,7 @@ export async function parseReference(file,options={}){
   let kind,mime=file.type,document=null;
   if(/\.(md|markdown)$/i.test(name)){kind='md';if(file.size>4*1024*1024)throw new Error('Markdown 文件最多 4 MB。');document=markdownDocument(decoder.decode(bytes),name);}
   else if(/\.epub$/i.test(name)){kind='epub';document=await epubDocument(bytes,name);}
+  else if(/\.zip$/i.test(name)){kind='zip';const {zipDocument}=await import('./reference-zip.js');document=await zipDocument(bytes,name,options);}
   else if(/\.pdf$/i.test(name)){
     if(!new TextDecoder().decode(bytes.subarray(0,1024)).includes('%PDF-'))throw new Error('PDF 文件格式无效。');
     kind='pdf';mime='application/pdf';
@@ -176,7 +177,7 @@ export async function parseReference(file,options={}){
   else {
     kind='image';if(file.size>4*1024*1024)throw new Error('单张图片最多 4 MB，请缩小后上传。');
     mime=bytes[0]===137&&bytes[1]===80?'image/png':bytes[0]===255&&bytes[1]===216?'image/jpeg':String.fromCharCode(...bytes.slice(0,3))==='GIF'?'image/gif':String.fromCharCode(...bytes.slice(8,12))==='WEBP'?'image/webp':'';
-    if(!mime)throw new Error('支持 PNG、JPEG、WebP、GIF、MD、EPUB 和 PDF。');
+    if(!mime)throw new Error('支持 PNG、JPEG、WebP、GIF、MD、EPUB、PDF 和 ZIP 压缩包（flomo 导出等）。');
   }
   // FileReader avoids spreading multi-megabyte buffers into a JS call stack.
   const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(new Error('文件读取失败。'));r.readAsDataURL(file);});

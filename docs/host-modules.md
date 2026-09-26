@@ -22,7 +22,7 @@
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
 | `bubble`、`selection`、`formatting`、`export` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出 |
-| `reference-import`、`references` | 图片/MD/EPUB 资料、只读阅读、章节进度、来源与多模态内容 |
+| `reference-import`、`reference-zip`、`references` | 图片/MD/EPUB/ZIP 资料（flomo 导出等）、只读阅读、章节进度、来源与多模态内容 |
 | `materials` | 右侧资料/任务视图、执行记录／研究关联／成果对照、成果收录；不在浏览器调度任务 |
 | `task-form` | 任务创建／编辑／继续研究表单、周期与预算、明确继承资料；异步表单拥有独立代际 |
 | `guide`、`guide-content` | 首次介绍、可跳过的独立练习与本地使用指南；不自行发送模型请求或恢复版本 |
