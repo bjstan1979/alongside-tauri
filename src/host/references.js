@@ -229,6 +229,7 @@ export async function searchReferencesTool(args){
 }
 export function closeReader(){
   readerRequest++;readerController?.abort();readerController=null;clearTimeout(progressTimer);reader?.pdfView?.destroy();reader?.epubView?.destroy();reader=null;
+  clearReaderSearch();$('#readerSearchInput').value='';readerSearchQuery='';readerDoc=null;readerSearchPreserve=null;
   $('#readerPdfControls').hidden=true;$('#readerPdfControls').replaceChildren();
   for(const canvas of $('#readerContent').querySelectorAll('canvas'))canvas.width=canvas.height=0;
   document.body.classList.remove('reading-open');const pane=$('#referenceReader');if(pane)pane.hidden=true;
@@ -238,6 +239,106 @@ export function closeReaderAndSaveProgress(){
   updateReaderPosition();
   if(reader&&!reader.loading)persistProgress(reader).catch(e=>showToast(e.message));
   closeReader();
+}
+/* ---------- 全文搜索（除图片外全部资料：md/webpage/zip/任务成果/EPUB/PDF） ----------
+   统一搜 document 章节/段落坐标；文字阅读版用 CSS Custom Highlight API 精确高亮
+   （Chrome 105+/Electron，旧环境退化块描边）；EPUB 原样式与 PDF 原页没有可高亮的
+   文本节点，命中后经既有哈希深链重开定位到章/页，搜索状态跨重开保留。 */
+let readerHits=[],readerHitAt=-1,readerSearchQuery='',readerDoc=null,readerSearchPreserve=null;
+function rangeWithin(node,start,end){
+  const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT),texts=[];
+  for(let t=walker.nextNode();t;t=walker.nextNode())texts.push(t);
+  let consumed=0,range=null;
+  for(const t of texts){
+    const len=t.data.length;
+    if(!range&&start<consumed+len){range=document.createRange();range.setStart(t,start-consumed);}
+    if(range&&end<=consumed+len){range.setEnd(t,end-consumed);return range;}
+    consumed+=len;
+  }
+  if(range&&texts.length){const last=texts[texts.length-1];range.setEnd(last,last.data.length);return range;}
+  return null;
+}
+function clearReaderSearch(){
+  readerHits=[];readerHitAt=-1;
+  $('#readerSearchCount').textContent='';
+  if(typeof CSS!=='undefined'&&CSS.highlights){CSS.highlights.delete('reader-search-hit');CSS.highlights.delete('reader-search-current');}
+  for(const n of $('#readerContent').querySelectorAll('.reader-hit-fallback'))n.classList.remove('reader-hit-fallback');
+}
+function runReaderSearch(){
+  clearReaderSearch();
+  const q=$('#readerSearchInput').value.trim();
+  if(!q)return;
+  if(!readerDoc){$('#readerSearchCount').textContent='0 处';return;}
+  const needle=q.toLowerCase();
+  for(let ci=0;ci<readerDoc.chapters.length;ci++){
+    const blocks=readerDoc.chapters[ci].blocks;
+    for(let bi=0;bi<blocks.length;bi++){
+      const lower=blocks[bi].text.toLowerCase();
+      let at=lower.indexOf(needle);
+      while(at>=0){
+        readerHits.push({chapter:ci,block:bi,at,len:q.length});
+        if(readerHits.length>=2000)break;
+        at=lower.indexOf(needle,at+needle.length);
+      }
+      if(readerHits.length>=2000)break;
+    }
+    if(readerHits.length>=2000)break;
+  }
+  if(!readerHits.length){$('#readerSearchCount').textContent='0 处';$('#readerStatus').textContent='没有找到「'+q.slice(0,40)+'」';return;}
+  gotoReaderHit(0,true);
+}
+function gotoReaderHit(step,jump){
+  if(!readerHits.length)return;
+  readerHitAt=jump?step:(readerHitAt+step+readerHits.length)%readerHits.length;
+  const hit=readerHits[readerHitAt];
+  $('#readerSearchCount').textContent=(readerHitAt+1)+' / '+readerHits.length+' 处';
+  const content=$('#readerContent');
+  /* 文字阅读版（含 epub 文字模式）：节点已在本文档内，精确高亮 */
+  const node=content.querySelector('[data-chapter="'+hit.chapter+'"][data-block="'+hit.block+'"]');
+  if(node&&reader&&!reader.pdfView&&!reader.epubView){
+    const text=node.textContent||'',lower=text.toLowerCase(),needle=readerSearchQuery.toLowerCase();
+    let off=lower.indexOf(needle);
+    if(off<0)off=0;   // 行内渲染改写导致坐标漂移时，退为块内首个命中
+    const range=rangeWithin(node,off,off+needle.length);
+    $('#readerStatus').textContent='搜索命中：第 '+(hit.chapter+1)+' 章 · 第 '+(hit.block+1)+' 段';
+    if(range&&typeof CSS!=='undefined'&&CSS.highlights&&typeof Highlight==='function'){
+      try{
+        CSS.highlights.set('reader-search-hit',new Highlight(range));
+        CSS.highlights.set('reader-search-current',new Highlight(range));
+      }catch(e){node.classList.add('reader-hit-fallback');}
+    }else node.classList.add('reader-hit-fallback');
+    node.scrollIntoView({block:'center'});
+    return;
+  }
+  /* EPUB 原样式 / PDF 原页：经哈希深链重开定位；搜索状态随重开保留 */
+  if(reader?.ref){
+    $('#readerStatus').textContent='搜索命中：'+(reader.ref.kind==='pdf'?'第 '+(hit.chapter+1)+' 页（提取文字，原页无文字高亮）':'第 '+(hit.chapter+1)+' 章 · 第 '+(hit.block+1)+' 段');
+    readerSearchPreserve={id:reader.ref.id,query:readerSearchQuery,hits:readerHits,at:readerHitAt};
+    location.hash='reference='+reader.ref.id+'&chapter='+hit.chapter+'&block='+hit.block;
+  }
+}
+function restoreReaderSearch(refId){
+  if(!readerSearchPreserve||readerSearchPreserve.id!==refId)return false;
+  readerSearchQuery=readerSearchPreserve.query;readerHits=readerSearchPreserve.hits;readerHitAt=readerSearchPreserve.at;readerSearchPreserve=null;
+  $('#readerSearchInput').value=readerSearchQuery;
+  $('#readerSearchCount').textContent=readerHits.length?(readerHitAt+1)+' / '+readerHits.length+' 处':'';
+  return true;
+}
+function bindReaderSearch(){
+  const input=$('#readerSearchInput');
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){
+      e.preventDefault();
+      if(input.value.trim()!==readerSearchQuery||!readerHits.length){readerSearchQuery=input.value.trim();runReaderSearch();}
+      else gotoReaderHit(e.shiftKey?-1:1);
+    }else if(e.key==='Escape'){
+      e.preventDefault();clearReaderSearch();readerSearchQuery='';readerSearchPreserve=null;input.value='';input.blur();
+    }
+  });
+  input.addEventListener('input',()=>{if(!input.value.trim()){clearReaderSearch();readerSearchQuery='';}});
+  $('#readerSearchPrev').addEventListener('click',()=>gotoReaderHit(-1));
+  $('#readerSearchNext').addEventListener('click',()=>gotoReaderHit(1));
+  $('#readerSearchClose').addEventListener('click',()=>{clearReaderSearch();readerSearchQuery='';readerSearchPreserve=null;input.value='';input.focus();});
 }
 async function persistProgress(snapshot){
   if(!snapshot || snapshot.loading || owner!==snapshot.uid || !materials.some(r=>r.id===snapshot.ref.id))return;
@@ -276,10 +377,14 @@ export async function openReference(id,chapter,block,illustration){
   chapter=chapter??known?.chapter??0;block=block??known?.block??0;
   $('#readerStatus').textContent='正在读取资料…';
   $('#readerStatus').title='';
+  $('#readerSearchBar').hidden=true;clearReaderSearch();$('#readerSearchInput').value='';readerSearchQuery='';
   try{
     const data=await request('/document?'+params({id}),{signal:controller.signal});
     if(!active())return;
     const chapters=data.document?.chapters||[],image=!data.document;
+    readerDoc=data.document||null;   // 文内搜索数据源：除图片外全部资料
+    $('#readerSearchBar').hidden=!data.document;
+    restoreReaderSearch(data.reference.id);
     if(!Number.isInteger(chapter)||chapter<0||chapter>Math.max(0,chapters.length-1)
       ||!Number.isInteger(block)||block<0||block>Math.max(0,(chapters[chapter]?.blocks.length||1)-1))throw new Error('阅读位置超出范围。');
     reader={ref:data.reference,uid:scope.noteUid,chapter,block,seq,nodes:[],chapterCount:chapters.length,loading:true};
@@ -364,6 +469,7 @@ export function bindReferences(){
     finally{refreshBtn.disabled=false;}
   });
   $('#readerBack').addEventListener('click',closeReaderAndSaveProgress);
+  bindReaderSearch();
   $('#readerDocument').addEventListener('change',()=>openReference($('#readerDocument').value).catch(e=>showToast(e.message)));
   $('#readerStart').addEventListener('click',()=>{if(reader?.pdfView)reader.pdfView.start();else if(reader?.epubView)reader.epubView.start();else if(reader&&!reader.loading)$('#readerContent').scrollTo({top:0,behavior:'smooth'});});
   $('#readerContent').addEventListener('scroll',()=>{

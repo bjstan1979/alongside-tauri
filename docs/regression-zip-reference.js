@@ -99,6 +99,22 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
     assert.equal(await page.locator('#readerMeta').innerText(),'ZIP 资料 · 原文只读');
     const readerText=await page.locator('#readerContent').innerText();
     assert.ok(readerText.includes('2025-12')&&readerText.includes('【2026-01-02 10:05:00】')&&readerText.includes('〔图片'),'阅读器完整渲染');
+    /* 文内搜索：命中计数/章节段落定位/Highlight 高亮/前后导航/Esc 清除 */
+    assert.equal(await page.locator('#readerSearchBar').isVisible(),true,'文字阅读版显示搜索栏');
+    await page.fill('#readerSearchInput','重点结论');await page.press('#readerSearchInput','Enter');
+    await page.waitForFunction(()=>document.querySelector('#readerSearchCount').textContent==='1 / 1 处');
+    assert.match(await page.locator('#readerStatus').innerText(),/搜索命中：第 \d+ 章 · 第 \d+ 段/);
+    assert.equal(await page.evaluate(()=>!!(CSS.highlights&&CSS.highlights.get('reader-search-current')&&CSS.highlights.get('reader-search-hit'))),true,'Highlight API 生效');
+    await page.fill('#readerSearchInput','记录');await page.press('#readerSearchInput','Enter');
+    await page.waitForFunction(()=>/1 \/ [2-9] 处/.test(document.querySelector('#readerSearchCount').textContent));
+    await page.press('#readerSearchInput','Enter');   // 同词 Enter 跳下一处
+    await page.waitForFunction(()=>/2 \/ [2-9] 处/.test(document.querySelector('#readerSearchCount').textContent));
+    await page.press('#readerSearchInput','Shift+Enter');
+    await page.waitForFunction(()=>/1 \/ [2-9] 处/.test(document.querySelector('#readerSearchCount').textContent));
+    await page.press('#readerSearchInput','Escape');
+    assert.equal(await page.evaluate(()=>!!CSS.highlights.get('reader-search-hit')),false,'Esc 清除高亮');
+    assert.equal(await page.inputValue('#readerSearchInput'),'');
+    await page.screenshot({path:path.join(tmp,'zip-search.png'),fullPage:true});
     await page.screenshot({path:path.join(tmp,'zip-reader.png'),fullPage:true});
     check('人类阅读器以 ZIP 资料打开，章节与占位可见');
     assert.deepEqual(errors,[]);

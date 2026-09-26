@@ -15878,6 +15878,11 @@ ${md2}
     reader?.pdfView?.destroy();
     reader?.epubView?.destroy();
     reader = null;
+    clearReaderSearch();
+    $("#readerSearchInput").value = "";
+    readerSearchQuery = "";
+    readerDoc = null;
+    readerSearchPreserve = null;
     $("#readerPdfControls").hidden = true;
     $("#readerPdfControls").replaceChildren();
     for (const canvas of $("#readerContent").querySelectorAll("canvas")) canvas.width = canvas.height = 0;
@@ -15890,6 +15895,148 @@ ${md2}
     updateReaderPosition();
     if (reader && !reader.loading) persistProgress(reader).catch((e) => showToast(e.message));
     closeReader();
+  }
+  var readerHits = [];
+  var readerHitAt = -1;
+  var readerSearchQuery = "";
+  var readerDoc = null;
+  var readerSearchPreserve = null;
+  function rangeWithin(node, start, end) {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), texts = [];
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) texts.push(t);
+    let consumed = 0, range = null;
+    for (const t of texts) {
+      const len = t.data.length;
+      if (!range && start < consumed + len) {
+        range = document.createRange();
+        range.setStart(t, start - consumed);
+      }
+      if (range && end <= consumed + len) {
+        range.setEnd(t, end - consumed);
+        return range;
+      }
+      consumed += len;
+    }
+    if (range && texts.length) {
+      const last = texts[texts.length - 1];
+      range.setEnd(last, last.data.length);
+      return range;
+    }
+    return null;
+  }
+  function clearReaderSearch() {
+    readerHits = [];
+    readerHitAt = -1;
+    $("#readerSearchCount").textContent = "";
+    if (typeof CSS !== "undefined" && CSS.highlights) {
+      CSS.highlights.delete("reader-search-hit");
+      CSS.highlights.delete("reader-search-current");
+    }
+    for (const n of $("#readerContent").querySelectorAll(".reader-hit-fallback")) n.classList.remove("reader-hit-fallback");
+  }
+  function runReaderSearch() {
+    clearReaderSearch();
+    const q = $("#readerSearchInput").value.trim();
+    if (!q) return;
+    if (!readerDoc) {
+      $("#readerSearchCount").textContent = "0 \u5904";
+      return;
+    }
+    const needle = q.toLowerCase();
+    for (let ci = 0; ci < readerDoc.chapters.length; ci++) {
+      const blocks = readerDoc.chapters[ci].blocks;
+      for (let bi = 0; bi < blocks.length; bi++) {
+        const lower = blocks[bi].text.toLowerCase();
+        let at = lower.indexOf(needle);
+        while (at >= 0) {
+          readerHits.push({ chapter: ci, block: bi, at, len: q.length });
+          if (readerHits.length >= 2e3) break;
+          at = lower.indexOf(needle, at + needle.length);
+        }
+        if (readerHits.length >= 2e3) break;
+      }
+      if (readerHits.length >= 2e3) break;
+    }
+    if (!readerHits.length) {
+      $("#readerSearchCount").textContent = "0 \u5904";
+      $("#readerStatus").textContent = "\u6CA1\u6709\u627E\u5230\u300C" + q.slice(0, 40) + "\u300D";
+      return;
+    }
+    gotoReaderHit(0, true);
+  }
+  function gotoReaderHit(step, jump) {
+    if (!readerHits.length) return;
+    readerHitAt = jump ? step : (readerHitAt + step + readerHits.length) % readerHits.length;
+    const hit = readerHits[readerHitAt];
+    $("#readerSearchCount").textContent = readerHitAt + 1 + " / " + readerHits.length + " \u5904";
+    const content = $("#readerContent");
+    const node = content.querySelector('[data-chapter="' + hit.chapter + '"][data-block="' + hit.block + '"]');
+    if (node && reader && !reader.pdfView && !reader.epubView) {
+      const text2 = node.textContent || "", lower = text2.toLowerCase(), needle = readerSearchQuery.toLowerCase();
+      let off = lower.indexOf(needle);
+      if (off < 0) off = 0;
+      const range = rangeWithin(node, off, off + needle.length);
+      $("#readerStatus").textContent = "\u641C\u7D22\u547D\u4E2D\uFF1A\u7B2C " + (hit.chapter + 1) + " \u7AE0 \xB7 \u7B2C " + (hit.block + 1) + " \u6BB5";
+      if (range && typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function") {
+        try {
+          CSS.highlights.set("reader-search-hit", new Highlight(range));
+          CSS.highlights.set("reader-search-current", new Highlight(range));
+        } catch (e) {
+          node.classList.add("reader-hit-fallback");
+        }
+      } else node.classList.add("reader-hit-fallback");
+      node.scrollIntoView({ block: "center" });
+      return;
+    }
+    if (reader?.ref) {
+      $("#readerStatus").textContent = "\u641C\u7D22\u547D\u4E2D\uFF1A" + (reader.ref.kind === "pdf" ? "\u7B2C " + (hit.chapter + 1) + " \u9875\uFF08\u63D0\u53D6\u6587\u5B57\uFF0C\u539F\u9875\u65E0\u6587\u5B57\u9AD8\u4EAE\uFF09" : "\u7B2C " + (hit.chapter + 1) + " \u7AE0 \xB7 \u7B2C " + (hit.block + 1) + " \u6BB5");
+      readerSearchPreserve = { id: reader.ref.id, query: readerSearchQuery, hits: readerHits, at: readerHitAt };
+      location.hash = "reference=" + reader.ref.id + "&chapter=" + hit.chapter + "&block=" + hit.block;
+    }
+  }
+  function restoreReaderSearch(refId) {
+    if (!readerSearchPreserve || readerSearchPreserve.id !== refId) return false;
+    readerSearchQuery = readerSearchPreserve.query;
+    readerHits = readerSearchPreserve.hits;
+    readerHitAt = readerSearchPreserve.at;
+    readerSearchPreserve = null;
+    $("#readerSearchInput").value = readerSearchQuery;
+    $("#readerSearchCount").textContent = readerHits.length ? readerHitAt + 1 + " / " + readerHits.length + " \u5904" : "";
+    return true;
+  }
+  function bindReaderSearch() {
+    const input = $("#readerSearchInput");
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (input.value.trim() !== readerSearchQuery || !readerHits.length) {
+          readerSearchQuery = input.value.trim();
+          runReaderSearch();
+        } else gotoReaderHit(e.shiftKey ? -1 : 1);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        clearReaderSearch();
+        readerSearchQuery = "";
+        readerSearchPreserve = null;
+        input.value = "";
+        input.blur();
+      }
+    });
+    input.addEventListener("input", () => {
+      if (!input.value.trim()) {
+        clearReaderSearch();
+        readerSearchQuery = "";
+      }
+    });
+    $("#readerSearchPrev").addEventListener("click", () => gotoReaderHit(-1));
+    $("#readerSearchNext").addEventListener("click", () => gotoReaderHit(1));
+    $("#readerSearchClose").addEventListener("click", () => {
+      clearReaderSearch();
+      readerSearchQuery = "";
+      readerSearchPreserve = null;
+      input.value = "";
+      input.focus();
+    });
   }
   async function persistProgress(snapshot) {
     if (!snapshot || snapshot.loading || owner3 !== snapshot.uid || !materials.some((r) => r.id === snapshot.ref.id)) return;
@@ -15959,10 +16106,17 @@ ${md2}
     block2 = block2 ?? known?.block ?? 0;
     $("#readerStatus").textContent = "\u6B63\u5728\u8BFB\u53D6\u8D44\u6599\u2026";
     $("#readerStatus").title = "";
+    $("#readerSearchBar").hidden = true;
+    clearReaderSearch();
+    $("#readerSearchInput").value = "";
+    readerSearchQuery = "";
     try {
       const data = await request("/document?" + params({ id }), { signal: controller.signal });
       if (!active()) return;
       const chapters = data.document?.chapters || [], image2 = !data.document;
+      readerDoc = data.document || null;
+      $("#readerSearchBar").hidden = !data.document;
+      restoreReaderSearch(data.reference.id);
       if (!Number.isInteger(chapter) || chapter < 0 || chapter > Math.max(0, chapters.length - 1) || !Number.isInteger(block2) || block2 < 0 || block2 > Math.max(0, (chapters[chapter]?.blocks.length || 1) - 1)) throw new Error("\u9605\u8BFB\u4F4D\u7F6E\u8D85\u51FA\u8303\u56F4\u3002");
       reader = { ref: data.reference, uid: scope.noteUid, chapter, block: block2, seq, nodes: [], chapterCount: chapters.length, loading: true };
       const snapshot = reader, pane = $("#referenceReader"), content = $("#readerContent");
@@ -16167,6 +16321,7 @@ ${md2}
       }
     });
     $("#readerBack").addEventListener("click", closeReaderAndSaveProgress);
+    bindReaderSearch();
     $("#readerDocument").addEventListener("change", () => openReference($("#readerDocument").value).catch((e) => showToast(e.message)));
     $("#readerStart").addEventListener("click", () => {
       if (reader?.pdfView) reader.pdfView.start();

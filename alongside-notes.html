@@ -116,6 +116,13 @@
 <aside id="referenceReader" class="reference-reader" aria-label="参考资料阅读区" hidden>
   <header class="reader-head"><div><button id="readerBack" class="reader-back" type="button" aria-label="返回资料库列表">← 资料库</button><h2 id="readerTitle"></h2><p id="readerMeta"></p></div></header>
   <nav class="reader-nav" aria-label="阅读导航"><select id="readerDocument" aria-label="选择资料"></select><button id="readerStart" title="回到这份资料的开头">回到开头</button></nav><div id="readerTaskActions" class="materials-actions" hidden></div>
+  <div id="readerSearchBar" class="reader-search" hidden>
+    <input id="readerSearchInput" type="search" placeholder="搜索原文（Enter 跳下一处）" aria-label="搜索资料原文" />
+    <span id="readerSearchCount" aria-live="polite"></span>
+    <button id="readerSearchPrev" type="button" title="上一处（Shift+Enter）">↑</button>
+    <button id="readerSearchNext" type="button" title="下一处（Enter）">↓</button>
+    <button id="readerSearchClose" type="button" title="清除搜索（Esc）">×</button>
+  </div>
   <div id="readerPdfControls" hidden></div>
   <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文"></article>
   <footer class="reader-foot"><span id="readerLocation"></span><span id="readerStatus" role="status"></span></footer>

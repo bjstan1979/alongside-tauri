@@ -40,6 +40,8 @@
 
 ### 通用读取规则
 
+- 资料阅读器（图片除外）支持文内搜索：输入后 Enter 逐处跳转、Shift+Enter 回上一处、Esc 清除；文字阅读版（MD/网页/ZIP/任务成果）在原文上精确高亮，EPUB 原样式与 PDF 原页没有可高亮的文本节点，命中后跳到所在章/页并保留搜索状态，PDF 提示为提取文字命中。
+
 - `read_reference` 是只读工具。图片返回真实图像内容块；MD/EPUB/ZIP/网页快照返回目录、指定章节的分页段落、`next` 和稳定来源坐标。`search_references` 只搜索本篇已发送文字资料，最多 20 个片段；需要上下文时继续读取。
 - 实现参考本机 Pi 的 READ 图片内容块与 Google 适配：用户图像转换为 `inlineData`，Gemini 3+ 读取工具的图像进入 `functionResponse.parts`；旧 Gemini 使用相邻用户图像部分。保留真实工具调用的 thought signature。
 - OpenAI 兼容接口使用 `image_url` 的 data URL；工具结果先保留完整文本工具回合，再以独立用户图像消息交付。需要目标模型本身支持视觉，不把模型不支持图片伪装成读图成功。
