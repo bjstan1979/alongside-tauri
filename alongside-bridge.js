@@ -1301,7 +1301,6 @@ const handleRequest = async (req, res) => {
       ["/vendor/mermaid.min.js", "vendor/mermaid.min.js"],   // 本地优先：mermaid 11.17.2 已 vendored，离线可用
       ["/vendor/mammoth.browser.min.js", "vendor/mammoth.browser.min.js"], // 本地优先：Word .docx 导入（docx→HTML）
       ["/vendor/turndown.js", "vendor/turndown.js"],          // 本地优先：HTML→Markdown（Word 导入后转正文存储）
-      ["/vendor/global-shim.js", "vendor/global-shim.js"],    // 浏览器 global 垫片（docx 链路依赖，见 vendor/global-shim.js）
     ]);
     let file = publicFiles.get(pathname);
     if(!file && /^\/images\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)){
