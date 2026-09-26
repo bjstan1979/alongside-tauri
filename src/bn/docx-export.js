@@ -5,6 +5,14 @@ import { DOCXExporter, docxDefaultSchemaMappings } from "@blocknote/xl-docx-expo
 import { Packer } from "docx";
 import { renderMermaidSVGAsync, blockSourceText } from "./advanced-blocks.js";
 
+/* 字体与 styles 静态 import：@blocknote/xl-docx-exporter 通过 dynamic import()
+   加载字体 chunk 和 styles XML chunk，esbuild --format=iife 无法处理运行时
+   import()（变成 fetch 不存在的 chunk 文件 → net::ERR_FAILED）。
+   静态 import 让 esbuild 在 bundle 时将它们内联进主产物。 */
+import interFontChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/Inter_18pt-Regular-D4HWOPyX.js";
+import geistFontChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/GeistMono-Regular-CVvrdJG6.js";
+import stylesXmlChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/styles-B_Mmarxi.js";
+
 /* SVG → PNG dataURL：mermaid 输出 SVG，Word 兼容性最稳的嵌入形态是位图。
    canvas 栅格化 2x 清晰度；离线/渲染失败由调用方降级。 */
 async function svgToPngDataUrl(svgString){
@@ -70,7 +78,10 @@ async function diagramBlockToDocx(block){
 }
 
 /* 构建导出器：schema 用编辑器实例的真实 schema（含 diagram/mindmap 自定义块）。
-   docxDefaultSchemaMappings 覆盖全部默认块；自定义块进 blockMapping 覆盖。 */
+   docxDefaultSchemaMappings 覆盖全部默认块；自定义块进 blockMapping 覆盖。
+   resolveFileUrl：默认实现会把所有资源 URL 包一层 BlockNote 托管 CORS 代理
+   （离线/内网/被墙即 failed to fetch）。同源 /images/ 直取 Blob；data:/blob:/
+   外链原样交回由导出器自身 fetch（外链走浏览器同源策略，失败时给出明确错误）。 */
 async function buildExporter(editor){
   return new DOCXExporter(editor.schema, {
     ...docxDefaultSchemaMappings,
@@ -79,6 +90,19 @@ async function buildExporter(editor){
       diagram: b => diagramBlockToDocx(b),
       mindmap: b => diagramBlockToDocx(b),
       alongsidePageBreak: () => import("docx").then(({ Paragraph }) => new Paragraph({ text: "", pageBreakBefore: true })),
+    },
+  }, {
+    /* resolveFileUrl：第三个参数 options。默认实现拿国外 CORS 代理（离线/内网即
+       failed to fetch）。同源 /images/ 直取 Blob；data:/blob: 原样返回。 */
+    resolveFileUrl: async url => {
+      if(!url || url.startsWith("data:") || url.startsWith("blob:")) return url;
+      const u = new URL(url, location.href);
+      if(u.origin === location.origin){
+        const r = await fetch(u.href);
+        if(!r.ok) throw new Error('图片读取失败：' + u.pathname + '（' + r.status + '）');
+        return r.blob();
+      }
+      return url;
     },
   });
 }
