@@ -64,8 +64,8 @@ body{
 
 /* ---------- 工作区：纯净的纸 ---------- */
 .page{ height: calc(100vh - 52px); overflow-y:auto; }
-/* 正文列智能宽度：--paper-max/--paper-inset-l/r 由 layout.js 按可用空档与气泡遮挡动态写入；小屏回退 660 */
-#pmHost{ max-width: min(var(--paper-max, 660px), 100%); margin: 0 auto; transition: max-width .18s ease; }
+/* 正文列智能宽度：--paper-max/--paper-shift 由 layout.js 按可用空档与气泡遮挡动态写入；小屏回退 660 */
+#pmHost{ max-width: min(var(--paper-max, 660px), 100%); margin: 0 auto; transform: translateX(var(--paper-shift, 0px)); transition: max-width .18s ease, transform .18s ease; }
 .editor{
   max-width: min(var(--paper-max, 660px), 100%);
   margin: 0 auto;
@@ -828,7 +828,7 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 #loadMdBtn::after{ content:"导入 Markdown"; }
 #loadDocxBtn::after{ content:"导入 Word 文档"; }
 #logBtn::after{ content:"运行日志"; }
-.page{ height:calc(100dvh - var(--toolbar-height)); padding:44px calc(24px + var(--paper-inset-r,0px)) 80px calc(24px + var(--paper-inset-l,0px)); transition:padding .18s ease; }
+.page{ height:calc(100dvh - var(--toolbar-height)); padding:44px 24px 80px 24px; }
 #pmHost{ max-width:min(var(--paper-max, 780px), 100%); min-height:calc(100dvh - 215px); background:var(--paper); border:1px solid var(--line); border-radius:3px; box-shadow:0 6px 32px color-mix(in srgb,var(--ink) 4%,transparent); padding:48px 30px 120px; }
 #pmHost .bn-editor{ background:transparent; color:var(--ink); font-family:var(--font); font-size:calc(16px * var(--efs,1)); line-height:1.95; padding:0 40px; }
 #pmHost .bn-block-content[data-content-type="heading"]{ font-family:var(--font-serif); letter-spacing:-.025em; line-height:1.5; }
@@ -967,7 +967,7 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
   #revisionDialog,#agreementDialog{ display:none !important; }
   #orb, .bubble, #selBtn, #backlinks, .topbar, .fmt-bar, .resize-h, .anchor-badge, #pmHost .art-copy{ display: none !important; }
   body{ background: #fff; }
-  #pmHost{ max-width: 100%; padding: 0; }
+  #pmHost{ max-width: 100%; padding: 0; transform: none; }
   .editor .art, .editor blockquote{ break-inside: avoid; box-shadow: none; }
   .editor mark[class^="hl-"]{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   a[href]:after{ content: " (" attr(href) ")"; font-size: .8em; color: #666; }

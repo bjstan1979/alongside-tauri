@@ -18762,39 +18762,44 @@ ${md2}
   var MIN_W = 460;
   var MAX_W = 920;
   var DEFAULT_W = 660;
-  function setVars(max, insetL, insetR) {
+  var GAP = 16;
+  function setVars(max, shift) {
     const root = document.documentElement;
-    root.style.setProperty("--paper-max", max + "px");
-    root.style.setProperty("--paper-inset-l", insetL + "px");
-    root.style.setProperty("--paper-inset-r", insetR + "px");
+    root.style.setProperty("--paper-max", Math.round(max) + "px");
+    root.style.setProperty("--paper-shift", Math.round(shift) + "px");
   }
   function relayoutPaper() {
     const root = document.documentElement, page = $(".page");
     if (!page) {
-      setVars(DEFAULT_W, 0, 0);
+      setVars(DEFAULT_W, 0);
       return;
     }
     if (innerWidth < 900) {
       root.style.removeProperty("--paper-max");
-      root.style.removeProperty("--paper-inset-l");
-      root.style.removeProperty("--paper-inset-r");
+      root.style.removeProperty("--paper-shift");
       return;
     }
-    const pr = page.getBoundingClientRect();
-    let insetL = 0, insetR = 0;
+    const pr = page.getBoundingClientRect(), cs = getComputedStyle(page);
+    const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
+    let w = Math.max(MIN_W, Math.min(MAX_W, cR - cL));
+    const natC = (cL + cR) / 2, natLeft = natC - w / 2;
+    let left = natLeft;
     const bubble2 = $("#bubble");
     const visible2 = (el2) => el2 && el2.getClientRects().length && !el2.hidden && getComputedStyle(el2).display !== "none";
     if (visible2(bubble2)) {
+      if (bubble2.getAnimations && bubble2.getAnimations().length) return;
       const b = bubble2.getBoundingClientRect();
       const overlapY = Math.min(b.bottom, pr.bottom) - Math.max(b.top, pr.top);
-      if (overlapY > Math.min(160, b.height * 0.4) && b.right > pr.left + 24 && b.left < pr.right - 24) {
-        const leftGap = Math.max(0, b.left - pr.left), rightGap = Math.max(0, pr.right - b.right);
-        if (leftGap > rightGap && leftGap >= MIN_W) insetR = Math.round(pr.right - b.left + 16);
-        else if (rightGap > leftGap && rightGap >= MIN_W) insetL = Math.round(b.right - pr.left + 16);
+      if (overlapY > Math.min(160, b.height * 0.4) && b.right > cL && b.left < cR && b.left < left + w + GAP && b.right > left - GAP) {
+        const regs = [[cL, b.left - GAP], [b.right + GAP, cR]].map((r) => ({ r, width: r[1] - r[0] })).filter((x) => x.width >= MIN_W).sort((a, b2) => Math.abs((a.r[0] + a.r[1]) / 2 - natC) - Math.abs((b2.r[0] + b2.r[1]) / 2 - natC));
+        if (regs.length) {
+          const [rL, rR] = regs[0].r;
+          w = Math.min(w, rR - rL);
+          left = Math.min(Math.max(natC - w / 2, rL), Math.max(rL, rR - w));
+        }
       }
     }
-    const avail = page.clientWidth - insetL - insetR - 48;
-    setVars(Math.round(Math.max(MIN_W, Math.min(MAX_W, avail))), insetL, insetR);
+    setVars(w, left - (natC - w / 2));
   }
   function bindLayout() {
     let frame = null;
@@ -18806,10 +18811,14 @@ ${md2}
       });
     };
     window.addEventListener("resize", schedule);
+    window.addEventListener("load", schedule);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
     document.addEventListener("alongside:reader-open", schedule);
     document.addEventListener("alongside:reader-closed", schedule);
     const bubble2 = $("#bubble");
     if (typeof ResizeObserver === "function" && bubble2) new ResizeObserver(schedule).observe(bubble2);
+    if (typeof MutationObserver === "function" && bubble2) new MutationObserver(schedule).observe(bubble2, { attributes: true, attributeFilter: ["style"] });
+    if (bubble2) bubble2.addEventListener("animationend", schedule);
     relayoutPaper();
   }
 

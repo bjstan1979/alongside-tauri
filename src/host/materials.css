@@ -68,7 +68,7 @@ body[data-theme=night] .task-diff ins{background:#2c4035;color:#a8d2b3;}
 .agreement-tasks{width:100%;display:flex;justify-content:space-between;text-align:left;gap:12px;padding:14px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:12px var(--font);cursor:pointer;}
 .agreement-tasks span{color:var(--accent);font-size:12px;}
 .reading-open .page{margin-left:0;width:auto;visibility:visible;}
-.materials-open .page{margin-right:var(--materials-width);padding:32px calc(24px + var(--paper-inset-r,0px)) 80px calc(24px + var(--paper-inset-l,0px));transition:padding .18s ease;}
+.materials-open .page{margin-right:var(--materials-width);padding:32px 24px 80px 24px;}
 .materials-open #pmHost{margin:0 auto;padding:40px 20px 100px;}
 .materials-open #pmHost .bn-editor{padding:0 24px;}
 .materials-panel .reference-reader{position:static;width:100%;flex:1;min-height:0;border:0;}

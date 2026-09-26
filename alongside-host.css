@@ -151,7 +151,8 @@ body {
 #pmHost {
   max-width: min(var(--paper-max, 660px), 100%);
   margin: 0 auto;
-  transition: max-width .18s ease;
+  transform: translateX(var(--paper-shift, 0px));
+  transition: max-width .18s ease, transform .18s ease;
 }
 .editor {
   max-width: min(var(--paper-max, 660px), 100%);
@@ -2317,8 +2318,7 @@ textarea:focus-visible,
 }
 .page {
   height: calc(100dvh - var(--toolbar-height));
-  padding: 44px calc(24px + var(--paper-inset-r,0px)) 80px calc(24px + var(--paper-inset-l,0px));
-  transition: padding .18s ease;
+  padding: 44px 24px 80px 24px;
 }
 #pmHost {
   max-width: min(var(--paper-max, 780px), 100%);
@@ -2940,6 +2940,7 @@ body[data-theme=night] #revisionDialog {
   #pmHost {
     max-width: 100%;
     padding: 0;
+    transform: none;
   }
   .editor .art,
   .editor blockquote {
@@ -3282,7 +3283,7 @@ button[aria-disabled=true] {
 .reading-open .page {
   margin-left: 46%;
   width: 54%;
-  padding: 28px calc(20px + var(--paper-inset-r,0px)) 80px calc(20px + var(--paper-inset-l,0px));
+  padding: 28px 20px 80px 20px;
 }
 .reading-open #pmHost {
   margin: 0 auto;
@@ -4097,8 +4098,7 @@ body[data-theme=night] .task-diff ins {
 }
 .materials-open .page {
   margin-right: var(--materials-width);
-  padding: 32px calc(24px + var(--paper-inset-r,0px)) 80px calc(24px + var(--paper-inset-l,0px));
-  transition: padding .18s ease;
+  padding: 32px 24px 80px 24px;
 }
 .materials-open #pmHost {
   margin: 0 auto;
