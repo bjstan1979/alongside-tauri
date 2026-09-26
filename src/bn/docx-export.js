@@ -3,7 +3,7 @@
 // 自定义块（diagram/mindmap）走自定义 mapping：mermaid 渲染成 PNG 嵌入，源码作代码块兜底。
 import { DOCXExporter, docxDefaultSchemaMappings } from "@blocknote/xl-docx-exporter";
 import { Packer } from "docx";
-import { renderMermaidSVGAsync, blockSourceText } from "./advanced-blocks.js";
+import { renderMermaidSVGAsync, blockSourceText, mindmapOutlineToFlowchartLR } from "./advanced-blocks.js";
 
 /* 字体与 styles 静态 import：@blocknote/xl-docx-exporter 通过 dynamic import()
    加载字体 chunk 和 styles XML chunk，esbuild --format=iife 无法处理运行时
@@ -48,16 +48,13 @@ async function diagramBlockToDocx(block){
   const isMindmap = block.type === "mindmap";
   // 块 content 是富文本数组（[{type:"text",text:...}]）或字符串，blockSourceText 统一取纯文本
   const raw = blockSourceText(block.content);
-  const source = isMindmap
-    ? raw.trim().split("\n").map(l => l.replace(/^[\s•·]+/, "").trim()).filter(Boolean).map((l, i, arr) => {
-        // mindmap 大纲 → mermaid mindmap 语法：缩进层级由原文缩进/序号推断，平铺兜底
-        const depth = (raw.match(new RegExp("^\\s*" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "m"))?.[0] || "").length;
-        return " ".repeat(Math.min(depth / 2 | 0, 4)) + l;
-      }).join("\n")
-    : raw;
-  const code = isMindmap ? source : raw;
+  const layout = (block.props?.layout === "radial") ? "radial" : "tree";
+  // 树形布局：与编辑器预览一致，mindmap 大纲转 flowchart LR 方块结点树
+  const converted = (layout === "tree" && isMindmap) ? mindmapOutlineToFlowchartLR(raw) : null;
+  const code = converted || raw;
   try{
-    const svg = await renderMermaidSVGAsync(code, "docx_" + block.id, 8000, { mindmap: isMindmap });
+    // 如果已转为 flowchart 则不再以 mindmap 模式渲染
+    const svg = await renderMermaidSVGAsync(code, "docx_" + block.id, 8000, { mindmap: isMindmap && !converted });
     const dataUrl = await svgToPngDataUrl(svg);
     const m = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/);
     const mime = m ? m[1] : "png";
