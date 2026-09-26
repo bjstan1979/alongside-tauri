@@ -85,6 +85,36 @@ async function diagramBlockToDocx(block){
   }
 }
 
+/* 图片盒尺寸：官方 mapping 对未手动调宽（无 previewWidth）的图直接用原始像素宽，
+   手机照片 3000px+ 会以原尺寸塞进 Word 爆版面（实测）。统一压进版心：
+   previewWidth 优先，否则原图宽；宽超 620 或高超 900 等比缩，纵横比永不变。 */
+export function fitImageBox(width, height, previewWidth, maxW = 620, maxH = 900){
+  let w = Number(previewWidth) || width;
+  let h = Math.round(w / width * height);
+  if(w > maxW){ h = Math.round(h * maxW / w); w = maxW; }
+  if(h > maxH){ w = Math.round(w * maxH / h); h = maxH; }
+  return { width: w, height: h };
+}
+
+/* image 块覆写：与官方 mapping 同构（resolveFile → 量尺寸 → ImageRun），
+   仅尺寸改为 fitImageBox 版心内缩放。type:"gif" 沿用官方写法（docx 库按内容处理）。 */
+async function imageBlockToDocx(block, ctx){
+  if(!block.props.url) return [];
+  const file = await ctx.resolveFile(block.props.url);
+  const bitmap = await createImageBitmap(file);
+  const natural = { width: bitmap.width, height: bitmap.height };
+  bitmap.close();
+  const { ImageRun, Paragraph, TextRun } = await import("docx");
+  const out = [new Paragraph({ children: [new ImageRun({
+    data: await file.arrayBuffer(),
+    type: "gif",
+    altText: block.props.caption ? { description: block.props.caption, name: block.props.caption, title: block.props.caption } : undefined,
+    transformation: fitImageBox(natural.width, natural.height, block.props.previewWidth),
+  })] })];
+  if(block.props.caption) out.push(new Paragraph({ children: [new TextRun({ text: block.props.caption })], style: "Caption" }));
+  return out;
+}
+
 /* 构建导出器：schema 用编辑器实例的真实 schema（含 diagram/mindmap 自定义块）。
    docxDefaultSchemaMappings 覆盖全部默认块；自定义块进 blockMapping 覆盖。
    resolveFileUrl：默认实现会把所有资源 URL 包一层 BlockNote 托管 CORS 代理
@@ -97,6 +127,7 @@ async function buildExporter(editor){
       ...docxDefaultSchemaMappings.blockMapping,
       diagram: b => diagramBlockToDocx(b),
       mindmap: b => diagramBlockToDocx(b),
+      image: (b, ctx) => imageBlockToDocx(b, ctx),
       alongsidePageBreak: () => import("docx").then(({ Paragraph }) => new Paragraph({ text: "", pageBreakBefore: true })),
     },
   }, {
