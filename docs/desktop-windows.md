@@ -27,6 +27,19 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 
 开发调试用 `npm run desktop`，直接以仓库为服务端目录、数据照常落用户数据目录。
 
+## 热补丁：不重装升级已安装实例
+
+服务端与页面文件全部在 `resources\server\`（asar 外的纯文件），Electron 主进程代码在
+`resources\app.asar`。只改 `alongside-*.js/css` 与 `alongside-notes.html` 的版本可以不重装热补：
+
+1. 确认应用未运行（任务管理器无 `alongside.exe`；若在运行先退出，避免备份 worker 读到新旧混合代码）。
+2. 备份：把 `resources\server\` 下将被替换的文件拷到 `desktop-dist\patch-backup-<时间戳>\`。
+3. 同步：把仓库里同名文件（构建产物须先 `npm run build`）拷入 `resources\server\`；`vendor\`、`bn-assets\` 一般不变。
+4. 校验：对每个替换文件做 `md5sum` 比对，避免 9P 文件系统拷贝截断。
+5. 启动应用，看 `%APPDATA%\alongside\bridge.log` 的启动行，并 `curl http://127.0.0.1:8787/alongside-notes.html`（端口被占时应用顺延 8788–8796）验证新页面已下发。
+
+热补丁不更新「关于」里的版本号（它在 asar 内）；之后任何时候运行新版 Setup 都会无损升级并校正版本。
+
 ## 从 WSL/服务器迁移既有数据
 
 1. 停掉旧实例（WSL：`systemctl --user stop alongside`），避免两个进程挂同一个库。
