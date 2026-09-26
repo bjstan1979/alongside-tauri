@@ -17,6 +17,12 @@ function createPages(db){
     return [{page_id:'page-1',position:1,title:n.title,content_md:n.content_md},...db.prepare('SELECT page_id,position,title,content_md FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(n.user,n.note_uid)];
   };
   const full=n=>markdown(n).map(p=>p.content_md).join('\n\n---\n\n');
+  /* Word 导出用：逐页块结构（content_json 与 content_md 同步落库；旧页可能缺 json，调用方降级） */
+  const jsonPages=n=>{
+    const size=db.prepare('SELECT coalesce(sum(length(CAST(content_md AS BLOB))),0) bytes FROM note_pages WHERE user=? AND note_uid=?').get(n.user,n.note_uid).bytes+Buffer.byteLength(n.content_md);
+    if(size>64*1024*1024)throw Object.assign(new Error('整本正文超过64MB，请按页读取或导出。'),{status:413});
+    return [{page_id:'page-1',position:1,title:n.title,content_json:n.content_json},...db.prepare('SELECT page_id,position,title,content_json FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(n.user,n.note_uid)];
+  };
   const search=(n,q)=>{
     const rows=db.prepare('SELECT page_id,position,title,substr(content_md,max(1,instr(content_md,?)-100),600) snippet FROM note_pages WHERE user=? AND note_uid=? AND instr(content_md,?)>0 ORDER BY position LIMIT 20').all(q,n.user,n.note_uid,q);
     const i=n.content_md.indexOf(q);if(i>=0)rows.unshift({page_id:'page-1',position:1,title:n.title,snippet:n.content_md.slice(Math.max(0,i-100),i+500)});return rows.slice(0,20);
@@ -104,6 +110,6 @@ function createPages(db){
     db.prepare("UPDATE notes SET wake_page_id=?,wake_base_version=?,wake_version=version+1,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=?").run(pageId,n.version===n.wake_version?n.wake_base_version:n.version,n.user,n.note_uid);
     return {page_id:pageId};
   }
-  return {all,list,page,view,full,markdown,search,write,canSave,appendWake,reorder,removePage,recordRevision};
+  return {all,list,page,view,full,markdown,jsonPages,search,write,canSave,appendWake,reorder,removePage,recordRevision};
 }
 module.exports={createPages};

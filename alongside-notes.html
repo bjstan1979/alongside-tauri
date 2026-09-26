@@ -16,14 +16,11 @@
      离线/CDN 失败时编辑器自动降级为源码摘要占位，功能不受影响 -->
 <script defer src="./vendor/mermaid.min.js"
   onload="try{window.mermaid&&window.mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral'})}catch(e){}"></script>
-<!-- Word 导入导出（本地优先 vendored，均按需 lazy 调用）：
-     mammoth=.docx→HTML；turndown=HTML→Markdown；html-to-docx=HTML→.docx（真 OOXML，Word/WPS/LibreOffice/Google Docs 兼容）。
-     html-to-docx 内部引用 Node 惯例的裸 global 标识符，浏览器无此全局 → 用 vendored 垫片补齐
-     （defer 时序先于各库执行；不内联，见 vendor/global-shim.js）。 -->
-<script defer src="./vendor/global-shim.js"></script>
+<!-- Word 导入（本地优先 vendored，按需 lazy 调用）：
+     mammoth=.docx→HTML；turndown=HTML→Markdown。
+     导出走 BlockNote 官方 @blocknote/xl-docx-exporter（打进 alongside-pm.js，块结构直转）。 -->
 <script defer src="./vendor/mammoth.browser.min.js"></script>
 <script defer src="./vendor/turndown.js"></script>
-<script defer src="./vendor/html-to-docx.browser.js"></script>
 <script src="./alongside-md.js"></script>
 <script src="./alongside-core.js"></script>
 <link rel="stylesheet" href="./alongside-pm.css">

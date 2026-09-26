@@ -13,6 +13,7 @@ import "./ui-overrides.css";            /* 行内荧光笔加深 + 显式光标�
 import "@blocknote/mantine/style.css";
 import * as AIProtocol from "./ai-protocol.js";
 import { alongsideSchema, getAlongsideSlashMenuItems, blockSourceText } from "./advanced-blocks.js";
+import { exportBlocksToDocxBlob, exportPagesToDocxBlob } from "./docx-export.js";
 
 /* ---------- 兼容层状态 ---------- */
 const ctx = {
@@ -924,8 +925,13 @@ try{
 }catch(e){}
 
 /* ---- 契约版本与能力探测：宿主可据此降级，方法增删/语义变更须递增 contractVersion 并同步 docs/upgrade-policy.md ---- */
-api.contractVersion = 3;   // v3：+pmGetAnchorsDetail；锚点语义升级为位置级（徽章落点击处、随编辑映射）
+api.contractVersion = 4;   // v4：+docxExportBlocks / docxExportPages（Word 导出走官方导出器，块结构直转）
 api.supports = name => typeof api[name] === "function";
+
+/* Word .docx 导出（块结构直转，官方导出器）：宿主传块数组与标题，拿回 Blob。
+   单页传当前文档，多页传各页 content_json 反序列化的 blocks。 */
+api.docxExportBlocks = (blocks, title) => exportBlocksToDocxBlob(editor, blocks || editor.document, { title });
+api.docxExportPages = (pages, title) => exportPagesToDocxBlob(editor, pages, { title });
 
 /* ---------- AI Block Protocol（阶段 1 最小面，工具接线在协议任务中扩展） ---------- */
 /* 协议块投影：BN block ↔ {id, type, data}（block_design.md v0.1 形状） */

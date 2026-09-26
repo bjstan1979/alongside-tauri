@@ -1,0 +1,111 @@
+// docx-export: 编辑器岛侧模块。Word .docx 导出核心（@blocknote/xl-docx-exporter）。
+// 必须在岛侧：需要 editor.schema 与 editor.document（宿主经 window.__alongsidePM 契约调用）。
+// 自定义块（diagram/mindmap）走自定义 mapping：mermaid 渲染成 PNG 嵌入，源码作代码块兜底。
+import { DOCXExporter, docxDefaultSchemaMappings } from "@blocknote/xl-docx-exporter";
+import { Packer } from "docx";
+import { renderMermaidSVGAsync, blockSourceText } from "./advanced-blocks.js";
+
+/* SVG → PNG dataURL：mermaid 输出 SVG，Word 兼容性最稳的嵌入形态是位图。
+   canvas 栅格化 2x 清晰度；离线/渲染失败由调用方降级。 */
+async function svgToPngDataUrl(svgString){
+  const div = document.createElement("div");
+  div.style.cssText = "position:fixed;left:-99999px;top:0";
+  div.innerHTML = svgString;
+  document.body.appendChild(div);
+  try{
+    const svgEl = div.querySelector("svg");
+    if(!svgEl) throw new Error("SVG 无效");
+    const vb = (svgEl.getAttribute("viewBox") || "").split(/\s+/).map(Number);
+    const w = vb.length === 4 ? vb[2] : Math.ceil(svgEl.getBoundingClientRect().width) || 800;
+    const h = vb.length === 4 ? vb[3] : Math.ceil(svgEl.getBoundingClientRect().height) || 600;
+    const scale = 2;
+    svgEl.setAttribute("width", String(w * scale));
+    svgEl.setAttribute("height", String(h * scale));
+    const xml = new XMLSerializer().serializeToString(svgEl);
+    const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+    const img = new Image();
+    await new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error("SVG 载入失败")); img.src = url; });
+    const canvas = document.createElement("canvas");
+    canvas.width = w * scale; canvas.height = h * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);   // Word 里透明底会变黑
+    ctx.drawImage(img, 0, 0);
+    return canvas.toDataURL("image/png");
+  }finally{ div.remove(); }
+}
+
+/* 自定义块 mapping：diagram/mindmap → 图片（mermaid 渲染成功）或代码块（降级）。
+   mapping 的目标形态是 docx.js 对象树（Paragraph / ImageRun 等）。 */
+async function diagramBlockToDocx(block){
+  const isMindmap = block.type === "mindmap";
+  // 块 content 是富文本数组（[{type:"text",text:...}]）或字符串，blockSourceText 统一取纯文本
+  const raw = blockSourceText(block.content);
+  const source = isMindmap
+    ? raw.trim().split("\n").map(l => l.replace(/^[\s•·]+/, "").trim()).filter(Boolean).map((l, i, arr) => {
+        // mindmap 大纲 → mermaid mindmap 语法：缩进层级由原文缩进/序号推断，平铺兜底
+        const depth = (raw.match(new RegExp("^\\s*" + l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "m"))?.[0] || "").length;
+        return " ".repeat(Math.min(depth / 2 | 0, 4)) + l;
+      }).join("\n")
+    : raw;
+  const code = isMindmap ? source : raw;
+  try{
+    const svg = await renderMermaidSVGAsync(code, "docx_" + block.id, 8000, { mindmap: isMindmap });
+    const dataUrl = await svgToPngDataUrl(svg);
+    const m = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/);
+    const mime = m ? m[1] : "png";
+    const { ImageRun, Paragraph, TextRun } = await import("docx");
+    const children = [new Paragraph({ children: [new ImageRun({
+      data: Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)),
+      transformation: { width: 620, height: 400 },
+      type: mime === "png" ? "png" : mime,
+    })] })];
+    const caption = isMindmap ? (block.props?.title || "思维导图") : (block.props?.caption || "");
+    if(caption) children.push(new Paragraph({ children: [new TextRun({ text: caption, italics: true, size: 20 })], alignment: "center" }));
+    return children;
+  }catch(e){
+    // 降级：源码代码块（Word 里可读，至少不丢内容）
+    const { Paragraph, TextRun } = await import("docx");
+    return [new Paragraph({ children: [new TextRun({ text: (isMindmap ? "思维导图" : "图表") + "（渲染失败：" + (e.message||e) + "，保留源码）：" + code, font: "Consolas", size: 18 })] })];
+  }
+}
+
+/* 构建导出器：schema 用编辑器实例的真实 schema（含 diagram/mindmap 自定义块）。
+   docxDefaultSchemaMappings 覆盖全部默认块；自定义块进 blockMapping 覆盖。 */
+async function buildExporter(editor){
+  return new DOCXExporter(editor.schema, {
+    ...docxDefaultSchemaMappings,
+    blockMapping: {
+      ...docxDefaultSchemaMappings.blockMapping,
+      diagram: b => diagramBlockToDocx(b),
+      mindmap: b => diagramBlockToDocx(b),
+      alongsidePageBreak: () => import("docx").then(({ Paragraph }) => new Paragraph({ text: "", pageBreakBefore: true })),
+    },
+  });
+}
+
+/* 导出单个文档（块数组）→ Blob。宿主负责文件名/下载。 */
+export async function exportBlocksToDocxBlob(editor, blocks, { title = "" } = {}){
+  const exporter = await buildExporter(editor);
+  const docxDocument = await exporter.toDocxJsDocument(blocks, {
+    documentOptions: { creator: "并肩", title: title || "并肩笔记" },
+  });
+  return Packer.toBlob(docxDocument);
+}
+
+/* 假块类型：插入 blocks 数组触发 mapping 输出分页空段。
+   schema 无需注册——导出侧 mapping 按块 type 查表即可。 */
+const PAGE_BREAK_BLOCK = { type: "alongsidePageBreak", id: "alongside-pb", props: {}, content: [], children: [] };
+
+/* 整本（多页）导出：pages = [{title, blocks}]。
+   每页标题作 Heading1，页间插入分页假块由 mapping 输出 pageBreakBefore 空段。 */
+export async function exportPagesToDocxBlob(editor, pages, { title = "" } = {}){
+  const blocks = [];
+  pages.forEach((page, i) => {
+    if(i > 0) blocks.push({ ...PAGE_BREAK_BLOCK, id: "alongside-pb-" + i });
+    blocks.push(...page.blocks);
+  });
+  const docxDocument = await (await buildExporter(editor)).toDocxJsDocument(blocks, {
+    documentOptions: { creator: "并肩", title: title || "并肩笔记" },
+  });
+  return Packer.toBlob(docxDocument);
+}

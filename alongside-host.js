@@ -19840,31 +19840,16 @@ ${md2}
       throw new Error("Word \u7EC4\u4EF6\uFF08mammoth\uFF09\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
     if (typeof window.TurndownService !== "function")
       throw new Error("Word \u7EC4\u4EF6\uFF08turndown\uFF09\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
-    if (typeof window.HTMLToDOCX !== "function")
-      throw new Error("Word \u7EC4\u4EF6\uFF08html-to-docx\uFF09\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
-  }
-  function currentNoteHTML() {
-    if (!window.__alongsidePM || !window.pmView) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
-    return window.__alongsidePM.docToHTML(window.pmView.state.doc);
-  }
-  async function buildWholeNoteHTML() {
-    const notebook = await noteMarkdownPages();
-    return notebook.documents.map((p) => ({
-      title: p.title,
-      // content_md 已是存储格式 markdown，直接用单源解析器转编辑器 HTML（md→HTML 方向，无需 turndown）
-      html: window.mdToNoteHTMLSafe ? window.mdToNoteHTMLSafe(p.content_md) : ""
-    }));
   }
   var _td = null;
   function htmlToMarkdownConverter() {
     if (_td) return _td;
-    const TurndownService = window.TurndownService;
-    const td = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*" });
+    const td = new window.TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*" });
     td.addRule("dropPageBreak", { filter: (node) => node.type === "element" && (node.getAttribute?.("style") || "").includes("page-break"), replacement: () => "" });
     td.addRule("keepDataImage", { filter: (node) => node.nodeName === "IMG", replacement: (content, node) => "![" + (node.getAttribute("alt") || "") + "](" + (node.getAttribute("src") || "") + ")" });
     td.addRule("tableCell", {
       filter: ["th", "td"],
-      replacement: (content, node) => {
+      replacement: (content) => {
         const cell = content.replace(/\n+/g, " ").replace(/\|/g, "\\|").trim() || " ";
         return " " + cell + " |";
       }
@@ -19873,15 +19858,15 @@ ${md2}
       filter: "tr",
       replacement: (content) => "|" + content + "\n"
     });
-    td.addRule("tableBody", {
+    td.addRule("tableTable", {
       filter: "table",
       // 只匹配最外层 table——thead/tbody 若也匹配会嵌套触发两次补分隔行
       replacement: (content) => {
-        const rows = content.trim().split("\n");
+        const rows = content.trim().split("\n").filter(Boolean);
         const out = [];
         rows.forEach((row, i) => {
           out.push(row);
-          if (i === 0 && rows.length > 1 && !row.includes(" --- ")) {
+          if (i === 0 && rows.length > 1 && !row.includes("---")) {
             const cols = (row.match(/\|/g) || []).length - 1;
             if (cols > 0) out.push("|" + " --- |".repeat(cols));
           }
@@ -19890,30 +19875,56 @@ ${md2}
       }
     });
     _td = { turndown: (html) => td.turndown(html) };
-    _td.markdownToSimpleHTML = (md2) => window.mdToNoteHTMLSafe ? window.mdToNoteHTMLSafe(md2) : null;
     return _td;
   }
+  async function fetchNoteBlocks() {
+    const scope = workspaceScope.capture({ document: false }), who = apiToken();
+    const saved = await toolSaveNote(null, true);
+    if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
+    if (!scope.current()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    const res = await apiFetch("/api/note-pages?note_uid=" + encodeURIComponent(scope.noteUid) + "&full=blocks");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "\u8BFB\u53D6\u9875\u9762\u5757\u7ED3\u6784\u5931\u8D25");
+    if (!scope.current()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    if (data.version !== state.noteVersion) throw new Error("\u5BFC\u51FA\u671F\u95F4\u6570\u636E\u5E93\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    return data;
+  }
+  function apiToken() {
+    return workspaceScope.capture({ document: false }).noteUid ? "bridge" : "file";
+  }
   async function exportDocx() {
-    requireWordLibs();
-    if (!window.__alongsidePM || !window.pmView) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
+    if (!window.__alongsidePM || !window.__alongsidePM.supports("docxExportBlocks"))
+      throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\u6216\u7248\u672C\u8FC7\u65E7\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
     const title = (window.__alongsidePM.getTitleText(window.pmView) || NOTE_NAME || "\u672A\u547D\u540D\u7B14\u8BB0").replace(/ · 草稿$/, "");
-    let bodyHtml = "";
+    let blob;
     if (state.pageList && state.pageList.length > 1) {
-      const pages = await buildWholeNoteHTML();
-      bodyHtml = pages.map(
-        (p, i) => '<div style="page-break-before: ' + (i ? "always" : "auto") + '"><h1>' + p.title.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]) + "</h1>" + (p.html || "") + "</div>"
-      ).join("");
+      const data = await fetchNoteBlocks();
+      const pages = data.pages.map((p) => {
+        let blocks = null;
+        try {
+          const envelope = p.content_json ? JSON.parse(p.content_json) : null;
+          if (envelope && Array.isArray(envelope.blocks)) blocks = envelope.blocks;
+        } catch (e) {
+        }
+        if (!blocks) {
+          const rt = (t) => [{ type: "text", text: t, styles: {} }];
+          blocks = [
+            { type: "heading", props: { level: 1 }, content: rt(p.title || ""), children: [] },
+            { type: "paragraph", content: rt("\uFF08\u6B64\u9875\u4E3A\u65E7\u7248\u5B58\u6863\uFF0C\u7F3A\u5C11\u5757\u7ED3\u6784\uFF1B\u8BF7\u6253\u5F00\u8BE5\u9875\u540E\u4FDD\u5B58\u4E00\u6B21\u518D\u5BFC\u51FA\uFF0C\u5373\u53EF\u5B8C\u6574\u5305\u542B\u3002\uFF09"), children: [] }
+          ];
+        }
+        return { title: p.title, blocks };
+      });
+      blob = await window.__alongsidePM.docxExportPages(pages, title);
     } else {
-      bodyHtml = currentNoteHTML();
+      blob = await window.__alongsidePM.docxExportBlocks(window.__alongsideBN.getDocument(), title);
     }
-    const html = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + bodyHtml + "</body></html>";
-    const blob = await window.HTMLToDOCX(html, { orientation: "portrait", title, creator: "\u5E76\u80A9" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = safeExportName(title) + ".docx";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 3e4);
-    showToast("\u5DF2\u5BFC\u51FA Word \u6587\u6863\uFF08.docx\uFF09");
+    showToast("\u5DF2\u5BFC\u51FA Word \u6587\u6863\uFF08.docx\uFF0C\u542B\u56FE\u8868\u4E0E\u683C\u5F0F\uFF09");
   }
   async function importDocx() {
     if (!await askConfirm("\u5BFC\u5165 Word \u6587\u6863\u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F")) return;

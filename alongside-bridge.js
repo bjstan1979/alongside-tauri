@@ -568,6 +568,7 @@ route('GET','/api/note-pages',({u,res,USER})=>{
   if(id&&!pages.page(n,id))return json(res,404,{error:'笔记页不存在'});
   const q=u.searchParams.get('q')?.slice(0,200);
   if(u.searchParams.get('full')==='pages')return json(res,200,{note_uid:n.note_uid,title:n.title,version:n.version,documents:pages.markdown(n)});
+  if(u.searchParams.get('full')==='blocks')return json(res,200,{note_uid:n.note_uid,title:n.title,version:n.version,pages:pages.jsonPages(n)});
   return json(res,200,{pages:pages.list(n),...(id?{note:pages.view(n,id)}:{}),...(u.searchParams.get('full')==='1'?{markdown:pages.full(n)}:{}),...(q?{matches:pages.search(n,q),notice:'搜索最多返回20页命中；需要时按页读取。'}:{})});
   }catch(e){if(e.status)return json(res,e.status,{error:e.message});throw e;}
 });
@@ -1299,7 +1300,6 @@ const handleRequest = async (req, res) => {
       ["/alongside-pm.css", "alongside-pm.css"],
       ["/vendor/mermaid.min.js", "vendor/mermaid.min.js"],   // 本地优先：mermaid 11.17.2 已 vendored，离线可用
       ["/vendor/mammoth.browser.min.js", "vendor/mammoth.browser.min.js"], // 本地优先：Word .docx 导入（docx→HTML）
-      ["/vendor/html-to-docx.browser.js", "vendor/html-to-docx.browser.js"], // 本地优先：Word .docx 导出（HTML→OOXML）
       ["/vendor/turndown.js", "vendor/turndown.js"],          // 本地优先：HTML→Markdown（Word 导入后转正文存储）
       ["/vendor/global-shim.js", "vendor/global-shim.js"],    // 浏览器 global 垫片（docx 链路依赖，见 vendor/global-shim.js）
     ]);
