@@ -24,6 +24,7 @@ function harness({ clock = 1_750_000_000_000 } = {}){
   const routes = new Map();
   const handlers = { route:(m,p,fn)=>routes.set(m + ' ' + p, fn), readBody: async req => JSON.stringify(req.__body ?? null), json:(res,code,data)=>data,
     generate: async (user, opts) => {
+      if(JSON.parse(opts.messages.at(-1).content).phase==='search_plan')return {choices:[{message:{content:JSON.stringify({query:"记忆 关系 连续性"})}}]};
       handlers.generateCalls.push({ user, opts });
       const input = JSON.parse(opts.messages.at(-1).content);
       const quote = String(input.signals.note_slice || '').replace(/^……/,'').replace(/……$/,'').slice(0, 60);
@@ -210,7 +211,7 @@ test('发酵：无网页碰撞或未检索到的 URL 不冒充新材料来源', 
   item=(await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' })).queue[0];
   assert.equal(item.new_title, '', '标题未出现在网页摘录中，不得作为新材料');
   assert.equal(item.new_url, '', 'URL 未出现在网页摘录中，不得作为来源');
-  h.handlers.search = async () => '检索结果：一篇新论文 https://example.com/a';
+  h.handlers.search = async () => JSON.stringify({results:[{title:'一篇新论文',url:'https://example.com/a',content:'论文摘录'}]});
   h.clock.value += 31 * 60000 + 6 * 3600000;
   await h.tick();
   item=(await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' })).queue[0];
@@ -313,4 +314,39 @@ test('发酵：记录保留最近20次，运行中与连接状态可读', async 
   h.handlers.connected=()=>false;
   assert.equal((await h.call('GET','/api/ferment',{query:'note_uid=n-1'})).config.connected,false);
   h.mod.close();h.db.close();
+});
+
+test('发酵：格式符号可省略，回存真实原文；改词仍拒绝',async()=>{
+ const h=harness();h.db.prepare("UPDATE notes SET content_md=? WHERE note_uid='n-1'").run('我是**连续的陪伴者**：一起走过四季。');
+ let quote='我是连续的陪伴者：一起走过四季。';h.handlers.generate=async()=>({choices:[{message:{content:JSON.stringify({trace:'继续',association:{title:'连续性',body:'一个问题',old_quote:quote}})}}]});
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();
+ assert.equal(h.db.prepare('SELECT old_quote FROM note_ferment').get().old_quote,'我是**连续的陪伴者**：一起走过四季。');
+ quote='我是连续的陪伴者：永远走过四季。';h.clock.value+=2*3600000;await h.tick();assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'quote_rejected');h.mod.close();h.db.close();
+});
+
+test('发酵：跨会话保留同伴来路，排除他人、其他同伴和排除轮次',async()=>{
+ const h=harness();h.db.exec(`CREATE TABLE context_bindings(user TEXT,session TEXT,note_uid TEXT);CREATE TABLE context_excluded_turns(user TEXT,session TEXT,note_uid TEXT,turn_id TEXT);
+ INSERT INTO context_bindings VALUES('owner','old','n-1'),('owner','other','n-2'),('alice','alice-old','n-1');
+ INSERT INTO context_excluded_turns VALUES('owner','old','n-1','excluded');`);
+ const put=h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES(?,?,'user',?,?)");
+ put.run('owner','old','以前一起经历的事情','yes');put.run('owner','other','不能串入的另一位同伴','no');put.run('alice','alice-old','不能串入的用户','no');put.run('owner','old','主动排除的内容','excluded');put.run('owner','s-1','现在的消息','current');
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value=Date.now()+3600000;await h.tick();
+ const history=JSON.parse(h.handlers.generateCalls[0].opts.messages.at(-1).content).signals.history;
+ assert.deepEqual(history.map(r=>r.text).sort(),['以前一起经历的事情','现在的消息'].sort());h.mod.close();h.db.close();
+});
+
+test('发酵：搜索使用提炼词，独立摘要保留每条来源，不混配标题链接',async()=>{
+ const h=harness(),original=h.handlers.generate;h.handlers.generate=async(u,o,...args)=>{if(JSON.parse(o.messages.at(-1).content).phase==='search_plan')return {choices:[{message:{content:'{"query":"人机关系 记忆 连续性"}'}}]};return original(u,o,...args);};
+ h.handlers.search=async q=>{assert.equal(q.query,'人机关系 记忆 连续性');return JSON.stringify({results:[{title:'一篇新论文',url:'https://example.com/b',content:'甲'.repeat(4000)},{title:'另一篇',url:'https://example.com/a',content:'第二条有效内容'}]});};
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:true}});h.clock.value+=31*60000;await h.tick();
+ const input=JSON.parse(h.handlers.generateCalls[0].opts.messages.at(-1).content);assert.equal(input.web_excerpt.sources[1].excerpt,'第二条有效内容');assert.equal(input.web_excerpt.sources[0].excerpt.length,900);
+ const item=h.db.prepare('SELECT * FROM note_ferment').get();assert.equal(item.new_url,'');assert.equal(item.new_title,'');h.mod.close();h.db.close();
+});
+
+test('发酵：当前会话很长仍能取到旧会话；搜索规划失败不外发原话',async()=>{
+ const h=harness();h.db.exec("CREATE TABLE context_bindings(user TEXT,session TEXT,note_uid TEXT);INSERT INTO context_bindings VALUES('owner','old','n-1')");
+ const put=h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner',?,'user',?,?)");put.run('old','有依据的旧经历','old');for(let i=0;i<50;i++)put.run('s-1','当前消息'+i,String(i));
+ const original=h.handlers.generate;h.handlers.generate=async(u,o,...args)=>JSON.parse(o.messages.at(-1).content).phase==='search_plan'?{choices:[{message:{content:'{"query":"截断'}}]}:original(u,o,...args);
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:true}});h.clock.value=Date.now()+3600000;await h.tick();
+ const input=JSON.parse(h.handlers.generateCalls[0].opts.messages.at(-1).content);assert.ok(input.signals.history.some(r=>r.text==='有依据的旧经历'));assert.equal(h.handlers.searchCalls.length,0);assert.equal(input.web_excerpt,null);h.mod.close();h.db.close();
 });
