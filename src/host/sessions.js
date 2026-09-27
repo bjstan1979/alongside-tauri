@@ -1,7 +1,8 @@
+import {addWithdrawnTurn,rememberTurnEpoch} from './turn-controls.js';
 import timeContext from '../../alongside-history.js';
 // sessions: host-page module. See docs/host-modules.md for ownership and startup.
 import {companionName} from './identity.js';
-import { apiFetch } from './bridge.js';
+import { apiFetch, bridgeToken } from './bridge.js';
 import { bThread } from './dom.js';
 import { resetChatScroll } from './chat-scroll.js';
 import { dlogErr } from './logging.js';
@@ -74,20 +75,23 @@ function clearBubbleThread(hint){
    曾嵌在 boot() 内导致加载笔记时不可见——现在为全局，toolLoadNote 重放与启动恢复共用一条路径 */
 let historyRestoreRequest = 0;
 
-async function restoreHistory(){
+async function restoreHistory({replace=false}={}){
   refreshReferences().catch(()=>{});
-  const scope = workspaceScope.capture({lane:'history'}), session = scope.session;
-  const current = () => scope.current();
+  const scope = workspaceScope.capture({lane:'history'}), session = scope.session, who = bridgeToken();
+  const current = () => scope.current() && who===bridgeToken() && (!replace || !state.generating);
   try{
     await flushMessages(session);
-    const res = await apiFetch("/api/messages?limit=500&turns=20&session=" + encodeURIComponent(session));
+    const res = await apiFetch("/api/messages?display=1&limit=500&turns=20&session=" + encodeURIComponent(session));
     if(!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     if(!current()) return false;
+    if(replace){bThread.replaceChildren();resetChatScroll();}
+    if(data.context_epoch!==undefined)rememberTurnEpoch(session,data.context_epoch);
     const msgs = data.messages || [];
     let shown = 0;
     for(const m of msgs){
-      if(m.role === "user" && m.text){ let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}addUserMsg(m.text, m.quote, true,meta); shown++; }
+      if(m.withdrawn){addWithdrawnTurn(m);shown++;continue;}
+      if(m.role === "user" && m.text){ let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}addUserMsg(m.text, m.quote, true,meta,{turnId:m.turn_id,version:m.turn_version}); shown++; }
       else if(m.role === "assistant"){
         if(bThread.querySelector('[data-source-message="'+m.id+'"]'))continue;
         let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}

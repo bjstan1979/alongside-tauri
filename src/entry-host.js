@@ -1,3 +1,4 @@
+import {bindTurnControls} from './host/turn-controls.js';
 // Classic IIFE output keeps both HTTP and file:// startup supported.
 import './host/styles.css';
 import './host/chat-markdown.css';
@@ -56,3 +57,5 @@ bindGuide();
 bindNotePages();
 bindTaskSession();
 startHost();
+
+bindTurnControls();

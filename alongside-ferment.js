@@ -297,6 +297,6 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     if(!item||item.note_uid!==b.note_uid)bad('联想不存在。',404);
     db.prepare("UPDATE note_ferment SET status='dismissed' WHERE id=?").run(item.id);return {ok:true};});
   const timer=interval?setInterval(()=>Promise.resolve().then(tick).catch(e=>console.error('[ferment] 调度异常',e?.stack||e)),interval):null;timer?.unref();
-  return {tick,close(){closed=true;clearInterval(timer);}};
+  return {tick,hasActiveNote:(user,uid)=>active?.user===user&&active?.note_uid===uid,close(){closed=true;clearInterval(timer);}};
 }
 module.exports={installFerment};

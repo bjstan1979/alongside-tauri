@@ -439,6 +439,6 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     }
     return result;
   });
-  return {tick,hasActiveNote(user,uid){return active?.user===user&&active?.note_uid===uid;},foreground(delta){foreground=Math.max(0,foreground+delta);},close(){closed=true;clearInterval(timer);active?.ctrl.abort(new Error('服务正在关闭，任务已中断。'));}};
+  return {tick,isConversationBusy:(user,uid)=>companion.generating(user,uid)||active?.user===user&&active?.note_uid===uid,hasActiveNote(user,uid){return active?.user===user&&active?.note_uid===uid;},foreground(delta){foreground=Math.max(0,foreground+delta);},close(){closed=true;clearInterval(timer);active?.ctrl.abort(new Error('服务正在关闭，任务已中断。'));}};
 }
 module.exports={installTasks,reportDocument,publicIPv4,publicText,resolvePublicIPv4};

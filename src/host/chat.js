@@ -118,6 +118,7 @@ async function aiRespond(userText, quote, options = {}){
 }
 
 async function send(options = {}){
+  if(state.contextActionBusy){showToast('正在更新对话，请稍后发送。');return;}
   if(state.turningPage){showToast('正在翻页，稍后再发送。');return;}
   const draft=bInput.value;
   const text = draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');

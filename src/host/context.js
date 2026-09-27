@@ -13,15 +13,25 @@ async function contextJSON(path,options={}){
 function contextClient(c,identity,session,signal){
   const scope={note_uid:identity.noteUid,session};
   const ensure=()=>{signal.throwIfAborted();if(!identity.current()||JSON.stringify(cfg())!==JSON.stringify(c))throw new Error('讨论或模型配置已变化，请重试。');};
-  const post=(path,body)=>{ensure();return contextJSON(path,{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({...scope,...body})});};
-  return {ensure,
-    load:async()=>{await flushExclusions(scope);return contextJSON('?'+new URLSearchParams(scope),{signal});},
+  let epoch;
+  async function verify(){
+    ensure();const current=await contextJSON('/epoch?'+new URLSearchParams(scope),{signal});ensure();
+    if(epoch===undefined){
+      const previous=state.conversationEpoch;
+      if(previous?.serial===state.generationSerial&&previous.session===session&&previous.noteUid===identity.noteUid&&previous.epoch!==current.epoch)throw new Error('对话已撤回或恢复，请重新发送。');
+      epoch=current.epoch;state.conversationEpoch={serial:state.generationSerial,session,noteUid:identity.noteUid,epoch};
+    }
+    if(current.epoch!==epoch)throw new Error('对话已撤回或恢复，请重新发送。');
+  }
+  const post=(path,body)=>{ensure();return contextJSON(path,{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({...scope,...body,expected_epoch:epoch})});};
+  return {ensure,verify,
+    load:async()=>{await flushExclusions(scope);await verify();const result=await contextJSON('?'+new URLSearchParams(scope),{signal});if(result.epoch!==epoch)throw new Error('对话已变化，请重新发送。');return result;},
     save:b=>post('/view',b),
     archive:async messages=>(await post('/archive',{messages})).id,
     onSummaryError:details=>dlogErr('context-summary',JSON.stringify(details)),
     summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
-      ensure();const selected=compressionConfig(c);const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal,timeoutMs:180000,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
-      const data=await readSummaryResponse(res);ensure();return data;
+      await verify();const selected=compressionConfig(c);const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal,timeoutMs:180000,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
+      const data=await readSummaryResponse(res);await verify();return data;
     },
   };
 }

@@ -660,7 +660,7 @@ route('POST','/api/note-pages/delete',async({req,res,USER})=>{
 });
 installReferences({db,route,readBody,json});
 const skills=installSkills({db,route,readBody,json,root:DATA});
-installContext({db,route,readBody,json});
+installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBusy(user,uid)||ferment.hasActiveNote(user,uid)});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
 const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
@@ -671,7 +671,7 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
     return pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at);
   },
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
-installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
+const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
 /* Google credentials never cross the authenticated bridge boundary. */
 for(const [method,name,handler] of [
@@ -900,10 +900,12 @@ route("GET", "/api/messages", async ({ u, res, USER }) => {
   const limit = clampLimit(u.searchParams.get("limit"), 100, 1000);
   const turnLimit = u.searchParams.has("turns") ? clampLimit(u.searchParams.get("turns"), 0, 50) : 0;
   const session = u.searchParams.get("session");
+  const display=u.searchParams.get('display')==='1';
+  const readable=display?'':" AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id)";
   const cols = "id, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status, created_at";
   let rows = session
-    ? db.prepare(`SELECT ${cols} FROM messages WHERE user=? AND session=? ORDER BY id DESC LIMIT ?`).all(USER, String(session), limit)
-    : db.prepare(`SELECT ${cols} FROM messages WHERE user=? ORDER BY id DESC LIMIT ?`).all(USER, limit);
+    ? db.prepare(`SELECT ${cols} FROM messages WHERE user=? AND session=? ${readable} ORDER BY id DESC LIMIT ?`).all(USER, String(session), limit)
+    : db.prepare(`SELECT ${cols} FROM messages WHERE user=? ${readable} ORDER BY id DESC LIMIT ?`).all(USER, limit);
   rows.reverse();
   if(turnLimit && session){
     const ids = [];
@@ -915,7 +917,20 @@ route("GET", "/api/messages", async ({ u, res, USER }) => {
     const keep = new Set(ids);
     rows = rows.filter(r => keep.has(r.turn_id || "legacy-" + r.id));
   }
-  return json(res, 200, { messages: rows });
+  if(display){
+    const states=db.prepare('SELECT session,turn_id,withdrawn,blocked,version FROM context_turn_controls WHERE user=?').all(USER);
+    const controls=new Map(states.map(t=>[JSON.stringify([t.session,t.turn_id]),t]));
+    const shown=new Set();
+    rows=rows.flatMap(m=>{
+      const control=controls.get(JSON.stringify([m.session,m.turn_id]));
+      if(control?.withdrawn){
+        if(shown.has(m.turn_id))return [];shown.add(m.turn_id);
+        return [{id:m.id,session:m.session,role:'user',turn_id:m.turn_id,withdrawn:true,turn_version:control.version,created_at:m.created_at}];
+      }
+      return [{...m,turn_version:control?.version||0}];
+    });
+  }
+  return json(res, 200, { messages: rows,context_epoch:session?(db.prepare('SELECT max(version) n FROM context_archive_epochs WHERE user=? AND scope=?').get(USER,'chat:'+session)?.n||0):0 });
 });
 // 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
 route("POST", "/api/session", async ({ req, res, USER }) => {
@@ -1176,18 +1191,18 @@ route("GET", "/api/note-revisions/get", async ({ u, res, USER }) => {
   const stripMsg = m => ({ role: m.role, text: String(m.text || "").slice(0, 800), tool_name: m.tool_name, created_at: m.created_at });
   let context = { turn: null, before: [], after: [] };
   if(row.turn_id){
-    context.turn = db.prepare("SELECT role, text, tool_name, tool_call_id, created_at FROM messages WHERE user=? AND turn_id=? ORDER BY id").all(USER, row.turn_id)
+    context.turn = db.prepare("SELECT role, text, tool_name, tool_call_id, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND turn_id=? ORDER BY id").all(USER, row.turn_id)
       .map(m => ({ ...stripMsg(m), tool_call_id: m.tool_call_id }));
-    const anchorMsg = db.prepare("SELECT session, id FROM messages WHERE user=? AND turn_id=? ORDER BY id LIMIT 1").get(USER, row.turn_id);
+    const anchorMsg = db.prepare("SELECT session, id FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND turn_id=? ORDER BY id LIMIT 1").get(USER, row.turn_id);
     if(anchorMsg){
-      context.before = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE user=? AND session=? AND id<? AND role IN ('user','assistant') AND text!='' ORDER BY id DESC LIMIT ?").all(USER, anchorMsg.session, anchorMsg.id, ctxN).reverse().map(stripMsg);
-      context.after = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE user=? AND session=? AND id>? AND role IN ('user','assistant') AND text!='' ORDER BY id LIMIT ?").all(USER, anchorMsg.session, anchorMsg.id, ctxN).map(stripMsg);
+      context.before = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND id<? AND role IN ('user','assistant') AND text!='' ORDER BY id DESC LIMIT ?").all(USER, anchorMsg.session, anchorMsg.id, ctxN).reverse().map(stripMsg);
+      context.after = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND id>? AND role IN ('user','assistant') AND text!='' ORDER BY id LIMIT ?").all(USER, anchorMsg.session, anchorMsg.id, ctxN).map(stripMsg);
     }
   }else{
     const near = db.prepare("SELECT session FROM notes WHERE note_uid=? AND user=?").get(row.note_uid, USER);
     if(near){
-      context.before = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE user=? AND session=? AND created_at<=? AND role IN ('user','assistant') AND text!='' ORDER BY id DESC LIMIT ?").all(USER, near.session, row.created_at, ctxN).reverse().map(stripMsg);
-      context.after = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE user=? AND session=? AND created_at>? AND role IN ('user','assistant') AND text!='' ORDER BY id LIMIT ?").all(USER, near.session, row.created_at, ctxN).map(stripMsg);
+      context.before = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND created_at<=? AND role IN ('user','assistant') AND text!='' ORDER BY id DESC LIMIT ?").all(USER, near.session, row.created_at, ctxN).reverse().map(stripMsg);
+      context.after = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND created_at>? AND role IN ('user','assistant') AND text!='' ORDER BY id LIMIT ?").all(USER, near.session, row.created_at, ctxN).map(stripMsg);
     }
   }
   return json(res, 200, { revision: row, prev_content_md: prev ? prev.content_md : null, context });
@@ -1198,7 +1213,7 @@ route("GET", "/api/note-revisions/conversation", async ({u,res,USER}) => {
     .get(Number(u.searchParams.get("id")), u.searchParams.get("note_uid") || "", USER);
   if(!row) return json(res,404,{error:"修订不存在"});
   const source = row.source_message_id ? db.prepare("SELECT * FROM messages WHERE id=? AND user=?").get(row.source_message_id,USER) : null;
-  const anchor = source || (row.turn_id ? db.prepare("SELECT * FROM messages WHERE user=? AND turn_id=?"+(row.session?" AND session=?":"")+" ORDER BY id LIMIT 1").get(USER,row.turn_id,...(row.session?[row.session]:[])) : null);
+  const anchor = source || (row.turn_id ? db.prepare("SELECT * FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND turn_id=?"+(row.session?" AND session=?":"")+" ORDER BY id LIMIT 1").get(USER,row.turn_id,...(row.session?[row.session]:[])) : null);
   const session = anchor?.session || row.session;
   if(!session) return json(res,200,{kind:"none",messages:[]});
   const turn = anchor?.turn_id;
@@ -1206,8 +1221,8 @@ route("GET", "/api/note-revisions/conversation", async ({u,res,USER}) => {
   if(!["turn","before","after"].includes(direction)) return json(res,400,{error:"invalid direction"});
   const cursor = Math.max(0,Number(u.searchParams.get("cursor")) || 0), limit=30;
   const cols="id, session, role, text, quote, created_at, turn_id";
-  const readable="user=? AND session=? AND role IN ('user','assistant') AND text!='' AND COALESCE(tool_calls_json,'')=''";
-  const bounds = turn ? db.prepare("SELECT min(id) lo,max(id) hi FROM messages WHERE user=? AND session=? AND turn_id=?").get(USER,session,turn) : {lo:anchor?.id,hi:anchor?.id};
+  const readable="NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND role IN ('user','assistant') AND text!='' AND COALESCE(tool_calls_json,'')=''";
+  const bounds = turn ? db.prepare("SELECT min(id) lo,max(id) hi FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND turn_id=?").get(USER,session,turn) : {lo:anchor?.id,hi:anchor?.id};
   const sourceRequest=source && turn ? db.prepare(`SELECT ${cols} FROM messages WHERE ${readable} AND role='user' AND turn_id=? AND id<? ORDER BY id DESC LIMIT 1`).get(USER,session,turn,source.id) : null;
   if(source){bounds.lo=sourceRequest?.id || source.id;bounds.hi=source.id;}
   let messages;

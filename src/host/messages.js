@@ -1,3 +1,4 @@
+import {addTurnControl} from './turn-controls.js';
 import timeContext from '../../alongside-history.js';
 // messages: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, bThread, el, firstChars, showToast, timeStr } from './dom.js';
@@ -12,7 +13,8 @@ import { followChat } from './chat-scroll.js';
 import { addSourceButtons, sourceMarkdown, openReference } from './references.js';
 import { noteToMarkdown, saveAll, updateWatch, workspaceDocument } from './workspace.js';
 
-function threadAdd(node, silent = false){
+function threadAdd(node, silent = false, turnId = state.activeTurn){
+  if(turnId)node.dataset.turnId=turnId;
   const scroll = bThread.scrollTop;
   $("#bEmpty")?.remove();
   if(silent){ node.setAttribute("aria-live", "off"); node.querySelectorAll(".b-msg").forEach(m=>m.style.animation="none"); }
@@ -129,7 +131,8 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   return m;
 }
 
-function addUserMsg(text, quote, skipLog,meta={}){
+function addUserMsg(text, quote, skipLog,meta={},turn={}){
+  const turnId=turn.turnId??state.activeTurn;
   if(quote){
     const qr = el("div", "b-msg user b-quote");
     qr.style.maxWidth = "100%";
@@ -140,12 +143,13 @@ function addUserMsg(text, quote, skipLog,meta={}){
     qr.textContent = "「" + firstChars(quote, 50) + "」";
     const source=meta.sources?.find(s=>s.text===quote);
     if(source){qr.tabIndex=0;qr.setAttribute('role','button');qr.title='回到资料原文';const open=()=>openReference(source.id,source.chapter,source.block).catch(e=>showToast(e.message));qr.addEventListener('click',open);qr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});}
-    threadAdd(qr);
+    threadAdd(qr,false,turnId);
   }
   const message=el('div','b-msg user');
   setChatBody(message, text);
   addSourceButtons(message,[...(meta.sources||[]),...(meta.attachments||[]).map(a=>({...a,chapter:0,block:0}))]);
-  threadAdd(userRow(message));
+  addTurnControl(message,turnId,turn.version||0);
+  threadAdd(userRow(message),false,turnId);
   if(!skipLog) return logExchange("user", { text, quote: quote || null, meta: { kind: "request" } });
 }
 

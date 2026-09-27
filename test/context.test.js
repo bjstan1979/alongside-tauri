@@ -187,3 +187,32 @@ test('compaction records HTTP refusal metadata once without archive or retry',as
  archive:()=>assert.fail(),onSummaryError:d=>logs.push(d),summarize:async()=>{calls++;return readSummaryResponse(new Response(JSON.stringify({error:{code:'CONTENT_BLOCKED'}}),{status:400,headers:{'x-request-id':'req-test'}}));}}),e=>e.code==='SUMMARY_BLOCKED');
  assert.equal(calls,1);assert.equal(logs.length,1);assert.equal(logs[0].http_status,400);assert.equal(logs[0].provider_code,'CONTENT_BLOCKED');assert.equal(logs[0].request_id,'req-test');
 });
+
+test('whole-turn withdrawal revokes archives, invalidates views, restores roles, and preserves independent blocking',async()=>{
+ const db=new DatabaseSync(':memory:'),routes=new Map();let busy=false;
+ try{
+  db.exec(`CREATE TABLE notes(user TEXT,note_uid TEXT,session TEXT);INSERT INTO notes VALUES('alice','n','s');CREATE TABLE state(key TEXT,value TEXT);CREATE TABLE messages(id INTEGER PRIMARY KEY,user TEXT,session TEXT,role TEXT,text TEXT,turn_id TEXT);INSERT INTO messages VALUES(1,'alice','s','user','withdraw me','t'),(2,'alice','s','assistant','tool call','t'),(3,'alice','s','tool','tool result','t'),(4,'alice','s','assistant','answer','t'),(5,'alice','s','user','keep me','keep');`);
+  const store=installContext({db,route:(m,p,f)=>routes.set(m+' '+p,f),readBody:async b=>JSON.stringify(b),json:(_r,status,data)=>({status,data}),isBusy:()=>busy});
+  const api=(method,suffix,body={},USER='alice')=>{const u=new URL('http://test/api/context'+suffix);return routes.get(method+' '+u.pathname)({USER,u,req:body,res:{setHeader(){}}});};
+  const scope={note_uid:'n',session:'s'},arch=store.archive('alice','n','chat:s',[{role:'user',content:'withdraw me'}]);
+  assert.equal((await api('POST','/view',{...scope,version:0,last_id:5,messages:[{role:'assistant',content:'summary of withdraw me',_context:arch,_contextVersion:3}]})).status,200);
+  busy=true;assert.equal((await api('POST','/turn',{...scope,turn_id:'t',withdrawn:true,expected_version:0})).status,409);busy=false;
+  assert.equal((await api('POST','/turn',{...scope,turn_id:'t',withdrawn:true,expected_version:0},'bob')).status,409);
+  assert.equal((await api('POST','/turn',{...scope,turn_id:'t',withdrawn:true,expected_version:0})).status,200);
+  let loaded=(await api('GET','?note_uid=n&session=s')).data;
+  assert.equal(loaded.epoch,1);assert.deepEqual(loaded.history,[]);assert.deepEqual(loaded.messages.map(m=>m.text),['keep me']);
+  assert.throws(()=>store.read('alice','n','chat:s',arch),/不存在/);
+  assert.equal((await api('POST','/archive',{...scope,expected_epoch:0,messages:[{role:'user',content:'stale archive'}]})).status,409);
+  assert.equal((await api('POST','/view',{...scope,version:loaded.version,expected_epoch:0,last_id:5,messages:[{role:'user',content:'stale summary'}]})).status,409);
+  assert.equal((await api('POST','/turn',{...scope,turn_id:'t',withdrawn:false,expected_version:0})).status,409);
+  assert.equal((await api('POST','/turn',{...scope,turn_id:'t',withdrawn:false,expected_version:1})).status,200);
+  loaded=(await api('GET','?note_uid=n&session=s')).data;assert.equal(loaded.messages.length,5);assert.deepEqual(loaded.history,[]);
+  const newArchive=store.archive('alice','n','chat:s',[{role:'user',content:'withdraw me'}]);assert.notEqual(arch,newArchive);assert.ok(store.read('alice','n','chat:s',newArchive).text.includes('withdraw me'));
+  await api('POST','/exclude-turn',{...scope,turn_id:'t'});
+  await api('POST','/turn',{...scope,turn_id:'t',withdrawn:true,expected_version:2});
+  const restored=await api('POST','/turn',{...scope,turn_id:'t',withdrawn:false,expected_version:3});assert.equal(restored.data.blocked,true);
+  assert.deepEqual((await api('GET','?note_uid=n&session=s')).data.messages.map(m=>m.text),['keep me']);
+  assert.equal(db.prepare('SELECT count(*) n FROM messages').get().n,5);
+  createContextStore(db);assert.equal(db.prepare('SELECT blocked FROM context_turn_controls WHERE turn_id=?').get('t').blocked,1);
+ }finally{db.close();}
+});

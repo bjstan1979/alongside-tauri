@@ -315,3 +315,9 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 
 14. Windows 桌面版打补丁/重打包流程与 wine 坑见 [desktop-windows](docs/desktop-windows.md)；对外分发前的安全检查单见 [distribution-security-review](docs/distribution-security-review.md)。
 15. 感知到变慢先跑 `node docs/benchmark-perf.js` 与 [perf-baseline](docs/perf-baseline.md) 对照，定位是编辑器挂载、服务端保存还是列表/搜索层退化。
+
+### 撤回一轮对话
+
+在自己的消息下点击“撤回本轮”，会将该轮用户消息、助手回复及工具调用移出后续模型上下文，失效包含它的摘要和旧压缩回查记录；原始消息留在数据库，对话位置显示“本轮已撤回”，可点击“恢复本轮”。刷新、重启和其他设备也会读取这个状态。正在生成或处理本篇任务时，请先等待结束。
+
+撤回不撤销已经发生的笔记修改、任务、长期记忆或其他轮次的消息；恢复手动撤回也不会解除独立的模型服务拦截。缺少轮次标识的旧消息不猜测归组。

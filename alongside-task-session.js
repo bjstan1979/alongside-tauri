@@ -23,13 +23,14 @@ function createTaskSession({db,now=Date.now}){
   }
   return {
     enabled,owner,drain,
+    generating:(u,n)=>[...live(u,n).values()].some(v=>v.generating)||wakes.has(key(u,n)),
     allowed:(u,n)=>!!db.prepare('SELECT allow_ai_wake FROM task_preferences WHERE user=? AND note_uid=?').get(u,n)?.allow_ai_wake,
     preferences(u,n,value){owner(u,n);if(value!==undefined){if(typeof value!=='boolean')bad('唤醒权限无效。',400);db.prepare('INSERT INTO task_preferences VALUES(?,?,?) ON CONFLICT(user,note_uid) DO UPDATE SET allow_ai_wake=excluded.allow_ai_wake').run(u,n,+value);}return {allow_ai_wake:this.allowed(u,n)};},
     foreground(u,b){
       if(!enabled)return {ok:true};
-      // Untouched workspaces have no schedulable task, hence no wake to race.
+      // Track generating leases even before the first save, so withdrawal cannot race an unsaved conversation.
       const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(u,b.note_uid);
-      if(!n)return {ok:true};owner(u,b.note_uid,b.session);
+      if(n)owner(u,b.note_uid,b.session);
       if(typeof b.client_id!=='string'||b.client_id.length>100)bad('窗口身份无效。',400);
       const k=key(u,b.note_uid),entries=live(u,b.note_uid);
       if(b.action==='release'){entries.delete(b.client_id);return {ok:true};}
@@ -37,7 +38,7 @@ function createTaskSession({db,now=Date.now}){
       if(b.action==='acquire'&&active)bad('本篇的定时回应正在收尾，请稍后再发送；输入已保留。');
       if(b.action==='acquire'&&[...entries].some(([c,v])=>c!==b.client_id&&v.generating))bad('另一个窗口正在回应这篇笔记，请稍后再试。');
       if(!['acquire','heartbeat'].includes(b.action))bad('操作无效。',400);
-      entries.set(b.client_id,{busy:b.action==='acquire'||b.busy===true||!!n.wake_page_id&&b.page_id===n.wake_page_id,generating:b.action==='acquire'||b.generating===true,until:now()+90000});leases.set(k,entries);
+      entries.set(b.client_id,{busy:b.action==='acquire'||b.busy===true||!!n?.wake_page_id&&b.page_id===n.wake_page_id,generating:b.action==='acquire'||b.generating===true,until:now()+90000});leases.set(k,entries);
       if(!active&&b.action==='acquire')drain(u,b.note_uid,b.session);
       return {ok:true,wake_active:!!active};
     },

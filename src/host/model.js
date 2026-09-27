@@ -60,6 +60,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const sysPrompt=freshPrompt();
   const tools=options.noTools?[]:options.readOnly?TOOLS.filter(t=>DISCUSSION_TOOLS.has(t.function.name)):TOOLS;
   const client=contextClient(c,contextIdentity,options.session||state.session,requestCtrl.signal);
+  await client.verify();
   let remainingSummaries=12;
   const reduce=async messages=>{
     try{return await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...client,maxCalls:remainingSummaries,
@@ -103,6 +104,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   if(!options.continuation&&!options.noTools&&historyProjection.isCurrentTimeQuestion(userText)){
     releaseRequest();return {toolCalls:[{id:'clock-'+createClientId(),type:'function',function:{name:'get_current_time',arguments:'{}'}}],body:'',baseHistory,reasoning:''};
   }
+  await client.verify();
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
