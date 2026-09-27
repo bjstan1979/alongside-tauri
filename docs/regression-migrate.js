@@ -9,7 +9,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
-const FILES = ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-skills.js','alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-bridge.js'];
+const FILES = ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-bridge.js'];
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => { ok ? pass++ : (fail++, console.error("  ✗ " + name + (detail ? " —— " + detail : ""))); if(ok) console.log("  ✓ " + name); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
