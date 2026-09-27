@@ -17,7 +17,7 @@
 | `model`、`model-config`、`prompts` | 模型请求/SSE/历史、配置、上下文和提示词 |
 | `context` | 前台阅读记忆、版本化缓存与原始记录回查；预算和压缩算法与后台任务共用 |
 | `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
-| `agreement`、`alongside-core.js` | 按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
+| `agreement`、`alongside-core.js` | 固定全局相处规则（COMPANION_FOUNDATION，供聊天/发酵/任务共用）、按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
 | `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、笔记列表、双向链接 |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
@@ -94,3 +94,16 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 数据库、模型上下文和“加入笔记”保留原始 Markdown，不能从渲染后的 `innerText` 回写。
 流式内容每动画帧最多更新一次，完成/停止/报错时取消尚未执行的渲染，避免覆盖消息尾部操作。
 `npm run test:chat-markdown` 用隔离桥接与真实 Chrome 检查渲染、流式/停止、历史恢复、原文收录、安全和窄屏昼夜显示；不调用真实模型或写生产数据。
+
+## 固定相处基础与自定义人格
+
+`alongside-core.js` 的 `COMPANION_FOUNDATION` 是跨用户、跨笔记的固定系统规则：事实归属、具体纠错、未知动机边界、陪伴分寸、不确定性及行动能力边界。此处不放年龄、性别、昵称、亲昵程度或某段关系的私人约定。
+
+- `prompts.buildSystemPrompt` 每轮加入固定基础，再拼接笔记人格和操作规则；模板、手写人格、空白/重置及旧本地人格都不能从请求中移除它。人格文本按 JSON 字符串传入，并明确低于固定基础。
+- `fermentContext`、`createTaskSession.prepare` 共享同一常量。唤醒的人格与长期记忆按 `(user, note_uid)` 读取，不能回退到其他笔记或旧账号全局记忆。
+- 独立研究任务也加入固定基础，但不继承陪伴者的人格和记忆。旧任务检查点恢复时补上固定规则；它们仍受后台任务自己的工具边界约束。
+- 设置界面只编辑个性层；已有自定义文本不做自动迁移或删除。系统提示的优先级表达不等于对模型行为的绝对保证。
+
+验证：`npm run build:host`、`npm run test:deps`、`npm run test:identity`、`node --test test/tasks.test.js test/ferment.test.js`。身份回归通过隔离 Chrome 捕获真实请求，检查三种模板、自定义冲突文本、重置及其他用户仍携带固定基础；不使用生产会话或付费模型调用。
+
+发布：前端需加载新构建，后台服务需重新启动才能载入新共享规则；Windows 安装版需要包含新文件的安装包。仅修改源码/构建不代表既有 Windows 进程已更新。

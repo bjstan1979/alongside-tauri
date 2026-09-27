@@ -32,13 +32,13 @@ test('background completion is delivered once to original session without a mode
 });
 test('wake retains main memory, identity and tools while forbidding recursion and waiting for foreground',async t=>{
   let requests=0;const f=fixture(t,{mainSession:true,generate:async(_u,b)=>{
-    requests++;assert.ok(b.messages[0].content.includes('知微'));assert.ok(b.messages[0].content.includes('长期偏好原文'));
+    requests++;assert.ok(b.messages[0].content.includes(require('../alongside-core.js').COMPANION_FOUNDATION));assert.equal(b.messages[0].content.split('【用户意图与陪伴方式').length,2);assert.doesNotMatch(b.messages[0].content,/不可串入/);assert.ok(b.messages[0].content.includes('知微'));assert.ok(b.messages[0].content.includes('长期偏好原文'));
     assert.ok(b.messages.some(m=>m.content?.split('\n【历史消息')[0]==='以前讨论的原始想法'));assert.ok(b.messages.some(m=>m.content?.split('\n【历史消息')[0]==='原来的回答'));
     assert.ok(!b.messages.some(m=>m.content?.startsWith('已隔离的内容')));
     assert.ok(b.tools.some(t=>t.function.name==='task_status'));assert.ok(!b.tools.some(t=>['task_manage','edit_workspace'].includes(t.function.name)));
     return final('沿着刚才的想法继续，而不是研究报告。');
   }});
-  f.db.exec(`INSERT INTO companion_profiles VALUES('alice','知微','温和具体');INSERT INTO memories VALUES('alice','长期偏好原文');
+  f.db.exec(`INSERT INTO companion_profiles VALUES('alice','other-note','不可串入名字','不可串入人格'),('alice','alice-note','知微','温和具体');INSERT INTO memories VALUES('alice','不可串入全局记忆');INSERT INTO companion_memories VALUES('alice','other-note','不可串入记忆'),('alice','alice-note','长期偏好原文');
     INSERT INTO messages(user,session,role,text,meta,turn_id) VALUES('alice','alice-session','user','以前讨论的原始想法','{}','u1'),('alice','alice-session','assistant','原来的回答','{"kind":"response"}','u1'),('alice','alice-session','user','已隔离的内容','{}','blocked');
     INSERT INTO context_excluded_turns VALUES('alice','alice-note','alice-session','blocked',0);`);
   const a=await f.create({execution_mode:'wake'}),lease={note_uid:'alice-note',session:'alice-session',client_id:'window-a'};
@@ -159,13 +159,14 @@ function fixture(t,options={}){
   const db=new DatabaseSync(':memory:'),routes=new Map();let clock=1_800_000_000_000,worker;
   db.exec(`CREATE TABLE notes(note_uid TEXT,user TEXT,title TEXT,content_md TEXT,version INTEGER);
     INSERT INTO notes VALUES('alice-note','alice','原笔记','固定正文',3),('bob-note','bob','私密','不能读取',1);
-    CREATE TABLE companion_profiles(user TEXT,name TEXT,persona TEXT);
+    CREATE TABLE companion_profiles(user TEXT,note_uid TEXT,name TEXT,persona TEXT);
     CREATE TABLE note_agreements(user TEXT,note_uid TEXT,audience TEXT,intent TEXT,preserve TEXT,next_step TEXT);`);
   const shared={db,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async req=>JSON.stringify(req),json:(res,status,data)=>({status,data})};
   if(options.mainSession)db.exec(`ALTER TABLE notes ADD COLUMN session TEXT;UPDATE notes SET session=user||'-session';
     CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT,session TEXT,role TEXT,text TEXT,quote TEXT,meta TEXT,turn_id TEXT,tool_call_id TEXT,tool_name TEXT,tool_calls_json TEXT,status TEXT,client_id TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE UNIQUE INDEX message_client ON messages(user,client_id);
-    CREATE TABLE memories(user TEXT,content TEXT);`);
+    CREATE TABLE memories(user TEXT,content TEXT);
+    CREATE TABLE companion_memories(user TEXT,note_uid TEXT,content TEXT);`);
   installReferences(shared);
   const boot=()=>worker=installTasks({...shared,now:()=>clock,interval:0,retryDelay:1,connected:()=>true,generate:async()=>final('# 研究成果\n\n**结论**'),...options});boot();
   t.after(()=>{worker.close();db.close();});
@@ -197,18 +198,20 @@ test('background task receives frozen intent and deliverable priority over chat 
   let seen=false;
   const f=fixture(t,{generate:async(_u,b)=>{
     const sys=b.messages[0].content;
-    assert.ok(sys.startsWith('【用户意图与陪伴方式'));
+    assert.ok(sys.startsWith(require('../alongside-core.js').COMPANION_FOUNDATION));
+    assert.ok(sys.includes('【用户意图与陪伴方式'));
     assert.ok(sys.includes('认识选择的代价'));
     assert.ok(sys.includes('【本篇陪伴方式：先听我说】'));
     assert.ok(sys.includes('用户明确安排的任务指令优先于聊天陪伴方式'));
     assert.ok(sys.includes('独立的后台研究执行者'));
     assert.ok(!sys.includes('无论如何直接改正文'));
     assert.ok(!sys.includes('知微'));
+    assert.ok(sys.includes(require('../alongside-core.js').COMPANION_FOUNDATION));
     seen=true;return final('任务报告');
   }});
   for(const field of ['writing_now','writing_intent','companion_role'])f.db.exec('ALTER TABLE note_agreements ADD COLUMN '+field+" TEXT DEFAULT ''");
   f.db.prepare('INSERT INTO note_agreements(user,note_uid,writing_now,writing_intent,companion_role) VALUES(?,?,?,?,?)').run('alice','alice-note','自由与独处','认识选择的代价','先听我说');
-  f.db.prepare('INSERT INTO companion_profiles VALUES(?,?,?)').run('alice','知微','无论如何直接改正文');
+  f.db.prepare('INSERT INTO companion_profiles VALUES(?,?,?,?)').run('alice','alice-note','知微','无论如何直接改正文');
   const task=await f.create();await f.api('POST','tasks/run',{id:task.data.id});await f.worker.tick();
   assert.ok(seen);assert.equal(f.db.prepare('SELECT status FROM task_runs').get().status,'completed');
   assert.equal(f.db.prepare('SELECT content_md FROM notes WHERE user=?').get('alice').content_md,'固定正文');

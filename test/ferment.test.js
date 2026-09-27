@@ -383,7 +383,7 @@ test('发酵：同一会话继承人格、专属记忆和完整角色历史，�
  put.run('user','最早的一次重要纠正','first');for(let i=0;i<45;i++)put.run(i%2?'user':'assistant','这段关系中的第'+i+'次交流','t'+i);
  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value=Date.now()+3600000;await h.tick();
  const messages=h.handlers.generateCalls[0].opts.messages;assert.ok(messages.some(m=>m.role==='user'&&m.content.startsWith('最早的一次重要纠正')));assert.ok(messages.some(m=>m.role==='assistant'&&m.content==='这段关系中的第0次交流'));
- assert.match(messages[0].content,/当前同伴/);assert.match(messages[0].content,/我们的专属相处约定/);assert.doesNotMatch(JSON.stringify(messages),/不可串入的人格|别的关系记忆|用户在写一部关于记忆的小说/);h.mod.close();h.db.close();
+ assert.ok(messages[0].content.includes(require('../alongside-core.js').COMPANION_FOUNDATION));assert.match(messages[0].content,/当前同伴/);assert.match(messages[0].content,/我们的专属相处约定/);assert.doesNotMatch(JSON.stringify(messages),/不可串入的人格|别的关系记忆|用户在写一部关于记忆的小说/);h.mod.close();h.db.close();
 });
 
 test('发酵：作者归属由消息角色决定，核对可修正文措辞但不能改原文和角色',async()=>{

@@ -3,7 +3,7 @@ const {currentTimePrompt}=require('./alongside-history.js');
 // Persistent, note-scoped jobs. Independent workers are read-only; explicit
 // companion wakes publish original-session replies and a dedicated page only.
 const crypto=require('node:crypto');
-const {writingIntentPrompt}=require('./alongside-core.js');
+const {writingIntentPrompt,COMPANION_FOUNDATION}=require('./alongside-core.js');
 const dns=require('node:dns').promises;
 const {isIP}=require('node:net');
 const http=require('node:http'),https=require('node:https');
@@ -208,7 +208,9 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
         cp.pending=null;cp.cursor=0;
       }else messages[0].content=sys+(snap.previous?'\n这是周期任务；先用 read_previous 阅读上次成果，再整理本次新增 / 变化与修正 / 仍待核实。上次完成时间：'+new Date(snap.previous.finished_at).toISOString():'')+(t.parent_run_id?'\n这是基于既有成果的继续研究，原报告作为参考材料。':''); // Drop old companion identity, retain workflow.
       // Resumed pre-upgrade runs retain their fixed snapshot, but adopt the new priority boundary.
-      if(!messages[0].content.startsWith('【用户意图与陪伴方式')) messages[0].content=writingIntentPrompt(snap.agreement,{background:true})+'\n\n'+messages[0].content;
+      if(!messages[0].content.includes('【用户意图与陪伴方式')) messages[0].content=writingIntentPrompt(snap.agreement,{background:true})+'\n\n'+messages[0].content;
+      // Reapply the fixed foundation to resumed pre-upgrade checkpoints as well.
+      if(!messages[0].content.includes(COMPANION_FOUNDATION)) messages[0].content=COMPANION_FOUNDATION+'\n\n'+messages[0].content;
       if(!messages[0].content.endsWith(MEMORY_RULE))messages[0].content+='\n'+MEMORY_RULE;
       checkpoint(cp.pending?'tools':cp.final?'final':'ready');
       for(;;){
