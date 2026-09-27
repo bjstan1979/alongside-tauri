@@ -359,10 +359,10 @@ test('发酵：选择来源编号后由服务器填入原句，网页编号保�
  h.handlers.generate=async(u,o,...rest)=>{
   const input=JSON.parse(o.messages.at(-1).content);if(input.phase==='search_plan')return original(u,o,...rest);
   assert.ok(input.quotes.every(q=>input.signals.note_slice.includes(q.text)));
-  return {choices:[{message:{content:JSON.stringify({trace:'下次可以观察什么',association:{title:'记忆的细节',body:'一个具体的新观察。',old_source_id:input.quotes[0].id,web_source_id:'w1',old_quote:'模型偷偷改写的文本',new_url:'https://wrong.example'}})}}]};
+  return {choices:[{message:{content:JSON.stringify({trace:'下次可以观察什么',association:{title:'记忆的细节',body:'一个具体的新观察（w1）。',old_source_id:input.quotes[0].id,web_source_id:'w1',old_quote:'模型偷偷改写的文本',new_url:'https://wrong.example'}})}}]};
  };
  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:true}});h.clock.value+=31*60000;await h.tick();
- const item=h.db.prepare('SELECT * FROM note_ferment').get();assert.equal(item.old_quote,'**当时的约定**：下次重逢记得这件小事。');assert.equal(item.new_url,'https://example.com/source');assert.equal(item.new_title,'真实标题');h.mod.close();h.db.close();
+ const item=h.db.prepare('SELECT * FROM note_ferment').get();assert.equal(item.old_quote,'**当时的约定**：下次重逢记得这件小事。');assert.equal(item.new_url,'https://example.com/source');assert.equal(item.new_title,'真实标题');assert.equal(item.body,'一个具体的新观察。');h.mod.close();h.db.close();
 });
 
 test('发酵：杜撰编号不能靠其他合法字段绕过，前轮联想进入去重材料',async()=>{
@@ -422,4 +422,18 @@ test('发酵：沿用当前会话的压缩视图和新增消息，保留摘要�
  const {fermentContext}=require('../alongside-ferment-context.js');const n=h.db.prepare("SELECT * FROM notes WHERE note_uid='n-1'").get();const context=fermentContext(h.db,'owner',n,h.clock.value);const text=JSON.stringify(context.messages);
  assert.match(text,/助手曾提出一种解释，用户并未认同/);assert.match(text,/新的纠正/);assert.doesNotMatch(text,/已经进入摘要的旧消息|排除内容/);
  h.db.exec("UPDATE context_bindings SET note_uid='n-2'");assert.throws(()=>fermentContext(h.db,'owner',n,h.clock.value),/不属于当前陪伴者/);h.mod.close();h.db.close();
+});
+
+test('发酵：重复疑问没有新证据时暂不带回，原联想和思考痕迹保持不变',async()=>{
+ const h=harness();await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();
+ const before=h.db.prepare('SELECT trace FROM note_ferment_config').get().trace;
+ h.handlers.review=async(u,o)=>{const input=JSON.parse(o.messages.at(-1).content);assert.equal(input.previous.length,1);assert.equal(input.previous[0].title,'联想1');return {choices:[{message:{content:'{"decision":"reject","reason":"no_new_evidence"}'}}]};};
+ h.clock.value+=2*3600000;await h.tick();assert.equal(h.db.prepare('SELECT count(*) n FROM note_ferment').get().n,1);assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'no_association');assert.equal(h.db.prepare('SELECT trace FROM note_ferment_config').get().trace,before);h.mod.close();h.db.close();
+});
+
+test('发酵：引语核对保留原始说话者，不能把后来多次助手复述当成人类从未说过',async()=>{
+ const h=harness();const put=h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner','s-1',?,?,?)");put.run('user','我说过“允许分歧存在”，但没有认可另一个产品主张。','human');for(let i=0;i<5;i++)put.run('assistant','我复述“允许分歧存在”，并提出“终极粘性”这个主张。','a'+i);
+ h.handlers.generate=async(u,o)=>{const input=JSON.parse(o.messages.at(-1).content);return {choices:[{message:{content:JSON.stringify({trace:'查明观点归属',association:{title:'两句话',body:'我想到“允许分歧存在”和“终极粘性”的区别。',old_source_id:input.quotes[0].id}})}}]};};
+ h.handlers.review=async(u,o)=>{const evidence=JSON.parse(o.messages.at(-1).content).known_quotations;assert.deepEqual([...new Set(evidence.find(e=>e.quote==='允许分歧存在').matches.map(m=>m.speaker))],['human','agent']);assert.ok(evidence.find(e=>e.quote==='终极粘性').matches.every(m=>m.speaker==='agent'));return {choices:[{message:{content:'{"decision":"keep"}'}}]};};
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value=Date.now()+3600000;await h.tick();assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs').get().outcome,'generated');h.mod.close();h.db.close();
 });
