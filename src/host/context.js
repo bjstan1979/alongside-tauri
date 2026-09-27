@@ -2,7 +2,7 @@
 import context from '../../alongside-context.js';
 import { apiFetch } from './bridge.js';
 import { dlogErr } from './logging.js';
-import { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } from './model-config.js';
+import { compressionConfig, cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } from './model-config.js';
 import { state, workspaceScope } from './state.js';
 const {compact,wireMessages,MEMORY_RULE,SUMMARY_TOKENS,readSummaryResponse}=context;
 const pendingExclusions=new Map();
@@ -20,7 +20,7 @@ function contextClient(c,identity,session,signal){
     archive:async messages=>(await post('/archive',{messages})).id,
     onSummaryError:details=>dlogErr('context-summary',JSON.stringify(details)),
     summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
-      ensure();const res=await apiFetch(modelEndpoint(c),{method:'POST',headers:modelHeaders(c),signal,timeoutMs:180000,body:JSON.stringify({model:c.model,...modelThinkingParams(c),messages:modelMessages(c,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
+      ensure();const selected=compressionConfig(c);const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal,timeoutMs:180000,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
       const data=await readSummaryResponse(res);ensure();return data;
     },
   };

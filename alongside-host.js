@@ -3777,6 +3777,20 @@
       return {};
     }
   }
+  function compressionConfig(c) {
+    const s = c.compression;
+    if (!s?.enabled) return c;
+    if (!["openai", "antigravity"].includes(s.provider) || !s.model?.trim()) throw new Error("\u8BF7\u8865\u5168\u538B\u7F29\u6A21\u578B\u914D\u7F6E\u3002");
+    if (s.provider === "openai") {
+      let url;
+      try {
+        url = new URL(s.base);
+      } catch {
+      }
+      if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || !s.key?.trim()) throw new Error("\u8BF7\u586B\u5199\u6709\u6548\u7684\u538B\u7F29\u6A21\u578B\u63A5\u53E3\u5730\u5740\u548C API Key\u3002");
+    }
+    return { provider: s.provider, base: s.base?.trim() || "", key: s.key?.trim() || "", model: s.model.trim(), reasoning_effort: s.reasoning_effort || "" };
+  }
   function useRealAPI() {
     const c = cfg();
     if (c.provider === "antigravity") return !!c.model;
@@ -9577,7 +9591,8 @@ ${md2}
       onSummaryError: (details) => dlogErr("context-summary", JSON.stringify(details)),
       summarize: async (messages, { maxTokens = SUMMARY_TOKENS } = {}) => {
         ensure();
-        const res = await apiFetch(modelEndpoint(c), { method: "POST", headers: modelHeaders(c), signal, timeoutMs: 18e4, body: JSON.stringify({ model: c.model, ...modelThinkingParams(c), messages: modelMessages(c, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
+        const selected = compressionConfig(c);
+        const res = await apiFetch(modelEndpoint(selected), { method: "POST", headers: modelHeaders(selected), signal, timeoutMs: 18e4, body: JSON.stringify({ model: selected.model, ...modelThinkingParams(selected), messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
         const data = await readSummaryResponse(res);
         ensure();
         return data;
@@ -21356,7 +21371,15 @@ ${md2}
       });
     });
   }
+  function syncCompressionForm() {
+    $("#cfgSummaryFields").hidden = $("#cfgSummaryMode").value !== "custom";
+    const google = $("#cfgSummaryProvider").value === "antigravity";
+    $("#cfgSummaryAPI").hidden = google;
+    $("#cfgSummaryGoogle").hidden = !google;
+  }
   function bindSettings() {
+    $("#cfgSummaryMode").addEventListener("change", syncCompressionForm);
+    $("#cfgSummaryProvider").addEventListener("change", syncCompressionForm);
     $("#settingsBtn").addEventListener("click", (e) => {
       e.stopPropagation();
       $("#notesPanel").classList.remove("open");
@@ -21375,6 +21398,11 @@ ${md2}
         $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
         $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
         $("#cfgThinking").value = modelThinkingParams(c).reasoning_effort || "";
+        const compression = c.compression || {};
+        $("#cfgSummaryMode").value = compression.enabled ? "custom" : "inherit";
+        $("#cfgSummaryProvider").value = compression.provider === "antigravity" ? "antigravity" : "openai";
+        for (const [id, key] of [["Base", "base"], ["Key", "key"], ["Model", "model"], ["Thinking", "reasoning_effort"]]) $("#cfgSummary" + id).value = compression[key] || "";
+        syncCompressionForm();
         syncProviderForm();
       }
       showSettingsView(name50);
@@ -21398,9 +21426,24 @@ ${md2}
         showToast("\u5F53\u524D\u6A21\u578B\u4E0D\u652F\u6301\u8FD9\u4E2A\u601D\u8003\u7B49\u7EA7\uFF0C\u8BF7\u9009\u62E9\u9ED8\u8BA4\u6216\u53EF\u7528\u7B49\u7EA7");
         return;
       }
+      const compression = {
+        enabled: $("#cfgSummaryMode").value === "custom",
+        provider: $("#cfgSummaryProvider").value,
+        base: $("#cfgSummaryBase").value.trim(),
+        key: $("#cfgSummaryKey").value.trim(),
+        model: $("#cfgSummaryModel").value.trim(),
+        reasoning_effort: $("#cfgSummaryThinking").value
+      };
+      try {
+        compressionConfig({ compression });
+      } catch (e) {
+        showToast(e.message);
+        return;
+      }
       localStorage.setItem("alongside.cfg", JSON.stringify({
         ...previous,
         provider,
+        compression,
         base: $("#cfgBase").value.trim(),
         key: $("#cfgKey").value.trim(),
         model: google ? selected : $("#cfgModel").value.trim(),

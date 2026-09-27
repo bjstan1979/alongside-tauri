@@ -58,3 +58,11 @@
 摘要失败诊断写入 `context-summary`：记录 `phase`/`stage`、可得的 `http_status`、提供商 `provider_code`/`provider_type`、`request_id`、`finish_reason`、`refusal_present`、`blocked_signal` 和调用序号/输出预算。非成功 HTTP、JSON error、finish_reason、refusal 保持可区分；非 JSON 错误只保留格式和关键词匹配来源。响应头优先读取 x-request-id/request-id，其次 JSON request_id。标识字段限 64 字符的字母、数字与 `_.:-`，排除 sk- 类密钥形态；不保存完整错误 message、refusal 文本、响应正文、聊天/思考内容、请求头或配置。请求尚未返回响应时只记 request_or_provider_error，不伪造 HTTP 状态。后台提供者未提供的传输字段保持缺失。
 
 这些字段描述应用观察到的响应位置，不证明提供商内部在输入或输出的哪一层做了审核。历史版本丢弃的响应无法追补。隔离 Chrome 验证 HTTP 拒绝的状态/阶段/request_id 实际落库且错误回显正文不落库；模拟 JSON/finish/refusal、非 JSON、一次拒绝不重试及不归档由单元测试覆盖。
+
+## 独立压缩模型设置
+
+模型参数新增“压缩模型”：默认沿用聊天模型，可选单独配置 OpenAI 兼容接口（地址、Key、模型 ID、思考等级）或已授权的 Google Antigravity（模型 ID、思考等级）。配置保存在当前浏览器 `alongside.cfg.compression`；同该浏览器的聊天模型设置一样，不按笔记保存，不随数据库备份迁移。关闭单独配置保留表单内容以便再次启用。
+
+只有前台聊天的阅读记忆分段整理使用该配置。聊天正文、工具续轮及后台任务继续各自的模型配置，后台任务不读取浏览器凭据。界面明确待整理历史分段将发送给独立模型服务；启用时校验必填字段和接口 URL。独立请求不继承聊天 API Key 或思考等级，默认输出预算仍为 16384。整理失败不自动切换服务；原有非审核截断等最多一次同服务简短重试保留。保存配置引起正在整理的请求归属检查失败时，旧请求不能覆盖当前记忆。
+
+验证：compression-config 单元覆盖默认沿用、独立凭据、Google OAuth 路由、缺失/不合法配置；context 浏览器回归覆盖表单保存与刷新、不同 endpoint/model/Authorization 的真实请求、恢复沿用、独立服务拒绝只请求一次且不回退聊天模型。所有请求均用隔离模拟响应，未使用生产聊天或真实模型服务。

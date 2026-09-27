@@ -5,6 +5,18 @@ function cfg(){
   try{ return JSON.parse(localStorage.getItem("alongside.cfg") || "{}"); }catch(e){ return {}; }
 }
 
+// Explicit opt-in; do not mix chat credentials or reasoning settings into another provider.
+function compressionConfig(c){
+  const s=c.compression;
+  if(!s?.enabled)return c;
+  if(!['openai','antigravity'].includes(s.provider)||!s.model?.trim())throw new Error('请补全压缩模型配置。');
+  if(s.provider==='openai'){
+    let url;try{url=new URL(s.base);}catch{}
+    if(!url||!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||!s.key?.trim())throw new Error('请填写有效的压缩模型接口地址和 API Key。');
+  }
+  return {provider:s.provider,base:s.base?.trim()||'',key:s.key?.trim()||'',model:s.model.trim(),reasoning_effort:s.reasoning_effort||''};
+}
+
 function useRealAPI(){
   const c = cfg();
   if(c.provider === 'antigravity') return !!c.model;
@@ -32,7 +44,7 @@ function modelMessages(c,messages){
   flush();return out;
 }
 
-export { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams, useRealAPI };
+export { compressionConfig, cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams, useRealAPI };
 
 
 
