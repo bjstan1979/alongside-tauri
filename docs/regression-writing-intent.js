@@ -56,7 +56,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
       const sys=requests.at(-1).messages[0].content;
       assert.ok(sys.includes(role.behavior));assert.ok(sys.includes('不是求结论，而是看清自己的选择'));
       assert.ok(sys.indexOf('当前用户明确请求优先于已保存约定')<sys.indexOf('每次都主动追问'));
-      assert.ok(sys.includes('人格仅提供不冲突的措辞、语气偏好'));
+      assert.ok(sys.includes('人格定义这位陪伴者的性格与相处角色'));
       assert.equal(await page.evaluate(()=>workspaceHTML()),before);
     }
     console.log('PASS: six behaviors reach actual requests, legacy retained, persona priority and dynamic name');

@@ -223,6 +223,14 @@ db.exec(`
     version INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY(user, note_uid)
   );
+  CREATE TABLE IF NOT EXISTS companion_memories (
+    user TEXT NOT NULL,
+    note_uid TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    version INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY(user, note_uid)
+  );
   CREATE TABLE IF NOT EXISTS note_agreements (
     user TEXT NOT NULL,
     note_uid TEXT NOT NULL,
@@ -444,6 +452,8 @@ function deleteNote(USER, { note_uid, id }){
   /* 修订账本级联删（与笔记硬删策略一致） */
   db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
+  db.prepare("DELETE FROM companion_memories WHERE note_uid=? AND user=?").run(String(note_uid), USER);
+  db.prepare("DELETE FROM companion_profiles WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare('DELETE FROM note_pages WHERE note_uid=? AND user=?').run(String(note_uid),USER);
   const disposable=db.prepare('SELECT reference_id FROM note_references WHERE user=? AND note_uid=? AND shared=0').all(USER,String(note_uid));
   for(const table of ['note_references','task_runs','planned_tasks','task_notifications','task_preferences','context_views','context_bindings','context_excluded_turns'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
@@ -645,7 +655,7 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
   writeWake:(t,r,text,at)=>{
     const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=? AND session=?').get(t.user,t.note_uid,t.origin_session);
     if(!n)throw Object.assign(new Error('原笔记或会话已变化。'),{status:409});
-    const p=db.prepare('SELECT name FROM companion_profiles WHERE user=?').get(t.user);
+    const p=db.prepare('SELECT name FROM companion_profiles WHERE user=? AND note_uid=?').get(t.user,t.note_uid);
     return pages.appendWake(n,r,text,p?.name,at);
   },
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
@@ -719,7 +729,53 @@ route("POST", "/api/companion-profile", async ({ req, res, USER }) => {
   return json(res,200,{name,persona,version,legacy_allowed:USER === 'owner'});
 });
 
-/* ---- 跨会话长期记忆 ---- */
+/* ---- 每本笔记就是一位陪伴者；旧账号记忆仅保留为人工整理的档案 ---- */
+route('GET', '/api/companion-memory', ({res,USER,u})=>{
+  const uid=u.searchParams.get('note_uid')||'';
+  if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid))return json(res,400,{error:'note_uid required'});
+  if(!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(USER,uid))return json(res,404,{error:'笔记尚未保存'});
+  const row=db.prepare('SELECT content,version,updated_at FROM companion_memories WHERE user=? AND note_uid=?').get(USER,uid);
+  return json(res,200,{note_uid:uid,...(row||{content:'',version:0,updated_at:null})});
+});
+route('POST', '/api/companion-memory', async ({req,res,USER})=>{
+  const b=JSON.parse(await readBody(req,128*1024));
+  if(typeof b?.content!=='string'||b.content.length>16000||!Number.isSafeInteger(b.expected_version)||b.expected_version<0)
+    return json(res,400,{error:'记忆不超过 16000 字，且需要读取后的版本号'});
+  const uid=String(b.note_uid||'');
+  if(!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(USER,uid))return json(res,404,{error:'请先保存当前笔记'});
+  const row=db.prepare('SELECT content,version FROM companion_memories WHERE user=? AND note_uid=?').get(USER,uid)||{content:'',version:0};
+  if(row.version!==b.expected_version)return json(res,409,{error:'记忆已在别处更新，请重新读取后合并',...row});
+  const version=row.version+1;
+  db.prepare("INSERT INTO companion_memories(user,note_uid,content,version) VALUES(?,?,?,?) ON CONFLICT(user,note_uid) DO UPDATE SET content=excluded.content,version=excluded.version,updated_at=datetime('now','localtime')").run(USER,uid,b.content,version);
+  return json(res,200,{ok:true,note_uid:uid,content:b.content,version});
+});
+
+// Reuse the durable messages archive, including conversations without edits.
+// Source ownership comes from saved sessions/bindings, never a caller's claim.
+route('GET','/api/companion-history',({res,USER,u})=>{
+  const uid=u.searchParams.get('note_uid')||'';
+  if(!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(USER,uid))return json(res,404,{error:'笔记尚未保存'});
+  const sessions=db.prepare('SELECT session FROM context_bindings WHERE user=? AND note_uid=? UNION SELECT session FROM notes WHERE user=? AND note_uid=? AND NOT EXISTS (SELECT 1 FROM context_bindings b WHERE b.user=notes.user AND b.session=notes.session AND b.note_uid<>notes.note_uid)').all(USER,uid,USER,uid).map(r=>r.session);
+  if(!sessions.length)return json(res,200,{messages:[],more:false,next_cursor:null});
+  const id=Number(u.searchParams.get('id'))||0,q=(u.searchParams.get('q')||'').trim().slice(0,200);
+  const before=Number(u.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
+  const offset=Math.max(0,Math.trunc(Number(u.searchParams.get('offset'))||0));
+  const limit=clampLimit(u.searchParams.get('limit'),20,40);
+  let sql=`SELECT id,session,role,quote,text,meta,turn_id,created_at FROM messages m WHERE user=? AND session IN (${sessions.map(()=>'?').join(',')}) AND role IN ('user','assistant') AND text<>'' AND tool_calls_json IS NULL AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.note_uid=? AND e.session=m.session AND e.turn_id=m.turn_id)`;
+  const args=[USER,...sessions,uid];
+  if(id){sql+=' AND id=?';args.push(id);}else{sql+=' AND id<?';args.push(before);}
+  if(q){sql+=" AND text LIKE ? ESCAPE '\\'";args.push(literalLike(q));}
+  sql+=' ORDER BY id DESC LIMIT ?';args.push(id?1:limit+1);
+  const rows=db.prepare(sql).all(...args),more=rows.length>limit;
+  const messages=rows.slice(0,limit).map(r=>{
+    let meta={};try{meta=JSON.parse(r.meta||'{}');}catch{}
+    const start=id?offset:Math.max(0,q?r.text.indexOf(q)-100:0),size=id?12000:700;
+    return {id:r.id,role:r.role,turn_id:r.turn_id,created_at:r.created_at,page_id:meta.page_id||null,companion_name:meta.companion_name||null,text:r.text.slice(start,start+size),total:r.text.length,offset:start,next:start+size<r.text.length?start+size:null};
+  });
+  return json(res,200,{note_uid:uid,messages,more,next_cursor:more?messages.at(-1).id:null});
+});
+
+/* Compatibility archive: never injected into a companion's prompt. */
 route("GET", "/api/memory", async ({ res, USER }) => {
   const row = db.prepare("SELECT content FROM memories WHERE user = ?").get(USER);
   return json(res, 200, { content: row ? String(row.content) : "" });
@@ -1126,15 +1182,15 @@ route("POST", "/api/notes/delete", async ({ req, res, USER }) => {
 });
 route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   // 全文搜索（对话+笔记一起搜，供 AI 回答"我当时写了什么/说过什么"）
-  const { q } = JSON.parse(await readBody(req) || "{}");
+  const { q, note_uid } = JSON.parse(await readBody(req) || "{}");
   if(!q) return json(res, 400, { error: "q required" });
   const like = literalLike(q);
   const noteHits = db.prepare(
     "SELECT 'note' as kind, id, note_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 20"
   ).all(USER, like, like);
-  const msgHits = db.prepare(
-    "SELECT 'message' as kind, id, session as ref, substr(text, 1, 400) as snippet, created_at as at FROM messages WHERE user=? AND text LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 20"
-  ).all(USER, like);
+  // Companion searches only see this notebook's conversation; an unscoped library
+  // request returns documents, never all companions' private conversations.
+  const msgHits = note_uid ? db.prepare("SELECT 'message' AS kind,m.id,m.session AS ref,substr(m.text,1,400) AS snippet,m.created_at AS at FROM messages m WHERE m.user=? AND m.role IN ('user','assistant') AND m.text LIKE ? ESCAPE '\\' AND EXISTS (SELECT 1 FROM notes n WHERE n.user=m.user AND n.note_uid=? AND (n.session=m.session OR EXISTS (SELECT 1 FROM context_bindings b WHERE b.user=m.user AND b.note_uid=n.note_uid AND b.session=m.session))) AND NOT EXISTS (SELECT 1 FROM context_bindings b WHERE b.user=m.user AND b.session=m.session AND b.note_uid<>?) AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.note_uid=? AND e.session=m.session AND e.turn_id=m.turn_id) ORDER BY m.id DESC LIMIT 20").all(USER,like,String(note_uid),String(note_uid),String(note_uid)) : [];
   const pageHits=db.prepare("SELECT 'note' AS kind,n.id,n.note_uid,n.title AS ref,p.words,p.page_id,p.position AS page,substr(p.content_md,1,400) AS snippet,n.updated_at AS at FROM note_pages p JOIN notes n ON n.note_uid=p.note_uid AND n.user=p.user WHERE p.user=? AND (p.content_md LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT 20").all(USER,like,like);
   return json(res, 200, { notes: [...noteHits,...pageHits].slice(0,40), messages: msgHits });
 });

@@ -8,6 +8,7 @@ import { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } 
 import { buildSystemPrompt } from './prompts.js';
 import historyProjection from '../../alongside-history.js';
 import {acquireTaskForeground} from './task-session.js';
+import {readCompanionMemory} from './companion-memory.js';
 import { loadIdentity } from './identity.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
 import webContract from '../../alongside-web.js';
@@ -48,6 +49,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   if(!state.noteUid) state.noteUid = createNoteUid();
   const contextIdentity = workspaceScope.capture({revision:true});
   await generationRead(loadIdentity(), requestCtrl.signal);
+  await generationRead(readCompanionMemory(), requestCtrl.signal);
   const agreement = await generationRead(readNoteAgreement(contextIdentity.noteUid), requestCtrl.signal);
   requestCtrl.signal.throwIfAborted();
   if(!contextIdentity.current())

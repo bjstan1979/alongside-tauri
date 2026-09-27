@@ -83,13 +83,18 @@ export function bindFormatting(){
     if(!editor.undo()){showToast("没有可撤销的修改");return;}
     editor.focus();
   });
-  $("#newNoteBtn").addEventListener("click", async () => {
+  const createCompanion = async () => {
     /* Electron 渲染进程无 window.prompt（调用即抛错且无 UI），必须用应用内输入框；
        toolNewNote 新建的是整本笔记（新 note_uid/新会话/新数据库记录），不是新页。 */
-    const title = await askInput("新笔记的标题：", { placeholder: "未命名笔记" });
+    const title = await askInput("创建新陪伴者：为它的新笔记起个标题。原笔记与相处记忆会保留，可随时回去。", { placeholder: "未命名笔记" });
     if(title === null) return;   // 取消
     const out = await toolNewNote(title.trim() || "未命名笔记");
     showToast(out.split("。")[0] + "。");
+  };
+  $("#newNoteBtn").addEventListener("click",createCompanion);
+  $("#createCompanionBtn").addEventListener("click",()=>{
+    $('#settings').classList.remove('open');
+    createCompanion();
   });
   $("#loadMdBtn").addEventListener("click", loadMDFile);
   /* 全屏放大：图表预览 SVG / 图片块（样式 #lightbox 沿用；处理逻辑随旧 art 委托退役后重建为通用版） */

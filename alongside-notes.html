@@ -49,7 +49,7 @@
   <div class="topbar-spacer"></div>
   </div>
   <div class="topbar-spacer"></div>
-  <button class="icon-btn" id="newNoteBtn" title="新建笔记"><i class="ph ph-note-pencil"></i></button>
+  <button class="icon-btn" id="newNoteBtn" title="创建新陪伴者（新笔记）" aria-label="创建新陪伴者（新笔记）"><i class="ph ph-note-pencil"></i></button>
   <button class="icon-btn" id="archiveNoteBtn" title="笔记存档：立即保存到数据库" aria-label="笔记存档"><i class="ph ph-floppy-disk" aria-hidden="true"></i></button>
   <button class="icon-btn" id="notesBtn" title="历史笔记：查看 / 加载 / 删除"><i class="ph ph-notebook"></i></button>
   <button class="icon-btn references-entry" id="referencesBtn" title="这篇的参考资料" aria-label="这篇的参考资料"><i class="ph ph-books" aria-hidden="true"></i><span id="referenceCount"></span></button>
@@ -83,8 +83,14 @@
 </header>
 
 <dialog id="revisionDialog" aria-labelledby="revisionHeading">
-  <header class="revision-head"><div><h2 id="revisionHeading">来路<span class="revision-subtitle">笔记的修改记录</span></h2><p class="revision-intro">回看谁改了什么，也能找回当时的正文和对话。</p><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭修改历史">返回写作</button></header>
+  <header class="revision-head"><div><h2 id="revisionHeading">来路<span class="revision-subtitle">你们一起走过的记录</span></h2><p class="revision-intro">回看相处中的对话，或找回笔记之前的样子。这里只属于当前陪伴者。</p><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭来路">返回写作</button></header>
+  <nav class="companion-history-tabs" aria-label="来路内容"><button id="historyRevisions" aria-pressed="true">笔记修改</button><button id="historyConversations" aria-pressed="false">相处记录</button></nav>
   <div class="revision-layout"><nav id="revisionList" aria-label="修订时间线"></nav><section id="revisionDetail" aria-label="修订详情" aria-live="polite"></section></div>
+  <section id="companionHistory" hidden aria-label="相处记录">
+    <form id="companionHistorySearch"><label for="companionHistoryQuery">找一段共同经历</label><div class="row"><input id="companionHistoryQuery" type="search" maxlength="200" placeholder="输入人名、事情或一句话"><button type="submit" class="revision-action">查找</button></div></form>
+    <p class="hint">聊天也会留在这里，不需要修改笔记。用户的原话和陪伴者的回复分别保留。</p>
+    <div id="companionHistoryRows" aria-live="polite"></div>
+  </section>
   <footer class="revision-foot">这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。</footer>
 </dialog>
 
@@ -222,7 +228,7 @@
         <i class="ph ph-cpu"></i><span>模型参数<small>接口地址、API Key 与模型</small></span><i class="ph ph-caret-right"></i>
       </button>
       <button class="settings-item" data-settings-view="memory">
-        <i class="ph ph-brain"></i><span>长期记忆<small>查看和编辑跨会话记忆</small></span><i class="ph ph-caret-right"></i>
+        <i class="ph ph-brain"></i><span>长期记忆<small>只属于当前陪伴者，同本笔记跨页延续</small></span><i class="ph ph-caret-right"></i>
       </button>
       <button class="settings-item" data-settings-view="theme">
         <i class="ph ph-palette"></i><span>外观<small>纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
@@ -232,7 +238,7 @@
         <button id="reviewToggle" class="pill-toggle" title="切换修改预览">开</button>
       </div>
       <button class="settings-item" data-settings-view="persona">
-        <i class="ph ph-user-circle"></i><span>名字与语气<small>怎么称呼它，以及你喜欢的说话语气</small></span><i class="ph ph-caret-right"></i>
+        <i class="ph ph-user-circle"></i><span>名字与性格<small>它的名字、性格与陪伴角色</small></span><i class="ph ph-caret-right"></i>
       </button>
       <div class="settings-utilities">
         <button class="settings-item" id="guideSettings" title="从第一句话，到自己的作品"><i class="ph ph-book-open" aria-hidden="true"></i><span>使用指南</span></button>
@@ -286,8 +292,8 @@
     <div class="hint">跟随系统：浅色/深色随系统设置自动切换。主题只影响本机浏览器。</div>
   </div>
   <div class="settings-view" id="settingsPersona">
-    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>名字与语气</h3><span class="settings-status" id="personaStatus"></span></div>
-    <div class="hint">名字与语气<b>随当前笔记保存</b>：每篇笔记有各自的陪伴身份，互不影响；切换笔记自动跟随。</div>
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>名字与性格</h3><span class="settings-status" id="personaStatus"></span></div>
+    <div class="hint">名字与性格<b>随当前笔记保存</b>：每篇笔记有各自的陪伴身份，互不影响；切换笔记自动跟随。</div>
     <label class="identity-label">快速开始（选一个模板，填入后可自由修改）</label>
     <div class="persona-templates" id="personaTemplates">
       <button type="button" class="persona-template" data-template="0"><b>温和陪伴 · 小暖</b><span>温和真诚，有分寸；像个安静可靠的老朋友，不客套不夸夸。</span></button>
@@ -297,16 +303,24 @@
     <label class="identity-label" for="companionName">名字</label>
     <input id="companionName" type="text" maxlength="32" autocomplete="off" placeholder="你想怎么称呼它？">
     <div class="hint">留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。</div>
-    <label class="identity-label" for="personaEditor">你喜欢的说话语气</label>
+    <label class="identity-label" for="personaEditor">性格与陪伴角色</label>
     <textarea maxlength="6000" id="personaEditor" spellcheck="false" style="height:150px; resize:vertical; font-size:12px;" placeholder="例如：自然直接，温和但不客套。留空使用默认语气。"></textarea>
-    <div class="hint">这里决定怎么说话。要一起做什么、怎样参与，请在「这篇的约定」中选择；你的当前要求和本篇意图始终优先。原人格描述仍保留，其中冲突的行为要求不再作为依据。恢复默认会将名字设为「并肩」。保存后下一轮对话生效。</div>
+    <div class="hint">这里描述它的性格、角色和表达方式；相处中的约定与重要经历保存在长期记忆。只针对这本笔记的写作安排，可放在「这篇的约定」里。保存后下一轮对话生效；恢复默认会将名字设为「并肩」。</div>
+    <p class="hint">改名和调整性格会延续这位陪伴者的全部记忆。想开始一段新的陪伴，请创建新陪伴者。</p>
+    <button id="createCompanionBtn">创建新陪伴者</button>
     <div class="row"><button id="personaSave">保存</button><button id="personaReset">恢复默认语气</button><button id="personaReload">重新读取</button></div>
   </div>
   <div class="settings-view" id="settingsMemory">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus"></span></div>
-    <textarea id="memoryEditor" spellcheck="false" placeholder="正在读取长期记忆…"></textarea>
-    <div class="hint">这是你与助手共同维护的跨会话记忆。修改后保存，下一轮对话开始生效。</div>
+    <label class="identity-label" for="memoryEditor">这位陪伴者记得的事</label>
+    <textarea id="memoryEditor" maxlength="16000" spellcheck="false" placeholder="正在读取长期记忆…"></textarea>
+    <div class="hint">记录对你的了解、相处约定、重要经历和持续牵挂。只在这本笔记内使用，所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。</div>
     <div class="row"><button id="memorySave">保存长期记忆</button><button id="memoryReload">重新读取</button></div>
+    <details class="legacy-memory"><summary>整理旧全局记忆</summary><p class="hint">原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。</p>
+      <button id="legacyMemoryLoad">读取旧记忆</button><span id="legacyMemoryStatus" class="hint" role="status"></span>
+      <textarea id="legacyMemoryEditor" readonly aria-label="旧全局记忆" placeholder="点击读取，原内容不会被改动"></textarea>
+      <button id="legacyMemoryCopy">将选中文字加入当前记忆草稿</button>
+    </details>
   </div>
 </div>
 

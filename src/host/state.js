@@ -51,7 +51,6 @@ const state = {
   workspaceRevision: 0,
   workspaceGeneration: 0,
   switchingWorkspace: false,
-  memory: ""
 };
 
 const workspaceScope = AlongsideCore.createWorkspaceScope(() => state);

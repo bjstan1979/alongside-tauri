@@ -50,6 +50,7 @@ const saveNote = (inst, tok, session, title, md) => inst.api("/api/notes", { met
   const n1 = await saveNote(A, "MIG_A_TOKEN", "mig-s1", "主人的笔记", "# 主人的笔记\n\n第一段。");
   await A.api("/api/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note_uid: n1.note_uid, session: "mig-s1", title: "主人的笔记", content_md: "# 主人的笔记\n\n第一段。\n\n第二段。", expected_version: 1 }) });
   await A.api("/api/memory", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: "迁移记忆：用户在测试迁移。" }) });
+  await A.api('/api/companion-memory', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note_uid:n1.note_uid,content:'陪伴约定：先听我说。',expected_version:0})});
   fs.mkdirSync(path.join(A.tmp, "images"));
   fs.writeFileSync(path.join(A.tmp, "images", "mig-image.png"), Buffer.from("89504e470d0a1a0a0000", "hex"));
   const aliceA = await A.api("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "alice" }) }).then(r => r.json());
@@ -90,6 +91,7 @@ const saveNote = (inst, tok, session, title, md) => inst.api("/api/notes", { met
   check("A 的 owner 笔记已生效", bNotes.notes.some(n => n.title === "主人的笔记"), JSON.stringify(bNotes).slice(0, 160));
   check("B 原有数据被整体替换（可从备份找回）", !bNotes.notes.some(n => n.title === "B 自己的旧笔记"));
   check("owner 记忆随包迁移", ((await (await B.api("/api/memory")).json()).content || "").includes("迁移记忆"));
+  check('陪伴记忆按原笔记归属随包迁移', (await (await B.api('/api/companion-memory?note_uid='+n1.note_uid)).json()).content==='陪伴约定：先听我说。');
   check("图片已替换为包内版本", fs.existsSync(path.join(B.tmp, "images", "mig-image.png")) && !fs.existsSync(path.join(B.tmp, "images", "b-local.png")));
   check("pending 标记已消费", (await (await B.api("/api/migrate/pending")).json()).pending === false);
   const aliceB = await B.api("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "alice" }) }).then(r => r.json());

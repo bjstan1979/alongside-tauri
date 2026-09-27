@@ -52,7 +52,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.getByRole("button",{name:"来路",exact:true}).click();
     await page.waitForFunction(()=>document.querySelector("#revisionDetail").textContent.includes("把读书会的想法整理成行动。"));
     assert.equal(await page.locator('.revision-row').first().getAttribute('aria-current'),'true');
-    assert.ok((await page.locator('#revisionDialog .revision-head').innerText()).includes('笔记的修改记录'));
+    assert.ok((await page.locator('#revisionDialog .revision-head').innerText()).includes('你们一起走过的记录'));
     assert.equal(await page.locator('.revision-row strong').first().innerText(),'整理读书会计划');
     assert.equal(await page.locator('.revision-conversation').isVisible(),false);
     await page.screenshot({path:path.join(tmp,'history-entry-desktop.png')});

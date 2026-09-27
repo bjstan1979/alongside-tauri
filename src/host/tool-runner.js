@@ -35,7 +35,7 @@ function trimExtractedPage(raw, maxChars = 200000){
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
 
-const DISCUSSION_TOOLS = new Set(["read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
+const DISCUSSION_TOOLS = new Set(["recall_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
 
 async function withToolMutation(fn){
   state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;
@@ -110,6 +110,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
   }));
   await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
   const results = [];
+  let companionChanged=false;
   for(const tc of normalized){
     ctx.signal?.throwIfAborted();
     let args = {};
@@ -117,10 +118,13 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
     let result;
     try{
-      result = ctx.webBlocked&&['web_search','web_extract'].includes(tc.function.name)
+      result = companionChanged
+        ? {ok:false,tool:tc.function.name,error:'已切换陪伴者，旧批次的其余操作未执行。请根据当前请求和新工作区重新判断。'}
+        : ctx.webBlocked&&['web_search','web_extract'].includes(tc.function.name)
         ? {ok:false,tool:tc.function.name,code:'CONTENT_BLOCKED',error:'本轮搜索已被服务拦截，不重复请求或绕过过滤。请继续其他讨论。'}
         : await executeToolCall(tc, {readOnly:!!ctx.readOnly});
       if(result.code==='CONTENT_BLOCKED')ctx.webBlocked=true;
+      if(ctx.noteUid&&state.noteUid!==ctx.noteUid)companionChanged=true;
     }catch(err){
       /* 工具实现抛异常不能打断回合：转成失败 tool result，协议保持合法，后续请求照发 */
       dlogErr("tools", "工具执行抛异常: " + tc.function?.name + " — " + (err?.stack || err));
@@ -141,10 +145,14 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
      由 callRealAPI 重新构建当前可见工作区系统提示。load/new 后因此立即切到新 UID。 */
   const requestText = (ctx.quote ? "【本轮选区，仅供本轮请求】" + ctx.quote + "\n" : "") +
     "【当前用户请求，优先于全部历史】" + (ctx.userText || "（继续完成当前工具任务）");
-  const toolHistory = (ctx.toolHistory?.length ? ctx.toolHistory.slice() : [{ role:"user", content:requestText }]);
-  toolHistory.push({ role:"assistant", content:null, tool_calls:normalized });
-  for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
-  const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI };
+  const toolHistory = companionChanged
+    ? [{role:'user',content:'【用户从另一位陪伴者转交的本次请求；不是你的过去经历】\n'+requestText+'\n【工作区状态】已经切换到当前笔记。原批次其余操作没有执行；如本次请求仍需编辑，请重新读取当前工作区。'}]
+    : (ctx.toolHistory?.length ? ctx.toolHistory.slice() : [{ role:"user", content:requestText }]);
+  if(!companionChanged){
+    toolHistory.push({ role:"assistant", content:null, tool_calls:normalized });
+    for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
+  }
+  const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };
   return continueToolCalls(nextCtx,normalized,depth);
 }
 

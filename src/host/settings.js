@@ -1,6 +1,6 @@
 // settings: host-page module. See docs/host-modules.md for ownership and startup.
 import { syncThemeUI } from './appearance.js';
-import { apiFetch } from './bridge.js';
+import { apiFetch,bridgeToken } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { friendlyError } from './errors.js';
 import { cfg, modelThinkingParams, useRealAPI } from './model-config.js';
@@ -9,6 +9,7 @@ import { PERSONA_PROMPT } from './prompts.js';
 import { companionName, customPersona, loadIdentity, saveIdentity } from './identity.js';
 import { activeProposal, confirmProposal, proposalModeOn } from './proposals.js';
 import { state } from './state.js';
+import {readCompanionMemory,saveCompanionMemory} from './companion-memory.js';
 
 /* ---------- 设置 ---------- */
 const settings = $("#settings");
@@ -23,19 +24,28 @@ function showSettingsView(name){
   if(name === "home") syncReviewToggle();
 }
 
+let memoryDraft=null, memoryLoading=0, memorySaving=false;
 async function loadMemory(){
+  if(memorySaving)return false;
+  const seq=++memoryLoading;
+  memoryDraft=null;
+  $('#legacyMemoryEditor').value='';
+  $('#legacyMemoryStatus').textContent='';
+  $("#memorySave").disabled=true;
+  $("#memoryEditor").disabled=true;
+  $("#memoryEditor").value='';
   $("#memoryStatus").textContent = "读取中";
   try{
-    const res = await apiFetch("/api/memory");
-    const data = await res.json();
-    if(!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-    state.memory = data.content || "";
-    $("#memoryEditor").value = state.memory;
+    const data = await readCompanionMemory();
+    if(seq!==memoryLoading)return false;
+    memoryDraft=data;
+    $("#memoryEditor").value = data.content;
     $("#memoryStatus").textContent = "已读取";
+    $("#memorySave").disabled=false;
+    $("#memoryEditor").disabled=false;
     return true;
   }catch(err){
-    $("#memoryStatus").textContent = "读取失败";
-    showToast("长期记忆读取失败：" + friendlyError(err));
+    if(seq===memoryLoading){$("#memoryStatus").textContent = "读取失败";showToast("长期记忆读取失败：" + friendlyError(err));}
     return false;
   }
 }
@@ -179,21 +189,44 @@ export function bindSettings(){
   $('#personaReload').addEventListener('click',readPersonaForm);
   bindPersonaTemplates();
   $("#memorySave").addEventListener("click", async ()=>{
+    if(memorySaving||!memoryDraft)return;
+    memorySaving=true;
+    const content=$("#memoryEditor").value, expected=memoryDraft;
+    for(const id of ['memorySave','memoryEditor','memoryReload','legacyMemoryCopy'])$('#'+id).disabled=true;
     $("#memoryStatus").textContent = "保存中";
     try{
-      const res = await apiFetch("/api/memory", {
-        method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({ content:$("#memoryEditor").value, expected_content:state.memory }),
-      });
-      const data = await res.json();
-      if(!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-      state.memory = $("#memoryEditor").value;
+      memoryDraft=await saveCompanionMemory(content,expected);
       $("#memoryStatus").textContent = "已保存";
-      showToast("长期记忆已保存");
+      showToast("这位陪伴者的长期记忆已保存");
     }catch(err){
       $("#memoryStatus").textContent = "保存失败";
       showToast("长期记忆保存失败：" + friendlyError(err));
+    }finally{
+      memorySaving=false;
+      for(const id of ['memorySave','memoryEditor','memoryReload','legacyMemoryCopy'])$('#'+id).disabled=false;
     }
+  });
+  $('#legacyMemoryLoad').addEventListener('click',async()=>{
+    const uid=state.noteUid,token=bridgeToken();
+    $('#legacyMemoryEditor').value='';
+    $('#legacyMemoryStatus').textContent='读取中';
+    try{
+      const res=await apiFetch('/api/memory');
+      if(!res.ok)throw new Error('旧记忆读取失败');
+      const data=await res.json();
+      if(uid!==state.noteUid||token!==bridgeToken())return;
+      $('#legacyMemoryEditor').value=data.content||'';
+      $('#legacyMemoryStatus').textContent=data.content?'请选中要交给当前陪伴者的文字':'没有旧全局记忆';
+    }catch(e){if(uid===state.noteUid&&token===bridgeToken())$('#legacyMemoryStatus').textContent=e.message;}
+  });
+  $('#legacyMemoryCopy').addEventListener('click',()=>{
+    if(memorySaving||!memoryDraft)return;
+    const old=$('#legacyMemoryEditor'),selected=old.value.slice(old.selectionStart,old.selectionEnd).trim();
+    if(!selected){showToast('请先在旧记忆中选中要交给这位陪伴者的文字');return;}
+    const draft=$('#memoryEditor');
+    if((draft.value+'\n\n'+selected).length>16000){showToast('记忆超过 16000 字，请先整理');return;}
+    draft.value=[draft.value.trim(),selected].filter(Boolean).join('\n\n');
+    $('#memoryStatus').textContent='已加入草稿，请检查并保存';
   });
 }
 

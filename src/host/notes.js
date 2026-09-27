@@ -44,7 +44,7 @@ async function toolSearchNotes(query){
   try{
     const res = await apiFetch("/api/notes/search", {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ q: query }),
+      body: JSON.stringify({ q: query, note_uid:state.noteUid }),
     });
     const data = await res.json().catch(()=>({}));
     if(!res.ok) return "搜索失败：HTTP " + res.status + (data.error ? "（" + data.error + "）" : "");
@@ -145,14 +145,20 @@ async function toolNewNote(title){
   if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,id:null,version:null,reason:"新建笔记《" + NOTE_NAME + "》"}, newHtml))){
     return "新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。";
   }
-  clearBubbleThread('<b>新笔记，新对话。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
+  clearBubbleThread('<b>新的陪伴，从这里开始。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
   updateWatch();
-  loadIdentity().catch(() => {}); /* 新笔记从默认人格开始，刷新气泡显示 */
+  loadIdentity().catch(() => {}); /* 清除原陪伴者在界面中的称呼 */
   // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
   clearTimeout(dbSaveTimer);
   const initialSave = await toolSaveNote(null, true);
   if(/^(保存失败|保存冲突)/.test(initialSave))
     return "新建失败：新工作区已安全保存在本地（note_uid=" + state.noteUid + "），但数据库创建失败：" + initialSave;
+  // Bind initialization to the planned notebook, even if navigation happens
+  // while its first save is pending. Never overwrite an explicit profile save.
+  const profile=await apiFetch('/api/companion-profile',{method:'POST',body:JSON.stringify({note_uid:plannedUid,name:'',persona:'',expected_version:0})});
+  if(!profile.ok&&profile.status!==409)return '新笔记已创建，但陪伴设置初始化失败，请重新打开笔记后重试。';
+  if(state.noteUid!==plannedUid)return '新笔记已创建；当前已切换到另一位陪伴者。';
+  await loadIdentity({refresh:true});
   await refreshRevisionSeq();   /* 微状态 N 同步（save_note 不写修订，需主动刷） */
   /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
   await writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });

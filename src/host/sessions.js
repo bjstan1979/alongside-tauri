@@ -1,4 +1,5 @@
 // sessions: host-page module. See docs/host-modules.md for ownership and startup.
+import {companionName} from './identity.js';
 import { apiFetch } from './bridge.js';
 import { bThread } from './dom.js';
 import { resetChatScroll } from './chat-scroll.js';
@@ -28,7 +29,7 @@ function syncSessionPointer(){
 /* ---------- 气泡消息 ---------- */
 /* ---------- 对话持久化 ----------
    记录结构化事件而非 DOM：刷新后重建最后一条模型回复
-   （不是全历史：对话是易逝的陪伴，笔记才是持久的） */
+   （原始对话长期保存，供当前陪伴者通过来路回查） */
 function newId(prefix){
   return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10);
 }
@@ -52,7 +53,7 @@ function logExchange(role, payload = {}){
       tool_calls: payload.tool_calls || null,
       status: payload.status || null,
       /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
-      meta: { ...payload.meta, epoch: state.docEpoch || 0,...(state.pageList.length>1?{page_id:state.pageId,page_number:state.pageList.findIndex(p=>p.page_id===state.pageId)+1}:{}) },
+      meta: { ...payload.meta, companion_name:companionName(), epoch: state.docEpoch || 0,...(state.pageList.length>1?{page_id:state.pageId,page_number:state.pageList.findIndex(p=>p.page_id===state.pageId)+1}:{}) },
     });
 }
 

@@ -7,6 +7,7 @@ import { hideRef } from './selection.js';
 import { state, workspaceScope } from './state.js';
 import { commitWorkspace, dbSaveTimer, noteDocument, toolSaveNote, workspaceHTML } from './workspace.js';
 import {turnNotePage} from './note-pages.js';
+import {recallCompanion} from './companion-memory.js';
 const pageLabel=r=>{const pid=r.page_id||'page-1',p=state.pageList.find(x=>x.page_id===pid);return p?'第 '+p.position+' 页':pid==='page-1'?'第 1 页':'已删除的页';};
 
 /* ---------- 来路：只读修订时间线，所有异步响应绑定打开时的笔记与请求 ---------- */
@@ -188,6 +189,7 @@ function renderRevisionDiff(target, before, after){
 
 async function openRevisionHistory(){
   if(state.restoringRevision) return;
+  showHistorySection(false);
   const request = ++revisionRequest, uid = state.noteUid;
   const scope = workspaceScope.capture();
   ++revisionSelection;
@@ -311,11 +313,58 @@ async function openRevisionHistory(){
 export function bindHistory(){
   $("#historyBtn").addEventListener("click", openRevisionHistory);
   $("#revisionClose").addEventListener("click", () => revisionDialog.close());
+  $('#historyRevisions').addEventListener('click',()=>showHistorySection(false));
+  $('#historyConversations').addEventListener('click',()=>{showHistorySection(true);loadCompanionHistory();});
+  $('#companionHistorySearch').addEventListener('submit',e=>{e.preventDefault();loadCompanionHistory();});
   revisionDialog.addEventListener("cancel",e=>{if(state.restoringRevision)e.preventDefault();});
   revisionDialog.addEventListener("close", () => {
+    ++companionHistoryRequest;
     ++revisionRequest; ++revisionSelection; $("#historyBtn").focus({preventScroll:true});
     if(revisionReturn){$(".page").scrollTop=revisionReturn.page;bThread.scrollTop=revisionReturn.chat;}
   });
+}
+
+let companionHistoryRequest=0;
+function showHistorySection(conversations){
+  $('.revision-layout').hidden=conversations;
+  $('#companionHistory').hidden=!conversations;
+  $('.revision-foot').textContent=conversations?'这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。':'这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。';
+  $('#historyRevisions').setAttribute('aria-pressed',String(!conversations));
+  $('#historyConversations').setAttribute('aria-pressed',String(conversations));
+  if(!conversations)++companionHistoryRequest;
+}
+async function loadCompanionHistory(){
+  const seq=++companionHistoryRequest,scope=workspaceScope.capture(),rows=$('#companionHistoryRows');
+  const current=()=>seq===companionHistoryRequest&&scope.current()&&revisionDialog.open;
+  const q=$('#companionHistoryQuery').value.trim();
+  rows.replaceChildren(el('p','revision-state','正在读取相处记录…'));
+  async function page(before){
+    const data=await recallCompanion({q,before});if(!current())return;
+    if(!before)rows.replaceChildren();
+    if(!data.messages.length&&!before)rows.append(el('p','revision-state',q?'没有找到这段话，试试更短的关键词。':'相处从第一句话开始。聊天会留在这里，换页也不会丢。'));
+    for(const m of data.messages){
+      const card=el('article','revision-message');
+      card.append(el('b','',(m.role==='user'?'你':m.companion_name||'当时的陪伴者')+' · '+m.created_at+' · #'+m.id));
+      const body=el('p','',m.text);card.append(body);
+      if(m.offset||m.next!=null){
+        let offset=0;
+        const more=revisionButton('阅读原话',async()=>{
+          more.disabled=true;
+          try{
+            const detail=await recallCompanion({id:m.id,offset});if(!current())return;
+            const source=detail.messages[0];if(!source)throw new Error('未找到这条记录');
+            if(!offset)body.textContent=source.text;else body.textContent+=source.text;
+            offset=source.next;more.textContent='继续阅读';more.hidden=offset==null;
+          }catch(e){if(current())showToast(e.message);}finally{more.disabled=false;}
+        });card.append(more);
+      }
+      rows.append(card);
+    }
+    if(data.more){
+      const more=revisionButton('更早的相处记录',async()=>{more.disabled=true;try{await page(data.next_cursor);if(current())more.remove();}catch(e){if(current()){more.disabled=false;showToast(e.message);}}});rows.append(more);
+    }
+  }
+  try{await page();}catch(e){if(current()){rows.replaceChildren(el('p','revision-state',e.message));rows.append(revisionButton('重新读取',loadCompanionHistory));}}
 }
 
 
