@@ -1,6 +1,7 @@
 // Model-facing memory only; never rewrites the visible conversation or book.
 import context from '../../alongside-context.js';
 import { apiFetch } from './bridge.js';
+import { dlogErr } from './logging.js';
 import { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } from './model-config.js';
 import { state, workspaceScope } from './state.js';
 import webContract from '../../alongside-web.js';
@@ -18,8 +19,9 @@ function contextClient(c,identity,session,signal){
     load:async()=>{await flushExclusions(scope);return contextJSON('?'+new URLSearchParams(scope),{signal});},
     save:b=>post('/view',b),
     archive:async messages=>(await post('/archive',{messages})).id,
-    summarize:async messages=>{
-      ensure();const res=await apiFetch(modelEndpoint(c),{method:'POST',headers:modelHeaders(c),signal,timeoutMs:180000,body:JSON.stringify({model:c.model,...modelThinkingParams(c),messages:modelMessages(c,messages),stream:false,max_tokens:SUMMARY_TOKENS,temperature:0.2})});
+    onSummaryError:details=>dlogErr('context-summary',JSON.stringify(details)),
+    summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
+      ensure();const res=await apiFetch(modelEndpoint(c),{method:'POST',headers:modelHeaders(c),signal,timeoutMs:180000,body:JSON.stringify({model:c.model,...modelThinkingParams(c),messages:modelMessages(c,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
       if(!res.ok){const detail=await res.text();if(webContract.isContentBlocked(detail))throw Object.assign(new Error('阅读记忆整理触发内容安全拦截。'),{code:'CONTENT_BLOCKED'});throw new Error('阅读记忆整理失败（HTTP '+res.status+'），原始讨论和资料已保留。');}
       const data=await res.json();ensure();return data;
     },

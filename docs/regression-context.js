@@ -19,6 +19,8 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
       const b=route.request().postDataJSON();requests.push(b);groups(b.messages);assert.ok(b.messages.every(m=>!m._context));
       if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V2')){
         summaryCount++;assert.equal(b.tools,undefined);
+        if(summaryCount===1){assert.equal(b.max_tokens,16384);return route.fulfill({json:{choices:[{message:{content:'尚未完整'},finish_reason:'length'}]}});}
+        if(summaryCount===2)assert.equal(b.max_tokens,16384);
         const fragment=JSON.parse(b.messages[1].content.slice(b.messages[1].content.indexOf('\n')+1));assert.ok(fragment.records.length);assert.ok(fragment.records.every(r=>['user','assistant','tool'].includes(r.role)&&Number.isInteger(r.message_index)));
         if(mode==='hold'){await new Promise(r=>{pending=r;arrived?.();});}
         if(mode==='fail')return route.fulfill({status:503,body:'synthetic unavailable'});
@@ -55,7 +57,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     // Cross the pressure threshold, but leave room after one segment is reduced.
     // Tool schema growth must not turn the following short turn into a new
     // legitimate pressure event: this assertion tests persistence, not sizing.
-    await seed(100,8,'中'.repeat(59000));await ask('继续大量讨论');assert.ok(summaryCount>0);
+    await seed(100,8,'中'.repeat(59000));await ask('继续大量讨论');assert.ok(summaryCount>=2);assert.ok(requests.some(b=>b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V2')&&b.max_tokens===16384));
     const saved=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).history.filter(m=>m._context);
     const countBeforeReload=summaryCount;await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('接着聊');assert.equal(summaryCount,countBeforeReload);
     for(const memory of saved)assert.ok(requests.at(-1).messages.some(m=>m.content===memory.content));

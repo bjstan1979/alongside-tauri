@@ -111,3 +111,18 @@ test('raw archive page in the middle of a message exposes its speaker without ch
    assert.equal(page.source_spans.length,1);assert.equal(page.source_spans[0].role,'assistant');
  }finally{db.close();}
 });
+
+test('truncated or reasoning-only summaries use reasoning-capable output budgets and retry once and never archive partial prose',async()=>{
+ const messages=[{role:'user',content:'问题'},...pair('big','中'.repeat(60000)),...pair('latest','最新')];
+ for(const first of [{choices:[{message:{content:'未完摘要'},finish_reason:'length'}]},{choices:[{message:{content:'',reasoning_content:'思考'},finish_reason:'stop'}]}]){
+  const budgets=[],diagnostics=[];let archives=0;
+  const out=await compact({messages,maxOutput:smallOutput,archive:async()=>{archives++;assert.equal(budgets.length,2);return 'ctx-valid';},onSummaryError:d=>diagnostics.push(d),summarize:async(_m,{maxTokens})=>{budgets.push(maxTokens);return budgets.length===1?first:result('助手提出的观点，用户未确认。');}});
+  assert.deepEqual(budgets,[16384,16384]);assert.equal(out.calls,2);assert.equal(archives,1);assert.equal(diagnostics.length,1);assert.ok(!JSON.stringify(out.messages).includes('未完摘要'));
+ }
+});
+test('persistent summary failure is bounded, preserves originals, and reports a specific reason',async()=>{
+ const messages=[{role:'user',content:'问题'},...pair('big','中'.repeat(60000)),...pair('latest','最新')],before=JSON.stringify(messages);let calls=0;
+ await assert.rejects(compact({messages,maxOutput:smallOutput,archive:()=>assert.fail('must not save incomplete summary'),summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'length'}]};}}),e=>e.code==='SUMMARY_LENGTH'&&/截断/.test(e.message));
+ assert.equal(calls,2);assert.equal(JSON.stringify(messages),before);
+ calls=0;await assert.rejects(compact({messages,maxOutput:smallOutput,archive:()=>assert.fail(),summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'content_filter'}]};}}),e=>e.code==='SUMMARY_BLOCKED');assert.equal(calls,1);
+});

@@ -218,10 +218,11 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
         if(!cp.pending&&!cp.final){
         const reduced=await compact({messages,tools:availableTools(t),maxOutput:t.max_output_tokens,ensure,
           archive:async selected=>contextStore.archive(t.user,t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,selected),
-          summarize:async input=>{
+          onSummaryError:details=>log('context-summary',JSON.stringify(details)),
+          summarize:async (input,{maxTokens=SUMMARY_TOKENS}={})=>{
             if(rounds>=t.max_rounds-1)bad('整理阅读记忆需要额外模型调用，剩余轮数不足；进度已保留。');
             rounds++;checkpoint('model_pending');log('context','整理阅读记忆（计入模型调用预算）');
-            try{return await generate(t.user,{model:t.model,...(t.effort?{reasoning_effort:t.effort}:{}),messages:input,stream:false,max_tokens:Math.min(SUMMARY_TOKENS,t.max_output_tokens),temperature:0.2},{signal:ctrl.signal});}
+            try{return await generate(t.user,{model:t.model,...(t.effort?{reasoning_effort:t.effort}:{}),messages:input,stream:false,max_tokens:Math.min(maxTokens,t.max_output_tokens),temperature:0.2},{signal:ctrl.signal});}
             catch(e){ctrl.signal.throwIfAborted();if(!e.status||e.status>=500)e.uncertain=true;throw e;}
           }});
         if(reduced.changed){messages.splice(0,messages.length,...reduced.messages);checkpoint('ready');}
