@@ -136,8 +136,10 @@ async function snapshot(cfg){
     try{
       db.exec('PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON;');
       // Account names in content remain, access tokens do not. Reissue member
-      // tokens after recovery. OAuth, TLS and browser keys are never collected.
+      // tokens after recovery. OAuth/TLS files are never collected; model keys are stripped.
       if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='users' AND type='table'").get())db.exec('DELETE FROM users;');
+      if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='model_configs' AND type='table'").get())
+        db.exec("UPDATE model_configs SET config=json_remove(config,'$.key','$.compression.key');");
       db.exec('VACUUM;');
     }finally{db.close();}
     fs.chmodSync(path.join(temp,'alongside.db'),0o600);

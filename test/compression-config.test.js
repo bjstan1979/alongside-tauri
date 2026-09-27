@@ -1,6 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 test('compression provider is opt-in and never inherits another service credentials or thinking',async t=>{
+ const previousLocation=global.location;global.location={protocol:'http:',host:'localhost'};t.after(()=>{if(previousLocation===undefined)delete global.location;else global.location=previousLocation;});
  const previous=global.window;global.window={};t.after(()=>{if(previous===undefined)delete global.window;else global.window=previous;});
  const {compressionConfig,modelHeaders,modelEndpoint,modelThinkingParams}=await import('../src/host/model-config.js');
  const chat={provider:'openai',base:'https://chat.example/v1',key:'chat-secret',model:'chat',reasoning_effort:'high'};

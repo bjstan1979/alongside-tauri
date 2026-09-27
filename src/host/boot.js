@@ -1,7 +1,9 @@
+import {loadPreferences,preference} from './preferences.js';
+import { loadModelConfig } from './model-config.js';
 // boot: host-page module. See docs/host-modules.md for ownership and startup.
 import { readNoteAgreement } from './agreement.js';
 import { FS_MAX, FS_MIN, applyFocusPref, applyFontSize, applyTheme, currentTheme } from './appearance.js';
-import { apiFetch } from './bridge.js';
+import { apiFetch, bridgeAvailable } from './bridge.js';
 import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault } from './bubble.js';
 import { $, bubble, esc, orb, showToast } from './dom.js';
 import { dlogErr } from './logging.js';
@@ -127,8 +129,10 @@ function showWorkspaceConflict(){
 }
 
 async function boot(){
+  try{await loadPreferences();}catch(e){if(bridgeAvailable())showToast(e.message);}
+  try{await loadModelConfig();}catch(e){if(bridgeAvailable())showToast(e.message);}
 try{
-  const fs = parseFloat(localStorage.getItem("alongside.fontsize"));
+  const fs = preference("fontsize");
   if(fs && fs >= FS_MIN && fs <= FS_MAX) applyFontSize(fs);
 }catch(e){ dlogErr("boot", "字号恢复失败: " + e.message); }
 loadNote();
@@ -137,10 +141,10 @@ await loadMemory();
 await restoreWorkspaceForSession();
 loadIdentity().catch(() => {}); /* 恢复出最终笔记后重读：名字/语气随笔记绑定 */
 readNoteAgreement(state.noteUid);
-loadBubblePos();
+state.collapsed=!!loadBubblePos().collapsed;
 placeBubbleDefault();
 updateWatch();
-if(loadBubblePos().collapsed){ state.collapsed = true; bubble.style.display = "none"; orb.style.display = "grid"; }
+if(state.collapsed){ bubble.style.display = "none"; orb.style.display = "grid"; }
 else { bubble.style.display = "flex"; orb.style.display = "none"; }
 /* ---------- ProseMirror 主编辑器（唯一编辑器） ----------
    PM 是用户看到并交互的编辑器；旧 editor DOM 降级为隐藏数据容器，

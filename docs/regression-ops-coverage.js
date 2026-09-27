@@ -89,7 +89,7 @@ const waitPort = async (port, tries = 50) => {
 
   /* 页内工具：种子 + 真实工具调用 + 文档探针 */
   /* A-E 组测操作语义与账本归因（直接模式）；审阅流的专测在 F 组 */
-  await page.evaluate(() => localStorage.setItem("alongside.review", "0"));
+  await page.evaluate(async () => await savePreference('review',false));
   await page.evaluate(t => { window.__T = t; }, TOKEN);   // Node 侧 TOKEN 注入页面（localStorage 令牌在长流程中可能被并行写入污染）
   await page.evaluate(() => {
     window.__ops = {
@@ -379,7 +379,7 @@ const waitPort = async (port, tries = 50) => {
     check("E1 agent 修订带回合绑定（turn_id 可回查请求原文）", !!agentRev && e1ctx.hasTurn && e1ctx.turnReq, JSON.stringify({ revs: Array.isArray(e1) ? e1.map(x => x.seq + ":" + x.origin) : e1, ...e1ctx }));
 
     // E2 用户编辑合并：真实键入 → 800ms 空闲 → 恰一条 user 修订（关审阅：本组测归因语义）
-    await page.evaluate(() => localStorage.setItem("alongside.review", "0"));
+    await page.evaluate(async () => await savePreference('review',false));
     const beforeUser = (await revList(uid)).filter(x => x.origin === "user").length;
     await page.evaluate(() => { const e = window.__alongsideBN._editor; e.setTextCursorPosition(e.document[e.document.length - 1], "end"); e.focus(); });
     await page.keyboard.type("用户连打几个字");
@@ -408,7 +408,7 @@ const waitPort = async (port, tries = 50) => {
 
     // E5 用户编辑后 800ms 内切笔记：旧笔记必须保存旧正文，迟到响应不得污染新笔记 N（关审阅：测归因语义）
     const e5 = await page.evaluate(async oldUid => {
-      localStorage.setItem("alongside.review", "0");
+      await savePreference('review',false);
       await toolSaveNote(null, true);
       const editor = window.__alongsideBN._editor;
       editor.setTextCursorPosition(editor.document[editor.document.length - 1], "end"); editor.focus();
@@ -434,7 +434,7 @@ const waitPort = async (port, tries = 50) => {
 
     // E6 每篇笔记的 agent 已读号独立保存；读新笔记不能抹掉旧笔记 M（保持审阅关闭）
     const e6 = await page.evaluate(async oldUid => {
-      localStorage.setItem("alongside.review", "0");
+      await savePreference('review',false);
       await executeToolCall({ function: { name: "read_workspace", arguments: "{}" } });
       const loaded = await toolLoadNote(oldUid);
       return { loaded, readSeq: state.agentReadSeq, prompt: buildSystemPrompt() };
@@ -498,7 +498,7 @@ const waitPort = async (port, tries = 50) => {
 
     /* ── F 组：变更提案审阅流（工作区预览 + 应用/撤销 + 编辑守卫）── */
     // 恢复审阅模式（默认态）
-    await page.evaluate(() => localStorage.setItem("alongside.review", "1"));
+    await page.evaluate(async () => await savePreference('review',true));
     await page.evaluate(() => window.__ops.seedStd());
     // F1 提案条出现 + 工作区已呈现改后内容 + agent 修订未入账（未应用）
     const fUid = await page.evaluate(() => state.noteUid);

@@ -1,9 +1,10 @@
+import {savePreference} from './preferences.js';
 // settings: host-page module. See docs/host-modules.md for ownership and startup.
 import { syncThemeUI } from './appearance.js';
 import { apiFetch,bridgeToken } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { friendlyError } from './errors.js';
-import { compressionConfig, cfg, modelThinkingParams, useRealAPI } from './model-config.js';
+import { loadModelConfig, saveModelConfig, compressionConfig, cfg, modelThinkingParams, useRealAPI } from './model-config.js';
 import { agAccount, syncProviderForm } from './oauth.js';
 import { PERSONA_PROMPT } from './prompts.js';
 import { companionName, customPersona, loadIdentity, saveIdentity } from './identity.js';
@@ -110,10 +111,10 @@ function syncReviewToggle(){
   if(b){ const on = proposalModeOn(); b.textContent = on ? "开" : "关"; b.setAttribute("aria-pressed", on ? "true" : "false"); }
 }
 
-function toggleReview(){
-  const on = !proposalModeOn();
-  localStorage.setItem("alongside.review", on ? "1" : "0");
-  if(!on && activeProposal) confirmProposal("applied");   // 关审阅：未决提案立即转正，不丢修改
+async function toggleReview(){
+  const on = !proposalModeOn(), proposal=activeProposal;
+  try{await savePreference("review",on);}catch{return;}
+  if(!on && proposal && activeProposal===proposal) confirmProposal("applied");   // 关审阅：未决提案立即转正，不丢修改
   syncReviewToggle();
   showToast(on ? "已开启：并肩的修改会先预览，应用后生效" : "已关闭：并肩的修改将直接生效");
 }
@@ -158,6 +159,7 @@ function syncCompressionForm(){
 }
 
 export function bindSettings(){
+  window.addEventListener("alongside:preferences",syncReviewToggle);
   $("#cfgSummaryMode").addEventListener("change",syncCompressionForm);
   $("#cfgSummaryProvider").addEventListener("change",syncCompressionForm);
   $("#settingsBtn").addEventListener("click", e=>{
@@ -167,9 +169,11 @@ export function bindSettings(){
     if(opening){ showSettingsView("home"); settings.classList.add("open"); }
     else settings.classList.remove("open");
   });
-  settings.querySelectorAll("[data-settings-view]").forEach(btn => btn.addEventListener("click", ()=>{
+  settings.querySelectorAll("[data-settings-view]").forEach(btn => btn.addEventListener("click", async ()=>{
     const name = btn.dataset.settingsView;
     if(name === "model"){
+      if($("#cfgSave").disabled)return;
+      try{await loadModelConfig({refresh:true});}catch(e){showToast(e.message);return;}
       const c = cfg();
       $("#cfgBase").value = c.base || "";
       $("#cfgKey").value = c.key || "";
@@ -188,7 +192,8 @@ export function bindSettings(){
   settings.addEventListener("click", e=> e.stopPropagation());
   document.addEventListener("mousedown", e => { settingsDownIn = settings.contains(e.target); }, true);
   document.addEventListener("click", ()=> { if(!settingsDownIn) settings.classList.remove("open"); settingsDownIn = false; });
-  $("#cfgSave").addEventListener("click", ()=>{
+  $("#cfgSave").addEventListener("click", async ()=>{
+    if($("#cfgSave").disabled)return;
     const previous=cfg(), provider=$("#cfgProvider").value, google=provider==="antigravity";
     const selected=$("#agModel").value;
     if(google && (!agAccount?.connected || agAccount.needsLogin || !selected)){showToast("请先完成 Google 授权并选择可用模型");return;}
@@ -196,16 +201,19 @@ export function bindSettings(){
     const compression={enabled:$('#cfgSummaryMode').value==='custom',provider:$('#cfgSummaryProvider').value,
       base:$('#cfgSummaryBase').value.trim(),key:$('#cfgSummaryKey').value.trim(),model:$('#cfgSummaryModel').value.trim(),reasoning_effort:$('#cfgSummaryThinking').value};
     try{compressionConfig({compression});}catch(e){showToast(e.message);return;}
-    localStorage.setItem("alongside.cfg", JSON.stringify({
+    $("#cfgSave").disabled=true;
+    try{await saveModelConfig({
       ...previous, provider, compression,
       base: $("#cfgBase").value.trim(), key: $("#cfgKey").value.trim(),
       model: google ? selected : $("#cfgModel").value.trim(),
       openaiModel: $("#cfgModel").value.trim(), antigravityModel: selected || previous.antigravityModel || "",
       reasoning_effort: $("#cfgThinking").value,
-    }));
+    });
     showSettingsView("home");
     state.noModelTold = false;   // 配置变更后允许再次完整提醒
     showToast(useRealAPI() ? "已接入真实模型" : "已保存——未接入模型时，对话会提醒你");
+    }catch(e){showToast(e.message);}
+    finally{$("#cfgSave").disabled=false;}
   });
   $("#reviewToggle").addEventListener("click", e => { e.stopPropagation(); toggleReview(); });
   $("#reviewRow").addEventListener("click", toggleReview);

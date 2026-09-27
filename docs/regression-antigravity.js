@@ -20,7 +20,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});await tb.waitSettled(page);
-    const settings=async()=>{await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();};
+    const settings=async()=>{await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});};
     await settings();await page.locator('#cfgBase').fill('https://api.example.test/v1');await page.locator('#cfgKey').fill('old-api-key');await page.locator('#cfgModel').fill('old-model');
     await page.locator('#cfgProvider').selectOption('antigravity');await page.locator('#agLogin').click();
     await page.waitForFunction(()=>document.querySelector('#agAuthLink').hasAttribute('href'));
@@ -34,7 +34,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     assert.ok((await page.locator('#agStatus').innerText()).includes('已连接 Google'));
     assert.equal(await page.locator('#agCallback').inputValue(),'');
     await page.locator('#agModel').selectOption('gemini-test');assert.equal(await page.locator('#cfgThinking').inputValue(),'');
-    await page.locator('#cfgThinking').selectOption('high');await page.locator('#cfgSave').click();
+    await page.locator('#cfgThinking').selectOption('high');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
     const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'antigravity');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'old-api-key');
     await page.evaluate(()=>{
       const original=document.createElement;
@@ -121,9 +121,9 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.evaluate(async()=>{
       const original=cfg();
       try{for(const reasoning_effort of ['', 'low','medium','high']){
-        localStorage.setItem('alongside.cfg',JSON.stringify({...original,provider:'openai',model:'old-model',reasoning_effort}));
+        await saveModelConfig({...original,provider:'openai',model:'old-model',reasoning_effort});
         await callRealAPI('思考参数测试',null,null,{noTools:true});
-      }}finally{localStorage.setItem('alongside.cfg',JSON.stringify(original));}
+      }}finally{await saveModelConfig(original);}
     });
     assert.equal(compatibleRequests.length,4);assert.ok(!('reasoning_effort' in compatibleRequests[0]));
     assert.deepEqual(compatibleRequests.slice(1).map(r=>r.reasoning_effort),['low','medium','high']);
@@ -133,9 +133,9 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.screenshot({path:path.join(tmp,'google-settings-desktop.png')});
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'google-settings-mobile.png')});
     assert.ok(await page.locator('#agLogin').isVisible());
-    await page.locator('#cfgThinking').selectOption('');await page.locator('#cfgSave').click();
+    await page.locator('#cfgThinking').selectOption('');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
     assert.deepEqual(await page.evaluate(()=>modelThinkingParams(cfg())),{});
-    await page.locator('[data-settings-view="model"]').click();
+    await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
     await page.waitForFunction(()=>document.querySelector('#agStatus').textContent.includes('已连接'));
     console.log('PASS: thinking effort UI persistence, native tool continuation budgets, compatible request parameters and default omission');
     assert.equal((await api('antigravity/status',undefined,other)).data.connected,false);

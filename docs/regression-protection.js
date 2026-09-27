@@ -32,8 +32,8 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     await page.waitForFunction(()=>document.querySelector('#autosave').dataset.sync==='synced');
     const original=(await api('notes/get',{note_uid:uid})).data.note.content_md;
     assert.match(original,/但开头还说不清/);
-    await page.locator('#practiceNext').click();await page.locator('#practiceAction').click();assert.equal(await page.locator('#settingsModel').isVisible(),true);assert.equal(requests.length,0);
-    await page.locator('#cfgBase').fill(base+'/fixture-model');await page.locator('#cfgKey').fill('fixture');await page.locator('#cfgModel').fill('fixture');await page.locator('#cfgSave').click();await page.locator('#settingsBtn').click();
+    await page.locator('#practiceNext').click();await page.locator('#practiceAction').click();await page.locator('#settingsModel').waitFor({state:'visible'});assert.equal(await page.locator('#settingsModel').isVisible(),true);assert.equal(requests.length,0);
+    await page.locator('#cfgBase').fill(base+'/fixture-model');await page.locator('#cfgKey').fill('fixture');await page.locator('#cfgModel').fill('fixture');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);await page.locator('#settingsBtn').click();
     await page.evaluate(()=>{const v=window.pmView,text='但开头还说不清。';let start;v.state.doc.descendants((n,p)=>{if(n.isText&&n.text.includes(text))start=p+n.text.indexOf(text);});v.focus();v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc,start,start+text.length)).scrollIntoView());document.dispatchEvent(new Event('selectionchange'));});
     await page.locator('#selUnclearBtn').click();
     await page.locator('#bThread .reply-append button').last().waitFor();assert.ok(requests.length>0);

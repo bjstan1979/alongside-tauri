@@ -156,7 +156,7 @@ async function until(fn){
     await mobile.goto(base+"/alongside-notes.html",{waitUntil:"commit"});await tb.waitSettled(mobile);
     await mobile.locator(".document-actions summary").tap();await mobile.touchscreen.tap(8,200);
     check("touch outside closes menu",!await mobile.locator(".document-actions").evaluate(e=>e.open));
-    await mobile.evaluate(c=>localStorage.setItem("alongside.cfg",JSON.stringify(c)),{base:"http://127.0.0.1:"+mockPort,key:"fixture",model:"controls"});
+    await mobile.evaluate(async c=>await saveModelConfig(c),{base:"http://127.0.0.1:"+mockPort,key:"fixture",model:"controls"});
     mode="stream";await mobile.locator("#bInput").fill("手机停止测试");await mobile.locator("#bSend").tap();
     await mobile.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
     await mobile.screenshot({path:path.join(tmp,"stop-mobile.png")});

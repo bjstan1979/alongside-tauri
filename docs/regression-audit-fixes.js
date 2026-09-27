@@ -245,7 +245,7 @@ const model = http.createServer((req, res) => {
 
   // 动态 new/load 后的 continuation 必须重建为屏幕当前 UID/标题，不能沿用来源 session。
   const switchedNew = await page.evaluate(async modelPort => {
-    localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/eof`,key:"k",model:"m"}));
+    await saveModelConfig({base:`http://127.0.0.1:${modelPort}/eof`,key:"k",model:"m"});
     const oldSession = state.session;
     await handleToolCalls([{id:"new-sync",type:"function",function:{name:"new_note",arguments:JSON.stringify({title:"同步新页"})}}], 0,
       {session:oldSession,noteUid:state.noteUid,turn_id:"turn-new",request_id:"req-new",userText:"新建同步新页",quote:null,toolHistory:[]});
@@ -350,7 +350,7 @@ const model = http.createServer((req, res) => {
   });
   check("迟到的反链查询不能覆盖已切换笔记", !backlinkRace.afterNew.includes("过时来源") && !backlinkRace.afterOld.includes("过时来源"), JSON.stringify(backlinkRace));
 
-  // 专注模式：开关落 localStorage；光标所在块保持原样，其余块 .focus-dim 降透明（PM decoration 实现）
+  // 专注模式：开关随账号保存；光标所在块保持原样，其余块 .focus-dim 降透明（PM decoration 实现）
   const focusMode = await page.evaluate(async () => {
     setEditorHTML('<p class="note-title">专注回归</p><p>甲段</p><p>乙段</p><p>丙段</p>');
     await new Promise(r => setTimeout(r, 700));
@@ -358,18 +358,20 @@ const model = http.createServer((req, res) => {
     const e = window.__alongsideBN._editor;
     const blk = e.document.find(b => Array.isArray(b.content) && b.content.map(c=>c.text||"").join("") === "乙段");
     e.setTextCursorPosition(blk, "end");
-    document.querySelector("#focusBtn").click();   // 顶栏按钮是唯一入口（设置内开关已移除）
-    const on = {btn:document.querySelector("#focusBtn").classList.contains("on") ? "开" : "关", stored:localStorage.getItem("alongside.focus")};
+    document.querySelector("#focusBtn").click();
+    await new Promise(resolve=>setTimeout(resolve,200));   // 顶栏按钮是唯一入口（设置内开关已移除）
+    const on = {btn:document.querySelector("#focusBtn").classList.contains("on") ? "开" : "关", stored:(preference("focus")?"1":"0")};
     return { on };
   });
   await page.waitForTimeout(300);
-  const focusState = await page.evaluate(() => {
+  const focusState = await page.evaluate(async () => {
     const host = document.getElementById("pmHost");
     const dimmed = [...host.querySelectorAll(".focus-dim")].map(el => (el.textContent || "").slice(0, 4));
     const dimCount = dimmed.length;
     document.querySelector("#focusBtn").click();
+    await new Promise(resolve=>setTimeout(resolve,200));
     const dimsOff = host.querySelectorAll(".focus-dim").length;
-    return { dimmed, dimCount, dimsOff, storedOff:localStorage.getItem("alongside.focus") };
+    return { dimmed, dimCount, dimsOff, storedOff:(preference("focus")?"1":"0") };
   });
   check("专注模式开关生效且光标外块调暗",
     focusMode.on.btn === "开" && focusMode.on.stored === "1"
@@ -714,10 +716,10 @@ const model = http.createServer((req, res) => {
 
   // 无末尾换行的 SSE 与半开流空闲超时；finish=length 必须报“截断”而不是“空回复”
   const stream = await page.evaluate(async modelPort => {
-    const set = route => localStorage.setItem("alongside.cfg", JSON.stringify({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"}));
-    set("eof"); const eof = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
-    set("len"); const len = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
-    set("hang"); const started = Date.now(); let error = "";
+    const set = route => saveModelConfig({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"});
+    await set("eof"); const eof = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
+    await set("len"); const len = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
+    await set("hang"); const started = Date.now(); let error = "";
     try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000 }); }catch(e){ error = e.message; }
     return { eof, len, error, elapsed:Date.now() - started };
   }, modelPort);

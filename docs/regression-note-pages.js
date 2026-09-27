@@ -55,12 +55,15 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const singlePending=page.waitForEvent('download');await page.locator('#saveMdBtn').click();const singleDownload=await singlePending;
     const singlePath=path.join(tmp,'single.zip');await singleDownload.saveAs(singlePath);
     assert.equal(require('node:child_process').execFileSync('unzip',['-Z1',singlePath],{encoding:'utf8'}).trim().split('\n').length,1);
+    if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
     await page.locator('#notePageNext').click();await page.waitForFunction(()=>state.pageList.length===2&&!state.turningPage);await assertNav();const second=await page.evaluate(()=>state.pageId);
     assert.notEqual(second,'page-1');assert.equal(await page.locator('#noteName').innerText(),'一本慢慢写的笔记');assert.equal(await page.evaluate(()=>state.session),identity.session);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第一页原文')));
     await page.keyboard.type('第二页独立的思考。');assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
     await page.evaluate(()=>toolSaveNote(null,true));await ask('接着刚才的话题。');assert.ok(requests.at(-1).messages.some(m=>JSON.stringify(m.content).includes('我们的主题是自由与理解')));assert.ok(requests.at(-1).messages[0].content.includes(second));
     const read=await page.evaluate(()=>readNotePage({page_id:'page-1'}));assert.match(read.content_md,/第一页原文/);assert.equal(await page.evaluate(()=>state.pageId),second);
+    if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
     await page.locator('#notePagePrevious').click();await page.waitForFunction(()=>state.pageId==='page-1'&&!state.turningPage);await assertNav();assert.match(await page.evaluate(()=>noteToMarkdown()),/第一页原文/);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第二页独立')));
+    if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
     await page.locator('#notePageNext').click();await page.waitForFunction(p=>state.pageId===p&&!state.turningPage,second);await assertNav();assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>state.pageId),second);assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);assert.equal(await page.evaluate(()=>state.workspaceConflict),undefined);
     const full=await page.evaluate(()=>wholeNoteMarkdown());assert.match(full,/第一页原文/);assert.match(full,/第二页独立/);assert.match(full,/\n\n---\n\n/);
@@ -104,13 +107,13 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const runDelete=async(args,answer='apply')=>{const clicker=page.waitForSelector('#proposalBar.show',{timeout:8000}).then(()=>page.click(answer==='apply'?'#proposalBar .pb-apply':'#proposalBar .pb-undo')).catch(()=>{});const r=await run('delete_page',args);await clicker;return r;};
     assert.equal((await run('open_page',{page_id:'page-1'},{readOnly:true})).ok,false);assert.equal(await page.evaluate(()=>state.pageId),third);
     assert.equal((await run('open_page',{})).ok,false);assert.equal((await run('open_page',{page_id:'missing-page'})).ok,false);assert.equal(await page.evaluate(()=>state.pageId),third);
-    await page.evaluate(()=>localStorage.setItem('alongside.review','0'));
+    await page.evaluate(async ()=>await savePreference('review',false));
     await ask('请处理旧页内容');assert.equal(await page.evaluate(()=>state.pageId),'page-1');assert.match(await page.evaluate(()=>noteToMarkdown()),/Agent旧页补充验证/);
     await ask('请安排后续内容');assert.equal(await page.evaluate(()=>state.pageList.length),4);assert.match(await page.evaluate(()=>noteToMarkdown()),/Agent自主新页写入验证/);assert.equal(await page.evaluate(()=>state.session),identity.session);
     await page.evaluate(()=>toolSaveNote(null,true));const allPages=await api('note-pages?note_uid='+identity.uid+'&full=1');assert.match(allPages.markdown,/Agent旧页补充验证/);assert.match(allPages.markdown,/第二页独立/);assert.match(allPages.markdown,/第三页保留内容/);assert.match(allPages.markdown,/Agent自主新页写入验证/);
     const ledger=await api('note-revisions?note_uid='+identity.uid+'&limit=100');assert.ok(ledger.revisions.some(r=>r.origin==='agent'&&r.page_id==='page-1'&&r.tool_name==='edit_workspace'));
     const currentPage=await page.evaluate(()=>state.pageId),beforeNoop=await page.evaluate(()=>workspaceHTML());assert.equal((await run('open_page',{page_id:currentPage})).ok,true);assert.equal(await page.evaluate(()=>workspaceHTML()),beforeNoop);
-    await page.evaluate(()=>localStorage.setItem('alongside.review','1'));await run('edit_workspace',{reply:'待审核',operations:[{op:'append',markdown:'待审核内容'}]});assert.equal((await run('open_page',{page_id:'page-1'})).ok,false);assert.equal((await run('new_page')).ok,false);await page.evaluate(()=>undoProposal());assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('待审核内容')));
+    await page.evaluate(async ()=>await savePreference('review',true));await run('edit_workspace',{reply:'待审核',operations:[{op:'append',markdown:'待审核内容'}]});assert.equal((await run('open_page',{page_id:'page-1'})).ok,false);assert.equal((await run('new_page')).ok,false);await page.evaluate(()=>undoProposal());assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('待审核内容')));
     console.log('PASS: model opens/reads/edits old page and independently creates/reads/writes new page; same session, scoped ledger, invalid/read-only/proposal guards');
     /* ---- 页序调整与删除页（agent 工具）：结构变更入账、内容可追溯、CAS/校验/围栏 ---- */
     await page.evaluate(()=>toolSaveNote(null,true));

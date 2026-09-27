@@ -149,6 +149,10 @@ function log(...a){ console.log(new Date().toLocaleTimeString("zh-CN", {hour12:f
 /* 迁移包收编必须在打开数据库之前：校验 .migrate-pending 整包，旧库先备份，再落位 */
 adoptPending(DATA, log);
 const db = new DatabaseSync(DB_PATH);
+// The database now holds provider API keys as well as member access tokens.
+if(process.platform!=='win32')for(const file of [DB_PATH,DB_PATH+'-wal',DB_PATH+'-shm']){
+  if(fs.existsSync(file))fs.chmodSync(file,0o600);
+}
 db.exec("PRAGMA journal_mode = WAL;");
 db.exec("PRAGMA busy_timeout = 3000;");   // 外部进程（sqlite3 CLI 等）同写时等待而非立即 SQLITE_BUSY
 db.exec(`
@@ -311,6 +315,12 @@ db.exec(`
 /* 旧版全局 (session,title) 索引不能在多用户库上重建，否则同名笔记会跨租户冲突。
    统一在 user 字段迁移完成后建立用户级唯一索引。 */
 db.exec(`DROP INDEX IF EXISTS idx_events_id; DROP INDEX IF EXISTS idx_notes_session_title;`);   // 冗余：rowid 主键已覆盖同一查询路径
+
+db.exec(`CREATE TABLE IF NOT EXISTS model_configs (
+  user TEXT PRIMARY KEY, config TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
 
 /* ---- 多用户数据迁移：老数据全部归 owner ---- */
 db.exec(`CREATE TABLE IF NOT EXISTS users (
@@ -704,6 +714,73 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
 });
 
 /* ---- 笔记级陪伴身份：称呼与人格随笔记独立保存，显式保存、版本冲突保护 ---- */
+db.exec(`CREATE TABLE IF NOT EXISTS user_preferences (
+  user TEXT PRIMARY KEY, preferences TEXT NOT NULL
+)`);
+function preferencesResponse(USER){
+  const row=db.prepare('SELECT preferences FROM user_preferences WHERE user=?').get(USER);
+  return {preferences:row?JSON.parse(row.preferences):{},exists:!!row,legacy_allowed:USER==='owner'};
+}
+function validatePreferences(patch){
+  if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new HttpError(400,'patch 必须是对象');
+  for(const [key,value]of Object.entries(patch)){
+    let valid=false;
+    if(key==='theme')valid=['auto','paper','sepia','bamboo','night'].includes(value);
+    if(key==='epubMode')valid=['original','text'].includes(value);
+    if(['focus','review','materialsOpen'].includes(key))valid=typeof value==='boolean';
+    if(key==='fontsize')valid=Number.isFinite(value)&&value>=13&&value<=26;
+    if(key==='materialsWidth')valid=Number.isFinite(value)&&value>=260&&value<=960;
+    if(key==='bubblePos')valid=value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([k,v])=>k==='collapsed'?typeof v==='boolean':['x','y','w','h'].includes(k)&&(v===null||Number.isFinite(v)&&Math.abs(v)<=100000));
+    if(!valid)throw new HttpError(400,'界面偏好字段无效');
+  }
+  return patch;
+}
+route('GET','/api/preferences',({res,USER})=>json(res,200,preferencesResponse(USER)));
+route('POST','/api/preferences',async({req,res,USER})=>{
+  const body=JSON.parse(await readBody(req,8192)||'{}'),patch=validatePreferences(body.patch);
+  const current=preferencesResponse(USER);
+  // No awaits between the read and write; initial migration never overwrites existing data.
+  if(!body.initialize||!current.exists){
+    db.prepare('INSERT INTO user_preferences(user,preferences) VALUES(?,?) ON CONFLICT(user) DO UPDATE SET preferences=excluded.preferences')
+      .run(USER,JSON.stringify({...current.preferences,...patch}));
+  }
+  return json(res,200,preferencesResponse(USER));
+});
+
+// Model credentials are private account data, never included in logs or public assets.
+function modelConfigResponse(USER){
+  const row=db.prepare('SELECT config,version FROM model_configs WHERE user=?').get(USER);
+  return {config:row?JSON.parse(row.config):{},version:row?.version||0,legacy_allowed:USER==='owner'};
+}
+function validateModelConfig(input){
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new HttpError(400,'config 必须是对象');
+  const out={};
+  for(const key of ['provider','base','key','model','openaiModel','antigravityModel','reasoning_effort']){
+    if(input[key]===undefined)continue;
+    if(typeof input[key]!=='string'||input[key].length>8192)throw new HttpError(400,'模型配置字段无效');
+    out[key]=input[key];
+  }
+  if(out.provider!==undefined&&!['openai','antigravity'].includes(out.provider))throw new HttpError(400,'模型接入方式无效');
+  if(out.reasoning_effort!==undefined&&!['','low','medium','high'].includes(out.reasoning_effort))throw new HttpError(400,'思考等级无效');
+  if(input.compression!==undefined){
+    const c=input.compression;
+    if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.enabled!=='boolean')throw new HttpError(400,'压缩模型配置无效');
+    out.compression={...validateModelConfig({...c,compression:undefined}),enabled:c.enabled};
+  }
+  return out;
+}
+route('GET','/api/model-config',({res,USER})=>json(res,200,modelConfigResponse(USER)));
+route('POST','/api/model-config',async({req,res,USER})=>{
+  const body=JSON.parse(await readBody(req,65536)||'{}');
+  if(!Number.isSafeInteger(body.expected_version)||body.expected_version<0)return json(res,400,{error:'expected_version required'});
+  const config=JSON.stringify(validateModelConfig(body.config));
+  const result=body.expected_version===0
+    ?db.prepare('INSERT OR IGNORE INTO model_configs(user,config) VALUES(?,?)').run(USER,config)
+    :db.prepare("UPDATE model_configs SET config=?,version=version+1,updated_at=datetime('now') WHERE user=? AND version=?").run(config,USER,body.expected_version);
+  if(!result.changes)return json(res,409,{error:'模型配置已更新，请重新读取'});
+  return json(res,200,modelConfigResponse(USER));
+});
+
 route("GET", "/api/companion-profile", async ({ res, USER, u }) => {
   const uid = u.searchParams.get("note_uid") || "";
   if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid)) return json(res, 400, { error:"note_uid required" });

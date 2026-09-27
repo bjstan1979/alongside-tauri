@@ -18,7 +18,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.route(/\/(synthetic|summary-test)\/chat\/completions$/,async route=>{
       const b=route.request().postDataJSON();requests.push(b);groups(b.messages);assert.ok(b.messages.every(m=>!m._context));
       if(b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')){
-        const compression=await page.evaluate(()=>JSON.parse(localStorage.getItem('alongside.cfg')).compression);
+        const compression=await page.evaluate(()=>cfg().compression);
         assert.equal(route.request().url().includes('/summary-test/'),!!compression?.enabled);
         assert.equal(route.request().headers().authorization,'Bearer '+(compression?.enabled?'summary-fixture':'fixture'));
         assert.equal(b.model,compression?.enabled?'summary-test':'context-test');
@@ -70,13 +70,13 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     // Cross the pressure threshold, but leave room after one segment is reduced.
     // Tool schema growth must not turn the following short turn into a new
     // legitimate pressure event: this assertion tests persistence, not sizing.
-    await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();
+    await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
     assert.equal(await page.locator('#cfgSummaryMode').inputValue(),'inherit');assert.equal(await page.locator('#cfgSummaryFields').isVisible(),false);
-    await page.locator('#cfgSummaryMode').selectOption('custom');await page.locator('#cfgSave').click();
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('alongside.cfg')).compression),undefined);
+    await page.locator('#cfgSummaryMode').selectOption('custom');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
+    assert.equal(await page.evaluate(()=>cfg().compression),undefined);
     await page.locator('#cfgSummaryBase').fill(base+'/summary-test');await page.locator('#cfgSummaryKey').fill('summary-fixture');await page.locator('#cfgSummaryModel').fill('summary-test');
-    await page.locator('#cfgSummaryThinking').selectOption('low');await page.locator('#cfgSave').click();
-    await page.locator('[data-settings-view="model"]').click();assert.equal(await page.locator('#cfgSummaryModel').inputValue(),'summary-test');
+    await page.locator('#cfgSummaryThinking').selectOption('low');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
+    await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});assert.equal(await page.locator('#cfgSummaryModel').inputValue(),'summary-test');
     await page.locator('#cfgSummaryMode').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(tmp,'compression-settings.png')});
     await page.locator('#settingsBtn').click();
     await seed(100,7,'中'.repeat(62000));await ask('继续大量讨论');assert.ok(summaryCount>=2);assert.ok(requests.some(b=>b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')&&b.max_tokens===16384));
@@ -86,9 +86,9 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     for(const memory of saved)assert.ok(requests.at(-1).messages.some(m=>m.content===memory.content));
     mode='recover';await ask('回查最早原文');assert.match(await page.locator('#bThread').innerText(),/已回查原始证据甲/);assert.ok(requests.at(-1).messages.some(m=>m.role==='tool'&&m.content.includes('原始证据甲 0')));
     assert.equal(await page.evaluate(()=>noteToMarkdown()),before);console.log('PASS: persistent reading memory, raw conversation retained, native read_context recovery and untouched note');
-    await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();
+    await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
     assert.equal(await page.locator('#cfgSummaryModel').inputValue(),'summary-test');
-    await page.locator('#cfgSummaryMode').selectOption('inherit');await page.locator('#cfgSave').click();await page.locator('#settingsBtn').click();
+    await page.locator('#cfgSummaryMode').selectOption('inherit');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);await page.locator('#settingsBtn').click();
     console.log('PASS: independent compression settings persist; summary-only endpoint and credentials, inherited chat restored');
     mode='normal';const summariesBefore=summaryCount;
     await page.evaluate(async()=>{
@@ -102,8 +102,8 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.getByText('正在整理阅读记忆（原文保留）',{exact:false}).waitFor();await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);pending();
     assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);console.log('PASS: stop during summarization leaves persistent memory unchanged');
     mode='fail';await ask('模拟摘要失败');assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);assert.match(await page.locator('#bThread').innerText(),/阅读记忆整理失败/);
-    await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();
-    await page.locator('#cfgSummaryMode').selectOption('custom');await page.locator('#cfgSave').click();await page.locator('#settingsBtn').click();
+    await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
+    await page.locator('#cfgSummaryMode').selectOption('custom');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);await page.locator('#settingsBtn').click();
     for(const blockedMode of ['blocked-http','blocked-json','blocked-finish']){
       mode=blockedMode;const beforeCalls=summaryCount,beforeRequests=requests.length;
       await ask('摘要拒绝测试 '+blockedMode);

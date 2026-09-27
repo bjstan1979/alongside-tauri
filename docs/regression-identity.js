@@ -120,10 +120,11 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     const otherPage=await newPage(other,'不该继承的 owner 人格');await form(otherPage);
     assert.equal(await otherPage.locator('.b-name').isVisible(),false);
     assert.ok(!(await otherPage.locator('#personaEditor').inputValue()).includes('不该继承'));
+    await otherPage.evaluate(()=>saveModelConfig({base:location.origin+'/foundation-model',key:'fixture',model:'fixture'}));
     await otherPage.evaluate(()=>callRealAPI('其他用户的隔离请求',null,null));
     check('name is plain text; failed save retains draft; other users never inherit owner legacy');
     // Verify actual outbound model payload, streaming rendering, and historical text stability.
-    await page.evaluate(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:'https://identity-model.test',key:'fixture',model:'fixture'})));
+    await page.evaluate(async ()=>await saveModelConfig({base:'https://identity-model.test',key:'fixture',model:'fixture'}));
     let outgoing;
     await page.route('https://identity-model.test/**',async r=>{
       outgoing=r.request().postDataJSON();
@@ -143,6 +144,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     const after=await page.locator('#bubble').boundingBox();assert.ok(after.x<before.x-100);
     await page.locator('#minBtn').click();assert.equal(await page.locator('#orb .conversation-mark').count(),1);
     await page.locator('#orb').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#bubble').isVisible(),true);
+    await page.waitForFunction(async()=>{const r=await apiFetch('/api/preferences');return (await r.json()).preferences.bubblePos?.collapsed===false;});
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
     assert.ok(Math.abs((await page.locator('#bubble').boundingBox()).x-after.x)<2);
     check('free dragging, position memory, collapse and keyboard reopen survive');

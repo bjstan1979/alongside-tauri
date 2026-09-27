@@ -17,7 +17,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     const page=await browser.newPage({viewport:{width:1200,height:950},timezoneId:'Asia/Shanghai'});page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<p>发酵界面测试</p>'));await page.evaluate(()=>toolSaveNote(null,true));
-    await page.evaluate(base=>localStorage.setItem('alongside.cfg',JSON.stringify({base:base+'/v1',key:'fixture',model:'fixture'})),base);
+    await page.evaluate(async base=>await saveModelConfig({base:base+'/v1',key:'fixture',model:'fixture'}),base);
     const sent=[];
     await page.route('**/v1/chat/completions',async r=>{sent.push(r.request().postDataJSON());await r.fulfill({json:{choices:[{message:{role:'assistant',content:'我在。'},finish_reason:'stop'}]}});});
     await page.clock.setFixedTime(new Date('2026-09-27T15:59:00.000Z'));

@@ -114,7 +114,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
         await route.fulfill({contentType:"text/event-stream",body:'data: '+JSON.stringify({choices:[{delta:{tool_calls:calls},finish_reason:null}]})+'\n\ndata: '+JSON.stringify({choices:[{delta:{},finish_reason:"tool_calls"}]})+'\n\ndata: [DONE]\n\n'});
       }else await route.fulfill({json:{choices:[{message:{role:"assistant",content:"我读到的是：那盏灯既没有被使用，也没有被收走。像是你想先把这个画面留在这里。"},finish_reason:"stop"}]}});
     });
-    await page.evaluate(()=>localStorage.setItem("alongside.cfg",JSON.stringify({base:location.origin+"/companion-model",key:"mock",model:"fixture"})));
+    await page.evaluate(async ()=>await saveModelConfig({base:location.origin+"/companion-model",key:"mock",model:"fixture"}));
     const quote=await page.evaluate(()=>{
       const v=window.pmView;let range;
       v.state.doc.descendants((node,pos)=>{if(!range && node.isText && node.text.includes("临走前"))range={from:pos,to:pos+node.text.length};});
@@ -127,14 +127,14 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.getByRole("button",{name:"说不清这里",exact:true}).click();
     await page.waitForFunction(()=>!state.generating && document.querySelector("#bThread").textContent.includes("像是你想先把这个画面"));
     check("selection action passes actual quotation",requests[0].messages.at(-1).content.includes(quote));
-    check("discussion exposes only read tools across continuation",requests.length===2 && requests.every(r=>r.tools.every(t=>["read_workspace","note_history","read_note","search_notes","read_reference","search_references","read_context","read_page","task_status"].includes(t.function.name))));
+    check("discussion exposes only read tools across continuation",requests.length===2 && requests.every(r=>r.tools.every(t=>["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion","read_workspace","note_history","read_note","search_notes","read_reference","search_references","read_context","read_page","task_status"].includes(t.function.name))));
     check("execution layer refuses hallucinated write",requests[1].messages.some(m=>m.role==="tool" && JSON.parse(m.content).ok===false) && await page.evaluate(()=>workspaceHTML())===selectionBefore);
     check("model receives current agreement and reader guidance",requests.every(r=>r.messages[0].content.includes("那盏没有打开的灯") && r.messages[0].content.includes("读者感受")));
     await page.unrouteAll({behavior:"wait"});
     // Genuine model smoke test, never a deterministic quality score.
     if(process.env.ALONGSIDE_REAL_COMPANION==="1"){
       const cfg=tb.modelCfg();assert.ok(cfg,"real model configuration required");
-      await page.evaluate(c=>{localStorage.setItem("alongside.cfg",JSON.stringify(c));state.selection=null;__alongsidePM.pmMoveCursorToEnd();},cfg);
+      await page.evaluate(async c=>{await saveModelConfig(c);state.selection=null;__alongsidePM.pmMoveCursorToEnd();},cfg);
       const say=async text=>{await page.locator("#bInput").fill(text);await page.evaluate(()=>send());return page.locator("#bThread .b-msg.ai").last().innerText();};
       const readReply=await say("这里我说不清。只聊聊你读到‘没有开灯，也没有收起来’时的感受，先不要改正文。");
       check("real reader reply without document mutation",readReply.length>5 && !readReply.includes("调用模型失败") && await page.evaluate(()=>workspaceHTML())===selectionBefore);

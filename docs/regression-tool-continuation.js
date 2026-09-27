@@ -162,7 +162,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
 
   check("mock 调用次数恰为脚本数（无计划外模型调用）", calls.length === script.length, calls.map(c => c.scriptIdx).join(","));
 
-  await page.evaluate(()=>localStorage.setItem('alongside.review','0'));
+  await page.evaluate(async ()=>await savePreference('review',false));
   const readStep=()=>({tools:[{name:'read_workspace',args:{}}]});
   const editStep=text=>({tools:[{name:'edit_workspace',args:{reply:'写入测试',operations:[{op:'append',markdown:text}]}}]});
   script.push(...Array.from({length:9},readStep),editStep('长写作唯一落笔'),{text:'长写作顺利完成'});

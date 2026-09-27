@@ -1,3 +1,4 @@
+import {preference,persistPreference} from './preferences.js';
 // bubble: host-page module. See docs/host-modules.md for ownership and startup.
 import {apiFetch,bridgeToken} from './bridge.js';
 import {flushMessages} from './message-outbox.js';
@@ -16,12 +17,12 @@ import { relayoutPaper } from './layout.js';
 const temporaryPlacement=()=>materialPlacement&&bubble.style.left===materialPlacement.shifted&&bubble.style.top===materialPlacement.top;
 // A one-time courtesy move on opening the material panel, never a docking rule.
 // Manual dragging remains unrestricted. Closing restores an untouched position.
-export function avoidMaterials(open){
+export function avoidMaterials(open,persist=true){
   if(!open){
     if(temporaryPlacement()){bubble.style.left=materialPlacement.left;orb.style.left=materialPlacement.orbLeft;}
     materialPlacement=null;return;
   }
-  if(innerWidth<=900){if(!state.collapsed)toggleBubble(false);return;}
+  if(innerWidth<=900){if(!state.collapsed)toggleBubble(false,persist);return;}
   const panel=$('#materialsPanel').getBoundingClientRect(),rect=bubble.getBoundingClientRect();
   const left=parseFloat(bubble.style.left)||rect.left,w=parseFloat(bubble.style.width)||340;
   if(left+w<=panel.left-12)return;
@@ -32,18 +33,18 @@ export function avoidMaterials(open){
 
 function saveBubblePos(){
   try{
-    localStorage.setItem("alongside.bubblePos", JSON.stringify({
+    persistPreference("bubblePos", {
       x: parseInt(temporaryPlacement()?materialPlacement.left:bubble.style.left) || null,
       y: parseInt(bubble.style.top) || null,
       w: parseInt(bubble.style.width) || null,
       h: parseInt(bubble.style.height) || null,
       collapsed: state.collapsed,
-    }));
+    });
   }catch(e){}
 }
 
 function loadBubblePos(){
-  try{ return JSON.parse(localStorage.getItem("alongside.bubblePos") || "{}"); }catch(e){ return {}; }
+  return preference("bubblePos");
 }
 
 /* ---------- 拖动 ---------- */
@@ -76,18 +77,18 @@ function placeBubbleDefault(){
   bubble.style.top = p.y + "px";
   orb.style.left = (p.x + w - 66) + "px";
   orb.style.top = p.y + "px";
-  if(!$('#materialsPanel')?.hidden&&!materialPlacement)avoidMaterials(true);
+  if(!$('#materialsPanel')?.hidden&&!materialPlacement)avoidMaterials(true,false);
   relayoutPaper();
 }
 
-function toggleBubble(force){
+function toggleBubble(force,persist=true){
   const show = force != null ? force : state.collapsed;
   state.collapsed = !show;
   bubble.style.display = show ? "flex" : "none";
   orb.style.display = show ? "none" : "grid";
   orb.classList.remove("has-new");
   if(show){ bInput.focus(); }
-  saveBubblePos();
+  if(persist)saveBubblePos();
   relayoutPaper();   // 可见性切换后再测量，避免用旧状态算让位
 }
 

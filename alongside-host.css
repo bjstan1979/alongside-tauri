@@ -4964,7 +4964,7 @@ body:has(#practiceGuide:not([hidden])) .page {
   align-items: center;
   gap: 8px;
   color: var(--ink-3);
-  z-index: 47;
+  z-index: 44;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }

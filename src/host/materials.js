@@ -1,3 +1,4 @@
+import {preference,persistPreference} from './preferences.js';
 import {loadCommandLibrary} from './commands.js';
 import {loadSkillLibrary} from './skills.js';
 import { $,askConfirm,el,showToast } from './dom.js';
@@ -27,15 +28,15 @@ async function request(path='',body){
   const d=await r.json();if(!r.ok)throw new Error(d.error||'任务读取失败');return d;
 }
 function visible(){return !$('#materialsPanel').hidden;}
-function setOpen(open){
+function setOpen(open,persist=true){
   const panel=$('#materialsPanel'),reopen=$('#materialsReopen');
   const changed=visible()!==open,focusWasInside=panel.contains(document.activeElement),focusWasReopen=document.activeElement===reopen;
   panel.hidden=!open;reopen.hidden=open;document.body.classList.toggle('materials-open',open);
-  if(changed&&state.booted)avoidMaterials(open);
+  if(changed&&state.booted)avoidMaterials(open,persist);
   relayoutPaper();
   $('#referencesBtn').setAttribute('aria-expanded',String(open));
   reopen.setAttribute('aria-expanded',String(open));
-  try{localStorage.setItem('alongside.materials.open',open?'1':'0');}catch{}
+  if(persist)persistPreference('materialsOpen',open);
   if(!open){closeReaderAndSaveProgress();readerSequence++;}else refresh().catch(e=>showToast(e.message));
   if(changed&&focusWasInside&&!open)reopen.focus({preventScroll:true});
   if(changed&&focusWasReopen&&open)$('#materialsClose').focus({preventScroll:true});
@@ -303,13 +304,16 @@ export function bindMaterials(){
   $('#agreementTasks').addEventListener('click',()=>{$('#agreementDialog').close();open('tasks');});
   bindTaskForm(()=>switchView('tasks'));
   const width=value=>{const w=Math.max(300,Math.min(Number(value)||380,Math.min(760,innerWidth*.58)));document.documentElement.style.setProperty('--materials-width',w+'px');relayoutPaper();return w;};
-  try{width(localStorage.getItem('alongside.materials.width'));if(localStorage.getItem('alongside.materials.open')==='1')setOpen(true);}catch{}
+  window.addEventListener('alongside:preferences',e=>{
+    if(!e.detail?.keys||e.detail.keys.includes('materialsWidth'))width(preference('materialsWidth'));
+    if((!e.detail?.keys||e.detail.keys.includes('materialsOpen'))&&visible()!==preference('materialsOpen'))setOpen(preference('materialsOpen'),false);
+  });
   const grip=$('#materialsResize');let dragging=false;
   grip.addEventListener('pointerdown',e=>{dragging=true;grip.setPointerCapture(e.pointerId);e.preventDefault();});
   grip.addEventListener('pointermove',e=>{if(dragging)width(innerWidth-e.clientX);});
-  const done=()=>{if(dragging){dragging=false;relayoutPaper();try{localStorage.setItem('alongside.materials.width',String($('#materialsPanel').offsetWidth));}catch{}}};
+  const done=()=>{if(dragging){dragging=false;relayoutPaper();persistPreference('materialsWidth',$('#materialsPanel').offsetWidth);}};
   grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
-  grip.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const w=width($('#materialsPanel').offsetWidth+(e.key==='ArrowLeft'?30:-30));try{localStorage.setItem('alongside.materials.width',String(w));}catch{}}});
+  grip.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const w=width($('#materialsPanel').offsetWidth+(e.key==='ArrowLeft'?30:-30));persistPreference('materialsWidth',w);}});
   window.addEventListener('resize',()=>{width(parseFloat(document.documentElement.style.getPropertyValue('--materials-width')));});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&visible()&&!document.querySelector('dialog[open]'))setOpen(false);});
   setInterval(()=>{scopeChanged();if(document.visibilityState!=='hidden')refresh().catch(()=>{});},3000);

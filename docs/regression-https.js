@@ -134,9 +134,10 @@ function request(url, options = {}, body){
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
     await page.addInitScript(() => localStorage.setItem('alongside.mode','quiet'));
     await page.goto(httpBase, {waitUntil:'commit'});
-    await page.evaluate(t => {
+    await page.waitForFunction(()=>typeof saveModelConfig==='function');
+    await page.evaluate(async t => {
       localStorage.setItem('alongside_bridge_token', t);
-      localStorage.setItem('alongside.cfg', JSON.stringify({model:'http-only-model',key:'fixture-only'}));
+      await saveModelConfig({model:'http-only-model',key:'fixture-only'});
     }, token);
     await page.goto(base, {waitUntil:'commit'});
     await page.locator('#tokInput').waitFor();
@@ -158,7 +159,7 @@ function request(url, options = {}, body){
     console.log('PASS: actual HTTPS token entry, independent browser origin, editor save/reload and shared HTTP database');
 
     await page.locator('#settingsBtn').click();
-    await page.locator('[data-settings-view="model"]').click();
+    await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
     await page.locator('#cfgProvider').selectOption('antigravity');
     await page.locator('#agLogin').click();
     await page.waitForFunction(() => document.querySelector('#agAuthLink').hasAttribute('href'));
@@ -168,7 +169,7 @@ function request(url, options = {}, body){
     await page.locator('#agComplete').click();
     await page.waitForFunction(() => document.querySelector('#agModel').options.length === 2);
     await page.locator('#agModel').selectOption('gemini-test');
-    await page.locator('#cfgSave').click();
+    await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
     // 同 regression-protection.js：保存后设置面板保持打开，需显式关闭以避免几何覆盖聊天输入区。
     await page.locator('#settingsBtn').click();
     await page.locator('#bInput').fill('通过 HTTPS 读取正文并回复');

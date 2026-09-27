@@ -1,6 +1,7 @@
+import {preference,persistPreference} from './preferences.js';
 import {prepareEPUB,styledEPUBChapter} from './reference-epub-render.js';
 
-function preferredMode(){try{return localStorage.getItem('alongside.epub.mode')==='text'?'text':'original';}catch{return 'original';}}
+function preferredMode(){return preference('epubMode');}
 const make=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
 export async function mountEPUBReader({bytes,reading,chapter,block,image,content,controls,signal,active,onPosition,onError,onStatus}){
   let book=null,mode=image!==undefined?'original':preferredMode(),ci=chapter,bi=block,seq=0,disposed=false,frame=null,stage=null,resize=null,frameNodes=[],textNodes=[],fixed=null,frameScale=1,displayController=null;
@@ -97,7 +98,7 @@ export async function mountEPUBReader({bytes,reading,chapter,block,image,content
   }
   function navigate(n){if(n<0||n>=reading.chapters.length)return;ci=n;bi=0;show();}
   previous.onclick=()=>navigate(ci-1);next.onclick=()=>navigate(ci+1);select.onchange=()=>navigate(Number(select.value));
-  view.onchange=()=>{position();mode=view.value;try{localStorage.setItem('alongside.epub.mode',mode);}catch{}show();};
+  view.onchange=()=>{position();mode=view.value;persistPreference('epubMode',mode);show();};
   figures.onchange=()=>{if(figures.value==='')return;const target=frame?.contentDocument?.querySelector('[data-epub-image="'+Number(figures.value)+'"]');scrollToNode(target);position();onPosition(ci,bi);};
   function destroy(){if(disposed)return;disposed=true;++seq;displayController?.abort();dropFrame();row.remove();book=null;bytes=null;}
   const stop=()=>destroy();signal.addEventListener('abort',stop,{once:true});

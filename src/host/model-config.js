@@ -1,8 +1,52 @@
 // model-config: host-page module. See docs/host-modules.md for ownership and startup.
 
-/* ---------- 真实模型（可选） ---------- */
-function cfg(){
-  try{ return JSON.parse(localStorage.getItem("alongside.cfg") || "{}"); }catch(e){ return {}; }
+import { apiFetch, bridgeAvailable, bridgeToken } from './bridge.js';
+
+let current={}, loadedToken=null, version=0, pending=null;
+function cfg(){ return loadedToken===bridgeToken()?structuredClone(current):{}; }
+async function requestConfig(method='GET',body){
+  if(!bridgeAvailable())throw new Error('请连接工作区服务后保存模型配置。');
+  const res=await apiFetch('/api/model-config',{method,body:body===undefined?undefined:JSON.stringify(body)});
+  if(!res.ok)throw new Error(res.status===409?'模型配置已在其他页面更新，请重新打开设置后再保存。':'模型配置'+(method==='GET'?'读取':'保存')+'失败，请重试。');
+  return res.json();
+}
+function acceptConfig(data,token){
+  if(token!==bridgeToken())throw new Error('登录身份已变化，请重新打开模型设置。');
+  current=data.config||{};version=data.version;loadedToken=token;
+}
+async function loadModelConfig({refresh=false}={}){
+  const token=bridgeToken();
+  if(pending?.token===token)return pending.promise;
+  if(!refresh&&loadedToken===token)return cfg();
+  const promise=(async()=>{
+    let data=await requestConfig();
+    if(token!==bridgeToken())throw new Error('登录身份已变化');
+    // Legacy storage has no user identity: only the original owner may auto-import it.
+    if(data.version===0&&data.legacy_allowed){
+      let legacy;try{legacy=JSON.parse(localStorage.getItem('alongside.cfg')||'null');}catch{}
+      if(legacy&&typeof legacy==='object'&&!Array.isArray(legacy)&&Object.keys(legacy).length){
+        try{data=await requestConfig('POST',{config:legacy,expected_version:0});}
+        catch(error){
+          // Another browser may have won the initial import. Never overwrite it.
+          const latest=await requestConfig();if(!latest.version)throw error;data=latest;
+        }
+      }
+    }
+    acceptConfig(data,token);
+    if(data.version>0&&data.legacy_allowed){try{localStorage.removeItem('alongside.cfg');}catch{}}
+    return cfg();
+  })();
+  pending={token,promise};
+  try{return await promise;}finally{if(pending?.promise===promise)pending=null;}
+}
+async function saveModelConfig(config){
+  const token=bridgeToken();
+  await loadModelConfig();
+  if(token!==bridgeToken())throw new Error("登录身份已变化");
+  const data=await requestConfig('POST',{config,expected_version:version});
+  acceptConfig(data,token);
+  if(data.legacy_allowed){try{localStorage.removeItem('alongside.cfg');}catch{}}
+  return cfg();
 }
 
 // Explicit opt-in; do not mix chat credentials or reasoning settings into another provider.
@@ -44,12 +88,14 @@ function modelMessages(c,messages){
   flush();return out;
 }
 
-export { compressionConfig, cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams, useRealAPI };
+export { loadModelConfig, saveModelConfig, compressionConfig, cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams, useRealAPI };
 
 
 
 // Opt-in regression instrumentation; no legacy globals are installed in normal pages.
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+  get saveModelConfig(){ return saveModelConfig; },
+  get loadModelConfig(){ return loadModelConfig; },
   get cfg(){ return cfg; },
   get modelThinkingParams(){ return modelThinkingParams; },
 });

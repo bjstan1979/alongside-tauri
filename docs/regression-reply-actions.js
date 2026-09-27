@@ -65,7 +65,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
       requests.push(route.request().postDataJSON());
       await route.fulfill({contentType:"text/event-stream",body:'data: '+JSON.stringify({choices:[{delta:{content:"我读到的是，告别还没有真正结束。\n\n".repeat(24)}}]})+'\n\ndata: [DONE]\n\n'});
     });
-    await page.evaluate(()=>localStorage.setItem("alongside.cfg",JSON.stringify({base:location.origin+"/layout-model",key:"fixture",model:"layout"})));
+    await page.evaluate(async ()=>await saveModelConfig({base:location.origin+"/layout-model",key:"fixture",model:"layout"}));
     const quote="同一句话，也可能出现在不同的地方。";
     const beforeEditing=await page.evaluate(()=>workspaceHTML());
     await page.emulateMedia({reducedMotion:"reduce"});

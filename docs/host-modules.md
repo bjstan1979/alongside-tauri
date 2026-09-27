@@ -107,3 +107,13 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 验证：`npm run build:host`、`npm run test:deps`、`npm run test:identity`、`node --test test/tasks.test.js test/ferment.test.js`。身份回归通过隔离 Chrome 捕获真实请求，检查三种模板、自定义冲突文本、重置及其他用户仍携带固定基础；不使用生产会话或付费模型调用。
 
 发布：前端需加载新构建，后台服务需重新启动才能载入新共享规则；Windows 安装版需要包含新文件的安装包。仅修改源码/构建不代表既有 Windows 进程已更新。
+
+## 账号模型配置与界面偏好
+
+- `model-config` 通过认证的 `GET/POST /api/model-config` 读取/保存 `model_configs` 表；键为服务端解析的 USER，令牌轮换不会改变归属。主模型、兼容接口地址/API Key、思考等级、备选模型以及压缩模型配置一起保存。当前页面仅保留内存副本，数据库保存成功后才生效；`expected_version` 拒绝其他页面的过时覆盖。打开设置重新读取可解决冲突。
+- `preferences` 管理 `GET/POST /api/preferences` 与 `user_preferences` 表。主题、字号、专注、审阅开关、EPUB 阅读模式、资料栏开关/宽度、气泡位置/大小/收起状态均按用户保存；布局恢复受当前视口约束。字段补丁串行提交，服务端合并字段，避免不同页面修改不同设置时相互覆盖。保存失败有提示，主题/字号/专注等恢复上次保存值。
+- 启动先读取账号设置，再恢复编辑器。未认证不读私有配置；请求跨越身份变化时丢弃结果。旧浏览器配置没有用户身份，只允许主账号在数据库尚无配置时自动迁移；成员账号不会继承旧全局 Key。迁移成功后移除对应 localStorage 键。成员应在自己的设置页保存一次。
+- file:// 可继续离线编辑；账号模型与偏好保存需要连接桥接服务。草稿/待发送队列/阅读进度等恢复数据不在本次迁移范围内。
+- 名字和语气仍按 USER + note_uid 保存，与账号级模型/界面偏好不同。
+- 完整数据库副本包含模型 Key；应用内数据保护/迁移快照沿用排除凭据的约定，去除主模型和压缩模型 Key，保留其余参数和界面偏好。恢复这类快照后需重新填写 Key。
+- `npm run test:model-config` 使用真实 Chrome、临时数据库和合成 Key，验证登录恢复、清空存储、服务重启、用户隔离、令牌轮换、旧配置迁移、冲突及保存失败。测试不得继续通过写 localStorage 修改已加载配置，应调用测试钩子中的 `saveModelConfig` / `savePreference` 并等待保存完成；预启动 legacy 种子仅用于迁移测试。

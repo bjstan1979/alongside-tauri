@@ -133,7 +133,10 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.screenshot({path:path.join(tmp,'night-reading.png'),fullPage:true});
     const mobile=await browser.newPage({viewport:{width:390,height:844}});await tb(mobile,token);await mobile.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await mobile.addInitScript(()=>localStorage.setItem('alongside.epub.mode','text'));
-    await mobile.goto(base,{waitUntil:'commit'});await tb.waitSettled(mobile);if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();await mobile.locator('#pmHost a[href*="'+book.id+'"]').click();await mobile.waitForSelector('#readerContent .reader-block');
+    await mobile.goto(base,{waitUntil:'commit'});await tb.waitSettled(mobile);
+    // The account now restores the desktop's open library on this fresh browser.
+    if(await mobile.locator('#materialsClose').isVisible())await mobile.locator('#materialsClose').click();
+    if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();await mobile.locator('#pmHost a[href*="'+book.id+'"]').click();await mobile.waitForSelector('#readerContent .reader-block');
     assert.ok(await mobile.locator('.page').evaluate(n=>getComputedStyle(n).visibility==='hidden'));
     assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await mobile.screenshot({path:path.join(tmp,'mobile-reading.png'),fullPage:true});await mobile.locator('#readerBack').click();

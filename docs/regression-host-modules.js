@@ -79,13 +79,14 @@ async function until(fn) {
       ['undefined', 'undefined', 'undefined', 'undefined']);
     check('normal startup needs no host globals or regression hook');
     await page.locator('#settingsBtn').click();
-    await page.locator('[data-settings-view="model"]').click();
+    await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
     await page.locator('#cfgThinking').selectOption('high');
-    await page.locator('#cfgSave').click();
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('alongside.cfg')).reasoning_effort), 'high');
+    await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
+    assert.equal((await fetch(base+'/api/model-config',{headers:{'X-Alongside-Token':token}}).then(r=>r.json())).config.reasoning_effort,'high');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('alongside.cfg')),null);
     await page.locator('.page').click({position:{x:10,y:10}});
     await page.locator('.document-actions summary').click();
-    await page.locator('#bInput').click();
+    await page.locator('#pmHost').click({position:{x:40,y:160}});
     assert.equal(await page.locator('.document-actions').evaluate(e => e.open), false);
     await page.locator('#bInput').fill('拆分后仍然可以聊天');
     await page.locator('#bSend').click();

@@ -1,3 +1,4 @@
+import {preference} from './preferences.js';
 // proposals: host-page module. See docs/host-modules.md for ownership and startup.
 import { showToast } from './dom.js';
 import { writeRevision } from './revisions.js';
@@ -12,7 +13,7 @@ const PROPOSAL_TTL = 5 * 60 * 1000;
 let activeProposal = null;
 
 // { agentSig, barEl, expiresAt, timer }
-function proposalModeOn(){ try{ return localStorage.getItem("alongside.review") !== "0"; }catch(e){ return true; } }
+function proposalModeOn(){ return preference("review"); }
 
 const BLOCK_TYPE_LABEL = { table: "表格", image: "图片", heading: "标题", paragraph: "段落", bulletListItem: "列表",
   numberedListItem: "有序列表", checkListItem: "清单", quote: "引用", codeBlock: "代码", diagram: "图表", mindmap: "导图" };

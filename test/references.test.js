@@ -99,7 +99,8 @@ test('Pi-style direct images and READ image results reach native Gemini 3.8 mult
   for(const url of ['https://evil.test/image','file:///etc/passwd','data:image/svg+xml;base64,'+PNG])assert.throws(()=>buildRequest({messages:[{role:'user',content:[{...image,image_url:{url}}]}]},'fixture',model));
   assert.throws(()=>buildRequest({messages:[{role:'system',content:[image]}]},'fixture',model));
 });
-test('generic compatible providers receive tool text followed by real image user parts, with complete tool groups',async()=>{
+test('generic compatible providers receive tool text followed by real image user parts, with complete tool groups',async t=>{
+  const previousLocation=global.location;global.location={protocol:'http:',host:'localhost'};t.after(()=>{if(previousLocation===undefined)delete global.location;else global.location=previousLocation;});
   const previous=global.window;global.window={};
   try{
     const {modelMessages}=await import('../src/host/model-config.js');
