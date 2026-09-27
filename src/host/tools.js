@@ -1,3 +1,4 @@
+import timeContext from '../../alongside-history.js';
 import {skillTool} from './skills.js';
 // tools: host-page module. See docs/host-modules.md for ownership and startup.
 import { AGREEMENT_FIELDS, saveNoteAgreement } from './agreement.js';
@@ -24,6 +25,7 @@ import { rememberWorkspaceSnapshot, saveAll, toolSaveNote, updateWatch, workspac
   （那是按工作流组织的政策散文，顺序与措辞经过实调校，不随注册表机械派生）。
    各 run 的返回形状与错误文案是协议的一部分，回归测试依赖，不得随意改动。 */
 const TOOL_REGISTRY = {
+  get_current_time:{schema:{description:'实时读取当前客户端的日期、时分秒、时区与UTC偏移。用户问现在几点、今天日期或当前时区时先调用，直接按结果报时，不自行推算分钟。',parameters:{type:'object',properties:{},additionalProperties:false}},run:()=>({ok:true,...timeContext.currentTime()})},
   list_skills:{schema:{"description": "查看本陪伴者的技能目录、启用状态及运行环境。", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}},run:a=>skillTool('list_skills',a)},
   read_skill:{schema:{"description": "按需读取已启用技能说明、脚本或参考文本，先读 SKILL.md。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "resource": {"type": "string"}, "offset": {"type": "integer"}}, "required": ["id"], "additionalProperties": false}},run:a=>skillTool('read_skill',a)},
   check_skill:{schema:{"description": "检查技能需要的本机程序是否可用。", "parameters": {"type": "object", "properties": {"skill_id": {"type": "string"}, "programs": {"type": "array", "items": {"type": "string"}}}, "required": ["skill_id", "programs"], "additionalProperties": false}},run:a=>skillTool('check_skill',a)},

@@ -1,3 +1,4 @@
+import timeContext from '../../alongside-history.js';
 // sessions: host-page module. See docs/host-modules.md for ownership and startup.
 import {companionName} from './identity.js';
 import { apiFetch } from './bridge.js';
@@ -45,7 +46,7 @@ function logExchange(role, payload = {}){
       session: payload.session || state.session,
       role,
       quote: payload.quote || null,
-      text: payload.text || "",
+      text: role==='assistant'?timeContext.cleanAssistantTimeMetadata(payload.text):payload.text || "",
       turn_id: payload.turn_id === undefined ? state.activeTurn || null : payload.turn_id,
       request_id: payload.request_id === undefined ? state.activeRequest || null : payload.request_id,
       tool_call_id: payload.tool_call_id || null,

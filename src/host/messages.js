@@ -1,3 +1,4 @@
+import timeContext from '../../alongside-history.js';
 // messages: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, bThread, el, firstChars, showToast, timeStr } from './dom.js';
 import { activeProposal } from './proposals.js';
@@ -91,6 +92,7 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
 }
 
 function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, sourceId }){
+  body=timeContext.cleanAssistantTimeMetadata(body);
   const quotePage=meta?.page_id||state.pageId;
   if(quote){
     const q = el("div", "b-quote", firstChars(quote, 46));

@@ -1,3 +1,4 @@
+import timeContext from '../../alongside-history.js';
 import {loadSkillHistory} from './skills.js';
 // history: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
@@ -45,6 +46,7 @@ function revisionPreview(md){
 }
 
 function renderHistoryMessage(m,sourceId){
+  if(m.role==='assistant')m={...m,text:timeContext.cleanAssistantTimeMetadata(m.text)};
   const box=el("div","revision-message" + (m.id===sourceId?" is-source":""));
   box.dataset.messageId=m.id;
   box.append(el("b","",(m.role==="user"?"你":"并肩") + (m.id===sourceId?" · 收录来源":"") + " · " + (m.created_at || "")));
@@ -351,7 +353,7 @@ async function loadCompanionHistory(){
     for(const m of data.messages){
       const card=el('article','revision-message');
       card.append(el('b','',(m.role==='user'?'你':m.companion_name||'当时的陪伴者')+' · '+m.created_at+' · #'+m.id));
-      const body=el('p','',m.text);card.append(body);
+      const body=el('p','',m.role==='assistant'?timeContext.cleanAssistantTimeMetadata(m.text):m.text);card.append(body);
       if(m.offset||m.next!=null){
         let offset=0;
         const more=revisionButton('阅读原话',async()=>{

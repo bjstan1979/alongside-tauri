@@ -1,4 +1,13 @@
 'use strict';
+function cleanAssistantTimeMetadata(text){
+  return String(text??'').replace(/(?:^|\n)[ \t]*【历史消息(?:发送时间|记录时间)[^\n]*(?=\n|$)/g,'').trimEnd();
+}
+function currentTime(at=new Date(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone){
+  const parts=new Intl.DateTimeFormat('zh-CN',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',weekday:'long',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'longOffset'}).formatToParts(at);
+  const p=Object.fromEntries(parts.map(({type,value})=>[type,value]));
+  return {utc:at.toISOString(),date:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute+':'+p.second,weekday:p.weekday,time_zone:timeZone,utc_offset:p.timeZoneName,source:'当前运行客户端的系统时钟',notice:'这是调用瞬间的时间；照此报时，不自行加减分钟或估算思考耗时。设备时区不代表实际位置。'};
+}
+function isCurrentTimeQuestion(text){return /(?:现在|此刻|当前).{0,8}(?:几点|时间|时区)|(?:今天|今日).{0,6}(?:几号|星期几|周几|日期)|(?:^|[，。？！\s])几点了[？?]?$/i.test(String(text));}
 // Recomputed for every model request. Browser uses the user's device timezone;
 // background workers use their host timezone and explicitly identify that source.
 function currentTimePrompt(at=new Date(),{timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,source='用户设备'}={}){
@@ -6,7 +15,7 @@ function currentTimePrompt(at=new Date(),{timeZone=Intl.DateTimeFormat().resolve
   const p=Object.fromEntries(parts.map(({type,value})=>[type,value]));
   const local=`${p.year}-${p.month}-${p.day} ${p.weekday} ${p.hour}:${p.minute}:${p.second} ${p.timeZoneName}`;
   return '【此刻时间；每次请求实时更新】\n'+source+'时间：'+local+'；时区：'+timeZone+'；UTC：'+at.toISOString()+
-    '\n以此判断现在、今天、明天及早晚，不从历史对话或长期记忆推断当前日期。历史消息中的“今天/明天”属于当时的语境；保留事件原日期，不能自动当作今天。没有明确时间依据时不要猜测间隔、用户作息或事件是否已发生；必要时询问。用户明确说明所在地或时区时按其说明换算；设备时间不等于用户实际位置。不必每条回复报时。';
+    '\n以此判断现在、今天、明天及早晚，不从历史对话或长期记忆推断当前日期。历史消息中的“今天/明天”属于当时的语境；保留事件原日期，不能自动当作今天。没有明确时间依据时不要猜测间隔、用户作息或事件是否已发生；必要时询问。用户明确说明所在地或时区时按其说明换算；设备时间不等于用户实际位置。用户询问当前准确时间或时区时，优先调用可用的 get_current_time，按结果回答；无此工具时按本轮设备时间回答，不能自行加减分钟或估算思考耗时。不必每条回复报时。时间元数据仅供理解，不得把【历史消息发送时间】或【历史消息记录时间】标签复制到回复。';
 }
 function historyTime(m){
   let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}
@@ -39,7 +48,7 @@ function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
         try{
           const tcs = JSON.parse(m.tool_calls_json);
           tcs.forEach((t, idx) => { if(!t.id) t.id = "synth-" + idx; });
-          round = { entries: [{ role: "assistant", content: m.text || null, tool_calls: tcs }], need: new Set(tcs.map(t => t.id)) };
+          round = { entries: [{ role: "assistant", content: cleanAssistantTimeMetadata(m.text) || null, tool_calls: tcs }], need: new Set(tcs.map(t => t.id)) };
         }catch(e){}
         continue;
       }
@@ -84,11 +93,11 @@ function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
         // proactive_comment（停顿评论）是固定规则文案，用户没说过话时凭空出现，不进真模型历史；
         // 无 kind 的 meta（现在恒有 epoch 字段）等同没有身份标记，同样不进
         if(meta?.kind === "tool_claim" || meta?.kind === "proactive_comment" || meta?.ok === false || !meta?.kind) continue;
-        out.push({ role: "assistant", content: m.text+historyTime(m) });
+        out.push({ role: "assistant", content: cleanAssistantTimeMetadata(m.text) });
       }
     }
     flushRound();
     return out;
 
 }
-module.exports={projectHistory,currentTimePrompt,historyTime};
+module.exports={projectHistory,currentTimePrompt,historyTime,currentTime,cleanAssistantTimeMetadata,isCurrentTimeQuestion};

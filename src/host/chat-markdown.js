@@ -1,4 +1,5 @@
-// Display only: persistence, model context and note collection keep the original Markdown.
+import timeContext from '../../alongside-history.js';
+// Render Markdown; suppress reserved internal time labels, including legacy replies.
 import MarkdownIt from 'markdown-it';
 
 const md = new MarkdownIt({html:false, breaks:true, linkify:true, typographer:false});
@@ -50,6 +51,7 @@ export function renderChatMarkdown(text) {
 }
 
 export function setChatBody(message, text, {stopped = false} = {}) {
+  text=timeContext.cleanAssistantTimeMetadata(text);
   let body = message.querySelector(':scope > .chat-markdown');
   if (!body) {
     body = document.createElement('div');

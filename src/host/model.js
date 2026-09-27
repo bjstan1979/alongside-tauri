@@ -71,6 +71,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   else{
     const snapshot=await client.load();client.ensure();
     const loaded=[...snapshot.history,...await fetchHistory(8,options.session||state.session,snapshot)];
+    for(const m of loaded)if(m.role==='assistant'&&typeof m.content==='string')m.content=historyProjection.cleanAssistantTimeMetadata(m.content);
     // Cached tool errors must not revive block indices from an earlier document epoch.
     for(const m of loaded)if(m.role==='tool'&&typeof m.content==='string'&&m.content.includes('当前文档前12块')){
       try{const obj=JSON.parse(m.content);for(const k of ['error','summary'])if(typeof obj[k]==='string')obj[k]=obj[k].replace(/当前文档前12块[\s\S]*/,'旧正文索引已省略，请重新 read_workspace。');m.content=JSON.stringify(obj);}
@@ -97,6 +98,11 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const prepared=await reduce([{role:'system',content:sysPrompt+'\n'+MEMORY_RULE},...history,...(options.continuation?[]:[{role:'user',content:userContent}])]);
   client.ensure();
   const baseHistory=prepared.messages.slice(1);
+  // Exact-time requests deterministically enter the ordinary audited tool loop.
+  // No provider-specific tool_choice support or guessed model arithmetic needed.
+  if(!options.continuation&&!options.noTools&&historyProjection.isCurrentTimeQuestion(userText)){
+    releaseRequest();return {toolCalls:[{id:'clock-'+crypto.randomUUID(),type:'function',function:{name:'get_current_time',arguments:'{}'}}],body:'',baseHistory,reasoning:''};
+  }
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
@@ -146,12 +152,12 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(reasoning) options.onReasoning?.(reasoning);
     if(msg.tool_calls && msg.tool_calls.length){
       dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map(t => t.function?.name).join(", "));
-      const contentText = stripThink(msg.content?.trim() || "");
+      const contentText = historyProjection.cleanAssistantTimeMetadata(stripThink(msg.content?.trim() || ""));
       releaseRequest();
       return { toolCalls: msg.tool_calls, body: contentText, baseHistory, reasoning };
     }
     releaseRequest();
-    const body = stripThink(msg.content?.trim() || "") || emptyBodyNotice(choice.finish_reason);
+    const body = historyProjection.cleanAssistantTimeMetadata(stripThink(msg.content?.trim() || "")) || emptyBodyNotice(choice.finish_reason);
     return { body, finishReason: choice.finish_reason || null, reasoning };
   }
   /* 流式：边收边剥 think，把可见增量交给 onDelta（需求2 的实时性基础） */
@@ -254,6 +260,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   if(webContract.isContentBlocked(finishReason))throw blockedError();
   if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: "", finishReason, baseHistory, reasoning }; }
   let body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
+  body=historyProjection.cleanAssistantTimeMetadata(body);
   if(!body){
     /* finish=length：推理模型在 <think> 内部就用完了 max_tokens，可见内容自然为空。
      误报“模型返回为空”会误导用户；明确说明是截断并给出可行动作。 */
