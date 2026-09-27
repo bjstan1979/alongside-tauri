@@ -42,7 +42,7 @@
     <button id="fontMinus" title="缩小"><i class="ph ph-minus"></i></button>
     <span id="fontVal">15.5</span>
     <button id="fontPlus" title="放大"><i class="ph ph-plus"></i></button>
-    <button id="fontReset" title="恢复默认"><i class="ph ph-arrow-counter-clockwise"></i></button>
+    <button id="undoEditBtn" title="撤销修改" aria-label="撤销修改"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i></button>
   </div>
   <button class="icon-btn" id="pageDeleteBtn" title="删除当前页（内容保留在来路账本，可在来路里恢复）" aria-label="删除当前页"><i class="ph ph-trash" aria-hidden="true"></i></button>
   <select id="pageJumpSelect" class="page-jump" aria-label="跳转到指定页" title="跳转到指定页（go to）"></select>
@@ -57,27 +57,35 @@
   <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
   <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
   <details class="document-actions"><summary title="导入、导出和运行日志" aria-label="更多文档操作"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg></summary><div class="document-actions-menu">
-  <button class="icon-btn" id="saveMdBtn" title="导出全部页面为 Markdown ZIP"><i class="ph ph-upload-simple"></i></button>
-  <div class="h-drop" id="exportDrop">
-    <button class="icon-btn" id="exportHtmlBtn" title="导出笔记：HTML / PNG"><i class="ph ph-file-html"></i><i class="ph ph-caret-down" style="font-size:10px"></i></button>
-    <div class="h-menu" id="exportMenu">
-      <button data-exp="html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16"/></svg><span>当前页 HTML（单文件）</span></button>
-      <button data-exp="png"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg><span>当前页 PNG 图片</span></button>
-      <button type="button" id="exportDocxBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span>Word 文档（整本 .docx）</span></button>
-    </div>
-  </div>
-  <button class="icon-btn" id="printBtn" title="打印当前页 / 导出 PDF"><i class="ph ph-printer"></i></button>
-  <button class="icon-btn" id="loadMdBtn" title="从 .md 文件读入笔记"><i class="ph ph-download-simple"></i></button>
-  <button class="icon-btn" id="loadDocxBtn" title="从 Word 文档（.docx）读入笔记"><i class="ph ph-microsoft-word-logo"></i></button>
-  <button class="icon-btn" id="logBtn" title="运行日志"><i class="ph ph-terminal-window"></i></button>
+  <section class="document-action-group" aria-labelledby="exportNotebookLabel">
+    <h3 id="exportNotebookLabel">导出整本笔记</h3>
+    <button type="button" id="saveMdBtn"><i class="ph ph-file-zip" aria-hidden="true"></i><span>Markdown<small>每页一个文件，打包为 ZIP</small></span></button>
+    <button type="button" id="exportDocxBtn"><i class="ph ph-file-doc" aria-hidden="true"></i><span>Word 文档<small>全部页面合为一个 .docx</small></span></button>
+  </section>
+  <section class="document-action-group" aria-labelledby="exportPageLabel">
+    <h3 id="exportPageLabel">导出当前页</h3>
+    <button type="button" data-exp="html"><i class="ph ph-file-html" aria-hidden="true"></i><span>HTML 网页</span><small>单文件</small></button>
+    <button type="button" data-exp="png"><i class="ph ph-image" aria-hidden="true"></i><span>PNG 图片</span></button>
+    <button type="button" id="printBtn"><i class="ph ph-printer" aria-hidden="true"></i><span>打印 / 存为 PDF</span></button>
+  </section>
+  <section class="document-action-group" aria-labelledby="importPageLabel">
+    <h3 id="importPageLabel">导入到当前页</h3>
+    <p class="document-action-hint">替换当前页正文，操作前会确认</p>
+    <button type="button" id="loadMdBtn"><i class="ph ph-file-text" aria-hidden="true"></i><span>Markdown 文件</span><small>.md / .txt</small></button>
+    <button type="button" id="loadDocxBtn"><i class="ph ph-file-doc" aria-hidden="true"></i><span>Word 文档</span><small>.docx</small></button>
+  </section>
+  <section class="document-action-group" aria-labelledby="documentToolsLabel">
+    <h3 id="documentToolsLabel">其他</h3>
+    <button type="button" id="logBtn"><i class="ph ph-terminal-window" aria-hidden="true"></i><span>运行日志</span></button>
+  </section>
   </div></details>
   <button class="icon-btn" id="settingsBtn" title="设置"><i class="ph ph-gear-six"></i></button>
 </header>
 
 <dialog id="revisionDialog" aria-labelledby="revisionHeading">
-  <header class="revision-head"><div><h2 id="revisionHeading">来路</h2><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭修改历史">返回写作</button></header>
+  <header class="revision-head"><div><h2 id="revisionHeading">来路<span class="revision-subtitle">笔记的修改记录</span></h2><p class="revision-intro">回看谁改了什么，也能找回当时的正文和对话。</p><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭修改历史">返回写作</button></header>
   <div class="revision-layout"><nav id="revisionList" aria-label="修订时间线"></nav><section id="revisionDetail" aria-label="修订详情" aria-live="polite"></section></div>
-  <footer class="revision-foot">浏览不改变当前笔记；恢复会新增一条记录。</footer>
+  <footer class="revision-foot">这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。</footer>
 </dialog>
 
 <!-- 历史笔记面板：列表 / 加载 / 删除 -->

@@ -193,25 +193,21 @@ const documentActions = $(".document-actions");
 
 function closeDocumentActions(){
   documentActions.open = false;
-  $("#exportDrop").classList.remove("open");
 }
 
 export function bindExport(){
   $("#saveMdBtn").addEventListener("click", downloadMD);
   /* 打印 / 导出 PDF：print 样式只留笔记本体 */
   $("#printBtn").addEventListener("click", () => window.print());
-  /* 导出下拉：主按钮开合菜单，两项分别走 HTML / PNG */
-  $("#exportHtmlBtn").addEventListener("click", e => { e.stopPropagation(); $("#exportDrop").classList.toggle("open"); });
-  $("#exportDrop").querySelectorAll("[data-exp]").forEach(btn => btn.addEventListener("click", async e => {
-    e.stopPropagation();
+  documentActions.querySelectorAll("[data-exp]").forEach(btn => btn.addEventListener("click", async () => {
     closeDocumentActions();
     if(btn.dataset.exp === "png") await exportNotePNG();
     else exportPrettyHTML();
   }));
-  document.addEventListener("click", e => {
-    const drop = $("#exportDrop");
-    if(drop.classList.contains("open") && !drop.contains(e.target)) drop.classList.remove("open");
-  });
+  // Close before opening a file picker, confirmation, print dialog, or log panel.
+  documentActions.addEventListener("click", e => {
+    if(e.target.closest(".document-actions-menu button")) closeDocumentActions();
+  }, true);
   // Capture also covers buttons/editor controls that stop event bubbling.
   document.addEventListener("pointerdown", e => {
     if(documentActions.open && !documentActions.contains(e.target)) closeDocumentActions();
@@ -226,9 +222,6 @@ export function bindExport(){
       e.preventDefault();
     }
   }, true);
-  documentActions.addEventListener("toggle", () => {
-    if(!documentActions.open) $("#exportDrop").classList.remove("open");
-  });
 }
 
 export { downloadMD, loadMDFile };

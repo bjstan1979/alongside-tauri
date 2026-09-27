@@ -16917,25 +16917,18 @@ ${md2}
   var documentActions = $(".document-actions");
   function closeDocumentActions() {
     documentActions.open = false;
-    $("#exportDrop").classList.remove("open");
   }
   function bindExport() {
     $("#saveMdBtn").addEventListener("click", downloadMD);
     $("#printBtn").addEventListener("click", () => window.print());
-    $("#exportHtmlBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      $("#exportDrop").classList.toggle("open");
-    });
-    $("#exportDrop").querySelectorAll("[data-exp]").forEach((btn) => btn.addEventListener("click", async (e) => {
-      e.stopPropagation();
+    documentActions.querySelectorAll("[data-exp]").forEach((btn) => btn.addEventListener("click", async () => {
       closeDocumentActions();
       if (btn.dataset.exp === "png") await exportNotePNG();
       else exportPrettyHTML();
     }));
-    document.addEventListener("click", (e) => {
-      const drop = $("#exportDrop");
-      if (drop.classList.contains("open") && !drop.contains(e.target)) drop.classList.remove("open");
-    });
+    documentActions.addEventListener("click", (e) => {
+      if (e.target.closest(".document-actions-menu button")) closeDocumentActions();
+    }, true);
     document.addEventListener("pointerdown", (e) => {
       if (documentActions.open && !documentActions.contains(e.target)) closeDocumentActions();
     }, true);
@@ -16949,9 +16942,6 @@ ${md2}
         e.preventDefault();
       }
     }, true);
-    documentActions.addEventListener("toggle", () => {
-      if (!documentActions.open) $("#exportDrop").classList.remove("open");
-    });
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
     get buildPrettyExportHTML() {
@@ -17042,6 +17032,22 @@ ${md2}
     });
   }
   function bindFormatting() {
+    $("#undoEditBtn").addEventListener("click", () => {
+      if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active) {
+        showToast("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u64A4\u9500\u4FEE\u6539");
+        return;
+      }
+      const editor2 = window.__alongsideBN?._editor;
+      if (!editor2 || !window.pmView) {
+        showToast("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA");
+        return;
+      }
+      if (!editor2.undo()) {
+        showToast("\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u4FEE\u6539");
+        return;
+      }
+      editor2.focus();
+    });
     $("#newNoteBtn").addEventListener("click", async () => {
       const title = await askInput("\u65B0\u7B14\u8BB0\u7684\u6807\u9898\uFF1A", { placeholder: "\u672A\u547D\u540D\u7B14\u8BB0" });
       if (title === null) return;
@@ -17168,7 +17174,6 @@ ${md2}
     $("#fontMinus").addEventListener("click", () => {
       applyFontSize(Math.max(FS_MIN, +(curFontSize - FS_STEP).toFixed(1)));
     });
-    $("#fontReset").addEventListener("click", () => applyFontSize(FS_DEF));
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
     get applyTheme() {
@@ -20665,7 +20670,6 @@ ${md2}
     $("#exportDocxBtn")?.addEventListener("click", async (e) => {
       e.stopPropagation();
       $(".document-actions")?.removeAttribute("open");
-      $("#exportDrop")?.classList.remove("open");
       try {
         await exportDocx();
       } catch (err) {
@@ -20685,7 +20689,8 @@ ${md2}
   var revisionSelection = 0;
   var revisionView = "version";
   var revisionReturn = null;
-  var revisionActor = (r) => r.origin === "agent" ? "\u5E76\u80A9" : r.origin === "user" ? "\u4F60" : "\u7CFB\u7EDF";
+  var revisionActor = (r) => r.origin === "agent" ? "\u5E76\u80A9 AI" : r.origin === "user" ? "\u4F60" : "\u7CFB\u7EDF";
+  var revisionSummary = (r) => r.source_message_id ? "\u6536\u5F55\u4E86\u5E76\u80A9\u7684\u56DE\u590D" : r.restored_from ? "\u6062\u590D\u4E86\u4E4B\u524D\u7684\u7248\u672C" : r.summary === "\u624B\u52A8\u7F16\u8F91" ? "\u4FEE\u6539\u4E86\u6B63\u6587" : r.summary || "\u66F4\u65B0\u4E86\u7B14\u8BB0";
   function revisionState(target, message) {
     target.replaceChildren(el("p", "revision-state", message));
   }
@@ -20752,7 +20757,7 @@ ${md2}
         onAvailable(false);
         return;
       }
-      onAvailable(true);
+      onAvailable(true, data.kind);
       aside.append(el("h3", "", data.kind === "linked" ? "\u5F53\u65F6\u7684\u5BF9\u8BDD" : "\u9644\u8FD1\u7684\u8BA8\u8BBA"));
       if (data.kind !== "linked") aside.append(el("p", "revision-meta", "\u6309\u8BB0\u5F55\u65F6\u95F4\u67E5\u627E\uFF0C\u4E0D\u4EE3\u8868\u8FD9\u6B21\u4FEE\u6539\u7531\u5BF9\u8BDD\u5F15\u53D1\u3002"));
       const thread = el("div", "");
@@ -20938,36 +20943,47 @@ ${md2}
       revisionReturn = { page: $(".page").scrollTop, chat: bThread.scrollTop };
       revisionDialog.showModal();
     }
+    delete revisionDialog.dataset.selected;
     detail.classList.remove("has-conversation");
     detail.dataset.view = "version";
     revisionState(list2, "\u6B63\u5728\u8BFB\u53D6\u4FEE\u6539\u8BB0\u5F55\u2026");
     revisionState(detail, "\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002");
     const current3 = () => revisionDialog.open && request5 === revisionRequest && scope.current();
     if (!uid) {
-      revisionState(list2, "\u8FD9\u7BC7\u7B14\u8BB0\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4FDD\u5B58\u540E\uFF0C\u4FEE\u6539\u4F1A\u9010\u6B65\u7559\u5728\u8FD9\u91CC\u3002");
+      revisionState(list2, "\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u5199\u4E0B\u5185\u5BB9\u5E76\u4FDD\u5B58\u540E\uFF0C\u5C31\u53EF\u4EE5\u5728\u8FD9\u91CC\u56DE\u770B\u3002");
+      revisionState(detail, "\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002");
       return;
     }
     try {
       flushPendingUserRevision();
       await revisionChain;
-      let beforeSeq = null;
+      let beforeSeq = null, lastDay = null;
       async function loadPage() {
         const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=30" + (beforeSeq ? "&before_seq=" + beforeSeq : ""));
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if (!current3()) return;
         const rows = data.revisions || [];
-        if (!beforeSeq) list2.replaceChildren();
+        const firstPage = !beforeSeq;
+        if (firstPage) list2.replaceChildren(el("p", "revision-list-heading", "\u4FEE\u6539\u8BB0\u5F55 \xB7 \u4ECE\u65B0\u5230\u65E7"));
         if (!rows.length && !beforeSeq) {
-          revisionState(list2, "\u8FD8\u6CA1\u6709\u4FEE\u8BA2\u8BB0\u5F55\u3002\u4E4B\u540E\u7684\u624B\u52A8\u7F16\u8F91\u548C AI \u4FEE\u6539\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\u3002");
+          revisionState(list2, "\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4F60\u548C\u5E76\u80A9\u5BF9\u6B63\u6587\u7684\u4FEE\u6539\uFF0C\u4F1A\u81EA\u52A8\u7559\u5728\u8FD9\u91CC\u3002");
+          revisionState(detail, "\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002");
           return;
         }
         for (const rev of rows) {
           const row = el("button", "revision-row");
-          row.append(el("strong", "", revisionActor(rev) + " \xB7 " + (rev.source_message_id ? "\u6536\u5F55\u56DE\u590D" : rev.restored_from ? "\u6062\u590D\u7248\u672C" : "\u7B2C " + rev.seq + " \u7248")), el("small", "", pageLabel(rev) + " \xB7 " + (rev.created_at || "")), el("span", "", rev.summary || "\u66F4\u65B0\u4E86\u7B14\u8BB0"));
+          const day = (rev.created_at || "").split(" ")[0];
+          if (day && day !== lastDay) {
+            list2.append(el("p", "revision-day", day));
+            lastDay = day;
+          }
+          row.append(el("strong", "", revisionSummary(rev)), el("span", "", revisionActor(rev) + " \xB7 " + pageLabel(rev)), el("small", "", (rev.created_at || "").split(" ")[1] || "\u65F6\u95F4\u672A\u8BB0\u5F55"));
+          row.title = revisionSummary(rev);
           row.addEventListener("click", () => showRevision(rev, row));
           list2.append(row);
         }
+        if (firstPage && rows.length) showRevision(rows[0], list2.querySelector(".revision-row"));
         if (rows.length === 30) {
           beforeSeq = rows[rows.length - 1].seq;
           const more = el("button", "revision-row", "\u67E5\u770B\u66F4\u65E9\u7684\u4FEE\u6539");
@@ -20995,7 +21011,15 @@ ${md2}
         const selected = ++revisionSelection;
         list2.querySelectorAll("[aria-current]").forEach((x) => x.removeAttribute("aria-current"));
         row.setAttribute("aria-current", "true");
+        revisionDialog.dataset.selected = "true";
+        detail.classList.remove("has-conversation");
+        const choose2 = revisionButton("\u2190 \u9009\u62E9\u5176\u4ED6\u4FEE\u6539", () => {
+          delete revisionDialog.dataset.selected;
+          row.focus({ preventScroll: true });
+          row.scrollIntoView({ block: "nearest" });
+        }, "revision-choose");
         revisionState(detail, "\u6B63\u5728\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539\u2026");
+        detail.prepend(choose2);
         try {
           const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
           if (!res.ok) throw new Error("HTTP " + res.status);
@@ -21014,7 +21038,7 @@ ${md2}
             if (revisionView === "diff") renderRevisionDiff(body2, data.prev_content_md, r.content_md);
             else body2.append(revisionPreview(r.content_md));
           };
-          for (const [view2, label] of [["version", "\u5F53\u65F6\u7248\u672C"], ["diff", "\u4FEE\u6539\u5BF9\u6BD4"], ["conversation", "\u5F53\u65F6\u5BF9\u8BDD"]]) {
+          for (const [view2, label] of [["version", "\u5F53\u65F6\u6B63\u6587"], ["diff", "\u6539\u4E86\u54EA\u91CC"], ["conversation", "\u76F8\u5173\u5BF9\u8BDD"]]) {
             controls[view2] = revisionButton(label, () => {
               revisionView = view2;
               render2();
@@ -21022,27 +21046,39 @@ ${md2}
             tabs.append(controls[view2]);
           }
           controls.conversation.hidden = true;
-          toolbar.append(el("p", "revision-meta", revisionActor(r) + " \xB7 \u7B2C " + r.seq + " \u7248 \xB7 " + (r.created_at || "")), tabs, revisionButton("\u6062\u590D\u6B64\u7248\u672C", () => confirmRevisionRestore(r, detail, chosen)));
-          toolbar.append(revisionButton("\u56DE\u5230" + pageLabel(r), async () => {
-            try {
-              await turnNotePage("open", r.page_id || "page-1");
-              revisionDialog.close();
-            } catch (e) {
-              showToast(e.message);
-            }
-          }));
+          const heading2 = el("div", "revision-record-heading");
+          heading2.append(el("h3", "", revisionSummary(r)), el("p", "revision-meta", revisionActor(r) + " \xB7 " + pageLabel(r) + " \xB7 " + (r.created_at || "\u65F6\u95F4\u672A\u8BB0\u5F55") + " \xB7 \u7B2C " + r.seq + " \u7248"));
+          const actions = el("div", "revision-record-actions");
+          actions.append(revisionButton("\u6062\u590D\u6B64\u7248\u672C", () => confirmRevisionRestore(r, detail, chosen)));
+          if (state.pageList.some((p) => p.page_id === (r.page_id || "page-1"))) {
+            actions.append(revisionButton("\u56DE\u5230" + pageLabel(r), async () => {
+              try {
+                await turnNotePage("open", r.page_id || "page-1");
+                revisionDialog.close();
+              } catch (e) {
+                showToast(e.message);
+              }
+            }));
+          }
+          toolbar.append(choose2, heading2, tabs, actions);
           detail.classList.remove("has-conversation");
           detail.replaceChildren(toolbar, body2, aside);
           if (revisionView === "conversation") revisionView = "version";
           render2();
-          loadRevisionConversation(r, aside, chosen, (available) => {
+          if (matchMedia("(max-width:540px)").matches) choose2.focus({ preventScroll: true });
+          loadRevisionConversation(r, aside, chosen, (available, kind) => {
+            controls.conversation.textContent = kind && kind !== "linked" ? "\u9644\u8FD1\u7684\u8BA8\u8BBA" : "\u76F8\u5173\u5BF9\u8BDD";
             aside.hidden = !available;
             controls.conversation.hidden = !available;
             detail.classList.toggle("has-conversation", available);
             if (!available) aside.replaceChildren();
           });
         } catch (e) {
-          if (current3() && selected === revisionSelection) revisionState(detail, "\u8BFB\u53D6\u5931\u8D25\uFF08" + e.message + "\uFF09\u3002\u70B9\u51FB\u5DE6\u4FA7\u4FEE\u8BA2\u53EF\u91CD\u8BD5\u3002");
+          if (current3() && selected === revisionSelection) {
+            revisionState(detail, "\u8FD9\u6B21\u4FEE\u6539\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002");
+            detail.prepend(choose2);
+            detail.append(revisionButton("\u91CD\u65B0\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539", () => showRevision(rev, row)));
+          }
         }
       }
       await loadPage();
@@ -22316,7 +22352,7 @@ ${md2}
     { title: "\u540C\u4E00\u672C\uFF0C\u7FFB\u5230\u4E0B\u4E00\u9875", text: "\u7EB8\u5F20\u65C1\u7684 \u2191\uFF0F\u2193 \u7528\u6765\u7FFB\u9875\uFF1B\u5728\u6700\u540E\u4E00\u9875\u70B9 \u2193 \u5C31\u6709\u4E00\u5F20\u65B0\u7684\u7A7A\u767D\u9875\u3002\u4ECD\u662F\u540C\u4E00\u672C\u7B14\u8BB0\u3001\u540C\u4E00\u6BB5\u5BF9\u8BDD\uFF0C\u5171\u7528\u7EA6\u5B9A\u548C\u8D44\u6599\u3002\u4E5F\u53EF\u4EE5\u544A\u8BC9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\u3002\u52A9\u624B\u8BFB\u53D6\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u7EB8\u7FFB\u8D70\u3002\u6765\u8DEF\u6807\u8BB0\u6240\u5C5E\u9875\uFF1BMarkdown \u5BFC\u51FA\u6574\u672C\uFF0CHTML\u3001\u56FE\u7247\u548C\u6253\u5370\u53EA\u5BFC\u51FA\u5F53\u524D\u9875\u3002", action: "chat", label: "\u7EE7\u7EED\u5199\u4E0E\u804A" },
     { title: "\u8FDE\u63A5\u6A21\u578B", text: "\u5148\u8FDE\u63A5\u5E76\u80A9\u5DE5\u4F5C\u533A\uFF0C\u518D\u5230\u6A21\u578B\u53C2\u6570\u4E2D\u767B\u5F55 Google OAuth\uFF0C\u6216\u586B\u5199\u517C\u5BB9\u63A5\u53E3\u7684 API Key\uFF0C\u5E76\u9009\u62E9\u6A21\u578B\u3002\u6CA1\u6709\u6A21\u578B\u4E5F\u80FD\u5199\u7B14\u8BB0\uFF1B\u53EA\u6709\u4F60\u53D1\u8D77\u5BF9\u8BDD\u6216\u5DF2\u5F00\u542F\u7684\u4E3B\u52A8\u966A\u4F34\u3001\u8BA1\u5212\u4EFB\u52A1\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5220\u9664\u7B14\u8BB0\u3002", action: "model", label: "\u6253\u5F00\u6A21\u578B\u53C2\u6570" },
     { title: "\u628A\u56DE\u5E94\u5199\u8FDB\u4F5C\u54C1", text: "\u89C9\u5F97\u4E00\u53E5\u56DE\u5E94\u503C\u5F97\u7559\u4E0B\uFF0C\u70B9\u56DE\u590D\u4E0B\u65B9\u7684\u7EB8\u7B14\u56FE\u6807\uFF0C\u5B83\u4F1A\u8FFD\u52A0\u5230\u5F53\u524D\u7B14\u8BB0\u6587\u672B\u3002\u6CA1\u6709\u70B9\u5C31\u4E0D\u4F1A\u52A0\u5165\u3002\u52A0\u5165\u540E\u53EF\u4EE5\u5728\u6B63\u6587\u4E2D\u64A4\u9500\uFF1B\u666E\u901A\u7F16\u8F91\u63D0\u6848\u5219\u8981\u770B\u6E05\u9884\u89C8\u518D\u5E94\u7528\u3002", action: "chat", label: "\u6253\u5F00\u804A\u5929" },
-    { title: "\u770B\u89C1\u4F5C\u54C1\u7684\u6765\u8DEF", text: "\u300C\u6765\u8DEF\u300D\u4FDD\u5B58\u7B14\u8BB0\u7684\u4FEE\u6539\u8BB0\u5F55\uFF1A\u5220\u53BB\u7684\u5B57\u5E26\u5220\u9664\u7EBF\uFF0C\u65B0\u589E\u6587\u5B57\u7528\u989C\u8272\u6807\u51FA\u3002\u9009\u62E9\u8BB0\u5F55\u53EF\u4EE5\u67E5\u770B\u5F53\u65F6\u7248\u672C\u548C\u76F8\u5173\u5BF9\u8BDD\uFF1B\u300C\u67E5\u770B\u524D\u540E\u8BA8\u8BBA\u300D\u53EF\u4EE5\u518D\u6B21\u70B9\u51FB\u6536\u8D77\u3002\u67E5\u770B\u4E0D\u4F1A\u66FF\u6362\u6B63\u6587\uFF0C\u6062\u590D\u662F\u53E6\u4E00\u9879\u9700\u8981\u786E\u8BA4\u7684\u64CD\u4F5C\u3002", action: "history", label: "\u67E5\u770B\u6765\u8DEF" },
+    { title: "\u770B\u89C1\u4F5C\u54C1\u7684\u6765\u8DEF", text: "\u300C\u6765\u8DEF\u300D\u4FDD\u5B58\u7B14\u8BB0\u7684\u4FEE\u6539\u8BB0\u5F55\uFF0C\u6253\u5F00\u5373\u53EF\u56DE\u770B\u6700\u8FD1\u4E00\u6B21\u4FEE\u6539\u3002\u9009\u62E9\u300C\u5F53\u65F6\u6B63\u6587\u300D\u300C\u6539\u4E86\u54EA\u91CC\u300D\u6216\u300C\u76F8\u5173\u5BF9\u8BDD\u300D\uFF0C\u5206\u522B\u67E5\u770B\u5185\u5BB9\u3001\u5220\u6539\u548C\u8BA8\u8BBA\uFF1B\u6CA1\u6709\u5173\u8054\u5BF9\u8BDD\u65F6\u4E0D\u663E\u793A\u5BF9\u8BDD\u5165\u53E3\u3002\u300C\u67E5\u770B\u524D\u540E\u8BA8\u8BBA\u300D\u53EF\u4EE5\u518D\u6B21\u70B9\u51FB\u6536\u8D77\u3002\u67E5\u770B\u4E0D\u4F1A\u66FF\u6362\u6B63\u6587\uFF0C\u6062\u590D\u662F\u53E6\u4E00\u9879\u9700\u8981\u786E\u8BA4\u7684\u64CD\u4F5C\u3002", action: "history", label: "\u67E5\u770B\u6765\u8DEF" },
     { title: "\u5E26\u7740\u4E66\u4E0E\u8D44\u6599\u4E00\u8D77\u8BFB", text: "\u5728\u300C\u8D44\u6599\u4E0E\u4EFB\u52A1\u300D\u4E2D\u4E0A\u4F20\u56FE\u7247\u3001MD\u3001EPUB \u6216 PDF\u3002PDF \u53EF\u4EE5\u6309\u539F\u9875\u9605\u8BFB\u3001\u7F29\u653E\uFF1BEPUB \u53EF\u4EE5\u6309\u4E66\u5185\u6837\u5F0F\u9605\u8BFB\uFF0C\u4E5F\u80FD\u5207\u6362\u6587\u5B57\u3002\u8BA8\u8BBA\u56FE\u8868\u65F6\u6A21\u578B\u6309\u9700\u770B PDF \u9875\u6216 EPUB \u63D2\u56FE\u3002\u4E0A\u4F20\u662F\u628A\u6587\u4EF6\u5B58\u8FDB\u5DE5\u4F5C\u533A\uFF0C\u4E0D\u7B49\u4E8E\u81EA\u52A8\u53D1\u9001\u6574\u672C\u4E66\u3002\u8BA8\u8BBA\u65F6\uFF0C\u76F8\u5173\u6BB5\u843D\u3001\u6309\u9700\u8BFB\u53D6\u7684\u8D44\u6599\u6216\u56FE\u7247\u4F1A\u4EA4\u7ED9\u4F60\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002\u9605\u8BFB\u4F4D\u7F6E\u4F1A\u4FDD\u7559\uFF1B\u5F15\u7528\u53EF\u4EE5\u56DE\u5230\u6765\u6E90\u3002", action: "materials", label: "\u6253\u5F00\u8D44\u6599\u4E0E\u4EFB\u52A1" },
     { title: "\u8BA9\u4EFB\u52A1\u5728\u540E\u53F0\u7EE7\u7EED", text: "\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u91CC\u5B89\u6392\u4EFB\u52A1\uFF0C\u4E5F\u53EF\u4EE5\u5728\u53F3\u4FA7\u8D44\u6599\u4E0E\u4EFB\u52A1\u4E2D\u7BA1\u7406\u3002\u5173\u95ED\u7F51\u9875\u540E\u4EFB\u52A1\u4ECD\u53EF\u8FD0\u884C\uFF0C\u4F46\u7535\u8111\u3001WSL \u548C\u5E76\u80A9\u670D\u52A1\u5FC5\u987B\u4FDD\u6301\u8FD0\u884C\u3002\u9519\u8FC7\u6267\u884C\u6309\u4EFB\u52A1\u81EA\u5DF1\u7684\u8BBE\u7F6E\u5904\u7406\uFF1B\u7ED3\u679C\u7559\u5728\u53F3\u4FA7\uFF0C\u4E0D\u81EA\u52A8\u6539\u6B63\u6587\u3002", action: "materials", label: "\u67E5\u770B\u8D44\u6599\u4E0E\u4EFB\u52A1" },
     { title: "\u4FDD\u5B58\u3001\u5BFC\u51FA\u4E0E\u5907\u4EFD", text: "\u300C\u672C\u5730\u5DF2\u4FDD\u5B58\u300D\u662F\u5F53\u524D\u6D4F\u89C8\u5668\u7684\u8349\u7A3F\uFF1B\u300C\u6570\u636E\u5E93\u5DF2\u540C\u6B65\u300D\u624D\u8868\u793A\u670D\u52A1\u7AEF\u5DF2\u7ECF\u4FDD\u5B58\u3002\u9047\u5230\u540C\u6B65\u5931\u8D25\u5148\u4FDD\u7559\u8FD9\u4E2A\u6D4F\u89C8\u5668\uFF0C\u4E0D\u8981\u6E05\u7A7A\u7F13\u5B58\uFF0C\u53EF\u4EE5\u91CD\u8BD5\u6216\u5BFC\u51FA Markdown\u3002Markdown \u53EA\u662F\u4E00\u7BC7\u7B14\u8BB0\u7684\u4FBF\u643A\u6587\u672C\uFF0C\u4E0D\u5305\u542B\u5B8C\u6574\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u4E0E\u4EFB\u52A1\uFF1B\u8FD9\u4E9B\u7531\u6574\u5E93\u5907\u4EFD\u4FDD\u62A4\u3002\u6D4F\u89C8\u5668\u8349\u7A3F\u548C\u6A21\u578B\u8BBE\u7F6E\u4E0D\u5728\u670D\u52A1\u7AEF\u5907\u4EFD\u91CC\u3002", action: "backups", label: "\u6570\u636E\u4E0E\u5907\u4EFD" },

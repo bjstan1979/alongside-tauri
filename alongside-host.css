@@ -2233,69 +2233,78 @@ textarea:focus-visible,
   right: 0;
   top: 40px;
   z-index: 55;
-  width: 215px;
+  width: 280px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
   box-shadow: 0 8px 30px #19171015;
 }
-.document-actions-menu .icon-btn {
-  width: 100%;
-  display: flex;
-  gap: 10px;
-  padding: 0 10px;
-  height: 36px;
-  font-size: 16px;
+.document-action-group + .document-action-group {
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  padding-top: 6px;
 }
-.document-actions-menu .icon-btn::after {
-  font: 12px var(--font);
+.document-action-group h3 {
+  margin: 5px 10px;
+  color: var(--ink-2);
+  font: 600 11px/1.5 var(--font);
 }
-#saveMdBtn::after {
-  content: "\5bfc\51fa  Markdown";
+.document-action-hint {
+  margin: 0 10px 4px;
+  color: var(--ink-2);
+  font: 11px/1.5 var(--font);
 }
-#exportHtmlBtn::after {
-  content: "\5bfc\51fa  HTML / \56fe\7247";
-}
-.h-drop {
-  position: relative;
-}
-.h-menu {
-  display: none;
-  padding: 4px 0 4px 12px;
-}
-.h-drop.open > .h-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.h-menu button {
+.document-action-group button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 9px 6px;
+  min-height: 38px;
+  padding: 8px 10px;
   border: 0;
   border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink-2);
-  font: 12px/1.5 var(--font);
+  background: transparent;
+  color: var(--ink);
+  font: 13px/1.5 var(--font);
   text-align: left;
   cursor: pointer;
 }
-.h-menu button:hover {
+.document-action-group button:hover {
   background: var(--bg);
-  color: var(--ink);
+  color: var(--accent);
 }
-.h-menu svg {
-  width: 17px;
-  height: 17px;
+.document-action-group button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.document-action-group button > i {
   flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  font-size: 18px;
+  color: var(--ink-2);
+}
+.document-action-group button > span {
+  flex: 1;
+}
+.document-action-group button small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 11px;
+}
+@media (max-width: 540px) {
+  .document-actions-menu {
+    position: fixed;
+    top: 96px;
+    right: 12px;
+    max-height: calc(100dvh - 112px);
+  }
+  .document-action-group button {
+    min-height: 44px;
+  }
 }
 #messageSyncStatus {
   flex: none;
@@ -2307,18 +2316,6 @@ textarea:focus-visible,
   color: var(--ink);
   font: 12px/1.5 var(--font);
   cursor: pointer;
-}
-#printBtn::after {
-  content: "\6253\5370\5f53\524d\9875  / PDF";
-}
-#loadMdBtn::after {
-  content: "\5bfc\5165  Markdown";
-}
-#loadDocxBtn::after {
-  content: "\5bfc\5165  Word \6587\6863";
-}
-#logBtn::after {
-  content: "\8fd0\884c\65e5\5fd7";
 }
 .page {
   height: calc(100dvh - var(--toolbar-height));
@@ -2383,7 +2380,7 @@ textarea:focus-visible,
 }
 #revisionDialog {
   margin: auto;
-  width: min(1380px, calc(100vw - 48px));
+  width: min(1120px, calc(100vw - 48px));
   height: min(880px, calc(100dvh - 48px));
   max-height: none;
   border: 1px solid var(--line);
@@ -2425,7 +2422,7 @@ textarea:focus-visible,
 }
 .revision-layout {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 250px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
@@ -2458,13 +2455,16 @@ textarea:focus-visible,
   box-shadow: 0 2px 8px #19171005;
 }
 .revision-row strong {
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   font-weight: 600;
 }
 .revision-row small {
   display: block;
   color: var(--ink-2);
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .revision-row span {
@@ -2484,7 +2484,60 @@ textarea:focus-visible,
   overflow-wrap: anywhere;
 }
 #revisionDetail.has-conversation {
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.revision-subtitle {
+  font: 400 13px/1.5 var(--font);
+  margin-left: 14px;
+  color: var(--ink-2);
+}
+.revision-head .revision-intro {
+  font-size: 13px;
+}
+#revisionNote {
+  font-size: 11px;
+}
+.revision-list-heading,
+.revision-day {
+  color: var(--ink-2);
+  font-size: 11px;
+  padding: 4px 14px 10px;
+}
+.revision-day {
+  padding-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.revision-choose {
+  display: none;
+}
+#revisionClose {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.revision-record-heading {
+  flex-basis: 100%;
+}
+.revision-record-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#revisionDetail .revision-conversation {
+  display: none;
+  border-left: 0;
+  padding: 24px 34px;
+}
+#revisionDetail[data-view=conversation] .revision-body {
+  display: none;
+}
+#revisionDetail[data-view=conversation] .revision-conversation {
+  display: block;
+}
+.revision-conversation > * {
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
 }
 .revision-toolbar {
   grid-column: 1/-1;
@@ -2613,7 +2666,7 @@ textarea:focus-visible,
   margin-top: 12px;
 }
 .revision-mobile-tab {
-  display: none;
+  display: block;
 }
 .revision-mobile-tab[hidden],
 .revision-conversation[hidden] {
@@ -2642,24 +2695,6 @@ textarea:focus-visible,
 }
 .revision-restore-confirm button {
   margin-right: 8px;
-}
-@media (max-width: 1050px) {
-  #revisionDetail.has-conversation {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .revision-mobile-tab {
-    display: block;
-  }
-  #revisionDetail .revision-conversation {
-    display: none;
-    border-left: 0;
-  }
-  #revisionDetail[data-view=conversation] .revision-body {
-    display: none;
-  }
-  #revisionDetail[data-view=conversation] .revision-conversation {
-    display: block;
-  }
 }
 #revisionDetail h3 {
   font-size: 17px;
@@ -2855,9 +2890,6 @@ body[data-theme=night] #revisionDialog {
   .writing-tools .font-ctl {
     flex-shrink: 0;
   }
-  .writing-tools #fontReset {
-    display: none;
-  }
   .writing-tools .fmt-bar {
     gap: 0;
   }
@@ -2883,7 +2915,26 @@ body[data-theme=night] #revisionDialog {
   }
   .revision-layout {
     grid-template-columns: 1fr;
-    grid-template-rows: 150px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #revisionDialog:not([data-selected]) #revisionDetail {
+    display: none;
+  }
+  #revisionDialog[data-selected] #revisionList {
+    display: none;
+  }
+  .revision-choose {
+    display: block;
+    border: 0;
+    padding: 4px 0;
+    color: var(--accent);
+  }
+  .revision-toolbar {
+    max-height: 45dvh;
+    overflow: auto;
+  }
+  #revisionDialog .revision-intro {
+    max-width: 27ch;
   }
   #revisionList {
     border-right: 0;
@@ -2898,6 +2949,16 @@ body[data-theme=night] #revisionDialog {
   }
   .revision-toolbar .revision-meta {
     flex-basis: 100%;
+  }
+  .revision-record-actions {
+    margin-left: 0;
+  }
+  #revisionDetail .revision-conversation {
+    padding: 20px;
+  }
+  .revision-subtitle {
+    display: block;
+    margin-left: 0;
   }
   .revision-body {
     padding: 22px 20px;
@@ -3744,7 +3805,7 @@ button[aria-disabled=true] {
   padding: 17px 22px 10px;
 }
 .materials-head h2 {
-  font: 600 14px var(--font);
+  font: 600 16px var(--font);
   margin: 0;
 }
 .materials-head button {
@@ -3762,7 +3823,7 @@ button[aria-disabled=true] {
   padding: 12px 0;
   color: var(--ink-3);
   background: none;
-  font: 12px var(--font);
+  font: 14px var(--font);
   cursor: pointer;
 }
 .materials-tabs [aria-pressed=true] {
@@ -3771,7 +3832,7 @@ button[aria-disabled=true] {
 }
 #taskUnread,
 .material-unread {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--accent);
 }
 .has-task-results::after {
@@ -3785,7 +3846,7 @@ button[aria-disabled=true] {
   border-radius: 50%;
 }
 .materials-status {
-  font: 11px/1.7 var(--font);
+  font: 13px/1.7 var(--font);
   color: var(--ink-3);
   margin: 0;
   padding: 0 20px;
@@ -3816,7 +3877,7 @@ button[aria-disabled=true] {
 .task-actions button,
 .task-history button,
 #taskRunView > button {
-  font-size: 12px;
+  font-size: 14px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink-2);
@@ -3843,11 +3904,11 @@ button[aria-disabled=true] {
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 8px;
-  font: 12px/1.6 var(--font);
+  font: 14px/1.6 var(--font);
   max-width: 100%;
 }
 .materials-group {
-  font: 500 11px var(--font);
+  font: 500 13px var(--font);
   color: var(--ink-3);
   margin: 24px 0 9px;
 }
@@ -3879,7 +3940,7 @@ button[aria-disabled=true] {
   border: 0;
   background: transparent;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 14px;
   padding: 5px 6px;
   border-radius: 4px;
 }
@@ -3898,7 +3959,7 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: 15px;
   line-height: 1.6;
 }
 .material-icon {
@@ -3906,14 +3967,14 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   font-size: 17px;
 }
 .materials-empty {
-  font: 13px/1.9 var(--font);
+  font: 15px/1.9 var(--font);
   color: var(--ink-3);
   margin: 28px 0;
 }
 .materials-help,
 .task-description,
 .task-state {
-  font: 11px/1.7 var(--font);
+  font: 13px/1.7 var(--font);
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }
@@ -3929,12 +3990,12 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
 }
 .task-item h3,
 .task-run-title {
-  font: 600 14px/1.6 var(--font);
+  font: 600 16px/1.6 var(--font);
   margin: 0 0 5px;
   overflow-wrap: anywhere;
 }
 .task-history {
-  font: 11px/1.7 var(--font);
+  font: 13px/1.7 var(--font);
   color: var(--ink-3);
   margin: 10px 0;
 }
@@ -3947,7 +4008,7 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   flex-direction: column;
   gap: 6px;
   margin: 14px 0;
-  font: 12px var(--font);
+  font: 14px var(--font);
 }
 .task-form textarea {
   resize: vertical;
@@ -3960,7 +4021,7 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   margin: 20px 0;
 }
 .task-form legend {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-3);
   padding-right: 8px;
 }
@@ -3968,7 +4029,7 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font: 12px/1.7 var(--font);
+  font: 14px/1.7 var(--font);
   margin: 8px 0;
 }
 .task-check input {
@@ -3983,12 +4044,12 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
 }
 .task-error {
   color: var(--ink);
-  font: 12px/1.8 var(--font);
+  font: 14px/1.8 var(--font);
   border-left: 2px solid var(--accent);
   padding-left: 10px;
 }
 .task-report {
-  font: 13px/1.9 var(--font);
+  font: 15px/1.9 var(--font);
   margin: 20px 0;
 }
 .task-lineage {
@@ -3997,7 +4058,7 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   padding-top: 10px;
 }
 .task-lineage h4 {
-  font: 500 11px var(--font);
+  font: 500 13px var(--font);
   color: var(--ink-3);
   margin: 0 0 8px;
 }
@@ -4007,14 +4068,14 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   border: 0;
   background: none;
   color: var(--accent);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.7;
   padding: 5px 0;
 }
 .task-diff {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 12px/1.9 var(--font);
+  font: 14px/1.9 var(--font);
   color: var(--ink-2);
   margin-top: 12px;
 }
@@ -4125,7 +4186,7 @@ body[data-theme=night] .task-diff ins {
   padding: 16px 20px 12px;
 }
 .materials-panel .reader-head h2 {
-  font-size: 19px;
+  font-size: 21px;
 }
 .materials-panel .reader-nav {
   padding: 0 20px 12px;
@@ -4136,7 +4197,7 @@ body[data-theme=night] .task-diff ins {
   padding: 20px 24px 40px;
 }
 .materials-panel .reader-block {
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.95;
 }
 .materials-panel .reader-block.chat-markdown {
@@ -4196,6 +4257,31 @@ body[data-theme=night] .task-diff ins {
   .materials-open #pmHost {
     padding: 0;
   }
+}
+.materials-panel .reader-back,
+.materials-panel .reader-head p,
+.materials-panel .reader-nav button,
+.materials-panel .reader-foot,
+.materials-panel .reader-foot button,
+.materials-panel .reader-pdf-controls span,
+.materials-panel .reader-search span {
+  font-size: 14px;
+}
+.materials-panel .reader-content pre {
+  font-size: 15px;
+}
+.materials-panel .reader-search {
+  flex-wrap: wrap;
+  padding: 10px 20px;
+}
+.materials-panel .reader-search input[type=search] {
+  font-size: 14px;
+  flex: 1;
+  min-width: 120px;
+  max-width: 100%;
+}
+.materials-panel .reader-search button {
+  font-size: 15px;
 }
 
 /* src/host/guide.css */

@@ -8,6 +8,7 @@ import { toolNewNote } from './notes.js';
 import { hideRef } from './selection.js';
 import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
+import { activeProposal } from './proposals.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
 import { saveAll, updateWatch } from './workspace.js';
 import {acquireTaskForeground} from './task-session.js';
@@ -71,6 +72,17 @@ function updateFmtBtnState(){
 }
 
 export function bindFormatting(){
+  $("#undoEditBtn").addEventListener("click", () => {
+    if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active){
+      showToast("请先结束当前操作或处理修改提案，再撤销修改");return;
+    }
+    const editor=window.__alongsideBN?._editor;
+    if(!editor || !window.pmView){showToast("编辑器还没就绪");return;}
+    // Use the editor's gated undo stack, including its page/document baseline.
+    // The AI snapshot rollback is separate and must not replace recent user edits.
+    if(!editor.undo()){showToast("没有可撤销的修改");return;}
+    editor.focus();
+  });
   $("#newNoteBtn").addEventListener("click", async () => {
     /* Electron 渲染进程无 window.prompt（调用即抛错且无 UI），必须用应用内输入框；
        toolNewNote 新建的是整本笔记（新 note_uid/新会话/新数据库记录），不是新页。 */

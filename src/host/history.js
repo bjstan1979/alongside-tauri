@@ -16,7 +16,9 @@ let revisionRequest = 0, revisionSelection = 0;
 
 let revisionView="version", revisionReturn=null;
 
-const revisionActor = r => r.origin === "agent" ? "并肩" : r.origin === "user" ? "你" : "系统";
+const revisionActor = r => r.origin === "agent" ? "并肩 AI" : r.origin === "user" ? "你" : "系统";
+
+const revisionSummary = r => r.source_message_id ? '收录了并肩的回复' : r.restored_from ? '恢复了之前的版本' : r.summary === '手动编辑' ? '修改了正文' : r.summary || '更新了笔记';
 
 function revisionState(target, message){ target.replaceChildren(el("p", "revision-state", message)); }
 
@@ -64,7 +66,7 @@ async function loadRevisionConversation(r,aside,current,onAvailable){
     const data=await get();if(!current())return;
     aside.replaceChildren();
     if(!data.messages?.length){ onAvailable(false);return; }
-    onAvailable(true);
+    onAvailable(true,data.kind);
     aside.append(el("h3","",data.kind==="linked"?"当时的对话":"附近的讨论"));
     if(data.kind!=="linked")aside.append(el("p","revision-meta","按记录时间查找，不代表这次修改由对话引发。"));
     const thread=el("div","");aside.append(thread);
@@ -196,29 +198,35 @@ async function openRevisionHistory(){
     revisionReturn={page:$(".page").scrollTop,chat:bThread.scrollTop};
     revisionDialog.showModal();
   }
+  delete revisionDialog.dataset.selected;
   detail.classList.remove("has-conversation");detail.dataset.view="version";
   revisionState(list, "正在读取修改记录…");
   revisionState(detail, "选择一次修改，看看内容和想法如何演变。");
   const current = () => revisionDialog.open && request === revisionRequest && scope.current();
-  if(!uid){ revisionState(list, "这篇笔记还没有修改记录。保存后，修改会逐步留在这里。"); return; }
+  if(!uid){ revisionState(list, "还没有修改记录。写下内容并保存后，就可以在这里回看。"); revisionState(detail,"从第一段文字开始，记录这篇笔记的变化。"); return; }
   try{
     flushPendingUserRevision();
     await revisionChain;
-    let beforeSeq = null;
+    let beforeSeq = null, lastDay = null;
     async function loadPage(){
       const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=30" + (beforeSeq ? "&before_seq=" + beforeSeq : ""));
       if(!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       if(!current()) return;
       const rows = data.revisions || [];
-      if(!beforeSeq) list.replaceChildren();
-      if(!rows.length && !beforeSeq){ revisionState(list, "还没有修订记录。之后的手动编辑和 AI 修改会出现在这里。"); return; }
+      const firstPage = !beforeSeq;
+      if(firstPage) list.replaceChildren(el("p","revision-list-heading","修改记录 · 从新到旧"));
+      if(!rows.length && !beforeSeq){ revisionState(list, "还没有修改记录。你和并肩对正文的修改，会自动留在这里。"); revisionState(detail,"从第一段文字开始，记录这篇笔记的变化。"); return; }
       for(const rev of rows){
         const row = el("button", "revision-row");
-        row.append(el("strong", "", revisionActor(rev) + " · " + (rev.source_message_id?"收录回复":rev.restored_from?"恢复版本":"第 " + rev.seq + " 版")), el("small", "", pageLabel(rev)+' · '+(rev.created_at || "")), el("span", "", rev.summary || "更新了笔记"));
+        const day = (rev.created_at || '').split(' ')[0];
+        if(day && day !== lastDay){ list.append(el("p","revision-day",day)); lastDay=day; }
+        row.append(el("strong", "", revisionSummary(rev)), el("span", "", revisionActor(rev) + " · " + pageLabel(rev)), el("small", "", (rev.created_at || '').split(' ')[1] || '时间未记录'));
+        row.title=revisionSummary(rev);
         row.addEventListener("click", () => showRevision(rev, row));
         list.append(row);
       }
+      if(firstPage && rows.length) showRevision(rows[0],list.querySelector('.revision-row'));
       if(rows.length === 30){
         beforeSeq = rows[rows.length - 1].seq;
         const more = el("button", "revision-row", "查看更早的修改");
@@ -236,7 +244,14 @@ async function openRevisionHistory(){
       const selected = ++revisionSelection;
       list.querySelectorAll("[aria-current]").forEach(x => x.removeAttribute("aria-current"));
       row.setAttribute("aria-current", "true");
+      revisionDialog.dataset.selected="true";
+      detail.classList.remove("has-conversation");
+      const choose=revisionButton("← 选择其他修改",()=>{
+        delete revisionDialog.dataset.selected;
+        row.focus({preventScroll:true});row.scrollIntoView({block:"nearest"});
+      },"revision-choose");
       revisionState(detail, "正在读取这次修改…");
+      detail.prepend(choose);
       try{
         const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
         if(!res.ok) throw new Error("HTTP " + res.status);
@@ -254,20 +269,34 @@ async function openRevisionHistory(){
           if(revisionView==="diff")renderRevisionDiff(body,data.prev_content_md,r.content_md);
           else body.append(revisionPreview(r.content_md));
         };
-        for(const [view,label] of [["version","当时版本"],["diff","修改对比"],["conversation","当时对话"]]){
+        for(const [view,label] of [["version","当时正文"],["diff","改了哪里"],["conversation","相关对话"]]){
           controls[view]=revisionButton(label,()=>{revisionView=view;render();},view==="conversation"?"revision-mobile-tab":"");tabs.append(controls[view]);
         }
         controls.conversation.hidden=true;
-        toolbar.append(el("p","revision-meta",revisionActor(r)+" · 第 "+r.seq+" 版 · "+(r.created_at || "")),tabs,revisionButton("恢复此版本",()=>confirmRevisionRestore(r,detail,chosen)));
-        toolbar.append(revisionButton('回到'+pageLabel(r),async()=>{try{await turnNotePage('open',r.page_id||'page-1');revisionDialog.close();}catch(e){showToast(e.message);}}));
+        const heading=el("div","revision-record-heading");
+        heading.append(el("h3","",revisionSummary(r)),el("p","revision-meta",revisionActor(r)+" · "+pageLabel(r)+" · "+(r.created_at || "时间未记录")+" · 第 "+r.seq+" 版"));
+        const actions=el("div","revision-record-actions");
+        actions.append(revisionButton("恢复此版本",()=>confirmRevisionRestore(r,detail,chosen)));
+        if(state.pageList.some(p=>p.page_id===(r.page_id||'page-1'))){
+          actions.append(revisionButton('回到'+pageLabel(r),async()=>{try{await turnNotePage('open',r.page_id||'page-1');revisionDialog.close();}catch(e){showToast(e.message);}}));
+        }
+        toolbar.append(choose,heading,tabs,actions);
         detail.classList.remove("has-conversation");detail.replaceChildren(toolbar,body,aside);
         if(revisionView==="conversation")revisionView="version";
         render();
-        loadRevisionConversation(r,aside,chosen,available=>{
+        if(matchMedia('(max-width:540px)').matches) choose.focus({preventScroll:true});
+        loadRevisionConversation(r,aside,chosen,(available,kind)=>{
+          controls.conversation.textContent=kind && kind!=="linked"?"附近的讨论":"相关对话";
           aside.hidden=!available;controls.conversation.hidden=!available;detail.classList.toggle("has-conversation",available);
           if(!available)aside.replaceChildren();
         });
-      }catch(e){ if(current() && selected === revisionSelection) revisionState(detail, "读取失败（" + e.message + "）。点击左侧修订可重试。"); }
+      }catch(e){
+        if(current() && selected === revisionSelection){
+          revisionState(detail, "这次修改暂时无法读取。");
+          detail.prepend(choose);
+          detail.append(revisionButton("重新读取这次修改",()=>showRevision(rev,row)));
+        }
+      }
     }
     await loadPage();
   }catch(e){

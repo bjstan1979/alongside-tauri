@@ -73,7 +73,6 @@ export function bindAppearance(){
   $("#fontMinus").addEventListener("click", ()=>{
     applyFontSize(Math.max(FS_MIN, +(curFontSize - FS_STEP).toFixed(1)));
   });
-  $("#fontReset").addEventListener("click", ()=> applyFontSize(FS_DEF));
 }
 
 export { FS_MAX, FS_MIN, applyFocusPref, applyFontSize, applyTheme, currentTheme, syncThemeUI };

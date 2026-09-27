@@ -737,9 +737,8 @@ const model = http.createServer((req, res) => {
     let captured = "";
     const orig = URL.createObjectURL.bind(URL);
     URL.createObjectURL = blob => { blob.text().then(t => captured = t); return orig(new Blob([""])); };
-    /* 导出走下拉菜单：主按钮开菜单，再选 HTML 项 */
-    document.querySelector("#exportHtmlBtn").click();
-    document.querySelector('#exportMenu [data-exp="html"]').click();
+    /* 平铺菜单中的 HTML 项继续走同一导出路径 */
+    document.querySelector('.document-actions [data-exp="html"]').click();
     for(let i=0;i<50 && !captured;i++) await new Promise(r=>setTimeout(r,20));
     URL.createObjectURL = orig;
     return captured;

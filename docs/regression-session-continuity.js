@@ -24,12 +24,28 @@ const {spawn}=require('child_process'),{chromium}=require('playwright'),tb=requi
 
   const body={client_id:'msg-dedup-fixture-123456',session:multiSession,role:'user',text:'delivery ack lost'};
   const first=await api('messages',body),second=await api('messages',body);assert.equal(first.id,second.id);
-  await page.locator('.document-actions > summary').click();await page.click('#exportHtmlBtn');assert.ok(await page.locator('#exportMenu').isVisible());assert.equal(await page.locator('#exportMenu svg').count(),3);   // html/png + docx（55abbed 起 Word 整本导出）
-  await page.screenshot({path:path.join(tmp,'export-menu.png')});await page.click('#exportHtmlBtn');assert.ok(await page.locator('#exportMenu').isHidden());await page.click('#exportHtmlBtn');
+  await page.locator('.document-actions > summary').click();
+  assert.deepEqual(await page.locator('.document-action-group h3').allTextContents(),['导出整本笔记','导出当前页','导入到当前页','其他']);
+  for(const selector of ['#saveMdBtn','#exportDocxBtn','[data-exp="html"]','[data-exp="png"]','#printBtn','#loadMdBtn','#loadDocxBtn','#logBtn']) assert.ok(await page.locator(selector).isVisible());
+  await page.screenshot({path:path.join(tmp,'export-menu.png')});
   const download=page.waitForEvent('download');await page.locator('[data-exp="html"]').click();await download;assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
-  await page.locator('.document-actions > summary').click();await page.click('#exportHtmlBtn');await page.locator('#pmHost').click();assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
-  await page.setViewportSize({width:390,height:844});await page.locator('.document-actions > summary').click();await page.click('#exportHtmlBtn');await page.screenshot({path:path.join(tmp,'export-mobile.png')});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.keyboard.press('Escape');assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
-  console.log('PASS idempotent delivery; export icons/toggle/download/outside/Escape/mobile');
+  await page.locator('.document-actions > summary').click();await page.locator('#pmHost').click();assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
+  await page.setViewportSize({width:390,height:844});await page.locator('.document-actions > summary').click();await page.screenshot({path:path.join(tmp,'export-mobile.png')});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.keyboard.press('Escape');assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
+  // Narrow screens keep the trigger uncovered and the entire menu reachable.
+  for(const [width,height] of [[320,568],[844,390]]){
+    await page.setViewportSize({width,height});
+    await page.locator('.document-actions > summary').click();
+    const bounds=await page.locator('.document-actions-menu').boundingBox();
+    assert.ok(bounds.x>=0 && bounds.x+bounds.width<=width && bounds.y+bounds.height<=height);
+    await page.locator('#logBtn').scrollIntoViewIfNeeded();assert.ok(await page.locator('#logBtn').isVisible());
+    await page.keyboard.press('Escape');
+  }
+  await page.setViewportSize({width:1440,height:960});
+  await page.evaluate(()=>document.body.dataset.theme='night');
+  await page.locator('.document-actions > summary').click();
+  await page.screenshot({path:path.join(tmp,'export-night.png')});
+  await page.keyboard.press('Escape');
+  console.log('PASS idempotent delivery; grouped export/download/outside/Escape/mobile');
   console.log('Evidence',tmp);
  }finally{await browser?.close();child.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

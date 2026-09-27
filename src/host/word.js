@@ -140,7 +140,6 @@ export function bindWord(){
   $('#exportDocxBtn')?.addEventListener('click', async e => {
     e.stopPropagation();
     $('.document-actions')?.removeAttribute('open');
-    $('#exportDrop')?.classList.remove('open');
     try{ await exportDocx(); }catch(err){ showToast('导出失败：' + err.message); }
   });
   $('#loadDocxBtn')?.addEventListener('click', () => importDocx().catch(e => showToast(e.message)));

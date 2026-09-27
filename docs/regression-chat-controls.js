@@ -64,13 +64,19 @@ async function until(fn){
     const send=page.locator("#bSend"), input=page.locator("#bInput");
     const idle=()=>page.waitForFunction(()=>!state.generating && !bSend.disabled && bSend.getAttribute("aria-label")==="发送");
     const ask=async()=>{await input.fill("测试这次回复");await send.click();};
-    await summary.click();await page.locator("#exportHtmlBtn").click();
-    check("nested export menu stays usable",await menu.evaluate(e=>e.open) && await page.locator("#exportDrop").evaluate(e=>e.classList.contains("open")));
+    await summary.click();
+    check("export formats are directly available",await menu.evaluate(e=>e.open) && await page.locator("#exportDocxBtn").isVisible() && await page.locator('[data-exp="html"]').isVisible());
     await page.locator("#settingsBtn").click();
-    check("outside settings click closes both menus without swallowing click",!await menu.evaluate(e=>e.open) && !await page.locator("#exportDrop").evaluate(e=>e.classList.contains("open")) && await page.locator("#settings").evaluate(e=>e.classList.contains("open")));
+    check("outside settings click closes menu without swallowing click",!await menu.evaluate(e=>e.open) && await page.locator("#settings").evaluate(e=>e.classList.contains("open")));
     // Settings now includes guide/backup links and can cover chat. Close it via
     // a genuinely outside point before testing the smaller document menu.
-    await page.locator('.page').click({position:{x:10,y:10}});await summary.click();await input.click();
+    await page.locator('.page').click({position:{x:10,y:10}});
+    // Place the floating companion outside the taller file menu before testing
+    // an outside click on its input (a covered control is not an outside target).
+    const handle=await page.locator('#dragHandle').boundingBox();
+    await page.mouse.move(handle.x+50,handle.y+15);await page.mouse.down();
+    await page.mouse.move(handle.x-300,handle.y+15,{steps:8});await page.mouse.up();
+    await summary.click();await input.click();
     check("outside input click closes menu",!await menu.evaluate(e=>e.open));
     await summary.click();await page.keyboard.press("Escape");
     check("Escape closes and returns focus",!await menu.evaluate(e=>e.open) && await summary.evaluate(e=>e===document.activeElement));
@@ -148,7 +154,7 @@ async function until(fn){
     mobile.setDefaultTimeout(15000);
     await mobile.addInitScript(()=>localStorage.setItem("alongside.mode","quiet"));
     await mobile.goto(base+"/alongside-notes.html",{waitUntil:"commit"});await tb.waitSettled(mobile);
-    await mobile.locator(".document-actions summary").tap();await mobile.locator("#bInput").tap();
+    await mobile.locator(".document-actions summary").tap();await mobile.touchscreen.tap(8,200);
     check("touch outside closes menu",!await mobile.locator(".document-actions").evaluate(e=>e.open));
     await mobile.evaluate(c=>localStorage.setItem("alongside.cfg",JSON.stringify(c)),{base:"http://127.0.0.1:"+mockPort,key:"fixture",model:"controls"});
     mode="stream";await mobile.locator("#bInput").fill("手机停止测试");await mobile.locator("#bSend").tap();

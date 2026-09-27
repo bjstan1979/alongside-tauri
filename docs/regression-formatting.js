@@ -33,6 +33,23 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   assert.equal(await page.locator('#hDrop, #fmtBar [data-cmd="bold"], #fmtBar [data-cmd="italic"], #fmtBar [data-cmd="underline"], #fmtBar [data-cmd="insertUnorderedList"], #fmtBar [data-cmd="insertOrderedList"]').count(),0);
   assert.equal(await page.locator('#fmtBar button').count(),4);
   const original=await doc();
+  await page.getByRole('button',{name:'撤销修改',exact:true}).click();
+  assert.deepEqual(await doc(),original,'empty history must not undo the loaded document');
+  await select(3);await page.keyboard.press('ArrowRight');await page.keyboard.type('误输入');
+  assert.ok(JSON.stringify(await doc()).includes('误输入'));
+  await page.getByRole('button',{name:'撤销修改',exact:true}).click();
+  assert.deepEqual(await doc(),original,'undo removes accidental typing');
+  await select(3);await page.keyboard.press('Backspace');
+  assert.notDeepEqual(await doc(),original);
+  await page.getByRole('button',{name:'撤销修改',exact:true}).click();
+  assert.deepEqual(await doc(),original,'undo restores accidentally deleted text');
+
+  for(const width of [320,390]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await page.locator('#undoEditBtn').isVisible());
+    assert.ok(await page.locator('.writing-tools').evaluate(e=>e.scrollWidth<=e.clientWidth),'mobile toolbar does not overflow');
+  }
+  await page.setViewportSize({width:1440,height:960});
   await select(1);
   await page.locator('.bn-formatting-toolbar').waitFor({state:'visible'});
   const initialSurface=await page.locator('.bn-formatting-toolbar').evaluate(e=>({background:getComputedStyle(e).backgroundColor,menu:getComputedStyle(e).getPropertyValue('--bn-colors-menu-background')}));
@@ -45,7 +62,11 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   await toggleList('pmToggleBulletList');assert.equal((await doc())[1].type,'paragraph');
   await select(1,2);await toggleList('pmToggleOrderedList');
   let after=await doc();assert.deepEqual(after.slice(1,3).map(b=>b.type),['numberedListItem','numberedListItem']);assert.deepEqual(after[3],original[3]);assert.deepEqual(after[1].content,original[1].content);
-  await page.keyboard.press('Control+z');assert.deepEqual((await doc()).slice(1,3),original.slice(1,3),'one undo restores all selected blocks');
+  await page.locator('#fontPlus').click();
+  const fontSize=await page.locator('#fontVal').innerText();
+  await page.getByRole('button',{name:'撤销修改',exact:true}).click();
+  assert.deepEqual((await doc()).slice(1,3),original.slice(1,3),'toolbar undo restores the most recent edit');
+  assert.equal(await page.locator('#fontVal').innerText(),fontSize,'undo must not reset font size');
   await page.keyboard.press('Control+Shift+z');assert.deepEqual((await doc()).slice(1,3).map(b=>b.type),['numberedListItem','numberedListItem']);
   await select(1,2);await toggleList('pmToggleBulletList');assert.deepEqual((await doc()).slice(1,3).map(b=>b.type),['bulletListItem','bulletListItem']);
   await toggleList('pmToggleBulletList');assert.deepEqual((await doc()).slice(1,3),original.slice(1,3));
@@ -54,6 +75,10 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   await page.evaluate(()=>{__alongsideEditGuard.allowedIds=new Set([__alongsideBN.getDocument()[1].id]);__alongsideEditGuard.active=true;});
   await toggleList('pmToggleOrderedList');assert.deepEqual((await doc()).slice(1,3),original.slice(1,3),'mixed protected range must be rejected atomically');
   await select(1);await toggleList('pmToggleOrderedList');assert.equal((await doc())[1].type,'numberedListItem');
+  const guarded=await doc();
+  await page.getByRole('button',{name:'撤销修改',exact:true}).click();
+  assert.deepEqual(await doc(),guarded,'toolbar undo must not bypass the proposal guard');
+
   await page.evaluate(()=>__alongsideEditGuard.active=false);
   await toggleList('pmToggleOrderedList');assert.equal((await doc())[1].type,'paragraph');
   console.log('PASS: list transactions respect the existing proposal edit guard');
