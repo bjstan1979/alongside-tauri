@@ -13,36 +13,45 @@ bThread.addEventListener('scroll',()=>track(),{passive:true});
 // Pause before the next network chunk, even before the browser's scroll event.
 bThread.addEventListener('wheel',e=>{if(e.deltaY<0)following=false;},{passive:true});
 
-/* 空白区抓取滚动：光标悬在对话空白处（行间、气泡两侧、容器 padding）变“手形”，
-   按住拖动即可上下翻看历史。气泡内文本选择不受影响：只有拖动起点不在
-   可交互/可选中元素内才进入抓取态。 */
-/* 空白/装饰区抓取滚动：手形+拖动翻看。判据：点位命中的元素是否“直接持有
-   文本节点”——是则交还原生文本选择，否则（气泡 padding、行间隙、图片周围）
-   均为手形拖拽。按钮/链接/引文/附件卡等交互元素直接豁免。 */
+/* 只有实际文字范围交还原生选择；段落行尾、行高留白和 padding 均可抓取。
+   caretRangeFromPoint 会吸附到最近插入点，因此还须核对相邻字符的实际矩形。 */
 function interactive(e){
   return e.target.closest('button,a,input,textarea,select,[contenteditable],dialog,summary,.m-acts,.ask-confirm-dialog,.b-quote,.b-source,.proposal,.task-card');
 }
 function textHit(e){
-  let n=e.target;
-  while(n && n!==bThread){
-    if(n.nodeType===1){
-      for(const c of n.childNodes)if(c.nodeType===3&&c.textContent.trim())return true;
+  const position=document.caretPositionFromPoint?.(e.clientX,e.clientY);
+  const caret=position?null:document.caretRangeFromPoint?.(e.clientX,e.clientY);
+  const n=position?.offsetNode||caret?.startContainer;
+  const offset=position?.offset??caret?.startOffset;
+  if(!n)return false;
+  if(n.nodeType!==Node.TEXT_NODE||!bThread.contains(n))return false;
+  const range=document.createRange();
+  for(const i of [offset-1,offset]){
+    if(i<0||i>=n.length||/\s/u.test(n.data[i]))continue;
+    range.setStart(n,i);range.setEnd(n,i+1);
+    for(const r of range.getClientRects()){
+      if(r.width>0&&e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom)return true;
     }
-    n=n.parentElement;
   }
   return false;
 }
 /* 悬停光标与拖拽同一判据。交互元素不动 inline 光标，交给各自 CSS（pointer）。 */
-let lastCX=-99,lastCY=-99;
+let hover=null;
 function updateCursor(e){
+  hover={clientX:e.clientX,clientY:e.clientY};
   if(e.buttons)return; // 按住中不闪
-  if(Math.abs(e.clientX-lastCX)<3&&Math.abs(e.clientY-lastCY)<3)return;
-  lastCX=e.clientX;lastCY=e.clientY;
   if(interactive(e)){bThread.style.cursor="";return;}
   bThread.style.cursor=textHit(e)?"text":"grab";
 }
 bThread.addEventListener('pointermove',updateCursor,{passive:true});
-bThread.addEventListener('pointerleave',()=>{bThread.style.cursor="";},{passive:true});
+bThread.addEventListener('pointerleave',()=>{hover=null;bThread.style.cursor="";},{passive:true});
+function refreshCursor(){
+  if(!hover||grabbing)return;
+  const target=document.elementFromPoint(hover.clientX,hover.clientY);
+  if(target&&bThread.contains(target))updateCursor({...hover,target});
+  else bThread.style.cursor="";
+}
+bThread.addEventListener('scroll',refreshCursor,{passive:true});
 let grabbing=false,startY=0,startTop=0,moved=false,pointerId=-1;
 bThread.addEventListener('pointerdown',e=>{
   if(e.pointerType&&e.pointerType!=='mouse')return; // 触控/笔保留原生滚动
@@ -71,6 +80,7 @@ function endGrab(e){
   bThread.classList.remove('is-grabbing');
   if(moved&&e.pointerId===pointerId)e.preventDefault();
   try{bThread.releasePointerCapture(pointerId);}catch{}
+  refreshCursor();
 }
 bThread.addEventListener('pointerup',endGrab,{passive:false});
 bThread.addEventListener('pointercancel',endGrab);

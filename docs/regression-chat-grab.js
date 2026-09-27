@@ -67,6 +67,41 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     const btn = page.locator(".b-msg .m-acts button").first();
     if(await btn.count()){ const bb=await btn.boundingBox(); if(bb) assert.equal(await cur(bb.x+bb.width/2, bb.y+bb.height/2), "pointer", "按钮应为 pointer"); }
     check("T1 空白/padding 手形、文本 text、按钮 pointer");
+    // 短行的行尾仍在 p 元素内，必须按字形范围而非元素范围命中。
+    await page.evaluate(()=>{
+      const row=document.createElement('div');row.className='b-row';
+      row.innerHTML='<div class="b-msg ai" style="width:100%"><p id="grab-probe" style="margin:0;line-height:2.5">短句<strong>加粗</strong></p></div>';
+      document.getElementById('bThread').append(row);
+      row.scrollIntoView({block:'end'});
+    });
+    await page.waitForTimeout(450);
+    const points=await page.evaluate(()=>{
+      const p=document.getElementById('grab-probe'), r=document.createRange();
+      r.selectNodeContents(p);const rects=[...r.getClientRects()];
+      const first=rects[0],last=rects.at(-1),box=p.getBoundingClientRect();
+      return {text:{x:first.left+2,y:(first.top+first.bottom)/2},
+        end:{x:last.right-2,y:(last.top+last.bottom)/2},
+        edge:{x:last.right,y:(last.top+last.bottom)/2},
+        blank:{x:box.right-8,y:(first.top+first.bottom)/2},
+        lineGap:{x:first.left+2,y:box.top+1}};
+    });
+    assert.equal(await cur(points.blank.x,points.blank.y),'grab','短行行尾空白应为 grab');
+    assert.equal(await cur(points.lineGap.x,points.lineGap.y),'grab','行高内文字上方空白应为 grab');
+    assert.equal(await cur(points.edge.x-0.5,points.edge.y),'text','文字右缘内应为 text');
+    assert.equal(await cur(points.edge.x+0.5,points.edge.y),'grab','移动 1px 越过文字边缘即为 grab');
+    assert.equal(await cur(points.text.x,points.text.y),'text','实际文字应为 text');
+    await page.mouse.down();
+    await page.mouse.move(points.end.x,points.end.y,{steps:8});
+    await page.mouse.up();
+    assert.match(await page.evaluate(()=>getSelection().toString()),/短句加粗/,'跨内联格式文字可原生选择');
+    await page.evaluate(()=>getSelection().removeAllRanges());
+    const blankBefore=await th();
+    await page.mouse.move(points.blank.x,points.blank.y);
+    await page.mouse.down();
+    await page.mouse.move(points.blank.x,points.blank.y+55,{steps:8});
+    await page.mouse.up();
+    assert.ok((await th()).top<blankBefore.top-35,'段落行尾空白可拖动滚动');
+    check('T1b 行尾、行高空白可抓取，跨格式文字可选择');
     // T2 按住向下拖 = 看历史(scrollTop 减小):先显式归零,拖动后仍应为 0(已到顶)
     await page.evaluate(()=>{const t=document.getElementById("bThread");t.scrollTop=0;});
     await page.mouse.move(gapBox.x+4, gapBox.y+gapBox.height/2);

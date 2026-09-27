@@ -3438,22 +3438,27 @@
     return e.target.closest("button,a,input,textarea,select,[contenteditable],dialog,summary,.m-acts,.ask-confirm-dialog,.b-quote,.b-source,.proposal,.task-card");
   }
   function textHit(e) {
-    let n = e.target;
-    while (n && n !== bThread) {
-      if (n.nodeType === 1) {
-        for (const c of n.childNodes) if (c.nodeType === 3 && c.textContent.trim()) return true;
+    const position = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+    const caret = position ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    const n = position?.offsetNode || caret?.startContainer;
+    const offset = position?.offset ?? caret?.startOffset;
+    if (!n) return false;
+    if (n.nodeType !== Node.TEXT_NODE || !bThread.contains(n)) return false;
+    const range = document.createRange();
+    for (const i of [offset - 1, offset]) {
+      if (i < 0 || i >= n.length || /\s/u.test(n.data[i])) continue;
+      range.setStart(n, i);
+      range.setEnd(n, i + 1);
+      for (const r of range.getClientRects()) {
+        if (r.width > 0 && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) return true;
       }
-      n = n.parentElement;
     }
     return false;
   }
-  var lastCX = -99;
-  var lastCY = -99;
+  var hover = null;
   function updateCursor(e) {
+    hover = { clientX: e.clientX, clientY: e.clientY };
     if (e.buttons) return;
-    if (Math.abs(e.clientX - lastCX) < 3 && Math.abs(e.clientY - lastCY) < 3) return;
-    lastCX = e.clientX;
-    lastCY = e.clientY;
     if (interactive(e)) {
       bThread.style.cursor = "";
       return;
@@ -3462,8 +3467,16 @@
   }
   bThread.addEventListener("pointermove", updateCursor, { passive: true });
   bThread.addEventListener("pointerleave", () => {
+    hover = null;
     bThread.style.cursor = "";
   }, { passive: true });
+  function refreshCursor() {
+    if (!hover || grabbing) return;
+    const target = document.elementFromPoint(hover.clientX, hover.clientY);
+    if (target && bThread.contains(target)) updateCursor({ ...hover, target });
+    else bThread.style.cursor = "";
+  }
+  bThread.addEventListener("scroll", refreshCursor, { passive: true });
   var grabbing = false;
   var startY = 0;
   var startTop = 0;
@@ -3503,6 +3516,7 @@
       bThread.releasePointerCapture(pointerId);
     } catch {
     }
+    refreshCursor();
   }
   bThread.addEventListener("pointerup", endGrab, { passive: false });
   bThread.addEventListener("pointercancel", endGrab);
