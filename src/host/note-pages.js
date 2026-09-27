@@ -145,8 +145,9 @@ export function bindNotePages(){
   const position=()=>{
     const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper||!area||!nav)return;
     const p=paper.getBoundingClientRect(),a=area.getBoundingClientRect();
-    // 右侧 44px 是预留空白条（.page padding-right），导航不落在正文上
-    nav.style.left=Math.min(p.right+20,a.right-44)+'px';nav.style.right='auto';
+    // 留出滚动条（包括覆盖式滚动条）与 8px 间隔，透明按钮的点击区域也不能挡住滚动。
+    const scrollbar=Math.max(16,area.offsetWidth-area.clientWidth);
+    nav.style.left=Math.min(p.right+20,a.right-scrollbar-nav.offsetWidth-8)+'px';nav.style.right='auto';
     nav.style.top=(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2+'px';
   };
   const observer=new ResizeObserver(position);observer.observe($('.page'));

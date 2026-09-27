@@ -17347,7 +17347,8 @@ ${md2}
       const paper = $("#pmHost"), area = $(".page"), nav = $(".note-page-nav");
       if (!paper || !area || !nav) return;
       const p = paper.getBoundingClientRect(), a = area.getBoundingClientRect();
-      nav.style.left = Math.min(p.right + 20, a.right - 44) + "px";
+      const scrollbar = Math.max(16, area.offsetWidth - area.clientWidth);
+      nav.style.left = Math.min(p.right + 20, a.right - scrollbar - nav.offsetWidth - 8) + "px";
       nav.style.right = "auto";
       nav.style.top = (Math.max(p.top, a.top) + Math.min(p.bottom, a.bottom)) / 2 + "px";
     };

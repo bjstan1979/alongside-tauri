@@ -5016,17 +5016,16 @@ body:has(#practiceGuide:not([hidden])) .page {
 .note-page-nav button {
   width: 32px;
   height: 32px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--paper);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink-2);
   font-size: 18px;
   cursor: pointer;
-  box-shadow: 0 2px 8px #00000006;
+  box-shadow: none;
 }
 .note-page-nav button:hover {
   color: var(--accent);
-  border-color: var(--accent);
 }
 .note-page-nav button:disabled {
   opacity: .35;
