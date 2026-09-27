@@ -13,6 +13,8 @@
 | 单实例 | 重复启动会聚焦已有窗口 |
 | 卸载/升级 | 只动程序目录，数据目录永不删除（`deleteAppDataOnUninstall: false`） |
 
+页面右键提供剪切、复制、粘贴、粘贴为纯文本和全选。菜单根据选区与可编辑状态启用：笔记正文、聊天输入框和设置输入框可粘贴，助手回复等只读文字可选中复制；同源子窗口也支持。操作使用 Electron 原生编辑命令，保留编辑器的剪贴板处理。
+
 菜单（Alt 呼出）：打开数据目录、复制访问令牌、重新加载、开发者工具、退出。
 
 ## 构建
@@ -30,6 +32,7 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 检查启动器和数据目录契约；主版本升级还需用候选 Windows `alongside.exe` 的
 `ELECTRON_RUN_AS_NODE=1` 模式，在隔离数据目录实际拉起打包后的桥接服务，验证鉴权接口。
 窗口与安装/卸载操作应在原生 Windows 环境另行验收。
+右键菜单可用 `npx electron docs/regression-electron-context-menu.cjs` 验收（需要桌面会话）；它在临时配置和测试页面中实际触发右键、原生菜单及剪贴板命令，覆盖编辑区、只读文本、密码框和子窗口。
 
 开发调试用 `npm run desktop`，直接以仓库为服务端目录、数据照常落用户数据目录。
 

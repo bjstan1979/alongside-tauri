@@ -7,6 +7,10 @@ const { app, BrowserWindow, Menu, dialog, shell, clipboard, session, Tray, nativ
 const fs = require('node:fs');
 const path = require('node:path');
 const { startServer } = require('./server-runner.js');
+const { installContextMenu } = require('./context-menu.js');
+
+// Includes the main window and same-origin image/document child windows.
+app.on('browser-window-created', (_event, window) => installContextMenu(window));
 
 app.setName('alongside'); /* 数据目录固定为 <userData>=C:\Users\<用户>\AppData\Roaming\alongside */
 
