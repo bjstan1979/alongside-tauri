@@ -124,7 +124,34 @@ function request(url, options = {}, body){
     assert.equal((await secure('/alongside-host.js',{headers:{'If-None-Match':asset.headers.etag}})).status, 304);
     console.log('PASS: trusted TLS, untrusted/wrong-host rejection, auth, HTTPS CORS and private-file isolation');
 
-    browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--host-resolver-rules=MAP alongside.test 127.0.0.1','--no-proxy-server']});
+    // A non-loopback hostname is essential: localhost HTTP is a secure context
+    // and hides regressions caused by calling crypto.randomUUID during boot.
+    const lanContext = await browser.newContext();
+    try{
+      const lanPage = await lanContext.newPage(), lanErrors = [];
+      lanPage.on('pageerror', e => lanErrors.push(e.message));
+      await tb(lanPage, token);
+      await lanPage.route('http://alongside.test:**/*', route => route.continue());
+      await lanPage.addInitScript(() => localStorage.setItem('alongside.mode','quiet'));
+      const lanBase = 'http://alongside.test:' + port;
+      await lanPage.goto(lanBase, {waitUntil:'domcontentloaded'});
+      assert.equal(await lanPage.evaluate(() => isSecureContext), false);
+      assert.equal(await lanPage.evaluate(() => typeof crypto.randomUUID), 'undefined');
+      await tb.waitSettled(lanPage);
+      const firstId = await lanPage.evaluate(() => sessionStorage.getItem('alongside.task-window'));
+      assert.match(firstId, /^[a-f0-9]{32}$/);
+      await lanPage.evaluate(async () => {
+        await setEditorHTML('<h1>LAN HTTP</h1><p>Insecure origin save and reload.</p>', 'HTTP fixture');
+        await toolSaveNote(null, true);
+      });
+      await lanPage.waitForFunction(() => document.querySelector('#autosave').dataset.sync === 'synced');
+      await lanPage.reload({waitUntil:'domcontentloaded'}); await tb.waitSettled(lanPage);
+      assert.ok((await lanPage.locator('#pmHost').innerText()).includes('Insecure origin save and reload.'));
+      assert.equal(await lanPage.evaluate(() => sessionStorage.getItem('alongside.task-window')), firstId);
+      assert.deepEqual(lanErrors, []);
+      console.log('PASS: real insecure HTTP origin boots, saves/reloads notes and keeps its task window identity');
+    }finally{await lanContext.close();}
     // Only this disposable context accepts our test certificate. Node requests
     // above/below validate the actual certificate and SAN without bypassing TLS.
     const context = await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}});

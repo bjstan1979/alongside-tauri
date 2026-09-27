@@ -2786,6 +2786,11 @@
       return null;
     }
   }
+  function createClientId() {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    return [...bytes].map((x) => x.toString(16).padStart(2, "0")).join("");
+  }
   function createNoteUid() {
     const d = /* @__PURE__ */ new Date(), p = (n) => String(n).padStart(2, "0");
     const stamp = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
@@ -4018,12 +4023,12 @@
     try {
       let id = sessionStorage.getItem("alongside.task-window");
       if (!id) {
-        id = crypto.randomUUID();
+        id = createClientId();
         sessionStorage.setItem("alongside.task-window", id);
       }
       return id;
     } catch {
-      return crypto.randomUUID();
+      return createClientId();
     }
   })();
   var held = null;
@@ -18404,7 +18409,7 @@ ${md2}
       const baseHistory = prepared.messages.slice(1);
       if (!options.continuation && !options.noTools && import_alongside_history4.default.isCurrentTimeQuestion(userText)) {
         releaseRequest();
-        return { toolCalls: [{ id: "clock-" + crypto.randomUUID(), type: "function", function: { name: "get_current_time", arguments: "{}" } }], body: "", baseHistory, reasoning: "" };
+        return { toolCalls: [{ id: "clock-" + createClientId(), type: "function", function: { name: "get_current_time", arguments: "{}" } }], body: "", baseHistory, reasoning: "" };
       }
       dlogReq("callRealAPI", "start | stream=" + !!onDelta + " | sys=" + sysPrompt.length + " | history=" + history.length + "\u6761 | user=" + contextMsg.length + " | text=" + JSON.stringify(firstChars(userText, 60)));
       prepared.messages[0].content = freshPrompt() + "\n" + MEMORY_RULE;

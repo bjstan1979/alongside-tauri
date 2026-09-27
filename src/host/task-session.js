@@ -1,5 +1,5 @@
 import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
-import {state,workspaceScope} from './state.js';
+import {state,workspaceScope,createClientId} from './state.js';
 import {activeProposal} from './proposals.js';
 import {bInput,bThread} from './dom.js';
 import {addAIMsg} from './messages.js';
@@ -7,7 +7,7 @@ import {cfg} from './model-config.js';
 import {toolSaveNote} from './workspace.js';
 import {flushMessages,hasPendingMessages} from './message-outbox.js';
 
-const client_id=(()=>{try{let id=sessionStorage.getItem('alongside.task-window');if(!id){id=crypto.randomUUID();sessionStorage.setItem('alongside.task-window',id);}return id;}catch{return crypto.randomUUID();}})();
+const client_id=(()=>{try{let id=sessionStorage.getItem('alongside.task-window');if(!id){id=createClientId();sessionStorage.setItem('alongside.task-window',id);}return id;}catch{return createClientId();}})();
 let held=null,acquiring=null,lastInput=0,polling=false;
 let leaseChain=Promise.resolve();
 const knownLeases=new Map();

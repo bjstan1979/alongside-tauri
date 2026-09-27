@@ -9,6 +9,13 @@ function readCurrentNoteEnvelope(){
   }catch(e){ return null; }
 }
 
+// getRandomValues is available on LAN HTTP too; randomUUID requires a secure context.
+function createClientId(){
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return [...bytes].map(x => x.toString(16).padStart(2,"0")).join("");
+}
+
 function createNoteUid(){
   const d = new Date(), p = n => String(n).padStart(2, "0");
   const stamp = d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
@@ -55,7 +62,7 @@ const state = {
 
 const workspaceScope = AlongsideCore.createWorkspaceScope(() => state);
 
-export { CURRENT_NOTE_KEY, createNoteUid, readCurrentNoteEnvelope, state, workspaceScope };
+export { CURRENT_NOTE_KEY, createClientId, createNoteUid, readCurrentNoteEnvelope, state, workspaceScope };
 
 
 

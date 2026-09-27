@@ -10,7 +10,7 @@ import historyProjection from '../../alongside-history.js';
 import {acquireTaskForeground} from './task-session.js';
 import {readCompanionMemory} from './companion-memory.js';
 import { loadIdentity } from './identity.js';
-import { createNoteUid, state, workspaceScope } from './state.js';
+import { createClientId, createNoteUid, state, workspaceScope } from './state.js';
 import webContract from '../../alongside-web.js';
 import { excludeBlockedTurn } from './context.js';
 import {flushMessages} from './message-outbox.js';
@@ -101,7 +101,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   // Exact-time requests deterministically enter the ordinary audited tool loop.
   // No provider-specific tool_choice support or guessed model arithmetic needed.
   if(!options.continuation&&!options.noTools&&historyProjection.isCurrentTimeQuestion(userText)){
-    releaseRequest();return {toolCalls:[{id:'clock-'+crypto.randomUUID(),type:'function',function:{name:'get_current_time',arguments:'{}'}}],body:'',baseHistory,reasoning:''};
+    releaseRequest();return {toolCalls:[{id:'clock-'+createClientId(),type:'function',function:{name:'get_current_time',arguments:'{}'}}],body:'',baseHistory,reasoning:''};
   }
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
