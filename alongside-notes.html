@@ -313,10 +313,11 @@
     <div class="row"><button id="personaSave">保存</button><button id="personaReset">恢复默认语气</button><button id="personaReload">重新读取</button></div>
   </div>
   <div class="settings-view" id="settingsMemory">
-    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus"></span></div>
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus" role="status"></span></div>
     <label class="identity-label" for="memoryEditor">这位陪伴者记得的事</label>
-    <textarea id="memoryEditor" maxlength="16000" spellcheck="false" placeholder="正在读取长期记忆…"></textarea>
+    <textarea id="memoryEditor" maxlength="16000" spellcheck="false" placeholder="还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。" aria-busy="false"></textarea>
     <div class="hint">记录对你的了解、相处约定、重要经历和持续牵挂。只在这本笔记内使用，所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。</div>
+    <p id="memoryEmptyHint" class="hint" hidden>这里显示这位陪伴者已保存的精炼记忆。过去的聊天仍可在「来路 → 相处记录」回看；旧版记忆可在下方「整理旧全局记忆」中读取。</p>
     <div class="row"><button id="memorySave">保存长期记忆</button><button id="memoryReload">重新读取</button></div>
     <details class="legacy-memory"><summary>整理旧全局记忆</summary><p class="hint">原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。</p>
       <button id="legacyMemoryLoad">读取旧记忆</button><span id="legacyMemoryStatus" class="hint" role="status"></span>

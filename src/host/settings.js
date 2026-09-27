@@ -18,12 +18,14 @@ function showSettingsView(name){
   settings.querySelectorAll(".settings-view").forEach(v => v.classList.remove("open"));
   const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === "theme" ? $("#settingsTheme") : name === "persona" ? $("#settingsPersona") : $("#settingsHome");
   view.classList.add("open");
+  settings.scrollTop=0;
   if(name === "memory") loadMemory();
   if(name === "theme") syncThemeUI();
   if(name === "persona") readPersonaForm();
   if(name === "home") syncReviewToggle();
 }
 
+const emptyMemoryPlaceholder='还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。';
 let memoryDraft=null, memoryLoading=0, memorySaving=false;
 async function loadMemory(){
   if(memorySaving)return false;
@@ -35,18 +37,25 @@ async function loadMemory(){
   $("#memoryEditor").disabled=true;
   $("#memoryEditor").value='';
   $("#memoryStatus").textContent = "读取中";
+  $("#memoryEditor").placeholder="正在读取长期记忆…";
+  $("#memoryEditor").setAttribute("aria-busy","true");
+  $("#memoryEmptyHint").hidden=true;
   try{
     const data = await readCompanionMemory();
     if(seq!==memoryLoading)return false;
     memoryDraft=data;
     $("#memoryEditor").value = data.content;
-    $("#memoryStatus").textContent = "已读取";
+    $("#memoryStatus").textContent = data.content.trim()?"已读取":"暂无记忆";
+    $("#memoryEditor").placeholder=emptyMemoryPlaceholder;
+    $("#memoryEmptyHint").hidden=!!data.content.trim();
     $("#memorySave").disabled=false;
     $("#memoryEditor").disabled=false;
     return true;
   }catch(err){
-    if(seq===memoryLoading){$("#memoryStatus").textContent = "读取失败";showToast("长期记忆读取失败：" + friendlyError(err));}
+    if(seq===memoryLoading){$("#memoryStatus").textContent = "读取失败";$("#memoryEditor").placeholder="读取失败，请点击下方「重新读取」。";showToast("长期记忆读取失败：" + friendlyError(err));}
     return false;
+  }finally{
+    if(seq===memoryLoading)$("#memoryEditor").setAttribute("aria-busy","false");
   }
 }
 
@@ -197,6 +206,7 @@ export function bindSettings(){
     try{
       memoryDraft=await saveCompanionMemory(content,expected);
       $("#memoryStatus").textContent = "已保存";
+      $("#memoryEmptyHint").hidden=!!content.trim();
       showToast("这位陪伴者的长期记忆已保存");
     }catch(err){
       $("#memoryStatus").textContent = "保存失败";

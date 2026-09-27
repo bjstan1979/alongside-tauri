@@ -20815,11 +20815,13 @@ ${md2}
     settings.querySelectorAll(".settings-view").forEach((v) => v.classList.remove("open"));
     const view2 = name50 === "model" ? $("#settingsModel") : name50 === "memory" ? $("#settingsMemory") : name50 === "theme" ? $("#settingsTheme") : name50 === "persona" ? $("#settingsPersona") : $("#settingsHome");
     view2.classList.add("open");
+    settings.scrollTop = 0;
     if (name50 === "memory") loadMemory();
     if (name50 === "theme") syncThemeUI();
     if (name50 === "persona") readPersonaForm();
     if (name50 === "home") syncReviewToggle();
   }
+  var emptyMemoryPlaceholder = "\u8FD8\u6CA1\u6709\u4FDD\u5B58\u957F\u671F\u8BB0\u5FC6\u3002\u53EF\u4EE5\u5728\u8FD9\u91CC\u586B\u5199\uFF0C\u6216\u8BA9\u966A\u4F34\u8005\u8BB0\u4F4F\u91CD\u8981\u7684\u4E8B\u3002";
   var memoryDraft = null;
   var memoryLoading = 0;
   var memorySaving = false;
@@ -20833,21 +20835,29 @@ ${md2}
     $("#memoryEditor").disabled = true;
     $("#memoryEditor").value = "";
     $("#memoryStatus").textContent = "\u8BFB\u53D6\u4E2D";
+    $("#memoryEditor").placeholder = "\u6B63\u5728\u8BFB\u53D6\u957F\u671F\u8BB0\u5FC6\u2026";
+    $("#memoryEditor").setAttribute("aria-busy", "true");
+    $("#memoryEmptyHint").hidden = true;
     try {
       const data = await readCompanionMemory();
       if (seq !== memoryLoading) return false;
       memoryDraft = data;
       $("#memoryEditor").value = data.content;
-      $("#memoryStatus").textContent = "\u5DF2\u8BFB\u53D6";
+      $("#memoryStatus").textContent = data.content.trim() ? "\u5DF2\u8BFB\u53D6" : "\u6682\u65E0\u8BB0\u5FC6";
+      $("#memoryEditor").placeholder = emptyMemoryPlaceholder;
+      $("#memoryEmptyHint").hidden = !!data.content.trim();
       $("#memorySave").disabled = false;
       $("#memoryEditor").disabled = false;
       return true;
     } catch (err) {
       if (seq === memoryLoading) {
         $("#memoryStatus").textContent = "\u8BFB\u53D6\u5931\u8D25";
+        $("#memoryEditor").placeholder = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u70B9\u51FB\u4E0B\u65B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002";
         showToast("\u957F\u671F\u8BB0\u5FC6\u8BFB\u53D6\u5931\u8D25\uFF1A" + friendlyError(err));
       }
       return false;
+    } finally {
+      if (seq === memoryLoading) $("#memoryEditor").setAttribute("aria-busy", "false");
     }
   }
   var settingsDownIn = false;
@@ -21024,6 +21034,7 @@ ${md2}
       try {
         memoryDraft = await saveCompanionMemory(content, expected);
         $("#memoryStatus").textContent = "\u5DF2\u4FDD\u5B58";
+        $("#memoryEmptyHint").hidden = !!content.trim();
         showToast("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u4FDD\u5B58");
       } catch (err) {
         $("#memoryStatus").textContent = "\u4FDD\u5B58\u5931\u8D25";
