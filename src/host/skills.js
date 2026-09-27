@@ -24,8 +24,8 @@ const names={pending:'等待确认',queued:'等待启动',running:'运行中',co
 let loadSeq=0;
 function runCard(r,uid,current){
   const card=el('section','skill-card'),title=el('h4','',names[r.status]||r.status),output=el('pre','skill-output');
-  card.append(title,el('p','hint',r.skill_id+' · '+new Date(r.created_at).toLocaleString()));
-  card.append(el('pre','skill-output',JSON.stringify({program:r.command.program,args:r.command.args,cwd:r.command.cwd,timeout_ms:r.command.timeout_ms,...(r.command.stdin?{stdin:r.command.stdin}:{})},null,2)));
+  card.append(title,el('p','hint',(r.source_kind==='command'?'命令工具 · ':'技能 · ')+r.skill_id+' · '+new Date(r.created_at).toLocaleString()));
+  card.append(el('pre','skill-output',JSON.stringify({program:r.command.program,args:r.command.args,cwd:r.command.cwd,timeout_ms:r.command.timeout_ms,...(r.command.shell_env?{shell_env:'加载 Bash 用户环境'}:{}),...(r.command.stdin?{stdin:r.command.stdin}:{})},null,2)));
   const controls=el('div','skill-actions');card.append(controls,output);
   const query=offset=>'/run?'+new URLSearchParams({note_uid:uid,id:r.id,offset});
   const detail=async(offset=0)=>{const d=await request(query(offset));if(!current())return;title.textContent=(names[d.status]||d.status)+(d.exit_code!=null?' · 退出码 '+d.exit_code:'');
@@ -71,20 +71,20 @@ export async function loadSkillLibrary(runtime){
     form.insertBefore(save,list);box.append(form);
     const locations=el('details','skill-card');locations.append(el('summary','','技能目录与工作目录'),el('p','materials-help','技能目录共享；工作目录按陪伴者分开保存，不是系统沙箱。'),el('pre','skill-output','技能：'+d.skill_root+'\n工作目录：'+d.workspace));box.append(locations,button('刷新技能库',()=>loadSkillLibrary(d.runtime)));
     const history=el('div');box.append(el('h3','skill-heading','执行记录'),history);
-    const pendingBox=el('div');box.insertBefore(pendingBox,form);await renderHistory(history,uid,current,'',undefined,pendingBox);
+    const pendingBox=el('div');box.insertBefore(pendingBox,form);await renderHistory(history,uid,current,'',undefined,pendingBox,'skill');
   }catch(e){if(current())box.replaceChildren(el('p','materials-help',e.message),button('重新读取',()=>loadSkillLibrary()));}
 }
-async function renderHistory(box,uid,current,q,before,pendingBox){
-  const d=await request('/history?'+new URLSearchParams({note_uid:uid,q,...(before?{before}:{})}));if(!current())return;
-  if(!before)box.replaceChildren();if(!d.records.length&&!before)box.append(el('p','materials-help','还没有执行记录。启用技能后，可以让陪伴者试着使用它。'));
+export async function renderHistory(box,uid,current,q,before,pendingBox,kind=''){
+  const d=await request('/history?'+new URLSearchParams({note_uid:uid,q,kind,...(before?{before}:{})}));if(!current())return;
+  if(!before)box.replaceChildren();if(!d.records.length&&!before)box.append(el('p','materials-help','还没有执行记录。启用工具后，可以让陪伴者试着使用它。'));
   if(pendingBox){const pending=d.records.filter(r=>r.status==='pending');if(pending.length)pendingBox.append(el('h3','skill-heading','等待你确认'),el('p','materials-help','以下命令尚未运行。核对后可以确认或取消。'));for(const r of pending)pendingBox.append(runCard(r,uid,current));}
   for(const r of d.records)if(!pendingBox||r.status!=='pending')box.append(runCard(r,uid,current));
-  if(d.more){const more=button('更早的执行记录',async()=>{await renderHistory(box,uid,current,q,d.next_cursor);if(current())more.remove();});box.append(more);}
+  if(d.more){const more=button('更早的执行记录',async()=>{await renderHistory(box,uid,current,q,d.next_cursor,undefined,kind);if(current())more.remove();});box.append(more);}
 }
 let historySeq=0;
 export async function loadSkillHistory(){
   const seq=++historySeq,key=identity(),uid=state.noteUid,box=$('#externalHistoryRows');
   const current=()=>seq===historySeq&&identity()===key&&!$('#externalHistory').hidden&&$('#revisionDialog').open;
-  box.replaceChildren(el('p','materials-help','正在读取技能经历…'));
+  box.replaceChildren(el('p','materials-help','正在读取工具经历…'));
   try{await renderHistory(box,uid,current,$('#externalHistoryQuery').value.trim());}catch(e){if(current())box.replaceChildren(el('p','materials-help',e.message));}
 }

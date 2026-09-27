@@ -21,7 +21,7 @@
     "test:audit": "node docs/regression-audit-fixes.js",
     "test:desktop": "node docs/regression-desktop.js",
     "test:extsave": "node docs/regression-extension-direct-save.js",
-    "test": "npm run build && npm run test:deps && npm run test:unit && node docs/regression-2026-09.js && npm run test:audit && npm run test:ops && npm run test:toolctx && npm run test:companion && npm run test:controls && npm run test:replies && npm run test:modes && npm run test:history-api && npm run test:history-ui && npm run test:diagrams && npm run test:integrity && npm run test:persistence && npm run test:antigravity && npm run test:host && npm run test:references && npm run test:pdf && npm run test:epub && npm run test:zip && npm run test:pages && npm run test:session && npm run test:word && npm run test:chat-markdown && npm run test:reasoning && npm run test:formatting && npm run test:roundtrip && npm run test:https && npm run test:identity && npm run test:memory && npm run test:tasks && npm run test:ferment && npm run test:time && npm run test:context && npm run test:web-search && npm run test:protection && npm run test:migrate && npm run test:admin && npm run test:desktop && npm run test:extsave && npm run test:skills",
+    "test": "npm run build && npm run test:deps && npm run test:unit && node docs/regression-2026-09.js && npm run test:audit && npm run test:ops && npm run test:toolctx && npm run test:companion && npm run test:controls && npm run test:replies && npm run test:modes && npm run test:history-api && npm run test:history-ui && npm run test:diagrams && npm run test:integrity && npm run test:persistence && npm run test:antigravity && npm run test:host && npm run test:references && npm run test:pdf && npm run test:epub && npm run test:zip && npm run test:pages && npm run test:session && npm run test:word && npm run test:chat-markdown && npm run test:reasoning && npm run test:formatting && npm run test:roundtrip && npm run test:https && npm run test:identity && npm run test:memory && npm run test:tasks && npm run test:ferment && npm run test:time && npm run test:context && npm run test:web-search && npm run test:protection && npm run test:migrate && npm run test:admin && npm run test:desktop && npm run test:extsave && npm run test:skills && node docs/regression-commands.js",
     "test:word": "node docs/regression-word.js",
     "test:migrate": "node docs/regression-migrate.js",
     "test:deps": "depcruise src --config .dependency-cruiser.cjs",
@@ -54,7 +54,8 @@
     "test:modes": "node docs/regression-writing-intent.js",
     "test:toolctx": "node docs/regression-tool-continuation.js",
     "test:memory": "node docs/regression-companion-memory.js",
-    "test:skills": "node --test test/skills.test.js && node docs/regression-skills.js"
+    "test:skills": "node --test test/skills.test.js && node docs/regression-skills.js",
+    "test:commands": "node --test test/skills.test.js && node docs/regression-commands.js"
   },
   "engines": {
     "node": ">=22.16"

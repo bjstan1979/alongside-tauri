@@ -8,6 +8,8 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),platform=p
   db.exec(`CREATE TABLE IF NOT EXISTS companion_skill_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled TEXT NOT NULL DEFAULT '[]',runtime TEXT NOT NULL DEFAULT 'native',policy TEXT NOT NULL DEFAULT 'ask',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
     CREATE TABLE IF NOT EXISTS skill_runs(id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,skill_id TEXT NOT NULL,runtime TEXT NOT NULL,command TEXT NOT NULL,status TEXT NOT NULL,stdout TEXT NOT NULL DEFAULT '',stderr TEXT NOT NULL DEFAULT '',exit_code INTEGER,truncated INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,finished_at INTEGER,config_version INTEGER NOT NULL,skill_hash TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS skill_runs_owner ON skill_runs(user,note_uid,created_at);`);
+  db.exec(`CREATE TABLE IF NOT EXISTS companion_command_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,tools TEXT NOT NULL DEFAULT '[]',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));`);
+  if(!db.prepare('PRAGMA table_info(skill_runs)').all().some(c=>c.name==='source_kind'))db.exec("ALTER TABLE skill_runs ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'skill'");
   db.prepare("UPDATE skill_runs SET status='interrupted',finished_at=? WHERE status IN ('running','queued')").run(now());
   const active=new Map();let wslInfo=null,closing=false;
   const owner=(u,uid)=>{if(typeof uid!=='string'||!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(u,uid))bad('笔记不存在。',404);};
@@ -45,7 +47,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),platform=p
   const reg=(method,p,fn)=>route(method,'/api/skills'+p,async ctx=>{ctx.res.setHeader('Cache-Control','no-store');try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'技能操作未完成，请检查运行环境。'});}});
   const body=async req=>{const b=JSON.parse(await readBody(req,60000)||'null');if(!b||typeof b!=='object'||Array.isArray(b))bad('参数无效。');return b;};
   const load=(u,uid,id)=>{owner(u,uid);const r=db.prepare('SELECT * FROM skill_runs WHERE user=? AND note_uid=? AND id=?').get(u,uid,id);if(!r)bad('执行记录不存在。',404);return r;};
-  const view=(r,offset=0)=>({id:r.id,skill_id:r.skill_id,runtime:r.runtime,command:JSON.parse(r.command),status:r.status,stdout:r.stdout.slice(offset,offset+12000),stderr:r.stderr.slice(offset,offset+12000),offset,next:Math.max(r.stdout.length,r.stderr.length)>offset+12000?offset+12000:null,exit_code:r.exit_code,truncated:!!r.truncated,created_at:r.created_at,finished_at:r.finished_at});
+  const view=(r,offset=0)=>({id:r.id,skill_id:r.skill_id,source_kind:r.source_kind||'skill',runtime:r.runtime,command:JSON.parse(r.command),status:r.status,stdout:r.stdout.slice(offset,offset+12000),stderr:r.stderr.slice(offset,offset+12000),offset,next:Math.max(r.stdout.length,r.stderr.length)>offset+12000?offset+12000:null,exit_code:r.exit_code,truncated:!!r.truncated,created_at:r.created_at,finished_at:r.finished_at});
   function commandInput(b){
     if(typeof b.program!=='string'||!b.program.trim()||b.program.length>1000||b.program.includes('\0'))bad('请提供程序名或路径。');
     if(!Array.isArray(b.args)||b.args.length>100||b.args.some(a=>typeof a!=='string'||a.length>12000||a.includes('\0')))bad('命令参数必须是字符串数组。');
@@ -61,18 +63,27 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),platform=p
   const redact=s=>secrets.reduce((s,key)=>s.split(key).join('[凭据已隐藏]'),s);
   async function start(r){
     if(closing)bad('服务正在关闭，请稍后重试。',503);
-    const {env,file}=await enabled(r.user,r.note_uid,r.skill_id);const c=config(r.user,r.note_uid);
-    if(c.version!==r.config_version||hash(fs.readFileSync(file))!==r.skill_hash)bad('技能或执行设置已变化，请重新发起命令。',409);
+    let env;
+    if(r.source_kind==='command'){
+      const selected=await commandEnabled(r.user,r.note_uid,r.skill_id);env=selected.env;
+      if(selected.c.version!==r.config_version||hash(JSON.stringify(selected.tool))!==r.skill_hash)bad('命令工具设置已变化，请重新发起命令。',409);
+    }else{
+      const selected=await enabled(r.user,r.note_uid,r.skill_id);env=selected.env;
+      if(selected.c.version!==r.config_version||hash(fs.readFileSync(selected.file))!==r.skill_hash)bad('技能或执行设置已变化，请重新发起命令。',409);
+    }
     if(active.size>=4||[...active.values()].some(x=>x.note_uid===r.note_uid&&x.user===r.user))bad('已有命令运行中，请先等待或停止。',409);
     if(!['pending','queued'].includes(r.status))bad('此命令已经处理，不会重复执行。',409);
     const input=JSON.parse(r.command);fs.mkdirSync(env.workspace,{recursive:true,mode:0o700});
     const dir=input.cwd==='skill'?path.join(env.skillRoot,r.skill_id):env.workspace;
     const logicalDir=input.cwd==='skill'?(env.runtime==='wsl'?env.logicalRoot+'/'+r.skill_id:dir):env.logicalWorkspace;
-    const job={...input,skillDir:env.runtime==='wsl'?env.logicalRoot+'/'+r.skill_id:path.join(env.skillRoot,r.skill_id),workspace:env.logicalWorkspace,cwd:dir};
+    const job={...input,skillDir:r.source_kind==='command'?'':env.runtime==='wsl'?env.logicalRoot+'/'+r.skill_id:path.join(env.skillRoot,r.skill_id),workspace:env.logicalWorkspace,cwd:dir};
+    const executable=input.shell_env?'/bin/bash':input.program;
+    const argv=input.shell_env?['-ic','exec "$@"','alongside-command',input.program,...input.args]:input.args;
+    if(input.shell_env){job.program=executable;job.args=argv;}
     if(env.runtime==='wsl'){
       const pidName='.run-'+r.id+'.pid';job.wsl=true;job.distribution=env.distribution;job.pidFile=path.join(env.workspace,pidName);
       job.program='wsl.exe';job.cwd=undefined;
-      job.args=['--distribution',env.distribution,'--cd',logicalDir,'--exec','setsid','--wait','sh','-c','printf "%s" "$$" > "$1"; shift; export ALONGSIDE_SKILL_DIR="$1" ALONGSIDE_WORKSPACE="$2"; shift 2; exec timeout --foreground --signal=TERM --kill-after=2s "$@"','alongside-skill',env.logicalWorkspace+'/'+pidName,job.skillDir,env.logicalWorkspace,String(Math.ceil(input.timeout_ms/1000))+'s',input.program,...input.args];
+      job.args=['--distribution',env.distribution,'--cd',logicalDir,'--exec','setsid','--wait','sh','-c','printf "%s" "$$" > "$1"; shift; export ALONGSIDE_SKILL_DIR="$1" ALONGSIDE_WORKSPACE="$2"; shift 2; exec timeout --foreground --signal=TERM --kill-after=2s "$@"','alongside-skill',env.logicalWorkspace+'/'+pidName,job.skillDir,env.logicalWorkspace,String(Math.ceil(input.timeout_ms/1000))+'s',executable,...argv];
       job.timeout_ms=input.timeout_ms+3000;
     }
     const changed=db.prepare("UPDATE skill_runs SET status='running' WHERE id=? AND status IN ('pending','queued')").run(r.id);if(!changed.changes)bad('命令正在处理中。',409);
@@ -92,6 +103,40 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),platform=p
     worker.on('error',()=>finish('failed',null,'执行器无法启动。'));worker.on('exit',()=>finish('interrupted',null));
     worker.send(job);return r.id;
   }
+  // Standalone CLI definitions have their own per-companion permissions. No SKILL.md is involved.
+  const commandConfig=(u,uid)=>{const row=db.prepare('SELECT * FROM companion_command_config WHERE user=? AND note_uid=?').get(u,uid);return {tools:row?JSON.parse(row.tools):[],version:row?.version||0};};
+  function validateTool(t){
+    if(!t||typeof t.id!=='string'||!ID.test(t.id)||typeof t.name!=='string'||!t.name.trim()||t.name.length>100||typeof t.description!=='string'||t.description.length>8000||!['native','wsl'].includes(t.runtime)||!['disabled','ask','auto'].includes(t.policy))bad('命令工具设置无效。');
+    if(t.runtime==='wsl'&&platform!=='win32')bad('此设备请使用本机环境。');
+    if(t.shell_env!=null&&typeof t.shell_env!=='boolean')bad('Shell 环境设置无效。');
+    if(t.shell_env&&platform==='win32'&&t.runtime!=='wsl')bad('Windows 本机工具请使用继承环境；Bash 环境仅用于 Linux / WSL。');
+    commandInput({program:t.program,args:[],cwd:'workspace'});
+    return {id:t.id,name:t.name.trim(),description:t.description,program:t.program,runtime:t.runtime,policy:t.policy,shell_env:!!t.shell_env};
+  }
+  const commandEnabled=async(u,uid,id)=>{admin(u);owner(u,uid);const c=commandConfig(u,uid),tool=c.tools.find(t=>t.id===id);
+    if(!tool||tool.policy==='disabled')bad('请先在命令工具中添加并启用此工具。',409);
+    const env=await environment(tool.runtime,uid);if(commandConfig(u,uid).version!==c.version)bad('命令工具设置已变化，请重新发起。',409);return {c,tool,env};
+  };
+  function commandTemplates(){
+    try{const file=path.join(home,'.agents','commands.json');if(fs.statSync(file).size>60000)return [];const rows=JSON.parse(fs.readFileSync(file,'utf8'));if(!Array.isArray(rows))return [];
+      return rows.slice(0,100).flatMap(t=>{try{return [validateTool({...t,policy:'ask'})];}catch{return [];}});
+    }catch{return [];}
+  }
+  reg('GET','/commands',({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);return {platform,config:commandConfig(USER,uid),templates:commandTemplates(),runtimes:platform==='win32'?['native','wsl']:['native']};});
+  reg('POST','/commands',async({USER,req})=>{admin(USER);const b=await body(req);owner(USER,b.note_uid);const c=commandConfig(USER,b.note_uid);
+    if(b.expected_version!==c.version)bad('命令工具设置已变化，请刷新后重试。',409);
+    if(!Array.isArray(b.tools)||b.tools.length>100)bad('命令工具过多。');const list=b.tools.map(validateTool);if(new Set(list.map(t=>t.id)).size!==list.length)bad('工具编号不能重复。');
+    db.prepare("INSERT INTO companion_command_config(user,note_uid,tools,version) VALUES(?,?,?,1) ON CONFLICT(user,note_uid) DO UPDATE SET tools=excluded.tools,version=companion_command_config.version+1").run(USER,b.note_uid,JSON.stringify(list));
+    return {ok:true,config:commandConfig(USER,b.note_uid)};
+  });
+  reg('POST','/commands/run',async({USER,req})=>{const b=await body(req),{c,tool}=await commandEnabled(USER,b.note_uid,b.tool_id);
+    if(Object.keys(b).some(k=>!['note_uid','tool_id','args','stdin','timeout_ms'].includes(k)))bad('只能传入工具编号、参数、标准输入和超时；程序路径由设置决定。');
+    const command={...commandInput({...b,program:tool.program,cwd:'workspace'}),shell_env:tool.shell_env},id=crypto.randomUUID(),status=tool.policy==='ask'?'pending':'queued';
+    if(db.prepare("SELECT count(*) n FROM skill_runs WHERE user=? AND note_uid=? AND status='pending'").get(USER,b.note_uid).n>=10)bad('请先处理待确认命令。',409);
+    db.prepare("INSERT INTO skill_runs(id,user,note_uid,skill_id,runtime,command,status,created_at,config_version,skill_hash,source_kind) VALUES(?,?,?,?,?,?,?,?,?,?,'command')").run(id,USER,b.note_uid,tool.id,tool.runtime,JSON.stringify(command),status,now(),c.version,hash(JSON.stringify(tool)));
+    if(status==='queued')try{await start(load(USER,b.note_uid,id));}catch(e){db.prepare("UPDATE skill_runs SET status='failed',stderr=?,finished_at=? WHERE id=?").run(e.status?e.message:'未启动',now(),id);throw e;}
+    return {ok:true,...view(load(USER,b.note_uid,id)),message:status==='pending'?'等待用户在命令工具中确认，尚未执行。':'已启动，请用 command_status 查询结果。'};
+  });
   reg('GET','',async({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);const c=config(USER,uid),runtime=u.searchParams.get('runtime')||c.runtime,env=await environment(runtime,uid);
     return {config:c,skills:catalog(env),runtime,platform,skill_root:env.logicalRoot,workspace:env.logicalWorkspace,runtimes:platform==='win32'?['native','wsl']:['native'],notice:'命令以当前系统用户权限运行，可访问其文件和网络。独立工作目录不是系统沙箱。'};
   });
@@ -132,7 +177,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),platform=p
     const r=load(USER,uid,id),s=active.get(id);if(s){r.stdout=redact(s.stdout);r.stderr=redact(s.stderr);r.truncated=s.truncated?1:0;}return view(r,offset);
   });
   reg('GET','/history',({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);const q=(u.searchParams.get('q')||'').slice(0,200),before=Number(u.searchParams.get('before')||Number.MAX_SAFE_INTEGER);if(!Number.isSafeInteger(before))bad('记录位置无效。');
-    const like='%'+q.replace(/[%_\\]/g,c=>'\\'+c)+'%';const rows=db.prepare("SELECT rowid,* FROM skill_runs WHERE user=? AND note_uid=? AND rowid<? AND (skill_id LIKE ? ESCAPE '\\' OR command LIKE ? ESCAPE '\\' OR stdout LIKE ? ESCAPE '\\') ORDER BY rowid DESC LIMIT 21").all(USER,uid,before,like,like,like);
+    const like='%'+q.replace(/[%_\\]/g,c=>'\\'+c)+'%';const kind=u.searchParams.get('kind')||'';if(kind&&!['skill','command'].includes(kind))bad('记录类型无效。');const rows=db.prepare("SELECT rowid,* FROM skill_runs WHERE user=? AND note_uid=? AND rowid<? AND (?='' OR source_kind=?) AND (skill_id LIKE ? ESCAPE '\\' OR command LIKE ? ESCAPE '\\' OR stdout LIKE ? ESCAPE '\\') ORDER BY rowid DESC LIMIT 21").all(USER,uid,before,kind,kind,like,like,like);
     const records=rows.slice(0,20).map(r=>({...view({...r,stdout:'',stderr:''}),cursor:r.rowid}));return {records,more:rows.length>20,next_cursor:rows.length>20?records.at(-1).cursor:null};
   });
   return {close(){closing=true;for(const s of active.values())try{s.worker.send({cancel:true});s.worker.disconnect();}catch{}},active};

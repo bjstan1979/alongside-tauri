@@ -1,13 +1,13 @@
 # 技能库与通用命令
 
-侧栏顺序为 **资料库｜任务｜技能库**。技能文件共用，每篇笔记的陪伴者分别保存启用列表、运行环境和命令执行方式。技能默认不启用；默认命令执行方式为「运行前由我确认」。
+侧栏顺序为 **资料库｜任务｜技能库｜命令工具**。技能文件共用，每篇笔记的陪伴者分别保存启用列表、运行环境和命令执行方式。技能默认不启用；默认命令执行方式为「运行前由我确认」。
 
 ## 使用
 
 1. 把完整技能文件夹放入 `~/.agents/skills/<目录名>/`，入口是 `SKILL.md`。技能库可搜索、查看说明、勾选并保存。
 2. 让陪伴者使用已启用技能。它可以按需读说明、脚本、参考文件，检查程序依赖，再执行命令。
 3. 待确认命令显示在技能库顶部。核对程序、参数、工作目录、标准输入和超时后确认，也可以取消。运行中的命令可停止，结果可刷新查看。
-4. 「来路 → 技能经历」可以搜索本陪伴者的命令和输出。技能经历不会自动成为长期记忆；陪伴者可按任务需要回看、提炼有来源的记忆。
+4. 「来路 → 工具经历」可以搜索本陪伴者的命令和输出。技能经历不会自动成为长期记忆；陪伴者可按任务需要回看、提炼有来源的记忆。
 
 Windows 桌面版可选「本机」或「WSL」。WSL 使用默认发行版的用户目录和现有命令环境；你的 Linux 技能放在该环境的 `~/.agents/skills`。本机使用 Windows 用户目录。切换运行环境后重新勾选并保存技能。凭据由技能按自身约定读取，应用不内置站点或账号适配器。
 
@@ -41,3 +41,25 @@ Linux 通过独立进程组、Windows 通过进程树、WSL 通过 Linux 进程�
 248 项单元测试通过；技能库 Chrome 回归、任务侧栏回归、来路界面回归、17 项工具续轮回归、依赖边界检查通过。Windows 打包 Electron 的原生命令、WSL 参数/输出/超时及现有 Moltbook 凭据的只读调用通过。WSL 启动器使用 `setsid --wait`，避免父启动器提前退出丢失输出。
 
 1.1.0 安装版与 portable 位于 `desktop-dist/alongside-1.1.0-skills/`；从两份 EXE 提取核心前后端文件，与源文件逐字节一致。未覆盖用户正在使用的 Windows 安装。WSL 服务已在数据库备份后重启，线上技能目录读取成功，默认未给陪伴者启用任何技能。
+
+
+## 独立命令工具（2026-09-27）
+
+“命令工具”与技能库并列，直接配置 CLI，不要求 SKILL.md。每位陪伴者独立保存名称、编号、程序路径、用途/参数示例、运行环境、执行方式（禁用/确认/自动）。应用不会替你安装 CLI。
+
+- `list_command_tools` 查看配置和权限；`run_command_tool` 只接受 tool_id、args、stdin、timeout_ms，执行器从用户配置取程序路径，拒绝调用者覆盖 program/cwd。默认使用陪伴者工作目录。
+- `command_status`、`cancel_command`、`recall_command_runs` 共用技能执行器与持久化记录、并发上限、超时/进程树停止。配置变化后旧确认失效；服务重启不会自动重放。
+- 只读讨论不开放运行/取消；交互陪伴者可用，后台任务执行器暂不接入。命令结果不自动变成长期记忆。
+- 注册工具只固定入口，不限制该 CLI 的子命令，也不是系统沙箱。外部写入仍需符合用户当前授权。
+- “加载 Bash 用户环境”用于 Linux/WSL 中通过 `.bashrc` 提供 PATH 或凭据的程序，调用 `/bin/bash -ic 'exec "$@"'`，程序与参数始终作为独立 argv。默认继承应用环境；Windows 本机不开放 Bash 选项。启动文件会按现有用户配置执行，凭据不存进本应用的工具配置。
+- 可选工具模板位于本机 `~/.agents/commands.json`，JSON 数组，每项为 id/name/program/description/runtime/shell_env；点击“添加”后保存到当前陪伴者，默认运行前确认。文件只保存路径与说明，不保存凭据。Windows 模板可指定 runtime=wsl 和 Linux 程序路径。
+- 新表 `companion_command_config` 保存按 user/note_uid 的配置及版本；`skill_runs.source_kind` 区分 skill/command，旧记录默认为 skill。“来路 → 工具经历”同时保留两类记录。
+
+`npm run test:commands` 验证独立配置与权限、程序固定、原始 argv/stdin、确认幂等、隔离、并发/超时/停止，以及 Chrome 工具注册、模拟模型发起工具调用、真实子进程输出和纸白/夜读/窄屏。`docs/regression-commands-windows.cjs <serverDir>` 在 Windows Electron 的 Node 模式下验证本机及 WSL CLI；设置 ALONGSIDE_LIVE_CLI=1 才执行 rdt/zhihu-cli 各一次只读公开搜索，使用现有凭据，不发布内容。
+
+### 独立 CLI 验收
+
+- 全单元267项通过；独立命令Chrome回归验证模型工具注册与模拟模型调用、真实子进程确认/输出、保存刷新和390px窄屏。原技能库与来路回归通过，依赖边界检查通过。
+- 真实 Windows Electron → WSL：rdt 与 zhihu-cli 均成功完成一次公开搜索并返回 JSON。知乎初测 KEYCHAIN_UNAVAILABLE；原因是已有 ZHIHU_ACCESS_SECRET 在 Bash 用户环境中，直接 WSL exec 不继承。启用通用 shell_env 后复测成功，未复制或输出凭据。
+- 两工具加入 WSL 和 Windows 的本机工具目录，且为两端当前陪伴者保存配置，默认运行前确认；Windows用WSL，知乎开启Bash用户环境。保存配置前分别进行了SQLite一致性备份。其他陪伴者从工具目录按需添加。
+- WSL对应服务已重启并核对配置API及在线前端字节；Windows旧进程未替换。1.1.0双包原地更新于 desktop-dist/alongside-1.1.0-ferment-exploration，两包抽取后端、host JS/CSS及HTML均与源码一致；最终包的原生Windows命令与WSL两CLI帮助调用通过。

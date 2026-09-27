@@ -1,3 +1,4 @@
+import {commandTool} from './commands.js';
 import timeContext from '../../alongside-history.js';
 import {skillTool} from './skills.js';
 // tools: host-page module. See docs/host-modules.md for ownership and startup.
@@ -26,6 +27,11 @@ import { rememberWorkspaceSnapshot, saveAll, toolSaveNote, updateWatch, workspac
    各 run 的返回形状与错误文案是协议的一部分，回归测试依赖，不得随意改动。 */
 const TOOL_REGISTRY = {
   get_current_time:{schema:{description:'实时读取当前客户端的日期、时分秒、时区与UTC偏移。用户问现在几点、今天日期或当前时区时先调用，直接按结果报时，不自行推算分钟。',parameters:{type:'object',properties:{},additionalProperties:false}},run:()=>({ok:true,...timeContext.currentTime()})},
+  list_command_tools:{schema:{"description": "查看当前陪伴者已配置的独立 CLI 工具、用途、程序路径、环境及执行权限；不依赖技能文件。", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}},run:a=>commandTool('list_command_tools',a)},
+  run_command_tool:{schema:{"description": "运行已启用的 CLI 工具。只传工具编号和参数，程序路径由用户设置决定。待确认表示尚未执行，用户在命令工具面板确认后运行。用 command_status 查退出码与输出。", "parameters": {"type": "object", "properties": {"tool_id": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}}, "stdin": {"type": "string"}, "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 300000}}, "required": ["tool_id", "args"], "additionalProperties": false}},run:a=>commandTool('run_command_tool',a)},
+  command_status:{schema:{"description": "读取命令状态、退出码和输出。运行中可等最多10秒，next不为空时继续分页；completed且exit_code=0才是成功。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "wait_ms": {"type": "integer", "minimum": 0, "maximum": 10000}, "offset": {"type": "integer", "minimum": 0}}, "required": ["id"], "additionalProperties": false}},run:a=>commandTool('command_status',a)},
+  cancel_command:{schema:{"description": "取消待确认命令或停止正在运行的命令。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"], "additionalProperties": false}},run:a=>commandTool('cancel_command',a)},
+  recall_command_runs:{schema:{"description": "回看本陪伴者独立CLI命令的执行经历，可检索命令和输出。", "parameters": {"type": "object", "properties": {"q": {"type": "string"}, "before": {"type": "integer"}}, "required": [], "additionalProperties": false}},run:a=>commandTool('recall_command_runs',a)},
   list_skills:{schema:{"description": "查看本陪伴者的技能目录、启用状态及运行环境。", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}},run:a=>skillTool('list_skills',a)},
   read_skill:{schema:{"description": "按需读取已启用技能说明、脚本或参考文本，先读 SKILL.md。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "resource": {"type": "string"}, "offset": {"type": "integer"}}, "required": ["id"], "additionalProperties": false}},run:a=>skillTool('read_skill',a)},
   check_skill:{schema:{"description": "检查技能需要的本机程序是否可用。", "parameters": {"type": "object", "properties": {"skill_id": {"type": "string"}, "programs": {"type": "array", "items": {"type": "string"}}}, "required": ["skill_id", "programs"], "additionalProperties": false}},run:a=>skillTool('check_skill',a)},

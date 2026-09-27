@@ -336,7 +336,7 @@ function showHistorySection(conversations){
   $('#historyExternal').setAttribute('aria-pressed',String(external));
   $('.revision-layout').hidden=conversations||external;
   $('#companionHistory').hidden=!conversations;
-  $('.revision-foot').textContent=external?'每位陪伴者的技能经历各自保留。命令输出不等于用户意愿；外部操作结果以实际服务为准。':conversations?'这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。':'这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。';
+  $('.revision-foot').textContent=external?'每位陪伴者的工具经历各自保留。命令输出不等于用户意愿；外部操作结果以实际服务为准。':conversations?'这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。':'这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。';
   $('#historyRevisions').setAttribute('aria-pressed',String(!conversations&&!external));
   $('#historyConversations').setAttribute('aria-pressed',String(conversations));
   if(!conversations)++companionHistoryRequest;

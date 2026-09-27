@@ -18,9 +18,9 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);await page.evaluate(()=>setEditorHTML('<p>陪伴者的私人笔记，不可擅自公开。</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     const uid=await page.evaluate(()=>state.noteUid);
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-materials')));await page.locator('#skillsTab').click();
-    assert.deepEqual(await page.locator('.materials-tabs button').allTextContents(),['资料库','任务 ','技能库']);
+    assert.deepEqual(await page.locator('.materials-tabs button').allTextContents(),['资料库','任务 ','技能库','命令工具']);
     await page.getByLabel('echo-skill',{exact:true}).check();await page.getByLabel('second-skill',{exact:true}).check();await page.locator('#skillSave').click();
-    await page.waitForFunction(()=>!document.querySelector('#skillSave').disabled);
+    await page.waitForFunction(()=>document.querySelector('#skillSave')&&!document.querySelector('#skillSave').disabled);
     assert.deepEqual((await api('skills?note_uid='+uid)).config.enabled,['echo-skill','second-skill']);
     let round=0;const modelRequests=[];
     const tool=(name,args,id)=>({id,type:'function',function:{name,arguments:JSON.stringify(args)}});
@@ -36,7 +36,7 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
     await page.screenshot({path:path.join(tmp,'library-paper.png'),fullPage:true});await page.getByRole('button',{name:'确认运行',exact:true}).click();
     const finished=await api('skills/run?note_uid='+uid+'&id='+pending.id+'&wait_ms=10000');assert.equal(finished.status,'completed');assert.match(finished.stdout,/通用技能执行成功/);
     await page.getByRole('button',{name:'查看 / 刷新结果',exact:true}).first().click();await page.locator('#skillsBody').getByText('已完成 · 退出码 0',{exact:true}).waitFor();
-    await page.locator('#skillPolicy').selectOption('auto');await page.locator('#skillSave').click();await page.waitForFunction(()=>!document.querySelector('#skillSave').disabled);
+    await page.locator('#skillPolicy').selectOption('auto');await page.locator('#skillSave').click();await page.waitForFunction(()=>document.querySelector('#skillSave')&&!document.querySelector('#skillSave').disabled);
     const auto=await page.evaluate(()=>TOOL_REGISTRY.run_skill_command.run({skill_id:'second-skill',program:'bash',args:['-c','printf "second-generic-skill"']}));
     const autoResult=await page.evaluate(id=>TOOL_REGISTRY.skill_command_status.run({id,wait_ms:10000}),auto.id);assert.equal(autoResult.stdout,'second-generic-skill');
     await page.locator('#historyBtn').click();await page.locator('#historyExternal').click();await page.locator('#externalHistoryRows').getByRole('button',{name:'查看 / 刷新结果',exact:true}).first().click();await page.locator('#externalHistoryRows').getByText('second-generic-skill',{exact:true}).waitFor();await page.locator('#revisionClose').click();

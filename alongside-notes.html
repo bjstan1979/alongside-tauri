@@ -84,14 +84,14 @@
 
 <dialog id="revisionDialog" aria-labelledby="revisionHeading">
   <header class="revision-head"><div><h2 id="revisionHeading">来路<span class="revision-subtitle">你们一起走过的记录</span></h2><p class="revision-intro">回看相处中的对话，或找回笔记之前的样子。这里只属于当前陪伴者。</p><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭来路">返回写作</button></header>
-  <nav class="companion-history-tabs" aria-label="来路内容"><button id="historyRevisions" aria-pressed="true">笔记修改</button><button id="historyConversations" aria-pressed="false">相处记录</button><button id="historyExternal" aria-pressed="false">技能经历</button></nav>
+  <nav class="companion-history-tabs" aria-label="来路内容"><button id="historyRevisions" aria-pressed="true">笔记修改</button><button id="historyConversations" aria-pressed="false">相处记录</button><button id="historyExternal" aria-pressed="false">工具经历</button></nav>
   <div class="revision-layout"><nav id="revisionList" aria-label="修订时间线"></nav><section id="revisionDetail" aria-label="修订详情" aria-live="polite"></section></div>
   <section id="companionHistory" hidden aria-label="相处记录">
     <form id="companionHistorySearch"><label for="companionHistoryQuery">找一段共同经历</label><div class="row"><input id="companionHistoryQuery" type="search" maxlength="200" placeholder="输入人名、事情或一句话"><button type="submit" class="revision-action">查找</button></div></form>
     <p class="hint">聊天也会留在这里，不需要修改笔记。用户的原话和陪伴者的回复分别保留。</p>
     <div id="companionHistoryRows" aria-live="polite"></div>
   </section>
-  <section id="externalHistory" hidden aria-label="技能经历"><form id="externalHistorySearch"><label for="externalHistoryQuery">找一次技能经历</label><div class="row"><input id="externalHistoryQuery" type="search" maxlength="200" placeholder="搜索技能、命令或执行结果"><button class="revision-action" type="submit">查找</button></div></form><p class="hint">这里保存当前陪伴者的技能命令和执行结果。</p><div id="externalHistoryRows" aria-live="polite"></div></section>
+  <section id="externalHistory" hidden aria-label="工具经历"><form id="externalHistorySearch"><label for="externalHistoryQuery">找一次工具经历</label><div class="row"><input id="externalHistoryQuery" type="search" maxlength="200" placeholder="搜索技能、命令或执行结果"><button class="revision-action" type="submit">查找</button></div></form><p class="hint">这里保存当前陪伴者的技能、独立命令和执行结果。</p><div id="externalHistoryRows" aria-live="polite"></div></section>
   <footer class="revision-foot">这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。</footer>
 </dialog>
 
@@ -107,10 +107,11 @@
 
 <aside id="materialsPanel" class="materials-panel" aria-label="资料与任务" hidden>
   <div id="materialsResize" class="materials-resize" role="separator" tabindex="0" aria-label="调整资料侧栏宽度"></div>
-  <header class="materials-head"><h2>资料、任务与技能</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" aria-label="收起资料与任务">›</button></header>
-  <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料库</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button><button id="skillsTab" aria-pressed="false">技能库</button></nav>
+  <header class="materials-head"><h2>资料、任务与工具</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" aria-label="收起资料与任务">›</button></header>
+  <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料库</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button><button id="skillsTab" aria-pressed="false">技能库</button><button id="commandsTab" aria-pressed="false">命令工具</button></nav>
   <p id="materialsStatus" class="materials-status" role="status"></p>
   <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsRefresh" title="刷新资料列表" aria-label="刷新资料列表"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i></button><button id="materialsUpload" title="上传图片、MD、EPUB、PDF、ZIP" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
+  <section id="commandsListView" class="materials-view" hidden><div id="commandsBody" aria-live="polite"></div></section>
   <section id="skillsListView" class="materials-view" hidden><div id="skillsBody" aria-live="polite"></div></section>
   <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><label class="task-check"><input id="taskAllowAIWake" type="checkbox">允许陪伴者为本篇安排唤醒</label><p class="materials-help">默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。</p><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>

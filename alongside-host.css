@@ -4470,14 +4470,14 @@ body[data-theme=night] .task-diff ins {
 .materials-panel .reader-search button {
   font-size: 15px;
 }
-.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView) {
+.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView, #commandsListView) {
   font-size: 16px;
   line-height: 1.8;
 }
-.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView) :is(.materials-help, .task-description, .task-check, .task-error, .task-diff, input, select, textarea) {
+.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView, #commandsListView) :is(.materials-help, .task-description, .task-check, .task-error, .task-diff, input, select, textarea) {
   font-size: 16px;
 }
-.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView) :is(button, .task-state, .task-history, .hint, summary, legend, .skill-settings, .task-lineage h4) {
+.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView, #commandsListView) :is(button, .task-state, .task-history, .hint, summary, legend, .skill-settings, .task-lineage h4) {
   font-size: 15px;
 }
 .materials-panel .task-form label:not(.task-check) {
@@ -4496,6 +4496,26 @@ body[data-theme=night] .task-diff ins {
 .materials-panel .skill-output {
   font-size: 15px;
   line-height: 1.8;
+}
+.materials-tabs {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.command-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+.command-field textarea {
+  resize: vertical;
+}
+.command-card input,
+.command-card select,
+.command-card textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
 
 /* src/host/guide.css */

@@ -50,3 +50,42 @@ test('disabled policy, invalid parameters and missing binaries fail truthfully',
  for(const extra of [{args:'text'},{cwd:'/tmp'},{timeout_ms:999},{program:'bad\0name'}])assert.equal((await f.run([],extra)).status,400);
  const r=await f.run([],{program:'nonexistent-program-fixture'});assert.equal((await f.done(r.data.id)).status,'failed');
 });
+
+test('standalone CLI works without skills, pins the executable and keeps per-companion policy',async t=>{
+ const f=fixture(t);fs.rmSync(f.skillRoot,{recursive:true});
+ const tool={id:'echo',name:'Echo CLI',description:'generic fixture',program:process.execPath,runtime:'native',policy:'ask'};
+ fs.writeFileSync(path.join(f.home,'.agents','commands.json'),JSON.stringify([tool]));
+ const catalog=await f.api('GET','/commands?note_uid=a');assert.equal(catalog.data.templates[0].id,'echo');assert.deepEqual(catalog.data.config.tools,[]);
+ const save=(tools,version)=>f.api('POST','/commands',{note_uid:'a',tools,expected_version:version});
+ assert.equal((await save([tool],0)).status,200);assert.equal((await save([tool],0)).status,409);
+ const run=(extra={})=>f.api('POST','/commands/run',{note_uid:'a',tool_id:'echo',args:['-e','console.log("CLI without skill")'],...extra});
+ assert.equal((await run({program:'bash'})).status,400);assert.equal((await run({cwd:'skill'})).status,400);assert.equal((await run({note_uid:'b'})).status,409);
+ assert.equal((await f.api('GET','/commands?note_uid=c',undefined,'alice')).status,403);
+ const r=await run();assert.equal(r.data.status,'pending');assert.equal(r.data.source_kind,'command');
+ assert.equal((await f.api('POST','/approve',{note_uid:'a',id:r.data.id})).status,200);assert.equal((await f.api('POST','/approve',{note_uid:'a',id:r.data.id})).status,409);
+ const result=await f.done(r.data.id);assert.equal(result.status,'completed');assert.equal(result.stdout,'CLI without skill\n');assert.equal(result.command.cwd,'workspace');
+ assert.equal((await f.api('GET','/history?note_uid=a&kind=command')).data.records.length,1);assert.equal((await f.api('GET','/history?note_uid=a&kind=skill')).data.records.length,0);
+ const old=await run();await save([{...tool,program:'different',policy:'disabled'}],1);
+ assert.equal((await f.api('POST','/approve',{note_uid:'a',id:old.data.id})).status,409);assert.equal((await run()).status,409);
+ assert.equal((await f.api('POST','/cancel',{note_uid:'a',id:old.data.id})).status,200);
+});
+test('standalone auto CLI shares concurrency, timeout, failure and cancellation with skills',async t=>{
+ const f=fixture(t);await f.enable();
+ const tool={id:'cli',name:'CLI',description:'',program:process.execPath,runtime:'native',policy:'auto'};
+ await f.api('POST','/commands',{note_uid:'a',tools:[tool],expected_version:0});
+ const run=(args,extra={})=>f.api('POST','/commands/run',{note_uid:'a',tool_id:'cli',args,...extra});
+ const pending=await run(['-e','setInterval(()=>{},1000)']);assert.equal((await f.run(['-e','console.log(1)'])).status,409);
+ await f.api('POST','/cancel',{note_uid:'a',id:pending.data.id});assert.equal((await f.done(pending.data.id)).status,'cancelled');
+ const timed=await run(['-e','setInterval(()=>{},1000)'],{timeout_ms:1000});assert.equal((await f.done(timed.data.id)).status,'timed_out');
+ const failed=await run(['-e','process.exit(9)']);assert.equal((await f.done(failed.data.id)).exit_code,9);
+ const output=await run(['-e','process.stdin.pipe(process.stdout)'],{stdin:'中文 $() ; "args"'});assert.equal((await f.done(output.data.id)).stdout,'中文 $() ; "args"');
+});
+test('standalone pending approval rejects changed or removed definitions and duplicate ids',async t=>{
+ const f=fixture(t),tool={id:'cli',name:'CLI',description:'',program:process.execPath,runtime:'native',policy:'ask'};
+ const save=(tools,expected_version)=>f.api('POST','/commands',{note_uid:'a',tools,expected_version});
+ assert.equal((await save([tool,tool],0)).status,400);await save([tool],0);
+ const run=()=>f.api('POST','/commands/run',{note_uid:'a',tool_id:'cli',args:['--version']});
+ const old=await run();await save([{...tool,description:'new instructions'}],1);
+ assert.equal((await f.api('POST','/approve',{note_uid:'a',id:old.data.id})).status,409);
+ const next=await run();await save([],2);assert.equal((await f.api('POST','/approve',{note_uid:'a',id:next.data.id})).status,409);
+});
