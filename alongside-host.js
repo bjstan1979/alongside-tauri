@@ -20910,7 +20910,7 @@ ${md2}
     const hasTitle = __alongsidePM.getTitleText(window.pmView);
     const content = hasTitle ? richContent.replace(/<h1([^>]*)>/, '<p class="note-title"$1>').replace(/<\/h1>/, "</p>") : richContent;
     const head = hasTitle ? "" : '<p class="note-title">' + escT(title) + "</p>";
-    const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escT(title) + " \xB7 \u5E76\u80A9</title><style>" + css + '</style></head><body data-theme="' + theme + '"><main>' + head + content + "<footer>\u5E76\u80A9 \xB7 \u60AC\u6D6E\u966A\u4F34\u6C14\u6CE1</footer></main></body></html>";
+    const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escT(title) + " \xB7 \u5E76\u80A9</title><style>" + css + '</style></head><body data-theme="' + theme + '"><main>' + head + content + "<footer>\u5E76\u80A9 \xB7 \u60AC\u6D6E\u966A\u4F34\u7B14\u8BB0</footer></main></body></html>";
     return { html, title };
   }
   function exportPrettyHTML() {
