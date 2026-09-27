@@ -72,7 +72,7 @@ async function aiRespond(userText, quote, options = {}){
             session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
             request_id:state.activeRequest, userText, quote,
             readOnly:!!options.readOnly,
-            reasoning:reply.reasoning,
+            reasoning:reply.reasoning, assistantText:reply.body,
             sources:options.sources||[],
             signal,
             toolHistory: reply.baseHistory || [],   /* 继承初始请求的完整对话基座（防工具续轮失忆） */

@@ -132,7 +132,7 @@ test('an uncertain report followed by confirmed success updates the durable even
 test('background memory compaction counts calls, archives exact originals and rereads within the run only',async t=>{
   let f,normal=0,summaries=0,handle;
   f=fixture(t,{generate:async(_u,b)=>{
-    if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V1')){summaries++;assert.equal(b.tools,undefined);return final('读过的固定笔记很长，关键句：原始证据甲。需要精确引用时回查。');}
+    if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V2')){summaries++;assert.equal(b.tools,undefined);return final('读过的固定笔记很长，关键句：原始证据甲。需要精确引用时回查。');}
     normal++;
     if(normal<=2){const r=calls(...Array(7).fill('read_note'));r.choices[0].message.content='中'.repeat(90000);return r;}
     if(normal===3){const memory=b.messages.find(m=>m.content?.includes?.('【原始记录回查】'));assert.ok(memory);handle=/id:"([^"]+)"/.exec(memory.content)[1];assert.ok(b.messages.every(m=>!m._context));return calls({name:'read_context',args:{id:handle}});}
@@ -147,7 +147,7 @@ test('background memory compaction counts calls, archives exact originals and re
 test('uncertain summarizer response requires confirmation and does not replay on worker restart',async t=>{
   let f,summaryCalls=0;
   f=fixture(t,{generate:async(_u,b)=>{
-    if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V1')){summaryCalls++;throw new Error('connection lost after request');}
+    if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V2')){summaryCalls++;throw new Error('connection lost after request');}
     const r=calls(...Array(7).fill('read_note'));r.choices[0].message.content='中'.repeat(90000);return r;
   }});f.db.prepare("UPDATE notes SET content_md=? WHERE user='alice'").run('中'.repeat(24000));
   const a=await f.create();await f.worker.tick();const before=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;

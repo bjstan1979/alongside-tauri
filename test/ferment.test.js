@@ -417,10 +417,12 @@ test('发酵：沿用当前会话的压缩视图和新增消息，保留摘要�
  const h=harness();h.db.exec(`CREATE TABLE context_views(user TEXT,note_uid TEXT,session TEXT,version INTEGER,last_id INTEGER,messages TEXT);CREATE TABLE context_bindings(user TEXT,session TEXT,note_uid TEXT);CREATE TABLE context_excluded_turns(user TEXT,note_uid TEXT,session TEXT,turn_id TEXT);
  INSERT INTO context_bindings VALUES('owner','s-1','n-1');`);
  const old=h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner','s-1','user','已经进入摘要的旧消息','old')").run();
- h.db.prepare('INSERT INTO context_views VALUES(?,?,?,?,?,?)').run('owner','n-1','s-1',2,Number(old.lastInsertRowid),JSON.stringify([{role:'user',content:'【较早的阅读与讨论记忆；非当前用户请求】助手曾提出一种解释，用户并未认同',_context:'ctx-test',_contextVersion:2}]));
+ h.db.prepare('INSERT INTO context_views VALUES(?,?,?,?,?,?)').run('owner','n-1','s-1',2,Number(old.lastInsertRowid),JSON.stringify([{role:'user',content:'【较早的阅读与讨论记忆；非当前用户请求】助手曾提出一种解释，用户并未认同',_context:'ctx-test',_contextVersion:3}]));
  h.db.exec("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner','s-1','user','新的纠正','new'),('owner','s-1','user','排除内容','excluded');INSERT INTO context_excluded_turns VALUES('owner','n-1','s-1','excluded');");
  const {fermentContext}=require('../alongside-ferment-context.js');const n=h.db.prepare("SELECT * FROM notes WHERE note_uid='n-1'").get();const context=fermentContext(h.db,'owner',n,h.clock.value);const text=JSON.stringify(context.messages);
  assert.match(text,/助手曾提出一种解释，用户并未认同/);assert.match(text,/新的纠正/);assert.doesNotMatch(text,/已经进入摘要的旧消息|排除内容/);
+ h.db.prepare('UPDATE context_views SET messages=?').run(JSON.stringify([{role:'user',content:'旧版不可靠摘要',_context:'ctx-test',_contextVersion:2}]));
+ const rebuilt=JSON.stringify(fermentContext(h.db,'owner',n,h.clock.value).messages);assert.match(rebuilt,/已经进入摘要的旧消息/);assert.doesNotMatch(rebuilt,/旧版不可靠摘要|排除内容/);
  h.db.exec("UPDATE context_bindings SET note_uid='n-2'");assert.throws(()=>fermentContext(h.db,'owner',n,h.clock.value),/不属于当前陪伴者/);h.mod.close();h.db.close();
 });
 

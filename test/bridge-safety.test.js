@@ -31,6 +31,10 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
     assert.equal((await api('messages',{role:'user',text:'ordinary'})).status,200);
     assert.equal((await api('notes/search',{q:'%',note_uid})).data.messages.length,1);
     assert.equal((await api('notes/search',{q:'_',note_uid})).data.messages.length,1);
+    await api('messages',{role:'assistant',text:'归属测试：我的建议',meta:{kind:'response'}});
+    await api('messages',{role:'user',text:'归属测试：我没有这样判断'});
+    const hits=(await api('notes/search',{q:'归属测试',note_uid})).data.messages;
+    assert.deepEqual(hits.map(m=>m.role),['user','assistant']);assert.ok(hits.every(m=>Number.isInteger(m.id)));
   });
   await t.test('images require owner access, browser cookie is image-only and revocable',async()=>{
     const member=await api('users',{name:'alice'});assert.equal(member.status,200);const alice=member.data.token;

@@ -90,3 +90,24 @@ test('persistent view uses CAS, delta watermark, explicit backlog errors and own
     assert.equal((await api('POST','/view',{...body,version:1})).status,409);
   }finally{db.close();}
 });
+
+test('summary fragments always retain speaker and tool origin across long-message boundaries',()=>{
+ const {summaryChunks}=require('../alongside-context.js');
+ const original=[{role:'user',content:'用户只是引用：'+ '甲'.repeat(110000)},
+   {role:'assistant',content:'这是助手自己的判断'+ '乙'.repeat(110000)},...pair('source','外部材料'+ '丙'.repeat(110000))];
+ const records=summaryChunks(original).flatMap(c=>JSON.parse(c).records);
+ for(let i=0;i<original.length;i++){
+   const parts=records.filter(r=>r.message_index===i);assert.ok(parts.length);
+   for(const p of parts){assert.equal(p.role,original[i].role);if(p.role==='tool'){assert.equal(p.tool_call_id,'source');assert.equal(p.tool_name,'read_reference');}}
+   const rebuilt=JSON.parse(parts.map(p=>p.content_fragment).join(''));
+   assert.equal(rebuilt.content,original[i].content);assert.equal(rebuilt.role,original[i].role);
+ }
+});
+test('raw archive page in the middle of a message exposes its speaker without changing raw bytes',()=>{
+ const db=new DatabaseSync(':memory:');try{
+   const store=createContextStore(db),messages=[{role:'assistant',content:'自有观点'.repeat(20000)},{role:'user',content:'我没这样说'}];
+   const id=store.archive('u','n','chat:s',messages),page=store.read('u','n','chat:s',id,14000);
+   assert.equal(page.text,JSON.stringify(messages).slice(14000,26000));
+   assert.equal(page.source_spans.length,1);assert.equal(page.source_spans[0].role,'assistant');
+ }finally{db.close();}
+});

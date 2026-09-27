@@ -56,9 +56,9 @@ async function toolSearchNotes(query){
       });
     }
     if(data.messages && data.messages.length){
-      parts.push("对话中提到过：");
+      parts.push("对话记录摘录（按 role 区分说话者；助手说法不是用户事实，截断片段须 recall_companion 回查）：");
       data.messages.slice(0, 3).forEach(m => {
-        parts.push("(" + (m.at||"") + ") " + (m.snippet || "").replace(/\n/g, " ").slice(0, 80));
+        parts.push("[message_id="+m.id+" role="+(m.role||"unknown")+"] (" + (m.at||"") + ") " + (m.snippet || "").replace(/\n/g, " ").slice(0, 80));
       });
     }
     if(!parts.length) return "没找到关于「" + query + "」的笔记或对话记录。";

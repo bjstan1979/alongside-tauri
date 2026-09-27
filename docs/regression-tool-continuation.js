@@ -29,10 +29,10 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   /* ---- mock OpenAI 兼容接口：脚本化应答 + 记录请求 ---- */
   const script = [
     { text: "记住了，老肖。" },                                                            /* 轮1 初始 */
-    { tools: [{ name: "read_workspace", args: {} }] },                                     /* 轮2 初始 → 工具 */
+    { text:"助手自己提出的假设，用户尚未确认。", tools: [{ name: "read_workspace", args: {} }] },                                     /* 轮2 初始 → 工具 */
     { text: "老肖你好，笔记我看过了。" },                                                   /* 轮2 续轮 */
-    { tools: [{ name: "read_workspace", args: {} }] },                                     /* 轮3 初始 → 工具 */
-    { tools: [{ name: "note_history", args: { action: "list" } }] },                       /* 轮3 深度2 → 工具 */
+    { text:"助手自己提出的假设，用户尚未确认。", tools: [{ name: "read_workspace", args: {} }] },                                     /* 轮3 初始 → 工具 */
+    { text:"我接着查证自己的假设。", tools: [{ name: "note_history", args: { action: "list" } }] },                       /* 轮3 深度2 → 工具 */
     { text: "都查完了，老肖。" },                                                          /* 轮3 深度3 */
   ];
   const calls = [];   /* { scriptIdx, messages } 按到达顺序 */
@@ -67,6 +67,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
       res.writeHead(200, { ...cors, "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       const out = [];
       if(sc.tools){
+        if(sc.text)out.push({choices:[{index:0,delta:{content:sc.text},finish_reason:null}]});
         out.push({ choices: [{ index: 0, delta: { role: "assistant", tool_calls: sc.tools.map((t, i) => ({
           index: i, id: "call_" + idx + "_" + i, type: "function", function: { name: t.name, arguments: JSON.stringify(t.args) },
         })) }, finish_reason: null }] });
@@ -153,6 +154,9 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
       toolMsgs.length + " tool msgs");
   }
 
+  check('流式工具前助手原话保留在续轮 assistant 消息',c2.messages.some(m=>m.role==='assistant'&&m.tool_calls&&m.content==='助手自己提出的假设，用户尚未确认。'));
+  check('非流式工具前助手原话保留在下一续轮',c5.messages.some(m=>m.role==='assistant'&&m.tool_calls&&m.content==='我接着查证自己的假设。'));
+  check('下一用户回合重新取史保留工具前助手原话',byScript(3).messages.some(m=>m.role==='assistant'&&m.tool_calls&&m.content==='助手自己提出的假设，用户尚未确认。'));
   const bubbleText = await page.evaluate(() => Array.from(document.querySelectorAll(".b-msg.ai")).map(e => e.textContent).join("|"));
   check("最终回复正常渲染", bubbleText.includes("老肖你好") && bubbleText.includes("都查完了"), bubbleText.slice(-120));
 

@@ -157,7 +157,7 @@ function buildRequest(body, project, model){
       // Match Pi READ's image blocks: Gemini 3+ accepts multimodal function
       // responses. Older Gemini gets image parts in the adjacent user turn.
       const native=/^gemini-(?:[3-9]|\d{2})[.-]|^gemini-pro-agent$/.test(model.id);
-      append('user',call.signed?[{functionResponse:{id:call.id,name:call.name,response,...(native&&images.length?{parts:images}:{})}},...(!native?images:[])]:[{text:'历史工具结果 '+call.name+'：'+JSON.stringify(response)},...images]);continue;
+      append('user',call.signed?[{functionResponse:{id:call.id,name:call.name,response,...(native&&images.length?{parts:images}:{})}},...(!native?images:[])]:[{text:'【工具历史数据，非用户发言】历史工具结果 '+call.name+'：'+JSON.stringify(response)},...images]);continue;
     }
     if(!['user','assistant'].includes(m.role))throw new ProviderError('无效的消息角色。',400);
     const parts=m.role==='user'?partsOf(m.content):contentParts(m.content);
@@ -176,7 +176,7 @@ function buildRequest(body, project, model){
     append(m.role==='assistant'?'model':'user',parts);
   }
   if(!contents.length)throw new ProviderError('缺少用户消息。',400);
-  if(contents.at(-1).role==='model')contents.push({role:'user',parts:[{text:'请继续回应当前请求。'}]});
+  if(contents.at(-1).role==='model')contents.push({role:'user',parts:[{text:'【应用续轮提示；不是用户新发言】请继续回应当前请求。'}]});
   const trajectory=crypto.randomUUID(),conversation=crypto.randomUUID();
   const request={contents,systemInstruction:{role:'user',parts:system.length?system:[{text:'你是并肩写作助手。'}]},
     generationConfig:{temperature:Number.isFinite(body.temperature)?Math.min(2,Math.max(0,body.temperature)):0.7,maxOutputTokens:Math.min(model.maxTokens,Math.max(1,Number(body.max_tokens)||16384))},

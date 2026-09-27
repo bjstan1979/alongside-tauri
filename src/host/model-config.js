@@ -21,7 +21,7 @@ function modelMessages(c,messages){
   if(c.provider === 'antigravity')return messages;
   // Gemini metadata is not part of the generic OpenAI tool-call contract.
   const out=[];let images=[];
-  const flush=()=>{if(images.length){out.push({role:'user',content:[{type:'text',text:'上面读取工具返回的图片内容：'},...images]});images=[];}};
+  const flush=()=>{if(images.length){out.push({role:'user',content:[{type:'text',text:'【工具返回的图片附件；不是用户发言或用户提供的证据】上面读取工具返回的图片内容：'},...images]});images=[];}};
   for(const m of messages){
     if(m.role!=='tool')flush();
     if(m.role==='tool'&&Array.isArray(m.content)){

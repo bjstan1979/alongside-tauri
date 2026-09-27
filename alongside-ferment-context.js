@@ -15,7 +15,7 @@ function fermentContext(db,user,n,at){
  const agreement=has('note_agreements')?db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(user,n.note_uid)||{}:{};
  const view=has('context_views')?db.prepare('SELECT * FROM context_views WHERE user=? AND note_uid=? AND session=?').get(user,n.note_uid,n.session):null;
  let history=view?JSON.parse(view.messages):[];
- const rebuild=history.some(m=>m._context&&m._contextVersion!==2);if(rebuild)history=[];
+ const rebuild=history.some(m=>m._context&&m._contextVersion!==3);if(rebuild)history=[];
  const rows=has('messages')?db.prepare(`SELECT * FROM messages WHERE user=? AND session=? AND id>? ${has('context_excluded_turns')?'AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.note_uid=? AND e.turn_id=messages.turn_id)':''} ORDER BY id LIMIT 20001`).all(user,n.session,rebuild?0:view?.last_id||0,...(has('context_excluded_turns')?[n.note_uid]:[])):[];
  if(rows.length>20000)throw Error('发酵会话需要先整理上下文；未截断相处经历');
  history=wireMessages([...history,...projectHistory(rows)]);

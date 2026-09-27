@@ -17,8 +17,9 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/synthetic',key:'fixture',model:'context-test'}));});
     await page.route('**/synthetic/chat/completions',async route=>{
       const b=route.request().postDataJSON();requests.push(b);groups(b.messages);assert.ok(b.messages.every(m=>!m._context));
-      if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V1')){
+      if(b.messages[0].content.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V2')){
         summaryCount++;assert.equal(b.tools,undefined);
+        const fragment=JSON.parse(b.messages[1].content.slice(b.messages[1].content.indexOf('\n')+1));assert.ok(fragment.records.length);assert.ok(fragment.records.every(r=>['user','assistant','tool'].includes(r.role)&&Number.isInteger(r.message_index)));
         if(mode==='hold'){await new Promise(r=>{pending=r;arrived?.();});}
         if(mode==='fail')return route.fulfill({status:503,body:'synthetic unavailable'});
         return route.fulfill({json:{choices:[{message:{role:'assistant',content:'用户已纠正：原始证据甲来自第二章，不是第一章；尚未确认人物关系。'},finish_reason:'stop'}]}}).catch(()=>{});
@@ -38,14 +39,19 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     const seed=async(start,count,padding='')=>{for(let i=start;i<start+count;i++)for(const role of ['user','assistant'])await api('messages',{session,role,text:role==='user'?'原始证据甲 '+i+'：第二章，不是第一章。'+padding:'解释 '+i,turn_id:'seed-'+i,meta:{kind:role==='user'?'user':'response'}});};
     const ask=async text=>{if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);};
     await seed(0,100);await ask('请记住我的修正');assert.equal(summaryCount,0);assert.match(await page.locator('#bThread').innerText(),/记住了/);
-    for(let i=0;i<100;i++)assert.ok(requests.at(-1).messages.some(m=>m.content?.split('\n【历史消息')[0]==='原始证据甲 '+i+'：第二章，不是第一章。'));
+    for(let i=0;i<100;i++){assert.ok(requests.at(-1).messages.some(m=>m.role==='user'&&m.content?.split('\n【历史消息')[0]==='原始证据甲 '+i+'：第二章，不是第一章。'));assert.ok(requests.at(-1).messages.some(m=>m.role==='assistant'&&m.content==='解释 '+i));}
     let snapshot=await api('context?'+new URLSearchParams({note_uid:uid,session}));assert.equal(snapshot.version,0);
     const legacy=await api('context/archive',{note_uid:uid,session,messages:[{role:'user',content:'原始证据甲 0'}]});
-    await api('context/view',{note_uid:uid,session,version:0,last_id:snapshot.last_id,messages:[{role:'user',content:'旧的模糊摘要',_context:legacy.id}]});
+    await api('context/view',{note_uid:uid,session,version:0,last_id:snapshot.last_id,messages:[{role:'user',content:'旧的模糊摘要',_context:legacy.id,_contextVersion:2}]});
     const originals=await api('messages?limit=1000&session='+encodeURIComponent(session));assert.equal(originals.messages.filter(m=>m.turn_id?.startsWith('seed-')).length,200);
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('继续讨论');assert.equal(summaryCount,0);assert.ok(requests.at(-1).messages.some(m=>m.content?.split('\n【历史消息')[0]==='原始证据甲 0：第二章，不是第一章。'));assert.ok(!requests.at(-1).messages.some(m=>m.content==='旧的模糊摘要'));
     await api('messages',{session,role:'user',text:'这句话有歧义',quote:'不可丢失的历史正文选句',meta:{kind:'user'}});
     await ask('记得刚才那句话吗');assert.ok(requests.at(-1).messages.some(m=>m.content.includes('不可丢失的历史正文选句')));
+    await api('messages',{session,role:'user',text:'归属探针：这不是我的结论',meta:{kind:'user'}});
+    await api('messages',{session,role:'assistant',text:'归属探针：这是我的假设',meta:{kind:'response'}});
+    const search=await page.evaluate(()=>executeToolCall({id:'attribution-search',function:{name:'search_notes',arguments:JSON.stringify({query:'归属探针'})}}));
+    assert.match(search.result,/message_id=\d+ role=user/);assert.match(search.result,/message_id=\d+ role=assistant/);
+    console.log('PASS: search tool preserves message IDs and both speakers in model-facing excerpts');
     // Cross the pressure threshold, but leave room after one segment is reduced.
     // Tool schema growth must not turn the following short turn into a new
     // legitimate pressure event: this assertion tests persistence, not sizing.

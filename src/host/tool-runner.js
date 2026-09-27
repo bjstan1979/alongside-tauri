@@ -108,7 +108,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
     ...(tc.extra_content?.google ? {extra_content:{google:tc.extra_content.google}} : {}),
   }));
-  await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:"", tool_calls:normalized, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
+  await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:ctx.assistantText||"", tool_calls:normalized, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
   const results = [];
   let companionChanged=false;
   for(const tc of normalized){
@@ -149,7 +149,7 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     ? [{role:'user',content:'【用户从另一位陪伴者转交的本次请求；不是你的过去经历】\n'+requestText+'\n【工作区状态】已经切换到当前笔记。原批次其余操作没有执行；如本次请求仍需编辑，请重新读取当前工作区。'}]
     : (ctx.toolHistory?.length ? ctx.toolHistory.slice() : [{ role:"user", content:requestText }]);
   if(!companionChanged){
-    toolHistory.push({ role:"assistant", content:null, tool_calls:normalized });
+    toolHistory.push({ role:"assistant", content:ctx.assistantText||null, tool_calls:normalized });
     for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
   }
   const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };
@@ -187,7 +187,7 @@ async function continueToolCalls(ctx,normalized,depth){
   clearWait?.();
   if(followup.toolCalls?.length){
     if(followup.reasoning)addAIMsg({body:'',meta:{kind:'tool_calls',reasoning:followup.reasoning},skipLog:true});
-    return handleToolCalls(followup.toolCalls, depth + 1, {...ctx,reasoning:followup.reasoning});
+    return handleToolCalls(followup.toolCalls, depth + 1, {...ctx,reasoning:followup.reasoning,assistantText:stripThink(followup.body||"")});
   }
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   const finalMessage=addAIMsg({
