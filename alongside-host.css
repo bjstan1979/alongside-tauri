@@ -4470,6 +4470,33 @@ body[data-theme=night] .task-diff ins {
 .materials-panel .reader-search button {
   font-size: 15px;
 }
+.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView) {
+  font-size: 16px;
+  line-height: 1.8;
+}
+.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView) :is(.materials-help, .task-description, .task-check, .task-error, .task-diff, input, select, textarea) {
+  font-size: 16px;
+}
+.materials-panel :is(#tasksListView, #taskForm, #taskRunView, #skillsListView) :is(button, .task-state, .task-history, .hint, summary, legend, .skill-settings, .task-lineage h4) {
+  font-size: 15px;
+}
+.materials-panel .task-form label:not(.task-check) {
+  font-size: 16px;
+  line-height: 1.7;
+}
+.materials-panel :is(.task-item h3, .task-run-title, .skill-heading, .skill-card h4) {
+  font-size: 18px;
+}
+.materials-panel .task-report {
+  font-size: 17px;
+}
+.materials-panel .skill-toggle {
+  font-size: 17px;
+}
+.materials-panel .skill-output {
+  font-size: 15px;
+  line-height: 1.8;
+}
 
 /* src/host/guide.css */
 .learning-dialog {
