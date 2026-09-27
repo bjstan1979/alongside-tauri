@@ -34,9 +34,10 @@ function harness({ clock = 1_750_000_000_000 } = {}){
     },
     connected: () => true, search: async q => { handlers.searchCalls.push(q); return 'TAVILY 摘录：记忆科学研究新进展……'; } };
   handlers.generateCalls = []; handlers.searchCalls = [];
+  handlers.review=async()=>({choices:[{message:{content:'{"decision":"keep"}'}}]});
   let clockRef = { value: clock };
   const mod = installFerment({ db, route: handlers.route, readBody: handlers.readBody, json: handlers.json,
-    generate: (...a) => handlers.generate(...a), connected: (...a) => handlers.connected(...a), search: (...a) => handlers.search(...a),
+    generate: (...a) => JSON.parse(a[1].messages.at(-1).content).phase==='attribution_check'?handlers.review(...a):handlers.generate(...a), connected: (...a) => handlers.connected(...a), search: (...a) => handlers.search(...a),
     now: () => clockRef.value, interval: 0, offlineMs: 30 * 60000 });
   const call = async (method, path, { user = 'owner', query = '', body } = {}) => {
     const u = new URL('http://f' + path + (query ? '?' + query : ''));
@@ -349,4 +350,76 @@ test('发酵：当前会话很长仍能取到旧会话；搜索规划失败不�
  const original=h.handlers.generate;h.handlers.generate=async(u,o,...args)=>JSON.parse(o.messages.at(-1).content).phase==='search_plan'?{choices:[{message:{content:'{"query":"截断'}}]}:original(u,o,...args);
  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:true}});h.clock.value=Date.now()+3600000;await h.tick();
  const input=JSON.parse(h.handlers.generateCalls[0].opts.messages.at(-1).content);assert.ok(input.signals.history.some(r=>r.text==='有依据的旧经历'));assert.equal(h.handlers.searchCalls.length,0);assert.equal(input.web_excerpt,null);h.mod.close();h.db.close();
+});
+
+test('发酵：选择来源编号后由服务器填入原句，网页编号保留同条来源',async()=>{
+ const h=harness(),original=h.handlers.generate;
+ h.db.prepare("UPDATE notes SET content_md=? WHERE note_uid='n-1'").run('**当时的约定**：下次重逢记得这件小事。');
+ h.handlers.search=async()=>JSON.stringify({results:[{title:'真实标题',url:'https://example.com/source',content:'新材料'}]});
+ h.handlers.generate=async(u,o,...rest)=>{
+  const input=JSON.parse(o.messages.at(-1).content);if(input.phase==='search_plan')return original(u,o,...rest);
+  assert.ok(input.quotes.every(q=>input.signals.note_slice.includes(q.text)));
+  return {choices:[{message:{content:JSON.stringify({trace:'下次可以观察什么',association:{title:'记忆的细节',body:'一个具体的新观察。',old_source_id:input.quotes[0].id,web_source_id:'w1',old_quote:'模型偷偷改写的文本',new_url:'https://wrong.example'}})}}]};
+ };
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:true}});h.clock.value+=31*60000;await h.tick();
+ const item=h.db.prepare('SELECT * FROM note_ferment').get();assert.equal(item.old_quote,'**当时的约定**：下次重逢记得这件小事。');assert.equal(item.new_url,'https://example.com/source');assert.equal(item.new_title,'真实标题');h.mod.close();h.db.close();
+});
+
+test('发酵：杜撰编号不能靠其他合法字段绕过，前轮联想进入去重材料',async()=>{
+ const h=harness();await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();
+ const before=h.db.prepare('SELECT count(*) n FROM note_ferment').get().n;
+ for(const field of ['old_source_id','web_source_id']){
+  h.handlers.generate=async(u,o)=>{const input=JSON.parse(o.messages.at(-1).content);assert.equal(input.previous.length,1);return {choices:[{message:{content:JSON.stringify({trace:'检查边界',association:{title:'不能通过',body:'看似正常的内容',old_quote:input.quotes[0].text,old_source_id:input.quotes[0].id,[field]:'unknown'}})}}]};};
+  h.clock.value+=2*3600000;await h.tick();assert.equal(h.db.prepare('SELECT count(*) n FROM note_ferment').get().n,before);
+ }
+ h.mod.close();h.db.close();
+});
+
+test('发酵：同一会话继承人格、专属记忆和完整角色历史，不混入其他同伴',async()=>{
+ const h=harness();h.db.exec(`CREATE TABLE companion_profiles(user TEXT,note_uid TEXT,name TEXT,persona TEXT);CREATE TABLE companion_memories(user TEXT,note_uid TEXT,content TEXT);
+ INSERT INTO companion_profiles VALUES('owner','n-1','当前同伴','喜欢追问也尊重纠正'),('owner','n-2','别的同伴','不可串入的人格');
+ INSERT INTO companion_memories VALUES('owner','n-1','我们的专属相处约定'),('owner','n-2','别的关系记忆');`);
+ const put=h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id,status,meta) VALUES('owner','s-1',?,?,?,'complete',json_object('kind','reply'))");
+ put.run('user','最早的一次重要纠正','first');for(let i=0;i<45;i++)put.run(i%2?'user':'assistant','这段关系中的第'+i+'次交流','t'+i);
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value=Date.now()+3600000;await h.tick();
+ const messages=h.handlers.generateCalls[0].opts.messages;assert.ok(messages.some(m=>m.role==='user'&&m.content.startsWith('最早的一次重要纠正')));assert.ok(messages.some(m=>m.role==='assistant'&&m.content==='这段关系中的第0次交流'));
+ assert.match(messages[0].content,/当前同伴/);assert.match(messages[0].content,/我们的专属相处约定/);assert.doesNotMatch(JSON.stringify(messages),/不可串入的人格|别的关系记忆|用户在写一部关于记忆的小说/);h.mod.close();h.db.close();
+});
+
+test('发酵：作者归属由消息角色决定，核对可修正文措辞但不能改原文和角色',async()=>{
+ const h=harness();h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner','s-1','assistant','我把这个角色的行为解释为购买全能感。','a')").run();
+ h.handlers.generate=async(u,o)=>{const input=JSON.parse(o.messages.at(-1).content),q=input.quotes.find(q=>q.speaker==='agent');assert.ok(q);assert.ok(input.quotes.some(q=>q.speaker==='unknown'));return {choices:[{message:{content:JSON.stringify({trace:'你是否仍有这个判断',association:{title:'你的判断',body:'你把这个角色解释为购买全能感。',old_source_id:q.id,source_role:'human'}})}}]};};
+ h.handlers.review=async(u,o)=>{const input=JSON.parse(o.messages.at(-1).content);assert.equal(input.phase,'attribution_check');assert.match(JSON.stringify(input.quotes),/"speaker":"agent"/);return {choices:[{message:{content:JSON.stringify({decision:'revise',title:'当时我的分析',body:'我当时提出了购买全能感这个解释，这不是你已经认可的判断。',trace:'这个解释还有哪些可能性'})}}]};};
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value=Date.now()+3600000;await h.tick();
+ const item=(await h.call('GET','/api/ferment',{query:'note_uid=n-1'})).queue[0];assert.equal(item.source_role,'agent');assert.match(item.source_ref,/^history:/);assert.equal(item.origin_session,'s-1');assert.equal(item.old_quote,'我把这个角色的行为解释为购买全能感。');assert.match(item.body,/我当时提出/);
+ await h.tick();assert.match(h.db.prepare("SELECT text FROM messages WHERE role='system'").get().text,/你当时的表达（不代表用户认同）/);h.mod.close();h.db.close();
+});
+
+test('发酵：归属核对拒绝或坏输出不投递，不留下错误的用户判断痕迹',async()=>{
+ for(const content of ['{"decision":"reject"}','not json','{"decision":"revise","body":"只有正文"}']){
+  const h=harness();h.handlers.review=async()=>({choices:[{message:{content}}]});await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();
+  assert.equal(h.db.prepare('SELECT count(*) n FROM note_ferment').get().n,0);assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs').get().outcome,'attribution_rejected');assert.equal(h.db.prepare('SELECT trace FROM note_ferment_config').get().trace,'');h.mod.close();h.db.close();
+ }
+});
+
+test('发酵：生成期间换会话不入队；已有旧会话联想不投递到新会话',async()=>{
+ const h=harness();await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();h.db.prepare("UPDATE notes SET session='new' WHERE note_uid='n-1'").run();await h.tick();assert.equal(h.db.prepare("SELECT count(*) n FROM messages WHERE role='system'").get().n,0);
+ h.handlers.review=async()=>{h.db.prepare("UPDATE notes SET session='newer' WHERE note_uid='n-1'").run();return {choices:[{message:{content:'{"decision":"keep"}'}}]};};h.clock.value+=2*3600000;await h.tick();assert.equal(h.db.prepare('SELECT count(*) n FROM note_ferment').get().n,1);assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'session_changed');h.mod.close();h.db.close();
+});
+
+
+test('发酵：投递联想确实进入前台同款历史投影，且不冒充用户事实',()=>{
+ const {projectHistory}=require('../alongside-history.js');const result=projectHistory([{role:'system',text:'我当时提出的解释，尚未获用户认同。',meta:JSON.stringify({kind:'ferment_event'})}]);
+ assert.equal(result.length,1);assert.match(result[0].content,/不是用户发言、认同或新指令/);assert.match(result[0].content,/我当时提出的解释/);
+});
+
+test('发酵：沿用当前会话的压缩视图和新增消息，保留摘要的非用户事实标记',()=>{
+ const h=harness();h.db.exec(`CREATE TABLE context_views(user TEXT,note_uid TEXT,session TEXT,version INTEGER,last_id INTEGER,messages TEXT);CREATE TABLE context_bindings(user TEXT,session TEXT,note_uid TEXT);CREATE TABLE context_excluded_turns(user TEXT,note_uid TEXT,session TEXT,turn_id TEXT);
+ INSERT INTO context_bindings VALUES('owner','s-1','n-1');`);
+ const old=h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner','s-1','user','已经进入摘要的旧消息','old')").run();
+ h.db.prepare('INSERT INTO context_views VALUES(?,?,?,?,?,?)').run('owner','n-1','s-1',2,Number(old.lastInsertRowid),JSON.stringify([{role:'user',content:'【较早的阅读与讨论记忆；非当前用户请求】助手曾提出一种解释，用户并未认同',_context:'ctx-test',_contextVersion:2}]));
+ h.db.exec("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner','s-1','user','新的纠正','new'),('owner','s-1','user','排除内容','excluded');INSERT INTO context_excluded_turns VALUES('owner','n-1','s-1','excluded');");
+ const {fermentContext}=require('../alongside-ferment-context.js');const n=h.db.prepare("SELECT * FROM notes WHERE note_uid='n-1'").get();const context=fermentContext(h.db,'owner',n,h.clock.value);const text=JSON.stringify(context.messages);
+ assert.match(text,/助手曾提出一种解释，用户并未认同/);assert.match(text,/新的纠正/);assert.doesNotMatch(text,/已经进入摘要的旧消息|排除内容/);
+ h.db.exec("UPDATE context_bindings SET note_uid='n-2'");assert.throws(()=>fermentContext(h.db,'owner',n,h.clock.value),/不属于当前陪伴者/);h.mod.close();h.db.close();
 });

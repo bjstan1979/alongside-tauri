@@ -131,6 +131,7 @@ function renderTasks(){
 /* ---------- 后台发酵（认知循环）：默认关闭，按篇显式开启 ---------- */
 let fermentData=null,fermentOpen=false;
 const fermentOutcome={
+  attribution_rejected:'归属核对未通过：未将这条联想带回',session_changed:'会话已变化：本轮联想未投递',
   generated:'生成了联想',no_association:'暂无联想：这次没有发现值得带回的新联系',
   quote_rejected:'引用校验未通过：引用未能对应本轮原文，联想未展示',
   invalid_output:'执行失败：模型返回格式不完整或内容不符合要求',
@@ -202,7 +203,7 @@ async function loadFermentBody(body){
     const row=el('section','task-item');
     row.append(el('h3','',item.title+(item.status==='delivered'?'（已提起）':'（待提起）')));
     row.append(el('p','task-description',item.body));
-    row.append(el('p','materials-help','旧想法原文：'+item.old_quote));
+    row.append(el('p','materials-help','原文来源：'+({human:'人类消息（转述不等于认同）',agent:'agent 的表达（不代表用户认同）',unknown:'笔记正文，作者不明'}[item.source_role]||'旧记录，作者未核实')+'\n'+item.old_quote));
     if(item.new_title)row.append(el('p','materials-help','新材料：'+item.new_title+(item.new_url?'（'+item.new_url+'）':'')));
     row.append(el('p','materials-help',date(item.created_at)+(item.delivered_at?' · 投递于 '+date(item.delivered_at):'')));
     if(item.status==='queued')row.append(button('忽略这条',async()=>{await fermentRequest('/dismiss',{note_uid:state.noteUid,id:item.id});await loadFermentBody(body);}));
