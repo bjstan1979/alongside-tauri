@@ -126,3 +126,64 @@ test('persistent summary failure is bounded, preserves originals, and reports a 
  assert.equal(calls,2);assert.equal(JSON.stringify(messages),before);
  calls=0;await assert.rejects(compact({messages,maxOutput:smallOutput,archive:()=>assert.fail(),summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'content_filter'}]};}}),e=>e.code==='SUMMARY_BLOCKED');assert.equal(calls,1);
 });
+
+test('summary provider rejection is scoped to summary and never suggests retrying refused content',async()=>{
+ for(const response of [{error:{code:'CONTENT_BLOCKED'}},{choices:[{message:{refusal:'refused'},finish_reason:'stop'}]},{choices:[{message:{content:''},finish_reason:'SAFETY'}]}]){
+  assert.throws(()=>summaryText(response),e=>e.code==='SUMMARY_BLOCKED'&&!e.retryable&&!e.message.includes('请重试'));
+ }
+ const messages=[{role:'user',content:'当前请求'},...pair('big','中'.repeat(60000)),...pair('latest','最新')];let count=0;
+ await assert.rejects(compact({messages,maxOutput:smallOutput,archive:()=>assert.fail(),summarize:async()=>{count++;throw Object.assign(new Error('provider rejection'),{code:'CONTENT_BLOCKED'});}}),e=>e.code==='SUMMARY_BLOCKED');assert.equal(count,1);
+});
+
+test('session compaction preserves identity and complete role-labelled context while archiving only selected messages',async()=>{
+ const messages=[{role:'system',content:'当前身份：小岚；长期记忆：用户喜欢天文。'},
+   {role:'user',content:'我问的是月亮，不是太阳。'},...pair('earlier','资料'.repeat(30000)),
+   {role:'assistant',content:'我刚才混淆了两个天体。'},...pair('latest','最新资料'),{role:'user',content:'请继续'}];
+ const before=JSON.stringify(messages);let input,archived;
+ const out=await compact({messages,mode:'session',maxOutput:smallOutput,archive:async m=>{archived=m;return 'ctx-self';},summarize:async m=>{input=m;return result('用户问月亮；我曾混淆太阳，现已更正。');}});
+ assert.deepEqual(input.slice(0,-1),wireMessages(messages));assert.equal(input.at(-1).role,'system');
+ assert.match(input.at(-1).content,/ALONGSIDE_SESSION_SUMMARY_V1/);assert.match(input.at(-1).content,/不是用户新发言/);
+ const targets=JSON.parse(input.at(-1).content.split('\n').at(-1));assert.deepEqual(archived,targets.map(t=>messages[t.message_index]));
+ const memory=out.messages.find(m=>m._context);assert.equal(memory.role,'assistant');assert.match(memory.content,/“我”指助手/);
+ assert.ok(out.messages.some(m=>m.content==='请继续'));assert.ok(out.messages.some(m=>m.tool_call_id==='latest'));
+ assert.equal(JSON.stringify(messages),before);groups(out.messages);
+});
+test('session summaries stay verbatim as context, never selected again; conservatively oversized sessions are submitted intact',async()=>{
+ const old={role:'assistant',content:'先前整理',_context:'ctx-old',_contextVersion:3};
+ const messages=[{role:'system',content:'同一陪伴者'},old,{role:'user',content:'当前任务'},...pair('big','中'.repeat(60000)),...pair('last','最新')];
+ const out=await compact({messages,mode:'session',maxOutput:smallOutput,archive:async m=>{assert.ok(!m.includes(old));return 'ctx-new';},summarize:async m=>{assert.ok(m.some(x=>x.content==='先前整理'));return result('新整理');}});
+ assert.ok(out.messages.includes(old));
+ const oversized=[{role:'system',content:'身份与长期记忆'}, {role:'user',content:'当前任务'},...pair('too-big','中'.repeat(500000)),...pair('last','最新')];
+ let attempts=0;
+ const recovered=await compact({messages:oversized,mode:'session',archive:async()=> 'ctx-recovered',summarize:async input=>{attempts++;assert.deepEqual(input.slice(0,-1),wireMessages(oversized));return result('完整历史整理成功');}});
+ assert.equal(attempts,1);assert.ok(recovered.changed);
+ attempts=0;const providerError=Object.assign(new Error('provider context length exceeded'),{status:400});
+ await assert.rejects(compact({messages:oversized,mode:'session',archive:()=>assert.fail('failed requests must not archive'),summarize:async input=>{attempts++;assert.deepEqual(input.slice(0,-1),wireMessages(oversized));throw providerError;}}),e=>e===providerError);
+ assert.equal(attempts,1);
+ let count=0;await assert.rejects(compact({messages,mode:'session',maxOutput:smallOutput,archive:()=>assert.fail(),summarize:async()=>{count++;return {choices:[{message:{content:''},finish_reason:'content_filter'}]};}}),e=>e.code==='SUMMARY_BLOCKED');assert.equal(count,1);
+});
+
+test('summary diagnostics retain structured transport evidence without response prose',async()=>{
+ const {readSummaryResponse}=require('../alongside-context');
+ const privateText='PRIVATE USER TEXT AND SECRET sk-private';
+ for(const [status,body,signal] of [
+  [400,{error:{code:'1301',type:'moderation',message:'敏感内容 '+privateText}},'error'],
+  [200,{error:{code:'CONTENT_BLOCKED',message:privateText}},'error'],
+  [200,{choices:[{finish_reason:'SAFETY',message:{content:privateText}}]},'finish_reason'],
+  [200,{choices:[{finish_reason:'stop',message:{refusal:privateText}}]},'refusal']]){
+  let caught;try{summaryText(await readSummaryResponse(new Response(JSON.stringify(body),{status,headers:{'x-request-id':'req-example-123'}})));}catch(e){caught=e;}
+  assert.equal(caught.code,'SUMMARY_BLOCKED');const d=caught.summaryDiagnostic;
+  assert.equal(d.http_status,status);assert.equal(d.request_id,'req-example-123');assert.equal(d.blocked_signal,signal);
+  assert.equal(d.stage,status===400?'http_error':'response_json');assert.ok(!JSON.stringify(d).includes(privateText));
+ }
+ await assert.rejects(readSummaryResponse(new Response('sensitive content '+privateText,{status:403})),e=>e.summaryDiagnostic.blocked_signal==='http_body_keyword'&&!JSON.stringify(e.summaryDiagnostic).includes(privateText));
+ await assert.rejects(readSummaryResponse(new Response('<html>'+privateText,{status:502})),e=>e.summaryDiagnostic.http_status===502&&e.summaryDiagnostic.response_format==='non_json');
+ await assert.rejects(readSummaryResponse(new Response(privateText,{status:200})),e=>e.summaryDiagnostic.stage==='response_json'&&!JSON.stringify(e.summaryDiagnostic).includes(privateText));
+});
+
+test('compaction records HTTP refusal metadata once without archive or retry',async()=>{
+ const {readSummaryResponse}=require('../alongside-context');const logs=[];let calls=0;
+ await assert.rejects(compact({messages:[{role:'user',content:'task'},...pair('old','中'.repeat(60000)),...pair('new','recent')],maxOutput:smallOutput,
+ archive:()=>assert.fail(),onSummaryError:d=>logs.push(d),summarize:async()=>{calls++;return readSummaryResponse(new Response(JSON.stringify({error:{code:'CONTENT_BLOCKED'}}),{status:400,headers:{'x-request-id':'req-test'}}));}}),e=>e.code==='SUMMARY_BLOCKED');
+ assert.equal(calls,1);assert.equal(logs.length,1);assert.equal(logs[0].http_status,400);assert.equal(logs[0].provider_code,'CONTENT_BLOCKED');assert.equal(logs[0].request_id,'req-test');
+});

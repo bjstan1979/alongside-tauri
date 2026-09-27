@@ -62,7 +62,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const client=contextClient(c,contextIdentity,options.session||state.session,requestCtrl.signal);
   let remainingSummaries=12;
   const reduce=async messages=>{
-    try{return await compact({messages,tools,maxOutput:Number(c.max_tokens)||16384,...client,maxCalls:remainingSummaries,
+    try{return await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...client,maxCalls:remainingSummaries,
       summarize:(input,settings)=>{remainingSummaries--;return client.summarize(input,settings);},onProgress:()=>options.onContextStatus?.(true)});}
     finally{options.onContextStatus?.(false);}
   };

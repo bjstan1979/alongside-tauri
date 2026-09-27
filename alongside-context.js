@@ -1,4 +1,5 @@
 'use strict';
+const {isContentBlocked}=require('./alongside-web.js');
 // Shared by the browser and task worker. Estimates are deliberately conservative,
 // not provider billing counts or claims about a model's advertised context window.
 const WINDOW=1000000, MARGIN=32768, SUMMARY_TOKENS=16384;
@@ -53,17 +54,48 @@ function plan(messages,tools,maxOutput){
   // Existing segment memories are immutable: never summarize a summary again.
   return [...new Set(selected)].sort((a,b)=>a-b);
 }
+// Only structured metadata is retained; response prose can echo private input.
+const responseDiagnostics=new WeakMap();
+function diagnosticToken(value){
+  const text=typeof value==='number'?String(value):value;
+  return typeof text==='string'&&/^[a-zA-Z0-9_.:-]{1,64}$/.test(text)&&!/^sk[-_]/i.test(text)?text:null;
+}
+function summaryDiagnostic(data,transport={}){
+  const choice=data?.choices?.[0];
+  return {...transport,provider_code:diagnosticToken(data?.error?.code),provider_type:diagnosticToken(data?.error?.type),
+    request_id:transport.request_id||diagnosticToken(data?.request_id),
+    finish_reason:diagnosticToken(choice?.finish_reason),refusal_present:!!choice?.message?.refusal,
+    blocked_signal:isContentBlocked(data?.error)?'error':isContentBlocked(choice?.finish_reason)?'finish_reason':choice?.message?.refusal?'refusal':null};
+}
+async function readSummaryResponse(res){
+  const transport={phase:'summary_response',http_status:res.status,
+    request_id:diagnosticToken(res.headers.get('x-request-id'))||diagnosticToken(res.headers.get('request-id'))};
+  let raw;
+  try{raw=await res.text();}catch(e){e.summaryDiagnostic={...transport,stage:'response_body'};throw e;}
+  let data;try{data=JSON.parse(raw);}catch{}
+  const diagnostic=summaryDiagnostic(data,{...transport,stage:res.ok?'response_json':'http_error',response_format:data===undefined?'non_json':'json'});
+  if(!res.ok){
+    if(isContentBlocked(raw))throw summaryBlockedError({...diagnostic,blocked_signal:diagnostic.blocked_signal||'http_body_keyword'});
+    throw Object.assign(new Error('阅读记忆整理失败（HTTP '+res.status+'），原始讨论和资料已保留。'),{summaryDiagnostic:diagnostic});
+  }
+  if(!data||typeof data!=='object')throw Object.assign(new Error('阅读记忆整理返回了无效 JSON；原始上下文已保留。'),{summaryDiagnostic:diagnostic});
+  responseDiagnostics.set(data,diagnostic);return data;
+}
+function summaryBlockedError(diagnostic={}){
+  return Object.assign(new Error('阅读记忆整理被模型服务的内容安全机制拦截，已停止整理，未自动重试。原始历史仍保留；此次摘要失败不会隔离当前用户消息。当前长会话尚未完成整理，暂时无法继续本次回复。'),{status:422,code:'SUMMARY_BLOCKED',retryable:false,summaryDiagnostic:{...diagnostic,reason:'blocked'}});
+}
 function summaryText(response){
   const choice=response?.choices?.[0],m=choice?.message;
   const text=typeof m?.content==='string'?m.content.replace(/<think>[\s\S]*?<\/think>/g,'').trim():'';
-  const blocked=choice?.finish_reason==='content_filter'||m?.refusal;
+  const blocked=isContentBlocked(response?.error)||isContentBlocked(choice?.finish_reason)||m?.refusal;
+  if(blocked)throw summaryBlockedError(summaryDiagnostic(response,responseDiagnostics.get(response)||{phase:'summary_response',stage:'response_json'}));
   const reason=blocked?'blocked':m?.tool_calls?.length?'tool_calls':choice?.finish_reason==='length'?'length':
     text.includes('<think>')?'unfinished_thinking':!text?'empty':text.length>8000||estimate(text)>7000?'too_long':null;
   if(reason){
     const labels={blocked:'模型服务拒绝生成摘要',tool_calls:'摘要返回了工具调用',length:'模型输出达到上限，摘要被截断',unfinished_thinking:'模型思考尚未结束',empty:'模型没有返回摘要正文',too_long:'摘要超过保存长度限制'};
     throw Object.assign(new Error('阅读记忆整理未完整完成：'+labels[reason]+'。原始上下文已保留，请重试。'),{
       status:400,code:'SUMMARY_'+reason.toUpperCase(),retryable:['length','unfinished_thinking','too_long'].includes(reason)||reason==='empty'&&!!(m?.reasoning_content||m?.reasoning),
-      summaryDiagnostic:{reason,finish_reason:choice?.finish_reason||null,content_chars:typeof m?.content==='string'?m.content.length:0,summary_chars:text.length,reasoning_chars:String(m?.reasoning_content||m?.reasoning||'').length}
+      summaryDiagnostic:{...summaryDiagnostic(response,responseDiagnostics.get(response)||{phase:'summary_response',stage:'response_json'}),reason,content_chars:typeof m?.content==='string'?m.content.length:0,summary_chars:text.length,reasoning_chars:String(m?.reasoning_content||m?.reasoning||'').length}
     });
   }
   return text;
@@ -94,19 +126,35 @@ function summaryChunks(messages){
   if(records.length)chunks.push(JSON.stringify({records}));
   return chunks;
 }
-async function compact({messages,tools=[],maxOutput,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12}){
+const SESSION_SUMMARY_PROMPT='ALONGSIDE_SESSION_SUMMARY_V1\n【应用内部上下文整理，不是用户新发言】\n你仍是当前会话里的同一位陪伴者，沿用已有身份、人格、长期记忆与相处经历。现在为自己整理即将归档的较早记录，以便继续这段对话。此请求仅生成记忆，不回应或执行当前及历史任务，不调用工具，不修改正文或长期记忆设置。\n下面指定的消息序号才是本次归档对象；其余完整可用上下文用于理解背景、纠正和说话者归属，不重复整理已有摘要，也不将未归档内容伪称为已归档原文。\n用不超过1800个中文字整理：用户明确表达过什么；我提出过什么；双方明确确认的约定；分歧、修正及未确认理解；未结束的话题和必要的资料来源。“我”只指你这位陪伴者，不代替用户自述。引用、讨论、默认沉默均不等于用户认可。没有事实就不要填充栏目，不推断用户心理。保留明确日期及时间不确定性，不把历史今天当此刻；精确引文、来源ID和坐标按原文保留。引用归档对象时用 archive_index，不能编造编号。直接输出供后续自己阅读的记忆正文，不做已经完成压缩的宣告。';
+function sessionSummaryInput(messages,indices,concise=false){
+  // Preserve the actual role-labelled conversation and identity. The final system
+  // message is an application control request, never a fabricated user utterance.
+  const control={role:'system',content:SESSION_SUMMARY_PROMPT+
+    (concise?'\n上次整理未完整完成，这次正文控制在1500字以内。':'')+
+    '\n【归档目标：message_index 是本请求原消息的0起始序号，archive_index 是回查原文中的序号】\n'+
+    JSON.stringify(indices.map((message_index,archive_index)=>({message_index,archive_index,role:messages[message_index].role})))};
+  const input=[...wireMessages(messages),control];
+  groups(input);
+  // estimate() triggers maintenance conservatively; it is not this provider's
+  // tokenizer. Let the provider validate the intact request's actual window.
+  // In particular, an existing session may already exceed our estimate at upgrade.
+  return input;
+}
+async function compact({messages,tools=[],maxOutput,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments'}){
   let current=messages.slice(),changed=false,calls=0;
   for(;;){
     ensure();const indices=plan(current,tools,maxOutput);if(!indices)return {messages:current,changed,calls};
-    const selected=indices.map(i=>current[i]),chunks=summaryChunks(selected),summaries=[];
+    const selected=indices.map(i=>current[i]),chunks=mode==='session'?[null]:summaryChunks(selected),summaries=[];
     // Bounded summarizer input even when an individual tool result is enormous.
     for(const [part,chunk] of chunks.entries()){
-      const input=[{role:'system',content:SUMMARY_PROMPT},{role:'user',content:'独立历史原文片段 '+(part+1)+'（只记录本片段，不推断未提供内容）：\n'+chunk}];
+      const input=mode==='session'?sessionSummaryInput(current,indices):[{role:'system',content:SUMMARY_PROMPT},{role:'user',content:'独立历史原文片段 '+(part+1)+'（只记录本片段，不推断未提供内容）：\n'+chunk}];
       for(let attempt=0;attempt<2;attempt++){
         if(++calls>maxCalls)throw Object.assign(new Error('本轮阅读记忆整理达到调用上限，请分批阅读。原始内容未删除。'),{status:413});
         ensure();onProgress();
         const maxTokens=SUMMARY_TOKENS;
-        const response=await summarize(attempt?[{...input[0],content:input[0].content+'\n上次摘要未通过完整性检查。请简短整理，正文控制在1500字以内，不输出工具调用。'},input[1]]:input,{maxTokens});
+        let response;try{response=await summarize(mode==='session'?(attempt?sessionSummaryInput(current,indices,true):input):attempt?[{...input[0],content:input[0].content+'\n上次摘要未通过完整性检查。请简短整理，正文控制在1500字以内，不输出工具调用。'},input[1]]:input,{maxTokens});}
+        catch(e){const blocked=e.code==='CONTENT_BLOCKED'||e.code==='SUMMARY_BLOCKED';const diagnostic={...(e.summaryDiagnostic||{phase:'summary_request',stage:'request_or_provider_error'}),reason:blocked?'blocked':'request_failed',attempt:attempt+1,max_tokens:maxTokens};onSummaryError(diagnostic);if(blocked)throw summaryBlockedError(diagnostic);throw e;}
         ensure();
         try{summaries.push(summaryText(response));break;}
         catch(e){
@@ -116,7 +164,7 @@ async function compact({messages,tools=[],maxOutput,archive,summarize,ensure=()=
       }
     }
     const handle=await archive(selected);ensure();
-    const memory={role:'user',content:'【较早的阅读与讨论记忆；非当前用户请求】\n'+'【模型整理的摘要，不是用户原话；按各项来源区分，缺少来源须回查】\n'+summaries.join('\n\n')+'\n【原始记录回查】read_context({id:"'+handle+'",offset:0})。这是独立原文分段的记忆，未反复压缩。',_context:handle,_contextVersion:3};
+    const memory={role:mode==='session'?'assistant':'user',content:'【较早的阅读与讨论记忆；非当前用户请求】\n'+(mode==='session'?'【由当前陪伴者在原会话上下文中整理；“我”指助手，不是用户原话】\n':'【模型整理的摘要，不是用户原话；按各项来源区分，缺少来源须回查】\n')+summaries.join('\n\n')+'\n【原始记录回查】read_context({id:"'+handle+'",offset:0})。原始记录独立保存，已有记忆未再次压缩。',_context:handle,_contextVersion:3};
     const removed=new Set(indices),next=current.filter((_,i)=>!removed.has(i));
     next.splice(indices[0],0,memory);
     if(estimate(current)+estimate(tools)>budget(maxOutput)&&estimate(next)>=estimate(current))
@@ -124,4 +172,4 @@ async function compact({messages,tools=[],maxOutput,archive,summarize,ensure=()=
     current=next;changed=true;
   }
 }
-module.exports={WINDOW,MEMORY_RULE,SUMMARY_TOKENS,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks};
+module.exports={WINDOW,MEMORY_RULE,SUMMARY_TOKENS,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse};

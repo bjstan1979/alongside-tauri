@@ -216,7 +216,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       for(;;){
         ensure();
         if(!cp.pending&&!cp.final){
-        const reduced=await compact({messages,tools:availableTools(t),maxOutput:t.max_output_tokens,ensure,
+        const reduced=await compact({messages,mode:'segments',tools:availableTools(t),maxOutput:t.max_output_tokens,ensure,
           archive:async selected=>contextStore.archive(t.user,t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,selected),
           onSummaryError:details=>log('context-summary',JSON.stringify(details)),
           summarize:async (input,{maxTokens=SUMMARY_TOKENS}={})=>{

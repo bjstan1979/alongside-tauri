@@ -78,7 +78,7 @@ function installContext({db,route,json,readBody}){
     if(!Number.isSafeInteger(b.version)||b.version<0||!Number.isSafeInteger(b.last_id)||b.last_id<0||!Array.isArray(b.messages)||b.messages.length>20000)bad('阅读记忆版本无效。');
     for(const m of b.messages){
       if(!m||!['user','assistant','tool'].includes(m.role)||!(m.content===null||typeof m.content==='string'||Array.isArray(m.content)))bad('阅读记忆消息格式无效。');
-      if(m._context&&(m.role!=='user'||typeof m._context!=='string'||!db.prepare('SELECT 1 FROM context_archives WHERE id=? AND user=? AND note_uid=? AND scope=?').get(m._context,USER,b.note_uid,'chat:'+b.session)))bad('阅读记忆回查来源无效。');
+      if(m._context&&(!['user','assistant'].includes(m.role)||typeof m._context!=='string'||!db.prepare('SELECT 1 FROM context_archives WHERE id=? AND user=? AND note_uid=? AND scope=?').get(m._context,USER,b.note_uid,'chat:'+b.session)))bad('阅读记忆回查来源无效。');
     }
     groups(b.messages);
     const last=db.prepare('SELECT max(id) n FROM messages WHERE user=? AND session=?').get(USER,b.session).n||0;if(b.last_id>last)bad('阅读记忆进度无效。');

@@ -4,8 +4,7 @@ import { apiFetch } from './bridge.js';
 import { dlogErr } from './logging.js';
 import { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } from './model-config.js';
 import { state, workspaceScope } from './state.js';
-import webContract from '../../alongside-web.js';
-const {compact,wireMessages,MEMORY_RULE,SUMMARY_TOKENS}=context;
+const {compact,wireMessages,MEMORY_RULE,SUMMARY_TOKENS,readSummaryResponse}=context;
 const pendingExclusions=new Map();
 async function contextJSON(path,options={}){
   const r=await apiFetch('/api/context'+path,options),data=await r.json();
@@ -22,8 +21,7 @@ function contextClient(c,identity,session,signal){
     onSummaryError:details=>dlogErr('context-summary',JSON.stringify(details)),
     summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
       ensure();const res=await apiFetch(modelEndpoint(c),{method:'POST',headers:modelHeaders(c),signal,timeoutMs:180000,body:JSON.stringify({model:c.model,...modelThinkingParams(c),messages:modelMessages(c,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
-      if(!res.ok){const detail=await res.text();if(webContract.isContentBlocked(detail))throw Object.assign(new Error('阅读记忆整理触发内容安全拦截。'),{code:'CONTENT_BLOCKED'});throw new Error('阅读记忆整理失败（HTTP '+res.status+'），原始讨论和资料已保留。');}
-      const data=await res.json();ensure();return data;
+      const data=await readSummaryResponse(res);ensure();return data;
     },
   };
 }

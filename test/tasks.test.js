@@ -405,3 +405,27 @@ test('archived-session wake continues its original history after a fresh convers
   assert.equal(f.db.prepare("SELECT count(*) n FROM messages WHERE session='fresh-session'").get().n,0);
   assert.equal(f.db.prepare("SELECT text FROM messages WHERE role='assistant' AND session='alice-session'").get().text,'旧会话的定时回应');
 });
+
+test('wake uses bounded role-labelled segment summaries with the raised output budget',async t=>{
+  let summaries=0;
+  const f=fixture(t,{mainSession:true,generate:async(_u,b)=>{
+    if(b.messages[0]?.content?.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V2')){
+      summaries++;assert.equal(b.messages.length,2);assert.equal(b.tools,undefined);assert.equal(b.max_tokens,16384);
+      const records=JSON.parse(b.messages[1].content.slice(b.messages[1].content.indexOf('\n')+1)).records;
+      assert.ok(records.every(r=>r.role&&Number.isInteger(r.message_index)));
+      return final('用户明确喜欢观星；助手建议尚未确认。');
+    }
+    assert.match(b.messages[0].content,/星河/);assert.match(b.messages[0].content,/喜欢观星/);
+    assert.ok(b.messages.some(m=>m.content?.includes('模型整理的摘要，不是用户原话')));
+    return final('继续讨论未确认的安排。');
+  }});
+  f.db.exec("INSERT INTO companion_profiles VALUES('alice','alice-note','星河','简短具体');INSERT INTO companion_memories VALUES('alice','alice-note','用户明确说喜欢观星');");
+  const insert=f.db.prepare("INSERT INTO messages(user,session,role,text,meta) VALUES('alice','alice-session',?,?,?)");
+  for(let i=0;i<7;i++){
+    insert.run('user','用户原话'+i+'甲'.repeat(31000),'{}');
+    insert.run('assistant','助手建议'+i+'乙'.repeat(31000),JSON.stringify({kind:'response'}));
+  }
+  const a=await f.create({execution_mode:'wake',max_output_tokens:16384});await f.worker.tick();
+  const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(run.status,'completed',run.error);assert.ok(summaries>0);
+});
