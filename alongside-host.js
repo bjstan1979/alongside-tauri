@@ -3385,57 +3385,6 @@
     lastMax = bThread.scrollHeight - bThread.clientHeight;
   }
 
-  // src/host/model-config.js
-  function cfg() {
-    try {
-      return JSON.parse(localStorage.getItem("alongside.cfg") || "{}");
-    } catch (e) {
-      return {};
-    }
-  }
-  function useRealAPI() {
-    const c = cfg();
-    if (c.provider === "antigravity") return !!c.model;
-    return !!(c.base && c.key && c.model);
-  }
-  function modelEndpoint(c) {
-    return c.provider === "antigravity" ? "/api/antigravity/chat/completions" : c.base.replace(/\/$/, "") + "/chat/completions";
-  }
-  function modelHeaders(c) {
-    return { "Content-Type": "application/json", ...c.provider === "antigravity" ? {} : { Authorization: "Bearer " + c.key } };
-  }
-  function modelThinkingParams(c) {
-    return ["low", "medium", "high"].includes(c.reasoning_effort) ? { reasoning_effort: c.reasoning_effort } : {};
-  }
-  function modelMessages(c, messages) {
-    if (c.provider === "antigravity") return messages;
-    const out = [];
-    let images = [];
-    const flush = () => {
-      if (images.length) {
-        out.push({ role: "user", content: [{ type: "text", text: "\u4E0A\u9762\u8BFB\u53D6\u5DE5\u5177\u8FD4\u56DE\u7684\u56FE\u7247\u5185\u5BB9\uFF1A" }, ...images] });
-        images = [];
-      }
-    };
-    for (const m of messages) {
-      if (m.role !== "tool") flush();
-      if (m.role === "tool" && Array.isArray(m.content)) {
-        images.push(...m.content.filter((p) => p.type === "image_url"));
-        out.push({ ...m, content: m.content.filter((p) => p.type === "text").map((p) => p.text).join("\n") });
-      } else out.push(m.tool_calls ? { ...m, tool_calls: m.tool_calls.map(({ id, type, function: fn }) => ({ id, type, function: fn })) } : m);
-    }
-    flush();
-    return out;
-  }
-  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
-    get cfg() {
-      return cfg;
-    },
-    get modelThinkingParams() {
-      return modelThinkingParams;
-    }
-  });
-
   // src/host/message-outbox.js
   var prefix = "alongside.message-outbox.v1.";
   var volatile = /* @__PURE__ */ new Map();
@@ -3553,6 +3502,57 @@
   }
   window.addEventListener("online", () => flushMessages().catch(() => {
   }));
+
+  // src/host/model-config.js
+  function cfg() {
+    try {
+      return JSON.parse(localStorage.getItem("alongside.cfg") || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+  function useRealAPI() {
+    const c = cfg();
+    if (c.provider === "antigravity") return !!c.model;
+    return !!(c.base && c.key && c.model);
+  }
+  function modelEndpoint(c) {
+    return c.provider === "antigravity" ? "/api/antigravity/chat/completions" : c.base.replace(/\/$/, "") + "/chat/completions";
+  }
+  function modelHeaders(c) {
+    return { "Content-Type": "application/json", ...c.provider === "antigravity" ? {} : { Authorization: "Bearer " + c.key } };
+  }
+  function modelThinkingParams(c) {
+    return ["low", "medium", "high"].includes(c.reasoning_effort) ? { reasoning_effort: c.reasoning_effort } : {};
+  }
+  function modelMessages(c, messages) {
+    if (c.provider === "antigravity") return messages;
+    const out = [];
+    let images = [];
+    const flush = () => {
+      if (images.length) {
+        out.push({ role: "user", content: [{ type: "text", text: "\u4E0A\u9762\u8BFB\u53D6\u5DE5\u5177\u8FD4\u56DE\u7684\u56FE\u7247\u5185\u5BB9\uFF1A" }, ...images] });
+        images = [];
+      }
+    };
+    for (const m of messages) {
+      if (m.role !== "tool") flush();
+      if (m.role === "tool" && Array.isArray(m.content)) {
+        images.push(...m.content.filter((p) => p.type === "image_url"));
+        out.push({ ...m, content: m.content.filter((p) => p.type === "text").map((p) => p.text).join("\n") });
+      } else out.push(m.tool_calls ? { ...m, tool_calls: m.tool_calls.map(({ id, type, function: fn }) => ({ id, type, function: fn })) } : m);
+    }
+    flush();
+    return out;
+  }
+  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+    get cfg() {
+      return cfg;
+    },
+    get modelThinkingParams() {
+      return modelThinkingParams;
+    }
+  });
 
   // src/host/task-session.js
   var client_id = (() => {
@@ -18510,10 +18510,36 @@ ${md2}
       state.activeRequest = newId("req");
       try {
         await acquireTaskForeground();
+        const scope = workspaceScope.capture({ document: false }), who = bridgeToken();
+        clearTimeout(dbSaveTimer);
+        await flushMessages(scope.session);
+        const saved = await toolSaveNote(null, true);
+        if (!/^(已保存|已更新)/.test(saved)) throw new Error(saved);
+        if (!scope.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u672A\u5207\u6362\u5F53\u524D\u5BF9\u8BDD\u3002");
+        await syncSessionPointer();
+        const body2 = JSON.stringify({ action: "restart", note_uid: scope.noteUid, session: scope.session, expected_version: state.noteVersion, next_session: newId("s") });
+        let response;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            response = await apiFetch("/api/session", { method: "POST", body: body2 });
+            break;
+          } catch (e) {
+            if (attempt || !scope.current() || who !== bridgeToken()) throw e;
+          }
+        }
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "\u65B0\u4F1A\u8BDD\u521B\u5EFA\u5931\u8D25");
+        if (!scope.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u65B0\u4F1A\u8BDD\u7559\u5728\u539F\u7B14\u8BB0\u3002");
+        state.workspaceGeneration++;
+        setSession(result.session);
+        state.noteVersion = result.version;
+        persistCurrentWorkspace();
+        clearBubbleThread("\u5DF2\u5F00\u542F\u65B0\u4F1A\u8BDD\uFF0C\u6B63\u5728\u91CD\u65B0\u9605\u8BFB\u5F53\u524D\u9875\u3002\u6B64\u524D\u7684\u76F8\u5904\u8BB0\u5F55\u4ECD\u53EF\u5728\u201C\u6765\u8DEF\u201D\u56DE\u770B\u3002");
+        await acquireTaskForeground();
         hideRef();
         updateWatch();
         if (useRealAPI()) {
-          const prompt = "\u8BF7\u7ED3\u5408\u6211\u4EEC\u6B64\u524D\u7684\u8BA8\u8BBA\uFF0C\u91CD\u65B0\u8BFB\u53D6\u5F53\u524D\u9875\u7684\u6700\u65B0\u6B63\u6587\uFF0C\u7528\u4E24\u4E09\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u770B\u5230\u7684\u6838\u5FC3\u5185\u5BB9\u548C\u503C\u5F97\u7EE7\u7EED\u60F3\u7684\u5730\u65B9\uFF1B\u4E0D\u8981\u4FEE\u6539\u6B63\u6587\u3002";
+          const prompt = "\u8FD9\u662F\u540C\u4E00\u4F4D\u966A\u4F34\u8005\u7684\u65B0\u4F1A\u8BDD\u3002\u8BF7\u91CD\u65B0\u8BFB\u53D6\u5F53\u524D\u9875\u7684\u6700\u65B0\u6B63\u6587\uFF0C\u7528\u4E24\u4E09\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u770B\u5230\u7684\u6838\u5FC3\u5185\u5BB9\u548C\u503C\u5F97\u7EE7\u7EED\u60F3\u7684\u5730\u65B9\uFF1B\u4E0D\u8981\u4FEE\u6539\u6B63\u6587\u3002";
           await logExchange("user", { text: prompt, meta: { kind: "request", readOnly: true } });
           await aiRespond(prompt, null, { readOnly: true });
         } else {

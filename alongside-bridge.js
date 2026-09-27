@@ -842,10 +842,31 @@ route("GET", "/api/messages", async ({ u, res, USER }) => {
 });
 // 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
 route("POST", "/api/session", async ({ req, res, USER }) => {
-  const { action, session, note_uid, activate = true } = JSON.parse(await readBody(req));
+  const { action, session, note_uid, activate = true, expected_version, next_session } = JSON.parse(await readBody(req));
   if(note_uid != null && !/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(String(note_uid)))
     return json(res, 400, { error:"invalid note_uid" });
   const putState = (key, value) => db.prepare("INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key + USER, value);
+  if(action === "restart"){
+    const note=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,String(note_uid||''));
+    if(!note)return json(res,404,{error:'当前笔记尚未保存。'});
+    if(typeof next_session!=='string'||!/^s-[a-zA-Z0-9-]{12,100}$/.test(next_session)||next_session===session)return json(res,400,{error:'新会话标识无效。'});
+    // Retrying an acknowledgement lost after commit must not create another session.
+    if(note.session===next_session)return json(res,200,{session:next_session,note_uid,version:note.version});
+    if(note.session!==session||note.version!==expected_version)return json(res,409,{error:'笔记或会话已变化，请重新读取后再试。'});
+    for(const value of [session,next_session]){
+      const binding=db.prepare('SELECT note_uid FROM context_bindings WHERE user=? AND session=?').get(USER,value);
+      if(binding&&binding.note_uid!==note_uid)return json(res,409,{error:'会话已属于另一篇笔记。'});
+    }
+    if(db.prepare('SELECT 1 FROM messages WHERE user=? AND session=?').get(USER,next_session)||db.prepare('SELECT 1 FROM context_bindings WHERE user=? AND session=?').get(USER,next_session))return json(res,409,{error:'请使用全新的会话标识。'});
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      for(const value of [session,next_session])db.prepare('INSERT OR IGNORE INTO context_bindings(user,session,note_uid) VALUES(?,?,?)').run(USER,value,note_uid);
+      db.prepare('UPDATE notes SET session=?,version=version+1 WHERE user=? AND note_uid=?').run(next_session,USER,note_uid);
+      putState('cur_session_',next_session);putState('cur_note_uid_',note_uid);
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
+    return json(res,200,{session:next_session,note_uid,version:note.version+1});
+  }
   if(action === "new"){
     const s = "s-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex");
     if(activate !== false){

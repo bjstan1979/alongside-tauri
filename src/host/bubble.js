@@ -1,13 +1,15 @@
 // bubble: host-page module. See docs/host-modules.md for ownership and startup.
+import {apiFetch,bridgeToken} from './bridge.js';
+import {flushMessages} from './message-outbox.js';
 import {acquireTaskForeground} from './task-session.js';
 import { noModelNotice, aiRespond } from './chat.js';
 import { $, bInput, bubble, orb, showToast } from './dom.js';
 import { beginGenerating, finishGenerating } from './generation.js';
 import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
-import { logExchange, newId } from './sessions.js';
-import { state } from './state.js';
-import { updateWatch } from './workspace.js';
+import { clearBubbleThread, logExchange, newId, setSession, syncSessionPointer } from './sessions.js';
+import { state, workspaceScope } from './state.js';
+import { dbSaveTimer, persistCurrentWorkspace, toolSaveNote, updateWatch } from './workspace.js';
 
 let materialPlacement=null;
 import { relayoutPaper } from './layout.js';
@@ -167,18 +169,38 @@ export function bindBubble(){
     if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggleBubble(); }
   });
   $("#minBtn").addEventListener("click", ()=> bubble.ownerDocument!==document ? bubble.ownerDocument.defaultView.close() : toggleBubble(false));
-  /* 重读正文，不更换会话或清除对话。 */
+  /* 新会话重读当前页；旧会话保留在同一陪伴者的来路中。 */
   $("#refreshBtn").addEventListener("click", async ()=>{
     if(state.generating||state.turningPage||state.switchingWorkspace) return;
     beginGenerating();
     state.activeTurn=newId('turn');state.activeRequest=newId('req');
     try{
       await acquireTaskForeground();
+      const scope=workspaceScope.capture({document:false}),who=bridgeToken();
+      clearTimeout(dbSaveTimer);
+      await flushMessages(scope.session);
+      const saved=await toolSaveNote(null,true);
+      if(!/^(已保存|已更新)/.test(saved))throw new Error(saved);
+      if(!scope.current()||who!==bridgeToken())throw new Error('笔记已变化，未切换当前对话。');
+      await syncSessionPointer();
+      const body=JSON.stringify({action:'restart',note_uid:scope.noteUid,session:scope.session,expected_version:state.noteVersion,next_session:newId('s')});
+      let response;
+      for(let attempt=0;attempt<2;attempt++){
+        try{response=await apiFetch('/api/session',{method:'POST',body});break;}catch(e){if(attempt||!scope.current()||who!==bridgeToken())throw e;}
+      }
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'新会话创建失败');
+      if(!scope.current()||who!==bridgeToken())throw new Error('笔记已切换，新会话留在原笔记。');
+      state.workspaceGeneration++;
+      setSession(result.session);state.noteVersion=result.version;
+      persistCurrentWorkspace();
+      clearBubbleThread('已开启新会话，正在重新阅读当前页。此前的相处记录仍可在“来路”回看。');
+      await acquireTaskForeground();
       hideRef();
       updateWatch();
       // 点按“重新阅读”是用户的明确邀请，按本篇意图回应。
       if(useRealAPI()){
-        const prompt='请结合我们此前的讨论，重新读取当前页的最新正文，用两三句话说说你看到的核心内容和值得继续想的地方；不要修改正文。';
+        const prompt='这是同一位陪伴者的新会话。请重新读取当前页的最新正文，用两三句话说说你看到的核心内容和值得继续想的地方；不要修改正文。';
         await logExchange('user',{text:prompt,meta:{kind:'request',readOnly:true}});
         await aiRespond(prompt,null,{readOnly:true});
       } else {
