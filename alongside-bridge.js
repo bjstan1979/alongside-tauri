@@ -13,6 +13,7 @@ const DocumentCodec = require('./alongside-core.js');
 const {installReferences} = require('./alongside-references.js');
 const {installTasks} = require('./alongside-tasks.js');
 const {installFerment} = require('./alongside-ferment.js');
+const {installSkills}=require('./alongside-skills.js');
 const {installProtection} = require('./alongside-protection.js');
 const {installMigrate, adoptPending} = require('./alongside-migrate.js');
 const {installContext} = require('./alongside-context-store.js');
@@ -648,6 +649,7 @@ route('POST','/api/note-pages/delete',async({req,res,USER})=>{
   }catch(e){db.exec('ROLLBACK');throw e;}
 });
 installReferences({db,route,readBody,json});
+const skills=installSkills({db,route,readBody,json,root:DATA});
 installContext({db,route,readBody,json});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
@@ -1427,7 +1429,7 @@ for(const {server, protocol, port} of listeners){
 }
 /* 退出时回收后台设施：保护定时器与备份 worker、任务调度定时器与运行中任务中止。
    两个安装器都返回 close()，此前未接线；SIGKILL 之外的所有退出路径都会走到。 */
-const shutdown=()=>{try{protection.close();}catch(e){}try{tasks.close();}catch(e){}};
+const shutdown=()=>{try{skills.close();}catch(e){}try{protection.close();}catch(e){}try{tasks.close();}catch(e){}};
 process.once('exit',shutdown);
 process.once('SIGTERM',()=>{shutdown();process.exit(0);});
 process.once('SIGINT',()=>{shutdown();process.exit(0);});

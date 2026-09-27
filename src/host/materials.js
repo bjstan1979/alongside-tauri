@@ -1,3 +1,4 @@
+import {loadSkillLibrary} from './skills.js';
 import { $,askConfirm,el,showToast } from './dom.js';
 import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
 import { state,workspaceScope } from './state.js';
@@ -41,9 +42,11 @@ function setOpen(open){
 function switchView(next){
   if(next!=='form')invalidateTaskForm();
   closeReader();readerSequence++;view=next;openedRun=null;runSignature='';
-  for(const [id,type]of [['materialsListView','materials'],['tasksListView','tasks'],['taskForm','form'],['taskRunView','run']])$('#'+id).hidden=type!==view;
+  for(const [id,type]of [['materialsListView','materials'],['tasksListView','tasks'],['skillsListView','skills'],['taskForm','form'],['taskRunView','run']])$('#'+id).hidden=type!==view;
+  $('#skillsTab').setAttribute('aria-pressed',String(next==='skills'));
+  if(next==='skills')loadSkillLibrary();
   $('#materialsTab').setAttribute('aria-pressed',String(next==='materials'));
-  $('#tasksTab').setAttribute('aria-pressed',String(next!=='materials'));
+  $('#tasksTab').setAttribute('aria-pressed',String(['tasks','form','run'].includes(next)));
 }
 function scopeChanged(){
   if(owner===identity())return false;
@@ -278,13 +281,15 @@ export function bindMaterials(){
   });
   $('#materialsPanel').appendChild($('#referenceReader'));
   const open=tab=>{scopeChanged();setOpen(true);switchView(tab);refreshReferences().catch(e=>{$('#materialsStatus').textContent=e.message;});};
+  document.addEventListener('alongside:open-skills',()=>open('skills'));
   document.addEventListener('alongside:open-materials',()=>open('materials'));
   document.addEventListener('alongside:close-materials',()=>setOpen(false));
   document.addEventListener('alongside:materials',e=>{scopeChanged();materials=e.detail;renderMaterials();});
-  document.addEventListener('alongside:reader-open',e=>{view='reader';setOpen(true);for(const selector of ['#materialsListView','#tasksListView','#taskForm','#taskRunView'])$(selector).hidden=true;readerActions(e.detail).catch(err=>{$('#materialsStatus').textContent=err.message;});});
-  document.addEventListener('alongside:reader-closed',()=>{readerSequence++;if(view==='reader'){view='materials';$('#materialsListView').hidden=false;$('#materialsTab').setAttribute('aria-pressed','true');$('#tasksTab').setAttribute('aria-pressed','false');}});
+  document.addEventListener('alongside:reader-open',e=>{view='reader';setOpen(true);for(const selector of ['#skillsListView','#materialsListView','#tasksListView','#taskForm','#taskRunView'])$(selector).hidden=true;readerActions(e.detail).catch(err=>{$('#materialsStatus').textContent=err.message;});});
+  document.addEventListener('alongside:reader-closed',()=>{readerSequence++;if(view==='reader'){view='materials';$('#materialsListView').hidden=false;$('#materialsTab').setAttribute('aria-pressed','true');$('#tasksTab').setAttribute('aria-pressed','false');$('#skillsTab').setAttribute('aria-pressed','false');}});
   $('#materialsClose').addEventListener('click',()=>setOpen(false));
   $('#materialsReopen').addEventListener('click',()=>setOpen(true));
+  $('#skillsTab').addEventListener('click',()=>switchView('skills'));
   $('#materialsTab').addEventListener('click',()=>switchView('materials'));$('#tasksTab').addEventListener('click',()=>switchView('tasks'));
   $('#materialsFilter').addEventListener('input',renderMaterials);$('#materialsUpload').addEventListener('click',()=>$('#referenceFile').click());
   $('#taskNew').addEventListener('click',()=>newTask().catch(e=>showToast(e.message)));

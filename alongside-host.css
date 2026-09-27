@@ -3153,6 +3153,108 @@ button[aria-disabled=true] {
     scroll-behavior: auto !important;
   }
 }
+.skill-heading {
+  font-size: 17px;
+  margin: 10px 0;
+}
+.skill-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.skill-card[hidden] {
+  display: none;
+}
+.skill-card h4 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+.skill-card summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.skill-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  min-height: 32px;
+}
+.skill-toggle input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.skill-settings {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.skill-settings select,
+.skill-search {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+}
+.skill-search {
+  box-sizing: border-box;
+  width: 100%;
+  font-size: 15px;
+}
+.skill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.skill-actions button,
+#skillSave {
+  min-height: 40px;
+}
+.skill-output {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font: 13px/1.6 var(--mono,monospace);
+  max-height: 360px;
+  overflow: auto;
+}
+.skill-output:empty {
+  display: none;
+}
+#externalHistory {
+  padding: 18px;
+  overflow: auto;
+  min-height: 0;
+}
+#externalHistory[hidden] {
+  display: none;
+}
+#externalHistorySearch .row {
+  display: flex;
+  gap: 8px;
+}
+#externalHistoryQuery {
+  flex: 1;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.companion-history-tabs {
+  flex-wrap: wrap;
+}
 
 /* src/host/chat-markdown.css */
 .b-row,

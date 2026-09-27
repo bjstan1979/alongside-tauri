@@ -48,3 +48,6 @@ migrate-export/
 .migrate-pending*
 .pre-migrate-*
 .migrate-corrupt-*
+
+# Companion command workspaces (local skill data)
+.skill-workspaces/

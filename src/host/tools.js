@@ -1,3 +1,4 @@
+import {skillTool} from './skills.js';
 // tools: host-page module. See docs/host-modules.md for ownership and startup.
 import { AGREEMENT_FIELDS, saveNoteAgreement } from './agreement.js';
 import { apiFetch, generateImageAtBridge } from './bridge.js';
@@ -23,6 +24,13 @@ import { rememberWorkspaceSnapshot, saveAll, toolSaveNote, updateWatch, workspac
   （那是按工作流组织的政策散文，顺序与措辞经过实调校，不随注册表机械派生）。
    各 run 的返回形状与错误文案是协议的一部分，回归测试依赖，不得随意改动。 */
 const TOOL_REGISTRY = {
+  list_skills:{schema:{"description": "查看本陪伴者的技能目录、启用状态及运行环境。", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}},run:a=>skillTool('list_skills',a)},
+  read_skill:{schema:{"description": "按需读取已启用技能说明、脚本或参考文本，先读 SKILL.md。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "resource": {"type": "string"}, "offset": {"type": "integer"}}, "required": ["id"], "additionalProperties": false}},run:a=>skillTool('read_skill',a)},
+  check_skill:{schema:{"description": "检查技能需要的本机程序是否可用。", "parameters": {"type": "object", "properties": {"skill_id": {"type": "string"}, "programs": {"type": "array", "items": {"type": "string"}}}, "required": ["skill_id", "programs"], "additionalProperties": false}},run:a=>skillTool('check_skill',a)},
+  run_skill_command:{schema:{"description": "按已启用技能执行通用本地命令。程序与参数分别传入；shell 命令须明确调用 bash/pwsh。默认等待用户在技能库确认，尚未执行；已启动需查状态确认退出码。命令以系统用户权限运行。", "parameters": {"type": "object", "properties": {"skill_id": {"type": "string"}, "program": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}}, "cwd": {"type": "string", "enum": ["skill", "workspace"]}, "stdin": {"type": "string"}, "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 300000}}, "required": ["skill_id", "program", "args"], "additionalProperties": false}},run:a=>skillTool('run_skill_command',a)},
+  skill_command_status:{schema:{"description": "读取执行状态和输出；running 可等待最多10秒，next 非空时继续分页。completed 且 exit_code=0 才表示成功。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "wait_ms": {"type": "integer", "minimum": 0, "maximum": 10000}, "offset": {"type": "integer"}}, "required": ["id"], "additionalProperties": false}},run:a=>skillTool('skill_command_status',a)},
+  cancel_skill_command:{schema:{"description": "取消待确认命令或停止正在运行的命令。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"], "additionalProperties": false}},run:a=>skillTool('cancel_skill_command',a)},
+  recall_skill_runs:{schema:{"description": "搜索本陪伴者的技能执行经历，用记录 id 查询详情。", "parameters": {"type": "object", "properties": {"q": {"type": "string"}, "before": {"type": "integer"}}, "required": [], "additionalProperties": false}},run:a=>skillTool('recall_skill_runs',a)},
   task_status:{schema:taskTools.taskStatusSchema,run:args=>taskAgentTool(args,true)},
   task_manage:{schema:taskTools.taskManageSchema,run:args=>taskAgentTool(args)},
   read_page:{schema:{description:'读取同一本笔记的页目录、指定页原文，或query搜索所有页。不翻动用户的页面。当前页以屏幕正文为准；旧页块ID不得用于当前页修改。',parameters:{type:'object',properties:{page_id:{type:'string'},query:{type:'string'},offset:{type:'integer',minimum:0}}}},run:readNotePage},
