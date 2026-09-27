@@ -38,12 +38,12 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     const seed=async(start,count,padding='')=>{for(let i=start;i<start+count;i++)for(const role of ['user','assistant'])await api('messages',{session,role,text:role==='user'?'原始证据甲 '+i+'：第二章，不是第一章。'+padding:'解释 '+i,turn_id:'seed-'+i,meta:{kind:role==='user'?'user':'response'}});};
     const ask=async text=>{if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);};
     await seed(0,100);await ask('请记住我的修正');assert.equal(summaryCount,0);assert.match(await page.locator('#bThread').innerText(),/记住了/);
-    for(let i=0;i<100;i++)assert.ok(requests.at(-1).messages.some(m=>m.content==='原始证据甲 '+i+'：第二章，不是第一章。'));
+    for(let i=0;i<100;i++)assert.ok(requests.at(-1).messages.some(m=>m.content?.split('\n【历史消息')[0]==='原始证据甲 '+i+'：第二章，不是第一章。'));
     let snapshot=await api('context?'+new URLSearchParams({note_uid:uid,session}));assert.equal(snapshot.version,0);
     const legacy=await api('context/archive',{note_uid:uid,session,messages:[{role:'user',content:'原始证据甲 0'}]});
     await api('context/view',{note_uid:uid,session,version:0,last_id:snapshot.last_id,messages:[{role:'user',content:'旧的模糊摘要',_context:legacy.id}]});
     const originals=await api('messages?limit=1000&session='+encodeURIComponent(session));assert.equal(originals.messages.filter(m=>m.turn_id?.startsWith('seed-')).length,200);
-    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('继续讨论');assert.equal(summaryCount,0);assert.ok(requests.at(-1).messages.some(m=>m.content==='原始证据甲 0：第二章，不是第一章。'));assert.ok(!requests.at(-1).messages.some(m=>m.content==='旧的模糊摘要'));
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('继续讨论');assert.equal(summaryCount,0);assert.ok(requests.at(-1).messages.some(m=>m.content?.split('\n【历史消息')[0]==='原始证据甲 0：第二章，不是第一章。'));assert.ok(!requests.at(-1).messages.some(m=>m.content==='旧的模糊摘要'));
     await api('messages',{session,role:'user',text:'这句话有歧义',quote:'不可丢失的历史正文选句',meta:{kind:'user'}});
     await ask('记得刚才那句话吗');assert.ok(requests.at(-1).messages.some(m=>m.content.includes('不可丢失的历史正文选句')));
     // Cross the pressure threshold, but leave room after one segment is reduced.

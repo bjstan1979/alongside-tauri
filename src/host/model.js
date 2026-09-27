@@ -56,7 +56,8 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     throw new Error("workspace context changed before request; retry");
   const materials=await generationRead(referenceContext(requestCtrl.signal),requestCtrl.signal);
   if(!contextIdentity.current())throw new Error('workspace context changed before reference request; retry');
-  const sysPrompt = (options.readOnly ? "【本轮只读陪伴】用户邀请你一起想，不授权修改。只读工具可查证；不得更改正文、标题、笔记、约定或长期记忆。先接住他的意思，不擅自代写。\n\n" : "") + buildSystemPrompt(agreement)+materials;
+  const freshPrompt = () => (options.readOnly ? "【本轮只读陪伴】用户邀请你一起想，不授权修改。只读工具可查证；不得更改正文、标题、笔记、约定或长期记忆。先接住他的意思，不擅自代写。\n\n" : "") + buildSystemPrompt(agreement)+materials;
+  const sysPrompt=freshPrompt();
   const tools=options.noTools?[]:options.readOnly?TOOLS.filter(t=>DISCUSSION_TOOLS.has(t.function.name)):TOOLS;
   const client=contextClient(c,contextIdentity,options.session||state.session,requestCtrl.signal);
   let remainingSummaries=12;
@@ -84,7 +85,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     throw new Error("workspace context changed before request; retry");
   if(!options.continuation){
     const last = history[history.length - 1];
-    if(last?.role === "user" && (last.content === userText || ((quote||options.attachments?.length||options.sourceQuote||state.pageList.length>1) && last.content.startsWith(userText+'\n【')))) history.pop();
+    if(last?.role === "user" && (last.content === userText || last.content.startsWith(userText+'\n【'))) history.pop();
   }
   const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText;
   const contextText=contextMsg+(options.attachments?.length?'\n【本轮附带资料】'+JSON.stringify(options.attachments):'')+(options.sourceQuote?'\n【选区来自参考资料，不是笔记正文】'+JSON.stringify(options.sourceQuote):'');
@@ -99,6 +100,8 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
+  // Context compaction can take time. Refresh the clock immediately before sending.
+  prepared.messages[0].content=freshPrompt()+'\n'+MEMORY_RULE;
   const t0 = Date.now();
   const res = await apiFetch(modelEndpoint(c), {
     method: "POST",

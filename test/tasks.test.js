@@ -33,8 +33,8 @@ test('background completion is delivered once to original session without a mode
 test('wake retains main memory, identity and tools while forbidding recursion and waiting for foreground',async t=>{
   let requests=0;const f=fixture(t,{mainSession:true,generate:async(_u,b)=>{
     requests++;assert.ok(b.messages[0].content.includes('知微'));assert.ok(b.messages[0].content.includes('长期偏好原文'));
-    assert.ok(b.messages.some(m=>m.content==='以前讨论的原始想法'));assert.ok(b.messages.some(m=>m.content==='原来的回答'));
-    assert.ok(!b.messages.some(m=>m.content==='已隔离的内容'));
+    assert.ok(b.messages.some(m=>m.content?.split('\n【历史消息')[0]==='以前讨论的原始想法'));assert.ok(b.messages.some(m=>m.content?.split('\n【历史消息')[0]==='原来的回答'));
+    assert.ok(!b.messages.some(m=>m.content?.startsWith('已隔离的内容')));
     assert.ok(b.tools.some(t=>t.function.name==='task_status'));assert.ok(!b.tools.some(t=>['task_manage','edit_workspace'].includes(t.function.name)));
     return final('沿着刚才的想法继续，而不是研究报告。');
   }});

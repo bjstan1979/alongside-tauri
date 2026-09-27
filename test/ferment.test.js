@@ -244,3 +244,73 @@ test('发酵：模型返回坏 JSON 不崩溃，失败退避后可重试', async
   assert.equal(st.queue.length, 0);
   h.mod.close();
 });
+
+test('发酵：每次结果分类并按笔记隔离，不泄露模型或异常原文', async () => {
+  for(const [value,expected] of [
+    [{trace:'继续思考',association:null},'no_association'],
+    ['{broken','invalid_output'],
+    [{trace:'继续',association:{title:'联想',body:' ',old_quote:'贾宝玉'}},'invalid_output'],
+    [{trace:'继续',association:{title:'联想',body:'一个联系',old_quote:'杜撰的原文'}},'quote_rejected'],
+    [new Error('secret token and private text'),'failed'],
+    [undefined,'generated']
+  ]){
+    const h=harness();
+    await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:6,model:'m',web:false}});
+    if(value!==undefined)h.handlers.generate=async()=>{if(value instanceof Error)throw value;return {choices:[{message:{content:typeof value==='string'?value:JSON.stringify(value)}}]};};
+    h.clock.value+=31*60000;await h.tick();
+    const result=await h.call('GET','/api/ferment',{query:'note_uid=n-1'});
+    assert.equal(result.runs[0].outcome,expected);
+    assert.equal(result.queue.length,expected==='generated'?1:0);
+    assert.equal(result.config.next_cycle_at,h.clock.value+6*3600000);
+    assert.ok(!JSON.stringify(result).includes('secret token'));
+    assert.equal((await h.call('GET','/api/ferment',{query:'note_uid=n-2'})).runs.length,0);
+    assert.ok((await h.call('GET','/api/ferment',{user:'alice',query:'note_uid=n-1'})).error);
+    h.mod.close();h.db.close();
+  }
+});
+
+test('发酵：旧记录结果未知，停止后仍能查记录且不预告下次运行', async () => {
+  const h=harness();
+  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:6,model:'m',web:false}});
+  h.db.prepare("UPDATE note_ferment_config SET last_cycle_at=?,cycles_count=1,trace='旧痕迹' WHERE note_uid='n-1'").run(h.clock.value);
+  let result=await h.call('GET','/api/ferment',{query:'note_uid=n-1'});
+  assert.equal(result.runs[0].outcome,'unknown');
+  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:false}});
+  result=await h.call('GET','/api/ferment',{query:'note_uid=n-1'});
+  assert.equal(result.runs[0].outcome,'unknown');assert.equal(result.config.next_cycle_at,null);
+  h.mod.close();h.db.close();
+});
+
+test('发酵：最早运行时间同时遵守活动、间隔和 UTC 日配额，等待者不挡住其他笔记', async () => {
+  const h=harness({clock:Date.parse('2026-09-27T12:00:00Z')});
+  for(const note_uid of ['n-1','n-2'])await h.call('POST','/api/ferment',{body:{note_uid,enabled:true,interval_hours:6,model:'m',web:false}});
+  let result=await h.call('GET','/api/ferment',{query:'note_uid=n-1'});
+  assert.equal(result.config.next_cycle_at,h.clock.value+25*60000);
+  h.db.prepare("UPDATE notes SET updated_at=? WHERE note_uid='n-2'").run(iso(h.clock.value-3600000));
+  await h.tick();
+  assert.equal((await h.call('GET','/api/ferment',{query:'note_uid=n-1'})).runs.length,0);
+  assert.equal((await h.call('GET','/api/ferment',{query:'note_uid=n-2'})).runs[0].outcome,'generated');
+  h.db.exec("UPDATE note_ferment_config SET cycles_count=3,cycles_day='2026-09-27' WHERE note_uid='n-1'");
+  result=await h.call('GET','/api/ferment',{query:'note_uid=n-1'});
+  assert.equal(result.config.next_cycle_at,Date.parse('2026-09-28T00:00:00Z'));
+  h.mod.close();h.db.close();
+});
+
+test('发酵：记录保留最近20次，运行中与连接状态可读', async () => {
+  const h=harness();
+  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:6,model:'m',web:false}});
+  let release;
+  h.handlers.generate=async()=>new Promise(resolve=>{release=()=>resolve({choices:[{message:{content:'{"trace":"继续","association":null}'}}]});});
+  h.clock.value+=31*60000;const pending=h.tick();
+  assert.equal((await h.call('GET','/api/ferment',{query:'note_uid=n-1'})).config.running,true);
+  release();await pending;
+  h.handlers.generate=async()=>({choices:[{message:{content:'{"trace":"继续","association":null}'}}]});
+  for(let i=0;i<22;i++){h.clock.value+=86400000;await h.tick();}
+  const result=await h.call('GET','/api/ferment',{query:'note_uid=n-1'});
+  assert.equal(result.runs.length,20);assert.equal(result.config.running,false);
+  assert.ok(result.runs.every(r=>r.outcome==='no_association'));
+  assert.equal(h.db.prepare('SELECT count(*) n FROM note_ferment_runs').get().n,20);
+  h.handlers.connected=()=>false;
+  assert.equal((await h.call('GET','/api/ferment',{query:'note_uid=n-1'})).config.connected,false);
+  h.mod.close();h.db.close();
+});

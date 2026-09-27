@@ -1,4 +1,29 @@
 'use strict';
+// Recomputed for every model request. Browser uses the user's device timezone;
+// background workers use their host timezone and explicitly identify that source.
+function currentTimePrompt(at=new Date(),{timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,source='用户设备'}={}){
+  const parts=new Intl.DateTimeFormat('zh-CN',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',weekday:'long',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'longOffset'}).formatToParts(at);
+  const p=Object.fromEntries(parts.map(({type,value})=>[type,value]));
+  const local=`${p.year}-${p.month}-${p.day} ${p.weekday} ${p.hour}:${p.minute}:${p.second} ${p.timeZoneName}`;
+  return '【此刻时间；每次请求实时更新】\n'+source+'时间：'+local+'；时区：'+timeZone+'；UTC：'+at.toISOString()+
+    '\n以此判断现在、今天、明天及早晚，不从历史对话或长期记忆推断当前日期。历史消息中的“今天/明天”属于当时的语境；保留事件原日期，不能自动当作今天。没有明确时间依据时不要猜测间隔、用户作息或事件是否已发生；必要时询问。用户明确说明所在地或时区时按其说明换算；设备时间不等于用户实际位置。不必每条回复报时。';
+}
+function historyTime(m){
+  let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}
+  const stamp=meta?.sent_at;
+  if(typeof stamp==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(stamp)&&Number.isFinite(Date.parse(stamp)))
+  {
+    let zone='';
+    if(typeof meta.sent_timezone==='string')try{zone=new Intl.DateTimeFormat('en',{timeZone:meta.sent_timezone}).resolvedOptions().timeZone;}catch{}
+    return '\n【历史消息发送时间】'+stamp+(zone?'；当时设备时区：'+zone:'');
+  }
+  // Legacy SQLite timestamps have no UTC offset. Do not label them as UTC or
+  // silently interpret them in a possibly different browser timezone.
+  if(typeof m.created_at==='string'&&/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d$/.test(m.created_at))
+    return '\n【历史消息记录时间；桥接设备本地时间，旧记录未保存时区】'+m.created_at;
+  return '';
+}
+
 // Shared history projection: preserve complete tool groups and original messages.
 function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
     const out = [];
@@ -51,7 +76,7 @@ function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
         let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}
         const attached=(meta.attachments||[]).map(r=>({id:r.id,title:r.title,kind:r.kind}));
         const sources=(meta.sources||[]).map(r=>({id:r.id,title:r.title,chapter:r.chapter,block:r.block}));
-        out.push({ role: "user", content: m.text+(meta.page_id?'\n【当时所在笔记页，非当前页指令】'+JSON.stringify({page_id:meta.page_id,page:meta.page_number}):'')+(attached.length?'\n【当时附带的资料；图片需 read_reference 重新读取】'+JSON.stringify(attached):'')+(sources.length||m.quote?'\n【当时的原文引用】'+(sources.length?JSON.stringify(sources)+'\n':'')+(m.quote||''):'') }); continue;
+        out.push({ role: "user", content: m.text+historyTime(m)+(meta.page_id?'\n【当时所在笔记页，非当前页指令】'+JSON.stringify({page_id:meta.page_id,page:meta.page_number}):'')+(attached.length?'\n【当时附带的资料；图片需 read_reference 重新读取】'+JSON.stringify(attached):'')+(sources.length||m.quote?'\n【当时的原文引用】'+(sources.length?JSON.stringify(sources)+'\n':'')+(m.quote||''):'') }); continue;
       }
       if(m.role === "assistant" && m.text){
         let meta = null;
@@ -59,11 +84,11 @@ function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
         // proactive_comment（停顿评论）是固定规则文案，用户没说过话时凭空出现，不进真模型历史；
         // 无 kind 的 meta（现在恒有 epoch 字段）等同没有身份标记，同样不进
         if(meta?.kind === "tool_claim" || meta?.kind === "proactive_comment" || meta?.ok === false || !meta?.kind) continue;
-        out.push({ role: "assistant", content: m.text });
+        out.push({ role: "assistant", content: m.text+historyTime(m) });
       }
     }
     flushRound();
     return out;
 
 }
-module.exports={projectHistory};
+module.exports={projectHistory,currentTimePrompt,historyTime};

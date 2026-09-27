@@ -127,18 +127,35 @@ function renderTasks(){
 }
 /* ---------- 后台发酵（认知循环）：默认关闭，按篇显式开启 ---------- */
 let fermentData=null,fermentOpen=false;
+const fermentOutcome={
+  generated:'生成了联想',no_association:'暂无联想：这次没有发现值得带回的新联系',
+  quote_rejected:'引用校验未通过：引用未能对应本轮原文，联想未展示',
+  invalid_output:'执行失败：模型返回格式不完整或内容不符合要求',
+  failed:'执行失败：本次未能完成，请检查模型连接；后台会按间隔再试',
+  unknown:'已运行，结果原因未记录（旧版本记录）'
+};
 const fermentRequest=async(path='',body)=>{
   const r=await apiFetch('/api/ferment'+path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)});
   const d=await r.json();if(!r.ok)throw new Error(d.error||'发酵设置读取失败');return d;
 };
 async function loadFermentBody(body){
+  const scope=workspaceScope.capture({document:false});
   body.replaceChildren(el('p','materials-help','读取中…'));
   try{
-    fermentData=await fermentRequest('?note_uid='+encodeURIComponent(state.noteUid));
-  }catch(e){body.replaceChildren(el('p','task-error',e.message));return;}
+    const data=await fermentRequest('?note_uid='+encodeURIComponent(scope.noteUid));
+    if(!scope.current())return;
+    fermentData=data;
+  }catch(e){if(scope.current())body.replaceChildren(el('p','task-error',e.message));return;}
   body.replaceChildren();
   const cfg=fermentData.config,queue=fermentData.queue||[];
   body.append(el('p','materials-help','你离线的时候，后台会定期把这篇的旧思考（历史对话、笔记旧段、约定与记忆）与可选的网页新资料静默碰撞。碰出有据可依的联想时排入队列，最多留 5 条；你回来后以系统事件进入会话，陪伴者在合适的时机自然提起——不是用户发言，也不会改正文。每天最多循环 3 次、投递 1 条；只在离线半小时后运行。搜索的查询词由笔记内容提炼，会发给搜索服务。'));
+  const history=fermentData.runs||[];
+  if(history.length){
+    body.append(el('p','materials-help','上次结果：'+(fermentOutcome[history[0].outcome]||fermentOutcome.unknown)));
+    const details=el('details','task-history');details.append(el('summary','','运行记录（最近 20 次）'));
+    for(const run of history)details.append(el('p','materials-help',date(run.started_at)+' · '+(fermentOutcome[run.outcome]||fermentOutcome.unknown)));
+    body.append(details);
+  }
   if(!cfg||!cfg.enabled){
     const form=el('div','task-actions');
     const interval=el('select');interval.setAttribute('aria-label','发酵间隔');interval.style.flex='0 1 9em';
@@ -167,14 +184,17 @@ async function loadFermentBody(body){
   }
   const status=el('p','materials-help','已开启 · '+(cfg.interval_hours>=24?'每天一次':'每 '+cfg.interval_hours+' 小时')+' · 今日循环 '+cfg.cycles_today+'/3'+(cfg.last_cycle_at?' · 上次循环 '+date(cfg.last_cycle_at):' · 等待第一次离线循环')+(cfg.web?' · 结合网页资料':' · 不搜网页'));
   body.append(status);
+  body.append(el('p','materials-help',cfg.running?'正在发酵…':!cfg.connected?'等待连接 Google 账号后继续。':
+    '下次最早运行：'+date(cfg.next_cycle_at)+'。需保持应用运行，且本篇至少半小时无活动；继续使用本篇会推迟运行。'));
   const actions=el('div','task-actions');
+  actions.append(button('刷新状态',()=>loadFermentBody(body)));
   actions.append(button('停止发酵',async()=>{
     if(!await askConfirm('停止后不再循环，已排队的联想保留。确认停止？'))return;
     await fermentRequest('',{note_uid:state.noteUid,enabled:false,interval_hours:cfg.interval_hours,web:cfg.web,model:cfg.model,effort:cfg.effort});
     await loadFermentBody(body);
   }));
   body.append(actions);
-  if(!queue.length)body.append(el('p','materials-empty','还没有发酵出的联想。等你离开一会儿，它自己会工作。'));
+  if(!queue.length)body.append(el('p','materials-empty',history.length?'当前没有可展示的联想，运行结果见上方记录。':'尚未开始第一次发酵。达到上方运行条件后，后台会尝试寻找联想。'));
   for(const item of queue){
     const row=el('section','task-item');
     row.append(el('h3','',item.title+(item.status==='delivered'?'（已提起）':'（待提起）')));

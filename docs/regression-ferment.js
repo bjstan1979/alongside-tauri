@@ -1,0 +1,47 @@
+'use strict';
+// Isolated bridge database and real Chrome. Synthetic outcomes; no model calls.
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
+const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
+const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
+(async()=>{
+  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-ferment-ui-'));
+  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
+  const token='ferment-test-only',base='http://127.0.0.1:'+port;
+  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
+  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+  let browser,db;const errors=[];
+  try{
+    for(let i=0;i<200;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
+    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    const page=await browser.newPage({viewport:{width:1200,height:950}});page.on('pageerror',e=>errors.push(e.message));
+    await tb(page,token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);
+    await page.evaluate(()=>setEditorHTML('<p>发酵界面测试</p>'));await page.evaluate(()=>toolSaveNote(null,true));
+    const uid=await page.evaluate(()=>state.noteUid);
+    db=new DatabaseSync(path.join(tmp,'alongside.db'));
+    const {user}=db.prepare('SELECT user FROM notes WHERE note_uid=?').get(uid);
+    const at=Date.now();
+    db.prepare('INSERT INTO note_ferment_config(user,note_uid,enabled,last_cycle_at,cycles_count) VALUES(?,?,1,?,1)').run(user,uid,at);
+    await page.locator('#referencesBtn').click();await page.locator('#tasksTab').click();
+    const section=page.locator('details').filter({has:page.locator('summary').filter({hasText:'后台发酵（离线认知循环）'})}).first();
+    await section.locator('summary').first().click();
+    await section.getByText('上次结果：已运行，结果原因未记录（旧版本记录）',{exact:true}).waitFor();
+    for(const [outcome,label] of [['generated','生成了联想'],['no_association','暂无联想'],['quote_rejected','引用校验未通过'],['invalid_output','模型返回格式不完整'],['failed','本次未能完成']]){
+      db.prepare('INSERT INTO note_ferment_runs(user,note_uid,started_at,finished_at,outcome) VALUES(?,?,?,?,?)').run(user,uid,at,at,outcome);
+      await section.getByRole('button',{name:'刷新状态',exact:true}).click();
+      await section.locator('p').filter({hasText:'上次结果：'}).filter({hasText:label}).waitFor();
+    }
+    assert.match(await section.innerText(),/等待连接 Google/);
+    await section.getByText('运行记录（最近 20 次）',{exact:true}).click();
+    assert.equal(await section.locator('details p').count(),5);
+    // API fixture only for connected scheduling display; real backend outcomes verified above.
+    await page.route('**/api/ferment?*',async route=>{const response=await route.fetch(),data=await response.json();data.config.connected=true;await route.fulfill({response,json:data});});
+    await section.getByRole('button',{name:'刷新状态',exact:true}).click();
+    await section.getByText(/下次最早运行：/).waitFor();
+    await page.screenshot({path:path.join(tmp,'ferment-paper.png'),fullPage:true});
+    await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:path.join(tmp,'ferment-night-mobile.png'),fullPage:true});
+    assert.deepEqual(errors,[]);console.log('PASS: legacy unknown, five outcomes, refresh, history, offline account, next time and mobile layout; '+tmp);
+  }finally{db?.close();await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}log.end();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

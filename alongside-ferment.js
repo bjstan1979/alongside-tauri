@@ -30,7 +30,11 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,created_at INTEGER NOT NULL,
     title TEXT NOT NULL,body TEXT NOT NULL,old_quote TEXT NOT NULL DEFAULT '',
     new_title TEXT NOT NULL DEFAULT '',new_url TEXT NOT NULL DEFAULT '',
-    trace TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'queued',delivered_at INTEGER);`);
+    trace TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'queued',delivered_at INTEGER);
+    CREATE TABLE IF NOT EXISTS note_ferment_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,note_uid TEXT NOT NULL,
+    started_at INTEGER NOT NULL,finished_at INTEGER NOT NULL,outcome TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS note_ferment_runs_owner ON note_ferment_runs(user,note_uid,id);`);
   if(!db.prepare('PRAGMA table_info(note_ferment_config)').all().some(c=>c.name==='slice_cursor'))
     db.exec('ALTER TABLE note_ferment_config ADD COLUMN slice_cursor INTEGER NOT NULL DEFAULT 0');
   if(!db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='session'))return {close(){},tick:async()=>{}};
@@ -100,9 +104,11 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     const quote=typeof a?.old_quote==='string'?a.old_quote.trim():'';
     const noteSource=signals.note_slice?.replace(/^……/,'').replace(/……$/,'');
     const quotedSource=quote&&([noteSource,signals.echo].some(source=>typeof source==='string'&&source.includes(quote)));
-    const usable=a&&typeof a.title==='string'&&a.title.trim()&&typeof a.body==='string'&&a.body.trim().length<=400&&quote&&quote.length<=200&&quotedSource;
+    const validFields=a&&typeof a.title==='string'&&a.title.trim()&&typeof a.body==='string'&&a.body.trim()&&a.body.trim().length<=400&&quote&&quote.length<=200;
+    const usable=validFields&&quotedSource;
     db.prepare('UPDATE note_ferment_config SET trace=?,last_cycle_at=?,cycles_count=cycles_count+1,slice_cursor=slice_cursor+1,fail_count=0 WHERE user=? AND note_uid=?').run(trace,at,c.user,c.note_uid);
-    if(!usable)return {association:false};
+    if(!usable)return {outcome:out?.association===null?'no_association':
+      validFields&&!quotedSource?'quote_rejected':'invalid_output'};
     const day=new Date(at).toISOString().slice(0,10);
     db.prepare("UPDATE note_ferment SET status='superseded' WHERE user=? AND note_uid=? AND status='queued' AND id NOT IN (SELECT id FROM note_ferment WHERE user=? AND note_uid=? AND status='queued' ORDER BY created_at DESC LIMIT ?)").run(c.user,c.note_uid,c.user,c.note_uid,QUEUE_CAP-1);
     const fid='ferment-'+crypto.randomUUID();
@@ -113,7 +119,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     db.prepare('INSERT INTO note_ferment(id,user,note_uid,created_at,title,body,old_quote,new_title,new_url,trace) VALUES(?,?,?,?,?,?,?,?,?,?)').run(fid,c.user,c.note_uid,at,
       a.title.trim().slice(0,80),a.body.trim().slice(0,400),quote,
       sourceTitle,sourceUrl,trace);
-    return {association:true,fid,day};
+    return {association:true,fid,day,outcome:'generated'};
   }
   function publish(c,at){
     const n=note(c.user,c.note_uid);if(!n||!n.session)return;
@@ -129,29 +135,36 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     db.prepare("UPDATE note_ferment SET status='delivered',delivered_at=? WHERE id=?").run(at,item.id);
     db.prepare('UPDATE note_ferment_config SET last_publish_at=? WHERE user=? AND note_uid=?').run(at,c.user,c.note_uid);
   }
+  // 与调度共用门槛；这是最早可运行时间，不承诺后台关闭或账号断开时执行。
+  const nextCycleAt=(c,n,at)=>Math.max(at,
+    c.last_cycle_at?c.last_cycle_at+c.interval_hours*3600000:0,
+    lastActivity(c.user,n)+offlineMs,
+    cyclesToday(c,at)>=CYCLES_PER_DAY?(Math.floor(at/DAY)+1)*DAY:0);
+  const recordRun=(c,at,outcome)=>{
+    db.prepare('INSERT INTO note_ferment_runs(user,note_uid,started_at,finished_at,outcome) VALUES(?,?,?,?,?)').run(c.user,c.note_uid,at,now(),outcome);
+    db.prepare('DELETE FROM note_ferment_runs WHERE user=? AND note_uid=? AND id NOT IN (SELECT id FROM note_ferment_runs WHERE user=? AND note_uid=? ORDER BY id DESC LIMIT 20)').run(c.user,c.note_uid,c.user,c.note_uid);
+  };
   async function tick(){
     if(closed||active)return;const at=now();
-    const day=new Date(at).toISOString().slice(0,10);
     // 投递步（轻，同步）：把到期的联想以系统事件送进原会话，陪伴者下一轮自然接住
     for(const c of db.prepare('SELECT * FROM note_ferment_config WHERE enabled=1').all()){
       try{if(db.prepare("SELECT 1 FROM note_ferment WHERE user=? AND note_uid=? AND status='queued'").get(c.user,c.note_uid))publish(c,at);}catch(e){console.error('[ferment] 投递异常',e?.message);}
     }
     // 循环步（重，异步串行）：离线 + 间隔 + 每日配额都满足才发酵一次
-    const c=db.prepare('SELECT * FROM note_ferment_config WHERE enabled=1 AND (cycles_day<>? OR cycles_count<?)').get(day,CYCLES_PER_DAY);
+    if(!generate)return;
+    const c=db.prepare('SELECT * FROM note_ferment_config WHERE enabled=1 ORDER BY COALESCE(last_cycle_at,0)').all().find(candidate=>{
+      const n=note(candidate.user,candidate.note_uid);
+      return n&&nextCycleAt(candidate,n,at)<=at&&connected(candidate.user);
+    });
     if(!c)return;
-    const n=note(c.user,c.note_uid);if(!n)return;
-    if(c.last_cycle_at&&at-c.last_cycle_at<c.interval_hours*3600000)return;
-    if(!offline(c.user,n,at))return;
-    if(cyclesToday(c,at)>=CYCLES_PER_DAY)return;
-    if(!connected(c.user))return;
-    if(c.fail_count>=3&&at-(c.last_cycle_at||0)<600000)return;   // 连续失败退避 10 分钟
-    if(!generate||!connected(c.user))return;
     active={user:c.user,note_uid:c.note_uid};
     try{
       const config=cyclesDayReset(c,at);
-      await cycle(config,at);
+      const result=await cycle(config,at);
+      if(result)recordRun(config,at,result.outcome);
     }catch(e){console.error('[ferment] 循环失败',e?.message||e);
       db.prepare('UPDATE note_ferment_config SET last_cycle_at=?,fail_count=fail_count+1 WHERE user=? AND note_uid=?').run(at,c.user,c.note_uid);
+      recordRun(c,at,'failed');
     }finally{active=null;}
   }
   const cyclesDayReset=(c,at)=>{const day=new Date(at).toISOString().slice(0,10);
@@ -165,9 +178,12 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     try{return json(ctx.res,200,await fn(ctx));}
     catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'发酵操作失败，请重试。'});}});
   reg('GET','/api/ferment',({USER,u})=>{
-    const uid=u.searchParams.get('note_uid');owner(USER,uid);
+    const uid=u.searchParams.get('note_uid');const n=owner(USER,uid);
     const c=cfg(USER,uid);
-    return {config:c?{enabled:!!c.enabled,interval_hours:c.interval_hours,web:!!c.web,model:c.model,effort:c.effort,last_cycle_at:c.last_cycle_at,cycles_today:c.cycles_day===new Date(now()).toISOString().slice(0,10)?c.cycles_count:0}:null,
+    const at=now(),runs=db.prepare('SELECT id,started_at,finished_at,outcome FROM note_ferment_runs WHERE user=? AND note_uid=? ORDER BY id DESC LIMIT 20').all(USER,uid);
+    // 旧版本只留下最后循环时间，不能反推当时是否主动返回 null。
+    if(c?.last_cycle_at&&!runs.length)runs.push({id:null,started_at:c.last_cycle_at,finished_at:c.last_cycle_at,outcome:'unknown'});
+    return {runs,config:c?{enabled:!!c.enabled,interval_hours:c.interval_hours,web:!!c.web,model:c.model,effort:c.effort,running:active?.user===USER&&active?.note_uid===uid,connected:!!connected(USER),next_cycle_at:c.enabled?nextCycleAt(c,n,at):null,last_cycle_at:c.last_cycle_at,cycles_today:c.cycles_day===new Date(now()).toISOString().slice(0,10)?c.cycles_count:0}:null,
       queue:db.prepare("SELECT id,title,body,old_quote,new_title,new_url,created_at,status,delivered_at FROM note_ferment WHERE user=? AND note_uid=? AND status IN ('queued','delivered') ORDER BY created_at DESC LIMIT 20").all(USER,uid)};});
   reg('POST','/api/ferment',async({USER,req})=>{
     // readBody 返回原始 JSON 字符串（与 tasks/references 同款），必须先 parse——
