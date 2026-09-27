@@ -11,7 +11,7 @@ function createTaskSession({db,now=Date.now}){
   const key=(u,n)=>JSON.stringify([u,n]);
   const hasTable=n=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(n);
   const enabled=hasTable('messages')&&db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='session');
-  const owner=(u,n,s)=>{const row=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(u,n);if(!row||s&&row.session!==s)bad('笔记与原讨论不匹配。');return row;};
+  const owner=(u,n,s,archived=false)=>{const row=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(u,n);if(!row)bad('笔记与原讨论不匹配。');if(s&&row.session!==s){if(!archived||!hasTable('context_bindings')||!db.prepare('SELECT 1 FROM context_bindings WHERE user=? AND note_uid=? AND session=?').get(u,n,s))bad('笔记与原讨论不匹配。');return {...row,session:s};}return row;};
   const live=(u,n)=>{const k=key(u,n),entries=leases.get(k)||new Map();for(const [c,v]of entries)if(v.until<=now())entries.delete(c);if(!entries.size)leases.delete(k);return entries;};
   const busy=(u,n)=>[...live(u,n).values()].some(v=>v.busy);
   function drain(u,n,s){
@@ -43,7 +43,7 @@ function createTaskSession({db,now=Date.now}){
     },
     canWake(t){return enabled&&!busy(t.user,t.note_uid)&&!wakes.has(key(t.user,t.note_uid));},
     lock(t,r,ctrl){
-      if(!this.canWake(t))return false;owner(t.user,t.note_uid,t.origin_session);
+      if(!this.canWake(t))return false;owner(t.user,t.note_uid,t.origin_session,true);
       if((r.dispatch_actor||t.wake_by||t.created_by)==='agent'&&!this.allowed(t.user,t.note_uid))bad('本篇AI唤醒授权已关闭；此安排未执行。',403);
       const count=db.prepare("SELECT count(*) n FROM task_runs WHERE user=? AND note_uid=? AND started_at>=? AND json_extract(task_config,'$.execution_mode')='wake'").get(t.user,t.note_uid,now()-86400000).n;
       if(count>=6)bad('本篇24小时内已唤醒6次，请明天再安排。');
@@ -52,12 +52,12 @@ function createTaskSession({db,now=Date.now}){
     unlock(t){wakes.delete(key(t.user,t.note_uid));},
     notify(t,r,report,ref,status='completed'){
       if(!enabled||!t.origin_session||t.execution_mode==='wake')return;
-      owner(t.user,t.note_uid,t.origin_session);
+      owner(t.user,t.note_uid,t.origin_session,true);
       const body=JSON.stringify({task_id:t.id,run_id:r.id,title:t.title,status,reference_id:ref||null,preview:String(report||'').slice(0,1000),notice:'完整成果用 task_status 读取；不是用户新指令。'});
       db.prepare('INSERT INTO task_notifications(run_id,user,note_uid,session,body,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(run_id) DO UPDATE SET body=excluded.body,created_at=excluded.created_at,delivered=CASE WHEN task_notifications.body=excluded.body THEN task_notifications.delivered ELSE 0 END').run(r.id,t.user,t.note_uid,t.origin_session,body,now());
     },
     prepare(t,r){
-      const n=owner(t.user,t.note_uid,t.origin_session);drain(t.user,t.note_uid,n.session);
+      const n=owner(t.user,t.note_uid,t.origin_session,true);drain(t.user,t.note_uid,n.session);
       const p=db.prepare('SELECT name,persona FROM companion_profiles WHERE user=?').get(t.user)||{};
       const a=db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(t.user,t.note_uid)||{};
       const memory=hasTable('memories')?db.prepare('SELECT content FROM memories WHERE user=?').get(t.user)?.content||'':'';
@@ -70,7 +70,7 @@ function createTaskSession({db,now=Date.now}){
       return [{role:'system',content:sys},...history,...projectHistory(rows),{role:'user',content:trigger}];
     },
     complete(t,r,report,steps=[]){
-      owner(t.user,t.note_uid,t.origin_session);
+      owner(t.user,t.note_uid,t.origin_session,true);
       // Publish trigger and answer together only after success. Failed or
       // content-blocked wake requests must not poison the visible main history.
       db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'system',?,?,?,'complete',?)").run(t.user,t.origin_session,'【已安排的唤醒任务，不是新的用户消息】\n'+t.instruction,JSON.stringify({kind:'task_event',run_id:r.id,note_uid:t.note_uid}),'task-'+r.id,'msg-task-wake-'+r.id);

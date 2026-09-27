@@ -392,3 +392,13 @@ test('scheduler capacity failures pause the task with an actionable reason inste
   const insert=f.db.prepare("INSERT INTO task_runs(id,task_id,user,note_uid,status,due_at,created_at) VALUES(?,?,'alice','alice-note','completed',0,0)");for(let i=0;i<1000;i++)insert.run('old-'+i,a.data.id);
   f.advance(2*86400000);await f.worker.tick();const task=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0];assert.equal(task.paused,1);assert.match(task.pause_reason,/1000/);assert.equal(f.db.prepare('SELECT count(*) n FROM task_runs').get().n,1000);
 });
+
+test('archived-session wake continues its original history after a fresh conversation, foreground remains strict',async t=>{
+  const f=fixture(t,{mainSession:true,generate:async()=>final('旧会话的定时回应')});
+  const a=await f.create({execution_mode:'wake'});
+  f.db.exec("INSERT OR IGNORE INTO context_bindings VALUES('alice','alice-session','alice-note');UPDATE notes SET session='fresh-session' WHERE user='alice' AND note_uid='alice-note'");
+  assert.equal((await f.api('POST','tasks/foreground',{note_uid:'alice-note',session:'alice-session',client_id:'old-window',action:'acquire'})).status,409);
+  await f.worker.tick();assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.status,'completed');
+  assert.equal(f.db.prepare("SELECT count(*) n FROM messages WHERE session='fresh-session'").get().n,0);
+  assert.equal(f.db.prepare("SELECT text FROM messages WHERE role='assistant' AND session='alice-session'").get().text,'旧会话的定时回应');
+});
