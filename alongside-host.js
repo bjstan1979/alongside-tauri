@@ -19212,6 +19212,10 @@ ${md2}
     }
   });
 
+  // src/selection-platform.js
+  var MOBILE_SELECTION_QUERY = "(max-width: 760px), (hover: none) and (pointer: coarse)";
+  var usesNativeTouchSelection = () => matchMedia(MOBILE_SELECTION_QUERY).matches;
+
   // src/host/selection.js
   function findParaByQuote(q) {
     if (!q) return null;
@@ -19224,6 +19228,10 @@ ${md2}
   var selRange = null;
   var selNoteUid = null;
   function placeSelectionActions(rect) {
+    if (window.alongsideDesktop?.selectionMenu || usesNativeTouchSelection()) {
+      selBtn.style.display = "none";
+      return;
+    }
     selBtn.style.display = "flex";
     const width = selBtn.offsetWidth, height = selBtn.offsetHeight;
     selBtn.style.left = Math.max(8, Math.min(rect.left, innerWidth - width - 8)) + "px";
@@ -19306,7 +19314,57 @@ ${md2}
     bInput.placeholder = "\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C";
     fitPlaceholderHeight();
   }
+  function discussSelection(unclear) {
+    if (unclear && state.generating) {
+      showToast("\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002");
+      return;
+    }
+    if (unclear && bInput.value.trim()) {
+      showToast("\u8F93\u5165\u6846\u91CC\u8FD8\u6709\u6CA1\u53D1\u7684\u8BDD\uFF0C\u5148\u53D1\u9001\u6216\u7559\u7A7A\uFF0C\u518D\u804A\u8FD9\u53E5\u3002");
+      return;
+    }
+    selBtn.style.display = "none";
+    showRef(selRange);
+    toggleBubble(true);
+    if (unclear) {
+      bInput.value = "\u8FD9\u91CC\u6211\u8FD8\u8BF4\u4E0D\u6E05\u3002\u5148\u966A\u6211\u634B\u4E00\u4E0B\uFF0C\u4E0D\u6539\u6B63\u6587\u3002";
+      send({ readOnly: true });
+    }
+  }
+  var menuSelection = null;
+  function captureDesktopSelection(x, y) {
+    menuSelection = null;
+    const view2 = window.pmView;
+    if (!view2 || !inWorkspace(document.elementFromPoint(x, y))) return null;
+    const { from, to, empty } = view2.state.selection;
+    const text2 = window.__alongsidePM.pmSelectionText(view2).trim();
+    if (empty || text2.length < 2 || text2.length > 2e3) return null;
+    const token2 = createClientId();
+    menuSelection = { token: token2, view: view2, from, to, text: text2, noteUid: state.noteUid, scope: workspaceScope.capture({ revision: true }) };
+    return token2;
+  }
+  function runDesktopSelection(token2, action2) {
+    const snapshot2 = menuSelection;
+    menuSelection = null;
+    if (!snapshot2 || snapshot2.token !== token2 || !["chat", "unclear"].includes(action2)) return;
+    const view2 = window.pmView;
+    if (view2 !== snapshot2.view || !snapshot2.scope.current() || state.noteUid !== snapshot2.noteUid || view2.state.selection.from !== snapshot2.from || view2.state.selection.to !== snapshot2.to || window.__alongsidePM.pmSelectionText(view2).trim() !== snapshot2.text) {
+      showToast("\u9009\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002");
+      return;
+    }
+    selRange = snapshot2.text;
+    selNoteUid = snapshot2.noteUid;
+    view2.focus();
+    discussSelection(action2 === "unclear");
+  }
   function bindSelection() {
+    if (window.alongsideDesktop?.selectionMenu) {
+      window.__alongsideSelectionMenu = { capture: captureDesktopSelection, run: runDesktopSelection };
+    }
+    const hideActions = () => {
+      selBtn.style.display = "none";
+    };
+    window.addEventListener("resize", hideActions);
     document.addEventListener("selectionchange", () => {
       clearTimeout(document._selT);
       document._selT = setTimeout(() => {
@@ -19384,22 +19442,7 @@ ${md2}
         } else return;
       }
       if (!selRange || selNoteUid !== state.noteUid) return;
-      const unclear = !!e.target.closest("#selUnclearBtn");
-      if (unclear && state.generating) {
-        showToast("\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002");
-        return;
-      }
-      if (unclear && bInput.value.trim()) {
-        showToast("\u8F93\u5165\u6846\u91CC\u8FD8\u6709\u6CA1\u53D1\u7684\u8BDD\uFF0C\u5148\u53D1\u9001\u6216\u7559\u7A7A\uFF0C\u518D\u804A\u8FD9\u53E5\u3002");
-        return;
-      }
-      selBtn.style.display = "none";
-      showRef(selRange);
-      toggleBubble(true);
-      if (unclear) {
-        bInput.value = "\u8FD9\u91CC\u6211\u8FD8\u8BF4\u4E0D\u6E05\u3002\u5148\u966A\u6211\u634B\u4E00\u4E0B\uFF0C\u4E0D\u6539\u6B63\u6587\u3002";
-        send({ readOnly: true });
-      }
+      discussSelection(!!e.target.closest("#selUnclearBtn"));
     });
     quoteHighlight.id = "discussionHighlight";
     document.head.appendChild(quoteHighlight);

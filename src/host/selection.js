@@ -3,7 +3,8 @@ import { fitPlaceholderHeight, toggleBubble } from './bubble.js';
 import { send } from './chat.js';
 import { openReference } from './references.js';
 import { $, bInput, bubble, selBtn, showToast } from './dom.js';
-import { state } from './state.js';
+import { state, workspaceScope, createClientId } from './state.js';
+import { usesNativeTouchSelection } from '../selection-platform.js';
 import { inWorkspace } from './workspace.js';
 
 function findParaByQuote(q){
@@ -17,6 +18,7 @@ function findParaByQuote(q){
 let selRange = null, selNoteUid = null;
 
 function placeSelectionActions(rect){
+  if(window.alongsideDesktop?.selectionMenu || usesNativeTouchSelection()){ selBtn.style.display = "none"; return; }
   selBtn.style.display = "flex";
   const width = selBtn.offsetWidth, height = selBtn.offsetHeight;
   selBtn.style.left = Math.max(8, Math.min(rect.left, innerWidth - width - 8)) + "px";
@@ -113,7 +115,54 @@ function showSourceRef(source){
   bInput.placeholder='就着这段原文，一起聊聊';fitPlaceholderHeight();
 }
 
+function discussSelection(unclear){
+    if(unclear && state.generating){ showToast("等这次回应结束，再一起聊这句。"); return; }
+    if(unclear && bInput.value.trim()){ showToast("输入框里还有没发的话，先发送或留空，再聊这句。"); return; }
+    selBtn.style.display = "none";
+    // 显式确认引用，并在聊天框夺走焦点前捕获原选区的稳定块 ID。
+    showRef(selRange);
+    toggleBubble(true);
+    if(unclear){
+      bInput.value = "这里我还说不清。先陪我捋一下，不改正文。";
+      send({readOnly:true});
+    }
+}
+
+// Main-process menu only receives an opaque ticket, never note text. A ticket
+// cannot survive a note/document/selection change while the native menu is open.
+let menuSelection = null;
+function captureDesktopSelection(x, y){
+  menuSelection = null;
+  const view = window.pmView;
+  if(!view || !inWorkspace(document.elementFromPoint(x,y))) return null;
+  const {from,to,empty} = view.state.selection;
+  const text = window.__alongsidePM.pmSelectionText(view).trim();
+  if(empty || text.length < 2 || text.length > 2000) return null;
+  const token = createClientId();
+  menuSelection = {token,view,from,to,text,noteUid:state.noteUid,scope:workspaceScope.capture({revision:true})};
+  return token;
+}
+function runDesktopSelection(token, action){
+  const snapshot = menuSelection;
+  menuSelection = null;
+  if(!snapshot || snapshot.token !== token || !['chat','unclear'].includes(action))return;
+  const view=window.pmView;
+  if(view!==snapshot.view || !snapshot.scope.current() || state.noteUid!==snapshot.noteUid ||
+    view.state.selection.from!==snapshot.from || view.state.selection.to!==snapshot.to ||
+    window.__alongsidePM.pmSelectionText(view).trim()!==snapshot.text){
+    showToast('选区已变化，请重新选择。');return;
+  }
+  selRange=snapshot.text;selNoteUid=snapshot.noteUid;
+  view.focus();
+  discussSelection(action==='unclear');
+}
+
 export function bindSelection(){
+  if(window.alongsideDesktop?.selectionMenu){
+    window.__alongsideSelectionMenu = {capture:captureDesktopSelection,run:runDesktopSelection};
+  }
+  const hideActions = () => { selBtn.style.display = 'none'; };
+  window.addEventListener('resize', hideActions);
   document.addEventListener("selectionchange", ()=>{
     clearTimeout(document._selT);   // 防抖：拖选期间事件密集，先清旧定时器再排新的
     document._selT = setTimeout(()=>{
@@ -192,17 +241,7 @@ export function bindSelection(){
       else return;
     }
     if(!selRange || selNoteUid !== state.noteUid) return;
-    const unclear = !!e.target.closest("#selUnclearBtn");
-    if(unclear && state.generating){ showToast("等这次回应结束，再一起聊这句。"); return; }
-    if(unclear && bInput.value.trim()){ showToast("输入框里还有没发的话，先发送或留空，再聊这句。"); return; }
-    selBtn.style.display = "none";
-    // 显式确认引用，并在聊天框夺走焦点前捕获原选区的稳定块 ID。
-    showRef(selRange);
-    toggleBubble(true);
-    if(unclear){
-      bInput.value = "这里我还说不清。先陪我捋一下，不改正文。";
-      send({readOnly:true});
-    }
+    discussSelection(!!e.target.closest("#selUnclearBtn"));
   });
   quoteHighlight.id = "discussionHighlight";
   document.head.appendChild(quoteHighlight);

@@ -1,7 +1,8 @@
+import { MOBILE_SELECTION_QUERY, usesNativeTouchSelection } from '../selection-platform.js';
 /* BlockNote 编辑器岛：React 只活在 #pmHost 内，气泡/桥接/会话层保持原生。
    对外维持 window.__alongsidePM 契约（旧主文件渐进迁移），同时暴露 window.__alongsideBN（AI Block Protocol）。 */
 import { createRoot } from "react-dom/client";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useCreateBlockNote, SuggestionMenuController, FormattingToolbarController, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { BlockNoteEditor, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
@@ -1484,6 +1485,14 @@ function blockToPlainText(block){
 
 /* ---------- React 岛 ---------- */
 function EditorIsland({ shell }){
+  const [nativeTouchSelection, setNativeTouchSelection] = useState(usesNativeTouchSelection);
+  useEffect(() => {
+    const query = matchMedia(MOBILE_SELECTION_QUERY);
+    const update = () => setNativeTouchSelection(query.matches);
+    query.addEventListener('change', update);
+    update();
+    return () => query.removeEventListener('change', update);
+  }, []);
   /* TrailingNodeExtension：文末常驻空段（旧行为——点击尾段续写）；BN 默认不启用。
      alongsideSchema：16 种块（默认块 + diagram Mermaid 图表 + mindmap 思维导图） */
   const editor = useCreateBlockNote({
@@ -1590,7 +1599,7 @@ function EditorIsland({ shell }){
       /* 兼容旧签名 (tr, newState)：主文件回调读 state.doc 等 PM 字段 */
       try{ ctx.callbacks.onTransaction?.({ docChanged: true, getMeta: () => null }, viewOf(editor) ? viewOf(editor).state : undefined); }catch(e){ console.error("[BN] onTransaction 回调失败: " + (e && (e.message || e)) + " @ " + (e && e.stack && String(e.stack).split("\n")[1] || "")); }
     },
-  }, React.createElement(FormattingToolbarController, {
+  }, nativeTouchSelection ? null : React.createElement(FormattingToolbarController, {
     // Above the host discussion buttons (40), including the nested heading menu.
     floatingUIOptions: { elementProps: { style: { zIndex: 44 } } },
   }), React.createElement(SuggestionMenuController, {

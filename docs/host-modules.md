@@ -117,3 +117,9 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 - 名字和语气仍按 USER + note_uid 保存，与账号级模型/界面偏好不同。
 - 完整数据库副本包含模型 Key；应用内数据保护/迁移快照沿用排除凭据的约定，去除主模型和压缩模型 Key，保留其余参数和界面偏好。恢复这类快照后需重新填写 Key。
 - `npm run test:model-config` 使用真实 Chrome、临时数据库和合成 Key，验证登录恢复、清空存储、服务重启、用户隔离、令牌轮换、旧配置迁移、冲突及保存失败。测试不得继续通过写 localStorage 修改已加载配置，应调用测试钩子中的 `saveModelConfig` / `savePreference` 并等待保存完成；预启动 legacy 种子仅用于迁移测试。
+
+### 选区菜单的平台分工
+
+Electron preload 只暴露 `alongsideDesktop.selectionMenu` 标记；主进程右键菜单向宿主 `__alongsideSelectionMenu.capture(x,y)` 请求不含正文的临时 ticket，点击后调用 `run(ticket, action)`。宿主验证笔记、页、文档版本与选区后复用引用和只读讨论逻辑；普通输入框、只读回复、资料子窗口不提供正文讨论入口。
+
+`src/selection-platform.js` 统一手机窄屏或主触屏判断。移动端不挂载 BlockNote FormattingToolbarController，并隐藏宿主选区讨论浮层，保留系统选择菜单；横竖屏/窗口变化会更新，返回桌面视口可恢复格式栏，不重建笔记文档。桌面浏览器仍保留原有讨论按钮；Electron 将其收进原生右键菜单。

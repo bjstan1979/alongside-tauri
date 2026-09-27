@@ -67,6 +67,17 @@ async function invoke(menu, role, win){
     const child=new BrowserWindow({parent:win,width:300,height:200});
     await child.loadURL('data:text/html,<p id="reply" tabindex="0">child text</p>');
     await invoke(await openMenu(child,'#reply',true),'copy',child);assert.equal(await clipboard.readText(),'child text');child.destroy();
+    await win.webContents.executeJavaScript(`window.__alongsideSelectionMenu={
+      capture:(x,y)=>document.elementFromPoint(x,y)?.closest('#note') && getSelection().toString() ? 'a'.repeat(32) : null,
+      run:(ticket,action)=>{window.lastDiscussion={ticket,action};}
+    };void 0`);
+    for(const [label,action] of [['聊聊这句','chat'],['说不清这里','unclear']]){
+      const menu=await openMenu(win,'#note',true),item=menu.items.find(item=>item.label===label);
+      assert.ok(item, 'editor selection must offer '+label);menu.closePopup(win);item.click({},win,win.webContents);await delay(100);
+      assert.deepEqual(await win.webContents.executeJavaScript('window.lastDiscussion'),{ticket:'a'.repeat(32),action});
+    }
+    const noDiscussion=await openMenu(win,'#chat',true);
+    assert.equal(noDiscussion.items.some(item=>item.label==='聊聊这句'),false);noDiscussion.closePopup(win);
     console.log('PASS: native right-click menus, editable cut/copy/paste/plain paste/select-all, read-only/password/blank restrictions, child window');
   }finally{
     if(saved.length)await clipboard.write(saved);else clipboard.clear();
