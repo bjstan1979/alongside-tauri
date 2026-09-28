@@ -5,7 +5,7 @@ import { apiFetch,bridgeToken } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { friendlyError } from './errors.js';
 import { loadModelConfig, saveModelConfig, compressionConfig, cfg, modelThinkingParams, useRealAPI } from './model-config.js';
-import { agAccount, syncProviderForm } from './oauth.js';
+import { agAccount, syncProviderForm, validateSummaryGoogle } from './oauth.js';
 import { PERSONA_PROMPT } from './prompts.js';
 import { companionName, customPersona, loadIdentity, saveIdentity } from './identity.js';
 import { activeProposal, confirmProposal, proposalModeOn } from './proposals.js';
@@ -160,8 +160,9 @@ function syncCompressionForm(){
 
 export function bindSettings(){
   window.addEventListener("alongside:preferences",syncReviewToggle);
-  $("#cfgSummaryMode").addEventListener("change",syncCompressionForm);
-  $("#cfgSummaryProvider").addEventListener("change",syncCompressionForm);
+  const summaryChanged=()=>{syncCompressionForm();syncProviderForm();};
+  $("#cfgSummaryMode").addEventListener("change",summaryChanged);
+  $("#cfgSummaryProvider").addEventListener("change",summaryChanged);
   $("#settingsBtn").addEventListener("click", e=>{
     e.stopPropagation();
     $("#notesPanel").classList.remove("open"); /* 顶栏弹层互斥：开设置先收历史笔记面板 */
@@ -184,6 +185,8 @@ export function bindSettings(){
       $('#cfgSummaryMode').value=compression.enabled?'custom':'inherit';
       $('#cfgSummaryProvider').value=compression.provider==='antigravity'?'antigravity':'openai';
       for(const [id,key] of [['Base','base'],['Key','key'],['Model','model'],['Thinking','reasoning_effort']])$('#cfgSummary'+id).value=compression[key]||'';
+      $('#cfgSummaryGoogleModel').replaceChildren(new Option('读取模型列表后选择',''));
+      $('#cfgSummaryGoogleModel').dataset.preferred=compression.provider==='antigravity'?compression.model||'':'';
       syncCompressionForm();
       syncProviderForm();
     }
@@ -200,7 +203,10 @@ export function bindSettings(){
     if($("#cfgThinking").selectedOptions[0]?.disabled){showToast("当前模型不支持这个思考等级，请选择默认或可用等级");return;}
     const compression={enabled:$('#cfgSummaryMode').value==='custom',provider:$('#cfgSummaryProvider').value,
       base:$('#cfgSummaryBase').value.trim(),key:$('#cfgSummaryKey').value.trim(),model:$('#cfgSummaryModel').value.trim(),reasoning_effort:$('#cfgSummaryThinking').value};
-    try{compressionConfig({compression});}catch(e){showToast(e.message);return;}
+    try{
+      if(compression.provider==='antigravity')compression.model=compression.enabled?validateSummaryGoogle():$('#cfgSummaryGoogleModel').value||previous.compression?.model||'';
+      compressionConfig({compression});
+    }catch(e){showToast(e.message);return;}
     $("#cfgSave").disabled=true;
     try{await saveModelConfig({
       ...previous, provider, compression,

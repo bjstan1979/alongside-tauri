@@ -289,9 +289,14 @@
       <div id="cfgSummaryAPI">
         <label for="cfgSummaryBase">接口地址（必填）</label><input id="cfgSummaryBase" type="url" placeholder="https://api.example.com/v1" autocomplete="off">
         <label for="cfgSummaryKey">API Key（必填）</label><input id="cfgSummaryKey" type="password" autocomplete="off">
+        <label for="cfgSummaryModel">压缩模型 ID（必填）</label><input id="cfgSummaryModel" placeholder="填写服务提供的模型 ID" autocomplete="off">
       </div>
-      <div id="cfgSummaryGoogle" class="hint" hidden>复用并肩已连接的 Google 账号；请先通过上方 Google 接入方式完成授权。</div>
-      <label for="cfgSummaryModel">压缩模型 ID（必填）</label><input id="cfgSummaryModel" placeholder="填写服务提供的模型 ID" autocomplete="off">
+      <div id="cfgSummaryGoogle" hidden>
+        <p class="hint" id="cfgSummaryGoogleStatus" role="status">复用已连接的 Google 账号。</p>
+        <label for="cfgSummaryGoogleModel">可用压缩模型</label>
+        <select id="cfgSummaryGoogleModel"><option value="">读取模型列表后选择</option></select>
+        <div class="row"><button type="button" id="cfgSummaryRefresh">刷新可用模型</button></div>
+      </div>
       <label for="cfgSummaryThinking">压缩时的思考等级</label>
       <select id="cfgSummaryThinking"><option value="">默认 · 跟随模型</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select>
       <div class="hint">待整理的历史分段会发送给此模型服务。配置随当前账号保存；整理失败不会自动切换服务。兼容接口不支持思考等级时请选择默认。</div>

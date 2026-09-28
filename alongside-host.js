@@ -21689,9 +21689,12 @@ ${md2}
   var agPoll = null;
   var agAccount = null;
   var agModelCatalog = [];
+  var agCatalogToken = null;
   function syncThinkingChoices() {
     const supported = $("#cfgProvider").value === "antigravity" ? agModelCatalog.find((m) => m.id === $("#agModel").value)?.thinking_efforts : null;
     for (const option of $("#cfgThinking").options) option.disabled = !!option.value && !!supported && !supported.includes(option.value);
+    const summary = $("#cfgSummaryProvider").value === "antigravity" ? agModelCatalog.find((m) => m.id === $("#cfgSummaryGoogleModel").value)?.thinking_efforts : null;
+    for (const option of $("#cfgSummaryThinking").options) option.disabled = !!option.value && !!summary && !summary.includes(option.value);
   }
   async function agAPI(name50, body2) {
     const res = await apiFetch("/api/antigravity/" + name50, { method: body2 === void 0 ? "GET" : "POST", body: body2 === void 0 ? void 0 : JSON.stringify(body2), timeoutMs: 9e4 });
@@ -21705,6 +21708,12 @@ ${md2}
   }
   function renderAgStatus(data) {
     agAccount = data;
+    if (!data.connected || data.needsLogin) {
+      agModelCatalog = [];
+      agCatalogToken = null;
+      $("#cfgSummaryGoogleModel").replaceChildren(new Option("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743", ""));
+    }
+    $("#cfgSummaryGoogleStatus").textContent = data.connected && !data.needsLogin ? "\u5DF2\u8FDE\u63A5 Google\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026" : "\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Google \u63A5\u5165\u65B9\u5F0F\u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002";
     $("#agStatus").textContent = data.error || (data.pending ? "\u7B49\u5F85 Google \u6388\u6743\u2026" : data.needsLogin ? "Google \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002" : data.connected ? "\u5DF2\u8FDE\u63A5 Google" + (data.email ? " \xB7 " + data.email : "") : "\u5C1A\u672A\u8FDE\u63A5 Google\u3002");
     $("#agLogout").hidden = !data.connected && !data.pending;
     $("#agLogout").textContent = data.connected ? "\u65AD\u5F00\u8FDE\u63A5" : "\u53D6\u6D88\u6388\u6743";
@@ -21717,25 +21726,42 @@ ${md2}
     if (!data.connected || data.needsLogin) $("#agModel").replaceChildren(new Option("\u767B\u5F55\u540E\u8BFB\u53D6\u53EF\u7528\u6A21\u578B", ""));
   }
   async function loadAgModels(epoch2, force = false) {
+    agCatalogToken = null;
+    const who = bridgeToken();
     const data = await agAPI("models" + (force ? "?refresh=1" : ""));
-    if (epoch2 !== agEpoch) return;
+    if (epoch2 !== agEpoch || who !== bridgeToken()) return;
     agModelCatalog = data.models;
+    agCatalogToken = who;
     const c = cfg(), preferred = $("#agModel").value || c.antigravityModel || (c.provider === "antigravity" ? c.model : "");
     $("#agModel").replaceChildren(...data.models.map((m) => new Option(m.name, m.id)));
     if (data.models.some((m) => m.id === preferred)) $("#agModel").value = preferred;
+    const select = $("#cfgSummaryGoogleModel"), wanted = select.value || select.dataset.preferred || "";
+    select.replaceChildren(new Option("\u8BF7\u9009\u62E9\u538B\u7F29\u6A21\u578B", ""), ...data.models.map((m) => new Option(m.name + " \xB7 " + m.id, m.id)));
+    if (wanted && !data.models.some((m) => m.id === wanted)) {
+      const unavailable = new Option("\u539F\u914D\u7F6E\u4E0D\u53EF\u7528\uFF1A" + wanted, wanted);
+      unavailable.disabled = true;
+      select.append(unavailable);
+    }
+    select.value = wanted;
+    $("#cfgSummaryGoogleStatus").textContent = wanted && !data.models.some((m) => m.id === wanted) ? "\u539F\u538B\u7F29\u6A21\u578B\u4E0D\u5728\u5F53\u524D\u8D26\u53F7\u7684\u53EF\u7528\u5217\u8868\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002" : "\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002";
     syncThinkingChoices();
   }
-  async function checkAgStatus(epoch2) {
+  async function checkAgStatus(epoch2, force = false) {
     try {
-      const data = await agAPI("status");
-      if (epoch2 !== agEpoch) return;
+      const who = bridgeToken(), data = await agAPI("status");
+      if (epoch2 !== agEpoch || who !== bridgeToken()) return;
       renderAgStatus(data);
       if (data.pending) {
         stopAgPoll();
         agPoll = setTimeout(() => checkAgStatus(epoch2), 2e3);
-      } else if (data.connected && !data.needsLogin) await loadAgModels(epoch2);
+      } else if (data.connected && !data.needsLogin) await loadAgModels(epoch2, force);
     } catch (err) {
-      if (epoch2 === agEpoch) $("#agStatus").textContent = err.message;
+      if (epoch2 === agEpoch) {
+        agModelCatalog = [];
+        agCatalogToken = null;
+        $("#agStatus").textContent = err.message;
+        $("#cfgSummaryGoogleStatus").textContent = "\u65E0\u6CD5\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\uFF1A" + err.message;
+      }
     }
   }
   function syncProviderForm() {
@@ -21745,9 +21771,35 @@ ${md2}
     syncThinkingChoices();
     stopAgPoll();
     const epoch2 = ++agEpoch;
-    if (google) checkAgStatus(epoch2);
+    agModelCatalog = [];
+    agCatalogToken = null;
+    const summaryGoogle = $("#cfgSummaryMode").value === "custom" && $("#cfgSummaryProvider").value === "antigravity";
+    if (summaryGoogle) $("#cfgSummaryGoogleStatus").textContent = "\u6B63\u5728\u8BFB\u53D6\u5DF2\u6388\u6743\u8D26\u53F7\u7684\u53EF\u7528\u6A21\u578B\u2026";
+    if (google || summaryGoogle) checkAgStatus(epoch2);
+  }
+  function validateSummaryGoogle() {
+    const model = $("#cfgSummaryGoogleModel").value;
+    if (!agAccount?.connected || agAccount.needsLogin || agCatalogToken !== bridgeToken()) throw Error("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743\u5E76\u8BFB\u53D6\u53EF\u7528\u538B\u7F29\u6A21\u578B\u5217\u8868\u3002");
+    if (!model || !agModelCatalog.some((m) => m.id === model)) throw Error("\u8BF7\u4ECE\u53EF\u7528\u5217\u8868\u91CD\u65B0\u9009\u62E9\u538B\u7F29\u6A21\u578B\uFF1B\u539F\u578B\u53F7\u53EF\u80FD\u5DF2\u4E0D\u53EF\u7528\u3002");
+    if ($("#cfgSummaryThinking").selectedOptions[0]?.disabled) throw Error("\u538B\u7F29\u6A21\u578B\u4E0D\u652F\u6301\u8FD9\u4E2A\u601D\u8003\u7B49\u7EA7\uFF0C\u8BF7\u9009\u62E9\u9ED8\u8BA4\u6216\u53EF\u7528\u7B49\u7EA7\u3002");
+    return model;
   }
   function bindOauth() {
+    $("#cfgSummaryGoogleModel").addEventListener("change", () => {
+      delete $("#cfgSummaryGoogleModel").dataset.preferred;
+      syncThinkingChoices();
+      if (agModelCatalog.some((m) => m.id === $("#cfgSummaryGoogleModel").value)) $("#cfgSummaryGoogleStatus").textContent = "\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u4FDD\u5B58\u540E\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002";
+    });
+    $("#cfgSummaryRefresh").addEventListener("click", async () => {
+      const button3 = $("#cfgSummaryRefresh");
+      button3.disabled = true;
+      agCatalogToken = null;
+      try {
+        await checkAgStatus(++agEpoch, true);
+      } finally {
+        button3.disabled = false;
+      }
+    });
     $("#agModel").addEventListener("change", syncThinkingChoices);
     $("#cfgProvider").addEventListener("change", syncProviderForm);
     $("#agLogin").addEventListener("click", async () => {
@@ -21986,8 +22038,12 @@ ${md2}
   }
   function bindSettings() {
     window.addEventListener("alongside:preferences", syncReviewToggle);
-    $("#cfgSummaryMode").addEventListener("change", syncCompressionForm);
-    $("#cfgSummaryProvider").addEventListener("change", syncCompressionForm);
+    const summaryChanged = () => {
+      syncCompressionForm();
+      syncProviderForm();
+    };
+    $("#cfgSummaryMode").addEventListener("change", summaryChanged);
+    $("#cfgSummaryProvider").addEventListener("change", summaryChanged);
     $("#settingsBtn").addEventListener("click", (e) => {
       e.stopPropagation();
       $("#notesPanel").classList.remove("open");
@@ -22017,6 +22073,8 @@ ${md2}
         $("#cfgSummaryMode").value = compression.enabled ? "custom" : "inherit";
         $("#cfgSummaryProvider").value = compression.provider === "antigravity" ? "antigravity" : "openai";
         for (const [id, key] of [["Base", "base"], ["Key", "key"], ["Model", "model"], ["Thinking", "reasoning_effort"]]) $("#cfgSummary" + id).value = compression[key] || "";
+        $("#cfgSummaryGoogleModel").replaceChildren(new Option("\u8BFB\u53D6\u6A21\u578B\u5217\u8868\u540E\u9009\u62E9", ""));
+        $("#cfgSummaryGoogleModel").dataset.preferred = compression.provider === "antigravity" ? compression.model || "" : "";
         syncCompressionForm();
         syncProviderForm();
       }
@@ -22051,6 +22109,7 @@ ${md2}
         reasoning_effort: $("#cfgSummaryThinking").value
       };
       try {
+        if (compression.provider === "antigravity") compression.model = compression.enabled ? validateSummaryGoogle() : $("#cfgSummaryGoogleModel").value || previous.compression?.model || "";
         compressionConfig({ compression });
       } catch (e) {
         showToast(e.message);

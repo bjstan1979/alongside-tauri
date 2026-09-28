@@ -1,16 +1,18 @@
 // oauth: host-page module. See docs/host-modules.md for ownership and startup.
-import { apiFetch } from './bridge.js';
+import { apiFetch, bridgeToken } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { cfg } from './model-config.js';
 import { loadMemory, showSettingsView } from './settings.js';
 import { SEED, saveAll, setEditorHTML, updateWatch } from './workspace.js';
 
 // OAuth state belongs to this settings operation, not to the current note.
-let agEpoch=0, agPoll=null, agAccount=null, agModelCatalog=[];
+let agEpoch=0, agPoll=null, agAccount=null, agModelCatalog=[], agCatalogToken=null;
 
 function syncThinkingChoices(){
   const supported=$("#cfgProvider").value==='antigravity'?agModelCatalog.find(m=>m.id===$("#agModel").value)?.thinking_efforts:null;
   for(const option of $("#cfgThinking").options)option.disabled=!!option.value&&!!supported&&!supported.includes(option.value);
+  const summary=$('#cfgSummaryProvider').value==='antigravity'?agModelCatalog.find(m=>m.id===$('#cfgSummaryGoogleModel').value)?.thinking_efforts:null;
+  for(const option of $('#cfgSummaryThinking').options)option.disabled=!!option.value&&!!summary&&!summary.includes(option.value);
 }
 
 async function agAPI(name, body){
@@ -22,6 +24,8 @@ function stopAgPoll(){clearTimeout(agPoll);agPoll=null;}
 
 function renderAgStatus(data){
   agAccount=data;
+  if(!data.connected||data.needsLogin){agModelCatalog=[];agCatalogToken=null;$('#cfgSummaryGoogleModel').replaceChildren(new Option('请先完成 Google 授权',''));}
+  $('#cfgSummaryGoogleStatus').textContent=data.connected&&!data.needsLogin?'已连接 Google，正在读取可用模型…':'请先通过上方 Google 接入方式完成授权，再选择压缩模型。';
   $("#agStatus").textContent=data.error || (data.pending?"等待 Google 授权…":data.needsLogin?"Google 登录已失效，请重新授权。":data.connected?"已连接 Google"+(data.email?" · "+data.email:""):"尚未连接 Google。");
   $("#agLogout").hidden=!data.connected&&!data.pending;
   $("#agLogout").textContent=data.connected?"断开连接":"取消授权";
@@ -32,31 +36,54 @@ function renderAgStatus(data){
 }
 
 async function loadAgModels(epoch,force=false){
-  const data=await agAPI("models"+(force?"?refresh=1":""));if(epoch!==agEpoch)return;
-  agModelCatalog=data.models;
+  agCatalogToken=null;
+  const who=bridgeToken();
+  const data=await agAPI("models"+(force?"?refresh=1":""));if(epoch!==agEpoch||who!==bridgeToken())return;
+  agModelCatalog=data.models;agCatalogToken=who;
   const c=cfg(), preferred=$("#agModel").value||c.antigravityModel||(c.provider==="antigravity"?c.model:"");
   $("#agModel").replaceChildren(...data.models.map(m=>new Option(m.name,m.id)));
   if(data.models.some(m=>m.id===preferred))$("#agModel").value=preferred;
+  const select=$('#cfgSummaryGoogleModel'),wanted=select.value||select.dataset.preferred||'';
+  select.replaceChildren(new Option('请选择压缩模型',''),...data.models.map(m=>new Option(m.name+' · '+m.id,m.id)));
+  if(wanted&&!data.models.some(m=>m.id===wanted)){const unavailable=new Option('原配置不可用：'+wanted,wanted);unavailable.disabled=true;select.append(unavailable);}
+  select.value=wanted;
+  $('#cfgSummaryGoogleStatus').textContent=wanted&&!data.models.some(m=>m.id===wanted)?'原压缩模型不在当前账号的可用列表，请重新选择。':'复用已授权 Google 账号；列表中的型号可用于独立压缩。';
   syncThinkingChoices();
 }
 
-async function checkAgStatus(epoch){
+async function checkAgStatus(epoch,force=false){
   try{
-    const data=await agAPI("status");if(epoch!==agEpoch)return;
+    const who=bridgeToken(),data=await agAPI("status");if(epoch!==agEpoch||who!==bridgeToken())return;
     renderAgStatus(data);
     if(data.pending){stopAgPoll();agPoll=setTimeout(()=>checkAgStatus(epoch),2000);}
-    else if(data.connected&&!data.needsLogin)await loadAgModels(epoch);
-  }catch(err){if(epoch===agEpoch)$("#agStatus").textContent=err.message;}
+    else if(data.connected&&!data.needsLogin)await loadAgModels(epoch,force);
+  }catch(err){if(epoch===agEpoch){agModelCatalog=[];agCatalogToken=null;$("#agStatus").textContent=err.message;$('#cfgSummaryGoogleStatus').textContent='无法读取可用模型：'+err.message;}}
 }
 
 function syncProviderForm(){
   const google=$("#cfgProvider").value==="antigravity";
   $("#apiKeySettings").hidden=google;$("#antigravitySettings").hidden=!google;
   syncThinkingChoices();
-  stopAgPoll();const epoch=++agEpoch;if(google)checkAgStatus(epoch);
+  stopAgPoll();const epoch=++agEpoch;agModelCatalog=[];agCatalogToken=null;
+  const summaryGoogle=$('#cfgSummaryMode').value==='custom'&&$('#cfgSummaryProvider').value==='antigravity';
+  if(summaryGoogle)$('#cfgSummaryGoogleStatus').textContent='正在读取已授权账号的可用模型…';
+  if(google||summaryGoogle)checkAgStatus(epoch);
+}
+
+function validateSummaryGoogle(){
+  const model=$('#cfgSummaryGoogleModel').value;
+  if(!agAccount?.connected||agAccount.needsLogin||agCatalogToken!==bridgeToken())throw Error('请先完成 Google 授权并读取可用压缩模型列表。');
+  if(!model||!agModelCatalog.some(m=>m.id===model))throw Error('请从可用列表重新选择压缩模型；原型号可能已不可用。');
+  if($('#cfgSummaryThinking').selectedOptions[0]?.disabled)throw Error('压缩模型不支持这个思考等级，请选择默认或可用等级。');
+  return model;
 }
 
 export function bindOauth(){
+  $('#cfgSummaryGoogleModel').addEventListener('change',()=>{delete $('#cfgSummaryGoogleModel').dataset.preferred;syncThinkingChoices();if(agModelCatalog.some(m=>m.id===$('#cfgSummaryGoogleModel').value))$('#cfgSummaryGoogleStatus').textContent='复用已授权 Google 账号；保存后用于独立压缩。';});
+  $('#cfgSummaryRefresh').addEventListener('click',async()=>{
+    const button=$('#cfgSummaryRefresh');button.disabled=true;agCatalogToken=null;
+    try{await checkAgStatus(++agEpoch,true);}finally{button.disabled=false;}
+  });
   $("#agModel").addEventListener('change',syncThinkingChoices);
   $("#cfgProvider").addEventListener("change",syncProviderForm);
   $("#agLogin").addEventListener("click",async()=>{
@@ -97,4 +124,4 @@ export function bindOauth(){
   $("#memoryReload").addEventListener("click", loadMemory);
 }
 
-export { agAccount, syncProviderForm };
+export { agAccount, syncProviderForm, validateSummaryGoogle };
