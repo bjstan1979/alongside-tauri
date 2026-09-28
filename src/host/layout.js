@@ -28,8 +28,12 @@ export function relayoutPaper(){
   const pr=page.getBoundingClientRect(),cs=getComputedStyle(page);
   /* 内容盒（padding 之内）；padding 过渡期读数偏差 ≤ 数 px 且逐帧收敛 */
   const cL=pr.left+parseFloat(cs.paddingLeft),cR=pr.right-parseFloat(cs.paddingRight);
-  let w=Math.max(MIN_W,Math.min(capOf(cR-cL),cR-cL));   // 自然宽度：呼吸位由 .page 自身 padding 提供
-  const natC=(cL+cR)/2,natLeft=natC-w/2;
+  /* 翻页导航轨道：纸面右缘最多到 cR-RAIL（含气泡避让右移时），为 note-pages 的翻页箭头
+     留出「纸面与滚动条之间」的真实空档——箭头既不压正文也不压滚动条。 */
+  const nav=$('.note-page-nav'),rail=16+(nav?nav.offsetWidth:32)+8;
+  const cR2=Math.max(cL+MIN_W,cR-rail);
+  let w=Math.max(MIN_W,Math.min(capOf(cR2-cL),cR2-cL));   // 自然宽度：呼吸位由 .page 自身 padding 提供
+  const natC=(cL+cR2)/2,natLeft=natC-w/2;   // 区域挑选用的自然中心（轨道内）
   let left=natLeft;
   const bubble=$('#bubble');
   const visible=el=>el&&el.getClientRects().length&&!el.hidden&&getComputedStyle(el).display!=='none';
@@ -41,7 +45,8 @@ export function relayoutPaper(){
     const overlapY=Math.min(b.bottom,pr.bottom)-Math.max(b.top,pr.top);
     if(overlapY>Math.min(160,b.height*.4)&&b.right>cL&&b.left<cR&&b.left<left+w+GAP&&b.right>left-GAP){
       /* 冲突：在气泡两侧空档（宽 ≥ 最小正文宽者优先）里挑离自然居中最近的一侧，最小幅度让位 */
-      const regs=[[cL,b.left-GAP],[b.right+GAP,cR]]
+      const regs=[[cL,b.left-GAP],[b.right+GAP,cR2]]
+        .map(r=>[r[0],Math.min(r[1],cR2)])   /* 左区右界（气泡左缘）同样不得越过导航轨道 */
         .map(r=>({r,width:r[1]-r[0]})).filter(x=>x.width>=MIN_W)
         .sort((a,b2)=>Math.abs((a.r[0]+a.r[1])/2-natC)-Math.abs((b2.r[0]+b2.r[1])/2-natC));
       if(regs.length){
@@ -52,7 +57,10 @@ export function relayoutPaper(){
       /* 两侧都放不下（如气泡横跨中央且很宽）：保持自然位置，允许部分重叠（气泡可拖走） */
     }
   }
-  setVars(w,left-(natC-w/2));
+  /* shift 语义：相对「全内容盒 margin:auto 居中位」的平移（CSS 契约不变），
+     目标位置 left 在轨道盒内逃，两者基准不同，不能用 natC 折算。 */
+  const natFullC=(cL+cR)/2;
+  setVars(w,left-(natFullC-w/2));
 }
 
 export function bindLayout(){

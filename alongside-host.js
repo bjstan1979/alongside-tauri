@@ -19276,8 +19276,10 @@ ${md2}
     }
     const pr = page.getBoundingClientRect(), cs = getComputedStyle(page);
     const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
-    let w = Math.max(MIN_W, Math.min(capOf(cR - cL), cR - cL));
-    const natC = (cL + cR) / 2, natLeft = natC - w / 2;
+    const nav = $(".note-page-nav"), rail = 16 + (nav ? nav.offsetWidth : 32) + 8;
+    const cR2 = Math.max(cL + MIN_W, cR - rail);
+    let w = Math.max(MIN_W, Math.min(capOf(cR2 - cL), cR2 - cL));
+    const natC = (cL + cR2) / 2, natLeft = natC - w / 2;
     let left = natLeft;
     const bubble2 = $("#bubble");
     const visible2 = (el2) => el2 && el2.getClientRects().length && !el2.hidden && getComputedStyle(el2).display !== "none";
@@ -19286,7 +19288,7 @@ ${md2}
       const b = bubble2.getBoundingClientRect();
       const overlapY = Math.min(b.bottom, pr.bottom) - Math.max(b.top, pr.top);
       if (overlapY > Math.min(160, b.height * 0.4) && b.right > cL && b.left < cR && b.left < left + w + GAP && b.right > left - GAP) {
-        const regs = [[cL, b.left - GAP], [b.right + GAP, cR]].map((r) => ({ r, width: r[1] - r[0] })).filter((x) => x.width >= MIN_W).sort((a, b2) => Math.abs((a.r[0] + a.r[1]) / 2 - natC) - Math.abs((b2.r[0] + b2.r[1]) / 2 - natC));
+        const regs = [[cL, b.left - GAP], [b.right + GAP, cR2]].map((r) => [r[0], Math.min(r[1], cR2)]).map((r) => ({ r, width: r[1] - r[0] })).filter((x) => x.width >= MIN_W).sort((a, b2) => Math.abs((a.r[0] + a.r[1]) / 2 - natC) - Math.abs((b2.r[0] + b2.r[1]) / 2 - natC));
         if (regs.length) {
           const [rL, rR] = regs[0].r;
           w = Math.min(w, rR - rL);
@@ -19294,7 +19296,8 @@ ${md2}
         }
       }
     }
-    setVars(w, left - (natC - w / 2));
+    const natFullC = (cL + cR) / 2;
+    setVars(w, left - (natFullC - w / 2));
   }
   function bindLayout() {
     let frame = null;

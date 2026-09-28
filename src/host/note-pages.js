@@ -149,9 +149,8 @@ export function bindNotePages(){
   const position=()=>{
     const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper||!area||!nav)return;
     const p=paper.getBoundingClientRect(),a=area.getBoundingClientRect();
-    // 留出滚动条（包括覆盖式滚动条）与 8px 间隔，透明按钮的点击区域也不能挡住滚动。
-    // 但纸面因气泡避让右移、右缘贴近内容盒右缘时，钳制值会落进正文——此时宁可压住滚动条空档，
-    // 也不压正文：至少让出纸面右缘 8px，同时不超出视口。
+    // 滚动条（含覆盖式）与 8px 间隔。正常情况下 layout.js 已在纸面右侧预留导航轨道，
+    // min() 不会触底；Math.max(p.right+8,…) 是极端窗口下的防御兜底：至少不压进正文。
     const scrollbar=Math.max(16,area.offsetWidth-area.clientWidth);
     const roomRight=a.right-scrollbar-nav.offsetWidth-8;
     nav.style.left=Math.min(innerWidth-nav.offsetWidth-8,Math.max(p.right+8,roomRight))+'px';nav.style.right='auto';
