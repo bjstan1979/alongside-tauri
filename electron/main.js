@@ -78,7 +78,14 @@ function adoptImportedData(dataDir){
 
 function bridgeLog(dataDir){
   const file = path.join(dataDir, 'bridge.log');
-  return data => { try{ fs.appendFileSync(file, data); }catch(e){} };
+  /* 简单轮转：超过 5MB 滚动，保留 2 份历史；日志只低频写入，每次写入前 stat 可接受 */
+  const rotate = () => { try{
+    if(fs.statSync(file).size <= 5 * 1024 * 1024) return;
+    try{ fs.rmSync(file + '.2', { force: true }); }catch(e){}
+    try{ fs.renameSync(file + '.1', file + '.2'); }catch(e){}
+    try{ fs.renameSync(file, file + '.1'); }catch(e){}
+  }catch(e){} };
+  return data => { try{ rotate(); fs.appendFileSync(file, data); }catch(e){} };
 }
 
 async function boot(){

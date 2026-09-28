@@ -15,6 +15,10 @@ extraResources:
       - alongside-*.js
       - alongside-*.css
       - alongside-notes.html
+      - LICENSE
+      - THIRD-PARTY-NOTICES.md
+      - docs/eula.zh.md
+      - docs/privacy.zh.md
       - search-tools/**/*
       - vendor/**/*
       - bn-assets/**/*

@@ -75,7 +75,7 @@ npm ci
 npm start
 ```
 
-打开 `http://localhost:8787/alongside-notes.html`。未配置 `ALONGSIDE_TOKEN` 且没有已有令牌文件时，服务生成主访问令牌并保存到项目的 `.alongside-token`；启动时会打印当前主令牌，请保护终端与服务日志。页面提示时粘贴，浏览器会记住它。`ALONGSIDE_TOKEN` 优先于文件，环境变量中的令牌不会自动写回该文件。
+打开 `http://localhost:8787/alongside-notes.html`。未配置 `ALONGSIDE_TOKEN` 且没有已有令牌文件时，服务生成主访问令牌并保存到项目的 `.alongside-token`（0600）；**首次生成时**会在终端完整展示一次供保存，此后启动只显示前 8 位——完整令牌始终在令牌文件里，不会反复出现在终端日志与截图中。页面提示时粘贴，浏览器会记住它。`ALONGSIDE_TOKEN` 优先于文件，环境变量中的令牌不会自动写回该文件。
 
 主令牌就是管理员凭据，不是模型 API Key，也不是 Google 登录。不要提交进 Git 或发给普通成员；需要多人使用时，从设置 → 管理员入口创建独立成员令牌，私下交给对方。
 
@@ -204,6 +204,18 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 恢复需先用 `scripts/backup-data.js` 校验，再准备全新的隔离目录，不提供网页一键覆盖当前数据库。准备后的恢复副本暂停任务，成员令牌需按原成员名重新发放；核对并备份现状后才能停服务、替换数据。
 
 项目 tarball **不包含浏览器未同步草稿和系统 Node／浏览器安装**。含凭据的完整包属于敏感备份，应限制访问，必要时加密；Git 推送和 Markdown 导出都不能替代完整数据备份。恢复时先在独立目录校验，避免直接覆盖运行中的项目。
+
+## 许可与分发
+
+- 本软件为**闭源商业软件**（见根目录 [LICENSE](LICENSE)）；最终用户使用条款见
+  [EULA 草案](docs/eula.zh.md)，数据处理方式见[隐私声明](docs/privacy.zh.md)。商业授权联系版权人。
+- 随包分发的第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+  （打包时自动重新生成）。
+- **唯一分发渠道：版权人发布的官方发布目录/页面。** 不要从未知来源获取安装包。
+  接收安装包后请校验发布方公布的 `SHA256SUMS.txt`：
+  `sha256sum -c SHA256SUMS.txt`（Windows: `certutil -hashfile 文件名 SHA256` 逐一比对）。
+- 发布产物命名：`desktop-dist/alongside-<版本>-<特性>/`（NSIS 安装包 + 便携版 exe），
+  每次发布用 `npm run release:hash` 生成校验清单。
 
 ## 源码与构建
 

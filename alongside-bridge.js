@@ -94,6 +94,7 @@ function noteUid(dateValue){
    所有 /api/* 请求需带 X-Alongside-Token 头（或 ?token= 查询参数，供 sendBeacon 等
    无法设头的场景）。页面/字体公开；图片使用独立归属与 HttpOnly 图片凭据。 */
 const TOKEN_PATH = path.join(DATA, ".alongside-token");
+let TOKEN_FRESH = false;   /* 本次启动是否新生成了令牌（首次启动时才在终端全量展示） */
 function loadOrCreateToken(){
   if(process.env.ALONGSIDE_TOKEN) return String(process.env.ALONGSIDE_TOKEN);
   try{
@@ -107,6 +108,7 @@ function loadOrCreateToken(){
   const t = crypto.randomBytes(16).toString("hex");
   fs.writeFileSync(TOKEN_PATH, t + "\n", { mode: 0o600 });
   try{ fs.chmodSync(TOKEN_PATH, 0o600); }catch(e){}
+  TOKEN_FRESH = true;
   return t;
 }
 const BRIDGE_TOKEN = loadOrCreateToken();
@@ -119,9 +121,11 @@ function tokenEqual(a, b){
 function authUser(req, u){
   const given = String(req.headers["x-alongside-token"] || u.searchParams.get("token") || "");
   if(tokenEqual(given, BRIDGE_TOKEN)) return "owner";
-  const row = db.prepare("SELECT name FROM users WHERE token = ? AND disabled=0").get(given);
-  // 历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。
-  return row && String(row.name).toLowerCase() !== "owner" ? row.name : null;
+  /* 成员令牌同样 timing-safe：成员表很小，取回内存逐项比较，不因前缀不同提前终止。
+     历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。 */
+  for(const row of db.prepare("SELECT name, token FROM users WHERE disabled=0").all())
+    if(tokenEqual(given, row.token) && String(row.name).toLowerCase() !== "owner") return row.name;
+  return null;
 }
 const imageSignature = value => crypto.createHmac('sha256',BRIDGE_TOKEN).update('image-only:'+value).digest('base64url');
 const imageCookieName = req => req.socket.encrypted?'alongside_image_s':'alongside_image_h';
@@ -1564,9 +1568,11 @@ process.once('exit',shutdown);
 process.once('SIGTERM',()=>{shutdown();process.exit(0);});
 process.once('SIGINT',()=>{shutdown();process.exit(0);});
 log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
-/* 分发安全：桌面版（ALONGSIDE_DATA_DIR 注入）stdout 全量进 bridge.log，令牌掩码——
-   令牌经 preload/webRequest 三重注入，无需从日志读取；服务器部署保留全量打印供首次启动取用。 */
+/* 分发安全：令牌只在首次生成时全量展示供保存；此后（及桌面版 bridge.log）一律掩码，
+   避免长期驻留在终端日志/截图中。完整令牌始终在 .alongside-token（0600）。 */
 log("访问令牌:", process.env.ALONGSIDE_DATA_DIR
   ? BRIDGE_TOKEN.slice(0, 8) + "…（已隐藏；Alt 菜单「复制访问令牌」，或见数据目录 .alongside-token）"
-  : BRIDGE_TOKEN);
+  : TOKEN_FRESH
+    ? BRIDGE_TOKEN + "（本次新生成，请立即保存；下次启动起将只显示前 8 位）"
+    : BRIDGE_TOKEN.slice(0, 8) + "…（已隐藏；完整令牌见桥接目录 .alongside-token，或 ALONGSIDE_TOKEN 环境变量指定）");
 log("  ↑ 浏览器首次打开页面时粘贴一次即可（长期保存在桥接目录 .alongside-token，环境变量 ALONGSIDE_TOKEN 可覆盖）");
