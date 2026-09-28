@@ -30,7 +30,7 @@
 
 <header class="topbar">
   <div class="brand" aria-label="并肩 Alongside"><span class="brand-mark" aria-hidden="true">∥</span><span>并肩<small>Alongside</small></span></div>
-  <div class="note-title"><span id="noteName">正在加载笔记…</span><span class="autosave" id="autosave" role="status" aria-live="polite"></span><button id="saveRetry" hidden title="重新保存当前笔记到数据库">重试同步</button></div>
+  <div class="note-title"><span id="noteName">正在加载笔记…</span><span class="autosave" id="autosave" role="status" aria-live="polite"></span><button id="saveRetry" hidden title="重新保存当前笔记到数据库" data-i18n-title="重新保存当前笔记到数据库" data-i18n="重试同步">重试同步</button></div>
   <div class="writing-tools" aria-label="文字格式">
   <div class="fmt-bar" id="fmtBar">
     <button data-cmd="highlight" title="马克笔高亮（黄）"><i class="ph ph-highlighter"></i></button>
@@ -44,19 +44,19 @@
     <button id="fontPlus" title="放大"><i class="ph ph-plus"></i></button>
     <button id="undoEditBtn" title="撤销修改" aria-label="撤销修改"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i></button>
   </div>
-  <button class="icon-btn" id="pageDeleteBtn" title="删除当前页（内容保留在来路账本，可在来路里恢复）" aria-label="删除当前页"><i class="ph ph-trash" aria-hidden="true"></i></button>
-  <select id="pageJumpSelect" class="page-jump" aria-label="跳转到指定页" title="跳转到指定页（go to）"></select>
+  <button class="icon-btn" id="pageDeleteBtn" title="删除当前页（内容保留在来路账本，可在来路里恢复）" data-i18n-title="删除当前页（内容保留在来路账本，可在来路里恢复）" aria-label="删除当前页" data-i18n-aria="删除当前页"><i class="ph ph-trash" aria-hidden="true"></i></button>
+  <select id="pageJumpSelect" class="page-jump" aria-label="跳转到指定页" data-i18n-aria="跳转到指定页" title="跳转到指定页（go to）" data-i18n-title="跳转到指定页（go to）"></select>
   <div class="topbar-spacer"></div>
   </div>
   <div class="topbar-spacer"></div>
-  <button class="icon-btn" id="newNoteBtn" title="创建新陪伴者（新笔记）" aria-label="创建新陪伴者（新笔记）"><i class="ph ph-note-pencil"></i></button>
-  <button class="icon-btn" id="archiveNoteBtn" title="笔记存档：立即保存到数据库" aria-label="笔记存档"><i class="ph ph-floppy-disk" aria-hidden="true"></i></button>
-  <button class="icon-btn" id="notesBtn" title="历史笔记：查看 / 加载 / 删除"><i class="ph ph-notebook"></i></button>
-  <button class="icon-btn references-entry" id="referencesBtn" title="这篇的参考资料" aria-label="这篇的参考资料"><i class="ph ph-books" aria-hidden="true"></i><span id="referenceCount"></span></button>
-  <button class="history-btn" id="historyBtn" aria-haspopup="dialog" title="查看这篇笔记的修改与对话"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i><span>来路</span></button>
-  <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
-  <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
-  <details class="document-actions"><summary title="导入、导出和运行日志" aria-label="更多文档操作"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg></summary><div class="document-actions-menu">
+  <button class="icon-btn" id="newNoteBtn" title="创建新陪伴者（新笔记）" data-i18n-title="创建新陪伴者（新笔记）" aria-label="创建新陪伴者（新笔记）" data-i18n-aria="创建新陪伴者（新笔记）"><i class="ph ph-note-pencil"></i></button>
+  <button class="icon-btn" id="archiveNoteBtn" title="笔记存档：立即保存到数据库" data-i18n-title="笔记存档：立即保存到数据库" aria-label="笔记存档" data-i18n-aria="笔记存档"><i class="ph ph-floppy-disk" aria-hidden="true"></i></button>
+  <button class="icon-btn" id="notesBtn" title="历史笔记：查看 / 加载 / 删除" data-i18n-title="历史笔记：查看 / 加载 / 删除"><i class="ph ph-notebook"></i></button>
+  <button class="icon-btn references-entry" id="referencesBtn" title="这篇的参考资料" data-i18n-title="这篇的参考资料" aria-label="这篇的参考资料" data-i18n-aria="这篇的参考资料"><i class="ph ph-books" aria-hidden="true"></i><span id="referenceCount"></span></button>
+  <button class="history-btn" id="historyBtn" aria-haspopup="dialog" title="查看这篇笔记的修改与对话" data-i18n-title="查看这篇笔记的修改与对话"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i><span data-i18n="来路">来路</span></button>
+  <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）" data-i18n-title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
+  <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）" data-i18n-title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
+  <details class="document-actions"><summary title="导入、导出和运行日志" data-i18n-title="导入、导出和运行日志" aria-label="更多文档操作" data-i18n-aria="更多文档操作"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg></summary><div class="document-actions-menu">
   <section class="document-action-group" aria-labelledby="exportNotebookLabel">
     <h3 id="exportNotebookLabel">导出整本笔记</h3>
     <button type="button" id="saveMdBtn"><i class="ph ph-file-zip" aria-hidden="true"></i><span>Markdown<small>每页一个文件，打包为 ZIP</small></span></button>
@@ -236,6 +236,10 @@
       <button class="settings-item" data-settings-view="theme">
         <i class="ph ph-palette"></i><span>外观<small>纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
       </button>
+      <div class="settings-item" id="localeRow" title="切换界面语言（中文 / English）" data-i18n-title="切换界面语言（中文 / English）">
+        <i class="ph ph-globe" aria-hidden="true"></i><span data-i18n="界面语言">界面语言</span>
+        <span class="locale-opts"><button id="localeZhBtn" class="pill-toggle" aria-pressed="true">中文</button><button id="localeEnBtn" class="pill-toggle" aria-pressed="false">English</button></span>
+      </div>
       <div class="settings-item" id="reviewRow" title="点击整行或开关切换修改预览">
         <i class="ph ph-eye"></i><span>修改先预览<small>助手的修改先呈现，应用后才生效</small></span>
         <button id="reviewToggle" class="pill-toggle" title="切换修改预览">开</button>

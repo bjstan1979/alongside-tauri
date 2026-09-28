@@ -4,6 +4,7 @@ import {state,workspaceScope} from './state.js';
 import {activeProposal,requestBarConfirm} from './proposals.js';
 import {flushPendingUserRevision,refreshRevisionSeq,revisionChain,writeRevision} from './revisions.js';
 import {commitWorkspace,dbSaveTimer,noteToMarkdown,toolSaveNote} from './workspace.js';
+import {t} from './i18n.js';
 
 async function request(params,body,sub=''){
   const res=await apiFetch('/api/note-pages'+(sub?'/'+sub:'')+(params?'?'+new URLSearchParams(params):''),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
@@ -22,7 +23,7 @@ export function renderPageNav(){
     if(jump.dataset.sig!==sig){jump.replaceChildren(...state.pageList.map((p,idx)=>new Option((idx+1)+' · '+(p.title||'未命名'),p.page_id)));jump.dataset.sig=sig;}
     if(state.pageId)jump.value=state.pageId;
   }
-  const label=i>=count-1?'下一张空白页':'下一页';$('#notePageNext').title=label;$('#notePageNext').setAttribute('aria-label',label);
+  const label=i>=count-1?t('下一张空白页'):t('下一页');$('#notePageNext').title=label;$('#notePageNext').setAttribute('aria-label',label);
 }
 export async function turnNotePage(action,pageId,{agent=false}={}){
   if(action!=='create'&&action!=='open')throw new Error('未知翻页操作');
@@ -197,6 +198,6 @@ export function bindNotePages(){
     }catch(e){showToast(e.message);}
   };
   $('#pageJumpSelect').onchange=e=>{const id=e.target.value;if(id&&id!==state.pageId)turnNotePage('open',id).catch(err=>showToast(err.message));};
-  document.addEventListener('alongside:page',()=>{renderPageNav();position();});window.addEventListener('alongside:ready',renderPageNav);renderPageNav();
+  document.addEventListener('alongside:page',()=>{renderPageNav();position();});window.addEventListener('alongside:ready',renderPageNav);document.addEventListener('alongside:locale',renderPageNav);renderPageNav();
 }
 if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get turnNotePage(){return turnNotePage;},get readNotePage(){return readNotePage;},get wholeNoteMarkdown(){return wholeNoteMarkdown;},get reorderNotePages(){return reorderNotePages;},get deleteNotePage(){return deleteNotePage;}});

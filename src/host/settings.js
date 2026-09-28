@@ -1,4 +1,5 @@
 import {savePreference} from './preferences.js';
+import { locale } from './i18n.js';
 // settings: host-page module. See docs/host-modules.md for ownership and startup.
 import { syncThemeUI } from './appearance.js';
 import { apiFetch,bridgeToken } from './bridge.js';
@@ -243,6 +244,15 @@ export function bindSettings(){
   });
   $("#reviewToggle").addEventListener("click", e => { e.stopPropagation(); toggleReview(); });
   $("#reviewRow").addEventListener("click", toggleReview);
+  /* 界面语言：savePreference 乐观生效 → i18n 监听 announce 重刷静态文案并广播 alongside:locale */
+  const syncLocaleToggles=()=>{ const cur=locale();
+    const zh=$("#localeZhBtn"),en=$("#localeEnBtn");
+    if(zh)zh.setAttribute("aria-pressed",cur==='zh-CN'?'true':'false');
+    if(en)en.setAttribute("aria-pressed",cur==='en-US'?'true':'false'); };
+  for(const [id,code] of [["#localeZhBtn",'zh-CN'],["#localeEnBtn",'en-US']]){
+    const b=$(id); if(b) b.onclick=e=>{ e.stopPropagation(); savePreference("locale",code).catch(()=>{}); syncLocaleToggles(); };
+  }
+  document.addEventListener("alongside:locale",syncLocaleToggles);syncLocaleToggles();
   $('#personaSave').addEventListener('click',()=>savePersonaForm());
   $('#personaReset').addEventListener('click',()=>savePersonaForm(true));
   $('#personaReload').addEventListener('click',readPersonaForm);

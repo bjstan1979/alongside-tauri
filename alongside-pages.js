@@ -90,7 +90,8 @@ function createPages(db){
     // Never flatten existing human formatting, diagrams or images to Markdown.
     const doc=old?codec.document(old.content_json):{format:'alongside-blocknote',schema:1,blocks:[block('heading',title,1)]};
     if(!doc)fail('专属页缺少结构化正文，请先打开并保存该页。');
-    const stamp=new Date(at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+' · '+(actor||'陪伴者');
+    // 设备本地时区的时间戳（不再硬编码 Asia/Shanghai；服务端与用户可能不在同一时区）
+    const stamp=new Date(at).toLocaleString('zh-CN',{hour12:false})+' · '+(actor||'陪伴者');
     const label=block('paragraph',stamp);label.props.textColor='gray';label.content[0].styles.italic=true;
     doc.blocks.push(label,...text.trim().split(/\n\s*\n/).map(s=>block('paragraph',s)));
     const contentJson=codec.encode(doc);

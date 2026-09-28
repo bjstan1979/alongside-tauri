@@ -95,10 +95,10 @@
             flushRound();
             try {
               const tcs = JSON.parse(m.tool_calls_json);
-              tcs.forEach((t, idx) => {
-                if (!t.id) t.id = "synth-" + idx;
+              tcs.forEach((t2, idx) => {
+                if (!t2.id) t2.id = "synth-" + idx;
               });
-              round = { entries: [{ role: "assistant", content: cleanAssistantTimeMetadata(m.text) || null, tool_calls: tcs }], need: new Set(tcs.map((t) => t.id)) };
+              round = { entries: [{ role: "assistant", content: cleanAssistantTimeMetadata(m.text) || null, tool_calls: tcs }], need: new Set(tcs.map((t2) => t2.id)) };
             } catch (e) {
             }
             continue;
@@ -461,7 +461,7 @@
         for (let i = 0; i < messages.length; i++) {
           const m = messages[i], indices = [i];
           if (m.tool_calls?.length) {
-            const need = new Set(m.tool_calls.map((t) => t.id));
+            const need = new Set(m.tool_calls.map((t2) => t2.id));
             while (i + 1 < messages.length && messages[i + 1].role === "tool" && need.has(messages[i + 1].tool_call_id)) {
               indices.push(++i);
               need.delete(messages[i].tool_call_id);
@@ -575,7 +575,7 @@
       function summaryChunks(messages) {
         const chunks = [];
         let records = [], size = 0;
-        const calls = new Map(messages.flatMap((m) => (m.tool_calls || []).map((t) => [t.id, t.function?.name])));
+        const calls = new Map(messages.flatMap((m) => (m.tool_calls || []).map((t2) => [t2.id, t2.function?.name])));
         messages.forEach((m, message_index) => {
           const raw = textual(m);
           for (let offset = 0; offset < raw.length; offset += 3e4) {
@@ -2514,8 +2514,8 @@
     }
   }
   function tokenQuery() {
-    const t = bridgeToken();
-    return t ? "?token=" + encodeURIComponent(t) : "";
+    const t2 = bridgeToken();
+    return t2 ? "?token=" + encodeURIComponent(t2) : "";
   }
   function showTokenModal() {
     if (document.getElementById("tokModal")) return;
@@ -2618,8 +2618,8 @@
     return n;
   }
   function timeStr() {
-    const t = /* @__PURE__ */ new Date();
-    return String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+    const t2 = /* @__PURE__ */ new Date();
+    return String(t2.getHours()).padStart(2, "0") + ":" + String(t2.getMinutes()).padStart(2, "0");
   }
   function firstChars(s, n) {
     s = s.replace(/\s+/g, " ");
@@ -3179,9 +3179,9 @@
   var logTimer = null;
   function dlog(level, tag, detail) {
     const now = /* @__PURE__ */ new Date();
-    const t = now.toLocaleTimeString("zh-CN", { hour12: false });
-    const entry = { level, tag, detail: String(detail).slice(0, 800), t };
-    const line = "[" + t + "] " + level + " " + tag + ": " + entry.detail;
+    const t2 = now.toLocaleTimeString("zh-CN", { hour12: false });
+    const entry = { level, tag, detail: String(detail).slice(0, 800), t: t2 };
+    const line = "[" + t2 + "] " + level + " " + tag + ": " + entry.detail;
     if (level === "ERR") console.error(line);
     else console.log(line);
     const panel = document.getElementById("logPanelBody");
@@ -3273,7 +3273,7 @@
   var import_alongside_history5 = __toESM(require_alongside_history());
 
   // src/host/preferences.js
-  var defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {} };
+  var defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN" };
   var legacyKeys = { theme: "alongside.theme", fontsize: "alongside.fontsize", focus: "alongside.focus", review: "alongside.review", epubMode: "alongside.epub.mode", materialsOpen: "alongside.materials.open", materialsWidth: "alongside.materials.width", bubblePos: "alongside.bubblePos" };
   var values = { ...defaults };
   var owner3 = null;
@@ -3631,8 +3631,8 @@
       return "\u641C\u7D22\u5931\u8D25\uFF1A" + e.message + "\n\uFF08\u6865\u63A5\u670D\u52A1\u53EF\u80FD\u6CA1\u5728\u8FD0\u884C\uFF09";
     }
   }
-  function cleanTitle(t) {
-    return String(t || "").replace(/[《》「」"'']/g, "").trim();
+  function cleanTitle(t2) {
+    return String(t2 || "").replace(/[《》「」"'']/g, "").trim();
   }
   async function toolLoadNote(noteUid, pageId) {
     if (state.turningPage) return "\u52A0\u8F7D\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002";
@@ -3681,8 +3681,8 @@
     if (state.activeAbort) state.activeAbort.abort("workspace switched");
     title = cleanTitle(title) || "\u672A\u547D\u540D\u7B14\u8BB0";
     if (!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT) {
-      const t = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
-      if (!t || !t.trim()) setDraftName("\u672A\u547D\u540D\u8349\u7A3F " + (/* @__PURE__ */ new Date()).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+      const t2 = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
+      if (!t2 || !t2.trim()) setDraftName("\u672A\u547D\u540D\u8349\u7A3F " + (/* @__PURE__ */ new Date()).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
     }
     clearTimeout(dbSaveTimer);
     const saveResult = await toolSaveNote(null, true);
@@ -3741,6 +3741,72 @@
     }
   });
 
+  // src/host/i18n-en.js
+  var EN = {
+    // ---- 顶栏 · 文字格式 ----
+    "\u6587\u5B57\u683C\u5F0F": "Text formatting",
+    "\u9A6C\u514B\u7B14\u9AD8\u4EAE\uFF08\u9EC4\uFF09": "Marker highlight (yellow)",
+    "\u8367\u5149\u7B14\xB7\u7EFF": "Highlighter \xB7 green",
+    "\u8367\u5149\u7B14\xB7\u84DD": "Highlighter \xB7 blue",
+    "\u8367\u5149\u7B14\xB7\u7C89": "Highlighter \xB7 pink",
+    "\u5DE5\u4F5C\u533A\u5B57\u4F53\u5927\u5C0F": "Workspace font size",
+    "\u7F29\u5C0F": "Smaller",
+    "\u653E\u5927": "Larger",
+    "\u64A4\u9500\u4FEE\u6539": "Undo edit",
+    "\u5220\u9664\u5F53\u524D\u9875\uFF08\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u5728\u6765\u8DEF\u91CC\u6062\u590D\uFF09": "Delete current page (content kept in provenance ledger, restorable there)",
+    "\u5220\u9664\u5F53\u524D\u9875": "Delete current page",
+    "\u8DF3\u8F6C\u5230\u6307\u5B9A\u9875": "Go to page",
+    "\u8DF3\u8F6C\u5230\u6307\u5B9A\u9875\uFF08go to\uFF09": "Go to page",
+    // ---- 顶栏 · 主按钮 ----
+    "\u91CD\u65B0\u4FDD\u5B58\u5F53\u524D\u7B14\u8BB0\u5230\u6570\u636E\u5E93": "Re-save this note to the database",
+    "\u91CD\u8BD5\u540C\u6B65": "Retry sync",
+    "\u521B\u5EFA\u65B0\u966A\u4F34\u8005\uFF08\u65B0\u7B14\u8BB0\uFF09": "New companion (new note)",
+    "\u7B14\u8BB0\u5B58\u6863\uFF1A\u7ACB\u5373\u4FDD\u5B58\u5230\u6570\u636E\u5E93": "Archive note: save to database now",
+    "\u7B14\u8BB0\u5B58\u6863": "Archive note",
+    "\u5386\u53F2\u7B14\u8BB0\uFF1A\u67E5\u770B / \u52A0\u8F7D / \u5220\u9664": "Note history: view / load / delete",
+    "\u8FD9\u7BC7\u7684\u53C2\u8003\u8D44\u6599": "References for this note",
+    "\u67E5\u770B\u8FD9\u7BC7\u7B14\u8BB0\u7684\u4FEE\u6539\u4E0E\u5BF9\u8BDD": "View this note\u2019s edits and conversations",
+    "\u6765\u8DEF": "Provenance",
+    "\u8BA9\u5E76\u80A9\u628A\u8FD9\u7BC7\u6392\u597D\u770B\uFF08\u9700\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF09": "Ask Alongside to beautify this note (requires a real model)",
+    "\u4E13\u6CE8\u6A21\u5F0F\uFF08\u5149\u6807\u4EE5\u5916\u7684\u6BB5\u843D\u8C03\u6697\uFF09": "Focus mode (dim paragraphs away from the caret)",
+    "\u5BFC\u5165\u3001\u5BFC\u51FA\u548C\u8FD0\u884C\u65E5\u5FD7": "Import, export and run logs",
+    "\u66F4\u591A\u6587\u6863\u64CD\u4F5C": "More document actions",
+    // ---- 翻页导航 ----
+    "\u4E0A\u4E00\u9875": "Previous page",
+    "\u4E0B\u4E00\u9875": "Next page",
+    "\u4E0B\u4E00\u5F20\u7A7A\u767D\u9875": "Next blank page",
+    // ---- 设置 · 语言行（试点） ----
+    "\u754C\u9762\u8BED\u8A00": "Language",
+    "\u5207\u6362\u754C\u9762\u8BED\u8A00\uFF08\u4E2D\u6587 / English\uFF09": "Switch interface language (\u4E2D\u6587 / English)",
+    "\u4E2D\u6587": "\u4E2D\u6587"
+  };
+
+  // src/host/i18n.js
+  var DEFAULT_LOCALE = "zh-CN";
+  function locale() {
+    return preference("locale") === "en-US" ? "en-US" : DEFAULT_LOCALE;
+  }
+  function t(zh) {
+    return locale() === "en-US" ? Object.prototype.hasOwnProperty.call(EN, zh) ? EN[zh] : zh : zh;
+  }
+  function applyStatic(root = document) {
+    const useEn = locale() === "en-US";
+    const pick = (v) => useEn && Object.prototype.hasOwnProperty.call(EN, v) ? EN[v] : v;
+    for (const el2 of root.querySelectorAll("[data-i18n]")) el2.textContent = pick(el2.getAttribute("data-i18n"));
+    for (const el2 of root.querySelectorAll("[data-i18n-title]")) el2.title = pick(el2.getAttribute("data-i18n-title"));
+    for (const el2 of root.querySelectorAll("[data-i18n-aria]")) el2.setAttribute("aria-label", pick(el2.getAttribute("data-i18n-aria")));
+    if (typeof document !== "undefined") document.documentElement.lang = locale();
+  }
+  function bindI18n() {
+    window.addEventListener("alongside:preferences", (e) => {
+      if (!e.detail?.keys || e.detail.keys.includes("locale")) {
+        applyStatic();
+        document.dispatchEvent(new Event("alongside:locale"));
+      }
+    });
+    applyStatic();
+  }
+
   // src/host/note-pages.js
   async function request2(params2, body2, sub = "") {
     const res = await apiFetch("/api/note-pages" + (sub ? "/" + sub : "") + (params2 ? "?" + new URLSearchParams(params2) : ""), body2 ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body2) } : {});
@@ -3765,7 +3831,7 @@
       }
       if (state.pageId) jump.value = state.pageId;
     }
-    const label2 = i >= count - 1 ? "\u4E0B\u4E00\u5F20\u7A7A\u767D\u9875" : "\u4E0B\u4E00\u9875";
+    const label2 = i >= count - 1 ? t("\u4E0B\u4E00\u5F20\u7A7A\u767D\u9875") : t("\u4E0B\u4E00\u9875");
     $("#notePageNext").title = label2;
     $("#notePageNext").setAttribute("aria-label", label2);
   }
@@ -4008,6 +4074,7 @@
       position();
     });
     window.addEventListener("alongside:ready", renderPageNav);
+    document.addEventListener("alongside:locale", renderPageNav);
     renderPageNav();
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({ get turnNotePage() {
@@ -6110,11 +6177,11 @@
           error("overflow");
         }
         i += digit * w;
-        const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
-        if (digit < t) {
+        const t2 = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+        if (digit < t2) {
           break;
         }
-        const baseMinusT = base - t;
+        const baseMinusT = base - t2;
         if (w > floor(maxInt / baseMinusT)) {
           error("overflow");
         }
@@ -6168,14 +6235,14 @@
         if (currentValue === n) {
           let q = delta;
           for (let k = base; ; k += base) {
-            const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
-            if (q < t) {
+            const t2 = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+            if (q < t2) {
               break;
             }
-            const qMinusT = q - t;
-            const baseMinusT = base - t;
+            const qMinusT = q - t2;
+            const baseMinusT = base - t2;
             output.push(
-              stringFromCharCode(digitToBasic(t + qMinusT % baseMinusT, 0))
+              stringFromCharCode(digitToBasic(t2 + qMinusT % baseMinusT, 0))
             );
             q = floor(qMinusT / baseMinusT);
           }
@@ -6556,27 +6623,27 @@
       return o2 && "function" == typeof Symbol && o2.constructor === Symbol && o2 !== Symbol.prototype ? "symbol" : typeof o2;
     }, _typeof(o);
   }
-  function toPrimitive(t, r) {
-    if ("object" != _typeof(t) || !t) return t;
-    var e = t[Symbol.toPrimitive];
+  function toPrimitive(t2, r) {
+    if ("object" != _typeof(t2) || !t2) return t2;
+    var e = t2[Symbol.toPrimitive];
     if (void 0 !== e) {
-      var i = e.call(t, r || "default");
+      var i = e.call(t2, r || "default");
       if ("object" != _typeof(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
-    return ("string" === r ? String : Number)(t);
+    return ("string" === r ? String : Number)(t2);
   }
-  function toPropertyKey(t) {
-    var i = toPrimitive(t, "string");
+  function toPropertyKey(t2) {
+    var i = toPrimitive(t2, "string");
     return "symbol" == _typeof(i) ? i : i + "";
   }
-  function _defineProperty(e, r, t) {
+  function _defineProperty(e, r, t2) {
     return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
-      value: t,
+      value: t2,
       enumerable: true,
       configurable: true,
       writable: true
-    }) : e[r] = t, e;
+    }) : e[r] = t2, e;
   }
   var Token = class {
     constructor(type, tag, nesting) {
@@ -7321,14 +7388,14 @@
       const max = text2.length;
       OUTER: while (pos < max) {
         QUOTE_RE.lastIndex = pos;
-        const t = QUOTE_RE.exec(text2);
-        if (!t) break;
+        const t2 = QUOTE_RE.exec(text2);
+        if (!t2) break;
         let canOpen = true;
         let canClose = true;
-        pos = t.index + 1;
-        const isSingle = t[0] === "'";
+        pos = t2.index + 1;
+        const isSingle = t2[0] === "'";
         let lastChar = 32;
-        if (t.index - 1 >= 0) lastChar = text2.charCodeAt(t.index - 1);
+        if (t2.index - 1 >= 0) lastChar = text2.charCodeAt(t2.index - 1);
         else for (j = i - 1; j >= 0; j--) {
           if (tokens[j].type === "softbreak" || tokens[j].type === "hardbreak") break;
           if (!tokens[j].content) continue;
@@ -7355,7 +7422,7 @@
         else if (isLastPunctChar) {
           if (!(isNextWhiteSpace || isNextPunctChar)) canClose = false;
         }
-        if (nextChar === 34 && t[0] === '"') {
+        if (nextChar === 34 && t2[0] === '"') {
           if (lastChar >= 48 && lastChar <= 57) canClose = canOpen = false;
         }
         if (canOpen && canClose) {
@@ -7363,7 +7430,7 @@
           canClose = isNextPunctChar;
         }
         if (!canOpen && !canClose) {
-          if (isSingle) addReplacement(replacements, i, t.index, APOSTROPHE);
+          if (isSingle) addReplacement(replacements, i, t2.index, APOSTROPHE);
           continue;
         }
         if (canClose) {
@@ -7379,7 +7446,7 @@
               openQuote = state2.md.options.quotes[0];
               closeQuote = state2.md.options.quotes[1];
             }
-            addReplacement(replacements, i, t.index, closeQuote);
+            addReplacement(replacements, i, t2.index, closeQuote);
             addReplacement(replacements, item.tokenIdx, item.contentPos, openQuote);
             truncateStack(stack, heads, j);
             continue OUTER;
@@ -7389,14 +7456,14 @@
           if (stack.length >= MAX_OPENERS) return;
           stack.push({
             tokenIdx: i,
-            contentPos: t.index,
+            contentPos: t2.index,
             isSingleQuote: isSingle,
             level: thisLevel,
             prevSameQuoteIdx: isSingle ? heads.single : heads.double
           });
           if (isSingle) heads.single = stack.length - 1;
           else heads.double = stack.length - 1;
-        } else if (canClose && isSingle) addReplacement(replacements, i, t.index, APOSTROPHE);
+        } else if (canClose && isSingle) addReplacement(replacements, i, t2.index, APOSTROPHE);
       }
     }
     Object.keys(replacements).forEach(function(tokenIdx) {
@@ -7631,12 +7698,12 @@
     let columns = lineText.split("|");
     const aligns = [];
     for (let i = 0; i < columns.length; i++) {
-      const t = columns[i].trim();
-      if (!t) if (i === 0 || i === columns.length - 1) continue;
+      const t2 = columns[i].trim();
+      if (!t2) if (i === 0 || i === columns.length - 1) continue;
       else return false;
-      if (!/^:?-+:?$/.test(t)) return false;
-      if (t.charCodeAt(t.length - 1) === 58) aligns.push(t.charCodeAt(0) === 58 ? "center" : "right");
-      else if (t.charCodeAt(0) === 58) aligns.push("left");
+      if (!/^:?-+:?$/.test(t2)) return false;
+      if (t2.charCodeAt(t2.length - 1) === 58) aligns.push(t2.charCodeAt(0) === 58 ? "center" : "right");
+      else if (t2.charCodeAt(0) === 58) aligns.push("left");
       else aligns.push("");
     }
     lineText = getLine(state2, startLine).trim();
@@ -16927,16 +16994,16 @@ ${md2}
   var readerSearchPreserve = null;
   function rangeWithin(node, start, end) {
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), texts = [];
-    for (let t = walker.nextNode(); t; t = walker.nextNode()) texts.push(t);
+    for (let t2 = walker.nextNode(); t2; t2 = walker.nextNode()) texts.push(t2);
     let consumed = 0, range = null;
-    for (const t of texts) {
-      const len = t.data.length;
+    for (const t2 of texts) {
+      const len = t2.data.length;
       if (!range && start < consumed + len) {
         range = document.createRange();
-        range.setStart(t, start - consumed);
+        range.setStart(t2, start - consumed);
       }
       if (range && end <= consumed + len) {
-        range.setEnd(t, end - consumed);
+        range.setEnd(t2, end - consumed);
         return range;
       }
       consumed += len;
@@ -17620,10 +17687,10 @@ ${md2}
     const current5 = () => seq === sequence2 && identity3() === key && !$("#commandsListView").hidden;
     box.replaceChildren(el("p", "materials-help", "\u6B63\u5728\u8BFB\u53D6\u547D\u4EE4\u5DE5\u5177\u2026"));
     try {
-      let authControls = function(card, t) {
-        const auth = d.auth?.[t.id], saved = d.config.tools.find((x) => x.id === t.id);
-        if (!auth || saved?.program !== t.program) {
-          if (t.program.endsWith("/alongside-tool.json")) card.append(el("p", "materials-help", "\u5148\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177\uFF0C\u518D\u914D\u7F6E\u8BA4\u8BC1\u3002"));
+      let authControls = function(card, t2) {
+        const auth = d.auth?.[t2.id], saved = d.config.tools.find((x) => x.id === t2.id);
+        if (!auth || saved?.program !== t2.program) {
+          if (t2.program.endsWith("/alongside-tool.json")) card.append(el("p", "materials-help", "\u5148\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177\uFF0C\u518D\u914D\u7F6E\u8BA4\u8BC1\u3002"));
           return;
         }
         if (auth.error) {
@@ -17679,7 +17746,7 @@ ${md2}
           for (const b of buttons) b.disabled = true;
           status2.textContent = kind === "logout" ? "\u6B63\u5728\u9000\u51FA\u767B\u5F55\u2026" : "\u6B63\u5728\u9A8C\u8BC1\uFF0C\u8BF7\u7A0D\u5019\u2026";
           try {
-            await request6("/credentials/" + (kind === "logout" ? "logout" : "verify"), { note_uid: uid, tool_id: t.id, ...kind === "save" ? { credential: value } : {} });
+            await request6("/credentials/" + (kind === "logout" ? "logout" : "verify"), { note_uid: uid, tool_id: t2.id, ...kind === "save" ? { credential: value } : {} });
             if (current5()) {
               secret2.value = "";
               showToast(kind === "logout" ? "\u5DF2\u5220\u9664\u6B64\u5DE5\u5177\u7684\u51ED\u636E" : "\u9A8C\u8BC1\u901A\u8FC7\uFF0C\u51ED\u636E\u5DF2\u52A0\u5BC6\u4FDD\u5B58");
@@ -17702,7 +17769,7 @@ ${md2}
       if (!current5()) return;
       box.replaceChildren(el("h3", "skill-heading", "\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177"), el("p", "materials-help", "\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002"));
       const pending6 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history = el("div");
-      let items = d.config.tools.map((t) => ({ ...t }));
+      let items = d.config.tools.map((t2) => ({ ...t2 }));
       const save2 = el("button", "revision-action", "\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177");
       save2.type = "submit";
       save2.id = "commandSave";
@@ -17786,15 +17853,15 @@ ${md2}
       renderVault();
       const draw = () => {
         list2.replaceChildren();
-        for (const t of items) {
+        for (const t2 of items) {
           const card = el("section", "skill-card command-card");
           const field = (label2, key2, kind = "input") => {
             const wrap = el("label", "command-field"), control = el(kind);
             wrap.append(el("span", "", label2), control);
-            control.value = t[key2];
+            control.value = t2[key2];
             control.name = key2;
             control.addEventListener("input", () => {
-              t[key2] = control.value;
+              t2[key2] = control.value;
               markDirty();
             });
             card.append(wrap);
@@ -17811,25 +17878,25 @@ ${md2}
           description.rows = 4;
           const runtime = field("\u8FD0\u884C\u73AF\u5883", "runtime", "select");
           for (const value of d.runtimes) runtime.add(new Option(value === "wsl" ? "WSL\uFF08Linux\uFF09" : "\u672C\u673A", value));
-          runtime.value = t.runtime;
+          runtime.value = t2.runtime;
           const shell = field("\u547D\u4EE4\u73AF\u5883", "shell_env", "select");
           shell.replaceChildren(new Option("\u7EE7\u627F\u5E94\u7528\u73AF\u5883", "false"));
-          if (t.runtime === "wsl" || d.platform !== "win32") shell.add(new Option("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883", "true"));
-          shell.value = String(!!t.shell_env);
+          if (t2.runtime === "wsl" || d.platform !== "win32") shell.add(new Option("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883", "true"));
+          shell.value = String(!!t2.shell_env);
           shell.addEventListener("input", () => {
-            t.shell_env = shell.value === "true";
+            t2.shell_env = shell.value === "true";
           });
           runtime.addEventListener("change", () => {
-            t.runtime = runtime.value;
-            if (d.platform === "win32" && t.runtime === "native") t.shell_env = false;
+            t2.runtime = runtime.value;
+            if (d.platform === "win32" && t2.runtime === "native") t2.shell_env = false;
             draw();
           });
           const policy = field("\u6267\u884C\u65B9\u5F0F", "policy", "select");
           for (const [v, label2] of [["disabled", "\u7981\u7528"], ["ask", "\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4"], ["auto", "\u5141\u8BB8\u81EA\u52A8\u6267\u884C"]]) policy.add(new Option(label2, v));
-          policy.value = t.policy;
-          authControls(card, t);
+          policy.value = t2.policy;
+          authControls(card, t2);
           card.append(makeButton("\u79FB\u9664\u5DE5\u5177", () => {
-            items = items.filter((x) => x !== t);
+            items = items.filter((x) => x !== t2);
             draw();
             markDirty();
           }));
@@ -17866,13 +17933,13 @@ ${md2}
       if (d.templates.length) {
         const templates = el("section", "skill-card");
         templates.append(el("h3", "skill-heading", "\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177"));
-        for (const t of d.templates) {
-          templates.append(makeButton("\u6DFB\u52A0 " + t.name + (t.source === "portable" ? " \xB7 \u4FBF\u643A\u76EE\u5F55" : ""), () => {
-            if (items.some((x) => x.id === t.id)) {
+        for (const t2 of d.templates) {
+          templates.append(makeButton("\u6DFB\u52A0 " + t2.name + (t2.source === "portable" ? " \xB7 \u4FBF\u643A\u76EE\u5F55" : ""), () => {
+            if (items.some((x) => x.id === t2.id)) {
               showToast("\u6B64\u5DE5\u5177\u5DF2\u7ECF\u5728\u5217\u8868\u4E2D");
               return;
             }
-            items.push({ ...t });
+            items.push({ ...t2 });
             draw();
             markDirty();
             showToast("\u5DF2\u52A0\u5165\u5217\u8868\uFF0C\u4FDD\u5B58\u540E\u751F\u6548");
@@ -18029,14 +18096,14 @@ ${md2}
               return seg;
             };
             const parts = [];
-            for (const { op, tid, t, e } of opsInfo) {
-              if ((op === "insert_before" || op === "insert_after" || op === "replace" || op === "replace_text") && t)
-                parts.push(...renderFrom(t.index, /* @__PURE__ */ new Set([t.nextId])));
-              else if (op === "replace_range" && t && e)
-                parts.push(...renderFrom(t.index, /* @__PURE__ */ new Set([e.nextId])));
-              else if (op === "delete" && t)
-                parts.push("\u539F\u5757[" + tid + "] \u5DF2\u5220\u9664\uFF08\u539F\u5185\u5BB9\u5F00\u5934\uFF1A\u300C" + t.oldText + "\u300D\uFF09");
-              else if ((op === "move_before" || op === "move_after") && t) {
+            for (const { op, tid, t: t2, e } of opsInfo) {
+              if ((op === "insert_before" || op === "insert_after" || op === "replace" || op === "replace_text") && t2)
+                parts.push(...renderFrom(t2.index, /* @__PURE__ */ new Set([t2.nextId])));
+              else if (op === "replace_range" && t2 && e)
+                parts.push(...renderFrom(t2.index, /* @__PURE__ */ new Set([e.nextId])));
+              else if (op === "delete" && t2)
+                parts.push("\u539F\u5757[" + tid + "] \u5DF2\u5220\u9664\uFF08\u539F\u5185\u5BB9\u5F00\u5934\uFF1A\u300C" + t2.oldText + "\u300D\uFF09");
+              else if ((op === "move_before" || op === "move_after") && t2) {
                 const postIdx = afterIdxById.get(tid);
                 if (postIdx != null) parts.push(...renderFrom(postIdx, /* @__PURE__ */ new Set(), 2));
               } else if (op === "prepend") parts.push(...renderFrom(1, /* @__PURE__ */ new Set([preFirstBodyId])));
@@ -18406,9 +18473,9 @@ ${md2}
       }
     }
   };
-  var TOOLS = Object.entries(TOOL_REGISTRY).map(([name50, t]) => ({
+  var TOOLS = Object.entries(TOOL_REGISTRY).map(([name50, t2]) => ({
     type: "function",
-    function: Object.assign({ name: name50 }, t.schema)
+    function: Object.assign({ name: name50 }, t2.schema)
   }));
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
     get TOOL_REGISTRY() {
@@ -18595,9 +18662,9 @@ ${md2}
         const waitUI = ctx.toolUI?.status("\u6A21\u578B\u9650\u6D41\u4E2D\uFF0C" + Math.round(waitMs / 1e3) + "\u79D2\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C" + attempt + "/2\u6B21\uFF09\u2026") || null;
         try {
           await new Promise((resolve, reject) => {
-            const t = setTimeout(resolve, waitMs);
+            const t2 = setTimeout(resolve, waitMs);
             ctx.signal?.addEventListener("abort", () => {
-              clearTimeout(t);
+              clearTimeout(t2);
               reject(ctx.signal.reason);
             }, { once: true });
           });
@@ -18688,7 +18755,7 @@ ${md2}
       if (!contextIdentity.current()) throw new Error("workspace context changed before reference request; retry");
       const freshPrompt = () => (options.readOnly ? "\u3010\u672C\u8F6E\u53EA\u8BFB\u966A\u4F34\u3011\u7528\u6237\u9080\u8BF7\u4F60\u4E00\u8D77\u60F3\uFF0C\u4E0D\u6388\u6743\u4FEE\u6539\u3002\u53EA\u8BFB\u5DE5\u5177\u53EF\u67E5\u8BC1\uFF1B\u4E0D\u5F97\u66F4\u6539\u6B63\u6587\u3001\u6807\u9898\u3001\u7B14\u8BB0\u3001\u7EA6\u5B9A\u6216\u957F\u671F\u8BB0\u5FC6\u3002\u5148\u63A5\u4F4F\u4ED6\u7684\u610F\u601D\uFF0C\u4E0D\u64C5\u81EA\u4EE3\u5199\u3002\n\n" : "") + buildSystemPrompt(agreement) + materials3;
       const sysPrompt = freshPrompt();
-      const tools = options.noTools ? [] : options.readOnly ? TOOLS.filter((t) => DISCUSSION_TOOLS.has(t.function.name)) : TOOLS;
+      const tools = options.noTools ? [] : options.readOnly ? TOOLS.filter((t2) => DISCUSSION_TOOLS.has(t2.function.name)) : TOOLS;
       const client = contextClient(c, contextIdentity, options.session || state.session, requestCtrl.signal);
       await client.verify();
       let remainingSummaries = 12;
@@ -18778,7 +18845,7 @@ ${md2}
           model: c.model,
           ...modelThinkingParams(c),
           messages: modelMessages(c, wireMessages(prepared.messages)),
-          ...options.noTools ? {} : { tools: options.readOnly ? TOOLS.filter((t) => DISCUSSION_TOOLS.has(t.function.name)) : TOOLS, tool_choice: "auto" },
+          ...options.noTools ? {} : { tools: options.readOnly ? TOOLS.filter((t2) => DISCUSSION_TOOLS.has(t2.function.name)) : TOOLS, tool_choice: "auto" },
           /* 推理模型会把大量 token 花在思考上；4000 时常在 <think> 内部就 finish=length，
              导致可见内容为空。默认 16384，可在 alongside.cfg 里用 max_tokens 覆盖。 */
           max_tokens: Number(c.max_tokens) || 16384,
@@ -18816,7 +18883,7 @@ ${md2}
         const reasoning2 = ((typeof msg.reasoning_content === "string" ? msg.reasoning_content : typeof msg.reasoning === "string" ? msg.reasoning : "") + [...(msg.content || "").matchAll(/<think>([\s\S]*?)(?:<\/think>|$)/g)].map((m) => m[1]).join("\n\n")).slice(0, 64e3);
         if (reasoning2) options.onReasoning?.(reasoning2);
         if (msg.tool_calls && msg.tool_calls.length) {
-          dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map((t) => t.function?.name).join(", "));
+          dlogRes("callRealAPI", "tool_calls: " + msg.tool_calls.map((t2) => t2.function?.name).join(", "));
           const contentText = import_alongside_history4.default.cleanAssistantTimeMetadata(stripThink(msg.content?.trim() || ""));
           releaseRequest();
           return { toolCalls: msg.tool_calls, body: contentText, baseHistory, reasoning: reasoning2 };
@@ -19067,15 +19134,15 @@ ${md2}
         status2.textContent = label2 + ".".repeat(dots);
         followChat();
       }, 400);
-      reply = await callRealAPI(userText, quote, (t) => {
-        partial = t;
+      reply = await callRealAPI(userText, quote, (t2) => {
+        partial = t2;
         if (!firstContent) {
           firstContent = true;
           clearInterval(statusTick);
           status2.remove();
           m.classList.remove("b-status");
         }
-        stream.update(t.includes('"edits"') ? "\u6536\u5230\u4FEE\u6539\u6307\u4EE4\uFF0C\u6B63\u5728\u5E94\u7528\u5230\u5DE5\u4F5C\u533A\u2026" : t);
+        stream.update(t2.includes('"edits"') ? "\u6536\u5230\u4FEE\u6539\u6307\u4EE4\uFF0C\u6B63\u5728\u5E94\u7528\u5230\u5DE5\u4F5C\u533A\u2026" : t2);
       }, { ...options, signal, onContextStatus: (active) => {
         organizing = active;
       }, onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }).catch((err) => {
@@ -19857,8 +19924,8 @@ ${md2}
   var NOTE_NAME_DEFAULT = "\u672A\u547D\u540D\u7B14\u8BB0";
   var NOTE_NAME = NOTE_NAME_DEFAULT;
   function deriveNoteName() {
-    const t = window.__alongsidePM && window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : null;
-    NOTE_NAME = (t || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
+    const t2 = window.__alongsidePM && window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : null;
+    NOTE_NAME = (t2 || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
     if (state.pageId === "page-1") state.bookTitle = NOTE_NAME;
     const elName = $("#noteName");
     if (elName) elName.textContent = state.bookTitle || NOTE_NAME;
@@ -20533,7 +20600,7 @@ ${md2}
       const c = b.content;
       if (Array.isArray(c)) return inlineText(c);
       if (c && typeof c === "object" && Array.isArray(c.rows))
-        return c.rows.map((r) => (r.cells || []).map((cell) => Array.isArray(cell.content) ? cell.content.map((t) => t.text || "").join("") : "").join(" / ")).join(" \u23CE ");
+        return c.rows.map((r) => (r.cells || []).map((cell) => Array.isArray(cell.content) ? cell.content.map((t2) => t2.text || "").join("") : "").join(" / ")).join(" \u23CE ");
       if (typeof c === "string") return c;
       return "";
     };
@@ -20899,13 +20966,13 @@ ${md2}
   }
   function showTyping() {
     const wrap = el("div", "b-row");
-    const t = el("div", "b-typing");
-    t.appendChild(el("i"));
-    t.appendChild(el("i"));
-    t.appendChild(el("i"));
-    wrap.appendChild(t);
+    const t2 = el("div", "b-typing");
+    t2.appendChild(el("i"));
+    t2.appendChild(el("i"));
+    t2.appendChild(el("i"));
+    wrap.appendChild(t2);
     threadAdd(wrap);
-    return t;
+    return t2;
   }
   function removeMsgRow(m) {
     if (!m) return;
@@ -21568,7 +21635,7 @@ ${md2}
         } catch (e) {
         }
         if (!blocks) {
-          const rt = (t) => [{ type: "text", text: t, styles: {} }];
+          const rt = (t2) => [{ type: "text", text: t2, styles: {} }];
           blocks = [
             { type: "heading", props: { level: 1 }, content: rt(p.title || ""), children: [] },
             { type: "paragraph", content: rt("\uFF08\u6B64\u9875\u4E3A\u65E7\u7248\u5B58\u6863\uFF0C\u7F3A\u5C11\u5757\u7ED3\u6784\uFF1B\u8BF7\u6253\u5F00\u8BE5\u9875\u540E\u4FDD\u5B58\u4E00\u6B21\u518D\u5BFC\u51FA\uFF0C\u5373\u53EF\u5B8C\u6574\u5305\u542B\u3002\uFF09"), children: [] }
@@ -21802,10 +21869,10 @@ ${md2}
 
   // src/host/appearance.js
   var THEMES = ["auto", "paper", "sepia", "bamboo", "night"];
-  function applyTheme(t) {
-    if (!THEMES.includes(t)) t = "auto";
-    if (t === "auto") delete document.body.dataset.theme;
-    else document.body.dataset.theme = t;
+  function applyTheme(t2) {
+    if (!THEMES.includes(t2)) t2 = "auto";
+    if (t2 === "auto") delete document.body.dataset.theme;
+    else document.body.dataset.theme = t2;
   }
   function currentTheme() {
     return preference("theme");
@@ -22360,6 +22427,23 @@ ${md2}
       toggleReview();
     });
     $("#reviewRow").addEventListener("click", toggleReview);
+    const syncLocaleToggles = () => {
+      const cur = locale();
+      const zh = $("#localeZhBtn"), en = $("#localeEnBtn");
+      if (zh) zh.setAttribute("aria-pressed", cur === "zh-CN" ? "true" : "false");
+      if (en) en.setAttribute("aria-pressed", cur === "en-US" ? "true" : "false");
+    };
+    for (const [id, code3] of [["#localeZhBtn", "zh-CN"], ["#localeEnBtn", "en-US"]]) {
+      const b = $(id);
+      if (b) b.onclick = (e) => {
+        e.stopPropagation();
+        savePreference("locale", code3).catch(() => {
+        });
+        syncLocaleToggles();
+      };
+    }
+    document.addEventListener("alongside:locale", syncLocaleToggles);
+    syncLocaleToggles();
     $("#personaSave").addEventListener("click", () => savePersonaForm());
     $("#personaReset").addEventListener("click", () => savePersonaForm(true));
     $("#personaReload").addEventListener("click", readPersonaForm);
@@ -22988,14 +23072,14 @@ ${md2}
       const row = el("div", "note-row");
       row.dataset.uid = r.note_uid;
       const main = el("div", "n-main");
-      const t = el("div", "n-title");
-      t.textContent = r.title || "\uFF08\u65E0\u6807\u9898\uFF09";
+      const t2 = el("div", "n-title");
+      t2.textContent = r.title || "\uFF08\u65E0\u6807\u9898\uFF09";
       if (r.note_uid === state.noteUid) {
         const cur = el("span", "cur", "\u5F53\u524D");
-        t.appendChild(cur);
+        t2.appendChild(cur);
       }
       const meta = el("div", "n-meta", (r.updated_at || "") + " \xB7 " + (r.words || 0) + " \u5B57 \xB7 " + String(r.note_uid || "").slice(-8));
-      main.appendChild(t);
+      main.appendChild(t2);
       main.appendChild(meta);
       const del = el("button", "n-del", "\u5220\u9664");
       del.title = r.note_uid === state.noteUid ? "\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u9664" : "\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09";
@@ -23602,7 +23686,7 @@ ${md2}
   var listSignature = "";
   var statusNames = { queued: "\u6392\u961F\u4E2D", scheduled: "\u5DF2\u5B89\u6392", running: "\u6267\u884C\u4E2D", retrying: "\u7B49\u5F85\u91CD\u8BD5", awaiting_confirmation: "\u7B49\u5F85\u786E\u8BA4", paused: "\u5DF2\u6682\u505C", completed: "\u5DF2\u5B8C\u6210", failed: "\u5931\u8D25", cancelled: "\u5DF2\u505C\u6B62", interrupted: "\u5DF2\u4E2D\u65AD", missed: "\u5DF2\u8DF3\u8FC7" };
   var pending4 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
-  var date = (t) => t ? new Date(t).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  var date = (t2) => t2 ? new Date(t2).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   var identity5 = () => bridgeToken() + ":" + state.noteUid;
   var button2 = (text2, fn, cls = "") => {
     const b = el("button", cls, text2);
@@ -23742,21 +23826,21 @@ ${md2}
     btn.textContent = "\u5220\u9664";
     btn.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + title);
   }
-  async function runAgain(t, due) {
-    await request7("/run", { id: t.id, ...due !== void 0 ? { due_at: due } : {} });
+  async function runAgain(t2, due) {
+    await request7("/run", { id: t2.id, ...due !== void 0 ? { due_at: due } : {} });
     await refresh();
   }
   function renderTasks() {
     const box = $("#tasksList");
     box.replaceChildren();
-    for (const t of tasks.filter((t2) => !t2.archived)) {
-      const histories = runs.filter((r) => r.task_id === t.id), last = histories[0], busy5 = histories.some((r) => pending4(r.status));
+    for (const t2 of tasks.filter((t3) => !t3.archived)) {
+      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy5 = histories.some((r) => pending4(r.status));
       const row = el("section", "task-item");
-      row.append(el("h3", "", t.title), el("p", "task-description", t.instruction));
-      row.append(el("p", "task-state", (t.paused ? "\u4EFB\u52A1\u5DF2\u6682\u505C \xB7 " : "") + (last ? (statusNames[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : "\u5C1A\u672A\u6267\u884C")));
-      if (t.schedule.kind !== "once") row.append(el("p", "materials-help", (t.schedule.kind === "daily" ? "\u6BCF\u5929" : "\u6BCF\u5468" + "\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D"[t.schedule.weekday]) + " " + t.schedule.time + " \xB7 " + t.schedule.timezone + (t.next_due && !t.paused ? " \xB7 \u4E0B\u6B21\uFF08\u672C\u673A\uFF09" + date(t.next_due) : "")));
-      row.append(el("p", "materials-help", (t.created_by === "agent" ? "\u966A\u4F34\u8005\u5B89\u6392 \xB7 " : "") + (t.execution_mode === "wake" ? "\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005" : "\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005") + (t.notify ? " \xB7 \u5B8C\u6210\u540E\u5524\u9192" : "")));
-      if (t.paused && t.pause_reason) row.append(el("p", "task-error", t.pause_reason));
+      row.append(el("h3", "", t2.title), el("p", "task-description", t2.instruction));
+      row.append(el("p", "task-state", (t2.paused ? "\u4EFB\u52A1\u5DF2\u6682\u505C \xB7 " : "") + (last ? (statusNames[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : "\u5C1A\u672A\u6267\u884C")));
+      if (t2.schedule.kind !== "once") row.append(el("p", "materials-help", (t2.schedule.kind === "daily" ? "\u6BCF\u5929" : "\u6BCF\u5468" + "\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D"[t2.schedule.weekday]) + " " + t2.schedule.time + " \xB7 " + t2.schedule.timezone + (t2.next_due && !t2.paused ? " \xB7 \u4E0B\u6B21\uFF08\u672C\u673A\uFF09" + date(t2.next_due) : "")));
+      row.append(el("p", "materials-help", (t2.created_by === "agent" ? "\u966A\u4F34\u8005\u5B89\u6392 \xB7 " : "") + (t2.execution_mode === "wake" ? "\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005" : "\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005") + (t2.notify ? " \xB7 \u5B8C\u6210\u540E\u5524\u9192" : "")));
+      if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
       const actions = el("div", "task-actions");
       if (busy5) {
         const active = histories.find((r) => pending4(r.status));
@@ -23764,8 +23848,8 @@ ${md2}
           await request7("/cancel", { id: active.id });
           await refresh();
         }));
-      } else if (!t.paused) {
-        actions.append(button2("\u7ACB\u5373\u6267\u884C", () => runAgain(t)), button2("\u5B9A\u65F6\u6267\u884C", () => {
+      } else if (!t2.paused) {
+        actions.append(button2("\u7ACB\u5373\u6267\u884C", () => runAgain(t2)), button2("\u5B9A\u65F6\u6267\u884C", () => {
           if (row.querySelector(".task-schedule")) return;
           const area = el("div", "task-schedule"), input = el("input");
           input.type = "datetime-local";
@@ -23775,18 +23859,18 @@ ${md2}
           area.append(input, button2("\u5B89\u6392", async () => {
             const when = new Date(input.value).getTime();
             if (!Number.isFinite(when) || when <= Date.now()) throw new Error("\u8BF7\u9009\u62E9\u5C06\u6765\u7684\u6267\u884C\u65F6\u95F4");
-            await runAgain(t, when);
+            await runAgain(t2, when);
           }), button2("\u53D6\u6D88", () => area.remove()), hint);
           row.append(area);
         }));
       }
-      actions.append(button2(t.paused ? "\u6062\u590D\u4EFB\u52A1" : "\u6682\u505C\u4EFB\u52A1", async () => {
-        await request7("/pause", { id: t.id, expected_version: t.version, paused: !t.paused });
+      actions.append(button2(t2.paused ? "\u6062\u590D\u4EFB\u52A1" : "\u6682\u505C\u4EFB\u52A1", async () => {
+        await request7("/pause", { id: t2.id, expected_version: t2.version, paused: !t2.paused });
         await refresh();
       }));
-      actions.append(button2("\u7F16\u8F91", () => newTask({ edit: t })));
+      actions.append(button2("\u7F16\u8F91", () => newTask({ edit: t2 })));
       if (!busy5) actions.append(button2("\u5F52\u6863", async () => {
-        await request7("/archive", { id: t.id });
+        await request7("/archive", { id: t2.id });
         await refresh();
       }));
       if (last) actions.append(button2("\u67E5\u770B\u8BB0\u5F55", () => showRun(last.id)));
@@ -23799,17 +23883,17 @@ ${md2}
       }
       box.append(row);
     }
-    const archived = tasks.filter((t) => t.archived);
+    const archived = tasks.filter((t2) => t2.archived);
     if (archived.length) {
       const d = el("details", "task-history");
       d.append(el("summary", "", archived.length + " \u4E2A\u5DF2\u5F52\u6863\u4EFB\u52A1"));
-      for (const t of archived) {
+      for (const t2 of archived) {
         const row = el("div", "task-actions");
-        row.append(el("span", "", t.title), button2("\u6062\u590D", async () => {
-          await request7("/archive", { id: t.id, archived: false });
+        row.append(el("span", "", t2.title), button2("\u6062\u590D", async () => {
+          await request7("/archive", { id: t2.id, archived: false });
           await refresh();
         }));
-        const last = runs.find((r) => r.task_id === t.id);
+        const last = runs.find((r) => r.task_id === t2.id);
         if (last) row.append(button2("\u8BB0\u5F55", () => showRun(last.id)));
         d.append(row);
       }
@@ -23820,7 +23904,7 @@ ${md2}
     $("#taskUnread").textContent = unread ? String(unread) : "";
     $("#referencesBtn").classList.toggle("has-task-results", unread > 0);
     $("#referencesBtn").title = unread ? "\u8D44\u6599\u4E0E\u4EFB\u52A1 \xB7 " + unread + " \u4EFD\u65B0\u6210\u679C" : "\u8FD9\u7BC7\u7684\u8D44\u6599\u4E0E\u4EFB\u52A1";
-    $("#agreementTaskCount").textContent = tasks.filter((t) => !t.archived).length + " \u4E2A\u4EFB\u52A1 \u2192";
+    $("#agreementTaskCount").textContent = tasks.filter((t2) => !t2.archived).length + " \u4E2A\u4EFB\u52A1 \u2192";
     renderFermentSection(box);
   }
   var fermentData = null;
@@ -24238,7 +24322,7 @@ ${md2}
   var timer;
   var loading = false;
   var nasPrefill = false;
-  var date2 = (t) => t ? new Date(t).toLocaleString("zh-CN") : "\u5C1A\u65E0\u6210\u529F\u526F\u672C";
+  var date2 = (t2) => t2 ? new Date(t2).toLocaleString("zh-CN") : "\u5C1A\u65E0\u6210\u529F\u526F\u672C";
   async function call(path = "", body2) {
     const r = await apiFetch("/api/backups" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
     const d = await r.json();
@@ -24537,17 +24621,17 @@ ${md2}
   </dialog><dialog class="learning-dialog" id="helpDialog" aria-labelledby="helpTitle"><header><div><p class="learning-kicker">\u968F\u65F6\u56DE\u6765\u770B\u770B</p><h2 id="helpTitle">\u4F7F\u7528\u6307\u5357</h2></div><button data-close="helpDialog" aria-label="\u5173\u95ED\u4F7F\u7528\u6307\u5357">\xD7</button></header><div class="help-layout"><nav aria-label="\u6307\u5357\u4E3B\u9898" id="helpTopics"></nav><article id="helpArticle"></article></div><footer><button id="showIntro">\u4EA7\u54C1\u4ECB\u7ECD</button><button id="helpPractice">\u7B2C\u4E00\u7BC7\u7EC3\u4E60</button></footer></dialog>`);
     $(".topbar").insertAdjacentHTML("afterend", `<section id="practiceGuide" class="practice-guide" aria-label="\u7B2C\u4E00\u7BC7\u7B14\u8BB0\u7EC3\u4E60" hidden><div><strong id="practiceTitle"></strong><p id="practiceText"></p></div><div class="learning-actions"><button id="practiceReturn" hidden>\u56DE\u5230\u7EC3\u4E60</button><button id="practiceAction" hidden>\u8FDE\u63A5\u6A21\u578B</button><button id="practiceNext">\u4E0B\u4E00\u6B65 / \u8DF3\u8FC7</button><button id="practiceEnd" title="\u4FDD\u7559\u7B14\u8BB0\uFF0C\u7ED3\u675F\u5F15\u5BFC\uFF1B\u5237\u65B0\u540E\u4E0D\u518D\u81EA\u52A8\u51FA\u73B0">\u7ED3\u675F\u7EC3\u4E60</button><button id="practiceHide" aria-label="\u6682\u65F6\u6536\u8D77\u7EC3\u4E60\u5F15\u5BFC">\xD7</button></div></section>`);
     const selectTopic = (i) => {
-      const t = guideTopics[i];
-      $("#helpArticle").innerHTML = "<h3>" + esc(t.title) + "</h3><p>" + esc(t.text) + '</p><button id="helpAction">' + esc(t.label) + "</button>";
+      const t2 = guideTopics[i];
+      $("#helpArticle").innerHTML = "<h3>" + esc(t2.title) + "</h3><p>" + esc(t2.text) + '</p><button id="helpAction">' + esc(t2.label) + "</button>";
       $("#helpAction").onclick = (e) => {
         e.stopPropagation();
-        action(t.action);
+        action(t2.action);
       };
       $("#helpTopics").querySelectorAll("button").forEach((b, n) => b.setAttribute("aria-current", n === i ? "page" : "false"));
     };
-    guideTopics.forEach((t, i) => {
+    guideTopics.forEach((t2, i) => {
       const b = document.createElement("button");
-      b.textContent = t.title;
+      b.textContent = t2.title;
       b.onclick = () => selectTopic(i);
       $("#helpTopics").appendChild(b);
     });
@@ -24821,6 +24905,7 @@ ${md2}
 
   // src/entry-host.js
   bindLogging();
+  bindI18n();
   bindWorkspace();
   bindBubble();
   bindSelection();

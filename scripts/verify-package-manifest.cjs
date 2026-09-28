@@ -21,7 +21,7 @@ if (!pkg.license) problems.push('缺少 license 字段（闭源商业应为 UNLI
 if (pkg.name !== 'alongside') problems.push(`name 应为 alongside，现为 ${pkg.name}`);
 
 /* test 链自引用完整性：test 里引用的每个 npm run 目标都必须存在 */
-const chainRefs = [...String(scripts.test || '').matchAll(/npm run ([a-z:_-]+)/g)].map(m => m[1]);
+const chainRefs = [...String(scripts.test || '').matchAll(/npm run ([a-z0-9:_-]+)/g)].map(m => m[1]);
 const chainMissing = [...new Set(chainRefs)].filter(s => !scripts[s]);
 if (chainMissing.length) problems.push(`test 链引用了不存在的脚本：${chainMissing.join(', ')}`);
 
