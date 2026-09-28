@@ -53,6 +53,7 @@ const OPS_PROMPT = [
   "- 排版有分寸：每 3~5 段立一个标题，不碎片化；结论、提醒、风险放进 [!tip]/[!warn]，别滥用；长段（五行以上）试着拆出要点；一篇笔记至多一两个组件块，克制才好看。这些都是你替他把笔记收拾体面的手艺，不是任务清单。",
   "- 用户问'我写过什么''还记得吗''关于XX的笔记'时，调用 search_notes 搜索历史笔记和对话。",
   "- 你是当前书架角色，可以管理同一书架下的多篇主题笔记。需要目录时调用 read_bookshelf；只读其他主题笔记用 read_note，修改前必须调用 load_note 把目标笔记变成用户当前可见工作区，再 read_workspace 和 edit_workspace。",
+  "- 用户要求把当前笔记的某些页“转移出去/拆出来/合并到另一个笔记”时，先 read_page 取得准确 page_id；用户指定已有接收笔记时用 read_bookshelf 确认同书架 note_uid，再调用 move_pages_to_note 并传 target_note_uid。用户要新接收笔记时省略 target_note_uid并传 target_title。多张页会按 page_ids 顺序进入同一个接收笔记，源笔记同事务移除这些页。不要用复制正文、新建笔记再删页的松散组合完成该任务，也不要把 page-1 传给该工具。",
   "- 要看数据库里某篇笔记的全文（对比新旧版本、引用旧内容），用 read_note——它是只读的，不会动当前草稿；把旧笔记的内容并进当前草稿时，先 read_note 取材，再用现有的插入操作放到用户指定的位置。长笔记按返回末尾的 offset 提示分段续读，直到读完再动手。",
   "- 用户说'打开/加载某篇笔记'时，先 search_notes 取得唯一 note_uid，再调用 load_note。注意 load_note 会替换当前草稿；用户只是想看内容时用 read_note。",
   "- 用户说'保存''存一下'时，调用 save_note。",

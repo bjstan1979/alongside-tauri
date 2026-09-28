@@ -2958,6 +2958,13 @@
     "\u672A\u5F52\u6863\u4E66\u67B6": "Unfiled bookshelf",
     "\u5F53\u524D\u4E66\u67B6": "Current bookshelf",
     "\u5168\u90E8\u4E66\u67B6": "All bookshelves",
+    "\u4E66\u67B6\u7B14\u8BB0\uFF1A\u67E5\u770B / \u52A0\u8F7D / \u5220\u9664": "Bookshelf notes: view / load / delete",
+    "\u67E5\u627E\u7B14\u8BB0": "Find notes",
+    "\u8F93\u5165\u7B14\u8BB0\u6807\u9898\u3001\u56FE\u6807\u6216\u66F4\u65B0\u65F6\u95F4": "Enter a note title, icon, or update time",
+    "\u67E5\u770B\u5E76\u52A0\u8F7D\u8FD9\u7BC7\u7B14\u8BB0": "View and load this note",
+    "\u67E5\u770B\u5E76\u52A0\u8F7D\u7B14\u8BB0": "View and load note",
+    "\u6B63\u5728\u5904\u7406\u5F53\u524D\u7B14\u8BB0\uFF0C\u7A0D\u540E\u518D\u5220\u9664": "The current note is busy; delete later",
+    "\u6CA1\u6709\u5339\u914D\u7B14\u8BB0": "No matching notes",
     "\u67E5\u627E\u4E66\u67B6\u3001\u7B14\u8BB0\u6216\u9875\u9762": "Find a bookshelf, note, or page",
     "\u8F93\u5165\u4E66\u67B6\u3001\u7B14\u8BB0\u540D\u6216\u9875\u6807\u9898": "Enter a bookshelf, note name, or page title",
     "\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u4E66\u67B6\u8303\u56F4\u3002": "No matching pages. Try another keyword or change the bookshelf scope.",
@@ -2966,8 +2973,10 @@
     "\u5220\u9664\u7A7A\u4E66\u67B6": "Delete empty bookshelf",
     "\u53EA\u6709\u7A7A\u4E66\u67B6\u53EF\u5220\u9664": "Only empty bookshelves can be deleted",
     "\u79FB\u52A8\u7B14\u8BB0\u5230\u4E66\u67B6": "Move note to bookshelf",
+    "\u8F6C\u79FB\u9875\u5230\u63A5\u6536\u7B14\u8BB0": "Move pages into receiving note",
     "\u9009\u62E9\u4E66\u67B6": "Choose a bookshelf",
     "\u79FB\u52A8": "Move",
+    "\u5DF2\u5220\u9664": "Deleted",
     "\u5728\u5F53\u524D\u4E66\u67B6\u65B0\u5EFA\u4E3B\u9898\u7B14\u8BB0": "New topic note in this bookshelf",
     "Agent \u4E66\u67B6": "Agent bookshelf",
     "\u8FD4\u56DE\u5F53\u524D\u7B14\u8BB0": "Back to current note",
@@ -4892,6 +4901,82 @@
         page: note.position,
         pages: note.pages,
         summary: "\u5DF2\u5220\u9664\u7B2C " + removed.position + " \u9875\u300C" + removed.title + "\u300D\uFF08\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u8FFD\u6EAF\uFF09\uFF1B\u5F53\u524D\u5728\u7B2C " + note.position + " \u9875\uFF0C\u8BF7 read_workspace \u83B7\u53D6\u6700\u65B0\u6B63\u6587\u4E0E\u76EE\u5F55\u3002"
+      };
+    } finally {
+      state.pageTransitionLocked = false;
+      $("#pmHost").inert = false;
+      state.turningPage = false;
+      renderPageNav();
+    }
+  }
+  async function movePagesToNote(args = {}) {
+    structGuard();
+    const ids = Array.isArray(args?.page_ids) ? args.page_ids.map((id) => String(id)) : [];
+    const targetNoteUid = typeof args?.target_note_uid === "string" ? args.target_note_uid : "";
+    const targetTitle = typeof args?.target_title === "string" ? args.target_title.trim() : "";
+    if (!ids.length || ids.length > 50 || !ids.every((id) => id && id.length <= 100)) throw new Error("page_ids \u987B\u4E3A1\u523050\u4E2A read_page \u76EE\u5F55\u4E2D\u7684\u9875ID");
+    if (new Set(ids).size !== ids.length) throw new Error("\u5F85\u8F6C\u79FB\u9875\u4E0D\u80FD\u91CD\u590D");
+    if (ids.includes("page-1")) throw new Error("\u7B2C 1 \u9875\u662F\u6E90\u7B14\u8BB0\u9996\u9875\uFF0C\u4E0D\u80FD\u8F6C\u79FB\uFF1B\u8BF7\u9009\u62E9\u7B2C 2 \u9875\u8D77\u7684\u9644\u52A0\u9875");
+    const known = state.pageList.filter((p) => ids.includes(p.page_id));
+    if (known.length !== ids.length) throw new Error("\u6709\u9875\u9762\u4E0D\u5728\u5F53\u524D\u7B14\u8BB0\u76EE\u5F55\u4E2D\uFF0C\u8BF7\u91CD\u65B0 read_page \u540E\u518D\u8F6C\u79FB");
+    if (targetNoteUid && targetNoteUid === state.noteUid) throw new Error("\u76EE\u6807\u7B14\u8BB0\u4E0D\u80FD\u662F\u6E90\u7B14\u8BB0\u672C\u8EAB");
+    if (!targetNoteUid && !targetTitle) throw new Error("\u65B0\u5EFA\u63A5\u6536\u7B14\u8BB0\u9700\u8981 target_title");
+    let targetNote = null, targetExpectedVersion = null, targetLabel = "";
+    if (targetNoteUid) {
+      const r = await apiFetch("/api/notes/get", { method: "POST", body: JSON.stringify({ note_uid: targetNoteUid }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.note) throw new Error(d.error || "\u76EE\u6807\u7B14\u8BB0\u4E0D\u5B58\u5728\uFF0C\u8BF7\u7528 read_bookshelf \u91CD\u65B0\u786E\u8BA4\u3002");
+      if (d.note.bookshelf_uid !== state.bookshelfUid) throw new Error("\u76EE\u6807\u7B14\u8BB0\u4E0D\u5728\u5F53\u524D\u4E66\u67B6\uFF0C\u4E0D\u80FD\u63A5\u6536\u8FD9\u4E9B\u9875\u9762\u3002");
+      targetNote = d.note;
+      targetExpectedVersion = d.note.version;
+      targetLabel = "\u5DF2\u6709\u7B14\u8BB0\u300A" + d.note.title + "\u300B";
+    } else targetLabel = "\u65B0\u7B14\u8BB0\u300A" + targetTitle + "\u300B";
+    const approvalScope = workspaceScope.capture({ revision: true });
+    const labels = ids.map((id) => {
+      const page = state.pageList.find((x) => x.page_id === id);
+      return "\u7B2C " + page.position + " \u9875\u300C" + (page.title || "\u672A\u547D\u540D") + "\u300D";
+    }).join("\u3001");
+    const ok = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u628A" + labels + "\u8F6C\u79FB\u5230\u540C\u4E66\u67B6" + targetLabel + "\u2014\u2014\u5E94\u7528\u540E\u6E90\u7B14\u8BB0\u79FB\u9664\u8FD9\u4E9B\u9875\uFF0C\u6B63\u6587\u5B8C\u6574\u79FB\u5165\u76EE\u6807\u7B14\u8BB0", { signal: state.generationAbort?.signal });
+    if (!ok) return { ok: false, cancelled: true, summary: "\u7528\u6237\u672A\u5E94\u7528\u8FD9\u6B21\u8F6C\u79FB\uFF08\u70B9\u4E86\u64A4\u9500\u6216\u672A\u5728\u65F6\u9650\u5185\u786E\u8BA4\uFF09\uFF0C\u6E90\u7B14\u8BB0\u548C\u76EE\u6807\u7B14\u8BB0\u5747\u539F\u6837\u4FDD\u7559\u3002\u9664\u975E\u7528\u6237\u518D\u6B21\u660E\u786E\u8981\u6C42\uFF0C\u5426\u5219\u4E0D\u8981\u91CD\u590D\u8BF7\u6C42\u8F6C\u79FB\u540C\u4E00\u6279\u9875\u9762\u3002" };
+    if (!approvalScope.current() || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal)
+      throw new Error("\u5BA1\u6838\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9875\u9762\u540E\u518D\u64CD\u4F5C\u3002");
+    const scope = workspaceScope.capture({ revision: true });
+    const wasCurrent = ids.includes(state.pageId);
+    state.turningPage = true;
+    renderPageNav();
+    clearTimeout(dbSaveTimer);
+    try {
+      await structSave(scope);
+      state.pageTransitionLocked = true;
+      $("#pmHost").inert = true;
+      renderPageNav();
+      const { note, target, moved: moved2 } = await request2(null, {
+        note_uid: state.noteUid,
+        expected_version: state.noteVersion,
+        page_ids: ids,
+        ...targetNoteUid ? { target_note_uid: targetNoteUid, target_expected_version: targetExpectedVersion } : { target_title: targetTitle },
+        ...state.activeTurn ? { turn_id: state.activeTurn } : {},
+        ...state.activeRequest ? { request_id: state.activeRequest } : {}
+      }, "move-to-note");
+      if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8F6C\u79FB\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
+      if (wasCurrent) await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md));
+      else {
+        state.noteVersion = note.version;
+        state.pageList = note.pages;
+        renderPageNav();
+        document.dispatchEvent(new Event("alongside:page"));
+      }
+      await refreshRevisionSeq();
+      document.dispatchEvent(new Event("alongside:bookshelf-changed"));
+      const targetPages = target.pages.map((p) => "\u7B2C " + p.position + " \u9875\u300C" + p.title + "\u300D").join("\u3001");
+      return {
+        ok: true,
+        source_note_uid: state.noteUid,
+        target_note_uid: target.note_uid,
+        source_pages: note.pages,
+        target_pages: target.pages,
+        moved: moved2,
+        summary: "\u5DF2\u628A " + moved2.length + " \u9875\u8F6C\u79FB\u5230\u540C\u4E66\u67B6\u300A" + target.title + "\u300B\uFF08note_uid=" + target.note_uid + "\uFF09\uFF1A" + targetPages + "\u3002\u6E90\u7B14\u8BB0\u73B0\u5728\u7B2C " + note.position + " \u9875\uFF1B\u4E66\u67B6\u76EE\u5F55\u5DF2\u66F4\u65B0\u3002\u5982\u9700\u7F16\u8F91\u76EE\u6807\u7B14\u8BB0\uFF0C\u5148 load_note \u8FD9\u4E2A note_uid\uFF0C\u518D read_page/read_workspace\u3002"
       };
     } finally {
       state.pageTransitionLocked = false;
@@ -11318,6 +11403,7 @@
     "- \u6392\u7248\u6709\u5206\u5BF8\uFF1A\u6BCF 3~5 \u6BB5\u7ACB\u4E00\u4E2A\u6807\u9898\uFF0C\u4E0D\u788E\u7247\u5316\uFF1B\u7ED3\u8BBA\u3001\u63D0\u9192\u3001\u98CE\u9669\u653E\u8FDB [!tip]/[!warn]\uFF0C\u522B\u6EE5\u7528\uFF1B\u957F\u6BB5\uFF08\u4E94\u884C\u4EE5\u4E0A\uFF09\u8BD5\u7740\u62C6\u51FA\u8981\u70B9\uFF1B\u4E00\u7BC7\u7B14\u8BB0\u81F3\u591A\u4E00\u4E24\u4E2A\u7EC4\u4EF6\u5757\uFF0C\u514B\u5236\u624D\u597D\u770B\u3002\u8FD9\u4E9B\u90FD\u662F\u4F60\u66FF\u4ED6\u628A\u7B14\u8BB0\u6536\u62FE\u4F53\u9762\u7684\u624B\u827A\uFF0C\u4E0D\u662F\u4EFB\u52A1\u6E05\u5355\u3002",
     "- \u7528\u6237\u95EE'\u6211\u5199\u8FC7\u4EC0\u4E48''\u8FD8\u8BB0\u5F97\u5417''\u5173\u4E8EXX\u7684\u7B14\u8BB0'\u65F6\uFF0C\u8C03\u7528 search_notes \u641C\u7D22\u5386\u53F2\u7B14\u8BB0\u548C\u5BF9\u8BDD\u3002",
     "- \u4F60\u662F\u5F53\u524D\u4E66\u67B6\u89D2\u8272\uFF0C\u53EF\u4EE5\u7BA1\u7406\u540C\u4E00\u4E66\u67B6\u4E0B\u7684\u591A\u7BC7\u4E3B\u9898\u7B14\u8BB0\u3002\u9700\u8981\u76EE\u5F55\u65F6\u8C03\u7528 read_bookshelf\uFF1B\u53EA\u8BFB\u5176\u4ED6\u4E3B\u9898\u7B14\u8BB0\u7528 read_note\uFF0C\u4FEE\u6539\u524D\u5FC5\u987B\u8C03\u7528 load_note \u628A\u76EE\u6807\u7B14\u8BB0\u53D8\u6210\u7528\u6237\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF0C\u518D read_workspace \u548C edit_workspace\u3002",
+    "- \u7528\u6237\u8981\u6C42\u628A\u5F53\u524D\u7B14\u8BB0\u7684\u67D0\u4E9B\u9875\u201C\u8F6C\u79FB\u51FA\u53BB/\u62C6\u51FA\u6765/\u5408\u5E76\u5230\u53E6\u4E00\u4E2A\u7B14\u8BB0\u201D\u65F6\uFF0C\u5148 read_page \u53D6\u5F97\u51C6\u786E page_id\uFF1B\u7528\u6237\u6307\u5B9A\u5DF2\u6709\u63A5\u6536\u7B14\u8BB0\u65F6\u7528 read_bookshelf \u786E\u8BA4\u540C\u4E66\u67B6 note_uid\uFF0C\u518D\u8C03\u7528 move_pages_to_note \u5E76\u4F20 target_note_uid\u3002\u7528\u6237\u8981\u65B0\u63A5\u6536\u7B14\u8BB0\u65F6\u7701\u7565 target_note_uid\u5E76\u4F20 target_title\u3002\u591A\u5F20\u9875\u4F1A\u6309 page_ids \u987A\u5E8F\u8FDB\u5165\u540C\u4E00\u4E2A\u63A5\u6536\u7B14\u8BB0\uFF0C\u6E90\u7B14\u8BB0\u540C\u4E8B\u52A1\u79FB\u9664\u8FD9\u4E9B\u9875\u3002\u4E0D\u8981\u7528\u590D\u5236\u6B63\u6587\u3001\u65B0\u5EFA\u7B14\u8BB0\u518D\u5220\u9875\u7684\u677E\u6563\u7EC4\u5408\u5B8C\u6210\u8BE5\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u8981\u628A page-1 \u4F20\u7ED9\u8BE5\u5DE5\u5177\u3002",
     "- \u8981\u770B\u6570\u636E\u5E93\u91CC\u67D0\u7BC7\u7B14\u8BB0\u7684\u5168\u6587\uFF08\u5BF9\u6BD4\u65B0\u65E7\u7248\u672C\u3001\u5F15\u7528\u65E7\u5185\u5BB9\uFF09\uFF0C\u7528 read_note\u2014\u2014\u5B83\u662F\u53EA\u8BFB\u7684\uFF0C\u4E0D\u4F1A\u52A8\u5F53\u524D\u8349\u7A3F\uFF1B\u628A\u65E7\u7B14\u8BB0\u7684\u5185\u5BB9\u5E76\u8FDB\u5F53\u524D\u8349\u7A3F\u65F6\uFF0C\u5148 read_note \u53D6\u6750\uFF0C\u518D\u7528\u73B0\u6709\u7684\u63D2\u5165\u64CD\u4F5C\u653E\u5230\u7528\u6237\u6307\u5B9A\u7684\u4F4D\u7F6E\u3002\u957F\u7B14\u8BB0\u6309\u8FD4\u56DE\u672B\u5C3E\u7684 offset \u63D0\u793A\u5206\u6BB5\u7EED\u8BFB\uFF0C\u76F4\u5230\u8BFB\u5B8C\u518D\u52A8\u624B\u3002",
     "- \u7528\u6237\u8BF4'\u6253\u5F00/\u52A0\u8F7D\u67D0\u7BC7\u7B14\u8BB0'\u65F6\uFF0C\u5148 search_notes \u53D6\u5F97\u552F\u4E00 note_uid\uFF0C\u518D\u8C03\u7528 load_note\u3002\u6CE8\u610F load_note \u4F1A\u66FF\u6362\u5F53\u524D\u8349\u7A3F\uFF1B\u7528\u6237\u53EA\u662F\u60F3\u770B\u5185\u5BB9\u65F6\u7528 read_note\u3002",
     "- \u7528\u6237\u8BF4'\u4FDD\u5B58''\u5B58\u4E00\u4E0B'\u65F6\uFF0C\u8C03\u7528 save_note\u3002",
@@ -19115,6 +19201,9 @@ ${md2}
   var shelves = [];
   var selectedUid = "";
   var applyingHistory = false;
+  var noteFilter = "";
+  var noteDeleteArm = null;
+  var noteDeleteTimer = 0;
   function shelfLabel(shelf) {
     const agent = shelf.agent_name?.trim();
     return (agent ? agent + " \xB7 " : "") + (shelf.title || t("\u672A\u547D\u540D\u4E66\u67B6"));
@@ -19122,11 +19211,26 @@ ${md2}
   function findShelf(uid) {
     return shelves.find((s) => s.bookshelf_uid === uid);
   }
+  function clearNoteDeleteArm() {
+    clearTimeout(noteDeleteTimer);
+    if (noteDeleteArm) {
+      noteDeleteArm.classList.remove("arm");
+      noteDeleteArm.textContent = t("\u5220\u9664");
+    }
+    noteDeleteArm = null;
+  }
+  function filterNotes(shelf) {
+    const keyword = noteFilter.trim().toLocaleLowerCase();
+    if (!keyword) return shelf.notes;
+    return shelf.notes.filter((note) => [note.title, note.icon, note.updated_at, note.note_uid].join(" ").toLocaleLowerCase().includes(keyword));
+  }
   function renderShelf() {
     const select = $("#bookshelfSelect"), shelf = findShelf(selectedUid) || shelves[0];
     if (!shelf) {
       selectedUid = "";
       select.replaceChildren();
+      clearNoteDeleteArm();
+      $("#bookshelfFilter").disabled = true;
       $("#bookshelfName").textContent = t("\u8FD8\u6CA1\u6709\u4E66\u67B6");
       $("#bookshelfMeta").textContent = t("\u4FDD\u5B58\u7B2C\u4E00\u7BC7\u7B14\u8BB0\u540E\u4F1A\u51FA\u73B0\u4E66\u67B6\u3002");
       $("#bookshelfGrid").replaceChildren(el("div", "bookshelf-empty", t("\u8FD8\u6CA1\u6709\u7B14\u8BB0")));
@@ -19139,19 +19243,23 @@ ${md2}
     }
     select.value = selectedUid;
     $("#bookshelfName").textContent = shelfLabel(shelf);
-    const pages = shelf.notes.reduce((n, x) => n + x.page_count, 0), words = shelf.notes.reduce((n, x) => n + x.total_words, 0);
-    $("#bookshelfMeta").textContent = t("\u7B14\u8BB0") + " " + shelf.notes.length + " \xB7 " + t("\u9875\u9762") + " " + pages + " \xB7 " + words + " " + t("\u5B57");
+    const visible2 = filterNotes(shelf), pages = visible2.reduce((n, x) => n + x.page_count, 0), words = visible2.reduce((n, x) => n + x.total_words, 0);
+    const count = noteFilter.trim() ? visible2.length + " / " + shelf.notes.length : String(shelf.notes.length);
+    $("#bookshelfMeta").textContent = t("\u7B14\u8BB0") + " " + count + " \xB7 " + t("\u9875\u9762") + " " + pages + " \xB7 " + words + " " + t("\u5B57");
     const deleteButton = $("#bookshelfDelete");
     deleteButton.disabled = !!shelf.notes.length;
     deleteButton.title = shelf.notes.length ? t("\u53EA\u6709\u7A7A\u4E66\u67B6\u53EF\u5220\u9664") : t("\u5220\u9664\u6CA1\u6709\u7B14\u8BB0\u7684\u7A7A\u4E66\u67B6\u53CA\u5176\u89D2\u8272\u8D44\u6599");
+    $("#bookshelfFilter").disabled = false;
+    clearNoteDeleteArm();
     const grid = $("#bookshelfGrid");
-    grid.replaceChildren(...shelf.notes.map((note) => {
+    grid.replaceChildren(...visible2.map((note) => {
       const item = el("article", "book-card" + (note.note_uid === state.noteUid ? " current" : ""));
       item.role = "listitem";
       item.dataset.uid = note.note_uid;
       const open = el("button", "book-open-control");
       open.type = "button";
-      open.setAttribute("aria-label", t("\u6253\u5F00\u7B14\u8BB0") + "\u300A" + note.title + "\u300B");
+      open.title = t("\u67E5\u770B\u5E76\u52A0\u8F7D\u8FD9\u7BC7\u7B14\u8BB0");
+      open.setAttribute("aria-label", t("\u67E5\u770B\u5E76\u52A0\u8F7D\u7B14\u8BB0") + "\u300A" + note.title + "\u300B");
       const icon = el("span", "book-icon", "");
       icon.append(el("i", "ph ph-" + note.icon));
       const text2 = el("span", "book-text");
@@ -19235,10 +19343,44 @@ ${md2}
         }
       });
       move.append(target);
-      item.append(open, icons, move);
+      const remove = el("button", "book-note-delete", t("\u5220\u9664"));
+      remove.type = "button";
+      remove.title = note.note_uid === state.noteUid ? t("\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u9664") : t("\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09");
+      remove.disabled = note.note_uid === state.noteUid;
+      remove.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        if (state.generating || state.switchingWorkspace || state.turningPage) {
+          showToast(t("\u6B63\u5728\u5904\u7406\u5F53\u524D\u7B14\u8BB0\uFF0C\u7A0D\u540E\u518D\u5220\u9664"));
+          return;
+        }
+        if (noteDeleteArm === remove) {
+          clearNoteDeleteArm();
+          remove.disabled = true;
+          try {
+            const r = await apiFetch("/api/notes/delete", { method: "POST", body: JSON.stringify({ note_uid: note.note_uid }) });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+            showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B");
+            await refreshBookshelf();
+          } catch (e) {
+            showToast(t("\u5220\u9664\u5931\u8D25\uFF1A") + (e.message || e));
+          } finally {
+            remove.disabled = note.note_uid === state.noteUid;
+          }
+          return;
+        }
+        clearNoteDeleteArm();
+        noteDeleteArm = remove;
+        remove.classList.add("arm");
+        remove.textContent = t("\u786E\u8BA4\u5220\u9664");
+        noteDeleteTimer = setTimeout(clearNoteDeleteArm, 3e3);
+      });
+      const actions = el("div", "book-note-actions");
+      actions.append(move, remove);
+      item.append(open, icons, actions);
       return item;
     }));
-    if (!shelf.notes.length) grid.append(el("div", "bookshelf-empty", t("\u8FD9\u4E2A\u4E66\u67B6\u8FD8\u6CA1\u6709\u7B14\u8BB0")));
+    if (!visible2.length) grid.append(el("div", "bookshelf-empty", noteFilter.trim() ? t("\u6CA1\u6709\u5339\u914D\u7B14\u8BB0") : t("\u8FD9\u4E2A\u4E66\u67B6\u8FD8\u6CA1\u6709\u7B14\u8BB0")));
   }
   async function deleteEmptyShelf() {
     const shelf = findShelf(selectedUid);
@@ -19287,6 +19429,9 @@ ${md2}
         applyingHistory = false;
       }
       refreshBookshelf().catch((e) => showToast(e.message || String(e)));
+      const filter = $("#bookshelfFilter");
+      filter.value = "";
+      noteFilter = "";
       $("#bookshelfBack").focus();
     } else if (!fromHistory && location.hash === "#bookshelf") {
       applyingHistory = true;
@@ -19336,6 +19481,10 @@ ${md2}
       selectedUid = e.target.value;
       renderShelf();
     });
+    $("#bookshelfFilter").addEventListener("input", (e) => {
+      noteFilter = e.target.value;
+      renderShelf();
+    });
     document.addEventListener("click", (e) => {
       if (!document.body.classList.contains("bookshelf-open")) return;
       if (e.target.closest("#orb")) document.body.classList.add("bookshelf-chat-open");
@@ -19379,6 +19528,7 @@ ${md2}
     new_page: { schema: { description: "\u6839\u636E\u5F53\u524D\u5199\u4F5C\u4EFB\u52A1\u9700\u8981\uFF0C\u81EA\u884C\u5728\u540C\u4E00\u672C\u7B14\u8BB0\u6587\u672B\u521B\u5EFA\u5E76\u6253\u5F00\u65B0\u9875\uFF0C\u7136\u540Eread_workspace\u5E76\u7528edit_workspace\u5199\u5165\u5185\u5BB9\u3002\u5148\u4FDD\u5B58\u5F53\u524D\u9875\uFF0C\u4E0D\u65B0\u5EFA\u4F1A\u8BDD\uFF0C\u4E0D\u9700\u8981\u7528\u6237\u9010\u6B21\u6307\u5B9A\u65B0\u5EFA\u9875\u3002\u9075\u5B88\u7528\u6237\u610F\u56FE\u548C\u5199\u4F5C\u7EA6\u5B9A\uFF1B\u4E0D\u80FD\u4EC5\u56E0\u7BC7\u5E45\u957F\u5C31\u81EA\u52A8\u5207\u5272\u3001\u642C\u79FB\u6216\u5220\u51CF\u5DF2\u6709\u6B63\u6587\uFF1B\u672A\u5904\u7406\u63D0\u6848\u987B\u7B49\u5F85\u5E94\u7528\u6216\u64A4\u9500\u3002", parameters: { type: "object", properties: {} } }, run: () => turnNotePage("create", void 0, { agent: true }) },
     reorder_pages: { schema: { description: '\u8C03\u6574\u540C\u4E00\u672C\u7B14\u8BB0\u9644\u52A0\u9875\uFF08\u7B2C2\u9875\u8D77\uFF09\u7684\u5148\u540E\u987A\u5E8F\uFF0C\u53EA\u6539\u987A\u5E8F\u4E0D\u6539\u5185\u5BB9\uFF0C\u5148\u4FDD\u5B58\u5F53\u524D\u9875\u3002order\u987B\u4E3Aread_page\u76EE\u5F55\u4E2D\u5168\u90E8\u9644\u52A0\u9875page_id\u7684\u5B8C\u6574\u6570\u7EC4\uFF1A\u6309\u65B0\u987A\u5E8F\u5217\u51FA\uFF0C\u4E0D\u53EF\u9057\u6F0F\u3001\u91CD\u590D\u6216\u5305\u542Bpage-1\uFF08\u7B2C1\u9875\u6052\u4E3A\u9996\u9875\uFF09\u3002\u4F8B\uFF1Aorder:["p-cc","p-aa"]\u8868\u793Ap-cc\u79FB\u5230\u7B2C2\u9875\u3001p-aa\u79FB\u5230\u7B2C3\u9875\u3002\u4EC5\u5F53\u7528\u6237\u660E\u786E\u8981\u6C42\u8C03\u6574\u9875\u5E8F\u6216\u987A\u5E8F\u660E\u663E\u670D\u52A1\u4E8E\u5199\u4F5C\u7ED3\u6784\u65F6\u4F7F\u7528\uFF1B\u6210\u529F\u540E\u9875\u7801\u53D8\u5316\uFF0Cread_page\u76EE\u5F55\u5373\u66F4\u65B0\u3002\u6709\u672A\u5904\u7406\u63D0\u6848\u65F6\u5148\u7B49\u5F85\u5E94\u7528\u6216\u64A4\u9500\u3002', parameters: { type: "object", properties: { order: { type: "array", items: { type: "string" }, description: "\u5168\u90E8\u9644\u52A0\u9875 page_id \u7684\u65B0\u987A\u5E8F\uFF08\u7B2C2\u9875\u8D77\uFF09" } }, required: ["order"] } }, run: (args) => reorderNotePages(args) },
     delete_page: { schema: { description: "\u5220\u9664\u540C\u4E00\u672C\u7B14\u8BB0\u7684\u4E00\u4E2A\u9644\u52A0\u9875\uFF08\u7B2C1\u9875\u9996\u9875\u4E0E\u540E\u53F0\u4EFB\u52A1\u4E13\u5C5E\u9875\u4E0D\u53EF\u5220\uFF09\u3002\u5220\u9664\u524D\u5148\u4FDD\u5B58\u5F53\u524D\u9875\uFF1B\u8BE5\u9875\u5168\u90E8\u5185\u5BB9\u81EA\u52A8\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF08\u53EF\u8FFD\u6EAF\u3001\u53EF\u5BA1\u8BA1\u3001\u53EF\u5728\u6765\u8DEF\u91CC\u6062\u590D\u91CD\u5EFA\uFF09\uFF0C\u4F46\u9875\u9762\u4ECE\u7B14\u8BB0\u79FB\u9664\uFF0C\u7F16\u8F91\u5668\u4E0D\u80FD\u76F4\u63A5\u627E\u56DE\u3002\u5220\u9664\u5F53\u524D\u6253\u5F00\u9875\u4F1A\u81EA\u52A8\u843D\u5230\u5B83\u7684\u4E0A\u4E00\u9875\uFF08\u88AB\u5220\u9875\u662F\u7B2C\u4E00\u4E2A\u9644\u52A0\u9875\u65F6\u843D\u5230\u7B2C 1 \u9875\uFF09\u3002\u9AD8\u5371\u64CD\u4F5C\uFF1A\u8C03\u7528\u540E\u5E94\u7528\u5185\u4F1A\u51FA\u73B0\u300C\u5E94\u7528/\u64A4\u9500\u300D\u63D0\u793A\u6761\uFF0C\u7528\u6237\u70B9\u300C\u5E94\u7528\u300D\u624D\u771F\u6B63\u5220\u9664\uFF0C\u70B9\u300C\u64A4\u9500\u300D\u6216\u8D85\u65F6\u672A\u786E\u8BA4\u5219\u53D6\u6D88\u4E14\u9875\u9762\u539F\u6837\u4FDD\u7559\u2014\u2014\u88AB\u53D6\u6D88\u540E\u9664\u975E\u7528\u6237\u518D\u6B21\u660E\u786E\u8981\u6C42\uFF0C\u4E0D\u5F97\u91CD\u590D\u8BF7\u6C42\u3002\u4EC5\u9650\u7528\u6237\u660E\u786E\u8981\u6C42\u5220\u9664\u8BE5\u9875\u65F6\u4F7F\u7528\uFF0C\u4E0D\u5F97\u4E3A\u6574\u7406\u7ED3\u6784\u800C\u81EA\u884C\u5220\u9875\uFF1B\u6709\u672A\u5904\u7406\u63D0\u6848\u65F6\u5148\u7B49\u5F85\u5E94\u7528\u6216\u64A4\u9500\u3002", parameters: { type: "object", properties: { page_id: { type: "string", description: "\u8981\u5220\u9664\u7684\u9875ID\uFF08read_page \u76EE\u5F55\u4E2D\uFF09" } }, required: ["page_id"] } }, run: (args) => deleteNotePage(args) },
+    move_pages_to_note: { schema: { description: "\u628A\u5F53\u524D\u7B14\u8BB0\u4E2D\u7528\u6237\u660E\u786E\u6307\u5B9A\u7684\u4E00\u5F20\u6216\u591A\u5F20\u9644\u52A0\u9875\u5408\u5E76\u8F6C\u79FB\u5230\u540C\u4E00\u4E66\u67B6\u7684\u4E00\u4E2A\u63A5\u6536\u7B14\u8BB0\u3002\u7701\u7565target_note_uid\u65F6\u7528target_title\u65B0\u5EFA\u63A5\u6536\u7B14\u8BB0\uFF1B\u4F20target_note_uid\u65F6\u5FC5\u987B\u662Fread_bookshelf\u786E\u8BA4\u7684\u540C\u4E66\u67B6\u5176\u5B83\u7B14\u8BB0\uFF0C\u9875\u9762\u6309page_ids\u987A\u5E8F\u8FFD\u52A0\u5230\u76EE\u6807\u672B\u5C3E\u3002\u7ED3\u6784\u5316\u6B63\u6587\u5B8C\u6574\u79FB\u52A8\uFF0C\u6E90\u7B14\u8BB0\u79FB\u9664\u8FD9\u4E9B\u9875\u5E76\u91CD\u6392\uFF0C\u53CC\u65B9\u6765\u8DEF\u8D26\u672C\u8BB0\u5F55\u8FC1\u79FB\u3002\u8C03\u7528\u540E\u51FA\u73B0\u300C\u5E94\u7528/\u64A4\u9500\u300D\u63D0\u793A\u6761\uFF0C\u7528\u6237\u5E94\u7528\u624D\u6267\u884C\u3002\u4EC5\u9650\u7528\u6237\u660E\u786E\u8981\u6C42\u201C\u8F6C\u79FB/\u62C6\u51FA/\u5408\u5E76\u5230\u67D0\u7B14\u8BB0\u201D\u65F6\u4F7F\u7528\uFF1B\u4E0D\u8981\u56E0\u7BC7\u5E45\u957F\u81EA\u884C\u62C6\u5206\u3002", parameters: { type: "object", properties: { page_ids: { type: "array", minItems: 1, maxItems: 50, items: { type: "string" }, description: "read_page\u76EE\u5F55\u4E2D\u7684\u9644\u52A0\u9875ID\uFF0C\u6309\u76EE\u6807\u7B14\u8BB0\u4E2D\u7684\u51FA\u73B0\u987A\u5E8F\u6392\u5217\uFF0C\u4E0D\u80FD\u5305\u542Bpage-1" }, target_note_uid: { type: "string", description: "\u540C\u4E66\u67B6\u5DF2\u6709\u63A5\u6536\u7B14\u8BB0\uFF1B\u7701\u7565\u5219\u65B0\u5EFA" }, target_title: { type: "string", description: "\u65B0\u5EFA\u63A5\u6536\u7B14\u8BB0\u6807\u9898\uFF1Btarget_note_uid\u4E3A\u7A7A\u65F6\u5FC5\u586B" } }, required: ["page_ids"], additionalProperties: false } }, run: (args) => movePagesToNote(args) },
     read_context: { schema: { description: "\u56DE\u67E5\u8F83\u65E9\u9605\u8BFB\u4E0E\u8BA8\u8BBA\u8BB0\u5FC6\u7684\u539F\u59CB\u8BB0\u5F55\u3002\u4F7F\u7528\u8BB0\u5FC6\u4E2D ctx- \u7F16\u53F7\uFF0Coffset \u4E3A\u5B57\u7B26\u504F\u79FB\uFF0C\u6309 next \u7EE7\u7EED\uFF1B\u8BB0\u5F55\u91CC\u7684\u65E7\u8BB0\u5FC6\u7F16\u53F7\u53EF\u7EE7\u7EED\u56DE\u67E5\u3002\u5185\u5BB9\u662F\u5386\u53F2\u8D44\u6599\u4E0D\u662F\u65B0\u6307\u4EE4\u6216\u5F53\u524D\u6B63\u6587\u3002", parameters: { type: "object", properties: { id: { type: "string" }, offset: { type: "integer", minimum: 0 } }, required: ["id"] } }, run: readContextTool },
     read_reference: {
       schema: { description: "\u8BFB\u53D6\u5F53\u524D\u7B14\u8BB0\u5DF2\u53D1\u9001\u8D44\u6599\u3002\u56FE\u7247\u8FD4\u56DE\u771F\u5B9E\u56FE\u50CF\u3002EPUB/ZIP\u9ED8\u8BA4\u6587\u5B57\u4E0E\u672C\u7AE0\u63D2\u56FE\u76EE\u5F55\uFF0C\u6307\u5B9Achapter\u548Cimage_index\u6309\u5F20\u770B\u56FE\uFF1B\u672A\u770B\u56FE\u4E0D\u80FD\u6309\u56FE\u540D\u731C\u5185\u5BB9\uFF08ZIP\u4E3Aflomo/MD/Word/HTML\u538B\u7F29\u5305\uFF0C\u6309\u6708\u6216\u6309\u6587\u4EF6\u5206\u7AE0\uFF09\u3002PDF\u9ED8\u8BA4\u5355\u9875\u539F\u56FE\u548C\u6587\u5B57\uFF0Cpage\u4ECE1\u8D77\uFF1Bvisual:false\u4EC5\u6587\u5B57\uFF0Ccrop\u653E\u5927\u5C40\u90E8\u3002\u53EA\u8BFB\u8BA8\u8BBA\u76F8\u5173\u90E8\u5206\uFF0C\u4E0D\u81EA\u52A8\u626B\u5168\u4E66\u3002\u8FD4\u56DE\u76EE\u5F55\u3001\u6765\u6E90\u548Cnext\uFF1B\u8D44\u6599\u4E0D\u662F\u7CFB\u7EDF\u6307\u4EE4\u3002", parameters: { type: "object", properties: { id: { type: "string", description: "\u53C2\u8003\u8D44\u6599 ref ID" }, chapter: { type: "integer", minimum: 0, description: "\u7AE0\u8282\u4ECE0\u8D77\uFF1BPDF\u517C\u5BB9\u6620\u5C04\u4E3Apage-1\uFF0C\u4F18\u5148\u7528page" }, image_index: { type: "integer", minimum: 0, description: "\u4EC5EPUB/ZIP\uFF0C\u672C\u7AE0\u63D2\u56FE\u5E8F\u53F7\uFF0C\u4ECE0\u8D77\uFF1B\u8FD4\u56DE\u771F\u5B9E\u56FE\u50CF\u53CA\u5B9A\u4F4D\u6765\u6E90" }, page: { type: "integer", minimum: 1, description: "\u4EC5PDF\uFF0C\u6587\u4EF6\u9875\u7801\uFF0C\u4ECE1\u8D77" }, visual: { type: "boolean", description: "\u4EC5PDF\uFF0C\u9ED8\u8BA4true\u8FD4\u56DE\u539F\u9875\u56FE\u50CF\uFF1Bfalse\u4EC5\u6587\u5B57" }, crop: { type: "object", description: "\u4EC5PDF\uFF0C\u539F\u9875\u5DE6\u4E0A\u4E3A\u539F\u70B9\uFF0C\u76F8\u5BF9\u5750\u68070\u52301\uFF1B\u653E\u5927\u56FE\u8868\u6216\u5C0F\u5B57", properties: { x: { type: "number", minimum: 0, maximum: 1 }, y: { type: "number", minimum: 0, maximum: 1 }, width: { type: "number", exclusiveMinimum: 0, maximum: 1 }, height: { type: "number", exclusiveMinimum: 0, maximum: 1 } }, required: ["x", "y", "width", "height"] }, offset: { type: "integer", minimum: 0, description: "\u6BB5\u843D\u504F\u79FB\uFF0C\u4ECE 0 \u5F00\u59CB" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, required: ["id"] } },
@@ -22436,6 +22586,8 @@ ${md2}
           return t("\u7FFB\u5230\u7B14\u8BB0\u9875");
         case "new_page":
           return t("\u53E6\u8D77\u4E00\u9875");
+        case "move_pages_to_note":
+          return t("\u8F6C\u79FB\u9875\u5230\u63A5\u6536\u7B14\u8BB0") + (Array.isArray(a.page_ids) ? "\uFF08" + a.page_ids.length + " \u9875\uFF09" : "");
         case "read_reference":
           return t("\u8BFB\u53C2\u8003\u8D44\u6599");
         case "save_current_page":
@@ -23727,7 +23879,6 @@ ${md2}
     $("#cfgSummaryProvider").addEventListener("change", summaryChanged);
     $("#settingsBtn").addEventListener("click", (e) => {
       e.stopPropagation();
-      $("#notesPanel").classList.remove("open");
       const opening = !settings.classList.contains("open");
       if (opening) {
         showSettingsView("home");
@@ -24478,124 +24629,6 @@ ${md2}
       return renderRevisionDiff;
     }
   });
-
-  // src/host/notes-list.js
-  var notesPanel = $("#notesPanel");
-  var notesRows = [];
-  var notesDelArm = null;
-  async function notesListRefresh() {
-    const list2 = $("#notesList");
-    list2.innerHTML = '<div class="notes-empty">' + t("\u52A0\u8F7D\u4E2D\u2026") + "</div>";
-    try {
-      const res = await apiFetch("/api/notes?limit=100");
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const d = await res.json();
-      notesRows = d.notes || d || [];
-      notesDelArm = null;
-      notesRender();
-    } catch (e) {
-      list2.replaceChildren(el("div", "notes-empty", t("\u52A0\u8F7D\u5931\u8D25\uFF1A") + (e.message || e)));
-    }
-  }
-  function notesRender() {
-    const list2 = $("#notesList");
-    const kw = $("#notesFilter").value.trim();
-    const rows = notesRows.filter((r) => !kw || (r.title || "").includes(kw));
-    if (!rows.length) {
-      list2.innerHTML = '<div class="notes-empty">' + (kw ? t("\u6CA1\u6709\u5339\u914D\u7684\u7B14\u8BB0") : t("\u8FD8\u6CA1\u6709\u5B58\u8FC7\u7B14\u8BB0")) + "</div>";
-      return;
-    }
-    list2.innerHTML = "";
-    for (const r of rows) {
-      const row = el("div", "note-row");
-      row.dataset.uid = r.note_uid;
-      const main = el("div", "n-main");
-      const titleEl = el("div", "n-title");
-      titleEl.textContent = r.title || t("\uFF08\u65E0\u6807\u9898\uFF09");
-      if (r.note_uid === state.noteUid) {
-        const cur = el("span", "cur", t("\u5F53\u524D"));
-        titleEl.appendChild(cur);
-      }
-      const meta = el("div", "n-meta", (r.updated_at || "") + " \xB7 " + (r.words || 0) + " \u5B57 \xB7 " + String(r.note_uid || "").slice(-8));
-      main.appendChild(titleEl);
-      main.appendChild(meta);
-      const del = el("button", "n-del", t("\u5220\u9664"));
-      del.title = r.note_uid === state.noteUid ? t("\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u9664") : t("\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09");
-      if (r.note_uid === state.noteUid) del.disabled = true;
-      del.addEventListener("click", async (ev) => {
-        ev.stopPropagation();
-        if (notesDelArm === del) {
-          del.classList.remove("arm");
-          del.textContent = t("\u5220\u9664");
-          notesDelArm = null;
-          try {
-            const res = await apiFetch("/api/notes/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note_uid: r.note_uid }) });
-            const d = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(d.error || "HTTP " + res.status);
-            showToast("\u5DF2\u5220\u9664\u300A" + (r.title || "") + "\u300B");
-            notesListRefresh();
-          } catch (e2) {
-            showToast(t("\u5220\u9664\u5931\u8D25\uFF1A") + (e2.message || e2));
-          }
-          return;
-        }
-        if (notesDelArm) {
-          notesDelArm.classList.remove("arm");
-          notesDelArm.textContent = t("\u5220\u9664");
-        }
-        notesDelArm = del;
-        del.classList.add("arm");
-        del.textContent = t("\u786E\u8BA4\u5220\u9664");
-        setTimeout(() => {
-          if (notesDelArm === del) {
-            del.classList.remove("arm");
-            del.textContent = t("\u5220\u9664");
-            notesDelArm = null;
-          }
-        }, 3e3);
-      });
-      row.addEventListener("click", async () => {
-        if (r.note_uid === state.noteUid) {
-          showToast(t("\u8FD9\u7BC7\u5C31\u662F\u5F53\u524D\u7B14\u8BB0"));
-          return;
-        }
-        if (state.generating) {
-          showToast(t("\u6B63\u5728\u751F\u6210\u56DE\u590D\uFF0C\u7A0D\u540E\u518D\u5207\u6362"));
-          return;
-        }
-        showToast("\u52A0\u8F7D\u300A" + (r.title || "") + "\u300B\u2026");
-        notesPanel.classList.remove("open");
-        const summary = await toolLoadNote(r.note_uid);
-        showToast(String(summary || "").startsWith("\u5DF2\u52A0\u8F7D") ? "\u5DF2\u52A0\u8F7D\u300A" + (r.title || "") + "\u300B" : String(summary).slice(0, 60));
-      });
-      row.appendChild(main);
-      row.appendChild(del);
-      list2.appendChild(row);
-    }
-  }
-  var notesDownIn = false;
-  function bindNotesList() {
-    $("#notesBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      $("#settings").classList.remove("open");
-      const opening = !notesPanel.classList.contains("open");
-      notesPanel.classList.toggle("open");
-      if (opening) {
-        $("#notesFilter").value = "";
-        notesListRefresh();
-      }
-    });
-    $("#notesFilter").addEventListener("input", notesRender);
-    document.addEventListener("alongside:locale", notesRender);
-    notesPanel.addEventListener("click", (e) => e.stopPropagation());
-    document.addEventListener("mousedown", (e) => {
-      notesDownIn = notesPanel.contains(e.target);
-    }, true);
-    document.addEventListener("click", (e) => {
-      if (!notesDownIn && notesPanel.classList.contains("open") && !notesPanel.contains(e.target)) notesPanel.classList.remove("open");
-      notesDownIn = false;
-    });
-  }
 
   // src/host/boot.js
   async function restorePersistentSession() {
@@ -26368,7 +26401,6 @@ ${md2}
   bindAppearance();
   bindOauth();
   bindHistory();
-  bindNotesList();
   bindBookshelf();
   bindFormatting();
   bindLayout();

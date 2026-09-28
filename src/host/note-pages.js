@@ -129,6 +129,60 @@ export async function deleteNotePage(args={}){
       summary:'已删除第 '+removed.position+' 页「'+removed.title+'」（内容保留在来路账本，可追溯）；当前在第 '+note.position+' 页，请 read_workspace 获取最新正文与目录。'};
   }finally{state.pageTransitionLocked=false;$('#pmHost').inert=false;state.turningPage=false;renderPageNav();}
 }
+export async function movePagesToNote(args={}){
+  structGuard();
+  const ids=Array.isArray(args?.page_ids)?args.page_ids.map(id=>String(id)):[];
+  const targetNoteUid=typeof args?.target_note_uid==='string'?args.target_note_uid:'';
+  const targetTitle=typeof args?.target_title==='string'?args.target_title.trim():'';
+  if(!ids.length||ids.length>50||!ids.every(id=>id&&id.length<=100))throw new Error('page_ids 须为1到50个 read_page 目录中的页ID');
+  if(new Set(ids).size!==ids.length)throw new Error('待转移页不能重复');
+  if(ids.includes('page-1'))throw new Error('第 1 页是源笔记首页，不能转移；请选择第 2 页起的附加页');
+  const known=state.pageList.filter(p=>ids.includes(p.page_id));
+  if(known.length!==ids.length)throw new Error('有页面不在当前笔记目录中，请重新 read_page 后再转移');
+  if(targetNoteUid&&targetNoteUid===state.noteUid)throw new Error('目标笔记不能是源笔记本身');
+  if(!targetNoteUid&&!targetTitle)throw new Error('新建接收笔记需要 target_title');
+
+  let targetNote=null,targetExpectedVersion=null,targetLabel='';
+  if(targetNoteUid){
+    const r=await apiFetch('/api/notes/get',{method:'POST',body:JSON.stringify({note_uid:targetNoteUid})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.note)throw new Error(d.error||'目标笔记不存在，请用 read_bookshelf 重新确认。');
+    if(d.note.bookshelf_uid!==state.bookshelfUid)throw new Error('目标笔记不在当前书架，不能接收这些页面。');
+    targetNote=d.note;targetExpectedVersion=d.note.version;targetLabel='已有笔记《'+d.note.title+'》';
+  }else targetLabel='新笔记《'+targetTitle+'》';
+
+  const approvalScope=workspaceScope.capture({revision:true});
+  const labels=ids.map(id=>{
+    const page=state.pageList.find(x=>x.page_id===id);
+    return '第 '+page.position+' 页「'+(page.title||'未命名')+'」';
+  }).join('、');
+  const ok=await requestBarConfirm('并肩请求把'+labels+'转移到同书架'+targetLabel+'——应用后源笔记移除这些页，正文完整移入目标笔记',{signal:state.generationAbort?.signal});
+  if(!ok)return {ok:false,cancelled:true,summary:'用户未应用这次转移（点了撤销或未在时限内确认），源笔记和目标笔记均原样保留。除非用户再次明确要求，否则不要重复请求转移同一批页面。'};
+  if(!approvalScope.current()||state.turningPage||state.switchingWorkspace||state.restoringRevision||activeProposal)
+    throw new Error('审核期间笔记已变化，请重新读取页面后再操作。');
+
+  const scope=workspaceScope.capture({revision:true});
+  const wasCurrent=ids.includes(state.pageId);
+  state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
+  try{
+    await structSave(scope);
+    state.pageTransitionLocked=true;$('#pmHost').inert=true;renderPageNav();
+    const {note,target,moved}=await request(null,{
+      note_uid:state.noteUid,expected_version:state.noteVersion,page_ids:ids,
+      ...(targetNoteUid?{target_note_uid:targetNoteUid,target_expected_version:targetExpectedVersion}:{target_title:targetTitle}),
+      ...(state.activeTurn?{turn_id:state.activeTurn}:{}),
+      ...(state.activeRequest?{request_id:state.activeRequest}:{})
+    },'move-to-note');
+    if(!scope.current())throw new Error('笔记已变化，转移结果未载入，请重新打开笔记核对。');
+    if(wasCurrent)await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md));
+    else{state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));}
+    await refreshRevisionSeq();
+    document.dispatchEvent(new Event('alongside:bookshelf-changed'));
+    const targetPages=target.pages.map(p=>'第 '+p.position+' 页「'+p.title+'」').join('、');
+    return {ok:true,source_note_uid:state.noteUid,target_note_uid:target.note_uid,source_pages:note.pages,target_pages:target.pages,moved,
+      summary:'已把 '+moved.length+' 页转移到同书架《'+target.title+'》（note_uid='+target.note_uid+'）：'+targetPages+'。源笔记现在第 '+note.position+' 页；书架目录已更新。如需编辑目标笔记，先 load_note 这个 note_uid，再 read_page/read_workspace。'};
+  }finally{state.pageTransitionLocked=false;$('#pmHost').inert=false;state.turningPage=false;renderPageNav();}
+}
 export async function wholeNoteMarkdown(){  if(state.pageList.length<=1)return noteToMarkdown();
   const scope=workspaceScope.capture({revision:true}),saved=await toolSaveNote(null,true);
   if(!/^已(保存|更新)/.test(saved))throw new Error(saved);

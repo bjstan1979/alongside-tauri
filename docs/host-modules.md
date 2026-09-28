@@ -18,7 +18,7 @@
 | `context` | 前台阅读记忆、版本化缓存与原始记录回查；预算和压缩算法与后台任务共用 |
 | `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
 | `agreement`、`alongside-core.js` | 固定全局相处规则（COMPANION_FOUNDATION，供聊天/发酵/任务共用）、按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
-| `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、历史笔记列表、双向链接 |
+| `history`、`bookshelf`、`backlinks` | 来路版本/讨论/恢复、书架笔记搜索/加载/删除/移动、双向链接 |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
 | `bubble`、`selection`、`formatting`、`export`、`layout` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出、正文列智能宽度与最小避让（--paper-max/--paper-shift 由测量驱动；气泡真挡住正文时才平移/收窄） |
@@ -155,6 +155,10 @@ Electron preload 只暴露 `alongsideDesktop.selectionMenu` 标记；主进程�
 书架只是链接选择与展示的父级，不是稳定目标身份的一部分。targets/graph 返回目标页当前 `bookshelf_uid/bookshelf_title/agent_name`；选择器支持当前笔记、当前书架（排除当前笔记）与全部书架，并按书架分组，搜索也匹配书架名和角色名。页尾出入链显示“书架 / 笔记 · 页码 · 页面”。笔记移动到其他书架后，fragment `#alongside/NOTE_UID/PAGE_ID` 与历史正文不变，解析和展示使用新归属；这比把 bookshelf_uid 写进链接更适合整理书架。无书架表的旧测试夹具仍返回空书架元数据并保留 `scope=same/other` 兼容语义。
 
 `backlinks.js` 管理右键入口、页面选择器和页尾引用；`electron/context-menu.js` 接收不含正文的短期 ticket，并保留原生复制粘贴与两项选区讨论。浏览器桌面提供右键菜单，手机页尾提供入口，不增加工具栏。插入快照检查账号、工作区/页面、文档对象与忙碌状态；BlockNote 岛通过 pmCaptureLinkSelection/pmInsertPageLink 插入标准link mark，单次事务保留选中文字已有样式。同笔记跳转沿用 turnNotePage，跨笔记 toolLoadNote 可带 pageId，并保留旧保存失败不切换/异步导航身份约束。
+
+### 页转移到接收笔记
+
+`move_pages_to_note` 是多页结构迁移的唯一工具：模型先用 `read_page` 取得源附加页 ID；目标为已有笔记时再用 `read_bookshelf` 确认同书架 `note_uid`，目标为新笔记时传 `target_title`。服务端 `/api/note-pages/move-to-note` 在一个 SQLite 事务内完成源页删除与重排、目标页插入、双方修订账本和版本更新。新建目标时第一张选定页成为目标首页，其余页按顺序追加；已有目标始终追加到末尾并要求 `target_expected_version` CAS。跨书架、目标等于源、选择 `page-1`、目标过期或中途失败都会整体拒绝/回滚。前端复用提案条，用户点“应用”后才执行。
 
 ## 夜读原生控件与弹层
 

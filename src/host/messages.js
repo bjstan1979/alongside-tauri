@@ -198,6 +198,7 @@ function toolCallLabel(name, args){
       case "read_page": return a.query?t('查笔记中的页'):t('读笔记页');
       case "open_page": return t('翻到笔记页');
       case "new_page": return t('另起一页');
+      case "move_pages_to_note": return t('转移页到接收笔记') + (Array.isArray(a.page_ids) ? "（" + a.page_ids.length + " 页）" : "");
       case "read_reference": return t("读参考资料");
       case "save_current_page": return t("保存当前网页");
       case "search_references": return t("查资料") + (a.query?'：'+firstChars(a.query,16):'');

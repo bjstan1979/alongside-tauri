@@ -1631,115 +1631,6 @@ ul.note-list.mm ul {
 #proposalBar .pb-dismiss:hover {
   color: var(--ink);
 }
-.notes-panel {
-  position: fixed;
-  top: 60px;
-  right: 16px;
-  z-index: 50;
-  width: 360px;
-  max-height: 70vh;
-  display: none;
-  flex-direction: column;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, .14);
-  padding: 12px;
-  animation: popIn .18s cubic-bezier(.16, 1, .3, 1);
-}
-.notes-panel.open {
-  display: flex;
-}
-.notes-panel h3 {
-  font-size: 13px;
-  margin: 0 0 8px;
-}
-.notes-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.notes-head input {
-  flex: 1;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 5px 9px;
-  font-size: 12px;
-  font-family: var(--font);
-  background: var(--bg);
-  color: var(--ink);
-}
-.notes-list {
-  overflow: auto;
-  margin-top: 8px;
-  flex: 1;
-}
-.note-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.note-row:hover {
-  background: var(--bg);
-  border-color: var(--line);
-}
-.note-row .n-main {
-  flex: 1;
-  min-width: 0;
-}
-.note-row .n-title {
-  font-size: 13px;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.note-row .n-title .cur {
-  font-size: 11px;
-  color: var(--accent);
-  border: 1px solid var(--accent-line);
-  border-radius: 99px;
-  padding: 1px 7px;
-  margin-left: 6px;
-}
-.note-row .n-meta {
-  font-size: 12px;
-  color: var(--ink-3);
-  margin-top: 2px;
-}
-.note-row .n-del {
-  flex: none;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-3);
-  border-radius: 6px;
-  padding: 3px 7px;
-  font-size: 12px;
-  cursor: pointer;
-  font-family: var(--font);
-}
-.note-row .n-del:hover {
-  color: #b91c1c;
-  border-color: #b91c1c;
-}
-.note-row .n-del.arm {
-  color: #fff;
-  background: #b91c1c;
-  border-color: #b91c1c;
-}
-.note-row .n-del:disabled {
-  opacity: .35;
-  cursor: not-allowed;
-}
-.notes-foot {
-  font-size: 12px;
-  color: var(--ink-3);
-  margin-top: 8px;
-}
 .notes-empty {
   font-size: 12px;
   color: var(--ink-3);
@@ -3801,6 +3692,33 @@ button[aria-disabled=true] {
   color: var(--ink-3);
   font-size: 12px;
 }
+.bookshelf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+.bookshelf-toolbar label {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.bookshelf-toolbar input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px var(--font);
+  outline: none;
+}
+.bookshelf-toolbar input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+}
 .bookshelf-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -3921,6 +3839,44 @@ button[aria-disabled=true] {
 .book-icon-select:disabled {
   opacity: .5;
 }
+.book-note-actions {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.book-note-actions .book-icon-edit {
+  flex: 1;
+  min-width: 0;
+  border-top: 0;
+}
+.book-note-delete {
+  flex: none;
+  min-width: 64px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  font: 11.5px var(--font);
+  cursor: pointer;
+}
+.book-note-delete:hover:not(:disabled) {
+  color: #e7ae9e;
+  border-color: #8f5147;
+  background: color-mix(in srgb, #e7ae9e 10%, transparent);
+}
+.book-note-delete.arm {
+  color: var(--paper);
+  border-color: #b91c1c;
+  background: #b91c1c;
+}
+.book-note-delete:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
 .bookshelf-empty {
   grid-column: 1/-1;
   padding: 28px;
@@ -3962,6 +3918,20 @@ body.bookshelf-open.bookshelf-chat-open .orb {
   .bookshelf-actions {
     justify-content: space-between;
   }
+  .bookshelf-toolbar {
+    align-items: stretch;
+    margin: 12px 0 8px;
+  }
+  .bookshelf-toolbar label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .bookshelf-toolbar input {
+    height: 38px;
+  }
   .bookshelf-switch {
     flex: 1;
     min-width: 0;
@@ -3990,6 +3960,14 @@ body.bookshelf-open.bookshelf-chat-open .orb {
   }
   .book-icon-edit {
     padding: 8px 10px;
+  }
+  .book-note-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .book-note-delete {
+    width: 100%;
+    min-height: 32px;
   }
 }
 @media print {

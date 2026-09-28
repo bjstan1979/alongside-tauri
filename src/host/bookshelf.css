@@ -36,6 +36,15 @@
 .bookshelf-actions > button.secondary{border:1px solid var(--line);background:var(--paper);color:var(--ink-2)}
 .bookshelf-actions > button.secondary:hover{border-color:var(--accent-line);color:var(--accent);filter:none}
 .bookshelf-meta{min-height:36px;display:flex;align-items:center;color:var(--ink-3);font-size:12px}
+.bookshelf-toolbar{
+  display:flex;align-items:center;gap:10px;margin:14px 0 10px;
+}
+.bookshelf-toolbar label{flex:none;color:var(--ink-3);font-size:12px}
+.bookshelf-toolbar input{
+  flex:1;min-width:0;height:34px;padding:0 11px;border:1px solid var(--line);border-radius:8px;
+  background:var(--bg);color:var(--ink);font:13px var(--font);outline:none;
+}
+.bookshelf-toolbar input:focus{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent)}
 .bookshelf-grid{
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(210px,1fr));
@@ -73,6 +82,18 @@
   background:var(--bg);color:var(--ink);font:11.5px var(--font);cursor:pointer;
 }
 .book-icon-select:disabled{opacity:.5}
+.book-note-actions{
+  display:flex;align-items:stretch;justify-content:space-between;gap:8px;
+  border-top:1px solid var(--line);
+}
+.book-note-actions .book-icon-edit{flex:1;min-width:0;border-top:0}
+.book-note-delete{
+  flex:none;min-width:64px;min-height:28px;padding:0 8px;border:1px solid var(--line);border-radius:6px;
+  background:transparent;color:var(--ink-3);font:11.5px var(--font);cursor:pointer;
+}
+.book-note-delete:hover:not(:disabled){color:#e7ae9e;border-color:#8f5147;background:color-mix(in srgb,#e7ae9e 10%,transparent)}
+.book-note-delete.arm{color:var(--paper);border-color:#b91c1c;background:#b91c1c}
+.book-note-delete:disabled{opacity:.4;cursor:not-allowed}
 .bookshelf-empty{
   grid-column:1/-1;padding:28px;border:1px dashed var(--line);border-radius:8px;
   color:var(--ink-3);font-size:13px;text-align:center;
@@ -90,6 +111,9 @@ body.bookshelf-open.bookshelf-chat-open .orb{display:none!important}
   .bookshelf-view{padding:18px 14px 66px}
   .bookshelf-head{align-items:stretch;flex-direction:column;gap:14px}
   .bookshelf-actions{justify-content:space-between}
+  .bookshelf-toolbar{align-items:stretch;margin:12px 0 8px}
+  .bookshelf-toolbar label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .bookshelf-toolbar input{height:38px}
   .bookshelf-switch{flex:1;min-width:0}
   .bookshelf-switch select{width:100%}
   .bookshelf-grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:10px}
@@ -98,5 +122,7 @@ body.bookshelf-open.bookshelf-chat-open .orb{display:none!important}
   .book-title{font-size:13px}
   .book-meta{white-space:normal}
   .book-icon-edit{padding:8px 10px}
+  .book-note-actions{flex-direction:column;align-items:stretch}
+  .book-note-delete{width:100%;min-height:32px}
 }
 @media print{.bookshelf-view{display:none!important}}

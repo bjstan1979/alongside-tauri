@@ -670,6 +670,116 @@ route('POST','/api/note-pages/delete',async({req,res,USER})=>{
     return json(res,200,{note:pages.view(fresh,fresh.current_page_id||'page-1'),removed});
   }catch(e){db.exec('ROLLBACK');throw e;}
 });
+/* ---- 把多张附加页合并转移到一个同书架接收笔记：内容保真 + 结构迁移同事务 ---- */
+route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
+  const b=JSON.parse(await readBody(req,16384));
+  const sourceUid=String(b.note_uid||'');
+  if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(sourceUid))return json(res,400,{error:'无效的源笔记'});
+  if(!Array.isArray(b.page_ids)||!b.page_ids.length||b.page_ids.length>50||!b.page_ids.every(id=>typeof id==='string'&&id&&id.length<=100))
+    return json(res,400,{error:'page_ids 须为1到50个有效页ID'});
+  if(new Set(b.page_ids).size!==b.page_ids.length)return json(res,400,{error:'待转移页不能重复'});
+  if(b.page_ids.includes('page-1'))return json(res,400,{error:'第 1 页是源笔记首页，不能转移；请选择第 2 页起的附加页'});
+  if(b.turn_id!==undefined&&(typeof b.turn_id!=='string'||b.turn_id.length>100))return json(res,400,{error:'无效的 turn_id'});
+  const existingTarget=typeof b.target_note_uid==='string'&&b.target_note_uid;
+  if(existingTarget&&!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(existingTarget))return json(res,400,{error:'无效的目标笔记'});
+  if(existingTarget&&existingTarget===sourceUid)return json(res,400,{error:'目标笔记不能是源笔记本身'});
+  if(existingTarget&&!Number.isInteger(b.target_expected_version))return json(res,400,{error:'已有目标笔记需要 target_expected_version'});
+  const creating=!existingTarget;
+  const targetTitle=creating?String(b.target_title||'').trim().slice(0,300):'';
+  if(creating&&!targetTitle)return json(res,400,{error:'新建接收笔记需要 target_title'});
+
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const source=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,sourceUid);
+    if(!source)throw Object.assign(new Error('笔记不存在'),{status:404});
+    if(!Number.isInteger(b.expected_version)||b.expected_version!==source.version)throw Object.assign(new Error('笔记已在其他窗口变化，请先刷新核对。'),{status:409});
+    if(!source.bookshelf_uid||!db.prepare('SELECT 1 FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,source.bookshelf_uid))
+      throw Object.assign(new Error('源笔记尚未归属有效书架，请刷新后重试。'),{status:409});
+    const initialOrder=pages.list(source);
+    const selected=new Set(b.page_ids);
+    const moving=b.page_ids.map(id=>{
+      const page=pages.page(source,id);
+      if(!page)throw Object.assign(new Error('笔记页不存在：'+id),{status:404});
+      return {...page,source_position:initialOrder.find(p=>p.page_id===id).position};
+    });
+    if(initialOrder.length-moving.length<1)throw Object.assign(new Error('源笔记至少要保留第 1 页。'),{status:400});
+
+    let target;
+    if(existingTarget){
+      target=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,existingTarget);
+      if(!target)throw Object.assign(new Error('目标笔记不存在'),{status:404});
+      if(target.bookshelf_uid!==source.bookshelf_uid)throw Object.assign(new Error('目标笔记不在源笔记所属书架，不能接收这些页面。'),{status:409});
+      if(target.version!==b.target_expected_version)throw Object.assign(new Error('目标笔记已在其他窗口变化，请重新读取后再转移。'),{status:409});
+    }
+    const targetBaseCount=existingTarget?pages.list(target).length:0;
+    if(targetBaseCount+moving.length>1000)throw Object.assign(new Error('目标笔记最多1000页，无法接收这次转移。'),{status:413});
+
+    let current=source.current_page_id||'page-1';
+    if(selected.has(current)){
+      current=[...initialOrder].reverse().find(p=>p.position<(initialOrder.find(x=>x.page_id===current)?.position||1)&&!selected.has(p.page_id))?.page_id||'page-1';
+    }
+    let targetUid=existingTarget,targetSession='',targetVersion=target?.version||0;
+    if(creating){
+      targetUid=noteUid();
+      while(db.prepare('SELECT 1 FROM notes WHERE note_uid=?').get(targetUid))targetUid=noteUid();
+      targetSession='s-'+Date.now()+'-'+crypto.randomBytes(3).toString('hex');
+      const first=moving[0];
+      db.prepare(`INSERT INTO notes(user,note_uid,bookshelf_uid,session,title,icon,content_md,content_html,content_json,words,version,current_page_id)
+        VALUES(?,?,?,?,?,?,?,?,?,?,1,'page-1')`)
+        .run(USER,targetUid,source.bookshelf_uid,targetSession,targetTitle,source.icon||'notebook',first.content_md,first.content_html,first.content_json,first.words);
+      targetVersion=1;
+    }
+    else targetSession=target.session;
+
+    const insertTargetRevision=(page,targetPageId,position,summary)=>{
+      const seq=(db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,targetUid).seq||0)+1;
+      db.prepare(`INSERT INTO note_revisions(user,note_uid,seq,origin,actor,turn_id,request_id,tool_name,summary,content_md,content_len,session,content_json,page_id)
+        VALUES(?,?,?,'agent','并肩',?,?,'move_pages_to_note',?,?,?,?,?,?)`)
+        .run(USER,targetUid,seq,b.turn_id||null,b.request_id||null,summary,page.content_md,Buffer.byteLength(page.content_md),targetSession,page.content_json,targetPageId);
+      return seq;
+    };
+
+    const moved=[];
+    moving.forEach((page,index)=>{
+      const targetPosition=(existingTarget?targetBaseCount:0)+index+1;
+      const targetPageId=creating&&index===0?'page-1':page.page_id;
+      if(!(creating&&index===0)){
+        let safePageId=targetPageId;
+        if(existingTarget&&pages.page(target,safePageId))safePageId='p-'+crypto.randomUUID();
+        db.prepare('INSERT INTO note_pages(user,note_uid,page_id,position,title,content_md,content_html,content_json,words) VALUES(?,?,?,?,?,?,?,?,?)')
+          .run(USER,targetUid,safePageId,targetPosition,page.title,page.content_md,page.content_html,page.content_json,page.words);
+        insertTargetRevision(page,safePageId,targetPosition,'从《'+source.title+'》第 '+page.source_position+' 页移入，现为第 '+targetPosition+' 页');
+        moved.push({source_page_id:page.page_id,target_page_id:safePageId,source_position:page.source_position,target_position:targetPosition,title:page.title});
+      }else{
+        insertTargetRevision(page,'page-1',1,'从《'+source.title+'》第 '+page.source_position+' 页移入，作为接收笔记首页');
+        moved.push({source_page_id:page.page_id,target_page_id:'page-1',source_position:page.source_position,target_position:1,title:page.title});
+      }
+      pages.removePage(source,page.page_id);
+    });
+
+    if(existingTarget){
+      db.prepare("UPDATE notes SET version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=? AND version=?")
+        .run(USER,targetUid,targetVersion);
+      targetVersion+=1;
+    }
+    db.prepare("UPDATE notes SET current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=? AND version=?")
+      .run(current,USER,source.note_uid,source.version);
+    const fresh=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,source.note_uid);
+    const freshTarget=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,targetUid);
+    const sourceSeq=(db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,source.note_uid).seq||0)+1;
+    db.prepare(`INSERT INTO note_revisions(user,note_uid,seq,origin,actor,turn_id,request_id,tool_name,summary,content_md,content_len,session,content_json,page_id)
+      VALUES(?,?,?,'agent','并肩',?,?,'move_pages_to_note',?,?,?,?,?,'page-1')`)
+      .run(USER,source.note_uid,sourceSeq,b.turn_id||null,b.request_id||null,
+        '移出 '+moving.length+' 页到《'+freshTarget.title+'」（note_uid='+targetUid+'）',
+        fresh.content_md,Buffer.byteLength(fresh.content_md),fresh.session,fresh.content_json);
+    db.exec('COMMIT');
+    return json(res,200,{note:pages.view(fresh,fresh.current_page_id||'page-1'),target:pages.view(freshTarget,freshTarget.current_page_id||'page-1'),moved});
+  }catch(e){
+    db.exec('ROLLBACK');
+    if(e.status)return json(res,e.status,{error:e.message});
+    throw e;
+  }
+});
 installReferences({db,route,readBody,json});
 require('./alongside-links-store.js').installPageLinks({db,route,readBody,json});
 const skills=installSkills({db,route,readBody,json,root:DATA});

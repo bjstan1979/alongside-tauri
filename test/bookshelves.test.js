@@ -104,4 +104,66 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal(profile.data.name,'旧角色');
   memory=await api('companion-memory?note_uid='+newUid);
   assert.equal(memory.data.content,'旧角色记忆');
+
+  const makeSource=async(title,pages)=>{
+    const source=await api('notes',{title,session:'source-'+title,content_md:'# '+title,bookshelf_uid:shelf.bookshelf_uid});
+    let version=source.data.version;const ids=[];
+    for(const pageTitle of pages){
+      const created=await api('note-pages',{note_uid:source.data.note_uid,expected_version:version,action:'create'});
+      assert.equal(created.status,200,JSON.stringify(created.data));
+      version=created.data.note.version;ids.push(created.data.note.page_id);
+      const saved=await api('notes',{note_uid:source.data.note_uid,expected_version:version,page_id:created.data.note.page_id,session:'source-'+title,title:pageTitle,content_md:'# '+pageTitle+'\n\n'+pageTitle+'正文',content_json:{format:'alongside-blocknote',schema:1,blocks:[{id:'block-'+pageTitle,type:'paragraph',props:{textColor:'default',backgroundColor:'default',textAlignment:'left'},content:[{type:'text',text:pageTitle+'正文',styles:{}}],children:[]}]}});
+      assert.equal(saved.status,200,JSON.stringify(saved.data));
+      version=saved.data.version;
+    }
+    return {uid:source.data.note_uid,version,page_ids:ids};
+  };
+
+  // Multiple selected pages merge into one newly-created same-shelf receiver.
+  const first=await makeSource('页面源一',['转移一','转移二']);
+  let moveNew=await api('note-pages/move-to-note',{note_uid:first.uid,expected_version:first.version,page_ids:first.page_ids,target_title:'新建接收笔记',turn_id:'move-turn'});
+  assert.equal(moveNew.status,200,JSON.stringify(moveNew.data));
+  assert.deepEqual(moveNew.data.note.pages.map(p=>p.page_id),['page-1']);
+  assert.deepEqual(moveNew.data.target.pages.map(p=>p.title),['新建接收笔记','转移二']);
+  assert.equal(moveNew.data.target.note_uid&&moveNew.data.target.bookshelf_uid,shelf.bookshelf_uid);
+  assert.equal(moveNew.data.target.version,1);
+  assert.match(moveNew.data.target.content_md,/转移一正文/);
+  assert.equal(moveNew.data.moved[0].target_page_id,'page-1');
+  assert.equal(moveNew.data.moved[1].target_page_id,first.page_ids[1]);
+  let targetRevisions=await api('note-revisions?note_uid='+moveNew.data.target.note_uid+'&limit=20');
+  assert.equal(targetRevisions.data.revisions.filter(r=>r.tool_name==='move_pages_to_note').length,2);
+  let sourceRevisions=await api('note-revisions?note_uid='+first.uid+'&limit=30');
+  assert.ok(sourceRevisions.data.revisions.some(r=>r.tool_name==='move_pages_to_note'));
+
+  // The same tool appends another batch to an existing receiver with target CAS.
+  const second=await makeSource('页面源二',['追加一','追加二']);
+  let target=(await api('notes/get',{note_uid:moveNew.data.target.note_uid})).data.note;
+  const stale=await api('note-pages/move-to-note',{note_uid:second.uid,expected_version:second.version,page_ids:second.page_ids,target_note_uid:target.note_uid,target_expected_version:target.version+1,target_title:'不应使用'});
+  assert.equal(stale.status,409);
+  const moveExisting=await api('note-pages/move-to-note',{note_uid:second.uid,expected_version:second.version,page_ids:second.page_ids,target_note_uid:target.note_uid,target_expected_version:target.version});
+  assert.equal(moveExisting.status,200,JSON.stringify(moveExisting.data));
+  assert.deepEqual(moveExisting.data.target.pages.map(p=>p.title),['新建接收笔记','转移二','追加一','追加二']);
+  assert.equal(moveExisting.data.target.version,target.version+1);
+  assert.equal(moveExisting.data.target.bookshelf_uid,shelf.bookshelf_uid);
+
+  // Cross-shelf receivers are rejected before any source page changes.
+  const otherShelf=(await api('bookshelves',{title:'其它书架'})).data.bookshelf;
+  const otherTarget=(await api('notes',{title:'其它书架目标',session:'other-target',content_md:'# 其它书架目标',bookshelf_uid:otherShelf.bookshelf_uid})).data;
+  const third=await makeSource('页面源三',['跨架页']);
+  const crossShelf=await api('note-pages/move-to-note',{note_uid:third.uid,expected_version:third.version,page_ids:third.page_ids,target_note_uid:otherTarget.note_uid,target_expected_version:otherTarget.version});
+  assert.equal(crossShelf.status,409);
+  assert.deepEqual((await api('note-pages?note_uid='+third.uid)).data.pages.map(p=>p.page_id),['page-1',...third.page_ids]);
+
+  // A mid-batch failure rolls back source removal, target creation, and all copies.
+  const rollback=await makeSource('回滚源',['回滚一','FAIL-EXTRACTION']);
+  const rollbackDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+  rollbackDb.exec("CREATE TRIGGER fail_page_move BEFORE INSERT ON note_pages WHEN NEW.title='FAIL-EXTRACTION' BEGIN SELECT RAISE(ABORT,'fixture move failure'); END;");
+  rollbackDb.close();
+  const failed=await api('note-pages/move-to-note',{note_uid:rollback.uid,expected_version:rollback.version,page_ids:rollback.page_ids,target_title:'回滚接收'});
+  assert.equal(failed.status,500);
+  const rollbackAfter=await api('note-pages?note_uid='+rollback.uid);
+  assert.deepEqual(rollbackAfter.data.pages.map(p=>p.page_id),['page-1',...rollback.page_ids]);
+  const cleanupDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+  cleanupDb.exec('DROP TRIGGER fail_page_move');
+  cleanupDb.close();
 });
