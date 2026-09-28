@@ -14,6 +14,7 @@ function contextClient(c,identity,session,signal){
   const scope={note_uid:identity.noteUid,session};
   const ensure=()=>{signal.throwIfAborted();if(!identity.current()||JSON.stringify(cfg())!==JSON.stringify(c))throw new Error('讨论或模型配置已变化，请重试。');};
   let epoch;
+  let summaryModel;
   async function verify(){
     ensure();const current=await contextJSON('/epoch?'+new URLSearchParams(scope),{signal});ensure();
     if(epoch===undefined){
@@ -28,9 +29,9 @@ function contextClient(c,identity,session,signal){
     load:async()=>{await flushExclusions(scope);await verify();const result=await contextJSON('?'+new URLSearchParams(scope),{signal});if(result.epoch!==epoch)throw new Error('对话已变化，请重新发送。');return result;},
     save:b=>post('/view',b),
     archive:async messages=>(await post('/archive',{messages})).id,
-    onSummaryError:details=>dlogErr('context-summary',JSON.stringify(details)),
+    onSummaryError:details=>dlogErr('context-summary',JSON.stringify({...details,...(summaryModel?{model:summaryModel.model,provider:summaryModel.provider}:{} )})),
     summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
-      await verify();const selected=compressionConfig(c);const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal,timeoutMs:180000,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
+      await verify();const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal,timeoutMs:180000,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
       const data=await readSummaryResponse(res);await verify();return data;
     },
   };

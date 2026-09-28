@@ -2,6 +2,14 @@
 
 /* 把底层错误翻译成用户能懂的提示 */
 function friendlyError(err){
+  const failure=err?.modelFailure;
+  const detail=baseFriendlyError(err);
+  if(!failure)return detail;
+  if(failure.phase==='compression')return '摘要整理失败（压缩模型：'+failure.model+'）。\n'+detail;
+  return '聊天回复失败（聊天模型：'+failure.model+'）。\n'
+    +(failure.summaryCompleted?'本次摘要整理已完成（压缩模型：'+failure.summaryModel+'）；错误发生在后续聊天回复阶段。\n':'')+detail;
+}
+function baseFriendlyError(err){
   const msg = String(err.message || err);
   if(err.code==='CONTENT_BLOCKED')return msg;
   if(/阅读记忆|上下文预算/.test(msg))return msg;

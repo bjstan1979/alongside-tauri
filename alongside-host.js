@@ -4600,6 +4600,13 @@
 
   // src/host/errors.js
   function friendlyError(err) {
+    const failure = err?.modelFailure;
+    const detail = baseFriendlyError(err);
+    if (!failure) return detail;
+    if (failure.phase === "compression") return "\u6458\u8981\u6574\u7406\u5931\u8D25\uFF08\u538B\u7F29\u6A21\u578B\uFF1A" + failure.model + "\uFF09\u3002\n" + detail;
+    return "\u804A\u5929\u56DE\u590D\u5931\u8D25\uFF08\u804A\u5929\u6A21\u578B\uFF1A" + failure.model + "\uFF09\u3002\n" + (failure.summaryCompleted ? "\u672C\u6B21\u6458\u8981\u6574\u7406\u5DF2\u5B8C\u6210\uFF08\u538B\u7F29\u6A21\u578B\uFF1A" + failure.summaryModel + "\uFF09\uFF1B\u9519\u8BEF\u53D1\u751F\u5728\u540E\u7EED\u804A\u5929\u56DE\u590D\u9636\u6BB5\u3002\n" : "") + detail;
+  }
+  function baseFriendlyError(err) {
     const msg = String(err.message || err);
     if (err.code === "CONTENT_BLOCKED") return msg;
     if (/阅读记忆|上下文预算/.test(msg)) return msg;
@@ -10194,6 +10201,7 @@ ${md2}
       if (!identity6.current() || JSON.stringify(cfg()) !== JSON.stringify(c)) throw new Error("\u8BA8\u8BBA\u6216\u6A21\u578B\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     };
     let epoch2;
+    let summaryModel;
     async function verify() {
       ensure();
       const current5 = await contextJSON("/epoch?" + new URLSearchParams(scope), { signal });
@@ -10222,10 +10230,11 @@ ${md2}
       },
       save: (b) => post3("/view", b),
       archive: async (messages) => (await post3("/archive", { messages })).id,
-      onSummaryError: (details) => dlogErr("context-summary", JSON.stringify(details)),
+      onSummaryError: (details) => dlogErr("context-summary", JSON.stringify({ ...details, ...summaryModel ? { model: summaryModel.model, provider: summaryModel.provider } : {} })),
       summarize: async (messages, { maxTokens = SUMMARY_TOKENS } = {}) => {
         await verify();
         const selected = compressionConfig(c);
+        summaryModel = { model: selected.model, provider: selected.provider };
         const res = await apiFetch(modelEndpoint(selected), { method: "POST", headers: modelHeaders(selected), signal, timeoutMs: 18e4, body: JSON.stringify({ model: selected.model, ...modelThinkingParams(selected), messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
         const data = await readSummaryResponse(res);
         await verify();
@@ -18502,10 +18511,12 @@ ${md2}
       signal?.removeEventListener("abort", cancel);
       if (state.activeAbort === requestCtrl) state.activeAbort = null;
     };
+    let chatModel = "", summaryModel = "", summaryCompleted = false, chatStarted = false;
     try {
       await acquireTaskForeground();
       await flushMessages(options.session || state.session);
       const c = cfg();
+      chatModel = c.model;
       if (!state.noteUid) state.noteUid = createNoteUid();
       const contextIdentity = workspaceScope.capture({ revision: true });
       await generationRead(loadIdentity(), requestCtrl.signal);
@@ -18524,19 +18535,30 @@ ${md2}
       let remainingSummaries = 12;
       const reduce = async (messages) => {
         try {
-          return await compact({
+          const result = await compact({
             messages,
             tools,
             mode: "segments",
             maxOutput: Number(c.max_tokens) || 16384,
             ...client,
             maxCalls: remainingSummaries,
-            summarize: (input, settings3) => {
+            summarize: async (input, settings3) => {
               remainingSummaries--;
-              return client.summarize(input, settings3);
+              summaryModel = compressionConfig(c).model;
+              try {
+                return await client.summarize(input, settings3);
+              } catch (err) {
+                err.modelFailure = { phase: "compression", model: summaryModel };
+                throw err;
+              }
             },
             onProgress: () => options.onContextStatus?.(true)
           });
+          if (result.calls > 0) summaryCompleted = true;
+          return result;
+        } catch (err) {
+          if (err.summaryDiagnostic || err.code?.startsWith("SUMMARY_")) err.modelFailure = { phase: "compression", model: summaryModel };
+          throw err;
         } finally {
           options.onContextStatus?.(false);
         }
@@ -18583,9 +18605,10 @@ ${md2}
         return { toolCalls: [{ id: "clock-" + createClientId(), type: "function", function: { name: "get_current_time", arguments: "{}" } }], body: "", baseHistory, reasoning: "" };
       }
       await client.verify();
-      dlogReq("callRealAPI", "start | stream=" + !!onDelta + " | sys=" + sysPrompt.length + " | history=" + history.length + "\u6761 | user=" + contextMsg.length + " | text=" + JSON.stringify(firstChars(userText, 60)));
+      dlogReq("callRealAPI", "start | stream=" + !!onDelta + " | model=" + c.model + " | provider=" + c.provider + " | sys=" + sysPrompt.length + " | history=" + history.length + "\u6761 | user=" + contextMsg.length + " | text=" + JSON.stringify(firstChars(userText, 60)));
       prepared.messages[0].content = freshPrompt() + "\n" + MEMORY_RULE;
       const t0 = Date.now();
+      chatStarted = true;
       const res = await apiFetch(modelEndpoint(c), {
         method: "POST",
         headers: modelHeaders(c),
@@ -18793,6 +18816,7 @@ ${md2}
       return { body: body2, finishReason, reasoning };
     } catch (err) {
       if (signal?.aborted) throw signal.reason;
+      if (chatStarted && !err.modelFailure) err.modelFailure = { phase: "chat", model: chatModel, summaryCompleted, summaryModel };
       if (err.code === "CONTENT_BLOCKED") {
         try {
           await excludeBlockedTurn(blockedScope, blockedTurn);

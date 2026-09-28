@@ -36,6 +36,9 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
         return route.fulfill({json:{choices:[{message:{role:'assistant',content:'用户已纠正：原始证据甲来自第二章，不是第一章；尚未确认人物关系。'},finish_reason:'stop'}]}}).catch(()=>{});
       }
       assert.ok(route.request().url().includes('/synthetic/'));assert.equal(b.model,'context-test');assert.equal(route.request().headers().authorization,'Bearer fixture');
+      if(mode==='chat-blocked')return route.fulfill(b.stream
+        ?{contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:''},finish_reason:'content_filter'}]})+'\n\ndata: [DONE]\n\n'}
+        :{json:{choices:[{message:{content:''},finish_reason:'content_filter'}]}});
       if(mode==='recover'&&!b.messages.some(m=>m.role==='tool'&&m.content?.includes?.('原始证据甲'))){
         const memory=b.messages.find(m=>m.content?.includes?.('【原始记录回查】'));assert.ok(memory);const id=/id:"([^"]+)"/.exec(memory.content)[1];
         const call={index:0,id:'recover-one',type:'function',function:{name:'read_context',arguments:JSON.stringify({id})}};
@@ -86,6 +89,15 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     for(const memory of saved)assert.ok(requests.at(-1).messages.some(m=>m.content===memory.content));
     mode='recover';await ask('回查最早原文');assert.match(await page.locator('#bThread').innerText(),/已回查原始证据甲/);assert.ok(requests.at(-1).messages.some(m=>m.role==='tool'&&m.content.includes('原始证据甲 0')));
     assert.equal(await page.evaluate(()=>noteToMarkdown()),before);console.log('PASS: persistent reading memory, raw conversation retained, native read_context recovery and untouched note');
+    mode='chat-blocked';await seed(150,4,'中'.repeat(62000));const beforeChatBlocked=summaryCount;
+    await ask('整理成功后的聊天拦截');assert.ok(summaryCount>beforeChatBlocked);
+    const blockedText=await page.locator('#bThread .b-msg').last().innerText();
+    assert.match(blockedText,/聊天回复失败（聊天模型：context-test）/);
+    assert.match(blockedText,/本次摘要整理已完成（压缩模型：summary-test）/);
+    assert.match(blockedText,/内容安全机制拦截/);assert.doesNotMatch(blockedText,/摘要整理失败/);
+    const noSummaryFailure=await page.evaluate(()=>{state.generationSerial++;return callRealAPI('短请求',null,null,{historyOverride:[],signal:new AbortController().signal}).then(()=>null,e=>e.modelFailure||{error:e.message});});
+    assert.equal(noSummaryFailure.phase,'chat');assert.equal(noSummaryFailure.model,'context-test');assert.equal(noSummaryFailure.summaryCompleted,false);
+    console.log('PASS: completed independent compression followed by chat filtering names both models; short failed request never claims compression completed');
     await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
     assert.equal(await page.locator('#cfgSummaryModel').inputValue(),'summary-test');
     await page.locator('#cfgSummaryMode').selectOption('inherit');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);await page.locator('#settingsBtn').click();
@@ -112,9 +124,13 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
       assert.equal(current.version,baseline,'摘要拒绝不得清除上下文缓存');
       assert.ok(current.messages.some(m=>m.role==='user'&&m.text==='摘要拒绝测试 '+blockedMode),'当前用户回合不得被摘要拒绝误隔离');
       assert.match(await page.locator('#bThread').innerText(),/阅读记忆整理被模型服务的内容安全机制拦截/);
+      const summaryErrorText=await page.locator('#bThread .b-msg').last().innerText();
+      assert.match(summaryErrorText,/摘要整理失败（压缩模型：summary-test）/);
+      assert.doesNotMatch(summaryErrorText,/本次摘要整理已完成|聊天回复失败/);
       if(blockedMode==='blocked-http'){
         let diagnostic;await until(async()=>{diagnostic=(await api('logs?limit=100')).logs.find(x=>x.tag==='context-summary'&&x.detail.includes('req-summary-test'));return !!diagnostic;});
         assert.match(diagnostic.detail,/\"http_status\":400/);assert.match(diagnostic.detail,/\"stage\":\"http_error\"/);assert.match(diagnostic.detail,/CONTENT_BLOCKED/);assert.ok(!diagnostic.detail.includes('PRIVATE_ECHO'));
+        assert.match(diagnostic.detail,/"model":"summary-test"/);
       }
     }
     console.log('PASS: HTTP/JSON/finish safety rejection stops summarization without excluding the current turn or changing saved memory');

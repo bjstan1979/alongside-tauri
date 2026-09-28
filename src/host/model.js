@@ -4,7 +4,7 @@ import { apiFetch } from './bridge.js';
 import { firstChars } from './dom.js';
 import { generationRead } from './generation.js';
 import { dlogErr, dlogReq, dlogRes } from './logging.js';
-import { cfg, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } from './model-config.js';
+import { cfg, compressionConfig, modelEndpoint, modelHeaders, modelMessages, modelThinkingParams } from './model-config.js';
 import { buildSystemPrompt } from './prompts.js';
 import historyProjection from '../../alongside-history.js';
 import {acquireTaskForeground} from './task-session.js';
@@ -42,10 +42,12 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     signal?.removeEventListener("abort", cancel);
     if(state.activeAbort === requestCtrl) state.activeAbort = null;
   };
+  let chatModel='',summaryModel='',summaryCompleted=false,chatStarted=false;
   try{
   await acquireTaskForeground();
   await flushMessages(options.session||state.session);
   const c = cfg();
+  chatModel=c.model;
   if(!state.noteUid) state.noteUid = createNoteUid();
   const contextIdentity = workspaceScope.capture({revision:true});
   await generationRead(loadIdentity(), requestCtrl.signal);
@@ -63,8 +65,19 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   await client.verify();
   let remainingSummaries=12;
   const reduce=async messages=>{
-    try{return await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...client,maxCalls:remainingSummaries,
-      summarize:(input,settings)=>{remainingSummaries--;return client.summarize(input,settings);},onProgress:()=>options.onContextStatus?.(true)});}
+    try{
+      const result=await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...client,maxCalls:remainingSummaries,
+        summarize:async(input,settings)=>{
+          remainingSummaries--;summaryModel=compressionConfig(c).model;
+          try{return await client.summarize(input,settings);}
+          catch(err){err.modelFailure={phase:'compression',model:summaryModel};throw err;}
+        },onProgress:()=>options.onContextStatus?.(true)});
+      if(result.calls>0)summaryCompleted=true;
+      return result;
+    }catch(err){
+      if(err.summaryDiagnostic||err.code?.startsWith('SUMMARY_'))err.modelFailure={phase:'compression',model:summaryModel};
+      throw err;
+    }
     finally{options.onContextStatus?.(false);}
   };
   let history;
@@ -106,11 +119,13 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   }
   await client.verify();
   dlogReq("callRealAPI", "start | stream=" + !!onDelta +
+    " | model=" + c.model + " | provider=" + c.provider +
     " | sys=" + sysPrompt.length + " | history=" + history.length + "条 | user=" + contextMsg.length +
     " | text=" + JSON.stringify(firstChars(userText, 60)));
   // Context compaction can take time. Refresh the clock immediately before sending.
   prepared.messages[0].content=freshPrompt()+'\n'+MEMORY_RULE;
   const t0 = Date.now();
+  chatStarted=true;
   const res = await apiFetch(modelEndpoint(c), {
     method: "POST",
     headers: modelHeaders(c),
@@ -275,6 +290,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   }catch(err){
     // Fetch may report a generic AbortError while reading the body; retain the user's intent.
     if(signal?.aborted) throw signal.reason;
+    if(chatStarted&&!err.modelFailure)err.modelFailure={phase:'chat',model:chatModel,summaryCompleted,summaryModel};
     if(err.code==='CONTENT_BLOCKED'){
       try{await excludeBlockedTurn(blockedScope,blockedTurn);err.message='本轮被模型服务的内容安全机制拦截。原始记录仍保留，但本轮请求与工具资料已从后续自动上下文中隔离；没有重发被拒请求。你可以继续其他讨论。';}
       catch{err.message='本轮被内容安全机制拦截，隔离记录暂未保存成功。请恢复服务连接后再继续；不会自动重发被拒请求。';}
