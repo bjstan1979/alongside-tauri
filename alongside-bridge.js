@@ -17,6 +17,7 @@ const {installSkills}=require('./alongside-skills.js');
 const {installProtection} = require('./alongside-protection.js');
 const {installMigrate, adoptPending} = require('./alongside-migrate.js');
 const {installContext} = require('./alongside-context-store.js');
+const {ensureBookshelves,installBookshelves,createBookshelfUid,ICONS} = require('./alongside-bookshelves.js');
 const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
 const http = require("http");
 const https = require("https");
@@ -370,6 +371,12 @@ db.exec(`
 db.exec(`INSERT INTO state (key, value) SELECT 'cur_session_owner', value FROM state WHERE key='current_session'
   AND NOT EXISTS (SELECT 1 FROM state WHERE key='cur_session_owner')`);
 
+/* Bookshelf migration is additive: legacy note-level companion data stays in
+   place as a rollback/migration witness, while live identity resolves through
+   notes.bookshelf_uid. Each legacy note first becomes its own shelf so startup
+   never guesses which different notes shared a role. */
+ensureBookshelves(db,log);
+
 /* ---- 长期记忆旧文件迁移：早期版本存为项目目录文件（memory.md / memory-<user>.md），
        目录一旦重 clone 即丢失。改存库后启动时按文件名自描述一次性导入对应用户；
        导入后原文件改名 .migrated 留作本机备份（含个人信息，不入 git）。
@@ -467,8 +474,6 @@ function deleteNote(USER, { note_uid, id }){
   /* 修订账本级联删（与笔记硬删策略一致） */
   db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
-  db.prepare("DELETE FROM companion_memories WHERE note_uid=? AND user=?").run(String(note_uid), USER);
-  db.prepare("DELETE FROM companion_profiles WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare('DELETE FROM note_pages WHERE note_uid=? AND user=?').run(String(note_uid),USER);
   const disposable=db.prepare('SELECT reference_id FROM note_references WHERE user=? AND note_uid=? AND shared=0').all(USER,String(note_uid));
   for(const table of ['note_references','task_runs','planned_tasks','task_notifications','task_preferences','context_views','context_bindings','context_excluded_turns'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
@@ -588,6 +593,7 @@ function serveStatic(req, res, file){
 const ROUTES = [];
 function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
 const pages=createPages(db);
+installBookshelves({db,route,readBody,json});
 route('GET','/api/note-pages',({u,res,USER})=>{
   try{
   const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,u.searchParams.get('note_uid')||'');
@@ -674,7 +680,7 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
   writeWake:(t,r,text,at)=>{
     const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=? AND (session=? OR EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=notes.user AND b.note_uid=notes.note_uid AND b.session=?))').get(t.user,t.note_uid,t.origin_session,t.origin_session);
     if(!n)throw Object.assign(new Error('原笔记或会话已变化。'),{status:409});
-    const p=db.prepare('SELECT name FROM companion_profiles WHERE user=? AND note_uid=?').get(t.user,t.note_uid);
+    const p=db.prepare('SELECT p.name FROM notes n JOIN bookshelf_profiles p ON p.user=n.user AND p.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(t.user,t.note_uid);
     return pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at);
   },
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user)});
@@ -806,10 +812,10 @@ route('POST','/api/model-config',async({req,res,USER})=>{
 route("GET", "/api/companion-profile", async ({ res, USER, u }) => {
   const uid = u.searchParams.get("note_uid") || "";
   if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid)) return json(res, 400, { error:"note_uid required" });
-  const owner = db.prepare("SELECT user FROM notes WHERE note_uid=?").get(uid);
-  if(!owner || owner.user !== USER) return json(res, 404, { error:"笔记不存在" });
-  const row = db.prepare('SELECT name, persona, version FROM companion_profiles WHERE user=? AND note_uid=?').get(USER, uid);
-  return json(res, 200, {...(row || {name:'',persona:'',version:0}), legacy_allowed:USER === 'owner'});
+  const note = db.prepare("SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?").get(USER, uid);
+  if(!note) return json(res, 404, { error:"笔记不存在" });
+  const row = db.prepare('SELECT name, persona, version FROM bookshelf_profiles WHERE user=? AND bookshelf_uid=?').get(USER, note.bookshelf_uid);
+  return json(res, 200, {bookshelf_uid:note.bookshelf_uid,...(row || {name:'',persona:'',version:0}), legacy_allowed:USER === 'owner'});
 });
 route("POST", "/api/companion-profile", async ({ req, res, USER }) => {
   const b = JSON.parse(await readBody(req,32768));
@@ -817,38 +823,40 @@ route("POST", "/api/companion-profile", async ({ req, res, USER }) => {
     return json(res,400,{error:'name, persona and expected_version required'});
   const uid=String(b.note_uid||'');
   if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid)) return json(res,400,{error:'invalid note_uid'});
-  const owner = db.prepare("SELECT user FROM notes WHERE note_uid=?").get(uid);
-  if(!owner || owner.user !== USER) return json(res, 404, { error:"笔记尚未存档，请先保存笔记再设置陪伴身份" });
+  const note = db.prepare("SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?").get(USER, uid);
+  if(!note) return json(res, 404, { error:"笔记尚未存档，请先保存笔记再设置陪伴身份" });
   const name=b.name.trim(), persona=b.persona.trim();
   if([...name].length>32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name) || persona.length>6000)
     return json(res,400,{error:'名字须为单行且不超过32字，人格不超过6000字'});
   // Synchronous check/write cannot interleave within this bridge process.
-  const row=db.prepare('SELECT name, persona, version FROM companion_profiles WHERE user=? AND note_uid=?').get(USER,uid);
+  const row=db.prepare('SELECT name, persona, version FROM bookshelf_profiles WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid);
   if((row?.version || 0)!==b.expected_version) return json(res,409,{error:'其它页面已更新陪伴设置，请重新读取后核对',profile:row});
   const version=(row?.version || 0)+1;
-  db.prepare('INSERT INTO companion_profiles(user,note_uid,name,persona,version) VALUES (?,?,?,?,?) ON CONFLICT(user,note_uid) DO UPDATE SET name=excluded.name,persona=excluded.persona,version=excluded.version').run(USER,uid,name,persona,version);
-  return json(res,200,{name,persona,version,legacy_allowed:USER === 'owner'});
+  db.prepare('INSERT INTO bookshelf_profiles(user,bookshelf_uid,name,persona,version) VALUES (?,?,?,?,?) ON CONFLICT(user,bookshelf_uid) DO UPDATE SET name=excluded.name,persona=excluded.persona,version=excluded.version').run(USER,note.bookshelf_uid,name,persona,version);
+  return json(res,200,{bookshelf_uid:note.bookshelf_uid,name,persona,version,legacy_allowed:USER === 'owner'});
 });
 
-/* ---- 每本笔记就是一位陪伴者；旧账号记忆仅保留为人工整理的档案 ---- */
+/* ---- 角色身份属于书架；接口仍以当前 note_uid 定位，避免越权猜测 bookshelf_uid ---- */
 route('GET', '/api/companion-memory', ({res,USER,u})=>{
   const uid=u.searchParams.get('note_uid')||'';
   if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid))return json(res,400,{error:'note_uid required'});
-  if(!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(USER,uid))return json(res,404,{error:'笔记尚未保存'});
-  const row=db.prepare('SELECT content,version,updated_at FROM companion_memories WHERE user=? AND note_uid=?').get(USER,uid);
-  return json(res,200,{note_uid:uid,...(row||{content:'',version:0,updated_at:null})});
+  const note=db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
+  if(!note)return json(res,404,{error:'笔记尚未保存'});
+  const row=db.prepare('SELECT content,version,updated_at FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid);
+  return json(res,200,{note_uid:uid,bookshelf_uid:note.bookshelf_uid,...(row||{content:'',version:0,updated_at:null})});
 });
 route('POST', '/api/companion-memory', async ({req,res,USER})=>{
   const b=JSON.parse(await readBody(req,128*1024));
   if(typeof b?.content!=='string'||b.content.length>16000||!Number.isSafeInteger(b.expected_version)||b.expected_version<0)
     return json(res,400,{error:'记忆不超过 16000 字，且需要读取后的版本号'});
   const uid=String(b.note_uid||'');
-  if(!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(USER,uid))return json(res,404,{error:'请先保存当前笔记'});
-  const row=db.prepare('SELECT content,version FROM companion_memories WHERE user=? AND note_uid=?').get(USER,uid)||{content:'',version:0};
+  const note=db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
+  if(!note)return json(res,404,{error:'请先保存当前笔记'});
+  const row=db.prepare('SELECT content,version FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid)||{content:'',version:0};
   if(row.version!==b.expected_version)return json(res,409,{error:'记忆已在别处更新，请重新读取后合并',...row});
   const version=row.version+1;
-  db.prepare("INSERT INTO companion_memories(user,note_uid,content,version) VALUES(?,?,?,?) ON CONFLICT(user,note_uid) DO UPDATE SET content=excluded.content,version=excluded.version,updated_at=datetime('now','localtime')").run(USER,uid,b.content,version);
-  return json(res,200,{ok:true,note_uid:uid,content:b.content,version});
+  db.prepare("INSERT INTO bookshelf_memories(user,bookshelf_uid,content,version) VALUES(?,?,?,?) ON CONFLICT(user,bookshelf_uid) DO UPDATE SET content=excluded.content,version=excluded.version,updated_at=datetime('now','localtime')").run(USER,note.bookshelf_uid,b.content,version);
+  return json(res,200,{ok:true,note_uid:uid,bookshelf_uid:note.bookshelf_uid,content:b.content,version});
 });
 
 // Reuse the durable messages archive, including conversations without edits.
@@ -1022,6 +1030,10 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
   const requestedUid = b.note_uid == null ? "" : String(b.note_uid).slice(0, 100);
   if(requestedUid && !/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(requestedUid))
     return json(res, 400, { error:"invalid note_uid" });
+  const requestedShelf=b.bookshelf_uid==null?"":String(b.bookshelf_uid);
+  if(requestedShelf && !/^bs-\d{8}-\d{6}-[a-f0-9]{8}$/.test(requestedShelf))
+    return json(res,400,{error:'invalid bookshelf_uid'});
+  if(b.icon!==undefined && !ICONS.includes(b.icon))return json(res,400,{error:'invalid note icon'});
   /* 身份只认 note_uid（旧客户端暂可用 id）。标题和 session 从不参与匹配，
      因而同名同内容笔记也不会互相覆盖。 */
   let existing = requestedUid
@@ -1031,6 +1043,8 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
     return json(res, 409, { error:"note identity mismatch", id:existing.id, note_uid:existing.note_uid });
   if((requestedUid || b.id) && !existing && b.id) return json(res, 404, { error:"note not found" });
   if(existing){
+    if(requestedShelf && requestedShelf!==existing.bookshelf_uid)
+      return json(res,409,{error:'笔记属于另一个书架，bookshelf_uid 不可替换'});
     const pageId=b.page_id||'page-1',page=pages.page(existing,pageId);
     if(!page)return json(res,404,{error:'笔记页不存在'});
     if(!b.page_id&&pages.list(existing).length>1)return json(res,409,{error:'分页笔记需要新版编辑器，请刷新后保存'});
@@ -1047,17 +1061,28 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
       db.prepare("UPDATE notes SET session=?,current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?").run(session,pageId,existing.id,USER,existing.version);
       db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
-    return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, version:existing.version + 1, pages:pages.list(db.prepare('SELECT * FROM notes WHERE id=?').get(existing.id)), updated:true });
+    return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, bookshelf_uid:existing.bookshelf_uid, icon:existing.icon, version:existing.version + 1, pages:pages.list(db.prepare('SELECT * FROM notes WHERE id=? AND user=?').get(existing.id,USER)), updated:true });
   }
   if(requestedUid && db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(requestedUid))
     return json(res, 409, { error:"note_uid already exists" });
   if(b.page_id&&b.page_id!=='page-1')return json(res,409,{error:'新笔记必须先创建第一页'});
   let uid = requestedUid || noteUid();
   while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid)) uid = noteUid();
-  const r = db.prepare("INSERT INTO notes (user, note_uid, session, title, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)")
-    .run(USER, uid, session, title, contentMd, contentHtml, contentJson, words);
+  let shelf;
+  if(requestedShelf){
+    shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,requestedShelf);
+    if(!shelf)return json(res,404,{error:'书架不存在'});
+  }else{
+    let shelfUid=createBookshelfUid();
+    while(db.prepare('SELECT 1 FROM bookshelves WHERE bookshelf_uid=?').get(shelfUid))shelfUid=createBookshelfUid();
+    db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,icon) VALUES (?,?,?,?)').run(USER,shelfUid,title,'books');
+    shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,shelfUid);
+  }
+  const icon=b.icon||'notebook';
+  const r = db.prepare("INSERT INTO notes (user, note_uid, bookshelf_uid, session, title, icon, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
+    .run(USER, uid, shelf.bookshelf_uid, session, title, icon, contentMd, contentHtml, contentJson, words);
   log("笔记保存:", uid, title.slice(0, 30), words + "字");
-  return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, version:1, updated:false });
+  return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, bookshelf_uid:shelf.bookshelf_uid, icon, version:1, updated:false });
 });
 route("GET", "/api/notes", async ({ u, res, USER }) => {
   // 列表（供 AI 查询"我有哪些笔记"）与搜索
@@ -1067,11 +1092,11 @@ route("GET", "/api/notes", async ({ u, res, USER }) => {
   if(q){
     const like = literalLike(q);
     rows = db.prepare(
-      "SELECT id, note_uid, session, title, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM note_pages p WHERE p.user=notes.user AND p.note_uid=notes.note_uid AND p.content_md LIKE ? ESCAPE '\\')) ORDER BY updated_at DESC LIMIT ?"
+      "SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM note_pages p WHERE p.user=notes.user AND p.note_uid=notes.note_uid AND p.content_md LIKE ? ESCAPE '\\')) ORDER BY updated_at DESC LIMIT ?"
     ).all(USER, like, like, like, limit);
   } else {
     rows = db.prepare(
-      "SELECT id, note_uid, session, title, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?"
+      "SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?"
     ).all(USER, limit);
   }
   return json(res, 200, { notes: rows.map(n=>{const extra=db.prepare('SELECT count(*) count,coalesce(sum(words),0) words FROM note_pages WHERE user=? AND note_uid=?').get(USER,n.note_uid);return {...n,words:n.words+extra.words,page_count:1+extra.count};}) });
@@ -1323,12 +1348,12 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   if(!q) return json(res, 400, { error: "q required" });
   const like = literalLike(q);
   const noteHits = db.prepare(
-    "SELECT 'note' as kind, id, note_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 20"
+    "SELECT 'note' as kind, id, note_uid, bookshelf_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 20"
   ).all(USER, like, like);
   // Companion searches only see this notebook's conversation; an unscoped library
   // request returns documents, never all companions' private conversations.
   const msgHits = note_uid ? db.prepare("SELECT 'message' AS kind,m.id,m.role,m.turn_id,m.session AS ref,substr(m.text,1,400) AS snippet,m.created_at AS at FROM messages m WHERE m.user=? AND m.role IN ('user','assistant') AND m.text LIKE ? ESCAPE '\\' AND EXISTS (SELECT 1 FROM notes n WHERE n.user=m.user AND n.note_uid=? AND (n.session=m.session OR EXISTS (SELECT 1 FROM context_bindings b WHERE b.user=m.user AND b.note_uid=n.note_uid AND b.session=m.session))) AND NOT EXISTS (SELECT 1 FROM context_bindings b WHERE b.user=m.user AND b.session=m.session AND b.note_uid<>?) AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.note_uid=? AND e.session=m.session AND e.turn_id=m.turn_id) ORDER BY m.id DESC LIMIT 20").all(USER,like,String(note_uid),String(note_uid),String(note_uid)) : [];
-  const pageHits=db.prepare("SELECT 'note' AS kind,n.id,n.note_uid,n.title AS ref,p.words,p.page_id,p.position AS page,substr(p.content_md,1,400) AS snippet,n.updated_at AS at FROM note_pages p JOIN notes n ON n.note_uid=p.note_uid AND n.user=p.user WHERE p.user=? AND (p.content_md LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT 20").all(USER,like,like);
+  const pageHits=db.prepare("SELECT 'note' AS kind,n.id,n.note_uid,n.bookshelf_uid,n.title AS ref,p.words,p.page_id,p.position AS page,substr(p.content_md,1,400) AS snippet,n.updated_at AS at FROM note_pages p JOIN notes n ON n.note_uid=p.note_uid AND n.user=p.user WHERE p.user=? AND (p.content_md LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT 20").all(USER,like,like);
   return json(res, 200, { notes: [...noteHits,...pageHits].slice(0,40), messages: msgHits });
 });
 

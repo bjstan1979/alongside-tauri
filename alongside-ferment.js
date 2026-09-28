@@ -133,7 +133,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
       signals.history=picked;
     }
     signals.note_slice=noteWindow(u,n,cycleIndex);
-    signals.memory=(db.prepare("SELECT 1 FROM sqlite_master WHERE name='companion_memories'").get()?db.prepare('SELECT content FROM companion_memories WHERE user=? AND note_uid=?').get(u,n.note_uid)?.content:'')?.slice(0,800)||'';
+    signals.memory=(db.prepare("SELECT 1 FROM sqlite_master WHERE name='bookshelf_memories'").get()?db.prepare('SELECT m.content FROM notes n JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(u,n.note_uid)?.content:'')?.slice(0,800)||'';
     const agreement=db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(u,n.note_uid);
     signals.agreement=agreement?{writing_now:agreement.writing_now||'',writing_intent:agreement.writing_intent||'',companion_role:agreement.companion_role||''}:null;
     return signals;

@@ -57,9 +57,9 @@ function showTokenModal(){
     '<div role="dialog" aria-modal="true" aria-labelledby="tokTitle" style="background:var(--paper,#fff);color:var(--ink,#222);border-radius:14px;padding:22px 24px;width:min(92vw,430px);box-shadow:0 18px 60px rgba(0,0,0,.28);font-family:inherit">' +
     '<div id="tokTitle" style="font-weight:700;font-size:15px;margin-bottom:6px">连接你的并肩工作区</div>' +
     '<div style="color:var(--ink-2,#666);font-size:12.5px;line-height:1.7;margin-bottom:12px">粘贴工作区管理员提供的访问令牌。自行部署时可在项目的 .alongside-token 文件中找到。它用于连接笔记服务，不是模型 API Key；连接后会恢复已保存的模型配置。本浏览器会记住令牌。</div>' +
-    '<input id="tokInput" type="password" placeholder="粘贴访问令牌" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #ddd;border-radius:9px;font-size:13px">' +
+    '<input id="tokInput" type="password" placeholder="粘贴访问令牌" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line,#ddd);border-radius:9px;background:var(--bg,#f5f5f4);color:var(--ink,#1c1917);font-size:13px">' +
     '<p id="tokError" role="status" style="font-size:12px;color:var(--ink-2)"></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +
-    '<button id="tokCancel" style="padding:7px 14px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer">取消</button>' +
+    '<button id="tokCancel" style="padding:7px 14px;border-radius:8px;border:1px solid var(--line,#ddd);background:var(--paper,#fff);color:var(--ink,#1c1917);cursor:pointer">取消</button>' +
     '<button id="tokSave" style="padding:7px 14px;border-radius:8px;border:0;background:var(--accent,#4f6ef7);color:#fff;cursor:pointer">连接工作区</button>' +
     '</div></div>';
   document.body.appendChild(ov);

@@ -20,7 +20,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
 (async () => {
   const ROOT = __dirname + "/..";
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-toolctx-"));
-  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js',"alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js', "alongside-bookshelves.js", "alongside-bridge.js",  "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   const TOKEN = "toolctx";
@@ -37,7 +37,6 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   ];
   const calls = [];   /* { scriptIdx, messages } 按到达顺序 */
   let callIdx = 0;
-  const mockPort = 3190 + Math.floor(Math.random() * 90);
   const mock = http.createServer((req, res) => {
     const cors = {
       "Access-Control-Allow-Origin": "*",
@@ -81,7 +80,8 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
       res.end();
     });
   });
-  await new Promise(r => mock.listen(mockPort, "127.0.0.1", r));
+  await new Promise(r => mock.listen(0, "127.0.0.1", r));
+  const mockPort = mock.address().port;
 
   /* ---- 隔离桥接 ---- */
   const port = 2290 + Math.floor(Math.random() * 90);

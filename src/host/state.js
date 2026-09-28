@@ -40,9 +40,12 @@ const state = {
   activeTurn: null,
   activeRequest: null,
   noteUid: initialEnvelope?.noteUid || null,
+  bookshelfUid: initialEnvelope?.bookshelfUid || null,
+  noteIcon: initialEnvelope?.noteIcon || 'notebook',
   pageId: initialEnvelope?.pageId || 'page-1',
   pageList: initialEnvelope?.pages || [{page_id:'page-1',position:1}],
   bookTitle: initialEnvelope?.bookTitle || '',
+  bookshelfTitle: initialEnvelope?.bookshelfTitle || '',
   turningPage: false,
   docEpoch: 0,   // 文档代际：每次全量重建（setEditorHTML）自增，历史消息按代际区分新旧文档状态
   revisionSeq: null,   // 修订账本当前 seq（微状态新鲜度信号 N）

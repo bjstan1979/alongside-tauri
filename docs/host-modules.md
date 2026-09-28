@@ -9,7 +9,7 @@
 | 模块 | 负责的边界 |
 | --- | --- |
 | `state` | 唯一工作区身份与共享运行状态、`workspaceScope`；不引入 UI/模型模块 |
-| `workspace`、`notes` | 文档替换、本地信封、数据库保存/CAS/串行队列、笔记导航 |
+| `workspace`、`notes`、`bookshelf` | 文档替换、本地信封、数据库保存/CAS/串行队列、笔记导航、书架网格与主题笔记创建 |
 | `sessions`、`revisions` | 会话指针与对话持久化、修订串行写入及用户编辑合并窗口 |
 | `chat`、`generation`、`messages` | 对话调度、发送/停止、消息渲染和回复收录 |
 | `chat-markdown` | 消息正文的安全 Markdown 展示与合帧流式渲染；不改原始消息或笔记收录格式 |
@@ -18,7 +18,7 @@
 | `context` | 前台阅读记忆、版本化缓存与原始记录回查；预算和压缩算法与后台任务共用 |
 | `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
 | `agreement`、`alongside-core.js` | 固定全局相处规则（COMPANION_FOUNDATION，供聊天/发酵/任务共用）、按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
-| `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、笔记列表、双向链接 |
+| `history`、`notes-list`、`backlinks` | 来路版本/讨论/恢复、历史笔记列表、双向链接 |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
 | `bubble`、`selection`、`formatting`、`export`、`layout` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出、正文列智能宽度与最小避让（--paper-max/--paper-shift 由测量驱动；气泡真挡住正文时才平移/收窄） |
@@ -132,7 +132,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 - `preferences` 管理 `GET/POST /api/preferences` 与 `user_preferences` 表。主题、字号、专注、审阅开关、EPUB 阅读模式、资料栏开关/宽度、气泡位置/大小/收起状态均按用户保存；布局恢复受当前视口约束。字段补丁串行提交，服务端合并字段，避免不同页面修改不同设置时相互覆盖。保存失败有提示，主题/字号/专注等恢复上次保存值。
 - 启动先读取账号设置，再恢复编辑器。未认证不读私有配置；请求跨越身份变化时丢弃结果。旧浏览器配置没有用户身份，只允许主账号在数据库尚无配置时自动迁移；成员账号不会继承旧全局 Key。迁移成功后移除对应 localStorage 键。成员应在自己的设置页保存一次。
 - file:// 可继续离线编辑；账号模型与偏好保存需要连接桥接服务。草稿/待发送队列/阅读进度等恢复数据不在本次迁移范围内。
-- 名字和语气仍按 USER + note_uid 保存，与账号级模型/界面偏好不同。
+- 名字和语气按 USER + bookshelf_uid 保存；笔记仅用于解析当前书架。与账号级模型/界面偏好不同。
 - 完整数据库副本包含模型 Key；应用内数据保护/迁移快照沿用排除凭据的约定，去除主模型和压缩模型 Key，保留其余参数和界面偏好。恢复这类快照后需重新填写 Key。
 - `npm run test:model-config` 使用真实 Chrome、临时数据库和合成 Key，验证登录恢复、清空存储、服务重启、用户隔离、令牌轮换、旧配置迁移、冲突及保存失败。测试不得继续通过写 localStorage 修改已加载配置，应调用测试钩子中的 `saveModelConfig` / `savePreference` 并等待保存完成；预启动 legacy 种子仅用于迁移测试。
 
@@ -152,4 +152,10 @@ Electron preload 只暴露 `alongsideDesktop.selectionMenu` 标记；主进程�
 
 `alongside-page-links.js` 是新增浏览器根级共享契约白名单：负责固定 fragment href 的生成/校验和 Markdown 出链解析。`alongside-links-store.js` 注册 targets/graph 接口，使用认证用户名筛选 notes 首页与 note_pages，候选全文解析避免 excerpt 截断遗漏。查询按 note_uid/page_id 区分出入链，旧标题仅唯一匹配到首页；目标已删或同名返回显式状态，不猜测替代目标。不增加链接表，原始链接以标准 link inline 和 Markdown 保存在页面正文里。
 
+书架只是链接选择与展示的父级，不是稳定目标身份的一部分。targets/graph 返回目标页当前 `bookshelf_uid/bookshelf_title/agent_name`；选择器支持当前笔记、当前书架（排除当前笔记）与全部书架，并按书架分组，搜索也匹配书架名和角色名。页尾出入链显示“书架 / 笔记 · 页码 · 页面”。笔记移动到其他书架后，fragment `#alongside/NOTE_UID/PAGE_ID` 与历史正文不变，解析和展示使用新归属；这比把 bookshelf_uid 写进链接更适合整理书架。无书架表的旧测试夹具仍返回空书架元数据并保留 `scope=same/other` 兼容语义。
+
 `backlinks.js` 管理右键入口、页面选择器和页尾引用；`electron/context-menu.js` 接收不含正文的短期 ticket，并保留原生复制粘贴与两项选区讨论。浏览器桌面提供右键菜单，手机页尾提供入口，不增加工具栏。插入快照检查账号、工作区/页面、文档对象与忙碌状态；BlockNote 岛通过 pmCaptureLinkSelection/pmInsertPageLink 插入标准link mark，单次事务保留选中文字已有样式。同笔记跳转沿用 turnNotePage，跨笔记 toolLoadNote 可带 pageId，并保留旧保存失败不切换/异步导航身份约束。
+
+## 夜读原生控件与弹层
+
+宿主在根和 body 上维护 `color-scheme`，并让 `dialog/input/select/textarea` 继承；夜读时 Chrome 的原生下拉、日期/时间弹出和表单自动填充使用暗色。所有 `select option` 显式使用 `--paper/--ink`，书架切换/移动、页跳转、设置、任务、资料阅读器和代码块语言选项共用该契约。令牌输入弹窗、通用输入/确认框、来路、写作约定、资料任务表单和链接选择器使用主题变量；BlockNote portal 菜单把 `--bn-colors-*` 映射到 `--paper/--ink/--line`，块类型、斜杠菜单、六点菜单和颜色子菜单在夜读下为暗底浅字。PDF 页面与 EPUB 内容的白色属于资料本体，不改成应用背景。

@@ -83,7 +83,7 @@ export function bindProtection(){
     }catch(e){$('#migrateExportOut').textContent='导出失败：'+e.message;}
     finally{b.disabled=false;}
   };
-  const LABELS={notes:'笔记',messages:'对话消息',note_revisions:'修订',reference_assets:'资料','note_references':'资料关联',companion_profiles:'陪伴人格',note_agreements:'笔记约定',planned_tasks:'计划任务',task_runs:'执行记录',note_pages:'笔记页'};
+  const LABELS={notes:'笔记',bookshelves:'书架','bookshelf_profiles':'书架角色',messages:'对话消息',note_revisions:'修订',reference_assets:'资料','note_references':'资料关联',companion_profiles:'旧陪伴人格',note_agreements:'笔记约定',planned_tasks:'计划任务',task_runs:'执行记录',note_pages:'笔记页'};
   $('#migrateVerify').onclick=async()=>{
     const p=$('#migrateImportInput').value.trim();if(!p)return showToast(t('先填迁移包目录路径'));
     const b=$('#migrateVerify');b.disabled=true;$('#migrateOut').textContent=t('校验中…');$('#migrateImport').disabled=true;

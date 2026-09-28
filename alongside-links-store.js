@@ -1,8 +1,19 @@
 'use strict';
 const {extractLinks,pageHref}=require('./alongside-page-links.js');
 function installPageLinks({db,route,json,readBody}){
-  const catalog=user=>db.prepare(`SELECT note_uid,'page-1' page_id,1 position,title,note_uid book_id,title note_title FROM notes WHERE user=?
-    UNION ALL SELECT p.note_uid,p.page_id,p.position,p.title,p.note_uid,n.title note_title FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid WHERE p.user=?`).all(user,user);
+  const hasBookshelves=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bookshelves'").get();
+  const select=",n.bookshelf_uid,b.title bookshelf_title,p2.name agent_name";
+  const join="JOIN bookshelves b ON b.user=n.user AND b.bookshelf_uid=n.bookshelf_uid LEFT JOIN bookshelf_profiles p2 ON p2.user=b.user AND p2.bookshelf_uid=b.bookshelf_uid";
+  const catalog=user=>{
+    if(!hasBookshelves)return [
+      ...db.prepare("SELECT note_uid,'page-1' page_id,1 position,title,note_uid book_id,title note_title,'' bookshelf_uid,'' bookshelf_title,'' agent_name FROM notes WHERE user=?").all(user),
+      ...db.prepare("SELECT p.note_uid,p.page_id,p.position,p.title,p.note_uid book_id,n.title note_title,'' bookshelf_uid,'' bookshelf_title,'' agent_name FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid WHERE p.user=?").all(user)
+    ];
+    return [
+      ...db.prepare(`SELECT n.note_uid,'page-1' page_id,1 position,n.title,n.note_uid book_id,n.title note_title${select} FROM notes n ${join} WHERE n.user=?`).all(user),
+      ...db.prepare(`SELECT p.note_uid,p.page_id,p.position,p.title,p.note_uid book_id,n.title note_title${select} FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid ${join} WHERE p.user=?`).all(user)
+    ];
+  };
   const key=p=>JSON.stringify([p.note_uid,p.page_id]);
   const describe=p=>({...p,href:pageHref(p.note_uid,p.page_id)});
   function resolve(target,index,titles){
@@ -11,9 +22,15 @@ function installPageLinks({db,route,json,readBody}){
     return hits.length===1?describe(hits[0]):{...target,missing:!hits.length,ambiguous:hits.length>1};
   }
   route('GET','/api/page-links/targets',({USER,u,res})=>{
-    const q=(u.searchParams.get('q')||'').trim().toLocaleLowerCase().slice(0,200),uid=u.searchParams.get('note_uid'),scope=u.searchParams.get('scope');
+    const q=(u.searchParams.get('q')||'').trim().toLocaleLowerCase().slice(0,200),uid=u.searchParams.get('note_uid'),scope=u.searchParams.get('scope'),shelfUid=u.searchParams.get('bookshelf_uid');
     const offset=Math.max(0,Math.min(100000,Number(u.searchParams.get('offset'))||0));
-    const rows=catalog(USER).filter(p=>(scope==='same'?p.note_uid===uid:scope==='other'?p.note_uid!==uid:true)&&(!q||(p.note_title+' '+p.title).toLocaleLowerCase().includes(q))).sort((a,b)=>a.note_title.localeCompare(b.note_title)||a.note_uid.localeCompare(b.note_uid)||a.position-b.position);
+    const rows=catalog(USER).filter(p=>(
+      scope==='same'?p.note_uid===uid:
+      scope==='other'?p.note_uid!==uid:
+      scope==='shelf'?p.note_uid!==uid&&p.bookshelf_uid===shelfUid:
+      true
+    )&&(!q||(p.bookshelf_title+' '+p.agent_name+' '+p.note_title+' '+p.title).toLocaleLowerCase().includes(q)))
+      .sort((a,b)=>(a.bookshelf_title||'').localeCompare(b.bookshelf_title||'')||a.note_title.localeCompare(b.note_title)||a.note_uid.localeCompare(b.note_uid)||a.position-b.position);
     json(res,200,{targets:rows.slice(offset,offset+100).map(describe),more:offset+100<rows.length});
   });
   route('POST','/api/page-links',async({USER,req,res})=>{

@@ -59,9 +59,13 @@ function createTaskSession({db,now=Date.now}){
     },
     prepare(t,r){
       const n=owner(t.user,t.note_uid,t.origin_session,true);drain(t.user,t.note_uid,n.session);
-      const p=db.prepare('SELECT name,persona FROM companion_profiles WHERE user=? AND note_uid=?').get(t.user,t.note_uid)||{};
+      const p=hasTable('bookshelf_profiles')
+        ?db.prepare('SELECT p.name,p.persona FROM notes n JOIN bookshelf_profiles p ON p.user=n.user AND p.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(t.user,t.note_uid)||{}
+        :db.prepare('SELECT name,persona FROM companion_profiles WHERE user=? AND note_uid=?').get(t.user,t.note_uid)||{};
       const a=db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(t.user,t.note_uid)||{};
-      const memory=hasTable('companion_memories')?db.prepare('SELECT content FROM companion_memories WHERE user=? AND note_uid=?').get(t.user,t.note_uid)?.content||'':'';
+      const memory=hasTable('bookshelf_memories')
+        ?db.prepare('SELECT m.content FROM notes n JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(t.user,t.note_uid)?.content||''
+        :db.prepare('SELECT content FROM companion_memories WHERE user=? AND note_uid=?').get(t.user,t.note_uid)?.content||'';
       const view=db.prepare('SELECT * FROM context_views WHERE user=? AND note_uid=? AND session=?').get(t.user,t.note_uid,n.session);
       let history=view?JSON.parse(view.messages):[];const rebuild=history.some(m=>m._context&&m._contextVersion!==3);if(rebuild)history=[];
       const rows=db.prepare('SELECT * FROM messages WHERE user=? AND session=? AND id>? AND NOT EXISTS(SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.note_uid=? AND e.turn_id=messages.turn_id) ORDER BY id LIMIT 20001').all(t.user,n.session,rebuild?0:view?.last_id||0,t.note_uid);

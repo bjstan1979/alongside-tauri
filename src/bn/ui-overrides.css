@@ -2,6 +2,13 @@
    只影响行内样式；块背景和已保存的颜色名称不变。显式纸白不受系统暗色覆盖。 */
 body { --marker-strength: 60%; }
 body[data-theme="night"] { --marker-strength: 35%; }
+body {
+  --bn-colors-menu-background: var(--paper);
+  --bn-colors-menu-text: var(--ink);
+  --bn-colors-border: var(--line);
+  --bn-colors-hovered-background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  --bn-colors-hovered-text: var(--accent);
+}
 @media (prefers-color-scheme: dark) {
   body:not([data-theme]) { --marker-strength: 35%; }
 }
@@ -63,6 +70,10 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
 .bn-color-picker-dropdown .mantine-Menu-item,
 .bn-color-picker-dropdown .mantine-Menu-label {
   color: var(--bn-colors-menu-text, #3f3f3f) !important;
+}
+.bn-block-content[data-content-type="codeBlock"] select option{
+  background:var(--paper);
+  color:var(--ink);
 }
 
 /* 导图外壳沿用写作桌的字体与主题；SVG 内嵌独立配色，导出无需依赖这里。 */

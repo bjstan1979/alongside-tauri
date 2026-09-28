@@ -11,7 +11,7 @@ const check=s=>console.log('PASS: '+s);
 async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok(Date.now()<end,'fixture timeout');await new Promise(r=>setTimeout(r,50));}}
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-identity-'));
-  for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-md.js','alongside-pm.js','alongside-pm.css','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js', 'alongside-bookshelves.js', 'alongside-bridge.js', 'alongside-notes.html','alongside-host.js','alongside-host.css','alongside-md.js','alongside-pm.js','alongside-pm.css','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
   const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
   const base='http://127.0.0.1:'+port, token='identity-isolated-owner';
   const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
@@ -25,7 +25,9 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     const uid=(await (await api('/api/notes',{title:'身份测试',content_md:'# 身份测试',session:'identity-s1'})).json()).note_uid;
     const profileUrl='/api/companion-profile?note_uid='+encodeURIComponent(uid);
     assert.equal((await api('/api/companion-profile')).status,400,'无 note_uid 应被拒绝');
-    assert.deepEqual(await (await api(profileUrl)).json(),{name:'',persona:'',version:0,legacy_allowed:true});
+    const initialProfile=await (await api(profileUrl)).json();
+    assert.equal(initialProfile.name,'');assert.equal(initialProfile.persona,'');assert.equal(initialProfile.version,0);
+    assert.match(initialProfile.bookshelf_uid,/^bs-\d{8}-\d{6}-[a-f0-9]{8}$/);assert.equal(initialProfile.legacy_allowed,true);
     for(const bad of [null,{name:42,persona:'',expected_version:0},{name:'x'.repeat(33),persona:'',expected_version:0},{name:'a\nb',persona:'',expected_version:0},{name:'a',persona:'x'.repeat(6001),expected_version:0},{name:'a',persona:'',expected_version:-1}])assert.equal((await api('/api/companion-profile',bad)).status,400);
     const other=(await (await api('/api/users',{name:'identity_reader'})).json()).token;
     assert.equal((await api(profileUrl,undefined,other)).status,404,'他人笔记的人格不可读');

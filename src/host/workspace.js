@@ -38,6 +38,7 @@ function deriveNoteName(){
 function currentPageTitle(){return window.__alongsidePM?.getTitleText(window.pmView)?.trim()||NOTE_NAME_DEFAULT;}
 export function acceptPageIdentity(note){
   state.pageId=note.page_id||'page-1';state.pageList=note.pages||[{page_id:'page-1',position:1,title:note.title}];state.bookTitle=note.note_title||note.title||'';
+  state.bookshelfUid=note.bookshelf_uid||'';state.noteIcon=note.icon||'notebook';state.bookshelfTitle=note.bookshelf_title||note.bookshelf_uid||'';
   document.dispatchEvent(new Event('alongside:page'));
 }
 
@@ -94,6 +95,8 @@ function flushBeforeUnload(){
       id: state.noteId,
       expected_version: state.noteVersion,
       session: state.session,
+      bookshelf_uid: state.bookshelfUid,
+      icon: state.noteIcon,
       title: currentPageTitle(),
       content_md: noteToMarkdown(),
       content_html: html,
@@ -230,6 +233,7 @@ function persistCurrentWorkspace(html = workspaceHTML(), md, document = workspac
   if(mdCur == null){ try{ mdCur = window.__alongsidePM?.docToMarkdown?.() ?? null; }catch(e){ mdCur = null; } }
   const envelope = {
     schema:3, noteUid:state.noteUid, id:state.noteId, session:state.session,pageId:state.pageId,pages:state.pageList,bookTitle:state.bookTitle,
+    bookshelfUid:state.bookshelfUid,noteIcon:state.noteIcon,bookshelfTitle:state.bookshelfTitle,
     version:state.noteVersion, html, md: mdCur, document, updatedAt:new Date().toISOString()
   };
   try{
@@ -376,6 +380,7 @@ async function performSaveNote(snapshot, silent){
       body: JSON.stringify({
         note_uid:snapshot.noteUid, page_id:snapshot.pageId,id, expected_version:expectedVersion,
         session:snapshot.session, title:snapshot.title,
+        bookshelf_uid:snapshot.bookshelfUid, icon:snapshot.noteIcon,
         content_md:snapshot.md, content_html:snapshot.html, content_json:snapshot.document,
       }),
     });
@@ -419,6 +424,7 @@ function toolSaveNote(_ignoredTitle, silent){
   }
   const snapshot = {
     noteUid:state.noteUid,pageId:state.pageId, id:state.noteId, version:state.noteVersion, session:state.session,
+    bookshelfUid:state.bookshelfUid,noteIcon:state.noteIcon,
     title:currentPageTitle(), md:noteToMarkdown(), html:saveHtml,
     document:workspaceDocument(), scope:workspaceScope.capture({document:false})
   };

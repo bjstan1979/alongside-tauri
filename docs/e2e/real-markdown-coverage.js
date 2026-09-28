@@ -71,7 +71,7 @@ const FULL_MD = [
   console.log("[真实E2E] 模型: " + cfg.model + " @ " + cfg.base);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-mdcov-"));
-  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-bookshelves.js", "alongside-bridge.js",  "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });

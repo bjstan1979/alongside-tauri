@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 (async()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-formatting-'));
- for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(__dirname,'..',f),path.join(tmp,f),{recursive:true});
+ for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js', 'alongside-bookshelves.js', 'alongside-bridge.js', 'alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(__dirname,'..',f),path.join(tmp,f),{recursive:true});
  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
  const base='http://127.0.0.1:'+port,token='formatting-isolated';
  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
@@ -100,7 +100,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    await page.waitForFunction(()=>{let e=document.querySelector('.bn-formatting-toolbar');if(!e)return false;for(;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.99)return false;return true;});
    const barColor=await bar.evaluate(e=>getComputedStyle(e).backgroundColor);assert.notEqual(barColor,'rgba(0, 0, 0, 0)');
    const textColor=await bar.locator('button').first().evaluate(e=>getComputedStyle(e).color);
-   assert.equal(textColor,'rgb(63, 63, 63)','portal controls keep readable dark text on the menu surface');
+   const expectedText=theme==='paper'?'rgb(28, 25, 23)':'rgb(233, 227, 215)';
+   assert.equal(textColor,expectedText,'portal controls keep theme-readable text on the menu surface');
    await page.screenshot({path:path.join(tmp,'formatting-'+theme+'.png')});
    // The block-type dropdown has its own surface; the opaque bar cannot cover it.
    await bar.locator('button').first().click();

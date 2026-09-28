@@ -36,7 +36,7 @@ const check = (name, ok, extra) => {
 
   /* ---- 隔离环境 ---- */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-real-e2e-"));
-  for(const f of ["alongside-bridge.js", "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-bookshelves.js", "alongside-bridge.js",  "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });

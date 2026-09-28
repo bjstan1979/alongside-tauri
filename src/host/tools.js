@@ -13,6 +13,7 @@ import {currentMemory,saveCompanionMemory,recallCompanion} from './companion-mem
 import { state, workspaceScope } from './state.js';
 import { readReferenceTool, searchReferencesTool } from './references.js';
 import { readContextTool } from './context.js';
+import { readBookshelf } from './bookshelf.js';
 import {readNotePage,turnNotePage,reorderNotePages,deleteNotePage} from './note-pages.js';
 import { trimExtractedPage, trimSearchResults, withToolMutation } from './tool-runner.js';
 import webContract from '../../alongside-web.js';
@@ -194,7 +195,7 @@ const TOOL_REGISTRY = {
   },
   new_note: {
     schema: {
-      description: "创建新陪伴者及其独立空白笔记（新的名字、人格、记忆和对话起点），原笔记先自动保存并保留。只在用户明确要新陪伴者或另一本笔记时调用；仅换话题或继续同一位陪伴者的经历时用 new_page，不能擅自新建陪伴者。",
+      description: "在当前书架角色下创建新的主题空白笔记，沿用名字、人格和长期记忆；原笔记先自动保存并保留。用户只是换主题或新开一篇笔记时调用。同一篇笔记内续写用 new_page；只有用户明确要另一个独立角色时才说明需要新建书架，不能擅自新建角色。",
       parameters: {
         type: "object",
         properties: {
@@ -223,6 +224,13 @@ const TOOL_REGISTRY = {
       const result = await toolSearchNotes(args.query);
       return { ok:!result.startsWith("搜索失败"), tool:"search_notes", query:args.query, result };
     },
+  },
+  read_bookshelf: {
+    schema:{
+      description:"读取当前书架角色的笔记目录，包括每篇主题笔记的 note_uid、标题、页数和更新时间。你要知道同一角色还管理哪些笔记、用户要求跨主题整理或引用时先调用它；只读目录，不读取正文。",
+      parameters:{type:'object',properties:{},additionalProperties:false}
+    },
+    run:()=>readBookshelf(),
   },
   load_note: {
     schema: {

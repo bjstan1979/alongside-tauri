@@ -36,7 +36,7 @@ const waitPort = async (port, tries = 50) => {
 (async () => {
   /* ---- 隔离桥接：临时目录 + 随机端口 + 全新库 ---- */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-regtest-"));
-  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js',"alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js', "alongside-bookshelves.js", "alongside-bridge.js",  "alongside-notes.html","alongside-host.js","alongside-host.css", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   /* BN 构建产物字体等资源 */
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
@@ -262,25 +262,32 @@ const waitPort = async (port, tries = 50) => {
       if(!r.err || !isQuotaError(r.err)){
         const marker = "真实链路-" + Date.now();
         const e2e = await page.evaluate(async marker => {
+          if(!state.bookshelfUid){
+            const session='t9-'+Date.now();
+            const created=await (await apiFetch('/api/notes',{method:'POST',body:JSON.stringify({title:'T9书架基线',session,content_md:'# T9书架基线'})})).json();
+            await commitWorkspace({...created,session,title:'T9书架基线',content_md:'# T9书架基线'},mdToNoteHTMLSafe('# T9书架基线'));
+            await toolSaveNote(null,true);
+          }
           const beforeUid = state.noteUid;
+          const beforeShelf = state.bookshelfUid;
           state.generating = false;
           state.activeTurn = newId("turn"); state.activeRequest = newId("req");
-          await aiRespond("请新开一篇标题为“" + marker + "”的空白笔记。", null);
-          if(__alongsidePM.getTitleText(pmView) !== marker){
+          await aiRespond("请新开一篇标题为“" + marker + "”的空白笔记；必须实际调用 new_note 工具完成。", null);
+          for(let attempt=0;attempt<2&&__alongsidePM.getTitleText(pmView)!==marker;attempt++){
             state.generating = false; state.activeTurn = newId("turn"); state.activeRequest = newId("req");
-            await aiRespond("请现在新建笔记，标题必须是“" + marker + "”。", null);
+            await aiRespond("请现在调用 new_note，标题必须是“" + marker + "”；不要只口头确认。", null);
           }
           const title = __alongsidePM.getTitleText(pmView), uid = state.noteUid;
           const res = await apiFetch("/api/notes/get", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:uid})});
           const data = await res.json().catch(() => ({}));
-          return {beforeUid,title,uid,storedUid:data.note?.note_uid,storedTitle:data.note?.title,prompt:buildSystemPrompt()};
+          return {beforeUid,beforeShelf,title,uid,storedUid:data.note?.note_uid,storedShelf:data.note?.bookshelf_uid,storedTitle:data.note?.title,thread:(document.querySelector('#bThread')?.innerText||'').slice(-700),prompt:buildSystemPrompt()};
         }, marker);
-        const t9cond = e2e.uid !== e2e.beforeUid && e2e.title === marker && e2e.storedTitle === marker && e2e.storedUid === e2e.uid && e2e.prompt.includes(e2e.uid) && e2e.prompt.includes(marker);
-        if(t9cond) check("T9 真模型 new_note 后屏幕/提示/数据库 UID 一致", true);
+        const t9cond = e2e.uid !== e2e.beforeUid && e2e.beforeShelf && e2e.storedShelf === e2e.beforeShelf && e2e.title === marker && e2e.storedTitle === marker && e2e.storedUid === e2e.uid && e2e.prompt.includes(e2e.uid) && e2e.prompt.includes(marker);
+        if(t9cond) check("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致", true);
         else{
           const threadText = await page.evaluate(() => { try{ return (document.querySelector("#bThread") || {}).textContent || ""; }catch(e){ return ""; } });
-          if(isQuotaError(threadText)) quotaSkip("T9 真模型 new_note 后屏幕/提示/数据库 UID 一致");
-          else check("T9 真模型 new_note 后屏幕/提示/数据库 UID 一致", false, JSON.stringify(e2e).slice(0,300));
+          if(isQuotaError(threadText)) quotaSkip("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致");
+          else check("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致", false, JSON.stringify({beforeUid:e2e.beforeUid,beforeShelf:e2e.beforeShelf,title:e2e.title,uid:e2e.uid,storedUid:e2e.storedUid,storedShelf:e2e.storedShelf,storedTitle:e2e.storedTitle,thread:e2e.thread}).slice(0,700));
         }
       }
     }catch(e){ check("T8/T9 真实模型链路", false, String(e).slice(0, 160)); }

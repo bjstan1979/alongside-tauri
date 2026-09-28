@@ -11,7 +11,8 @@ import {activeProposal} from './proposals.js';
 import './backlinks.css';
 const {pageHref,parsePageHref}=Links;
 const busy=()=>state.generating||state.toolExecuting||state.systemReplacing||state.turningPage||state.switchingWorkspace||state.restoringRevision||activeProposal||window.__alongsideEditGuard?.active;
-const label=p=>p.note_title+' · 第 '+p.position+' 页 · '+p.title;
+const shelfName=p=>p.bookshelf_title||t('未归档书架');
+const label=p=>shelfName(p)+' / '+p.note_title+' · 第 '+p.position+' 页 · '+p.title;
 async function request(path,body){const r=await apiFetch(path,body?{method:'POST',body:JSON.stringify(body)}:undefined);const d=await r.json();if(!r.ok)throw Error(d.error||'链接读取失败');return d;}
 async function openPage(p){
   if(busy()){showToast(t('请先结束当前操作或处理正文修改提案。'));return;}
@@ -58,8 +59,8 @@ async function openPicker(snapshot){
   d.append(el('p','bl-hint',t('选择要链接到的页面。对方页面会自动显示对本页的反向引用。')));
   const textLabel=el('label','',t('链接文字'));textLabel.htmlFor='pageLinkText';const text=el('input','');text.id='pageLinkText';text.maxLength=2000;text.value=snapshot.selection.text;text.placeholder=t('未选中文字时，使用目标页标题');d.append(textLabel,text);
   const tabs=el('div','page-link-tabs');let mode='same';
-  const same=el('button','',t('当前笔记')),other=el('button','',t('其他笔记'));same.type=other.type='button';tabs.append(same,other);d.append(tabs);
-  const searchLabel=el('label','',t('查找笔记或页面'));searchLabel.htmlFor='pageLinkSearch';const search=el('input','');search.type='search';search.id='pageLinkSearch';search.placeholder=t('输入笔记名或页标题');d.append(searchLabel,search);
+  const same=el('button','',t('当前笔记')),shelfTab=el('button','',t('当前书架')),all=el('button','',t('全部书架'));same.type=shelfTab.type=all.type='button';tabs.append(same,shelfTab,all);d.append(tabs);
+  const searchLabel=el('label','',t('查找书架、笔记或页面'));searchLabel.htmlFor='pageLinkSearch';const search=el('input','');search.type='search';search.id='pageLinkSearch';search.placeholder=t('输入书架、笔记名或页标题');d.append(searchLabel,search);
   const status=el('p','bl-hint',''),results=el('div','page-link-results');status.setAttribute('role','status');d.append(status,results);
   let serial=0,timer=0,closed=false,inserting=false;
   const finish=()=>{closed=true;serial++;clearTimeout(timer);d.close();d.remove();};close.onclick=finish;d.addEventListener('cancel',e=>{e.preventDefault();finish();});
@@ -81,18 +82,21 @@ async function openPicker(snapshot){
   }
   async function load(offset=0){
     const id=++serial;status.textContent=t('正在查找页面…');if(!offset)results.replaceChildren();
-    same.setAttribute('aria-pressed',String(mode==='same'));other.setAttribute('aria-pressed',String(mode==='other'));
+    same.setAttribute('aria-pressed',String(mode==='same'));shelfTab.setAttribute('aria-pressed',String(mode==='shelf'));all.setAttribute('aria-pressed',String(mode==='all'));
     try{
-      const data=await request('/api/page-links/targets?'+new URLSearchParams({note_uid:state.noteUid,scope:mode,q:search.value,offset}));
+      const data=await request('/api/page-links/targets?'+new URLSearchParams({note_uid:state.noteUid,scope:mode,...(mode==='shelf'&&state.bookshelfUid?{bookshelf_uid:state.bookshelfUid}:{}),q:search.value,offset}));
       if(closed||id!==serial)return;
-      status.textContent=data.targets.length?t('点击一项插入链接。'):t('没有匹配页面。可以换个关键词，或切换“其他笔记”。');
+      status.textContent=data.targets.length?t('点击一项插入链接。'):t('没有匹配页面。可以换个关键词，或切换书架范围。');
+      let lastShelf=null;
       for(const p of data.targets){
+        const group=shelfName(p)+' · '+(p.agent_name||t('未命名角色'));
+        if(group!==lastShelf){lastShelf=group;results.append(el('div','page-link-shelf',group));}
         const b=el('button','page-link-result');b.type='button';b.append(el('strong','',p.title),el('small','',p.note_title+' · 第 '+p.position+' 页'+(p.note_uid===state.noteUid&&p.page_id===state.pageId?' · 当前页':'')));b.onclick=()=>choose(p);results.append(b);
       }
       if(data.more){const more=el('button','bl-add',t('显示更多'));more.type='button';more.onclick=()=>{more.remove();load(offset+100);};results.append(more);}
     }catch(e){if(!closed&&id===serial)status.textContent=e.message;}
   }
-  same.onclick=()=>{mode='same';load();};other.onclick=()=>{mode='other';load();};search.oninput=()=>{serial++;clearTimeout(timer);timer=setTimeout(()=>load(),160);};
+  same.onclick=()=>{mode='same';load();};shelfTab.onclick=()=>{mode='shelf';load();};all.onclick=()=>{mode='all';load();};search.oninput=()=>{serial++;clearTimeout(timer);timer=setTimeout(()=>load(),160);};
   // A new draft needs a persisted identity before its own pages can be selected.
   if(!state.noteId){const saved=await toolSaveNote(null,true);if(closed)return;if(!/^已(保存|更新)/.test(saved)){status.textContent=saved;return;}}
   load();

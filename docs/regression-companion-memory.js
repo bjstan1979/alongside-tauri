@@ -102,7 +102,8 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'history-mobile.png')});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.locator('#revisionClose').click();await page.setViewportSize({width:1280,height:900});
-    await page.locator('#newNoteBtn').click();await page.locator('.ask-input-field').fill('新的伙伴');await page.locator('.ask-confirm-yes').click();
+    await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="persona"]').click();
+    await page.locator('#createCompanionBtn').click();await page.locator('.ask-input-field').fill('新的伙伴');await page.locator('.ask-confirm-yes').click();
     await page.waitForFunction(uid=>state.noteUid!==uid,a);await page.waitForFunction(()=>!state.switchingWorkspace);
     await page.waitForFunction(()=>!!state.noteId);
     await page.evaluate(()=>showSettingsView('memory'));await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='暂无记忆');

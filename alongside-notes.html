@@ -49,7 +49,8 @@
   <div class="topbar-spacer"></div>
   </div>
   <div class="topbar-spacer"></div>
-  <button class="icon-btn" id="newNoteBtn" title="创建新陪伴者（新笔记）" data-i18n-title="创建新陪伴者（新笔记）" aria-label="创建新陪伴者（新笔记）" data-i18n-aria="创建新陪伴者（新笔记）"><i class="ph ph-note-pencil"></i></button>
+  <button class="icon-btn" id="bookshelfBtn" title="书架：按角色查看所有笔记" data-i18n-title="书架：按角色查看所有笔记" aria-label="书架：按角色查看所有笔记" data-i18n-aria="书架：按角色查看所有笔记"><i class="ph ph-books" aria-hidden="true"></i></button>
+  <button class="icon-btn" id="newNoteBtn" title="在当前书架新建主题笔记" data-i18n-title="在当前书架新建主题笔记" aria-label="在当前书架新建主题笔记" data-i18n-aria="在当前书架新建主题笔记"><i class="ph ph-note-pencil"></i></button>
   <button class="icon-btn" id="archiveNoteBtn" title="笔记存档：立即保存到数据库" data-i18n-title="笔记存档：立即保存到数据库" aria-label="笔记存档" data-i18n-aria="笔记存档"><i class="ph ph-floppy-disk" aria-hidden="true"></i></button>
   <button class="icon-btn" id="notesBtn" title="历史笔记：查看 / 加载 / 删除" data-i18n-title="历史笔记：查看 / 加载 / 删除"><i class="ph ph-notebook"></i></button>
   <button class="icon-btn references-entry" id="referencesBtn" title="这篇的参考资料" data-i18n-title="这篇的参考资料" aria-label="这篇的参考资料" data-i18n-aria="这篇的参考资料"><i class="ph ph-books" aria-hidden="true"></i><span id="referenceCount"></span></button>
@@ -146,6 +147,24 @@
   <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文" data-i18n-aria="资料原文"></article>
   <footer class="reader-foot"><span id="readerLocation"></span><span id="readerStatus" role="status"></span></footer>
 </aside>
+<section id="bookshelfView" class="bookshelf-view" aria-label="书架" data-i18n-aria="书架" hidden>
+  <header class="bookshelf-head">
+    <div class="bookshelf-title-group">
+      <button class="bookshelf-back" id="bookshelfBack" type="button" title="返回当前笔记" data-i18n-title="返回当前笔记" aria-label="返回当前笔记" data-i18n-aria="返回当前笔记"><i class="ph ph-arrow-left" aria-hidden="true"></i></button>
+      <div>
+        <p class="bookshelf-eyebrow" data-i18n="Agent 书架">Agent 书架</p>
+        <h2 id="bookshelfName">书架</h2>
+      </div>
+    </div>
+    <div class="bookshelf-actions">
+      <label class="bookshelf-switch"><span data-i18n="角色">角色</span><select id="bookshelfSelect" aria-label="切换书架" data-i18n-aria="切换书架"></select></label>
+      <button id="bookshelfNewNote" type="button"><i class="ph ph-plus" aria-hidden="true"></i><span data-i18n="新建主题笔记">新建主题笔记</span></button>
+      <button id="bookshelfDelete" class="secondary" type="button" title="删除没有笔记的空书架及其角色资料" data-i18n-title="删除没有笔记的空书架及其角色资料"><i class="ph ph-trash" aria-hidden="true"></i><span data-i18n="删除空书架">删除空书架</span></button>
+    </div>
+  </header>
+  <div id="bookshelfMeta" class="bookshelf-meta" role="status"></div>
+  <div id="bookshelfGrid" class="bookshelf-grid" role="list"></div>
+</section>
 <div class="page">
   <nav class="note-page-nav" aria-label="笔记翻页" data-i18n-aria="笔记翻页"><button id="notePagePrevious" aria-label="上一页" data-i18n-aria="上一页" title="上一页" data-i18n-title="上一页">↑</button><span id="notePageNumber" aria-live="polite">1 / 1</span><button id="notePageNext" aria-label="下一张空白页" data-i18n-aria="下一张空白页" title="下一张空白页" data-i18n-title="下一张空白页">↓</button></nav>
   <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->
@@ -231,7 +250,7 @@
         <i class="ph ph-cpu"></i><span><span data-i18n="模型参数">模型参数</span><small data-i18n="接口地址、API Key 与模型">接口地址、API Key 与模型</small></span><i class="ph ph-caret-right"></i>
       </button>
       <button class="settings-item" data-settings-view="memory">
-        <i class="ph ph-brain"></i><span><span data-i18n="长期记忆">长期记忆</span><small data-i18n="只属于当前陪伴者，同本笔记跨页延续">只属于当前陪伴者，同本笔记跨页延续</small></span><i class="ph ph-caret-right"></i>
+        <i class="ph ph-brain"></i><span><span data-i18n="长期记忆">长期记忆</span><small data-i18n="属于当前书架角色，跨笔记、跨页面延续">属于当前书架角色，跨笔记、跨页面延续</small></span><i class="ph ph-caret-right"></i>
       </button>
       <button class="settings-item" data-settings-view="theme">
         <i class="ph ph-palette"></i><span><span data-i18n="外观">外观</span><small data-i18n="纸白 · 米黄书页 · 青竹 · 夜读">纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
@@ -342,8 +361,8 @@
     <label class="identity-label" for="personaEditor" data-i18n="性格与陪伴角色">性格与陪伴角色</label>
     <textarea maxlength="6000" id="personaEditor" spellcheck="false" style="height:150px; resize:vertical; font-size:12px;" placeholder="例如：自然直接，温和但不客套。留空使用默认语气。" data-i18n-placeholder="例如：自然直接，温和但不客套。留空使用默认语气。"></textarea>
     <div class="hint" data-i18n="这里描述它的性格、角色和表达方式。所有角色都遵循共同的相处规则：分清事实来源、具体纠错、不擅自揣测你的动机；这些规则不会因更换模板而改变。相处中的约定与重要经历保存在长期记忆。只针对这本笔记的写作安排，可放在「这篇的约定」里。保存后下一轮对话生效；恢复默认会将名字设为「并肩」。">这里描述它的性格、角色和表达方式。所有角色都遵循共同的相处规则：分清事实来源、具体纠错、不擅自揣测你的动机；这些规则不会因更换模板而改变。相处中的约定与重要经历保存在长期记忆。只针对这本笔记的写作安排，可放在「这篇的约定」里。保存后下一轮对话生效；恢复默认会将名字设为「并肩」。</div>
-    <p class="hint" data-i18n="改名和调整性格会延续这位陪伴者的全部记忆。想开始一段新的陪伴，请创建新陪伴者。">改名和调整性格会延续这位陪伴者的全部记忆。想开始一段新的陪伴，请创建新陪伴者。</p>
-    <button id="createCompanionBtn" data-i18n="创建新陪伴者">创建新陪伴者</button>
+    <p class="hint" data-i18n="名字、性格与长期记忆属于整个书架；同一书架下的主题笔记共用这位陪伴者。">名字、性格与长期记忆属于整个书架；同一书架下的主题笔记共用这位陪伴者。</p>
+    <button id="createCompanionBtn" data-i18n="创建新书架角色">创建新书架角色</button>
     <div class="row"><button id="personaSave" data-i18n="保存">保存</button><button id="personaReset" data-i18n="恢复默认语气">恢复默认语气</button><button id="personaReload" data-i18n="重新读取">重新读取</button></div>
   </div>
   <div class="settings-view" id="settingsMemory">

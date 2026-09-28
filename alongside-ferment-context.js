@@ -10,8 +10,8 @@ function fermentContext(db,user,n,at){
   const binding=db.prepare('SELECT note_uid FROM context_bindings WHERE user=? AND session=?').get(user,n.session);
   if(binding&&binding.note_uid!==n.note_uid)throw Error('发酵会话不属于当前陪伴者');
  }
- const profile=has('companion_profiles')?db.prepare('SELECT name,persona FROM companion_profiles WHERE user=? AND note_uid=?').get(user,n.note_uid)||{}:{};
- const memory=has('companion_memories')?db.prepare('SELECT content FROM companion_memories WHERE user=? AND note_uid=?').get(user,n.note_uid)?.content||'':'';
+ const profile=has('bookshelf_profiles')?db.prepare('SELECT p.name,p.persona FROM notes n JOIN bookshelf_profiles p ON p.user=n.user AND p.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,n.note_uid)||{}:{};
+ const memory=has('bookshelf_memories')?db.prepare('SELECT m.content FROM notes n JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,n.note_uid)?.content||'':'';
  const agreement=has('note_agreements')?db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(user,n.note_uid)||{}:{};
  const view=has('context_views')?db.prepare('SELECT * FROM context_views WHERE user=? AND note_uid=? AND session=?').get(user,n.note_uid,n.session):null;
  let history=view?JSON.parse(view.messages):[];

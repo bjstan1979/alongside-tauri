@@ -117,7 +117,7 @@ async function toolLoadNote(noteUid, pageId){
   }
 }
 
-async function toolNewNote(title){
+async function toolNewNote(title,options={}){
   if(state.turningPage)return '新建失败：正在翻页，请稍后重试。';
   if(state.switchingWorkspace || state.restoringRevision) return '新建失败：工作区正在切换，请稍后重试。';
   const scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
@@ -128,6 +128,9 @@ async function toolNewNote(title){
     if(!curTitle || !curTitle.trim()) setDraftName(t("未命名草稿") + " " + new Date().toLocaleString(locale(), { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }));
   }
   clearTimeout(dbSaveTimer);
+  const bookshelfUid=typeof options.bookshelf_uid==='string'&&options.bookshelf_uid?options.bookshelf_uid:state.bookshelfUid;
+  let activeShelfUid=bookshelfUid||'';
+  const noteIcon=options.icon||'notebook';
   const saveResult = await toolSaveNote(null, true);
   if(!scope.current()) return '新建已取消：保存期间工作区已变化，请重试。';
   if(/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。";
@@ -142,11 +145,18 @@ async function toolNewNote(title){
     if(!r.ok || !d.session) return "新建失败：无法创建新会话，当前草稿未被覆盖。";
     newSession = d.session;
   }catch(e){ return "新建失败：" + e.message + "。当前草稿未被覆盖。"; }
+  if(options.new_role){
+    const shelfResponse=await apiFetch('/api/bookshelves',{method:'POST',body:JSON.stringify({title})});
+    const shelfData=await shelfResponse.json().catch(()=>({}));
+    if(!scope.current()) return '新建已取消：工作区已变化，请重试。';
+    if(!shelfResponse.ok||!shelfData.bookshelf)return '新建失败：无法创建新书架，当前草稿未被覆盖。';
+    activeShelfUid=shelfData.bookshelf.bookshelf_uid;
+  }
   const newHtml = '<p class="note-title">' + esc(title) + '</p><p></p>';
-  if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,id:null,version:null,reason:"新建笔记《" + NOTE_NAME + "》"}, newHtml))){
+  if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,bookshelf_uid:activeShelfUid||undefined,icon:noteIcon,id:null,version:null,reason:"新建笔记《" + NOTE_NAME + "》"}, newHtml))){
     return "新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。";
   }
-  clearBubbleThread('<b>新的陪伴，从这里开始。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
+  clearBubbleThread('<b>新的主题笔记，从这里开始。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
   updateWatch();
   loadIdentity().catch(() => {}); /* 清除原陪伴者在界面中的称呼 */
   // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
@@ -154,12 +164,9 @@ async function toolNewNote(title){
   const initialSave = await toolSaveNote(null, true);
   if(/^(保存失败|保存冲突)/.test(initialSave))
     return "新建失败：新工作区已安全保存在本地（note_uid=" + state.noteUid + "），但数据库创建失败：" + initialSave;
-  // Bind initialization to the planned notebook, even if navigation happens
-  // while its first save is pending. Never overwrite an explicit profile save.
-  const profile=await apiFetch('/api/companion-profile',{method:'POST',body:JSON.stringify({note_uid:plannedUid,name:'',persona:'',expected_version:0})});
-  if(!profile.ok&&profile.status!==409)return '新笔记已创建，但陪伴设置初始化失败，请重新打开笔记后重试。';
-  if(state.noteUid!==plannedUid)return '新笔记已创建；当前已切换到另一位陪伴者。';
-  await loadIdentity({refresh:true});
+  // A thematic note joins the current shelf; identity is resolved from that
+  // shelf rather than being reset here.
+  if(state.noteUid===plannedUid)await loadIdentity({refresh:true}).catch(() => {});
   await refreshRevisionSeq();   /* 微状态 N 同步（save_note 不写修订，需主动刷） */
   /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
   await writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });

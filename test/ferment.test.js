@@ -376,9 +376,14 @@ test('发酵：杜撰编号不能靠其他合法字段绕过，前轮联想进�
 });
 
 test('发酵：同一会话继承人格、专属记忆和完整角色历史，不混入其他同伴',async()=>{
- const h=harness();h.db.exec(`CREATE TABLE companion_profiles(user TEXT,note_uid TEXT,name TEXT,persona TEXT);CREATE TABLE companion_memories(user TEXT,note_uid TEXT,content TEXT);
- INSERT INTO companion_profiles VALUES('owner','n-1','当前同伴','喜欢追问也尊重纠正'),('owner','n-2','别的同伴','不可串入的人格');
- INSERT INTO companion_memories VALUES('owner','n-1','我们的专属相处约定'),('owner','n-2','别的关系记忆');`);
+ const h=harness();h.db.exec(`CREATE TABLE bookshelves(user TEXT,bookshelf_uid TEXT,title TEXT);
+  CREATE TABLE bookshelf_profiles(user TEXT,bookshelf_uid TEXT,name TEXT,persona TEXT);
+  CREATE TABLE bookshelf_memories(user TEXT,bookshelf_uid TEXT,content TEXT);
+  ALTER TABLE notes ADD COLUMN bookshelf_uid TEXT;
+  UPDATE notes SET bookshelf_uid='bs-1' WHERE user='owner';
+  INSERT INTO bookshelves VALUES('owner','bs-1','当前同伴的书架'),('owner','bs-2','别的书架');
+  INSERT INTO bookshelf_profiles VALUES('owner','bs-1','当前同伴','喜欢追问也尊重纠正'),('owner','bs-2','别的同伴','不可串入的人格');
+  INSERT INTO bookshelf_memories VALUES('owner','bs-1','我们的专属相处约定'),('owner','bs-2','别的关系记忆');`);
  const put=h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id,status,meta) VALUES('owner','s-1',?,?,?,'complete',json_object('kind','reply'))");
  put.run('user','最早的一次重要纠正','first');for(let i=0;i<45;i++)put.run(i%2?'user':'assistant','这段关系中的第'+i+'次交流','t'+i);
  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value=Date.now()+3600000;await h.tick();
