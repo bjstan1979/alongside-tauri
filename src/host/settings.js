@@ -111,9 +111,12 @@ function syncReviewToggle(){
   if(b){ const on = proposalModeOn(); b.textContent = on ? "开" : "关"; b.setAttribute("aria-pressed", on ? "true" : "false"); }
 }
 
-async function toggleReview(){
+function toggleReview(){
   const on = !proposalModeOn(), proposal=activeProposal;
-  try{await savePreference("review",on);}catch{return;}
+  /* savePreference 乐观置值：proposalModeOn 立即读到新值，未决提案立即转正、开关立即回显，
+     不等持久化往返（关闭后紧接着发起的修改不再误入提案路径）；持久化失败由 savePreference
+     回滚本地值并提示，这里只负责把开关回显同步回真实状态。 */
+  savePreference("review",on).catch(()=>syncReviewToggle());
   if(!on && proposal && activeProposal===proposal) confirmProposal("applied");   // 关审阅：未决提案立即转正，不丢修改
   syncReviewToggle();
   showToast(on ? "已开启：并肩的修改会先预览，应用后生效" : "已关闭：并肩的修改将直接生效");

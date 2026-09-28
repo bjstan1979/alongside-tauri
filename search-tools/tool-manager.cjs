@@ -33,7 +33,7 @@ function createManager({db,root,codeRoot,now=Date.now,platform=process.platform}
  const keyFor=user=>{const k=keys.get(user);if(!k||k.expires<=now()){lock(user);fail('请先解锁工具凭据库。',423);}k.expires=now()+15*60000;return k.key;};
  const vaultStatus=user=>{const k=keys.get(user);if(k&&k.expires<=now())lock(user);return {initialized:!!db.prepare('SELECT 1 FROM tool_vaults WHERE user=?').get(user),unlocked:keys.has(user),idle_minutes:15};};
  async function unlock(user,password){
-  if(typeof password!=='string'||password.length<12||password.length>1024)fail('主密码至少 12 个字符，最多 1024 个字符。');
+  if(typeof password!=='string'||password.length<8||password.length>1024)fail('主密码至少 8 个字符，最多 1024 个字符。');
   if(busy.has(user))fail('凭据库正在处理中。',409);
   const a=attempts.get(user);if(a&&a.until>now()&&a.count>=5)fail('尝试过于频繁，请一分钟后重试。',429);
   busy.add(user);const epoch=epochs.get(user)||0;let key;

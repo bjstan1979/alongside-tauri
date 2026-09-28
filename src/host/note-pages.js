@@ -47,7 +47,11 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
     if(!await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md)))throw new Error('该页已保留在数据库，编辑器未能载入，请重新打开笔记。');
     if(action==='create')await writeRevision({origin:agent?'agent':'user',summary:'新开第 '+note.position+' 页',tool_name:agent?'new_page':undefined,turn_id:agent?state.activeTurn:undefined});
     $('#pmHost')?.animate?.([{opacity:.25,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:180});
-    $('#pmHost').inert=false;window.__alongsidePM?.pmMoveCursorToEnd?.();$('#pmHost')?.scrollIntoView({block:'start',behavior:'instant'});
+    $('#pmHost').inert=false;window.__alongsidePM?.pmMoveCursorToEnd?.();
+    /* 只滚 .page 自身、并把文档滚回顶部：scrollIntoView 会级联滚动所有可滚祖先——包括 overflow:hidden 的文档
+       （#backlinks 排在视口高的 .page 之后，文档存在隐藏溢出）。级联滚动会把顶栏滚出视口、
+       反链区滚入屏内，且用户没有滚动条可滚回，只能刷新。 */
+    $('.page')?.scrollTo?.({top:0,behavior:'instant'});window.scrollTo(0,0);
     return {ok:true,page_id:state.pageId,page:note.position,pages:note.pages,session:state.session,summary:'已打开第 '+note.position+' 页；原笔记和对话会话保持不变，请重新 read_workspace 后编辑。'};
   }finally{state.pageTransitionLocked=false;$('#pmHost').inert=false;state.turningPage=false;renderPageNav();}
 }
@@ -146,8 +150,11 @@ export function bindNotePages(){
     const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper||!area||!nav)return;
     const p=paper.getBoundingClientRect(),a=area.getBoundingClientRect();
     // 留出滚动条（包括覆盖式滚动条）与 8px 间隔，透明按钮的点击区域也不能挡住滚动。
+    // 但纸面因气泡避让右移、右缘贴近内容盒右缘时，钳制值会落进正文——此时宁可压住滚动条空档，
+    // 也不压正文：至少让出纸面右缘 8px，同时不超出视口。
     const scrollbar=Math.max(16,area.offsetWidth-area.clientWidth);
-    nav.style.left=Math.min(p.right+20,a.right-scrollbar-nav.offsetWidth-8)+'px';nav.style.right='auto';
+    const roomRight=a.right-scrollbar-nav.offsetWidth-8;
+    nav.style.left=Math.min(innerWidth-nav.offsetWidth-8,Math.max(p.right+8,roomRight))+'px';nav.style.right='auto';
     nav.style.top=(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2+'px';
   };
   const observer=new ResizeObserver(position);observer.observe($('.page'));

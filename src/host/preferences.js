@@ -40,11 +40,18 @@ export async function loadPreferences(){
   pending={token,promise};try{await promise;}finally{if(pending?.promise===promise)pending=null;}
 }
 // Serialize patches; changing a different field in another tab does not erase it.
+// 乐观生效：调用即同步置本地新值并广播——紧随其后的读取（如关审阅后立即发起的修改）不必等网络往返；
+// 队列内的 loadPreferences 会以服务端旧值覆盖 values，故加载后重放本键新值；持久化失败时回滚本地值
+//（若已有更新的同键保存则让位，不覆盖新值），原有 toast 提示与 rethrow 契约不变。
 export function savePreference(key,value){
   const token=bridgeToken(),ticket=++sequence;latest.set(key,ticket);
+  const previous=values[key];
+  values={...values,[key]:value};
+  if(latest.get(key)===ticket)announce([key]);
   const operation=queue.catch(()=>{}).then(async()=>{
     if(token!==bridgeToken())throw Error('登录身份已变化');
     await loadPreferences();
+    values={...values,[key]:value};
     if(token!==bridgeToken())throw Error('登录身份已变化');
     const data=await request({patch:{[key]:value}});
     if(token!==bridgeToken())throw Error('登录身份已变化');
@@ -53,7 +60,13 @@ export function savePreference(key,value){
     if(data.legacy_allowed)for(const old of Object.values(legacyKeys)){try{localStorage.removeItem(old);}catch{}}
   });
   queue=operation;
-  return operation.catch(e=>{if(token===bridgeToken()){if(latest.get(key)===ticket)announce([key]);showToast(e.message);}throw e;});
+  return operation.catch(e=>{
+    if(token===bridgeToken()){
+      if(latest.get(key)===ticket){values={...values,[key]:previous};announce([key]);}
+      showToast(e.message);
+    }
+    throw e;
+  });
 }
 // UI event handlers report failures without producing unhandled rejections.
 export function persistPreference(key,value){savePreference(key,value).catch(()=>{});}

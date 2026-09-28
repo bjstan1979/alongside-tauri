@@ -3346,10 +3346,14 @@
   function savePreference(key, value) {
     const token2 = bridgeToken(), ticket = ++sequence;
     latest.set(key, ticket);
+    const previous = values[key];
+    values = { ...values, [key]: value };
+    if (latest.get(key) === ticket) announce([key]);
     const operation = queue.catch(() => {
     }).then(async () => {
       if (token2 !== bridgeToken()) throw Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
       await loadPreferences();
+      values = { ...values, [key]: value };
       if (token2 !== bridgeToken()) throw Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
       const data = await request({ patch: { [key]: value } });
       if (token2 !== bridgeToken()) throw Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
@@ -3365,7 +3369,10 @@
     queue = operation;
     return operation.catch((e) => {
       if (token2 === bridgeToken()) {
-        if (latest.get(key) === ticket) announce([key]);
+        if (latest.get(key) === ticket) {
+          values = { ...values, [key]: previous };
+          announce([key]);
+        }
         showToast(e.message);
       }
       throw e;
@@ -3790,7 +3797,8 @@
       $("#pmHost")?.animate?.([{ opacity: 0.25, transform: "translateY(12px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180 });
       $("#pmHost").inert = false;
       window.__alongsidePM?.pmMoveCursorToEnd?.();
-      $("#pmHost")?.scrollIntoView({ block: "start", behavior: "instant" });
+      $(".page")?.scrollTo?.({ top: 0, behavior: "instant" });
+      window.scrollTo(0, 0);
       return { ok: true, page_id: state.pageId, page: note.position, pages: note.pages, session: state.session, summary: "\u5DF2\u6253\u5F00\u7B2C " + note.position + " \u9875\uFF1B\u539F\u7B14\u8BB0\u548C\u5BF9\u8BDD\u4F1A\u8BDD\u4FDD\u6301\u4E0D\u53D8\uFF0C\u8BF7\u91CD\u65B0 read_workspace \u540E\u7F16\u8F91\u3002" };
     } finally {
       state.pageTransitionLocked = false;
@@ -3922,7 +3930,8 @@
       if (!paper || !area || !nav) return;
       const p = paper.getBoundingClientRect(), a = area.getBoundingClientRect();
       const scrollbar = Math.max(16, area.offsetWidth - area.clientWidth);
-      nav.style.left = Math.min(p.right + 20, a.right - scrollbar - nav.offsetWidth - 8) + "px";
+      const roomRight = a.right - scrollbar - nav.offsetWidth - 8;
+      nav.style.left = Math.min(innerWidth - nav.offsetWidth - 8, Math.max(p.right + 8, roomRight)) + "px";
       nav.style.right = "auto";
       nav.style.top = (Math.max(p.top, a.top) + Math.min(p.bottom, a.bottom)) / 2 + "px";
     };
@@ -17748,7 +17757,7 @@ ${md2}
       password.type = "password";
       password.autocomplete = "current-password";
       password.setAttribute("aria-label", "\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801");
-      password.placeholder = "\u4E3B\u5BC6\u7801\uFF08\u81F3\u5C11 12 \u4E2A\u5B57\u7B26\uFF09";
+      password.placeholder = "\u4E3B\u5BC6\u7801\uFF08\u81F3\u5C11 8 \u4E2A\u5B57\u7B26\uFF09";
       password.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
@@ -22168,13 +22177,9 @@ ${md2}
       b.setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
-  async function toggleReview() {
+  function toggleReview() {
     const on = !proposalModeOn(), proposal = activeProposal;
-    try {
-      await savePreference("review", on);
-    } catch {
-      return;
-    }
+    savePreference("review", on).catch(() => syncReviewToggle());
     if (!on && proposal && activeProposal === proposal) confirmProposal("applied");
     syncReviewToggle();
     showToast(on ? "\u5DF2\u5F00\u542F\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u4F1A\u5148\u9884\u89C8\uFF0C\u5E94\u7528\u540E\u751F\u6548" : "\u5DF2\u5173\u95ED\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u5C06\u76F4\u63A5\u751F\u6548");
