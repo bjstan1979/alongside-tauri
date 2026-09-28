@@ -1,11 +1,11 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {DatabaseSync}=require('node:sqlite'),{installSkills}=require('../alongside-skills');
-function fixture(t){
+function fixture(t,options={}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-skills-test-')),home=path.join(root,'home'),skillRoot=path.join(home,'.agents','skills');
  for(const id of ['one','two']){fs.mkdirSync(path.join(skillRoot,id,'references'),{recursive:true});fs.writeFileSync(path.join(skillRoot,id,'SKILL.md'),'---\nname: '+id+'\ndescription: generic fixture\n---\n# Instructions');fs.writeFileSync(path.join(skillRoot,id,'references','read.md'),'reference');}
  const db=new DatabaseSync(':memory:');db.exec("CREATE TABLE notes(user TEXT,note_uid TEXT);INSERT INTO notes VALUES('owner','a'),('owner','b'),('alice','c')");
- const routes=new Map(),runtime=installSkills({db,root,home,route:(m,p,fn)=>routes.set(m+' '+p,fn),readBody:async r=>JSON.stringify(r.body),json:(_r,status,data)=>({status,data})});
+ const routes=new Map(),runtime=installSkills({db,root,home,...options,route:(m,p,fn)=>routes.set(m+' '+p,fn),readBody:async r=>JSON.stringify(r.body),json:(_r,status,data)=>({status,data})});
  const api=(method,p,body,user='owner')=>routes.get(method+' /api/skills'+p.split('?')[0])({USER:user,req:{body},res:{setHeader(){}},u:new URL('http://local/api/skills'+p)});
  const enable=(policy='auto',enabled=['one','two'],expected_version=0)=>api('POST','',{note_uid:'a',enabled,runtime:'native',policy,expected_version});
  const run=(args,extra={})=>api('POST','/run',{note_uid:'a',skill_id:'one',program:process.execPath,args,...extra});
@@ -115,4 +115,30 @@ test('AnySearch skill uses the database key through a real local request without
  const previous=process.env.ANYSEARCH_API_BASE_URL,oldPath=process.env.PATH;process.env.ANYSEARCH_API_BASE_URL='http://127.0.0.1:'+server.address().port;process.env.PATH='';
  let run;try{run=await f.api('POST','/run',{note_uid:'a',skill_id:'anysearch',program:'alongside-node',args:['scripts/anysearch_cli.js','search','test']});}finally{if(previous===undefined)delete process.env.ANYSEARCH_API_BASE_URL;else process.env.ANYSEARCH_API_BASE_URL=previous;process.env.PATH=oldPath;}
  assert.equal(run.status,200);const result=await f.done(run.data.id);assert.equal(result.status,'completed');assert.equal(auth,'Bearer synthetic-db-search-key');assert.match(result.stdout,/凭据已隐藏/);assert.ok(!JSON.stringify(result).includes('synthetic-db-search-key'));
+});
+
+
+test('portable skills merge with home, prefer portable duplicates, keep builtins and reject escapes',async t=>{
+ const portable=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-portable-skills-'));t.after(()=>fs.rmSync(portable,{recursive:true,force:true}));
+ const dir=path.join(portable,'skills','one');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'SKILL.md'),'---\nname: Portable one\n---\nPORTABLE_SKILL');
+ const f=fixture(t,{portableDir:portable});const list=(await f.api('GET','?note_uid=a')).data;
+ assert.equal(list.skills.filter(s=>s.id==='one').length,1);assert.equal(list.skills.find(s=>s.id==='one').source,'portable');assert.ok(list.skills.some(s=>s.id==='two'));assert.ok(list.skills.some(s=>s.builtin));assert.equal(list.skill_roots[0],path.join(portable,'skills'));
+ await f.enable();const read=await f.api('GET','/read?note_uid=a&id=one');assert.match(read.data.content,/PORTABLE_SKILL/);assert.equal(read.data.skill_dir,dir);
+ const run=await f.run(['-e','console.log(process.cwd())']);assert.equal((await f.done(run.data.id)).stdout.trim(),dir);
+ fs.symlinkSync('/etc/passwd',path.join(dir,'escape'));assert.notEqual((await f.api('GET','/read?note_uid=a&id=one&resource=escape')).status,200);
+});
+
+test('portable CLI discovery, approval and relocation retain relative configuration',async t=>{
+ const parent=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-portable-cli-')),portable=path.join(parent,'before');t.after(()=>fs.rmSync(parent,{recursive:true,force:true}));
+ const dir=path.join(portable,'cli','fixture');fs.mkdirSync(dir,{recursive:true});const exe=path.join(dir,'fixture.exe');fs.writeFileSync(exe,'#!/bin/sh\nprintf "portable-cli:%s" "$1"\n',{mode:0o755});
+ const f=fixture(t,{portableDir:portable});const list=(await f.api('GET','/commands?note_uid=a')).data;const tool=list.templates.find(t=>t.source==='portable');assert.equal(tool.program,'portable:cli/fixture/fixture.exe');assert.equal(tool.policy,'ask');
+ assert.equal((await f.api('POST','/commands',{note_uid:'a',expected_version:0,tools:[tool]})).status,200);
+ const start=()=>f.api('POST','/commands/run',{note_uid:'a',tool_id:tool.id,args:['中文 with spaces']});const pending=await start();assert.equal(pending.data.status,'pending');await f.api('POST','/approve',{note_uid:'a',id:pending.data.id});assert.equal((await f.done(pending.data.id)).stdout,'portable-cli:中文 with spaces');
+ const moved=path.join(parent,'moved folder');fs.renameSync(portable,moved);
+ const g=fixture(t,{portableDir:moved});const discovered=(await g.api('GET','/commands?note_uid=a')).data.templates.find(x=>x.source==='portable');assert.equal(discovered.id,tool.id);assert.equal(discovered.program,tool.program);
+ await g.api('POST','/commands',{note_uid:'a',expected_version:0,tools:[{...tool,policy:'auto'}]});const run=await g.api('POST','/commands/run',{note_uid:'a',tool_id:tool.id,args:['moved']});assert.equal((await g.done(run.data.id)).stdout,'portable-cli:moved');
+ await g.enable();const check=await g.api('POST','/check',{note_uid:'a',skill_id:'one',programs:['fixture']});assert.equal(check.data.programs[0].available,true);
+ const viaSkill=await g.run(['via-skill'],{program:'fixture'});assert.equal((await g.done(viaSkill.data.id)).stdout,'portable-cli:via-skill');
+ for(const program of ['portable:cli/../../escape.exe','portable:cli/missing.exe'])assert.notEqual((await g.api('POST','/commands',{note_uid:'a',expected_version:1,tools:[{...tool,program}]})).status,200);
+ fs.symlinkSync('/bin/echo',path.join(moved,'cli','escape.exe'));assert.notEqual((await g.api('POST','/commands',{note_uid:'a',expected_version:1,tools:[{...tool,program:'portable:cli/escape.exe'}]})).status,200);
 });

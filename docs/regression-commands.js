@@ -5,8 +5,9 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-command-ui-')),home=path.join(tmp,'home');
  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
  fs.mkdirSync(path.join(home,'.agents'),{recursive:true});fs.writeFileSync(path.join(home,'.agents','commands.json'),JSON.stringify([{id:'echo',name:'Echo CLI',description:'用 node 输出结果，不需要技能文件',program:process.execPath,runtime:'native'}]));
+ const portable=path.join(tmp,'portable');fs.mkdirSync(path.join(portable,'cli','hello'),{recursive:true});fs.writeFileSync(path.join(portable,'cli','hello','hello.exe'),'#!/bin/sh\nprintf portable-ui\n',{mode:0o755});
  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});}),base='http://127.0.0.1:'+port,token='commands-fixture';
- const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,HOME:home,ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+ const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,HOME:home,PORTABLE_EXECUTABLE_DIR:portable,ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
  const api=async(p,b)=>{const r=await fetch(base+'/api/'+p,{method:b===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});assert.equal(r.status,200,p);return r.json();};
  let browser;const errors=[];
  try{
@@ -32,6 +33,9 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
   await page.locator('#commandsBody').getByRole('button',{name:'刷新命令工具',exact:true}).click();await page.locator('#commandsBody').getByRole('button',{name:'查看 / 刷新结果',exact:true}).click();await page.getByText('独立CLI成功',{exact:true}).waitFor();
   const modelTools=requests[0].tools.map(t=>t.function.name);assert.ok(modelTools.includes('run_command_tool'));assert.ok(requests.some(r=>r.messages.some(m=>m.role==='tool'&&m.content.includes('Echo CLI'))));
   await page.reload();await tb.waitSettled(page);await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-commands')));await page.locator('.command-card').waitFor();assert.equal(await page.locator('.command-card [name=program]').inputValue(),process.execPath);
+  await page.getByRole('button',{name:'添加 hello.exe · 便携目录',exact:true}).click();await page.locator('#commandSave').click();await page.waitForFunction(()=>document.querySelectorAll('.command-card').length===2&&!document.querySelector('#commandSave').disabled);
+  const local=(await api('skills/commands?note_uid='+uid)).config.tools.find(t=>t.program.startsWith('portable:'));assert.equal(local.program,'portable:cli/hello/hello.exe');assert.equal(local.policy,'ask');
+  const queued=await api('skills/commands/run',{note_uid:uid,tool_id:local.id,args:[]});await api('skills/approve',{note_uid:uid,id:queued.id});const localDone=await api('skills/run?note_uid='+uid+'&id='+queued.id+'&wait_ms=10000');assert.equal(localDone.stdout,'portable-ui');
   assert.equal(fs.existsSync(path.join(home,'.agents','skills')),false);assert.deepEqual(errors,[]);console.log('PASS: independent CLI template/configuration, model tool registration/invocation, approval, real subprocess output, reload, paper/night/mobile; '+tmp);
  }finally{await browser?.close();child.kill('SIGTERM');}
 })().catch(e=>{console.error(e);process.exitCode=1});

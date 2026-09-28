@@ -19,7 +19,8 @@ app.setName('alongside'); /* 数据目录固定为 <userData>=C:\Users\<用户>\
    笔记/令牌/图片；安装版（NSIS）不受影响，仍走 %APPDATA%。须在 app ready 前设置。 */
 if(process.env.PORTABLE_EXECUTABLE_DIR){
   const portableData = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'alongside-data');
-  try{ fs.mkdirSync(portableData, { recursive: true }); }catch(e){
+  try{ fs.mkdirSync(portableData, { recursive: true });
+    for(const name of ['skills','cli'])fs.mkdirSync(path.join(process.env.PORTABLE_EXECUTABLE_DIR,name),{recursive:true}); }catch(e){
     dialog.showErrorBox('并肩 · 数据目录不可用','请把便携版放到可写的本地文件夹后重新打开。\n\n'+portableData);
     app.exit(1);
   }

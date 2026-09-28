@@ -24,7 +24,7 @@ process.once('message',input=>{
   job=input;
   const env={...process.env};
   for(const k of Object.keys(env))if(k.startsWith('ALONGSIDE_')||['ELECTRON_RUN_AS_NODE','NODE_OPTIONS'].includes(k))delete env[k];
-  if(job.env)Object.assign(env,job.env);
+  if(job.env){if(job.env.PATH!==undefined)for(const key of Object.keys(env))if(key.toUpperCase()==='PATH')delete env[key];Object.assign(env,job.env);}
   env.ALONGSIDE_SKILL_DIR=job.skillDir;env.ALONGSIDE_WORKSPACE=job.workspace;
   try{child=spawn(job.program,job.args,{cwd:job.cwd,env,windowsHide:true,detached:process.platform!=='win32',stdio:['pipe','pipe','pipe']});}catch(e){return finish(null,e);}
   send({type:'started',pid:child.pid});

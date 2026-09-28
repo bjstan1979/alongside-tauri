@@ -17491,7 +17491,7 @@ ${md2}
           check.checked ? enabled.add(skill.id) : enabled.delete(skill.id);
           save2.textContent = "\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E";
         });
-        label2.append(check, document.createTextNode(skill.name + (skill.builtin ? " \xB7 \u5185\u7F6E" : "")));
+        label2.append(check, document.createTextNode(skill.name + (skill.builtin ? " \xB7 \u5185\u7F6E" : skill.source === "portable" ? " \xB7 \u4FBF\u643A\u76EE\u5F55" : "")));
         card.append(label2, el("p", "materials-help", skill.description));
         const docs = el("details"), summary = el("summary", "", "\u67E5\u770B\u6280\u80FD\u8BF4\u660E"), content = el("pre", "skill-output");
         docs.append(summary, content);
@@ -17542,7 +17542,7 @@ ${md2}
       form.insertBefore(save2, list2);
       box.append(form);
       const locations = el("details", "skill-card");
-      locations.append(el("summary", "", "\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55"), el("p", "materials-help", "\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002"), el("pre", "skill-output", "\u6280\u80FD\uFF1A" + d.skill_root + "\n\u5DE5\u4F5C\u76EE\u5F55\uFF1A" + d.workspace));
+      locations.append(el("summary", "", "\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55"), el("p", "materials-help", "\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002"), el("pre", "skill-output", "\u6280\u80FD\uFF08\u6309\u4F18\u5148\u987A\u5E8F\uFF09\uFF1A\n" + (d.skill_roots || [d.skill_root]).join("\n") + (d.portable_cli ? "\n\u4FBF\u643A CLI\uFF1A" + d.portable_cli : "") + "\n\u5DE5\u4F5C\u76EE\u5F55\uFF1A" + d.workspace));
       box.append(locations, button("\u5237\u65B0\u6280\u80FD\u5E93", () => loadSkillLibrary(d.runtime)));
       const history = el("div");
       box.append(el("h3", "skill-heading", "\u6267\u884C\u8BB0\u5F55"), history);
@@ -17707,9 +17707,9 @@ ${md2}
       box.append(pending6, form);
       if (d.templates.length) {
         const templates = el("section", "skill-card");
-        templates.append(el("h3", "skill-heading", "\u672C\u673A\u5DE5\u5177\u76EE\u5F55"));
+        templates.append(el("h3", "skill-heading", "\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177"));
         for (const t of d.templates) {
-          templates.append(makeButton("\u6DFB\u52A0 " + t.name, () => {
+          templates.append(makeButton("\u6DFB\u52A0 " + t.name + (t.source === "portable" ? " \xB7 \u4FBF\u643A\u76EE\u5F55" : ""), () => {
             if (items.some((x) => x.id === t.id)) {
               showToast("\u6B64\u5DE5\u5177\u5DF2\u7ECF\u5728\u5217\u8868\u4E2D");
               return;
@@ -17722,6 +17722,7 @@ ${md2}
         }
         box.append(templates);
       }
+      if (d.portable_cli) box.append(el("p", "materials-help", "\u628A CLI \u7684\u5B8C\u6574\u6587\u4EF6\u5939\u653E\u5230 " + d.portable_cli + "\uFF0C\u518D\u5237\u65B0\u3002\u6DFB\u52A0\u5E76\u4FDD\u5B58\u540E\u53EF\u7528\uFF1Bportable:cli/ \u76F8\u5BF9\u8DEF\u5F84\u968F\u4FBF\u643A\u76EE\u5F55\u79FB\u52A8\uFF0C\u65E0\u9700\u4FEE\u6539\u76D8\u7B26\u3002"));
       box.append(makeButton("\u5237\u65B0\u547D\u4EE4\u5DE5\u5177", () => loadCommandLibrary()), el("h3", "skill-heading", "\u6267\u884C\u8BB0\u5F55"), history);
       await renderHistory(history, uid, current5, "", void 0, pending6, "command");
     } catch (e) {

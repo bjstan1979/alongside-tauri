@@ -92,3 +92,28 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 | portable 数据 | exe 所在目录可写；不可写时明确报错 |
 
 已验证 Windows 打包资源在空 PATH、全新 HOME 下通过真实子进程调用 tvly 与 AnySearch，并向本地模拟服务完成请求及 Key 传递。这不代表在用户 VMware 内验证了外网、防火墙或服务方额度。没有替换正在运行的已安装应用。
+
+## Portable 自带的 skills 与 cli 目录
+
+portable 启动时会在 exe 同级创建 `skills` 和 `cli`，同时保留用户目录的读取：
+
+```text
+Alongside/
+├─ alongside 1.1.1.exe
+├─ alongside-data/          # 数据库、启用状态和命令配置
+├─ skills/
+│  └─ my-skill/
+│     ├─ SKILL.md
+│     └─ scripts/
+└─ cli/
+   └─ my-tool/
+      ├─ my-tool.exe
+      └─ 其他配套文件
+```
+
+- 技能库选择“本机”，刷新、勾选并保存。同名技能优先使用便携目录，其次 `%USERPROFILE%\.agents\skills`；内置 AnySearch 保留自己的实现。界面显示来源和两个技能目录。
+- 命令工具刷新后，“发现的本机工具”显示便携 `cli` 内的 exe（支持往下三层子目录）。点击添加，补充用途后保存；默认运行前确认。原有绝对路径、PATH 名称及 `%USERPROFILE%\.agents\commands.json` 模板仍然可用。
+- 通过发现入口加入的工具保存为 `portable:cli/my-tool/my-tool.exe`。执行时以当前 portable 所在目录解析；整体移动 exe、alongside-data、skills、cli 后，配置继续可用。
+- 本机技能调用 CLI 名称时也会查便携 cli；同名 exe 有多个时必须使用完整 `portable:cli/...` 路径。子进程 PATH 包含便携 cli 与已发现工具目录，不改系统 PATH。
+- 放入 Windows 可执行 CLI 的完整发行目录；外部 CLI 的依赖仍须随工具带上或安装。`.py/.js/.cmd/.bat` 不作为独立 exe 自动发现，需要配置对应运行程序。这里不扫描 WSL 中的 Windows 便携目录。
+- 原来手工填写的绝对路径保持原样；希望随目录移动的工具，请从便携发现入口重新加入。

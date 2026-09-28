@@ -60,7 +60,7 @@ export async function loadSkillLibrary(runtime){
     for(const skill of d.skills){
       const card=el('section','skill-card'),label=el('label','skill-toggle'),check=el('input');check.type='checkbox';check.checked=enabled.has(skill.id);check.dataset.skillId=skill.id;
       check.addEventListener('change',()=>{check.checked?enabled.add(skill.id):enabled.delete(skill.id);save.textContent='保存技能设置';});
-      label.append(check,document.createTextNode(skill.name+(skill.builtin?' · 内置':'')));card.append(label,el('p','materials-help',skill.description));
+      label.append(check,document.createTextNode(skill.name+(skill.builtin?' · 内置':skill.source==='portable'?' · 便携目录':'')));card.append(label,el('p','materials-help',skill.description));
       const docs=el('details'),summary=el('summary','','查看技能说明'),content=el('pre','skill-output');docs.append(summary,content);
       docs.addEventListener('toggle',async()=>{if(!docs.open||content.textContent)return;content.textContent='正在读取…';try{const result=await request('/describe?'+new URLSearchParams({note_uid:uid,id:skill.id,runtime:d.runtime}));if(current())content.textContent=result.content;}catch(e){if(current())content.textContent=e.message;}});card.append(docs);list.append(card);rows.push({card,text:(skill.name+' '+skill.id+' '+skill.description).toLowerCase()});
     }
@@ -69,7 +69,7 @@ export async function loadSkillLibrary(runtime){
     const save=el('button','revision-action','保存技能设置');save.type='submit';save.id='skillSave';
     form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('',{note_uid:uid,enabled:[...enabled],runtime:d.runtime,policy:policy.value,expected_version:d.config.version});if(current()){showToast('这位陪伴者的技能设置已保存');await loadSkillLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
     form.insertBefore(save,list);box.append(form);
-    const locations=el('details','skill-card');locations.append(el('summary','','技能目录与工作目录'),el('p','materials-help','技能目录共享；工作目录按陪伴者分开保存，不是系统沙箱。'),el('pre','skill-output','技能：'+d.skill_root+'\n工作目录：'+d.workspace));box.append(locations,button('刷新技能库',()=>loadSkillLibrary(d.runtime)));
+    const locations=el('details','skill-card');locations.append(el('summary','','技能目录与工作目录'),el('p','materials-help','技能目录共享；工作目录按陪伴者分开保存，不是系统沙箱。'),el('pre','skill-output','技能（按优先顺序）：\n'+(d.skill_roots||[d.skill_root]).join('\n')+(d.portable_cli?'\n便携 CLI：'+d.portable_cli:'')+'\n工作目录：'+d.workspace));box.append(locations,button('刷新技能库',()=>loadSkillLibrary(d.runtime)));
     const history=el('div');box.append(el('h3','skill-heading','执行记录'),history);
     const pendingBox=el('div');box.insertBefore(pendingBox,form);await renderHistory(history,uid,current,'',undefined,pendingBox,'skill');
   }catch(e){if(current())box.replaceChildren(el('p','materials-help',e.message),button('重新读取',()=>loadSkillLibrary()));}

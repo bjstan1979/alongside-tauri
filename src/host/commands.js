@@ -48,10 +48,11 @@ export async function loadCommandLibrary(){
     actions.append(save,add);form.append(actions,el('p','materials-help','命令使用当前系统用户权限，可访问文件和网络。设置程序路径并不限制它的子命令；自动执行适用于你信任的工具。'),list);draw();
     form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('/commands',{note_uid:uid,tools:items,expected_version:d.config.version});if(current()){showToast('命令工具已保存');await loadCommandLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
     box.append(pending,form);
-    if(d.templates.length){const templates=el('section','skill-card');templates.append(el('h3','skill-heading','本机工具目录'));
-      for(const t of d.templates){templates.append(makeButton('添加 '+t.name,()=>{if(items.some(x=>x.id===t.id)){showToast('此工具已经在列表中');return;}items.push({...t});draw();markDirty();showToast('已加入列表，保存后生效');}));}
+    if(d.templates.length){const templates=el('section','skill-card');templates.append(el('h3','skill-heading','发现的本机工具'));
+      for(const t of d.templates){templates.append(makeButton('添加 '+t.name+(t.source==='portable'?' · 便携目录':''),()=>{if(items.some(x=>x.id===t.id)){showToast('此工具已经在列表中');return;}items.push({...t});draw();markDirty();showToast('已加入列表，保存后生效');}));}
       box.append(templates);
     }
+    if(d.portable_cli)box.append(el('p','materials-help','把 CLI 的完整文件夹放到 '+d.portable_cli+'，再刷新。添加并保存后可用；portable:cli/ 相对路径随便携目录移动，无需修改盘符。'));
     box.append(makeButton('刷新命令工具',()=>loadCommandLibrary()),el('h3','skill-heading','执行记录'),history);
     await renderHistory(history,uid,current,'',undefined,pending,'command');
   }catch(e){if(current())box.replaceChildren(el('p','materials-help',e.message));}
