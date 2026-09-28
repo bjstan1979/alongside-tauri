@@ -20730,8 +20730,9 @@ ${md2}
     const message = el("div", "b-msg user");
     setChatBody(message, text2);
     addSourceButtons(message, [...meta.sources || [], ...(meta.attachments || []).map((a) => ({ ...a, chapter: 0, block: 0 }))]);
-    addTurnControl(message, turnId, turn.version || 0);
-    threadAdd(userRow(message), false, turnId);
+    const row = userRow(message);
+    addTurnControl(row, turnId, turn.version || 0);
+    threadAdd(row, false, turnId);
     if (!skipLog) return logExchange("user", { text: text2, quote: quote || null, meta: { kind: "request" } });
   }
   function showTyping() {

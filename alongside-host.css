@@ -3432,9 +3432,33 @@ button[aria-disabled=true] {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.b-row.user-row {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+.user-row > .turn-actions {
+  display: flex;
+  margin-top: 0;
+}
+.user-row > .turn-actions button {
+  font-size: 11px;
+  line-height: 1.4;
+  min-height: 24px;
+  padding: 3px 6px;
+  color: var(--ink-2);
+}
 @media (max-width: 760px) {
   .turn-actions button {
     min-height: 36px;
+  }
+}
+.user-row > .turn-actions button:hover {
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  .user-row > .turn-actions button {
+    min-height: 32px;
   }
 }
 .withdrawn-turn {

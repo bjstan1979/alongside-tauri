@@ -32,7 +32,19 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   await api('note-revisions',{...scope,origin:'agent',turn_id:'target',summary:'已完成的正文修改',content_md:'# 撤回测试\n\n已经完成的正文修改必须保留。'});
   await p.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(p);const q=await open();
   if(await p.locator('#orb').isVisible())await p.locator('#orb').click();
-  const target=p.locator('[data-turn-id="target"]');await target.getByRole('button',{name:'撤回本轮',exact:true}).click();
+  const target=p.locator('[data-turn-id="target"]');
+  for(const [label,width,theme] of [['desktop',1280,'light'],['mobile-night',390,'night']]){
+   await p.setViewportSize({width,height:900});await p.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(p);
+   if(await p.locator('#orb').isVisible())await p.locator('#orb').click();
+   await p.evaluate(t=>document.body.dataset.theme=t,theme);
+   const userRow=p.locator('.user-row[data-turn-id="target"]');await userRow.scrollIntoViewIfNeeded();
+   const layout=await userRow.evaluate(row=>{const msg=row.querySelector('.b-msg.user'),button=row.querySelector('.turn-actions button'),m=msg.getBoundingClientRect(),b=button.getBoundingClientRect();return {outside:!msg.contains(button),gap:b.top-m.bottom,right:Math.abs(b.right-m.right),height:b.height};});
+   assert.equal(layout.outside,true);assert.ok(layout.gap>=0&&layout.gap<=5,JSON.stringify(layout));assert.ok(layout.right<2);assert.ok(layout.height>=24);
+   await p.screenshot({path:path.join(tmp,'withdraw-button-'+label+'.png')});
+  }
+  await p.setViewportSize({width:1280,height:900});await p.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(p);
+  if(await p.locator('#orb').isVisible())await p.locator('#orb').click();await p.evaluate(()=>delete document.body.dataset.theme);
+  await target.getByRole('button',{name:'撤回本轮',exact:true}).click();
   // Failure must not optimistically erase the conversation.
   await p.route('**/api/context/turn',r=>r.fulfill({status:503,json:{error:'保存失败测试'}}));
   await p.locator('.ask-confirm-yes').click();await p.waitForFunction(()=>!state.contextActionBusy);
