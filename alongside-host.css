@@ -1843,6 +1843,12 @@ ul.note-list.mm ul {
 .settings-item span {
   flex: 1;
 }
+.settings-item .locale-opts {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+}
 .settings-item small {
   display: block;
   color: var(--ink-3);

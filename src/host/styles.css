@@ -690,6 +690,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 }
 .settings-item .pill-toggle[aria-pressed="true"]{ background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent); font-weight:600; }
 .settings-item span{ flex:1; }
+.settings-item .locale-opts{ display:inline-flex; flex:0 0 auto; gap:6px; align-items:center; }   /* 语言行按钮永不随宽度换行（修复窄面板下上下堆叠） */
 .settings-item small{ display:block; color:var(--ink-3); font-size:11px; margin-top:2px; }
 .settings-view{ display:none; }
 .settings-view.open{ display:block; }
