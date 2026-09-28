@@ -7,7 +7,7 @@ const assert=require('node:assert/strict'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r(s.address().port)));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-const markdown='# 一起读这一段\n\n**留住重点**，也给*疑问*一点空间。~~旧想法~~\n下一行仍然保留。\n\n> 阅读不是赶路。\n\n1. 看见细节\n   - 回到原文\n2. 留下自己的理解\n\n- [x] 已读\n- [ ] 待讨论\n\n| 线索 | 理解 |\n| --- | --- |\n| 人物 | 细微的转变 |\n\n```js\nconst title = "<红楼梦>";\n'+ 'const long = "'+ '中文 long '.repeat(25)+'";\n```\n\n[资料](https://example.com/book)';
+const markdown='# 一起读这一段\n\n**留住重点**，也给*疑问*一点空间。~~旧想法~~\n下一行仍然保留。读**《书》**后，这是**“重点”**。\n\n> 阅读不是赶路。\n\n1. 看见细节\n   - 回到原文\n2. 留下自己的理解\n\n- [x] 已读\n- [ ] 待讨论\n\n| 线索 | 理解 |\n| --- | --- |\n| 人物 | 细微的转变 |\n\n```js\nconst title = "<红楼梦>";\n'+ 'const long = "'+ '中文 long '.repeat(25)+'";\n```\n\n[资料](https://example.com/book)';
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-chat-markdown-'));
   for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])
@@ -43,6 +43,7 @@ const markdown='# 一起读这一段\n\n**留住重点**，也给*疑问*一点�
     const last=()=>page.locator('#bThread .b-msg.ai').last();
     await ask('**一起读**这本书');await idle();
     check('user and assistant Markdown render through normal send',await page.locator('.b-msg.user strong').last().innerText()==='一起读' && await last().locator('h1').innerText()==='一起读这一段');
+    check('CJK punctuation beside emphasis still renders bold',await last().locator('strong').filter({hasText:'《书》'}).count()===1 && await last().locator('strong').filter({hasText:'“重点”'}).count()===1 && !(await last().innerText()).includes('**'));
     check('lists, tables, read-only tasks, quotes and literal code',await last().locator('ol li').count()===3 && await last().locator('table td').count()===2 && await last().locator('input:disabled').count()===2 && await last().locator('blockquote').count()===1 && (await last().locator('pre').innerText()).includes('<红楼梦>'));
     check('raw Markdown remains independent of displayed text',await last().getAttribute('data-message-body')===markdown && !(await last().innerText()).includes('**留住重点**'));
     await last().getByRole('button',{name:'加入笔记',exact:true}).click();

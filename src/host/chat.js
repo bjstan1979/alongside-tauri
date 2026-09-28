@@ -16,7 +16,7 @@ import { addSourceButtons, hasPendingReferences, prepareReferenceSend, mergeSour
 import { handleToolCalls } from './tool-runner.js';
 import { chatStream, setChatBody } from './chat-markdown.js';
 import { setReasoning } from './reasoning.js';
-import { followChat } from './chat-scroll.js';
+import { followChat, resumeChatFollow } from './chat-scroll.js';
 import {acquireTaskForeground} from './task-session.js';
 
 async function aiRespond(userText, quote, options = {}){
@@ -125,6 +125,7 @@ async function send(options = {}){
   const text = draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');
   if(!text || state.generating) return;
   beginGenerating();
+  resumeChatFollow();
   let references;
   const sourceQuote=state.referenceQuote;
   const q=state.selection;

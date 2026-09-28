@@ -90,4 +90,10 @@ export function followChat(){
   bThread.scrollTop=bThread.scrollHeight;
   lastTop=bThread.scrollTop;
 }
+export function resumeChatFollow(){
+  following=true;
+  bThread.scrollTop=bThread.scrollHeight;
+  lastTop=bThread.scrollTop;
+  lastMax=bThread.scrollHeight-bThread.clientHeight;
+}
 export function resetChatScroll(){following=true;lastTop=bThread.scrollTop;lastMax=bThread.scrollHeight-bThread.clientHeight;}

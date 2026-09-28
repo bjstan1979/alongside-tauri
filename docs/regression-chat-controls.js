@@ -118,7 +118,11 @@ async function until(fn){
     await send.click();await idle();await until(()=>closed>c);
     assert.ok(Math.abs(await page.locator('#bThread').evaluate(n=>n.scrollTop)-beforeStop)<3,'stopping keeps history reading position');
     check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n流式继续输出，但不打断历史阅读。\n\n已停止") && await input.inputValue()==="下一条草稿");
-    mode="normal";await send.click();await idle();
+    assert.ok(await page.locator('#bThread').evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop>200),'send starts from a reading position');
+    mode="normal";await send.click();
+    await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop<2);
+    check("sending from history returns chat to bottom",true);
+    await idle();
     check("send works after stopping and restores icon",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。") && await send.locator(".ph-paper-plane-tilt").count()===1);
     assert.equal(await page.locator("#bThread .b-msg.ai").last().getByRole("button",{name:"加入笔记",exact:true}).count(),1,"completed reply offers collection");
     await page.screenshot({path:path.join(tmp,"send-desktop.png")});

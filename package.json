@@ -77,9 +77,10 @@
     "@blocknote/mantine": "0.54.2",
     "@blocknote/react": "0.54.2",
     "@blocknote/xl-docx-exporter": "0.54.2",
-    "docx": "9.6.1",
     "css-tree": "3.2.1",
+    "docx": "9.6.1",
     "markdown-it": "15.0.2",
+    "markdown-it-cjk-friendly": "3.0.0",
     "pdfjs-dist": "6.3.289",
     "react": "19.3.0",
     "react-dom": "19.3.0"

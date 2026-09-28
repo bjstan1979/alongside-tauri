@@ -35,3 +35,12 @@ test('streaming incomplete Markdown, plain line breaks and long text retain cont
   assert.match(render('**尚未写完'),/尚未写完/);
   assert.ok(render('一'.repeat(100000)).includes('一'.repeat(100000)));
 });
+
+test('CJK punctuation does not disable emphasis markers', async () => {
+  const {renderChatMarkdown:render} = await renderer;
+  for (const source of ['读**《书》**后', '这是**“重点”**。', '他说**‘话’**。', '列表**「项」**：']) {
+    const html = render(source);
+    assert.match(html,/<strong>/);
+    assert.doesNotMatch(html,/\*\*/);
+  }
+});

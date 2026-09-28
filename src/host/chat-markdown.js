@@ -1,8 +1,10 @@
 import timeContext from '../../alongside-history.js';
 // Render Markdown; suppress reserved internal time labels, including legacy replies.
 import MarkdownIt from 'markdown-it';
+import markdownItCjkFriendly from 'markdown-it-cjk-friendly';
 
 const md = new MarkdownIt({html:false, breaks:true, linkify:true, typographer:false});
+md.use(markdownItCjkFriendly);
 const escape = md.utils.escapeHtml;
 const defaultValidate = md.validateLink;
 md.validateLink = url => defaultValidate(url) && /^(?:https?:|mailto:|\/(?!\/)|#)/i.test(url)
