@@ -2,6 +2,7 @@
 import { fitPlaceholderHeight, toggleBubble } from './bubble.js';
 import { send } from './chat.js';
 import { openReference } from './references.js';
+import { t } from './i18n.js';
 import { $, bInput, bubble, selBtn, showToast } from './dom.js';
 import { state, workspaceScope, createClientId } from './state.js';
 import { usesNativeTouchSelection } from '../selection-platform.js';
@@ -89,7 +90,7 @@ function showRef(text){
   state.selection = text;
   $("#bRefText").textContent = text;
   $("#bRef").classList.add("show");
-  bInput.placeholder = "就着这句说点什么，回车一起发送";
+  bInput.placeholder = t("就着这句说点什么，回车一起发送");
   fitPlaceholderHeight();
 }
 
@@ -102,7 +103,7 @@ function hideRef(keepDiscussion = false){
   }
   state.selection = null;
   state.referenceQuote = null;
-  bInput.placeholder = "有半个想法，也可以说给我听";
+  bInput.placeholder = t("有半个想法，也可以说给我听");
   fitPlaceholderHeight();
 }
 
@@ -112,12 +113,12 @@ function showSourceRef(source){
   discussionQuote={text:source.text,noteUid:state.noteUid,source};
   $('#bRefText').textContent=source.title+' · '+source.text;
   $('#bRef').classList.add('show');
-  bInput.placeholder='就着这段原文，一起聊聊';fitPlaceholderHeight();
+  bInput.placeholder=t('就着这段原文，一起聊聊');fitPlaceholderHeight();
 }
 
 function discussSelection(unclear){
-    if(unclear && state.generating){ showToast("等这次回应结束，再一起聊这句。"); return; }
-    if(unclear && bInput.value.trim()){ showToast("输入框里还有没发的话，先发送或留空，再聊这句。"); return; }
+    if(unclear && state.generating){ showToast(t("等这次回应结束，再一起聊这句。")); return; }
+    if(unclear && bInput.value.trim()){ showToast(t("输入框里还有没发的话，先发送或留空，再聊这句。")); return; }
     selBtn.style.display = "none";
     // 显式确认引用，并在聊天框夺走焦点前捕获原选区的稳定块 ID。
     showRef(selRange);
@@ -150,7 +151,7 @@ function runDesktopSelection(token, action){
   if(view!==snapshot.view || !snapshot.scope.current() || state.noteUid!==snapshot.noteUid ||
     view.state.selection.from!==snapshot.from || view.state.selection.to!==snapshot.to ||
     window.__alongsidePM.pmSelectionText(view).trim()!==snapshot.text){
-    showToast('选区已变化，请重新选择。');return;
+    showToast(t('选区已变化，请重新选择。'));return;
   }
   selRange=snapshot.text;selNoteUid=snapshot.noteUid;
   view.focus();
@@ -245,6 +246,12 @@ export function bindSelection(){
   });
   quoteHighlight.id = "discussionHighlight";
   document.head.appendChild(quoteHighlight);
+  /* 引用条与占位文案随状态变化，语言切换时按当前状态重写 */
+  document.addEventListener('alongside:locale', ()=>{
+    if($('#bRef').classList.contains('show')) bInput.placeholder = discussionQuote?.source ? t('就着这段原文，一起聊聊') : t('就着这句说点什么，回车一起发送');
+    else bInput.placeholder = t('有半个想法，也可以说给我听');
+    fitPlaceholderHeight();
+  });
   $("#bRefX").addEventListener("click", hideRef);
   $("#bRefText").addEventListener("click", ()=>{
     if(bubble.ownerDocument!==document)window.focus();
@@ -254,7 +261,7 @@ export function bindSelection(){
     const blocks = quoteBlocks();
     const targets = ref.ids.map(id=>blocks.find(node=>node.closest("[data-id]")?.dataset.id === id));
     if(!targets.length || targets.some(node=>!node) || !quoteComparable(targets.map(node=>node.textContent).join("\n")).includes(quoteComparable(ref.text))){
-      showToast("这段原文已改动或无法定位，请重新选择。"); return;
+      showToast(t("这段原文已改动或无法定位，请重新选择。")); return;
     }
     targets[0].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"center"});
     // 用宿主样式高亮，不改编辑器 DOM，避免被 ProseMirror 识别为正文变动。

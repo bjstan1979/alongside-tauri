@@ -2,6 +2,7 @@
 import Links from '../../alongside-page-links.js';
 import {apiFetch,bridgeToken} from './bridge.js';
 import {$,el,showToast} from './dom.js';
+import {t} from './i18n.js';
 import {toolLoadNote} from './notes.js';
 import {turnNotePage} from './note-pages.js';
 import {state,workspaceScope,createClientId} from './state.js';
@@ -13,7 +14,7 @@ const busy=()=>state.generating||state.toolExecuting||state.systemReplacing||sta
 const label=p=>p.note_title+' · 第 '+p.position+' 页 · '+p.title;
 async function request(path,body){const r=await apiFetch(path,body?{method:'POST',body:JSON.stringify(body)}:undefined);const d=await r.json();if(!r.ok)throw Error(d.error||'链接读取失败');return d;}
 async function openPage(p){
-  if(busy()){showToast('请先结束当前操作或处理正文修改提案。');return;}
+  if(busy()){showToast(t('请先结束当前操作或处理正文修改提案。'));return;}
   try{
     if(p.note_uid===state.noteUid)await turnNotePage('open',p.page_id);
     else{const msg=await toolLoadNote(p.note_uid,p.page_id);if(!msg.startsWith('《'))throw Error(msg);}
@@ -29,19 +30,19 @@ async function refreshBacklinks(generation){
   const panel=$('#backlinks');if(!panel)return;
   if(generation==null)generation=refreshBacklinks._generation=(refreshBacklinks._generation||0)+1;
   const scope=workspaceScope.capture({lane:'backlinks'}),who=bridgeToken();
-  const head=el('div','bl-heading');head.append(el('strong','','本页双向链接'));
-  const add=el('button','bl-add','插入双向链接…');add.type='button';add.onclick=()=>openPicker(capture());head.append(add);
+  const head=el('div','bl-heading');head.append(el('strong','',t('本页双向链接')));
+  const add=el('button','bl-add',t('插入双向链接…'));add.type='button';add.onclick=()=>openPicker(capture());head.append(add);
   panel.replaceChildren(head);
-  const hint=el('p','bl-hint','在正文右键选择“插入双向链接…”，或点这里选择目标页。');panel.append(hint);
+  const hint=el('p','bl-hint',t('在正文右键选择“插入双向链接…”，或点这里选择目标页。'));panel.append(hint);
   if(!state.noteId)return;
   try{
     const d=await request('/api/page-links',{note_uid:state.noteUid,page_id:state.pageId,markdown:noteToMarkdown()});
     if(!scope.current()||who!==bridgeToken()||generation!==refreshBacklinks._generation)return;
-    for(const [title,rows] of [['链接到 →',d.outgoing],['← 引用本页的页面',d.incoming]]){
+    for(const [title,rows] of [[t('链接到 →'),d.outgoing],[t('← 引用本页的页面'),d.incoming]]){
       if(!rows.length)continue;panel.append(el('div','bl-head',title));const list=el('div','bl-list');linkRows(list,rows);panel.append(list);
     }
     if(d.outgoing.length||d.incoming.length)hint.remove();
-  }catch{if(scope.current())hint.textContent='在正文右键或点击“插入双向链接…”关联页面。链接列表暂时无法读取。';}
+  }catch{if(scope.current())hint.textContent=t('在正文右键或点击“插入双向链接…”关联页面。链接列表暂时无法读取。');}
 }
 function capture(x,y){
   if(busy())return null;
@@ -50,22 +51,22 @@ function capture(x,y){
 }
 function current(s){return s&&s.scope.current()&&s.who===bridgeToken()&&s.view===window.pmView&&s.doc===window.pmView?.state.doc&&!busy();}
 async function openPicker(snapshot){
-  if(!current(snapshot)){showToast('请先在正文的一段文字中放置光标或选中文字，再插入链接。');return;}
+  if(!current(snapshot)){showToast(t('请先在正文的一段文字中放置光标或选中文字，再插入链接。'));return;}
   if(document.querySelector('.page-link-dialog'))return;
   const d=el('dialog','page-link-dialog');d.setAttribute('aria-labelledby','pageLinkHeading');
-  const head=el('header','');const title=el('h2','','插入双向链接');title.id='pageLinkHeading';const close=el('button','','取消');close.type='button';head.append(title,close);d.append(head);
-  d.append(el('p','bl-hint','选择要链接到的页面。对方页面会自动显示对本页的反向引用。'));
-  const textLabel=el('label','','链接文字');textLabel.htmlFor='pageLinkText';const text=el('input','');text.id='pageLinkText';text.maxLength=2000;text.value=snapshot.selection.text;text.placeholder='未选中文字时，使用目标页标题';d.append(textLabel,text);
+  const head=el('header','');const title=el('h2','',t('插入双向链接'));title.id='pageLinkHeading';const close=el('button','',t('取消'));close.type='button';head.append(title,close);d.append(head);
+  d.append(el('p','bl-hint',t('选择要链接到的页面。对方页面会自动显示对本页的反向引用。')));
+  const textLabel=el('label','',t('链接文字'));textLabel.htmlFor='pageLinkText';const text=el('input','');text.id='pageLinkText';text.maxLength=2000;text.value=snapshot.selection.text;text.placeholder=t('未选中文字时，使用目标页标题');d.append(textLabel,text);
   const tabs=el('div','page-link-tabs');let mode='same';
-  const same=el('button','','当前笔记'),other=el('button','','其他笔记');same.type=other.type='button';tabs.append(same,other);d.append(tabs);
-  const searchLabel=el('label','','查找笔记或页面');searchLabel.htmlFor='pageLinkSearch';const search=el('input','');search.type='search';search.id='pageLinkSearch';search.placeholder='输入笔记名或页标题';d.append(searchLabel,search);
+  const same=el('button','',t('当前笔记')),other=el('button','',t('其他笔记'));same.type=other.type='button';tabs.append(same,other);d.append(tabs);
+  const searchLabel=el('label','',t('查找笔记或页面'));searchLabel.htmlFor='pageLinkSearch';const search=el('input','');search.type='search';search.id='pageLinkSearch';search.placeholder=t('输入笔记名或页标题');d.append(searchLabel,search);
   const status=el('p','bl-hint',''),results=el('div','page-link-results');status.setAttribute('role','status');d.append(status,results);
   let serial=0,timer=0,closed=false,inserting=false;
   const finish=()=>{closed=true;serial++;clearTimeout(timer);d.close();d.remove();};close.onclick=finish;d.addEventListener('cancel',e=>{e.preventDefault();finish();});
   document.body.append(d);d.showModal();search.focus();
   async function choose(p){
     if(inserting)return;
-    if(!current(snapshot)){status.textContent='正文或笔记已变化，请取消后重新选择插入位置。';return;}
+    if(!current(snapshot)){status.textContent=t('正文或笔记已变化，请取消后重新选择插入位置。');return;}
     inserting=true;
     try{
       // Recheck destination ownership/existence immediately before changing the editor.
@@ -74,21 +75,21 @@ async function openPicker(snapshot){
       const value=text.value.trim()||p.title||'未命名页';
       if(!window.__alongsidePM.pmInsertPageLink(snapshot.selection,pageHref(p.note_uid,p.page_id),value))throw Error('无法在此处插入链接，请重新选择正文位置。');
       finish();
-      const saved=await toolSaveNote(null,true);if(!/^已(保存|更新)/.test(saved))showToast('链接已插入，'+saved);else showToast('双向链接已插入并保存。');
+      const saved=await toolSaveNote(null,true);if(!/^已(保存|更新)/.test(saved))showToast('链接已插入，'+saved);else showToast(t('双向链接已插入并保存。'));
       refreshBacklinks();
     }catch(e){status.textContent=e.message;}finally{inserting=false;}
   }
   async function load(offset=0){
-    const id=++serial;status.textContent='正在查找页面…';if(!offset)results.replaceChildren();
+    const id=++serial;status.textContent=t('正在查找页面…');if(!offset)results.replaceChildren();
     same.setAttribute('aria-pressed',String(mode==='same'));other.setAttribute('aria-pressed',String(mode==='other'));
     try{
       const data=await request('/api/page-links/targets?'+new URLSearchParams({note_uid:state.noteUid,scope:mode,q:search.value,offset}));
       if(closed||id!==serial)return;
-      status.textContent=data.targets.length?'点击一项插入链接。':'没有匹配页面。可以换个关键词，或切换“其他笔记”。';
+      status.textContent=data.targets.length?t('点击一项插入链接。'):t('没有匹配页面。可以换个关键词，或切换“其他笔记”。');
       for(const p of data.targets){
         const b=el('button','page-link-result');b.type='button';b.append(el('strong','',p.title),el('small','',p.note_title+' · 第 '+p.position+' 页'+(p.note_uid===state.noteUid&&p.page_id===state.pageId?' · 当前页':'')));b.onclick=()=>choose(p);results.append(b);
       }
-      if(data.more){const more=el('button','bl-add','显示更多');more.type='button';more.onclick=()=>{more.remove();load(offset+100);};results.append(more);}
+      if(data.more){const more=el('button','bl-add',t('显示更多'));more.type='button';more.onclick=()=>{more.remove();load(offset+100);};results.append(more);}
     }catch(e){if(!closed&&id===serial)status.textContent=e.message;}
   }
   same.onclick=()=>{mode='same';load();};other.onclick=()=>{mode='other';load();};search.oninput=()=>{serial++;clearTimeout(timer);timer=setTimeout(()=>load(),160);};
@@ -109,12 +110,12 @@ function browserMenu(e,token){
   const dismiss=()=>{menu.remove();document.removeEventListener('pointerdown',outside,true);};
   const outside=e=>{if(!menu.contains(e.target))dismiss();};
   const add=(name,action)=>{const b=el('button','',name);b.type='button';b.setAttribute('role','menuitem');b.onclick=()=>{dismiss();action();};menu.append(b);};
-  add('插入双向链接…',()=>runMenu(token));
-  for(const [name,command] of [['复制','copy'],['剪切','cut'],['粘贴','paste'],['全选','selectAll']])add(name,async()=>{
-    if(!current(snapshot)){showToast('正文已变化，请重新右键操作。');return;}
+  add(t('插入双向链接…'),()=>runMenu(token));
+  for(const [name,command] of [[t('复制'),'copy'],[t('剪切'),'cut'],[t('粘贴'),'paste'],[t('全选'),'selectAll']])add(name,async()=>{
+    if(!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}
     window.pmView?.focus();
     try{if(document.execCommand(command))return;if(command==='paste'&&navigator.clipboard?.readText){const value=await navigator.clipboard.readText();if(value&&current(snapshot))document.execCommand('insertText',false,value);return;}}catch{}
-    showToast('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。');
+    showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。'));
   });
   menu.onkeydown=e=>{if(e.key==='Escape'){dismiss();window.pmView?.focus();}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[(i+(e.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
   document.body.append(menu);menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-menu.offsetHeight-8))+'px';menu.firstChild.focus();document.addEventListener('pointerdown',outside,true);
@@ -128,6 +129,7 @@ export function bindBacklinks(){
     e.preventDefault();e.stopImmediatePropagation();openPage(p);
   },true);
   document.addEventListener('alongside:page',()=>refreshBacklinks());
+  document.addEventListener('alongside:locale',()=>refreshBacklinks());
 }
 export {refreshBacklinks};
 if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get refreshBacklinks(){return refreshBacklinks;}});

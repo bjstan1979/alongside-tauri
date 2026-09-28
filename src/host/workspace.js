@@ -3,6 +3,7 @@ import { readNoteAgreement, renderAgreementPreview } from './agreement.js';
 import { refreshBacklinks } from './backlinks.js';
 import { BRIDGE_URL, apiFetch, bridgeToken, tokenQuery } from './bridge.js';
 import { $, bWatch, selBtn, showToast } from './dom.js';
+import { t } from './i18n.js';
 import { dlogErr, dlogRes } from './logging.js';
 import { activeProposal, confirmProposal } from './proposals.js';
 import { flushPendingUserRevision, loadAgentReadSeq, refreshRevisionSeq, writeRevision } from './revisions.js';
@@ -53,12 +54,12 @@ let savePending = 0;
 let saveStatus = {local:false, phase:'local', error:''};
 
 function renderSaveStatus(){
-  const local = saveStatus.local ? '本地已保存' : '本地未保存';
-  const labels = {local:'待同步', syncing:'数据库同步中…', synced:'数据库已同步', error:'数据库同步失败', conflict:'版本冲突，未同步'};
+  const local = saveStatus.local ? t('本地已保存') : t('本地未保存');
+  const labels = {local:t('待同步'), syncing:t('数据库同步中…'), synced:t('数据库已同步'), error:t('数据库同步失败'), conflict:t('版本冲突，未同步')};
   const node = $('#autosave');
   node.textContent = local + ' · ' + labels[saveStatus.phase];
   node.dataset.sync = saveStatus.phase;
-  node.title = saveStatus.error || '本地草稿保存在当前浏览器；数据库保存成功后才能在其他窗口读取。';
+  node.title = saveStatus.error || t('本地草稿保存在当前浏览器；数据库保存成功后才能在其他窗口读取。');
   $('#saveRetry').hidden = saveStatus.phase !== 'error';
 }
 
@@ -258,7 +259,7 @@ function saveAll(){
     if(!scope.current() || saveStatus.phase === 'conflict') return;
     toolSaveNote(null, true).then(result => {
       if(/^保存冲突/.test(result)){
-        showToast("自动保存冲突：另一窗口已更新，请刷新处理");
+        showToast(t("自动保存冲突：另一窗口已更新，请刷新处理"));
         dlogErr("autosave", result);
       }
     });
@@ -300,7 +301,7 @@ function loadNote(){
   // 旧版本遗留的纯文本 Markdown（如 ### 开头的段落）升级渲染
   try{
     const upgraded = !editorDocumentSeed && upgradeLegacyMarkdown();
-    if(upgraded) showToast("已自动格式化旧版 Markdown 标记");
+    if(upgraded) showToast(t("已自动格式化旧版 Markdown 标记"));
   }catch(e){
     dlogErr("upgrade", "升级失败: " + e.message);
   }
@@ -341,17 +342,17 @@ function updateWatch(){
 let lastSnapshot = null;
 
 async function undoWorkspaceChange(){
-  if(!lastSnapshot){ showToast("没有可撤销的修改"); return; }
+  if(!lastSnapshot){ showToast(t("没有可撤销的修改")); return; }
   // 必须等替换落地再落库：BN 重挂是异步的，否则保存的是撤销前内容（屏幕与库分叉）
   const ok = await setEditorHTML(lastSnapshot, "撤销修改");
   lastSnapshot = null;
-  if(!ok){ showToast("撤销失败，工作区未变化"); return; }
+  if(!ok){ showToast(t("撤销失败，工作区未变化")); return; }
   // 丢弃 PM history：否则栈里残留与回滚后文档无关的旧条目，
   // 后续 Ctrl+Z 会空吞一步甚至穿越到启动种子状态
   if(window.__alongsidePM?.resetHistory) window.__alongsidePM.resetHistory(window.pmView);
   saveAll(); updateWatch();
   await toolSaveNote(null, true);   // 立即落库：5s 防抖窗口内刷新会把回滚丢掉（库还是 AI 版）
-  showToast("已撤销，工作区回到修改前");
+  showToast(t("已撤销，工作区回到修改前"));
 }
 
 function noteToMarkdown(){
@@ -390,7 +391,7 @@ async function performSaveNote(snapshot, silent){
       persistCurrentWorkspace();
       setSavePhase(AlongsideCore.equal(workspaceDocument(), snapshot.document) ? 'synced' : 'local');
     }
-    if(!silent) showToast(data.updated ? "笔记已更新到数据库" : "笔记已保存到数据库");
+    if(!silent) showToast(data.updated ? t("笔记已更新到数据库") : t("笔记已保存到数据库"));
     dlogRes("save_note", (data.updated ? "更新" : "新建") + "[" + snapshot.noteUid + "]《" + snapshot.title + "》");
     return (data.updated ? "已更新" : "已保存") + "当前可见笔记《" + snapshot.title + "》（note_uid=" + snapshot.noteUid + "）。";
   }catch(e){
@@ -441,10 +442,10 @@ export function bindWorkspace(){
     try{
       const result = await toolSaveNote(null, true);
       if(scope.current()) showToast(/^(已更新|已保存)/.test(result)
-        ? (saveStatus.phase === 'synced' ? '笔记已存档到数据库' : '点击时的内容已存档，后续修改待同步')
+        ? (saveStatus.phase === 'synced' ? t('笔记已存档到数据库') : t('点击时的内容已存档，后续修改待同步'))
         : result);
     }catch(e){
-      if(scope.current()){ setSavePhase('error', e.message); showToast('笔记存档失败，请重试'); }
+      if(scope.current()){ setSavePhase('error', e.message); showToast(t('笔记存档失败，请重试')); }
     }finally{
       archiveBtn.disabled = false;
       archiveBtn.removeAttribute('aria-busy');
@@ -452,6 +453,7 @@ export function bindWorkspace(){
   });
   $('#saveRetry').addEventListener('click', () => toolSaveNote(null, true));
   window.addEventListener('online', () => { if(saveStatus.phase === 'error') toolSaveNote(null, true); });
+  document.addEventListener('alongside:locale', renderSaveStatus);
   window.addEventListener("beforeunload", flushBeforeUnload);
 }
 

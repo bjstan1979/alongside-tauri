@@ -3,6 +3,7 @@ import {loadSkillHistory} from './skills.js';
 // history: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
 import { $, bThread, el, showToast } from './dom.js';
+import { t } from './i18n.js';
 import { activeProposal } from './proposals.js';
 import { flushPendingUserRevision, revisionChain } from './revisions.js';
 import { hideRef } from './selection.js';
@@ -10,7 +11,7 @@ import { state, workspaceScope } from './state.js';
 import { commitWorkspace, dbSaveTimer, noteDocument, toolSaveNote, workspaceHTML } from './workspace.js';
 import {turnNotePage} from './note-pages.js';
 import {recallCompanion} from './companion-memory.js';
-const pageLabel=r=>{const pid=r.page_id||'page-1',p=state.pageList.find(x=>x.page_id===pid);return p?'第 '+p.position+' 页':pid==='page-1'?'第 1 页':'已删除的页';};
+const pageLabel=r=>{const pid=r.page_id||'page-1',p=state.pageList.find(x=>x.page_id===pid);return p?'第 '+p.position+' 页':pid==='page-1'?t('第 1 页'):t('已删除的页');};
 
 /* ---------- 来路：只读修订时间线，所有异步响应绑定打开时的笔记与请求 ---------- */
 const revisionDialog = $("#revisionDialog");
@@ -19,9 +20,9 @@ let revisionRequest = 0, revisionSelection = 0;
 
 let revisionView="version", revisionReturn=null;
 
-const revisionActor = r => r.origin === "agent" ? "并肩 AI" : r.origin === "user" ? "你" : "系统";
+const revisionActor = r => r.origin === "agent" ? t("并肩 AI") : r.origin === "user" ? t("你") : t("系统");
 
-const revisionSummary = r => r.source_message_id ? '收录了并肩的回复' : r.restored_from ? '恢复了之前的版本' : r.summary === '手动编辑' ? '修改了正文' : r.summary || '更新了笔记';
+const revisionSummary = r => r.source_message_id ? t('收录了并肩的回复') : r.restored_from ? t('恢复了之前的版本') : r.summary === '手动编辑' ? t('修改了正文') : r.summary || t('更新了笔记');
 
 function revisionState(target, message){ target.replaceChildren(el("p", "revision-state", message)); }
 
@@ -40,7 +41,7 @@ function revisionPreview(md){
   template.content.querySelectorAll("[contenteditable]").forEach(n=>n.removeAttribute("contenteditable"));
   template.content.querySelectorAll("input").forEach(n=>n.disabled=true);
   template.content.querySelectorAll("img").forEach(n=>{
-    const link=el("a","",n.alt || "查看历史图片");link.href=n.getAttribute("src");link.target="_blank";link.rel="noopener noreferrer";n.replaceWith(link);
+    const link=el("a","",n.alt || t("查看历史图片"));link.href=n.getAttribute("src");link.target="_blank";link.rel="noopener noreferrer";n.replaceWith(link);
   });
   const article=el("article","revision-preview");article.append(template.content);return article;
 }
@@ -54,13 +55,13 @@ function renderHistoryMessage(m,sourceId){
   const body=el("p","",m.text.length>1200?m.text.slice(0,1200)+"…":m.text);box.append(body);
   if(m.text.length>1200){
     let expanded=false;
-    const toggle=revisionButton("展开完整消息",()=>{expanded=!expanded;body.textContent=expanded?m.text:m.text.slice(0,1200)+"…";toggle.textContent=expanded?"收起消息":"展开完整消息";});box.append(toggle);
+    const toggle=revisionButton(t("展开完整消息"),()=>{expanded=!expanded;body.textContent=expanded?m.text:m.text.slice(0,1200)+"…";toggle.textContent=expanded?t("收起消息"):t("展开完整消息");});box.append(toggle);
   }
   return box;
 }
 
 async function loadRevisionConversation(r,aside,current,onAvailable){
-  revisionState(aside,"正在读取关联对话…");
+  revisionState(aside,t("正在读取关联对话…"));
   const base="/api/note-revisions/conversation?id="+r.id+"&note_uid="+encodeURIComponent(r.note_uid);
   const get=async(direction="turn",cursor=0)=>{
     const res=await apiFetch(base+"&direction="+direction+"&cursor="+cursor);
@@ -71,19 +72,19 @@ async function loadRevisionConversation(r,aside,current,onAvailable){
     aside.replaceChildren();
     if(!data.messages?.length){ onAvailable(false);return; }
     onAvailable(true,data.kind);
-    aside.append(el("h3","",data.kind==="linked"?"当时的对话":"附近的讨论"));
-    if(data.kind!=="linked")aside.append(el("p","revision-meta","按记录时间查找，不代表这次修改由对话引发。"));
+    aside.append(el("h3","",data.kind==="linked"?t("当时的对话"):t("附近的讨论")));
+    if(data.kind!=="linked")aside.append(el("p","revision-meta",t("按记录时间查找，不代表这次修改由对话引发。")));
     const thread=el("div","");aside.append(thread);
     data.messages.forEach(m=>thread.append(renderHistoryMessage(m,data.source_message_id)));
     const addMore=(target,direction,cursor)=>{
-      const more=revisionButton(direction==="before"?"更早的讨论":"继续查看",async()=>{
+      const more=revisionButton(direction==="before"?t("更早的讨论"):t("继续查看"),async()=>{
         more.disabled=true;
         try{
           const page=await get(direction,cursor);if(!current())return;
           const fragment=document.createDocumentFragment();page.messages.forEach(m=>fragment.append(renderHistoryMessage(m,data.source_message_id)));
           if(direction==="before")target.prepend(fragment);else target.append(fragment);
           more.remove();if(page.more)addMore(target,direction,page.next_cursor);
-        }catch(e){if(current()){more.disabled=false;more.textContent="读取失败，重试";}}
+        }catch(e){if(current()){more.disabled=false;more.textContent=t("读取失败，重试");}}
       });
       target.append(more);
     };
@@ -92,48 +93,48 @@ async function loadRevisionConversation(r,aside,current,onAvailable){
     const toggleSurrounding=()=>{
       expanded=!expanded;
       surrounding.forEach(section=>section.hidden=!expanded);
-      around.textContent=expanded?"收起前后讨论":"查看前后讨论";
+      around.textContent=expanded?t("收起前后讨论"):t("查看前后讨论");
       around.setAttribute("aria-expanded",String(expanded));
     };
-    const around=revisionButton("查看前后讨论",async()=>{
+    const around=revisionButton(t("查看前后讨论"),async()=>{
       if(surrounding){toggleSurrounding();return;}
       around.disabled=true;
       try{
         const [before,after]=await Promise.all([get("before",data.before_cursor),get("after",data.after_cursor)]);
         if(!current())return;
         const previous=el("div",""),next=el("div","");
-        previous.append(el("h4","","之前"));next.append(el("h4","","之后"));
+        previous.append(el("h4","",t("之前")));next.append(el("h4","",t("之后")));
         before.messages.forEach(m=>previous.append(renderHistoryMessage(m,data.source_message_id)));
         after.messages.forEach(m=>next.append(renderHistoryMessage(m,data.source_message_id)));
-        if(!before.messages.length)previous.append(el("p","revision-meta","没有更早的讨论。"));
-        if(!after.messages.length)next.append(el("p","revision-meta","没有后续讨论。"));
+        if(!before.messages.length)previous.append(el("p","revision-meta",t("没有更早的讨论。")));
+        if(!after.messages.length)next.append(el("p","revision-meta",t("没有后续讨论。")));
         if(before.more)addMore(previous,"before",before.next_cursor);
         if(after.more)addMore(next,"after",after.next_cursor);
         thread.before(previous);thread.after(next);
         surrounding=[previous,next];toggleSurrounding();around.disabled=false;
-      }catch(e){if(current()){around.disabled=false;around.textContent="读取失败，重试";}}
+      }catch(e){if(current()){around.disabled=false;around.textContent=t("读取失败，重试");}}
     });around.setAttribute("aria-expanded","false");aside.append(around);
   }catch(e){
-    if(!current())return;onAvailable(true);revisionState(aside,"对话暂时无法读取。");
-    aside.append(revisionButton("重试",()=>loadRevisionConversation(r,aside,current,onAvailable)));
+    if(!current())return;onAvailable(true);revisionState(aside,t("对话暂时无法读取。"));
+    aside.append(revisionButton(t("重试"),()=>loadRevisionConversation(r,aside,current,onAvailable)));
   }
 }
 
 function confirmRevisionRestore(r,detail,current){
   detail.querySelector(".revision-restore-confirm")?.remove();
   const panel=el("dialog","revision-restore-confirm");panel.setAttribute("aria-labelledby","restoreConfirmHeading");
-  const heading=el("h3","","确认恢复版本？");heading.id="restoreConfirmHeading";panel.append(heading);
-  const status=el("p","","将恢复"+pageLabel(r)+"的第 "+r.seq+" 版。只替换这一页，其他页不变；恢复前的内容会保留在来路中。" + (r.content_json ? "排版和组件结构一并恢复。" : "这是旧版 Markdown 快照，复杂组件的布局可能不同。"));panel.append(status);
+  const heading=el("h3","",t("确认恢复版本？"));heading.id="restoreConfirmHeading";panel.append(heading);
+  const status=el("p","","将恢复"+pageLabel(r)+"的第 "+r.seq+" 版。只替换这一页，其他页不变；恢复前的内容会保留在来路中。" + (r.content_json ? t("排版和组件结构一并恢复。") : t("这是旧版 Markdown 快照，复杂组件的布局可能不同。")));panel.append(status);
   let busy=false;
   const dismiss=()=>{panel.close();panel.remove();};
   panel.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   panel.addEventListener('close',()=>panel.remove());
-  const cancel=revisionButton("取消",dismiss);
-  const confirm=revisionButton("确认恢复",async()=>{
-    if(!current() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal){status.textContent="请先结束当前生成或处理修改提案，再恢复版本。";return;}
+  const cancel=revisionButton(t("取消"),dismiss);
+  const confirm=revisionButton(t("确认恢复"),async()=>{
+    if(!current() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal){status.textContent=t("请先结束当前生成或处理修改提案，再恢复版本。");return;}
     const scope=workspaceScope.capture({revision:true}), uid=scope.noteUid, snapshot=workspaceHTML();
     const valid=()=>current() && scope.current() && snapshot===workspaceHTML();
-    busy=true;confirm.disabled=true;cancel.disabled=true;status.textContent="正在保存当前内容…";
+    busy=true;confirm.disabled=true;cancel.disabled=true;status.textContent=t("正在保存当前内容…");
     let locked=false;
     try{
       clearTimeout(dbSaveTimer);await flushPendingUserRevision();await revisionChain;
@@ -145,12 +146,12 @@ function confirmRevisionRestore(r,detail,current){
       noteDocument(r);
       state.restoringRevision=true;locked=true;
       detail.closest("dialog").querySelectorAll("button").forEach(b=>b.disabled=true);
-      status.textContent="正在恢复…";
+      status.textContent=t("正在恢复…");
       const res=await apiFetch("/api/note-revisions/restore",{method:"POST",body:JSON.stringify({id:r.id,note_uid:uid,expected_version:state.noteVersion})});
       const result=await res.json();if(!res.ok)throw new Error(result.error || "恢复失败");
       if(!valid())throw new Error("原笔记的版本已恢复，但当前工作区已变化，请重新打开原笔记查看。");
       if((!result.unchanged||state.pageId!==result.note.page_id) && !await commitWorkspace({...result.note,skipRevision:true},html))throw new Error("版本已保存，编辑器未能载入，请重新打开这篇笔记。");
-      hideRef();dismiss();revisionDialog.close();showToast(result.unchanged?"当前已经是这个版本。":result.recreated?"已恢复至第 "+r.seq+" 版，被删除的页已重建。":"已恢复至第 "+r.seq+" 版，恢复前的内容仍在来路中。");
+      hideRef();dismiss();revisionDialog.close();showToast(result.unchanged?t("当前已经是这个版本。"):result.recreated?"已恢复至第 "+r.seq+" 版，被删除的页已重建。":"已恢复至第 "+r.seq+" 版，恢复前的内容仍在来路中。");
     }catch(e){if(current())status.textContent=(e.message || "恢复结果未确认")+"。如连接中断，请重新打开笔记核对，勿重复覆盖。";}
     finally{
       if(locked){state.restoringRevision=false;revisionDialog.querySelectorAll("button").forEach(b=>b.disabled=false);}
@@ -164,15 +165,15 @@ function renderRevisionDiff(target, before, after){
   const baseline = before == null;
   const result = baseline ? {parts:[{type:"equal",text:String(after || "")}]} : diffRevisionText(before,after);
   const changed = result.parts.some(p => p.type !== "equal");
-  if(baseline) target.append(el("p", "revision-meta", "这是首个留存版本，没有更早的版本可比较。"));
-  else if(!changed) target.append(el("p", "revision-meta", "本次记录与上一版文字相同，没有新增或删除的文字。"));
-  if(result.coarse) target.append(el("p", "revision-meta", "这次改动较大，部分内容按整段标记；文字均完整保留。"));
+  if(baseline) target.append(el("p", "revision-meta", t("这是首个留存版本，没有更早的版本可比较。")));
+  else if(!changed) target.append(el("p", "revision-meta", t("本次记录与上一版文字相同，没有新增或删除的文字。")));
+  if(result.coarse) target.append(el("p", "revision-meta", t("这次改动较大，部分内容按整段标记；文字均完整保留。")));
   const view = el("div", "revision-diff");
-  view.setAttribute("aria-label", "完整版本的文字差异");
+  view.setAttribute("aria-label", t("完整版本的文字差异"));
   const textPart = (type, text) => {
     const node = el(type === "insert" ? "ins" : type === "delete" ? "del" : "span", "", text);
     node.dataset.diffKind = type;
-    if(type !== "equal") node.title = type === "insert" ? "新增的文字" : "删去的文字";
+    if(type !== "equal") node.title = type === "insert" ? t("新增的文字") : t("删去的文字");
     return node;
   };
   for(const part of result.parts){
@@ -181,7 +182,7 @@ function renderRevisionDiff(target, before, after){
     if(chars && chars.length > 600){
       view.append(textPart("equal",chars.slice(0,120).join("")));
       const fold = el("details", "revision-unchanged");
-      fold.append(el("summary", "", "中间未改动的内容 · 展开查看"));
+      fold.append(el("summary", "", t("中间未改动的内容 · 展开查看")));
       const body = textPart("equal",chars.slice(120,-120).join(""));
       body.className = "revision-unchanged-text";
       fold.append(body);view.append(fold,textPart("equal",chars.slice(-120).join("")));
@@ -205,10 +206,10 @@ async function openRevisionHistory(){
   }
   delete revisionDialog.dataset.selected;
   detail.classList.remove("has-conversation");detail.dataset.view="version";
-  revisionState(list, "正在读取修改记录…");
-  revisionState(detail, "选择一次修改，看看内容和想法如何演变。");
+  revisionState(list, t("正在读取修改记录…"));
+  revisionState(detail, t("选择一次修改，看看内容和想法如何演变。"));
   const current = () => revisionDialog.open && request === revisionRequest && scope.current();
-  if(!uid){ revisionState(list, "还没有修改记录。写下内容并保存后，就可以在这里回看。"); revisionState(detail,"从第一段文字开始，记录这篇笔记的变化。"); return; }
+  if(!uid){ revisionState(list, t("还没有修改记录。写下内容并保存后，就可以在这里回看。")); revisionState(detail,t("从第一段文字开始，记录这篇笔记的变化。")); return; }
   try{
     flushPendingUserRevision();
     await revisionChain;
@@ -220,13 +221,13 @@ async function openRevisionHistory(){
       if(!current()) return;
       const rows = data.revisions || [];
       const firstPage = !beforeSeq;
-      if(firstPage) list.replaceChildren(el("p","revision-list-heading","修改记录 · 从新到旧"));
-      if(!rows.length && !beforeSeq){ revisionState(list, "还没有修改记录。你和并肩对正文的修改，会自动留在这里。"); revisionState(detail,"从第一段文字开始，记录这篇笔记的变化。"); return; }
+      if(firstPage) list.replaceChildren(el("p","revision-list-heading",t("修改记录 · 从新到旧")));
+      if(!rows.length && !beforeSeq){ revisionState(list, t("还没有修改记录。你和并肩对正文的修改，会自动留在这里。")); revisionState(detail,t("从第一段文字开始，记录这篇笔记的变化。")); return; }
       for(const rev of rows){
         const row = el("button", "revision-row");
         const day = (rev.created_at || '').split(' ')[0];
         if(day && day !== lastDay){ list.append(el("p","revision-day",day)); lastDay=day; }
-        row.append(el("strong", "", revisionSummary(rev)), el("span", "", revisionActor(rev) + " · " + pageLabel(rev)), el("small", "", (rev.created_at || '').split(' ')[1] || '时间未记录'));
+        row.append(el("strong", "", revisionSummary(rev)), el("span", "", revisionActor(rev) + " · " + pageLabel(rev)), el("small", "", (rev.created_at || '').split(' ')[1] || t('时间未记录')));
         row.title=revisionSummary(rev);
         row.addEventListener("click", () => showRevision(rev, row));
         list.append(row);
@@ -234,28 +235,28 @@ async function openRevisionHistory(){
       if(firstPage && rows.length) showRevision(rows[0],list.querySelector('.revision-row'));
       if(rows.length === 30){
         beforeSeq = rows[rows.length - 1].seq;
-        const more = el("button", "revision-row", "查看更早的修改");
+        const more = el("button", "revision-row", t("查看更早的修改"));
         more.addEventListener("click", async () => {
           more.disabled = true;
           try{ await loadPage(); if(current()) more.remove(); }
-          catch(e){ if(current()){ more.disabled = false; more.textContent = "读取失败，点击重试"; } }
+          catch(e){ if(current()){ more.disabled = false; more.textContent = t("读取失败，点击重试"); } }
         });
         list.append(more);
       }
     }
     async function showRevision(rev, row){
       if(state.restoringRevision) return;
-      if(!current()){ revisionState(detail, "当前笔记已切换，请关闭后重新打开来路。"); return; }
+      if(!current()){ revisionState(detail, t("当前笔记已切换，请关闭后重新打开来路。")); return; }
       const selected = ++revisionSelection;
       list.querySelectorAll("[aria-current]").forEach(x => x.removeAttribute("aria-current"));
       row.setAttribute("aria-current", "true");
       revisionDialog.dataset.selected="true";
       detail.classList.remove("has-conversation");
-      const choose=revisionButton("← 选择其他修改",()=>{
+      const choose=revisionButton(t("← 选择其他修改"),()=>{
         delete revisionDialog.dataset.selected;
         row.focus({preventScroll:true});row.scrollIntoView({block:"nearest"});
       },"revision-choose");
-      revisionState(detail, "正在读取这次修改…");
+      revisionState(detail, t("正在读取这次修改…"));
       detail.prepend(choose);
       try{
         const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
@@ -265,7 +266,7 @@ async function openRevisionHistory(){
         const r = data.revision;
         const chosen=()=>current() && selected===revisionSelection;
         const toolbar=el("div","revision-toolbar"),tabs=el("div","revision-tabs"),body=el("div","revision-body"),aside=el("aside","revision-conversation");
-        aside.setAttribute("aria-label","历史关联对话");aside.hidden=true;
+        aside.setAttribute("aria-label",t("历史关联对话"));aside.hidden=true;
         const controls={};
         const render=()=>{
           detail.dataset.view=revisionView;
@@ -274,14 +275,14 @@ async function openRevisionHistory(){
           if(revisionView==="diff")renderRevisionDiff(body,data.prev_content_md,r.content_md);
           else body.append(revisionPreview(r.content_md));
         };
-        for(const [view,label] of [["version","当时正文"],["diff","改了哪里"],["conversation","相关对话"]]){
+        for(const [view,label] of [["version",t("当时正文")],["diff",t("改了哪里")],["conversation",t("相关对话")]]){
           controls[view]=revisionButton(label,()=>{revisionView=view;render();},view==="conversation"?"revision-mobile-tab":"");tabs.append(controls[view]);
         }
         controls.conversation.hidden=true;
         const heading=el("div","revision-record-heading");
-        heading.append(el("h3","",revisionSummary(r)),el("p","revision-meta",revisionActor(r)+" · "+pageLabel(r)+" · "+(r.created_at || "时间未记录")+" · 第 "+r.seq+" 版"));
+        heading.append(el("h3","",revisionSummary(r)),el("p","revision-meta",revisionActor(r)+" · "+pageLabel(r)+" · "+(r.created_at || t("时间未记录"))+" · 第 "+r.seq+" 版"));
         const actions=el("div","revision-record-actions");
-        actions.append(revisionButton("恢复此版本",()=>confirmRevisionRestore(r,detail,chosen)));
+        actions.append(revisionButton(t("恢复此版本"),()=>confirmRevisionRestore(r,detail,chosen)));
         if(state.pageList.some(p=>p.page_id===(r.page_id||'page-1'))){
           actions.append(revisionButton('回到'+pageLabel(r),async()=>{try{await turnNotePage('open',r.page_id||'page-1');revisionDialog.close();}catch(e){showToast(e.message);}}));
         }
@@ -291,15 +292,15 @@ async function openRevisionHistory(){
         render();
         if(matchMedia('(max-width:540px)').matches) choose.focus({preventScroll:true});
         loadRevisionConversation(r,aside,chosen,(available,kind)=>{
-          controls.conversation.textContent=kind && kind!=="linked"?"附近的讨论":"相关对话";
+          controls.conversation.textContent=kind && kind!=="linked"?t("附近的讨论"):t("相关对话");
           aside.hidden=!available;controls.conversation.hidden=!available;detail.classList.toggle("has-conversation",available);
           if(!available)aside.replaceChildren();
         });
       }catch(e){
         if(current() && selected === revisionSelection){
-          revisionState(detail, "这次修改暂时无法读取。");
+          revisionState(detail, t("这次修改暂时无法读取。"));
           detail.prepend(choose);
-          detail.append(revisionButton("重新读取这次修改",()=>showRevision(rev,row)));
+          detail.append(revisionButton(t("重新读取这次修改"),()=>showRevision(rev,row)));
         }
       }
     }
@@ -307,7 +308,7 @@ async function openRevisionHistory(){
   }catch(e){
     if(!current()) return;
     revisionState(list, "暂时无法读取历史（" + e.message + "）。请确认本地桥接已连接。");
-    const retry = el("button", "revision-row", "重新读取");
+    const retry = el("button", "revision-row", t("重新读取"));
     retry.addEventListener("click", openRevisionHistory);
     list.append(retry);
   }
@@ -322,6 +323,13 @@ export function bindHistory(){
   $('#externalHistorySearch').addEventListener('submit',e=>{e.preventDefault();loadSkillHistory();});
   $('#companionHistorySearch').addEventListener('submit',e=>{e.preventDefault();loadCompanionHistory();});
   revisionDialog.addEventListener("cancel",e=>{if(state.restoringRevision)e.preventDefault();});
+  document.addEventListener('alongside:locale',()=>{ /* 语言切换后重渲染当前所在的历史面板 */
+    if(!revisionDialog.open)return;
+    showHistorySection(historySectionState);
+    if(historySectionState===false)openRevisionHistory();
+    else if(historySectionState===true)loadCompanionHistory();
+    else loadSkillHistory();
+  });
   revisionDialog.addEventListener("close", () => {
     ++companionHistoryRequest;
     ++revisionRequest; ++revisionSelection; $("#historyBtn").focus({preventScroll:true});
@@ -330,13 +338,15 @@ export function bindHistory(){
 }
 
 let companionHistoryRequest=0;
+let historySectionState=false;
 function showHistorySection(conversations){
   const external=conversations==='external';conversations=conversations===true;
+  historySectionState=conversations?true:(external?'external':false);
   $('#externalHistory').hidden=!external;
   $('#historyExternal').setAttribute('aria-pressed',String(external));
   $('.revision-layout').hidden=conversations||external;
   $('#companionHistory').hidden=!conversations;
-  $('.revision-foot').textContent=external?'每位陪伴者的工具经历各自保留。命令输出不等于用户意愿；外部操作结果以实际服务为准。':conversations?'这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。':'这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。';
+  $('.revision-foot').textContent=external?t('每位陪伴者的工具经历各自保留。命令输出不等于用户意愿；外部操作结果以实际服务为准。'):conversations?t('这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。'):t('这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。');
   $('#historyRevisions').setAttribute('aria-pressed',String(!conversations&&!external));
   $('#historyConversations').setAttribute('aria-pressed',String(conversations));
   if(!conversations)++companionHistoryRequest;
@@ -345,34 +355,34 @@ async function loadCompanionHistory(){
   const seq=++companionHistoryRequest,scope=workspaceScope.capture(),rows=$('#companionHistoryRows');
   const current=()=>seq===companionHistoryRequest&&scope.current()&&revisionDialog.open;
   const q=$('#companionHistoryQuery').value.trim();
-  rows.replaceChildren(el('p','revision-state','正在读取相处记录…'));
+  rows.replaceChildren(el('p','revision-state',t('正在读取相处记录…')));
   async function page(before){
     const data=await recallCompanion({q,before});if(!current())return;
     if(!before)rows.replaceChildren();
-    if(!data.messages.length&&!before)rows.append(el('p','revision-state',q?'没有找到这段话，试试更短的关键词。':'相处从第一句话开始。聊天会留在这里，换页也不会丢。'));
+    if(!data.messages.length&&!before)rows.append(el('p','revision-state',q?t('没有找到这段话，试试更短的关键词。'):t('相处从第一句话开始。聊天会留在这里，换页也不会丢。')));
     for(const m of data.messages){
       const card=el('article','revision-message');
       card.append(el('b','',(m.role==='user'?'你':m.companion_name||'当时的陪伴者')+' · '+m.created_at+' · #'+m.id));
       const body=el('p','',m.role==='assistant'?timeContext.cleanAssistantTimeMetadata(m.text):m.text);card.append(body);
       if(m.offset||m.next!=null){
         let offset=0;
-        const more=revisionButton('阅读原话',async()=>{
+        const more=revisionButton(t('阅读原话'),async()=>{
           more.disabled=true;
           try{
             const detail=await recallCompanion({id:m.id,offset});if(!current())return;
             const source=detail.messages[0];if(!source)throw new Error('未找到这条记录');
             if(!offset)body.textContent=source.text;else body.textContent+=source.text;
-            offset=source.next;more.textContent='继续阅读';more.hidden=offset==null;
+            offset=source.next;more.textContent=t('继续阅读');more.hidden=offset==null;
           }catch(e){if(current())showToast(e.message);}finally{more.disabled=false;}
         });card.append(more);
       }
       rows.append(card);
     }
     if(data.more){
-      const more=revisionButton('更早的相处记录',async()=>{more.disabled=true;try{await page(data.next_cursor);if(current())more.remove();}catch(e){if(current()){more.disabled=false;showToast(e.message);}}});rows.append(more);
+      const more=revisionButton(t('更早的相处记录'),async()=>{more.disabled=true;try{await page(data.next_cursor);if(current())more.remove();}catch(e){if(current()){more.disabled=false;showToast(e.message);}}});rows.append(more);
     }
   }
-  try{await page();}catch(e){if(current()){rows.replaceChildren(el('p','revision-state',e.message));rows.append(revisionButton('重新读取',loadCompanionHistory));}}
+  try{await page();}catch(e){if(current()){rows.replaceChildren(el('p','revision-state',e.message));rows.append(revisionButton(t('重新读取'),loadCompanionHistory));}}
 }
 
 

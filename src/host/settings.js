@@ -1,5 +1,5 @@
 import {savePreference} from './preferences.js';
-import { locale } from './i18n.js';
+import { locale, t } from './i18n.js';
 // settings: host-page module. See docs/host-modules.md for ownership and startup.
 import { syncThemeUI } from './appearance.js';
 import { apiFetch,bridgeToken } from './bridge.js';
@@ -38,8 +38,8 @@ async function loadMemory(){
   $("#memorySave").disabled=true;
   $("#memoryEditor").disabled=true;
   $("#memoryEditor").value='';
-  $("#memoryStatus").textContent = "读取中";
-  $("#memoryEditor").placeholder="正在读取长期记忆…";
+  $("#memoryStatus").textContent = t("读取中");
+  $("#memoryEditor").placeholder=t("正在读取长期记忆…");
   $("#memoryEditor").setAttribute("aria-busy","true");
   $("#memoryEmptyHint").hidden=true;
   try{
@@ -47,14 +47,14 @@ async function loadMemory(){
     if(seq!==memoryLoading)return false;
     memoryDraft=data;
     $("#memoryEditor").value = data.content;
-    $("#memoryStatus").textContent = data.content.trim()?"已读取":"暂无记忆";
-    $("#memoryEditor").placeholder=emptyMemoryPlaceholder;
+    $("#memoryStatus").textContent = data.content.trim()?t("已读取"):t("暂无记忆");
+    $("#memoryEditor").placeholder=t(emptyMemoryPlaceholder);
     $("#memoryEmptyHint").hidden=!!data.content.trim();
     $("#memorySave").disabled=false;
     $("#memoryEditor").disabled=false;
     return true;
   }catch(err){
-    if(seq===memoryLoading){$("#memoryStatus").textContent = "读取失败";$("#memoryEditor").placeholder="读取失败，请点击下方「重新读取」。";showToast("长期记忆读取失败：" + friendlyError(err));}
+    if(seq===memoryLoading){$("#memoryStatus").textContent = t("读取失败");$("#memoryEditor").placeholder=t("读取失败，请点击下方「重新读取」。");showToast("长期记忆读取失败：" + friendlyError(err));}
     return false;
   }finally{
     if(seq===memoryLoading)$("#memoryEditor").setAttribute("aria-busy","false");
@@ -70,15 +70,15 @@ let personaSaving = false;
 async function readPersonaForm(){
   if(personaSaving)return;
   const seq=++personaRead;
-  $('#personaStatus').textContent='读取中';
+  $('#personaStatus').textContent=t('读取中');
   for(const id of ['companionName','personaEditor','personaSave','personaReset']) $('#'+id).disabled=true;
   try{
     const p=await loadIdentity({refresh:true});
     if(seq!==personaRead)return;
     $('#companionName').value=companionName();
     $('#personaEditor').value=customPersona() || PERSONA_PROMPT.join('\n');
-    $('#personaStatus').textContent=!p.version && customPersona() ? '旧人格待同步' : '已读取';
-  }catch(e){if(seq===personaRead){$('#personaStatus').textContent='读取失败';showToast(e.message);}}
+    $('#personaStatus').textContent=!p.version && customPersona() ? t('旧人格待同步') : t('已读取');
+  }catch(e){if(seq===personaRead){$('#personaStatus').textContent=t('读取失败');showToast(e.message);}}
   finally{if(seq===personaRead)for(const id of ['companionName','personaEditor','personaSave','personaReset']) $('#'+id).disabled=false;}
 }
 async function savePersonaForm(reset=false){
@@ -86,8 +86,8 @@ async function savePersonaForm(reset=false){
   const name=reset ? '并肩' : $('#companionName').value.trim();
   let persona=reset ? '' : $('#personaEditor').value.trim();
   if(persona===PERSONA_PROMPT.join('\n').trim())persona='';
-  if([...name].length>32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name)){showToast('名字须为单行且不超过32字');return;}
-  if(persona.length>6000){showToast('语气描述不超过6000字');return;}
+  if([...name].length>32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name)){showToast(t('名字须为单行且不超过32字'));return;}
+  if(persona.length>6000){showToast(t('语气描述不超过6000字'));return;}
   // Restore visible, editable defaults immediately, even if synchronization
   // later fails. The active profile changes only after a successful save.
   if(reset){$('#companionName').value='并肩';$('#personaEditor').value=PERSONA_PROMPT.join('\n');}
@@ -96,12 +96,12 @@ async function savePersonaForm(reset=false){
   ++personaRead;
   personaSaving=true;
   for(const id of ['companionName','personaEditor','personaSave','personaReset','personaReload']) $('#'+id).disabled=true;
-  $('#personaStatus').textContent='保存中';
+  $('#personaStatus').textContent=t('保存中');
   try{
     await saveIdentity(name,persona);
-    $('#personaStatus').textContent=location.protocol==='file:'?'仅本地保存':'已同步';
-    showToast(reset?'已恢复默认语气，名字重置为并肩':'陪伴设置已保存，下一轮对话生效');
-  }catch(e){$('#personaStatus').textContent='保存失败';showToast(e.message);}
+    $('#personaStatus').textContent=location.protocol==='file:'?t('仅本地保存'):t('已同步');
+    showToast(reset?t('已恢复默认语气，名字重置为并肩'):t('陪伴设置已保存，下一轮对话生效'));
+  }catch(e){$('#personaStatus').textContent=t('保存失败');showToast(e.message);}
   finally{personaSaving=false;for(const id of ['companionName','personaEditor','personaSave','personaReset','personaReload']) $('#'+id).disabled=false;}
 }
 
@@ -109,7 +109,7 @@ async function savePersonaForm(reset=false){
    整行可点（与相邻导航行一致的悬停/指针反馈）；开关本体点击 stopPropagation 防止双次切换 */
 function syncReviewToggle(){
   const b = $("#reviewToggle");
-  if(b){ const on = proposalModeOn(); b.textContent = on ? "开" : "关"; b.setAttribute("aria-pressed", on ? "true" : "false"); }
+  if(b){ const on = proposalModeOn(); b.textContent = on ? t("开") : t("关"); b.setAttribute("aria-pressed", on ? "true" : "false"); }
 }
 
 function toggleReview(){
@@ -120,7 +120,7 @@ function toggleReview(){
   savePreference("review",on).catch(()=>syncReviewToggle());
   if(!on && proposal && activeProposal===proposal) confirmProposal("applied");   // 关审阅：未决提案立即转正，不丢修改
   syncReviewToggle();
-  showToast(on ? "已开启：并肩的修改会先预览，应用后生效" : "已关闭：并肩的修改将直接生效");
+  showToast(on ? t("已开启：并肩的修改会先预览，应用后生效") : t("已关闭：并肩的修改将直接生效"));
 }
 
 /* 名字与语气模板：只描述说话方式，不包含行为角色（那属于「这篇的约定」的职责）。
@@ -150,7 +150,7 @@ function bindPersonaTemplates(){
       if(!tpl)return;
       $('#companionName').value=tpl.name;
       $('#personaEditor').value=tpl.persona;
-      $('#personaStatus').textContent='模板已填入，可自由修改后保存';
+      $('#personaStatus').textContent=t('模板已填入，可自由修改后保存');
       $('#personaSave').focus();
     });
   });
@@ -192,7 +192,7 @@ export function bindSettings(){
       $('#cfgSummaryMode').value=compression.enabled?'custom':'inherit';
       $('#cfgSummaryProvider').value=compression.provider==='antigravity'?'antigravity':'openai';
       for(const [id,key] of [['Base','base'],['Key','key'],['Model','model'],['Thinking','reasoning_effort']])$('#cfgSummary'+id).value=compression[key]||'';
-      $('#cfgSummaryGoogleModel').replaceChildren(new Option('读取模型列表后选择',''));
+      $('#cfgSummaryGoogleModel').replaceChildren(new Option(t('读取模型列表后选择'),''));
       $('#cfgSummaryGoogleModel').dataset.preferred=compression.provider==='antigravity'?compression.model||'':'';
       syncCompressionForm();
       syncProviderForm();
@@ -206,8 +206,8 @@ export function bindSettings(){
     if($("#cfgSave").disabled)return;
     const previous=cfg(), provider=$("#cfgProvider").value, google=provider==="antigravity";
     const selected=$("#agModel").value;
-    if(google && (!agAccount?.connected || agAccount.needsLogin || !selected)){showToast("请先完成 Google 授权并选择可用模型");return;}
-    if($("#cfgThinking").selectedOptions[0]?.disabled){showToast("当前模型不支持这个思考等级，请选择默认或可用等级");return;}
+    if(google && (!agAccount?.connected || agAccount.needsLogin || !selected)){showToast(t("请先完成 Google 授权并选择可用模型"));return;}
+    if($("#cfgThinking").selectedOptions[0]?.disabled){showToast(t("当前模型不支持这个思考等级，请选择默认或可用等级"));return;}
     const compression={enabled:$('#cfgSummaryMode').value==='custom',provider:$('#cfgSummaryProvider').value,
       base:$('#cfgSummaryBase').value.trim(),key:$('#cfgSummaryKey').value.trim(),model:$('#cfgSummaryModel').value.trim(),reasoning_effort:$('#cfgSummaryThinking').value};
     try{
@@ -225,20 +225,20 @@ export function bindSettings(){
     });
     showSettingsView("home");
     state.noModelTold = false;   // 配置变更后允许再次完整提醒
-    showToast(useRealAPI() ? "已接入真实模型" : "已保存——未接入模型时，对话会提醒你");
+    showToast(useRealAPI() ? t("已接入真实模型") : t("已保存——未接入模型时，对话会提醒你"));
     }catch(e){showToast(e.message);}
     finally{$("#cfgSave").disabled=false;}
   });
   $('#cfgSaveSearch').addEventListener('click',async()=>{
     const button=$('#cfgSaveSearch');button.disabled=true;
-    try{await saveModelConfig({...cfg(),tavilyKey:$('#cfgTavilyKey').value.trim(),anysearchKey:$('#cfgAnysearchKey').value.trim()});showToast('搜索 Key 已保存到当前账号');}
+    try{await saveModelConfig({...cfg(),tavilyKey:$('#cfgTavilyKey').value.trim(),anysearchKey:$('#cfgAnysearchKey').value.trim()});showToast(t('搜索 Key 已保存到当前账号'));}
     catch(e){showToast(e.message);}finally{button.disabled=false;}
   });
   $('#cfgCheckEnvironment').addEventListener('click',async()=>{
     const button=$('#cfgCheckEnvironment'),status=$('#cfgEnvironmentStatus'),who=bridgeToken();
-    button.disabled=true;status.textContent='正在检查当前设备…';
+    button.disabled=true;status.textContent=t('正在检查当前设备…');
     try{const r=await apiFetch('/api/environment'),data=await r.json();if(who!==bridgeToken())return;
-      if(!r.ok)throw Error(data.error||'检查失败');status.textContent=data.features.map(x=>x.name+'：'+x.status).join('\n')+'\n检查基于已保存设置，不会发送模型或搜索请求。';
+      if(!r.ok)throw Error(data.error||'检查失败');status.textContent=data.features.map(x=>x.name+'：'+x.status).join('\n')+'\n'+t('检查基于已保存设置，不会发送模型或搜索请求。');
     }catch(e){if(who===bridgeToken())status.textContent='检查未完成：'+e.message;}
     finally{button.disabled=false;}
   });
@@ -252,7 +252,7 @@ export function bindSettings(){
   for(const [id,code] of [["#localeZhBtn",'zh-CN'],["#localeEnBtn",'en-US']]){
     const b=$(id); if(b) b.onclick=e=>{ e.stopPropagation(); savePreference("locale",code).catch(()=>{}); syncLocaleToggles(); };
   }
-  document.addEventListener("alongside:locale",syncLocaleToggles);syncLocaleToggles();
+  document.addEventListener("alongside:locale",syncLocaleToggles);document.addEventListener("alongside:locale",syncReviewToggle);syncLocaleToggles();
   $('#personaSave').addEventListener('click',()=>savePersonaForm());
   $('#personaReset').addEventListener('click',()=>savePersonaForm(true));
   $('#personaReload').addEventListener('click',readPersonaForm);
@@ -262,14 +262,14 @@ export function bindSettings(){
     memorySaving=true;
     const content=$("#memoryEditor").value, expected=memoryDraft;
     for(const id of ['memorySave','memoryEditor','memoryReload','legacyMemoryCopy'])$('#'+id).disabled=true;
-    $("#memoryStatus").textContent = "保存中";
+    $("#memoryStatus").textContent = t("保存中");
     try{
       memoryDraft=await saveCompanionMemory(content,expected);
-      $("#memoryStatus").textContent = "已保存";
+      $("#memoryStatus").textContent = t("已保存");
       $("#memoryEmptyHint").hidden=!!content.trim();
-      showToast("这位陪伴者的长期记忆已保存");
+      showToast(t("这位陪伴者的长期记忆已保存"));
     }catch(err){
-      $("#memoryStatus").textContent = "保存失败";
+      $("#memoryStatus").textContent = t("保存失败");
       showToast("长期记忆保存失败：" + friendlyError(err));
     }finally{
       memorySaving=false;
@@ -279,24 +279,24 @@ export function bindSettings(){
   $('#legacyMemoryLoad').addEventListener('click',async()=>{
     const uid=state.noteUid,token=bridgeToken();
     $('#legacyMemoryEditor').value='';
-    $('#legacyMemoryStatus').textContent='读取中';
+    $('#legacyMemoryStatus').textContent=t('读取中');
     try{
       const res=await apiFetch('/api/memory');
       if(!res.ok)throw new Error('旧记忆读取失败');
       const data=await res.json();
       if(uid!==state.noteUid||token!==bridgeToken())return;
       $('#legacyMemoryEditor').value=data.content||'';
-      $('#legacyMemoryStatus').textContent=data.content?'请选中要交给当前陪伴者的文字':'没有旧全局记忆';
+      $('#legacyMemoryStatus').textContent=data.content?t('请选中要交给当前陪伴者的文字'):t('没有旧全局记忆');
     }catch(e){if(uid===state.noteUid&&token===bridgeToken())$('#legacyMemoryStatus').textContent=e.message;}
   });
   $('#legacyMemoryCopy').addEventListener('click',()=>{
     if(memorySaving||!memoryDraft)return;
     const old=$('#legacyMemoryEditor'),selected=old.value.slice(old.selectionStart,old.selectionEnd).trim();
-    if(!selected){showToast('请先在旧记忆中选中要交给这位陪伴者的文字');return;}
+    if(!selected){showToast(t('请先在旧记忆中选中要交给这位陪伴者的文字'));return;}
     const draft=$('#memoryEditor');
-    if((draft.value+'\n\n'+selected).length>16000){showToast('记忆超过 16000 字，请先整理');return;}
+    if((draft.value+'\n\n'+selected).length>16000){showToast(t('记忆超过 16000 字，请先整理'));return;}
     draft.value=[draft.value.trim(),selected].filter(Boolean).join('\n\n');
-    $('#memoryStatus').textContent='已加入草稿，请检查并保存';
+    $('#memoryStatus').textContent=t('已加入草稿，请检查并保存');
   });
 }
 

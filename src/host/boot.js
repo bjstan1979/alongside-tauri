@@ -6,6 +6,7 @@ import { FS_MAX, FS_MIN, applyFocusPref, applyFontSize, applyTheme, currentTheme
 import { apiFetch, bridgeAvailable } from './bridge.js';
 import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault } from './bubble.js';
 import { $, bubble, esc, orb, showToast } from './dom.js';
+import { t } from './i18n.js';
 import { dlogErr } from './logging.js';
 import { addAIMsg } from './messages.js';
 import { activeProposal, enforceProposalGuard } from './proposals.js';
@@ -88,7 +89,7 @@ async function restoreWorkspaceForSession(){
       // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
       state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
       state.workspaceConflict = true;
-      setSavePhase('conflict', '本地草稿与数据库不同，请在对话中选择要保留的版本。');
+      setSavePhase('conflict', t('本地草稿与数据库不同，请在对话中选择要保留的版本。'));
       setTimeout(() => {
         if(!state._conflictPending) return;   // 已由 boot 在历史恢复后处理
         showWorkspaceConflict();
@@ -100,7 +101,7 @@ async function restoreWorkspaceForSession(){
     setSavePhase('synced');
     updateWatch();
     return true;  }catch(e){
-      if(scope.current()) setSavePhase('error', '暂时无法读取数据库：' + e.message);
+      if(scope.current()) setSavePhase('error', t('暂时无法读取数据库：') + e.message);
       return false;
     }
 }
@@ -111,7 +112,7 @@ function showWorkspaceConflict(){
   let resolved = false;
   const valid = () => {
     if(c.scope.current() && !resolved) return true;
-    showToast('这条版本选择已过期，请重新打开笔记核对。'); return false;
+    showToast(t('这条版本选择已过期，请重新打开笔记核对。')); return false;
   };
   addAIMsg({
     body:'这篇笔记有两个不同的版本：屏幕上是本地草稿，数据库版本更新于 ' + c.updatedAt + '。用哪个？',
@@ -119,7 +120,7 @@ function showWorkspaceConflict(){
       {label:'保留本地草稿', onClick:() => { if(!valid()) return; resolved = true; state.workspaceConflict = false; setSavePhase('local'); saveAll(); addAIMsg({body:'继续用本地草稿，将同步到数据库。'}); }},
       {label:'用数据库版本', onClick:async() => {
         if(!valid()) return;
-        if(!await setEditorHTML(c.dbHtml, '冲突切换到数据库版本', c.dbDocument)){ showToast('读取失败，本地草稿未同步，请重新打开笔记核对。'); return; }
+        if(!await setEditorHTML(c.dbHtml, '冲突切换到数据库版本', c.dbDocument)){ showToast(t('读取失败，本地草稿未同步，请重新打开笔记核对。')); return; }
         resolved = true; state.workspaceConflict = false;
         persistCurrentWorkspace(); setSavePhase('synced'); updateWatch();
         addAIMsg({body:'已切换到数据库版本。'});
@@ -180,7 +181,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
               state.workspaceRevision++;
               if(!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.activeAbort){
                 state.activeAbort.abort("workspace edited");
-                showToast("工作区已变化，已停止旧上下文回复");
+                showToast(t("工作区已变化，已停止旧上下文回复"));
               }
               window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
               let editSnapshot;
@@ -205,13 +206,13 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
       console.error("[PM] 启动失败:", e.message);
       pmHost.innerHTML = '<div style="padding:24px;color:var(--ink-3);font-size:14px">编辑器加载失败：' +
         esc(e.message) + '<br>请刷新页面重试；若持续失败，检查 alongside-pm.js 是否存在。</div>';
-      showToast("编辑器加载失败，请刷新重试");
+      showToast(t("编辑器加载失败，请刷新重试"));
     }
   };
   script.onerror = () => {
     console.error("[PM] 脚本加载失败");
     pmHost.innerHTML = '<div style="padding:24px;color:var(--ink-3);font-size:14px">编辑器脚本（alongside-pm.js）加载失败，请刷新重试。</div>';
-    showToast("编辑器加载失败，请刷新重试");
+    showToast(t("编辑器加载失败，请刷新重试"));
   };
   document.head.appendChild(script);
 }
@@ -232,6 +233,6 @@ export function startHost(){
   restorePersistentSession().then(boot).catch(e => {
     dlogErr("boot", "启动失败: " + (e && e.message || e));
     console.error("[boot] 启动失败:", e);
-    showToast("启动出错，部分功能可能不可用，请刷新重试");
+    showToast(t("启动出错，部分功能可能不可用，请刷新重试"));
   });
 }

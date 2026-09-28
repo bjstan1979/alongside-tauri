@@ -2,6 +2,7 @@
 import { refreshBacklinks } from './backlinks.js';
 import { apiFetch } from './bridge.js';
 import { esc } from './dom.js';
+import { locale, t } from './i18n.js';
 import { loadIdentity } from './identity.js';
 import { refreshRevisionSeq, writeRevision } from './revisions.js';
 import { clearBubbleThread, restoreHistory, syncSessionPointer } from './sessions.js';
@@ -123,8 +124,8 @@ async function toolNewNote(title){
   if(state.activeAbort) state.activeAbort.abort("workspace switched");
   title = cleanTitle(title) || "未命名笔记";
   if(!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT){
-    const t = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
-    if(!t || !t.trim()) setDraftName("未命名草稿 " + new Date().toLocaleString("zh-CN", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }));
+    const curTitle = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
+    if(!curTitle || !curTitle.trim()) setDraftName(t("未命名草稿") + " " + new Date().toLocaleString(locale(), { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }));
   }
   clearTimeout(dbSaveTimer);
   const saveResult = await toolSaveNote(null, true);

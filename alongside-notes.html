@@ -31,18 +31,18 @@
 <header class="topbar">
   <div class="brand" aria-label="并肩 Alongside"><span class="brand-mark" aria-hidden="true">∥</span><span>并肩<small>Alongside</small></span></div>
   <div class="note-title"><span id="noteName">正在加载笔记…</span><span class="autosave" id="autosave" role="status" aria-live="polite"></span><button id="saveRetry" hidden title="重新保存当前笔记到数据库" data-i18n-title="重新保存当前笔记到数据库" data-i18n="重试同步">重试同步</button></div>
-  <div class="writing-tools" aria-label="文字格式">
+  <div class="writing-tools" aria-label="文字格式" data-i18n-aria="文字格式">
   <div class="fmt-bar" id="fmtBar">
-    <button data-cmd="highlight" title="马克笔高亮（黄）"><i class="ph ph-highlighter"></i></button>
-    <button data-cmd="hl-green" title="荧光笔·绿" class="hl-dot"><span class="dot g"></span></button>
-    <button data-cmd="hl-blue" title="荧光笔·蓝" class="hl-dot"><span class="dot b"></span></button>
-    <button data-cmd="hl-pink" title="荧光笔·粉" class="hl-dot"><span class="dot p"></span></button>
+    <button data-cmd="highlight" title="马克笔高亮（黄）" data-i18n-title="马克笔高亮（黄）"><i class="ph ph-highlighter"></i></button>
+    <button data-cmd="hl-green" title="荧光笔·绿" data-i18n-title="荧光笔·绿" class="hl-dot"><span class="dot g"></span></button>
+    <button data-cmd="hl-blue" title="荧光笔·蓝" data-i18n-title="荧光笔·蓝" class="hl-dot"><span class="dot b"></span></button>
+    <button data-cmd="hl-pink" title="荧光笔·粉" data-i18n-title="荧光笔·粉" class="hl-dot"><span class="dot p"></span></button>
   </div>
-  <div class="font-ctl" id="fontCtl" title="工作区字体大小">
-    <button id="fontMinus" title="缩小"><i class="ph ph-minus"></i></button>
+  <div class="font-ctl" id="fontCtl" title="工作区字体大小" data-i18n-title="工作区字体大小">
+    <button id="fontMinus" title="缩小" data-i18n-title="缩小"><i class="ph ph-minus"></i></button>
     <span id="fontVal">15.5</span>
-    <button id="fontPlus" title="放大"><i class="ph ph-plus"></i></button>
-    <button id="undoEditBtn" title="撤销修改" aria-label="撤销修改"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i></button>
+    <button id="fontPlus" title="放大" data-i18n-title="放大"><i class="ph ph-plus"></i></button>
+    <button id="undoEditBtn" title="撤销修改" data-i18n-title="撤销修改" aria-label="撤销修改" data-i18n-aria="撤销修改"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i></button>
   </div>
   <button class="icon-btn" id="pageDeleteBtn" title="删除当前页（内容保留在来路账本，可在来路里恢复）" data-i18n-title="删除当前页（内容保留在来路账本，可在来路里恢复）" aria-label="删除当前页" data-i18n-aria="删除当前页"><i class="ph ph-trash" aria-hidden="true"></i></button>
   <select id="pageJumpSelect" class="page-jump" aria-label="跳转到指定页" data-i18n-aria="跳转到指定页" title="跳转到指定页（go to）" data-i18n-title="跳转到指定页（go to）"></select>
@@ -58,305 +58,305 @@
   <button class="icon-btn" id="focusBtn" title="专注模式（光标以外的段落调暗）" data-i18n-title="专注模式（光标以外的段落调暗）"><i class="ph ph-eye"></i></button>
   <details class="document-actions"><summary title="导入、导出和运行日志" data-i18n-title="导入、导出和运行日志" aria-label="更多文档操作" data-i18n-aria="更多文档操作"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg></summary><div class="document-actions-menu">
   <section class="document-action-group" aria-labelledby="exportNotebookLabel">
-    <h3 id="exportNotebookLabel">导出整本笔记</h3>
-    <button type="button" id="saveMdBtn"><i class="ph ph-file-zip" aria-hidden="true"></i><span>Markdown<small>每页一个文件，打包为 ZIP</small></span></button>
-    <button type="button" id="exportDocxBtn"><i class="ph ph-file-doc" aria-hidden="true"></i><span>Word 文档<small>全部页面合为一个 .docx</small></span></button>
+    <h3 id="exportNotebookLabel" data-i18n="导出整本笔记">导出整本笔记</h3>
+    <button type="button" id="saveMdBtn"><i class="ph ph-file-zip" aria-hidden="true"></i><span>Markdown<small data-i18n="每页一个文件，打包为 ZIP">每页一个文件，打包为 ZIP</small></span></button>
+    <button type="button" id="exportDocxBtn"><i class="ph ph-file-doc" aria-hidden="true"></i><span><span data-i18n="Word 文档">Word 文档</span><small data-i18n="全部页面合为一个 .docx">全部页面合为一个 .docx</small></span></button>
   </section>
   <section class="document-action-group" aria-labelledby="exportPageLabel">
-    <h3 id="exportPageLabel">导出当前页</h3>
-    <button type="button" data-exp="html"><i class="ph ph-file-html" aria-hidden="true"></i><span>HTML 网页</span><small>单文件</small></button>
-    <button type="button" data-exp="png"><i class="ph ph-image" aria-hidden="true"></i><span>PNG 图片</span></button>
-    <button type="button" id="printBtn"><i class="ph ph-printer" aria-hidden="true"></i><span>打印 / 存为 PDF</span></button>
+    <h3 id="exportPageLabel" data-i18n="导出当前页">导出当前页</h3>
+    <button type="button" data-exp="html"><i class="ph ph-file-html" aria-hidden="true"></i><span data-i18n="HTML 网页">HTML 网页</span><small data-i18n="单文件">单文件</small></button>
+    <button type="button" data-exp="png"><i class="ph ph-image" aria-hidden="true"></i><span data-i18n="PNG 图片">PNG 图片</span></button>
+    <button type="button" id="printBtn"><i class="ph ph-printer" aria-hidden="true"></i><span data-i18n="打印 / 存为 PDF">打印 / 存为 PDF</span></button>
   </section>
   <section class="document-action-group" aria-labelledby="importPageLabel">
-    <h3 id="importPageLabel">导入到当前页</h3>
-    <p class="document-action-hint">替换当前页正文，操作前会确认</p>
-    <button type="button" id="loadMdBtn"><i class="ph ph-file-text" aria-hidden="true"></i><span>Markdown 文件</span><small>.md / .txt</small></button>
-    <button type="button" id="loadDocxBtn"><i class="ph ph-file-doc" aria-hidden="true"></i><span>Word 文档</span><small>.docx</small></button>
+    <h3 id="importPageLabel" data-i18n="导入到当前页">导入到当前页</h3>
+    <p class="document-action-hint" data-i18n="替换当前页正文，操作前会确认">替换当前页正文，操作前会确认</p>
+    <button type="button" id="loadMdBtn"><i class="ph ph-file-text" aria-hidden="true"></i><span data-i18n="Markdown 文件">Markdown 文件</span><small>.md / .txt</small></button>
+    <button type="button" id="loadDocxBtn"><i class="ph ph-file-doc" aria-hidden="true"></i><span data-i18n="Word 文档">Word 文档</span><small>.docx</small></button>
   </section>
   <section class="document-action-group" aria-labelledby="documentToolsLabel">
-    <h3 id="documentToolsLabel">其他</h3>
-    <button type="button" id="logBtn"><i class="ph ph-terminal-window" aria-hidden="true"></i><span>运行日志</span></button>
+    <h3 id="documentToolsLabel" data-i18n="其他">其他</h3>
+    <button type="button" id="logBtn"><i class="ph ph-terminal-window" aria-hidden="true"></i><span data-i18n="运行日志">运行日志</span></button>
   </section>
   </div></details>
-  <button class="icon-btn" id="settingsBtn" title="设置"><i class="ph ph-gear-six"></i></button>
+  <button class="icon-btn" id="settingsBtn" title="设置" data-i18n-title="设置"><i class="ph ph-gear-six"></i></button>
 </header>
 
 <dialog id="revisionDialog" aria-labelledby="revisionHeading">
-  <header class="revision-head"><div><h2 id="revisionHeading">来路<span class="revision-subtitle">你们一起走过的记录</span></h2><p class="revision-intro">回看相处中的对话，或找回笔记之前的样子。这里只属于当前陪伴者。</p><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭来路">返回写作</button></header>
-  <nav class="companion-history-tabs" aria-label="来路内容"><button id="historyRevisions" aria-pressed="true">笔记修改</button><button id="historyConversations" aria-pressed="false">相处记录</button><button id="historyExternal" aria-pressed="false">工具经历</button></nav>
-  <div class="revision-layout"><nav id="revisionList" aria-label="修订时间线"></nav><section id="revisionDetail" aria-label="修订详情" aria-live="polite"></section></div>
-  <section id="companionHistory" hidden aria-label="相处记录">
-    <form id="companionHistorySearch"><label for="companionHistoryQuery">找一段共同经历</label><div class="row"><input id="companionHistoryQuery" type="search" maxlength="200" placeholder="输入人名、事情或一句话"><button type="submit" class="revision-action">查找</button></div></form>
-    <p class="hint">聊天也会留在这里，不需要修改笔记。用户的原话和陪伴者的回复分别保留。</p>
+  <header class="revision-head"><div><h2 id="revisionHeading"><span data-i18n="来路">来路</span><span class="revision-subtitle" data-i18n="你们一起走过的记录">你们一起走过的记录</span></h2><p class="revision-intro" data-i18n="回看相处中的对话，或找回笔记之前的样子。这里只属于当前陪伴者。">回看相处中的对话，或找回笔记之前的样子。这里只属于当前陪伴者。</p><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭来路" data-i18n-aria="关闭来路" data-i18n="返回写作">返回写作</button></header>
+  <nav class="companion-history-tabs" aria-label="来路内容" data-i18n-aria="来路内容"><button id="historyRevisions" aria-pressed="true" data-i18n="笔记修改">笔记修改</button><button id="historyConversations" aria-pressed="false" data-i18n="相处记录">相处记录</button><button id="historyExternal" aria-pressed="false" data-i18n="工具经历">工具经历</button></nav>
+  <div class="revision-layout"><nav id="revisionList" aria-label="修订时间线" data-i18n-aria="修订时间线"></nav><section id="revisionDetail" aria-label="修订详情" data-i18n-aria="修订详情" aria-live="polite"></section></div>
+  <section id="companionHistory" hidden aria-label="相处记录" data-i18n-aria="相处记录">
+    <form id="companionHistorySearch"><label for="companionHistoryQuery" data-i18n="找一段共同经历">找一段共同经历</label><div class="row"><input id="companionHistoryQuery" type="search" maxlength="200" placeholder="输入人名、事情或一句话" data-i18n-placeholder="输入人名、事情或一句话"><button type="submit" class="revision-action" data-i18n="查找">查找</button></div></form>
+    <p class="hint" data-i18n="聊天也会留在这里，不需要修改笔记。用户的原话和陪伴者的回复分别保留。">聊天也会留在这里，不需要修改笔记。用户的原话和陪伴者的回复分别保留。</p>
     <div id="companionHistoryRows" aria-live="polite"></div>
   </section>
-  <section id="externalHistory" hidden aria-label="工具经历"><form id="externalHistorySearch"><label for="externalHistoryQuery">找一次工具经历</label><div class="row"><input id="externalHistoryQuery" type="search" maxlength="200" placeholder="搜索技能、命令或执行结果"><button class="revision-action" type="submit">查找</button></div></form><p class="hint">这里保存当前陪伴者的技能、独立命令和执行结果。</p><div id="externalHistoryRows" aria-live="polite"></div></section>
-  <footer class="revision-foot">这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。</footer>
+  <section id="externalHistory" hidden aria-label="工具经历" data-i18n-aria="工具经历"><form id="externalHistorySearch"><label for="externalHistoryQuery" data-i18n="找一次工具经历">找一次工具经历</label><div class="row"><input id="externalHistoryQuery" type="search" maxlength="200" placeholder="搜索技能、命令或执行结果" data-i18n-placeholder="搜索技能、命令或执行结果"><button class="revision-action" type="submit" data-i18n="查找">查找</button></div></form><p class="hint" data-i18n="这里保存当前陪伴者的技能、独立命令和执行结果。">这里保存当前陪伴者的技能、独立命令和执行结果。</p><div id="externalHistoryRows" aria-live="polite"></div></section>
+  <footer class="revision-foot" data-i18n="这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。">这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。</footer>
 </dialog>
 
 <!-- 历史笔记面板：列表 / 加载 / 删除 -->
-<div class="notes-panel" id="notesPanel" role="dialog" aria-label="历史笔记">
+<div class="notes-panel" id="notesPanel" role="dialog" aria-label="历史笔记" data-i18n-aria="历史笔记">
   <div class="notes-head">
-    <h3>历史笔记</h3>
-    <input id="notesFilter" placeholder="按标题筛选…" spellcheck="false" />
+    <h3 data-i18n="历史笔记">历史笔记</h3>
+    <input id="notesFilter" placeholder="按标题筛选…" data-i18n-placeholder="按标题筛选…" spellcheck="false" />
   </div>
   <div class="notes-list" id="notesList"></div>
-  <div class="notes-foot">点击加载到工作区；删除需二次确认，当前笔记不可删。</div>
+  <div class="notes-foot" data-i18n="点击加载到工作区；删除需二次确认，当前笔记不可删。">点击加载到工作区；删除需二次确认，当前笔记不可删。</div>
 </div>
 
-<aside id="materialsPanel" class="materials-panel" aria-label="资料与任务" hidden>
-  <div id="materialsResize" class="materials-resize" role="separator" tabindex="0" aria-label="调整资料侧栏宽度"></div>
-  <header class="materials-head"><h2>资料、任务与工具</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" aria-label="收起资料与任务">›</button></header>
-  <nav class="materials-tabs" aria-label="侧栏内容"><button id="materialsTab" aria-pressed="true">资料库</button><button id="tasksTab" aria-pressed="false">任务 <span id="taskUnread"></span></button><button id="skillsTab" aria-pressed="false">技能库</button><button id="commandsTab" aria-pressed="false">命令工具</button></nav>
+<aside id="materialsPanel" class="materials-panel" aria-label="资料与任务" data-i18n-aria="资料与任务" hidden>
+  <div id="materialsResize" class="materials-resize" role="separator" tabindex="0" aria-label="调整资料侧栏宽度" data-i18n-aria="调整资料侧栏宽度"></div>
+  <header class="materials-head"><h2 data-i18n="资料、任务与工具">资料、任务与工具</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" data-i18n-title="收起侧栏" aria-label="收起资料与任务" data-i18n-aria="收起资料与任务">›</button></header>
+  <nav class="materials-tabs" aria-label="侧栏内容" data-i18n-aria="侧栏内容"><button id="materialsTab" aria-pressed="true" data-i18n="资料库">资料库</button><button id="tasksTab" aria-pressed="false"><span data-i18n="任务">任务</span> <span id="taskUnread"></span></button><button id="skillsTab" aria-pressed="false" data-i18n="技能库">技能库</button><button id="commandsTab" aria-pressed="false" data-i18n="命令工具">命令工具</button></nav>
   <p id="materialsStatus" class="materials-status" role="status"></p>
-  <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" placeholder="搜索资料与成果…"><button id="materialsRefresh" title="刷新资料列表" aria-label="刷新资料列表"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i></button><button id="materialsUpload" title="上传图片、MD、EPUB、PDF、ZIP" aria-label="上传参考资料">＋</button></div><div id="materialsList"></div></section>
+  <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" data-i18n-aria="搜索资料" placeholder="搜索资料与成果…" data-i18n-placeholder="搜索资料与成果…"><button id="materialsRefresh" title="刷新资料列表" data-i18n-title="刷新资料列表" aria-label="刷新资料列表" data-i18n-aria="刷新资料列表"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i></button><button id="materialsUpload" title="上传图片、MD、EPUB、PDF、ZIP" data-i18n-title="上传图片、MD、EPUB、PDF、ZIP" aria-label="上传参考资料" data-i18n-aria="上传参考资料">＋</button></div><div id="materialsList"></div></section>
   <section id="commandsListView" class="materials-view" hidden><div id="commandsBody" aria-live="polite"></div></section>
   <section id="skillsListView" class="materials-view" hidden><div id="skillsBody" aria-live="polite"></div></section>
-  <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span>这篇的预先安排</span><button id="taskNew">＋ 添加任务</button></div><label class="task-check"><input id="taskAllowAIWake" type="checkbox">允许陪伴者为本篇安排唤醒</label><p class="materials-help">默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。</p><div id="tasksList"></div></section>
+  <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span data-i18n="这篇的预先安排">这篇的预先安排</span><button id="taskNew" data-i18n="＋ 添加任务">＋ 添加任务</button></div><label class="task-check"><input id="taskAllowAIWake" type="checkbox"><span data-i18n="允许陪伴者为本篇安排唤醒">允许陪伴者为本篇安排唤醒</span></label><p class="materials-help" data-i18n="默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。">默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。</p><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>
-    <h3 id="taskFormTitle">预先安排的任务</h3><p id="taskParent" class="materials-help" hidden></p><label>任务名称<input name="title" maxlength="120" required placeholder="例如：整理红学研究资料"></label>
-    <label>要做什么<textarea name="instruction" maxlength="6000" rows="5" required placeholder="说明问题、希望得到的成果和范围。"></textarea></label>
-    <label>由谁执行<select name="execution_mode"><option value="background">独立后台执行者 · 成果留在资料库</option><option value="wake">唤醒本篇陪伴者 · 延续原讨论</option></select></label>
-    <label class="task-check" id="taskNotifyLabel"><input type="checkbox" name="notify">后台完成后，唤醒本篇陪伴者回应</label>
-    <fieldset><legend id="taskReferencesLegend">允许使用的资料（最多8份）</legend><div id="taskReferences"></div></fieldset>
-    <label class="task-check"><input type="checkbox" name="web" checked>允许搜索和读取公开网页</label>
-    <label>Google 模型<select name="model" required></select></label><label>思考等级<select name="effort"><option value="">模型默认</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label>
-    <label>执行方式<select name="when"><option value="draft">先保存，稍后执行</option><option value="now">立即执行</option><option value="schedule">指定时间（单次）</option><option value="daily">每天</option><option value="weekly">每周</option></select></label><label id="taskTimeLabel" hidden>执行时间（本机时区）<input type="datetime-local" name="due"></label>
-    <div id="taskRecurrence" hidden><label id="taskWeekday" hidden>星期<select name="weekday"><option value="1">星期一</option><option value="2">星期二</option><option value="3">星期三</option><option value="4">星期四</option><option value="5">星期五</option><option value="6">星期六</option><option value="0">星期日</option></select></label><label>时间<input type="time" name="time" value="09:00"></label><label>时区<input name="timezone" placeholder="Asia/Shanghai" maxlength="80"></label><p class="materials-help">每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。</p></div>
-    <label>错过执行时间<select name="missed"><option value="skip">跳过，保留记录</option><option value="catch_up">恢复后只补执行一次</option><option value="ask">等我确认后补执行</option></select></label>
-    <details class="task-history"><summary>执行预算</summary><label>累计执行时限（分钟）<input name="minutes" type="number" min="1" max="10" value="10" required></label><label>模型请求上限（含重试）<input name="rounds" type="number" min="1" max="9" value="9" required></label><label>每次请求最多输出 token<input name="tokens" type="number" min="512" max="16384" value="16384" required></label><p class="materials-help">最多16次工具调用。这些是执行上限，不是精确的费用预算；模型与搜索可能消耗额度。</p></details>
-    <p class="materials-help">后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，有值得留下的想法时写入本篇专属页，不改你的页、不替你翻页。每篇24小时最多6次唤醒；写作、输入、查看专属页或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。</p>
-    <div class="materials-actions"><button type="button" id="taskFormBack">返回任务</button><button type="submit" id="taskSave">保存任务</button></div>
+    <h3 id="taskFormTitle">预先安排的任务</h3><p id="taskParent" class="materials-help" hidden></p><label><span data-i18n="任务名称">任务名称</span><input name="title" maxlength="120" required placeholder="例如：整理红学研究资料" data-i18n-placeholder="例如：整理红学研究资料"></label>
+    <label><span data-i18n="要做什么">要做什么</span><textarea name="instruction" maxlength="6000" rows="5" required placeholder="说明问题、希望得到的成果和范围。" data-i18n-placeholder="说明问题、希望得到的成果和范围。"></textarea></label>
+    <label><span data-i18n="由谁执行">由谁执行</span><select name="execution_mode"><option value="background" data-i18n="独立后台执行者 · 成果留在资料库">独立后台执行者 · 成果留在资料库</option><option value="wake" data-i18n="唤醒本篇陪伴者 · 延续原讨论">唤醒本篇陪伴者 · 延续原讨论</option></select></label>
+    <label class="task-check" id="taskNotifyLabel"><input type="checkbox" name="notify"><span data-i18n="后台完成后，唤醒本篇陪伴者回应">后台完成后，唤醒本篇陪伴者回应</span></label>
+    <fieldset><legend id="taskReferencesLegend" data-i18n="允许使用的资料（最多8份）">允许使用的资料（最多8份）</legend><div id="taskReferences"></div></fieldset>
+    <label class="task-check"><input type="checkbox" name="web" checked><span data-i18n="允许搜索和读取公开网页">允许搜索和读取公开网页</span></label>
+    <label><span data-i18n="Google 模型">Google 模型</span><select name="model" required></select></label><label><span data-i18n="思考等级">思考等级</span><select name="effort"><option value="" data-i18n="模型默认">模型默认</option><option value="low" data-i18n="低">低</option><option value="medium" data-i18n="中">中</option><option value="high" data-i18n="高">高</option></select></label>
+    <label><span data-i18n="执行方式">执行方式</span><select name="when"><option value="draft" data-i18n="先保存，稍后执行">先保存，稍后执行</option><option value="now" data-i18n="立即执行">立即执行</option><option value="schedule" data-i18n="指定时间（单次）">指定时间（单次）</option><option value="daily" data-i18n="每天">每天</option><option value="weekly" data-i18n="每周">每周</option></select></label><label id="taskTimeLabel" hidden><span data-i18n="执行时间（本机时区）">执行时间（本机时区）</span><input type="datetime-local" name="due"></label>
+    <div id="taskRecurrence" hidden><label id="taskWeekday" hidden><span data-i18n="星期">星期</span><select name="weekday"><option value="1" data-i18n="星期一">星期一</option><option value="2" data-i18n="星期二">星期二</option><option value="3" data-i18n="星期三">星期三</option><option value="4" data-i18n="星期四">星期四</option><option value="5" data-i18n="星期五">星期五</option><option value="6" data-i18n="星期六">星期六</option><option value="0" data-i18n="星期日">星期日</option></select></label><label><span data-i18n="时间">时间</span><input type="time" name="time" value="09:00"></label><label><span data-i18n="时区">时区</span><input name="timezone" placeholder="Asia/Shanghai" maxlength="80"></label><p class="materials-help" data-i18n="每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。">每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。</p></div>
+    <label><span data-i18n="错过执行时间">错过执行时间</span><select name="missed"><option value="skip" data-i18n="跳过，保留记录">跳过，保留记录</option><option value="catch_up" data-i18n="恢复后只补执行一次">恢复后只补执行一次</option><option value="ask" data-i18n="等我确认后补执行">等我确认后补执行</option></select></label>
+    <details class="task-history"><summary data-i18n="执行预算">执行预算</summary><label><span data-i18n="累计执行时限（分钟）">累计执行时限（分钟）</span><input name="minutes" type="number" min="1" max="10" value="10" required></label><label><span data-i18n="模型请求上限（含重试）">模型请求上限（含重试）</span><input name="rounds" type="number" min="1" max="9" value="9" required></label><label><span data-i18n="每次请求最多输出 token">每次请求最多输出 token</span><input name="tokens" type="number" min="512" max="16384" value="16384" required></label><p class="materials-help" data-i18n="最多16次工具调用。这些是执行上限，不是精确的费用预算；模型与搜索可能消耗额度。">最多16次工具调用。这些是执行上限，不是精确的费用预算；模型与搜索可能消耗额度。</p></details>
+    <p class="materials-help" data-i18n="后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，有值得留下的想法时写入本篇专属页，不改你的页、不替你翻页。每篇24小时最多6次唤醒；写作、输入、查看专属页或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。">后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，有值得留下的想法时写入本篇专属页，不改你的页、不替你翻页。每篇24小时最多6次唤醒；写作、输入、查看专属页或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。</p>
+    <div class="materials-actions"><button type="button" id="taskFormBack" data-i18n="返回任务">返回任务</button><button type="submit" id="taskSave" data-i18n="保存任务">保存任务</button></div>
   </form>
   <section id="taskRunView" class="materials-view" hidden></section>
 </aside>
-<button id="materialsReopen" class="materials-reopen" type="button" title="展开资料与任务" aria-label="展开资料与任务" aria-controls="materialsPanel" aria-expanded="false">‹</button>
-<aside id="referenceReader" class="reference-reader" aria-label="参考资料阅读区" hidden>
-  <header class="reader-head"><div><button id="readerBack" class="reader-back" type="button" aria-label="返回资料库列表">← 资料库</button><h2 id="readerTitle"></h2><p id="readerMeta"></p></div></header>
-  <nav class="reader-nav" aria-label="阅读导航"><select id="readerDocument" aria-label="选择资料"></select><button id="readerStart" title="回到这份资料的开头">回到开头</button></nav><div id="readerTaskActions" class="materials-actions" hidden></div>
+<button id="materialsReopen" class="materials-reopen" type="button" title="展开资料与任务" data-i18n-title="展开资料与任务" aria-label="展开资料与任务" data-i18n-aria="展开资料与任务" aria-controls="materialsPanel" aria-expanded="false">‹</button>
+<aside id="referenceReader" class="reference-reader" aria-label="参考资料阅读区" data-i18n-aria="参考资料阅读区" hidden>
+  <header class="reader-head"><div><button id="readerBack" class="reader-back" type="button" aria-label="返回资料库列表" data-i18n-aria="返回资料库列表" data-i18n="← 资料库">← 资料库</button><h2 id="readerTitle"></h2><p id="readerMeta"></p></div></header>
+  <nav class="reader-nav" aria-label="阅读导航" data-i18n-aria="阅读导航"><select id="readerDocument" aria-label="选择资料" data-i18n-aria="选择资料"></select><button id="readerStart" title="回到这份资料的开头" data-i18n-title="回到这份资料的开头" data-i18n="回到开头">回到开头</button></nav><div id="readerTaskActions" class="materials-actions" hidden></div>
   <div id="readerSearchBar" class="reader-search" hidden>
-    <input id="readerSearchInput" type="search" placeholder="搜索原文（Enter 跳下一处）" aria-label="搜索资料原文" />
+    <input id="readerSearchInput" type="search" placeholder="搜索原文（Enter 跳下一处）" data-i18n-placeholder="搜索原文（Enter 跳下一处）" aria-label="搜索资料原文" data-i18n-aria="搜索资料原文" />
     <span id="readerSearchCount" aria-live="polite"></span>
-    <button id="readerSearchPrev" type="button" title="上一处（Shift+Enter）">↑</button>
-    <button id="readerSearchNext" type="button" title="下一处（Enter）">↓</button>
-    <button id="readerSearchClose" type="button" title="清除搜索（Esc）">×</button>
+    <button id="readerSearchPrev" type="button" title="上一处（Shift+Enter）" data-i18n-title="上一处（Shift+Enter）">↑</button>
+    <button id="readerSearchNext" type="button" title="下一处（Enter）" data-i18n-title="下一处（Enter）">↓</button>
+    <button id="readerSearchClose" type="button" title="清除搜索（Esc）" data-i18n-title="清除搜索（Esc）">×</button>
   </div>
   <div id="readerPdfControls" hidden></div>
-  <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文"></article>
+  <article id="readerContent" class="reader-content" tabindex="0" aria-label="资料原文" data-i18n-aria="资料原文"></article>
   <footer class="reader-foot"><span id="readerLocation"></span><span id="readerStatus" role="status"></span></footer>
 </aside>
 <div class="page">
-  <nav class="note-page-nav" aria-label="笔记翻页"><button id="notePagePrevious" aria-label="上一页" title="上一页">↑</button><span id="notePageNumber" aria-live="polite">1 / 1</span><button id="notePageNext" aria-label="下一张空白页" title="下一张空白页">↓</button></nav>
+  <nav class="note-page-nav" aria-label="笔记翻页" data-i18n-aria="笔记翻页"><button id="notePagePrevious" aria-label="上一页" data-i18n-aria="上一页" title="上一页" data-i18n-title="上一页">↑</button><span id="notePageNumber" aria-live="polite">1 / 1</span><button id="notePageNext" aria-label="下一张空白页" data-i18n-aria="下一张空白页" title="下一张空白页" data-i18n-title="下一张空白页">↓</button></nav>
   <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->
 </div>
 <div id="backlinks"></div>
 
 <!-- 悬浮气泡：收起时是圆球，展开是面板，可拖到任何位置 -->
-<div class="orb" id="orb" title="打开对话" role="button" tabindex="0" aria-label="打开对话">
+<div class="orb" id="orb" title="打开对话" data-i18n-title="打开对话" role="button" tabindex="0" aria-label="打开对话" data-i18n-aria="打开对话">
   <svg class="conversation-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 3v-3a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8M8 13h5"/></svg>
   <span class="new-dot"></span>
-  <span class="orb-tip">打开对话</span>
+  <span class="orb-tip" data-i18n="打开对话">打开对话</span>
 </div>
 
 <div class="bubble" id="bubble">
   <div class="b-head" id="dragHandle">
     <span class="b-name" hidden></span>
-    <span class="b-activity" id="bActivity" title="正在回应" aria-label="正在回应" hidden></span>
+    <span class="b-activity" id="bActivity" title="正在回应" data-i18n-title="正在回应" aria-label="正在回应" data-i18n-aria="正在回应" hidden></span>
     <span class="b-watch" id="bWatch">陪你写 · 正在加载笔记…</span>
-    <button class="b-min" id="refreshBtn" title="在新会话里重新阅读当前页" aria-label="在新会话里重新阅读当前页"><i class="ph ph-arrows-clockwise"></i></button>
-    <button class="b-min" id="minBtn" title="收起"><i class="ph ph-caret-double-right"></i></button>
+    <button class="b-min" id="refreshBtn" title="在新会话里重新阅读当前页" data-i18n-title="在新会话里重新阅读当前页" aria-label="在新会话里重新阅读当前页" data-i18n-aria="在新会话里重新阅读当前页"><i class="ph ph-arrows-clockwise"></i></button>
+    <button class="b-min" id="minBtn" title="收起" data-i18n-title="收起"><i class="ph ph-caret-double-right"></i></button>
   </div>
-  <div class="b-ref" id="bRef" role="group" aria-label="正在讨论的原文">
+  <div class="b-ref" id="bRef" role="group" aria-label="正在讨论的原文" data-i18n-aria="正在讨论的原文">
     <i class="ph ph-quotes-fill" aria-hidden="true" style="color:var(--accent); font-size:12px;"></i>
-    <button class="r-text" id="bRefText" title="回到原文"></button>
-    <button class="r-x" id="bRefX" title="移除引用" aria-label="移除引用"><i class="ph ph-x" aria-hidden="true"></i></button>
+    <button class="r-text" id="bRefText" title="回到原文" data-i18n-title="回到原文"></button>
+    <button class="r-x" id="bRefX" title="移除引用" data-i18n-title="移除引用" aria-label="移除引用" data-i18n-aria="移除引用"><i class="ph ph-x" aria-hidden="true"></i></button>
   </div>
   <div class="b-thread" id="bThread" role="log" aria-live="polite" aria-relevant="additions">
     <div class="b-empty" id="bEmpty">
-      <b>我在这里，你慢慢写。</b><br>
-      有半个想法也可以说给我听。选中一句话，点「说不清这里」，我们就从那里聊起。
+      <b data-i18n="我在这里，你慢慢写。">我在这里，你慢慢写。</b><br>
+      <span data-i18n="有半个想法也可以说给我听。选中一句话，点「说不清这里」，我们就从那里聊起。">有半个想法也可以说给我听。选中一句话，点「说不清这里」，我们就从那里聊起。</span>
     </div>
   </div>
-  <button class="agreement-strip" id="agreementBtn" aria-haspopup="dialog"><span>这篇的约定</span><span id="agreementPreview">此刻想写点什么…</span><span aria-hidden="true">↗</span></button>
-  <div class="reference-tray" id="referenceTray" aria-label="这篇的参考资料" hidden></div>
+  <button class="agreement-strip" id="agreementBtn" aria-haspopup="dialog"><span data-i18n="这篇的约定">这篇的约定</span><span id="agreementPreview">此刻想写点什么…</span><span aria-hidden="true">↗</span></button>
+  <div class="reference-tray" id="referenceTray" aria-label="这篇的参考资料" data-i18n-aria="这篇的参考资料" hidden></div>
   <div class="reference-status" id="referenceStatus" role="status"></div>
   <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.epub,.pdf,.zip" multiple hidden />
   <div class="b-inputrow">
-    <button class="icon-btn attach-btn" id="attachBtn" title="添加图片、MD、EPUB 或 PDF；发送时相关内容会交给模型" aria-label="添加参考资料"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-7 13 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <textarea id="bInput" rows="1" aria-label="给助手留言" placeholder="说一句，或者继续写你的"></textarea>
-    <button class="b-send" id="bSend" title="发送" aria-label="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
+    <button class="icon-btn attach-btn" id="attachBtn" title="添加图片、MD、EPUB 或 PDF；发送时相关内容会交给模型" data-i18n-title="添加图片、MD、EPUB 或 PDF；发送时相关内容会交给模型" aria-label="添加参考资料" data-i18n-aria="添加参考资料"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-7 13 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <textarea id="bInput" rows="1" aria-label="给助手留言" data-i18n-aria="给助手留言" placeholder="说一句，或者继续写你的" data-i18n-placeholder="说一句，或者继续写你的"></textarea>
+    <button class="b-send" id="bSend" title="发送" data-i18n-title="发送" aria-label="发送" data-i18n-aria="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
   </div>
-  <div class="resize-h" id="resizeH" title="拖拽右下角调整大小" role="separator" tabindex="0" aria-label="调整助手窗口大小">
+  <div class="resize-h" id="resizeH" title="拖拽右下角调整大小" data-i18n-title="拖拽右下角调整大小" role="separator" tabindex="0" aria-label="调整助手窗口大小" data-i18n-aria="调整助手窗口大小">
     <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M9.5 1.5 L1.5 9.5 M9.5 6 L6 9.5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>
   </div>
 </div>
 
-<div class="sel-btn" id="selBtn" role="group" aria-label="与助手聊选中文字"><button id="selChatBtn"><i class="ph ph-chats-circle" aria-hidden="true"></i>聊聊这句</button><button id="selUnclearBtn" title="带着选中文字一起想，这一轮不改正文">说不清这里</button></div>
+<div class="sel-btn" id="selBtn" role="group" aria-label="与助手聊选中文字" data-i18n-aria="与助手聊选中文字"><button id="selChatBtn"><i class="ph ph-chats-circle" aria-hidden="true"></i><span data-i18n="聊聊这句">聊聊这句</span></button><button id="selUnclearBtn" title="带着选中文字一起想，这一轮不改正文" data-i18n-title="带着选中文字一起想，这一轮不改正文" data-i18n="说不清这里">说不清这里</button></div>
 
 <dialog id="agreementDialog" aria-labelledby="agreementHeading">
   <form id="agreementForm">
-    <header class="revision-head"><div><span class="eyebrow">一起写下去</span><h2 id="agreementHeading">这篇的约定</h2><p id="agreementNote"></p></div><button type="button" class="icon-btn" id="agreementClose" aria-label="关闭约定">×</button></header>
+    <header class="revision-head"><div><span class="eyebrow" data-i18n="一起写下去">一起写下去</span><h2 id="agreementHeading" data-i18n="这篇的约定">这篇的约定</h2><p id="agreementNote"></p></div><button type="button" class="icon-btn" id="agreementClose" aria-label="关闭约定" data-i18n-aria="关闭约定">×</button></header>
     <div class="agreement-fields">
-      <p class="agreement-hint">我们围绕这些一起写。留空或还没想好都可以，对话中也能随时调整。</p>
-      <label>此刻想写点什么<textarea name="writing_now" maxlength="600" rows="2" placeholder="哪怕只有半个想法，也可以先放在这里。"></textarea></label>
-      <label>写这篇笔记的意图<textarea name="writing_intent" maxlength="600" rows="2" placeholder="例如：弄清自己的看法，暂时不急着下结论。"></textarea></label>
-      <label><span id="agreementRoleLabel">我需要你做什么</span><input name="companion_role" maxlength="600" autocomplete="off" aria-describedby="agreementRoleHelp" placeholder="选择下方陪伴方式，或自己填写" /></label>
+      <p class="agreement-hint" data-i18n="我们围绕这些一起写。留空或还没想好都可以，对话中也能随时调整。">我们围绕这些一起写。留空或还没想好都可以，对话中也能随时调整。</p>
+      <label><span data-i18n="此刻想写点什么">此刻想写点什么</span><textarea name="writing_now" maxlength="600" rows="2" placeholder="哪怕只有半个想法，也可以先放在这里。" data-i18n-placeholder="哪怕只有半个想法，也可以先放在这里。"></textarea></label>
+      <label><span data-i18n="写这篇笔记的意图">写这篇笔记的意图</span><textarea name="writing_intent" maxlength="600" rows="2" placeholder="例如：弄清自己的看法，暂时不急着下结论。" data-i18n-placeholder="例如：弄清自己的看法，暂时不急着下结论。"></textarea></label>
+      <label><span id="agreementRoleLabel">我需要你做什么</span><input name="companion_role" maxlength="600" autocomplete="off" aria-describedby="agreementRoleHelp" placeholder="选择下方陪伴方式，或自己填写" data-i18n-placeholder="选择下方陪伴方式，或自己填写" /></label>
       <div class="agreement-role-chips" id="agreementRoles"></div>
-      <p id="agreementRoleHelp" class="agreement-hint">选择一种陪伴方式，或直接写下你的需要。</p>
-      <details id="agreementLegacy" hidden><summary>此前的约定</summary><p id="agreementLegacyText" class="agreement-hint" style="white-space:pre-wrap"></p></details>
+      <p id="agreementRoleHelp" class="agreement-hint" data-i18n="选择一种陪伴方式，或直接写下你的需要。">选择一种陪伴方式，或直接写下你的需要。</p>
+      <details id="agreementLegacy" hidden><summary data-i18n="此前的约定">此前的约定</summary><p id="agreementLegacyText" class="agreement-hint" style="white-space:pre-wrap"></p></details>
       <p id="agreementStatus" class="agreement-hint" role="status"></p>
-      <button type="button" id="agreementTasks" class="agreement-tasks">预先安排的任务 <span id="agreementTaskCount">查看与安排 →</span></button>
+      <button type="button" id="agreementTasks" class="agreement-tasks"><span data-i18n="预先安排的任务">预先安排的任务</span> <span id="agreementTaskCount">查看与安排 →</span></button>
     </div>
-    <footer class="agreement-foot"><button type="button" id="agreementReload" class="history-btn">重新读取</button><button type="submit" id="agreementSave" class="history-btn">保存约定</button></footer>
+    <footer class="agreement-foot"><button type="button" id="agreementReload" class="history-btn" data-i18n="重新读取">重新读取</button><button type="submit" id="agreementSave" class="history-btn" data-i18n="保存约定">保存约定</button></footer>
   </form>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<div class="log-panel" id="logPanel" role="dialog" aria-label="运行日志" aria-modal="false">
+<div class="log-panel" id="logPanel" role="dialog" aria-label="运行日志" data-i18n-aria="运行日志" aria-modal="false">
   <div class="lp-head">
-    <span>运行日志（最近200条，含模型请求/响应/错误）</span>
-    <button class="lp-btn" id="logClear">清空</button>
-    <button class="lp-btn" id="logCopy">复制全部</button>
-    <button class="lp-btn" id="logClose">关闭</button>
+    <span data-i18n="运行日志（最近200条，含模型请求/响应/错误）">运行日志（最近200条，含模型请求/响应/错误）</span>
+    <button class="lp-btn" id="logClear" data-i18n="清空">清空</button>
+    <button class="lp-btn" id="logCopy" data-i18n="复制全部">复制全部</button>
+    <button class="lp-btn" id="logClose" data-i18n="关闭">关闭</button>
   </div>
   <pre id="logPanelBody"></pre>
 </div>
 
-<div class="settings" id="settings" role="dialog" aria-label="设置" aria-modal="false">
+<div class="settings" id="settings" role="dialog" aria-label="设置" data-i18n-aria="设置" aria-modal="false">
   <div class="settings-view open" id="settingsHome">
-    <div class="settings-head"><h3>设置</h3></div>
+    <div class="settings-head"><h3 data-i18n="设置">设置</h3></div>
     <div class="settings-home">
       <button class="settings-item" data-settings-view="model">
-        <i class="ph ph-cpu"></i><span>模型参数<small>接口地址、API Key 与模型</small></span><i class="ph ph-caret-right"></i>
+        <i class="ph ph-cpu"></i><span><span data-i18n="模型参数">模型参数</span><small data-i18n="接口地址、API Key 与模型">接口地址、API Key 与模型</small></span><i class="ph ph-caret-right"></i>
       </button>
       <button class="settings-item" data-settings-view="memory">
-        <i class="ph ph-brain"></i><span>长期记忆<small>只属于当前陪伴者，同本笔记跨页延续</small></span><i class="ph ph-caret-right"></i>
+        <i class="ph ph-brain"></i><span><span data-i18n="长期记忆">长期记忆</span><small data-i18n="只属于当前陪伴者，同本笔记跨页延续">只属于当前陪伴者，同本笔记跨页延续</small></span><i class="ph ph-caret-right"></i>
       </button>
       <button class="settings-item" data-settings-view="theme">
-        <i class="ph ph-palette"></i><span>外观<small>纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
+        <i class="ph ph-palette"></i><span><span data-i18n="外观">外观</span><small data-i18n="纸白 · 米黄书页 · 青竹 · 夜读">纸白 · 米黄书页 · 青竹 · 夜读</small></span><i class="ph ph-caret-right"></i>
       </button>
       <div class="settings-item" id="localeRow" title="切换界面语言（中文 / English）" data-i18n-title="切换界面语言（中文 / English）">
         <i class="ph ph-globe" aria-hidden="true"></i><span data-i18n="界面语言">界面语言</span>
         <span class="locale-opts"><button id="localeZhBtn" class="pill-toggle" aria-pressed="true">中文</button><button id="localeEnBtn" class="pill-toggle" aria-pressed="false">English</button></span>
       </div>
-      <div class="settings-item" id="reviewRow" title="点击整行或开关切换修改预览">
-        <i class="ph ph-eye"></i><span>修改先预览<small>助手的修改先呈现，应用后才生效</small></span>
-        <button id="reviewToggle" class="pill-toggle" title="切换修改预览">开</button>
+      <div class="settings-item" id="reviewRow" title="点击整行或开关切换修改预览" data-i18n-title="点击整行或开关切换修改预览">
+        <i class="ph ph-eye"></i><span><span data-i18n="修改先预览">修改先预览</span><small data-i18n="助手的修改先呈现，应用后才生效">助手的修改先呈现，应用后才生效</small></span>
+        <button id="reviewToggle" class="pill-toggle" title="切换修改预览" data-i18n-title="切换修改预览" data-i18n="开">开</button>
       </div>
       <button class="settings-item" data-settings-view="persona">
-        <i class="ph ph-user-circle"></i><span>名字与性格<small>它的名字、性格与陪伴角色</small></span><i class="ph ph-caret-right"></i>
+        <i class="ph ph-user-circle"></i><span><span data-i18n="名字与性格">名字与性格</span><small data-i18n="它的名字、性格与陪伴角色">它的名字、性格与陪伴角色</small></span><i class="ph ph-caret-right"></i>
       </button>
       <div class="settings-utilities">
-        <button class="settings-item" id="guideSettings" title="从第一句话，到自己的作品"><i class="ph ph-book-open" aria-hidden="true"></i><span>使用指南</span></button>
-        <button class="settings-item" id="adminSettings" title="成员令牌 · 数据与备份" hidden><i class="ph ph-shield-check" aria-hidden="true"></i><span>管理员入口</span></button>
+        <button class="settings-item" id="guideSettings" title="从第一句话，到自己的作品" data-i18n-title="从第一句话，到自己的作品"><i class="ph ph-book-open" aria-hidden="true"></i><span data-i18n="使用指南">使用指南</span></button>
+        <button class="settings-item" id="adminSettings" title="成员令牌 · 数据与备份" data-i18n-title="成员令牌 · 数据与备份" hidden><i class="ph ph-shield-check" aria-hidden="true"></i><span data-i18n="管理员入口">管理员入口</span></button>
       </div>
     </div>
   </div>
   <div class="settings-view" id="settingsModel">
-    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>模型参数</h3></div>
-    <label for="cfgProvider">接入方式</label>
-    <select id="cfgProvider"><option value="openai">API Key（OpenAI 兼容）</option><option value="antigravity">Google Antigravity（OAuth）</option></select>
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="模型参数">模型参数</h3></div>
+    <label for="cfgProvider" data-i18n="接入方式">接入方式</label>
+    <select id="cfgProvider"><option value="openai" data-i18n="API Key（OpenAI 兼容）">API Key（OpenAI 兼容）</option><option value="antigravity" data-i18n="Google Antigravity（OAuth）">Google Antigravity（OAuth）</option></select>
     <div id="apiKeySettings">
-    <label>接口地址（OpenAI 兼容）</label>
+    <label data-i18n="接口地址（OpenAI 兼容）">接口地址（OpenAI 兼容）</label>
     <input id="cfgBase" placeholder="https://api.minimax.cn/v1">
     <label>API Key</label>
-    <input id="cfgKey" type="password" placeholder="eyJ...或 sk-...">
-    <label>模型</label>
+    <input id="cfgKey" type="password" placeholder="eyJ...或 sk-..." data-i18n-placeholder="eyJ...或 sk-...">
+    <label data-i18n="模型">模型</label>
     <input id="cfgModel" placeholder="MiniMax-M3">
-    <div class="hint">未配置时不会调用模型。模型配置保存在当前账号中，重新登录后自动恢复。</div>
-    <div class="hint">生图固定使用 Google Gemini。可在上方切换到 Google Antigravity 完成授权，再切回此处保留当前聊天模型。</div>
+    <div class="hint" data-i18n="未配置时不会调用模型。模型配置保存在当前账号中，重新登录后自动恢复。">未配置时不会调用模型。模型配置保存在当前账号中，重新登录后自动恢复。</div>
+    <div class="hint" data-i18n="生图固定使用 Google Gemini。可在上方切换到 Google Antigravity 完成授权，再切回此处保留当前聊天模型。">生图固定使用 Google Gemini。可在上方切换到 Google Antigravity 完成授权，再切回此处保留当前聊天模型。</div>
     </div>
     <div id="antigravitySettings" hidden>
-      <p class="hint" id="agStatus" role="status" aria-live="polite">尚未连接 Google。</p>
-      <div class="row"><button id="agLogin">登录 Google</button><button id="agLogout" hidden>断开连接</button></div>
+      <p class="hint" id="agStatus" role="status" aria-live="polite" data-i18n="尚未连接 Google。">尚未连接 Google。</p>
+      <div class="row"><button id="agLogin" data-i18n="登录 Google">登录 Google</button><button id="agLogout" hidden data-i18n="断开连接">断开连接</button></div>
       <div id="agPending" hidden>
-        <a id="agAuthLink" target="_blank" rel="noopener noreferrer">打开 Google 授权页</a>
-        <div class="hint">授权完成后会自动识别。若 localhost 无法连接、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。</div>
-        <label for="agCallback">回调地址</label><input id="agCallback" type="password" autocomplete="off" placeholder="http://localhost:51121/oauth-callback?…">
-        <div class="row"><button id="agComplete">完成授权</button></div>
+        <a id="agAuthLink" target="_blank" rel="noopener noreferrer" data-i18n="打开 Google 授权页">打开 Google 授权页</a>
+        <div class="hint" data-i18n="授权完成后会自动识别。若 localhost 无法连接、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。">授权完成后会自动识别。若 localhost 无法连接、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。</div>
+        <label for="agCallback" data-i18n="回调地址">回调地址</label><input id="agCallback" type="password" autocomplete="off" placeholder="http://localhost:51121/oauth-callback?…">
+        <div class="row"><button id="agComplete" data-i18n="完成授权">完成授权</button></div>
       </div>
-      <label for="agModel">Gemini 模型</label><select id="agModel"><option value="">登录后读取可用模型</option></select>
-      <div class="row"><button id="agRefresh">刷新模型列表</button></div>
-      <div class="hint">生图模型：gemini-3.1-flash-image（固定）。复用此 Google 账号，逐张生成，无需额外 API Key。</div>
-      <div class="hint">非 Google 官方集成，模型与额度取决于账号权限。首次授权会申请 Antigravity/Cloud Code、账号基本信息等权限，请在 Google 页面核对。令牌仅存桥接服务器，不读取 Pi 的登录信息。断开会删除并肩保存的凭据；如需撤销 Google 授权，请到 Google 账号权限页操作。</div>
+      <label for="agModel" data-i18n="Gemini 模型">Gemini 模型</label><select id="agModel"><option value="" data-i18n="登录后读取可用模型">登录后读取可用模型</option></select>
+      <div class="row"><button id="agRefresh" data-i18n="刷新模型列表">刷新模型列表</button></div>
+      <div class="hint" data-i18n="生图模型：gemini-3.1-flash-image（固定）。复用此 Google 账号，逐张生成，无需额外 API Key。">生图模型：gemini-3.1-flash-image（固定）。复用此 Google 账号，逐张生成，无需额外 API Key。</div>
+      <div class="hint" data-i18n="非 Google 官方集成，模型与额度取决于账号权限。首次授权会申请 Antigravity/Cloud Code、账号基本信息等权限，请在 Google 页面核对。令牌仅存桥接服务器，不读取 Pi 的登录信息。断开会删除并肩保存的凭据；如需撤销 Google 授权，请到 Google 账号权限页操作。">非 Google 官方集成，模型与额度取决于账号权限。首次授权会申请 Antigravity/Cloud Code、账号基本信息等权限，请在 Google 页面核对。令牌仅存桥接服务器，不读取 Pi 的登录信息。断开会删除并肩保存的凭据；如需撤销 Google 授权，请到 Google 账号权限页操作。</div>
     </div>
-    <label for="cfgThinking">思考等级（Thinking effort）</label>
-    <select id="cfgThinking"><option value="">默认 · 跟随模型</option><option value="low">低 · 更快响应</option><option value="medium">中 · 均衡</option><option value="high">高 · 深入思考</option></select>
-    <div class="hint">等级越高通常越慢。不改变语气或陪伴方式，不影响生图。兼容接口需支持 reasoning_effort；不支持时选默认。</div>
-    <label for="cfgSummaryMode">压缩模型</label>
-    <select id="cfgSummaryMode"><option value="inherit">沿用聊天模型</option><option value="custom">单独配置</option></select>
-    <div class="hint">用于当前聊天的阅读记忆分段整理。后台任务沿用各自的模型配置。</div>
+    <label for="cfgThinking" data-i18n="思考等级（Thinking effort）">思考等级（Thinking effort）</label>
+    <select id="cfgThinking"><option value="" data-i18n="默认 · 跟随模型">默认 · 跟随模型</option><option value="low" data-i18n="低 · 更快响应">低 · 更快响应</option><option value="medium" data-i18n="中 · 均衡">中 · 均衡</option><option value="high" data-i18n="高 · 深入思考">高 · 深入思考</option></select>
+    <div class="hint" data-i18n="等级越高通常越慢。不改变语气或陪伴方式，不影响生图。兼容接口需支持 reasoning_effort；不支持时选默认。">等级越高通常越慢。不改变语气或陪伴方式，不影响生图。兼容接口需支持 reasoning_effort；不支持时选默认。</div>
+    <label for="cfgSummaryMode" data-i18n="压缩模型">压缩模型</label>
+    <select id="cfgSummaryMode"><option value="inherit" data-i18n="沿用聊天模型">沿用聊天模型</option><option value="custom" data-i18n="单独配置">单独配置</option></select>
+    <div class="hint" data-i18n="用于当前聊天的阅读记忆分段整理。后台任务沿用各自的模型配置。">用于当前聊天的阅读记忆分段整理。后台任务沿用各自的模型配置。</div>
     <div id="cfgSummaryFields" hidden>
-      <label for="cfgSummaryProvider">压缩模型接入方式</label>
-      <select id="cfgSummaryProvider"><option value="openai">API Key（OpenAI 兼容）</option><option value="antigravity">已授权的 Google Antigravity</option></select>
+      <label for="cfgSummaryProvider" data-i18n="压缩模型接入方式">压缩模型接入方式</label>
+      <select id="cfgSummaryProvider"><option value="openai" data-i18n="API Key（OpenAI 兼容）">API Key（OpenAI 兼容）</option><option value="antigravity" data-i18n="已授权的 Google Antigravity">已授权的 Google Antigravity</option></select>
       <div id="cfgSummaryAPI">
-        <label for="cfgSummaryBase">接口地址（必填）</label><input id="cfgSummaryBase" type="url" placeholder="https://api.example.com/v1" autocomplete="off">
-        <label for="cfgSummaryKey">API Key（必填）</label><input id="cfgSummaryKey" type="password" autocomplete="off">
-        <label for="cfgSummaryModel">压缩模型 ID（必填）</label><input id="cfgSummaryModel" placeholder="填写服务提供的模型 ID" autocomplete="off">
+        <label for="cfgSummaryBase" data-i18n="接口地址（必填）">接口地址（必填）</label><input id="cfgSummaryBase" type="url" placeholder="https://api.example.com/v1" autocomplete="off">
+        <label for="cfgSummaryKey" data-i18n="API Key（必填）">API Key（必填）</label><input id="cfgSummaryKey" type="password" autocomplete="off">
+        <label for="cfgSummaryModel" data-i18n="压缩模型 ID（必填）">压缩模型 ID（必填）</label><input id="cfgSummaryModel" placeholder="填写服务提供的模型 ID" data-i18n-placeholder="填写服务提供的模型 ID" autocomplete="off">
       </div>
       <div id="cfgSummaryGoogle" hidden>
-        <p class="hint" id="cfgSummaryGoogleStatus" role="status">复用已连接的 Google 账号。</p>
-        <label for="cfgSummaryGoogleModel">可用压缩模型</label>
-        <select id="cfgSummaryGoogleModel"><option value="">读取模型列表后选择</option></select>
-        <div class="row"><button type="button" id="cfgSummaryRefresh">刷新可用模型</button></div>
+        <p class="hint" id="cfgSummaryGoogleStatus" role="status" data-i18n="复用已连接的 Google 账号。">复用已连接的 Google 账号。</p>
+        <label for="cfgSummaryGoogleModel" data-i18n="可用压缩模型">可用压缩模型</label>
+        <select id="cfgSummaryGoogleModel"><option value="" data-i18n="读取模型列表后选择">读取模型列表后选择</option></select>
+        <div class="row"><button type="button" id="cfgSummaryRefresh" data-i18n="刷新可用模型">刷新可用模型</button></div>
       </div>
-      <label for="cfgSummaryThinking">压缩时的思考等级</label>
-      <select id="cfgSummaryThinking"><option value="">默认 · 跟随模型</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select>
-      <div class="hint">待整理的历史分段会发送给此模型服务。配置随当前账号保存；整理失败不会自动切换服务。兼容接口不支持思考等级时请选择默认。</div>
+      <label for="cfgSummaryThinking" data-i18n="压缩时的思考等级">压缩时的思考等级</label>
+      <select id="cfgSummaryThinking"><option value="" data-i18n="默认 · 跟随模型">默认 · 跟随模型</option><option value="low" data-i18n="低">低</option><option value="medium" data-i18n="中">中</option><option value="high" data-i18n="高">高</option></select>
+      <div class="hint" data-i18n="待整理的历史分段会发送给此模型服务。配置随当前账号保存；整理失败不会自动切换服务。兼容接口不支持思考等级时请选择默认。">待整理的历史分段会发送给此模型服务。配置随当前账号保存；整理失败不会自动切换服务。兼容接口不支持思考等级时请选择默认。</div>
     </div>
     <label for="cfgTavilyKey">Tavily CLI · API Key</label>
-    <input id="cfgTavilyKey" type="password" autocomplete="off" placeholder="用于本地 tvly CLI 的搜索和网页提取">
-    <label for="cfgAnysearchKey">AnySearch 技能 · API Key（可选）</label>
-    <input id="cfgAnysearchKey" type="password" autocomplete="off" placeholder="留空使用服务方提供的匿名额度">
-    <div class="hint">Windows 版随包内置 tvly CLI、Python 运行时和 AnySearch 技能。AnySearch 请在“技能库”中启用，使用内置 Node 运行。两者仍需联网；Key 分别随当前账号保存在数据库。</div>
-    <div class="row"><button id="cfgSaveSearch" type="button">保存搜索 Key</button></div>
-    <div class="row"><button id="cfgCheckEnvironment" type="button">检查功能可用性</button></div>
+    <input id="cfgTavilyKey" type="password" autocomplete="off" placeholder="用于本地 tvly CLI 的搜索和网页提取" data-i18n-placeholder="用于本地 tvly CLI 的搜索和网页提取">
+    <label for="cfgAnysearchKey" data-i18n="AnySearch 技能 · API Key（可选）">AnySearch 技能 · API Key（可选）</label>
+    <input id="cfgAnysearchKey" type="password" autocomplete="off" placeholder="留空使用服务方提供的匿名额度" data-i18n-placeholder="留空使用服务方提供的匿名额度">
+    <div class="hint" data-i18n="Windows 版随包内置 tvly CLI、Python 运行时和 AnySearch 技能。AnySearch 请在“技能库”中启用，使用内置 Node 运行。两者仍需联网；Key 分别随当前账号保存在数据库。">Windows 版随包内置 tvly CLI、Python 运行时和 AnySearch 技能。AnySearch 请在“技能库”中启用，使用内置 Node 运行。两者仍需联网；Key 分别随当前账号保存在数据库。</div>
+    <div class="row"><button id="cfgSaveSearch" type="button" data-i18n="保存搜索 Key">保存搜索 Key</button></div>
+    <div class="row"><button id="cfgCheckEnvironment" type="button" data-i18n="检查功能可用性">检查功能可用性</button></div>
     <p class="hint" id="cfgEnvironmentStatus" role="status" style="white-space:pre-line"></p>
-    <div class="row"><button id="cfgSave">保存模型参数</button><button id="cfgReset">恢复示例笔记</button></div>
+    <div class="row"><button id="cfgSave" data-i18n="保存模型参数">保存模型参数</button><button id="cfgReset" data-i18n="恢复示例笔记">恢复示例笔记</button></div>
   </div>
   <div class="settings-view" id="settingsTheme">
-    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>外观</h3></div>
-    <label>纸面色调</label>
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="外观">外观</h3></div>
+    <label data-i18n="纸面色调">纸面色调</label>
     <div class="theme-grid" id="themeGrid">
-      <button data-theme-set="auto"><span class="sw auto"></span>跟随系统</button>
-      <button data-theme-set="paper"><span class="sw paper"></span>纸白</button>
-      <button data-theme-set="sepia"><span class="sw sepia"></span>米黄书页</button>
-      <button data-theme-set="bamboo"><span class="sw bamboo"></span>青竹</button>
-      <button data-theme-set="night"><span class="sw night"></span>夜读</button>
+      <button data-theme-set="auto"><span class="sw auto"></span><span data-i18n="跟随系统">跟随系统</span></button>
+      <button data-theme-set="paper"><span class="sw paper"></span><span data-i18n="纸白">纸白</span></button>
+      <button data-theme-set="sepia"><span class="sw sepia"></span><span data-i18n="米黄书页">米黄书页</span></button>
+      <button data-theme-set="bamboo"><span class="sw bamboo"></span><span data-i18n="青竹">青竹</span></button>
+      <button data-theme-set="night"><span class="sw night"></span><span data-i18n="夜读">夜读</span></button>
     </div>
-    <div class="hint">跟随系统：浅色/深色随系统设置自动切换。界面偏好随当前账号保存，重新登录后自动恢复。</div>
+    <div class="hint" data-i18n="跟随系统：浅色/深色随系统设置自动切换。界面偏好随当前账号保存，重新登录后自动恢复。">跟随系统：浅色/深色随系统设置自动切换。界面偏好随当前账号保存，重新登录后自动恢复。</div>
   </div>
   <div class="settings-view" id="settingsPersona">
-    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>名字与性格</h3><span class="settings-status" id="personaStatus"></span></div>
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="名字与性格">名字与性格</h3><span class="settings-status" id="personaStatus"></span></div>
     <div class="hint">名字与性格<b>随当前笔记保存</b>：每篇笔记有各自的陪伴身份，互不影响；切换笔记自动跟随。</div>
-    <label class="identity-label">快速开始（选一个模板，填入后可自由修改）</label>
+    <label class="identity-label" data-i18n="快速开始（选一个模板，填入后可自由修改）">快速开始（选一个模板，填入后可自由修改）</label>
     <div class="persona-templates" id="personaTemplates">
-      <button type="button" class="persona-template" data-template="0"><b>温和陪伴 · 小暖</b><span>温和真诚，有分寸；像个安静可靠的老朋友，不客套不夸夸。</span></button>
-      <button type="button" class="persona-template" data-template="1"><b>干脆利落 · 阿简</b><span>直接了当，先结论后原因；不绕弯子，能一句说清就不说两句。</span></button>
-      <button type="button" class="persona-template" data-template="2"><b>灵感搭子 · 阿澈</b><span>好奇心旺盛，爱追问和联想；聊到有趣处会兴奋，帮你把模糊想法碰撞成形。</span></button>
+      <button type="button" class="persona-template" data-template="0"><b data-i18n="温和陪伴 · 小暖">温和陪伴 · 小暖</b><span data-i18n="温和真诚，有分寸；像个安静可靠的老朋友，不客套不夸夸。">温和真诚，有分寸；像个安静可靠的老朋友，不客套不夸夸。</span></button>
+      <button type="button" class="persona-template" data-template="1"><b data-i18n="干脆利落 · 阿简">干脆利落 · 阿简</b><span data-i18n="直接了当，先结论后原因；不绕弯子，能一句说清就不说两句。">直接了当，先结论后原因；不绕弯子，能一句说清就不说两句。</span></button>
+      <button type="button" class="persona-template" data-template="2"><b data-i18n="灵感搭子 · 阿澈">灵感搭子 · 阿澈</b><span data-i18n="好奇心旺盛，爱追问和联想；聊到有趣处会兴奋，帮你把模糊想法碰撞成形。">好奇心旺盛，爱追问和联想；聊到有趣处会兴奋，帮你把模糊想法碰撞成形。</span></button>
     </div>
-    <label class="identity-label" for="companionName">名字</label>
-    <input id="companionName" type="text" maxlength="32" autocomplete="off" placeholder="你想怎么称呼它？">
-    <div class="hint">留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。</div>
-    <label class="identity-label" for="personaEditor">性格与陪伴角色</label>
-    <textarea maxlength="6000" id="personaEditor" spellcheck="false" style="height:150px; resize:vertical; font-size:12px;" placeholder="例如：自然直接，温和但不客套。留空使用默认语气。"></textarea>
-    <div class="hint">这里描述它的性格、角色和表达方式。所有角色都遵循共同的相处规则：分清事实来源、具体纠错、不擅自揣测你的动机；这些规则不会因更换模板而改变。相处中的约定与重要经历保存在长期记忆。只针对这本笔记的写作安排，可放在「这篇的约定」里。保存后下一轮对话生效；恢复默认会将名字设为「并肩」。</div>
-    <p class="hint">改名和调整性格会延续这位陪伴者的全部记忆。想开始一段新的陪伴，请创建新陪伴者。</p>
-    <button id="createCompanionBtn">创建新陪伴者</button>
-    <div class="row"><button id="personaSave">保存</button><button id="personaReset">恢复默认语气</button><button id="personaReload">重新读取</button></div>
+    <label class="identity-label" for="companionName" data-i18n="名字">名字</label>
+    <input id="companionName" type="text" maxlength="32" autocomplete="off" placeholder="你想怎么称呼它？" data-i18n-placeholder="你想怎么称呼它？">
+    <div class="hint" data-i18n="留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。">留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。</div>
+    <label class="identity-label" for="personaEditor" data-i18n="性格与陪伴角色">性格与陪伴角色</label>
+    <textarea maxlength="6000" id="personaEditor" spellcheck="false" style="height:150px; resize:vertical; font-size:12px;" placeholder="例如：自然直接，温和但不客套。留空使用默认语气。" data-i18n-placeholder="例如：自然直接，温和但不客套。留空使用默认语气。"></textarea>
+    <div class="hint" data-i18n="这里描述它的性格、角色和表达方式。所有角色都遵循共同的相处规则：分清事实来源、具体纠错、不擅自揣测你的动机；这些规则不会因更换模板而改变。相处中的约定与重要经历保存在长期记忆。只针对这本笔记的写作安排，可放在「这篇的约定」里。保存后下一轮对话生效；恢复默认会将名字设为「并肩」。">这里描述它的性格、角色和表达方式。所有角色都遵循共同的相处规则：分清事实来源、具体纠错、不擅自揣测你的动机；这些规则不会因更换模板而改变。相处中的约定与重要经历保存在长期记忆。只针对这本笔记的写作安排，可放在「这篇的约定」里。保存后下一轮对话生效；恢复默认会将名字设为「并肩」。</div>
+    <p class="hint" data-i18n="改名和调整性格会延续这位陪伴者的全部记忆。想开始一段新的陪伴，请创建新陪伴者。">改名和调整性格会延续这位陪伴者的全部记忆。想开始一段新的陪伴，请创建新陪伴者。</p>
+    <button id="createCompanionBtn" data-i18n="创建新陪伴者">创建新陪伴者</button>
+    <div class="row"><button id="personaSave" data-i18n="保存">保存</button><button id="personaReset" data-i18n="恢复默认语气">恢复默认语气</button><button id="personaReload" data-i18n="重新读取">重新读取</button></div>
   </div>
   <div class="settings-view" id="settingsMemory">
-    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回"><i class="ph ph-arrow-left"></i></button><h3>长期记忆</h3><span class="settings-status" id="memoryStatus" role="status"></span></div>
-    <label class="identity-label" for="memoryEditor">这位陪伴者记得的事</label>
-    <textarea id="memoryEditor" maxlength="16000" spellcheck="false" placeholder="还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。" aria-busy="false"></textarea>
-    <div class="hint">记录对你的了解、相处约定、重要经历和持续牵挂。只在这本笔记内使用，所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。</div>
-    <p id="memoryEmptyHint" class="hint" hidden>这里显示这位陪伴者已保存的精炼记忆。过去的聊天仍可在「来路 → 相处记录」回看；旧版记忆可在下方「整理旧全局记忆」中读取。</p>
-    <div class="row"><button id="memorySave">保存长期记忆</button><button id="memoryReload">重新读取</button></div>
-    <details class="legacy-memory"><summary>整理旧全局记忆</summary><p class="hint">原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。</p>
-      <button id="legacyMemoryLoad">读取旧记忆</button><span id="legacyMemoryStatus" class="hint" role="status"></span>
-      <textarea id="legacyMemoryEditor" readonly aria-label="旧全局记忆" placeholder="点击读取，原内容不会被改动"></textarea>
-      <button id="legacyMemoryCopy">将选中文字加入当前记忆草稿</button>
+    <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="长期记忆">长期记忆</h3><span class="settings-status" id="memoryStatus" role="status"></span></div>
+    <label class="identity-label" for="memoryEditor" data-i18n="这位陪伴者记得的事">这位陪伴者记得的事</label>
+    <textarea id="memoryEditor" maxlength="16000" spellcheck="false" placeholder="还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。" data-i18n-placeholder="还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。" aria-busy="false"></textarea>
+    <div class="hint" data-i18n="记录对你的了解、相处约定、重要经历和持续牵挂。只在这本笔记内使用，所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。">记录对你的了解、相处约定、重要经历和持续牵挂。只在这本笔记内使用，所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。</div>
+    <p id="memoryEmptyHint" class="hint" hidden data-i18n="这里显示这位陪伴者已保存的精炼记忆。过去的聊天仍可在「来路 → 相处记录」回看；旧版记忆可在下方「整理旧全局记忆」中读取。">这里显示这位陪伴者已保存的精炼记忆。过去的聊天仍可在「来路 → 相处记录」回看；旧版记忆可在下方「整理旧全局记忆」中读取。</p>
+    <div class="row"><button id="memorySave" data-i18n="保存长期记忆">保存长期记忆</button><button id="memoryReload" data-i18n="重新读取">重新读取</button></div>
+    <details class="legacy-memory"><summary data-i18n="整理旧全局记忆">整理旧全局记忆</summary><p class="hint" data-i18n="原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。">原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。</p>
+      <button id="legacyMemoryLoad" data-i18n="读取旧记忆">读取旧记忆</button><span id="legacyMemoryStatus" class="hint" role="status"></span>
+      <textarea id="legacyMemoryEditor" readonly aria-label="旧全局记忆" data-i18n-aria="旧全局记忆" placeholder="点击读取，原内容不会被改动" data-i18n-placeholder="点击读取，原内容不会被改动"></textarea>
+      <button id="legacyMemoryCopy" data-i18n="将选中文字加入当前记忆草稿">将选中文字加入当前记忆草稿</button>
     </details>
   </div>
 </div>

@@ -1,5 +1,6 @@
 import {preference,savePreference,persistPreference} from './preferences.js';
 // appearance: host-page module. See docs/host-modules.md for ownership and startup.
+import { t } from './i18n.js';
 import { $, showToast } from './dom.js';
 import { beautifyNote } from './formatting.js';
 
@@ -58,14 +59,14 @@ export function bindAppearance(){
     if(!b) return;
     applyTheme(b.dataset.themeSet);
     syncThemeUI();
-    savePreference("theme",b.dataset.themeSet).then(()=>showToast("主题已保存")).catch(()=>{});
+    savePreference("theme",b.dataset.themeSet).then(()=>showToast(t("主题已保存"))).catch(()=>{});
   });
   /* 专注模式（顶栏快捷键，与设置面板开关同源） */
   /* 专注模式唯一入口：顶栏按钮（设置面板里的开关已移除——同一功能不重复放两处） */
   $("#focusBtn").addEventListener("click", () => {
     focusOn = !focusOn;
     const nextFocus=focusOn;
-    savePreference("focus",nextFocus).then(()=>showToast(nextFocus ? "专注模式已保存" : "已退出专注模式并保存")).catch(()=>{});
+    savePreference("focus",nextFocus).then(()=>showToast(nextFocus ? t("专注模式已保存") : t("已退出专注模式并保存"))).catch(()=>{});
     if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, focusOn);
     $("#focusBtn").classList.toggle("on", focusOn);
 

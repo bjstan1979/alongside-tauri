@@ -3,6 +3,7 @@ import walk from 'css-tree/walker';
 import generate from 'css-tree/generator';
 import {ident} from 'css-tree/utils';
 import {openEPUB,epubXML,epubPath,epubChapter} from './reference-import.js';
+import { t } from './i18n.js';
 
 const SVG='http://www.w3.org/2000/svg',MATH='http://www.w3.org/1998/Math/MathML';
 const mathTags=new Set('math mrow mi mo mn ms mtext mspace mfrac msqrt mroot mstyle merror mpadded mphantom mfenced menclose msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mtr mtd maligngroup malignmark semantics annotation'.split(' '));
@@ -100,8 +101,8 @@ export function epubResources(book,signal){
   const deliver=value=>{signal?.throwIfAborted();embedded+=value.length;if(embedded>24*1024*1024)throw new Error('本章嵌入资源超过 24 MB，请切换文字模式或按张读图。');return value;};
   const asset=async(href,kind='auto',resolved=false,base='',stack=[])=>{
     signal?.throwIfAborted();let path;
-    try{path=resolved?href:epubPath(base,href);}catch{warnings.add('外部或不安全资源已禁用');return '';}
-    if(!book.zip.has(path)){warnings.add('部分书内资源缺失');return '';}
+    try{path=resolved?href:epubPath(base,href);}catch{warnings.add(t('外部或不安全资源已禁用'));return '';}
+    if(!book.zip.has(path)){warnings.add(t('部分书内资源缺失'));return '';}
     if(stack.includes(path)||stack.length>5)return '';
     const key=kind+':'+path;if(cache.has(key))return deliver(await cache.get(key));
     const result=(async()=>{
@@ -117,14 +118,14 @@ export function epubResources(book,signal){
         const safe=await cloneEPUBNode(raw.documentElement,out,path,nested,new Map(),new Map());
         if(!safe)return '';return dataURL(new TextEncoder().encode(new XMLSerializer().serializeToString(safe)),'image/svg+xml');
       }
-      if(kind==='image'){warnings.add('部分插图格式暂不支持');return '';}
+      if(kind==='image'){warnings.add(t('部分插图格式暂不支持'));return '';}
       if(/\.(?:otf|ttf|woff2?)$/i.test(path)||/^(?:font\/|application\/(?:vnd.ms-opentype|x-font-))/.test(book.media.get(path)||'')){
         try{bytes=await unobfuscateFont(bytes,book.encryptionMethods.get(path),book.identifier);}catch(e){warnings.add(e.message);return '';}
         const sig=String.fromCharCode(...bytes.subarray(0,4));
         const fontMime=sig==='wOFF'?'font/woff':sig==='wOF2'?'font/woff2':sig==='OTTO'?'font/otf':bytes[0]===0&&bytes[1]===1&&bytes[2]===0&&bytes[3]===0?'font/ttf':'';
         if(fontMime)return dataURL(bytes,fontMime);
       }
-      warnings.add('部分资源格式暂不支持');return '';
+      warnings.add(t('部分资源格式暂不支持'));return '';
     })();cache.set(key,result);return deliver(await result);
   };
   return {asset,warnings};
@@ -148,7 +149,7 @@ async function cloneEPUBNode(node,out,base,asset,blocks,images){
     const href=node.getAttribute('src')||node.getAttribute('href')||node.getAttributeNS('http://www.w3.org/1999/xlink','href');
     const url=href?await asset(href,'image',false,base):'';
     if(url)copy.setAttribute(svg?'href':'src',url);
-    if(!svg){copy.setAttribute('alt',node.getAttribute('alt')||'书中插图');copy.setAttribute('decoding','async');}
+    if(!svg){copy.setAttribute('alt',node.getAttribute('alt')||t('书中插图'));copy.setAttribute('decoding','async');}
   }
   if(svg&&['use','textPath'].includes(tag)){
     const href=node.getAttribute('href')||node.getAttributeNS('http://www.w3.org/1999/xlink','href');if(/^#[\w.-]+$/.test(href||''))copy.setAttribute('href',href);
@@ -158,7 +159,7 @@ async function cloneEPUBNode(node,out,base,asset,blocks,images){
       const hash=href.includes('#')?decodeURIComponent(href.slice(href.indexOf('#')+1)):'';
       const path=href.startsWith('#')?base:epubPath(base,href);
       copy.setAttribute('data-epub-link',JSON.stringify({path,hash}));copy.setAttribute('href','#');
-    }catch{copy.setAttribute('title','外部链接已禁用');}}
+    }catch{copy.setAttribute('title',t('外部链接已禁用'));}}
   }
   if(blocks.has(node))copy.setAttribute('data-epub-block',String(blocks.get(node)));
   if(images.has(node)){copy.setAttribute('data-epub-image',String(images.get(node)));copy.setAttribute('aria-label','插图 '+(images.get(node)+1));}
@@ -173,7 +174,7 @@ export async function styledEPUBChapter(book,index,signal){
   for(const n of chapter.doc.querySelectorAll('style,link')){
     let css='';
     if(n.localName==='style')css=await sanitizeEPUBCSS(n.textContent,chapter.path,asset);
-    else if((n.getAttribute('rel')||'').toLowerCase()==='stylesheet'&&n.getAttribute('href')){try{const path=epubPath(chapter.path,n.getAttribute('href'));css=await sanitizeEPUBCSS(await asset(path,'css',true),path,asset);}catch{warnings.add('外部或无效样式已禁用');}}
+    else if((n.getAttribute('rel')||'').toLowerCase()==='stylesheet'&&n.getAttribute('href')){try{const path=epubPath(chapter.path,n.getAttribute('href'));css=await sanitizeEPUBCSS(await asset(path,'css',true),path,asset);}catch{warnings.add(t('外部或无效样式已禁用'));}}
     if(css){const s=out.createElement('style');s.textContent=css;out.head.append(s);}
   }
   const blocks=new Map(),images=new Map(chapter.images.map(x=>[x.node,x.index]));
@@ -185,7 +186,7 @@ export async function styledEPUBChapter(book,index,signal){
   const box=chapter.doc.documentElement.localName==='svg'?chapter.doc.documentElement.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number):null;
   const width=Number(/width\s*=\s*([\d.]+)/i.exec(viewport)?.[1]||box?.[2]),height=Number(/height\s*=\s*([\d.]+)/i.exec(viewport)?.[1]||box?.[3]);
   const fixed=chapter.fixed&&width>0&&height>0&&width<=10000&&height<=10000?{width,height}:null;
-  if(chapter.fixed&&!fixed)warnings.add('未找到有效的固定版式尺寸，按流式显示');
+  if(chapter.fixed&&!fixed)warnings.add(t('未找到有效的固定版式尺寸，按流式显示'));
   if(fixed){const s=out.createElement('style');s.textContent='html,body{margin:0;width:'+width+'px;min-height:'+height+'px}';out.head.append(s);}
   signal?.throwIfAborted();return {html:'<!doctype html>'+out.documentElement.outerHTML,fixed,images:chapter.images.map(({node,...x})=>x),warnings:[...warnings],path:chapter.path};
 }

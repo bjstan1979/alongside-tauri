@@ -1,5 +1,6 @@
 // export: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, askConfirm, showToast } from './dom.js';
+import { t } from './i18n.js';
 import { NOTE_NAME, saveAll, setEditorHTML, updateWatch, workspaceHTML } from './workspace.js';
 import {noteMarkdownPages} from './note-pages.js';
 import {markdownZip,safeExportName} from './zip.js';
@@ -29,11 +30,11 @@ async function downloadMD(){
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   showToast('已导出 '+files.length+' 页 Markdown（ZIP）');
-  }catch(e){showToast('导出失败：'+e.message);}
+  }catch(e){showToast(t('导出失败：')+e.message);}
 }
 
 async function loadMDFile(){
-  if(!await askConfirm("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？")) return;
+  if(!await askConfirm(t("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？"))) return;
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = ".md,.markdown,.txt";
   inp.onchange = () => {
@@ -42,12 +43,12 @@ async function loadMDFile(){
     const r = new FileReader();
     r.onload = async () => {
       try{ localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML()); }
-      catch(e){ showToast("无法创建本地备份，已取消导入"); return; }
+      catch(e){ showToast(t("无法创建本地备份，已取消导入")); return; }
       await setEditorHTML(mdToNoteHTMLSafe(String(r.result)), "恢复旧版本");
       saveAll(); updateWatch();
       showToast("已读入「" + f.name + "」；原内容已本地备份");
     };
-    r.onerror = () => showToast("文件读取失败，请重试");
+    r.onerror = () => showToast(t("文件读取失败，请重试"));
     r.readAsText(f);
   };
   inp.click();
@@ -131,8 +132,8 @@ function exportPrettyHTML(){
     a.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".html";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    showToast("已导出精美 HTML（含当前主题）");
-  }catch(e){ showToast("导出失败：" + e.message); }
+    showToast(t("已导出精美 HTML（含当前主题）"));
+  }catch(e){ showToast(t("导出失败：") + e.message); }
 }
 
 /* PNG 导出：离屏 iframe 渲染同一份精美稿 → SVG foreignObject → canvas 栅格化。
@@ -183,7 +184,7 @@ async function exportNotePNG(){
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     showToast("已导出 PNG（" + canvas.width + "×" + canvas.height + "）");
   }catch(e){
-    showToast("导出 PNG 失败：" + e.message);
+    showToast(t("导出 PNG 失败：") + e.message);
   }finally{
     frame.remove();
   }

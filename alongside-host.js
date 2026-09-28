@@ -2933,6 +2933,950 @@
   // src/host/sessions.js
   var import_alongside_history6 = __toESM(require_alongside_history());
 
+  // src/host/i18n-en.js
+  var EN = {
+    // ---- 试点（顶栏/翻页/语言行） ----
+    "\u6587\u5B57\u683C\u5F0F": "Text formatting",
+    "\u9A6C\u514B\u7B14\u9AD8\u4EAE\uFF08\u9EC4\uFF09": "Marker highlight (yellow)",
+    "\u8367\u5149\u7B14\xB7\u7EFF": "Highlighter \xB7 green",
+    "\u8367\u5149\u7B14\xB7\u84DD": "Highlighter \xB7 blue",
+    "\u8367\u5149\u7B14\xB7\u7C89": "Highlighter \xB7 pink",
+    "\u5DE5\u4F5C\u533A\u5B57\u4F53\u5927\u5C0F": "Workspace font size",
+    "\u7F29\u5C0F": "Smaller",
+    "\u653E\u5927": "Larger",
+    "\u64A4\u9500\u4FEE\u6539": "Undo edit",
+    "\u5220\u9664\u5F53\u524D\u9875\uFF08\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u5728\u6765\u8DEF\u91CC\u6062\u590D\uFF09": "Delete current page (content kept in provenance ledger, restorable there)",
+    "\u5220\u9664\u5F53\u524D\u9875": "Delete current page",
+    "\u8DF3\u8F6C\u5230\u6307\u5B9A\u9875": "Go to page",
+    "\u8DF3\u8F6C\u5230\u6307\u5B9A\u9875\uFF08go to\uFF09": "Go to page",
+    "\u91CD\u65B0\u4FDD\u5B58\u5F53\u524D\u7B14\u8BB0\u5230\u6570\u636E\u5E93": "Re-save this note to the database",
+    "\u91CD\u8BD5\u540C\u6B65": "Retry sync",
+    "\u521B\u5EFA\u65B0\u966A\u4F34\u8005\uFF08\u65B0\u7B14\u8BB0\uFF09": "New companion (new note)",
+    "\u7B14\u8BB0\u5B58\u6863\uFF1A\u7ACB\u5373\u4FDD\u5B58\u5230\u6570\u636E\u5E93": "Archive note: save to database now",
+    "\u7B14\u8BB0\u5B58\u6863": "Archive note",
+    "\u5386\u53F2\u7B14\u8BB0\uFF1A\u67E5\u770B / \u52A0\u8F7D / \u5220\u9664": "Note history: view / load / delete",
+    "\u8FD9\u7BC7\u7684\u53C2\u8003\u8D44\u6599": "References for this note",
+    "\u67E5\u770B\u8FD9\u7BC7\u7B14\u8BB0\u7684\u4FEE\u6539\u4E0E\u5BF9\u8BDD": "View this note\u2019s edits and conversations",
+    "\u6765\u8DEF": "Provenance",
+    "\u8BA9\u5E76\u80A9\u628A\u8FD9\u7BC7\u6392\u597D\u770B\uFF08\u9700\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF09": "Ask Alongside to beautify this note (requires a real model)",
+    "\u4E13\u6CE8\u6A21\u5F0F\uFF08\u5149\u6807\u4EE5\u5916\u7684\u6BB5\u843D\u8C03\u6697\uFF09": "Focus mode (dim paragraphs away from the caret)",
+    "\u5BFC\u5165\u3001\u5BFC\u51FA\u548C\u8FD0\u884C\u65E5\u5FD7": "Import, export and run logs",
+    "\u66F4\u591A\u6587\u6863\u64CD\u4F5C": "More document actions",
+    "\u4E0A\u4E00\u9875": "Previous page",
+    "\u4E0B\u4E00\u9875": "Next page",
+    "\u4E0B\u4E00\u5F20\u7A7A\u767D\u9875": "Next blank page",
+    "\u754C\u9762\u8BED\u8A00": "Language",
+    "\u5207\u6362\u754C\u9762\u8BED\u8A00\uFF08\u4E2D\u6587 / English\uFF09": "Switch interface language (\u4E2D\u6587 / English)",
+    "\u4E2D\u6587": "\u4E2D\u6587",
+    // ---- 批 A：设置与静态页面 ----
+    "1\u201332 \u4F4D\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u4E0B\u5212\u7EBF\u6216\u77ED\u6A2A\u7EBF\uFF1B\u521B\u5EFA\u540E\u4E0D\u53EF\u6539\u540D\u3002": "1\u201332 letters, digits, underscores or hyphens; the name can\u2019t be changed later.",
+    "API Key\uFF08OpenAI \u517C\u5BB9\uFF09": "API key (OpenAI-compatible)",
+    "API Key\uFF08\u5FC5\u586B\uFF09": "API key (required)",
+    "AnySearch \u6280\u80FD \xB7 API Key\uFF08\u53EF\u9009\uFF09": "AnySearch skill \xB7 API key (optional)",
+    "Gemini \u6A21\u578B": "Gemini model",
+    "Google Antigravity\uFF08OAuth\uFF09": "Google Antigravity (OAuth)",
+    "Google \u6A21\u578B": "Google model",
+    "Google \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0": "Google model list updated",
+    "Google \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002": "Google sign-in has expired; authorize again.",
+    "HTML \u7F51\u9875": "HTML page",
+    "Markdown \u6587\u4EF6": "Markdown file",
+    "NAS \u526F\u672C": "NAS copy",
+    "NAS \u526F\u672C\u8BBE\u7F6E": "NAS copy settings",
+    "NAS \u8BBE\u7F6E\u5DF2\u4FDD\u5B58": "NAS settings saved",
+    "NAS \u8DEF\u5F84\u5DF2\u7531\u670D\u52A1\u7AEF\u73AF\u5883\u53D8\u91CF\u6307\u5B9A\uFF0C\u6B64\u5904\u914D\u7F6E\u4E0D\u751F\u6548\u3002": "NAS paths are set by server environment variables; configuration here has no effect.",
+    "PNG \u56FE\u7247": "PNG image",
+    "Reddit \u8BA4\u8BC1": "Reddit authentication",
+    "WSL\uFF08Linux\uFF09": "WSL (Linux)",
+    "Windows \u7248\u968F\u5305\u5185\u7F6E tvly CLI\u3001Python \u8FD0\u884C\u65F6\u548C AnySearch \u6280\u80FD\u3002AnySearch \u8BF7\u5728\u201C\u6280\u80FD\u5E93\u201D\u4E2D\u542F\u7528\uFF0C\u4F7F\u7528\u5185\u7F6E Node \u8FD0\u884C\u3002\u4E24\u8005\u4ECD\u9700\u8054\u7F51\uFF1BKey \u5206\u522B\u968F\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\u5728\u6570\u636E\u5E93\u3002": "The Windows build bundles the tvly CLI, a Python runtime and the AnySearch skill. Enable AnySearch in \u201CSkills\u201D; it runs on the bundled Node. Both still need internet; keys are saved to the database with the current account.",
+    "Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002": "Windows: first map the NAS as a network drive in File Explorer (tick \u201CReconnect at sign-in\u201D when mapping), then fill in the drive letter above. Leave all three fields empty to disable NAS copies; server deployments can override via environment variables (fields become read-only then).",
+    "Word \u6587\u6863": "Word document",
+    "\u2190 \u8D44\u6599\u5E93": "\u2190 References",
+    "\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3": "\u2190 Back to admin",
+    "\u4E00\u8D77\u5199\u4E0B\u53BB": "Writing onward, together",
+    "\u4E0A\u4E00\u5904\uFF08Shift+Enter\uFF09": "Previous match (Shift+Enter)",
+    "\u4E0A\u4F20\u53C2\u8003\u8D44\u6599": "Upload reference",
+    "\u4E0A\u4F20\u56FE\u7247\u3001MD\u3001EPUB\u3001PDF\u3001ZIP": "Upload images, MD, EPUB, PDF, ZIP",
+    "\u4E0B\u4E00\u5904\uFF08Enter\uFF09": "Next match (Enter)",
+    "\u4E0E\u52A9\u624B\u804A\u9009\u4E2D\u6587\u5B57": "Discuss the selection with your assistant",
+    "\u4E13\u6CE8\u6A21\u5F0F\u5DF2\u4FDD\u5B58": "Focus mode saved",
+    "\u4E24\u6B21\u8F93\u5165\u7684\u4E3B\u5BC6\u7801\u4E0D\u4E00\u81F4\u3002": "The two master passwords don\u2019t match.",
+    "\u4E2D": "Medium",
+    "\u4E2D \xB7 \u5747\u8861": "Medium \xB7 balanced",
+    "\u4E3B\u5BC6\u7801\u4E0D\u4F1A\u4FDD\u5B58\u3002\u5FD8\u8BB0\u4E3B\u5BC6\u7801\u5C06\u65E0\u6CD5\u89E3\u5BC6\u65E7\u51ED\u636E\uFF0C\u9700\u8981\u91CD\u65B0\u914D\u7F6E\u3002\u51ED\u636E\u4E0D\u4F1A\u53D1\u9001\u7ED9\u804A\u5929\u6A21\u578B\u3002": "The master password is never stored. If forgotten, old credentials can\u2019t be decrypted and must be reconfigured. Credentials are never sent to the chat model.",
+    "\u4E3B\u5BC6\u7801\uFF08\u81F3\u5C11 8 \u4E2A\u5B57\u7B26\uFF09": "Master password (at least 8 characters)",
+    "\u4E3B\u9898\u5DF2\u4FDD\u5B58": "Theme saved",
+    "\u4EC5\u4E3B\u4EE4\u724C\u53EF\u7528": "Primary token only",
+    "\u4EC5\u672C\u5730\u4FDD\u5B58": "Saved locally only",
+    "\u4EC5\u7BA1\u7406\u5458\u53EF\u7528\uFF0C\u5305\u542B\u6240\u6709\u7528\u6237\u7684\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002": "Admin only: includes every user\u2019s database, conversations, provenance, references, tasks and generated images. Unsynced browser drafts, model settings, access tokens, Google authorization and TLS keys are not included. Copies are unencrypted \u2014 protect the backup disk and NAS permissions.",
+    "\u4ECE\u7B2C\u4E00\u53E5\u8BDD\uFF0C\u5230\u81EA\u5DF1\u7684\u4F5C\u54C1": "From the first sentence to your own work",
+    "\u4EE4\u724C\u5DF2\u590D\u5236\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u3002": "Token copied; deliver it privately.",
+    "\u4EFB\u52A1": "Tasks",
+    "\u4EFB\u52A1\u540D\u79F0": "Task name",
+    "\u4F4E": "Low",
+    "\u4F4E \xB7 \u66F4\u5FEB\u54CD\u5E94": "Low \xB7 faster responses",
+    "\u4F60\u4EEC\u4E00\u8D77\u8D70\u8FC7\u7684\u8BB0\u5F55": "the record of your journey together",
+    "\u4F7F\u7528\u6307\u5357": "Guide",
+    "\u4F7F\u7528\u670D\u52A1\u4E3B\u8BBF\u95EE\u4EE4\u724C\u767B\u5F55\u7684\u7528\u6237\u662F\u7BA1\u7406\u5458\u3002Google \u6388\u6743\u7528\u4E8E\u8C03\u7528\u6A21\u578B\uFF0C\u4E0D\u51B3\u5B9A\u7BA1\u7406\u5458\u6743\u9650\u3002": "Users signed in with the service\u2019s primary access token are admins. Google authorization is for calling models and does not grant admin rights.",
+    "\u4FA7\u680F\u5185\u5BB9": "Sidebar content",
+    "\u4FDD\u5B58": "Save",
+    "\u4FDD\u5B58 NAS \u8BBE\u7F6E": "Save NAS settings",
+    "\u4FDD\u5B58\u4E2D": "Saving\u2026",
+    "\u4FDD\u5B58\u4EFB\u52A1": "Save task",
+    "\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177": "Save command tools",
+    "\u4FDD\u5B58\u5931\u8D25": "Failed to save",
+    "\u4FDD\u5B58\u641C\u7D22 Key": "Save search keys",
+    "\u4FDD\u5B58\u6A21\u578B\u53C2\u6570": "Save model settings",
+    "\u4FDD\u5B58\u7EA6\u5B9A": "Save agreement",
+    "\u4FDD\u5B58\u957F\u671F\u8BB0\u5FC6": "Save long-term memory",
+    "\u4FEE\u6539\u5148\u9884\u89C8": "Review before applying",
+    "\u4FEE\u8BA2\u65F6\u95F4\u7EBF": "Revision timeline",
+    "\u4FEE\u8BA2\u8BE6\u60C5": "Revision details",
+    "\u505C\u7528": "Disable",
+    "\u5141\u8BB8\u4F7F\u7528\u7684\u8D44\u6599\uFF08\u6700\u591A8\u4EFD\uFF09": "References it may use (up to 8)",
+    "\u5141\u8BB8\u641C\u7D22\u548C\u8BFB\u53D6\u516C\u5F00\u7F51\u9875": "Allow searching and reading public web pages",
+    "\u5141\u8BB8\u81EA\u52A8\u6267\u884C": "Allow automatic execution",
+    "\u5141\u8BB8\u966A\u4F34\u8005\u4E3A\u672C\u7BC7\u5B89\u6392\u5524\u9192": "Let the companion schedule wake-ups for this note",
+    "\u5148\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177\uFF0C\u518D\u914D\u7F6E\u8BA4\u8BC1\u3002": "Save the command tool before configuring authentication.",
+    "\u5148\u4FDD\u5B58\uFF0C\u7A0D\u540E\u6267\u884C": "Save first, run later",
+    "\u5148\u5728\u6D4F\u89C8\u5668\u767B\u5F55 Reddit\uFF0C\u518D\u5BFC\u5165\u5DF2\u6709 rdt credential.json \u6216 Reddit Cookie JSON\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u8BFB\u53D6\u5176\u4ED6\u6D4F\u89C8\u5668\u7684\u767B\u5F55\u4FE1\u606F\u3002": "Log in to Reddit in your browser first, then import an existing rdt credential.json or Reddit Cookie JSON; login data from other browsers is not read automatically.",
+    "\u5148\u586B\u8FC1\u79FB\u5305\u76EE\u5F55\u8DEF\u5F84": "Fill in the migration package directory path first",
+    "\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002": "Verify the snapshot first, then prepare a brand-new isolated directory; this step starts no services and overwrites no current data. Tasks that restore from copies are all paused, and member access tokens must be reissued.",
+    "\u5168\u90E8\u9875\u9762\u5408\u4E3A\u4E00\u4E2A .docx": "All pages combined into one .docx",
+    "\u5173": "Off",
+    "\u5173\u95ED": "Close",
+    "\u5173\u95ED\u6216\u79BB\u5F00\u6B64\u9875\u9762\u540E\u4E0D\u518D\u663E\u793A\u3002\u9700\u8981\u65F6\u53EF\u91CD\u65B0\u67E5\u770B\u3002": "No longer shown after closing or leaving this page. You can view it again when needed.",
+    "\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD": "Close data & backups",
+    "\u5173\u95ED\u6765\u8DEF": "Close provenance",
+    "\u5173\u95ED\u7BA1\u7406\u5458\u5165\u53E3": "Close admin",
+    "\u5173\u95ED\u7EA6\u5B9A": "Close agreement",
+    "\u5176\u4ED6": "Other",
+    "\u5185\u5BB9\u672A\u53D8\uFF0C\u6CBF\u7528\u5DF2\u6821\u9A8C\u526F\u672C": "content unchanged; reusing the verified copy",
+    "\u518D\u6B21\u8F93\u5165\u4E3B\u5BC6\u7801": "Re-enter master password",
+    "\u518D\u6B21\u8F93\u5165\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801": "Re-enter the tool vault master password",
+    "\u5199\u8FD9\u7BC7\u7B14\u8BB0\u7684\u610F\u56FE": "Intent for this note",
+    "\u51ED\u636E\u5E93\u5DF2\u89E3\u9501\uFF1B\u95F2\u7F6E 15 \u5206\u949F\u81EA\u52A8\u9501\u5B9A\u3002": "Vault unlocked; it locks automatically after 15 minutes idle.",
+    "\u51ED\u636E\u5E93\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u8F93\u5165\u4E3B\u5BC6\u7801\u3002": "Vault locked. Enter the master password.",
+    "\u51ED\u636E\u6587\u4EF6\u8FC7\u5927\u3002": "The credential file is too large.",
+    "\u5207\u6362\u4FEE\u6539\u9884\u89C8": "Toggle edit review",
+    "\u521B\u5EFA\u51ED\u636E\u5E93": "Create vault",
+    "\u521B\u5EFA\u548C\u7BA1\u7406\u6210\u5458\u4EE4\u724C": "Create and manage member tokens",
+    "\u521B\u5EFA\u6210\u5458\u4EE4\u724C": "Create member token",
+    "\u521B\u5EFA\u65B0\u966A\u4F34\u8005": "Create new companion",
+    "\u5220\u9664\u5DE5\u5177\u51ED\u636E": "Delete tool credentials",
+    "\u5237\u65B0\u5217\u8868": "Refresh list",
+    "\u5237\u65B0\u53EF\u7528\u6A21\u578B": "Refresh available models",
+    "\u5237\u65B0\u547D\u4EE4\u5DE5\u5177": "Refresh command tools",
+    "\u5237\u65B0\u6A21\u578B\u5217\u8868": "Refresh model list",
+    "\u5237\u65B0\u8D44\u6599\u5217\u8868": "Refresh reference list",
+    "\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883": "Load the Bash user environment",
+    "\u52A9\u624B": "assistant",
+    "\u52A9\u624B\u7684\u4FEE\u6539\u5148\u5448\u73B0\uFF0C\u5E94\u7528\u540E\u624D\u751F\u6548": "Assistant edits are shown first and only apply after confirmation",
+    "\u5355\u6587\u4EF6": "Single file",
+    "\u5355\u72EC\u914D\u7F6E": "Configure separately",
+    "\u5386\u53F2\u7B14\u8BB0": "Note history",
+    "\u538B\u7F29\u65F6\u7684\u601D\u8003\u7B49\u7EA7": "Thinking level for compression",
+    "\u538B\u7F29\u6A21\u578B": "Compression model",
+    "\u538B\u7F29\u6A21\u578B ID\uFF08\u5FC5\u586B\uFF09": "Compression model ID (required)",
+    "\u538B\u7F29\u6A21\u578B\u63A5\u5165\u65B9\u5F0F": "Compression model connection",
+    "\u539F\u5185\u5BB9\u4FDD\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u518D\u81EA\u52A8\u4EA4\u7ED9\u4EFB\u4F55\u966A\u4F34\u8005\u3002\u9009\u4E2D\u9002\u5408\u5F53\u524D\u89D2\u8272\u7684\u6587\u5B57\uFF0C\u52A0\u5165\u4E0A\u65B9\u8349\u7A3F\u540E\u4FDD\u5B58\u3002": "The original content stays here and is no longer handed to any companion automatically. Select the parts that fit the current role, add them to the draft above, then save.",
+    "\u539F\u538B\u7F29\u6A21\u578B\u4E0D\u5728\u5F53\u524D\u8D26\u53F7\u7684\u53EF\u7528\u5217\u8868\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002": "The previous compression model isn\u2019t in this account\u2019s available list; choose again.",
+    "\u53C2\u8003\u8D44\u6599\u9605\u8BFB\u533A": "Reference reading area",
+    "\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177": "Discovered local tools",
+    "\u53D1\u9001": "Send",
+    "\u53D6\u6D88": "Cancel",
+    "\u53D6\u6D88\u6388\u6743": "Revoke authorization",
+    "\u53EA\u5C5E\u4E8E\u5F53\u524D\u966A\u4F34\u8005\uFF0C\u540C\u672C\u7B14\u8BB0\u8DE8\u9875\u5EF6\u7EED": "Belongs to the current companion only; spans the pages of this note",
+    "\u53EF\u4F7F\u7528": "Active",
+    "\u53EF\u7528\u538B\u7F29\u6A21\u578B": "Available compression models",
+    "\u540D\u5B57": "Name",
+    "\u540D\u5B57\u4E0E\u6027\u683C": "Name & personality",
+    "\u540D\u5B57\u987B\u4E3A\u5355\u884C\u4E14\u4E0D\u8D85\u8FC732\u5B57": "Name must be a single line of at most 32 characters",
+    "\u540D\u79F0": "Name",
+    "\u540E\u53F0\u5B8C\u6210\u540E\uFF0C\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005\u56DE\u5E94": "When the background run finishes, wake this note\u2019s companion to respond",
+    "\u540E\u53F0\u6267\u884C\u8005\u53EA\u8BFB\u56FA\u5B9A\u7B14\u8BB0\u4E0E\u9009\u5B9A\u8D44\u6599\uFF0C\u4E0D\u7EE7\u627F\u966A\u4F34\u4EBA\u683C\u548C\u804A\u5929\u3002\u5524\u9192\u5EF6\u7EED\u539F\u8BA8\u8BBA\uFF0C\u56DE\u5E94\u7559\u5728\u804A\u5929\uFF0C\u6709\u503C\u5F97\u7559\u4E0B\u7684\u60F3\u6CD5\u65F6\u5199\u5165\u672C\u7BC7\u4E13\u5C5E\u9875\uFF0C\u4E0D\u6539\u4F60\u7684\u9875\u3001\u4E0D\u66FF\u4F60\u7FFB\u9875\u3002\u6BCF\u7BC724\u5C0F\u65F6\u6700\u591A6\u6B21\u5524\u9192\uFF1B\u5199\u4F5C\u3001\u8F93\u5165\u3001\u67E5\u770B\u4E13\u5C5E\u9875\u6216\u751F\u6210\u4E2D\u4F1A\u7B49\u5019\u3002\u5173\u95ED\u7F51\u9875\u540E\u4ECD\u53EF\u8FD0\u884C\uFF0C\u4F46\u7535\u8111\u4E0E\u670D\u52A1\u987B\u4FDD\u6301\u8FD0\u884C\u3002\u7ED3\u679C\u4E0D\u786E\u5B9A\u7684\u8BF7\u6C42\u987B\u786E\u8BA4\uFF1BPDF\uFF0FEPUB\u5728\u4EFB\u52A1\u4E2D\u53EA\u8BFB\u6587\u5B57\u3002": "The background runner reads only the fixed note and selected references; it inherits no companion persona and no chat. Wake-ups continue the original discussion, replies stay in the chat, and thoughts worth keeping go to this note\u2019s dedicated page \u2014 your pages are never changed or turned for you. At most 6 wake-ups per note per 24 hours; it waits while you write, type, view the dedicated page or while a generation is running. It can keep running after the web page is closed, but the computer and service must stay on. Uncertain requests require confirmation; for PDF/EPUB tasks only the text is read.",
+    "\u542F\u52A8\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u9700\u8981\u91CD\u65B0\u9A8C\u8BC1\u3002": "The launch configuration changed; re-verification needed.",
+    "\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u8BBE\u7F6E\u7A0B\u5E8F\u8DEF\u5F84\u5E76\u4E0D\u9650\u5236\u5B83\u7684\u5B50\u547D\u4EE4\uFF1B\u81EA\u52A8\u6267\u884C\u9002\u7528\u4E8E\u4F60\u4FE1\u4EFB\u7684\u5DE5\u5177\u3002": "Commands run with your current system user\u2019s permissions and can access files and the network. Setting the program path does not restrict its subcommands; automatic execution is for tools you trust.",
+    "\u547D\u4EE4\u5DE5\u5177": "Command tools",
+    "\u547D\u4EE4\u5DE5\u5177\u5DF2\u4FDD\u5B58": "Command tools saved",
+    "\u547D\u4EE4\u73AF\u5883": "Shell environment",
+    "\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005 \xB7 \u5EF6\u7EED\u539F\u8BA8\u8BBA": "Wake this note\u2019s companion \xB7 continue the discussion",
+    "\u56DE\u5230\u539F\u6587": "Back to the source text",
+    "\u56DE\u5230\u5F00\u5934": "Back to start",
+    "\u56DE\u5230\u8FD9\u4EFD\u8D44\u6599\u7684\u5F00\u5934": "Back to the start of this reference",
+    "\u56DE\u770B\u76F8\u5904\u4E2D\u7684\u5BF9\u8BDD\uFF0C\u6216\u627E\u56DE\u7B14\u8BB0\u4E4B\u524D\u7684\u6837\u5B50\u3002\u8FD9\u91CC\u53EA\u5C5E\u4E8E\u5F53\u524D\u966A\u4F34\u8005\u3002": "Revisit conversations from your time together, or bring back what the note looked like before. This space belongs to the current companion only.",
+    "\u56DE\u8C03\u5730\u5740": "Callback URL",
+    "\u5728\u65B0\u4F1A\u8BDD\u91CC\u91CD\u65B0\u9605\u8BFB\u5F53\u524D\u9875": "Re-read the current page in a new session",
+    "\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A": "Run in the project directory (quote the paths):",
+    "\u586B\u5199 Access Secret": "Enter the Access Secret",
+    "\u5904\u7406\u4E2D\u2026": "Working\u2026",
+    "\u5907\u4EFD\u4E0E\u6821\u9A8C\u4E2D\u2026": "Backing up and verifying\u2026",
+    "\u5907\u4EFD\u76EE\u5F55\uFF08\u987B\u5728\u6302\u8F7D\u76D8\u7B26\u5185\uFF09": "Backup directory (must be inside the mounted drive)",
+    "\u5907\u4EFD\u9700\u8981\u68C0\u67E5": "Backups need attention",
+    "\u590D\u5236\u4EE4\u724C": "Copy token",
+    "\u590D\u5236\u5168\u90E8": "Copy all",
+    "\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u4FDD\u5B58\u540E\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002": "Reuses the authorized Google account; used for standalone compression after saving.",
+    "\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002": "Reuses the authorized Google account; listed models can be used for standalone compression.",
+    "\u590D\u7528\u5DF2\u8FDE\u63A5\u7684 Google \u8D26\u53F7\u3002": "Reuses the connected Google account.",
+    "\u5916\u89C2": "Appearance",
+    "\u591C\u8BFB": "Night reading",
+    "\u597D\u5947\u5FC3\u65FA\u76DB\uFF0C\u7231\u8FFD\u95EE\u548C\u8054\u60F3\uFF1B\u804A\u5230\u6709\u8DA3\u5904\u4F1A\u5174\u594B\uFF0C\u5E2E\u4F60\u628A\u6A21\u7CCA\u60F3\u6CD5\u78B0\u649E\u6210\u5F62\u3002": "Curious, loves follow-up questions and associations; gets excited at the interesting parts and helps collide vague ideas into shape.",
+    "\u5982\u4F55\u5B89\u5168\u6062\u590D": "How to restore safely",
+    "\u5B83\u7684\u540D\u5B57\u3001\u6027\u683C\u4E0E\u966A\u4F34\u89D2\u8272": "Its name, personality and companion role",
+    "\u5B8C\u6210\u6388\u6743": "Finish authorization",
+    "\u5BFC\u5165 Reddit \u51ED\u636E\u6587\u4EF6": "Import Reddit credential file",
+    "\u5BFC\u5165\u5230\u5F53\u524D\u9875": "Import into current page",
+    "\u5BFC\u51FA = \u5F53\u524D\u5168\u90E8\u6570\u636E\uFF08\u6240\u6709\u7528\u6237\u7684\u7B14\u8BB0\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u56FE\u7247\uFF09\u6253\u5305\u4E3A\u4E00\u4EFD\u5DF2\u6821\u9A8C\u5FEB\u7167\uFF0C\u6210\u5458\u4EE4\u724C\u4E0D\u968F\u5305\uFF08\u6362\u673A\u540E\u540C\u540D\u91CD\u5EFA\u8D26\u53F7\u5E76\u91CD\u53D1\uFF09\u3002\u5BFC\u5165 = \u5148\u6821\u9A8C\u51FA\u62A5\u544A\u4E0D\u52A8\u6570\u636E\uFF0C\u786E\u8BA4\u540E\u6682\u5B58\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u81EA\u52A8\u6536\u7F16\uFF1B\u6536\u7F16\u524D\u65E7\u5E93\u4E0E\u56FE\u7247\u4F1A\u6574\u4F53\u5907\u4EFD\u3002\u8FC1\u79FB\u524D\u5148\u505C\u6389\u65E7\u8BBE\u5907\u4E0A\u7684\u5E76\u80A9\uFF0C\u907F\u514D\u4EFB\u52A1\u53CC\u8DD1\u3002NAS/TLS \u7B49\u90E8\u7F72\u914D\u7F6E\u4E0E\u6D4F\u89C8\u5668\u91CC\u7684\u6A21\u578B\u8BBE\u7F6E\u4E0D\u968F\u5305\u8FC1\u79FB\u3002": "Export = all current data (every user\u2019s notes, conversations, provenance, references, tasks and images) packed into one verified snapshot; member tokens are not included (recreate accounts with the same names and reissue tokens after switching devices). Import = verify and report first without touching data; confirm to stage, and it is absorbed automatically when the bridge restarts; the old database and images are fully backed up beforehand. Stop Alongside on the old device before migrating so tasks don\u2019t run twice. Deployment configs such as NAS/TLS and browser model settings do not migrate with the package.",
+    "\u5BFC\u51FA\u4E2D\uFF08\u542B\u6821\u9A8C\uFF09\u2026": "Exporting (with verification)\u2026",
+    "\u5BFC\u51FA\u5F53\u524D\u9875": "Export current page",
+    "\u5BFC\u51FA\u6574\u672C\u7B14\u8BB0": "Export whole notebook",
+    "\u5BFC\u51FA\u8FC1\u79FB\u5305": "Export migration package",
+    "\u5C06\u9009\u4E2D\u6587\u5B57\u52A0\u5165\u5F53\u524D\u8BB0\u5FC6\u8349\u7A3F": "Add selected text to the current memory draft",
+    "\u5C1A\u65E0\u6210\u529F\u526F\u672C": "No successful copy yet",
+    "\u5C1A\u672A\u8FDE\u63A5 Google\u3002": "Not connected to Google yet.",
+    "\u5C1A\u672A\u914D\u7F6E\u51ED\u636E\u3002": "No credentials configured yet.",
+    "\u5C1A\u672A\u914D\u7F6E\uFF0C\u5728\u4E0B\u65B9\u201CNAS \u526F\u672C\u8BBE\u7F6E\u201D\u586B\u5199\u6302\u8F7D\u8DEF\u5F84": "Not configured; fill in the mount path under \u201CNAS copy settings\u201D below",
+    "\u5C55\u5F00\u8D44\u6599\u4E0E\u4EFB\u52A1": "Expand references & tasks",
+    "\u5DE5\u5177\u51ED\u636E\u5E93": "Tool vault",
+    "\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801": "Tool vault master password",
+    "\u5DE5\u5177\u7ECF\u5386": "Tool experiences",
+    "\u5DE5\u5177\u7F16\u53F7": "Tool ID",
+    "\u5DF2\u4FDD\u5B58": "Saved",
+    "\u5DF2\u4FDD\u5B58\u2014\u2014\u672A\u63A5\u5165\u6A21\u578B\u65F6\uFF0C\u5BF9\u8BDD\u4F1A\u63D0\u9192\u4F60": "Saved \u2014 without a model connected, conversations will remind you",
+    "\u5DF2\u505C\u7528": "Disabled",
+    "\u5DF2\u505C\u7528\uFF0C\u6210\u5458\u6570\u636E\u4FDD\u7559\u3002": "Disabled; member data kept.",
+    "\u5DF2\u5173\u95ED\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u5C06\u76F4\u63A5\u751F\u6548": "Off: Alongside\u2019s edits now apply directly",
+    "\u5DF2\u521B\u5EFA\u3002\u8BF7\u628A\u4EE4\u724C\u79C1\u4E0B\u4EA4\u7ED9\u6210\u5458\uFF0C\u5728\u767B\u5F55\u9875\u9762\u8F93\u5165\u5373\u53EF\u3002": "Created. Hand the token to the member privately; they enter it on the sign-in page.",
+    "\u5DF2\u5220\u9664\u6B64\u5DE5\u5177\u7684\u51ED\u636E": "Credentials removed for this tool",
+    "\u5DF2\u52A0\u5165\u5217\u8868\uFF0C\u4FDD\u5B58\u540E\u751F\u6548": "Added to the list; takes effect after saving",
+    "\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58": "Added to the draft; review and save",
+    "\u5DF2\u540C\u6B65": "Synced",
+    "\u5DF2\u5F00\u542F\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u4F1A\u5148\u9884\u89C8\uFF0C\u5E94\u7528\u540E\u751F\u6548": "On: Alongside\u2019s edits are previewed first and apply after confirmation",
+    "\u5DF2\u6062\u590D\u793A\u4F8B\u7B14\u8BB0": "Sample note restored",
+    "\u5DF2\u6062\u590D\u9ED8\u8BA4\u8BED\u6C14\uFF0C\u540D\u5B57\u91CD\u7F6E\u4E3A\u5E76\u80A9": "Default tone restored; name reset to Alongside",
+    "\u5DF2\u6388\u6743\u7684 Google Antigravity": "Authorized Google Antigravity",
+    "\u5DF2\u63A5\u5165\u771F\u5B9E\u6A21\u578B": "Connected to a real model",
+    "\u5DF2\u6682\u5B58\u3002\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u81EA\u52A8\u6536\u7F16\uFF0C\u65E7\u6570\u636E\u5907\u4EFD\u5728\u6570\u636E\u76EE\u5F55 .pre-migrate-* \u6587\u4EF6\u5939\u3002": "Staged. Fully quit Alongside (tray \u2192 Quit) and reopen to absorb it automatically; the old data is backed up in the .pre-migrate-* folder of the data directory.",
+    "\u5DF2\u8BFB\u53D6": "Loaded",
+    "\u5DF2\u8FDE\u63A5 Google": "Connected to Google",
+    "\u5DF2\u8FDE\u63A5 Google\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026": "Connected to Google; loading available models\u2026",
+    "\u5DF2\u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F\u5E76\u4FDD\u5B58": "Exited focus mode and saved",
+    "\u5E26\u7740\u9009\u4E2D\u6587\u5B57\u4E00\u8D77\u60F3\uFF0C\u8FD9\u4E00\u8F6E\u4E0D\u6539\u6B63\u6587": "Think it through with the selection; the text isn\u2019t changed this turn",
+    "\u5E72\u8106\u5229\u843D \xB7 \u963F\u7B80": "Crisp and direct \xB7 Ajian",
+    "\u5F00": "On",
+    "\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002": "Once on, an hourly check creates a local snapshot only when content changed, keeping the last 24; NAS syncs daily, keeping the last 7 plus 4 weeks of representative copies. One catch-up check runs after the service recovers. The computer, WSL and service must be running.",
+    "\u5F00\u542F\u81EA\u52A8\u5907\u4EFD": "Turn on automatic backup",
+    "\u5F53\u524D\u6A21\u578B\u4E0D\u652F\u6301\u8FD9\u4E2A\u601D\u8003\u7B49\u7EA7\uFF0C\u8BF7\u9009\u62E9\u9ED8\u8BA4\u6216\u53EF\u7528\u7B49\u7EA7": "The current model doesn\u2019t support this thinking level; choose the default or an available level",
+    "\u5F85\u6574\u7406\u7684\u5386\u53F2\u5206\u6BB5\u4F1A\u53D1\u9001\u7ED9\u6B64\u6A21\u578B\u670D\u52A1\u3002\u914D\u7F6E\u968F\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\uFF1B\u6574\u7406\u5931\u8D25\u4E0D\u4F1A\u81EA\u52A8\u5207\u6362\u670D\u52A1\u3002\u517C\u5BB9\u63A5\u53E3\u4E0D\u652F\u6301\u601D\u8003\u7B49\u7EA7\u65F6\u8BF7\u9009\u62E9\u9ED8\u8BA4\u3002": "History segments to organize are sent to this model service. The config is saved with the current account; a failed organization doesn\u2019t switch services automatically. Choose the default if the compatible endpoint doesn\u2019t support thinking levels.",
+    "\u5FD8\u8BB0\u4E3B\u5BC6\u7801 / \u91CD\u7F6E\u51ED\u636E\u5E93": "Forgot master password / reset vault",
+    "\u5FEB\u901F\u5F00\u59CB\uFF08\u9009\u4E00\u4E2A\u6A21\u677F\uFF0C\u586B\u5165\u540E\u53EF\u81EA\u7531\u4FEE\u6539\uFF09": "Quick start (pick a template, then edit freely)",
+    "\u601D\u8003\u7B49\u7EA7": "Thinking level",
+    "\u601D\u8003\u7B49\u7EA7\uFF08Thinking effort\uFF09": "Thinking effort",
+    "\u6027\u683C\u4E0E\u966A\u4F34\u89D2\u8272": "Personality & companion role",
+    "\u6062\u590D\u540E\u53EA\u8865\u6267\u884C\u4E00\u6B21": "Catch up once after recovery",
+    "\u6062\u590D\u793A\u4F8B\u7B14\u8BB0": "Restore sample note",
+    "\u6062\u590D\u9ED8\u8BA4\u8BED\u6C14": "Restore default tone",
+    "\u6210\u5458": "Members",
+    "\u6210\u5458\u4EE4\u724C": "Member tokens",
+    "\u6210\u5458\u4EE4\u724C \xB7 \u6570\u636E\u4E0E\u5907\u4EFD": "Member tokens \xB7 data & backups",
+    "\u6210\u5458\u53EA\u6709\u666E\u901A\u7528\u6237\u6743\u9650\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u6309\u6210\u5458\u9694\u79BB\u3002\u4EE4\u724C\u76F8\u5F53\u4E8E\u8BBF\u95EE\u5BC6\u7801\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\uFF1B\u4E0D\u8981\u628A\u4E3B\u4EE4\u724C\u53D1\u7ED9\u6210\u5458\u3002": "Members have regular user permissions; notes and conversations are isolated per member. Treat tokens like passwords and deliver them privately; never send the primary token to members.",
+    "\u6210\u5458\u540D": "Member name",
+    "\u6211\u4EEC\u56F4\u7ED5\u8FD9\u4E9B\u4E00\u8D77\u5199\u3002\u7559\u7A7A\u6216\u8FD8\u6CA1\u60F3\u597D\u90FD\u53EF\u4EE5\uFF0C\u5BF9\u8BDD\u4E2D\u4E5F\u80FD\u968F\u65F6\u8C03\u6574\u3002": "We write around these. Leave them blank or half-formed; you can adjust anytime in conversation.",
+    "\u6211\u5728\u8FD9\u91CC\uFF0C\u4F60\u6162\u6162\u5199\u3002": "I\u2019m here \u2014 take your time writing.",
+    "\u6211\u9700\u8981\u4F60\u505A\u4EC0\u4E48": "What do you need me to do",
+    "\u6253\u5370 / \u5B58\u4E3A PDF": "Print / save as PDF",
+    "\u6253\u5F00 Google \u6388\u6743\u9875": "Open the Google authorization page",
+    "\u6253\u5F00 Reddit \u767B\u5F55": "Open Reddit login",
+    "\u6253\u5F00\u5BF9\u8BDD": "Open conversation",
+    "\u6267\u884C\u65B9\u5F0F": "Execution mode",
+    "\u6267\u884C\u65F6\u95F4\uFF08\u672C\u673A\u65F6\u533A\uFF09": "Run time (local time zone)",
+    "\u6267\u884C\u8BB0\u5F55": "Execution history",
+    "\u6267\u884C\u9884\u7B97": "Run budget",
+    "\u627E\u4E00\u6B21\u5DE5\u5177\u7ECF\u5386": "Find a tool experience",
+    "\u627E\u4E00\u6BB5\u5171\u540C\u7ECF\u5386": "Find a shared moment",
+    "\u6280\u80FD\u5E93": "Skills",
+    "\u62D6\u62FD\u53F3\u4E0B\u89D2\u8C03\u6574\u5927\u5C0F": "Drag the bottom-right corner to resize",
+    "\u6302\u8F7D\u70B9\uFF08Windows \u4E3A\u76D8\u7B26\u6839\uFF09": "Mount point (drive root on Windows)",
+    "\u6307\u5B9A\u65F6\u95F4\uFF08\u5355\u6B21\uFF09": "At a set time (once)",
+    "\u6388\u6743\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u8BC6\u522B\u3002\u82E5 localhost \u65E0\u6CD5\u8FDE\u63A5\u3001\u663E\u793A\u6821\u9A8C\u5931\u8D25\uFF0C\u6216\u6B64\u5904\u4ECD\u5728\u7B49\u5F85\uFF0C\u8BF7\u590D\u5236\u5730\u5740\u680F\u5B8C\u6574\u56DE\u8C03\u5730\u5740\uFF0C\u7C98\u8D34\u5230\u4E0B\u65B9\u3002\u56DE\u8C03\u542B\u4E00\u6B21\u6027\u6388\u6743\u7801\uFF0C\u8BF7\u52FF\u5206\u4EAB\u3002": "It is detected automatically once authorization completes. If localhost can\u2019t connect, verification fails, or this is still waiting, copy the full callback URL from the address bar and paste it below. The callback contains a one-time code \u2014 do not share it.",
+    "\u63A5\u5165\u65B9\u5F0F": "Connection method",
+    "\u63A5\u53E3\u5730\u5740\u3001API Key \u4E0E\u6A21\u578B": "Endpoint, API key and model",
+    "\u63A5\u53E3\u5730\u5740\uFF08OpenAI \u517C\u5BB9\uFF09": "Endpoint (OpenAI-compatible)",
+    "\u63A5\u53E3\u5730\u5740\uFF08\u5FC5\u586B\uFF09": "Endpoint (required)",
+    "\u641C\u7D22 Key \u5DF2\u4FDD\u5B58\u5230\u5F53\u524D\u8D26\u53F7": "Search keys saved to the current account",
+    "\u641C\u7D22\u8D44\u6599": "Search references",
+    "\u641C\u7D22\u8D44\u6599\u539F\u6587": "Search the reference text",
+    "\u6536\u8D77": "Collapse",
+    "\u6536\u8D77\u4EE4\u724C": "Hide token",
+    "\u6536\u8D77\u4FA7\u680F": "Collapse sidebar",
+    "\u6536\u8D77\u8D44\u6599\u4E0E\u4EFB\u52A1": "Collapse references & tasks",
+    "\u6539\u540D\u548C\u8C03\u6574\u6027\u683C\u4F1A\u5EF6\u7EED\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u5168\u90E8\u8BB0\u5FC6\u3002\u60F3\u5F00\u59CB\u4E00\u6BB5\u65B0\u7684\u966A\u4F34\uFF0C\u8BF7\u521B\u5EFA\u65B0\u966A\u4F34\u8005\u3002": "Renaming and adjusting personality carry over everything this companion remembers. To start a new companionship, create a new companion.",
+    "\u6570\u636E\u4E0E\u5907\u4EFD": "Data & backups",
+    "\u6574\u7406\u65E7\u5168\u5C40\u8BB0\u5FC6": "Organize legacy global memory",
+    "\u65AD\u5F00\u8FDE\u63A5": "Disconnect",
+    "\u65B0\u4EE4\u724C\u5DF2\u751F\u6210\uFF0C\u8BF7\u4EA4\u7ED9\u6210\u5458\u3002": "New token generated; hand it to the member.",
+    "\u65E0\u6CD5\u8BBF\u95EE\u526A\u8D34\u677F\uFF0C\u8BF7\u663E\u793A\u4EE4\u724C\u540E\u624B\u52A8\u590D\u5236\u3002": "Cannot access the clipboard; reveal the token and copy it manually.",
+    "\u65E0\u6CD5\u8BFB\u53D6 JSON \u51ED\u636E\u6587\u4EF6\u3002": "Could not read the JSON credential file.",
+    "\u65E7\u4EBA\u683C\u5F85\u540C\u6B65": "Legacy persona pending sync",
+    "\u65E7\u5168\u5C40\u8BB0\u5FC6": "Legacy global memory",
+    "\u65F6\u533A": "Time zone",
+    "\u65F6\u95F4": "Time",
+    "\u661F\u671F": "Weekday",
+    "\u661F\u671F\u4E00": "Monday",
+    "\u661F\u671F\u4E09": "Wednesday",
+    "\u661F\u671F\u4E8C": "Tuesday",
+    "\u661F\u671F\u4E94": "Friday",
+    "\u661F\u671F\u516D": "Saturday",
+    "\u661F\u671F\u56DB": "Thursday",
+    "\u661F\u671F\u65E5": "Sunday",
+    "\u663E\u793A": "Show",
+    "\u663E\u793A / \u9690\u85CF": "Show / hide",
+    "\u6682\u65E0\u8BB0\u5FC6": "No memories yet",
+    "\u66FF\u6362\u5F53\u524D\u9875\u6B63\u6587\uFF0C\u64CD\u4F5C\u524D\u4F1A\u786E\u8BA4": "Replaces the current page\u2019s content; it confirms before applying",
+    "\u6700\u591A16\u6B21\u5DE5\u5177\u8C03\u7528\u3002\u8FD9\u4E9B\u662F\u6267\u884C\u4E0A\u9650\uFF0C\u4E0D\u662F\u7CBE\u786E\u7684\u8D39\u7528\u9884\u7B97\uFF1B\u6A21\u578B\u4E0E\u641C\u7D22\u53EF\u80FD\u6D88\u8017\u989D\u5EA6\u3002": "At most 16 tool calls. These are execution caps, not an exact cost budget; models and search may consume quota.",
+    "\u6709\u534A\u4E2A\u60F3\u6CD5\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C\u3002\u9009\u4E2D\u4E00\u53E5\u8BDD\uFF0C\u70B9\u300C\u8BF4\u4E0D\u6E05\u8FD9\u91CC\u300D\uFF0C\u6211\u4EEC\u5C31\u4ECE\u90A3\u91CC\u804A\u8D77\u3002": "Even half an idea is worth telling me. Select a sentence and tap \u201CCan\u2019t pin it down\u201D, and we\u2019ll start from there.",
+    "\u672A\u914D\u7F6E\u65F6\u4E0D\u4F1A\u8C03\u7528\u6A21\u578B\u3002\u6A21\u578B\u914D\u7F6E\u4FDD\u5B58\u5728\u5F53\u524D\u8D26\u53F7\u4E2D\uFF0C\u91CD\u65B0\u767B\u5F55\u540E\u81EA\u52A8\u6062\u590D\u3002": "No model is called until configured. Model settings are saved to the current account and restored on sign-in.",
+    "\u672C\u673A": "This machine",
+    "\u672C\u673A\u4E0E NAS \u526F\u672C \xB7 \u5907\u4EFD\u72B6\u6001 \xB7 \u5B89\u5168\u6062\u590D": "Local & NAS copies \xB7 backup status \xB7 safe restore",
+    "\u672C\u673A\u526F\u672C": "Local copy",
+    "\u672C\u673A\u5907\u4EFD\u8BB0\u5F55": "Local backup records",
+    "\u6765\u8DEF\u5185\u5BB9": "Provenance content",
+    "\u67E5\u627E": "Search",
+    "\u67E5\u770B / \u590D\u5236\u4EE4\u724C": "View / copy token",
+    "\u6821\u9A8C\u4E2D\u2026": "Verifying\u2026",
+    "\u6821\u9A8C\u5E76\u51FA\u62A5\u544A": "Verify and report",
+    "\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002": "After checking, back up the current state and stop the service; move the original database, WAL and images as a whole to a safe directory, then install the restored copy. Never overwrite files of a running database.",
+    "\u68C0\u67E5\u529F\u80FD\u53EF\u7528\u6027": "Check feature availability",
+    "\u68C0\u67E5\u57FA\u4E8E\u5DF2\u4FDD\u5B58\u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u53D1\u9001\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u3002": "The check uses saved settings and sends no model or search requests.",
+    "\u68C0\u6D4B\u5230\u6865\u63A5\u670D\u52A1\u4E3A\u65E7\u7248\u672C\uFF0C\u8BF7\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8\u56FE\u6807 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u518D\u914D\u7F6E NAS\u3002": "The bridge service is an older version. Fully quit Alongside (tray icon \u2192 Quit) and reopen it before configuring NAS.",
+    "\u6A21\u578B": "Model",
+    "\u6A21\u578B\u53C2\u6570": "Model settings",
+    "\u6A21\u578B\u8BF7\u6C42\u4E0A\u9650\uFF08\u542B\u91CD\u8BD5\uFF09": "Model request limit (retries included)",
+    "\u6A21\u578B\u9ED8\u8BA4": "Model default",
+    "\u6A21\u677F\u5DF2\u586B\u5165\uFF0C\u53EF\u81EA\u7531\u4FEE\u6539\u540E\u4FDD\u5B58": "Template filled in; edit freely, then save",
+    "\u6B63\u5728\u51C6\u5907\u6388\u6743\u2026": "Preparing authorization\u2026",
+    "\u6B63\u5728\u56DE\u5E94": "Responding",
+    "\u6B63\u5728\u68C0\u67E5\u5F53\u524D\u8BBE\u5907\u2026": "Checking this device\u2026",
+    "\u6B63\u5728\u89E3\u9501\u2026": "Unlocking\u2026",
+    "\u6B63\u5728\u8BA8\u8BBA\u7684\u539F\u6587": "Quoted text under discussion",
+    "\u6B63\u5728\u8BFB\u53D6\u547D\u4EE4\u5DE5\u5177\u2026": "Loading command tools\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u5DF2\u6388\u6743\u8D26\u53F7\u7684\u53EF\u7528\u6A21\u578B\u2026": "Loading available models for the authorized account\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u6210\u5458\u2026": "Loading members\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u957F\u671F\u8BB0\u5FC6\u2026": "Loading long-term memory\u2026",
+    "\u6B63\u5728\u9000\u51FA\u767B\u5F55\u2026": "Signing out\u2026",
+    "\u6B63\u5728\u9A8C\u8BC1\uFF0C\u8BF7\u7A0D\u5019\u2026": "Verifying, please wait\u2026",
+    "\u6B64\u523B\u60F3\u5199\u70B9\u4EC0\u4E48": "What do you feel like writing now",
+    "\u6B64\u524D\u7684\u7EA6\u5B9A": "Earlier agreement",
+    "\u6B64\u5DE5\u5177\u5DF2\u7ECF\u5728\u5217\u8868\u4E2D": "This tool is already in the list",
+    "\u6BCF\u5468": "Weekly",
+    "\u6BCF\u5929": "Daily",
+    "\u6BCF\u671F\u5355\u72EC\u4FDD\u7559\u6210\u679C\uFF1B\u6709\u4E0A\u6B21\u62A5\u544A\u65F6\uFF0C\u91CD\u70B9\u6574\u7406\u65B0\u589E\u3001\u53D8\u5316\u4E0E\u5F85\u6838\u5B9E\u5185\u5BB9\u3002": "Each run keeps its own results; when a previous report exists, it focuses on what\u2019s new, changed and still to verify.",
+    "\u6BCF\u6B21\u8BF7\u6C42\u6700\u591A\u8F93\u51FA token": "Max output tokens per request",
+    "\u6BCF\u9875\u4E00\u4E2A\u6587\u4EF6\uFF0C\u6253\u5305\u4E3A ZIP": "One file per page, packed as a ZIP",
+    "\u6CA1\u6709\u65E7\u5168\u5C40\u8BB0\u5FC6": "No legacy global memory",
+    "\u6CBF\u7528\u804A\u5929\u6A21\u578B": "Use the chat model",
+    "\u6DFB\u52A0\u53C2\u8003\u8D44\u6599": "Add references",
+    "\u6DFB\u52A0\u547D\u4EE4\u5DE5\u5177": "Add command tool",
+    "\u6DFB\u52A0\u56FE\u7247\u3001MD\u3001EPUB \u6216 PDF\uFF1B\u53D1\u9001\u65F6\u76F8\u5173\u5185\u5BB9\u4F1A\u4EA4\u7ED9\u6A21\u578B": "Add images, MD, EPUB or PDF; relevant content goes to the model when you send",
+    "\u6E05\u7A7A": "Clear",
+    "\u6E05\u9664\u641C\u7D22\uFF08Esc\uFF09": "Clear search (Esc)",
+    "\u6E29\u548C\u771F\u8BDA\uFF0C\u6709\u5206\u5BF8\uFF1B\u50CF\u4E2A\u5B89\u9759\u53EF\u9760\u7684\u8001\u670B\u53CB\uFF0C\u4E0D\u5BA2\u5957\u4E0D\u5938\u5938\u3002": "Warm, sincere and measured; like a quiet, dependable old friend \u2014 no flattery, no gushing.",
+    "\u6E29\u548C\u966A\u4F34 \xB7 \u5C0F\u6696": "Gentle company \xB7 Xiaonuan",
+    "\u7075\u611F\u642D\u5B50 \xB7 \u963F\u6F88": "Spark companion \xB7 Ache",
+    "\u70B9\u51FB\u4E0B\u65B9\u94FE\u63A5\uFF0C\u5728 Google \u9875\u9762\u786E\u8BA4\u6388\u6743\u3002": "Click the link below and confirm authorization on the Google page.",
+    "\u70B9\u51FB\u52A0\u8F7D\u5230\u5DE5\u4F5C\u533A\uFF1B\u5220\u9664\u9700\u4E8C\u6B21\u786E\u8BA4\uFF0C\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u3002": "Click to load into the workspace; deleting needs a second confirmation. The current note can\u2019t be deleted.",
+    "\u70B9\u51FB\u6574\u884C\u6216\u5F00\u5173\u5207\u6362\u4FEE\u6539\u9884\u89C8": "Click the row or the toggle to switch edit review",
+    "\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005 \xB7 \u6210\u679C\u7559\u5728\u8D44\u6599\u5E93": "Standalone background runner \xB7 results go to References",
+    "\u72EC\u7ACB\u8BBF\u95EE \xB7 \u91CD\u7F6E\u4E0E\u505C\u7528 \xB7 \u4FDD\u7559\u6210\u5458\u6570\u636E": "Independent access \xB7 reset & disable \xB7 member data kept",
+    "\u751F\u56FE\u56FA\u5B9A\u4F7F\u7528 Google Gemini\u3002\u53EF\u5728\u4E0A\u65B9\u5207\u6362\u5230 Google Antigravity \u5B8C\u6210\u6388\u6743\uFF0C\u518D\u5207\u56DE\u6B64\u5904\u4FDD\u7559\u5F53\u524D\u804A\u5929\u6A21\u578B\u3002": "Image generation always uses Google Gemini. You can switch to Google Antigravity above to authorize, then switch back here keeping the current chat model.",
+    "\u751F\u56FE\u6A21\u578B\uFF1Agemini-3.1-flash-image\uFF08\u56FA\u5B9A\uFF09\u3002\u590D\u7528\u6B64 Google \u8D26\u53F7\uFF0C\u9010\u5F20\u751F\u6210\uFF0C\u65E0\u9700\u989D\u5916 API Key\u3002": "Image model: gemini-3.1-flash-image (fixed). Reuses this Google account, one image at a time, no extra API key needed.",
+    "\u7528\u4E8E\u5F53\u524D\u804A\u5929\u7684\u9605\u8BFB\u8BB0\u5FC6\u5206\u6BB5\u6574\u7406\u3002\u540E\u53F0\u4EFB\u52A1\u6CBF\u7528\u5404\u81EA\u7684\u6A21\u578B\u914D\u7F6E\u3002": "Used to organize this chat\u2019s reading memory in segments. Background tasks keep their own model configs.",
+    "\u7528\u9014\u4E0E\u53C2\u6570\u793A\u4F8B": "Purpose and argument examples",
+    "\u7531\u8C01\u6267\u884C": "Who runs it",
+    "\u7559\u7A7A\u65F6\uFF0C\u6807\u9898\u680F\u53EA\u663E\u793A\u300C\u966A\u4F60\u5199\u2026\u300D\u3002\u6539\u540D\u4E0D\u4F1A\u91CD\u5199\u5386\u53F2\u6D88\u606F\u3002": "If left empty, the title bar just shows \u201CWriting with you\u2026\u201D. Renaming never rewrites past messages.",
+    "\u767B\u5F55 Google": "Sign in to Google",
+    "\u767B\u5F55\u540E\u8BFB\u53D6\u53EF\u7528\u6A21\u578B": "Sign in to load available models",
+    "\u76F4\u63A5\u4E86\u5F53\uFF0C\u5148\u7ED3\u8BBA\u540E\u539F\u56E0\uFF1B\u4E0D\u7ED5\u5F2F\u5B50\uFF0C\u80FD\u4E00\u53E5\u8BF4\u6E05\u5C31\u4E0D\u8BF4\u4E24\u53E5\u3002": "Straight to the point, conclusion before reasons; no detours \u2014 one sentence when one sentence will do.",
+    "\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002": "Runs installed CLIs directly \u2014 no skill files needed. Program path, purpose and execution mode are saved per companion.",
+    "\u76F8\u5904\u8BB0\u5F55": "Shared history",
+    "\u77E5\u4E4E Access Secret": "Zhihu Access Secret",
+    "\u77E5\u4E4E\u8BA4\u8BC1": "Zhihu authentication",
+    "\u786E\u8BA4\u6210\u5458\u64CD\u4F5C": "Confirm member action",
+    "\u786E\u8BA4\u64CD\u4F5C": "Confirm",
+    "\u786E\u8BA4\u6682\u5B58\uFF08\u91CD\u542F\u540E\u6536\u7F16\uFF09": "Confirm staging (absorbed after restart)",
+    "\u7981\u7528": "Disabled",
+    "\u79FB\u9664\u5DE5\u5177": "Remove tool",
+    "\u79FB\u9664\u5F15\u7528": "Remove quote",
+    "\u7A0B\u5E8F\u8DEF\u5F84\u6216\u540D\u79F0": "Program path or name",
+    "\u7ACB\u5373\u5907\u4EFD": "Back up now",
+    "\u7ACB\u5373\u6267\u884C": "Run now",
+    "\u7B14\u8BB0\u4FEE\u6539": "Note edits",
+    "\u7B14\u8BB0\u7FFB\u9875": "Note pages",
+    "\u7B49\u5F85 Google \u6388\u6743\u2026": "Waiting for Google authorization\u2026",
+    "\u7B49\u6211\u786E\u8BA4\u540E\u8865\u6267\u884C": "Catch up after I confirm",
+    "\u7B49\u7EA7\u8D8A\u9AD8\u901A\u5E38\u8D8A\u6162\u3002\u4E0D\u6539\u53D8\u8BED\u6C14\u6216\u966A\u4F34\u65B9\u5F0F\uFF0C\u4E0D\u5F71\u54CD\u751F\u56FE\u3002\u517C\u5BB9\u63A5\u53E3\u9700\u652F\u6301 reasoning_effort\uFF1B\u4E0D\u652F\u6301\u65F6\u9009\u9ED8\u8BA4\u3002": "Higher levels are usually slower. It doesn\u2019t change tone or companionship and doesn\u2019t affect image generation. Compatible endpoints must support reasoning_effort; choose the default if unsupported.",
+    "\u7BA1\u7406\u5458\u5165\u53E3": "Admin",
+    "\u7BA1\u7406\u5458\u5165\u53E3 \xB7 \u5907\u4EFD\u9700\u8981\u68C0\u67E5\uFF0C\u5199\u4F5C\u4E0D\u53D7\u5F71\u54CD": "Admin \xB7 backups need attention; writing is unaffected",
+    "\u7C73\u9EC4\u4E66\u9875": "Sepia pages",
+    "\u7C98\u8D34 Cookie JSON\uFF0C\u6216\u5BFC\u5165 credential.json": "Paste the Cookie JSON, or import a credential.json",
+    "\u7D2F\u8BA1\u6267\u884C\u65F6\u9650\uFF08\u5206\u949F\uFF09": "Total run time limit (minutes)",
+    "\u7EB8\u767D": "Paper white",
+    "\u7EB8\u767D \xB7 \u7C73\u9EC4\u4E66\u9875 \xB7 \u9752\u7AF9 \xB7 \u591C\u8BFB": "Paper white \xB7 Sepia pages \xB7 Bamboo \xB7 Night reading",
+    "\u7EB8\u9762\u8272\u8C03": "Paper tone",
+    "\u7ED9\u52A9\u624B\u7559\u8A00": "Leave a message for your assistant",
+    "\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177": "Command tools for this companion",
+    "\u7EE7\u627F\u5E94\u7528\u73AF\u5883": "Inherit the app environment",
+    "\u7F51\u7EDC\u6765\u6E90": "Network source",
+    "\u804A\u5929\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u9700\u8981\u4FEE\u6539\u7B14\u8BB0\u3002\u7528\u6237\u7684\u539F\u8BDD\u548C\u966A\u4F34\u8005\u7684\u56DE\u590D\u5206\u522B\u4FDD\u7559\u3002": "Conversations are kept here too, without changing the note. Your original words and the companion\u2019s replies are preserved separately.",
+    "\u804A\u804A\u8FD9\u53E5": "Talk about this",
+    "\u81EA\u52A8\u5907\u4EFD\u5C1A\u672A\u5F00\u542F": "Automatic backup is not on yet",
+    "\u81EA\u52A8\u5907\u4EFD\u5DF2\u5F00\u542F": "Automatic backup is on",
+    "\u81EA\u52A8\u5907\u4EFD\uFF1A\u5DF2\u5F00\u542F": "Automatic backup: on",
+    "\u8981\u505A\u4EC0\u4E48": "What to do",
+    "\u89E3\u9501": "Unlock",
+    "\u89E3\u9501\u51ED\u636E\u5E93": "Unlock vault",
+    "\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C": "Every save, one more safeguard",
+    "\u8BB0\u5F55\u5BF9\u4F60\u7684\u4E86\u89E3\u3001\u76F8\u5904\u7EA6\u5B9A\u3001\u91CD\u8981\u7ECF\u5386\u548C\u6301\u7EED\u7275\u6302\u3002\u53EA\u5728\u8FD9\u672C\u7B14\u8BB0\u5185\u4F7F\u7528\uFF0C\u6240\u6709\u9875\u9762\u5171\u4EAB\uFF1B\u6539\u540D\u6216\u8C03\u6574\u6027\u683C\u4F1A\u4FDD\u7559\u3002\u4FEE\u6539\u540E\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548\u3002\u5220\u9664\u8FD9\u91CC\u7684\u6587\u5B57\u4E0D\u4F1A\u5220\u9664\u6765\u8DEF\u4E2D\u7684\u539F\u59CB\u804A\u5929\u3002": "Records what it knows about you: shared agreements, important moments and ongoing cares. Used only within this notebook and shared across pages; renaming or tuning personality keeps it. Save after editing; it takes effect from the next conversation. Deleting text here never deletes the original conversations in provenance.",
+    "\u8BB0\u5FC6\u8D85\u8FC7 16000 \u5B57\uFF0C\u8BF7\u5148\u6574\u7406": "Memory exceeds 16,000 characters; tidy it up first",
+    "\u8BBE\u7F6E": "Settings",
+    "\u8BBE\u7F6E\u4E3B\u5BC6\u7801\uFF0C\u521B\u5EFA\u53EF\u968F portable \u642C\u8FC1\u7684\u52A0\u5BC6\u51ED\u636E\u5E93\u3002": "Set a master password to create an encrypted vault that moves with the portable folder.",
+    "\u8BED\u6C14\u63CF\u8FF0\u4E0D\u8D85\u8FC76000\u5B57": "The tone description must be at most 6000 characters",
+    "\u8BF4\u4E0D\u6E05\u8FD9\u91CC": "Can\u2019t pin it down",
+    "\u8BF7\u5148\u5728\u65E7\u8BB0\u5FC6\u4E2D\u9009\u4E2D\u8981\u4EA4\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6587\u5B57": "First select the text in the legacy memory to hand to this companion",
+    "\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743": "Finish Google authorization first",
+    "\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743\u5E76\u9009\u62E9\u53EF\u7528\u6A21\u578B": "Finish Google authorization and pick an available model first",
+    "\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Google \u63A5\u5165\u65B9\u5F0F\u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002": "Finish Google authorization above before choosing a compression model.",
+    "\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u4EE4\u724C\uFF0C\u4E0D\u8981\u53D1\u9001\u5230\u516C\u5F00\u5BF9\u8BDD\u6216\u622A\u56FE\u4E2D\u3002": "Deliver the token privately; never post it in public conversations or screenshots.",
+    "\u8BF7\u9009\u4E2D\u8981\u4EA4\u7ED9\u5F53\u524D\u966A\u4F34\u8005\u7684\u6587\u5B57": "Select the text to hand to the current companion",
+    "\u8BF7\u9009\u62E9\u538B\u7F29\u6A21\u578B": "Pick a compression model",
+    "\u8BFB\u53D6\u4E2D": "Loading\u2026",
+    "\u8BFB\u53D6\u4E2D\u2026": "Loading\u2026",
+    "\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026": "Reading backup status\u2026",
+    "\u8BFB\u53D6\u5931\u8D25": "Failed to load",
+    "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u70B9\u51FB\u4E0B\u65B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002": "Loading failed. Click \u201CReload\u201D below to try again.",
+    "\u8BFB\u53D6\u65E7\u8BB0\u5FC6": "Read legacy memory",
+    "\u8BFB\u53D6\u6A21\u578B\u5217\u8868\u540E\u9009\u62E9": "Pick after the model list loads",
+    "\u8C03\u6574\u52A9\u624B\u7A97\u53E3\u5927\u5C0F": "Resize the assistant window",
+    "\u8C03\u6574\u8D44\u6599\u4FA7\u680F\u5BBD\u5EA6": "Resize the references sidebar",
+    "\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u5DE5\u5177": "References, tasks & tools",
+    "\u8D44\u6599\u4E0E\u4EFB\u52A1": "References & tasks",
+    "\u8D44\u6599\u539F\u6587": "Reference text",
+    "\u8D44\u6599\u5E93": "References",
+    "\u8DDF\u968F\u7CFB\u7EDF": "Follow system",
+    "\u8DDF\u968F\u7CFB\u7EDF\uFF1A\u6D45\u8272/\u6DF1\u8272\u968F\u7CFB\u7EDF\u8BBE\u7F6E\u81EA\u52A8\u5207\u6362\u3002\u754C\u9762\u504F\u597D\u968F\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\uFF0C\u91CD\u65B0\u767B\u5F55\u540E\u81EA\u52A8\u6062\u590D\u3002": "Follow system: light/dark switches with your system setting. Interface preferences are saved with the current account and restored on sign-in.",
+    "\u8DF3\u8FC7\uFF0C\u4FDD\u7559\u8BB0\u5F55": "Skip, keep the record",
+    "\u8FC1\u79FB\u5230\u53E6\u4E00\u53F0\u8BBE\u5907\uFF08\u5BFC\u51FA / \u5BFC\u5165\u6574\u5305\uFF09": "Migrate to another device (export / import the whole package)",
+    "\u8FC1\u79FB\u5305\u76EE\u5F55\uFF08\u5FEB\u7167\u6587\u4EF6\u5939\u8DEF\u5F84\uFF0C\u542B manifest.json\uFF09": "Migration package directory (snapshot folder path, containing manifest.json)",
+    "\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4": "Ask me before running",
+    "\u8FD0\u884C\u65E5\u5FD7": "Run logs",
+    "\u8FD0\u884C\u65E5\u5FD7\uFF08\u6700\u8FD1200\u6761\uFF0C\u542B\u6A21\u578B\u8BF7\u6C42/\u54CD\u5E94/\u9519\u8BEF\uFF09": "Run logs (last 200 entries, incl. model requests/responses/errors)",
+    "\u8FD0\u884C\u73AF\u5883": "Runtime",
+    "\u8FD4\u56DE": "Back",
+    "\u8FD4\u56DE\u4EFB\u52A1": "Back to tasks",
+    "\u8FD4\u56DE\u5199\u4F5C": "Back to writing",
+    "\u8FD4\u56DE\u8D44\u6599\u5E93\u5217\u8868": "Back to the reference list",
+    "\u8FD8\u6CA1\u6709\u6210\u5458\u3002\u521B\u5EFA\u540E\uFF0C\u5C06\u4EE4\u724C\u79C1\u4E0B\u4EA4\u7ED9\u5BF9\u65B9\u5373\u53EF\u3002": "No members yet. Create one, then hand the token to them privately.",
+    "\u8FD8\u6CA1\u6709\u81EA\u52A8\u5907\u4EFD\u8BB0\u5F55\u3002\u7ACB\u5373\u5907\u4EFD\u5373\u53EF\u521B\u5EFA\u7B2C\u4E00\u4EFD\u3002": "No automatic backup records yet. Back up now to create the first one.",
+    "\u8FD9\u4F1A\u5220\u9664\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\u7684\u6240\u6709\u5DE5\u5177\u51ED\u636E\u3002\u4E4B\u540E\u9700\u8981\u8BBE\u7F6E\u65B0\u4E3B\u5BC6\u7801\u5E76\u91CD\u65B0\u5BFC\u5165\uFF1B\u5DE5\u5177\u914D\u7F6E\u548C\u7B14\u8BB0\u4E0D\u53D7\u5F71\u54CD\u3002": "This deletes all tool credentials saved for the current account. Afterwards you must set a new master password and re-import; tool configs and notes are unaffected.",
+    "\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u4FDD\u5B58": "This companion\u2019s long-term memory has been saved",
+    "\u8FD9\u4F4D\u966A\u4F34\u8005\u8BB0\u5F97\u7684\u4E8B": "What this companion remembers",
+    "\u8FD9\u7BC7\u7684\u7EA6\u5B9A": "Agreement for this note",
+    "\u8FD9\u7BC7\u7684\u9884\u5148\u5B89\u6392": "Scheduled for this note",
+    "\u8FD9\u91CC\u4FDD\u5B58\u5F53\u524D\u966A\u4F34\u8005\u7684\u6280\u80FD\u3001\u72EC\u7ACB\u547D\u4EE4\u548C\u6267\u884C\u7ED3\u679C\u3002": "This keeps the current companion\u2019s skills, standalone commands and execution results.",
+    "\u8FD9\u91CC\u53EA\u662F\u56DE\u770B\uFF0C\u4E0D\u4F1A\u6539\u53D8\u6B63\u5728\u5199\u7684\u5185\u5BB9\u3002\u9700\u8981\u627E\u56DE\u65E7\u5185\u5BB9\u65F6\uFF0C\u518D\u9009\u62E9\u300C\u6062\u590D\u6B64\u7248\u672C\u300D\u3002": "This is view-only and never changes what you are writing. When you need old content back, choose \u201CRestore this version\u201D.",
+    "\u8FD9\u91CC\u63CF\u8FF0\u5B83\u7684\u6027\u683C\u3001\u89D2\u8272\u548C\u8868\u8FBE\u65B9\u5F0F\u3002\u6240\u6709\u89D2\u8272\u90FD\u9075\u5FAA\u5171\u540C\u7684\u76F8\u5904\u89C4\u5219\uFF1A\u5206\u6E05\u4E8B\u5B9E\u6765\u6E90\u3001\u5177\u4F53\u7EA0\u9519\u3001\u4E0D\u64C5\u81EA\u63E3\u6D4B\u4F60\u7684\u52A8\u673A\uFF1B\u8FD9\u4E9B\u89C4\u5219\u4E0D\u4F1A\u56E0\u66F4\u6362\u6A21\u677F\u800C\u6539\u53D8\u3002\u76F8\u5904\u4E2D\u7684\u7EA6\u5B9A\u4E0E\u91CD\u8981\u7ECF\u5386\u4FDD\u5B58\u5728\u957F\u671F\u8BB0\u5FC6\u3002\u53EA\u9488\u5BF9\u8FD9\u672C\u7B14\u8BB0\u7684\u5199\u4F5C\u5B89\u6392\uFF0C\u53EF\u653E\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u91CC\u3002\u4FDD\u5B58\u540E\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548\uFF1B\u6062\u590D\u9ED8\u8BA4\u4F1A\u5C06\u540D\u5B57\u8BBE\u4E3A\u300C\u5E76\u80A9\u300D\u3002": "Describe its personality, role and way of speaking. Every role follows the same ground rules: keep facts and their sources straight, correct specifically, never presume your motives; changing templates doesn\u2019t change these rules. Agreements and significant moments from your time together are kept in long-term memory. Writing plans just for this notebook belong in \u201CAgreement for this note\u201D. Saving takes effect from the next conversation; restoring defaults resets the name to \u201CAlongside\u201D.",
+    "\u8FD9\u91CC\u663E\u793A\u8FD9\u4F4D\u966A\u4F34\u8005\u5DF2\u4FDD\u5B58\u7684\u7CBE\u70BC\u8BB0\u5FC6\u3002\u8FC7\u53BB\u7684\u804A\u5929\u4ECD\u53EF\u5728\u300C\u6765\u8DEF \u2192 \u76F8\u5904\u8BB0\u5F55\u300D\u56DE\u770B\uFF1B\u65E7\u7248\u8BB0\u5FC6\u53EF\u5728\u4E0B\u65B9\u300C\u6574\u7406\u65E7\u5168\u5C40\u8BB0\u5FC6\u300D\u4E2D\u8BFB\u53D6\u3002": "This shows this companion\u2019s saved, distilled memory. Past chats remain viewable under \u201CProvenance \u2192 Shared history\u201D; legacy memory can be read under \u201COrganize legacy global memory\u201D below.",
+    "\u9000\u51FA\u767B\u5F55": "Sign out",
+    "\u9009\u62E9\u4E00\u79CD\u966A\u4F34\u65B9\u5F0F\uFF0C\u6216\u76F4\u63A5\u5199\u4E0B\u4F60\u7684\u9700\u8981\u3002": "Pick a companionship style, or write your need directly.",
+    "\u9009\u62E9\u8D44\u6599": "Choose a reference",
+    "\u91CD\u65B0\u542F\u7528": "Re-enable",
+    "\u91CD\u65B0\u6388\u6743": "Authorize again",
+    "\u91CD\u65B0\u8BFB\u53D6": "Reload",
+    "\u91CD\u65B0\u9A8C\u8BC1": "Verify again",
+    "\u91CD\u7F6E\u4EE4\u724C": "Reset token",
+    "\u9501\u5B9A\u51ED\u636E\u5E93": "Lock vault",
+    "\u9519\u8FC7\u6267\u884C\u65F6\u95F4": "Missed run time",
+    "\u957F\u671F\u8BB0\u5FC6": "Long-term memory",
+    "\u9605\u8BFB\u5BFC\u822A": "Reading navigation",
+    "\u966A\u4F34\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548": "Companion settings saved; takes effect from the next conversation",
+    "\u9690\u85CF": "Hide",
+    "\u9752\u7AF9": "Bamboo",
+    "\u975E Google \u5B98\u65B9\u96C6\u6210\uFF0C\u6A21\u578B\u4E0E\u989D\u5EA6\u53D6\u51B3\u4E8E\u8D26\u53F7\u6743\u9650\u3002\u9996\u6B21\u6388\u6743\u4F1A\u7533\u8BF7 Antigravity/Cloud Code\u3001\u8D26\u53F7\u57FA\u672C\u4FE1\u606F\u7B49\u6743\u9650\uFF0C\u8BF7\u5728 Google \u9875\u9762\u6838\u5BF9\u3002\u4EE4\u724C\u4EC5\u5B58\u6865\u63A5\u670D\u52A1\u5668\uFF0C\u4E0D\u8BFB\u53D6 Pi \u7684\u767B\u5F55\u4FE1\u606F\u3002\u65AD\u5F00\u4F1A\u5220\u9664\u5E76\u80A9\u4FDD\u5B58\u7684\u51ED\u636E\uFF1B\u5982\u9700\u64A4\u9500 Google \u6388\u6743\uFF0C\u8BF7\u5230 Google \u8D26\u53F7\u6743\u9650\u9875\u64CD\u4F5C\u3002": "Not an official Google integration; models and quota depend on account permissions. First authorization requests Antigravity/Cloud Code and basic account scopes \u2014 review them on the Google page. Tokens are stored only on the bridge server and never read Pi sign-in info. Disconnecting deletes the credentials Alongside saved; to revoke Google authorization, use your Google account permissions page.",
+    "\u9884\u5148\u5B89\u6392\u7684\u4EFB\u52A1": "Scheduled tasks",
+    "\u9A8C\u8BC1\u5E76\u4FDD\u5B58": "Verify and save",
+    "\u9A8C\u8BC1\u901A\u8FC7\uFF0C\u51ED\u636E\u5DF2\u52A0\u5BC6\u4FDD\u5B58": "Verified; credentials saved encrypted",
+    "\u9AD8": "High",
+    "\u9AD8 \xB7 \u6DF1\u5165\u601D\u8003": "High \xB7 deeper thinking",
+    "\u9ED8\u8BA4 \xB7 \u8DDF\u968F\u6A21\u578B": "Default \xB7 follow the model",
+    "\u9ED8\u8BA4\u5173\u95ED\u3002\u5F00\u542F\u540E\uFF0CAI\u53EF\u5B89\u6392\u5B9A\u65F6\u56DE\u5E94\u6216\u5B8C\u6210\u540E\u5524\u9192\uFF1B\u6BCF\u7BC724\u5C0F\u65F6\u6700\u591A6\u6B21\uFF0C\u53EF\u5728\u4E13\u5C5E\u9875\u7559\u4E0B\u60F3\u6CD5\uFF0C\u4E0D\u6539\u4F60\u7684\u9875\uFF0C\u4E5F\u4E0D\u8FDE\u7EED\u81EA\u6211\u5524\u9192\u3002": "Off by default. When on, the AI can schedule timed replies or wake-ups on completion; at most 6 per note per 24 hours. It can leave thoughts on its dedicated page without touching yours, and never wakes itself repeatedly.",
+    "\u9ED8\u8BA4\u5BFC\u51FA\u5230\u6570\u636E\u76EE\u5F55\u7684 migrate-export \u6587\u4EF6\u5939\u3002": "Exports to the migrate-export folder in the data directory by default.",
+    "\uFF08\u672C\u673A\u526F\u672C\u4E0D\u53D7\u5F71\u54CD\uFF09": " (local copies are unaffected)",
+    "\uFF0B \u6DFB\u52A0\u4EFB\u52A1": "\uFF0B Add task",
+    // ---- 批 B：笔记、保存与来路 ----
+    "Word \u5BFC\u5165\u5931\u8D25\uFF1A": "Word import failed: ",
+    "\u2190 \u5F15\u7528\u672C\u9875\u7684\u9875\u9762": "\u2190 Pages linking here",
+    "\u2190 \u9009\u62E9\u5176\u4ED6\u4FEE\u6539": "\u2190 Choose another revision",
+    "\u4E0A\u6B21\u4FDD\u5B58\uFF1A": "Last saved: ",
+    "\u4E2D\u95F4\u672A\u6539\u52A8\u7684\u5185\u5BB9 \xB7 \u5C55\u5F00\u67E5\u770B": "Unchanged content in between \xB7 expand to view",
+    "\u4E4B\u524D": "Before",
+    "\u4E4B\u540E": "After",
+    "\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002": "Starting from the first paragraph, this records how the note changed.",
+    "\u4F1A\u6309\u4F60\u7684\u63CF\u8FF0\u53C2\u4E0E\uFF1B\u4F60\u5728\u5BF9\u8BDD\u4E2D\u53EF\u4EE5\u968F\u65F6\u8C03\u6574\u3002": "Will take part as you described; you can adjust it anytime in the conversation.",
+    "\u4F60": "You",
+    "\u4FEE\u6539\u4E86\u6B63\u6587": "Edited the body",
+    "\u4FEE\u6539\u8BB0\u5F55 \xB7 \u4ECE\u65B0\u5230\u65E7": "Revision history \xB7 newest first",
+    "\u5168\u9009": "Select all",
+    "\u5176\u4ED6\u7B14\u8BB0": "Other notes",
+    "\u5220\u53BB\u7684\u6587\u5B57": "Removed text",
+    "\u5220\u9664": "Delete",
+    "\u5220\u9664\u5931\u8D25\uFF1A": "Delete failed: ",
+    "\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09": "Delete this note (asks to confirm)",
+    "\u526A\u5207": "Cut",
+    "\u52A0\u8F7D\u4E2D\u2026": "Loading\u2026",
+    "\u52A0\u8F7D\u5931\u8D25\uFF1A": "Load failed: ",
+    "\u5386\u53F2\u5173\u8054\u5BF9\u8BDD": "Linked conversation history",
+    "\u53CC\u5411\u94FE\u63A5\u5DF2\u63D2\u5165\u5E76\u4FDD\u5B58\u3002": "Bidirectional link inserted and saved.",
+    "\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\u4E86\u7EA6\u5B9A\uFF0C\u672C\u6B21\u672A\u8986\u76D6\u3002\u4F60\u7684\u8F93\u5165\u8FD8\u5728\uFF1B\u53EF\u590D\u5236\u4FDD\u7559\u540E\u70B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002": 'Another window updated the agreement and this save was not applied. Your input is still here; copy it if you want to keep it, then click "Reload".',
+    "\u542F\u52A8\u51FA\u9519\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5": "Startup error; some features may be unavailable. Refresh and try again",
+    "\u5728\u6B63\u6587\u53F3\u952E\u6216\u70B9\u51FB\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\u5173\u8054\u9875\u9762\u3002\u94FE\u63A5\u5217\u8868\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002": 'Right-click in the body or click "Insert bidirectional link\u2026" to link pages. The link list cannot be read right now.',
+    "\u5728\u6B63\u6587\u53F3\u952E\u9009\u62E9\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\uFF0C\u6216\u70B9\u8FD9\u91CC\u9009\u62E9\u76EE\u6807\u9875\u3002": 'Right-click in the body and choose "Insert bidirectional link\u2026", or click here to pick the target page.',
+    "\u590D\u5236": "Copy",
+    "\u5B8C\u6574\u7248\u672C\u7684\u6587\u5B57\u5DEE\u5F02": "Text diff of the full version",
+    "\u5BF9\u8BDD\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002": "The conversation cannot be read right now.",
+    "\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F": "Importing Markdown will overwrite the current workspace content (a local backup is created in this browser first). Continue?",
+    "\u5BFC\u5165 Word \u6587\u6863\u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F": "Importing a Word document will overwrite the current workspace content (a local backup is created in this browser first). Continue?",
+    "\u5BFC\u51FA PNG \u5931\u8D25\uFF1A": "PNG export failed: ",
+    "\u5BFC\u51FA\u5931\u8D25\uFF1A": "Export failed: ",
+    "\u5C55\u5F00\u5B8C\u6574\u6D88\u606F": "Expand full message",
+    "\u5DF2\u4FDD\u5B58\uFF0C\u53EA\u7528\u4E8E\u8FD9\u7BC7\u7B14\u8BB0\u3002": "Saved; used only for this note.",
+    "\u5DF2\u5220\u9664\u7684\u9875": "Deleted page",
+    "\u5DF2\u5BFC\u51FA Word \u6587\u6863\uFF08.docx\uFF0C\u542B\u56FE\u8868\u4E0E\u683C\u5F0F\uFF09": "Word document exported (.docx, with diagrams and formatting)",
+    "\u5DF2\u5BFC\u51FA\u7CBE\u7F8E HTML\uFF08\u542B\u5F53\u524D\u4E3B\u9898\uFF09": "Pretty HTML exported (with the current theme)",
+    "\u5DF2\u64A4\u9500\uFF0C\u5DE5\u4F5C\u533A\u56DE\u5230\u4FEE\u6539\u524D": "Undone; the workspace is back to how it was before the edit",
+    "\u5DF2\u81EA\u52A8\u683C\u5F0F\u5316\u65E7\u7248 Markdown \u6807\u8BB0": "Legacy Markdown markup was reformatted automatically",
+    "\u5E76\u80A9 AI": "Alongside AI",
+    "\u5F53\u524D": "Current",
+    "\u5F53\u524D\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u7248\u672C\u3002": "This is already the current version.",
+    "\u5F53\u524D\u7B14\u8BB0": "Current note",
+    "\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u9664": "The current note cannot be deleted",
+    "\u5F53\u524D\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u65B0\u6253\u5F00\u6765\u8DEF\u3002": "The current note has switched; close and reopen Provenance.",
+    "\u5F53\u524D\u9875": "Current page",
+    "\u5F53\u65F6\u6B63\u6587": "Content at the time",
+    "\u5F53\u65F6\u7684\u5BF9\u8BDD": "Conversation at the time",
+    "\u5F85\u540C\u6B65": "Pending sync",
+    "\u6062\u590D\u4E86\u4E4B\u524D\u7684\u7248\u672C": "Restored an earlier version",
+    "\u6062\u590D\u6B64\u7248\u672C": "Restore this version",
+    "\u6309\u8BB0\u5F55\u65F6\u95F4\u67E5\u627E\uFF0C\u4E0D\u4EE3\u8868\u8FD9\u6B21\u4FEE\u6539\u7531\u5BF9\u8BDD\u5F15\u53D1\u3002": "Found by recorded time; this does not mean the edit was caused by the conversation.",
+    "\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002": "Layout and component structure are restored as well.",
+    "\u63D2\u5165\u53CC\u5411\u94FE\u63A5": "Insert bidirectional link",
+    "\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026": "Insert bidirectional link\u2026",
+    "\u64A4\u9500\u5931\u8D25\uFF0C\u5DE5\u4F5C\u533A\u672A\u53D8\u5316": "Undo failed; the workspace is unchanged",
+    "\u6536\u5F55\u4E86\u5E76\u80A9\u7684\u56DE\u590D": "Saved a reply from Alongside to the note",
+    "\u6536\u8D77\u524D\u540E\u8BA8\u8BBA": "Collapse surrounding discussion",
+    "\u6536\u8D77\u6D88\u606F": "Collapse message",
+    "\u6539\u4E86\u54EA\u91CC": "What changed",
+    "\u6570\u636E\u5E93\u540C\u6B65\u4E2D\u2026": "Syncing to database\u2026",
+    "\u6570\u636E\u5E93\u540C\u6B65\u5931\u8D25": "Database sync failed",
+    "\u6570\u636E\u5E93\u5DF2\u540C\u6B65": "Synced to database",
+    "\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5": "Failed to read the file; please try again",
+    "\u6587\u4EF6\u8D85\u8FC7 20MB \u4E0A\u9650": "The file exceeds the 20MB limit",
+    "\u6587\u6863\u5185\u5BB9\u4E3A\u7A7A\u6216\u65E0\u6CD5\u8BC6\u522B": "The document is empty or could not be recognized",
+    "\u65B0\u589E\u7684\u6587\u5B57": "Added text",
+    "\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165": "Could not create a local backup; import cancelled",
+    "\u65F6\u95F4\u672A\u8BB0\u5F55": "Time not recorded",
+    "\u663E\u793A\u66F4\u591A": "Show more",
+    "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u5E93\uFF1A": "Temporarily unable to read the database: ",
+    "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u70B9\u51FB\u91CD\u8BD5": "Temporarily unavailable; click to retry",
+    "\u66F4\u65B0\u4E86\u7B14\u8BB0": "Updated the note",
+    "\u66F4\u65E9\u7684\u76F8\u5904\u8BB0\u5F55": "Earlier shared history",
+    "\u66F4\u65E9\u7684\u8BA8\u8BBA": "Earlier discussion",
+    "\u672A\u547D\u540D": "Untitled",
+    "\u672A\u547D\u540D\u8349\u7A3F": "Untitled draft",
+    "\u672A\u80FD\u4FDD\u5B58\uFF1A": "Could not save: ",
+    "\u672A\u9009\u4E2D\u6587\u5B57\u65F6\uFF0C\u4F7F\u7528\u76EE\u6807\u9875\u6807\u9898": "If no text is selected, the target page title will be used",
+    "\u672C\u5730\u5DF2\u4FDD\u5B58": "Locally saved",
+    "\u672C\u5730\u672A\u4FDD\u5B58": "Not saved locally",
+    "\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002": "The local draft and the database differ; choose which version to keep in the conversation.",
+    "\u672C\u5730\u8349\u7A3F\u4FDD\u5B58\u5728\u5F53\u524D\u6D4F\u89C8\u5668\uFF1B\u6570\u636E\u5E93\u4FDD\u5B58\u6210\u529F\u540E\u624D\u80FD\u5728\u5176\u4ED6\u7A97\u53E3\u8BFB\u53D6\u3002": "Local drafts are saved in this browser; they can be read in other windows only after the database save succeeds.",
+    "\u672C\u6B21\u8BB0\u5F55\u4E0E\u4E0A\u4E00\u7248\u6587\u5B57\u76F8\u540C\uFF0C\u6CA1\u6709\u65B0\u589E\u6216\u5220\u9664\u7684\u6587\u5B57\u3002": "This record has the same text as the previous version; nothing was added or removed.",
+    "\u672C\u9875\u53CC\u5411\u94FE\u63A5": "Bidirectional links on this page",
+    "\u67E5\u627E\u7B14\u8BB0\u6216\u9875\u9762": "Find a note or page",
+    "\u67E5\u770B\u524D\u540E\u8BA8\u8BBA": "View surrounding discussion",
+    "\u67E5\u770B\u5386\u53F2\u56FE\u7247": "View historical image",
+    "\u67E5\u770B\u66F4\u65E9\u7684\u4FEE\u6539": "View earlier revisions",
+    "\u6B63\u5728\u4FDD\u5B58\u2026": "Saving\u2026",
+    "\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026": "Saving current content\u2026",
+    "\u6B63\u5728\u6062\u590D\u2026": "Restoring\u2026",
+    "\u6B63\u5728\u67E5\u627E\u9875\u9762\u2026": "Searching pages\u2026",
+    "\u6B63\u5728\u751F\u6210\u56DE\u590D\uFF0C\u7A0D\u540E\u518D\u5207\u6362": "A reply is being generated; try switching later",
+    "\u6B63\u5728\u8BFB\u53D6\u4FEE\u6539\u8BB0\u5F55\u2026": "Loading revision history\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u5173\u8054\u5BF9\u8BDD\u2026": "Loading the linked conversation\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u76F8\u5904\u8BB0\u5F55\u2026": "Loading shared history\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539\u2026": "Loading this revision\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u2026": "Reading the agreement for this note\u2026",
+    "\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002": "The body has changed; right-click again.",
+    "\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002": "The body or note has changed; cancel and pick the insertion point again.",
+    "\u6B64\u523B\u60F3\u5199\u70B9\u4EC0\u4E48\u2026": "What do you feel like writing now\u2026",
+    "\u6BCF\u4F4D\u966A\u4F34\u8005\u7684\u5DE5\u5177\u7ECF\u5386\u5404\u81EA\u4FDD\u7559\u3002\u547D\u4EE4\u8F93\u51FA\u4E0D\u7B49\u4E8E\u7528\u6237\u610F\u613F\uFF1B\u5916\u90E8\u64CD\u4F5C\u7ED3\u679C\u4EE5\u5B9E\u9645\u670D\u52A1\u4E3A\u51C6\u3002": "Each companion's tool history is kept separately. Command output does not equal the user's intent; external action results follow the actual services.",
+    "\u6CA1\u6709\u5339\u914D\u7684\u7B14\u8BB0": "No matching notes",
+    "\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u201C\u5176\u4ED6\u7B14\u8BB0\u201D\u3002": 'No matching pages. Try a different keyword, or switch to "Other notes".',
+    "\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u4FEE\u6539": "Nothing to undo",
+    "\u6CA1\u6709\u540E\u7EED\u8BA8\u8BBA\u3002": "No later discussion.",
+    "\u6CA1\u6709\u627E\u5230\u8FD9\u6BB5\u8BDD\uFF0C\u8BD5\u8BD5\u66F4\u77ED\u7684\u5173\u952E\u8BCD\u3002": "That text was not found; try shorter keywords.",
+    "\u6CA1\u6709\u66F4\u65E9\u7684\u8BA8\u8BBA\u3002": "No earlier discussion.",
+    "\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002": "The browser restricted clipboard access; use keyboard shortcuts or the system menu.",
+    "\u70B9\u51FB\u4E00\u9879\u63D2\u5165\u94FE\u63A5\u3002": "Click an item to insert the link.",
+    "\u70B9\u51FB\u65F6\u7684\u5185\u5BB9\u5DF2\u5B58\u6863\uFF0C\u540E\u7EED\u4FEE\u6539\u5F85\u540C\u6B65": "The content at click time was archived; later edits are pending sync",
+    "\u7248\u672C\u51B2\u7A81\uFF0C\u672A\u540C\u6B65": "Version conflict, not synced",
+    "\u76F8\u5173\u5BF9\u8BDD": "Related conversation",
+    "\u76F8\u5904\u4ECE\u7B2C\u4E00\u53E5\u8BDD\u5F00\u59CB\u3002\u804A\u5929\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u6362\u9875\u4E5F\u4E0D\u4F1A\u4E22\u3002": "The relationship starts with the first message. Chats stay here and survive page changes.",
+    "\u786E\u8BA4\u5220\u9664": "Confirm delete",
+    "\u786E\u8BA4\u6062\u590D": "Restore",
+    "\u786E\u8BA4\u6062\u590D\u7248\u672C\uFF1F": "Restore this version?",
+    "\u7B14\u8BB0\u5B58\u6863\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5": "Failed to archive the note; please try again",
+    "\u7B14\u8BB0\u5DF2\u4FDD\u5B58\u5230\u6570\u636E\u5E93": "Note saved to the database",
+    "\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7EA6\u5B9A\u3002": "The note has switched; please reopen the agreement.",
+    "\u7B14\u8BB0\u5DF2\u5B58\u6863\u5230\u6570\u636E\u5E93": "Note archived to the database",
+    "\u7B14\u8BB0\u5DF2\u66F4\u65B0\u5230\u6570\u636E\u5E93": "Note updated in the database",
+    "\u7B2C 1 \u9875": "Page 1",
+    "\u7B2C 1 \u9875\u662F\u9996\u9875\u4E0E\u672C\u4F53\uFF0C\u4E0D\u80FD\u5220\u9664\u3002": "Page 1 is the note's home page and body; it cannot be deleted.",
+    "\u7C98\u8D34": "Paste",
+    "\u7CFB\u7EDF": "System",
+    "\u7EE7\u7EED\u67E5\u770B": "Continue viewing",
+    "\u7EE7\u7EED\u9605\u8BFB": "Continue reading",
+    "\u7F16\u8F91\u5668\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5": "Failed to load the editor; refresh and try again",
+    "\u81EA\u52A8\u4FDD\u5B58\u51B2\u7A81\uFF1A\u53E6\u4E00\u7A97\u53E3\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u5904\u7406": "Autosave conflict: another window has updated this note; refresh to resolve",
+    "\u8BF7\u5148\u5728\u6B63\u6587\u7684\u4E00\u6BB5\u6587\u5B57\u4E2D\u653E\u7F6E\u5149\u6807\u6216\u9009\u4E2D\u6587\u5B57\uFF0C\u518D\u63D2\u5165\u94FE\u63A5\u3002": "Place the cursor in a passage of the body or select text before inserting a link.",
+    "\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002": "Finish the current operation or handle the pending body-edit proposal first.",
+    "\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002": "Finish the current generation or handle the pending edit proposal before restoring a version.",
+    "\u8BFB\u53D6\u5931\u8D25\uFF0C\u672C\u5730\u8349\u7A3F\u672A\u540C\u6B65\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002": "Read failed and the local draft was not synced; reopen the note to check.",
+    "\u8BFB\u53D6\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5": "Read failed; click to retry",
+    "\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5": "Read failed; retry",
+    "\u8F93\u5165\u7B14\u8BB0\u540D\u6216\u9875\u6807\u9898": "Type a note name or page title",
+    "\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4F60\u548C\u5E76\u80A9\u5BF9\u6B63\u6587\u7684\u4FEE\u6539\uFF0C\u4F1A\u81EA\u52A8\u7559\u5728\u8FD9\u91CC\u3002": "No revision history yet. Your edits and Alongside's edits to the body are kept here automatically.",
+    "\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u5199\u4E0B\u5185\u5BB9\u5E76\u4FDD\u5B58\u540E\uFF0C\u5C31\u53EF\u4EE5\u5728\u8FD9\u91CC\u56DE\u770B\u3002": "No revision history yet. Write something and save, then you can look back here.",
+    "\u8FD8\u6CA1\u6709\u5B58\u8FC7\u7B14\u8BB0": "No notes saved yet",
+    "\u8FD8\u6CA1\u6709\u7EA6\u5B9A\u3002\u8FD9\u91CC\u53EA\u8BB0\u5F55\u4F60\u613F\u610F\u7559\u4E0B\u7684\u5185\u5BB9\u3002": "No agreement yet. Only what you choose to leave here is recorded.",
+    "\u8FD9\u4E9B\u662F\u5F53\u65F6\u7559\u4E0B\u7684\u539F\u8BDD\u3002\u966A\u4F34\u8005\u4F1A\u6309\u9700\u67E5\u9605\uFF0C\u4E0D\u628A\u6BCF\u6BB5\u7ECF\u5386\u90FD\u5F53\u6210\u4F60\u73B0\u5728\u7684\u60F3\u6CD5\u3002": "These are the exact words left at the time. The companion consults them as needed and does not treat every past experience as what you think now.",
+    "\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002": "This is a legacy Markdown snapshot; complex component layout may differ.",
+    "\u8FD9\u662F\u9996\u4E2A\u7559\u5B58\u7248\u672C\uFF0C\u6CA1\u6709\u66F4\u65E9\u7684\u7248\u672C\u53EF\u6BD4\u8F83\u3002": "This is the first kept version; there is no earlier version to compare with.",
+    "\u8FD9\u6761\u7248\u672C\u9009\u62E9\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002": "This version choice has expired; reopen the note to check.",
+    "\u8FD9\u6B21\u4FEE\u6539\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002": "This revision cannot be read right now.",
+    "\u8FD9\u6B21\u6539\u52A8\u8F83\u5927\uFF0C\u90E8\u5206\u5185\u5BB9\u6309\u6574\u6BB5\u6807\u8BB0\uFF1B\u6587\u5B57\u5747\u5B8C\u6574\u4FDD\u7559\u3002": "This change is large; some parts are marked as whole paragraphs. All text is fully preserved.",
+    "\u8FD9\u7BC7\u5C31\u662F\u5F53\u524D\u7B14\u8BB0": "This is already the current note",
+    "\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D": "The workspace changed; the reply for the old context was stopped",
+    "\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002": "Pick an edit to see how the content and ideas evolved.",
+    "\u9009\u62E9\u8981\u94FE\u63A5\u5230\u7684\u9875\u9762\u3002\u5BF9\u65B9\u9875\u9762\u4F1A\u81EA\u52A8\u663E\u793A\u5BF9\u672C\u9875\u7684\u53CD\u5411\u5F15\u7528\u3002": "Choose the page to link to. That page will automatically show a backlink to this page.",
+    "\u91CD\u65B0\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539": "Re-read this revision",
+    "\u91CD\u8BD5": "Retry",
+    "\u94FE\u63A5\u5230 \u2192": "Links to \u2192",
+    "\u94FE\u63A5\u6587\u5B57": "Link text",
+    "\u9605\u8BFB\u539F\u8BDD": "Read the original words",
+    "\u9644\u8FD1\u7684\u8BA8\u8BBA": "Nearby discussion",
+    "\uFF08\u65E0\u6807\u9898\uFF09": "(untitled)",
+    // ---- 批 C：对话、资料与技能 ----
+    "EPUB \xB7 \u539F\u6587\u53EA\u8BFB": "EPUB \xB7 read-only",
+    "PDF \u539F\u9875 \xB7 \u539F\u6587\u53EA\u8BFB": "PDF original pages \xB7 read-only",
+    "WSL\uFF08Linux \u6280\u80FD\uFF09": "WSL (Linux skills)",
+    "ZIP \u8D44\u6599 \xB7 \u539F\u6587\u53EA\u8BFB": "ZIP reference \xB7 read-only",
+    "agent \u7684\u8868\u8FBE\uFF08\u4E0D\u4EE3\u8868\u7528\u6237\u8BA4\u540C\uFF09": "The agent's wording (does not represent the user's endorsement)",
+    "\u2190 \u8FD4\u56DE\u4EFB\u52A1": "\u2190 Back to tasks",
+    "\u4E00\u6B21\u6700\u591A\u6DFB\u52A0 8 \u4EFD\u8D44\u6599\u3002": "Up to 8 references can be added at once.",
+    "\u4E0A\u4F20\u8D44\u6599": "Uploaded references",
+    "\u4E0A\u6B21\u6210\u679C": "Previous output",
+    "\u4E0A\u6B21\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u7684\u7ED3\u679C\u4E0D\u786E\u5B9A\uFF0C\u53EF\u80FD\u5DF2\u7ECF\u6D88\u8017\u989D\u5EA6\u3002\u7EE7\u7EED\u4F1A\u518D\u6B21\u8BF7\u6C42\uFF0C\u4F46\u4FDD\u7559\u5DF2\u5B8C\u6210\u7684\u9605\u8BFB\u8FDB\u5EA6\u3002\u786E\u8BA4\u7EE7\u7EED\uFF1F": "The previous model or search request has an uncertain outcome and may have already spent quota. Continuing will request again but keeps the reading progress made so far. Continue?",
+    "\u4E0A\u6B21\u7ED3\u679C": "Last result",
+    "\u4E0B\u6B21\uFF08\u672C\u673A\uFF09": "Next (local)",
+    "\u4E0B\u8F7D": "Download",
+    "\u4E0B\u8F7D Markdown": "Download Markdown",
+    "\u4E0D\u641C\u7F51\u9875": "no web search",
+    "\u4E0E\u4E0A\u6B21\u6210\u679C\u5BF9\u7167": "Compare with previous output",
+    "\u4E3B\u4F1A\u8BDD\u5524\u9192": "Main-session wake",
+    "\u4E66\u4E2D\u63D2\u56FE": "Illustration from the book",
+    "\u4EBA\u7C7B\u6D88\u606F\uFF08\u8F6C\u8FF0\u4E0D\u7B49\u4E8E\u8BA4\u540C\uFF09": "Human message (paraphrasing does not imply endorsement)",
+    "\u4EC5\u9605\u8BFB\u6280\u80FD\u8BF4\u660E": "Read skill docs only",
+    "\u4ECE\u8D44\u6599\u5E93\u5220\u9664": "Delete from references library",
+    "\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002": "The commands below have not run. Review them, then confirm or cancel.",
+    "\u4EFB\u52A1\u5524\u9192 \xB7 \u5EF6\u7EED\u672C\u7BC7\u8BA8\u8BBA": "Task wake \xB7 continuing this discussion",
+    "\u4EFB\u52A1\u5DF2\u6682\u505C": "Task paused",
+    "\u4EFB\u52A1\u6210\u679C": "Task output",
+    "\u4EFB\u52A1\u6210\u679C \xB7 \u539F\u6587\u53EA\u8BFB": "Task output \xB7 read-only",
+    "\u4EFB\u52A1\u6267\u884C\u65F6\u95F4\uFF08\u672C\u673A\u65F6\u533A\uFF09": "Run time (local timezone)",
+    "\u4F1A\u8BDD\u5DF2\u53D8\u5316\uFF1A\u672C\u8F6E\u8054\u60F3\u672A\u6295\u9012": "Session changed: this association was not delivered",
+    "\u4F60\u79BB\u7EBF\u7684\u65F6\u5019\uFF0C\u540E\u53F0\u4F1A\u5B9A\u671F\u628A\u8FD9\u7BC7\u7684\u65E7\u601D\u8003\uFF08\u5386\u53F2\u5BF9\u8BDD\u3001\u7B14\u8BB0\u65E7\u6BB5\u3001\u7EA6\u5B9A\u4E0E\u8BB0\u5FC6\uFF09\u4E0E\u53EF\u9009\u7684\u7F51\u9875\u65B0\u8D44\u6599\u9759\u9ED8\u78B0\u649E\u3002\u78B0\u51FA\u6709\u636E\u53EF\u4F9D\u7684\u8054\u60F3\u65F6\u6392\u5165\u961F\u5217\uFF0C\u6700\u591A\u7559 5 \u6761\uFF1B\u4F60\u56DE\u6765\u540E\u4EE5\u7CFB\u7EDF\u4E8B\u4EF6\u8FDB\u5165\u4F1A\u8BDD\uFF0C\u966A\u4F34\u8005\u5728\u5408\u9002\u7684\u65F6\u673A\u81EA\u7136\u63D0\u8D77\u2014\u2014\u4E0D\u662F\u7528\u6237\u53D1\u8A00\uFF0C\u4E5F\u4E0D\u4F1A\u6539\u6B63\u6587\u3002\u6BCF\u5929\u6700\u591A\u5FAA\u73AF 3 \u6B21\u3001\u6295\u9012 1 \u6761\uFF1B\u53EA\u5728\u79BB\u7EBF\u534A\u5C0F\u65F6\u540E\u8FD0\u884C\u3002\u641C\u7D22\u7684\u67E5\u8BE2\u8BCD\u7531\u7B14\u8BB0\u5185\u5BB9\u63D0\u70BC\uFF0C\u4F1A\u53D1\u7ED9\u641C\u7D22\u670D\u52A1\u3002": "While you are away, the background periodically collides this note's older thinking (past conversations, older passages, agreements and memories) with optional fresh web material. Grounded associations are queued \u2014 up to 5 are kept \u2014 and enter the session as system events when you return; your companion brings them up naturally. They are not user messages and never change the note. At most 3 cycles and 1 delivery per day; it runs only after half an hour offline. Search queries are distilled from the note's content and sent to the search service.",
+    "\u4FBF\u643A CLI": "Portable CLI",
+    "\u4FBF\u643A\u76EE\u5F55": "portable folder",
+    "\u4FDD\u5B58\u5F53\u524D\u7F51\u9875": "Save current webpage",
+    "\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E": "Save skill settings",
+    "\u4FDD\u5B58\u7B14\u8BB0": "Save note",
+    "\u505C\u6B62": "Stop",
+    "\u505C\u6B62\u4EFB\u52A1": "Stop task",
+    "\u505C\u6B62\u53D1\u9175": "Stop fermentation",
+    "\u505C\u6B62\u540E\u4E0D\u518D\u5FAA\u73AF\uFF0C\u5DF2\u6392\u961F\u7684\u8054\u60F3\u4FDD\u7559\u3002\u786E\u8BA4\u505C\u6B62\uFF1F": "Stopping ends the cycle; queued associations are kept. Stop?",
+    "\u505C\u6B62\u8FD0\u884C": "Stop run",
+    "\u5148\u7B49\u5F53\u524D\u56DE\u5E94\u7ED3\u675F": "Wait for the current reply to finish first",
+    "\u5168\u6587\u5DF2\u663E\u793A": "Full text displayed",
+    "\u5185\u7F6E": "built-in",
+    "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002": "Click again to confirm deletion. ",
+    "\u521B\u5EFA\u65B0\u966A\u4F34\u8005\uFF1A\u4E3A\u5B83\u7684\u65B0\u7B14\u8BB0\u8D77\u4E2A\u6807\u9898\u3002\u539F\u7B14\u8BB0\u4E0E\u76F8\u5904\u8BB0\u5FC6\u4F1A\u4FDD\u7559\uFF0C\u53EF\u968F\u65F6\u56DE\u53BB\u3002": "New companion: give its new note a title. The original note and shared memories are kept, and you can go back anytime.",
+    "\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002": "Refresh failed; please try again later.",
+    "\u5237\u65B0\u6280\u80FD\u5E93": "Refresh skill library",
+    "\u5237\u65B0\u72B6\u6001": "Refresh status",
+    "\u52A0\u5165\u7684\u5185\u5BB9\u5DF2\u64A4\u9500\u6216\u5220\u9664\u3002": "The added content was undone or deleted.",
+    "\u52A0\u5165\u7B14\u8BB0": "Add to note",
+    "\u52FE\u9009\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4EE5\u6309\u9700\u9605\u8BFB\u6280\u80FD\uFF0C\u5E76\u8C03\u7528\u5B83\u8981\u6C42\u7684\u547D\u4EE4\u3002\u6BCF\u4F4D\u966A\u4F34\u8005\u5206\u522B\u8BBE\u7F6E\u3002": "When checked, the companion can read the skill on demand and run the commands it requires. Each companion is configured separately.",
+    "\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002": "The original of this shared reference is kept.",
+    "\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002": "The original file will be deleted and cannot be restored from the references library.",
+    "\u539F\u6587\u6765\u6E90": "Source of the original text",
+    "\u539F\u7F51\u9875\u53EF\u80FD\u9700\u8981\u91CD\u65B0\u767B\u5F55\uFF0C\u5185\u5BB9\u4E5F\u53EF\u80FD\u53D1\u751F\u53D8\u5316": "The original page may require signing in again, and its content may have changed",
+    "\u53D1\u9175\u6A21\u578B": "Fermentation model",
+    "\u53D1\u9175\u95F4\u9694": "Fermentation interval",
+    "\u53D6\u6D88\u5B89\u6392": "Cancel schedule",
+    "\u53D6\u6D88\u5F15\u7528": "Cancel citation",
+    "\u53D6\u6D88\u672C\u6B21\u5F15\u7528": "Cancel this citation",
+    "\u53D6\u6D88\u672C\u6B21\u5F15\u7528\uFF0C\u4E0D\u5220\u9664\u8D44\u6599": "Cancel this citation; the reference is kept",
+    "\u53E6\u8D77\u4E00\u9875": "Start a new page",
+    "\u53EA\u5B89\u6392\u8FD9\u4E00\u6B21\u3002\u9700\u8981\u53CD\u590D\u6267\u884C\uFF08\u6BCF\u5929/\u6BCF\u5468\uFF09\uFF1A\u70B9\u300C\u7F16\u8F91\u300D\u2192 \u6267\u884C\u65B9\u5F0F\u9009\u300C\u6BCF\u5929\u300D\u6216\u300C\u6BCF\u5468\u300D\u3002": "One-time only. To repeat (daily/weekly): click Edit \u2192 set Run mode to Daily or Weekly.",
+    "\u540E\u53F0\u53D1\u9175\u5DF2\u5F00\u542F": "Background fermentation enabled",
+    "\u540E\u53F0\u53D1\u9175\uFF08\u79BB\u7EBF\u8BA4\u77E5\u5FAA\u73AF\uFF09": "Background fermentation (offline cognition loop)",
+    "\u540E\u7EED\u7814\u7A76": "Follow-up research",
+    "\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u7684\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u53EA\u542F\u7528\u4F60\u4FE1\u4EFB\u7684\u6280\u80FD\u3002": "Commands run with your current system user's permissions and can access files and the network. Only enable skills you trust.",
+    "\u547D\u4EE4\u6267\u884C": "Command execution",
+    "\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005": "Wake this note's companion",
+    "\u56DE\u5230\u8D44\u6599\u539F\u6587": "Back to the reference text",
+    "\u56FE\u7247\u8D44\u6599": "Image reference",
+    "\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u5F15\u7528": "Cite in the next message",
+    "\u5916\u90E8\u6216\u4E0D\u5B89\u5168\u8D44\u6E90\u5DF2\u7981\u7528": "External or unsafe resources disabled",
+    "\u5916\u90E8\u6216\u65E0\u6548\u6837\u5F0F\u5DF2\u7981\u7528": "External or invalid styles disabled",
+    "\u5916\u90E8\u94FE\u63A5\u5DF2\u7981\u7528": "External links disabled",
+    "\u5931\u8D25": "Failed",
+    "\u5B89\u6392": "Schedule",
+    "\u5B89\u6392\u4E0E\u7BA1\u7406\u4EFB\u52A1": "Arrange and manage tasks",
+    "\u5B8C\u6210\u540E\u5524\u9192": "Wake on completion",
+    "\u5B9A\u65F6\u6267\u884C": "Run on schedule",
+    "\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002": "The task record and the original output file are kept.",
+    "\u5C1A\u672A\u5F00\u59CB\u7B2C\u4E00\u6B21\u53D1\u9175\u3002\u8FBE\u5230\u4E0A\u65B9\u8FD0\u884C\u6761\u4EF6\u540E\uFF0C\u540E\u53F0\u4F1A\u5C1D\u8BD5\u5BFB\u627E\u8054\u60F3\u3002": "The first fermentation has not started yet. Once the conditions above are met, the background will look for associations.",
+    "\u5C1A\u672A\u6267\u884C": "Never run",
+    "\u5C31\u7740\u8FD9\u53E5\u8BF4\u70B9\u4EC0\u4E48\uFF0C\u56DE\u8F66\u4E00\u8D77\u53D1\u9001": "Say something about this; press Enter to send it together",
+    "\u5C31\u7740\u8FD9\u6BB5\u539F\u6587\uFF0C\u4E00\u8D77\u804A\u804A": "Let's talk about this passage",
+    "\u5DE5\u4F5C\u76EE\u5F55": "Working directory",
+    "\u5DF2\u4E2D\u65AD": "Interrupted",
+    "\u5DF2\u505C\u6B62": "Stopped",
+    "\u5DF2\u52A0\u5165\u539F\u6765\u7684\u7B14\u8BB0\uFF0C\u8BF7\u5148\u6253\u5F00\u90A3\u7BC7\u7B14\u8BB0\u3002": "It was added to the original note \u2014 open that note first.",
+    "\u5DF2\u52A0\u5165\u7B14\u8BB0\u6587\u672B\uFF0C\u53EF\u5728\u6B63\u6587\u4E2D\u6309 Ctrl+Z \u64A4\u9500\u3002": "Added to the end of the note; press Ctrl+Z in the note to undo.",
+    "\u5DF2\u52A0\u5165\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53E6\u4E00\u9875\uFF0C\u8BF7\u5148\u7FFB\u56DE\u90A3\u4E00\u9875\u3002": "It was added to another page of this note \u2014 turn back to that page first.",
+    "\u5DF2\u52A0\u5165\uFF0C\u67E5\u770B\u539F\u6587": "Added \u2014 view in note",
+    "\u5DF2\u53D6\u6D88": "Cancelled",
+    "\u5DF2\u5B89\u6392": "Scheduled",
+    "\u5DF2\u5B8C\u6210": "Completed",
+    "\u5DF2\u5F00\u542F": "Enabled",
+    "\u5DF2\u5F00\u542F\u65B0\u4F1A\u8BDD\uFF0C\u6B63\u5728\u91CD\u65B0\u9605\u8BFB\u5F53\u524D\u9875\u3002\u6B64\u524D\u7684\u76F8\u5904\u8BB0\u5F55\u4ECD\u53EF\u5728\u201C\u6765\u8DEF\u201D\u56DE\u770B\u3002": "Started a new session and re-reading the current page. Earlier history is still available under Provenance.",
+    "\u5DF2\u63D0\u8D77": "already raised",
+    "\u5DF2\u653E\u5728\u8FD9\u91CC\u3002\u53D1\u9001\u65F6\uFF0C\u76F8\u5173\u5185\u5BB9\u4F1A\u4EA4\u7ED9\u4F60\u914D\u7F6E\u7684\u6A21\u578B\u3002": "Placed here. When you send, the relevant content goes to your configured model.",
+    "\u5DF2\u6682\u505C": "Paused",
+    "\u5DF2\u8D85\u65F6": "Timed out",
+    "\u5DF2\u8DF3\u8FC7": "Skipped",
+    "\u5DF2\u8FD0\u884C\uFF0C\u7ED3\u679C\u539F\u56E0\u672A\u8BB0\u5F55\uFF08\u65E7\u7248\u672C\u8BB0\u5F55\uFF09": "Ran, but the outcome reason was not recorded (older record)",
+    "\u5F00\u542F\u540E\u53F0\u53D1\u9175": "Enable background fermentation",
+    "\u5F15\u7528": "Cite",
+    "\u5F15\u7528\u6821\u9A8C\u672A\u901A\u8FC7\uFF1A\u5F15\u7528\u672A\u80FD\u5BF9\u5E94\u672C\u8F6E\u539F\u6587\uFF0C\u8054\u60F3\u672A\u5C55\u793A": "Quote check failed: the quote did not match this round's original text; association not shown",
+    "\u5F52\u5C5E\u6838\u5BF9\u672A\u901A\u8FC7\uFF1A\u672A\u5C06\u8FD9\u6761\u8054\u60F3\u5E26\u56DE": "Attribution check failed: this association was not brought back",
+    "\u5F52\u6863": "Archive",
+    "\u5F53\u524D\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u8054\u60F3\uFF0C\u8FD0\u884C\u7ED3\u679C\u89C1\u4E0A\u65B9\u8BB0\u5F55\u3002": "No associations to show right now; see the run history above.",
+    "\u5F85\u5F15\u7528": "Pending citation",
+    "\u5F85\u63D0\u8D77": "waiting to be raised",
+    "\u5FFD\u7565\u8FD9\u6761": "Dismiss this one",
+    "\u601D\u8003\u529B\u5EA6": "Thinking effort",
+    "\u6062\u590D": "Restore",
+    "\u6062\u590D\u4EFB\u52A1": "Resume task",
+    "\u6253\u5F00": "Open",
+    "\u6253\u5F00\u539F\u7F51\u9875 \u2197": "Open original page \u2197",
+    "\u6253\u5F00\u7B14\u8BB0": "Open note",
+    "\u6267\u884C\u4E2D": "Running",
+    "\u6267\u884C\u5931\u8D25": "Run failed",
+    "\u6267\u884C\u5931\u8D25\uFF1A\u672C\u6B21\u672A\u80FD\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u6A21\u578B\u8FDE\u63A5\uFF1B\u540E\u53F0\u4F1A\u6309\u95F4\u9694\u518D\u8BD5": "Run failed this time; check the model connection. The background will retry at intervals",
+    "\u6267\u884C\u5931\u8D25\uFF1A\u6A21\u578B\u8FD4\u56DE\u683C\u5F0F\u4E0D\u5B8C\u6574\u6216\u5185\u5BB9\u4E0D\u7B26\u5408\u8981\u6C42": "Run failed: the model returned an incomplete or invalid format",
+    "\u6280\u80FD": "Skill",
+    "\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55": "Skill and working directories",
+    "\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002": "The skill directory is shared; working directories are kept per companion. This is not a system sandbox.",
+    "\u6280\u80FD\uFF08\u6309\u4F18\u5148\u987A\u5E8F\uFF09": "Skills (in priority order)",
+    "\u628A\u4E66\u3001\u56FE\u7247\u6216\u6458\u5F55\u653E\u5728\u8FD9\u91CC\u3002\u4EFB\u52A1\u5B8C\u6210\u540E\u7684\u6210\u679C\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u4F1A\u76F4\u63A5\u5199\u8FDB\u6B63\u6587\u3002": "Put books, images or excerpts here. Task outputs also land here instead of being written into the note directly.",
+    "\u6295\u9012\u4E8E": "delivered at",
+    "\u6392\u7248\u7F8E\u5316\u9700\u8981\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF08\u53F3\u4E0A\u89D2\u8BBE\u7F6E\uFF09": "Beautifying requires a real model (set up in the top-right settings)",
+    "\u6392\u961F\u4E2D": "Queued",
+    "\u63D2\u56FE": "Insert image",
+    "\u641C\u7B14\u8BB0": "Search notes",
+    "\u641C\u7D22\u6280\u80FD": "Search skills",
+    "\u641C\u7F51\u9875": "Search the web",
+    "\u6536\u5230\u4FEE\u6539\u6307\u4EE4\uFF0C\u6B63\u5728\u5E94\u7528\u5230\u5DE5\u4F5C\u533A\u2026": "Edit instructions received, applying to the workspace\u2026",
+    "\u6539\u6807\u9898": "Rename title",
+    "\u6587\u4EF6\u9875\u5E8F \xB7 \u8BA8\u8BBA\u65F6\u6309\u9700\u8BFB\u9875": "File page order \xB7 pages are read on demand during discussion",
+    "\u6587\u5B57\u9605\u8BFB\u7248 \xB7 \u539F\u6587\u53EA\u8BFB": "Text reading view \xB7 read-only",
+    "\u65B0\u5EFA\u7B14\u8BB0": "New note",
+    "\u65B0\u6750\u6599": "New material",
+    "\u65E7\u8BB0\u5F55\uFF0C\u4F5C\u8005\u672A\u6838\u5B9E": "Old record, author unverified",
+    "\u6682\u505C\u4EFB\u52A1": "Pause task",
+    "\u6682\u65E0\u8054\u60F3\uFF1A\u8FD9\u6B21\u6CA1\u6709\u53D1\u73B0\u503C\u5F97\u5E26\u56DE\u7684\u65B0\u8054\u7CFB": "No association: nothing new worth bringing back this time",
+    "\u66F4\u65B0\u957F\u671F\u8BB0\u5FC6": "Update long-term memory",
+    "\u66F4\u65E9\u7684\u6267\u884C\u8BB0\u5F55": "Earlier run history",
+    "\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C": "Even half-formed thoughts are welcome",
+    "\u672A\u547D\u540D\u7B14\u8BB0": "Untitled note",
+    "\u672A\u5B8C\u6210": "not completed",
+    "\u672A\u627E\u5230\u6709\u6548\u7684\u56FA\u5B9A\u7248\u5F0F\u5C3A\u5BF8\uFF0C\u6309\u6D41\u5F0F\u663E\u793A": "No valid fixed-layout dimensions found; showing as reflowable",
+    "\u672A\u63A5\u5165\u771F\u5B9E\u6A21\u578B\u2014\u2014\u53F3\u4E0A\u89D2\u8BBE\u7F6E\u91CC\u586B\u5199": "No real model connected yet \u2014 set it up in the top-right settings",
+    "\u672A\u8BFB": "Unread",
+    "\u67E5\u770B / \u5237\u65B0\u7ED3\u679C": "View / refresh result",
+    "\u67E5\u770B\u4EFB\u52A1\u8FDB\u5C55": "Check task progress",
+    "\u67E5\u770B\u6280\u80FD\u8BF4\u660E": "View skill docs",
+    "\u67E5\u770B\u8BB0\u5F55": "View runs",
+    "\u67E5\u7B14\u8BB0\u4E2D\u7684\u9875": "Find pages in the note",
+    "\u67E5\u8D44\u6599": "Search references",
+    "\u6807\u51C6\u9519\u8BEF": "Standard error",
+    "\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 Google \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002": "The model list comes from the Google account in Settings. You can stop it here anytime once enabled.",
+    "\u6A21\u578B\u5217\u8868\u8BFB\u53D6\u5931\u8D25": "Failed to load the model list",
+    "\u6B63\u5728\u4FDD\u5B58\u7F51\u9875\u6587\u5B57\u2026": "Saving the page text\u2026",
+    "\u6B63\u5728\u52A0\u5165\u2026": "Adding\u2026",
+    "\u6B63\u5728\u53D1\u9175\u2026": "Fermenting\u2026",
+    "\u6B63\u5728\u5C55\u5F00\u5168\u6587\u2026": "Expanding the full text\u2026",
+    "\u6B63\u5728\u601D\u8003": "Thinking",
+    "\u6B63\u5728\u6253\u5F00\u539F\u9875\u2026": "Opening the original page\u2026",
+    "\u6B63\u5728\u6267\u884C\u64CD\u4F5C": "Performing actions",
+    "\u6B63\u5728\u6574\u7406\u8D44\u6599\u2026": "Preparing references\u2026",
+    "\u6B63\u5728\u6574\u7406\u9605\u8BFB\u8BB0\u5FC6\uFF08\u539F\u6587\u4FDD\u7559\uFF09": "Organizing reading memory (original text preserved)",
+    "\u6B63\u5728\u66F4\u65B0\u5BF9\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002": "The conversation is updating; please try sending again shortly.",
+    "\u6B63\u5728\u7FFB\u9875\uFF0C\u7A0D\u540E\u518D\u53D1\u9001\u3002": "Turning the page; please send again shortly.",
+    "\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026": "Loading Google models\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u2026": "Loading\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u5DE5\u5177\u7ECF\u5386\u2026": "Loading tool history\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u6267\u884C\u8BB0\u5F55\u2026": "Loading the run record\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u6280\u80FD\u5E93\u2026": "Loading the skill library\u2026",
+    "\u6B63\u5728\u8BFB\u53D6\u8D44\u6599\u2026": "Loading the reference\u2026",
+    "\u6B63\u5728\u8FDE\u63A5\u6A21\u578B": "Connecting to model",
+    "\u6B63\u5728\u8FDE\u63A5\u6A21\u578B\u2026": "Connecting to model\u2026",
+    "\u6B64\u73AF\u5883\u8FD8\u6CA1\u6709\u6280\u80FD\u3002\u5C06\u6280\u80FD\u6587\u4EF6\u5939\u653E\u5165\u4E0B\u65B9\u76EE\u5F55\uFF0C\u518D\u5237\u65B0\u5373\u53EF\u3002": "No skills in this environment yet. Put skill folders into the directory below and refresh.",
+    "\u6BCF 12 \u5C0F\u65F6": "Every 12 hours",
+    "\u6BCF 2 \u5C0F\u65F6": "Every 2 hours",
+    "\u6BCF 6 \u5C0F\u65F6": "Every 6 hours",
+    "\u6BCF\u5929\u4E00\u6B21": "Once a day",
+    "\u6CA1\u6709\u5339\u914D\u7684\u6280\u80FD\u3002": "No matching skills.",
+    "\u6CA1\u6709\u5339\u914D\u7684\u8D44\u6599\u3002": "No matching references.",
+    "\u6DFB\u52A0\u8D44\u6599\u9700\u8981\u4ECE\u672C\u5730\u6865\u63A5\u670D\u52A1\u6253\u5F00\u5E76\u80A9\u3002": "Adding references requires opening Alongside from the local bridge service.",
+    "\u70B9\u6309\u5B9A\u4F4D\u5230\u539F\u6587": "Click to locate in the original text",
+    "\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005": "Independent background worker",
+    "\u751F\u6210\u4E86\u8054\u60F3": "Generated an association",
+    "\u7559\u4E0B\u4E00\u4EF6\u60F3\u505A\u7684\u4E8B\uFF1A\u67E5\u8D44\u6599\u3001\u8BFB\u4E00\u7AE0\u4E66\uFF0C\u6216\u51C6\u5907\u4E00\u4EFD\u62A5\u544A\u3002\u4F60\u7EE7\u7EED\u5199\uFF0C\u6210\u679C\u7A0D\u540E\u5728\u8FD9\u91CC\u7B49\u4F60\u3002": "Leave something you want done: research a topic, read a chapter, or prepare a report. Keep writing; the results will wait for you here.",
+    "\u76F8\u5173\u7814\u7A76": "Related research",
+    "\u7814\u7A76\u8D77\u70B9": "Research origin",
+    "\u786E\u8BA4\u8865\u6267\u884C": "Confirm catch-up run",
+    "\u786E\u8BA4\u8FD0\u884C": "Confirm run",
+    "\u7B14\u8BB0\u6B63\u6587\uFF0C\u4F5C\u8005\u4E0D\u660E": "Note text, author unknown",
+    "\u7B14\u8BB0\u7248\u672C": "note version",
+    "\u7B49\u5F85\u4F60\u786E\u8BA4": "Waiting for your confirmation",
+    "\u7B49\u5F85\u542F\u52A8": "Waiting to start",
+    "\u7B49\u5F85\u786E\u8BA4": "Awaiting confirmation",
+    "\u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF": "waiting for the first offline cycle",
+    "\u7B49\u5F85\u8FDE\u63A5 Google \u8D26\u53F7\u540E\u7EE7\u7EED\u3002": "Waiting for the Google account connection to continue.",
+    "\u7B49\u5F85\u91CD\u8BD5": "Waiting to retry",
+    "\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002": "Wait for this reply to finish, then we can talk about it.",
+    "\u7ED3\u5408\u7F51\u9875\u65B0\u8D44\u6599": "with fresh web material",
+    "\u7ED3\u5408\u7F51\u9875\u8D44\u6599": "with web material",
+    "\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD": "Skills for this companion",
+    "\u7EE7\u7EED\u6267\u884C": "Continue run",
+    "\u7EE7\u7EED\u7814\u7A76": "Continue researching",
+    "\u7F16\u8F91": "Edit",
+    "\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5\u3002": "The editor is not ready yet; refresh the page and try again.",
+    "\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA": "The editor is not ready yet",
+    "\u7F16\u8F91\u7B14\u8BB0": "Edit note",
+    "\u7F51\u9875\u5DF2\u4FDD\u5B58\u3002\u53D1\u9001\u6D88\u606F\u65F6\uFF0C\u76F8\u5173\u5185\u5BB9\u624D\u4F1A\u4EA4\u7ED9\u6A21\u578B\u3002": "Page saved. The content goes to the model only when you send a message.",
+    "\u7F51\u9875\u5FEB\u7167 \xB7 \u539F\u6587\u53EA\u8BFB": "Webpage snapshot \xB7 read-only",
+    "\u7FFB\u5230\u7B14\u8BB0\u9875": "Turn to a note page",
+    "\u8BB0\u4E0B\u8FD9\u7BC7\u7684\u7EA6\u5B9A": "Record the agreement for this note",
+    "\u8BB0\u5F55": "Runs",
+    "\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u64A4\u9500\u4FEE\u6539": "Finish the current action or resolve edit proposals before undoing",
+    "\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002": "Wait for the reply to finish and resolve the pending edit proposals in the note first.",
+    "\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\uFF0C\u518D\u6DFB\u52A0\u8D44\u6599\u3002": "Wait for the current operation to finish before adding references.",
+    "\u8BFB\u53C2\u8003\u8D44\u6599": "Read reference",
+    "\u8BFB\u53D6\u540E\u7EED\u8F93\u51FA": "Read more output",
+    "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8D44\u6599": "Failed to load; please reopen the reference",
+    "\u8BFB\u7B14\u8BB0": "Read note",
+    "\u8BFB\u7B14\u8BB0\u9875": "Read note page",
+    "\u8BFB\u7F51\u9875": "Read webpage",
+    "\u8D44\u6599\u5217\u8868": "References list",
+    "\u8F93\u5165\u6846\u91CC\u8FD8\u6709\u6CA1\u53D1\u7684\u8BDD\uFF0C\u5148\u53D1\u9001\u6216\u7559\u7A7A\uFF0C\u518D\u804A\u8FD9\u53E5\u3002": "There is still unsent text in the input; send it or clear it first.",
+    "\u8F93\u51FA\u8FC7\u957F\uFF0C\u5DF2\u622A\u65AD": "Output too long, truncated",
+    "\u8FD0\u884C\u4E2D": "Running",
+    "\u8FD0\u884C\u8BB0\u5F55\uFF08\u6700\u8FD1 20 \u6B21\uFF09": "Run history (last 20)",
+    "\u8FD8\u6CA1\u6709\u6267\u884C\u8BB0\u5F55\u3002\u542F\u7528\u5DE5\u5177\u540E\uFF0C\u53EF\u4EE5\u8BA9\u966A\u4F34\u8005\u8BD5\u7740\u4F7F\u7528\u5B83\u3002": "No run history yet. Once tools are enabled, you can ask the companion to try one.",
+    "\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD\u8BBE\u7F6E\u5DF2\u4FDD\u5B58": "Skill settings for this companion saved",
+    "\u8FD9\u53E5\u8BDD\u6765\u81EA\u53E6\u4E00\u9875\uFF0C\u8BF7\u5148\u7FFB\u56DE\u90A3\u4E00\u9875\u3002": "This sentence is on another page \u2014 turn back to that page first.",
+    "\u8FD9\u662F\u672A\u5B8C\u6210\u5185\u5BB9\uFF0C\u4E0D\u4EE3\u8868\u4EFB\u52A1\u5DF2\u5B8C\u6210\u3002": "This is unfinished content; it does not mean the task is complete.",
+    "\u8FD9\u6BB5\u539F\u6587\u5DF2\u6539\u52A8\u6216\u65E0\u6CD5\u5B9A\u4F4D\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002": "This passage has changed or cannot be located; please select it again.",
+    "\u8FD9\u7BC7\u7684\u8D44\u6599\u4E0E\u4EFB\u52A1": "References and tasks for this note",
+    "\u8FDB\u5EA6\u5DF2\u4FDD\u5B58": "progress saved",
+    "\u9009\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002": "The selection has changed; please select again.",
+    "\u9009\u62E9\u53D1\u9175\u6A21\u578B": "Choose a fermentation model",
+    "\u90E8\u5206\u4E66\u5185\u8D44\u6E90\u7F3A\u5931": "Some book resources are missing",
+    "\u90E8\u5206\u63D2\u56FE\u683C\u5F0F\u6682\u4E0D\u652F\u6301": "Some illustrations use an unsupported format",
+    "\u90E8\u5206\u8D44\u6E90\u683C\u5F0F\u6682\u4E0D\u652F\u6301": "Some resources use an unsupported format",
+    "\u9605\u8BFB\u6210\u679C": "Read the output",
+    "\u966A\u4F34\u8005\u5B89\u6392": "Arranged by companion",
+    // ---- 手工：HTML placeholder 迁移 ----
+    "\u6309\u6807\u9898\u7B5B\u9009\u2026": "Filter by title\u2026",
+    "\u70B9\u51FB\u8BFB\u53D6\uFF0C\u539F\u5185\u5BB9\u4E0D\u4F1A\u88AB\u6539\u52A8": "Click to read \u2014 the original stays unchanged",
+    "\u8FD8\u6CA1\u6709\u4FDD\u5B58\u957F\u671F\u8BB0\u5FC6\u3002\u53EF\u4EE5\u5728\u8FD9\u91CC\u586B\u5199\uFF0C\u6216\u8BA9\u966A\u4F34\u8005\u8BB0\u4F4F\u91CD\u8981\u7684\u4E8B\u3002": "No long-term memory yet. Write it here, or let your companion remember what matters.",
+    "\u4F8B\u5982\uFF1A\u5F04\u6E05\u81EA\u5DF1\u7684\u770B\u6CD5\uFF0C\u6682\u65F6\u4E0D\u6025\u7740\u4E0B\u7ED3\u8BBA\u3002": "e.g. Figure out my own view; no rush to conclusions.",
+    "\u4F8B\u5982\uFF1A\u6574\u7406\u7EA2\u5B66\u7814\u7A76\u8D44\u6599": "e.g. Organize Redology research notes",
+    "\u4F8B\u5982\uFF1A\u81EA\u7136\u76F4\u63A5\uFF0C\u6E29\u548C\u4F46\u4E0D\u5BA2\u5957\u3002\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4\u8BED\u6C14\u3002": "e.g. Natural and direct, warm without pleasantries. Leave blank for the default tone.",
+    "\u7559\u7A7A\u4F7F\u7528\u670D\u52A1\u65B9\u63D0\u4F9B\u7684\u533F\u540D\u989D\u5EA6": "Leave blank to use the provider\u2019s anonymous quota",
+    "\u54EA\u6015\u53EA\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u5148\u653E\u5728\u8FD9\u91CC\u3002": "Even half-formed ideas are welcome here.",
+    "\u4F60\u60F3\u600E\u4E48\u79F0\u547C\u5B83\uFF1F": "What would you like to call it?",
+    "\u8F93\u5165\u4EBA\u540D\u3001\u4E8B\u60C5\u6216\u4E00\u53E5\u8BDD": "Type a name, a topic, or a sentence",
+    "\u8BF4\u660E\u95EE\u9898\u3001\u5E0C\u671B\u5F97\u5230\u7684\u6210\u679C\u548C\u8303\u56F4\u3002": "Describe the problem, the outcome you want, and the scope.",
+    "\u8BF4\u4E00\u53E5\uFF0C\u6216\u8005\u7EE7\u7EED\u5199\u4F60\u7684": "Say something, or keep writing your note",
+    "\u641C\u7D22\u6280\u80FD\u3001\u547D\u4EE4\u6216\u6267\u884C\u7ED3\u679C": "Search skills, commands, and runs",
+    "\u641C\u7D22\u539F\u6587\uFF08Enter \u8DF3\u4E0B\u4E00\u5904\uFF09": "Search text (Enter jumps to next)",
+    "\u641C\u7D22\u8D44\u6599\u4E0E\u6210\u679C\u2026": "Search references and results\u2026",
+    "\u586B\u5199\u670D\u52A1\u63D0\u4F9B\u7684\u6A21\u578B ID": "Enter the model ID from your provider",
+    "\u9009\u62E9\u4E0B\u65B9\u966A\u4F34\u65B9\u5F0F\uFF0C\u6216\u81EA\u5DF1\u586B\u5199": "Pick a style below, or write your own",
+    "\u7528\u4E8E\u672C\u5730 tvly CLI \u7684\u641C\u7D22\u548C\u7F51\u9875\u63D0\u53D6": "Used by the local tvly CLI for search and page fetch",
+    "eyJ...\u6216 sk-...": "eyJ\u2026 or sk-\u2026"
+  };
+
+  // src/host/i18n.js
+  var DEFAULT_LOCALE = "zh-CN";
+  var localeProvider = null;
+  function registerLocaleProvider(fn) {
+    if (typeof fn === "function") localeProvider = fn;
+  }
+  function locale() {
+    try {
+      const v = localeProvider ? localeProvider() : null;
+      return v === "en-US" ? "en-US" : DEFAULT_LOCALE;
+    } catch {
+      return DEFAULT_LOCALE;
+    }
+  }
+  function t(zh) {
+    return locale() === "en-US" ? Object.prototype.hasOwnProperty.call(EN, zh) ? EN[zh] : zh : zh;
+  }
+  function applyStatic(root = document) {
+    const useEn = locale() === "en-US";
+    const pick = (v) => useEn && Object.prototype.hasOwnProperty.call(EN, v) ? EN[v] : v;
+    for (const el2 of root.querySelectorAll("[data-i18n]")) el2.textContent = pick(el2.getAttribute("data-i18n"));
+    for (const el2 of root.querySelectorAll("[data-i18n-title]")) el2.title = pick(el2.getAttribute("data-i18n-title"));
+    for (const el2 of root.querySelectorAll("[data-i18n-aria]")) el2.setAttribute("aria-label", pick(el2.getAttribute("data-i18n-aria")));
+    for (const el2 of root.querySelectorAll("[data-i18n-placeholder]")) el2.setAttribute("placeholder", pick(el2.getAttribute("data-i18n-placeholder")));
+    if (typeof document !== "undefined") document.documentElement.lang = locale();
+  }
+  function bindI18n() {
+    window.addEventListener("alongside:preferences", (e) => {
+      if (!e.detail?.keys || e.detail.keys.includes("locale")) {
+        applyStatic();
+        document.dispatchEvent(new Event("alongside:locale"));
+      }
+    });
+    applyStatic();
+  }
+
   // src/host/identity.js
   var profile = { name: "", persona: "", version: 0, legacy_allowed: false };
   var owner2 = null;
@@ -2944,7 +3888,7 @@
   var fileKey = () => "alongside.companion.file." + (state.noteUid || "draft");
   var current = () => owner2 === token();
   var companionName = () => current() ? profile.name : "";
-  var companionLabel = () => companionName() || "\u52A9\u624B";
+  var companionLabel = () => companionName() || t("\u52A9\u624B");
   function customPersona() {
     if (!current()) return "";
     if (!profile.version && profile.legacy_allowed) {
@@ -2962,7 +3906,7 @@
   function renderIdentity() {
     const name50 = companionName(), label2 = companionLabel();
     const roleLabel = $("#agreementRoleLabel");
-    if (roleLabel) roleLabel.textContent = name50 ? "\u6211\u9700\u8981" + name50 + "\u505A\u4EC0\u4E48" : "\u6211\u9700\u8981\u4F60\u505A\u4EC0\u4E48";
+    if (roleLabel) roleLabel.textContent = name50 ? "\u6211\u9700\u8981" + name50 + "\u505A\u4EC0\u4E48" : t("\u6211\u9700\u8981\u4F60\u505A\u4EC0\u4E48");
     const title = $(".b-name");
     if (title) {
       title.textContent = name50;
@@ -2971,11 +3915,11 @@
     }
     const orb2 = document.querySelector("#orb");
     if (orb2) {
-      orb2.title = name50 ? "\u4E0E" + name50 + "\u5BF9\u8BDD" : "\u6253\u5F00\u5BF9\u8BDD";
+      orb2.title = name50 ? "\u4E0E" + name50 + "\u5BF9\u8BDD" : t("\u6253\u5F00\u5BF9\u8BDD");
       orb2.setAttribute("aria-label", orb2.title);
     }
     const tip = document.querySelector(".orb-tip");
-    if (tip) tip.textContent = name50 ? "\u4E0E" + name50 + "\u5BF9\u8BDD" : "\u6253\u5F00\u5BF9\u8BDD";
+    if (tip) tip.textContent = name50 ? "\u4E0E" + name50 + "\u5BF9\u8BDD" : t("\u6253\u5F00\u5BF9\u8BDD");
     $("#bInput")?.setAttribute("aria-label", "\u7ED9" + label2 + "\u7559\u8A00");
     document.querySelector("#selBtn")?.setAttribute("aria-label", "\u4E0E" + label2 + "\u804A\u9009\u4E2D\u6587\u5B57");
   }
@@ -3397,7 +4341,7 @@
   var { WRITING_ROLES, writingIntentPrompt } = AlongsideCore;
   function renderRoleHelp() {
     const value = $("#agreementForm").elements.companion_role.value.trim();
-    $("#agreementRoleHelp").textContent = WRITING_ROLES.find((r) => r.label === value)?.help || (value ? "\u4F1A\u6309\u4F60\u7684\u63CF\u8FF0\u53C2\u4E0E\uFF1B\u4F60\u5728\u5BF9\u8BDD\u4E2D\u53EF\u4EE5\u968F\u65F6\u8C03\u6574\u3002" : "\u9009\u62E9\u4E00\u79CD\u966A\u4F34\u65B9\u5F0F\uFF0C\u6216\u76F4\u63A5\u5199\u4E0B\u4F60\u7684\u9700\u8981\u3002");
+    $("#agreementRoleHelp").textContent = WRITING_ROLES.find((r) => r.label === value)?.help || (value ? t("\u4F1A\u6309\u4F60\u7684\u63CF\u8FF0\u53C2\u4E0E\uFF1B\u4F60\u5728\u5BF9\u8BDD\u4E2D\u53EF\u4EE5\u968F\u65F6\u8C03\u6574\u3002") : t("\u9009\u62E9\u4E00\u79CD\u966A\u4F34\u65B9\u5F0F\uFF0C\u6216\u76F4\u63A5\u5199\u4E0B\u4F60\u7684\u9700\u8981\u3002"));
   }
   var agreementRead = 0;
   var agreementFormRequest = 0;
@@ -3408,7 +4352,7 @@
   function renderAgreementPreview() {
     const a = state.agreement?.note_uid === state.noteUid ? state.agreement : null;
     const preview = $("#agreementPreview");
-    preview.textContent = a?.unavailable ? "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u70B9\u51FB\u91CD\u8BD5" : a?.companion_role || a?.writing_now || a?.writing_intent || "\u6B64\u523B\u60F3\u5199\u70B9\u4EC0\u4E48\u2026";
+    preview.textContent = a?.unavailable ? t("\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u70B9\u51FB\u91CD\u8BD5") : a?.companion_role || a?.writing_now || a?.writing_intent || t("\u6B64\u523B\u60F3\u5199\u70B9\u4EC0\u4E48\u2026");
     preview.title = preview.textContent;
   }
   async function readNoteAgreement(uid) {
@@ -3470,7 +4414,7 @@
     agreementFormState = null;
     $("#agreementLegacy").hidden = true;
     $("#agreementNote").textContent = deriveNoteName();
-    $("#agreementStatus").textContent = "\u6B63\u5728\u8BFB\u53D6\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u2026";
+    $("#agreementStatus").textContent = t("\u6B63\u5728\u8BFB\u53D6\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u2026");
     $("#agreementSave").disabled = true;
     for (const key of Object.keys(AGREEMENT_FIELDS)) {
       form.elements[key].value = "";
@@ -3480,7 +4424,7 @@
     const a = await readNoteAgreement(uid);
     if (request9 !== agreementFormRequest || !dialog3.open) return;
     if (!scope.current()) {
-      $("#agreementStatus").textContent = "\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7EA6\u5B9A\u3002";
+      $("#agreementStatus").textContent = t("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7EA6\u5B9A\u3002");
       return;
     }
     if (a.unavailable) {
@@ -3497,7 +4441,7 @@
     $("#agreementLegacy").hidden = !legacy.length;
     $("#agreementLegacyText").textContent = legacy.join("\n");
     $("#agreementSave").disabled = false;
-    $("#agreementStatus").textContent = a.updated_at ? "\u4E0A\u6B21\u4FDD\u5B58\uFF1A" + a.updated_at : "\u8FD8\u6CA1\u6709\u7EA6\u5B9A\u3002\u8FD9\u91CC\u53EA\u8BB0\u5F55\u4F60\u613F\u610F\u7559\u4E0B\u7684\u5185\u5BB9\u3002";
+    $("#agreementStatus").textContent = a.updated_at ? t("\u4E0A\u6B21\u4FDD\u5B58\uFF1A") + a.updated_at : t("\u8FD8\u6CA1\u6709\u7EA6\u5B9A\u3002\u8FD9\u91CC\u53EA\u8BB0\u5F55\u4F60\u613F\u610F\u7559\u4E0B\u7684\u5185\u5BB9\u3002");
   }
   function bindAgreement() {
     const roleInput = $("#agreementForm").elements.companion_role;
@@ -3529,13 +4473,13 @@
       const { uid, version: version2, scope } = agreementFormState, request9 = agreementFormRequest;
       const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).map((k) => [k, e.target.elements[k].value]));
       if (!scope.current()) {
-        $("#agreementStatus").textContent = "\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7EA6\u5B9A\u3002";
+        $("#agreementStatus").textContent = t("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7EA6\u5B9A\u3002");
         return;
       }
       $("#agreementSave").disabled = true;
       $("#agreementReload").disabled = true;
       for (const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = true;
-      $("#agreementStatus").textContent = "\u6B63\u5728\u4FDD\u5B58\u2026";
+      $("#agreementStatus").textContent = t("\u6B63\u5728\u4FDD\u5B58\u2026");
       try {
         if (state.noteId == null) {
           const result = await toolSaveNote(null, true);
@@ -3545,10 +4489,10 @@
         const a = await saveNoteAgreement(uid, changes, version2);
         if (scope.current() && request9 === agreementFormRequest && $("#agreementDialog").open) {
           agreementFormState = { uid, version: a.version, scope };
-          $("#agreementStatus").textContent = "\u5DF2\u4FDD\u5B58\uFF0C\u53EA\u7528\u4E8E\u8FD9\u7BC7\u7B14\u8BB0\u3002";
+          $("#agreementStatus").textContent = t("\u5DF2\u4FDD\u5B58\uFF0C\u53EA\u7528\u4E8E\u8FD9\u7BC7\u7B14\u8BB0\u3002");
         }
       } catch (err) {
-        if (request9 === agreementFormRequest) $("#agreementStatus").textContent = err.status === 409 ? "\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\u4E86\u7EA6\u5B9A\uFF0C\u672C\u6B21\u672A\u8986\u76D6\u3002\u4F60\u7684\u8F93\u5165\u8FD8\u5728\uFF1B\u53EF\u590D\u5236\u4FDD\u7559\u540E\u70B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002" : "\u672A\u80FD\u4FDD\u5B58\uFF1A" + err.message;
+        if (request9 === agreementFormRequest) $("#agreementStatus").textContent = err.status === 409 ? t("\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\u4E86\u7EA6\u5B9A\uFF0C\u672C\u6B21\u672A\u8986\u76D6\u3002\u4F60\u7684\u8F93\u5165\u8FD8\u5728\uFF1B\u53EF\u590D\u5236\u4FDD\u7559\u540E\u70B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002") : t("\u672A\u80FD\u4FDD\u5B58\uFF1A") + err.message;
       } finally {
         $("#agreementReload").disabled = false;
         if (request9 === agreementFormRequest) {
@@ -3681,8 +4625,8 @@
     if (state.activeAbort) state.activeAbort.abort("workspace switched");
     title = cleanTitle(title) || "\u672A\u547D\u540D\u7B14\u8BB0";
     if (!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT) {
-      const t2 = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
-      if (!t2 || !t2.trim()) setDraftName("\u672A\u547D\u540D\u8349\u7A3F " + (/* @__PURE__ */ new Date()).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+      const curTitle = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
+      if (!curTitle || !curTitle.trim()) setDraftName(t("\u672A\u547D\u540D\u8349\u7A3F") + " " + (/* @__PURE__ */ new Date()).toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
     }
     clearTimeout(dbSaveTimer);
     const saveResult = await toolSaveNote(null, true);
@@ -3741,72 +4685,6 @@
     }
   });
 
-  // src/host/i18n-en.js
-  var EN = {
-    // ---- 顶栏 · 文字格式 ----
-    "\u6587\u5B57\u683C\u5F0F": "Text formatting",
-    "\u9A6C\u514B\u7B14\u9AD8\u4EAE\uFF08\u9EC4\uFF09": "Marker highlight (yellow)",
-    "\u8367\u5149\u7B14\xB7\u7EFF": "Highlighter \xB7 green",
-    "\u8367\u5149\u7B14\xB7\u84DD": "Highlighter \xB7 blue",
-    "\u8367\u5149\u7B14\xB7\u7C89": "Highlighter \xB7 pink",
-    "\u5DE5\u4F5C\u533A\u5B57\u4F53\u5927\u5C0F": "Workspace font size",
-    "\u7F29\u5C0F": "Smaller",
-    "\u653E\u5927": "Larger",
-    "\u64A4\u9500\u4FEE\u6539": "Undo edit",
-    "\u5220\u9664\u5F53\u524D\u9875\uFF08\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u5728\u6765\u8DEF\u91CC\u6062\u590D\uFF09": "Delete current page (content kept in provenance ledger, restorable there)",
-    "\u5220\u9664\u5F53\u524D\u9875": "Delete current page",
-    "\u8DF3\u8F6C\u5230\u6307\u5B9A\u9875": "Go to page",
-    "\u8DF3\u8F6C\u5230\u6307\u5B9A\u9875\uFF08go to\uFF09": "Go to page",
-    // ---- 顶栏 · 主按钮 ----
-    "\u91CD\u65B0\u4FDD\u5B58\u5F53\u524D\u7B14\u8BB0\u5230\u6570\u636E\u5E93": "Re-save this note to the database",
-    "\u91CD\u8BD5\u540C\u6B65": "Retry sync",
-    "\u521B\u5EFA\u65B0\u966A\u4F34\u8005\uFF08\u65B0\u7B14\u8BB0\uFF09": "New companion (new note)",
-    "\u7B14\u8BB0\u5B58\u6863\uFF1A\u7ACB\u5373\u4FDD\u5B58\u5230\u6570\u636E\u5E93": "Archive note: save to database now",
-    "\u7B14\u8BB0\u5B58\u6863": "Archive note",
-    "\u5386\u53F2\u7B14\u8BB0\uFF1A\u67E5\u770B / \u52A0\u8F7D / \u5220\u9664": "Note history: view / load / delete",
-    "\u8FD9\u7BC7\u7684\u53C2\u8003\u8D44\u6599": "References for this note",
-    "\u67E5\u770B\u8FD9\u7BC7\u7B14\u8BB0\u7684\u4FEE\u6539\u4E0E\u5BF9\u8BDD": "View this note\u2019s edits and conversations",
-    "\u6765\u8DEF": "Provenance",
-    "\u8BA9\u5E76\u80A9\u628A\u8FD9\u7BC7\u6392\u597D\u770B\uFF08\u9700\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF09": "Ask Alongside to beautify this note (requires a real model)",
-    "\u4E13\u6CE8\u6A21\u5F0F\uFF08\u5149\u6807\u4EE5\u5916\u7684\u6BB5\u843D\u8C03\u6697\uFF09": "Focus mode (dim paragraphs away from the caret)",
-    "\u5BFC\u5165\u3001\u5BFC\u51FA\u548C\u8FD0\u884C\u65E5\u5FD7": "Import, export and run logs",
-    "\u66F4\u591A\u6587\u6863\u64CD\u4F5C": "More document actions",
-    // ---- 翻页导航 ----
-    "\u4E0A\u4E00\u9875": "Previous page",
-    "\u4E0B\u4E00\u9875": "Next page",
-    "\u4E0B\u4E00\u5F20\u7A7A\u767D\u9875": "Next blank page",
-    // ---- 设置 · 语言行（试点） ----
-    "\u754C\u9762\u8BED\u8A00": "Language",
-    "\u5207\u6362\u754C\u9762\u8BED\u8A00\uFF08\u4E2D\u6587 / English\uFF09": "Switch interface language (\u4E2D\u6587 / English)",
-    "\u4E2D\u6587": "\u4E2D\u6587"
-  };
-
-  // src/host/i18n.js
-  var DEFAULT_LOCALE = "zh-CN";
-  function locale() {
-    return preference("locale") === "en-US" ? "en-US" : DEFAULT_LOCALE;
-  }
-  function t(zh) {
-    return locale() === "en-US" ? Object.prototype.hasOwnProperty.call(EN, zh) ? EN[zh] : zh : zh;
-  }
-  function applyStatic(root = document) {
-    const useEn = locale() === "en-US";
-    const pick = (v) => useEn && Object.prototype.hasOwnProperty.call(EN, v) ? EN[v] : v;
-    for (const el2 of root.querySelectorAll("[data-i18n]")) el2.textContent = pick(el2.getAttribute("data-i18n"));
-    for (const el2 of root.querySelectorAll("[data-i18n-title]")) el2.title = pick(el2.getAttribute("data-i18n-title"));
-    for (const el2 of root.querySelectorAll("[data-i18n-aria]")) el2.setAttribute("aria-label", pick(el2.getAttribute("data-i18n-aria")));
-    if (typeof document !== "undefined") document.documentElement.lang = locale();
-  }
-  function bindI18n() {
-    window.addEventListener("alongside:preferences", (e) => {
-      if (!e.detail?.keys || e.detail.keys.includes("locale")) {
-        applyStatic();
-        document.dispatchEvent(new Event("alongside:locale"));
-      }
-    });
-    applyStatic();
-  }
-
   // src/host/note-pages.js
   async function request2(params2, body2, sub = "") {
     const res = await apiFetch("/api/note-pages" + (sub ? "/" + sub : "") + (params2 ? "?" + new URLSearchParams(params2) : ""), body2 ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body2) } : {});
@@ -3826,7 +4704,7 @@
       jump.disabled = state.turningPage || count <= 1;
       const sig = state.pageList.map((p) => p.page_id + ":" + (p.title || "")).join("|");
       if (jump.dataset.sig !== sig) {
-        jump.replaceChildren(...state.pageList.map((p, idx) => new Option(idx + 1 + " \xB7 " + (p.title || "\u672A\u547D\u540D"), p.page_id)));
+        jump.replaceChildren(...state.pageList.map((p, idx) => new Option(idx + 1 + " \xB7 " + (p.title || t("\u672A\u547D\u540D")), p.page_id)));
         jump.dataset.sig = sig;
       }
       if (state.pageId) jump.value = state.pageId;
@@ -4052,13 +4930,13 @@
     $("#pageDeleteBtn").onclick = async () => {
       const pageId = state.pageId;
       if (pageId === "page-1") {
-        showToast("\u7B2C 1 \u9875\u662F\u9996\u9875\u4E0E\u672C\u4F53\uFF0C\u4E0D\u80FD\u5220\u9664\u3002");
+        showToast(t("\u7B2C 1 \u9875\u662F\u9996\u9875\u4E0E\u672C\u4F53\uFF0C\u4E0D\u80FD\u5220\u9664\u3002"));
         return;
       }
       const target = state.pageList.find((p) => p.page_id === pageId);
-      const label2 = target ? "\u7B2C " + target.position + " \u9875\u300C" + target.title + "\u300D" : "\u5F53\u524D\u9875";
+      const label2 = target ? "\u7B2C " + target.position + " \u9875\u300C" + target.title + "\u300D" : t("\u5F53\u524D\u9875");
       try {
-        if (!await askConfirm("\u5220\u9664" + label2 + "\uFF1F\u9875\u9762\u5C06\u4ECE\u7B14\u8BB0\u79FB\u9664\uFF1B\u8BE5\u9875\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u5728\u6765\u8DEF\u91CC\u6062\u590D\u3002", "\u5220\u9664")) return;
+        if (!await askConfirm("\u5220\u9664" + label2 + "\uFF1F\u9875\u9762\u5C06\u4ECE\u7B14\u8BB0\u79FB\u9664\uFF1B\u8BE5\u9875\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u5728\u6765\u8DEF\u91CC\u6062\u590D\u3002", t("\u5220\u9664"))) return;
         await deleteNotePage({ page_id: pageId, origin: "user" });
         showToast("\u5DF2\u5220\u9664" + label2);
       } catch (e) {
@@ -4101,7 +4979,7 @@
   }
   async function openPage(p) {
     if (busy()) {
-      showToast("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002");
+      showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
       return;
     }
     try {
@@ -4132,19 +5010,19 @@
     if (generation == null) generation = refreshBacklinks._generation = (refreshBacklinks._generation || 0) + 1;
     const scope = workspaceScope.capture({ lane: "backlinks" }), who = bridgeToken();
     const head = el("div", "bl-heading");
-    head.append(el("strong", "", "\u672C\u9875\u53CC\u5411\u94FE\u63A5"));
-    const add = el("button", "bl-add", "\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026");
+    head.append(el("strong", "", t("\u672C\u9875\u53CC\u5411\u94FE\u63A5")));
+    const add = el("button", "bl-add", t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"));
     add.type = "button";
     add.onclick = () => openPicker(capture());
     head.append(add);
     panel.replaceChildren(head);
-    const hint = el("p", "bl-hint", "\u5728\u6B63\u6587\u53F3\u952E\u9009\u62E9\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\uFF0C\u6216\u70B9\u8FD9\u91CC\u9009\u62E9\u76EE\u6807\u9875\u3002");
+    const hint = el("p", "bl-hint", t("\u5728\u6B63\u6587\u53F3\u952E\u9009\u62E9\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\uFF0C\u6216\u70B9\u8FD9\u91CC\u9009\u62E9\u76EE\u6807\u9875\u3002"));
     panel.append(hint);
     if (!state.noteId) return;
     try {
       const d = await request3("/api/page-links", { note_uid: state.noteUid, page_id: state.pageId, markdown: noteToMarkdown() });
       if (!scope.current() || who !== bridgeToken() || generation !== refreshBacklinks._generation) return;
-      for (const [title, rows] of [["\u94FE\u63A5\u5230 \u2192", d.outgoing], ["\u2190 \u5F15\u7528\u672C\u9875\u7684\u9875\u9762", d.incoming]]) {
+      for (const [title, rows] of [[t("\u94FE\u63A5\u5230 \u2192"), d.outgoing], [t("\u2190 \u5F15\u7528\u672C\u9875\u7684\u9875\u9762"), d.incoming]]) {
         if (!rows.length) continue;
         panel.append(el("div", "bl-head", title));
         const list2 = el("div", "bl-list");
@@ -4153,7 +5031,7 @@
       }
       if (d.outgoing.length || d.incoming.length) hint.remove();
     } catch {
-      if (scope.current()) hint.textContent = "\u5728\u6B63\u6587\u53F3\u952E\u6216\u70B9\u51FB\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\u5173\u8054\u9875\u9762\u3002\u94FE\u63A5\u5217\u8868\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002";
+      if (scope.current()) hint.textContent = t("\u5728\u6B63\u6587\u53F3\u952E\u6216\u70B9\u51FB\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\u5173\u8054\u9875\u9762\u3002\u94FE\u63A5\u5217\u8868\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002");
     }
   }
   function capture(x, y) {
@@ -4167,40 +5045,40 @@
   }
   async function openPicker(snapshot2) {
     if (!current2(snapshot2)) {
-      showToast("\u8BF7\u5148\u5728\u6B63\u6587\u7684\u4E00\u6BB5\u6587\u5B57\u4E2D\u653E\u7F6E\u5149\u6807\u6216\u9009\u4E2D\u6587\u5B57\uFF0C\u518D\u63D2\u5165\u94FE\u63A5\u3002");
+      showToast(t("\u8BF7\u5148\u5728\u6B63\u6587\u7684\u4E00\u6BB5\u6587\u5B57\u4E2D\u653E\u7F6E\u5149\u6807\u6216\u9009\u4E2D\u6587\u5B57\uFF0C\u518D\u63D2\u5165\u94FE\u63A5\u3002"));
       return;
     }
     if (document.querySelector(".page-link-dialog")) return;
     const d = el("dialog", "page-link-dialog");
     d.setAttribute("aria-labelledby", "pageLinkHeading");
     const head = el("header", "");
-    const title = el("h2", "", "\u63D2\u5165\u53CC\u5411\u94FE\u63A5");
+    const title = el("h2", "", t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5"));
     title.id = "pageLinkHeading";
-    const close = el("button", "", "\u53D6\u6D88");
+    const close = el("button", "", t("\u53D6\u6D88"));
     close.type = "button";
     head.append(title, close);
     d.append(head);
-    d.append(el("p", "bl-hint", "\u9009\u62E9\u8981\u94FE\u63A5\u5230\u7684\u9875\u9762\u3002\u5BF9\u65B9\u9875\u9762\u4F1A\u81EA\u52A8\u663E\u793A\u5BF9\u672C\u9875\u7684\u53CD\u5411\u5F15\u7528\u3002"));
-    const textLabel = el("label", "", "\u94FE\u63A5\u6587\u5B57");
+    d.append(el("p", "bl-hint", t("\u9009\u62E9\u8981\u94FE\u63A5\u5230\u7684\u9875\u9762\u3002\u5BF9\u65B9\u9875\u9762\u4F1A\u81EA\u52A8\u663E\u793A\u5BF9\u672C\u9875\u7684\u53CD\u5411\u5F15\u7528\u3002")));
+    const textLabel = el("label", "", t("\u94FE\u63A5\u6587\u5B57"));
     textLabel.htmlFor = "pageLinkText";
     const text2 = el("input", "");
     text2.id = "pageLinkText";
     text2.maxLength = 2e3;
     text2.value = snapshot2.selection.text;
-    text2.placeholder = "\u672A\u9009\u4E2D\u6587\u5B57\u65F6\uFF0C\u4F7F\u7528\u76EE\u6807\u9875\u6807\u9898";
+    text2.placeholder = t("\u672A\u9009\u4E2D\u6587\u5B57\u65F6\uFF0C\u4F7F\u7528\u76EE\u6807\u9875\u6807\u9898");
     d.append(textLabel, text2);
     const tabs = el("div", "page-link-tabs");
     let mode = "same";
-    const same = el("button", "", "\u5F53\u524D\u7B14\u8BB0"), other = el("button", "", "\u5176\u4ED6\u7B14\u8BB0");
+    const same = el("button", "", t("\u5F53\u524D\u7B14\u8BB0")), other = el("button", "", t("\u5176\u4ED6\u7B14\u8BB0"));
     same.type = other.type = "button";
     tabs.append(same, other);
     d.append(tabs);
-    const searchLabel = el("label", "", "\u67E5\u627E\u7B14\u8BB0\u6216\u9875\u9762");
+    const searchLabel = el("label", "", t("\u67E5\u627E\u7B14\u8BB0\u6216\u9875\u9762"));
     searchLabel.htmlFor = "pageLinkSearch";
     const search = el("input", "");
     search.type = "search";
     search.id = "pageLinkSearch";
-    search.placeholder = "\u8F93\u5165\u7B14\u8BB0\u540D\u6216\u9875\u6807\u9898";
+    search.placeholder = t("\u8F93\u5165\u7B14\u8BB0\u540D\u6216\u9875\u6807\u9898");
     d.append(searchLabel, search);
     const status2 = el("p", "bl-hint", ""), results = el("div", "page-link-results");
     status2.setAttribute("role", "status");
@@ -4224,7 +5102,7 @@
     async function choose2(p) {
       if (inserting) return;
       if (!current2(snapshot2)) {
-        status2.textContent = "\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002";
+        status2.textContent = t("\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002");
         return;
       }
       inserting = true;
@@ -4236,7 +5114,7 @@
         finish();
         const saved = await toolSaveNote(null, true);
         if (!/^已(保存|更新)/.test(saved)) showToast("\u94FE\u63A5\u5DF2\u63D2\u5165\uFF0C" + saved);
-        else showToast("\u53CC\u5411\u94FE\u63A5\u5DF2\u63D2\u5165\u5E76\u4FDD\u5B58\u3002");
+        else showToast(t("\u53CC\u5411\u94FE\u63A5\u5DF2\u63D2\u5165\u5E76\u4FDD\u5B58\u3002"));
         refreshBacklinks();
       } catch (e) {
         status2.textContent = e.message;
@@ -4246,14 +5124,14 @@
     }
     async function load(offset = 0) {
       const id = ++serial3;
-      status2.textContent = "\u6B63\u5728\u67E5\u627E\u9875\u9762\u2026";
+      status2.textContent = t("\u6B63\u5728\u67E5\u627E\u9875\u9762\u2026");
       if (!offset) results.replaceChildren();
       same.setAttribute("aria-pressed", String(mode === "same"));
       other.setAttribute("aria-pressed", String(mode === "other"));
       try {
         const data = await request3("/api/page-links/targets?" + new URLSearchParams({ note_uid: state.noteUid, scope: mode, q: search.value, offset }));
         if (closed || id !== serial3) return;
-        status2.textContent = data.targets.length ? "\u70B9\u51FB\u4E00\u9879\u63D2\u5165\u94FE\u63A5\u3002" : "\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u201C\u5176\u4ED6\u7B14\u8BB0\u201D\u3002";
+        status2.textContent = data.targets.length ? t("\u70B9\u51FB\u4E00\u9879\u63D2\u5165\u94FE\u63A5\u3002") : t("\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u201C\u5176\u4ED6\u7B14\u8BB0\u201D\u3002");
         for (const p of data.targets) {
           const b = el("button", "page-link-result");
           b.type = "button";
@@ -4262,7 +5140,7 @@
           results.append(b);
         }
         if (data.more) {
-          const more = el("button", "bl-add", "\u663E\u793A\u66F4\u591A");
+          const more = el("button", "bl-add", t("\u663E\u793A\u66F4\u591A"));
           more.type = "button";
           more.onclick = () => {
             more.remove();
@@ -4334,10 +5212,10 @@
       };
       menu.append(b);
     };
-    add("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026", () => runMenu(token2));
-    for (const [name50, command] of [["\u590D\u5236", "copy"], ["\u526A\u5207", "cut"], ["\u7C98\u8D34", "paste"], ["\u5168\u9009", "selectAll"]]) add(name50, async () => {
+    add(t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"), () => runMenu(token2));
+    for (const [name50, command] of [[t("\u590D\u5236"), "copy"], [t("\u526A\u5207"), "cut"], [t("\u7C98\u8D34"), "paste"], [t("\u5168\u9009"), "selectAll"]]) add(name50, async () => {
       if (!current2(snapshot2)) {
-        showToast("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002");
+        showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
         return;
       }
       window.pmView?.focus();
@@ -4350,7 +5228,7 @@
         }
       } catch {
       }
-      showToast("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002");
+      showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
     });
     menu.onkeydown = (e2) => {
       if (e2.key === "Escape") {
@@ -4386,6 +5264,7 @@
       openPage(p);
     }, true);
     document.addEventListener("alongside:page", () => refreshBacklinks());
+    document.addEventListener("alongside:locale", () => refreshBacklinks());
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({ get refreshBacklinks() {
     return refreshBacklinks;
@@ -16173,11 +17052,11 @@ ${md2}
       try {
         path = resolved ? href : epubPath(base2, href);
       } catch {
-        warnings.add("\u5916\u90E8\u6216\u4E0D\u5B89\u5168\u8D44\u6E90\u5DF2\u7981\u7528");
+        warnings.add(t("\u5916\u90E8\u6216\u4E0D\u5B89\u5168\u8D44\u6E90\u5DF2\u7981\u7528"));
         return "";
       }
       if (!book.zip.has(path)) {
-        warnings.add("\u90E8\u5206\u4E66\u5185\u8D44\u6E90\u7F3A\u5931");
+        warnings.add(t("\u90E8\u5206\u4E66\u5185\u8D44\u6E90\u7F3A\u5931"));
         return "";
       }
       if (stack.includes(path) || stack.length > 5) return "";
@@ -16202,7 +17081,7 @@ ${md2}
           return dataURL(new TextEncoder().encode(new XMLSerializer().serializeToString(safe2)), "image/svg+xml");
         }
         if (kind === "image") {
-          warnings.add("\u90E8\u5206\u63D2\u56FE\u683C\u5F0F\u6682\u4E0D\u652F\u6301");
+          warnings.add(t("\u90E8\u5206\u63D2\u56FE\u683C\u5F0F\u6682\u4E0D\u652F\u6301"));
           return "";
         }
         if (/\.(?:otf|ttf|woff2?)$/i.test(path) || /^(?:font\/|application\/(?:vnd.ms-opentype|x-font-))/.test(book.media.get(path) || "")) {
@@ -16216,7 +17095,7 @@ ${md2}
           const fontMime = sig === "wOFF" ? "font/woff" : sig === "wOF2" ? "font/woff2" : sig === "OTTO" ? "font/otf" : bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0 ? "font/ttf" : "";
           if (fontMime) return dataURL(bytes, fontMime);
         }
-        warnings.add("\u90E8\u5206\u8D44\u6E90\u683C\u5F0F\u6682\u4E0D\u652F\u6301");
+        warnings.add(t("\u90E8\u5206\u8D44\u6E90\u683C\u5F0F\u6682\u4E0D\u652F\u6301"));
         return "";
       })();
       cache.set(key, result);
@@ -16252,7 +17131,7 @@ ${md2}
       const url = href ? await asset(href, "image", false, base2) : "";
       if (url) copy.setAttribute(svg ? "href" : "src", url);
       if (!svg) {
-        copy.setAttribute("alt", node.getAttribute("alt") || "\u4E66\u4E2D\u63D2\u56FE");
+        copy.setAttribute("alt", node.getAttribute("alt") || t("\u4E66\u4E2D\u63D2\u56FE"));
         copy.setAttribute("decoding", "async");
       }
     }
@@ -16269,7 +17148,7 @@ ${md2}
           copy.setAttribute("data-epub-link", JSON.stringify({ path, hash }));
           copy.setAttribute("href", "#");
         } catch {
-          copy.setAttribute("title", "\u5916\u90E8\u94FE\u63A5\u5DF2\u7981\u7528");
+          copy.setAttribute("title", t("\u5916\u90E8\u94FE\u63A5\u5DF2\u7981\u7528"));
         }
       }
     }
@@ -16303,7 +17182,7 @@ ${md2}
           const path = epubPath(chapter.path, n.getAttribute("href"));
           css = await sanitizeEPUBCSS(await asset(path, "css", true), path, asset);
         } catch {
-          warnings.add("\u5916\u90E8\u6216\u65E0\u6548\u6837\u5F0F\u5DF2\u7981\u7528");
+          warnings.add(t("\u5916\u90E8\u6216\u65E0\u6548\u6837\u5F0F\u5DF2\u7981\u7528"));
         }
       }
       if (css) {
@@ -16327,7 +17206,7 @@ ${md2}
     const box = chapter.doc.documentElement.localName === "svg" ? chapter.doc.documentElement.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number) : null;
     const width = Number(/width\s*=\s*([\d.]+)/i.exec(viewport)?.[1] || box?.[2]), height = Number(/height\s*=\s*([\d.]+)/i.exec(viewport)?.[1] || box?.[3]);
     const fixed = chapter.fixed && width > 0 && height > 0 && width <= 1e4 && height <= 1e4 ? { width, height } : null;
-    if (chapter.fixed && !fixed) warnings.add("\u672A\u627E\u5230\u6709\u6548\u7684\u56FA\u5B9A\u7248\u5F0F\u5C3A\u5BF8\uFF0C\u6309\u6D41\u5F0F\u663E\u793A");
+    if (chapter.fixed && !fixed) warnings.add(t("\u672A\u627E\u5230\u6709\u6548\u7684\u56FA\u5B9A\u7248\u5F0F\u5C3A\u5BF8\uFF0C\u6309\u6D41\u5F0F\u663E\u793A"));
     if (fixed) {
       const s = out.createElement("style");
       s.textContent = "html,body{margin:0;width:" + width + "px;min-height:" + height + "px}";
@@ -16727,7 +17606,7 @@ ${md2}
     for (const s of list2) {
       const button3 = el("button", "reference-source", s.title + (s.chapterTitle ? " \xB7 " + s.chapterTitle : ""));
       button3.type = "button";
-      button3.title = "\u56DE\u5230\u8D44\u6599\u539F\u6587";
+      button3.title = t("\u56DE\u5230\u8D44\u6599\u539F\u6587");
       button3.addEventListener("click", () => openReference(s.id, s.chapter, s.block, s.image).catch((e) => showToast(e.message)));
       row.appendChild(button3);
     }
@@ -16765,13 +17644,13 @@ ${md2}
       const card = el("div", "reference-chip pending");
       const open = el("button", "reference-open", (r.kind === "image" ? "\u25A7 " : r.kind === "epub" ? "\u25A4 " : r.kind === "zip" ? "\u25EB " : r.kind === "webpage" ? "\u2197 " : "\u2261 ") + r.title);
       open.type = "button";
-      open.title = "\u6253\u5F00 " + r.name;
+      open.title = t("\u6253\u5F00") + " " + r.name;
       open.addEventListener("click", () => openReference(r.id).catch((e) => showToast(e.message)));
       card.appendChild(open);
-      card.appendChild(el("span", "reference-mark", "\u5F85\u5F15\u7528"));
+      card.appendChild(el("span", "reference-mark", t("\u5F85\u5F15\u7528")));
       const remove = el("button", "reference-remove", "\xD7");
       remove.type = "button";
-      remove.title = "\u53D6\u6D88\u672C\u6B21\u5F15\u7528\uFF0C\u4E0D\u5220\u9664\u8D44\u6599";
+      remove.title = t("\u53D6\u6D88\u672C\u6B21\u5F15\u7528\uFF0C\u4E0D\u5220\u9664\u8D44\u6599");
       remove.setAttribute("aria-label", remove.title + "\uFF1A" + r.name);
       remove.addEventListener("click", () => {
         if (state.generating) return;
@@ -16811,20 +17690,20 @@ ${md2}
   }
   async function uploadReferences(files) {
     if (uploading || state.generating || !state.booted || state.switchingWorkspace) {
-      showToast("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\uFF0C\u518D\u6DFB\u52A0\u8D44\u6599\u3002");
+      showToast(t("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\uFF0C\u518D\u6DFB\u52A0\u8D44\u6599\u3002"));
       return;
     }
     if (!bridgeAvailable()) {
-      showToast("\u6DFB\u52A0\u8D44\u6599\u9700\u8981\u4ECE\u672C\u5730\u6865\u63A5\u670D\u52A1\u6253\u5F00\u5E76\u80A9\u3002");
+      showToast(t("\u6DFB\u52A0\u8D44\u6599\u9700\u8981\u4ECE\u672C\u5730\u6865\u63A5\u670D\u52A1\u6253\u5F00\u5E76\u80A9\u3002"));
       return;
     }
     if (files.length > 8) {
-      showToast("\u4E00\u6B21\u6700\u591A\u6DFB\u52A0 8 \u4EFD\u8D44\u6599\u3002");
+      showToast(t("\u4E00\u6B21\u6700\u591A\u6DFB\u52A0 8 \u4EFD\u8D44\u6599\u3002"));
       return;
     }
     const scope = currentScope();
     uploading = true;
-    $("#referenceStatus").textContent = "\u6B63\u5728\u6574\u7406\u8D44\u6599\u2026";
+    $("#referenceStatus").textContent = t("\u6B63\u5728\u6574\u7406\u8D44\u6599\u2026");
     try {
       for (const file of files) {
         const payload = await parseReference(file, { signal: AbortSignal.timeout(12e4), onProgress: (text2) => {
@@ -16838,7 +17717,7 @@ ${md2}
         pendingIds.add(result.reference.id);
         renderTray();
       }
-      $("#referenceStatus").textContent = "\u5DF2\u653E\u5728\u8FD9\u91CC\u3002\u53D1\u9001\u65F6\uFF0C\u76F8\u5173\u5185\u5BB9\u4F1A\u4EA4\u7ED9\u4F60\u914D\u7F6E\u7684\u6A21\u578B\u3002";
+      $("#referenceStatus").textContent = t("\u5DF2\u653E\u5728\u8FD9\u91CC\u3002\u53D1\u9001\u65F6\uFF0C\u76F8\u5173\u5185\u5BB9\u4F1A\u4EA4\u7ED9\u4F60\u914D\u7F6E\u7684\u6A21\u578B\u3002");
     } catch (e) {
       if (scope.current()) $("#referenceStatus").textContent = e.message;
       showToast(e.message);
@@ -17148,7 +18027,7 @@ ${md2}
     const rows = materials.slice();
     if (reader && !rows.some((r) => r.id === id)) rows.push(reader.ref);
     for (const r of rows) {
-      const option = el("option", "", (r.origin_task_run ? "\u4EFB\u52A1\u6210\u679C \xB7 " : "") + r.title);
+      const option = el("option", "", (r.origin_task_run ? t("\u4EFB\u52A1\u6210\u679C") + " \xB7 " : "") + r.title);
       option.value = r.id;
       select.append(option);
     }
@@ -17195,7 +18074,7 @@ ${md2}
     const active = () => seq === readerRequest && scope.current() && !controller.signal.aborted;
     chapter = chapter ?? known?.chapter ?? 0;
     block2 = block2 ?? known?.block ?? 0;
-    $("#readerStatus").textContent = "\u6B63\u5728\u8BFB\u53D6\u8D44\u6599\u2026";
+    $("#readerStatus").textContent = t("\u6B63\u5728\u8BFB\u53D6\u8D44\u6599\u2026");
     $("#readerStatus").title = "";
     $("#readerSearchBar").hidden = true;
     clearReaderSearch();
@@ -17215,13 +18094,13 @@ ${md2}
       document.body.classList.add("reading-open");
       document.dispatchEvent(new CustomEvent("alongside:reader-open", { detail: data.reference }));
       $("#readerTitle").textContent = data.reference.title;
-      $("#readerMeta").textContent = data.reference.origin_task_run ? "\u4EFB\u52A1\u6210\u679C \xB7 \u539F\u6587\u53EA\u8BFB" : image2 ? "\u56FE\u7247\u8D44\u6599" : data.reference.kind === "webpage" ? "\u7F51\u9875\u5FEB\u7167 \xB7 \u539F\u6587\u53EA\u8BFB" : data.reference.kind === "zip" ? "ZIP \u8D44\u6599 \xB7 \u539F\u6587\u53EA\u8BFB" : "\u6587\u5B57\u9605\u8BFB\u7248 \xB7 \u539F\u6587\u53EA\u8BFB";
+      $("#readerMeta").textContent = data.reference.origin_task_run ? t("\u4EFB\u52A1\u6210\u679C \xB7 \u539F\u6587\u53EA\u8BFB") : image2 ? t("\u56FE\u7247\u8D44\u6599") : data.reference.kind === "webpage" ? t("\u7F51\u9875\u5FEB\u7167 \xB7 \u539F\u6587\u53EA\u8BFB") : data.reference.kind === "zip" ? t("ZIP \u8D44\u6599 \xB7 \u539F\u6587\u53EA\u8BFB") : t("\u6587\u5B57\u9605\u8BFB\u7248 \xB7 \u539F\u6587\u53EA\u8BFB");
       if (data.reference.kind === "webpage" && data.reference.source_url) {
-        const original = el("a", "reader-original", "\u6253\u5F00\u539F\u7F51\u9875 \u2197");
+        const original = el("a", "reader-original", t("\u6253\u5F00\u539F\u7F51\u9875 \u2197"));
         original.href = data.reference.source_url;
         original.target = "_blank";
         original.rel = "noopener noreferrer";
-        original.title = "\u539F\u7F51\u9875\u53EF\u80FD\u9700\u8981\u91CD\u65B0\u767B\u5F55\uFF0C\u5185\u5BB9\u4E5F\u53EF\u80FD\u53D1\u751F\u53D8\u5316";
+        original.title = t("\u539F\u7F51\u9875\u53EF\u80FD\u9700\u8981\u91CD\u65B0\u767B\u5F55\uFF0C\u5185\u5BB9\u4E5F\u53EF\u80FD\u53D1\u751F\u53D8\u5316");
         $("#readerMeta").append(" \xB7 ", original);
       }
       renderReaderDocuments();
@@ -17229,10 +18108,10 @@ ${md2}
       content.replaceChildren();
       content.scrollTop = 0;
       $("#readerLocation").textContent = "";
-      $("#readerStatus").textContent = "\u6B63\u5728\u5C55\u5F00\u5168\u6587\u2026";
+      $("#readerStatus").textContent = t("\u6B63\u5728\u5C55\u5F00\u5168\u6587\u2026");
       if (data.reference.kind === "pdf") {
-        $("#readerMeta").textContent = "PDF \u539F\u9875 \xB7 \u539F\u6587\u53EA\u8BFB";
-        $("#readerStatus").textContent = "\u6B63\u5728\u6253\u5F00\u539F\u9875\u2026";
+        $("#readerMeta").textContent = t("PDF \u539F\u9875 \xB7 \u539F\u6587\u53EA\u8BFB");
+        $("#readerStatus").textContent = t("\u6B63\u5728\u6253\u5F00\u539F\u9875\u2026");
         const bytes = await originalBook(id, controller.signal);
         if (!active()) return;
         const view2 = await mountPDFReader({
@@ -17251,7 +18130,7 @@ ${md2}
             snapshot2.loading = false;
             $("#readerStart").disabled = false;
             $("#readerLocation").textContent = "\u7B2C " + (ci + 1) + " / " + chapters.length + " \u9875";
-            $("#readerStatus").textContent = "\u6587\u4EF6\u9875\u5E8F \xB7 \u8BA8\u8BBA\u65F6\u6309\u9700\u8BFB\u9875";
+            $("#readerStatus").textContent = t("\u6587\u4EF6\u9875\u5E8F \xB7 \u8BA8\u8BBA\u65F6\u6309\u9700\u8BFB\u9875");
             persistProgress(snapshot2).catch((e) => {
               if (active()) $("#readerStatus").textContent = "\u9605\u8BFB\u4F4D\u7F6E\u672A\u4FDD\u5B58\uFF1A" + e.message;
             });
@@ -17272,7 +18151,7 @@ ${md2}
         return;
       } else if (data.reference.kind === "epub") {
         if (illustration !== void 0 && (!Number.isInteger(illustration) || illustration < 0)) throw new Error("\u63D2\u56FE\u5E8F\u53F7\u65E0\u6548\u3002");
-        $("#readerMeta").textContent = "EPUB \xB7 \u539F\u6587\u53EA\u8BFB";
+        $("#readerMeta").textContent = t("EPUB \xB7 \u539F\u6587\u53EA\u8BFB");
         const bytes = await originalBook(id, controller.signal);
         if (!active()) return;
         const view2 = await mountEPUBReader({
@@ -17351,7 +18230,7 @@ ${md2}
       }
       snapshot2.loading = false;
       $("#readerStart").disabled = false;
-      $("#readerStatus").textContent = image2 ? "" : "\u5168\u6587\u5DF2\u663E\u793A";
+      $("#readerStatus").textContent = image2 ? "" : t("\u5168\u6587\u5DF2\u663E\u793A");
       $("#readerLocation").textContent = image2 ? "" : "\u7B2C " + (chapter + 1) + " / " + chapters.length + " \u7AE0 \xB7 \u7B2C " + (block2 + 1) + " \u6BB5";
       persistProgress(snapshot2).catch((e) => {
         if (active()) $("#readerStatus").textContent = "\u9605\u8BFB\u4F4D\u7F6E\u672A\u4FDD\u5B58\uFF1A" + e.message;
@@ -17359,7 +18238,7 @@ ${md2}
     } catch (e) {
       if (!active()) return;
       renderReaderDocuments();
-      $("#readerStatus").textContent = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8D44\u6599";
+      $("#readerStatus").textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8D44\u6599");
       throw e;
     }
   }
@@ -17406,7 +18285,7 @@ ${md2}
       try {
         await refreshReferences();
       } catch (e) {
-        showToast(e.message || "\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+        showToast(e.message || t("\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002"));
       } finally {
         refreshBtn.disabled = false;
       }
@@ -17452,6 +18331,10 @@ ${md2}
       if (document.visibilityState === "hidden") persistProgress(reader).catch(() => {
       });
     });
+    document.addEventListener("alongside:locale", () => {
+      renderTray();
+      renderReaderDocuments();
+    });
   }
 
   // src/host/skills.js
@@ -17491,37 +18374,37 @@ ${md2}
     });
     return b;
   };
-  var names = { pending: "\u7B49\u5F85\u786E\u8BA4", queued: "\u7B49\u5F85\u542F\u52A8", running: "\u8FD0\u884C\u4E2D", completed: "\u5DF2\u5B8C\u6210", failed: "\u6267\u884C\u5931\u8D25", cancelled: "\u5DF2\u53D6\u6D88", timed_out: "\u5DF2\u8D85\u65F6", interrupted: "\u5DF2\u4E2D\u65AD" };
+  var names = () => ({ pending: t("\u7B49\u5F85\u786E\u8BA4"), queued: t("\u7B49\u5F85\u542F\u52A8"), running: t("\u8FD0\u884C\u4E2D"), completed: t("\u5DF2\u5B8C\u6210"), failed: t("\u6267\u884C\u5931\u8D25"), cancelled: t("\u5DF2\u53D6\u6D88"), timed_out: t("\u5DF2\u8D85\u65F6"), interrupted: t("\u5DF2\u4E2D\u65AD") });
   var loadSeq = 0;
   function runCard(r, uid, current5) {
-    const card = el("section", "skill-card"), title = el("h4", "", names[r.status] || r.status), output = el("pre", "skill-output");
-    card.append(title, el("p", "hint", (r.source_kind === "command" ? "\u547D\u4EE4\u5DE5\u5177 \xB7 " : "\u6280\u80FD \xB7 ") + r.skill_id + " \xB7 " + new Date(r.created_at).toLocaleString()));
-    card.append(el("pre", "skill-output", JSON.stringify({ program: r.command.program, args: r.command.args, cwd: r.command.cwd, timeout_ms: r.command.timeout_ms, ...r.command.shell_env ? { shell_env: "\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883" } : {}, ...r.command.stdin ? { stdin: r.command.stdin } : {} }, null, 2)));
+    const card = el("section", "skill-card"), title = el("h4", "", names()[r.status] || r.status), output = el("pre", "skill-output");
+    card.append(title, el("p", "hint", (r.source_kind === "command" ? t("\u547D\u4EE4\u5DE5\u5177") + " \xB7 " : t("\u6280\u80FD") + " \xB7 ") + r.skill_id + " \xB7 " + new Date(r.created_at).toLocaleString()));
+    card.append(el("pre", "skill-output", JSON.stringify({ program: r.command.program, args: r.command.args, cwd: r.command.cwd, timeout_ms: r.command.timeout_ms, ...r.command.shell_env ? { shell_env: t("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883") } : {}, ...r.command.stdin ? { stdin: r.command.stdin } : {} }, null, 2)));
     const controls = el("div", "skill-actions");
     card.append(controls, output);
     const query = (offset) => "/run?" + new URLSearchParams({ note_uid: uid, id: r.id, offset });
     const detail = async (offset = 0) => {
       const d = await request5(query(offset));
       if (!current5()) return;
-      title.textContent = (names[d.status] || d.status) + (d.exit_code != null ? " \xB7 \u9000\u51FA\u7801 " + d.exit_code : "");
+      title.textContent = (names()[d.status] || d.status) + (d.exit_code != null ? " \xB7 \u9000\u51FA\u7801 " + d.exit_code : "");
       if (!offset) output.textContent = "";
-      output.textContent += (d.stdout || "") + (d.stderr ? "\n\u6807\u51C6\u9519\u8BEF\uFF1A\n" + d.stderr : "") + (d.truncated ? "\n\uFF08\u8F93\u51FA\u8FC7\u957F\uFF0C\u5DF2\u622A\u65AD\uFF09" : "");
+      output.textContent += (d.stdout || "") + (d.stderr ? "\n" + t("\u6807\u51C6\u9519\u8BEF") + "\uFF1A\n" + d.stderr : "") + (d.truncated ? "\n\uFF08" + t("\u8F93\u51FA\u8FC7\u957F\uFF0C\u5DF2\u622A\u65AD") + "\uFF09" : "");
       controls.replaceChildren();
       renderActions(d);
-      if (d.next != null) controls.append(button("\u8BFB\u53D6\u540E\u7EED\u8F93\u51FA", () => detail(d.next)));
+      if (d.next != null) controls.append(button(t("\u8BFB\u53D6\u540E\u7EED\u8F93\u51FA"), () => detail(d.next)));
     };
     const renderActions = (d) => {
-      if (d.status === "pending") controls.append(button("\u786E\u8BA4\u8FD0\u884C", async () => {
+      if (d.status === "pending") controls.append(button(t("\u786E\u8BA4\u8FD0\u884C"), async () => {
         if (!current5()) return;
         await request5("/approve", { note_uid: uid, id: r.id });
         if (current5()) await detail();
       }));
-      if (["pending", "running"].includes(d.status)) controls.append(button(d.status === "pending" ? "\u53D6\u6D88" : "\u505C\u6B62\u8FD0\u884C", async () => {
+      if (["pending", "running"].includes(d.status)) controls.append(button(d.status === "pending" ? t("\u53D6\u6D88") : t("\u505C\u6B62\u8FD0\u884C"), async () => {
         if (!current5()) return;
         await request5("/cancel", { note_uid: uid, id: r.id });
         if (current5()) await detail();
       }));
-      controls.append(button("\u67E5\u770B / \u5237\u65B0\u7ED3\u679C", () => {
+      controls.append(button(t("\u67E5\u770B / \u5237\u65B0\u7ED3\u679C"), () => {
         if (current5()) return detail();
       }));
     };
@@ -17531,30 +18414,30 @@ ${md2}
   async function loadSkillLibrary(runtime) {
     const seq = ++loadSeq, key = identity2(), uid = state.noteUid, box = $("#skillsBody");
     const current5 = () => seq === loadSeq && identity2() === key && !$("#skillsListView").hidden;
-    box.replaceChildren(el("p", "materials-help", "\u6B63\u5728\u8BFB\u53D6\u6280\u80FD\u5E93\u2026"));
+    box.replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u6280\u80FD\u5E93\u2026")));
     try {
       const d = await request5("?" + new URLSearchParams({ note_uid: uid, ...runtime ? { runtime } : {} }));
       if (!current5()) return;
-      box.replaceChildren(el("h3", "skill-heading", "\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD"), el("p", "materials-help", "\u52FE\u9009\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4EE5\u6309\u9700\u9605\u8BFB\u6280\u80FD\uFF0C\u5E76\u8C03\u7528\u5B83\u8981\u6C42\u7684\u547D\u4EE4\u3002\u6BCF\u4F4D\u966A\u4F34\u8005\u5206\u522B\u8BBE\u7F6E\u3002"));
+      box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", t("\u52FE\u9009\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4EE5\u6309\u9700\u9605\u8BFB\u6280\u80FD\uFF0C\u5E76\u8C03\u7528\u5B83\u8981\u6C42\u7684\u547D\u4EE4\u3002\u6BCF\u4F4D\u966A\u4F34\u8005\u5206\u522B\u8BBE\u7F6E\u3002")));
       const enabled = new Set(d.runtime === d.config.runtime ? d.config.enabled : []), form = el("form", "skill-form"), settings3 = el("div", "skill-settings");
-      const runtimeLabel = el("label", "", "\u8FD0\u884C\u73AF\u5883"), runtimeSelect = el("select");
+      const runtimeLabel = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect = el("select");
       runtimeSelect.id = "skillRuntime";
       runtimeLabel.htmlFor = runtimeSelect.id;
-      for (const v of d.runtimes) runtimeSelect.add(new Option(v === "wsl" ? "WSL\uFF08Linux \u6280\u80FD\uFF09" : "\u672C\u673A", v));
+      for (const v of d.runtimes) runtimeSelect.add(new Option(v === "wsl" ? t("WSL\uFF08Linux \u6280\u80FD\uFF09") : t("\u672C\u673A"), v));
       runtimeSelect.value = d.runtime;
       runtimeSelect.addEventListener("change", () => loadSkillLibrary(runtimeSelect.value));
       settings3.append(runtimeLabel, runtimeSelect);
-      const policyLabel = el("label", "", "\u547D\u4EE4\u6267\u884C"), policy = el("select");
+      const policyLabel = el("label", "", t("\u547D\u4EE4\u6267\u884C")), policy = el("select");
       policy.id = "skillPolicy";
       policyLabel.htmlFor = policy.id;
-      for (const [v, text2] of [["ask", "\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4"], ["auto", "\u5141\u8BB8\u81EA\u52A8\u6267\u884C"], ["disabled", "\u4EC5\u9605\u8BFB\u6280\u80FD\u8BF4\u660E"]]) policy.add(new Option(text2, v));
+      for (const [v, text2] of [["ask", t("\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4")], ["auto", t("\u5141\u8BB8\u81EA\u52A8\u6267\u884C")], ["disabled", t("\u4EC5\u9605\u8BFB\u6280\u80FD\u8BF4\u660E")]]) policy.add(new Option(text2, v));
       policy.value = d.config.policy;
       settings3.append(policyLabel, policy);
-      form.append(settings3, el("p", "materials-help", "\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u7684\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u53EA\u542F\u7528\u4F60\u4FE1\u4EFB\u7684\u6280\u80FD\u3002"));
+      form.append(settings3, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u7684\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u53EA\u542F\u7528\u4F60\u4FE1\u4EFB\u7684\u6280\u80FD\u3002")));
       const search = el("input", "skill-search");
       search.type = "search";
-      search.placeholder = "\u641C\u7D22\u6280\u80FD";
-      search.setAttribute("aria-label", "\u641C\u7D22\u6280\u80FD");
+      search.placeholder = t("\u641C\u7D22\u6280\u80FD");
+      search.setAttribute("aria-label", t("\u641C\u7D22\u6280\u80FD"));
       form.append(search);
       const list2 = el("div", "skill-list");
       const rows = [];
@@ -17565,15 +18448,15 @@ ${md2}
         check.dataset.skillId = skill.id;
         check.addEventListener("change", () => {
           check.checked ? enabled.add(skill.id) : enabled.delete(skill.id);
-          save2.textContent = "\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E";
+          save2.textContent = t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E");
         });
-        label2.append(check, document.createTextNode(skill.name + (skill.builtin ? " \xB7 \u5185\u7F6E" : skill.source === "portable" ? " \xB7 \u4FBF\u643A\u76EE\u5F55" : "")));
+        label2.append(check, document.createTextNode(skill.name + (skill.builtin ? " \xB7 " + t("\u5185\u7F6E") : skill.source === "portable" ? " \xB7 " + t("\u4FBF\u643A\u76EE\u5F55") : "")));
         card.append(label2, el("p", "materials-help", skill.description));
-        const docs = el("details"), summary = el("summary", "", "\u67E5\u770B\u6280\u80FD\u8BF4\u660E"), content = el("pre", "skill-output");
+        const docs = el("details"), summary = el("summary", "", t("\u67E5\u770B\u6280\u80FD\u8BF4\u660E")), content = el("pre", "skill-output");
         docs.append(summary, content);
         docs.addEventListener("toggle", async () => {
           if (!docs.open || content.textContent) return;
-          content.textContent = "\u6B63\u5728\u8BFB\u53D6\u2026";
+          content.textContent = t("\u6B63\u5728\u8BFB\u53D6\u2026");
           try {
             const result = await request5("/describe?" + new URLSearchParams({ note_uid: uid, id: skill.id, runtime: d.runtime }));
             if (current5()) content.textContent = result.content;
@@ -17585,7 +18468,7 @@ ${md2}
         list2.append(card);
         rows.push({ card, text: (skill.name + " " + skill.id + " " + skill.description).toLowerCase() });
       }
-      const empty = el("p", "materials-help", d.skills.length ? "\u6CA1\u6709\u5339\u914D\u7684\u6280\u80FD\u3002" : "\u6B64\u73AF\u5883\u8FD8\u6CA1\u6709\u6280\u80FD\u3002\u5C06\u6280\u80FD\u6587\u4EF6\u5939\u653E\u5165\u4E0B\u65B9\u76EE\u5F55\uFF0C\u518D\u5237\u65B0\u5373\u53EF\u3002");
+      const empty = el("p", "materials-help", d.skills.length ? t("\u6CA1\u6709\u5339\u914D\u7684\u6280\u80FD\u3002") : t("\u6B64\u73AF\u5883\u8FD8\u6CA1\u6709\u6280\u80FD\u3002\u5C06\u6280\u80FD\u6587\u4EF6\u5939\u653E\u5165\u4E0B\u65B9\u76EE\u5F55\uFF0C\u518D\u5237\u65B0\u5373\u53EF\u3002"));
       empty.hidden = !!d.skills.length;
       search.addEventListener("input", () => {
         let count = 0;
@@ -17596,7 +18479,7 @@ ${md2}
         empty.hidden = !!count;
       });
       form.append(list2, empty);
-      const save2 = el("button", "revision-action", "\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E");
+      const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E"));
       save2.type = "submit";
       save2.id = "skillSave";
       form.addEventListener("submit", async (e) => {
@@ -17606,7 +18489,7 @@ ${md2}
         try {
           await request5("", { note_uid: uid, enabled: [...enabled], runtime: d.runtime, policy: policy.value, expected_version: d.config.version });
           if (current5()) {
-            showToast("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD\u8BBE\u7F6E\u5DF2\u4FDD\u5B58");
+            showToast(t("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD\u8BBE\u7F6E\u5DF2\u4FDD\u5B58"));
             await loadSkillLibrary();
           }
         } catch (e2) {
@@ -17618,30 +18501,30 @@ ${md2}
       form.insertBefore(save2, list2);
       box.append(form);
       const locations = el("details", "skill-card");
-      locations.append(el("summary", "", "\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55"), el("p", "materials-help", "\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002"), el("pre", "skill-output", "\u6280\u80FD\uFF08\u6309\u4F18\u5148\u987A\u5E8F\uFF09\uFF1A\n" + (d.skill_roots || [d.skill_root]).join("\n") + (d.portable_cli ? "\n\u4FBF\u643A CLI\uFF1A" + d.portable_cli : "") + "\n\u5DE5\u4F5C\u76EE\u5F55\uFF1A" + d.workspace));
-      box.append(locations, button("\u5237\u65B0\u6280\u80FD\u5E93", () => loadSkillLibrary(d.runtime)));
+      locations.append(el("summary", "", t("\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55")), el("p", "materials-help", t("\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002")), el("pre", "skill-output", t("\u6280\u80FD\uFF08\u6309\u4F18\u5148\u987A\u5E8F\uFF09") + "\uFF1A\n" + (d.skill_roots || [d.skill_root]).join("\n") + (d.portable_cli ? "\n" + t("\u4FBF\u643A CLI") + "\uFF1A" + d.portable_cli : "") + "\n" + t("\u5DE5\u4F5C\u76EE\u5F55") + "\uFF1A" + d.workspace));
+      box.append(locations, button(t("\u5237\u65B0\u6280\u80FD\u5E93"), () => loadSkillLibrary(d.runtime)));
       const history = el("div");
-      box.append(el("h3", "skill-heading", "\u6267\u884C\u8BB0\u5F55"), history);
+      box.append(el("h3", "skill-heading", t("\u6267\u884C\u8BB0\u5F55")), history);
       const pendingBox = el("div");
       box.insertBefore(pendingBox, form);
       await renderHistory(history, uid, current5, "", void 0, pendingBox, "skill");
     } catch (e) {
-      if (current5()) box.replaceChildren(el("p", "materials-help", e.message), button("\u91CD\u65B0\u8BFB\u53D6", () => loadSkillLibrary()));
+      if (current5()) box.replaceChildren(el("p", "materials-help", e.message), button(t("\u91CD\u65B0\u8BFB\u53D6"), () => loadSkillLibrary()));
     }
   }
   async function renderHistory(box, uid, current5, q, before, pendingBox, kind = "") {
     const d = await request5("/history?" + new URLSearchParams({ note_uid: uid, q, kind, ...before ? { before } : {} }));
     if (!current5()) return;
     if (!before) box.replaceChildren();
-    if (!d.records.length && !before) box.append(el("p", "materials-help", "\u8FD8\u6CA1\u6709\u6267\u884C\u8BB0\u5F55\u3002\u542F\u7528\u5DE5\u5177\u540E\uFF0C\u53EF\u4EE5\u8BA9\u966A\u4F34\u8005\u8BD5\u7740\u4F7F\u7528\u5B83\u3002"));
+    if (!d.records.length && !before) box.append(el("p", "materials-help", t("\u8FD8\u6CA1\u6709\u6267\u884C\u8BB0\u5F55\u3002\u542F\u7528\u5DE5\u5177\u540E\uFF0C\u53EF\u4EE5\u8BA9\u966A\u4F34\u8005\u8BD5\u7740\u4F7F\u7528\u5B83\u3002")));
     if (pendingBox) {
       const pending6 = d.records.filter((r) => r.status === "pending");
-      if (pending6.length) pendingBox.append(el("h3", "skill-heading", "\u7B49\u5F85\u4F60\u786E\u8BA4"), el("p", "materials-help", "\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002"));
+      if (pending6.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
       for (const r of pending6) pendingBox.append(runCard(r, uid, current5));
     }
     for (const r of d.records) if (!pendingBox || r.status !== "pending") box.append(runCard(r, uid, current5));
     if (d.more) {
-      const more = button("\u66F4\u65E9\u7684\u6267\u884C\u8BB0\u5F55", async () => {
+      const more = button(t("\u66F4\u65E9\u7684\u6267\u884C\u8BB0\u5F55"), async () => {
         await renderHistory(box, uid, current5, q, d.next_cursor, void 0, kind);
         if (current5()) more.remove();
       });
@@ -17652,7 +18535,7 @@ ${md2}
   async function loadSkillHistory() {
     const seq = ++historySeq, key = identity2(), uid = state.noteUid, box = $("#externalHistoryRows");
     const current5 = () => seq === historySeq && identity2() === key && !$("#externalHistory").hidden && $("#revisionDialog").open;
-    box.replaceChildren(el("p", "materials-help", "\u6B63\u5728\u8BFB\u53D6\u5DE5\u5177\u7ECF\u5386\u2026"));
+    box.replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u5DE5\u5177\u7ECF\u5386\u2026")));
     try {
       await renderHistory(box, uid, current5, $("#externalHistoryQuery").value.trim());
     } catch (e) {
@@ -17685,12 +18568,12 @@ ${md2}
   async function loadCommandLibrary() {
     const seq = ++sequence2, key = identity3(), uid = state.noteUid, box = $("#commandsBody");
     const current5 = () => seq === sequence2 && identity3() === key && !$("#commandsListView").hidden;
-    box.replaceChildren(el("p", "materials-help", "\u6B63\u5728\u8BFB\u53D6\u547D\u4EE4\u5DE5\u5177\u2026"));
+    box.replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u547D\u4EE4\u5DE5\u5177\u2026")));
     try {
-      let authControls = function(card, t2) {
-        const auth = d.auth?.[t2.id], saved = d.config.tools.find((x) => x.id === t2.id);
-        if (!auth || saved?.program !== t2.program) {
-          if (t2.program.endsWith("/alongside-tool.json")) card.append(el("p", "materials-help", "\u5148\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177\uFF0C\u518D\u914D\u7F6E\u8BA4\u8BC1\u3002"));
+      let authControls = function(card, tool) {
+        const auth = d.auth?.[tool.id], saved = d.config.tools.find((x) => x.id === tool.id);
+        if (!auth || saved?.program !== tool.program) {
+          if (tool.program.endsWith("/alongside-tool.json")) card.append(el("p", "materials-help", t("\u5148\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177\uFF0C\u518D\u914D\u7F6E\u8BA4\u8BC1\u3002")));
           return;
         }
         if (auth.error) {
@@ -17700,15 +18583,15 @@ ${md2}
         if (auth.auth === "none") return;
         const section = el("section", "skill-card"), status2 = el("p", "materials-help"), secret2 = el("input"), label2 = el("label", "command-field");
         status2.setAttribute("role", "status");
-        status2.textContent = auth.changed ? "\u542F\u52A8\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u9700\u8981\u91CD\u65B0\u9A8C\u8BC1\u3002" : auth.saved ? "\u51ED\u636E\u5DF2\u4FDD\u5B58\uFF1B\u4E0A\u6B21\u9A8C\u8BC1\uFF1A" + new Date(auth.verified_at).toLocaleString() : "\u5C1A\u672A\u914D\u7F6E\u51ED\u636E\u3002";
+        status2.textContent = auth.changed ? t("\u542F\u52A8\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u9700\u8981\u91CD\u65B0\u9A8C\u8BC1\u3002") : auth.saved ? "\u51ED\u636E\u5DF2\u4FDD\u5B58\uFF1B\u4E0A\u6B21\u9A8C\u8BC1\uFF1A" + new Date(auth.verified_at).toLocaleString() : t("\u5C1A\u672A\u914D\u7F6E\u51ED\u636E\u3002");
         secret2.type = "password";
         secret2.autocomplete = "off";
-        secret2.setAttribute("aria-label", auth.auth === "zhihu" ? "\u77E5\u4E4E Access Secret" : "Reddit Cookie JSON");
-        secret2.placeholder = auth.auth === "zhihu" ? "\u586B\u5199 Access Secret" : "\u7C98\u8D34 Cookie JSON\uFF0C\u6216\u5BFC\u5165 credential.json";
+        secret2.setAttribute("aria-label", auth.auth === "zhihu" ? t("\u77E5\u4E4E Access Secret") : "Reddit Cookie JSON");
+        secret2.placeholder = auth.auth === "zhihu" ? t("\u586B\u5199 Access Secret") : t("\u7C98\u8D34 Cookie JSON\uFF0C\u6216\u5BFC\u5165 credential.json");
         secret2.disabled = !d.vault?.unlocked;
-        label2.append(el("span", "", auth.auth === "zhihu" ? "\u77E5\u4E4E\u8BA4\u8BC1" : "Reddit \u8BA4\u8BC1"), secret2);
+        label2.append(el("span", "", auth.auth === "zhihu" ? t("\u77E5\u4E4E\u8BA4\u8BC1") : t("Reddit \u8BA4\u8BC1")), secret2);
         section.append(label2);
-        const show = makeButton("\u663E\u793A / \u9690\u85CF", () => {
+        const show = makeButton(t("\u663E\u793A / \u9690\u85CF"), () => {
           secret2.type = secret2.type === "password" ? "text" : "password";
         });
         section.append(show);
@@ -17716,13 +18599,13 @@ ${md2}
           const file = el("input");
           file.type = "file";
           file.accept = ".json,application/json";
-          file.setAttribute("aria-label", "\u5BFC\u5165 Reddit \u51ED\u636E\u6587\u4EF6");
+          file.setAttribute("aria-label", t("\u5BFC\u5165 Reddit \u51ED\u636E\u6587\u4EF6"));
           file.disabled = !d.vault?.unlocked;
           file.addEventListener("change", async () => {
             const f = file.files?.[0];
             if (!f) return;
             if (f.size > 32e3) {
-              status2.textContent = "\u51ED\u636E\u6587\u4EF6\u8FC7\u5927\u3002";
+              status2.textContent = t("\u51ED\u636E\u6587\u4EF6\u8FC7\u5927\u3002");
               file.value = "";
               return;
             }
@@ -17730,26 +18613,26 @@ ${md2}
               const text2 = await f.text();
               if (current5()) secret2.value = JSON.stringify(JSON.parse(text2));
             } catch {
-              if (current5()) status2.textContent = "\u65E0\u6CD5\u8BFB\u53D6 JSON \u51ED\u636E\u6587\u4EF6\u3002";
+              if (current5()) status2.textContent = t("\u65E0\u6CD5\u8BFB\u53D6 JSON \u51ED\u636E\u6587\u4EF6\u3002");
             } finally {
               file.value = "";
             }
           });
-          const link2 = el("a", "", "\u6253\u5F00 Reddit \u767B\u5F55");
+          const link2 = el("a", "", t("\u6253\u5F00 Reddit \u767B\u5F55"));
           link2.href = "https://www.reddit.com/login/";
           link2.target = "_blank";
           link2.rel = "noopener noreferrer";
-          section.append(file, link2, el("p", "materials-help", "\u5148\u5728\u6D4F\u89C8\u5668\u767B\u5F55 Reddit\uFF0C\u518D\u5BFC\u5165\u5DF2\u6709 rdt credential.json \u6216 Reddit Cookie JSON\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u8BFB\u53D6\u5176\u4ED6\u6D4F\u89C8\u5668\u7684\u767B\u5F55\u4FE1\u606F\u3002"));
+          section.append(file, link2, el("p", "materials-help", t("\u5148\u5728\u6D4F\u89C8\u5668\u767B\u5F55 Reddit\uFF0C\u518D\u5BFC\u5165\u5DF2\u6709 rdt credential.json \u6216 Reddit Cookie JSON\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u8BFB\u53D6\u5176\u4ED6\u6D4F\u89C8\u5668\u7684\u767B\u5F55\u4FE1\u606F\u3002")));
         }
         const action2 = async (kind) => {
           const value = secret2.value;
           for (const b of buttons) b.disabled = true;
-          status2.textContent = kind === "logout" ? "\u6B63\u5728\u9000\u51FA\u767B\u5F55\u2026" : "\u6B63\u5728\u9A8C\u8BC1\uFF0C\u8BF7\u7A0D\u5019\u2026";
+          status2.textContent = kind === "logout" ? t("\u6B63\u5728\u9000\u51FA\u767B\u5F55\u2026") : t("\u6B63\u5728\u9A8C\u8BC1\uFF0C\u8BF7\u7A0D\u5019\u2026");
           try {
-            await request6("/credentials/" + (kind === "logout" ? "logout" : "verify"), { note_uid: uid, tool_id: t2.id, ...kind === "save" ? { credential: value } : {} });
+            await request6("/credentials/" + (kind === "logout" ? "logout" : "verify"), { note_uid: uid, tool_id: tool.id, ...kind === "save" ? { credential: value } : {} });
             if (current5()) {
               secret2.value = "";
-              showToast(kind === "logout" ? "\u5DF2\u5220\u9664\u6B64\u5DE5\u5177\u7684\u51ED\u636E" : "\u9A8C\u8BC1\u901A\u8FC7\uFF0C\u51ED\u636E\u5DF2\u52A0\u5BC6\u4FDD\u5B58");
+              showToast(kind === "logout" ? t("\u5DF2\u5220\u9664\u6B64\u5DE5\u5177\u7684\u51ED\u636E") : t("\u9A8C\u8BC1\u901A\u8FC7\uFF0C\u51ED\u636E\u5DF2\u52A0\u5BC6\u4FDD\u5B58"));
               await loadCommandLibrary();
             }
           } catch (e) {
@@ -17758,7 +18641,7 @@ ${md2}
             if (current5()) for (const b of buttons) b.disabled = false;
           }
         };
-        const buttons = [makeButton("\u9A8C\u8BC1\u5E76\u4FDD\u5B58", () => action2("save")), makeButton("\u91CD\u65B0\u9A8C\u8BC1", () => action2("verify")), makeButton("\u9000\u51FA\u767B\u5F55", () => action2("logout"))];
+        const buttons = [makeButton(t("\u9A8C\u8BC1\u5E76\u4FDD\u5B58"), () => action2("save")), makeButton(t("\u91CD\u65B0\u9A8C\u8BC1"), () => action2("verify")), makeButton(t("\u9000\u51FA\u767B\u5F55"), () => action2("logout"))];
         buttons[0].disabled = buttons[1].disabled = !d.vault?.unlocked;
         buttons[1].disabled ||= !auth.saved;
         buttons[2].disabled = !auth.saved;
@@ -17767,14 +18650,14 @@ ${md2}
       };
       const d = await request6("/commands?" + new URLSearchParams({ note_uid: uid }));
       if (!current5()) return;
-      box.replaceChildren(el("h3", "skill-heading", "\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177"), el("p", "materials-help", "\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002"));
+      box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177")), el("p", "materials-help", t("\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002")));
       const pending6 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history = el("div");
       let items = d.config.tools.map((t2) => ({ ...t2 }));
-      const save2 = el("button", "revision-action", "\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177");
+      const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177"));
       save2.type = "submit";
       save2.id = "commandSave";
       const markDirty = () => {
-        save2.textContent = "\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177";
+        save2.textContent = t("\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177");
       };
       const makeButton = (label2, fn) => {
         const b = el("button", "revision-action", label2);
@@ -17785,18 +18668,18 @@ ${md2}
       const repeatPassword = el("input");
       repeatPassword.type = "password";
       repeatPassword.autocomplete = "new-password";
-      repeatPassword.placeholder = "\u518D\u6B21\u8F93\u5165\u4E3B\u5BC6\u7801";
-      repeatPassword.setAttribute("aria-label", "\u518D\u6B21\u8F93\u5165\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801");
-      const vault = el("section", "skill-card"), vaultStatus = el("p", "materials-help"), password = el("input"), unlock = makeButton("\u89E3\u9501", async () => {
+      repeatPassword.placeholder = t("\u518D\u6B21\u8F93\u5165\u4E3B\u5BC6\u7801");
+      repeatPassword.setAttribute("aria-label", t("\u518D\u6B21\u8F93\u5165\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801"));
+      const vault = el("section", "skill-card"), vaultStatus = el("p", "materials-help"), password = el("input"), unlock = makeButton(t("\u89E3\u9501"), async () => {
         const value = password.value;
         if (!d.vault.initialized && value !== repeatPassword.value) {
-          vaultStatus.textContent = "\u4E24\u6B21\u8F93\u5165\u7684\u4E3B\u5BC6\u7801\u4E0D\u4E00\u81F4\u3002";
+          vaultStatus.textContent = t("\u4E24\u6B21\u8F93\u5165\u7684\u4E3B\u5BC6\u7801\u4E0D\u4E00\u81F4\u3002");
           return;
         }
         password.value = "";
         repeatPassword.value = "";
         unlock.disabled = true;
-        vaultStatus.textContent = "\u6B63\u5728\u89E3\u9501\u2026";
+        vaultStatus.textContent = t("\u6B63\u5728\u89E3\u9501\u2026");
         try {
           const result = await request6("/vault/unlock", { password: value });
           if (current5()) {
@@ -17809,7 +18692,7 @@ ${md2}
         } finally {
           unlock.disabled = false;
         }
-      }), lock2 = makeButton("\u9501\u5B9A\u51ED\u636E\u5E93", async () => {
+      }), lock2 = makeButton(t("\u9501\u5B9A\u51ED\u636E\u5E93"), async () => {
         try {
           const result = await request6("/vault/lock", {});
           if (current5()) {
@@ -17823,8 +18706,8 @@ ${md2}
       });
       password.type = "password";
       password.autocomplete = "current-password";
-      password.setAttribute("aria-label", "\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801");
-      password.placeholder = "\u4E3B\u5BC6\u7801\uFF08\u81F3\u5C11 8 \u4E2A\u5B57\u7B26\uFF09";
+      password.setAttribute("aria-label", t("\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801"));
+      password.placeholder = t("\u4E3B\u5BC6\u7801\uFF08\u81F3\u5C11 8 \u4E2A\u5B57\u7B26\uFF09");
       password.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
@@ -17834,14 +18717,14 @@ ${md2}
       const renderVault = () => {
         vault.hidden = !d.vault;
         if (!d.vault) return;
-        vaultStatus.textContent = d.vault.unlocked ? "\u51ED\u636E\u5E93\u5DF2\u89E3\u9501\uFF1B\u95F2\u7F6E 15 \u5206\u949F\u81EA\u52A8\u9501\u5B9A\u3002" : d.vault.initialized ? "\u51ED\u636E\u5E93\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u8F93\u5165\u4E3B\u5BC6\u7801\u3002" : "\u8BBE\u7F6E\u4E3B\u5BC6\u7801\uFF0C\u521B\u5EFA\u53EF\u968F portable \u642C\u8FC1\u7684\u52A0\u5BC6\u51ED\u636E\u5E93\u3002";
+        vaultStatus.textContent = d.vault.unlocked ? t("\u51ED\u636E\u5E93\u5DF2\u89E3\u9501\uFF1B\u95F2\u7F6E 15 \u5206\u949F\u81EA\u52A8\u9501\u5B9A\u3002") : d.vault.initialized ? t("\u51ED\u636E\u5E93\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u8F93\u5165\u4E3B\u5BC6\u7801\u3002") : t("\u8BBE\u7F6E\u4E3B\u5BC6\u7801\uFF0C\u521B\u5EFA\u53EF\u968F portable \u642C\u8FC1\u7684\u52A0\u5BC6\u51ED\u636E\u5E93\u3002");
         password.hidden = unlock.hidden = d.vault.unlocked;
         repeatPassword.hidden = d.vault.initialized || d.vault.unlocked;
         lock2.hidden = !d.vault.unlocked;
-        unlock.textContent = d.vault.initialized ? "\u89E3\u9501\u51ED\u636E\u5E93" : "\u521B\u5EFA\u51ED\u636E\u5E93";
+        unlock.textContent = d.vault.initialized ? t("\u89E3\u9501\u51ED\u636E\u5E93") : t("\u521B\u5EFA\u51ED\u636E\u5E93");
       };
-      const reset2 = makeButton("\u5FD8\u8BB0\u4E3B\u5BC6\u7801 / \u91CD\u7F6E\u51ED\u636E\u5E93", async () => {
-        if (!await askConfirm("\u8FD9\u4F1A\u5220\u9664\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\u7684\u6240\u6709\u5DE5\u5177\u51ED\u636E\u3002\u4E4B\u540E\u9700\u8981\u8BBE\u7F6E\u65B0\u4E3B\u5BC6\u7801\u5E76\u91CD\u65B0\u5BFC\u5165\uFF1B\u5DE5\u5177\u914D\u7F6E\u548C\u7B14\u8BB0\u4E0D\u53D7\u5F71\u54CD\u3002", "\u5220\u9664\u5DE5\u5177\u51ED\u636E")) return;
+      const reset2 = makeButton(t("\u5FD8\u8BB0\u4E3B\u5BC6\u7801 / \u91CD\u7F6E\u51ED\u636E\u5E93"), async () => {
+        if (!await askConfirm(t("\u8FD9\u4F1A\u5220\u9664\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\u7684\u6240\u6709\u5DE5\u5177\u51ED\u636E\u3002\u4E4B\u540E\u9700\u8981\u8BBE\u7F6E\u65B0\u4E3B\u5BC6\u7801\u5E76\u91CD\u65B0\u5BFC\u5165\uFF1B\u5DE5\u5177\u914D\u7F6E\u548C\u7B14\u8BB0\u4E0D\u53D7\u5F71\u54CD\u3002"), t("\u5220\u9664\u5DE5\u5177\u51ED\u636E"))) return;
         try {
           await request6("/vault/reset", { confirm: "DELETE TOOL CREDENTIALS" });
           if (current5()) await loadCommandLibrary();
@@ -17849,68 +18732,68 @@ ${md2}
           if (current5()) vaultStatus.textContent = e.message;
         }
       });
-      vault.append(el("h3", "skill-heading", "\u5DE5\u5177\u51ED\u636E\u5E93"), vaultStatus, password, repeatPassword, unlock, lock2, reset2, el("p", "materials-help", "\u4E3B\u5BC6\u7801\u4E0D\u4F1A\u4FDD\u5B58\u3002\u5FD8\u8BB0\u4E3B\u5BC6\u7801\u5C06\u65E0\u6CD5\u89E3\u5BC6\u65E7\u51ED\u636E\uFF0C\u9700\u8981\u91CD\u65B0\u914D\u7F6E\u3002\u51ED\u636E\u4E0D\u4F1A\u53D1\u9001\u7ED9\u804A\u5929\u6A21\u578B\u3002"));
+      vault.append(el("h3", "skill-heading", t("\u5DE5\u5177\u51ED\u636E\u5E93")), vaultStatus, password, repeatPassword, unlock, lock2, reset2, el("p", "materials-help", t("\u4E3B\u5BC6\u7801\u4E0D\u4F1A\u4FDD\u5B58\u3002\u5FD8\u8BB0\u4E3B\u5BC6\u7801\u5C06\u65E0\u6CD5\u89E3\u5BC6\u65E7\u51ED\u636E\uFF0C\u9700\u8981\u91CD\u65B0\u914D\u7F6E\u3002\u51ED\u636E\u4E0D\u4F1A\u53D1\u9001\u7ED9\u804A\u5929\u6A21\u578B\u3002")));
       renderVault();
       const draw = () => {
         list2.replaceChildren();
-        for (const t2 of items) {
+        for (const tool of items) {
           const card = el("section", "skill-card command-card");
           const field = (label2, key2, kind = "input") => {
             const wrap = el("label", "command-field"), control = el(kind);
             wrap.append(el("span", "", label2), control);
-            control.value = t2[key2];
+            control.value = tool[key2];
             control.name = key2;
             control.addEventListener("input", () => {
-              t2[key2] = control.value;
+              tool[key2] = control.value;
               markDirty();
             });
             card.append(wrap);
             return control;
           };
-          field("\u540D\u79F0", "name").required = true;
-          const id = field("\u5DE5\u5177\u7F16\u53F7", "id");
+          field(t("\u540D\u79F0"), "name").required = true;
+          const id = field(t("\u5DE5\u5177\u7F16\u53F7"), "id");
           id.required = true;
           id.pattern = "[a-zA-Z0-9_-]{1,100}";
-          const program = field("\u7A0B\u5E8F\u8DEF\u5F84\u6216\u540D\u79F0", "program");
+          const program = field(t("\u7A0B\u5E8F\u8DEF\u5F84\u6216\u540D\u79F0"), "program");
           program.required = true;
           program.placeholder = "/path/to/program";
-          const description = field("\u7528\u9014\u4E0E\u53C2\u6570\u793A\u4F8B", "description", "textarea");
+          const description = field(t("\u7528\u9014\u4E0E\u53C2\u6570\u793A\u4F8B"), "description", "textarea");
           description.rows = 4;
-          const runtime = field("\u8FD0\u884C\u73AF\u5883", "runtime", "select");
-          for (const value of d.runtimes) runtime.add(new Option(value === "wsl" ? "WSL\uFF08Linux\uFF09" : "\u672C\u673A", value));
-          runtime.value = t2.runtime;
-          const shell = field("\u547D\u4EE4\u73AF\u5883", "shell_env", "select");
-          shell.replaceChildren(new Option("\u7EE7\u627F\u5E94\u7528\u73AF\u5883", "false"));
-          if (t2.runtime === "wsl" || d.platform !== "win32") shell.add(new Option("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883", "true"));
-          shell.value = String(!!t2.shell_env);
+          const runtime = field(t("\u8FD0\u884C\u73AF\u5883"), "runtime", "select");
+          for (const value of d.runtimes) runtime.add(new Option(value === "wsl" ? t("WSL\uFF08Linux\uFF09") : t("\u672C\u673A"), value));
+          runtime.value = tool.runtime;
+          const shell = field(t("\u547D\u4EE4\u73AF\u5883"), "shell_env", "select");
+          shell.replaceChildren(new Option(t("\u7EE7\u627F\u5E94\u7528\u73AF\u5883"), "false"));
+          if (tool.runtime === "wsl" || d.platform !== "win32") shell.add(new Option(t("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883"), "true"));
+          shell.value = String(!!tool.shell_env);
           shell.addEventListener("input", () => {
-            t2.shell_env = shell.value === "true";
+            tool.shell_env = shell.value === "true";
           });
           runtime.addEventListener("change", () => {
-            t2.runtime = runtime.value;
-            if (d.platform === "win32" && t2.runtime === "native") t2.shell_env = false;
+            tool.runtime = runtime.value;
+            if (d.platform === "win32" && tool.runtime === "native") tool.shell_env = false;
             draw();
           });
-          const policy = field("\u6267\u884C\u65B9\u5F0F", "policy", "select");
-          for (const [v, label2] of [["disabled", "\u7981\u7528"], ["ask", "\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4"], ["auto", "\u5141\u8BB8\u81EA\u52A8\u6267\u884C"]]) policy.add(new Option(label2, v));
-          policy.value = t2.policy;
-          authControls(card, t2);
-          card.append(makeButton("\u79FB\u9664\u5DE5\u5177", () => {
-            items = items.filter((x) => x !== t2);
+          const policy = field(t("\u6267\u884C\u65B9\u5F0F"), "policy", "select");
+          for (const [v, label2] of [["disabled", t("\u7981\u7528")], ["ask", t("\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4")], ["auto", t("\u5141\u8BB8\u81EA\u52A8\u6267\u884C")]]) policy.add(new Option(label2, v));
+          policy.value = tool.policy;
+          authControls(card, tool);
+          card.append(makeButton(t("\u79FB\u9664\u5DE5\u5177"), () => {
+            items = items.filter((x) => x !== tool);
             draw();
             markDirty();
           }));
           list2.append(card);
         }
       };
-      const add = makeButton("\u6DFB\u52A0\u547D\u4EE4\u5DE5\u5177", () => {
+      const add = makeButton(t("\u6DFB\u52A0\u547D\u4EE4\u5DE5\u5177"), () => {
         items.push({ id: "tool-" + Date.now().toString(36), name: "", program: "", description: "", runtime: "native", policy: "ask", shell_env: false });
         draw();
         list2.lastElementChild.querySelector("input").focus();
         markDirty();
       });
       actions.append(save2, add);
-      form.append(actions, el("p", "materials-help", "\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u8BBE\u7F6E\u7A0B\u5E8F\u8DEF\u5F84\u5E76\u4E0D\u9650\u5236\u5B83\u7684\u5B50\u547D\u4EE4\uFF1B\u81EA\u52A8\u6267\u884C\u9002\u7528\u4E8E\u4F60\u4FE1\u4EFB\u7684\u5DE5\u5177\u3002"), list2);
+      form.append(actions, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u8BBE\u7F6E\u7A0B\u5E8F\u8DEF\u5F84\u5E76\u4E0D\u9650\u5236\u5B83\u7684\u5B50\u547D\u4EE4\uFF1B\u81EA\u52A8\u6267\u884C\u9002\u7528\u4E8E\u4F60\u4FE1\u4EFB\u7684\u5DE5\u5177\u3002")), list2);
       draw();
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -17919,7 +18802,7 @@ ${md2}
         try {
           await request6("/commands", { note_uid: uid, tools: items, expected_version: d.config.version });
           if (current5()) {
-            showToast("\u547D\u4EE4\u5DE5\u5177\u5DF2\u4FDD\u5B58");
+            showToast(t("\u547D\u4EE4\u5DE5\u5177\u5DF2\u4FDD\u5B58"));
             await loadCommandLibrary();
           }
         } catch (e2) {
@@ -17932,23 +18815,23 @@ ${md2}
       for (const error2 of d.discovery_errors || []) box.append(el("p", "materials-help", error2));
       if (d.templates.length) {
         const templates = el("section", "skill-card");
-        templates.append(el("h3", "skill-heading", "\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177"));
-        for (const t2 of d.templates) {
-          templates.append(makeButton("\u6DFB\u52A0 " + t2.name + (t2.source === "portable" ? " \xB7 \u4FBF\u643A\u76EE\u5F55" : ""), () => {
-            if (items.some((x) => x.id === t2.id)) {
-              showToast("\u6B64\u5DE5\u5177\u5DF2\u7ECF\u5728\u5217\u8868\u4E2D");
+        templates.append(el("h3", "skill-heading", t("\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177")));
+        for (const tpl of d.templates) {
+          templates.append(makeButton("\u6DFB\u52A0 " + tpl.name + (tpl.source === "portable" ? " \xB7 \u4FBF\u643A\u76EE\u5F55" : ""), () => {
+            if (items.some((x) => x.id === tpl.id)) {
+              showToast(t("\u6B64\u5DE5\u5177\u5DF2\u7ECF\u5728\u5217\u8868\u4E2D"));
               return;
             }
-            items.push({ ...t2 });
+            items.push({ ...tpl });
             draw();
             markDirty();
-            showToast("\u5DF2\u52A0\u5165\u5217\u8868\uFF0C\u4FDD\u5B58\u540E\u751F\u6548");
+            showToast(t("\u5DF2\u52A0\u5165\u5217\u8868\uFF0C\u4FDD\u5B58\u540E\u751F\u6548"));
           }));
         }
         box.append(templates);
       }
       if (d.portable_cli) box.append(el("p", "materials-help", "\u628A CLI \u7684\u5B8C\u6574\u6587\u4EF6\u5939\u653E\u5230 " + d.portable_cli + "\uFF0C\u518D\u5237\u65B0\u3002\u6DFB\u52A0\u5E76\u4FDD\u5B58\u540E\u53EF\u7528\uFF1Bportable:cli/ \u76F8\u5BF9\u8DEF\u5F84\u968F\u4FBF\u643A\u76EE\u5F55\u79FB\u52A8\uFF0C\u65E0\u9700\u4FEE\u6539\u76D8\u7B26\u3002"));
-      box.append(makeButton("\u5237\u65B0\u547D\u4EE4\u5DE5\u5177", () => loadCommandLibrary()), el("h3", "skill-heading", "\u6267\u884C\u8BB0\u5F55"), history);
+      box.append(makeButton(t("\u5237\u65B0\u547D\u4EE4\u5DE5\u5177"), () => loadCommandLibrary()), el("h3", "skill-heading", t("\u6267\u884C\u8BB0\u5F55")), history);
       await renderHistory(history, uid, current5, "", void 0, pending6, "command");
     } catch (e) {
       if (current5()) box.replaceChildren(el("p", "materials-help", e.message));
@@ -19116,7 +19999,7 @@ ${md2}
       const stream = chatStream(m, followChat);
       m.classList.add("b-status");
       setChatBody(m, "");
-      const status2 = el("div", "chat-status", "\u6B63\u5728\u8FDE\u63A5\u6A21\u578B\u2026");
+      const status2 = el("div", "chat-status", t("\u6B63\u5728\u8FDE\u63A5\u6A21\u578B\u2026"));
       m.append(status2);
       let dots = 0, elapsed = 0, firstContent = false, partial = "", organizing = false;
       const statusTick = setInterval(() => {
@@ -19127,22 +20010,22 @@ ${md2}
         elapsed += 0.4;
         dots = (dots + 1) % 4;
         let label2;
-        if (organizing) label2 = "\u6B63\u5728\u6574\u7406\u9605\u8BFB\u8BB0\u5FC6\uFF08\u539F\u6587\u4FDD\u7559\uFF09";
-        else if (elapsed < 1.2) label2 = "\u6B63\u5728\u8FDE\u63A5\u6A21\u578B";
-        else if (elapsed < 25) label2 = "\u6B63\u5728\u601D\u8003";
+        if (organizing) label2 = t("\u6B63\u5728\u6574\u7406\u9605\u8BFB\u8BB0\u5FC6\uFF08\u539F\u6587\u4FDD\u7559\uFF09");
+        else if (elapsed < 1.2) label2 = t("\u6B63\u5728\u8FDE\u63A5\u6A21\u578B");
+        else if (elapsed < 25) label2 = t("\u6B63\u5728\u601D\u8003");
         else label2 = "\u8FD8\u5728\u601D\u8003\uFF08\u5DF2\u7B49 " + Math.floor(elapsed) + " \u79D2\uFF09";
         status2.textContent = label2 + ".".repeat(dots);
         followChat();
       }, 400);
-      reply = await callRealAPI(userText, quote, (t2) => {
-        partial = t2;
+      reply = await callRealAPI(userText, quote, (chunk) => {
+        partial = chunk;
         if (!firstContent) {
           firstContent = true;
           clearInterval(statusTick);
           status2.remove();
           m.classList.remove("b-status");
         }
-        stream.update(t2.includes('"edits"') ? "\u6536\u5230\u4FEE\u6539\u6307\u4EE4\uFF0C\u6B63\u5728\u5E94\u7528\u5230\u5DE5\u4F5C\u533A\u2026" : t2);
+        stream.update(chunk.includes('"edits"') ? t("\u6536\u5230\u4FEE\u6539\u6307\u4EE4\uFF0C\u6B63\u5728\u5E94\u7528\u5230\u5DE5\u4F5C\u533A\u2026") : chunk);
       }, { ...options, signal, onContextStatus: (active) => {
         organizing = active;
       }, onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }).catch((err) => {
@@ -19226,11 +20109,11 @@ ${md2}
   }
   async function send(options = {}) {
     if (state.contextActionBusy) {
-      showToast("\u6B63\u5728\u66F4\u65B0\u5BF9\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002");
+      showToast(t("\u6B63\u5728\u66F4\u65B0\u5BF9\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002"));
       return;
     }
     if (state.turningPage) {
-      showToast("\u6B63\u5728\u7FFB\u9875\uFF0C\u7A0D\u540E\u518D\u53D1\u9001\u3002");
+      showToast(t("\u6B63\u5728\u7FFB\u9875\uFF0C\u7A0D\u540E\u518D\u53D1\u9001\u3002"));
       return;
     }
     const draft = bInput.value;
@@ -19282,7 +20165,7 @@ ${md2}
         meta: { kind: "proactive_comment" },
         skipLog: true
       });
-      showToast("\u672A\u63A5\u5165\u771F\u5B9E\u6A21\u578B\u2014\u2014\u53F3\u4E0A\u89D2\u8BBE\u7F6E\u91CC\u586B\u5199");
+      showToast(t("\u672A\u63A5\u5165\u771F\u5B9E\u6A21\u578B\u2014\u2014\u53F3\u4E0A\u89D2\u8BBE\u7F6E\u91CC\u586B\u5199"));
     } else {
       addAIMsg({
         body: "\u8FD8\u6CA1\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF0C\u8FD9\u4E2A\u8BF7\u6C42\u6211\u6682\u65F6\u65E0\u6CD5\u56DE\u5E94\u3002\u70B9\u53F3\u4E0A\u89D2 \u2699 \u586B\u597D\u6A21\u578B\u63A5\u53E3\u5C31\u80FD\u5524\u9192\u6211\u3002",
@@ -19578,7 +20461,7 @@ ${md2}
         setSession(result.session);
         state.noteVersion = result.version;
         persistCurrentWorkspace();
-        clearBubbleThread("\u5DF2\u5F00\u542F\u65B0\u4F1A\u8BDD\uFF0C\u6B63\u5728\u91CD\u65B0\u9605\u8BFB\u5F53\u524D\u9875\u3002\u6B64\u524D\u7684\u76F8\u5904\u8BB0\u5F55\u4ECD\u53EF\u5728\u201C\u6765\u8DEF\u201D\u56DE\u770B\u3002");
+        clearBubbleThread(t("\u5DF2\u5F00\u542F\u65B0\u4F1A\u8BDD\uFF0C\u6B63\u5728\u91CD\u65B0\u9605\u8BFB\u5F53\u524D\u9875\u3002\u6B64\u524D\u7684\u76F8\u5904\u8BB0\u5F55\u4ECD\u53EF\u5728\u201C\u6765\u8DEF\u201D\u56DE\u770B\u3002"));
         await acquireTaskForeground();
         hideRef();
         updateWatch();
@@ -19728,7 +20611,7 @@ ${md2}
     state.selection = text2;
     $("#bRefText").textContent = text2;
     $("#bRef").classList.add("show");
-    bInput.placeholder = "\u5C31\u7740\u8FD9\u53E5\u8BF4\u70B9\u4EC0\u4E48\uFF0C\u56DE\u8F66\u4E00\u8D77\u53D1\u9001";
+    bInput.placeholder = t("\u5C31\u7740\u8FD9\u53E5\u8BF4\u70B9\u4EC0\u4E48\uFF0C\u56DE\u8F66\u4E00\u8D77\u53D1\u9001");
     fitPlaceholderHeight();
   }
   function hideRef(keepDiscussion = false) {
@@ -19740,16 +20623,16 @@ ${md2}
     }
     state.selection = null;
     state.referenceQuote = null;
-    bInput.placeholder = "\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C";
+    bInput.placeholder = t("\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C");
     fitPlaceholderHeight();
   }
   function discussSelection(unclear) {
     if (unclear && state.generating) {
-      showToast("\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002");
+      showToast(t("\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002"));
       return;
     }
     if (unclear && bInput.value.trim()) {
-      showToast("\u8F93\u5165\u6846\u91CC\u8FD8\u6709\u6CA1\u53D1\u7684\u8BDD\uFF0C\u5148\u53D1\u9001\u6216\u7559\u7A7A\uFF0C\u518D\u804A\u8FD9\u53E5\u3002");
+      showToast(t("\u8F93\u5165\u6846\u91CC\u8FD8\u6709\u6CA1\u53D1\u7684\u8BDD\uFF0C\u5148\u53D1\u9001\u6216\u7559\u7A7A\uFF0C\u518D\u804A\u8FD9\u53E5\u3002"));
       return;
     }
     selBtn.style.display = "none";
@@ -19778,7 +20661,7 @@ ${md2}
     if (!snapshot2 || snapshot2.token !== token2 || !["chat", "unclear"].includes(action2)) return;
     const view2 = window.pmView;
     if (view2 !== snapshot2.view || !snapshot2.scope.current() || state.noteUid !== snapshot2.noteUid || view2.state.selection.from !== snapshot2.from || view2.state.selection.to !== snapshot2.to || window.__alongsidePM.pmSelectionText(view2).trim() !== snapshot2.text) {
-      showToast("\u9009\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002");
+      showToast(t("\u9009\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002"));
       return;
     }
     selRange = snapshot2.text;
@@ -19875,6 +20758,11 @@ ${md2}
     });
     quoteHighlight.id = "discussionHighlight";
     document.head.appendChild(quoteHighlight);
+    document.addEventListener("alongside:locale", () => {
+      if ($("#bRef").classList.contains("show")) bInput.placeholder = discussionQuote?.source ? t("\u5C31\u7740\u8FD9\u6BB5\u539F\u6587\uFF0C\u4E00\u8D77\u804A\u804A") : t("\u5C31\u7740\u8FD9\u53E5\u8BF4\u70B9\u4EC0\u4E48\uFF0C\u56DE\u8F66\u4E00\u8D77\u53D1\u9001");
+      else bInput.placeholder = t("\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C");
+      fitPlaceholderHeight();
+    });
     $("#bRefX").addEventListener("click", hideRef);
     $("#bRefText").addEventListener("click", () => {
       if (bubble.ownerDocument !== document) window.focus();
@@ -19890,7 +20778,7 @@ ${md2}
       const blocks = quoteBlocks();
       const targets = ref.ids.map((id) => blocks.find((node) => node.closest("[data-id]")?.dataset.id === id));
       if (!targets.length || targets.some((node) => !node) || !quoteComparable(targets.map((node) => node.textContent).join("\n")).includes(quoteComparable(ref.text))) {
-        showToast("\u8FD9\u6BB5\u539F\u6587\u5DF2\u6539\u52A8\u6216\u65E0\u6CD5\u5B9A\u4F4D\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002");
+        showToast(t("\u8FD9\u6BB5\u539F\u6587\u5DF2\u6539\u52A8\u6216\u65E0\u6CD5\u5B9A\u4F4D\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002"));
         return;
       }
       targets[0].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
@@ -19946,12 +20834,12 @@ ${md2}
   var savePending = 0;
   var saveStatus = { local: false, phase: "local", error: "" };
   function renderSaveStatus() {
-    const local = saveStatus.local ? "\u672C\u5730\u5DF2\u4FDD\u5B58" : "\u672C\u5730\u672A\u4FDD\u5B58";
-    const labels = { local: "\u5F85\u540C\u6B65", syncing: "\u6570\u636E\u5E93\u540C\u6B65\u4E2D\u2026", synced: "\u6570\u636E\u5E93\u5DF2\u540C\u6B65", error: "\u6570\u636E\u5E93\u540C\u6B65\u5931\u8D25", conflict: "\u7248\u672C\u51B2\u7A81\uFF0C\u672A\u540C\u6B65" };
+    const local = saveStatus.local ? t("\u672C\u5730\u5DF2\u4FDD\u5B58") : t("\u672C\u5730\u672A\u4FDD\u5B58");
+    const labels = { local: t("\u5F85\u540C\u6B65"), syncing: t("\u6570\u636E\u5E93\u540C\u6B65\u4E2D\u2026"), synced: t("\u6570\u636E\u5E93\u5DF2\u540C\u6B65"), error: t("\u6570\u636E\u5E93\u540C\u6B65\u5931\u8D25"), conflict: t("\u7248\u672C\u51B2\u7A81\uFF0C\u672A\u540C\u6B65") };
     const node = $("#autosave");
     node.textContent = local + " \xB7 " + labels[saveStatus.phase];
     node.dataset.sync = saveStatus.phase;
-    node.title = saveStatus.error || "\u672C\u5730\u8349\u7A3F\u4FDD\u5B58\u5728\u5F53\u524D\u6D4F\u89C8\u5668\uFF1B\u6570\u636E\u5E93\u4FDD\u5B58\u6210\u529F\u540E\u624D\u80FD\u5728\u5176\u4ED6\u7A97\u53E3\u8BFB\u53D6\u3002";
+    node.title = saveStatus.error || t("\u672C\u5730\u8349\u7A3F\u4FDD\u5B58\u5728\u5F53\u524D\u6D4F\u89C8\u5668\uFF1B\u6570\u636E\u5E93\u4FDD\u5B58\u6210\u529F\u540E\u624D\u80FD\u5728\u5176\u4ED6\u7A97\u53E3\u8BFB\u53D6\u3002");
     $("#saveRetry").hidden = saveStatus.phase !== "error";
   }
   function setSavePhase(phase, error2 = "") {
@@ -20162,7 +21050,7 @@ ${md2}
       if (!scope.current() || saveStatus.phase === "conflict") return;
       toolSaveNote(null, true).then((result) => {
         if (/^保存冲突/.test(result)) {
-          showToast("\u81EA\u52A8\u4FDD\u5B58\u51B2\u7A81\uFF1A\u53E6\u4E00\u7A97\u53E3\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u5904\u7406");
+          showToast(t("\u81EA\u52A8\u4FDD\u5B58\u51B2\u7A81\uFF1A\u53E6\u4E00\u7A97\u53E3\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u5904\u7406"));
           dlogErr("autosave", result);
         }
       });
@@ -20197,7 +21085,7 @@ ${md2}
     renderSaveStatus();
     try {
       const upgraded = !editorDocumentSeed && upgradeLegacyMarkdown();
-      if (upgraded) showToast("\u5DF2\u81EA\u52A8\u683C\u5F0F\u5316\u65E7\u7248 Markdown \u6807\u8BB0");
+      if (upgraded) showToast(t("\u5DF2\u81EA\u52A8\u683C\u5F0F\u5316\u65E7\u7248 Markdown \u6807\u8BB0"));
     } catch (e) {
       dlogErr("upgrade", "\u5347\u7EA7\u5931\u8D25: " + e.message);
     }
@@ -20224,20 +21112,20 @@ ${md2}
   var lastSnapshot = null;
   async function undoWorkspaceChange() {
     if (!lastSnapshot) {
-      showToast("\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u4FEE\u6539");
+      showToast(t("\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u4FEE\u6539"));
       return;
     }
     const ok = await setEditorHTML(lastSnapshot, "\u64A4\u9500\u4FEE\u6539");
     lastSnapshot = null;
     if (!ok) {
-      showToast("\u64A4\u9500\u5931\u8D25\uFF0C\u5DE5\u4F5C\u533A\u672A\u53D8\u5316");
+      showToast(t("\u64A4\u9500\u5931\u8D25\uFF0C\u5DE5\u4F5C\u533A\u672A\u53D8\u5316"));
       return;
     }
     if (window.__alongsidePM?.resetHistory) window.__alongsidePM.resetHistory(window.pmView);
     saveAll();
     updateWatch();
     await toolSaveNote(null, true);
-    showToast("\u5DF2\u64A4\u9500\uFF0C\u5DE5\u4F5C\u533A\u56DE\u5230\u4FEE\u6539\u524D");
+    showToast(t("\u5DF2\u64A4\u9500\uFF0C\u5DE5\u4F5C\u533A\u56DE\u5230\u4FEE\u6539\u524D"));
   }
   function noteToMarkdown() {
     try {
@@ -20285,7 +21173,7 @@ ${md2}
         persistCurrentWorkspace();
         setSavePhase(AlongsideCore.equal(workspaceDocument(), snapshot2.document) ? "synced" : "local");
       }
-      if (!silent) showToast(data.updated ? "\u7B14\u8BB0\u5DF2\u66F4\u65B0\u5230\u6570\u636E\u5E93" : "\u7B14\u8BB0\u5DF2\u4FDD\u5B58\u5230\u6570\u636E\u5E93");
+      if (!silent) showToast(data.updated ? t("\u7B14\u8BB0\u5DF2\u66F4\u65B0\u5230\u6570\u636E\u5E93") : t("\u7B14\u8BB0\u5DF2\u4FDD\u5B58\u5230\u6570\u636E\u5E93"));
       dlogRes("save_note", (data.updated ? "\u66F4\u65B0" : "\u65B0\u5EFA") + "[" + snapshot2.noteUid + "]\u300A" + snapshot2.title + "\u300B");
       return (data.updated ? "\u5DF2\u66F4\u65B0" : "\u5DF2\u4FDD\u5B58") + "\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + snapshot2.title + "\u300B\uFF08note_uid=" + snapshot2.noteUid + "\uFF09\u3002";
     } catch (e) {
@@ -20338,11 +21226,11 @@ ${md2}
       clearTimeout(dbSaveTimer);
       try {
         const result = await toolSaveNote(null, true);
-        if (scope.current()) showToast(/^(已更新|已保存)/.test(result) ? saveStatus.phase === "synced" ? "\u7B14\u8BB0\u5DF2\u5B58\u6863\u5230\u6570\u636E\u5E93" : "\u70B9\u51FB\u65F6\u7684\u5185\u5BB9\u5DF2\u5B58\u6863\uFF0C\u540E\u7EED\u4FEE\u6539\u5F85\u540C\u6B65" : result);
+        if (scope.current()) showToast(/^(已更新|已保存)/.test(result) ? saveStatus.phase === "synced" ? t("\u7B14\u8BB0\u5DF2\u5B58\u6863\u5230\u6570\u636E\u5E93") : t("\u70B9\u51FB\u65F6\u7684\u5185\u5BB9\u5DF2\u5B58\u6863\uFF0C\u540E\u7EED\u4FEE\u6539\u5F85\u540C\u6B65") : result);
       } catch (e) {
         if (scope.current()) {
           setSavePhase("error", e.message);
-          showToast("\u7B14\u8BB0\u5B58\u6863\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
+          showToast(t("\u7B14\u8BB0\u5B58\u6863\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
         }
       } finally {
         archiveBtn.disabled = false;
@@ -20353,6 +21241,7 @@ ${md2}
     window.addEventListener("online", () => {
       if (saveStatus.phase === "error") toolSaveNote(null, true);
     });
+    document.addEventListener("alongside:locale", renderSaveStatus);
     window.addEventListener("beforeunload", flushBeforeUnload);
   }
   function rememberWorkspaceSnapshot(value) {
@@ -20826,22 +21715,22 @@ ${md2}
       const path = icon === "ph-check" ? "M5 12l4 4L19 6" : icon === "ph-hourglass" ? "M6 3h12M6 21h12M7 3v4l10 10v4M17 3v4L7 17v4" : "M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8M10 14l1-4 8-8 3 3-8 8-4 1Z";
       button3.innerHTML = localIcons ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>' : '<i class="ph ' + icon + '" aria-hidden="true"></i>';
     };
-    setButton("\u52A0\u5165\u7B14\u8BB0", "ph-note-pencil");
+    setButton(t("\u52A0\u5165\u7B14\u8BB0"), "ph-note-pencil");
     let busy5 = false, added = null;
     button3.addEventListener("click", async () => {
       if (busy5 || added) return;
       if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal) {
-        showToast("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002");
+        showToast(t("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002"));
         return;
       }
       if (!state.booted || !window.__alongsideBN?.prepareNoteAppend) {
-        showToast("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5\u3002");
+        showToast(t("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5\u3002"));
         return;
       }
       const scope = workspaceScope.capture(), uid = scope.noteUid;
       busy5 = true;
       button3.disabled = true;
-      setButton("\u6B63\u5728\u52A0\u5165\u2026", "ph-hourglass");
+      setButton(t("\u6B63\u5728\u52A0\u5165\u2026"), "ph-hourglass");
       try {
         const source2 = await message._sourcePromise;
         const append2 = await window.__alongsideBN.prepareNoteAppend(body2 + sourceMarkdown(message._referenceSources));
@@ -20858,27 +21747,27 @@ ${md2}
         await writeRevision({ origin: "user", summary: "\u6536\u5F55\u52A9\u624B\u56DE\u590D", noteUid: uid, contentMd: noteToMarkdown(), contentDocument: workspaceDocument(), source_message_id: source2?.id });
         saveAll();
         updateWatch();
-        setButton("\u5DF2\u52A0\u5165\uFF0C\u67E5\u770B\u539F\u6587", "ph-check");
+        setButton(t("\u5DF2\u52A0\u5165\uFF0C\u67E5\u770B\u539F\u6587"), "ph-check");
         button3.disabled = false;
         button3.addEventListener("click", () => {
           if (state.noteUid !== added.uid) {
-            showToast("\u5DF2\u52A0\u5165\u539F\u6765\u7684\u7B14\u8BB0\uFF0C\u8BF7\u5148\u6253\u5F00\u90A3\u7BC7\u7B14\u8BB0\u3002");
+            showToast(t("\u5DF2\u52A0\u5165\u539F\u6765\u7684\u7B14\u8BB0\uFF0C\u8BF7\u5148\u6253\u5F00\u90A3\u7BC7\u7B14\u8BB0\u3002"));
             return;
           }
           if (state.pageId !== added.pageId) {
-            showToast("\u5DF2\u52A0\u5165\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53E6\u4E00\u9875\uFF0C\u8BF7\u5148\u7FFB\u56DE\u90A3\u4E00\u9875\u3002");
+            showToast(t("\u5DF2\u52A0\u5165\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53E6\u4E00\u9875\uFF0C\u8BF7\u5148\u7FFB\u56DE\u90A3\u4E00\u9875\u3002"));
             return;
           }
           const target = document.querySelector('#pmHost [data-id="' + CSS.escape(added.ids[0]) + '"]');
           if (!target) {
-            showToast("\u52A0\u5165\u7684\u5185\u5BB9\u5DF2\u64A4\u9500\u6216\u5220\u9664\u3002");
+            showToast(t("\u52A0\u5165\u7684\u5185\u5BB9\u5DF2\u64A4\u9500\u6216\u5220\u9664\u3002"));
             return;
           }
           target.scrollIntoView({ behavior: "smooth", block: "center" });
         });
-        showToast("\u5DF2\u52A0\u5165\u7B14\u8BB0\u6587\u672B\uFF0C\u53EF\u5728\u6B63\u6587\u4E2D\u6309 Ctrl+Z \u64A4\u9500\u3002");
+        showToast(t("\u5DF2\u52A0\u5165\u7B14\u8BB0\u6587\u672B\uFF0C\u53EF\u5728\u6B63\u6587\u4E2D\u6309 Ctrl+Z \u64A4\u9500\u3002"));
       } catch (err) {
-        setButton("\u52A0\u5165\u7B14\u8BB0", "ph-note-pencil");
+        setButton(t("\u52A0\u5165\u7B14\u8BB0"), "ph-note-pencil");
         button3.disabled = false;
         showToast("\u672A\u52A0\u5165\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
       } finally {
@@ -20893,7 +21782,7 @@ ${md2}
     const quotePage = meta?.page_id || state.pageId;
     if (quote) {
       const q = el("div", "b-quote", firstChars(quote, 46));
-      q.title = "\u70B9\u6309\u5B9A\u4F4D\u5230\u539F\u6587";
+      q.title = t("\u70B9\u6309\u5B9A\u4F4D\u5230\u539F\u6587");
       q.addEventListener("click", () => {
         const source2 = meta?.sources?.find((s) => s.text === quote);
         if (source2) {
@@ -20901,7 +21790,7 @@ ${md2}
           return;
         }
         if (quotePage !== state.pageId) {
-          showToast("\u8FD9\u53E5\u8BDD\u6765\u81EA\u53E6\u4E00\u9875\uFF0C\u8BF7\u5148\u7FFB\u56DE\u90A3\u4E00\u9875\u3002");
+          showToast(t("\u8FD9\u53E5\u8BDD\u6765\u81EA\u53E6\u4E00\u9875\uFF0C\u8BF7\u5148\u7FFB\u56DE\u90A3\u4E00\u9875\u3002"));
           return;
         }
         findParaByQuote(quote.slice(0, 24));
@@ -20926,7 +21815,7 @@ ${md2}
     if (["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body2);
     threadAdd(aiRow(m), silent);
     if (sourceId) m.dataset.sourceMessage = String(sourceId);
-    if (meta?.kind === "task_wake") m.prepend(el("div", "b-time", "\u4EFB\u52A1\u5524\u9192 \xB7 \u5EF6\u7EED\u672C\u7BC7\u8BA8\u8BBA"));
+    if (meta?.kind === "task_wake") m.prepend(el("div", "b-time", t("\u4EFB\u52A1\u5524\u9192 \xB7 \u5EF6\u7EED\u672C\u7BC7\u8BA8\u8BBA")));
     m._sourcePromise = sourceId ? Promise.resolve({ id: sourceId }) : !skipLog ? logExchange("assistant", { text: body2, quote: quote || null, meta: meta || { kind: "response" } }) : null;
     return m;
   }
@@ -20944,7 +21833,7 @@ ${md2}
       if (source2) {
         qr.tabIndex = 0;
         qr.setAttribute("role", "button");
-        qr.title = "\u56DE\u5230\u8D44\u6599\u539F\u6587";
+        qr.title = t("\u56DE\u5230\u8D44\u6599\u539F\u6587");
         const open = () => openReference(source2.id, source2.chapter, source2.block).catch((e) => showToast(e.message));
         qr.addEventListener("click", open);
         qr.addEventListener("keydown", (e) => {
@@ -20990,45 +21879,45 @@ ${md2}
     try {
       switch (name50) {
         case "set_title":
-          return "\u6539\u6807\u9898" + (a.title ? "\u300C" + firstChars(a.title, 14) + "\u300D" : "");
+          return t("\u6539\u6807\u9898") + (a.title ? "\u300C" + firstChars(a.title, 14) + "\u300D" : "");
         case "edit_workspace":
-          return "\u7F16\u8F91\u7B14\u8BB0" + (Array.isArray(a.operations) ? "\uFF08" + a.operations.length + " \u6761\u64CD\u4F5C\uFF09" : "");
+          return t("\u7F16\u8F91\u7B14\u8BB0") + (Array.isArray(a.operations) ? "\uFF08" + a.operations.length + " \u6761\u64CD\u4F5C\uFF09" : "");
         case "new_note":
-          return "\u65B0\u5EFA\u7B14\u8BB0" + (a.title ? "\u300C" + firstChars(a.title, 14) + "\u300D" : "");
+          return t("\u65B0\u5EFA\u7B14\u8BB0") + (a.title ? "\u300C" + firstChars(a.title, 14) + "\u300D" : "");
         case "search_notes":
-          return "\u641C\u7B14\u8BB0" + (a.query ? "\uFF1A" + firstChars(a.query, 16) : "");
+          return t("\u641C\u7B14\u8BB0") + (a.query ? "\uFF1A" + firstChars(a.query, 16) : "");
         case "load_note":
-          return "\u6253\u5F00\u7B14\u8BB0" + (a.title ? "\u300C" + firstChars(a.title, 14) + "\u300D" : "");
+          return t("\u6253\u5F00\u7B14\u8BB0") + (a.title ? "\u300C" + firstChars(a.title, 14) + "\u300D" : "");
         case "read_note":
-          return "\u8BFB\u7B14\u8BB0";
+          return t("\u8BFB\u7B14\u8BB0");
         case "task_status":
-          return "\u67E5\u770B\u4EFB\u52A1\u8FDB\u5C55";
+          return t("\u67E5\u770B\u4EFB\u52A1\u8FDB\u5C55");
         case "task_manage":
-          return "\u5B89\u6392\u4E0E\u7BA1\u7406\u4EFB\u52A1";
+          return t("\u5B89\u6392\u4E0E\u7BA1\u7406\u4EFB\u52A1");
         case "read_page":
-          return a.query ? "\u67E5\u7B14\u8BB0\u4E2D\u7684\u9875" : "\u8BFB\u7B14\u8BB0\u9875";
+          return a.query ? t("\u67E5\u7B14\u8BB0\u4E2D\u7684\u9875") : t("\u8BFB\u7B14\u8BB0\u9875");
         case "open_page":
-          return "\u7FFB\u5230\u7B14\u8BB0\u9875";
+          return t("\u7FFB\u5230\u7B14\u8BB0\u9875");
         case "new_page":
-          return "\u53E6\u8D77\u4E00\u9875";
+          return t("\u53E6\u8D77\u4E00\u9875");
         case "read_reference":
-          return "\u8BFB\u53C2\u8003\u8D44\u6599";
+          return t("\u8BFB\u53C2\u8003\u8D44\u6599");
         case "save_current_page":
-          return "\u4FDD\u5B58\u5F53\u524D\u7F51\u9875";
+          return t("\u4FDD\u5B58\u5F53\u524D\u7F51\u9875");
         case "search_references":
-          return "\u67E5\u8D44\u6599" + (a.query ? "\uFF1A" + firstChars(a.query, 16) : "");
+          return t("\u67E5\u8D44\u6599") + (a.query ? "\uFF1A" + firstChars(a.query, 16) : "");
         case "save_note":
-          return "\u4FDD\u5B58\u7B14\u8BB0";
+          return t("\u4FDD\u5B58\u7B14\u8BB0");
         case "web_search":
-          return "\u641C\u7F51\u9875" + (a.query ? "\uFF1A" + firstChars(a.query, 16) : "");
+          return t("\u641C\u7F51\u9875") + (a.query ? "\uFF1A" + firstChars(a.query, 16) : "");
         case "web_extract":
-          return "\u8BFB\u7F51\u9875" + (a.url ? "\uFF1A" + firstChars(String(a.url).replace(/^https?:\/\//, ""), 22) : "");
+          return t("\u8BFB\u7F51\u9875") + (a.url ? "\uFF1A" + firstChars(String(a.url).replace(/^https?:\/\//, ""), 22) : "");
         case "update_memory":
-          return "\u66F4\u65B0\u957F\u671F\u8BB0\u5FC6";
+          return t("\u66F4\u65B0\u957F\u671F\u8BB0\u5FC6");
         case "update_note_agreement":
-          return "\u8BB0\u4E0B\u8FD9\u7BC7\u7684\u7EA6\u5B9A";
+          return t("\u8BB0\u4E0B\u8FD9\u7BC7\u7684\u7EA6\u5B9A");
         case "insert_image":
-          return "\u63D2\u56FE" + (a.prompt ? "\uFF1A" + firstChars(a.prompt, 14) : "");
+          return t("\u63D2\u56FE") + (a.prompt ? "\uFF1A" + firstChars(a.prompt, 14) : "");
         default:
           return name50;
       }
@@ -21038,7 +21927,7 @@ ${md2}
   }
   function addToolActivityUI() {
     const box = el("div", "b-msg ai tools", "");
-    box.appendChild(el("div", "t-head", "\u6B63\u5728\u6267\u884C\u64CD\u4F5C"));
+    box.appendChild(el("div", "t-head", t("\u6B63\u5728\u6267\u884C\u64CD\u4F5C")));
     threadAdd(aiRow(box));
     const scroll = followChat;
     return {
@@ -21365,11 +22254,11 @@ ${md2}
       setTimeout(() => URL.revokeObjectURL(a.href), 3e4);
       showToast("\u5DF2\u5BFC\u51FA " + files.length + " \u9875 Markdown\uFF08ZIP\uFF09");
     } catch (e) {
-      showToast("\u5BFC\u51FA\u5931\u8D25\uFF1A" + e.message);
+      showToast(t("\u5BFC\u51FA\u5931\u8D25\uFF1A") + e.message);
     }
   }
   async function loadMDFile() {
-    if (!await askConfirm("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F")) return;
+    if (!await askConfirm(t("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F"))) return;
     const inp = document.createElement("input");
     inp.type = "file";
     inp.accept = ".md,.markdown,.txt";
@@ -21381,7 +22270,7 @@ ${md2}
         try {
           localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
         } catch (e) {
-          showToast("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165");
+          showToast(t("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165"));
           return;
         }
         await setEditorHTML(mdToNoteHTMLSafe(String(r.result)), "\u6062\u590D\u65E7\u7248\u672C");
@@ -21389,7 +22278,7 @@ ${md2}
         updateWatch();
         showToast("\u5DF2\u8BFB\u5165\u300C" + f.name + "\u300D\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD");
       };
-      r.onerror = () => showToast("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
+      r.onerror = () => showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
       r.readAsText(f);
     };
     inp.click();
@@ -21457,9 +22346,9 @@ ${md2}
       a.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".html";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4e3);
-      showToast("\u5DF2\u5BFC\u51FA\u7CBE\u7F8E HTML\uFF08\u542B\u5F53\u524D\u4E3B\u9898\uFF09");
+      showToast(t("\u5DF2\u5BFC\u51FA\u7CBE\u7F8E HTML\uFF08\u542B\u5F53\u524D\u4E3B\u9898\uFF09"));
     } catch (e) {
-      showToast("\u5BFC\u51FA\u5931\u8D25\uFF1A" + e.message);
+      showToast(t("\u5BFC\u51FA\u5931\u8D25\uFF1A") + e.message);
     }
   }
   async function exportNotePNG() {
@@ -21522,7 +22411,7 @@ ${md2}
       setTimeout(() => URL.revokeObjectURL(a.href), 4e3);
       showToast("\u5DF2\u5BFC\u51FA PNG\uFF08" + canvas.width + "\xD7" + canvas.height + "\uFF09");
     } catch (e) {
-      showToast("\u5BFC\u51FA PNG \u5931\u8D25\uFF1A" + e.message);
+      showToast(t("\u5BFC\u51FA PNG \u5931\u8D25\uFF1A") + e.message);
     } finally {
       frame.remove();
     }
@@ -21652,10 +22541,10 @@ ${md2}
     a.download = safeExportName(title) + ".docx";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 3e4);
-    showToast("\u5DF2\u5BFC\u51FA Word \u6587\u6863\uFF08.docx\uFF0C\u542B\u56FE\u8868\u4E0E\u683C\u5F0F\uFF09");
+    showToast(t("\u5DF2\u5BFC\u51FA Word \u6587\u6863\uFF08.docx\uFF0C\u542B\u56FE\u8868\u4E0E\u683C\u5F0F\uFF09"));
   }
   async function importDocx() {
-    if (!await askConfirm("\u5BFC\u5165 Word \u6587\u6863\u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F")) return;
+    if (!await askConfirm(t("\u5BFC\u5165 Word \u6587\u6863\u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F"))) return;
     const inp = document.createElement("input");
     inp.type = "file";
     inp.accept = ".docx";
@@ -21663,18 +22552,18 @@ ${md2}
       const f = inp.files[0];
       if (!f) return;
       if (f.size > 20 * 1024 * 1024) {
-        showToast("\u6587\u4EF6\u8D85\u8FC7 20MB \u4E0A\u9650");
+        showToast(t("\u6587\u4EF6\u8D85\u8FC7 20MB \u4E0A\u9650"));
         return;
       }
       const r = new FileReader();
-      r.onerror = () => showToast("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
+      r.onerror = () => showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
       r.onload = async () => {
         try {
           requireWordLibs();
           try {
             localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
           } catch (e) {
-            showToast("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165");
+            showToast(t("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165"));
             return;
           }
           const res = await window.mammoth.convertToHtml({ arrayBuffer: r.result });
@@ -21682,7 +22571,7 @@ ${md2}
           const td = htmlToMarkdownConverter();
           const md2 = td.turndown(res.value || "");
           if (!md2.trim()) {
-            showToast("\u6587\u6863\u5185\u5BB9\u4E3A\u7A7A\u6216\u65E0\u6CD5\u8BC6\u522B");
+            showToast(t("\u6587\u6863\u5185\u5BB9\u4E3A\u7A7A\u6216\u65E0\u6CD5\u8BC6\u522B"));
             return;
           }
           if (!window.mdToNoteHTMLSafe) throw new Error("Markdown \u89E3\u6790\u5668\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
@@ -21691,7 +22580,7 @@ ${md2}
           updateWatch();
           showToast("\u5DF2\u8BFB\u5165\u300C" + f.name + "\u300D" + (warnings ? "\uFF08" + warnings + " \u5904\u683C\u5F0F\u5DF2\u7B80\u5316\uFF09" : "") + "\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD");
         } catch (e) {
-          showToast("Word \u5BFC\u5165\u5931\u8D25\uFF1A" + e.message);
+          showToast(t("Word \u5BFC\u5165\u5931\u8D25\uFF1A") + e.message);
         }
       };
       r.readAsArrayBuffer(f);
@@ -21705,7 +22594,7 @@ ${md2}
       try {
         await exportDocx();
       } catch (err) {
-        showToast("\u5BFC\u51FA\u5931\u8D25\uFF1A" + err.message);
+        showToast(t("\u5BFC\u51FA\u5931\u8D25\uFF1A") + err.message);
       }
     });
     $("#loadDocxBtn")?.addEventListener("click", () => importDocx().catch((e) => showToast(e.message)));
@@ -21714,15 +22603,15 @@ ${md2}
   // src/host/formatting.js
   async function beautifyNote() {
     if (!window.pmView) {
-      showToast("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA");
+      showToast(t("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA"));
       return;
     }
     if (!useRealAPI()) {
-      showToast("\u6392\u7248\u7F8E\u5316\u9700\u8981\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF08\u53F3\u4E0A\u89D2\u8BBE\u7F6E\uFF09");
+      showToast(t("\u6392\u7248\u7F8E\u5316\u9700\u8981\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF08\u53F3\u4E0A\u89D2\u8BBE\u7F6E\uFF09"));
       return;
     }
     if (state.generating) {
-      showToast("\u5148\u7B49\u5F53\u524D\u56DE\u5E94\u7ED3\u675F");
+      showToast(t("\u5148\u7B49\u5F53\u524D\u56DE\u5E94\u7ED3\u675F"));
       return;
     }
     const prompt = "\u8BF7\u628A\u8FD9\u7BC7\u7B14\u8BB0\u91CD\u6392\u5F97\u66F4\u597D\u770B\uFF1A\u4E0D\u6539\u53D8\u539F\u610F\u3001\u4E0D\u589E\u5220\u89C2\u70B9\uFF1B\u62C6\u5F00\u8FC7\u957F\u7684\u6BB5\u843D\uFF1B\u4E09\u70B9\u4EE5\u4E0A\u5E76\u5217\u7684\u5185\u5BB9\u6574\u7406\u6210\u8868\u683C\u6216\u6E05\u5355\uFF1B\u7ED3\u8BBA\u3001\u63D0\u9192\u3001\u98CE\u9669\u653E\u8FDB [!tip]/[!warn] \u63D0\u793A\u5757\uFF1B\u7EDF\u4E00\u6807\u9898\u5C42\u7EA7\u4E0E\u5BC6\u5EA6\uFF1B\u9AD8\u4EAE\u6700\u591A\u4FDD\u7559\u4E00\u4E24\u5904\u6700\u5173\u952E\u7684\u3002\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u52A8\u4E86\u54EA\u91CC\u3002";
@@ -21750,7 +22639,7 @@ ${md2}
     if (cmd === "insertUnorderedList" || cmd === "insertOrderedList") {
       const method = cmd === "insertUnorderedList" ? "pmToggleBulletList" : "pmToggleOrderedList";
       const toggle = window.__alongsidePM?.[method];
-      const err2 = typeof toggle === "function" ? toggle(window.pmView) : "\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA";
+      const err2 = typeof toggle === "function" ? toggle(window.pmView) : t("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA");
       if (err2) showToast(err2);
       else {
         saveAll();
@@ -21796,22 +22685,22 @@ ${md2}
   function bindFormatting() {
     $("#undoEditBtn").addEventListener("click", () => {
       if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active) {
-        showToast("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u64A4\u9500\u4FEE\u6539");
+        showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u64A4\u9500\u4FEE\u6539"));
         return;
       }
       const editor2 = window.__alongsideBN?._editor;
       if (!editor2 || !window.pmView) {
-        showToast("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA");
+        showToast(t("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA"));
         return;
       }
       if (!editor2.undo()) {
-        showToast("\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u4FEE\u6539");
+        showToast(t("\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u4FEE\u6539"));
         return;
       }
       editor2.focus();
     });
     const createCompanion = async () => {
-      const title = await askInput("\u521B\u5EFA\u65B0\u966A\u4F34\u8005\uFF1A\u4E3A\u5B83\u7684\u65B0\u7B14\u8BB0\u8D77\u4E2A\u6807\u9898\u3002\u539F\u7B14\u8BB0\u4E0E\u76F8\u5904\u8BB0\u5FC6\u4F1A\u4FDD\u7559\uFF0C\u53EF\u968F\u65F6\u56DE\u53BB\u3002", { placeholder: "\u672A\u547D\u540D\u7B14\u8BB0" });
+      const title = await askInput(t("\u521B\u5EFA\u65B0\u966A\u4F34\u8005\uFF1A\u4E3A\u5B83\u7684\u65B0\u7B14\u8BB0\u8D77\u4E2A\u6807\u9898\u3002\u539F\u7B14\u8BB0\u4E0E\u76F8\u5904\u8BB0\u5FC6\u4F1A\u4FDD\u7559\uFF0C\u53EF\u968F\u65F6\u56DE\u53BB\u3002"), { placeholder: t("\u672A\u547D\u540D\u7B14\u8BB0") });
       if (title === null) return;
       const out = await toolNewNote(title.trim() || "\u672A\u547D\u540D\u7B14\u8BB0");
       showToast(out.split("\u3002")[0] + "\u3002");
@@ -21914,13 +22803,13 @@ ${md2}
       if (!b) return;
       applyTheme(b.dataset.themeSet);
       syncThemeUI();
-      savePreference("theme", b.dataset.themeSet).then(() => showToast("\u4E3B\u9898\u5DF2\u4FDD\u5B58")).catch(() => {
+      savePreference("theme", b.dataset.themeSet).then(() => showToast(t("\u4E3B\u9898\u5DF2\u4FDD\u5B58"))).catch(() => {
       });
     });
     $("#focusBtn").addEventListener("click", () => {
       focusOn = !focusOn;
       const nextFocus = focusOn;
-      savePreference("focus", nextFocus).then(() => showToast(nextFocus ? "\u4E13\u6CE8\u6A21\u5F0F\u5DF2\u4FDD\u5B58" : "\u5DF2\u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F\u5E76\u4FDD\u5B58")).catch(() => {
+      savePreference("focus", nextFocus).then(() => showToast(nextFocus ? t("\u4E13\u6CE8\u6A21\u5F0F\u5DF2\u4FDD\u5B58") : t("\u5DF2\u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F\u5E76\u4FDD\u5B58"))).catch(() => {
       });
       if (window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, focusOn);
       $("#focusBtn").classList.toggle("on", focusOn);
@@ -21968,19 +22857,19 @@ ${md2}
     if (!data.connected || data.needsLogin) {
       agModelCatalog = [];
       agCatalogToken = null;
-      $("#cfgSummaryGoogleModel").replaceChildren(new Option("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743", ""));
+      $("#cfgSummaryGoogleModel").replaceChildren(new Option(t("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743"), ""));
     }
-    $("#cfgSummaryGoogleStatus").textContent = data.connected && !data.needsLogin ? "\u5DF2\u8FDE\u63A5 Google\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026" : "\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Google \u63A5\u5165\u65B9\u5F0F\u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002";
-    $("#agStatus").textContent = data.error || (data.pending ? "\u7B49\u5F85 Google \u6388\u6743\u2026" : data.needsLogin ? "Google \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002" : data.connected ? "\u5DF2\u8FDE\u63A5 Google" + (data.email ? " \xB7 " + data.email : "") : "\u5C1A\u672A\u8FDE\u63A5 Google\u3002");
+    $("#cfgSummaryGoogleStatus").textContent = data.connected && !data.needsLogin ? t("\u5DF2\u8FDE\u63A5 Google\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026") : t("\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Google \u63A5\u5165\u65B9\u5F0F\u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002");
+    $("#agStatus").textContent = data.error || (data.pending ? t("\u7B49\u5F85 Google \u6388\u6743\u2026") : data.needsLogin ? t("Google \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002") : data.connected ? t("\u5DF2\u8FDE\u63A5 Google") + (data.email ? " \xB7 " + data.email : "") : t("\u5C1A\u672A\u8FDE\u63A5 Google\u3002"));
     $("#agLogout").hidden = !data.connected && !data.pending;
-    $("#agLogout").textContent = data.connected ? "\u65AD\u5F00\u8FDE\u63A5" : "\u53D6\u6D88\u6388\u6743";
-    $("#agLogin").textContent = data.connected ? "\u91CD\u65B0\u6388\u6743" : "\u767B\u5F55 Google";
+    $("#agLogout").textContent = data.connected ? t("\u65AD\u5F00\u8FDE\u63A5") : t("\u53D6\u6D88\u6388\u6743");
+    $("#agLogin").textContent = data.connected ? t("\u91CD\u65B0\u6388\u6743") : t("\u767B\u5F55 Google");
     $("#agPending").hidden = !data.pending;
     if (!data.pending) {
       $("#agAuthLink").removeAttribute("href");
       $("#agCallback").value = "";
     }
-    if (!data.connected || data.needsLogin) $("#agModel").replaceChildren(new Option("\u767B\u5F55\u540E\u8BFB\u53D6\u53EF\u7528\u6A21\u578B", ""));
+    if (!data.connected || data.needsLogin) $("#agModel").replaceChildren(new Option(t("\u767B\u5F55\u540E\u8BFB\u53D6\u53EF\u7528\u6A21\u578B"), ""));
   }
   async function loadAgModels(epoch2, force = false) {
     agCatalogToken = null;
@@ -21993,14 +22882,14 @@ ${md2}
     $("#agModel").replaceChildren(...data.models.map((m) => new Option(m.name, m.id)));
     if (data.models.some((m) => m.id === preferred)) $("#agModel").value = preferred;
     const select = $("#cfgSummaryGoogleModel"), wanted = select.value || select.dataset.preferred || "";
-    select.replaceChildren(new Option("\u8BF7\u9009\u62E9\u538B\u7F29\u6A21\u578B", ""), ...data.models.map((m) => new Option(m.name + " \xB7 " + m.id, m.id)));
+    select.replaceChildren(new Option(t("\u8BF7\u9009\u62E9\u538B\u7F29\u6A21\u578B"), ""), ...data.models.map((m) => new Option(m.name + " \xB7 " + m.id, m.id)));
     if (wanted && !data.models.some((m) => m.id === wanted)) {
       const unavailable = new Option("\u539F\u914D\u7F6E\u4E0D\u53EF\u7528\uFF1A" + wanted, wanted);
       unavailable.disabled = true;
       select.append(unavailable);
     }
     select.value = wanted;
-    $("#cfgSummaryGoogleStatus").textContent = wanted && !data.models.some((m) => m.id === wanted) ? "\u539F\u538B\u7F29\u6A21\u578B\u4E0D\u5728\u5F53\u524D\u8D26\u53F7\u7684\u53EF\u7528\u5217\u8868\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002" : "\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002";
+    $("#cfgSummaryGoogleStatus").textContent = wanted && !data.models.some((m) => m.id === wanted) ? t("\u539F\u538B\u7F29\u6A21\u578B\u4E0D\u5728\u5F53\u524D\u8D26\u53F7\u7684\u53EF\u7528\u5217\u8868\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002") : t("\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002");
     syncThinkingChoices();
   }
   async function checkAgStatus(epoch2, force = false) {
@@ -22031,7 +22920,7 @@ ${md2}
     agModelCatalog = [];
     agCatalogToken = null;
     const summaryGoogle = $("#cfgSummaryMode").value === "custom" && $("#cfgSummaryProvider").value === "antigravity";
-    if (summaryGoogle) $("#cfgSummaryGoogleStatus").textContent = "\u6B63\u5728\u8BFB\u53D6\u5DF2\u6388\u6743\u8D26\u53F7\u7684\u53EF\u7528\u6A21\u578B\u2026";
+    if (summaryGoogle) $("#cfgSummaryGoogleStatus").textContent = t("\u6B63\u5728\u8BFB\u53D6\u5DF2\u6388\u6743\u8D26\u53F7\u7684\u53EF\u7528\u6A21\u578B\u2026");
     if (google || summaryGoogle) checkAgStatus(epoch2);
   }
   function validateSummaryGoogle() {
@@ -22045,7 +22934,7 @@ ${md2}
     $("#cfgSummaryGoogleModel").addEventListener("change", () => {
       delete $("#cfgSummaryGoogleModel").dataset.preferred;
       syncThinkingChoices();
-      if (agModelCatalog.some((m) => m.id === $("#cfgSummaryGoogleModel").value)) $("#cfgSummaryGoogleStatus").textContent = "\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u4FDD\u5B58\u540E\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002";
+      if (agModelCatalog.some((m) => m.id === $("#cfgSummaryGoogleModel").value)) $("#cfgSummaryGoogleStatus").textContent = t("\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u4FDD\u5B58\u540E\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002");
     });
     $("#cfgSummaryRefresh").addEventListener("click", async () => {
       const button3 = $("#cfgSummaryRefresh");
@@ -22063,14 +22952,14 @@ ${md2}
       stopAgPoll();
       const epoch2 = ++agEpoch;
       $("#agLogin").disabled = true;
-      $("#agStatus").textContent = "\u6B63\u5728\u51C6\u5907\u6388\u6743\u2026";
+      $("#agStatus").textContent = t("\u6B63\u5728\u51C6\u5907\u6388\u6743\u2026");
       try {
         const data = await agAPI("login", {});
         if (epoch2 !== agEpoch) return;
         $("#agAuthLink").href = data.url;
         $("#agCallback").value = "";
         renderAgStatus({ ...agAccount, pending: true, error: null });
-        $("#agStatus").textContent = "\u70B9\u51FB\u4E0B\u65B9\u94FE\u63A5\uFF0C\u5728 Google \u9875\u9762\u786E\u8BA4\u6388\u6743\u3002";
+        $("#agStatus").textContent = t("\u70B9\u51FB\u4E0B\u65B9\u94FE\u63A5\uFF0C\u5728 Google \u9875\u9762\u786E\u8BA4\u6388\u6743\u3002");
         agPoll = setTimeout(() => checkAgStatus(epoch2), 2e3);
       } catch (err) {
         if (epoch2 === agEpoch) $("#agStatus").textContent = err.message;
@@ -22115,7 +23004,7 @@ ${md2}
       $("#agRefresh").disabled = true;
       try {
         await loadAgModels(epoch2, true);
-        if (epoch2 === agEpoch) showToast("Google \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0");
+        if (epoch2 === agEpoch) showToast(t("Google \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0"));
       } catch (err) {
         if (epoch2 === agEpoch) $("#agStatus").textContent = err.message;
       } finally {
@@ -22127,9 +23016,12 @@ ${md2}
       saveAll();
       updateWatch();
       showSettingsView("home");
-      showToast("\u5DF2\u6062\u590D\u793A\u4F8B\u7B14\u8BB0");
+      showToast(t("\u5DF2\u6062\u590D\u793A\u4F8B\u7B14\u8BB0"));
     });
     $("#memoryReload").addEventListener("click", loadMemory);
+    document.addEventListener("alongside:locale", () => {
+      if (agAccount) renderAgStatus(agAccount);
+    });
   }
 
   // src/host/settings.js
@@ -22157,8 +23049,8 @@ ${md2}
     $("#memorySave").disabled = true;
     $("#memoryEditor").disabled = true;
     $("#memoryEditor").value = "";
-    $("#memoryStatus").textContent = "\u8BFB\u53D6\u4E2D";
-    $("#memoryEditor").placeholder = "\u6B63\u5728\u8BFB\u53D6\u957F\u671F\u8BB0\u5FC6\u2026";
+    $("#memoryStatus").textContent = t("\u8BFB\u53D6\u4E2D");
+    $("#memoryEditor").placeholder = t("\u6B63\u5728\u8BFB\u53D6\u957F\u671F\u8BB0\u5FC6\u2026");
     $("#memoryEditor").setAttribute("aria-busy", "true");
     $("#memoryEmptyHint").hidden = true;
     try {
@@ -22166,16 +23058,16 @@ ${md2}
       if (seq !== memoryLoading) return false;
       memoryDraft = data;
       $("#memoryEditor").value = data.content;
-      $("#memoryStatus").textContent = data.content.trim() ? "\u5DF2\u8BFB\u53D6" : "\u6682\u65E0\u8BB0\u5FC6";
-      $("#memoryEditor").placeholder = emptyMemoryPlaceholder;
+      $("#memoryStatus").textContent = data.content.trim() ? t("\u5DF2\u8BFB\u53D6") : t("\u6682\u65E0\u8BB0\u5FC6");
+      $("#memoryEditor").placeholder = t(emptyMemoryPlaceholder);
       $("#memoryEmptyHint").hidden = !!data.content.trim();
       $("#memorySave").disabled = false;
       $("#memoryEditor").disabled = false;
       return true;
     } catch (err) {
       if (seq === memoryLoading) {
-        $("#memoryStatus").textContent = "\u8BFB\u53D6\u5931\u8D25";
-        $("#memoryEditor").placeholder = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u70B9\u51FB\u4E0B\u65B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002";
+        $("#memoryStatus").textContent = t("\u8BFB\u53D6\u5931\u8D25");
+        $("#memoryEditor").placeholder = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u70B9\u51FB\u4E0B\u65B9\u300C\u91CD\u65B0\u8BFB\u53D6\u300D\u3002");
         showToast("\u957F\u671F\u8BB0\u5FC6\u8BFB\u53D6\u5931\u8D25\uFF1A" + friendlyError(err));
       }
       return false;
@@ -22189,17 +23081,17 @@ ${md2}
   async function readPersonaForm() {
     if (personaSaving) return;
     const seq = ++personaRead;
-    $("#personaStatus").textContent = "\u8BFB\u53D6\u4E2D";
+    $("#personaStatus").textContent = t("\u8BFB\u53D6\u4E2D");
     for (const id of ["companionName", "personaEditor", "personaSave", "personaReset"]) $("#" + id).disabled = true;
     try {
       const p = await loadIdentity({ refresh: true });
       if (seq !== personaRead) return;
       $("#companionName").value = companionName();
       $("#personaEditor").value = customPersona() || PERSONA_PROMPT.join("\n");
-      $("#personaStatus").textContent = !p.version && customPersona() ? "\u65E7\u4EBA\u683C\u5F85\u540C\u6B65" : "\u5DF2\u8BFB\u53D6";
+      $("#personaStatus").textContent = !p.version && customPersona() ? t("\u65E7\u4EBA\u683C\u5F85\u540C\u6B65") : t("\u5DF2\u8BFB\u53D6");
     } catch (e) {
       if (seq === personaRead) {
-        $("#personaStatus").textContent = "\u8BFB\u53D6\u5931\u8D25";
+        $("#personaStatus").textContent = t("\u8BFB\u53D6\u5931\u8D25");
         showToast(e.message);
       }
     } finally {
@@ -22212,11 +23104,11 @@ ${md2}
     let persona = reset2 ? "" : $("#personaEditor").value.trim();
     if (persona === PERSONA_PROMPT.join("\n").trim()) persona = "";
     if ([...name50].length > 32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name50)) {
-      showToast("\u540D\u5B57\u987B\u4E3A\u5355\u884C\u4E14\u4E0D\u8D85\u8FC732\u5B57");
+      showToast(t("\u540D\u5B57\u987B\u4E3A\u5355\u884C\u4E14\u4E0D\u8D85\u8FC732\u5B57"));
       return;
     }
     if (persona.length > 6e3) {
-      showToast("\u8BED\u6C14\u63CF\u8FF0\u4E0D\u8D85\u8FC76000\u5B57");
+      showToast(t("\u8BED\u6C14\u63CF\u8FF0\u4E0D\u8D85\u8FC76000\u5B57"));
       return;
     }
     if (reset2) {
@@ -22226,13 +23118,13 @@ ${md2}
     ++personaRead;
     personaSaving = true;
     for (const id of ["companionName", "personaEditor", "personaSave", "personaReset", "personaReload"]) $("#" + id).disabled = true;
-    $("#personaStatus").textContent = "\u4FDD\u5B58\u4E2D";
+    $("#personaStatus").textContent = t("\u4FDD\u5B58\u4E2D");
     try {
       await saveIdentity(name50, persona);
-      $("#personaStatus").textContent = location.protocol === "file:" ? "\u4EC5\u672C\u5730\u4FDD\u5B58" : "\u5DF2\u540C\u6B65";
-      showToast(reset2 ? "\u5DF2\u6062\u590D\u9ED8\u8BA4\u8BED\u6C14\uFF0C\u540D\u5B57\u91CD\u7F6E\u4E3A\u5E76\u80A9" : "\u966A\u4F34\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548");
+      $("#personaStatus").textContent = location.protocol === "file:" ? t("\u4EC5\u672C\u5730\u4FDD\u5B58") : t("\u5DF2\u540C\u6B65");
+      showToast(reset2 ? t("\u5DF2\u6062\u590D\u9ED8\u8BA4\u8BED\u6C14\uFF0C\u540D\u5B57\u91CD\u7F6E\u4E3A\u5E76\u80A9") : t("\u966A\u4F34\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548"));
     } catch (e) {
-      $("#personaStatus").textContent = "\u4FDD\u5B58\u5931\u8D25";
+      $("#personaStatus").textContent = t("\u4FDD\u5B58\u5931\u8D25");
       showToast(e.message);
     } finally {
       personaSaving = false;
@@ -22243,7 +23135,7 @@ ${md2}
     const b = $("#reviewToggle");
     if (b) {
       const on = proposalModeOn();
-      b.textContent = on ? "\u5F00" : "\u5173";
+      b.textContent = on ? t("\u5F00") : t("\u5173");
       b.setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
@@ -22252,7 +23144,7 @@ ${md2}
     savePreference("review", on).catch(() => syncReviewToggle());
     if (!on && proposal && activeProposal === proposal) confirmProposal("applied");
     syncReviewToggle();
-    showToast(on ? "\u5DF2\u5F00\u542F\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u4F1A\u5148\u9884\u89C8\uFF0C\u5E94\u7528\u540E\u751F\u6548" : "\u5DF2\u5173\u95ED\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u5C06\u76F4\u63A5\u751F\u6548");
+    showToast(on ? t("\u5DF2\u5F00\u542F\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u4F1A\u5148\u9884\u89C8\uFF0C\u5E94\u7528\u540E\u751F\u6548") : t("\u5DF2\u5173\u95ED\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u5C06\u76F4\u63A5\u751F\u6548"));
   }
   var PERSONA_TEMPLATES = [
     { name: "\u5C0F\u6696", persona: [
@@ -22278,7 +23170,7 @@ ${md2}
         if (!tpl) return;
         $("#companionName").value = tpl.name;
         $("#personaEditor").value = tpl.persona;
-        $("#personaStatus").textContent = "\u6A21\u677F\u5DF2\u586B\u5165\uFF0C\u53EF\u81EA\u7531\u4FEE\u6539\u540E\u4FDD\u5B58";
+        $("#personaStatus").textContent = t("\u6A21\u677F\u5DF2\u586B\u5165\uFF0C\u53EF\u81EA\u7531\u4FEE\u6539\u540E\u4FDD\u5B58");
         $("#personaSave").focus();
       });
     });
@@ -22329,7 +23221,7 @@ ${md2}
         $("#cfgSummaryMode").value = compression.enabled ? "custom" : "inherit";
         $("#cfgSummaryProvider").value = compression.provider === "antigravity" ? "antigravity" : "openai";
         for (const [id, key] of [["Base", "base"], ["Key", "key"], ["Model", "model"], ["Thinking", "reasoning_effort"]]) $("#cfgSummary" + id).value = compression[key] || "";
-        $("#cfgSummaryGoogleModel").replaceChildren(new Option("\u8BFB\u53D6\u6A21\u578B\u5217\u8868\u540E\u9009\u62E9", ""));
+        $("#cfgSummaryGoogleModel").replaceChildren(new Option(t("\u8BFB\u53D6\u6A21\u578B\u5217\u8868\u540E\u9009\u62E9"), ""));
         $("#cfgSummaryGoogleModel").dataset.preferred = compression.provider === "antigravity" ? compression.model || "" : "";
         syncCompressionForm();
         syncProviderForm();
@@ -22349,11 +23241,11 @@ ${md2}
       const previous = cfg(), provider = $("#cfgProvider").value, google = provider === "antigravity";
       const selected = $("#agModel").value;
       if (google && (!agAccount?.connected || agAccount.needsLogin || !selected)) {
-        showToast("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743\u5E76\u9009\u62E9\u53EF\u7528\u6A21\u578B");
+        showToast(t("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743\u5E76\u9009\u62E9\u53EF\u7528\u6A21\u578B"));
         return;
       }
       if ($("#cfgThinking").selectedOptions[0]?.disabled) {
-        showToast("\u5F53\u524D\u6A21\u578B\u4E0D\u652F\u6301\u8FD9\u4E2A\u601D\u8003\u7B49\u7EA7\uFF0C\u8BF7\u9009\u62E9\u9ED8\u8BA4\u6216\u53EF\u7528\u7B49\u7EA7");
+        showToast(t("\u5F53\u524D\u6A21\u578B\u4E0D\u652F\u6301\u8FD9\u4E2A\u601D\u8003\u7B49\u7EA7\uFF0C\u8BF7\u9009\u62E9\u9ED8\u8BA4\u6216\u53EF\u7528\u7B49\u7EA7"));
         return;
       }
       const compression = {
@@ -22388,7 +23280,7 @@ ${md2}
         });
         showSettingsView("home");
         state.noModelTold = false;
-        showToast(useRealAPI() ? "\u5DF2\u63A5\u5165\u771F\u5B9E\u6A21\u578B" : "\u5DF2\u4FDD\u5B58\u2014\u2014\u672A\u63A5\u5165\u6A21\u578B\u65F6\uFF0C\u5BF9\u8BDD\u4F1A\u63D0\u9192\u4F60");
+        showToast(useRealAPI() ? t("\u5DF2\u63A5\u5165\u771F\u5B9E\u6A21\u578B") : t("\u5DF2\u4FDD\u5B58\u2014\u2014\u672A\u63A5\u5165\u6A21\u578B\u65F6\uFF0C\u5BF9\u8BDD\u4F1A\u63D0\u9192\u4F60"));
       } catch (e) {
         showToast(e.message);
       } finally {
@@ -22400,7 +23292,7 @@ ${md2}
       button3.disabled = true;
       try {
         await saveModelConfig({ ...cfg(), tavilyKey: $("#cfgTavilyKey").value.trim(), anysearchKey: $("#cfgAnysearchKey").value.trim() });
-        showToast("\u641C\u7D22 Key \u5DF2\u4FDD\u5B58\u5230\u5F53\u524D\u8D26\u53F7");
+        showToast(t("\u641C\u7D22 Key \u5DF2\u4FDD\u5B58\u5230\u5F53\u524D\u8D26\u53F7"));
       } catch (e) {
         showToast(e.message);
       } finally {
@@ -22410,12 +23302,12 @@ ${md2}
     $("#cfgCheckEnvironment").addEventListener("click", async () => {
       const button3 = $("#cfgCheckEnvironment"), status2 = $("#cfgEnvironmentStatus"), who = bridgeToken();
       button3.disabled = true;
-      status2.textContent = "\u6B63\u5728\u68C0\u67E5\u5F53\u524D\u8BBE\u5907\u2026";
+      status2.textContent = t("\u6B63\u5728\u68C0\u67E5\u5F53\u524D\u8BBE\u5907\u2026");
       try {
         const r = await apiFetch("/api/environment"), data = await r.json();
         if (who !== bridgeToken()) return;
         if (!r.ok) throw Error(data.error || "\u68C0\u67E5\u5931\u8D25");
-        status2.textContent = data.features.map((x) => x.name + "\uFF1A" + x.status).join("\n") + "\n\u68C0\u67E5\u57FA\u4E8E\u5DF2\u4FDD\u5B58\u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u53D1\u9001\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u3002";
+        status2.textContent = data.features.map((x) => x.name + "\uFF1A" + x.status).join("\n") + "\n" + t("\u68C0\u67E5\u57FA\u4E8E\u5DF2\u4FDD\u5B58\u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u53D1\u9001\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u3002");
       } catch (e) {
         if (who === bridgeToken()) status2.textContent = "\u68C0\u67E5\u672A\u5B8C\u6210\uFF1A" + e.message;
       } finally {
@@ -22443,6 +23335,7 @@ ${md2}
       };
     }
     document.addEventListener("alongside:locale", syncLocaleToggles);
+    document.addEventListener("alongside:locale", syncReviewToggle);
     syncLocaleToggles();
     $("#personaSave").addEventListener("click", () => savePersonaForm());
     $("#personaReset").addEventListener("click", () => savePersonaForm(true));
@@ -22453,14 +23346,14 @@ ${md2}
       memorySaving = true;
       const content = $("#memoryEditor").value, expected = memoryDraft;
       for (const id of ["memorySave", "memoryEditor", "memoryReload", "legacyMemoryCopy"]) $("#" + id).disabled = true;
-      $("#memoryStatus").textContent = "\u4FDD\u5B58\u4E2D";
+      $("#memoryStatus").textContent = t("\u4FDD\u5B58\u4E2D");
       try {
         memoryDraft = await saveCompanionMemory(content, expected);
-        $("#memoryStatus").textContent = "\u5DF2\u4FDD\u5B58";
+        $("#memoryStatus").textContent = t("\u5DF2\u4FDD\u5B58");
         $("#memoryEmptyHint").hidden = !!content.trim();
-        showToast("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u4FDD\u5B58");
+        showToast(t("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u4FDD\u5B58"));
       } catch (err) {
-        $("#memoryStatus").textContent = "\u4FDD\u5B58\u5931\u8D25";
+        $("#memoryStatus").textContent = t("\u4FDD\u5B58\u5931\u8D25");
         showToast("\u957F\u671F\u8BB0\u5FC6\u4FDD\u5B58\u5931\u8D25\uFF1A" + friendlyError(err));
       } finally {
         memorySaving = false;
@@ -22470,14 +23363,14 @@ ${md2}
     $("#legacyMemoryLoad").addEventListener("click", async () => {
       const uid = state.noteUid, token2 = bridgeToken();
       $("#legacyMemoryEditor").value = "";
-      $("#legacyMemoryStatus").textContent = "\u8BFB\u53D6\u4E2D";
+      $("#legacyMemoryStatus").textContent = t("\u8BFB\u53D6\u4E2D");
       try {
         const res = await apiFetch("/api/memory");
         if (!res.ok) throw new Error("\u65E7\u8BB0\u5FC6\u8BFB\u53D6\u5931\u8D25");
         const data = await res.json();
         if (uid !== state.noteUid || token2 !== bridgeToken()) return;
         $("#legacyMemoryEditor").value = data.content || "";
-        $("#legacyMemoryStatus").textContent = data.content ? "\u8BF7\u9009\u4E2D\u8981\u4EA4\u7ED9\u5F53\u524D\u966A\u4F34\u8005\u7684\u6587\u5B57" : "\u6CA1\u6709\u65E7\u5168\u5C40\u8BB0\u5FC6";
+        $("#legacyMemoryStatus").textContent = data.content ? t("\u8BF7\u9009\u4E2D\u8981\u4EA4\u7ED9\u5F53\u524D\u966A\u4F34\u8005\u7684\u6587\u5B57") : t("\u6CA1\u6709\u65E7\u5168\u5C40\u8BB0\u5FC6");
       } catch (e) {
         if (uid === state.noteUid && token2 === bridgeToken()) $("#legacyMemoryStatus").textContent = e.message;
       }
@@ -22486,16 +23379,16 @@ ${md2}
       if (memorySaving || !memoryDraft) return;
       const old = $("#legacyMemoryEditor"), selected = old.value.slice(old.selectionStart, old.selectionEnd).trim();
       if (!selected) {
-        showToast("\u8BF7\u5148\u5728\u65E7\u8BB0\u5FC6\u4E2D\u9009\u4E2D\u8981\u4EA4\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6587\u5B57");
+        showToast(t("\u8BF7\u5148\u5728\u65E7\u8BB0\u5FC6\u4E2D\u9009\u4E2D\u8981\u4EA4\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6587\u5B57"));
         return;
       }
       const draft = $("#memoryEditor");
       if ((draft.value + "\n\n" + selected).length > 16e3) {
-        showToast("\u8BB0\u5FC6\u8D85\u8FC7 16000 \u5B57\uFF0C\u8BF7\u5148\u6574\u7406");
+        showToast(t("\u8BB0\u5FC6\u8D85\u8FC7 16000 \u5B57\uFF0C\u8BF7\u5148\u6574\u7406"));
         return;
       }
       draft.value = [draft.value.trim(), selected].filter(Boolean).join("\n\n");
-      $("#memoryStatus").textContent = "\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58";
+      $("#memoryStatus").textContent = t("\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58");
     });
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
@@ -22511,15 +23404,15 @@ ${md2}
   var import_alongside_history7 = __toESM(require_alongside_history());
   var pageLabel = (r) => {
     const pid = r.page_id || "page-1", p = state.pageList.find((x) => x.page_id === pid);
-    return p ? "\u7B2C " + p.position + " \u9875" : pid === "page-1" ? "\u7B2C 1 \u9875" : "\u5DF2\u5220\u9664\u7684\u9875";
+    return p ? "\u7B2C " + p.position + " \u9875" : pid === "page-1" ? t("\u7B2C 1 \u9875") : t("\u5DF2\u5220\u9664\u7684\u9875");
   };
   var revisionDialog = $("#revisionDialog");
   var revisionRequest = 0;
   var revisionSelection = 0;
   var revisionView = "version";
   var revisionReturn = null;
-  var revisionActor = (r) => r.origin === "agent" ? "\u5E76\u80A9 AI" : r.origin === "user" ? "\u4F60" : "\u7CFB\u7EDF";
-  var revisionSummary = (r) => r.source_message_id ? "\u6536\u5F55\u4E86\u5E76\u80A9\u7684\u56DE\u590D" : r.restored_from ? "\u6062\u590D\u4E86\u4E4B\u524D\u7684\u7248\u672C" : r.summary === "\u624B\u52A8\u7F16\u8F91" ? "\u4FEE\u6539\u4E86\u6B63\u6587" : r.summary || "\u66F4\u65B0\u4E86\u7B14\u8BB0";
+  var revisionActor = (r) => r.origin === "agent" ? t("\u5E76\u80A9 AI") : r.origin === "user" ? t("\u4F60") : t("\u7CFB\u7EDF");
+  var revisionSummary = (r) => r.source_message_id ? t("\u6536\u5F55\u4E86\u5E76\u80A9\u7684\u56DE\u590D") : r.restored_from ? t("\u6062\u590D\u4E86\u4E4B\u524D\u7684\u7248\u672C") : r.summary === "\u624B\u52A8\u7F16\u8F91" ? t("\u4FEE\u6539\u4E86\u6B63\u6587") : r.summary || t("\u66F4\u65B0\u4E86\u7B14\u8BB0");
   function revisionState(target, message) {
     target.replaceChildren(el("p", "revision-state", message));
   }
@@ -22542,7 +23435,7 @@ ${md2}
     template.content.querySelectorAll("[contenteditable]").forEach((n) => n.removeAttribute("contenteditable"));
     template.content.querySelectorAll("input").forEach((n) => n.disabled = true);
     template.content.querySelectorAll("img").forEach((n) => {
-      const link2 = el("a", "", n.alt || "\u67E5\u770B\u5386\u53F2\u56FE\u7247");
+      const link2 = el("a", "", n.alt || t("\u67E5\u770B\u5386\u53F2\u56FE\u7247"));
       link2.href = n.getAttribute("src");
       link2.target = "_blank";
       link2.rel = "noopener noreferrer";
@@ -22562,17 +23455,17 @@ ${md2}
     box.append(body2);
     if (m.text.length > 1200) {
       let expanded = false;
-      const toggle = revisionButton("\u5C55\u5F00\u5B8C\u6574\u6D88\u606F", () => {
+      const toggle = revisionButton(t("\u5C55\u5F00\u5B8C\u6574\u6D88\u606F"), () => {
         expanded = !expanded;
         body2.textContent = expanded ? m.text : m.text.slice(0, 1200) + "\u2026";
-        toggle.textContent = expanded ? "\u6536\u8D77\u6D88\u606F" : "\u5C55\u5F00\u5B8C\u6574\u6D88\u606F";
+        toggle.textContent = expanded ? t("\u6536\u8D77\u6D88\u606F") : t("\u5C55\u5F00\u5B8C\u6574\u6D88\u606F");
       });
       box.append(toggle);
     }
     return box;
   }
   async function loadRevisionConversation(r, aside, current5, onAvailable) {
-    revisionState(aside, "\u6B63\u5728\u8BFB\u53D6\u5173\u8054\u5BF9\u8BDD\u2026");
+    revisionState(aside, t("\u6B63\u5728\u8BFB\u53D6\u5173\u8054\u5BF9\u8BDD\u2026"));
     const base2 = "/api/note-revisions/conversation?id=" + r.id + "&note_uid=" + encodeURIComponent(r.note_uid);
     const get = async (direction = "turn", cursor = 0) => {
       const res = await apiFetch(base2 + "&direction=" + direction + "&cursor=" + cursor);
@@ -22588,13 +23481,13 @@ ${md2}
         return;
       }
       onAvailable(true, data.kind);
-      aside.append(el("h3", "", data.kind === "linked" ? "\u5F53\u65F6\u7684\u5BF9\u8BDD" : "\u9644\u8FD1\u7684\u8BA8\u8BBA"));
-      if (data.kind !== "linked") aside.append(el("p", "revision-meta", "\u6309\u8BB0\u5F55\u65F6\u95F4\u67E5\u627E\uFF0C\u4E0D\u4EE3\u8868\u8FD9\u6B21\u4FEE\u6539\u7531\u5BF9\u8BDD\u5F15\u53D1\u3002"));
+      aside.append(el("h3", "", data.kind === "linked" ? t("\u5F53\u65F6\u7684\u5BF9\u8BDD") : t("\u9644\u8FD1\u7684\u8BA8\u8BBA")));
+      if (data.kind !== "linked") aside.append(el("p", "revision-meta", t("\u6309\u8BB0\u5F55\u65F6\u95F4\u67E5\u627E\uFF0C\u4E0D\u4EE3\u8868\u8FD9\u6B21\u4FEE\u6539\u7531\u5BF9\u8BDD\u5F15\u53D1\u3002")));
       const thread = el("div", "");
       aside.append(thread);
       data.messages.forEach((m) => thread.append(renderHistoryMessage(m, data.source_message_id)));
       const addMore = (target, direction, cursor) => {
-        const more = revisionButton(direction === "before" ? "\u66F4\u65E9\u7684\u8BA8\u8BBA" : "\u7EE7\u7EED\u67E5\u770B", async () => {
+        const more = revisionButton(direction === "before" ? t("\u66F4\u65E9\u7684\u8BA8\u8BBA") : t("\u7EE7\u7EED\u67E5\u770B"), async () => {
           more.disabled = true;
           try {
             const page = await get(direction, cursor);
@@ -22608,7 +23501,7 @@ ${md2}
           } catch (e) {
             if (current5()) {
               more.disabled = false;
-              more.textContent = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5";
+              more.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5");
             }
           }
         });
@@ -22619,10 +23512,10 @@ ${md2}
       const toggleSurrounding = () => {
         expanded = !expanded;
         surrounding.forEach((section) => section.hidden = !expanded);
-        around.textContent = expanded ? "\u6536\u8D77\u524D\u540E\u8BA8\u8BBA" : "\u67E5\u770B\u524D\u540E\u8BA8\u8BBA";
+        around.textContent = expanded ? t("\u6536\u8D77\u524D\u540E\u8BA8\u8BBA") : t("\u67E5\u770B\u524D\u540E\u8BA8\u8BBA");
         around.setAttribute("aria-expanded", String(expanded));
       };
-      const around = revisionButton("\u67E5\u770B\u524D\u540E\u8BA8\u8BBA", async () => {
+      const around = revisionButton(t("\u67E5\u770B\u524D\u540E\u8BA8\u8BBA"), async () => {
         if (surrounding) {
           toggleSurrounding();
           return;
@@ -22632,12 +23525,12 @@ ${md2}
           const [before, after] = await Promise.all([get("before", data.before_cursor), get("after", data.after_cursor)]);
           if (!current5()) return;
           const previous = el("div", ""), next = el("div", "");
-          previous.append(el("h4", "", "\u4E4B\u524D"));
-          next.append(el("h4", "", "\u4E4B\u540E"));
+          previous.append(el("h4", "", t("\u4E4B\u524D")));
+          next.append(el("h4", "", t("\u4E4B\u540E")));
           before.messages.forEach((m) => previous.append(renderHistoryMessage(m, data.source_message_id)));
           after.messages.forEach((m) => next.append(renderHistoryMessage(m, data.source_message_id)));
-          if (!before.messages.length) previous.append(el("p", "revision-meta", "\u6CA1\u6709\u66F4\u65E9\u7684\u8BA8\u8BBA\u3002"));
-          if (!after.messages.length) next.append(el("p", "revision-meta", "\u6CA1\u6709\u540E\u7EED\u8BA8\u8BBA\u3002"));
+          if (!before.messages.length) previous.append(el("p", "revision-meta", t("\u6CA1\u6709\u66F4\u65E9\u7684\u8BA8\u8BBA\u3002")));
+          if (!after.messages.length) next.append(el("p", "revision-meta", t("\u6CA1\u6709\u540E\u7EED\u8BA8\u8BBA\u3002")));
           if (before.more) addMore(previous, "before", before.next_cursor);
           if (after.more) addMore(next, "after", after.next_cursor);
           thread.before(previous);
@@ -22648,7 +23541,7 @@ ${md2}
         } catch (e) {
           if (current5()) {
             around.disabled = false;
-            around.textContent = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5";
+            around.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5");
           }
         }
       });
@@ -22657,18 +23550,18 @@ ${md2}
     } catch (e) {
       if (!current5()) return;
       onAvailable(true);
-      revisionState(aside, "\u5BF9\u8BDD\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002");
-      aside.append(revisionButton("\u91CD\u8BD5", () => loadRevisionConversation(r, aside, current5, onAvailable)));
+      revisionState(aside, t("\u5BF9\u8BDD\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002"));
+      aside.append(revisionButton(t("\u91CD\u8BD5"), () => loadRevisionConversation(r, aside, current5, onAvailable)));
     }
   }
   function confirmRevisionRestore(r, detail, current5) {
     detail.querySelector(".revision-restore-confirm")?.remove();
     const panel = el("dialog", "revision-restore-confirm");
     panel.setAttribute("aria-labelledby", "restoreConfirmHeading");
-    const heading2 = el("h3", "", "\u786E\u8BA4\u6062\u590D\u7248\u672C\uFF1F");
+    const heading2 = el("h3", "", t("\u786E\u8BA4\u6062\u590D\u7248\u672C\uFF1F"));
     heading2.id = "restoreConfirmHeading";
     panel.append(heading2);
-    const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? "\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002" : "\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002"));
+    const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? t("\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002") : t("\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002")));
     panel.append(status2);
     let busy5 = false;
     const dismiss = () => {
@@ -22679,10 +23572,10 @@ ${md2}
       if (busy5) e.preventDefault();
     });
     panel.addEventListener("close", () => panel.remove());
-    const cancel = revisionButton("\u53D6\u6D88", dismiss);
-    const confirm = revisionButton("\u786E\u8BA4\u6062\u590D", async () => {
+    const cancel = revisionButton(t("\u53D6\u6D88"), dismiss);
+    const confirm = revisionButton(t("\u786E\u8BA4\u6062\u590D"), async () => {
       if (!current5() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
-        status2.textContent = "\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002";
+        status2.textContent = t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002");
         return;
       }
       const scope = workspaceScope.capture({ revision: true }), uid = scope.noteUid, snapshot2 = workspaceHTML();
@@ -22690,7 +23583,7 @@ ${md2}
       busy5 = true;
       confirm.disabled = true;
       cancel.disabled = true;
-      status2.textContent = "\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026";
+      status2.textContent = t("\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026");
       let locked = false;
       try {
         clearTimeout(dbSaveTimer);
@@ -22704,7 +23597,7 @@ ${md2}
         state.restoringRevision = true;
         locked = true;
         detail.closest("dialog").querySelectorAll("button").forEach((b) => b.disabled = true);
-        status2.textContent = "\u6B63\u5728\u6062\u590D\u2026";
+        status2.textContent = t("\u6B63\u5728\u6062\u590D\u2026");
         const res = await apiFetch("/api/note-revisions/restore", { method: "POST", body: JSON.stringify({ id: r.id, note_uid: uid, expected_version: state.noteVersion }) });
         const result = await res.json();
         if (!res.ok) throw new Error(result.error || "\u6062\u590D\u5931\u8D25");
@@ -22713,7 +23606,7 @@ ${md2}
         hideRef();
         dismiss();
         revisionDialog.close();
-        showToast(result.unchanged ? "\u5F53\u524D\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u7248\u672C\u3002" : result.recreated ? "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u88AB\u5220\u9664\u7684\u9875\u5DF2\u91CD\u5EFA\u3002" : "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u6062\u590D\u524D\u7684\u5185\u5BB9\u4ECD\u5728\u6765\u8DEF\u4E2D\u3002");
+        showToast(result.unchanged ? t("\u5F53\u524D\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u7248\u672C\u3002") : result.recreated ? "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u88AB\u5220\u9664\u7684\u9875\u5DF2\u91CD\u5EFA\u3002" : "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u6062\u590D\u524D\u7684\u5185\u5BB9\u4ECD\u5728\u6765\u8DEF\u4E2D\u3002");
       } catch (e) {
         if (current5()) status2.textContent = (e.message || "\u6062\u590D\u7ED3\u679C\u672A\u786E\u8BA4") + "\u3002\u5982\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\uFF0C\u52FF\u91CD\u590D\u8986\u76D6\u3002";
       } finally {
@@ -22736,15 +23629,15 @@ ${md2}
     const baseline = before == null;
     const result = baseline ? { parts: [{ type: "equal", text: String(after || "") }] } : diffRevisionText(before, after);
     const changed = result.parts.some((p) => p.type !== "equal");
-    if (baseline) target.append(el("p", "revision-meta", "\u8FD9\u662F\u9996\u4E2A\u7559\u5B58\u7248\u672C\uFF0C\u6CA1\u6709\u66F4\u65E9\u7684\u7248\u672C\u53EF\u6BD4\u8F83\u3002"));
-    else if (!changed) target.append(el("p", "revision-meta", "\u672C\u6B21\u8BB0\u5F55\u4E0E\u4E0A\u4E00\u7248\u6587\u5B57\u76F8\u540C\uFF0C\u6CA1\u6709\u65B0\u589E\u6216\u5220\u9664\u7684\u6587\u5B57\u3002"));
-    if (result.coarse) target.append(el("p", "revision-meta", "\u8FD9\u6B21\u6539\u52A8\u8F83\u5927\uFF0C\u90E8\u5206\u5185\u5BB9\u6309\u6574\u6BB5\u6807\u8BB0\uFF1B\u6587\u5B57\u5747\u5B8C\u6574\u4FDD\u7559\u3002"));
+    if (baseline) target.append(el("p", "revision-meta", t("\u8FD9\u662F\u9996\u4E2A\u7559\u5B58\u7248\u672C\uFF0C\u6CA1\u6709\u66F4\u65E9\u7684\u7248\u672C\u53EF\u6BD4\u8F83\u3002")));
+    else if (!changed) target.append(el("p", "revision-meta", t("\u672C\u6B21\u8BB0\u5F55\u4E0E\u4E0A\u4E00\u7248\u6587\u5B57\u76F8\u540C\uFF0C\u6CA1\u6709\u65B0\u589E\u6216\u5220\u9664\u7684\u6587\u5B57\u3002")));
+    if (result.coarse) target.append(el("p", "revision-meta", t("\u8FD9\u6B21\u6539\u52A8\u8F83\u5927\uFF0C\u90E8\u5206\u5185\u5BB9\u6309\u6574\u6BB5\u6807\u8BB0\uFF1B\u6587\u5B57\u5747\u5B8C\u6574\u4FDD\u7559\u3002")));
     const view2 = el("div", "revision-diff");
-    view2.setAttribute("aria-label", "\u5B8C\u6574\u7248\u672C\u7684\u6587\u5B57\u5DEE\u5F02");
+    view2.setAttribute("aria-label", t("\u5B8C\u6574\u7248\u672C\u7684\u6587\u5B57\u5DEE\u5F02"));
     const textPart = (type, text2) => {
       const node = el(type === "insert" ? "ins" : type === "delete" ? "del" : "span", "", text2);
       node.dataset.diffKind = type;
-      if (type !== "equal") node.title = type === "insert" ? "\u65B0\u589E\u7684\u6587\u5B57" : "\u5220\u53BB\u7684\u6587\u5B57";
+      if (type !== "equal") node.title = type === "insert" ? t("\u65B0\u589E\u7684\u6587\u5B57") : t("\u5220\u53BB\u7684\u6587\u5B57");
       return node;
     };
     for (const part of result.parts) {
@@ -22752,7 +23645,7 @@ ${md2}
       if (chars && chars.length > 600) {
         view2.append(textPart("equal", chars.slice(0, 120).join("")));
         const fold = el("details", "revision-unchanged");
-        fold.append(el("summary", "", "\u4E2D\u95F4\u672A\u6539\u52A8\u7684\u5185\u5BB9 \xB7 \u5C55\u5F00\u67E5\u770B"));
+        fold.append(el("summary", "", t("\u4E2D\u95F4\u672A\u6539\u52A8\u7684\u5185\u5BB9 \xB7 \u5C55\u5F00\u67E5\u770B")));
         const body2 = textPart("equal", chars.slice(120, -120).join(""));
         body2.className = "revision-unchanged-text";
         fold.append(body2);
@@ -22777,12 +23670,12 @@ ${md2}
     delete revisionDialog.dataset.selected;
     detail.classList.remove("has-conversation");
     detail.dataset.view = "version";
-    revisionState(list2, "\u6B63\u5728\u8BFB\u53D6\u4FEE\u6539\u8BB0\u5F55\u2026");
-    revisionState(detail, "\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002");
+    revisionState(list2, t("\u6B63\u5728\u8BFB\u53D6\u4FEE\u6539\u8BB0\u5F55\u2026"));
+    revisionState(detail, t("\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002"));
     const current5 = () => revisionDialog.open && request9 === revisionRequest && scope.current();
     if (!uid) {
-      revisionState(list2, "\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u5199\u4E0B\u5185\u5BB9\u5E76\u4FDD\u5B58\u540E\uFF0C\u5C31\u53EF\u4EE5\u5728\u8FD9\u91CC\u56DE\u770B\u3002");
-      revisionState(detail, "\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002");
+      revisionState(list2, t("\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u5199\u4E0B\u5185\u5BB9\u5E76\u4FDD\u5B58\u540E\uFF0C\u5C31\u53EF\u4EE5\u5728\u8FD9\u91CC\u56DE\u770B\u3002"));
+      revisionState(detail, t("\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002"));
       return;
     }
     try {
@@ -22796,10 +23689,10 @@ ${md2}
         if (!current5()) return;
         const rows = data.revisions || [];
         const firstPage = !beforeSeq;
-        if (firstPage) list2.replaceChildren(el("p", "revision-list-heading", "\u4FEE\u6539\u8BB0\u5F55 \xB7 \u4ECE\u65B0\u5230\u65E7"));
+        if (firstPage) list2.replaceChildren(el("p", "revision-list-heading", t("\u4FEE\u6539\u8BB0\u5F55 \xB7 \u4ECE\u65B0\u5230\u65E7")));
         if (!rows.length && !beforeSeq) {
-          revisionState(list2, "\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4F60\u548C\u5E76\u80A9\u5BF9\u6B63\u6587\u7684\u4FEE\u6539\uFF0C\u4F1A\u81EA\u52A8\u7559\u5728\u8FD9\u91CC\u3002");
-          revisionState(detail, "\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002");
+          revisionState(list2, t("\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4F60\u548C\u5E76\u80A9\u5BF9\u6B63\u6587\u7684\u4FEE\u6539\uFF0C\u4F1A\u81EA\u52A8\u7559\u5728\u8FD9\u91CC\u3002"));
+          revisionState(detail, t("\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002"));
           return;
         }
         for (const rev of rows) {
@@ -22809,7 +23702,7 @@ ${md2}
             list2.append(el("p", "revision-day", day));
             lastDay = day;
           }
-          row.append(el("strong", "", revisionSummary(rev)), el("span", "", revisionActor(rev) + " \xB7 " + pageLabel(rev)), el("small", "", (rev.created_at || "").split(" ")[1] || "\u65F6\u95F4\u672A\u8BB0\u5F55"));
+          row.append(el("strong", "", revisionSummary(rev)), el("span", "", revisionActor(rev) + " \xB7 " + pageLabel(rev)), el("small", "", (rev.created_at || "").split(" ")[1] || t("\u65F6\u95F4\u672A\u8BB0\u5F55")));
           row.title = revisionSummary(rev);
           row.addEventListener("click", () => showRevision(rev, row));
           list2.append(row);
@@ -22817,7 +23710,7 @@ ${md2}
         if (firstPage && rows.length) showRevision(rows[0], list2.querySelector(".revision-row"));
         if (rows.length === 30) {
           beforeSeq = rows[rows.length - 1].seq;
-          const more = el("button", "revision-row", "\u67E5\u770B\u66F4\u65E9\u7684\u4FEE\u6539");
+          const more = el("button", "revision-row", t("\u67E5\u770B\u66F4\u65E9\u7684\u4FEE\u6539"));
           more.addEventListener("click", async () => {
             more.disabled = true;
             try {
@@ -22826,7 +23719,7 @@ ${md2}
             } catch (e) {
               if (current5()) {
                 more.disabled = false;
-                more.textContent = "\u8BFB\u53D6\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5";
+                more.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5");
               }
             }
           });
@@ -22836,7 +23729,7 @@ ${md2}
       async function showRevision(rev, row) {
         if (state.restoringRevision) return;
         if (!current5()) {
-          revisionState(detail, "\u5F53\u524D\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u65B0\u6253\u5F00\u6765\u8DEF\u3002");
+          revisionState(detail, t("\u5F53\u524D\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u65B0\u6253\u5F00\u6765\u8DEF\u3002"));
           return;
         }
         const selected = ++revisionSelection;
@@ -22844,12 +23737,12 @@ ${md2}
         row.setAttribute("aria-current", "true");
         revisionDialog.dataset.selected = "true";
         detail.classList.remove("has-conversation");
-        const choose2 = revisionButton("\u2190 \u9009\u62E9\u5176\u4ED6\u4FEE\u6539", () => {
+        const choose2 = revisionButton(t("\u2190 \u9009\u62E9\u5176\u4ED6\u4FEE\u6539"), () => {
           delete revisionDialog.dataset.selected;
           row.focus({ preventScroll: true });
           row.scrollIntoView({ block: "nearest" });
         }, "revision-choose");
-        revisionState(detail, "\u6B63\u5728\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539\u2026");
+        revisionState(detail, t("\u6B63\u5728\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539\u2026"));
         detail.prepend(choose2);
         try {
           const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
@@ -22859,7 +23752,7 @@ ${md2}
           const r = data.revision;
           const chosen = () => current5() && selected === revisionSelection;
           const toolbar = el("div", "revision-toolbar"), tabs = el("div", "revision-tabs"), body2 = el("div", "revision-body"), aside = el("aside", "revision-conversation");
-          aside.setAttribute("aria-label", "\u5386\u53F2\u5173\u8054\u5BF9\u8BDD");
+          aside.setAttribute("aria-label", t("\u5386\u53F2\u5173\u8054\u5BF9\u8BDD"));
           aside.hidden = true;
           const controls = {};
           const render2 = () => {
@@ -22869,7 +23762,7 @@ ${md2}
             if (revisionView === "diff") renderRevisionDiff(body2, data.prev_content_md, r.content_md);
             else body2.append(revisionPreview(r.content_md));
           };
-          for (const [view2, label2] of [["version", "\u5F53\u65F6\u6B63\u6587"], ["diff", "\u6539\u4E86\u54EA\u91CC"], ["conversation", "\u76F8\u5173\u5BF9\u8BDD"]]) {
+          for (const [view2, label2] of [["version", t("\u5F53\u65F6\u6B63\u6587")], ["diff", t("\u6539\u4E86\u54EA\u91CC")], ["conversation", t("\u76F8\u5173\u5BF9\u8BDD")]]) {
             controls[view2] = revisionButton(label2, () => {
               revisionView = view2;
               render2();
@@ -22878,9 +23771,9 @@ ${md2}
           }
           controls.conversation.hidden = true;
           const heading2 = el("div", "revision-record-heading");
-          heading2.append(el("h3", "", revisionSummary(r)), el("p", "revision-meta", revisionActor(r) + " \xB7 " + pageLabel(r) + " \xB7 " + (r.created_at || "\u65F6\u95F4\u672A\u8BB0\u5F55") + " \xB7 \u7B2C " + r.seq + " \u7248"));
+          heading2.append(el("h3", "", revisionSummary(r)), el("p", "revision-meta", revisionActor(r) + " \xB7 " + pageLabel(r) + " \xB7 " + (r.created_at || t("\u65F6\u95F4\u672A\u8BB0\u5F55")) + " \xB7 \u7B2C " + r.seq + " \u7248"));
           const actions = el("div", "revision-record-actions");
-          actions.append(revisionButton("\u6062\u590D\u6B64\u7248\u672C", () => confirmRevisionRestore(r, detail, chosen)));
+          actions.append(revisionButton(t("\u6062\u590D\u6B64\u7248\u672C"), () => confirmRevisionRestore(r, detail, chosen)));
           if (state.pageList.some((p) => p.page_id === (r.page_id || "page-1"))) {
             actions.append(revisionButton("\u56DE\u5230" + pageLabel(r), async () => {
               try {
@@ -22898,7 +23791,7 @@ ${md2}
           render2();
           if (matchMedia("(max-width:540px)").matches) choose2.focus({ preventScroll: true });
           loadRevisionConversation(r, aside, chosen, (available, kind) => {
-            controls.conversation.textContent = kind && kind !== "linked" ? "\u9644\u8FD1\u7684\u8BA8\u8BBA" : "\u76F8\u5173\u5BF9\u8BDD";
+            controls.conversation.textContent = kind && kind !== "linked" ? t("\u9644\u8FD1\u7684\u8BA8\u8BBA") : t("\u76F8\u5173\u5BF9\u8BDD");
             aside.hidden = !available;
             controls.conversation.hidden = !available;
             detail.classList.toggle("has-conversation", available);
@@ -22906,9 +23799,9 @@ ${md2}
           });
         } catch (e) {
           if (current5() && selected === revisionSelection) {
-            revisionState(detail, "\u8FD9\u6B21\u4FEE\u6539\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002");
+            revisionState(detail, t("\u8FD9\u6B21\u4FEE\u6539\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002"));
             detail.prepend(choose2);
-            detail.append(revisionButton("\u91CD\u65B0\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539", () => showRevision(rev, row)));
+            detail.append(revisionButton(t("\u91CD\u65B0\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539"), () => showRevision(rev, row)));
           }
         }
       }
@@ -22916,7 +23809,7 @@ ${md2}
     } catch (e) {
       if (!current5()) return;
       revisionState(list2, "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u5386\u53F2\uFF08" + e.message + "\uFF09\u3002\u8BF7\u786E\u8BA4\u672C\u5730\u6865\u63A5\u5DF2\u8FDE\u63A5\u3002");
-      const retry2 = el("button", "revision-row", "\u91CD\u65B0\u8BFB\u53D6");
+      const retry2 = el("button", "revision-row", t("\u91CD\u65B0\u8BFB\u53D6"));
       retry2.addEventListener("click", openRevisionHistory);
       list2.append(retry2);
     }
@@ -22944,6 +23837,13 @@ ${md2}
     revisionDialog.addEventListener("cancel", (e) => {
       if (state.restoringRevision) e.preventDefault();
     });
+    document.addEventListener("alongside:locale", () => {
+      if (!revisionDialog.open) return;
+      showHistorySection(historySectionState);
+      if (historySectionState === false) openRevisionHistory();
+      else if (historySectionState === true) loadCompanionHistory();
+      else loadSkillHistory();
+    });
     revisionDialog.addEventListener("close", () => {
       ++companionHistoryRequest;
       ++revisionRequest;
@@ -22956,14 +23856,16 @@ ${md2}
     });
   }
   var companionHistoryRequest = 0;
+  var historySectionState = false;
   function showHistorySection(conversations) {
     const external = conversations === "external";
     conversations = conversations === true;
+    historySectionState = conversations ? true : external ? "external" : false;
     $("#externalHistory").hidden = !external;
     $("#historyExternal").setAttribute("aria-pressed", String(external));
     $(".revision-layout").hidden = conversations || external;
     $("#companionHistory").hidden = !conversations;
-    $(".revision-foot").textContent = external ? "\u6BCF\u4F4D\u966A\u4F34\u8005\u7684\u5DE5\u5177\u7ECF\u5386\u5404\u81EA\u4FDD\u7559\u3002\u547D\u4EE4\u8F93\u51FA\u4E0D\u7B49\u4E8E\u7528\u6237\u610F\u613F\uFF1B\u5916\u90E8\u64CD\u4F5C\u7ED3\u679C\u4EE5\u5B9E\u9645\u670D\u52A1\u4E3A\u51C6\u3002" : conversations ? "\u8FD9\u4E9B\u662F\u5F53\u65F6\u7559\u4E0B\u7684\u539F\u8BDD\u3002\u966A\u4F34\u8005\u4F1A\u6309\u9700\u67E5\u9605\uFF0C\u4E0D\u628A\u6BCF\u6BB5\u7ECF\u5386\u90FD\u5F53\u6210\u4F60\u73B0\u5728\u7684\u60F3\u6CD5\u3002" : "\u8FD9\u91CC\u53EA\u662F\u56DE\u770B\uFF0C\u4E0D\u4F1A\u6539\u53D8\u6B63\u5728\u5199\u7684\u5185\u5BB9\u3002\u9700\u8981\u627E\u56DE\u65E7\u5185\u5BB9\u65F6\uFF0C\u518D\u9009\u62E9\u300C\u6062\u590D\u6B64\u7248\u672C\u300D\u3002";
+    $(".revision-foot").textContent = external ? t("\u6BCF\u4F4D\u966A\u4F34\u8005\u7684\u5DE5\u5177\u7ECF\u5386\u5404\u81EA\u4FDD\u7559\u3002\u547D\u4EE4\u8F93\u51FA\u4E0D\u7B49\u4E8E\u7528\u6237\u610F\u613F\uFF1B\u5916\u90E8\u64CD\u4F5C\u7ED3\u679C\u4EE5\u5B9E\u9645\u670D\u52A1\u4E3A\u51C6\u3002") : conversations ? t("\u8FD9\u4E9B\u662F\u5F53\u65F6\u7559\u4E0B\u7684\u539F\u8BDD\u3002\u966A\u4F34\u8005\u4F1A\u6309\u9700\u67E5\u9605\uFF0C\u4E0D\u628A\u6BCF\u6BB5\u7ECF\u5386\u90FD\u5F53\u6210\u4F60\u73B0\u5728\u7684\u60F3\u6CD5\u3002") : t("\u8FD9\u91CC\u53EA\u662F\u56DE\u770B\uFF0C\u4E0D\u4F1A\u6539\u53D8\u6B63\u5728\u5199\u7684\u5185\u5BB9\u3002\u9700\u8981\u627E\u56DE\u65E7\u5185\u5BB9\u65F6\uFF0C\u518D\u9009\u62E9\u300C\u6062\u590D\u6B64\u7248\u672C\u300D\u3002");
     $("#historyRevisions").setAttribute("aria-pressed", String(!conversations && !external));
     $("#historyConversations").setAttribute("aria-pressed", String(conversations));
     if (!conversations) ++companionHistoryRequest;
@@ -22972,12 +23874,12 @@ ${md2}
     const seq = ++companionHistoryRequest, scope = workspaceScope.capture(), rows = $("#companionHistoryRows");
     const current5 = () => seq === companionHistoryRequest && scope.current() && revisionDialog.open;
     const q = $("#companionHistoryQuery").value.trim();
-    rows.replaceChildren(el("p", "revision-state", "\u6B63\u5728\u8BFB\u53D6\u76F8\u5904\u8BB0\u5F55\u2026"));
+    rows.replaceChildren(el("p", "revision-state", t("\u6B63\u5728\u8BFB\u53D6\u76F8\u5904\u8BB0\u5F55\u2026")));
     async function page(before) {
       const data = await recallCompanion({ q, before });
       if (!current5()) return;
       if (!before) rows.replaceChildren();
-      if (!data.messages.length && !before) rows.append(el("p", "revision-state", q ? "\u6CA1\u6709\u627E\u5230\u8FD9\u6BB5\u8BDD\uFF0C\u8BD5\u8BD5\u66F4\u77ED\u7684\u5173\u952E\u8BCD\u3002" : "\u76F8\u5904\u4ECE\u7B2C\u4E00\u53E5\u8BDD\u5F00\u59CB\u3002\u804A\u5929\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u6362\u9875\u4E5F\u4E0D\u4F1A\u4E22\u3002"));
+      if (!data.messages.length && !before) rows.append(el("p", "revision-state", q ? t("\u6CA1\u6709\u627E\u5230\u8FD9\u6BB5\u8BDD\uFF0C\u8BD5\u8BD5\u66F4\u77ED\u7684\u5173\u952E\u8BCD\u3002") : t("\u76F8\u5904\u4ECE\u7B2C\u4E00\u53E5\u8BDD\u5F00\u59CB\u3002\u804A\u5929\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u6362\u9875\u4E5F\u4E0D\u4F1A\u4E22\u3002")));
       for (const m of data.messages) {
         const card = el("article", "revision-message");
         card.append(el("b", "", (m.role === "user" ? "\u4F60" : m.companion_name || "\u5F53\u65F6\u7684\u966A\u4F34\u8005") + " \xB7 " + m.created_at + " \xB7 #" + m.id));
@@ -22985,7 +23887,7 @@ ${md2}
         card.append(body2);
         if (m.offset || m.next != null) {
           let offset = 0;
-          const more = revisionButton("\u9605\u8BFB\u539F\u8BDD", async () => {
+          const more = revisionButton(t("\u9605\u8BFB\u539F\u8BDD"), async () => {
             more.disabled = true;
             try {
               const detail = await recallCompanion({ id: m.id, offset });
@@ -22995,7 +23897,7 @@ ${md2}
               if (!offset) body2.textContent = source2.text;
               else body2.textContent += source2.text;
               offset = source2.next;
-              more.textContent = "\u7EE7\u7EED\u9605\u8BFB";
+              more.textContent = t("\u7EE7\u7EED\u9605\u8BFB");
               more.hidden = offset == null;
             } catch (e) {
               if (current5()) showToast(e.message);
@@ -23008,7 +23910,7 @@ ${md2}
         rows.append(card);
       }
       if (data.more) {
-        const more = revisionButton("\u66F4\u65E9\u7684\u76F8\u5904\u8BB0\u5F55", async () => {
+        const more = revisionButton(t("\u66F4\u65E9\u7684\u76F8\u5904\u8BB0\u5F55"), async () => {
           more.disabled = true;
           try {
             await page(data.next_cursor);
@@ -23028,7 +23930,7 @@ ${md2}
     } catch (e) {
       if (current5()) {
         rows.replaceChildren(el("p", "revision-state", e.message));
-        rows.append(revisionButton("\u91CD\u65B0\u8BFB\u53D6", loadCompanionHistory));
+        rows.append(revisionButton(t("\u91CD\u65B0\u8BFB\u53D6"), loadCompanionHistory));
       }
     }
   }
@@ -23047,7 +23949,7 @@ ${md2}
   var notesDelArm = null;
   async function notesListRefresh() {
     const list2 = $("#notesList");
-    list2.innerHTML = '<div class="notes-empty">\u52A0\u8F7D\u4E2D\u2026</div>';
+    list2.innerHTML = '<div class="notes-empty">' + t("\u52A0\u8F7D\u4E2D\u2026") + "</div>";
     try {
       const res = await apiFetch("/api/notes?limit=100");
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -23056,7 +23958,7 @@ ${md2}
       notesDelArm = null;
       notesRender();
     } catch (e) {
-      list2.replaceChildren(el("div", "notes-empty", "\u52A0\u8F7D\u5931\u8D25\uFF1A" + (e.message || e)));
+      list2.replaceChildren(el("div", "notes-empty", t("\u52A0\u8F7D\u5931\u8D25\uFF1A") + (e.message || e)));
     }
   }
   function notesRender() {
@@ -23064,7 +23966,7 @@ ${md2}
     const kw = $("#notesFilter").value.trim();
     const rows = notesRows.filter((r) => !kw || (r.title || "").includes(kw));
     if (!rows.length) {
-      list2.innerHTML = '<div class="notes-empty">' + (kw ? "\u6CA1\u6709\u5339\u914D\u7684\u7B14\u8BB0" : "\u8FD8\u6CA1\u6709\u5B58\u8FC7\u7B14\u8BB0") + "</div>";
+      list2.innerHTML = '<div class="notes-empty">' + (kw ? t("\u6CA1\u6709\u5339\u914D\u7684\u7B14\u8BB0") : t("\u8FD8\u6CA1\u6709\u5B58\u8FC7\u7B14\u8BB0")) + "</div>";
       return;
     }
     list2.innerHTML = "";
@@ -23072,23 +23974,23 @@ ${md2}
       const row = el("div", "note-row");
       row.dataset.uid = r.note_uid;
       const main = el("div", "n-main");
-      const t2 = el("div", "n-title");
-      t2.textContent = r.title || "\uFF08\u65E0\u6807\u9898\uFF09";
+      const titleEl = el("div", "n-title");
+      titleEl.textContent = r.title || t("\uFF08\u65E0\u6807\u9898\uFF09");
       if (r.note_uid === state.noteUid) {
-        const cur = el("span", "cur", "\u5F53\u524D");
-        t2.appendChild(cur);
+        const cur = el("span", "cur", t("\u5F53\u524D"));
+        titleEl.appendChild(cur);
       }
       const meta = el("div", "n-meta", (r.updated_at || "") + " \xB7 " + (r.words || 0) + " \u5B57 \xB7 " + String(r.note_uid || "").slice(-8));
-      main.appendChild(t2);
+      main.appendChild(titleEl);
       main.appendChild(meta);
-      const del = el("button", "n-del", "\u5220\u9664");
-      del.title = r.note_uid === state.noteUid ? "\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u9664" : "\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09";
+      const del = el("button", "n-del", t("\u5220\u9664"));
+      del.title = r.note_uid === state.noteUid ? t("\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u9664") : t("\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09");
       if (r.note_uid === state.noteUid) del.disabled = true;
       del.addEventListener("click", async (ev) => {
         ev.stopPropagation();
         if (notesDelArm === del) {
           del.classList.remove("arm");
-          del.textContent = "\u5220\u9664";
+          del.textContent = t("\u5220\u9664");
           notesDelArm = null;
           try {
             const res = await apiFetch("/api/notes/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note_uid: r.note_uid }) });
@@ -23097,32 +23999,32 @@ ${md2}
             showToast("\u5DF2\u5220\u9664\u300A" + (r.title || "") + "\u300B");
             notesListRefresh();
           } catch (e2) {
-            showToast("\u5220\u9664\u5931\u8D25\uFF1A" + (e2.message || e2));
+            showToast(t("\u5220\u9664\u5931\u8D25\uFF1A") + (e2.message || e2));
           }
           return;
         }
         if (notesDelArm) {
           notesDelArm.classList.remove("arm");
-          notesDelArm.textContent = "\u5220\u9664";
+          notesDelArm.textContent = t("\u5220\u9664");
         }
         notesDelArm = del;
         del.classList.add("arm");
-        del.textContent = "\u786E\u8BA4\u5220\u9664";
+        del.textContent = t("\u786E\u8BA4\u5220\u9664");
         setTimeout(() => {
           if (notesDelArm === del) {
             del.classList.remove("arm");
-            del.textContent = "\u5220\u9664";
+            del.textContent = t("\u5220\u9664");
             notesDelArm = null;
           }
         }, 3e3);
       });
       row.addEventListener("click", async () => {
         if (r.note_uid === state.noteUid) {
-          showToast("\u8FD9\u7BC7\u5C31\u662F\u5F53\u524D\u7B14\u8BB0");
+          showToast(t("\u8FD9\u7BC7\u5C31\u662F\u5F53\u524D\u7B14\u8BB0"));
           return;
         }
         if (state.generating) {
-          showToast("\u6B63\u5728\u751F\u6210\u56DE\u590D\uFF0C\u7A0D\u540E\u518D\u5207\u6362");
+          showToast(t("\u6B63\u5728\u751F\u6210\u56DE\u590D\uFF0C\u7A0D\u540E\u518D\u5207\u6362"));
           return;
         }
         showToast("\u52A0\u8F7D\u300A" + (r.title || "") + "\u300B\u2026");
@@ -23148,6 +24050,7 @@ ${md2}
       }
     });
     $("#notesFilter").addEventListener("input", notesRender);
+    document.addEventListener("alongside:locale", notesRender);
     notesPanel.addEventListener("click", (e) => e.stopPropagation());
     document.addEventListener("mousedown", (e) => {
       notesDownIn = notesPanel.contains(e.target);
@@ -23221,7 +24124,7 @@ ${md2}
         dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + note.title + " \u672C\u5730=" + NOTE_NAME);
         state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
         state.workspaceConflict = true;
-        setSavePhase("conflict", "\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002");
+        setSavePhase("conflict", t("\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002"));
         setTimeout(() => {
           if (!state._conflictPending) return;
           showWorkspaceConflict();
@@ -23234,7 +24137,7 @@ ${md2}
       updateWatch();
       return true;
     } catch (e) {
-      if (scope.current()) setSavePhase("error", "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u5E93\uFF1A" + e.message);
+      if (scope.current()) setSavePhase("error", t("\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u5E93\uFF1A") + e.message);
       return false;
     }
   }
@@ -23245,7 +24148,7 @@ ${md2}
     let resolved = false;
     const valid = () => {
       if (c.scope.current() && !resolved) return true;
-      showToast("\u8FD9\u6761\u7248\u672C\u9009\u62E9\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
+      showToast(t("\u8FD9\u6761\u7248\u672C\u9009\u62E9\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002"));
       return false;
     };
     addAIMsg({
@@ -23262,7 +24165,7 @@ ${md2}
         { label: "\u7528\u6570\u636E\u5E93\u7248\u672C", onClick: async () => {
           if (!valid()) return;
           if (!await setEditorHTML(c.dbHtml, "\u51B2\u7A81\u5207\u6362\u5230\u6570\u636E\u5E93\u7248\u672C", c.dbDocument)) {
-            showToast("\u8BFB\u53D6\u5931\u8D25\uFF0C\u672C\u5730\u8349\u7A3F\u672A\u540C\u6B65\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
+            showToast(t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u672C\u5730\u8349\u7A3F\u672A\u540C\u6B65\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002"));
             return;
           }
           resolved = true;
@@ -23343,7 +24246,7 @@ ${md2}
                   state.workspaceRevision++;
                   if (!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.activeAbort) {
                     state.activeAbort.abort("workspace edited");
-                    showToast("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
+                    showToast(t("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D"));
                   }
                   window.__alongsidePM.ensurePMBlockIds(window.pmView);
                   let editSnapshot;
@@ -23373,13 +24276,13 @@ ${md2}
         } catch (e) {
           console.error("[PM] \u542F\u52A8\u5931\u8D25:", e.message);
           pmHost.innerHTML = '<div style="padding:24px;color:var(--ink-3);font-size:14px">\u7F16\u8F91\u5668\u52A0\u8F7D\u5931\u8D25\uFF1A' + esc(e.message) + "<br>\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5\uFF1B\u82E5\u6301\u7EED\u5931\u8D25\uFF0C\u68C0\u67E5 alongside-pm.js \u662F\u5426\u5B58\u5728\u3002</div>";
-          showToast("\u7F16\u8F91\u5668\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5");
+          showToast(t("\u7F16\u8F91\u5668\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5"));
         }
       };
       script.onerror = () => {
         console.error("[PM] \u811A\u672C\u52A0\u8F7D\u5931\u8D25");
         pmHost.innerHTML = '<div style="padding:24px;color:var(--ink-3);font-size:14px">\u7F16\u8F91\u5668\u811A\u672C\uFF08alongside-pm.js\uFF09\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5\u3002</div>';
-        showToast("\u7F16\u8F91\u5668\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5");
+        showToast(t("\u7F16\u8F91\u5668\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5"));
       };
       document.head.appendChild(script);
     }
@@ -23397,7 +24300,7 @@ ${md2}
     restorePersistentSession().then(boot).catch((e) => {
       dlogErr("boot", "\u542F\u52A8\u5931\u8D25: " + (e && e.message || e));
       console.error("[boot] \u542F\u52A8\u5931\u8D25:", e);
-      showToast("\u542F\u52A8\u51FA\u9519\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5");
+      showToast(t("\u542F\u52A8\u51FA\u9519\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5"));
     });
   }
 
@@ -23684,7 +24587,7 @@ ${md2}
   var refreshing = false;
   var readerSequence = 0;
   var listSignature = "";
-  var statusNames = { queued: "\u6392\u961F\u4E2D", scheduled: "\u5DF2\u5B89\u6392", running: "\u6267\u884C\u4E2D", retrying: "\u7B49\u5F85\u91CD\u8BD5", awaiting_confirmation: "\u7B49\u5F85\u786E\u8BA4", paused: "\u5DF2\u6682\u505C", completed: "\u5DF2\u5B8C\u6210", failed: "\u5931\u8D25", cancelled: "\u5DF2\u505C\u6B62", interrupted: "\u5DF2\u4E2D\u65AD", missed: "\u5DF2\u8DF3\u8FC7" };
+  var statusNames = () => ({ queued: t("\u6392\u961F\u4E2D"), scheduled: t("\u5DF2\u5B89\u6392"), running: t("\u6267\u884C\u4E2D"), retrying: t("\u7B49\u5F85\u91CD\u8BD5"), awaiting_confirmation: t("\u7B49\u5F85\u786E\u8BA4"), paused: t("\u5DF2\u6682\u505C"), completed: t("\u5DF2\u5B8C\u6210"), failed: t("\u5931\u8D25"), cancelled: t("\u5DF2\u505C\u6B62"), interrupted: t("\u5DF2\u4E2D\u65AD"), missed: t("\u5DF2\u8DF3\u8FC7") });
   var pending4 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
   var date = (t2) => t2 ? new Date(t2).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   var identity5 = () => bridgeToken() + ":" + state.noteUid;
@@ -23759,7 +24662,7 @@ ${md2}
     const box = $("#materialsList");
     box.replaceChildren();
     const q = $("#materialsFilter").value.trim().toLowerCase();
-    for (const [label2, result] of [["\u4EFB\u52A1\u6210\u679C", true], ["\u4E0A\u4F20\u8D44\u6599", false]]) {
+    for (const [label2, result] of [[t("\u4EFB\u52A1\u6210\u679C"), true], [t("\u4E0A\u4F20\u8D44\u6599"), false]]) {
       const rows = materials2.filter((r) => !!r.origin_task_run === result && r.title.toLowerCase().includes(q));
       if (!rows.length) continue;
       if (result) rows.sort((a, b) => (runs.find((r) => r.id === b.origin_task_run)?.finished_at || 0) - (runs.find((r) => r.id === a.origin_task_run)?.finished_at || 0));
@@ -23769,20 +24672,20 @@ ${md2}
         const item = button2("", () => openReference(r.id), "material-item");
         item.append(el("span", "material-icon", result ? "\u25A4" : r.kind === "image" ? "\u25A7" : r.kind === "webpage" ? "\u2197" : "\u2261"), el("span", "material-title", r.title));
         if (run) item.append(el("small", "materials-help", date(run.finished_at)));
-        if (run && !run.seen) item.append(el("span", "material-unread", "\u672A\u8BFB"));
+        if (run && !run.seen) item.append(el("span", "material-unread", t("\u672A\u8BFB")));
         const actions = el("div", "material-row-actions");
         const selected = isReferencePending(r.id);
-        const attach = button2(selected ? "\u53D6\u6D88\u5F15\u7528" : "\u5F15\u7528", () => toggleReferencePending(r.id), "material-select");
-        attach.setAttribute("aria-label", (selected ? "\u53D6\u6D88\u672C\u6B21\u5F15\u7528" : "\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u5F15\u7528") + "\uFF1A" + r.title);
-        const consequence = r.shared ? "\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : r.origin_task_run ? "\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002" : "\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002";
-        const remove = button2("\u5220\u9664", async () => {
+        const attach = button2(selected ? t("\u53D6\u6D88\u5F15\u7528") : t("\u5F15\u7528"), () => toggleReferencePending(r.id), "material-select");
+        attach.setAttribute("aria-label", (selected ? t("\u53D6\u6D88\u672C\u6B21\u5F15\u7528") : t("\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u5F15\u7528")) + "\uFF1A" + r.title);
+        const consequence = r.shared ? t("\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002") : r.origin_task_run ? t("\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002") : t("\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002");
+        const remove = button2(t("\u5220\u9664"), async () => {
           if (remove.dataset.armed !== "1") {
             armedDelete = { id: r.id, expires: Date.now() + 3e3 };
             remove.dataset.armed = "1";
             remove.classList.add("arm");
-            remove.title = "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002" + consequence;
-            remove.textContent = "\u786E\u8BA4\u5220\u9664";
-            remove.setAttribute("aria-label", "\u786E\u8BA4\u5220\u9664\uFF1A" + r.title);
+            remove.title = t("\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002") + consequence;
+            remove.textContent = t("\u786E\u8BA4\u5220\u9664");
+            remove.setAttribute("aria-label", t("\u786E\u8BA4\u5220\u9664") + "\uFF1A" + r.title);
             setTimeout(() => {
               if (remove.isConnected && remove.dataset.armed === "1") {
                 remove.dataset.armed = "0";
@@ -23796,14 +24699,14 @@ ${md2}
           if (armedDelete && armedDelete.id === r.id) armedDelete = null;
           await deleteReference(r.id);
         }, "material-delete");
-        remove.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + r.title);
+        remove.setAttribute("aria-label", t("\u4ECE\u8D44\u6599\u5E93\u5220\u9664") + "\uFF1A" + r.title);
         if (armedDelete && armedDelete.id === r.id) {
           if (Date.now() < armedDelete.expires) {
             remove.dataset.armed = "1";
             remove.classList.add("arm");
-            remove.title = "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002" + consequence;
-            remove.textContent = "\u786E\u8BA4\u5220\u9664";
-            remove.setAttribute("aria-label", "\u786E\u8BA4\u5220\u9664\uFF1A" + r.title);
+            remove.title = t("\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002") + consequence;
+            remove.textContent = t("\u786E\u8BA4\u5220\u9664");
+            remove.setAttribute("aria-label", t("\u786E\u8BA4\u5220\u9664") + "\uFF1A" + r.title);
             setTimeout(() => {
               if (remove.isConnected && remove.dataset.armed === "1") {
                 remove.dataset.armed = "0";
@@ -23818,13 +24721,13 @@ ${md2}
         box.append(row);
       }
     }
-    if (!box.childElementCount) box.append(el("p", "materials-empty", q ? "\u6CA1\u6709\u5339\u914D\u7684\u8D44\u6599\u3002" : "\u628A\u4E66\u3001\u56FE\u7247\u6216\u6458\u5F55\u653E\u5728\u8FD9\u91CC\u3002\u4EFB\u52A1\u5B8C\u6210\u540E\u7684\u6210\u679C\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u4F1A\u76F4\u63A5\u5199\u8FDB\u6B63\u6587\u3002"));
+    if (!box.childElementCount) box.append(el("p", "materials-empty", q ? t("\u6CA1\u6709\u5339\u914D\u7684\u8D44\u6599\u3002") : t("\u628A\u4E66\u3001\u56FE\u7247\u6216\u6458\u5F55\u653E\u5728\u8FD9\u91CC\u3002\u4EFB\u52A1\u5B8C\u6210\u540E\u7684\u6210\u679C\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u4F1A\u76F4\u63A5\u5199\u8FDB\u6B63\u6587\u3002")));
   }
   function disarmDelete(btn, title) {
     btn.classList.remove("arm");
-    btn.title = "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + title;
-    btn.textContent = "\u5220\u9664";
-    btn.setAttribute("aria-label", "\u4ECE\u8D44\u6599\u5E93\u5220\u9664\uFF1A" + title);
+    btn.title = t("\u4ECE\u8D44\u6599\u5E93\u5220\u9664") + "\uFF1A" + title;
+    btn.textContent = t("\u5220\u9664");
+    btn.setAttribute("aria-label", t("\u4ECE\u8D44\u6599\u5E93\u5220\u9664") + "\uFF1A" + title);
   }
   async function runAgain(t2, due) {
     await request7("/run", { id: t2.id, ...due !== void 0 ? { due_at: due } : {} });
@@ -23837,48 +24740,48 @@ ${md2}
       const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy5 = histories.some((r) => pending4(r.status));
       const row = el("section", "task-item");
       row.append(el("h3", "", t2.title), el("p", "task-description", t2.instruction));
-      row.append(el("p", "task-state", (t2.paused ? "\u4EFB\u52A1\u5DF2\u6682\u505C \xB7 " : "") + (last ? (statusNames[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : "\u5C1A\u672A\u6267\u884C")));
-      if (t2.schedule.kind !== "once") row.append(el("p", "materials-help", (t2.schedule.kind === "daily" ? "\u6BCF\u5929" : "\u6BCF\u5468" + "\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D"[t2.schedule.weekday]) + " " + t2.schedule.time + " \xB7 " + t2.schedule.timezone + (t2.next_due && !t2.paused ? " \xB7 \u4E0B\u6B21\uFF08\u672C\u673A\uFF09" + date(t2.next_due) : "")));
-      row.append(el("p", "materials-help", (t2.created_by === "agent" ? "\u966A\u4F34\u8005\u5B89\u6392 \xB7 " : "") + (t2.execution_mode === "wake" ? "\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005" : "\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005") + (t2.notify ? " \xB7 \u5B8C\u6210\u540E\u5524\u9192" : "")));
+      row.append(el("p", "task-state", (t2.paused ? t("\u4EFB\u52A1\u5DF2\u6682\u505C") + " \xB7 " : "") + (last ? (statusNames()[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : t("\u5C1A\u672A\u6267\u884C"))));
+      if (t2.schedule.kind !== "once") row.append(el("p", "materials-help", (t2.schedule.kind === "daily" ? t("\u6BCF\u5929") : "\u6BCF\u5468" + "\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D"[t2.schedule.weekday]) + " " + t2.schedule.time + " \xB7 " + t2.schedule.timezone + (t2.next_due && !t2.paused ? " \xB7 " + t("\u4E0B\u6B21\uFF08\u672C\u673A\uFF09") + date(t2.next_due) : "")));
+      row.append(el("p", "materials-help", (t2.created_by === "agent" ? t("\u966A\u4F34\u8005\u5B89\u6392") + " \xB7 " : "") + (t2.execution_mode === "wake" ? t("\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005") : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005")) + (t2.notify ? " \xB7 " + t("\u5B8C\u6210\u540E\u5524\u9192") : "")));
       if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
       const actions = el("div", "task-actions");
       if (busy5) {
         const active = histories.find((r) => pending4(r.status));
-        actions.append(button2(active.status === "running" ? "\u505C\u6B62" : "\u53D6\u6D88\u5B89\u6392", async () => {
+        actions.append(button2(active.status === "running" ? t("\u505C\u6B62") : t("\u53D6\u6D88\u5B89\u6392"), async () => {
           await request7("/cancel", { id: active.id });
           await refresh();
         }));
       } else if (!t2.paused) {
-        actions.append(button2("\u7ACB\u5373\u6267\u884C", () => runAgain(t2)), button2("\u5B9A\u65F6\u6267\u884C", () => {
+        actions.append(button2(t("\u7ACB\u5373\u6267\u884C"), () => runAgain(t2)), button2(t("\u5B9A\u65F6\u6267\u884C"), () => {
           if (row.querySelector(".task-schedule")) return;
           const area = el("div", "task-schedule"), input = el("input");
           input.type = "datetime-local";
-          input.setAttribute("aria-label", "\u4EFB\u52A1\u6267\u884C\u65F6\u95F4\uFF08\u672C\u673A\u65F6\u533A\uFF09");
-          const hint = el("p", "materials-help", "\u53EA\u5B89\u6392\u8FD9\u4E00\u6B21\u3002\u9700\u8981\u53CD\u590D\u6267\u884C\uFF08\u6BCF\u5929/\u6BCF\u5468\uFF09\uFF1A\u70B9\u300C\u7F16\u8F91\u300D\u2192 \u6267\u884C\u65B9\u5F0F\u9009\u300C\u6BCF\u5929\u300D\u6216\u300C\u6BCF\u5468\u300D\u3002");
+          input.setAttribute("aria-label", t("\u4EFB\u52A1\u6267\u884C\u65F6\u95F4\uFF08\u672C\u673A\u65F6\u533A\uFF09"));
+          const hint = el("p", "materials-help", t("\u53EA\u5B89\u6392\u8FD9\u4E00\u6B21\u3002\u9700\u8981\u53CD\u590D\u6267\u884C\uFF08\u6BCF\u5929/\u6BCF\u5468\uFF09\uFF1A\u70B9\u300C\u7F16\u8F91\u300D\u2192 \u6267\u884C\u65B9\u5F0F\u9009\u300C\u6BCF\u5929\u300D\u6216\u300C\u6BCF\u5468\u300D\u3002"));
           hint.style.flexBasis = "100%";
-          area.append(input, button2("\u5B89\u6392", async () => {
+          area.append(input, button2(t("\u5B89\u6392"), async () => {
             const when = new Date(input.value).getTime();
             if (!Number.isFinite(when) || when <= Date.now()) throw new Error("\u8BF7\u9009\u62E9\u5C06\u6765\u7684\u6267\u884C\u65F6\u95F4");
             await runAgain(t2, when);
-          }), button2("\u53D6\u6D88", () => area.remove()), hint);
+          }), button2(t("\u53D6\u6D88"), () => area.remove()), hint);
           row.append(area);
         }));
       }
-      actions.append(button2(t2.paused ? "\u6062\u590D\u4EFB\u52A1" : "\u6682\u505C\u4EFB\u52A1", async () => {
+      actions.append(button2(t2.paused ? t("\u6062\u590D\u4EFB\u52A1") : t("\u6682\u505C\u4EFB\u52A1"), async () => {
         await request7("/pause", { id: t2.id, expected_version: t2.version, paused: !t2.paused });
         await refresh();
       }));
-      actions.append(button2("\u7F16\u8F91", () => newTask({ edit: t2 })));
-      if (!busy5) actions.append(button2("\u5F52\u6863", async () => {
+      actions.append(button2(t("\u7F16\u8F91"), () => newTask({ edit: t2 })));
+      if (!busy5) actions.append(button2(t("\u5F52\u6863"), async () => {
         await request7("/archive", { id: t2.id });
         await refresh();
       }));
-      if (last) actions.append(button2("\u67E5\u770B\u8BB0\u5F55", () => showRun(last.id)));
+      if (last) actions.append(button2(t("\u67E5\u770B\u8BB0\u5F55"), () => showRun(last.id)));
       row.append(actions);
       if (histories.length > 1) {
         const details = el("details", "task-history"), summary = el("summary", "", histories.length + " \u6B21\u6267\u884C");
         details.append(summary);
-        for (const r of histories) details.append(button2(date(r.created_at) + " \xB7 " + statusNames[r.status], () => showRun(r.id)));
+        for (const r of histories) details.append(button2(date(r.created_at) + " \xB7 " + statusNames()[r.status], () => showRun(r.id)));
         row.append(details);
       }
       box.append(row);
@@ -23889,36 +24792,36 @@ ${md2}
       d.append(el("summary", "", archived.length + " \u4E2A\u5DF2\u5F52\u6863\u4EFB\u52A1"));
       for (const t2 of archived) {
         const row = el("div", "task-actions");
-        row.append(el("span", "", t2.title), button2("\u6062\u590D", async () => {
+        row.append(el("span", "", t2.title), button2(t("\u6062\u590D"), async () => {
           await request7("/archive", { id: t2.id, archived: false });
           await refresh();
         }));
         const last = runs.find((r) => r.task_id === t2.id);
-        if (last) row.append(button2("\u8BB0\u5F55", () => showRun(last.id)));
+        if (last) row.append(button2(t("\u8BB0\u5F55"), () => showRun(last.id)));
         d.append(row);
       }
       box.append(d);
     }
-    if (!tasks.length) box.append(el("p", "materials-empty", "\u7559\u4E0B\u4E00\u4EF6\u60F3\u505A\u7684\u4E8B\uFF1A\u67E5\u8D44\u6599\u3001\u8BFB\u4E00\u7AE0\u4E66\uFF0C\u6216\u51C6\u5907\u4E00\u4EFD\u62A5\u544A\u3002\u4F60\u7EE7\u7EED\u5199\uFF0C\u6210\u679C\u7A0D\u540E\u5728\u8FD9\u91CC\u7B49\u4F60\u3002"));
+    if (!tasks.length) box.append(el("p", "materials-empty", t("\u7559\u4E0B\u4E00\u4EF6\u60F3\u505A\u7684\u4E8B\uFF1A\u67E5\u8D44\u6599\u3001\u8BFB\u4E00\u7AE0\u4E66\uFF0C\u6216\u51C6\u5907\u4E00\u4EFD\u62A5\u544A\u3002\u4F60\u7EE7\u7EED\u5199\uFF0C\u6210\u679C\u7A0D\u540E\u5728\u8FD9\u91CC\u7B49\u4F60\u3002")));
     const unread = runs.filter((r) => r.status === "completed" && !r.seen).length;
     $("#taskUnread").textContent = unread ? String(unread) : "";
     $("#referencesBtn").classList.toggle("has-task-results", unread > 0);
-    $("#referencesBtn").title = unread ? "\u8D44\u6599\u4E0E\u4EFB\u52A1 \xB7 " + unread + " \u4EFD\u65B0\u6210\u679C" : "\u8FD9\u7BC7\u7684\u8D44\u6599\u4E0E\u4EFB\u52A1";
+    $("#referencesBtn").title = unread ? "\u8D44\u6599\u4E0E\u4EFB\u52A1 \xB7 " + unread + " \u4EFD\u65B0\u6210\u679C" : t("\u8FD9\u7BC7\u7684\u8D44\u6599\u4E0E\u4EFB\u52A1");
     $("#agreementTaskCount").textContent = tasks.filter((t2) => !t2.archived).length + " \u4E2A\u4EFB\u52A1 \u2192";
     renderFermentSection(box);
   }
   var fermentData = null;
   var fermentOpen = false;
-  var fermentOutcome = {
-    attribution_rejected: "\u5F52\u5C5E\u6838\u5BF9\u672A\u901A\u8FC7\uFF1A\u672A\u5C06\u8FD9\u6761\u8054\u60F3\u5E26\u56DE",
-    session_changed: "\u4F1A\u8BDD\u5DF2\u53D8\u5316\uFF1A\u672C\u8F6E\u8054\u60F3\u672A\u6295\u9012",
-    generated: "\u751F\u6210\u4E86\u8054\u60F3",
-    no_association: "\u6682\u65E0\u8054\u60F3\uFF1A\u8FD9\u6B21\u6CA1\u6709\u53D1\u73B0\u503C\u5F97\u5E26\u56DE\u7684\u65B0\u8054\u7CFB",
-    quote_rejected: "\u5F15\u7528\u6821\u9A8C\u672A\u901A\u8FC7\uFF1A\u5F15\u7528\u672A\u80FD\u5BF9\u5E94\u672C\u8F6E\u539F\u6587\uFF0C\u8054\u60F3\u672A\u5C55\u793A",
-    invalid_output: "\u6267\u884C\u5931\u8D25\uFF1A\u6A21\u578B\u8FD4\u56DE\u683C\u5F0F\u4E0D\u5B8C\u6574\u6216\u5185\u5BB9\u4E0D\u7B26\u5408\u8981\u6C42",
-    failed: "\u6267\u884C\u5931\u8D25\uFF1A\u672C\u6B21\u672A\u80FD\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u6A21\u578B\u8FDE\u63A5\uFF1B\u540E\u53F0\u4F1A\u6309\u95F4\u9694\u518D\u8BD5",
-    unknown: "\u5DF2\u8FD0\u884C\uFF0C\u7ED3\u679C\u539F\u56E0\u672A\u8BB0\u5F55\uFF08\u65E7\u7248\u672C\u8BB0\u5F55\uFF09"
-  };
+  var fermentOutcome = () => ({
+    attribution_rejected: t("\u5F52\u5C5E\u6838\u5BF9\u672A\u901A\u8FC7\uFF1A\u672A\u5C06\u8FD9\u6761\u8054\u60F3\u5E26\u56DE"),
+    session_changed: t("\u4F1A\u8BDD\u5DF2\u53D8\u5316\uFF1A\u672C\u8F6E\u8054\u60F3\u672A\u6295\u9012"),
+    generated: t("\u751F\u6210\u4E86\u8054\u60F3"),
+    no_association: t("\u6682\u65E0\u8054\u60F3\uFF1A\u8FD9\u6B21\u6CA1\u6709\u53D1\u73B0\u503C\u5F97\u5E26\u56DE\u7684\u65B0\u8054\u7CFB"),
+    quote_rejected: t("\u5F15\u7528\u6821\u9A8C\u672A\u901A\u8FC7\uFF1A\u5F15\u7528\u672A\u80FD\u5BF9\u5E94\u672C\u8F6E\u539F\u6587\uFF0C\u8054\u60F3\u672A\u5C55\u793A"),
+    invalid_output: t("\u6267\u884C\u5931\u8D25\uFF1A\u6A21\u578B\u8FD4\u56DE\u683C\u5F0F\u4E0D\u5B8C\u6574\u6216\u5185\u5BB9\u4E0D\u7B26\u5408\u8981\u6C42"),
+    failed: t("\u6267\u884C\u5931\u8D25\uFF1A\u672C\u6B21\u672A\u80FD\u5B8C\u6210\uFF0C\u8BF7\u68C0\u67E5\u6A21\u578B\u8FDE\u63A5\uFF1B\u540E\u53F0\u4F1A\u6309\u95F4\u9694\u518D\u8BD5"),
+    unknown: t("\u5DF2\u8FD0\u884C\uFF0C\u7ED3\u679C\u539F\u56E0\u672A\u8BB0\u5F55\uFF08\u65E7\u7248\u672C\u8BB0\u5F55\uFF09")
+  });
   var fermentRequest = async (path = "", body2) => {
     const r = await apiFetch("/api/ferment" + path, body2 === void 0 ? {} : { method: "POST", body: JSON.stringify(body2) });
     const d = await r.json();
@@ -23927,7 +24830,7 @@ ${md2}
   };
   async function loadFermentBody(body2) {
     const scope = workspaceScope.capture({ document: false });
-    body2.replaceChildren(el("p", "materials-help", "\u8BFB\u53D6\u4E2D\u2026"));
+    body2.replaceChildren(el("p", "materials-help", t("\u8BFB\u53D6\u4E2D\u2026")));
     try {
       const data = await fermentRequest("?note_uid=" + encodeURIComponent(scope.noteUid));
       if (!scope.current()) return;
@@ -23938,82 +24841,82 @@ ${md2}
     }
     body2.replaceChildren();
     const cfg2 = fermentData.config, queue2 = fermentData.queue || [];
-    body2.append(el("p", "materials-help", "\u4F60\u79BB\u7EBF\u7684\u65F6\u5019\uFF0C\u540E\u53F0\u4F1A\u5B9A\u671F\u628A\u8FD9\u7BC7\u7684\u65E7\u601D\u8003\uFF08\u5386\u53F2\u5BF9\u8BDD\u3001\u7B14\u8BB0\u65E7\u6BB5\u3001\u7EA6\u5B9A\u4E0E\u8BB0\u5FC6\uFF09\u4E0E\u53EF\u9009\u7684\u7F51\u9875\u65B0\u8D44\u6599\u9759\u9ED8\u78B0\u649E\u3002\u78B0\u51FA\u6709\u636E\u53EF\u4F9D\u7684\u8054\u60F3\u65F6\u6392\u5165\u961F\u5217\uFF0C\u6700\u591A\u7559 5 \u6761\uFF1B\u4F60\u56DE\u6765\u540E\u4EE5\u7CFB\u7EDF\u4E8B\u4EF6\u8FDB\u5165\u4F1A\u8BDD\uFF0C\u966A\u4F34\u8005\u5728\u5408\u9002\u7684\u65F6\u673A\u81EA\u7136\u63D0\u8D77\u2014\u2014\u4E0D\u662F\u7528\u6237\u53D1\u8A00\uFF0C\u4E5F\u4E0D\u4F1A\u6539\u6B63\u6587\u3002\u6BCF\u5929\u6700\u591A\u5FAA\u73AF 3 \u6B21\u3001\u6295\u9012 1 \u6761\uFF1B\u53EA\u5728\u79BB\u7EBF\u534A\u5C0F\u65F6\u540E\u8FD0\u884C\u3002\u641C\u7D22\u7684\u67E5\u8BE2\u8BCD\u7531\u7B14\u8BB0\u5185\u5BB9\u63D0\u70BC\uFF0C\u4F1A\u53D1\u7ED9\u641C\u7D22\u670D\u52A1\u3002"));
+    body2.append(el("p", "materials-help", t("\u4F60\u79BB\u7EBF\u7684\u65F6\u5019\uFF0C\u540E\u53F0\u4F1A\u5B9A\u671F\u628A\u8FD9\u7BC7\u7684\u65E7\u601D\u8003\uFF08\u5386\u53F2\u5BF9\u8BDD\u3001\u7B14\u8BB0\u65E7\u6BB5\u3001\u7EA6\u5B9A\u4E0E\u8BB0\u5FC6\uFF09\u4E0E\u53EF\u9009\u7684\u7F51\u9875\u65B0\u8D44\u6599\u9759\u9ED8\u78B0\u649E\u3002\u78B0\u51FA\u6709\u636E\u53EF\u4F9D\u7684\u8054\u60F3\u65F6\u6392\u5165\u961F\u5217\uFF0C\u6700\u591A\u7559 5 \u6761\uFF1B\u4F60\u56DE\u6765\u540E\u4EE5\u7CFB\u7EDF\u4E8B\u4EF6\u8FDB\u5165\u4F1A\u8BDD\uFF0C\u966A\u4F34\u8005\u5728\u5408\u9002\u7684\u65F6\u673A\u81EA\u7136\u63D0\u8D77\u2014\u2014\u4E0D\u662F\u7528\u6237\u53D1\u8A00\uFF0C\u4E5F\u4E0D\u4F1A\u6539\u6B63\u6587\u3002\u6BCF\u5929\u6700\u591A\u5FAA\u73AF 3 \u6B21\u3001\u6295\u9012 1 \u6761\uFF1B\u53EA\u5728\u79BB\u7EBF\u534A\u5C0F\u65F6\u540E\u8FD0\u884C\u3002\u641C\u7D22\u7684\u67E5\u8BE2\u8BCD\u7531\u7B14\u8BB0\u5185\u5BB9\u63D0\u70BC\uFF0C\u4F1A\u53D1\u7ED9\u641C\u7D22\u670D\u52A1\u3002")));
     const history = fermentData.runs || [];
     if (history.length) {
-      body2.append(el("p", "materials-help", "\u4E0A\u6B21\u7ED3\u679C\uFF1A" + (fermentOutcome[history[0].outcome] || fermentOutcome.unknown)));
+      body2.append(el("p", "materials-help", t("\u4E0A\u6B21\u7ED3\u679C") + "\uFF1A" + (fermentOutcome()[history[0].outcome] || fermentOutcome().unknown)));
       const details = el("details", "task-history");
-      details.append(el("summary", "", "\u8FD0\u884C\u8BB0\u5F55\uFF08\u6700\u8FD1 20 \u6B21\uFF09"));
-      for (const run of history) details.append(el("p", "materials-help", date(run.started_at) + " \xB7 " + (fermentOutcome[run.outcome] || fermentOutcome.unknown)));
+      details.append(el("summary", "", t("\u8FD0\u884C\u8BB0\u5F55\uFF08\u6700\u8FD1 20 \u6B21\uFF09")));
+      for (const run of history) details.append(el("p", "materials-help", date(run.started_at) + " \xB7 " + (fermentOutcome()[run.outcome] || fermentOutcome().unknown)));
       body2.append(details);
     }
     if (!cfg2 || !cfg2.enabled) {
       const form = el("div", "task-actions");
       const interval = el("select");
-      interval.setAttribute("aria-label", "\u53D1\u9175\u95F4\u9694");
+      interval.setAttribute("aria-label", t("\u53D1\u9175\u95F4\u9694"));
       interval.style.flex = "0 1 9em";
-      for (const [v, label2] of [[2, "\u6BCF 2 \u5C0F\u65F6"], [6, "\u6BCF 6 \u5C0F\u65F6"], [12, "\u6BCF 12 \u5C0F\u65F6"], [24, "\u6BCF\u5929\u4E00\u6B21"]]) interval.append(new Option(label2, String(v)));
+      for (const [v, label2] of [[2, t("\u6BCF 2 \u5C0F\u65F6")], [6, t("\u6BCF 6 \u5C0F\u65F6")], [12, t("\u6BCF 12 \u5C0F\u65F6")], [24, t("\u6BCF\u5929\u4E00\u6B21")]]) interval.append(new Option(label2, String(v)));
       interval.value = "6";
       const web = el("input");
       web.type = "checkbox";
       web.id = "fermentWeb";
       web.checked = true;
       const webLabel = el("label", "", "");
-      webLabel.append(web, document.createTextNode(" \u7ED3\u5408\u7F51\u9875\u65B0\u8D44\u6599"));
+      webLabel.append(web, document.createTextNode(" " + t("\u7ED3\u5408\u7F51\u9875\u65B0\u8D44\u6599")));
       webLabel.style.flex = "0 1 auto";
       const model = el("select");
-      model.setAttribute("aria-label", "\u53D1\u9175\u6A21\u578B");
+      model.setAttribute("aria-label", t("\u53D1\u9175\u6A21\u578B"));
       model.style.flex = "1 1 12em";
       const effort = el("select");
-      effort.setAttribute("aria-label", "\u601D\u8003\u529B\u5EA6");
+      effort.setAttribute("aria-label", t("\u601D\u8003\u529B\u5EA6"));
       effort.style.flex = "0 1 7em";
       form.append(interval, webLabel, model, effort);
-      body2.append(form, button2("\u5F00\u542F\u540E\u53F0\u53D1\u9175", async () => {
+      body2.append(form, button2(t("\u5F00\u542F\u540E\u53F0\u53D1\u9175"), async () => {
         if (!model.value) throw new Error("\u8BF7\u9009\u62E9\u53D1\u9175\u6A21\u578B");
         await fermentRequest("", { note_uid: state.noteUid, enabled: true, interval_hours: Number(interval.value), web: web.checked, model: model.value, effort: effort.value });
-        showToast("\u540E\u53F0\u53D1\u9175\u5DF2\u5F00\u542F");
+        showToast(t("\u540E\u53F0\u53D1\u9175\u5DF2\u5F00\u542F"));
         await loadFermentBody(body2);
       }, ""));
-      body2.append(el("p", "materials-help", "\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 Google \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002"));
-      model.replaceChildren(new Option("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026", ""));
+      body2.append(el("p", "materials-help", t("\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 Google \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002")));
+      model.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026"), ""));
       try {
         const r = await apiFetch("/api/antigravity/models");
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "\u8BF7\u5148\u8FDE\u63A5 Google OAuth");
-        model.replaceChildren(new Option("\u9009\u62E9\u53D1\u9175\u6A21\u578B", ""));
+        model.replaceChildren(new Option(t("\u9009\u62E9\u53D1\u9175\u6A21\u578B"), ""));
         for (const m of d.models) model.add(new Option(m.name || m.id, m.id));
-        effort.replaceChildren(new Option("\u6A21\u578B\u9ED8\u8BA4", ""));
-        for (const level of d.models.find((x) => x.id === model.value)?.thinking_efforts || []) if (["low", "medium", "high"].includes(level)) effort.add(new Option({ low: "\u4F4E", medium: "\u4E2D", high: "\u9AD8" }[level], level));
+        effort.replaceChildren(new Option(t("\u6A21\u578B\u9ED8\u8BA4"), ""));
+        for (const level of d.models.find((x) => x.id === model.value)?.thinking_efforts || []) if (["low", "medium", "high"].includes(level)) effort.add(new Option({ low: t("\u4F4E"), medium: t("\u4E2D"), high: t("\u9AD8") }[level], level));
         model.addEventListener("change", () => {
-          effort.replaceChildren(new Option("\u6A21\u578B\u9ED8\u8BA4", ""));
-          for (const level of d.models.find((x) => x.id === model.value)?.thinking_efforts || []) if (["low", "medium", "high"].includes(level)) effort.add(new Option({ low: "\u4F4E", medium: "\u4E2D", high: "\u9AD8" }[level], level));
+          effort.replaceChildren(new Option(t("\u6A21\u578B\u9ED8\u8BA4"), ""));
+          for (const level of d.models.find((x) => x.id === model.value)?.thinking_efforts || []) if (["low", "medium", "high"].includes(level)) effort.add(new Option({ low: t("\u4F4E"), medium: t("\u4E2D"), high: t("\u9AD8") }[level], level));
         });
       } catch (e) {
-        model.replaceChildren(new Option("\u6A21\u578B\u5217\u8868\u8BFB\u53D6\u5931\u8D25", ""));
+        model.replaceChildren(new Option(t("\u6A21\u578B\u5217\u8868\u8BFB\u53D6\u5931\u8D25"), ""));
         body2.append(el("p", "task-error", e.message + "\uFF08\u5F00\u542F\u524D\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u8FDE\u63A5 Google \u8D26\u53F7\uFF09"));
       }
       return;
     }
-    const status2 = el("p", "materials-help", "\u5DF2\u5F00\u542F \xB7 " + (cfg2.interval_hours >= 24 ? "\u6BCF\u5929\u4E00\u6B21" : "\u6BCF " + cfg2.interval_hours + " \u5C0F\u65F6") + " \xB7 \u4ECA\u65E5\u5FAA\u73AF " + cfg2.cycles_today + "/3" + (cfg2.last_cycle_at ? " \xB7 \u4E0A\u6B21\u5FAA\u73AF " + date(cfg2.last_cycle_at) : " \xB7 \u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF") + (cfg2.web ? " \xB7 \u7ED3\u5408\u7F51\u9875\u8D44\u6599" : " \xB7 \u4E0D\u641C\u7F51\u9875"));
+    const status2 = el("p", "materials-help", t("\u5DF2\u5F00\u542F") + " \xB7 " + (cfg2.interval_hours >= 24 ? t("\u6BCF\u5929\u4E00\u6B21") : "\u6BCF " + cfg2.interval_hours + " \u5C0F\u65F6") + " \xB7 \u4ECA\u65E5\u5FAA\u73AF " + cfg2.cycles_today + "/3" + (cfg2.last_cycle_at ? " \xB7 \u4E0A\u6B21\u5FAA\u73AF " + date(cfg2.last_cycle_at) : " \xB7 " + t("\u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF")) + (cfg2.web ? " \xB7 " + t("\u7ED3\u5408\u7F51\u9875\u8D44\u6599") : " \xB7 " + t("\u4E0D\u641C\u7F51\u9875")));
     body2.append(status2);
-    body2.append(el("p", "materials-help", cfg2.running ? "\u6B63\u5728\u53D1\u9175\u2026" : !cfg2.connected ? "\u7B49\u5F85\u8FDE\u63A5 Google \u8D26\u53F7\u540E\u7EE7\u7EED\u3002" : "\u4E0B\u6B21\u6700\u65E9\u8FD0\u884C\uFF1A" + date(cfg2.next_cycle_at) + "\u3002\u9700\u4FDD\u6301\u5E94\u7528\u8FD0\u884C\uFF0C\u4E14\u672C\u7BC7\u81F3\u5C11\u534A\u5C0F\u65F6\u65E0\u6D3B\u52A8\uFF1B\u7EE7\u7EED\u4F7F\u7528\u672C\u7BC7\u4F1A\u63A8\u8FDF\u8FD0\u884C\u3002"));
+    body2.append(el("p", "materials-help", cfg2.running ? t("\u6B63\u5728\u53D1\u9175\u2026") : !cfg2.connected ? t("\u7B49\u5F85\u8FDE\u63A5 Google \u8D26\u53F7\u540E\u7EE7\u7EED\u3002") : "\u4E0B\u6B21\u6700\u65E9\u8FD0\u884C\uFF1A" + date(cfg2.next_cycle_at) + "\u3002\u9700\u4FDD\u6301\u5E94\u7528\u8FD0\u884C\uFF0C\u4E14\u672C\u7BC7\u81F3\u5C11\u534A\u5C0F\u65F6\u65E0\u6D3B\u52A8\uFF1B\u7EE7\u7EED\u4F7F\u7528\u672C\u7BC7\u4F1A\u63A8\u8FDF\u8FD0\u884C\u3002"));
     const actions = el("div", "task-actions");
-    actions.append(button2("\u5237\u65B0\u72B6\u6001", () => loadFermentBody(body2)));
-    actions.append(button2("\u505C\u6B62\u53D1\u9175", async () => {
-      if (!await askConfirm("\u505C\u6B62\u540E\u4E0D\u518D\u5FAA\u73AF\uFF0C\u5DF2\u6392\u961F\u7684\u8054\u60F3\u4FDD\u7559\u3002\u786E\u8BA4\u505C\u6B62\uFF1F")) return;
+    actions.append(button2(t("\u5237\u65B0\u72B6\u6001"), () => loadFermentBody(body2)));
+    actions.append(button2(t("\u505C\u6B62\u53D1\u9175"), async () => {
+      if (!await askConfirm(t("\u505C\u6B62\u540E\u4E0D\u518D\u5FAA\u73AF\uFF0C\u5DF2\u6392\u961F\u7684\u8054\u60F3\u4FDD\u7559\u3002\u786E\u8BA4\u505C\u6B62\uFF1F"))) return;
       await fermentRequest("", { note_uid: state.noteUid, enabled: false, interval_hours: cfg2.interval_hours, web: cfg2.web, model: cfg2.model, effort: cfg2.effort });
       await loadFermentBody(body2);
     }));
     body2.append(actions);
-    if (!queue2.length) body2.append(el("p", "materials-empty", history.length ? "\u5F53\u524D\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u8054\u60F3\uFF0C\u8FD0\u884C\u7ED3\u679C\u89C1\u4E0A\u65B9\u8BB0\u5F55\u3002" : "\u5C1A\u672A\u5F00\u59CB\u7B2C\u4E00\u6B21\u53D1\u9175\u3002\u8FBE\u5230\u4E0A\u65B9\u8FD0\u884C\u6761\u4EF6\u540E\uFF0C\u540E\u53F0\u4F1A\u5C1D\u8BD5\u5BFB\u627E\u8054\u60F3\u3002"));
+    if (!queue2.length) body2.append(el("p", "materials-empty", history.length ? t("\u5F53\u524D\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u8054\u60F3\uFF0C\u8FD0\u884C\u7ED3\u679C\u89C1\u4E0A\u65B9\u8BB0\u5F55\u3002") : t("\u5C1A\u672A\u5F00\u59CB\u7B2C\u4E00\u6B21\u53D1\u9175\u3002\u8FBE\u5230\u4E0A\u65B9\u8FD0\u884C\u6761\u4EF6\u540E\uFF0C\u540E\u53F0\u4F1A\u5C1D\u8BD5\u5BFB\u627E\u8054\u60F3\u3002")));
     for (const item of queue2) {
       const row = el("section", "task-item");
-      row.append(el("h3", "", item.title + (item.status === "delivered" ? "\uFF08\u5DF2\u63D0\u8D77\uFF09" : "\uFF08\u5F85\u63D0\u8D77\uFF09")));
+      row.append(el("h3", "", item.title + (item.status === "delivered" ? "\uFF08" + t("\u5DF2\u63D0\u8D77") + "\uFF09" : "\uFF08" + t("\u5F85\u63D0\u8D77") + "\uFF09")));
       row.append(el("p", "task-description", item.body));
-      row.append(el("p", "materials-help", "\u539F\u6587\u6765\u6E90\uFF1A" + ({ human: "\u4EBA\u7C7B\u6D88\u606F\uFF08\u8F6C\u8FF0\u4E0D\u7B49\u4E8E\u8BA4\u540C\uFF09", agent: "agent \u7684\u8868\u8FBE\uFF08\u4E0D\u4EE3\u8868\u7528\u6237\u8BA4\u540C\uFF09", unknown: "\u7B14\u8BB0\u6B63\u6587\uFF0C\u4F5C\u8005\u4E0D\u660E" }[item.source_role] || "\u65E7\u8BB0\u5F55\uFF0C\u4F5C\u8005\u672A\u6838\u5B9E") + "\n" + item.old_quote));
-      if (item.new_title) row.append(el("p", "materials-help", "\u65B0\u6750\u6599\uFF1A" + item.new_title + (item.new_url ? "\uFF08" + item.new_url + "\uFF09" : "")));
-      row.append(el("p", "materials-help", date(item.created_at) + (item.delivered_at ? " \xB7 \u6295\u9012\u4E8E " + date(item.delivered_at) : "")));
-      if (item.status === "queued") row.append(button2("\u5FFD\u7565\u8FD9\u6761", async () => {
+      row.append(el("p", "materials-help", t("\u539F\u6587\u6765\u6E90") + "\uFF1A" + ({ human: t("\u4EBA\u7C7B\u6D88\u606F\uFF08\u8F6C\u8FF0\u4E0D\u7B49\u4E8E\u8BA4\u540C\uFF09"), agent: t("agent \u7684\u8868\u8FBE\uFF08\u4E0D\u4EE3\u8868\u7528\u6237\u8BA4\u540C\uFF09"), unknown: t("\u7B14\u8BB0\u6B63\u6587\uFF0C\u4F5C\u8005\u4E0D\u660E") }[item.source_role] || t("\u65E7\u8BB0\u5F55\uFF0C\u4F5C\u8005\u672A\u6838\u5B9E")) + "\n" + item.old_quote));
+      if (item.new_title) row.append(el("p", "materials-help", t("\u65B0\u6750\u6599") + "\uFF1A" + item.new_title + (item.new_url ? "\uFF08" + item.new_url + "\uFF09" : "")));
+      row.append(el("p", "materials-help", date(item.created_at) + (item.delivered_at ? " \xB7 " + t("\u6295\u9012\u4E8E") + " " + date(item.delivered_at) : "")));
+      if (item.status === "queued") row.append(button2(t("\u5FFD\u7565\u8FD9\u6761"), async () => {
         await fermentRequest("/dismiss", { note_uid: state.noteUid, id: item.id });
         await loadFermentBody(body2);
       }));
@@ -24023,7 +24926,7 @@ ${md2}
   function renderFermentSection(box) {
     const details = el("details", "task-history");
     details.open = fermentOpen;
-    details.append(el("summary", "", "\u540E\u53F0\u53D1\u9175\uFF08\u79BB\u7EBF\u8BA4\u77E5\u5FAA\u73AF\uFF09"));
+    details.append(el("summary", "", t("\u540E\u53F0\u53D1\u9175\uFF08\u79BB\u7EBF\u8BA4\u77E5\u5FAA\u73AF\uFF09")));
     const body2 = el("div");
     details.append(body2);
     details.addEventListener("toggle", () => {
@@ -24072,7 +24975,7 @@ ${md2}
   async function showRun(rid) {
     switchView("run");
     openedRun = rid;
-    $("#taskRunView").replaceChildren(el("p", "materials-help", "\u6B63\u5728\u8BFB\u53D6\u6267\u884C\u8BB0\u5F55\u2026"));
+    $("#taskRunView").replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u6267\u884C\u8BB0\u5F55\u2026")));
     await updateRun(rid);
   }
   async function updateRun(rid) {
@@ -24086,40 +24989,40 @@ ${md2}
     runSignature = sig;
     const box = $("#taskRunView");
     box.replaceChildren();
-    box.append(button2("\u2190 \u8FD4\u56DE\u4EFB\u52A1", () => switchView("tasks")), el("h3", "task-run-title", r.task.title), el("p", "task-state", statusNames[r.status] + " \xB7 " + date(r.started_at || r.due_at)));
-    box.append(el("p", "materials-help", (r.task.execution_mode === "wake" ? "\u4E3B\u4F1A\u8BDD\u5524\u9192 \xB7 " : "\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005 \xB7 ") + "\u6A21\u578B\uFF1A" + r.task.model + (r.task.effort ? " \xB7 " + r.task.effort : "") + (r.snapshot ? " \xB7 \u7B14\u8BB0\u7248\u672C " + r.snapshot.version : "")));
-    box.append(el("p", "materials-help", (r.recoverable ? "\u8FDB\u5EA6\u5DF2\u4FDD\u5B58 \xB7 " : "") + "\u6A21\u578B\u8BF7\u6C42 " + r.round_count + "/" + r.task.max_rounds + " \xB7 \u5DE5\u5177 " + r.tool_count + "/16 \xB7 \u91CD\u8BD5 " + r.retry_count + " \xB7 \u5DF2\u8BB0\u5F55 " + Math.ceil(r.elapsed_ms / 1e3) + " \u79D2 / " + r.task.budget_ms / 6e4 + " \u5206\u949F"));
+    box.append(button2(t("\u2190 \u8FD4\u56DE\u4EFB\u52A1"), () => switchView("tasks")), el("h3", "task-run-title", r.task.title), el("p", "task-state", statusNames()[r.status] + " \xB7 " + date(r.started_at || r.due_at)));
+    box.append(el("p", "materials-help", (r.task.execution_mode === "wake" ? t("\u4E3B\u4F1A\u8BDD\u5524\u9192") + " \xB7 " : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005") + " \xB7 ") + t("\u6A21\u578B") + "\uFF1A" + r.task.model + (r.task.effort ? " \xB7 " + r.task.effort : "") + (r.snapshot ? " \xB7 " + t("\u7B14\u8BB0\u7248\u672C") + " " + r.snapshot.version : "")));
+    box.append(el("p", "materials-help", (r.recoverable ? t("\u8FDB\u5EA6\u5DF2\u4FDD\u5B58") + " \xB7 " : "") + "\u6A21\u578B\u8BF7\u6C42 " + r.round_count + "/" + r.task.max_rounds + " \xB7 \u5DE5\u5177 " + r.tool_count + "/16 \xB7 \u91CD\u8BD5 " + r.retry_count + " \xB7 \u5DF2\u8BB0\u5F55 " + Math.ceil(r.elapsed_ms / 1e3) + " \u79D2 / " + r.task.budget_ms / 6e4 + " \u5206\u949F"));
     if (r.error) box.append(el("p", "task-error", r.error));
-    if (pending4(r.status) || r.recoverable) box.append(button2("\u505C\u6B62\u4EFB\u52A1", async () => {
+    if (pending4(r.status) || r.recoverable) box.append(button2(t("\u505C\u6B62\u4EFB\u52A1"), async () => {
       await request7("/cancel", { id: rid });
       runSignature = "";
       await updateRun(rid);
     }));
-    if (["awaiting_confirmation", "failed", "interrupted", "missed"].includes(r.status) && (r.recoverable || !r.started_at)) box.append(button2(r.recoverable ? "\u7EE7\u7EED\u6267\u884C" : "\u786E\u8BA4\u8865\u6267\u884C", async () => {
+    if (["awaiting_confirmation", "failed", "interrupted", "missed"].includes(r.status) && (r.recoverable || !r.started_at)) box.append(button2(r.recoverable ? t("\u7EE7\u7EED\u6267\u884C") : t("\u786E\u8BA4\u8865\u6267\u884C"), async () => {
       const uncertain = ["model_pending", "search_pending"].includes(r.phase);
-      if (uncertain && !await askConfirm("\u4E0A\u6B21\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u7684\u7ED3\u679C\u4E0D\u786E\u5B9A\uFF0C\u53EF\u80FD\u5DF2\u7ECF\u6D88\u8017\u989D\u5EA6\u3002\u7EE7\u7EED\u4F1A\u518D\u6B21\u8BF7\u6C42\uFF0C\u4F46\u4FDD\u7559\u5DF2\u5B8C\u6210\u7684\u9605\u8BFB\u8FDB\u5EA6\u3002\u786E\u8BA4\u7EE7\u7EED\uFF1F")) return;
+      if (uncertain && !await askConfirm(t("\u4E0A\u6B21\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u7684\u7ED3\u679C\u4E0D\u786E\u5B9A\uFF0C\u53EF\u80FD\u5DF2\u7ECF\u6D88\u8017\u989D\u5EA6\u3002\u7EE7\u7EED\u4F1A\u518D\u6B21\u8BF7\u6C42\uFF0C\u4F46\u4FDD\u7559\u5DF2\u5B8C\u6210\u7684\u9605\u8BFB\u8FDB\u5EA6\u3002\u786E\u8BA4\u7EE7\u7EED\uFF1F"))) return;
       await request7("/resume", { id: rid, confirm: uncertain });
       runSignature = "";
       await updateRun(rid);
     }));
     if (r.reference_id) {
-      box.append(button2("\u9605\u8BFB\u6210\u679C", () => openReference(r.reference_id)), button2("\u7EE7\u7EED\u7814\u7A76", () => newTask({ parent: r })));
+      box.append(button2(t("\u9605\u8BFB\u6210\u679C"), () => openReference(r.reference_id)), button2(t("\u7EE7\u7EED\u7814\u7A76"), () => newTask({ parent: r })));
     }
     if (r.related?.length) {
       const links = el("div", "task-lineage");
-      links.append(el("h4", "", "\u76F8\u5173\u7814\u7A76"));
-      for (const other of r.related) links.append(button2((other.id === r.previous_run_id ? "\u4E0A\u6B21\u6210\u679C" : other.id === r.task.parent_run_id ? "\u7814\u7A76\u8D77\u70B9" : "\u540E\u7EED\u7814\u7A76") + " \xB7 " + other.title, () => showRun(other.id)));
+      links.append(el("h4", "", t("\u76F8\u5173\u7814\u7A76")));
+      for (const other of r.related) links.append(button2((other.id === r.previous_run_id ? t("\u4E0A\u6B21\u6210\u679C") : other.id === r.task.parent_run_id ? t("\u7814\u7A76\u8D77\u70B9") : t("\u540E\u7EED\u7814\u7A76")) + " \xB7 " + other.title, () => showRun(other.id)));
       box.append(links);
     }
     if (r.previous_run_id && r.status === "completed") {
       const details = el("details", "task-history"), body2 = el("div", "task-diff");
-      details.append(el("summary", "", "\u4E0E\u4E0A\u6B21\u6210\u679C\u5BF9\u7167"), body2);
+      details.append(el("summary", "", t("\u4E0E\u4E0A\u6B21\u6210\u679C\u5BF9\u7167")), body2);
       box.append(details);
       let requested = false;
       details.addEventListener("toggle", async () => {
         if (!details.open || requested) return;
         requested = true;
-        body2.textContent = "\u6B63\u5728\u8BFB\u53D6\u2026";
+        body2.textContent = t("\u6B63\u5728\u8BFB\u53D6\u2026");
         try {
           const previous = await request7("/run?id=" + encodeURIComponent(r.previous_run_id));
           if (!scope.current() || who !== identity5() || !details.isConnected) return;
@@ -24134,15 +25037,15 @@ ${md2}
     if (r.events.length) {
       const log = el("details", "task-history");
       log.append(el("summary", "", r.events.length + " \u6761\u8FD0\u884C\u8BB0\u5F55"));
-      for (const e of r.events) log.append(el("p", "materials-help", date(e.at) + " \xB7 " + e.label + (e.ok === false ? " \xB7 \u672A\u5B8C\u6210" : "")));
+      for (const e of r.events) log.append(el("p", "materials-help", date(e.at) + " \xB7 " + e.label + (e.ok === false ? " \xB7 " + t("\u672A\u5B8C\u6210") : "")));
       box.append(log);
     }
     if (r.report) {
       const report = el("article", "chat-markdown task-report");
       report.innerHTML = renderChatMarkdown(r.report);
       box.append(report);
-      if (r.status !== "completed") box.append(el("p", "materials-help", "\u8FD9\u662F\u672A\u5B8C\u6210\u5185\u5BB9\uFF0C\u4E0D\u4EE3\u8868\u4EFB\u52A1\u5DF2\u5B8C\u6210\u3002"));
-      box.append(button2("\u4E0B\u8F7D Markdown", () => download(r.task.title, r.report)));
+      if (r.status !== "completed") box.append(el("p", "materials-help", t("\u8FD9\u662F\u672A\u5B8C\u6210\u5185\u5BB9\uFF0C\u4E0D\u4EE3\u8868\u4EFB\u52A1\u5DF2\u5B8C\u6210\u3002")));
+      box.append(button2(t("\u4E0B\u8F7D Markdown"), () => download(r.task.title, r.report)));
     }
     if (r.status === "completed" && !r.seen) {
       await request7("/seen", { id: rid });
@@ -24172,7 +25075,7 @@ ${md2}
     box.append(actions);
     actions._referenceSources = [{ id: ref.id, title: ref.title, chapter: 0, block: 0 }];
     offerReplyAppend(actions, r.report, { localIcons: true });
-    actions.append(button2("\u4E0B\u8F7D", () => download(ref.title, r.report)), button2("\u7EE7\u7EED\u7814\u7A76", () => newTask({ parent: r })), button2("\u6267\u884C\u8BB0\u5F55", () => showRun(r.id)), button2("\u8D44\u6599\u5217\u8868", () => switchView("materials")));
+    actions.append(button2(t("\u4E0B\u8F7D"), () => download(ref.title, r.report)), button2(t("\u7EE7\u7EED\u7814\u7A76"), () => newTask({ parent: r })), button2(t("\u6267\u884C\u8BB0\u5F55"), () => showRun(r.id)), button2(t("\u8D44\u6599\u5217\u8868"), () => switchView("materials")));
     if (!r.seen) {
       await request7("/seen", { id: r.id });
       const cached = runs.find((x) => x.id === r.id);
@@ -24255,6 +25158,11 @@ ${md2}
       open("tasks");
     });
     bindTaskForm(() => switchView("tasks"));
+    document.addEventListener("alongside:locale", () => {
+      renderMaterials();
+      renderTasks();
+      if (!$("#skillsListView").hidden) loadSkillLibrary();
+    });
     const width = (value) => {
       const w = Math.max(300, Math.min(Number(value) || 380, Math.min(760, innerWidth * 0.58)));
       document.documentElement.style.setProperty("--materials-width", w + "px");
@@ -24322,7 +25230,7 @@ ${md2}
   var timer;
   var loading = false;
   var nasPrefill = false;
-  var date2 = (t2) => t2 ? new Date(t2).toLocaleString("zh-CN") : "\u5C1A\u65E0\u6210\u529F\u526F\u672C";
+  var date2 = (at) => at ? new Date(at).toLocaleString(locale()) : t("\u5C1A\u65E0\u6210\u529F\u526F\u672C");
   async function call(path = "", body2) {
     const r = await apiFetch("/api/backups" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
     const d = await r.json();
@@ -24341,11 +25249,11 @@ ${md2}
     try {
       const d = await call();
       if (!dialog.open) return;
-      $("#backupToggle").textContent = d.enabled ? "\u81EA\u52A8\u5907\u4EFD\uFF1A\u5DF2\u5F00\u542F" : "\u5F00\u542F\u81EA\u52A8\u5907\u4EFD";
+      $("#backupToggle").textContent = d.enabled ? t("\u81EA\u52A8\u5907\u4EFD\uFF1A\u5DF2\u5F00\u542F") : t("\u5F00\u542F\u81EA\u52A8\u5907\u4EFD");
       $("#backupToggle").setAttribute("aria-pressed", String(d.enabled));
       $("#backupRun").disabled = d.running;
-      $("#backupRun").textContent = d.running ? "\u5907\u4EFD\u4E0E\u6821\u9A8C\u4E2D\u2026" : "\u7ACB\u5373\u5907\u4EFD";
-      $("#backupSummary").innerHTML = '<section class="backup-status"><strong>\u672C\u673A\u526F\u672C</strong><p>' + esc(date2(d.local?.createdAt)) + "</p><p>\u6700\u8FD1\u68C0\u67E5\uFF1A" + esc(date2(d.checkedAt)) + (d.local?.unchanged ? " \xB7 \u5185\u5BB9\u672A\u53D8\uFF0C\u6CBF\u7528\u5DF2\u6821\u9A8C\u526F\u672C" : "") + "</p><p>" + esc(d.localDir) + "</p>" + (d.error ? '<p class="backup-error">' + esc(d.error) + "</p>" : "") + '</section><section class="backup-status"><strong>NAS \u526F\u672C</strong><p>' + esc(d.nasConfigured ? date2(d.nas?.createdAt) : "\u5C1A\u672A\u914D\u7F6E\uFF0C\u5728\u4E0B\u65B9\u201CNAS \u526F\u672C\u8BBE\u7F6E\u201D\u586B\u5199\u6302\u8F7D\u8DEF\u5F84") + "</p>" + (d.nasDir ? "<p>" + esc(d.nasDir) + "</p>" : "") + (d.nasError ? '<p class="backup-error">' + esc(d.nasError) + "\uFF08\u672C\u673A\u526F\u672C\u4E0D\u53D7\u5F71\u54CD\uFF09</p>" : "") + "</section>";
+      $("#backupRun").textContent = d.running ? t("\u5907\u4EFD\u4E0E\u6821\u9A8C\u4E2D\u2026") : t("\u7ACB\u5373\u5907\u4EFD");
+      $("#backupSummary").innerHTML = '<section class="backup-status"><strong>' + t("\u672C\u673A\u526F\u672C") + "</strong><p>" + esc(date2(d.local?.createdAt)) + "</p><p>\u6700\u8FD1\u68C0\u67E5\uFF1A" + esc(date2(d.checkedAt)) + (d.local?.unchanged ? " \xB7 " + t("\u5185\u5BB9\u672A\u53D8\uFF0C\u6CBF\u7528\u5DF2\u6821\u9A8C\u526F\u672C") : "") + "</p><p>" + esc(d.localDir) + "</p>" + (d.error ? '<p class="backup-error">' + esc(d.error) + "</p>" : "") + '</section><section class="backup-status"><strong>' + t("NAS \u526F\u672C") + "</strong><p>" + esc(d.nasConfigured ? date2(d.nas?.createdAt) : t("\u5C1A\u672A\u914D\u7F6E\uFF0C\u5728\u4E0B\u65B9\u201CNAS \u526F\u672C\u8BBE\u7F6E\u201D\u586B\u5199\u6302\u8F7D\u8DEF\u5F84")) + "</p>" + (d.nasDir ? "<p>" + esc(d.nasDir) + "</p>" : "") + (d.nasError ? '<p class="backup-error">' + esc(d.nasError) + t("\uFF08\u672C\u673A\u526F\u672C\u4E0D\u53D7\u5F71\u54CD\uFF09") + "</p>" : "") + "</section>";
       if (nasPrefill) {
         nasPrefill = false;
         $("#nasDirInput").value = d.nasDir || "";
@@ -24354,9 +25262,9 @@ ${md2}
       }
       const staleBridge = d.nasEnvLocked === void 0;
       $("#backupNasSave").disabled = staleBridge;
-      $("#nasHint").textContent = staleBridge ? "\u68C0\u6D4B\u5230\u6865\u63A5\u670D\u52A1\u4E3A\u65E7\u7248\u672C\uFF0C\u8BF7\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8\u56FE\u6807 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u518D\u914D\u7F6E NAS\u3002" : d.nasEnvLocked ? "NAS \u8DEF\u5F84\u5DF2\u7531\u670D\u52A1\u7AEF\u73AF\u5883\u53D8\u91CF\u6307\u5B9A\uFF0C\u6B64\u5904\u914D\u7F6E\u4E0D\u751F\u6548\u3002" : "Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002";
+      $("#nasHint").textContent = staleBridge ? t("\u68C0\u6D4B\u5230\u6865\u63A5\u670D\u52A1\u4E3A\u65E7\u7248\u672C\uFF0C\u8BF7\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8\u56FE\u6807 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u518D\u914D\u7F6E NAS\u3002") : d.nasEnvLocked ? t("NAS \u8DEF\u5F84\u5DF2\u7531\u670D\u52A1\u7AEF\u73AF\u5883\u53D8\u91CF\u6307\u5B9A\uFF0C\u6B64\u5904\u914D\u7F6E\u4E0D\u751F\u6548\u3002") : t("Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002");
       if (d.stateError) $("#backupSummary").insertAdjacentHTML("beforeend", '<p class="backup-error">' + esc(d.stateError) + "</p>");
-      $("#backupRecords").innerHTML = (d.records || []).map((r) => "<li>" + esc(date2(r.createdAt)) + " \xB7 " + esc(String(r.counts?.notes ?? "?")) + " \u7BC7\u7B14\u8BB0<br><code>" + esc(r.name) + "</code></li>").join("") || "<li>\u8FD8\u6CA1\u6709\u81EA\u52A8\u5907\u4EFD\u8BB0\u5F55\u3002\u7ACB\u5373\u5907\u4EFD\u5373\u53EF\u521B\u5EFA\u7B2C\u4E00\u4EFD\u3002</li>";
+      $("#backupRecords").innerHTML = (d.records || []).map((r) => "<li>" + esc(date2(r.createdAt)) + " \xB7 " + esc(String(r.counts?.notes ?? "?")) + " \u7BC7\u7B14\u8BB0<br><code>" + esc(r.name) + "</code></li>").join("") || "<li>" + t("\u8FD8\u6CA1\u6709\u81EA\u52A8\u5907\u4EFD\u8BB0\u5F55\u3002\u7ACB\u5373\u5907\u4EFD\u5373\u53EF\u521B\u5EFA\u7B2C\u4E00\u4EFD\u3002") + "</li>";
     } catch (e) {
       if (dialog.open) $("#backupSummary").textContent = e.message;
     } finally {
@@ -24376,29 +25284,30 @@ ${md2}
     });
   }
   function bindProtection() {
-    document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker">\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C</p><h2 id="backupTitle">\u6570\u636E\u4E0E\u5907\u4EFD</h2></div><button id="backupClose" aria-label="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD">\xD7</button></header>
-    <button id="backupAdminBack">\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3</button><p class="learning-muted">\u4EC5\u7BA1\u7406\u5458\u53EF\u7528\uFF0C\u5305\u542B\u6240\u6709\u7528\u6237\u7684\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002</p>
-    <div class="learning-actions"><button id="backupRun">\u7ACB\u5373\u5907\u4EFD</button><button id="backupToggle" aria-pressed="false">\u8BFB\u53D6\u4E2D\u2026</button></div>
-    <p class="learning-muted">\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002</p>
-    <div id="backupSummary" role="status">\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026</div>
-    <details id="backupNasBox"><summary>NAS \u526F\u672C\u8BBE\u7F6E</summary>
-      <label class="nas-field">\u5907\u4EFD\u76EE\u5F55\uFF08\u987B\u5728\u6302\u8F7D\u76D8\u7B26\u5185\uFF09<input id="nasDirInput" placeholder="\u4F8B\u5982 Z:\\alongside-backups" autocomplete="off" spellcheck="false"></label>
-      <label class="nas-field">\u6302\u8F7D\u70B9\uFF08Windows \u4E3A\u76D8\u7B26\u6839\uFF09<input id="nasMountInput" placeholder="\u4F8B\u5982 Z:\\" autocomplete="off" spellcheck="false"></label>
-      <label class="nas-field">\u7F51\u7EDC\u6765\u6E90<input id="nasSourceInput" placeholder="\u4F8B\u5982 \\\\192.168.0.203\\Files" autocomplete="off" spellcheck="false"></label>
-      <div class="learning-actions"><button id="backupNasSave">\u4FDD\u5B58 NAS \u8BBE\u7F6E</button></div>
-      <p class="learning-muted" id="nasHint">Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002</p>
+    document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker" data-i18n="\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C">\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C</p><h2 id="backupTitle" data-i18n="\u6570\u636E\u4E0E\u5907\u4EFD">\u6570\u636E\u4E0E\u5907\u4EFD</h2></div><button id="backupClose" aria-label="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD" data-i18n-aria="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD">\xD7</button></header>
+    <button id="backupAdminBack" data-i18n="\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3">\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3</button><p class="learning-muted" data-i18n="\u4EC5\u7BA1\u7406\u5458\u53EF\u7528\uFF0C\u5305\u542B\u6240\u6709\u7528\u6237\u7684\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002">\u4EC5\u7BA1\u7406\u5458\u53EF\u7528\uFF0C\u5305\u542B\u6240\u6709\u7528\u6237\u7684\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002</p>
+    <div class="learning-actions"><button id="backupRun" data-i18n="\u7ACB\u5373\u5907\u4EFD">\u7ACB\u5373\u5907\u4EFD</button><button id="backupToggle" aria-pressed="false" data-i18n="\u8BFB\u53D6\u4E2D\u2026">\u8BFB\u53D6\u4E2D\u2026</button></div>
+    <p class="learning-muted" data-i18n="\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002">\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002</p>
+    <div id="backupSummary" role="status" data-i18n="\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026">\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026</div>
+    <details id="backupNasBox"><summary data-i18n="NAS \u526F\u672C\u8BBE\u7F6E">NAS \u526F\u672C\u8BBE\u7F6E</summary>
+      <label class="nas-field"><span data-i18n="\u5907\u4EFD\u76EE\u5F55\uFF08\u987B\u5728\u6302\u8F7D\u76D8\u7B26\u5185\uFF09">\u5907\u4EFD\u76EE\u5F55\uFF08\u987B\u5728\u6302\u8F7D\u76D8\u7B26\u5185\uFF09</span><input id="nasDirInput" placeholder="\u4F8B\u5982 Z:\\alongside-backups" autocomplete="off" spellcheck="false"></label>
+      <label class="nas-field"><span data-i18n="\u6302\u8F7D\u70B9\uFF08Windows \u4E3A\u76D8\u7B26\u6839\uFF09">\u6302\u8F7D\u70B9\uFF08Windows \u4E3A\u76D8\u7B26\u6839\uFF09</span><input id="nasMountInput" placeholder="\u4F8B\u5982 Z:\\" autocomplete="off" spellcheck="false"></label>
+      <label class="nas-field"><span data-i18n="\u7F51\u7EDC\u6765\u6E90">\u7F51\u7EDC\u6765\u6E90</span><input id="nasSourceInput" placeholder="\u4F8B\u5982 \\\\192.168.0.203\\Files" autocomplete="off" spellcheck="false"></label>
+      <div class="learning-actions"><button id="backupNasSave" data-i18n="\u4FDD\u5B58 NAS \u8BBE\u7F6E">\u4FDD\u5B58 NAS \u8BBE\u7F6E</button></div>
+      <p class="learning-muted" id="nasHint" data-i18n="Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002">Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002</p>
     </details>
-    <details id="migrateBox"><summary>\u8FC1\u79FB\u5230\u53E6\u4E00\u53F0\u8BBE\u5907\uFF08\u5BFC\u51FA / \u5BFC\u5165\u6574\u5305\uFF09</summary>
-      <p class="learning-muted">\u5BFC\u51FA = \u5F53\u524D\u5168\u90E8\u6570\u636E\uFF08\u6240\u6709\u7528\u6237\u7684\u7B14\u8BB0\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u56FE\u7247\uFF09\u6253\u5305\u4E3A\u4E00\u4EFD\u5DF2\u6821\u9A8C\u5FEB\u7167\uFF0C\u6210\u5458\u4EE4\u724C\u4E0D\u968F\u5305\uFF08\u6362\u673A\u540E\u540C\u540D\u91CD\u5EFA\u8D26\u53F7\u5E76\u91CD\u53D1\uFF09\u3002\u5BFC\u5165 = \u5148\u6821\u9A8C\u51FA\u62A5\u544A\u4E0D\u52A8\u6570\u636E\uFF0C\u786E\u8BA4\u540E\u6682\u5B58\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u81EA\u52A8\u6536\u7F16\uFF1B\u6536\u7F16\u524D\u65E7\u5E93\u4E0E\u56FE\u7247\u4F1A\u6574\u4F53\u5907\u4EFD\u3002\u8FC1\u79FB\u524D\u5148\u505C\u6389\u65E7\u8BBE\u5907\u4E0A\u7684\u5E76\u80A9\uFF0C\u907F\u514D\u4EFB\u52A1\u53CC\u8DD1\u3002NAS/TLS \u7B49\u90E8\u7F72\u914D\u7F6E\u4E0E\u6D4F\u89C8\u5668\u91CC\u7684\u6A21\u578B\u8BBE\u7F6E\u4E0D\u968F\u5305\u8FC1\u79FB\u3002</p>
-      <div class="learning-actions"><button id="migrateExport">\u5BFC\u51FA\u8FC1\u79FB\u5305</button></div>
-      <p class="learning-muted" id="migrateExportOut">\u9ED8\u8BA4\u5BFC\u51FA\u5230\u6570\u636E\u76EE\u5F55\u7684 migrate-export \u6587\u4EF6\u5939\u3002</p>
-      <label class="nas-field">\u8FC1\u79FB\u5305\u76EE\u5F55\uFF08\u5FEB\u7167\u6587\u4EF6\u5939\u8DEF\u5F84\uFF0C\u542B manifest.json\uFF09<input id="migrateImportInput" placeholder="\u628A\u5BFC\u51FA\u7684\u5FEB\u7167\u6587\u4EF6\u5939\u62F7\u5230\u672C\u673A\u540E\u586B\u5B83\u7684\u8DEF\u5F84" autocomplete="off" spellcheck="false"></label>
-      <div class="learning-actions"><button id="migrateVerify">\u6821\u9A8C\u5E76\u51FA\u62A5\u544A</button><button id="migrateImport" disabled>\u786E\u8BA4\u6682\u5B58\uFF08\u91CD\u542F\u540E\u6536\u7F16\uFF09</button></div>
+    <details id="migrateBox"><summary data-i18n="\u8FC1\u79FB\u5230\u53E6\u4E00\u53F0\u8BBE\u5907\uFF08\u5BFC\u51FA / \u5BFC\u5165\u6574\u5305\uFF09">\u8FC1\u79FB\u5230\u53E6\u4E00\u53F0\u8BBE\u5907\uFF08\u5BFC\u51FA / \u5BFC\u5165\u6574\u5305\uFF09</summary>
+      <p class="learning-muted" data-i18n="\u5BFC\u51FA = \u5F53\u524D\u5168\u90E8\u6570\u636E\uFF08\u6240\u6709\u7528\u6237\u7684\u7B14\u8BB0\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u56FE\u7247\uFF09\u6253\u5305\u4E3A\u4E00\u4EFD\u5DF2\u6821\u9A8C\u5FEB\u7167\uFF0C\u6210\u5458\u4EE4\u724C\u4E0D\u968F\u5305\uFF08\u6362\u673A\u540E\u540C\u540D\u91CD\u5EFA\u8D26\u53F7\u5E76\u91CD\u53D1\uFF09\u3002\u5BFC\u5165 = \u5148\u6821\u9A8C\u51FA\u62A5\u544A\u4E0D\u52A8\u6570\u636E\uFF0C\u786E\u8BA4\u540E\u6682\u5B58\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u81EA\u52A8\u6536\u7F16\uFF1B\u6536\u7F16\u524D\u65E7\u5E93\u4E0E\u56FE\u7247\u4F1A\u6574\u4F53\u5907\u4EFD\u3002\u8FC1\u79FB\u524D\u5148\u505C\u6389\u65E7\u8BBE\u5907\u4E0A\u7684\u5E76\u80A9\uFF0C\u907F\u514D\u4EFB\u52A1\u53CC\u8DD1\u3002NAS/TLS \u7B49\u90E8\u7F72\u914D\u7F6E\u4E0E\u6D4F\u89C8\u5668\u91CC\u7684\u6A21\u578B\u8BBE\u7F6E\u4E0D\u968F\u5305\u8FC1\u79FB\u3002">\u5BFC\u51FA = \u5F53\u524D\u5168\u90E8\u6570\u636E\uFF08\u6240\u6709\u7528\u6237\u7684\u7B14\u8BB0\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u56FE\u7247\uFF09\u6253\u5305\u4E3A\u4E00\u4EFD\u5DF2\u6821\u9A8C\u5FEB\u7167\uFF0C\u6210\u5458\u4EE4\u724C\u4E0D\u968F\u5305\uFF08\u6362\u673A\u540E\u540C\u540D\u91CD\u5EFA\u8D26\u53F7\u5E76\u91CD\u53D1\uFF09\u3002\u5BFC\u5165 = \u5148\u6821\u9A8C\u51FA\u62A5\u544A\u4E0D\u52A8\u6570\u636E\uFF0C\u786E\u8BA4\u540E\u6682\u5B58\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u81EA\u52A8\u6536\u7F16\uFF1B\u6536\u7F16\u524D\u65E7\u5E93\u4E0E\u56FE\u7247\u4F1A\u6574\u4F53\u5907\u4EFD\u3002\u8FC1\u79FB\u524D\u5148\u505C\u6389\u65E7\u8BBE\u5907\u4E0A\u7684\u5E76\u80A9\uFF0C\u907F\u514D\u4EFB\u52A1\u53CC\u8DD1\u3002NAS/TLS \u7B49\u90E8\u7F72\u914D\u7F6E\u4E0E\u6D4F\u89C8\u5668\u91CC\u7684\u6A21\u578B\u8BBE\u7F6E\u4E0D\u968F\u5305\u8FC1\u79FB\u3002</p>
+      <div class="learning-actions"><button id="migrateExport" data-i18n="\u5BFC\u51FA\u8FC1\u79FB\u5305">\u5BFC\u51FA\u8FC1\u79FB\u5305</button></div>
+      <p class="learning-muted" id="migrateExportOut" data-i18n="\u9ED8\u8BA4\u5BFC\u51FA\u5230\u6570\u636E\u76EE\u5F55\u7684 migrate-export \u6587\u4EF6\u5939\u3002">\u9ED8\u8BA4\u5BFC\u51FA\u5230\u6570\u636E\u76EE\u5F55\u7684 migrate-export \u6587\u4EF6\u5939\u3002</p>
+      <label class="nas-field"><span data-i18n="\u8FC1\u79FB\u5305\u76EE\u5F55\uFF08\u5FEB\u7167\u6587\u4EF6\u5939\u8DEF\u5F84\uFF0C\u542B manifest.json\uFF09">\u8FC1\u79FB\u5305\u76EE\u5F55\uFF08\u5FEB\u7167\u6587\u4EF6\u5939\u8DEF\u5F84\uFF0C\u542B manifest.json\uFF09</span><input id="migrateImportInput" placeholder="\u628A\u5BFC\u51FA\u7684\u5FEB\u7167\u6587\u4EF6\u5939\u62F7\u5230\u672C\u673A\u540E\u586B\u5B83\u7684\u8DEF\u5F84" autocomplete="off" spellcheck="false"></label>
+      <div class="learning-actions"><button id="migrateVerify" data-i18n="\u6821\u9A8C\u5E76\u51FA\u62A5\u544A">\u6821\u9A8C\u5E76\u51FA\u62A5\u544A</button><button id="migrateImport" disabled data-i18n="\u786E\u8BA4\u6682\u5B58\uFF08\u91CD\u542F\u540E\u6536\u7F16\uFF09">\u786E\u8BA4\u6682\u5B58\uFF08\u91CD\u542F\u540E\u6536\u7F16\uFF09</button></div>
       <p class="learning-muted" id="migrateOut"></p>
     </details>
-    <details><summary>\u672C\u673A\u5907\u4EFD\u8BB0\u5F55</summary><ol id="backupRecords" class="backup-records"></ol></details>
-    <details><summary>\u5982\u4F55\u5B89\u5168\u6062\u590D</summary><p class="learning-muted">\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002</p><p class="learning-muted">\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A<br><code>node scripts/backup-data.js verify "\u5FEB\u7167\u76EE\u5F55"</code><br><code>node scripts/backup-data.js prepare "\u5FEB\u7167\u76EE\u5F55" "\u5168\u65B0\u7684\u6062\u590D\u76EE\u5F55"</code></p><p class="learning-muted">\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002\u5B8C\u6574\u64CD\u4F5C\u548C\u9650\u5236\u89C1\u9879\u76EE\u6587\u6863 <code>docs/data-protection.md</code>\u3002</p></details></dialog>`);
+    <details><summary data-i18n="\u672C\u673A\u5907\u4EFD\u8BB0\u5F55">\u672C\u673A\u5907\u4EFD\u8BB0\u5F55</summary><ol id="backupRecords" class="backup-records"></ol></details>
+    <details><summary data-i18n="\u5982\u4F55\u5B89\u5168\u6062\u590D">\u5982\u4F55\u5B89\u5168\u6062\u590D</summary><p class="learning-muted" data-i18n="\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002">\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002</p><p class="learning-muted"><span data-i18n="\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A">\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A</span><br><code>node scripts/backup-data.js verify "\u5FEB\u7167\u76EE\u5F55"</code><br><code>node scripts/backup-data.js prepare "\u5FEB\u7167\u76EE\u5F55" "\u5168\u65B0\u7684\u6062\u590D\u76EE\u5F55"</code></p><p class="learning-muted"><span data-i18n="\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002">\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002</span>\u5B8C\u6574\u64CD\u4F5C\u548C\u9650\u5236\u89C1\u9879\u76EE\u6587\u6863 <code>docs/data-protection.md</code>\u3002</p></details></dialog>`);
     dialog = $("#backupDialog");
+    document.addEventListener("alongside:locale", refresh2);
     $("#backupAdminBack").onclick = () => {
       dialog.close();
       window.dispatchEvent(new Event("alongside:admin-back"));
@@ -24436,7 +25345,7 @@ ${md2}
           nasSource: $("#nasSourceInput").value.trim()
         });
         nasPrefill = true;
-        showToast("NAS \u8BBE\u7F6E\u5DF2\u4FDD\u5B58");
+        showToast(t("NAS \u8BBE\u7F6E\u5DF2\u4FDD\u5B58"));
       } catch (e) {
         showToast("\u4FDD\u5B58\u5931\u8D25\uFF1A" + e.message + "\uFF08\u8F93\u5165\u5185\u5BB9\u5DF2\u4FDD\u7559\uFF09");
       } finally {
@@ -24447,7 +25356,7 @@ ${md2}
     $("#migrateExport").onclick = async () => {
       const b = $("#migrateExport");
       b.disabled = true;
-      $("#migrateExportOut").textContent = "\u5BFC\u51FA\u4E2D\uFF08\u542B\u6821\u9A8C\uFF09\u2026";
+      $("#migrateExportOut").textContent = t("\u5BFC\u51FA\u4E2D\uFF08\u542B\u6821\u9A8C\uFF09\u2026");
       try {
         const d = await mcall("/export", {});
         $("#migrateExportOut").innerHTML = "\u5DF2\u5BFC\u51FA <code>" + esc(d.path) + "</code>\uFF08" + d.files + " \u4E2A\u6587\u4EF6\uFF0C" + d.mb + "MB\uFF0C\u7B14\u8BB0 " + esc(String(d.counts?.notes ?? "?")) + " \u7BC7\uFF09\u3002\u628A\u6574\u4E2A\u6587\u4EF6\u5939\u62F7\u5230\u76EE\u6807\u8BBE\u5907\uFF0C\u5728\u90A3\u8FB9\u7528\u4E0B\u65B9\u5BFC\u5165\u3002";
@@ -24460,10 +25369,10 @@ ${md2}
     const LABELS = { notes: "\u7B14\u8BB0", messages: "\u5BF9\u8BDD\u6D88\u606F", note_revisions: "\u4FEE\u8BA2", reference_assets: "\u8D44\u6599", "note_references": "\u8D44\u6599\u5173\u8054", companion_profiles: "\u966A\u4F34\u4EBA\u683C", note_agreements: "\u7B14\u8BB0\u7EA6\u5B9A", planned_tasks: "\u8BA1\u5212\u4EFB\u52A1", task_runs: "\u6267\u884C\u8BB0\u5F55", note_pages: "\u7B14\u8BB0\u9875" };
     $("#migrateVerify").onclick = async () => {
       const p = $("#migrateImportInput").value.trim();
-      if (!p) return showToast("\u5148\u586B\u8FC1\u79FB\u5305\u76EE\u5F55\u8DEF\u5F84");
+      if (!p) return showToast(t("\u5148\u586B\u8FC1\u79FB\u5305\u76EE\u5F55\u8DEF\u5F84"));
       const b = $("#migrateVerify");
       b.disabled = true;
-      $("#migrateOut").textContent = "\u6821\u9A8C\u4E2D\u2026";
+      $("#migrateOut").textContent = t("\u6821\u9A8C\u4E2D\u2026");
       $("#migrateImport").disabled = true;
       try {
         const d = await mcall("/import", { path: p, confirm: false });
@@ -24484,7 +25393,7 @@ ${md2}
       b.disabled = true;
       try {
         const d = await mcall("/import", { path: p, confirm: true });
-        $("#migrateOut").textContent = "\u5DF2\u6682\u5B58\u3002\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u81EA\u52A8\u6536\u7F16\uFF0C\u65E7\u6570\u636E\u5907\u4EFD\u5728\u6570\u636E\u76EE\u5F55 .pre-migrate-* \u6587\u4EF6\u5939\u3002";
+        $("#migrateOut").textContent = t("\u5DF2\u6682\u5B58\u3002\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u81EA\u52A8\u6536\u7F16\uFF0C\u65E7\u6570\u636E\u5907\u4EFD\u5728\u6570\u636E\u76EE\u5F55 .pre-migrate-* \u6587\u4EF6\u5939\u3002");
       } catch (e) {
         $("#migrateOut").textContent = "\u6682\u5B58\u5931\u8D25\uFF1A" + e.message;
         $("#migrateImport").disabled = false;
@@ -24494,8 +25403,8 @@ ${md2}
       if ($("#adminSettings").hidden) return;
       try {
         const d = await call(), attention = !!(d.error || d.nasError || d.stateError);
-        $("#adminSettings").title = attention ? "\u7BA1\u7406\u5458\u5165\u53E3 \xB7 \u5907\u4EFD\u9700\u8981\u68C0\u67E5\uFF0C\u5199\u4F5C\u4E0D\u53D7\u5F71\u54CD" : "\u6210\u5458\u4EE4\u724C \xB7 \u6570\u636E\u4E0E\u5907\u4EFD";
-        $("#adminOpenBackups").title = attention ? "\u5907\u4EFD\u9700\u8981\u68C0\u67E5" : d.enabled ? "\u81EA\u52A8\u5907\u4EFD\u5DF2\u5F00\u542F" : "\u81EA\u52A8\u5907\u4EFD\u5C1A\u672A\u5F00\u542F";
+        $("#adminSettings").title = attention ? t("\u7BA1\u7406\u5458\u5165\u53E3 \xB7 \u5907\u4EFD\u9700\u8981\u68C0\u67E5\uFF0C\u5199\u4F5C\u4E0D\u53D7\u5F71\u54CD") : t("\u6210\u5458\u4EE4\u724C \xB7 \u6570\u636E\u4E0E\u5907\u4EFD");
+        $("#adminOpenBackups").title = attention ? t("\u5907\u4EFD\u9700\u8981\u68C0\u67E5") : d.enabled ? t("\u81EA\u52A8\u5907\u4EFD\u5DF2\u5F00\u542F") : t("\u81EA\u52A8\u5907\u4EFD\u5C1A\u672A\u5F00\u542F");
       } catch {
       }
     });
@@ -24725,7 +25634,7 @@ ${md2}
     $("#memberSecret").hidden = true;
     $("#memberToken").value = "";
     $("#memberToken").type = "password";
-    $("#memberShow").textContent = "\u663E\u793A";
+    $("#memberShow").textContent = t("\u663E\u793A");
   }
   function reset() {
     epoch++;
@@ -24753,9 +25662,9 @@ ${md2}
     $("#memberSecret").hidden = false;
   }
   function render() {
-    $("#memberList").innerHTML = members.map((m) => `<li><div><strong>${esc(m.name)}</strong><span class="member-state">${m.disabled ? "\u5DF2\u505C\u7528" : "\u53EF\u4F7F\u7528"}</span><small>${esc(m.created_at)}</small></div><div class="learning-actions">${m.disabled ? '<button data-action="enable">\u91CD\u65B0\u542F\u7528</button>' : '<button data-action="reveal">\u67E5\u770B / \u590D\u5236\u4EE4\u724C</button><button data-action="rotate">\u91CD\u7F6E\u4EE4\u724C</button><button data-action="disable">\u505C\u7528</button>'}</div></li>`).join("");
+    $("#memberList").innerHTML = members.map((m) => `<li><div><strong>${esc(m.name)}</strong><span class="member-state">${m.disabled ? t("\u5DF2\u505C\u7528") : t("\u53EF\u4F7F\u7528")}</span><small>${esc(m.created_at)}</small></div><div class="learning-actions">${m.disabled ? `<button data-action="enable">${t("\u91CD\u65B0\u542F\u7528")}</button>` : `<button data-action="reveal">${t("\u67E5\u770B / \u590D\u5236\u4EE4\u724C")}</button><button data-action="rotate">${t("\u91CD\u7F6E\u4EE4\u724C")}</button><button data-action="disable">${t("\u505C\u7528")}</button>`}</div></li>`).join("");
     [...$("#memberList").children].forEach((li, i) => li.querySelectorAll("button").forEach((b) => b.onclick = () => choose(members[i], b.dataset.action)));
-    if (!members.length) $("#memberList").textContent = "\u8FD8\u6CA1\u6709\u6210\u5458\u3002\u521B\u5EFA\u540E\uFF0C\u5C06\u4EE4\u724C\u79C1\u4E0B\u4EA4\u7ED9\u5BF9\u65B9\u5373\u53EF\u3002";
+    if (!members.length) $("#memberList").textContent = t("\u8FD8\u6CA1\u6709\u6210\u5458\u3002\u521B\u5EFA\u540E\uFF0C\u5C06\u4EE4\u724C\u79C1\u4E0B\u4EA4\u7ED9\u5BF9\u65B9\u5373\u53EF\u3002");
   }
   async function refresh3() {
     const ticket = ++epoch;
@@ -24763,7 +25672,7 @@ ${md2}
     pending5 = null;
     $("#memberConfirm").hidden = true;
     lock(true);
-    status("\u6B63\u5728\u8BFB\u53D6\u6210\u5458\u2026");
+    status(t("\u6B63\u5728\u8BFB\u53D6\u6210\u5458\u2026"));
     try {
       const d = await call2();
       if (ticket !== epoch) return;
@@ -24785,7 +25694,7 @@ ${md2}
     const ticket = epoch;
     lock(true);
     clearSecret();
-    status("\u5904\u7406\u4E2D\u2026");
+    status(t("\u5904\u7406\u4E2D\u2026"));
     try {
       const d = await work();
       if (ticket !== epoch) return;
@@ -24803,7 +25712,7 @@ ${md2}
     $("#memberConfirm").hidden = true;
     if (action2 === "reveal") return perform(() => call2("/token", { member_id: m.member_id, version: m.version }), (d) => {
       secret(m.name, d.token);
-      status("\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u4EE4\u724C\uFF0C\u4E0D\u8981\u53D1\u9001\u5230\u516C\u5F00\u5BF9\u8BDD\u6216\u622A\u56FE\u4E2D\u3002");
+      status(t("\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u4EE4\u724C\uFF0C\u4E0D\u8981\u53D1\u9001\u5230\u516C\u5F00\u5BF9\u8BDD\u6216\u622A\u56FE\u4E2D\u3002"));
     });
     pending5 = { member: m, action: action2 };
     $("#memberConfirmText").textContent = action2 === "disable" ? `\u505C\u7528 ${m.name}\uFF1F\u6B64\u4EE4\u724C\u5C06\u65E0\u6CD5\u53D1\u8D77\u65B0\u8BF7\u6C42\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4F1A\u4FDD\u7559\u3002\u5DF2\u5F00\u59CB\u7684\u8BF7\u6C42\u548C\u9884\u5148\u5B89\u6392\u7684\u4EFB\u52A1\u4E0D\u4F1A\u56E0\u6B64\u53D6\u6D88\u3002` : action2 === "enable" ? `\u91CD\u65B0\u542F\u7528 ${m.name}\uFF1F\u5C06\u53D1\u653E\u65B0\u4EE4\u724C\uFF0C\u4E4B\u524D\u7684\u4EE4\u724C\u4ECD\u7136\u5931\u6548\uFF0C\u539F\u6709\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4FDD\u7559\u3002` : `\u91CD\u7F6E ${m.name} \u7684\u4EE4\u724C\uFF1F\u65E7\u4EE4\u724C\u5C06\u7ACB\u5373\u65E0\u6CD5\u53D1\u8D77\u65B0\u8BF7\u6C42\uFF0C\u9700\u8981\u628A\u65B0\u4EE4\u724C\u4EA4\u7ED9\u6210\u5458\u3002\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4E0D\u53D8\uFF0C\u5DF2\u5F00\u59CB\u7684\u8BF7\u6C42\u548C\u5B89\u6392\u7684\u4EFB\u52A1\u4E0D\u53D7\u5F71\u54CD\u3002`;
@@ -24816,18 +25725,18 @@ ${md2}
     $("#adminHome").hidden = false;
     $("#adminMembers").hidden = true;
     $("#adminBack").hidden = true;
-    $("#adminTitle").textContent = "\u7BA1\u7406\u5458\u5165\u53E3";
+    $("#adminTitle").textContent = t("\u7BA1\u7406\u5458\u5165\u53E3");
     if (!dialog2.open) dialog2.showModal();
   }
   function bindAdmin() {
-    document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog admin-dialog" id="adminDialog" aria-labelledby="adminTitle"><header><div><p class="learning-kicker">\u4EC5\u4E3B\u4EE4\u724C\u53EF\u7528</p><h2 id="adminTitle">\u7BA1\u7406\u5458\u5165\u53E3</h2></div><button id="adminClose" aria-label="\u5173\u95ED\u7BA1\u7406\u5458\u5165\u53E3">\xD7</button></header>
-    <button id="adminBack" hidden>\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3</button>
-    <section id="adminHome"><p class="learning-muted">\u4F7F\u7528\u670D\u52A1\u4E3B\u8BBF\u95EE\u4EE4\u724C\u767B\u5F55\u7684\u7528\u6237\u662F\u7BA1\u7406\u5458\u3002Google \u6388\u6743\u7528\u4E8E\u8C03\u7528\u6A21\u578B\uFF0C\u4E0D\u51B3\u5B9A\u7BA1\u7406\u5458\u6743\u9650\u3002</p><div class="admin-items"><button id="adminOpenMembers"><i class="ph ph-users" aria-hidden="true"></i><span><strong>\u521B\u5EFA\u548C\u7BA1\u7406\u6210\u5458\u4EE4\u724C</strong><small>\u72EC\u7ACB\u8BBF\u95EE \xB7 \u91CD\u7F6E\u4E0E\u505C\u7528 \xB7 \u4FDD\u7559\u6210\u5458\u6570\u636E</small></span><span aria-hidden="true">\u2192</span></button><button id="adminOpenBackups"><i class="ph ph-shield-check" aria-hidden="true"></i><span><strong>\u6570\u636E\u4E0E\u5907\u4EFD</strong><small>\u672C\u673A\u4E0E NAS \u526F\u672C \xB7 \u5907\u4EFD\u72B6\u6001 \xB7 \u5B89\u5168\u6062\u590D</small></span><span aria-hidden="true">\u2192</span></button></div></section>
-    <section id="adminMembers" hidden><p class="learning-muted">\u6210\u5458\u53EA\u6709\u666E\u901A\u7528\u6237\u6743\u9650\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u6309\u6210\u5458\u9694\u79BB\u3002\u4EE4\u724C\u76F8\u5F53\u4E8E\u8BBF\u95EE\u5BC6\u7801\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\uFF1B\u4E0D\u8981\u628A\u4E3B\u4EE4\u724C\u53D1\u7ED9\u6210\u5458\u3002</p>
-    <form id="memberCreate" class="member-create"><label for="memberName">\u6210\u5458\u540D</label><div class="learning-actions"><input id="memberName" required pattern="[a-zA-Z0-9_-]{1,32}" maxlength="32" autocomplete="off" placeholder="\u4F8B\u5982 reader_01" aria-describedby="memberNameHint"><button type="submit">\u521B\u5EFA\u6210\u5458\u4EE4\u724C</button></div><small id="memberNameHint">1\u201332 \u4F4D\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u4E0B\u5212\u7EBF\u6216\u77ED\u6A2A\u7EBF\uFF1B\u521B\u5EFA\u540E\u4E0D\u53EF\u6539\u540D\u3002</small></form>
-    <div class="member-list-heading"><h3>\u6210\u5458</h3><button id="memberRefresh">\u5237\u65B0\u5217\u8868</button></div><p id="memberStatus" role="status" aria-live="polite"></p><ul id="memberList" class="member-list"></ul>
-    <section id="memberConfirm" class="member-box" hidden aria-label="\u786E\u8BA4\u6210\u5458\u64CD\u4F5C"><p id="memberConfirmText"></p><div class="learning-actions"><button id="memberCancel">\u53D6\u6D88</button><button id="memberConfirmRun">\u786E\u8BA4\u64CD\u4F5C</button></div></section>
-    <section id="memberSecret" class="member-box" hidden><label id="memberSecretName" for="memberToken"></label><input id="memberToken" type="password" readonly autocomplete="off" spellcheck="false"><div class="learning-actions"><button id="memberShow">\u663E\u793A</button><button id="memberCopy">\u590D\u5236\u4EE4\u724C</button><button id="memberSecretClose">\u6536\u8D77\u4EE4\u724C</button></div><p class="learning-muted">\u5173\u95ED\u6216\u79BB\u5F00\u6B64\u9875\u9762\u540E\u4E0D\u518D\u663E\u793A\u3002\u9700\u8981\u65F6\u53EF\u91CD\u65B0\u67E5\u770B\u3002</p></section></section></dialog>`);
+    document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog admin-dialog" id="adminDialog" aria-labelledby="adminTitle"><header><div><p class="learning-kicker" data-i18n="\u4EC5\u4E3B\u4EE4\u724C\u53EF\u7528">\u4EC5\u4E3B\u4EE4\u724C\u53EF\u7528</p><h2 id="adminTitle">\u7BA1\u7406\u5458\u5165\u53E3</h2></div><button id="adminClose" aria-label="\u5173\u95ED\u7BA1\u7406\u5458\u5165\u53E3" data-i18n-aria="\u5173\u95ED\u7BA1\u7406\u5458\u5165\u53E3">\xD7</button></header>
+    <button id="adminBack" hidden data-i18n="\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3">\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3</button>
+    <section id="adminHome"><p class="learning-muted" data-i18n="\u4F7F\u7528\u670D\u52A1\u4E3B\u8BBF\u95EE\u4EE4\u724C\u767B\u5F55\u7684\u7528\u6237\u662F\u7BA1\u7406\u5458\u3002Google \u6388\u6743\u7528\u4E8E\u8C03\u7528\u6A21\u578B\uFF0C\u4E0D\u51B3\u5B9A\u7BA1\u7406\u5458\u6743\u9650\u3002">\u4F7F\u7528\u670D\u52A1\u4E3B\u8BBF\u95EE\u4EE4\u724C\u767B\u5F55\u7684\u7528\u6237\u662F\u7BA1\u7406\u5458\u3002Google \u6388\u6743\u7528\u4E8E\u8C03\u7528\u6A21\u578B\uFF0C\u4E0D\u51B3\u5B9A\u7BA1\u7406\u5458\u6743\u9650\u3002</p><div class="admin-items"><button id="adminOpenMembers"><i class="ph ph-users" aria-hidden="true"></i><span><strong data-i18n="\u521B\u5EFA\u548C\u7BA1\u7406\u6210\u5458\u4EE4\u724C">\u521B\u5EFA\u548C\u7BA1\u7406\u6210\u5458\u4EE4\u724C</strong><small data-i18n="\u72EC\u7ACB\u8BBF\u95EE \xB7 \u91CD\u7F6E\u4E0E\u505C\u7528 \xB7 \u4FDD\u7559\u6210\u5458\u6570\u636E">\u72EC\u7ACB\u8BBF\u95EE \xB7 \u91CD\u7F6E\u4E0E\u505C\u7528 \xB7 \u4FDD\u7559\u6210\u5458\u6570\u636E</small></span><span aria-hidden="true">\u2192</span></button><button id="adminOpenBackups"><i class="ph ph-shield-check" aria-hidden="true"></i><span><strong data-i18n="\u6570\u636E\u4E0E\u5907\u4EFD">\u6570\u636E\u4E0E\u5907\u4EFD</strong><small data-i18n="\u672C\u673A\u4E0E NAS \u526F\u672C \xB7 \u5907\u4EFD\u72B6\u6001 \xB7 \u5B89\u5168\u6062\u590D">\u672C\u673A\u4E0E NAS \u526F\u672C \xB7 \u5907\u4EFD\u72B6\u6001 \xB7 \u5B89\u5168\u6062\u590D</small></span><span aria-hidden="true">\u2192</span></button></div></section>
+    <section id="adminMembers" hidden><p class="learning-muted" data-i18n="\u6210\u5458\u53EA\u6709\u666E\u901A\u7528\u6237\u6743\u9650\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u6309\u6210\u5458\u9694\u79BB\u3002\u4EE4\u724C\u76F8\u5F53\u4E8E\u8BBF\u95EE\u5BC6\u7801\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\uFF1B\u4E0D\u8981\u628A\u4E3B\u4EE4\u724C\u53D1\u7ED9\u6210\u5458\u3002">\u6210\u5458\u53EA\u6709\u666E\u901A\u7528\u6237\u6743\u9650\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u6309\u6210\u5458\u9694\u79BB\u3002\u4EE4\u724C\u76F8\u5F53\u4E8E\u8BBF\u95EE\u5BC6\u7801\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\uFF1B\u4E0D\u8981\u628A\u4E3B\u4EE4\u724C\u53D1\u7ED9\u6210\u5458\u3002</p>
+    <form id="memberCreate" class="member-create"><label for="memberName" data-i18n="\u6210\u5458\u540D">\u6210\u5458\u540D</label><div class="learning-actions"><input id="memberName" required pattern="[a-zA-Z0-9_-]{1,32}" maxlength="32" autocomplete="off" placeholder="\u4F8B\u5982 reader_01" aria-describedby="memberNameHint"><button type="submit" data-i18n="\u521B\u5EFA\u6210\u5458\u4EE4\u724C">\u521B\u5EFA\u6210\u5458\u4EE4\u724C</button></div><small id="memberNameHint" data-i18n="1\u201332 \u4F4D\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u4E0B\u5212\u7EBF\u6216\u77ED\u6A2A\u7EBF\uFF1B\u521B\u5EFA\u540E\u4E0D\u53EF\u6539\u540D\u3002">1\u201332 \u4F4D\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u4E0B\u5212\u7EBF\u6216\u77ED\u6A2A\u7EBF\uFF1B\u521B\u5EFA\u540E\u4E0D\u53EF\u6539\u540D\u3002</small></form>
+    <div class="member-list-heading"><h3 data-i18n="\u6210\u5458">\u6210\u5458</h3><button id="memberRefresh" data-i18n="\u5237\u65B0\u5217\u8868">\u5237\u65B0\u5217\u8868</button></div><p id="memberStatus" role="status" aria-live="polite"></p><ul id="memberList" class="member-list"></ul>
+    <section id="memberConfirm" class="member-box" hidden aria-label="\u786E\u8BA4\u6210\u5458\u64CD\u4F5C" data-i18n-aria="\u786E\u8BA4\u6210\u5458\u64CD\u4F5C"><p id="memberConfirmText"></p><div class="learning-actions"><button id="memberCancel" data-i18n="\u53D6\u6D88">\u53D6\u6D88</button><button id="memberConfirmRun" data-i18n="\u786E\u8BA4\u64CD\u4F5C">\u786E\u8BA4\u64CD\u4F5C</button></div></section>
+    <section id="memberSecret" class="member-box" hidden><label id="memberSecretName" for="memberToken"></label><input id="memberToken" type="password" readonly autocomplete="off" spellcheck="false"><div class="learning-actions"><button id="memberShow">\u663E\u793A</button><button id="memberCopy" data-i18n="\u590D\u5236\u4EE4\u724C">\u590D\u5236\u4EE4\u724C</button><button id="memberSecretClose" data-i18n="\u6536\u8D77\u4EE4\u724C">\u6536\u8D77\u4EE4\u724C</button></div><p class="learning-muted" data-i18n="\u5173\u95ED\u6216\u79BB\u5F00\u6B64\u9875\u9762\u540E\u4E0D\u518D\u663E\u793A\u3002\u9700\u8981\u65F6\u53EF\u91CD\u65B0\u67E5\u770B\u3002">\u5173\u95ED\u6216\u79BB\u5F00\u6B64\u9875\u9762\u540E\u4E0D\u518D\u663E\u793A\u3002\u9700\u8981\u65F6\u53EF\u91CD\u65B0\u67E5\u770B\u3002</p></section></section></dialog>`);
     dialog2 = $("#adminDialog");
     $("#adminSettings").onclick = openAdmin;
     $("#adminClose").onclick = () => {
@@ -24837,13 +25746,17 @@ ${md2}
     dialog2.addEventListener("close", () => {
       if (!dialog2.open) reset();
     });
+    document.addEventListener("alongside:locale", () => {
+      $("#adminTitle").textContent = $("#adminMembers").hidden ? t("\u7BA1\u7406\u5458\u5165\u53E3") : t("\u6210\u5458\u4EE4\u724C");
+      render();
+    });
     $("#adminBack").onclick = openAdmin;
     window.addEventListener("alongside:admin-back", openAdmin);
     $("#adminOpenMembers").onclick = () => {
       $("#adminHome").hidden = true;
       $("#adminMembers").hidden = false;
       $("#adminBack").hidden = false;
-      $("#adminTitle").textContent = "\u6210\u5458\u4EE4\u724C";
+      $("#adminTitle").textContent = t("\u6210\u5458\u4EE4\u724C");
       refresh3();
     };
     $("#adminOpenBackups").onclick = () => {
@@ -24861,7 +25774,7 @@ ${md2}
         render();
         $("#memberName").value = "";
         secret(d.user, d.token);
-        status("\u5DF2\u521B\u5EFA\u3002\u8BF7\u628A\u4EE4\u724C\u79C1\u4E0B\u4EA4\u7ED9\u6210\u5458\uFF0C\u5728\u767B\u5F55\u9875\u9762\u8F93\u5165\u5373\u53EF\u3002");
+        status(t("\u5DF2\u521B\u5EFA\u3002\u8BF7\u628A\u4EE4\u724C\u79C1\u4E0B\u4EA4\u7ED9\u6210\u5458\uFF0C\u5728\u767B\u5F55\u9875\u9762\u8F93\u5165\u5373\u53EF\u3002"));
       });
     };
     $("#memberCancel").onclick = () => {
@@ -24879,22 +25792,22 @@ ${md2}
         members = list2.users;
         render();
         if (d.token) secret(member.name, d.token);
-        status(action2 === "disable" ? "\u5DF2\u505C\u7528\uFF0C\u6210\u5458\u6570\u636E\u4FDD\u7559\u3002" : "\u65B0\u4EE4\u724C\u5DF2\u751F\u6210\uFF0C\u8BF7\u4EA4\u7ED9\u6210\u5458\u3002");
+        status(action2 === "disable" ? t("\u5DF2\u505C\u7528\uFF0C\u6210\u5458\u6570\u636E\u4FDD\u7559\u3002") : t("\u65B0\u4EE4\u724C\u5DF2\u751F\u6210\uFF0C\u8BF7\u4EA4\u7ED9\u6210\u5458\u3002"));
       });
     };
     $("#memberShow").onclick = () => {
       const input = $("#memberToken");
       input.type = input.type === "password" ? "text" : "password";
-      $("#memberShow").textContent = input.type === "password" ? "\u663E\u793A" : "\u9690\u85CF";
+      $("#memberShow").textContent = input.type === "password" ? t("\u663E\u793A") : t("\u9690\u85CF");
     };
     $("#memberCopy").onclick = async () => {
       const ticket = epoch;
       try {
         await navigator.clipboard.writeText($("#memberToken").value);
-        if (ticket === epoch) status("\u4EE4\u724C\u5DF2\u590D\u5236\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u3002");
+        if (ticket === epoch) status(t("\u4EE4\u724C\u5DF2\u590D\u5236\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u3002"));
       } catch {
         if (ticket === epoch) {
-          status("\u65E0\u6CD5\u8BBF\u95EE\u526A\u8D34\u677F\uFF0C\u8BF7\u663E\u793A\u4EE4\u724C\u540E\u624B\u52A8\u590D\u5236\u3002");
+          status(t("\u65E0\u6CD5\u8BBF\u95EE\u526A\u8D34\u677F\uFF0C\u8BF7\u663E\u793A\u4EE4\u724C\u540E\u624B\u52A8\u590D\u5236\u3002"));
           $("#memberToken").focus();
           $("#memberToken").select();
         }
@@ -24905,6 +25818,7 @@ ${md2}
 
   // src/entry-host.js
   bindLogging();
+  registerLocaleProvider(() => preference("locale"));
   bindI18n();
   bindWorkspace();
   bindBubble();

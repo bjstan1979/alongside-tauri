@@ -1,6 +1,7 @@
 // formatting: host-page module. See docs/host-modules.md for ownership and startup.
 import { aiRespond } from './chat.js';
 import { $, askInput, showToast } from './dom.js';
+import { t } from './i18n.js';
 import { loadMDFile } from './export.js';
 import { addUserMsg } from './messages.js';
 import { useRealAPI } from './model-config.js';
@@ -14,9 +15,9 @@ import { saveAll, updateWatch } from './workspace.js';
 import {acquireTaskForeground} from './task-session.js';
 
 async function beautifyNote(){
-  if(!window.pmView){ showToast("编辑器还没就绪"); return; }
-  if(!useRealAPI()){ showToast("排版美化需要接入真实模型（右上角设置）"); return; }
-  if(state.generating){ showToast("先等当前回应结束"); return; }
+  if(!window.pmView){ showToast(t("编辑器还没就绪")); return; }
+  if(!useRealAPI()){ showToast(t("排版美化需要接入真实模型（右上角设置）")); return; }
+  if(state.generating){ showToast(t("先等当前回应结束")); return; }
   const prompt = "请把这篇笔记重排得更好看：不改变原意、不增删观点；拆开过长的段落；三点以上并列的内容整理成表格或清单；结论、提醒、风险放进 [!tip]/[!warn] 提示块；统一标题层级与密度；高亮最多保留一两处最关键的。完成后用一句话说说你动了哪里。";
   state.selection = null; hideRef();
   state.activeTurn = newId("turn"); state.activeRequest = newId("req");
@@ -37,7 +38,7 @@ function execFmt(cmd){
   if(cmd === "insertUnorderedList" || cmd === "insertOrderedList"){
     const method = cmd === "insertUnorderedList" ? "pmToggleBulletList" : "pmToggleOrderedList";
     const toggle = window.__alongsidePM?.[method];
-    const err = typeof toggle === "function" ? toggle(window.pmView) : "编辑器还没就绪";
+    const err = typeof toggle === "function" ? toggle(window.pmView) : t("编辑器还没就绪");
     if(err) showToast(err);
     else { saveAll(); updateWatch(); }
     return;
@@ -74,19 +75,19 @@ function updateFmtBtnState(){
 export function bindFormatting(){
   $("#undoEditBtn").addEventListener("click", () => {
     if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active){
-      showToast("请先结束当前操作或处理修改提案，再撤销修改");return;
+      showToast(t("请先结束当前操作或处理修改提案，再撤销修改"));return;
     }
     const editor=window.__alongsideBN?._editor;
-    if(!editor || !window.pmView){showToast("编辑器还没就绪");return;}
+    if(!editor || !window.pmView){showToast(t("编辑器还没就绪"));return;}
     // Use the editor's gated undo stack, including its page/document baseline.
     // The AI snapshot rollback is separate and must not replace recent user edits.
-    if(!editor.undo()){showToast("没有可撤销的修改");return;}
+    if(!editor.undo()){showToast(t("没有可撤销的修改"));return;}
     editor.focus();
   });
   const createCompanion = async () => {
     /* Electron 渲染进程无 window.prompt（调用即抛错且无 UI），必须用应用内输入框；
        toolNewNote 新建的是整本笔记（新 note_uid/新会话/新数据库记录），不是新页。 */
-    const title = await askInput("创建新陪伴者：为它的新笔记起个标题。原笔记与相处记忆会保留，可随时回去。", { placeholder: "未命名笔记" });
+    const title = await askInput(t("创建新陪伴者：为它的新笔记起个标题。原笔记与相处记忆会保留，可随时回去。"), { placeholder: t("未命名笔记") });
     if(title === null) return;   // 取消
     const out = await toolNewNote(title.trim() || "未命名笔记");
     showToast(out.split("。")[0] + "。");

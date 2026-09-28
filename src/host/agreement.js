@@ -1,6 +1,7 @@
 // agreement: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
 import { $ } from './dom.js';
+import { t } from './i18n.js';
 import { state, workspaceScope } from './state.js';
 import { deriveNoteName, toolSaveNote } from './workspace.js';
 
@@ -11,7 +12,7 @@ const {WRITING_ROLES, writingIntentPrompt} = AlongsideCore;
 
 function renderRoleHelp(){
   const value=$('#agreementForm').elements.companion_role.value.trim();
-  $('#agreementRoleHelp').textContent=WRITING_ROLES.find(r=>r.label===value)?.help || (value?'会按你的描述参与；你在对话中可以随时调整。':'选择一种陪伴方式，或直接写下你的需要。');
+  $('#agreementRoleHelp').textContent=WRITING_ROLES.find(r=>r.label===value)?.help || (value?t('会按你的描述参与；你在对话中可以随时调整。'):t('选择一种陪伴方式，或直接写下你的需要。'));
 }
 
 let agreementRead = 0, agreementFormRequest = 0, agreementFormState = null;
@@ -21,7 +22,7 @@ function emptyAgreement(uid){ return {note_uid:uid, version:0, ...Object.fromEnt
 function renderAgreementPreview(){
   const a = state.agreement?.note_uid === state.noteUid ? state.agreement : null;
   const preview = $("#agreementPreview");
-  preview.textContent = a?.unavailable ? "暂时无法读取，点击重试" : a?.companion_role || a?.writing_now || a?.writing_intent || "此刻想写点什么…";
+  preview.textContent = a?.unavailable ? t("暂时无法读取，点击重试") : a?.companion_role || a?.writing_now || a?.writing_intent || t("此刻想写点什么…");
   preview.title = preview.textContent;
 }
 
@@ -82,13 +83,13 @@ async function openAgreement(){
   agreementFormState = null;
   $('#agreementLegacy').hidden=true;
   $("#agreementNote").textContent = deriveNoteName();
-  $("#agreementStatus").textContent = "正在读取这篇的约定…";
+  $("#agreementStatus").textContent = t("正在读取这篇的约定…");
   $("#agreementSave").disabled = true;
   for(const key of Object.keys(AGREEMENT_FIELDS)){ form.elements[key].value = ""; form.elements[key].disabled = true; }
   if(!dialog.open) dialog.showModal();
   const a = await readNoteAgreement(uid);
   if(request !== agreementFormRequest || !dialog.open) return;
-  if(!scope.current()){ $("#agreementStatus").textContent = "笔记已切换，请重新打开约定。"; return; }
+  if(!scope.current()){ $("#agreementStatus").textContent = t("笔记已切换，请重新打开约定。"); return; }
   if(a.unavailable){ $("#agreementStatus").textContent = "读取失败（" + a.error + "）。请确认桥接已更新并运行，再重新读取。"; return; }
   agreementFormState = {uid, version:a.version, scope};
   for(const key of Object.keys(AGREEMENT_FIELDS)){ form.elements[key].value = a[key] || ""; form.elements[key].disabled = false; }
@@ -97,7 +98,7 @@ async function openAgreement(){
   $('#agreementLegacy').hidden=!legacy.length;
   $('#agreementLegacyText').textContent=legacy.join('\n');
   $("#agreementSave").disabled = false;
-  $("#agreementStatus").textContent = a.updated_at ? "上次保存：" + a.updated_at : "还没有约定。这里只记录你愿意留下的内容。";
+  $("#agreementStatus").textContent = a.updated_at ? t("上次保存：") + a.updated_at : t("还没有约定。这里只记录你愿意留下的内容。");
 }
 
 export function bindAgreement(){
@@ -121,11 +122,11 @@ export function bindAgreement(){
     if(!agreementFormState || $("#agreementSave").disabled) return;
     const {uid,version,scope} = agreementFormState, request = agreementFormRequest;
     const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).map(k => [k, e.target.elements[k].value]));
-    if(!scope.current()){ $("#agreementStatus").textContent = "笔记已切换，请重新打开约定。"; return; }
+    if(!scope.current()){ $("#agreementStatus").textContent = t("笔记已切换，请重新打开约定。"); return; }
     $("#agreementSave").disabled = true;
     $("#agreementReload").disabled = true;
     for(const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = true;
-    $("#agreementStatus").textContent = "正在保存…";
+    $("#agreementStatus").textContent = t("正在保存…");
     try{
       if(state.noteId == null){
         const result = await toolSaveNote(null, true);
@@ -135,11 +136,11 @@ export function bindAgreement(){
       const a = await saveNoteAgreement(uid, changes, version);
       if(scope.current() && request === agreementFormRequest && $("#agreementDialog").open){
         agreementFormState = {uid, version:a.version, scope};
-        $("#agreementStatus").textContent = "已保存，只用于这篇笔记。";
+        $("#agreementStatus").textContent = t("已保存，只用于这篇笔记。");
       }
     }catch(err){
       if(request === agreementFormRequest) $("#agreementStatus").textContent = err.status === 409
-        ? "另一个窗口更新了约定，本次未覆盖。你的输入还在；可复制保留后点「重新读取」。" : "未能保存：" + err.message;
+        ? t("另一个窗口更新了约定，本次未覆盖。你的输入还在；可复制保留后点「重新读取」。") : t("未能保存：") + err.message;
     }finally{
       $("#agreementReload").disabled = false;
       if(request === agreementFormRequest){

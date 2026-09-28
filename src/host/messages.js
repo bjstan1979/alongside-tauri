@@ -1,4 +1,5 @@
 import {addTurnControl} from './turn-controls.js';
+import { t } from './i18n.js';
 import timeContext from '../../alongside-history.js';
 // messages: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, bThread, el, firstChars, showToast, timeStr } from './dom.js';
@@ -48,16 +49,16 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
     const path=icon==='ph-check'?'M5 12l4 4L19 6':icon==='ph-hourglass'?'M6 3h12M6 21h12M7 3v4l10 10v4M17 3v4L7 17v4':'M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8M10 14l1-4 8-8 3 3-8 8-4 1Z';
     button.innerHTML = localIcons?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>':'<i class="ph '+icon+'" aria-hidden="true"></i>';
   };
-  setButton("加入笔记", "ph-note-pencil");
+  setButton(t("加入笔记"), "ph-note-pencil");
   let busy = false, added = null;
   button.addEventListener("click", async()=>{
     if(busy || added) return;
     if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal){
-      showToast("请等回复结束，并先处理正文中的修改提案。"); return;
+      showToast(t("请等回复结束，并先处理正文中的修改提案。")); return;
     }
-    if(!state.booted || !window.__alongsideBN?.prepareNoteAppend){ showToast("编辑器尚未就绪，请刷新页面后重试。"); return; }
+    if(!state.booted || !window.__alongsideBN?.prepareNoteAppend){ showToast(t("编辑器尚未就绪，请刷新页面后重试。")); return; }
     const scope = workspaceScope.capture(), uid = scope.noteUid;
-    busy = true; button.disabled = true; setButton("正在加入…", "ph-hourglass");
+    busy = true; button.disabled = true; setButton(t("正在加入…"), "ph-hourglass");
     try{
       const source=await message._sourcePromise;
       const append = await window.__alongsideBN.prepareNoteAppend(body+sourceMarkdown(message._referenceSources));
@@ -74,18 +75,18 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
       clearPendingUserEdit();
       await writeRevision({origin:"user",summary:"收录助手回复",noteUid:uid,contentMd:noteToMarkdown(),contentDocument:workspaceDocument(),source_message_id:source?.id});
       saveAll(); updateWatch();
-      setButton("已加入，查看原文", "ph-check");
+      setButton(t("已加入，查看原文"), "ph-check");
       button.disabled = false;
       button.addEventListener("click", ()=>{
-        if(state.noteUid !== added.uid){ showToast("已加入原来的笔记，请先打开那篇笔记。"); return; }
-        if(state.pageId!==added.pageId){showToast('已加入这篇笔记的另一页，请先翻回那一页。');return;}
+        if(state.noteUid !== added.uid){ showToast(t("已加入原来的笔记，请先打开那篇笔记。")); return; }
+        if(state.pageId!==added.pageId){showToast(t('已加入这篇笔记的另一页，请先翻回那一页。'));return;}
         const target = document.querySelector('#pmHost [data-id="'+CSS.escape(added.ids[0])+'"]');
-        if(!target){ showToast("加入的内容已撤销或删除。"); return; }
+        if(!target){ showToast(t("加入的内容已撤销或删除。")); return; }
         target.scrollIntoView({behavior:"smooth", block:"center"});
       });
-      showToast("已加入笔记文末，可在正文中按 Ctrl+Z 撤销。");
+      showToast(t("已加入笔记文末，可在正文中按 Ctrl+Z 撤销。"));
     }catch(err){
-      setButton("加入笔记", "ph-note-pencil"); button.disabled = false;
+      setButton(t("加入笔记"), "ph-note-pencil"); button.disabled = false;
       showToast("未加入：" + (err?.message || "请重试"));
     }finally{ busy = false; }
   });
@@ -98,12 +99,12 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   const quotePage=meta?.page_id||state.pageId;
   if(quote){
     const q = el("div", "b-quote", firstChars(quote, 46));
-    q.title = "点按定位到原文";
+    q.title = t("点按定位到原文");
     q.addEventListener("click", ()=>{
       const source=meta?.sources?.find(s=>s.text===quote);
       if(source){openReference(source.id,source.chapter,source.block).catch(e=>showToast(e.message));return;}
       // pmFlashByQuote 内部完成滚动+高亮；这里只需要触发定位
-      if(quotePage!==state.pageId){showToast('这句话来自另一页，请先翻回那一页。');return;}
+      if(quotePage!==state.pageId){showToast(t('这句话来自另一页，请先翻回那一页。'));return;}
       findParaByQuote(quote.slice(0, 24));
     });
     threadAdd(q, silent);
@@ -126,7 +127,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   if(["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
   threadAdd(aiRow(m), silent);
   if(sourceId)m.dataset.sourceMessage=String(sourceId);
-  if(meta?.kind==='task_wake')m.prepend(el('div','b-time','任务唤醒 · 延续本篇讨论'));
+  if(meta?.kind==='task_wake')m.prepend(el('div','b-time',t('任务唤醒 · 延续本篇讨论')));
   m._sourcePromise=sourceId ? Promise.resolve({id:sourceId}) : !skipLog ? logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } }) : null;
   return m;
 }
@@ -142,7 +143,7 @@ function addUserMsg(text, quote, skipLog,meta={},turn={}){
     qr.style.borderLeft = "2px solid var(--accent)";
     qr.textContent = "「" + firstChars(quote, 50) + "」";
     const source=meta.sources?.find(s=>s.text===quote);
-    if(source){qr.tabIndex=0;qr.setAttribute('role','button');qr.title='回到资料原文';const open=()=>openReference(source.id,source.chapter,source.block).catch(e=>showToast(e.message));qr.addEventListener('click',open);qr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});}
+    if(source){qr.tabIndex=0;qr.setAttribute('role','button');qr.title=t('回到资料原文');const open=()=>openReference(source.id,source.chapter,source.block).catch(e=>showToast(e.message));qr.addEventListener('click',open);qr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});}
     threadAdd(qr,false,turnId);
   }
   const message=el('div','b-msg user');
@@ -186,26 +187,26 @@ function toolCallLabel(name, args){
   const a = args || {};
   try{
     switch(name){
-      case "set_title": return "改标题" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
-      case "edit_workspace": return "编辑笔记" + (Array.isArray(a.operations) ? "（" + a.operations.length + " 条操作）" : "");
-      case "new_note": return "新建笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
-      case "search_notes": return "搜笔记" + (a.query ? "：" + firstChars(a.query, 16) : "");
-      case "load_note": return "打开笔记" + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
-      case "read_note": return "读笔记";
-      case "task_status": return '查看任务进展';
-      case "task_manage": return '安排与管理任务';
-      case "read_page": return a.query?'查笔记中的页':'读笔记页';
-      case "open_page": return '翻到笔记页';
-      case "new_page": return '另起一页';
-      case "read_reference": return "读参考资料";
-      case "save_current_page": return "保存当前网页";
-      case "search_references": return "查资料" + (a.query?'：'+firstChars(a.query,16):'');
-      case "save_note": return "保存笔记";
-      case "web_search": return "搜网页" + (a.query ? "：" + firstChars(a.query, 16) : "");
-      case "web_extract": return "读网页" + (a.url ? "：" + firstChars(String(a.url).replace(/^https?:\/\//, ""), 22) : "");
-      case "update_memory": return "更新长期记忆";
-      case "update_note_agreement": return "记下这篇的约定";
-      case "insert_image": return "插图" + (a.prompt ? "：" + firstChars(a.prompt, 14) : "");
+      case "set_title": return t("改标题") + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
+      case "edit_workspace": return t("编辑笔记") + (Array.isArray(a.operations) ? "（" + a.operations.length + " 条操作）" : "");
+      case "new_note": return t("新建笔记") + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
+      case "search_notes": return t("搜笔记") + (a.query ? "：" + firstChars(a.query, 16) : "");
+      case "load_note": return t("打开笔记") + (a.title ? "「" + firstChars(a.title, 14) + "」" : "");
+      case "read_note": return t("读笔记");
+      case "task_status": return t('查看任务进展');
+      case "task_manage": return t('安排与管理任务');
+      case "read_page": return a.query?t('查笔记中的页'):t('读笔记页');
+      case "open_page": return t('翻到笔记页');
+      case "new_page": return t('另起一页');
+      case "read_reference": return t("读参考资料");
+      case "save_current_page": return t("保存当前网页");
+      case "search_references": return t("查资料") + (a.query?'：'+firstChars(a.query,16):'');
+      case "save_note": return t("保存笔记");
+      case "web_search": return t("搜网页") + (a.query ? "：" + firstChars(a.query, 16) : "");
+      case "web_extract": return t("读网页") + (a.url ? "：" + firstChars(String(a.url).replace(/^https?:\/\//, ""), 22) : "");
+      case "update_memory": return t("更新长期记忆");
+      case "update_note_agreement": return t("记下这篇的约定");
+      case "insert_image": return t("插图") + (a.prompt ? "：" + firstChars(a.prompt, 14) : "");
       default: return name;
     }
   }catch(e){ return name; }
@@ -213,7 +214,7 @@ function toolCallLabel(name, args){
 
 function addToolActivityUI(){
   const box = el("div", "b-msg ai tools", "");
-  box.appendChild(el("div", "t-head", "正在执行操作"));
+  box.appendChild(el("div", "t-head", t("正在执行操作")));
   threadAdd(aiRow(box));
   const scroll = followChat;
   return {

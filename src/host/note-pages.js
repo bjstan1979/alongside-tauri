@@ -20,7 +20,7 @@ export function renderPageNav(){
   if(jump){
     jump.disabled=state.turningPage||count<=1;
     const sig=state.pageList.map(p=>p.page_id+':'+(p.title||'')).join('|');
-    if(jump.dataset.sig!==sig){jump.replaceChildren(...state.pageList.map((p,idx)=>new Option((idx+1)+' · '+(p.title||'未命名'),p.page_id)));jump.dataset.sig=sig;}
+    if(jump.dataset.sig!==sig){jump.replaceChildren(...state.pageList.map((p,idx)=>new Option((idx+1)+' · '+(p.title||t('未命名')),p.page_id)));jump.dataset.sig=sig;}
     if(state.pageId)jump.value=state.pageId;
   }
   const label=i>=count-1?t('下一张空白页'):t('下一页');$('#notePageNext').title=label;$('#notePageNext').setAttribute('aria-label',label);
@@ -188,11 +188,11 @@ export function bindNotePages(){
   $('#notePagePrevious').onclick=click(-1);$('#notePageNext').onclick=click(1);
   $('#pageDeleteBtn').onclick=async()=>{
     const pageId=state.pageId;
-    if(pageId==='page-1'){showToast('第 1 页是首页与本体，不能删除。');return;}
+    if(pageId==='page-1'){showToast(t('第 1 页是首页与本体，不能删除。'));return;}
     const target=state.pageList.find(p=>p.page_id===pageId);
-    const label=target?('第 '+target.position+' 页「'+target.title+'」'):'当前页';
+    const label=target?('第 '+target.position+' 页「'+target.title+'」'):t('当前页');
     try{
-      if(!await askConfirm('删除'+label+'？页面将从笔记移除；该页内容保留在来路账本，可在来路里恢复。','删除'))return;
+      if(!await askConfirm('删除'+label+'？页面将从笔记移除；该页内容保留在来路账本，可在来路里恢复。',t('删除')))return;
       await deleteNotePage({page_id:pageId,origin:'user'});
       showToast('已删除'+label);
     }catch(e){showToast(e.message);}

@@ -4,6 +4,7 @@
 // 导入：.docx → mammoth（语义 HTML）→ turndown（Markdown）→ mdToNoteHTMLSafe → 编辑器，覆盖前本地备份。
 import { $, askConfirm, showToast } from './dom.js';
 import { apiFetch } from './bridge.js';
+import { t } from './i18n.js';
 import { NOTE_NAME, saveAll, setEditorHTML, updateWatch, workspaceHTML } from './workspace.js';
 import { state, workspaceScope } from './state.js';
 import { safeExportName } from './zip.js';
@@ -101,35 +102,35 @@ async function exportDocx(){
   a.download = safeExportName(title) + '.docx';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  showToast('已导出 Word 文档（.docx，含图表与格式）');
+  showToast(t('已导出 Word 文档（.docx，含图表与格式）'));
 }
 
 /* ---------- 导入：.docx → Markdown → 编辑器 ---------- */
 async function importDocx(){
-  if(!await askConfirm("导入 Word 文档会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？")) return;
+  if(!await askConfirm(t("导入 Word 文档会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？"))) return;
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = '.docx';
   inp.onchange = () => {
     const f = inp.files[0];
     if(!f) return;
-    if(f.size > 20*1024*1024){ showToast('文件超过 20MB 上限'); return; }
+    if(f.size > 20*1024*1024){ showToast(t('文件超过 20MB 上限')); return; }
     const r = new FileReader();
-    r.onerror = () => showToast('文件读取失败，请重试');
+    r.onerror = () => showToast(t('文件读取失败，请重试'));
     r.onload = async () => {
       try{
         requireWordLibs();
         try{ localStorage.setItem('alongside.note.backup.' + Date.now(), workspaceHTML()); }
-        catch(e){ showToast('无法创建本地备份，已取消导入'); return; }
+        catch(e){ showToast(t('无法创建本地备份，已取消导入')); return; }
         const res = await window.mammoth.convertToHtml({ arrayBuffer: r.result });
         const warnings = (res.messages || []).filter(m => m.type === 'warning').length;
         const td = htmlToMarkdownConverter();
         const md = td.turndown(res.value || '');
-        if(!md.trim()){ showToast('文档内容为空或无法识别'); return; }
+        if(!md.trim()){ showToast(t('文档内容为空或无法识别')); return; }
         if(!window.mdToNoteHTMLSafe) throw new Error('Markdown 解析器未加载，请刷新页面重试');
         await setEditorHTML(window.mdToNoteHTMLSafe(md), '恢复旧版本');
         saveAll(); updateWatch();
         showToast('已读入「' + f.name + '」' + (warnings ? '（' + warnings + ' 处格式已简化）' : '') + '；原内容已本地备份');
-      }catch(e){ showToast('Word 导入失败：' + e.message); }
+      }catch(e){ showToast(t('Word 导入失败：') + e.message); }
     };
     r.readAsArrayBuffer(f);
   };
@@ -140,7 +141,7 @@ export function bindWord(){
   $('#exportDocxBtn')?.addEventListener('click', async e => {
     e.stopPropagation();
     $('.document-actions')?.removeAttribute('open');
-    try{ await exportDocx(); }catch(err){ showToast('导出失败：' + err.message); }
+    try{ await exportDocx(); }catch(err){ showToast(t('导出失败：') + err.message); }
   });
   $('#loadDocxBtn')?.addEventListener('click', () => importDocx().catch(e => showToast(e.message)));
 }

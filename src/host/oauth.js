@@ -2,6 +2,7 @@
 import { apiFetch, bridgeToken } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { cfg } from './model-config.js';
+import { t } from './i18n.js';
 import { loadMemory, showSettingsView } from './settings.js';
 import { SEED, saveAll, setEditorHTML, updateWatch } from './workspace.js';
 
@@ -24,15 +25,15 @@ function stopAgPoll(){clearTimeout(agPoll);agPoll=null;}
 
 function renderAgStatus(data){
   agAccount=data;
-  if(!data.connected||data.needsLogin){agModelCatalog=[];agCatalogToken=null;$('#cfgSummaryGoogleModel').replaceChildren(new Option('请先完成 Google 授权',''));}
-  $('#cfgSummaryGoogleStatus').textContent=data.connected&&!data.needsLogin?'已连接 Google，正在读取可用模型…':'请先通过上方 Google 接入方式完成授权，再选择压缩模型。';
-  $("#agStatus").textContent=data.error || (data.pending?"等待 Google 授权…":data.needsLogin?"Google 登录已失效，请重新授权。":data.connected?"已连接 Google"+(data.email?" · "+data.email:""):"尚未连接 Google。");
+  if(!data.connected||data.needsLogin){agModelCatalog=[];agCatalogToken=null;$('#cfgSummaryGoogleModel').replaceChildren(new Option(t('请先完成 Google 授权'),''));}
+  $('#cfgSummaryGoogleStatus').textContent=data.connected&&!data.needsLogin?t('已连接 Google，正在读取可用模型…'):t('请先通过上方 Google 接入方式完成授权，再选择压缩模型。');
+  $("#agStatus").textContent=data.error || (data.pending?t("等待 Google 授权…"):data.needsLogin?t("Google 登录已失效，请重新授权。"):data.connected?t("已连接 Google")+(data.email?" · "+data.email:""):t("尚未连接 Google。"));
   $("#agLogout").hidden=!data.connected&&!data.pending;
-  $("#agLogout").textContent=data.connected?"断开连接":"取消授权";
-  $("#agLogin").textContent=data.connected?"重新授权":"登录 Google";
+  $("#agLogout").textContent=data.connected?t("断开连接"):t("取消授权");
+  $("#agLogin").textContent=data.connected?t("重新授权"):t("登录 Google");
   $("#agPending").hidden=!data.pending;
   if(!data.pending){$("#agAuthLink").removeAttribute("href");$("#agCallback").value="";}
-  if(!data.connected || data.needsLogin)$("#agModel").replaceChildren(new Option("登录后读取可用模型",""));
+  if(!data.connected || data.needsLogin)$("#agModel").replaceChildren(new Option(t("登录后读取可用模型"),""));
 }
 
 async function loadAgModels(epoch,force=false){
@@ -44,10 +45,10 @@ async function loadAgModels(epoch,force=false){
   $("#agModel").replaceChildren(...data.models.map(m=>new Option(m.name,m.id)));
   if(data.models.some(m=>m.id===preferred))$("#agModel").value=preferred;
   const select=$('#cfgSummaryGoogleModel'),wanted=select.value||select.dataset.preferred||'';
-  select.replaceChildren(new Option('请选择压缩模型',''),...data.models.map(m=>new Option(m.name+' · '+m.id,m.id)));
+  select.replaceChildren(new Option(t('请选择压缩模型'),''),...data.models.map(m=>new Option(m.name+' · '+m.id,m.id)));
   if(wanted&&!data.models.some(m=>m.id===wanted)){const unavailable=new Option('原配置不可用：'+wanted,wanted);unavailable.disabled=true;select.append(unavailable);}
   select.value=wanted;
-  $('#cfgSummaryGoogleStatus').textContent=wanted&&!data.models.some(m=>m.id===wanted)?'原压缩模型不在当前账号的可用列表，请重新选择。':'复用已授权 Google 账号；列表中的型号可用于独立压缩。';
+  $('#cfgSummaryGoogleStatus').textContent=wanted&&!data.models.some(m=>m.id===wanted)?t('原压缩模型不在当前账号的可用列表，请重新选择。'):t('复用已授权 Google 账号；列表中的型号可用于独立压缩。');
   syncThinkingChoices();
 }
 
@@ -66,7 +67,7 @@ function syncProviderForm(){
   syncThinkingChoices();
   stopAgPoll();const epoch=++agEpoch;agModelCatalog=[];agCatalogToken=null;
   const summaryGoogle=$('#cfgSummaryMode').value==='custom'&&$('#cfgSummaryProvider').value==='antigravity';
-  if(summaryGoogle)$('#cfgSummaryGoogleStatus').textContent='正在读取已授权账号的可用模型…';
+  if(summaryGoogle)$('#cfgSummaryGoogleStatus').textContent=t('正在读取已授权账号的可用模型…');
   if(google||summaryGoogle)checkAgStatus(epoch);
 }
 
@@ -79,7 +80,7 @@ function validateSummaryGoogle(){
 }
 
 export function bindOauth(){
-  $('#cfgSummaryGoogleModel').addEventListener('change',()=>{delete $('#cfgSummaryGoogleModel').dataset.preferred;syncThinkingChoices();if(agModelCatalog.some(m=>m.id===$('#cfgSummaryGoogleModel').value))$('#cfgSummaryGoogleStatus').textContent='复用已授权 Google 账号；保存后用于独立压缩。';});
+  $('#cfgSummaryGoogleModel').addEventListener('change',()=>{delete $('#cfgSummaryGoogleModel').dataset.preferred;syncThinkingChoices();if(agModelCatalog.some(m=>m.id===$('#cfgSummaryGoogleModel').value))$('#cfgSummaryGoogleStatus').textContent=t('复用已授权 Google 账号；保存后用于独立压缩。');});
   $('#cfgSummaryRefresh').addEventListener('click',async()=>{
     const button=$('#cfgSummaryRefresh');button.disabled=true;agCatalogToken=null;
     try{await checkAgStatus(++agEpoch,true);}finally{button.disabled=false;}
@@ -88,12 +89,12 @@ export function bindOauth(){
   $("#cfgProvider").addEventListener("change",syncProviderForm);
   $("#agLogin").addEventListener("click",async()=>{
     stopAgPoll();const epoch=++agEpoch;$("#agLogin").disabled=true;
-    $("#agStatus").textContent="正在准备授权…";
+    $("#agStatus").textContent=t("正在准备授权…");
     try{
       const data=await agAPI("login",{});if(epoch!==agEpoch)return;
       $("#agAuthLink").href=data.url;$("#agCallback").value="";
       renderAgStatus({...agAccount,pending:true,error:null});
-      $("#agStatus").textContent="点击下方链接，在 Google 页面确认授权。";
+      $("#agStatus").textContent=t("点击下方链接，在 Google 页面确认授权。");
       agPoll=setTimeout(()=>checkAgStatus(epoch),2000);
     }catch(err){if(epoch===agEpoch)$("#agStatus").textContent=err.message;}
     finally{$("#agLogin").disabled=false;}
@@ -112,16 +113,17 @@ export function bindOauth(){
   });
   $("#agRefresh").addEventListener("click",async()=>{
     const epoch=agEpoch;$("#agRefresh").disabled=true;
-    try{await loadAgModels(epoch,true);if(epoch===agEpoch)showToast("Google 模型列表已更新");}
+    try{await loadAgModels(epoch,true);if(epoch===agEpoch)showToast(t("Google 模型列表已更新"));}
     catch(err){if(epoch===agEpoch)$("#agStatus").textContent=err.message;}
     finally{$("#agRefresh").disabled=false;}
   });
   $("#cfgReset").addEventListener("click", async ()=>{
     await setEditorHTML(SEED, "恢复示例笔记");
     saveAll(); updateWatch(); showSettingsView("home");
-    showToast("已恢复示例笔记");
+    showToast(t("已恢复示例笔记"));
   });
   $("#memoryReload").addEventListener("click", loadMemory);
+  document.addEventListener('alongside:locale',()=>{if(agAccount)renderAgStatus(agAccount);});
 }
 
 export { agAccount, syncProviderForm, validateSummaryGoogle };

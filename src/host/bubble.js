@@ -1,4 +1,5 @@
 import {preference,persistPreference} from './preferences.js';
+import { t } from './i18n.js';
 // bubble: host-page module. See docs/host-modules.md for ownership and startup.
 import {apiFetch,bridgeToken} from './bridge.js';
 import {flushMessages} from './message-outbox.js';
@@ -195,7 +196,7 @@ export function bindBubble(){
       state.workspaceGeneration++;
       setSession(result.session);state.noteVersion=result.version;
       persistCurrentWorkspace();
-      clearBubbleThread('已开启新会话，正在重新阅读当前页。此前的相处记录仍可在“来路”回看。');
+      clearBubbleThread(t('已开启新会话，正在重新阅读当前页。此前的相处记录仍可在“来路”回看。'));
       await acquireTaskForeground();
       hideRef();
       updateWatch();

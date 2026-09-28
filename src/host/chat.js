@@ -3,6 +3,7 @@ import { fitPlaceholderHeight } from './bubble.js';
 import { bInput, bSend, el, firstChars, showToast, timeStr } from './dom.js';
 import { friendlyError } from './errors.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped, stopGenerating } from './generation.js';
+import { t } from './i18n.js';
 import { dlogErr, dlogReq } from './logging.js';
 import { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, offerReplyAppend, removeMsgRow, showTyping } from './messages.js';
 import { callRealAPI, stripThink } from './model.js';
@@ -34,24 +35,24 @@ async function aiRespond(userText, quote, options = {}){
     // 立即进入"思考中"状态并动态刷新：思考阶段（M3 的 <think> 不产出可见内容）
     // 可能持续数秒，用户必须能看见模型在干活
     setChatBody(m,'');
-    const status=el('div','chat-status','正在连接模型…');m.append(status);
+    const status=el('div','chat-status',t('正在连接模型…'));m.append(status);
     let dots = 0, elapsed = 0, firstContent = false, partial = "",organizing=false;
     const statusTick = setInterval(() => {
       if(firstContent || !state.generating){ clearInterval(statusTick); return; }
       elapsed += 0.4;
       dots = (dots + 1) % 4;
       let label;
-      if(organizing)label="正在整理阅读记忆（原文保留）";
-      else if(elapsed < 1.2) label = "正在连接模型";
-      else if(elapsed < 25) label = "正在思考";
+      if(organizing)label=t("正在整理阅读记忆（原文保留）");
+      else if(elapsed < 1.2) label = t("正在连接模型");
+      else if(elapsed < 25) label = t("正在思考");
       else label = "还在思考（已等 " + Math.floor(elapsed) + " 秒）";
       status.textContent = label + ".".repeat(dots);
       followChat();
     }, 400);
-    reply = await callRealAPI(userText, quote, t => {
-      partial = t;
+    reply = await callRealAPI(userText, quote, chunk => {
+      partial = chunk;
       if(!firstContent){ firstContent = true; clearInterval(statusTick); status.remove();m.classList.remove("b-status"); }
-      stream.update(t.includes('"edits"') ? "收到修改指令，正在应用到工作区…" : t);
+      stream.update(chunk.includes('"edits"') ? t("收到修改指令，正在应用到工作区…") : chunk);
     }, {...options, signal,onContextStatus:active=>{organizing=active;},onReasoning:text=>setReasoning(m,text,{pending:true})})
       .catch(err => {
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
@@ -118,8 +119,8 @@ async function aiRespond(userText, quote, options = {}){
 }
 
 async function send(options = {}){
-  if(state.contextActionBusy){showToast('正在更新对话，请稍后发送。');return;}
-  if(state.turningPage){showToast('正在翻页，稍后再发送。');return;}
+  if(state.contextActionBusy){showToast(t('正在更新对话，请稍后发送。'));return;}
+  if(state.turningPage){showToast(t('正在翻页，稍后再发送。'));return;}
   const draft=bInput.value;
   const text = draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');
   if(!text || state.generating) return;
@@ -163,7 +164,7 @@ function noModelNotice(full){
     state.noModelTold = true;
     addAIMsg({ body: "先说个实话：我还没有接入真实模型，现在没法真正理解与回应你的请求。点右上角 ⚙，填上接口地址、API Key 和模型，我就醒了——聊天、整理笔记、生图都可以。",
       meta: { kind: "proactive_comment" }, skipLog: true });
-    showToast("未接入真实模型——右上角设置里填写");
+    showToast(t("未接入真实模型——右上角设置里填写"));
   } else {
     addAIMsg({ body: "还没接入真实模型，这个请求我暂时无法回应。点右上角 ⚙ 填好模型接口就能唤醒我。",
       meta: { kind: "proactive_comment" }, skipLog: true });

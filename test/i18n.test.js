@@ -2,12 +2,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-/* i18n 单元测试：stub 最小 DOM（dom.js 顶层 $ 需要它），验证纯函数与目录完整性。
-   浏览器端的切换/静态文案应用由 docs/regression-i18n.js 覆盖。 */
+/* i18n 单元测试：i18n 是叶子模块（零宿主依赖），在纯 Node 下直接导入无需任何 DOM stub——
+   这本身即叶子性验证。浏览器端的切换/静态文案应用由 docs/regression-i18n.js 覆盖。 */
 test('i18n：默认语言、t() 回退与目录完整性', async () => {
-  globalThis.document = { querySelector: () => null };   // 供宿主模块链顶层求值
-  globalThis.location = { protocol: 'http:', host: 'localhost' };   // bridge.js 顶层 BRIDGE_URL 需要
-  globalThis.window = globalThis;   // bridge.js 顶层的测试钩子挂载判断（未定义钩子时安全跳过）
   const { t, locale, LOCALES, DEFAULT_LOCALE, formatDateTime } = await import('../src/host/i18n.js');
   const { EN } = await import('../src/host/i18n-en.js');
 

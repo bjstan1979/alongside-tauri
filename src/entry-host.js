@@ -3,7 +3,8 @@ import {bindTurnControls} from './host/turn-controls.js';
 import './host/styles.css';
 import './host/chat-markdown.css';
 import { bindLogging } from './host/logging.js';
-import { bindI18n } from './host/i18n.js';
+import { bindI18n, registerLocaleProvider } from './host/i18n.js';
+import { preference } from './host/preferences.js';
 import { bindWorkspace } from './host/workspace.js';
 import { bindBubble } from './host/bubble.js';
 import { bindSelection } from './host/selection.js';
@@ -35,6 +36,7 @@ import {bindTaskSession} from './host/task-session.js';
 
 // Bind after every module is initialized; only then restore the session/editor.
 bindLogging();
+registerLocaleProvider(() => preference('locale'));   // i18n 保持叶子：locale 由入口注入
 bindI18n();   // 尽早应用静态文案（偏好加载完成时会再刷新一次）
 bindWorkspace();
 bindBubble();
