@@ -57,7 +57,7 @@ function boundedResult(data){
 function searchError(error,stderr='',stdout=''){
   const raw=[error?.code,stderr,stdout].join(' ');
   const code=/content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw)?'CONTENT_BLOCKED':/429|rate.?limit|quota|limit.*exceed/i.test(raw)?'SEARCH_RATE_LIMIT':/401|403|unauthor|api.?key|authentic/i.test(raw)?'SEARCH_AUTH':/ENOENT/.test(raw)?'SEARCH_NOT_INSTALLED':/timeout|timed out|ETIMEDOUT/.test(raw)||error?.killed?'SEARCH_TIMEOUT':'SEARCH_FAILED';
-  const labels={CONTENT_BLOCKED:'搜索服务拒绝了本次内容。不要重复或改写请求以绕过过滤；可以继续讨论其他问题。',SEARCH_RATE_LIMIT:'Tavily 额度不足或请求过快，请稍后再试。',SEARCH_AUTH:'Tavily 认证失败，请管理员检查服务端配置。',SEARCH_NOT_INSTALLED:'服务端未找到 tvly CLI。',SEARCH_TIMEOUT:'Tavily 请求超时，请稍后重试。',SEARCH_FAILED:'Tavily 请求失败；未取得结果，不要编造搜索结论。'};
+  const labels={CONTENT_BLOCKED:'搜索服务拒绝了本次内容。不要重复或改写请求以绕过过滤；可以继续讨论其他问题。',SEARCH_RATE_LIMIT:'Tavily 额度不足或请求过快，请稍后再试。',SEARCH_AUTH:'Tavily CLI 认证失败，请检查设置中的 Tavily API Key。',SEARCH_NOT_INSTALLED:'未找到本地 tvly CLI，请安装包含搜索工具的完整版本。',SEARCH_TIMEOUT:'Tavily 请求超时，请稍后重试。',SEARCH_FAILED:'Tavily 请求失败；未取得结果，不要编造搜索结论。'};
   return Object.assign(new Error(labels[code]),{code,status:code==='CONTENT_BLOCKED'?422:502});
 }
 function isContentBlocked(value){

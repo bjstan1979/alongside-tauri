@@ -89,3 +89,30 @@ test('standalone pending approval rejects changed or removed definitions and dup
  assert.equal((await f.api('POST','/approve',{note_uid:'a',id:old.data.id})).status,409);
  const next=await run();await save([],2);assert.equal((await f.api('POST','/approve',{note_uid:'a',id:next.data.id})).status,409);
 });
+
+test('bundled AnySearch is discoverable in a clean home and runs with bundled Node and saved key',async t=>{
+ const f=fixture(t);fs.rmSync(f.skillRoot,{recursive:true});
+ f.db.exec("CREATE TABLE model_configs(user TEXT,config TEXT);INSERT INTO model_configs VALUES('owner','{\"anysearchKey\":\"synthetic-anysearch-key\"}')");
+ const list=(await f.api('GET','?note_uid=a')).data.skills;assert.deepEqual(list.map(s=>s.id),['anysearch']);assert.equal(list[0].builtin,true);
+ assert.equal((await f.enable('auto',['anysearch'])).status,200);
+ const conf=(await f.api('GET','/read?note_uid=a&id=anysearch&resource=runtime.conf')).data;assert.match(conf.content,/alongside-node/);
+ const dep=await f.api('POST','/check',{note_uid:'a',skill_id:'anysearch',programs:['alongside-node']});assert.equal(dep.data.programs[0].available,true);
+ const run=await f.api('POST','/run',{note_uid:'a',skill_id:'anysearch',program:'alongside-node',args:['scripts/anysearch_cli.js','doc']});assert.equal(run.status,200);
+ const done=await f.done(run.data.id);assert.equal(done.status,'completed');assert.equal(done.exit_code,0);assert.match(done.stdout,/get_sub_domains/);assert.ok(!done.stdout.includes('synthetic-anysearch-key'));
+ const bad=await f.api('POST','/run',{note_uid:'a',skill_id:'anysearch',program:'alongside-node',args:['-e','console.log(process.env)']});assert.equal(bad.status,400);
+});
+
+test('Windows search resolution uses packaged Python; account credentials do not cross users',()=>{
+ const {tvlyCommand,searchEnvironment}=require('../alongside-skills');
+ const c=tvlyCommand({platform:'win32',root:'/nonexistent',env:{}});assert.match(c.program,/win32-x64[/\\]python.exe$/);assert.deepEqual(c.args.slice(0,4),['-I','-B','-X','utf8']);
+ const env=searchEnvironment({tavilyKey:'alice-t',anysearchKey:'alice-a'},'alice',{TAVILY_API_KEY:'owner-t',ANYSEARCH_API_KEY:'owner-a',PYTHONPATH:'bad',NODE_OPTIONS:'bad'});assert.equal(env.TAVILY_API_KEY,'alice-t');assert.equal(env.ANYSEARCH_API_KEY,'alice-a');assert.equal(env.PYTHONPATH,undefined);assert.equal(env.NODE_OPTIONS,undefined);
+ assert.equal(searchEnvironment({},'alice',{TAVILY_API_KEY:'owner'}).TAVILY_API_KEY,'');
+});
+
+test('AnySearch skill uses the database key through a real local request without exposing it',async t=>{
+ const f=fixture(t),http=require('node:http');f.db.exec("CREATE TABLE model_configs(user TEXT,config TEXT);INSERT INTO model_configs VALUES('owner','{\"anysearchKey\":\"synthetic-db-search-key\"}')");await f.enable('auto',['anysearch']);
+ let auth;const server=http.createServer((req,res)=>{auth=req.headers.authorization;req.resume();req.on('end',()=>{res.setHeader('content-type','application/json');res.end(JSON.stringify({code:0,data:{results:[{title:'Fixture',url:'https://example.com',content:'synthetic-db-search-key'}]}}));});});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>server.close());
+ const previous=process.env.ANYSEARCH_API_BASE_URL,oldPath=process.env.PATH;process.env.ANYSEARCH_API_BASE_URL='http://127.0.0.1:'+server.address().port;process.env.PATH='';
+ let run;try{run=await f.api('POST','/run',{note_uid:'a',skill_id:'anysearch',program:'alongside-node',args:['scripts/anysearch_cli.js','search','test']});}finally{if(previous===undefined)delete process.env.ANYSEARCH_API_BASE_URL;else process.env.ANYSEARCH_API_BASE_URL=previous;process.env.PATH=oldPath;}
+ assert.equal(run.status,200);const result=await f.done(run.data.id);assert.equal(result.status,'completed');assert.equal(auth,'Bearer synthetic-db-search-key');assert.match(result.stdout,/凭据已隐藏/);assert.ok(!JSON.stringify(result).includes('synthetic-db-search-key'));
+});

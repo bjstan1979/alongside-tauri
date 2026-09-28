@@ -62,8 +62,8 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 ## 与服务器部署的差异
 
 - 只监听本机回环，不再对外提供局域网访问；多设备共享请继续用服务器/WSL 形态。
-- 网络搜索依赖 Tavily CLI：桌面机默认没有 `tvly`，聊天里的搜索/提取工具会返回不可用。安装后
-  `setx ALONGSIDE_TVLY_BIN "C:\路径\tvly.exe"` 并重启应用即可启用。
+- 网络搜索内置官方 `tvly` CLI 0.1.8 与独立 Windows Python 3.13.15；不需要安装系统 Python、Node 或 WSL。设置 → 模型中填写 Tavily API Key。
+- AnySearch 3.1.1 技能随包提供，在技能库中勾选并按现有策略确认执行；`runtime.conf` 指向内置 Electron Node 运行时。设置 → 模型中单独填写 AnySearch Key，匿名额度由服务方决定。两组 Key 按用户保存在 SQLite 中，不放入命令参数。技能执行仍遵守设备所有者权限。
 - 环境变量沿用服务端约定（`ALONGSIDE_TOKEN`、`ALONGSIDE_TVLY_BIN` 等，经 Windows 用户环境变量设置后重启生效）；桌面端口可用 `ALONGSIDE_DESKTOP_PORT` 指定首选值。
 - 自动备份（设置 → 管理员入口 → 数据与备份）照常可用，快照落在数据目录 `.alongside-backups\`。NAS 副本可在该界面直接配置：先把 NAS 映射为网络驱动器（如 `Z:\`，映射时勾选"登录时重新连接"），再填备份目录（`Z:\alongside-backups`）、挂载点（`Z:\`）和网络来源（`\\192.168.x.x\共享名`）；界面保存即持久化到数据目录的 `.alongside-backup.json`。
 
@@ -73,3 +73,22 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 - 启动失败会弹窗并给出日志路径；常见原因是端口被占用（应用会自动顺延，无需处理）或杀毒软件拦截未签名 exe。
 - 安装包未做代码签名，SmartScreen 首次运行会提示“仍要运行”；介意的话自行用自签证书对 `desktop-dist/` 产物签名。
 - 回归测试：`npm run test:desktop`（纯 Node，验证数据目录分离、旧行为不回归、备份 worker 路径、启动器握手）。
+
+
+## 搜索运行时构建与新机检查（2026-09-28）
+
+构建机先运行 `python3 scripts/prepare-search-runtime.py`，按 `search-tools/windows-runtime.lock.json` 中的官方 URL 和 SHA-256 生成 `.search-runtime/win32-x64`。这是构建步骤，最终用户不用运行。`npm run desktop:package` 会先校验生成清单及 AnySearch 官方脚本校验和，随后将运行时一起装入 NSIS 与 portable。不要只复制开发机的 Linux tvly 入口。
+
+设置 → 模型 → 检查功能可用性检查当前程序资源及已保存配置；这不是供应商连通性或额度验证。
+
+| 功能 | 新机器需求 |
+| --- | --- |
+| SQLite、编辑器、Markdown、PDF/EPUB/Word、导出 | 程序内置 Node、资源和依赖 |
+| Tavily 搜索与提取 | 内置 CLI + Python；配置 Key，能访问 Tavily |
+| AnySearch 搜索、领域发现、批量与提取 | 内置 skill + Electron Node；启用技能，能访问 AnySearch |
+| 聊天、压缩、生图、后台研究 | 相应服务凭据/Google 授权、网络、模型权限和额度 |
+| 自定义技能、独立 CLI、WSL 命令 | 可选扩展；用户指定的外部程序/WSL 仍需自行配置 |
+| NAS 备份 | 当前 Windows 可访问的共享和映射，不沿用旧机不可用盘符 |
+| portable 数据 | exe 所在目录可写；不可写时明确报错 |
+
+已验证 Windows 打包资源在空 PATH、全新 HOME 下通过真实子进程调用 tvly 与 AnySearch，并向本地模拟服务完成请求及 Key 传递。这不代表在用户 VMware 内验证了外网、防火墙或服务方额度。没有替换正在运行的已安装应用。

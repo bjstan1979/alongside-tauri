@@ -178,6 +178,9 @@ export function bindSettings(){
       const c = cfg();
       $("#cfgBase").value = c.base || "";
       $("#cfgKey").value = c.key || "";
+      $('#cfgTavilyKey').value=c.tavilyKey||'';
+      $('#cfgAnysearchKey').value=c.anysearchKey||'';
+      $('#cfgEnvironmentStatus').textContent='';
       $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
       $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
       $("#cfgThinking").value = modelThinkingParams(c).reasoning_effort || "";
@@ -210,6 +213,7 @@ export function bindSettings(){
     $("#cfgSave").disabled=true;
     try{await saveModelConfig({
       ...previous, provider, compression,
+      tavilyKey:$('#cfgTavilyKey').value.trim(), anysearchKey:$('#cfgAnysearchKey').value.trim(),
       base: $("#cfgBase").value.trim(), key: $("#cfgKey").value.trim(),
       model: google ? selected : $("#cfgModel").value.trim(),
       openaiModel: $("#cfgModel").value.trim(), antigravityModel: selected || previous.antigravityModel || "",
@@ -220,6 +224,19 @@ export function bindSettings(){
     showToast(useRealAPI() ? "已接入真实模型" : "已保存——未接入模型时，对话会提醒你");
     }catch(e){showToast(e.message);}
     finally{$("#cfgSave").disabled=false;}
+  });
+  $('#cfgSaveSearch').addEventListener('click',async()=>{
+    const button=$('#cfgSaveSearch');button.disabled=true;
+    try{await saveModelConfig({...cfg(),tavilyKey:$('#cfgTavilyKey').value.trim(),anysearchKey:$('#cfgAnysearchKey').value.trim()});showToast('搜索 Key 已保存到当前账号');}
+    catch(e){showToast(e.message);}finally{button.disabled=false;}
+  });
+  $('#cfgCheckEnvironment').addEventListener('click',async()=>{
+    const button=$('#cfgCheckEnvironment'),status=$('#cfgEnvironmentStatus'),who=bridgeToken();
+    button.disabled=true;status.textContent='正在检查当前设备…';
+    try{const r=await apiFetch('/api/environment'),data=await r.json();if(who!==bridgeToken())return;
+      if(!r.ok)throw Error(data.error||'检查失败');status.textContent=data.features.map(x=>x.name+'：'+x.status).join('\n')+'\n检查基于已保存设置，不会发送模型或搜索请求。';
+    }catch(e){if(who===bridgeToken())status.textContent='检查未完成：'+e.message;}
+    finally{button.disabled=false;}
   });
   $("#reviewToggle").addEventListener("click", e => { e.stopPropagation(); toggleReview(); });
   $("#reviewRow").addEventListener("click", toggleReview);

@@ -418,7 +418,7 @@
       function searchError(error2, stderr = "", stdout = "") {
         const raw = [error2?.code, stderr, stdout].join(" ");
         const code3 = /content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw) ? "CONTENT_BLOCKED" : /429|rate.?limit|quota|limit.*exceed/i.test(raw) ? "SEARCH_RATE_LIMIT" : /401|403|unauthor|api.?key|authentic/i.test(raw) ? "SEARCH_AUTH" : /ENOENT/.test(raw) ? "SEARCH_NOT_INSTALLED" : /timeout|timed out|ETIMEDOUT/.test(raw) || error2?.killed ? "SEARCH_TIMEOUT" : "SEARCH_FAILED";
-        const labels = { CONTENT_BLOCKED: "\u641C\u7D22\u670D\u52A1\u62D2\u7EDD\u4E86\u672C\u6B21\u5185\u5BB9\u3002\u4E0D\u8981\u91CD\u590D\u6216\u6539\u5199\u8BF7\u6C42\u4EE5\u7ED5\u8FC7\u8FC7\u6EE4\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u8BA8\u8BBA\u5176\u4ED6\u95EE\u9898\u3002", SEARCH_RATE_LIMIT: "Tavily \u989D\u5EA6\u4E0D\u8DB3\u6216\u8BF7\u6C42\u8FC7\u5FEB\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002", SEARCH_AUTH: "Tavily \u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u7BA1\u7406\u5458\u68C0\u67E5\u670D\u52A1\u7AEF\u914D\u7F6E\u3002", SEARCH_NOT_INSTALLED: "\u670D\u52A1\u7AEF\u672A\u627E\u5230 tvly CLI\u3002", SEARCH_TIMEOUT: "Tavily \u8BF7\u6C42\u8D85\u65F6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", SEARCH_FAILED: "Tavily \u8BF7\u6C42\u5931\u8D25\uFF1B\u672A\u53D6\u5F97\u7ED3\u679C\uFF0C\u4E0D\u8981\u7F16\u9020\u641C\u7D22\u7ED3\u8BBA\u3002" };
+        const labels = { CONTENT_BLOCKED: "\u641C\u7D22\u670D\u52A1\u62D2\u7EDD\u4E86\u672C\u6B21\u5185\u5BB9\u3002\u4E0D\u8981\u91CD\u590D\u6216\u6539\u5199\u8BF7\u6C42\u4EE5\u7ED5\u8FC7\u8FC7\u6EE4\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u8BA8\u8BBA\u5176\u4ED6\u95EE\u9898\u3002", SEARCH_RATE_LIMIT: "Tavily \u989D\u5EA6\u4E0D\u8DB3\u6216\u8BF7\u6C42\u8FC7\u5FEB\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002", SEARCH_AUTH: "Tavily CLI \u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u7F6E\u4E2D\u7684 Tavily API Key\u3002", SEARCH_NOT_INSTALLED: "\u672A\u627E\u5230\u672C\u5730 tvly CLI\uFF0C\u8BF7\u5B89\u88C5\u5305\u542B\u641C\u7D22\u5DE5\u5177\u7684\u5B8C\u6574\u7248\u672C\u3002", SEARCH_TIMEOUT: "Tavily \u8BF7\u6C42\u8D85\u65F6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", SEARCH_FAILED: "Tavily \u8BF7\u6C42\u5931\u8D25\uFF1B\u672A\u53D6\u5F97\u7ED3\u679C\uFF0C\u4E0D\u8981\u7F16\u9020\u641C\u7D22\u7ED3\u8BBA\u3002" };
         return Object.assign(new Error(labels[code3]), { code: code3, status: code3 === "CONTENT_BLOCKED" ? 422 : 502 });
       }
       function isContentBlocked(value) {
@@ -17491,7 +17491,7 @@ ${md2}
           check.checked ? enabled.add(skill.id) : enabled.delete(skill.id);
           save2.textContent = "\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E";
         });
-        label2.append(check, document.createTextNode(skill.name));
+        label2.append(check, document.createTextNode(skill.name + (skill.builtin ? " \xB7 \u5185\u7F6E" : "")));
         card.append(label2, el("p", "materials-help", skill.description));
         const docs = el("details"), summary = el("summary", "", "\u67E5\u770B\u6280\u80FD\u8BF4\u660E"), content = el("pre", "skill-output");
         docs.append(summary, content);
@@ -22094,6 +22094,9 @@ ${md2}
         const c = cfg();
         $("#cfgBase").value = c.base || "";
         $("#cfgKey").value = c.key || "";
+        $("#cfgTavilyKey").value = c.tavilyKey || "";
+        $("#cfgAnysearchKey").value = c.anysearchKey || "";
+        $("#cfgEnvironmentStatus").textContent = "";
         $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
         $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
         $("#cfgThinking").value = modelThinkingParams(c).reasoning_effort || "";
@@ -22149,6 +22152,8 @@ ${md2}
           ...previous,
           provider,
           compression,
+          tavilyKey: $("#cfgTavilyKey").value.trim(),
+          anysearchKey: $("#cfgAnysearchKey").value.trim(),
           base: $("#cfgBase").value.trim(),
           key: $("#cfgKey").value.trim(),
           model: google ? selected : $("#cfgModel").value.trim(),
@@ -22163,6 +22168,33 @@ ${md2}
         showToast(e.message);
       } finally {
         $("#cfgSave").disabled = false;
+      }
+    });
+    $("#cfgSaveSearch").addEventListener("click", async () => {
+      const button3 = $("#cfgSaveSearch");
+      button3.disabled = true;
+      try {
+        await saveModelConfig({ ...cfg(), tavilyKey: $("#cfgTavilyKey").value.trim(), anysearchKey: $("#cfgAnysearchKey").value.trim() });
+        showToast("\u641C\u7D22 Key \u5DF2\u4FDD\u5B58\u5230\u5F53\u524D\u8D26\u53F7");
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        button3.disabled = false;
+      }
+    });
+    $("#cfgCheckEnvironment").addEventListener("click", async () => {
+      const button3 = $("#cfgCheckEnvironment"), status2 = $("#cfgEnvironmentStatus"), who = bridgeToken();
+      button3.disabled = true;
+      status2.textContent = "\u6B63\u5728\u68C0\u67E5\u5F53\u524D\u8BBE\u5907\u2026";
+      try {
+        const r = await apiFetch("/api/environment"), data = await r.json();
+        if (who !== bridgeToken()) return;
+        if (!r.ok) throw Error(data.error || "\u68C0\u67E5\u5931\u8D25");
+        status2.textContent = data.features.map((x) => x.name + "\uFF1A" + x.status).join("\n") + "\n\u68C0\u67E5\u57FA\u4E8E\u5DF2\u4FDD\u5B58\u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u53D1\u9001\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u3002";
+      } catch (e) {
+        if (who === bridgeToken()) status2.textContent = "\u68C0\u67E5\u672A\u5B8C\u6210\uFF1A" + e.message;
+      } finally {
+        button3.disabled = false;
       }
     });
     $("#reviewToggle").addEventListener("click", (e) => {

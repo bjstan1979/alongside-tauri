@@ -51,3 +51,6 @@ migrate-export/
 
 # Companion command workspaces (local skill data)
 .skill-workspaces/
+
+# Generated pinned search runtime
+.search-runtime/

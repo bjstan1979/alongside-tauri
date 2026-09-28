@@ -139,7 +139,7 @@ async function snapshot(cfg){
       // tokens after recovery. OAuth/TLS files are never collected; model keys are stripped.
       if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='users' AND type='table'").get())db.exec('DELETE FROM users;');
       if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='model_configs' AND type='table'").get())
-        db.exec("UPDATE model_configs SET config=json_remove(config,'$.key','$.compression.key');");
+        db.exec("UPDATE model_configs SET config=json_remove(config,'$.key','$.compression.key','$.tavilyKey','$.anysearchKey');");
       db.exec('VACUUM;');
     }finally{db.close();}
     fs.chmodSync(path.join(temp,'alongside.db'),0o600);

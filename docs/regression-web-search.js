@@ -32,7 +32,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     const uid=await page.evaluate(()=>state.noteUid),session=await page.evaluate(()=>state.session);
     const ask=async text=>{if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);};
     await ask('fixture rejected turn 搜索测试');assert.equal(requests,2);assert.match(await page.locator('#bThread').innerText(),/隔离/);
-    const original=await api('messages?session='+encodeURIComponent(session));assert.ok(original.data.messages.some(m=>m.text.includes('UNTRUSTED_FIXTURE_MARKER')));
+    let original;for(let i=0;i<50;i++){original=await api('messages?display=1&session='+encodeURIComponent(session));if(original.data.messages.some(m=>m.text.includes('UNTRUSTED_FIXTURE_MARKER')))break;await new Promise(r=>setTimeout(r,50));}assert.ok(original.data.messages.some(m=>m.text.includes('UNTRUSTED_FIXTURE_MARKER')));
     const ctx=await api('context?'+new URLSearchParams({note_uid:uid,session}));assert.ok(!JSON.stringify(ctx.data.messages).includes('UNTRUSTED_FIXTURE_MARKER'));
     mode='normal';await ask('我们继续聊写作');assert.match(await page.locator('#bThread').innerText(),/我们可以继续新的讨论/);
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);await ask('刷新后继续');

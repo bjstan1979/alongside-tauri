@@ -15,8 +15,11 @@ extraResources:
       - alongside-*.js
       - alongside-*.css
       - alongside-notes.html
+      - search-tools/**/*
       - vendor/**/*
       - bn-assets/**/*
+  - from: .search-runtime/win32-x64
+    to: server/search-tools/tvly-win32-x64
 asar: true
 npmRebuild: false
 win:

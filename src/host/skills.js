@@ -60,7 +60,7 @@ export async function loadSkillLibrary(runtime){
     for(const skill of d.skills){
       const card=el('section','skill-card'),label=el('label','skill-toggle'),check=el('input');check.type='checkbox';check.checked=enabled.has(skill.id);check.dataset.skillId=skill.id;
       check.addEventListener('change',()=>{check.checked?enabled.add(skill.id):enabled.delete(skill.id);save.textContent='保存技能设置';});
-      label.append(check,document.createTextNode(skill.name));card.append(label,el('p','materials-help',skill.description));
+      label.append(check,document.createTextNode(skill.name+(skill.builtin?' · 内置':'')));card.append(label,el('p','materials-help',skill.description));
       const docs=el('details'),summary=el('summary','','查看技能说明'),content=el('pre','skill-output');docs.append(summary,content);
       docs.addEventListener('toggle',async()=>{if(!docs.open||content.textContent)return;content.textContent='正在读取…';try{const result=await request('/describe?'+new URLSearchParams({note_uid:uid,id:skill.id,runtime:d.runtime}));if(current())content.textContent=result.content;}catch(e){if(current())content.textContent=e.message;}});card.append(docs);list.append(card);rows.push({card,text:(skill.name+' '+skill.id+' '+skill.description).toLowerCase()});
     }

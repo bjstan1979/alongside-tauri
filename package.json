@@ -60,7 +60,8 @@
     "test:skills": "node --test test/skills.test.js && node docs/regression-skills.js",
     "test:commands": "node --test test/skills.test.js && node docs/regression-commands.js",
     "test:page-links": "node docs/regression-page-links.js",
-    "test:compression-picker": "node docs/regression-compression-picker.js"
+    "test:compression-picker": "node docs/regression-compression-picker.js",
+    "predesktop:package": "node scripts/verify-search-runtime.cjs"
   },
   "engines": {
     "node": ">=22.16"

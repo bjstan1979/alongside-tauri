@@ -27,7 +27,7 @@ function fixture(){
 test('online WAL snapshot is complete, credential-free, verified and deduplicated; source is untouched',async()=>{
   const f=fixture();try{
     f.db.exec('CREATE TABLE model_configs(user TEXT PRIMARY KEY,config TEXT);CREATE TABLE user_preferences(user TEXT PRIMARY KEY,preferences TEXT);');
-    f.db.prepare('INSERT INTO model_configs VALUES(?,?)').run('owner',JSON.stringify({model:'model-fixture',key:'main-secret-no-export',compression:{key:'summary-secret-no-export',model:'summary-fixture'}}));
+    f.db.prepare('INSERT INTO model_configs VALUES(?,?)').run('owner',JSON.stringify({model:'model-fixture',key:'main-secret-no-export',tavilyKey:'tavily-secret-no-export',anysearchKey:'anysearch-secret-no-export',compression:{key:'summary-secret-no-export',model:'summary-fixture'}}));
     f.db.prepare('INSERT INTO user_preferences VALUES(?,?)').run('owner',JSON.stringify({theme:'night',fontsize:18}));
     const r=await snapshot(f.cfg),dir=path.join(f.cfg.localDir,r.name),m=verify(dir);
     const copy=new DatabaseSync(path.join(dir,'alongside.db'),{readOnly:true});

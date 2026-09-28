@@ -102,17 +102,9 @@ const get = async (port, url, token) => {
     console.log('PASS: protection backup worker resolves from the program dir while state lives in the data dir');
   }
 
-  /* 4) server-runner（Electron 实际调用的启动器）：拉起服务、就绪握手、令牌读取、优雅停止 + tvly 探测。 */
+  /* 4) server-runner（Electron 实际调用的启动器）：拉起服务、就绪握手、令牌读取、优雅停止。 */
   {
-    const { startServer, detectTvly } = require(path.join(root, 'electron', 'server-runner.js'));
-    const stubEnv = { ALONGSIDE_TVLY_BIN: '/explicit/tvly' };
-    assert.equal(detectTvly(stubEnv).ALONGSIDE_TVLY_BIN, '/explicit/tvly', 'explicit env must never be overridden');
-    assert.equal(detectTvly({}).ALONGSIDE_TVLY_BIN, undefined, 'no tvly on PATH-less Linux must stay unset');
-    const fakeHome = path.join(tmp, 'fake-home');
-    fs.mkdirSync(path.join(fakeHome, '.local', 'bin'), { recursive: true });
-    fs.writeFileSync(path.join(fakeHome, '.local', 'bin', 'tvly.exe'), '');
-    const detected = detectTvly({}, fakeHome);
-    assert.ok(detected.ALONGSIDE_TVLY_BIN && detected.ALONGSIDE_TVLY_BIN.endsWith(path.join('.local', 'bin', 'tvly.exe')), 'tvly.exe in home .local/bin must be detected');
+    const { startServer } = require(path.join(root, 'electron', 'server-runner.js'));
     const runnerData = path.join(tmp, 'runner-data');
     const s = await startServer({ serverDir: code, dataDir: runnerData, port: 0, readyTimeoutMs: 15000 });
     try{

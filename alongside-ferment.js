@@ -156,7 +156,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
         ]},{signal:AbortSignal.timeout(45000)});
         const raw=stripThink(plan.choices?.[0]?.message?.content),query=JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0]||'{}').query;
         if(typeof query==='string'&&query.trim().length>=4&&query.length<=64){
-          const sources=webSources(await search({query:query.trim(),max_results:3},AbortSignal.timeout(30000)));
+          const sources=webSources(await search({query:query.trim(),max_results:3},AbortSignal.timeout(30000),c.user));
           if(sources.length)webExcerpt={query:query.trim(),sources:sources.map((r,i)=>({id:'w'+(i+1),...r}))};
         }
       }catch{ /* Planning/search unavailable: continue with grounded local materials. */ }

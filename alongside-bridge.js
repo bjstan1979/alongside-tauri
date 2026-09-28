@@ -488,14 +488,16 @@ function countWords(s){
 
 /* ---------- Tavily CLI 网络搜索与网页正文提取 ---------- */
 const {buildArgs,boundedResult,searchError}=require('./alongside-web.js');
-const TVLY = process.env.ALONGSIDE_TVLY_BIN || path.join(os.homedir(), '.local/bin/tvly');
-function runTvly(kind, input, signal){
-  const args=buildArgs(kind,input);
+const {tvlyCommand,searchEnvironment}=require('./alongside-skills.js');
+function runTvly(kind, input, signal, user='owner'){
+  const saved=JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config||'{}');
+  const args=buildArgs(kind,input),command=tvlyCommand();
+  if(user!=='owner'&&!saved.tavilyKey)throw Object.assign(new Error('请在设置中配置当前账号的 Tavily API Key。'),{code:'SEARCH_AUTH',status:400});
   return new Promise((resolve, reject) => {
-    execFile(TVLY, args,
+    execFile(command.program, [...command.args,...args],
       /* Windows 上 Python 子进程管道默认按系统 ANSI 代码页（GBK）输出，中文结果会
          被 UTF-8 解码弄坏；PYTHONUTF8=1 强制 UTF-8，对 Linux（本就 UTF-8）无影响 */
-      { timeout:90000, maxBuffer:16*1024*1024, signal, cwd:ROOT, env:{...process.env, PYTHONUTF8:'1'} },
+      { timeout:90000, maxBuffer:16*1024*1024, signal, cwd:ROOT, windowsHide:true, env:searchEnvironment(saved,user) },
       (err, stdout, stderr) => {
         if(err)return reject(signal?.aborted?signal.reason:searchError(err,stderr,stdout));
         try{const data=JSON.parse(stdout);if(data.error)throw searchError(null,'',JSON.stringify(data.error));const result=boundedResult(data);const raw=JSON.stringify(result);if(Buffer.byteLength(raw)>900000)throw Object.assign(new Error('搜索结果编码后过大，请分批读取。'),{code:'SEARCH_RESULT_TOO_LARGE'});resolve(raw);}
@@ -503,11 +505,11 @@ function runTvly(kind, input, signal){
       });
   });
 }
-function webSearch(query, maxResults = 5, signal){
-  return runTvly('search',typeof query==='object'?query:{query,max_results:maxResults},signal);
+function webSearch(query, maxResults = 5, signal, user){
+  return runTvly('search',typeof query==='object'?query:{query,max_results:maxResults},signal,user);
 }
-function webExtract(input,signal){
-  return runTvly('extract',typeof input==='string'?{url:input}:input,signal);
+function webExtract(input,signal,user){
+  return runTvly('extract',typeof input==='string'?{url:input}:input,signal,user);
 }
 
 /* ---------- base64 图片落盘（P1-3：避免 dataUrl 撑爆 localStorage） ---------- */
@@ -671,9 +673,9 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
     const p=db.prepare('SELECT name FROM companion_profiles WHERE user=? AND note_uid=?').get(t.user,t.note_uid);
     return pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at);
   },
-  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
+  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user)});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
-  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal)=>webSearch(q,5,signal)});
+  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user)});
 /* Google credentials never cross the authenticated bridge boundary. */
 for(const [method,name,handler] of [
   ['GET','status',({USER})=>antigravity.status(USER)],
@@ -756,7 +758,7 @@ function modelConfigResponse(USER){
 function validateModelConfig(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw new HttpError(400,'config 必须是对象');
   const out={};
-  for(const key of ['provider','base','key','model','openaiModel','antigravityModel','reasoning_effort']){
+  for(const key of ['provider','base','key','model','openaiModel','antigravityModel','reasoning_effort','tavilyKey','anysearchKey']){
     if(input[key]===undefined)continue;
     if(typeof input[key]!=='string'||input[key].length>8192)throw new HttpError(400,'模型配置字段无效');
     out[key]=input[key];
@@ -771,6 +773,20 @@ function validateModelConfig(input){
   return out;
 }
 route('GET','/api/model-config',({res,USER})=>json(res,200,modelConfigResponse(USER)));
+route('GET','/api/environment',({res,USER})=>{
+  const c=modelConfigResponse(USER).config,ag=antigravity.status(USER);
+  const assets=['alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','vendor/pdfjs/pdf.min.mjs','vendor/pdfjs/pdf.worker.min.mjs','vendor','bn-assets'];
+  const missing=assets.filter(f=>!fs.existsSync(path.join(ROOT,f)));
+  return json(res,200,{features:[
+    {name:'编辑、文档与导出',status:missing.length?'缺少程序资源：'+missing.join('、'):'所需资源已内置，无需安装 Node、Python 或 Office'},
+    {name:'聊天模型',status:c.provider==='antigravity'?(ag.connected&&!ag.needsLogin?'Google 已授权，需联网':'需要完成 Google 授权'):(c.base&&c.key&&c.model?'已配置，需联网':'尚未配置')},
+    {name:'Tavily 搜索与提取',status:fs.existsSync(tvlyCommand().program)?'本地 CLI 已就绪；'+(c.tavilyKey?'已配置当前用户 Key':'未配置当前用户 Key'):'本地 CLI 缺失，请重新安装完整程序'},
+    {name:'AnySearch',status:fs.existsSync(path.join(ROOT,'search-tools/anysearch/scripts/anysearch_cli.js'))?'内置技能已就绪；'+(c.anysearchKey?'已配置当前用户 Key':'未配置 Key，可使用服务方匿名额度'):'内置技能资源缺失'},
+    {name:'生图与后台研究',status:ag.connected&&!ag.needsLogin?'Google 已授权；模型权限和额度由服务方决定':'需要 Google 授权，不依赖本机 CLI'},
+    {name:'技能与命令工具',status:'AnySearch 已内置，在技能库启用即可；其他扩展所需程序须在当前设备另行配置。'},
+    {name:'备份到外部目录',status:'需要当前设备可写的目标目录；旧机器的盘符或 NAS 路径需重新检查'}
+  ]});
+});
 route('POST','/api/model-config',async({req,res,USER})=>{
   const body=JSON.parse(await readBody(req,65536)||'{}');
   if(!Number.isSafeInteger(body.expected_version)||body.expected_version<0)return json(res,400,{error:'expected_version required'});
@@ -1377,11 +1393,11 @@ route("DELETE", "/api/logs", async ({ res, USER }) => {
 });
 
 /* ---- 网络搜索 ---- */
-route("POST", "/api/search", async ({ req, res }) => {
+route("POST", "/api/search", async ({ req, res, USER }) => {
   const controller=new AbortController(),abort=()=>controller.abort();res.once('close',abort);
   try{
     const input=JSON.parse(await readBody(req,65536));
-    const raw = await webSearch(input,5,controller.signal);
+    const raw = await webSearch(input,5,controller.signal,USER);
     return json(res, 200, { raw,result:JSON.parse(raw) });
   }catch(err){
     if(!controller.signal.aborted)return json(res,err.status||502,{error:err.message,code:err.code||'SEARCH_FAILED'});
@@ -1389,11 +1405,11 @@ route("POST", "/api/search", async ({ req, res }) => {
 });
 
 /* ---- 网页正文提取 ---- */
-route("POST", "/api/extract", async ({ req, res }) => {
+route("POST", "/api/extract", async ({ req, res, USER }) => {
   const controller=new AbortController(),abort=()=>controller.abort();res.once('close',abort);
   try{
     const input=JSON.parse(await readBody(req,65536));
-    const raw = await webExtract(input,controller.signal);
+    const raw = await webExtract(input,controller.signal,USER);
     return json(res, 200, { raw,result:JSON.parse(raw) });
   }catch(err){
     if(!controller.signal.aborted)return json(res,err.status||502,{error:err.message,code:err.code||'SEARCH_FAILED'});
