@@ -63,3 +63,21 @@ Linux 通过独立进程组、Windows 通过进程树、WSL 通过 Linux 进程�
 - 真实 Windows Electron → WSL：rdt 与 zhihu-cli 均成功完成一次公开搜索并返回 JSON。知乎初测 KEYCHAIN_UNAVAILABLE；原因是已有 ZHIHU_ACCESS_SECRET 在 Bash 用户环境中，直接 WSL exec 不继承。启用通用 shell_env 后复测成功，未复制或输出凭据。
 - 两工具加入 WSL 和 Windows 的本机工具目录，且为两端当前陪伴者保存配置，默认运行前确认；Windows用WSL，知乎开启Bash用户环境。保存配置前分别进行了SQLite一致性备份。其他陪伴者从工具目录按需添加。
 - WSL对应服务已重启并核对配置API及在线前端字节；Windows旧进程未替换。1.1.0双包原地更新于 desktop-dist/alongside-1.1.0-ferment-exploration，两包抽取后端、host JS/CSS及HTML均与源码一致；最终包的原生Windows命令与WSL两CLI帮助调用通过。
+
+
+## 内置 CLI 与工具凭据库（2026-09-28）
+
+rdt 0.4.1 与 zhihu-cli 0.6.0 按官方 wheel 锁定在 `search-tools/managed-tools.lock.json`（SHA-256），随应用分发，不要求用户另行安装。
+
+- 构建机运行 `python3 scripts/prepare-managed-tools.py` 解包到 `.search-runtime/tool-packages/<工具>/`，含 vendor 依赖、入口脚本和 `alongside-tool.json` 清单（runtime/entry/args/auth/description）；`npm run predesktop:package` 会先校验逐文件清单。
+- portable 首次启动把内置工具包种到 exe 同级 `cli/`（仅缺失时，不覆盖用户改动）；命令工具刷新发现后保存为 `portable:cli/rdt/alongside-tool.json` 这样的清单入口。执行时按清单选择运行时：Windows 用包内 Python，Linux 用系统 python3，runtime=wsl 时路径经 `wslpath` 转换。
+- 启动前校验清单指纹并拒绝越出工具目录的入口与参数；`--secret/--api-key/--password` 一类认证参数和 `login/logout/init` 被拒绝，凭据只从凭据库注入。
+
+### 工具凭据库
+
+- 每个账号一把主密码（12–1024 字符），scrypt（N=32768）派生密钥，AES-256-GCM 加密每条凭据，AAD 绑定账号、工具与程序入口。新表 `tool_vaults`、`tool_credentials`；主密码不落盘，服务重启后锁定，闲置 15 分钟自动锁定。忘记主密码只能重置凭据库，不影响工具配置和笔记。
+- 命令工具界面按工具验证并保存：知乎填 Access Secret，rdt 粘贴或导入 Cookie JSON（含 reddit_session）。验证即用该凭据跑一次只读状态命令，成功才替换已存凭据；失败保留旧凭据。退出登录删除该工具凭据。
+- rdt 凭据经 `ALONGSIDE_RDT_CREDENTIAL` 注入，启动器只在内存中生效：不读其他浏览器登录，不写明文 cookie 文件；知乎凭据经环境变量传入（WSL 经 WSLENV）。凭据不发送给聊天模型；运行输出中的凭据值替换为 `[凭据已隐藏]`。
+- 快照备份会剔除 `tool_vaults` 与 `tool_credentials` 两表，凭据不随备份外发。
+
+`npm run test:tool-auth` 验证库加密与锁定、清单防篡改与 Cookie 结构校验（`test/tool-manager.test.js`），以及 Chrome 回归：清单发现、创建/解锁/锁定、错误与有效凭据验证、Cookie 文件导入、输出脱敏、退出登录、重置与夜读/窄屏。`node scripts/verify-search-runtime.cjs` 覆盖运行时与工具包完整性。

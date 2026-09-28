@@ -261,6 +261,7 @@ npm run test:protection    # 首次引导、独立练习、备份与隔离恢复
 npm run test:admin         # 成员迁移/权限/令牌管理、练习提前结束与保留笔记
 npm run test:desktop       # 桌面数据目录分离、旧部署不回归、启动器握手
 npm run test:extsave       # 扩展直存：纯函数口径、请求契约与资料面板刷新
+npm run test:tool-auth     # 内置 CLI 与工具凭据库：加密、验证、脱敏与界面回归
 npm run test:word          # Word 导出：图表布局与编辑器预览同源（树形/放射）
 npm run test:deps          # 宿主/编辑器依赖边界门禁（dependency-cruiser）
 npm run test:roundtrip     # Markdown 往返黄金语料（忠实/幂等/结构/黄金四层）

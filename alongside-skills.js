@@ -13,6 +13,13 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   db.prepare("UPDATE skill_runs SET status='interrupted',finished_at=? WHERE status IN ('running','queued')").run(now());
   portableDir=portableDir?path.resolve(portableDir):'';
   const portableSkills=portableDir?path.join(portableDir,'skills'):'',portableCli=portableDir?path.join(portableDir,'cli'):'';
+  let manager;
+  const managerFile=path.join(__dirname,'search-tools','tool-manager.cjs');
+  function managed(){if(!fs.existsSync(managerFile))bad('缺少工具认证组件，请安装完整程序。',409);return manager||(manager=require(managerFile).createManager({db,root,codeRoot:__dirname,platform,now}));}
+  const isManifest=program=>program.startsWith('portable:')&&program.endsWith('/alongside-tool.json');
+  const slot=program=>'manifest-'+hash(program).slice(0,24);
+  const manifestFor=program=>managed().readManifest(resolvePortable(program));
+  const wslOptions=env=>env.runtime==='wsl'?{distribution:env.distribution,convert:async file=>{try{return (await exec('wsl.exe',['--distribution',env.distribution,'--exec','wslpath','-a','-u',file],{windowsHide:true,timeout:10000,maxBuffer:8000})).stdout.trim();}catch{bad('无法把工具路径转换到 WSL。',409);}}}:{};
   const active=new Map();let wslInfo=null,closing=false;
   const owner=(u,uid)=>{if(typeof uid!=='string'||!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(u,uid))bad('笔记不存在。',404);};
   const admin=u=>{if(u!=='owner')bad('本机技能与命令仅向设备所有者开放。',403);};
@@ -70,9 +77,9 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   const redact=s=>secrets.reduce((s,key)=>s.split(key).join('[凭据已隐藏]'),s);
   async function start(r){
     if(closing)bad('服务正在关闭，请稍后重试。',503);
-    let env,skillDir;
+    let env,skillDir,selectedTool;
     if(r.source_kind==='command'){
-      const selected=await commandEnabled(r.user,r.note_uid,r.skill_id);env=selected.env;
+      const selected=await commandEnabled(r.user,r.note_uid,r.skill_id);env=selected.env;selectedTool=selected.tool;
       if(selected.c.version!==r.config_version||hash(JSON.stringify(selected.tool))!==r.skill_hash)bad('命令工具设置已变化，请重新发起命令。',409);
     }else{
       const selected=await enabled(r.user,r.note_uid,r.skill_id);env=selected.env;skillDir=selected.dir;
@@ -85,14 +92,25 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     const logicalDir=input.cwd==='skill'?(env.runtime==='wsl'?env.logicalRoot+'/'+r.skill_id:dir):env.logicalWorkspace;
     const job={...input,skillDir:r.source_kind==='command'?'':env.runtime==='wsl'?env.logicalRoot+'/'+r.skill_id:skillDir,workspace:env.logicalWorkspace,cwd:dir};
     const resolved=env.runtime==='native'?localProgram(input.program):input.program;
-    if(env.runtime==='wsl'&&input.program.startsWith('portable:'))bad('便携 CLI 请选择本机环境。');
+    if(env.runtime==='wsl'&&input.program.startsWith('portable:')&&!isManifest(input.program))bad('便携 CLI 请选择本机环境。');
     job.program=resolved;
     if(env.runtime==='native'&&portableCli){const dirs=[portableCli,...portableCommands().map(t=>path.dirname(resolvePortable(t.program)))];
       const inherited=Object.entries(process.env).find(([key])=>key.toUpperCase()==='PATH')?.[1]||'';
       job.env={PATH:[...new Set(dirs),inherited].filter(Boolean).join(path.delimiter)};
     }
-    const executable=input.shell_env?'/bin/bash':resolved;
-    const argv=input.shell_env?['-ic','exec "$@"','alongside-command',resolved,...input.args]:input.args;
+    let executable=input.shell_env?'/bin/bash':resolved;
+    let argv=input.shell_env?['-ic','exec "$@"','alongside-command',resolved,...input.args]:input.args;
+    let sensitive=[];
+    const manifestProgram=isManifest(input.program)?input.program:env.runtime==='native'?portableCommands().find(t=>isManifest(t.program)&&resolvePortable(t.program)===resolved)?.program:null;
+    if(manifestProgram){
+      if(input.shell_env)bad('启动配置工具不支持额外 Shell 环境。');
+      const m=manifestFor(manifestProgram);
+      if((m.runtime==='wsl')!==(env.runtime==='wsl'))bad('工具运行环境不匹配。');
+      const launch=await managed().launch(m,input.args,{user:r.user,id:slot(manifestProgram),...wslOptions(env)});
+      job.program=launch.program;job.args=launch.args;job.cwd=launch.cwd;job.env={...job.env,...launch.env};sensitive=launch.sensitive;
+      if(env.runtime==='wsl')job.env.WSLENV=[process.env.WSLENV||'',...Object.keys(launch.env)].filter(Boolean).join(':');
+      executable=launch.program;argv=launch.args;
+    }
     if(input.shell_env){job.program=executable;job.args=argv;}
     if(builtin(r.skill_id)&&r.source_kind!=='command'){
       if(input.program!=='alongside-node'||input.args[0]!=='scripts/anysearch_cli.js'||input.args.some(a=>/^--api[_-]?key(?:=|$)/i.test(a)))bad('内置 AnySearch 请使用 alongside-node 和 scripts/anysearch_cli.js；Key 请在设置中配置。');
@@ -109,9 +127,10 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     }
     const changed=db.prepare("UPDATE skill_runs SET status='running' WHERE id=? AND status IN ('pending','queued')").run(r.id);if(!changed.changes)bad('命令正在处理中。',409);
     const worker=fork(workerFile,[],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},stdio:['ignore','ignore','ignore','ipc'],windowsHide:true});
-    const state={user:r.user,note_uid:r.note_uid,worker,stdout:'',stderr:'',truncated:false,decoders:{stdout:new StringDecoder('utf8'),stderr:new StringDecoder('utf8')}};active.set(r.id,state);
+    const state={user:r.user,note_uid:r.note_uid,worker,sensitive,stdout:'',stderr:'',truncated:false,decoders:{stdout:new StringDecoder('utf8'),stderr:new StringDecoder('utf8')}};active.set(r.id,state);
     let finished=false;
-    const save=()=>db.prepare('UPDATE skill_runs SET stdout=?,stderr=?,truncated=? WHERE id=?').run(redact(state.stdout),redact(state.stderr),state.truncated?1:0,r.id);
+    const mask=value=>state.sensitive.reduce((out,key)=>out.split(key).join('[凭据已隐藏]'),redact(value));
+    const save=()=>db.prepare('UPDATE skill_runs SET stdout=?,stderr=?,truncated=? WHERE id=?').run(mask(state.stdout),mask(state.stderr),state.truncated?1:0,r.id);
     const finish=(status,exit_code,error)=>{if(finished)return;finished=true;
       for(const stream of ['stdout','stderr'])state[stream]=(state[stream]+state.decoders[stream].end()).slice(0,CAP);
       if(error)state.stderr=(state.stderr+'\n'+error).slice(0,CAP);save();db.prepare('UPDATE skill_runs SET status=?,exit_code=?,finished_at=? WHERE id=?').run(status,exit_code??null,now(),r.id);active.delete(r.id);
@@ -132,17 +151,24 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     if(t.shell_env!=null&&typeof t.shell_env!=='boolean')bad('Shell 环境设置无效。');
     if(t.shell_env&&platform==='win32'&&t.runtime!=='wsl')bad('Windows 本机工具请使用继承环境；Bash 环境仅用于 Linux / WSL。');
     commandInput({program:t.program,args:[],cwd:'workspace'});
-    if(t.program.startsWith('portable:')){if(t.runtime!=='native')bad('便携 CLI 请选择本机环境。');resolvePortable(t.program);}
-    return {id:t.id,name:t.name.trim(),description:t.description,program:t.program,runtime:t.runtime,policy:t.policy,shell_env:!!t.shell_env};
+    let launch_fingerprint;
+    if(isManifest(t.program)){const m=manifestFor(t.program);if(t.runtime!==(m.runtime==='wsl'?'wsl':'native')||t.shell_env)bad('请使用启动配置声明的运行环境。');launch_fingerprint=m.fingerprint;}
+    else if(t.program.startsWith('portable:')){if(t.runtime!=='native')bad('便携 CLI 请选择本机环境。');resolvePortable(t.program);}
+    return {id:t.id,name:t.name.trim(),description:t.description,program:t.program,runtime:t.runtime,policy:t.policy,shell_env:!!t.shell_env,...(launch_fingerprint?{launch_fingerprint}:{})};
   }
   const commandEnabled=async(u,uid,id)=>{admin(u);owner(u,uid);const c=commandConfig(u,uid),tool=c.tools.find(t=>t.id===id);
     if(!tool||tool.policy==='disabled')bad('请先在命令工具中添加并启用此工具。',409);
+    if(isManifest(tool.program)&&manifestFor(tool.program).fingerprint!==tool.launch_fingerprint)bad('工具启动配置已变化，请在命令工具中检查并重新保存。',409);
     const env=await environment(tool.runtime,uid);if(commandConfig(u,uid).version!==c.version)bad('命令工具设置已变化，请重新发起。',409);return {c,tool,env};
   };
+  let discoveryErrors=[];
   function portableCommands(){
+    discoveryErrors=[];
     if(!portableCli)return [];
     const out=[];let visited=0;
     const walk=(dir,depth)=>{let entries;try{entries=fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name));}catch{return;}
+      const config=entries.find(e=>e.name==='alongside-tool.json'&&e.isFile());
+      if(config){const file=path.join(dir,config.name),relative=path.relative(portableDir,file).split(path.sep).join('/');try{const m=managed().readManifest(file);out.push({id:'portable-'+hash(relative).slice(0,20),name:m.name,command_name:path.basename(dir),description:m.description||'先用 --help 查看用法。',program:'portable:'+relative,runtime:m.runtime==='wsl'?'wsl':'native',policy:'ask',shell_env:false,source:'portable',launch_fingerprint:m.fingerprint});}catch(e){discoveryErrors.push(relative+'：'+(e.status?e.message:'无法读取配置'));}return;}
       for(const e of entries){if(++visited>2000||out.length>=100)return;const file=path.join(dir,e.name);
         if(e.isDirectory()&&depth<3)walk(file,depth+1);
         else if(e.isFile()&&(/\.exe$/i.test(e.name)||(platform!=='win32'&&!path.extname(e.name)&&(fs.statSync(file).mode&0o111)))){
@@ -164,7 +190,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   function localProgram(program){
     if(program.startsWith('portable:'))return resolvePortable(program);
     if(/[\\/]/.test(program))return program;
-    const matches=portableCommands().filter(t=>path.basename(t.program.slice(9)).toLowerCase()===(program.toLowerCase().endsWith('.exe')?program.toLowerCase():program.toLowerCase()+'.exe')||path.basename(t.program.slice(9))===program);
+    const matches=portableCommands().filter(t=>t.command_name===program||path.basename(t.program.slice(9)).toLowerCase()===(program.toLowerCase().endsWith('.exe')?program.toLowerCase():program.toLowerCase()+'.exe')||path.basename(t.program.slice(9))===program);
     if(matches.length>1)bad('便携目录有多个同名 CLI，请使用 portable:cli/ 开头的完整相对路径。',409);
     return matches.length?resolvePortable(matches[0].program):program;
   }
@@ -173,7 +199,15 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
       return rows.slice(0,100).flatMap(t=>{try{return [validateTool({...t,policy:'ask'})];}catch{return [];}});
     }catch{return [];}
   }
-  reg('GET','/commands',({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);return {platform,config:commandConfig(USER,uid),templates:[...portableCommands(),...commandTemplates()],portable_cli:portableCli,runtimes:platform==='win32'?['native','wsl']:['native']};});
+  reg('GET','/commands',({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);const c=commandConfig(USER,uid),templates=[...portableCommands(),...commandTemplates()];const auth={};
+    for(const t of c.tools)if(isManifest(t.program)){try{const m=manifestFor(t.program);auth[t.id]=managed().credentialStatus(USER,slot(t.program),m);}catch(e){auth[t.id]={error:e.status?e.message:'无法读取工具认证设置'};}}
+    return {platform,config:c,templates,auth,vault:fs.existsSync(managerFile)?managed().vaultStatus(USER):null,discovery_errors:discoveryErrors,portable_cli:portableCli,runtimes:platform==='win32'?['native','wsl']:['native']};});
+  reg('POST','/vault/unlock',async({USER,req})=>{admin(USER);const b=await body(req);return managed().unlock(USER,b.password);});
+  reg('POST','/vault/lock',({USER})=>{admin(USER);managed().lock(USER);return managed().vaultStatus(USER);});
+  reg('POST','/vault/reset',async({USER,req})=>{admin(USER);const b=await body(req);if(b.confirm!=='DELETE TOOL CREDENTIALS')bad('请明确确认删除工具凭据。');managed().reset(USER);return managed().vaultStatus(USER);});
+  const authTool=async(USER,b)=>{admin(USER);owner(USER,b.note_uid);const t=commandConfig(USER,b.note_uid).tools.find(t=>t.id===b.tool_id);if(!t||!isManifest(t.program))bad('请先保存带启动配置的工具。',409);const m=manifestFor(t.program);if(m.fingerprint!==t.launch_fingerprint)bad('启动配置已变化，请检查并重新保存。',409);return {t,m};};
+  reg('POST','/credentials/verify',async({USER,req})=>{const b=await body(req),{t,m}=await authTool(USER,b),env=await environment(t.runtime,b.note_uid);return managed().verify(USER,slot(t.program),m,b.credential,wslOptions(env));});
+  reg('POST','/credentials/logout',async({USER,req})=>{const b=await body(req),{t,m}=await authTool(USER,b);managed().forget(USER,slot(t.program));return managed().credentialStatus(USER,slot(t.program),m);});
   reg('POST','/commands',async({USER,req})=>{admin(USER);const b=await body(req);owner(USER,b.note_uid);const c=commandConfig(USER,b.note_uid);
     if(b.expected_version!==c.version)bad('命令工具设置已变化，请刷新后重试。',409);
     if(!Array.isArray(b.tools)||b.tools.length>100)bad('命令工具过多。');const list=b.tools.map(validateTool);if(new Set(list.map(t=>t.id)).size!==list.length)bad('工具编号不能重复。');
@@ -226,13 +260,13 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   reg('GET','/run',async({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid'),id=u.searchParams.get('id');load(USER,uid,id);
     const wait=Number(u.searchParams.get('wait_ms')||0),offset=Number(u.searchParams.get('offset')||0);if(!Number.isSafeInteger(wait)||wait<0||wait>10000||!Number.isSafeInteger(offset)||offset<0)bad('读取参数无效。');
     if(wait&&active.has(id))await new Promise(resolve=>{const timer=setTimeout(done,wait),worker=active.get(id)?.worker;function done(){clearTimeout(timer);worker?.off('exit',done);resolve();}worker?.once('exit',done);if(!worker)done();});
-    const r=load(USER,uid,id),s=active.get(id);if(s){r.stdout=redact(s.stdout);r.stderr=redact(s.stderr);r.truncated=s.truncated?1:0;}return view(r,offset);
+    const r=load(USER,uid,id),s=active.get(id);if(s&&s.sensitive.length){r.stdout='';r.stderr='';r.truncated=s.truncated?1:0;}else if(s){r.stdout=s.sensitive.reduce((v,k)=>v.split(k).join('[凭据已隐藏]'),redact(s.stdout));r.stderr=s.sensitive.reduce((v,k)=>v.split(k).join('[凭据已隐藏]'),redact(s.stderr));r.truncated=s.truncated?1:0;}return view(r,offset);
   });
   reg('GET','/history',({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);const q=(u.searchParams.get('q')||'').slice(0,200),before=Number(u.searchParams.get('before')||Number.MAX_SAFE_INTEGER);if(!Number.isSafeInteger(before))bad('记录位置无效。');
     const like='%'+q.replace(/[%_\\]/g,c=>'\\'+c)+'%';const kind=u.searchParams.get('kind')||'';if(kind&&!['skill','command'].includes(kind))bad('记录类型无效。');const rows=db.prepare("SELECT rowid,* FROM skill_runs WHERE user=? AND note_uid=? AND rowid<? AND (?='' OR source_kind=?) AND (skill_id LIKE ? ESCAPE '\\' OR command LIKE ? ESCAPE '\\' OR stdout LIKE ? ESCAPE '\\') ORDER BY rowid DESC LIMIT 21").all(USER,uid,before,kind,kind,like,like,like);
     const records=rows.slice(0,20).map(r=>({...view({...r,stdout:'',stderr:''}),cursor:r.rowid}));return {records,more:rows.length>20,next_cursor:rows.length>20?records.at(-1).cursor:null};
   });
-  return {close(){closing=true;for(const s of active.values())try{s.worker.send({cancel:true});s.worker.disconnect();}catch{}},active};
+  return {close(){closing=true;manager?.close();for(const s of active.values())try{s.worker.send({cancel:true});s.worker.disconnect();}catch{}},active};
 }
 module.exports={installSkills};
 

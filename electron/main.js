@@ -86,6 +86,7 @@ async function boot(){
   dataDirRef = dataDir;
   importedFlag = adoptImportedData(dataDir);
   const serverDir = app.isPackaged ? path.join(process.resourcesPath, 'server') : path.join(__dirname, '..');
+  require('./portable-tools.js').seedPortableTools(serverDir,process.env.PORTABLE_EXECUTABLE_DIR);
   server = await startServer({ serverDir, dataDir, port: Number(process.env.ALONGSIDE_DESKTOP_PORT) || 8787 });
   const logTail = bridgeLog(dataDir);
   server.child.stdout.on('data', d => logTail('STDOUT ' + d));

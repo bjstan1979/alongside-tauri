@@ -142,3 +142,19 @@ test('portable CLI discovery, approval and relocation retain relative configurat
  for(const program of ['portable:cli/../../escape.exe','portable:cli/missing.exe'])assert.notEqual((await g.api('POST','/commands',{note_uid:'a',expected_version:1,tools:[{...tool,program}]})).status,200);
  fs.symlinkSync('/bin/echo',path.join(moved,'cli','escape.exe'));assert.notEqual((await g.api('POST','/commands',{note_uid:'a',expected_version:1,tools:[{...tool,program:'portable:cli/escape.exe'}]})).status,200);
 });
+
+
+test('managed Node CLI uses fixed args and encrypted credential; records redact secret and logout blocks calls',async t=>{
+ const portable=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-managed-cli-'));t.after(()=>fs.rmSync(portable,{recursive:true,force:true}));const dir=path.join(portable,'cli','zhihu');fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,'alongside-tool.json'),JSON.stringify({version:1,name:'Managed fixture',runtime:'node',entry:'cli.cjs',args:['fixed'],auth:'zhihu'}));
+ fs.writeFileSync(path.join(dir,'cli.cjs'),`if(process.argv.includes('--verify'))console.log(JSON.stringify({ok:true,verification:process.env.ZHIHU_ACCESS_SECRET==='synthetic-managed-secret'?'valid':'invalid'}));else console.log(JSON.stringify({args:process.argv.slice(2),secret:process.env.ZHIHU_ACCESS_SECRET}));`);
+ const f=fixture(t,{portableDir:portable});let data=(await f.api('GET','/commands?note_uid=a')).data;const tool=data.templates.find(t=>t.name==='Managed fixture');assert.ok(tool);assert.equal(data.vault.initialized,false);
+ assert.equal((await f.api('POST','/commands',{note_uid:'a',expected_version:0,tools:[{...tool,policy:'auto'}]})).status,200);
+ assert.equal((await f.api('POST','/credentials/verify',{note_uid:'a',tool_id:tool.id,credential:'synthetic-managed-secret'})).status,423);
+ await f.api('POST','/vault/unlock',{password:'synthetic-master-passphrase'});
+ assert.equal((await f.api('POST','/credentials/verify',{note_uid:'a',tool_id:tool.id,credential:'synthetic-managed-secret'})).status,200);
+ const run=await f.api('POST','/commands/run',{note_uid:'a',tool_id:tool.id,args:['query']});assert.equal(run.status,200);const done=await f.done(run.data.id);assert.equal(done.status,'completed');assert.match(done.stdout,/fixed/);assert.match(done.stdout,/凭据已隐藏/);
+ assert.ok(!JSON.stringify(f.db.prepare('SELECT * FROM skill_runs').all()).includes('synthetic-managed-secret'));assert.ok(!JSON.stringify(f.db.prepare('SELECT * FROM tool_credentials').all()).includes('synthetic-managed-secret'));
+ assert.equal((await f.api('POST','/vault/unlock',{password:'synthetic-master-passphrase'},'alice')).status,403);
+ await f.api('POST','/credentials/logout',{note_uid:'a',tool_id:tool.id});assert.equal((await f.api('POST','/commands/run',{note_uid:'a',tool_id:tool.id,args:['query']})).status,409);
+});

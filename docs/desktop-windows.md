@@ -79,12 +79,15 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 
 构建机先运行 `python3 scripts/prepare-search-runtime.py`，按 `search-tools/windows-runtime.lock.json` 中的官方 URL 和 SHA-256 生成 `.search-runtime/win32-x64`。这是构建步骤，最终用户不用运行。`npm run desktop:package` 会先校验生成清单及 AnySearch 官方脚本校验和，随后将运行时一起装入 NSIS 与 portable。不要只复制开发机的 Linux tvly 入口。
 
+构建机还需运行 `python3 scripts/prepare-managed-tools.py`，按 `search-tools/managed-tools.lock.json` 锁定的官方 wheel 与 SHA-256解包 rdt 0.4.1、zhihu-cli 0.6.0 到 `.search-runtime/tool-packages`，含 vendor 依赖与 `alongside-tool.json` 清单；同一前置校验会核对逐文件清单，electron-builder 把工具包装入 `server/search-tools/builtin-cli`。
+
 设置 → 模型 → 检查功能可用性检查当前程序资源及已保存配置；这不是供应商连通性或额度验证。
 
 | 功能 | 新机器需求 |
 | --- | --- |
 | SQLite、编辑器、Markdown、PDF/EPUB/Word、导出 | 程序内置 Node、资源和依赖 |
 | Tavily 搜索与提取 | 内置 CLI + Python；配置 Key，能访问 Tavily |
+| 内置 rdt / zhihu-cli 搜索 | 内置工具包；在命令工具中设主密码、导入凭据并验证，能访问 Reddit/知乎 |
 | AnySearch 搜索、领域发现、批量与提取 | 内置 skill + Electron Node；启用技能，能访问 AnySearch |
 | 聊天、压缩、生图、后台研究 | 相应服务凭据/Google 授权、网络、模型权限和额度 |
 | 自定义技能、独立 CLI、WSL 命令 | 可选扩展；用户指定的外部程序/WSL 仍需自行配置 |
@@ -117,3 +120,4 @@ Alongside/
 - 本机技能调用 CLI 名称时也会查便携 cli；同名 exe 有多个时必须使用完整 `portable:cli/...` 路径。子进程 PATH 包含便携 cli 与已发现工具目录，不改系统 PATH。
 - 放入 Windows 可执行 CLI 的完整发行目录；外部 CLI 的依赖仍须随工具带上或安装。`.py/.js/.cmd/.bat` 不作为独立 exe 自动发现，需要配置对应运行程序。这里不扫描 WSL 中的 Windows 便携目录。
 - 原来手工填写的绝对路径保持原样；希望随目录移动的工具，请从便携发现入口重新加入。
+- 内置 rdt / zhihu-cli 工具包在 portable 首次启动时种入 `cli/`（仅缺失时，不覆盖你放的同名目录）；它们的凭据保存在加密工具凭据库中，随 alongside-data 数据库走，不写入 cli 目录。

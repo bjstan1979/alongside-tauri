@@ -17611,6 +17611,84 @@ ${md2}
     const current5 = () => seq === sequence2 && identity3() === key && !$("#commandsListView").hidden;
     box.replaceChildren(el("p", "materials-help", "\u6B63\u5728\u8BFB\u53D6\u547D\u4EE4\u5DE5\u5177\u2026"));
     try {
+      let authControls = function(card, t) {
+        const auth = d.auth?.[t.id], saved = d.config.tools.find((x) => x.id === t.id);
+        if (!auth || saved?.program !== t.program) {
+          if (t.program.endsWith("/alongside-tool.json")) card.append(el("p", "materials-help", "\u5148\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177\uFF0C\u518D\u914D\u7F6E\u8BA4\u8BC1\u3002"));
+          return;
+        }
+        if (auth.error) {
+          card.append(el("p", "materials-help", auth.error));
+          return;
+        }
+        if (auth.auth === "none") return;
+        const section = el("section", "skill-card"), status2 = el("p", "materials-help"), secret2 = el("input"), label2 = el("label", "command-field");
+        status2.setAttribute("role", "status");
+        status2.textContent = auth.changed ? "\u542F\u52A8\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u9700\u8981\u91CD\u65B0\u9A8C\u8BC1\u3002" : auth.saved ? "\u51ED\u636E\u5DF2\u4FDD\u5B58\uFF1B\u4E0A\u6B21\u9A8C\u8BC1\uFF1A" + new Date(auth.verified_at).toLocaleString() : "\u5C1A\u672A\u914D\u7F6E\u51ED\u636E\u3002";
+        secret2.type = "password";
+        secret2.autocomplete = "off";
+        secret2.setAttribute("aria-label", auth.auth === "zhihu" ? "\u77E5\u4E4E Access Secret" : "Reddit Cookie JSON");
+        secret2.placeholder = auth.auth === "zhihu" ? "\u586B\u5199 Access Secret" : "\u7C98\u8D34 Cookie JSON\uFF0C\u6216\u5BFC\u5165 credential.json";
+        secret2.disabled = !d.vault?.unlocked;
+        label2.append(el("span", "", auth.auth === "zhihu" ? "\u77E5\u4E4E\u8BA4\u8BC1" : "Reddit \u8BA4\u8BC1"), secret2);
+        section.append(label2);
+        const show = makeButton("\u663E\u793A / \u9690\u85CF", () => {
+          secret2.type = secret2.type === "password" ? "text" : "password";
+        });
+        section.append(show);
+        if (auth.auth === "rdt") {
+          const file = el("input");
+          file.type = "file";
+          file.accept = ".json,application/json";
+          file.setAttribute("aria-label", "\u5BFC\u5165 Reddit \u51ED\u636E\u6587\u4EF6");
+          file.disabled = !d.vault?.unlocked;
+          file.addEventListener("change", async () => {
+            const f = file.files?.[0];
+            if (!f) return;
+            if (f.size > 32e3) {
+              status2.textContent = "\u51ED\u636E\u6587\u4EF6\u8FC7\u5927\u3002";
+              file.value = "";
+              return;
+            }
+            try {
+              const text2 = await f.text();
+              if (current5()) secret2.value = JSON.stringify(JSON.parse(text2));
+            } catch {
+              if (current5()) status2.textContent = "\u65E0\u6CD5\u8BFB\u53D6 JSON \u51ED\u636E\u6587\u4EF6\u3002";
+            } finally {
+              file.value = "";
+            }
+          });
+          const link2 = el("a", "", "\u6253\u5F00 Reddit \u767B\u5F55");
+          link2.href = "https://www.reddit.com/login/";
+          link2.target = "_blank";
+          link2.rel = "noopener noreferrer";
+          section.append(file, link2, el("p", "materials-help", "\u5148\u5728\u6D4F\u89C8\u5668\u767B\u5F55 Reddit\uFF0C\u518D\u5BFC\u5165\u5DF2\u6709 rdt credential.json \u6216 Reddit Cookie JSON\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u8BFB\u53D6\u5176\u4ED6\u6D4F\u89C8\u5668\u7684\u767B\u5F55\u4FE1\u606F\u3002"));
+        }
+        const action2 = async (kind) => {
+          const value = secret2.value;
+          for (const b of buttons) b.disabled = true;
+          status2.textContent = kind === "logout" ? "\u6B63\u5728\u9000\u51FA\u767B\u5F55\u2026" : "\u6B63\u5728\u9A8C\u8BC1\uFF0C\u8BF7\u7A0D\u5019\u2026";
+          try {
+            await request6("/credentials/" + (kind === "logout" ? "logout" : "verify"), { note_uid: uid, tool_id: t.id, ...kind === "save" ? { credential: value } : {} });
+            if (current5()) {
+              secret2.value = "";
+              showToast(kind === "logout" ? "\u5DF2\u5220\u9664\u6B64\u5DE5\u5177\u7684\u51ED\u636E" : "\u9A8C\u8BC1\u901A\u8FC7\uFF0C\u51ED\u636E\u5DF2\u52A0\u5BC6\u4FDD\u5B58");
+              await loadCommandLibrary();
+            }
+          } catch (e) {
+            if (current5()) status2.textContent = e.message;
+          } finally {
+            if (current5()) for (const b of buttons) b.disabled = false;
+          }
+        };
+        const buttons = [makeButton("\u9A8C\u8BC1\u5E76\u4FDD\u5B58", () => action2("save")), makeButton("\u91CD\u65B0\u9A8C\u8BC1", () => action2("verify")), makeButton("\u9000\u51FA\u767B\u5F55", () => action2("logout"))];
+        buttons[0].disabled = buttons[1].disabled = !d.vault?.unlocked;
+        buttons[1].disabled ||= !auth.saved;
+        buttons[2].disabled = !auth.saved;
+        section.append(...buttons, status2);
+        card.append(section);
+      };
       const d = await request6("/commands?" + new URLSearchParams({ note_uid: uid }));
       if (!current5()) return;
       box.replaceChildren(el("h3", "skill-heading", "\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177"), el("p", "materials-help", "\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002"));
@@ -17628,6 +17706,75 @@ ${md2}
         b.addEventListener("click", fn);
         return b;
       };
+      const repeatPassword = el("input");
+      repeatPassword.type = "password";
+      repeatPassword.autocomplete = "new-password";
+      repeatPassword.placeholder = "\u518D\u6B21\u8F93\u5165\u4E3B\u5BC6\u7801";
+      repeatPassword.setAttribute("aria-label", "\u518D\u6B21\u8F93\u5165\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801");
+      const vault = el("section", "skill-card"), vaultStatus = el("p", "materials-help"), password = el("input"), unlock = makeButton("\u89E3\u9501", async () => {
+        const value = password.value;
+        if (!d.vault.initialized && value !== repeatPassword.value) {
+          vaultStatus.textContent = "\u4E24\u6B21\u8F93\u5165\u7684\u4E3B\u5BC6\u7801\u4E0D\u4E00\u81F4\u3002";
+          return;
+        }
+        password.value = "";
+        repeatPassword.value = "";
+        unlock.disabled = true;
+        vaultStatus.textContent = "\u6B63\u5728\u89E3\u9501\u2026";
+        try {
+          const result = await request6("/vault/unlock", { password: value });
+          if (current5()) {
+            d.vault = result;
+            renderVault();
+            draw();
+          }
+        } catch (e) {
+          if (current5()) vaultStatus.textContent = e.message;
+        } finally {
+          unlock.disabled = false;
+        }
+      }), lock2 = makeButton("\u9501\u5B9A\u51ED\u636E\u5E93", async () => {
+        try {
+          const result = await request6("/vault/lock", {});
+          if (current5()) {
+            d.vault = result;
+            renderVault();
+            draw();
+          }
+        } catch (e) {
+          if (current5()) vaultStatus.textContent = e.message;
+        }
+      });
+      password.type = "password";
+      password.autocomplete = "current-password";
+      password.setAttribute("aria-label", "\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801");
+      password.placeholder = "\u4E3B\u5BC6\u7801\uFF08\u81F3\u5C11 12 \u4E2A\u5B57\u7B26\uFF09";
+      password.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          unlock.click();
+        }
+      });
+      const renderVault = () => {
+        vault.hidden = !d.vault;
+        if (!d.vault) return;
+        vaultStatus.textContent = d.vault.unlocked ? "\u51ED\u636E\u5E93\u5DF2\u89E3\u9501\uFF1B\u95F2\u7F6E 15 \u5206\u949F\u81EA\u52A8\u9501\u5B9A\u3002" : d.vault.initialized ? "\u51ED\u636E\u5E93\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u8F93\u5165\u4E3B\u5BC6\u7801\u3002" : "\u8BBE\u7F6E\u4E3B\u5BC6\u7801\uFF0C\u521B\u5EFA\u53EF\u968F portable \u642C\u8FC1\u7684\u52A0\u5BC6\u51ED\u636E\u5E93\u3002";
+        password.hidden = unlock.hidden = d.vault.unlocked;
+        repeatPassword.hidden = d.vault.initialized || d.vault.unlocked;
+        lock2.hidden = !d.vault.unlocked;
+        unlock.textContent = d.vault.initialized ? "\u89E3\u9501\u51ED\u636E\u5E93" : "\u521B\u5EFA\u51ED\u636E\u5E93";
+      };
+      const reset2 = makeButton("\u5FD8\u8BB0\u4E3B\u5BC6\u7801 / \u91CD\u7F6E\u51ED\u636E\u5E93", async () => {
+        if (!await askConfirm("\u8FD9\u4F1A\u5220\u9664\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\u7684\u6240\u6709\u5DE5\u5177\u51ED\u636E\u3002\u4E4B\u540E\u9700\u8981\u8BBE\u7F6E\u65B0\u4E3B\u5BC6\u7801\u5E76\u91CD\u65B0\u5BFC\u5165\uFF1B\u5DE5\u5177\u914D\u7F6E\u548C\u7B14\u8BB0\u4E0D\u53D7\u5F71\u54CD\u3002", "\u5220\u9664\u5DE5\u5177\u51ED\u636E")) return;
+        try {
+          await request6("/vault/reset", { confirm: "DELETE TOOL CREDENTIALS" });
+          if (current5()) await loadCommandLibrary();
+        } catch (e) {
+          if (current5()) vaultStatus.textContent = e.message;
+        }
+      });
+      vault.append(el("h3", "skill-heading", "\u5DE5\u5177\u51ED\u636E\u5E93"), vaultStatus, password, repeatPassword, unlock, lock2, reset2, el("p", "materials-help", "\u4E3B\u5BC6\u7801\u4E0D\u4F1A\u4FDD\u5B58\u3002\u5FD8\u8BB0\u4E3B\u5BC6\u7801\u5C06\u65E0\u6CD5\u89E3\u5BC6\u65E7\u51ED\u636E\uFF0C\u9700\u8981\u91CD\u65B0\u914D\u7F6E\u3002\u51ED\u636E\u4E0D\u4F1A\u53D1\u9001\u7ED9\u804A\u5929\u6A21\u578B\u3002"));
+      renderVault();
       const draw = () => {
         list2.replaceChildren();
         for (const t of items) {
@@ -17671,6 +17818,7 @@ ${md2}
           const policy = field("\u6267\u884C\u65B9\u5F0F", "policy", "select");
           for (const [v, label2] of [["disabled", "\u7981\u7528"], ["ask", "\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4"], ["auto", "\u5141\u8BB8\u81EA\u52A8\u6267\u884C"]]) policy.add(new Option(label2, v));
           policy.value = t.policy;
+          authControls(card, t);
           card.append(makeButton("\u79FB\u9664\u5DE5\u5177", () => {
             items = items.filter((x) => x !== t);
             draw();
@@ -17704,7 +17852,8 @@ ${md2}
           save2.disabled = false;
         }
       });
-      box.append(pending6, form);
+      box.append(vault, pending6, form);
+      for (const error2 of d.discovery_errors || []) box.append(el("p", "materials-help", error2));
       if (d.templates.length) {
         const templates = el("section", "skill-card");
         templates.append(el("h3", "skill-heading", "\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177"));

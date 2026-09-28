@@ -20,6 +20,8 @@ extraResources:
       - bn-assets/**/*
   - from: .search-runtime/win32-x64
     to: server/search-tools/tvly-win32-x64
+  - from: .search-runtime/tool-packages
+    to: server/search-tools/builtin-cli
 asar: true
 npmRebuild: false
 win:
