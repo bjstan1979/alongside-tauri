@@ -659,6 +659,7 @@ route('POST','/api/note-pages/delete',async({req,res,USER})=>{
   }catch(e){db.exec('ROLLBACK');throw e;}
 });
 installReferences({db,route,readBody,json});
+require('./alongside-links-store.js').installPageLinks({db,route,readBody,json});
 const skills=installSkills({db,route,readBody,json,root:DATA});
 installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBusy(user,uid)||ferment.hasActiveNote(user,uid)});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});

@@ -9,18 +9,26 @@ function installContextMenu(win){
     const current = ++request;
     const contents = win.webContents;
     const url = contents.getURL();
-    let ticket = null;
+    let ticket = null,linkTicket = null;
     try{
       ticket = await contents.executeJavaScript(`window.__alongsideSelectionMenu?.capture(${JSON.stringify(params.x)},${JSON.stringify(params.y)})`);
+      linkTicket = await contents.executeJavaScript(`window.__alongsidePageLinksMenu?.capture(${JSON.stringify(params.x)},${JSON.stringify(params.y)})`);
     }catch{} // Images and other child documents have no discussion controller.
     if(win.isDestroyed() || contents.isDestroyed() || current!==request || contents.getURL()!==url)return;
     const discuss = action => {
       if(contents.isDestroyed() || contents.getURL()!==url)return;
       contents.executeJavaScript(`window.__alongsideSelectionMenu?.run(${JSON.stringify(ticket)},${JSON.stringify(action)})`).catch(()=>{});
     };
+    const insertLink = () => {
+      if(contents.isDestroyed() || contents.getURL()!==url)return;
+      contents.executeJavaScript(`window.__alongsidePageLinksMenu?.run(${JSON.stringify(linkTicket)})`).catch(()=>{});
+    };
     const flags = params.editFlags;
     const editable = params.isEditable;
     const menu = Menu.buildFromTemplate([
+      ...(typeof linkTicket==='string' && /^[a-f0-9]{32}$/.test(linkTicket) ? [
+        {label:'插入双向链接…',click:insertLink}, {type:'separator'},
+      ] : []),
       ...(typeof ticket==='string' && /^[a-f0-9]{32}$/.test(ticket) ? [
         {label:'聊聊这句', click:()=>discuss('chat')},
         {label:'说不清这里', click:()=>discuss('unclear')},

@@ -73,24 +73,24 @@ function cleanTitle(t){
   return String(t || "").replace(/[《》「」"'']/g, "").trim();
 }
 
-async function toolLoadNote(noteUid){
+async function toolLoadNote(noteUid, pageId){
   if(state.turningPage)return '加载失败：正在翻页，请稍后重试。';
   if(state.switchingWorkspace || state.restoringRevision) return '加载失败：工作区正在切换，请稍后重试。';
   const scope = workspaceScope.capture({lane:'workspace-navigation'});
   noteUid = String(noteUid || "").trim();
   // A model can request the note already on screen. Never replace its fresh
   // draft/version with a snapshot fetched before saving that same draft.
-  if(noteUid && noteUid === state.noteUid)
+  if(noteUid && noteUid === state.noteUid && (!pageId || pageId===state.pageId))
     return "《" + deriveNoteName() + "》已加载到当前可见工作区（note_uid=" + noteUid + "），保留当前未保存修改，无需重复加载。";
   if(state.activeAbort) state.activeAbort.abort("workspace switched");
   try{
     const res = await apiFetch("/api/notes/get", {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ note_uid:noteUid }),
+      body: JSON.stringify({ note_uid:noteUid, ...(pageId?{page_id:pageId}:{}) }),
     });
     const data = await res.json().catch(() => ({}));
     if(!scope.current()) return '加载已取消：工作区或打开目标已变化。';
-    if(!res.ok || !data.note) return "没找到 note_uid=" + noteUid + "。请先用 search_notes 取得准确标识。";
+    if(!res.ok || !data.note) return pageId ? "没找到目标页面，可能已被删除或当前账号无权访问。当前笔记未切换。" : "没找到 note_uid=" + noteUid + "。请先用 search_notes 取得准确标识。";
     const note = data.note;
     noteDocument(note); // Invalid JSON must fail before saving/replacing anything.
     // 获取目标成功后才保存当前笔记；保存失败则绝不替换屏幕。

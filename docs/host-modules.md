@@ -129,3 +129,9 @@ Electron preload 只暴露 `alongsideDesktop.selectionMenu` 标记；主进程�
 `turn-controls.js` 负责确认、撤回/恢复按钮及跨窗口刷新；`sessions.js` 通过 messages 的 display 模式显示撤回占位，不重放原文。`context_turn_controls` 分开保存手动撤回和服务拦截，原有 `context_excluded_turns` 是所有排除原因的联合索引。状态变更使用每轮 version CAS，在事务内重置 context_views、增加 context_archive_epochs、标记旧 context_archives 为 revoked；原始消息及归档本体保留，旧 handle 即使恢复后也不能被工具读回。
 
 前端各次模型/压缩请求校验对话 epoch，view/archive 写入校验 epoch 与 CAS；跨窗口生成租约、后台任务及发酵运行时拒绝撤回/恢复，避免在途上下文混用。聊天读史、陪伴历史/搜索、修订的对话关联、任务唤醒和发酵均过滤排除索引；不回滚正文、任务、长期记忆等已完成的结果。渲染刷新要校验账号、笔记与生成状态，不能覆盖新生成中的聊天。
+
+## 页级双向链接
+
+`alongside-page-links.js` 是新增浏览器根级共享契约白名单：负责固定 fragment href 的生成/校验和 Markdown 出链解析。`alongside-links-store.js` 注册 targets/graph 接口，使用认证用户名筛选 notes 首页与 note_pages，候选全文解析避免 excerpt 截断遗漏。查询按 note_uid/page_id 区分出入链，旧标题仅唯一匹配到首页；目标已删或同名返回显式状态，不猜测替代目标。不增加链接表，原始链接以标准 link inline 和 Markdown 保存在页面正文里。
+
+`backlinks.js` 管理右键入口、页面选择器和页尾引用；`electron/context-menu.js` 接收不含正文的短期 ticket，并保留原生复制粘贴与两项选区讨论。浏览器桌面提供右键菜单，手机页尾提供入口，不增加工具栏。插入快照检查账号、工作区/页面、文档对象与忙碌状态；BlockNote 岛通过 pmCaptureLinkSelection/pmInsertPageLink 插入标准link mark，单次事务保留选中文字已有样式。同笔记跳转沿用 turnNotePage，跨笔记 toolLoadNote 可带 pageId，并保留旧保存失败不切换/异步导航身份约束。

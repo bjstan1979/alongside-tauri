@@ -56,7 +56,7 @@ module.exports = {
       comment: "根级 alongside-*.js 仅白名单内的 UMD 双端共享契约可被 src 引用",
       severity: "error",
       from: { path: "^src/" },
-      to: { path: "^alongside-[^/]*\\.js$", pathNot: "^alongside-(core|web|context|task-tools|history)\\.js$" },
+      to: { path: "^alongside-[^/]*\\.js$", pathNot: "^alongside-(core|web|context|task-tools|history|page-links)\\.js$" },
     },
   ],
   options: {

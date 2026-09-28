@@ -33,7 +33,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
 
 const ROOT = __dirname + "/..";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-e2e-life-"));
-for(const f of ["alongside-antigravity.js", 'alongside-references.js',"alongside-core.js",'alongside-pages.js',"alongside-bridge.js","alongside-migrate.js",'alongside-ferment.js','alongside-skills.js','alongside-skill-worker.js',"alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
+for(const f of ["alongside-antigravity.js", 'alongside-references.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js',"alongside-bridge.js","alongside-migrate.js",'alongside-ferment.js','alongside-skills.js','alongside-skill-worker.js',"alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), {recursive:true});
 const TOKEN = "e2e-life";

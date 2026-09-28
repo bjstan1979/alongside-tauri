@@ -10,7 +10,7 @@ const os = require("os");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-audit-fixes-"));
-for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js',"alongside-bridge.js","alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
+for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js',"alongside-bridge.js","alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
 const TOKEN = "AUDIT_FIX_TOKEN";
@@ -330,10 +330,10 @@ const model = http.createServer((req, res) => {
     const originalFetch = apiFetch, oldUid = state.noteUid, oldName = NOTE_NAME;
     let releaseOld = null, calls = 0;
     apiFetch = async (...args) => {
-      if(String(args[0]).startsWith("/api/notes?q=")){
+      if(String(args[0]).startsWith("/api/page-links")){
         calls++;
-        if(calls === 1) return new Promise(resolve => { releaseOld = () => resolve({ ok:true, json:async () => ({ notes:[{ title:"过时来源", excerpt:"[[旧标题]]" }] }) }); });
-        return { ok:true, json:async () => ({ notes:[] }) };
+        if(calls === 1) return new Promise(resolve => { releaseOld = () => resolve({ ok:true, json:async () => ({ outgoing:[], incoming:[{note_uid:"race-source",page_id:"page-1",note_title:"过时来源",title:"来源",position:1}] }) }); });
+        return { ok:true, json:async () => ({ outgoing:[],incoming:[] }) };
       }
       return originalFetch(...args);
     };
@@ -756,7 +756,7 @@ const model = http.createServer((req, res) => {
 
   // 真实旧 schema 迁移：重复非空 UID 与缺失 UID 都只能重新编号，任何笔记行都不能被删除。
   const migDir = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-uid-migration-"));
-  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js',"alongside-bridge.js","alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
+  for(const f of ["alongside-antigravity.js", 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js',"alongside-bridge.js","alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
     fs.copyFileSync(path.join(ROOT, f), path.join(migDir, f));
   const legacy = new DatabaseSync(path.join(migDir, "alongside.db"));
   legacy.exec(`CREATE TABLE notes (

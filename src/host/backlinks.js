@@ -1,75 +1,133 @@
-// backlinks: host-page module. See docs/host-modules.md for ownership and startup.
-import { apiFetch } from './bridge.js';
-import { $, esc, showToast } from './dom.js';
-import { toolLoadNote } from './notes.js';
-import { state, workspaceScope } from './state.js';
-import { NOTE_NAME, inWorkspace } from './workspace.js';
-
-/* ---------- 双向链接：[[笔记标题]] 跳转 + 反向链接 ---------- */
-const WIKI_RE = /\[\[([^\]\|]+)\]\]/g;
-
-function wikiTargets(md){
-  return [...new Set([...String(md || "").matchAll(WIKI_RE)].map(m => m[1].trim()).filter(Boolean))];
+// Page links are ordinary Markdown/BlockNote links with stable fragment destinations.
+import Links from '../../alongside-page-links.js';
+import {apiFetch,bridgeToken} from './bridge.js';
+import {$,el,showToast} from './dom.js';
+import {toolLoadNote} from './notes.js';
+import {turnNotePage} from './note-pages.js';
+import {state,workspaceScope,createClientId} from './state.js';
+import {inWorkspace,noteToMarkdown,toolSaveNote} from './workspace.js';
+import {activeProposal} from './proposals.js';
+import './backlinks.css';
+const {pageHref,parsePageHref}=Links;
+const busy=()=>state.generating||state.toolExecuting||state.systemReplacing||state.turningPage||state.switchingWorkspace||state.restoringRevision||activeProposal||window.__alongsideEditGuard?.active;
+const label=p=>p.note_title+' · 第 '+p.position+' 页 · '+p.title;
+async function request(path,body){const r=await apiFetch(path,body?{method:'POST',body:JSON.stringify(body)}:undefined);const d=await r.json();if(!r.ok)throw Error(d.error||'链接读取失败');return d;}
+async function openPage(p){
+  if(busy()){showToast('请先结束当前操作或处理正文修改提案。');return;}
+  try{
+    if(p.note_uid===state.noteUid)await turnNotePage('open',p.page_id);
+    else{const msg=await toolLoadNote(p.note_uid,p.page_id);if(!msg.startsWith('《'))throw Error(msg);}
+  }catch(e){showToast(e.message);}
 }
-
-/* 当前笔记的链接目标与反向链接，渲染 #backlinks 面板 */
-async function refreshBacklinks(generation){
-  const panel = $("#backlinks");
-  if(!panel) return;
-  if(generation == null){
-    generation = (refreshBacklinks._generation || 0) + 1;
-    refreshBacklinks._generation = generation;
+function linkRows(host,rows){
+  for(const p of rows){
+    if(p.missing||p.ambiguous){host.append(el('span','bl-missing',(p.legacy||'目标页')+(p.ambiguous?'（同名笔记，请重新选择）':'（已删除或不可访问）')));continue;}
+    const b=el('button','bl-item',label(p));b.type='button';b.onclick=()=>openPage(p);host.append(b);
   }
-  const curTitle = (NOTE_NAME || "").replace(/ · 草稿$/, "");
-  const noteUid = state.noteUid;
-  const scope = workspaceScope.capture({lane:'backlinks'});
-  if(!curTitle){ panel.innerHTML = ""; return; }
-  try{
-    // 链接目标优先从当前 PM doc 实时取（未保存的 [[ ]] 也能看到）
-    const curMd = window.pmView ? window.pmView.state.doc.textContent : "";
-    const targets = wikiTargets(curMd);
-    // 反向链接：搜其它笔记里引用当前标题的（排除自身）
-    const back = await apiFetch("/api/notes?q=" + encodeURIComponent("[[" + curTitle + "]]"));
-    const { notes = [] } = back.ok ? await back.json() : { notes: [] };
-    if(!scope.current() || generation !== refreshBacklinks._generation || state.noteUid !== noteUid ||
-       (NOTE_NAME || "").replace(/ · 草稿$/, "") !== curTitle) return;
-    // 列表接口返回的是 excerpt（content_md 前300字）不是 content_md
-    const inbounds = notes.filter(n => n.title !== curTitle && (n.content_md || n.excerpt || "").includes("[[" + curTitle + "]]"));
-    let html = "";
-    if(targets.length) html += '<div class="bl-head">链接到 →</div>' + targets.map(t => '<span class="bl-item" data-target="' + esc(t) + '">' + esc(t) + "</span>").join("");
-    if(inbounds.length) html += '<div class="bl-head" style="margin-top:8px">← 被这些笔记引用</div>' + inbounds.map(n => '<span class="bl-item" data-target="' + esc(n.title) + '">' + esc(n.title) + "</span>").join("");
-    panel.innerHTML = html;
-  }catch(e){ /* 桥接不在：面板留空 */ }
 }
-
-/* wikilink 点击：跳转到目标笔记（正文点击委托 + 反链面板点击） */
-async function openWikiTarget(name){
-  const clean = String(name || "").trim();
-  if(!clean) return;
+async function refreshBacklinks(generation){
+  const panel=$('#backlinks');if(!panel)return;
+  if(generation==null)generation=refreshBacklinks._generation=(refreshBacklinks._generation||0)+1;
+  const scope=workspaceScope.capture({lane:'backlinks'}),who=bridgeToken();
+  const head=el('div','bl-heading');head.append(el('strong','','本页双向链接'));
+  const add=el('button','bl-add','插入双向链接…');add.type='button';add.onclick=()=>openPicker(capture());head.append(add);
+  panel.replaceChildren(head);
+  const hint=el('p','bl-hint','在正文右键选择“插入双向链接…”，或点这里选择目标页。');panel.append(hint);
+  if(!state.noteId)return;
   try{
-    const res = await apiFetch("/api/notes/search", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({q:clean}) });
-    const data = await res.json();
-    const exact = (data.notes || []).filter(n => n.ref === clean);
-    if(exact.length !== 1){ showToast(exact.length ? "有多篇同名笔记，请从搜索结果选择" : "没找到《" + clean + "》"); return; }
-    const msg = await toolLoadNote(exact[0].note_uid);
-    showToast(msg.startsWith("《") ? "已打开《" + clean + "》" : msg);
-  }catch(e){ showToast("打开失败：" + e.message); }
+    const d=await request('/api/page-links',{note_uid:state.noteUid,page_id:state.pageId,markdown:noteToMarkdown()});
+    if(!scope.current()||who!==bridgeToken()||generation!==refreshBacklinks._generation)return;
+    for(const [title,rows] of [['链接到 →',d.outgoing],['← 引用本页的页面',d.incoming]]){
+      if(!rows.length)continue;panel.append(el('div','bl-head',title));const list=el('div','bl-list');linkRows(list,rows);panel.append(list);
+    }
+    if(d.outgoing.length||d.incoming.length)hint.remove();
+  }catch{if(scope.current())hint.textContent='在正文右键或点击“插入双向链接…”关联页面。链接列表暂时无法读取。';}
 }
-
-export function bindBacklinks(){
-  document.addEventListener("click", e => {
-    const wl = e.target.closest(".wikilink");
-    if(wl && inWorkspace(e.target)){ e.preventDefault(); openWikiTarget(wl.dataset.target); return; }
-    const bl = e.target.closest("#backlinks .bl-item");
-    if(bl){ openWikiTarget(bl.dataset.target); }
+function capture(x,y){
+  if(busy())return null;
+  const selection=window.__alongsidePM?.pmCaptureLinkSelection(x,y);if(!selection)return null;
+  return {selection,view:window.pmView,doc:window.pmView.state.doc,scope:workspaceScope.capture({revision:true}),who:bridgeToken()};
+}
+function current(s){return s&&s.scope.current()&&s.who===bridgeToken()&&s.view===window.pmView&&s.doc===window.pmView?.state.doc&&!busy();}
+async function openPicker(snapshot){
+  if(!current(snapshot)){showToast('请先在正文的一段文字中放置光标或选中文字，再插入链接。');return;}
+  if(document.querySelector('.page-link-dialog'))return;
+  const d=el('dialog','page-link-dialog');d.setAttribute('aria-labelledby','pageLinkHeading');
+  const head=el('header','');const title=el('h2','','插入双向链接');title.id='pageLinkHeading';const close=el('button','','取消');close.type='button';head.append(title,close);d.append(head);
+  d.append(el('p','bl-hint','选择要链接到的页面。对方页面会自动显示对本页的反向引用。'));
+  const textLabel=el('label','','链接文字');textLabel.htmlFor='pageLinkText';const text=el('input','');text.id='pageLinkText';text.maxLength=2000;text.value=snapshot.selection.text;text.placeholder='未选中文字时，使用目标页标题';d.append(textLabel,text);
+  const tabs=el('div','page-link-tabs');let mode='same';
+  const same=el('button','','当前笔记'),other=el('button','','其他笔记');same.type=other.type='button';tabs.append(same,other);d.append(tabs);
+  const searchLabel=el('label','','查找笔记或页面');searchLabel.htmlFor='pageLinkSearch';const search=el('input','');search.type='search';search.id='pageLinkSearch';search.placeholder='输入笔记名或页标题';d.append(searchLabel,search);
+  const status=el('p','bl-hint',''),results=el('div','page-link-results');status.setAttribute('role','status');d.append(status,results);
+  let serial=0,timer=0,closed=false,inserting=false;
+  const finish=()=>{closed=true;serial++;clearTimeout(timer);d.close();d.remove();};close.onclick=finish;d.addEventListener('cancel',e=>{e.preventDefault();finish();});
+  document.body.append(d);d.showModal();search.focus();
+  async function choose(p){
+    if(inserting)return;
+    if(!current(snapshot)){status.textContent='正文或笔记已变化，请取消后重新选择插入位置。';return;}
+    inserting=true;
+    try{
+      // Recheck destination ownership/existence immediately before changing the editor.
+      await request('/api/notes/get',{note_uid:p.note_uid,page_id:p.page_id});
+      if(closed||!current(snapshot))return;
+      const value=text.value.trim()||p.title||'未命名页';
+      if(!window.__alongsidePM.pmInsertPageLink(snapshot.selection,pageHref(p.note_uid,p.page_id),value))throw Error('无法在此处插入链接，请重新选择正文位置。');
+      finish();
+      const saved=await toolSaveNote(null,true);if(!/^已(保存|更新)/.test(saved))showToast('链接已插入，'+saved);else showToast('双向链接已插入并保存。');
+      refreshBacklinks();
+    }catch(e){status.textContent=e.message;}finally{inserting=false;}
+  }
+  async function load(offset=0){
+    const id=++serial;status.textContent='正在查找页面…';if(!offset)results.replaceChildren();
+    same.setAttribute('aria-pressed',String(mode==='same'));other.setAttribute('aria-pressed',String(mode==='other'));
+    try{
+      const data=await request('/api/page-links/targets?'+new URLSearchParams({note_uid:state.noteUid,scope:mode,q:search.value,offset}));
+      if(closed||id!==serial)return;
+      status.textContent=data.targets.length?'点击一项插入链接。':'没有匹配页面。可以换个关键词，或切换“其他笔记”。';
+      for(const p of data.targets){
+        const b=el('button','page-link-result');b.type='button';b.append(el('strong','',p.title),el('small','',p.note_title+' · 第 '+p.position+' 页'+(p.note_uid===state.noteUid&&p.page_id===state.pageId?' · 当前页':'')));b.onclick=()=>choose(p);results.append(b);
+      }
+      if(data.more){const more=el('button','bl-add','显示更多');more.type='button';more.onclick=()=>{more.remove();load(offset+100);};results.append(more);}
+    }catch(e){if(!closed&&id===serial)status.textContent=e.message;}
+  }
+  same.onclick=()=>{mode='same';load();};other.onclick=()=>{mode='other';load();};search.oninput=()=>{serial++;clearTimeout(timer);timer=setTimeout(()=>load(),160);};
+  // A new draft needs a persisted identity before its own pages can be selected.
+  if(!state.noteId){const saved=await toolSaveNote(null,true);if(closed)return;if(!/^已(保存|更新)/.test(saved)){status.textContent=saved;return;}}
+  load();
+}
+let menuSnapshot=null;
+function captureMenu(x,y){
+  if(!inWorkspace(document.elementFromPoint(x,y)))return null;
+  const snapshot=capture(x,y);if(!snapshot)return null;
+  const token=createClientId();menuSnapshot={token,snapshot};return token;
+}
+function runMenu(token){const m=menuSnapshot;menuSnapshot=null;if(m?.token===token)openPicker(m.snapshot);}
+function browserMenu(e,token){
+  e.preventDefault();const snapshot=menuSnapshot?.snapshot;document.querySelector('.page-link-context')?.remove();
+  const menu=el('div','page-link-context');menu.setAttribute('role','menu');
+  const dismiss=()=>{menu.remove();document.removeEventListener('pointerdown',outside,true);};
+  const outside=e=>{if(!menu.contains(e.target))dismiss();};
+  const add=(name,action)=>{const b=el('button','',name);b.type='button';b.setAttribute('role','menuitem');b.onclick=()=>{dismiss();action();};menu.append(b);};
+  add('插入双向链接…',()=>runMenu(token));
+  for(const [name,command] of [['复制','copy'],['剪切','cut'],['粘贴','paste'],['全选','selectAll']])add(name,async()=>{
+    if(!current(snapshot)){showToast('正文已变化，请重新右键操作。');return;}
+    window.pmView?.focus();
+    try{if(document.execCommand(command))return;if(command==='paste'&&navigator.clipboard?.readText){const value=await navigator.clipboard.readText();if(value&&current(snapshot))document.execCommand('insertText',false,value);return;}}catch{}
+    showToast('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。');
   });
+  menu.onkeydown=e=>{if(e.key==='Escape'){dismiss();window.pmView?.focus();}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[(i+(e.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
+  document.body.append(menu);menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-menu.offsetHeight-8))+'px';menu.firstChild.focus();document.addEventListener('pointerdown',outside,true);
 }
-
-export { refreshBacklinks };
-
-
-
-// Opt-in regression instrumentation; no legacy globals are installed in normal pages.
-if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
-  get refreshBacklinks(){ return refreshBacklinks; },
-});
+export function bindBacklinks(){
+  window.__alongsidePageLinksMenu={capture:captureMenu,run:runMenu};
+  document.addEventListener('contextmenu',e=>{if(window.alongsideDesktop?.selectionMenu||e.pointerType==='touch')return;const token=captureMenu(e.clientX,e.clientY);if(token)browserMenu(e,token);});
+  document.addEventListener('click',e=>{
+    const a=e.target.closest('a[href]');if(!a||!inWorkspace(a))return;
+    const p=parsePageHref(a.getAttribute('href'));if(!p)return;
+    e.preventDefault();e.stopImmediatePropagation();openPage(p);
+  },true);
+  document.addEventListener('alongside:page',()=>refreshBacklinks());
+}
+export {refreshBacklinks};
+if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get refreshBacklinks(){return refreshBacklinks;}});

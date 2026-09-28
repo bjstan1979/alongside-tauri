@@ -1,0 +1,35 @@
+'use strict';
+const {extractLinks,pageHref}=require('./alongside-page-links.js');
+function installPageLinks({db,route,json,readBody}){
+  const catalog=user=>db.prepare(`SELECT note_uid,'page-1' page_id,1 position,title,note_uid book_id,title note_title FROM notes WHERE user=?
+    UNION ALL SELECT p.note_uid,p.page_id,p.position,p.title,p.note_uid,n.title note_title FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid WHERE p.user=?`).all(user,user);
+  const key=p=>JSON.stringify([p.note_uid,p.page_id]);
+  const describe=p=>({...p,href:pageHref(p.note_uid,p.page_id)});
+  function resolve(target,index,titles){
+    const p=index.get(key(target));
+    const hits=target.legacy?(titles.get(target.legacy)||[]):p?[p]:[];
+    return hits.length===1?describe(hits[0]):{...target,missing:!hits.length,ambiguous:hits.length>1};
+  }
+  route('GET','/api/page-links/targets',({USER,u,res})=>{
+    const q=(u.searchParams.get('q')||'').trim().toLocaleLowerCase().slice(0,200),uid=u.searchParams.get('note_uid'),scope=u.searchParams.get('scope');
+    const offset=Math.max(0,Math.min(100000,Number(u.searchParams.get('offset'))||0));
+    const rows=catalog(USER).filter(p=>(scope==='same'?p.note_uid===uid:scope==='other'?p.note_uid!==uid:true)&&(!q||(p.note_title+' '+p.title).toLocaleLowerCase().includes(q))).sort((a,b)=>a.note_title.localeCompare(b.note_title)||a.note_uid.localeCompare(b.note_uid)||a.position-b.position);
+    json(res,200,{targets:rows.slice(offset,offset+100).map(describe),more:offset+100<rows.length});
+  });
+  route('POST','/api/page-links',async({USER,req,res})=>{
+    const b=JSON.parse(await readBody(req,4*1024*1024)),rows=catalog(USER),current=rows.find(p=>p.note_uid===b.note_uid&&p.page_id===b.page_id);
+    if(!current)return json(res,404,{error:'笔记页不存在'});
+    const index=new Map(rows.map(p=>[key(p),p])),titles=new Map();
+    for(const p of rows)if(p.page_id==='page-1')titles.set(p.note_title,[...(titles.get(p.note_title)||[]),p]);
+    const candidate=" AND (instr(content_md,'#alongside/')>0 OR instr(content_md,'[[')>0)";
+    const docs=db.prepare(`SELECT note_uid,'page-1' page_id,content_md FROM notes WHERE user=? ${candidate} UNION ALL SELECT note_uid,page_id,content_md FROM note_pages WHERE user=? ${candidate}`).all(USER,USER);
+    const outgoing=extractLinks(typeof b.markdown==='string'?b.markdown:docs.find(p=>key(p)===key(current))?.content_md).map(t=>resolve(t,index,titles));
+    const incoming=[];
+    for(const doc of docs){
+      if(key(doc)===key(current))continue;
+      if(extractLinks(doc.content_md).some(t=>{const r=resolve(t,index,titles);return !r.missing&&!r.ambiguous&&key(r)===key(current);}))incoming.push(describe(index.get(key(doc))));
+    }
+    json(res,200,{outgoing,incoming});
+  });
+}
+module.exports={installPageLinks};

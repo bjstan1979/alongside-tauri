@@ -644,6 +644,25 @@ const api = {
     const sel = view.state.selection;
     return view.state.doc.textBetween(sel.from, sel.to, "\n");
   }, ""),
+  pmCaptureLinkSelection: (x,y) => withEditor(editor => {
+    const view=viewOf(editor);if(!view?.editable)return null;
+    let {from,to}=view.state.selection;
+    if(from===to && Number.isFinite(x) && Number.isFinite(y)){
+      const hit=view.posAtCoords({left:x,top:y});if(hit)from=to=hit.pos;
+    }
+    const a=view.state.doc.resolve(from),b=view.state.doc.resolve(to);
+    if(!a.parent.isTextblock||a.parent.type.spec.code||a.parent!==b.parent)return null;
+    return {from,to,text:view.state.doc.textBetween(from,to,'\n')};
+  },null),
+  pmInsertPageLink: ({from,to,text},href,label) => withEditor(editor => {
+    const view=viewOf(editor);if(!view?.editable||view.state.doc.textBetween(from,to,'\n')!==text)return false;
+    const type=view.state.schema.marks.link;if(!type)return false;
+    let tr=view.state.tr;
+    const mark=type.create({href});
+    if(from!==to&&label===text)tr=tr.addMark(from,to,mark);
+    else tr=tr.replaceWith(from,to,view.state.schema.text(label,[...view.state.doc.resolve(from).marks().filter(m=>m.type!==type),mark]));
+    tr.removeStoredMark(type);view.dispatch(tr.scrollIntoView());editor.focus();return true;
+  },false),
   pmHasSelection: () => withEditor(editor => { const v = viewOf(editor); return !!(v && !v.state.selection.empty); }, false),
   pmSetFocus: (view, on) => {
     ctx.focusOn = !!on;

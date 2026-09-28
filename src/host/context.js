@@ -18,7 +18,7 @@ function contextClient(c,identity,session,signal){
     ensure();const current=await contextJSON('/epoch?'+new URLSearchParams(scope),{signal});ensure();
     if(epoch===undefined){
       const previous=state.conversationEpoch;
-      if(previous?.serial===state.generationSerial&&previous.session===session&&previous.noteUid===identity.noteUid&&previous.epoch!==current.epoch)throw new Error('对话已撤回或恢复，请重新发送。');
+      if(previous&&previous.serial===state.generationSerial&&previous.session===session&&previous.noteUid===identity.noteUid&&previous.epoch!==current.epoch)throw new Error('对话已撤回或恢复，请重新发送。');
       epoch=current.epoch;state.conversationEpoch={serial:state.generationSerial,session,noteUid:identity.noteUid,epoch};
     }
     if(current.epoch!==epoch)throw new Error('对话已撤回或恢复，请重新发送。');
