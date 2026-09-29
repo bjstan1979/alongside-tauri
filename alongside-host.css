@@ -2019,6 +2019,20 @@ ul.note-list.mm ul {
 .editor .focus-dim {
   opacity: .3;
 }
+body.hand-scroll .page,
+body.hand-scroll .page * {
+  cursor: grab;
+}
+body.hand-scroll .page.hand-grabbing,
+body.hand-scroll .page.hand-grabbing * {
+  cursor: grabbing;
+}
+body.hand-scroll .page :is(a, button, input, textarea, select, summary) {
+  cursor: pointer;
+}
+body.hand-scroll #pmHost {
+  user-select: none;
+}
 .sel-btn {
   padding: 3px;
   gap: 0;

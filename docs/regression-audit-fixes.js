@@ -380,6 +380,52 @@ const model = http.createServer((req, res) => {
     && focusState.dimCount >= 2 && !focusState.dimmed.includes("乙段")
     && focusState.dimsOff === 0 && focusState.storedOff === "0", JSON.stringify(focusState));
 
+  // 专注模式的手型阅读：进入后默认可拖纸面；关掉手型只恢复普通编辑；Esc 退出整个专注模式。
+  const handStart = await page.evaluate(async () => {
+    setEditorHTML('<p class="note-title">手型阅读回归</p>' + Array.from({length:80},(_,i)=>`<p>第${i+1}段：慢慢往下读，纸面跟随手掌移动。</p>`).join(""));
+    await new Promise(r => setTimeout(r, 700));
+    document.querySelector("#focusBtn").click();
+    await new Promise(r => setTimeout(r, 200));
+    const pageEl=document.querySelector(".page");
+    return {
+      focus:document.querySelector("#focusBtn").classList.contains("on"),
+      handHidden:document.querySelector("#handBtn").hidden,
+      handPressed:document.querySelector("#handBtn").getAttribute("aria-pressed"),
+      bodyHand:document.body.classList.contains("hand-scroll"),
+      scrollable:pageEl.scrollHeight>pageEl.clientHeight
+    };
+  });
+  const paperBox=await page.locator("#pmHost").boundingBox();
+  const beforeDrag=await page.evaluate(()=>document.querySelector(".page").scrollTop);
+  await page.mouse.move(paperBox.x+paperBox.width/2,paperBox.y+120);
+  await page.mouse.down();
+  await page.mouse.move(paperBox.x+paperBox.width/2,paperBox.y-80,{steps:12});
+  await page.mouse.up();
+  const afterDrag=await page.evaluate(()=>({
+    top:document.querySelector(".page").scrollTop,
+    grabbing:document.querySelector(".page").classList.contains("hand-grabbing")
+  }));
+  await page.locator("#handBtn").click();
+  await page.waitForTimeout(150);
+  const handOff=await page.evaluate(()=>({
+    bodyHand:document.body.classList.contains("hand-scroll"),
+    pressed:document.querySelector("#handBtn").getAttribute("aria-pressed")
+  }));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  const escState=await page.evaluate(()=>({
+    focus:document.querySelector("#focusBtn").classList.contains("on"),
+    handHidden:document.querySelector("#handBtn").hidden,
+    bodyHand:document.body.classList.contains("hand-scroll"),
+    storedOff:preference("focus")?"1":"0"
+  }));
+  check("专注模式提供手型拖动阅读且 Esc 退出",
+    handStart.focus && !handStart.handHidden && handStart.handPressed==="true" && handStart.bodyHand && handStart.scrollable
+    && afterDrag.top>beforeDrag+40 && !afterDrag.grabbing
+    && !handOff.bodyHand && handOff.pressed==="false"
+    && !escState.focus && escState.handHidden && !escState.bodyHand && escState.storedOff==="0",
+    JSON.stringify({handStart,beforeDrag,afterDrag,handOff,escState}));
+
   // 锚点（阶段2 BN 版）：块 id + 精确位置。Ctrl+点击语义（位置级）：同位再点=取消该锚；异位（含同块换格）=新锚位。
   // 快照 marks（anchor1/anchor2）+ insert_image 锚点路径（pmCalcImageAnchor）联动验证。
   const anchorTest = await page.evaluate(async () => {

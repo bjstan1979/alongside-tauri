@@ -614,7 +614,7 @@
       for (let n = 1; n <= loaded.doc.numPages; n++) {
         signal?.throwIfAborted();
         onProgress?.("\u6B63\u5728\u6574\u7406 PDF\uFF1A\u7B2C " + n + " / " + loaded.doc.numPages + " \u9875\u2026");
-        const page = await loaded.doc.getPage(n), text2 = await page.getTextContent();
+        const page2 = await loaded.doc.getPage(n), text2 = await page2.getTextContent();
         let line = "", lines = [];
         for (const item of text2.items) {
           if (typeof item.str !== "string") continue;
@@ -632,15 +632,15 @@
         blocks += out.length;
         if (chars > 3e6 || blocks > 4e4) throw new Error("PDF \u7684\u6587\u5B57\u7D22\u5F15\u8D85\u8FC7\u5BB9\u91CF\uFF0C\u8BF7\u5206\u5377\u540E\u6DFB\u52A0\u3002");
         chapters.push({ title: "\u7B2C " + n + " \u9875", blocks: out });
-        page.cleanup();
+        page2.cleanup();
       }
       return { title: name50.replace(/\.pdf$/i, ""), chapters };
     } finally {
       await loaded.destroy();
     }
   }
-  function checkPage(doc, page) {
-    if (!Number.isInteger(page) || page < 1 || page > doc.numPages) throw new Error("PDF \u9875\u7801\u8D85\u51FA\u8303\u56F4\u3002");
+  function checkPage(doc, page2) {
+    if (!Number.isInteger(page2) || page2 < 1 || page2 > doc.numPages) throw new Error("PDF \u9875\u7801\u8D85\u51FA\u8303\u56F4\u3002");
   }
   function checkCrop(crop) {
     if (crop === void 0) return null;
@@ -651,15 +651,15 @@
     checkPage(doc, pageNumber);
     crop = checkCrop(crop);
     signal?.throwIfAborted();
-    const page = await doc.getPage(pageNumber), natural = page.getViewport({ scale: 1 });
+    const page2 = await doc.getPage(pageNumber), natural = page2.getViewport({ scale: 1 });
     signal?.throwIfAborted();
     if (!Number.isFinite(natural.width) || !Number.isFinite(natural.height) || natural.width <= 0 || natural.height <= 0) throw new Error("PDF \u9875\u9762\u5C3A\u5BF8\u65E0\u6548\u3002");
     const region = crop || { x: 0, y: 0, width: 1, height: 1 }, w = natural.width * region.width, h = natural.height * region.height;
     const scale = Math.min(2400 / Math.max(w, h), Math.sqrt(4e6 / (w * h)), 8);
-    const viewport = page.getViewport({ scale }), canvas = document.createElement("canvas");
+    const viewport = page2.getViewport({ scale }), canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.ceil(w * scale));
     canvas.height = Math.max(1, Math.ceil(h * scale));
-    const rendering = page.render({
+    const rendering = page2.render({
       canvasContext: canvas.getContext("2d"),
       viewport,
       transform: [1, 0, 0, 1, -region.x * viewport.width, -region.y * viewport.height],
@@ -676,13 +676,13 @@
       throw e;
     } finally {
       signal?.removeEventListener("abort", stop);
-      page.cleanup();
+      page2.cleanup();
     }
   }
-  async function pdfPageImage(bytes, page, { signal, crop } = {}) {
+  async function pdfPageImage(bytes, page2, { signal, crop } = {}) {
     const loaded = await loadPDF(bytes, signal);
     try {
-      const canvas = await renderPDFPage(loaded.doc, page, { signal, crop });
+      const canvas = await renderPDFPage(loaded.doc, page2, { signal, crop });
       try {
         const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
         if (dataUrl.length > 4 * 1024 * 1024) throw new Error("\u8FD9\u9875\u56FE\u50CF\u8FC7\u5927\uFF0C\u8BF7\u6307\u5B9A\u8F83\u5C0F\u7684 crop \u533A\u57DF\u3002");
@@ -696,7 +696,7 @@
   }
   async function mountPDFReader({ bytes, reading, chapter, block: block2, content, controls, signal, active, onPosition, onError }) {
     const loaded = await loadPDF(bytes, signal);
-    let seq = 0, page = chapter + 1, currentBlock = block2, mode = "original", zoom = "fit", renderController = null, disposed = false;
+    let seq = 0, page2 = chapter + 1, currentBlock = block2, mode = "original", zoom = "fit", renderController = null, disposed = false;
     const make2 = (tag, text2) => {
       const n = document.createElement(tag);
       if (text2) n.textContent = text2;
@@ -735,25 +735,25 @@
       signal.addEventListener("abort", abort, { once: true });
       const local = renderController;
       const valid = () => current5() && turn === seq && !local.signal.aborted;
-      input.value = page;
-      previous.disabled = page === 1;
-      next.disabled = page === loaded.doc.numPages;
+      input.value = page2;
+      previous.disabled = page2 === 1;
+      next.disabled = page2 === loaded.doc.numPages;
       magnification.disabled = mode === "text";
       content.setAttribute("aria-busy", "true");
       try {
         const surface = make2("div");
         surface.className = "reader-pdf-surface";
         if (mode === "original") {
-          const canvas = await renderPDFPage(loaded.doc, page, { signal: local.signal });
+          const canvas = await renderPDFPage(loaded.doc, page2, { signal: local.signal });
           if (!valid()) {
             canvas.width = canvas.height = 0;
             return;
           }
           canvas.setAttribute("role", "img");
-          canvas.setAttribute("aria-label", "PDF \u7B2C " + page + " \u9875\u539F\u9875\uFF1B\u5207\u6362\u6587\u5B57\u6A21\u5F0F\u53EF\u590D\u5236\u6587\u5B57");
+          canvas.setAttribute("aria-label", "PDF \u7B2C " + page2 + " \u9875\u539F\u9875\uFF1B\u5207\u6362\u6587\u5B57\u6A21\u5F0F\u53EF\u590D\u5236\u6587\u5B57");
           canvas.className = "reader-pdf-canvas";
           if (zoom !== "fit") {
-            const pdfPage = await loaded.doc.getPage(page);
+            const pdfPage = await loaded.doc.getPage(page2);
             if (!valid()) return;
             canvas.style.width = pdfPage.getViewport({ scale: Number(zoom) }).width + "px";
             canvas.style.maxWidth = "none";
@@ -761,7 +761,7 @@
           surface.append(canvas);
         } else {
           surface.classList.add("reader-pdf-text");
-          for (const [i, b] of reading.chapters[page - 1].blocks.entries()) {
+          for (const [i, b] of reading.chapters[page2 - 1].blocks.entries()) {
             const n = make2("p", b.text);
             n.className = "reader-block";
             n.dataset.block = i;
@@ -778,7 +778,7 @@
           if (target) content.scrollTop = target.offsetTop - surface.offsetTop;
         }
         content.removeAttribute("aria-busy");
-        onPosition(page - 1, currentBlock);
+        onPosition(page2 - 1, currentBlock);
       } catch (e) {
         if (valid()) {
           content.replaceChildren(make2("p", "\u8FD9\u4E00\u9875\u6682\u65F6\u65E0\u6CD5\u663E\u793A\uFF0C\u8BF7\u91CD\u8BD5\u7FFB\u9875\u6216\u5207\u6362\u6587\u5B57\u89C6\u56FE\u3002"));
@@ -792,15 +792,15 @@
     function navigate(value) {
       const n = Number(value);
       if (!Number.isInteger(n) || n < 1 || n > loaded.doc.numPages) {
-        input.value = page;
+        input.value = page2;
         return;
       }
-      page = n;
+      page2 = n;
       currentBlock = 0;
       show();
     }
-    previous.onclick = () => navigate(page - 1);
-    next.onclick = () => navigate(page + 1);
+    previous.onclick = () => navigate(page2 - 1);
+    next.onclick = () => navigate(page2 + 1);
     input.onchange = () => navigate(input.value);
     view2.onchange = () => {
       mode = view2.value;
@@ -3048,6 +3048,7 @@
     "\u6765\u8DEF": "Provenance",
     "\u8BA9\u5E76\u80A9\u628A\u8FD9\u7BC7\u6392\u597D\u770B\uFF08\u9700\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF09": "Ask Alongside to beautify this note (requires a real model)",
     "\u4E13\u6CE8\u6A21\u5F0F\uFF08\u5149\u6807\u4EE5\u5916\u7684\u6BB5\u843D\u8C03\u6697\uFF09": "Focus mode (dim paragraphs away from the caret)",
+    "\u624B\u578B\u9605\u8BFB\uFF1A\u6309\u4F4F\u7EB8\u9762\u4E0A\u4E0B\u62D6\u52A8\uFF1BEsc \u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F": "Hand reading: drag the page up or down; Esc leaves focus mode",
     "\u5BFC\u5165\u3001\u5BFC\u51FA\u548C\u8FD0\u884C\u65E5\u5FD7": "Import, export and run logs",
     "\u66F4\u591A\u6587\u6863\u64CD\u4F5C": "More document actions",
     "\u4E0A\u4E00\u9875": "Previous page",
@@ -18103,8 +18104,8 @@
     } else targetLabel = "\u65B0\u7B14\u8BB0\u300A" + targetTitle + "\u300B";
     const approvalScope = workspaceScope.capture({ revision: true });
     const labels = ids.map((id) => {
-      const page = state.pageList.find((x) => x.page_id === id);
-      return "\u7B2C " + page.position + " \u9875\u300C" + (page.title || "\u672A\u547D\u540D") + "\u300D";
+      const page2 = state.pageList.find((x) => x.page_id === id);
+      return "\u7B2C " + page2.position + " \u9875\u300C" + (page2.title || "\u672A\u547D\u540D") + "\u300D";
     }).join("\u3001");
     const ok = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u628A" + labels + "\u8F6C\u79FB\u5230\u540C\u4E66\u67B6" + targetLabel + "\u2014\u2014\u5E94\u7528\u540E\u6E90\u7B14\u8BB0\u79FB\u9664\u8FD9\u4E9B\u9875\uFF0C\u6B63\u6587\u5B8C\u6574\u79FB\u5165\u76EE\u6807\u7B14\u8BB0", { signal: state.generationAbort?.signal });
     if (!ok) return { ok: false, cancelled: true, summary: "\u7528\u6237\u672A\u5E94\u7528\u8FD9\u6B21\u8F6C\u79FB\uFF08\u70B9\u4E86\u64A4\u9500\u6216\u672A\u5728\u65F6\u9650\u5185\u786E\u8BA4\uFF09\uFF0C\u6E90\u7B14\u8BB0\u548C\u76EE\u6807\u7B14\u8BB0\u5747\u539F\u6837\u4FDD\u7559\u3002\u9664\u975E\u7528\u6237\u518D\u6B21\u660E\u786E\u8981\u6C42\uFF0C\u5426\u5219\u4E0D\u8981\u91CD\u590D\u8BF7\u6C42\u8F6C\u79FB\u540C\u4E00\u6279\u9875\u9762\u3002" };
@@ -21161,8 +21162,8 @@ ${md2}
     root.style.setProperty("--paper-shift", Math.round(shift) + "px");
   }
   function relayoutPaper() {
-    const root = document.documentElement, page = $(".page");
-    if (!page) {
+    const root = document.documentElement, page2 = $(".page");
+    if (!page2) {
       setVars(DEFAULT_W, 0);
       return;
     }
@@ -21171,7 +21172,7 @@ ${md2}
       root.style.removeProperty("--paper-shift");
       return;
     }
-    const pr = page.getBoundingClientRect(), cs = getComputedStyle(page);
+    const pr = page2.getBoundingClientRect(), cs = getComputedStyle(page2);
     const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
     const nav = $(".note-page-nav"), rail = 16 + (nav ? nav.offsetWidth : 32) + 8;
     const cR2 = Math.max(cL + MIN_W, cR - rail);
@@ -22282,7 +22283,7 @@ ${md2}
     if (location.protocol === "file:") return;
     const uid = noteUid || state.noteUid;
     const session = revisionSession || state.session;
-    const page = pageId || state.pageId;
+    const page2 = pageId || state.pageId;
     const scope = workspaceScope.capture();
     const document2 = contentDocument !== void 0 ? contentDocument : contentMd == null ? workspaceDocument() : null;
     if (!uid) return;
@@ -22308,7 +22309,7 @@ ${md2}
         const res = await apiFetch("/api/note-revisions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ note_uid: uid, page_id: page, origin, summary, tool_name, turn_id, request_id, content_md: md2, content_json: document2, blocks, session, source_message_id })
+          body: JSON.stringify({ note_uid: uid, page_id: page2, origin, summary, tool_name, turn_id, request_id, content_md: md2, content_json: document2, blocks, session, source_message_id })
         });
         const d = await res.json().catch(() => null);
         if (!res.ok) throw new Error("HTTP " + res.status + (d?.error ? "\uFF1A" + d.error : ""));
@@ -23205,13 +23206,13 @@ ${md2}
     $(".document-actions")?.removeAttribute("open");
     try {
       const notebook = await noteMarkdownPages();
-      const files = notebook.documents.map((page, index) => {
+      const files = notebook.documents.map((page2, index) => {
         let fence2 = false;
-        const body2 = page.content_md.split("\n").map((l) => {
+        const body2 = page2.content_md.split("\n").map((l) => {
           if (/^\s*(```|~~~)/.test(l)) fence2 = !fence2;
           return fence2 ? l : l.replace(/\\+$/, "");
         }).join("\n");
-        return { name: String(index + 1).padStart(Math.max(3, String(notebook.documents.length).length), "0") + "-" + safeExportName(page.title) + ".md", text: MD_HEAD + body2 };
+        return { name: String(index + 1).padStart(Math.max(3, String(notebook.documents.length).length), "0") + "-" + safeExportName(page2.title) + ".md", text: MD_HEAD + body2 };
       });
       const blob = markdownZip(files);
       const a = document.createElement("a");
@@ -23738,11 +23739,38 @@ ${md2}
     document.querySelectorAll("#themeGrid [data-theme-set]").forEach((b) => b.classList.toggle("on", b.dataset.themeSet === cur));
   }
   var focusOn = false;
-  function applyFocusPref() {
-    const on = preference("focus");
+  var handOn = false;
+  var handDrag = null;
+  var page = document.querySelector(".page");
+  function stopHandDrag() {
+    if (!handDrag) return;
+    page?.classList.remove("hand-grabbing");
+    try {
+      page?.releasePointerCapture(handDrag.pointerId);
+    } catch {
+    }
+    handDrag = null;
+  }
+  function setHand(on) {
+    handOn = focusOn && on;
+    const btn = $("#handBtn");
+    btn.hidden = !focusOn;
+    btn.classList.toggle("on", handOn);
+    btn.setAttribute("aria-pressed", String(handOn));
+    document.body.classList.toggle("hand-scroll", handOn);
+    if (!handOn) stopHandDrag();
+  }
+  function setFocus(on, { save: save2 = true, announce: announce2 = false } = {}) {
     focusOn = on;
     if (window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, on);
     $("#focusBtn")?.classList.toggle("on", on);
+    setHand(on);
+    if (save2) savePreference("focus", on).catch(() => {
+    });
+    if (announce2) showToast(on ? t("\u4E13\u6CE8\u6A21\u5F0F\u5DF2\u4FDD\u5B58") : t("\u5DF2\u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F\u5E76\u4FDD\u5B58"));
+  }
+  function applyFocusPref() {
+    setFocus(!!preference("focus"), { save: false });
   }
   var FS_MIN = 13;
   var FS_MAX = 26;
@@ -23774,12 +23802,40 @@ ${md2}
       });
     });
     $("#focusBtn").addEventListener("click", () => {
-      focusOn = !focusOn;
-      const nextFocus = focusOn;
-      savePreference("focus", nextFocus).then(() => showToast(nextFocus ? t("\u4E13\u6CE8\u6A21\u5F0F\u5DF2\u4FDD\u5B58") : t("\u5DF2\u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F\u5E76\u4FDD\u5B58"))).catch(() => {
-      });
-      if (window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, focusOn);
-      $("#focusBtn").classList.toggle("on", focusOn);
+      setFocus(!focusOn, { save: true, announce: true });
+    });
+    $("#handBtn").addEventListener("click", () => setHand(!handOn));
+    const handInteractive = (e) => e.target.closest("button,a,input,textarea,select,summary,dialog,.note-page-nav,#backlinks");
+    page?.addEventListener("pointerdown", (e) => {
+      if (!handOn || handDrag || e.pointerType === "touch" || e.button !== 0 || handInteractive(e)) return;
+      handDrag = { pointerId: e.pointerId, startY: e.clientY, startTop: page.scrollTop, moved: false };
+      e.preventDefault();
+      try {
+        page.setPointerCapture(e.pointerId);
+      } catch {
+      }
+    });
+    page?.addEventListener("pointermove", (e) => {
+      if (!handDrag || e.pointerId !== handDrag.pointerId) return;
+      const dy2 = e.clientY - handDrag.startY;
+      if (!handDrag.moved && Math.abs(dy2) < 4) return;
+      handDrag.moved = true;
+      page.classList.add("hand-grabbing");
+      page.scrollTop = handDrag.startTop - dy2;
+    });
+    const endHandDrag = (e) => {
+      if (!handDrag || e.pointerId !== handDrag.pointerId) return;
+      if (handDrag.moved) e.preventDefault();
+      stopHandDrag();
+    };
+    page?.addEventListener("pointerup", endHandDrag, { passive: false });
+    page?.addEventListener("pointercancel", endHandDrag);
+    window.addEventListener("blur", stopHandDrag);
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !focusOn || e.defaultPrevented) return;
+      if (document.querySelector("dialog[open],details[open]") || $("#settings")?.classList.contains("open") || !$("#materialsPanel")?.hidden || !$("#bookshelfView")?.hidden || !$("#referenceReader")?.hidden) return;
+      e.preventDefault();
+      setFocus(false, { save: true, announce: true });
     });
     $("#beautifyBtn").addEventListener("click", beautifyNote);
     $("#fontPlus").addEventListener("click", () => {
@@ -24456,14 +24512,14 @@ ${md2}
         const more = revisionButton(direction === "before" ? t("\u66F4\u65E9\u7684\u8BA8\u8BBA") : t("\u7EE7\u7EED\u67E5\u770B"), async () => {
           more.disabled = true;
           try {
-            const page = await get(direction, cursor);
+            const page2 = await get(direction, cursor);
             if (!current5()) return;
             const fragment = document.createDocumentFragment();
-            page.messages.forEach((m) => fragment.append(renderHistoryMessage(m, data.source_message_id)));
+            page2.messages.forEach((m) => fragment.append(renderHistoryMessage(m, data.source_message_id)));
             if (direction === "before") target.prepend(fragment);
             else target.append(fragment);
             more.remove();
-            if (page.more) addMore(target, direction, page.next_cursor);
+            if (page2.more) addMore(target, direction, page2.next_cursor);
           } catch (e) {
             if (current5()) {
               more.disabled = false;
@@ -24841,7 +24897,7 @@ ${md2}
     const current5 = () => seq === companionHistoryRequest && scope.current() && revisionDialog.open;
     const q = $("#companionHistoryQuery").value.trim();
     rows.replaceChildren(el("p", "revision-state", t("\u6B63\u5728\u8BFB\u53D6\u76F8\u5904\u8BB0\u5F55\u2026")));
-    async function page(before) {
+    async function page2(before) {
       const data = await recallCompanion({ q, before });
       if (!current5()) return;
       if (!before) rows.replaceChildren();
@@ -24879,7 +24935,7 @@ ${md2}
         const more = revisionButton(t("\u66F4\u65E9\u7684\u76F8\u5904\u8BB0\u5F55"), async () => {
           more.disabled = true;
           try {
-            await page(data.next_cursor);
+            await page2(data.next_cursor);
             if (current5()) more.remove();
           } catch (e) {
             if (current5()) {
@@ -24892,7 +24948,7 @@ ${md2}
       }
     }
     try {
-      await page();
+      await page2();
     } catch (e) {
       if (current5()) {
         rows.replaceChildren(el("p", "revision-state", e.message));

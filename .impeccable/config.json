@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-09-29T14:58:00.000Z",
         "reason": "Intentional layout.js-driven writing-paper width/offset animation on a single element; transform already handles the shift, max-width transition is the desired reflow"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "alongside-notes.html"
+        ],
+        "createdAt": "2026-09-29T15:20:29.371Z",
+        "reason": "Dialog shells use padding 0; their header/body/footer children carry 14-34px padding, so the root-only detector hit is a false positive"
       }
     ]
   }

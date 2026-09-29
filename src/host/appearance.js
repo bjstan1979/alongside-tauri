@@ -24,12 +24,38 @@ function syncThemeUI(){
 }
 
 let focusOn = false;
+let handOn = false;
+let handDrag = null;
+const page = document.querySelector(".page");
 
-function applyFocusPref(){
-  const on = preference("focus");
-  focusOn = on;
+function stopHandDrag(){
+  if(!handDrag)return;
+  page?.classList.remove("hand-grabbing");
+  try{page?.releasePointerCapture(handDrag.pointerId);}catch{}
+  handDrag=null;
+}
+
+function setHand(on){
+  handOn=focusOn&&on;
+  const btn=$("#handBtn");
+  btn.hidden=!focusOn;
+  btn.classList.toggle("on",handOn);
+  btn.setAttribute("aria-pressed",String(handOn));
+  document.body.classList.toggle("hand-scroll",handOn);
+  if(!handOn)stopHandDrag();
+}
+
+function setFocus(on,{save=true,announce=false}={}){
+  focusOn=on;
   if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, on);
   $("#focusBtn")?.classList.toggle("on", on);
+  setHand(on);
+  if(save)savePreference("focus",on).catch(()=>{});
+  if(announce)showToast(on ? t("专注模式已保存") : t("已退出专注模式并保存"));
+}
+
+function applyFocusPref(){
+  setFocus(!!preference("focus"),{save:false});
 }
 
 /* ---------- 工作区字体大小 ---------- */
@@ -64,12 +90,37 @@ export function bindAppearance(){
   /* 专注模式（顶栏快捷键，与设置面板开关同源） */
   /* 专注模式唯一入口：顶栏按钮（设置面板里的开关已移除——同一功能不重复放两处） */
   $("#focusBtn").addEventListener("click", () => {
-    focusOn = !focusOn;
-    const nextFocus=focusOn;
-    savePreference("focus",nextFocus).then(()=>showToast(nextFocus ? t("专注模式已保存") : t("已退出专注模式并保存"))).catch(()=>{});
-    if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, focusOn);
-    $("#focusBtn").classList.toggle("on", focusOn);
-
+    setFocus(!focusOn,{save:true,announce:true});
+  });
+  $("#handBtn").addEventListener("click",()=>setHand(!handOn));
+  const handInteractive=e=>e.target.closest("button,a,input,textarea,select,summary,dialog,.note-page-nav,#backlinks");
+  page?.addEventListener("pointerdown",e=>{
+    if(!handOn||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
+    handDrag={pointerId:e.pointerId,startY:e.clientY,startTop:page.scrollTop,moved:false};
+    e.preventDefault();
+    try{page.setPointerCapture(e.pointerId);}catch{}
+  });
+  page?.addEventListener("pointermove",e=>{
+    if(!handDrag||e.pointerId!==handDrag.pointerId)return;
+    const dy=e.clientY-handDrag.startY;
+    if(!handDrag.moved&&Math.abs(dy)<4)return;
+    handDrag.moved=true;
+    page.classList.add("hand-grabbing");
+    page.scrollTop=handDrag.startTop-dy;
+  });
+  const endHandDrag=e=>{
+    if(!handDrag||e.pointerId!==handDrag.pointerId)return;
+    if(handDrag.moved)e.preventDefault();
+    stopHandDrag();
+  };
+  page?.addEventListener("pointerup",endHandDrag,{passive:false});
+  page?.addEventListener("pointercancel",endHandDrag);
+  window.addEventListener("blur",stopHandDrag);
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Escape"||!focusOn||e.defaultPrevented)return;
+    if(document.querySelector("dialog[open],details[open]")||$("#settings")?.classList.contains("open")||!$("#materialsPanel")?.hidden||!$("#bookshelfView")?.hidden||!$("#referenceReader")?.hidden)return;
+    e.preventDefault();
+    setFocus(false,{save:true,announce:true});
   });
   /* 原子美化：一句话让 AI 重排当前笔记（edit_workspace 原子事务 + 快照可撤销） */
   $("#beautifyBtn").addEventListener("click", beautifyNote);

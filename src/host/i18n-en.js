@@ -92,6 +92,7 @@ export const EN = {
   "来路": "Provenance",
   "让并肩把这篇排好看（需接入真实模型）": "Ask Alongside to beautify this note (requires a real model)",
   "专注模式（光标以外的段落调暗）": "Focus mode (dim paragraphs away from the caret)",
+  "手型阅读：按住纸面上下拖动；Esc 退出专注模式": "Hand reading: drag the page up or down; Esc leaves focus mode",
   "导入、导出和运行日志": "Import, export and run logs",
   "更多文档操作": "More document actions",
   "上一页": "Previous page",

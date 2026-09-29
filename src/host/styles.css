@@ -744,6 +744,10 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 /* ---- 专注模式：光标块之外的段落降透明 ---- */
 .editor > *{ transition: opacity .3s ease; }
 .editor .focus-dim{ opacity: .3; }
+body.hand-scroll .page,body.hand-scroll .page *{ cursor:grab; }
+body.hand-scroll .page.hand-grabbing,body.hand-scroll .page.hand-grabbing *{ cursor:grabbing; }
+body.hand-scroll .page :is(a,button,input,textarea,select,summary){ cursor:pointer; }
+body.hand-scroll #pmHost{ user-select:none; }
 /* ---- 打印：只留笔记本体 ---- */
 .sel-btn{ padding:3px; gap:0; max-width:calc(100vw - 16px); }
 .sel-btn button{ border:0; background:transparent; color:var(--ink-2); font:12px var(--font); padding:7px 10px; cursor:pointer; border-radius:5px; white-space:nowrap; }
