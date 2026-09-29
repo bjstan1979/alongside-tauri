@@ -3719,6 +3719,106 @@ button[aria-disabled=true] {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
 }
+.bookshelf-sessions {
+  margin: 0 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.bookshelf-sessions > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.bookshelf-sessions h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.bookshelf-sessions > header > button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.bookshelf-sessions > header > button:hover {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+.bookshelf-session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.bookshelf-session:last-child {
+  border-bottom: 0;
+}
+.bookshelf-session.current {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.bookshelf-session-main {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.bookshelf-session-meta {
+  color: var(--ink-3);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bookshelf-session-preview {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bookshelf-session-continue {
+  flex: none;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--paper);
+  font: 12px var(--font);
+  cursor: pointer;
+}
+.bookshelf-session-continue:hover:not(:disabled) {
+  filter: brightness(.96);
+}
+.bookshelf-session-continue.secondary {
+  border: 1px solid var(--accent-line);
+  background: transparent;
+  color: var(--accent);
+}
+.bookshelf-session-continue:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink-3);
+  opacity: .75;
+  cursor: default;
+}
 .bookshelf-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -3931,6 +4031,17 @@ body.bookshelf-open.bookshelf-chat-open .orb {
   }
   .bookshelf-toolbar input {
     height: 38px;
+  }
+  .bookshelf-sessions {
+    margin-bottom: 10px;
+  }
+  .bookshelf-session {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  .bookshelf-session-continue {
+    width: 100%;
+    justify-content: center;
   }
   .bookshelf-switch {
     flex: 1;

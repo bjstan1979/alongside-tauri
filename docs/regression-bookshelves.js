@@ -87,8 +87,26 @@ const token='bookshelf-ui-fixture';
     assert.equal(await page.evaluate(()=>state.bookshelfUid),shelves[0].bookshelf_uid);
     assert.equal((await api('/api/companion-profile?note_uid='+secondUid)).data.name,'共享角色');
 
-    // Metadata icon editing updates the tile and database without changing note content.
+    // The shelf session picker previews and restores an earlier shelf thread.
+    const pickerNote=(await api('/api/notes/get',{note_uid:secondUid})).data.note;
+    const renewed='s-ui-picker-renewed-0001';
+    assert.equal((await api('/api/session',{action:'restart',note_uid:secondUid,session:pickerNote.session,expected_version:pickerNote.version,next_session:renewed})).status,200);
+    await api('/api/messages',{session:renewed,role:'user',text:'手动开的新会话',turn_id:'picker-new'});
+    await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+    await page.waitForFunction(session=>state.session===session,renewed);
     await page.locator('#bookshelfBtn').click();
+    await page.locator('#bookshelfSessionsBtn').click();
+    await page.locator('.bookshelf-session').filter({hasText:'旧书架上下文不应跟着笔记移动'}).waitFor();
+    assert.ok((await page.locator('.bookshelf-session').filter({hasText:'手动开的新会话'}).innerText()).includes('当前'));
+    await page.locator('.bookshelf-session').filter({hasText:'旧书架上下文不应跟着笔记移动'}).locator('.bookshelf-session-continue').click();
+    await page.waitForFunction(session=>state.session===session&&document.querySelector('#bThread').textContent.includes('旧书架上下文不应跟着笔记移动'),shelves[0].session);
+    assert.equal((await api('/api/bookshelves/sessions?bookshelf_uid='+shelves[0].bookshelf_uid)).data.sessions.some(s=>s.session===renewed&&!s.current),true);
+    await page.locator('.bookshelf-session').filter({hasText:'旧书架上下文不应跟着笔记移动'}).waitFor();
+    assert.equal(await page.locator('.bookshelf-session-continue').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
+    await page.screenshot({path:path.join(tmp,'bookshelf-sessions.png'),fullPage:true});
+
+    // Metadata icon editing updates the tile and database without changing note content.
+    await page.locator('#bookshelfSessionsClose').click();
     const secondCard=page.locator('.book-card').filter({hasText:'第二主题'});
     await secondCard.locator('.book-icon-select:not(.book-move-select)').selectOption('compass');
     await page.waitForFunction(()=>document.querySelector('.book-card .ph-compass'));
@@ -131,8 +149,10 @@ const token='bookshelf-ui-fixture';
     await page.setViewportSize({width:390,height:844});
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
     await page.locator('#bookshelfBtn').click();await page.locator('.book-card').first().waitFor();
+    await page.locator('#bookshelfSessionsBtn').click();await page.locator('.bookshelf-session').first().waitFor();
+    assert.equal(await page.locator('.bookshelf-session-continue').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    await page.screenshot({path:path.join(tmp,'bookshelf-mobile.png'),fullPage:true});
+    await page.screenshot({path:path.join(tmp,'bookshelf-sessions-mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);
     console.log('PASS: bookshelf UI migration, note search/load/delete, tiles, icon metadata, shared role, navigation and responsive layout');
   }finally{

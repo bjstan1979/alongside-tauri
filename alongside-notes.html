@@ -147,6 +147,7 @@
     </div>
     <div class="bookshelf-actions">
       <label class="bookshelf-switch"><span data-i18n="角色">角色</span><select id="bookshelfSelect" aria-label="切换书架" data-i18n-aria="切换书架"></select></label>
+      <button id="bookshelfSessionsBtn" class="secondary" type="button" aria-expanded="false" aria-controls="bookshelfSessions"><i class="ph ph-chats-circle" aria-hidden="true"></i><span data-i18n="会话">会话</span></button>
       <button id="bookshelfNewNote" type="button"><i class="ph ph-plus" aria-hidden="true"></i><span data-i18n="新建主题笔记">新建主题笔记</span></button>
       <button id="bookshelfDelete" class="secondary" type="button" title="删除没有笔记的空书架及其角色资料" data-i18n-title="删除没有笔记的空书架及其角色资料"><i class="ph ph-trash" aria-hidden="true"></i><span data-i18n="删除空书架">删除空书架</span></button>
     </div>
@@ -156,6 +157,13 @@
     <input id="bookshelfFilter" type="search" placeholder="输入笔记标题、图标或更新时间" data-i18n-placeholder="输入笔记标题、图标或更新时间" spellcheck="false" />
   </div>
   <div id="bookshelfMeta" class="bookshelf-meta" role="status"></div>
+  <section id="bookshelfSessions" class="bookshelf-sessions" aria-labelledby="bookshelfSessionsHeading" hidden>
+    <header>
+      <h3 id="bookshelfSessionsHeading" data-i18n="继续会话">继续会话</h3>
+      <button id="bookshelfSessionsClose" type="button" title="收起会话" data-i18n-title="收起会话" aria-label="收起会话" data-i18n-aria="收起会话"><i class="ph ph-caret-up" aria-hidden="true"></i></button>
+    </header>
+    <div id="bookshelfSessionList" role="list"></div>
+  </section>
   <div id="bookshelfGrid" class="bookshelf-grid" role="list"></div>
 </section>
 <div class="page">

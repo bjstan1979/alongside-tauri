@@ -17,7 +17,7 @@ const {installSkills}=require('./alongside-skills.js');
 const {installProtection} = require('./alongside-protection.js');
 const {installMigrate, adoptPending} = require('./alongside-migrate.js');
 const {installContext} = require('./alongside-context-store.js');
-const {ensureBookshelves,ensureBookshelfSessions,installBookshelves,createBookshelfUid,createSessionId,shelfSession,ICONS} = require('./alongside-bookshelves.js');
+const {ensureBookshelves,ensureBookshelfSessions,normalizeBookshelfTitles,installBookshelves,createBookshelfUid,createSessionId,recordShelfSession,shelfSession,ICONS} = require('./alongside-bookshelves.js');
 const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
 const http = require("http");
 const https = require("https");
@@ -377,6 +377,7 @@ db.exec(`INSERT INTO state (key, value) SELECT 'cur_session_owner', value FROM s
    never guesses which different notes shared a role. */
 ensureBookshelves(db,log);
 ensureBookshelfSessions(db,log);
+normalizeBookshelfTitles(db,log);
 
 /* ---- 长期记忆旧文件迁移：早期版本存为项目目录文件（memory.md / memory-<user>.md），
        目录一旦重 clone 即丢失。改存库后启动时按文件名自描述一次性导入对应用户；
@@ -720,7 +721,8 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
       current=[...initialOrder].reverse().find(p=>p.position<(initialOrder.find(x=>x.page_id===current)?.position||1)&&!selected.has(p.page_id))?.page_id||'page-1';
     }
     /* Conversation ownership is the bookshelf, not either topical note. */
-    const shelfSessionId=source.session;
+    const shelfSessionId=shelfSession(db,USER,source.bookshelf_uid);
+    if(!shelfSessionId)throw Object.assign(new Error('源书架会话缺失，请刷新后重试。'),{status:409});
     let targetUid=existingTarget,targetSession=shelfSessionId,targetVersion=target?.version||0;
     if(creating){
       targetUid=noteUid();
@@ -1105,6 +1107,7 @@ route("POST", "/api/session", async ({ req, res, USER }) => {
     try{
       for(const value of [session,next_session])db.prepare('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)').run(USER,value,note.bookshelf_uid);
       db.prepare('UPDATE bookshelves SET session=?,updated_at=datetime(\'now\',\'localtime\') WHERE user=? AND bookshelf_uid=?').run(next_session,USER,note.bookshelf_uid);
+      recordShelfSession(db,USER,note.bookshelf_uid,next_session);
       db.prepare('UPDATE notes SET session=?,version=version+1 WHERE user=? AND bookshelf_uid=?').run(next_session,USER,note.bookshelf_uid);
       putState('cur_session_',next_session);putState('cur_note_uid_',note_uid);
       db.exec('COMMIT');
@@ -1205,6 +1208,7 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
     while(db.prepare('SELECT 1 FROM bookshelves WHERE bookshelf_uid=?').get(shelfUid))shelfUid=createBookshelfUid();
     noteSession=createSessionId();
     db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session) VALUES (?,?,?,?,?)').run(USER,shelfUid,title,'books',noteSession);
+    recordShelfSession(db,USER,shelfUid,noteSession);
     shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,shelfUid);
   }
   const icon=b.icon||'notebook';

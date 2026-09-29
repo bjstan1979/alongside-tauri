@@ -59,6 +59,7 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal(shelves.data.bookshelves.length,1);
   const shelf=shelves.data.bookshelves[0];
   assert.equal(shelf.agent_name,'旧角色');
+  assert.equal(shelf.title,'旧角色');
   assert.equal(shelf.notes.length,1);
   assert.equal(shelf.notes[0].note_uid,legacyUid);
   assert.equal(shelf.notes[0].page_count,1);
@@ -67,6 +68,7 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal(created.status,200);
   const newUid=created.data.note_uid;
   assert.equal(created.data.bookshelf_uid,shelf.bookshelf_uid);
+  assert.equal(created.data.session,shelf.session);
   let profile=await api('companion-profile?note_uid='+newUid);
   assert.equal(profile.data.name,'旧角色');
   assert.equal(profile.data.version,2);
@@ -110,6 +112,64 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal(profile.data.name,'旧角色');
   memory=await api('companion-memory?note_uid='+newUid);
   assert.equal(memory.data.content,'旧角色记忆');
+
+  // Reproduce the bad v1 convergence: all note pointers were moved to a sparse
+  // session owned by a newly updated topic, while the rich agent conversation
+  // remained in the old session. The repair must choose by durable history.
+  for(let i=0;i<12;i++)await api('messages',{session:shelf.session,role:i%2?'assistant':'user',text:'主历史 '+i,turn_id:'rich-'+i});
+  await stop();
+  const badConvergence=new DatabaseSync(path.join(tmp,'alongside.db'));
+  const sparseSession='s-sparse-recent-000001';
+  const run=(sql,...args)=>badConvergence.prepare(sql).run(...args);
+  run('INSERT OR IGNORE INTO context_bindings(user,session,note_uid) VALUES(?,?,?)','owner',shelf.session,legacyUid);
+  run('INSERT OR IGNORE INTO context_bindings(user,session,note_uid) VALUES(?,?,?)','owner',sparseSession,newUid);
+  run('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)','owner',shelf.session,shelf.bookshelf_uid);
+  run('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)','owner',sparseSession,shelf.bookshelf_uid);
+  run("UPDATE bookshelves SET title='新主题',session=? WHERE user='owner' AND bookshelf_uid=?",sparseSession,shelf.bookshelf_uid);
+  run("UPDATE notes SET session=?,updated_at=datetime('now','localtime') WHERE user='owner' AND bookshelf_uid=?",sparseSession,shelf.bookshelf_uid);
+  run('DELETE FROM bookshelf_session_owners');
+  run('DELETE FROM bookshelf_title_markers');
+  run("UPDATE notes SET updated_at=datetime('now','+1 hour') WHERE user='owner' AND note_uid=?",newUid);
+  run("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner',?,'user','sparse','sparse')",sparseSession);
+  badConvergence.close();
+  await start();
+  let repaired=(await api('bookshelves')).data.bookshelves.find(s=>s.bookshelf_uid===shelf.bookshelf_uid);
+  assert.equal(repaired.title,'旧角色');
+  assert.equal(repaired.session,shelf.session);
+  assert.ok(repaired.notes.every(n=>n.session===shelf.session));
+  const repairedMessages=await api('messages?session='+encodeURIComponent(shelf.session)+'&limit=500&turns=100');
+  assert.equal(repairedMessages.status,200);
+  assert.equal(repairedMessages.data.messages.length,13);
+  assert.ok(repairedMessages.data.messages.some(m=>m.text==='sparse'));
+
+  // An explicit shelf-level restart is user intent and must survive restarts.
+  let restartNote=(await api('notes/get',{note_uid:legacyUid})).data.note;
+  const manualSession='s-manual-restart-000001';
+  const restarted=await api('session',{action:'restart',note_uid:legacyUid,session:restartNote.session,expected_version:restartNote.version,next_session:manualSession});
+  assert.equal(restarted.status,200,JSON.stringify(restarted.data));
+  assert.equal((await api('messages',{session:manualSession,role:'user',text:'手动新会话',turn_id:'manual-1'})).status,200);
+  await stop();await start();
+  repaired=(await api('bookshelves')).data.bookshelves.find(s=>s.bookshelf_uid===shelf.bookshelf_uid);
+  assert.equal(repaired.session,manualSession);
+  assert.ok(repaired.notes.every(n=>n.session===manualSession));
+
+  // The shelf session picker exposes both legacy and manually renewed threads.
+  const listed=await api('bookshelves/sessions?bookshelf_uid='+encodeURIComponent(shelf.bookshelf_uid));
+  assert.equal(listed.status,200,JSON.stringify(listed.data));
+  const listedSessions=listed.data.sessions;
+  assert.ok(listedSessions.some(s=>s.session===manualSession&&s.current&&s.preview==='手动新会话'));
+  assert.ok(listedSessions.some(s=>s.session===shelf.session&&!s.current&&s.message_count===13));
+  let selected=await api('bookshelves/session',{bookshelf_uid:shelf.bookshelf_uid,session:shelf.session,expected_version:listed.data.bookshelf.version});
+  assert.equal(selected.status,200,JSON.stringify(selected.data));
+  assert.equal(selected.data.bookshelf.session,shelf.session);
+  assert.ok(selected.data.notes.every(n=>n.session===shelf.session));
+  assert.equal((await api('messages?session='+encodeURIComponent(manualSession)+'&limit=20&turns=20')).data.messages.length,1);
+  selected=await api('bookshelves/session',{bookshelf_uid:shelf.bookshelf_uid,session:manualSession,expected_version:selected.data.bookshelf.version});
+  assert.equal(selected.status,200,JSON.stringify(selected.data));
+  assert.ok(selected.data.notes.every(n=>n.session===manualSession));
+  const foreignShelf=(await api('bookshelves',{title:'其它角色'})).data.bookshelf;
+  assert.equal((await api('bookshelves/session',{bookshelf_uid:shelf.bookshelf_uid,session:foreignShelf.session,expected_version:selected.data.bookshelf.version})).status,409);
+  assert.equal((await api('bookshelves/delete',{bookshelf_uid:foreignShelf.bookshelf_uid,expected_version:foreignShelf.version})).status,200);
 
   const makeSource=async(title,pages)=>{
     const source=await api('notes',{title,session:'source-'+title,content_md:'# '+title,bookshelf_uid:shelf.bookshelf_uid});

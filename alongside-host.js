@@ -2983,6 +2983,19 @@
     "\u89D2\u8272": "Role",
     "\u5207\u6362\u4E66\u67B6": "Switch bookshelf",
     "\u65B0\u5EFA\u4E3B\u9898\u7B14\u8BB0": "New topic note",
+    "\u4F1A\u8BDD": "Sessions",
+    "\u7EE7\u7EED\u4F1A\u8BDD": "Continue a session",
+    "\u6536\u8D77\u4F1A\u8BDD": "Collapse sessions",
+    "\u5F53\u524D\u4F1A\u8BDD": "Current session",
+    "\u7EE7\u7EED\u6B64\u4F1A\u8BDD": "Continue this session",
+    "\u7EE7\u7EED": "Continue",
+    "\u7A7A\u4F1A\u8BDD": "Empty session",
+    "\u6682\u65E0\u6D88\u606F": "No messages yet",
+    "\u6761\u6D88\u606F": "messages",
+    "\u8FD9\u4E2A\u4E66\u67B6\u8FD8\u6CA1\u6709\u4F1A\u8BDD": "This bookshelf has no sessions yet",
+    "\u6B63\u5728\u8BFB\u53D6\u4F1A\u8BDD\u2026": "Loading sessions\u2026",
+    "\u6B63\u5728\u5904\u7406\u5F53\u524D\u7B14\u8BB0\uFF0C\u7A0D\u540E\u518D\u5207\u6362\u4F1A\u8BDD": "The current note is busy; switch sessions later",
+    "\u5DF2\u5207\u6362\u4F1A\u8BDD": "Session switched",
     "\u5F53\u524D\u4E66\u67B6\u7684\u65B0\u4E3B\u9898\u7B14\u8BB0\u6807\u9898": "Title for the new topic note in this bookshelf",
     "\u8FD8\u6CA1\u6709\u4E66\u67B6": "No bookshelves yet",
     "\u4FDD\u5B58\u7B2C\u4E00\u7BC7\u7B14\u8BB0\u540E\u4F1A\u51FA\u73B0\u4E66\u67B6\u3002": "A bookshelf appears after the first note is saved.",
@@ -19220,9 +19233,13 @@ ${md2}
   var noteFilter = "";
   var noteDeleteArm = null;
   var noteDeleteTimer = 0;
+  var sessionPanelOpen = false;
+  var sessionRows = [];
   function shelfLabel(shelf) {
     const agent = shelf.agent_name?.trim();
-    return (agent ? agent + " \xB7 " : "") + (shelf.title || t("\u672A\u547D\u540D\u4E66\u67B6"));
+    const title = shelf.title || t("\u672A\u547D\u540D\u4E66\u67B6");
+    if (!agent) return title;
+    return agent === title ? agent : agent + " \xB7 " + title;
   }
   function findShelf(uid) {
     return shelves.find((s) => s.bookshelf_uid === uid);
@@ -19239,6 +19256,83 @@ ${md2}
     const keyword = noteFilter.trim().toLocaleLowerCase();
     if (!keyword) return shelf.notes;
     return shelf.notes.filter((note) => [note.title, note.icon, note.updated_at, note.note_uid].join(" ").toLocaleLowerCase().includes(keyword));
+  }
+  function formatSessionTime(value) {
+    if (!value) return t("\u6682\u65E0\u6D88\u606F");
+    const date3 = new Date(String(value).replace(" ", "T"));
+    return Number.isNaN(date3.getTime()) ? value : date3.toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+  function sessionPreview(row) {
+    if (!row.preview) return t("\u7A7A\u4F1A\u8BDD");
+    const speaker = row.preview_role === "user" ? t("\u4F60") : t("Agent");
+    return speaker + "\uFF1A" + row.preview;
+  }
+  function renderSessions() {
+    const panel = $("#bookshelfSessions"), list2 = $("#bookshelfSessionList"), shelf = findShelf(selectedUid);
+    panel.hidden = !sessionPanelOpen || !shelf;
+    $("#bookshelfSessionsBtn").setAttribute("aria-expanded", String(sessionPanelOpen));
+    if (!sessionPanelOpen || !shelf) return;
+    list2.replaceChildren(...sessionRows.map((row) => {
+      const item = el("article", "bookshelf-session" + (row.current ? " current" : ""));
+      item.role = "listitem";
+      const main = el("div", "bookshelf-session-main");
+      const meta = el(
+        "small",
+        "bookshelf-session-meta",
+        formatSessionTime(row.last_activity) + " \xB7 " + row.message_count + " " + t("\u6761\u6D88\u606F") + " \xB7 #" + row.session.slice(-6)
+      );
+      const preview = el("p", "bookshelf-session-preview", sessionPreview(row));
+      main.append(meta, preview);
+      const action2 = el("button", "bookshelf-session-continue" + (row.current ? "" : " secondary"));
+      action2.type = "button";
+      action2.disabled = row.current;
+      action2.setAttribute("aria-label", (row.current ? t("\u5F53\u524D\u4F1A\u8BDD") : t("\u7EE7\u7EED\u6B64\u4F1A\u8BDD")) + "\uFF0C" + sessionPreview(row));
+      action2.append(el("i", "ph " + (row.current ? "ph-check" : "ph-play"), ""), el("span", "", row.current ? t("\u5F53\u524D") : t("\u7EE7\u7EED")));
+      action2.addEventListener("click", () => continueShelfSession(row).catch((e) => showToast(e.message || String(e))));
+      item.append(main, action2);
+      return item;
+    }));
+    if (!sessionRows.length) list2.append(el("div", "bookshelf-empty", t("\u8FD9\u4E2A\u4E66\u67B6\u8FD8\u6CA1\u6709\u4F1A\u8BDD")));
+  }
+  async function loadShelfSessions() {
+    const list2 = $("#bookshelfSessionList");
+    if (!selectedUid) return;
+    list2.replaceChildren(el("div", "bookshelf-empty", t("\u6B63\u5728\u8BFB\u53D6\u4F1A\u8BDD\u2026")));
+    const r = await apiFetch("/api/bookshelves/sessions?bookshelf_uid=" + encodeURIComponent(selectedUid));
+    const d = await r.json();
+    if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+    sessionRows = d.sessions || [];
+    renderSessions();
+  }
+  async function setSessionPanel(open) {
+    sessionPanelOpen = open;
+    renderSessions();
+    if (open) await loadShelfSessions();
+  }
+  async function continueShelfSession(row) {
+    if (row.current) return;
+    if (state.generating || state.switchingWorkspace || state.turningPage) {
+      showToast(t("\u6B63\u5728\u5904\u7406\u5F53\u524D\u7B14\u8BB0\uFF0C\u7A0D\u540E\u518D\u5207\u6362\u4F1A\u8BDD"));
+      return;
+    }
+    const shelf = findShelf(selectedUid);
+    if (!shelf) throw Error(t("\u5F53\u524D\u4E66\u67B6\u4E0D\u5B58\u5728"));
+    const r = await apiFetch("/api/bookshelves/session", { method: "POST", body: JSON.stringify({ bookshelf_uid: shelf.bookshelf_uid, session: row.session, expected_version: shelf.version }) });
+    const d = await r.json();
+    if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+    if (state.bookshelfUid === shelf.bookshelf_uid) {
+      setSession(d.bookshelf.session);
+      const current5 = d.notes?.find((note) => note.note_uid === state.noteUid);
+      if (current5) state.noteVersion = current5.version;
+      persistCurrentWorkspace();
+      await syncSessionPointer();
+      clearBubbleThread("<b>\u5DF2\u7EE7\u7EED\u8FD9\u4E2A\u4E66\u67B6\u7684\u4F1A\u8BDD\u3002</b>");
+      await restoreHistory();
+      updateWatch();
+    }
+    await refreshBookshelf();
+    await loadShelfSessions();
+    showToast(t("\u5DF2\u5207\u6362\u4F1A\u8BDD"));
   }
   function renderShelf() {
     const select = $("#bookshelfSelect"), shelf = findShelf(selectedUid) || shelves[0];
@@ -19266,6 +19360,7 @@ ${md2}
     deleteButton.disabled = !!shelf.notes.length;
     deleteButton.title = shelf.notes.length ? t("\u53EA\u6709\u7A7A\u4E66\u67B6\u53EF\u5220\u9664") : t("\u5220\u9664\u6CA1\u6709\u7B14\u8BB0\u7684\u7A7A\u4E66\u67B6\u53CA\u5176\u89D2\u8272\u8D44\u6599");
     $("#bookshelfFilter").disabled = false;
+    renderSessions();
     clearNoteDeleteArm();
     const grid = $("#bookshelfGrid");
     grid.replaceChildren(...visible2.map((note) => {
@@ -19447,6 +19542,7 @@ ${md2}
       shelves = d.bookshelves || [];
       if (!findShelf(selectedUid)) selectedUid = state.bookshelfUid || shelves[0]?.bookshelf_uid || "";
       renderShelf();
+      if (sessionPanelOpen) loadShelfSessions().catch((e) => showToast(e.message || String(e)));
     } finally {
       delete view2.dataset.loading;
     }
@@ -19514,12 +19610,16 @@ ${md2}
     $("#bookshelfDelete").addEventListener("click", deleteEmptyShelf);
     $("#bookshelfSelect").addEventListener("change", (e) => {
       selectedUid = e.target.value;
+      sessionRows = [];
       renderShelf();
+      if (sessionPanelOpen) loadShelfSessions().catch((err) => showToast(err.message || String(err)));
     });
     $("#bookshelfFilter").addEventListener("input", (e) => {
       noteFilter = e.target.value;
       renderShelf();
     });
+    $("#bookshelfSessionsBtn").addEventListener("click", () => setSessionPanel(!sessionPanelOpen).catch((e) => showToast(e.message || String(e))));
+    $("#bookshelfSessionsClose").addEventListener("click", () => setSessionPanel(false).catch((e) => showToast(e.message || String(e))));
     document.addEventListener("click", (e) => {
       if (!document.body.classList.contains("bookshelf-open")) return;
       if (e.target.closest("#orb")) document.body.classList.add("bookshelf-chat-open");
@@ -19535,7 +19635,10 @@ ${md2}
         setBookshelfVisible(false);
       }
     });
-    document.addEventListener("alongside:locale", renderShelf);
+    document.addEventListener("alongside:locale", () => {
+      renderShelf();
+      renderSessions();
+    });
     document.addEventListener("alongside:bookshelf-changed", () => refreshBookshelf().catch((e) => showToast(e.message || String(e))));
     if (location.hash === "#bookshelf") setBookshelfVisible(true, true);
   }
