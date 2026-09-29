@@ -1,4 +1,6 @@
 'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -31,4 +33,23 @@ test('i18n：默认语言、t() 回退与目录完整性', async () => {
   const s = formatDateTime(new Date('2026-09-28T10:30:00Z'));
   assert.equal(typeof s, 'string');
   assert.ok(s.length > 0);
+});
+
+test('i18n：English 目录覆盖当前 host 界面字符串', async () => {
+  const { EN } = await import('../src/host/i18n-en.js');
+  const root = path.resolve(__dirname,'..');
+  const unescape = value => value.replace(/\\(['"\\nrt])/g,(_,c)=>({n:'\n',r:'\r',t:'\t'}[c]||c));
+  const missing = [];
+  for(const name of fs.readdirSync(path.join(root,'src/host')).filter(name=>name.endsWith('.js'))){
+    const source = fs.readFileSync(path.join(root,'src/host',name),'utf8');
+    for(const match of source.matchAll(/\bt\(\s*(["'])((?:\\.|(?!\1).)*)\1\s*\)/g)){
+      const key = unescape(match[2]);
+      if(key.trim() && !Object.hasOwn(EN,key)) missing.push(`${name}: ${key}`);
+    }
+  }
+  const html = fs.readFileSync(path.join(root,'alongside-notes.html'),'utf8');
+  for(const match of html.matchAll(/data-i18n(?:-title|-aria|-placeholder)?="([^"]*)"/g)){
+    if(match[1].trim() && !Object.hasOwn(EN,match[1])) missing.push(`alongside-notes.html: ${match[1]}`);
+  }
+  assert.deepEqual(missing,[],'English 目录缺少最新 UI 字符串');
 });
