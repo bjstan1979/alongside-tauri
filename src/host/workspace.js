@@ -82,6 +82,9 @@ function noteHTML(note){ return note.content_md ? mdToNoteHTMLSafe(note.content_
 function flushBeforeUnload(){
   try{
     if(!window.pmView || state.systemReplacing || state.switchingWorkspace) return false;
+    // A pending preview has no accepted ledger identity. Do not turn it into a
+    // database version while the page is tearing down and the proposal is lost.
+    if(activeProposal) return false;
     clearTimeout(dbSaveTimer);
     const html = workspaceHTML();
     persistCurrentWorkspace(html);

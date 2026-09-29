@@ -7,7 +7,7 @@ import { apiFetch, generateImageAtBridge } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { toolLoadNote, toolNewNote, toolReadNote, toolSearchNotes } from './notes.js';
 import { workspaceSnapshotText } from './prompts.js';
-import { BLOCK_TYPE_LABEL, beginProposal, blocksSignature, proposalModeOn } from './proposals.js';
+import { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, proposalModeOn } from './proposals.js';
 import { saveAgentReadSeq } from './revisions.js';
 import {currentMemory,saveCompanionMemory,recallCompanion} from './companion-memory.js';
 import { state, workspaceScope } from './state.js';
@@ -113,6 +113,9 @@ const TOOL_REGISTRY = {
       if(window.pmView){
         if(!Array.isArray(args.operations) || !args.operations.length)
           return { ok:false, tool:"edit_workspace", error:"operations 必须是非空数组，每项是一个操作对象" };
+        // The old proposal's edit guard is still live. Record and retire it
+        // before applying the next batch, or the guard filters the new ops.
+        if(activeProposal) await confirmProposal("applied_by_new");
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
         /* 操作前记录定位块的旧邻居 id，操作后据此精确圈出受影响的新块（BN 原生块 id） */
         const preTop = window.__alongsideBN.getDocument();
@@ -130,7 +133,7 @@ const TOOL_REGISTRY = {
           e: o.end_id != null ? preInfo(o.end_id) : null,
         }));
         const preFirstBodyId = preTop[1]?.id || null;
-        const preLastId = preTop[preTop.length - 1]?.attrs?.blockId || null;
+        const preLastId = preTop[preTop.length - 1]?.id || null;
         const errMsg = await withToolMutation(() => window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations));
         if(errMsg === null){
           rememberWorkspaceSnapshot(snapshotBefore);   // 撤销按钮可用：回到 AI 修改前
@@ -206,6 +209,7 @@ const TOOL_REGISTRY = {
       },
     },
     async run(args){
+      if(activeProposal) return { ok:false, tool:"new_note", error:"请先应用或撤销当前修改，再新建笔记。" };
       const summary = await toolNewNote(args.title);
       return { ok:summary.includes("已创建"), tool:"new_note", summary };
     },
@@ -245,6 +249,7 @@ const TOOL_REGISTRY = {
       },
     },
     async run(args){
+      if(activeProposal) return { ok:false, tool:"load_note", error:"请先应用或撤销当前修改，再加载笔记。" };
       const summary = await toolLoadNote(args.note_uid);
       return { ok:summary.includes("已加载到当前可见工作区"), tool:"load_note", summary };
     },
@@ -381,6 +386,7 @@ const TOOL_REGISTRY = {
       parameters: { type: "object", properties: {}, required: [] },
     },
     async run(){
+      if(activeProposal) return { ok:false, tool:"save_note", error:"请先应用或撤销当前修改，再保存笔记。" };
       const summary = await toolSaveNote(null);
       return { ok:!/^保存(?:失败|冲突)/.test(summary), tool:"save_note", summary };
     },

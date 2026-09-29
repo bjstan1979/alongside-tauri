@@ -2,12 +2,12 @@ import {preference} from './preferences.js';
 // proposals: host-page module. See docs/host-modules.md for ownership and startup.
 import { showToast } from './dom.js';
 import { writeRevision } from './revisions.js';
-import { saveAll, setEditorHTML, toolSaveNote, updateWatch, workspaceHTML } from './workspace.js';
+import { dbSaveTimer, saveAll, setEditorHTML, toolSaveNote, updateWatch, workspaceHTML } from './workspace.js';
 
 /* ---------- 变更提案审阅流（工作区预览版）：agent 修改先以"提案"形态落在工作区里 ----------
    可视：笔记立刻呈现改完的样子（用户可读、可顺手再改）；上方浮提案条【应用】【撤销】。
-   确认 = 转正（入账为 agent 修订、落库）；撤销 = 只回滚 agent 动过的块（用户在预览上的
-   续改保留）；放置超时或期间发生全量替换则提案失效自动转正（不能丢用户的续改）。 */
+   确认/保留 = 转正（入账为 agent 修订、落库）；撤销 = 整体回到提案前文档。
+   放置超时、被新提案替代或全量替换都会先保留账本证据，避免 agent 内容被记成用户编辑。 */
 const PROPOSAL_TTL = 5 * 60 * 1000;
 
 let activeProposal = null;
@@ -58,8 +58,7 @@ function diffBlocks(prev, next){
 /* 撤销提案：整体回滚到提案前的完整文档（agent 与用户在预览期的修改一并撤销——用户语义：
    "回到 agent 和用户都没有修改的状态"）。beforeHtml 在提案建立时冻结。 */
 async function undoProposalBlocks(p){
-  const ok = await setEditorHTML(p.beforeHtml);
-  return { done: ok, userTouched: 0 };
+  return setEditorHTML(p.beforeHtml);
 }
 
 function ensureProposalBar(){
@@ -157,6 +156,7 @@ function setEditGuard(p){
 
 function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId }){
   if(activeProposal) confirmProposal("applied_by_new");   // 上一提案尚未处理：视为接受（新提案建立在旧结果上）
+  clearTimeout(dbSaveTimer);   // Do not let an old autosave persist the new, unreviewed preview.
   const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
   activeProposal = p;
   setEditGuard(p);
@@ -182,19 +182,21 @@ function confirmProposal(reason){
   setEditGuard(null);
   hideProposalBar();
   clearTimeout(p.timer);
-  /* 显式应用（用户点按钮）才入账为 agent 修订；隐式场景（超时/被替代/全量替换前）
-     只解除提案态不入账——用户从未认可过的修改不该在账本里冒充已应用修订 */
-  if(reason === "applied"){
-    writeRevision({ origin: "agent", tool_name: "edit_workspace",
-      summary: String(p.summary || "应用修改").split("\n")[0].slice(0, 110),
-      turn_id: p.turnId, request_id: p.requestId });
-  }else if(reason === "timeout"){
-    showToast("修改提案超时未处理，已保持当前内容（未计入修改历史）");
-  }
+  /* Every path that keeps the preview must record agency. Otherwise the next
+     user edit advances from this content and the ledger falsely calls the
+     agent's text a manual user change. */
+  const keptReason = reason === "timeout" ? "（提案超时保留）"
+    : reason === "applied_by_new" ? "（被新修改替代时保留）"
+    : reason === "superseded" ? "（全量替换前保留）" : "";
+  const recorded = writeRevision({ origin: "agent", tool_name: "edit_workspace",
+    summary: String(p.summary || "应用修改").split("\n")[0].slice(0, 110) + keptReason,
+    turn_id: p.turnId, request_id: p.requestId });
+  if(reason === "timeout") showToast("修改提案超时未处理，已保持当前内容，并按并肩修改记入来路");
   saveAll();
+  return recorded;
 }
 
-/* 撤销：只回滚 agent 动过的块；用户续改保留。撤销完成后旧基线（改前文档）重新生效。 */
+/* 撤销：整体回到提案前文档；agent 与预览期用户续改一并消失。 */
 async function undoProposal(){
   const p = activeProposal;
   if(!p) return;
@@ -202,10 +204,10 @@ async function undoProposal(){
   setEditGuard(null);
   hideProposalBar();
   clearTimeout(p.timer);
-  const r = await undoProposalBlocks(p);
+  const undone = await undoProposalBlocks(p);
   saveAll(); updateWatch();
   await toolSaveNote(null, true);
-  showToast(r && r.userTouched ? "已撤销并肩的修改（你在预览上的续改已保留）" : "已撤销，笔记回到修改前");
+  showToast(undone ? "已撤销，笔记回到修改前" : "撤销失败，当前内容保持不变");
 }
 
 export { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, diffBlocks, enforceProposalGuard, proposalModeOn, requestBarConfirm };

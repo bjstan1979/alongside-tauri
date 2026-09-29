@@ -134,7 +134,7 @@ const waitPort = async (port, tries = 50) => {
 
     r = await page.evaluate(() => window.__ops.edit([{ op: "append", markdown: "结尾新段" }]));
     doc = await page.evaluate(() => window.__ops.doc());
-    check("A4 append 文末追加", r.ok && doc[doc.length - 1].text === "结尾新段", JSON.stringify(r));
+    check("A4 append 文末追加与回显", r.ok && doc[doc.length - 1].text === "结尾新段" && (r.summary || "").includes("结尾新段"), JSON.stringify(r));
 
     r = await page.evaluate(() => { const id = window.__ops.bid("丙段落"); return window.__ops.edit([{ op: "replace", target_id: id, markdown: "丙段已被整体替换" }]); });
     doc = await page.evaluate(() => window.__ops.doc());
@@ -519,17 +519,33 @@ const waitPort = async (port, tries = 50) => {
     }, fBaseSeq);
     check("F1 提案呈现（条+工作区预览+不入账+守卫开）", f1.条可见 && f1.工作区已变 && f1.未入账 && f1.守卫开, JSON.stringify(f1));
 
+    // A second tool batch must first retire the old proposal and its edit guard;
+    // otherwise the guard filters the new blocks while the tool claims success.
+    const fChain = await page.evaluate(async base => {
+      const result = await window.__ops.edit([{ op: "append", markdown: "链式追加段" }], "链式修改");
+      const r = await fetch("/api/note-revisions?note_uid=" + encodeURIComponent(state.noteUid) + "&limit=5", { headers: { "X-Alongside-Token": __T } });
+      const revs = (await r.json()).revisions || [];
+      return {
+        ok: result.ok,
+        新块存在: window.__alongsideBN.getDocument().some(b => JSON.stringify(b.content || []).includes("链式追加段")),
+        回显: (result.summary || "").includes("链式追加段"),
+        旧提案入账: revs.some(x => x.seq > base && x.origin === "agent" && x.tool_name === "edit_workspace" && (x.summary || "").includes("被新修改替代时保留")),
+        新守卫开: window.__alongsideEditGuard.active && window.__alongsideEditGuard.allowedIds?.size > 0,
+      };
+    }, fBaseSeq);
+    check("F1b 链式 edit_workspace 先转正旧提案再执行新操作", fChain.ok && fChain.新块存在 && fChain.回显 && fChain.旧提案入账 && fChain.新守卫开, JSON.stringify(fChain));
+
     // F2 编辑守卫：非涉及块被拒、涉及块（agent 增的段）可改
     const f2 = await page.evaluate(async () => {
       const e = window.__alongsideBN._editor;
       const doc = window.__alongsideBN.getDocument();
-      const newBlk = doc.find(b => JSON.stringify(b.content || []).includes("提案追加段"));
+      const newBlk = doc.find(b => JSON.stringify(b.content || []).includes("链式追加段"));
       const otherBlk = doc.find(b => JSON.stringify(b.content || []).includes("甲段落"));
       let otherBlocked = false, innerOk = false, mixedBlocked = false, mixedDebug = null;
       try{ e.updateBlock(otherBlk, { content: [{ type: "text", text: "非法改动", styles: {} }] }); }
       catch(err){ otherBlocked = true; }
       if(!otherBlocked) otherBlocked = !JSON.stringify(window.__alongsideBN.getDocument()).includes("非法改动");
-      try{ e.updateBlock(newBlk, { content: [{ type: "text", text: "提案追加段（用户续改）", styles: {} }] }); innerOk = true; }
+      try{ e.updateBlock(newBlk, { content: [{ type: "text", text: "链式追加段（用户续改）", styles: {} }] }); innerOk = true; }
       catch(err){ innerOk = false; }
       /* 单个 PM 事务同时碰允许块与非允许块：必须整体拒绝，不能“命中任一允许块”就放行。 */
       try{
@@ -553,7 +569,7 @@ const waitPort = async (port, tries = 50) => {
       const g = window.__alongsideEditGuard;
       const inGuard = g.allowedIds && g.allowedIds.has(otherBlk.id);
       const guardPluginLive = (window.__alongsideBN._editor._tiptapEditor.view.state.plugins || []).some(p => (p.key || "").includes("alongsideEditGuard"));
-      return { otherBlocked, mixedBlocked, mixedDebug, otherId: otherBlk.id, inGuard, guardPluginLive, guardIds: [...(g.allowedIds||[])].map(x=>x.slice(0,8)), innerOk, 续改在工作区: JSON.stringify(window.__alongsideBN.getDocument()).includes("提案追加段（用户续改）"),
+      return { otherBlocked, mixedBlocked, mixedDebug, otherId: otherBlk.id, inGuard, guardPluginLive, guardIds: [...(g.allowedIds||[])].map(x=>x.slice(0,8)), innerOk, 续改在工作区: JSON.stringify(window.__alongsideBN.getDocument()).includes("链式追加段（用户续改）"),
         guardActive: g.active, guardN: g.allowedIds ? g.allowedIds.size : null };
     });
     check("F2 守卫：非涉及块及混合事务拒绝、涉及块可续改", f2.otherBlocked && f2.mixedBlocked && f2.innerOk && f2.续改在工作区, JSON.stringify(f2));
@@ -562,15 +578,25 @@ const waitPort = async (port, tries = 50) => {
     await page.evaluate(() => applyProposal());
     await page.waitForTimeout(800);
     const f3revs = await revList(fUid);
-    const f3agentRev = f3revs.filter(x => x.tool_name === "edit_workspace" && x.seq > fBaseSeq).pop();   // 本轮（倒序取最新）
+    const f3agentRev = f3revs.find(x => x.tool_name === "edit_workspace" && x.seq > fBaseSeq && (x.summary || "").startsWith("链式修改"));
     const f3 = await page.evaluate(() => ({
       入账: true, 守卫关: !window.__alongsideEditGuard.active,
       条收起: !document.getElementById("proposalBar").classList.contains("show"),
-      续改保留: JSON.stringify(window.__alongsideBN.getDocument()).includes("提案追加段（用户续改）"),
+      续改保留: JSON.stringify(window.__alongsideBN.getDocument()).includes("链式追加段（用户续改）"),
     }));
     const f3detail = f3agentRev ? await revGet(f3agentRev.id) : null;
-    f3.续改在账 = f3detail ? (f3detail.revision.content_md || "").includes("提案追加段（用户续改）") : false;
+    f3.续改在账 = f3detail ? (f3detail.revision.content_md || "").includes("链式追加段（用户续改）") : false;
     check("F3 应用（入账+守卫解除+用户续改一并生效）", f3.入账 && f3.守卫关 && f3.条收起 && f3.续改保留 && f3.续改在账, JSON.stringify({ ...f3, mdLen: f3detail ? (f3detail.revision.content_md || "").length : 0 }));
+
+    // Timeout intentionally keeps the visible content; it must also keep an
+    // agent-attributed ledger row so later user edits cannot claim this text.
+    const fTimeoutBase = (await revList(fUid))[0]?.seq || 0;
+    await page.evaluate(() => window.__ops.edit([{ op: "append", markdown: "超时保留段" }], "超时提案"));
+    await page.evaluate(async () => { await confirmProposal("timeout"); });
+    const fTimeoutRev = (await revList(fUid)).find(x => x.seq > fTimeoutBase && x.origin === "agent" && (x.summary || "").includes("提案超时保留"));
+    const fTimeoutDetail = fTimeoutRev ? await revGet(fTimeoutRev.id) : null;
+    const fTimeoutGuardOff = await page.evaluate(() => !window.__alongsideEditGuard.active);
+    check("F3b 超时保留内容仍入 agent 来路", !!fTimeoutRev && !!(fTimeoutDetail?.revision?.content_md || "").includes("超时保留段") && fTimeoutGuardOff, JSON.stringify(fTimeoutRev || {}));
 
     // F4 撤销 = 整体回滚：回到 agent 与用户都没改过的状态（提案前文档）
     const f4BeforeDoc = await page.evaluate(() => window.__alongsidePM.docToMarkdown());

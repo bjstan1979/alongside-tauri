@@ -19760,6 +19760,7 @@ ${md2}
         if (window.pmView) {
           if (!Array.isArray(args.operations) || !args.operations.length)
             return { ok: false, tool: "edit_workspace", error: "operations \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\uFF0C\u6BCF\u9879\u662F\u4E00\u4E2A\u64CD\u4F5C\u5BF9\u8C61" };
+          if (activeProposal) await confirmProposal("applied_by_new");
           const snapshotBefore = workspaceHTML();
           const preTop = window.__alongsideBN.getDocument();
           const preIdxById = /* @__PURE__ */ new Map();
@@ -19778,7 +19779,7 @@ ${md2}
             e: o.end_id != null ? preInfo(o.end_id) : null
           }));
           const preFirstBodyId = preTop[1]?.id || null;
-          const preLastId = preTop[preTop.length - 1]?.attrs?.blockId || null;
+          const preLastId = preTop[preTop.length - 1]?.id || null;
           const errMsg = await withToolMutation(() => window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations));
           if (errMsg === null) {
             rememberWorkspaceSnapshot(snapshotBefore);
@@ -19851,6 +19852,7 @@ ${md2}
         }
       },
       async run(args) {
+        if (activeProposal) return { ok: false, tool: "new_note", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u65B0\u5EFA\u7B14\u8BB0\u3002" };
         const summary = await toolNewNote(args.title);
         return { ok: summary.includes("\u5DF2\u521B\u5EFA"), tool: "new_note", summary };
       }
@@ -19890,6 +19892,7 @@ ${md2}
         }
       },
       async run(args) {
+        if (activeProposal) return { ok: false, tool: "load_note", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u52A0\u8F7D\u7B14\u8BB0\u3002" };
         const summary = await toolLoadNote(args.note_uid);
         return { ok: summary.includes("\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A"), tool: "load_note", summary };
       }
@@ -20046,6 +20049,7 @@ ${md2}
         parameters: { type: "object", properties: {}, required: [] }
       },
       async run() {
+        if (activeProposal) return { ok: false, tool: "save_note", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u4FDD\u5B58\u7B14\u8BB0\u3002" };
         const summary = await toolSaveNote(null);
         return { ok: !/^保存(?:失败|冲突)/.test(summary), tool: "save_note", summary };
       }
@@ -21703,6 +21707,7 @@ ${md2}
   function flushBeforeUnload() {
     try {
       if (!window.pmView || state.systemReplacing || state.switchingWorkspace) return false;
+      if (activeProposal) return false;
       clearTimeout(dbSaveTimer);
       const html = workspaceHTML();
       persistCurrentWorkspace(html);
@@ -22376,8 +22381,7 @@ ${md2}
     return out;
   }
   async function undoProposalBlocks(p) {
-    const ok = await setEditorHTML(p.beforeHtml);
-    return { done: ok, userTouched: 0 };
+    return setEditorHTML(p.beforeHtml);
   }
   function ensureProposalBar() {
     let bar = document.getElementById("proposalBar");
@@ -22463,6 +22467,7 @@ ${md2}
   }
   function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId }) {
     if (activeProposal) confirmProposal("applied_by_new");
+    clearTimeout(dbSaveTimer);
     const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
     activeProposal = p;
     setEditGuard(p);
@@ -22487,18 +22492,17 @@ ${md2}
     setEditGuard(null);
     hideProposalBar();
     clearTimeout(p.timer);
-    if (reason === "applied") {
-      writeRevision({
-        origin: "agent",
-        tool_name: "edit_workspace",
-        summary: String(p.summary || "\u5E94\u7528\u4FEE\u6539").split("\n")[0].slice(0, 110),
-        turn_id: p.turnId,
-        request_id: p.requestId
-      });
-    } else if (reason === "timeout") {
-      showToast("\u4FEE\u6539\u63D0\u6848\u8D85\u65F6\u672A\u5904\u7406\uFF0C\u5DF2\u4FDD\u6301\u5F53\u524D\u5185\u5BB9\uFF08\u672A\u8BA1\u5165\u4FEE\u6539\u5386\u53F2\uFF09");
-    }
+    const keptReason = reason === "timeout" ? "\uFF08\u63D0\u6848\u8D85\u65F6\u4FDD\u7559\uFF09" : reason === "applied_by_new" ? "\uFF08\u88AB\u65B0\u4FEE\u6539\u66FF\u4EE3\u65F6\u4FDD\u7559\uFF09" : reason === "superseded" ? "\uFF08\u5168\u91CF\u66FF\u6362\u524D\u4FDD\u7559\uFF09" : "";
+    const recorded = writeRevision({
+      origin: "agent",
+      tool_name: "edit_workspace",
+      summary: String(p.summary || "\u5E94\u7528\u4FEE\u6539").split("\n")[0].slice(0, 110) + keptReason,
+      turn_id: p.turnId,
+      request_id: p.requestId
+    });
+    if (reason === "timeout") showToast("\u4FEE\u6539\u63D0\u6848\u8D85\u65F6\u672A\u5904\u7406\uFF0C\u5DF2\u4FDD\u6301\u5F53\u524D\u5185\u5BB9\uFF0C\u5E76\u6309\u5E76\u80A9\u4FEE\u6539\u8BB0\u5165\u6765\u8DEF");
     saveAll();
+    return recorded;
   }
   async function undoProposal() {
     const p = activeProposal;
@@ -22507,11 +22511,11 @@ ${md2}
     setEditGuard(null);
     hideProposalBar();
     clearTimeout(p.timer);
-    const r = await undoProposalBlocks(p);
+    const undone = await undoProposalBlocks(p);
     saveAll();
     updateWatch();
     await toolSaveNote(null, true);
-    showToast(r && r.userTouched ? "\u5DF2\u64A4\u9500\u5E76\u80A9\u7684\u4FEE\u6539\uFF08\u4F60\u5728\u9884\u89C8\u4E0A\u7684\u7EED\u6539\u5DF2\u4FDD\u7559\uFF09" : "\u5DF2\u64A4\u9500\uFF0C\u7B14\u8BB0\u56DE\u5230\u4FEE\u6539\u524D");
+    showToast(undone ? "\u5DF2\u64A4\u9500\uFF0C\u7B14\u8BB0\u56DE\u5230\u4FEE\u6539\u524D" : "\u64A4\u9500\u5931\u8D25\uFF0C\u5F53\u524D\u5185\u5BB9\u4FDD\u6301\u4E0D\u53D8");
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
     get activeProposal() {
