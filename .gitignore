@@ -52,5 +52,8 @@ migrate-export/
 # Companion command workspaces (local skill data)
 .skill-workspaces/
 
+# Impeccable local runtime state
+.impeccable/questions/
+
 # Generated pinned search runtime
 .search-runtime/

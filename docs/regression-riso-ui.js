@@ -15,7 +15,13 @@ const assert=require('node:assert/strict');
   const api=async(route,body)=>fetch(base+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}).then(r=>r.json());
   let browser;
   try{
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
+    let bridgeReady=false;
+    for(let i=0;i<100;i++){
+      const response=await fetch(base+'/api/session').catch(()=>null);
+      if(response?.status===401){bridgeReady=true;break;}
+      await new Promise(r=>setTimeout(r,50));
+    }
+    if(!bridgeReady)throw new Error('Riso UI bridge failed to start');
     await api('guide',{welcomed:true});
     await api('notes',{title:'深夜情感',session:'riso-ui-primary',content_md:'# 深夜情感\n\n我想把那些没有说完整的话，慢慢写成自己的声音。'});
     const shelves=await api('bookshelves'),shelf=shelves.bookshelves[0];
@@ -27,6 +33,10 @@ const assert=require('node:assert/strict');
     await page.goto(base+'/alongside-notes.html',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__alongsideBN?.ready()&&window.pmView&&!document.querySelector('#tokModal'),null,{timeout:20000});
     await page.waitForTimeout(600);
+    const favicon=await page.evaluate(()=>document.querySelector('link[rel="icon"]')?.getAttribute('href')||'');
+    check(favicon.includes("fill='%23b34831'")&&favicon.includes("rotate(22 24 24)")
+      &&favicon.includes("x='17.4'")&&favicon.includes("x='25.7'")
+      &&!favicon.includes('<ellipse'),'web favicon matches the Riso brand mark');
     if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     await page.locator('#bInput').fill('我在写，但不知道这句话该往哪里走。');
     const facts=await page.evaluate(()=>{

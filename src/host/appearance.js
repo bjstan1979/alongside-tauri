@@ -36,7 +36,7 @@ function stopHandDrag(){
 }
 
 function setHandHeld(on){
-  handHeld=focusOn&&on;
+  handHeld=on;
   document.body.classList.toggle("hand-scroll",handHeld);
   if(!handHeld)stopHandDrag();
 }
@@ -45,7 +45,6 @@ function setFocus(on,{save=true,announce=false}={}){
   focusOn=on;
   if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, on);
   $("#focusBtn")?.classList.toggle("on", on);
-  if(!on)setHandHeld(false);
   if(save)savePreference("focus",on).catch(()=>{});
   if(announce)showToast(on ? t("专注模式已保存") : t("已退出专注模式并保存"));
 }
@@ -90,7 +89,7 @@ export function bindAppearance(){
   });
   const handInteractive=e=>e.target.closest("button,a,input,textarea,select,summary,dialog,.note-page-nav,#backlinks");
   page?.addEventListener("pointerdown",e=>{
-    if(!focusOn||!(handHeld||e.altKey)||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
+    if(!(handHeld||e.altKey)||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
     handDrag={pointerId:e.pointerId,startY:e.clientY,startTop:page.scrollTop,moved:false};
     e.preventDefault();
     try{page.setPointerCapture(e.pointerId);}catch{}
@@ -112,7 +111,7 @@ export function bindAppearance(){
   page?.addEventListener("pointercancel",endHandDrag);
   window.addEventListener("blur",()=>setHandHeld(false));
   document.addEventListener("keydown",e=>{
-    if(e.key==="Alt"&&focusOn&&!e.repeat)setHandHeld(true);
+    if(e.key==="Alt"&&!e.repeat)setHandHeld(true);
   });
   document.addEventListener("keyup",e=>{
     if(e.key==="Alt")setHandHeld(false);

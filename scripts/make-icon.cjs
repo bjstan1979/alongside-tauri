@@ -11,8 +11,8 @@ const outFile = path.join(root, 'build', 'icon.ico');
 const trayFile = path.join(root, 'electron', 'tray.png');
 const SIZES = [256, 128, 64, 48, 32, 16];
 
-/* 品牌 logo（依据用户提供的应用内 logo 截图实测）：暖沙橙 #d3a76b 圆角方块 +
-   两条深色斜向双竖线（自竖直顺时针约 20°，圆角端头，色 #232a35）。 */
+/* 品牌 logo（Riso Companion Zine）：油印番茄红 #b34831 圆角方块 +
+   两条暖纸 #f9f2e7 斜向双竖线（自竖直顺时针约 22°，圆角端头）。 */
 const BRAND_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>` +
   `<rect width='48' height='48' rx='10' fill='#b34831'/>` +
   `<g transform='rotate(22 24 24)' fill='#f9f2e7'>` +

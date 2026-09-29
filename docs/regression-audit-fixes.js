@@ -448,6 +448,30 @@ const model = http.createServer((req, res) => {
     && !escState.focus && !escState.bodyHand && escState.storedOff==="0",
     JSON.stringify({handStart,selectionState,highlightState,beforeDrag,duringDrag,afterDrag,altHeld,escState}));
 
+  // Alt/Option hand scrolling is global to the writing page, not focus-mode-only.
+  await page.evaluate(()=>{document.querySelector(".page").scrollTop=0;});
+  await page.keyboard.down("Alt");
+  await page.waitForTimeout(80);
+  const nonFocusAltHeld=await page.evaluate(()=>({
+    focus:document.querySelector("#focusBtn").classList.contains("on"),
+    hand:document.body.classList.contains("hand-scroll")
+  }));
+  await page.mouse.move(paperBox.x+paperBox.width/2,dragY);
+  await page.mouse.down();
+  await page.mouse.move(paperBox.x+paperBox.width/2,dragY-180,{steps:10});
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(80);
+  const nonFocusAfterDrag=await page.evaluate(()=>({
+    top:document.querySelector(".page").scrollTop,
+    grabbing:document.querySelector(".page").classList.contains("hand-grabbing"),
+    hand:document.body.classList.contains("hand-scroll")
+  }));
+  check("非专注模式也支持 Alt 手型拖动",
+    !nonFocusAltHeld.focus && nonFocusAltHeld.hand
+    && nonFocusAfterDrag.top>40 && !nonFocusAfterDrag.grabbing && !nonFocusAfterDrag.hand,
+    JSON.stringify({nonFocusAltHeld,nonFocusAfterDrag}));
+
   // 锚点（阶段2 BN 版）：块 id + 精确位置。Ctrl+点击语义（位置级）：同位再点=取消该锚；异位（含同块换格）=新锚位。
   // 快照 marks（anchor1/anchor2）+ insert_image 锚点路径（pmCalcImageAnchor）联动验证。
   const anchorTest = await page.evaluate(async () => {
