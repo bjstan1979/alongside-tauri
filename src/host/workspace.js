@@ -392,7 +392,7 @@ async function performSaveNote(snapshot, silent){
     // not a workspace switch when the UID/page/editor generation still match.
     const canAdoptCreatedNote = !snapshot.id && data.updated === false
       && snapshot.noteUid === state.noteUid && snapshot.pageId === state.pageId
-      && snapshot.docEpoch === state.docEpoch
+      && snapshot.scope.docEpoch === state.docEpoch
       && (state.session === snapshot.session || state.session === data.session);
     if(snapshot.scope.current() || canAdoptCreatedNote){
       if(!snapshot.id && data.updated === false && data.session)setSession(data.session);

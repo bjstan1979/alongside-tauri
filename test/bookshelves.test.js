@@ -81,6 +81,22 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal((await api('bookshelves/note-icon',{note_uid:newUid,icon:'emoji'})).status,400);
   assert.equal((await api('notes',{title:'越权',session:'bad',content_md:'x',bookshelf_uid:'bs-00000000-000000-abcdabcd'})).status,404);
 
+  // A topical note follows the explicitly selected shelf. The source shelf's
+  // conversation must stay there rather than being rewritten onto the target.
+  await api('messages',{session:shelf.session,role:'user',text:'源书架上下文不能被跨架建题搬走',turn_id:'cross-shelf-new'});
+  const foreignTargetShelf=(await api('bookshelves',{title:'跨架目标角色'})).data.bookshelf;
+  const crossNote=await api('notes',{title:'跨架新主题',session:shelf.session,content_md:'# 跨架新主题',bookshelf_uid:foreignTargetShelf.bookshelf_uid});
+  assert.equal(crossNote.status,200,JSON.stringify(crossNote.data));
+  assert.equal(crossNote.data.bookshelf_uid,foreignTargetShelf.bookshelf_uid);
+  assert.equal(crossNote.data.session,foreignTargetShelf.session);
+  let crossDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+  assert.equal(crossDb.prepare('SELECT count(*) n FROM messages WHERE user=? AND session=?').get('owner',shelf.session).n,1);
+  assert.equal(crossDb.prepare('SELECT count(*) n FROM messages WHERE user=? AND session=?').get('owner',foreignTargetShelf.session).n,0);
+  crossDb.close();
+  assert.equal((await api('bookshelves/update',{bookshelf_uid:foreignTargetShelf.bookshelf_uid,expected_version:foreignTargetShelf.version,title:'跨架目标角色改名'})).status,200);
+  assert.equal((await api('notes/delete',{note_uid:crossNote.data.note_uid})).status,200);
+  assert.equal((await api('bookshelves/delete',{bookshelf_uid:foreignTargetShelf.bookshelf_uid,expected_version:foreignTargetShelf.version+1})).status,200);
+
   created=await api('bookshelves',{title:'临时角色'});
   assert.equal(created.status,200);
   const temporary=created.data.bookshelf;
@@ -151,8 +167,9 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.ok(repaired.notes.every(n=>n.session===shelf.session));
   const repairedMessages=await api('messages?session='+encodeURIComponent(shelf.session)+'&limit=500&turns=100');
   assert.equal(repairedMessages.status,200);
-  assert.equal(repairedMessages.data.messages.length,13);
+  assert.equal(repairedMessages.data.messages.length,14);
   assert.ok(repairedMessages.data.messages.some(m=>m.text==='sparse'));
+  assert.ok(repairedMessages.data.messages.some(m=>m.text==='源书架上下文不能被跨架建题搬走'));
 
   // An explicit shelf-level restart is user intent and must survive restarts.
   let restartNote=(await api('notes/get',{note_uid:legacyUid})).data.note;
@@ -170,7 +187,7 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal(listed.status,200,JSON.stringify(listed.data));
   const listedSessions=listed.data.sessions;
   assert.ok(listedSessions.some(s=>s.session===manualSession&&s.current&&s.preview==='手动新会话'));
-  assert.ok(listedSessions.some(s=>s.session===shelf.session&&!s.current&&s.message_count===13));
+  assert.ok(listedSessions.some(s=>s.session===shelf.session&&!s.current&&s.message_count===14));
   let selected=await api('bookshelves/session',{bookshelf_uid:shelf.bookshelf_uid,session:shelf.session,expected_version:listed.data.bookshelf.version});
   assert.equal(selected.status,200,JSON.stringify(selected.data));
   assert.equal(selected.data.bookshelf.session,shelf.session);

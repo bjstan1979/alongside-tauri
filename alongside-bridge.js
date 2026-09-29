@@ -1190,18 +1190,18 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
   if(b.page_id&&b.page_id!=='page-1')return json(res,409,{error:'新笔记必须先创建第一页'});
   let uid = requestedUid || noteUid();
   while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid)) uid = noteUid();
-  const boundShelf=db.prepare(`
-    SELECT bookshelf_uid FROM context_scope_bindings WHERE user=? AND session=?
-    UNION ALL SELECT bookshelf_uid FROM notes WHERE user=? AND session=? LIMIT 1
-  `).get(USER,session,USER,session)?.bookshelf_uid;
-  if(boundShelf&&boundShelf!==requestedShelf)
-    return json(res,409,{error:'会话已属于另一个书架，不能用来创建新笔记'});
   let shelf,noteSession;
   if(requestedShelf){
     shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,requestedShelf);
     if(!shelf)return json(res,404,{error:'书架不存在'});
     noteSession=shelfSession(db,USER,shelf.bookshelf_uid);
   }else{
+    const boundShelf=db.prepare(`
+      SELECT bookshelf_uid FROM context_scope_bindings WHERE user=? AND session=?
+      UNION ALL SELECT bookshelf_uid FROM notes WHERE user=? AND session=? LIMIT 1
+    `).get(USER,session,USER,session)?.bookshelf_uid;
+    if(boundShelf)
+      return json(res,409,{error:'会话已属于另一个书架，不能用来创建新笔记'});
     let shelfUid=createBookshelfUid();
     while(db.prepare('SELECT 1 FROM bookshelves WHERE bookshelf_uid=?').get(shelfUid))shelfUid=createBookshelfUid();
     noteSession=createSessionId();
@@ -1212,7 +1212,12 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
   const icon=b.icon||'notebook';
   const r = db.prepare("INSERT INTO notes (user, note_uid, bookshelf_uid, session, title, icon, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
     .run(USER, uid, shelf.bookshelf_uid, noteSession, title, icon, contentMd, contentHtml, contentJson, words);
-  if(b.session && b.session!==noteSession)db.prepare('UPDATE messages SET session=? WHERE user=? AND session=?').run(noteSession,USER,b.session);
+  const foreignSessionShelf=requestedShelf?db.prepare(`
+    SELECT bookshelf_uid FROM context_scope_bindings WHERE user=? AND session=? AND bookshelf_uid<>?
+    UNION ALL SELECT bookshelf_uid FROM notes WHERE user=? AND session=? AND bookshelf_uid<>? LIMIT 1
+  `).get(USER,session,requestedShelf,USER,session,requestedShelf):null;
+  if(b.session && b.session!==noteSession && !foreignSessionShelf)
+    db.prepare('UPDATE messages SET session=? WHERE user=? AND session=?').run(noteSession,USER,b.session);
   log("笔记保存:", uid, title.slice(0, 30), words + "字");
   return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, bookshelf_uid:shelf.bookshelf_uid, icon, session:noteSession, version:1, updated:false });
 });

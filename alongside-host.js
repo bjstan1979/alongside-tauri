@@ -22010,7 +22010,7 @@ ${md2}
       if (res.status === 409) return fail("\u4FDD\u5B58\u51B2\u7A81\uFF1Anote_uid=" + snapshot2.noteUid + " \u5DF2\u5728\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\uFF0C\u8BF7\u5148\u5237\u65B0\u5E76\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002", "conflict");
       if (!res.ok) return fail("\u4FDD\u5B58\u5931\u8D25\uFF1AHTTP " + res.status);
       const data = await res.json();
-      const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state.noteUid && snapshot2.pageId === state.pageId && snapshot2.docEpoch === state.docEpoch && (state.session === snapshot2.session || state.session === data.session);
+      const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state.noteUid && snapshot2.pageId === state.pageId && snapshot2.scope.docEpoch === state.docEpoch && (state.session === snapshot2.session || state.session === data.session);
       if (snapshot2.scope.current() || canAdoptCreatedNote) {
         if (!snapshot2.id && data.updated === false && data.session) setSession(data.session);
         if (!snapshot2.id && data.updated === false && data.bookshelf_uid) state.bookshelfUid = data.bookshelf_uid;

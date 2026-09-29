@@ -1,6 +1,6 @@
 'use strict';
 
-const ICONS = Object.freeze(['notebook','book','book-bookmark','book-open','book-open-text','lightbulb','compass','chart-bar','code','flask','heart','star','globe','brain','map-trifold','images']);
+const ICONS = Object.freeze(['books','notebook','book','book-bookmark','book-open','book-open-text','lightbulb','compass','chart-bar','code','flask','heart','star','globe','brain','map-trifold','images']);
 const BOOKSHELF_UID = /^bs-\d{8}-\d{6}-[a-f0-9]{8}$/;
 
 function pad(n){ return String(n).padStart(2,'0'); }

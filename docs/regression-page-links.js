@@ -56,7 +56,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  await p.evaluate(async()=>{await setEditorHTML('<h1>改名后的目标页</h1><p>跨本目标</p>');await toolSaveNote(null,true);});
  await p.locator('#backlinks .bl-item').filter({hasText:'甲本 · 第 1 页'}).click();await p.waitForFunction(uid=>state.noteUid===uid,a.uid);
  await p.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(p);assert.ok((await p.evaluate(()=>noteToMarkdown())).includes(b.uid+'/'+b.page));
- await p.locator('#pmHost a').filter({hasText:'乙的第二页'}).click();await p.waitForFunction(b=>state.noteUid===b.uid&&state.pageId===b.page,b);assert.ok((await p.locator('#pmHost').innerText()).includes('改名后的目标页'));
+ await p.locator('#pmHost a').filter({hasText:'乙的第二页'}).click();await p.waitForFunction(b=>state.noteUid===b.uid&&state.pageId===b.page,b);await p.waitForFunction(()=>!state.turningPage&&!state.switchingWorkspace);assert.ok((await p.locator('#pmHost').innerText()).includes('改名后的目标页'));
  // Native menu tickets reject stale document changes, without inserting into the new page.
  const rect=await p.locator('#pmHost p').last().boundingBox();const ticket=await p.evaluate(({x,y})=>window.__alongsidePageLinksMenu.capture(x+5,y+5),rect);assert.ok(ticket);
  await p.evaluate(()=>turnNotePage('open','page-1'));await p.evaluate(t=>window.__alongsidePageLinksMenu.run(t),ticket);assert.equal(await p.locator('.page-link-dialog').count(),0);

@@ -140,6 +140,27 @@ const token='bookshelf-ui-fixture';
     await page.waitForFunction(uid=>![...document.querySelectorAll('#bookshelfSelect option')].some(o=>o.value===uid),temporary.bookshelf_uid);
     assert.equal((await api('/api/bookshelves')).data.bookshelves.some(s=>s.bookshelf_uid===temporary.bookshelf_uid),false);
 
+    // Creating from another selected shelf sends the old live session, but the
+    // server must normalize the first save to that shelf and the client must
+    // adopt the returned identity/version before the next save.
+    const crossShelf=(await api('/api/bookshelves',{title:'跨架目标角色'})).data.bookshelf;
+    await page.evaluate(()=>document.dispatchEvent(new Event('alongside:bookshelf-changed')));
+    await page.waitForFunction(uid=>[...document.querySelectorAll('#bookshelfSelect option')].some(o=>o.value===uid),crossShelf.bookshelf_uid);
+    await page.locator('#bookshelfSelect').selectOption(crossShelf.bookshelf_uid);
+    const createResult=await page.evaluate(uid=>toolNewNote('跨架新主题',{bookshelf_uid:uid}),crossShelf.bookshelf_uid);
+    assert.match(createResult,/已创建/);
+    await page.waitForFunction(uid=>state.bookshelfUid===uid&&!state.switchingWorkspace,crossShelf.bookshelf_uid);
+    assert.equal(await page.evaluate(()=>state.noteVersion),1);
+    assert.equal(await page.evaluate(()=>state.session),crossShelf.session);
+    await page.evaluate(()=>setEditorHTML('<h1>跨架新主题</h1><p>第二次保存必须使用首次创建返回的版本。</p>'));
+    const secondSave=await page.evaluate(()=>toolSaveNote(null,true));
+    assert.match(secondSave,/已更新/);
+    assert.equal(await page.evaluate(()=>state.noteVersion),2);
+    assert.equal((await api('/api/bookshelves/sessions?bookshelf_uid='+encodeURIComponent(shelves[0].bookshelf_uid))).data.sessions.some(s=>s.session===shelves[0].session&&s.message_count>0),true);
+    assert.equal((await api('/api/bookshelves/sessions?bookshelf_uid='+encodeURIComponent(crossShelf.bookshelf_uid))).data.sessions.some(s=>s.session===crossShelf.session&&s.message_count===0),true);
+    await page.locator('#bookshelfSelect').selectOption(shelves[0].bookshelf_uid);
+    await page.locator('.book-card').filter({hasText:'第一主题'}).waitFor();
+
     // Switching tiles goes through the existing save/load and page identity chain.
     await page.locator('.book-open-control').filter({hasText:'第一主题'}).click();
     await page.waitForFunction(uid=>state.noteUid===uid&&!document.querySelector('#bookshelfView').hidden===false,firstUid);
