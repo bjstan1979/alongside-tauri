@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
-const {snapshot,verify,prepare,mounted,prune,records,copyNAS}=require('../alongside-backup-data.js');
+const {SCHEMA_VERSION,snapshot,verify,prepare,mounted,prune,records,copyNAS}=require('../alongside-backup-data.js');
 const {installProtection}=require('../alongside-protection.js');
 test('a successful state write clears an old disk error in the persisted status immediately',async()=>{
   const f=fixture(),routes=new Map();let service;
@@ -45,6 +45,9 @@ test('online WAL snapshot is complete, credential-free, verified and deduplicate
     assert.equal(f.db.prepare('SELECT token FROM users').get().token,'do-not-leak-secret');
     assert.equal(f.db.prepare('SELECT paused FROM planned_tasks').get().paused,0);
     const r2=await snapshot(f.cfg);assert.equal(r2.unchanged,true);assert.equal(r2.name,r.name);
+    const manifestPath=path.join(dir,'manifest.json'),manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
+    delete manifest.schemaVersion;fs.writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');
+    const r3=await snapshot(f.cfg);assert.equal(r3.unchanged,false);assert.equal(verify(path.join(f.cfg.localDir,r3.name)).schemaVersion,SCHEMA_VERSION);
     f.db.exec("INSERT INTO notes VALUES('owner','n2','第二篇')");assert.notEqual((await snapshot(f.cfg)).name,r.name);
     assert.equal(fs.statSync(path.join(dir,'alongside.db')).mode&0o777,0o600);
     fs.writeFileSync(path.join(dir,'images','drawing.png'),'corrupted');assert.throws(()=>verify(dir),/校验/);

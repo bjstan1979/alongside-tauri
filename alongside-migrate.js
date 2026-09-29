@@ -5,8 +5,9 @@
    导出：管理员指定目录（默认 <数据目录>/migrate-export），在线备份不阻塞写入；
          成员令牌按既有策略排除（users 表剥离），换机后成员需同名重建账号、令牌重发。
    导入：两步——先 verify 出报告不动任何数据；确认后整包暂存到 <数据目录>/.migrate-pending；
-         桥接重启时 adoptPending() 在打开数据库之前收编（旧库与图片先整体挪进
-         .pre-migrate-<时间戳> 备份，校验失败则保持现状并留证，绝不带病覆盖）。
+           桥接重启时 adoptPending() 在打开数据库之前收编（旧库与图片先整体挪进
+           .pre-migrate-<时间戳> 备份；校验失败隔离坏包，移动后失败则先回滚旧数据，
+           回滚失败时阻止启动，绝不创建空库或带病覆盖）。
    边界：桥接侧部署配置（NAS/TLS/令牌文件）不随包迁移；浏览器侧设置（模型/主题）在
    浏览器 localStorage。迁移前应停掉旧实例，避免任务双跑；包内计划任务保持原状态。 */
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
@@ -69,19 +70,69 @@ function installMigrate({ route, readBody, json, root, backupDataPath, log }){
     json(ctx.res, 200, { pending: true, ...marker });
   });
 }
-/* 启动收编：必须在桥接打开数据库之前调用。任何异常都不允许阻断正常启动。 */
+/* 启动收编：必须在桥接打开数据库之前调用。包校验失败保持现状；若旧数据已被移动
+   且自动回滚失败，则抛出致命错误阻止桥接新建空库。 */
 function adoptPending(root, log){
   const markerPath = path.join(root, '.migrate-pending.json'), pending = path.join(root, '.migrate-pending');
   if(!fs.existsSync(markerPath)) return null;
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backup = name => { const p = path.join(root, name); if(fs.existsSync(p)) fs.renameSync(p, path.join(root, '.pre-migrate-' + stamp, name)); };
+  const backupDir = path.join(root, '.pre-migrate-' + stamp), legacyNames = ['alongside.db', 'alongside.db-wal', 'alongside.db-shm', 'images'];
+  let movedLegacy = [];
+  const writeMarker = value => {
+    const temp = markerPath + '.tmp-' + crypto.randomUUID();
+    fs.writeFileSync(temp, JSON.stringify(value), { mode: 0o600 });
+    fs.renameSync(temp, markerPath);
+  };
+  const recover = dir => {
+    fs.mkdirSync(pending, { mode: 0o700, recursive: true });
+    for(const name of ['images', 'alongside.db']){
+      const live = path.join(root, name), staged = path.join(pending, name);
+      if(fs.existsSync(live) && !fs.existsSync(staged)) fs.renameSync(live, staged);
+    }
+    for(const name of [...legacyNames].reverse()){
+      const saved = path.join(dir, name), live = path.join(root, name);
+      if(!fs.existsSync(saved)) continue;
+      if(fs.existsSync(live)) throw Error('恢复迁移现场时目标已存在：' + name);
+      fs.renameSync(saved, live);
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  // Legacy builds had no phase marker. A missing live database beside saved
+  // migration backups means a crash followed the first rename; recover newest.
+  if(!fs.existsSync(path.join(root, 'alongside.db'))){
+    const saved=fs.readdirSync(root).filter(n=>n.startsWith('.pre-migrate-'))
+      .map(n=>({n,at:fs.statSync(path.join(root,n)).mtimeMs})).sort((a,b)=>b.at-a.at)[0];
+    if(saved){
+      try{
+        recover(path.join(root,saved.n));
+        log('[迁移] 检测到未完成收编，已恢复启动前备份：' + saved.n);
+      }catch(e){throw Error('恢复未完成迁移现场失败；为避免创建空库已停止启动。现场保留在 '+saved.n+'。原因：'+e.message);}
+    }
+  }
+  const backup = name => {
+    const p = path.join(root, name);
+    if(!fs.existsSync(p)) return;
+    fs.renameSync(p, path.join(backupDir, name));
+    movedLegacy.push(name);
+  };
   let marker;
   try{ marker = JSON.parse(fs.readFileSync(markerPath, 'utf8')); }catch(e){ log('[迁移] 标记文件损坏，忽略收编：', e.message); return { adopted: false }; }
+  if(marker.adoptionStamp){
+    const interrupted = path.join(root, '.pre-migrate-' + marker.adoptionStamp);
+    if(fs.existsSync(interrupted)){
+      try{
+        recover(interrupted);
+        log('[迁移] 检测到上次收编未完成，已恢复原数据并保留迁移包待重试。');
+      }catch(e){throw Error('恢复未完成迁移现场失败；为避免创建空库已停止启动。现场保留在 .pre-migrate-'+marker.adoptionStamp+'。原因：'+e.message);}
+    }
+  }
   try{
     const backupData = require(path.join(__dirname, 'alongside-backup-data.js'));
     backupData.verify(pending);   /* 收编前重新整包校验 */
-    fs.mkdirSync(path.join(root, '.pre-migrate-' + stamp), { mode: 0o700 });
-    for(const n of ['alongside.db', 'alongside.db-wal', 'alongside.db-shm', 'images']) backup(n);
+    marker.adoptionStamp = stamp;
+    writeMarker(marker);
+    fs.mkdirSync(backupDir, { mode: 0o700 });
+    for(const n of legacyNames) backup(n);
     fs.renameSync(path.join(pending, 'alongside.db'), path.join(root, 'alongside.db'));
     if(fs.existsSync(path.join(pending, 'images'))) fs.renameSync(path.join(pending, 'images'), path.join(root, 'images'));
     fs.rmSync(pending, { recursive: true, force: true });
@@ -89,11 +140,36 @@ function adoptPending(root, log){
     log('[迁移] 已收编迁移包（来源 ' + (marker.source || '未知') + '），旧数据备份于 .pre-migrate-' + stamp);
     return { adopted: true, stamp, source: marker.source };
   }catch(e){
-    /* 校验失败或收编中断：保留现状与现场，绝不带病覆盖现有数据 */
-    try{ if(fs.existsSync(pending)) fs.renameSync(pending, path.join(root, '.migrate-corrupt-' + stamp)); }catch(_){}
-    try{ fs.rmSync(markerPath); }catch(_){}
-    log('[迁移] 收编失败，已保持现有数据不动，现场保留在 .migrate-corrupt-' + stamp + '：', e.message);
-    return { adopted: false, error: e.message };
+    if(!movedLegacy.length){
+      /* 校验失败发生在移动旧数据之前：隔离坏包，现有数据本来未动。 */
+      try{ if(fs.existsSync(pending)) fs.renameSync(pending, path.join(root, '.migrate-corrupt-' + stamp)); }catch(_){}
+      try{ fs.rmSync(markerPath); }catch(_){}
+      log('[迁移] 收编失败，已保持现有数据不动，现场保留在 .migrate-corrupt-' + stamp + '：', e.message);
+      return { adopted: false, error: e.message };
+    }
+    /* A failure after the first legacy rename must be rolled back. First put
+       any adopted package files back into pending, then restore legacy names.
+       Keep the marker so the next startup can retry after transient EBUSY/EPERM. */
+    try{
+      fs.mkdirSync(pending, { mode: 0o700, recursive: true });
+      for(const name of ['images', 'alongside.db']){
+        const live = path.join(root, name), staged = path.join(pending, name);
+        if(fs.existsSync(live) && !fs.existsSync(staged)) fs.renameSync(live, staged);
+      }
+      for(const name of [...movedLegacy].reverse()){
+        const saved = path.join(backupDir, name), live = path.join(root, name);
+        if(!fs.existsSync(saved)) continue;
+        if(fs.existsSync(live)) throw Error('回滚迁移时目标已存在：' + name);
+        fs.renameSync(saved, live);
+      }
+      fs.rmSync(backupDir, { recursive: true, force: true });
+      log('[迁移] 收编中断，已完整恢复原数据；迁移包保留待下次重试：', e.message);
+      return { adopted: false, error: e.message, retriable: true };
+    }catch(restoreError){
+      const fatal = new Error('迁移收编失败且自动恢复未完成；为避免创建空库已停止启动。原数据保留在 ' + backupDir + '。原因：' + e.message + '；恢复失败：' + restoreError.message);
+      log('[迁移] ', fatal.message);
+      throw fatal;
+    }
   }
 }
 module.exports = { installMigrate, adoptPending };

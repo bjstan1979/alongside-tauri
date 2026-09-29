@@ -7,6 +7,7 @@ const {DatabaseSync, backup} = require('node:sqlite');
 const {execFileSync} = require('node:child_process');
 const PLATFORM = process.platform;
 const FORMAT = 'alongside-data-v1';
+const SCHEMA_VERSION = 1;
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 function regular(file){ const s=fs.lstatSync(file); if(!s.isFile()||s.isSymbolicLink())throw Error('不是普通文件：'+path.basename(file)); return s; }
 function directory(dir){
@@ -60,6 +61,9 @@ function verify(dir){
   const file=path.join(dir,'manifest.json'); regular(file);
   const m=JSON.parse(fs.readFileSync(file,'utf8'));
   if(m.format!==FORMAT||typeof m.owner!=='string'||!Array.isArray(m.files)||!m.files.length||!Number.isFinite(m.createdAt))throw Error('无效的备份清单');
+  if(m.schemaVersion!==undefined&&(!Number.isSafeInteger(m.schemaVersion)||m.schemaVersion<1))throw Error('备份清单的数据架构版本无效');
+  if(m.schemaVersion!==undefined&&m.schemaVersion>SCHEMA_VERSION)
+    throw Error('迁移包来自更新版本的并肩，请先升级本机应用后再导入');
   const seen=new Set();
   for(const f of m.files){
     if(!/^(alongside\.db|images\/[A-Za-z0-9][A-Za-z0-9._-]*)$/.test(f.path)||seen.has(f.path))throw Error('无效的备份文件路径');
@@ -159,9 +163,11 @@ async function snapshot(cfg){
     const fingerprint=hash(JSON.stringify(entries)), prev=records(cfg.localDir,cfg.owner)[0];
     if(prev?.fingerprint===fingerprint){
       let valid=false;try{verify(path.join(cfg.localDir,prev.name));valid=true;}catch{/* Preserve damaged copy and create a fresh verified one. */}
-      if(valid){fs.rmSync(temp,{recursive:true});return {...prev,unchanged:true};}
+      if(valid && verify(path.join(cfg.localDir,prev.name)).schemaVersion===SCHEMA_VERSION){
+        fs.rmSync(temp,{recursive:true});return {...prev,unchanged:true};
+      }
     }
-    const manifest={format:FORMAT,owner:cfg.owner,createdAt:Date.now(),fingerprint,files:entries,counts:inspectDB(path.join(temp,'alongside.db')),credentials:'excluded; member access tokens must be reissued'};
+    const manifest={format:FORMAT,schemaVersion:SCHEMA_VERSION,owner:cfg.owner,createdAt:Date.now(),fingerprint,files:entries,counts:inspectDB(path.join(temp,'alongside.db')),credentials:'excluded; member access tokens must be reissued'};
     writeJSON(path.join(temp,'manifest.json'),manifest);verify(temp);if(fs.existsSync(path.join(temp,'images')))sync(path.join(temp,'images'),true);sync(temp,true);
     fs.renameSync(temp,path.join(cfg.localDir,name));sync(cfg.localDir,true);prune(cfg.localDir,cfg.owner);
     return {name,createdAt:manifest.createdAt,fingerprint,counts:manifest.counts,unchanged:false};
@@ -213,7 +219,7 @@ function prepare(src,dest){
   fs.writeFileSync(path.join(target,'RECOVERY.txt'),'隔离恢复副本，未启动服务。所有计划任务已暂停，成员令牌需重新发放。先核对笔记和资料；不要直接覆盖运行中的数据库。详见 docs/data-protection.md。\n',{mode:0o600});
   return {directory:target,counts,tasksPaused:true};
 }
-module.exports={snapshot,verify,prepare,copyNAS,records,prune,mounted,hash};
+module.exports={SCHEMA_VERSION,snapshot,verify,prepare,copyNAS,records,prune,mounted,hash};
 if(require.main===module){
   process.once('message',async cfg=>{
     try{

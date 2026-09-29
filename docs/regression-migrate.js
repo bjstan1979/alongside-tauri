@@ -60,6 +60,8 @@ const saveNote = (inst, tok, session, title, md) => inst.api("/api/notes", { met
   const rExp = await A.api("/api/migrate/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir: path.join(os.tmpdir(), "migrate-export-" + Date.now()) }) });
   const exp = await rExp.json();
   check("导出成功且自校验", rExp.status === 200 && exp.ok && exp.counts.notes >= 2 && fs.existsSync(path.join(exp.path, "manifest.json")), JSON.stringify(exp).slice(0, 200));
+  const exportedManifest=JSON.parse(fs.readFileSync(path.join(exp.path,"manifest.json"),"utf8"));
+  check("导出清单带数据架构版本", exportedManifest.schemaVersion===1, JSON.stringify({schemaVersion:exportedManifest.schemaVersion}));
   check("导出声明排除凭据", /excluded/.test(String(exp.credentials)));
   const aliceExp = await A.api("/api/migrate/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, aliceA.token);
   check("非管理员导出被拒", aliceExp.status === 403, String(aliceExp.status));
