@@ -24,7 +24,7 @@ function syncThemeUI(){
 }
 
 let focusOn = false;
-let handOn = false;
+let handHeld = false;
 let handDrag = null;
 const page = document.querySelector(".page");
 
@@ -35,21 +35,17 @@ function stopHandDrag(){
   handDrag=null;
 }
 
-function setHand(on){
-  handOn=focusOn&&on;
-  const btn=$("#handBtn");
-  btn.hidden=!focusOn;
-  btn.classList.toggle("on",handOn);
-  btn.setAttribute("aria-pressed",String(handOn));
-  document.body.classList.toggle("hand-scroll",handOn);
-  if(!handOn)stopHandDrag();
+function setHandHeld(on){
+  handHeld=focusOn&&on;
+  document.body.classList.toggle("hand-scroll",handHeld);
+  if(!handHeld)stopHandDrag();
 }
 
 function setFocus(on,{save=true,announce=false}={}){
   focusOn=on;
   if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, on);
   $("#focusBtn")?.classList.toggle("on", on);
-  setHand(on);
+  if(!on)setHandHeld(false);
   if(save)savePreference("focus",on).catch(()=>{});
   if(announce)showToast(on ? t("专注模式已保存") : t("已退出专注模式并保存"));
 }
@@ -92,10 +88,9 @@ export function bindAppearance(){
   $("#focusBtn").addEventListener("click", () => {
     setFocus(!focusOn,{save:true,announce:true});
   });
-  $("#handBtn").addEventListener("click",()=>setHand(!handOn));
   const handInteractive=e=>e.target.closest("button,a,input,textarea,select,summary,dialog,.note-page-nav,#backlinks");
   page?.addEventListener("pointerdown",e=>{
-    if(!handOn||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
+    if(!focusOn||!(handHeld||e.altKey)||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
     handDrag={pointerId:e.pointerId,startY:e.clientY,startTop:page.scrollTop,moved:false};
     e.preventDefault();
     try{page.setPointerCapture(e.pointerId);}catch{}
@@ -115,13 +110,20 @@ export function bindAppearance(){
   };
   page?.addEventListener("pointerup",endHandDrag,{passive:false});
   page?.addEventListener("pointercancel",endHandDrag);
-  window.addEventListener("blur",stopHandDrag);
+  window.addEventListener("blur",()=>setHandHeld(false));
   document.addEventListener("keydown",e=>{
-    if(e.key!=="Escape"||!focusOn||e.defaultPrevented)return;
-    if(document.querySelector("dialog[open],details[open]")||$("#settings")?.classList.contains("open")||!$("#materialsPanel")?.hidden||!$("#bookshelfView")?.hidden||!$("#referenceReader")?.hidden)return;
+    if(e.key==="Alt"&&focusOn&&!e.repeat)setHandHeld(true);
+  });
+  document.addEventListener("keyup",e=>{
+    if(e.key==="Alt")setHandHeld(false);
+  });
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Escape"||!focusOn)return;
+    const visibleDetails=[...document.querySelectorAll("details[open]")].some(el=>el.offsetWidth||el.offsetHeight);
+    if(document.querySelector("dialog[open]")||visibleDetails||$("#settings")?.classList.contains("open")||!$("#materialsPanel")?.hidden||!$("#bookshelfView")?.hidden||!$("#referenceReader")?.hidden)return;
     e.preventDefault();
     setFocus(false,{save:true,announce:true});
-  });
+  },true);
   /* 原子美化：一句话让 AI 重排当前笔记（edit_workspace 原子事务 + 快照可撤销） */
   $("#beautifyBtn").addEventListener("click", beautifyNote);
   $("#fontPlus").addEventListener("click", ()=>{

@@ -3047,8 +3047,7 @@
     "\u67E5\u770B\u8FD9\u7BC7\u7B14\u8BB0\u7684\u4FEE\u6539\u4E0E\u5BF9\u8BDD": "View this note\u2019s edits and conversations",
     "\u6765\u8DEF": "Provenance",
     "\u8BA9\u5E76\u80A9\u628A\u8FD9\u7BC7\u6392\u597D\u770B\uFF08\u9700\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF09": "Ask Alongside to beautify this note (requires a real model)",
-    "\u4E13\u6CE8\u6A21\u5F0F\uFF08\u5149\u6807\u4EE5\u5916\u7684\u6BB5\u843D\u8C03\u6697\uFF09": "Focus mode (dim paragraphs away from the caret)",
-    "\u624B\u578B\u9605\u8BFB\uFF1A\u6309\u4F4F\u7EB8\u9762\u4E0A\u4E0B\u62D6\u52A8\uFF1BEsc \u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F": "Hand reading: drag the page up or down; Esc leaves focus mode",
+    "\u4E13\u6CE8\u6A21\u5F0F\uFF08\u5149\u6807\u5916\u8C03\u6697\uFF1B\u6309\u4F4F Alt/Option \u62D6\u52A8\u7EB8\u9762\uFF1BEsc \u9000\u51FA\uFF09": "Focus mode (dim away from the caret; hold Alt/Option to drag the page; Esc exits)",
     "\u5BFC\u5165\u3001\u5BFC\u51FA\u548C\u8FD0\u884C\u65E5\u5FD7": "Import, export and run logs",
     "\u66F4\u591A\u6587\u6863\u64CD\u4F5C": "More document actions",
     "\u4E0A\u4E00\u9875": "Previous page",
@@ -23739,7 +23738,7 @@ ${md2}
     document.querySelectorAll("#themeGrid [data-theme-set]").forEach((b) => b.classList.toggle("on", b.dataset.themeSet === cur));
   }
   var focusOn = false;
-  var handOn = false;
+  var handHeld = false;
   var handDrag = null;
   var page = document.querySelector(".page");
   function stopHandDrag() {
@@ -23751,20 +23750,16 @@ ${md2}
     }
     handDrag = null;
   }
-  function setHand(on) {
-    handOn = focusOn && on;
-    const btn = $("#handBtn");
-    btn.hidden = !focusOn;
-    btn.classList.toggle("on", handOn);
-    btn.setAttribute("aria-pressed", String(handOn));
-    document.body.classList.toggle("hand-scroll", handOn);
-    if (!handOn) stopHandDrag();
+  function setHandHeld(on) {
+    handHeld = focusOn && on;
+    document.body.classList.toggle("hand-scroll", handHeld);
+    if (!handHeld) stopHandDrag();
   }
   function setFocus(on, { save: save2 = true, announce: announce2 = false } = {}) {
     focusOn = on;
     if (window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, on);
     $("#focusBtn")?.classList.toggle("on", on);
-    setHand(on);
+    if (!on) setHandHeld(false);
     if (save2) savePreference("focus", on).catch(() => {
     });
     if (announce2) showToast(on ? t("\u4E13\u6CE8\u6A21\u5F0F\u5DF2\u4FDD\u5B58") : t("\u5DF2\u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F\u5E76\u4FDD\u5B58"));
@@ -23804,10 +23799,9 @@ ${md2}
     $("#focusBtn").addEventListener("click", () => {
       setFocus(!focusOn, { save: true, announce: true });
     });
-    $("#handBtn").addEventListener("click", () => setHand(!handOn));
     const handInteractive = (e) => e.target.closest("button,a,input,textarea,select,summary,dialog,.note-page-nav,#backlinks");
     page?.addEventListener("pointerdown", (e) => {
-      if (!handOn || handDrag || e.pointerType === "touch" || e.button !== 0 || handInteractive(e)) return;
+      if (!focusOn || !(handHeld || e.altKey) || handDrag || e.pointerType === "touch" || e.button !== 0 || handInteractive(e)) return;
       handDrag = { pointerId: e.pointerId, startY: e.clientY, startTop: page.scrollTop, moved: false };
       e.preventDefault();
       try {
@@ -23830,13 +23824,20 @@ ${md2}
     };
     page?.addEventListener("pointerup", endHandDrag, { passive: false });
     page?.addEventListener("pointercancel", endHandDrag);
-    window.addEventListener("blur", stopHandDrag);
+    window.addEventListener("blur", () => setHandHeld(false));
     document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || !focusOn || e.defaultPrevented) return;
-      if (document.querySelector("dialog[open],details[open]") || $("#settings")?.classList.contains("open") || !$("#materialsPanel")?.hidden || !$("#bookshelfView")?.hidden || !$("#referenceReader")?.hidden) return;
+      if (e.key === "Alt" && focusOn && !e.repeat) setHandHeld(true);
+    });
+    document.addEventListener("keyup", (e) => {
+      if (e.key === "Alt") setHandHeld(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !focusOn) return;
+      const visibleDetails = [...document.querySelectorAll("details[open]")].some((el2) => el2.offsetWidth || el2.offsetHeight);
+      if (document.querySelector("dialog[open]") || visibleDetails || $("#settings")?.classList.contains("open") || !$("#materialsPanel")?.hidden || !$("#bookshelfView")?.hidden || !$("#referenceReader")?.hidden) return;
       e.preventDefault();
       setFocus(false, { save: true, announce: true });
-    });
+    }, true);
     $("#beautifyBtn").addEventListener("click", beautifyNote);
     $("#fontPlus").addEventListener("click", () => {
       applyFontSize(Math.min(FS_MAX, +(curFontSize + FS_STEP).toFixed(1)));

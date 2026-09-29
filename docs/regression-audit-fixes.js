@@ -380,51 +380,73 @@ const model = http.createServer((req, res) => {
     && focusState.dimCount >= 2 && !focusState.dimmed.includes("乙段")
     && focusState.dimsOff === 0 && focusState.storedOff === "0", JSON.stringify(focusState));
 
-  // 专注模式的手型阅读：进入后默认可拖纸面；关掉手型只恢复普通编辑；Esc 退出整个专注模式。
+  // 专注模式的临时手型：普通拖动保留文本选择；Alt/Option 拖动纸面；Esc 退出整个专注模式。
   const handStart = await page.evaluate(async () => {
-    setEditorHTML('<p class="note-title">手型阅读回归</p>' + Array.from({length:80},(_,i)=>`<p>第${i+1}段：慢慢往下读，纸面跟随手掌移动。</p>`).join(""));
+    setEditorHTML('<p class="note-title">手型阅读回归</p><p>这句话需要普通选择并高亮。</p>' + Array.from({length:80},(_,i)=>`<p>第${i+1}段：慢慢往下读，纸面跟随手掌移动。</p>`).join(""));
     await new Promise(r => setTimeout(r, 700));
     document.querySelector("#focusBtn").click();
     await new Promise(r => setTimeout(r, 200));
     const pageEl=document.querySelector(".page");
     return {
       focus:document.querySelector("#focusBtn").classList.contains("on"),
-      handHidden:document.querySelector("#handBtn").hidden,
-      handPressed:document.querySelector("#handBtn").getAttribute("aria-pressed"),
+      handButton:document.querySelector("#handBtn") !== null,
       bodyHand:document.body.classList.contains("hand-scroll"),
       scrollable:pageEl.scrollHeight>pageEl.clientHeight
     };
   });
+
+  // Normal dragging must keep the editor's native text selection and the highlight command usable.
+  const sentence=page.locator('#pmHost .bn-block-content').filter({hasText:'这句话需要普通选择并高亮。'}).first();
+  const sentenceBox=await sentence.boundingBox();
+  await page.mouse.move(sentenceBox.x+8,sentenceBox.y+sentenceBox.height/2);
+  await page.mouse.down();
+  await page.mouse.move(sentenceBox.x+Math.min(sentenceBox.width-8,150),sentenceBox.y+sentenceBox.height/2,{steps:6});
+  await page.mouse.up();
+  const selectionState=await page.evaluate(()=>({empty:window.pmView.state.selection.empty,text:String(document.getSelection())}));
+  await page.locator('#fmtBar [data-cmd="highlight"]').click();
+  await page.waitForTimeout(150);
+  const highlightState=await page.evaluate(()=>({
+    marked:JSON.stringify(__alongsideBN.getDocument()).includes('"backgroundColor":"yellow"'),
+    hand:document.body.classList.contains("hand-scroll")
+  }));
+  await page.evaluate(()=>document.getSelection().removeAllRanges());
+  await page.waitForTimeout(120);
+
   const paperBox=await page.locator("#pmHost").boundingBox();
   const beforeDrag=await page.evaluate(()=>document.querySelector(".page").scrollTop);
-  await page.mouse.move(paperBox.x+paperBox.width/2,paperBox.y+120);
+  await page.keyboard.down("Alt");
+  await page.waitForTimeout(80);
+  const altHeld=await page.evaluate(()=>document.body.classList.contains("hand-scroll"));
+  const dragY=paperBox.y+Math.min(paperBox.height-40,360);
+  await page.mouse.move(paperBox.x+paperBox.width/2,dragY);
   await page.mouse.down();
-  await page.mouse.move(paperBox.x+paperBox.width/2,paperBox.y-80,{steps:12});
+  const duringDrag=await page.evaluate(()=>({
+    hand:document.body.classList.contains("hand-scroll"),
+    selection:String(document.getSelection())
+  }));
+  await page.mouse.move(paperBox.x+paperBox.width/2,dragY-200,{steps:12});
   await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await page.waitForTimeout(80);
   const afterDrag=await page.evaluate(()=>({
     top:document.querySelector(".page").scrollTop,
-    grabbing:document.querySelector(".page").classList.contains("hand-grabbing")
-  }));
-  await page.locator("#handBtn").click();
-  await page.waitForTimeout(150);
-  const handOff=await page.evaluate(()=>({
-    bodyHand:document.body.classList.contains("hand-scroll"),
-    pressed:document.querySelector("#handBtn").getAttribute("aria-pressed")
+    grabbing:document.querySelector(".page").classList.contains("hand-grabbing"),
+    hand:document.body.classList.contains("hand-scroll")
   }));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   const escState=await page.evaluate(()=>({
     focus:document.querySelector("#focusBtn").classList.contains("on"),
-    handHidden:document.querySelector("#handBtn").hidden,
     bodyHand:document.body.classList.contains("hand-scroll"),
     storedOff:preference("focus")?"1":"0"
   }));
-  check("专注模式提供手型拖动阅读且 Esc 退出",
-    handStart.focus && !handStart.handHidden && handStart.handPressed==="true" && handStart.bodyHand && handStart.scrollable
-    && afterDrag.top>beforeDrag+40 && !afterDrag.grabbing
-    && !handOff.bodyHand && handOff.pressed==="false"
-    && !escState.focus && escState.handHidden && !escState.bodyHand && escState.storedOff==="0",
-    JSON.stringify({handStart,beforeDrag,afterDrag,handOff,escState}));
+  check("专注模式保留普通选择并支持 Alt 手型拖动",
+    handStart.focus && !handStart.handButton && !handStart.bodyHand && handStart.scrollable
+    && !selectionState.empty && selectionState.text.includes("这句话")
+    && highlightState.marked && !highlightState.hand
+    && altHeld && afterDrag.top>beforeDrag+40 && !afterDrag.grabbing && !afterDrag.hand
+    && !escState.focus && !escState.bodyHand && escState.storedOff==="0",
+    JSON.stringify({handStart,selectionState,highlightState,beforeDrag,duringDrag,afterDrag,altHeld,escState}));
 
   // 锚点（阶段2 BN 版）：块 id + 精确位置。Ctrl+点击语义（位置级）：同位再点=取消该锚；异位（含同块换格）=新锚位。
   // 快照 marks（anchor1/anchor2）+ insert_image 锚点路径（pmCalcImageAnchor）联动验证。
