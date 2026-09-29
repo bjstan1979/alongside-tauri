@@ -70,7 +70,7 @@
     "test:tool-auth": "node --test test/tool-manager.test.js && node docs/regression-tool-auth.js",
     "test:page-links": "node docs/regression-page-links.js",
     "test:compression-picker": "node docs/regression-compression-picker.js",
-    "predesktop:package": "node scripts/verify-search-runtime.cjs && node scripts/collect-third-party-licenses.cjs",
+    "predesktop:package": "node scripts/verify-icon-alpha.cjs && node scripts/verify-search-runtime.cjs && node scripts/collect-third-party-licenses.cjs",
     "test:riso": "node docs/regression-riso-ui.js"
   },
   "engines": {

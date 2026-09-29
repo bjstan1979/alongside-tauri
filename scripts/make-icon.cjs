@@ -30,7 +30,7 @@ const BRAND_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>`
     const render = async size => {
       const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
       await page.goto('data:image/svg+xml;base64,' + Buffer.from(BRAND_SVG).toString('base64'));
-      const buf = await page.screenshot({ omitBackground: false, type: 'png' });
+      const buf = await page.screenshot({ omitBackground: true, type: 'png' });
       await page.close();
       return buf;
     };
