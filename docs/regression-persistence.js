@@ -177,7 +177,7 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     let releaseNew,newStarted;const newGate=new Promise(r=>releaseNew=r),newSeen=new Promise(r=>newStarted=r);
     const holdNew=async route=>{if(route.request().method()==='POST'&&route.request().postDataJSON().action==='new'){newStarted();await newGate;}await route.continue();};
     await page.route('**/api/session',holdNew);
-    await page.evaluate(()=>{window.staleNew=toolNewNote('不应创建');});await newSeen;
+    await page.evaluate(()=>{window.staleNew=toolNewNote('不应创建',{new_role:true});});await newSeen;
     await page.evaluate(()=>{const ed=__alongsideBN._editor;ed.updateBlock(ed.document[1],{content:'continued writing'});});
     releaseNew();const canceled=await page.evaluate(()=>staleNew);
     await page.unroute('**/api/session',holdNew);await page.evaluate(()=>sessionPointerChain);

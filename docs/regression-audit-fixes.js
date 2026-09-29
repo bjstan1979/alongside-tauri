@@ -250,18 +250,19 @@ const model = http.createServer((req, res) => {
     await handleToolCalls([{id:"new-sync",type:"function",function:{name:"new_note",arguments:JSON.stringify({title:"同步新页"})}}], 0,
       {session:oldSession,noteUid:state.noteUid,turn_id:"turn-new",request_id:"req-new",userText:"新建同步新页",quote:null,toolHistory:[]});
     const active = await (await apiFetch("/api/session")).json();
-    return {uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),serverUid:active.note_uid};
+    const detail=await (await apiFetch("/api/notes/get",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:state.noteUid})})).json();
+    return {uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),serverUid:active.note_uid,serverSession:detail.note?.session,serverShelf:detail.note?.bookshelf_uid,stateVersion:state.noteVersion,stateShelf:state.bookshelfUid};
   }, modelPort);
   const newReq = modelRequests.at(-1) || {};
   const newSys = newReq.messages?.[0]?.content || "";
-  check("new_note 后续提示与可见工作区即时一致", switchedNew.title === "同步新页" && switchedNew.serverUid === switchedNew.uid && newSys.includes(switchedNew.uid) && newSys.includes("同步新页") && newSys.includes(switchedNew.session), JSON.stringify(switchedNew));
+  check("new_note 后续提示与可见工作区即时一致", switchedNew.title === "同步新页" && switchedNew.serverUid === switchedNew.uid && switchedNew.session === switchedNew.serverSession && switchedNew.stateShelf === switchedNew.serverShelf && newSys.includes(switchedNew.uid) && newSys.includes("同步新页") && newSys.includes(switchedNew.session), JSON.stringify({...switchedNew,prompt:undefined}));
 
   const switchedLoad = await page.evaluate(async () => {
-    await toolNewNote("精确目标"); const targetUid = state.noteUid;
-    await toolNewNote("临时来源"); const sourceUid = state.noteUid, sourceSession = state.session;
+    const targetResult = await toolNewNote("精确目标"); const targetUid = state.noteUid;
+    const sourceResult = await toolNewNote("临时来源"); const sourceUid = state.noteUid, sourceSession = state.session;
     await handleToolCalls([{id:"load-sync",type:"function",function:{name:"load_note",arguments:JSON.stringify({note_uid:targetUid})}}], 0,
       {session:sourceSession,noteUid:sourceUid,turn_id:"turn-load",request_id:"req-load",userText:"打开精确目标",quote:null,toolHistory:[]});
-    return {targetUid,sourceUid,uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt()};
+    return {targetUid,sourceUid,uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),targetResult,sourceResult};
   });
   const loadReq = modelRequests.at(-1) || {};
   const loadSys = loadReq.messages?.[0]?.content || "";

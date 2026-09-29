@@ -1,8 +1,9 @@
-// One notebook, one companion. Page/name/persona changes do not change ownership.
+// One bookshelf, one companion. Topic-page changes share the cached memory.
 import {apiFetch,bridgeToken} from './bridge.js';
 import {state} from './state.js';
 let snapshot=null;
-const owner=()=>bridgeToken()+'@'+state.noteUid;
+const owner=()=>bridgeToken()+'@'+state.bookshelfUid;
+export function invalidateCompanionMemory(){snapshot=null;}
 export function currentMemory(){return snapshot?.owner===owner()?snapshot:{content:'',version:0};}
 export async function readCompanionMemory(){
   const key=owner(),uid=state.noteUid;

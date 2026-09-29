@@ -30,10 +30,15 @@ const root=path.resolve(__dirname,'..');
       const tools=b.messages.filter(m=>m.role==='tool').map(m=>({...JSON.parse(m.content),tool:calls.get(m.tool_call_id)}));
       const byName=name=>tools.filter(x=>x.tool===name).at(-1);
       let call=null,content='已按你的要求整理好。';
-      const read=byName('read_page'),shelf=byName('read_bookshelf');
+      const currentUser=b.messages.map(m=>m.role).lastIndexOf('user');
+      const turnTools=b.messages.slice(currentUser+1).filter(m=>m.tool_calls?.length)
+        .flatMap(m=>m.tool_calls.map(c=>({tool:calls.get(c.id)})));
+      const turnToolNames=turnTools.map(x=>x.tool);
+      const read=turnToolNames.includes('read_page')?tools.findLast(x=>x.tool==='read_page'):null;
+      const shelf=turnToolNames.includes('read_bookshelf')?tools.findLast(x=>x.tool==='read_bookshelf'):null;
       if(!read)call={name:'read_page',arguments:'{}'};
       else if(!shelf)call={name:'read_bookshelf',arguments:'{}'};
-      else if(!tools.some(x=>x.tool==='move_pages_to_note')){
+      else if(!turnTools.some(x=>x.tool==='move_pages_to_note')){
         const ids=read.pages.filter(p=>p.page_id!=='page-1').map(p=>p.page_id);
         const target=String(b.messages.findLast(m=>m.role==='user')?.content||'').includes('已有笔记')?shelf.notes.find(n=>n.title==='已有接收笔记'):null;
         call={name:'move_pages_to_note',arguments:JSON.stringify(target?{page_ids:ids,target_note_uid:target.note_uid}:{page_ids:ids,target_title:'新接收笔记'})};
@@ -98,10 +103,19 @@ const root=path.resolve(__dirname,'..');
     const receiverLedger=(await api('note-revisions?note_uid='+receiver.note_uid+'&limit=50')).data.revisions;
     assert.ok(sourceLedger.some(r=>r.tool_name==='move_pages_to_note'));
     assert.equal(receiverLedger.filter(r=>r.tool_name==='move_pages_to_note').length,2);
+    const receiverDetail=(await api('notes/get',{note_uid:receiver.note_uid})).data.note;
+    const sourceDetail=(await api('notes/get',{note_uid:first.uid})).data.note;
+    assert.equal(receiverDetail.session,sourceDetail.session);
+    const threadBeforeLoad=await page.locator('#bThread').innerText();
+    await page.evaluate(uid=>toolLoadNote(uid),receiver.note_uid);
+    await page.waitForFunction(()=>!state.switchingWorkspace);
+    assert.equal(await page.evaluate(()=>state.session),sourceDetail.session);
+    assert.match(await page.locator('#bThread').innerText(),/整理好/);
 
     // Existing receiver: read_page + read_bookshelf, then append to that exact note.
     const second=await makeNote('多页源二',['追加一','追加二']);
     const existing=(await api('notes',{title:'已有接收笔记',session:'existing-receiver',content_md:'# 已有接收笔记',bookshelf_uid:first.shelf})).data;
+    assert.equal((await api('notes/get',{note_uid:existing.note_uid})).data.note.session,sourceDetail.session);
     await askMove('把第2页和第3页转移到已有笔记《已有接收笔记》。');
     assert.deepEqual((await api('note-pages?note_uid='+second.uid)).data.pages.map(p=>p.page_id),['page-1']);
     const existingAfter=(await api('notes/get',{note_uid:existing.note_uid,page_id:'page-1'})).data.note;

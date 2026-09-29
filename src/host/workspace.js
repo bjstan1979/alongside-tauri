@@ -388,7 +388,15 @@ async function performSaveNote(snapshot, silent){
     if(!res.ok) return fail("保存失败：HTTP " + res.status);
     const data = await res.json();
     // 旧 UID 的迟到响应永远不能改写当前工作区身份或服务端最后打开指针。
-    if(snapshot.scope.current()){
+    // A first save may normalize a draft session to its shelf session; that is
+    // not a workspace switch when the UID/page/editor generation still match.
+    const canAdoptCreatedNote = !snapshot.id && data.updated === false
+      && snapshot.noteUid === state.noteUid && snapshot.pageId === state.pageId
+      && snapshot.docEpoch === state.docEpoch
+      && (state.session === snapshot.session || state.session === data.session);
+    if(snapshot.scope.current() || canAdoptCreatedNote){
+      if(!snapshot.id && data.updated === false && data.session)setSession(data.session);
+      if(!snapshot.id && data.updated === false && data.bookshelf_uid)state.bookshelfUid=data.bookshelf_uid;
       syncSessionPointer();
       state.noteId = data.id;
       state.noteVersion = data.version;

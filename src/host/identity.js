@@ -1,12 +1,12 @@
-// Note-scoped companion identity. Never put a name into innerHTML or rewrite history.
+// Shelf-scoped companion identity. Never put a name into innerHTML or rewrite history.
 import { apiFetch, bridgeToken, bridgeAvailable } from './bridge.js';
 import { t } from './i18n.js';
 import { $ } from './dom.js';
 import { state } from './state.js';
 let profile = {name:'',persona:'',version:0,legacy_allowed:false};
 let owner = null, ready = false, serial = 0, pending = null, writing = false;
-/* 名字与语气随笔记绑定：令牌+笔记共同构成身份键，切换笔记自动失效重读 */
-const token = () => (bridgeAvailable() ? bridgeToken() : 'file:') + '@' + (state.noteUid || 'draft');
+/* 名字与语气随书架绑定：令牌+书架共同构成身份键，切换角色自动失效重读 */
+const token = () => (bridgeAvailable() ? bridgeToken() : 'file:') + '@' + (state.bookshelfUid || state.noteUid || 'draft');
 const fileKey = () => 'alongside.companion.file.' + (state.noteUid || 'draft');
 const current = () => owner === token();
 export const companionName = () => current() ? profile.name : '';

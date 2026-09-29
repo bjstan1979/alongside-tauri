@@ -100,7 +100,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.evaluate(()=>toolNewNote('另一本笔记'));await page.evaluate(()=>toolSaveNote(null,true));const otherUid=await page.evaluate(()=>state.noteUid);
     await api('tasks/foreground',{...gate,action:'release'});await page.close();
     await until(async()=>(await api('tasks/run?id='+waking.run_id)).data.status==='completed');
-    page=await openPage();assert.equal(await page.evaluate(()=>state.noteUid),otherUid);assert.ok(!(await page.locator('#bThread').innerText()).includes('沿着同一会话'));
+    page=await openPage();assert.equal(await page.evaluate(()=>state.noteUid),otherUid);assert.ok((await page.locator('#bThread').innerText()).includes('沿着同一会话'));
     await page.evaluate(uid=>toolLoadNote(uid),uid);assert.equal(await page.evaluate(()=>state.session),session);await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('沿着同一会话'));
     const replies=(await api('tasks/replies?note_uid='+uid+'&session='+session)).data.messages;assert.equal(replies.length,1);assert.equal(await page.locator('[data-source-message="'+replies[0].id+'"]').count(),1);
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.locator('[data-source-message="'+replies[0].id+'"]').count(),1);assert.equal(await page.evaluate(()=>noteToMarkdown()),before);

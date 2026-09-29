@@ -91,6 +91,44 @@ test('persistent view uses CAS, delta watermark, explicit backlog errors and own
   }finally{db.close();}
 });
 
+test('bookshelf context preserves legacy note-scoped views, archives and exclusions',async()=>{
+  const db=new DatabaseSync(':memory:'),routes=new Map();try{
+    db.exec(`CREATE TABLE notes(user TEXT,note_uid TEXT,bookshelf_uid TEXT,session TEXT);
+      INSERT INTO notes VALUES('alice','old-note','shelf','s'),('alice','current-note','shelf','s');
+      CREATE TABLE bookshelves(user TEXT,bookshelf_uid TEXT,session TEXT);
+      INSERT INTO bookshelves VALUES('alice','shelf','s');
+      CREATE TABLE state(key TEXT,value TEXT);
+      CREATE TABLE messages(id INTEGER PRIMARY KEY,user TEXT,session TEXT,role TEXT,text TEXT,turn_id TEXT);
+      INSERT INTO messages VALUES(1,'alice','s','user','withdrawn legacy turn','old'),(2,'alice','s','user','current turn','current');`);
+    installContext({db,route:(m,p,f)=>routes.set(m+' '+p,f),readBody:async b=>JSON.stringify(b),json:(_r,status,data)=>({status,data})});
+    db.exec(`INSERT INTO context_bindings VALUES('alice','s','old-note');
+      INSERT INTO context_views VALUES('alice','old-note','s',7,1,'[{"role":"user","content":"legacy summary"}]');
+      INSERT INTO context_excluded_turns VALUES('alice','old-note','s','old',0);
+      INSERT INTO context_turn_controls VALUES('alice','old-note','s','old',1,1,4,0);
+      INSERT INTO context_archive_epochs VALUES('alice','old-note','chat:s',4);`);
+    const archiveBody=[{role:'user',content:'legacy archive body'}];
+    const archiveId='ctx-legacy-'+require('node:crypto').createHash('sha256').update(JSON.stringify(archiveBody)).digest('hex');
+    db.prepare('INSERT INTO context_archives VALUES(?,?,?,?,?,?)').run(archiveId,'alice','old-note','chat:s',JSON.stringify(archiveBody),1);
+    const api=async(method,suffix='',body={})=>{
+      const u=new URL('http://test/api/context'+suffix);
+      return routes.get(method+' '+u.pathname)({USER:'alice',u,req:body,res:{setHeader(){}}});
+    };
+    const loaded=await api('GET','?note_uid=current-note&session=s');
+    assert.equal(loaded.data.version,7);
+    assert.equal(loaded.data.epoch,4);
+    assert.deepEqual(loaded.data.history.map(m=>m.content),['legacy summary']);
+    assert.deepEqual(loaded.data.messages.map(m=>m.text),['current turn']);
+    const turns=await api('GET','/turns?note_uid=current-note&session=s');
+    assert.equal(turns.data.epoch,4);
+    assert.deepEqual(turns.data.turns.map(t=>t.turn_id),['old']);
+    const view=await api('POST','/view',{note_uid:'current-note',session:'s',version:7,last_id:2,expected_epoch:4,messages:[{role:'user',content:'shelf summary',_context:archiveId,_contextVersion:3}]});
+    assert.equal(view.status,200);
+    const read=await api('GET',`/read?note_uid=current-note&session=s&id=${archiveId}&offset=0`);
+    assert.equal(read.status,200);
+    assert.ok(read.data.text.includes('legacy archive body'));
+  }finally{db.close();}
+});
+
 test('summary fragments always retain speaker and tool origin across long-message boundaries',()=>{
  const {summaryChunks}=require('../alongside-context.js');
  const original=[{role:'user',content:'用户只是引用：'+ '甲'.repeat(110000)},

@@ -82,8 +82,14 @@ test('bookshelves migrate note roles once and share identity across notes',async
   created=await api('bookshelves',{title:'临时角色'});
   assert.equal(created.status,200);
   const temporary=created.data.bookshelf;
+  // An old empty shelf may predate the session column; moving a note in must mint one.
+  const nullSessionDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+  nullSessionDb.prepare('UPDATE bookshelves SET session=NULL WHERE user=? AND bookshelf_uid=?').run('owner',temporary.bookshelf_uid);
+  nullSessionDb.close();
   let moved=await api('bookshelves/move-note',{note_uid:newUid,target_bookshelf_uid:temporary.bookshelf_uid});
   assert.equal(moved.status,200);
+  assert.match(moved.data.note.session,/^s-/);
+  assert.equal(moved.data.note.session,(await api('bookshelves')).data.bookshelves.find(s=>s.bookshelf_uid===temporary.bookshelf_uid).session);
   profile=await api('companion-profile?note_uid='+newUid);
   assert.equal(profile.data.name,'');
   moved=await api('bookshelves/move-note',{note_uid:newUid,target_bookshelf_uid:shelf.bookshelf_uid});

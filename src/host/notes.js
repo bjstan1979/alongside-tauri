@@ -4,8 +4,10 @@ import { apiFetch } from './bridge.js';
 import { esc } from './dom.js';
 import { locale, t } from './i18n.js';
 import { loadIdentity } from './identity.js';
-import { refreshRevisionSeq, writeRevision } from './revisions.js';
+import { invalidateCompanionMemory } from './companion-memory.js';
+import { flushPendingUserRevision, refreshRevisionSeq, writeRevision } from './revisions.js';
 import { clearBubbleThread, restoreHistory, syncSessionPointer } from './sessions.js';
+import { resetReferences } from './references.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
 import { NOTE_NAME, NOTE_NAME_DEFAULT, commitWorkspace, dbSaveTimer, deriveNoteName, noteDocument, setDraftName, toolSaveNote, updateWatch } from './workspace.js';
 
@@ -96,18 +98,26 @@ async function toolLoadNote(noteUid, pageId){
     noteDocument(note); // Invalid JSON must fail before saving/replacing anything.
     // 获取目标成功后才保存当前笔记；保存失败则绝不替换屏幕。
     clearTimeout(dbSaveTimer);
+    await flushPendingUserRevision();
     const draft = workspaceScope.capture({revision:true});
+    const before={session:state.session,rev:state.workspaceRevision,gen:state.workspaceGeneration,epoch:state.docEpoch,uid:state.noteUid,page:state.pageId};
     const saveResult = await toolSaveNote(null, true);
-    if(!scope.current() || !draft.current()) return '加载已取消：保存期间工作区发生变化，请重试。';
+    const sessionNormalized=before.uid===state.noteUid&&before.page===state.pageId&&before.rev===state.workspaceRevision
+      &&before.gen===state.workspaceGeneration&&before.epoch===state.docEpoch&&before.session!==state.session;
+    if((!scope.current() || !draft.current()) && !sessionNormalized) return '加载已取消：保存期间工作区发生变化，请重试。';
     if(/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n当前笔记仍保留在工作区，未切换。";
     const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || '<p class="note-title"></p><p></p>');
+    const previousSession=state.session;
     if(!(await commitWorkspace({...note,version:note.version || 1,reason:"加载笔记《" + note.title + "》"}, html)))
       return "加载失败：目标笔记无法解析，当前工作区和身份均未切换。";
     syncSessionPointer();
-    clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。');
-    /* 立即重放该会话旧对话（与刷新后 restoreHistory 同一条渲染路径，skipLog 不重复落库）；
-       无旧对话则保留上面的占位提示 */
-    await restoreHistory();
+    resetReferences();
+    if(state.session!==previousSession){
+      clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。');
+      /* 立即重放该会话旧对话（与刷新后 restoreHistory 同一条渲染路径，skipLog 不重复落库）；
+         无旧对话则保留上面的占位提示 */
+      await restoreHistory();
+    }
     updateWatch();
     loadIdentity().catch(() => {}); /* 名字/语气随笔记切换，静默重载刷新气泡 */
     clearTimeout(refreshBacklinks._t); refreshBacklinks();
@@ -134,17 +144,19 @@ async function toolNewNote(title,options={}){
   const saveResult = await toolSaveNote(null, true);
   if(!scope.current()) return '新建已取消：保存期间工作区已变化，请重试。';
   if(/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。";
-  let newSession;
   const plannedUid = createNoteUid();
-  try{
-    const r = await apiFetch("/api/session", {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"new", note_uid:plannedUid, activate:false}),
-    });
-    const d = await r.json().catch(() => ({}));
-    if(!scope.current()) return '新建已取消：工作区已变化，请重试。';
-    if(!r.ok || !d.session) return "新建失败：无法创建新会话，当前草稿未被覆盖。";
-    newSession = d.session;
-  }catch(e){ return "新建失败：" + e.message + "。当前草稿未被覆盖。"; }
+  let newSession=state.session;
+  if(options.new_role){
+    try{
+      const r = await apiFetch("/api/session", {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"new", note_uid:plannedUid, activate:false}),
+      });
+      const d = await r.json().catch(() => ({}));
+      if(!scope.current()) return '新建已取消：工作区已变化，请重试。';
+      if(!r.ok || !d.session) return "新建失败：无法创建新会话，当前草稿未被覆盖。";
+      newSession = d.session;
+    }catch(e){ return "新建失败：" + e.message + "。当前草稿未被覆盖。"; }
+  }
   if(options.new_role){
     const shelfResponse=await apiFetch('/api/bookshelves',{method:'POST',body:JSON.stringify({title})});
     const shelfData=await shelfResponse.json().catch(()=>({}));
@@ -153,12 +165,16 @@ async function toolNewNote(title,options={}){
     activeShelfUid=shelfData.bookshelf.bookshelf_uid;
   }
   const newHtml = '<p class="note-title">' + esc(title) + '</p><p></p>';
+  const previousSession=state.session;
   if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,bookshelf_uid:activeShelfUid||undefined,icon:noteIcon,id:null,version:null,reason:"新建笔记《" + NOTE_NAME + "》"}, newHtml))){
     return "新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。";
   }
-  clearBubbleThread('<b>新的主题笔记，从这里开始。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
+  resetReferences();
+  if(newSession!==previousSession)clearBubbleThread('<b>新的陪伴者和主题笔记，从这里开始。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
   updateWatch();
+  state.bookshelfUid=activeShelfUid;
   loadIdentity().catch(() => {}); /* 清除原陪伴者在界面中的称呼 */
+  invalidateCompanionMemory();
   // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
   clearTimeout(dbSaveTimer);
   const initialSave = await toolSaveNote(null, true);
@@ -170,6 +186,7 @@ async function toolNewNote(title,options={}){
   await refreshRevisionSeq();   /* 微状态 N 同步（save_note 不写修订，需主动刷） */
   /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
   await writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });
+  document.dispatchEvent(new Event('alongside:bookshelf-changed'));
   /* 光标落尾：BN 内核走 island 的 PM view 等价操作 */
   if(window.__alongsidePM.pmMoveCursorToEnd){
     window.__alongsidePM.pmMoveCursorToEnd();

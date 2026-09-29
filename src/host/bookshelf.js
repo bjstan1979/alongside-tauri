@@ -4,6 +4,10 @@ import { $, el, askConfirm, askInput, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { toolLoadNote, toolNewNote } from './notes.js';
 import { state } from './state.js';
+import { loadIdentity } from './identity.js';
+import { invalidateCompanionMemory } from './companion-memory.js';
+import { clearBubbleThread, restoreHistory, setSession, syncSessionPointer } from './sessions.js';
+import { persistCurrentWorkspace, updateWatch } from './workspace.js';
 
 const ICONS = ['notebook','book','book-bookmark','book-open','book-open-text','lightbulb','compass','chart-bar','code','flask','heart','star','globe','brain','map-trifold','images'];
 const ICON_LABELS = {notebook:'笔记本',book:'书', 'book-bookmark':'书签', 'book-open':'翻开', 'book-open-text':'批注',lightbulb:'灵感',compass:'方向','chart-bar':'数据',code:'代码',flask:'实验',heart:'感受',star:'重点',globe:'世界',brain:'思考','map-trifold':'地图',images:'图像'};
@@ -117,6 +121,11 @@ function renderShelf(){
     target.addEventListener('change',async()=>{
       const destination=target.value;
       if(!destination)return;
+      if(state.generating||state.switchingWorkspace||state.turningPage){
+        showToast(t('正在处理当前笔记，稍后再移动'));
+        target.value='';
+        return;
+      }
       const targetShelf=findShelf(destination);
       if(!await askConfirm(t('把《'+note.title+'》移动到「'+shelfLabel(targetShelf)+'」？这篇笔记将使用该书架的 agent 角色。'),t('移动')))target.value='';
       else{
@@ -125,7 +134,19 @@ function renderShelf(){
           const r=await apiFetch('/api/bookshelves/move-note',{method:'POST',body:JSON.stringify({note_uid:note.note_uid,target_bookshelf_uid:destination})});
           const d=await r.json();
           if(!r.ok)throw Error(d.error||'HTTP '+r.status);
-          if(note.note_uid===state.noteUid)state.bookshelfUid=d.note.bookshelf_uid;
+          if(note.note_uid===state.noteUid){
+            state.bookshelfUid=d.note.bookshelf_uid;
+            state.bookshelfTitle=targetShelf.title||d.note.bookshelf_uid;
+            if(d.note.session)setSession(d.note.session);
+            if(Number.isInteger(d.note.version))state.noteVersion=d.note.version;
+            persistCurrentWorkspace();
+            await syncSessionPointer();
+            clearBubbleThread('<b>《' + note.title + '》已移动到「' + shelfLabel(targetShelf) + '」。</b><br>现在使用这个书架的 agent 上下文。');
+            await restoreHistory();
+            invalidateCompanionMemory();
+            await loadIdentity({refresh:true}).catch(() => {});
+            updateWatch();
+          }
           selectedUid=destination;
           await refreshBookshelf();
         }catch(e){showToast(e.message||String(e));target.value='';}
@@ -238,7 +259,8 @@ async function createNote(){
 export async function readBookshelf(){
   const uid=state.bookshelfUid||selectedUid;
   if(!uid)throw Error('当前笔记尚未归入书架');
-  const shelf=findShelf(uid)||((await (await apiFetch('/api/bookshelves')).json()).bookshelves||[]).find(s=>s.bookshelf_uid===uid);
+  await refreshBookshelf();
+  const shelf=findShelf(uid);
   if(!shelf)throw Error('当前书架不存在');
   return {ok:true,tool:'read_bookshelf',bookshelf:{bookshelf_uid:shelf.bookshelf_uid,title:shelf.title,agent_name:shelf.agent_name||''},notes:shelf.notes.map(n=>({note_uid:n.note_uid,title:n.title,icon:n.icon,page_count:n.page_count,total_words:n.total_words,updated_at:n.updated_at}))};
 }
@@ -270,5 +292,6 @@ export function bindBookshelf(){
     }
   });
   document.addEventListener('alongside:locale',renderShelf);
+  document.addEventListener('alongside:bookshelf-changed',()=>refreshBookshelf().catch(e=>showToast(e.message||String(e))));
   if(location.hash==='#bookshelf')setBookshelfVisible(true,true);
 }

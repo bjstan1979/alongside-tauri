@@ -69,6 +69,9 @@ const token='bookshelf-ui-fixture';
     await page.waitForFunction(()=>document.querySelector('#bookshelfView').hidden&&!state.switchingWorkspace);
     const secondUid=await page.evaluate(()=>state.noteUid);
     assert.notEqual(secondUid,firstUid);
+    const immediateShelf=await page.evaluate(()=>executeToolCall({id:'bookshelf-immediate',function:{name:'read_bookshelf',arguments:'{}'}}));
+    assert.ok(immediateShelf.ok,JSON.stringify(immediateShelf));
+    assert.ok(immediateShelf.notes.some(n=>n.note_uid===secondUid),'read_bookshelf must bypass its previously opened stale catalog cache');
     assert.match(await page.locator('#noteName').innerText(),/第一主题|第二主题/);
     const shelves=(await api('/api/bookshelves')).data.bookshelves;
     assert.equal(shelves.length,1);
@@ -78,7 +81,9 @@ const token='bookshelf-ui-fixture';
 
     // Shelf-level identity is shared, not reset by a topic navigation.
     await api('/api/companion-profile',{note_uid:firstUid,name:'共享角色',persona:'同一书架人格',expected_version:0});
+    await api('/api/messages',{session:shelves[0].session,role:'user',text:'旧书架上下文不应跟着笔记移动',turn_id:'shelf-move-context'});
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+    await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('旧书架上下文不应跟着笔记移动'));
     assert.equal(await page.evaluate(()=>state.bookshelfUid),shelves[0].bookshelf_uid);
     assert.equal((await api('/api/companion-profile?note_uid='+secondUid)).data.name,'共享角色');
 
@@ -100,11 +105,16 @@ const token='bookshelf-ui-fixture';
     await secondCard.locator('.book-move-select').selectOption(temporary.bookshelf_uid);
     await page.getByRole('button',{name:'移动',exact:true}).click();
     await page.waitForFunction(uid=>document.querySelector('#bookshelfSelect').value===uid,temporary.bookshelf_uid);
+    await page.waitForFunction(session=>state.session===session&&document.querySelector('#bThread').textContent.includes('现在使用这个书架的 agent 上下文'),temporary.session);
+    assert.ok(!(await page.locator('#bThread').innerText()).includes('旧书架上下文不应跟着笔记移动'));
+    assert.equal((await api('/api/session')).data.session,temporary.session);
     assert.equal((await api('/api/companion-profile?note_uid='+secondUid)).data.name,'');
     const restoredCard=page.locator('.book-card').filter({hasText:'第二主题'});
     await restoredCard.locator('.book-move-select').selectOption(shelves[0].bookshelf_uid);
     await page.getByRole('button',{name:'移动',exact:true}).click();
     await page.waitForFunction(uid=>document.querySelector('#bookshelfSelect').value===uid,shelves[0].bookshelf_uid);
+    await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('旧书架上下文不应跟着笔记移动'));
+    assert.equal(await page.evaluate(()=>state.session),shelves[0].session);
     assert.equal((await api('/api/companion-profile?note_uid='+secondUid)).data.name,'共享角色');
     await page.locator('#bookshelfSelect').selectOption(temporary.bookshelf_uid);
     await page.locator('#bookshelfDelete').click();

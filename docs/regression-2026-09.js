@@ -265,7 +265,7 @@ const waitPort = async (port, tries = 50) => {
           if(!state.bookshelfUid){
             const session='t9-'+Date.now();
             const created=await (await apiFetch('/api/notes',{method:'POST',body:JSON.stringify({title:'T9书架基线',session,content_md:'# T9书架基线'})})).json();
-            await commitWorkspace({...created,session,title:'T9书架基线',content_md:'# T9书架基线'},mdToNoteHTMLSafe('# T9书架基线'));
+            await commitWorkspace({...created,session:created.session,title:'T9书架基线',content_md:'# T9书架基线'},mdToNoteHTMLSafe('# T9书架基线'));
             await toolSaveNote(null,true);
           }
           const beforeUid = state.noteUid;

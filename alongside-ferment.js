@@ -118,15 +118,26 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     const signals={heartbeat:new Date(at).toISOString()};
     // Saved bindings are the authority: never mix companions, users or excluded turns.
     const hasTable=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name=?").get(name);
-    const bindings=hasTable('context_bindings'),excluded=hasTable('context_excluded_turns');
+    const bindings=hasTable('context_bindings'),excluded=hasTable('context_excluded_turns'),scopeBindings=hasTable('context_scope_bindings');
+    const shelfUid=hasTable('bookshelves')&&n.bookshelf_uid?n.bookshelf_uid:null;
     if(hasMessages()&&n.session){
-      const sql=`SELECT m.id,m.session,m.role,substr(m.text,1,700) AS text FROM messages m
-        WHERE m.user=? AND m.role IN ('user','assistant') AND
-        (m.session=? ${bindings?"OR EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=m.user AND b.session=m.session AND b.note_uid=?)":''})
-        ${bindings?"AND NOT EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=m.user AND b.session=m.session AND b.note_uid<>?)":''}
-        ${excluded?"AND NOT EXISTS(SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.note_uid=? AND e.turn_id=m.turn_id)":''}
-        AND m.session {scope} ? ORDER BY m.id DESC LIMIT 20`;
-      const args=[u,n.session,...(bindings?[n.note_uid,n.note_uid]:[]),...(excluded?[n.note_uid]:[]),n.session];
+      let sql,args;
+      if(shelfUid&&scopeBindings){
+        sql=`SELECT m.id,m.session,m.role,substr(m.text,1,700) AS text FROM messages m
+          WHERE m.user=? AND m.role IN ('user','assistant') AND
+          (m.session=? OR EXISTS(SELECT 1 FROM context_scope_bindings b WHERE b.user=m.user AND b.session=m.session AND b.bookshelf_uid=?))
+          ${excluded?"AND NOT EXISTS(SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.turn_id=m.turn_id AND (e.note_uid=? OR EXISTS(SELECT 1 FROM notes scope_n WHERE scope_n.user=e.user AND scope_n.bookshelf_uid=? AND scope_n.note_uid=e.note_uid)))":''}
+          AND m.session {scope} ? ORDER BY m.id DESC LIMIT 20`;
+        args=[u,n.session,shelfUid,...(excluded?[shelfUid,shelfUid]:[]),n.session];
+      }else{
+        sql=`SELECT m.id,m.session,m.role,substr(m.text,1,700) AS text FROM messages m
+          WHERE m.user=? AND m.role IN ('user','assistant') AND
+          (m.session=? ${bindings?"OR EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=m.user AND b.session=m.session AND b.note_uid=?)":''})
+          ${bindings?"AND NOT EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=m.user AND b.session=m.session AND b.note_uid<>?)":''}
+          ${excluded?"AND NOT EXISTS(SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.note_uid=? AND e.turn_id=m.turn_id)":''}
+          AND m.session {scope} ? ORDER BY m.id DESC LIMIT 20`;
+        args=[u,n.session,...(bindings?[n.note_uid,n.note_uid]:[]),...(excluded?[n.note_uid]:[]),n.session];
+      }
       const rows=['=','<>'].flatMap(scope=>db.prepare(sql.replace('{scope}',scope)).all(...args)).sort((a,b)=>b.id-a.id);
       // Rotate through the bounded archive instead of requiring a 24-character exact phrase.
       const picked=[];if(rows.length){picked.push(rows[0]);const old=rows.filter(r=>r.session!==n.session);if(old.length)picked.push(old[cycleIndex%old.length]);for(let i=0;i<rows.length&&picked.length<3;i++){const r=rows[(cycleIndex+i)%rows.length];if(!picked.includes(r))picked.push(r);}}

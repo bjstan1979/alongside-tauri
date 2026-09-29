@@ -12,6 +12,10 @@ function createBookshelfUid(dateValue){
   return 'bs-'+stamp+'-'+require('node:crypto').randomBytes(4).toString('hex');
 }
 
+function createSessionId(){
+  return 's-'+Date.now()+'-'+require('node:crypto').randomBytes(3).toString('hex');
+}
+
 function hasColumn(db,table,column){
   return db.prepare(`PRAGMA table_info(${JSON.stringify(table)})`).all().some(c=>c.name===column);
 }
@@ -48,6 +52,7 @@ function ensureBookshelves(db,log=()=>{}){
   for(const [column,definition] of [['bookshelf_uid','TEXT'],['icon',"TEXT NOT NULL DEFAULT 'notebook'"]]){
     if(!hasColumn(db,'notes',column))db.exec(`ALTER TABLE notes ADD COLUMN ${column} ${definition}`);
   }
+  if(!hasColumn(db,'bookshelves','session'))db.exec('ALTER TABLE bookshelves ADD COLUMN session TEXT');
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_bookshelves_uid ON bookshelves(bookshelf_uid);
     CREATE INDEX IF NOT EXISTS idx_bookshelves_user ON bookshelves(user,updated_at DESC);
@@ -87,6 +92,42 @@ function ensureBookshelves(db,log=()=>{}){
   }
 }
 
+/* The companion's live conversation belongs to the shelf. Legacy message rows
+   keep their original sessions, while every note pointer converges on one
+   canonical shelf session so opening another topic does not split the agent. */
+function ensureBookshelfSessions(db,log=()=>{}){
+  const shelves=db.prepare('SELECT user,bookshelf_uid,session FROM bookshelves ORDER BY user,bookshelf_uid').all();
+  const changedNotes=db.prepare('UPDATE notes SET session=?,version=version+1 WHERE user=? AND bookshelf_uid=? AND (session IS NULL OR session<>?)');
+  const changedNotesCount=db.prepare('SELECT count(*) n FROM notes WHERE user=? AND bookshelf_uid=? AND (session IS NULL OR session<>?)');
+  for(const shelf of shelves){
+    const latest=db.prepare(`
+      SELECT session FROM notes
+      WHERE user=? AND bookshelf_uid=? AND session IS NOT NULL AND session<>''
+      ORDER BY datetime(updated_at) DESC,id DESC LIMIT 1
+    `).get(shelf.user,shelf.bookshelf_uid)?.session||'';
+    const canonical=shelf.session||latest;
+    if(!canonical)continue;
+    if(shelf.session!==canonical)db.prepare('UPDATE bookshelves SET session=?,updated_at=updated_at WHERE user=? AND bookshelf_uid=?').run(canonical,shelf.user,shelf.bookshelf_uid);
+    if(changedNotesCount.get(shelf.user,shelf.bookshelf_uid,canonical).n){
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        changedNotes.run(canonical,shelf.user,shelf.bookshelf_uid,canonical);
+        db.exec('COMMIT');
+        log(`书架会话已收敛：${shelf.bookshelf_uid} 使用 ${canonical}`);
+      }catch(e){db.exec('ROLLBACK');throw e;}
+    }
+  }
+}
+
+function shelfSession(db,user,bookshelfUid){
+  const shelf=db.prepare('SELECT session FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(user,bookshelfUid);
+  if(!shelf)return null;
+  if(shelf.session)return shelf.session;
+  const created=createSessionId();
+  db.prepare('UPDATE bookshelves SET session=?,updated_at=datetime(\'now\',\'localtime\') WHERE user=? AND bookshelf_uid=?').run(created,user,bookshelfUid);
+  return created;
+}
+
 function catalog(db,user){
   const shelves=db.prepare(`
     SELECT b.*,p.name agent_name,p.persona,p.version profile_version
@@ -113,7 +154,8 @@ function installBookshelves({db,route,readBody,json}){
     if(!title)return bad(res,400,'书架标题不能为空');
     let uid=createBookshelfUid();
     while(db.prepare('SELECT 1 FROM bookshelves WHERE bookshelf_uid=?').get(uid))uid=createBookshelfUid();
-    db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,icon) VALUES (?,?,?,?)').run(USER,uid,title,icon);
+    const session=createSessionId();
+    db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session) VALUES (?,?,?,?,?)').run(USER,uid,title,icon,session);
     return json(res,200,{ok:true,bookshelf:{...db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,uid),notes:[]}});
   });
 
@@ -149,8 +191,14 @@ function installBookshelves({db,route,readBody,json}){
     const shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,target);
     if(!shelf)return bad(res,404,'目标书架不存在');
     if(note.bookshelf_uid===target)return json(res,200,{ok:true,unchanged:true,note});
-    db.prepare("UPDATE notes SET bookshelf_uid=?,updated_at=updated_at WHERE user=? AND note_uid=?").run(target,USER,uid);
-    return json(res,200,{ok:true,note:db.prepare('SELECT note_uid,bookshelf_uid,title,icon,updated_at FROM notes WHERE user=? AND note_uid=?').get(USER,uid)});
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const session=shelfSession(db,USER,target);
+      if(!session)throw Object.assign(new Error('目标书架不存在'),{status:404});
+      db.prepare("UPDATE notes SET bookshelf_uid=?,session=?,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=?").run(target,session,USER,uid);
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
+    return json(res,200,{ok:true,note:db.prepare('SELECT note_uid,bookshelf_uid,session,version,title,icon,updated_at FROM notes WHERE user=? AND note_uid=?').get(USER,uid)});
   });
 
   route('POST','/api/bookshelves/delete',async({req,res,USER})=>{
@@ -171,4 +219,4 @@ function installBookshelves({db,route,readBody,json}){
   });
 }
 
-module.exports={BOOKSHELF_UID,ICONS,createBookshelfUid,ensureBookshelves,installBookshelves,catalog};
+module.exports={BOOKSHELF_UID,ICONS,createBookshelfUid,createSessionId,ensureBookshelves,ensureBookshelfSessions,shelfSession,installBookshelves,catalog};

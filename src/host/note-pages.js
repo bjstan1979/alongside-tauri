@@ -204,11 +204,9 @@ export function bindNotePages(){
   const position=()=>{
     const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper||!area||!nav)return;
     const p=paper.getBoundingClientRect(),a=area.getBoundingClientRect();
-    // 滚动条（含覆盖式）与 8px 间隔。正常情况下 layout.js 已在纸面右侧预留导航轨道，
-    // min() 不会触底；Math.max(p.right+8,…) 是极端窗口下的防御兜底：至少不压进正文。
-    const scrollbar=Math.max(16,area.offsetWidth-area.clientWidth);
-    const roomRight=a.right-scrollbar-nav.offsetWidth-8;
-    nav.style.left=Math.min(innerWidth-nav.offsetWidth-8,Math.max(p.right+8,roomRight))+'px';nav.style.right='auto';
+    // The rail belongs to the visible paper, not the wider scrolling viewport.
+    const left=Math.min(innerWidth-nav.offsetWidth-8,p.right+8);
+    nav.style.left=Math.max(0,left)+'px';nav.style.right='auto';
     nav.style.top=(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2+'px';
   };
   const observer=new ResizeObserver(position);observer.observe($('.page'));

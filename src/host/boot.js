@@ -43,7 +43,11 @@ async function restorePersistentSession(){
     const data = res.ok ? await res.json() : {};
     if(data.session) setSession(data.session);
     if(data.note_uid) state.noteUid = data.note_uid;
-    else if(!data.session && local) setSession(local);
+    else if(!data.session && local){
+      setSession(local);
+      state.noteUid = state.noteUid || createNoteUid();
+      await apiFetch("/api/session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set",session:local,note_uid:state.noteUid})});
+    }
   }catch(e){
     if(legacyHtml) setSession("s-local-" + Date.now() + "-" + Math.random().toString(36).slice(2,8));
     else if(local) setSession(local);

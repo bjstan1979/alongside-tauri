@@ -26,13 +26,14 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
   await t.test('messages reject invalid roles, text and oversized metadata',async()=>{
     for(const body of [{role:'bogus',text:'x'},{role:'user',text:{}},{role:'user',text:'x'.repeat(1048577)}])assert.equal((await api('messages',body)).status,400);
     assert.equal((await api('messages',{role:'assistant',text:'x',meta:{data:'x'.repeat(65536)}})).status,413);
-    const note_uid=(await api('notes',{session:'default',title:'检索边界',content_md:'# 检索边界'})).data.note_uid;
-    assert.equal((await api('messages',{role:'user',text:'find 100% literal_a'})).status,200);
-    assert.equal((await api('messages',{role:'user',text:'ordinary'})).status,200);
+    const created=(await api('notes',{session:'default',title:'检索边界',content_md:'# 检索边界'})).data;
+    const note_uid=created.note_uid,session=created.session;
+    assert.equal((await api('messages',{session,role:'user',text:'find 100% literal_a'})).status,200);
+    assert.equal((await api('messages',{session,role:'user',text:'ordinary'})).status,200);
     assert.equal((await api('notes/search',{q:'%',note_uid})).data.messages.length,1);
     assert.equal((await api('notes/search',{q:'_',note_uid})).data.messages.length,1);
-    await api('messages',{role:'assistant',text:'归属测试：我的建议',meta:{kind:'response'}});
-    await api('messages',{role:'user',text:'归属测试：我没有这样判断'});
+    await api('messages',{session,role:'assistant',text:'归属测试：我的建议',meta:{kind:'response'}});
+    await api('messages',{session,role:'user',text:'归属测试：我没有这样判断'});
     const hits=(await api('notes/search',{q:'归属测试',note_uid})).data.messages;
     assert.deepEqual(hits.map(m=>m.role),['user','assistant']);assert.ok(hits.every(m=>Number.isInteger(m.id)));
   });
