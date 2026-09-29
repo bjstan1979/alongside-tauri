@@ -391,6 +391,42 @@ test('发酵：同一会话继承人格、专属记忆和完整角色历史，�
  assert.ok(messages[0].content.includes(require('../alongside-core.js').COMPANION_FOUNDATION));assert.match(messages[0].content,/当前同伴/);assert.match(messages[0].content,/我们的专属相处约定/);assert.doesNotMatch(JSON.stringify(messages),/不可串入的人格|别的关系记忆|用户在写一部关于记忆的小说/);h.mod.close();h.db.close();
 });
 
+test('发酵：迁移后按书架键位读取压缩视图并过滤撤回轮',async()=>{
+ const h=harness();h.db.exec(`CREATE TABLE bookshelves(user TEXT,bookshelf_uid TEXT,title TEXT);
+  CREATE TABLE context_scope_bindings(user TEXT,session TEXT,bookshelf_uid TEXT,PRIMARY KEY(user,session));
+  CREATE TABLE context_views(user TEXT,note_uid TEXT,session TEXT,version INTEGER,last_id INTEGER,messages TEXT,PRIMARY KEY(user,note_uid,session));
+  CREATE TABLE context_excluded_turns(user TEXT,note_uid TEXT,session TEXT,turn_id TEXT,created_at INTEGER,PRIMARY KEY(user,note_uid,session,turn_id));
+  ALTER TABLE notes ADD COLUMN bookshelf_uid TEXT;UPDATE notes SET bookshelf_uid='bs-current' WHERE user='owner' AND note_uid='n-1';
+  INSERT INTO bookshelves VALUES('owner','bs-current','当前同伴'),('owner','bs-other','别的同伴');
+  INSERT INTO context_scope_bindings VALUES('owner','s-1','bs-current'),('owner','s-old','bs-current');`);
+ const put=h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner',?,'user',?,?)");
+ put.run('s-1','已经进入摘要的旧原文','summarized');put.run('s-1','新的可见纠正','visible');put.run('s-1','用户明确撤回的内容','withdrawn');put.run('s-old','书架旧会话回响','old');
+ h.db.prepare('INSERT INTO context_views VALUES(?,?,?,?,?,?)').run('owner','bs-current','s-1',4,1,JSON.stringify([{role:'user',content:'【较早的阅读与讨论记忆】当前同伴摘要'}]));
+ h.db.prepare('INSERT INTO context_excluded_turns VALUES(?,?,?,?,?)').run('owner','bs-current','s-1','withdrawn',1);
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value=Date.now()+3600000;await h.tick();
+ const all=JSON.stringify(h.handlers.generateCalls[0].opts.messages),signals=JSON.parse(h.handlers.generateCalls[0].opts.messages.at(-1).content).signals;
+ assert.match(all,/当前同伴摘要/);assert.match(all,/新的可见纠正/);assert.match(all,/书架旧会话回响/);
+ assert.doesNotMatch(all,/已经进入摘要的旧原文|用户明确撤回的内容/);
+ assert.ok(signals.history.some(r=>r.text==='新的可见纠正'));assert.ok(signals.history.some(r=>r.text==='书架旧会话回响'));
+ assert.ok(!signals.history.some(r=>r.text==='用户明确撤回的内容'));
+ h.mod.close();h.db.close();
+});
+
+test('发酵：连续三次循环异常后熔断，重新保存配置后恢复',async()=>{
+ const h=harness();let attempts=0;h.handlers.generate=async()=>{attempts++;throw Error('persistent provider failure');};
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+ for(let i=0;i<3;i++){h.clock.value+=2*3600000+31*60000;await h.tick();}
+ let config=h.db.prepare('SELECT * FROM note_ferment_config WHERE note_uid=?').get('n-1');
+ assert.equal(config.enabled,0);assert.equal(config.fail_count,3);
+ assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'circuit_open');
+ h.clock.value+=2*3600000+31*60000;await h.tick();assert.equal(attempts,3);
+ h.handlers.generate=async()=>{attempts++;return {choices:[{message:{content:'{"trace":"继续","association":null}'}}]};};
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+ config=h.db.prepare('SELECT * FROM note_ferment_config WHERE note_uid=?').get('n-1');assert.equal(config.enabled,1);assert.equal(config.fail_count,0);
+ h.clock.value+=4*3600000+31*60000;await h.tick();assert.equal(attempts,4);
+ h.mod.close();h.db.close();
+});
+
 test('发酵：作者归属由消息角色决定，核对可修正文措辞但不能改原文和角色',async()=>{
  const h=harness();h.db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES('owner','s-1','assistant','我把这个角色的行为解释为购买全能感。','a')").run();
  h.handlers.generate=async(u,o)=>{const input=JSON.parse(o.messages.at(-1).content),q=input.quotes.find(q=>q.speaker==='agent');assert.ok(q);assert.ok(input.quotes.some(q=>q.speaker==='unknown'));return {choices:[{message:{content:JSON.stringify({trace:'你是否仍有这个判断',association:{title:'你的判断',body:'你把这个角色解释为购买全能感。',old_source_id:q.id,source_role:'human'}})}}]};};

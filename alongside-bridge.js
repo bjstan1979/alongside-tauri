@@ -794,7 +794,11 @@ const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
 const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   writeWake:(t,r,text,at)=>{
-    const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=? AND (session=? OR EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=notes.user AND b.note_uid=notes.note_uid AND b.session=?))').get(t.user,t.note_uid,t.origin_session,t.origin_session);
+    const n=db.prepare(`SELECT * FROM notes WHERE user=? AND note_uid=? AND (
+      session=? OR EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=notes.user AND b.note_uid=notes.note_uid AND b.session=?)
+      OR EXISTS(SELECT 1 FROM context_scope_bindings b JOIN bookshelves sh ON sh.user=b.user AND sh.bookshelf_uid=b.bookshelf_uid
+        WHERE b.user=notes.user AND b.session=? AND sh.bookshelf_uid=notes.bookshelf_uid)
+    )`).get(t.user,t.note_uid,t.origin_session,t.origin_session,t.origin_session);
     if(!n)throw Object.assign(new Error('原笔记或会话已变化。'),{status:409});
     const p=db.prepare('SELECT p.name FROM notes n JOIN bookshelf_profiles p ON p.user=n.user AND p.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(t.user,t.note_uid);
     return pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at);

@@ -45,8 +45,10 @@ function createContextStore(db){
       db.prepare('INSERT INTO context_archives VALUES(?,?,?,?,?,?)').run(id,user,uid,scope,body,Date.now());return id;
     },
     read(user,uid,scope,id,offset=0,aliasShelfUid=null){
-      const ownership=aliasShelfUid?`AND (${ownedByScope('ca',aliasShelfUid)})`:'AND ca.note_uid=?';
-      const row=db.prepare(`SELECT ca.body FROM context_archives ca WHERE ca.id=? AND ca.user=? AND ca.scope=? ${ownership} AND ca.id NOT IN (SELECT id FROM context_revoked_archives)`).get(id,user,scope,...(aliasShelfUid?[aliasShelfUid,aliasShelfUid]:[uid]));if(!row)bad('回查记录不存在或不属于本次讨论。',404);
+      const ownership=aliasShelfUid
+        ?'AND (ca.note_uid=? OR ca.note_uid=? OR EXISTS (SELECT 1 FROM notes owned_n WHERE owned_n.user=ca.user AND owned_n.bookshelf_uid=? AND owned_n.note_uid=ca.note_uid))'
+        :'AND ca.note_uid=?';
+      const row=db.prepare(`SELECT ca.body FROM context_archives ca WHERE ca.id=? AND ca.user=? AND ca.scope=? ${ownership} AND ca.id NOT IN (SELECT id FROM context_revoked_archives)`).get(id,user,scope,...(aliasShelfUid?[aliasShelfUid,uid,aliasShelfUid]:[uid]));if(!row)bad('回查记录不存在或不属于本次讨论。',404);
       if(!Number.isSafeInteger(offset)||offset<0||offset>row.body.length)bad('回查位置无效。');
       const source_spans=[];let start=1;
       for(const [message_index,m] of JSON.parse(row.body).entries()){

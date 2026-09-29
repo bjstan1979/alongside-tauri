@@ -217,7 +217,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
         ensure();
         if(!cp.pending&&!cp.final){
         const reduced=await compact({messages,mode:'segments',tools:availableTools(t),maxOutput:t.max_output_tokens,ensure,
-          archive:async selected=>contextStore.archive(t.user,t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,selected),
+          archive:async selected=>contextStore.archive(t.user,t.execution_mode==='wake'?(snap.note.bookshelf_uid||t.note_uid):t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,selected),
           onSummaryError:details=>log('context-summary',JSON.stringify(details)),
           summarize:async (input,{maxTokens=SUMMARY_TOKENS}={})=>{
             if(rounds>=t.max_rounds-1)bad('整理阅读记忆需要额外模型调用，剩余轮数不足；进度已保留。');
@@ -273,11 +273,14 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
               cp.wakeDraft=a.text.trim();result={ok:true,staged:!!cp.wakeDraft,notice:cp.wakeDraft?'本轮待写内容已更新；任务成功后追加到固定专属页。失败或停止不落笔，不修改用户页、不翻页。':'已取消本轮待写内容，专属页未改动。'};
             }
             else if(name==='task_status'&&t.execution_mode==='wake'){
-              const fake={};internalBodies.set(fake,{note_uid:t.note_uid,session:t.origin_session,action:a.action,options:a.options});
+              const fake={};internalBodies.set(fake,{note_uid:t.note_uid,session:t.origin_session,action:a.action,options:a.options,internal:true});
               if(!['list','get'].includes(a.action))bad('唤醒时只读任务状态。');
               result=await handlers.get('POST /agent')({USER:t.user,req:fake,res:{}});
             }
-            else if(name==='read_context')result=contextStore.read(t.user,t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,a.id,a.offset??0);
+            else if(name==='read_context'){
+              const wakeShelf=t.execution_mode==='wake'?snap.note.bookshelf_uid:null;
+              result=contextStore.read(t.user,t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,a.id,a.offset??0,wakeShelf);
+            }
             else if(name==='read_note'){const start=a.offset??0;if(!Number.isInteger(start)||start<0||start>snap.note.content_md.length)bad('笔记读取位置无效。');result={...snap.note,content_md:snap.note.content_md.slice(start,start+24000),next:start+24000<snap.note.content_md.length?start+24000:null,agreement:snap.agreement};}
             else if(name==='read_previous'){const start=a.offset??0;if(!Number.isInteger(start)||start<0)bad('读取位置无效。');result=snap.previous?{...snap.previous,report:snap.previous.report.slice(start,start+24000),next:start+24000<snap.previous.report.length?start+24000:null}:{notice:'这是第一次执行，没有上次成果。'};}
             else if(name==='read_reference'){
@@ -416,7 +419,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   // Agent and form share the exact validation, CAS and scheduler operations.
   // Scope comes from the host, not model-supplied user/session identifiers.
   reg('POST','/agent',async({USER,req,res})=>{
-    const b=await readTaskBody(req);companion.owner(USER,b.note_uid,b.session);
+    const b=await readTaskBody(req);companion.owner(USER,b.note_uid,b.session,internalBodies.has(req)&&b.internal===true);
     const actions={list:['GET',''],get:['GET','/run'],create:['POST',''],edit:['POST','/edit'],run:['POST','/run'],pause:['POST','/pause'],cancel:['POST','/cancel'],archive:['POST','/archive']};
     if(!Object.hasOwn(actions,b.action))bad('任务操作无效。');
     const [method,suffix]=actions[b.action],a=b.options&&typeof b.options==='object'&&!Array.isArray(b.options)?{...b.options}:{};

@@ -17,7 +17,7 @@ const parse=s=>JSON.parse(s||'null');
 const stripThink=s=>String(s||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
 // Shared by generation and its final check: an invitation to inquiry, with evidence intact.
 const EXPLORATION_RULE='共同探索的基调：从一段具体经历或变化出发，把事实、暂时猜想、理论参考分清。理论只是一种可能的解释工具，要看适用边界，不能用“投射/依赖/自恋/控制”等标签代替理解；训练中学来的说法不是不可推翻的真理，后来的可核验证据可以修正它。既不预设关系中的新现象不可能发生，也不把体验强烈或自我描述当成涌现已被证明。允许几种因素共存、程度变化或暂时无法命名，避免反复逼问“真诚还是讨好”“接纳还是自恋”的二选一。证据明确处直接说清，不为凑不确定性而制造假平衡。需要时指出哪一种自然发生的后续表现会支持或削弱猜想，邀请用户补充自己的体验；不要安排实验、要求证明关系或每次都套同一种提问句式。正文不用q/w来源编号，来源由界面单独显示。没有新材料时可以暂存问题，不必每天重新怀疑同一件事。';
-const DAY=86400000,OFFLINE_MS=30*60000,PUBLISH_GAP=DAY,CYCLES_PER_DAY=3,QUEUE_CAP=5;
+const DAY=86400000,OFFLINE_MS=30*60000,PUBLISH_GAP=DAY,CYCLES_PER_DAY=3,QUEUE_CAP=5,MAX_CONSECUTIVE_FAILURES=3;
 // Only paired inline decoration is ignored; wording, punctuation and whitespace remain exact.
 function visibleSource(raw){
   const omitted=new Set();
@@ -86,7 +86,12 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
   if(!db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='session'))return {close(){},tick:async()=>{}};
   let active=null,closed=false;
   const cfg=(u,uid)=>db.prepare('SELECT * FROM note_ferment_config WHERE user=? AND note_uid=?').get(u,uid);
-  const note=(u,uid)=>uid?db.prepare('SELECT note_uid,title,session,updated_at FROM notes WHERE user=? AND note_uid=?').get(u,uid):undefined;
+  const note=(u,uid)=>{
+    if(!uid)return undefined;
+    const noteHasShelfUid=db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='bookshelf_uid');
+    const noteColumns=noteHasShelfUid?'note_uid,bookshelf_uid,title,session,updated_at':'note_uid,title,session,updated_at';
+    return db.prepare(`SELECT ${noteColumns} FROM notes WHERE user=? AND note_uid=?`).get(u,uid);
+  };
   // 只从本轮轮到的页读取 1200 字；游标跨天递增，避免每日配额重置后永远只读开头几段。
   const noteWindow=(u,n,cursor)=>{
     const hasPages=!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get();
@@ -255,7 +260,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     if(!generate)return;
     const c=db.prepare('SELECT * FROM note_ferment_config WHERE enabled=1 ORDER BY COALESCE(last_cycle_at,0)').all().find(candidate=>{
       const n=note(candidate.user,candidate.note_uid);
-      return n&&nextCycleAt(candidate,n,at)<=at&&connected(candidate.user);
+      return n&&candidate.fail_count<MAX_CONSECUTIVE_FAILURES&&nextCycleAt(candidate,n,at)<=at&&connected(candidate.user);
     });
     if(!c)return;
     active={user:c.user,note_uid:c.note_uid};
@@ -264,8 +269,10 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
       const result=await cycle(config,at);
       if(result)recordRun(config,at,result.outcome);
     }catch(e){console.error('[ferment] 循环失败',e?.message||e);
-      db.prepare('UPDATE note_ferment_config SET last_cycle_at=?,fail_count=fail_count+1 WHERE user=? AND note_uid=?').run(at,c.user,c.note_uid);
-      recordRun(c,at,'failed');
+      const failCount=(Number(c.fail_count)||0)+1;
+      db.prepare('UPDATE note_ferment_config SET last_cycle_at=?,fail_count=?,enabled=? WHERE user=? AND note_uid=?')
+        .run(at,failCount,failCount>=MAX_CONSECUTIVE_FAILURES?0:1,c.user,c.note_uid);
+      recordRun(c,at,failCount>=MAX_CONSECUTIVE_FAILURES?'circuit_open':'failed');
     }finally{active=null;}
   }
   const cyclesDayReset=(c,at)=>{const day=new Date(at).toISOString().slice(0,10);

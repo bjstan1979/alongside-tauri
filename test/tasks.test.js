@@ -406,6 +406,26 @@ test('archived-session wake continues its original history after a fresh convers
   assert.equal(f.db.prepare("SELECT text FROM messages WHERE role='assistant' AND session='alice-session'").get().text,'旧会话的定时回应');
 });
 
+test('archived shelf-session wake supports internal status and shelf-keyed context',async t=>{
+  let round=0;
+  const f=fixture(t,{mainSession:true,generate:async()=>{
+    ++round;
+    if(round===1)return calls({name:'task_status',args:{action:'list'}});
+    if(round===2)return calls({name:'read_context',args:{id:'ctx-shelf'}});
+    return final('旧会话唤醒完成');
+  }});
+  f.db.exec(`CREATE TABLE bookshelves(user TEXT,bookshelf_uid TEXT,title TEXT);
+    INSERT INTO bookshelves VALUES('alice','alice-shelf','当前同伴');
+    INSERT OR IGNORE INTO context_scope_bindings VALUES('alice','alice-session','alice-shelf');
+    INSERT INTO context_archives(id,user,note_uid,scope,body,created_at) VALUES('ctx-shelf','alice','alice-shelf','chat:alice-session','[]',1);`);
+  const a=await f.create({execution_mode:'wake'});
+  f.db.prepare("UPDATE notes SET session='fresh-session' WHERE user='alice' AND note_uid='alice-note'").run();
+  await f.worker.tick();
+  const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(run.status,'completed',run.error);
+  assert.equal(f.db.prepare("SELECT text FROM messages WHERE role='assistant' AND session='alice-session' AND text<>'' ORDER BY id DESC").get().text,'旧会话唤醒完成');
+});
+
 test('wake uses bounded role-labelled segment summaries with the raised output budget',async t=>{
   let summaries=0;
   const f=fixture(t,{mainSession:true,generate:async(_u,b)=>{

@@ -98,8 +98,13 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     const waking=await page.evaluate(()=>executeToolCall({id:'wake-check',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'原会话唤醒',instruction:'延续同一会话，看看任务状态',execution_mode:'wake',web:false}})}}));assert.ok(waking.ok,JSON.stringify(waking));
     assert.equal((await api('tasks/run?id='+waking.run_id)).data.status,'queued');
     await page.evaluate(()=>toolNewNote('另一本笔记'));await page.evaluate(()=>toolSaveNote(null,true));const otherUid=await page.evaluate(()=>state.noteUid);
-    await api('tasks/foreground',{...gate,action:'release'});await page.close();
+    const wakeNote=(await api('notes/get',{note_uid:uid})).data.note;
+    const renewed='s-archived-wake-session-0001';
+    assert.equal((await api('session',{action:'restart',note_uid:uid,session,expected_version:wakeNote.version,next_session:renewed})).status,200);
+    await api('tasks/foreground',{...gate,session:renewed,action:'release'});await page.close();
     await until(async()=>(await api('tasks/run?id='+waking.run_id)).data.status==='completed');
+    const shelves=(await api('bookshelves')).data.bookshelves,wakeShelf=shelves.find(s=>s.notes.some(n=>n.note_uid===uid));
+    assert.equal((await api('bookshelves/session',{bookshelf_uid:wakeShelf.bookshelf_uid,session,expected_version:wakeShelf.version})).status,200);
     page=await openPage();assert.equal(await page.evaluate(()=>state.noteUid),otherUid);assert.ok((await page.locator('#bThread').innerText()).includes('沿着同一会话'));
     await page.evaluate(uid=>toolLoadNote(uid),uid);assert.equal(await page.evaluate(()=>state.session),session);await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('沿着同一会话'));
     const replies=(await api('tasks/replies?note_uid='+uid+'&session='+session)).data.messages;assert.equal(replies.length,1);assert.equal(await page.locator('[data-source-message="'+replies[0].id+'"]').count(),1);
