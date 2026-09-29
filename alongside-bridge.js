@@ -477,9 +477,7 @@ function deleteNote(USER, { note_uid, id }){
   db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare('DELETE FROM note_pages WHERE note_uid=? AND user=?').run(String(note_uid),USER);
-  const disposable=db.prepare('SELECT reference_id FROM note_references WHERE user=? AND note_uid=? AND shared=0').all(USER,String(note_uid));
-  for(const table of ['note_references','task_runs','planned_tasks','task_notifications','task_preferences','context_views','context_bindings','context_excluded_turns'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
-  for(const {reference_id} of disposable)db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL AND NOT EXISTS (SELECT 1 FROM note_references WHERE reference_id=reference_assets.id)').run(reference_id,USER);
+  for(const table of ['task_runs','planned_tasks','task_notifications','task_preferences','context_views','context_bindings','context_excluded_turns'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
   db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
   log("笔记删除 " + (note_uid || ("id=" + id)), "by", USER);

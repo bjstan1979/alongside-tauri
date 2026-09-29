@@ -157,8 +157,8 @@ test('uncertain summarizer response requires confirmation and does not replay on
 });
 function fixture(t,options={}){
   const db=new DatabaseSync(':memory:'),routes=new Map();let clock=1_800_000_000_000,worker;
-  db.exec(`CREATE TABLE notes(note_uid TEXT,user TEXT,title TEXT,content_md TEXT,version INTEGER);
-    INSERT INTO notes VALUES('alice-note','alice','原笔记','固定正文',3),('bob-note','bob','私密','不能读取',1);
+  db.exec(`CREATE TABLE notes(note_uid TEXT,user TEXT,bookshelf_uid TEXT,title TEXT,content_md TEXT,version INTEGER);
+    INSERT INTO notes VALUES('alice-note','alice','alice-shelf','原笔记','固定正文',3),('bob-note','bob','bob-shelf','私密','不能读取',1);
     CREATE TABLE companion_profiles(user TEXT,note_uid TEXT,name TEXT,persona TEXT);
     CREATE TABLE note_agreements(user TEXT,note_uid TEXT,audience TEXT,intent TEXT,preserve TEXT,next_step TEXT);`);
   const shared={db,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async req=>JSON.stringify(req),json:(res,status,data)=>({status,data})};

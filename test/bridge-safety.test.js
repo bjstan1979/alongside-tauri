@@ -60,7 +60,10 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
       INSERT INTO context_views VALUES('owner','delete-me','session-delete',1,0,'[]');
       INSERT INTO context_bindings VALUES('owner','session-delete','delete-me');
       INSERT INTO reference_assets(id,user,name,kind,mime,size,original) VALUES('unused','owner','a','md','text/plain',1,X'61'),('shared','owner','b','md','text/plain',1,X'62');
-      INSERT INTO note_references(user,note_uid,reference_id,shared) VALUES('owner','delete-me','unused',0),('owner','delete-me','shared',1),('alice','delete-me','other-user',0);
+      INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id,shared)
+        VALUES('owner','delete-me',(SELECT bookshelf_uid FROM notes WHERE user='owner' AND note_uid='delete-me'),'unused',0),
+              ('owner','delete-me',(SELECT bookshelf_uid FROM notes WHERE user='owner' AND note_uid='delete-me'),'shared',1),
+              ('alice','delete-me','alice-shelf','other-user',0);
       INSERT INTO planned_tasks(id,user,note_uid,title,instruction,reference_ids,model,effort,web,created_at,paused) VALUES('t','owner','delete-me','t','t','[]','model','',0,0,1);
       INSERT INTO task_runs(id,task_id,user,note_uid,status,due_at,created_at,task_config) VALUES('r','t','owner','delete-me','running',0,0,'{}');`);
     assert.equal((await api('notes?q='+encodeURIComponent('%'))).data.notes.length,1);
@@ -70,8 +73,9 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
     assert.equal(db.prepare("SELECT count(*) n FROM notes WHERE note_uid='delete-me'").get().n,1);
     assert.equal(db.prepare("SELECT count(*) n FROM note_revisions WHERE note_uid='delete-me'").get().n,1);
     db.exec('DROP TRIGGER deletion_failure');assert.equal((await api('notes/delete',{note_uid:'delete-me'})).status,200);
-    for(const table of ['notes','note_revisions','note_agreements','note_references','planned_tasks','task_runs','context_views','context_bindings'])assert.equal(db.prepare('SELECT count(*) n FROM '+table+" WHERE user='owner' AND note_uid='delete-me'").get().n,0,table);
-    assert.equal(db.prepare("SELECT count(*) n FROM reference_assets WHERE id='unused'").get().n,0);
+    for(const table of ['notes','note_revisions','note_agreements','planned_tasks','task_runs','context_views','context_bindings'])assert.equal(db.prepare('SELECT count(*) n FROM '+table+" WHERE user='owner' AND note_uid='delete-me'").get().n,0,table);
+    assert.equal(db.prepare("SELECT count(*) n FROM note_references WHERE user='owner' AND reference_id IN ('unused','shared')").get().n,2,'note deletion preserves the shelf library');
+    assert.equal(db.prepare("SELECT count(*) n FROM reference_assets WHERE id='unused'").get().n,1);
     assert.equal(db.prepare("SELECT count(*) n FROM reference_assets WHERE id='shared'").get().n,1);
     assert.equal(db.prepare("SELECT count(*) n FROM note_references WHERE user='alice'").get().n,1);
   });

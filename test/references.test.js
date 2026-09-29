@@ -6,7 +6,8 @@ const {zip,epubEntries,PNG}=require('../docs/reference-fixtures.cjs');
 const {pdfFixture}=require('../docs/pdf-fixture.cjs');
 const document={title:'共读',chapters:[{title:'第一章',blocks:[{type:'h1',text:'第一章'},{type:'p',text:'读书不是赶路'},{type:'p',text:'下一段'}]},{title:'第二章',blocks:[{type:'p',text:'另一个章节'}]}]};
 function fixture(t){
-  const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec('CREATE TABLE notes(note_uid TEXT,user TEXT);INSERT INTO notes VALUES(\'alice-note\',\'alice\'),(\'bob-note\',\'bob\')');
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec(`CREATE TABLE notes(note_uid TEXT,user TEXT,bookshelf_uid TEXT);
+    INSERT INTO notes VALUES('alice-note','alice','alice-shelf'),('alice-topic','alice','alice-shelf'),('alice-other','alice','other-shelf'),('bob-note','bob','bob-shelf')`);
   const routes=new Map();installReferences({db,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async req=>JSON.stringify(req),json:(res,status,data)=>({status,data})});
   const api=(method,path,body={},USER='alice')=>{const u=new URL('http://test/api/references'+path),res={writeHead(status,headers){this.status=status;this.headers=headers;},end(bytes){return {status:this.status,headers:this.headers,bytes};}};return routes.get(method+' '+u.pathname)({USER,u,req:body,res});};
   const upload=()=>api('POST','/upload',{note_uid:'alice-note',name:'书.md',kind:'md',data:Buffer.from('原文').toString('base64'),document});return {db,api,upload};
@@ -14,6 +15,8 @@ function fixture(t){
 test('private reference storage, explicit sharing, tenant isolation and paged reading',async t=>{
   const {api,upload}=fixture(t),up=await upload();assert.equal(up.status,200);const id=up.data.reference.id;
   assert.equal((await api('GET','?note_uid=alice-note')).data.references[0].shared,false);
+  assert.equal((await api('GET','?note_uid=alice-topic')).data.references.length,1,'same-shelf notes share the library');
+  assert.equal((await api('GET','?note_uid=alice-other')).data.references.length,0,'other shelves stay isolated');
   assert.equal((await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1')).status,404);
   for(const path of ['/read?id='+id,'/document?id='+id,'/image?id='+id])assert.equal((await api('GET',path,{},'bob')).status,404);
   assert.deepEqual((await api('GET','/document?id='+id)).data.document,document);
@@ -32,6 +35,26 @@ test('private reference storage, explicit sharing, tenant isolation and paged re
   assert.equal((await api('GET','/read?id='+id)).status,200,'historical source remains readable');
   assert.deepEqual((await api('GET','/document?id='+id)).data.document,document);
   assert.equal((await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1')).status,404,'removed material not agent-readable');
+});
+test('legacy note links migrate and merge into one shelf library',async t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  db.exec(`CREATE TABLE notes(note_uid TEXT,user TEXT,bookshelf_uid TEXT);
+    INSERT INTO notes VALUES('a','alice','shelf'),('b','alice','shelf'),('other','alice','other-shelf');
+    CREATE TABLE reference_assets(id TEXT PRIMARY KEY,user TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,original BLOB NOT NULL,document TEXT,created_at TEXT);
+    CREATE TABLE note_references(user TEXT NOT NULL,note_uid TEXT NOT NULL,reference_id TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,chapter INTEGER NOT NULL DEFAULT 0,block INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid,reference_id));
+    INSERT INTO reference_assets VALUES('ref','alice','旧书','md','text/markdown',2,X'61','{"title":"旧书","chapters":[{"title":"章","blocks":[{"type":"p","text":"旧文"}]}]}',NULL);
+    INSERT INTO note_references(user,note_uid,reference_id,shared,chapter,block) VALUES
+      ('alice','a','ref',0,0,0),('alice','b','ref',1,1,0);`);
+  const routes=new Map();installReferences({db,route:(m,p,h)=>routes.set(m+' '+p,h),readBody:async req=>JSON.stringify(req),json:(_r,status,data)=>({status,data})});
+  const row=db.prepare('SELECT * FROM note_references WHERE reference_id=?').get('ref');
+  assert.equal(row.bookshelf_uid,'shelf');
+  assert.equal(row.note_uid,'a');
+  assert.equal(row.shared,1);
+  assert.deepEqual([row.chapter,row.block],[1,0]);
+  const call=async note=>routes.get('GET /api/references')({USER:'alice',u:new URL('http://test/api/references?note_uid='+note),res:{},req:{}});
+  assert.equal((await call('a')).data.references.length,1);
+  assert.equal((await call('b')).data.references.length,1);
+  assert.equal((await call('other')).data.references.length,0);
 });
 test('full human document does not change bounded agent reads',async t=>{
   const {api}=fixture(t),full={title:'长资料',chapters:[{title:'全文',blocks:Array.from({length:250},(_,i)=>({type:'p',text:'段落 '+i}))}]};

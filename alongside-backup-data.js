@@ -52,7 +52,7 @@ function inspectDB(file){
   try{
     if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')throw Error('数据库完整性校验失败');
     if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notes'").get())throw Error('不是并肩笔记数据库');
-    return Object.fromEntries(['notes','bookshelves','bookshelf_profiles','bookshelf_memories','note_pages','messages','note_revisions','reference_assets','note_references','companion_profiles','companion_memories','note_agreements','context_archives','context_views','planned_tasks','task_runs'].filter(t=>db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t)).map(t=>[t,db.prepare('SELECT count(*) AS n FROM '+t).get().n]));
+    return Object.fromEntries(['notes','bookshelves','bookshelf_profiles','bookshelf_memories','bookshelf_session_owners','bookshelf_title_markers','note_pages','messages','note_revisions','reference_assets','note_references','companion_profiles','companion_memories','note_agreements','context_archives','context_views','planned_tasks','task_runs'].filter(t=>db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t)).map(t=>[t,db.prepare('SELECT count(*) AS n FROM '+t).get().n]));
   }finally{db.close();}
 }
 function verify(dir){

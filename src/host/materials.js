@@ -129,7 +129,7 @@ function renderTasks(){
   const unread=runs.filter(r=>r.status==='completed'&&!r.seen).length;
   $('#taskUnread').textContent=unread?String(unread):'';
   $('#referencesBtn').classList.toggle('has-task-results',unread>0);
-  $('#referencesBtn').title=unread?'资料与任务 · '+unread+' 份新成果':tr('这篇的资料与任务');
+  $('#referencesBtn').title=unread?'资料与任务 · '+unread+' 份新成果':tr('这本书架的资料与任务');
   $('#agreementTaskCount').textContent=tasks.filter(t=>!t.archived).length+' 个任务 →';
   renderFermentSection(box);
 }

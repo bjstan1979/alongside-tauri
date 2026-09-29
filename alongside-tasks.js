@@ -104,7 +104,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   if(!db.prepare('PRAGMA table_info(task_runs)').all().some(c=>c.name==='dispatch_actor'))db.exec("ALTER TABLE task_runs ADD COLUMN dispatch_actor TEXT NOT NULL DEFAULT 'user'");
   let active=null,closed=false,foreground=0,lastTick=now(),firstTick=true;
   const wakeReadyAt=now()+(interval?20000:0); // Let existing browser heartbeats rejoin after restart.
-  const note=(user,uid)=>{const n=db.prepare('SELECT note_uid,title,content_md,version FROM notes WHERE user=? AND note_uid=?').get(user,uid);if(!n)bad('笔记不存在，请先保存笔记。',404);if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get())n.content_md=[n.content_md,...db.prepare('SELECT content_md FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(user,uid).map(p=>p.content_md)].join('\n\n---\n\n');return n;};
+  const note=(user,uid)=>{const n=db.prepare('SELECT note_uid,bookshelf_uid,title,content_md,version FROM notes WHERE user=? AND note_uid=?').get(user,uid);if(!n)bad('笔记不存在，请先保存笔记。',404);if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get())n.content_md=[n.content_md,...db.prepare('SELECT content_md FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(user,uid).map(p=>p.content_md)].join('\n\n---\n\n');return n;};
   const task=(user,tid)=>{const t=db.prepare('SELECT * FROM planned_tasks WHERE user=? AND id=?').get(user,tid);if(!t)bad('任务不存在。',404);return t;};
   const run=(user,rid)=>{const r=db.prepare('SELECT * FROM task_runs WHERE user=? AND id=?').get(user,rid);if(!r)bad('执行记录不存在。',404);return r;};
   const config=t=>({...t,schedule:typeof t.schedule==='string'?parse(t.schedule):t.schedule||normalizeSchedule(),reference_ids:typeof t.reference_ids==='string'?parse(t.reference_ids):t.reference_ids});
@@ -148,12 +148,12 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     if(t.execution_mode==='wake'){
       // Main-session wakes can revisit the note's shared library on demand;
       // never copy an entire book library into a checkpoint or the prompt.
-      const refs=db.prepare('SELECT a.id,a.name,a.kind FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? AND (n.shared=1 OR a.id IN (SELECT value FROM json_each(?)))').all(t.user,t.note_uid,JSON.stringify(ids)).map(r=>({...r,lazy:true}));
+      const refs=db.prepare('SELECT a.id,a.name,a.kind FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.bookshelf_uid=? AND (n.shared=1 OR a.id IN (SELECT value FROM json_each(?)))').all(t.user,n.bookshelf_uid,JSON.stringify(ids)).map(r=>({...r,lazy:true}));
       const agreement=db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(t.user,t.note_uid)||{};
       return {note:n,agreement,refs,previous:null};
     }
     for(const rid of ids){
-      const linked=db.prepare('SELECT 1 FROM note_references WHERE reference_id=? AND user=? AND note_uid=?').get(rid,t.user,t.note_uid);
+      const linked=db.prepare('SELECT 1 FROM note_references WHERE reference_id=? AND user=? AND bookshelf_uid=?').get(rid,t.user,n.bookshelf_uid);
       const parent=t.parent_run_id?run(t.user,t.parent_run_id):null;
       const inherited=parent?.note_uid===t.note_uid&&(parent.reference_id===rid||parse(parent.snapshot_meta)?.reference_ids?.includes(rid));
       const r=linked||inherited?db.prepare('SELECT * FROM reference_assets WHERE id=? AND user=?').get(rid,t.user):null;
@@ -172,7 +172,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     if(used+bytes.length+Buffer.byteLength(document)>256*1024*1024)bad('资料空间已满，报告保留在执行记录中。',413);
     const rid=id('ref');
     db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,origin_task_run) VALUES(?,?,?,?,?,?,?,?,?)').run(rid,t.user,t.title+'.md','md','text/markdown',bytes.length,bytes,document,r.id);
-    db.prepare('INSERT INTO note_references(user,note_uid,reference_id,shared) VALUES(?,?,?,1)').run(t.user,t.note_uid,rid);
+    db.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id,shared) VALUES(?,?,?,?,1)').run(t.user,t.note_uid,note(t.user,t.note_uid).bookshelf_uid,rid);
     return rid;
   }
   async function execute(t,r,ctrl){
@@ -282,7 +282,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
             else if(name==='read_previous'){const start=a.offset??0;if(!Number.isInteger(start)||start<0)bad('读取位置无效。');result=snap.previous?{...snap.previous,report:snap.previous.report.slice(start,start+24000),next:start+24000<snap.previous.report.length?start+24000:null}:{notice:'这是第一次执行，没有上次成果。'};}
             else if(name==='read_reference'){
               let ref=snap.refs.find(x=>x.id===a.id);if(!ref)bad('资料未授权给本任务。');
-              if(ref.lazy){const live=db.prepare('SELECT a.* FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE a.id=? AND a.user=? AND n.note_uid=? AND (n.shared=1 OR a.id IN (SELECT value FROM json_each(?)))').get(ref.id,t.user,t.note_uid,JSON.stringify(t.reference_ids));if(!live)bad('资料已不再向本篇讨论开放。',404);ref={...ref,document:parse(live.document),...(live.kind==='image'?{image:'data:'+live.mime+';base64,'+Buffer.from(live.original).toString('base64')}:{})};}
+              if(ref.lazy){const live=db.prepare('SELECT a.* FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE a.id=? AND a.user=? AND n.bookshelf_uid=? AND (n.shared=1 OR a.id IN (SELECT value FROM json_each(?)))').get(ref.id,t.user,snap.note.bookshelf_uid,JSON.stringify(t.reference_ids));if(!live)bad('资料已不再向本书架讨论开放。',404);ref={...ref,document:parse(live.document),...(live.kind==='image'?{image:'data:'+live.mime+';base64,'+Buffer.from(live.original).toString('base64')}:{})};}
               if(ref.image)result={image:ref.image,text:'已读取图片 '+ref.name};
               else {const ci=a.chapter??0,start=a.offset??0,c=ref.document.chapters[ci];if(!Number.isInteger(ci)||!c||!Number.isInteger(start)||start<0||start>=c.blocks.length)bad('章节或段落位置无效。');let chars=0,blocks=[];for(let i=start;i<c.blocks.length&&blocks.length<40;i++){if(chars+c.blocks[i].text.length>24000&&blocks.length)break;blocks.push({index:i,...c.blocks[i]});chars+=c.blocks[i].text.length;}result={id:ref.id,chapter:ci,title:c.title,blocks,next:start+blocks.length<c.blocks.length?start+blocks.length:null};}
               if(ref.kind==='pdf'){result.page=(a.chapter??0)+1;result.notice='本次后台任务只读取了PDF提取文字，没有读取原页图像；扫描页、图表需要在聊天中按页看图。';}
@@ -291,7 +291,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
             }else if(name==='search_references'){
               if(typeof a.query!=='string'||!a.query.trim()||a.query.length>200)bad('搜索词无效。');result={matches:[]};
               for(const ref of snap.refs){
-                const document=ref.lazy?parse(db.prepare('SELECT a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE a.id=? AND a.user=? AND n.note_uid=? AND (n.shared=1 OR a.id IN (SELECT value FROM json_each(?)))').get(ref.id,t.user,t.note_uid,JSON.stringify(t.reference_ids))?.document):ref.document;
+                const document=ref.lazy?parse(db.prepare('SELECT a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE a.id=? AND a.user=? AND n.bookshelf_uid=? AND (n.shared=1 OR a.id IN (SELECT value FROM json_each(?)))').get(ref.id,t.user,snap.note.bookshelf_uid,JSON.stringify(t.reference_ids))?.document):ref.document;
                 for(const [ci,c]of(document?.chapters||[]).entries())for(const [bi,b]of c.blocks.entries()){const at=b.text.toLowerCase().indexOf(a.query.toLowerCase());if(at>=0&&result.matches.length<20)result.matches.push({id:ref.id,chapter:ci,block:bi,text:b.text.slice(Math.max(0,at-100),at+400)});}
                 if(result.matches.length>=20)break;
               }
@@ -368,7 +368,8 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     const parentId=previous?.parent_run_id||b.parent_run_id||null,parent=parentId?run(USER,parentId):null;
     if(parent&&(parent.note_uid!==b.note_uid||parent.status!=='completed'))bad('只能从这篇笔记已完成的成果继续研究。',404);
     if(parent&&!b.reference_ids.includes(parent.reference_id))bad('继续研究需保留所依据的成果资料。');
-    for(const rid of b.reference_ids){const inherited=parent&&(parent.reference_id===rid||parse(parent.snapshot_meta)?.reference_ids?.includes(rid));if(!db.prepare('SELECT 1 FROM reference_assets WHERE user=? AND id=?').get(USER,rid)||!inherited&&!db.prepare('SELECT 1 FROM note_references WHERE user=? AND note_uid=? AND reference_id=?').get(USER,b.note_uid,rid))bad('任务资料不存在或不属于这篇笔记。',404);}
+    const shelf=note(USER,b.note_uid).bookshelf_uid;
+    for(const rid of b.reference_ids){const inherited=parent&&(parent.reference_id===rid||parse(parent.snapshot_meta)?.reference_ids?.includes(rid));if(!db.prepare('SELECT 1 FROM reference_assets WHERE user=? AND id=?').get(USER,rid)||!inherited&&!db.prepare('SELECT 1 FROM note_references WHERE user=? AND bookshelf_uid=? AND reference_id=?').get(USER,shelf,rid))bad('任务资料不存在或不属于这个书架。',404);}
     return {id:previous?.id||id('task'),user:USER,note_uid:b.note_uid,title:b.title.trim(),instruction:b.instruction.trim(),reference_ids:JSON.stringify([...new Set(b.reference_ids)]),model:b.model,effort:b.effort||'',web:b.web?1:0,created_at:previous?.created_at||now(),version:previous?previous.version+1:1,schedule:JSON.stringify(schedule),paused:previous?.paused||0,next_due:schedule.kind==='once'?null:nextOccurrence(schedule,now()),parent_run_id:parentId,budget_ms,max_rounds,max_output_tokens,execution_mode,notify:execution_mode==='wake'?0:+notify,origin_session,wake_by:b.created_by==='agent'?'agent':'user',created_by:previous?.created_by||(b.created_by==='agent'?'agent':'user')};
   }
   reg('POST','',async({USER,req})=>{

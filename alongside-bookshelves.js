@@ -372,11 +372,16 @@ function installBookshelves({db,route,readBody,json}){
     if(row.version!==b.expected_version)return bad(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:row});
     db.exec('BEGIN IMMEDIATE');
     try{
+      const disposable=db.prepare(`SELECT n.reference_id FROM note_references n
+        LEFT JOIN reference_assets a ON a.id=n.reference_id AND a.user=n.user
+        WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=0 AND coalesce(a.retained,0)=0 AND a.origin_task_run IS NULL`).all(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_profiles WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
+      db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_session_owners WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_title_markers WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelves WHERE user=? AND bookshelf_uid=? AND version=?').run(USER,b.bookshelf_uid,b.expected_version);
+      for(const {reference_id} of disposable)db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND NOT EXISTS (SELECT 1 FROM note_references WHERE reference_id=reference_assets.id AND user=?)').run(reference_id,USER,USER);
       db.exec('COMMIT');
       return json(res,200,{ok:true});
     }catch(e){db.exec('ROLLBACK');throw e;}

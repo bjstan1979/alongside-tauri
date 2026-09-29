@@ -98,6 +98,18 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal(moved.status,200);
   profile=await api('companion-profile?note_uid='+newUid);
   assert.equal(profile.data.name,'旧角色');
+  const disposableShelf=(await api('bookshelves',{title:'待清理角色'})).data.bookshelf;
+  const shelfCleanupDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+  shelfCleanupDb.prepare("INSERT INTO reference_assets(id,user,name,kind,mime,size,original,retained) VALUES(?,?,?,?,?,?,X'00',0)").run('shelf-disposable','owner','未共享','md','text/plain',1);
+  shelfCleanupDb.prepare("INSERT INTO reference_assets(id,user,name,kind,mime,size,original,retained) VALUES(?,?,?,?,?,?,X'00',1)").run('shelf-retained','owner','已保留','md','text/plain',1);
+  shelfCleanupDb.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id) VALUES(?,?,?,?)').run('owner','legacyUid',disposableShelf.bookshelf_uid,'shelf-disposable');
+  shelfCleanupDb.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id) VALUES(?,?,?,?)').run('owner','legacyUid',disposableShelf.bookshelf_uid,'shelf-retained');
+  shelfCleanupDb.close();
+  assert.equal((await api('bookshelves/delete',{bookshelf_uid:disposableShelf.bookshelf_uid,expected_version:disposableShelf.version})).status,200);
+  const cleanupAfter=new DatabaseSync(path.join(tmp,'alongside.db'));
+  assert.deepEqual(cleanupAfter.prepare("SELECT id FROM reference_assets WHERE id LIKE 'shelf-%' ORDER BY id").all().map(row=>({id:row.id})),[{id:'shelf-retained'}]);
+  assert.equal(cleanupAfter.prepare('SELECT count(*) n FROM note_references WHERE bookshelf_uid=?').get(disposableShelf.bookshelf_uid).n,0);
+  cleanupAfter.close();
   const deleted=await api('bookshelves/delete',{bookshelf_uid:temporary.bookshelf_uid,expected_version:temporary.version});
   assert.equal(deleted.status,200);
   shelves=await api('bookshelves');

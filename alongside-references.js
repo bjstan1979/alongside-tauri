@@ -50,7 +50,7 @@ function installReferences({db,route,readBody,json}){
     id TEXT PRIMARY KEY,user TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,
     size INTEGER NOT NULL,original BLOB NOT NULL,document TEXT,created_at TEXT DEFAULT (datetime('now','localtime')));
     CREATE TABLE IF NOT EXISTS note_references (
-    user TEXT NOT NULL,note_uid TEXT NOT NULL,reference_id TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,
+    user TEXT NOT NULL,note_uid TEXT NOT NULL,bookshelf_uid TEXT,reference_id TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,
     chapter INTEGER NOT NULL DEFAULT 0,block INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user,note_uid,reference_id));
     CREATE INDEX IF NOT EXISTS reference_owner ON reference_assets(user,id);`);
@@ -58,20 +58,40 @@ function installReferences({db,route,readBody,json}){
   if(!columns.includes('origin_task_run'))db.exec('ALTER TABLE reference_assets ADD COLUMN origin_task_run TEXT');
   if(!columns.includes('retained'))db.exec('ALTER TABLE reference_assets ADD COLUMN retained INTEGER NOT NULL DEFAULT 0');
   if(!columns.includes('source_url'))db.exec('ALTER TABLE reference_assets ADD COLUMN source_url TEXT');
+  if(!db.prepare('PRAGMA table_info(note_references)').all().some(c=>c.name==='bookshelf_uid'))db.exec('ALTER TABLE note_references ADD COLUMN bookshelf_uid TEXT');
+  db.exec(`UPDATE note_references
+    SET bookshelf_uid=(SELECT n.bookshelf_uid FROM notes n WHERE n.user=note_references.user AND n.note_uid=note_references.note_uid)
+    WHERE bookshelf_uid IS NULL OR bookshelf_uid=''`);
+  // Older builds could link one asset to several notes. References now have one
+  // shelf-level link; retain the most useful reading state and broadest sharing.
+  db.exec(`UPDATE note_references SET
+      shared=(SELECT max(other.shared) FROM note_references other WHERE other.user=note_references.user AND other.bookshelf_uid=note_references.bookshelf_uid AND other.reference_id=note_references.reference_id),
+      chapter=(SELECT other.chapter FROM note_references other WHERE other.user=note_references.user AND other.bookshelf_uid=note_references.bookshelf_uid AND other.reference_id=note_references.reference_id ORDER BY other.shared DESC,other.rowid DESC LIMIT 1),
+      block=(SELECT other.block FROM note_references other WHERE other.user=note_references.user AND other.bookshelf_uid=note_references.bookshelf_uid AND other.reference_id=note_references.reference_id ORDER BY other.shared DESC,other.rowid DESC LIMIT 1)
+    WHERE rowid IN (SELECT min(rowid) FROM note_references WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>'' GROUP BY user,bookshelf_uid,reference_id)`);
+  db.exec(`DELETE FROM note_references WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''
+    AND rowid NOT IN (SELECT min(rowid) FROM note_references WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>'' GROUP BY user,bookshelf_uid,reference_id)`);
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS note_reference_shelf_owner ON note_references(user,bookshelf_uid,reference_id) WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''");
   const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document,origin_task_run,source_url'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
-  const getLink=(user,uid,id)=>db.prepare('SELECT * FROM note_references WHERE user=? AND note_uid=? AND reference_id=?').get(user,identity(uid),identity(id));
+  const getLink=(user,uid,id)=>{
+    const shelf=scope(user,uid);
+    return db.prepare('SELECT * FROM note_references WHERE user=? AND bookshelf_uid=? AND reference_id=?').get(user,shelf,identity(id));
+  };
   function scope(user,uid){
     identity(uid);
-    const owner=db.prepare('SELECT user FROM notes WHERE note_uid=?').get(uid);
-    if(owner && owner.user!==user)fail('笔记不存在。',404);
+    const owner=db.prepare('SELECT user,bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(user,uid);
+    if(!owner?.bookshelf_uid)fail('笔记尚未归入有效书架。',404);
+    return owner.bookshelf_uid;
   }
   const metadata=row=>({id:row.id,name:row.name,kind:row.kind,mime:row.mime,size:row.size,title:row.document?JSON.parse(row.document).title:row.name,shared:!!row.shared,chapter:row.chapter||0,block:row.block||0,origin_task_run:row.origin_task_run||null,source_url:row.source_url||null});
   const register=(method,url,fn)=>route(method,'/api/references'+url,async ctx=>{
     try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'资料处理失败，请检查文件格式后重试。'});}
   });
   register('GET','',({USER,u})=>{
-    const uid=u.searchParams.get('note_uid');scope(USER,uid);
-    return {references:db.prepare('SELECT a.id,a.name,a.kind,a.mime,a.size,a.origin_task_run,a.source_url,json_extract(a.document,\'$.title\') title,n.shared,n.chapter,n.block FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? ORDER BY a.created_at,a.id').all(USER,uid).map(row=>({...metadata(row),title:row.title||row.name}))};
+    const shelf=scope(USER,u.searchParams.get('note_uid'));
+    return {references:db.prepare(`SELECT a.id,a.name,a.kind,a.mime,a.size,a.origin_task_run,a.source_url,json_extract(a.document,'$.title') title,n.shared,n.chapter,n.block,n.note_uid origin_note_uid
+      FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user
+      WHERE n.user=? AND n.bookshelf_uid=? ORDER BY a.created_at,a.id`).all(USER,shelf).map(row=>({...metadata(row),title:row.title||row.name,origin_note_uid:row.origin_note_uid}))};
   });
   register('POST','/upload',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,34*1024*1024));scope(USER,b.note_uid);
@@ -95,15 +115,16 @@ function installReferences({db,route,readBody,json}){
       if(['md','webpage'].includes(b.kind) && bytes.length>4*1024*1024)fail('文字资料最多 4 MB。',413);
       document=JSON.stringify(validateDocument(b.document));mime=b.kind==='pdf'?'application/pdf':b.kind==='zip'?'application/zip':['md','webpage'].includes(b.kind)?'text/markdown':'application/epub+zip';
     }
-    const count=db.prepare('SELECT count(*) n FROM note_references WHERE user=? AND note_uid=?').get(USER,b.note_uid).n;
-    if(count>=40)fail('这篇笔记最多关联 40 份资料，请先移除不再讨论的资料。',413);
+    const shelf=scope(USER,b.note_uid);
+    const count=db.prepare('SELECT count(*) n FROM note_references WHERE user=? AND bookshelf_uid=?').get(USER,shelf).n;
+    if(count>=40)fail('这个书架最多关联 40 份资料，请先移除不再讨论的资料。',413);
     const used=db.prepare('SELECT coalesce(sum(size+coalesce(length(CAST(document AS BLOB)),0)),0) n FROM reference_assets WHERE user=?').get(USER).n;
     if(used+bytes.length+(document?Buffer.byteLength(document):0)>256*1024*1024)fail('本地资料已达 256 MB 上限。',413);
     const id='ref-'+crypto.randomUUID();
     db.exec('BEGIN');
     try{
       db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,source_url) VALUES(?,?,?,?,?,?,?,?,?)').run(id,USER,b.name,b.kind,mime,bytes.length,bytes,document,sourceUrl);
-      db.prepare('INSERT INTO note_references(user,note_uid,reference_id) VALUES(?,?,?)').run(USER,b.note_uid,id);db.exec('COMMIT');
+      db.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id) VALUES(?,?,?,?)').run(USER,b.note_uid,shelf,id);db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
     return {reference:metadata(getAsset(USER,id))};
   });
@@ -111,24 +132,25 @@ function installReferences({db,route,readBody,json}){
     const b=JSON.parse(await readBody(req,16384));scope(USER,b.note_uid);
     if(!Array.isArray(b.ids)||b.ids.length>40)fail('资料清单无效。');
     for(const id of b.ids)if(!getLink(USER,b.note_uid,id))fail('资料已移除，请重新选择。',404);
-    const update=db.prepare('UPDATE note_references SET shared=1 WHERE user=? AND note_uid=? AND reference_id=?');
-    db.exec('BEGIN');try{for(const id of b.ids)update.run(USER,b.note_uid,id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+    const shelf=scope(USER,b.note_uid),update=db.prepare('UPDATE note_references SET shared=1 WHERE user=? AND bookshelf_uid=? AND reference_id=?');
+    db.exec('BEGIN');try{for(const id of b.ids)update.run(USER,shelf,id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
     return {ok:true};
   });
   register('DELETE','',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,16384));scope(USER,b.note_uid);
-    const link=getLink(USER,b.note_uid,b.id);if(!link)fail('资料未关联到当前笔记。',404);
-    db.prepare('DELETE FROM note_references WHERE user=? AND note_uid=? AND reference_id=?').run(USER,b.note_uid,b.id);
+    const link=getLink(USER,b.note_uid,b.id);if(!link)fail('资料未关联到当前书架。',404);
+    db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=? AND reference_id=?').run(USER,link.bookshelf_uid,b.id);
     // Shared originals are retained for historical citations, never silently
     // break a note's source links. Unsent uploads have no historical consumers.
-    if(!link.shared && !db.prepare('SELECT 1 FROM note_references WHERE reference_id=?').get(b.id))db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL').run(b.id,USER);
+    if(!link.shared && !db.prepare('SELECT 1 FROM note_references WHERE user=? AND reference_id=?').get(USER,b.id))db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL').run(b.id,USER);
     return {ok:true};
   });
   register('POST','/progress',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,16384)),asset=getAsset(USER,b.id),doc=asset.document?JSON.parse(asset.document):null;
     const chapter=index(b.chapter,doc?doc.chapters.length-1:0),block=index(b.block,doc?doc.chapters[chapter].blocks.length-1:0);
-    if(!getLink(USER,b.note_uid,b.id))fail('资料不属于这篇笔记。',404);
-    db.prepare('UPDATE note_references SET chapter=?,block=? WHERE user=? AND note_uid=? AND reference_id=?').run(chapter,block,USER,b.note_uid,b.id);return {ok:true};
+    if(!getLink(USER,b.note_uid,b.id))fail('资料不属于当前书架。',404);
+    const shelf=scope(USER,b.note_uid);
+    db.prepare('UPDATE note_references SET chapter=?,block=? WHERE user=? AND bookshelf_uid=? AND reference_id=?').run(chapter,block,USER,shelf,b.id);return {ok:true};
   });
   function readable(USER,u,original=false){
     const row=getAsset(USER,u.searchParams.get('id'),original);
@@ -167,7 +189,8 @@ function installReferences({db,route,readBody,json}){
   register('GET','/search',({USER,u})=>{
     const uid=u.searchParams.get('note_uid');scope(USER,uid);
     const query=(u.searchParams.get('query')||'').trim();if(!query||query.length>200)fail('请输入 1 至 200 字的搜索词。');
-    const rows=db.prepare('SELECT a.id,a.name,a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.note_uid=? AND n.shared=1 AND a.document IS NOT NULL').iterate(USER,uid),matches=[];
+    const shelf=scope(USER,uid);
+    const rows=db.prepare('SELECT a.id,a.name,a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=1 AND a.document IS NOT NULL').iterate(USER,shelf),matches=[];
     for(const row of rows){const doc=JSON.parse(row.document);for(let ci=0;ci<doc.chapters.length;ci++){const c=doc.chapters[ci];for(let bi=0;bi<c.blocks.length;bi++){
       const at=c.blocks[bi].text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
       if(at>=0){matches.push({id:row.id,title:doc.title,chapter:ci,chapterTitle:c.title,block:bi,text:c.blocks[bi].text.slice(Math.max(0,at-100),at+300)});if(matches.length>=20)return {matches,truncated:true};}

@@ -170,12 +170,15 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.locator('.reference-chip').filter({hasText:'删除演练'}).waitFor({state:'detached'});
     await page.locator('#materialsClose').click();
     check('only a confirmed library delete removes an unsent original; cancelling keeps it');
+    await page.evaluate(()=>toolNewNote('同书架主题'));
+    const sameShelfUid=await page.evaluate(()=>state.noteUid);
+    assert.equal((await api('references?note_uid='+sameShelfUid)).data.references.length,4,'same-shelf notes share references');
     // A late reader response cannot reopen the old book in another note.
     let releaseRead,readStarted=false;
     const readGate=new Promise(r=>releaseRead=r);
     await page.route('**/api/references/document?*',async route=>{if(!route.request().url().includes(book.id)){await route.continue();return;}const response=await route.fetch();readStarted=true;await readGate;await route.fulfill({response});});
     await page.locator('#referencesBtn').click();await page.locator('.material-item').filter({hasText:'在字里行间一起读'}).click();await until(()=>readStarted);
-    await page.evaluate(()=>toolNewNote('隔离阅读目标'));
+    await page.evaluate(()=>toolNewNote('隔离阅读目标',{new_role:true}));
     releaseRead();await page.unroute('**/api/references/document?*');
     await page.waitForFunction(()=>document.querySelector('#referenceTray').hidden&&document.querySelector('#referenceReader').hidden);
     const uploadUid=await page.evaluate(()=>state.noteUid);
@@ -183,12 +186,12 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     const uploadGate=new Promise(r=>releaseUpload=r);
     await page.route('**/api/references/upload',async route=>{const response=await route.fetch();uploadStarted=true;await uploadGate;await route.fulfill({response});});
     await page.locator('#referenceFile').setInputFiles({name:'迟到.md',mimeType:'text/markdown',buffer:Buffer.from('# 只属于上传开始时的笔记\n\n这段不能出现在后来的笔记。')});await until(()=>uploadStarted);
-    await page.evaluate(()=>toolNewNote('隔离上传目标'));releaseUpload();await page.unroute('**/api/references/upload');
+    await page.evaluate(()=>toolNewNote('隔离上传目标',{new_role:true}));releaseUpload();await page.unroute('**/api/references/upload');
     const newUid=await page.evaluate(()=>state.noteUid);
     await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent==='');
     assert.equal((await api('references?note_uid='+newUid)).data.references.length,0);
     assert.equal((await api('references?note_uid='+uploadUid)).data.references.length,1);
-    assert.notEqual(newUid,uid);check('late reader and upload results stay bound to their original note');
+    assert.notEqual(newUid,uid);check('late reader and upload results stay bound to their original bookshelf');
     assert.deepEqual(errors,[]);
     console.log('Evidence: '+tmp);
   }finally{await browser?.close();child.kill('SIGTERM');log.end();}

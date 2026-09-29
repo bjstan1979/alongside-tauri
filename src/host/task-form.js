@@ -4,6 +4,7 @@ import { state,workspaceScope } from './state.js';
 import { toolSaveNote } from './workspace.js';
 import { cfg } from './model-config.js';
 import { refreshReferences } from './references.js';
+import { t } from './i18n.js';
 
 // The form owns its async identity: a late model/catalog response cannot replace a newer form.
 let current=null,serial=0;
@@ -14,7 +15,7 @@ function timing(){
   $('#taskRecurrence').hidden=!repeat;$('#taskWeekday').hidden=when!=='weekly';
   f.elements.time.required=repeat;f.elements.timezone.required=repeat;
   $('#taskNotifyLabel').hidden=f.elements.execution_mode.value==='wake';
-  $('#taskReferencesLegend').textContent=f.elements.execution_mode.value==='wake'?'额外指定资料（最多8份；本篇已共享资料可按需读取）':'允许使用的资料（最多8份）';
+  $('#taskReferencesLegend').textContent=f.elements.execution_mode.value==='wake'?t('额外指定资料（最多8份；本书架已共享资料可按需读取）'):t('允许使用的资料（最多8份）');
 }
 export function invalidateTaskForm(){current=null;serial++;}
 export async function openTaskForm({edit=null,parent=null,scheduled=null,materials,show,request,refresh}){
@@ -48,7 +49,7 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
     }
     if(!valid())return;
     for(const r of refs){const label=el('label','task-check'),input=el('input');input.type='checkbox';input.name='reference';input.value=r.id;input.checked=selected.has(r.id);label.append(input,el('span','',r.title));$('#taskReferences').append(label);}
-    if(!refs.length)$('#taskReferences').append(el('p','materials-help','这篇还没有参考资料。任务仍可读取笔记和公开网页。'));
+    if(!refs.length)$('#taskReferences').append(el('p','materials-help',t('这本书架还没有参考资料。任务仍可读取笔记和公开网页。')));
     const select=f.elements.model;select.replaceChildren(new Option('正在读取 Google 模型…',''));
     const response=await apiFetch('/api/antigravity/models');const d=await response.json();if(!response.ok)throw new Error(d.error||'请先连接 Google OAuth');
     if(!valid())return;
