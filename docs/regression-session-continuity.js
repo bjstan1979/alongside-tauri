@@ -23,15 +23,41 @@ const {spawn}=require('child_process'),{chromium}=require('playwright'),tb=requi
   await page.click('#refreshBtn');await page.waitForFunction(()=>!state.generating);const reset=await page.evaluate(()=>state.session);assert.notEqual(reset,session);assert.ok(!JSON.stringify(requests.at(-1)).includes('AUDIT-ANCHOR-KEEP-ME'));assert.ok((await api('messages?session='+session)).messages.some(m=>m.text==='AUDIT-ANCHOR-KEEP-ME'));assert.ok(JSON.stringify(requests.at(-1)).includes('LONG-TERM-FRIDAY-STATION'));assert.equal(await page.evaluate(()=>state.noteUid),companionUid);const past=await api('companion-history?note_uid='+companionUid+'&q=AUDIT-ANCHOR-KEEP-ME');assert.ok(past.messages.some(m=>m.text==='AUDIT-ANCHOR-KEEP-ME'));console.log('PASS new-session reread excludes old context and preserves archived messages');
   await page.evaluate(()=>toolSaveNote(null,true));await page.evaluate(()=>turnNotePage('create'));const multiSession=await page.evaluate(()=>state.session),uid=await page.evaluate(()=>state.noteUid);await page.click('#refreshBtn');await page.waitForFunction(()=>!state.generating);const changed=await page.evaluate(()=>state.session);assert.notEqual(changed,multiSession);const save=await page.evaluate(()=>toolSaveNote(null,true));assert.match(save,/已保存|已更新/);assert.equal((await api('notes/get',{note_uid:uid})).note.session,changed);console.log('PASS multi-page new session persists and save succeeds');
 
+  const stalePost=await api('messages',{client_id:'msg-stale-write-fixture-001',session:multiSession,role:'user',text:'陈旧客户端直接写入'});
+  assert.equal(stalePost.status,409);assert.equal(stalePost.session,changed);
+  assert.equal((await api('messages?session='+encodeURIComponent(multiSession))).status,200);
+  const identity=await api('messages/identity');
+  await page.route('**/api/messages',async route=>{
+    const request=route.request();
+    if(request.method()==='POST'&&request.postDataJSON()?.session===multiSession)
+      return route.fulfill({status:409,json:{error:'会话已切换，请刷新后继续。',session:changed}});
+    return route.continue();
+  });
+  const outboxText='陈旧客户端经outbox重键';
+  const outboxDelivery=await page.evaluate(async({multiSession,changed,user,text})=>{
+    state.session=multiSession;
+    const key='alongside.message-outbox.v1.msg-outbox-stale-fixture';
+    localStorage.setItem(key,JSON.stringify({user,time:Date.now(),body:{client_id:'msg-outbox-stale-fixture',session:multiSession,role:'user',text}}));
+    await flushMessages(multiSession);
+    return {finalSession:state.session,pending:localStorage.getItem(key)};
+  },{multiSession,changed,user:identity.user,text:outboxText});
+  await page.waitForFunction(session=>state.session===session,changed);
+  await page.unroute('**/api/messages');
+  const finalSession=await page.evaluate(()=>state.session);
+  assert.deepEqual({...outboxDelivery,finalSession},{finalSession:changed,pending:null});
+  assert.equal((await api('messages?session='+encodeURIComponent(changed))).messages.some(m=>m.text===outboxText),true);
+  console.log('PASS stale message writes adopt the canonical shelf session');
+
   await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>state.session),changed);
   const beforeFailure=await page.evaluate(()=>({session:state.session,html:document.querySelector('#bThread').innerHTML}));await page.route('**/api/session',r=>r.request().method()==='POST'&&r.request().postDataJSON().action==='restart'?r.fulfill({status:503,json:{error:'fixture restart failure'}}):r.continue());await page.click('#refreshBtn');await page.waitForFunction(()=>!state.generating);assert.deepEqual(await page.evaluate(()=>({session:state.session,html:document.querySelector('#bThread').innerHTML})),beforeFailure);await page.unroute('**/api/session');console.log('PASS reload uses new session; failed restart retains previous conversation');
   const currentNote=(await api('notes/get',{note_uid:uid})).note;
-  const switchBody={action:'restart',note_uid:uid,session:changed,expected_version:currentNote.version,next_session:'s-regression-idempotent-123456'};
+  const nextSession='s-regression-idempotent-123456';
+  const switchBody={action:'restart',note_uid:uid,session:changed,expected_version:currentNote.version,next_session:nextSession};
   const [one,two]=await Promise.all([api('session',switchBody),api('session',switchBody)]);assert.equal(one.status,200);assert.equal(two.status,200);assert.equal(one.version,two.version);
   assert.equal((await api('session',{...switchBody,next_session:'s-regression-stale-123456'})).status,409);
   const other=await api('notes',{title:'Other companion',session:'other-session-fixture',content_md:''});assert.equal((await api('session',{...switchBody,note_uid:other.note_uid,expected_version:1})).status,409);
   assert.equal((await api('companion-memory?note_uid='+uid)).content,'LONG-TERM-FRIDAY-STATION');console.log('PASS restart idempotency, CAS and companion memory preserved');
-  const body={client_id:'msg-dedup-fixture-123456',session:multiSession,role:'user',text:'delivery ack lost'};
+  const body={client_id:'msg-dedup-fixture-123456',session:nextSession,role:'user',text:'delivery ack lost'};
   const first=await api('messages',body),second=await api('messages',body);assert.equal(first.id,second.id);
   await page.locator('.document-actions > summary').click();
   assert.deepEqual(await page.locator('.document-action-group h3').allTextContents(),['导出整本笔记','导出当前页','导入到当前页','其他']);

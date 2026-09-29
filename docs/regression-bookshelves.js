@@ -152,6 +152,8 @@ const token='bookshelf-ui-fixture';
     await page.waitForFunction(uid=>state.bookshelfUid===uid&&!state.switchingWorkspace,crossShelf.bookshelf_uid);
     assert.equal(await page.evaluate(()=>state.noteVersion),1);
     assert.equal(await page.evaluate(()=>state.session),crossShelf.session);
+    await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("已切换到这个书架的陪伴上下文"));
+    assert.ok(!(await page.locator("#bThread").innerText()).includes("旧书架上下文不应跟着笔记移动"),"旧书架上下文不应跟着笔记移动");
     await page.evaluate(()=>setEditorHTML('<h1>跨架新主题</h1><p>第二次保存必须使用首次创建返回的版本。</p>'));
     const secondSave=await page.evaluate(()=>toolSaveNote(null,true));
     assert.match(secondSave,/已更新/);

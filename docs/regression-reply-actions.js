@@ -42,6 +42,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
     await page.screenshot({path:path.join(tmp,"chat-mobile.png")});
     check("mobile chat fits viewport",await page.locator("#bubble").evaluate(e=>e.getBoundingClientRect().right<=innerWidth));
     await page.setViewportSize({width:1440,height:960});await page.reload({waitUntil:"commit"});await tb.waitSettled(page);
+    if(await page.locator("#orb").isVisible())await page.locator("#orb").click();
+    await page.locator("#bInput").waitFor({state:"visible"});
     await page.evaluate(async()=>{
       await toolNewNote("红楼梦的那些事");
       await setEditorHTML('<h1>红楼梦的那些事</h1><p>同一句话，也可能出现在不同的地方。</p>'+Array.from({length:18},(_,i)=>'<p>第'+i+'段：我们先把这一段的来龙去脉写清楚，再慢慢讨论。</p>').join('')+'<p>同一句话，也可能出现在不同的地方。</p><p>这一次，我们谈的是最后的告别。</p>',"引用定位测试");

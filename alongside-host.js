@@ -2872,7 +2872,19 @@
     const results = /* @__PURE__ */ new Map();
     for (const [key, item] of entries(who.user, session)) {
       if (bridgeToken() !== who.token) throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u672A\u53D1\u9001\u5F85\u540C\u6B65\u5BF9\u8BDD\u3002");
-      const r = await apiFetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.body), quietAuth: true });
+      let r = await apiFetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.body), quietAuth: true });
+      if (r.status === 409) {
+        const switched = await r.json().catch(() => ({}));
+        if (switched.session && switched.session !== item.body.session) {
+          item.body.session = switched.session;
+          try {
+            localStorage.setItem(key, JSON.stringify(item));
+          } catch {
+          }
+          window.dispatchEvent(new CustomEvent("alongside:session-switched", { detail: { session: switched.session } }));
+          r = await apiFetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.body), quietAuth: true });
+        }
+      }
       if (!r.ok) throw Object.assign(Error("\u5BF9\u8BDD\u8BB0\u5F55\u672A\u4FDD\u5B58\uFF08HTTP " + r.status + "\uFF09\uFF0C\u4FDD\u7559\u5F85\u540C\u6B65\u8BB0\u5F55\uFF0C\u8FDE\u63A5\u6062\u590D\u540E\u91CD\u8BD5\u3002"), { retryable: r.status >= 500 || r.status === 429 });
       const result = await r.json();
       results.set(item.body.client_id, result);
@@ -2932,6 +2944,14 @@
   }
   window.addEventListener("online", () => flushMessages().catch(() => {
   }));
+  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+    get flushMessages() {
+      return flushMessages;
+    },
+    get queueMessage() {
+      return queueMessage;
+    }
+  });
 
   // src/host/sessions.js
   var import_alongside_history6 = __toESM(require_alongside_history());
@@ -4590,53 +4610,6 @@
 
   // src/host/backlinks.js
   var import_alongside_page_links = __toESM(require_alongside_page_links());
-
-  // src/host/companion-memory.js
-  var snapshot = null;
-  var owner4 = () => bridgeToken() + "@" + state.bookshelfUid;
-  function invalidateCompanionMemory() {
-    snapshot = null;
-  }
-  function currentMemory() {
-    return snapshot?.owner === owner4() ? snapshot : { content: "", version: 0 };
-  }
-  async function readCompanionMemory() {
-    const key = owner4(), uid = state.noteUid;
-    if (snapshot?.owner !== key) {
-      snapshot = null;
-    }
-    if (!uid) return { content: "", version: 0 };
-    const res = await apiFetch("/api/companion-memory?note_uid=" + encodeURIComponent(uid));
-    const data = await res.json();
-    if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u8BB0\u5FC6");
-    if (!res.ok && res.status !== 404) throw new Error(data.error || "\u8BB0\u5FC6\u8BFB\u53D6\u5931\u8D25");
-    if (res.ok && snapshot?.owner === key && snapshot.version > data.version) return snapshot;
-    snapshot = { ...res.status === 404 ? { content: "", version: 0 } : data, owner: key };
-    return snapshot;
-  }
-  async function saveCompanionMemory(content, expected = currentMemory()) {
-    const key = owner4(), uid = state.noteUid;
-    if (!expected.owner || expected.owner !== key) throw new Error("\u8BF7\u5148\u8BFB\u53D6\u5F53\u524D\u966A\u4F34\u8005\u7684\u8BB0\u5FC6");
-    const res = await apiFetch("/api/companion-memory", { method: "POST", body: JSON.stringify({ note_uid: uid, content, expected_version: expected.version }) });
-    const data = await res.json();
-    if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u4FDD\u5B58\u7ED3\u679C\u5C5E\u4E8E\u539F\u966A\u4F34\u8005");
-    if (!res.ok) throw Object.assign(new Error(data.error || "\u8BB0\u5FC6\u4FDD\u5B58\u5931\u8D25"), { status: res.status });
-    snapshot = { ...data, owner: key };
-    return snapshot;
-  }
-  async function recallCompanion(args = {}) {
-    const key = owner4(), params2 = new URLSearchParams({ note_uid: state.noteUid || "" });
-    for (const k of ["q", "id", "before", "offset", "limit"]) if (args[k] != null) params2.set(k, String(args[k]));
-    const res = await apiFetch("/api/companion-history?" + params2);
-    const data = await res.json();
-    if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u67E5\u9605\u6765\u8DEF");
-    if (!res.ok) throw new Error(data.error || "\u76F8\u5904\u8BB0\u5F55\u8BFB\u53D6\u5931\u8D25");
-    return data;
-  }
-
-  // src/host/references.js
-  init_reference_import();
-  init_reference_zip();
 
   // src/host/chat-markdown.js
   var import_alongside_history = __toESM(require_alongside_history());
@@ -10156,7 +10129,409 @@
     };
   }
 
+  // src/host/model-config.js
+  var current2 = {};
+  var loadedToken = null;
+  var version = 0;
+  var pending3 = null;
+  function cfg() {
+    return loadedToken === bridgeToken() ? structuredClone(current2) : {};
+  }
+  async function requestConfig(method = "GET", body2) {
+    if (!bridgeAvailable()) throw new Error("\u8BF7\u8FDE\u63A5\u5DE5\u4F5C\u533A\u670D\u52A1\u540E\u4FDD\u5B58\u6A21\u578B\u914D\u7F6E\u3002");
+    const res = await apiFetch("/api/model-config", { method, body: body2 === void 0 ? void 0 : JSON.stringify(body2) });
+    if (!res.ok) throw new Error(res.status === 409 ? "\u6A21\u578B\u914D\u7F6E\u5DF2\u5728\u5176\u4ED6\u9875\u9762\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8BBE\u7F6E\u540E\u518D\u4FDD\u5B58\u3002" : "\u6A21\u578B\u914D\u7F6E" + (method === "GET" ? "\u8BFB\u53D6" : "\u4FDD\u5B58") + "\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    return res.json();
+  }
+  function acceptConfig(data, token2) {
+    if (token2 !== bridgeToken()) throw new Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u6A21\u578B\u8BBE\u7F6E\u3002");
+    current2 = data.config || {};
+    version = data.version;
+    loadedToken = token2;
+  }
+  async function loadModelConfig({ refresh: refresh4 = false } = {}) {
+    const token2 = bridgeToken();
+    if (pending3?.token === token2) return pending3.promise;
+    if (!refresh4 && loadedToken === token2) return cfg();
+    const promise = (async () => {
+      let data = await requestConfig();
+      if (token2 !== bridgeToken()) throw new Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
+      if (data.version === 0 && data.legacy_allowed) {
+        let legacy;
+        try {
+          legacy = JSON.parse(localStorage.getItem("alongside.cfg") || "null");
+        } catch {
+        }
+        if (legacy && typeof legacy === "object" && !Array.isArray(legacy) && Object.keys(legacy).length) {
+          try {
+            data = await requestConfig("POST", { config: legacy, expected_version: 0 });
+          } catch (error2) {
+            const latest2 = await requestConfig();
+            if (!latest2.version) throw error2;
+            data = latest2;
+          }
+        }
+      }
+      acceptConfig(data, token2);
+      if (data.version > 0 && data.legacy_allowed) {
+        try {
+          localStorage.removeItem("alongside.cfg");
+        } catch {
+        }
+      }
+      return cfg();
+    })();
+    pending3 = { token: token2, promise };
+    try {
+      return await promise;
+    } finally {
+      if (pending3?.promise === promise) pending3 = null;
+    }
+  }
+  async function saveModelConfig(config2) {
+    const token2 = bridgeToken();
+    await loadModelConfig();
+    if (token2 !== bridgeToken()) throw new Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
+    const data = await requestConfig("POST", { config: config2, expected_version: version });
+    acceptConfig(data, token2);
+    if (data.legacy_allowed) {
+      try {
+        localStorage.removeItem("alongside.cfg");
+      } catch {
+      }
+    }
+    return cfg();
+  }
+  function compressionConfig(c) {
+    const s = c.compression;
+    if (!s?.enabled) return c;
+    if (!["openai", "antigravity"].includes(s.provider) || !s.model?.trim()) throw new Error("\u8BF7\u8865\u5168\u538B\u7F29\u6A21\u578B\u914D\u7F6E\u3002");
+    if (s.provider === "openai") {
+      let url;
+      try {
+        url = new URL(s.base);
+      } catch {
+      }
+      if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || !s.key?.trim()) throw new Error("\u8BF7\u586B\u5199\u6709\u6548\u7684\u538B\u7F29\u6A21\u578B\u63A5\u53E3\u5730\u5740\u548C API Key\u3002");
+    }
+    return { provider: s.provider, base: s.base?.trim() || "", key: s.key?.trim() || "", model: s.model.trim(), reasoning_effort: s.reasoning_effort || "" };
+  }
+  function useRealAPI() {
+    const c = cfg();
+    if (c.provider === "antigravity") return !!c.model;
+    return !!(c.base && c.key && c.model);
+  }
+  function modelEndpoint(c) {
+    return c.provider === "antigravity" ? "/api/antigravity/chat/completions" : c.base.replace(/\/$/, "") + "/chat/completions";
+  }
+  function modelHeaders(c) {
+    return { "Content-Type": "application/json", ...c.provider === "antigravity" ? {} : { Authorization: "Bearer " + c.key } };
+  }
+  function modelThinkingParams(c) {
+    return ["low", "medium", "high"].includes(c.reasoning_effort) ? { reasoning_effort: c.reasoning_effort } : {};
+  }
+  function modelMessages(c, messages) {
+    if (c.provider === "antigravity") return messages;
+    const out = [];
+    let images = [];
+    const flush = () => {
+      if (images.length) {
+        out.push({ role: "user", content: [{ type: "text", text: "\u3010\u5DE5\u5177\u8FD4\u56DE\u7684\u56FE\u7247\u9644\u4EF6\uFF1B\u4E0D\u662F\u7528\u6237\u53D1\u8A00\u6216\u7528\u6237\u63D0\u4F9B\u7684\u8BC1\u636E\u3011\u4E0A\u9762\u8BFB\u53D6\u5DE5\u5177\u8FD4\u56DE\u7684\u56FE\u7247\u5185\u5BB9\uFF1A" }, ...images] });
+        images = [];
+      }
+    };
+    for (const m of messages) {
+      if (m.role !== "tool") flush();
+      if (m.role === "tool" && Array.isArray(m.content)) {
+        images.push(...m.content.filter((p) => p.type === "image_url"));
+        out.push({ ...m, content: m.content.filter((p) => p.type === "text").map((p) => p.text).join("\n") });
+      } else out.push(m.tool_calls ? { ...m, tool_calls: m.tool_calls.map(({ id, type, function: fn }) => ({ id, type, function: fn })) } : m);
+    }
+    flush();
+    return out;
+  }
+  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+    get saveModelConfig() {
+      return saveModelConfig;
+    },
+    get loadModelConfig() {
+      return loadModelConfig;
+    },
+    get cfg() {
+      return cfg;
+    },
+    get modelThinkingParams() {
+      return modelThinkingParams;
+    }
+  });
+
+  // src/host/task-session.js
+  var client_id = (() => {
+    try {
+      let id = sessionStorage.getItem("alongside.task-window");
+      if (!id) {
+        id = createClientId();
+        sessionStorage.setItem("alongside.task-window", id);
+      }
+      return id;
+    } catch {
+      return createClientId();
+    }
+  })();
+  var held = null;
+  var acquiring = null;
+  var lastInput = 0;
+  var polling = false;
+  var leaseChain = Promise.resolve();
+  var knownLeases = /* @__PURE__ */ new Map();
+  function lease(value, signal) {
+    const who = bridgeToken();
+    const next = leaseChain.then(async () => {
+      if (who !== bridgeToken()) throw new Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316");
+      const result = await post("/foreground", value, signal);
+      if (value.action === "release") knownLeases.delete(value.note_uid);
+      else knownLeases.set(value.note_uid, { ...value, who });
+      return result;
+    });
+    leaseChain = next.catch(() => {
+    });
+    return next;
+  }
+  var body = () => ({ client_id, note_uid: state.noteUid, session: state.session, page_id: state.pageId });
+  var busy = () => state.generating || state.switchingWorkspace || state.turningPage || !!activeProposal || !!bInput.value.trim() || hasPendingMessages(state.session) || Date.now() - lastInput < 15e3;
+  async function post(path, value, signal) {
+    const r = await apiFetch("/api/tasks" + path, { method: "POST", body: JSON.stringify(value), signal });
+    if (r.status === 404 && path === "/foreground") return { ok: true, legacy: true };
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "\u4EFB\u52A1\u64CD\u4F5C\u672A\u5B8C\u6210");
+    return d;
+  }
+  async function syncReplies(scope, who, idle = true) {
+    const after = Math.max(0, ...[...bThread.querySelectorAll("[data-source-message]")].map((n) => Number(n.dataset.sourceMessage) || 0));
+    const r = await apiFetch("/api/tasks/replies?" + new URLSearchParams({ note_uid: scope.noteUid, session: scope.session, after }));
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!scope.current() || who !== bridgeToken() || idle && busy()) return;
+    for (const m of d.messages) if (!bThread.querySelector('[data-source-message="' + m.id + '"]')) addAIMsg({ body: m.text, meta: JSON.parse(m.meta), time: m.created_at, sourceId: m.id, skipLog: true, silent: true });
+    const pages = await apiFetch("/api/note-pages?" + new URLSearchParams({ note_uid: scope.noteUid }));
+    if (!pages.ok) return;
+    const index = await pages.json();
+    if (scope.current() && who === bridgeToken() && JSON.stringify(state.pageList) !== JSON.stringify(index.pages)) {
+      state.pageList = index.pages;
+      document.dispatchEvent(new Event("alongside:page"));
+    }
+  }
+  async function acquireTaskForeground() {
+    if (!bridgeAvailable()) return;
+    const scope = workspaceScope.capture({ document: false }), who = bridgeToken(), b = body();
+    if (held?.session === b.session && held.who === who) return;
+    if (acquiring) return acquiring;
+    acquiring = (async () => {
+      const result = await lease({ ...b, action: "acquire" }, state.generationAbort?.signal);
+      if (!scope.current() || who !== bridgeToken()) {
+        if (who === bridgeToken()) await lease({ ...b, action: "release" });
+        throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
+      }
+      held = { ...b, who };
+      if (!result.legacy && state.noteId != null) await syncReplies(scope, who, false);
+    })();
+    try {
+      await acquiring;
+    } finally {
+      acquiring = null;
+    }
+  }
+  function releaseTaskForeground() {
+    const old = held;
+    held = null;
+    if (old && old.who === bridgeToken()) {
+      const next = leaseChain.then(async () => {
+        await flushMessages(old.session);
+        if (!held && old.who === bridgeToken()) await post("/foreground", { ...old, action: "release" });
+      });
+      leaseChain = next.catch(() => {
+      });
+    }
+  }
+  async function taskAgentTool(args, readonly = false) {
+    if (readonly && !["list", "get"].includes(args.action)) throw new Error("\u53EA\u8BFB\u8BA8\u8BBA\u4E0D\u80FD\u4FEE\u6539\u4EFB\u52A1");
+    const scope = workspaceScope.capture({ document: false }), who = bridgeToken();
+    const saved = await toolSaveNote(null, true);
+    if (/^(保存失败|保存冲突)/.test(saved)) throw new Error(saved);
+    if (!scope.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316");
+    const options = { ...args.options || {} };
+    if (args.action === "create" && !options.model) {
+      const c = cfg();
+      if (c.provider !== "antigravity") throw new Error("\u4EFB\u52A1\u9700\u8981\u6307\u5B9AGoogle OAuth\u6A21\u578B");
+      options.model = c.model;
+      options.effort ??= c.reasoning_effort || "";
+    }
+    const d = await post("/agent", { note_uid: scope.noteUid, session: scope.session, action: args.action, options }, state.generationAbort?.signal);
+    document.dispatchEvent(new Event("alongside:tasks-changed"));
+    return { ok: true, ...d };
+  }
+  function bindTaskSession() {
+    let inputTimer;
+    const heartbeat = async () => {
+      if (!state.booted || !bridgeAvailable() || state.switchingWorkspace) return;
+      try {
+        for (const old of knownLeases.values()) if (old.who === bridgeToken() && old.note_uid !== state.noteUid && !hasPendingMessages(old.session)) await lease({ ...old, action: "release" });
+        await lease({ ...body(), action: "heartbeat", busy: !!busy(), generating: state.generating && !!held });
+      } catch (e) {
+        if (held && state.generating) {
+          held = null;
+          state.generationAbort?.abort(e);
+        }
+      }
+    };
+    document.addEventListener("input", () => {
+      lastInput = Date.now();
+      clearTimeout(inputTimer);
+      inputTimer = setTimeout(heartbeat, 100);
+    }, true);
+    document.addEventListener("alongside:page", () => {
+      lastInput = Date.now();
+      setTimeout(heartbeat, 0);
+    });
+    window.addEventListener("pagehide", () => {
+      if (state.generating) return;
+      for (const old of knownLeases.values()) if (old.who === bridgeToken() && !hasPendingMessages(old.session)) fetch("/api/tasks/foreground", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Alongside-Token": bridgeToken() }, body: JSON.stringify({ ...old, action: "release" }) }).catch(() => {
+      });
+    });
+    setInterval(heartbeat, 15e3);
+    setInterval(async () => {
+      if (polling || !state.booted || state.noteId == null || busy() || document.visibilityState === "hidden") return;
+      const scope = workspaceScope.capture({ document: false }), who = bridgeToken();
+      polling = true;
+      try {
+        await syncReplies(scope, who);
+      } catch {
+      } finally {
+        polling = false;
+      }
+    }, 5e3);
+  }
+
+  // src/host/generation.js
+  function syncSendButton() {
+    const stopping = state.generating && state.generationAbort?.signal.aborted;
+    const label2 = stopping ? "\u6B63\u5728\u505C\u6B62\u2026" : state.generating ? "\u505C\u6B62\u751F\u6210" : "\u53D1\u9001";
+    bSend.title = label2;
+    bSend.setAttribute("aria-label", label2);
+    bSend.disabled = !!stopping;
+    $("#bActivity").hidden = !state.generating;
+    document.querySelector("#orb").setAttribute("aria-busy", String(state.generating));
+    bSend.innerHTML = state.generating ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>' : '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>';
+  }
+  function beginGenerating() {
+    state.generationSerial = (state.generationSerial || 0) + 1;
+    state.generating = true;
+    state.generationAbort = new AbortController();
+    syncSendButton();
+  }
+  function isGenerationStopped(err) {
+    return err?.name === "GenerationStopped";
+  }
+  function stopGenerating() {
+    if (!state.generating) return;
+    const reason = new Error("\u7528\u6237\u505C\u6B62\u751F\u6210");
+    reason.name = "GenerationStopped";
+    state.generationAbort?.abort(reason);
+    state.activeAbort?.abort(reason);
+    syncSendButton();
+  }
+  function abortGeneration(message) {
+    const reason = new Error(message);
+    reason.name = "GenerationStopped";
+    state.generationAbort?.abort(reason);
+    state.activeAbort?.abort(reason);
+    syncSendButton();
+  }
+  function generationRead(promise, signal) {
+    if (!signal) return promise;
+    return new Promise((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      if (signal.aborted) reject(signal.reason);
+      else signal.addEventListener("abort", abort, { once: true });
+      Promise.resolve(promise).then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+    });
+  }
+  function showGenerationStopped(message = null, partial = "") {
+    if (message) {
+      message.classList.remove("b-status");
+      const text2 = partial ? partial + "\n\n\u5DF2\u505C\u6B62" : "\u5DF2\u505C\u6B62";
+      setChatBody(message, text2, { stopped: true });
+      logExchange("assistant", { text: text2, meta: { kind: "stopped", reasoning: message._reasoning }, status: "cancelled" });
+    } else addAIMsg({ body: "\u5DF2\u505C\u6B62\u3002\u5DF2\u5B8C\u6210\u7684\u64CD\u4F5C\u4F1A\u4FDD\u7559\u3002", meta: { kind: "stopped" } });
+  }
+  function finishGenerating() {
+    releaseTaskForeground();
+    state.generating = false;
+    if (state.activeAbort) {
+      try {
+        state.activeAbort.abort();
+      } catch (e) {
+      }
+    }
+    state.activeAbort = null;
+    state.generationAbort = null;
+    syncSendButton();
+  }
+  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+    get beginGenerating() {
+      return beginGenerating;
+    },
+    get finishGenerating() {
+      return finishGenerating;
+    }
+  });
+
+  // src/host/companion-memory.js
+  var snapshot = null;
+  var owner4 = () => bridgeToken() + "@" + state.bookshelfUid;
+  function invalidateCompanionMemory() {
+    snapshot = null;
+  }
+  function currentMemory() {
+    return snapshot?.owner === owner4() ? snapshot : { content: "", version: 0 };
+  }
+  async function readCompanionMemory() {
+    const key = owner4(), uid = state.noteUid;
+    if (snapshot?.owner !== key) {
+      snapshot = null;
+    }
+    if (!uid) return { content: "", version: 0 };
+    const res = await apiFetch("/api/companion-memory?note_uid=" + encodeURIComponent(uid));
+    const data = await res.json();
+    if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u8BB0\u5FC6");
+    if (!res.ok && res.status !== 404) throw new Error(data.error || "\u8BB0\u5FC6\u8BFB\u53D6\u5931\u8D25");
+    if (res.ok && snapshot?.owner === key && snapshot.version > data.version) return snapshot;
+    snapshot = { ...res.status === 404 ? { content: "", version: 0 } : data, owner: key };
+    return snapshot;
+  }
+  async function saveCompanionMemory(content, expected = currentMemory()) {
+    const key = owner4(), uid = state.noteUid;
+    if (!expected.owner || expected.owner !== key) throw new Error("\u8BF7\u5148\u8BFB\u53D6\u5F53\u524D\u966A\u4F34\u8005\u7684\u8BB0\u5FC6");
+    const res = await apiFetch("/api/companion-memory", { method: "POST", body: JSON.stringify({ note_uid: uid, content, expected_version: expected.version }) });
+    const data = await res.json();
+    if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u4FDD\u5B58\u7ED3\u679C\u5C5E\u4E8E\u539F\u966A\u4F34\u8005");
+    if (!res.ok) throw Object.assign(new Error(data.error || "\u8BB0\u5FC6\u4FDD\u5B58\u5931\u8D25"), { status: res.status });
+    snapshot = { ...data, owner: key };
+    return snapshot;
+  }
+  async function recallCompanion(args = {}) {
+    const key = owner4(), params2 = new URLSearchParams({ note_uid: state.noteUid || "" });
+    for (const k of ["q", "id", "before", "offset", "limit"]) if (args[k] != null) params2.set(k, String(args[k]));
+    const res = await apiFetch("/api/companion-history?" + params2);
+    const data = await res.json();
+    if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u67E5\u9605\u6765\u8DEF");
+    if (!res.ok) throw new Error(data.error || "\u76F8\u5904\u8BB0\u5F55\u8BFB\u53D6\u5931\u8D25");
+    return data;
+  }
+
   // src/host/references.js
+  init_reference_import();
+  init_reference_zip();
   init_reference_pdf();
 
   // node_modules/css-tree/lib/utils/List.js
@@ -16492,7 +16867,7 @@
     if (!res.ok) throw new Error(data.error || "\u8D44\u6599\u8BFB\u53D6\u5931\u8D25\u3002");
     return data;
   }
-  var post = (path, body2, options = {}) => request2(path, { method: "POST", body: JSON.stringify(body2), ...options });
+  var post2 = (path, body2, options = {}) => request2(path, { method: "POST", body: JSON.stringify(body2), ...options });
   async function originalBook(id, signal, noteUid) {
     const res = await apiFetch("/api/references/original?" + params({ id, ...noteUid ? { note_uid: noteUid, shared: 1 } : {} }), { signal });
     if (!res.ok) throw new Error((await res.json()).error || "\u8D44\u6599\u539F\u4EF6\u8BFB\u53D6\u5931\u8D25\u3002");
@@ -16649,7 +17024,7 @@
           if (scope.current()) $("#referenceStatus").textContent = text2;
         } });
         if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u672A\u7EE7\u7EED\u6DFB\u52A0\u8D44\u6599\u3002");
-        const result = await post("/upload", { ...payload, note_uid: scope.noteUid });
+        const result = await post2("/upload", { ...payload, note_uid: scope.noteUid });
         if (!scope.current()) throw new Error("\u8D44\u6599\u5DF2\u4FDD\u7559\u5728\u539F\u6765\u7684\u4E66\u67B6\uFF0C\u672A\u5E26\u5165\u5F53\u524D\u4E66\u67B6\u3002");
         await refreshReferences();
         if (!scope.current()) throw new Error("\u8D44\u6599\u5DF2\u4FDD\u7559\u5728\u539F\u6765\u7684\u4E66\u67B6\uFF0C\u672A\u5E26\u5165\u5F53\u524D\u4E66\u67B6\u3002");
@@ -16680,7 +17055,7 @@
     }
     signal?.throwIfAborted();
     if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
-    if (selected.length) await post("/share", { note_uid: scope.noteUid, ids: selected.map((r) => r.id) }, { signal });
+    if (selected.length) await post2("/share", { note_uid: scope.noteUid, ids: selected.map((r) => r.id) }, { signal });
     if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
     for (const r of selected) {
       pendingIds.delete(r.id);
@@ -16954,7 +17329,7 @@
     cached.chapter = body2.chapter;
     cached.block = body2.block;
     const task = progressChain.catch(() => {
-    }).then(() => post("/progress", body2));
+    }).then(() => post2("/progress", body2));
     progressChain = task;
     await task;
   }
@@ -17347,7 +17722,7 @@
     noteUid = String(noteUid || "").trim();
     if (noteUid && noteUid === state.noteUid && (!pageId || pageId === state.pageId))
       return "\u300A" + deriveNoteName() + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + noteUid + "\uFF09\uFF0C\u4FDD\u7559\u5F53\u524D\u672A\u4FDD\u5B58\u4FEE\u6539\uFF0C\u65E0\u9700\u91CD\u590D\u52A0\u8F7D\u3002";
-    if (state.activeAbort) state.activeAbort.abort("workspace switched");
+    if (state.generating) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
     try {
       const res = await apiFetch("/api/notes/get", {
         method: "POST",
@@ -17391,7 +17766,7 @@
     if (state.turningPage) return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002";
     if (state.switchingWorkspace || state.restoringRevision) return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002";
     const scope = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
-    if (state.activeAbort) state.activeAbort.abort("workspace switched");
+    if (state.generating) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
     title = cleanTitle(title) || "\u672A\u547D\u540D\u7B14\u8BB0";
     if (!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT) {
       const curTitle = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
@@ -17444,6 +17819,10 @@
     const initialSave = await toolSaveNote(null, true);
     if (/^(保存失败|保存冲突)/.test(initialSave))
       return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65B0\u5DE5\u4F5C\u533A\u5DF2\u5B89\u5168\u4FDD\u5B58\u5728\u672C\u5730\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u4F46\u6570\u636E\u5E93\u521B\u5EFA\u5931\u8D25\uFF1A" + initialSave;
+    if (state.session !== previousSession) {
+      clearBubbleThread("<b>\u5DF2\u5207\u6362\u5230\u8FD9\u4E2A\u4E66\u67B6\u7684\u966A\u4F34\u4E0A\u4E0B\u6587\u3002</b><br>\u5173\u4E8E\u300A" + esc(title) + "\u300B\u60F3\u804A\u4EC0\u4E48\uFF0C\u76F4\u63A5\u8BF4\u3002");
+      await restoreHistory();
+    }
     if (state.noteUid === plannedUid) await loadIdentity({ refresh: true }).catch(() => {
     });
     await refreshRevisionSeq();
@@ -17828,7 +18207,7 @@
 
   // src/host/backlinks.js
   var { pageHref, parsePageHref } = import_alongside_page_links.default;
-  var busy = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
+  var busy2 = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
   var shelfName = (p) => p.bookshelf_title || t("\u672A\u5F52\u6863\u4E66\u67B6");
   var label = (p) => shelfName(p) + " / " + p.note_title + " \xB7 \u7B2C " + p.position + " \u9875 \xB7 " + p.title;
   async function request4(path, body2) {
@@ -17838,7 +18217,7 @@
     return d;
   }
   async function openPage(p) {
-    if (busy()) {
+    if (busy2()) {
       showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
       return;
     }
@@ -17895,16 +18274,16 @@
     }
   }
   function capture(x, y) {
-    if (busy()) return null;
+    if (busy2()) return null;
     const selection = window.__alongsidePM?.pmCaptureLinkSelection(x, y);
     if (!selection) return null;
     return { selection, view: window.pmView, doc: window.pmView.state.doc, scope: workspaceScope.capture({ revision: true }), who: bridgeToken() };
   }
-  function current2(s) {
-    return s && s.scope.current() && s.who === bridgeToken() && s.view === window.pmView && s.doc === window.pmView?.state.doc && !busy();
+  function current3(s) {
+    return s && s.scope.current() && s.who === bridgeToken() && s.view === window.pmView && s.doc === window.pmView?.state.doc && !busy2();
   }
   async function openPicker(snapshot2) {
-    if (!current2(snapshot2)) {
+    if (!current3(snapshot2)) {
       showToast(t("\u8BF7\u5148\u5728\u6B63\u6587\u7684\u4E00\u6BB5\u6587\u5B57\u4E2D\u653E\u7F6E\u5149\u6807\u6216\u9009\u4E2D\u6587\u5B57\uFF0C\u518D\u63D2\u5165\u94FE\u63A5\u3002"));
       return;
     }
@@ -17961,14 +18340,14 @@
     search.focus();
     async function choose2(p) {
       if (inserting) return;
-      if (!current2(snapshot2)) {
+      if (!current3(snapshot2)) {
         status2.textContent = t("\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002");
         return;
       }
       inserting = true;
       try {
         await request4("/api/notes/get", { note_uid: p.note_uid, page_id: p.page_id });
-        if (closed || !current2(snapshot2)) return;
+        if (closed || !current3(snapshot2)) return;
         const value = text2.value.trim() || p.title || "\u672A\u547D\u540D\u9875";
         if (!window.__alongsidePM.pmInsertPageLink(snapshot2.selection, pageHref(p.note_uid, p.page_id), value)) throw Error("\u65E0\u6CD5\u5728\u6B64\u5904\u63D2\u5165\u94FE\u63A5\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6B63\u6587\u4F4D\u7F6E\u3002");
         finish();
@@ -18085,7 +18464,7 @@
     };
     add(t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"), () => runMenu(token2));
     for (const [name50, command] of [[t("\u590D\u5236"), "copy"], [t("\u526A\u5207"), "cut"], [t("\u7C98\u8D34"), "paste"], [t("\u5168\u9009"), "selectAll"]]) add(name50, async () => {
-      if (!current2(snapshot2)) {
+      if (!current3(snapshot2)) {
         showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
         return;
       }
@@ -18094,7 +18473,7 @@
         if (document.execCommand(command)) return;
         if (command === "paste" && navigator.clipboard?.readText) {
           const value = await navigator.clipboard.readText();
-          if (value && current2(snapshot2)) document.execCommand("insertText", false, value);
+          if (value && current3(snapshot2)) document.execCommand("insertText", false, value);
           return;
         }
       } catch {
@@ -18141,289 +18520,6 @@
     return refreshBacklinks;
   } });
 
-  // src/host/model-config.js
-  var current3 = {};
-  var loadedToken = null;
-  var version = 0;
-  var pending3 = null;
-  function cfg() {
-    return loadedToken === bridgeToken() ? structuredClone(current3) : {};
-  }
-  async function requestConfig(method = "GET", body2) {
-    if (!bridgeAvailable()) throw new Error("\u8BF7\u8FDE\u63A5\u5DE5\u4F5C\u533A\u670D\u52A1\u540E\u4FDD\u5B58\u6A21\u578B\u914D\u7F6E\u3002");
-    const res = await apiFetch("/api/model-config", { method, body: body2 === void 0 ? void 0 : JSON.stringify(body2) });
-    if (!res.ok) throw new Error(res.status === 409 ? "\u6A21\u578B\u914D\u7F6E\u5DF2\u5728\u5176\u4ED6\u9875\u9762\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8BBE\u7F6E\u540E\u518D\u4FDD\u5B58\u3002" : "\u6A21\u578B\u914D\u7F6E" + (method === "GET" ? "\u8BFB\u53D6" : "\u4FDD\u5B58") + "\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002");
-    return res.json();
-  }
-  function acceptConfig(data, token2) {
-    if (token2 !== bridgeToken()) throw new Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u6A21\u578B\u8BBE\u7F6E\u3002");
-    current3 = data.config || {};
-    version = data.version;
-    loadedToken = token2;
-  }
-  async function loadModelConfig({ refresh: refresh4 = false } = {}) {
-    const token2 = bridgeToken();
-    if (pending3?.token === token2) return pending3.promise;
-    if (!refresh4 && loadedToken === token2) return cfg();
-    const promise = (async () => {
-      let data = await requestConfig();
-      if (token2 !== bridgeToken()) throw new Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
-      if (data.version === 0 && data.legacy_allowed) {
-        let legacy;
-        try {
-          legacy = JSON.parse(localStorage.getItem("alongside.cfg") || "null");
-        } catch {
-        }
-        if (legacy && typeof legacy === "object" && !Array.isArray(legacy) && Object.keys(legacy).length) {
-          try {
-            data = await requestConfig("POST", { config: legacy, expected_version: 0 });
-          } catch (error2) {
-            const latest2 = await requestConfig();
-            if (!latest2.version) throw error2;
-            data = latest2;
-          }
-        }
-      }
-      acceptConfig(data, token2);
-      if (data.version > 0 && data.legacy_allowed) {
-        try {
-          localStorage.removeItem("alongside.cfg");
-        } catch {
-        }
-      }
-      return cfg();
-    })();
-    pending3 = { token: token2, promise };
-    try {
-      return await promise;
-    } finally {
-      if (pending3?.promise === promise) pending3 = null;
-    }
-  }
-  async function saveModelConfig(config2) {
-    const token2 = bridgeToken();
-    await loadModelConfig();
-    if (token2 !== bridgeToken()) throw new Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
-    const data = await requestConfig("POST", { config: config2, expected_version: version });
-    acceptConfig(data, token2);
-    if (data.legacy_allowed) {
-      try {
-        localStorage.removeItem("alongside.cfg");
-      } catch {
-      }
-    }
-    return cfg();
-  }
-  function compressionConfig(c) {
-    const s = c.compression;
-    if (!s?.enabled) return c;
-    if (!["openai", "antigravity"].includes(s.provider) || !s.model?.trim()) throw new Error("\u8BF7\u8865\u5168\u538B\u7F29\u6A21\u578B\u914D\u7F6E\u3002");
-    if (s.provider === "openai") {
-      let url;
-      try {
-        url = new URL(s.base);
-      } catch {
-      }
-      if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || !s.key?.trim()) throw new Error("\u8BF7\u586B\u5199\u6709\u6548\u7684\u538B\u7F29\u6A21\u578B\u63A5\u53E3\u5730\u5740\u548C API Key\u3002");
-    }
-    return { provider: s.provider, base: s.base?.trim() || "", key: s.key?.trim() || "", model: s.model.trim(), reasoning_effort: s.reasoning_effort || "" };
-  }
-  function useRealAPI() {
-    const c = cfg();
-    if (c.provider === "antigravity") return !!c.model;
-    return !!(c.base && c.key && c.model);
-  }
-  function modelEndpoint(c) {
-    return c.provider === "antigravity" ? "/api/antigravity/chat/completions" : c.base.replace(/\/$/, "") + "/chat/completions";
-  }
-  function modelHeaders(c) {
-    return { "Content-Type": "application/json", ...c.provider === "antigravity" ? {} : { Authorization: "Bearer " + c.key } };
-  }
-  function modelThinkingParams(c) {
-    return ["low", "medium", "high"].includes(c.reasoning_effort) ? { reasoning_effort: c.reasoning_effort } : {};
-  }
-  function modelMessages(c, messages) {
-    if (c.provider === "antigravity") return messages;
-    const out = [];
-    let images = [];
-    const flush = () => {
-      if (images.length) {
-        out.push({ role: "user", content: [{ type: "text", text: "\u3010\u5DE5\u5177\u8FD4\u56DE\u7684\u56FE\u7247\u9644\u4EF6\uFF1B\u4E0D\u662F\u7528\u6237\u53D1\u8A00\u6216\u7528\u6237\u63D0\u4F9B\u7684\u8BC1\u636E\u3011\u4E0A\u9762\u8BFB\u53D6\u5DE5\u5177\u8FD4\u56DE\u7684\u56FE\u7247\u5185\u5BB9\uFF1A" }, ...images] });
-        images = [];
-      }
-    };
-    for (const m of messages) {
-      if (m.role !== "tool") flush();
-      if (m.role === "tool" && Array.isArray(m.content)) {
-        images.push(...m.content.filter((p) => p.type === "image_url"));
-        out.push({ ...m, content: m.content.filter((p) => p.type === "text").map((p) => p.text).join("\n") });
-      } else out.push(m.tool_calls ? { ...m, tool_calls: m.tool_calls.map(({ id, type, function: fn }) => ({ id, type, function: fn })) } : m);
-    }
-    flush();
-    return out;
-  }
-  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
-    get saveModelConfig() {
-      return saveModelConfig;
-    },
-    get loadModelConfig() {
-      return loadModelConfig;
-    },
-    get cfg() {
-      return cfg;
-    },
-    get modelThinkingParams() {
-      return modelThinkingParams;
-    }
-  });
-
-  // src/host/task-session.js
-  var client_id = (() => {
-    try {
-      let id = sessionStorage.getItem("alongside.task-window");
-      if (!id) {
-        id = createClientId();
-        sessionStorage.setItem("alongside.task-window", id);
-      }
-      return id;
-    } catch {
-      return createClientId();
-    }
-  })();
-  var held = null;
-  var acquiring = null;
-  var lastInput = 0;
-  var polling = false;
-  var leaseChain = Promise.resolve();
-  var knownLeases = /* @__PURE__ */ new Map();
-  function lease(value, signal) {
-    const who = bridgeToken();
-    const next = leaseChain.then(async () => {
-      if (who !== bridgeToken()) throw new Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316");
-      const result = await post2("/foreground", value, signal);
-      if (value.action === "release") knownLeases.delete(value.note_uid);
-      else knownLeases.set(value.note_uid, { ...value, who });
-      return result;
-    });
-    leaseChain = next.catch(() => {
-    });
-    return next;
-  }
-  var body = () => ({ client_id, note_uid: state.noteUid, session: state.session, page_id: state.pageId });
-  var busy2 = () => state.generating || state.switchingWorkspace || state.turningPage || !!activeProposal || !!bInput.value.trim() || hasPendingMessages(state.session) || Date.now() - lastInput < 15e3;
-  async function post2(path, value, signal) {
-    const r = await apiFetch("/api/tasks" + path, { method: "POST", body: JSON.stringify(value), signal });
-    if (r.status === 404 && path === "/foreground") return { ok: true, legacy: true };
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "\u4EFB\u52A1\u64CD\u4F5C\u672A\u5B8C\u6210");
-    return d;
-  }
-  async function syncReplies(scope, who, idle = true) {
-    const after = Math.max(0, ...[...bThread.querySelectorAll("[data-source-message]")].map((n) => Number(n.dataset.sourceMessage) || 0));
-    const r = await apiFetch("/api/tasks/replies?" + new URLSearchParams({ note_uid: scope.noteUid, session: scope.session, after }));
-    if (!r.ok) return;
-    const d = await r.json();
-    if (!scope.current() || who !== bridgeToken() || idle && busy2()) return;
-    for (const m of d.messages) if (!bThread.querySelector('[data-source-message="' + m.id + '"]')) addAIMsg({ body: m.text, meta: JSON.parse(m.meta), time: m.created_at, sourceId: m.id, skipLog: true, silent: true });
-    const pages = await apiFetch("/api/note-pages?" + new URLSearchParams({ note_uid: scope.noteUid }));
-    if (!pages.ok) return;
-    const index = await pages.json();
-    if (scope.current() && who === bridgeToken() && JSON.stringify(state.pageList) !== JSON.stringify(index.pages)) {
-      state.pageList = index.pages;
-      document.dispatchEvent(new Event("alongside:page"));
-    }
-  }
-  async function acquireTaskForeground() {
-    if (!bridgeAvailable()) return;
-    const scope = workspaceScope.capture({ document: false }), who = bridgeToken(), b = body();
-    if (held?.session === b.session && held.who === who) return;
-    if (acquiring) return acquiring;
-    acquiring = (async () => {
-      const result = await lease({ ...b, action: "acquire" }, state.generationAbort?.signal);
-      if (!scope.current() || who !== bridgeToken()) {
-        if (who === bridgeToken()) await lease({ ...b, action: "release" });
-        throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
-      }
-      held = { ...b, who };
-      if (!result.legacy && state.noteId != null) await syncReplies(scope, who, false);
-    })();
-    try {
-      await acquiring;
-    } finally {
-      acquiring = null;
-    }
-  }
-  function releaseTaskForeground() {
-    const old = held;
-    held = null;
-    if (old && old.who === bridgeToken()) {
-      const next = leaseChain.then(async () => {
-        await flushMessages(old.session);
-        if (!held && old.who === bridgeToken()) await post2("/foreground", { ...old, action: "release" });
-      });
-      leaseChain = next.catch(() => {
-      });
-    }
-  }
-  async function taskAgentTool(args, readonly = false) {
-    if (readonly && !["list", "get"].includes(args.action)) throw new Error("\u53EA\u8BFB\u8BA8\u8BBA\u4E0D\u80FD\u4FEE\u6539\u4EFB\u52A1");
-    const scope = workspaceScope.capture({ document: false }), who = bridgeToken();
-    const saved = await toolSaveNote(null, true);
-    if (/^(保存失败|保存冲突)/.test(saved)) throw new Error(saved);
-    if (!scope.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316");
-    const options = { ...args.options || {} };
-    if (args.action === "create" && !options.model) {
-      const c = cfg();
-      if (c.provider !== "antigravity") throw new Error("\u4EFB\u52A1\u9700\u8981\u6307\u5B9AGoogle OAuth\u6A21\u578B");
-      options.model = c.model;
-      options.effort ??= c.reasoning_effort || "";
-    }
-    const d = await post2("/agent", { note_uid: scope.noteUid, session: scope.session, action: args.action, options }, state.generationAbort?.signal);
-    document.dispatchEvent(new Event("alongside:tasks-changed"));
-    return { ok: true, ...d };
-  }
-  function bindTaskSession() {
-    let inputTimer;
-    const heartbeat = async () => {
-      if (!state.booted || !bridgeAvailable() || state.switchingWorkspace) return;
-      try {
-        for (const old of knownLeases.values()) if (old.who === bridgeToken() && old.note_uid !== state.noteUid && !hasPendingMessages(old.session)) await lease({ ...old, action: "release" });
-        await lease({ ...body(), action: "heartbeat", busy: !!busy2(), generating: state.generating && !!held });
-      } catch (e) {
-        if (held && state.generating) {
-          held = null;
-          state.generationAbort?.abort(e);
-        }
-      }
-    };
-    document.addEventListener("input", () => {
-      lastInput = Date.now();
-      clearTimeout(inputTimer);
-      inputTimer = setTimeout(heartbeat, 100);
-    }, true);
-    document.addEventListener("alongside:page", () => {
-      lastInput = Date.now();
-      setTimeout(heartbeat, 0);
-    });
-    window.addEventListener("pagehide", () => {
-      if (state.generating) return;
-      for (const old of knownLeases.values()) if (old.who === bridgeToken() && !hasPendingMessages(old.session)) fetch("/api/tasks/foreground", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Alongside-Token": bridgeToken() }, body: JSON.stringify({ ...old, action: "release" }) }).catch(() => {
-      });
-    });
-    setInterval(heartbeat, 15e3);
-    setInterval(async () => {
-      if (polling || !state.booted || state.noteId == null || busy2() || document.visibilityState === "hidden") return;
-      const scope = workspaceScope.capture({ document: false }), who = bridgeToken();
-      polling = true;
-      try {
-        await syncReplies(scope, who);
-      } catch {
-      } finally {
-        polling = false;
-      }
-    }, 5e3);
-  }
-
   // src/host/errors.js
   function friendlyError(err) {
     const failure = err?.modelFailure;
@@ -18435,6 +18531,7 @@
   function baseFriendlyError(err) {
     const msg = String(err.message || err);
     if (err.code === "CONTENT_BLOCKED") return msg;
+    if (/对话已撤回或恢复|授权已取消或账号已切换|Google 响应超时/.test(msg)) return msg;
     if (/阅读记忆|上下文预算/.test(msg)) return msg;
     if (/Failed to fetch|NetworkError|net::/.test(msg))
       return "\u8FDE\u4E0D\u4E0A\u6A21\u578B\u670D\u52A1\uFF08\u7F51\u7EDC\u95EE\u9898\u6216\u63A5\u53E3\u5730\u5740\u4E0D\u5BF9\uFF09\u3002\u68C0\u67E5\u7F51\u7EDC\u548C\u53F3\u4E0A\u89D2\u8BBE\u7F6E\u91CC\u7684\u63A5\u53E3\u5730\u5740\uFF0C\u7136\u540E\u91CD\u53D1\u4E00\u6B21\u3002";
@@ -18451,71 +18548,9 @@
     }
     return "\u8C03\u7528\u6A21\u578B\u5931\u8D25\u4E86\uFF1A" + msg + "\n\u68C0\u67E5\u4E00\u4E0B\u53F3\u4E0A\u89D2\u8BBE\u7F6E\u91CC\u7684\u63A5\u53E3\u548C Key\u3002";
   }
-
-  // src/host/generation.js
-  function syncSendButton() {
-    const stopping = state.generating && state.generationAbort?.signal.aborted;
-    const label2 = stopping ? "\u6B63\u5728\u505C\u6B62\u2026" : state.generating ? "\u505C\u6B62\u751F\u6210" : "\u53D1\u9001";
-    bSend.title = label2;
-    bSend.setAttribute("aria-label", label2);
-    bSend.disabled = !!stopping;
-    $("#bActivity").hidden = !state.generating;
-    document.querySelector("#orb").setAttribute("aria-busy", String(state.generating));
-    bSend.innerHTML = state.generating ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>' : '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>';
-  }
-  function beginGenerating() {
-    state.generationSerial = (state.generationSerial || 0) + 1;
-    state.generating = true;
-    state.generationAbort = new AbortController();
-    syncSendButton();
-  }
-  function isGenerationStopped(err) {
-    return err?.name === "GenerationStopped";
-  }
-  function stopGenerating() {
-    if (!state.generating) return;
-    const reason = new Error("\u7528\u6237\u505C\u6B62\u751F\u6210");
-    reason.name = "GenerationStopped";
-    state.generationAbort?.abort(reason);
-    state.activeAbort?.abort(reason);
-    syncSendButton();
-  }
-  function generationRead(promise, signal) {
-    if (!signal) return promise;
-    return new Promise((resolve, reject) => {
-      const abort = () => reject(signal.reason);
-      if (signal.aborted) reject(signal.reason);
-      else signal.addEventListener("abort", abort, { once: true });
-      Promise.resolve(promise).then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
-    });
-  }
-  function showGenerationStopped(message = null, partial = "") {
-    if (message) {
-      message.classList.remove("b-status");
-      const text2 = partial ? partial + "\n\n\u5DF2\u505C\u6B62" : "\u5DF2\u505C\u6B62";
-      setChatBody(message, text2, { stopped: true });
-      logExchange("assistant", { text: text2, meta: { kind: "stopped", reasoning: message._reasoning }, status: "cancelled" });
-    } else addAIMsg({ body: "\u5DF2\u505C\u6B62\u3002\u5DF2\u5B8C\u6210\u7684\u64CD\u4F5C\u4F1A\u4FDD\u7559\u3002", meta: { kind: "stopped" } });
-  }
-  function finishGenerating() {
-    releaseTaskForeground();
-    state.generating = false;
-    if (state.activeAbort) {
-      try {
-        state.activeAbort.abort();
-      } catch (e) {
-      }
-    }
-    state.activeAbort = null;
-    state.generationAbort = null;
-    syncSendButton();
-  }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
-    get beginGenerating() {
-      return beginGenerating;
-    },
-    get finishGenerating() {
-      return finishGenerating;
+    get friendlyError() {
+      return friendlyError;
     }
   });
 
@@ -20678,6 +20713,8 @@ ${md2}
           const j = JSON.parse(p);
           if (j.error) {
             providerStreamError = import_alongside_web2.default.isContentBlocked(j.code || j.error) ? blockedError() : new Error(typeof j.error === "string" ? j.error : "\u6A21\u578B\u6D41\u5F0F\u751F\u6210\u5931\u8D25");
+            if (Number.isSafeInteger(j.status)) providerStreamError.status = j.status;
+            providerStreamError.retrySafe = j.retrySafe === true || j.status === 429;
             return;
           }
           if (j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
@@ -20766,7 +20803,7 @@ ${md2}
       return { body: body2, finishReason, reasoning };
     } catch (err) {
       if (signal?.aborted) throw signal.reason;
-      if (chatStarted && !err.modelFailure) err.modelFailure = { phase: "chat", model: chatModel, summaryCompleted, summaryModel };
+      if (chatStarted && err && typeof err === "object" && !err.modelFailure) err.modelFailure = { phase: "chat", model: chatModel, summaryCompleted, summaryModel };
       if (err.code === "CONTENT_BLOCKED") {
         try {
           await excludeBlockedTurn(blockedScope, blockedTurn);
@@ -24988,8 +25025,8 @@ ${md2}
               onTransaction: (tr) => {
                 if (tr.docChanged) {
                   state.workspaceRevision++;
-                  if (!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.activeAbort) {
-                    state.activeAbort.abort("workspace edited");
+                  if (!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.generationAbort && !state.generationAbort.signal.aborted) {
+                    abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
                     showToast(t("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D"));
                   }
                   window.__alongsidePM.ensurePMBlockIds(window.pmView);
@@ -25040,6 +25077,23 @@ ${md2}
     }
     fitPlaceholderHeight();
   }
+  window.addEventListener("alongside:session-switched", async (event) => {
+    const session = event.detail?.session;
+    if (!session || session === state.session || state.switchingWorkspace) return;
+    try {
+      const res = await apiFetch("/api/notes/get", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note_uid: state.noteUid }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.note?.session !== session) return;
+      state.workspaceGeneration++;
+      setSession(session);
+      state.noteId = data.note.id;
+      state.noteVersion = data.note.version;
+      acceptPageIdentity(data.note);
+      persistCurrentWorkspace();
+      await restoreHistory({ replace: true });
+    } catch {
+    }
+  });
   function startHost() {
     restorePersistentSession().then(boot).catch((e) => {
       dlogErr("boot", "\u542F\u52A8\u5931\u8D25: " + (e && e.message || e));

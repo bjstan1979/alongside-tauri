@@ -221,7 +221,12 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(p === "[DONE]") return;
     try{
       const j = JSON.parse(p);
-      if(j.error){providerStreamError = webContract.isContentBlocked(j.code||j.error)?blockedError():new Error(typeof j.error==='string'?j.error:'模型流式生成失败');return;}
+      if(j.error){
+        providerStreamError = webContract.isContentBlocked(j.code||j.error)?blockedError():new Error(typeof j.error==='string'?j.error:'模型流式生成失败');
+        if(Number.isSafeInteger(j.status))providerStreamError.status=j.status;
+        providerStreamError.retrySafe=j.retrySafe===true||j.status===429;
+        return;
+      }
       if(j.choices?.[0]?.finish_reason) finishReason = j.choices[0].finish_reason;
       const delta = j.choices?.[0]?.delta;
       think(typeof delta?.reasoning_content==='string'?delta.reasoning_content:delta?.reasoning);
@@ -290,7 +295,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   }catch(err){
     // Fetch may report a generic AbortError while reading the body; retain the user's intent.
     if(signal?.aborted) throw signal.reason;
-    if(chatStarted&&!err.modelFailure)err.modelFailure={phase:'chat',model:chatModel,summaryCompleted,summaryModel};
+    if(chatStarted&&err&&typeof err==='object'&&!err.modelFailure)err.modelFailure={phase:'chat',model:chatModel,summaryCompleted,summaryModel};
     if(err.code==='CONTENT_BLOCKED'){
       try{await excludeBlockedTurn(blockedScope,blockedTurn);err.message='本轮被模型服务的内容安全机制拦截。原始记录仍保留，但本轮请求与工具资料已从后续自动上下文中隔离；没有重发被拒请求。你可以继续其他讨论。';}
       catch{err.message='本轮被内容安全机制拦截，隔离记录暂未保存成功。请恢复服务连接后再继续；不会自动重发被拒请求。';}

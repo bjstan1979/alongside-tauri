@@ -119,6 +119,17 @@ async function until(fn){
     assert.ok(Math.abs(await page.locator('#bThread').evaluate(n=>n.scrollTop)-beforeStop)<3,'stopping keeps history reading position');
     check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n流式继续输出，但不打断历史阅读。\n\n已停止") && await input.inputValue()==="下一条草稿");
     assert.ok(await page.locator('#bThread').evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop>200),'send starts from a reading position');
+
+    mode="stream";n=calls.length;c=closed;await ask();
+    await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
+    await page.evaluate(()=>window.__alongsidePM.pmFocusTrailing(window.pmView));
+    await page.keyboard.type("用户流中编辑");
+    await page.waitForFunction(()=>document.querySelector("#toast")?.textContent.includes("工作区已变化"));
+    await idle();
+    const editedThread=await page.locator("#bThread").innerText();
+    const editedDocument=await page.evaluate(()=>workspaceHTML());
+    check("editing during a stream stops cleanly and keeps the partial reply",editedThread.includes("已停止") && editedDocument.includes("用户流中编辑") && !editedThread.includes("调用模型失败") && !editedThread.includes("Cannot create property"));
+
     mode="normal";await send.click();
     await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop<2);
     check("sending from history returns chat to bottom",true);

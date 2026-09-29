@@ -110,6 +110,34 @@ test('native streaming handles split UTF-8, hidden thought, tools and final EOF 
   const native=JSON.parse(state.requests.find(r=>r.url.includes('streamGenerateContent')).options.body);assert.equal(native.project,'fixture-project');assert.equal(native.model,model.id);
   await assert.rejects(p.generate('alice',{model:'gemini-unavailable',messages:[]}),/可用列表/);
 });
+test('text headers have their own timeout while streaming bodies stay active',async t=>{
+  const {provider:p,state,login}=fixture(t);await login();
+  const bytes=new TextEncoder().encode(frame({content:{parts:[{text:'慢流回复'}]},finishReason:'STOP'}));
+  let bodyCancelled=false;
+  state.override=async url=>{
+    if(!url.includes('streamGenerateContent'))return null;
+    return new Response(new ReadableStream({
+      async pull(controller){
+        await new Promise(resolve=>setTimeout(resolve,80));
+        controller.enqueue(bytes);
+        controller.close();
+      },
+      cancel(){bodyCancelled=true;}
+    }));
+  };
+  const result=await p.generate('alice',{model:model.id,messages:[{role:'user',content:'slow'}]},{headerTimeoutMs:20});
+  assert.equal(result.choices[0].message.content,'慢流回复');
+  assert.equal(bodyCancelled,false);
+
+  state.override=(url,options)=>{
+    if(!url.includes('streamGenerateContent'))return Promise.resolve(null);
+    return new Promise((_,reject)=>{
+      options.signal?.addEventListener('abort',()=>reject(options.signal.reason),{once:true});
+    });
+  };
+  const pending=p.generate('alice',{model:model.id,messages:[{role:'user',content:'headers'}]},{headerTimeoutMs:20});
+  await assert.rejects(pending,e=>e.status===504&&e.message==='模型响应超时，请重试。');
+});
 test('truncated/error/safety-blocked streams cannot masquerade as completed answers',async t=>{
   const {provider:p,state,login}=fixture(t);await login();
   for(const stream of [frame({content:{parts:[{text:'partial'}]}}),'data: {"error":{"message":"secret"}}\n\n',frame({finishReason:'SAFETY'}),'data: invalid\n\n']){

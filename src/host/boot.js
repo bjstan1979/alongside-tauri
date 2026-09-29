@@ -1,4 +1,5 @@
 import {loadPreferences,preference} from './preferences.js';
+import {abortGeneration} from './generation.js';
 import { loadModelConfig } from './model-config.js';
 // boot: host-page module. See docs/host-modules.md for ownership and startup.
 import { readNoteAgreement } from './agreement.js';
@@ -183,8 +184,8 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
             // PM doc 变化：blockId 修正、保存；编辑本身不触发 AI 发言。
             if (tr.docChanged) {
               state.workspaceRevision++;
-              if(!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.activeAbort){
-                state.activeAbort.abort("workspace edited");
+              if(!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.generationAbort && !state.generationAbort.signal.aborted){
+                abortGeneration("工作区已变化，停止旧上下文回复");
                 showToast(t("工作区已变化，已停止旧上下文回复"));
               }
               window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
@@ -232,6 +233,23 @@ if(state._conflictPending){
 }
 fitPlaceholderHeight();
 }
+
+window.addEventListener('alongside:session-switched',async event=>{
+  const session=event.detail?.session;
+  if(!session||session===state.session||state.switchingWorkspace)return;
+  try{
+    const res=await apiFetch('/api/notes/get',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note_uid:state.noteUid})});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||data.note?.session!==session)return;
+    state.workspaceGeneration++;
+    setSession(session);
+    state.noteId=data.note.id;
+    state.noteVersion=data.note.version;
+    acceptPageIdentity(data.note);
+    persistCurrentWorkspace();
+    await restoreHistory({replace:true});
+  }catch{}
+});
 
 export function startHost(){
   restorePersistentSession().then(boot).catch(e => {

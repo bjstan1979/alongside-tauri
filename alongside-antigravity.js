@@ -220,6 +220,16 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
     try{return await fetchImpl(url,{...options,signal,redirect:'error'});}
     catch(e){if(options.signal?.aborted)throw options.signal.reason;throw new ProviderError('无法连接 Google，请检查桥接服务器网络后重试。');}
   }
+  async function requestUntilHeaders(url,options={},timeout=15000){
+    const timeoutCtrl=new AbortController(),timer=setTimeout(()=>timeoutCtrl.abort(),timeout);
+    const signal=options.signal?AbortSignal.any([options.signal,timeoutCtrl.signal]):timeoutCtrl.signal;
+    try{return await fetchImpl(url,{...options,signal,redirect:'error'});}
+    catch(e){
+      if(options.signal?.aborted)throw options.signal.reason;
+      if(timeoutCtrl.signal.aborted)throw new ProviderError('模型响应超时，请重试。',504);
+      throw new ProviderError('无法连接 Google，请检查桥接服务器网络后重试。');
+    }finally{clearTimeout(timer);}
+  }
   async function token(params){
     const res=await request(TOKEN,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,...params}).toString()});
     if(!res.ok)throw errorFor(res.status===400?401:res.status);
@@ -343,11 +353,11 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
       throw err;
     }finally{imageBusy.delete(key);if(imageActive.get(user)===operation)imageActive.delete(user);}
   }
-  async function generate(user,body,{signal,onChunk}={}){
+  async function generate(user,body,{signal,onChunk,headerTimeoutMs}={}){
     const e=epoch(user),available=await models(user,{signal}),model=resolveThinkingModel(available,body.model,body.reasoning_effort);
     if(!model)throw new ProviderError('此 Gemini 模型不在当前账号的可用列表，请刷新模型列表。',400);
     const a=await access(user);current(user,e);const payload=buildRequest(body,a.project,model);
-    const response=await request(model.endpoint+'/v1internal:streamGenerateContent?alt=sse',{method:'POST',headers:headers(a.access),body:JSON.stringify(payload),signal},180000);
+    const response=await requestUntilHeaders(model.endpoint+'/v1internal:streamGenerateContent?alt=sse',{method:'POST',headers:headers(a.access),body:JSON.stringify(payload),signal},Number(headerTimeoutMs)||180000);
     current(user,e);
     if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});if([400,403,422].includes(response.status)&&isContentBlocked(await response.text()))throw contentBlocked();const error=errorFor(response.status);error.retrySafe=response.status===429;throw error;}
     if(!response.body)throw new ProviderError('Google 没有返回响应流。');

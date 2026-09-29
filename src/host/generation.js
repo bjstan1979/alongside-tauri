@@ -37,6 +37,14 @@ function stopGenerating(){
   syncSendButton();
 }
 
+function abortGeneration(message){
+  const reason=new Error(message);
+  reason.name="GenerationStopped";
+  state.generationAbort?.abort(reason);
+  state.activeAbort?.abort(reason);
+  syncSendButton();
+}
+
 // Only race read-only preparation. An in-flight tool must settle before another turn may start.
 function generationRead(promise, signal){
   if(!signal) return promise;
@@ -66,7 +74,7 @@ function finishGenerating(){
   syncSendButton();
 }
 
-export { beginGenerating, finishGenerating, generationRead, isGenerationStopped, showGenerationStopped, stopGenerating };
+export { abortGeneration, beginGenerating, finishGenerating, generationRead, isGenerationStopped, showGenerationStopped, stopGenerating };
 
 
 

@@ -169,6 +169,7 @@ function ensureBookshelfSessions(db,log=()=>{}){
     if(!canonical)continue;
     db.exec('BEGIN IMMEDIATE');
     try{
+      if(hasTable(db,'context_scope_bindings'))db.prepare('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)').run(shelf.user,canonical,shelf.bookshelf_uid);
       if(shelf.session!==canonical)db.prepare('UPDATE bookshelves SET session=?,updated_at=updated_at WHERE user=? AND bookshelf_uid=?').run(canonical,shelf.user,shelf.bookshelf_uid);
       const changed=db.prepare("UPDATE notes SET session=?,version=version+1 WHERE user=? AND bookshelf_uid=? AND (session IS NULL OR session<>?)").run(canonical,shelf.user,shelf.bookshelf_uid,canonical);
       // Messages written while the bad convergence was live belong to the same

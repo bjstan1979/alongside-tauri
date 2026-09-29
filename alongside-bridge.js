@@ -841,8 +841,10 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
   }catch(e){
     if(controller.signal.aborted)return;
     const error=e instanceof ProviderError?e.message:'Antigravity 请求失败，请重试。';
-    if(res.headersSent)res.end('data: '+JSON.stringify({error,code:e.code})+'\n\n');
-    else json(res,e instanceof ProviderError?e.status:502,{error,code:e.code});
+    const status=e instanceof ProviderError?e.status:502;
+    const payload={error,code:e.code,status,retrySafe:e.retrySafe===true||status===429};
+    if(res.headersSent)res.end('data: '+JSON.stringify(payload)+'\n\n');
+    else json(res,status,payload);
   }finally{res.off('close',abort);tasks.foreground(-1);}
 });
 
@@ -1038,10 +1040,17 @@ route("POST", "/api/messages", async ({ req, res, USER }) => {
   if(b.tool_calls!=null&&!Array.isArray(b.tool_calls))return json(res,400,{error:'tool_calls must be an array'});
   if(Buffer.byteLength(JSON.stringify(b.meta||{}))>65536 || Buffer.byteLength(JSON.stringify(b.tool_calls||[]))>1048576)return json(res,413,{error:'消息附加信息过大'});
   if(!b.role || (!b.text && !b.tool_calls)) return json(res, 400, { error: "role and text/tool_calls required" });
+  const messageSession=String(b.session||"default");
+  const shelfUid=db.prepare('SELECT bookshelf_uid FROM context_scope_bindings WHERE user=? AND session=?').get(USER,messageSession)?.bookshelf_uid;
+  if(shelfUid){
+    const shelf=db.prepare('SELECT session FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,shelfUid);
+    if(shelf?.session&&shelf.session!==messageSession)
+      return json(res,409,{error:'会话已切换，请刷新后继续。',session:shelf.session});
+  }
   const r = db.prepare(`INSERT INTO messages
     (user, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status, client_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(USER, String(b.session || "default"), String(b.role), b.quote ? String(b.quote) : null,
+    .run(USER, messageSession, String(b.role), b.quote ? String(b.quote) : null,
       String(b.text || ""), b.meta ? JSON.stringify(b.meta) : null,
       b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
       b.tool_call_id ? String(b.tool_call_id) : null, b.tool_name ? String(b.tool_name) : null,

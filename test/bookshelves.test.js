@@ -151,7 +151,6 @@ test('bookshelves migrate note roles once and share identity across notes',async
   const run=(sql,...args)=>badConvergence.prepare(sql).run(...args);
   run('INSERT OR IGNORE INTO context_bindings(user,session,note_uid) VALUES(?,?,?)','owner',shelf.session,legacyUid);
   run('INSERT OR IGNORE INTO context_bindings(user,session,note_uid) VALUES(?,?,?)','owner',sparseSession,newUid);
-  run('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)','owner',shelf.session,shelf.bookshelf_uid);
   run('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)','owner',sparseSession,shelf.bookshelf_uid);
   run("UPDATE bookshelves SET title='新主题',session=? WHERE user='owner' AND bookshelf_uid=?",sparseSession,shelf.bookshelf_uid);
   run("UPDATE notes SET session=?,updated_at=datetime('now','localtime') WHERE user='owner' AND bookshelf_uid=?",sparseSession,shelf.bookshelf_uid);
@@ -196,6 +195,10 @@ test('bookshelves migrate note roles once and share identity across notes',async
   selected=await api('bookshelves/session',{bookshelf_uid:shelf.bookshelf_uid,session:manualSession,expected_version:selected.data.bookshelf.version});
   assert.equal(selected.status,200,JSON.stringify(selected.data));
   assert.ok(selected.data.notes.every(n=>n.session===manualSession));
+  const staleWrite=await api('messages',{session:shelf.session,role:'user',text:'陈旧客户端不应写回旧会话',turn_id:'stale-after-rekey'});
+  assert.equal(staleWrite.status,409,JSON.stringify(staleWrite.data));
+  assert.equal(staleWrite.data.session,manualSession);
+  assert.equal((await api('messages?session='+encodeURIComponent(shelf.session)+'&limit=20&turns=20')).status,200);
   const foreignShelf=(await api('bookshelves',{title:'其它角色'})).data.bookshelf;
   assert.equal((await api('bookshelves/session',{bookshelf_uid:shelf.bookshelf_uid,session:foreignShelf.session,expected_version:selected.data.bookshelf.version})).status,409);
   assert.equal((await api('bookshelves/delete',{bookshelf_uid:foreignShelf.bookshelf_uid,expected_version:foreignShelf.version})).status,200);

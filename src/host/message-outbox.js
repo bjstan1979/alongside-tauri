@@ -26,7 +26,16 @@ async function deliver(who,session){
   const results=new Map();
   for(const [key,item] of entries(who.user,session)){
     if(bridgeToken()!==who.token)throw Error('访问身份已变化，未发送待同步对话。');
-    const r=await apiFetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item.body),quietAuth:true});
+    let r=await apiFetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item.body),quietAuth:true});
+    if(r.status===409){
+      const switched=await r.json().catch(()=>({}));
+      if(switched.session&&switched.session!==item.body.session){
+        item.body.session=switched.session;
+        try{localStorage.setItem(key,JSON.stringify(item));}catch{}
+        window.dispatchEvent(new CustomEvent('alongside:session-switched',{detail:{session:switched.session}}));
+        r=await apiFetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item.body),quietAuth:true});
+      }
+    }
     if(!r.ok)throw Object.assign(Error('对话记录未保存（HTTP '+r.status+'），保留待同步记录，连接恢复后重试。'),{retryable:r.status>=500||r.status===429});
     const result=await r.json();results.set(item.body.client_id,result);localStorage.removeItem(key);volatile.delete(key);
   }
@@ -55,3 +64,8 @@ export function hasPendingMessages(session){
   catch{return true;}
 }
 window.addEventListener('online',()=>flushMessages().catch(()=>{}));
+
+if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+  get flushMessages(){ return flushMessages; },
+  get queueMessage(){ return queueMessage; },
+});

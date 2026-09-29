@@ -4,6 +4,7 @@ import { apiFetch } from './bridge.js';
 import { esc } from './dom.js';
 import { locale, t } from './i18n.js';
 import { loadIdentity } from './identity.js';
+import { abortGeneration } from './generation.js';
 import { invalidateCompanionMemory } from './companion-memory.js';
 import { flushPendingUserRevision, refreshRevisionSeq, writeRevision } from './revisions.js';
 import { clearBubbleThread, restoreHistory, syncSessionPointer } from './sessions.js';
@@ -85,7 +86,7 @@ async function toolLoadNote(noteUid, pageId){
   // draft/version with a snapshot fetched before saving that same draft.
   if(noteUid && noteUid === state.noteUid && (!pageId || pageId===state.pageId))
     return "《" + deriveNoteName() + "》已加载到当前可见工作区（note_uid=" + noteUid + "），保留当前未保存修改，无需重复加载。";
-  if(state.activeAbort) state.activeAbort.abort("workspace switched");
+  if(state.generating) abortGeneration("工作区已切换，停止旧上下文回复");
   try{
     const res = await apiFetch("/api/notes/get", {
       method: "POST", headers: {"Content-Type": "application/json"},
@@ -131,7 +132,7 @@ async function toolNewNote(title,options={}){
   if(state.turningPage)return '新建失败：正在翻页，请稍后重试。';
   if(state.switchingWorkspace || state.restoringRevision) return '新建失败：工作区正在切换，请稍后重试。';
   const scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
-  if(state.activeAbort) state.activeAbort.abort("workspace switched");
+  if(state.generating) abortGeneration("工作区已切换，停止旧上下文回复");
   title = cleanTitle(title) || "未命名笔记";
   if(!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT){
     const curTitle = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
@@ -180,6 +181,10 @@ async function toolNewNote(title,options={}){
   const initialSave = await toolSaveNote(null, true);
   if(/^(保存失败|保存冲突)/.test(initialSave))
     return "新建失败：新工作区已安全保存在本地（note_uid=" + state.noteUid + "），但数据库创建失败：" + initialSave;
+  if(state.session!==previousSession){
+    clearBubbleThread('<b>已切换到这个书架的陪伴上下文。</b><br>关于《'+esc(title)+'》想聊什么，直接说。');
+    await restoreHistory();
+  }
   // A thematic note joins the current shelf; identity is resolved from that
   // shelf rather than being reset here.
   if(state.noteUid===plannedUid)await loadIdentity({refresh:true}).catch(() => {});
