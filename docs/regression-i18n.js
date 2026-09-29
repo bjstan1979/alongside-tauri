@@ -39,6 +39,9 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     check('切 English：翻页动态 title（Next blank page）', s.nextTitle==='Next blank page'||s.nextTitle==='Next page', s.nextTitle);
     check('切 English：html lang=en-US', s.lang==='en-US', s.lang);
     check('切 English：语言行自身本地化 + 按钮态', s.localeRowLabel==='Language'&&s.localePressed.en==='true'&&s.localePressed.zh==='false', s);
+    await page.locator('#guideSettings').click();await page.locator('#helpDialog').waitFor({state:'visible'});
+    check('切 English：使用指南按书架结构呈现', (await page.locator('#helpTopics button').first().innerText())==='One bookshelf, one companion' && (await page.locator('#helpArticle').innerText()).includes('role boundary'));
+    await page.locator('[data-close="helpDialog"]').click();await page.locator('#helpDialog').waitFor({state:'hidden'});
     /* 刷新后保持（偏好持久化） */
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await page.waitForTimeout(600);
     s=await ui();

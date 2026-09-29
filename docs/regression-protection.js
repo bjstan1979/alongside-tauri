@@ -21,13 +21,18 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.route('**/fixture-model/chat/completions',async r=>{requests.push(r.request().postDataJSON());await r.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'**保留自己的声音**，先把最想说的一件事写清楚。'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});});
     await page.goto(base);await ready(page);await page.locator('#welcomeDialog').waitFor({state:'visible'});
-    assert.match(await page.locator('#welcomeDialog').innerText(),/你慢慢写，/);assert.match(await page.locator('#welcomeDialog').innerText(),/发送给你选择的模型/);
+    assert.match(await page.locator('#welcomeDialog').innerText(),/你慢慢写，/);assert.match(await page.locator('#welcomeDialog').innerText(),/一个书架是一位陪伴者/);assert.match(await page.locator('#welcomeDialog').innerText(),/发送给你选择的模型/);
     assert.equal(requests.length,0);await page.screenshot({path:path.join(tmp,'welcome-desktop.png')});
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'welcome-mobile.png')});assert.ok(await page.locator('#welcomeDialog').evaluate(e=>e.getBoundingClientRect().right<=innerWidth&&e.scrollWidth<=e.clientWidth));await page.setViewportSize({width:1440,height:960});
     await page.locator('#welcomeWrite').click();await page.reload();await ready(page);assert.equal(await page.locator('#welcomeDialog').isVisible(),false);
     console.log('PASS: fresh visitor introduction, privacy boundary, no automatic model calls, durable dismissal');
     await page.locator('#settingsBtn').click();await page.locator('#guideSettings').click();await page.locator('#helpPractice').click();
     await page.locator('#practiceGuide').waitFor({state:'visible'});let g=(await api('guide')).data;const uid=g.practice_uid;assert.ok(uid);
+    assert.match(await page.locator('#practiceTitle').innerText(),/1\/4 · 先认识书架/);
+    await page.locator('#practiceAction').click();await page.locator('#bookshelfView').waitFor({state:'visible'});
+    assert.ok((await api('bookshelves')).data.bookshelves.some(shelf=>shelf.notes.some(note=>note.note_uid===uid)));
+    await page.locator('#bookshelfBack').click();await page.waitForFunction(()=>document.querySelector('#bookshelfView').hidden);
+    await page.locator('#practiceNext').click();
     await page.keyboard.type('我想写自己的故事。');await page.keyboard.press('Enter');await page.keyboard.type('但开头还说不清。');
     await page.waitForFunction(()=>document.querySelector('#autosave').dataset.sync==='synced');
     const original=(await api('notes/get',{note_uid:uid})).data.note.content_md;
@@ -41,7 +46,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     const tools=requests.at(-1).tools?.map(x=>x.function.name)||[];assert.ok(!tools.some(n=>/^(edit_|insert_|new_note|load_note|save_note|remember)/.test(n)),tools.join(','));
     await page.locator('#practiceNext').click();await page.locator('#bThread .reply-append button').last().click();
     await until(async()=>((await api('notes/get',{note_uid:uid})).data.note.content_md||'').includes('保留自己的声音'));
-    await page.locator('#practiceNext').click();await page.locator('#practiceAction').click();await page.locator('#revisionDialog').waitFor({state:'visible'});assert.match(await page.locator('#revisionList').innerText(),/加入|收录|回应|用户/);await page.locator('#revisionClose').click();
+    await page.locator('#practiceAction').click();await page.locator('#revisionDialog').waitFor({state:'visible'});assert.match(await page.locator('#revisionList').innerText(),/加入|收录|回应|用户/);await page.locator('#revisionClose').click();
     await page.locator('#practiceEnd').click();await page.locator('#practiceGuide').waitFor({state:'hidden'});
     assert.equal((await api('guide')).data.step,4);console.log('PASS: explicit practice creation, real typing, readonly discussion, collect to note, and history flow');
     await page.locator('#settingsBtn').click();await page.locator('#adminSettings').click();await page.locator('#adminOpenBackups').click();await page.locator('#backupRun').click();
@@ -97,7 +102,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
       console.log('PASS: win32 simulation — EPERM fsync local snapshot succeeds, NAS copy verified and source-checked');
     }
     await page.reload();await ready(page);await page.locator('#settingsBtn').click();await page.locator('#guideSettings').click();
-    await page.locator('#helpTopics button').filter({hasText:'看见作品的来路'}).click();assert.match(await page.locator('#helpArticle').innerText(),/查看不会替换正文/);
+    await page.locator('#helpTopics button').filter({hasText:'来路与书架会话'}).click();assert.match(await page.locator('#helpArticle').innerText(),/查看不会替换正文/);assert.match(await page.locator('#helpArticle').innerText(),/会话按书架归档/);
     await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'guide-night.png')});
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'guide-mobile.png')});assert.ok(await page.locator('#helpDialog').evaluate(e=>e.getBoundingClientRect().right<=innerWidth&&e.scrollWidth<=e.clientWidth));
     await page.keyboard.press('Escape');assert.equal(await page.locator('#helpDialog').isVisible(),false);
