@@ -20,6 +20,7 @@
 | `agreement`、`alongside-core.js` | 固定全局相处规则（COMPANION_FOUNDATION，供聊天/发酵/任务共用）、按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
 | `history`、`bookshelf`、`backlinks` | 来路版本/讨论/恢复、书架笔记搜索/加载/删除/移动、双向链接 |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注（含全局 Alt/Option 临时手型拖动与 Esc 退出） |
+| `companion-memory` | 书架级精炼记忆缓存、容量提示、保存错误结构化透传与最近 100 版修订读取/恢复。 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
 | `bubble`、`selection`、`formatting`、`export`、`layout` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出、正文列智能宽度与最小避让（--paper-max/--paper-shift 由测量驱动；气泡真挡住正文时才平移/收窄） |
 | `reference-import`、`reference-zip`、`references` | 图片/MD/EPUB/ZIP 资料（flomo 导出等）、只读阅读、章节进度、来源与多模态内容 |
@@ -118,7 +119,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 `alongside-core.js` 的 `COMPANION_FOUNDATION` 是跨用户、跨笔记的固定系统规则：事实归属、具体纠错、未知动机边界、陪伴分寸、不确定性及行动能力边界。此处不放年龄、性别、昵称、亲昵程度或某段关系的私人约定。
 
 - `prompts.buildSystemPrompt` 每轮加入固定基础，再拼接笔记人格和操作规则；模板、手写人格、空白/重置及旧本地人格都不能从请求中移除它。人格文本按 JSON 字符串传入，并明确低于固定基础。
-- `fermentContext`、`createTaskSession.prepare` 共享同一常量。唤醒的人格与长期记忆按 `(user, note_uid)` 读取，不能回退到其他笔记或旧账号全局记忆。
+- `fermentContext`、`createTaskSession.prepare` 共享同一常量。唤醒的人格与长期记忆经当前笔记解析到 `(user, bookshelf_uid)` 读取，不能回退到其他书架或旧账号全局记忆。
 - 独立研究任务也加入固定基础，但不继承陪伴者的人格和记忆。旧任务检查点恢复时补上固定规则；它们仍受后台任务自己的工具边界约束。
 - 设置界面只编辑个性层；已有自定义文本不做自动迁移或删除。系统提示的优先级表达不等于对模型行为的绝对保证。
 

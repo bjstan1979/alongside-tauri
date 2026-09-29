@@ -959,26 +959,106 @@ route("POST", "/api/companion-profile", async ({ req, res, USER }) => {
 });
 
 /* ---- 角色身份属于书架；接口仍以当前 note_uid 定位，避免越权猜测 bookshelf_uid ---- */
+const MEMORY_LIMIT=16000, MEMORY_REVISION_LIMIT=100;
+function memoryUsage(row={content:''}){return {current_length:row.content.length,limit:MEMORY_LIMIT};}
+function memoryMeta(body={}){
+  if(body.origin!==undefined&&!['user','agent','system'].includes(body.origin))throw new HttpError(400,'无效的记忆修改来源');
+  for(const key of ['summary','tool_name','turn_id','request_id']){
+    if(body[key]!==undefined&&(typeof body[key]!=='string'||body[key].length>200))throw new HttpError(400,'无效的记忆修改元数据');
+  }
+  const origin=body.origin==='agent'?'agent':body.origin==='system'?'system':'user';
+  return {
+    origin,
+    actor:origin==='agent'?'并肩':origin==='system'?'系统':'你',
+    tool_name:origin==='agent'?(body.tool_name||'update_memory'):(body.tool_name||''),
+    summary:(body.summary||'更新长期记忆').replace(/[\r\n]+/g,' ').slice(0,160),
+    turn_id:body.turn_id||'',
+    request_id:body.request_id||''
+  };
+}
+function pruneMemoryRevisions(USER,shelfUid){
+  db.prepare(`DELETE FROM bookshelf_memory_revisions WHERE user=? AND bookshelf_uid=?
+    AND version NOT IN (SELECT version FROM bookshelf_memory_revisions WHERE user=? AND bookshelf_uid=?
+    ORDER BY version DESC LIMIT ${MEMORY_REVISION_LIMIT})`).run(USER,shelfUid,USER,shelfUid);
+}
 route('GET', '/api/companion-memory', ({res,USER,u})=>{
   const uid=u.searchParams.get('note_uid')||'';
   if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid))return json(res,400,{error:'note_uid required'});
   const note=db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
   if(!note)return json(res,404,{error:'笔记尚未保存'});
   const row=db.prepare('SELECT content,version,updated_at FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid);
-  return json(res,200,{note_uid:uid,bookshelf_uid:note.bookshelf_uid,...(row||{content:'',version:0,updated_at:null})});
+  return json(res,200,{note_uid:uid,bookshelf_uid:note.bookshelf_uid,...(row||{content:'',version:0,updated_at:null}),...memoryUsage(row||{content:''})});
 });
 route('POST', '/api/companion-memory', async ({req,res,USER})=>{
   const b=JSON.parse(await readBody(req,128*1024));
-  if(typeof b?.content!=='string'||b.content.length>16000||!Number.isSafeInteger(b.expected_version)||b.expected_version<0)
-    return json(res,400,{error:'记忆不超过 16000 字，且需要读取后的版本号'});
   const uid=String(b.note_uid||'');
   const note=db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
   if(!note)return json(res,404,{error:'请先保存当前笔记'});
-  const row=db.prepare('SELECT content,version FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid)||{content:'',version:0};
-  if(row.version!==b.expected_version)return json(res,409,{error:'记忆已在别处更新，请重新读取后合并',...row});
-  const version=row.version+1;
-  db.prepare("INSERT INTO bookshelf_memories(user,bookshelf_uid,content,version) VALUES(?,?,?,?) ON CONFLICT(user,bookshelf_uid) DO UPDATE SET content=excluded.content,version=excluded.version,updated_at=datetime('now','localtime')").run(USER,note.bookshelf_uid,b.content,version);
-  return json(res,200,{ok:true,note_uid:uid,bookshelf_uid:note.bookshelf_uid,content:b.content,version});
+  const current=db.prepare('SELECT content,version FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid)||{content:'',version:0};
+  if(typeof b?.content!=='string'||b.content.length>MEMORY_LIMIT||!Number.isSafeInteger(b.expected_version)||b.expected_version<0)
+    return json(res,400,{error:`记忆不超过 ${MEMORY_LIMIT} 字，且需要读取后的版本号`,...memoryUsage(current)});
+  let meta;
+  try{meta=memoryMeta(b);}catch(e){return json(res,400,{error:e.message,...memoryUsage(current)});}
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const row=db.prepare('SELECT content,version FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid)||{content:'',version:0};
+    if(row.version!==b.expected_version){
+      db.exec('ROLLBACK');
+      return json(res,409,{error:'记忆已在别处更新，请重新读取后合并',...row,...memoryUsage(row)});
+    }
+    const version=row.version+1;
+    db.prepare("INSERT INTO bookshelf_memories(user,bookshelf_uid,content,version) VALUES(?,?,?,?) ON CONFLICT(user,bookshelf_uid) DO UPDATE SET content=excluded.content,version=excluded.version,updated_at=datetime('now','localtime')").run(USER,note.bookshelf_uid,b.content,version);
+    db.prepare(`INSERT INTO bookshelf_memory_revisions(user,bookshelf_uid,version,origin,actor,tool_name,summary,turn_id,request_id,content,content_len)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(USER,note.bookshelf_uid,version,meta.origin,meta.actor,meta.tool_name,meta.summary,meta.turn_id,meta.request_id,b.content,b.content.length);
+    pruneMemoryRevisions(USER,note.bookshelf_uid);
+    db.exec('COMMIT');
+    return json(res,200,{ok:true,note_uid:uid,bookshelf_uid:note.bookshelf_uid,content:b.content,version,...memoryUsage({content:b.content})});
+  }catch(e){db.exec('ROLLBACK');throw e;}
+});
+route('GET','/api/companion-memory/revisions',({res,USER,u})=>{
+  const uid=u.searchParams.get('note_uid')||'';
+  if(!/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(uid))return json(res,400,{error:'note_uid required'});
+  const note=db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
+  if(!note)return json(res,404,{error:'笔记尚未保存'});
+  const limit=clampLimit(u.searchParams.get('limit'),20,100);
+  const rows=db.prepare(`SELECT version,origin,actor,tool_name,summary,turn_id,request_id,content_len,created_at,substr(content,1,240) preview
+    FROM bookshelf_memory_revisions WHERE user=? AND bookshelf_uid=? ORDER BY version DESC LIMIT ?`).all(USER,note.bookshelf_uid,limit);
+  const current=db.prepare('SELECT version FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid);
+  return json(res,200,{note_uid:uid,bookshelf_uid:note.bookshelf_uid,current_version:current?.version||0,revisions:rows});
+});
+route('POST','/api/companion-memory/restore',async({req,res,USER})=>{
+  const b=JSON.parse(await readBody(req,32768));
+  if(!b||typeof b!=='object'||Array.isArray(b))
+    return json(res,400,{error:'记忆恢复请求必须是对象'});
+  const uid=String(b.note_uid||'');
+  const note=db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
+  if(!note)return json(res,404,{error:'请先保存当前笔记'});
+  if(!Number.isSafeInteger(b.version)||b.version<1||!Number.isSafeInteger(b.expected_version)||b.expected_version<0)
+    return json(res,400,{error:'需要有效的记忆版本号和当前版本号'});
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const row=db.prepare('SELECT content,version FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').get(USER,note.bookshelf_uid)||{content:'',version:0};
+    if(row.version!==b.expected_version){
+      db.exec('ROLLBACK');
+      return json(res,409,{error:'记忆已在别处更新，请重新读取后选择要恢复的版本',...row,...memoryUsage(row)});
+    }
+    if(b.version===row.version){
+      db.exec('ROLLBACK');
+      return json(res,409,{error:'这个版本已经是当前记忆',...row,...memoryUsage(row)});
+    }
+    const target=db.prepare('SELECT content FROM bookshelf_memory_revisions WHERE user=? AND bookshelf_uid=? AND version=?').get(USER,note.bookshelf_uid,b.version);
+    if(!target){
+      db.exec('ROLLBACK');
+      return json(res,404,{error:'记忆版本不存在或已超出保留范围',...row,...memoryUsage(row)});
+    }
+    const version=row.version+1;
+    db.prepare("INSERT INTO bookshelf_memories(user,bookshelf_uid,content,version) VALUES(?,?,?,?) ON CONFLICT(user,bookshelf_uid) DO UPDATE SET content=excluded.content,version=excluded.version,updated_at=datetime('now','localtime')").run(USER,note.bookshelf_uid,target.content,version);
+    db.prepare(`INSERT INTO bookshelf_memory_revisions(user,bookshelf_uid,version,origin,actor,tool_name,summary,turn_id,request_id,content,content_len)
+      VALUES(?,?,?,'user','你','','恢复记忆版本 '||CAST(? AS INTEGER),?,?,?,?)`).run(USER,note.bookshelf_uid,version,b.version,'','',target.content,target.content.length);
+    pruneMemoryRevisions(USER,note.bookshelf_uid);
+    db.exec('COMMIT');
+    return json(res,200,{ok:true,note_uid:uid,bookshelf_uid:note.bookshelf_uid,content:target.content,version,restored_from:b.version,...memoryUsage(target)});
+  }catch(e){db.exec('ROLLBACK');throw e;}
 });
 
 // Reuse the durable messages archive, including conversations without edits.

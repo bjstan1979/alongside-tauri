@@ -94,6 +94,8 @@ const saveNote = (inst, tok, session, title, md) => inst.api("/api/notes", { met
   check("B 原有数据被整体替换（可从备份找回）", !bNotes.notes.some(n => n.title === "B 自己的旧笔记"));
   check("owner 记忆随包迁移", ((await (await B.api("/api/memory")).json()).content || "").includes("迁移记忆"));
   check('陪伴记忆按原笔记归属随包迁移', (await (await B.api('/api/companion-memory?note_uid='+n1.note_uid)).json()).content==='陪伴约定：先听我说。');
+  const memoryLedger=await (await B.api('/api/companion-memory/revisions?note_uid='+n1.note_uid)).json();
+  check('陪伴记忆修订账本随包迁移', memoryLedger.current_version===1&&memoryLedger.revisions?.some(r=>r.content_len==='陪伴约定：先听我说。'.length&&r.origin==='user'),JSON.stringify(memoryLedger).slice(0,200));
   check("图片已替换为包内版本", fs.existsSync(path.join(B.tmp, "images", "mig-image.png")) && !fs.existsSync(path.join(B.tmp, "images", "b-local.png")));
   check("pending 标记已消费", (await (await B.api("/api/migrate/pending")).json()).pending === false);
   const aliceB = await B.api("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "alice" }) }).then(r => r.json());

@@ -146,8 +146,10 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     const after=await page.locator('#bubble').boundingBox();assert.ok(after.x<before.x-100);
     await page.locator('#minBtn').click();assert.equal(await page.locator('#orb .conversation-mark').count(),1);
     await page.locator('#orb').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#bubble').isVisible(),true);
-    await page.waitForFunction(async()=>{const r=await apiFetch('/api/preferences');return (await r.json()).preferences.bubblePos?.collapsed===false;});
+    await page.waitForFunction(async expected=>{const r=await apiFetch('/api/preferences');const p=(await r.json()).preferences.bubblePos;return p?.collapsed===false&&Math.abs(p.x-expected)<2;},after.x);
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+    await page.locator('#bubble').waitFor({state:'visible'});
+    await page.waitForFunction(()=>{const box=document.querySelector('#bubble').getBoundingClientRect();return box.width>0&&box.height>0;});
     assert.ok(Math.abs((await page.locator('#bubble').boundingBox()).x-after.x)<2);
     check('free dragging, position memory, collapse and keyboard reopen survive');
     for(const [label,width,height,theme] of [['desktop',1440,960,'paper'],['night',1440,960,'night'],['mobile',390,844,'paper']]){

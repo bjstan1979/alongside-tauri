@@ -39,6 +39,20 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
       await section.getByRole('button',{name:'刷新状态',exact:true}).click();
       await section.getByText('原文来源：'+label+'\n原文引用'+i,{exact:true}).waitFor();
     }
+    const beforeMemory=db.prepare('SELECT m.content FROM notes n LEFT JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,uid)?.content||'';
+    assert.equal(beforeMemory,'');
+    await section.locator('.task-item').filter({hasText:'来源示例1'}).getByRole('button',{name:'沉淀到记忆'}).click();
+    await page.locator('#settings.open #settingsMemory.open #memoryEditor').waitFor();
+    const draft=await page.locator('#memoryEditor').inputValue();
+    assert.match(draft,/\[发酵联想\]/);assert.match(draft,/来源示例1——一次联想/);assert.match(draft,/ferment_id=attribution-1/);assert.match(draft,/这是陪伴者推断；用户确认保留，不等于用户事实。/);
+    await page.locator('#memorySave').click();
+    await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='已保存');
+    const savedMemory=db.prepare('SELECT m.content FROM notes n JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,uid).content;
+    assert.match(savedMemory,/ferment_id=attribution-1/);
+    const memoryRevision=db.prepare(`SELECT origin,actor,summary FROM bookshelf_memory_revisions r
+      JOIN notes n ON n.user=r.user AND n.bookshelf_uid=r.bookshelf_uid
+      WHERE n.user=? AND n.note_uid=? ORDER BY r.version DESC LIMIT 1`).get(user,uid);
+    assert.equal(memoryRevision.origin,'user');assert.equal(memoryRevision.actor,'你');assert.match(memoryRevision.summary,/沉淀发酵联想：来源示例1/);
     // API fixture only for connected scheduling display; real backend outcomes verified above.
     await page.route('**/api/ferment?*',async route=>{const response=await route.fetch(),data=await response.json();data.config.connected=true;await route.fulfill({response,json:data});});
     await section.getByRole('button',{name:'刷新状态',exact:true}).click();
@@ -47,6 +61,6 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:path.join(tmp,'ferment-night-mobile.png'),fullPage:true});
-    assert.deepEqual(errors,[]);console.log('PASS: legacy unknown, seven outcomes, four attribution labels, refresh, history, offline account, next time and mobile layout; '+tmp);
+    assert.deepEqual(errors,[]);console.log('PASS: legacy unknown, seven outcomes, four attribution labels, refresh, history, offline account, next time, memory distillation and mobile layout; '+tmp);
   }finally{db?.close();await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}log.end();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -20,12 +20,23 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     const create=async(title,session)=>{const d=await (await api('/api/notes',{title,session,content_md:'# '+title})).json();return {uid:d.note_uid,session:d.session};};
     const a=await create('小雨的陪伴','memory-a');
     const b=await create('老周的陪伴','memory-b');
+    const retention=await create('记忆保留策略','memory-retention');
     await api('/api/memory',{content:'旧全局：喜欢安静。旧约定：老周直接指出问题。'});
     const url=uid=>'/api/companion-memory?note_uid='+uid;
     assert.equal((await get(url(a.uid))).content,'');assert.equal((await get(url(b.uid))).content,'');
     assert.equal((await api('/api/companion-memory',{note_uid:a.uid,content:'与小雨约定：先听我说。下周面试还想聊聊。',expected_version:0})).status,200);
-    assert.equal((await api('/api/companion-memory',{note_uid:a.uid,content:'stale',expected_version:0})).status,409);
     assert.equal((await api('/api/companion-memory',{note_uid:a.uid,content:'bad'})).status,400);
+    let current=await get(url(a.uid));
+    assert.equal(current.current_length,current.content.length);assert.equal(current.limit,16000);
+    const over=await (await api('/api/companion-memory',{note_uid:a.uid,content:'x'.repeat(16001),expected_version:current.version})).json();
+    assert.equal(over.current_length,current.content.length);assert.equal(over.limit,16000);
+    const conflict=await (await api('/api/companion-memory',{note_uid:a.uid,content:'stale',expected_version:0})).json();
+    assert.equal(conflict.content,current.content);assert.equal(conflict.current_length,current.content.length);assert.equal(conflict.limit,16000);
+    let history=await get('/api/companion-memory/revisions?note_uid='+a.uid);
+    assert.equal(history.current_version,1);assert.equal(history.revisions.length,1);
+    assert.equal(history.revisions[0].origin,'user');assert.equal(history.revisions[0].actor,'你');
+    assert.equal((await api('/api/companion-memory/restore',null)).status,400);
+    assert.equal((await api('/api/companion-memory/restore',[a.uid,1,1])).status,400);
     const other=(await (await api('/api/users',{name:'memory_other'})).json()).token;
     assert.equal((await api(url(a.uid),undefined,other)).status,404);
     assert.equal((await api('/api/companion-memory',{note_uid:a.uid,content:'leak',expected_version:1},other)).status,404);
@@ -63,6 +74,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='已读取');
     assert.match(await page.locator('#memoryEditor').inputValue(),/先听我说/);
     assert.match(await page.evaluate(()=>buildSystemPrompt()),/先听我说/);
+    assert.match(await page.evaluate(()=>buildSystemPrompt()),/当前用量 \d+\/16000 字/);
     assert.ok(!(await page.evaluate(()=>buildSystemPrompt())).includes('旧全局'));
     // A delayed read must not undo a successfully saved newer memory.
     let releaseRead,readArrived=false;
@@ -77,7 +89,19 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     await page.unroute(memoryPattern);
     check('memory tool persists changes; a late GET cannot roll back the saved version');
     await page.evaluate(()=>document.querySelector('#settings').classList.add('open'));
-    await page.locator('.legacy-memory summary').click();await page.locator('#legacyMemoryLoad').click();
+    await page.locator('#memoryHistory summary').click();
+    await page.locator('.memory-revision').nth(1).waitFor();
+    const historyText=await page.locator('#memoryHistoryRows').innerText();
+    assert.match(historyText,/并肩/);assert.match(historyText,/update_memory/);
+    await page.locator('.memory-revision').filter({hasText:'版本 1'}).first().getByRole('button',{name:'恢复此版本'}).click();
+    await page.locator('.ask-confirm-yes').click();
+    await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='已恢复');
+    assert.doesNotMatch(await page.locator('#memoryEditor').inputValue(),/下次再聊/);
+    history=await get('/api/companion-memory/revisions?note_uid='+a.uid);
+    assert.equal(history.current_version,3);assert.equal(history.revisions[0].summary,'恢复记忆版本 1');
+    check('memory history attributes agent edits and user restore appends recoverable provenance');
+    await page.evaluate(()=>document.querySelector('#settings').classList.add('open'));
+    await page.locator('.legacy-memory:not(.memory-history) summary').click();await page.locator('#legacyMemoryLoad').click();
     await page.waitForFunction(()=>document.querySelector('#legacyMemoryEditor').value.includes('旧全局'));
     await page.locator('#legacyMemoryEditor').evaluate(n=>n.setSelectionRange(4,9));
     await page.locator('#legacyMemoryCopy').click();assert.match(await page.locator('#memoryEditor').inputValue(),/喜欢安静/);
@@ -135,7 +159,11 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     const external=prompted.content+'\n其他窗口的新约定。';
     assert.equal((await api('/api/companion-memory',{note_uid:a.uid,content:external,expected_version:prompted.version})).status,200);
     const stale=await page.evaluate(m=>TOOL_REGISTRY.update_memory.run({content:m.content+'过时模型输出',expected_version:m.version,summary:'stale'}),prompted);
-    assert.equal(stale.ok,false);assert.equal((await get(url(a.uid))).content,external);
+    assert.equal(stale.ok,false);assert.match(stale.error,/当前用量/);assert.match(stale.error,/其他窗口的新约定/);assert.equal((await get(url(a.uid))).content,external);
+    const latest=await get(url(a.uid));
+    const overTool=await page.evaluate(m=>TOOL_REGISTRY.update_memory.run({content:'x'.repeat(16001),expected_version:m.version,summary:'over'}),latest);
+    // Direct API already verified the structured 400 payload; this checks the model-facing wrapper preserves usage.
+    assert.equal(overTool.ok,false);assert.match(overTool.error,/16000/);assert.match(overTool.error,/当前用量/);
     // Delayed reads from a previous companion cannot populate the new form.
     readArrived=false;
     await page.route(memoryPattern,async route=>{const response=await route.fetch();readArrived=true;await new Promise(r=>releaseRead=r);await route.fulfill({response});});
@@ -159,6 +187,14 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     const created=await page.evaluate(()=>state.noteUid);
     assert.notEqual(created,b.uid);assert.equal((await get(url(created))).content,'');
     check('model-created companion receives only current request; old history and queued memory writes cannot cross');
+    let version=0;
+    for(let i=1;i<=105;i++){
+      const r=await api('/api/companion-memory',{note_uid:retention.uid,content:'记忆版本 '+i,expected_version:version,origin:'user',summary:'保留策略 '+i});
+      assert.equal(r.status,200,'retention write '+i);version=i;
+    }
+    history=await get('/api/companion-memory/revisions?note_uid='+retention.uid+'&limit=100');
+    assert.equal(history.revisions.length,100);assert.equal(history.revisions[0].version,105);assert.equal(history.revisions.at(-1).version,6);
+    check('memory ledger keeps the latest 100 versions with versioned retention');
     assert.deepEqual(errors,[]);
     console.log('Artifacts: '+tmp);
   }finally{await browser?.close();child.kill();}

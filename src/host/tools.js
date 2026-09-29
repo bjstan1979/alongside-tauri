@@ -457,16 +457,23 @@ const TOOL_REGISTRY = {
   },
   update_memory: {
     schema: {
-      description: "更新当前陪伴者的长期记忆，同本笔记跨页延续。保存用户明确的偏好、相处约定、重要共同经历与持续牵挂；经历附日期和来路消息编号。保留未受影响内容，修正过时认识，不将一次情绪当成永久性格，不记录猜测或密钥。提交精炼的完整记忆（最多16000字）。仅修改整理后的记忆，不删除原始聊天。",
+      description: "更新当前陪伴者的长期记忆，同一书架的笔记和页面共用。保存用户明确的偏好、相处约定、重要共同经历与持续牵挂；经历附日期和来路消息编号。保留未受影响内容，修正过时认识，不将一次情绪当成永久性格，不记录猜测或密钥。提交精炼的完整记忆（最多16000字；系统提示和超限错误会给出当前用量）。仅修改整理后的记忆，不删除原始聊天。",
       parameters: {type:"object",properties:{content:{type:"string",description:"更新后的完整长期记忆内容"},expected_version:{type:"integer",minimum:0,description:"当前系统提示中的长期记忆版本号，防止覆盖其他窗口更新"},summary:{type:"string",description:"给用户的简短更新说明"}},required:["content","expected_version","summary"]},
     },
     async run(args){
       if(typeof args?.content!=="string"||!Number.isSafeInteger(args.expected_version)||args.expected_version<0)return {ok:false,tool:"update_memory",error:"需要完整记忆 content 字符串和系统提示里的 expected_version"};
       const expected={...currentMemory(),version:args.expected_version};
       try{
-        await saveCompanionMemory(args.content,expected);
+        await saveCompanionMemory(args.content,expected,{
+          origin:'agent',tool_name:'update_memory',summary:args.summary,
+          turn_id:state.activeTurn,request_id:state.activeRequest
+        });
         return {ok:true,tool:"update_memory",summary:args.summary||"这位陪伴者的长期记忆已更新"};
-      }catch(e){return {ok:false,tool:"update_memory",error:e.status===409?'记忆已在别处改变，本次未保存。请重新读取后合并，勿覆盖。':e.message};}
+      }catch(e){
+        const d=e.details||{},usage=d.current_length!=null?`当前用量 ${d.current_length}/${d.limit||16000} 字。`:'';
+        if(e.status===409)return {ok:false,tool:"update_memory",error:`记忆已在别处改变，本次未保存。${usage}请以下方最新完整记忆为准合并后重试，勿覆盖。\n${d.content||''}`};
+        return {ok:false,tool:"update_memory",error:`${e.message}${usage?' '+usage:''}`};
+      }
     },
   },
   insert_image: {

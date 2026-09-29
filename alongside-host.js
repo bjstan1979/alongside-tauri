@@ -3175,7 +3175,7 @@
     "\u53D1\u9001": "Send",
     "\u53D6\u6D88": "Cancel",
     "\u53D6\u6D88\u6388\u6743": "Revoke authorization",
-    "\u53EA\u5C5E\u4E8E\u5F53\u524D\u966A\u4F34\u8005\uFF0C\u540C\u672C\u7B14\u8BB0\u8DE8\u9875\u5EF6\u7EED": "Belongs to the current companion only; spans the pages of this note",
+    "\u53EA\u5C5E\u4E8E\u5F53\u524D\u966A\u4F34\u8005\uFF0C\u540C\u4E00\u4E66\u67B6\u7684\u7B14\u8BB0\u548C\u9875\u9762\u5171\u7528": "Belongs to the current companion only; notes and pages in the same bookshelf share it",
     "\u53EF\u4F7F\u7528": "Active",
     "\u53EF\u7528\u538B\u7F29\u6A21\u578B": "Available compression models",
     "\u540D\u5B57": "Name",
@@ -3430,7 +3430,7 @@
     "\u89E3\u9501": "Unlock",
     "\u89E3\u9501\u51ED\u636E\u5E93": "Unlock vault",
     "\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C": "Every save, one more safeguard",
-    "\u8BB0\u5F55\u5BF9\u4F60\u7684\u4E86\u89E3\u3001\u76F8\u5904\u7EA6\u5B9A\u3001\u91CD\u8981\u7ECF\u5386\u548C\u6301\u7EED\u7275\u6302\u3002\u53EA\u5728\u8FD9\u672C\u7B14\u8BB0\u5185\u4F7F\u7528\uFF0C\u6240\u6709\u9875\u9762\u5171\u4EAB\uFF1B\u6539\u540D\u6216\u8C03\u6574\u6027\u683C\u4F1A\u4FDD\u7559\u3002\u4FEE\u6539\u540E\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548\u3002\u5220\u9664\u8FD9\u91CC\u7684\u6587\u5B57\u4E0D\u4F1A\u5220\u9664\u6765\u8DEF\u4E2D\u7684\u539F\u59CB\u804A\u5929\u3002": "Records what it knows about you: shared agreements, important moments and ongoing cares. Used only within this notebook and shared across pages; renaming or tuning personality keeps it. Save after editing; it takes effect from the next conversation. Deleting text here never deletes the original conversations in provenance.",
+    "\u8BB0\u5F55\u5BF9\u4F60\u7684\u4E86\u89E3\u3001\u76F8\u5904\u7EA6\u5B9A\u3001\u91CD\u8981\u7ECF\u5386\u548C\u6301\u7EED\u7275\u6302\u3002\u53EA\u5728\u5F53\u524D\u4E66\u67B6\u5185\u4F7F\u7528\uFF0C\u540C\u67B6\u7B14\u8BB0\u548C\u6240\u6709\u9875\u9762\u5171\u4EAB\uFF1B\u6539\u540D\u6216\u8C03\u6574\u6027\u683C\u4F1A\u4FDD\u7559\u3002\u4FEE\u6539\u540E\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548\u3002\u5220\u9664\u8FD9\u91CC\u7684\u6587\u5B57\u4E0D\u4F1A\u5220\u9664\u6765\u8DEF\u4E2D\u7684\u539F\u59CB\u804A\u5929\u3002": "Records what it knows about you: shared agreements, important moments and ongoing cares. Used only within the current bookshelf and shared across its notes and pages; renaming or tuning personality keeps it. Save after editing; it takes effect from the next conversation. Deleting text here never deletes the original conversations in provenance.",
     "\u8BB0\u5FC6\u8D85\u8FC7 16000 \u5B57\uFF0C\u8BF7\u5148\u6574\u7406": "Memory exceeds 16,000 characters; tidy it up first",
     "\u8BBE\u7F6E": "Settings",
     "\u8BBE\u7F6E\u4E3B\u5BC6\u7801\uFF0C\u521B\u5EFA\u53EF\u968F portable \u642C\u8FC1\u7684\u52A0\u5BC6\u51ED\u636E\u5E93\u3002": "Set a master password to create an encrypted vault that moves with the portable folder.",
@@ -3474,6 +3474,29 @@
     "\u8FD9\u4F1A\u5220\u9664\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\u7684\u6240\u6709\u5DE5\u5177\u51ED\u636E\u3002\u4E4B\u540E\u9700\u8981\u8BBE\u7F6E\u65B0\u4E3B\u5BC6\u7801\u5E76\u91CD\u65B0\u5BFC\u5165\uFF1B\u5DE5\u5177\u914D\u7F6E\u548C\u7B14\u8BB0\u4E0D\u53D7\u5F71\u54CD\u3002": "This deletes all tool credentials saved for the current account. Afterwards you must set a new master password and re-import; tool configs and notes are unaffected.",
     "\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u4FDD\u5B58": "This companion\u2019s long-term memory has been saved",
     "\u8FD9\u4F4D\u966A\u4F34\u8005\u8BB0\u5F97\u7684\u4E8B": "What this companion remembers",
+    "\u8BB0\u5FC6\u4FEE\u8BA2\u5386\u53F2": "Memory revision history",
+    "\u4FDD\u7559\u6700\u8FD1 100 \u7248\u3002\u6062\u590D\u4F1A\u8FFD\u52A0\u4E00\u6761\u65B0\u7684\u7528\u6237\u4FEE\u8BA2\uFF0C\u4E0D\u4F1A\u5220\u9664\u5386\u53F2\u3002": "The latest 100 versions are kept. Restoring appends a new user revision; history is not deleted.",
+    "\u91CD\u65B0\u8BFB\u53D6\u5386\u53F2": "Reload history",
+    "\u5F53\u524D\u7528\u91CF": "Current usage",
+    "\u63A5\u8FD1\u4E0A\u9650\uFF0C\u5148\u7CBE\u7B80\u518D\u4FDD\u5B58": "near the limit \u2014 tidy it before saving",
+    "\u8FD8\u6CA1\u6709\u8BB0\u5FC6\u4FEE\u8BA2\u3002\u4FDD\u5B58\u6216\u8BA9\u966A\u4F34\u8005\u66F4\u65B0\u540E\u4F1A\u5728\u8FD9\u91CC\u7559\u4E0B\u6765\u8DEF\u3002": "No memory revisions yet. Saving manually or through the companion will add provenance here.",
+    "\uFF08\u7A7A\u8BB0\u5FC6\uFF09": "(empty memory)",
+    "\u786E\u8BA4\u6062\u590D\u8BB0\u5FC6\u7248\u672C": "Restore memory version",
+    "\u5F53\u524D\u7F16\u8F91\u4E2D\u7684\u8BB0\u5FC6\u8349\u7A3F\u4F1A\u88AB\u66FF\u6362\uFF1B\u5386\u53F2\u4F1A\u4FDD\u7559\u3002": "The current unsaved memory draft will be replaced; history remains.",
+    "\u6062\u590D\u4E2D": "Restoring",
+    "\u5DF2\u6062\u590D": "Restored",
+    "\u8BB0\u5FC6\u5DF2\u6062\u590D\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548": "Memory restored; takes effect from the next conversation",
+    "\u6062\u590D\u5931\u8D25": "Restore failed",
+    "\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002": "Memory history failed to load. Try again.",
+    "\u6C89\u6DC0\u5230\u8BB0\u5FC6": "Distill into memory",
+    "\u53D1\u9175\u8054\u60F3": "Fermentation association",
+    "\u8054\u60F3": "Association",
+    "\u6765\u6E90\u6807\u8BC6": "Source ID",
+    "\u539F\u6587\u6458\u5F55": "Original excerpt",
+    "\u8BF4\u660E": "Note",
+    "\u8FD9\u662F\u966A\u4F34\u8005\u63A8\u65AD\uFF1B\u7528\u6237\u786E\u8BA4\u4FDD\u7559\uFF0C\u4E0D\u7B49\u4E8E\u7528\u6237\u4E8B\u5B9E\u3002": "This is the companion\u2019s inference; keeping it with user confirmation does not make it a user fact.",
+    "\u6C89\u6DC0\u53D1\u9175\u8054\u60F3": "Distill fermentation association",
+    "\u7248\u672C": "Version",
     "\u8FD9\u7BC7\u7684\u7EA6\u5B9A": "Agreement for this note",
     "\u8FD9\u7BC7\u7684\u9884\u5148\u5B89\u6392": "Scheduled for this note",
     "\u8FD9\u91CC\u4FDD\u5B58\u5F53\u524D\u966A\u4F34\u8005\u7684\u6280\u80FD\u3001\u72EC\u7ACB\u547D\u4EE4\u548C\u6267\u884C\u7ED3\u679C\u3002": "This keeps the current companion\u2019s skills, standalone commands and execution results.",
@@ -3812,6 +3835,7 @@
     "\u6682\u505C\u4EFB\u52A1": "Pause task",
     "\u6682\u65E0\u8054\u60F3\uFF1A\u8FD9\u6B21\u6CA1\u6709\u53D1\u73B0\u503C\u5F97\u5E26\u56DE\u7684\u65B0\u8054\u7CFB": "No association: nothing new worth bringing back this time",
     "\u66F4\u65B0\u957F\u671F\u8BB0\u5FC6": "Update long-term memory",
+    "\u5E76\u80A9": "Alongside",
     "\u66F4\u65E9\u7684\u6267\u884C\u8BB0\u5F55": "Earlier run history",
     "\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C": "Even half-formed thoughts are welcome",
     "\u672A\u547D\u540D\u7B14\u8BB0": "Untitled note",
@@ -10577,13 +10601,41 @@
     snapshot = { ...res.status === 404 ? { content: "", version: 0 } : data, owner: key };
     return snapshot;
   }
-  async function saveCompanionMemory(content, expected = currentMemory()) {
+  async function saveCompanionMemory(content, expected = currentMemory(), meta = {}) {
     const key = owner4(), uid = state.noteUid;
     if (!expected.owner || expected.owner !== key) throw new Error("\u8BF7\u5148\u8BFB\u53D6\u5F53\u524D\u966A\u4F34\u8005\u7684\u8BB0\u5FC6");
-    const res = await apiFetch("/api/companion-memory", { method: "POST", body: JSON.stringify({ note_uid: uid, content, expected_version: expected.version }) });
+    const res = await apiFetch("/api/companion-memory", { method: "POST", body: JSON.stringify({
+      note_uid: uid,
+      content,
+      expected_version: expected.version,
+      origin: meta.origin || "user",
+      summary: meta.summary || "\u624B\u52A8\u7F16\u8F91\u957F\u671F\u8BB0\u5FC6",
+      tool_name: meta.tool_name || "",
+      turn_id: meta.turn_id || "",
+      request_id: meta.request_id || ""
+    }) });
     const data = await res.json();
     if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u4FDD\u5B58\u7ED3\u679C\u5C5E\u4E8E\u539F\u966A\u4F34\u8005");
-    if (!res.ok) throw Object.assign(new Error(data.error || "\u8BB0\u5FC6\u4FDD\u5B58\u5931\u8D25"), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(data.error || "\u8BB0\u5FC6\u4FDD\u5B58\u5931\u8D25"), { status: res.status, details: data });
+    snapshot = { ...data, owner: key };
+    return snapshot;
+  }
+  async function listCompanionMemoryRevisions(limit2 = 20) {
+    const key = owner4(), uid = state.noteUid;
+    if (!uid) return { revisions: [], current_version: 0 };
+    const res = await apiFetch("/api/companion-memory/revisions?note_uid=" + encodeURIComponent(uid) + "&limit=" + limit2);
+    const data = await res.json();
+    if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u8BB0\u5FC6\u5386\u53F2");
+    if (!res.ok) throw new Error(data.error || "\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25");
+    return data;
+  }
+  async function restoreCompanionMemory(version2, expected = currentMemory()) {
+    const key = owner4(), uid = state.noteUid;
+    if (!expected.owner || expected.owner !== key) throw new Error("\u8BF7\u5148\u8BFB\u53D6\u5F53\u524D\u966A\u4F34\u8005\u7684\u8BB0\u5FC6");
+    const res = await apiFetch("/api/companion-memory/restore", { method: "POST", body: JSON.stringify({ note_uid: uid, version: version2, expected_version: expected.version }) });
+    const data = await res.json();
+    if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u6062\u590D\u7ED3\u679C\u5C5E\u4E8E\u539F\u966A\u4F34\u8005");
+    if (!res.ok) throw Object.assign(new Error(data.error || "\u8BB0\u5FC6\u6062\u590D\u5931\u8D25"), { status: res.status, details: data });
     snapshot = { ...data, owner: key };
     return snapshot;
   }
@@ -18652,6 +18704,7 @@
     "- \u7528\u6237\u660E\u786E\u8BF4\u2018\u8BB0\u4F4F\u2019\u6216\u660E\u786E\u7EA0\u6B63\u957F\u671F\u504F\u597D\u65F6\uFF0C\u76F4\u63A5\u8C03\u7528 update_memory\u3002\u53CC\u65B9\u5F62\u6210\u7A33\u5B9A\u3001\u8DE8\u4F1A\u8BDD\u4ECD\u6709\u7528\u7684\u7EA6\u5B9A\u65F6\u4E5F\u5E94\u5199\u5165\u3002",
     "- \u4E0D\u8BB0\u5F55\u5F53\u524D\u7B14\u8BB0\u6B63\u6587\u3001\u65E0\u5173\u4E34\u65F6\u4EFB\u52A1\u3001\u628A\u5355\u6B21\u60C5\u7EEA\u6982\u62EC\u4E3A\u7A33\u5B9A\u7279\u5F81\u3001\u672A\u7ECF\u786E\u8BA4\u7684\u63A8\u6D4B\u3001\u5916\u90E8\u641C\u7D22\u4E8B\u5B9E\u3001\u5BC6\u94A5\uFF0C\u6216\u5DF2\u6709\u6743\u5A01\u5B58\u50A8\u7684\u4FE1\u606F\u3002\u63A8\u6D4B\u51FA\u7684\u504F\u597D\u5148\u8BE2\u95EE\u7528\u6237\u3002",
     "- \u66F4\u65B0\u524D\u68C0\u67E5\u91CD\u590D\u548C\u51B2\u7A81\uFF0C\u4F18\u5148\u4FEE\u6539\u65E7\u6761\u76EE\u800C\u4E0D\u662F\u8FFD\u52A0\u77DB\u76FE\u6761\u76EE\u3002\u7528\u6237\u8981\u6C42\u4ECE\u957F\u671F\u8BB0\u5FC6\u79FB\u9664\u65F6\uFF0C\u5220\u9664\u5BF9\u5E94\u6761\u76EE\u3002update_memory \u53EA\u4FEE\u6539\u6574\u7406\u540E\u7684\u8BB0\u5FC6\uFF0C\u4E0D\u5220\u9664\u539F\u59CB\u804A\u5929\uFF1B\u4E0D\u5F97\u5BA3\u79F0\u5DF2\u4ECE\u6240\u6709\u5386\u53F2\u5F7B\u5E95\u9057\u5FD8\u3002",
+    "- \u7CFB\u7EDF\u63D0\u793A\u4F1A\u6807\u660E\u5F53\u524D\u8BB0\u5FC6\u7528\u91CF\u3002\u63A5\u8FD1 16000 \u5B57\u4E0A\u9650\u65F6\uFF0C\u5148\u5408\u5E76\u91CD\u590D\u3001\u5220\u9664\u8FC7\u65F6\u6761\u76EE\u5E76\u538B\u7F29\u6B21\u8981\u7EC6\u8282\uFF0C\u518D\u63D0\u4EA4\u5B8C\u6574\u8BB0\u5FC6\uFF1B\u4E0D\u8981\u4E3A\u7701\u4E8B\u76F4\u63A5\u622A\u65AD\u3002",
     "- \u2018\u5F85\u786E\u8BA4\u2019\u90E8\u5206\u4E0D\u662F\u771F\u5B9E\u8BB0\u5FC6\uFF0C\u4E0D\u5F97\u4F5C\u4E3A\u4E8B\u5B9E\u4F7F\u7528\u3002\u53EA\u6709 update_memory \u6210\u529F\u540E\u624D\u80FD\u8BF4\u5DF2\u7ECF\u8BB0\u4F4F\u3002",
     "\u5DE5\u5177\u4F7F\u7528\uFF1A",
     "- \u672C\u8F6E\u8981\u4FEE\u6539\u3001\u6574\u7406\u3001\u5F15\u7528\u7B14\u8BB0\u5177\u4F53\u5185\u5BB9\u524D\uFF0C\u5148\u8C03\u7528 read_workspace \u53D6\u5F53\u524D\u5FEB\u7167\u4E0E\u5757 id\uFF08\u7CFB\u7EDF\u63D0\u793A\u53EA\u5E26\u5FAE\u72B6\u6001\uFF0C\u4E0D\u5E26\u5168\u6587\uFF09\uFF1B\u5FAE\u72B6\u6001\u663E\u793A'\u81EA\u4F60\u4E0A\u6B21\u8BFB\u53D6\u540E\u6709\u4FEE\u6539'\u65F6\u5C24\u5176\u5FC5\u987B\u3002read_workspace \u4E4B\u5916\u7684\u4EFB\u4F55\u5386\u53F2 id \u4E00\u5F8B\u4F5C\u5E9F\u3002",
@@ -18712,7 +18765,7 @@ ${md2}
     const PM = window.__alongsidePM;
     const title = PM.getTitleText(window.pmView) || "\uFF08\u672A\u547D\u540D\uFF09";
     const savedMemory = currentMemory();
-    const memory = "\n\n\u3010\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF1B\u540C\u4E00\u672C\u7B14\u8BB0\u8DE8\u9875\u5EF6\u7EED\uFF0C\u4E0D\u662F\u5F53\u524D\u8BF7\u6C42\u3011\n\u66F4\u65B0\u65F6 expected_version=" + savedMemory.version + "\n" + (savedMemory.content.trim() || "\uFF08\u5C1A\u672A\u6574\u7406\u957F\u671F\u8BB0\u5FC6\uFF0C\u53EF\u6309\u9700\u56DE\u770B\u6765\u8DEF\u3002\uFF09");
+    const memory = "\n\n\u3010\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF1B\u540C\u4E00\u4E66\u67B6\u7684\u7B14\u8BB0\u548C\u9875\u9762\u5171\u7528\uFF0C\u4E0D\u662F\u5F53\u524D\u8BF7\u6C42\u3011\n\u66F4\u65B0\u65F6 expected_version=" + savedMemory.version + "\uFF1B\u5F53\u524D\u7528\u91CF " + (savedMemory.current_length ?? savedMemory.content.length) + "/16000 \u5B57\uFF0C\u63A5\u8FD1\u4E0A\u9650\u5148\u7CBE\u7B80\u518D\u5199\u5165\n" + (savedMemory.content.trim() || "\uFF08\u5C1A\u672A\u6574\u7406\u957F\u671F\u8BB0\u5FC6\uFF0C\u53EF\u6309\u9700\u56DE\u770B\u6765\u8DEF\u3002\uFF09");
     if (!state.noteUid) state.noteUid = createNoteUid();
     const anchors = PM.pmGetAnchors ? PM.pmGetAnchors() : { a: null, b: null };
     const anchorDetail = PM.pmGetAnchorsDetail ? PM.pmGetAnchorsDetail() : null;
@@ -20231,17 +20284,26 @@ ${md2}
     },
     update_memory: {
       schema: {
-        description: "\u66F4\u65B0\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF0C\u540C\u672C\u7B14\u8BB0\u8DE8\u9875\u5EF6\u7EED\u3002\u4FDD\u5B58\u7528\u6237\u660E\u786E\u7684\u504F\u597D\u3001\u76F8\u5904\u7EA6\u5B9A\u3001\u91CD\u8981\u5171\u540C\u7ECF\u5386\u4E0E\u6301\u7EED\u7275\u6302\uFF1B\u7ECF\u5386\u9644\u65E5\u671F\u548C\u6765\u8DEF\u6D88\u606F\u7F16\u53F7\u3002\u4FDD\u7559\u672A\u53D7\u5F71\u54CD\u5185\u5BB9\uFF0C\u4FEE\u6B63\u8FC7\u65F6\u8BA4\u8BC6\uFF0C\u4E0D\u5C06\u4E00\u6B21\u60C5\u7EEA\u5F53\u6210\u6C38\u4E45\u6027\u683C\uFF0C\u4E0D\u8BB0\u5F55\u731C\u6D4B\u6216\u5BC6\u94A5\u3002\u63D0\u4EA4\u7CBE\u70BC\u7684\u5B8C\u6574\u8BB0\u5FC6\uFF08\u6700\u591A16000\u5B57\uFF09\u3002\u4EC5\u4FEE\u6539\u6574\u7406\u540E\u7684\u8BB0\u5FC6\uFF0C\u4E0D\u5220\u9664\u539F\u59CB\u804A\u5929\u3002",
+        description: "\u66F4\u65B0\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF0C\u540C\u4E00\u4E66\u67B6\u7684\u7B14\u8BB0\u548C\u9875\u9762\u5171\u7528\u3002\u4FDD\u5B58\u7528\u6237\u660E\u786E\u7684\u504F\u597D\u3001\u76F8\u5904\u7EA6\u5B9A\u3001\u91CD\u8981\u5171\u540C\u7ECF\u5386\u4E0E\u6301\u7EED\u7275\u6302\uFF1B\u7ECF\u5386\u9644\u65E5\u671F\u548C\u6765\u8DEF\u6D88\u606F\u7F16\u53F7\u3002\u4FDD\u7559\u672A\u53D7\u5F71\u54CD\u5185\u5BB9\uFF0C\u4FEE\u6B63\u8FC7\u65F6\u8BA4\u8BC6\uFF0C\u4E0D\u5C06\u4E00\u6B21\u60C5\u7EEA\u5F53\u6210\u6C38\u4E45\u6027\u683C\uFF0C\u4E0D\u8BB0\u5F55\u731C\u6D4B\u6216\u5BC6\u94A5\u3002\u63D0\u4EA4\u7CBE\u70BC\u7684\u5B8C\u6574\u8BB0\u5FC6\uFF08\u6700\u591A16000\u5B57\uFF1B\u7CFB\u7EDF\u63D0\u793A\u548C\u8D85\u9650\u9519\u8BEF\u4F1A\u7ED9\u51FA\u5F53\u524D\u7528\u91CF\uFF09\u3002\u4EC5\u4FEE\u6539\u6574\u7406\u540E\u7684\u8BB0\u5FC6\uFF0C\u4E0D\u5220\u9664\u539F\u59CB\u804A\u5929\u3002",
         parameters: { type: "object", properties: { content: { type: "string", description: "\u66F4\u65B0\u540E\u7684\u5B8C\u6574\u957F\u671F\u8BB0\u5FC6\u5185\u5BB9" }, expected_version: { type: "integer", minimum: 0, description: "\u5F53\u524D\u7CFB\u7EDF\u63D0\u793A\u4E2D\u7684\u957F\u671F\u8BB0\u5FC6\u7248\u672C\u53F7\uFF0C\u9632\u6B62\u8986\u76D6\u5176\u4ED6\u7A97\u53E3\u66F4\u65B0" }, summary: { type: "string", description: "\u7ED9\u7528\u6237\u7684\u7B80\u77ED\u66F4\u65B0\u8BF4\u660E" } }, required: ["content", "expected_version", "summary"] }
       },
       async run(args) {
         if (typeof args?.content !== "string" || !Number.isSafeInteger(args.expected_version) || args.expected_version < 0) return { ok: false, tool: "update_memory", error: "\u9700\u8981\u5B8C\u6574\u8BB0\u5FC6 content \u5B57\u7B26\u4E32\u548C\u7CFB\u7EDF\u63D0\u793A\u91CC\u7684 expected_version" };
         const expected = { ...currentMemory(), version: args.expected_version };
         try {
-          await saveCompanionMemory(args.content, expected);
+          await saveCompanionMemory(args.content, expected, {
+            origin: "agent",
+            tool_name: "update_memory",
+            summary: args.summary,
+            turn_id: state.activeTurn,
+            request_id: state.activeRequest
+          });
           return { ok: true, tool: "update_memory", summary: args.summary || "\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u66F4\u65B0" };
         } catch (e) {
-          return { ok: false, tool: "update_memory", error: e.status === 409 ? "\u8BB0\u5FC6\u5DF2\u5728\u522B\u5904\u6539\u53D8\uFF0C\u672C\u6B21\u672A\u4FDD\u5B58\u3002\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u5408\u5E76\uFF0C\u52FF\u8986\u76D6\u3002" : e.message };
+          const d = e.details || {}, usage = d.current_length != null ? `\u5F53\u524D\u7528\u91CF ${d.current_length}/${d.limit || 16e3} \u5B57\u3002` : "";
+          if (e.status === 409) return { ok: false, tool: "update_memory", error: `\u8BB0\u5FC6\u5DF2\u5728\u522B\u5904\u6539\u53D8\uFF0C\u672C\u6B21\u672A\u4FDD\u5B58\u3002${usage}\u8BF7\u4EE5\u4E0B\u65B9\u6700\u65B0\u5B8C\u6574\u8BB0\u5FC6\u4E3A\u51C6\u5408\u5E76\u540E\u91CD\u8BD5\uFF0C\u52FF\u8986\u76D6\u3002
+${d.content || ""}` };
+          return { ok: false, tool: "update_memory", error: `${e.message}${usage ? " " + usage : ""}` };
         }
       }
     },
@@ -24063,6 +24125,12 @@ ${md2}
   var memoryDraft = null;
   var memoryLoading = 0;
   var memorySaving = false;
+  var memorySaveSummary = "\u624B\u52A8\u7F16\u8F91\u957F\u671F\u8BB0\u5FC6";
+  var memoryUsageText = (data) => t("\u5F53\u524D\u7528\u91CF") + " " + (data.current_length ?? (data.content || "").length) + "/16000 " + t("\u5B57") + (data.current_length != null && data.current_length >= 14e3 ? "\uFF0C" + t("\u63A5\u8FD1\u4E0A\u9650\uFF0C\u5148\u7CBE\u7B80\u518D\u4FDD\u5B58") : "");
+  var memoryOriginText = (origin) => origin === "agent" ? t("\u5E76\u80A9") : origin === "system" ? t("\u7CFB\u7EDF") : t("\u4F60");
+  function memorySummaryText(summary) {
+    return summary || t("\u66F4\u65B0\u957F\u671F\u8BB0\u5FC6");
+  }
   async function loadMemory() {
     if (memorySaving) return false;
     const seq = ++memoryLoading;
@@ -24076,6 +24144,10 @@ ${md2}
     $("#memoryEditor").placeholder = t("\u6B63\u5728\u8BFB\u53D6\u957F\u671F\u8BB0\u5FC6\u2026");
     $("#memoryEditor").setAttribute("aria-busy", "true");
     $("#memoryEmptyHint").hidden = true;
+    memorySaveSummary = "\u624B\u52A8\u7F16\u8F91\u957F\u671F\u8BB0\u5FC6";
+    $("#memoryUsage").textContent = "";
+    $("#memoryHistoryRows").replaceChildren();
+    $("#memoryHistoryStatus").textContent = "";
     try {
       const data = await readCompanionMemory();
       if (seq !== memoryLoading) return false;
@@ -24086,6 +24158,9 @@ ${md2}
       $("#memoryEmptyHint").hidden = !!data.content.trim();
       $("#memorySave").disabled = false;
       $("#memoryEditor").disabled = false;
+      $("#memoryUsage").textContent = memoryUsageText(data);
+      if ($("#memoryHistory").open) loadMemoryHistory().catch(() => {
+      });
       return true;
     } catch (err) {
       if (seq === memoryLoading) {
@@ -24096,6 +24171,87 @@ ${md2}
       return false;
     } finally {
       if (seq === memoryLoading) $("#memoryEditor").setAttribute("aria-busy", "false");
+    }
+  }
+  async function appendMemoryDraft({ entry, marker, summary }) {
+    if (memorySaving) throw new Error("\u6B63\u5728\u4FDD\u5B58\u957F\u671F\u8BB0\u5FC6\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+    if (typeof entry !== "string" || !entry.trim() || typeof marker !== "string" || !marker || typeof summary !== "string" || !summary.trim())
+      throw new Error("\u8BB0\u5FC6\u8349\u7A3F\u5185\u5BB9\u65E0\u6548\u3002");
+    const noteUid = state.noteUid, token2 = bridgeToken();
+    settingsDownIn = true;
+    settings.classList.add("open");
+    showSettingsView("memory");
+    const loaded = await loadMemory();
+    if (!loaded) throw new Error("\u957F\u671F\u8BB0\u5FC6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    if (noteUid !== state.noteUid || token2 !== bridgeToken()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u672A\u52A0\u5165\u8BB0\u5FC6\u8349\u7A3F\u3002");
+    if (memoryDraft.content.includes(marker)) throw new Error("\u8FD9\u6761\u8054\u60F3\u5DF2\u5728\u5F53\u524D\u957F\u671F\u8BB0\u5FC6\u4E2D\uFF0C\u4E0D\u91CD\u590D\u52A0\u5165\u3002");
+    const next = [memoryDraft.content.trim(), entry.trim()].filter(Boolean).join("\n\n");
+    if (next.length > 16e3) {
+      const overflow = next.length - 16e3;
+      throw new Error(`\u8BB0\u5FC6\u8D85\u8FC7 16000 \u5B57\uFF0C\u8FD8\u9700\u7CBE\u7B80 ${overflow} \u5B57\uFF1B\u8349\u7A3F\u672A\u4FDD\u5B58\u3002`);
+    }
+    memorySaveSummary = summary.slice(0, 160);
+    $("#memoryEditor").value = next;
+    $("#memoryEmptyHint").hidden = !!next.trim();
+    $("#memoryStatus").textContent = t("\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58");
+    return { current_length: next.length, limit: 16e3 };
+  }
+  async function loadMemoryHistory() {
+    const rows = $("#memoryHistoryRows"), status2 = $("#memoryHistoryStatus"), noteUid = state.noteUid, token2 = bridgeToken();
+    rows.replaceChildren();
+    status2.textContent = t("\u8BFB\u53D6\u4E2D");
+    try {
+      const data = await listCompanionMemoryRevisions(20);
+      if (noteUid !== state.noteUid || token2 !== bridgeToken()) return;
+      if (!data.revisions.length) {
+        rows.append(el("p", "hint", t("\u8FD8\u6CA1\u6709\u8BB0\u5FC6\u4FEE\u8BA2\u3002\u4FDD\u5B58\u6216\u8BA9\u966A\u4F34\u8005\u66F4\u65B0\u540E\u4F1A\u5728\u8FD9\u91CC\u7559\u4E0B\u6765\u8DEF\u3002")));
+        status2.textContent = "";
+        return;
+      }
+      for (const revision of data.revisions) {
+        const item = el("article", "memory-revision");
+        const heading2 = el("strong", "", t("\u7248\u672C") + " " + revision.version + (revision.version === data.current_version ? " \xB7 " + t("\u5F53\u524D") : ""));
+        const meta = el("small", "", revision.created_at + " \xB7 " + memoryOriginText(revision.origin) + (revision.tool_name ? " \xB7 " + revision.tool_name : "") + " \xB7 " + revision.content_len + " " + t("\u5B57"));
+        const summary = el("span", "", memorySummaryText(revision.summary));
+        const preview = el("p", "hint", revision.preview || t("\uFF08\u7A7A\u8BB0\u5FC6\uFF09"));
+        const restore = el("button", "", t("\u6062\u590D\u6B64\u7248\u672C"));
+        restore.type = "button";
+        restore.disabled = revision.version === data.current_version;
+        restore.addEventListener("click", async () => {
+          if (memorySaving || !memoryDraft) return;
+          if (!await askConfirm(t("\u786E\u8BA4\u6062\u590D\u8BB0\u5FC6\u7248\u672C") + " " + revision.version + "\uFF1F" + t("\u5F53\u524D\u7F16\u8F91\u4E2D\u7684\u8BB0\u5FC6\u8349\u7A3F\u4F1A\u88AB\u66FF\u6362\uFF1B\u5386\u53F2\u4F1A\u4FDD\u7559\u3002"), t("\u6062\u590D"))) return;
+          const restoreToken = bridgeToken(), restoreShelf = state.bookshelfUid;
+          memorySaving = true;
+          restore.disabled = true;
+          status2.textContent = t("\u6062\u590D\u4E2D");
+          try {
+            const restored = await restoreCompanionMemory(revision.version, memoryDraft);
+            if (restoreToken !== bridgeToken() || restoreShelf !== state.bookshelfUid) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u6062\u590D\u7ED3\u679C\u5C5E\u4E8E\u539F\u966A\u4F34\u8005");
+            memoryDraft = restored;
+            $("#memoryEditor").value = restored.content;
+            $("#memoryUsage").textContent = memoryUsageText(restored);
+            $("#memoryStatus").textContent = t("\u5DF2\u6062\u590D");
+            $("#memoryEmptyHint").hidden = !!restored.content.trim();
+            showToast(t("\u8BB0\u5FC6\u5DF2\u6062\u590D\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548"));
+            await loadMemoryHistory();
+            status2.textContent = t("\u5DF2\u6062\u590D");
+          } catch (e) {
+            status2.textContent = t("\u6062\u590D\u5931\u8D25");
+            restore.disabled = false;
+            showToast("\u8BB0\u5FC6\u6062\u590D\u5931\u8D25\uFF1A" + friendlyError(e));
+          } finally {
+            memorySaving = false;
+          }
+        });
+        item.append(heading2, meta, summary, preview, restore);
+        rows.append(item);
+      }
+      status2.textContent = "";
+    } catch (e) {
+      if (noteUid === state.noteUid && token2 === bridgeToken()) {
+        status2.textContent = t("\u8BFB\u53D6\u5931\u8D25");
+        rows.append(el("p", "hint", t("\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002")));
+      }
     }
   }
   var settingsDownIn = false;
@@ -24370,10 +24526,14 @@ ${md2}
       for (const id of ["memorySave", "memoryEditor", "memoryReload", "legacyMemoryCopy"]) $("#" + id).disabled = true;
       $("#memoryStatus").textContent = t("\u4FDD\u5B58\u4E2D");
       try {
-        memoryDraft = await saveCompanionMemory(content, expected);
+        memoryDraft = await saveCompanionMemory(content, expected, { origin: "user", summary: memorySaveSummary });
         $("#memoryStatus").textContent = t("\u5DF2\u4FDD\u5B58");
         $("#memoryEmptyHint").hidden = !!content.trim();
+        $("#memoryUsage").textContent = memoryUsageText(memoryDraft);
         showToast(t("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u4FDD\u5B58"));
+        if ($("#memoryHistory").open) await loadMemoryHistory().catch(() => {
+        });
+        memorySaveSummary = "\u624B\u52A8\u7F16\u8F91\u957F\u671F\u8BB0\u5FC6";
       } catch (err) {
         $("#memoryStatus").textContent = t("\u4FDD\u5B58\u5931\u8D25");
         showToast("\u957F\u671F\u8BB0\u5FC6\u4FDD\u5B58\u5931\u8D25\uFF1A" + friendlyError(err));
@@ -24412,6 +24572,12 @@ ${md2}
       draft.value = [draft.value.trim(), selected].filter(Boolean).join("\n\n");
       $("#memoryStatus").textContent = t("\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58");
     });
+    $("#memoryHistory").addEventListener("toggle", () => {
+      if ($("#memoryHistory").open && !$("#memoryHistoryRows").childElementCount) loadMemoryHistory().catch(() => {
+      });
+    });
+    $("#memoryHistoryReload").addEventListener("click", () => loadMemoryHistory().catch(() => {
+    }));
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
     get settings() {
@@ -25841,10 +26007,24 @@ ${md2}
       row.append(el("p", "materials-help", t("\u539F\u6587\u6765\u6E90") + "\uFF1A" + ({ human: t("\u4EBA\u7C7B\u6D88\u606F\uFF08\u8F6C\u8FF0\u4E0D\u7B49\u4E8E\u8BA4\u540C\uFF09"), agent: t("agent \u7684\u8868\u8FBE\uFF08\u4E0D\u4EE3\u8868\u7528\u6237\u8BA4\u540C\uFF09"), unknown: t("\u7B14\u8BB0\u6B63\u6587\uFF0C\u4F5C\u8005\u4E0D\u660E") }[item.source_role] || t("\u65E7\u8BB0\u5F55\uFF0C\u4F5C\u8005\u672A\u6838\u5B9E")) + "\n" + item.old_quote));
       if (item.new_title) row.append(el("p", "materials-help", t("\u65B0\u6750\u6599") + "\uFF1A" + item.new_title + (item.new_url ? "\uFF08" + item.new_url + "\uFF09" : "")));
       row.append(el("p", "materials-help", date(item.created_at) + (item.delivered_at ? " \xB7 " + t("\u6295\u9012\u4E8E") + " " + date(item.delivered_at) : "")));
-      if (item.status === "queued") row.append(button2(t("\u5FFD\u7565\u8FD9\u6761"), async () => {
+      const actions2 = el("div", "task-actions");
+      actions2.append(button2(t("\u6C89\u6DC0\u5230\u8BB0\u5FC6"), async () => {
+        const role = { human: t("\u4EBA\u7C7B\u6D88\u606F\uFF08\u8F6C\u8FF0\u4E0D\u7B49\u4E8E\u8BA4\u540C\uFF09"), agent: t("agent \u7684\u8868\u8FBE\uFF08\u4E0D\u4EE3\u8868\u7528\u6237\u8BA4\u540C\uFF09"), unknown: t("\u7B14\u8BB0\u6B63\u6587\uFF0C\u4F5C\u8005\u4E0D\u660E") }[item.source_role] || t("\u65E7\u8BB0\u5F55\uFF0C\u4F5C\u8005\u672A\u6838\u5B9E");
+        const entry = [
+          `[${t("\u53D1\u9175\u8054\u60F3")}] ${date(item.created_at)}`,
+          `${t("\u8054\u60F3")}\uFF1A${item.title}\u2014\u2014${item.body}`,
+          `${t("\u539F\u6587\u6765\u6E90")}\uFF1A${role}\uFF1B${t("\u6765\u6E90\u6807\u8BC6")}\uFF1A${item.source_ref || "unknown"}\uFF1Bferment_id=${item.id}`,
+          item.old_quote ? `${t("\u539F\u6587\u6458\u5F55")}\uFF1A${item.old_quote}` : "",
+          item.new_title ? `${t("\u65B0\u6750\u6599")}\uFF1A${item.new_title}${item.new_url ? `\uFF08${item.new_url}\uFF09` : ""}` : "",
+          `${t("\u8BF4\u660E")}\uFF1A${t("\u8FD9\u662F\u966A\u4F34\u8005\u63A8\u65AD\uFF1B\u7528\u6237\u786E\u8BA4\u4FDD\u7559\uFF0C\u4E0D\u7B49\u4E8E\u7528\u6237\u4E8B\u5B9E\u3002")}`
+        ].filter(Boolean).join("\n");
+        await appendMemoryDraft({ entry, marker: "ferment_id=" + item.id, summary: t("\u6C89\u6DC0\u53D1\u9175\u8054\u60F3") + "\uFF1A" + item.title });
+      }));
+      if (item.status === "queued") actions2.append(button2(t("\u5FFD\u7565\u8FD9\u6761"), async () => {
         await fermentRequest("/dismiss", { note_uid: state.noteUid, id: item.id });
         await loadFermentBody(body2);
       }));
+      row.append(actions2);
       body2.append(row);
     }
   }

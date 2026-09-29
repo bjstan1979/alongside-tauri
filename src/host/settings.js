@@ -3,7 +3,7 @@ import { locale, t } from './i18n.js';
 // settings: host-page module. See docs/host-modules.md for ownership and startup.
 import { syncThemeUI } from './appearance.js';
 import { apiFetch,bridgeToken } from './bridge.js';
-import { $, showToast } from './dom.js';
+import { $, askConfirm, el, showToast } from './dom.js';
 import { friendlyError } from './errors.js';
 import { loadModelConfig, saveModelConfig, compressionConfig, cfg, modelThinkingParams, useRealAPI } from './model-config.js';
 import { agAccount, syncProviderForm, validateSummaryGoogle } from './oauth.js';
@@ -11,7 +11,7 @@ import { PERSONA_PROMPT } from './prompts.js';
 import { companionName, customPersona, loadIdentity, saveIdentity } from './identity.js';
 import { activeProposal, confirmProposal, proposalModeOn } from './proposals.js';
 import { state } from './state.js';
-import {readCompanionMemory,saveCompanionMemory} from './companion-memory.js';
+import {readCompanionMemory,restoreCompanionMemory,listCompanionMemoryRevisions,saveCompanionMemory} from './companion-memory.js';
 
 /* ---------- 设置 ---------- */
 const settings = $("#settings");
@@ -28,7 +28,10 @@ function showSettingsView(name){
 }
 
 const emptyMemoryPlaceholder='还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。';
-let memoryDraft=null, memoryLoading=0, memorySaving=false;
+let memoryDraft=null, memoryLoading=0, memorySaving=false, memorySaveSummary='手动编辑长期记忆';
+const memoryUsageText=data=>t('当前用量')+' '+(data.current_length??(data.content||'').length)+'/16000 '+t('字')+(data.current_length!=null&&data.current_length>=14000?'，'+t('接近上限，先精简再保存'):'');
+const memoryOriginText=origin=>origin==='agent'?t('并肩'):origin==='system'?t('系统'):t('你');
+function memorySummaryText(summary){return summary||t('更新长期记忆');}
 async function loadMemory(){
   if(memorySaving)return false;
   const seq=++memoryLoading;
@@ -42,6 +45,10 @@ async function loadMemory(){
   $("#memoryEditor").placeholder=t("正在读取长期记忆…");
   $("#memoryEditor").setAttribute("aria-busy","true");
   $("#memoryEmptyHint").hidden=true;
+  memorySaveSummary='手动编辑长期记忆';
+  $("#memoryUsage").textContent='';
+  $("#memoryHistoryRows").replaceChildren();
+  $("#memoryHistoryStatus").textContent='';
   try{
     const data = await readCompanionMemory();
     if(seq!==memoryLoading)return false;
@@ -52,12 +59,83 @@ async function loadMemory(){
     $("#memoryEmptyHint").hidden=!!data.content.trim();
     $("#memorySave").disabled=false;
     $("#memoryEditor").disabled=false;
+    $("#memoryUsage").textContent=memoryUsageText(data);
+    if($("#memoryHistory").open)loadMemoryHistory().catch(()=>{});
     return true;
   }catch(err){
     if(seq===memoryLoading){$("#memoryStatus").textContent = t("读取失败");$("#memoryEditor").placeholder=t("读取失败，请点击下方「重新读取」。");showToast("长期记忆读取失败：" + friendlyError(err));}
     return false;
   }finally{
     if(seq===memoryLoading)$("#memoryEditor").setAttribute("aria-busy","false");
+  }
+}
+async function appendMemoryDraft({entry,marker,summary}){
+  if(memorySaving)throw new Error('正在保存长期记忆，请稍后再试。');
+  if(typeof entry!=='string'||!entry.trim()||typeof marker!=='string'||!marker||typeof summary!=='string'||!summary.trim())
+    throw new Error('记忆草稿内容无效。');
+  const noteUid=state.noteUid,token=bridgeToken();
+  settingsDownIn=true;   // This materials-panel click intentionally opens settings.
+  settings.classList.add('open');
+  showSettingsView('memory');
+  const loaded=await loadMemory();
+  if(!loaded)throw new Error('长期记忆读取失败，请重试。');
+  if(noteUid!==state.noteUid||token!==bridgeToken())throw new Error('陪伴者已切换，本次未加入记忆草稿。');
+  if(memoryDraft.content.includes(marker))throw new Error('这条联想已在当前长期记忆中，不重复加入。');
+  const next=[memoryDraft.content.trim(),entry.trim()].filter(Boolean).join('\n\n');
+  if(next.length>16000){
+    const overflow=next.length-16000;
+    throw new Error(`记忆超过 16000 字，还需精简 ${overflow} 字；草稿未保存。`);
+  }
+  memorySaveSummary=summary.slice(0,160);
+  $("#memoryEditor").value=next;
+  $("#memoryEmptyHint").hidden=!!next.trim();
+  $("#memoryStatus").textContent=t('已加入草稿，请检查并保存');
+  return {current_length:next.length,limit:16000};
+}
+async function loadMemoryHistory(){
+  const rows=$("#memoryHistoryRows"),status=$("#memoryHistoryStatus"),noteUid=state.noteUid,token=bridgeToken();
+  rows.replaceChildren();status.textContent=t('读取中');
+  try{
+    const data=await listCompanionMemoryRevisions(20);
+    if(noteUid!==state.noteUid||token!==bridgeToken())return;
+    if(!data.revisions.length){
+      rows.append(el('p','hint',t('还没有记忆修订。保存或让陪伴者更新后会在这里留下来路。')));
+      status.textContent='';
+      return;
+    }
+    for(const revision of data.revisions){
+      const item=el('article','memory-revision');
+      const heading=el('strong','',t('版本')+' '+revision.version+(revision.version===data.current_version?' · '+t('当前'):''));
+      const meta=el('small','',revision.created_at+' · '+memoryOriginText(revision.origin)+(revision.tool_name?' · '+revision.tool_name:'')+' · '+revision.content_len+' '+t('字'));
+      const summary=el('span','',memorySummaryText(revision.summary));
+      const preview=el('p','hint',revision.preview||t('（空记忆）'));
+      const restore=el('button','',t('恢复此版本'));
+      restore.type='button';restore.disabled=revision.version===data.current_version;
+      restore.addEventListener('click',async()=>{
+        if(memorySaving||!memoryDraft)return;
+        if(!await askConfirm(t('确认恢复记忆版本')+' '+revision.version+'？'+t('当前编辑中的记忆草稿会被替换；历史会保留。'),t('恢复')))return;
+        const restoreToken=bridgeToken(),restoreShelf=state.bookshelfUid;
+        memorySaving=true;restore.disabled=true;status.textContent=t('恢复中');
+        try{
+          const restored=await restoreCompanionMemory(revision.version,memoryDraft);
+          if(restoreToken!==bridgeToken()||restoreShelf!==state.bookshelfUid)throw new Error('陪伴者已切换，恢复结果属于原陪伴者');
+          memoryDraft=restored;$("#memoryEditor").value=restored.content;$("#memoryUsage").textContent=memoryUsageText(restored);
+          $("#memoryStatus").textContent=t('已恢复');
+          $("#memoryEmptyHint").hidden=!!restored.content.trim();
+          showToast(t('记忆已恢复，下一轮对话生效'));
+          await loadMemoryHistory();
+          status.textContent=t('已恢复');
+        }catch(e){
+          status.textContent=t('恢复失败');restore.disabled=false;showToast('记忆恢复失败：'+friendlyError(e));
+        }finally{memorySaving=false;}
+      });
+      item.append(heading,meta,summary,preview,restore);rows.append(item);
+    }
+    status.textContent='';
+  }catch(e){
+    if(noteUid===state.noteUid&&token===bridgeToken()){
+      status.textContent=t('读取失败');rows.append(el('p','hint',t('记忆历史读取失败，请重试。')));
+    }
   }
 }
 
@@ -263,10 +341,13 @@ export function bindSettings(){
     for(const id of ['memorySave','memoryEditor','memoryReload','legacyMemoryCopy'])$('#'+id).disabled=true;
     $("#memoryStatus").textContent = t("保存中");
     try{
-      memoryDraft=await saveCompanionMemory(content,expected);
+      memoryDraft=await saveCompanionMemory(content,expected,{origin:'user',summary:memorySaveSummary});
       $("#memoryStatus").textContent = t("已保存");
       $("#memoryEmptyHint").hidden=!!content.trim();
+      $("#memoryUsage").textContent=memoryUsageText(memoryDraft);
       showToast(t("这位陪伴者的长期记忆已保存"));
+      if($("#memoryHistory").open)await loadMemoryHistory().catch(()=>{});
+      memorySaveSummary='手动编辑长期记忆';
     }catch(err){
       $("#memoryStatus").textContent = t("保存失败");
       showToast("长期记忆保存失败：" + friendlyError(err));
@@ -297,9 +378,11 @@ export function bindSettings(){
     draft.value=[draft.value.trim(),selected].filter(Boolean).join('\n\n');
     $('#memoryStatus').textContent=t('已加入草稿，请检查并保存');
   });
+  $('#memoryHistory').addEventListener('toggle',()=>{if($("#memoryHistory").open&&!$("#memoryHistoryRows").childElementCount)loadMemoryHistory().catch(()=>{});});
+  $('#memoryHistoryReload').addEventListener('click',()=>loadMemoryHistory().catch(()=>{}));
 }
 
-export { loadMemory, showSettingsView };
+export { appendMemoryDraft, loadMemory, showSettingsView };
 
 
 

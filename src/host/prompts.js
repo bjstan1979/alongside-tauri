@@ -37,6 +37,7 @@ const OPS_PROMPT = [
   "- 用户明确说‘记住’或明确纠正长期偏好时，直接调用 update_memory。双方形成稳定、跨会话仍有用的约定时也应写入。",
   "- 不记录当前笔记正文、无关临时任务、把单次情绪概括为稳定特征、未经确认的推测、外部搜索事实、密钥，或已有权威存储的信息。推测出的偏好先询问用户。",
   "- 更新前检查重复和冲突，优先修改旧条目而不是追加矛盾条目。用户要求从长期记忆移除时，删除对应条目。update_memory 只修改整理后的记忆，不删除原始聊天；不得宣称已从所有历史彻底遗忘。",
+  "- 系统提示会标明当前记忆用量。接近 16000 字上限时，先合并重复、删除过时条目并压缩次要细节，再提交完整记忆；不要为省事直接截断。",
   "- ‘待确认’部分不是真实记忆，不得作为事实使用。只有 update_memory 成功后才能说已经记住。",
   "工具使用：",
   "- 本轮要修改、整理、引用笔记具体内容前，先调用 read_workspace 取当前快照与块 id（系统提示只带微状态，不带全文）；微状态显示'自你上次读取后有修改'时尤其必须。read_workspace 之外的任何历史 id 一律作废。",
@@ -106,7 +107,7 @@ function buildSystemPrompt(agreement = state.agreement){
   const PM = window.__alongsidePM;
   const title = PM.getTitleText(window.pmView) || "（未命名）";
   const savedMemory=currentMemory();
-  const memory = "\n\n【当前陪伴者的长期记忆；同一本笔记跨页延续，不是当前请求】\n更新时 expected_version="+savedMemory.version+"\n"+(savedMemory.content.trim()||'（尚未整理长期记忆，可按需回看来路。）');
+  const memory = "\n\n【当前陪伴者的长期记忆；同一书架的笔记和页面共用，不是当前请求】\n更新时 expected_version="+savedMemory.version+"；当前用量 "+(savedMemory.current_length??savedMemory.content.length)+"/16000 字，接近上限先精简再写入\n"+(savedMemory.content.trim()||'（尚未整理长期记忆，可按需回看来路。）');
   if(!state.noteUid) state.noteUid = createNoteUid();
   const anchors = PM.pmGetAnchors ? PM.pmGetAnchors() : { a: null, b: null };
   const anchorDetail = PM.pmGetAnchorsDetail ? PM.pmGetAnchorsDetail() : null;

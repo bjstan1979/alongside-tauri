@@ -51,6 +51,21 @@ function ensureBookshelves(db,log=()=>{}){
       updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
       PRIMARY KEY(user,bookshelf_uid)
     );
+    CREATE TABLE IF NOT EXISTS bookshelf_memory_revisions (
+      user TEXT NOT NULL,
+      bookshelf_uid TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      origin TEXT NOT NULL CHECK(origin IN ('user','agent','system')),
+      actor TEXT NOT NULL,
+      tool_name TEXT,
+      summary TEXT,
+      turn_id TEXT,
+      request_id TEXT,
+      content TEXT NOT NULL,
+      content_len INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      PRIMARY KEY(user,bookshelf_uid,version)
+    );
     CREATE TABLE IF NOT EXISTS bookshelf_session_owners (
       user TEXT NOT NULL,
       bookshelf_uid TEXT NOT NULL,
@@ -77,6 +92,12 @@ function ensureBookshelves(db,log=()=>{}){
        would block that server-side reassignment after legacy migration. */
     DROP TRIGGER IF EXISTS notes_bookshelf_uid_immutable;
   `);
+  // Preserve the incumbent memory as the first recoverable snapshot. Existing
+  // databases start their ledger at the current version; no fictional history is invented.
+  db.prepare(`INSERT OR IGNORE INTO bookshelf_memory_revisions
+    (user,bookshelf_uid,version,origin,actor,summary,content,content_len,created_at)
+    SELECT user,bookshelf_uid,version,'system','系统','记忆账本启用时的现有版本',content,length(content),updated_at
+    FROM bookshelf_memories`).run();
 
   const rows=db.prepare(`
     SELECT n.user,n.note_uid,n.title,n.created_at FROM notes n
@@ -100,6 +121,10 @@ function ensureBookshelves(db,log=()=>{}){
       if(profile)insertProfile.run(note.user,uid,profile.name,profile.persona,profile.version||1);
       const memory=db.prepare('SELECT content,version,updated_at FROM companion_memories WHERE user=? AND note_uid=?').get(note.user,note.note_uid);
       if(memory)insertMemory.run(note.user,uid,memory.content,memory.version||1);
+      if(memory)db.prepare(`INSERT OR IGNORE INTO bookshelf_memory_revisions
+        (user,bookshelf_uid,version,origin,actor,summary,content,content_len,created_at)
+        VALUES (?,?,?,'system','系统','旧笔记角色迁移的现有记忆',?,?,datetime('now','localtime'))`)
+        .run(note.user,uid,memory.version||1,memory.content,memory.content.length);
       bind.run(uid,note.user,note.note_uid);
     }
     db.exec('COMMIT');
@@ -378,6 +403,7 @@ function installBookshelves({db,route,readBody,json}){
         WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=0 AND coalesce(a.retained,0)=0 AND a.origin_task_run IS NULL`).all(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_profiles WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
+      db.prepare('DELETE FROM bookshelf_memory_revisions WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_session_owners WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_title_markers WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);

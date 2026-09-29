@@ -370,9 +370,16 @@
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="长期记忆">长期记忆</h3><span class="settings-status" id="memoryStatus" role="status"></span></div>
     <label class="identity-label" for="memoryEditor" data-i18n="这位陪伴者记得的事">这位陪伴者记得的事</label>
     <textarea id="memoryEditor" maxlength="16000" spellcheck="false" placeholder="还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。" data-i18n-placeholder="还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。" aria-busy="false"></textarea>
-    <div class="hint" data-i18n="记录对你的了解、相处约定、重要经历和持续牵挂。只在这本笔记内使用，所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。">记录对你的了解、相处约定、重要经历和持续牵挂。只在这本笔记内使用，所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。</div>
+    <div class="hint" data-i18n="记录对你的了解、相处约定、重要经历和持续牵挂。只在当前书架内使用，同架笔记和所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。">记录对你的了解、相处约定、重要经历和持续牵挂。只在当前书架内使用，同架笔记和所有页面共享；改名或调整性格会保留。修改后保存，下一轮对话生效。删除这里的文字不会删除来路中的原始聊天。</div>
     <p id="memoryEmptyHint" class="hint" hidden data-i18n="这里显示这位陪伴者已保存的精炼记忆。过去的聊天仍可在「来路 → 相处记录」回看；旧版记忆可在下方「整理旧全局记忆」中读取。">这里显示这位陪伴者已保存的精炼记忆。过去的聊天仍可在「来路 → 相处记录」回看；旧版记忆可在下方「整理旧全局记忆」中读取。</p>
+    <p id="memoryUsage" class="hint" aria-live="polite"></p>
     <div class="row"><button id="memorySave" data-i18n="保存长期记忆">保存长期记忆</button><button id="memoryReload" data-i18n="重新读取">重新读取</button></div>
+    <details id="memoryHistory" class="legacy-memory memory-history"><summary data-i18n="记忆修订历史">记忆修订历史</summary>
+      <p class="hint" data-i18n="保留最近 100 版。恢复会追加一条新的用户修订，不会删除历史。">保留最近 100 版。恢复会追加一条新的用户修订，不会删除历史。</p>
+      <div class="row"><button id="memoryHistoryReload" data-i18n="重新读取历史">重新读取历史</button></div>
+      <p id="memoryHistoryStatus" class="hint" role="status"></p>
+      <div id="memoryHistoryRows"></div>
+    </details>
     <details class="legacy-memory"><summary data-i18n="整理旧全局记忆">整理旧全局记忆</summary><p class="hint" data-i18n="原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。">原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。</p>
       <button id="legacyMemoryLoad" data-i18n="读取旧记忆">读取旧记忆</button><span id="legacyMemoryStatus" class="hint" role="status"></span>
       <textarea id="legacyMemoryEditor" readonly aria-label="旧全局记忆" data-i18n-aria="旧全局记忆" placeholder="点击读取，原内容不会被改动" data-i18n-placeholder="点击读取，原内容不会被改动"></textarea>
