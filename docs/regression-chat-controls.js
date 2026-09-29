@@ -130,10 +130,11 @@ async function until(fn){
     const editedDocument=await page.evaluate(()=>workspaceHTML());
     check("editing during a stream stops cleanly and keeps the partial reply",editedThread.includes("已停止") && editedDocument.includes("用户流中编辑") && !editedThread.includes("调用模型失败") && !editedThread.includes("Cannot create property"));
 
-    mode="normal";await send.click();
+    mode="normal";await input.fill("下一条草稿");await send.click();
     await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop<2);
     check("sending from history returns chat to bottom",true);
     await idle();
+    await page.waitForFunction(()=>[...document.querySelectorAll("#bThread .b-msg.ai")].at(-1)?.textContent.includes("下一次回复正常。"));
     check("send works after stopping and restores icon",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。") && await send.locator(".ph-paper-plane-tilt").count()===1);
     assert.equal(await page.locator("#bThread .b-msg.ai").last().getByRole("button",{name:"加入笔记",exact:true}).count(),1,"completed reply offers collection");
     await page.screenshot({path:path.join(tmp,"send-desktop.png")});

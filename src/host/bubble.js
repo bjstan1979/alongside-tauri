@@ -27,7 +27,9 @@ export function avoidMaterials(open,persist=true){
   const panel=$('#materialsPanel').getBoundingClientRect(),rect=bubble.getBoundingClientRect();
   const left=parseFloat(bubble.style.left)||rect.left,w=parseFloat(bubble.style.width)||340;
   if(left+w<=panel.left-12)return;
-  const x=Math.max(8,panel.left-w-16)+'px';
+  // The supplement pane owns the right edge. Move the companion to a left
+  // margin note instead of crowding the seam beside the pane.
+  const x='24px';
   materialPlacement={left:bubble.style.left,top:bubble.style.top,orbLeft:orb.style.left,shifted:x};
   bubble.style.left=x;orb.style.left=(parseFloat(x)+w-66)+'px';
 }
@@ -71,7 +73,7 @@ function placeBubbleDefault(){
   bubble.style.height = h + "px";
   bubble.style.setProperty("--bs", Math.min(w/340, 1.9).toFixed(3));
   if(pos.h) bubble.style.maxHeight = "none";
-  const x = pos.x != null ? pos.x : innerWidth - w - 28;
+  const x = pos.x != null ? pos.x : Math.max(24, innerWidth - w - 48);
   const y = pos.y != null ? pos.y : 88;
   const p = clamp(x, y, w, h);
   bubble.style.left = p.x + "px";
@@ -247,7 +249,10 @@ export function bindBubble(){
     relayoutPaper();
   });
   // placeholder 赋值时自动触发（用属性代理太重，改为在所有赋值点后调用 fitPlaceholderHeight）
-  window.addEventListener("resize", fitPlaceholderHeight);
+  window.addEventListener("resize",()=>{
+    fitPlaceholderHeight();
+    if(!$('#materialsPanel')?.hidden)avoidMaterials(true,false);
+  });
 }
 
 export { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, toggleBubble };

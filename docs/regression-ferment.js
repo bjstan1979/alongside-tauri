@@ -18,7 +18,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     await tb(page,token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<p>发酵界面测试</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     const uid=await page.evaluate(()=>state.noteUid);
-    db=new DatabaseSync(path.join(tmp,'alongside.db'));
+    db=new DatabaseSync(path.join(tmp,'alongside.db'));db.exec('PRAGMA busy_timeout=5000');
     const {user}=db.prepare('SELECT user FROM notes WHERE note_uid=?').get(uid);
     const at=Date.now();
     db.prepare('INSERT INTO note_ferment_config(user,note_uid,enabled,last_cycle_at,cycles_count) VALUES(?,?,1,?,1)').run(user,uid,at);

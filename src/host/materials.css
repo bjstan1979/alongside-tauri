@@ -65,8 +65,8 @@ body[data-theme=night] .task-diff ins{background:#2c4035;color:#a8d2b3;}
 .materials-resize{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none;z-index:1;}
 .materials-resize:hover{background:var(--accent-line);}
 .materials-panel :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-.agreement-tasks{width:100%;display:flex;justify-content:space-between;text-align:left;gap:12px;padding:14px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:12px var(--font);cursor:pointer;}
-.agreement-tasks span{color:var(--accent);font-size:12px;}
+.agreement-tasks{width:100%;display:flex;justify-content:space-between;text-align:left;gap:12px;padding:14px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:13px var(--font);cursor:pointer;}
+.agreement-tasks span{color:var(--accent);font-size:13px;}
 .reading-open .page{margin-left:0;width:auto;visibility:visible;}
 .materials-open .page{margin-right:var(--materials-width);padding:32px 24px 80px 24px;}
 .materials-open #pmHost{margin:0 auto;padding:40px 20px 100px;}

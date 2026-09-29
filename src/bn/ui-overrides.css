@@ -102,7 +102,7 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
 }
 .bn-diagram-header button:hover{ background:var(--diagram-code); color:var(--diagram-ink); }
 .bn-diagram-header button[aria-pressed="true"]{ background:var(--diagram-active); color:var(--diagram-ink); font-weight:600; }
-.bn-diagram-header button:focus-visible{ outline:2px solid var(--accent,#0f766e); outline-offset:2px; }
+.bn-diagram-header button:focus-visible{ outline:2px solid var(--accent,#b34831); outline-offset:2px; }
 .bn-diagram-header button:active{ transform:translateY(1px); }
 .bn-diagram-body{ display:flex; flex-direction:column; min-height:100px; }
 [data-diagram-mode="split"] .bn-diagram-body{ flex-direction:row; }
@@ -110,7 +110,7 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
   min-width:0; padding:16px; background:var(--diagram-code); color:var(--diagram-ink);
   font:13px/1.7 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere;
 }
-.bn-diagram-source:focus-visible{ outline:2px solid var(--accent,#0f766e); outline-offset:-2px; }
+.bn-diagram-source:focus-visible{ outline:2px solid var(--accent,#b34831); outline-offset:-2px; }
 [data-diagram-mode="split"] .bn-diagram-source{ border-right:1px solid var(--diagram-line); }
 .bn-diagram-preview{
   flex:1; min-width:0; min-height:160px; padding:24px; overflow:auto;

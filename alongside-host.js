@@ -3209,6 +3209,11 @@
     "\u590D\u7528\u5DF2\u8FDE\u63A5\u7684 Google \u8D26\u53F7\u3002": "Reuses the connected Google account.",
     "\u5916\u89C2": "Appearance",
     "\u591C\u8BFB": "Night reading",
+    "\u6668\u767D\u7EB8\u9875": "Morning paper",
+    "\u6696\u9EC4\u4E66\u9875": "Warm sepia paper",
+    "\u9752\u53F6\u6CB9\u58A8": "Leaf ink",
+    "\u591C\u8BFB\u6CB9\u58A8": "Night ink",
+    "\u6668\u767D\u7EB8\u9875 \xB7 \u6696\u9EC4\u4E66\u9875 \xB7 \u9752\u53F6\u6CB9\u58A8 \xB7 \u591C\u8BFB\u6CB9\u58A8": "Morning paper \xB7 Warm sepia \xB7 Leaf ink \xB7 Night ink",
     "\u597D\u5947\u5FC3\u65FA\u76DB\uFF0C\u7231\u8FFD\u95EE\u548C\u8054\u60F3\uFF1B\u804A\u5230\u6709\u8DA3\u5904\u4F1A\u5174\u594B\uFF0C\u5E2E\u4F60\u628A\u6A21\u7CCA\u60F3\u6CD5\u78B0\u649E\u6210\u5F62\u3002": "Curious, loves follow-up questions and associations; gets excited at the interesting parts and helps collide vague ideas into shape.",
     "\u5982\u4F55\u5B89\u5168\u6062\u590D": "How to restore safely",
     "\u5B83\u7684\u540D\u5B57\u3001\u6027\u683C\u4E0E\u966A\u4F34\u89D2\u8272": "Its name, personality and companion role",
@@ -21231,7 +21236,7 @@ ${md2}
     const panel = $("#materialsPanel").getBoundingClientRect(), rect = bubble.getBoundingClientRect();
     const left = parseFloat(bubble.style.left) || rect.left, w = parseFloat(bubble.style.width) || 340;
     if (left + w <= panel.left - 12) return;
-    const x = Math.max(8, panel.left - w - 16) + "px";
+    const x = "24px";
     materialPlacement = { left: bubble.style.left, top: bubble.style.top, orbLeft: orb.style.left, shifted: x };
     bubble.style.left = x;
     orb.style.left = parseFloat(x) + w - 66 + "px";
@@ -21271,7 +21276,7 @@ ${md2}
     bubble.style.height = h + "px";
     bubble.style.setProperty("--bs", Math.min(w / 340, 1.9).toFixed(3));
     if (pos.h) bubble.style.maxHeight = "none";
-    const x = pos.x != null ? pos.x : innerWidth - w - 28;
+    const x = pos.x != null ? pos.x : Math.max(24, innerWidth - w - 48);
     const y = pos.y != null ? pos.y : 88;
     const p = clamp(x, y, w, h);
     bubble.style.left = p.x + "px";
@@ -21458,7 +21463,10 @@ ${md2}
       saveBubblePos();
       relayoutPaper();
     });
-    window.addEventListener("resize", fitPlaceholderHeight);
+    window.addEventListener("resize", () => {
+      fitPlaceholderHeight();
+      if (!$("#materialsPanel")?.hidden) avoidMaterials(true, false);
+    });
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
     get handle() {

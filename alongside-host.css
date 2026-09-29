@@ -583,7 +583,7 @@ select option {
   display: block;
   margin: 14px 0 7px;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .persona-templates {
@@ -611,11 +611,11 @@ select option {
 }
 .persona-template b {
   display: block;
-  font-size: 12.5px;
+  font-size: 14px;
   margin-bottom: 2px;
 }
 .persona-template span {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--ink-3);
   line-height: 1.6;
 }
@@ -747,7 +747,7 @@ select option {
   cursor: grabbing !important;
 }
 .b-empty {
-  font-size: calc(12.5px * var(--bs));
+  font-size: calc(14px * var(--bs));
   color: var(--ink-3);
   line-height: 1.9;
 }
@@ -758,7 +758,7 @@ select option {
 .b-quote {
   align-self: flex-start;
   max-width: 100%;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-2);
   border-left: 2px solid var(--accent);
   background: var(--accent-soft);
@@ -770,7 +770,7 @@ select option {
   color: var(--ink);
 }
 .b-msg {
-  font-size: calc(13px * var(--bs));
+  font-size: calc(15px * var(--bs));
   line-height: 1.7;
   color: var(--ink-2);
   white-space: pre-wrap;
@@ -988,7 +988,7 @@ select option {
   border-radius: 10px;
   padding: 7px 10px;
   font-family: var(--font);
-  font-size: calc(12.5px * var(--bs));
+  font-size: calc(15px * var(--bs));
   line-height: 1.6;
   color: var(--ink);
   height: 36px;
@@ -1660,7 +1660,7 @@ ul.note-list.mm ul {
 }
 .settings label {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   margin: 10px 0 4px;
 }
@@ -1671,7 +1671,7 @@ ul.note-list.mm ul {
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 7px 9px;
-  font-size: 12px;
+  font-size: 14px;
   font-family: var(--font);
   background: var(--bg);
   color: var(--ink);
@@ -1698,7 +1698,7 @@ ul.note-list.mm ul {
   background: var(--paper);
   color: var(--ink-2);
   font-family: var(--font);
-  font-size: 12px;
+  font-size: 14px;
   padding: 7px 0;
   border-radius: 8px;
   cursor: pointer;
@@ -1708,7 +1708,7 @@ ul.note-list.mm ul {
   border-color: var(--ink-3);
 }
 .settings .hint {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
   margin-top: 10px;
   line-height: 1.7;
@@ -1772,7 +1772,7 @@ ul.note-list.mm ul {
 .settings-item small {
   display: block;
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 2px;
 }
 .settings-view {
@@ -2053,7 +2053,7 @@ ul.note-list.mm ul {
   border-top: 1px solid var(--line);
   background: var(--paper);
   color: var(--ink-2);
-  font: 11px/1.5 var(--font);
+  font: 13px/1.5 var(--font);
   text-align: left;
   cursor: pointer;
 }
@@ -2095,7 +2095,7 @@ ul.note-list.mm ul {
   overflow: auto;
 }
 .agreement-hint {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   line-height: 1.8;
 }
@@ -2111,7 +2111,7 @@ ul.note-list.mm ul {
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink-2);
-  font: 12px/1.5 var(--font);
+  font: 13px/1.5 var(--font);
   cursor: pointer;
   transition:
     border-color .15s ease,
@@ -2128,7 +2128,7 @@ ul.note-list.mm ul {
 }
 .agreement-fields label {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 17px;
 }
 .agreement-fields input,
@@ -2141,7 +2141,7 @@ ul.note-list.mm ul {
   border-radius: 7px;
   padding: 10px 12px;
   margin-top: 7px;
-  font: 13px/1.7 var(--font);
+  font: 15px/1.7 var(--font);
   resize: vertical;
 }
 .agreement-fields :is(input, textarea):focus {
@@ -2188,7 +2188,7 @@ body {
 }
 .brand small {
   display: block;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: .13em;
   font-weight: 450;
   color: var(--ink-2);
@@ -2206,8 +2206,8 @@ body {
 }
 .topbar > .note-title {
   min-width: 0;
-  max-width: 210px;
-  font-size: 12px;
+  max-width: 260px;
+  font-size: 15px;
   color: var(--ink-2);
   display: flex;
   flex-direction: column;
@@ -2220,7 +2220,7 @@ body {
 }
 .note-title .autosave {
   margin-left: 0;
-  font-size: 10px;
+  font-size: 11.5px;
 }
 .writing-tools {
   position: absolute;
@@ -4092,7 +4092,7 @@ body.bookshelf-open.bookshelf-chat-open .orb {
   position: relative;
 }
 #referenceCount {
-  font: 9px var(--font);
+  font: 10px var(--font);
   position: absolute;
   right: 0;
   top: 0;
@@ -4995,12 +4995,12 @@ body[data-theme=night] .task-diff ins {
   border-top: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
-  font: 12px var(--font);
+  font: 13px var(--font);
   cursor: pointer;
 }
 .agreement-tasks span {
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
 }
 .reading-open .page {
   margin-left: 0;
@@ -5689,4 +5689,449 @@ body:has(#practiceGuide:not([hidden])) .page {
 .page-jump:disabled {
   opacity: .4;
   cursor: default;
+}
+
+/* src/host/riso.css */
+:root {
+  --bg:#eee2d3;
+  --paper:#f9f2e7;
+  --ink:#2e2721;
+  --ink-2:#5d5347;
+  --ink-3:#74675a;
+  --line:#dccdb9;
+  --accent:#b34831;
+  --accent-soft:#f4e0d5;
+  --accent-line:#e0b5a2;
+  --riso-indigo:#3a598a;
+  --riso-leaf:#4f775f;
+  --riso-ink-soft:rgba(46,39,33,.08);
+  --riso-shadow:rgba(46,39,33,.10);
+  --riso-brand-shadow:color-mix(in srgb,var(--riso-indigo) 20%,transparent);
+  --radius:12px;
+}
+body[data-theme=paper] {
+  --bg:#f0e6da;
+  --paper:#fbf6ed;
+  --ink:#2d2620;
+  --ink-2:#5b5248;
+  --ink-3:#726659;
+  --line:#e0d2c1;
+  --accent:#b34831;
+  --accent-soft:#f5e3d9;
+  --accent-line:#e1b8a6;
+}
+body[data-theme=sepia] {
+  --bg:#e9d8bf;
+  --paper:#f7ead4;
+  --ink:#3a2d22;
+  --ink-2:#6a5744;
+  --ink-3:#7b6852;
+  --line:#d8c2a3;
+  --accent:#b4482f;
+  --accent-soft:#f0dcc3;
+  --accent-line:#d8ab89;
+}
+body[data-theme=bamboo] {
+  --bg:#e6e7d6;
+  --paper:#f6f7ea;
+  --ink:#283028;
+  --ink-2:#54604f;
+  --ink-3:#68735d;
+  --line:#d0d5bd;
+  --accent:#5a7350;
+  --accent-soft:#eaf0e0;
+  --accent-line:#b7c8a7;
+}
+body[data-theme=night] {
+  --bg:#1d1915;
+  --paper:#282219;
+  --ink:#eee2d0;
+  --ink-2:#b9a892;
+  --ink-3:#9b8c79;
+  --line:#403628;
+  --accent:#e0a76d;
+  --accent-soft:#34291d;
+  --accent-line:#63492e;
+  --riso-indigo:#a8b8d8;
+  --riso-leaf:#9cc3a4;
+  --riso-ink-soft:rgba(238,226,208,.09);
+  --riso-shadow:rgba(0,0,0,.24);
+  --riso-brand-shadow:rgba(0,0,0,.20);
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme]) {
+    --bg:#1d1915;
+    --paper:#282219;
+    --ink:#eee2d0;
+    --ink-2:#b9a892;
+    --ink-3:#9b8c79;
+    --line:#403628;
+    --accent:#e0a76d;
+    --accent-soft:#34291d;
+    --accent-line:#63492e;
+    --riso-indigo:#a8b8d8;
+    --riso-leaf:#9cc3a4;
+    --riso-ink-soft:rgba(238,226,208,.09);
+  }
+}
+body {
+  background:
+    radial-gradient(
+      circle at 16px 16px,
+      var(--riso-ink-soft) 0 .7px,
+      transparent .8px),
+    var(--bg);
+  background-size: 18px 18px, auto;
+}
+.topbar {
+  background: color-mix(in srgb, var(--paper) 92%, var(--bg));
+  border-bottom: 2px solid color-mix(in srgb, var(--ink) 24%, var(--paper));
+}
+.writing-tools {
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 20%, var(--paper));
+  background: color-mix(in srgb, var(--bg) 34%, var(--paper));
+}
+.brand {
+  font-size: 15px;
+}
+.brand small {
+  letter-spacing: .08em;
+}
+.brand small {
+  font-size: 10px;
+}
+.brand-mark {
+  background: var(--accent);
+  color: var(--paper);
+  border-radius: 8px 3px 8px 3px;
+  box-shadow: 2px 3px 9px var(--riso-brand-shadow);
+}
+.topbar > .note-title {
+  color: var(--ink-2);
+}
+.note-title .autosave {
+  color: var(--ink-3);
+}
+.note-title .autosave[data-sync=error],
+.note-title .autosave[data-sync=conflict] {
+  color: var(--accent);
+}
+.icon-btn {
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.icon-btn:hover,
+.document-actions[open] > summary,
+.document-actions > summary:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+.icon-btn.on {
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  color: var(--accent);
+}
+.history-btn {
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--paper) 88%, var(--bg));
+}
+.history-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.fmt-bar,
+.font-ctl {
+  border-color: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.fmt-bar button,
+.font-ctl button {
+  border-radius: 6px;
+}
+.fmt-bar button:hover,
+.font-ctl button:hover {
+  background: var(--paper);
+  color: var(--accent);
+}
+.page {
+  padding-top: 52px;
+}
+#pmHost {
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, var(--paper));
+  border-radius: 4px;
+  box-shadow: 5px 6px 14px var(--riso-shadow);
+}
+#pmHost::before,
+#pmHost::after {
+  content: "";
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+  background: linear-gradient(var(--ink), var(--ink)) center/1px 13px no-repeat, linear-gradient(var(--ink), var(--ink)) center/13px 1px no-repeat;
+  opacity: .20;
+}
+#pmHost::before {
+  left: 18px;
+  top: 16px;
+}
+#pmHost::after {
+  right: 18px;
+  bottom: 16px;
+}
+#pmHost {
+  position: relative;
+}
+#pmHost .bn-block-content[data-content-type=heading] {
+  letter-spacing: 0;
+  text-shadow: 1.5px 1.5px 0 color-mix(in srgb, var(--accent) 10%, transparent);
+}
+#pmHost .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content[data-content-type=heading] {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, var(--paper));
+}
+#pmHost .bn-block-content[data-selected] {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.editor hr {
+  background: var(--line);
+}
+.editor blockquote {
+  border-left: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+::selection {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.orb,
+.bubble {
+  border-radius: 10px 14px 12px 16px;
+  border-color: color-mix(in srgb, var(--ink) 18%, var(--paper));
+}
+.orb {
+  box-shadow: 3px 4px 10px var(--riso-shadow);
+}
+.bubble {
+  background: color-mix(in srgb, var(--paper) 96%, #fff);
+  box-shadow: 6px 7px 16px var(--riso-shadow);
+  transform: rotate(-.25deg);
+}
+.b-head {
+  position: relative;
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--paper));
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, var(--paper));
+}
+.b-head::before,
+.b-head::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  width: 34px;
+  height: 7px;
+  background: color-mix(in srgb, var(--riso-indigo) 16%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--riso-indigo) 10%, transparent);
+}
+.b-head::before {
+  left: 14px;
+  transform: rotate(-3deg);
+}
+.b-head::after {
+  right: 14px;
+  transform: rotate(2deg);
+}
+.b-name {
+  color: var(--ink);
+}
+.b-msg.ai {
+  background: color-mix(in srgb, var(--paper) 92%, var(--bg));
+  border-color: color-mix(in srgb, var(--ink) 13%, transparent);
+  border-radius: 3px 11px 11px 11px;
+}
+.b-msg.user {
+  background: color-mix(in srgb, var(--accent-soft) 84%, var(--paper));
+  border-color: var(--accent-line);
+  color: color-mix(in srgb, var(--ink) 88%, var(--accent));
+}
+.b-msg.tools {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--riso-indigo) 18%, transparent);
+}
+.b-inputrow textarea {
+  background: color-mix(in srgb, var(--paper) 88%, var(--bg));
+  border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.b-inputrow textarea:focus {
+  border-color: var(--accent);
+}
+.b-send {
+  background: var(--accent);
+  border-radius: 8px;
+}
+.b-send:disabled {
+  background: color-mix(in srgb, var(--ink) 35%, var(--paper));
+}
+.agreement-strip {
+  background: color-mix(in srgb, var(--paper) 94%, var(--bg));
+}
+.note-page-nav button:hover {
+  color: var(--accent);
+}
+.materials-panel {
+  background: color-mix(in srgb, var(--paper) 94%, var(--bg));
+  border-left: 1px solid color-mix(in srgb, var(--riso-indigo) 34%, var(--paper));
+  box-shadow: -7px 0 14px var(--riso-shadow);
+}
+.materials-head h2 {
+  color: var(--riso-indigo);
+}
+.materials-tabs {
+  border-bottom-color: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.materials-tabs button {
+  color: var(--ink-3);
+}
+.materials-tabs [aria-pressed=true] {
+  color: var(--riso-indigo);
+  border-bottom-color: var(--riso-indigo);
+}
+.materials-actions > button,
+.task-actions button,
+.task-history button,
+#taskRunView > button {
+  border-radius: 7px;
+  border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.materials-panel button:hover {
+  color: var(--riso-indigo);
+  background: color-mix(in srgb, var(--riso-indigo) 7%, transparent);
+}
+.materials-panel input,
+.materials-panel select,
+.materials-panel textarea {
+  background: color-mix(in srgb, var(--paper) 90%, var(--bg));
+  border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 7px;
+}
+.materials-panel :focus-visible {
+  outline-color: var(--riso-indigo);
+}
+.bookshelf-view {
+  background:
+    radial-gradient(
+      circle at 16px 16px,
+      var(--riso-ink-soft) 0 .7px,
+      transparent .8px) 0 0/18px 18px,
+    var(--bg);
+}
+.bookshelf-head {
+  border-bottom: 2px solid color-mix(in srgb, var(--ink) 22%, var(--paper));
+}
+.bookshelf-eyebrow {
+  color: var(--accent);
+  letter-spacing: .07em;
+}
+.bookshelf-back,
+.bookshelf-switch {
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--paper) 92%, var(--bg));
+}
+.bookshelf-actions > button {
+  border-radius: 7px;
+}
+.bookshelf-actions > button.secondary:hover,
+.bookshelf-back:hover,
+.bookshelf-sessions > header > button:hover {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+.bookshelf-toolbar input {
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--paper) 90%, var(--bg));
+}
+.bookshelf-toolbar input:focus {
+  border-color: var(--accent);
+}
+.bookshelf-sessions {
+  border-radius: 7px;
+  box-shadow: 4px 4px 12px var(--riso-shadow);
+}
+.book-card {
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--paper) 95%, var(--bg));
+  box-shadow: 4px 4px 12px var(--riso-shadow);
+}
+.book-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 5px 6px 14px var(--riso-shadow);
+}
+.book-card.current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 4px 4px 12px var(--riso-shadow);
+}
+.book-icon {
+  border-radius: 7px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.bookshelf-empty {
+  border-radius: 7px;
+}
+.sw.auto {
+  background:
+    linear-gradient(
+      135deg,
+      #f0e6da 50%,
+      #282219 50%);
+}
+.sw.paper {
+  background: #fbf6ed;
+}
+.sw.sepia {
+  background: #f7ead4;
+}
+.sw.bamboo {
+  background: #eaf0e0;
+}
+.sw.night {
+  background: #282219;
+}
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: .52;
+}
+.icon-btn:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.materials-panel :is(button, select, input, textarea):focus-visible {
+  outline: 2px solid var(--riso-indigo);
+}
+.reference-chip.pending,
+.bookshelf-session.current {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.has-task-results::after {
+  background: var(--accent);
+}
+.art,
+.editor blockquote,
+blockquote.callout,
+ul.note-list.mm,
+.task-error {
+  border-left-width: 1px;
+}
+@media (max-width: 900px) {
+  #pmHost {
+    padding: 24px 8px 90px;
+  }
+  #pmHost::before,
+  #pmHost::after {
+    display: none;
+  }
+  .bubble {
+    transform: none;
+  }
 }

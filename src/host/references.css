@@ -1,5 +1,5 @@
 .references-entry{ position:relative; }
-#referenceCount{ font:9px var(--font); position:absolute; right:0; top:0; color:var(--accent); }
+#referenceCount{ font:10px var(--font); position:absolute; right:0; top:0; color:var(--accent); }
 .attach-btn{ flex:0 0 28px; height:36px; display:grid; place-items:center; }
 .b-inputrow textarea{ min-width:0; }
 .reference-tray{ display:flex; gap:6px; flex-wrap:wrap; max-height:108px; overflow:auto; padding:8px 12px; flex-shrink:0; border-top:1px solid var(--line); }

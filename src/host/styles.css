@@ -185,14 +185,14 @@ select option{ background:var(--paper); color:var(--ink); }
 .b-activity{ width:6px; height:6px; border-radius:50%; background:var(--accent); flex-shrink:0; }
 .b-activity[hidden]{ display:none; }
 .orb[aria-busy="true"]{ border-color:var(--accent); }
-.identity-label{ display:block; margin:14px 0 7px; color:var(--ink-2); font-size:12px; font-weight:600; }
+.identity-label{ display:block; margin:14px 0 7px; color:var(--ink-2); font-size:13px; font-weight:600; }
 /* 名字与语气模板卡：选中即填入表单，可二次编辑 */
 .persona-templates{ display:grid; gap:7px; }
 .persona-template{ display:block; width:100%; text-align:left; padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); cursor:pointer; transition:border-color .15s ease, background .15s ease; }
 .persona-template:hover{ border-color:var(--accent-line); background:var(--accent-soft); }
 .persona-template:active{ transform:translateY(1px); }
-.persona-template b{ display:block; font-size:12.5px; margin-bottom:2px; }
-.persona-template span{ font-size:11px; color:var(--ink-3); line-height:1.6; }
+.persona-template b{ display:block; font-size:14px; margin-bottom:2px; }
+.persona-template span{ font-size:12.5px; color:var(--ink-3); line-height:1.6; }
 .orb .new-dot{
   position:absolute; top: 2px; right: 2px;
   width: 10px; height: 10px; border-radius: 50%;
@@ -254,13 +254,13 @@ select option{ background:var(--paper); color:var(--ink); }
 /* 空白/装饰区拖拽：grab 光标由 JS 判据动态设置（见上方 updateCursor）；
    抓取态整区 grabbing。静态 CSS 仅保留抓取态，避免与动态设置冲突。 */
 .b-thread.is-grabbing, .b-thread.is-grabbing *{ cursor: grabbing !important; }
-.b-empty{ font-size: calc(12.5px * var(--bs)); color: var(--ink-3); line-height: 1.9; }
+.b-empty{ font-size: calc(14px * var(--bs)); color: var(--ink-3); line-height: 1.9; }
 .b-empty b{ color: var(--ink-2); font-weight: 600; }
 
 .b-quote{
   align-self: flex-start;
   max-width: 100%;
-  font-size: 12px; color: var(--ink-2);
+  font-size: 14px; color: var(--ink-2);
   border-left: 2px solid var(--accent);
   background: var(--accent-soft);
   padding: 4px 9px; border-radius: 0 6px 6px 0;
@@ -268,7 +268,7 @@ select option{ background:var(--paper); color:var(--ink); }
 }
 .b-quote:hover{ color: var(--ink); }
 .b-msg{
-  font-size: calc(13px * var(--bs)); line-height: 1.7; color: var(--ink-2);
+  font-size: calc(15px * var(--bs)); line-height: 1.7; color: var(--ink-2);
   white-space: pre-wrap;
   animation: msgIn .3s cubic-bezier(.16,1,.3,1);
 }
@@ -351,7 +351,7 @@ select option{ background:var(--paper); color:var(--ink); }
 .b-inputrow textarea{
   flex:1; resize:none; border:1px solid var(--line); background:var(--bg);
   border-radius: 10px; padding: 7px 10px;
-  font-family:var(--font); font-size: calc(12.5px * var(--bs)); line-height:1.6; color:var(--ink);
+  font-family:var(--font); font-size: calc(15px * var(--bs)); line-height:1.6; color:var(--ink);
   height: 36px; max-height: 100px; outline:none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -637,20 +637,20 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 }
 .settings.open{ display:block; }
 .settings h3{ font-size:13px; margin:0; }
-.settings label{ display:block; font-size:12px; color:var(--ink-2); margin: 10px 0 4px; }
+.settings label{ display:block; font-size:13px; color:var(--ink-2); margin: 10px 0 4px; }
 .settings input, .settings textarea, .settings select{
   width:100%; border:1px solid var(--line); border-radius:7px; padding:7px 9px;
-  font-size:12px; font-family:var(--font); background:var(--bg); color:var(--ink); outline:none;
+  font-size:14px; font-family:var(--font); background:var(--bg); color:var(--ink); outline:none;
 }
 .settings input:focus, .settings textarea:focus{ border-color: var(--accent-line); }
 .settings textarea{ min-height:320px; resize:vertical; line-height:1.65; font-family:ui-monospace, monospace; }
 .settings .row{ display:flex; gap:8px; margin-top:14px; }
 .settings .row button{
   flex:1; border:1px solid var(--line); background:var(--paper); color:var(--ink-2);
-  font-family:var(--font); font-size:12px; padding:7px 0; border-radius:8px; cursor:pointer;
+  font-family:var(--font); font-size:14px; padding:7px 0; border-radius:8px; cursor:pointer;
 }
 .settings .row button:hover{ color:var(--ink); border-color:var(--ink-3); }
-.settings .hint{ font-size:12px; color:var(--ink-3); margin-top:10px; line-height:1.7; }
+.settings .hint{ font-size:13px; color:var(--ink-3); margin-top:10px; line-height:1.7; }
 .settings-home{ display:flex; flex-direction:column; gap:8px; }
 .settings-item{
   width:100%; display:flex; align-items:center; gap:10px; text-align:left;
@@ -668,7 +668,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 .settings-item .pill-toggle[aria-pressed="true"]{ background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent); font-weight:600; }
 .settings-item span{ flex:1; }
 .settings-item .locale-opts{ display:inline-flex; flex:0 0 auto; gap:6px; align-items:center; }   /* 语言行按钮永不随宽度换行（修复窄面板下上下堆叠） */
-.settings-item small{ display:block; color:var(--ink-3); font-size:11px; margin-top:2px; }
+.settings-item small{ display:block; color:var(--ink-3); font-size:12px; margin-top:2px; }
 .settings-view{ display:none; }
 .settings-view.open{ display:block; }
 .settings-head{ display:flex; align-items:center; gap:8px; margin-bottom:12px; }
@@ -749,7 +749,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 .sel-btn button{ border:0; background:transparent; color:var(--ink-2); font:12px var(--font); padding:7px 10px; cursor:pointer; border-radius:5px; white-space:nowrap; }
 .sel-btn button:hover{ color:var(--accent); background:var(--accent-soft); }
 #selUnclearBtn{ border-left:1px solid var(--line); border-radius:0 5px 5px 0; }
-.agreement-strip{ display:flex; align-items:center; gap:9px; flex-shrink:0; width:100%; padding:9px 14px; border:0; border-top:1px solid var(--line); background:var(--paper); color:var(--ink-2); font:11px/1.5 var(--font); text-align:left; cursor:pointer; }
+.agreement-strip{ display:flex; align-items:center; gap:9px; flex-shrink:0; width:100%; padding:9px 14px; border:0; border-top:1px solid var(--line); background:var(--paper); color:var(--ink-2); font:13px/1.5 var(--font); text-align:left; cursor:pointer; }
 .agreement-strip:hover{ background:var(--bg); }
 .agreement-strip > :first-child{ white-space:nowrap; color:var(--accent); }
 #agreementPreview{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -757,14 +757,14 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 #agreementDialog::backdrop{ background:#19171055; backdrop-filter:blur(4px); }
 #agreementForm{ display:flex; flex-direction:column; max-height:calc(100dvh - 34px); }
 .agreement-fields{ padding:20px 28px; overflow:auto; }
-.agreement-hint{ font-size:12px; color:var(--ink-2); line-height:1.8; }
+.agreement-hint{ font-size:13px; color:var(--ink-2); line-height:1.8; }
 /* 陪伴方式快捷选项：点击填入输入框，可再自由编辑 */
 .agreement-role-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:-2px 0 4px; }
-.agreement-role-chip{ padding:4px 11px; border:1px solid var(--line); border-radius:999px; background:var(--paper); color:var(--ink-2); font:12px/1.5 var(--font); cursor:pointer; transition:border-color .15s ease, background .15s ease, color .15s ease; }
+.agreement-role-chip{ padding:4px 11px; border:1px solid var(--line); border-radius:999px; background:var(--paper); color:var(--ink-2); font:13px/1.5 var(--font); cursor:pointer; transition:border-color .15s ease, background .15s ease, color .15s ease; }
 .agreement-role-chip:hover{ border-color:var(--accent-line); background:var(--accent-soft); color:var(--accent); }
 .agreement-role-chip:active{ transform:translateY(1px); }
-.agreement-fields label{ display:block; font-size:12px; margin-top:17px; }
-.agreement-fields input,.agreement-fields textarea{ display:block; width:100%; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:10px 12px; margin-top:7px; font:13px/1.7 var(--font); resize:vertical; }
+.agreement-fields label{ display:block; font-size:13px; margin-top:17px; }
+.agreement-fields input,.agreement-fields textarea{ display:block; width:100%; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:10px 12px; margin-top:7px; font:15px/1.7 var(--font); resize:vertical; }
 .agreement-fields :is(input,textarea):focus{ outline:2px solid var(--accent-line); border-color:var(--accent); }
 #agreementStatus{ margin-top:16px; min-height:1.8em; }
 .agreement-foot{ display:flex; justify-content:space-between; flex-shrink:0; padding:16px 28px; border-top:1px solid var(--line); }
@@ -775,11 +775,11 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 body{ --toolbar-height:112px; }
 .topbar{ height:var(--toolbar-height); padding:0 28px 48px; gap:10px; position:relative; }
 .brand{ display:flex; align-items:center; gap:9px; margin-right:18px; flex-shrink:0; font-weight:650; font-size:15px; }
-.brand small{ display:block; font-size:9px; letter-spacing:.13em; font-weight:450; color:var(--ink-2); margin-top:1px; }
+.brand small{ display:block; font-size:10px; letter-spacing:.13em; font-weight:450; color:var(--ink-2); margin-top:1px; }
 .brand-mark{ width:30px; height:34px; display:grid; place-items:center; background:var(--accent); color:var(--paper); border-radius:10px 3px 10px 3px; font-size:26px; }
-.topbar > .note-title{ min-width:0; max-width:210px; font-size:12px; color:var(--ink-2); display:flex; flex-direction:column; gap:2px; }
+.topbar > .note-title{ min-width:0; max-width:260px; font-size:15px; color:var(--ink-2); display:flex; flex-direction:column; gap:2px; }
 #noteName{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.note-title .autosave{ margin-left:0; font-size:10px; }
+.note-title .autosave{ margin-left:0; font-size:11.5px; }
 .writing-tools{ position:absolute; left:0; right:0; bottom:0; height:48px; display:flex; align-items:center; justify-content:center; gap:18px; border-top:1px solid var(--line); background:color-mix(in srgb,var(--bg) 45%,var(--paper)); }
 .writing-tools .topbar-spacer{ display:none; }
 .writing-tools .fmt-bar,.writing-tools .font-ctl{ background:transparent; border-color:transparent; }

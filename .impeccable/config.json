@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "alongside-notes.html"
+        ],
+        "createdAt": "2026-09-29T12:40:04.265Z",
+        "reason": "All three reported pulse dots are bound to live generation, tool execution, or streaming state in this file"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/host/styles.css"
+        ],
+        "createdAt": "2026-09-29T14:55:00.000Z",
+        "reason": "Legacy semantic typography markers (heading chapter rule, blockquote left line, callout accent), not decorative card side-tabs"
+      },
+      {
+        "rule": "layout-transition",
+        "value": "*",
+        "files": [
+          "src/host/styles.css"
+        ],
+        "createdAt": "2026-09-29T14:58:00.000Z",
+        "reason": "Intentional layout.js-driven writing-paper width/offset animation on a single element; transform already handles the shift, max-width transition is the desired reflow"
+      }
+    ]
+  }
+}

@@ -56,7 +56,8 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.locator('#materialsClose').click();
     check('collapsed sidebar keeps a visible right-edge reopen arrow');
     check('chat reference x only cancels this turn; library retains the source and can reselect it');
-    if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
+    await page.waitForFunction(()=>state.booted);
+    if(await page.evaluate(()=>state.collapsed))await page.locator('#orb').click();
     await page.locator('.reference-open').filter({hasText:'在字里行间一起读'}).click();
     await page.waitForSelector('#readerContent [data-block="1"]');
     assert.equal(await page.locator('#readerClose').count(),0);
@@ -101,7 +102,12 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.locator('#referencesBtn').click();
     for(const r of refs)await page.locator('.material-row').filter({hasText:r.title}).getByRole('button',{name:'在下一条消息引用'}).click();
     await page.locator('#materialsClose').click();
-    const send=async text=>{await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value,{},{timeout:30000});};
+    const send=async text=>{
+      await page.waitForFunction(()=>state.booted);
+      if(!await page.locator('#bInput').isVisible()&&await page.locator('#orb').isVisible())await page.locator('#orb').click();
+      await page.locator('#bInput').waitFor({state:'visible',timeout:10000});
+      await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value,{},{timeout:30000});
+    };
     await send('看看这些参考资料');assert.match(await page.locator('#bThread').innerText(),/图片内容已经收到/);
     const bodies=()=>fs.readFileSync(path.join(tmp,'model-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
     assert.ok(bodies()[0].request.contents.some(c=>c.parts.some(p=>p.inlineData?.data===PNG)));
@@ -129,7 +135,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.equal((await fetch(base+'/alongside-references.js')).status,404);
     assert.deepEqual(errors,[]);check('invalid files, private routes, cross-note tools and cross-user reads are fenced');
     await page.evaluate(()=>document.body.dataset.theme='night');await page.locator('#pmHost a[href*="'+book.id+'"]').click();await page.waitForSelector('#readerContent .reader-block');
-    assert.equal(await page.locator('#referenceReader').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(32, 29, 25)');
+    assert.equal(await page.locator('#referenceReader').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(40, 34, 25)');
     await page.screenshot({path:path.join(tmp,'night-reading.png'),fullPage:true});
     const mobile=await browser.newPage({viewport:{width:390,height:844}});await tb(mobile,token);await mobile.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await mobile.addInitScript(()=>localStorage.setItem('alongside.epub.mode','text'));

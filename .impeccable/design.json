@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-29T19:20:00.000Z",
+  "title": "Design System: 并肩 Alongside",
+  "extensions": {
+    "colorMeta": {
+      "primary": {"role": "primary", "displayName": "油印番茄红", "canonical": "#b34831", "tonalRamp": ["#3b170f", "#5a2016", "#79291d", "#983524", "#b34831", "#c96b4f", "#dc9275", "#efbda6"]},
+      "riso-indigo": {"role": "secondary", "displayName": "资料靛蓝", "canonical": "#3a598a", "tonalRamp": ["#111b2b", "#1b2b42", "#263b5a", "#314a72", "#3a598a", "#5f7ba3", "#8ba0c1", "#c0cddf"]},
+      "riso-leaf": {"role": "tertiary", "displayName": "叶绿油墨", "canonical": "#4f775f", "tonalRamp": ["#162219", "#213325", "#2c4432", "#3a5645", "#4f775f", "#6f947b", "#98b69f", "#ccdcd1"]},
+      "paper": {"role": "neutral", "displayName": "暖纸", "canonical": "#f9f2e7", "tonalRamp": ["#2e2721", "#4a3f34", "#6a5a47", "#8f7c64", "#b9a587", "#d9c7a9", "#eee0c9", "#f9f2e7"]},
+      "ink": {"role": "neutral", "displayName": "深墨", "canonical": "#2e2721", "tonalRamp": ["#2e2721", "#453a30", "#5d5347", "#74675a", "#93867a", "#b3a99f", "#d4cdc5", "#f2eee9"]},
+      "night-ground": {"role": "neutral", "displayName": "夜读底", "canonical": "#1d1915", "tonalRamp": ["#1d1915", "#282219", "#342c20", "#413727", "#4f432f", "#655540", "#8a7660", "#b8a992"]}
+    },
+    "typographyMeta": {
+      "display": {"displayName": "作品题名", "purpose": "笔记题名与章节题，仅写作语音使用衬线。"},
+      "body": {"displayName": "界面与正文", "purpose": "操作、资料、表单和长阅读。"},
+      "label": {"displayName": "标签", "purpose": "控件、状态与元信息。"}
+    },
+    "shadows": [
+      {"name": "paper-ink", "value": "5px 6px 14px rgba(46,39,33,.10)", "purpose": "Writing paper lift."},
+      {"name": "companion-ink", "value": "6px 7px 16px rgba(46,39,33,.10)", "purpose": "Companion margin note; neutral black at night."},
+      {"name": "book-ink", "value": "4px 4px 12px rgba(46,39,33,.10)", "purpose": "Bookshelf cards and session index."},
+      {"name": "materials-ink", "value": "-7px 0 14px rgba(46,39,33,.10)", "purpose": "Right supplement pane; neutral black at night."}
+    ],
+    "motion": [
+      {"name": "state-standard", "value": "150ms ease", "purpose": "Hover, border, and color state changes."},
+      {"name": "companion-entry", "value": "280ms cubic-bezier(.16,1,.3,1)", "purpose": "Companion note entry only; content remains visible."}
+    ],
+    "breakpoints": [
+      {"name": "wide", "value": "1200px"},
+      {"name": "tablet", "value": "900px"},
+      {"name": "phone", "value": "540px"}
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Warm printed action for create, continue, and confirm.",
+      "html": "<button class=\"ds-btn-primary\">新建主题笔记</button>",
+      "css": ".ds-btn-primary { background: var(--primary, #b34831); color: var(--paper, #f9f2e7); border: 0; border-radius: 7px; padding: 8px 13px; font: 500 13px/1.4 system-ui, sans-serif; cursor: pointer; } .ds-btn-primary:hover { filter: brightness(.96); } .ds-btn-primary:focus-visible { outline: 2px solid var(--primary, #b34831); outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet paper action for secondary operations.",
+      "html": "<button class=\"ds-btn-secondary\">返回当前笔记</button>",
+      "css": ".ds-btn-secondary { background: var(--paper, #f9f2e7); color: var(--ink-soft, #5d5347); border: 1px solid var(--line, #dccdb9); border-radius: 7px; padding: 8px 13px; font: 500 13px/1.4 system-ui, sans-serif; cursor: pointer; } .ds-btn-secondary:hover { color: var(--primary, #b34831); border-color: var(--primary, #b34831); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--primary, #b34831); outline-offset: 3px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Bookshelf and library search field.",
+      "html": "<input class=\"ds-field\" placeholder=\"查找笔记\" />",
+      "css": ".ds-field { width: 100%; height: 34px; box-sizing: border-box; background: var(--paper, #f9f2e7); color: var(--ink, #2e2721); border: 1px solid var(--line, #dccdb9); border-radius: 7px; padding: 0 11px; font: 400 13px/34px system-ui, sans-serif; } .ds-field:focus { border-color: var(--primary, #b34831); outline: none; }"
+    },
+    {
+      "name": "Icon Navigation",
+      "kind": "nav",
+      "refersTo": "button-secondary",
+      "description": "32px printed masthead icon button.",
+      "html": "<button class=\"ds-icon\" aria-label=\"打开书架\">∥</button>",
+      "css": ".ds-icon { width: 32px; height: 32px; display: grid; place-items: center; background: transparent; color: var(--ink-soft, #5d5347); border: 1px solid transparent; border-radius: 7px; font: 400 17px/1 system-ui, sans-serif; cursor: pointer; } .ds-icon:hover { background: var(--accent-soft, #f4e0d5); color: var(--primary, #b34831); border-color: var(--accent-line, #e0b5a2); } .ds-icon:focus-visible { outline: 2px solid var(--primary, #b34831); outline-offset: 3px; }"
+    },
+    {
+      "name": "Note Card",
+      "kind": "card",
+      "refersTo": "note-card",
+      "description": "Bookshelf topic-note card.",
+      "html": "<article class=\"ds-note-card\"><strong>深夜情感</strong><span>2 页 · 刚刚</span></article>",
+      "css": ".ds-note-card { min-width: 0; display: grid; gap: 4px; background: var(--paper, #f9f2e7); color: var(--ink, #2e2721); border: 1px solid var(--line, #dccdb9); border-radius: 7px; padding: 16px 14px; box-shadow: 4px 4px 12px rgba(46,39,33,.10); } .ds-note-card:hover { border-color: var(--accent-line, #e0b5a2); }"
+    },
+    {
+      "name": "Companion Margin Note",
+      "kind": "custom",
+      "refersTo": "companion-note",
+      "description": "Signature movable taped-note companion surface.",
+      "html": "<section class=\"ds-companion\"><header><strong>并肩</strong><span>陪你写</span></header><p>我在这里。</p></section>",
+      "css": ".ds-companion { width: 320px; background: var(--paper, #f9f2e7); color: var(--ink, #2e2721); border: 1px solid rgba(46,39,33,.18); border-radius: 10px 14px 12px 16px; box-shadow: 6px 7px 16px rgba(46,39,33,.10); overflow: hidden; } .ds-companion header { position: relative; padding: 11px 12px; background: color-mix(in srgb, #f4e0d5 72%, #f9f2e7); border-bottom: 1px solid rgba(46,39,33,.15); } .ds-companion header::before, .ds-companion header::after { content: ''; position: absolute; top: 2px; width: 34px; height: 7px; background: rgba(58,89,138,.16); } .ds-companion header::before { left: 14px; transform: rotate(-3deg); } .ds-companion header::after { right: 14px; transform: rotate(2deg); } .ds-companion p { margin: 0; padding: 14px; color: var(--ink-soft, #5d5347); font: 400 13px/1.7 system-ui, sans-serif; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "油印陪伴小志",
+    "overview": "并肩的核心界面是一份温暖的手工油印小志，不是白绿相间的效率工具。正文是一张有边界的暖纸，陪伴者是贴在页边的便签，资料库是右侧补充版面；打开资料库时，陪伴者让到左边距，正文继续保有呼吸位。视觉应当先让人放松，再帮助人写作。印刷感来自少量错位油墨、套准记号、细版式线和温暖的纸色，而不是给每个表面加纹理。",
+    "keyCharacteristics": ["暖纸、深墨、少量叠印色，第一眼亲近、放松。", "正文优先：写作纸是视觉主体，陪伴便签可移动但不可淹没正文。", "资料库拥有右栏；打开时陪伴便签移到左边距，关闭后恢复用户位置。", "状态是印刷记号：当前、选中、生成中、同步异常要有清楚而不刺眼的区分。"],
+    "rules": [
+      {"name": "The Ink Budget Rule", "body": "番茄红、靛蓝和叶绿合计不超过一个视口的约 15%；纸与文字永远是主体。", "section": "colors"},
+      {"name": "The Warm Night Rule", "body": "夜读不是蓝黑科技界面。使用暖棕黑纸、暖金主色和足够对比的浅墨文字。", "section": "colors"},
+      {"name": "The Writing Voice Rule", "body": "只有题名和章节题可使用衬线；按钮、标签、表单和数据不允许换成装饰字体。", "section": "typography"},
+      {"name": "The Printed Lift Rule", "body": "投影必须有位移和柔和边界；不使用零偏移彩色光晕。", "section": "elevation"}
+    ],
+    "dos": ["让暖纸和深墨占据主要面积，油墨色只用于身份、状态和关系。", "保持资料库右栏与陪伴便签的动态让位规则。", "为所有交互状态提供可辨识的印刷记号。", "夜读使用暖棕黑和暖金，不引入冷蓝光。"],
+    "donts": ["给普通卡片、按钮或标题加渐变、玻璃光晕或大范围彩色阴影。", "用厚侧边条表达重要性；使用边线、底色或当前位置记号。", "为了印刷感添加全局纸纹；纹理只服务背景和极少数签名表面。", "把陪伴气泡固定成侧边栏；它必须保持自由浮动。"]
+  }
+}

@@ -32,6 +32,7 @@ import {bindProtection} from './host/protection.js';
 import {bindAdmin} from './host/admin.js';
 import './host/admin.css';
 import './host/note-pages.css';
+import './host/riso.css';
 import {bindNotePages} from './host/note-pages.js';
 import {bindTaskSession} from './host/task-session.js';
 

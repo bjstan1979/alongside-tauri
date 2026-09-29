@@ -1,0 +1,181 @@
+{
+  "title": "选择视觉世界",
+  "question": "请选择并肩核心写作区的新视觉世界。",
+  "options": [
+    {
+      "id": "assigned",
+      "label": "油印陪伴小志",
+      "kicker": "掷骰指定方向",
+      "lineage": "社区 Risograph 油印小志",
+      "thesis": "工作区变成一份温暖的手工小志：笔记是纸页，陪伴者是页边声音，来路是一层层看得见的油墨。",
+      "palette": ["#f2e6d6", "#d95f43", "#39598f", "#587c62", "#26221d"],
+      "materials": ["叠印油墨", "柔软非涂布纸", "套准标记", "贴纸式页边批注"],
+      "viewport": "一个舒展的小志跨页：写作页偏左居中，陪伴者像贴在右边距的便签，书架像钉装索引页。",
+      "risk": "如果每个表面都加纹理，印刷感会变成噪音；油墨要留给状态和关系。",
+      "raised": [
+        {
+          "from": "challenger-tensegrity",
+          "raise": "用一套关系线语法清楚连接笔记、陪伴者、来路与来源，又不遮住写作。"
+        },
+        {
+          "from": "challenger-civic",
+          "raise": "保持冷静的操作网格和统一控件家族，让手工感仍然好读好用。"
+        },
+        {
+          "from": "challenger-seven-segment",
+          "raise": "保存、同步、冲突、生成中、空白状态都有不会认错的印刷标记。"
+        },
+        {
+          "from": "challenger-arcade",
+          "raise": "纸纹和油墨效果作为能力分层，可为舒适、专注和性能自动减弱。"
+        }
+      ],
+      "wireframe": {
+        "cols": 12,
+        "rows": 10,
+        "regions": [
+          {"label": "印刷刊头", "x": 0, "y": 0, "w": 12, "h": 1, "accent": false},
+          {"label": "写作页", "x": 1, "y": 2, "w": 6, "h": 7, "accent": true},
+          {"label": "陪伴页边批注", "x": 8, "y": 2, "w": 3, "h": 4, "accent": true},
+          {"label": "来路油墨层", "x": 8, "y": 6, "w": 3, "h": 2, "accent": false},
+          {"label": "书架索引", "x": 0, "y": 9, "w": 12, "h": 1, "accent": false}
+        ]
+      }
+    },
+    {
+      "id": "model-pick",
+      "label": "拼布阅读毯",
+      "kicker": "Impeccable 推荐",
+      "lineage": "手缝阅读拼布毯",
+      "thesis": "写作发生在主题、记忆、资料和陪伴交织成的一张软布里。",
+      "palette": ["#f6e8d8", "#e58d76", "#a7c4a0", "#5b6b8d", "#312a27"],
+      "materials": ["棉布拼块", "绗缝线", "包边", "针线篮衬布"],
+      "viewport": "安静的拼布场域围着奶油色写作纸；陪伴者像一只饱满可移动的靠垫，书架是一组带标签的布块。",
+      "risk": "家常温暖如果只剩装饰，会显得幼稚或花哨；拼块必须承担结构意义。",
+      "wireframe": {
+        "cols": 12,
+        "rows": 10,
+        "regions": [
+          {"label": "柔软标题带", "x": 0, "y": 0, "w": 12, "h": 1, "accent": false},
+          {"label": "写作纸", "x": 2, "y": 2, "w": 6, "h": 7, "accent": true},
+          {"label": "陪伴靠垫", "x": 8, "y": 2, "w": 3, "h": 4, "accent": true},
+          {"label": "记忆拼块", "x": 1, "y": 7, "w": 5, "h": 2, "accent": false},
+          {"label": "书架拼布", "x": 7, "y": 7, "w": 4, "h": 2, "accent": false}
+        ]
+      }
+    },
+    {
+      "id": "challenger-cyclorama",
+      "label": "晨光写作间",
+      "verdict": "competitive",
+      "lineage": "剧场天幕晨光",
+      "thesis": "工作区像一座私人舞台，从夜色慢慢暖成白昼。",
+      "palette": ["#191725", "#35447a", "#d9927f", "#f4e7d8"],
+      "materials": ["地平线光", "层叠光晕", "灯光提示标签"],
+      "viewport": "低地平线承载导航和状态；写作纸随工作推进升入更柔的光里。",
+      "case": "放松感和情绪氛围很强；但剧场语言不如小志贴近日常写作，所以略输。",
+      "risk": "如果地平线与纸页争注意力，氛围会压过文字清晰度。",
+      "hero": "https://impeccable.style/worlds/cards/stagecraft-theater-lighting-cyclorama-dawn-hero.webp",
+      "board": "https://impeccable.style/worlds/cards/stagecraft-theater-lighting-cyclorama-dawn.webp",
+      "wireframe": {
+        "cols": 12,
+        "rows": 10,
+        "regions": [
+          {"label": "灯光提示头", "x": 0, "y": 0, "w": 12, "h": 1, "accent": false},
+          {"label": "写作纸", "x": 2, "y": 2, "w": 7, "h": 6, "accent": true},
+          {"label": "地平线状态带", "x": 0, "y": 8, "w": 12, "h": 1, "accent": true},
+          {"label": "陪伴光", "x": 9, "y": 2, "w": 2, "h": 4, "accent": false}
+        ]
+      }
+    },
+    {
+      "id": "challenger-character-goods",
+      "label": "陪伴者周边书架",
+      "verdict": "competitive",
+      "lineage": "角色周边目录",
+      "thesis": "每个书架陪伴者都成为圆润、有名有姓、有自己家具的角色。",
+      "palette": ["#fff8ef", "#f4a8a0", "#8fc7ce", "#f5d16b", "#33313c"],
+      "materials": ["圆角版面", "粉彩缎带", "名牌"],
+      "viewport": "友好的名册展示陪伴者与主题笔记；激活态使用每位陪伴者的缎带色。",
+      "case": "非常温暖、有人情味；但研究笔记和长稿需要更安静的写作场，密度上略输。",
+      "risk": "角色框架盖过作者身份时，会像周边商品或显得幼稚。",
+      "hero": "https://impeccable.style/worlds/cards/pop-culture-shelf-character-goods-catalog-hero.webp",
+      "board": "https://impeccable.style/worlds/cards/pop-culture-shelf-character-goods-catalog.webp",
+      "wireframe": {
+        "cols": 12,
+        "rows": 10,
+        "regions": [
+          {"label": "友好标题栏", "x": 0, "y": 0, "w": 12, "h": 1, "accent": false},
+          {"label": "陪伴者名册", "x": 0, "y": 2, "w": 3, "h": 7, "accent": true},
+          {"label": "写作区", "x": 4, "y": 2, "w": 7, "h": 6, "accent": false},
+          {"label": "主题缎带", "x": 4, "y": 8, "w": 7, "h": 1, "accent": true}
+        ]
+      }
+    },
+    {
+      "id": "challenger-tensegrity",
+      "label": "呼吸张力柱",
+      "verdict": "declined",
+      "lineage": "张拉整体动力学雕塑",
+      "palette": ["#eeeeee", "#222222", "#c8372d"],
+      "materials": ["碳纤维杆", "张力绳", "浅色混凝土"],
+      "viewport": "由受力结构柱框住工作区。",
+      "case": "结构诚实、清晰，但冷静技术感强，不够亲近放松。",
+      "kept": "可见关系与对立状态的严谨语法。",
+      "hero": "https://impeccable.style/worlds/cards/kinetic-sculpture-automata-tensegrity-breathing-column-hero.webp",
+      "board": "https://impeccable.style/worlds/cards/kinetic-sculpture-automata-tensegrity-breathing-column.webp"
+    },
+    {
+      "id": "challenger-civic",
+      "label": "冷静公共手册",
+      "verdict": "declined",
+      "lineage": "晚期现代公共机构手册",
+      "palette": ["#f7f7fa", "#1b1547", "#6b5ce7"],
+      "materials": ["骨白版面", "极细线", "亮漆面板"],
+      "viewport": "精致的机构版面，留白充足，一条缎带色贯穿。",
+      "case": "清晰度极佳，但机构式精致与亲密陪伴相抵触。",
+      "kept": "可及的间距、可预测的控件和有纪律的层级。",
+      "hero": "https://impeccable.style/worlds/cards/civic-bureau-prospectus-late-modern-hero.webp",
+      "board": "https://impeccable.style/worlds/cards/civic-bureau-prospectus-late-modern.webp"
+    },
+    {
+      "id": "challenger-seven-segment",
+      "label": "床头数码管时钟",
+      "verdict": "declined",
+      "lineage": "七段数码管床头钟",
+      "palette": ["#171717", "#e04b3a", "#f0a63c"],
+      "materials": ["LED 字形遮罩", "未点亮单元", "哑光塑料"],
+      "viewport": "用刚性单元格网格呈现状态与时间。",
+      "case": "状态极清楚，但机械语言冷淡，长时间写作会显得生硬。",
+      "kept": "不会认错的状态标记，以及对空状态的刻意设计。",
+      "hero": "https://impeccable.style/worlds/cards/signals-instruments-seven-segment-alarm-clock-hero.webp",
+      "board": "https://impeccable.style/worlds/cards/signals-instruments-seven-segment-alarm-clock.webp"
+    },
+    {
+      "id": "challenger-arcade",
+      "label": "街机 CRT 辉光",
+      "verdict": "declined",
+      "lineage": "像素街机机台",
+      "palette": ["#0b0b0f", "#f5f179", "#4bd46a", "#e14b8f"],
+      "materials": ["像素格", "扫描线", "磷光辉光"],
+      "viewport": "由发亮状态贴片组成的网格场景。",
+      "case": "有辨识度和怀旧感，但能量偏高不够放松，且容易视觉疲劳。",
+      "kept": "可减弱高负载视觉效果的能力分层。",
+      "hero": "https://impeccable.style/worlds/cards/medium-native-crt-arcade-pixel-glow-hero.webp",
+      "board": "https://impeccable.style/worlds/cards/medium-native-crt-arcade-pixel-glow.webp"
+    }
+  ],
+  "reroll": {
+    "registers": ["safer", "bolder"]
+  },
+  "steer": true,
+  "canon": true,
+  "canonCard": {
+    "label": "常规类别标准",
+    "thesis": "熟悉的安静写作应用：低调顶栏、中央纸页、浮动聊天面板和中性主题强调。",
+    "palette": ["#f8f8f6", "#ffffff", "#26231f", "#0f766e"],
+    "materials": ["干净表面", "极细边线", "柔和阴影"],
+    "viewport": "沿用当前结构，把它打磨到完整工艺水准。",
+    "risk": "按设计就会和许多安静笔记应用难以区分。"
+  }
+}
