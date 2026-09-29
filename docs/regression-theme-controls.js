@@ -32,39 +32,39 @@ const root=path.resolve(__dirname,'..');
     const controls=await page.evaluate(()=>[...document.querySelectorAll('select,input,textarea,dialog')].map(e=>({tag:e.tagName,scheme:getComputedStyle(e).colorScheme})));
     assert.ok(controls.length>20);assert.ok(controls.every(x=>x.scheme==='dark'),controls.filter(x=>x.scheme!=='dark').map(x=>x.tag).join(','));
     const nativeOptions=await page.evaluate(()=>[...document.querySelectorAll('select option')].map(e=>getComputedStyle(e).backgroundColor));
-    assert.ok(nativeOptions.length);assert.ok(nativeOptions.every(x=>x==='rgb(40, 34, 25)'),JSON.stringify([...new Set(nativeOptions)]));
+    assert.ok(nativeOptions.length);assert.ok(nativeOptions.every(x=>x==='rgb(34, 37, 41)'),JSON.stringify([...new Set(nativeOptions)]));
 
     await page.locator('#bookshelfBtn').click();await page.locator('.book-card .book-move-select').waitFor();
     const shelves=await page.evaluate(()=>[...document.querySelectorAll('#bookshelfSelect,.book-move-select')].map(e=>({scheme:getComputedStyle(e).colorScheme,option:getComputedStyle(e.querySelector('option')).backgroundColor})));
-    assert.ok(shelves.length>=2);assert.ok(shelves.every(x=>x.scheme==='dark'&&x.option==='rgb(40, 34, 25)'),JSON.stringify(shelves));
+    assert.ok(shelves.length>=2);assert.ok(shelves.every(x=>x.scheme==='dark'&&x.option==='rgb(34, 37, 41)'),JSON.stringify(shelves));
     await page.screenshot({path:path.join(tmp,'bookshelf-night.png'),fullPage:true});await page.locator('#bookshelfBack').click();
 
     await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();
     const setting=await page.locator('#cfgProvider').evaluate(e=>({scheme:getComputedStyle(e).colorScheme,background:getComputedStyle(e).backgroundColor,option:getComputedStyle(e.querySelector('option')).backgroundColor}));
-  assert.deepEqual(setting,{scheme:'dark',background:'rgb(29, 25, 21)',option:'rgb(40, 34, 25)'});await page.locator('#settingsBtn').click();
+  assert.deepEqual(setting,{scheme:'dark',background:'rgb(23, 24, 27)',option:'rgb(34, 37, 41)'});await page.locator('#settingsBtn').click();
 
     await page.locator('#historyBtn').click();await page.locator('#revisionDialog').waitFor();
-    assert.deepEqual(await page.locator('#revisionDialog').evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(40, 34, 25)',color:'rgb(238, 226, 208)',scheme:'dark'});
+    assert.deepEqual(await page.locator('#revisionDialog').evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(34, 37, 41)',color:'rgb(236, 234, 228)',scheme:'dark'});
     await page.locator('#revisionClose').click();
 
     await page.locator('#agreementBtn').click();await page.locator('#agreementDialog').waitFor();
-    assert.deepEqual(await page.locator('#agreementForm input').first().evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(29, 25, 21)',color:'rgb(238, 226, 208)',scheme:'dark'});
+    assert.deepEqual(await page.locator('#agreementForm input').first().evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(23, 24, 27)',color:'rgb(236, 234, 228)',scheme:'dark'});
     await page.locator('#agreementClose').click();
 
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-materials')));
     await page.locator('#tasksTab').click();await page.locator('#taskNew').click();await page.locator('#taskForm').waitFor();
     const tasks=await page.locator('#taskForm select').evaluateAll(xs=>xs.map(e=>({scheme:getComputedStyle(e).colorScheme,option:getComputedStyle(e.querySelector('option')).backgroundColor})));
-    assert.ok(tasks.length);assert.ok(tasks.every(x=>x.scheme==='dark'&&x.option==='rgb(40, 34, 25)'),JSON.stringify(tasks));
+    assert.ok(tasks.length);assert.ok(tasks.every(x=>x.scheme==='dark'&&x.option==='rgb(34, 37, 41)'),JSON.stringify(tasks));
     await page.screenshot({path:path.join(tmp,'task-form-night.png'),fullPage:true});await page.locator('#materialsClose').click();
 
     await page.evaluate(()=>window.__alongsidePM.pmMoveCursorToEnd());
     await page.locator('#backlinks .bl-add').click();await page.locator('.page-link-dialog').waitFor();
-    assert.deepEqual(await page.locator('.page-link-dialog').evaluate(e=>({background:getComputedStyle(e).backgroundColor,input:getComputedStyle(document.querySelector('#pageLinkSearch')).backgroundColor,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(40, 34, 25)',input:'rgb(29, 25, 21)',scheme:'dark'});
+    assert.deepEqual(await page.locator('.page-link-dialog').evaluate(e=>({background:getComputedStyle(e).backgroundColor,input:getComputedStyle(document.querySelector('#pageLinkSearch')).backgroundColor,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(34, 37, 41)',input:'rgb(23, 24, 27)',scheme:'dark'});
     await page.getByRole('button',{name:'取消',exact:true}).click();
 
     await page.evaluate(async()=>{localStorage.removeItem('alongside_bridge_token');try{await apiFetch('/api/session')}catch(e){}});
     await page.locator('#tokModal').waitFor();
-    assert.deepEqual(await page.locator('#tokModal [role=dialog]').evaluate(e=>({background:getComputedStyle(e).backgroundColor,input:getComputedStyle(e.querySelector('#tokInput')).backgroundColor,cancel:getComputedStyle(e.querySelector('#tokCancel')).backgroundColor,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(40, 34, 25)',input:'rgb(29, 25, 21)',cancel:'rgb(40, 34, 25)',scheme:'dark'});
+    assert.deepEqual(await page.locator('#tokModal [role=dialog]').evaluate(e=>({background:getComputedStyle(e).backgroundColor,input:getComputedStyle(e.querySelector('#tokInput')).backgroundColor,cancel:getComputedStyle(e.querySelector('#tokCancel')).backgroundColor,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(34, 37, 41)',input:'rgb(23, 24, 27)',cancel:'rgb(34, 37, 41)',scheme:'dark'});
     await page.screenshot({path:path.join(tmp,'token-modal-night.png'),fullPage:true});
     assert.deepEqual(errors,[]);
     console.log('PASS night theme controls: shelf/settings/history/agreement/task/link/token surfaces and native option popups; '+tmp);

@@ -11,10 +11,10 @@ colors:
   ink-soft: "#5d5347"
   ink-muted: "#74675a"
   line: "#dccdb9"
-  night-ground: "#1d1915"
-  night-paper: "#282219"
-  night-ink: "#eee2d0"
-  night-accent: "#e0a76d"
+  night-ground: "#17181b"
+  night-paper: "#222529"
+  night-ink: "#eceae4"
+  night-accent: "#e4765f"
 typography:
   display:
     fontFamily: "Noto Serif SC, Source Han Serif SC, Songti SC, STSong, SimSun, Georgia, serif"
@@ -105,12 +105,12 @@ components:
 - **柔墨**：次级文字与说明。
 - **淡墨**：元信息、禁用与辅助标签。
 - **印刷线**：分隔线、边框与低强度结构。
-- **夜读纸墨组**：夜间背景、纸面、文字与暖金主色。
+- **夜读纸墨组**：深墨炭背景、石墨纸面、暖象牙文字与番茄珊瑚主色。
 
 ### Named Rules
 **The Ink Budget Rule.** 番茄红、靛蓝和叶绿合计不超过一个视口的约 15%；纸与文字永远是主体。
 
-**The Warm Night Rule.** 夜读不是蓝黑科技界面。使用暖棕黑纸、暖金主色和足够对比的浅墨文字。
+**The Night Ink Rule.** 夜读不是蓝黑科技界面，也不是暖棕金纸。使用深墨炭纸、暖象牙文字和番茄珊瑚油墨；色温保持中性偏暖，避免冷蓝光和金色浑浊感。
 
 ## Typography
 

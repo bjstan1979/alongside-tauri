@@ -135,7 +135,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.equal((await fetch(base+'/alongside-references.js')).status,404);
     assert.deepEqual(errors,[]);check('invalid files, private routes, cross-note tools and cross-user reads are fenced');
     await page.evaluate(()=>document.body.dataset.theme='night');await page.locator('#pmHost a[href*="'+book.id+'"]').click();await page.waitForSelector('#readerContent .reader-block');
-    assert.equal(await page.locator('#referenceReader').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(40, 34, 25)');
+    assert.equal(await page.locator('#referenceReader').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 37, 41)');
     await page.screenshot({path:path.join(tmp,'night-reading.png'),fullPage:true});
     const mobile=await browser.newPage({viewport:{width:390,height:844}});await tb(mobile,token);await mobile.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await mobile.addInitScript(()=>localStorage.setItem('alongside.epub.mode','text'));

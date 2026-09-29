@@ -54,8 +54,14 @@ const assert=require('node:assert/strict');
     assert.equal(await page.evaluate(()=>document.querySelector('#bubble').getBoundingClientRect().left),original,'closing restores companion position');
 
     await page.evaluate(()=>document.body.dataset.theme='night');await page.waitForTimeout(250);
-    const night=await page.evaluate(()=>({bg:getComputedStyle(document.body).backgroundColor,ink:getComputedStyle(document.body).color}));
-    check(night.bg.includes('29, 25, 21')&&night.ink.includes('238, 226, 208'),'night oil palette');
+    const night=await page.evaluate(()=>({
+      bg:getComputedStyle(document.body).backgroundColor,
+      ink:getComputedStyle(document.body).color,
+      paper:getComputedStyle(document.querySelector('#pmHost')).backgroundColor,
+      accent:getComputedStyle(document.querySelector('.brand-mark')).backgroundColor
+    }));
+    check(night.bg.includes('23, 24, 27')&&night.ink.includes('236, 234, 228')
+      &&night.paper.includes('34, 37, 41')&&night.accent.includes('228, 118, 95'),'night oil palette');
     await page.screenshot({path:path.join(tmp,'riso-night.png'),fullPage:true});
     await page.evaluate(()=>{document.body.removeAttribute('data-theme');if(document.querySelector('#bookshelfView').hidden)document.querySelector('#bookshelfBtn').click();});
     await page.locator('.book-card').nth(1).waitFor();

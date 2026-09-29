@@ -100,7 +100,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    await page.waitForFunction(()=>{let e=document.querySelector('.bn-formatting-toolbar');if(!e)return false;for(;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.99)return false;return true;});
    const barColor=await bar.evaluate(e=>getComputedStyle(e).backgroundColor);assert.notEqual(barColor,'rgba(0, 0, 0, 0)');
    const textColor=await bar.locator('button').first().evaluate(e=>getComputedStyle(e).color);
-   const expectedText=theme==='paper'?'rgb(45, 38, 32)':'rgb(238, 226, 208)';
+   const expectedText=theme==='paper'?'rgb(45, 38, 32)':'rgb(236, 234, 228)';
    assert.equal(textColor,expectedText,'portal controls keep theme-readable text on the menu surface');
    await page.screenshot({path:path.join(tmp,'formatting-'+theme+'.png')});
    // The block-type dropdown has its own surface; the opaque bar cannot cover it.

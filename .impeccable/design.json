@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-29T19:20:00.000Z",
+  "generatedAt": "2026-09-29T15:30:58.577Z",
   "title": "Design System: 并肩 Alongside",
   "extensions": {
     "colorMeta": {
@@ -9,7 +9,10 @@
       "riso-leaf": {"role": "tertiary", "displayName": "叶绿油墨", "canonical": "#4f775f", "tonalRamp": ["#162219", "#213325", "#2c4432", "#3a5645", "#4f775f", "#6f947b", "#98b69f", "#ccdcd1"]},
       "paper": {"role": "neutral", "displayName": "暖纸", "canonical": "#f9f2e7", "tonalRamp": ["#2e2721", "#4a3f34", "#6a5a47", "#8f7c64", "#b9a587", "#d9c7a9", "#eee0c9", "#f9f2e7"]},
       "ink": {"role": "neutral", "displayName": "深墨", "canonical": "#2e2721", "tonalRamp": ["#2e2721", "#453a30", "#5d5347", "#74675a", "#93867a", "#b3a99f", "#d4cdc5", "#f2eee9"]},
-      "night-ground": {"role": "neutral", "displayName": "夜读底", "canonical": "#1d1915", "tonalRamp": ["#1d1915", "#282219", "#342c20", "#413727", "#4f432f", "#655540", "#8a7660", "#b8a992"]}
+      "night-ground": {"role": "neutral", "displayName": "夜读底墨", "canonical": "#17181b", "tonalRamp": ["#17181b", "#222529", "#2d3136", "#3b3f46", "#565b63", "#7d828a", "#a8adb4", "#d7dade"]},
+      "night-paper": {"role": "neutral", "displayName": "夜读石墨纸", "canonical": "#222529", "tonalRamp": ["#17181b", "#1d2024", "#222529", "#2a2e33", "#3b3f46", "#5d6269", "#9a9fa6", "#e4e7ea"]},
+      "night-ink": {"role": "neutral", "displayName": "暖象牙墨", "canonical": "#eceae4", "tonalRamp": ["#222529", "#3a3a37", "#5c5b56", "#83817a", "#aca99f", "#cfccc2", "#e5e2d9", "#eceae4"]},
+      "night-accent": {"role": "primary", "displayName": "夜读番茄珊瑚", "canonical": "#e4765f", "tonalRamp": ["#3d1e18", "#5c2b22", "#7d3a2d", "#a04b3a", "#c25d49", "#e4765f", "#eda192", "#f7d3ca"]}
     },
     "typographyMeta": {
       "display": {"displayName": "作品题名", "purpose": "笔记题名与章节题，仅写作语音使用衬线。"},
@@ -88,11 +91,11 @@
     "keyCharacteristics": ["暖纸、深墨、少量叠印色，第一眼亲近、放松。", "正文优先：写作纸是视觉主体，陪伴便签可移动但不可淹没正文。", "资料库拥有右栏；打开时陪伴便签移到左边距，关闭后恢复用户位置。", "状态是印刷记号：当前、选中、生成中、同步异常要有清楚而不刺眼的区分。"],
     "rules": [
       {"name": "The Ink Budget Rule", "body": "番茄红、靛蓝和叶绿合计不超过一个视口的约 15%；纸与文字永远是主体。", "section": "colors"},
-      {"name": "The Warm Night Rule", "body": "夜读不是蓝黑科技界面。使用暖棕黑纸、暖金主色和足够对比的浅墨文字。", "section": "colors"},
+      {"name": "The Night Ink Rule", "body": "夜读不是蓝黑科技界面，也不是暖棕金纸。使用深墨炭纸、暖象牙文字和番茄珊瑚油墨；色温保持中性偏暖，避免冷蓝光和金色浑浊感。", "section": "colors"},
       {"name": "The Writing Voice Rule", "body": "只有题名和章节题可使用衬线；按钮、标签、表单和数据不允许换成装饰字体。", "section": "typography"},
       {"name": "The Printed Lift Rule", "body": "投影必须有位移和柔和边界；不使用零偏移彩色光晕。", "section": "elevation"}
     ],
-    "dos": ["让暖纸和深墨占据主要面积，油墨色只用于身份、状态和关系。", "保持资料库右栏与陪伴便签的动态让位规则。", "为所有交互状态提供可辨识的印刷记号。", "夜读使用暖棕黑和暖金，不引入冷蓝光。"],
+    "dos": ["让暖纸和深墨占据主要面积，油墨色只用于身份、状态和关系。", "保持资料库右栏与陪伴便签的动态让位规则。", "为所有交互状态提供可辨识的印刷记号。", "夜读使用深墨炭纸、暖象牙文字和番茄珊瑚油墨，不引入冷蓝光或暖棕金浑浊感。"],
     "donts": ["给普通卡片、按钮或标题加渐变、玻璃光晕或大范围彩色阴影。", "用厚侧边条表达重要性；使用边线、底色或当前位置记号。", "为了印刷感添加全局纸纹；纹理只服务背景和极少数签名表面。", "把陪伴气泡固定成侧边栏；它必须保持自由浮动。"]
   }
 }
