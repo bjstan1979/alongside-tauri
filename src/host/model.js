@@ -66,7 +66,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   let remainingSummaries=12;
   const reduce=async messages=>{
     try{
-      const result=await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...client,maxCalls:remainingSummaries,
+      const result=await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...(Number(c.contextWindow)>0?{window:Number(c.contextWindow)}:{}),...client,maxCalls:remainingSummaries,
         summarize:async(input,settings)=>{
           remainingSummaries--;summaryModel=compressionConfig(c).model;
           try{return await client.summarize(input,settings);}

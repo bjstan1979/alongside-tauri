@@ -910,12 +910,15 @@ function validateModelConfig(input){
     if(typeof input[key]!=='string'||input[key].length>8192)throw new HttpError(400,'模型配置字段无效');
     out[key]=input[key];
   }
-  /* 数值覆盖项：响应头超时（毫秒，慢供应商可调大）与 max_tokens。此前白名单只收字符串，
-     这两项随 legacy 导入/保存时被静默丢弃，页面端永远拿不到。 */
-  for(const key of ['timeoutMs','max_tokens']){
+  /* 数值覆盖项：响应头超时（毫秒，慢供应商可调大）、max_tokens、上下文窗口（token 数，
+     默认按 1M 预算；小窗口模型必须调小否则会被供应商拒，大窗口可按真实值调大延后压缩）。
+     此前白名单只收字符串，这几项随 legacy 导入/保存时被静默丢弃，页面端永远拿不到。 */
+  for(const key of ['timeoutMs','max_tokens','contextWindow']){
     if(input[key]===undefined)continue;
     const n=Number(input[key]);
-    if(!Number.isFinite(n)||n<(key==='timeoutMs'?1000:1)||n>(key==='timeoutMs'?3600000:1000000))throw new HttpError(400,'模型配置字段无效');
+    const lo=key==='timeoutMs'?1000:key==='contextWindow'?32000:1;
+    const hi=key==='timeoutMs'?3600000:key==='contextWindow'?10000000:1000000;
+    if(!Number.isFinite(n)||n<lo||n>hi)throw new HttpError(400,'模型配置字段无效');
     out[key]=n;
   }
   if(out.provider!==undefined&&!['openai','antigravity'].includes(out.provider))throw new HttpError(400,'模型接入方式无效');

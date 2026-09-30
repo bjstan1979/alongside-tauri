@@ -13,6 +13,15 @@ test('budget reserves output and schemas, treats CJK conservatively and images i
   assert.equal(budget(32768)-budget(65536),32768);
   assert.throws(()=>plan([{role:'system',content:'短'},{role:'user',content:'当前问题'}],['中'.repeat(500000)],16384),/超过/);
 });
+test('contextWindow 覆盖预算基数：小窗口提前触发、大窗口延后，不传时默认 1M 不变',()=>{
+  assert.equal(budget(16384,200000),200000-32768-16384);
+  assert.equal(budget(16384),budget(16384,1000000));
+  const msgs=[{role:'system',content:'sys'},{role:'user',content:'早期问题'},{role:'assistant',content:'中'.repeat(150000)},{role:'user',content:'中间问题'},{role:'assistant',content:'短答'},{role:'user',content:'当前问题'}];
+  /* 同一段历史：默认 1M 不触发；200k 小窗口必须压缩；2M 大窗口仍宽裕 */
+  assert.equal(plan(msgs,[],16384),null);
+  assert.ok(Array.isArray(plan(msgs,[],16384,200000)),'小窗口应选中可压缩单元');
+  assert.equal(plan(msgs,[],16384,2000000),null);
+});
 test('1000 conversation turns remain verbatim without any summary when they fit the 1M window',async()=>{
   const messages=[{role:'system',content:'sys'},...Array.from({length:1000},(_,i)=>[{role:'user',content:'问题'+i},{role:'assistant',content:'解释'+i}]).flat()];
   const original=JSON.stringify(messages),archives=[];

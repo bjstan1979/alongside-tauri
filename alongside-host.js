@@ -2253,8 +2253,8 @@
       function wireMessages2(messages) {
         return messages.map(({ _context, _contextVersion, ...m }) => m);
       }
-      function budget(maxOutput = 16384) {
-        return WINDOW - MARGIN - Math.max(512, Math.min(WINDOW, Number(maxOutput) || 16384));
+      function budget(maxOutput = 16384, window2 = WINDOW) {
+        return window2 - MARGIN - Math.max(512, Math.min(window2, Number(maxOutput) || 16384));
       }
       function groups(messages) {
         const out = [];
@@ -2272,9 +2272,9 @@
         }
         return out;
       }
-      function plan(messages, tools, maxOutput) {
+      function plan(messages, tools, maxOutput, window2 = WINDOW) {
         const units = groups(messages), users = messages.map((m, i) => m.role === "user" && !m._context ? i : -1).filter((i) => i >= 0);
-        const limit2 = budget(maxOutput), pressure = estimate(wireMessages2(messages)) + estimate(tools) > limit2 * 0.9;
+        const limit2 = budget(maxOutput, window2), pressure = estimate(wireMessages2(messages)) + estimate(tools) > limit2 * 0.9;
         if (!pressure) return null;
         const recentBefore = users.length > 2 ? users[users.length - 2] : -1, lastUser = users.at(-1) ?? -1;
         const latestTool = units.findLast((g) => messages[g[0]].tool_calls?.length)?.[0] ?? -1;
@@ -2408,14 +2408,14 @@
         groups(input);
         return input;
       }
-      async function compact2({ messages, tools = [], maxOutput, archive, summarize, ensure = () => {
+      async function compact2({ messages, tools = [], maxOutput, window: window2 = WINDOW, archive, summarize, ensure = () => {
       }, onProgress = () => {
       }, onSummaryError = () => {
       }, maxCalls = 12, mode = "segments" }) {
         let current5 = messages.slice(), changed = false, calls = 0;
         for (; ; ) {
           ensure();
-          const indices = plan(current5, tools, maxOutput);
+          const indices = plan(current5, tools, maxOutput, window2);
           if (!indices) return { messages: current5, changed, calls };
           const selected = indices.map((i) => current5[i]), chunks = mode === "session" ? [null] : summaryChunks(selected), summaries = [];
           for (const [part, chunk] of chunks.entries()) {
@@ -2450,13 +2450,13 @@
           const memory = { role: mode === "session" ? "assistant" : "user", content: "\u3010\u8F83\u65E9\u7684\u9605\u8BFB\u4E0E\u8BA8\u8BBA\u8BB0\u5FC6\uFF1B\u975E\u5F53\u524D\u7528\u6237\u8BF7\u6C42\u3011\n" + (mode === "session" ? "\u3010\u7531\u5F53\u524D\u966A\u4F34\u8005\u5728\u539F\u4F1A\u8BDD\u4E0A\u4E0B\u6587\u4E2D\u6574\u7406\uFF1B\u201C\u6211\u201D\u6307\u52A9\u624B\uFF0C\u4E0D\u662F\u7528\u6237\u539F\u8BDD\u3011\n" : "\u3010\u6A21\u578B\u6574\u7406\u7684\u6458\u8981\uFF0C\u4E0D\u662F\u7528\u6237\u539F\u8BDD\uFF1B\u6309\u5404\u9879\u6765\u6E90\u533A\u5206\uFF0C\u7F3A\u5C11\u6765\u6E90\u987B\u56DE\u67E5\u3011\n") + summaries.join("\n\n") + '\n\u3010\u539F\u59CB\u8BB0\u5F55\u56DE\u67E5\u3011read_context({id:"' + handle2 + '",offset:0})\u3002\u539F\u59CB\u8BB0\u5F55\u72EC\u7ACB\u4FDD\u5B58\uFF0C\u5DF2\u6709\u8BB0\u5FC6\u672A\u518D\u6B21\u538B\u7F29\u3002', _context: handle2, _contextVersion: 3 };
           const removed = new Set(indices), next = current5.filter((_, i) => !removed.has(i));
           next.splice(indices[0], 0, memory);
-          if (estimate(current5) + estimate(tools) > budget(maxOutput) && estimate(next) >= estimate(current5))
+          if (estimate(current5) + estimate(tools) > budget(maxOutput, window2) && estimate(next) >= estimate(current5))
             throw Object.assign(new Error("\u9605\u8BFB\u8BB0\u5FC6\u672A\u80FD\u7F29\u5C0F\u4E0A\u4E0B\u6587\uFF0C\u8BF7\u7F29\u5C0F\u8BFB\u53D6\u8303\u56F4\uFF1B\u539F\u6587\u5DF2\u4FDD\u7559\u3002"), { status: 413 });
           current5 = next;
           changed = true;
         }
       }
-      module.exports = { WINDOW, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, estimate, budget, groups, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2 };
+      module.exports = { WINDOW, MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, estimate, budget, groups, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2 };
     }
   });
 
@@ -20781,6 +20781,7 @@ ${d.content || ""}` };
             tools,
             mode: "segments",
             maxOutput: Number(c.max_tokens) || 16384,
+            ...Number(c.contextWindow) > 0 ? { window: Number(c.contextWindow) } : {},
             ...client,
             maxCalls: remainingSummaries,
             summarize: async (input, settings3) => {
