@@ -296,6 +296,46 @@ function listShelfSessions(db,user,bookshelfUid){
   return {bookshelf:shelf,sessions};
 }
 
+function deleteShelfSession(db,user,bookshelfUid,session,expectedVersion){
+  const candidates=listShelfSessions(db,user,bookshelfUid);
+  const target=candidates?.sessions.find(row=>row.session===session);
+  if(!target)throw Object.assign(new Error('会话不属于这个书架'),{status:409});
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(user,bookshelfUid);
+    if(!shelf)throw Object.assign(new Error('书架不存在'),{status:404});
+    if(shelf.version!==expectedVersion)throw Object.assign(new Error('书架已在其他窗口更新，请重新读取'),{status:409,bookshelf:shelf});
+    if(shelf.session===session)throw Object.assign(new Error('当前会话不能删除；先切换到另一个会话'),{status:409});
+    if(db.prepare('SELECT 1 FROM notes WHERE user=? AND bookshelf_uid=? AND session=? LIMIT 1').get(user,bookshelfUid,session))
+      throw Object.assign(new Error('这个会话仍被笔记使用，先切换会话后删除'),{status:409});
+    if(hasTable(db,'planned_tasks')&&hasColumn(db,'planned_tasks','origin_session')
+      &&db.prepare('SELECT 1 FROM planned_tasks WHERE user=? AND origin_session=? AND archived=0 LIMIT 1').get(user,session))
+      throw Object.assign(new Error('这个会话还有未归档任务，请先处理任务'),{status:409});
+
+    const scopedArchive=alias=>`${alias}.user=? AND ${alias}.scope=? AND (${alias}.note_uid=? OR EXISTS (
+      SELECT 1 FROM notes owned WHERE owned.user=${alias}.user AND owned.bookshelf_uid=? AND owned.note_uid=${alias}.note_uid))`;
+    if(hasTable(db,'context_archives')){
+      db.prepare(`DELETE FROM context_revoked_archives WHERE id IN (
+        SELECT id FROM context_archives ca WHERE ${scopedArchive('ca')})`).run(user,'chat:'+session,bookshelfUid,bookshelfUid);
+      db.prepare(`DELETE FROM context_archives AS ca WHERE ${scopedArchive('ca')}`).run(user,'chat:'+session,bookshelfUid,bookshelfUid);
+    }
+    if(hasTable(db,'context_archive_epochs'))
+      db.prepare(`DELETE FROM context_archive_epochs AS ea WHERE ${scopedArchive('ea')}`).run(user,'chat:'+session,bookshelfUid,bookshelfUid);
+    for(const table of ['context_views','context_excluded_turns','context_turn_controls','context_bindings','context_scope_bindings']){
+      if(hasTable(db,table))db.prepare(`DELETE FROM ${table} WHERE user=? AND session=?`).run(user,session);
+    }
+    if(hasTable(db,'task_notifications'))db.prepare('DELETE FROM task_notifications WHERE user=? AND session=?').run(user,session);
+    if(hasTable(db,'note_ferment')&&hasColumn(db,'note_ferment','origin_session'))
+      db.prepare("DELETE FROM note_ferment WHERE user=? AND origin_session=? AND status='queued'").run(user,session);
+    const messages=db.prepare('DELETE FROM messages WHERE user=? AND session=?').run(user,session);
+    db.exec('COMMIT');
+    return {deleted:messages.changes,bookshelf:shelf,sessions:listShelfSessions(db,user,bookshelfUid).sessions};
+  }catch(e){
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
 function installBookshelves({db,route,readBody,json}){
   const bad=(res,status,error)=>json(res,status,{error});
   route('GET','/api/bookshelves',({res,USER})=>json(res,200,{bookshelves:catalog(db,USER)}));
@@ -367,6 +407,18 @@ function installBookshelves({db,route,readBody,json}){
       db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
     return json(res,200,{ok:true,bookshelf:db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,uid),notes:db.prepare('SELECT note_uid,title,session,version FROM notes WHERE user=? AND bookshelf_uid=?').all(USER,uid)});
+  });
+
+  route('POST','/api/bookshelves/session/delete',async({req,res,USER})=>{
+    const b=JSON.parse(await readBody(req,16384)||'{}');
+    const uid=String(b?.bookshelf_uid||''),session=String(b?.session||'');
+    if(!BOOKSHELF_UID.test(uid)||!session||!Number.isSafeInteger(b?.expected_version)||b.expected_version<1)
+      return bad(res,400,'有效书架、会话与版本号必填');
+    try{
+      return json(res,200,{ok:true,...deleteShelfSession(db,USER,uid,session,b.expected_version)});
+    }catch(e){
+      return bad(res,e.status||500,e.status?e.message:'删除会话失败，请重试');
+    }
   });
 
   route('POST','/api/bookshelves/move-note',async({req,res,USER})=>{

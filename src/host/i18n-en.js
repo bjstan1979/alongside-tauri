@@ -53,6 +53,8 @@ export const EN = {
   "收起会话": "Collapse sessions",
   "当前会话": "Current session",
   "继续此会话": "Continue this session",
+  "删除这个历史会话（二次确认；删除后无法恢复）": "Delete this historical session (click twice; deletion is irreversible)",
+  "已删除会话": "Session deleted",
   "继续": "Continue",
   "Agent": "Agent",
   "当前书架不存在": "Current bookshelf not found",

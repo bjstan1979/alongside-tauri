@@ -3844,6 +3844,12 @@ button[aria-disabled=true] {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.bookshelf-session-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .bookshelf-session-continue {
   flex: none;
   height: 30px;
@@ -3872,6 +3878,12 @@ button[aria-disabled=true] {
   color: var(--ink-3);
   opacity: .75;
   cursor: default;
+}
+.bookshelf-session-delete {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .bookshelf-grid {
   display: grid;
@@ -4093,7 +4105,12 @@ body.bookshelf-open.bookshelf-chat-open .orb {
     grid-template-columns: 1fr;
     align-items: start;
   }
-  .bookshelf-session-continue {
+  .bookshelf-session-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .bookshelf-session-continue,
+  .bookshelf-session-delete {
     width: 100%;
     justify-content: center;
   }

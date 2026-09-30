@@ -3009,6 +3009,8 @@
     "\u6536\u8D77\u4F1A\u8BDD": "Collapse sessions",
     "\u5F53\u524D\u4F1A\u8BDD": "Current session",
     "\u7EE7\u7EED\u6B64\u4F1A\u8BDD": "Continue this session",
+    "\u5220\u9664\u8FD9\u4E2A\u5386\u53F2\u4F1A\u8BDD\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF1B\u5220\u9664\u540E\u65E0\u6CD5\u6062\u590D\uFF09": "Delete this historical session (click twice; deletion is irreversible)",
+    "\u5DF2\u5220\u9664\u4F1A\u8BDD": "Session deleted",
     "\u7EE7\u7EED": "Continue",
     "Agent": "Agent",
     "\u5F53\u524D\u4E66\u67B6\u4E0D\u5B58\u5728": "Current bookshelf not found",
@@ -19416,6 +19418,8 @@ ${md2}
   var noteDeleteTimer = 0;
   var sessionPanelOpen = false;
   var sessionRows = [];
+  var sessionDeleteArm = null;
+  var sessionDeleteTimer = 0;
   function shelfLabel(shelf) {
     const agent = shelf.agent_name?.trim();
     const title = shelf.title || t("\u672A\u547D\u540D\u4E66\u67B6");
@@ -19432,6 +19436,24 @@ ${md2}
       noteDeleteArm.textContent = t("\u5220\u9664");
     }
     noteDeleteArm = null;
+  }
+  function clearSessionDeleteArm(button3) {
+    clearTimeout(sessionDeleteTimer);
+    sessionDeleteArm = null;
+    if (button3) {
+      button3.classList.remove("arm");
+      button3.textContent = t("\u5220\u9664");
+    }
+  }
+  function armSessionDelete(button3, row) {
+    clearSessionDeleteArm(sessionDeleteArm?.button);
+    sessionDeleteArm = { session: row.session, expires: Date.now() + 3e3, button: button3 };
+    button3.classList.add("arm");
+    button3.textContent = t("\u786E\u8BA4\u5220\u9664");
+    sessionDeleteTimer = setTimeout(() => {
+      if (button3.isConnected) clearSessionDeleteArm(button3);
+      else if (sessionDeleteArm?.session === row.session) sessionDeleteArm = null;
+    }, 3e3);
   }
   function filterNotes(shelf) {
     const keyword = noteFilter.trim().toLocaleLowerCase();
@@ -19464,13 +19486,53 @@ ${md2}
       );
       const preview = el("p", "bookshelf-session-preview", sessionPreview(row));
       main.append(meta, preview);
+      const actions = el("div", "bookshelf-session-actions");
       const action2 = el("button", "bookshelf-session-continue" + (row.current ? "" : " secondary"));
       action2.type = "button";
       action2.disabled = row.current;
       action2.setAttribute("aria-label", (row.current ? t("\u5F53\u524D\u4F1A\u8BDD") : t("\u7EE7\u7EED\u6B64\u4F1A\u8BDD")) + "\uFF0C" + sessionPreview(row));
       action2.append(el("i", "ph " + (row.current ? "ph-check" : "ph-play"), ""), el("span", "", row.current ? t("\u5F53\u524D") : t("\u7EE7\u7EED")));
       action2.addEventListener("click", () => continueShelfSession(row).catch((e) => showToast(e.message || String(e))));
-      item.append(main, action2);
+      const remove = el("button", "bookshelf-session-delete book-note-delete", t("\u5220\u9664"));
+      remove.type = "button";
+      remove.title = t("\u5220\u9664\u8FD9\u4E2A\u5386\u53F2\u4F1A\u8BDD\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF1B\u5220\u9664\u540E\u65E0\u6CD5\u6062\u590D\uFF09");
+      remove.setAttribute("aria-label", remove.title + "\uFF0C" + sessionPreview(row));
+      remove.disabled = row.current;
+      remove.addEventListener("click", async () => {
+        if (row.current) return;
+        if (sessionDeleteArm?.session === row.session) {
+          clearSessionDeleteArm(remove);
+          remove.disabled = true;
+          try {
+            const r = await apiFetch("/api/bookshelves/session/delete", { method: "POST", body: JSON.stringify({ bookshelf_uid: shelf.bookshelf_uid, session: row.session, expected_version: shelf.version }) });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+            sessionRows = d.sessions || sessionRows.filter((item2) => item2.session !== row.session);
+            renderSessions();
+            showToast(t("\u5DF2\u5220\u9664\u4F1A\u8BDD"));
+          } catch (e) {
+            showToast(t("\u5220\u9664\u5931\u8D25\uFF1A") + (e.message || e));
+            remove.disabled = false;
+          }
+          return;
+        }
+        armSessionDelete(remove, row);
+      });
+      if (sessionDeleteArm?.session === row.session) {
+        if (Date.now() < sessionDeleteArm.expires) {
+          remove.classList.add("arm");
+          remove.textContent = t("\u786E\u8BA4\u5220\u9664");
+          const expires = sessionDeleteArm.expires;
+          sessionDeleteArm = { ...sessionDeleteArm, button: remove };
+          clearTimeout(sessionDeleteTimer);
+          sessionDeleteTimer = setTimeout(() => {
+            if (remove.isConnected) clearSessionDeleteArm(remove);
+            else if (sessionDeleteArm?.session === row.session) sessionDeleteArm = null;
+          }, expires - Date.now());
+        } else clearSessionDeleteArm();
+      }
+      actions.append(action2, remove);
+      item.append(main, actions);
       return item;
     }));
     if (!sessionRows.length) list2.append(el("div", "bookshelf-empty", t("\u8FD9\u4E2A\u4E66\u67B6\u8FD8\u6CA1\u6709\u4F1A\u8BDD")));
@@ -19487,6 +19549,7 @@ ${md2}
   }
   async function setSessionPanel(open) {
     sessionPanelOpen = open;
+    if (!open) clearSessionDeleteArm();
     renderSessions();
     if (open) await loadShelfSessions();
   }
@@ -19724,6 +19787,7 @@ ${md2}
       if (!findShelf(selectedUid)) selectedUid = state.bookshelfUid || shelves[0]?.bookshelf_uid || "";
       renderShelf();
       if (sessionPanelOpen) loadShelfSessions().catch((e) => showToast(e.message || String(e)));
+      else clearSessionDeleteArm();
     } finally {
       delete view2.dataset.loading;
     }

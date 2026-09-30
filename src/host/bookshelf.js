@@ -20,6 +20,8 @@ let noteDeleteArm = null;
 let noteDeleteTimer = 0;
 let sessionPanelOpen = false;
 let sessionRows = [];
+let sessionDeleteArm = null;
+let sessionDeleteTimer = 0;
 
 function shelfLabel(shelf){
   const agent=shelf.agent_name?.trim();
@@ -37,6 +39,26 @@ function clearNoteDeleteArm(){
     noteDeleteArm.textContent=t('删除');
   }
   noteDeleteArm=null;
+}
+
+function clearSessionDeleteArm(button){
+  clearTimeout(sessionDeleteTimer);
+  sessionDeleteArm=null;
+  if(button){
+    button.classList.remove('arm');
+    button.textContent=t('删除');
+  }
+}
+
+function armSessionDelete(button,row){
+  clearSessionDeleteArm(sessionDeleteArm?.button);
+  sessionDeleteArm={session:row.session,expires:Date.now()+3000,button};
+  button.classList.add('arm');
+  button.textContent=t('确认删除');
+  sessionDeleteTimer=setTimeout(()=>{
+    if(button.isConnected)clearSessionDeleteArm(button);
+    else if(sessionDeleteArm?.session===row.session)sessionDeleteArm=null;
+  },3000);
 }
 
 function filterNotes(shelf){
@@ -70,13 +92,53 @@ function renderSessions(){
       formatSessionTime(row.last_activity)+' · '+row.message_count+' '+t('条消息')+' · #'+row.session.slice(-6));
     const preview=el('p','bookshelf-session-preview',sessionPreview(row));
     main.append(meta,preview);
+    const actions=el('div','bookshelf-session-actions');
     const action=el('button','bookshelf-session-continue'+(row.current?'':' secondary'));
     action.type='button';
     action.disabled=row.current;
     action.setAttribute('aria-label',(row.current?t('当前会话'):t('继续此会话'))+'，'+sessionPreview(row));
     action.append(el('i','ph '+(row.current?'ph-check':'ph-play'),'' ),el('span','',row.current?t('当前'):t('继续')));
     action.addEventListener('click',()=>continueShelfSession(row).catch(e=>showToast(e.message||String(e))));
-    item.append(main,action);
+    const remove=el('button','bookshelf-session-delete book-note-delete',t('删除'));
+    remove.type='button';
+    remove.title=t('删除这个历史会话（二次确认；删除后无法恢复）');
+    remove.setAttribute('aria-label',remove.title+'，'+sessionPreview(row));
+    remove.disabled=row.current;
+    remove.addEventListener('click',async()=>{
+      if(row.current)return;
+      if(sessionDeleteArm?.session===row.session){
+        clearSessionDeleteArm(remove);
+        remove.disabled=true;
+        try{
+          const r=await apiFetch('/api/bookshelves/session/delete',{method:'POST',body:JSON.stringify({bookshelf_uid:shelf.bookshelf_uid,session:row.session,expected_version:shelf.version})});
+          const d=await r.json().catch(()=>({}));
+          if(!r.ok)throw Error(d.error||'HTTP '+r.status);
+          sessionRows=d.sessions||sessionRows.filter(item=>item.session!==row.session);
+          renderSessions();
+          showToast(t('已删除会话'));
+        }catch(e){
+          showToast(t('删除失败：')+(e.message||e));
+          remove.disabled=false;
+        }
+        return;
+      }
+      armSessionDelete(remove,row);
+    });
+    if(sessionDeleteArm?.session===row.session){
+      if(Date.now()<sessionDeleteArm.expires){
+        remove.classList.add('arm');
+        remove.textContent=t('确认删除');
+        const expires=sessionDeleteArm.expires;
+        sessionDeleteArm={...sessionDeleteArm,button:remove};
+        clearTimeout(sessionDeleteTimer);
+        sessionDeleteTimer=setTimeout(()=>{
+          if(remove.isConnected)clearSessionDeleteArm(remove);
+          else if(sessionDeleteArm?.session===row.session)sessionDeleteArm=null;
+        },expires-Date.now());
+      }else clearSessionDeleteArm();
+    }
+    actions.append(action,remove);
+    item.append(main,actions);
     return item;
   }));
   if(!sessionRows.length)list.append(el('div','bookshelf-empty',t('这个书架还没有会话')));
@@ -95,6 +157,7 @@ async function loadShelfSessions(){
 
 async function setSessionPanel(open){
   sessionPanelOpen=open;
+  if(!open)clearSessionDeleteArm();
   renderSessions();
   if(open)await loadShelfSessions();
 }
@@ -297,6 +360,7 @@ async function refreshBookshelf(){
     if(!findShelf(selectedUid))selectedUid=state.bookshelfUid||shelves[0]?.bookshelf_uid||'';
     renderShelf();
     if(sessionPanelOpen)loadShelfSessions().catch(e=>showToast(e.message||String(e)));
+    else clearSessionDeleteArm();
   }finally{
     delete view.dataset.loading;
   }

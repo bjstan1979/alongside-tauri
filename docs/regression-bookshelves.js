@@ -98,11 +98,20 @@ const token='bookshelf-ui-fixture';
     await page.locator('#bookshelfSessionsBtn').click();
     await page.locator('.bookshelf-session').filter({hasText:'旧书架上下文不应跟着笔记移动'}).waitFor();
     assert.ok((await page.locator('.bookshelf-session').filter({hasText:'手动开的新会话'}).innerText()).includes('当前'));
+    assert.equal(await page.locator('.bookshelf-session').filter({hasText:'手动开的新会话'}).locator('.bookshelf-session-delete').isDisabled(),true);
     await page.locator('.bookshelf-session').filter({hasText:'旧书架上下文不应跟着笔记移动'}).locator('.bookshelf-session-continue').click();
     await page.waitForFunction(session=>state.session===session&&document.querySelector('#bThread').textContent.includes('旧书架上下文不应跟着笔记移动'),shelves[0].session);
     assert.equal((await api('/api/bookshelves/sessions?bookshelf_uid='+shelves[0].bookshelf_uid)).data.sessions.some(s=>s.session===renewed&&!s.current),true);
     await page.locator('.bookshelf-session').filter({hasText:'旧书架上下文不应跟着笔记移动'}).waitFor();
     assert.equal(await page.locator('.bookshelf-session-continue').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
+    assert.equal(await page.locator('.bookshelf-session-delete').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
+    const renewedRow=page.locator('.bookshelf-session').filter({hasText:'手动开的新会话'});
+    await renewedRow.locator('.bookshelf-session-delete').click();
+    assert.equal(await renewedRow.locator('.bookshelf-session-delete').innerText(),'确认删除');
+    await renewedRow.locator('.bookshelf-session-delete').click();
+    await renewedRow.waitFor({state:'detached'});
+    assert.equal((await api('/api/bookshelves/sessions?bookshelf_uid='+shelves[0].bookshelf_uid)).data.sessions.some(s=>s.session===renewed),false);
+    assert.equal((await api('/api/bookshelves/sessions?bookshelf_uid='+shelves[0].bookshelf_uid)).data.sessions.some(s=>s.session===shelves[0].session&&s.current),true);
     await page.screenshot({path:path.join(tmp,'bookshelf-sessions.png'),fullPage:true});
 
     // Metadata icon editing updates the tile and database without changing note content.
@@ -174,6 +183,7 @@ const token='bookshelf-ui-fixture';
     await page.locator('#bookshelfBtn').click();await page.locator('.book-card').first().waitFor();
     await page.locator('#bookshelfSessionsBtn').click();await page.locator('.bookshelf-session').first().waitFor();
     assert.equal(await page.locator('.bookshelf-session-continue').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
+    assert.equal(await page.locator('.bookshelf-session-delete').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.screenshot({path:path.join(tmp,'bookshelf-sessions-mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);

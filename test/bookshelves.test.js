@@ -201,6 +201,24 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal((await api('messages?session='+encodeURIComponent(shelf.session)+'&limit=20&turns=20')).status,200);
   const foreignShelf=(await api('bookshelves',{title:'其它角色'})).data.bookshelf;
   assert.equal((await api('bookshelves/session',{bookshelf_uid:shelf.bookshelf_uid,session:foreignShelf.session,expected_version:selected.data.bookshelf.version})).status,409);
+  assert.equal((await api('bookshelves/session/delete',{bookshelf_uid:shelf.bookshelf_uid,session:manualSession,expected_version:selected.data.bookshelf.version})).status,409);
+  assert.equal((await api('bookshelves/session/delete',{bookshelf_uid:shelf.bookshelf_uid,session:foreignShelf.session,expected_version:selected.data.bookshelf.version})).status,409);
+  const archiveSeedDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+  archiveSeedDb.prepare('INSERT INTO context_archives(id,user,note_uid,scope,body,created_at) VALUES(?,?,?,?,?,?)')
+    .run('ctx-bookshelf-session-delete','owner',shelf.bookshelf_uid,'chat:'+shelf.session,'[]',1);
+  archiveSeedDb.prepare('INSERT INTO context_archive_epochs(user,note_uid,scope,version) VALUES(?,?,?,?)')
+    .run('owner',shelf.bookshelf_uid,'chat:'+shelf.session,1);
+  archiveSeedDb.close();
+  const deletedHistory=await api('bookshelves/session/delete',{bookshelf_uid:shelf.bookshelf_uid,session:shelf.session,expected_version:selected.data.bookshelf.version});
+  assert.equal(deletedHistory.status,200,JSON.stringify(deletedHistory.data));
+  assert.equal(deletedHistory.data.sessions.some(s=>s.session===shelf.session),false);
+  assert.equal(deletedHistory.data.sessions.some(s=>s.session===manualSession&&s.current),true);
+  const sessionCleanupDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+  assert.equal(sessionCleanupDb.prepare('SELECT count(*) n FROM messages WHERE user=? AND session=?').get('owner',shelf.session).n,0);
+  assert.equal(sessionCleanupDb.prepare('SELECT count(*) n FROM context_scope_bindings WHERE user=? AND session=?').get('owner',shelf.session).n,0);
+  assert.equal(sessionCleanupDb.prepare("SELECT count(*) n FROM context_archives WHERE user=? AND scope=?").get('owner','chat:'+shelf.session).n,0);
+  assert.equal(sessionCleanupDb.prepare("SELECT count(*) n FROM context_archive_epochs WHERE user=? AND scope=?").get('owner','chat:'+shelf.session).n,0);
+  sessionCleanupDb.close();
   assert.equal((await api('bookshelves/delete',{bookshelf_uid:foreignShelf.bookshelf_uid,expected_version:foreignShelf.version})).status,200);
 
   const makeSource=async(title,pages)=>{
