@@ -16,6 +16,11 @@ import { readContextTool } from './context.js';
 import { readBookshelf } from './bookshelf.js';
 import {readNotePage,turnNotePage,reorderNotePages,deleteNotePage,movePagesToNote} from './note-pages.js';
 import { trimExtractedPage, trimSearchResults, withToolMutation } from './tool-runner.js';
+/* 跨笔记落错防护：记录 agent 最近一次 read_workspace 实际读取的工作区身份。
+   edit_workspace 成功后若当前可见工作区与之不符，在工具结果里显著警告——修
+   “agent 以为在改笔记 X，实际追加到了屏幕上的笔记 Y”这类静默落错（用户切换
+   笔记/加载新笔记后模型沿用旧上下文直接 append 的场景）。 */
+let agentReadIdentity = null;
 import webContract from '../../alongside-web.js';
 import taskTools from '../../alongside-task-tools.js';
 import {taskAgentTool} from './task-session.js';
@@ -42,8 +47,8 @@ const TOOL_REGISTRY = {
   recall_skill_runs:{schema:{"description": "搜索本陪伴者的技能执行经历，用记录 id 查询详情。", "parameters": {"type": "object", "properties": {"q": {"type": "string"}, "before": {"type": "integer"}}, "required": [], "additionalProperties": false}},run:a=>skillTool('recall_skill_runs',a)},
   task_status:{schema:taskTools.taskStatusSchema,run:args=>taskAgentTool(args,true)},
   task_manage:{schema:taskTools.taskManageSchema,run:args=>taskAgentTool(args)},
-  read_page:{schema:{description:'读取同一本笔记的页目录、指定页原文，或query搜索所有页。不翻动用户的页面。当前页以屏幕正文为准；旧页块ID不得用于当前页修改。',parameters:{type:'object',properties:{page_id:{type:'string'},query:{type:'string'},offset:{type:'integer',minimum:0}}}},run:readNotePage},
-  open_page:{schema:{description:'打开同一本笔记的任意已有页以继续编辑，会同步翻动用户眼前的页面。page_id从read_page目录获取。先保存当前页，不改变session；成功后必须read_workspace获取该页最新正文和块ID再编辑。仅查资料用read_page，不必翻页；有未处理提案时先等待用户应用或撤销。',parameters:{type:'object',properties:{page_id:{type:'string',description:'read_page目录中的目标页ID'}},required:['page_id']}},run:args=>turnNotePage('open',args?.page_id,{agent:true})},
+  read_page:{schema:{description:'读取同一本笔记的页目录、指定页原文，或query搜索本笔记的所有页（只搜当前这本，跨笔记检索用 search_notes——这是设计如此）。不翻动用户的页面。page_id 若属于其他笔记，会以只读方式返回该页并注明所属笔记，供核对。当前页以屏幕正文为准；旧页块ID不得用于当前页修改。',parameters:{type:'object',properties:{page_id:{type:'string'},query:{type:'string'},offset:{type:'integer',minimum:0}}}},run:readNotePage},
+  open_page:{schema:{description:'打开同一本笔记的任意已有页以继续编辑，会同步翻动用户眼前的页面。page_id从read_page目录获取。传入属于其他笔记的 page_id 会报错并注明它属于哪篇笔记（那时应先 load_note）。先保存当前页，不改变session；成功后必须read_workspace获取该页最新正文和块ID再编辑。仅查资料用read_page，不必翻页；有未处理提案时先等待用户应用或撤销。',parameters:{type:'object',properties:{page_id:{type:'string',description:'read_page目录中的目标页ID'}},required:['page_id']}},run:args=>turnNotePage('open',args?.page_id,{agent:true})},
   new_page:{schema:{description:'根据当前写作任务需要，自行在同一本笔记文末创建并打开新页，然后read_workspace并用edit_workspace写入内容。先保存当前页，不新建会话，不需要用户逐次指定新建页。遵守用户意图和写作约定；不能仅因篇幅长就自动切割、搬移或删减已有正文；未处理提案须等待应用或撤销。',parameters:{type:'object',properties:{}}},run:()=>turnNotePage('create',undefined,{agent:true})},
   reorder_pages:{schema:{description:'调整同一本笔记附加页（第2页起）的先后顺序，只改顺序不改内容，先保存当前页。order须为read_page目录中全部附加页page_id的完整数组：按新顺序列出，不可遗漏、重复或包含page-1（第1页恒为首页）。例：order:["p-cc","p-aa"]表示p-cc移到第2页、p-aa移到第3页。仅当用户明确要求调整页序或顺序明显服务于写作结构时使用；成功后页码变化，read_page目录即更新。有未处理提案时先等待应用或撤销。',parameters:{type:'object',properties:{order:{type:'array',items:{type:'string'},description:'全部附加页 page_id 的新顺序（第2页起）'}},required:['order']}},run:args=>reorderNotePages(args)},
   delete_page:{schema:{description:'删除同一本笔记的一个附加页（第1页首页与后台任务专属页不可删）。删除前先保存当前页；该页全部内容自动保留在来路账本（可追溯、可审计、可在来路里恢复重建），但页面从笔记移除，编辑器不能直接找回。删除当前打开页会自动落到它的上一页（被删页是第一个附加页时落到第 1 页）。高危操作：调用后应用内会出现「应用/撤销」提示条，用户点「应用」才真正删除，点「撤销」或超时未确认则取消且页面原样保留——被取消后除非用户再次明确要求，不得重复请求。仅限用户明确要求删除该页时使用，不得为整理结构而自行删页；有未处理提案时先等待应用或撤销。',parameters:{type:'object',properties:{page_id:{type:'string',description:'要删除的页ID（read_page 目录中）'}},required:['page_id']}},run:args=>deleteNotePage(args)},
@@ -83,7 +88,7 @@ const TOOL_REGISTRY = {
   },
   edit_workspace: {
     schema: {
-      description: "直接编辑笔记工作区。目标由稳定 block ID 指定；支持任意位置插入、局部改字、整块替换、删除、文首/文末插入和全文重写。操作批次原子执行，失败不改变工作区。",
+      description: "直接编辑笔记工作区。目标由稳定 block ID 指定；支持任意位置插入、局部改字、整块替换、删除、文首/文末插入和全文重写。操作批次原子执行，失败不改变工作区。只作用于系统提示【当前可见工作区唯一身份】声明的那篇笔记那一页；用户要改的是另一篇笔记时，必须先 load_note 切换工作区再 read_workspace，绝不能把内容直接追加到当前页——结果会返回实际落点 note_uid 供核对。",
       parameters: {
         type: "object",
         properties: {
@@ -188,7 +193,16 @@ const TOOL_REGISTRY = {
           }
           const seen = new Set();
           const afterParts = parts.filter(p => { if(seen.has(p)) return false; seen.add(p); return true; }).slice(0, 16);
-          const summary = (args.reply || "工作区已更新") +
+          /* 落点身份：结果里声明本次实际作用于哪本笔记哪一页，模型无需回着历史上下文猜。 */
+          const noteTitle = window.__alongsidePM?.getTitleText?.(window.pmView) || "（未命名）";
+          const pageIdx = state.pageList.findIndex(p => p.page_id === state.pageId) + 1;
+          const identity = "本次已作用于当前可见笔记《" + noteTitle + "》（note_uid=" + state.noteUid +
+            "；第 " + (pageIdx || "?") + "/" + state.pageList.length + " 页 " + state.pageId + "）";
+          /* 落点核对：本轮编辑落在的工作区与最近一次 read_workspace 读过的不一致——大概率是用户已切换笔记而模型还沿用旧上下文。 */
+          const stale = agentReadIdentity && (agentReadIdentity.noteUid !== state.noteUid || agentReadIdentity.pageId !== state.pageId)
+            ? "\n⚠ 落点核对：你上次 read_workspace 读取的是 note_uid=" + agentReadIdentity.noteUid + "（页 " + agentReadIdentity.pageId + "），与本次实际写入的工作区不一致。若你本意是修改那篇笔记，请立即告知用户误写位置，load_note 切换过去、read_workspace 后重做，不要连续追加。"
+            : "";
+          const summary = (args.reply || "工作区已更新") + "\n" + identity + stale +
             (afterParts.length ? "\n操作后笔记中相关块的实际内容（这就是笔记当前唯一内容，与用户屏幕一致；历史消息里你提交过的操作参数不是笔记里的另一份）：\n" + afterParts.join("\n") : "");
           return { ok:true, tool:"edit_workspace", summary };
         }
@@ -279,6 +293,7 @@ const TOOL_REGISTRY = {
     async run(){
       const snap = workspaceSnapshotText();
       saveAgentReadSeq(state.revisionSeq ?? 0);   // 微状态 M：记录 agent 已读到的修订号
+      agentReadIdentity = { noteUid: state.noteUid, pageId: state.pageId };   // 落点核对基准
       return { ok: true, tool: "read_workspace", summary: "已读取工作区快照", result: snap };
     },
   },

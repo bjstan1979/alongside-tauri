@@ -599,7 +599,15 @@ route('GET','/api/note-pages',({u,res,USER})=>{
   const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,u.searchParams.get('note_uid')||'');
   if(!n)return json(res,404,{error:'笔记不存在'});
   const id=u.searchParams.get('page_id');
-  if(id&&!pages.page(n,id))return json(res,404,{error:'笔记页不存在'});
+  if(id&&!pages.page(n,id)){
+    /* 页不在当前笔记：页 ID 全局唯一（p-+随机 UUID），跨笔记解析出所属笔记只读返回。
+       修“new_page 返回的 page_id 在切笔记后查不到、报“笔记页不存在”但数据其实都在”的误导。 */
+    if(id!=='page-1'){
+      const rows=db.prepare('SELECT nt.* FROM note_pages np JOIN notes nt ON nt.user=np.user AND nt.note_uid=np.note_uid WHERE np.user=? AND np.page_id=? LIMIT 2').all(USER,id);
+      if(rows.length===1)return json(res,200,{foreign_page:{note_uid:rows[0].note_uid,note_title:rows[0].title,page:pages.view(rows[0],id)},notice:'此页属于另一篇笔记；此处只读返回，不改变用户当前页。'});
+    }
+    return json(res,404,{error:'笔记页不存在'});
+  }
   const q=u.searchParams.get('q')?.slice(0,200);
   if(u.searchParams.get('full')==='pages')return json(res,200,{note_uid:n.note_uid,title:n.title,version:n.version,documents:pages.markdown(n)});
   if(u.searchParams.get('full')==='blocks')return json(res,200,{note_uid:n.note_uid,title:n.title,version:n.version,pages:pages.jsonPages(n)});
@@ -614,7 +622,13 @@ route('POST','/api/note-pages',async({req,res,USER})=>{
   if(!['create','open'].includes(b.action))return json(res,400,{error:'无效的翻页操作'});
   if(b.action==='open'&&(typeof b.page_id!=='string'||b.page_id.length>100))return json(res,400,{error:'无效的页身份'});
   let id=b.page_id;
-  if(b.action==='open'&&(!id||!pages.page(n,id)))return json(res,404,{error:'笔记页不存在'});
+  if(b.action==='open'&&(!id||!pages.page(n,id))){
+    if(id&&id!=='page-1'){
+      const f=db.prepare('SELECT nt.title,nt.note_uid FROM note_pages np JOIN notes nt ON nt.user=np.user AND nt.note_uid=np.note_uid WHERE np.user=? AND np.page_id=? LIMIT 1').get(USER,id);
+      if(f)return json(res,404,{error:'笔记页不存在：该页属于另一篇笔记《'+f.title+'》（note_uid='+f.note_uid+'）。要编辑它请先 load_note 加载那篇笔记。'});
+    }
+    return json(res,404,{error:'笔记页不存在'});
+  }
   const count=pages.list(n).length;
   if(b.action==='create'&&count>=1000)return json(res,413,{error:'每篇笔记最多1000页'});
   db.exec('BEGIN IMMEDIATE');

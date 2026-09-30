@@ -59,6 +59,12 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
 export async function readNotePage(args={}){
   const scope=workspaceScope.capture(),data=await request({note_uid:state.noteUid,...(args.page_id?{page_id:args.page_id}:{}),...(args.query?{q:String(args.query).slice(0,200)}:{})});
   if(!scope.current())throw new Error('工作区已变化，请重读。');
+  if(data.foreign_page){
+    /* 页属于另一篇笔记：只读返回原文与所属身份，不翻动用户屏幕。 */
+    const f=data.foreign_page,p=f.page||{};
+    return {ok:true,foreign:true,note_uid:f.note_uid,note_title:f.note_title,page_id:args.page_id,page:p.position,page_count:p.page_count,content_md:p.content_md??'',
+      notice:'此页属于另一篇笔记《'+(f.note_title||'')+'》（note_uid='+f.note_uid+'），不在当前可见笔记里。此处只读返回，不改变用户当前页；要编辑它请先 load_note 加载那篇笔记，跨笔记检索请用 search_notes。'};
+  }
   if(data.note){
     const text=args.page_id===state.pageId?noteToMarkdown():data.note.content_md;
     const offset=args.offset??0;if(!Number.isInteger(offset)||offset<0)throw new Error('offset须为非负整数');
