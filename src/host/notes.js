@@ -77,7 +77,7 @@ function cleanTitle(t){
   return String(t || "").replace(/[《》「」"'']/g, "").trim();
 }
 
-async function toolLoadNote(noteUid, pageId){
+async function toolLoadNote(noteUid, pageId, { agent = false } = {}){
   if(state.turningPage)return '加载失败：正在翻页，请稍后重试。';
   if(state.switchingWorkspace || state.restoringRevision) return '加载失败：工作区正在切换，请稍后重试。';
   const scope = workspaceScope.capture({lane:'workspace-navigation'});
@@ -86,7 +86,10 @@ async function toolLoadNote(noteUid, pageId){
   // draft/version with a snapshot fetched before saving that same draft.
   if(noteUid && noteUid === state.noteUid && (!pageId || pageId===state.pageId))
     return "《" + deriveNoteName() + "》已加载到当前可见工作区（note_uid=" + noteUid + "），保留当前未保存修改，无需重复加载。";
-  if(state.generating) abortGeneration("工作区已切换，停止旧上下文回复");
+  /* 只中止“用户切笔记时还在生成的旧回合”；agent 自己的 load_note 正是当前回合的下一步，
+     中止它会自毁工具循环（事故：删完 A 的误写后切 B，回合立刻“已停止”）。
+     文档重建期由 systemReplacing 护住 onTransaction 的变更大断，不重复处理。 */
+  if(state.generating && !agent) abortGeneration("工作区已切换，停止旧上下文回复");
   try{
     const res = await apiFetch("/api/notes/get", {
       method: "POST", headers: {"Content-Type": "application/json"},
@@ -132,7 +135,8 @@ async function toolNewNote(title,options={}){
   if(state.turningPage)return '新建失败：正在翻页，请稍后重试。';
   if(state.switchingWorkspace || state.restoringRevision) return '新建失败：工作区正在切换，请稍后重试。';
   const scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
-  if(state.generating) abortGeneration("工作区已切换，停止旧上下文回复");
+  /* 同 toolLoadNote：agent 自己的 new_note 不得中止自己所在的回合 */
+  if(state.generating && !options.agent) abortGeneration("工作区已切换，停止旧上下文回复");
   title = cleanTitle(title) || "未命名笔记";
   if(!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT){
     const curTitle = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";

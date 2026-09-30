@@ -15,7 +15,7 @@
     "test:pdf": "node docs/regression-pdf.js",
     "test:epub": "node docs/regression-epub.js",
     "test:zip": "node docs/regression-zip-reference.js",
-    "test:pages": "node docs/regression-note-pages.js && node docs/regression-foreign-envelope.js && node docs/regression-cross-note.js",
+    "test:pages": "node docs/regression-note-pages.js && node docs/regression-foreign-envelope.js && node docs/regression-cross-note.js && node docs/regression-load-midturn.js",
     "test:page-move": "node docs/regression-page-move.js",
     "test:bookshelves": "node --test test/bookshelves.test.js && node docs/regression-bookshelves.js",
     "test:session": "node docs/regression-session-continuity.js",

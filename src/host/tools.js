@@ -224,7 +224,7 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       if(activeProposal) return { ok:false, tool:"new_note", error:"请先应用或撤销当前修改，再新建笔记。" };
-      const summary = await toolNewNote(args.title);
+      const summary = await toolNewNote(args.title, { agent:true });
       return { ok:summary.includes("已创建"), tool:"new_note", summary };
     },
   },
@@ -264,7 +264,7 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       if(activeProposal) return { ok:false, tool:"load_note", error:"请先应用或撤销当前修改，再加载笔记。" };
-      const summary = await toolLoadNote(args.note_uid);
+      const summary = await toolLoadNote(args.note_uid, undefined, { agent:true });
       return { ok:summary.includes("已加载到当前可见工作区"), tool:"load_note", summary };
     },
   },
