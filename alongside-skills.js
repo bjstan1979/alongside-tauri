@@ -4,12 +4,32 @@ const {execFile,fork}=require('node:child_process'),{promisify}=require('node:ut
 const exec=promisify(execFile),bad=(m,status=400)=>{throw Object.assign(new Error(m),{status});};
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const ID=/^[a-zA-Z0-9_-]{1,100}$/,CAP=64000;
+/* 音频产物：命令工具（如 TTS CLI）在工作区生成的声音文件。扩展名白名单 + 体积上限，
+   只登记不搬运；播放在浏览器，字节经 /api/skills/command-audio 按令牌鉴权下发。 */
+const AUDIO_EXT=new Set(['.wav','.mp3','.ogg','.m4a','.flac','.aac','.opus','.webm']);
+const AUDIO_MIME={'.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4','.flac':'audio/flac','.aac':'audio/aac','.opus':'audio/opus','.webm':'audio/webm'};
+function listAudio(dir){
+  const out=new Map();
+  try{
+    for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+      if(!e.isFile())continue;
+      const ext=path.extname(e.name).toLowerCase();
+      if(!AUDIO_EXT.has(ext)||e.name.startsWith('.'))continue;
+      try{const st=fs.statSync(path.join(dir,e.name));if(st.size>0&&st.size<=100*1024*1024)out.set(e.name,{name:e.name,size:st.size,mtime:st.mtimeMs});}catch{}
+    }
+  }catch{}
+  return out;
+}
+const parseAudio=text=>{try{const list=JSON.parse(text||'[]');return Array.isArray(list)?list.filter(f=>f&&typeof f.name==='string'&&f.name.length<=300):[];}catch{return [];}};
 function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDir=process.env.PORTABLE_EXECUTABLE_DIR||'',platform=process.platform,now=Date.now,workerFile=path.join(__dirname,'alongside-skill-worker.js')}){
   db.exec(`CREATE TABLE IF NOT EXISTS companion_skill_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled TEXT NOT NULL DEFAULT '[]',runtime TEXT NOT NULL DEFAULT 'native',policy TEXT NOT NULL DEFAULT 'ask',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
     CREATE TABLE IF NOT EXISTS skill_runs(id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,skill_id TEXT NOT NULL,runtime TEXT NOT NULL,command TEXT NOT NULL,status TEXT NOT NULL,stdout TEXT NOT NULL DEFAULT '',stderr TEXT NOT NULL DEFAULT '',exit_code INTEGER,truncated INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,finished_at INTEGER,config_version INTEGER NOT NULL,skill_hash TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS skill_runs_owner ON skill_runs(user,note_uid,created_at);`);
   db.exec(`CREATE TABLE IF NOT EXISTS companion_command_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,tools TEXT NOT NULL DEFAULT '[]',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));`);
   if(!db.prepare('PRAGMA table_info(skill_runs)').all().some(c=>c.name==='source_kind'))db.exec("ALTER TABLE skill_runs ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'skill'");
+  /* 本次运行生成的音频产物（TTS 等命令工具输出）：完成时对比工作区前后差异入账，
+     供对话与执行记录内播放。JSON 数组 [{name,size}]，空串=无。 */
+  if(!db.prepare('PRAGMA table_info(skill_runs)').all().some(c=>c.name==='audio'))db.exec("ALTER TABLE skill_runs ADD COLUMN audio TEXT NOT NULL DEFAULT ''");
   db.prepare("UPDATE skill_runs SET status='interrupted',finished_at=? WHERE status IN ('running','queued')").run(now());
   portableDir=portableDir?path.resolve(portableDir):'';
   const portableSkills=portableDir?path.join(portableDir,'skills'):'',portableCli=portableDir?path.join(portableDir,'cli'):'';
@@ -61,7 +81,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   const reg=(method,p,fn)=>route(method,'/api/skills'+p,async ctx=>{ctx.res.setHeader('Cache-Control','no-store');try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'技能操作未完成，请检查运行环境。'});}});
   const body=async req=>{const b=JSON.parse(await readBody(req,60000)||'null');if(!b||typeof b!=='object'||Array.isArray(b))bad('参数无效。');return b;};
   const load=(u,uid,id)=>{owner(u,uid);const r=db.prepare('SELECT * FROM skill_runs WHERE user=? AND note_uid=? AND id=?').get(u,uid,id);if(!r)bad('执行记录不存在。',404);return r;};
-  const view=(r,offset=0)=>({id:r.id,skill_id:r.skill_id,source_kind:r.source_kind||'skill',runtime:r.runtime,command:JSON.parse(r.command),status:r.status,stdout:r.stdout.slice(offset,offset+12000),stderr:r.stderr.slice(offset,offset+12000),offset,next:Math.max(r.stdout.length,r.stderr.length)>offset+12000?offset+12000:null,exit_code:r.exit_code,truncated:!!r.truncated,created_at:r.created_at,finished_at:r.finished_at});
+  const view=(r,offset=0)=>({id:r.id,skill_id:r.skill_id,source_kind:r.source_kind||'skill',runtime:r.runtime,command:JSON.parse(r.command),status:r.status,stdout:r.stdout.slice(offset,offset+12000),stderr:r.stderr.slice(offset,offset+12000),offset,next:Math.max(r.stdout.length,r.stderr.length)>offset+12000?offset+12000:null,exit_code:r.exit_code,truncated:!!r.truncated,created_at:r.created_at,finished_at:r.finished_at,audio:parseAudio(r.audio),...(parseAudio(r.audio).length?{audio_notice:'本次运行生成了音频文件，用户可以在对话和执行记录里直接播放；告知用户即可，无需把音频转成文字。'}:{})});
   function commandInput(b){
     if(typeof b.program!=='string'||!b.program.trim()||b.program.length>1000||b.program.includes('\0'))bad('请提供程序名或路径。');
     if(!Array.isArray(b.args)||b.args.length>100||b.args.some(a=>typeof a!=='string'||a.length>12000||a.includes('\0')))bad('命令参数必须是字符串数组。');
@@ -89,6 +109,8 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     if(!['pending','queued'].includes(r.status))bad('此命令已经处理，不会重复执行。',409);
     const input=JSON.parse(r.command);fs.mkdirSync(env.workspace,{recursive:true,mode:0o700});
     const dir=input.cwd==='skill'?skillDir:env.workspace;
+    /* 音频产物基线：启动前工作区里的音频文件快照（名称+mtime），完成后 diff 出本次新增 */
+    const audioBefore=listAudio(env.workspace);
     const logicalDir=input.cwd==='skill'?(env.runtime==='wsl'?env.logicalRoot+'/'+r.skill_id:dir):env.logicalWorkspace;
     const job={...input,skillDir:r.source_kind==='command'?'':env.runtime==='wsl'?env.logicalRoot+'/'+r.skill_id:skillDir,workspace:env.logicalWorkspace,cwd:dir};
     const resolved=env.runtime==='native'?localProgram(input.program):input.program;
@@ -134,6 +156,11 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     const finish=(status,exit_code,error)=>{if(finished)return;finished=true;
       for(const stream of ['stdout','stderr'])state[stream]=(state[stream]+state.decoders[stream].end()).slice(0,CAP);
       if(error)state.stderr=(state.stderr+'\n'+error).slice(0,CAP);save();db.prepare('UPDATE skill_runs SET status=?,exit_code=?,finished_at=? WHERE id=?').run(status,exit_code??null,now(),r.id);active.delete(r.id);
+      /* 成功退出的运行：diff 出本次新生成的音频文件（新增或 mtime 前进），登记供播放 */
+      if(status==='completed')try{
+        const after=listAudio(env.workspace),fresh=[...after.values()].filter(f=>{const b=audioBefore.get(f.name);return !b||f.mtime>b.mtime+500;}).slice(0,10);
+        if(fresh.length)db.prepare('UPDATE skill_runs SET audio=? WHERE id=?').run(JSON.stringify(fresh.map(({name,size})=>({name,size}))),r.id);
+      }catch(e){}
     };
     worker.on('message',m=>{
       if(['stdout','stderr'].includes(m.type)){const stream=m.type,s=state.decoders[stream].write(Buffer.from(m.data,'base64'));if(state[stream].length+s.length>CAP)state.truncated=true;state[stream]=(state[stream]+s).slice(0,CAP);}
@@ -260,6 +287,26 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     if(r.status==='pending')db.prepare("UPDATE skill_runs SET status='cancelled',finished_at=? WHERE id=?").run(now(),r.id);
     else if(active.has(r.id))active.get(r.id).worker.send({cancel:true});
     return {ok:true,...view(load(USER,b.note_uid,b.id))};
+  });
+  /* 音频字节流：/<api/skills>/command-audio?note_uid=&id=&name=（?token= 鉴权，供 <audio> src 使用）。
+     仅限该次运行登记过的音频名单内文件，路径落在对应陪伴者工作区，防目录穿越。 */
+  route('GET','/api/skills/command-audio',async({u,res,USER})=>{
+    try{
+      const uid=u.searchParams.get('note_uid')||'',id=u.searchParams.get('id')||'',name=u.searchParams.get('name')||'';
+      admin(USER);owner(USER,uid);
+      const r=load(USER,uid,id);
+      if(!parseAudio(r.audio).some(f=>f.name===name))bad('此运行没有登记这个音频文件。',404);
+      const ext=path.extname(name).toLowerCase();
+      if(path.basename(name)!==name||!AUDIO_EXT.has(ext))bad('音频文件名无效。');
+      const env=await environment(r.runtime,uid);
+      const file=path.join(env.workspace,name);
+      let st;try{st=fs.statSync(file);}catch{bad('音频文件已不存在。',404);}
+      if(st.size>100*1024*1024)bad('音频文件过大。',413);
+      res.writeHead(200,{'Content-Type':AUDIO_MIME[ext],'Content-Length':st.size,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'inline; filename="audio'+ext+'"'});
+      fs.createReadStream(file).pipe(res);
+    }catch(e){
+      if(!res.headersSent)json(res,e.status||400,{error:e.status?e.message:'音频读取失败。'});else res.end();
+    }
   });
   reg('GET','/run',async({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid'),id=u.searchParams.get('id');load(USER,uid,id);
     const wait=Number(u.searchParams.get('wait_ms')||0),offset=Number(u.searchParams.get('offset')||0);if(!Number.isSafeInteger(wait)||wait<0||wait>10000||!Number.isSafeInteger(offset)||offset<0)bad('读取参数无效。');

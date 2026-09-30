@@ -3,6 +3,7 @@ import {apiFetch,bridgeToken} from './bridge.js';
 import {state} from './state.js';
 import {$,el,showToast} from './dom.js';
 import { t } from './i18n.js';
+import { renderVoiceList } from './voice.js';
 const identity=()=>bridgeToken()+'@'+state.noteUid;
 async function request(path,data){
   const r=await apiFetch('/api/skills'+path,data===undefined?{}:{method:'POST',body:JSON.stringify(data)}),out=await r.json();
@@ -24,14 +25,16 @@ const button=(label,fn)=>{const b=el('button','revision-action',label);b.type='b
 const names=()=>({pending:t('等待确认'),queued:t('等待启动'),running:t('运行中'),completed:t('已完成'),failed:t('执行失败'),cancelled:t('已取消'),timed_out:t('已超时'),interrupted:t('已中断')});
 let loadSeq=0;
 function runCard(r,uid,current){
-  const card=el('section','skill-card'),title=el('h4','',names()[r.status]||r.status),output=el('pre','skill-output');
+  const card=el('section','skill-card'),title=el('h4','',names()[r.status]||r.status),output=el('pre','skill-output'),voice=el('div');
   card.append(title,el('p','hint',(r.source_kind==='command'?t('命令工具')+' · ':t('技能')+' · ')+r.skill_id+' · '+new Date(r.created_at).toLocaleString()));
   card.append(el('pre','skill-output',JSON.stringify({program:r.command.program,args:r.command.args,cwd:r.command.cwd,timeout_ms:r.command.timeout_ms,...(r.command.shell_env?{shell_env:t('加载 Bash 用户环境')}:{}),...(r.command.stdin?{stdin:r.command.stdin}:{})},null,2)));
-  const controls=el('div','skill-actions');card.append(controls,output);
+  const controls=el('div','skill-actions');card.append(controls,output,voice);
+  const drawVoice=d=>{voice.replaceChildren();if(d.audio?.length)renderVoiceList(voice,d.audio,r.id,uid);};
+  drawVoice(r);
   const query=offset=>'/run?'+new URLSearchParams({note_uid:uid,id:r.id,offset});
   const detail=async(offset=0)=>{const d=await request(query(offset));if(!current())return;title.textContent=(names()[d.status]||d.status)+(d.exit_code!=null?' · 退出码 '+d.exit_code:'');
     if(!offset)output.textContent='';output.textContent+=(d.stdout||'')+(d.stderr?'\n'+t('标准错误')+'：\n'+d.stderr:'')+(d.truncated?'\n（'+t('输出过长，已截断')+'）':'');
-    controls.replaceChildren();renderActions(d);
+    controls.replaceChildren();renderActions(d);drawVoice(d);
     if(d.next!=null)controls.append(button(t('读取后续输出'),()=>detail(d.next)));
   };
   const renderActions=d=>{

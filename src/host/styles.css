@@ -315,6 +315,14 @@ select option{ background:var(--paper); color:var(--ink); }
 .b-msg.tools .err .t-mark{ color:#b91c1c; animation:none; }
 .b-msg.tools .t-sum{ color: var(--ink-3); }
 .b-msg.tools .t-status{ color: var(--ink-3); font-style: italic; padding-top: 3px; }
+/* 命令工具生成的合成语音：对话工具活动区与执行记录共用同一套播放行 */
+.voice-list{ margin-top:8px; display:flex; flex-direction:column; gap:4px; }
+.voice-item{ display:flex; align-items:center; gap:8px; padding:4px 10px; border:1px solid var(--line); border-radius:9px; background:var(--accent-soft,#f6f5f4); font-size:12.5px; }
+.voice-item.playing{ border-color: var(--accent); }
+.voice-btn{ flex:none; border:1px solid var(--line); border-radius:999px; background:var(--paper,#fff); color:var(--accent); padding:2px 12px; font-size:12px; cursor:pointer; }
+.voice-btn:hover{ border-color:var(--accent); }
+.voice-name{ overflow-wrap:anywhere; color:var(--ink-2,#555); }
+.voice-dur{ margin-left:auto; flex:none; color:var(--ink-3,#888); font-variant-numeric:tabular-nums; }
 .b-msg.tools .t-status::after{
   content: ""; display:inline-block; width:5px; height:5px; margin-left:5px;
   border-radius:50%; background: var(--accent); vertical-align:1px;

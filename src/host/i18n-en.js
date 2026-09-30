@@ -2,6 +2,11 @@
 // 约定：目录里没有的键在 English 下原样显示中文，不破版；产品专名按 docs/i18n.md 术语表。
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
+  // ---- 命令工具合成语音（voice.js） ----
+  "播放": "Play",
+  "暂停": "Pause",
+  "合成语音": "Synthesized voice",
+  "无法播放": "Cannot play",
   // ---- 试点（顶栏/翻页/语言行） ----
   "文字格式": "Text formatting",
   "马克笔高亮（黄）": "Marker highlight (yellow)",

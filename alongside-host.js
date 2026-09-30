@@ -2978,6 +2978,11 @@
 
   // src/host/i18n-en.js
   var EN = {
+    // ---- 命令工具合成语音（voice.js） ----
+    "\u64AD\u653E": "Play",
+    "\u6682\u505C": "Pause",
+    "\u5408\u6210\u8BED\u97F3": "Synthesized voice",
+    "\u65E0\u6CD5\u64AD\u653E": "Cannot play",
     // ---- 试点（顶栏/翻页/语言行） ----
     "\u6587\u5B57\u683C\u5F0F": "Text formatting",
     "\u9A6C\u514B\u7B14\u9AD8\u4EAE\uFF08\u9EC4\uFF09": "Marker highlight (yellow)",
@@ -19048,6 +19053,73 @@ ${md2}
     return { ok: true, ...result };
   }
 
+  // src/host/voice.js
+  var playing = null;
+  function fmtDuration(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return "";
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ":" + String(s).padStart(2, "0");
+  }
+  function renderVoiceList(container, audio, runId, noteUid) {
+    if (!Array.isArray(audio) || !audio.length || !runId || !noteUid) return;
+    const list2 = el("div", "voice-list");
+    list2.setAttribute("role", "group");
+    list2.setAttribute("aria-label", t("\u5408\u6210\u8BED\u97F3"));
+    for (const f of audio) {
+      const row = el("div", "voice-item");
+      const audio2 = new Audio(BRIDGE_URL + "/api/skills/command-audio?" + new URLSearchParams({
+        token: bridgeToken(),
+        note_uid: noteUid,
+        id: runId,
+        name: f.name
+      }));
+      audio2.preload = "metadata";
+      audio2.className = "voice-audio";
+      audio2.hidden = true;
+      const btn = el("button", "voice-btn");
+      btn.type = "button";
+      const label2 = el("span", "voice-name", f.name);
+      const dur = el("span", "voice-dur", f.size ? Math.round(f.size / 1024) + " KB" : "");
+      const setState = (playing_) => {
+        btn.textContent = playing_ ? "\u23F8 " + t("\u6682\u505C") : "\u25B6 " + t("\u64AD\u653E");
+        btn.setAttribute("aria-label", (playing_ ? t("\u6682\u505C") : t("\u64AD\u653E")) + " " + f.name);
+        row.classList.toggle("playing", playing_);
+      };
+      setState(false);
+      btn.addEventListener("click", () => {
+        if (audio2.paused) {
+          if (playing && playing.audio !== audio2) {
+            playing.audio.pause();
+          }
+          audio2.play().then(() => {
+            setState(true);
+            playing = { audio: audio2, button: btn };
+          }).catch(() => setState(false));
+        } else {
+          audio2.pause();
+          setState(false);
+          if (playing?.audio === audio2) playing = null;
+        }
+      });
+      audio2.addEventListener("loadedmetadata", () => {
+        const d = fmtDuration(audio2.duration);
+        if (d) dur.textContent = d;
+      });
+      audio2.addEventListener("ended", () => {
+        setState(false);
+        if (playing?.audio === audio2) playing = null;
+      });
+      audio2.addEventListener("error", () => {
+        setState(false);
+        dur.textContent = t("\u65E0\u6CD5\u64AD\u653E");
+      });
+      row.append(btn, label2, dur, audio2);
+      list2.appendChild(row);
+    }
+    container.appendChild(list2);
+    return list2;
+  }
+
   // src/host/tool-budget.js
   var TOOL_RUN_LIMITS = Object.freeze({ rounds: 32, tools: 128, milliseconds: 20 * 60 * 1e3 });
   function toolBudgetReason(budget, pending6, now = Date.now()) {
@@ -19097,11 +19169,16 @@ ${md2}
   var names = () => ({ pending: t("\u7B49\u5F85\u786E\u8BA4"), queued: t("\u7B49\u5F85\u542F\u52A8"), running: t("\u8FD0\u884C\u4E2D"), completed: t("\u5DF2\u5B8C\u6210"), failed: t("\u6267\u884C\u5931\u8D25"), cancelled: t("\u5DF2\u53D6\u6D88"), timed_out: t("\u5DF2\u8D85\u65F6"), interrupted: t("\u5DF2\u4E2D\u65AD") });
   var loadSeq = 0;
   function runCard(r, uid, current5) {
-    const card = el("section", "skill-card"), title = el("h4", "", names()[r.status] || r.status), output = el("pre", "skill-output");
+    const card = el("section", "skill-card"), title = el("h4", "", names()[r.status] || r.status), output = el("pre", "skill-output"), voice = el("div");
     card.append(title, el("p", "hint", (r.source_kind === "command" ? t("\u547D\u4EE4\u5DE5\u5177") + " \xB7 " : t("\u6280\u80FD") + " \xB7 ") + r.skill_id + " \xB7 " + new Date(r.created_at).toLocaleString()));
     card.append(el("pre", "skill-output", JSON.stringify({ program: r.command.program, args: r.command.args, cwd: r.command.cwd, timeout_ms: r.command.timeout_ms, ...r.command.shell_env ? { shell_env: t("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883") } : {}, ...r.command.stdin ? { stdin: r.command.stdin } : {} }, null, 2)));
     const controls = el("div", "skill-actions");
-    card.append(controls, output);
+    card.append(controls, output, voice);
+    const drawVoice = (d) => {
+      voice.replaceChildren();
+      if (d.audio?.length) renderVoiceList(voice, d.audio, r.id, uid);
+    };
+    drawVoice(r);
     const query = (offset) => "/run?" + new URLSearchParams({ note_uid: uid, id: r.id, offset });
     const detail = async (offset = 0) => {
       const d = await request5(query(offset));
@@ -19111,6 +19188,7 @@ ${md2}
       output.textContent += (d.stdout || "") + (d.stderr ? "\n" + t("\u6807\u51C6\u9519\u8BEF") + "\uFF1A\n" + d.stderr : "") + (d.truncated ? "\n\uFF08" + t("\u8F93\u51FA\u8FC7\u957F\uFF0C\u5DF2\u622A\u65AD") + "\uFF09" : "");
       controls.replaceChildren();
       renderActions(d);
+      drawVoice(d);
       if (d.next != null) controls.append(button(t("\u8BFB\u53D6\u540E\u7EED\u8F93\u51FA"), () => detail(d.next)));
     };
     const renderActions = (d) => {
@@ -20741,6 +20819,12 @@ ${d.content || ""}` };
         result = { ok: false, tool: tc.function?.name || "unknown", error: "\u5DE5\u5177\u5185\u90E8\u9519\u8BEF\uFF1A" + (err?.message || String(err)) };
       }
       ln?.done(result.ok !== false, result.summary || result.error || "");
+      if (result?.audio?.length && ctx.toolUI?.box)
+        try {
+          renderVoiceList(ctx.toolUI.box, result.audio, result.id, ctx.noteUid);
+        } catch (e) {
+          dlogErr("tools", "\u8BED\u97F3\u63A7\u4EF6\u6E32\u67D3\u5931\u8D25: " + e.message);
+        }
       const { imageContent, ...storedResult } = result;
       results.push({ tc, result: storedResult, imageContent });
       ctx.sources = mergeSources(ctx.sources || [], result.sources || []);

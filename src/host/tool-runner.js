@@ -6,6 +6,7 @@ import { dlogErr } from './logging.js';
 import { addAIMsg, addToolActivityUI, toolCallLabel } from './messages.js';
 import { callRealAPI, stripThink } from './model.js';
 import { proposalModeOn } from './proposals.js';
+import { renderVoiceList } from './voice.js';
 import { writeRevision } from './revisions.js';
 import { logExchange, newId } from './sessions.js';
 import { state, workspaceScope } from './state.js';
@@ -131,6 +132,9 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
       result = { ok:false, tool:tc.function?.name || "unknown", error:"工具内部错误：" + (err?.message || String(err)) };
     }
     ln?.done(result.ok !== false, result.summary || result.error || "");
+    /* 命令工具生成的合成语音：在对话工具活动区直接出播放控件（用户不用去面板找） */
+    if(result?.audio?.length && ctx.toolUI?.box)
+      try{ renderVoiceList(ctx.toolUI.box, result.audio, result.id, ctx.noteUid); }catch(e){ dlogErr('tools', '语音控件渲染失败: ' + e.message); }
     // Image bytes are transient model input, not JSON text in SQLite or logs.
     const {imageContent,...storedResult}=result;
     results.push({ tc, result:storedResult, imageContent });

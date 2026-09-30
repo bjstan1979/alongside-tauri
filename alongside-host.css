@@ -881,6 +881,48 @@ select option {
   font-style: italic;
   padding-top: 3px;
 }
+.voice-list {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.voice-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--accent-soft,#f6f5f4);
+  font-size: 12.5px;
+}
+.voice-item.playing {
+  border-color: var(--accent);
+}
+.voice-btn {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper,#fff);
+  color: var(--accent);
+  padding: 2px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.voice-btn:hover {
+  border-color: var(--accent);
+}
+.voice-name {
+  overflow-wrap: anywhere;
+  color: var(--ink-2,#555);
+}
+.voice-dur {
+  margin-left: auto;
+  flex: none;
+  color: var(--ink-3,#888);
+  font-variant-numeric: tabular-nums;
+}
 .b-msg.tools .t-status::after {
   content: "";
   display: inline-block;
