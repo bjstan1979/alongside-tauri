@@ -202,7 +202,11 @@ const TOOL_REGISTRY = {
           const stale = agentReadIdentity && (agentReadIdentity.noteUid !== state.noteUid || agentReadIdentity.pageId !== state.pageId)
             ? "\n⚠ 落点核对：你上次 read_workspace 读取的是 note_uid=" + agentReadIdentity.noteUid + "（页 " + agentReadIdentity.pageId + "），与本次实际写入的工作区不一致。若你本意是修改那篇笔记，请立即告知用户误写位置，load_note 切换过去、read_workspace 后重做，不要连续追加。"
             : "";
-          const summary = (args.reply || "工作区已更新") + "\n" + identity + stale +
+          /* 审阅模式：修改以提案形式暂存，避免模型紧接着去 save_note 碰壁重试 */
+          const staged = activeProposal
+            ? "\n（审阅模式：本次修改已呈现在工作区，等待用户点「应用/撤销」；应用时自动保存入账，超时未处理也会保留。无需调用 save_note，也不必等待审阅结果，直接汇报完成即可。）"
+            : "";
+          const summary = (args.reply || "工作区已更新") + "\n" + identity + stale + staged +
             (afterParts.length ? "\n操作后笔记中相关块的实际内容（这就是笔记当前唯一内容，与用户屏幕一致；历史消息里你提交过的操作参数不是笔记里的另一份）：\n" + afterParts.join("\n") : "");
           return { ok:true, tool:"edit_workspace", summary };
         }
@@ -397,11 +401,13 @@ const TOOL_REGISTRY = {
   },
   save_note: {
     schema: {
-      description: "保存/更新当前可见工作区到数据库。标题固定取自屏幕上的标题节点，模型不能另传标题。用户说'保存''存一下'时调用。",
+      description: "保存/更新当前可见工作区到数据库。标题固定取自屏幕上的标题节点，模型不能另传标题。用户说'保存''存一下'时调用。审阅模式下有未处理提案时调用会返回“暂存待审”说明（不是失败）：不要重试、不要等待，用户点「应用」时自动落盘。",
       parameters: { type: "object", properties: {}, required: [] },
     },
     async run(){
-      if(activeProposal) return { ok:false, tool:"save_note", error:"请先应用或撤销当前修改，再保存笔记。" };
+      /* 审阅模式下的暂存态不是错误：内容已完整保留在工作区（用户应用/超时均入账）。
+         返回 ok:false 会让模型把“待审”当失败反复重试 save_note（用户反应慢时回合空转）。 */
+      if(activeProposal) return { ok:true, tool:"save_note", summary:"当前修改正在等待用户审阅（应用/撤销），内容已完整保留在工作区：用户点「应用」后自动保存入账；超时未处理也会保留并记入来路。此阶段无需落盘——不要再调用 save_note、不要重试或等待，直接向用户汇报修改已完成、等待其审阅即可（不要说“已保存到数据库”）。" };
       const summary = await toolSaveNote(null);
       return { ok:!/^保存(?:失败|冲突)/.test(summary), tool:"save_note", summary };
     },
