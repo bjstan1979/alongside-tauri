@@ -180,6 +180,17 @@ async function continueToolCalls(ctx,normalized,depth){
       dlogErr("tool", "限流退避后自动重试（第"+attempt+"次）");
       return continueToolCalls(ctx,normalized,depth);
     }
+    else if(/timeout|timed out|响应超时/i.test(String(err.message||'')) && !(ctx.timeoutRetries>=1)){
+      /* 响应头超时：工具已全部执行完毕且结果已在历史里，重发后续模型请求无副作用——
+         自动重试一次（5s 退避），不再把“就差最后一句话”的回合留给用户手点继续。
+         （用户中止已在上文 isGenerationStopped 重抛，不会进到这里。） */
+      ctx.timeoutRetries=(ctx.timeoutRetries??0)+1;
+      const waitUI=ctx.toolUI?.status('模型响应超时，5秒后自动重试（第1/1次）…')||null;
+      try{ await new Promise((resolve,reject)=>{ const t=setTimeout(resolve,5000); ctx.signal?.addEventListener('abort',()=>{clearTimeout(t);reject(ctx.signal.reason);},{once:true}); }); }
+      catch(abortErr){ if(isGenerationStopped(abortErr)) throw abortErr; return; }
+      dlogErr("tool", "响应超时后自动重试后续模型请求");
+      return continueToolCalls(ctx,normalized,depth);
+    }
     else offerToolContinuation(ctx,'工具已执行，后续模型请求未完成：'+friendlyError(err),next=>continueToolCalls(next,normalized,0));
     return;
   }

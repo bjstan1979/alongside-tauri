@@ -20671,6 +20671,23 @@ ${d.content || ""}` };
         }
         dlogErr("tool", "\u9650\u6D41\u9000\u907F\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C" + attempt + "\u6B21\uFF09");
         return continueToolCalls(ctx, normalized, depth);
+      } else if (/timeout|timed out|响应超时/i.test(String(err.message || "")) && !(ctx.timeoutRetries >= 1)) {
+        ctx.timeoutRetries = (ctx.timeoutRetries ?? 0) + 1;
+        const waitUI = ctx.toolUI?.status("\u6A21\u578B\u54CD\u5E94\u8D85\u65F6\uFF0C5\u79D2\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C1/1\u6B21\uFF09\u2026") || null;
+        try {
+          await new Promise((resolve, reject) => {
+            const t2 = setTimeout(resolve, 5e3);
+            ctx.signal?.addEventListener("abort", () => {
+              clearTimeout(t2);
+              reject(ctx.signal.reason);
+            }, { once: true });
+          });
+        } catch (abortErr) {
+          if (isGenerationStopped(abortErr)) throw abortErr;
+          return;
+        }
+        dlogErr("tool", "\u54CD\u5E94\u8D85\u65F6\u540E\u81EA\u52A8\u91CD\u8BD5\u540E\u7EED\u6A21\u578B\u8BF7\u6C42");
+        return continueToolCalls(ctx, normalized, depth);
       } else offerToolContinuation(ctx, "\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u540E\u7EED\u6A21\u578B\u8BF7\u6C42\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), (next) => continueToolCalls(next, normalized, 0));
       return;
     }
@@ -20835,8 +20852,8 @@ ${d.content || ""}` };
       const res = await apiFetch(modelEndpoint(c), {
         method: "POST",
         headers: modelHeaders(c),
-        timeoutMs: 18e4,
-        // 响应头超时；流式正文另有空闲超时
+        /* 响应头超时；流式正文另有空闲超时。慢供应商可在 alongside.cfg 里用 timeoutMs 调大 */
+        timeoutMs: Number(c.timeoutMs) || 18e4,
         signal: requestCtrl.signal,
         body: JSON.stringify({
           model: c.model,

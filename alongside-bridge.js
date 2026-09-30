@@ -910,6 +910,14 @@ function validateModelConfig(input){
     if(typeof input[key]!=='string'||input[key].length>8192)throw new HttpError(400,'模型配置字段无效');
     out[key]=input[key];
   }
+  /* 数值覆盖项：响应头超时（毫秒，慢供应商可调大）与 max_tokens。此前白名单只收字符串，
+     这两项随 legacy 导入/保存时被静默丢弃，页面端永远拿不到。 */
+  for(const key of ['timeoutMs','max_tokens']){
+    if(input[key]===undefined)continue;
+    const n=Number(input[key]);
+    if(!Number.isFinite(n)||n<(key==='timeoutMs'?1000:1)||n>(key==='timeoutMs'?3600000:1000000))throw new HttpError(400,'模型配置字段无效');
+    out[key]=n;
+  }
   if(out.provider!==undefined&&!['openai','antigravity'].includes(out.provider))throw new HttpError(400,'模型接入方式无效');
   if(out.reasoning_effort!==undefined&&!['','low','medium','high'].includes(out.reasoning_effort))throw new HttpError(400,'思考等级无效');
   if(input.compression!==undefined){

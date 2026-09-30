@@ -129,7 +129,8 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const res = await apiFetch(modelEndpoint(c), {
     method: "POST",
     headers: modelHeaders(c),
-    timeoutMs: 180000,   // 响应头超时；流式正文另有空闲超时
+    /* 响应头超时；流式正文另有空闲超时。慢供应商可在 alongside.cfg 里用 timeoutMs 调大 */
+    timeoutMs: Number(c.timeoutMs) || 180000,
     signal: requestCtrl.signal,
     body: JSON.stringify({
       model: c.model,
