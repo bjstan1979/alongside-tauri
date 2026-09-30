@@ -17993,6 +17993,73 @@
     }
   });
 
+  // src/host/layout.js
+  var MIN_W = 460;
+  var DEFAULT_W = 660;
+  var GAP = 16;
+  var capOf = (content) => Math.max(920, Math.min(1360, content * 0.8));
+  function setVars(max, shift) {
+    const root = document.documentElement;
+    root.style.setProperty("--paper-max", Math.round(max) + "px");
+    root.style.setProperty("--paper-shift", Math.round(shift) + "px");
+  }
+  function relayoutPaper() {
+    const root = document.documentElement, page2 = $(".page");
+    if (!page2) {
+      setVars(DEFAULT_W, 0);
+      return;
+    }
+    if (innerWidth < 900) {
+      root.style.removeProperty("--paper-max");
+      root.style.removeProperty("--paper-shift");
+      return;
+    }
+    const pr = page2.getBoundingClientRect(), cs = getComputedStyle(page2);
+    const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
+    const nav = $(".note-page-nav"), rail = 16 + (nav ? nav.offsetWidth : 32) + 8;
+    const cR2 = Math.max(cL + MIN_W, cR - rail);
+    let w = Math.max(MIN_W, Math.min(capOf(cR2 - cL), cR2 - cL));
+    const natC = (cL + cR2) / 2, natLeft = natC - w / 2;
+    let left = natLeft;
+    const bubble2 = $("#bubble");
+    const visible2 = (el2) => el2 && el2.getClientRects().length && !el2.hidden && getComputedStyle(el2).display !== "none";
+    if (visible2(bubble2)) {
+      if (bubble2.getAnimations && bubble2.getAnimations().length) return;
+      const b = bubble2.getBoundingClientRect();
+      const overlapY = Math.min(b.bottom, pr.bottom) - Math.max(b.top, pr.top);
+      if (overlapY > Math.min(160, b.height * 0.4) && b.right > cL && b.left < cR && b.left < left + w + GAP && b.right > left - GAP) {
+        const regs = [[cL, b.left - GAP], [b.right + GAP, cR2]].map((r) => [r[0], Math.min(r[1], cR2)]).map((r) => ({ r, width: r[1] - r[0] })).filter((x) => x.width >= MIN_W).sort((a, b2) => Math.abs((a.r[0] + a.r[1]) / 2 - natC) - Math.abs((b2.r[0] + b2.r[1]) / 2 - natC));
+        if (regs.length) {
+          const [rL, rR] = regs[0].r;
+          w = Math.min(w, rR - rL);
+          left = Math.min(Math.max(natC - w / 2, rL), Math.max(rL, rR - w));
+        }
+      }
+    }
+    const natFullC = (cL + cR) / 2;
+    setVars(w, left - (natFullC - w / 2));
+  }
+  function bindLayout() {
+    let frame = null;
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        relayoutPaper();
+      });
+    };
+    window.addEventListener("resize", schedule);
+    window.addEventListener("load", schedule);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+    document.addEventListener("alongside:reader-open", schedule);
+    document.addEventListener("alongside:reader-closed", schedule);
+    const bubble2 = $("#bubble");
+    if (typeof ResizeObserver === "function" && bubble2) new ResizeObserver(schedule).observe(bubble2);
+    if (typeof MutationObserver === "function" && bubble2) new MutationObserver(schedule).observe(bubble2, { attributes: true, attributeFilter: ["style"] });
+    if (bubble2) bubble2.addEventListener("animationend", schedule);
+    relayoutPaper();
+  }
+
   // src/host/note-pages.js
   async function request3(params2, body2, sub = "") {
     const res = await apiFetch("/api/note-pages" + (sub ? "/" + sub : "") + (params2 ? "?" + new URLSearchParams(params2) : ""), body2 ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body2) } : {});
@@ -18046,7 +18113,14 @@
       if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u7FFB\u9875\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
       if (!await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md))) throw new Error("\u8BE5\u9875\u5DF2\u4FDD\u7559\u5728\u6570\u636E\u5E93\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u3002");
       if (action2 === "create") await writeRevision({ origin: agent ? "agent" : "user", summary: "\u65B0\u5F00\u7B2C " + note.position + " \u9875", tool_name: agent ? "new_page" : void 0, turn_id: agent ? state.activeTurn : void 0 });
-      $("#pmHost")?.animate?.([{ opacity: 0.25, transform: "translateY(12px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180 });
+      {
+        const paper = $("#pmHost");
+        const base2 = paper ? getComputedStyle(paper).transform : "none";
+        const hasBase = base2 && base2 !== "none";
+        const compose = (ty) => hasBase ? base2 + " translateY(" + ty + "px)" : ty ? "translateY(" + ty + "px)" : "none";
+        paper?.animate?.([{ opacity: 0.25, transform: compose(12) }, { opacity: 1, transform: compose(0) }], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180 })?.finished?.then(() => document.dispatchEvent(new Event("alongside:page-settled"))).catch(() => {
+        });
+      }
       $("#pmHost").inert = false;
       window.__alongsidePM?.pmMoveCursorToEnd?.();
       $(".page")?.scrollTo?.({ top: 0, behavior: "instant" });
@@ -18267,18 +18341,47 @@
     return data;
   }
   function bindNotePages() {
+    let lastSample = null, stableRight = null;
     const position = () => {
       const paper = $("#pmHost"), area = $(".page"), nav = $(".note-page-nav");
       if (!paper || !area || !nav) return;
-      const p = paper.getBoundingClientRect(), a = area.getBoundingClientRect();
+      const p = paper.getBoundingClientRect();
+      const jumping = stableRight != null && Math.abs(p.right - stableRight) > 64 && !moving.size && !state.turningPage;
+      const suspended = jumping && ++suspendFrames < 40 || state.turningPage;
+      if (suspended) {
+        if (!state.turningPage && !moving.size) {
+          lastSample = true;
+          requestAnimationFrame(() => {
+            if (lastSample) position();
+          });
+        }
+        return;
+      }
+      suspendFrames = 0;
+      stableRight = p.right;
+      lastSample = false;
+      const a = area.getBoundingClientRect();
       const left = Math.min(innerWidth - nav.offsetWidth - 8, p.right + 8);
       nav.style.left = Math.max(0, left) + "px";
       nav.style.right = "auto";
       nav.style.top = (Math.max(p.top, a.top) + Math.min(p.bottom, a.bottom)) / 2 + "px";
     };
+    let suspendFrames = 0;
+    const settle = () => {
+      if (lastSample) {
+        lastSample = null;
+        position();
+      }
+    };
     const observer = new ResizeObserver(position);
-    observer.observe($(".page"));
-    let trackedPaper = null, frame = 0;
+    const watchArea = () => {
+      const area = $(".page");
+      if (!area || area === trackedArea) return;
+      if (trackedArea) observer.unobserve(trackedArea);
+      trackedArea = area;
+      observer.observe(area);
+    };
+    let trackedArea = null, trackedPaper = null, frame = 0;
     const moving = /* @__PURE__ */ new Set();
     const follow = () => {
       frame = 0;
@@ -18292,7 +18395,7 @@
         if (!frame) frame = requestAnimationFrame(follow);
       } else {
         moving.delete(e.propertyName);
-        position();
+        settle();
       }
     };
     const watchPaper = () => {
@@ -18308,9 +18411,17 @@
       for (const type of ["transitionrun", "transitionend", "transitioncancel"]) paper.addEventListener(type, onPaperTransition);
       position();
     };
-    window.addEventListener("alongside:ready", watchPaper);
+    window.addEventListener("alongside:ready", () => {
+      watchPaper();
+      try {
+        relayoutPaper();
+      } catch (e) {
+      }
+      settle();
+    });
     new MutationObserver(position).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     watchPaper();
+    watchArea();
     $(".page").addEventListener("scroll", position, { passive: true });
     window.addEventListener("resize", position);
     position();
@@ -18346,6 +18457,11 @@
     };
     document.addEventListener("alongside:page", () => {
       renderPageNav();
+      watchArea();
+      position();
+    });
+    document.addEventListener("alongside:page-settled", () => {
+      settle();
       position();
     });
     window.addEventListener("alongside:ready", renderPageNav);
@@ -21350,73 +21466,6 @@ ${d.content || ""}` };
       return send;
     }
   });
-
-  // src/host/layout.js
-  var MIN_W = 460;
-  var DEFAULT_W = 660;
-  var GAP = 16;
-  var capOf = (content) => Math.max(920, Math.min(1360, content * 0.8));
-  function setVars(max, shift) {
-    const root = document.documentElement;
-    root.style.setProperty("--paper-max", Math.round(max) + "px");
-    root.style.setProperty("--paper-shift", Math.round(shift) + "px");
-  }
-  function relayoutPaper() {
-    const root = document.documentElement, page2 = $(".page");
-    if (!page2) {
-      setVars(DEFAULT_W, 0);
-      return;
-    }
-    if (innerWidth < 900) {
-      root.style.removeProperty("--paper-max");
-      root.style.removeProperty("--paper-shift");
-      return;
-    }
-    const pr = page2.getBoundingClientRect(), cs = getComputedStyle(page2);
-    const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
-    const nav = $(".note-page-nav"), rail = 16 + (nav ? nav.offsetWidth : 32) + 8;
-    const cR2 = Math.max(cL + MIN_W, cR - rail);
-    let w = Math.max(MIN_W, Math.min(capOf(cR2 - cL), cR2 - cL));
-    const natC = (cL + cR2) / 2, natLeft = natC - w / 2;
-    let left = natLeft;
-    const bubble2 = $("#bubble");
-    const visible2 = (el2) => el2 && el2.getClientRects().length && !el2.hidden && getComputedStyle(el2).display !== "none";
-    if (visible2(bubble2)) {
-      if (bubble2.getAnimations && bubble2.getAnimations().length) return;
-      const b = bubble2.getBoundingClientRect();
-      const overlapY = Math.min(b.bottom, pr.bottom) - Math.max(b.top, pr.top);
-      if (overlapY > Math.min(160, b.height * 0.4) && b.right > cL && b.left < cR && b.left < left + w + GAP && b.right > left - GAP) {
-        const regs = [[cL, b.left - GAP], [b.right + GAP, cR2]].map((r) => [r[0], Math.min(r[1], cR2)]).map((r) => ({ r, width: r[1] - r[0] })).filter((x) => x.width >= MIN_W).sort((a, b2) => Math.abs((a.r[0] + a.r[1]) / 2 - natC) - Math.abs((b2.r[0] + b2.r[1]) / 2 - natC));
-        if (regs.length) {
-          const [rL, rR] = regs[0].r;
-          w = Math.min(w, rR - rL);
-          left = Math.min(Math.max(natC - w / 2, rL), Math.max(rL, rR - w));
-        }
-      }
-    }
-    const natFullC = (cL + cR) / 2;
-    setVars(w, left - (natFullC - w / 2));
-  }
-  function bindLayout() {
-    let frame = null;
-    const schedule = () => {
-      if (frame !== null) return;
-      frame = requestAnimationFrame(() => {
-        frame = null;
-        relayoutPaper();
-      });
-    };
-    window.addEventListener("resize", schedule);
-    window.addEventListener("load", schedule);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
-    document.addEventListener("alongside:reader-open", schedule);
-    document.addEventListener("alongside:reader-closed", schedule);
-    const bubble2 = $("#bubble");
-    if (typeof ResizeObserver === "function" && bubble2) new ResizeObserver(schedule).observe(bubble2);
-    if (typeof MutationObserver === "function" && bubble2) new MutationObserver(schedule).observe(bubble2, { attributes: true, attributeFilter: ["style"] });
-    if (bubble2) bubble2.addEventListener("animationend", schedule);
-    relayoutPaper();
-  }
 
   // src/host/bubble.js
   var materialPlacement = null;

@@ -1,4 +1,5 @@
 import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
+import { relayoutPaper } from './layout.js';
 import {$,askConfirm,showToast} from './dom.js';
 import {state,workspaceScope} from './state.js';
 import {activeProposal,requestBarConfirm} from './proposals.js';
@@ -47,7 +48,17 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
     if(!scope.current())throw new Error('笔记已变化，翻页结果未载入，请重新打开笔记核对。');
     if(!await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md)))throw new Error('该页已保留在数据库，编辑器未能载入，请重新打开笔记。');
     if(action==='create')await writeRevision({origin:agent?'agent':'user',summary:'新开第 '+note.position+' 页',tool_name:agent?'new_page':undefined,turn_id:agent?state.activeTurn:undefined});
-    $('#pmHost')?.animate?.([{opacity:.25,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:180});
+    /* 入场动画不得覆盖 #pmHost 的基准 transform（translateX(--paper-shift)）：
+       WAAPI 默认 composite:replace 会把气泡让位平移动画期间抹掉，纸面右弹 ~190px，
+       翻页箭头贴上弹开位置；动画结束纸面弹回而箭头无人纠正——连续翻页时箭头漂进正文。
+       关键帧用当前实际 transform 做底，只叠加入场位移。 */
+    {
+      const paper=$('#pmHost');
+      const base=paper?getComputedStyle(paper).transform:'none';
+      const hasBase=base&&base!=='none';
+      const compose=ty=>hasBase?base+' translateY('+ty+'px)':(ty?'translateY('+ty+'px)':'none');
+      paper?.animate?.([{opacity:.25,transform:compose(12)},{opacity:1,transform:compose(0)}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:180})?.finished?.then(()=>document.dispatchEvent(new Event('alongside:page-settled'))).catch(()=>{});
+    }
     $('#pmHost').inert=false;window.__alongsidePM?.pmMoveCursorToEnd?.();
     /* 只滚 .page 自身、并把文档滚回顶部：scrollIntoView 会级联滚动所有可滚祖先——包括 overflow:hidden 的文档
        （#backlinks 排在视口高的 .page 之后，文档存在隐藏溢出）。级联滚动会把顶栏滚出视口、
@@ -207,16 +218,33 @@ export async function noteMarkdownPages(){
   return data;
 }
 export function bindNotePages(){
+  let lastSample=null,stableRight=null;
   const position=()=>{
     const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper||!area||!nav)return;
-    const p=paper.getBoundingClientRect(),a=area.getBoundingClientRect();
+    const p=paper.getBoundingClientRect();
+    /* 翻页/重挂窗口的尺寸读数不可信：#pmHost 刚清空时按 max-width 撑满（实测 right 瞬移 ~200px），
+       内容落地后缩回。翻页/过渡期只挂起；此外还有一道突变闸：纸面右缘不可能瞬时大跳，
+       突变读数按中间态挂起，等下一帧复核，稳定后由 transitionend/ready/动画收尾统一写入。
+       挂起期间每帧复核，最多 40 帧（~660ms）后放行当前值，避免极端情况下永远不更新。 */
+    /* CSS transition（moving）= 合法平移，照常跟随（纸面过渡期间导航逐帧贴住是既有行为）；
+       只拦“无过渡解释的瞬跳”——翻页重挂瞬间内容清空、纸面短暂失去 --paper-shift 或按
+       max-width 撑满的中间态读数。突变时挂起等下一帧复核，至多 40 帧（~660ms）后放行。 */
+    const jumping=stableRight!=null&&Math.abs(p.right-stableRight)>64&&!moving.size&&!state.turningPage;
+    const suspended=(jumping&&++suspendFrames<40)||state.turningPage;
+    if(suspended){if(!state.turningPage&&!moving.size){lastSample=true;requestAnimationFrame(()=>{if(lastSample)position();});}return;}
+    suspendFrames=0;stableRight=p.right;lastSample=false;
+    const a=area.getBoundingClientRect();
     // The rail belongs to the visible paper, not the wider scrolling viewport.
     const left=Math.min(innerWidth-nav.offsetWidth-8,p.right+8);
     nav.style.left=Math.max(0,left)+'px';nav.style.right='auto';
     nav.style.top=(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2+'px';
   };
-  const observer=new ResizeObserver(position);observer.observe($('.page'));
-  let trackedPaper=null,frame=0;
+  let suspendFrames=0;const settle=()=>{if(lastSample){lastSample=null;position();}};
+  /* 翻页/加载笔记会整体重建文档（旧 .page 被 DOM 替换）；ResizeObserver 必须改盯新节点，
+     否则新页后续变高（图片/字体到达）无人通知，箭头停在旧坐标上漂进正文区。 */
+  const observer=new ResizeObserver(position);
+  const watchArea=()=>{const area=$('.page');if(!area||area===trackedArea)return;if(trackedArea)observer.unobserve(trackedArea);trackedArea=area;observer.observe(area);};
+  let trackedArea=null,trackedPaper=null,frame=0;
   const moving=new Set();
   const follow=()=>{frame=0;position();if(moving.size)frame=requestAnimationFrame(follow);};
   const onPaperTransition=e=>{
@@ -226,7 +254,7 @@ export function bindNotePages(){
       if(!frame)frame=requestAnimationFrame(follow);
     }else{
       moving.delete(e.propertyName);
-      position();
+      settle();
     }
   };
   const watchPaper=()=>{
@@ -237,10 +265,19 @@ export function bindNotePages(){
     for(const type of ['transitionrun','transitionend','transitioncancel'])paper.addEventListener(type,onPaperTransition);
     position();
   };
-  window.addEventListener('alongside:ready',watchPaper);
+  /* 重挂说明：翻页/加载笔记只重建 #pmHost 内部（宿主节点不变），resize observer 拿不到“同节点但内容重建”的信号；
+     每次落地（alongside:ready）都必须补一次定位，否则箭头停在重建前的坐标上，
+     直到用户下一次滚动才纠正（用户所见：连续翻页时箭头漂进正文区）。 */
+  window.addEventListener('alongside:ready',()=>{
+    watchPaper();
+    /* 重挂瞬间纸面内容为空，relayoutPaper 若在宽态定格（--paper-max 被放大），
+       箭头会贴着宽纸停住、内容落地后不再纠正——每次文档重建后必须重算纸面布局。 */
+    try{relayoutPaper();}catch(e){}
+    settle();
+  });
   // --paper-shift changes the visual edge without resizing the editor; a style change must also reposition the rail.
   new MutationObserver(position).observe(document.documentElement,{attributes:true,attributeFilter:['style']});
-  watchPaper();
+  watchPaper();watchArea();
   $('.page').addEventListener('scroll',position,{passive:true});window.addEventListener('resize',position);position();
   const click=direction=>async()=>{try{const i=state.pageList.findIndex(p=>p.page_id===state.pageId),target=state.pageList[i+direction];await turnNotePage(target?'open':'create',target?.page_id);}catch(e){showToast(e.message);}};
   $('#notePagePrevious').onclick=click(-1);$('#notePageNext').onclick=click(1);
@@ -256,6 +293,10 @@ export function bindNotePages(){
     }catch(e){showToast(e.message);}
   };
   $('#pageJumpSelect').onchange=e=>{const id=e.target.value;if(id&&id!==state.pageId)turnNotePage('open',id).catch(err=>showToast(err.message));};
-  document.addEventListener('alongside:page',()=>{renderPageNav();position();});window.addEventListener('alongside:ready',renderPageNav);document.addEventListener('alongside:locale',renderPageNav);renderPageNav();
+  /* 翻页落地后文档仍在布局（入场动画 180ms + 高度收敛）：动画结束事件再定点一次，
+     消除按入场中塌缩高度算出的垂直中心偏差。 */
+  document.addEventListener('alongside:page',()=>{renderPageNav();watchArea();position();});
+  document.addEventListener('alongside:page-settled',()=>{settle();position();});
+  window.addEventListener('alongside:ready',renderPageNav);document.addEventListener('alongside:locale',renderPageNav);renderPageNav();
 }
 if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get turnNotePage(){return turnNotePage;},get readNotePage(){return readNotePage;},get wholeNoteMarkdown(){return wholeNoteMarkdown;},get reorderNotePages(){return reorderNotePages;},get deleteNotePage(){return deleteNotePage;}});
