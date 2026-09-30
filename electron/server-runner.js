@@ -9,11 +9,14 @@ const path = require('node:path');
 
 /* 选一个本机可绑定的端口：优先 preferred，被占用则顺延 9 个，再不行交给内核分配。 */
 function freePort(preferred){
+  /* 顺延上限 8796：浏览器伴随（后台/弹窗）只在 8787–8796 内探测；桌面默认 8789，
+     顺延 8790–8796 都可被找到；再全占用则交系统分配（旧有兑底，属极端情形）。 */
+  const cap = preferred && preferred <= 8796 ? 8796 : Infinity;
   return new Promise((resolve, reject) => {
     const attempt = p => {
       const s = net.createServer();
       s.once('error', () => {
-        if(preferred && p >= preferred && p < preferred + 10) attempt(p + 1);
+        if(preferred && p >= preferred && p < preferred + 10 && p + 1 <= cap) attempt(p + 1);
         else if(preferred) attempt(0);
         else reject(new Error('no free port'));
       });
@@ -34,7 +37,13 @@ async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8787
   try{fs.mkdirSync(dataDir, { recursive: true });const probe=path.join(dataDir,'.write-check-'+process.pid+'-'+Date.now());fs.writeFileSync(probe,'',{flag:'wx'});fs.unlinkSync(probe);}
   catch{throw new Error('数据目录不可写，请将便携版移到可写的本地文件夹后重试：'+dataDir);}
   const chosen = await freePort(port);
-  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ALONGSIDE_HOST: host, ALONGSIDE_DATA_DIR: dataDir, ALONGSIDE_INSTANCE_NAME: '桌面版' };
+  /* 选端口说明：默认 8789 而不是与 WSL 服务相同的 8787。WSL2 mirrored 网络下，
+     WSL 内监听 0.0.0.0:8787 的服务会“影子”占据 Windows 侧 127.0.0.1:8787，
+     导致桌面桥随 WSL 是否运行而在 8787/8788 之间漂移——localStorage 按 origin
+     （含端口）隔离，漂移会让每个端口各存一份笔记草稿，出现“打开旧笔记、保存 404”。
+     8789 既避开 WSL（8787/8443），也避开旧版桌面残留（8787/8788），且仍在
+     浏览器扩展 8787–8796 的探测范围内。顺延范围 8790–8798。 */
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ALONGSIDE_HOST: host, ALONGSIDE_DATA_DIR: dataDir, ALONGSIDE_INSTANCE_NAME: '桌面版', ALONGSIDE_STRICT_PORT: '1' };
   delete env.NODE_OPTIONS; /* 用户环境的 NODE_OPTIONS 可能带 Electron 不兼容的开关，纯 Node 子进程不需要它 */
   const child = spawn(process.execPath, [script, String(chosen)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let stderrTail = '';

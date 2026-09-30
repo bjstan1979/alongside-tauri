@@ -9,6 +9,16 @@ function readCurrentNoteEnvelope(){
   }catch(e){ return null; }
 }
 
+/* 丢弃本地笔记身份与旧版缓存：用于信封指向的笔记/页不属于当前库时（典型：桌面端口
+   在 8787/8788 间漂移后，本地草稿来自另一份桥接库），避免每次启动都重复错绑。 */
+export function clearCurrentNoteEnvelope(){
+  try{
+    localStorage.removeItem(CURRENT_NOTE_KEY);
+    localStorage.removeItem("alongside.note");
+    localStorage.removeItem("alongside.session");
+  }catch(e){ /* 隐私模式等场景写入/删除失败不阻塞启动 */ }
+}
+
 // getRandomValues is available on LAN HTTP too; randomUUID requires a secure context.
 function createClientId(){
   const bytes = new Uint8Array(16);

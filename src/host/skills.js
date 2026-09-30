@@ -47,6 +47,17 @@ export async function loadSkillLibrary(runtime){
   box.replaceChildren(el('p','materials-help',t('正在读取技能库…')));
   try{
     const d=await request('?'+new URLSearchParams({note_uid:uid,...(runtime?{runtime}:{})}));if(!current())return;
+    if(d.environment_error){
+      /* 环境不可达（如 WSL 未运行）：仍渲染运行环境切换，保证能切回本机，而不是只剩错误文本。 */
+      box.replaceChildren(el('h3','skill-heading',t('给这位陪伴者的技能')),el('p','materials-help',d.environment_error));
+      const settings=el('div','skill-settings'),runtimeLabel=el('label','',t('运行环境')),runtimeSelect=el('select');
+      runtimeSelect.id='skillRuntime';runtimeLabel.htmlFor=runtimeSelect.id;
+      for(const v of (d.runtimes||['native']))runtimeSelect.add(new Option(v==='wsl'?t('WSL（Linux 技能）'):t('本机'),v));runtimeSelect.value=d.runtime;
+      runtimeSelect.addEventListener('change',()=>loadSkillLibrary(runtimeSelect.value));
+      settings.append(runtimeLabel,runtimeSelect);
+      box.append(settings,el('p','materials-help',t('当前运行环境不可用。切换运行环境后重新读取；本机环境无需 WSL。')),button(t('重新读取'),()=>loadSkillLibrary()));
+      return;
+    }
     box.replaceChildren(el('h3','skill-heading',t('给这位陪伴者的技能')),el('p','materials-help',t('勾选后，陪伴者可以按需阅读技能，并调用它要求的命令。每位陪伴者分别设置。')));
     const enabled=new Set(d.runtime===d.config.runtime?d.config.enabled:[]),form=el('form','skill-form'),settings=el('div','skill-settings');
     const runtimeLabel=el('label','',t('运行环境')),runtimeSelect=el('select');runtimeSelect.id='skillRuntime';runtimeLabel.htmlFor=runtimeSelect.id;

@@ -1802,8 +1802,12 @@ const listeners = [];
 if(tlsOptions) listeners.push({server:https.createServer(tlsOptions, handleRequest), protocol:'https', port:httpsPort});
 if(!HTTP_DISABLED) listeners.push({server:http.createServer(handleRequest), protocol:'http', port:PORT});
 for(const {server, protocol, port} of listeners){
-  // HTTP 端口自适应：被占用（EADDRINUSE）时顺延到下一个端口；HTTPS 保持原行为
-  const maxPortAttempts = protocol === 'http' ? (parseInt(process.env.ALONGSIDE_PORT_ATTEMPTS, 10) || 10) : 1;
+  // HTTP 端口自适应：被占用（EADDRINUSE）时顺延到下一个端口；HTTPS 保持原行为。
+  // ALONGSIDE_STRICT_PORT=1（桌面 server-runner 注入）时禁止顺延：选好的端口绑定失败
+  // 就直接退出，避免静默漂到别的端口后、就绪探针被同端口上的其它服务（如 WSL
+  // mirrored 网络里的同名服务）代答，造成桌面窗口连到另一个实例的库。
+  const STRICT_PORT = process.env.ALONGSIDE_STRICT_PORT === '1';
+  const maxPortAttempts = protocol === 'http' && !STRICT_PORT ? (parseInt(process.env.ALONGSIDE_PORT_ATTEMPTS, 10) || 10) : 0;
   let portAttempt = 1;
   const tryListen = p => {
     server.once('error', err => {

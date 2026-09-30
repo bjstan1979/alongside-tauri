@@ -8,7 +8,7 @@
 | --- | --- |
 | 程序目录 | `%LOCALAPPDATA%\Programs\alongside`（只读使用，NSIS 用户级安装，无需管理员） |
 | 数据目录 | `%APPDATA%\alongside`（`alongside.db`、`.alongside-token`、`images\`、`.alongside-backups\`、`bridge.log`） |
-| 监听地址 | `127.0.0.1`，端口优先 8787，被占用则顺延至 8788–8796，仍冲突交给系统分配（不触发 Windows 防火墙弹窗） |
+| 监听地址 | `127.0.0.1`，端口优先 8789（避开 WSL 服务的 8787：WSL2 mirrored 网络下 WSL 内监听 8787 会“影子”占据 Windows 侧同端口，导致桌面端口随 WSL 启停漂移、localStorage 按端口分裂），被占用则顺延至 8790–8796（保持在浏览器伴随探测范围内），仍冲突交给系统分配（不触发 Windows 防火墙弹窗）。选定端口绑定失败时进程直接报错退出（严格端口模式），不再静默漂移 |
 | 令牌 | 首启自动生成于数据目录，经 preload 自动写入页面 localStorage，另有请求头兜底注入——无需手动粘贴 |
 | 单实例 | 重复启动会聚焦已有窗口 |
 | 卸载/升级 | 只动程序目录，数据目录永不删除（`deleteAppDataOnUninstall: false`） |
@@ -45,7 +45,7 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 2. 备份：把 `resources\server\` 下将被替换的文件拷到 `desktop-dist\patch-backup-<时间戳>\`。
 3. 同步：把仓库里同名文件（构建产物须先 `npm run build`）拷入 `resources\server\`；`vendor\`、`bn-assets\` 一般不变。
 4. 校验：对每个替换文件做 `md5sum` 比对，避免 9P 文件系统拷贝截断。
-5. 启动应用，看 `%APPDATA%\alongside\bridge.log` 的启动行，并 `curl http://127.0.0.1:8787/alongside-notes.html`（端口被占时应用顺延 8788–8796）验证新页面已下发。
+5. 启动应用，看 `%APPDATA%\alongside\bridge.log` 的启动行，并 `curl http://127.0.0.1:8789/alongside-notes.html`（端口被占时应用顺延 8790–8796）验证新页面已下发。
 
 热补丁不更新「关于」里的版本号（它在 asar 内）；之后任何时候运行新版 Setup 都会无损升级并校正版本。
 
@@ -73,6 +73,8 @@ npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本
 - 启动失败会弹窗并给出日志路径；常见原因是端口被占用（应用会自动顺延，无需处理）或杀毒软件拦截未签名 exe。
 - 安装包未做代码签名，SmartScreen 首次运行会提示“仍要运行”；介意的话自行用自签证书对 `desktop-dist/` 产物签名。
 - 回归测试：`npm run test:desktop`（纯 Node，验证数据目录分离、旧行为不回归、备份 worker 路径、启动器握手）。
+- **打开旧笔记且保存 404（“笔记页不存在”）**：历史上由端口漂移引起——同一浏览器/桌面曾在另一份桥接库（另一端口或 WSL 侧实例）打开笔记，本地草稿信封指向那份库的 note_uid。现已双保险：默认端口 8789 + 严格端口模式消除漂移；启动检测到信封指向的笔记/页不在当前库时自动丢弃外来草稿、改开库内最近笔记并修复会话指针（会弹提示“本地草稿指向的笔记不在此工作区…”）。保存阶段如再退到 404，也会提示刷新自愈而非静默失败。回归：`npm run test:pages`（docs/regression-foreign-envelope.js）。
+- **技能库无法加载（WSL 已停）**：若技能运行环境此前设为 WSL，WSL 停止后 `/api/skills` 不再整体失败；面板会显示环境错误，同时保留“运行环境”下拉，可切回“本机”重新读取。回归：`npm run test:skills`（docs/regression-skills-offline.js）。
 
 
 ## 搜索运行时构建与新机检查（2026-09-28）

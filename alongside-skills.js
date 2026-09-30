@@ -222,8 +222,12 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     if(status==='queued')try{await start(load(USER,b.note_uid,id));}catch(e){db.prepare("UPDATE skill_runs SET status='failed',stderr=?,finished_at=? WHERE id=?").run(e.status?e.message:'未启动',now(),id);throw e;}
     return {ok:true,...view(load(USER,b.note_uid,id)),message:status==='pending'?'等待用户在命令工具中确认，尚未执行。':'已启动，请用 command_status 查询结果。'};
   });
-  reg('GET','',async({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);const c=config(USER,uid),runtime=u.searchParams.get('runtime')||c.runtime,env=await environment(runtime,uid);
-    return {config:c,skills:catalog(env),runtime,platform,skill_root:env.logicalRoot,skill_roots:env.skillRoots||[env.logicalRoot],portable_cli:env.runtime==='native'?portableCli:'',workspace:env.logicalWorkspace,runtimes:platform==='win32'?['native','wsl']:['native'],notice:'命令以当前系统用户权限运行，可访问其文件和网络。独立工作目录不是系统沙箱。'};
+  reg('GET','',async({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);const c=config(USER,uid),runtime=u.searchParams.get('runtime')||c.runtime,runtimes=platform==='win32'?['native','wsl']:['native'];
+    let env;try{env=await environment(runtime,uid);}catch(e){
+      /* 运行环境不可达（如 WSL 未启动）时不再让整个技能库请求 409：仍返回配置与
+         可切换的运行环境列表，前端据此渲染“切回本机”的入口；技能列表为空并附原因。 */
+      return {config:c,skills:[],runtime,platform,skill_root:'',skill_roots:[],portable_cli:'',workspace:'',runtimes,environment_error:e.status?e.message:'技能运行环境不可用，请重试。',notice:'命令以当前系统用户权限运行，可访问其文件和网络。独立工作目录不是系统沙箱。'};}
+    return {config:c,skills:catalog(env),runtime,platform,skill_root:env.logicalRoot,skill_roots:env.skillRoots||[env.logicalRoot],portable_cli:env.runtime==='native'?portableCli:'',workspace:env.logicalWorkspace,runtimes,notice:'命令以当前系统用户权限运行，可访问其文件和网络。独立工作目录不是系统沙箱。'};
   });
   reg('POST','',async({USER,req})=>{admin(USER);const b=await body(req);owner(USER,b.note_uid);const env=await environment(b.runtime,b.note_uid),ids=catalog(env).map(s=>s.id),c=config(USER,b.note_uid);
     if(!['ask','auto','disabled'].includes(b.policy)||!Array.isArray(b.enabled)||b.enabled.length>100||b.enabled.some(id=>!ids.includes(id)))bad('技能设置无效。');

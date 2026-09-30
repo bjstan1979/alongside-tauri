@@ -1073,4 +1073,7 @@ export const EN = {
   "选择下方陪伴方式，或自己填写": "Pick a style below, or write your own",
   "用于本地 tvly CLI 的搜索和网页提取": "Used by the local tvly CLI for search and page fetch",
   "eyJ...或 sk-...": "eyJ… or sk-…",
+  "本地草稿指向的笔记不在此工作区，已改为打开库内最近的笔记。": "The local draft pointed to a note outside this workspace; opened the most recent note in this library instead.",
+  "此笔记或此页已不在此工作区（可能来自另一份库，或已被删除）。刷新页面会自动改开库内笔记。": "This note or page no longer exists in this workspace (from another library, or deleted). Refreshing the page will open a note from this library.",
+  "当前运行环境不可用。切换运行环境后重新读取；本机环境无需 WSL。": "The selected runtime is unavailable. Switch the runtime and reload; the local runtime does not need WSL.",
 };

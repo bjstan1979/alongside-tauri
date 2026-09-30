@@ -2739,6 +2739,14 @@
       return null;
     }
   }
+  function clearCurrentNoteEnvelope() {
+    try {
+      localStorage.removeItem(CURRENT_NOTE_KEY);
+      localStorage.removeItem("alongside.note");
+      localStorage.removeItem("alongside.session");
+    } catch (e) {
+    }
+  }
   function createClientId() {
     const bytes = new Uint8Array(16);
     globalThis.crypto.getRandomValues(bytes);
@@ -4023,7 +4031,10 @@
     "\u586B\u5199\u670D\u52A1\u63D0\u4F9B\u7684\u6A21\u578B ID": "Enter the model ID from your provider",
     "\u9009\u62E9\u4E0B\u65B9\u966A\u4F34\u65B9\u5F0F\uFF0C\u6216\u81EA\u5DF1\u586B\u5199": "Pick a style below, or write your own",
     "\u7528\u4E8E\u672C\u5730 tvly CLI \u7684\u641C\u7D22\u548C\u7F51\u9875\u63D0\u53D6": "Used by the local tvly CLI for search and page fetch",
-    "eyJ...\u6216 sk-...": "eyJ\u2026 or sk-\u2026"
+    "eyJ...\u6216 sk-...": "eyJ\u2026 or sk-\u2026",
+    "\u672C\u5730\u8349\u7A3F\u6307\u5411\u7684\u7B14\u8BB0\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF0C\u5DF2\u6539\u4E3A\u6253\u5F00\u5E93\u5185\u6700\u8FD1\u7684\u7B14\u8BB0\u3002": "The local draft pointed to a note outside this workspace; opened the most recent note in this library instead.",
+    "\u6B64\u7B14\u8BB0\u6216\u6B64\u9875\u5DF2\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF08\u53EF\u80FD\u6765\u81EA\u53E6\u4E00\u4EFD\u5E93\uFF0C\u6216\u5DF2\u88AB\u5220\u9664\uFF09\u3002\u5237\u65B0\u9875\u9762\u4F1A\u81EA\u52A8\u6539\u5F00\u5E93\u5185\u7B14\u8BB0\u3002": "This note or page no longer exists in this workspace (from another library, or deleted). Refreshing the page will open a note from this library.",
+    "\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u53EF\u7528\u3002\u5207\u6362\u8FD0\u884C\u73AF\u5883\u540E\u91CD\u65B0\u8BFB\u53D6\uFF1B\u672C\u673A\u73AF\u5883\u65E0\u9700 WSL\u3002": "The selected runtime is unavailable. Switch the runtime and reload; the local runtime does not need WSL."
   };
 
   // src/host/i18n.js
@@ -18985,6 +18996,18 @@ ${md2}
     try {
       const d = await request5("?" + new URLSearchParams({ note_uid: uid, ...runtime ? { runtime } : {} }));
       if (!current5()) return;
+      if (d.environment_error) {
+        box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", d.environment_error));
+        const settings4 = el("div", "skill-settings"), runtimeLabel2 = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect2 = el("select");
+        runtimeSelect2.id = "skillRuntime";
+        runtimeLabel2.htmlFor = runtimeSelect2.id;
+        for (const v of d.runtimes || ["native"]) runtimeSelect2.add(new Option(v === "wsl" ? t("WSL\uFF08Linux \u6280\u80FD\uFF09") : t("\u672C\u673A"), v));
+        runtimeSelect2.value = d.runtime;
+        runtimeSelect2.addEventListener("change", () => loadSkillLibrary(runtimeSelect2.value));
+        settings4.append(runtimeLabel2, runtimeSelect2);
+        box.append(settings4, el("p", "materials-help", t("\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u53EF\u7528\u3002\u5207\u6362\u8FD0\u884C\u73AF\u5883\u540E\u91CD\u65B0\u8BFB\u53D6\uFF1B\u672C\u673A\u73AF\u5883\u65E0\u9700 WSL\u3002")), button(t("\u91CD\u65B0\u8BFB\u53D6"), () => loadSkillLibrary()));
+        return;
+      }
       box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", t("\u52FE\u9009\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4EE5\u6309\u9700\u9605\u8BFB\u6280\u80FD\uFF0C\u5E76\u8C03\u7528\u5B83\u8981\u6C42\u7684\u547D\u4EE4\u3002\u6BCF\u4F4D\u966A\u4F34\u8005\u5206\u522B\u8BBE\u7F6E\u3002")));
       const enabled = new Set(d.runtime === d.config.runtime ? d.config.enabled : []), form = el("form", "skill-form"), settings3 = el("div", "skill-settings");
       const runtimeLabel = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect = el("select");
@@ -22248,6 +22271,7 @@ ${d.content || ""}` };
         })
       });
       if (res.status === 409) return fail("\u4FDD\u5B58\u51B2\u7A81\uFF1Anote_uid=" + snapshot2.noteUid + " \u5DF2\u5728\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\uFF0C\u8BF7\u5148\u5237\u65B0\u5E76\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002", "conflict");
+      if (res.status === 404) return fail(t("\u6B64\u7B14\u8BB0\u6216\u6B64\u9875\u5DF2\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF08\u53EF\u80FD\u6765\u81EA\u53E6\u4E00\u4EFD\u5E93\uFF0C\u6216\u5DF2\u88AB\u5220\u9664\uFF09\u3002\u5237\u65B0\u9875\u9762\u4F1A\u81EA\u52A8\u6539\u5F00\u5E93\u5185\u7B14\u8BB0\u3002"));
       if (!res.ok) return fail("\u4FDD\u5B58\u5931\u8D25\uFF1AHTTP " + res.status);
       const data = await res.json();
       const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state.noteUid && snapshot2.pageId === state.pageId && snapshot2.scope.docEpoch === state.docEpoch && (state.session === snapshot2.session || state.session === data.session);
@@ -25229,56 +25253,94 @@ ${d.content || ""}` };
       else if (local) setSession(local);
     }
   }
+  async function pointServerAt(note) {
+    try {
+      await apiFetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set", session: note.session, note_uid: note.note_uid }) });
+    } catch (e) {
+    }
+  }
   async function restoreWorkspaceForSession() {
     const scope = workspaceScope.capture();
-    try {
-      const envelope = readCurrentNoteEnvelope();
-      const res = await apiFetch("/api/notes/get", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(state.noteUid ? { note_uid: state.noteUid, ...envelope?.noteUid === state.noteUid ? { page_id: envelope.pageId || "page-1" } : {} } : { session: state.session })
-      });
-      if (!res.ok) return false;
-      const { note } = await res.json();
-      if (!note || !scope.current()) return false;
-      let dbDocument;
+    const envelope = readCurrentNoteEnvelope();
+    const applyNote = async (noteUid, pageId, { fresh = false } = {}) => {
       try {
-        dbDocument = noteDocument(note);
+        const res = await apiFetch("/api/notes/get", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(noteUid ? { note_uid: noteUid, ...pageId ? { page_id: pageId } : {} } : { session: state.session })
+        });
+        if (!res.ok) {
+          const out = await res.json().catch(() => ({}));
+          return { ok: false, status: res.status, error: out.error || "" };
+        }
+        const { note } = await res.json();
+        if (!note || !scope.current()) return { ok: false, status: 0, error: "" };
+        let dbDocument;
+        try {
+          dbDocument = noteDocument(note);
+        } catch (e) {
+          state.persistenceBlocked = "\u6570\u636E\u5E93\u6587\u6863\u683C\u5F0F\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u8BF7\u66F4\u65B0\u7F16\u8F91\u5668\u540E\u91CD\u65B0\u6253\u5F00\uFF0C\u672A\u8986\u76D6\u539F\u6570\u636E\u3002";
+          throw e;
+        }
+        state.noteUid = note.note_uid;
+        state.noteId = note.id;
+        state.noteVersion = note.version || 1;
+        acceptPageIdentity(note);
+        setSession(note.session);
+        const localHtml = envelope?.html ?? localStorage.getItem("alongside.note");
+        const dbHtml = note.content_md ? mdToNoteHTMLSafe(note.content_md) : note.content_html || "";
+        const norm = (h) => (h || "").replace(/\s+/g, " ").replace(/ data-block-id="[^"]*"/g, "").trim();
+        const localMd = typeof envelope?.md === "string" ? envelope.md : null;
+        const dbMd = note.content_md || "";
+        const differ = envelope?.document && dbDocument ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument) : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
+        if (!fresh && localHtml && dbHtml && differ) {
+          dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + note.title + " \u672C\u5730=" + NOTE_NAME);
+          state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
+          state.workspaceConflict = true;
+          setSavePhase("conflict", t("\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002"));
+          setTimeout(() => {
+            if (!state._conflictPending) return;
+            showWorkspaceConflict();
+          }, 1500);
+          return { ok: false, status: 0, error: "conflict-pending" };
+        }
+        await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "\u6062\u590D\u4F1A\u8BDD\u5DE5\u4F5C\u533A", dbDocument);
+        persistCurrentWorkspace(workspaceHTML());
+        setSavePhase("synced");
+        updateWatch();
+        return { ok: true, note };
       } catch (e) {
-        state.persistenceBlocked = "\u6570\u636E\u5E93\u6587\u6863\u683C\u5F0F\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u8BF7\u66F4\u65B0\u7F16\u8F91\u5668\u540E\u91CD\u65B0\u6253\u5F00\uFF0C\u672A\u8986\u76D6\u539F\u6570\u636E\u3002";
-        throw e;
+        if (scope.current()) setSavePhase("error", t("\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u5E93\uFF1A") + e.message);
+        return { ok: false, status: 0, error: e.message };
       }
-      state.noteUid = note.note_uid;
-      state.noteId = note.id;
-      state.noteVersion = note.version || 1;
-      acceptPageIdentity(note);
-      setSession(note.session);
-      const localHtml = envelope?.html ?? localStorage.getItem("alongside.note");
-      const dbHtml = note.content_md ? mdToNoteHTMLSafe(note.content_md) : note.content_html || "";
-      const norm = (h) => (h || "").replace(/\s+/g, " ").replace(/ data-block-id="[^"]*"/g, "").trim();
-      const localMd = typeof envelope?.md === "string" ? envelope.md : null;
-      const dbMd = note.content_md || "";
-      const differ = envelope?.document && dbDocument ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument) : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
-      if (localHtml && dbHtml && differ) {
-        dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + note.title + " \u672C\u5730=" + NOTE_NAME);
-        state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
-        state.workspaceConflict = true;
-        setSavePhase("conflict", t("\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002"));
-        setTimeout(() => {
-          if (!state._conflictPending) return;
-          showWorkspaceConflict();
-        }, 1500);
-        return false;
-      }
-      await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "\u6062\u590D\u4F1A\u8BDD\u5DE5\u4F5C\u533A", dbDocument);
-      persistCurrentWorkspace(workspaceHTML());
-      setSavePhase("synced");
-      updateWatch();
+    };
+    const first = await applyNote(state.noteUid, envelope?.noteUid === state.noteUid ? envelope.pageId || "page-1" : void 0);
+    if (first.ok) {
+      if (envelope) await pointServerAt(first.note);
       return true;
-    } catch (e) {
-      if (scope.current()) setSavePhase("error", t("\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u5E93\uFF1A") + e.message);
-      return false;
     }
+    if (envelope && first.status === 404) {
+      let healed = null;
+      if (first.error.includes("\u7B14\u8BB0\u4E0D\u5B58\u5728")) {
+        try {
+          const list2 = await apiFetch("/api/notes");
+          const data = list2.ok ? await list2.json() : { notes: [] };
+          const target = data.notes && data.notes[0];
+          if (target) healed = await applyNote(target.note_uid, void 0, { fresh: true });
+        } catch (e) {
+        }
+      } else {
+        healed = await applyNote(state.noteUid, void 0, { fresh: true });
+      }
+      if (healed && healed.ok) {
+        clearCurrentNoteEnvelope();
+        await pointServerAt(healed.note);
+        dlogErr("restore", "\u4FE1\u5C01\u6307\u5411\u7684\u7B14\u8BB0\u4E0D\u5728\u6B64\u5E93\uFF08" + first.error + "\uFF09\uFF0C\u5DF2\u6539\u5F00\u5E93\u5185\u7B14\u8BB0");
+        if (bridgeAvailable()) showToast(t("\u672C\u5730\u8349\u7A3F\u6307\u5411\u7684\u7B14\u8BB0\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF0C\u5DF2\u6539\u4E3A\u6253\u5F00\u5E93\u5185\u6700\u8FD1\u7684\u7B14\u8BB0\u3002"));
+        return true;
+      }
+    }
+    return false;
   }
   function showWorkspaceConflict() {
     const c = state._conflictPending;

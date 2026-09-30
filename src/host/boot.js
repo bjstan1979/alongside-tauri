@@ -16,7 +16,7 @@ import { bindDragSelecting } from './selection.js';
 import { restoreHistory, setSession } from './sessions.js';
 import { loadMemory } from './settings.js';
 import { loadIdentity } from './identity.js';
-import { createNoteUid, readCurrentNoteEnvelope, state, workspaceScope } from './state.js';
+import { clearCurrentNoteEnvelope, createNoteUid, readCurrentNoteEnvelope, state, workspaceScope } from './state.js';
 import { NOTE_NAME, acceptPageIdentity, editorDocumentSeed, editorSeed, loadNote, noteDocument, persistCurrentWorkspace, saveAll, setEditorHTML, setEditorSeed, setSavePhase, updateWatch, workspaceHTML } from './workspace.js';
 
 /* ---------- 启动 ---------- */
@@ -55,17 +55,32 @@ async function restorePersistentSession(){
   }
 }
 
+/* 把服务端指针重新对准实际展示的笔记：外来信封自愈时，restorePersistentSession
+   已把指针改写成外来会话，这里修复回当前库；失败不影响恢复本身。 */
+async function pointServerAt(note){
+  try{
+    await apiFetch("/api/session", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ action:"set", session:note.session, note_uid:note.note_uid }) });
+  }catch(e){ /* 指针修复是尽力而为 */ }
+}
+
 async function restoreWorkspaceForSession(){
   const scope = workspaceScope.capture();
-  try{
-    const envelope = readCurrentNoteEnvelope();
-    const res = await apiFetch("/api/notes/get", {
-      method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify(state.noteUid ? { note_uid:state.noteUid,...(envelope?.noteUid===state.noteUid?{page_id:envelope.pageId||'page-1'}:{}) } : { session:state.session }),
-    });
-    if(!res.ok) return false;
-    const { note } = await res.json();
-    if(!note || !scope.current()) return false;
+  const envelope = readCurrentNoteEnvelope();
+  /* 单笔记恢复核心：按 note_uid（或会话）取笔记并落编辑器，保留原有冲突判定。
+     fresh=true 时跳过本地草稿冲突询问（用于自愈：草稿来自另一份库，不参与选边）。
+     返回 {ok,status,error}，供外层区分“库内没有这篇/这一页”与其它失败。 */
+  const applyNote = async (noteUid, pageId, { fresh = false } = {}) => {
+    try{
+      const res = await apiFetch("/api/notes/get", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(noteUid ? { note_uid:noteUid, ...(pageId ? { page_id:pageId } : {}) } : { session:state.session }),
+      });
+      if(!res.ok){
+        const out = await res.json().catch(() => ({}));
+        return { ok:false, status:res.status, error:out.error || "" };
+      }
+      const { note } = await res.json();
+      if(!note || !scope.current()) return { ok:false, status:0, error:"" };
     let dbDocument;
     try{ dbDocument = noteDocument(note); }
     catch(e){ state.persistenceBlocked = '数据库文档格式无法读取，请更新编辑器后重新打开，未覆盖原数据。'; throw e; }
@@ -89,7 +104,7 @@ async function restoreWorkspaceForSession(){
     const differ = envelope?.document && dbDocument
       ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument)
       : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
-    if(localHtml && dbHtml && differ){
+    if(!fresh && localHtml && dbHtml && differ){
       dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
       // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
       state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
@@ -99,16 +114,48 @@ async function restoreWorkspaceForSession(){
         if(!state._conflictPending) return;   // 已由 boot 在历史恢复后处理
         showWorkspaceConflict();
       }, 1500);
-      return false;   // 默认先保持本地（现状），用户可一键切换
+      return { ok:false, status:0, error:"conflict-pending" };   // 默认先保持本地（现状），用户可一键切换
     }
     await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "恢复会话工作区", dbDocument);
     persistCurrentWorkspace(workspaceHTML());
     setSavePhase('synced');
     updateWatch();
-    return true;  }catch(e){
-      if(scope.current()) setSavePhase('error', t('暂时无法读取数据库：') + e.message);
-      return false;
+    return { ok:true, note };
+  }catch(e){
+    if(scope.current()) setSavePhase('error', t('暂时无法读取数据库：') + e.message);
+    return { ok:false, status:0, error:e.message };
+  }
+  };
+
+  const first = await applyNote(state.noteUid, envelope?.noteUid===state.noteUid ? (envelope.pageId||'page-1') : undefined);
+  if(first.ok){
+    if(envelope) await pointServerAt(first.note);   /* 信封路径：恢复成功后再对齐服务端指针 */
+    return true;
+  }
+  /* 外来信封自愈：信封指向的笔记/页不在当前库（典型：桌面端口漂移后本地草稿来自
+     另一份桥接库，或该页已在别处被删）。丢弃信封改开库内笔记，避免“打开旧草稿 +
+     保存 404”死局；服务端指针同步修复。 */
+  if(envelope && first.status === 404){
+    let healed = null;
+    if(first.error.includes("笔记不存在")){
+      try{
+        const list = await apiFetch("/api/notes");
+        const data = list.ok ? await list.json() : { notes:[] };
+        const target = data.notes && data.notes[0];   /* 列表按 updated_at 倒序，首项即最近笔记 */
+        if(target) healed = await applyNote(target.note_uid, undefined, { fresh:true });
+      }catch(e){ /* 列表失败则维持现状 */ }
+    }else{   /* 笔记在但页不在：同一笔记改开当前页 */
+      healed = await applyNote(state.noteUid, undefined, { fresh:true });
     }
+    if(healed && healed.ok){
+      clearCurrentNoteEnvelope();
+      await pointServerAt(healed.note);
+      dlogErr("restore", "信封指向的笔记不在此库（" + first.error + "），已改开库内笔记");
+      if(bridgeAvailable()) showToast(t("本地草稿指向的笔记不在此工作区，已改为打开库内最近的笔记。"));
+      return true;
+    }
+  }
+  return false;
 }
 
 function showWorkspaceConflict(){
