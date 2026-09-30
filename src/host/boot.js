@@ -5,7 +5,7 @@ import { loadModelConfig } from './model-config.js';
 import { readNoteAgreement } from './agreement.js';
 import { FS_MAX, FS_MIN, applyFocusPref, applyFontSize, applyTheme, currentTheme } from './appearance.js';
 import { apiFetch, bridgeAvailable } from './bridge.js';
-import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault } from './bubble.js';
+import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, restoreDockIfNeeded } from './bubble.js';
 import { $, bubble, esc, orb, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { dlogErr } from './logging.js';
@@ -196,6 +196,7 @@ loadIdentity().catch(() => {}); /* 恢复出最终笔记后重读：名字/语�
 readNoteAgreement(state.noteUid);
 state.collapsed=!!loadBubblePos().collapsed;
 placeBubbleDefault();
+if(!state.collapsed)restoreDockIfNeeded();   // 偏好带页脚长条且屏宽容得下：直接入位
 updateWatch();
 if(state.collapsed){ bubble.style.display = "none"; orb.style.display = "grid"; }
 else { bubble.style.display = "flex"; orb.style.display = "none"; }

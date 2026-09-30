@@ -884,6 +884,7 @@ function validatePreferences(patch){
     if(key==='materialsWidth')valid=Number.isFinite(value)&&value>=260&&value<=960;
     if(key==='locale')valid=['zh-CN','en-US'].includes(value);   /* 界面语言；新增语言时同步 i18n.js LOCALES */
     if(key==='bubblePos')valid=value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([k,v])=>k==='collapsed'?typeof v==='boolean':['x','y','w','h'].includes(k)&&(v===null||Number.isFinite(v)&&Math.abs(v)<=100000));
+    if(key==='bubbleDock')valid=typeof value==='boolean';   /* 页脚长条形态（Riso 三区第三摆） */
     if(!valid)throw new HttpError(400,'界面偏好字段无效');
   }
   return patch;

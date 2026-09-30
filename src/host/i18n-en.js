@@ -355,6 +355,8 @@ export const EN = {
   "收起": "Collapse",
   "收起令牌": "Hide token",
   "收起侧栏": "Collapse sidebar",
+  "贴到页脚，横向铺开": "Tape to the page foot as a wide strip",
+  "脱离页脚，回到悬浮便签": "Lift off the page foot back to a floating note",
   "收起资料与任务": "Collapse references & tasks",
   "改名和调整性格会延续这位陪伴者的全部记忆。想开始一段新的陪伴，请创建新陪伴者。": "Renaming and adjusting personality carry over everything this companion remembers. To start a new companionship, create a new companion.",
   "数据与备份": "Data & backups",

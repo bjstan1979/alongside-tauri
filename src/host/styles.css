@@ -246,6 +246,54 @@ select option{ background:var(--paper); color:var(--ink); }
 }
 .b-min:hover{ background: var(--bg); color: var(--ink); }
 
+/* ---------- 页脚长条（dock bottom）：贴在稿纸下缘的横幅便笺 ----------
+   几何由类接管（清掉内联 left/top/width/height 后生效）：
+   - 横跨正文列可读宽度（上限 980，宽屏不无限拉长），居中，两侧留白
+   - 高度 = 悬浮时几何的夹持值（默认 300），顶边可拖调（--dock-h 变量）
+   - 增刊开启时让出右侧增刊宽度，不打三区构图
+   - 正文列用 padding-bottom 让出下方空间，末行不被遮 */
+.bubble.dock-bottom{
+  left: 50% !important;
+  right: auto;
+  transform: translateX(-50%);
+  top: auto;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: min(980px, calc(100vw - 32px));
+  height: var(--dock-h, 300px);
+  max-height: calc(100vh - 140px);
+  min-height: 180px;
+  border-radius: 12px 12px 6px 6px;   /* 上圆下贴：下缘像压在稿纸上 */
+  animation: dockIn .26s cubic-bezier(.16,1,.3,1);
+  overflow: hidden;
+}
+@keyframes dockIn{ from{ opacity:0; transform:translateX(-50%) translateY(14px); } to{ opacity:1; transform:translateX(-50%); } }
+.bubble.dock-bottom .b-head{ cursor: grab; }
+/* 长条态顶边拖调高度：命中带在长条内部顶端 8px（b-head 上沿之上），
+   避免 overflow:hidden 裁掉负偏移伪元素；视觉（胶带纹）在 riso.css */
+.bubble.dock-bottom::after{
+  content:""; position:absolute; left:24px; right:24px; top:0; height:9px;
+  cursor: ns-resize; z-index: 4;
+}
+.bubble.dock-bottom .resize-h{ display:none; }   /* 右下角手柄让位给顶边拖调 */
+/* 增刊开启：长条右界让出增刊（宽屏才生效；小屏增刊全屏、长条已收起）。
+   同为 important 才能改写基础态的 left:50%!important */
+@media(min-width:901px){
+  body.materials-open .bubble.dock-bottom{
+    right: calc(var(--materials-width, 380px) + 16px) !important;
+    width: min(980px, calc(100vw - var(--materials-width, 380px) - 48px));
+    left: auto !important;
+    transform: none;
+  }
+}
+/* 长条收起后的圆球：贴在长条原位的右上角，不飘到别处（--dock-h 写在根上，两处共用） */
+.orb.dock-bottom{ top:auto; left:auto; right:26px; bottom:calc(var(--dock-h,300px) + 20px + env(safe-area-inset-bottom,0px)); }
+/* 正文让位：长条在视口时，页面滚动容器底边留出长条高度 + 间隙（JS 写 --dock-pad） */
+body.bubble-docked .page{ padding-bottom: calc(var(--dock-pad, 0px) + 24px); }
+@media print{
+  body.bubble-docked .page{ padding:0; }   /* 打印不留长条空隙：长条本身随 .bubble 隐藏 */
+}
+@media(max-width:900px){ .bubble.dock-bottom, .orb.dock-bottom{ display:none !important; } }
+
 .b-thread{
   flex: 1; min-height:0; overflow-y: auto;
   padding: 14px 14px 8px;
@@ -944,6 +992,7 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
 }
 @media (max-width:900px){
   body{ --toolbar-height:146px; }
+  body.bubble-docked .page{ padding-bottom:60px; }   /* 小屏已无长条，不垫座 */
   .topbar{ flex-wrap:wrap; align-content:center; padding-bottom:48px; row-gap:8px; }
   .brand{ margin-right:10px; }
   .topbar > .note-title{ max-width:calc(100vw - 160px); flex:1; }

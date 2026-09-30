@@ -23,7 +23,21 @@ export function relayoutPaper(){
   if(!page){setVars(DEFAULT_W,0);return;}
   if(innerWidth<900){   // 小屏：移除变量，回到样式表默认（不改变既有移动端布局）
     root.style.removeProperty('--paper-max');root.style.removeProperty('--paper-shift');
+    root.style.removeProperty('--dock-h');
+    root.style.removeProperty('--dock-pad');
     return;
+  }
+  const docked=$('#bubble')?.classList.contains('dock-bottom');
+  /* 页脚长条：垂直让位。--dock-h 驱动长条高度（含球），--dock-pad 给正文滚动容器垫底。
+     长条横贯下方，与纸面无水平冲突，也不触发悬浮避让算法。 */
+  if(docked){
+    const visible=!$('#bubble').hidden&&getComputedStyle($('#bubble')).display!=='none';
+    const h=visible?Math.round($('#bubble').getBoundingClientRect().height):0;
+    root.style.setProperty('--dock-h',(h||300)+'px');
+    root.style.setProperty('--dock-pad',Math.max(0,h+(visible?14:0))+'px');
+  }else{
+    root.style.removeProperty('--dock-pad');
+    root.style.removeProperty('--dock-h');
   }
   const pr=page.getBoundingClientRect(),cs=getComputedStyle(page);
   /* 内容盒（padding 之内）；padding 过渡期读数偏差 ≤ 数 px 且逐帧收敛 */
@@ -37,7 +51,7 @@ export function relayoutPaper(){
   let left=natLeft;
   const bubble=$('#bubble');
   const visible=el=>el&&el.getClientRects().length&&!el.hidden&&getComputedStyle(el).display!=='none';
-  if(visible(bubble)){
+  if(visible(bubble)&&!docked){
     /* 入场动画（bubbleIn 的 scale/translate）期间 rect 是中间态，且结束不触发事件：跳过本次，animationend 后重算 */
     if(bubble.getAnimations&&bubble.getAnimations().length)return;
     const b=bubble.getBoundingClientRect();
