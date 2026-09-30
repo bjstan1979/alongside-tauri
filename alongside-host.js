@@ -20525,6 +20525,73 @@ ${md2}
         return { ok: !/^保存(?:失败|冲突)/.test(summary), tool: "save_note", summary };
       }
     },
+    insert_audio: {
+      schema: {
+        description: "\u628A\u547D\u4EE4\u5DE5\u5177\u8FD0\u884C\u751F\u6210\u5E76\u767B\u8BB0\u7684\u8BED\u97F3\u63D2\u5165\u5F53\u524D\u7B14\u8BB0\u7684\u6307\u5B9A\u4F4D\u7F6E\uFF0C\u63D2\u5165\u540E\u7528\u6237\u53EF\u76F4\u63A5\u5728\u7B14\u8BB0\u5185\u64AD\u653E\u3002\u5148\u7528\u547D\u4EE4\u5DE5\u5177\uFF08\u5982 mmx\uFF09\u751F\u6210\u8BED\u97F3\uFF0C\u4ECE\u8FD4\u56DE\u7ED3\u679C\u7684 audio \u6570\u7EC4\u53D6\u6587\u4EF6\u540D\u3002",
+        parameters: {
+          type: "object",
+          properties: {
+            anchor_text: { type: "string", description: "\u7B14\u8BB0\u4E2D\u7528\u4E8E\u5B9A\u4F4D\u7684\u539F\u6587\u7247\u6BB5\uFF08\u9010\u5B57\u590D\u5236\uFF0C\u4FDD\u8BC1\u552F\u4E00\uFF09\uFF0C\u8BED\u97F3\u5757\u5C06\u63D2\u5728\u8FD9\u6BB5\u4E4B\u540E\uFF1B\u7559\u7A7A\u5219\u63D2\u5165\u6587\u672B" },
+            name: { type: "string", description: "\u547D\u4EE4\u7ED3\u679C audio \u6570\u7EC4\u91CC\u7684\u97F3\u9891\u6587\u4EF6\u540D\uFF0C\u5982 voice.mp3" },
+            run_id: { type: "string", description: "\u751F\u6210\u8BE5\u97F3\u9891\u7684\u8FD0\u884C id\uFF08command_status/run_command_tool \u8FD4\u56DE\u7684 id\uFF09" },
+            caption: { type: "string", description: "\u8BED\u97F3\u7684\u8BF4\u660E\u6587\u5B57\uFF08\u53EF\u9009\uFF09\uFF0C\u5982\u201C\u7B2C\u4E00\u6BB5\u65C1\u767D\u201D" }
+          },
+          required: ["name", "run_id"]
+        }
+      },
+      async run(args) {
+        if (!window.pmView) return { ok: false, tool: "insert_audio", error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" };
+        if (activeProposal) return { ok: false, tool: "insert_audio", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u63D2\u5165\u8BED\u97F3\u3002" };
+        try {
+          const res = await apiFetch("/api/skills/command-audio?" + new URLSearchParams({ token: bridgeToken(), note_uid: state.noteUid, id: String(args.run_id || ""), name: String(args.name || "") }));
+          const buf = await res.arrayBuffer();
+          if (!res.ok) {
+            let msg = "\u97F3\u9891\u8BFB\u53D6\u5931\u8D25";
+            try {
+              msg = (await res.json()).error || msg;
+            } catch {
+            }
+            return { ok: false, tool: "insert_audio", error: msg + "\uFF1B\u8BF7\u786E\u8BA4 run_id \u4E0E audio \u6587\u4EF6\u540D\u6765\u81EA\u540C\u4E00\u6B21\u8FD0\u884C\u3002" };
+          }
+          if (!buf.byteLength) return { ok: false, tool: "insert_audio", error: "\u97F3\u9891\u5185\u5BB9\u4E3A\u7A7A" };
+          const ext = (String(args.name).split(".").pop() || "mp3").toLowerCase();
+          const mime = { wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", m4a: "audio/mp4", flac: "audio/flac", aac: "audio/aac", opus: "audio/opus", webm: "audio/webm" }[ext] || "audio/mpeg";
+          let url = null;
+          {
+            const bytes = new Uint8Array(buf);
+            let bin = "";
+            const CH = 32768;
+            for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+            const up = await apiFetch("/api/upload_image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl: "data:" + mime + ";base64," + btoa(bin) }) });
+            if (up.ok) {
+              const u = await up.json();
+              if (u && u.url) url = u.url;
+            }
+          }
+          if (!url) return { ok: false, tool: "insert_audio", error: "\u8BED\u97F3\u5165\u5E93\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5" };
+          let inserted = null;
+          await withToolMutation(async () => {
+            let ref = null, pos = "after";
+            if (args.anchor_text) {
+              const calc = window.__alongsidePM.pmCalcImageAnchor(null, String(args.anchor_text).slice(0, 24));
+              if (!calc.ok) throw new Error(calc.error || "\u627E\u4E0D\u5230\u951A\u70B9\u6216\u5B9A\u4F4D\u6BB5\u843D");
+              ref = window.__alongsideBN.getBlock(calc.blockId);
+              if (!ref) throw new Error("\u951A\u70B9\u5757\u5DF2\u88AB\u5220\u9664");
+            } else {
+              const doc = window.__alongsideBN.getDocument();
+              ref = doc[doc.length - 1];
+            }
+            inserted = window.__alongsideBN.insertBlocks([{ type: "audio", props: { url, name: args.caption || "", caption: args.caption || "", showPreview: true } }], ref, pos);
+          });
+          if (!inserted) return { ok: false, tool: "insert_audio", error: "\u8BED\u97F3\u5757\u672A\u80FD\u63D2\u5165" };
+          saveAll();
+          updateWatch();
+          return { ok: true, tool: "insert_audio", summary: "\u8BED\u97F3\u5DF2\u63D2\u5165\u7B14\u8BB0\uFF08" + args.name + "\uFF09" };
+        } catch (err) {
+          return { ok: false, tool: "insert_audio", error: "\u63D2\u5165\u8BED\u97F3\u5931\u8D25\uFF1A" + String(err.message || err).slice(0, 160) };
+        }
+      }
+    },
     web_search: {
       schema: {
         description: "\u5B9E\u65F6\u7F51\u7EDC\u641C\u7D22\u3002\u7528\u6237\u63D0\u5230\u4E66\u3001\u5730\u70B9\u3001\u65B0\u95FB\u3001\u6D3B\u52A8\u3001\u4EBA\u7269\u3001\u4E8B\u5B9E\u6838\u67E5\u7B49\u9700\u8981\u5916\u90E8\u4FE1\u606F\u65F6\u8C03\u7528\uFF1B\u7528\u6237\u8981\u6C42\u5728\u7B14\u8BB0\u91CC\u63D2\u5165\u67D0\u672C\u4E66/\u67D0\u4E2A\u5730\u5740/\u67D0\u4E2A\u4F1A\u5C55/\u67D0\u6761\u65B0\u95FB\u7684\u4FE1\u606F\u65F6\u4E5F\u5148\u7528\u6B64\u5DE5\u5177\u68C0\u7D22\uFF0C\u518D\u7528 insert_after/insert_before \u628A\u6574\u7406\u597D\u7684\u4FE1\u606F\u63D2\u5165\u7B14\u8BB0\u3002",
@@ -20696,7 +20763,7 @@ ${d.content || ""}` };
     if (text2.length <= maxChars) return text2;
     return text2.slice(0, maxChars) + "\n\n\uFF08\u9875\u9762\u6B63\u6587\u8FC7\u957F\uFF0C\u540E\u7EED\u5185\u5BB9\u5DF2\u622A\u65AD\uFF09";
   }
-  var DOC_TOOLS = /* @__PURE__ */ new Set(["edit_workspace", "set_title", "insert_image"]);
+  var DOC_TOOLS = /* @__PURE__ */ new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
   var DISCUSSION_TOOLS = /* @__PURE__ */ new Set(["get_current_time", "list_command_tools", "command_status", "recall_command_runs", "list_skills", "read_skill", "check_skill", "skill_command_status", "recall_skill_runs", "recall_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
   async function withToolMutation(fn) {
     state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;

@@ -524,13 +524,16 @@ function webExtract(input,signal,user){
 /* ---------- base64 图片落盘（P1-3：避免 dataUrl 撑爆 localStorage） ---------- */
 function saveDataUrlImage(dataUrl,user){
   return new Promise((resolve, reject) => {
-    const m = /^data:image\/(png|jpe?g|gif|webp);base64,(.+)$/.exec(String(dataUrl || ""));
+    /* 音频扩展：mmx 等命令工具生成的语音以 dataUrl 入库，同一 media 管道（/images/ 路径 + image_owners 归属） */
+    const m = /^data:(image\/(?:png|jpe?g|gif|webp)|audio\/(?:wav|mpeg|mp3|ogg|mp4|m4a|aac|flac|opus|webm));base64,(.+)$/.exec(String(dataUrl || ""));
     if(!m) return reject(new Error("无效的 dataUrl"));
-    const ext = m[1] === "jpeg" ? "jpg" : m[1];
+    const isAudio = m[1].startsWith('audio/');
+    const ext = { 'image/jpeg':'jpg','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav' }[m[1]] || (isAudio ? m[1].split('/')[1] : m[1] === 'image/png' ? 'png' : m[1].split('/')[1]);
     let buf;
     try{ buf = Buffer.from(m[2], "base64"); }catch(e){ return reject(e); }
-    if(!buf || !buf.length) return reject(new Error("空图片数据"));
-    const name = 'img-' + crypto.randomUUID() + '.' + ext;
+    if(!buf || !buf.length) return reject(new Error("空媒体数据"));
+    if(buf.length > 100*1024*1024) return reject(new Error("音频文件过大（超过100MB）"));
+    const name = (isAudio ? 'audio-' : 'img-') + crypto.randomUUID() + '.' + ext;
     fs.mkdir(IMG_DIR, { recursive: true }, (e1) => {
       if(e1) return reject(e1);
       fs.writeFile(path.join(IMG_DIR, name), buf, {flag:'wx',mode:0o600}, (e2) => {
@@ -1725,9 +1728,9 @@ route("POST", "/api/image", async ({ req, res, USER }) => {
   }finally{res.off('close',abort);}
 });
 
-/* ---- 图片落盘 ---- */
+/* ---- 图片/语音落盘 ---- */
 route("POST", "/api/upload_image", async ({ req, res, USER }) => {
-  const { dataUrl } = JSON.parse(await readBody(req));
+  const { dataUrl } = JSON.parse(await readBody(req, 140 * 1024 * 1024));
   if(!dataUrl) return json(res, 400, { error: "dataUrl required" });
   try{
     const url = await saveDataUrlImage(dataUrl,USER);
@@ -1804,7 +1807,9 @@ const handleRequest = async (req, res) => {
       if(!db.prepare('SELECT 1 FROM image_owners WHERE name=? AND user=?').get(name,user))return json(res,404,{error:'图片不存在或无权访问'});
       const buf=await fs.promises.readFile(path.join(IMG_DIR,name)).catch(()=>null);
       if(!buf)return json(res,404,{error:'图片不存在'});
-      res.writeHead(200,{'Content-Type':({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif'})[name.split('.').pop()]||'application/octet-stream','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});
+      const ext=name.split('.').pop().toLowerCase();
+      const type=({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif','wav':'audio/wav','mp3':'audio/mpeg','ogg':'audio/ogg','m4a':'audio/mp4','flac':'audio/flac','aac':'audio/aac','opus':'audio/opus','webm':'audio/webm'})[ext]||'application/octet-stream';
+      res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Accept-Ranges':'bytes'});
       return res.end(req.method==='HEAD'?undefined:buf);
     }
     // BN 构建产物的哈希名字体：文件名即白名单（哈希名不可预测，禁止路径分隔与点前缀）

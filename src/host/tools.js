@@ -3,7 +3,7 @@ import timeContext from '../../alongside-history.js';
 import {skillTool} from './skills.js';
 // tools: host-page module. See docs/host-modules.md for ownership and startup.
 import { AGREEMENT_FIELDS, saveNoteAgreement } from './agreement.js';
-import { apiFetch, generateImageAtBridge } from './bridge.js';
+import { apiFetch, bridgeToken, generateImageAtBridge } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { toolLoadNote, toolNewNote, toolReadNote, toolSearchNotes } from './notes.js';
 import { workspaceSnapshotText } from './prompts.js';
@@ -410,6 +410,59 @@ const TOOL_REGISTRY = {
       if(activeProposal) return { ok:true, tool:"save_note", summary:"当前修改正在等待用户审阅（应用/撤销），内容已完整保留在工作区：用户点「应用」后自动保存入账；超时未处理也会保留并记入来路。此阶段无需落盘——不要再调用 save_note、不要重试或等待，直接向用户汇报修改已完成、等待其审阅即可（不要说“已保存到数据库”）。" };
       const summary = await toolSaveNote(null);
       return { ok:!/^保存(?:失败|冲突)/.test(summary), tool:"save_note", summary };
+    },
+  },
+  insert_audio: {
+    schema: {
+      description: "把命令工具运行生成并登记的语音插入当前笔记的指定位置，插入后用户可直接在笔记内播放。先用命令工具（如 mmx）生成语音，从返回结果的 audio 数组取文件名。",
+      parameters: {
+        type: "object",
+        properties: {
+          anchor_text: { type: "string", description: "笔记中用于定位的原文片段（逐字复制，保证唯一），语音块将插在这段之后；留空则插入文末" },
+          name: { type: "string", description: "命令结果 audio 数组里的音频文件名，如 voice.mp3" },
+          run_id: { type: "string", description: "生成该音频的运行 id（command_status/run_command_tool 返回的 id）" },
+          caption: { type: "string", description: "语音的说明文字（可选），如“第一段旁白”" },
+        },
+        required: ["name", "run_id"],
+      },
+    },
+    async run(args){
+      if(!window.pmView) return { ok:false, tool:"insert_audio", error:"编辑器未初始化" };
+      if(activeProposal) return { ok:false, tool:"insert_audio", error:"请先应用或撤销当前修改，再插入语音。" };
+      try{
+        /* 1) 从运行登记里取音频字节（同命令音频播放的鉴权路径） */
+        const res=await apiFetch('/api/skills/command-audio?'+new URLSearchParams({token:bridgeToken(),note_uid:state.noteUid,id:String(args.run_id||''),name:String(args.name||'')}));
+        const buf=await res.arrayBuffer();
+        if(!res.ok){ let msg='音频读取失败'; try{ msg=(await res.json()).error||msg; }catch{} return { ok:false, tool:'insert_audio', error:msg+'；请确认 run_id 与 audio 文件名来自同一次运行。' }; }
+        if(!buf.byteLength) return { ok:false, tool:"insert_audio", error:"音频内容为空" };
+        /* 2) 入库为可长期播放的媒体（同图片管道），避免工作区文件被清理后失声 */
+        const ext=(String(args.name).split('.').pop()||'mp3').toLowerCase();
+        const mime={wav:'audio/wav',mp3:'audio/mpeg',ogg:'audio/ogg',m4a:'audio/mp4',flac:'audio/flac',aac:'audio/aac',opus:'audio/opus',webm:'audio/webm'}[ext]||'audio/mpeg';
+        let url=null;
+        { const bytes=new Uint8Array(buf); let bin=''; const CH=0x8000; for(let i=0;i<bytes.length;i+=CH) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
+          const up=await apiFetch('/api/upload_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl:'data:'+mime+';base64,'+btoa(bin)})});
+          if(up.ok){ const u=await up.json(); if(u&&u.url) url=u.url; } }
+        if(!url) return { ok:false, tool:"insert_audio", error:"语音入库失败，请重试" };
+        /* 3) 定位并插入 BN audio 块（文末或锚点段后） */
+        let inserted=null;
+        await withToolMutation(async()=>{
+          let ref=null,pos='after';
+          if(args.anchor_text){
+            const calc=window.__alongsidePM.pmCalcImageAnchor(null,String(args.anchor_text).slice(0,24));
+            if(!calc.ok) throw new Error(calc.error||'找不到锚点或定位段落');
+            ref=window.__alongsideBN.getBlock(calc.blockId);
+            if(!ref) throw new Error('锚点块已被删除');
+          }else{
+            const doc=window.__alongsideBN.getDocument(); ref=doc[doc.length-1];
+          }
+          inserted=window.__alongsideBN.insertBlocks([{type:'audio',props:{url,name:args.caption||'',caption:args.caption||'',showPreview:true}}],ref,pos);
+        });
+        if(!inserted) return { ok:false, tool:"insert_audio", error:"语音块未能插入" };
+        saveAll(); updateWatch();
+        return { ok:true, tool:"insert_audio", summary:"语音已插入笔记（"+(args.name)+"）" };
+      }catch(err){
+        return { ok:false, tool:"insert_audio", error:"插入语音失败："+String(err.message||err).slice(0,160) };
+      }
     },
   },
   web_search: {

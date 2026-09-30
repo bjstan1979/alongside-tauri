@@ -34,7 +34,7 @@ function trimExtractedPage(raw, maxChars = 200000){
    返回形状（ok/tool/error/summary/...）与错误文案是协议的一部分，回归测试依赖，不得随意改动。 */
 /* 修订账本：经此分发的文档类工具成功即 agent 修订（铁证：工具执行本身）；
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
-const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
+const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
 
 const DISCUSSION_TOOLS = new Set(["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
 
