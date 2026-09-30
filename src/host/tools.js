@@ -98,7 +98,7 @@ const TOOL_REGISTRY = {
                 end_id: { type: "string", description: "replace_range 的区间终点块ID（含），必须位于 target_id 之后" },
                 destination_id: { type: "string", description: "move_before/move_after 的终点块ID" },
                 markdown: { type: "string", description: "insert/replace/replace_range/prepend/append/replace_all 的新内容，可包含多个 Markdown 块" },
-                find_text: { type: "string", description: "replace_text 时目标块内逐字复制的唯一原文" },
+                find_text: { type: "string", description: "replace_text 时目标块内逐字复制的唯一原文；若只改一个生僻错字且无法准确复述，可给出目标块内唯一近似的原句并用 text 给出正确写法" },
                 text: { type: "string", description: "replace_text 的替换文字" }
               },
               required: ["op"]

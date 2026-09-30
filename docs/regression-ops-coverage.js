@@ -274,6 +274,12 @@ const waitPort = async (port, tries = 50) => {
     const docC2 = await page.evaluate(() => window.__ops.doc());
     check("C4 补上下文重试成功", retry2.ok && docC2.some(b => b.text === "同词出现两次已改的段落"), JSON.stringify(retry2).slice(0, 150));
 
+    /* 生僻字误复述：模型把「嘨」写成「嘅」，但目标块内只有一处同样只差一字的连续片段 */
+    await page.evaluate(() => window.__ops.seed('<p class="note-title">生僻字修复测试</p><p>西门庆醉后鼾睡，金莲赤身照蚊、玩弄托子、吮嘨挑起。</p><p>后续段落保持不变。</p>'));
+    const rare = await page.evaluate(() => window.__ops.edit([{ op: "replace_text", target_id: window.__ops.bid("西门庆醉后"), find_text: "玩弄托子、吮嘅挑起", text: "玩弄托子、吮咕挑起" }]));
+    const docRare = await page.evaluate(() => window.__ops.doc());
+    check("C5 生僻字一字误读可唯一自愈", rare.ok && docRare.some(b => b.text === "西门庆醉后鼾睡，金莲赤身照蚊、玩弄托子、吮咕挑起。"), JSON.stringify(rare).slice(0, 200));
+
     /* 原子性：批次中途失败整体回滚 */
     await page.evaluate(() => window.__ops.seedStd());
     const before = await page.evaluate(() => JSON.stringify(window.__ops.doc().map(b => b.text)));
@@ -282,13 +288,13 @@ const waitPort = async (port, tries = 50) => {
       { op: "delete", target_id: "又一个不存在的id" },
     ]));
     const after = await page.evaluate(() => JSON.stringify(window.__ops.doc().map(b => b.text)));
-    check("C5 批次失败整体回滚", !atom.ok && before === after, atom.error && atom.error.slice(0, 80));
+    check("C6 批次失败整体回滚", !atom.ok && before === after, atom.error && atom.error.slice(0, 80));
 
     const emp = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("甲段落"), markdown: "  " }]));
-    check("C6 空 markdown 明确报错", !emp.ok && emp.error.includes("为空"), JSON.stringify(emp).slice(0, 150));
+    check("C7 空 markdown 明确报错", !emp.ok && emp.error.includes("为空"), JSON.stringify(emp).slice(0, 150));
 
     const badOp = await page.evaluate(() => window.__ops.edit([{ op: "shuffle", target_id: window.__ops.bid("甲段落") }]));
-    check("C7 未知 op 列出支持项", !badOp.ok && badOp.error.includes("不被支持"), JSON.stringify(badOp).slice(0, 150));
+    check("C8 未知 op 列出支持项", !badOp.ok && badOp.error.includes("不被支持"), JSON.stringify(badOp).slice(0, 150));
 
     /* 多块 replace 后引用幸存邻居：模型常见链式写法 */
     await page.evaluate(() => window.__ops.seedStd());
@@ -299,7 +305,7 @@ const waitPort = async (port, tries = 50) => {
       return { r1: r1.ok, r2: r2.ok };
     });
     const docC3 = await page.evaluate(() => window.__ops.doc());
-    check("C8 多块 replace 后链式插入（邻居 id 幸存）", chain.r1 && chain.r2
+    check("C9 多块 replace 后链式插入（邻居 id 幸存）", chain.r1 && chain.r2
       && docC3.some(b => b.text === "乙新第一块") && docC3.some(b => b.text === "乙新第二块") && docC3.some(b => b.text === "链式插入段"), JSON.stringify(chain));
   }
 

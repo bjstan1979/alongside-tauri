@@ -766,6 +766,36 @@ const api = {
         throw new Error("第 " + (i+1) + " 条操作（" + kind + "）的 markdown 为空——请提供要插入/替换的实际内容");
       return mdToBlocks(editor, md);
     };
+    const singleTypoRange = (text, find, replacement) => {
+      // Rare CJK glyphs can be visible to the model but cannot always be
+      // reproduced token-for-token. Only repair an unambiguous one-character
+      // substitution; every other approximate match remains an error.
+      const chars=[...String(text)], needle=[...String(find)], next=[...String(replacement)];
+      if(needle.length < 2 || needle.length !== next.length) return null;
+      let changed=-1;
+      for(let i=0;i<needle.length;i++){
+        if(needle[i] === next[i]) continue;
+        if(changed !== -1) return null;
+        changed=i;
+      }
+      if(changed === -1) return null;
+      let hit=-1;
+      for(let start=0;start+needle.length<=chars.length;start++){
+        let diff=-1, ambiguous=false;
+        for(let i=0;i<needle.length;i++){
+          if(chars[start+i] === needle[i]) continue;
+          if(diff !== -1 || i !== changed){ ambiguous=true; break; }
+          diff=i;
+        }
+        if(ambiguous || diff === -1) continue;
+        if(hit !== -1) return null;
+        hit=start;
+      }
+      if(hit === -1) return null;
+      let start=0;
+      for(let i=0;i<hit;i++)start+=chars[i].length;
+      return {start,length:needle.reduce((n,c)=>n+c.length,0)};
+    };
     try{
       for(let i = 0; i < ops.length; i++){
         const op = ops[i] || {};
@@ -828,10 +858,17 @@ const api = {
           for(const cand of candidates){
             if(cand && text.split(cand).length - 1 === 1){ hitIdx = text.indexOf(cand); hitLen = cand.length; used = cand; break; }
           }
-          if(hitIdx === -1)
-            throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " + (find ? text.split(find).length - 1 : 0) + " 处" +
-              (stripped !== find ? "（提示：标题在系统里不带 ## 前缀，请用标题纯文本作为 find_text）" : ""));
           const replacement = String(op.text ?? "");
+          if(hitIdx === -1){
+            const typo=singleTypoRange(text,find,replacement);
+            if(typo){ hitIdx=typo.start; hitLen=typo.length; }
+            else{
+              const preview=text.length>480 ? text.slice(0,480)+"…" : text;
+              throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " + (find ? text.split(find).length - 1 : 0) + " 处" +
+                (stripped !== find ? "（提示：标题在系统里不带 ## 前缀，请用标题纯文本作为 find_text）" : "") +
+                "。目标块[" + target.id + "]当前原文：「" + preview + "」；请逐字复制其中唯一原文，或改用 replace 提交整块新内容。");
+            }
+          }
           view.dispatch(view.state.tr.insertText(replacement, contentStart + hitIdx, contentStart + hitIdx + hitLen));
           continue;
         }
