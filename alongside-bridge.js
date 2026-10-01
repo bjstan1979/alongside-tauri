@@ -1165,7 +1165,10 @@ route("POST", "/api/messages", async ({ req, res, USER }) => {
     if(shelf?.session&&shelf.session!==messageSession)
       return json(res,409,{error:'会话已切换，请刷新后继续。',session:shelf.session});
   }
-  const r = db.prepare(`INSERT INTO messages
+  /* 交接单 P3：check-then-insert 在跨进程同库时可撞 UNIQUE(user,client_id)
+     （:1150 索引）抛 500 且 err.message 外泄。OR IGNORE 吸收竞态，插入被忽略
+     （id 类型为 number 且 undefined）时回查既有行返回——幂等语义与前置查重一致。 */
+  let r = db.prepare(`INSERT OR IGNORE INTO messages
     (user, session, role, quote, text, meta, turn_id, request_id, tool_call_id, tool_name, tool_calls_json, status, client_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(USER, messageSession, String(b.role), b.quote ? String(b.quote) : null,
@@ -1173,6 +1176,10 @@ route("POST", "/api/messages", async ({ req, res, USER }) => {
       b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
       b.tool_call_id ? String(b.tool_call_id) : null, b.tool_name ? String(b.tool_name) : null,
       b.tool_calls ? JSON.stringify(b.tool_calls) : null, b.status ? String(b.status) : null,b.client_id||null);
+  if(b.client_id && (r.changes === 0 || r.lastInsertRowid === undefined)){
+    const prior=db.prepare('SELECT id FROM messages WHERE user=? AND client_id=?').get(USER,b.client_id);
+    if(prior)return json(res,200,{ok:true,id:prior.id});
+  }
   return json(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
 });
 route("GET", "/api/messages", async ({ u, res, USER }) => {
@@ -1459,18 +1466,27 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
       if(blocksJson.length > 12000) blocksJson = null;   // 超大保护：退回无块级信息
     }catch(e){ blocksJson = null; }
   }
-  const seq = (db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,String(b.note_uid)).seq||0)+1;
-  db.prepare(`INSERT INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json, session, source_message_id, content_json,page_id)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(USER, String(b.note_uid), seq, b.origin,
-      b.origin === "agent" ? "并肩" : b.origin === "user" ? "你" : "系统",
-      source ? source.turn_id : b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
-      b.tool_name ? String(b.tool_name) : null, b.summary ? String(b.summary).slice(0, 300) : null,
-      b.content_md, b.content_md.length, blocksJson, source?.session || (b.session ? String(b.session) : null), source?.id || null, contentJson,pageId);
-  /* 保留策略：每篇笔记最多 500 条，超出修剪最旧 */
-  const keep = 500;
-  const oldest = db.prepare("SELECT seq FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1 OFFSET ?").get(String(b.note_uid), USER, keep - 1);
-  if(oldest) db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=? AND seq<?").run(String(b.note_uid), USER, oldest.seq);
+  /* 交接单 P3：max(seq)+1+INSERT 是全仓唯一无事务的修订写入（并发模型含外部写
+     进程，:161 注释）；跨进程同库可触发 UNIQUE(user,note_uid,seq) 冲突 500 且
+     err.message 外泄。与 :1311 主保存/:656 页操作/:1584 restore 同口径加事务；
+     INSERT OR IGNORE 吸收残余竞态（冲突时以既有 seq 返回，语义不变）。 */
+  let seq=0;
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    seq = (db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,String(b.note_uid)).seq||0)+1;
+    db.prepare(`INSERT OR IGNORE INTO note_revisions (user, note_uid, seq, origin, actor, turn_id, request_id, tool_name, summary, content_md, content_len, blocks_json, session, source_message_id, content_json,page_id)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(USER, String(b.note_uid), seq, b.origin,
+        b.origin === "agent" ? "并肩" : b.origin === "user" ? "你" : "系统",
+        source ? source.turn_id : b.turn_id ? String(b.turn_id) : null, b.request_id ? String(b.request_id) : null,
+        b.tool_name ? String(b.tool_name) : null, b.summary ? String(b.summary).slice(0, 300) : null,
+        b.content_md, b.content_md.length, blocksJson, source?.session || (b.session ? String(b.session) : null), source?.id || null, contentJson,pageId);
+    /* 保留策略：每篇笔记最多 500 条，超出修剪最旧 */
+    const keep = 500;
+    const oldest = db.prepare("SELECT seq FROM note_revisions WHERE note_uid=? AND user=? ORDER BY seq DESC LIMIT 1 OFFSET ?").get(String(b.note_uid), USER, keep - 1);
+    if(oldest) db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=? AND seq<?").run(String(b.note_uid), USER, oldest.seq);
+    db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
   log("修订 #" + seq + " [" + b.origin + "] " + (b.tool_name || "") + " " + String(b.summary || "").slice(0, 50));
   return json(res, 200, { ok: true, seq, revision_seq: seq });
 });
