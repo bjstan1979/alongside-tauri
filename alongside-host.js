@@ -2898,6 +2898,14 @@
   }
   async function deliver(who, session) {
     const results = /* @__PURE__ */ new Map();
+    const pendingOwner = [...new Map([...volatile])].filter(([, e]) => e.user == null);
+    for (const [k, e] of pendingOwner) {
+      e.user = who.user;
+      try {
+        localStorage.setItem(k, JSON.stringify(e));
+      } catch {
+      }
+    }
     for (const [key, item] of entries(who.user, session)) {
       if (bridgeToken() !== who.token) throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u672A\u53D1\u9001\u5F85\u540C\u6B65\u5BF9\u8BDD\u3002");
       let r = await apiFetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.body), quietAuth: true });
@@ -2939,16 +2947,23 @@
       body2.meta.reasoning = text2.slice(0, lo) + "\n\uFF08\u601D\u8003\u5C55\u793A\u5DF2\u622A\u53D6\uFF0C\u56DE\u590D\u6B63\u6587\u5B8C\u6574\u4FDD\u7559\u3002\uFF09";
     }
     const capturedToken = bridgeToken();
+    body2.client_id = "msg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
+    const key = prefix + body2.client_id, item = { user: null, time: lastTime = Math.max(Date.now(), lastTime + 1), body: body2 };
+    volatile.set(key, item);
+    try {
+      localStorage.setItem(key, JSON.stringify(item));
+    } catch {
+      showToast("\u6D4F\u89C8\u5668\u65E0\u6CD5\u4FDD\u5B58\u5F85\u540C\u6B65\u5BF9\u8BDD\uFF1B\u8BF7\u52FF\u5173\u95ED\u9875\u9762\uFF0C\u5FC5\u8981\u65F6\u590D\u5236\u56DE\u590D\u5907\u4EFD\u3002");
+    }
     return serialize(async () => {
       const who = await owner();
-      if (capturedToken !== who.token) throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u6D88\u606F\u672A\u53D1\u9001\u3002");
-      body2.client_id = "msg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
-      const key = prefix + body2.client_id, item = { user: who.user, time: lastTime = Math.max(Date.now(), lastTime + 1), body: body2 };
-      volatile.set(key, item);
+      if (capturedToken !== who.token) {
+        throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u6D88\u606F\u4FDD\u7559\u5F85\u540C\u6B65\u3002");
+      }
+      item.user = who.user;
       try {
         localStorage.setItem(key, JSON.stringify(item));
       } catch {
-        showToast("\u6D4F\u89C8\u5668\u65E0\u6CD5\u4FDD\u5B58\u5F85\u540C\u6B65\u5BF9\u8BDD\uFF1B\u8BF7\u52FF\u5173\u95ED\u9875\u9762\uFF0C\u5FC5\u8981\u65F6\u590D\u5236\u56DE\u590D\u5907\u4EFD\u3002");
       }
       const results = await deliver(who, body2.session);
       return results.get(body2.client_id) || null;

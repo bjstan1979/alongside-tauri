@@ -24,6 +24,10 @@ function entries(user,session){
 function serialize(fn){const next=chain.then(fn,fn);chain=next.catch(()=>{});return next;}
 async function deliver(who,session){
   const results=new Map();
+  /* 身份占位项（P2-5 先入队后确认）：此刻身份已确认，补全 user 再投递。
+     令牌已变的老占位项不投不删，等新身份 flush 时自然接管（user 过滤按新身份）。 */
+  const pendingOwner=[...new Map([...volatile])].filter(([,e])=>e.user==null);
+  for(const [k,e] of pendingOwner){e.user=who.user;try{localStorage.setItem(k,JSON.stringify(e));}catch{}}
   for(const [key,item] of entries(who.user,session)){
     if(bridgeToken()!==who.token)throw Error('访问身份已变化，未发送待同步对话。');
     let r=await apiFetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item.body),quietAuth:true});
@@ -50,11 +54,23 @@ export function queueMessage(body){
     body.meta.reasoning=text.slice(0,lo)+'\n（思考展示已截取，回复正文完整保留。）';
   }
   const capturedToken=bridgeToken();
+  /* 交接单 P2-5：先入队后确认身份。owner()（identity 请求失败/令牌变化）曾发生在
+     volatile/localStorage 写入之前——抛错即消息从未入队，.catch 只弹 notice，
+     flushMessages 只投已入队条目，助手回复/旁路消息就这样静默丢失。
+     现在先生成 client_id 并立刻写入持久层（身份占位，稍后确认时补全），
+     再做身份确认与投递；确认失败消息仍在队列，重试/上线时照常投出。 */
+  body.client_id='msg-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+  const key=prefix+body.client_id,item={user:null,time:lastTime=Math.max(Date.now(),lastTime+1),body};
+  volatile.set(key,item);
+  try{localStorage.setItem(key,JSON.stringify(item));}catch{showToast('浏览器无法保存待同步对话；请勿关闭页面，必要时复制回复备份。');}
   return serialize(async()=>{
-    const who=await owner();if(capturedToken!==who.token)throw Error('访问身份已变化，消息未发送。');
-    body.client_id='msg-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
-    const key=prefix+body.client_id,item={user:who.user,time:lastTime=Math.max(Date.now(),lastTime+1),body};volatile.set(key,item);
-    try{localStorage.setItem(key,JSON.stringify(item));}catch{showToast('浏览器无法保存待同步对话；请勿关闭页面，必要时复制回复备份。');}
+    const who=await owner();if(capturedToken!==who.token){
+      /* 身份已变：入队项仍留（user 占位），不投递也不删除——新身份 flush 会按
+         entries(user) 过滤；此处拋错维持原有的“身份变化”提示语义。 */
+      throw Error('访问身份已变化，消息保留待同步。');
+    }
+    item.user=who.user;
+    try{localStorage.setItem(key,JSON.stringify(item));}catch{}
     const results=await deliver(who,body.session);return results.get(body.client_id)||null;
   }).catch(e=>{notice(e);return null;});
 }
