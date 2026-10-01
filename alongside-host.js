@@ -10558,7 +10558,8 @@
   function beginGenerating() {
     state.generationSerial = (state.generationSerial || 0) + 1;
     state.generating = true;
-    state.generationAbort = new AbortController();
+    state.generatingWorkspaceEpoch = state.workspaceGeneration;
+    state.generatingAbort = new AbortController();
     syncSendButton();
   }
   function isGenerationStopped(err) {
@@ -10608,6 +10609,11 @@
     state.activeAbort = null;
     state.generationAbort = null;
     syncSendButton();
+    if (Number.isInteger(state.generatingWorkspaceEpoch) && state.generatingWorkspaceEpoch !== state.workspaceGeneration) {
+      restoreHistory({ replace: true }).catch(() => {
+      });
+    }
+    state.generatingWorkspaceEpoch = null;
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
     get beginGenerating() {
@@ -23506,6 +23512,9 @@ ${d.content || ""}` };
     },
     get addToolActivityUI() {
       return addToolActivityUI;
+    },
+    get addUserMsg() {
+      return addUserMsg;
     }
   });
 
@@ -23641,6 +23650,9 @@ ${d.content || ""}` };
     },
     get restoreHistory() {
       return restoreHistory;
+    },
+    get setSession() {
+      return setSession;
     }
   });
 

@@ -250,4 +250,5 @@ if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST
   get addAIMsg(){ return addAIMsg; },
   get addStreamingMsg(){ return addStreamingMsg; },
   get addToolActivityUI(){ return addToolActivityUI; },
+  get addUserMsg(){ return addUserMsg; },
 });

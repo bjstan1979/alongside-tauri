@@ -134,4 +134,5 @@ if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST
   get logExchange(){ return logExchange; },
   get clearBubbleThread(){ return clearBubbleThread; },
   get restoreHistory(){ return restoreHistory; },
+  get setSession(){ return setSession; },
 });

@@ -1,7 +1,7 @@
 // generation: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, bSend } from './dom.js';
 import { addAIMsg } from './messages.js';
-import { logExchange } from './sessions.js';
+import { logExchange, restoreHistory } from './sessions.js';
 import { state } from './state.js';
 import { setChatBody } from './chat-markdown.js';
 import {releaseTaskForeground} from './task-session.js';
@@ -22,7 +22,12 @@ function syncSendButton(){
 function beginGenerating(){
   state.generationSerial=(state.generationSerial||0)+1;
   state.generating = true;
-  state.generationAbort = new AbortController();
+  /* 会话切换若发生在生代期间：boot.js 的 session-switched 监听器会推进 workspaceGeneration
+     并 setSession，但 restoreHistory({replace}) 被 current() 的 !state.generating 守卫挡下
+     （交接单 P2-4：outbox 409 场景），线程 UI 留在旧会话直到刷新。记下起点，
+     finishGenerating 时若工作区已换代则补偿重建。 */
+  state.generatingWorkspaceEpoch = state.workspaceGeneration;
+  state.generatingAbort = new AbortController();
   syncSendButton();
 }
 
@@ -72,6 +77,13 @@ function finishGenerating(){
   state.activeAbort = null;
   state.generationAbort = null;
   syncSendButton();
+  /* P2-4 补偿：生成期间工作区被换（session-switched 已更新 state.session 与
+     workspaceGeneration，但 replace 型 restoreHistory 被 generating 守卫否决）。
+     生成结束后补跑一次，线程 UI 追上新会话；否则新会话消息会追加渲染在旧线程上。 */
+  if(Number.isInteger(state.generatingWorkspaceEpoch) && state.generatingWorkspaceEpoch !== state.workspaceGeneration){
+    restoreHistory({replace:true}).catch(()=>{});
+  }
+  state.generatingWorkspaceEpoch = null;
 }
 
 export { abortGeneration, beginGenerating, finishGenerating, generationRead, isGenerationStopped, showGenerationStopped, stopGenerating };
