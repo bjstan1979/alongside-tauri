@@ -139,8 +139,12 @@ export async function deleteNotePage(args={}){
     state.pageTransitionLocked=true;$('#pmHost').inert=true;renderPageNav();
     const {note,removed}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,page_id:pageId,origin,...(state.activeTurn&&origin==='agent'?{turn_id:state.activeTurn}:{})},'delete');
     if(!scope.current())throw new Error('笔记已变化，删除结果未载入，请重新打开笔记核对。');
-    if(wasCurrent)await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md));
-    else{state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));}
+    /* 交接单 P2-6：commitWorkspace 失败（编辑器未载入）时不得继续 refreshRevisionSeq
+       并报成功——state.pageId 会悬挂指向已删页，下次自动保存 404+409 连锁。
+       与 turnNotePage:49 同口径：返回 false 即抛错。 */
+    if(wasCurrent&&!await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md)))
+      throw new Error('该页已删除，但编辑器未能载入目标页，请重新打开笔记核对当前页。');
+    if(!wasCurrent){state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));}
     await refreshRevisionSeq();
     return {ok:true,page_id:state.pageId,page:note.position,pages:note.pages,
       summary:'已删除第 '+removed.position+' 页「'+removed.title+'」（内容保留在来路账本，可追溯）；当前在第 '+note.position+' 页，请 read_workspace 获取最新正文与目录。'};
@@ -191,8 +195,9 @@ export async function movePagesToNote(args={}){
       ...(state.activeRequest?{request_id:state.activeRequest}:{})
     },'move-to-note');
     if(!scope.current())throw new Error('笔记已变化，转移结果未载入，请重新打开笔记核对。');
-    if(wasCurrent)await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md));
-    else{state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));}
+    if(wasCurrent&&!await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md)))
+      throw new Error('这些页已转移，但编辑器未能载入源笔记剩余页，请重新打开笔记核对。');
+    if(!wasCurrent){state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));}
     await refreshRevisionSeq();
     document.dispatchEvent(new Event('alongside:bookshelf-changed'));
     const targetPages=target.pages.map(p=>'第 '+p.position+' 页「'+p.title+'」').join('、');

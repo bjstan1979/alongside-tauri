@@ -18270,8 +18270,9 @@
       renderPageNav();
       const { note, removed } = await request3(null, { note_uid: state.noteUid, expected_version: state.noteVersion, page_id: pageId, origin, ...state.activeTurn && origin === "agent" ? { turn_id: state.activeTurn } : {} }, "delete");
       if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u5220\u9664\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
-      if (wasCurrent) await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md));
-      else {
+      if (wasCurrent && !await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md)))
+        throw new Error("\u8BE5\u9875\u5DF2\u5220\u9664\uFF0C\u4F46\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\u76EE\u6807\u9875\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u5F53\u524D\u9875\u3002");
+      if (!wasCurrent) {
         state.noteVersion = note.version;
         state.pageList = note.pages;
         renderPageNav();
@@ -18342,8 +18343,9 @@
         ...state.activeRequest ? { request_id: state.activeRequest } : {}
       }, "move-to-note");
       if (!scope.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8F6C\u79FB\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
-      if (wasCurrent) await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md));
-      else {
+      if (wasCurrent && !await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md)))
+        throw new Error("\u8FD9\u4E9B\u9875\u5DF2\u8F6C\u79FB\uFF0C\u4F46\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\u6E90\u7B14\u8BB0\u5269\u4F59\u9875\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
+      if (!wasCurrent) {
         state.noteVersion = note.version;
         state.pageList = note.pages;
         renderPageNav();
