@@ -281,6 +281,12 @@
       selBtn = $("#selBtn");
       toast = $("#toast");
       _toastTimer = null;
+      window.addEventListener("alongside-toast", (e) => {
+        try {
+          showToast(String(e.detail || ""));
+        } catch {
+        }
+      });
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get $() {
           return $;
