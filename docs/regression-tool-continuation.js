@@ -84,9 +84,23 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   const mockPort = mock.address().port;
 
   /* ---- 隔离桥接 ---- */
-  const port = 2290 + Math.floor(Math.random() * 90);
+  /* 端口动态探测：固定 2290-2380 区间曾与历次失败运行泄漏的僵尸桥撞车
+     （异常路径 process.exit(2) 不清理子进程，僵尸持有旧 mock cfg 的库，
+     页面连上僵尸 → model-config 返回陌生端口 → 三问全部 connection refused）。
+     现从随机起点探测到真正空闲的端口；进程退出钩子兜底清理。 */
+  const bridgePort = await new Promise((resolve)=>{
+    const net=require('node:net');
+    const tryPort=(p)=>{const srv=net.createServer();srv.once('error',()=>tryPort(p+1));srv.listen(p,'127.0.0.1',()=>srv.close(()=>resolve(p)));};
+    tryPort(2290+Math.floor(Math.random()*2000));
+  });
+  const port = bridgePort;
   const BASE = "http://127.0.0.1:" + port;
   const bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  /* 兜底清理：任何退出路径（含 catch→exit(2)）都不再泄漏桥进程 */
+  const cleanupChildren=()=>{try{bridge.kill("SIGKILL");}catch(e){}try{mock.close();}catch(e){}};
+  process.once('exit',cleanupChildren);
+  process.once('SIGINT',()=>{cleanupChildren();process.exit(130);});
+  process.once('SIGTERM',()=>{cleanupChildren();process.exit(143);});
   for(let i = 0; i < 80; i++){ try{ if((await fetch(BASE + "/")).ok) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
 
   const browser = await chromium.launch({ executablePath:'/usr/bin/google-chrome', headless: true });
@@ -211,3 +225,4 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   console.log("结果: " + pass + " 通过, " + fail + " 失败");
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error("回归脚本异常:", e); process.exit(2); });
+/* process.exit 触发 'exit' 钩子 → cleanupChildren，桥不再泄漏 */

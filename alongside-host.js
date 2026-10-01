@@ -8324,6 +8324,9 @@
         },
         get modelThinkingParams() {
           return modelThinkingParams;
+        },
+        get useRealAPI() {
+          return useRealAPI;
         }
       });
     }

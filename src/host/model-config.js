@@ -98,4 +98,5 @@ if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST
   get loadModelConfig(){ return loadModelConfig; },
   get cfg(){ return cfg; },
   get modelThinkingParams(){ return modelThinkingParams; },
+  get useRealAPI(){ return useRealAPI; },
 });
