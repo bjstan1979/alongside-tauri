@@ -1182,6 +1182,16 @@ route("POST", "/api/messages", async ({ req, res, USER }) => {
   }
   return json(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
 });
+/* 工具回合 assistant tool_calls 行的终态回写（审查 #2：pending 悬挂）。
+   最小实现：只允许 pending → {complete|paused|aborted}，不开放任意改写。 */
+route("POST", "/api/message-status", async ({ req, res, USER }) => {
+  const b = JSON.parse(await readBody(req, 16384));
+  const id = Number(b.id), status = String(b.status || "");
+  if(!Number.isInteger(id) || id <= 0 || !['complete','paused','aborted'].includes(status))
+    return json(res, 400, { error: "无效的消息 id 或终态" });
+  const r = db.prepare("UPDATE messages SET status=? WHERE id=? AND user=? AND role='assistant' AND status='pending'").run(status, id, USER);
+  return json(res, 200, { ok: true, updated: r.changes });
+});
 route("GET", "/api/messages", async ({ u, res, USER }) => {
   const limit = clampLimit(u.searchParams.get("limit"), 100, 1000);
   const turnLimit = u.searchParams.has("turns") ? clampLimit(u.searchParams.get("turns"), 0, 50) : 0;

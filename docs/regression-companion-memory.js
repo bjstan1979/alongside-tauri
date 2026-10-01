@@ -180,7 +180,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     await page.evaluate(()=>handleToolCalls([
       {id:'new-companion-call',type:'function',function:{name:'new_note',arguments:JSON.stringify({title:'工具创建的新陪伴者'})}},
       {id:'stale-memory-call',type:'function',function:{name:'update_memory',arguments:JSON.stringify({content:'旧角色秘密不应转移',expected_version:0,summary:'不该执行'})}}
-    ],0,{session:state.session,noteUid:state.noteUid,turn_id:'navigation-fixture',request_id:'navigation-request',userText:'创建一位新陪伴者',quote:null,toolHistory:[{role:'user',content:'旧角色秘密不应转移'}]}));
+    ],{session:state.session,noteUid:state.noteUid,turn_id:'navigation-fixture',request_id:'navigation-request',userText:'创建一位新陪伴者',quote:null,toolHistory:[{role:'user',content:'旧角色秘密不应转移'}]}));
     assert.ok(sent);
     assert.ok(!JSON.stringify(sent.messages).includes('旧角色秘密不应转移'));
     assert.ok(JSON.stringify(sent.messages).includes('创建一位新陪伴者'));

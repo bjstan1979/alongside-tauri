@@ -72,7 +72,7 @@ async function aiRespond(userText, quote, options = {}){
         if(!reply.reasoning)removeMsgRow(m);
         const toolUI = addToolActivityUI();
         try{
-          await handleToolCalls(reply.toolCalls, 0, {
+          await handleToolCalls(reply.toolCalls, {
             session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
             request_id:state.activeRequest, userText, quote,
             readOnly:!!options.readOnly,

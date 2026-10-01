@@ -248,7 +248,7 @@ const model = http.createServer((req, res) => {
   const switchedNew = await page.evaluate(async modelPort => {
     await saveModelConfig({base:`http://127.0.0.1:${modelPort}/eof`,key:"k",model:"m"});
     const oldSession = state.session;
-    await handleToolCalls([{id:"new-sync",type:"function",function:{name:"new_note",arguments:JSON.stringify({title:"同步新页"})}}], 0,
+    await handleToolCalls([{id:"new-sync",type:"function",function:{name:"new_note",arguments:JSON.stringify({title:"同步新页"})}}],
       {session:oldSession,noteUid:state.noteUid,turn_id:"turn-new",request_id:"req-new",userText:"新建同步新页",quote:null,toolHistory:[]});
     const active = await (await apiFetch("/api/session")).json();
     const detail=await (await apiFetch("/api/notes/get",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:state.noteUid})})).json();
@@ -261,7 +261,7 @@ const model = http.createServer((req, res) => {
   const switchedLoad = await page.evaluate(async () => {
     const targetResult = await toolNewNote("精确目标"); const targetUid = state.noteUid;
     const sourceResult = await toolNewNote("临时来源"); const sourceUid = state.noteUid, sourceSession = state.session;
-    await handleToolCalls([{id:"load-sync",type:"function",function:{name:"load_note",arguments:JSON.stringify({note_uid:targetUid})}}], 0,
+    await handleToolCalls([{id:"load-sync",type:"function",function:{name:"load_note",arguments:JSON.stringify({note_uid:targetUid})}}],
       {session:sourceSession,noteUid:sourceUid,turn_id:"turn-load",request_id:"req-load",userText:"打开精确目标",quote:null,toolHistory:[]});
     return {targetUid,sourceUid,uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),targetResult,sourceResult};
   });
@@ -587,7 +587,7 @@ const model = http.createServer((req, res) => {
     let boomed = false;
     executeToolCall = async () => { boomed = true; throw new Error("boom"); };
     try{
-      await handleToolCalls([{ id:"crash-1", function:{ name:"edit_workspace", arguments:"{}" } }], 0,
+      await handleToolCalls([{ id:"crash-1", function:{ name:"edit_workspace", arguments:"{}" } }],
         { session: state.session, noteUid: state.noteUid, toolHistory: [] });
     }catch(e){ threw.push(e.message); }
     executeToolCall = orig;

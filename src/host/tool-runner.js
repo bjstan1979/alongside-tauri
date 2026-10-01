@@ -1,4 +1,5 @@
 // tool-runner: host-page module. See docs/host-modules.md for ownership and startup.
+import { apiFetch } from './bridge.js';
 import { showToast } from './dom.js';
 import { friendlyError } from './errors.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
@@ -90,17 +91,30 @@ function offerToolContinuation(ctx,body,resume){
   }}]});
 }
 
-async function handleToolCalls(toolCalls, depth = 0, context = null){
+async function handleToolCalls(toolCalls, context = null){
   const ctx = context || {
     session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
     request_id:state.activeRequest, userText:"（继续完成当前工具任务）", quote:null, toolHistory:[]
   };
   ctx.signal?.throwIfAborted();
-  if(toolCalls.length>TOOL_RUN_LIMITS.tools){addAIMsg({body:'模型一次请求了过多工具，尚未执行这批操作。请让它分步骤处理。',meta:{kind:'tool_pause',ok:false}});return;}
+  /* 单批超上限：与 budget 暂停同一形态——先落库这批 assistant 调用（不丢账），
+     再给「继续完成」入口（按钮只续后续，不重放已声明但未执行的超限批次）。
+     与 budget 分支不同的是这里还没执行任何工具，批次整体转交用户处置。 */
+  if(toolCalls.length>TOOL_RUN_LIMITS.tools){
+    const normalized0 = toolCalls.map(tc => ({
+      id: tc.id || newId("call"), type:"function",
+      function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
+      ...(tc.extra_content?.google ? {extra_content:{google:tc.extra_content.google}} : {}),
+    }));
+    const overRow = await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:ctx.assistantText||"", tool_calls:normalized0, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
+    await settleToolCallsStatus(null, "paused", overRow);
+    offerToolContinuation(ctx,'模型一次请求了过多工具（'+toolCalls.length+' 个，单批上限 '+TOOL_RUN_LIMITS.tools+'），尚未执行这批操作。请让它分步骤处理。',()=>{});
+    return;
+  }
   const budget=ctx.budget??={rounds:0,tools:0,startedAt:Date.now()};
   const pause=toolBudgetReason(budget,toolCalls.length);
   if(pause){
-    offerToolContinuation(ctx,pause+'，先暂停以避免无界执行。',next=>handleToolCalls(toolCalls,0,next));
+    offerToolContinuation(ctx,pause+'，先暂停以避免无界执行。',next=>handleToolCalls(toolCalls,next));
     return;
   }
   budget.rounds++;budget.tools+=toolCalls.length;
@@ -109,11 +123,19 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
     ...(tc.extra_content?.google ? {extra_content:{google:tc.extra_content.google}} : {}),
   }));
-  await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:ctx.assistantText||"", tool_calls:normalized, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
+  /* pending 终态回写（审查 #2）：该 assistant 行先落库占位，回合在三种出口
+     （正常完成 / 中止 / 续接失败转手动继续）都应回写终态，避免库里永久悬挂
+     status=pending。logExchange 返回 bridge 的 {ok,id}——更新按 id 走最小新端点。 */
+  const pendingRow = await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:ctx.assistantText||"", tool_calls:normalized, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
   const results = [];
   let companionChanged=false;
   for(const tc of normalized){
-    ctx.signal?.throwIfAborted();
+    try{ ctx.signal?.throwIfAborted(); }catch(e){ await settleToolCallsStatus(ctx,"aborted"); throw e; }
+    /* 竞态修复：切笔记检测必须在执行前。生成期间允许切工作区，而工具直接操作
+       当前 window.pmView（set_title 等无 note_uid 复核）——检测放在执行后会有
+       恰好一个旧上下文工具先作用于新笔记再叫停。现在：已切换即不再执行任何
+       后续工具，按 companionChanged 处理（协议组仍完整，续轮重读新工作区）。 */
+    if(ctx.noteUid && state.noteUid!==ctx.noteUid)companionChanged=true;
     let args = {};
     try{ args = JSON.parse(tc.function?.arguments || "{}"); }catch(e){}
     const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
@@ -125,7 +147,6 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
         ? {ok:false,tool:tc.function.name,code:'CONTENT_BLOCKED',error:'本轮搜索已被服务拦截，不重复请求或绕过过滤。请继续其他讨论。'}
         : await executeToolCall(tc, {readOnly:!!ctx.readOnly});
       if(result.code==='CONTENT_BLOCKED')ctx.webBlocked=true;
-      if(ctx.noteUid&&state.noteUid!==ctx.noteUid)companionChanged=true;
     }catch(err){
       /* 工具实现抛异常不能打断回合：转成失败 tool result，协议保持合法，后续请求照发 */
       dlogErr("tools", "工具执行抛异常: " + tc.function?.name + " — " + (err?.stack || err));
@@ -156,12 +177,20 @@ async function handleToolCalls(toolCalls, depth = 0, context = null){
     toolHistory.push({ role:"assistant", content:ctx.assistantText||null, tool_calls:normalized });
     for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
   }
-  const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };
-  return continueToolCalls(nextCtx,normalized,depth);
+  const nextCtx = { ...ctx, pendingRow:pendingRow||ctx.pendingRow, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };
+  return continueToolCalls(nextCtx,normalized);
 }
 
-async function continueToolCalls(ctx,normalized,depth){
-  ctx.signal?.throwIfAborted();
+/* 回写本回合 assistant tool_calls 行的终态。失败静默（数据层修饰，不阻断对话）。
+   超限批次没有 pendingRow（调用方直接传 null）时为空操作。 */
+async function settleToolCallsStatus(ctx, status, row){
+  const id = row?.id ?? ctx?.pendingRow?.id;
+  if(!id) return;
+  try{ await apiFetch('/api/message-status', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ id, status }) }); }catch(e){}
+}
+
+async function continueToolCalls(ctx,normalized){
+  try{ ctx.signal?.throwIfAborted(); }catch(e){ await settleToolCallsStatus(ctx,"aborted"); throw e; }
   const clearWait = ctx.toolUI?.status("工具已执行，模型继续处理…");
   let followup;
   try{
@@ -171,7 +200,7 @@ async function continueToolCalls(ctx,normalized,depth){
     if(followup.baseHistory)ctx.toolHistory=followup.baseHistory;
   }catch(err){
     clearWait?.();
-    if(isGenerationStopped(err)) throw err;
+    if(isGenerationStopped(err)){ await settleToolCallsStatus(ctx,"aborted"); throw err; }
     dlogErr("tool", "工具后续请求失败: " + (err.message || err));
     if(err.code==='CONTENT_BLOCKED')addAIMsg({body:friendlyError(err),meta:{kind:'tool_result',ok:false}});
     else if(err.retrySafe===true && !(ctx.autoRetries>=2)){
@@ -179,10 +208,10 @@ async function continueToolCalls(ctx,normalized,depth){
       const attempt=(ctx.autoRetries??0)+1,waitMs=15000*2**(attempt-1);
       ctx.autoRetries=attempt;
       const waitUI=ctx.toolUI?.status('模型限流中，'+Math.round(waitMs/1000)+'秒后自动重试（第'+attempt+'/2次）…')||null;
-      try{ await new Promise((resolve,reject)=>{ const t=setTimeout(resolve,waitMs); ctx.signal?.addEventListener('abort',()=>{clearTimeout(t);reject(ctx.signal.reason);},{once:true}); }); }
+      try{ await new Promise((resolve,reject)=>{ const onAbort=()=>{clearTimeout(t);reject(ctx.signal.reason);}; const t=setTimeout(()=>{ctx.signal?.removeEventListener('abort',onAbort);resolve();},waitMs); ctx.signal?.addEventListener('abort',onAbort,{once:true}); }); }
       catch(abortErr){ if(isGenerationStopped(abortErr)) throw abortErr; return; }
       dlogErr("tool", "限流退避后自动重试（第"+attempt+"次）");
-      return continueToolCalls(ctx,normalized,depth);
+      return continueToolCalls(ctx,normalized);
     }
     else if(/timeout|timed out|响应超时/i.test(String(err.message||'')) && !(ctx.timeoutRetries>=1)){
       /* 响应头超时：工具已全部执行完毕且结果已在历史里，重发后续模型请求无副作用——
@@ -190,19 +219,19 @@ async function continueToolCalls(ctx,normalized,depth){
          （用户中止已在上文 isGenerationStopped 重抛，不会进到这里。） */
       ctx.timeoutRetries=(ctx.timeoutRetries??0)+1;
       const waitUI=ctx.toolUI?.status('模型响应超时，5秒后自动重试（第1/1次）…')||null;
-      try{ await new Promise((resolve,reject)=>{ const t=setTimeout(resolve,5000); ctx.signal?.addEventListener('abort',()=>{clearTimeout(t);reject(ctx.signal.reason);},{once:true}); }); }
+      try{ await new Promise((resolve,reject)=>{ const onAbort=()=>{clearTimeout(t);reject(ctx.signal.reason);}; const t=setTimeout(()=>{ctx.signal?.removeEventListener('abort',onAbort);resolve();},5000); ctx.signal?.addEventListener('abort',onAbort,{once:true}); }); }
       catch(abortErr){ if(isGenerationStopped(abortErr)) throw abortErr; return; }
       dlogErr("tool", "响应超时后自动重试后续模型请求");
-      return continueToolCalls(ctx,normalized,depth);
+      return continueToolCalls(ctx,normalized);
     }
-    else offerToolContinuation(ctx,'工具已执行，后续模型请求未完成：'+friendlyError(err),next=>continueToolCalls(next,normalized,0));
+    else { await settleToolCallsStatus(ctx, "paused"); offerToolContinuation(ctx,'工具已执行，后续模型请求未完成：'+friendlyError(err),next=>continueToolCalls(next,normalized)); }
     return;
   }
   ctx.autoRetries=0; /* 成功后重置重试计数，后续轮次各自有完整预算 */
   clearWait?.();
   if(followup.toolCalls?.length){
     if(followup.reasoning)addAIMsg({body:'',meta:{kind:'tool_calls',reasoning:followup.reasoning},skipLog:true});
-    return handleToolCalls(followup.toolCalls, depth + 1, {...ctx,reasoning:followup.reasoning,assistantText:stripThink(followup.body||"")});
+    return handleToolCalls(followup.toolCalls, {...ctx,reasoning:followup.reasoning,assistantText:stripThink(followup.body||"")});
   }
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
   const finalMessage=addAIMsg({
@@ -216,6 +245,7 @@ async function continueToolCalls(ctx,normalized,depth){
   });
   finalMessage._sourcePromise=logExchange("assistant", { session:state.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:body, meta:{kind:"response_after_tool",sources:ctx.sources||[],reasoning:followup.reasoning}, status:"complete" });
   await finalMessage._sourcePromise;
+  await settleToolCallsStatus(ctx, "complete");   /* 审查 #2：回合正常结束 */
 }
 
 export { DISCUSSION_TOOLS, handleToolCalls, trimExtractedPage, trimSearchResults, withToolMutation };

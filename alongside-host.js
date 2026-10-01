@@ -22081,7 +22081,7 @@ ${d.content || ""}` };
       }
     } }] });
   }
-  async function handleToolCalls(toolCalls, depth = 0, context2 = null) {
+  async function handleToolCalls(toolCalls, context2 = null) {
     const ctx = context2 || {
       session: state.session,
       noteUid: state.noteUid,
@@ -22093,13 +22093,22 @@ ${d.content || ""}` };
     };
     ctx.signal?.throwIfAborted();
     if (toolCalls.length > TOOL_RUN_LIMITS.tools) {
-      addAIMsg({ body: "\u6A21\u578B\u4E00\u6B21\u8BF7\u6C42\u4E86\u8FC7\u591A\u5DE5\u5177\uFF0C\u5C1A\u672A\u6267\u884C\u8FD9\u6279\u64CD\u4F5C\u3002\u8BF7\u8BA9\u5B83\u5206\u6B65\u9AA4\u5904\u7406\u3002", meta: { kind: "tool_pause", ok: false } });
+      const normalized0 = toolCalls.map((tc) => ({
+        id: tc.id || newId("call"),
+        type: "function",
+        function: { name: tc.function?.name || "unknown", arguments: tc.function?.arguments || "{}" },
+        ...tc.extra_content?.google ? { extra_content: { google: tc.extra_content.google } } : {}
+      }));
+      const overRow = await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: ctx.assistantText || "", tool_calls: normalized0, meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
+      await settleToolCallsStatus(null, "paused", overRow);
+      offerToolContinuation(ctx, "\u6A21\u578B\u4E00\u6B21\u8BF7\u6C42\u4E86\u8FC7\u591A\u5DE5\u5177\uFF08" + toolCalls.length + " \u4E2A\uFF0C\u5355\u6279\u4E0A\u9650 " + TOOL_RUN_LIMITS.tools + "\uFF09\uFF0C\u5C1A\u672A\u6267\u884C\u8FD9\u6279\u64CD\u4F5C\u3002\u8BF7\u8BA9\u5B83\u5206\u6B65\u9AA4\u5904\u7406\u3002", () => {
+      });
       return;
     }
     const budget = ctx.budget ??= { rounds: 0, tools: 0, startedAt: Date.now() };
     const pause = toolBudgetReason(budget, toolCalls.length);
     if (pause) {
-      offerToolContinuation(ctx, pause + "\uFF0C\u5148\u6682\u505C\u4EE5\u907F\u514D\u65E0\u754C\u6267\u884C\u3002", (next) => handleToolCalls(toolCalls, 0, next));
+      offerToolContinuation(ctx, pause + "\uFF0C\u5148\u6682\u505C\u4EE5\u907F\u514D\u65E0\u754C\u6267\u884C\u3002", (next) => handleToolCalls(toolCalls, next));
       return;
     }
     budget.rounds++;
@@ -22110,11 +22119,17 @@ ${d.content || ""}` };
       function: { name: tc.function?.name || "unknown", arguments: tc.function?.arguments || "{}" },
       ...tc.extra_content?.google ? { extra_content: { google: tc.extra_content.google } } : {}
     }));
-    await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: ctx.assistantText || "", tool_calls: normalized, meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
+    const pendingRow = await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: ctx.assistantText || "", tool_calls: normalized, meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
     const results = [];
     let companionChanged = false;
     for (const tc of normalized) {
-      ctx.signal?.throwIfAborted();
+      try {
+        ctx.signal?.throwIfAborted();
+      } catch (e) {
+        await settleToolCallsStatus(ctx, "aborted");
+        throw e;
+      }
+      if (ctx.noteUid && state.noteUid !== ctx.noteUid) companionChanged = true;
       let args = {};
       try {
         args = JSON.parse(tc.function?.arguments || "{}");
@@ -22125,7 +22140,6 @@ ${d.content || ""}` };
       try {
         result = companionChanged ? { ok: false, tool: tc.function.name, error: "\u5DF2\u5207\u6362\u966A\u4F34\u8005\uFF0C\u65E7\u6279\u6B21\u7684\u5176\u4F59\u64CD\u4F5C\u672A\u6267\u884C\u3002\u8BF7\u6839\u636E\u5F53\u524D\u8BF7\u6C42\u548C\u65B0\u5DE5\u4F5C\u533A\u91CD\u65B0\u5224\u65AD\u3002" } : ctx.webBlocked && ["web_search", "web_extract"].includes(tc.function.name) ? { ok: false, tool: tc.function.name, code: "CONTENT_BLOCKED", error: "\u672C\u8F6E\u641C\u7D22\u5DF2\u88AB\u670D\u52A1\u62E6\u622A\uFF0C\u4E0D\u91CD\u590D\u8BF7\u6C42\u6216\u7ED5\u8FC7\u8FC7\u6EE4\u3002\u8BF7\u7EE7\u7EED\u5176\u4ED6\u8BA8\u8BBA\u3002" } : await executeToolCall(tc, { readOnly: !!ctx.readOnly });
         if (result.code === "CONTENT_BLOCKED") ctx.webBlocked = true;
-        if (ctx.noteUid && state.noteUid !== ctx.noteUid) companionChanged = true;
       } catch (err) {
         dlogErr("tools", "\u5DE5\u5177\u6267\u884C\u629B\u5F02\u5E38: " + tc.function?.name + " \u2014 " + (err?.stack || err));
         result = { ok: false, tool: tc.function?.name || "unknown", error: "\u5DE5\u5177\u5185\u90E8\u9519\u8BEF\uFF1A" + (err?.message || String(err)) };
@@ -22157,11 +22171,24 @@ ${d.content || ""}` };
       toolHistory.push({ role: "assistant", content: ctx.assistantText || null, tool_calls: normalized });
       for (const { tc, result, imageContent } of results) toolHistory.push({ role: "tool", tool_call_id: tc.id, content: imageContent ? [{ type: "text", text: JSON.stringify(result) }, imageContent] : JSON.stringify(result) });
     }
-    const nextCtx = { ...ctx, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
-    return continueToolCalls(nextCtx, normalized, depth);
+    const nextCtx = { ...ctx, pendingRow: pendingRow || ctx.pendingRow, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
+    return continueToolCalls(nextCtx, normalized);
   }
-  async function continueToolCalls(ctx, normalized, depth) {
-    ctx.signal?.throwIfAborted();
+  async function settleToolCallsStatus(ctx, status2, row) {
+    const id = row?.id ?? ctx?.pendingRow?.id;
+    if (!id) return;
+    try {
+      await apiFetch("/api/message-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status: status2 }) });
+    } catch (e) {
+    }
+  }
+  async function continueToolCalls(ctx, normalized) {
+    try {
+      ctx.signal?.throwIfAborted();
+    } catch (e) {
+      await settleToolCallsStatus(ctx, "aborted");
+      throw e;
+    }
     const clearWait = ctx.toolUI?.status("\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u6A21\u578B\u7EE7\u7EED\u5904\u7406\u2026");
     let followup;
     try {
@@ -22175,7 +22202,10 @@ ${d.content || ""}` };
       if (followup.baseHistory) ctx.toolHistory = followup.baseHistory;
     } catch (err) {
       clearWait?.();
-      if (isGenerationStopped(err)) throw err;
+      if (isGenerationStopped(err)) {
+        await settleToolCallsStatus(ctx, "aborted");
+        throw err;
+      }
       dlogErr("tool", "\u5DE5\u5177\u540E\u7EED\u8BF7\u6C42\u5931\u8D25: " + (err.message || err));
       if (err.code === "CONTENT_BLOCKED") addAIMsg({ body: friendlyError(err), meta: { kind: "tool_result", ok: false } });
       else if (err.retrySafe === true && !(ctx.autoRetries >= 2)) {
@@ -22184,43 +22214,54 @@ ${d.content || ""}` };
         const waitUI = ctx.toolUI?.status("\u6A21\u578B\u9650\u6D41\u4E2D\uFF0C" + Math.round(waitMs / 1e3) + "\u79D2\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C" + attempt + "/2\u6B21\uFF09\u2026") || null;
         try {
           await new Promise((resolve, reject) => {
-            const t2 = setTimeout(resolve, waitMs);
-            ctx.signal?.addEventListener("abort", () => {
+            const onAbort = () => {
               clearTimeout(t2);
               reject(ctx.signal.reason);
-            }, { once: true });
+            };
+            const t2 = setTimeout(() => {
+              ctx.signal?.removeEventListener("abort", onAbort);
+              resolve();
+            }, waitMs);
+            ctx.signal?.addEventListener("abort", onAbort, { once: true });
           });
         } catch (abortErr) {
           if (isGenerationStopped(abortErr)) throw abortErr;
           return;
         }
         dlogErr("tool", "\u9650\u6D41\u9000\u907F\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C" + attempt + "\u6B21\uFF09");
-        return continueToolCalls(ctx, normalized, depth);
+        return continueToolCalls(ctx, normalized);
       } else if (/timeout|timed out|响应超时/i.test(String(err.message || "")) && !(ctx.timeoutRetries >= 1)) {
         ctx.timeoutRetries = (ctx.timeoutRetries ?? 0) + 1;
         const waitUI = ctx.toolUI?.status("\u6A21\u578B\u54CD\u5E94\u8D85\u65F6\uFF0C5\u79D2\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C1/1\u6B21\uFF09\u2026") || null;
         try {
           await new Promise((resolve, reject) => {
-            const t2 = setTimeout(resolve, 5e3);
-            ctx.signal?.addEventListener("abort", () => {
+            const onAbort = () => {
               clearTimeout(t2);
               reject(ctx.signal.reason);
-            }, { once: true });
+            };
+            const t2 = setTimeout(() => {
+              ctx.signal?.removeEventListener("abort", onAbort);
+              resolve();
+            }, 5e3);
+            ctx.signal?.addEventListener("abort", onAbort, { once: true });
           });
         } catch (abortErr) {
           if (isGenerationStopped(abortErr)) throw abortErr;
           return;
         }
         dlogErr("tool", "\u54CD\u5E94\u8D85\u65F6\u540E\u81EA\u52A8\u91CD\u8BD5\u540E\u7EED\u6A21\u578B\u8BF7\u6C42");
-        return continueToolCalls(ctx, normalized, depth);
-      } else offerToolContinuation(ctx, "\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u540E\u7EED\u6A21\u578B\u8BF7\u6C42\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), (next) => continueToolCalls(next, normalized, 0));
+        return continueToolCalls(ctx, normalized);
+      } else {
+        await settleToolCallsStatus(ctx, "paused");
+        offerToolContinuation(ctx, "\u5DE5\u5177\u5DF2\u6267\u884C\uFF0C\u540E\u7EED\u6A21\u578B\u8BF7\u6C42\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), (next) => continueToolCalls(next, normalized));
+      }
       return;
     }
     ctx.autoRetries = 0;
     clearWait?.();
     if (followup.toolCalls?.length) {
       if (followup.reasoning) addAIMsg({ body: "", meta: { kind: "tool_calls", reasoning: followup.reasoning }, skipLog: true });
-      return handleToolCalls(followup.toolCalls, depth + 1, { ...ctx, reasoning: followup.reasoning, assistantText: stripThink(followup.body || "") });
+      return handleToolCalls(followup.toolCalls, { ...ctx, reasoning: followup.reasoning, assistantText: stripThink(followup.body || "") });
     }
     const body2 = stripThink(followup.body || "").trim() || "\u5DE5\u5177\u6267\u884C\u5B8C\u6210\uFF0C\u4F46\u6A21\u578B\u6CA1\u6709\u751F\u6210\u8BF4\u660E\u3002";
     const finalMessage = addAIMsg({
@@ -22234,10 +22275,12 @@ ${d.content || ""}` };
     });
     finalMessage._sourcePromise = logExchange("assistant", { session: state.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: body2, meta: { kind: "response_after_tool", sources: ctx.sources || [], reasoning: followup.reasoning }, status: "complete" });
     await finalMessage._sourcePromise;
+    await settleToolCallsStatus(ctx, "complete");
   }
   var DOC_TOOLS, DISCUSSION_TOOLS;
   var init_tool_runner = __esm({
     "src/host/tool-runner.js"() {
+      init_bridge();
       init_dom();
       init_errors();
       init_generation();
@@ -22766,7 +22809,7 @@ ${d.content || ""}` };
           if (!reply.reasoning) removeMsgRow(m);
           const toolUI = addToolActivityUI();
           try {
-            await handleToolCalls(reply.toolCalls, 0, {
+            await handleToolCalls(reply.toolCalls, {
               session: state.session,
               noteUid: state.noteUid,
               turn_id: state.activeTurn,
