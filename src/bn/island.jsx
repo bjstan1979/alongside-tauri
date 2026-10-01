@@ -1361,10 +1361,20 @@ function normalizeToolMarkdown(md){
    HTML 层转成 BN 原生高亮语法（span style background-color，取值用 BN 调色板色名；
    实测 BN 0.54 只认 style，不认 data-background-color/mark）。 */
 function withHighlightHTML(md){
-  const html = markdownToHTML(md);
-  return html
-    .replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, '<span style="background-color: $2">$1</span>')
-    .replace(/==([^=<>{}\n]+)==/g, '<span style="background-color: yellow">$1</span>');
+  /* 交接单 P3-6：占位 token 先行。此前在序列化后的 HTML 串上正则替换 ==…==，
+     URL 路径段含 ==abc==（夹层无 =）时会命中 href 属性注入 span 双引号破坏链接
+     （查询参数 ?a=b==c 因字符类排除 = 不受影响）。改在 markdown 源文本阶段把
+     合法高亮换成不可碰撞 token，序列化后仅替换 token——URL/代码段天然安全。 */
+  const tokens=[];const stash=(full,text,color)=>{
+    const id='\u0000HL'+tokens.length+'\u0000';tokens.push(color?'<span style="background-color: '+color+'">'+text+'</span>':'<span style="background-color: yellow">'+text+'</span>');return id;
+  };
+  const pre=String(md)
+    .replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g,(m,t,c)=>stash(m,t,c))
+    .replace(/==([^=<>{}\n]+)==/g,(m,t)=>stash(m,t));
+  const html=markdownToHTML(pre);
+  let out=html;
+  for(let i=0;i<tokens.length;i++)out=out.split('\u0000HL'+i+'\u0000').join(tokens[i]);
+  return out;
 }
 async function mdToBlocks(editor, md){
   const text = normalizeToolMarkdown(String(md || ""));

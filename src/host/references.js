@@ -134,7 +134,8 @@ export async function saveWebPageCapture(page){
   if(!scope.current())throw new Error('笔记已切换，未保存网页。');
   uploading=true;$('#referenceStatus').textContent=t('正在保存网页文字…');
   try{
-    const result=await post('/upload',{note_uid:scope.noteUid,name:title,kind:'webpage',mime:'text/markdown',data,document:{title,chapters:[{title,blocks}]},source_url:page.url});
+    const sourceUrl=/^https?:\/\//i.test(page.url)?page.url:null;   /* 入库端同样白名单（服务端有兜底） */
+  const result=await post('/upload',{note_uid:scope.noteUid,name:title,kind:'webpage',mime:'text/markdown',data,document:{title,chapters:[{title,blocks}]},...(sourceUrl?{source_url:sourceUrl}:{})});
     if(!scope.current())throw new Error('网页已保存到原来的书架，未带入当前书架。');
     await refreshReferences();
     $('#referenceStatus').textContent=t('网页已保存。发送消息时，相关内容才会交给模型。');
@@ -402,7 +403,10 @@ export async function openReference(id,chapter,block,illustration){
     document.dispatchEvent(new CustomEvent('alongside:reader-open',{detail:data.reference}));
     $('#readerTitle').textContent=data.reference.title;$('#readerMeta').textContent=data.reference.origin_task_run?t('任务成果 · 原文只读'):image?t('图片资料'):data.reference.kind==='webpage'?t('网页快照 · 原文只读'):data.reference.kind==='zip'?t('ZIP 资料 · 原文只读'):t('文字阅读版 · 原文只读');
     if(data.reference.kind==='webpage'&&data.reference.source_url){
-      const original=el('a','reader-original',t('打开原网页 ↗'));original.href=data.reference.source_url;original.target='_blank';original.rel='noopener noreferrer';original.title=t('原网页可能需要重新登录，内容也可能发生变化');$('#readerMeta').append(' · ',original);
+      /* 交接单 P3：渲染端补协议白名单（服务端 :100 已有，纵深防御——别埋雷） */
+      if(/^https?:\/\//i.test(data.reference.source_url)){
+        const original=el('a','reader-original',t('打开原网页 ↗'));original.href=data.reference.source_url;original.target='_blank';original.rel='noopener noreferrer';original.title=t('原网页可能需要重新登录，内容也可能发生变化');$('#readerMeta').append(' · ',original);
+      }
     }
     renderReaderDocuments();$('#readerStart').disabled=true;
     content.replaceChildren();content.scrollTop=0;$('#readerLocation').textContent='';$('#readerStatus').textContent=t('正在展开全文…');
