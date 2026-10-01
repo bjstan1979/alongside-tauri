@@ -19964,7 +19964,7 @@ ${md2}
               if (Number.isInteger(d.note.version)) state.noteVersion = d.note.version;
               persistCurrentWorkspace();
               await syncSessionPointer();
-              clearBubbleThread("<b>\u300A" + note.title + "\u300B\u5DF2\u79FB\u52A8\u5230\u300C" + shelfLabel(targetShelf) + "\u300D\u3002</b><br>\u73B0\u5728\u4F7F\u7528\u8FD9\u4E2A\u4E66\u67B6\u7684 agent \u4E0A\u4E0B\u6587\u3002");
+              clearBubbleThread("<b>\u300A" + esc(note.title) + "\u300B\u5DF2\u79FB\u52A8\u5230\u300C" + esc(shelfLabel(targetShelf)) + "\u300D\u3002</b><br>\u73B0\u5728\u4F7F\u7528\u8FD9\u4E2A\u4E66\u67B6\u7684 agent \u4E0A\u4E0B\u6587\u3002");
               await restoreHistory();
               invalidateCompanionMemory();
               await loadIdentity({ refresh: true }).catch(() => {
@@ -23552,7 +23552,18 @@ ${d.content || ""}` };
     }));
     historyRestoreRequest++;
     workspaceScope.invalidate("history");
-    bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + "</div>";
+    const tpl = document.createElement("div");
+    tpl.innerHTML = '<div class="b-empty" id="bEmpty"></div>';
+    const box = tpl.firstChild;
+    const frag = document.createRange().createContextualFragment(String(hint ?? ""));
+    for (const n of [...frag.querySelectorAll("*")]) {
+      for (const a of [...n.attributes])
+        if (/^on/i.test(a.name) || /^(javascript|data):/i.test(a.value)) n.removeAttribute(a.name);
+      if (/^script$/i.test(n.tagName)) n.replaceWith(document.createTextNode(n.textContent));
+      else if (/^(iframe|object|embed|link|meta|base|form)$/i.test(n.tagName)) n.remove();
+    }
+    box.appendChild(frag);
+    bThread.replaceChildren(box);
     resetChatScroll();
     hideRef();
     state.activeThread = null;

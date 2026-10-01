@@ -59,13 +59,28 @@ function logExchange(role, payload = {}){
     });
 }
 
-/* 清空气泡对话流（新会话起点） */
+/* 清空气泡对话流（新会话起点）。hint 可为 HTML 结构串（历史习惯）；
+   站点无 CSP，任何调用方拼入未转义的笔记/书架标题都会直达 innerHTML——
+   因此这里不直接 innerHTML 整段赋值，而是先以模板段构建结构，再把 hint 作为
+   受控片段注入：<b>/<br> 等结构得以保留，但调用方拼入的任意标签里，
+   可执行属性（on*、javascript:）与外部脚本一律副除。标题文本仍建议调用方 esc()。 */
 function clearBubbleThread(hint){
   resetReferences();
   queueMicrotask(()=>refreshReferences().catch(()=>{}));
   historyRestoreRequest++;
   workspaceScope.invalidate('history');
-  bThread.innerHTML = '<div class="b-empty" id="bEmpty">' + hint + '</div>';
+  const tpl=document.createElement('div');
+  tpl.innerHTML='<div class="b-empty" id="bEmpty"></div>';
+  const box=tpl.firstChild;
+  const frag=document.createRange().createContextualFragment(String(hint??''));
+  for(const n of [...frag.querySelectorAll('*')]){
+    for(const a of [...n.attributes])
+      if(/^on/i.test(a.name)||/^(javascript|data):/i.test(a.value))n.removeAttribute(a.name);
+    if(/^script$/i.test(n.tagName))n.replaceWith(document.createTextNode(n.textContent));
+    else if(/^(iframe|object|embed|link|meta|base|form)$/i.test(n.tagName))n.remove();
+  }
+  box.appendChild(frag);
+  bThread.replaceChildren(box);
   resetChatScroll();
   hideRef();
   state.activeThread = null;

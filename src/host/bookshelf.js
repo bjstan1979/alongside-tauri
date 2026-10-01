@@ -1,6 +1,6 @@
 // Bookshelf work surface: one shelf is one agent role; each tile opens one note.
 import { apiFetch } from './bridge.js';
-import { $, el, askConfirm, askInput, showToast } from './dom.js';
+import { $, el, askConfirm, askInput, esc, showToast } from './dom.js';
 import { locale, t } from './i18n.js';
 import { toolLoadNote, toolNewNote } from './notes.js';
 import { state } from './state.js';
@@ -286,7 +286,7 @@ function renderShelf(){
             if(Number.isInteger(d.note.version))state.noteVersion=d.note.version;
             persistCurrentWorkspace();
             await syncSessionPointer();
-            clearBubbleThread('<b>《' + note.title + '》已移动到「' + shelfLabel(targetShelf) + '」。</b><br>现在使用这个书架的 agent 上下文。');
+            clearBubbleThread('<b>《' + esc(note.title) + '》已移动到「' + esc(shelfLabel(targetShelf)) + '」。</b><br>现在使用这个书架的 agent 上下文。');
             await restoreHistory();
             invalidateCompanionMemory();
             await loadIdentity({refresh:true}).catch(() => {});
