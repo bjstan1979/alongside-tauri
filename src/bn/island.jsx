@@ -1603,6 +1603,43 @@ function EditorIsland({ shell }){
     /* 空段落不放占位提示（"输入 / 使用命令"干扰心流；斜杠菜单仍正常弹出）。
        类型占位（标题/列表）保留：只在用户已显式建块时出现，是上下文不是广告。 */
     placeholders: { default: "", emptyDocument: "" },
+    /* 粘贴/拖放图片上传（2026-10-02 用户反馈：桌面复制图片无法粘贴——
+       BN 的 handleFileInsertion 在无 uploadFile 时静默 return，仅 console.warn）。
+       File → dataUrl → POST /api/upload_image（桥接侧写 IMG_DIR + image_owners
+       归属，与 AI 插图同一媒体管道）→ 返回 /images/... 稳定地址。 */
+    uploadFile: async (file, blockId) => {
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result));
+          r.onerror = () => reject(new Error("读取图片失败"));
+          r.readAsDataURL(file);
+        });
+        const tok = localStorage.getItem("alongside_bridge_token") || "";
+        const res = await fetch("/api/upload_image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Alongside-Token": tok },
+          body: JSON.stringify({ dataUrl }),
+        });
+        if (!res.ok) {
+          let msg = "图片上传失败(" + res.status + ")";
+          try { msg = (await res.json()).error || msg; } catch {}
+          throw new Error(msg);
+        }
+        const data = await res.json();
+        if (!data || !data.url) throw new Error("图片上传返回无效");
+        return data.url;
+      } catch (err) {
+        /* BN 粘贴流程先插无 URL 占位块再等 uploadFile；拒绝时占位块残留成坏图块，
+           这里自行清掉，并经宿主 toast 提示（BN 内部 void 掉了拒绝，只会打 console）。 */
+        try {
+          const block = blockId && editor.getBlock(blockId);
+          if (block && !block.props.url) editor.removeBlocks([block]);
+        } catch {}
+        try { window.dispatchEvent(new CustomEvent("alongside-toast", { detail: "图片粘贴失败：" + (err && err.message || err) })); } catch {}
+        throw err;
+      }
+    },
   });
   const mounted = useRef(false);
   useEffect(() => {

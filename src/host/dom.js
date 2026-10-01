@@ -47,6 +47,9 @@ function showToast(msg){
   _toastTimer = setTimeout(()=> target.classList.remove("show"), 2400);
 }
 
+/* 跨 bundle 桥接：BN 岛（island.jsx）粘贴图片上传失败等场景经 CustomEvent 请求提示 */
+window.addEventListener("alongside-toast", (e) => { try { showToast(String(e.detail || "")); } catch {} });
+
 
 /* 应用内确认对话框：替代原生 confirm（Windows 上原生模态会冻结后续鼠标事件投递）。
    options.timeoutMs：超时自动按取消关闭（agent 工具等用户审核时不能无限挂住生成回合）。 */
