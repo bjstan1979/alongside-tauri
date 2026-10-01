@@ -78,6 +78,8 @@ const TOOL_REGISTRY = {
         if(args.title == null || typeof args.title !== "string" || !args.title.trim())
           return { ok:false, tool:"set_title", error:"title 参数必须是含文字的字符串" };
         try{
+          /* 提案守卫仍在时标题块不在允许集：更新会被静默拒绝并谎报成功，先转正解除 */
+          if(activeProposal) await confirmProposal("applied_by_new");
           const newTitle = await withToolMutation(() => setTitleText(window.pmView, args.title));
           updateWatch(); saveAll();
           return { ok:true, tool:"set_title", summary: "标题已改为「" + newTitle + "」。当前标题就是「" + newTitle + "」。" };
@@ -444,6 +446,10 @@ const TOOL_REGISTRY = {
           if(up.ok){ const u=await up.json(); if(u&&u.url) url=u.url; } }
         if(!url) return { ok:false, tool:"insert_audio", error:"语音入库失败，请重试" };
         /* 3) 定位并插入 BN audio 块（文末或锚点段后） */
+        /* 审阅模式下旧提案的编辑守卫仍在：不先转正解除，插入 media 块的
+           transaction 会被守卫静默拒绝（BN insertBlocks 不抛错），工具照样
+           报成功——用户却看不到内容（2026-10-01 第31页插图丢失事故）。 */
+        if(proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
         const preTop = window.__alongsideBN.getDocument();
         let inserted=null;
@@ -605,6 +611,10 @@ const TOOL_REGISTRY = {
           /* BN 内核：按块 id 在锚点块之后插入 image 块（insertBlocks 挂在 __alongsideBN 协议面上） */
           const ref = window.__alongsideBN.getBlock(calc.blockId);
           if(!ref) return { ok:false, tool:"insert_image", error: "锚点块已被删除" };
+          /* 审阅模式下旧提案的编辑守卫仍在：不先转正解除，插入 image 块的
+             transaction 会被守卫静默拒绝（BN insertBlocks 不抛错），工具照样
+             报成功——用户却看不到图片（2026-10-01 第31页插图丢失事故）。 */
+          if(proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
           const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
           const preTop = window.__alongsideBN.getDocument();
           // The generation prompt is model input, not a user-facing image caption.

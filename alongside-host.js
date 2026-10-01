@@ -21367,6 +21367,7 @@ ${md2}
               if (args.title == null || typeof args.title !== "string" || !args.title.trim())
                 return { ok: false, tool: "set_title", error: "title \u53C2\u6570\u5FC5\u987B\u662F\u542B\u6587\u5B57\u7684\u5B57\u7B26\u4E32" };
               try {
+                if (activeProposal) await confirmProposal("applied_by_new");
                 const newTitle = await withToolMutation(() => setTitleText(window.pmView, args.title));
                 updateWatch();
                 saveAll();
@@ -21754,6 +21755,7 @@ ${md2}
                 }
               }
               if (!url) return { ok: false, tool: "insert_audio", error: "\u8BED\u97F3\u5165\u5E93\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5" };
+              if (proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
               const snapshotBefore = workspaceHTML();
               const preTop = window.__alongsideBN.getDocument();
               let inserted = null;
@@ -21930,6 +21932,7 @@ ${d.content || ""}` };
                 if (!scope.current()) return { ok: false, tool: "insert_image", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u56FE\u7247\u672A\u63D2\u5165\u3002" };
                 const ref = window.__alongsideBN.getBlock(calc.blockId);
                 if (!ref) return { ok: false, tool: "insert_image", error: "\u951A\u70B9\u5757\u5DF2\u88AB\u5220\u9664" };
+                if (proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
                 const snapshotBefore = workspaceHTML();
                 const preTop = window.__alongsideBN.getDocument();
                 await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
