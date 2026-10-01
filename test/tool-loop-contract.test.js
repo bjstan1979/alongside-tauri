@@ -35,6 +35,19 @@ test('tool-runner 错误文案协议钉死（改动文案须同步此测试）',
   for(const m of must) assert.ok(typeof m==='string'?s.includes(m):m.test(s),'协议文案缺失或被改动: '+m);
 });
 
+test('多轮 pending 回写链（follow-up #2）：进入下一轮前 settle 当前轮，nextCtx 不再覆盖继承',async()=>{
+  const s=read('tool-runner.js');
+  // 关键序列：followup.toolCalls 分支内，进入 handleToolCalls 前 settle complete
+  const iFollow=s.indexOf('if(followup.toolCalls?.length)');
+  assert.ok(iFollow>0,'followup 分支存在');
+  const branch=s.slice(iFollow,iFollow+600);
+  assert.ok(branch.indexOf('settleToolCallsStatus(ctx, "complete")')<branch.indexOf('return handleToolCalls'),
+    '下一轮递归前先回写当前轮 complete');
+  // nextCtx 继承的是本轮 pendingRow（每轮新行），不再 ||ctx.pendingRow 覆盖链
+  assert.ok(s.includes('pendingRow, session:state.session'),'nextCtx 继承本轮 pendingRow');
+  assert.ok(!s.includes('pendingRow||ctx.pendingRow'),'旧覆盖继承已移除');
+});
+
 test('tool-budget 三道闸文案协议钉死：32轮/128次/20分钟',async()=>{
   const {toolBudgetReason,TOOL_RUN_LIMITS}=await import('../src/host/tool-budget.js');
   assert.equal(TOOL_RUN_LIMITS.rounds,32);assert.equal(TOOL_RUN_LIMITS.tools,128);assert.equal(TOOL_RUN_LIMITS.milliseconds,20*60*1000);

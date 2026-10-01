@@ -97,9 +97,10 @@ async function handleToolCalls(toolCalls, context = null){
     request_id:state.activeRequest, userText:"（继续完成当前工具任务）", quote:null, toolHistory:[]
   };
   ctx.signal?.throwIfAborted();
-  /* 单批超上限：与 budget 暂停同一形态——先落库这批 assistant 调用（不丢账），
-     再给「继续完成」入口（按钮只续后续，不重放已声明但未执行的超限批次）。
-     与 budget 分支不同的是这里还没执行任何工具，批次整体转交用户处置。 */
+  /* 单批超上限：先落库这批 assistant 声明（不丢账）并回写终态，再出纯提示。
+     不给「继续完成」按钮——该批次整体未执行，"继续"没有合理动作（重放整批只会
+     再次超限）；用户按提示重新分步下发即可。与 budget 暂停不同，那边的批次
+     已执行到边界，继续是真语义。offerToolContinuation 自带按钮，故直接 addAIMsg。 */
   if(toolCalls.length>TOOL_RUN_LIMITS.tools){
     const normalized0 = toolCalls.map(tc => ({
       id: tc.id || newId("call"), type:"function",
@@ -108,7 +109,7 @@ async function handleToolCalls(toolCalls, context = null){
     }));
     const overRow = await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:ctx.assistantText||"", tool_calls:normalized0, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
     await settleToolCallsStatus(null, "paused", overRow);
-    offerToolContinuation(ctx,'模型一次请求了过多工具（'+toolCalls.length+' 个，单批上限 '+TOOL_RUN_LIMITS.tools+'），尚未执行这批操作。请让它分步骤处理。',()=>{});
+    addAIMsg({body:'模型一次请求了过多工具（'+toolCalls.length+' 个，单批上限 '+TOOL_RUN_LIMITS.tools+'），尚未执行这批操作。请让它分步骤处理。',meta:{kind:'tool_pause',ok:false}});
     return;
   }
   const budget=ctx.budget??={rounds:0,tools:0,startedAt:Date.now()};
@@ -177,7 +178,7 @@ async function handleToolCalls(toolCalls, context = null){
     toolHistory.push({ role:"assistant", content:ctx.assistantText||null, tool_calls:normalized });
     for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
   }
-  const nextCtx = { ...ctx, pendingRow:pendingRow||ctx.pendingRow, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };
+  const nextCtx = { ...ctx, pendingRow, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };
   return continueToolCalls(nextCtx,normalized);
 }
 
@@ -227,9 +228,14 @@ async function continueToolCalls(ctx,normalized){
     else { await settleToolCallsStatus(ctx, "paused"); offerToolContinuation(ctx,'工具已执行，后续模型请求未完成：'+friendlyError(err),next=>continueToolCalls(next,normalized)); }
     return;
   }
-  ctx.autoRetries=0; /* 成功后重置重试计数，后续轮次各自有完整预算 */
+  ctx.autoRetries=0; /* 成功后重试计数重置，后续轮次各自有完整预算 */
   clearWait?.();
   if(followup.toolCalls?.length){
+    /* 多轮链上每轮都要 settle（follow-up #2）：本批工具已执行完且模型已消费结果，
+       在进入下一轮前把当前轮的 pendingRow 回写 complete——否则 nextCtx 的
+       pendingRow 覆盖继承，第 1~K-1 轮永久悬挂 pending。中止/paused 出口
+       维持各自动作。 */
+    await settleToolCallsStatus(ctx, "complete");
     if(followup.reasoning)addAIMsg({body:'',meta:{kind:'tool_calls',reasoning:followup.reasoning},skipLog:true});
     return handleToolCalls(followup.toolCalls, {...ctx,reasoning:followup.reasoning,assistantText:stripThink(followup.body||"")});
   }

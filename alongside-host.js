@@ -22101,8 +22101,7 @@ ${d.content || ""}` };
       }));
       const overRow = await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: ctx.assistantText || "", tool_calls: normalized0, meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
       await settleToolCallsStatus(null, "paused", overRow);
-      offerToolContinuation(ctx, "\u6A21\u578B\u4E00\u6B21\u8BF7\u6C42\u4E86\u8FC7\u591A\u5DE5\u5177\uFF08" + toolCalls.length + " \u4E2A\uFF0C\u5355\u6279\u4E0A\u9650 " + TOOL_RUN_LIMITS.tools + "\uFF09\uFF0C\u5C1A\u672A\u6267\u884C\u8FD9\u6279\u64CD\u4F5C\u3002\u8BF7\u8BA9\u5B83\u5206\u6B65\u9AA4\u5904\u7406\u3002", () => {
-      });
+      addAIMsg({ body: "\u6A21\u578B\u4E00\u6B21\u8BF7\u6C42\u4E86\u8FC7\u591A\u5DE5\u5177\uFF08" + toolCalls.length + " \u4E2A\uFF0C\u5355\u6279\u4E0A\u9650 " + TOOL_RUN_LIMITS.tools + "\uFF09\uFF0C\u5C1A\u672A\u6267\u884C\u8FD9\u6279\u64CD\u4F5C\u3002\u8BF7\u8BA9\u5B83\u5206\u6B65\u9AA4\u5904\u7406\u3002", meta: { kind: "tool_pause", ok: false } });
       return;
     }
     const budget = ctx.budget ??= { rounds: 0, tools: 0, startedAt: Date.now() };
@@ -22171,7 +22170,7 @@ ${d.content || ""}` };
       toolHistory.push({ role: "assistant", content: ctx.assistantText || null, tool_calls: normalized });
       for (const { tc, result, imageContent } of results) toolHistory.push({ role: "tool", tool_call_id: tc.id, content: imageContent ? [{ type: "text", text: JSON.stringify(result) }, imageContent] : JSON.stringify(result) });
     }
-    const nextCtx = { ...ctx, pendingRow: pendingRow || ctx.pendingRow, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
+    const nextCtx = { ...ctx, pendingRow, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
     return continueToolCalls(nextCtx, normalized);
   }
   async function settleToolCallsStatus(ctx, status2, row) {
@@ -22260,6 +22259,7 @@ ${d.content || ""}` };
     ctx.autoRetries = 0;
     clearWait?.();
     if (followup.toolCalls?.length) {
+      await settleToolCallsStatus(ctx, "complete");
       if (followup.reasoning) addAIMsg({ body: "", meta: { kind: "tool_calls", reasoning: followup.reasoning }, skipLog: true });
       return handleToolCalls(followup.toolCalls, { ...ctx, reasoning: followup.reasoning, assistantText: stripThink(followup.body || "") });
     }

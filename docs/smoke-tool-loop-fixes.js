@@ -49,6 +49,12 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   const dbFile=path.join(tmp,'alongside.db');
 
   /* ---------- A. #1 竞态：工具之间切笔记 → 后续工具被拦 ---------- */
+  /* mock 只发这一批工具，之后一律最终回复——避免 A 的续轮再次拿到工具
+     触发 32 轮 budget 暂停，把"继续完成"按钮残留到 C 场景造成误判 */
+  script=(body)=>{
+    const hasRace=body.messages.some(m=>m.role==='assistant'&&m.tool_calls&&m.tool_calls.some(t=>t.id==='race-2'));
+    return hasRace?{content:'竞态场景结束。'}:{content:'竞态场景结束。'};
+  };
   const raceResult=await page.evaluate(async ()=>{
     const before=state.noteUid;
     let firstDone=false;
@@ -105,10 +111,35 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
     const db=new DatabaseSync(dbFile,{readonly:true});
     const row=db.prepare("SELECT status, tool_calls_json FROM messages WHERE turn_id='smoke-c' AND role='assistant' AND tool_calls_json IS NOT NULL").get();
     db.close();
-    const hasBtn=await page.evaluate(()=>[...document.querySelectorAll('.b-msg')].some(m=>m.textContent.includes('继续完成')));
+    /* 精确断言：超限提示消息必须存在，且这条消息本身不带任何操作按钮
+       （页面上可能有其他场景遗留的暂停按钮，与本修复无关） */
+    const c2info=await page.evaluate(()=>{
+      const hits=[...document.querySelectorAll('.b-msg')].filter(m=>m.textContent.includes('模型一次请求了过多工具'));
+      return {found:hits.length>0, withButtons:hits.some(m=>m.querySelector('button')), body:hits[0]?hits[0].textContent.slice(0,60):''};
+    });
     check('C1 对称：超限批次落库（129 个 tool_calls）', !!row && JSON.parse(row.tool_calls_json).length===129, row?('calls='+JSON.parse(row.tool_calls_json).length):'未落库');
-    check('C2 对称：出现继续完成入口', hasBtn);
+    check('C2 超限：纯提示消息存在且不带按钮', c2info.found && !c2info.withButtons, JSON.stringify(c2info));
     check('C3 对称：终态非 pending（paused）', !!row && row.status!=='pending', JSON.stringify(row&&{status:row.status}));
+  }
+
+  /* ---------- D. follow-up #2：三轮链上每一轮的 tool_calls 行都终态化 ---------- */
+  script=(body)=>{
+    const seen=body.messages.filter(m=>m.role==='tool').length;
+    if(seen<3)return {tool_calls:[mkTool('d-'+seen,'get_current_time')]};
+    return {content:'D 场景完成。'};
+  };
+  await page.evaluate(async ()=>{
+    await window.handleToolCalls([{id:'d-0',type:'function',function:{name:'get_current_time',arguments:'{}'}}],
+      {session:state.session,noteUid:state.noteUid,turn_id:'smoke-d',request_id:'smoke-d',userText:'D 冒烟',quote:null,toolHistory:[{role:'user',content:'D 冒烟'}]});
+  }).catch(e=>console.log('[D err]',String(e).slice(0,120)));
+  await new Promise(r=>setTimeout(r,1500));
+  {
+    const db=new DatabaseSync(dbFile,{readonly:true});
+    const rows=db.prepare("SELECT id,status FROM messages WHERE turn_id='smoke-d' AND role='assistant' AND tool_calls_json IS NOT NULL ORDER BY id").all();
+    db.close();
+    check('D1 多轮：三轮 tool_calls 行齐全（3 行）', rows.length===3, 'rows='+rows.length);
+    const pend=rows.filter(r=>r.status==='pending');
+    check('D2 多轮：所有轮终态化，无 pending 悬挂', pend.length===0, JSON.stringify(rows));
   }
 
   console.log('\n冒烟结果: '+pass+' 通过, '+fail+' 失败');
