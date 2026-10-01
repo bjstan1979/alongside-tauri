@@ -39,6 +39,14 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
    句柄/列宽调整/按钮等自带 cursor 规则的交互件不受影响。 */
 #pmHost { cursor: text; }
 
+/* 图片主体不做拖拽（BN 上游 draggable=false，拖拽只从左侧六点句柄发起），
+   但 PM 给 selectable 节点的 pointer 手型会让用户误以为能拖——改成 move 之外的
+   真实语义：图片主体是点击选中（default），拖动请用句柄（句柄自带 grab）。
+   2026-10-01 用户反馈"手型出现但拖不动"。 */
+#pmHost .bn-visual-media { cursor: default; }
+#pmHost .bn-block-content:has(> .bn-visual-media-wrapper) { cursor: default; }
+#pmHost .bn-side-menu .bn-button { cursor: grab; }
+
 /* 斜杠菜单弹层实底：BN 0.54 的 SuggestionMenuController 用 mantine Stack 直接搭面板
    （.bn-suggestion-menu），不经 mantine-Menu-dropdown，官方实底规则选择器不命中 →
    整个选项框透明、文字浮在正文上。浮动格式栏也会在缺少主题变量的 portal 中
