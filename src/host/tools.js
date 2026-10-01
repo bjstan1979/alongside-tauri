@@ -444,6 +444,8 @@ const TOOL_REGISTRY = {
           if(up.ok){ const u=await up.json(); if(u&&u.url) url=u.url; } }
         if(!url) return { ok:false, tool:"insert_audio", error:"语音入库失败，请重试" };
         /* 3) 定位并插入 BN audio 块（文末或锚点段后） */
+        const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
+        const preTop = window.__alongsideBN.getDocument();
         let inserted=null;
         await withToolMutation(async()=>{
           let ref=null,pos='after';
@@ -458,7 +460,21 @@ const TOOL_REGISTRY = {
           inserted=window.__alongsideBN.insertBlocks([{type:'audio',props:{url,name:args.caption||'',caption:args.caption||'',showPreview:true}}],ref,pos);
         });
         if(!inserted) return { ok:false, tool:"insert_audio", error:"语音块未能插入" };
-        saveAll(); updateWatch();
+        rememberWorkspaceSnapshot(snapshotBefore);
+        /* 审阅模式：与 edit_workspace 同一提案流——工作区已呈现插入后的样子，
+           上方浮【应用】【撤销】条，用户应用才落盘入账（不再直接 saveAll 绕过审核） */
+        if(proposalModeOn()){
+          beginProposal({
+            beforeHtml: snapshotBefore,
+            turnId: state.activeTurn, requestId: state.activeRequest,
+            agentSig: blocksSignature(),
+            beforeSig: blocksSignature(preTop, true),
+            summary: args.caption ? "插入语音："+args.caption : "插入语音",
+          });
+        }
+        updateWatch();
+        if(proposalModeOn())return { ok:true, tool:"insert_audio", summary:"语音已插入笔记（"+(args.name)+"），等待用户审阅（应用/撤销）" };
+        saveAll();
         return { ok:true, tool:"insert_audio", summary:"语音已插入笔记（"+(args.name)+"）" };
       }catch(err){
         return { ok:false, tool:"insert_audio", error:"插入语音失败："+String(err.message||err).slice(0,160) };
@@ -589,9 +605,24 @@ const TOOL_REGISTRY = {
           /* BN 内核：按块 id 在锚点块之后插入 image 块（insertBlocks 挂在 __alongsideBN 协议面上） */
           const ref = window.__alongsideBN.getBlock(calc.blockId);
           if(!ref) return { ok:false, tool:"insert_image", error: "锚点块已被删除" };
+          const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
+          const preTop = window.__alongsideBN.getDocument();
           // The generation prompt is model input, not a user-facing image caption.
           await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
-          saveAll(); updateWatch();
+          rememberWorkspaceSnapshot(snapshotBefore);
+          /* 审阅模式：与 edit_workspace 同一提案流——用户应用才落盘入账 */
+          if(proposalModeOn()){
+            beginProposal({
+              beforeHtml: snapshotBefore,
+              turnId: state.activeTurn, requestId: state.activeRequest,
+              agentSig: blocksSignature(),
+              beforeSig: blocksSignature(preTop, true),
+              summary: "插入图片",
+            });
+          }
+          updateWatch();
+          if(proposalModeOn())return { ok:true, tool:"insert_image", summary: "图片已生成并插入工作区，等待用户审阅（应用/撤销）" };
+          saveAll();
           showToast("图片已插入");
           return { ok:true, tool:"insert_image", summary: "图片已生成并插入工作区" };
         }catch(err){

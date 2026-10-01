@@ -20591,6 +20591,8 @@ ${md2}
             }
           }
           if (!url) return { ok: false, tool: "insert_audio", error: "\u8BED\u97F3\u5165\u5E93\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5" };
+          const snapshotBefore = workspaceHTML();
+          const preTop = window.__alongsideBN.getDocument();
           let inserted = null;
           await withToolMutation(async () => {
             let ref = null, pos = "after";
@@ -20606,8 +20608,20 @@ ${md2}
             inserted = window.__alongsideBN.insertBlocks([{ type: "audio", props: { url, name: args.caption || "", caption: args.caption || "", showPreview: true } }], ref, pos);
           });
           if (!inserted) return { ok: false, tool: "insert_audio", error: "\u8BED\u97F3\u5757\u672A\u80FD\u63D2\u5165" };
-          saveAll();
+          rememberWorkspaceSnapshot(snapshotBefore);
+          if (proposalModeOn()) {
+            beginProposal({
+              beforeHtml: snapshotBefore,
+              turnId: state.activeTurn,
+              requestId: state.activeRequest,
+              agentSig: blocksSignature(),
+              beforeSig: blocksSignature(preTop, true),
+              summary: args.caption ? "\u63D2\u5165\u8BED\u97F3\uFF1A" + args.caption : "\u63D2\u5165\u8BED\u97F3"
+            });
+          }
           updateWatch();
+          if (proposalModeOn()) return { ok: true, tool: "insert_audio", summary: "\u8BED\u97F3\u5DF2\u63D2\u5165\u7B14\u8BB0\uFF08" + args.name + "\uFF09\uFF0C\u7B49\u5F85\u7528\u6237\u5BA1\u9605\uFF08\u5E94\u7528/\u64A4\u9500\uFF09" };
+          saveAll();
           return { ok: true, tool: "insert_audio", summary: "\u8BED\u97F3\u5DF2\u63D2\u5165\u7B14\u8BB0\uFF08" + args.name + "\uFF09" };
         } catch (err) {
           return { ok: false, tool: "insert_audio", error: "\u63D2\u5165\u8BED\u97F3\u5931\u8D25\uFF1A" + String(err.message || err).slice(0, 160) };
@@ -20753,9 +20767,23 @@ ${d.content || ""}` };
             if (!scope.current()) return { ok: false, tool: "insert_image", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u56FE\u7247\u672A\u63D2\u5165\u3002" };
             const ref = window.__alongsideBN.getBlock(calc.blockId);
             if (!ref) return { ok: false, tool: "insert_image", error: "\u951A\u70B9\u5757\u5DF2\u88AB\u5220\u9664" };
+            const snapshotBefore = workspaceHTML();
+            const preTop = window.__alongsideBN.getDocument();
             await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
-            saveAll();
+            rememberWorkspaceSnapshot(snapshotBefore);
+            if (proposalModeOn()) {
+              beginProposal({
+                beforeHtml: snapshotBefore,
+                turnId: state.activeTurn,
+                requestId: state.activeRequest,
+                agentSig: blocksSignature(),
+                beforeSig: blocksSignature(preTop, true),
+                summary: "\u63D2\u5165\u56FE\u7247"
+              });
+            }
             updateWatch();
+            if (proposalModeOn()) return { ok: true, tool: "insert_image", summary: "\u56FE\u7247\u5DF2\u751F\u6210\u5E76\u63D2\u5165\u5DE5\u4F5C\u533A\uFF0C\u7B49\u5F85\u7528\u6237\u5BA1\u9605\uFF08\u5E94\u7528/\u64A4\u9500\uFF09" };
+            saveAll();
             showToast("\u56FE\u7247\u5DF2\u63D2\u5165");
             return { ok: true, tool: "insert_image", summary: "\u56FE\u7247\u5DF2\u751F\u6210\u5E76\u63D2\u5165\u5DE5\u4F5C\u533A" };
           } catch (err) {
