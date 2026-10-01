@@ -654,6 +654,27 @@ const api = {
     if(!a.parent.isTextblock||a.parent.type.spec.code||a.parent!==b.parent)return null;
     return {from,to,text:view.state.doc.textBetween(from,to,'\n')};
   },null),
+  /* 右键点击处是媒体块（image/audio/video/file）→ 返回块 id 与类型。
+     供宿主右键菜单提供块操作（复制/剪切/移动）：2026-10-01 用户报告无法
+     对图片做任何操作——pmCaptureLinkSelection 只认文本块，媒体块上
+     capture 返回 null → 菜单不弹；BN side menu（拖拽句柄）也未挂载。 */
+  pmCaptureMediaAt: (x,y) => withEditor(editor => {
+    const view=viewOf(editor);if(!view?.editable||!Number.isFinite(x)||!Number.isFinite(y))return null;
+    const hit=view.posAtCoords({left:x,top:y});if(!hit)return null;
+    /* 从命中点逐层向外：找到带 id 的块容器节点，再经 editor.getBlock 核对
+       块类型确属媒体（image/audio/video/file）。文本块/表格等不命中。 */
+    const $=view.state.doc.resolve(hit.pos);
+    for(let d=$.depth;d>0;d--){
+      const n=$.node(d);
+      const id=n.attrs&&n.attrs.id;
+      if(!id)continue;
+      try{
+        const blk=editor.getBlock(id);
+        if(blk&&['image','audio','video','file'].includes(blk.type))return {blockId:id,blockType:blk.type};
+      }catch(e){}
+    }
+    return null;
+  },null),
   pmInsertPageLink: ({from,to,text},href,label) => withEditor(editor => {
     const view=viewOf(editor);if(!view?.editable||view.state.doc.textBetween(from,to,'\n')!==text)return false;
     const type=view.state.schema.marks.link;if(!type)return false;

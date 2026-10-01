@@ -6,7 +6,7 @@ import {t} from './i18n.js';
 import {toolLoadNote} from './notes.js';
 import {turnNotePage} from './note-pages.js';
 import {state,workspaceScope,createClientId} from './state.js';
-import {inWorkspace,noteToMarkdown,toolSaveNote} from './workspace.js';
+import {inWorkspace,noteToMarkdown,toolSaveNote,updateWatch,saveAll} from './workspace.js';
 import {activeProposal} from './proposals.js';
 import './backlinks.css';
 const {pageHref,parsePageHref}=Links;
@@ -104,10 +104,60 @@ async function openPicker(snapshot){
 let menuSnapshot=null;
 function captureMenu(x,y){
   if(!inWorkspace(document.elementFromPoint(x,y)))return null;
+  /* 媒体块（image/audio/video/file）：pmCaptureLinkSelection 只认文本块，
+     这里单独探测——命中则走块操作菜单（2026-10-01 用户无法对图片做任何操作）。
+     文本块照旧走链接菜单快照。 */
+  const media=window.__alongsidePM?.pmCaptureMediaAt?.(x,y);
+  if(media){const token=createClientId();menuSnapshot={token,media};return token;}
   const snapshot=capture(x,y);if(!snapshot)return null;
   const token=createClientId();menuSnapshot={token,snapshot};return token;
 }
-function runMenu(token){const m=menuSnapshot;menuSnapshot=null;if(m?.token===token)openPicker(m.snapshot);}
+function runMenu(token){const m=menuSnapshot;menuSnapshot=null;if(m?.token===token&&m.snapshot)openPicker(m.snapshot);}
+/* 媒体块右键菜单：复制（URL/Markdown）、剪切（删块入剪贴板）、上移/下移、删除。
+     剪贴板写 markdown 与 insert_image 产出的格式一致，粘贴到别处可还原。 */
+function mediaMenu(e,token){
+  e.preventDefault();const m=menuSnapshot;document.querySelector('.page-link-context')?.remove();
+  const media=m?.token===token&&m.media;if(!media)return;
+  const menu=el('div','page-link-context');menu.setAttribute('role','menu');
+  const dismiss=()=>{menu.remove();document.removeEventListener('pointerdown',outside,true);};
+  const outside=ev=>{if(!menu.contains(ev.target))dismiss();};
+  const add=(name,action)=>{const b=el('button','',name);b.type='button';b.setAttribute('role','menuitem');b.onclick=()=>{dismiss();action();};menu.append(b);};
+  const blk=()=>window.__alongsideBN.getBlock(media.blockId);
+  const labelMap={image:'图片',audio:'语音',video:'视频',file:'文件'};
+  const label=t(labelMap[media.blockType]||'媒体');
+  const writeClip=async text=>{try{await navigator.clipboard.writeText(text);return true;}catch{return false;}};
+  add(t('复制')+' '+label,async()=>{
+    const b=blk();if(!b)return;
+    const md=b.type==='image'?`![](${b.props.url})`:`[${b.props.name||label}](${b.props.url})`;
+    if(!await writeClip(md))showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。'));
+  });
+  add(t('剪切')+' '+label,async()=>{
+    const b=blk();if(!b)return;
+    const md=b.type==='image'?`![](${b.props.url})`:`[${b.props.name||label}](${b.props.url})`;
+    const okWrite=await writeClip(md);
+    if(window.__alongsideBN.deleteBlock(media.blockId)){updateWatch();saveAll();if(!okWrite)showToast(t('块已移除；剪贴板写入失败，URL 已在提示里。')+' '+b.props.url);}
+  });
+  add(t('上移'),()=>{
+    const b=blk();if(!b)return;const doc=window.__alongsideBN.getDocument();
+    const i=doc.findIndex(x=>x.id===media.blockId);
+    if(i<=0){showToast(t('已在最上面。'));return;}
+    if(window.__alongsideBN.deleteBlock(media.blockId)){
+      window.__alongsideBN.insertBlocks([b],doc[Math.max(0,i-2)]||doc[0],'after');updateWatch();saveAll();
+    }
+  });
+  add(t('下移'),()=>{
+    const b=blk();if(!b)return;const doc=window.__alongsideBN.getDocument();
+    const i=doc.findIndex(x=>x.id===media.blockId);
+    if(i<0||i>=doc.length-1){showToast(t('已在最下面。'));return;}
+    window.__alongsideBN.insertBlocks([b],doc[i+1],'after');
+    window.__alongsideBN.deleteBlock(media.blockId);updateWatch();saveAll();
+  });
+  add(t('删除'),()=>{
+    if(window.__alongsideBN.deleteBlock(media.blockId)){updateWatch();saveAll();}
+  });
+  menu.onkeydown=ev=>{if(ev.key==='Escape'){dismiss();window.pmView?.focus();}if(['ArrowDown','ArrowUp'].includes(ev.key)){ev.preventDefault();const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[(i+(ev.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
+  document.body.append(menu);menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-menu.offsetHeight-8))+'px';menu.firstChild.focus();document.addEventListener('pointerdown',outside,true);
+}
 function browserMenu(e,token){
   e.preventDefault();const snapshot=menuSnapshot?.snapshot;document.querySelector('.page-link-context')?.remove();
   const menu=el('div','page-link-context');menu.setAttribute('role','menu');
@@ -126,7 +176,7 @@ function browserMenu(e,token){
 }
 export function bindBacklinks(){
   window.__alongsidePageLinksMenu={capture:captureMenu,run:runMenu};
-  document.addEventListener('contextmenu',e=>{if(window.alongsideDesktop?.selectionMenu||e.pointerType==='touch')return;const token=captureMenu(e.clientX,e.clientY);if(token)browserMenu(e,token);});
+  document.addEventListener('contextmenu',e=>{if(window.alongsideDesktop?.selectionMenu||e.pointerType==='touch')return;const token=captureMenu(e.clientX,e.clientY);if(!token)return;if(menuSnapshot?.media)mediaMenu(e,token);else browserMenu(e,token);});
   document.addEventListener('click',e=>{
     const a=e.target.closest('a[href]');if(!a||!inWorkspace(a))return;
     const p=parsePageHref(a.getAttribute('href'));if(!p)return;
