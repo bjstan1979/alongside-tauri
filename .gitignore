@@ -57,3 +57,4 @@ migrate-export/
 
 # Generated pinned search runtime
 .search-runtime/
+.pi/
