@@ -31,11 +31,12 @@ console.log("模型:", cfg.model, "| base:", cfg.base);
 let pass = 0, fail = 0;
 const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? "  ✓ " : "  ✗ ") + name + (detail ? " —— " + String(detail).slice(0, 180) : "")); };
 
-const ROOT = __dirname + "/..";
+const ROOT = path.resolve(__dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-e2e-life-"));
-for(const f of ["alongside-antigravity.js", 'alongside-references.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js', "alongside-bookshelves.js", "alongside-bridge.js", "alongside-migrate.js",'alongside-ferment.js','alongside-skills.js','alongside-skill-worker.js',"alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
-  fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
-fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), {recursive:true});
+/* 全量 glob 拷贝（交接单 P1-2）：显式清单曾遗漏 11 个模块（tasks/context-store/
+   ferment-context/backup-data 等），bridge 顶层 require 缺一即崩；glob 一劳永逸。 */
+for(const f of [...fs.readdirSync(ROOT).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),"bn-assets","vendor"])
+  fs.cpSync(path.join(ROOT,f),path.join(tmp,f),{recursive:true});
 const TOKEN = "e2e-life";
 fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", {mode:0o600});
 const port = 2090 + Math.floor(Math.random()*90);

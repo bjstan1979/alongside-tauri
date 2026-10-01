@@ -23,8 +23,10 @@ const { execSync } = require("child_process");
 const ROOT = path.join(__dirname, "..");
 const DocumentCodec = require(path.join(ROOT, "alongside-core.js"));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-perf-"));
-for(const f of ["alongside-antigravity.js",'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-skills.js','alongside-skill-worker.js',"alongside-core.js",'alongside-pages.js','alongside-page-links.js','alongside-links-store.js', "alongside-bookshelves.js", "alongside-bridge.js", "alongside-notes.html","alongside-host.js","alongside-host.css","alongside-pm.js","alongside-md.js","alongside-pm.css"])
-  fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
+/* 全量 glob 拷贝（交接单 P1-3）：显式清单唯独遗漏 ferment-context.js，
+   ferment.js 顶层 require 缺它即崩；glob 一劳永逸。 */
+for(const f of [...fs.readdirSync(ROOT).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),"bn-assets"])
+  fs.cpSync(path.join(ROOT,f),path.join(tmp,f),{recursive:true});
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
 const TOKEN = "PERF_TOKEN";
 fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode: 0o600 });
