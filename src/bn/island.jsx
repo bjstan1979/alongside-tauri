@@ -706,7 +706,12 @@ const api = {
     }catch(e){}
     return out;
   },
-  /* insert_image 定位：锚点序号 → 锚点块 id；锚点未设时按文本片段匹配块 */
+  /* insert_image 定位：锚点序号 → 锚点块 id；锚点未设时按文本片段匹配块。
+     2026-10-01 修复：模型从 read_workspace（blockToMarkdown 序列化）看到的是带
+     markdown 语法的文本（**加粗**、# 标题等），照抄作 anchor_text；而匹配域是
+     content[].text 纯文本——含标记的锚点必然 includes 失败（当晚 6 次
+     “找不到锚点”全属此）。现在剥掉 markdown 语法后再匹配，两侧都归一到
+     纯文本域比对。 */
   pmCalcImageAnchor: (anchorPos, paraText) => withEditor(editor => {
     if(anchorPos === 1 || anchorPos === 2){
       const an = ctx.anchors[anchorPos === 1 ? "a" : "b"];
@@ -714,12 +719,22 @@ const api = {
       if(id && findBlockDeep(editor.document, b => b.id === id)) return { ok: true, blockId: id };
     }
     if(paraText){
-      const frag = String(paraText).slice(0, 24);
-      const hit = findBlockDeep(editor.document, b => {
-        const t = Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
-        return t.includes(frag);
-      });
-      if(hit) return { ok: true, blockId: hit.id };
+      const strip = s => String(s)
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")            /* 图片 */
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")              /* 链接 */
+        .replace(/(^|\s)(#{1,6})\s+/g, "$1")                     /* 标题前缀 */
+        .replace(/\*\*([^*]+)\*\*/g, "$1")                       /* 加粗 */
+        .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "$1")             /* 斜体 */
+        .replace(/`([^`]*)`/g, "$1")                              /* 行内码 */
+        .replace(/^>\s?/gm, "");                                   /* 引用 */
+      const frag = strip(paraText).slice(0, 24);
+      if(frag){
+        const hit = findBlockDeep(editor.document, b => {
+          const t = Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
+          return t.includes(frag);
+        });
+        if(hit) return { ok: true, blockId: hit.id };
+      }
     }
     return { ok: false };
   }, { ok: false }),

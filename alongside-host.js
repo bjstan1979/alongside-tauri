@@ -21962,6 +21962,11 @@ ${d.content || ""}` };
                 const ref = window.__alongsideBN.getBlock(calc.blockId);
                 if (!ref) return { ok: false, tool: "insert_image", error: "\u951A\u70B9\u5757\u5DF2\u88AB\u5220\u9664" };
                 if (proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
+                {
+                  const docNow = window.__alongsideBN.getDocument();
+                  const dup = docNow.find((b) => b.type === "image" && b.props?.url === imgSrc);
+                  if (dup) return { ok: true, tool: "insert_image", summary: "\u8FD9\u5F20\u56FE\u7247\u5DF2\u5728\u5DE5\u4F5C\u533A\uFF08\u672A\u91CD\u590D\u63D2\u5165\uFF09\uFF1B\u5982\u9700\u8C03\u6574\u4F4D\u7F6E\u6216\u8BF4\u660E\uFF0C\u8BF7\u7528 edit_workspace \u64CD\u4F5C\u73B0\u6709\u5757\u3002", existing_block_id: dup.id };
+                }
                 const snapshotBefore = workspaceHTML();
                 const preTop = window.__alongsideBN.getDocument();
                 await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));

@@ -130,18 +130,60 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   })();
   check("落库笔记文档含 image 块", dbHas);
 
+  /* ---------- E. markdown 锚点：模型照抄 read_workspace 文本（含 **加粗**）也能命中 ---------- */
+  await page.evaluate(async t => {
+    await fetch("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json", "X-Alongside-Token": t }, body: JSON.stringify({ review: true }) });
+  }, token).catch(()=>{});
+  await page.waitForTimeout(300);
+  await page.evaluate(() => setEditorHTML("<h1>锚点测试页</h1><p>开头段。</p><p><strong>② 灯楼一瞥（第15回）</strong>——西门庆穿越灯市望向金莲窗口。</p><p>结尾。</p>"));
+  await page.waitForTimeout(600);
+  const imgResE = await page.evaluate(async () => {
+    const r = await window.executeToolCall({ function: { name: "insert_image", arguments: JSON.stringify({ anchor_text: "**② 灯楼一瞥（第15回）**——西门庆穿越灯市望向金莲窗口。", prompt: "markdown 锚点测试" }) } }, {});
+    return { ok: r.ok, error: r.error, summary: r.summary };
+  }).catch(e => ({ err: String(e).slice(0, 160) }));
+  const docE = await page.evaluate(() => {
+    const doc = window.__alongsideBN.getDocument();
+    const idx = doc.findIndex(b => b.type === "image");
+    return { hasImg: idx >= 0, prevText: idx > 0 ? (doc[idx-1].content||[]).map(c=>c.text||"").join("") : "" };
+  });
+  check("E1 markdown 锚点（含**加粗**）命中：图片插入成功", imgResE.ok === true && docE.hasImg, JSON.stringify(imgResE).slice(0,120));
+  check("E2 插在锚点段之后", docE.prevText.includes("灯楼一瞥"), JSON.stringify(docE.prevText.slice(0,40)));
+
+  /* ---------- F. 同图查重：同一 URL 已在工作区时不重复插入 ----------
+     模拟模型重排/重试时引用已有图的 URL 再调 insert_image（第32页事故形态）：
+     /api/image 与 /api/upload_image 双拦截，upload 固定返回已有图的 URL。 */
+  {
+    const urlF = await page.evaluate(() => {
+      const img = window.__alongsideBN.getDocument().find(b => b.type === "image");
+      return img ? img.props?.url : null;
+    });
+    if(!urlF) check("F0 前置：工作区已有图", false);
+    else {
+      await page.route("**/api/upload_image", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: urlF }) }));
+      const rF = await page.evaluate(async () => {
+        const r = await window.executeToolCall({ function: { name: "insert_image", arguments: JSON.stringify({ anchor_text: "结尾", prompt: "同图重试" }) } }, {});
+        return { ok: r.ok, summary: r.summary, existing: r.existing_block_id };
+      }).catch(e => ({ err: String(e).slice(0, 160) }));
+      const imgCount = await page.evaluate(() => window.__alongsideBN.getDocument().filter(b => b.type === "image").length);
+      check("F1 同 URL 再插入被拦：返回 existing_block_id", rF.ok === true && !!rF.existing, JSON.stringify(rF).slice(0, 140));
+      check("F2 工作区图片数不变（仍为 1）", imgCount === 1, "count=" + imgCount);
+    }
+  }
+
   /* ---------- 直接模式对照 ---------- */
+  await page.unroute("**/api/upload_image").catch(()=>{});   /* 解除 F 场景的 URL 劫持 */
   await page.evaluate(async t => {
     await fetch("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json", "X-Alongside-Token": t }, body: JSON.stringify({ review: false }) });
   }, token);
   await page.waitForTimeout(400);
   await page.waitForTimeout(200);
+  const before2 = await page.evaluate(() => window.__alongsideBN.getDocument().filter(b => b.type === "image").length);
   const imgRes2 = await page.evaluate(async () => {
-    const r = await window.executeToolCall({ function: { name: "insert_image", arguments: JSON.stringify({ anchor_text: "占位开头", prompt: "直接模式图" }) } }, {});
-    return { ok: r.ok };
+    const r = await window.executeToolCall({ function: { name: "insert_image", arguments: JSON.stringify({ anchor_text: "开头段", prompt: "直接模式图" }) } }, {});
+    return { ok: r.ok, error: r.error };
   }).catch(e => ({ err: String(e).slice(0, 160) }));
-  const hasImg2 = await page.evaluate(() => window.__alongsideBN.getDocument().some(b => b.type === "image"));
-  check("直接模式 insert_image 不受影响", imgRes2.ok !== false && hasImg2);
+  const after2 = await page.evaluate(() => window.__alongsideBN.getDocument().filter(b => b.type === "image").length);
+  check("直接模式 insert_image 不受影响（新图落位）", imgRes2.ok !== false && after2 === before2 + 1, JSON.stringify(imgRes2).slice(0,120)+" before="+before2+" after="+after2);
 
   console.log("\n结果: " + pass + " 通过, " + fail + " 失败");
   cleanup();

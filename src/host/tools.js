@@ -615,6 +615,14 @@ const TOOL_REGISTRY = {
              transaction 会被守卫静默拒绝（BN insertBlocks 不抛错），工具照样
              报成功——用户却看不到图片（2026-10-01 第31页插图丢失事故）。 */
           if(proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
+          /* 同图查重（2026-10-01 第32页重复图事故）：同一 URL 已在工作区时不再插入。
+             模型重排/重试时可能对同一图重复调用（或手工 markdown 搬运后双引），
+             工具端把关：返回已存在位置，模型可直接对齐说明文字。 */
+          {
+            const docNow = window.__alongsideBN.getDocument();
+            const dup = docNow.find(b => b.type === "image" && b.props?.url === imgSrc);
+            if(dup) return { ok:true, tool:"insert_image", summary:"这张图片已在工作区（未重复插入）；如需调整位置或说明，请用 edit_workspace 操作现有块。", existing_block_id: dup.id };
+          }
           const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
           const preTop = window.__alongsideBN.getDocument();
           // The generation prompt is model input, not a user-facing image caption.
