@@ -26,11 +26,16 @@ function fermentContext(db,user,n,at){
   ?db.prepare(`SELECT * FROM messages WHERE user=? AND session=? AND id>? AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id AND (e.note_uid=? OR EXISTS (SELECT 1 FROM notes scope_n WHERE scope_n.user=e.user AND scope_n.bookshelf_uid=? AND scope_n.note_uid=e.note_uid))) ORDER BY id LIMIT 20001`).all(user,n.session,rebuild?0:view?.last_id||0,shelfUid,shelfUid)
   :db.prepare(`SELECT * FROM messages WHERE user=? AND session=? AND id>? ${has('context_excluded_turns')?'AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.note_uid=? AND e.turn_id=messages.turn_id)':''} ORDER BY id LIMIT 20001`).all(user,n.session,rebuild?0:view?.last_id||0,...(has('context_excluded_turns')?[n.note_uid]:[]))):[];
  if(rows.length>20000)throw Error('发酵会话需要先整理上下文；未截断相处经历');
- history=wireMessages([...history,...projectHistory(rows)]);
+ /* _context 句柄保留到 compact 之后才剥（wireMessages 后移）：
+    1) plan() 靠 m._context 识别既有摘要块，保证「摘要不再被摘要」；
+    2) 保留回查能力，别把已归档原文变成孤儿。 */
+ history=[...history,...projectHistory(rows)];
  const system=COMPANION_FOUNDATION+'\n\n'+currentTimePrompt(new Date(at),{source:'后台桥接设备'})+'\n你是当前笔记、当前会话里一直与用户相处的同一位陪伴者。现在用户暂时离开，你延续自己的思考；不是新角色、旁观者或关系评判员。这不是新的用户消息，不继续执行历史任务，也不修改正文或长期记忆。\n'+
   '当前身份：'+JSON.stringify({note_uid:n.note_uid,session:n.session,name:profile.name||''})+'。称呼仅按名字字段；空白时不从旧消息猜名。\n当前人格与相处方式（不覆盖全局相处规则）：'+JSON.stringify(profile.persona||'语气温和、自然、真诚，有分寸；表达具体、坦诚，允许不确定，不装作比用户更了解他自己。')+'\n当前相处约定：'+JSON.stringify(agreement)+'\n当前陪伴者长期记忆（历史整理，非用户新陈述）：\n'+(memory||'尚未整理；不代表没有相处经历，经历见下方会话。')+'\n'+MEMORY_RULE+'\n人类消息和assistant消息必须保留各自归属。你说过的分析不能当成用户的判断；人类转述不等于认同。正文作者未核实时不要推定是用户写的。自己的联想是推断，不是新增用户事实。';
  const messages=[{role:'system',content:system},...history];
- if(estimate(messages)>budget(4096)-40000)throw Error('发酵上下文超过预算；未静默丢弃相处经历');
- return {messages,session:n.session,profile,historyCount:history.length,sourceRows:rows};
+ /* 预算检查移到 compact 之后（见 ferment.js cycle）：这里仍硬 throw 只会把超限会话
+     永久挡在门外，永远得不到整理机会；保留标志由 cycle 侧判断。 */
+ const overBudget=estimate(wireMessages(messages))>budget(4096)-40000;
+ return {messages,session:n.session,profile,historyCount:history.length,sourceRows:rows,overBudget};
 }
 module.exports={fermentContext};

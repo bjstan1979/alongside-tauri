@@ -11,6 +11,8 @@
 // 队列最多保留 5 条；只在用户离线（≥30 分钟无本篇活动）时运行与投递；
 // 不修改正文、不写专属页、不安排任务；模型/搜索不可用时安静跳过。
 const crypto=require('node:crypto');
+const {createContextStore}=require('./alongside-context-store.js');
+const {wireMessages}=require('./alongside-context.js');
 const {fermentContext}=require('./alongside-ferment-context.js');
 const bad=(message,status=400)=>{const e=new Error(message);e.status=status;throw e;};
 const parse=s=>JSON.parse(s||'null');
@@ -64,6 +66,31 @@ function webSources(raw){
 }
 const localMs=s=>{const t=Date.parse(String(s||'').replace(' ','T'));return Number.isFinite(t)?t:0;};
 function installFerment({db,route,readBody,json,generate,connected,search,now=Date.now,interval=30000,offlineMs=OFFLINE_MS}){
+  /* 惰性建库：不能在安装时立即 CREATE TABLE——旧库/测试可能在安装后才补齐
+     context_* 表（contexts 建表后加列/迁移是常态）；首次用到才确保存在。 */
+  let contextStoreRef=null;
+  const store=()=>contextStoreRef||(contextStoreRef=createContextStore(db));
+  /* 与前台/唤醒同源同表：发酵整理出的记忆归档到 chat: 作用域（书架级优先），
+     epoch/回查与前台共享，不新增存储面。 */
+  const scopeUidOf=n=>n.bookshelf_uid||n.note_uid;
+  const archiveFermentMemory=(user,n,selected)=>store().archive(user,scopeUidOf(n),'chat:'+n.session,selected);
+  /* 条数/预算防线：超过软上限（950）或预算 90% 时整理成段。摘要有自己独立的重试与
+     完整性检查；任一失败都整体抛出，不静默丢弃任何相处经历。 */
+  const compactedRelation=async(c,n,relation)=>{
+    const {compact,MAX_MESSAGES,MESSAGE_MARGIN}=require('./alongside-context.js');
+    const reduced=await compact({messages:relation.messages,mode:'segments',maxMessages:MAX_MESSAGES,
+      archive:selected=>archiveFermentMemory(c.user,n,selected),
+      onSummaryError:details=>console.error('[ferment] 记忆整理诊断',JSON.stringify(details)),
+      /* 发酵是无人值守单次循环：没有「翻篇/分批」交互可用，首次遇到多年长会话时
+         需要一次性把存量整理完（实测 2080 条全量需 13+ 次），否则永远卡在上限。 */
+      maxCalls:24,
+      summarize:async(input,{maxTokens}={})=>{
+        console.log('[ferment] 整理阅读记忆（条数/预算超限，先整理再发酵）');
+        return await generate(c.user,{model:c.model,...(c.effort?{reasoning_effort:c.effort}:{}),
+          messages:input,stream:false,max_tokens:maxTokens,temperature:0.2},{signal:AbortSignal.timeout(120000)});
+      }});
+    return reduced;
+  };
   db.exec(`CREATE TABLE IF NOT EXISTS note_ferment_config (
     user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,
     interval_hours INTEGER NOT NULL DEFAULT 6,web INTEGER NOT NULL DEFAULT 1,
@@ -156,7 +183,39 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
   }
   async function cycle(c,at){
     const n=note(c.user,c.note_uid);if(!n)return;
-    const relation=fermentContext(db,c.user,n,at);
+    let relation=fermentContext(db,c.user,n,at);
+    /* 传输上限防线：超过软上限或预算时先整理成段（与前台/唤醒同防线），
+       避免长会话发酵被 buildRequest 的 messages>1000 直接拒绝（曾报“无效的模型消息”
+       且被前端误显示为“检查模型连接”）。整理失败不吞：原始记录未动，下轮重试。 */
+    let reduced=null;
+    try{
+      reduced=await compactedRelation(c,n,relation);
+      if(reduced.changed)relation={...relation,messages:reduced.messages};
+    }catch(e){throw Object.assign(new Error('发酵前整理阅读记忆未完成：'+(e?.message||e)),{status:e?.status||500});}
+    /* 整理后仍超预算才拒绝（与旧语义一致，但先给了整理机会） */
+    if(relation.overBudget!==false){
+      const {estimate,budget,wireMessages}=require('./alongside-context.js');
+      if(estimate(wireMessages(relation.messages))>budget(4096)-40000)throw Error('发酵上下文超过预算；未静默丢弃相处经历');
+    }
+    /* 整理后回写 view：与前台同一条 CAS 路径（版本+1，last_id 推进到已归档部分的末尾）。
+       否则每个发酵周期都从头重新整理同样的消息，摘要费用重复花、归档变孤儿。
+       书架笔记写书架行，普通笔记写笔记行，与 GET /api/context 的选行规则一致。 */
+    if(reduced.changed){
+      try{
+        const shelfUid=n.bookshelf_uid||null;
+        const scopeUid=shelfUid||n.note_uid;
+        const cur=shelfUid
+          ?db.prepare(`SELECT version,last_id FROM context_views cv WHERE cv.user=? AND cv.session=? AND (cv.note_uid=? OR EXISTS (SELECT 1 FROM notes scope_n WHERE scope_n.user=cv.user AND scope_n.bookshelf_uid=? AND scope_n.note_uid=cv.note_uid)) ORDER BY CASE WHEN cv.note_uid=? THEN 0 ELSE 1 END,cv.version DESC LIMIT 1`).get(c.user,n.session,shelfUid,shelfUid,shelfUid)
+          :db.prepare('SELECT version,last_id FROM context_views WHERE user=? AND note_uid=? AND session=?').get(c.user,n.note_uid,n.session);
+        const last=db.prepare('SELECT max(id) m FROM messages WHERE user=? AND session=?').get(c.user,n.session).m||0;
+        if(last>=(cur?.last_id||0)){
+          /* 与前台 save 一致：保留 _context 句柄（摘要块可回查、可再整理），只去 system */
+          db.prepare('INSERT INTO context_views VALUES(?,?,?,?,?,?) ON CONFLICT(user,note_uid,session) DO UPDATE SET version=excluded.version,last_id=excluded.last_id,messages=excluded.messages')
+            .run(c.user,scopeUid,n.session,(cur?.version||0)+1,last,
+              JSON.stringify(reduced.messages.filter(m=>m.role!=='system')));
+        }
+      }catch(e){console.error('[ferment] 整理后回写视图失败（不阻断本轮）',e?.message);}
+    }
     const signals=gather(c.user,n,c.trace,c.slice_cursor,at);
     signals.note_authorship="unknown";
     signals.memory_authorship="agent_summary_not_user_statement";

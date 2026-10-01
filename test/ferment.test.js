@@ -37,7 +37,7 @@ function harness({ clock = 1_750_000_000_000 } = {}){
   handlers.review=async()=>({choices:[{message:{content:'{"decision":"keep"}'}}]});
   let clockRef = { value: clock };
   const mod = installFerment({ db, route: handlers.route, readBody: handlers.readBody, json: handlers.json,
-    generate: (...a) => JSON.parse(a[1].messages.at(-1).content).phase==='attribution_check'?handlers.review(...a):handlers.generate(...a), connected: (...a) => handlers.connected(...a), search: (...a) => handlers.search(...a),
+    generate: (...a) => { let phase=null; try{ phase=JSON.parse(a[1].messages.at(-1).content).phase; }catch{ /* 摘要等非 JSON 调用无 phase */ } return phase==='attribution_check'?handlers.review(...a):handlers.generate(...a); }, connected: (...a) => handlers.connected(...a), search: (...a) => handlers.search(...a),
     now: () => clockRef.value, interval: 0, offlineMs: 30 * 60000 });
   const call = async (method, path, { user = 'owner', query = '', body } = {}) => {
     const u = new URL('http://f' + path + (query ? '?' + query : ''));
@@ -479,4 +479,63 @@ test('发酵：引语核对保留原始说话者，不能把后来多次助手�
  h.handlers.generate=async(u,o)=>{const input=JSON.parse(o.messages.at(-1).content);return {choices:[{message:{content:JSON.stringify({trace:'查明观点归属',association:{title:'两句话',body:'我想到“允许分歧存在”和“终极粘性”的区别。',old_source_id:input.quotes[0].id}})}}]};};
  h.handlers.review=async(u,o)=>{const evidence=JSON.parse(o.messages.at(-1).content).known_quotations;assert.deepEqual([...new Set(evidence.find(e=>e.quote==='允许分歧存在').matches.map(m=>m.speaker))],['human','agent']);assert.ok(evidence.find(e=>e.quote==='终极粘性').matches.every(m=>m.speaker==='agent'));return {choices:[{message:{content:'{"decision":"keep"}'}}]};};
  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value=Date.now()+3600000;await h.tick();assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs').get().outcome,'generated');h.mod.close();h.db.close();
+});
+
+/* ── 条数上限防线：长会话发酵先整理再发送，不再被 transport messages>1000 拒绝 ── */
+test('发酵：会话超过软上限先整理成段，归档入 chat: 作用域，发送数回到上限内',async()=>{
+ const h=harness();
+ const put=h.db.prepare("INSERT INTO messages(user,session,role,text,meta,turn_id) VALUES('owner','s-1',?,?,?,?)");
+ /* 1000+ 条真实规模：约 500 轮 user/assistant 对话（assistant 需带 kind 标记才进投影） */
+ for(let i=0;i<500;i++){put.run('user','第'+i+'轮我们聊了写作节奏的具体经历。',null,'t'+i);put.run('assistant','我当时回应：这个细节值得记下来，后来在 '+i+' 轮又提到过。',JSON.stringify({kind:'chat',epoch:1}),'t'+i);}
+ const summaryCalls=[];
+ h.handlers.generate=async(u,o)=>{
+   const last=o.messages.at(-1).content;
+   /* 摘要调用：SUMMARY_PROMPT 的用户片段模式 */
+   if(o.messages.length===2&&/独立历史原文片段/.test(last)){summaryCalls.push(o.messages.length);
+     return {choices:[{message:{content:'摘要：用户与陪伴者多轮讨论写作节奏、连续性与具体经历；保留各说话者归属。'}}]};}
+   if(JSON.parse(last).phase==='attribution_check')return {choices:[{message:{content:'{"decision":"keep"}'}}]};
+   const input=JSON.parse(last);
+   /* 主调用发送条数必须已降到软上限内 */
+   assert.ok(o.messages.length<=950,'发酵主调用消息数超软上限: '+o.messages.length);
+   return {choices:[{message:{content:JSON.stringify({trace:'节奏与连续性',association:{title:'节奏的联想',body:'我注意到写作节奏与相处连续性的一个具体交点。',old_source_id:input.quotes[0].id}})}}]};
+ };
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+ h.clock.value=Date.now()+3600000;await h.tick();
+ assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs').get().outcome,'generated');
+ assert.ok(summaryCalls.length>=1,'摘要整理被调用');
+ /* 归档入 context_archives，scope 为 chat:s-1（与前台同表同作用域） */
+ const arch=h.db.prepare("SELECT id,note_uid,scope FROM context_archives WHERE user='owner'").all();
+ assert.ok(arch.length>=1,'归档已写入');
+ assert.equal(arch[0].scope,'chat:s-1');
+ /* 整理后回写 view：下一轮发酵不再重复整理同样的消息 */
+ const vw=h.db.prepare("SELECT version,last_id,messages FROM context_views WHERE user='owner' AND session='s-1'").get();
+ assert.ok(vw,'view 已回写');
+ const lastId=h.db.prepare("SELECT max(id) m FROM messages WHERE user='owner' AND session='s-1'").get().m;
+ assert.equal(vw.last_id,lastId,'last_id 推进到当前末尾');
+ const stored=JSON.parse(vw.messages);
+ assert.ok(stored.some(m=>m._context),'view 内含摘要块句柄（可回查、可再整理）');
+ assert.ok(stored.length<=950,'view 消息数在软上限内: '+stored.length);
+ h.mod.close();h.db.close();
+});
+
+test('发酵：摘要整理失败不静默丢弃，run 记 failed 且原始消息未动',async()=>{
+ const h=harness();
+ const put=h.db.prepare("INSERT INTO messages(user,session,role,text,meta,turn_id) VALUES('owner','s-1',?,?,?,?)");
+ for(let i=0;i<500;i++){put.run('user','第'+i+'轮经历。',null,'t'+i);put.run('assistant','我的回应'+i+'。',JSON.stringify({kind:'chat',epoch:1}),'t'+i);}
+ const before=h.db.prepare("SELECT COUNT(*) c FROM messages WHERE user='owner' AND session='s-1'").get().c;
+ h.handlers.generate=async(u,o)=>{
+   const last=o.messages.at(-1).content;
+   if(o.messages.length===2&&/独立历史原文片段/.test(last))throw Object.assign(new Error('整理请求被拒'),{status:503});
+   throw new Error('不应到达主调用（防线应先失败）');
+ };
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+ h.clock.value=Date.now()+3600000;await h.tick();
+ const run=h.db.prepare('SELECT outcome FROM note_ferment_runs').get();
+ assert.equal(run.outcome,'failed');
+ /* 原始消息一条不少 */
+ assert.equal(h.db.prepare("SELECT COUNT(*) c FROM messages WHERE user='owner' AND session='s-1'").get().c,before);
+ /* 没有任何归档被写入（失败发生在 archive 之前，表甚至未建也成立） */
+ const archTable=h.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='context_archives'").get();
+ assert.equal(archTable?h.db.prepare("SELECT COUNT(*) c FROM context_archives WHERE user='owner'").get().c:0,0);
+ h.mod.close();h.db.close();
 });
