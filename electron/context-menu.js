@@ -39,8 +39,10 @@ function installContextMenu(win){
       mediaTicket = await contents.executeJavaScript(`window.__alongsideMediaMenu?.capture(${JSON.stringify(params.x)},${JSON.stringify(params.y)})`);
     }catch{} // Images and other child documents have no discussion controller.
     if(win.isDestroyed() || contents.isDestroyed() || current!==request || contents.getURL()!==url)return;
-    const mediaMenu = mediaTemplate({media:mediaTicket}, win, url);
-    if(mediaMenu){ menu.popup({ window:win }); return; }
+    /* menu 必须先于媒体分支赋值：此前媒体分支引用尚未初始化的 const menu
+       → TDZ ReferenceError → async 处理器静默拒绝 → 右键媒体任何菜单都不弹。 */
+    let menu = mediaTemplate({media:mediaTicket}, win, url);
+    if(menu){ menu.popup({ window:win }); return; }
     const discuss = action => {
       if(contents.isDestroyed() || contents.getURL()!==url)return;
       contents.executeJavaScript(`window.__alongsideSelectionMenu?.run(${JSON.stringify(ticket)},${JSON.stringify(action)})`).catch(()=>{});
@@ -51,7 +53,7 @@ function installContextMenu(win){
     };
     const flags = params.editFlags;
     const editable = params.isEditable;
-    const menu = Menu.buildFromTemplate([
+    menu = Menu.buildFromTemplate([
       ...(typeof linkTicket==='string' && /^[a-f0-9]{32}$/.test(linkTicket) ? [
         {label:'插入双向链接…',click:insertLink}, {type:'separator'},
       ] : []),
