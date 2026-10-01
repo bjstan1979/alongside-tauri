@@ -52,7 +52,9 @@ async function aiRespond(userText, quote, options = {}){
     reply = await callRealAPI(userText, quote, chunk => {
       partial = chunk;
       if(!firstContent){ firstContent = true; clearInterval(statusTick); status.remove();m.classList.remove("b-status"); }
-      stream.update(chunk.includes('"edits"') ? t("收到修改指令，正在应用到工作区…") : chunk);
+      /* 旧协议 "edits" 启发式已删（交接单 P3）：chunk 为累计全量文本，
+         回复正文含 "edits" 字面量时整帧被状态文案替换；新协议修改指令走
+         delta.tool_calls（model.js），流式正文应原样呈现。 */
     }, {...options, signal,onContextStatus:active=>{organizing=active;},onReasoning:text=>setReasoning(m,text,{pending:true})})
       .catch(err => {
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }

@@ -124,7 +124,8 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
     m.appendChild(acts);
   }
   m.appendChild(el("div", "b-time", time || timeStr()));
-  if(["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
+  /* ok:false 是失败回复（报错文本），不给「加入笔记」入口（交接单 P3） */
+  if(meta?.ok !== false && ["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
   threadAdd(aiRow(m), silent);
   if(sourceId)m.dataset.sourceMessage=String(sourceId);
   if(meta?.kind==='task_wake')m.prepend(el('div','b-time',t('任务唤醒 · 延续本篇讨论')));

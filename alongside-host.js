@@ -3040,6 +3040,8 @@
     "\u5220\u9664\u6CA1\u6709\u7B14\u8BB0\u7684\u7A7A\u4E66\u67B6\u53CA\u5176\u89D2\u8272\u8D44\u6599": "Delete an empty bookshelf and its role data",
     "\u4E66\u67B6": "Bookshelf",
     "\u5220\u9664\u7A7A\u4E66\u67B6": "Delete empty bookshelf",
+    "\u5220\u9664\u7A7A\u4E66\u67B6\u300C{shelf}\u300D\uFF1F\u5176\u540D\u5B57\u3001\u4EBA\u683C\u4E0E\u957F\u671F\u8BB0\u5FC6\u4F1A\u4E00\u8D77\u5220\u9664\u3002": 'Delete empty bookshelf "{shelf}"? Its name, persona and long-term memory will be deleted together.',
+    "\u628A\u300A{title}\u300B\u79FB\u52A8\u5230\u300C{shelf}\u300D\uFF1F\u8FD9\u7BC7\u7B14\u8BB0\u5C06\u4F7F\u7528\u8BE5\u4E66\u67B6\u7684 agent \u89D2\u8272\u3002": `Move "{title}" to "{shelf}"? This note will use that bookshelf's agent persona.`,
     "\u53EA\u6709\u7A7A\u4E66\u67B6\u53EF\u5220\u9664": "Only empty bookshelves can be deleted",
     "\u79FB\u52A8\u7B14\u8BB0\u5230\u4E66\u67B6": "Move note to bookshelf",
     "\u8F6C\u79FB\u9875\u5230\u63A5\u6536\u7B14\u8BB0": "Move pages into receiving note",
@@ -17591,12 +17593,14 @@
       $("#readerTitle").textContent = data.reference.title;
       $("#readerMeta").textContent = data.reference.origin_task_run ? t("\u4EFB\u52A1\u6210\u679C \xB7 \u539F\u6587\u53EA\u8BFB") : image2 ? t("\u56FE\u7247\u8D44\u6599") : data.reference.kind === "webpage" ? t("\u7F51\u9875\u5FEB\u7167 \xB7 \u539F\u6587\u53EA\u8BFB") : data.reference.kind === "zip" ? t("ZIP \u8D44\u6599 \xB7 \u539F\u6587\u53EA\u8BFB") : t("\u6587\u5B57\u9605\u8BFB\u7248 \xB7 \u539F\u6587\u53EA\u8BFB");
       if (data.reference.kind === "webpage" && data.reference.source_url) {
-        const original = el("a", "reader-original", t("\u6253\u5F00\u539F\u7F51\u9875 \u2197"));
-        original.href = data.reference.source_url;
-        original.target = "_blank";
-        original.rel = "noopener noreferrer";
-        original.title = t("\u539F\u7F51\u9875\u53EF\u80FD\u9700\u8981\u91CD\u65B0\u767B\u5F55\uFF0C\u5185\u5BB9\u4E5F\u53EF\u80FD\u53D1\u751F\u53D8\u5316");
-        $("#readerMeta").append(" \xB7 ", original);
+        if (/^https?:\/\//i.test(data.reference.source_url)) {
+          const original = el("a", "reader-original", t("\u6253\u5F00\u539F\u7F51\u9875 \u2197"));
+          original.href = data.reference.source_url;
+          original.target = "_blank";
+          original.rel = "noopener noreferrer";
+          original.title = t("\u539F\u7F51\u9875\u53EF\u80FD\u9700\u8981\u91CD\u65B0\u767B\u5F55\uFF0C\u5185\u5BB9\u4E5F\u53EF\u80FD\u53D1\u751F\u53D8\u5316");
+          $("#readerMeta").append(" \xB7 ", original);
+        }
       }
       renderReaderDocuments();
       $("#readerStart").disabled = true;
@@ -18009,15 +18013,7 @@
     await refreshRevisionSeq();
     await writeRevision({ origin: "system", summary: "\u65B0\u5EFA\u7B14\u8BB0\u300A" + title + "\u300B", noteUid: plannedUid });
     document.dispatchEvent(new Event("alongside:bookshelf-changed"));
-    if (window.__alongsidePM.pmMoveCursorToEnd) {
-      window.__alongsidePM.pmMoveCursorToEnd();
-    } else {
-      window.pmView.focus();
-      const end = window.pmView.state.doc.content.size;
-      window.pmView.dispatch(window.pmView.state.tr.setSelection(
-        __alongsidePM.TextSelection.near(window.pmView.state.doc.resolve(end - 1))
-      ));
-    }
+    window.__alongsidePM.pmMoveCursorToEnd();
     return "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u4E0E\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002";
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
@@ -19973,7 +19969,7 @@ ${md2}
           return;
         }
         const targetShelf = findShelf(destination);
-        if (!await askConfirm(t("\u628A\u300A" + note.title + "\u300B\u79FB\u52A8\u5230\u300C" + shelfLabel(targetShelf) + "\u300D\uFF1F\u8FD9\u7BC7\u7B14\u8BB0\u5C06\u4F7F\u7528\u8BE5\u4E66\u67B6\u7684 agent \u89D2\u8272\u3002"), t("\u79FB\u52A8"))) target.value = "";
+        if (!await askConfirm(t("\u628A\u300A{title}\u300B\u79FB\u52A8\u5230\u300C{shelf}\u300D\uFF1F\u8FD9\u7BC7\u7B14\u8BB0\u5C06\u4F7F\u7528\u8BE5\u4E66\u67B6\u7684 agent \u89D2\u8272\u3002").replace("{title}", note.title).replace("{shelf}", shelfLabel(targetShelf)), t("\u79FB\u52A8"))) target.value = "";
         else {
           target.disabled = true;
           try {
@@ -20050,7 +20046,7 @@ ${md2}
       showToast(t("\u53EA\u6709\u7A7A\u4E66\u67B6\u53EF\u5220\u9664"));
       return;
     }
-    if (!await askConfirm(t("\u5220\u9664\u7A7A\u4E66\u67B6\u300C" + shelfLabel(shelf) + "\u300D\uFF1F\u5176\u540D\u5B57\u3001\u4EBA\u683C\u4E0E\u957F\u671F\u8BB0\u5FC6\u4F1A\u4E00\u8D77\u5220\u9664\u3002"), t("\u5220\u9664"))) return;
+    if (!await askConfirm(t("\u5220\u9664\u7A7A\u4E66\u67B6\u300C{shelf}\u300D\uFF1F\u5176\u540D\u5B57\u3001\u4EBA\u683C\u4E0E\u957F\u671F\u8BB0\u5FC6\u4F1A\u4E00\u8D77\u5220\u9664\u3002").replace("{shelf}", shelfLabel(shelf)), t("\u5220\u9664"))) return;
     const button3 = $("#bookshelfDelete");
     button3.disabled = true;
     try {
@@ -21512,7 +21508,6 @@ ${d.content || ""}` };
           status2.remove();
           m.classList.remove("b-status");
         }
-        stream.update(chunk.includes('"edits"') ? t("\u6536\u5230\u4FEE\u6539\u6307\u4EE4\uFF0C\u6B63\u5728\u5E94\u7528\u5230\u5DE5\u4F5C\u533A\u2026") : chunk);
       }, { ...options, signal, onContextStatus: (active) => {
         organizing = active;
       }, onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }).catch((err) => {
@@ -23374,7 +23369,7 @@ ${d.content || ""}` };
       m.appendChild(acts);
     }
     m.appendChild(el("div", "b-time", time || timeStr()));
-    if (["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body2);
+    if (meta?.ok !== false && ["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body2);
     threadAdd(aiRow(m), silent);
     if (sourceId) m.dataset.sourceMessage = String(sourceId);
     if (meta?.kind === "task_wake") m.prepend(el("div", "b-time", t("\u4EFB\u52A1\u5524\u9192 \xB7 \u5EF6\u7EED\u672C\u7BC7\u8BA8\u8BBA")));
