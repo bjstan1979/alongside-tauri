@@ -41,6 +41,8 @@ export const EN = {
   "删除没有笔记的空书架及其角色资料": "Delete an empty bookshelf and its role data",
   "书架": "Bookshelf",
   "删除空书架": "Delete empty bookshelf",
+  "删除空书架「{shelf}」？其名字、人格与长期记忆会一起删除。": "Delete empty bookshelf \"{shelf}\"? Its name, persona and long-term memory will be deleted together.",
+  "把《{title}》移动到「{shelf}」？这篇笔记将使用该书架的 agent 角色。": "Move \"{title}\" to \"{shelf}\"? This note will use that bookshelf's agent persona.",
   "只有空书架可删除": "Only empty bookshelves can be deleted",
   "移动笔记到书架": "Move note to bookshelf",
   "转移页到接收笔记": "Move pages into receiving note",

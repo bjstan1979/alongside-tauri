@@ -196,15 +196,10 @@ async function toolNewNote(title,options={}){
   /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
   await writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });
   document.dispatchEvent(new Event('alongside:bookshelf-changed'));
-  /* 光标落尾：BN 内核走 island 的 PM view 等价操作 */
-  if(window.__alongsidePM.pmMoveCursorToEnd){
-    window.__alongsidePM.pmMoveCursorToEnd();
-  } else {
-    window.pmView.focus();
-    const end = window.pmView.state.doc.content.size;
-    window.pmView.dispatch(window.pmView.state.tr.setSelection(
-      __alongsidePM.TextSelection.near(window.pmView.state.doc.resolve(end - 1))));
-  }
+  /* 光标落尾：BN 内核走 island 的 PM view 等价操作（契约 v4 pmMoveCursorToEnd
+     恒存在；旧回退引用 __alongsidePM.TextSelection——island 从未导出，恒 null——
+     是不可达死路径，交接单 P3 清理删除） */
+  window.__alongsidePM.pmMoveCursorToEnd();
   return "新笔记《" + title + "》已创建（note_uid=" + state.noteUid + "），当前可见工作区与后续上下文已同步切换。";
 }
 

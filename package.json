@@ -61,7 +61,7 @@
     "test:history-api": "node docs/regression-history-api.js",
     "test:companion": "node docs/regression-companion.js",
     "test:controls": "node docs/regression-chat-controls.js",
-    "test:replies": "node docs/regression-reply-actions.js",
+    "test:replies": "node docs/regression-reply-actions.js && npm run test:chat-grab",
     "test:modes": "node docs/regression-writing-intent.js",
     "test:toolctx": "node docs/regression-tool-continuation.js",
     "test:memory": "node docs/regression-companion-memory.js",
@@ -74,7 +74,8 @@
     "test:riso": "node docs/regression-riso-ui.js",
     "test:title-xss": "node docs/regression-title-xss.js",
     "test:session-switch": "node docs/regression-session-switch.js",
-    "test:outbox-window": "node docs/regression-outbox-window.js"
+    "test:outbox-window": "node docs/regression-outbox-window.js",
+    "test:chat-grab": "node docs/regression-chat-grab.js"
   },
   "engines": {
     "node": ">=22.16"

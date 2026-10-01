@@ -272,7 +272,7 @@ function renderShelf(){
         return;
       }
       const targetShelf=findShelf(destination);
-      if(!await askConfirm(t('把《'+note.title+'》移动到「'+shelfLabel(targetShelf)+'」？这篇笔记将使用该书架的 agent 角色。'),t('移动')))target.value='';
+      if(!await askConfirm(t('把《{title}》移动到「{shelf}」？这篇笔记将使用该书架的 agent 角色。').replace('{title}',note.title).replace('{shelf}',shelfLabel(targetShelf)),t('移动')))target.value='';
       else{
         target.disabled=true;
         try{
@@ -336,7 +336,7 @@ function renderShelf(){
 async function deleteEmptyShelf(){
   const shelf=findShelf(selectedUid);
   if(!shelf||shelf.notes.length){showToast(t('只有空书架可删除'));return;}
-  if(!await askConfirm(t('删除空书架「'+shelfLabel(shelf)+'」？其名字、人格与长期记忆会一起删除。'),t('删除')))return;
+  if(!await askConfirm(t('删除空书架「{shelf}」？其名字、人格与长期记忆会一起删除。').replace('{shelf}',shelfLabel(shelf)),t('删除')))return;
   const button=$('#bookshelfDelete');
   button.disabled=true;
   try{
