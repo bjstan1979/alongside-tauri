@@ -449,3 +449,55 @@ test('wake uses bounded role-labelled segment summaries with the raised output b
   const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
   assert.equal(run.status,'completed',run.error);assert.ok(summaries>0);
 });
+test('wake sandbox exposes auto-policy command tools and stages audio with the page writing',async t=>{
+  const ran=[];
+  const fakeWakeCommands={
+    list:(u,uid)=>[{id:'mmx',name:'mmx',policy:'auto',auto:true},{id:'asker',name:'asker',policy:'ask',auto:false}],
+    run:async(u,uid,b)=>{if(b.tool_id==='asker')throw Object.assign(new Error('此命令工具未允许自动执行'),{status:403});ran.push(b);return {id:'run-1'};},
+    status:(u,uid,id)=>({id,status:'completed',exit_code:0,audio:[{name:'voice.wav'}]}),
+  };
+  const writes=[];
+  let round=0,toolsSeen=null;
+  const f=fixture(t,{mainSession:true,wakeCommands:fakeWakeCommands,writeWake:(task,run,text,at,audio)=>writes.push({text,audio}),generate:async(_u,b)=>{
+    toolsSeen=b.tools.map(x=>x.function.name);
+    if(++round===1)return calls({name:'run_command',args:{tool_id:'asker',args:['tts','hi']}});
+    if(round===2)return calls({name:'run_command',args:{tool_id:'mmx',args:['tts','留言']}});
+    if(round===3)return calls({name:'command_status',args:{id:'run-1'}});
+    if(round===4)return calls({name:'write_wake_page',args:{text:'留一段语音。',audio:[{run_id:'run-1',name:'voice.wav'}]}});
+    return final('已留言。');
+  }});
+  const a=await f.create({execution_mode:'wake'});await f.worker.tick();
+  const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(run.status,'completed','fixture wake should complete: '+(run.error||''));
+  assert.ok(toolsSeen.includes('run_command')&&toolsSeen.includes('list_command_tools')&&toolsSeen.includes('command_status'),'wake tools should include command trio');
+  assert.deepEqual(ran,[{tool_id:'mmx',args:['tts','留言']}],'only the auto-policy tool actually dispatches');
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].text,'留一段语音。');
+  assert.deepEqual(writes[0].audio,[{run_id:'run-1',name:'voice.wav'}],'audio staged for the wake page');
+  /* ask 策略的拒绝应是可读的工具结果，不炸任务：第一轮就验证了 */
+});
+test('independent background workers never see command tools',async t=>{
+  const f=fixture(t,{wakeCommands:{list:()=>[{id:'mmx'}],run:async()=>({id:'x'}),status:()=>({})},generate:async(_u,b)=>{
+    const names=b.tools.map(x=>x.function.name);
+    assert.ok(!names.includes('run_command'),'background worker must not see run_command');
+    assert.ok(!names.includes('command_status'),'background worker must not see command_status');
+    return b.messages.some(m=>m.role==='tool')?final('报告'):calls({name:'read_note',args:{}});
+  }});
+  await f.create();await f.worker.tick();
+});
+test('write_wake_page audio guard rejects malformed entries without staging',async t=>{
+  let round=0;const writes=[];const seen=[];
+  const f=fixture(t,{mainSession:true,writeWake:(task,run,text,at,audio)=>writes.push({text,audio}),generate:async(_u,b)=>{
+    const toolMsg=b.messages.findLast(m=>m.role==='tool');if(toolMsg)seen.push(JSON.parse(toolMsg.content));
+    if(++round===1)return calls({name:'write_wake_page',args:{text:'x',audio:[{run_id:'run-1',name:'../evil.wav'}]}});
+    if(round===2)return calls({name:'write_wake_page',args:{text:'修复后的想法。',audio:[{run_id:'run-1',name:'ok.wav'}]}});
+    if(round===3)return calls({name:'write_wake_page',args:{text:'修复后的想法。',audio:[{run_id:'run-1',name:'ok.wav'}]}});
+    return final('ok');
+  }});
+  const a=await f.create({execution_mode:'wake'});await f.worker.tick();
+  const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(run.status,'completed');
+  assert.match(seen[0].error,/audio/,'path traversal rejected as readable tool error');
+  assert.equal(writes.length,1,'only the valid staging reaches writeWake');
+  assert.deepEqual(writes[0].audio,[{run_id:'run-1',name:'ok.wav'}]);
+});

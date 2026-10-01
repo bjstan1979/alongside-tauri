@@ -810,17 +810,26 @@ installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBu
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
 const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
-  writeWake:(t,r,text,at)=>{
+  writeWake:async(t,r,text,at,audio=[])=>{
     const n=db.prepare(`SELECT * FROM notes WHERE user=? AND note_uid=? AND (
       session=? OR EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=notes.user AND b.note_uid=notes.note_uid AND b.session=?)
       OR EXISTS(SELECT 1 FROM context_scope_bindings b JOIN bookshelves sh ON sh.user=b.user AND sh.bookshelf_uid=b.bookshelf_uid
         WHERE b.user=notes.user AND b.session=? AND sh.bookshelf_uid=notes.bookshelf_uid)
     )`).get(t.user,t.note_uid,t.origin_session,t.origin_session,t.origin_session);
     if(!n)throw Object.assign(new Error('原笔记或会话已变化。'),{status:409});
+    /* 无人值守的音频入库：字节经命令运行登记鉴权取出（同 command-audio 端点），
+       走与前端 insert_audio 完全相同的 /images/ 长期媒体管道，不依赖临时工作区文件。 */
+    const persisted=[];
+    for(const a of audio){
+      const picked=skills.wakeCommands?await skills.wakeCommands.audio(t.user,t.note_uid,a.run_id,a.name):null;
+      if(!picked)throw Object.assign(new Error('音频文件不存在或已过期：'+a.name),{status:409});
+      const url=await saveDataUrlImage('data:'+picked.mime+';base64,'+picked.buf.toString('base64'),t.user);
+      persisted.push({url,caption:a.name});
+    }
     const p=db.prepare('SELECT p.name FROM notes n JOIN bookshelf_profiles p ON p.user=n.user AND p.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(t.user,t.note_uid);
-    return pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at);
+    return pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at,persisted);
   },
-  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user)});
+  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user)});
 /* Google credentials never cross the authenticated bridge boundary. */

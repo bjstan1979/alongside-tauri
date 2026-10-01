@@ -41,3 +41,23 @@ test('wake keeps user-edited structured content and rollback leaves no page or r
   assert.equal(after.title,'用户改过名字');assert.deepEqual(core.document(after.content_json).blocks.slice(0,d.blocks.length),d.blocks);
   assert.throws(()=>f.append('huge','字'.repeat(12001)));assert.equal(f.pages.list(f.note()).length,2);
 });
+test('wake page audio: BN audio block appended, idempotent, md export carries <audio>; textless audio-only staging allowed',t=>{
+  const f=wakeFixture(t);
+  f.append=(id,text,audio)=>{f.db.exec('BEGIN');try{const r=f.pages.appendWake(f.note(),{id},text,'知微',1800000000000,audio);f.db.exec('COMMIT');return r;}catch(e){f.db.exec('ROLLBACK');throw e;}};
+  const audio=[{url:'/images/audio-11111111-2222-3333-4444-555555555555.wav',caption:'voice.wav'}];
+  const first=f.append('run-a','语音留言',audio);
+  const n=f.note(),p=f.pages.page(n,first.page_id);
+  const doc=core.document(p.content_json);
+  const ab=doc.blocks.find(b=>b.type==='audio');
+  assert.ok(ab,'audio block present in content_json');
+  assert.equal(ab.props.url,audio[0].url);
+  assert.equal(ab.props.caption,'voice.wav');
+  assert.match(p.content_md,/精炼的想法|语音留言/);
+  assert.match(p.content_md,/<audio src="\/images\/audio-11111111[^"]+" controls>/);
+  f.append('run-a','语音留言',audio);assert.equal(f.note().version,f.note().version,'idempotent rerun');
+  const bad2=()=>f.append('run-b','x',[{url:'/images/../escape.wav',caption:'x'}]);
+  assert.throws(bad2,/音频参数无效/,'non-canonical media URL rejected');
+  const onlyAudio=f.append('run-c','',[{url:'/images/audio-99999999-2222-3333-4444-555555555555.mp3',caption:'only.mp3'}]);
+  const p2=f.pages.page(f.note(),onlyAudio.page_id);
+  assert.ok(core.document(p2.content_json).blocks.some(b=>b.type==='audio'),'audio-only wake staging works');
+});

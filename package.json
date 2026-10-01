@@ -40,7 +40,7 @@
     "test:context": "node docs/regression-context.js",
     "test:withdrawal": "node docs/regression-turn-withdrawal.js",
     "test:web-search": "node docs/regression-web-search.js",
-    "test:tasks": "node docs/regression-tasks.js",
+    "test:tasks": "node docs/regression-tasks.js && node docs/regression-wake-voice.js",
     "test:time": "node --test test/time-context.test.js && node docs/regression-time-context.js",
     "test:ferment": "node --test test/ferment.test.js && node docs/regression-ferment.js",
     "test:https": "node docs/regression-https.js",

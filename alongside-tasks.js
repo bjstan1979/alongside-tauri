@@ -29,7 +29,15 @@ const TOOLS=[
   tool('search_web','通过 Tavily 搜索公开网页，可指定日期、领域、深度和原文；摘要不代表已核实事实。',searchProperties,['query']),
   tool('extract_web','读取公开网页正文；不访问登录页面、内网和本机。',{url:str},['url']),
 ];
-const availableTools=t=>[...TOOLS.filter(x=>t.web||!['search_web','extract_web'].includes(x.function.name)),...(t.execution_mode==='wake'?[{type:'function',function:{name:'task_status',...taskStatusSchema}},tool('write_wake_page','在本篇固定的陪伴者专属页留下精炼想法。text为纯文本，可分段，不写Markdown符号；最多12000字符，空字符串取消本轮待写内容。仅在本次任务成功时追加，不修改已有内容或用户页，不翻页。多次调用替换本轮待写内容，不重复追加；不必每次唤醒都写。',{text:str},['text'])]:[])];
+/* 命令工具只在唤醒（本篇陪伴者）模式接入：同一位陪伴者、同一套权限模型——
+   只有用户标为「允许自动执行」的工具可无人值守运行（分派处再校验 policy）。
+   独立后台执行者是另一位执行者，仍不能执行命令。 */
+const COMMAND_TOOLS=[
+  tool('list_command_tools','查看当前陪伴者已配置的命令工具（如语音合成 mmx）及执行方式；只有标记为「允许自动执行」的工具可在唤醒中运行。',{}),
+  tool('run_command','运行已启用的独立命令工具（仅限执行方式为「允许自动执行」的工具，如 mmx 语音合成）。参数只传工具编号和参数；用 command_status 查退出码与输出。运行结果 audio 数组里的文件可附到 write_wake_page 的 audio 参数留在专属页。',{tool_id:str,args:{type:'array',items:str},stdin:str,timeout_ms:int},['tool_id','args']),
+  tool('command_status','读取命令状态、退出码和输出（含 audio 数组）。运行中可等最多10秒；completed且exit_code=0才是成功。',{id:str,wait_ms:int},['id']),
+];
+const availableTools=t=>[...TOOLS.filter(x=>t.web||!['search_web','extract_web'].includes(x.function.name)),...(t.execution_mode==='wake'?[...COMMAND_TOOLS,{type:'function',function:{name:'task_status',...taskStatusSchema}},tool('write_wake_page','在本篇固定的陪伴者专属页留下精炼想法。text为纯文本，可分段，不写Markdown符号；最多12000字符，空字符串取消本轮待写内容。仅在本次任务成功时追加，不修改已有内容或用户页，不翻页。多次调用替换本轮待写内容，不重复追加；不必每次唤醒都写。audio为可选数组，元素形如{run_id,name}，取命令运行登记的音频文件，随文字一起附在专属页，用户可直接播放；没有可留的文字时也可只留音频。',{text:str,audio:{type:'array',items:{type:'object',properties:{run_id:{type:'string'},name:{type:'string'}},required:['run_id','name'],additionalProperties:false}}},['text'])]:[])];
 function publicIPv4(ip){
   const p=ip.split('.').map(Number);if(p.length!==4||p.some(n=>!Number.isInteger(n)||n<0||n>255))return false;
   return !(p[0]===0||p[0]===10||p[0]===127||p[0]>=224||p[0]===169&&p[1]===254||p[0]===172&&p[1]>=16&&p[1]<=31||p[0]===192&&(p[1]===168||p[1]===0||p[1]===2)||p[0]===100&&p[1]>=64&&p[1]<=127||p[0]===198&&(p[1]===18||p[1]===19||p[1]===51)||p[0]===203&&p[1]===0&&p[2]===113);
@@ -82,7 +90,7 @@ function reportDocument(title,markdown){
   }flush();
   return validateDocument({title,chapters:[{title,blocks:blocks.length?blocks:[{type:'p',text:markdown}]}]});
 }
-function installTasks({db,route,json,readBody,generate,connected,search,writeWake,extract=publicText,now=Date.now,interval=2000,maxMs=600000,retryDelay=5000}){
+function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,now=Date.now,interval=2000,maxMs=600000,retryDelay=5000}){
   const contextStore=createContextStore(db);
   const companion=createTaskSession({db,now});
   db.exec(`CREATE TABLE IF NOT EXISTS planned_tasks (
@@ -203,7 +211,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
         // Every resumed wake reloads the current original conversation; old tool
         // checkpoints remain task-local, never substitute for newer user messages.
         const fresh=companion.prepare(t,r);fresh[0].content+='\n本次可读资料目录（尚未读取）：'+JSON.stringify(catalog);
-        if(cp.wakeDraft)fresh.push({role:'user',content:'【本任务之前暂存、尚未写入的专属页内容；不是新用户指令】\n'+cp.wakeDraft+'\n成功时会追加；如需修订，用write_wake_page替换本轮暂存内容，text为空字符串可取消待写。'});
+        if(cp.wakeDraft||cp.wakeAudio?.length)fresh.push({role:'user',content:'【本任务之前暂存、尚未写入的专属页内容；不是新用户指令】\n'+(cp.wakeDraft||'')+(cp.wakeAudio?.length?'\n（另有暂存音频：'+JSON.stringify(cp.wakeAudio)+'）':'')+'\n成功时会追加；如需修订，用write_wake_page替换本轮暂存内容，text为空字符串可取消待写。'});
         messages.splice(0,messages.length,...fresh);
         cp.pending=null;cp.cursor=0;
       }else messages[0].content=sys+(snap.previous?'\n这是周期任务；先用 read_previous 阅读上次成果，再整理本次新增 / 变化与修正 / 仍待核实。上次完成时间：'+new Date(snap.previous.finished_at).toISOString():'')+(t.parent_run_id?'\n这是基于既有成果的继续研究，原报告作为参考材料。':''); // Drop old companion identity, retain workflow.
@@ -254,7 +262,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
           if(snap.previous?.reference_id)report+='\n\n[上次周期成果](/#reference='+snap.previous.reference_id+'&chapter=0&block=0)';
           db.exec('BEGIN');try{ensure();const ref=t.execution_mode==='wake'?null:artifact(t,r,report);
             if(t.execution_mode==='wake'){
-              if(cp.wakeDraft){if(!writeWake)bad('专属页写入不可用。');writeWake(t,r,cp.wakeDraft,now());}
+              if(cp.wakeDraft||cp.wakeAudio?.length){if(!writeWake)bad('专属页写入不可用。');writeWake(t,r,cp.wakeDraft||'',now(),cp.wakeAudio||[]);}
               companion.complete(t,r,report,cp.wakeLog||[]);
             }else companion.notify(t,r,report,ref);
             db.prepare("UPDATE task_runs SET status='completed',report=?,reference_id=?,finished_at=?,elapsed_ms=?,snapshot=NULL,checkpoint=NULL,phase='' WHERE id=?").run(report,ref,now(),elapsed(),r.id);db.exec('COMMIT');
@@ -270,7 +278,30 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
             if(name==='write_wake_page'&&t.execution_mode==='wake'){
               if(!writeWake)bad('专属页写入不可用。');
               if(typeof a.text!=='string'||a.text.length>12000)bad('请提供不超过12000字符的纯文本。');
-              cp.wakeDraft=a.text.trim();result={ok:true,staged:!!cp.wakeDraft,notice:cp.wakeDraft?'本轮待写内容已更新；任务成功后追加到固定专属页。失败或停止不落笔，不修改用户页、不翻页。':'已取消本轮待写内容，专属页未改动。'};
+              let audio=[];
+              if(a.audio!=null){
+                if(!Array.isArray(a.audio)||a.audio.length>4||a.audio.some(x=>!x||typeof x.run_id!=='string'||typeof x.name!=='string'||x.run_id.length>100||x.name.length>300||/[\\/\u0000]/.test(x.name)))bad('audio 参数须为不超过4项的 {run_id,name} 数组。');
+                audio=a.audio;
+              }
+              cp.wakeDraft=a.text.trim();cp.wakeAudio=audio;result={ok:true,staged:!!cp.wakeDraft||audio.length>0,notice:cp.wakeDraft||audio.length?'本轮待写内容已更新；任务成功后追加到固定专属页（音频随文字一起附上，用户可直接播放）。失败或停止不落笔，不修改用户页、不翻页。':'已取消本轮待写内容，专属页未改动。'};
+            }
+            else if(name==='list_command_tools'&&t.execution_mode==='wake'){
+              if(!wakeCommands)bad('命令工具在此环境不可用。');
+              result={tools:wakeCommands.list(t.user,t.note_uid)};
+            }
+            else if(name==='run_command'&&t.execution_mode==='wake'){
+              if(!wakeCommands)bad('命令工具在此环境不可用。');
+              const id=await wakeCommands.run(t.user,t.note_uid,a);result={...id,notice:'已启动，请用 command_status 查询结果。'};log('tool','run_command',{ok:true});
+            }
+            else if(name==='command_status'&&t.execution_mode==='wake'){
+              if(!wakeCommands)bad('命令工具在此环境不可用。');
+              if(typeof a.id!=='string'||!a.id)bad('请提供命令运行 id。');
+              const deadline=now()+Math.min(Math.max(Number(a.wait_ms)||0,0),10000);
+              for(;;){
+                result=wakeCommands.status(t.user,t.note_uid,a.id);
+                if(result.status!=='running'||now()>=deadline)break;
+                await new Promise(rs=>setTimeout(rs,500));
+              }
             }
             else if(name==='task_status'&&t.execution_mode==='wake'){
               const fake={};internalBodies.set(fake,{note_uid:t.note_uid,session:t.origin_session,action:a.action,options:a.options,internal:true});

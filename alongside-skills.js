@@ -317,7 +317,38 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     const like='%'+q.replace(/[%_\\]/g,c=>'\\'+c)+'%';const kind=u.searchParams.get('kind')||'';if(kind&&!['skill','command'].includes(kind))bad('记录类型无效。');const rows=db.prepare("SELECT rowid,* FROM skill_runs WHERE user=? AND note_uid=? AND rowid<? AND (?='' OR source_kind=?) AND (skill_id LIKE ? ESCAPE '\\' OR command LIKE ? ESCAPE '\\' OR stdout LIKE ? ESCAPE '\\') ORDER BY rowid DESC LIMIT 21").all(USER,uid,before,kind,kind,like,like,like);
     const records=rows.slice(0,20).map(r=>({...view({...r,stdout:'',stderr:''}),cursor:r.rowid}));return {records,more:rows.length>20,next_cursor:rows.length>20?records.at(-1).cursor:null};
   });
-  return {close(){closing=true;manager?.close();for(const s of active.values())try{s.worker.send({cancel:true});s.worker.disconnect();}catch{}},active};
+  /* 唤醒沙箱（无人值守）复用命令工具：只暴露 policy=auto 的工具，待确认（ask）的明确报错。
+     同一套执行器/登记/音频登记，不绕过任何护栏；与聊天里的 run_command_tool 保持同一权限模型。 */
+  const wakeCommands={
+    list:(u,uid)=>{admin(u);owner(u,uid);const c=commandConfig(u,uid);return c.tools.filter(t=>t.policy!=='disabled').map(t=>({id:t.id,name:t.name,description:t.description,runtime:t.runtime,policy:t.policy,auto:t.policy==='auto'}));},
+    run:async(u,uid,b)=>{
+      if(!b||typeof b!=='object')bad('命令参数无效。');
+      if(Object.keys(b).some(k=>!['tool_id','args','stdin','timeout_ms'].includes(k)))bad('只能传入工具编号、参数、标准输入和超时；程序路径由设置决定。');
+      const {c,tool}=await commandEnabled(u,uid,b.tool_id);
+      if(tool.policy!=='auto')bad('此命令工具未允许自动执行，不能在无人值守的唤醒中运行；请在命令工具中改为「允许自动执行」或到聊天中确认。',403);
+      const command={...commandInput({...b,program:tool.program,cwd:'workspace'}),shell_env:tool.shell_env},id=crypto.randomUUID(),status='queued';
+      db.prepare("INSERT INTO skill_runs(id,user,note_uid,skill_id,runtime,command,status,created_at,config_version,skill_hash,source_kind) VALUES(?,?,?,?,?,?,?,?,?,?,'command')").run(id,u,uid,tool.id,tool.runtime,JSON.stringify(command),status,now(),c.version,hash(JSON.stringify(tool)));
+      try{await start(load(u,uid,id));}catch(e){db.prepare("UPDATE skill_runs SET status='failed',stderr=?,finished_at=? WHERE id=?").run(e.status?e.message:'未启动',now(),id);throw e;}
+      return {id};
+    },
+    status:(u,uid,id,wait)=>{admin(u);owner(u,uid);const r=load(u,uid,id);return view(r,0);},
+    audio:(u,uid,id,name)=>new Promise((resolve)=>{ /* bytes + mime for wake page */
+      try{
+        admin(u);owner(u,uid);const r=load(u,uid,id);
+        if(!parseAudio(r.audio).some(f=>f.name===name))return resolve(null);
+        const ext=path.extname(name).toLowerCase();
+        if(path.basename(name)!==name||!AUDIO_EXT.has(ext)||!AUDIO_MIME[ext])return resolve(null);
+        environment(r.runtime,uid).then(env=>{
+          const file=path.join(env.workspace,name);
+          fs.stat(file,(e1,st)=>{
+            if(e1||!st.size||st.size>100*1024*1024)return resolve(null);
+            fs.readFile(file,(e2,buf)=>resolve(e2?null:{buf,mime:AUDIO_MIME[ext]}));
+          });
+        }).catch(()=>resolve(null));
+      }catch{return resolve(null);}
+    })
+  };
+  return {close(){closing=true;manager?.close();for(const s of active.values())try{s.worker.send({cancel:true});s.worker.disconnect();}catch{}},active,wakeCommands};
 }
 module.exports={installSkills};
 

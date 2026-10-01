@@ -20,6 +20,17 @@ provider.createAntigravity=options=>create({...options,listen:false,fetchImpl:as
       const names=body.request.tools[0].functionDeclarations.map(t=>t.name);assert.ok(names.includes('task_status'));assert.ok(!names.includes('task_manage'));
       const response=body.request.contents.at(-1)?.parts.find(p=>p.functionResponse);
       assert.ok(names.includes('write_wake_page'));
+      const cmdSteps=new Set(['list_command_tools','run_command','command_status']);
+      if(system.includes('凌晨信笺')||lastUser.includes('留一段语音信笺')||cmdSteps.has(response?.functionResponse.name)){
+        /* 唤醒语音链路：列工具 → 跑 auto 工具 → 查状态 → 带音频写专属页 → 收尾 */
+        const step=response?.functionResponse.name;
+        const next=step==='list_command_tools'?[{functionCall:{name:'run_command',args:{tool_id:'wake-voice',args:[]}},thoughtSignature:'wake-cmd-1'}]
+          :step==='run_command'?[{functionCall:{name:'command_status',args:{id:response.functionResponse.response?.id||'',wait_ms:8000}},thoughtSignature:'wake-cmd-2'}]
+          :step==='command_status'?[{functionCall:{name:'write_wake_page',args:{text:'醒来后想对你说的话，已录成语音。',audio:[{run_id:String(response.functionResponse.response?.commandRunId||response.functionResponse.response?.id||''),name:'wake-voice.wav'}]}},thoughtSignature:'wake-write-1'}]
+          :step==='write_wake_page'?[{text:'语音信笺已留在专属页。'}]
+          :[{functionCall:{name:'list_command_tools',args:{}},thoughtSignature:'wake-cmd-0'}];
+        return new Response(send({content:{parts:next},finishReason:'STOP'}));
+      }
       const next=response?.functionResponse.name==='task_status'?[{functionCall:{name:'write_wake_page',args:{text:'醒来后留下的精炼想法：慢一点，也可以看得更清楚。'}},thoughtSignature:'wake-write-signature'}]:response?[{text:'沿着同一会话的记忆锚点继续讨论，成果值得继续想。'}]:[{functionCall:{name:'task_status',args:{action:'list'}},thoughtSignature:'wake-signature'}];
       return new Response(send({content:{parts:next},finishReason:'STOP'}));
     }
