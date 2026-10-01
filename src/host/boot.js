@@ -134,8 +134,11 @@ async function restoreWorkspaceForSession(){
   }
   /* 外来信封自愈：信封指向的笔记/页不在当前库（典型：桌面端口漂移后本地草稿来自
      另一份桥接库，或该页已在别处被删）。丢弃信封改开库内笔记，避免“打开旧草稿 +
-     保存 404”死局；服务端指针同步修复。 */
-  if(envelope && first.status === 404){
+     保存 404”死局；服务端指针同步修复。
+     只对确曾保存过的笔记（信封带服务端 id/version）自愈；从未保存过的纯本地草稿
+     （id/version 均空）拿新 UID 查 404 是预期，不能据此加载库内无关笔记覆盖本地内容。 */
+  const envelopeEverSaved = envelope && (envelope.id != null || envelope.version != null);
+  if(envelope && envelopeEverSaved && first.status === 404){
     let healed = null;
     if(first.error.includes("笔记不存在")){
       try{

@@ -22,14 +22,34 @@ test('contextWindow 覆盖预算基数：小窗口提前触发、大窗口延后
   assert.ok(Array.isArray(plan(msgs,[],16384,200000)),'小窗口应选中可压缩单元');
   assert.equal(plan(msgs,[],16384,2000000),null);
 });
-test('1000 conversation turns remain verbatim without any summary when they fit the 1M window',async()=>{
-  const messages=[{role:'system',content:'sys'},...Array.from({length:1000},(_,i)=>[{role:'user',content:'问题'+i},{role:'assistant',content:'解释'+i}]).flat()];
+test('conversation turns remain verbatim without any summary when they fit both the token window and the transport message cap',async()=>{
+  const messages=[{role:'system',content:'sys'},...Array.from({length:400},(_,i)=>[{role:'user',content:'问题'+i},{role:'assistant',content:'解释'+i}]).flat()];
   const original=JSON.stringify(messages),archives=[];
   const short=await compact({messages:messages.slice(0,5),archive:()=>assert.fail(),summarize:()=>assert.fail()});assert.equal(short.changed,false);
   const out=await compact({messages,archive:async m=>{archives.push(m);return 'ctx-exact';},summarize:async m=>{assert.match(m[0].content,/不执行/);return result('用户纠正：人物并非同一个人。尚待阅读第二章。');}});
-  assert.equal(JSON.stringify(messages),original);assert.equal(out.messages.filter(m=>m.role==='user'&&!m._context).length,1000);
+  assert.equal(JSON.stringify(messages),original);assert.equal(out.messages.filter(m=>m.role==='user'&&!m._context).length,400);
   assert.ok(out.messages.some(m=>m.content==='问题11'));assert.ok(out.messages.some(m=>m.content==='解释11'));
   assert.deepEqual(out.messages,messages);assert.equal(archives.length,0);
+});
+test('token-light sessions exceeding the message cap compact by count: early turns summarize, recent turns stay verbatim',async()=>{
+  const messages=[{role:'system',content:'sys'},...Array.from({length:1000},(_,i)=>[{role:'user',content:'问题'+i},{role:'assistant',content:'解释'+i}]).flat()];
+  const original=JSON.stringify(messages),archives=[];let calls=0;
+  const out=await compact({messages,archive:async m=>{archives.push(m);return 'ctx-'+archives.length;},summarize:async()=>{calls++;return result('用户纠正：人物并非同一个人。尚待阅读第二章。');}});
+  assert.equal(JSON.stringify(messages),original);
+  assert.ok(out.changed);assert.ok(calls>0);assert.ok(archives.length>0);
+  assert.ok(out.messages.length<=1000-50,'整理后消息数必须回到传输上限余量内：'+out.messages.length);
+  groups(out.messages);
+  assert.ok(out.messages.some(m=>m._context&&m.role==='user'),'早期轮次应折叠为阅读记忆');
+  assert.ok(out.messages.some(m=>m.content==='问题999'),'最后一轮用户原话必须逐字保留');
+  assert.ok(out.messages.some(m=>m.content==='解释999'),'最后一轮助手原话必须逐字保留');
+  assert.ok(!out.messages.some(m=>m.content==='问题1'),'最早轮次应已被整理而非逐字发送');
+  const wire=wireMessages(out.messages);assert.equal(wire.length,out.messages.length);assert.ok(wire.every(m=>!('_contextVersion' in m)));
+});
+test('count pressure without eligible early units fails closed instead of truncating silently',async()=>{
+  // All messages live inside the last two turns（如近两轮巨型工具扇出）：无可整理单元。
+  const messages=[{role:'system',content:'sys'},{role:'user',content:'当前问题A'},...Array.from({length:479},(_,i)=>({role:'assistant',content:'答'+i})),{role:'user',content:'当前问题B'},...Array.from({length:479},(_,i)=>({role:'assistant',content:'答b'+i}))];
+  assert.ok(messages.length>950);
+  await assert.rejects(compact({messages,archive:async()=>'ctx-x',summarize:async()=>result('摘要')}),/消息数已超过整理阈值|翻篇/);
 });
 test('large tool reads compact atomically, retain current quote and latest result and preserve native signatures',async()=>{
   const current={role:'user',content:'【当前选区】绝不能改变的原文'},messages=[{role:'system',content:'sys'},current,...pair('one','中'.repeat(24000)),...pair('two','文'.repeat(24000)),...pair('three','原'.repeat(8000))];
