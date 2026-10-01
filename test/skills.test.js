@@ -107,6 +107,9 @@ test('Windows search resolution uses packaged Python; account credentials do not
  const c=tvlyCommand({platform:'win32',root:'/nonexistent',env:{}});assert.match(c.program,/win32-x64[/\\]python.exe$/);assert.deepEqual(c.args.slice(0,4),['-I','-B','-X','utf8']);
  const env=searchEnvironment({tavilyKey:'alice-t',anysearchKey:'alice-a'},'alice',{TAVILY_API_KEY:'owner-t',ANYSEARCH_API_KEY:'owner-a',PYTHONPATH:'bad',NODE_OPTIONS:'bad'});assert.equal(env.TAVILY_API_KEY,'alice-t');assert.equal(env.ANYSEARCH_API_KEY,'alice-a');assert.equal(env.PYTHONPATH,undefined);assert.equal(env.NODE_OPTIONS,undefined);
  assert.equal(searchEnvironment({},'alice',{TAVILY_API_KEY:'owner'}).TAVILY_API_KEY,'');
+ /* 交接单 P2-7：tvly 子进程环境必须剥离全部 ALONGSIDE_*（含文档化的 ALONGSIDE_TOKEN），
+    与 skill-worker.js 同一意图 */
+ { const env=searchEnvironment({},'owner',{ALONGSIDE_TOKEN:'secret',ALONGSIDE_HOST:'h',ALONGSIDE_TOKEN_X:'x'});assert.equal(env.ALONGSIDE_TOKEN,undefined);assert.equal(env.ALONGSIDE_HOST,undefined);assert.equal(env.ALONGSIDE_TOKEN_X,undefined); }
 });
 
 test('AnySearch skill uses the database key through a real local request without exposing it',async t=>{

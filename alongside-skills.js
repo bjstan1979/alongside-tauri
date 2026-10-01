@@ -367,6 +367,10 @@ function tvlyCommand({platform=process.platform,root=__dirname,env=process.env}=
 function searchEnvironment(config={},user='owner',base=process.env){
   const env={...base,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1'};
   delete env.NODE_OPTIONS;delete env.PYTHONPATH;delete env.PYTHONHOME;
+  /* 交接单 P2-7：剥全部 ALONGSIDE_*（与 skill-worker.js:24 同一意图）。环境变量方式
+     提供 ALONGSIDE_TOKEN 时（README.md:78 / bridge.js:100 文档化），tvly python
+     子进程曾拿到 owner 令牌。 */
+  for(const k of Object.keys(env))if(k.startsWith('ALONGSIDE_'))delete env[k];
   // Never inherit another account's provider credential.
   env.TAVILY_API_KEY=config.tavilyKey||(user==='owner'?base.TAVILY_API_KEY||'':'');
   env.ANYSEARCH_API_KEY=config.anysearchKey||(user==='owner'?base.ANYSEARCH_API_KEY||'':'');
