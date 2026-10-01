@@ -53,8 +53,9 @@ async function aiRespond(userText, quote, options = {}){
       partial = chunk;
       if(!firstContent){ firstContent = true; clearInterval(statusTick); status.remove();m.classList.remove("b-status"); }
       /* 旧协议 "edits" 启发式已删（交接单 P3）：chunk 为累计全量文本，
-         回复正文含 "edits" 字面量时整帧被状态文案替换；新协议修改指令走
-         delta.tool_calls（model.js），流式正文应原样呈现。 */
+         直接逐帧呈现；修改指令走 delta.tool_calls（model.js），不在此拦截。
+         （8a35f67 误删了这行流式渲染，导致回复不再逐字出现而是最后一次性蹦出） */
+      stream.update(chunk);
     }, {...options, signal,onContextStatus:active=>{organizing=active;},onReasoning:text=>setReasoning(m,text,{pending:true})})
       .catch(err => {
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }

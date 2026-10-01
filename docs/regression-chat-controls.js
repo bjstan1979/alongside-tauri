@@ -103,6 +103,19 @@ async function until(fn){
     check("stop aborts network before headers and is not an API error",await page.locator("#bThread .b-msg.ai").last().innerText()==="已停止");
     mode="stream";n=calls.length;c=closed;await ask();
     await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
+    /* 流式逐帧渲染（8a35f67 曾误删 stream.update，回复不再逐字出现而是最后一次性蹦出）：
+       首 chunk 已到、流未结束时，气泡 DOM 必须已有正文（而不是只有"正在思考"状态） */
+    {
+      const partialVisible=await page.evaluate(()=>{
+        const msgs=document.querySelectorAll("#bThread .chat-markdown");
+        const last=msgs[msgs.length-1];
+        return !!(last && last.textContent.includes("这一句已经写出来。") && state.generating===true);
+      });
+      check("streaming first chunk renders immediately while still generating",partialVisible);
+      streamChunk({content:"\n\n第二帧。"});
+      await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("第二帧。"));
+      check("streaming second frame appends without waiting for completion",true);
+    }
     await page.locator('#bThread').evaluate(n=>n.scrollTop=n.scrollHeight);
     await page.locator('#bThread').hover();await page.mouse.wheel(0,-500);
     await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop>200);
@@ -117,7 +130,7 @@ async function until(fn){
     const beforeStop=await page.locator('#bThread').evaluate(n=>n.scrollTop);
     await send.click();await idle();await until(()=>closed>c);
     assert.ok(Math.abs(await page.locator('#bThread').evaluate(n=>n.scrollTop)-beforeStop)<3,'stopping keeps history reading position');
-    check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n流式继续输出，但不打断历史阅读。\n\n已停止") && await input.inputValue()==="下一条草稿");
+    check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n第二帧。\n\n流式继续输出，但不打断历史阅读。\n\n已停止") && await input.inputValue()==="下一条草稿");
     assert.ok(await page.locator('#bThread').evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop>200),'send starts from a reading position');
 
     mode="stream";n=calls.length;c=closed;await ask();

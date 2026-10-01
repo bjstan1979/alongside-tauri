@@ -22736,6 +22736,7 @@ ${d.content || ""}` };
           status2.remove();
           m.classList.remove("b-status");
         }
+        stream.update(chunk);
       }, { ...options, signal, onContextStatus: (active) => {
         organizing = active;
       }, onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }).catch((err) => {
