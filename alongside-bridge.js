@@ -521,19 +521,33 @@ function webExtract(input,signal,user){
   return runTvly('extract',typeof input==='string'?{url:input}:input,signal,user);
 }
 
-/* ---------- base64 图片落盘（P1-3：避免 dataUrl 撑爆 localStorage） ---------- */
+/* ---------- base64 媒体/附件落盘（P1-3：避免 dataUrl 撑爆 localStorage） ----------
+   2026-10-02 扩展：除图片/音频外接受视频与常见文档附件（xlsx/docx/pdf/zip/csv…）。
+   安全面排除：text/html、image/svg+xml、xml/xhtml 等可在本源渲染的类型一律拒收，
+   防 XSS；file- 前缀附件在 GET /images 时强制 octet-stream + attachment（见下载头）。 */
 function saveDataUrlImage(dataUrl,user){
   return new Promise((resolve, reject) => {
-    /* 音频扩展：mmx 等命令工具生成的语音以 dataUrl 入库，同一 media 管道（/images/ 路径 + image_owners 归属） */
-    const m = /^data:(image\/(?:png|jpe?g|gif|webp)|audio\/(?:wav|mpeg|mp3|ogg|mp4|m4a|aac|flac|opus|webm));base64,(.+)$/.exec(String(dataUrl || ""));
-    if(!m) return reject(new Error("无效的 dataUrl"));
-    const isAudio = m[1].startsWith('audio/');
-    const ext = { 'image/jpeg':'jpg','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav' }[m[1]] || (isAudio ? m[1].split('/')[1] : m[1] === 'image/png' ? 'png' : m[1].split('/')[1]);
+    const m = /^data:(image\/(?:png|jpe?g|gif|webp|avif|bmp)|audio\/(?:wav|x-wav|mpeg|mp3|ogg|mp4|m4a|aac|flac|opus)|video\/(?:mp4|quicktime|x-msvideo|ogg)|application\/(?:pdf|zip|x-zip-compressed|json|rtf|msword|vnd\.ms-excel|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.openxmlformats-officedocument\.wordprocessingml\.document|vnd\.openxmlformats-officedocument\.presentationml\.presentation|octet-stream)|text\/(?:csv|plain|markdown|tab-separated-values));base64,(.+)$/i.exec(String(dataUrl || ""));
+    if(!m) return reject(new Error("不支持的媒体类型"));
+    const mime = m[1].toLowerCase();
+    const isAudio = mime.startsWith('audio/');
+    const isVideo = mime.startsWith('video/');
+    const isImage = mime.startsWith('image/');
+    const ext = ({ 'image/jpeg':'jpg','image/bmp':'bmp','image/tiff':'tif','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/mp4':'m4a',
+      'video/quicktime':'mov','video/x-msvideo':'avi',
+      'application/pdf':'pdf','application/zip':'zip','application/x-zip-compressed':'zip','application/rtf':'rtf','application/msword':'doc',
+      'application/vnd.ms-excel':'xls','application/vnd.ms-powerpoint':'ppt',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'xlsx',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation':'pptx',
+      'text/csv':'csv','text/plain':'txt','text/markdown':'md','text/tab-separated-values':'tsv' }[mime]
+      || mime.split('/')[1]).toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12) || 'bin';
     let buf;
     try{ buf = Buffer.from(m[2], "base64"); }catch(e){ return reject(e); }
     if(!buf || !buf.length) return reject(new Error("空媒体数据"));
-    if(buf.length > 100*1024*1024) return reject(new Error("音频文件过大（超过100MB）"));
-    const name = (isAudio ? 'audio-' : 'img-') + crypto.randomUUID() + '.' + ext;
+    if(buf.length > 100*1024*1024) return reject(new Error("文件过大（超过100MB）"));
+    const prefix = isAudio ? 'audio-' : isVideo ? 'vid-' : isImage ? 'img-' : 'file-';
+    const name = prefix + crypto.randomUUID() + '.' + ext;
     fs.mkdir(IMG_DIR, { recursive: true }, (e1) => {
       if(e1) return reject(e1);
       fs.writeFile(path.join(IMG_DIR, name), buf, {flag:'wx',mode:0o600}, (e2) => {
@@ -1844,8 +1858,11 @@ const handleRequest = async (req, res) => {
       const buf=await fs.promises.readFile(path.join(IMG_DIR,name)).catch(()=>null);
       if(!buf)return json(res,404,{error:'图片不存在'});
       const ext=name.split('.').pop().toLowerCase();
-      const type=({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif','wav':'audio/wav','mp3':'audio/mpeg','ogg':'audio/ogg','m4a':'audio/mp4','flac':'audio/flac','aac':'audio/aac','opus':'audio/opus','webm':'audio/webm'})[ext]||'application/octet-stream';
-      res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Accept-Ranges':'bytes'});
+      const type=({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif','wav':'audio/wav','mp3':'audio/mpeg','ogg':'audio/ogg','m4a':'audio/mp4','flac':'audio/flac','aac':'audio/aac','opus':'audio/opus','webm':'audio/webm','mp4':'video/mp4','mov':'video/quicktime','avi':'video/x-msvideo'})[ext]||'application/octet-stream';
+      /* file- 前缀附件（xlsx/docx/pdf/zip…）永不内联渲染：强制下载，杜绝上传
+         HTML/SVG 变体在本源执行的存储型 XSS；同时绕过 mime 仿百。 */
+      const attachment=name.startsWith('file-');
+      res.writeHead(200,{'Content-Type':attachment?'application/octet-stream':type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Accept-Ranges':'bytes',...(attachment?{'Content-Disposition':'attachment; filename="'+name+'"'}:{})});
       return res.end(req.method==='HEAD'?undefined:buf);
     }
     // BN 构建产物的哈希名字体：文件名即白名单（哈希名不可预测，禁止路径分隔与点前缀）

@@ -445,6 +445,56 @@ function bindFocusEvents(){
 }
 
 let focusStyleInjected = false;
+/* ---------- 表格粘贴辅助（Excel/网页/TSV → BN table 块） ---------- */
+function cellText(td){
+  const clone = td.cloneNode(true);
+  for (const br of clone.querySelectorAll("br")) br.replaceWith("\n");
+  return (clone.textContent || "").replace(/\u00a0/g, " ").trim();
+}
+function htmlTableRows(html){
+  try {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const table = doc.querySelector("table");
+    if (!table) return null;
+    const rows = [];
+    for (const tr of table.querySelectorAll("tr")) {
+      const cells = [];
+      for (const cell of tr.querySelectorAll("td,th")) {
+        cells.push(cellText(cell));
+        /* colspan 补空列保持列对齐；rowspan 忽略（选区复制中少见，上游也不保真） */
+        const span = Math.max(1, Math.min(20, parseInt(cell.getAttribute("colspan") || "1", 10) || 1));
+        for (let i = 1; i < span; i++) cells.push("");
+      }
+      if (cells.length) rows.push(cells);
+    }
+    if (!rows.length || !rows[0].length) return null;
+    const width = Math.max(...rows.map(r => r.length));
+    for (const r of rows) while (r.length < width) r.push("");
+    return rows;
+  } catch { return null; }
+}
+function rowsFromTsv(text){
+  if (!text || !text.includes("\t")) return null;
+  const lines = text.replace(/\r\n?/g, "\n").split("\n").filter(l => l.length);
+  if (!lines.length) return null;
+  const rows = lines.map(l => l.split("\t").map(s => s.trim()));
+  if (rows[0].length < 2) return null;                    /* 单列不算表 */
+  if (!rows.every(r => r.length === rows[0].length)) return null;  /* 不规整→不是表格数据 */
+  return rows;
+}
+function rowsFromMarkdownTable(text){
+  if (!text) return null;
+  const lines = text.replace(/\r\n?/g, "\n").split("\n").map(l => l.trim());
+  if (lines.length < 2 || !lines[0].startsWith("|")) return null;
+  if (!/^\|?[\s:-]+\|/.test(lines[1]) || !lines[1].includes("-")) return null;
+  const parse = l => l.replace(/^\||\|$/g, "").split("|").map(s => s.trim());
+  const rows = [parse(lines[0])];
+  for (let i = 2; i < lines.length; i++) { if (!lines[i].startsWith("|")) break; rows.push(parse(lines[i])); }
+  const width = Math.max(...rows.map(r => r.length));
+  for (const r of rows) while (r.length < width) r.push("");
+  return rows.length >= 1 && rows[0].length >= 2 ? rows : null;
+}
+
 function injectFocusStyle(){
   if(focusStyleInjected) return;
   focusStyleInjected = true;
@@ -1603,31 +1653,34 @@ function EditorIsland({ shell }){
     /* 空段落不放占位提示（"输入 / 使用命令"干扰心流；斜杠菜单仍正常弹出）。
        类型占位（标题/列表）保留：只在用户已显式建块时出现，是上下文不是广告。 */
     placeholders: { default: "", emptyDocument: "" },
-    /* 粘贴/拖放图片上传（2026-10-02 用户反馈：桌面复制图片无法粘贴——
+    /* 粘贴/拖放文件上传（2026-10-02 用户反馈：桌面复制图片无法粘贴——
        BN 的 handleFileInsertion 在无 uploadFile 时静默 return，仅 console.warn）。
        File → dataUrl → POST /api/upload_image（桥接侧写 IMG_DIR + image_owners
-       归属，与 AI 插图同一媒体管道）→ 返回 /images/... 稳定地址。 */
+       归属，与 AI 插图同一媒体管道）→ 返回 /images/... 稳定地址。
+       图片/音视频由 BN 自动选对应块型；其余文件（xlsx/docx/pdf/zip…）
+       落通用 file 附件块，服务端强下载不内联渲染。 */
     uploadFile: async (file, blockId) => {
       try {
+        const mime = file.type || "application/octet-stream";   /* 未知扩展名文件 FileReader 会产出 data:;base64，服务端拒收——补缺省 */
         const dataUrl = await new Promise((resolve, reject) => {
           const r = new FileReader();
           r.onload = () => resolve(String(r.result));
-          r.onerror = () => reject(new Error("读取图片失败"));
+          r.onerror = () => reject(new Error("读取文件失败"));
           r.readAsDataURL(file);
         });
         const tok = localStorage.getItem("alongside_bridge_token") || "";
         const res = await fetch("/api/upload_image", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Alongside-Token": tok },
-          body: JSON.stringify({ dataUrl }),
+          body: JSON.stringify({ dataUrl: mime === file.type ? dataUrl : dataUrl.replace(/^data:[^;,]*/, "data:" + mime + ";") }),
         });
         if (!res.ok) {
-          let msg = "图片上传失败(" + res.status + ")";
+          let msg = "附件上传失败(" + res.status + ")";
           try { msg = (await res.json()).error || msg; } catch {}
           throw new Error(msg);
         }
         const data = await res.json();
-        if (!data || !data.url) throw new Error("图片上传返回无效");
+        if (!data || !data.url) throw new Error("文件上传返回无效");
         return data.url;
       } catch (err) {
         /* BN 粘贴流程先插无 URL 占位块再等 uploadFile；拒绝时占位块残留成坏图块，
@@ -1636,11 +1689,51 @@ function EditorIsland({ shell }){
           const block = blockId && editor.getBlock(blockId);
           if (block && !block.props.url) editor.removeBlocks([block]);
         } catch {}
-        try { window.dispatchEvent(new CustomEvent("alongside-toast", { detail: "图片粘贴失败：" + (err && err.message || err) })); } catch {}
+        try { window.dispatchEvent(new CustomEvent("alongside-toast", { detail: "附件粘贴失败：" + (err && err.message || err) })); } catch {}
         throw err;
       }
     },
   });
+  /* Excel/网页表格粘贴预处理（2026-10-02）：BN 0.54 的 HTML→块转换器无法把
+     外部 <table> 转成表格块（实测静默丢弃），TSV 也只落纯文本。独立 effect 在
+     document 捕获阶段先于 BN 处理：识别 HTML 表格/规整 TSV/Markdown 表格，
+     自行转成可编辑的 BN table 块。光标已在表格内/选区非折叠/代码块内/
+     BN 内部回传（blocknote/html）/含文件时让路，不劫持。
+     注意：绝不可并入下方挂载 effect——那里 early-return 会把种子回放/Tab 补行
+     等后续逻辑全部变成死代码（2026-10-02 事故：恢复后编辑器恒为空段）。 */
+  useEffect(() => {
+    const tablePaste = (ev) => {
+      try {
+        const dt = ev.clipboardData;
+        if (!dt || dt.types.includes("Files") || dt.types.includes("blocknote/html") || dt.types.includes("vscode-editor-data")) return;
+        if (!dt.types.includes("text/html") && !dt.types.includes("text/plain")) return;
+        const sel = window.getSelection();
+        const anchorEl = sel && sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+        if (!anchorEl || !editor.domElement || !editor.domElement.contains(anchorEl)) return;
+        if (!sel.isCollapsed) return;                                  /* 带选区替换的粘贴交还原生 */
+        if (anchorEl.closest("table")) return;                          /* 光标已在表格内 */
+        const cur = editor.getTextCursorPosition().block;
+        if (cur && cur.type === "codeBlock") return;                    /* 代码块内保持原样 */
+        let rows = null;
+        const html = dt.types.includes("text/html") ? dt.getData("text/html") : "";
+        if (html && /<table[\s>]/i.test(html)) rows = htmlTableRows(html);
+        if (!rows) {
+          const text = dt.types.includes("text/plain") ? dt.getData("text/plain") : "";
+          rows = rowsFromTsv(text) || rowsFromMarkdownTable(text);
+        }
+        if (!rows || !rows.length || !rows[0].length) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const rowsData = rows.map(r => ({ cells: r.map(cell => [{ type: "text", text: cell, styles: {} }]) }));
+        const block = { type: "table", content: { type: "tableContent", columnWidths: rows[0].map(() => undefined), rows: rowsData } };
+        const empty = (!Array.isArray(cur.content) || cur.content.every(c => !(c.text || "").length)) && (!cur.children || !cur.children.length);
+        if (empty) editor.replaceBlocks([cur], [block]);
+        else editor.insertBlocks([block], cur, "after");
+      } catch (e) { /* 预处理失败不阻断原生粘贴 */ }
+    };
+    document.addEventListener("paste", tablePaste, true);
+    return () => document.removeEventListener("paste", tablePaste, true);
+  }, [editor]);
   const mounted = useRef(false);
   useEffect(() => {
     if(mounted.current) return;

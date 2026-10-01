@@ -86,10 +86,13 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
   const noUrlResidue = await page.evaluate(() => window.__alongsideBN.getDocument().filter(b => b.type === 'image' && !b.props.url).length);
   check('上传失败不残留无 URL 占位块', noUrlResidue === 0 && blockCount3 === 2, 'blocks=' + blockCount3 + ' residue=' + noUrlResidue);
   const toasts = await page.evaluate(() => window.__toastLog);
-  check('失败经 alongside-toast 提示宿主', toasts.length >= 1 && String(toasts[0]).includes('图片粘贴失败'), JSON.stringify(toasts).slice(0, 80));
+  check('失败经 alongside-toast 提示宿主', toasts.length >= 1 && String(toasts[0]).includes('粘贴失败'), JSON.stringify(toasts).slice(0, 80));
   await page.unroute('**/api/upload_image');
 
-  /* 4. 刷新持久化 */
+  /* 4. 刷新持久化：显式触发落库并等同步完成（DB 自动保存防抖 5s，不靠猜时间） */
+  await page.evaluate(() => { document.querySelector('#saveRetry').click(); });
+  /* 等保存 POST 真正 200（synced 相位在首存分支不可靠），再刷新 */
+  await page.waitForResponse(r => /\/api\/notes/.test(r.url()) && r.request().method() === 'POST' && r.status() === 200, { timeout: 10000 });
   await page.reload({ waitUntil: 'commit' });
   await page.waitForFunction(() => !!(window.__alongsideBN && window.__alongsideBN.ready() && window.pmView), null, { timeout: 20000 });
   await page.waitForTimeout(600);
