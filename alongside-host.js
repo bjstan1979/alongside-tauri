@@ -1393,6 +1393,11 @@
         "\u6B63\u5728\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539\u2026": "Loading this revision\u2026",
         "\u6B63\u5728\u8BFB\u53D6\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u2026": "Reading the agreement for this note\u2026",
         "\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002": "The body has changed; right-click again.",
+        "\u5757\u5DF2\u79FB\u9664\uFF1B\u526A\u8D34\u677F\u5199\u5165\u5931\u8D25\uFF0CURL \u5DF2\u5728\u63D0\u793A\u91CC\u3002": "Block removed; clipboard write failed. URL: ",
+        "\u4E0A\u79FB": "Move up",
+        "\u5DF2\u5728\u6700\u4E0A\u9762\u3002": "Already at the top.",
+        "\u4E0B\u79FB": "Move down",
+        "\u5DF2\u5728\u6700\u4E0B\u9762\u3002": "Already at the bottom.",
         "\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002": "The body or note has changed; cancel and pick the insertion point again.",
         "\u6B64\u523B\u60F3\u5199\u70B9\u4EC0\u4E48\u2026": "What do you feel like writing now\u2026",
         "\u6BCF\u4F4D\u966A\u4F34\u8005\u7684\u5DE5\u5177\u7ECF\u5386\u5404\u81EA\u4FDD\u7559\u3002\u547D\u4EE4\u8F93\u51FA\u4E0D\u7B49\u4E8E\u7528\u6237\u610F\u613F\uFF1B\u5916\u90E8\u64CD\u4F5C\u7ED3\u679C\u4EE5\u5B9E\u9645\u670D\u52A1\u4E3A\u51C6\u3002": "Each companion's tool history is kept separately. Command output does not equal the user's intent; external action results follow the actual services.",
@@ -19348,6 +19353,12 @@
   }
   function captureMenu(x, y) {
     if (!inWorkspace(document.elementFromPoint(x, y))) return null;
+    const media = window.__alongsidePM?.pmCaptureMediaAt?.(x, y);
+    if (media) {
+      const token3 = createClientId();
+      menuSnapshot = { token: token3, media };
+      return token3;
+    }
     const snapshot2 = capture(x, y);
     if (!snapshot2) return null;
     const token2 = createClientId();
@@ -19357,7 +19368,112 @@
   function runMenu(token2) {
     const m = menuSnapshot;
     menuSnapshot = null;
-    if (m?.token === token2) openPicker(m.snapshot);
+    if (m?.token === token2 && m.snapshot) openPicker(m.snapshot);
+  }
+  function mediaMenu(e, token2) {
+    e.preventDefault();
+    const m = menuSnapshot;
+    document.querySelector(".page-link-context")?.remove();
+    const media = m?.token === token2 && m.media;
+    if (!media) return;
+    const menu = el("div", "page-link-context");
+    menu.setAttribute("role", "menu");
+    const dismiss = () => {
+      menu.remove();
+      document.removeEventListener("pointerdown", outside, true);
+    };
+    const outside = (ev) => {
+      if (!menu.contains(ev.target)) dismiss();
+    };
+    const add = (name50, action2) => {
+      const b = el("button", "", name50);
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.onclick = () => {
+        dismiss();
+        action2();
+      };
+      menu.append(b);
+    };
+    const blk = () => window.__alongsideBN.getBlock(media.blockId);
+    const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
+    const label2 = t(labelMap[media.blockType] || "\u5A92\u4F53");
+    const writeClip = async (text2) => {
+      try {
+        await navigator.clipboard.writeText(text2);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    add(t("\u590D\u5236") + " " + label2, async () => {
+      const b = blk();
+      if (!b) return;
+      const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
+      if (!await writeClip(md2)) showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
+    });
+    add(t("\u526A\u5207") + " " + label2, async () => {
+      const b = blk();
+      if (!b) return;
+      const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
+      const okWrite = await writeClip(md2);
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        updateWatch();
+        saveAll();
+        if (!okWrite) showToast(t("\u5757\u5DF2\u79FB\u9664\uFF1B\u526A\u8D34\u677F\u5199\u5165\u5931\u8D25\uFF0CURL \u5DF2\u5728\u63D0\u793A\u91CC\u3002") + " " + b.props.url);
+      }
+    });
+    add(t("\u4E0A\u79FB"), () => {
+      const b = blk();
+      if (!b) return;
+      const doc = window.__alongsideBN.getDocument();
+      const i = doc.findIndex((x) => x.id === media.blockId);
+      if (i <= 0) {
+        showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
+        return;
+      }
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        window.__alongsideBN.insertBlocks([b], doc[Math.max(0, i - 2)] || doc[0], "after");
+        updateWatch();
+        saveAll();
+      }
+    });
+    add(t("\u4E0B\u79FB"), () => {
+      const b = blk();
+      if (!b) return;
+      const doc = window.__alongsideBN.getDocument();
+      const i = doc.findIndex((x) => x.id === media.blockId);
+      if (i < 0 || i >= doc.length - 1) {
+        showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
+        return;
+      }
+      window.__alongsideBN.insertBlocks([b], doc[i + 1], "after");
+      window.__alongsideBN.deleteBlock(media.blockId);
+      updateWatch();
+      saveAll();
+    });
+    add(t("\u5220\u9664"), () => {
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        updateWatch();
+        saveAll();
+      }
+    });
+    menu.onkeydown = (ev) => {
+      if (ev.key === "Escape") {
+        dismiss();
+        window.pmView?.focus();
+      }
+      if (["ArrowDown", "ArrowUp"].includes(ev.key)) {
+        ev.preventDefault();
+        const buttons = [...menu.querySelectorAll("button")], i = buttons.indexOf(document.activeElement);
+        buttons[(i + (ev.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length].focus();
+      }
+    };
+    document.body.append(menu);
+    menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) + "px";
+    menu.firstChild.focus();
+    document.addEventListener("pointerdown", outside, true);
   }
   function browserMenu(e, token2) {
     e.preventDefault();
@@ -19422,7 +19538,9 @@
     document.addEventListener("contextmenu", (e) => {
       if (window.alongsideDesktop?.selectionMenu || e.pointerType === "touch") return;
       const token2 = captureMenu(e.clientX, e.clientY);
-      if (token2) browserMenu(e, token2);
+      if (!token2) return;
+      if (menuSnapshot?.media) mediaMenu(e, token2);
+      else browserMenu(e, token2);
     });
     document.addEventListener("click", (e) => {
       const a = e.target.closest("a[href]");
@@ -22124,6 +22242,7 @@ ${d.content || ""}` };
       ...tc.extra_content?.google ? { extra_content: { google: tc.extra_content.google } } : {}
     }));
     const pendingRow = await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: ctx.assistantText || "", tool_calls: normalized, meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
+    ctx.pendingRow = pendingRow;
     const results = [];
     let companionChanged = false;
     for (const tc of normalized) {
@@ -22175,7 +22294,7 @@ ${d.content || ""}` };
       toolHistory.push({ role: "assistant", content: ctx.assistantText || null, tool_calls: normalized });
       for (const { tc, result, imageContent } of results) toolHistory.push({ role: "tool", tool_call_id: tc.id, content: imageContent ? [{ type: "text", text: JSON.stringify(result) }, imageContent] : JSON.stringify(result) });
     }
-    const nextCtx = { ...ctx, pendingRow, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
+    const nextCtx = { ...ctx, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
     return continueToolCalls(nextCtx, normalized);
   }
   async function settleToolCallsStatus(ctx, status2, row) {

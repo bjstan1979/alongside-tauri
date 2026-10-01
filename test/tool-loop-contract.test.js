@@ -43,9 +43,9 @@ test('多轮 pending 回写链（follow-up #2）：进入下一轮前 settle 当
   const branch=s.slice(iFollow,iFollow+600);
   assert.ok(branch.indexOf('settleToolCallsStatus(ctx, "complete")')<branch.indexOf('return handleToolCalls'),
     '下一轮递归前先回写当前轮 complete');
-  // nextCtx 继承的是本轮 pendingRow（每轮新行），不再 ||ctx.pendingRow 覆盖链
-  assert.ok(s.includes('pendingRow, session:state.session'),'nextCtx 继承本轮 pendingRow');
-  assert.ok(!s.includes('pendingRow||ctx.pendingRow'),'旧覆盖继承已移除');
+  // pendingRow 直接挂 ctx（与 budget 同模式）：工具循环内的中止检测可取到行 id
+  assert.ok(s.includes('ctx.pendingRow = pendingRow;'),'pendingRow 挂到 ctx（工具执行期 settle 可达）');
+  assert.ok(!s.includes('pendingRow||ctx.pendingRow')&&!s.includes('{ ...ctx, pendingRow,'),'旧覆盖/双层继承已移除——ctx 挂载后 nextCtx 展开即继承');
 });
 
 test('tool-budget 三道闸文案协议钉死：32轮/128次/20分钟',async()=>{

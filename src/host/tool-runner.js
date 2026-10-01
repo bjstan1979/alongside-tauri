@@ -126,8 +126,12 @@ async function handleToolCalls(toolCalls, context = null){
   }));
   /* pending 终态回写（审查 #2）：该 assistant 行先落库占位，回合在三种出口
      （正常完成 / 中止 / 续接失败转手动继续）都应回写终态，避免库里永久悬挂
-     status=pending。logExchange 返回 bridge 的 {ok,id}——更新按 id 走最小新端点。 */
+     status=pending。logExchange 返回 bridge 的 {ok,id}——更新按 id 走最小新端点。
+     直接挂到 ctx（与 ctx.budget 同模式）：工具循环内的中止检测从 ctx 取行 id
+     回写 aborted——只存 nextCtx 时工具执行期 ctx.pendingRow 是 undefined，
+     settle 静默 no-op，停止时行永久卡 pending（follow-up 实测 bug）。 */
   const pendingRow = await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:ctx.assistantText||"", tool_calls:normalized, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
+  ctx.pendingRow = pendingRow;
   const results = [];
   let companionChanged=false;
   for(const tc of normalized){
@@ -178,7 +182,7 @@ async function handleToolCalls(toolCalls, context = null){
     toolHistory.push({ role:"assistant", content:ctx.assistantText||null, tool_calls:normalized });
     for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
   }
-  const nextCtx = { ...ctx, pendingRow, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };
+  const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };
   return continueToolCalls(nextCtx,normalized);
 }
 
