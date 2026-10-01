@@ -19535,6 +19535,74 @@
   }
   function bindBacklinks() {
     window.__alongsidePageLinksMenu = { capture: captureMenu, run: runMenu };
+    window.__alongsideMediaMenu = {
+      capture: (x, y) => {
+        try {
+          const media = window.__alongsidePM?.pmCaptureMediaAt?.(x, y);
+          if (!media) return null;
+          const token2 = createClientId();
+          menuSnapshot = { token: token2, media };
+          return token2;
+        } catch {
+          return null;
+        }
+      },
+      run: (token2, action2) => {
+        const m = menuSnapshot;
+        if (!m || m.token !== token2 || !m.media) return;
+        if (!["copy", "cut", "up", "down", "delete"].includes(action2)) return;
+        const blk = () => window.__alongsideBN.getBlock(m.media.blockId);
+        const b = blk();
+        if (!b) return;
+        const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
+        const label2 = labelMap[m.media.blockType] || "\u5A92\u4F53";
+        const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
+        const doc = window.__alongsideBN.getDocument();
+        const i = doc.findIndex((x) => x.id === m.media.blockId);
+        if (action2 === "copy") {
+          navigator.clipboard.writeText(md2).catch(() => showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002")));
+          return;
+        }
+        if (action2 === "cut") {
+          navigator.clipboard.writeText(md2).catch(() => {
+          });
+          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
+            updateWatch();
+            saveAll();
+          }
+          return;
+        }
+        if (action2 === "up") {
+          if (i <= 0) {
+            showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
+            return;
+          }
+          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
+            window.__alongsideBN.insertBlocks([b], doc[Math.max(0, i - 2)] || doc[0], "after");
+            updateWatch();
+            saveAll();
+          }
+          return;
+        }
+        if (action2 === "down") {
+          if (i < 0 || i >= doc.length - 1) {
+            showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
+            return;
+          }
+          window.__alongsideBN.insertBlocks([b], doc[i + 1], "after");
+          window.__alongsideBN.deleteBlock(m.media.blockId);
+          updateWatch();
+          saveAll();
+          return;
+        }
+        if (action2 === "delete") {
+          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
+            updateWatch();
+            saveAll();
+          }
+        }
+      }
+    };
     document.addEventListener("contextmenu", (e) => {
       if (window.alongsideDesktop?.selectionMenu || e.pointerType === "touch") return;
       const token2 = captureMenu(e.clientX, e.clientY);

@@ -3,7 +3,7 @@ import { MOBILE_SELECTION_QUERY, usesNativeTouchSelection } from '../selection-p
    对外维持 window.__alongsidePM 契约（旧主文件渐进迁移），同时暴露 window.__alongsideBN（AI Block Protocol）。 */
 import { createRoot } from "react-dom/client";
 import React, { useEffect, useRef, useState } from "react";
-import { useCreateBlockNote, SuggestionMenuController, FormattingToolbarController, getDefaultReactSlashMenuItems } from "@blocknote/react";
+import { useCreateBlockNote, SuggestionMenuController, FormattingToolbarController, SideMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { BlockNoteEditor, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
 import Persistence from '../../alongside-core.js';
@@ -1703,6 +1703,10 @@ function EditorIsland({ shell }){
     },
   }, nativeTouchSelection ? null : React.createElement(FormattingToolbarController, {
     // Above the host discussion buttons (40), including the nested heading menu.
+    floatingUIOptions: { elementProps: { style: { zIndex: 44 } } },
+  }), nativeTouchSelection ? null : React.createElement(SideMenuController, {
+    /* BN 拖拽句柄（块左侧六点）：此前未挂载——图片只能右键操作不能拖动
+       （2026-10-01 用户报告拖不动）。zIndex 与格式栏同级，低于讨论按钮。 */
     floatingUIOptions: { elementProps: { style: { zIndex: 44 } } },
   }), React.createElement(SuggestionMenuController, {
     triggerCharacter: "/",

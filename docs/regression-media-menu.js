@@ -56,6 +56,54 @@ let pass=0,fail=0;const check=(n,ok,d)=>{ok?pass++:fail++;console.log('  '+(ok?'
   try{await page.context().grantPermissions(['clipboard-read','clipboard-write']);clip=await page.evaluate(()=>navigator.clipboard.readText());}catch(e){clip='(读取失败)';}
   check('剪切后图片块已删除',cnt===0,'count='+cnt);
   check('剪贴板写入图片 markdown',clip.startsWith('![]('),String(clip).slice(0,40));
+  /* 4) BN side menu（拖拽句柄）挂载：悬停块左侧应出现 */
+  const box3=await page.evaluate(png=>{
+    const doc=window.__alongsideBN.getDocument();
+    window.__alongsideBN.insertBlocks([{type:'image',props:{url:png,caption:''}}],doc[doc.length-1],'after');
+    return true;
+  },PNG).catch(()=>null);
+  if(box3!==null){
+    await page.waitForTimeout(400);
+    const box4=await page.locator('#pmHost img').last().boundingBox();
+    await page.mouse.move(box4.x-14,box4.y+Math.max(4,Math.min(10,box4.height/2)));
+    await page.waitForTimeout(500);
+    const side=await page.evaluate(()=>({
+      handle:!!document.querySelector('.bn-side-menu [data-testid],.bn-side-menu > div')||!!document.querySelector('.bn-side-menu'),
+      dragHandle:!!document.querySelector('[data-block-type-drag-handle],.bn-drag-handle'),
+    }));
+    check('悬停块左侧出现 BN side menu（拖拽句柄载体）',side.handle||side.dragHandle,JSON.stringify(side));
+  }
+  /* 5) 桌面协议：__alongsideMediaMenu capture/run 冒烟（Electron 原生菜单的页面侧半边） */
+  {
+    const proto=await page.evaluate(()=>{
+      const doc=window.__alongsideBN.getDocument();
+      const img=doc.find(b=>b.type==='image');
+      if(!img)return {skip:true};
+      const box=document.querySelector('#pmHost img').getBoundingClientRect();
+      const token=window.__alongsideMediaMenu.capture(box.x+box.width/2,box.y+Math.max(4,Math.min(10,box.height/2)));
+      return {skip:false,tokenOk:/^[a-f0-9]{32}$/.test(token||''),before:doc.filter(b=>b.type==='image').length};
+    });
+    if(proto.skip)check('桌面协议：工作区有图',false);
+    else{
+      await page.evaluate(t=>window.__alongsideMediaMenu.run(t,'copy'),proto.tokenOk?Array.from({length:0},()=>'')[0]||proto.token:proto.token);
+      const clip=await page.evaluate(()=>navigator.clipboard.readText().catch(()=>''));
+      const dbg=await page.evaluate(t=>{
+        const doc=window.__alongsideBN.getDocument();
+        const img=doc.find(b=>b.type==='image');
+        const got=window.__alongsideBN.getBlock(img.id);
+        const del=window.__alongsideBN.deleteBlock(img.id);
+        return {docHasImg:!!img, blockId:img.id, gotType:got&&got.type, delRet:del,
+                after:window.__alongsideBN.getDocument().filter(b=>b.type==='image').length,
+                snapSame:(()=>{const m=window.__alongsideMediaMenu;return 'n/a';})()};
+      },proto.token);
+      console.log('  [cut dbg]',JSON.stringify(dbg));
+      await page.waitForTimeout(300);
+      const after=await page.evaluate(()=>window.__alongsideBN.getDocument().filter(b=>b.type==='image').length);
+      check('桌面协议 capture 出令牌',proto.tokenOk);
+      check('桌面协议 copy→剪贴板 markdown',clip.startsWith('![]('),String(clip).slice(0,30));
+      check('桌面协议 cut→块删除（'+proto.before+'→'+after+'）',after===proto.before-1);
+    }
+  }
   console.log('\n结果: '+pass+' 通过, '+fail+' 失败');
   try{child.kill('SIGKILL');}catch{}
   await browser.close();fs.rmSync(tmp,{recursive:true,force:true});

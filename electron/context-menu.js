@@ -1,10 +1,33 @@
 'use strict';
 const { Menu } = require('electron');
 
+/* 媒体块（image/audio/video/file）：PM NodeSelection 不受 Chromium editFlags 管辖，
+   role cut/copy 对它恒灰。capture 探到媒体块时改出块操作菜单——动作回传页面侧
+   __alongsideMediaMenu.run 执行（复制/剪切写剪贴板+删块、上移/下移/删除）。 */
+function mediaTemplate(tickets, win, url, params){
+  const media = typeof tickets.media==='string' && /^[a-f0-9]{32}$/.test(tickets.media);
+  if(!media) return null;
+  const run = action => {
+    const contents = win.webContents;
+    if(contents.isDestroyed() || contents.getURL()!==url) return;
+    contents.executeJavaScript(`window.__alongsideMediaMenu?.run(${JSON.stringify(tickets.media)},${JSON.stringify(action)})`).catch(()=>{});
+  };
+  return Menu.buildFromTemplate([
+    {label:'复制', click:()=>run('copy')},
+    {label:'剪切', click:()=>run('cut')},
+    {type:'separator'},
+    {label:'上移', click:()=>run('up')},
+    {label:'下移', click:()=>run('down')},
+    {type:'separator'},
+    {label:'删除', click:()=>run('delete')},
+  ]);
+}
+
 // Native roles preserve Chromium selection, rich clipboard formats and the
 // editor's normal copy/cut/paste handlers; no DOM replacement or renderer IPC.
 function installContextMenu(win){
   let request = 0;
+  let mediaTicket = null;
   win.webContents.on('context-menu', async (_event, params) => {
     const current = ++request;
     const contents = win.webContents;
@@ -13,8 +36,11 @@ function installContextMenu(win){
     try{
       ticket = await contents.executeJavaScript(`window.__alongsideSelectionMenu?.capture(${JSON.stringify(params.x)},${JSON.stringify(params.y)})`);
       linkTicket = await contents.executeJavaScript(`window.__alongsidePageLinksMenu?.capture(${JSON.stringify(params.x)},${JSON.stringify(params.y)})`);
+      mediaTicket = await contents.executeJavaScript(`window.__alongsideMediaMenu?.capture(${JSON.stringify(params.x)},${JSON.stringify(params.y)})`);
     }catch{} // Images and other child documents have no discussion controller.
     if(win.isDestroyed() || contents.isDestroyed() || current!==request || contents.getURL()!==url)return;
+    const mediaMenu = mediaTemplate({media:mediaTicket}, win, url);
+    if(mediaMenu){ menu.popup({ window:win }); return; }
     const discuss = action => {
       if(contents.isDestroyed() || contents.getURL()!==url)return;
       contents.executeJavaScript(`window.__alongsideSelectionMenu?.run(${JSON.stringify(ticket)},${JSON.stringify(action)})`).catch(()=>{});

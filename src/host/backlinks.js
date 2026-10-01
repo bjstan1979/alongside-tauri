@@ -176,6 +176,51 @@ function browserMenu(e,token){
 }
 export function bindBacklinks(){
   window.__alongsidePageLinksMenu={capture:captureMenu,run:runMenu};
+  /* 桌面原生右键（Electron context-menu）的媒体块协议：capture 返回令牌，
+     run(action) 执行块操作。原生菜单凭此给出真实的复制/剪切/移动/删除，
+     而非 Chromium editFlags——图片是 PM NodeSelection，后者恒灰。 */
+  window.__alongsideMediaMenu={
+    capture:(x,y)=>{
+      try{const media=window.__alongsidePM?.pmCaptureMediaAt?.(x,y);if(!media)return null;
+        const token=createClientId();menuSnapshot={token,media};return token;}catch{return null;}
+    },
+    run:(token,action)=>{
+      const m=menuSnapshot;if(!m||m.token!==token||!m.media)return;
+      if(!['copy','cut','up','down','delete'].includes(action))return;
+      const blk=()=>window.__alongsideBN.getBlock(m.media.blockId);
+      const b=blk();if(!b)return;
+      const labelMap={image:'图片',audio:'语音',video:'视频',file:'文件'};
+      const label=labelMap[m.media.blockType]||'媒体';
+      const md=b.type==='image'?`![](${b.props.url})`:`[${b.props.name||label}](${b.props.url})`;
+      const doc=window.__alongsideBN.getDocument();
+      const i=doc.findIndex(x=>x.id===m.media.blockId);
+      if(action==='copy'){
+        navigator.clipboard.writeText(md).catch(()=>showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。')));
+        return;
+      }
+      if(action==='cut'){
+        navigator.clipboard.writeText(md).catch(()=>{});
+        if(window.__alongsideBN.deleteBlock(m.media.blockId)){updateWatch();saveAll();}
+        return;
+      }
+      if(action==='up'){
+        if(i<=0){showToast(t('已在最上面。'));return;}
+        if(window.__alongsideBN.deleteBlock(m.media.blockId)){
+          window.__alongsideBN.insertBlocks([b],doc[Math.max(0,i-2)]||doc[0],'after');updateWatch();saveAll();
+        }
+        return;
+      }
+      if(action==='down'){
+        if(i<0||i>=doc.length-1){showToast(t('已在最下面。'));return;}
+        window.__alongsideBN.insertBlocks([b],doc[i+1],'after');
+        window.__alongsideBN.deleteBlock(m.media.blockId);updateWatch();saveAll();
+        return;
+      }
+      if(action==='delete'){
+        if(window.__alongsideBN.deleteBlock(m.media.blockId)){updateWatch();saveAll();}
+      }
+    }
+  };
   document.addEventListener('contextmenu',e=>{if(window.alongsideDesktop?.selectionMenu||e.pointerType==='touch')return;const token=captureMenu(e.clientX,e.clientY);if(!token)return;if(menuSnapshot?.media)mediaMenu(e,token);else browserMenu(e,token);});
   document.addEventListener('click',e=>{
     const a=e.target.closest('a[href]');if(!a||!inWorkspace(a))return;
