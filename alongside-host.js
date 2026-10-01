@@ -17803,7 +17803,7 @@
     if (args.page !== void 0 && (!Number.isInteger(args.page) || args.page < 1)) throw new Error("PDF \u9875\u7801\u987B\u4E3A\u4ECE 1 \u5F00\u59CB\u7684\u6574\u6570\u3002");
     if (args.visual !== void 0 && typeof args.visual !== "boolean") throw new Error("visual \u987B\u4E3A\u5E03\u5C14\u503C\u3002");
     if (args.image_index !== void 0 && (!Number.isInteger(args.image_index) || args.image_index < 0)) throw new Error("\u63D2\u56FE\u5E8F\u53F7\u987B\u4E3A\u4ECE 0 \u5F00\u59CB\u7684\u6574\u6570\u3002");
-    const data = await request2("/read?" + params({ id: args.id, note_uid: scope.noteUid, shared: 1, chapter: args.page !== void 0 ? args.page - 1 : args.chapter ?? 0, offset: args.offset ?? 0, limit: args.limit ?? 100 }), { signal });
+    const data = await request2("/read?" + params({ id: args.id, note_uid: scope.noteUid, shared: 1, chapter: args.page !== void 0 ? args.page - 1 : args.chapter ?? 0, offset: args.offset ?? 0, ...args.limit !== void 0 ? { limit: args.limit } : {} }), { signal });
     if (!scope.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u8D44\u6599\u7ED3\u679C\u5DF2\u4F5C\u5E9F\u3002");
     if (data.reference.kind !== "pdf" && (args.page !== void 0 || args.crop !== void 0 || args.visual !== void 0)) throw new Error("page\u3001visual \u548C crop \u4EC5\u7528\u4E8E PDF\u3002");
     if (!["epub", "zip"].includes(data.reference.kind) && args.image_index !== void 0) throw new Error("image_index \u4EC5\u7528\u4E8E EPUB \u6216 ZIP \u8D44\u6599\u7684\u63D2\u56FE\u3002");
