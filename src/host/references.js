@@ -175,7 +175,9 @@ export async function readReferenceTool(args){
   if(args.page!==undefined&&(!Number.isInteger(args.page)||args.page<1))throw new Error('PDF 页码须为从 1 开始的整数。');
   if(args.visual!==undefined&&typeof args.visual!=='boolean')throw new Error('visual 须为布尔值。');
   if(args.image_index!==undefined&&(!Number.isInteger(args.image_index)||args.image_index<0))throw new Error('插图序号须为从 0 开始的整数。');
-  const data=await request('/read?'+params({id:args.id,note_uid:scope.noteUid,shared:1,chapter:args.page!==undefined?args.page-1:args.chapter??0,offset:args.offset??0,limit:args.limit??20}),{signal});
+  /* 默认 limit：不限 20 段——24K 字符预算由服务端统一执行；短文一篇读完，
+     不再被 20 段一勺切得多轮往返（2026-10-01 jianghumao.md 7K 字被读 7 次） */
+  const data=await request('/read?'+params({id:args.id,note_uid:scope.noteUid,shared:1,chapter:args.page!==undefined?args.page-1:args.chapter??0,offset:args.offset??0,limit:args.limit??100}),{signal});
   if(!scope.current())throw new Error('工作区已切换，本次资料结果已作废。');
   if(data.reference.kind!=='pdf'&&(args.page!==undefined||args.crop!==undefined||args.visual!==undefined))throw new Error('page、visual 和 crop 仅用于 PDF。');
   if(!['epub','zip'].includes(data.reference.kind)&&args.image_index!==undefined)throw new Error('image_index 仅用于 EPUB 或 ZIP 资料的插图。');

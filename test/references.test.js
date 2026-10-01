@@ -62,7 +62,7 @@ test('full human document does not change bounded agent reads',async t=>{
   assert.equal(up.status,200);const id=up.data.reference.id;
   assert.deepEqual((await api('GET','/document?id='+id)).data.document,full);
   const bounded=await api('GET','/read?id='+id+'&limit=999');
-  assert.equal(bounded.data.blocks.length,100);assert.equal(bounded.data.next,100);
+  assert.equal(bounded.data.blocks.length,200);assert.equal(bounded.data.next,200);
 });
 test('PDF originals are private, explicitly shared, byte-identical and retained for citations',async t=>{
   const {api}=fixture(t),bytes=pdfFixture();
@@ -110,6 +110,34 @@ test('bounded EPUB ZIP rejects traversal, corrupt CRC, oversized entries and enc
   const encrypted=Buffer.from(bytes);encrypted.writeUInt16LE(1,encrypted.indexOf(Buffer.from([80,75,1,2]))+8);await assert.rejects(readZip(encrypted),/加密/);
   const bad=zip({a:'abc'},{deflate:false});bad[31]^=1;const badZip=await readZip(bad);await assert.rejects(badZip.text('a'),/校验/);
   const md=markdownDocument('# 一本书\n\n第一段\n\n## 第二章\n\n```js\n# not a heading\n```','test.md');assert.equal(md.chapters.length,2);assert.equal(md.chapters[1].blocks[1].type,'pre');
+/* 无标题长文自动按累积字符分章：短文不分，长文边界在空行段落、标题不累积后缀 */
+const short=[];for(let i=0;i<103;i++)short.push('这是第'+i+'段内容。'.repeat(8));
+const dShort=markdownDocument(short.join('\n\n'),'jianghumao.md');
+assert.equal(dShort.chapters.length,1,'7K字短文不自动分章');
+assert.equal(dShort.chapters[0].blocks.length,103);
+const long=[];for(let i=0;i<600;i++)long.push('段落'.repeat(50)+i);
+const dLong=markdownDocument(long.join('\n\n'),'long.md');
+assert.ok(dLong.chapters.length>=3,'60K长文自动分章');
+assert.deepEqual(dLong.chapters.map(c=>c.title.replace(/（续 \d+）$/,'')),dLong.chapters.map(()=> 'long.md'),'续章标题不累积');
+for(const c of dLong.chapters.slice(0,-1))assert.ok(c.blocks.reduce((n,b)=>n+b.text.length,0)>=20000,'分章边界达到目标量');
+});
+test('short markdown reads in one request: default limit 100 and server 24K budget',async t=>{
+  const {db,api}=fixture(t),{markdownDocument}=await import('../src/host/reference-import.js');
+  /* 复现 2026-10-01 事故文档结构：103 段短段落、无标题、全全文<10K */
+  const paras=[];for(let i=0;i<103;i++)paras.push('在一个大雨倾盆雷电交加的晚上，江湖猫出生了。第'+i+'段。'.repeat(3));
+  const doc=markdownDocument(paras.join('\n\n'),'jianghumao.md');
+  const up=await api('POST','/upload',{note_uid:'alice-note',name:'jianghumao.md',kind:'md',data:Buffer.from('原文').toString('base64'),document:doc});
+  assert.equal(up.status,200);const id=up.data.reference.id;
+  await api('POST','/share',{note_uid:'alice-note',ids:[id]});
+  /* 模型不传 limit（前端默认）与显式 100：一次读完，next=null，不再 20 段一勺切 */
+  const r1=await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1');
+  assert.equal(r1.data.blocks.length,103,'默认一次返回全部段');
+  assert.equal(r1.data.next,null,'没有下一页');
+  const r2=await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1&limit=20');
+  assert.equal(r2.data.blocks.length,20);assert.equal(r2.data.next,20,'显式20仍分页');
+  /* 旧客户端显式 limit=20 仍被尊重（分页语义不变） */
+  const r3=await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1&limit=20');
+  assert.equal(r3.data.blocks.length,20);assert.equal(r3.data.next,20);
 });
 test('Pi-style direct images and READ image results reach native Gemini 3.8 multimodal parts',()=>{
   const image={type:'image_url',image_url:{url:'data:image/png;base64,'+PNG}};

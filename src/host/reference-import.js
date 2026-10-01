@@ -70,7 +70,13 @@ export function markdownDocument(text,name){
   if(text.includes('\0'))throw new Error('Markdown 文件包含二进制内容。');
   if(text.length>3000000)throw new Error('资料最多支持 300 万字符。');
   const chapters=[];let chapter={title:name,blocks:[]},paragraph=[],code=null;
-  const flush=()=>{chapter.blocks.push(...blocksFrom('p',paragraph.join('\n')));paragraph=[];};
+  /* 无标题长文（如通篇段落的小说/手稿）自动按累积字符分章：边界在空行段落处，
+     不切碎句子。目标 ~20000 字/章，与 read 的 24K 响应预算对齐，
+     保证一章一读（2026-10-01 jianghumao.md 7K 字被 20 段一勺切 7 次才读完） */
+  const MD_AUTO_CHAPTER_CHARS=20000;
+  const chapterChars=()=>chapter.blocks.reduce((n,b)=>n+b.text.length,0);
+  const maybeSplitChapter=()=>{ if(MD_AUTO_CHAPTER_CHARS<=0)return; if(chapterChars()>=MD_AUTO_CHAPTER_CHARS){const base=String(chapter.title||name).replace(/（续 \d+）$/,'');chapters.push(chapter);chapter={title:base+'（续 '+(chapters.length+1)+'）',blocks:[]};} };
+  const flush=()=>{chapter.blocks.push(...blocksFrom('p',paragraph.join('\n')));paragraph=[];maybeSplitChapter();};
   for(const line of text.replace(/^\uFEFF/,'').split(/\r?\n/)){
     const fence=/^\s*(`{3,}|~{3,})(.*)$/.exec(line);
     if(code){if(fence&&fence[1][0]===code.fence[0]&&fence[1].length>=code.fence.length&&!fence[2].trim()){chapter.blocks.push(...blocksFrom('pre',code.lines.join('\n')));code=null;}else code.lines.push(line);continue;}
@@ -166,6 +172,14 @@ export async function parseReference(file,options={}){
   const bytes=new Uint8Array(await file.arrayBuffer());
   let kind,mime=file.type,document=null;
   if(/\.(md|markdown)$/i.test(name)){kind='md';if(file.size>4*1024*1024)throw new Error('Markdown 文件最多 4 MB。');document=markdownDocument(decoder.decode(bytes),name);}
+  else if(/\.docx$/i.test(name)){
+    /* Word 直传资料库：mammoth→HTML→分章，同一套 h1/h2 章规则与插图管线 */
+    kind='zip';const {docxChapters}=await import('./reference-zip.js');
+    const chapters=await docxChapters(bytes,name.replace(/\.docx$/i,''));
+    if(!chapters.some(c=>c.blocks.length))throw new Error('Word 文档里没有可阅读的文字。');
+    let chars=0;for(const c of chapters)for(const b of c.blocks){chars+=b.text.length;if(chars>3000000)throw new Error('资料最多支持 300 万字符。');}
+    document={title:chapters[0].title||name,chapters};
+  }
   else if(/\.epub$/i.test(name)){kind='epub';document=await epubDocument(bytes,name);}
   else if(/\.zip$/i.test(name)){kind='zip';const {zipDocument}=await import('./reference-zip.js');document=await zipDocument(bytes,name,options);}
   else if(/\.pdf$/i.test(name)){
@@ -177,7 +191,7 @@ export async function parseReference(file,options={}){
   else {
     kind='image';if(file.size>4*1024*1024)throw new Error('单张图片最多 4 MB，请缩小后上传。');
     mime=bytes[0]===137&&bytes[1]===80?'image/png':bytes[0]===255&&bytes[1]===216?'image/jpeg':String.fromCharCode(...bytes.slice(0,3))==='GIF'?'image/gif':String.fromCharCode(...bytes.slice(8,12))==='WEBP'?'image/webp':'';
-    if(!mime)throw new Error('支持 PNG、JPEG、WebP、GIF、MD、EPUB、PDF 和 ZIP 压缩包（flomo 导出等）。');
+    if(!mime)throw new Error('支持 PNG、JPEG、WebP、GIF、MD、Word（.docx）、EPUB、PDF 和 ZIP 压缩包（flomo 导出等）。');
   }
   // FileReader avoids spreading multi-megabyte buffers into a JS call stack.
   const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(new Error('文件读取失败。'));r.readAsDataURL(file);});

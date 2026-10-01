@@ -177,8 +177,10 @@ function installReferences({db,route,readBody,json}){
     const row=readable(USER,u),doc=row.document?JSON.parse(row.document):null;
     if(!doc)return {reference:metadata(row),image:true};
     const chapter=index(u.searchParams.get('chapter'),doc.chapters.length-1),c=doc.chapters[chapter];
-    const offset=index(u.searchParams.get('offset'),c.blocks.length),limit=Math.min(100,Math.max(1,Number(u.searchParams.get('limit'))||40));
+    const offset=index(u.searchParams.get('offset'),c.blocks.length),limit=Math.min(200,Math.max(1,Number(u.searchParams.get('limit'))||200));
     const blocks=[];let size=0;
+    /* 24K 是响应体积防爆线：超长块（表格/整章一体的导入）会单块超线，
+       首块必须无条件带上，否则 offset 永远推进不了（next=offset 死循环） */
     for(let i=offset;i<c.blocks.length&&blocks.length<limit;i++){if(size+c.blocks[i].text.length>24000&&blocks.length)break;blocks.push({...c.blocks[i],index:i});size+=c.blocks[i].text.length;}
     return {reference:metadata(row),toc:doc.chapters.map((c,i)=>({index:i,title:c.title,blocks:c.blocks.length})),chapter,title:c.title,blocks,total:c.blocks.length,next:offset+blocks.length<c.blocks.length?offset+blocks.length:null,...(['epub','zip'].includes(row.kind)&&c.images?{images:c.images}: {})};
   });

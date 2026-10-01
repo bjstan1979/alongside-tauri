@@ -218,6 +218,16 @@ async function docxToHtml(bytes){
   return res.value||'';
 }
 
+/* 资料库直传 .docx：mammoth 语义 HTML → htmlChapters 同一管线（按 h1/h2 分章）。
+   ctx 只给图片内嵌 data URL 预算；无包内路径。DOCX 图片 mammoth 默认转 data URL，
+   elementItems 会把 img 收录为带 zipPath(=data URL) 的插图项。 */
+export async function docxChapters(bytes,fallbackTitle){
+  const html=await docxToHtml(bytes);
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const ctx={names:new Set(),lowered:new Map(),baseDir:'',imageTotal:0,dataTotal:0};
+  return htmlChapters(doc,ctx,fallbackTitle);
+}
+
 export async function zipDocument(bytes,name,{onProgress}={}){
   let zip;
   try{zip=await readZip(bytes);}

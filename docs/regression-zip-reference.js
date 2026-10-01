@@ -78,7 +78,33 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
     assert.equal(await page.evaluate(()=>window.referenceXSS),undefined,'脚本未执行');
     check('分章/占位锚点/图片索引/junk 跳过/docx/md 均符合文档契约');
 
+
     const tool=args=>page.evaluate(a=>executeToolCall({id:'zip-test',function:{name:'read_reference',arguments:JSON.stringify(a)}}),args);
+
+    /* ---------- 直传 .docx 进资料库（2026-10-01 新能力）：不走 ZIP，单独上传 ---------- */
+    const soloDocx=await Packer.toBuffer(new Document({sections:[{children:[
+      new Paragraph({text:'大江东去',heading:HeadingLevel.HEADING_1}),
+      new Paragraph({children:[new TextRun('滚滚长江东逝水，浪花淘尽英雄。')]}),
+      new Paragraph({children:[new TextRun('是非成败转头空。')]}),
+      new Paragraph({text:'青山依旧',heading:HeadingLevel.HEADING_2}),
+      new Paragraph({children:[new TextRun('青山依旧在，几度夕阳红。')]}),
+    ]}]}));
+    await page.locator('#referenceFile').setInputFiles({name:'大江东去.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:soloDocx});
+    await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('已放在这里'),null,{timeout:30000});
+    const soloRef=(await api('references?note_uid='+uid)).references.find(x=>x.name==='大江东去.docx');
+    assert.ok(soloRef,'docx 直传入库');assert.equal(soloRef.kind,'zip');
+    await api('references/share',{note_uid:uid,ids:[soloRef.id]});
+    const soloDoc=(await api('references/document?id='+soloRef.id)).document;
+    const soloTitles=soloDoc.chapters.map(c=>c.title);
+    assert.equal(soloTitles.length,2,'按 h1/h2 分章: '+JSON.stringify(soloTitles));
+    assert.equal(soloTitles[0],'大江东去');assert.equal(soloTitles[1],'青山依旧');
+    assert.ok(soloDoc.chapters[0].blocks.some(b=>b.text.includes('滚滚长江东逝水')),'正文入章');
+    const soloRead=await tool({id:soloRef.id});
+    assert.equal(soloRead.ok,true);assert.equal(soloRead.total,soloDoc.chapters[0].blocks.length,'agent 默认读首章');
+    const soloCh1=await tool({id:soloRef.id,chapter:1});
+    assert.ok(soloCh1.ok&&soloCh1.blocks.some(b=>b.text.includes('青山依旧在')),'第二章可读');
+    assert.equal((await page.evaluate(()=>noteToMarkdown())===before),true,'直传 docx 不触碰正文');
+    check('Word 直传资料库：kind=zip、h1/h2 分章、read_reference 逐章可读');
     const chapterOf=title=>titles.indexOf(title);
     const catalog=await tool({id:ref.id,chapter:chapterOf('2026-01')});
     assert.equal(catalog.ok,true);assert.equal(catalog.image_count,2);assert.ok(catalog.blocks.some(b=>b.text.includes('【2026-01-02 10:05:00】')));
@@ -94,7 +120,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
     assert.ok(searchFlomo.matches.some(m=>m.chapter===chapterOf('2026-01')),'搜索命中 flomo 月章');
 
     if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
-    await page.locator('.reference-open').click();
+    await page.locator('.reference-open').first().click();
     await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent.includes('全文已显示'),null,{timeout:15000});
     assert.equal(await page.locator('#readerMeta').innerText(),'ZIP 资料 · 原文只读');
     const readerText=await page.locator('#readerContent').innerText();
