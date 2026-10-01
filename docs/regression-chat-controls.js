@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const assert = require("node:assert/strict");
+const { DatabaseSync } = require("node:sqlite");
 const tb = require("./_tb");
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
 const listen = server => new Promise(resolve => server.listen(0,"127.0.0.1",()=>resolve(server.address().port)));
@@ -174,6 +175,13 @@ async function until(fn){
     mode="continuation";n=calls.length;c=closed;await ask();await until(()=>calls.length===n+2);
     await send.click();await idle();await until(()=>closed>=c+2);
     check("stop cancels non-streaming tool continuation without error message",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("已停止") && !(await page.locator("#bThread").innerText()).includes("调用模型失败"));
+    /* 两个停止场景（工具中/续轮中）的回合都必须把 assistant tool_calls 行回写 aborted 终态
+       （message-status 端点；回写异步，轮询等待）。 */
+    const dbFile=path.join(tmp,"alongside.db");
+    const lastCallStatuses=()=>{const db=new DatabaseSync(dbFile,{readonly:true});const rows=db.prepare("SELECT status FROM messages WHERE role='assistant' AND tool_calls_json IS NOT NULL ORDER BY id DESC LIMIT 2").all();db.close();return rows.map(r=>r.status);};
+    let abortedStatuses=[];
+    {const end=Date.now()+8000;while(Date.now()<end){abortedStatuses=lastCallStatuses();if(abortedStatuses.length>=2&&abortedStatuses.every(x=>x==="aborted"))break;await new Promise(r=>setTimeout(r,100));}}
+    check("stop 后 tool_calls 行回写 aborted（message-status 端点）",abortedStatuses.length>=2&&abortedStatuses.every(x=>x==="aborted"),JSON.stringify(abortedStatuses));
     mode="error";await ask();await idle();
     check("genuine API error still reported and button restored",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("模型服务开小差") && await send.locator(".ph-paper-plane-tilt").count()===1);
     mode="normal";await ask();await idle();
