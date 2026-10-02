@@ -120,7 +120,10 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
     assert.ok(searchFlomo.matches.some(m=>m.chapter===chapterOf('2026-01')),'搜索命中 flomo 月章');
 
     if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
-    await page.locator('.reference-open').first().click();
+    /* 修复（回归 flake）：.reference-open 是引用托盘 chip，chip 顺序跟随资料
+       列表排序（zip 异步处理完会更新 updated_at，与后传的 docx 竞态）——
+       first() 时而点中 docx（kind 同为 zip，meta 断言不设防）。按标题定位。 */
+    await page.locator('.reference-open').filter({hasText:'flomo@测试-20260926'}).click();
     await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent.includes('全文已显示'),null,{timeout:15000});
     assert.equal(await page.locator('#readerMeta').innerText(),'ZIP 资料 · 原文只读');
     const readerText=await page.locator('#readerContent').innerText();

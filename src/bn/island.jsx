@@ -1823,6 +1823,11 @@ function EditorIsland({ shell }){
     theme: "light",
     slashMenu: false,
     formattingToolbar: false,
+    /* 修复（回归 formatting）：桌面分支我们自绘 SideMenuController（56cce34，
+       为了 zIndex 44 压过讨论按钮），需禁用内建否则双份句柄 portal；
+       移动端（nativeTouchSelection）不渲染自绘控制器，内建必须保留——
+       窄屏六点色盘菜单靠它（regression-formatting 162 行场景）。 */
+    sideMenu: nativeTouchSelection ? undefined : false,
     onChange: () => {
       /* 文档变化后块 id 集合可能变化：刷新专注 decoration */
       if(ctx.focusOn) setTimeout(refreshFocusDecorations, 30);

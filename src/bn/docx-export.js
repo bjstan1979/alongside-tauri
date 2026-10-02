@@ -96,18 +96,35 @@ export function fitImageBox(width, height, previewWidth, maxW = 620, maxH = 900)
   return { width: w, height: h };
 }
 
+/* 修复（审查#9）：ImageRun 的 type 是格式声明（docx 库用它决定 media 文件名
+   与 [Content_Types] 映射），不再沿用官方的硬编码 "gif"——以嵌入字节的真实
+   魔数为准，file.type 作后备，未知才落到 png（Word 仍会嗅探魔数渲染）。 */
+function docxImageType(mime, buf){
+  const u = buf ? new Uint8Array(buf) : [];
+  const at = i => u[i];
+  const magic = (u.length >= 4 && at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) ? "png"
+    : (u.length >= 3 && at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) ? "jpg"
+    : (u.length >= 3 && at(0) === 0x47 && at(1) === 0x49 && at(2) === 0x46) ? "gif"
+    : (u.length >= 12 && at(0) === 0x52 && at(1) === 0x49 && at(2) === 0x46 && at(3) === 0x46 && at(8) === 0x57 && at(9) === 0x45 && at(10) === 0x42 && at(11) === 0x50) ? "webp"
+    : (u.length >= 2 && at(0) === 0x42 && at(1) === 0x4d) ? "bmp" : "";
+  if(magic) return magic;
+  const m = /^image\/(png|jpeg|jpg|gif|bmp|webp)$/i.exec(mime || "");
+  return m ? (m[1].toLowerCase() === "jpeg" ? "jpg" : m[1].toLowerCase()) : "png";
+}
+
 /* image 块覆写：与官方 mapping 同构（resolveFile → 量尺寸 → ImageRun），
-   仅尺寸改为 fitImageBox 版心内缩放。type:"gif" 沿用官方写法（docx 库按内容处理）。 */
+   仅尺寸改为 fitImageBox 版心内缩放。 */
 async function imageBlockToDocx(block, ctx){
   if(!block.props.url) return [];
   const file = await ctx.resolveFile(block.props.url);
   const bitmap = await createImageBitmap(file);
   const natural = { width: bitmap.width, height: bitmap.height };
   bitmap.close();
+  const bytes = await file.arrayBuffer();
   const { ImageRun, Paragraph, TextRun } = await import("docx");
   const out = [new Paragraph({ children: [new ImageRun({
-    data: await file.arrayBuffer(),
-    type: "gif",
+    data: bytes,
+    type: docxImageType(file.type, bytes),
     altText: block.props.caption ? { description: block.props.caption, name: block.props.caption, title: block.props.caption } : undefined,
     transformation: fitImageBox(natural.width, natural.height, block.props.previewWidth),
   })] })];
