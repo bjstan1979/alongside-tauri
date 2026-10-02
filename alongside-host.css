@@ -739,7 +739,7 @@ select option {
   transform: translateX(-50%);
   top: auto;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  width: min(980px, calc(100vw - 32px));
+  width: min(var(--dock-w, 980px), calc(100vw - 32px));
   height: var(--dock-h, 300px);
   max-height: calc(100vh - 140px);
   min-height: 180px;
@@ -773,10 +773,42 @@ select option {
 .bubble.dock-bottom .resize-h {
   display: none;
 }
+.bubble.dock-bottom .dock-edge {
+  position: absolute;
+  top: 12px;
+  bottom: 10px;
+  width: 9px;
+  cursor: ew-resize;
+  z-index: 4;
+}
+.bubble.dock-bottom .dock-edge::after {
+  content: "";
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.bubble.dock-bottom .dock-edge.edge-l {
+  left: 0;
+}
+.bubble.dock-bottom .dock-edge.edge-l::after {
+  left: 3px;
+}
+.bubble.dock-bottom .dock-edge.edge-r {
+  right: 0;
+}
+.bubble.dock-bottom .dock-edge.edge-r::after {
+  right: 3px;
+}
+.bubble.dock-bottom .dock-edge:hover::after {
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+}
 @media (min-width: 901px) {
   body.materials-open .bubble.dock-bottom {
     right: calc(var(--materials-width, 380px) + 16px) !important;
-    width: min(980px, calc(100vw - var(--materials-width, 380px) - 48px));
+    width: min(var(--dock-w, 980px), calc(100vw - var(--materials-width, 380px) - 48px));
     left: auto !important;
     transform: none;
   }
@@ -788,17 +820,26 @@ select option {
   body.bubble-docked .page {
     height: calc(100dvh - var(--toolbar-height, 112px) - var(--dock-h, 300px) - 26px);
   }
-}
-@media print {
-  body.bubble-docked .page {
-    height: auto;
-    padding: 0;
+  body.bubble-docked.collapsed-dock .page {
+    height: calc(100dvh - var(--toolbar-height, 112px));
+  }
+  body.bubble-docked.collapsed-dock #backlinks {
+    max-height: 0;
+    overflow: hidden;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 }
 @media (max-width: 900px) {
   .bubble.dock-bottom,
   .orb.dock-bottom {
     display: none !important;
+  }
+}
+@media print {
+  body.bubble-docked .page {
+    height: auto;
+    padding: 0;
   }
 }
 .b-thread {

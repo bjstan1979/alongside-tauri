@@ -717,6 +717,7 @@
         // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
         "\u6309\u4F4F\u8BF4\u8BDD": "Hold to talk",
         "\u6309\u4F4F\u8BF4\u8BDD\uFF08Ctrl+M\uFF09": "Hold to talk (Ctrl+M)",
+        "\u62D6\u62FD\u8C03\u6574\u957F\u6761\u5BBD\u5EA6": "Drag to resize the docked strip",
         "\u6B63\u5728\u6717\u8BFB": "Reading aloud",
         "\u5DF2\u6682\u505C\u6717\u8BFB": "Readout paused",
         "\u6682\u505C\u6717\u8BFB": "Pause readout",
@@ -23838,7 +23839,8 @@ ${d.content || ""}` };
       if (!from) return;
       bubble.classList.remove("dock-bottom");
       orb.classList.remove("dock-bottom");
-      document.body.classList.remove("bubble-docked");
+      document.body.classList.remove("bubble-docked", "collapsed-dock");
+      document.documentElement.style.removeProperty("--dock-w");
       const g = floatGeom || loadBubblePos() || {};
       const w = Math.max(Math.min(280, innerWidth - 16), Math.min(g.w || 340, innerWidth - 16));
       const h = Math.max(Math.min(280, innerHeight - 16), Math.min(g.h || 420, innerHeight - 16));
@@ -23858,6 +23860,7 @@ ${d.content || ""}` };
       floatGeom = { x: parseFloat(bubble.style.left), y: parseFloat(bubble.style.top), w: parseFloat(bubble.style.width), h: parseFloat(bubble.style.height) };
       bubble.classList.add("dock-bottom");
       orb.classList.add("dock-bottom");
+      document.body.classList.remove("collapsed-dock");
       document.body.classList.add("bubble-docked");
       for (const k of ["left", "top", "width", "height"]) bubble.style[k] = "";
       orb.style.left = "";
@@ -23961,10 +23964,14 @@ ${d.content || ""}` };
     orb.style.display = show ? "none" : "grid";
     orb.classList.remove("has-new");
     if (!show && dockedBubble()) {
+      document.body.classList.add("collapsed-dock");
       const bar = document.querySelector(".topbar");
       const r = bar ? bar.getBoundingClientRect() : { bottom: 52, right: innerWidth };
       orb.style.left = Math.max(8, Math.round(r.right - 26 - orb.offsetWidth)) + "px";
       orb.style.top = Math.max(6, Math.round((r.bottom - orb.offsetHeight) / 2)) + "px";
+    }
+    if (show && dockedBubble()) {
+      document.body.classList.remove("collapsed-dock");
     }
     if (show) {
       bInput.focus();
@@ -24175,6 +24182,43 @@ ${d.content || ""}` };
       };
       bubble.addEventListener("pointerup", stop);
       bubble.addEventListener("pointercancel", stop);
+    }
+    {
+      const edgeL = document.createElement("div");
+      edgeL.className = "dock-edge edge-l";
+      const edgeR = document.createElement("div");
+      edgeR.className = "dock-edge edge-r";
+      edgeL.setAttribute("role", "separator");
+      edgeL.setAttribute("aria-label", t("\u62D6\u62FD\u8C03\u6574\u957F\u6761\u5BBD\u5EA6"));
+      edgeR.setAttribute("role", "separator");
+      edgeR.setAttribute("aria-label", t("\u62D6\u62FD\u8C03\u6574\u957F\u6761\u5BBD\u5EA6"));
+      bubble.append(edgeL, edgeR);
+      let sizing = false, side = 0, startX = 0, startW = 0;
+      const begin = (e) => {
+        if (!dockedBubble()) return;
+        if (!e.target.classList || !e.target.classList.contains("dock-edge")) return;
+        side = e.target === edgeL ? -1 : 1;
+        sizing = true;
+        startX = e.clientX;
+        startW = bubble.getBoundingClientRect().width;
+        bubble.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      };
+      bubble.addEventListener("pointerdown", begin);
+      bubble.addEventListener("pointermove", (e) => {
+        if (!sizing) return;
+        const maxW = innerWidth - 32;
+        const w = Math.round(Math.max(420, Math.min(startW + side * (e.clientX - startX), maxW)));
+        document.documentElement.style.setProperty("--dock-w", w + "px");
+        relayoutPaper();
+      });
+      const stopEdge = () => {
+        if (!sizing) return;
+        sizing = false;
+        relayoutPaper();
+      };
+      bubble.addEventListener("pointerup", stopEdge);
+      bubble.addEventListener("pointercancel", stopEdge);
     }
     window.addEventListener("alongside:preferences", (e) => {
       if (!e.detail?.keys || !e.detail.keys.includes("bubbleDock")) return;

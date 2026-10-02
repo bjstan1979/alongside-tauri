@@ -5,6 +5,7 @@ export const EN = {
   // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
   "按住说话": "Hold to talk",
   "按住说话（Ctrl+M）": "Hold to talk (Ctrl+M)",
+  "拖拽调整长条宽度": "Drag to resize the docked strip",
   "正在朗读": "Reading aloud",
   "已暂停朗读": "Readout paused",
   "暂停朗读": "Pause readout",

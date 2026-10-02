@@ -258,7 +258,7 @@ select option{ background:var(--paper); color:var(--ink); }
   transform: translateX(-50%);
   top: auto;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  width: min(980px, calc(100vw - 32px));
+  width: min(var(--dock-w, 980px), calc(100vw - 32px));
   height: var(--dock-h, 300px);
   max-height: calc(100vh - 140px);
   min-height: 180px;
@@ -274,13 +274,27 @@ select option{ background:var(--paper); color:var(--ink); }
   content:""; position:absolute; left:24px; right:24px; top:0; height:9px;
   cursor: ns-resize; z-index: 4;
 }
-.bubble.dock-bottom .resize-h{ display:none; }   /* 右下角手柄让位给顶边拖调 */
+.bubble.dock-bottom .resize-h{ display:none; }   /* 右下角手柄让位给边缘拖调 */
+/* 长条左右边缘拖宽把手：竖向细条（Riso：内嵌细线，不做成突兀的手柄） */
+.bubble.dock-bottom .dock-edge{
+  position:absolute; top:12px; bottom:10px; width:9px; cursor: ew-resize; z-index:4;
+}
+.bubble.dock-bottom .dock-edge::after{
+  content:""; position:absolute; top:26px; bottom:26px; width:3px; border-radius:2px;
+  background:color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.bubble.dock-bottom .dock-edge.edge-l{ left:0; }
+.bubble.dock-bottom .dock-edge.edge-l::after{ left:3px; }
+.bubble.dock-bottom .dock-edge.edge-r{ right:0; }
+.bubble.dock-bottom .dock-edge.edge-r::after{ right:3px; }
+.bubble.dock-bottom .dock-edge:hover::after{ background:color-mix(in srgb, var(--ink) 30%, transparent); }
 /* 增刊开启：长条右界让出增刊（宽屏才生效；小屏增刊全屏、长条已收起）。
-   同为 important 才能改写基础态的 left:50%!important */
+   用户拖宽（inline --dock-w 存在）时不改 width，只改 right 上限让出增刊；
+   未拖宽时用预设 width 并居中。 */
 @media(min-width:901px){
   body.materials-open .bubble.dock-bottom{
     right: calc(var(--materials-width, 380px) + 16px) !important;
-    width: min(980px, calc(100vw - var(--materials-width, 380px) - 48px));
+    width: min(var(--dock-w, 980px), calc(100vw - var(--materials-width, 380px) - 48px));
     left: auto !important;
     transform: none;
   }
@@ -293,11 +307,15 @@ select option{ background:var(--paper); color:var(--ink); }
    长条占据视口下方独立条带，正文列在上方自成一个更短的滚动区，与左右 dock 同构。 */
 @media(min-width:901px){
   body.bubble-docked .page{ height: calc(100dvh - var(--toolbar-height, 112px) - var(--dock-h, 300px) - 26px); }
+  /* 收起后长条隐藏，正文区立即恢复全高；反链条（.page 之后的文档流）
+     也要让出原长条占据的下方条带：文档整体裁剪到正文区高度，反链跟随可见性 */
+  body.bubble-docked.collapsed-dock .page{ height: calc(100dvh - var(--toolbar-height, 112px)); }
+  body.bubble-docked.collapsed-dock #backlinks{ max-height:0; overflow:hidden; padding-top:0; padding-bottom:0; }
 }
+@media(max-width:900px){ .bubble.dock-bottom, .orb.dock-bottom{ display:none !important; } }
 @media print{
   body.bubble-docked .page{ height:auto; padding:0; }   /* 打印不留长条空隙：长条本身随 .bubble 隐藏 */
 }
-@media(max-width:900px){ .bubble.dock-bottom, .orb.dock-bottom{ display:none !important; } }
 
 .b-thread{
   flex: 1; min-height:0; overflow-y: auto;
