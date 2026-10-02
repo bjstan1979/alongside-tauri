@@ -152,7 +152,8 @@ async function createWindow(){
        新窗口加载 attachment 响应会是一片空白且无法自行关闭（2026-10-02 用户报告）。
        直接转下载（Electron 默认存入系统下载目录，文件名取自服务端头）。 */
     if(url.startsWith(ready.base + '/images/file-')){
-      shell.downloadURL(url);
+      /* Electron 44：downloadURL 在 Session 上（shell 上不存在） */
+      session.defaultSession.downloadURL(url);
       return { action: 'deny' };
     }
     /* 同源链接（如来路里的历史图片 /images/...）在应用内新窗口打开：
