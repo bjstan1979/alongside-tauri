@@ -196,15 +196,17 @@ export function bindVoiceInput(){
     mic.addEventListener('pointerup', e => { e.preventDefault(); if(capture.active) stopAndTranscribe(); });
     mic.addEventListener('pointerleave', () => { if(capture.active) cancelCapture(); });
   }
-  /* Ctrl+M 全局按住说话：M=麦克风；防 IME/输入冲突不用纯 Space；
+  /* Ctrl+M 全局按住说话：必须用捕获相位——输入框的 keydown 处理器会
+     stopPropagation()（chat.js），气泡层以下的冒泡事件到不了 window；
+     捕获相位在目标处理之前执行，不受其影响。IMe 组合中不抢；
      dialog 打开时不抢；按住期间失焦视同取消（等同拖出按钮） */
   window.addEventListener('keydown', e => {
     if(e.key === 'Escape' && capture.active){ cancelCapture(); return; }
-    if(e.code === 'KeyM' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !document.querySelector('dialog[open]')){
+    if(e.code === 'KeyM' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && !document.querySelector('dialog[open]')){
       e.preventDefault();
       beginMicPress();
     }
-  });
+  }, true);
   window.addEventListener('keyup', e => {
     if(e.code === 'KeyM' && capture.active){ e.preventDefault(); stopAndTranscribe(); }
   });

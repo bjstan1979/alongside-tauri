@@ -2729,6 +2729,31 @@
       if (state2.inflight === ctrl) state2.inflight = null;
     }
   }
+  function prefetchKey(text2) {
+    return `${state2.aborted}|${text2}`;
+  }
+  function peekNextText() {
+    return state2.queue[0] || null;
+  }
+  function startPrefetch() {
+    if (state2.paused) return;
+    const next = peekNextText();
+    if (!next || next.length > PREFETCH_MAX_CHARS) return;
+    const key = prefetchKey(next);
+    if (state2.prefetch && state2.prefetch.key === key) return;
+    state2.prefetch = { key, promise: synth(next, state2.aborted).then(
+      (r) => ({ ok: true, r }),
+      (e) => ({ ok: false, error: e })
+    ) };
+  }
+  async function awaitPrefetch(text2) {
+    const p = state2.prefetch;
+    state2.prefetch = null;
+    if (!p || p.key !== prefetchKey(text2)) return null;
+    const out = await p.promise;
+    if (!out.ok) throw out.error;
+    return out.r;
+  }
   function ensureCtx() {
     if (!state2.ctx) state2.ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (state2.ctx.state === "suspended") state2.ctx.resume().catch(() => {
@@ -2793,7 +2818,8 @@
         if (text2 === void 0) break;
         const gen = state2.aborted;
         try {
-          const r = await synth(text2, gen);
+          const r = await awaitPrefetch(text2) || await synth(text2, gen);
+          startPrefetch();
           await playBuffer(r.bytes, gen);
         } catch (e) {
           if (gen !== state2.aborted) break;
@@ -2834,7 +2860,7 @@
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     setSpeaking(false);
   }
-  var MAX_PENDING_CHARS, LONG_CLAUSE_CHARS, state2;
+  var MAX_PENDING_CHARS, LONG_CLAUSE_CHARS, state2, PREFETCH_MAX_CHARS;
   var init_readout = __esm({
     "src/host/readout.js"() {
       init_bridge();
@@ -2871,6 +2897,7 @@
         inflight: null
         // 在途合成的 AbortController（abort 时连取消）
       };
+      PREFETCH_MAX_CHARS = 300;
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get readoutState() {
           return state2;
@@ -20218,11 +20245,11 @@
         cancelCapture();
         return;
       }
-      if (e.code === "KeyM" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !document.querySelector("dialog[open]")) {
+      if (e.code === "KeyM" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && !document.querySelector("dialog[open]")) {
         e.preventDefault();
         beginMicPress();
       }
-    });
+    }, true);
     window.addEventListener("keyup", (e) => {
       if (e.code === "KeyM" && capture2.active) {
         e.preventDefault();

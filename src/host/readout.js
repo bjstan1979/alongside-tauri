@@ -165,6 +165,38 @@ async function synth(text, gen){
   }
 }
 
+/* ---------- 句级合成预取：播放当前句的同时合成下一句，消除句间网络往返停顿 ----------
+   停顿根因：串行「读完→请求→网络→合成→播放」，每句间夹一次 edge-tts 往返。
+   用单槽预取（下一句文本 → bytes）：播放 start() 前把下下句派去合成。
+   只预取下一句（限流礼貌）；文本超长时不预取（避免双请求 5MB 级响应挤压）。 */
+const PREFETCH_MAX_CHARS = 300;
+function prefetchKey(text){ return `${state.aborted}|${text}`; }
+
+function peekNextText(){
+  /* 队列消费模式不变：只看队头（当前句出队后下一句就是队头） */
+  return state.queue[0] || null;
+}
+
+function startPrefetch(){
+  if(state.paused) return;
+  const next = peekNextText();
+  if(!next || next.length > PREFETCH_MAX_CHARS) return;
+  const key = prefetchKey(next);
+  if(state.prefetch && state.prefetch.key === key) return;
+  state.prefetch = { key, promise: synth(next, state.aborted).then(
+    r => ({ ok: true, r }),
+    e => ({ ok: false, error: e })) };
+}
+
+async function awaitPrefetch(text){
+  const p = state.prefetch;
+  state.prefetch = null;
+  if(!p || p.key !== prefetchKey(text)) return null;   // 无匹配预取：走常规合成
+  const out = await p.promise;
+  if(!out.ok) throw out.error;
+  return out.r;
+}
+
 function ensureCtx(){
   if(!state.ctx) state.ctx = new (window.AudioContext || window.webkitAudioContext)();
   if(state.ctx.state === 'suspended') state.ctx.resume().catch(() => {});
@@ -218,7 +250,10 @@ async function pump(){
       if(text === undefined) break;
       const gen = state.aborted;
       try{
-        const r = await synth(text, gen);
+        /* 先取上一轮播前预派的本句合成结果（命中则零等待），
+           再在播放前把下一句派去合成——网络往返被播放时间吸收 */
+        const r = (await awaitPrefetch(text)) || await synth(text, gen);
+        startPrefetch();
         await playBuffer(r.bytes, gen);
       }catch(e){
         if(gen !== state.aborted) break;             // 已被中断：整个循环废弃
