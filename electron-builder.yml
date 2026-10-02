@@ -8,6 +8,13 @@ directories:
   output: desktop-dist
 files:
   - electron/**/*
+  # 语音引擎原生包只随 resources/server/node_modules（stage-voice-runtime 暂存的
+  # win32 闭包）分发；app 级 node_modules 里只有交叉构建机装的 linux 平台包，
+  # 桌面运行时用不到，排除以免安装包膨胀 65M+ 且误导排障
+  - '!**/node_modules/@transcribe-cpp/**'
+  - '!**/node_modules/@koromix/**'
+  - '!**/node_modules/transcribe-cpp/**'
+  - '!**/node_modules/koffi/**'
 extraResources:
   - from: .
     to: server
