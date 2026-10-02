@@ -53,11 +53,11 @@ function applyDock(on,opts={}){
     floatGeom={x:parseFloat(bubble.style.left),y:parseFloat(bubble.style.top),w:parseFloat(bubble.style.width),h:parseFloat(bubble.style.height)};
     bubble.classList.add('dock-bottom');
     orb.classList.add('dock-bottom');
-    document.body.classList.remove('collapsed-dock');
     document.body.classList.add('bubble-docked');
     /* 清掉内联几何，让 .dock-bottom 的 CSS 接管横跨布局（--dock-w 若有则保留拖宽） */
     for(const k of ['left','top','width','height'])bubble.style[k]='';
     orb.style.left='';orb.style.top='';
+    if(state.collapsed)parkDockedOrb();   // 启动即收起：泊位+反链收缩标记，不能只靠 toggleBubble
     bubble.style.maxHeight='none';
     bubble.style.setProperty('--bs',Math.min(Math.max((innerWidth-32)/620,1),1.5).toFixed(3));
     if(opts.persist!==false)persistPreference('bubbleDock',true);
@@ -74,7 +74,8 @@ function applyDock(on,opts={}){
 /* 恢复会话时调用：偏好里带 dock 且当前视口容得下时直接入位，不播动画 */
 export function restoreDockIfNeeded(){
   const dock=preference('bubbleDock');
-  if(dock&&canDock())applyDock(true,{persist:false});
+  if(dock&&canDock())applyDock(true,{persist:false});   // 收起态也恢复 dock（applyDock 内 parkDockedOrb 收敛泊位）
+  else if(state.collapsed)parkDockedOrb();              // 悬浮态收起：同样固定泊位，不回旧坐标
 }
 
 // A one-time courtesy move on opening the material panel, never a docking rule.
@@ -153,20 +154,28 @@ function placeBubbleDefault(){
   relayoutPaper();
 }
 
+/* 长条态收起时的统一收敛：泊位坐标 + 反链收缩标记（collapsed-dock 类）。
+   toggleBubble 与 applyDock(启动恢复/跨页同步) 都走这里，状态不漏。 */
+function parkDockedOrb(){
+  document.body.classList.add('collapsed-dock');   // 反链条随长条隐藏收缩，正文区恢复全高
+  /* 用户指定泊位：顶栏马克笔(fmtBar)左侧的空旷固定位；取不到时退顶栏右端 */
+  const bar=document.querySelector('.topbar'), fmt=document.getElementById('fmtBar');
+  const r=fmt?fmt.getBoundingClientRect():(bar?bar.getBoundingClientRect():{left:innerWidth-120,bottom:52});
+  orb.style.left=Math.max(8,Math.round(r.left-24-orb.offsetWidth))+'px';
+  orb.style.top=Math.max(6,Math.round((r.bottom-orb.offsetHeight)/2))+'px';
+}
+
 function toggleBubble(force,persist=true){
   const show = force != null ? force : state.collapsed;
   state.collapsed = !show;
   bubble.style.display = show ? "flex" : "none";
   orb.style.display = show ? "none" : "grid";
   orb.classList.remove("has-new");
-  /* 长条态收起：圆球停到顶栏右端固定泊位（不随悬浮几何乱跑）。
-     停靠位 = 顶栏垂直中线、右缘内缩；主题切换/窗口变化后重新展开也重算 */
-  if(!show && dockedBubble()){
-    document.body.classList.add('collapsed-dock');   // 反链条随长条隐藏收缩，正文区恢复全高
-    const bar=document.querySelector('.topbar');
-    const r=bar?bar.getBoundingClientRect():{bottom:52,right:innerWidth};
-    orb.style.left=Math.max(8,Math.round(r.right-26-orb.offsetWidth))+'px';
-    orb.style.top=Math.max(6,Math.round((r.bottom-orb.offsetHeight)/2))+'px';
+  /* 收起一律泊入顶栏固定位（用户要求：任何时候收起都是工具栏马克笔左侧的固定图标）；
+     dock 态额外加 collapsed-dock 让反链条收缩、正文区恢复全高 */
+  if(!show){
+    if(dockedBubble())document.body.classList.add('collapsed-dock');
+    parkDockedOrb();
   }
   if(show && dockedBubble()){
     document.body.classList.remove('collapsed-dock');

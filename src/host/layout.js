@@ -33,8 +33,12 @@ export function relayoutPaper(){
      中段滚动时长条仍盖住视口下部正文）。--dock-pad 仅保留给小屏回退路径。 */
   if(docked){
     const visible=!$('#bubble').hidden&&getComputedStyle($('#bubble')).display!=='none';
-    const h=visible?Math.round($('#bubble').getBoundingClientRect().height):0;
-    root.style.setProperty('--dock-h',(h||300)+'px');
+    if(visible){
+      const h=Math.round($('#bubble').getBoundingClientRect().height);
+      root.style.setProperty('--dock-h',(h||300)+'px');
+    }else{
+      root.style.setProperty('--dock-h','0px');   // 收起：长条带归零，正文区恢复全高（防反链外露）
+    }
   }else{
     root.style.removeProperty('--dock-h');
     root.style.removeProperty('--dock-pad');

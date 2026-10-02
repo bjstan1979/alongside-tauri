@@ -18988,8 +18988,12 @@
     const docked = $("#bubble")?.classList.contains("dock-bottom");
     if (docked) {
       const visible3 = !$("#bubble").hidden && getComputedStyle($("#bubble")).display !== "none";
-      const h = visible3 ? Math.round($("#bubble").getBoundingClientRect().height) : 0;
-      root.style.setProperty("--dock-h", (h || 300) + "px");
+      if (visible3) {
+        const h = Math.round($("#bubble").getBoundingClientRect().height);
+        root.style.setProperty("--dock-h", (h || 300) + "px");
+      } else {
+        root.style.setProperty("--dock-h", "0px");
+      }
     } else {
       root.style.removeProperty("--dock-h");
       root.style.removeProperty("--dock-pad");
@@ -23860,11 +23864,11 @@ ${d.content || ""}` };
       floatGeom = { x: parseFloat(bubble.style.left), y: parseFloat(bubble.style.top), w: parseFloat(bubble.style.width), h: parseFloat(bubble.style.height) };
       bubble.classList.add("dock-bottom");
       orb.classList.add("dock-bottom");
-      document.body.classList.remove("collapsed-dock");
       document.body.classList.add("bubble-docked");
       for (const k of ["left", "top", "width", "height"]) bubble.style[k] = "";
       orb.style.left = "";
       orb.style.top = "";
+      if (state.collapsed) parkDockedOrb();
       bubble.style.maxHeight = "none";
       bubble.style.setProperty("--bs", Math.min(Math.max((innerWidth - 32) / 620, 1), 1.5).toFixed(3));
       if (opts.persist !== false) persistPreference("bubbleDock", true);
@@ -23882,6 +23886,7 @@ ${d.content || ""}` };
   function restoreDockIfNeeded() {
     const dock = preference("bubbleDock");
     if (dock && canDock()) applyDock(true, { persist: false });
+    else if (state.collapsed) parkDockedOrb();
   }
   function avoidMaterials(open, persist = true) {
     if (!open) {
@@ -23957,18 +23962,22 @@ ${d.content || ""}` };
     if (!$("#materialsPanel")?.hidden && !materialPlacement) avoidMaterials(true, false);
     relayoutPaper();
   }
+  function parkDockedOrb() {
+    document.body.classList.add("collapsed-dock");
+    const bar = document.querySelector(".topbar"), fmt = document.getElementById("fmtBar");
+    const r = fmt ? fmt.getBoundingClientRect() : bar ? bar.getBoundingClientRect() : { left: innerWidth - 120, bottom: 52 };
+    orb.style.left = Math.max(8, Math.round(r.left - 24 - orb.offsetWidth)) + "px";
+    orb.style.top = Math.max(6, Math.round((r.bottom - orb.offsetHeight) / 2)) + "px";
+  }
   function toggleBubble(force, persist = true) {
     const show = force != null ? force : state.collapsed;
     state.collapsed = !show;
     bubble.style.display = show ? "flex" : "none";
     orb.style.display = show ? "none" : "grid";
     orb.classList.remove("has-new");
-    if (!show && dockedBubble()) {
-      document.body.classList.add("collapsed-dock");
-      const bar = document.querySelector(".topbar");
-      const r = bar ? bar.getBoundingClientRect() : { bottom: 52, right: innerWidth };
-      orb.style.left = Math.max(8, Math.round(r.right - 26 - orb.offsetWidth)) + "px";
-      orb.style.top = Math.max(6, Math.round((r.bottom - orb.offsetHeight) / 2)) + "px";
+    if (!show) {
+      if (dockedBubble()) document.body.classList.add("collapsed-dock");
+      parkDockedOrb();
     }
     if (show && dockedBubble()) {
       document.body.classList.remove("collapsed-dock");
@@ -28301,7 +28310,7 @@ ${d.content || ""}` };
     readNoteAgreement(state.noteUid);
     state.collapsed = !!loadBubblePos().collapsed;
     placeBubbleDefault();
-    if (!state.collapsed) restoreDockIfNeeded();
+    restoreDockIfNeeded();
     updateWatch();
     if (state.collapsed) {
       bubble.style.display = "none";

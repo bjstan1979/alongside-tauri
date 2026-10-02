@@ -199,7 +199,7 @@ loadIdentity().catch(() => {}); /* 恢复出最终笔记后重读：名字/语�
 readNoteAgreement(state.noteUid);
 state.collapsed=!!loadBubblePos().collapsed;
 placeBubbleDefault();
-if(!state.collapsed)restoreDockIfNeeded();   // 偏好带页脚长条且屏宽容得下：直接入位
+restoreDockIfNeeded();   // 偏好带页脚长条且屏宽容得下：直接入位；收起态由 applyDock 内 parkDockedOrb 收敛泊位+反链收缩
 updateWatch();
 if(state.collapsed){ bubble.style.display = "none"; orb.style.display = "grid"; }
 else { bubble.style.display = "flex"; orb.style.display = "none"; }
