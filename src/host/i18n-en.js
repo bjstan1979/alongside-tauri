@@ -4,6 +4,13 @@
 export const EN = {
   // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
   "按住说话": "Hold to talk",
+  "按住说话（Ctrl+M）": "Hold to talk (Ctrl+M)",
+  "正在朗读": "Reading aloud",
+  "已暂停朗读": "Readout paused",
+  "暂停朗读": "Pause readout",
+  "继续朗读": "Resume readout",
+  "停止朗读": "Stop readout",
+  "语音播报失败：": "Voice readout failed: ",
   "麦克风权限被拒绝：请在系统或应用设置里允许后重试": "Microphone permission denied. Allow it in system or app settings, then try again.",
   "无法打开麦克风：": "Could not open the microphone: ",
   "录音初始化失败：": "Recording failed to initialize: ",

@@ -143,6 +143,21 @@ function unitTests(){
       });
     assert.equal(await page.evaluate(()=>document.querySelector('#orb').hasAttribute('data-speaking')),true,'消费期间应有播报状态');
     await page.evaluate(()=>readoutAbort());
+
+    /* C2b. 朗读条 + 暂停/恢复：条随播报显隐；暂停置位、恢复清位、abort 解除暂停态 */
+    assert.ok(await page.$('#readoutBar'),'气泡应有朗读状态条');
+    await page.evaluate(()=>{readoutAbort();readoutFeed('这是暂停测试的第一句。这是第二句。这是第三句。');readoutPause();});
+    assert.equal(await page.evaluate(()=>readoutState.paused),true,'暂停应置位');
+    await page.waitForFunction(()=>document.getElementById('readoutBar').hidden===false,{timeout:15000}).catch(async()=>{
+      throw new Error('播报中状态条应可见（含旧轮合成退场后重入 pump）');
+    });
+    assert.equal(await page.evaluate(()=>document.getElementById('readoutText').textContent.includes('暂停')),true,'暂停时条上文案应变化');
+    await page.evaluate(()=>readoutResume());
+    assert.equal(await page.evaluate(()=>readoutState.paused),false,'恢复应清暂停态');
+    await page.evaluate(()=>readoutAbort());
+    assert.equal(await page.evaluate(()=>readoutState.paused),false,'abort 应解除暂停态');
+    await page.waitForFunction(()=>document.getElementById('readoutBar').hidden===true,{timeout:5000}).catch(()=>{});
+    console.log('C2b. 朗读条+暂停/恢复 ✓');
     assert.equal(await page.evaluate(()=>document.querySelector('#orb').hasAttribute('data-speaking')),false,'abort 后播报状态应清除');
     console.log('C2. readout 句级队列+真实合成+状态机 ✓（音频渲染拉取由 Windows 桌面覆盖）');
 

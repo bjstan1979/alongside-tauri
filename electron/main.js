@@ -9,6 +9,10 @@ const path = require('node:path');
 const { startServer } = require('./server-runner.js');
 const { installContextMenu } = require('./context-menu.js');
 
+/* Web Audio 播放（语音播报）需要 AudioContext 可自动启动；Chromium 默认策略下
+   无用户激活时 context 停在 suspended，表现为回复完全静音且 onended 永不触发。 */
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 // Includes the main window and same-origin image/document child windows.
 app.on('browser-window-created', (_event, window) => installContextMenu(window));
 

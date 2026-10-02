@@ -716,6 +716,13 @@
       EN = {
         // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
         "\u6309\u4F4F\u8BF4\u8BDD": "Hold to talk",
+        "\u6309\u4F4F\u8BF4\u8BDD\uFF08Ctrl+M\uFF09": "Hold to talk (Ctrl+M)",
+        "\u6B63\u5728\u6717\u8BFB": "Reading aloud",
+        "\u5DF2\u6682\u505C\u6717\u8BFB": "Readout paused",
+        "\u6682\u505C\u6717\u8BFB": "Pause readout",
+        "\u7EE7\u7EED\u6717\u8BFB": "Resume readout",
+        "\u505C\u6B62\u6717\u8BFB": "Stop readout",
+        "\u8BED\u97F3\u64AD\u62A5\u5931\u8D25\uFF1A": "Voice readout failed: ",
         "\u9EA6\u514B\u98CE\u6743\u9650\u88AB\u62D2\u7EDD\uFF1A\u8BF7\u5728\u7CFB\u7EDF\u6216\u5E94\u7528\u8BBE\u7F6E\u91CC\u5141\u8BB8\u540E\u91CD\u8BD5": "Microphone permission denied. Allow it in system or app settings, then try again.",
         "\u65E0\u6CD5\u6253\u5F00\u9EA6\u514B\u98CE\uFF1A": "Could not open the microphone: ",
         "\u5F55\u97F3\u521D\u59CB\u5316\u5931\u8D25\uFF1A": "Recording failed to initialize: ",
@@ -2590,6 +2597,57 @@
   }
   function setSpeaking(on) {
     if (orb) orb.toggleAttribute("data-speaking", on);
+    const bar = document.getElementById("readoutBar");
+    if (bar) {
+      bar.hidden = !on;
+      if (on) {
+        state2.paused = false;
+        syncBar();
+      }
+    }
+  }
+  function syncBar() {
+    const bar = document.getElementById("readoutBar");
+    if (!bar) return;
+    const label2 = bar.querySelector("#readoutText"), btn = document.getElementById("readoutPause");
+    if (label2) label2.textContent = state2.paused ? t("\u5DF2\u6682\u505C\u6717\u8BFB") : t("\u6B63\u5728\u6717\u8BFB");
+    if (btn) {
+      btn.title = state2.paused ? t("\u7EE7\u7EED\u6717\u8BFB") : t("\u6682\u505C\u6717\u8BFB");
+      btn.setAttribute("aria-label", btn.title);
+      btn.innerHTML = `<i class="ph ${state2.paused ? "ph-play" : "ph-pause"}" aria-hidden="true"></i>`;
+    }
+  }
+  function readoutIsPaused() {
+    return state2.paused;
+  }
+  function readoutPause() {
+    if (!readoutEnabled()) return;
+    state2.paused = true;
+    try {
+      state2.ctx?.suspend();
+    } catch {
+    }
+    try {
+      speechSynthesis?.pause();
+    } catch {
+    }
+    syncBar();
+  }
+  function readoutResume() {
+    if (!state2.paused) return;
+    state2.paused = false;
+    try {
+      state2.ctx?.resume();
+    } catch {
+    }
+    try {
+      speechSynthesis?.resume();
+    } catch {
+    }
+    const waiters = state2.pauseWaiters.splice(0);
+    for (const w of waiters) w();
+    syncBar();
+    pump();
   }
   function speakable(md2) {
     return md2.replace(/```[\s\S]*?(?:```|$)/g, (t2) => " " + (t2.match(/^``` *(\S+)/)?.[1] || "") + " ").replace(/`([^`]*)`/g, "$1").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|\*|_|~~)/g, "").replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/^\s*>\s?/gm, "").replace(/\|/g, " ").replace(/\n{2,}/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
@@ -2646,23 +2704,30 @@
     pump();
   }
   async function synth(text2, gen) {
-    const res = await apiFetch("/api/voice/tts", {
-      method: "POST",
-      body: JSON.stringify({ text: text2 }),
-      timeoutMs: 45e3
-    });
-    if (gen !== state2.aborted) throw new Error("aborted");
-    if (!res.ok) {
-      let msg = "";
-      try {
-        msg = (await res.json()).error || "";
-      } catch {
+    const ctrl = new AbortController();
+    state2.inflight = ctrl;
+    try {
+      const res = await apiFetch("/api/voice/tts", {
+        method: "POST",
+        body: JSON.stringify({ text: text2 }),
+        timeoutMs: 45e3,
+        signal: ctrl.signal
+      });
+      if (gen !== state2.aborted) throw new Error("aborted");
+      if (!res.ok) {
+        let msg = "";
+        try {
+          msg = (await res.json()).error || "";
+        } catch {
+        }
+        throw Object.assign(new Error(msg || "TTS HTTP " + res.status), { status: res.status });
       }
-      throw Object.assign(new Error(msg || "TTS HTTP " + res.status), { status: res.status });
+      const data = await res.json();
+      const bytes = Uint8Array.from(atob(data.b64), (c) => c.charCodeAt(0));
+      return { bytes, mime: data.mime || "audio/mpeg", boundaries: data.boundaries || [] };
+    } finally {
+      if (state2.inflight === ctrl) state2.inflight = null;
     }
-    const data = await res.json();
-    const bytes = Uint8Array.from(atob(data.b64), (c) => c.charCodeAt(0));
-    return { bytes, mime: data.mime || "audio/mpeg", boundaries: data.boundaries || [] };
   }
   function ensureCtx() {
     if (!state2.ctx) state2.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -2680,11 +2745,25 @@
           const src = ctx.createBufferSource();
           src.buffer = buf;
           src.connect(ctx.destination);
-          src.onended = () => {
+          let done = false;
+          const finish = (ok) => {
+            if (done) return;
+            done = true;
+            clearTimeout(wd);
             if (state2.source === src) state2.source = null;
-            resolve();
+            ok ? resolve() : reject(new Error("\u64AD\u653E\u505C\u6EDE"));
           };
+          src.onended = () => finish(true);
           state2.source = src;
+          const wd = setTimeout(() => {
+            try {
+              src.stop();
+            } catch {
+            }
+            finish(false);
+          }, Math.max(5e3, buf.duration * 1e3 + 3e3));
+          ctx.resume().catch(() => {
+          });
           src.start();
         },
         (err) => reject(Object.assign(new Error("\u97F3\u9891\u89E3\u7801\u5931\u8D25"), { cause: err }))
@@ -2693,14 +2772,15 @@
   }
   function playFallback(text2, gen) {
     return new Promise((resolve) => {
-      if (!("speechSynthesis" in window) || gen !== state2.aborted) return resolve();
+      if (!("speechSynthesis" in window) || gen !== state2.aborted) return resolve(false);
       const u = new SpeechSynthesisUtterance(text2);
       const zh = speechSynthesis.getVoices().find((v) => /^zh(-|_)/i.test(v.lang));
       if (zh) u.voice = zh;
       u.lang = "zh-CN";
-      u.onend = u.onerror = () => resolve();
+      u.onend = u.onerror = () => resolve(true);
       state2.fallback = u;
       speechSynthesis.speak(u);
+      resolve(true);
     });
   }
   async function pump() {
@@ -2717,7 +2797,11 @@
           await playBuffer(r.bytes, gen);
         } catch (e) {
           if (gen !== state2.aborted) break;
-          await playFallback(text2, gen);
+          const spoke = await playFallback(text2, gen);
+          if (!spoke && gen === state2.aborted && state2.warnedGen !== state2.aborted) {
+            state2.warnedGen = state2.aborted;
+            showToast(t("\u8BED\u97F3\u64AD\u62A5\u5931\u8D25\uFF1A") + (e?.message || ""));
+          }
         }
       }
     } finally {
@@ -2731,11 +2815,22 @@
     state2.queue = [];
     state2.buf = "";
     state2.spokenIdx = 0;
+    state2.paused = false;
+    const waiters = state2.pauseWaiters.splice(0);
+    for (const w of waiters) w();
     try {
       state2.source?.stop();
     } catch {
     }
     state2.source = null;
+    try {
+      state2.inflight?.abort();
+    } catch {
+    }
+    try {
+      state2.ctx?.resume();
+    } catch {
+    }
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     setSpeaking(false);
   }
@@ -2744,6 +2839,7 @@
     "src/host/readout.js"() {
       init_bridge();
       init_dom();
+      init_i18n();
       init_preferences();
       MAX_PENDING_CHARS = 1200;
       LONG_CLAUSE_CHARS = 90;
@@ -2764,8 +2860,16 @@
         // 当前 AudioBufferSourceNode
         fallback: null,
         // 当前 SpeechSynthesisUtterance
-        lastGen: 0
+        lastGen: 0,
         // feed 所属生成轮次（跨轮丢弃陈旧尾部）
+        paused: false,
+        // 用户暂停（朗读条 ⏸）
+        pauseWaiters: [],
+        // 暂停期间等待恢复的 pump 循环
+        warnedGen: -1,
+        // 每轮只弹一次播报失败提示
+        inflight: null
+        // 在途合成的 AbortController（abort 时连取消）
       };
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get readoutState() {
@@ -2773,7 +2877,9 @@
         },
         readoutFeed,
         readoutEnd,
-        readoutAbort
+        readoutAbort,
+        readoutPause,
+        readoutResume
       });
     }
   });
@@ -20087,30 +20193,50 @@
   }
   function bindVoiceInput() {
     const mic = document.getElementById("bMic");
-    if (!mic) return;
-    mic.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
+    const beginMicPress = () => {
       ensureModel().then((ok) => {
         if (ok && !capture2.active && !capture2.busy) startCapture();
       }).catch((err) => {
         if (!err?.silent) showToast(err.message);
       });
-    });
-    mic.addEventListener("pointerup", (e) => {
-      e.preventDefault();
-      if (capture2.active) stopAndTranscribe();
-    });
-    mic.addEventListener("pointerleave", () => {
-      if (capture2.active) cancelCapture();
-    });
-    mic.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") cancelCapture();
-    });
+    };
+    if (mic) {
+      mic.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        beginMicPress();
+      });
+      mic.addEventListener("pointerup", (e) => {
+        e.preventDefault();
+        if (capture2.active) stopAndTranscribe();
+      });
+      mic.addEventListener("pointerleave", () => {
+        if (capture2.active) cancelCapture();
+      });
+    }
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && capture2.active) {
         cancelCapture();
+        return;
+      }
+      if (e.code === "KeyM" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        beginMicPress();
       }
     });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "KeyM" && capture2.active) {
+        e.preventDefault();
+        stopAndTranscribe();
+      }
+    });
+    window.addEventListener("blur", () => {
+      if (capture2.active) cancelCapture();
+    });
+    const rPause = document.getElementById("readoutPause"), rStop = document.getElementById("readoutStop");
+    rPause?.addEventListener("click", () => {
+      readoutIsPaused() ? readoutResume() : readoutPause();
+    });
+    rStop?.addEventListener("click", () => readoutAbort());
   }
   var WORKLET_SRC, capture2;
   var init_voice_input = __esm({
@@ -20118,6 +20244,7 @@
       init_bridge();
       init_dom();
       init_i18n();
+      init_readout();
       WORKLET_SRC = `
 class PcmCollector extends AudioWorkletProcessor {
   constructor(){ super(); this.chunks = []; this.tick = 0; }

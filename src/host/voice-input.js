@@ -11,6 +11,7 @@
 import { apiFetch } from './bridge.js';
 import { bInput, showToast } from './dom.js';
 import { t } from './i18n.js';
+import { readoutAbort, readoutIsPaused, readoutPause, readoutResume } from './readout.js';
 
 const WORKLET_SRC = `
 class PcmCollector extends AudioWorkletProcessor {
@@ -185,18 +186,33 @@ function cancelCapture(){
 
 export function bindVoiceInput(){
   const mic = document.getElementById('bMic');
-  if(!mic) return;
-  mic.addEventListener('pointerdown', e => {
-    e.preventDefault();
+  /* 按下麦克风的统一入口：鼠标 pointerdown 与 Ctrl+M 共用 */
+  const beginMicPress = () => {
     /* 先查模型再开麦：未下载时不动麦克风权限，直接给下载提示 */
     ensureModel().then(ok => { if(ok && !capture.active && !capture.busy) startCapture(); }).catch(err => { if(!err?.silent) showToast(err.message); });
-  });
-  mic.addEventListener('pointerup', e => { e.preventDefault(); if(capture.active) stopAndTranscribe(); });
-  mic.addEventListener('pointerleave', () => { if(capture.active) cancelCapture(); });
-  mic.addEventListener('keydown', e => { if(e.key === 'Escape') cancelCapture(); });
+  };
+  if(mic){
+    mic.addEventListener('pointerdown', e => { e.preventDefault(); beginMicPress(); });
+    mic.addEventListener('pointerup', e => { e.preventDefault(); if(capture.active) stopAndTranscribe(); });
+    mic.addEventListener('pointerleave', () => { if(capture.active) cancelCapture(); });
+  }
+  /* Ctrl+M 全局按住说话：M=麦克风；防 IME/输入冲突不用纯 Space；
+     dialog 打开时不抢；按住期间失焦视同取消（等同拖出按钮） */
   window.addEventListener('keydown', e => {
-    if(e.key === 'Escape' && capture.active){ cancelCapture(); }
+    if(e.key === 'Escape' && capture.active){ cancelCapture(); return; }
+    if(e.code === 'KeyM' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !document.querySelector('dialog[open]')){
+      e.preventDefault();
+      beginMicPress();
+    }
   });
+  window.addEventListener('keyup', e => {
+    if(e.code === 'KeyM' && capture.active){ e.preventDefault(); stopAndTranscribe(); }
+  });
+  window.addEventListener('blur', () => { if(capture.active) cancelCapture(); });
+  /* 朗读条：暂停/继续 + 停止（readout.js 同步条显隐与文案） */
+  const rPause = document.getElementById('readoutPause'), rStop = document.getElementById('readoutStop');
+  rPause?.addEventListener('click', () => { readoutIsPaused() ? readoutResume() : readoutPause(); });
+  rStop?.addEventListener('click', () => readoutAbort());
 }
 
 /* 测试钩子：无头回归用。真实环境（Windows Electron）走真麦克风；

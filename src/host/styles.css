@@ -461,6 +461,14 @@ body.bubble-docked .page{ padding-bottom: calc(var(--dock-pad, 0px) + 24px); }
 .b-mic[data-state="busy"]{ opacity:.55; pointer-events:none; }
 @keyframes micPulse{ 0%,100%{ transform:scale(1); opacity:.55; } 50%{ transform:scale(1.18); opacity:.15; } }
 /* 播报中：orb 呼吸光晕（readout.js 置 data-speaking） */
+/* 播报中：orb 呼吸光晕（readout.js 置 data-speaking） */
+/* 朗读状态条（气泡输入行上方）：可见的播报反馈 + 暂停/停止 */
+#readoutBar{ display:flex; align-items:center; gap:8px; margin:0 0 6px; padding:5px 10px; border:1px solid var(--accent-line); border-radius:10px; background:var(--accent-soft); font-size:12.5px; }
+#readoutBar[hidden]{ display:none; }
+#readoutBar > .ph-speaker-high{ color:var(--accent); animation:orbSpeak 1.6s ease-in-out infinite; }
+#readoutBar span{ flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#readoutBar .icon-btn{ width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; border:none; background:transparent; cursor:pointer; color:var(--ink-2); padding:0; }
+#readoutBar .icon-btn:hover{ color:var(--accent); }
 .orb[data-speaking]{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft), 0 4px 16px rgba(0,0,0,.09); animation:orbSpeak 1.6s ease-in-out infinite; }
 @keyframes orbSpeak{ 0%,100%{ box-shadow:0 0 0 2px var(--accent-soft), 0 4px 16px rgba(0,0,0,.09); } 50%{ box-shadow:0 0 0 6px var(--accent-soft), 0 4px 16px rgba(0,0,0,.09); } }
 

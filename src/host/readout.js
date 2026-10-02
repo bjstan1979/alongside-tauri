@@ -10,7 +10,8 @@
    - 状态：#orb[data-speaking] 供 CSS 呼吸光效；回归可注入 window 钩子。
    - 开关：preference('voiceReadout')，关闭时 feed/end 是 no-op。 */
 import { apiFetch } from './bridge.js';
-import { orb } from './dom.js';
+import { orb, showToast } from './dom.js';
+import { t } from './i18n.js';
 import { preference } from './preferences.js';
 
 const MAX_PENDING_CHARS = 1200;   // 队列积压上限：超出丢弃最旧未播句（防雪崩）
@@ -26,12 +27,60 @@ const state = {
   source: null,       // 当前 AudioBufferSourceNode
   fallback: null,     // 当前 SpeechSynthesisUtterance
   lastGen: 0,         // feed 所属生成轮次（跨轮丢弃陈旧尾部）
+  paused: false,      // 用户暂停（朗读条 ⏸）
+  pauseWaiters: [],   // 暂停期间等待恢复的 pump 循环
+  warnedGen: -1,      // 每轮只弹一次播报失败提示
+  inflight: null,     // 在途合成的 AbortController（abort 时连取消）
 };
 
 export function readoutEnabled(){ return preference('voiceReadout') === true; }
 
 function setSpeaking(on){
   if(orb) orb.toggleAttribute('data-speaking', on);
+  const bar = document.getElementById('readoutBar');
+  if(bar){
+    bar.hidden = !on;
+    if(on){ state.paused = false; syncBar(); }
+  }
+}
+
+/* 状态条文案/图标随暂停态切换；条不存在（旧页面）时静默跳过 */
+function syncBar(){
+  const bar = document.getElementById('readoutBar');
+  if(!bar) return;
+  const label = bar.querySelector('#readoutText'), btn = document.getElementById('readoutPause');
+  if(label) label.textContent = state.paused ? t('已暂停朗读') : t('正在朗读');
+  if(btn){
+    btn.title = state.paused ? t('继续朗读') : t('暂停朗读');
+    btn.setAttribute('aria-label', btn.title);
+    btn.innerHTML = `<i class="ph ${state.paused ? 'ph-play' : 'ph-pause'}" aria-hidden="true"></i>`;
+  }
+}
+
+export function readoutIsPaused(){ return state.paused; }
+
+export function readoutPause(){
+  if(!readoutEnabled()) return;
+  state.paused = true;
+  try{ state.ctx?.suspend(); }catch{}
+  try{ speechSynthesis?.pause(); }catch{}
+  syncBar();
+}
+
+export function readoutResume(){
+  if(!state.paused) return;
+  state.paused = false;
+  try{ state.ctx?.resume(); }catch{}
+  try{ speechSynthesis?.resume(); }catch{}
+  const waiters = state.pauseWaiters.splice(0);
+  for(const w of waiters) w();
+  syncBar();
+  pump();
+}
+
+function waitUnpaused(){
+  if(!state.paused) return Promise.resolve();
+  return new Promise(r => state.pauseWaiters.push(r));
 }
 
 /* 从播报文本中剥离代码块/行内码/链接/图片/强调符号；朗读只关心「话」。 */
@@ -97,17 +146,23 @@ function enqueue(text){
 }
 
 async function synth(text, gen){
-  const res = await apiFetch('/api/voice/tts', {
-    method: 'POST', body: JSON.stringify({ text }), timeoutMs: 45000,
-  });
-  if(gen !== state.aborted) throw new Error('aborted');
-  if(!res.ok){
-    let msg = ''; try{ msg = (await res.json()).error || ''; }catch{}
-    throw Object.assign(new Error(msg || 'TTS HTTP ' + res.status), { status: res.status });
+  const ctrl = new AbortController();
+  state.inflight = ctrl;
+  try{
+    const res = await apiFetch('/api/voice/tts', {
+      method: 'POST', body: JSON.stringify({ text }), timeoutMs: 45000, signal: ctrl.signal,
+    });
+    if(gen !== state.aborted) throw new Error('aborted');
+    if(!res.ok){
+      let msg = ''; try{ msg = (await res.json()).error || ''; }catch{}
+      throw Object.assign(new Error(msg || 'TTS HTTP ' + res.status), { status: res.status });
+    }
+    const data = await res.json();
+    const bytes = Uint8Array.from(atob(data.b64), c => c.charCodeAt(0));
+    return { bytes, mime: data.mime || 'audio/mpeg', boundaries: data.boundaries || [] };
+  } finally {
+    if(state.inflight === ctrl) state.inflight = null;
   }
-  const data = await res.json();
-  const bytes = Uint8Array.from(atob(data.b64), c => c.charCodeAt(0));
-  return { bytes, mime: data.mime || 'audio/mpeg', boundaries: data.boundaries || [] };
 }
 
 function ensureCtx(){
@@ -125,8 +180,14 @@ function playBuffer(bytes, gen){
         const src = ctx.createBufferSource();
         src.buffer = buf;
         src.connect(ctx.destination);
-        src.onended = () => { if(state.source === src) state.source = null; resolve(); };
+        let done = false;
+        const finish = ok => { if(done) return; done = true; clearTimeout(wd); if(state.source === src) state.source = null; ok ? resolve() : reject(new Error('播放停滞')); };
+        src.onended = () => finish(true);
         state.source = src;
+        /* 看门狗：context 被 autoplay 策略冻结时 onended 永不触发，
+           挂死即转系统语音兑底；正常播放墙钟 ≈ duration + 余量 */
+        const wd = setTimeout(() => { try{ src.stop(); }catch{} finish(false); }, Math.max(5000, buf.duration * 1000 + 3000));
+        ctx.resume().catch(() => {});
         src.start();
       },
       err => reject(Object.assign(new Error('音频解码失败'), { cause: err })));
@@ -135,14 +196,15 @@ function playBuffer(bytes, gen){
 
 function playFallback(text, gen){
   return new Promise(resolve => {
-    if(!('speechSynthesis' in window) || gen !== state.aborted) return resolve();
+    if(!('speechSynthesis' in window) || gen !== state.aborted) return resolve(false);
     const u = new SpeechSynthesisUtterance(text);
     const zh = speechSynthesis.getVoices().find(v => /^zh(-|_)/i.test(v.lang));
     if(zh) u.voice = zh;
     u.lang = 'zh-CN';
-    u.onend = u.onerror = () => resolve();
+    u.onend = u.onerror = () => resolve(true);
     state.fallback = u;
     speechSynthesis.speak(u);
+    resolve(true);
   });
 }
 
@@ -160,7 +222,12 @@ async function pump(){
         await playBuffer(r.bytes, gen);
       }catch(e){
         if(gen !== state.aborted) break;             // 已被中断：整个循环废弃
-        await playFallback(text, gen);               // 桥端不可用：离线兜底
+        const spoke = await playFallback(text, gen); // 桥端不可用：离线兜底
+        /* 两路都出不了声时给可见反馈，不再静默吞错 */
+        if(!spoke && gen === state.aborted && state.warnedGen !== state.aborted){
+          state.warnedGen = state.aborted;
+          showToast(t('语音播报失败：') + (e?.message || ''));
+        }
       }
     }
   } finally {
@@ -170,12 +237,16 @@ async function pump(){
   }
 }
 
-/* 立即安静：清队、停播、作废在途合成。 */
+/* 立即安静：清队、停播、作废在途合成、解除暂停态。 */
 export function readoutAbort(){
   state.aborted++;
-  state.queue = []; state.buf = ''; state.spokenIdx = 0;
+  state.queue = []; state.buf = ''; state.spokenIdx = 0; state.paused = false;
+  const waiters = state.pauseWaiters.splice(0);
+  for(const w of waiters) w();
   try{ state.source?.stop(); }catch{}
   state.source = null;
+  try{ state.inflight?.abort(); }catch{}   // 在途合成一并取消，旧 pump 立即退出
+  try{ state.ctx?.resume(); }catch{}   // 暂停中被中止时，恢复 context 供下一轮使用
   if('speechSynthesis' in window) speechSynthesis.cancel();
   setSpeaking(false);
 }
@@ -188,5 +259,5 @@ export function readoutReset(){
 
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === 'function') window.__ALONGSIDE_TEST_HOOK__({
   get readoutState(){ return state; },
-  readoutFeed, readoutEnd, readoutAbort,
+  readoutFeed, readoutEnd, readoutAbort, readoutPause, readoutResume,
 });
