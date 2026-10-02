@@ -285,12 +285,17 @@ select option{ background:var(--paper); color:var(--ink); }
     transform: none;
   }
 }
-/* 长条收起后的圆球：贴在长条原位的右上角，不飘到别处（--dock-h 写在根上，两处共用） */
-.orb.dock-bottom{ top:auto; left:auto; right:26px; bottom:calc(var(--dock-h,300px) + 20px + env(safe-area-inset-bottom,0px)); }
-/* 正文让位：长条在视口时，页面滚动容器底边留出长条高度 + 间隙（JS 写 --dock-pad） */
-body.bubble-docked .page{ padding-bottom: calc(var(--dock-pad, 0px) + 24px); }
+/* 长条收起后的圆球：停靠在顶栏右端（固定位置，不随悬浮几何乱跑）。
+   JS 在 toggleBubble(false) 时计算并写入坐标（吸收主题间顶栏高度差异） */
+.orb.orb-parked{ cursor:pointer; }
+/* 正文让位（Riso 三区规范）：长条不在滚动内容尾后垫 padding——那只保证滚到底时不遮；
+   滚动中段长条仍会盖住视口下部正文。改为直接压缩滚动容器高度：
+   长条占据视口下方独立条带，正文列在上方自成一个更短的滚动区，与左右 dock 同构。 */
+@media(min-width:901px){
+  body.bubble-docked .page{ height: calc(100dvh - var(--toolbar-height, 112px) - var(--dock-h, 300px) - 26px); }
+}
 @media print{
-  body.bubble-docked .page{ padding:0; }   /* 打印不留长条空隙：长条本身随 .bubble 隐藏 */
+  body.bubble-docked .page{ height:auto; padding:0; }   /* 打印不留长条空隙：长条本身随 .bubble 隐藏 */
 }
 @media(max-width:900px){ .bubble.dock-bottom, .orb.dock-bottom{ display:none !important; } }
 
@@ -1013,7 +1018,7 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
 }
 @media (max-width:900px){
   body{ --toolbar-height:146px; }
-  body.bubble-docked .page{ padding-bottom:60px; }   /* 小屏已无长条，不垫座 */
+  body.bubble-docked .page{ padding-bottom:60px; height:auto; }   /* 小屏已无长条，不压缩 */
   .topbar{ flex-wrap:wrap; align-content:center; padding-bottom:48px; row-gap:8px; }
   .brand{ margin-right:10px; }
   .topbar > .note-title{ max-width:calc(100vw - 160px); flex:1; }

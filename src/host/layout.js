@@ -28,16 +28,16 @@ export function relayoutPaper(){
     return;
   }
   const docked=$('#bubble')?.classList.contains('dock-bottom');
-  /* 页脚长条：垂直让位。--dock-h 驱动长条高度（含球），--dock-pad 给正文滚动容器垫底。
-     长条横贯下方，与纸面无水平冲突，也不触发悬浮避让算法。 */
+  /* 页脚长条：与左右 dock 同构——压缩 .page 高度让出下方条带（styles.css 按
+     --dock-h 计算），不再用 padding-bottom 垫滚动尾（那只在滚到底时有效，
+     中段滚动时长条仍盖住视口下部正文）。--dock-pad 仅保留给小屏回退路径。 */
   if(docked){
     const visible=!$('#bubble').hidden&&getComputedStyle($('#bubble')).display!=='none';
     const h=visible?Math.round($('#bubble').getBoundingClientRect().height):0;
     root.style.setProperty('--dock-h',(h||300)+'px');
-    root.style.setProperty('--dock-pad',Math.max(0,h+(visible?14:0))+'px');
   }else{
-    root.style.removeProperty('--dock-pad');
     root.style.removeProperty('--dock-h');
+    root.style.removeProperty('--dock-pad');
   }
   const pr=page.getBoundingClientRect(),cs=getComputedStyle(page);
   /* 内容盒（padding 之内）；padding 过渡期读数偏差 ≤ 数 px 且逐帧收敛 */

@@ -157,6 +157,14 @@ function toggleBubble(force,persist=true){
   bubble.style.display = show ? "flex" : "none";
   orb.style.display = show ? "none" : "grid";
   orb.classList.remove("has-new");
+  /* 长条态收起：圆球停到顶栏右端固定泊位（不随悬浮几何乱跑）。
+     停靠位 = 顶栏垂直中线、右缘内缩；主题切换/窗口变化后重新展开也重算 */
+  if(!show && dockedBubble()){
+    const bar=document.querySelector('.topbar');
+    const r=bar?bar.getBoundingClientRect():{bottom:52,right:innerWidth};
+    orb.style.left=Math.max(8,Math.round(r.right-26-orb.offsetWidth))+'px';
+    orb.style.top=Math.max(6,Math.round((r.bottom-orb.offsetHeight)/2))+'px';
+  }
   if(show){ bInput.focus(); }
   if(persist)saveBubblePos();
   relayoutPaper();   // 可见性切换后再测量，避免用旧状态算让位（长条重显亦由此让出正文底部）

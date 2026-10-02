@@ -781,17 +781,17 @@ select option {
     transform: none;
   }
 }
-.orb.dock-bottom {
-  top: auto;
-  left: auto;
-  right: 26px;
-  bottom: calc(var(--dock-h,300px) + 20px + env(safe-area-inset-bottom, 0px));
+.orb.orb-parked {
+  cursor: pointer;
 }
-body.bubble-docked .page {
-  padding-bottom: calc(var(--dock-pad, 0px) + 24px);
+@media (min-width: 901px) {
+  body.bubble-docked .page {
+    height: calc(100dvh - var(--toolbar-height, 112px) - var(--dock-h, 300px) - 26px);
+  }
 }
 @media print {
   body.bubble-docked .page {
+    height: auto;
     padding: 0;
   }
 }
@@ -3242,6 +3242,7 @@ body[data-theme=night] #revisionDialog {
   }
   body.bubble-docked .page {
     padding-bottom: 60px;
+    height: auto;
   }
   .topbar {
     flex-wrap: wrap;

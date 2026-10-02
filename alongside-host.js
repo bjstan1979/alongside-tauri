@@ -18989,10 +18989,9 @@
       const visible3 = !$("#bubble").hidden && getComputedStyle($("#bubble")).display !== "none";
       const h = visible3 ? Math.round($("#bubble").getBoundingClientRect().height) : 0;
       root.style.setProperty("--dock-h", (h || 300) + "px");
-      root.style.setProperty("--dock-pad", Math.max(0, h + (visible3 ? 14 : 0)) + "px");
     } else {
-      root.style.removeProperty("--dock-pad");
       root.style.removeProperty("--dock-h");
+      root.style.removeProperty("--dock-pad");
     }
     const pr = page2.getBoundingClientRect(), cs = getComputedStyle(page2);
     const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
@@ -23961,6 +23960,12 @@ ${d.content || ""}` };
     bubble.style.display = show ? "flex" : "none";
     orb.style.display = show ? "none" : "grid";
     orb.classList.remove("has-new");
+    if (!show && dockedBubble()) {
+      const bar = document.querySelector(".topbar");
+      const r = bar ? bar.getBoundingClientRect() : { bottom: 52, right: innerWidth };
+      orb.style.left = Math.max(8, Math.round(r.right - 26 - orb.offsetWidth)) + "px";
+      orb.style.top = Math.max(6, Math.round((r.bottom - orb.offsetHeight) / 2)) + "px";
+    }
     if (show) {
       bInput.focus();
     }

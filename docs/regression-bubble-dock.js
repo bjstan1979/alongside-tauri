@@ -55,6 +55,7 @@ const assert=require('node:assert/strict');
         width:bubble.width,
         viewH:innerHeight,viewW:innerWidth,
         dockPad:getComputedStyle(document.documentElement).getPropertyValue('--dock-pad'),
+        pageH:document.querySelector('.page').getBoundingClientRect().height,
       };
     });
     check(dock.cls&&dock.bodyCls,'dragging into the bottom zone docks the strip');
@@ -62,21 +63,21 @@ const assert=require('node:assert/strict');
     check(Math.abs((dock.left+dock.right)/2-dock.viewW/2)<2,'strip centers on the page');
     check(Math.abs(dock.bottom-dock.viewH)<40,'strip hugs the viewport foot');
     check(dock.width>700,'strip spans a wide banner');
-    check(parseFloat(dock.dockPad)>=dock.height,'paper reserves clearance for the strip');
+    check(dock.pageH<dock.viewH-dock.height,'paper scroll area shrinks by the strip height (region split, not overlay)');
     const radiusCheck=[parseFloat(dock.radius.split(' ')[0]),parseFloat(dock.radius.split(' ').pop())];
     check(radiusCheck[0]>radiusCheck[1],'top corners rounder than the foot edge (taped down)');
 
-    /* 2) 正文末行不被长条遮住：正文列底缘在长条上缘之上（留 12px+ 间隙） */
+    /* 2) 正文末行不被长条遮住：区域切割——.page 高度被长条压缩，纸面在更短的
+       滚动区内（可见部分被 .page 裁剪），长条与视口内正文永不重叠 */
     const clearance=await page.evaluate(()=>{
-      const paper=document.querySelector('#pmHost').getBoundingClientRect();
+      const page=document.querySelector('.page').getBoundingClientRect();
       const bubble=document.querySelector('#bubble').getBoundingClientRect();
-      const page=document.querySelector('.page');
-      const pad=parseFloat(getComputedStyle(page).paddingBottom);
-      return {paperBottom:paper.bottom,stripTop:bubble.top,pageScrollH:page.scrollHeight,pageClientH:page.clientHeight,pad};
+      const paper=document.querySelector('#pmHost').getBoundingClientRect();
+      const paperVisibleBottom=Math.min(paper.bottom,page.bottom);   // 滚动容器裁剪后的可见底缘
+      return {stripTop:bubble.top,pageBottom:page.bottom,pageH:page.height,paperVisibleBottom,viewH:innerHeight};
     });
-    check(clearance.stripTop>=clearance.paperBottom||clearance.pad>=960-clearance.paperBottom+40,
-      'page container pads below the paper by the strip height');
-    check(clearance.pad>=300,'bottom padding ≈ strip height + gap');
+    check(clearance.stripTop>=clearance.paperVisibleBottom-4,'strip starts below the visible paper column (region split)');
+    check(clearance.pageBottom<=clearance.stripTop+6&&clearance.stripTop-clearance.pageBottom<160,'strip sits just below the paper area, not overlapping (gap='+Math.round(clearance.stripTop-clearance.pageBottom)+')');
 
     /* 3) 偏好持久化：bubbleDock=true 且 bubblePos 不被长条几何污染 */
     const prefs=await api('preferences');
@@ -113,17 +114,17 @@ const assert=require('node:assert/strict');
     await page.waitForTimeout(350);
     const grown=await page.evaluate(()=>({
       h:document.querySelector('#bubble').getBoundingClientRect().height,
-      pad:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-pad')),
+      pageH:document.querySelector('.page').getBoundingClientRect().height,
     }));
     check(grown.h>before+50,'top-edge drag resizes the strip');
-    check(grown.pad>=grown.h,'paper clearance tracks the new height');
+    check(grown.pageH<await page.evaluate(()=>innerHeight)-grown.h,'paper scroll area shrinks as the strip grows (no overlay mid-scroll)');
 
-    /* 6) 收起/展开：圆球贴在长条原位上方，展开回长条 */
+    /* 6) 收起/展开：圆球停靠在顶栏右端固定位置，展开回长条 */
     await page.locator('#minBtn').click();
     await page.locator('#orb').waitFor({state:'visible'});
     const orbBox=await page.locator('#orb').boundingBox();
     const vh=await page.evaluate(()=>innerHeight);
-    check(orbBox.y+orbBox.height<vh-120&&orbBox.y>vh-640,'collapsed orb waits above the strip position');
+    check(orbBox.y<120,'collapsed orb parks at the toolbar row (fixed berth, no drift)');
     await page.locator('#orb').click();
     await page.locator('#bubble').waitFor({state:'visible'});
     check(await page.evaluate(()=>document.querySelector('#bubble').classList.contains('dock-bottom')),'reopen returns to the docked strip');
