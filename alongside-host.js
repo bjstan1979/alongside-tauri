@@ -21951,11 +21951,12 @@ ${md2}
             if (activeProposal) return { ok: false, tool: "insert_audio", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u63D2\u5165\u8BED\u97F3\u3002" };
             try {
               const res = await apiFetch("/api/skills/command-audio?" + new URLSearchParams({ token: bridgeToken(), note_uid: state.noteUid, id: String(args.run_id || ""), name: String(args.name || "") }));
+              const rawErr = res.clone();
               const buf = await res.arrayBuffer();
               if (!res.ok) {
                 let msg = "\u97F3\u9891\u8BFB\u53D6\u5931\u8D25";
                 try {
-                  msg = (await res.json()).error || msg;
+                  msg = (await rawErr.json()).error || msg;
                 } catch {
                 }
                 return { ok: false, tool: "insert_audio", error: msg + "\uFF1B\u8BF7\u786E\u8BA4 run_id \u4E0E audio \u6587\u4EF6\u540D\u6765\u81EA\u540C\u4E00\u6B21\u8FD0\u884C\u3002" };
@@ -22093,7 +22094,14 @@ ${md2}
           },
           async run(args) {
             if (typeof args?.content !== "string" || !Number.isSafeInteger(args.expected_version) || args.expected_version < 0) return { ok: false, tool: "update_memory", error: "\u9700\u8981\u5B8C\u6574\u8BB0\u5FC6 content \u5B57\u7B26\u4E32\u548C\u7CFB\u7EDF\u63D0\u793A\u91CC\u7684 expected_version" };
-            const expected = { ...currentMemory(), version: args.expected_version };
+            let base2 = currentMemory();
+            if (!base2.owner) {
+              try {
+                base2 = await readCompanionMemory();
+              } catch (e) {
+              }
+            }
+            const expected = { ...base2, version: args.expected_version };
             try {
               await saveCompanionMemory(args.content, expected, {
                 origin: "agent",
@@ -22422,9 +22430,14 @@ ${d.content || ""}` };
             ctx.signal?.addEventListener("abort", onAbort, { once: true });
           });
         } catch (abortErr) {
-          if (isGenerationStopped(abortErr)) throw abortErr;
+          waitUI?.();
+          if (isGenerationStopped(abortErr)) {
+            await settleToolCallsStatus(ctx, "aborted");
+            throw abortErr;
+          }
           return;
         }
+        waitUI?.();
         dlogErr("tool", "\u9650\u6D41\u9000\u907F\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C" + attempt + "\u6B21\uFF09");
         return continueToolCalls(ctx, normalized);
       } else if (/timeout|timed out|响应超时/i.test(String(err.message || "")) && !(ctx.timeoutRetries >= 1)) {
@@ -22443,9 +22456,14 @@ ${d.content || ""}` };
             ctx.signal?.addEventListener("abort", onAbort, { once: true });
           });
         } catch (abortErr) {
-          if (isGenerationStopped(abortErr)) throw abortErr;
+          waitUI?.();
+          if (isGenerationStopped(abortErr)) {
+            await settleToolCallsStatus(ctx, "aborted");
+            throw abortErr;
+          }
           return;
         }
+        waitUI?.();
         dlogErr("tool", "\u54CD\u5E94\u8D85\u65F6\u540E\u81EA\u52A8\u91CD\u8BD5\u540E\u7EED\u6A21\u578B\u8BF7\u6C42");
         return continueToolCalls(ctx, normalized);
       } else {
@@ -24225,7 +24243,7 @@ ${d.content || ""}` };
         })
       });
       if (res.status === 409) return fail("\u4FDD\u5B58\u51B2\u7A81\uFF1Anote_uid=" + snapshot2.noteUid + " \u5DF2\u5728\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\uFF0C\u8BF7\u5148\u5237\u65B0\u5E76\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002", "conflict");
-      if (res.status === 404) return fail(t("\u6B64\u7B14\u8BB0\u6216\u6B64\u9875\u5DF2\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF08\u53EF\u80FD\u6765\u81EA\u53E6\u4E00\u4EFD\u5E93\uFF0C\u6216\u5DF2\u88AB\u5220\u9664\uFF09\u3002\u5237\u65B0\u9875\u9762\u4F1A\u81EA\u52A8\u6539\u5F00\u5E93\u5185\u7B14\u8BB0\u3002"));
+      if (res.status === 404) return fail("\u4FDD\u5B58\u5931\u8D25\uFF1A" + t("\u6B64\u7B14\u8BB0\u6216\u6B64\u9875\u5DF2\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF08\u53EF\u80FD\u6765\u81EA\u53E6\u4E00\u4EFD\u5E93\uFF0C\u6216\u5DF2\u88AB\u5220\u9664\uFF09\u3002\u5237\u65B0\u9875\u9762\u4F1A\u81EA\u52A8\u6539\u5F00\u5E93\u5185\u7B14\u8BB0\u3002"));
       if (!res.ok) return fail("\u4FDD\u5B58\u5931\u8D25\uFF1AHTTP " + res.status);
       const data = await res.json();
       const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state.noteUid && snapshot2.pageId === state.pageId && snapshot2.scope.docEpoch === state.docEpoch && (state.session === snapshot2.session || state.session === data.session);

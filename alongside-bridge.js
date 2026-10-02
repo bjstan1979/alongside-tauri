@@ -841,7 +841,12 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
       persisted.push({url,caption:a.name});
     }
     const p=db.prepare('SELECT p.name FROM notes n JOIN bookshelf_profiles p ON p.user=n.user AND p.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(t.user,t.note_uid);
-    return pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at,persisted);
+    /* 修复（审查#1）：appendWake 契约要求调用方持有事务；异步的音频入库完成后，
+       此处已不在任务事务内（调用方改为先 await 本函数再开事务），故自持事务
+       保证多语句写入原子性；以 request_id 幂等，任务事务失败重试时不会重复追加。 */
+    db.exec('BEGIN');
+    try{const out=pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at,persisted);db.exec('COMMIT');return out;}
+    catch(e){db.exec('ROLLBACK');throw e;}
   },
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
@@ -1914,6 +1919,9 @@ for(const {server, protocol, port} of listeners){
 const shutdown=()=>{try{skills.close();}catch(e){}try{protection.close();}catch(e){}try{tasks.close();}catch(e){}};
 process.once('exit',shutdown);
 process.once('SIGTERM',()=>{shutdown();process.exit(0);});
+/* 兼底（审查#1）：未处理的 rejection 不再按 Node 22 默认行为击落桥接服务；
+   记录后继续服务——本地单用户场景下可用性优先，具体错误在日志里可见。 */
+process.on('unhandledRejection',e=>{console.error('[bridge] unhandledRejection:',e&&(e.stack||e.message||e));});
 process.once('SIGINT',()=>{shutdown();process.exit(0);});
 log("数据库: " + DB_PATH + "（完整对话历史 + 笔记 + 运行日志）");
 /* 分发安全：令牌只在首次生成时全量展示供保存；此后（及桌面版 bridge.log）一律掩码，

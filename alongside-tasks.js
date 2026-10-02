@@ -260,9 +260,17 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
           const inputs=events.filter(e=>e.reference_id).map(e=>'- [资料原文 · 第 '+(e.chapter+1)+' 章，第 '+(e.block+1)+' 段](/#reference='+e.reference_id+'&chapter='+e.chapter+'&block='+e.block+')');
           report+=(inputs.length?'\n\n### 阅读过的资料\n'+[...new Set(inputs)].join('\n'):'');
           if(snap.previous?.reference_id)report+='\n\n[上次周期成果](/#reference='+snap.previous.reference_id+'&chapter=0&block=0)';
+          /* 修复（审查#1）：wake 落笔是异步的（音频入库两次 await），不能放进事务，
+             否则既逃逸 BEGIN/COMMIT，未 await 的 rejection 还会让桥接进程退出。
+             先在事务外 await 落笔（writeWake 内部自带事务、以 request_id 幂等，
+             此处后续事务失败重试时不会重复写），事务内只留同步的 complete + 状态更新。 */
+          if(t.execution_mode==='wake'&&(cp.wakeDraft||cp.wakeAudio?.length)){
+            ensure();/* 停止/失效任务不落笔（与旧事务内时序等价） */
+            if(!writeWake)bad('专属页写入不可用。');
+            await writeWake(t,r,cp.wakeDraft||'',now(),cp.wakeAudio||[]);
+          }
           db.exec('BEGIN');try{ensure();const ref=t.execution_mode==='wake'?null:artifact(t,r,report);
             if(t.execution_mode==='wake'){
-              if(cp.wakeDraft||cp.wakeAudio?.length){if(!writeWake)bad('专属页写入不可用。');writeWake(t,r,cp.wakeDraft||'',now(),cp.wakeAudio||[]);}
               companion.complete(t,r,report,cp.wakeLog||[]);
             }else companion.notify(t,r,report,ref);
             db.prepare("UPDATE task_runs SET status='completed',report=?,reference_id=?,finished_at=?,elapsed_ms=?,snapshot=NULL,checkpoint=NULL,phase='' WHERE id=?").run(report,ref,now(),elapsed(),r.id);db.exec('COMMIT');

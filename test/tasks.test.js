@@ -113,7 +113,9 @@ test('wake attempts are bounded and revoking AI permission blocks queued autonom
   const rows=f.db.prepare("SELECT * FROM task_runs WHERE status='failed'").all();assert.equal(rows.length,2);assert.match(rows[1].error,/24小时/);
 });
 test('page publication failure rolls back both writing and original-session completion',async t=>{
-  let f,round=0;f=fixture(t,{mainSession:true,writeWake:()=>{f.db.exec("UPDATE notes SET content_md='should rollback' WHERE user='alice'");throw Object.assign(new Error('write failure'),{status:409});},generate:async()=>++round===1?calls({name:'write_wake_page',args:{text:'草稿'}}):final('即将提交')});
+  /* 新契约：writeWake 自持事务、先于任务事务提交；夹具模拟生产实现（内部 BEGIN/ROLLBACK），
+     断言写失败时笔记不被污染、完成消息也绝不发布。 */
+  let f,round=0;f=fixture(t,{mainSession:true,writeWake:()=>{f.db.exec('BEGIN');try{f.db.exec("UPDATE notes SET content_md='should rollback' WHERE user='alice'");throw Object.assign(new Error('write failure'),{status:409});}catch(e){f.db.exec('ROLLBACK');throw e;}},generate:async()=>++round===1?calls({name:'write_wake_page',args:{text:'草稿'}}):final('即将提交')});
   await f.create({execution_mode:'wake'});await f.worker.tick();assert.equal(f.db.prepare("SELECT content_md FROM notes WHERE user='alice'").get().content_md,'固定正文');assert.equal(f.db.prepare('SELECT count(*) n FROM messages').get().n,0);
 });
 test('viewing the dedicated page postpones a wake even without active typing',async t=>{

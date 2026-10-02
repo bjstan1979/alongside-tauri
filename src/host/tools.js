@@ -9,7 +9,7 @@ import { toolLoadNote, toolNewNote, toolReadNote, toolSearchNotes } from './note
 import { workspaceSnapshotText } from './prompts.js';
 import { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, proposalModeOn } from './proposals.js';
 import { saveAgentReadSeq } from './revisions.js';
-import {currentMemory,saveCompanionMemory,recallCompanion} from './companion-memory.js';
+import {currentMemory,readCompanionMemory,saveCompanionMemory,recallCompanion} from './companion-memory.js';
 import { state, workspaceScope } from './state.js';
 import { readReferenceTool, searchReferencesTool } from './references.js';
 import { readContextTool } from './context.js';
@@ -434,8 +434,10 @@ const TOOL_REGISTRY = {
       try{
         /* 1) 从运行登记里取音频字节（同命令音频播放的鉴权路径） */
         const res=await apiFetch('/api/skills/command-audio?'+new URLSearchParams({token:bridgeToken(),note_uid:state.noteUid,id:String(args.run_id||''),name:String(args.name||'')}));
+        /* 修复（审查#3）：body 只能读一次——先 clone 再读字节，错误分支才能解析出服务端真实原因 */
+        const rawErr=res.clone();
         const buf=await res.arrayBuffer();
-        if(!res.ok){ let msg='音频读取失败'; try{ msg=(await res.json()).error||msg; }catch{} return { ok:false, tool:'insert_audio', error:msg+'；请确认 run_id 与 audio 文件名来自同一次运行。' }; }
+        if(!res.ok){ let msg='音频读取失败'; try{ msg=(await rawErr.json()).error||msg; }catch{} return { ok:false, tool:'insert_audio', error:msg+'；请确认 run_id 与 audio 文件名来自同一次运行。' }; }
         if(!buf.byteLength) return { ok:false, tool:"insert_audio", error:"音频内容为空" };
         /* 2) 入库为可长期播放的媒体（同图片管道），避免工作区文件被清理后失声 */
         const ext=(String(args.name).split('.').pop()||'mp3').toLowerCase();
@@ -558,7 +560,11 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       if(typeof args?.content!=="string"||!Number.isSafeInteger(args.expected_version)||args.expected_version<0)return {ok:false,tool:"update_memory",error:"需要完整记忆 content 字符串和系统提示里的 expected_version"};
-      const expected={...currentMemory(),version:args.expected_version};
+      /* 修复（审查#6）：new_note 会清空记忆快照且本回合内无重读入口——此处自动重读
+         重建 owner 绑定；CAS 仍发送模型见过的 expected_version，不会绕过并发保护。 */
+      let base=currentMemory();
+      if(!base.owner){ try{ base=await readCompanionMemory(); }catch(e){} }
+      const expected={...base,version:args.expected_version};
       try{
         await saveCompanionMemory(args.content,expected,{
           origin:'agent',tool_name:'update_memory',summary:args.summary,

@@ -165,7 +165,17 @@ async function createWindow(){
   win.on('closed', () => { win = null; });
   /* localStorage 兜底：即使 preload 注入失效（如隐私模式），重载后也能补写令牌 */
   win.webContents.on('did-finish-load', () => {
+    /* 修复（审查#7）：令牌只写入本应用 origin——主框架被导航到外部站点时不得落 token。 */
+    if(!win || !win.webContents.getURL().startsWith(ready.base)) return;
     win?.webContents.executeJavaScript(`try{localStorage.setItem('alongside_bridge_token',${JSON.stringify(ready.token)})}catch(e){}`).catch(() => {});
+  });
+  /* 纵深防御（审查#7）：本应用页面内的导航不允许离开 loopback origin；
+     外部网址改交系统浏览器打开，令牌与数据不进外部站点的渲染进程。 */
+  win.webContents.on('will-navigate', (e, url) => {
+    if(!url.startsWith(ready.base)){
+      e.preventDefault();
+      if(/^https?:/i.test(url)) shell.openExternal(url).catch(() => {});
+    }
   });
   win.webContents.on('did-fail-load', (_e, code, desc, url) => {
     if(url.startsWith(ready.base)) dialog.showErrorBox('并肩 · 页面加载失败', code + ' ' + desc);

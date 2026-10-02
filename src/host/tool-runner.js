@@ -214,7 +214,10 @@ async function continueToolCalls(ctx,normalized){
       ctx.autoRetries=attempt;
       const waitUI=ctx.toolUI?.status('模型限流中，'+Math.round(waitMs/1000)+'秒后自动重试（第'+attempt+'/2次）…')||null;
       try{ await new Promise((resolve,reject)=>{ const onAbort=()=>{clearTimeout(t);reject(ctx.signal.reason);}; const t=setTimeout(()=>{ctx.signal?.removeEventListener('abort',onAbort);resolve();},waitMs); ctx.signal?.addEventListener('abort',onAbort,{once:true}); }); }
-      catch(abortErr){ if(isGenerationStopped(abortErr)) throw abortErr; return; }
+      /* 修复（审查#4/#5）：退避行用完即移除；中止路径先 settle tool_calls 再重抛，
+         否则限流行永久残留、tool_calls 永久 pending。 */
+      catch(abortErr){ waitUI?.(); if(isGenerationStopped(abortErr)){ await settleToolCallsStatus(ctx,"aborted"); throw abortErr; } return; }
+      waitUI?.();
       dlogErr("tool", "限流退避后自动重试（第"+attempt+"次）");
       return continueToolCalls(ctx,normalized);
     }
@@ -225,7 +228,8 @@ async function continueToolCalls(ctx,normalized){
       ctx.timeoutRetries=(ctx.timeoutRetries??0)+1;
       const waitUI=ctx.toolUI?.status('模型响应超时，5秒后自动重试（第1/1次）…')||null;
       try{ await new Promise((resolve,reject)=>{ const onAbort=()=>{clearTimeout(t);reject(ctx.signal.reason);}; const t=setTimeout(()=>{ctx.signal?.removeEventListener('abort',onAbort);resolve();},5000); ctx.signal?.addEventListener('abort',onAbort,{once:true}); }); }
-      catch(abortErr){ if(isGenerationStopped(abortErr)) throw abortErr; return; }
+      catch(abortErr){ waitUI?.(); if(isGenerationStopped(abortErr)){ await settleToolCallsStatus(ctx,"aborted"); throw abortErr; } return; }
+      waitUI?.();
       dlogErr("tool", "响应超时后自动重试后续模型请求");
       return continueToolCalls(ctx,normalized);
     }

@@ -16,8 +16,12 @@ function freePort(preferred){
     const attempt = p => {
       const s = net.createServer();
       s.once('error', () => {
+        try{ s.close(); }catch(e){}
+        /* 修复（审查#8）：p===0（内核随机分配）绑定实际不会 EADDRINUSE，但一旦出现
+           该错误，原实现会以相同参数无限自递归（Promise 永不 settle、句柄泄漏）——
+           加 p!==0 保证最多回退一次，全失败则明确 reject。 */
         if(preferred && p >= preferred && p < preferred + 10 && p + 1 <= cap) attempt(p + 1);
-        else if(preferred) attempt(0);
+        else if(preferred && p !== 0) attempt(0);
         else reject(new Error('no free port'));
       });
       s.once('listening', () => {
