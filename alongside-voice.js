@@ -16,12 +16,19 @@ const fs = require('fs');
 const path = require('path');
 
 const MODEL_DIRNAME = 'voice-models';
-const MODEL_FILE = 'qwen3-asr-0.6b-q8_0.gguf';
+/* ALONGSIDE_VOICE_MODEL_FILE：模型文件覆盖（如复用 Handy 已下载的
+   Qwen3-ASR-1.7B-Q5_K_M.gguf——transcribe-cpp 同一 arch 可直接加载）。
+   覆盖后若未同时给 ALONGSIDE_VOICE_MODEL_URL，则下载端点禁用（fail-closed，
+   防止把 0.6B 的 URL 下载到 1.7B 的文件名下），但文件已存在可直接用。 */
+const MODEL_FILE_DEFAULT = 'qwen3-asr-0.6b-q8_0.gguf';
+const MODEL_FILE = process.env.ALONGSIDE_VOICE_MODEL_FILE || MODEL_FILE_DEFAULT;
+const MODEL_CUSTOM = MODEL_FILE !== MODEL_FILE_DEFAULT;
 /* ALONGSIDE_VOICE_MODEL_DIR：模型目录覆盖（多实例共享一份模型，回归测试免拷 850MB） */
 function modelDirFor(root){ return process.env.ALONGSIDE_VOICE_MODEL_DIR || path.join(root, MODEL_DIRNAME); }
 function modelPathFor(root){ return path.join(modelDirFor(root), MODEL_FILE); }
 const MODEL_MIN_BYTES = 500 * 1024 * 1024;          // 完整性下限（实际 ~850MB）
-const MODEL_URL_DEFAULT = 'https://hf-mirror.com/memoravox/Qwen3-ASR-0.6B-gguf/resolve/main/' + MODEL_FILE;
+const MODEL_URL_DEFAULT = 'https://hf-mirror.com/memoravox/Qwen3-ASR-0.6B-gguf/resolve/main/' + MODEL_FILE_DEFAULT;
+const modelFamily = () => 'qwen3-asr' + (/([0-9.]+b)/i.exec(MODEL_FILE)?.[1] ? `-${/([0-9.]+b)/i.exec(MODEL_FILE)[1].toLowerCase()}` : '');
 const ASR_IDLE_MS = 5 * 60 * 1000;                  // 空闲 5 分钟卸载模型
 const TTS_TIMEOUT_MS = 30 * 1000;
 const TTS_MAX_CHARS = 5000;
@@ -186,11 +193,20 @@ function installVoice({ route, readBody, json, root }){
     return { file: MODEL_FILE, present, size, complete: present, dir: path.dirname(modelPath) };
   };
   route('GET', '/api/voice/status', ({ res }) => json(res, 200, {
-    asr: { engine: 'transcribe.cpp', family: 'qwen3-asr-0.6b', loaded: !!asrModel, backend: asrBackend, model: modelStatus(), streaming: false },
+    asr: { engine: 'transcribe.cpp', family: modelFamily(), loaded: !!asrModel, backend: asrBackend, model: modelStatus(), streaming: false },
     tts: { engine: 'edge-tts-universal', default_voice: DEFAULT_VOICE },
-    download: { active: dl.active, received: dl.received, total: dl.total, error: dl.error, done: dl.done },
+    download: { active: dl.active, received: dl.received, total: dl.total, error: dl.error, done: dl.done, available: !MODEL_CUSTOM || !!process.env.ALONGSIDE_VOICE_MODEL_URL },
   }));
   route('POST', '/api/voice/model/download', ({ res }) => {
+    /* 自定义模型文件未配下载源时 fail-closed：文件已在则直接成功，否则拒绝 */
+    if(MODEL_CUSTOM && !process.env.ALONGSIDE_VOICE_MODEL_URL){
+      if(fs.existsSync(modelPath) && fs.statSync(modelPath).size >= MODEL_MIN_BYTES){
+        json(res, 200, { started: false, done: true, download: { active: false, error: null } });
+      } else {
+        json(res, 409, { error: '自定义模型需同时设置 ALONGSIDE_VOICE_MODEL_URL 才能自动下载；或直接放置已下载的模型文件' });
+      }
+      return;
+    }
     startDownload(modelPath);
     json(res, dl.done ? 200 : 202, { started: !dl.done, done: dl.done, download: { active: dl.active, received: dl.received, total: dl.total, error: dl.error } });
   });

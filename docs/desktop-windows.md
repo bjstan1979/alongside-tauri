@@ -35,6 +35,19 @@ node_modules 按依赖闭包拷到 `.voice-runtime/node_modules`，再作为 ext
 `%APPDATA%/alongside/voice-models/`，也可用 `ALONGSIDE_VOICE_MODEL_DIR` 指向共享目录。
 Windows 上 ASR 自动走 Vulkan（RDNA4 显卡实测 215ms/11s 音频）；无 GPU 时自动回退 CPU。
 
+### 复用 Handy 已下载的模型（可选）
+
+与 Handy 听录（handy-computer org）同一 transcribe-cpp/ggml 生态，模型文件可直接互换：
+设 `ALONGSIDE_VOICE_MODEL_FILE=Qwen3-ASR-1.7B-Q5_K_M.gguf`，
+`ALONGSIDE_VOICE_MODEL_DIR` 指向 `%LOCALAPPDATA%` 下 Handy 的 HF 缓存
+（或把文件拷进 voice-models 目录）。实测 0.2.4 可加载 1.7B Q5_K_M 并正确转写。
+注意：
+- 自定义文件名且未配 `ALONGSIDE_VOICE_MODEL_URL` 时，自动下载**禁用**（fail-closed，
+  防止把 0.6B 的 URL 下载到 1.7B 文件名下），文件已存在即可直接用；
+- VRAM 不跨进程共享：Handy 与并肩各自加载一份（1.7B Q5_K_M ≈ 1.9GB/进程）；
+  并肩侧 ASR 闲置 5 分钟自动卸载，不常驻。听录精度需求不高时用默认 0.6B
+  （850MB/进程，实测已足够快且准）更省显存。
+
 升级 Electron 时还要运行完整 `npm test` 与 `npm audit`，并核对 NSIS、portable 两个 exe
 中 `resources/server/` 的代码与本次源码一致。`npm run test:desktop` 用普通 Node
 检查启动器和数据目录契约；主版本升级还需用候选 Windows `alongside.exe` 的
