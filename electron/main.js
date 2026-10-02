@@ -123,6 +123,11 @@ async function boot(){
     }catch(e){ /* 对话框不可用时按 Electron 默认行为 */ }
   });
 
+  /* 按住说话需要麦克风：仅放行媒体采集，其余权限保持拒绝（默认面）。 */
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(permission === 'media');
+  });
+
   setupTray();
   await createWindow();
 }

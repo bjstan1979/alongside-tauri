@@ -820,6 +820,7 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
 installReferences({db,route,readBody,json});
 require('./alongside-links-store.js').installPageLinks({db,route,readBody,json});
 const skills=installSkills({db,route,readBody,json,root:DATA});
+require('./alongside-voice.js').installVoice({route,readBody,json,root:DATA});
 installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBusy(user,uid)||ferment.hasActiveNote(user,uid)});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
@@ -913,6 +914,7 @@ function validatePreferences(patch){
     if(key==='locale')valid=['zh-CN','en-US'].includes(value);   /* 界面语言；新增语言时同步 i18n.js LOCALES */
     if(key==='bubblePos')valid=value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([k,v])=>k==='collapsed'?typeof v==='boolean':['x','y','w','h'].includes(k)&&(v===null||Number.isFinite(v)&&Math.abs(v)<=100000));
     if(key==='bubbleDock')valid=typeof value==='boolean';   /* 页脚长条形态（Riso 三区第三摆） */
+    if(key==='voiceReadout')valid=typeof value==='boolean'; /* AI 回复语音播报开关（src/host/readout.js） */
     if(!valid)throw new HttpError(400,'界面偏好字段无效');
   }
   return patch;

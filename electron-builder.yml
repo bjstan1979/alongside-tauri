@@ -26,6 +26,10 @@ extraResources:
     to: server/search-tools/tvly-win32-x64
   - from: .search-runtime/tool-packages
     to: server/search-tools/builtin-cli
+  - from: .voice-runtime/node_modules
+    to: server/node_modules
+    filter:
+      - "**/*"
 asar: true
 npmRebuild: false
 win:

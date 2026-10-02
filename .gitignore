@@ -58,3 +58,5 @@ migrate-export/
 # Generated pinned search runtime
 .search-runtime/
 .pi/
+.voice-runtime/
+/jfk.wav

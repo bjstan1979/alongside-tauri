@@ -1,5 +1,6 @@
 // generation: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, bSend } from './dom.js';
+import { readoutAbort } from './readout.js';
 import { addAIMsg } from './messages.js';
 import { logExchange } from './sessions.js';
 import { state } from './state.js';
@@ -22,6 +23,7 @@ function syncSendButton(){
 function beginGenerating(){
   state.generationSerial=(state.generationSerial||0)+1;
   state.generating = true;
+  readoutAbort();   /* 新一轮开始：打断上一轮尚未播完的尾部，回到半双工 */
   state.generatingWorkspaceEpoch = state.workspaceGeneration;
   state.generationAbort = new AbortController();
   syncSendButton();
@@ -31,6 +33,7 @@ function isGenerationStopped(err){ return err?.name === "GenerationStopped"; }
 
 function stopGenerating(){
   if(!state.generating) return;
+  readoutAbort();
   const reason = new Error("用户停止生成");
   reason.name = "GenerationStopped";
   state.generationAbort?.abort(reason);
@@ -39,6 +42,7 @@ function stopGenerating(){
 }
 
 function abortGeneration(message){
+  readoutAbort();
   const reason=new Error(message);
   reason.name="GenerationStopped";
   state.generationAbort?.abort(reason);

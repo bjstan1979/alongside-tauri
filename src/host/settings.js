@@ -1,4 +1,4 @@
-import {savePreference} from './preferences.js';
+import {persistPreference,preference,savePreference} from './preferences.js';
 import { locale, t } from './i18n.js';
 // settings: host-page module. See docs/host-modules.md for ownership and startup.
 import { syncThemeUI } from './appearance.js';
@@ -12,6 +12,18 @@ import { companionName, customPersona, loadIdentity, saveIdentity } from './iden
 import { activeProposal, confirmProposal, proposalModeOn } from './proposals.js';
 import { state } from './state.js';
 import {readCompanionMemory,restoreCompanionMemory,listCompanionMemoryRevisions,saveCompanionMemory} from './companion-memory.js';
+
+/* 语音读出回复：AI 回复的语音播报（句级队列，桥端 TTS，离线回退系统语音）。
+   开关模式与修改预览一致：整行可点，乐观生效。 */
+function syncVoiceToggle(){
+  const b = $("#voiceToggle");
+  if(b){ const on = preference("voiceReadout") === true; b.textContent = on ? t("开") : t("关"); b.setAttribute("aria-pressed", on ? "true" : "false"); }
+}
+function toggleVoiceReadout(){
+  const on = preference("voiceReadout") !== true;
+  savePreference("voiceReadout", on).catch(()=>syncVoiceToggle());
+  syncVoiceToggle();
+}
 
 /* ---------- 设置 ---------- */
 const settings = $("#settings");
@@ -242,6 +254,8 @@ function syncCompressionForm(){
 
 export function bindSettings(){
   window.addEventListener("alongside:preferences",syncReviewToggle);
+  window.addEventListener("alongside:preferences",syncVoiceToggle);
+  syncVoiceToggle();
   const summaryChanged=()=>{syncCompressionForm();syncProviderForm();};
   $("#cfgSummaryMode").addEventListener("change",summaryChanged);
   $("#cfgSummaryProvider").addEventListener("change",summaryChanged);
@@ -321,6 +335,8 @@ export function bindSettings(){
   });
   $("#reviewToggle").addEventListener("click", e => { e.stopPropagation(); toggleReview(); });
   $("#reviewRow").addEventListener("click", toggleReview);
+  $("#voiceToggle").addEventListener("click", e => { e.stopPropagation(); toggleVoiceReadout(); });
+  $("#voiceRow").addEventListener("click", toggleVoiceReadout);
   /* 界面语言：savePreference 乐观生效 → i18n 监听 announce 重刷静态文案并广播 alongside:locale */
   const syncLocaleToggles=()=>{ const cur=locale();
     const zh=$("#localeZhBtn"),en=$("#localeEnBtn");

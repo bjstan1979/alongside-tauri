@@ -450,6 +450,19 @@ body.bubble-docked .page{ padding-bottom: calc(var(--dock-pad, 0px) + 24px); }
 .b-send:hover{ opacity:.9; }
 .b-send:active{ transform: scale(.94); }
 .b-send:disabled{ cursor:wait; opacity:.65; }
+/* 按住说话：录音红色呼吸；转写中忙碌降透明 */
+.b-mic{ position:relative; }
+.b-mic[data-state="recording"]{ color:#c0392b; background:var(--accent-soft); }
+.b-mic[data-state="recording"]::after{
+  content:""; position:absolute; inset:4px; border-radius:8px;
+  border:2px solid #c0392b; opacity:.55;
+  animation:micPulse 1.1s ease-in-out infinite; pointer-events:none;
+}
+.b-mic[data-state="busy"]{ opacity:.55; pointer-events:none; }
+@keyframes micPulse{ 0%,100%{ transform:scale(1); opacity:.55; } 50%{ transform:scale(1.18); opacity:.15; } }
+/* 播报中：orb 呼吸光晕（readout.js 置 data-speaking） */
+.orb[data-speaking]{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft), 0 4px 16px rgba(0,0,0,.09); animation:orbSpeak 1.6s ease-in-out infinite; }
+@keyframes orbSpeak{ 0%,100%{ box-shadow:0 0 0 2px var(--accent-soft), 0 4px 16px rgba(0,0,0,.09); } 50%{ box-shadow:0 0 0 6px var(--accent-soft), 0 4px 16px rgba(0,0,0,.09); } }
 
 
 /* 右下角调整大小 */

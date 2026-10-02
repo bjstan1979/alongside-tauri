@@ -205,6 +205,7 @@
   <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.md,.markdown,.docx,.epub,.pdf,.zip" multiple hidden />
   <div class="b-inputrow">
     <button class="icon-btn attach-btn" id="attachBtn" title="添加图片、MD、EPUB 或 PDF；发送时相关内容会交给模型" data-i18n-title="添加图片、MD、EPUB 或 PDF；发送时相关内容会交给模型" aria-label="添加参考资料" data-i18n-aria="添加参考资料"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-7 13 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="icon-btn b-mic" id="bMic" title="按住说话" data-i18n-title="按住说话" aria-label="按住说话" data-i18n-aria="按住说话"><i class="ph ph-microphone" aria-hidden="true"></i></button>
     <textarea id="bInput" rows="1" aria-label="给助手留言" data-i18n-aria="给助手留言" placeholder="说一句，或者继续写你的" data-i18n-placeholder="说一句，或者继续写你的"></textarea>
     <button class="b-send" id="bSend" title="发送" data-i18n-title="发送" aria-label="发送" data-i18n-aria="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
   </div>
@@ -265,6 +266,7 @@
         <i class="ph ph-eye"></i><span><span data-i18n="修改先预览">修改先预览</span><small data-i18n="助手的修改先呈现，应用后才生效">助手的修改先呈现，应用后才生效</small></span>
         <button id="reviewToggle" class="pill-toggle" title="切换修改预览" data-i18n-title="切换修改预览" data-i18n="开">开</button>
       </div>
+      <div class="settings-item" id="voiceRow" title="点击整行或开关切换语音播报" data-i18n-title="点击整行或开关切换语音播报"><i class="ph ph-speaker-high"></i><span><span data-i18n="语音读出回复">语音读出回复</span><small data-i18n="并肩会把回复逐句读出来；联网用优质音色，离线退回系统语音">并肩会把回复逐句读出来；联网用优质音色，离线退回系统语音</small></span><button id="voiceToggle" class="pill-toggle" title="切换语音读出" data-i18n-title="切换语音读出" data-i18n="开">开</button></div>
       <button class="settings-item" data-settings-view="persona">
         <i class="ph ph-user-circle"></i><span><span data-i18n="名字与性格">名字与性格</span><small data-i18n="它的名字、性格与陪伴角色">它的名字、性格与陪伴角色</small></span><i class="ph ph-caret-right"></i>
       </button>

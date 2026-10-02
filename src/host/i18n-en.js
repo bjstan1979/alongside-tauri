@@ -2,6 +2,25 @@
 // 约定：目录里没有的键在 English 下原样显示中文，不破版；产品专名按 docs/i18n.md 术语表。
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
+  // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
+  "按住说话": "Hold to talk",
+  "麦克风权限被拒绝：请在系统或应用设置里允许后重试": "Microphone permission denied. Allow it in system or app settings, then try again.",
+  "无法打开麦克风：": "Could not open the microphone: ",
+  "录音初始化失败：": "Recording failed to initialize: ",
+  "按得太快了，按住麦克风说话，松开结束": "That was too quick. Hold the microphone, speak, then release.",
+  "首次使用需要下载语音模型（约850MB，仅此一次），已开始后台下载…": "First use downloads the speech model (~850MB, one time only). Downloading in background…",
+  "语音模型正在下载，完成后点麦克风重试": "Speech model is downloading. Tap the microphone again once it's ready.",
+  "语音模型就绪，现在可以按住说话了": "Speech model ready — hold to talk now.",
+  "语音模型下载失败：": "Speech model download failed: ",
+  "没有听清，再试一次？": "Didn't catch that. Try again?",
+  "已取消本次语音": "Voice input cancelled.",
+  "语音状态查询失败：HTTP ": "Voice status check failed: HTTP ",
+  "语音模型尚未就绪": "Speech model isn't ready yet.",
+  "语音转写失败：HTTP ": "Speech-to-text failed: HTTP ",
+  "语音读出回复": "Read replies aloud",
+  "并肩会把回复逐句读出来；联网用优质音色，离线退回系统语音": "Reads each reply sentence by sentence; premium voice online, system voice offline.",
+  "点击整行或开关切换语音播报": "Click the row or the toggle to switch spoken replies",
+  "切换语音读出": "Toggle spoken replies",
   // ---- 命令工具合成语音（voice.js） ----
   "播放": "Play",
   "暂停": "Pause",

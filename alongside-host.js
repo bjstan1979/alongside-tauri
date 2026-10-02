@@ -714,6 +714,25 @@
   var init_i18n_en = __esm({
     "src/host/i18n-en.js"() {
       EN = {
+        // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
+        "\u6309\u4F4F\u8BF4\u8BDD": "Hold to talk",
+        "\u9EA6\u514B\u98CE\u6743\u9650\u88AB\u62D2\u7EDD\uFF1A\u8BF7\u5728\u7CFB\u7EDF\u6216\u5E94\u7528\u8BBE\u7F6E\u91CC\u5141\u8BB8\u540E\u91CD\u8BD5": "Microphone permission denied. Allow it in system or app settings, then try again.",
+        "\u65E0\u6CD5\u6253\u5F00\u9EA6\u514B\u98CE\uFF1A": "Could not open the microphone: ",
+        "\u5F55\u97F3\u521D\u59CB\u5316\u5931\u8D25\uFF1A": "Recording failed to initialize: ",
+        "\u6309\u5F97\u592A\u5FEB\u4E86\uFF0C\u6309\u4F4F\u9EA6\u514B\u98CE\u8BF4\u8BDD\uFF0C\u677E\u5F00\u7ED3\u675F": "That was too quick. Hold the microphone, speak, then release.",
+        "\u9996\u6B21\u4F7F\u7528\u9700\u8981\u4E0B\u8F7D\u8BED\u97F3\u6A21\u578B\uFF08\u7EA6850MB\uFF0C\u4EC5\u6B64\u4E00\u6B21\uFF09\uFF0C\u5DF2\u5F00\u59CB\u540E\u53F0\u4E0B\u8F7D\u2026": "First use downloads the speech model (~850MB, one time only). Downloading in background\u2026",
+        "\u8BED\u97F3\u6A21\u578B\u6B63\u5728\u4E0B\u8F7D\uFF0C\u5B8C\u6210\u540E\u70B9\u9EA6\u514B\u98CE\u91CD\u8BD5": "Speech model is downloading. Tap the microphone again once it's ready.",
+        "\u8BED\u97F3\u6A21\u578B\u5C31\u7EEA\uFF0C\u73B0\u5728\u53EF\u4EE5\u6309\u4F4F\u8BF4\u8BDD\u4E86": "Speech model ready \u2014 hold to talk now.",
+        "\u8BED\u97F3\u6A21\u578B\u4E0B\u8F7D\u5931\u8D25\uFF1A": "Speech model download failed: ",
+        "\u6CA1\u6709\u542C\u6E05\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F": "Didn't catch that. Try again?",
+        "\u5DF2\u53D6\u6D88\u672C\u6B21\u8BED\u97F3": "Voice input cancelled.",
+        "\u8BED\u97F3\u72B6\u6001\u67E5\u8BE2\u5931\u8D25\uFF1AHTTP ": "Voice status check failed: HTTP ",
+        "\u8BED\u97F3\u6A21\u578B\u5C1A\u672A\u5C31\u7EEA": "Speech model isn't ready yet.",
+        "\u8BED\u97F3\u8F6C\u5199\u5931\u8D25\uFF1AHTTP ": "Speech-to-text failed: HTTP ",
+        "\u8BED\u97F3\u8BFB\u51FA\u56DE\u590D": "Read replies aloud",
+        "\u5E76\u80A9\u4F1A\u628A\u56DE\u590D\u9010\u53E5\u8BFB\u51FA\u6765\uFF1B\u8054\u7F51\u7528\u4F18\u8D28\u97F3\u8272\uFF0C\u79BB\u7EBF\u9000\u56DE\u7CFB\u7EDF\u8BED\u97F3": "Reads each reply sentence by sentence; premium voice online, system voice offline.",
+        "\u70B9\u51FB\u6574\u884C\u6216\u5F00\u5173\u5207\u6362\u8BED\u97F3\u64AD\u62A5": "Click the row or the toggle to switch spoken replies",
+        "\u5207\u6362\u8BED\u97F3\u8BFB\u51FA": "Toggle spoken replies",
         // ---- 命令工具合成语音（voice.js） ----
         "\u64AD\u653E": "Play",
         "\u6682\u505C": "Pause",
@@ -2314,7 +2333,7 @@
     "src/host/preferences.js"() {
       init_bridge();
       init_dom();
-      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, bubbleDock: false, locale: "zh-CN" };
+      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, bubbleDock: false, locale: "zh-CN", voiceReadout: false };
       legacyKeys = { theme: "alongside.theme", fontsize: "alongside.fontsize", focus: "alongside.focus", review: "alongside.review", epubMode: "alongside.epub.mode", materialsOpen: "alongside.materials.open", materialsWidth: "alongside.materials.width", bubblePos: "alongside.bubblePos" };
       values = { ...defaults };
       owner3 = null;
@@ -2562,6 +2581,200 @@
         return links;
       }
       module.exports = { pageHref: pageHref2, parsePageHref: parsePageHref2, extractLinks };
+    }
+  });
+
+  // src/host/readout.js
+  function readoutEnabled() {
+    return preference("voiceReadout") === true;
+  }
+  function setSpeaking(on) {
+    if (orb) orb.toggleAttribute("data-speaking", on);
+  }
+  function speakable(md2) {
+    return md2.replace(/```[\s\S]*?(?:```|$)/g, (t2) => " " + (t2.match(/^``` *(\S+)/)?.[1] || "") + " ").replace(/`([^`]*)`/g, "$1").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|\*|_|~~)/g, "").replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/^\s*>\s?/gm, "").replace(/\|/g, " ").replace(/\n{2,}/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
+  }
+  function takeSentence() {
+    const m = state2.buf.match(/^[^。！？!?…；;\n]*[。！？!?…；;\n]/);
+    if (m) {
+      state2.buf = state2.buf.slice(m[0].length);
+      return m[0];
+    }
+    if (state2.buf.length >= LONG_CLAUSE_CHARS) {
+      const cut = Math.max(
+        state2.buf.lastIndexOf("\uFF0C", LONG_CLAUSE_CHARS),
+        state2.buf.lastIndexOf(",", LONG_CLAUSE_CHARS),
+        state2.buf.lastIndexOf("\u3001", LONG_CLAUSE_CHARS)
+      );
+      const at = (cut > 10 ? cut : LONG_CLAUSE_CHARS) + 1;
+      const head = state2.buf.slice(0, at);
+      state2.buf = state2.buf.slice(at);
+      return head;
+    }
+    return null;
+  }
+  function readoutFeed(fullText) {
+    const text2 = String(fullText || "");
+    if (text2.length < state2.spokenIdx) {
+      state2.spokenIdx = 0;
+      state2.buf = "";
+    }
+    const fresh = text2.slice(state2.spokenIdx);
+    state2.spokenIdx = text2.length;
+    if (!readoutEnabled()) {
+      state2.buf = "";
+      return;
+    }
+    state2.buf += fresh;
+    for (; ; ) {
+      const s = takeSentence();
+      if (!s) break;
+      enqueue(s);
+    }
+  }
+  function readoutEnd() {
+    if (!readoutEnabled()) return;
+    const tail = state2.buf;
+    state2.buf = "";
+    if (tail.trim()) enqueue(tail);
+  }
+  function enqueue(text2) {
+    const clean = speakable(text2);
+    if (!clean) return;
+    state2.queue.push(clean);
+    while (state2.queue.length > 1 && state2.queue.join("").length > MAX_PENDING_CHARS) state2.queue.shift();
+    pump();
+  }
+  async function synth(text2, gen) {
+    const res = await apiFetch("/api/voice/tts", {
+      method: "POST",
+      body: JSON.stringify({ text: text2 }),
+      timeoutMs: 45e3
+    });
+    if (gen !== state2.aborted) throw new Error("aborted");
+    if (!res.ok) {
+      let msg = "";
+      try {
+        msg = (await res.json()).error || "";
+      } catch {
+      }
+      throw Object.assign(new Error(msg || "TTS HTTP " + res.status), { status: res.status });
+    }
+    const data = await res.json();
+    const bytes = Uint8Array.from(atob(data.b64), (c) => c.charCodeAt(0));
+    return { bytes, mime: data.mime || "audio/mpeg", boundaries: data.boundaries || [] };
+  }
+  function ensureCtx() {
+    if (!state2.ctx) state2.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (state2.ctx.state === "suspended") state2.ctx.resume().catch(() => {
+    });
+    return state2.ctx;
+  }
+  function playBuffer(bytes, gen) {
+    return new Promise((resolve, reject) => {
+      const ctx = ensureCtx();
+      ctx.decodeAudioData(
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+        (buf) => {
+          if (gen !== state2.aborted) return resolve();
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.onended = () => {
+            if (state2.source === src) state2.source = null;
+            resolve();
+          };
+          state2.source = src;
+          src.start();
+        },
+        (err) => reject(Object.assign(new Error("\u97F3\u9891\u89E3\u7801\u5931\u8D25"), { cause: err }))
+      );
+    });
+  }
+  function playFallback(text2, gen) {
+    return new Promise((resolve) => {
+      if (!("speechSynthesis" in window) || gen !== state2.aborted) return resolve();
+      const u = new SpeechSynthesisUtterance(text2);
+      const zh = speechSynthesis.getVoices().find((v) => /^zh(-|_)/i.test(v.lang));
+      if (zh) u.voice = zh;
+      u.lang = "zh-CN";
+      u.onend = u.onerror = () => resolve();
+      state2.fallback = u;
+      speechSynthesis.speak(u);
+    });
+  }
+  async function pump() {
+    if (state2.pumping) return;
+    state2.pumping = true;
+    setSpeaking(true);
+    try {
+      for (; ; ) {
+        const text2 = state2.queue.shift();
+        if (text2 === void 0) break;
+        const gen = state2.aborted;
+        try {
+          const r = await synth(text2, gen);
+          await playBuffer(r.bytes, gen);
+        } catch (e) {
+          if (gen !== state2.aborted) break;
+          await playFallback(text2, gen);
+        }
+      }
+    } finally {
+      state2.pumping = false;
+      if (!state2.queue.length) setSpeaking(false);
+      else pump();
+    }
+  }
+  function readoutAbort() {
+    state2.aborted++;
+    state2.queue = [];
+    state2.buf = "";
+    state2.spokenIdx = 0;
+    try {
+      state2.source?.stop();
+    } catch {
+    }
+    state2.source = null;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    setSpeaking(false);
+  }
+  var MAX_PENDING_CHARS, LONG_CLAUSE_CHARS, state2;
+  var init_readout = __esm({
+    "src/host/readout.js"() {
+      init_bridge();
+      init_dom();
+      init_preferences();
+      MAX_PENDING_CHARS = 1200;
+      LONG_CLAUSE_CHARS = 90;
+      state2 = {
+        queue: [],
+        // 待播文本
+        spokenIdx: 0,
+        // 已 feed 的累计字符数
+        buf: "",
+        // 未成句缓冲
+        pumping: false,
+        // 播放循环进行中
+        aborted: 0,
+        // 中断代次：使在途合成/播放失效
+        ctx: null,
+        // AudioContext（惰性）
+        source: null,
+        // 当前 AudioBufferSourceNode
+        fallback: null,
+        // 当前 SpeechSynthesisUtterance
+        lastGen: 0
+        // feed 所属生成轮次（跨轮丢弃陈旧尾部）
+      };
+      if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+        get readoutState() {
+          return state2;
+        },
+        readoutFeed,
+        readoutEnd,
+        readoutAbort
+      });
     }
   });
 
@@ -4374,14 +4587,14 @@
     for (; end >= start; end--) if (!isAsciiTrimmable(str.charCodeAt(end))) break;
     return str.slice(start, end + 1);
   }
-  function parseLinkLabel(state2, start, disableNested) {
+  function parseLinkLabel(state3, start, disableNested) {
     let level, found, marker, prevPos;
-    const max = state2.posMax;
-    const oldPos = state2.pos;
-    state2.pos = start + 1;
+    const max = state3.posMax;
+    const oldPos = state3.pos;
+    state3.pos = start + 1;
     level = 1;
-    while (state2.pos < max) {
-      marker = state2.src.charCodeAt(state2.pos);
+    while (state3.pos < max) {
+      marker = state3.src.charCodeAt(state3.pos);
       if (marker === 93) {
         level--;
         if (level === 0) {
@@ -4389,19 +4602,19 @@
           break;
         }
       }
-      prevPos = state2.pos;
-      state2.md.inline.skipToken(state2);
+      prevPos = state3.pos;
+      state3.md.inline.skipToken(state3);
       if (marker === 91) {
-        if (prevPos === state2.pos - 1) level++;
+        if (prevPos === state3.pos - 1) level++;
         else if (disableNested) {
-          state2.pos = oldPos;
+          state3.pos = oldPos;
           return -1;
         }
       }
     }
     let labelEnd = -1;
-    if (found) labelEnd = state2.pos;
-    state2.pos = oldPos;
+    if (found) labelEnd = state3.pos;
+    state3.pos = oldPos;
     return labelEnd;
   }
   function parseLinkDestination(str, start, max) {
@@ -4465,7 +4678,7 @@
   function parseLinkTitle(str, start, max, prev_state) {
     let code3;
     let pos = start;
-    const state2 = {
+    const state3 = {
       ok: false,
       can_continue: false,
       pos: 0,
@@ -4473,31 +4686,31 @@
       marker: 0
     };
     if (prev_state) {
-      state2.str = prev_state.str;
-      state2.marker = prev_state.marker;
+      state3.str = prev_state.str;
+      state3.marker = prev_state.marker;
     } else {
-      if (pos >= max) return state2;
+      if (pos >= max) return state3;
       let marker = str.charCodeAt(pos);
-      if (marker !== 34 && marker !== 39 && marker !== 40) return state2;
+      if (marker !== 34 && marker !== 39 && marker !== 40) return state3;
       start++;
       pos++;
       if (marker === 40) marker = 41;
-      state2.marker = marker;
+      state3.marker = marker;
     }
     while (pos < max) {
       code3 = str.charCodeAt(pos);
-      if (code3 === state2.marker) {
-        state2.pos = pos + 1;
-        state2.str += unescapeAll(str.slice(start, pos));
-        state2.ok = true;
-        return state2;
-      } else if (code3 === 40 && state2.marker === 41) return state2;
+      if (code3 === state3.marker) {
+        state3.pos = pos + 1;
+        state3.str += unescapeAll(str.slice(start, pos));
+        state3.ok = true;
+        return state3;
+      } else if (code3 === 40 && state3.marker === 41) return state3;
       else if (code3 === 92 && pos + 1 < max) pos++;
       pos++;
     }
-    state2.can_continue = true;
-    state2.str += unescapeAll(str.slice(start, pos));
-    return state2;
+    state3.can_continue = true;
+    state3.str += unescapeAll(str.slice(start, pos));
+    return state3;
   }
   function _typeof(o) {
     "@babel/helpers - typeof";
@@ -4529,24 +4742,24 @@
       writable: true
     }) : e[r] = t2, e;
   }
-  function normalize(state2) {
+  function normalize(state3) {
     let str;
-    str = state2.src.replace(UNNORMALIZED_NEWLINE_RE, "\n");
+    str = state3.src.replace(UNNORMALIZED_NEWLINE_RE, "\n");
     str = str.replace(NULL_RE, "\uFFFD");
-    state2.src = str;
+    state3.src = str;
   }
-  function block(state2) {
+  function block(state3) {
     let token2;
-    if (state2.inlineMode) {
-      token2 = new state2.Token("inline", "", 0);
-      token2.content = state2.src;
+    if (state3.inlineMode) {
+      token2 = new state3.Token("inline", "", 0);
+      token2.content = state3.src;
       token2.map = [0, 1];
       token2.children = [];
-      state2.tokens.push(token2);
-    } else state2.md.block.parse(state2.src, state2.md, state2.env, state2.tokens);
+      state3.tokens.push(token2);
+    } else state3.md.block.parse(state3.src, state3.md, state3.env, state3.tokens);
   }
-  function strip_references(state2) {
-    const tokens = state2.tokens;
+  function strip_references(state3) {
+    const tokens = state3.tokens;
     let last = 0;
     for (let curr = 0; curr < tokens.length; curr++) {
       if (tokens[curr].type === "reference_definition") continue;
@@ -4555,11 +4768,11 @@
     }
     if (tokens.length !== last) tokens.length = last;
   }
-  function inline(state2) {
-    const tokens = state2.tokens;
+  function inline(state3) {
+    const tokens = state3.tokens;
     for (let i = 0, l = tokens.length; i < l; i++) {
       const tok = tokens[i];
-      if (tok.type === "inline") state2.md.inline.parse(tok.content, state2.md, state2.env, tok.children);
+      if (tok.type === "inline") state3.md.inline.parse(tok.content, state3.md, state3.env, tok.children);
     }
   }
   function isLinkOpen$1(str) {
@@ -4568,11 +4781,11 @@
   function isLinkClose$1(str) {
     return /^<\/a\s*>/i.test(str);
   }
-  function linkify$1(state2) {
-    const blockTokens2 = state2.tokens;
-    if (!state2.md.options.linkify) return;
+  function linkify$1(state3) {
+    const blockTokens2 = state3.tokens;
+    if (!state3.md.options.linkify) return;
     for (let j = 0, l = blockTokens2.length; j < l; j++) {
-      if (blockTokens2[j].type !== "inline" || !state2.md.linkify.test(blockTokens2[j].content)) continue;
+      if (blockTokens2[j].type !== "inline" || !state3.md.linkify.test(blockTokens2[j].content)) continue;
       const tokens = blockTokens2[j].children;
       const replacements = [];
       let htmlLinkLevel = 0;
@@ -4588,39 +4801,39 @@
           if (isLinkClose$1(currentToken.content)) htmlLinkLevel++;
         }
         if (htmlLinkLevel > 0) continue;
-        if (currentToken.type === "text" && state2.md.linkify.test(currentToken.content)) {
+        if (currentToken.type === "text" && state3.md.linkify.test(currentToken.content)) {
           const text2 = currentToken.content;
-          let links = state2.md.linkify.match(text2);
+          let links = state3.md.linkify.match(text2);
           const nodes = [];
           let level = currentToken.level;
           let lastPos = 0;
           if (links.length > 0 && links[0].index === 0 && i > 0 && tokens[i - 1].type === "text_special") links = links.slice(1);
           for (let ln = 0; ln < links.length; ln++) {
             const url = links[ln].url;
-            const fullUrl = state2.md.normalizeLink(url);
-            if (!state2.md.validateLink(fullUrl)) continue;
+            const fullUrl = state3.md.normalizeLink(url);
+            if (!state3.md.validateLink(fullUrl)) continue;
             let urlText = links[ln].text;
-            if (!links[ln].schema) urlText = state2.md.normalizeLinkText(`http://${urlText}`).replace(/^http:\/\//, "");
-            else if (links[ln].schema === "mailto:" && !/^mailto:/i.test(urlText)) urlText = state2.md.normalizeLinkText(`mailto:${urlText}`).replace(/^mailto:/, "");
-            else urlText = state2.md.normalizeLinkText(urlText);
+            if (!links[ln].schema) urlText = state3.md.normalizeLinkText(`http://${urlText}`).replace(/^http:\/\//, "");
+            else if (links[ln].schema === "mailto:" && !/^mailto:/i.test(urlText)) urlText = state3.md.normalizeLinkText(`mailto:${urlText}`).replace(/^mailto:/, "");
+            else urlText = state3.md.normalizeLinkText(urlText);
             const pos = links[ln].index;
             if (pos > lastPos) {
-              const token2 = new state2.Token("text", "", 0);
+              const token2 = new state3.Token("text", "", 0);
               token2.content = text2.slice(lastPos, pos);
               token2.level = level;
               nodes.push(token2);
             }
-            const token_o = new state2.Token("link_open", "a", 1);
+            const token_o = new state3.Token("link_open", "a", 1);
             token_o.attrs = [["href", fullUrl]];
             token_o.level = level++;
             token_o.markup = "linkify";
             token_o.info = "auto";
             nodes.push(token_o);
-            const token_t = new state2.Token("text", "", 0);
+            const token_t = new state3.Token("text", "", 0);
             token_t.content = urlText;
             token_t.level = level;
             nodes.push(token_t);
-            const token_c = new state2.Token("link_close", "a", -1);
+            const token_c = new state3.Token("link_close", "a", -1);
             token_c.level = --level;
             token_c.markup = "linkify";
             token_c.info = "auto";
@@ -4628,7 +4841,7 @@
             lastPos = links[ln].lastIndex;
           }
           if (lastPos < text2.length) {
-            const token2 = new state2.Token("text", "", 0);
+            const token2 = new state3.Token("text", "", 0);
             token2.content = text2.slice(lastPos);
             token2.level = level;
             nodes.push(token2);
@@ -4680,13 +4893,13 @@
       if (token2.type === "link_close" && token2.info === "auto") inside_autolink++;
     }
   }
-  function replace(state2) {
+  function replace(state3) {
     let blkIdx;
-    if (!state2.md.options.typographer) return;
-    for (blkIdx = state2.tokens.length - 1; blkIdx >= 0; blkIdx--) {
-      if (state2.tokens[blkIdx].type !== "inline") continue;
-      if (SCOPED_ABBR_TEST_RE.test(state2.tokens[blkIdx].content)) replace_scoped(state2.tokens[blkIdx].children);
-      if (RARE_RE.test(state2.tokens[blkIdx].content)) replace_rare(state2.tokens[blkIdx].children);
+    if (!state3.md.options.typographer) return;
+    for (blkIdx = state3.tokens.length - 1; blkIdx >= 0; blkIdx--) {
+      if (state3.tokens[blkIdx].type !== "inline") continue;
+      if (SCOPED_ABBR_TEST_RE.test(state3.tokens[blkIdx].content)) replace_scoped(state3.tokens[blkIdx].children);
+      if (RARE_RE.test(state3.tokens[blkIdx].content)) replace_rare(state3.tokens[blkIdx].children);
     }
   }
   function truncateStack(stack, heads, length) {
@@ -4714,7 +4927,7 @@
     }
     return result + str.slice(lastPos);
   }
-  function process_inlines(tokens, state2) {
+  function process_inlines(tokens, state3) {
     let j;
     const stack = [];
     const heads = {
@@ -4785,11 +4998,11 @@
             let openQuote;
             let closeQuote;
             if (isSingle) {
-              openQuote = state2.md.options.quotes[2];
-              closeQuote = state2.md.options.quotes[3];
+              openQuote = state3.md.options.quotes[2];
+              closeQuote = state3.md.options.quotes[3];
             } else {
-              openQuote = state2.md.options.quotes[0];
-              closeQuote = state2.md.options.quotes[1];
+              openQuote = state3.md.options.quotes[0];
+              closeQuote = state3.md.options.quotes[1];
             }
             addReplacement(replacements, i, t2.index, closeQuote);
             addReplacement(replacements, item.tokenIdx, item.contentPos, openQuote);
@@ -4816,11 +5029,11 @@
       tokens[idx].content = applyReplacements(tokens[idx].content, replacements[tokenIdx]);
     });
   }
-  function smartquotes(state2) {
-    if (!state2.md.options.typographer) return;
-    for (let blkIdx = state2.tokens.length - 1; blkIdx >= 0; blkIdx--) {
-      if (state2.tokens[blkIdx].type !== "inline" || !QUOTE_TEST_RE.test(state2.tokens[blkIdx].content)) continue;
-      process_inlines(state2.tokens[blkIdx].children, state2);
+  function smartquotes(state3) {
+    if (!state3.md.options.typographer) return;
+    for (let blkIdx = state3.tokens.length - 1; blkIdx >= 0; blkIdx--) {
+      if (state3.tokens[blkIdx].type !== "inline" || !QUOTE_TEST_RE.test(state3.tokens[blkIdx].content)) continue;
+      process_inlines(state3.tokens[blkIdx].children, state3);
     }
   }
   function join_alt(tokens) {
@@ -4834,9 +5047,9 @@
     }
     if (curr !== last) tokens.length = last;
   }
-  function text_join(state2) {
+  function text_join(state3) {
     let curr, last;
-    const blockTokens2 = state2.tokens;
+    const blockTokens2 = state3.tokens;
     const l = blockTokens2.length;
     for (let j = 0; j < l; j++) {
       if (blockTokens2[j].type !== "inline") continue;
@@ -4854,10 +5067,10 @@
       if (curr !== last) tokens.length = last;
     }
   }
-  function getLine(state2, line) {
-    const pos = state2.bMarks[line] + state2.tShift[line];
-    const max = state2.eMarks[line];
-    return state2.src.slice(pos, max);
+  function getLine(state3, line) {
+    const pos = state3.bMarks[line] + state3.tShift[line];
+    const max = state3.eMarks[line];
+    return state3.src.slice(pos, max);
   }
   function escapedSplit(str) {
     const result = [];
@@ -4883,25 +5096,25 @@
     result.push(current5 + str.substring(lastPos));
     return result;
   }
-  function table(state2, startLine, endLine, silent) {
+  function table(state3, startLine, endLine, silent) {
     if (startLine + 2 > endLine) return false;
     let nextLine = startLine + 1;
-    if (state2.sCount[nextLine] < state2.blkIndent) return false;
-    if (state2.sCount[nextLine] - state2.blkIndent >= 4) return false;
-    let pos = state2.bMarks[nextLine] + state2.tShift[nextLine];
-    if (pos >= state2.eMarks[nextLine]) return false;
-    const firstCh = state2.src.charCodeAt(pos++);
+    if (state3.sCount[nextLine] < state3.blkIndent) return false;
+    if (state3.sCount[nextLine] - state3.blkIndent >= 4) return false;
+    let pos = state3.bMarks[nextLine] + state3.tShift[nextLine];
+    if (pos >= state3.eMarks[nextLine]) return false;
+    const firstCh = state3.src.charCodeAt(pos++);
     if (firstCh !== 124 && firstCh !== 45 && firstCh !== 58) return false;
-    if (pos >= state2.eMarks[nextLine]) return false;
-    const secondCh = state2.src.charCodeAt(pos++);
+    if (pos >= state3.eMarks[nextLine]) return false;
+    const secondCh = state3.src.charCodeAt(pos++);
     if (secondCh !== 124 && secondCh !== 45 && secondCh !== 58 && !isSpace(secondCh)) return false;
     if (firstCh === 45 && isSpace(secondCh)) return false;
-    while (pos < state2.eMarks[nextLine]) {
-      const ch = state2.src.charCodeAt(pos);
+    while (pos < state3.eMarks[nextLine]) {
+      const ch = state3.src.charCodeAt(pos);
       if (ch !== 124 && ch !== 45 && ch !== 58 && !isSpace(ch)) return false;
       pos++;
     }
-    let lineText = getLine(state2, startLine + 1);
+    let lineText = getLine(state3, startLine + 1);
     let columns = lineText.split("|");
     const aligns = [];
     for (let i = 0; i < columns.length; i++) {
@@ -4913,114 +5126,114 @@
       else if (t2.charCodeAt(0) === 58) aligns.push("left");
       else aligns.push("");
     }
-    lineText = getLine(state2, startLine).trim();
+    lineText = getLine(state3, startLine).trim();
     if (lineText.indexOf("|") === -1) return false;
-    if (state2.sCount[startLine] - state2.blkIndent >= 4) return false;
+    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
     columns = escapedSplit(lineText);
     if (columns.length && columns[0] === "") columns.shift();
     if (columns.length && columns[columns.length - 1] === "") columns.pop();
     const columnCount = columns.length;
     if (columnCount === 0 || columnCount !== aligns.length) return false;
     if (silent) return true;
-    const oldParentType = state2.parentType;
-    state2.parentType = "table";
-    const terminatorRules = state2.md.block.ruler.getRules("blockquote");
-    const token_to = state2.push("table_open", "table", 1);
+    const oldParentType = state3.parentType;
+    state3.parentType = "table";
+    const terminatorRules = state3.md.block.ruler.getRules("blockquote");
+    const token_to = state3.push("table_open", "table", 1);
     const tableLines = [startLine, 0];
     token_to.map = tableLines;
-    const token_tho = state2.push("thead_open", "thead", 1);
+    const token_tho = state3.push("thead_open", "thead", 1);
     token_tho.map = [startLine, startLine + 1];
-    const token_htro = state2.push("tr_open", "tr", 1);
+    const token_htro = state3.push("tr_open", "tr", 1);
     token_htro.map = [startLine, startLine + 1];
     for (let i = 0; i < columns.length; i++) {
-      const token_ho = state2.push("th_open", "th", 1);
+      const token_ho = state3.push("th_open", "th", 1);
       if (aligns[i]) token_ho.attrs = [["style", `text-align:${aligns[i]}`]];
-      const token_il = state2.push("inline", "", 0);
+      const token_il = state3.push("inline", "", 0);
       token_il.content = columns[i].trim();
       token_il.children = [];
-      state2.push("th_close", "th", -1);
+      state3.push("th_close", "th", -1);
     }
-    state2.push("tr_close", "tr", -1);
-    state2.push("thead_close", "thead", -1);
+    state3.push("tr_close", "tr", -1);
+    state3.push("thead_close", "thead", -1);
     let tbodyLines;
     let autocompletedCells = 0;
     for (nextLine = startLine + 2; nextLine < endLine; nextLine++) {
-      if (state2.sCount[nextLine] < state2.blkIndent) break;
+      if (state3.sCount[nextLine] < state3.blkIndent) break;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state2, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) break;
-      lineText = getLine(state2, nextLine).trim();
+      lineText = getLine(state3, nextLine).trim();
       if (!lineText) break;
-      if (state2.sCount[nextLine] - state2.blkIndent >= 4) break;
+      if (state3.sCount[nextLine] - state3.blkIndent >= 4) break;
       columns = escapedSplit(lineText);
       if (columns.length && columns[0] === "") columns.shift();
       if (columns.length && columns[columns.length - 1] === "") columns.pop();
       autocompletedCells += columnCount - columns.length;
       if (autocompletedCells > MAX_AUTOCOMPLETED_CELLS) break;
       if (nextLine === startLine + 2) {
-        const token_tbo = state2.push("tbody_open", "tbody", 1);
+        const token_tbo = state3.push("tbody_open", "tbody", 1);
         token_tbo.map = tbodyLines = [startLine + 2, 0];
       }
-      const token_tro = state2.push("tr_open", "tr", 1);
+      const token_tro = state3.push("tr_open", "tr", 1);
       token_tro.map = [nextLine, nextLine + 1];
       for (let i = 0; i < columnCount; i++) {
-        const token_tdo = state2.push("td_open", "td", 1);
+        const token_tdo = state3.push("td_open", "td", 1);
         if (aligns[i]) token_tdo.attrs = [["style", `text-align:${aligns[i]}`]];
-        const token_il = state2.push("inline", "", 0);
+        const token_il = state3.push("inline", "", 0);
         token_il.content = columns[i] ? columns[i].trim() : "";
         token_il.children = [];
-        state2.push("td_close", "td", -1);
+        state3.push("td_close", "td", -1);
       }
-      state2.push("tr_close", "tr", -1);
+      state3.push("tr_close", "tr", -1);
     }
     if (tbodyLines) {
-      state2.push("tbody_close", "tbody", -1);
+      state3.push("tbody_close", "tbody", -1);
       tbodyLines[1] = nextLine;
     }
-    state2.push("table_close", "table", -1);
+    state3.push("table_close", "table", -1);
     tableLines[1] = nextLine;
-    state2.parentType = oldParentType;
-    state2.line = nextLine;
+    state3.parentType = oldParentType;
+    state3.line = nextLine;
     return true;
   }
-  function code(state2, startLine, endLine) {
-    if (state2.sCount[startLine] - state2.blkIndent < 4) return false;
+  function code(state3, startLine, endLine) {
+    if (state3.sCount[startLine] - state3.blkIndent < 4) return false;
     let nextLine = startLine + 1;
     let last = nextLine;
     while (nextLine < endLine) {
-      if (state2.isEmpty(nextLine)) {
+      if (state3.isEmpty(nextLine)) {
         nextLine++;
         continue;
       }
-      if (state2.sCount[nextLine] - state2.blkIndent >= 4) {
+      if (state3.sCount[nextLine] - state3.blkIndent >= 4) {
         nextLine++;
         last = nextLine;
         continue;
       }
       break;
     }
-    state2.line = last;
-    const token2 = state2.push("code_block", "code", 0);
-    token2.content = state2.getLines(startLine, last, 4 + state2.blkIndent, false) + "\n";
-    token2.map = [startLine, state2.line];
+    state3.line = last;
+    const token2 = state3.push("code_block", "code", 0);
+    token2.content = state3.getLines(startLine, last, 4 + state3.blkIndent, false) + "\n";
+    token2.map = [startLine, state3.line];
     return true;
   }
-  function fence(state2, startLine, endLine, silent) {
-    let pos = state2.bMarks[startLine] + state2.tShift[startLine];
-    let max = state2.eMarks[startLine];
-    if (state2.sCount[startLine] - state2.blkIndent >= 4) return false;
+  function fence(state3, startLine, endLine, silent) {
+    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
+    let max = state3.eMarks[startLine];
+    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
     if (pos + 3 > max) return false;
-    const marker = state2.src.charCodeAt(pos);
+    const marker = state3.src.charCodeAt(pos);
     if (marker !== 126 && marker !== 96) return false;
     let mem = pos;
-    pos = state2.skipChars(pos, marker);
+    pos = state3.skipChars(pos, marker);
     let len = pos - mem;
     if (len < 3) return false;
-    const markup = state2.src.slice(mem, pos);
-    const params2 = state2.src.slice(pos, max);
+    const markup = state3.src.slice(mem, pos);
+    const params2 = state3.src.slice(pos, max);
     if (marker === 96) {
       if (params2.indexOf(String.fromCharCode(marker)) >= 0) return false;
     }
@@ -5030,168 +5243,168 @@
     for (; ; ) {
       nextLine++;
       if (nextLine >= endLine) break;
-      pos = mem = state2.bMarks[nextLine] + state2.tShift[nextLine];
-      max = state2.eMarks[nextLine];
-      if (pos < max && state2.sCount[nextLine] < state2.blkIndent) break;
-      if (state2.src.charCodeAt(pos) !== marker) continue;
-      if (state2.sCount[nextLine] - state2.blkIndent >= 4) continue;
-      pos = state2.skipChars(pos, marker);
+      pos = mem = state3.bMarks[nextLine] + state3.tShift[nextLine];
+      max = state3.eMarks[nextLine];
+      if (pos < max && state3.sCount[nextLine] < state3.blkIndent) break;
+      if (state3.src.charCodeAt(pos) !== marker) continue;
+      if (state3.sCount[nextLine] - state3.blkIndent >= 4) continue;
+      pos = state3.skipChars(pos, marker);
       if (pos - mem < len) continue;
-      pos = state2.skipSpaces(pos);
+      pos = state3.skipSpaces(pos);
       if (pos < max) continue;
       haveEndMarker = true;
       break;
     }
-    len = state2.sCount[startLine];
-    state2.line = nextLine + (haveEndMarker ? 1 : 0);
-    const token2 = state2.push("fence", "code", 0);
+    len = state3.sCount[startLine];
+    state3.line = nextLine + (haveEndMarker ? 1 : 0);
+    const token2 = state3.push("fence", "code", 0);
     token2.info = params2;
-    token2.content = state2.getLines(startLine + 1, nextLine, len, true);
+    token2.content = state3.getLines(startLine + 1, nextLine, len, true);
     token2.markup = markup;
-    token2.map = [startLine, state2.line];
+    token2.map = [startLine, state3.line];
     return true;
   }
-  function blockquote(state2, startLine, endLine, silent) {
-    let pos = state2.bMarks[startLine] + state2.tShift[startLine];
-    let max = state2.eMarks[startLine];
-    const oldLineMax = state2.lineMax;
-    if (state2.sCount[startLine] - state2.blkIndent >= 4) return false;
-    if (state2.src.charCodeAt(pos) !== 62) return false;
+  function blockquote(state3, startLine, endLine, silent) {
+    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
+    let max = state3.eMarks[startLine];
+    const oldLineMax = state3.lineMax;
+    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
+    if (state3.src.charCodeAt(pos) !== 62) return false;
     if (silent) return true;
     const oldBMarks = [];
     const oldBSCount = [];
     const oldSCount = [];
     const oldTShift = [];
-    const terminatorRules = state2.md.block.ruler.getRules("blockquote");
-    const oldParentType = state2.parentType;
-    state2.parentType = "blockquote";
+    const terminatorRules = state3.md.block.ruler.getRules("blockquote");
+    const oldParentType = state3.parentType;
+    state3.parentType = "blockquote";
     let lastLineEmpty = false;
     let nextLine;
     for (nextLine = startLine; nextLine < endLine; nextLine++) {
-      const isOutdented = state2.sCount[nextLine] < state2.blkIndent;
-      pos = state2.bMarks[nextLine] + state2.tShift[nextLine];
-      max = state2.eMarks[nextLine];
+      const isOutdented = state3.sCount[nextLine] < state3.blkIndent;
+      pos = state3.bMarks[nextLine] + state3.tShift[nextLine];
+      max = state3.eMarks[nextLine];
       if (pos >= max) break;
-      if (state2.src.charCodeAt(pos++) === 62 && !isOutdented) {
-        let initial = state2.sCount[nextLine] + 1;
+      if (state3.src.charCodeAt(pos++) === 62 && !isOutdented) {
+        let initial = state3.sCount[nextLine] + 1;
         let spaceAfterMarker;
         let adjustTab;
-        if (state2.src.charCodeAt(pos) === 32) {
+        if (state3.src.charCodeAt(pos) === 32) {
           pos++;
           initial++;
           adjustTab = false;
           spaceAfterMarker = true;
-        } else if (state2.src.charCodeAt(pos) === 9) {
+        } else if (state3.src.charCodeAt(pos) === 9) {
           spaceAfterMarker = true;
-          if ((state2.bsCount[nextLine] + initial) % 4 === 3) {
+          if ((state3.bsCount[nextLine] + initial) % 4 === 3) {
             pos++;
             initial++;
             adjustTab = false;
           } else adjustTab = true;
         } else spaceAfterMarker = false;
         let offset = initial;
-        oldBMarks.push(state2.bMarks[nextLine]);
-        state2.bMarks[nextLine] = pos;
+        oldBMarks.push(state3.bMarks[nextLine]);
+        state3.bMarks[nextLine] = pos;
         while (pos < max) {
-          const ch = state2.src.charCodeAt(pos);
-          if (isSpace(ch)) if (ch === 9) offset += 4 - (offset + state2.bsCount[nextLine] + (adjustTab ? 1 : 0)) % 4;
+          const ch = state3.src.charCodeAt(pos);
+          if (isSpace(ch)) if (ch === 9) offset += 4 - (offset + state3.bsCount[nextLine] + (adjustTab ? 1 : 0)) % 4;
           else offset++;
           else break;
           pos++;
         }
         lastLineEmpty = pos >= max;
-        oldBSCount.push(state2.bsCount[nextLine]);
-        state2.bsCount[nextLine] = state2.sCount[nextLine] + 1 + (spaceAfterMarker ? 1 : 0);
-        oldSCount.push(state2.sCount[nextLine]);
-        state2.sCount[nextLine] = offset - initial;
-        oldTShift.push(state2.tShift[nextLine]);
-        state2.tShift[nextLine] = pos - state2.bMarks[nextLine];
+        oldBSCount.push(state3.bsCount[nextLine]);
+        state3.bsCount[nextLine] = state3.sCount[nextLine] + 1 + (spaceAfterMarker ? 1 : 0);
+        oldSCount.push(state3.sCount[nextLine]);
+        state3.sCount[nextLine] = offset - initial;
+        oldTShift.push(state3.tShift[nextLine]);
+        state3.tShift[nextLine] = pos - state3.bMarks[nextLine];
         continue;
       }
       if (lastLineEmpty) break;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state2, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) {
-        state2.lineMax = nextLine;
-        if (state2.blkIndent !== 0) {
-          oldBMarks.push(state2.bMarks[nextLine]);
-          oldBSCount.push(state2.bsCount[nextLine]);
-          oldTShift.push(state2.tShift[nextLine]);
-          oldSCount.push(state2.sCount[nextLine]);
-          state2.sCount[nextLine] -= state2.blkIndent;
+        state3.lineMax = nextLine;
+        if (state3.blkIndent !== 0) {
+          oldBMarks.push(state3.bMarks[nextLine]);
+          oldBSCount.push(state3.bsCount[nextLine]);
+          oldTShift.push(state3.tShift[nextLine]);
+          oldSCount.push(state3.sCount[nextLine]);
+          state3.sCount[nextLine] -= state3.blkIndent;
         }
         break;
       }
-      oldBMarks.push(state2.bMarks[nextLine]);
-      oldBSCount.push(state2.bsCount[nextLine]);
-      oldTShift.push(state2.tShift[nextLine]);
-      oldSCount.push(state2.sCount[nextLine]);
-      state2.sCount[nextLine] = -1;
+      oldBMarks.push(state3.bMarks[nextLine]);
+      oldBSCount.push(state3.bsCount[nextLine]);
+      oldTShift.push(state3.tShift[nextLine]);
+      oldSCount.push(state3.sCount[nextLine]);
+      state3.sCount[nextLine] = -1;
     }
-    const oldIndent = state2.blkIndent;
-    state2.blkIndent = 0;
-    const token_o = state2.push("blockquote_open", "blockquote", 1);
+    const oldIndent = state3.blkIndent;
+    state3.blkIndent = 0;
+    const token_o = state3.push("blockquote_open", "blockquote", 1);
     token_o.markup = ">";
     const lines = [startLine, 0];
     token_o.map = lines;
-    state2.md.block.tokenize(state2, startLine, nextLine);
-    const token_c = state2.push("blockquote_close", "blockquote", -1);
+    state3.md.block.tokenize(state3, startLine, nextLine);
+    const token_c = state3.push("blockquote_close", "blockquote", -1);
     token_c.markup = ">";
-    state2.lineMax = oldLineMax;
-    state2.parentType = oldParentType;
-    lines[1] = state2.line;
+    state3.lineMax = oldLineMax;
+    state3.parentType = oldParentType;
+    lines[1] = state3.line;
     for (let i = 0; i < oldTShift.length; i++) {
-      state2.bMarks[i + startLine] = oldBMarks[i];
-      state2.tShift[i + startLine] = oldTShift[i];
-      state2.sCount[i + startLine] = oldSCount[i];
-      state2.bsCount[i + startLine] = oldBSCount[i];
+      state3.bMarks[i + startLine] = oldBMarks[i];
+      state3.tShift[i + startLine] = oldTShift[i];
+      state3.sCount[i + startLine] = oldSCount[i];
+      state3.bsCount[i + startLine] = oldBSCount[i];
     }
-    state2.blkIndent = oldIndent;
+    state3.blkIndent = oldIndent;
     return true;
   }
-  function hr(state2, startLine, endLine, silent) {
-    const max = state2.eMarks[startLine];
-    if (state2.sCount[startLine] - state2.blkIndent >= 4) return false;
-    let pos = state2.bMarks[startLine] + state2.tShift[startLine];
-    const marker = state2.src.charCodeAt(pos++);
+  function hr(state3, startLine, endLine, silent) {
+    const max = state3.eMarks[startLine];
+    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
+    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
+    const marker = state3.src.charCodeAt(pos++);
     if (marker !== 42 && marker !== 45 && marker !== 95) return false;
     let cnt = 1;
     while (pos < max) {
-      const ch = state2.src.charCodeAt(pos++);
+      const ch = state3.src.charCodeAt(pos++);
       if (ch !== marker && !isSpace(ch)) return false;
       if (ch === marker) cnt++;
     }
     if (cnt < 3) return false;
     if (silent) return true;
-    state2.line = startLine + 1;
-    const token2 = state2.push("hr", "hr", 0);
-    token2.map = [startLine, state2.line];
+    state3.line = startLine + 1;
+    const token2 = state3.push("hr", "hr", 0);
+    token2.map = [startLine, state3.line];
     token2.markup = Array(cnt + 1).join(String.fromCharCode(marker));
     return true;
   }
-  function skipBulletListMarker(state2, startLine) {
-    const max = state2.eMarks[startLine];
-    let pos = state2.bMarks[startLine] + state2.tShift[startLine];
-    const marker = state2.src.charCodeAt(pos++);
+  function skipBulletListMarker(state3, startLine) {
+    const max = state3.eMarks[startLine];
+    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
+    const marker = state3.src.charCodeAt(pos++);
     if (marker !== 42 && marker !== 45 && marker !== 43) return -1;
     if (pos < max) {
-      if (!isSpace(state2.src.charCodeAt(pos))) return -1;
+      if (!isSpace(state3.src.charCodeAt(pos))) return -1;
     }
     return pos;
   }
-  function skipOrderedListMarker(state2, startLine) {
-    const start = state2.bMarks[startLine] + state2.tShift[startLine];
-    const max = state2.eMarks[startLine];
+  function skipOrderedListMarker(state3, startLine) {
+    const start = state3.bMarks[startLine] + state3.tShift[startLine];
+    const max = state3.eMarks[startLine];
     let pos = start;
     if (pos + 1 >= max) return -1;
-    let ch = state2.src.charCodeAt(pos++);
+    let ch = state3.src.charCodeAt(pos++);
     if (ch < 48 || ch > 57) return -1;
     for (; ; ) {
       if (pos >= max) return -1;
-      ch = state2.src.charCodeAt(pos++);
+      ch = state3.src.charCodeAt(pos++);
       if (ch >= 48 && ch <= 57) {
         if (pos - start >= 10) return -1;
         continue;
@@ -5200,64 +5413,64 @@
       return -1;
     }
     if (pos < max) {
-      ch = state2.src.charCodeAt(pos);
+      ch = state3.src.charCodeAt(pos);
       if (!isSpace(ch)) return -1;
     }
     return pos;
   }
-  function markTightParagraphs(state2, idx) {
-    const level = state2.level + 2;
-    for (let i = idx + 2, l = state2.tokens.length - 2; i < l; i++) if (state2.tokens[i].level === level && state2.tokens[i].type === "paragraph_open") {
-      state2.tokens[i + 2].hidden = true;
-      state2.tokens[i].hidden = true;
+  function markTightParagraphs(state3, idx) {
+    const level = state3.level + 2;
+    for (let i = idx + 2, l = state3.tokens.length - 2; i < l; i++) if (state3.tokens[i].level === level && state3.tokens[i].type === "paragraph_open") {
+      state3.tokens[i + 2].hidden = true;
+      state3.tokens[i].hidden = true;
       i += 2;
     }
   }
-  function list(state2, startLine, endLine, silent) {
+  function list(state3, startLine, endLine, silent) {
     let max, pos, start, token2;
     let nextLine = startLine;
     let tight = true;
-    if (state2.sCount[nextLine] - state2.blkIndent >= 4) return false;
-    if (state2.listIndent >= 0 && state2.sCount[nextLine] - state2.listIndent >= 4 && state2.sCount[nextLine] < state2.blkIndent) return false;
+    if (state3.sCount[nextLine] - state3.blkIndent >= 4) return false;
+    if (state3.listIndent >= 0 && state3.sCount[nextLine] - state3.listIndent >= 4 && state3.sCount[nextLine] < state3.blkIndent) return false;
     let isTerminatingParagraph = false;
-    if (silent && state2.parentType === "paragraph") {
-      if (state2.sCount[nextLine] >= state2.blkIndent) isTerminatingParagraph = true;
+    if (silent && state3.parentType === "paragraph") {
+      if (state3.sCount[nextLine] >= state3.blkIndent) isTerminatingParagraph = true;
     }
     let isOrdered;
     let markerValue;
     let posAfterMarker;
-    if ((posAfterMarker = skipOrderedListMarker(state2, nextLine)) >= 0) {
+    if ((posAfterMarker = skipOrderedListMarker(state3, nextLine)) >= 0) {
       isOrdered = true;
-      start = state2.bMarks[nextLine] + state2.tShift[nextLine];
-      markerValue = Number(state2.src.slice(start, posAfterMarker - 1));
+      start = state3.bMarks[nextLine] + state3.tShift[nextLine];
+      markerValue = Number(state3.src.slice(start, posAfterMarker - 1));
       if (isTerminatingParagraph && markerValue !== 1) return false;
-    } else if ((posAfterMarker = skipBulletListMarker(state2, nextLine)) >= 0) isOrdered = false;
+    } else if ((posAfterMarker = skipBulletListMarker(state3, nextLine)) >= 0) isOrdered = false;
     else return false;
     if (isTerminatingParagraph) {
-      if (state2.skipSpaces(posAfterMarker) >= state2.eMarks[nextLine]) return false;
+      if (state3.skipSpaces(posAfterMarker) >= state3.eMarks[nextLine]) return false;
     }
     if (silent) return true;
-    const markerCharCode = state2.src.charCodeAt(posAfterMarker - 1);
-    const listTokIdx = state2.tokens.length;
+    const markerCharCode = state3.src.charCodeAt(posAfterMarker - 1);
+    const listTokIdx = state3.tokens.length;
     if (isOrdered) {
-      token2 = state2.push("ordered_list_open", "ol", 1);
+      token2 = state3.push("ordered_list_open", "ol", 1);
       if (markerValue !== 1) token2.attrs = [["start", markerValue]];
-    } else token2 = state2.push("bullet_list_open", "ul", 1);
+    } else token2 = state3.push("bullet_list_open", "ul", 1);
     const listLines = [nextLine, 0];
     token2.map = listLines;
     token2.markup = String.fromCharCode(markerCharCode);
     let prevEmptyEnd = false;
-    const terminatorRules = state2.md.block.ruler.getRules("list");
-    const oldParentType = state2.parentType;
-    state2.parentType = "list";
+    const terminatorRules = state3.md.block.ruler.getRules("list");
+    const oldParentType = state3.parentType;
+    state3.parentType = "list";
     while (nextLine < endLine) {
       pos = posAfterMarker;
-      max = state2.eMarks[nextLine];
-      const initial = state2.sCount[nextLine] + posAfterMarker - (state2.bMarks[nextLine] + state2.tShift[nextLine]);
+      max = state3.eMarks[nextLine];
+      const initial = state3.sCount[nextLine] + posAfterMarker - (state3.bMarks[nextLine] + state3.tShift[nextLine]);
       let offset = initial;
       while (pos < max) {
-        const ch = state2.src.charCodeAt(pos);
-        if (ch === 9) offset += 4 - (offset + state2.bsCount[nextLine]) % 4;
+        const ch = state3.src.charCodeAt(pos);
+        if (ch === 9) offset += 4 - (offset + state3.bsCount[nextLine]) % 4;
         else if (ch === 32) offset++;
         else break;
         pos++;
@@ -5268,90 +5481,90 @@
       else indentAfterMarker = offset - initial;
       if (indentAfterMarker > 4) indentAfterMarker = 1;
       const indent = initial + indentAfterMarker;
-      token2 = state2.push("list_item_open", "li", 1);
+      token2 = state3.push("list_item_open", "li", 1);
       token2.markup = String.fromCharCode(markerCharCode);
       const itemLines = [nextLine, 0];
       token2.map = itemLines;
-      if (isOrdered) token2.info = state2.src.slice(start, posAfterMarker - 1);
-      const oldTight = state2.tight;
-      const oldTShift = state2.tShift[nextLine];
-      const oldSCount = state2.sCount[nextLine];
-      const oldListIndent = state2.listIndent;
-      state2.listIndent = state2.blkIndent;
-      state2.blkIndent = indent;
-      state2.tight = true;
-      state2.tShift[nextLine] = contentStart - state2.bMarks[nextLine];
-      state2.sCount[nextLine] = offset;
-      if (contentStart >= max && state2.isEmpty(nextLine + 1)) state2.line = Math.min(state2.line + 2, endLine);
-      else state2.md.block.tokenize(state2, nextLine, endLine);
-      if (!state2.tight || prevEmptyEnd) tight = false;
-      prevEmptyEnd = state2.line - nextLine > 1 && state2.isEmpty(state2.line - 1);
-      state2.blkIndent = state2.listIndent;
-      state2.listIndent = oldListIndent;
-      state2.tShift[nextLine] = oldTShift;
-      state2.sCount[nextLine] = oldSCount;
-      state2.tight = oldTight;
-      token2 = state2.push("list_item_close", "li", -1);
+      if (isOrdered) token2.info = state3.src.slice(start, posAfterMarker - 1);
+      const oldTight = state3.tight;
+      const oldTShift = state3.tShift[nextLine];
+      const oldSCount = state3.sCount[nextLine];
+      const oldListIndent = state3.listIndent;
+      state3.listIndent = state3.blkIndent;
+      state3.blkIndent = indent;
+      state3.tight = true;
+      state3.tShift[nextLine] = contentStart - state3.bMarks[nextLine];
+      state3.sCount[nextLine] = offset;
+      if (contentStart >= max && state3.isEmpty(nextLine + 1)) state3.line = Math.min(state3.line + 2, endLine);
+      else state3.md.block.tokenize(state3, nextLine, endLine);
+      if (!state3.tight || prevEmptyEnd) tight = false;
+      prevEmptyEnd = state3.line - nextLine > 1 && state3.isEmpty(state3.line - 1);
+      state3.blkIndent = state3.listIndent;
+      state3.listIndent = oldListIndent;
+      state3.tShift[nextLine] = oldTShift;
+      state3.sCount[nextLine] = oldSCount;
+      state3.tight = oldTight;
+      token2 = state3.push("list_item_close", "li", -1);
       token2.markup = String.fromCharCode(markerCharCode);
-      nextLine = state2.line;
+      nextLine = state3.line;
       itemLines[1] = nextLine;
       if (nextLine >= endLine) break;
-      if (state2.sCount[nextLine] < state2.blkIndent) break;
-      if (state2.sCount[nextLine] - state2.blkIndent >= 4) break;
+      if (state3.sCount[nextLine] < state3.blkIndent) break;
+      if (state3.sCount[nextLine] - state3.blkIndent >= 4) break;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state2, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) break;
       if (isOrdered) {
-        posAfterMarker = skipOrderedListMarker(state2, nextLine);
+        posAfterMarker = skipOrderedListMarker(state3, nextLine);
         if (posAfterMarker < 0) break;
-        start = state2.bMarks[nextLine] + state2.tShift[nextLine];
+        start = state3.bMarks[nextLine] + state3.tShift[nextLine];
       } else {
-        posAfterMarker = skipBulletListMarker(state2, nextLine);
+        posAfterMarker = skipBulletListMarker(state3, nextLine);
         if (posAfterMarker < 0) break;
       }
-      if (markerCharCode !== state2.src.charCodeAt(posAfterMarker - 1)) break;
+      if (markerCharCode !== state3.src.charCodeAt(posAfterMarker - 1)) break;
     }
-    if (isOrdered) token2 = state2.push("ordered_list_close", "ol", -1);
-    else token2 = state2.push("bullet_list_close", "ul", -1);
+    if (isOrdered) token2 = state3.push("ordered_list_close", "ol", -1);
+    else token2 = state3.push("bullet_list_close", "ul", -1);
     token2.markup = String.fromCharCode(markerCharCode);
     listLines[1] = nextLine;
-    state2.line = nextLine;
-    state2.parentType = oldParentType;
-    if (tight) markTightParagraphs(state2, listTokIdx);
+    state3.line = nextLine;
+    state3.parentType = oldParentType;
+    if (tight) markTightParagraphs(state3, listTokIdx);
     return true;
   }
-  function reference(state2, startLine, _endLine, silent) {
-    let pos = state2.bMarks[startLine] + state2.tShift[startLine];
-    let max = state2.eMarks[startLine];
+  function reference(state3, startLine, _endLine, silent) {
+    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
+    let max = state3.eMarks[startLine];
     let nextLine = startLine + 1;
-    if (state2.sCount[startLine] - state2.blkIndent >= 4) return false;
-    if (state2.src.charCodeAt(pos) !== 91) return false;
+    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
+    if (state3.src.charCodeAt(pos) !== 91) return false;
     function getNextLine(nextLine2) {
-      const endLine = state2.lineMax;
-      if (nextLine2 >= endLine || state2.isEmpty(nextLine2)) return null;
+      const endLine = state3.lineMax;
+      if (nextLine2 >= endLine || state3.isEmpty(nextLine2)) return null;
       let isContinuation = false;
-      if (state2.sCount[nextLine2] - state2.blkIndent > 3) isContinuation = true;
-      if (state2.sCount[nextLine2] < 0) isContinuation = true;
+      if (state3.sCount[nextLine2] - state3.blkIndent > 3) isContinuation = true;
+      if (state3.sCount[nextLine2] < 0) isContinuation = true;
       if (!isContinuation) {
-        const terminatorRules = state2.md.block.ruler.getRules("reference");
-        const oldParentType = state2.parentType;
-        state2.parentType = "reference";
+        const terminatorRules = state3.md.block.ruler.getRules("reference");
+        const oldParentType = state3.parentType;
+        state3.parentType = "reference";
         let terminate = false;
-        for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state2, nextLine2, endLine, true)) {
+        for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine2, endLine, true)) {
           terminate = true;
           break;
         }
-        state2.parentType = oldParentType;
+        state3.parentType = oldParentType;
         if (terminate) return null;
       }
-      const pos2 = state2.bMarks[nextLine2] + state2.tShift[nextLine2];
-      const max2 = state2.eMarks[nextLine2];
-      return state2.src.slice(pos2, max2 + 1);
+      const pos2 = state3.bMarks[nextLine2] + state3.tShift[nextLine2];
+      const max2 = state3.eMarks[nextLine2];
+      return state3.src.slice(pos2, max2 + 1);
     }
-    let str = state2.src.slice(pos, max + 1);
+    let str = state3.src.slice(pos, max + 1);
     max = str.length;
     let labelEnd = -1;
     for (pos = 1; pos < max; pos++) {
@@ -5392,10 +5605,10 @@
       } else if (isSpace(ch)) {
       } else break;
     }
-    const destRes = state2.md.helpers.parseLinkDestination(str, pos, max);
+    const destRes = state3.md.helpers.parseLinkDestination(str, pos, max);
     if (!destRes.ok) return false;
-    const href = state2.md.normalizeLink(destRes.str);
-    if (!state2.md.validateLink(href)) return false;
+    const href = state3.md.normalizeLink(destRes.str);
+    if (!state3.md.validateLink(href)) return false;
     pos = destRes.pos;
     const destEndPos = pos;
     const destEndLineNo = nextLine;
@@ -5412,7 +5625,7 @@
       } else if (isSpace(ch)) {
       } else break;
     }
-    let titleRes = state2.md.helpers.parseLinkTitle(str, pos, max);
+    let titleRes = state3.md.helpers.parseLinkTitle(str, pos, max);
     while (titleRes.can_continue) {
       const lineContent = getNextLine(nextLine);
       if (lineContent === null) break;
@@ -5420,7 +5633,7 @@
       pos = max;
       max = str.length;
       nextLine++;
-      titleRes = state2.md.helpers.parseLinkTitle(str, pos, max, titleRes);
+      titleRes = state3.md.helpers.parseLinkTitle(str, pos, max, titleRes);
     }
     let title;
     if (pos < max && start !== pos && titleRes.ok) {
@@ -5450,27 +5663,27 @@
     const label2 = normalizeReference(str.slice(1, labelEnd));
     if (!label2) return false;
     if (silent) return true;
-    if (typeof state2.env.references === "undefined") state2.env.references = {};
-    if (typeof state2.env.references[label2] === "undefined") state2.env.references[label2] = {
+    if (typeof state3.env.references === "undefined") state3.env.references = {};
+    if (typeof state3.env.references[label2] === "undefined") state3.env.references[label2] = {
       title,
       href
     };
-    const token2 = state2.push("reference_definition", "", 0);
+    const token2 = state3.push("reference_definition", "", 0);
     token2.map = [startLine, nextLine];
     token2.hidden = true;
     const meta = /* @__PURE__ */ Object.create(null);
     meta.label = label2;
     token2.meta = meta;
-    state2.line = nextLine;
+    state3.line = nextLine;
     return true;
   }
-  function html_block(state2, startLine, endLine, silent) {
-    let pos = state2.bMarks[startLine] + state2.tShift[startLine];
-    let max = state2.eMarks[startLine];
-    if (state2.sCount[startLine] - state2.blkIndent >= 4) return false;
-    if (!state2.md.options.html) return false;
-    if (state2.src.charCodeAt(pos) !== 60) return false;
-    let lineText = state2.src.slice(pos, max);
+  function html_block(state3, startLine, endLine, silent) {
+    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
+    let max = state3.eMarks[startLine];
+    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
+    if (!state3.md.options.html) return false;
+    if (state3.src.charCodeAt(pos) !== 60) return false;
+    let lineText = state3.src.slice(pos, max);
     let i = 0;
     for (; i < HTML_SEQUENCES.length; i++) if (HTML_SEQUENCES[i][0].test(lineText)) break;
     if (i === HTML_SEQUENCES.length) return false;
@@ -5478,70 +5691,70 @@
     let nextLine = startLine + 1;
     const endsOnBlankLine = HTML_SEQUENCES[i][1].test("");
     if (!HTML_SEQUENCES[i][1].test(lineText)) for (; nextLine < endLine; nextLine++) {
-      if (state2.sCount[nextLine] < state2.blkIndent) {
-        if (endsOnBlankLine || !state2.isEmpty(nextLine)) break;
+      if (state3.sCount[nextLine] < state3.blkIndent) {
+        if (endsOnBlankLine || !state3.isEmpty(nextLine)) break;
       }
-      pos = state2.bMarks[nextLine] + state2.tShift[nextLine];
-      max = state2.eMarks[nextLine];
-      lineText = state2.src.slice(pos, max);
+      pos = state3.bMarks[nextLine] + state3.tShift[nextLine];
+      max = state3.eMarks[nextLine];
+      lineText = state3.src.slice(pos, max);
       if (HTML_SEQUENCES[i][1].test(lineText)) {
         if (lineText.length !== 0) nextLine++;
         break;
       }
     }
-    state2.line = nextLine;
-    const token2 = state2.push("html_block", "", 0);
+    state3.line = nextLine;
+    const token2 = state3.push("html_block", "", 0);
     token2.map = [startLine, nextLine];
-    token2.content = state2.getLines(startLine, nextLine, state2.blkIndent, true);
+    token2.content = state3.getLines(startLine, nextLine, state3.blkIndent, true);
     return true;
   }
-  function heading(state2, startLine, endLine, silent) {
-    let pos = state2.bMarks[startLine] + state2.tShift[startLine];
-    let max = state2.eMarks[startLine];
-    if (state2.sCount[startLine] - state2.blkIndent >= 4) return false;
-    let ch = state2.src.charCodeAt(pos);
+  function heading(state3, startLine, endLine, silent) {
+    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
+    let max = state3.eMarks[startLine];
+    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
+    let ch = state3.src.charCodeAt(pos);
     if (ch !== 35 || pos >= max) return false;
     let level = 1;
-    ch = state2.src.charCodeAt(++pos);
+    ch = state3.src.charCodeAt(++pos);
     while (ch === 35 && pos < max && level <= 6) {
       level++;
-      ch = state2.src.charCodeAt(++pos);
+      ch = state3.src.charCodeAt(++pos);
     }
     if (level > 6 || pos < max && !isSpace(ch)) return false;
     if (silent) return true;
-    max = state2.skipSpacesBack(max, pos);
-    const tmp = state2.skipCharsBack(max, 35, pos);
-    if (tmp > pos && isSpace(state2.src.charCodeAt(tmp - 1))) max = tmp;
-    state2.line = startLine + 1;
-    const token_o = state2.push("heading_open", `h${level}`, 1);
+    max = state3.skipSpacesBack(max, pos);
+    const tmp = state3.skipCharsBack(max, 35, pos);
+    if (tmp > pos && isSpace(state3.src.charCodeAt(tmp - 1))) max = tmp;
+    state3.line = startLine + 1;
+    const token_o = state3.push("heading_open", `h${level}`, 1);
     token_o.markup = "########".slice(0, level);
-    token_o.map = [startLine, state2.line];
-    const token_i = state2.push("inline", "", 0);
-    token_i.content = asciiTrim(state2.src.slice(pos, max));
-    token_i.map = [startLine, state2.line];
+    token_o.map = [startLine, state3.line];
+    const token_i = state3.push("inline", "", 0);
+    token_i.content = asciiTrim(state3.src.slice(pos, max));
+    token_i.map = [startLine, state3.line];
     token_i.children = [];
-    const token_c = state2.push("heading_close", `h${level}`, -1);
+    const token_c = state3.push("heading_close", `h${level}`, -1);
     token_c.markup = "########".slice(0, level);
     return true;
   }
-  function lheading(state2, startLine, endLine) {
-    const terminatorRules = state2.md.block.ruler.getRules("paragraph");
-    if (state2.sCount[startLine] - state2.blkIndent >= 4) return false;
-    const oldParentType = state2.parentType;
-    state2.parentType = "paragraph";
+  function lheading(state3, startLine, endLine) {
+    const terminatorRules = state3.md.block.ruler.getRules("paragraph");
+    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
+    const oldParentType = state3.parentType;
+    state3.parentType = "paragraph";
     let level = 0;
     let marker;
     let nextLine = startLine + 1;
-    for (; nextLine < endLine && !state2.isEmpty(nextLine); nextLine++) {
-      if (state2.sCount[nextLine] - state2.blkIndent > 3) continue;
-      if (state2.sCount[nextLine] >= state2.blkIndent) {
-        let pos = state2.bMarks[nextLine] + state2.tShift[nextLine];
-        const max = state2.eMarks[nextLine];
+    for (; nextLine < endLine && !state3.isEmpty(nextLine); nextLine++) {
+      if (state3.sCount[nextLine] - state3.blkIndent > 3) continue;
+      if (state3.sCount[nextLine] >= state3.blkIndent) {
+        let pos = state3.bMarks[nextLine] + state3.tShift[nextLine];
+        const max = state3.eMarks[nextLine];
         if (pos < max) {
-          marker = state2.src.charCodeAt(pos);
+          marker = state3.src.charCodeAt(pos);
           if (marker === 45 || marker === 61) {
-            pos = state2.skipChars(pos, marker);
-            pos = state2.skipSpaces(pos);
+            pos = state3.skipChars(pos, marker);
+            pos = state3.skipSpaces(pos);
             if (pos >= max) {
               level = marker === 61 ? 1 : 2;
               break;
@@ -5549,57 +5762,57 @@
           }
         }
       }
-      if (state2.sCount[nextLine] < 0) continue;
+      if (state3.sCount[nextLine] < 0) continue;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state2, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) break;
     }
     if (!level) {
-      state2.parentType = oldParentType;
+      state3.parentType = oldParentType;
       return false;
     }
-    const content = asciiTrim(state2.getLines(startLine, nextLine, state2.blkIndent, false));
-    state2.line = nextLine + 1;
-    const token_o = state2.push("heading_open", `h${level}`, 1);
+    const content = asciiTrim(state3.getLines(startLine, nextLine, state3.blkIndent, false));
+    state3.line = nextLine + 1;
+    const token_o = state3.push("heading_open", `h${level}`, 1);
     token_o.markup = String.fromCharCode(marker);
-    token_o.map = [startLine, state2.line];
-    const token_i = state2.push("inline", "", 0);
+    token_o.map = [startLine, state3.line];
+    const token_i = state3.push("inline", "", 0);
     token_i.content = content;
-    token_i.map = [startLine, state2.line - 1];
+    token_i.map = [startLine, state3.line - 1];
     token_i.children = [];
-    const token_c = state2.push("heading_close", `h${level}`, -1);
+    const token_c = state3.push("heading_close", `h${level}`, -1);
     token_c.markup = String.fromCharCode(marker);
-    state2.parentType = oldParentType;
+    state3.parentType = oldParentType;
     return true;
   }
-  function paragraph(state2, startLine, endLine) {
-    const terminatorRules = state2.md.block.ruler.getRules("paragraph");
-    const oldParentType = state2.parentType;
+  function paragraph(state3, startLine, endLine) {
+    const terminatorRules = state3.md.block.ruler.getRules("paragraph");
+    const oldParentType = state3.parentType;
     let nextLine = startLine + 1;
-    state2.parentType = "paragraph";
-    for (; nextLine < endLine && !state2.isEmpty(nextLine); nextLine++) {
-      if (state2.sCount[nextLine] - state2.blkIndent > 3) continue;
-      if (state2.sCount[nextLine] < 0) continue;
+    state3.parentType = "paragraph";
+    for (; nextLine < endLine && !state3.isEmpty(nextLine); nextLine++) {
+      if (state3.sCount[nextLine] - state3.blkIndent > 3) continue;
+      if (state3.sCount[nextLine] < 0) continue;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state2, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) break;
     }
-    const content = asciiTrim(state2.getLines(startLine, nextLine, state2.blkIndent, false));
-    state2.line = nextLine;
-    const token_o = state2.push("paragraph_open", "p", 1);
-    token_o.map = [startLine, state2.line];
-    const token_i = state2.push("inline", "", 0);
+    const content = asciiTrim(state3.getLines(startLine, nextLine, state3.blkIndent, false));
+    state3.line = nextLine;
+    const token_o = state3.push("paragraph_open", "p", 1);
+    token_o.map = [startLine, state3.line];
+    const token_i = state3.push("inline", "", 0);
     token_i.content = content;
-    token_i.map = [startLine, state2.line];
+    token_i.map = [startLine, state3.line];
     token_i.children = [];
-    state2.push("paragraph_close", "p", -1);
-    state2.parentType = oldParentType;
+    state3.push("paragraph_close", "p", -1);
+    state3.parentType = oldParentType;
     return true;
   }
   function isTerminatorChar(ch) {
@@ -5632,12 +5845,12 @@
         return false;
     }
   }
-  function text(state2, silent) {
-    let pos = state2.pos;
-    while (pos < state2.posMax && !isTerminatorChar(state2.src.charCodeAt(pos))) pos++;
-    if (pos === state2.pos) return false;
-    if (!silent) state2.pending += state2.src.slice(state2.pos, pos);
-    state2.pos = pos;
+  function text(state3, silent) {
+    let pos = state3.pos;
+    while (pos < state3.posMax && !isTerminatorChar(state3.src.charCodeAt(pos))) pos++;
+    if (pos === state3.pos) return false;
+    if (!silent) state3.pending += state3.src.slice(state3.pos, pos);
+    state3.pos = pos;
     return true;
   }
   function isAsciiAlpha(code3) {
@@ -5646,109 +5859,109 @@
   function isSchemeChar(code3) {
     return code3 >= 65 && code3 <= 90 || code3 >= 97 && code3 <= 122 || code3 >= 48 && code3 <= 57 || code3 === 43 || code3 === 45 || code3 === 46;
   }
-  function linkify(state2, silent) {
-    if (!state2.md.options.linkify) return false;
-    if (state2.linkLevel > 0) return false;
-    const pos = state2.pos;
-    const max = state2.posMax;
+  function linkify(state3, silent) {
+    if (!state3.md.options.linkify) return false;
+    if (state3.linkLevel > 0) return false;
+    const pos = state3.pos;
+    const max = state3.posMax;
     if (pos + 3 > max) return false;
-    if (state2.src.charCodeAt(pos) !== 58) return false;
-    if (state2.src.charCodeAt(pos + 1) !== 47) return false;
-    if (state2.src.charCodeAt(pos + 2) !== 47) return false;
-    const protoMin = pos - Math.min(10, state2.pending.length, pos);
+    if (state3.src.charCodeAt(pos) !== 58) return false;
+    if (state3.src.charCodeAt(pos + 1) !== 47) return false;
+    if (state3.src.charCodeAt(pos + 2) !== 47) return false;
+    const protoMin = pos - Math.min(10, state3.pending.length, pos);
     let protoStart = pos;
-    while (protoStart > protoMin && isSchemeChar(state2.src.charCodeAt(protoStart - 1))) protoStart--;
-    if (protoStart === pos || !isAsciiAlpha(state2.src.charCodeAt(protoStart))) return false;
+    while (protoStart > protoMin && isSchemeChar(state3.src.charCodeAt(protoStart - 1))) protoStart--;
+    if (protoStart === pos || !isAsciiAlpha(state3.src.charCodeAt(protoStart))) return false;
     const protoLength = pos - protoStart;
-    const link2 = state2.md.linkify.matchAtStart(state2.src.slice(protoStart));
+    const link2 = state3.md.linkify.matchAtStart(state3.src.slice(protoStart));
     if (!link2) return false;
     let url = link2.url;
     if (url.length <= protoLength) return false;
     let urlEnd = url.length;
     while (urlEnd > 0 && url.charCodeAt(urlEnd - 1) === 42) urlEnd--;
     if (urlEnd !== url.length) url = url.slice(0, urlEnd);
-    const fullUrl = state2.md.normalizeLink(url);
-    if (!state2.md.validateLink(fullUrl)) return false;
+    const fullUrl = state3.md.normalizeLink(url);
+    if (!state3.md.validateLink(fullUrl)) return false;
     if (!silent) {
-      state2.pending = state2.pending.slice(0, -protoLength);
-      const token_o = state2.push("link_open", "a", 1);
+      state3.pending = state3.pending.slice(0, -protoLength);
+      const token_o = state3.push("link_open", "a", 1);
       token_o.attrs = [["href", fullUrl]];
       token_o.markup = "linkify";
       token_o.info = "auto";
-      const token_t = state2.push("text", "", 0);
-      token_t.content = state2.md.normalizeLinkText(url);
-      const token_c = state2.push("link_close", "a", -1);
+      const token_t = state3.push("text", "", 0);
+      token_t.content = state3.md.normalizeLinkText(url);
+      const token_c = state3.push("link_close", "a", -1);
       token_c.markup = "linkify";
       token_c.info = "auto";
     }
-    state2.pos += url.length - protoLength;
+    state3.pos += url.length - protoLength;
     return true;
   }
-  function newline(state2, silent) {
-    let pos = state2.pos;
-    if (state2.src.charCodeAt(pos) !== 10) return false;
-    const pmax = state2.pending.length - 1;
-    const max = state2.posMax;
-    if (!silent) if (pmax >= 0 && state2.pending.charCodeAt(pmax) === 32) if (pmax >= 1 && state2.pending.charCodeAt(pmax - 1) === 32) {
+  function newline(state3, silent) {
+    let pos = state3.pos;
+    if (state3.src.charCodeAt(pos) !== 10) return false;
+    const pmax = state3.pending.length - 1;
+    const max = state3.posMax;
+    if (!silent) if (pmax >= 0 && state3.pending.charCodeAt(pmax) === 32) if (pmax >= 1 && state3.pending.charCodeAt(pmax - 1) === 32) {
       let ws = pmax - 1;
-      while (ws >= 1 && state2.pending.charCodeAt(ws - 1) === 32) ws--;
-      state2.pending = state2.pending.slice(0, ws);
-      state2.push("hardbreak", "br", 0);
+      while (ws >= 1 && state3.pending.charCodeAt(ws - 1) === 32) ws--;
+      state3.pending = state3.pending.slice(0, ws);
+      state3.push("hardbreak", "br", 0);
     } else {
-      state2.pending = state2.pending.slice(0, -1);
-      state2.push("softbreak", "br", 0);
+      state3.pending = state3.pending.slice(0, -1);
+      state3.push("softbreak", "br", 0);
     }
-    else state2.push("softbreak", "br", 0);
+    else state3.push("softbreak", "br", 0);
     pos++;
-    while (pos < max && isSpace(state2.src.charCodeAt(pos))) pos++;
-    state2.pos = pos;
+    while (pos < max && isSpace(state3.src.charCodeAt(pos))) pos++;
+    state3.pos = pos;
     return true;
   }
-  function escape(state2, silent) {
-    let pos = state2.pos;
-    const max = state2.posMax;
-    if (state2.src.charCodeAt(pos) !== 92) return false;
+  function escape(state3, silent) {
+    let pos = state3.pos;
+    const max = state3.posMax;
+    if (state3.src.charCodeAt(pos) !== 92) return false;
     pos++;
     if (pos >= max) return false;
-    let ch1 = state2.src.charCodeAt(pos);
+    let ch1 = state3.src.charCodeAt(pos);
     if (ch1 === 10) {
-      if (!silent) state2.push("hardbreak", "br", 0);
+      if (!silent) state3.push("hardbreak", "br", 0);
       pos++;
       while (pos < max) {
-        ch1 = state2.src.charCodeAt(pos);
+        ch1 = state3.src.charCodeAt(pos);
         if (!isSpace(ch1)) break;
         pos++;
       }
-      state2.pos = pos;
+      state3.pos = pos;
       return true;
     }
     if (ch1 === 32) {
       if (!silent) {
-        const token2 = state2.push("text_special", "", 0);
+        const token2 = state3.push("text_special", "", 0);
         token2.content = "\\";
         token2.markup = "\\";
         token2.info = "escape";
       }
-      state2.pos = pos;
+      state3.pos = pos;
       return true;
     }
-    let escapedStr = state2.src[pos];
+    let escapedStr = state3.src[pos];
     if (ch1 >= 55296 && ch1 <= 56319 && pos + 1 < max) {
-      const ch2 = state2.src.charCodeAt(pos + 1);
+      const ch2 = state3.src.charCodeAt(pos + 1);
       if (ch2 >= 56320 && ch2 <= 57343) {
-        escapedStr += state2.src[pos + 1];
+        escapedStr += state3.src[pos + 1];
         pos++;
       }
     }
     const origStr = "\\" + escapedStr;
     if (!silent) {
-      const token2 = state2.push("text_special", "", 0);
+      const token2 = state3.push("text_special", "", 0);
       if (ch1 < 256 && ESCAPED[ch1] !== 0) token2.content = escapedStr;
       else token2.content = origStr;
       token2.markup = origStr;
       token2.info = "escape";
     }
-    state2.pos = pos + 1;
+    state3.pos = pos + 1;
     return true;
   }
   function buildLastRuns(src) {
@@ -5761,74 +5974,74 @@
     }
     return lastRuns;
   }
-  function backtick(state2, silent) {
+  function backtick(state3, silent) {
     var _state$backticks$open;
-    const start = state2.pos;
-    if (state2.src.charCodeAt(start) !== 96) return false;
-    const max = state2.posMax;
+    const start = state3.pos;
+    if (state3.src.charCodeAt(start) !== 96) return false;
+    const max = state3.posMax;
     let pos = start + 1;
-    while (pos < max && state2.src.charCodeAt(pos) === 96) pos++;
-    const marker = state2.src.slice(start, pos);
+    while (pos < max && state3.src.charCodeAt(pos) === 96) pos++;
+    const marker = state3.src.slice(start, pos);
     const openerLength = marker.length;
-    if (!state2.backticksScanned) {
-      state2.backticks = buildLastRuns(state2.src);
-      state2.backticksScanned = true;
+    if (!state3.backticksScanned) {
+      state3.backticks = buildLastRuns(state3.src);
+      state3.backticksScanned = true;
     }
-    if (((_state$backticks$open = state2.backticks[openerLength]) !== null && _state$backticks$open !== void 0 ? _state$backticks$open : -1) >= pos) {
+    if (((_state$backticks$open = state3.backticks[openerLength]) !== null && _state$backticks$open !== void 0 ? _state$backticks$open : -1) >= pos) {
       let matchEnd = pos;
       let matchStart;
-      while ((matchStart = state2.src.indexOf("`", matchEnd)) !== -1 && matchStart < max) {
+      while ((matchStart = state3.src.indexOf("`", matchEnd)) !== -1 && matchStart < max) {
         matchEnd = matchStart + 1;
-        while (state2.src.charCodeAt(matchEnd) === 96) matchEnd++;
+        while (state3.src.charCodeAt(matchEnd) === 96) matchEnd++;
         if (matchEnd > max) break;
         if (matchEnd - matchStart === openerLength) {
           if (!silent) {
-            const token2 = state2.push("code_inline", "code", 0);
+            const token2 = state3.push("code_inline", "code", 0);
             token2.markup = marker;
-            let content = state2.src.slice(pos, matchStart).replace(/\n/g, " ");
+            let content = state3.src.slice(pos, matchStart).replace(/\n/g, " ");
             if (content.startsWith(" ") && content.endsWith(" ") && /[^ ]/.test(content)) content = content.slice(1, -1);
             token2.content = content;
           }
-          state2.pos = matchEnd;
+          state3.pos = matchEnd;
           return true;
         }
       }
     }
-    if (!silent) state2.pending += marker;
-    state2.pos = pos;
+    if (!silent) state3.pending += marker;
+    state3.pos = pos;
     return true;
   }
-  function strikethrough_tokenize(state2, silent) {
-    const start = state2.pos;
-    const marker = state2.src.charCodeAt(start);
+  function strikethrough_tokenize(state3, silent) {
+    const start = state3.pos;
+    const marker = state3.src.charCodeAt(start);
     if (silent) return false;
     if (marker !== 126) return false;
-    const scanned = state2.scanDelims(state2.pos, true);
+    const scanned = state3.scanDelims(state3.pos, true);
     let len = scanned.length;
     const ch = String.fromCharCode(marker);
     if (len < 2) return false;
     let token2;
     if (len % 2) {
-      token2 = state2.push("text", "", 0);
+      token2 = state3.push("text", "", 0);
       token2.content = ch;
       len--;
     }
     for (let i = 0; i < len; i += 2) {
-      token2 = state2.push("text", "", 0);
+      token2 = state3.push("text", "", 0);
       token2.content = ch + ch;
-      state2.delimiters.push({
+      state3.delimiters.push({
         marker,
         length: 0,
-        token: state2.tokens.length - 1,
+        token: state3.tokens.length - 1,
         end: -1,
         open: scanned.can_open,
         close: scanned.can_close
       });
     }
-    state2.pos += scanned.length;
+    state3.pos += scanned.length;
     return true;
   }
-  function postProcess$1(state2, delimiters) {
+  function postProcess$1(state3, delimiters) {
     let token2;
     const loneMarkers = [];
     const max = delimiters.length;
@@ -5837,64 +6050,64 @@
       if (startDelim.marker !== 126) continue;
       if (startDelim.end === -1) continue;
       const endDelim = delimiters[startDelim.end];
-      token2 = state2.tokens[startDelim.token];
+      token2 = state3.tokens[startDelim.token];
       token2.type = "s_open";
       token2.tag = "s";
       token2.nesting = 1;
       token2.markup = "~~";
       token2.content = "";
-      token2 = state2.tokens[endDelim.token];
+      token2 = state3.tokens[endDelim.token];
       token2.type = "s_close";
       token2.tag = "s";
       token2.nesting = -1;
       token2.markup = "~~";
       token2.content = "";
-      if (state2.tokens[endDelim.token - 1].type === "text" && state2.tokens[endDelim.token - 1].content === "~") loneMarkers.push(endDelim.token - 1);
+      if (state3.tokens[endDelim.token - 1].type === "text" && state3.tokens[endDelim.token - 1].content === "~") loneMarkers.push(endDelim.token - 1);
     }
     while (loneMarkers.length) {
       const i = loneMarkers.pop();
       let j = i + 1;
-      while (j < state2.tokens.length && state2.tokens[j].type === "s_close") j++;
+      while (j < state3.tokens.length && state3.tokens[j].type === "s_close") j++;
       j--;
       if (i !== j) {
-        token2 = state2.tokens[j];
-        state2.tokens[j] = state2.tokens[i];
-        state2.tokens[i] = token2;
+        token2 = state3.tokens[j];
+        state3.tokens[j] = state3.tokens[i];
+        state3.tokens[i] = token2;
       }
     }
   }
-  function strikethrough_postProcess(state2) {
-    const tokens_meta = state2.tokens_meta;
-    const max = state2.tokens_meta.length;
-    postProcess$1(state2, state2.delimiters);
+  function strikethrough_postProcess(state3) {
+    const tokens_meta = state3.tokens_meta;
+    const max = state3.tokens_meta.length;
+    postProcess$1(state3, state3.delimiters);
     for (let curr = 0; curr < max; curr++) {
       var _tokens_meta$curr;
       const delimiters = (_tokens_meta$curr = tokens_meta[curr]) === null || _tokens_meta$curr === void 0 ? void 0 : _tokens_meta$curr.delimiters;
-      if (delimiters) postProcess$1(state2, delimiters);
+      if (delimiters) postProcess$1(state3, delimiters);
     }
   }
-  function emphasis_tokenize(state2, silent) {
-    const start = state2.pos;
-    const marker = state2.src.charCodeAt(start);
+  function emphasis_tokenize(state3, silent) {
+    const start = state3.pos;
+    const marker = state3.src.charCodeAt(start);
     if (silent) return false;
     if (marker !== 95 && marker !== 42) return false;
-    const scanned = state2.scanDelims(state2.pos, marker === 42);
+    const scanned = state3.scanDelims(state3.pos, marker === 42);
     for (let i = 0; i < scanned.length; i++) {
-      const token2 = state2.push("text", "", 0);
+      const token2 = state3.push("text", "", 0);
       token2.content = String.fromCharCode(marker);
-      state2.delimiters.push({
+      state3.delimiters.push({
         marker,
         length: scanned.length,
-        token: state2.tokens.length - 1,
+        token: state3.tokens.length - 1,
         end: -1,
         open: scanned.can_open,
         close: scanned.can_close
       });
     }
-    state2.pos += scanned.length;
+    state3.pos += scanned.length;
     return true;
   }
-  function postProcess(state2, delimiters) {
+  function postProcess(state3, delimiters) {
     const max = delimiters.length;
     for (let i = max - 1; i >= 0; i--) {
       const startDelim = delimiters[i];
@@ -5903,102 +6116,102 @@
       const endDelim = delimiters[startDelim.end];
       const isStrong = i > 0 && delimiters[i - 1].end === startDelim.end + 1 && delimiters[i - 1].marker === startDelim.marker && delimiters[i - 1].token === startDelim.token - 1 && delimiters[startDelim.end + 1].token === endDelim.token + 1;
       const ch = String.fromCharCode(startDelim.marker);
-      const token_o = state2.tokens[startDelim.token];
+      const token_o = state3.tokens[startDelim.token];
       token_o.type = isStrong ? "strong_open" : "em_open";
       token_o.tag = isStrong ? "strong" : "em";
       token_o.nesting = 1;
       token_o.markup = isStrong ? ch + ch : ch;
       token_o.content = "";
-      const token_c = state2.tokens[endDelim.token];
+      const token_c = state3.tokens[endDelim.token];
       token_c.type = isStrong ? "strong_close" : "em_close";
       token_c.tag = isStrong ? "strong" : "em";
       token_c.nesting = -1;
       token_c.markup = isStrong ? ch + ch : ch;
       token_c.content = "";
       if (isStrong) {
-        state2.tokens[delimiters[i - 1].token].content = "";
-        state2.tokens[delimiters[startDelim.end + 1].token].content = "";
+        state3.tokens[delimiters[i - 1].token].content = "";
+        state3.tokens[delimiters[startDelim.end + 1].token].content = "";
         i--;
       }
     }
   }
-  function emphasis_post_process(state2) {
-    const tokens_meta = state2.tokens_meta;
-    const max = state2.tokens_meta.length;
-    postProcess(state2, state2.delimiters);
+  function emphasis_post_process(state3) {
+    const tokens_meta = state3.tokens_meta;
+    const max = state3.tokens_meta.length;
+    postProcess(state3, state3.delimiters);
     for (let curr = 0; curr < max; curr++) {
       var _tokens_meta$curr;
       const delimiters = (_tokens_meta$curr = tokens_meta[curr]) === null || _tokens_meta$curr === void 0 ? void 0 : _tokens_meta$curr.delimiters;
-      if (delimiters) postProcess(state2, delimiters);
+      if (delimiters) postProcess(state3, delimiters);
     }
   }
-  function link(state2, silent) {
+  function link(state3, silent) {
     let code3, label2, res, ref;
     let href = "";
     let title = "";
-    let start = state2.pos;
+    let start = state3.pos;
     let parseReference2 = true;
-    if (state2.src.charCodeAt(state2.pos) !== 91) return false;
-    const oldPos = state2.pos;
-    const max = state2.posMax;
-    const labelStart = state2.pos + 1;
-    const labelEnd = state2.md.helpers.parseLinkLabel(state2, state2.pos, true);
+    if (state3.src.charCodeAt(state3.pos) !== 91) return false;
+    const oldPos = state3.pos;
+    const max = state3.posMax;
+    const labelStart = state3.pos + 1;
+    const labelEnd = state3.md.helpers.parseLinkLabel(state3, state3.pos, true);
     if (labelEnd < 0) return false;
     let pos = labelEnd + 1;
-    if (pos < max && state2.src.charCodeAt(pos) === 40) {
+    if (pos < max && state3.src.charCodeAt(pos) === 40) {
       parseReference2 = false;
       pos++;
       for (; pos < max; pos++) {
-        code3 = state2.src.charCodeAt(pos);
+        code3 = state3.src.charCodeAt(pos);
         if (!isSpace(code3) && code3 !== 10) break;
       }
       if (pos >= max) return false;
       start = pos;
-      res = state2.md.helpers.parseLinkDestination(state2.src, pos, state2.posMax);
+      res = state3.md.helpers.parseLinkDestination(state3.src, pos, state3.posMax);
       if (res.ok) {
-        href = state2.md.normalizeLink(res.str);
-        if (state2.md.validateLink(href)) pos = res.pos;
+        href = state3.md.normalizeLink(res.str);
+        if (state3.md.validateLink(href)) pos = res.pos;
         else href = "";
         start = pos;
         for (; pos < max; pos++) {
-          code3 = state2.src.charCodeAt(pos);
+          code3 = state3.src.charCodeAt(pos);
           if (!isSpace(code3) && code3 !== 10) break;
         }
-        res = state2.md.helpers.parseLinkTitle(state2.src, pos, state2.posMax);
+        res = state3.md.helpers.parseLinkTitle(state3.src, pos, state3.posMax);
         if (pos < max && start !== pos && res.ok) {
           title = res.str;
           pos = res.pos;
           for (; pos < max; pos++) {
-            code3 = state2.src.charCodeAt(pos);
+            code3 = state3.src.charCodeAt(pos);
             if (!isSpace(code3) && code3 !== 10) break;
           }
         }
       }
-      if (pos >= max || state2.src.charCodeAt(pos) !== 41) parseReference2 = true;
+      if (pos >= max || state3.src.charCodeAt(pos) !== 41) parseReference2 = true;
       pos++;
     }
     if (parseReference2) {
-      if (typeof state2.env.references === "undefined") return false;
-      if (pos < max && state2.src.charCodeAt(pos) === 91) {
+      if (typeof state3.env.references === "undefined") return false;
+      if (pos < max && state3.src.charCodeAt(pos) === 91) {
         start = pos + 1;
-        pos = state2.md.helpers.parseLinkLabel(state2, pos);
-        if (pos >= 0) label2 = state2.src.slice(start, pos++);
+        pos = state3.md.helpers.parseLinkLabel(state3, pos);
+        if (pos >= 0) label2 = state3.src.slice(start, pos++);
         else pos = labelEnd + 1;
       } else pos = labelEnd + 1;
-      if (!label2) label2 = state2.src.slice(labelStart, labelEnd);
+      if (!label2) label2 = state3.src.slice(labelStart, labelEnd);
       label2 = normalizeReference(label2);
-      ref = state2.env.references[label2];
+      ref = state3.env.references[label2];
       if (!ref) {
-        state2.pos = oldPos;
+        state3.pos = oldPos;
         return false;
       }
       href = ref.href;
       title = ref.title;
     }
     if (!silent) {
-      state2.pos = labelStart;
-      state2.posMax = labelEnd;
-      const token_o = state2.push("link_open", "a", 1);
+      state3.pos = labelStart;
+      state3.posMax = labelEnd;
+      const token_o = state3.push("link_open", "a", 1);
       const attrs = [["href", href]];
       token_o.attrs = attrs;
       if (title) attrs.push(["title", title]);
@@ -6007,82 +6220,82 @@
         meta.label = label2;
         token_o.meta = meta;
       }
-      state2.linkLevel++;
-      state2.md.inline.tokenize(state2);
-      state2.linkLevel--;
-      state2.push("link_close", "a", -1);
+      state3.linkLevel++;
+      state3.md.inline.tokenize(state3);
+      state3.linkLevel--;
+      state3.push("link_close", "a", -1);
     }
-    state2.pos = pos;
-    state2.posMax = max;
+    state3.pos = pos;
+    state3.posMax = max;
     return true;
   }
-  function image(state2, silent) {
+  function image(state3, silent) {
     let code3, content, label2, pos, ref, res, title, start;
     let href = "";
-    const oldPos = state2.pos;
-    const max = state2.posMax;
-    if (state2.src.charCodeAt(state2.pos) !== 33) return false;
-    if (state2.src.charCodeAt(state2.pos + 1) !== 91) return false;
-    const labelStart = state2.pos + 2;
-    const labelEnd = state2.md.helpers.parseLinkLabel(state2, state2.pos + 1, false);
+    const oldPos = state3.pos;
+    const max = state3.posMax;
+    if (state3.src.charCodeAt(state3.pos) !== 33) return false;
+    if (state3.src.charCodeAt(state3.pos + 1) !== 91) return false;
+    const labelStart = state3.pos + 2;
+    const labelEnd = state3.md.helpers.parseLinkLabel(state3, state3.pos + 1, false);
     if (labelEnd < 0) return false;
     pos = labelEnd + 1;
-    if (pos < max && state2.src.charCodeAt(pos) === 40) {
+    if (pos < max && state3.src.charCodeAt(pos) === 40) {
       pos++;
       for (; pos < max; pos++) {
-        code3 = state2.src.charCodeAt(pos);
+        code3 = state3.src.charCodeAt(pos);
         if (!isSpace(code3) && code3 !== 10) break;
       }
       if (pos >= max) return false;
       start = pos;
-      res = state2.md.helpers.parseLinkDestination(state2.src, pos, state2.posMax);
+      res = state3.md.helpers.parseLinkDestination(state3.src, pos, state3.posMax);
       if (res.ok) {
-        href = state2.md.normalizeLink(res.str);
-        if (state2.md.validateLink(href)) pos = res.pos;
+        href = state3.md.normalizeLink(res.str);
+        if (state3.md.validateLink(href)) pos = res.pos;
         else href = "";
       }
       start = pos;
       for (; pos < max; pos++) {
-        code3 = state2.src.charCodeAt(pos);
+        code3 = state3.src.charCodeAt(pos);
         if (!isSpace(code3) && code3 !== 10) break;
       }
-      res = state2.md.helpers.parseLinkTitle(state2.src, pos, state2.posMax);
+      res = state3.md.helpers.parseLinkTitle(state3.src, pos, state3.posMax);
       if (pos < max && start !== pos && res.ok) {
         title = res.str;
         pos = res.pos;
         for (; pos < max; pos++) {
-          code3 = state2.src.charCodeAt(pos);
+          code3 = state3.src.charCodeAt(pos);
           if (!isSpace(code3) && code3 !== 10) break;
         }
       } else title = "";
-      if (pos >= max || state2.src.charCodeAt(pos) !== 41) {
-        state2.pos = oldPos;
+      if (pos >= max || state3.src.charCodeAt(pos) !== 41) {
+        state3.pos = oldPos;
         return false;
       }
       pos++;
     } else {
-      if (typeof state2.env.references === "undefined") return false;
-      if (pos < max && state2.src.charCodeAt(pos) === 91) {
+      if (typeof state3.env.references === "undefined") return false;
+      if (pos < max && state3.src.charCodeAt(pos) === 91) {
         start = pos + 1;
-        pos = state2.md.helpers.parseLinkLabel(state2, pos);
-        if (pos >= 0) label2 = state2.src.slice(start, pos++);
+        pos = state3.md.helpers.parseLinkLabel(state3, pos);
+        if (pos >= 0) label2 = state3.src.slice(start, pos++);
         else pos = labelEnd + 1;
       } else pos = labelEnd + 1;
-      if (!label2) label2 = state2.src.slice(labelStart, labelEnd);
+      if (!label2) label2 = state3.src.slice(labelStart, labelEnd);
       label2 = normalizeReference(label2);
-      ref = state2.env.references[label2];
+      ref = state3.env.references[label2];
       if (!ref) {
-        state2.pos = oldPos;
+        state3.pos = oldPos;
         return false;
       }
       href = ref.href;
       title = ref.title;
     }
     if (!silent) {
-      content = state2.src.slice(labelStart, labelEnd);
+      content = state3.src.slice(labelStart, labelEnd);
       const tokens = [];
-      state2.md.inline.parse(content, state2.md, state2.env, tokens);
-      const token2 = state2.push("image", "img", 0);
+      state3.md.inline.parse(content, state3.md, state3.env, tokens);
+      const token2 = state3.push("image", "img", 0);
       const attrs = [["src", href], ["alt", ""]];
       token2.attrs = attrs;
       token2.children = tokens;
@@ -6094,54 +6307,54 @@
         token2.meta = meta;
       }
     }
-    state2.pos = pos;
-    state2.posMax = max;
+    state3.pos = pos;
+    state3.posMax = max;
     return true;
   }
-  function autolink(state2, silent) {
-    let pos = state2.pos;
-    if (state2.src.charCodeAt(pos) !== 60) return false;
-    const start = state2.pos;
-    const max = state2.posMax;
+  function autolink(state3, silent) {
+    let pos = state3.pos;
+    if (state3.src.charCodeAt(pos) !== 60) return false;
+    const start = state3.pos;
+    const max = state3.posMax;
     for (; ; ) {
       if (++pos >= max) return false;
-      const ch = state2.src.charCodeAt(pos);
+      const ch = state3.src.charCodeAt(pos);
       if (ch === 60) return false;
       if (ch === 62) break;
     }
-    const url = state2.src.slice(start + 1, pos);
+    const url = state3.src.slice(start + 1, pos);
     if (AUTOLINK_RE.test(url)) {
-      const fullUrl = state2.md.normalizeLink(url);
-      if (!state2.md.validateLink(fullUrl)) return false;
+      const fullUrl = state3.md.normalizeLink(url);
+      if (!state3.md.validateLink(fullUrl)) return false;
       if (!silent) {
-        const token_o = state2.push("link_open", "a", 1);
+        const token_o = state3.push("link_open", "a", 1);
         token_o.attrs = [["href", fullUrl]];
         token_o.markup = "autolink";
         token_o.info = "auto";
-        const token_t = state2.push("text", "", 0);
-        token_t.content = state2.md.normalizeLinkText(url);
-        const token_c = state2.push("link_close", "a", -1);
+        const token_t = state3.push("text", "", 0);
+        token_t.content = state3.md.normalizeLinkText(url);
+        const token_c = state3.push("link_close", "a", -1);
         token_c.markup = "autolink";
         token_c.info = "auto";
       }
-      state2.pos += url.length + 2;
+      state3.pos += url.length + 2;
       return true;
     }
     if (EMAIL_RE.test(url)) {
-      const fullUrl = state2.md.normalizeLink(`mailto:${url}`);
-      if (!state2.md.validateLink(fullUrl)) return false;
+      const fullUrl = state3.md.normalizeLink(`mailto:${url}`);
+      if (!state3.md.validateLink(fullUrl)) return false;
       if (!silent) {
-        const token_o = state2.push("link_open", "a", 1);
+        const token_o = state3.push("link_open", "a", 1);
         token_o.attrs = [["href", fullUrl]];
         token_o.markup = "autolink";
         token_o.info = "auto";
-        const token_t = state2.push("text", "", 0);
-        token_t.content = state2.md.normalizeLinkText(url);
-        const token_c = state2.push("link_close", "a", -1);
+        const token_t = state3.push("text", "", 0);
+        token_t.content = state3.md.normalizeLinkText(url);
+        const token_c = state3.push("link_close", "a", -1);
         token_c.markup = "autolink";
         token_c.info = "auto";
       }
-      state2.pos += url.length + 2;
+      state3.pos += url.length + 2;
       return true;
     }
     return false;
@@ -6156,54 +6369,54 @@
     const lc = ch | 32;
     return lc >= 97 && lc <= 122;
   }
-  function html_inline(state2, silent) {
-    if (!state2.md.options.html) return false;
-    const max = state2.posMax;
-    const pos = state2.pos;
-    if (state2.src.charCodeAt(pos) !== 60 || pos + 2 >= max) return false;
-    const ch = state2.src.charCodeAt(pos + 1);
+  function html_inline(state3, silent) {
+    if (!state3.md.options.html) return false;
+    const max = state3.posMax;
+    const pos = state3.pos;
+    if (state3.src.charCodeAt(pos) !== 60 || pos + 2 >= max) return false;
+    const ch = state3.src.charCodeAt(pos + 1);
     if (ch !== 33 && ch !== 63 && ch !== 47 && !isLetter(ch)) return false;
-    const match = state2.src.slice(pos).match(HTML_TAG_RE);
+    const match = state3.src.slice(pos).match(HTML_TAG_RE);
     if (!match) return false;
     if (!silent) {
-      const token2 = state2.push("html_inline", "", 0);
+      const token2 = state3.push("html_inline", "", 0);
       token2.content = match[0];
-      if (isLinkOpen(token2.content)) state2.linkLevel++;
-      if (isLinkClose(token2.content)) state2.linkLevel--;
+      if (isLinkOpen(token2.content)) state3.linkLevel++;
+      if (isLinkClose(token2.content)) state3.linkLevel--;
     }
-    state2.pos += match[0].length;
+    state3.pos += match[0].length;
     return true;
   }
-  function entity(state2, silent) {
-    const pos = state2.pos;
-    const max = state2.posMax;
-    if (state2.src.charCodeAt(pos) !== 38) return false;
+  function entity(state3, silent) {
+    const pos = state3.pos;
+    const max = state3.posMax;
+    if (state3.src.charCodeAt(pos) !== 38) return false;
     if (pos + 1 >= max) return false;
-    if (state2.src.charCodeAt(pos + 1) === 35) {
-      const match = state2.src.slice(pos).match(DIGITAL_RE);
+    if (state3.src.charCodeAt(pos + 1) === 35) {
+      const match = state3.src.slice(pos).match(DIGITAL_RE);
       if (match) {
         if (!silent) {
           const code3 = match[1][0].toLowerCase() === "x" ? parseInt(match[1].slice(1), 16) : parseInt(match[1], 10);
-          const token2 = state2.push("text_special", "", 0);
+          const token2 = state3.push("text_special", "", 0);
           token2.content = isValidEntityCode(code3) ? fromCodePoint(code3) : fromCodePoint(65533);
           token2.markup = match[0];
           token2.info = "entity";
         }
-        state2.pos += match[0].length;
+        state3.pos += match[0].length;
         return true;
       }
     } else {
-      const match = state2.src.slice(pos).match(NAMED_RE);
+      const match = state3.src.slice(pos).match(NAMED_RE);
       if (match) {
         const decoded = decodeHTMLStrict(match[0]);
         if (decoded !== match[0]) {
           if (!silent) {
-            const token2 = state2.push("text_special", "", 0);
+            const token2 = state3.push("text_special", "", 0);
             token2.content = decoded;
             token2.markup = match[0];
             token2.info = "entity";
           }
-          state2.pos += match[0].length;
+          state3.pos += match[0].length;
           return true;
         }
       }
@@ -6261,21 +6474,21 @@
       if (newMinOpenerIdx !== -1) openersBottom[closer.marker][(closer.open ? 3 : 0) + (closer.length || 0) % 3] = newMinOpenerIdx;
     }
   }
-  function link_pairs(state2) {
-    const tokens_meta = state2.tokens_meta;
-    const max = state2.tokens_meta.length;
-    processDelimiters(state2.delimiters);
+  function link_pairs(state3) {
+    const tokens_meta = state3.tokens_meta;
+    const max = state3.tokens_meta.length;
+    processDelimiters(state3.delimiters);
     for (let curr = 0; curr < max; curr++) {
       var _tokens_meta$curr;
       const delimiters = (_tokens_meta$curr = tokens_meta[curr]) === null || _tokens_meta$curr === void 0 ? void 0 : _tokens_meta$curr.delimiters;
       if (delimiters) processDelimiters(delimiters);
     }
   }
-  function fragments_join(state2) {
+  function fragments_join(state3) {
     let curr, last;
     let level = 0;
-    const tokens = state2.tokens;
-    const max = state2.tokens.length;
+    const tokens = state3.tokens;
+    const max = state3.tokens.length;
     for (curr = last = 0; curr < max; curr++) {
       if (tokens[curr].nesting < 0) level--;
       tokens[curr].level = level;
@@ -6910,9 +7123,9 @@
         /**
         * Executes core chain rules.
         */
-        process(state2) {
+        process(state3) {
           const rules = this.ruler.getRules("");
-          for (let i = 0, l = rules.length; i < l; i++) rules[i](state2);
+          for (let i = 0, l = rules.length; i < l; i++) rules[i](state3);
         }
       };
       StateBlock = class {
@@ -7208,37 +7421,37 @@
           _defineProperty(this, "State", StateBlock);
           for (let i = 0; i < _rules$1.length; i++) this.ruler.push(_rules$1[i][0], _rules$1[i][1], { alt: (_rules$1[i][2] || []).slice() });
         }
-        tokenize(state2, startLine, endLine) {
+        tokenize(state3, startLine, endLine) {
           const rules = this.ruler.getRules("");
           const len = rules.length;
-          const maxNesting = state2.md.options.maxNesting;
+          const maxNesting = state3.md.options.maxNesting;
           let line = startLine;
           let hasEmptyLines = false;
           while (line < endLine) {
-            state2.line = line = state2.skipEmptyLines(line);
+            state3.line = line = state3.skipEmptyLines(line);
             if (line >= endLine) break;
-            if (state2.sCount[line] < state2.blkIndent) break;
-            if (state2.level >= maxNesting) {
-              state2.line = endLine;
+            if (state3.sCount[line] < state3.blkIndent) break;
+            if (state3.level >= maxNesting) {
+              state3.line = endLine;
               break;
             }
-            const prevLine = state2.line;
+            const prevLine = state3.line;
             let ok = false;
             for (let i = 0; i < len; i++) {
-              ok = rules[i](state2, line, endLine, false);
+              ok = rules[i](state3, line, endLine, false);
               if (ok) {
-                if (prevLine >= state2.line) throw new Error("block rule didn't increment state.line");
+                if (prevLine >= state3.line) throw new Error("block rule didn't increment state.line");
                 break;
               }
             }
             if (!ok) throw new Error("none of the block rules matched");
-            state2.tight = !hasEmptyLines;
-            if (state2.isEmpty(state2.line - 1)) hasEmptyLines = true;
-            line = state2.line;
-            if (line < endLine && state2.isEmpty(line)) {
+            state3.tight = !hasEmptyLines;
+            if (state3.isEmpty(state3.line - 1)) hasEmptyLines = true;
+            line = state3.line;
+            if (line < endLine && state3.isEmpty(line)) {
               hasEmptyLines = true;
               line++;
-              state2.line = line;
+              state3.line = line;
             }
           }
         }
@@ -7247,8 +7460,8 @@
         */
         parse(src, md2, env, outTokens) {
           if (!src) return;
-          const state2 = new this.State(src, md2, env, outTokens);
-          this.tokenize(state2, state2.line, state2.lineMax);
+          const state3 = new this.State(src, md2, env, outTokens);
+          this.tokenize(state3, state3.line, state3.lineMax);
         }
       };
       StateInline = class {
@@ -7395,62 +7608,62 @@
           for (let i = 0; i < _rules.length; i++) this.ruler.push(_rules[i][0], _rules[i][1]);
           for (let i = 0; i < _rules2.length; i++) this.ruler2.push(_rules2[i][0], _rules2[i][1]);
         }
-        skipToken(state2) {
-          const pos = state2.pos;
+        skipToken(state3) {
+          const pos = state3.pos;
           const rules = this.ruler.getRules("");
           const len = rules.length;
-          const maxNesting = state2.md.options.maxNesting;
-          const cache = state2.cache;
+          const maxNesting = state3.md.options.maxNesting;
+          const cache = state3.cache;
           if (typeof cache[pos] !== "undefined") {
-            state2.pos = cache[pos];
+            state3.pos = cache[pos];
             return;
           }
           let ok = false;
-          if (state2.level < maxNesting) for (let i = 0; i < len; i++) {
-            state2.level++;
-            ok = rules[i](state2, true);
-            state2.level--;
+          if (state3.level < maxNesting) for (let i = 0; i < len; i++) {
+            state3.level++;
+            ok = rules[i](state3, true);
+            state3.level--;
             if (ok) {
-              if (pos >= state2.pos) throw new Error("inline rule didn't increment state.pos");
+              if (pos >= state3.pos) throw new Error("inline rule didn't increment state.pos");
               break;
             }
           }
-          else state2.pos = state2.posMax;
-          if (!ok) state2.pos++;
-          cache[pos] = state2.pos;
+          else state3.pos = state3.posMax;
+          if (!ok) state3.pos++;
+          cache[pos] = state3.pos;
         }
-        tokenize(state2) {
+        tokenize(state3) {
           const rules = this.ruler.getRules("");
           const len = rules.length;
-          const end = state2.posMax;
-          const maxNesting = state2.md.options.maxNesting;
-          while (state2.pos < end) {
-            const prevPos = state2.pos;
+          const end = state3.posMax;
+          const maxNesting = state3.md.options.maxNesting;
+          while (state3.pos < end) {
+            const prevPos = state3.pos;
             let ok = false;
-            if (state2.level < maxNesting) for (let i = 0; i < len; i++) {
-              ok = rules[i](state2, false);
+            if (state3.level < maxNesting) for (let i = 0; i < len; i++) {
+              ok = rules[i](state3, false);
               if (ok) {
-                if (prevPos >= state2.pos) throw new Error("inline rule didn't increment state.pos");
+                if (prevPos >= state3.pos) throw new Error("inline rule didn't increment state.pos");
                 break;
               }
             }
             if (ok) {
-              if (state2.pos >= end) break;
+              if (state3.pos >= end) break;
               continue;
             }
-            state2.pending += state2.src[state2.pos++];
+            state3.pending += state3.src[state3.pos++];
           }
-          if (state2.pending) state2.pushPending();
+          if (state3.pending) state3.pushPending();
         }
         /**
         * Process input string and push inline tokens into `outTokens`
         */
         parse(str, md2, env, outTokens) {
-          const state2 = new this.State(str, md2, env, outTokens);
-          this.tokenize(state2);
+          const state3 = new this.State(str, md2, env, outTokens);
+          this.tokenize(state3);
           const rules = this.ruler2.getRules("");
           const len = rules.length;
-          for (let i = 0; i < len; i++) rules[i](state2);
+          for (let i = 0; i < len; i++) rules[i](state3);
         }
       };
       config = {
@@ -7841,9 +8054,9 @@
         */
         parse(src, env) {
           if (typeof src !== "string") throw new Error("Input data should be a String");
-          const state2 = new this.core.State(src, this, env);
-          this.core.process(state2);
-          return state2.tokens;
+          const state3 = new this.core.State(src, this, env);
+          this.core.process(state3);
+          return state3.tokens;
         }
         /**
         * Render markdown string into html. It does all magic for you :).
@@ -7861,10 +8074,10 @@
         * inline tokens in `children` property. Also updates `env` object.
         */
         parseInline(src, env) {
-          const state2 = new this.core.State(src, this, env);
-          state2.inlineMode = true;
-          this.core.process(state2);
-          return state2.tokens;
+          const state3 = new this.core.State(src, this, env);
+          state3.inlineMode = true;
+          this.core.process(state3);
+          return state3.tokens;
         }
         /**
         * Similar to {@link MarkdownIt.render} but for single paragraph content.
@@ -8182,17 +8395,17 @@
       };
       md.renderer.rules.table_open = () => '<div class="chat-table-scroll" tabindex="0" role="region" aria-label="\u8868\u683C\uFF0C\u53EF\u6A2A\u5411\u6EDA\u52A8"><table>\n';
       md.renderer.rules.table_close = () => "</table></div>\n";
-      md.core.ruler.after("inline", "chat_tasks", (state2) => {
-        for (let i = 2; i < state2.tokens.length; i++) {
-          const token2 = state2.tokens[i], first = token2.children?.[0];
-          if (token2.type !== "inline" || state2.tokens[i - 1].type !== "paragraph_open" || state2.tokens[i - 2].type !== "list_item_open" || first?.type !== "text") continue;
+      md.core.ruler.after("inline", "chat_tasks", (state3) => {
+        for (let i = 2; i < state3.tokens.length; i++) {
+          const token2 = state3.tokens[i], first = token2.children?.[0];
+          if (token2.type !== "inline" || state3.tokens[i - 1].type !== "paragraph_open" || state3.tokens[i - 2].type !== "list_item_open" || first?.type !== "text") continue;
           const match = /^\[([ xX])\]\s+/.exec(first.content);
           if (!match) continue;
           first.content = first.content.slice(match[0].length);
-          const checkbox = new state2.Token("html_inline", "", 0);
+          const checkbox = new state3.Token("html_inline", "", 0);
           checkbox.content = `<input type="checkbox" disabled${match[1] !== " " ? " checked" : ""} aria-label="${match[1] !== " " ? "\u5DF2\u5B8C\u6210" : "\u672A\u5B8C\u6210"}"> `;
           token2.children.unshift(checkbox);
-          state2.tokens[i - 2].attrJoin("class", "chat-task");
+          state3.tokens[i - 2].attrJoin("class", "chat-task");
         }
       });
     }
@@ -8517,6 +8730,7 @@
   function beginGenerating() {
     state.generationSerial = (state.generationSerial || 0) + 1;
     state.generating = true;
+    readoutAbort();
     state.generatingWorkspaceEpoch = state.workspaceGeneration;
     state.generationAbort = new AbortController();
     syncSendButton();
@@ -8526,6 +8740,7 @@
   }
   function stopGenerating() {
     if (!state.generating) return;
+    readoutAbort();
     const reason = new Error("\u7528\u6237\u505C\u6B62\u751F\u6210");
     reason.name = "GenerationStopped";
     state.generationAbort?.abort(reason);
@@ -8533,6 +8748,7 @@
     syncSendButton();
   }
   function abortGeneration(message) {
+    readoutAbort();
     const reason = new Error(message);
     reason.name = "GenerationStopped";
     state.generationAbort?.abort(reason);
@@ -8577,6 +8793,7 @@
   var init_generation = __esm({
     "src/host/generation.js"() {
       init_dom();
+      init_readout();
       init_messages();
       init_sessions();
       init_state();
@@ -19690,6 +19907,257 @@
     }
   });
 
+  // src/host/voice-input.js
+  function setMicState(st) {
+    const b = document.getElementById("bMic");
+    if (b) {
+      if (st) b.setAttribute("data-state", st);
+      else b.removeAttribute("data-state");
+    }
+  }
+  function encodeWav(pcm, rate = 16e3) {
+    const data = new DataView(new ArrayBuffer(pcm.length * 2));
+    for (let i = 0; i < pcm.length; i++) {
+      const s = Math.max(-1, Math.min(1, pcm[i]));
+      data.setInt16(i * 2, s < 0 ? s * 32768 : s * 32767, true);
+    }
+    const header = new ArrayBuffer(44), h = new DataView(header);
+    const str = (off, s) => {
+      for (let i = 0; i < s.length; i++) h.setUint8(off + i, s.charCodeAt(i));
+    };
+    str(0, "RIFF");
+    h.setUint32(4, 36 + data.byteLength, true);
+    str(8, "WAVE");
+    str(12, "fmt ");
+    h.setUint32(16, 16, true);
+    h.setUint16(20, 1, true);
+    h.setUint16(22, 1, true);
+    h.setUint32(24, rate, true);
+    h.setUint32(28, rate * 2, true);
+    h.setUint16(32, 2, true);
+    h.setUint16(34, 16, true);
+    str(36, "data");
+    h.setUint32(40, data.byteLength, true);
+    return new Blob([header, data], { type: "audio/wav" });
+  }
+  async function startCapture() {
+    if (capture2.active || capture2.busy) return false;
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+    } catch (e) {
+      showToast(e && e.name === "NotAllowedError" ? t("\u9EA6\u514B\u98CE\u6743\u9650\u88AB\u62D2\u7EDD\uFF1A\u8BF7\u5728\u7CFB\u7EDF\u6216\u5E94\u7528\u8BBE\u7F6E\u91CC\u5141\u8BB8\u540E\u91CD\u8BD5") : t("\u65E0\u6CD5\u6253\u5F00\u9EA6\u514B\u98CE\uFF1A") + (e.message || e.name));
+      return false;
+    }
+    const gen = ++capture2.gen;
+    try {
+      const ctx = new AudioContext({ sampleRate: 16e3 });
+      const blobURL = URL.createObjectURL(new Blob([WORKLET_SRC], { type: "application/javascript" }));
+      await ctx.audioWorklet.addModule(blobURL);
+      URL.revokeObjectURL(blobURL);
+      const node = new AudioWorkletNode(ctx, "pcm-collector");
+      const src = ctx.createMediaStreamSource(stream);
+      src.connect(node);
+      node.connect(ctx.destination);
+      Object.assign(capture2, { active: true, stream, ctx, node, src, chunks: [], startedAt: Date.now(), gen });
+      capture2.port = node.port;
+      capture2.port.onmessage = (ev) => {
+        if (capture2.gen === gen) capture2.chunks.push(ev.data);
+      };
+      setMicState("recording");
+      return true;
+    } catch (e) {
+      stream.getTracks().forEach((tr) => tr.stop());
+      showToast(t("\u5F55\u97F3\u521D\u59CB\u5316\u5931\u8D25\uFF1A") + (e.message || e.name));
+      return false;
+    }
+  }
+  function stopCapture() {
+    if (!capture2.active) return null;
+    capture2.gen++;
+    const rate = capture2.ctx.sampleRate, frames = capture2.chunks;
+    const total = frames.reduce((n, f) => n + f.length, 0);
+    const pcm = new Float32Array(total);
+    let off = 0;
+    for (const f of frames) {
+      pcm.set(f, off);
+      off += f.length;
+    }
+    try {
+      capture2.src?.disconnect();
+    } catch {
+    }
+    try {
+      capture2.node?.disconnect();
+    } catch {
+    }
+    const ctx = capture2.ctx, stream = capture2.stream;
+    try {
+      ctx.close().catch(() => {
+      });
+    } catch {
+    }
+    stream.getTracks().forEach((tr) => tr.stop());
+    Object.assign(capture2, { active: false, stream: null, ctx: null, node: null, src: null, chunks: [] });
+    setMicState(null);
+    return { pcm, rate, ms: Date.now() - capture2.startedAt };
+  }
+  async function ensureModel() {
+    const st = await apiFetch("/api/voice/status", { timeoutMs: 1e4 });
+    if (!st.ok) throw new Error("\u8BED\u97F3\u72B6\u6001\u67E5\u8BE2\u5931\u8D25\uFF1AHTTP " + st.status);
+    const data = await st.json();
+    if (data.asr?.model?.present) return true;
+    showToast(t("\u9996\u6B21\u4F7F\u7528\u9700\u8981\u4E0B\u8F7D\u8BED\u97F3\u6A21\u578B\uFF08\u7EA6850MB\uFF0C\u4EC5\u6B64\u4E00\u6B21\uFF09\uFF0C\u5DF2\u5F00\u59CB\u540E\u53F0\u4E0B\u8F7D\u2026"));
+    await apiFetch("/api/voice/model/download", { method: "POST", timeoutMs: 15e3 });
+    pollModelReady();
+    throw Object.assign(new Error(t("\u8BED\u97F3\u6A21\u578B\u6B63\u5728\u4E0B\u8F7D\uFF0C\u5B8C\u6210\u540E\u70B9\u9EA6\u514B\u98CE\u91CD\u8BD5")), { silent: true });
+  }
+  function pollModelReady() {
+    const timer2 = setInterval(async () => {
+      try {
+        const st = await apiFetch("/api/voice/status", { timeoutMs: 1e4 });
+        const d = await st.json();
+        if (d.asr?.model?.present) {
+          clearInterval(timer2);
+          showToast(t("\u8BED\u97F3\u6A21\u578B\u5C31\u7EEA\uFF0C\u73B0\u5728\u53EF\u4EE5\u6309\u4F4F\u8BF4\u8BDD\u4E86"));
+        } else if (d.download?.error) {
+          clearInterval(timer2);
+          showToast(t("\u8BED\u97F3\u6A21\u578B\u4E0B\u8F7D\u5931\u8D25\uFF1A") + d.download.error);
+        } else if (!d.download?.active && !d.asr?.model?.present) clearInterval(timer2);
+      } catch {
+      }
+    }, 4e3);
+    setTimeout(() => clearInterval(timer2), 30 * 60 * 1e3);
+  }
+  async function transcribe({ pcm, rate, ms }) {
+    if (ms < 300) throw new Error(t("\u6309\u5F97\u592A\u5FEB\u4E86\uFF0C\u6309\u4F4F\u9EA6\u514B\u98CE\u8BF4\u8BDD\uFF0C\u677E\u5F00\u7ED3\u675F"));
+    const wav = encodeWav(pcm, rate);
+    await ensureModel();
+    setMicState("busy");
+    const res = await apiFetch("/api/voice/stt", {
+      method: "POST",
+      headers: { "Content-Type": "audio/wav" },
+      body: wav,
+      timeoutMs: 12e4
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 409) {
+        pollModelReady();
+        throw Object.assign(new Error(data.error || t("\u8BED\u97F3\u6A21\u578B\u5C1A\u672A\u5C31\u7EEA")), { silent: true });
+      }
+      throw new Error(data.error || "\u8BED\u97F3\u8F6C\u5199\u5931\u8D25\uFF1AHTTP " + res.status);
+    }
+    return String(data.text || "").trim();
+  }
+  function insertAtCursor(text2) {
+    if (!text2) return;
+    const start = bInput.selectionStart ?? bInput.value.length;
+    const end = bInput.selectionEnd ?? start;
+    const before = bInput.value.slice(0, start), after = bInput.value.slice(end);
+    const glue = before && !/\s$/.test(before) && !/[\s，。！？；、)]$/.test(before) ? " " : "";
+    bInput.value = before + glue + text2 + after;
+    const pos = (before + glue + text2).length;
+    bInput.setSelectionRange(pos, pos);
+    bInput.focus();
+    bInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  async function stopAndTranscribe() {
+    const captured = stopCapture();
+    if (!captured) return;
+    capture2.busy = true;
+    try {
+      const text2 = await transcribe(captured);
+      if (text2) insertAtCursor(text2);
+      else showToast(t("\u6CA1\u6709\u542C\u6E05\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F"));
+    } catch (e) {
+      if (!e?.silent) showToast(e.message || String(e));
+    } finally {
+      capture2.busy = false;
+      setMicState(null);
+    }
+  }
+  function cancelCapture() {
+    if (capture2.active) {
+      stopCapture();
+      showToast(t("\u5DF2\u53D6\u6D88\u672C\u6B21\u8BED\u97F3"));
+    }
+  }
+  function bindVoiceInput() {
+    const mic = document.getElementById("bMic");
+    if (!mic) return;
+    mic.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureModel().then((ok) => {
+        if (ok && !capture2.active && !capture2.busy) startCapture();
+      }).catch((err) => {
+        if (!err?.silent) showToast(err.message);
+      });
+    });
+    mic.addEventListener("pointerup", (e) => {
+      e.preventDefault();
+      if (capture2.active) stopAndTranscribe();
+    });
+    mic.addEventListener("pointerleave", () => {
+      if (capture2.active) cancelCapture();
+    });
+    mic.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") cancelCapture();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && capture2.active) {
+        cancelCapture();
+      }
+    });
+  }
+  var WORKLET_SRC, capture2;
+  var init_voice_input = __esm({
+    "src/host/voice-input.js"() {
+      init_bridge();
+      init_dom();
+      init_i18n();
+      WORKLET_SRC = `
+class PcmCollector extends AudioWorkletProcessor {
+  constructor(){ super(); this.chunks = []; this.tick = 0; }
+  process(inputs, outputs){
+    const ch = inputs[0] && inputs[0][0];
+    if(ch && ch.length) this.chunks.push(new Float32Array(ch));
+    /* \u8F93\u51FA\u4FDD\u6301\u9759\u9ED8\uFF1B\u6BCF ~21ms \u6279\u91CF\u56DE\u4F20\u4E00\u5E27\uFF0C\u907F\u514D\u6BCF\u4E2A 128 \u6837\u672C\u91CF\u5B50\u90FD postMessage */
+    if(++this.tick >= 40 && this.chunks.length){
+      const total = this.chunks.reduce((n, c) => n + c.length, 0);
+      const merged = new Float32Array(total);
+      let off = 0; for(const c of this.chunks){ merged.set(c, off); off += c.length; }
+      this.chunks = []; this.tick = 0;
+      this.port.postMessage(merged, [merged.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor('pcm-collector', PcmCollector);
+`;
+      capture2 = {
+        active: false,
+        busy: false,
+        stream: null,
+        ctx: null,
+        node: null,
+        src: null,
+        chunks: [],
+        startedAt: 0,
+        gen: 0
+      };
+      if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+        get voiceCaptureState() {
+          return { active: capture2.active, busy: capture2.busy };
+        },
+        voiceInputEncodeWav: encodeWav,
+        voiceInputInsertText: insertAtCursor
+      });
+    }
+  });
+
   // alongside-core.js
   var require_alongside_core = __commonJS({
     "alongside-core.js"(exports, module) {
@@ -19769,7 +20237,7 @@
           function invalidate(lane) {
             lanes.set(lane, (lanes.get(lane) || 0) + 1);
           }
-          function capture2({ lane, revision = false, document: document3 = true } = {}) {
+          function capture3({ lane, revision = false, document: document3 = true } = {}) {
             if (lane) invalidate(lane);
             const s = read(), token2 = lane ? lanes.get(lane) : null;
             const identity6 = { noteUid: s.noteUid, pageId: s.pageId, session: s.session, docEpoch: s.docEpoch, workspaceGeneration: s.workspaceGeneration, workspaceRevision: s.workspaceRevision };
@@ -19778,7 +20246,7 @@
               return now.noteUid === identity6.noteUid && now.pageId === identity6.pageId && now.session === identity6.session && now.workspaceGeneration === identity6.workspaceGeneration && (!document3 || now.docEpoch === identity6.docEpoch) && (!revision || now.workspaceRevision === identity6.workspaceRevision) && (!lane || lanes.get(lane) === token2);
             } });
           }
-          return { capture: capture2, invalidate };
+          return { capture: capture3, invalidate };
         }
         const COMPANION_FOUNDATION = [
           "\u3010\u5168\u5C40\u76F8\u5904\u89C4\u5219\uFF1A\u9002\u7528\u4E8E\u6240\u6709\u7528\u6237\u4E0E\u966A\u4F34\u8005\u3011",
@@ -22996,6 +23464,7 @@ ${d.content || ""}` };
           m.classList.remove("b-status");
         }
         stream.update(chunk);
+        readoutFeed(chunk);
       }, { ...options, signal, onContextStatus: (active) => {
         organizing = active;
       }, onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }).catch((err) => {
@@ -23004,6 +23473,7 @@ ${d.content || ""}` };
           return { stopped: true };
         }
         removeMsgRow(m);
+        readoutAbort();
         return { error: friendlyError(err), reasoning: m._reasoning };
       }).finally(() => {
         clearInterval(statusTick);
@@ -23012,6 +23482,7 @@ ${d.content || ""}` };
         setReasoning(m, m._reasoning);
       });
       if (reply.stopped) {
+        readoutAbort();
         finishGenerating();
         return;
       }
@@ -23022,6 +23493,7 @@ ${d.content || ""}` };
         setReasoning(m, reply.reasoning);
         reply.body = finalBody;
         if (reply.toolCalls && reply.toolCalls.length) {
+          readoutEnd();
           if (!reply.reasoning) removeMsgRow(m);
           const toolUI = addToolActivityUI();
           try {
@@ -23054,6 +23526,7 @@ ${d.content || ""}` };
         }
         if (reply.body) {
           setChatBody(m, reply.body);
+          readoutEnd();
           m.appendChild(el("div", "b-time", timeStr()));
           m._referenceSources = options.sources || [];
           addSourceButtons(m, m._referenceSources);
@@ -23146,6 +23619,7 @@ ${d.content || ""}` };
     }
   }
   function bindChat() {
+    bindVoiceInput();
     bInput.addEventListener("input", () => {
       bInput.style.height = "auto";
       bInput.style.height = Math.min(bInput.scrollHeight, 100) + "px";
@@ -23174,6 +23648,8 @@ ${d.content || ""}` };
       init_i18n();
       init_logging();
       init_messages();
+      init_readout();
+      init_voice_input();
       init_model();
       init_model_config();
       init_selection();
@@ -26358,6 +26834,19 @@ ${d.content || ""}` };
   init_proposals();
   init_state();
   init_companion_memory();
+  function syncVoiceToggle() {
+    const b = $("#voiceToggle");
+    if (b) {
+      const on = preference("voiceReadout") === true;
+      b.textContent = on ? t("\u5F00") : t("\u5173");
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  function toggleVoiceReadout() {
+    const on = preference("voiceReadout") !== true;
+    savePreference("voiceReadout", on).catch(() => syncVoiceToggle());
+    syncVoiceToggle();
+  }
   var settings = $("#settings");
   function showSettingsView(name50) {
     settings.querySelectorAll(".settings-view").forEach((v) => v.classList.remove("open"));
@@ -26610,6 +27099,8 @@ ${d.content || ""}` };
   }
   function bindSettings() {
     window.addEventListener("alongside:preferences", syncReviewToggle);
+    window.addEventListener("alongside:preferences", syncVoiceToggle);
+    syncVoiceToggle();
     const summaryChanged = () => {
       syncCompressionForm();
       syncProviderForm();
@@ -26745,6 +27236,11 @@ ${d.content || ""}` };
       toggleReview();
     });
     $("#reviewRow").addEventListener("click", toggleReview);
+    $("#voiceToggle").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleVoiceReadout();
+    });
+    $("#voiceRow").addEventListener("click", toggleVoiceReadout);
     const syncLocaleToggles = () => {
       const cur = locale();
       const zh = $("#localeZhBtn"), en = $("#localeEnBtn");

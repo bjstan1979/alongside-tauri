@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node alongside-bridge.js",
     "desktop": "electron electron/main.js",
-    "desktop:package": "electron-builder --win --config electron-builder.yml",
+    "desktop:package": "node scripts/stage-voice-runtime.cjs && electron-builder --win --config electron-builder.yml",
     "build": "npm run build:pm && npm run build:md && npm run build:pdf && npm run build:host",
     "build:pdf": "node scripts/build-pdf.cjs",
     "test:pdf": "node docs/regression-pdf.js",
@@ -17,6 +17,7 @@
     "test:zip": "node docs/regression-zip-reference.js",
     "test:pages": "node docs/regression-note-pages.js && node docs/regression-foreign-envelope.js && node docs/regression-cross-note.js && node docs/regression-load-midturn.js && node docs/regression-timeout-retry.js && node docs/regression-review-staged-save.js && node docs/regression-page-rail.js && node docs/regression-note-audio.js && node docs/regression-media-review.js && node docs/regression-media-guard.js && node docs/regression-image-paste.js && node docs/regression-bubble-dock.js && npm run test:title-xss && npm run test:session-switch && npm run test:outbox-window",
     "test:page-move": "node docs/regression-page-move.js",
+    "test:voice": "node docs/regression-voice-local.js",
     "test:bookshelves": "node --test test/bookshelves.test.js && node docs/regression-bookshelves.js",
     "test:session": "node docs/regression-session-continuity.js",
     "build:host": "esbuild src/entry-host.js --bundle --format=iife --outfile=alongside-host.js",
@@ -88,11 +89,13 @@
     "@blocknote/xl-docx-exporter": "0.54.2",
     "css-tree": "3.2.1",
     "docx": "9.6.1",
+    "edge-tts-universal": "^1.4.0",
     "markdown-it": "15.0.2",
     "markdown-it-cjk-friendly": "3.0.0",
     "pdfjs-dist": "6.3.289",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "transcribe-cpp": "^0.2.4"
   },
   "devDependencies": {
     "dependency-cruiser": "18.4.0",

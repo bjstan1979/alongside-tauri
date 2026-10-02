@@ -27,6 +27,14 @@ node scripts/make-icon.cjs   # 生成 build/icon.ico；无 Chrome 环境可跳�
 npm run desktop:package      # 产物在 desktop-dist/：alongside Setup <版本>.exe
 ```
 
+`desktop:package` 会先运行 `scripts/stage-voice-runtime.cjs`，把语音运行依赖
+（transcribe-cpp + edge-tts-universal 的依赖闭包，约 40 包/70MB）从仓库根
+node_modules 按依赖闭包拷到 `.voice-runtime/node_modules`，再作为 extraResources
+装入 `resources/server/node_modules`。语音模型（qwen3-asr-0.6b GGUF，约 850MB）
+**不进安装包**：首次使用麦克风时由桥接后台从 hf-mirror 下载到
+`%APPDATA%/alongside/voice-models/`，也可用 `ALONGSIDE_VOICE_MODEL_DIR` 指向共享目录。
+Windows 上 ASR 自动走 Vulkan（RDNA4 显卡实测 215ms/11s 音频）；无 GPU 时自动回退 CPU。
+
 升级 Electron 时还要运行完整 `npm test` 与 `npm audit`，并核对 NSIS、portable 两个 exe
 中 `resources/server/` 的代码与本次源码一致。`npm run test:desktop` 用普通 Node
 检查启动器和数据目录契约；主版本升级还需用候选 Windows `alongside.exe` 的

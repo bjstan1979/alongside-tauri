@@ -15,7 +15,8 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
   fs.copyFileSync(path.join(__dirname,'../alongside-context.js'),path.join(tmp,'alongside-context.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-web.js'),path.join(tmp,'alongside-web.js'));
   fs.copyFileSync(path.join(__dirname,'../alongside-context-store.js'),path.join(tmp,'alongside-context-store.js'));
-  for(const f of ['alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js','alongside-skill-worker.js'])fs.copyFileSync(path.join(__dirname,'..',f),path.join(tmp,f));
+  for(const f of ['alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-skills.js',"alongside-voice.js",
+'alongside-skill-worker.js'])fs.copyFileSync(path.join(__dirname,'..',f),path.join(tmp,f));
   const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
   const base='http://127.0.0.1:'+port,token='history-api-fixture';
   let child,db,count=0;

@@ -6,6 +6,8 @@ import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationS
 import { t } from './i18n.js';
 import { dlogErr, dlogReq } from './logging.js';
 import { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, offerReplyAppend, removeMsgRow, showTyping } from './messages.js';
+import { readoutAbort, readoutEnd, readoutFeed } from './readout.js';
+import { bindVoiceInput } from './voice-input.js';
 import { callRealAPI, stripThink } from './model.js';
 import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
@@ -56,12 +58,13 @@ async function aiRespond(userText, quote, options = {}){
          直接逐帧呈现；修改指令走 delta.tool_calls（model.js），不在此拦截。
          （8a35f67 误删了这行流式渲染，导致回复不再逐字出现而是最后一次性蹦出） */
       stream.update(chunk);
+      readoutFeed(chunk);          /* 语音播报：同一累计全文，句级队列内部去重 */
     }, {...options, signal,onContextStatus:active=>{organizing=active;},onReasoning:text=>setReasoning(m,text,{pending:true})})
       .catch(err => {
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
-        removeMsgRow(m); return { error: friendlyError(err),reasoning:m._reasoning };
+        removeMsgRow(m); readoutAbort(); return { error: friendlyError(err),reasoning:m._reasoning };
       }).finally(()=>{ clearInterval(statusTick);status.remove();stream.dispose();setReasoning(m,m._reasoning); });
-    if(reply.stopped){ finishGenerating(); return; }
+    if(reply.stopped){ readoutAbort(); finishGenerating(); return; }
     if(!reply.error){
       const finalBody = stripThink(reply.body || "");
       // 流式内容在 tool_calls 出现时会被工具回合替代；否则就是正常最终回复。
@@ -69,6 +72,7 @@ async function aiRespond(userText, quote, options = {}){
       reply.body = finalBody;
       // 新协议：tool_calls（真正的工具调用）
       if(reply.toolCalls && reply.toolCalls.length){
+        readoutEnd();               /* 工具回合前把开场半句读掉 */
         if(!reply.reasoning)removeMsgRow(m);
         const toolUI = addToolActivityUI();
         try{
@@ -97,6 +101,7 @@ async function aiRespond(userText, quote, options = {}){
       // 是否调用工具完全由模型决定。无 tool_calls 时正常展示模型回答；框架只执行和记录真实工具调用。
       if(reply.body){
         setChatBody(m, reply.body);
+        readoutEnd();               /* 收尾：把余下半句读掉 */
         m.appendChild(el("div", "b-time", timeStr()));
         m._referenceSources=options.sources||[];
         addSourceButtons(m,m._referenceSources);
@@ -176,6 +181,7 @@ function noModelNotice(full){
 }
 
 export function bindChat(){
+  bindVoiceInput();   /* 输入行「按住说话」：录音→本地转写→填入输入框 */
   /* ---------- 气泡输入 ---------- */
   bInput.addEventListener("input", ()=>{
     bInput.style.height = "auto";
