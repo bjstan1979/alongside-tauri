@@ -115,6 +115,14 @@ async function boot(){
     return;
   }
 
+  /* 附件下载走保存对话框：用户可见、可选位置（下载目录+服务端文件名兜底）。
+     应用内其余请求均为流媒体/接口，不会触发浏览器下载。 */
+  session.defaultSession.on('will-download', (_event, item) => {
+    try{
+      item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
+    }catch(e){ /* 对话框不可用时按 Electron 默认行为 */ }
+  });
+
   setupTray();
   await createWindow();
 }
@@ -140,6 +148,13 @@ async function createWindow(){
     if(!quitting){ e.preventDefault(); win.hide(); return; }
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
+    /* file- 附件（服务端强制 Content-Disposition: attachment）不弹应用内窗口：
+       新窗口加载 attachment 响应会是一片空白且无法自行关闭（2026-10-02 用户报告）。
+       直接转下载（Electron 默认存入系统下载目录，文件名取自服务端头）。 */
+    if(url.startsWith(ready.base + '/images/file-')){
+      shell.downloadURL(url);
+      return { action: 'deny' };
+    }
     /* 同源链接（如来路里的历史图片 /images/...）在应用内新窗口打开：
        共享会话与图片凭据 cookie；外部网址才交给系统浏览器。 */
     if(url.startsWith(ready.base+'/'))return { action:'allow', overrideBrowserWindowOptions:{ autoHideMenuBar:true, webPreferences:{ preload:path.join(__dirname,'preload.js'), additionalArguments:['--alongside-token='+ready.token] } } };
