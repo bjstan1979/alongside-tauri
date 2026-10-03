@@ -33,7 +33,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   const BASE = "http://127.0.0.1:" + port;
   const token = "media-guard-fixture";
 
-  const src = "/home/stan/alongside";
+  const src = path.resolve(__dirname, "..");   /* 仓库根，不硬编码绝对路径（H11：其他 checkout 上 ENOENT→exit(2)） */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-imgguard-"));
   for (const f of fs.readdirSync(src).filter(f => /^alongside-.*\.(?:js|css|html)$/.test(f)))
     fs.copyFileSync(path.join(src, f), path.join(tmp, f));
