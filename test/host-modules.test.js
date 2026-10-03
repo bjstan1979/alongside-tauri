@@ -1,7 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { buildSync } = require('esbuild');
 const root = path.resolve(__dirname, '..');
 
@@ -13,13 +15,113 @@ test('host HTML contains markup and external entrypoints, not application code o
   assert.ok(html.split('\n').length < 400);
 });
 
-test('tracked host artifacts reproduce from module sources, with no external module requests', () => {
-  const build = buildSync({ absWorkingDir: root, entryPoints: ['src/entry-host.js'], bundle: true,
-    format: 'iife', outfile: 'alongside-host.js', write: false, metafile: true });
-  assert.deepEqual(build.warnings, []);
-  for (const output of build.outputFiles) {
-    assert.equal(output.text, fs.readFileSync(output.path, 'utf8'), path.basename(output.path));
+// Freshness gate (H7, TASK-32).
+//
+// The CI chain is: npm run test:manifest && npm run build && ... && npm run
+// test:unit. `npm run build` rewrites the tracked bundles in the working tree
+// before test:unit runs, so comparing a rebuild against the working-tree copy
+// is a tautology — a stale committed bundle can never be caught that way.
+//
+// Instead each test below rebuilds from module sources with esbuild write:false
+// (outfile under os.tmpdir, never the repository) and compares byte-for-byte
+// against the version committed at git HEAD. A bundle that no longer matches
+// its sources fails here until `npm run build` output is committed.
+//
+// Build options mirror the matching scripts in package.json exactly.
+
+const bundleSpecs = [
+  {
+    artifact: 'alongside-host.js',
+    entry: 'src/entry-host.js',
+    options: {},
+    minSrcHostInputs: 20,
+  },
+  {
+    artifact: 'alongside-pm.js',
+    entry: 'src/entry-pm.js',
+    options: {
+      minify: true,
+      jsx: 'automatic',
+      loader: { '.jsx': 'jsx', '.woff': 'file', '.woff2': 'file' },
+      assetNames: 'bn-assets/[name]-[hash]',
+      alias: { '@blocknote/react/style.css': './src/bn/empty.css' },
+    },
+  },
+  {
+    artifact: 'alongside-md.js',
+    entry: 'src/entry-md.js',
+    options: { minify: true },
+  },
+];
+
+// Committed bytes of a repo-relative path at HEAD, or null if untracked.
+function committedBytes(relPath) {
+  try {
+    return execFileSync('git', ['show', `HEAD:${relPath}`], { cwd: root, maxBuffer: 1 << 26 });
+  } catch {
+    return null;
   }
-  for (const output of Object.values(build.metafile.outputs)) assert.deepEqual(output.imports, []);
-  assert.ok(Object.keys(build.metafile.inputs).filter(f => f.startsWith('src/host/')).length > 20);
-});
+}
+
+// Companion outputs live at fixed repo locations: sibling .css files at the
+// repo root (alongside-host.css, alongside-pm.css), font assets in bn-assets/.
+function committedPathForOutput(basename) {
+  if (basename.endsWith('.css')) return basename;
+  return `bn-assets/${basename}`;
+}
+
+for (const { artifact, entry, options, minSrcHostInputs } of bundleSpecs) {
+  test(`tracked ${artifact} reproduces from module sources against the committed bundle`, () => {
+    const committed = committedBytes(artifact);
+    assert.ok(committed, `${artifact} is not committed at HEAD`);
+    const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-freshness-'));
+    try {
+      const build = buildSync({
+        absWorkingDir: root,
+        entryPoints: [entry],
+        bundle: true,
+        format: 'iife',
+        write: false,
+        metafile: true,
+        outfile: path.join(tmpOut, artifact),
+        ...options,
+      });
+      assert.deepEqual(build.warnings, [], 'esbuild warnings');
+
+      const js = build.outputFiles.find(f => path.basename(f.path) === artifact);
+      assert.ok(js, 'bundle output present');
+      assert.equal(Buffer.from(js.text, 'utf8').equals(committed), true,
+        `${artifact} at HEAD differs from a fresh esbuild build of ${entry} — run npm run build and commit the refreshed bundle`);
+
+      // Every output (companion CSS, hashed font assets) must match its
+      // committed counterpart byte-for-byte.
+      for (const output of build.outputFiles) {
+        const basename = path.basename(output.path);
+        if (basename === artifact) continue;
+        const relPath = committedPathForOutput(basename);
+        const counterpart = committedBytes(relPath);
+        assert.ok(counterpart, `${relPath} produced by the ${artifact} build is not committed at HEAD`);
+        assert.equal(Buffer.from(output.contents).equals(counterpart), true,
+          `${relPath} at HEAD differs from a fresh esbuild build — run npm run build and commit the refreshed bundle`);
+      }
+
+      // No external module requests: any import recorded in the metafile must
+      // reference another output of this same build (e.g. url() references
+      // from the companion CSS to its bundled fonts), never a missing module.
+      const ownOutputs = new Set(Object.keys(build.metafile.outputs).map(k => path.basename(k)));
+      for (const output of Object.values(build.metafile.outputs)) {
+        for (const request of output.imports || []) {
+          assert.ok(ownOutputs.has(path.basename(request.path)),
+            `external module request in ${artifact} build: ${request.path} (${request.kind})`);
+        }
+      }
+
+      if (minSrcHostInputs) {
+        assert.ok(Object.keys(build.metafile.inputs).filter(f => f.startsWith('src/host/')).length > minSrcHostInputs,
+          'bundle is not assembled from the src/host module sources');
+      }
+    } finally {
+      fs.rmSync(tmpOut, { recursive: true, force: true });
+    }
+  });
+}
