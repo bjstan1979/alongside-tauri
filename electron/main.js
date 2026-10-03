@@ -81,16 +81,28 @@ function adoptImportedData(dataDir){
   const src = path.join(dataDir, 'import');
   if(!fs.existsSync(path.join(src, 'alongside.db')) || fs.existsSync(path.join(dataDir, 'alongside.db'))) return false;
   fs.mkdirSync(path.join(dataDir, 'images'), { recursive: true });
+  let failed = 0; /* 未能搬入的文件数（H1 无损加固：有失败项时绝不清理 import 目录） */
   for(const name of fs.readdirSync(src)){
     const from = path.join(src, name);
-    if(name === 'images'){
-      for(const img of fs.readdirSync(from)) fs.renameSync(path.join(from, img), path.join(dataDir, 'images', img));
-    }else{
-      try{ fs.renameSync(from, path.join(dataDir, name)); }
-      catch(e){ /* 跨卷移动退化：Windows 同盘符内 rename 足够，异常则放弃该项不阻塞启动 */ }
-    }
+    try{
+      if(name === 'images'){
+        for(const img of fs.readdirSync(from)){
+          try{ fs.renameSync(path.join(from, img), path.join(dataDir, 'images', img)); }
+          catch(e){ failed++; } /* 单张图片跨卷/被占用：跳过该项，绝不因此清空 import */
+        }
+      }else{
+        try{ fs.renameSync(from, path.join(dataDir, name)); }
+        catch(e){ failed++; } /* 跨卷移动退化：Windows 同盘符内 rename 足够，异常则放弃该项不阻塞启动 */
+      }
+    }catch(e){ failed++; } /* images 目录本身读不可列等极端情况：按整项失败计，不阻塞启动 */
   }
-  try{ fs.rmSync(src, { recursive: true, force: true }); }catch(e){}
+  if(failed === 0){
+    /* 只有全部条目搬运成功才清空 import 目录；删除失败不影响启动（残留目录下次启动因 db 已存在而跳过） */
+    try{ fs.rmSync(src, { recursive: true, force: true }); }catch(e){}
+  }else{
+    /* 有失败项：import 目录原样保留（里面还有没搬完的旧数据），明确告知用户请勿删除 */
+    dialog.showErrorBox('并肩 · 导入未完成', '有 ' + failed + ' 个文件未能搬入，已保留在 import\\，请勿删除。\n\n数据目录：' + dataDir);
+  }
   return true;
 }
 
@@ -243,3 +255,6 @@ if(!gotLock){
     try{ tray?.destroy(); }catch(e){} tray = null;
   });
 }
+
+/* 供回归测试在普通 node 下驱动真实导入逻辑（Electron 主进程入口不受影响） */
+module.exports = { adoptImportedData };
