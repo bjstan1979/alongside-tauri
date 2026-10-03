@@ -153,13 +153,6 @@ body{
 .b-inputrow textarea:focus{border-color:var(--accent)}
 .b-send{background:var(--accent);border-radius:8px}
 .b-send:disabled{background:color-mix(in srgb,var(--ink) 35%,var(--paper))}
-/* 页脚长条：横贴在稿纸下缘的胶带便笺——不旋转（横幅要稳），顶边一道横向半透明胶带，
-   上圆下贴（下缘紧压稿纸），左右上角留小幅不对称圆角延续便签语汇。
-   transform 不能置 none：基础态靠 translateX(-50%) 居中，这里只去便签旋转（基础态本无旋转，
-   防御性保留居中变换） */
-@media(min-width:901px){
-}
-/* 顶边拖调手柄的胶带化视觉（命中区在长条内部顶端 9px） */
 .agreement-strip{background:color-mix(in srgb,var(--paper) 94%,var(--bg))}
 .note-page-nav button:hover{color:var(--accent)}
 

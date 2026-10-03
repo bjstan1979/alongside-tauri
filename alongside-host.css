@@ -6160,8 +6160,6 @@ body {
 .b-send:disabled {
   background: color-mix(in srgb, var(--ink) 35%, var(--paper));
 }
-@media (min-width: 901px) {
-}
 .agreement-strip {
   background: color-mix(in srgb, var(--paper) 94%, var(--bg));
 }
