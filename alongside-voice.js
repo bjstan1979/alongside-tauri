@@ -4,8 +4,8 @@
    设计要点：
    - 引擎惰性加载：首次请求才 import('transcribe-cpp')，空闲 5 分钟自动 dispose 释放内存
      （qwen3 Q8_0 常驻约 850MB；spike 实测 Windows Vulkan 215ms/11s 音频，RTF≈0.02）
-   - 模型文件放 DATA/voice-models/（不进安装包），首用经 /api/voice/model/download 下载，
-     写 .part 原子改名，校验 GGUF 魔数与最小体积；URL 可用 ALONGSIDE_VOICE_MODEL_URL 覆盖
+   - 模型文件放 DATA/voice-models/（不进安装包），首用经 /api/voice/model/download 下载（仅设备所有者），
+     写 .part 原子改名，校验 GGUF 魔数、最小体积与可选 SHA-256；URL 可用 ALONGSIDE_VOICE_MODEL_URL 覆盖
    - STT 入口收 16k 单声道 WAV（PCM16）；非 16k 采样率线性重采样；立体声混为单声道
    - TTS 返回 {b64, mime, boundaries}；boundaries 单位秒（源数据 100ns 单位 ÷1e7）
    - 全部端点位于 /api 前缀下，鉴权由 bridge 入口统一解 USER 后显式传入
@@ -14,6 +14,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const MODEL_DIRNAME = 'voice-models';
 /* ALONGSIDE_VOICE_MODEL_FILE：模型文件覆盖（如复用 Handy 已下载的
@@ -28,6 +29,11 @@ function modelDirFor(root){ return process.env.ALONGSIDE_VOICE_MODEL_DIR || path
 function modelPathFor(root){ return path.join(modelDirFor(root), MODEL_FILE); }
 const MODEL_MIN_BYTES = 500 * 1024 * 1024;          // 完整性下限（实际 ~850MB）
 const MODEL_URL_DEFAULT = 'https://hf-mirror.com/memoravox/Qwen3-ASR-0.6B-gguf/resolve/main/' + MODEL_FILE_DEFAULT;
+/* H9：下载总超时与无进展看门狗（env 可配，便于测试）；
+   期望 SHA-256 为可选项（设置 ALONGSIDE_VOICE_MODEL_SHA256 才启用校验）——
+   哈希口径（钉死 vs 两段式）待产品定稿，见 TASK-10 报告开放问题 14 */
+const DL_TIMEOUT_MS = Number(process.env.ALONGSIDE_VOICE_DL_TIMEOUT_MS) || 10 * 60 * 1000;   // 总超时
+const DL_STALL_MS = Number(process.env.ALONGSIDE_VOICE_DL_STALL_MS) || 60 * 1000;            // 无进展中止
 const modelFamily = () => 'qwen3-asr' + (/([0-9.]+b)/i.exec(MODEL_FILE)?.[1] ? `-${/([0-9.]+b)/i.exec(MODEL_FILE)[1].toLowerCase()}` : '');
 const ASR_IDLE_MS = 5 * 60 * 1000;                  // 空闲 5 分钟卸载模型
 const TTS_TIMEOUT_MS = 30 * 1000;
@@ -143,30 +149,68 @@ function startDownload(modelPath){
   if(fs.existsSync(modelPath) && fs.statSync(modelPath).size >= MODEL_MIN_BYTES){ dl.done = true; return; }
   if(dl.active) return;
   dl.active = true; dl.error = null; dl.received = 0; dl.total = 0;
+  const tmp = modelPath + '.part';
   (async () => {
+    let res = null, out = null, reader = null, overall = null, stall = null;
+    /* H9：总超时 + 无进展看门狗都走同一 AbortController，中止 fetch 与读循环；
+       abort 带上 VoiceError 作为 reason，使 fetch/read 的 rejection 直接携带用户可读信息 */
+    const ac = new AbortController();
+    const armStall = () => {
+      clearTimeout(stall);
+      stall = setTimeout(() => ac.abort(new VoiceError(504, '模型下载停滞（' + Math.round(DL_STALL_MS / 1000) + ' 秒无数据，已中止）')), DL_STALL_MS);
+    };
     try {
       fs.mkdirSync(path.dirname(modelPath), { recursive: true });
-      const res = await fetch(process.env.ALONGSIDE_VOICE_MODEL_URL || MODEL_URL_DEFAULT);
+      overall = setTimeout(() => ac.abort(new VoiceError(504, '模型下载总超时（' + Math.round(DL_TIMEOUT_MS / 60000) + ' 分钟，已中止）')), DL_TIMEOUT_MS);
+      armStall();
+      try { res = await fetch(process.env.ALONGSIDE_VOICE_MODEL_URL || MODEL_URL_DEFAULT, { signal: ac.signal }); }
+      catch(e){ if(e instanceof VoiceError) throw e; throw new VoiceError(502, '模型下载连接失败：' + (e.message || e)); }
       if(!res.ok || !res.body) throw new VoiceError(502, '模型下载源返回 HTTP ' + res.status);
       dl.total = Number(res.headers.get('content-length') || 0);
-      const tmp = modelPath + '.part';
-      const out = fs.createWriteStream(tmp);
-      const reader = res.body.getReader();
+      out = fs.createWriteStream(tmp);
+      /* H6：写流全程监听 error（磁盘满 ENOSPC 等）→ reject，与 drain/out.end 竞速，
+         不再无监听崩溃或悬挂 await drain（dl.active 永真） */
+      const outFailed = new Promise((_, rej) => out.once('error', rej));
+      outFailed.catch(() => {});   // 竞速已结算后再出错时避免 unhandledRejection
+      const aborted = new Promise((_, rej) => ac.signal.addEventListener('abort', () => rej(ac.signal.reason || new VoiceError(504, '模型下载已中止')), { once: true }));
+      aborted.catch(() => {});
+      reader = res.body.getReader();
       for(;;){
-        const { done, value } = await reader.read();
+        const { done, value } = await Promise.race([reader.read(), outFailed, aborted]);
         if(done) break;
-        if(!out.write(Buffer.from(value))) await new Promise(r => out.once('drain', r));
+        if(!out.write(Buffer.from(value))) await Promise.race([new Promise(r => out.once('drain', r)), outFailed, aborted]);
         dl.received += value.length;
+        armStall();   // 有进展，重置无进展看门狗
       }
-      await new Promise(r => out.end(r));
+      clearTimeout(stall);
+      /* 注意：out.end 的回调出错时会以 error 为实参被调，必须显式转 reject，
+         否则 Promise 被以错误值 resolve，掩盖真实写错误（实测 EACCES 会被后续 openSync 的 ENOENT 遮盖） */
+      await Promise.race([new Promise((resolve, reject) => out.end(e => e ? reject(e) : resolve())), outFailed, aborted]);
       const fd = fs.openSync(tmp, 'r'); const magic = Buffer.alloc(4);
       fs.readSync(fd, magic, 0, 4, 0); fs.closeSync(fd);
       if(magic.toString('ascii') !== 'GGUF') throw new VoiceError(502, '下载内容不是 GGUF 模型（源被劫持或限流页）');
+      /* H9：可选 SHA-256 完整性校验（env 提供期望值才启用；截断/投毒均会被哈希拦住） */
+      const expected = (process.env.ALONGSIDE_VOICE_MODEL_SHA256 || '').trim().toLowerCase();
+      if(expected){
+        const hash = crypto.createHash('sha256');
+        await new Promise((resolve, reject) => {
+          const rs = fs.createReadStream(tmp);
+          rs.on('data', c => hash.update(c)); rs.on('end', resolve); rs.on('error', reject);
+        });
+        const actual = hash.digest('hex');
+        if(actual !== expected) throw new VoiceError(502, '模型文件 SHA-256 校验不匹配（期望 ' + expected.slice(0, 12) + '…，实际 ' + actual.slice(0, 12) + '…），已丢弃下载');
+      }
       if(fs.statSync(tmp).size < MODEL_MIN_BYTES) throw new VoiceError(502, '模型文件不完整');
       fs.renameSync(tmp, modelPath);
       dl.done = true;
-    } catch(e){ dl.error = e.message || String(e); }
-    finally { dl.active = false; }
+    } catch(e){
+      dl.error = e.message || String(e);
+      /* H9：失败清理 .part 半成品；释放网络流与写流（abort 后不再占连接/句柄） */
+      try { fs.rmSync(tmp, { force: true }); } catch(_){}
+      try { if(reader) reader.cancel().catch(() => {}); } catch(_){}
+      try { if(out) out.destroy(); } catch(_){}
+    }
+    finally { clearTimeout(overall); clearTimeout(stall); dl.active = false; }
   })();
 }
 
@@ -197,7 +241,9 @@ function installVoice({ route, readBody, json, root }){
     tts: { engine: 'edge-tts-universal', default_voice: DEFAULT_VOICE },
     download: { active: dl.active, received: dl.received, total: dl.total, error: dl.error, done: dl.done, available: !MODEL_CUSTOM || !!process.env.ALONGSIDE_VOICE_MODEL_URL },
   }));
-  route('POST', '/api/voice/model/download', ({ res }) => {
+  route('POST', '/api/voice/model/download', ({ res, USER }) => {
+    /* M8：与 alongside-skills.js 的 admin 门同口径——下载会向设备所有者磁盘写数百 MB，仅限 owner */
+    if(USER !== 'owner') return json(res, 403, { error: '语音模型下载仅向设备所有者开放。' });
     /* 自定义模型文件未配下载源时 fail-closed：文件已在则直接成功，否则拒绝 */
     if(MODEL_CUSTOM && !process.env.ALONGSIDE_VOICE_MODEL_URL){
       if(fs.existsSync(modelPath) && fs.statSync(modelPath).size >= MODEL_MIN_BYTES){
