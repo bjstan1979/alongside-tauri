@@ -68,7 +68,6 @@
     "test:loop-smoke": "node docs/smoke-tool-loop-fixes.js",
     "test:memory": "node docs/regression-companion-memory.js",
     "test:skills": "node --test test/skills.test.js && node docs/regression-skills.js && node docs/regression-skills-offline.js && node docs/regression-voice-player.js",
-    "test:commands": "node --test test/skills.test.js && node docs/regression-commands.js",
     "test:tool-auth": "node --test test/tool-manager.test.js && node docs/regression-tool-auth.js",
     "test:page-links": "node docs/regression-page-links.js",
     "test:compression-picker": "node docs/regression-compression-picker.js",

@@ -1,7 +1,9 @@
 'use strict';
-/* 回归：本地语音闭环（阶段0：按住说话 + 语音读出回复）。
+/* 回归：本地语音闭环（阶段0：按住说话 + 语音读出回复）——手动 nightly 套件，
+   不进 CI（CI 无 850MB ASR 模型、不依赖微软 edge-tts 网络，见 TASK-10 报告 C1）。
    覆盖：
-   A. wavToPcm16k 单元：8k→16k 重采样、立体声混单声道、拒绝非 PCM16。
+   A. （已拆出）wavToPcm16k 纯函数单元移至 test/voice-pcm.test.js，经 test:unit 接入
+      CI；本脚本只保留需真模型/真网络的 B/C 深层组。
    B. 桥端 /api/voice/*：status 模型就绪；stt 真转写管线（输入为正弦波 fixture，
       只断言 200 + 文本字段——qwen3 对无语义音频的输出本就不定）；tts 真 edge-tts
       合成（mp3 魔数 + 词级时间戳；网络不可达时降级为「错误必须是 JSON 且带 error」）；
@@ -11,7 +13,7 @@
       WAV → /api/voice/stt → 麦克风状态回位）。
    环境依赖：
    - ALONGSIDE_VOICE_MODEL_DIR 指向已含 qwen3-asr-0.6b GGUF 的目录（850MB，不随测试拷贝；
-     缺失则整条跳过，退出码 0）。WSL 开发机默认 /tmp/tspike。
+     缺失则以非零码退出并明确 SKIP——静默 return 0 的假绿已在 TASK-33 修掉）。WSL 开发机默认 /tmp/tspike。
    - edge-tts 需可达微软语音服务；不可达时相关断言降级（见 B）。 */
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{execSync}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
@@ -28,32 +30,29 @@ function wavBytes({rate=16000,channels=1,seconds=1.0,freq=440,format=1}={}){
   return Buffer.concat([h,data]);
 }
 
-function unitTests(){
-  /* 8k → 16k：长度翻倍 */
-  const up=voice.wavToPcm16k(wavBytes({rate:8000,seconds:1}));
-  assert.equal(up.length,16000,'8k 一秒应重采样为 16k 16000 样本');
-  /* 立体声 48k → 单声道 16k */
-  const down=voice.wavToPcm16k(wavBytes({rate:48000,channels:2,seconds:1}));
-  assert.equal(down.length,16000,'48k 立体声一秒应混单并降至 16k 16000 样本');
-  /* 拒绝非 PCM16（IEEE float） */
-  assert.throws(()=>voice.wavToPcm16k(wavBytes({format:3})),e=>e.status===400,'float WAV 应 400');
-  /* 拒绝非 WAV */
-  assert.throws(()=>voice.wavToPcm16k(Buffer.from('not a wav at all..........')),e=>e.status===400,'垃圾字节应 400');
-  console.log('A. wavToPcm16k 单元 ✓');
-}
-
 (async()=>{
   const modelDir=process.env.ALONGSIDE_VOICE_MODEL_DIR||'/tmp/tspike';
   const modelFile=path.join(modelDir,'qwen3-asr-0.6b-q8_0.gguf');
   if(!fs.existsSync(modelFile)||fs.statSync(modelFile).size<500*1024*1024){
     console.log('SKIP：未找到语音模型',modelFile,'（设置 ALONGSIDE_VOICE_MODEL_DIR 或先下载模型）');
+    console.log('SKIP：wavToPcm16k 纯单元组已拆至 test/voice-pcm.test.js（test:unit 进 CI），本深层套件未运行');
+    process.exitCode=2; /* 非零退出：手动套件未运行必须显性，防止静默假绿（TASK-33） */
     return;
   }
-  unitTests();
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-voice-'));
   for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)))fs.cpSync(path.join(root,f),path.join(tmp,f));
   for(const d of ['bn-assets','vendor'])if(fs.existsSync(path.join(root,d)))fs.cpSync(path.join(root,d),path.join(tmp,d),{recursive:true});
-  execSync('npm i transcribe-cpp edge-tts-universal --no-audit --no-fund',{cwd:tmp,stdio:'pipe'});
+  /* TASK-33：npm 11 allow-scripts 政策两处配合——
+     1) 隔离目录写 package.json 并显式 allowScripts（koffi 的 install 脚本，tarball 自带
+        prebuilt 二进制，脚本不跑也能加载，此处为显式批准）；
+     2) 剥离 npm_config_allow_scripts：npm run 会把 ~/.npmrc 的 allow-scripts 导出进子进程
+        环境，npm 的 resolveAllowScripts 视 env 层为 CLI 策略，在 project-scoped 安装中
+        直接 EALLOWSCRIPTS 硬错（退出码 1）——这正是此前 test:voice 必红的根因。 */
+  fs.writeFileSync(path.join(tmp,'package.json'),JSON.stringify({name:'alongside-voice-regression',private:true,
+    allowScripts:{'koffi':true}}));
+  const npmEnv={...process.env};
+  for(const k of Object.keys(npmEnv))if(/^npm_config_allow_scripts/i.test(k))delete npmEnv[k];
+  execSync('npm i transcribe-cpp edge-tts-universal --no-audit --no-fund',{cwd:tmp,stdio:'pipe',env:npmEnv});
   const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
   const base='http://127.0.0.1:'+port,token='voice-local-fixture';
   const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{
