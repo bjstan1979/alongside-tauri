@@ -40,6 +40,20 @@ let dataDirRef = null;
 let importedFlag = false;
 /* 最小化（及关闭）缩到通知区域而非任务栏；从托盘单击或菜单恢复 */
 
+/* H8 修复：origin 判定不得用字符串前缀。url.startsWith(ready.base) 会被 userinfo 形式
+   URL 绕过——http://127.0.0.1:8789@evil.example.com/ 的字符串前缀恰为 ready.base，
+   真实 origin 却是 evil.example.com，放行即向攻击者域的渲染进程注入 --alongside-token
+   或落 localStorage。改为结构化判定（同 alongside-antigravity.js 回调校验范式）：
+   new URL 解析后比对 protocol/hostname/port，且带 username/password 的 URL 一律拒绝。
+   ready.base 由本机桥接生成（http://127.0.0.1:<port>，无 userinfo），合法流量不受影响。 */
+function isAppOrigin(raw){
+  try{
+    const u = new URL(raw), b = new URL(ready.base);
+    if(u.username || u.password) return false;
+    return u.protocol === b.protocol && u.hostname === b.hostname && u.port === b.port;
+  }catch(e){ return false; }
+}
+
 function showMainWindow(){
   if(!win){ if(ready) createWindow(); return; }
   if(win.isMinimized()) win.restore();
@@ -127,9 +141,12 @@ async function boot(){
     }catch(e){ /* 对话框不可用时按 Electron 默认行为 */ }
   });
 
-  /* 按住说话需要麦克风：仅放行媒体采集，其余权限保持拒绝（默认面）。 */
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(permission === 'media');
+  /* 按住说话需要麦克风：仅放行纯音频采集（voice-input.js 的 getUserMedia 只带 audio；
+     H8 防御纵深：video/屏幕等其余面保持默认拒绝）。Electron 44 的媒体类型在
+     第 4 参 details.mediaTypes（'audio'|'video' 数组），缺失按拒绝处理。 */
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    callback(permission === 'media' && Array.isArray(details && details.mediaTypes)
+      && details.mediaTypes.length === 1 && details.mediaTypes[0] === 'audio');
   });
 
   setupTray();
@@ -160,14 +177,14 @@ async function createWindow(){
     /* file- 附件（服务端强制 Content-Disposition: attachment）不弹应用内窗口：
        新窗口加载 attachment 响应会是一片空白且无法自行关闭（2026-10-02 用户报告）。
        直接转下载（Electron 默认存入系统下载目录，文件名取自服务端头）。 */
-    if(url.startsWith(ready.base + '/images/file-')){
+    if(isAppOrigin(url) && new URL(url).pathname.startsWith('/images/file-')){
       /* Electron 44：downloadURL 在 Session 上（shell 上不存在） */
       session.defaultSession.downloadURL(url);
       return { action: 'deny' };
     }
     /* 同源链接（如来路里的历史图片 /images/...）在应用内新窗口打开：
        共享会话与图片凭据 cookie；外部网址才交给系统浏览器。 */
-    if(url.startsWith(ready.base+'/'))return { action:'allow', overrideBrowserWindowOptions:{ autoHideMenuBar:true, webPreferences:{ preload:path.join(__dirname,'preload.js'), additionalArguments:['--alongside-token='+ready.token] } } };
+    if(isAppOrigin(url))return { action:'allow', overrideBrowserWindowOptions:{ autoHideMenuBar:true, webPreferences:{ preload:path.join(__dirname,'preload.js'), additionalArguments:['--alongside-token='+ready.token] } } };
     if(/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
@@ -175,19 +192,19 @@ async function createWindow(){
   /* localStorage 兜底：即使 preload 注入失效（如隐私模式），重载后也能补写令牌 */
   win.webContents.on('did-finish-load', () => {
     /* 修复（审查#7）：令牌只写入本应用 origin——主框架被导航到外部站点时不得落 token。 */
-    if(!win || !win.webContents.getURL().startsWith(ready.base)) return;
+    if(!win || !isAppOrigin(win.webContents.getURL())) return;
     win?.webContents.executeJavaScript(`try{localStorage.setItem('alongside_bridge_token',${JSON.stringify(ready.token)})}catch(e){}`).catch(() => {});
   });
   /* 纵深防御（审查#7）：本应用页面内的导航不允许离开 loopback origin；
      外部网址改交系统浏览器打开，令牌与数据不进外部站点的渲染进程。 */
   win.webContents.on('will-navigate', (e, url) => {
-    if(!url.startsWith(ready.base)){
+    if(!isAppOrigin(url)){
       e.preventDefault();
       if(/^https?:/i.test(url)) shell.openExternal(url).catch(() => {});
     }
   });
   win.webContents.on('did-fail-load', (_e, code, desc, url) => {
-    if(url.startsWith(ready.base)) dialog.showErrorBox('并肩 · 页面加载失败', code + ' ' + desc);
+    if(isAppOrigin(url)) dialog.showErrorBox('并肩 · 页面加载失败', code + ' ' + desc);
   });
   await win.loadURL(ready.base + '/alongside-notes.html');
 
