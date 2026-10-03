@@ -17,65 +17,17 @@ let materialPlacement=null;
 import { relayoutPaper } from './layout.js';
 const temporaryPlacement=()=>materialPlacement&&bubble.style.left===materialPlacement.shifted&&bubble.style.top===materialPlacement.top;
 
-/* ---------- 页脚长条（dock bottom） ----------
-   Riso 三区构图的第三种摆放：像贴在稿纸页脚的胶带便签，横贯正文下方。
-   - 入位：拖到窗口底部磁吸带内松手，或点头部「下缘入位」按钮。
-   - 脱离：再拖离磁吸带即回悬浮便签；小屏（≤900px）不提供该形态。
-   - 持久化：单独存 bubbleDock 偏好；bubblePos 只记悬浮几何。
-   - 资料（增刊）优先：增刊全屏时长条让位收起，不与增刊争地。 */
-const DOCK_ZONE=56;          // 距视口底边的磁吸高度（指针进入即预览）
-const canDock=()=>innerWidth>900;
-let floatGeom=null;           // 悬浮几何快照：入位时暂存，脱离时还原
-export function dockedBubble(){return bubble.classList.contains('dock-bottom');}
-function applyDock(on,opts={}){
-  const from=dockedBubble();
-  if(on&&from)return;
-  if(on&&!canDock())return;                  // 小屏不提供长条形态
-  if(!on){
-    if(!from)return;
-    bubble.classList.remove('dock-bottom');
-    orb.classList.remove('dock-bottom');
-    document.body.classList.remove('bubble-docked','collapsed-dock');
-    document.documentElement.style.removeProperty('--dock-w');   // 脱离长条后拖宽值作废
-    const g=floatGeom||loadBubblePos()||{};
-    const w=Math.max(Math.min(280,innerWidth-16),Math.min(g.w||340,innerWidth-16));
-    const h=Math.max(Math.min(280,innerHeight-16),Math.min(g.h||420,innerHeight-16));
-    bubble.style.width=w+'px';bubble.style.height=h+'px';
-    bubble.style.setProperty('--bs',Math.min(w/340,1.9).toFixed(3));
-    const p=clamp(g.x!=null?g.x:Math.max(24,innerWidth-w-48),g.y!=null?g.y:88,w,h);
-    bubble.style.left=p.x+'px';bubble.style.top=p.y+'px';
-    orb.style.left=(p.x+w-66)+'px';orb.style.top=p.y+'px';
-    floatGeom=null;
-    if(opts.persist!==false)persistPreference('bubbleDock',false);
-    if(!state.collapsed)bInput.focus();
-  }else{
-    materialPlacement=null;                    // 长条与「Courtesy 让位」互斥
-    floatGeom={x:parseFloat(bubble.style.left),y:parseFloat(bubble.style.top),w:parseFloat(bubble.style.width),h:parseFloat(bubble.style.height)};
-    bubble.classList.add('dock-bottom');
-    orb.classList.add('dock-bottom');
-    document.body.classList.add('bubble-docked');
-    /* 清掉内联几何，让 .dock-bottom 的 CSS 接管横跨布局（--dock-w 若有则保留拖宽） */
-    for(const k of ['left','top','width','height'])bubble.style[k]='';
-    orb.style.left='';orb.style.top='';
-    if(state.collapsed)parkDockedOrb();   // 启动即收起：泊位+反链收缩标记，不能只靠 toggleBubble
-    bubble.style.maxHeight='none';
-    bubble.style.setProperty('--bs',Math.min(Math.max((innerWidth-32)/620,1),1.5).toFixed(3));
-    if(opts.persist!==false)persistPreference('bubbleDock',true);
-  }
-  const btn=$('#dockBtn');
-  if(btn){
-    const label=dockedBubble()?t('脱离页脚，回到悬浮便签'):t('贴到页脚，横向铺开');
-    btn.title=label;btn.setAttribute('aria-label',label);
-    btn.querySelector('i').className=dockedBubble()?'ph ph-arrow-line-up':'ph ph-arrow-line-down';
-  }
-  saveBubblePos();
-  relayoutPaper();
-}
-/* 恢复会话时调用：偏好里带 dock 且当前视口容得下时直接入位，不播动画 */
-export function restoreDockIfNeeded(){
-  const dock=preference('bubbleDock');
-  if(dock&&canDock())applyDock(true,{persist:false});   // 收起态也恢复 dock（applyDock 内 parkDockedOrb 收敛泊位）
-  else if(state.collapsed)parkDockedOrb();              // 悬浮态收起：同样固定泊位，不回旧坐标
+/* ---------- 收起泊位：任何路径收起后，圆球都是顶栏固定图标 ----------
+   纵轴沿用既有定位（顶栏行内）；横轴与顶栏马克笔（fmtBar 首个高亮按钮）
+   水平平齐——落在其左侧空旷位，不随悬浮几何漂移。 */
+function parkOrb(){
+  const bar=document.querySelector('.topbar');
+  const fmt=document.getElementById('fmtBar');
+  const mark=fmt&&fmt.querySelector('button[data-cmd="highlight"]');
+  const br=bar?bar.getBoundingClientRect():{bottom:52,left:24};
+  const anchor=mark?mark.getBoundingClientRect():(fmt?fmt.getBoundingClientRect():{left:br.left+120});
+  orb.style.left=Math.max(8,Math.round(anchor.left-10-orb.offsetWidth))+'px';
+  orb.style.top=Math.max(6,Math.round((br.bottom-orb.offsetHeight)/2))+'px';
 }
 
 // A one-time courtesy move on opening the material panel, never a docking rule.
@@ -86,7 +38,6 @@ export function avoidMaterials(open,persist=true){
     materialPlacement=null;return;
   }
   if(innerWidth<=900){if(!state.collapsed)toggleBubble(false,persist);return;}
-  if(dockedBubble())return;   // 页脚长条横贯下方，与右缘增刊天然不冲突
   const panel=$('#materialsPanel').getBoundingClientRect(),rect=bubble.getBoundingClientRect();
   const left=parseFloat(bubble.style.left)||rect.left,w=parseFloat(bubble.style.width)||340;
   if(left+w<=panel.left-12)return;
@@ -99,7 +50,7 @@ export function avoidMaterials(open,persist=true){
 
 function saveBubblePos(){
   try{
-    const g=dockedBubble()?floatGeom:null;   // 长条态不记几何，只延续悬浮快照
+    const g=null;   // 统一记悬浮几何（无长条态）
     const px=v=>{const n=parseInt(v);return Number.isFinite(n)?n:null;};
     persistPreference("bubblePos", {
       x: g?(Number.isFinite(g.x)?g.x:null):px(temporaryPlacement()?materialPlacement.left:bubble.style.left),
@@ -130,11 +81,6 @@ function clamp(x, y, w, h){
 /* ---------- 展开 / 收起 ---------- */
 function placeBubbleDefault(){
   const pos = loadBubblePos();
-  /* 长条类残留（如启动期 announce 提前入位）先回到几何基线，避免内联几何叠在长条类上 */
-  if(dockedBubble()){
-    bubble.classList.remove('dock-bottom');orb.classList.remove('dock-bottom');
-    document.body.classList.remove('bubble-docked');floatGeom=null;
-  }
   const minW = Math.min(280, innerWidth - 16);
   const w = Math.max(minW, Math.min(pos.w || 340, innerWidth - 16));
   const minH = Math.min(280, innerHeight - 16);
@@ -154,16 +100,8 @@ function placeBubbleDefault(){
   relayoutPaper();
 }
 
-/* 长条态收起时的统一收敛：泊位坐标 + 反链收缩标记（collapsed-dock 类）。
-   toggleBubble 与 applyDock(启动恢复/跨页同步) 都走这里，状态不漏。 */
-function parkDockedOrb(){
-  document.body.classList.add('collapsed-dock');   // 反链条随长条隐藏收缩，正文区恢复全高
-  /* 用户指定泊位：顶栏马克笔(fmtBar)左侧的空旷固定位；取不到时退顶栏右端 */
-  const bar=document.querySelector('.topbar'), fmt=document.getElementById('fmtBar');
-  const r=fmt?fmt.getBoundingClientRect():(bar?bar.getBoundingClientRect():{left:innerWidth-120,bottom:52});
-  orb.style.left=Math.max(8,Math.round(r.left-24-orb.offsetWidth))+'px';
-  orb.style.top=Math.max(6,Math.round((r.bottom-orb.offsetHeight)/2))+'px';
-}
+/* 收起泊位：泊位坐标统一在这里（toggleBubble 与 boot 恢复都调用）。 */
+function parkOrbAt(){ parkOrb(); }
 
 function toggleBubble(force,persist=true){
   const show = force != null ? force : state.collapsed;
@@ -171,14 +109,9 @@ function toggleBubble(force,persist=true){
   bubble.style.display = show ? "flex" : "none";
   orb.style.display = show ? "none" : "grid";
   orb.classList.remove("has-new");
-  /* 收起一律泊入顶栏固定位（用户要求：任何时候收起都是工具栏马克笔左侧的固定图标）；
-     dock 态额外加 collapsed-dock 让反链条收缩、正文区恢复全高 */
+  /* 收起一律泊入顶栏固定位（马克笔左侧，横轴与其平齐） */
   if(!show){
-    if(dockedBubble())document.body.classList.add('collapsed-dock');
-    parkDockedOrb();
-  }
-  if(show && dockedBubble()){
-    document.body.classList.remove('collapsed-dock');
+    parkOrbAt();
   }
   if(show){ bInput.focus(); }
   if(persist)saveBubblePos();
@@ -226,15 +159,6 @@ export function bindBubble(){
   handle.addEventListener("pointermove", e=>{
     if(!dragging) return;
     materialPlacement=null;
-    if(dockedBubble()){
-      /* 从长条里拖出：越过磁吸带上沿才算脱离，指针仍在带内则保持长条 */
-      if(e.clientY<innerHeight-DOCK_ZONE-24){
-        applyDock(false);
-        dx = e.clientX - bubble.offsetLeft;   // 抓点跟随，脱出后不跳位
-        dy = e.clientY - bubble.offsetTop;
-      }
-      return;
-    }
     const p = clamp(e.clientX - dx, e.clientY - dy, bubble.offsetWidth, bubble.offsetHeight);
     bubble.style.left = p.x + "px";
     bubble.style.top = p.y + "px";
@@ -244,8 +168,7 @@ export function bindBubble(){
   handle.addEventListener("pointerup", e=>{
     if(!dragging)return;
     dragging=false;
-    if(!dockedBubble()&&canDock()&&e.clientY>=innerHeight-DOCK_ZONE)applyDock(true);
-    else{saveBubblePos();relayoutPaper();}
+    saveBubblePos();relayoutPaper();
   });
   /* 圆球也能拖；收起态下的长条偏好同样保留（展开即复入位） */
   orb.addEventListener("pointerdown", e=>{
@@ -317,14 +240,13 @@ export function bindBubble(){
     }
   });
   resizeH.addEventListener("pointerdown", e=>{
-    if(bubble.ownerDocument!==document||dockedBubble())return;   // 长条态隐藏手柄，也不响应
+    if(bubble.ownerDocument!==document)return;
     resizing = true;
     resizeH.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
   resizeH.addEventListener("pointermove", e=>{
     if(!resizing) return;
-    if(dockedBubble()){resizing=false;return;}   // 兜底：长条态不进入右下缩放
     materialPlacement=null;
     const minW = Math.min(280, innerWidth - 16);
     const w = Math.max(minW, Math.min(e.clientX - bubble.offsetLeft + 12, innerWidth - bubble.offsetLeft - 8));
@@ -340,7 +262,6 @@ export function bindBubble(){
   resizeH.addEventListener("lostpointercapture", finishResize);
   resizeH.addEventListener("keydown", e => {
     if(bubble.ownerDocument!==document)return;
-    if(dockedBubble())return;   // 长条态高度由顶边拖调接管，键盘缩放跳过
     const dx = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
     const dy = e.key === "ArrowDown" ? 16 : e.key === "ArrowUp" ? -16 : 0;
     if(!dx && !dy) return;
@@ -355,77 +276,16 @@ export function bindBubble(){
   // placeholder 赋值时自动触发（用属性代理太重，改为在所有赋值点后调用 fitPlaceholderHeight）
   window.addEventListener("resize",()=>{
     fitPlaceholderHeight();
-    if(dockedBubble()&&!canDock())applyDock(false,{persist:false});   // 缩窄到小屏：退回悬浮，偏好保留
-    else if(!dockedBubble()&&canDock()&&preference('bubbleDock')&&!state.collapsed)applyDock(true,{persist:false});   // 宽回来：按偏好复入位
     if(!$('#materialsPanel')?.hidden)avoidMaterials(true,false);
   });
-  $('#dockBtn')?.addEventListener("click",()=>applyDock(!dockedBubble()));
-/* 长条顶边拖调高度（::after 命中区在长条内部顶端）：ns-resize，写入 --dock-h 并联动正文垫底 */
-  {
-    let sizing=false,startY=0,startH=0;
-    bubble.addEventListener("pointerdown",e=>{
-      if(!dockedBubble()||e.target.closest("button,textarea,a"))return;
-      const rect=bubble.getBoundingClientRect();
-      if(e.clientY>rect.top+9)return;   // 只在内部顶端 9px 带内启动
-      sizing=true;startY=e.clientY;startH=rect.height;
-      bubble.setPointerCapture(e.pointerId);e.preventDefault();
-    });
-    bubble.addEventListener("pointermove",e=>{
-      if(!sizing)return;
-      const h=Math.round(Math.max(180,Math.min(startH+(startY-e.clientY),Math.min(440,innerHeight-140))));
-      document.documentElement.style.setProperty('--dock-h',h+'px');
-      relayoutPaper();
-    });
-    const stop=()=>{if(!sizing)return;sizing=false;relayoutPaper();};
-    bubble.addEventListener("pointerup",stop);
-    bubble.addEventListener("pointercancel",stop);
+
   }
 
-  /* ---------- 长条左右边缘拖宽：与左右 dock / 悬浮手柄同语，宽度自由可调 ----------
-     写入根级 --dock-w（CSS width: min(var(--dock-w,980px), 100vw-32px) 消费），
-     增刊让位规则自动兼容；脱离长条时清除。上下限：≥420 可读，≤视口-32。 */
-  {
-    const edgeL=document.createElement('div');edgeL.className='dock-edge edge-l';
-    const edgeR=document.createElement('div');edgeR.className='dock-edge edge-r';
-    edgeL.setAttribute('role','separator');edgeL.setAttribute('aria-label',t('拖拽调整长条宽度'));
-    edgeR.setAttribute('role','separator');edgeR.setAttribute('aria-label',t('拖拽调整长条宽度'));
-    bubble.append(edgeL,edgeR);
-    let sizing=false,side=0,startX=0,startW=0;
-    const begin=e=>{
-      if(!dockedBubble())return;
-      if(!e.target.classList || !e.target.classList.contains('dock-edge'))return;
-      side=e.target===edgeL?-1:1;
-      sizing=true;startX=e.clientX;startW=bubble.getBoundingClientRect().width;
-      bubble.setPointerCapture(e.pointerId);e.preventDefault();
-    };
-    bubble.addEventListener("pointerdown",begin);
-    bubble.addEventListener("pointermove",e=>{
-      if(!sizing)return;
-      const maxW=innerWidth-32;
-      const w=Math.round(Math.max(420,Math.min(startW + side*(e.clientX-startX),maxW)));
-      document.documentElement.style.setProperty('--dock-w',w+'px');
-      relayoutPaper();
-    });
-    const stopEdge=()=>{if(!sizing)return;sizing=false;relayoutPaper();};
-    bubble.addEventListener("pointerup",stopEdge);
-    bubble.addEventListener("pointercancel",stopEdge);
-  }
-  /* 跨标签页同步：只响应明确的 bubbleDock 键变更（初始加载 announce keys=null 由
-     boot 的 restoreDockIfNeeded 负责恢复，不在这里抢先入位——否则会早于 placeBubbleDefault
-     加类，随后内联几何叠在长条类上，出现「类在几何不在」的中间态） */
-  window.addEventListener('alongside:preferences',e=>{
-    if(!e.detail?.keys||!e.detail.keys.includes('bubbleDock'))return;
-    const want=!!preference('bubbleDock');
-    if(want!==dockedBubble()){if(want&&canDock())applyDock(true,{persist:false});else if(!want)applyDock(false,{persist:false});}
-  });
-}
-
-export { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, toggleBubble };
+export { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, toggleBubble, parkOrb };
 
 
 
 // Opt-in regression instrumentation; no legacy globals are installed in normal pages.
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
   get handle(){ return handle; },
-  applyDock, dockedBubble,
 });

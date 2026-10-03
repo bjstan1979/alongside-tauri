@@ -1,7 +1,7 @@
 // Account preferences. Only the authenticated database is authoritative.
 import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
 import {showToast} from './dom.js';
-const defaults={theme:'auto',fontsize:15.5,focus:false,review:true,epubMode:'original',materialsOpen:false,materialsWidth:380,bubblePos:{},bubbleDock:false,locale:'zh-CN',voiceReadout:false};
+const defaults={theme:'auto',fontsize:15.5,focus:false,review:true,epubMode:'original',materialsOpen:false,materialsWidth:380,bubblePos:{},locale:'zh-CN',voiceReadout:false};
 const legacyKeys={theme:'alongside.theme',fontsize:'alongside.fontsize',focus:'alongside.focus',review:'alongside.review',epubMode:'alongside.epub.mode',materialsOpen:'alongside.materials.open',materialsWidth:'alongside.materials.width',bubblePos:'alongside.bubblePos'};
 let values={...defaults},owner=null,pending=null,queue=Promise.resolve();
 const latest=new Map();let sequence=0;

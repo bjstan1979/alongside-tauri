@@ -717,7 +717,6 @@
         // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
         "\u6309\u4F4F\u8BF4\u8BDD": "Hold to talk",
         "\u6309\u4F4F\u8BF4\u8BDD\uFF08Ctrl+M\uFF09": "Hold to talk (Ctrl+M)",
-        "\u62D6\u62FD\u8C03\u6574\u957F\u6761\u5BBD\u5EA6": "Drag to resize the docked strip",
         "\u6B63\u5728\u6717\u8BFB": "Reading aloud",
         "\u5DF2\u6682\u505C\u6717\u8BFB": "Readout paused",
         "\u6682\u505C\u6717\u8BFB": "Pause readout",
@@ -1095,8 +1094,6 @@
         "\u6536\u8D77": "Collapse",
         "\u6536\u8D77\u4EE4\u724C": "Hide token",
         "\u6536\u8D77\u4FA7\u680F": "Collapse sidebar",
-        "\u8D34\u5230\u9875\u811A\uFF0C\u6A2A\u5411\u94FA\u5F00": "Tape to the page foot as a wide strip",
-        "\u8131\u79BB\u9875\u811A\uFF0C\u56DE\u5230\u60AC\u6D6E\u4FBF\u7B7E": "Lift off the page foot back to a floating note",
         "\u6536\u8D77\u8D44\u6599\u4E0E\u4EFB\u52A1": "Collapse references & tasks",
         "\u6539\u540D\u548C\u8C03\u6574\u6027\u683C\u4F1A\u5EF6\u7EED\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u5168\u90E8\u8BB0\u5FC6\u3002\u60F3\u5F00\u59CB\u4E00\u6BB5\u65B0\u7684\u966A\u4F34\uFF0C\u8BF7\u521B\u5EFA\u65B0\u966A\u4F34\u8005\u3002": "Renaming and adjusting personality carry over everything this companion remembers. To start a new companionship, create a new companion.",
         "\u6570\u636E\u4E0E\u5907\u4EFD": "Data & backups",
@@ -2341,7 +2338,7 @@
     "src/host/preferences.js"() {
       init_bridge();
       init_dom();
-      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, bubbleDock: false, locale: "zh-CN", voiceReadout: false };
+      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN", voiceReadout: false };
       legacyKeys = { theme: "alongside.theme", fontsize: "alongside.fontsize", focus: "alongside.focus", review: "alongside.review", epubMode: "alongside.epub.mode", materialsOpen: "alongside.materials.open", materialsWidth: "alongside.materials.width", bubblePos: "alongside.bubblePos" };
       values = { ...defaults };
       owner3 = null;
@@ -18981,22 +18978,7 @@
     if (innerWidth < 900) {
       root.style.removeProperty("--paper-max");
       root.style.removeProperty("--paper-shift");
-      root.style.removeProperty("--dock-h");
-      root.style.removeProperty("--dock-pad");
       return;
-    }
-    const docked = $("#bubble")?.classList.contains("dock-bottom");
-    if (docked) {
-      const visible3 = !$("#bubble").hidden && getComputedStyle($("#bubble")).display !== "none";
-      if (visible3) {
-        const h = Math.round($("#bubble").getBoundingClientRect().height);
-        root.style.setProperty("--dock-h", (h || 300) + "px");
-      } else {
-        root.style.setProperty("--dock-h", "0px");
-      }
-    } else {
-      root.style.removeProperty("--dock-h");
-      root.style.removeProperty("--dock-pad");
     }
     const pr = page2.getBoundingClientRect(), cs = getComputedStyle(page2);
     const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
@@ -19007,7 +18989,7 @@
     let left = natLeft;
     const bubble2 = $("#bubble");
     const visible2 = (el2) => el2 && el2.getClientRects().length && !el2.hidden && getComputedStyle(el2).display !== "none";
-    if (visible2(bubble2) && !docked) {
+    if (visible2(bubble2)) {
       if (bubble2.getAnimations && bubble2.getAnimations().length) return;
       const b = bubble2.getBoundingClientRect();
       const overlapY = Math.min(b.bottom, pr.bottom) - Math.max(b.top, pr.top);
@@ -23832,61 +23814,14 @@ ${d.content || ""}` };
   });
 
   // src/host/bubble.js
-  function dockedBubble() {
-    return bubble.classList.contains("dock-bottom");
-  }
-  function applyDock(on, opts = {}) {
-    const from = dockedBubble();
-    if (on && from) return;
-    if (on && !canDock()) return;
-    if (!on) {
-      if (!from) return;
-      bubble.classList.remove("dock-bottom");
-      orb.classList.remove("dock-bottom");
-      document.body.classList.remove("bubble-docked", "collapsed-dock");
-      document.documentElement.style.removeProperty("--dock-w");
-      const g = floatGeom || loadBubblePos() || {};
-      const w = Math.max(Math.min(280, innerWidth - 16), Math.min(g.w || 340, innerWidth - 16));
-      const h = Math.max(Math.min(280, innerHeight - 16), Math.min(g.h || 420, innerHeight - 16));
-      bubble.style.width = w + "px";
-      bubble.style.height = h + "px";
-      bubble.style.setProperty("--bs", Math.min(w / 340, 1.9).toFixed(3));
-      const p = clamp(g.x != null ? g.x : Math.max(24, innerWidth - w - 48), g.y != null ? g.y : 88, w, h);
-      bubble.style.left = p.x + "px";
-      bubble.style.top = p.y + "px";
-      orb.style.left = p.x + w - 66 + "px";
-      orb.style.top = p.y + "px";
-      floatGeom = null;
-      if (opts.persist !== false) persistPreference("bubbleDock", false);
-      if (!state.collapsed) bInput.focus();
-    } else {
-      materialPlacement = null;
-      floatGeom = { x: parseFloat(bubble.style.left), y: parseFloat(bubble.style.top), w: parseFloat(bubble.style.width), h: parseFloat(bubble.style.height) };
-      bubble.classList.add("dock-bottom");
-      orb.classList.add("dock-bottom");
-      document.body.classList.add("bubble-docked");
-      for (const k of ["left", "top", "width", "height"]) bubble.style[k] = "";
-      orb.style.left = "";
-      orb.style.top = "";
-      if (state.collapsed) parkDockedOrb();
-      bubble.style.maxHeight = "none";
-      bubble.style.setProperty("--bs", Math.min(Math.max((innerWidth - 32) / 620, 1), 1.5).toFixed(3));
-      if (opts.persist !== false) persistPreference("bubbleDock", true);
-    }
-    const btn = $("#dockBtn");
-    if (btn) {
-      const label2 = dockedBubble() ? t("\u8131\u79BB\u9875\u811A\uFF0C\u56DE\u5230\u60AC\u6D6E\u4FBF\u7B7E") : t("\u8D34\u5230\u9875\u811A\uFF0C\u6A2A\u5411\u94FA\u5F00");
-      btn.title = label2;
-      btn.setAttribute("aria-label", label2);
-      btn.querySelector("i").className = dockedBubble() ? "ph ph-arrow-line-up" : "ph ph-arrow-line-down";
-    }
-    saveBubblePos();
-    relayoutPaper();
-  }
-  function restoreDockIfNeeded() {
-    const dock = preference("bubbleDock");
-    if (dock && canDock()) applyDock(true, { persist: false });
-    else if (state.collapsed) parkDockedOrb();
+  function parkOrb() {
+    const bar = document.querySelector(".topbar");
+    const fmt = document.getElementById("fmtBar");
+    const mark = fmt && fmt.querySelector('button[data-cmd="highlight"]');
+    const br = bar ? bar.getBoundingClientRect() : { bottom: 52, left: 24 };
+    const anchor = mark ? mark.getBoundingClientRect() : fmt ? fmt.getBoundingClientRect() : { left: br.left + 120 };
+    orb.style.left = Math.max(8, Math.round(anchor.left - 10 - orb.offsetWidth)) + "px";
+    orb.style.top = Math.max(6, Math.round((br.bottom - orb.offsetHeight) / 2)) + "px";
   }
   function avoidMaterials(open, persist = true) {
     if (!open) {
@@ -23901,7 +23836,6 @@ ${d.content || ""}` };
       if (!state.collapsed) toggleBubble(false, persist);
       return;
     }
-    if (dockedBubble()) return;
     const panel = $("#materialsPanel").getBoundingClientRect(), rect = bubble.getBoundingClientRect();
     const left = parseFloat(bubble.style.left) || rect.left, w = parseFloat(bubble.style.width) || 340;
     if (left + w <= panel.left - 12) return;
@@ -23912,7 +23846,7 @@ ${d.content || ""}` };
   }
   function saveBubblePos() {
     try {
-      const g = dockedBubble() ? floatGeom : null;
+      const g = null;
       const px = (v) => {
         const n = parseInt(v);
         return Number.isFinite(n) ? n : null;
@@ -23938,12 +23872,6 @@ ${d.content || ""}` };
   }
   function placeBubbleDefault() {
     const pos = loadBubblePos();
-    if (dockedBubble()) {
-      bubble.classList.remove("dock-bottom");
-      orb.classList.remove("dock-bottom");
-      document.body.classList.remove("bubble-docked");
-      floatGeom = null;
-    }
     const minW = Math.min(280, innerWidth - 16);
     const w = Math.max(minW, Math.min(pos.w || 340, innerWidth - 16));
     const minH = Math.min(280, innerHeight - 16);
@@ -23962,12 +23890,8 @@ ${d.content || ""}` };
     if (!$("#materialsPanel")?.hidden && !materialPlacement) avoidMaterials(true, false);
     relayoutPaper();
   }
-  function parkDockedOrb() {
-    document.body.classList.add("collapsed-dock");
-    const bar = document.querySelector(".topbar"), fmt = document.getElementById("fmtBar");
-    const r = fmt ? fmt.getBoundingClientRect() : bar ? bar.getBoundingClientRect() : { left: innerWidth - 120, bottom: 52 };
-    orb.style.left = Math.max(8, Math.round(r.left - 24 - orb.offsetWidth)) + "px";
-    orb.style.top = Math.max(6, Math.round((r.bottom - orb.offsetHeight) / 2)) + "px";
+  function parkOrbAt() {
+    parkOrb();
   }
   function toggleBubble(force, persist = true) {
     const show = force != null ? force : state.collapsed;
@@ -23976,11 +23900,7 @@ ${d.content || ""}` };
     orb.style.display = show ? "none" : "grid";
     orb.classList.remove("has-new");
     if (!show) {
-      if (dockedBubble()) document.body.classList.add("collapsed-dock");
-      parkDockedOrb();
-    }
-    if (show && dockedBubble()) {
-      document.body.classList.remove("collapsed-dock");
+      parkOrbAt();
     }
     if (show) {
       bInput.focus();
@@ -24012,14 +23932,6 @@ ${d.content || ""}` };
     handle.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       materialPlacement = null;
-      if (dockedBubble()) {
-        if (e.clientY < innerHeight - DOCK_ZONE - 24) {
-          applyDock(false);
-          dx = e.clientX - bubble.offsetLeft;
-          dy = e.clientY - bubble.offsetTop;
-        }
-        return;
-      }
       const p = clamp(e.clientX - dx, e.clientY - dy, bubble.offsetWidth, bubble.offsetHeight);
       bubble.style.left = p.x + "px";
       bubble.style.top = p.y + "px";
@@ -24029,11 +23941,8 @@ ${d.content || ""}` };
     handle.addEventListener("pointerup", (e) => {
       if (!dragging) return;
       dragging = false;
-      if (!dockedBubble() && canDock() && e.clientY >= innerHeight - DOCK_ZONE) applyDock(true);
-      else {
-        saveBubblePos();
-        relayoutPaper();
-      }
+      saveBubblePos();
+      relayoutPaper();
     });
     orb.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
@@ -24119,17 +24028,13 @@ ${d.content || ""}` };
       }
     });
     resizeH.addEventListener("pointerdown", (e) => {
-      if (bubble.ownerDocument !== document || dockedBubble()) return;
+      if (bubble.ownerDocument !== document) return;
       resizing = true;
       resizeH.setPointerCapture(e.pointerId);
       e.preventDefault();
     });
     resizeH.addEventListener("pointermove", (e) => {
       if (!resizing) return;
-      if (dockedBubble()) {
-        resizing = false;
-        return;
-      }
       materialPlacement = null;
       const minW = Math.min(280, innerWidth - 16);
       const w = Math.max(minW, Math.min(e.clientX - bubble.offsetLeft + 12, innerWidth - bubble.offsetLeft - 8));
@@ -24145,7 +24050,6 @@ ${d.content || ""}` };
     resizeH.addEventListener("lostpointercapture", finishResize);
     resizeH.addEventListener("keydown", (e) => {
       if (bubble.ownerDocument !== document) return;
-      if (dockedBubble()) return;
       const dx2 = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
       const dy2 = e.key === "ArrowDown" ? 16 : e.key === "ArrowUp" ? -16 : 0;
       if (!dx2 && !dy2) return;
@@ -24161,84 +24065,10 @@ ${d.content || ""}` };
     });
     window.addEventListener("resize", () => {
       fitPlaceholderHeight();
-      if (dockedBubble() && !canDock()) applyDock(false, { persist: false });
-      else if (!dockedBubble() && canDock() && preference("bubbleDock") && !state.collapsed) applyDock(true, { persist: false });
       if (!$("#materialsPanel")?.hidden) avoidMaterials(true, false);
     });
-    $("#dockBtn")?.addEventListener("click", () => applyDock(!dockedBubble()));
-    {
-      let sizing = false, startY2 = 0, startH = 0;
-      bubble.addEventListener("pointerdown", (e) => {
-        if (!dockedBubble() || e.target.closest("button,textarea,a")) return;
-        const rect = bubble.getBoundingClientRect();
-        if (e.clientY > rect.top + 9) return;
-        sizing = true;
-        startY2 = e.clientY;
-        startH = rect.height;
-        bubble.setPointerCapture(e.pointerId);
-        e.preventDefault();
-      });
-      bubble.addEventListener("pointermove", (e) => {
-        if (!sizing) return;
-        const h = Math.round(Math.max(180, Math.min(startH + (startY2 - e.clientY), Math.min(440, innerHeight - 140))));
-        document.documentElement.style.setProperty("--dock-h", h + "px");
-        relayoutPaper();
-      });
-      const stop = () => {
-        if (!sizing) return;
-        sizing = false;
-        relayoutPaper();
-      };
-      bubble.addEventListener("pointerup", stop);
-      bubble.addEventListener("pointercancel", stop);
-    }
-    {
-      const edgeL = document.createElement("div");
-      edgeL.className = "dock-edge edge-l";
-      const edgeR = document.createElement("div");
-      edgeR.className = "dock-edge edge-r";
-      edgeL.setAttribute("role", "separator");
-      edgeL.setAttribute("aria-label", t("\u62D6\u62FD\u8C03\u6574\u957F\u6761\u5BBD\u5EA6"));
-      edgeR.setAttribute("role", "separator");
-      edgeR.setAttribute("aria-label", t("\u62D6\u62FD\u8C03\u6574\u957F\u6761\u5BBD\u5EA6"));
-      bubble.append(edgeL, edgeR);
-      let sizing = false, side = 0, startX = 0, startW = 0;
-      const begin = (e) => {
-        if (!dockedBubble()) return;
-        if (!e.target.classList || !e.target.classList.contains("dock-edge")) return;
-        side = e.target === edgeL ? -1 : 1;
-        sizing = true;
-        startX = e.clientX;
-        startW = bubble.getBoundingClientRect().width;
-        bubble.setPointerCapture(e.pointerId);
-        e.preventDefault();
-      };
-      bubble.addEventListener("pointerdown", begin);
-      bubble.addEventListener("pointermove", (e) => {
-        if (!sizing) return;
-        const maxW = innerWidth - 32;
-        const w = Math.round(Math.max(420, Math.min(startW + side * (e.clientX - startX), maxW)));
-        document.documentElement.style.setProperty("--dock-w", w + "px");
-        relayoutPaper();
-      });
-      const stopEdge = () => {
-        if (!sizing) return;
-        sizing = false;
-        relayoutPaper();
-      };
-      bubble.addEventListener("pointerup", stopEdge);
-      bubble.addEventListener("pointercancel", stopEdge);
-    }
-    window.addEventListener("alongside:preferences", (e) => {
-      if (!e.detail?.keys || !e.detail.keys.includes("bubbleDock")) return;
-      const want = !!preference("bubbleDock");
-      if (want !== dockedBubble()) {
-        if (want && canDock()) applyDock(true, { persist: false });
-        else if (!want) applyDock(false, { persist: false });
-      }
-    });
   }
-  var materialPlacement, temporaryPlacement, DOCK_ZONE, canDock, floatGeom, handle, dragging, dx, dy, resizeH, resizing, finishResize;
+  var materialPlacement, temporaryPlacement, handle, dragging, dx, dy, resizeH, resizing, finishResize;
   var init_bubble = __esm({
     "src/host/bubble.js"() {
       init_preferences();
@@ -24257,9 +24087,6 @@ ${d.content || ""}` };
       init_layout();
       materialPlacement = null;
       temporaryPlacement = () => materialPlacement && bubble.style.left === materialPlacement.shifted && bubble.style.top === materialPlacement.top;
-      DOCK_ZONE = 56;
-      canDock = () => innerWidth > 900;
-      floatGeom = null;
       handle = $("#dragHandle");
       dragging = false;
       dx = 0;
@@ -24276,9 +24103,7 @@ ${d.content || ""}` };
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get handle() {
           return handle;
-        },
-        applyDock,
-        dockedBubble
+        }
       });
     }
   });
@@ -28310,11 +28135,11 @@ ${d.content || ""}` };
     readNoteAgreement(state.noteUid);
     state.collapsed = !!loadBubblePos().collapsed;
     placeBubbleDefault();
-    restoreDockIfNeeded();
     updateWatch();
     if (state.collapsed) {
       bubble.style.display = "none";
       orb.style.display = "grid";
+      parkOrb();
     } else {
       bubble.style.display = "flex";
       orb.style.display = "none";

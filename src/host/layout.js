@@ -23,25 +23,7 @@ export function relayoutPaper(){
   if(!page){setVars(DEFAULT_W,0);return;}
   if(innerWidth<900){   // 小屏：移除变量，回到样式表默认（不改变既有移动端布局）
     root.style.removeProperty('--paper-max');root.style.removeProperty('--paper-shift');
-    root.style.removeProperty('--dock-h');
-    root.style.removeProperty('--dock-pad');
     return;
-  }
-  const docked=$('#bubble')?.classList.contains('dock-bottom');
-  /* 页脚长条：与左右 dock 同构——压缩 .page 高度让出下方条带（styles.css 按
-     --dock-h 计算），不再用 padding-bottom 垫滚动尾（那只在滚到底时有效，
-     中段滚动时长条仍盖住视口下部正文）。--dock-pad 仅保留给小屏回退路径。 */
-  if(docked){
-    const visible=!$('#bubble').hidden&&getComputedStyle($('#bubble')).display!=='none';
-    if(visible){
-      const h=Math.round($('#bubble').getBoundingClientRect().height);
-      root.style.setProperty('--dock-h',(h||300)+'px');
-    }else{
-      root.style.setProperty('--dock-h','0px');   // 收起：长条带归零，正文区恢复全高（防反链外露）
-    }
-  }else{
-    root.style.removeProperty('--dock-h');
-    root.style.removeProperty('--dock-pad');
   }
   const pr=page.getBoundingClientRect(),cs=getComputedStyle(page);
   /* 内容盒（padding 之内）；padding 过渡期读数偏差 ≤ 数 px 且逐帧收敛 */
@@ -55,7 +37,7 @@ export function relayoutPaper(){
   let left=natLeft;
   const bubble=$('#bubble');
   const visible=el=>el&&el.getClientRects().length&&!el.hidden&&getComputedStyle(el).display!=='none';
-  if(visible(bubble)&&!docked){
+  if(visible(bubble)){
     /* 入场动画（bubbleIn 的 scale/translate）期间 rect 是中间态，且结束不触发事件：跳过本次，animationend 后重算 */
     if(bubble.getAnimations&&bubble.getAnimations().length)return;
     const b=bubble.getBoundingClientRect();

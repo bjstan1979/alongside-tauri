@@ -5,7 +5,7 @@ import { loadModelConfig } from './model-config.js';
 import { readNoteAgreement } from './agreement.js';
 import { FS_MAX, FS_MIN, applyFocusPref, applyFontSize, applyTheme, currentTheme } from './appearance.js';
 import { apiFetch, bridgeAvailable } from './bridge.js';
-import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, restoreDockIfNeeded } from './bubble.js';
+import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, toggleBubble, parkOrb } from './bubble.js';
 import { $, bubble, esc, orb, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { dlogErr } from './logging.js';
@@ -199,9 +199,8 @@ loadIdentity().catch(() => {}); /* 恢复出最终笔记后重读：名字/语�
 readNoteAgreement(state.noteUid);
 state.collapsed=!!loadBubblePos().collapsed;
 placeBubbleDefault();
-restoreDockIfNeeded();   // 偏好带页脚长条且屏宽容得下：直接入位；收起态由 applyDock 内 parkDockedOrb 收敛泊位+反链收缩
 updateWatch();
-if(state.collapsed){ bubble.style.display = "none"; orb.style.display = "grid"; }
+if(state.collapsed){ bubble.style.display = "none"; orb.style.display = "grid"; parkOrb(); }   // 收起启动：泊位到顶栏马克笔左侧
 else { bubble.style.display = "flex"; orb.style.display = "none"; }
 /* ---------- ProseMirror 主编辑器（唯一编辑器） ----------
    PM 是用户看到并交互的编辑器；旧 editor DOM 降级为隐藏数据容器，

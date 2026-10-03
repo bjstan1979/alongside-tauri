@@ -22,8 +22,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
     page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(15000);
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem("alongside.mode","quiet"));
     await page.goto(base+"/alongside-notes.html",{waitUntil:"commit"});await tb.waitSettled(page);
-    // b44073c 起页脚长条为可选功能：#dockBtn 是入口控件，但默认必须是浮动态且不得强制让列。
-  check("no forced dock or columns on load",await page.evaluate(()=>!!document.querySelector("#dockBtn") && !document.querySelector("#bubble").classList.contains("is-docked") && !document.querySelector("#bubble").classList.contains("dock-bottom") && getComputedStyle(document.querySelector('.page')).marginRight==='0px'));
+    // 页脚长条已整体移除（2026-10）：不再有 #dockBtn，气泡永远浮动态。
+  check("no dock button and bubble stays floating",await page.evaluate(()=>!document.querySelector("#dockBtn") && !document.querySelector("#bubble").classList.contains("is-docked") && !document.querySelector("#bubble").classList.contains("dock-bottom") && getComputedStyle(document.querySelector('.page')).marginRight==='0px'));
     await page.locator("#bInput").fill("这句话还没写完");
     await page.evaluate(()=>addAIMsg({body:"先留住这个画面，我们可以慢慢聊。\n".repeat(28)}));
     await page.locator("#resizeH").press("ArrowRight");
