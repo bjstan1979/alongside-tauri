@@ -24,10 +24,17 @@ function parkOrb(){
   const bar=document.querySelector('.topbar');
   const fmt=document.getElementById('fmtBar');
   const mark=fmt&&fmt.querySelector('button[data-cmd="highlight"]');
-  const br=bar?bar.getBoundingClientRect():{bottom:52,left:24};
-  const anchor=mark?mark.getBoundingClientRect():(fmt?fmt.getBoundingClientRect():{left:br.left+120});
-  orb.style.left=Math.max(8,Math.round(anchor.left-10-orb.offsetWidth))+'px';
-  orb.style.top=Math.max(6,Math.round((br.bottom-orb.offsetHeight)/2))+'px';
+  /* 铁锚点：马克笔按钮自身中心。纵轴必须与它平齐（同一条水平线），
+     不能用顶栏整体中心——fmtBar 在栏内靠下，对栏心会高出马克笔一截并压上缘线。 */
+  const a=mark?mark.getBoundingClientRect():(fmt?fmt.getBoundingClientRect():null);
+  if(a){
+    orb.style.left=Math.max(8,Math.round(a.left-10-orb.offsetWidth))+'px';
+    orb.style.top=Math.round(a.top+(a.height-orb.offsetHeight)/2)+'px';
+  }else{
+    const br=bar?bar.getBoundingClientRect():{bottom:52,left:24};
+    orb.style.left=Math.max(8,Math.round(br.left+120))+'px';
+    orb.style.top=Math.max(6,Math.round(br.bottom-orb.offsetHeight-6))+'px';
+  }
 }
 
 // A one-time courtesy move on opening the material panel, never a docking rule.
