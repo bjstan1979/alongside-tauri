@@ -421,23 +421,58 @@ if(!db.prepare('SELECT 1 FROM image_migrations WHERE version=1').get()){
 log("数据库就绪:", DB_PATH);
 
 class HttpError extends Error {
-  constructor(status, message){ super(message); this.status = status; }
+  constructor(status, message, fields){ super(message); this.status = status; if(fields) Object.assign(this, fields); }
+}
+/* CAS 未命中的内部标记：必须在事务回滚后才升级成带 version 的 409。 */
+const CAS_MISS = Symbol('cas-miss');
+/* H3：请求体读取的两道时间上限。
+   BODY_DEADLINE_MS 为 0 时按 body 上限等比推算（见 readBody）：/api/upload_image
+   允许到 140MB，固定时限会打断慢速但合法的上传，限速与超时都与合法大包冲突。
+   BODY_IDLE_MS 独立于总时限，专抓“发了一个字节就挂住”的最恶劣慢速连接。 */
+const BODY_DEADLINE_MS = Math.max(0, parseInt(process.env.ALONGSIDE_BODY_DEADLINE_MS || "0", 10) || 0);
+const BODY_IDLE_MS = Math.max(1000, parseInt(process.env.ALONGSIDE_BODY_IDLE_MS || "30000", 10) || 30000);
+/* 上限的错误提示不能一律写成 MB：4KB/8KB 这类小上限会显示成“0MB 上限”，
+   对着错误信息排查的人完全看不出是哪个上限。 */
+function humanBytes(n){
+  if(n >= 1024 * 1024) return Math.round(n / 1024 / 1024) + "MB";
+  if(n >= 1024) return Math.round(n / 1024) + "KB";
+  return n + "B";
 }
 function readBody(req, limit = 8 * 1024 * 1024){
   return new Promise((resolve, reject) => {
     const chunks = [];
-    let bytes = 0, settled = false;
-    req.on("data", c => {
+    let bytes = 0, settled = false, totalTimer, idleTimer;
+    /* 放弃后先冻结字节计数：移除 data 监听，剩余上传流不再被吞进内存。 */
+    const stop = () => {
+      req.removeListener("data", onData);
+      req.removeListener("end", onEnd);
+      req.removeListener("error", onError);
+      clearTimeout(totalTimer); clearTimeout(idleTimer);
+    };
+    const finish = (err, raw) => {
       if(settled) return;
+      settled = true; stop();
+      if(err) return reject(err);
+      resolve(raw);
+    };
+    const onData = c => {
+      if(settled) return;
+      clearTimeout(idleTimer);
       bytes += c.length;
       if(bytes > limit){
-        settled = true;
-        reject(new HttpError(413, "请求体超过 " + Math.round(limit/1024/1024) + "MB 上限"));
-        return;
+        // 超限：标记 aborted 让中央错误处理器发 413 + Connection: close 并销毁连接。
+        // 不能只是 reject——请求流还在，服务端会继续为一个永远不接受的请求占着连接。
+        req.abortedBody = true;
+        return finish(new HttpError(413, "请求体超过 " + humanBytes(limit) + " 上限"));
       }
       chunks.push(c);   // 收 Buffer，结束时一次性解码：多字节 UTF-8 字符跨 chunk 不再损坏
-    });
-    req.on("end", () => {
+      idleTimer = setTimeout(() => {
+        // 空闲超时：收到了部分数据但长时间断流，客户端要么死了要么在无限期占用一个连接。
+        req.abortedBody = true;
+        finish(new HttpError(408, "请求体读取超时"));
+      }, BODY_IDLE_MS);
+    };
+    const onEnd = () => {
       if(settled)return;
       const raw=Buffer.concat(chunks).toString('utf8');
       try{
@@ -446,11 +481,33 @@ function readBody(req, limit = 8 * 1024 * 1024){
           if(!value || typeof value!=='object' || Array.isArray(value)&&!allowArray)throw new HttpError(400,'请求体必须是 JSON 对象');
           if(allowArray&&Array.isArray(value)&&value.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw new HttpError(400,'日志条目必须是 JSON 对象');
         }
-        resolve(raw);
-      }catch(e){reject(e);}
-    });
-    req.on("error", err => { if(!settled){ settled = true; reject(err); } });
+        finish(null, raw);
+      }catch(e){finish(e);}
+    };
+    const onError = err => finish(err);
+    req.on("data", onData);
+    req.on("end", onEnd);
+    req.on("error", onError);
+    totalTimer = setTimeout(() => {
+      // 发送总时限：无论进度如何，只给 limit 这么多次缓冲的窗口。
+      req.abortedBody = true;
+      finish(new HttpError(408, "请求体发送超时"));
+    }, BODY_DEADLINE_MS || Math.max(60000, Math.ceil(limit / (1024*1024)) * 1000));
   });
+}
+/* 收到 413/408 时：请求体已被服务器主动放弃，剩下的上传流必须连 socket 一起收掉，
+   否则客户端能靠一条永不排空的 keep-alive 连接持续占用内存。响应带 Content-Length，
+   并在 flush 完成回调里才 destroy —— 探针实测这是客户端还能完整读到状态码与响应体的前提。 */
+function teardownAfterAbort(res, code, obj){
+  const body = JSON.stringify(obj);
+  res.writeHead(code, {
+    "Content-Type":"application/json; charset=utf-8",
+    "Content-Length":String(Buffer.byteLength(body)),
+    "Connection":"close",
+    "Cache-Control":"no-store",
+    "X-Content-Type-Options":"nosniff",
+  });
+  res.end(body, () => { try{ res.req?.destroy(); }catch(e){} try{ res.socket?.destroy(); }catch(e){} });
 }
 function literalLike(value){ return '%'+String(value).replace(/[\\%_]/g,'\\$&')+'%'; }
 function clampLimit(value, fallback, max){
@@ -1349,9 +1406,24 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
     db.exec('BEGIN IMMEDIATE');
     try{
       pages.write(existing,pageId,{title,content_md:contentMd,content_html:contentHtml,content_json:contentJson,words});
-      db.prepare("UPDATE notes SET session=?,current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?").run(existing.session,pageId,existing.id,USER,existing.version);
+      // 条件更新必须真的命中一行：pages.write() 是在同一事务内改 pages 表，
+      // 若 notes 这一句因 version 已被别处推进而匹配 0 行，直接 COMMIT 会把
+      // pages 的写入当成“已保存”返回 200 updated:true（客户端据此推进本地版本），
+      // 而 notes.version 根本没动 —— 后续所有 expected_version 全部错位。
+      // 与 /api/note-revisions/restore 同一判据：0 行即冲突，回滚后让客户端带最新版本重试。
+      const changed = db.prepare("UPDATE notes SET session=?,current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE id=? AND user=? AND version=?").run(existing.session,pageId,existing.id,USER,existing.version);
+      if(!changed.changes) throw CAS_MISS;
       db.exec('COMMIT');
-    }catch(e){db.exec('ROLLBACK');throw e;}
+    }catch(e){
+      db.exec('ROLLBACK');
+      // version 必须在 ROLLBACK 之后读：本事务内触发器/并发写的临时推进都不可见，
+      // 否则会把一个从未提交过的版本号报给客户端，客户端拿它重试会再次 409（死循环）。
+      if(e===CAS_MISS) throw new HttpError(409, 'note changed', {
+        id: existing.id, note_uid: existing.note_uid,
+        version: (db.prepare("SELECT version FROM notes WHERE id=? AND user=?").get(existing.id, USER) || existing).version,
+      });
+      throw e;
+    }
     return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, bookshelf_uid:existing.bookshelf_uid, icon:existing.icon, session:existing.session, version:existing.version + 1, pages:pages.list(db.prepare('SELECT * FROM notes WHERE id=? AND user=?').get(existing.id,USER)), updated:true });
   }
   if(requestedUid && db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(requestedUid))
@@ -1884,6 +1956,12 @@ const handleRequest = async (req, res) => {
     log("ERR:", err.message);
     if(res.headersSent){ try{ res.end(); }catch(e){} return; }
     const status = err.status || (err instanceof SyntaxError ? 400 : 500);
+    // CAS 冲突需要带 version 回客户端，形状与前面的 409 {error,id,note_uid,version} 一致。
+    if(err.status === 409 && err.version !== undefined)
+      return json(res, 409, { error: err.message, id: err.id, note_uid: err.note_uid, version: err.version });
+    // 放弃请求体（413/408）时连连接一起收掉：剩下的上传流继续占着 socket 就是攻击面。
+    if(req.abortedBody && (status === 413 || status === 408))
+      return teardownAfterAbort(res, status, { error: err.message });
     json(res, status, { error: err.message });
   }
 };
