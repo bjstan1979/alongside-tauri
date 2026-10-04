@@ -116,6 +116,28 @@ function buildSystemPrompt(agreement = state.agreement){
     if(anchorDetail && anchorDetail[w]) return anchorDetail[w].id + (anchorDetail[w].text ? "「" + anchorDetail[w].text.slice(0, 18) + "」" : "");
     return anchors[w] || "未设";
   };
+  /* 页目录摘要：agent 视野里必须有"本笔记还有哪些页、哪些是空页"——
+     用户说"写到第N页"时，若目录里已有该页（尤其空页），agent 应 open_page 而非 new_page。
+     只列当前页±5页（目录过长会稀释常驻提示），界外用省略标注总页数。 */
+  const pageCatalogLine = () => {
+    const list = state.pageList || [];
+    if(!list.length) return "（无）";
+    const cur = list.findIndex(p => p.page_id === state.pageId);
+    if(cur < 0) return list.length + " 页，当前页不在目录";
+    const from = Math.max(0, cur - 5), to = Math.min(list.length, cur + 6);
+    const parts = [];
+    for(let i = from; i < to; i++){
+      const p = list[i];
+      const wordsP = p.words || 0;
+      const emptyTag = wordsP < 10 ? "(空)" : "";
+      const curTag = i === cur ? "←当前" : "";
+      const title = (p.title || "").slice(0, 14);
+      parts.push("第" + p.position + "页" + (title ? "「" + title + "」" : "") + emptyTag + " " + wordsP + "字" + curTag + " " + p.page_id);
+    }
+    if(from > 0) parts.unshift("…前有" + from + "页…");
+    if(to < list.length) parts.push("…后有" + (list.length - to) + "页…");
+    return parts.join("；");
+  };
   /* 微状态新鲜度信号：修订号 N 与 agent 上次读取号 M（触发"该不该拉"的判断） */
   const N = state.revisionSeq;
   const M = state.agentReadSeq;
@@ -130,7 +152,8 @@ function buildSystemPrompt(agreement = state.agreement){
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】用户提到的笔记若与此不同，必须先 load_note 切换工作区再 read_workspace，绝不把另一篇笔记的内容写进当前页\nnote_uid: " + state.noteUid
     + "\nbookshelf_uid: " + (state.bookshelfUid || '尚未归档')
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
-    + '\n当前页 page_id: '+state.pageId+'；页序 '+(state.pageList.findIndex(p=>p.page_id===state.pageId)+1)+' / '+state.pageList.length+'。这是同一本笔记，翻页不换session。read_workspace/edit_workspace只针对眼前这一页，不代表全本。read_page按需查阅、搜索旧页或获取目录，不改变用户页面。需要编辑旧页时可自行open_page到目录中的page_id；当前写作任务需要新页时可自行new_page，不要用new_note。两种操作都会同步打开目标页，随后必须重新read_workspace，再edit_workspace，绝不沿用另一页块ID。无需用户逐次指挥翻页或新建，但须围绕用户意图与约定，不因篇幅长自动切割、搬移或删减旧页。未处理的修改提案必须等待用户应用或撤销，不能绕过审阅继续翻页。'
+    + '\n当前页 page_id: '+state.pageId+'；页序 '+(state.pageList.findIndex(p=>p.page_id===state.pageId)+1)+' / '+state.pageList.length+'。这是同一本笔记，翻页不换session。read_workspace/edit_workspace只针对眼前这一页，不代表全本。read_page按需查阅、搜索旧页或获取目录，不改变用户页面。需要编辑旧页时可自行open_page到目录中的page_id；当前写作任务需要新页时可自行new_page，不要用new_note。用户指定页号写入时必须先对照下方页目录：该页已存在（尤其空页）就open_page到该页写，不要新建。两种操作都会同步打开目标页，随后必须重新read_workspace，再edit_workspace，绝不沿用另一页块ID。无需用户逐次指挥翻页或新建，但须围绕用户意图与约定，不因篇幅长自动切割、搬移或删减旧页。未处理的修改提案必须等待用户应用或撤销，不能绕过审阅继续翻页。'
+    + '\n【页目录（同本笔记，当前页±5页，空页标注(空)）】' + pageCatalogLine()
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
     + "\n\n【工作区微状态（正文全文不在本提示里，需要时调用 read_workspace）】\n修订 #" + (N == null ? "?" : N)
     + "；" + freshness

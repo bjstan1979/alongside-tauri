@@ -110,6 +110,16 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     await page.evaluate(async ()=>await savePreference('review',false));
     await ask('请处理旧页内容');assert.equal(await page.evaluate(()=>state.pageId),'page-1');assert.match(await page.evaluate(()=>noteToMarkdown()),/Agent旧页补充验证/);
     await ask('请安排后续内容');assert.equal(await page.evaluate(()=>state.pageList.length),4);assert.match(await page.evaluate(()=>noteToMarkdown()),/Agent自主新页写入验证/);assert.equal(await page.evaluate(()=>state.session),identity.session);
+    /* 页目录进系统提示：agent 视野里必须有"本笔记还有哪些页、哪些是空页"（修复：用户指定页号时
+       agent 看不到空页只能 new_page 新开）。抓最近一次请求的 system 消息断言目录段。 */
+    {
+      const sysMsg=(requests.at(-1).messages||[]).find(m=>m.role==='system')?.content||'';
+      assert.match(sysMsg,/【页目录（同本笔记/, '系统提示应含页目录段');
+      const catalog=(sysMsg.match(/【页目录（同本笔记[^】]*】[^\n]*/)||[''])[0];
+      assert.match(catalog,/←当前/, '页目录应标注当前页');
+      assert.match(catalog,/第\d+页[^；]*「[^」]*」[^；]*\d+字/, '页目录每页应带页号/标题/字数');
+      console.log('PASS: 系统提示含页目录（当前页标注+每页页号/标题/字数），agent 可见空页与已有页');
+    }
     await page.evaluate(()=>toolSaveNote(null,true));const allPages=await api('note-pages?note_uid='+identity.uid+'&full=1');assert.match(allPages.markdown,/Agent旧页补充验证/);assert.match(allPages.markdown,/第二页独立/);assert.match(allPages.markdown,/第三页保留内容/);assert.match(allPages.markdown,/Agent自主新页写入验证/);
     const ledger=await api('note-revisions?note_uid='+identity.uid+'&limit=100');assert.ok(ledger.revisions.some(r=>r.origin==='agent'&&r.page_id==='page-1'&&r.tool_name==='edit_workspace'));
     const currentPage=await page.evaluate(()=>state.pageId),beforeNoop=await page.evaluate(()=>workspaceHTML());assert.equal((await run('open_page',{page_id:currentPage})).ok,true);assert.equal(await page.evaluate(()=>workspaceHTML()),beforeNoop);
