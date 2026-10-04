@@ -844,7 +844,7 @@ const api = {
     };
     const findBlock = (id, i, what) => {
       const b = doc().find(x => x.id === String(id));
-      if(!b) throw new Error("第 " + (i+1) + " 条" + what + "找不到目标块（id=" + id + "），请先用 workspace 快照核对");
+      if(!b) throw new Error("第 " + (i+1) + " 条" + what + "找不到目标块（id=" + id + "）。这个 id 来自历史消息（可能是已删除页面上的块，或审阅模式下被撤销提案的预览 id），重试同一个 id 必然再次失败；先 read_workspace 取当前页的权威块 id 再操作");
       return b;
     };
     const mdBlocks = async (md, i, kind) => {

@@ -208,8 +208,15 @@ const TOOL_REGISTRY = {
           const staged = activeProposal
             ? "\n（审阅模式：本次修改已呈现在工作区，等待用户点「应用/撤销」；应用时自动保存入账，超时未处理也会保留。无需调用 save_note，也不必等待审阅结果，直接汇报完成即可。）"
             : "";
+          /* 预览 id 不是资产：审阅模式下 afterParts 渲染的是提案预览，不是已落库文档。
+             用户点撤销/删除页面后这些块就不存在（2026-10-04 实录：模型在 10 小时后
+             引用已被删除页面上的预览 id，连续两次编辑失败）。非审阅模式才能说
+             “这就是笔记当前唯一内容”——那时工作区就是落库对象。 */
+          const afterHeader = activeProposal
+            ? "\n提案预览中的相关块（尚未落库；用户点「应用」或 5 分钟无操作自动保留后，这些 id 才成为真实块；点「撤销」或删除页面则它们从未存在）：\n"
+            : "\n操作后笔记中相关块的实际内容（这就是笔记当前唯一内容，与用户屏幕一致；历史消息里你提交过的操作参数不是笔记里的另一份）：\n";
           const summary = (args.reply || "工作区已更新") + "\n" + identity + stale + staged +
-            (afterParts.length ? "\n操作后笔记中相关块的实际内容（这就是笔记当前唯一内容，与用户屏幕一致；历史消息里你提交过的操作参数不是笔记里的另一份）：\n" + afterParts.join("\n") : "");
+            (afterParts.length ? afterHeader + afterParts.join("\n") : "");
           return { ok:true, tool:"edit_workspace", summary };
         }
         return { ok:false, tool:"edit_workspace", error: errMsg };

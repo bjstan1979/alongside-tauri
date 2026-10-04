@@ -51,6 +51,11 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     const editRes=JSON.parse(toolResults[0]);
     assert.equal(editRes.ok,true);
     assert.ok(editRes.summary.includes('审阅模式')&&editRes.summary.includes('无需调用 save_note'),'edit 结果应带暂存告知');
+    /* 2026-10-04 实录：审阅模式下工具结果声称“这就是笔记当前唯一内容”，模型在 10 小时后
+       引用提案预览 id（页面已被用户删除），连续两次 edit_workspace 找不到目标块。
+       审阅模式的块清单必须标明是提案预览，且不得使用“唯一内容”措辞。 */
+    assert.ok(editRes.summary.includes('提案预览'),'审阅模式下块清单应标明是提案预览而非已落库内容');
+    assert.ok(!editRes.summary.includes('这就是笔记当前唯一内容'),'审阅模式不得声称预览即唯一内容');
     assert.ok(await page.locator('#proposalBar.show').count()>=1,'提案条应出现等待用户');
     const saveRes=JSON.parse(toolResults.find(r=>r.includes('\"tool\":\"save_note\"')));
     assert.equal(saveRes.ok,true,'待审态 save_note 不是失败');
