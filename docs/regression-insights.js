@@ -57,6 +57,28 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
       return r.top>=0 && r.bottom<=innerHeight;
     },targetId,{polling:100,timeout:5000});
     console.log('PASS: outline click scrolls the heading into view; disabled semantic search explains itself');
+    /* 布局可达性：面板必须在 .page 滚动容器内，滚到正文底部后对用户可见
+       （body overflow hidden，面板在 .page 外=视口外折叠区，人类永远看不到） */
+    const placement = await page.evaluate(async()=>{
+      const panel=document.querySelector('#pageInsights'), pageEl=document.querySelector('.page');
+      const inPage=!!(pageEl&&panel&&panel.parentElement===pageEl);
+      pageEl.scrollTop=pageEl.scrollHeight;
+      await new Promise(r=>setTimeout(r,120));
+      const b=panel.getBoundingClientRect();
+      return {inPage,bottom:Math.round(b.bottom),top:Math.round(b.top),viewportH:innerHeight,
+        reachable:b.bottom<=innerHeight+1&&b.top<innerHeight};
+    });
+    assert.ok(placement.inPage&&placement.reachable,'洞察面板必须随正文滚动可达：'+JSON.stringify(placement));
+    const blPlace = await page.evaluate(async()=>{
+      const panel=document.querySelector('#backlinks'), pageEl=document.querySelector('.page');
+      if(!panel) return {missing:true};
+      pageEl.scrollTop=pageEl.scrollHeight;
+      await new Promise(r=>setTimeout(r,120));
+      const b=panel.getBoundingClientRect();
+      return {inPage:panel.parentElement===pageEl,reachable:b.bottom<=innerHeight+1};
+    });
+    assert.ok(blPlace.missing||blPlace.inPage,'反向链接面板也应随正文滚动：'+JSON.stringify(blPlace));
+    console.log('PASS: insights/backlinks panels are inside the .page scroll flow and user-reachable');
     /* 相关段落：夹具无 embedding.json → 服务端 enabled:false → 明确提示而非静默 */
     await page.locator('#insRelated .ins-related-btn').click();
     await page.waitForFunction(()=>document.querySelector('#insRelated').textContent.includes('语义检索未启用'));

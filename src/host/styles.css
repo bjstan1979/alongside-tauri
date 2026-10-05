@@ -1046,7 +1046,7 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
   .page{ height:auto; overflow:visible; padding:0; }
   #pmHost{ border:0; box-shadow:none; min-height:0; }
   #revisionDialog,#agreementDialog{ display:none !important; }
-  #orb, .bubble, #selBtn, #backlinks, .topbar, .fmt-bar, .resize-h, .anchor-badge, #pmHost .art-copy{ display: none !important; }
+  #orb, .bubble, #selBtn, #backlinks, #pageInsights, .topbar, .fmt-bar, .resize-h, .anchor-badge, #pmHost .art-copy{ display: none !important; }
   body{ background: #fff; }
   #pmHost{ max-width: 100%; padding: 0; transform: none; }
   .editor .art, .editor blockquote{ break-inside: avoid; box-shadow: none; }

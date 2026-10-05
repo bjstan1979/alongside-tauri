@@ -225,6 +225,11 @@ export function bindInsights(){
   const digest = el('div', 'ins-digest-wrap');
   panel.append(outline, related, digest);
   const refresh = () => {
+    /* 布局关键：body overflow hidden 且 .page 是唯一滚动容器（100vh）——面板若留在
+       .page 外就在视口外的折叠区，人类永远看不到。随每次刷新搬回 .page 末尾
+       （pmHost 之后）；backlinks 同规则，注册顺序保证最终次序为 [正文, 反向链接, 洞察]。 */
+    const pageEl = document.querySelector('.page');
+    if(pageEl && panel.parentElement !== pageEl) pageEl.appendChild(panel);
     renderOutline(outline);
     renderRelatedPrepare();
     if(!digest.querySelector('.ins-digest-text')) renderDigestPrepare(digest);

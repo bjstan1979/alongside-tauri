@@ -24665,6 +24665,10 @@ ${d.content || ""}` };
   async function refreshBacklinks(generation) {
     const panel = $("#backlinks");
     if (!panel) return;
+    {
+      const pageEl = document.querySelector(".page");
+      if (pageEl && panel.parentElement !== pageEl) pageEl.appendChild(panel);
+    }
     if (generation == null) generation = refreshBacklinks._generation = (refreshBacklinks._generation || 0) + 1;
     const scope = workspaceScope.capture({ lane: "backlinks" }), who = bridgeToken();
     const head = el("div", "bl-heading");
@@ -27072,6 +27076,8 @@ ${d.content || ""}` };
     const digest = el("div", "ins-digest-wrap");
     panel.append(outline, related, digest);
     const refresh4 = () => {
+      const pageEl = document.querySelector(".page");
+      if (pageEl && panel.parentElement !== pageEl) pageEl.appendChild(panel);
       renderOutline(outline);
       renderRelatedPrepare();
       if (!digest.querySelector(".ins-digest-text")) renderDigestPrepare(digest);

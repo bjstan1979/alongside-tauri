@@ -61,7 +61,7 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
     }
     $('#pmHost').inert=false;window.__alongsidePM?.pmMoveCursorToEnd?.();
     /* 只滚 .page 自身、并把文档滚回顶部：scrollIntoView 会级联滚动所有可滚祖先——包括 overflow:hidden 的文档
-       （#backlinks 排在视口高的 .page 之后，文档存在隐藏溢出）。级联滚动会把顶栏滚出视口、
+       （面板由各自 refresh 搬进 .page 末尾，随正文滚动）。级联滚动会把顶栏滚出视口、
        反链区滚入屏内，且用户没有滚动条可滚回，只能刷新。 */
     $('.page')?.scrollTo?.({top:0,behavior:'instant'});window.scrollTo(0,0);
     return {ok:true,page_id:state.pageId,page:note.position,pages:note.pages,session:state.session,summary:'已打开第 '+note.position+' 页；原笔记和对话会话保持不变，请重新 read_workspace 后编辑。'};

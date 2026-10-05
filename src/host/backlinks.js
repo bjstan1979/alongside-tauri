@@ -30,6 +30,8 @@ function linkRows(host,rows){
 }
 async function refreshBacklinks(generation){
   const panel=$('#backlinks');if(!panel)return;
+  { const pageEl=document.querySelector('.page');
+    if(pageEl&&panel.parentElement!==pageEl)pageEl.appendChild(panel); }
   if(generation==null)generation=refreshBacklinks._generation=(refreshBacklinks._generation||0)+1;
   const scope=workspaceScope.capture({lane:'backlinks'}),who=bridgeToken();
   const head=el('div','bl-heading');head.append(el('strong','',t('本页双向链接')));
