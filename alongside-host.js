@@ -1835,7 +1835,6 @@
         "\u6536\u8FDB\u6536\u4EF6\u7BB1": "Capture",
         "\u5148\u5199\u70B9\u4EC0\u4E48\u3002": "Write something first.",
         "\u586B\u5165\u5BF9\u8BDD": "Into chat box",
-        "\u5F52\u6863": "Archive",
         "\u6536\u4EF6\u7BB1\u662F\u7A7A\u7684\u3002\u60F3\u5230\u4EC0\u4E48\uFF0C\u968F\u624B\u4E22\u8FDB\u6765\u3002": "The inbox is empty. Drop thoughts here as they come.",
         "\u5BF9\u8BDD\u8F93\u5165\u6846\u672A\u5C31\u7EEA\u3002": "The chat box isn't ready.",
         // ---- 口语版回顾（insights.js） ----
@@ -1845,6 +1844,8 @@
         "\u91CD\u64AD\u56DE\u987E": "Replay recap",
         "\u628A\u8FD9\u4E00\u9875\u6574\u7406\u6210\u4E00\u6BB5\u53E3\u8BED\u77ED\u7A3F\u5E76\u8BFB\u7ED9\u4F60\u542C\uFF1B\u4E0D\u8FDB\u5165\u4F1A\u8BDD\u3002": "Turn this page into a short spoken recap; it never enters the conversation.",
         "\u53E3\u8BED\u7248\u56DE\u987E\u5931\u8D25\uFF1A": "Spoken recap failed: ",
+        "\u5C1A\u672A\u914D\u7F6E\u6A21\u578B\u3002": "No model configured yet.",
+        "\u7B2C X \u9875": "p. X",
         "\u8BED\u97F3\u5408\u6210\u4E0D\u53EF\u7528\uFF1A": "Speech synthesis unavailable: ",
         "\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9\u3002": "The model returned nothing.",
         // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
@@ -26929,7 +26930,7 @@ ${d.content || ""}` };
         const b = el("button", "ins-item");
         b.type = "button";
         b.append(
-          el("span", "ins-item-title", "\u300A" + (r.note_title || t("\u672A\u547D\u540D")) + "\u300B" + (r.page > 1 ? " \xB7 " + t("\u7B2C ") + r.page + t(" \u9875") : "")),
+          el("span", "ins-item-title", "\u300A" + (r.note_title || t("\u672A\u547D\u540D")) + "\u300B" + (r.page > 1 ? " \xB7 " + t("\u7B2C X \u9875").replace("X", String(r.page)) : "")),
           el("span", "ins-item-snippet", (r.snippet || "").slice(0, 90)),
           el("span", "ins-item-score", Number(r.score || 0).toFixed(2))
         );

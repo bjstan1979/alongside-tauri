@@ -1130,7 +1130,6 @@ export const EN = {
   "收进收件箱": "Capture",
   "先写点什么。": "Write something first.",
   "填入对话": "Into chat box",
-  "归档": "Archive",
   "收件箱是空的。想到什么，随手丢进来。": "The inbox is empty. Drop thoughts here as they come.",
   "对话输入框未就绪。": "The chat box isn't ready.",
 
@@ -1141,6 +1140,8 @@ export const EN = {
   "重播回顾": "Replay recap",
   "把这一页整理成一段口语短稿并读给你听；不进入会话。": "Turn this page into a short spoken recap; it never enters the conversation.",
   "口语版回顾失败：": "Spoken recap failed: ",
+  "尚未配置模型。": "No model configured yet.",
+  "第 X 页": "p. X",
   "语音合成不可用：": "Speech synthesis unavailable: ",
   "模型没有返回内容。": "The model returned nothing.",
 

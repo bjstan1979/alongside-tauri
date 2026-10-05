@@ -154,7 +154,7 @@ async function loadRelated(host){
       const b = el('button', 'ins-item');
       b.type = 'button';
       b.append(
-        el('span', 'ins-item-title', '《' + (r.note_title || t('未命名')) + '》' + (r.page > 1 ? ' · ' + t('第 ') + r.page + t(' 页') : '')),
+        el('span', 'ins-item-title', '《' + (r.note_title || t('未命名')) + '》' + (r.page > 1 ? ' · ' + t('第 X 页').replace('X', String(r.page)) : '')),
         el('span', 'ins-item-snippet', (r.snippet || '').slice(0, 90)),
         el('span', 'ins-item-score', Number(r.score || 0).toFixed(2)));
       b.onclick = () => scrollToBlock(r.note_uid, r.page_id, r.block_id, r.snippet).catch(e => showToast(e.message));
