@@ -484,7 +484,7 @@ select option {
 #backlinks {
   max-width: min(var(--paper-max, 660px), 100%);
   margin: 0 auto;
-  padding: 0 32px 18px;
+  transform: translateX(var(--paper-shift, 0px));
   font-size: calc(13px * var(--efs, 1));
   color: var(--ink-2);
 }
@@ -2650,6 +2650,10 @@ textarea:focus-visible,
   height: calc(100dvh - var(--toolbar-height));
   padding: 44px 24px 80px 24px;
 }
+#backlinks,
+#pageInsights {
+  max-width: min(var(--paper-max, 780px), 100%);
+}
 #pmHost {
   max-width: min(var(--paper-max, 780px), 100%);
   min-height: calc(100dvh - 215px);
@@ -3866,7 +3870,7 @@ button[aria-disabled=true] {
 #pageInsights {
   max-width: min(var(--paper-max, 660px), 100%);
   margin: 0 auto;
-  padding: 0 32px 18px;
+  transform: translateX(var(--paper-shift, 0px));
   font-size: calc(13px * var(--efs, 1));
   color: var(--ink-2);
 }
@@ -3969,7 +3973,7 @@ body.bookshelf-open #pageInsights {
 }
 @media (max-width: 720px) {
   #pageInsights {
-    padding: 0 16px 12px;
+    padding: 0 0 12px;
   }
 }
 #pageInsights .ins-digest-wrap {

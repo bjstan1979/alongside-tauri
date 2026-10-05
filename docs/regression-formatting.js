@@ -31,7 +31,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   // Legacy command bridge remains supported; the duplicate topbar controls do not.
   const toggleList=method=>page.evaluate(method=>__alongsidePM[method](window.pmView),method);
   assert.equal(await page.locator('#hDrop, #fmtBar [data-cmd="bold"], #fmtBar [data-cmd="italic"], #fmtBar [data-cmd="underline"], #fmtBar [data-cmd="insertUnorderedList"], #fmtBar [data-cmd="insertOrderedList"]').count(),0);
-  assert.equal(await page.locator('#fmtBar button').count(),4);
+  assert.equal(await page.locator('#fmtBar button[data-cmd]').count(),4);   /* 格式命令按钮计数；非命令按钮（如尾部面板开关）不计 */
   const original=await doc();
   await page.getByRole('button',{name:'撤销修改',exact:true}).click();
   assert.deepEqual(await doc(),original,'empty history must not undo the loaded document');

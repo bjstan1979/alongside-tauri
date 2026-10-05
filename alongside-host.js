@@ -27109,7 +27109,7 @@ ${d.content || ""}` };
       const on = !!preference("pageTail");
       document.body.classList.toggle("page-tail-off", !on);
       const btn = document.getElementById("tailBtn");
-      if (btn) btn.classList.toggle("on", on);
+      if (btn) btn.classList.toggle("active", on);
       if (on) refresh4();
       else fitPagePadding();
     };
@@ -27668,7 +27668,7 @@ ${d.content || ""}` };
     saveAll();
   }
   function updateFmtBtnState() {
-    document.querySelectorAll("#fmtBar button").forEach((btn) => {
+    document.querySelectorAll("#fmtBar button[data-cmd]").forEach((btn) => {
       const cmd = btn.dataset.cmd;
       let active = false;
       if (!window.pmView || !window.pmView.hasFocus()) {
@@ -27744,7 +27744,7 @@ ${d.content || ""}` };
       document.body.appendChild(box);
       box.addEventListener("click", () => box.remove());
     });
-    document.querySelectorAll("#fmtBar button").forEach((btn) => {
+    document.querySelectorAll("#fmtBar button[data-cmd]").forEach((btn) => {
       btn.addEventListener("mousedown", (e) => e.preventDefault());
       btn.addEventListener("click", () => {
         const cmd = btn.dataset.cmd;

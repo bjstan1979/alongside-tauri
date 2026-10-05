@@ -112,7 +112,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#backlinks')).display),'none','反向链接同收');
     await page.locator('#tailBtn').click();
     await page.waitForFunction(()=>getComputedStyle(document.querySelector('#pageInsights')).display!=='none',null,{polling:100,timeout:8000});
-    assert.ok(await page.locator('#tailBtn').evaluate(b=>b.classList.contains('on')),'开关按钮应有 on 态');
+    assert.ok(await page.locator('#tailBtn').evaluate(b=>b.classList.contains('active')),'开关按钮应有 active 亮态');
     await page.mouse.move(720,500);
     for(let i=0;i<12;i++){ await page.mouse.wheel(0,300); await page.waitForTimeout(60); }
     const vis = await page.evaluate(()=>{

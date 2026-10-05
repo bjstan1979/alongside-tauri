@@ -55,7 +55,7 @@ function highlightSelection(){
 }
 
 function updateFmtBtnState(){
-  document.querySelectorAll("#fmtBar button").forEach(btn => {
+  document.querySelectorAll("#fmtBar button[data-cmd]").forEach(btn => {
     const cmd = btn.dataset.cmd;
     let active = false;
     // PM 选区检查 mark 激活态（PM 脚本未就绪时直接跳过，selectionchange 可能早于脚本加载）
@@ -126,7 +126,7 @@ export function bindFormatting(){
     document.body.appendChild(box);
     box.addEventListener("click", () => box.remove());
   });
-  document.querySelectorAll("#fmtBar button").forEach(btn => {
+  document.querySelectorAll("#fmtBar button[data-cmd]").forEach(btn => {
     // mousedown 阻止焦点转移，保住工作区选区
     btn.addEventListener("mousedown", e => e.preventDefault());
     btn.addEventListener("click", () => {

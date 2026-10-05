@@ -258,7 +258,7 @@ export function bindInsights(){
     const on = !!preference('pageTail');
     document.body.classList.toggle('page-tail-off', !on);
     const btn = document.getElementById('tailBtn');
-    if(btn) btn.classList.toggle('on', on);
+    if(btn) btn.classList.toggle('active', on);   /* fmt-bar 按钮亮态键是 active */
     if(on) refresh();          // 开启瞬间重建（高度变了，fitPagePadding 一并重算）
     else fitPagePadding();     // 隐藏后 offsetHeight=0，padding 自然回到下限
   };

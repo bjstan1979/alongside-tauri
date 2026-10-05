@@ -1,6 +1,7 @@
 /* 本页洞察面板（大纲 + 相关段落）：与 #backlinks 同位同宽，空时隐藏 */
 #pageInsights{
-  max-width: min(var(--paper-max, 660px), 100%); margin: 0 auto; padding: 0 32px 18px;
+  max-width: min(var(--paper-max, 660px), 100%); margin: 0 auto;
+  transform: translateX(var(--paper-shift, 0px));   /* 与纸面同宽同平移：左右边缘严格对齐正文 */
   font-size: calc(13px * var(--efs, 1)); color: var(--ink-2);
 }
 #pageInsights:empty{ display: none; }
@@ -34,7 +35,7 @@
 #pageInsights .ins-item{ position: relative; padding-right: 44px; }
 body.bookshelf-open #pageInsights{ display: none !important; }
 @media (max-width: 720px){
-  #pageInsights{ padding: 0 16px 12px; }
+  #pageInsights{ padding: 0 0 12px; }
 }
 
 /* 口语版回顾：单发模型短稿 + TTS */
