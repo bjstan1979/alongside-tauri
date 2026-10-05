@@ -491,6 +491,10 @@ select option {
 #backlinks:empty {
   display: none;
 }
+body.page-tail-off #backlinks,
+body.page-tail-off #pageInsights {
+  display: none !important;
+}
 #backlinks .bl-head {
   font-size: 12px;
   color: var(--ink-3);

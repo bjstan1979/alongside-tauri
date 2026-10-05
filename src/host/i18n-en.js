@@ -1145,6 +1145,11 @@ export const EN = {
   "语音合成不可用：": "Speech synthesis unavailable: ",
   "模型没有返回内容。": "The model returned nothing.",
 
+  // ---- 页面尾部面板总开关（insights.js #tailBtn） ----
+  "页面尾部面板：反向链接与洞察（相关段落、大纲、口语版回顾）；默认收起": "Page-tail panels: backlinks & insights (related passages, outline, spoken recap); hidden by default",
+  "页面尾部面板开关": "Page-tail panels toggle",
+  "保存这篇笔记后，就能从其他笔记里找相关段落。": "Save this note to search your other notes for related passages.",
+
   // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
   "本页大纲": "This page's outline",
   "刷新": "Refresh",

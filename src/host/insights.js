@@ -5,6 +5,7 @@ import { $, el, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { toolLoadNote } from './notes.js';
 import { turnNotePage } from './note-pages.js';
+import { preference, savePreference } from './preferences.js';
 import { state } from './state.js';
 import { onLocaleRefresh, orderPageTail, panelBusy as busy } from './panel.js';
 import { cfg, modelEndpoint, modelHeaders, modelThinkingParams } from './model-config.js';
@@ -251,6 +252,20 @@ export function bindInsights(){
     renderRelatedPrepare();
     if(!digest.querySelector('.ins-digest-text')) renderDigestPrepare(digest);
   };
+  /* 尾部面板总开关（工具栏 #tailBtn）：默认收起。开着时显示反向链接+洞察，
+     收起时整块隐藏、.page 底 padding 复原。 */
+  const applyTail = () => {
+    const on = !!preference('pageTail');
+    document.body.classList.toggle('page-tail-off', !on);
+    const btn = document.getElementById('tailBtn');
+    if(btn) btn.classList.toggle('on', on);
+    if(on) refresh();          // 开启瞬间重建（高度变了，fitPagePadding 一并重算）
+    else fitPagePadding();     // 隐藏后 offsetHeight=0，padding 自然回到下限
+  };
+  const tailBtn = document.getElementById('tailBtn');
+  if(tailBtn) tailBtn.addEventListener('click', () => savePreference('pageTail', !preference('pageTail')));
+  window.addEventListener('alongside:preferences', e => { if(!e.detail?.keys || e.detail.keys.includes('pageTail')) applyTail(); });
+  applyTail();
   document.addEventListener('alongside:page', refresh);
   onLocaleRefresh(refresh);
   /* 打字期间大纲不跟随：alongside:page 只在翻页/加载时派发。编辑事务后节流

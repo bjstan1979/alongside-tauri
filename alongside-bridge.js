@@ -998,7 +998,7 @@ function validatePreferences(patch){
     let valid=false;
     if(key==='theme')valid=['auto','paper','sepia','bamboo','night'].includes(value);
     if(key==='epubMode')valid=['original','text'].includes(value);
-    if(['focus','review','materialsOpen'].includes(key))valid=typeof value==='boolean';
+    if(['focus','review','materialsOpen','pageTail'].includes(key))valid=typeof value==='boolean';
     if(key==='fontsize')valid=Number.isFinite(value)&&value>=13&&value<=26;
     if(key==='materialsWidth')valid=Number.isFinite(value)&&value>=260&&value<=960;
     if(key==='locale')valid=['zh-CN','en-US'].includes(value);   /* 界面语言；新增语言时同步 i18n.js LOCALES */

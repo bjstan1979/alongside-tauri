@@ -107,7 +107,12 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     await shot(page,'01-typed.png');
     console.log('PASS 1 真人打字建笔记（markdown 快捷键标题）');
 
-    /* ===== 2. 真实滚轮滚到页尾 → 洞察面板可见 ===== */
+    /* ===== 2. 尾部面板总开关：默认收起 → 点击工具栏开关 → 滚轮滚到页尾可见 ===== */
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#pageInsights')).display),'none','默认应收起');
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#backlinks')).display),'none','反向链接同收');
+    await page.locator('#tailBtn').click();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#pageInsights')).display!=='none',null,{polling:100,timeout:8000});
+    assert.ok(await page.locator('#tailBtn').evaluate(b=>b.classList.contains('on')),'开关按钮应有 on 态');
     await page.mouse.move(720,500);
     for(let i=0;i<12;i++){ await page.mouse.wheel(0,300); await page.waitForTimeout(60); }
     const vis = await page.evaluate(()=>{

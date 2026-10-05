@@ -25,6 +25,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/digest-model',key:'fixture',model:'fixture'}));});
     await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});
     await require('./_tb').waitSettled(page);
+    await page.locator('#tailBtn').click();   // 尾部面板默认收起，开启后再测
     await page.evaluate(async()=>{ await toolNewNote('洞察测试'); await revisionChain; });
     /* 造正文：两个标题 + 一段足长正文（≥24 字符，可作相关段落查询源） */
     const paraId = await page.evaluate(()=>{

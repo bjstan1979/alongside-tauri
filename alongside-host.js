@@ -1848,6 +1848,10 @@
         "\u7B2C X \u9875": "p. X",
         "\u8BED\u97F3\u5408\u6210\u4E0D\u53EF\u7528\uFF1A": "Speech synthesis unavailable: ",
         "\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9\u3002": "The model returned nothing.",
+        // ---- 页面尾部面板总开关（insights.js #tailBtn） ----
+        "\u9875\u9762\u5C3E\u90E8\u9762\u677F\uFF1A\u53CD\u5411\u94FE\u63A5\u4E0E\u6D1E\u5BDF\uFF08\u76F8\u5173\u6BB5\u843D\u3001\u5927\u7EB2\u3001\u53E3\u8BED\u7248\u56DE\u987E\uFF09\uFF1B\u9ED8\u8BA4\u6536\u8D77": "Page-tail panels: backlinks & insights (related passages, outline, spoken recap); hidden by default",
+        "\u9875\u9762\u5C3E\u90E8\u9762\u677F\u5F00\u5173": "Page-tail panels toggle",
+        "\u4FDD\u5B58\u8FD9\u7BC7\u7B14\u8BB0\u540E\uFF0C\u5C31\u80FD\u4ECE\u5176\u4ED6\u7B14\u8BB0\u91CC\u627E\u76F8\u5173\u6BB5\u843D\u3002": "Save this note to search your other notes for related passages.",
         // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
         "\u672C\u9875\u5927\u7EB2": "This page's outline",
         "\u5237\u65B0": "Refresh",
@@ -2377,7 +2381,7 @@
     "src/host/preferences.js"() {
       init_bridge();
       init_dom();
-      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN", voiceReadout: false };
+      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN", voiceReadout: false, pageTail: false };
       legacyKeys = { theme: "alongside.theme", fontsize: "alongside.fontsize", focus: "alongside.focus", review: "alongside.review", epubMode: "alongside.epub.mode", materialsOpen: "alongside.materials.open", materialsWidth: "alongside.materials.width", bubblePos: "alongside.bubblePos" };
       values = { ...defaults };
       owner3 = null;
@@ -26812,6 +26816,7 @@ ${d.content || ""}` };
   init_i18n();
   init_notes();
   init_note_pages();
+  init_preferences();
   init_state();
   init_panel();
   init_model_config();
@@ -27100,6 +27105,20 @@ ${d.content || ""}` };
       renderRelatedPrepare();
       if (!digest.querySelector(".ins-digest-text")) renderDigestPrepare(digest);
     };
+    const applyTail = () => {
+      const on = !!preference("pageTail");
+      document.body.classList.toggle("page-tail-off", !on);
+      const btn = document.getElementById("tailBtn");
+      if (btn) btn.classList.toggle("on", on);
+      if (on) refresh4();
+      else fitPagePadding();
+    };
+    const tailBtn = document.getElementById("tailBtn");
+    if (tailBtn) tailBtn.addEventListener("click", () => savePreference("pageTail", !preference("pageTail")));
+    window.addEventListener("alongside:preferences", (e) => {
+      if (!e.detail?.keys || e.detail.keys.includes("pageTail")) applyTail();
+    });
+    applyTail();
     document.addEventListener("alongside:page", refresh4);
     onLocaleRefresh(refresh4);
     let outlineTimer = 0;
