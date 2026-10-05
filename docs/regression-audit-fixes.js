@@ -631,7 +631,8 @@ const model = http.createServer((req, res) => {
     return r.result || "";
   });
   check("v2 系统提示无全文、read_workspace 恰好一份", !consistency.snapshot.includes("买牛奶") && (wsSnap.match(/- \[ \] 买牛奶|\* \[ \] 买牛奶/g) || []).length === 1, "");
-  check("工具回显含新块真实内容与唯一性声明", /\[[^\]]+\] \* \[ \] 买牛奶/.test(consistency.summary) && consistency.summary.includes("与用户屏幕一致"), JSON.stringify(consistency.summary).slice(0, 220));
+  /* daa4503 语义：审阅模式回显必须标明「提案预览」且不得声称预览即唯一内容 */
+  check("工具回显含新块真实内容（审阅模式标明提案预览而非唯一内容）", /\[[^\]]+\] \* \[ \] 买牛奶/.test(consistency.summary) && consistency.summary.includes("提案预览中的相关块") && !consistency.summary.includes("唯一内容"), JSON.stringify(consistency.summary).slice(0, 220));
 
   // 键盘交互（BN 原生键位）：条目 Enter 拆分 / 退格合并 / 表格 Tab 补行 / agent replace 块身份保持
   await page.evaluate(() => {
