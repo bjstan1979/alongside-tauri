@@ -1134,6 +1134,16 @@ export const EN = {
   "收件箱是空的。想到什么，随手丢进来。": "The inbox is empty. Drop thoughts here as they come.",
   "对话输入框未就绪。": "The chat box isn't ready.",
 
+  // ---- 口语版回顾（insights.js） ----
+  "口语版回顾": "Spoken recap",
+  "生成回顾": "Generate recap",
+  "正在生成…": "Generating…",
+  "重播回顾": "Replay recap",
+  "把这一页整理成一段口语短稿并读给你听；不进入会话。": "Turn this page into a short spoken recap; it never enters the conversation.",
+  "口语版回顾失败：": "Spoken recap failed: ",
+  "语音合成不可用：": "Speech synthesis unavailable: ",
+  "模型没有返回内容。": "The model returned nothing.",
+
   // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
   "本页大纲": "This page's outline",
   "刷新": "Refresh",

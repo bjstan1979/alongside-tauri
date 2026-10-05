@@ -23,7 +23,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     const errors = []; page.on('pageerror', e=>errors.push(e.message));
     page.on('console', m=>{ if(m.text().includes('[ins-dbg]')) console.log('PAGE:',m.text()); });
     await require('./_tb')(page, token);
-    await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
+    await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/digest-model',key:'fixture',model:'fixture'}));});
     await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});
     await require('./_tb').waitSettled(page);
     await page.evaluate(async()=>{ await toolNewNote('洞察测试'); await revisionChain; });
@@ -81,6 +81,21 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     assert.equal(await page.evaluate(()=>window.__alongsideBN.getDocument().some(b=>b.type==='heading')),true);
     assert.deepEqual(errors,[],'页面无脚本报错');
     console.log('PASS: related result click loads same-note block with flash highlight');
+    /* 口语版回顾：单发模型调用（不进会话）+ TTS 播放，文本留在面板可读 */
+    await page.route('**/digest-model/chat/completions', async route=>{
+      const req=route.request().postDataJSON();
+      assert.equal(req.stream,false,'回顾请求必须非流式');
+      assert.ok(req.messages[0].content.includes('口语版回顾'),'须带口语回顾系统提示');
+      assert.ok(!req.messages[0].content.includes('COMPANION'),'回顾不携带陪伴人格底座');
+      await route.fulfill({ json:{ choices:[{ message:{ role:'assistant', content:'这是这一页的口语版回顾：宝玉初见黛玉，两人都有似曾相识之感。' } }] } });
+    });
+    await page.route('**/api/voice/tts', async route=>{
+      await route.fulfill({ json:{ b64:'//uQxAAAAAAA=', mime:'audio/mpeg' } });
+    });
+    await page.locator('#pageInsights .ins-digest-btn').click();
+    await page.waitForFunction(()=>document.querySelector('#pageInsights .ins-digest-text')?.textContent.includes('口语版回顾：'),null,{polling:100,timeout:15000});
+    assert.ok((await page.locator('#pageInsights .ins-digest-btn').innerText()).includes('重播'),'完成后按钮变重播');
+    console.log('PASS: spoken digest generates one-shot, stays readable in panel, button flips to replay');
     await page.screenshot({ path: path.join(tmp,'insights.png') });
   }finally{
     try{ if(browser) await browser.close(); }catch{}

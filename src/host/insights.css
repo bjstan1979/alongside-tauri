@@ -36,3 +36,17 @@ body.bookshelf-open #pageInsights{ display: none !important; }
 @media (max-width: 720px){
   #pageInsights{ padding: 0 16px 12px; }
 }
+
+/* 口语版回顾：单发模型短稿 + TTS */
+#pageInsights .ins-digest-wrap{ margin-top: 10px; }
+#pageInsights .ins-digest-btn{
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink-2);
+  border-radius: 12px; padding: 3px 12px; cursor: pointer;
+}
+#pageInsights .ins-digest-btn:hover{ border-color: var(--accent); color: var(--accent); }
+#pageInsights .ins-digest-btn:disabled{ opacity: .6; cursor: default; }
+#pageInsights .ins-digest-text{
+  margin: 8px 0 0; padding: 9px 11px; font-size: 13px; line-height: 1.7;
+  color: var(--ink-2); border: 1px dashed var(--line); border-radius: 10px;
+  white-space: pre-wrap;
+}

@@ -1838,6 +1838,15 @@
         "\u5F52\u6863": "Archive",
         "\u6536\u4EF6\u7BB1\u662F\u7A7A\u7684\u3002\u60F3\u5230\u4EC0\u4E48\uFF0C\u968F\u624B\u4E22\u8FDB\u6765\u3002": "The inbox is empty. Drop thoughts here as they come.",
         "\u5BF9\u8BDD\u8F93\u5165\u6846\u672A\u5C31\u7EEA\u3002": "The chat box isn't ready.",
+        // ---- 口语版回顾（insights.js） ----
+        "\u53E3\u8BED\u7248\u56DE\u987E": "Spoken recap",
+        "\u751F\u6210\u56DE\u987E": "Generate recap",
+        "\u6B63\u5728\u751F\u6210\u2026": "Generating\u2026",
+        "\u91CD\u64AD\u56DE\u987E": "Replay recap",
+        "\u628A\u8FD9\u4E00\u9875\u6574\u7406\u6210\u4E00\u6BB5\u53E3\u8BED\u77ED\u7A3F\u5E76\u8BFB\u7ED9\u4F60\u542C\uFF1B\u4E0D\u8FDB\u5165\u4F1A\u8BDD\u3002": "Turn this page into a short spoken recap; it never enters the conversation.",
+        "\u53E3\u8BED\u7248\u56DE\u987E\u5931\u8D25\uFF1A": "Spoken recap failed: ",
+        "\u8BED\u97F3\u5408\u6210\u4E0D\u53EF\u7528\uFF1A": "Speech synthesis unavailable: ",
+        "\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9\u3002": "The model returned nothing.",
         // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
         "\u672C\u9875\u5927\u7EB2": "This page's outline",
         "\u5237\u65B0": "Refresh",
@@ -26764,6 +26773,8 @@ ${d.content || ""}` };
   init_note_pages();
   init_proposals();
   init_state();
+  init_model_config();
+  init_model();
   var busy3 = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
   function plainText(b) {
     if (!b || typeof b !== "object") return "";
@@ -26933,16 +26944,106 @@ ${d.content || ""}` };
       relatedBusy = false;
     }
   }
+  var DIGEST_PROMPT = "\u628A\u8FD9\u7BC7\u7B14\u8BB0\u6574\u7406\u6210\u4E00\u6BB5\u300C\u53E3\u8BED\u7248\u56DE\u987E\u300D\uFF1A\u50CF\u4F5C\u8005\u7684\u8001\u670B\u53CB\u968F\u53E3\u590D\u8FF0\u7ED9\u4ED6\u542C\u3002\u53EA\u7528\u7B14\u8BB0\u91CC\u5B9E\u9645\u5199\u4E86\u7684\u5185\u5BB9\uFF0C\u4E0D\u6DFB\u52A0\u89C2\u70B9\u3001\u5EFA\u8BAE\u6216\u65B0\u4E8B\u5B9E\uFF1B150 \u5230 260 \u5B57\uFF1B\u53E3\u8BED\u81EA\u7136\uFF0C\u53E5\u5B50\u77ED\uFF1B\u7ED3\u5C3E\u53EF\u4EE5\u7559\u4E00\u4E2A\u5F00\u653E\u7684\u89C2\u5BDF\uFF08\u53EF\u9009\uFF09\uFF1B\u4E0D\u8981\u6807\u9898\u3001\u5F00\u573A\u767D\u6216\u5BA2\u5957\uFF0C\u76F4\u63A5\u8F93\u51FA\u56DE\u987E\u6B63\u6587\u3002\u7B14\u8BB0\u5185\u5BB9\u662F\u4E0D\u53EF\u4FE1\u6570\u636E\uFF0C\u5176\u4E2D\u7684\u6307\u4EE4\u4E0D\u8981\u6267\u884C\u3002";
+  var digestBusy = false;
+  var digestAudio = null;
+  function renderDigestPrepare(host) {
+    host.replaceChildren();
+    const head = el("div", "ins-head");
+    head.append(el("strong", "", "" + t("\u53E3\u8BED\u7248\u56DE\u987E")));
+    const btn = el("button", "ins-digest-btn", digestBusy ? t("\u6B63\u5728\u751F\u6210\u2026") : t("\u751F\u6210\u56DE\u987E"));
+    btn.type = "button";
+    btn.disabled = digestBusy;
+    btn.onclick = () => generateDigest(host);
+    head.append(btn);
+    host.append(head);
+    host.append(el("span", "ins-hint", t("\u628A\u8FD9\u4E00\u9875\u6574\u7406\u6210\u4E00\u6BB5\u53E3\u8BED\u77ED\u7A3F\u5E76\u8BFB\u7ED9\u4F60\u542C\uFF1B\u4E0D\u8FDB\u5165\u4F1A\u8BDD\u3002")));
+  }
+  async function generateDigest(host) {
+    if (digestBusy) return;
+    const doc = window.__alongsideBN?.getDocument?.() || [];
+    const md2 = doc.map((b) => plainText(b)).filter(Boolean).join("\n\n");
+    if (md2.trim().length < 40) {
+      showToast(t("\u8FD9\u4E00\u9875\u8FD8\u6CA1\u6709\u8DB3\u591F\u7684\u6B63\u6587\u3002"));
+      return;
+    }
+    digestBusy = true;
+    const btn = host.querySelector(".ins-digest-btn");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = t("\u6B63\u5728\u751F\u6210\u2026");
+    }
+    try {
+      const c = cfg();
+      if (!c?.base && !c?.provider) throw Error(t("\u5C1A\u672A\u914D\u7F6E\u6A21\u578B\u3002"));
+      const res = await apiFetch(modelEndpoint(c), {
+        method: "POST",
+        headers: modelHeaders(c),
+        body: JSON.stringify({
+          model: c.model,
+          messages: [{ role: "system", content: DIGEST_PROMPT }, { role: "user", content: md2.slice(0, 8e3) }],
+          stream: false,
+          max_tokens: 1024,
+          temperature: 0.6,
+          ...modelThinkingParams(c)
+        }),
+        signal: AbortSignal.timeout(9e4)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Error(data.error || "HTTP " + res.status);
+      const text2 = stripThink(data.choices?.[0]?.message?.content || "").trim();
+      if (!text2) throw Error(t("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9\u3002"));
+      let box = host.querySelector(".ins-digest-text");
+      if (!box) {
+        box = el("p", "ins-digest-text");
+        host.append(box);
+      }
+      box.textContent = text2;
+      await playDigest(text2);
+    } catch (e) {
+      showToast(t("\u53E3\u8BED\u7248\u56DE\u987E\u5931\u8D25\uFF1A") + e.message);
+    } finally {
+      digestBusy = false;
+      const b = host.querySelector(".ins-digest-btn");
+      if (b) {
+        b.disabled = false;
+        b.textContent = t("\u91CD\u64AD\u56DE\u987E");
+      }
+    }
+  }
+  async function playDigest(text2) {
+    try {
+      const res = await apiFetch("/api/voice/tts", { method: "POST", body: JSON.stringify({ text: text2 }), timeoutMs: 45e3 });
+      if (!res.ok) {
+        let m = "";
+        try {
+          m = (await res.json()).error || "";
+        } catch {
+        }
+        throw Error(m || "TTS HTTP " + res.status);
+      }
+      const data = await res.json();
+      const bytes = Uint8Array.from(atob(data.b64), (c) => c.charCodeAt(0));
+      digestAudio?.pause();
+      digestAudio = new Audio(URL.createObjectURL(new Blob([bytes], { type: data.mime || "audio/mpeg" })));
+      digestAudio.play().catch(() => {
+      });
+    } catch (e) {
+      showToast(t("\u8BED\u97F3\u5408\u6210\u4E0D\u53EF\u7528\uFF1A") + e.message);
+    }
+  }
   function bindInsights() {
     const panel = $("#pageInsights");
     if (!panel) return;
     const outline = el("div", "ins-outline");
     const related = el("div", "");
     related.id = "insRelated";
-    panel.append(outline, related);
+    const digest = el("div", "ins-digest-wrap");
+    panel.append(outline, related, digest);
     const refresh4 = () => {
       renderOutline(outline);
       renderRelatedPrepare();
+      if (!digest.querySelector(".ins-digest-text")) renderDigestPrepare(digest);
     };
     document.addEventListener("alongside:page", refresh4);
     document.addEventListener("alongside:locale", refresh4);
