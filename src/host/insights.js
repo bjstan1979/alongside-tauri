@@ -133,6 +133,7 @@ async function loadRelated(host){
   const texts = textBlocks();
   if(!texts.length){ showToast(t('这一页还没有足够的正文。')); return; }
   relatedBusy = true;
+  let failed = false;
   const btn = host.querySelector('.ins-related-btn');
   if(btn){ btn.disabled = true; btn.textContent = t('正在找相关段落…'); }
   const scope = state.noteUid + '|' + state.pageId;
@@ -165,8 +166,15 @@ async function loadRelated(host){
     fitPagePadding();
   }catch(e){
     showToast(t('相关段落读取失败：') + e.message);
-    renderRelatedPrepare();
-  }finally{ relatedBusy = false; }
+    failed = true;
+  }finally{
+    /* 顺序即修复：必须先清忙标志再重建按钮。反过来的话 renderRelatedPrepare
+       读到的 relatedBusy 仍为 true，渲染出禁用态+「正在找…」文案，finally
+       置回 false 后再无人重渲染——超时后按钮永久灰死（用户实测报告）。
+       仅失败路径重建：成功路径的结果列表不能被重置冲掉。 */
+    relatedBusy = false;
+    if(failed) renderRelatedPrepare();
+  }
 }
 /* ---------- 口语版回顾：单发模型调用把本页整理成口语短稿，TTS 播放 ----------
    文本始终留在面板里（语音不可用时也有可读产物）；请求走与聊天同一模型配置，

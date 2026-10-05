@@ -103,6 +103,13 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     assert.equal(await page.evaluate(()=>window.__alongsideBN.getDocument().some(b=>b.type==='heading')),true);
     assert.deepEqual(errors,[],'页面无脚本报错');
     console.log('PASS: related result click loads same-note block with flash highlight');
+    /* 失败恢复：请求 500 后按钮必须复活（曾因重建发生在清忙标志前而永久灰死） */
+    await page.route('**/api/related', route=>route.fulfill({status:500,json:{error:'fixture fail'}}));
+    await page.locator('#pageInsights .ins-refresh').first().click();   // 重建面板拿回按钮
+    await page.locator('#insRelated .ins-related-btn').click();
+    await page.waitForFunction(()=>{const b=document.querySelector('#insRelated .ins-related-btn');return b&&b.disabled===false&&b.textContent.includes('找相关段落');},null,{polling:100,timeout:10000});
+    await page.unroute('**/api/related');
+    console.log('PASS: related button recovers after failure (no permanent disable)');
     /* 口语版回顾：单发模型调用（不进会话）+ TTS 播放，文本留在面板可读 */
     await page.route('**/digest-model/chat/completions', async route=>{
       const req=route.request().postDataJSON();
