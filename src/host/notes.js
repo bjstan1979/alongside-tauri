@@ -53,6 +53,13 @@ async function toolSearchNotes(query){
     const data = await res.json().catch(()=>({}));
     if(!res.ok) return "搜索失败：HTTP " + res.status + (data.error ? "（" + data.error + "）" : "");
     const parts = [];
+    if(data.semantic && data.semantic.length){
+      parts.push("意思相近的笔记段落（语义检索，不含原关键词也可能命中；relevant=相关度）：");
+      data.semantic.slice(0, 6).forEach(s => {
+        parts.push("[note_uid=" + s.note_uid + "]《" + (s.note_title || "未命名") + "》" + (s.page > 1 ? "第 " + s.page + " 页 " : "") +
+          "（relevant=" + Number(s.score || 0).toFixed(2) + "）：" + (s.snippet || "").replace(/\n/g, " ").slice(0, 120));
+      });
+    }
     if(data.notes && data.notes.length){
       parts.push("找到 " + data.notes.length + " 篇相关笔记：");
       data.notes.slice(0, 5).forEach(n => {

@@ -243,11 +243,11 @@ const TOOL_REGISTRY = {
   },
   search_notes: {
     schema: {
-      description: "搜索用户的所有历史笔记和对话记录。当用户问'我之前写过什么''还记得吗''关于XX的笔记'时调用。同时搜索笔记全文与对话记录。",
+      description: "搜索用户的所有历史笔记和对话记录。当用户问'我之前写过什么''还记得吗''关于XX的笔记'时调用。同时搜索笔记全文与对话记录；另有语义层：意思相近的段落即使不含原词也会命中（结果标注 relevant 相关度），找不到原词时更该用它。",
       parameters: {
         type: "object",
         properties: {
-          query: { type: "string", description: "搜索关键词，如'心心然''读书会''生日'" }
+          query: { type: "string", description: "搜索关键词或意思描述，如'心心然''读书会''写过类似成长蜕变的内容'" }
         },
         required: ["query"]
       },

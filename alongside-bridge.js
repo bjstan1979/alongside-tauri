@@ -13,6 +13,7 @@ const DocumentCodec = require('./alongside-core.js');
 const {installReferences} = require('./alongside-references.js');
 const {installTasks} = require('./alongside-tasks.js');
 const {installFerment} = require('./alongside-ferment.js');
+const {installEmbed} = require('./alongside-embed.js');
 const {installSkills}=require('./alongside-skills.js');
 const {installProtection} = require('./alongside-protection.js');
 const {installMigrate, adoptPending} = require('./alongside-migrate.js');
@@ -907,8 +908,10 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
     catch(e){db.exec('ROLLBACK');throw e;}
   },
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
+const embed=installEmbed({db,route,readBody,json,root:DATA,log});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
-  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user)});
+  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),
+  semantic:(user,q,opts)=>embed.semantic(user,q,opts)});
 /* Google credentials never cross the authenticated bridge boundary. */
 for(const [method,name,handler] of [
   ['GET','status',({USER})=>antigravity.status(USER)],
@@ -1746,7 +1749,10 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
     : [];
   const msgHits = note_uid && shelfSessions.length ? db.prepare(`SELECT 'message' AS kind,m.id,m.role,m.turn_id,m.session AS ref,substr(m.text,1,400) AS snippet,m.created_at AS at FROM messages m WHERE m.user=? AND m.role IN ('user','assistant') AND m.text LIKE ? ESCAPE '\\' AND m.session IN (${shelfSessions.map(()=>'?').join(',')}) AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.turn_id=m.turn_id AND (e.note_uid=? OR EXISTS (SELECT 1 FROM notes scope_n WHERE scope_n.user=e.user AND scope_n.bookshelf_uid=? AND scope_n.note_uid=e.note_uid))) ORDER BY m.id DESC LIMIT 20`).all(USER,like,...shelfSessions,scopedNote.bookshelf_uid,scopedNote.bookshelf_uid) : [];
   const pageHits=db.prepare("SELECT 'note' AS kind,n.id,n.note_uid,n.bookshelf_uid,n.title AS ref,p.words,p.page_id,p.position AS page,substr(p.content_md,1,400) AS snippet,n.updated_at AS at FROM note_pages p JOIN notes n ON n.note_uid=p.note_uid AND n.user=p.user WHERE p.user=? AND (p.content_md LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT 20").all(USER,like,like);
-  return json(res, 200, { notes: [...noteHits,...pageHits].slice(0,40), messages: msgHits });
+  /* 语义相近段落（可选层）：嵌入服务未配置或失败时安静缺席，LIKE 结果照常返回 */
+  let embedHits=[];
+  try{embedHits=await embed.semantic(USER,q,{limit:6});}catch(e){log('[embed] search 混入失败',e?.message);}
+  return json(res, 200, { notes: [...noteHits,...pageHits].slice(0,40), messages: msgHits, semantic: embedHits });
 });
 
 /* ---- 用户管理（仅 owner）---- */

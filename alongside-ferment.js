@@ -41,7 +41,12 @@ function sourceQuote(quote,sources){
 // Model selects an immutable source ID; the server supplies the actual quotation.
 function quotationSources(signals){
   const sources=[];
-  for(const [origin,speaker,raw] of [['note','unknown',signals.note_slice],...(signals.history||[]).map(r=>['history:'+r.id,r.role==='user'?'human':'agent',r.text])]){
+  for(const [origin,speaker,raw] of [
+    ['note','unknown',signals.note_slice],
+    ...(signals.history||[]).map(r=>['history:'+r.id,r.role==='user'?'human':'agent',r.text]),
+    // 语义碰撞来的其他笔记片段：作者不明，只能以“笔记中的分析”谈论
+    ...(signals.related||[]).map((r,i)=>['related:'+String(r.title||'').slice(0,40),'unknown',r.snippet]),
+  ]){
     if(!raw||raw==='（笔记还没有正文）')continue;
     const text=raw.replace(/^……/,'').replace(/……$/,'');
     for(const m of text.matchAll(/[^。！？\n]+[。！？]?/g)){
@@ -65,7 +70,7 @@ function webSources(raw){
   }catch{return [];}
 }
 const localMs=s=>{const t=Date.parse(String(s||'').replace(' ','T'));return Number.isFinite(t)?t:0;};
-function installFerment({db,route,readBody,json,generate,connected,search,now=Date.now,interval=30000,offlineMs=OFFLINE_MS}){
+function installFerment({db,route,readBody,json,generate,connected,search,semantic=null,now=Date.now,interval=30000,offlineMs=OFFLINE_MS}){
   /* 惰性建库：不能在安装时立即 CREATE TABLE——旧库/测试可能在安装后才补齐
      context_* 表（contexts 建表后加列/迁移是常态）；首次用到才确保存在。 */
   let contextStoreRef=null;
@@ -145,6 +150,17 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     return Math.max(...times,0);
   };
   const offline=(u,n,at)=>at-lastActivity(u,n)>=offlineMs;
+  /* 语义碰撞源：嵌入层可用时，取与本篇当前内容最相近的其他笔记片段（1-2 条）。
+     与 LIKE 不同，这是按意思相近检索的；失败或未配置安静缺席，不影响原碰撞源。
+     注意：只在 semantic 存在时走异步路径——semantic 为空时 gather 保持全同步，
+     不给既有循环增加任何微任务时序变化（回归测试依赖该时序）。 */
+  async function gatherRelated(u,n){
+    if(!semantic)return [];
+    const text=noteWindow(u,n,0).replace(/^……/,'').replace(/……$/,'');
+    if(!text||text==='（笔记还没有正文）')return [];
+    try{return await semantic(u,text.slice(0,600),{excludeNoteUid:n.note_uid,limit:2});}
+    catch(e){console.error('[ferment] 语义碰撞源失败',e?.message);return [];}
+  }
   function gather(u,n,trace,cycleIndex,at){
     // 碰撞源（优先级照 light-loop）：对话回响 > 笔记旧段 > 长期记忆 > 约定 > 心跳
     const signals={heartbeat:new Date(at).toISOString()};
@@ -219,6 +235,8 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     const signals=gather(c.user,n,c.trace,c.slice_cursor,at);
     signals.note_authorship="unknown";
     signals.memory_authorship="agent_summary_not_user_statement";
+    /* 语义碰撞源注入：仅嵌入层可用时多一次异步查询，其余路径与原同步时序完全一致 */
+    signals.related=semantic?(await gatherRelated(u,n)).map(r=>({title:r.note_title||'',page:r.page||1,snippet:String(r.snippet||'').slice(0,300)})):[];
     const quotes=quotationSources(signals);
     const previous=db.prepare("SELECT title,body FROM note_ferment WHERE user=? AND note_uid=? ORDER BY created_at DESC LIMIT 5").all(c.user,c.note_uid);
     let webExcerpt=null;
@@ -253,7 +271,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,now=Da
     const selected=quotes.find(q=>q.id===a?.old_source_id);
     const quote=selected?.text||(typeof a?.old_quote==='string'?a.old_quote.trim():'');
     const noteSource=signals.note_slice?.replace(/^……/,'').replace(/……$/,'');
-    const quotedSource=sourceQuote(quote,[noteSource,...(signals.history||[]).map(r=>r.text)]);
+    const quotedSource=sourceQuote(quote,[noteSource,...(signals.history||[]).map(r=>r.text),...(signals.related||[]).map(r=>r.snippet)]);
     const validFields=a&&typeof a.title==='string'&&a.title.trim()&&typeof a.body==='string'&&a.body.trim()&&a.body.trim().length<=400&&quote&&quote.length<=200;
     const usable=validFields&&quotedSource&&(!a.old_source_id||!!selected)&&(!a.web_source_id||webExcerpt?.sources.some(r=>r.id===a.web_source_id));
     db.prepare('UPDATE note_ferment_config SET trace=?,last_cycle_at=?,cycles_count=cycles_count+1,slice_cursor=slice_cursor+1,fail_count=0 WHERE user=? AND note_uid=?').run(usable?c.trace:trace,at,c.user,c.note_uid);

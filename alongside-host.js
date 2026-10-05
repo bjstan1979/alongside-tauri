@@ -18801,6 +18801,12 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return "\u641C\u7D22\u5931\u8D25\uFF1AHTTP " + res.status + (data.error ? "\uFF08" + data.error + "\uFF09" : "");
       const parts = [];
+      if (data.semantic && data.semantic.length) {
+        parts.push("\u610F\u601D\u76F8\u8FD1\u7684\u7B14\u8BB0\u6BB5\u843D\uFF08\u8BED\u4E49\u68C0\u7D22\uFF0C\u4E0D\u542B\u539F\u5173\u952E\u8BCD\u4E5F\u53EF\u80FD\u547D\u4E2D\uFF1Brelevant=\u76F8\u5173\u5EA6\uFF09\uFF1A");
+        data.semantic.slice(0, 6).forEach((s) => {
+          parts.push("[note_uid=" + s.note_uid + "]\u300A" + (s.note_title || "\u672A\u547D\u540D") + "\u300B" + (s.page > 1 ? "\u7B2C " + s.page + " \u9875 " : "") + "\uFF08relevant=" + Number(s.score || 0).toFixed(2) + "\uFF09\uFF1A" + (s.snippet || "").replace(/\n/g, " ").slice(0, 120));
+        });
+      }
       if (data.notes && data.notes.length) {
         parts.push("\u627E\u5230 " + data.notes.length + " \u7BC7\u76F8\u5173\u7B14\u8BB0\uFF1A");
         data.notes.slice(0, 5).forEach((n) => {
@@ -22373,11 +22379,11 @@ ${md2}
         },
         search_notes: {
           schema: {
-            description: "\u641C\u7D22\u7528\u6237\u7684\u6240\u6709\u5386\u53F2\u7B14\u8BB0\u548C\u5BF9\u8BDD\u8BB0\u5F55\u3002\u5F53\u7528\u6237\u95EE'\u6211\u4E4B\u524D\u5199\u8FC7\u4EC0\u4E48''\u8FD8\u8BB0\u5F97\u5417''\u5173\u4E8EXX\u7684\u7B14\u8BB0'\u65F6\u8C03\u7528\u3002\u540C\u65F6\u641C\u7D22\u7B14\u8BB0\u5168\u6587\u4E0E\u5BF9\u8BDD\u8BB0\u5F55\u3002",
+            description: "\u641C\u7D22\u7528\u6237\u7684\u6240\u6709\u5386\u53F2\u7B14\u8BB0\u548C\u5BF9\u8BDD\u8BB0\u5F55\u3002\u5F53\u7528\u6237\u95EE'\u6211\u4E4B\u524D\u5199\u8FC7\u4EC0\u4E48''\u8FD8\u8BB0\u5F97\u5417''\u5173\u4E8EXX\u7684\u7B14\u8BB0'\u65F6\u8C03\u7528\u3002\u540C\u65F6\u641C\u7D22\u7B14\u8BB0\u5168\u6587\u4E0E\u5BF9\u8BDD\u8BB0\u5F55\uFF1B\u53E6\u6709\u8BED\u4E49\u5C42\uFF1A\u610F\u601D\u76F8\u8FD1\u7684\u6BB5\u843D\u5373\u4F7F\u4E0D\u542B\u539F\u8BCD\u4E5F\u4F1A\u547D\u4E2D\uFF08\u7ED3\u679C\u6807\u6CE8 relevant \u76F8\u5173\u5EA6\uFF09\uFF0C\u627E\u4E0D\u5230\u539F\u8BCD\u65F6\u66F4\u8BE5\u7528\u5B83\u3002",
             parameters: {
               type: "object",
               properties: {
-                query: { type: "string", description: "\u641C\u7D22\u5173\u952E\u8BCD\uFF0C\u5982'\u5FC3\u5FC3\u7136''\u8BFB\u4E66\u4F1A''\u751F\u65E5'" }
+                query: { type: "string", description: "\u641C\u7D22\u5173\u952E\u8BCD\u6216\u610F\u601D\u63CF\u8FF0\uFF0C\u5982'\u5FC3\u5FC3\u7136''\u8BFB\u4E66\u4F1A''\u5199\u8FC7\u7C7B\u4F3C\u6210\u957F\u8715\u53D8\u7684\u5185\u5BB9'" }
               },
               required: ["query"]
             }

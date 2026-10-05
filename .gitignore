@@ -36,6 +36,9 @@ memory-*.md
 # Google OAuth credentials (server-side, owner-only)
 .alongside-antigravity.json*
 
+# Semantic search embedding config (contains SiliconFlow API key)
+embedding.json
+
 # Local self-signed HTTPS certificate and private key
 .alongside-tls/
 
