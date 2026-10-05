@@ -18,7 +18,7 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);await page.evaluate(()=>setEditorHTML('<p>陪伴者的私人笔记，不可擅自公开。</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     const uid=await page.evaluate(()=>state.noteUid);
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-materials')));await page.locator('#skillsTab').click();
-    assert.deepEqual(await page.locator('.materials-tabs button').allTextContents(),['资料库','任务 ','技能库','命令工具']);
+    assert.deepEqual(await page.locator('.materials-tabs button').allTextContents(),['资料库','任务 ','技能库','命令工具','收件箱']);
     await page.getByLabel('echo-skill',{exact:true}).check();await page.getByLabel('second-skill',{exact:true}).check();await page.locator('#skillSave').click();
     await page.waitForFunction(()=>document.querySelector('#skillSave')&&!document.querySelector('#skillSave').disabled);
     assert.deepEqual((await api('skills?note_uid='+uid)).config.enabled,['echo-skill','second-skill']);
