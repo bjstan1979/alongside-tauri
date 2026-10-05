@@ -191,7 +191,7 @@ function renderRevisionDiff(target, before, after){
   target.append(view);
 }
 
-async function openRevisionHistory(){
+async function openRevisionHistory(blockId=null){
   if(state.restoringRevision) return;
   showHistorySection(false);
   const request = ++revisionRequest, uid = state.noteUid;
@@ -213,6 +213,47 @@ async function openRevisionHistory(){
   try{
     flushPendingUserRevision();
     await revisionChain;
+    if(blockId){
+      /* 段落来路（块传记）：正文右键「查看这段的来路」进来——只列涉及该块 id
+         的修订，从旧到新讲这个段落自己的故事；服务器 block_id 是子串粗筛，
+         这里对 blocks_json 精确匹配块 id。 */
+      const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&block_id=" + encodeURIComponent(blockId) + "&limit=200");
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      if(!current()) return;
+      const hit = rev => {
+        try{
+          const bj = JSON.parse(rev.blocks_json || "null");
+          if(!bj) return null;
+          for(const [act,label] of [["增",t("新增了这段")],["改",t("修改了这段")],["删",t("删除了这段")]])
+            if((bj[act]||[]).some(x => String(x.id) === blockId)) return label;
+        }catch(e){}
+        return null;
+      };
+      const rows = (data.revisions || []).filter(r => hit(r)).reverse();   // 从旧到新：块的出现→演变→消失
+      list.replaceChildren(el("p","revision-list-heading",t("这段的来路 · 从出现到消失")));
+      const back = el("button","revision-row",t("← 查看整篇来路"));
+      back.addEventListener("click", () => openRevisionHistory());
+      list.append(back);
+      if(!rows.length){
+        revisionState(list, t("这个段落自记录以来没有变化（或在账本建立前就已存在）。"));
+        revisionState(detail, t("选择一次修改，看看内容和想法如何演变。"));
+        return;
+      }
+      let lastDay = null;
+      for(const rev of rows){
+        const row = el("button", "revision-row");
+        const day = (rev.created_at || '').split(' ')[0];
+        if(day && day !== lastDay){ list.append(el("p","revision-day",day)); lastDay=day; }
+        row.append(el("strong","",hit(rev)), el("span","",revisionActor(rev) + " · " + pageLabel(rev)), el("small","",(rev.created_at || '').split(' ')[1] || t('时间未记录')));
+        row.title=revisionSummary(rev);
+        row.addEventListener("click", () => showRevision(rev, row));
+        list.append(row);
+      }
+      const newest = rows[rows.length-1], newRow = list.querySelector('.revision-row:nth-of-type(2)');
+      if(newRow) showRevision(newest, newRow);
+      return;
+    }
     let beforeSeq = null, lastDay = null;
     async function loadPage(){
       const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=30" + (beforeSeq ? "&before_seq=" + beforeSeq : ""));
@@ -309,13 +350,13 @@ async function openRevisionHistory(){
     if(!current()) return;
     revisionState(list, "暂时无法读取历史（" + e.message + "）。请确认本地桥接已连接。");
     const retry = el("button", "revision-row", t("重新读取"));
-    retry.addEventListener("click", openRevisionHistory);
+    retry.addEventListener("click", () => openRevisionHistory(blockId));
     list.append(retry);
   }
 }
 
 export function bindHistory(){
-  $("#historyBtn").addEventListener("click", openRevisionHistory);
+  $("#historyBtn").addEventListener("click", () => openRevisionHistory());
   $("#revisionClose").addEventListener("click", () => revisionDialog.close());
   $('#historyRevisions').addEventListener('click',()=>showHistorySection(false));
   $('#historyConversations').addEventListener('click',()=>{showHistorySection(true);loadCompanionHistory();});
@@ -391,4 +432,7 @@ async function loadCompanionHistory(){
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
   get revisionDialog(){ return revisionDialog; },
   get renderRevisionDiff(){ return renderRevisionDiff; },
+  openRevisionHistory,
 });
+
+export { openRevisionHistory };

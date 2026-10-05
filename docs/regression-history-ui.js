@@ -123,6 +123,17 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.getByRole("button",{name:"查看更早的修改"}).click();
     assert.ok(await page.locator(".revision-row").count()>30);
     console.log("PASS: older revisions pagination");
+    /* 段落来路（块传记）：openRevisionHistory('block-1') 等价于正文右键
+       「查看这段的来路」——只列涉及该块的修订，从旧到新，可一键回整篇 */
+    await page.evaluate(()=>openRevisionHistory("block-1"));
+    await page.waitForFunction(()=>document.querySelector("#revisionList").textContent.includes("这段的来路"));
+    await page.waitForFunction(()=>document.querySelectorAll('#revisionList .revision-row').length>=2);
+    assert.ok((await page.locator('.revision-row strong').first().innerText()).includes('修改了这段'));
+    assert.ok(await page.locator('.revision-row').nth(1).getAttribute('aria-current')==='true','自动选中最新一条块修订');
+    await page.waitForFunction(()=>document.querySelector("#revisionDetail").textContent.length>40);
+    await page.getByRole('button',{name:'← 查看整篇来路'}).click();
+    await page.waitForFunction(()=>document.querySelector("#revisionList").textContent.includes("修改记录 · 从新到旧"));
+    console.log("PASS: block provenance view filters to the block biography and returns to full history");
     await page.keyboard.press("Escape");
     assert.equal(await page.evaluate(()=>document.activeElement.id),"historyBtn");
     // Deliberately reverse detail response order; late selection must not win.

@@ -1820,7 +1820,15 @@
         "eyJ...\u6216 sk-...": "eyJ\u2026 or sk-\u2026",
         "\u672C\u5730\u8349\u7A3F\u6307\u5411\u7684\u7B14\u8BB0\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF0C\u5DF2\u6539\u4E3A\u6253\u5F00\u5E93\u5185\u6700\u8FD1\u7684\u7B14\u8BB0\u3002": "The local draft pointed to a note outside this workspace; opened the most recent note in this library instead.",
         "\u6B64\u7B14\u8BB0\u6216\u6B64\u9875\u5DF2\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF08\u53EF\u80FD\u6765\u81EA\u53E6\u4E00\u4EFD\u5E93\uFF0C\u6216\u5DF2\u88AB\u5220\u9664\uFF09\u3002\u5237\u65B0\u9875\u9762\u4F1A\u81EA\u52A8\u6539\u5F00\u5E93\u5185\u7B14\u8BB0\u3002": "This note or page no longer exists in this workspace (from another library, or deleted). Refreshing the page will open a note from this library.",
-        "\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u53EF\u7528\u3002\u5207\u6362\u8FD0\u884C\u73AF\u5883\u540E\u91CD\u65B0\u8BFB\u53D6\uFF1B\u672C\u673A\u73AF\u5883\u65E0\u9700 WSL\u3002": "The selected runtime is unavailable. Switch the runtime and reload; the local runtime does not need WSL."
+        "\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u53EF\u7528\u3002\u5207\u6362\u8FD0\u884C\u73AF\u5883\u540E\u91CD\u65B0\u8BFB\u53D6\uFF1B\u672C\u673A\u73AF\u5883\u65E0\u9700 WSL\u3002": "The selected runtime is unavailable. Switch the runtime and reload; the local runtime does not need WSL.",
+        // ---- 段落来路（backlinks.js 右键入口 / history.js 块传记视图） ----
+        "\u67E5\u770B\u8FD9\u6BB5\u7684\u6765\u8DEF": "View this paragraph's history",
+        "\u8FD9\u6BB5\u7684\u6765\u8DEF \xB7 \u4ECE\u51FA\u73B0\u5230\u6D88\u5931": "This paragraph's history \xB7 from birth to end",
+        "\u2190 \u67E5\u770B\u6574\u7BC7\u6765\u8DEF": "\u2190 View full note history",
+        "\u65B0\u589E\u4E86\u8FD9\u6BB5": "Added this paragraph",
+        "\u4FEE\u6539\u4E86\u8FD9\u6BB5": "Changed this paragraph",
+        "\u5220\u9664\u4E86\u8FD9\u6BB5": "Removed this paragraph",
+        "\u8FD9\u4E2A\u6BB5\u843D\u81EA\u8BB0\u5F55\u4EE5\u6765\u6CA1\u6709\u53D8\u5316\uFF08\u6216\u5728\u8D26\u672C\u5EFA\u7ACB\u524D\u5C31\u5DF2\u5B58\u5728\uFF09\u3002": "This paragraph hasn't changed since records began (or predates the ledger)."
       };
     }
   });
@@ -19477,520 +19485,312 @@
     }
   });
 
-  // src/host/backlinks.css
-  var init_backlinks = __esm({
-    "src/host/backlinks.css"() {
-    }
-  });
-
-  // src/host/backlinks.js
-  async function request4(path, body2) {
-    const r = await apiFetch(path, body2 ? { method: "POST", body: JSON.stringify(body2) } : void 0);
-    const d = await r.json();
-    if (!r.ok) throw Error(d.error || "\u94FE\u63A5\u8BFB\u53D6\u5931\u8D25");
-    return d;
+  // src/host/voice.js
+  function fmtDuration(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return "";
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ":" + String(s).padStart(2, "0");
   }
-  async function openPage(p) {
-    if (busy2()) {
-      showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
-      return;
-    }
-    try {
-      if (p.note_uid === state.noteUid) await turnNotePage("open", p.page_id);
-      else {
-        const msg = await toolLoadNote(p.note_uid, p.page_id);
-        if (!msg.startsWith("\u300A")) throw Error(msg);
-      }
-    } catch (e) {
-      showToast(e.message);
-    }
-  }
-  function linkRows(host, rows) {
-    for (const p of rows) {
-      if (p.missing || p.ambiguous) {
-        host.append(el("span", "bl-missing", (p.legacy || "\u76EE\u6807\u9875") + (p.ambiguous ? "\uFF08\u540C\u540D\u7B14\u8BB0\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\uFF09" : "\uFF08\u5DF2\u5220\u9664\u6216\u4E0D\u53EF\u8BBF\u95EE\uFF09")));
-        continue;
-      }
-      const b = el("button", "bl-item", label(p));
-      b.type = "button";
-      b.onclick = () => openPage(p);
-      host.append(b);
-    }
-  }
-  async function refreshBacklinks(generation) {
-    const panel = $("#backlinks");
-    if (!panel) return;
-    if (generation == null) generation = refreshBacklinks._generation = (refreshBacklinks._generation || 0) + 1;
-    const scope = workspaceScope.capture({ lane: "backlinks" }), who = bridgeToken();
-    const head = el("div", "bl-heading");
-    head.append(el("strong", "", t("\u672C\u9875\u53CC\u5411\u94FE\u63A5")));
-    const add = el("button", "bl-add", t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"));
-    add.type = "button";
-    add.onclick = () => openPicker(capture());
-    head.append(add);
-    panel.replaceChildren(head);
-    const hint = el("p", "bl-hint", t("\u5728\u6B63\u6587\u53F3\u952E\u9009\u62E9\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\uFF0C\u6216\u70B9\u8FD9\u91CC\u9009\u62E9\u76EE\u6807\u9875\u3002"));
-    panel.append(hint);
-    if (!state.noteId) return;
-    try {
-      const d = await request4("/api/page-links", { note_uid: state.noteUid, page_id: state.pageId, markdown: noteToMarkdown() });
-      if (!scope.current() || who !== bridgeToken() || generation !== refreshBacklinks._generation) return;
-      for (const [title, rows] of [[t("\u94FE\u63A5\u5230 \u2192"), d.outgoing], [t("\u2190 \u5F15\u7528\u672C\u9875\u7684\u9875\u9762"), d.incoming]]) {
-        if (!rows.length) continue;
-        panel.append(el("div", "bl-head", title));
-        const list2 = el("div", "bl-list");
-        linkRows(list2, rows);
-        panel.append(list2);
-      }
-      if (d.outgoing.length || d.incoming.length) hint.remove();
-    } catch {
-      if (scope.current()) hint.textContent = t("\u5728\u6B63\u6587\u53F3\u952E\u6216\u70B9\u51FB\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\u5173\u8054\u9875\u9762\u3002\u94FE\u63A5\u5217\u8868\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002");
-    }
-  }
-  function capture(x, y) {
-    if (busy2()) return null;
-    const selection = window.__alongsidePM?.pmCaptureLinkSelection(x, y);
-    if (!selection) return null;
-    return { selection, view: window.pmView, doc: window.pmView.state.doc, scope: workspaceScope.capture({ revision: true }), who: bridgeToken() };
-  }
-  function current3(s) {
-    return s && s.scope.current() && s.who === bridgeToken() && s.view === window.pmView && s.doc === window.pmView?.state.doc && !busy2();
-  }
-  async function openPicker(snapshot2) {
-    if (!current3(snapshot2)) {
-      showToast(t("\u8BF7\u5148\u5728\u6B63\u6587\u7684\u4E00\u6BB5\u6587\u5B57\u4E2D\u653E\u7F6E\u5149\u6807\u6216\u9009\u4E2D\u6587\u5B57\uFF0C\u518D\u63D2\u5165\u94FE\u63A5\u3002"));
-      return;
-    }
-    if (document.querySelector(".page-link-dialog")) return;
-    const d = el("dialog", "page-link-dialog");
-    d.setAttribute("aria-labelledby", "pageLinkHeading");
-    const head = el("header", "");
-    const title = el("h2", "", t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5"));
-    title.id = "pageLinkHeading";
-    const close = el("button", "", t("\u53D6\u6D88"));
-    close.type = "button";
-    head.append(title, close);
-    d.append(head);
-    d.append(el("p", "bl-hint", t("\u9009\u62E9\u8981\u94FE\u63A5\u5230\u7684\u9875\u9762\u3002\u5BF9\u65B9\u9875\u9762\u4F1A\u81EA\u52A8\u663E\u793A\u5BF9\u672C\u9875\u7684\u53CD\u5411\u5F15\u7528\u3002")));
-    const textLabel = el("label", "", t("\u94FE\u63A5\u6587\u5B57"));
-    textLabel.htmlFor = "pageLinkText";
-    const text2 = el("input", "");
-    text2.id = "pageLinkText";
-    text2.maxLength = 2e3;
-    text2.value = snapshot2.selection.text;
-    text2.placeholder = t("\u672A\u9009\u4E2D\u6587\u5B57\u65F6\uFF0C\u4F7F\u7528\u76EE\u6807\u9875\u6807\u9898");
-    d.append(textLabel, text2);
-    const tabs = el("div", "page-link-tabs");
-    let mode = "same";
-    const same = el("button", "", t("\u5F53\u524D\u7B14\u8BB0")), shelfTab = el("button", "", t("\u5F53\u524D\u4E66\u67B6")), all = el("button", "", t("\u5168\u90E8\u4E66\u67B6"));
-    same.type = shelfTab.type = all.type = "button";
-    tabs.append(same, shelfTab, all);
-    d.append(tabs);
-    const searchLabel = el("label", "", t("\u67E5\u627E\u4E66\u67B6\u3001\u7B14\u8BB0\u6216\u9875\u9762"));
-    searchLabel.htmlFor = "pageLinkSearch";
-    const search = el("input", "");
-    search.type = "search";
-    search.id = "pageLinkSearch";
-    search.placeholder = t("\u8F93\u5165\u4E66\u67B6\u3001\u7B14\u8BB0\u540D\u6216\u9875\u6807\u9898");
-    d.append(searchLabel, search);
-    const status2 = el("p", "bl-hint", ""), results = el("div", "page-link-results");
-    status2.setAttribute("role", "status");
-    d.append(status2, results);
-    let serial3 = 0, timer2 = 0, closed = false, inserting = false;
-    const finish = () => {
-      closed = true;
-      serial3++;
-      clearTimeout(timer2);
-      d.close();
-      d.remove();
-    };
-    close.onclick = finish;
-    d.addEventListener("cancel", (e) => {
-      e.preventDefault();
-      finish();
-    });
-    document.body.append(d);
-    d.showModal();
-    search.focus();
-    async function choose2(p) {
-      if (inserting) return;
-      if (!current3(snapshot2)) {
-        status2.textContent = t("\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002");
-        return;
-      }
-      inserting = true;
-      try {
-        await request4("/api/notes/get", { note_uid: p.note_uid, page_id: p.page_id });
-        if (closed || !current3(snapshot2)) return;
-        const value = text2.value.trim() || p.title || "\u672A\u547D\u540D\u9875";
-        if (!window.__alongsidePM.pmInsertPageLink(snapshot2.selection, pageHref(p.note_uid, p.page_id), value)) throw Error("\u65E0\u6CD5\u5728\u6B64\u5904\u63D2\u5165\u94FE\u63A5\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6B63\u6587\u4F4D\u7F6E\u3002");
-        finish();
-        const saved = await toolSaveNote(null, true);
-        if (!/^已(保存|更新)/.test(saved)) showToast("\u94FE\u63A5\u5DF2\u63D2\u5165\uFF0C" + saved);
-        else showToast(t("\u53CC\u5411\u94FE\u63A5\u5DF2\u63D2\u5165\u5E76\u4FDD\u5B58\u3002"));
-        refreshBacklinks();
-      } catch (e) {
-        status2.textContent = e.message;
-      } finally {
-        inserting = false;
-      }
-    }
-    async function load(offset = 0) {
-      const id = ++serial3;
-      status2.textContent = t("\u6B63\u5728\u67E5\u627E\u9875\u9762\u2026");
-      if (!offset) results.replaceChildren();
-      same.setAttribute("aria-pressed", String(mode === "same"));
-      shelfTab.setAttribute("aria-pressed", String(mode === "shelf"));
-      all.setAttribute("aria-pressed", String(mode === "all"));
-      try {
-        const data = await request4("/api/page-links/targets?" + new URLSearchParams({ note_uid: state.noteUid, scope: mode, ...mode === "shelf" && state.bookshelfUid ? { bookshelf_uid: state.bookshelfUid } : {}, q: search.value, offset }));
-        if (closed || id !== serial3) return;
-        status2.textContent = data.targets.length ? t("\u70B9\u51FB\u4E00\u9879\u63D2\u5165\u94FE\u63A5\u3002") : t("\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u4E66\u67B6\u8303\u56F4\u3002");
-        let lastShelf = null;
-        for (const p of data.targets) {
-          const group = shelfName(p) + " \xB7 " + (p.agent_name || t("\u672A\u547D\u540D\u89D2\u8272"));
-          if (group !== lastShelf) {
-            lastShelf = group;
-            results.append(el("div", "page-link-shelf", group));
-          }
-          const b = el("button", "page-link-result");
-          b.type = "button";
-          b.append(el("strong", "", p.title), el("small", "", p.note_title + " \xB7 \u7B2C " + p.position + " \u9875" + (p.note_uid === state.noteUid && p.page_id === state.pageId ? " \xB7 \u5F53\u524D\u9875" : "")));
-          b.onclick = () => choose2(p);
-          results.append(b);
-        }
-        if (data.more) {
-          const more = el("button", "bl-add", t("\u663E\u793A\u66F4\u591A"));
-          more.type = "button";
-          more.onclick = () => {
-            more.remove();
-            load(offset + 100);
-          };
-          results.append(more);
-        }
-      } catch (e) {
-        if (!closed && id === serial3) status2.textContent = e.message;
-      }
-    }
-    same.onclick = () => {
-      mode = "same";
-      load();
-    };
-    shelfTab.onclick = () => {
-      mode = "shelf";
-      load();
-    };
-    all.onclick = () => {
-      mode = "all";
-      load();
-    };
-    search.oninput = () => {
-      serial3++;
-      clearTimeout(timer2);
-      timer2 = setTimeout(() => load(), 160);
-    };
-    if (!state.noteId) {
-      const saved = await toolSaveNote(null, true);
-      if (closed) return;
-      if (!/^已(保存|更新)/.test(saved)) {
-        status2.textContent = saved;
-        return;
-      }
-    }
-    load();
-  }
-  function captureMenu(x, y) {
-    if (!inWorkspace(document.elementFromPoint(x, y))) return null;
-    const media = window.__alongsidePM?.pmCaptureMediaAt?.(x, y);
-    if (media) {
-      const token3 = createClientId();
-      menuSnapshot = { token: token3, media };
-      return token3;
-    }
-    const snapshot2 = capture(x, y);
-    if (!snapshot2) return null;
-    const token2 = createClientId();
-    menuSnapshot = { token: token2, snapshot: snapshot2 };
-    return token2;
-  }
-  function runMenu(token2) {
-    const m = menuSnapshot;
-    menuSnapshot = null;
-    if (m?.token === token2 && m.snapshot) openPicker(m.snapshot);
-  }
-  function mediaMenu(e, token2) {
-    e.preventDefault();
-    const m = menuSnapshot;
-    document.querySelector(".page-link-context")?.remove();
-    const media = m?.token === token2 && m.media;
-    if (!media) return;
-    const menu = el("div", "page-link-context");
-    menu.setAttribute("role", "menu");
-    const dismiss = () => {
-      menu.remove();
-      document.removeEventListener("pointerdown", outside, true);
-    };
-    const outside = (ev) => {
-      if (!menu.contains(ev.target)) dismiss();
-    };
-    const add = (name50, action2) => {
-      const b = el("button", "", name50);
-      b.type = "button";
-      b.setAttribute("role", "menuitem");
-      b.onclick = () => {
-        dismiss();
-        action2();
+  function renderVoiceList(container, audio, runId, noteUid) {
+    if (!Array.isArray(audio) || !audio.length || !runId || !noteUid) return;
+    const list2 = el("div", "voice-list");
+    list2.setAttribute("role", "group");
+    list2.setAttribute("aria-label", t("\u5408\u6210\u8BED\u97F3"));
+    for (const f of audio) {
+      const row = el("div", "voice-item");
+      const audio2 = new Audio(BRIDGE_URL + "/api/skills/command-audio?" + new URLSearchParams({
+        token: bridgeToken(),
+        note_uid: noteUid,
+        id: runId,
+        name: f.name
+      }));
+      audio2.preload = "metadata";
+      audio2.className = "voice-audio";
+      audio2.hidden = true;
+      const btn = el("button", "voice-btn");
+      btn.type = "button";
+      const label2 = el("span", "voice-name", f.name);
+      const dur = el("span", "voice-dur", f.size ? Math.round(f.size / 1024) + " KB" : "");
+      const setState = (playing_) => {
+        btn.textContent = playing_ ? "\u23F8 " + t("\u6682\u505C") : "\u25B6 " + t("\u64AD\u653E");
+        btn.setAttribute("aria-label", (playing_ ? t("\u6682\u505C") : t("\u64AD\u653E")) + " " + f.name);
+        row.classList.toggle("playing", playing_);
       };
-      menu.append(b);
-    };
-    const blk = () => window.__alongsideBN.getBlock(media.blockId);
-    const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
-    const label2 = t(labelMap[media.blockType] || "\u5A92\u4F53");
-    const writeClip = async (text2) => {
-      try {
-        await navigator.clipboard.writeText(text2);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    add(t("\u590D\u5236") + " " + label2, async () => {
-      const b = blk();
-      if (!b) return;
-      const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
-      if (!await writeClip(md2)) showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
-    });
-    add(t("\u526A\u5207") + " " + label2, async () => {
-      const b = blk();
-      if (!b) return;
-      const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
-      const okWrite = await writeClip(md2);
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
-        updateWatch();
-        saveAll();
-        if (!okWrite) showToast(t("\u5757\u5DF2\u79FB\u9664\uFF1B\u526A\u8D34\u677F\u5199\u5165\u5931\u8D25\uFF0CURL \u5DF2\u5728\u63D0\u793A\u91CC\u3002") + " " + b.props.url);
-      }
-    });
-    add(t("\u4E0A\u79FB"), () => {
-      const b = blk();
-      if (!b) return;
-      const doc = window.__alongsideBN.getDocument();
-      const i = doc.findIndex((x) => x.id === media.blockId);
-      if (i <= 0) {
-        showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
-        return;
-      }
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
-        window.__alongsideBN.insertBlocks([b], doc[Math.max(0, i - 2)] || doc[0], "after");
-        updateWatch();
-        saveAll();
-      }
-    });
-    add(t("\u4E0B\u79FB"), () => {
-      const b = blk();
-      if (!b) return;
-      const doc = window.__alongsideBN.getDocument();
-      const i = doc.findIndex((x) => x.id === media.blockId);
-      if (i < 0 || i >= doc.length - 1) {
-        showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
-        return;
-      }
-      window.__alongsideBN.insertBlocks([b], doc[i + 1], "after");
-      window.__alongsideBN.deleteBlock(media.blockId);
-      updateWatch();
-      saveAll();
-    });
-    add(t("\u5220\u9664"), () => {
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
-        updateWatch();
-        saveAll();
-      }
-    });
-    menu.onkeydown = (ev) => {
-      if (ev.key === "Escape") {
-        dismiss();
-        window.pmView?.focus();
-      }
-      if (["ArrowDown", "ArrowUp"].includes(ev.key)) {
-        ev.preventDefault();
-        const buttons = [...menu.querySelectorAll("button")], i = buttons.indexOf(document.activeElement);
-        buttons[(i + (ev.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length].focus();
-      }
-    };
-    document.body.append(menu);
-    menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + "px";
-    menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) + "px";
-    menu.firstChild.focus();
-    document.addEventListener("pointerdown", outside, true);
+      setState(false);
+      btn.addEventListener("click", () => {
+        if (audio2.paused) {
+          if (playing && playing.audio !== audio2) {
+            playing.audio.pause();
+          }
+          audio2.play().then(() => {
+            setState(true);
+            playing = { audio: audio2, button: btn };
+          }).catch(() => setState(false));
+        } else {
+          audio2.pause();
+          setState(false);
+          if (playing?.audio === audio2) playing = null;
+        }
+      });
+      audio2.addEventListener("loadedmetadata", () => {
+        const d = fmtDuration(audio2.duration);
+        if (d) dur.textContent = d;
+      });
+      audio2.addEventListener("ended", () => {
+        setState(false);
+        if (playing?.audio === audio2) playing = null;
+      });
+      audio2.addEventListener("error", () => {
+        setState(false);
+        dur.textContent = t("\u65E0\u6CD5\u64AD\u653E");
+      });
+      row.append(btn, label2, dur, audio2);
+      list2.appendChild(row);
+    }
+    container.appendChild(list2);
+    return list2;
   }
-  function browserMenu(e, token2) {
-    e.preventDefault();
-    const snapshot2 = menuSnapshot?.snapshot;
-    document.querySelector(".page-link-context")?.remove();
-    const menu = el("div", "page-link-context");
-    menu.setAttribute("role", "menu");
-    const dismiss = () => {
-      menu.remove();
-      document.removeEventListener("pointerdown", outside, true);
-    };
-    const outside = (e2) => {
-      if (!menu.contains(e2.target)) dismiss();
-    };
-    const add = (name50, action2) => {
-      const b = el("button", "", name50);
-      b.type = "button";
-      b.setAttribute("role", "menuitem");
-      b.onclick = () => {
-        dismiss();
-        action2();
-      };
-      menu.append(b);
-    };
-    add(t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"), () => runMenu(token2));
-    for (const [name50, command] of [[t("\u590D\u5236"), "copy"], [t("\u526A\u5207"), "cut"], [t("\u7C98\u8D34"), "paste"], [t("\u5168\u9009"), "selectAll"]]) add(name50, async () => {
-      if (!current3(snapshot2)) {
-        showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
-        return;
-      }
-      window.pmView?.focus();
-      try {
-        if (document.execCommand(command)) return;
-        if (command === "paste" && navigator.clipboard?.readText) {
-          const value = await navigator.clipboard.readText();
-          if (value && current3(snapshot2)) document.execCommand("insertText", false, value);
-          return;
-        }
-      } catch {
-      }
-      showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
-    });
-    menu.onkeydown = (e2) => {
-      if (e2.key === "Escape") {
-        dismiss();
-        window.pmView?.focus();
-      }
-      if (["ArrowDown", "ArrowUp"].includes(e2.key)) {
-        e2.preventDefault();
-        const buttons = [...menu.querySelectorAll("button")], i = buttons.indexOf(document.activeElement);
-        buttons[(i + (e2.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length].focus();
-      }
-    };
-    document.body.append(menu);
-    menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + "px";
-    menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) + "px";
-    menu.firstChild.focus();
-    document.addEventListener("pointerdown", outside, true);
-  }
-  function bindBacklinks() {
-    window.__alongsidePageLinksMenu = { capture: captureMenu, run: runMenu };
-    window.__alongsideMediaMenu = {
-      capture: (x, y) => {
-        try {
-          const media = window.__alongsidePM?.pmCaptureMediaAt?.(x, y);
-          if (!media) return null;
-          const token2 = createClientId();
-          menuSnapshot = { token: token2, media };
-          return token2;
-        } catch {
-          return null;
-        }
-      },
-      run: (token2, action2) => {
-        const m = menuSnapshot;
-        if (!m || m.token !== token2 || !m.media) return;
-        if (!["copy", "cut", "up", "down", "delete"].includes(action2)) return;
-        const blk = () => window.__alongsideBN.getBlock(m.media.blockId);
-        const b = blk();
-        if (!b) return;
-        const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
-        const label2 = labelMap[m.media.blockType] || "\u5A92\u4F53";
-        const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
-        const doc = window.__alongsideBN.getDocument();
-        const i = doc.findIndex((x) => x.id === m.media.blockId);
-        if (action2 === "copy") {
-          navigator.clipboard.writeText(md2).catch(() => showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002")));
-          return;
-        }
-        if (action2 === "cut") {
-          navigator.clipboard.writeText(md2).catch(() => {
-          });
-          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
-            updateWatch();
-            saveAll();
-          }
-          return;
-        }
-        if (action2 === "up") {
-          if (i <= 0) {
-            showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
-            return;
-          }
-          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
-            window.__alongsideBN.insertBlocks([b], doc[Math.max(0, i - 2)] || doc[0], "after");
-            updateWatch();
-            saveAll();
-          }
-          return;
-        }
-        if (action2 === "down") {
-          if (i < 0 || i >= doc.length - 1) {
-            showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
-            return;
-          }
-          window.__alongsideBN.insertBlocks([b], doc[i + 1], "after");
-          window.__alongsideBN.deleteBlock(m.media.blockId);
-          updateWatch();
-          saveAll();
-          return;
-        }
-        if (action2 === "delete") {
-          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
-            updateWatch();
-            saveAll();
-          }
-        }
-      }
-    };
-    document.addEventListener("contextmenu", (e) => {
-      if (window.alongsideDesktop?.selectionMenu || e.pointerType === "touch") return;
-      const token2 = captureMenu(e.clientX, e.clientY);
-      if (!token2) return;
-      if (menuSnapshot?.media) mediaMenu(e, token2);
-      else browserMenu(e, token2);
-    });
-    document.addEventListener("click", (e) => {
-      const a = e.target.closest("a[href]");
-      if (!a || !inWorkspace(a)) return;
-      const p = parsePageHref(a.getAttribute("href"));
-      if (!p) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      openPage(p);
-    }, true);
-    document.addEventListener("alongside:page", () => refreshBacklinks());
-    document.addEventListener("alongside:locale", () => refreshBacklinks());
-  }
-  var import_alongside_page_links, pageHref, parsePageHref, busy2, shelfName, label, menuSnapshot;
-  var init_backlinks2 = __esm({
-    "src/host/backlinks.js"() {
-      import_alongside_page_links = __toESM(require_alongside_page_links());
+  var playing;
+  var init_voice = __esm({
+    "src/host/voice.js"() {
       init_bridge();
       init_dom();
       init_i18n();
-      init_notes();
-      init_note_pages();
+      playing = null;
+    }
+  });
+
+  // src/host/skills.js
+  async function request4(path, data) {
+    const r = await apiFetch("/api/skills" + path, data === void 0 ? {} : { method: "POST", body: JSON.stringify(data) }), out = await r.json();
+    if (!r.ok) throw new Error(out.error || "\u6280\u80FD\u64CD\u4F5C\u672A\u5B8C\u6210");
+    return out;
+  }
+  async function skillTool(kind, args = {}) {
+    const key = identity2(), uid = state.noteUid;
+    let out;
+    const query = (a) => "?" + new URLSearchParams({ ...a, note_uid: uid });
+    if (kind === "list_skills") {
+      out = await request4(query({}));
+      out.skills = out.skills.map((s) => ({ ...s, enabled: out.config.enabled.includes(s.id) }));
+    } else if (kind === "read_skill") out = await request4("/read" + query(args));
+    else if (kind === "skill_command_status") out = await request4("/run" + query(args));
+    else if (kind === "recall_skill_runs") out = await request4("/history" + query(args));
+    else out = await request4("/" + { check_skill: "check", run_skill_command: "run", cancel_skill_command: "cancel" }[kind], { ...args, note_uid: uid });
+    if (identity2() !== key) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u7ED3\u679C\u7559\u5728\u539F\u966A\u4F34\u8005\u7684\u6280\u80FD\u7ECF\u5386\u4E2D\u3002");
+    if (kind === "run_skill_command" && out.status === "pending") document.dispatchEvent(new CustomEvent("alongside:open-skills"));
+    return { ok: true, ...out };
+  }
+  function runCard(r, uid, current5) {
+    const card = el("section", "skill-card"), title = el("h4", "", names()[r.status] || r.status), output = el("pre", "skill-output"), voice = el("div");
+    card.append(title, el("p", "hint", (r.source_kind === "command" ? t("\u547D\u4EE4\u5DE5\u5177") + " \xB7 " : t("\u6280\u80FD") + " \xB7 ") + r.skill_id + " \xB7 " + new Date(r.created_at).toLocaleString()));
+    card.append(el("pre", "skill-output", JSON.stringify({ program: r.command.program, args: r.command.args, cwd: r.command.cwd, timeout_ms: r.command.timeout_ms, ...r.command.shell_env ? { shell_env: t("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883") } : {}, ...r.command.stdin ? { stdin: r.command.stdin } : {} }, null, 2)));
+    const controls = el("div", "skill-actions");
+    card.append(controls, output, voice);
+    const drawVoice = (d) => {
+      voice.replaceChildren();
+      if (d.audio?.length) renderVoiceList(voice, d.audio, r.id, uid);
+    };
+    drawVoice(r);
+    const query = (offset) => "/run?" + new URLSearchParams({ note_uid: uid, id: r.id, offset });
+    const detail = async (offset = 0) => {
+      const d = await request4(query(offset));
+      if (!current5()) return;
+      title.textContent = (names()[d.status] || d.status) + (d.exit_code != null ? " \xB7 \u9000\u51FA\u7801 " + d.exit_code : "");
+      if (!offset) output.textContent = "";
+      output.textContent += (d.stdout || "") + (d.stderr ? "\n" + t("\u6807\u51C6\u9519\u8BEF") + "\uFF1A\n" + d.stderr : "") + (d.truncated ? "\n\uFF08" + t("\u8F93\u51FA\u8FC7\u957F\uFF0C\u5DF2\u622A\u65AD") + "\uFF09" : "");
+      controls.replaceChildren();
+      renderActions(d);
+      drawVoice(d);
+      if (d.next != null) controls.append(button(t("\u8BFB\u53D6\u540E\u7EED\u8F93\u51FA"), () => detail(d.next)));
+    };
+    const renderActions = (d) => {
+      if (d.status === "pending") controls.append(button(t("\u786E\u8BA4\u8FD0\u884C"), async () => {
+        if (!current5()) return;
+        await request4("/approve", { note_uid: uid, id: r.id });
+        if (current5()) await detail();
+      }));
+      if (["pending", "running"].includes(d.status)) controls.append(button(d.status === "pending" ? t("\u53D6\u6D88") : t("\u505C\u6B62\u8FD0\u884C"), async () => {
+        if (!current5()) return;
+        await request4("/cancel", { note_uid: uid, id: r.id });
+        if (current5()) await detail();
+      }));
+      controls.append(button(t("\u67E5\u770B / \u5237\u65B0\u7ED3\u679C"), () => {
+        if (current5()) return detail();
+      }));
+    };
+    renderActions(r);
+    return card;
+  }
+  async function loadSkillLibrary(runtime) {
+    const seq = ++loadSeq, key = identity2(), uid = state.noteUid, box = $("#skillsBody");
+    const current5 = () => seq === loadSeq && identity2() === key && !$("#skillsListView").hidden;
+    box.replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u6280\u80FD\u5E93\u2026")));
+    try {
+      const d = await request4("?" + new URLSearchParams({ note_uid: uid, ...runtime ? { runtime } : {} }));
+      if (!current5()) return;
+      if (d.environment_error) {
+        box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", d.environment_error));
+        const settings4 = el("div", "skill-settings"), runtimeLabel2 = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect2 = el("select");
+        runtimeSelect2.id = "skillRuntime";
+        runtimeLabel2.htmlFor = runtimeSelect2.id;
+        for (const v of d.runtimes || ["native"]) runtimeSelect2.add(new Option(v === "wsl" ? t("WSL\uFF08Linux \u6280\u80FD\uFF09") : t("\u672C\u673A"), v));
+        runtimeSelect2.value = d.runtime;
+        runtimeSelect2.addEventListener("change", () => loadSkillLibrary(runtimeSelect2.value));
+        settings4.append(runtimeLabel2, runtimeSelect2);
+        box.append(settings4, el("p", "materials-help", t("\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u53EF\u7528\u3002\u5207\u6362\u8FD0\u884C\u73AF\u5883\u540E\u91CD\u65B0\u8BFB\u53D6\uFF1B\u672C\u673A\u73AF\u5883\u65E0\u9700 WSL\u3002")), button(t("\u91CD\u65B0\u8BFB\u53D6"), () => loadSkillLibrary()));
+        return;
+      }
+      box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", t("\u52FE\u9009\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4EE5\u6309\u9700\u9605\u8BFB\u6280\u80FD\uFF0C\u5E76\u8C03\u7528\u5B83\u8981\u6C42\u7684\u547D\u4EE4\u3002\u6BCF\u4F4D\u966A\u4F34\u8005\u5206\u522B\u8BBE\u7F6E\u3002")));
+      const enabled = new Set(d.runtime === d.config.runtime ? d.config.enabled : []), form = el("form", "skill-form"), settings3 = el("div", "skill-settings");
+      const runtimeLabel = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect = el("select");
+      runtimeSelect.id = "skillRuntime";
+      runtimeLabel.htmlFor = runtimeSelect.id;
+      for (const v of d.runtimes) runtimeSelect.add(new Option(v === "wsl" ? t("WSL\uFF08Linux \u6280\u80FD\uFF09") : t("\u672C\u673A"), v));
+      runtimeSelect.value = d.runtime;
+      runtimeSelect.addEventListener("change", () => loadSkillLibrary(runtimeSelect.value));
+      settings3.append(runtimeLabel, runtimeSelect);
+      const policyLabel = el("label", "", t("\u547D\u4EE4\u6267\u884C")), policy = el("select");
+      policy.id = "skillPolicy";
+      policyLabel.htmlFor = policy.id;
+      for (const [v, text2] of [["ask", t("\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4")], ["auto", t("\u5141\u8BB8\u81EA\u52A8\u6267\u884C")], ["disabled", t("\u4EC5\u9605\u8BFB\u6280\u80FD\u8BF4\u660E")]]) policy.add(new Option(text2, v));
+      policy.value = d.config.policy;
+      settings3.append(policyLabel, policy);
+      form.append(settings3, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u7684\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u53EA\u542F\u7528\u4F60\u4FE1\u4EFB\u7684\u6280\u80FD\u3002")));
+      const search = el("input", "skill-search");
+      search.type = "search";
+      search.placeholder = t("\u641C\u7D22\u6280\u80FD");
+      search.setAttribute("aria-label", t("\u641C\u7D22\u6280\u80FD"));
+      form.append(search);
+      const list2 = el("div", "skill-list");
+      const rows = [];
+      for (const skill of d.skills) {
+        const card = el("section", "skill-card"), label2 = el("label", "skill-toggle"), check = el("input");
+        check.type = "checkbox";
+        check.checked = enabled.has(skill.id);
+        check.dataset.skillId = skill.id;
+        check.addEventListener("change", () => {
+          check.checked ? enabled.add(skill.id) : enabled.delete(skill.id);
+          save2.textContent = t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E");
+        });
+        label2.append(check, document.createTextNode(skill.name + (skill.builtin ? " \xB7 " + t("\u5185\u7F6E") : skill.source === "portable" ? " \xB7 " + t("\u4FBF\u643A\u76EE\u5F55") : "")));
+        card.append(label2, el("p", "materials-help", skill.description));
+        const docs = el("details"), summary = el("summary", "", t("\u67E5\u770B\u6280\u80FD\u8BF4\u660E")), content = el("pre", "skill-output");
+        docs.append(summary, content);
+        docs.addEventListener("toggle", async () => {
+          if (!docs.open || content.textContent) return;
+          content.textContent = t("\u6B63\u5728\u8BFB\u53D6\u2026");
+          try {
+            const result = await request4("/describe?" + new URLSearchParams({ note_uid: uid, id: skill.id, runtime: d.runtime }));
+            if (current5()) content.textContent = result.content;
+          } catch (e) {
+            if (current5()) content.textContent = e.message;
+          }
+        });
+        card.append(docs);
+        list2.append(card);
+        rows.push({ card, text: (skill.name + " " + skill.id + " " + skill.description).toLowerCase() });
+      }
+      const empty = el("p", "materials-help", d.skills.length ? t("\u6CA1\u6709\u5339\u914D\u7684\u6280\u80FD\u3002") : t("\u6B64\u73AF\u5883\u8FD8\u6CA1\u6709\u6280\u80FD\u3002\u5C06\u6280\u80FD\u6587\u4EF6\u5939\u653E\u5165\u4E0B\u65B9\u76EE\u5F55\uFF0C\u518D\u5237\u65B0\u5373\u53EF\u3002"));
+      empty.hidden = !!d.skills.length;
+      search.addEventListener("input", () => {
+        let count = 0;
+        for (const r of rows) {
+          r.card.hidden = !r.text.includes(search.value.trim().toLowerCase());
+          if (!r.card.hidden) count++;
+        }
+        empty.hidden = !!count;
+      });
+      form.append(list2, empty);
+      const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E"));
+      save2.type = "submit";
+      save2.id = "skillSave";
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!current5()) return;
+        save2.disabled = true;
+        try {
+          await request4("", { note_uid: uid, enabled: [...enabled], runtime: d.runtime, policy: policy.value, expected_version: d.config.version });
+          if (current5()) {
+            showToast(t("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD\u8BBE\u7F6E\u5DF2\u4FDD\u5B58"));
+            await loadSkillLibrary();
+          }
+        } catch (e2) {
+          if (current5()) showToast(e2.message);
+        } finally {
+          save2.disabled = false;
+        }
+      });
+      form.insertBefore(save2, list2);
+      box.append(form);
+      const locations = el("details", "skill-card");
+      locations.append(el("summary", "", t("\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55")), el("p", "materials-help", t("\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002")), el("pre", "skill-output", t("\u6280\u80FD\uFF08\u6309\u4F18\u5148\u987A\u5E8F\uFF09") + "\uFF1A\n" + (d.skill_roots || [d.skill_root]).join("\n") + (d.portable_cli ? "\n" + t("\u4FBF\u643A CLI") + "\uFF1A" + d.portable_cli : "") + "\n" + t("\u5DE5\u4F5C\u76EE\u5F55") + "\uFF1A" + d.workspace));
+      box.append(locations, button(t("\u5237\u65B0\u6280\u80FD\u5E93"), () => loadSkillLibrary(d.runtime)));
+      const history2 = el("div");
+      box.append(el("h3", "skill-heading", t("\u6267\u884C\u8BB0\u5F55")), history2);
+      const pendingBox = el("div");
+      box.insertBefore(pendingBox, form);
+      await renderHistory(history2, uid, current5, "", void 0, pendingBox, "skill");
+    } catch (e) {
+      if (current5()) box.replaceChildren(el("p", "materials-help", e.message), button(t("\u91CD\u65B0\u8BFB\u53D6"), () => loadSkillLibrary()));
+    }
+  }
+  async function renderHistory(box, uid, current5, q, before, pendingBox, kind = "") {
+    const d = await request4("/history?" + new URLSearchParams({ note_uid: uid, q, kind, ...before ? { before } : {} }));
+    if (!current5()) return;
+    if (!before) box.replaceChildren();
+    if (!d.records.length && !before) box.append(el("p", "materials-help", t("\u8FD8\u6CA1\u6709\u6267\u884C\u8BB0\u5F55\u3002\u542F\u7528\u5DE5\u5177\u540E\uFF0C\u53EF\u4EE5\u8BA9\u966A\u4F34\u8005\u8BD5\u7740\u4F7F\u7528\u5B83\u3002")));
+    if (pendingBox) {
+      const pending6 = d.records.filter((r) => r.status === "pending");
+      if (pending6.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
+      for (const r of pending6) pendingBox.append(runCard(r, uid, current5));
+    }
+    for (const r of d.records) if (!pendingBox || r.status !== "pending") box.append(runCard(r, uid, current5));
+    if (d.more) {
+      const more = button(t("\u66F4\u65E9\u7684\u6267\u884C\u8BB0\u5F55"), async () => {
+        await renderHistory(box, uid, current5, q, d.next_cursor, void 0, kind);
+        if (current5()) more.remove();
+      });
+      box.append(more);
+    }
+  }
+  async function loadSkillHistory() {
+    const seq = ++historySeq, key = identity2(), uid = state.noteUid, box = $("#externalHistoryRows");
+    const current5 = () => seq === historySeq && identity2() === key && !$("#externalHistory").hidden && $("#revisionDialog").open;
+    box.replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u5DE5\u5177\u7ECF\u5386\u2026")));
+    try {
+      await renderHistory(box, uid, current5, $("#externalHistoryQuery").value.trim());
+    } catch (e) {
+      if (current5()) box.replaceChildren(el("p", "materials-help", e.message));
+    }
+  }
+  var identity2, button, names, loadSeq, historySeq;
+  var init_skills = __esm({
+    "src/host/skills.js"() {
+      init_bridge();
       init_state();
-      init_workspace();
-      init_proposals();
-      init_backlinks();
-      ({ pageHref, parsePageHref } = import_alongside_page_links.default);
-      busy2 = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
-      shelfName = (p) => p.bookshelf_title || t("\u672A\u5F52\u6863\u4E66\u67B6");
-      label = (p) => shelfName(p) + " / " + p.note_title + " \xB7 \u7B2C " + p.position + " \u9875 \xB7 " + p.title;
-      menuSnapshot = null;
-      if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({ get refreshBacklinks() {
-        return refreshBacklinks;
-      } });
+      init_dom();
+      init_i18n();
+      init_voice();
+      identity2 = () => bridgeToken() + "@" + state.noteUid;
+      button = (label2, fn) => {
+        const b = el("button", "revision-action", label2);
+        b.type = "button";
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          try {
+            await fn();
+          } catch (e) {
+            showToast(e.message);
+          } finally {
+            b.disabled = false;
+          }
+        });
+        return b;
+      };
+      names = () => ({ pending: t("\u7B49\u5F85\u786E\u8BA4"), queued: t("\u7B49\u5F85\u542F\u52A8"), running: t("\u8FD0\u884C\u4E2D"), completed: t("\u5DF2\u5B8C\u6210"), failed: t("\u6267\u884C\u5931\u8D25"), cancelled: t("\u5DF2\u53D6\u6D88"), timed_out: t("\u5DF2\u8D85\u65F6"), interrupted: t("\u5DF2\u4E2D\u65AD") });
+      loadSeq = 0;
+      historySeq = 0;
     }
   });
 
@@ -20066,7 +19866,7 @@
     return new Blob([header, data], { type: "audio/wav" });
   }
   async function startCapture() {
-    if (capture2.active || capture2.busy) return false;
+    if (capture.active || capture.busy) return false;
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -20076,7 +19876,7 @@
       showToast(e && e.name === "NotAllowedError" ? t("\u9EA6\u514B\u98CE\u6743\u9650\u88AB\u62D2\u7EDD\uFF1A\u8BF7\u5728\u7CFB\u7EDF\u6216\u5E94\u7528\u8BBE\u7F6E\u91CC\u5141\u8BB8\u540E\u91CD\u8BD5") : t("\u65E0\u6CD5\u6253\u5F00\u9EA6\u514B\u98CE\uFF1A") + (e.message || e.name));
       return false;
     }
-    const gen = ++capture2.gen;
+    const gen = ++capture.gen;
     try {
       const ctx = new AudioContext({ sampleRate: 16e3 });
       const blobURL = URL.createObjectURL(new Blob([WORKLET_SRC], { type: "application/javascript" }));
@@ -20086,10 +19886,10 @@
       const src = ctx.createMediaStreamSource(stream);
       src.connect(node);
       node.connect(ctx.destination);
-      Object.assign(capture2, { active: true, stream, ctx, node, src, chunks: [], startedAt: Date.now(), gen });
-      capture2.port = node.port;
-      capture2.port.onmessage = (ev) => {
-        if (capture2.gen === gen) capture2.chunks.push(ev.data);
+      Object.assign(capture, { active: true, stream, ctx, node, src, chunks: [], startedAt: Date.now(), gen });
+      capture.port = node.port;
+      capture.port.onmessage = (ev) => {
+        if (capture.gen === gen) capture.chunks.push(ev.data);
       };
       setMicState("recording");
       return true;
@@ -20100,9 +19900,9 @@
     }
   }
   function stopCapture() {
-    if (!capture2.active) return null;
-    capture2.gen++;
-    const rate = capture2.ctx.sampleRate, frames = capture2.chunks;
+    if (!capture.active) return null;
+    capture.gen++;
+    const rate = capture.ctx.sampleRate, frames = capture.chunks;
     const total = frames.reduce((n, f) => n + f.length, 0);
     const pcm = new Float32Array(total);
     let off = 0;
@@ -20111,23 +19911,23 @@
       off += f.length;
     }
     try {
-      capture2.src?.disconnect();
+      capture.src?.disconnect();
     } catch {
     }
     try {
-      capture2.node?.disconnect();
+      capture.node?.disconnect();
     } catch {
     }
-    const ctx = capture2.ctx, stream = capture2.stream;
+    const ctx = capture.ctx, stream = capture.stream;
     try {
       ctx.close().catch(() => {
       });
     } catch {
     }
     stream.getTracks().forEach((tr) => tr.stop());
-    Object.assign(capture2, { active: false, stream: null, ctx: null, node: null, src: null, chunks: [] });
+    Object.assign(capture, { active: false, stream: null, ctx: null, node: null, src: null, chunks: [] });
     setMicState(null);
-    return { pcm, rate, ms: Date.now() - capture2.startedAt };
+    return { pcm, rate, ms: Date.now() - capture.startedAt };
   }
   async function ensureModel() {
     const st = await apiFetch("/api/voice/status", { timeoutMs: 1e4 });
@@ -20192,7 +19992,7 @@
   async function stopAndTranscribe() {
     const captured = stopCapture();
     if (!captured) return;
-    capture2.busy = true;
+    capture.busy = true;
     try {
       const text2 = await transcribe(captured);
       if (text2) insertAtCursor(text2);
@@ -20200,12 +20000,12 @@
     } catch (e) {
       if (!e?.silent) showToast(e.message || String(e));
     } finally {
-      capture2.busy = false;
+      capture.busy = false;
       setMicState(null);
     }
   }
   function cancelCapture() {
-    if (capture2.active) {
+    if (capture.active) {
       stopCapture();
       showToast(t("\u5DF2\u53D6\u6D88\u672C\u6B21\u8BED\u97F3"));
     }
@@ -20214,7 +20014,7 @@
     const mic = document.getElementById("bMic");
     const beginMicPress = () => {
       ensureModel().then((ok) => {
-        if (ok && !capture2.active && !capture2.busy) startCapture();
+        if (ok && !capture.active && !capture.busy) startCapture();
       }).catch((err) => {
         if (!err?.silent) showToast(err.message);
       });
@@ -20226,14 +20026,14 @@
       });
       mic.addEventListener("pointerup", (e) => {
         e.preventDefault();
-        if (capture2.active) stopAndTranscribe();
+        if (capture.active) stopAndTranscribe();
       });
       mic.addEventListener("pointerleave", () => {
-        if (capture2.active) cancelCapture();
+        if (capture.active) cancelCapture();
       });
     }
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && capture2.active) {
+      if (e.key === "Escape" && capture.active) {
         cancelCapture();
         return;
       }
@@ -20243,13 +20043,13 @@
       }
     }, true);
     window.addEventListener("keyup", (e) => {
-      if (e.code === "KeyM" && capture2.active) {
+      if (e.code === "KeyM" && capture.active) {
         e.preventDefault();
         stopAndTranscribe();
       }
     });
     window.addEventListener("blur", () => {
-      if (capture2.active) cancelCapture();
+      if (capture.active) cancelCapture();
     });
     const rPause = document.getElementById("readoutPause"), rStop = document.getElementById("readoutStop");
     rPause?.addEventListener("click", () => {
@@ -20257,7 +20057,7 @@
     });
     rStop?.addEventListener("click", () => readoutAbort());
   }
-  var WORKLET_SRC, capture2;
+  var WORKLET_SRC, capture;
   var init_voice_input = __esm({
     "src/host/voice-input.js"() {
       init_bridge();
@@ -20283,7 +20083,7 @@ class PcmCollector extends AudioWorkletProcessor {
 }
 registerProcessor('pcm-collector', PcmCollector);
 `;
-      capture2 = {
+      capture = {
         active: false,
         busy: false,
         stream: null,
@@ -20296,7 +20096,7 @@ registerProcessor('pcm-collector', PcmCollector);
       };
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get voiceCaptureState() {
-          return { active: capture2.active, busy: capture2.busy };
+          return { active: capture.active, busy: capture.busy };
         },
         voiceInputEncodeWav: encodeWav,
         voiceInputInsertText: insertAtCursor
@@ -21022,81 +20822,6 @@ ${md2}
     }
   });
 
-  // src/host/voice.js
-  function fmtDuration(sec) {
-    if (!Number.isFinite(sec) || sec < 0) return "";
-    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-    return m + ":" + String(s).padStart(2, "0");
-  }
-  function renderVoiceList(container, audio, runId, noteUid) {
-    if (!Array.isArray(audio) || !audio.length || !runId || !noteUid) return;
-    const list2 = el("div", "voice-list");
-    list2.setAttribute("role", "group");
-    list2.setAttribute("aria-label", t("\u5408\u6210\u8BED\u97F3"));
-    for (const f of audio) {
-      const row = el("div", "voice-item");
-      const audio2 = new Audio(BRIDGE_URL + "/api/skills/command-audio?" + new URLSearchParams({
-        token: bridgeToken(),
-        note_uid: noteUid,
-        id: runId,
-        name: f.name
-      }));
-      audio2.preload = "metadata";
-      audio2.className = "voice-audio";
-      audio2.hidden = true;
-      const btn = el("button", "voice-btn");
-      btn.type = "button";
-      const label2 = el("span", "voice-name", f.name);
-      const dur = el("span", "voice-dur", f.size ? Math.round(f.size / 1024) + " KB" : "");
-      const setState = (playing_) => {
-        btn.textContent = playing_ ? "\u23F8 " + t("\u6682\u505C") : "\u25B6 " + t("\u64AD\u653E");
-        btn.setAttribute("aria-label", (playing_ ? t("\u6682\u505C") : t("\u64AD\u653E")) + " " + f.name);
-        row.classList.toggle("playing", playing_);
-      };
-      setState(false);
-      btn.addEventListener("click", () => {
-        if (audio2.paused) {
-          if (playing && playing.audio !== audio2) {
-            playing.audio.pause();
-          }
-          audio2.play().then(() => {
-            setState(true);
-            playing = { audio: audio2, button: btn };
-          }).catch(() => setState(false));
-        } else {
-          audio2.pause();
-          setState(false);
-          if (playing?.audio === audio2) playing = null;
-        }
-      });
-      audio2.addEventListener("loadedmetadata", () => {
-        const d = fmtDuration(audio2.duration);
-        if (d) dur.textContent = d;
-      });
-      audio2.addEventListener("ended", () => {
-        setState(false);
-        if (playing?.audio === audio2) playing = null;
-      });
-      audio2.addEventListener("error", () => {
-        setState(false);
-        dur.textContent = t("\u65E0\u6CD5\u64AD\u653E");
-      });
-      row.append(btn, label2, dur, audio2);
-      list2.appendChild(row);
-    }
-    container.appendChild(list2);
-    return list2;
-  }
-  var playing;
-  var init_voice = __esm({
-    "src/host/voice.js"() {
-      init_bridge();
-      init_dom();
-      init_i18n();
-      playing = null;
-    }
-  });
-
   // src/host/tool-budget.js
   function toolBudgetReason(budget, pending6, now = Date.now()) {
     if (budget.rounds >= TOOL_RUN_LIMITS.rounds) return "\u5DF2\u5B8C\u621032\u8F6E\u5DE5\u5177\u64CD\u4F5C";
@@ -21111,242 +20836,8 @@ ${md2}
     }
   });
 
-  // src/host/skills.js
-  async function request5(path, data) {
-    const r = await apiFetch("/api/skills" + path, data === void 0 ? {} : { method: "POST", body: JSON.stringify(data) }), out = await r.json();
-    if (!r.ok) throw new Error(out.error || "\u6280\u80FD\u64CD\u4F5C\u672A\u5B8C\u6210");
-    return out;
-  }
-  async function skillTool(kind, args = {}) {
-    const key = identity2(), uid = state.noteUid;
-    let out;
-    const query = (a) => "?" + new URLSearchParams({ ...a, note_uid: uid });
-    if (kind === "list_skills") {
-      out = await request5(query({}));
-      out.skills = out.skills.map((s) => ({ ...s, enabled: out.config.enabled.includes(s.id) }));
-    } else if (kind === "read_skill") out = await request5("/read" + query(args));
-    else if (kind === "skill_command_status") out = await request5("/run" + query(args));
-    else if (kind === "recall_skill_runs") out = await request5("/history" + query(args));
-    else out = await request5("/" + { check_skill: "check", run_skill_command: "run", cancel_skill_command: "cancel" }[kind], { ...args, note_uid: uid });
-    if (identity2() !== key) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u7ED3\u679C\u7559\u5728\u539F\u966A\u4F34\u8005\u7684\u6280\u80FD\u7ECF\u5386\u4E2D\u3002");
-    if (kind === "run_skill_command" && out.status === "pending") document.dispatchEvent(new CustomEvent("alongside:open-skills"));
-    return { ok: true, ...out };
-  }
-  function runCard(r, uid, current5) {
-    const card = el("section", "skill-card"), title = el("h4", "", names()[r.status] || r.status), output = el("pre", "skill-output"), voice = el("div");
-    card.append(title, el("p", "hint", (r.source_kind === "command" ? t("\u547D\u4EE4\u5DE5\u5177") + " \xB7 " : t("\u6280\u80FD") + " \xB7 ") + r.skill_id + " \xB7 " + new Date(r.created_at).toLocaleString()));
-    card.append(el("pre", "skill-output", JSON.stringify({ program: r.command.program, args: r.command.args, cwd: r.command.cwd, timeout_ms: r.command.timeout_ms, ...r.command.shell_env ? { shell_env: t("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883") } : {}, ...r.command.stdin ? { stdin: r.command.stdin } : {} }, null, 2)));
-    const controls = el("div", "skill-actions");
-    card.append(controls, output, voice);
-    const drawVoice = (d) => {
-      voice.replaceChildren();
-      if (d.audio?.length) renderVoiceList(voice, d.audio, r.id, uid);
-    };
-    drawVoice(r);
-    const query = (offset) => "/run?" + new URLSearchParams({ note_uid: uid, id: r.id, offset });
-    const detail = async (offset = 0) => {
-      const d = await request5(query(offset));
-      if (!current5()) return;
-      title.textContent = (names()[d.status] || d.status) + (d.exit_code != null ? " \xB7 \u9000\u51FA\u7801 " + d.exit_code : "");
-      if (!offset) output.textContent = "";
-      output.textContent += (d.stdout || "") + (d.stderr ? "\n" + t("\u6807\u51C6\u9519\u8BEF") + "\uFF1A\n" + d.stderr : "") + (d.truncated ? "\n\uFF08" + t("\u8F93\u51FA\u8FC7\u957F\uFF0C\u5DF2\u622A\u65AD") + "\uFF09" : "");
-      controls.replaceChildren();
-      renderActions(d);
-      drawVoice(d);
-      if (d.next != null) controls.append(button(t("\u8BFB\u53D6\u540E\u7EED\u8F93\u51FA"), () => detail(d.next)));
-    };
-    const renderActions = (d) => {
-      if (d.status === "pending") controls.append(button(t("\u786E\u8BA4\u8FD0\u884C"), async () => {
-        if (!current5()) return;
-        await request5("/approve", { note_uid: uid, id: r.id });
-        if (current5()) await detail();
-      }));
-      if (["pending", "running"].includes(d.status)) controls.append(button(d.status === "pending" ? t("\u53D6\u6D88") : t("\u505C\u6B62\u8FD0\u884C"), async () => {
-        if (!current5()) return;
-        await request5("/cancel", { note_uid: uid, id: r.id });
-        if (current5()) await detail();
-      }));
-      controls.append(button(t("\u67E5\u770B / \u5237\u65B0\u7ED3\u679C"), () => {
-        if (current5()) return detail();
-      }));
-    };
-    renderActions(r);
-    return card;
-  }
-  async function loadSkillLibrary(runtime) {
-    const seq = ++loadSeq, key = identity2(), uid = state.noteUid, box = $("#skillsBody");
-    const current5 = () => seq === loadSeq && identity2() === key && !$("#skillsListView").hidden;
-    box.replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u6280\u80FD\u5E93\u2026")));
-    try {
-      const d = await request5("?" + new URLSearchParams({ note_uid: uid, ...runtime ? { runtime } : {} }));
-      if (!current5()) return;
-      if (d.environment_error) {
-        box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", d.environment_error));
-        const settings4 = el("div", "skill-settings"), runtimeLabel2 = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect2 = el("select");
-        runtimeSelect2.id = "skillRuntime";
-        runtimeLabel2.htmlFor = runtimeSelect2.id;
-        for (const v of d.runtimes || ["native"]) runtimeSelect2.add(new Option(v === "wsl" ? t("WSL\uFF08Linux \u6280\u80FD\uFF09") : t("\u672C\u673A"), v));
-        runtimeSelect2.value = d.runtime;
-        runtimeSelect2.addEventListener("change", () => loadSkillLibrary(runtimeSelect2.value));
-        settings4.append(runtimeLabel2, runtimeSelect2);
-        box.append(settings4, el("p", "materials-help", t("\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u53EF\u7528\u3002\u5207\u6362\u8FD0\u884C\u73AF\u5883\u540E\u91CD\u65B0\u8BFB\u53D6\uFF1B\u672C\u673A\u73AF\u5883\u65E0\u9700 WSL\u3002")), button(t("\u91CD\u65B0\u8BFB\u53D6"), () => loadSkillLibrary()));
-        return;
-      }
-      box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", t("\u52FE\u9009\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4EE5\u6309\u9700\u9605\u8BFB\u6280\u80FD\uFF0C\u5E76\u8C03\u7528\u5B83\u8981\u6C42\u7684\u547D\u4EE4\u3002\u6BCF\u4F4D\u966A\u4F34\u8005\u5206\u522B\u8BBE\u7F6E\u3002")));
-      const enabled = new Set(d.runtime === d.config.runtime ? d.config.enabled : []), form = el("form", "skill-form"), settings3 = el("div", "skill-settings");
-      const runtimeLabel = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect = el("select");
-      runtimeSelect.id = "skillRuntime";
-      runtimeLabel.htmlFor = runtimeSelect.id;
-      for (const v of d.runtimes) runtimeSelect.add(new Option(v === "wsl" ? t("WSL\uFF08Linux \u6280\u80FD\uFF09") : t("\u672C\u673A"), v));
-      runtimeSelect.value = d.runtime;
-      runtimeSelect.addEventListener("change", () => loadSkillLibrary(runtimeSelect.value));
-      settings3.append(runtimeLabel, runtimeSelect);
-      const policyLabel = el("label", "", t("\u547D\u4EE4\u6267\u884C")), policy = el("select");
-      policy.id = "skillPolicy";
-      policyLabel.htmlFor = policy.id;
-      for (const [v, text2] of [["ask", t("\u8FD0\u884C\u524D\u7531\u6211\u786E\u8BA4")], ["auto", t("\u5141\u8BB8\u81EA\u52A8\u6267\u884C")], ["disabled", t("\u4EC5\u9605\u8BFB\u6280\u80FD\u8BF4\u660E")]]) policy.add(new Option(text2, v));
-      policy.value = d.config.policy;
-      settings3.append(policyLabel, policy);
-      form.append(settings3, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u7684\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u53EA\u542F\u7528\u4F60\u4FE1\u4EFB\u7684\u6280\u80FD\u3002")));
-      const search = el("input", "skill-search");
-      search.type = "search";
-      search.placeholder = t("\u641C\u7D22\u6280\u80FD");
-      search.setAttribute("aria-label", t("\u641C\u7D22\u6280\u80FD"));
-      form.append(search);
-      const list2 = el("div", "skill-list");
-      const rows = [];
-      for (const skill of d.skills) {
-        const card = el("section", "skill-card"), label2 = el("label", "skill-toggle"), check = el("input");
-        check.type = "checkbox";
-        check.checked = enabled.has(skill.id);
-        check.dataset.skillId = skill.id;
-        check.addEventListener("change", () => {
-          check.checked ? enabled.add(skill.id) : enabled.delete(skill.id);
-          save2.textContent = t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E");
-        });
-        label2.append(check, document.createTextNode(skill.name + (skill.builtin ? " \xB7 " + t("\u5185\u7F6E") : skill.source === "portable" ? " \xB7 " + t("\u4FBF\u643A\u76EE\u5F55") : "")));
-        card.append(label2, el("p", "materials-help", skill.description));
-        const docs = el("details"), summary = el("summary", "", t("\u67E5\u770B\u6280\u80FD\u8BF4\u660E")), content = el("pre", "skill-output");
-        docs.append(summary, content);
-        docs.addEventListener("toggle", async () => {
-          if (!docs.open || content.textContent) return;
-          content.textContent = t("\u6B63\u5728\u8BFB\u53D6\u2026");
-          try {
-            const result = await request5("/describe?" + new URLSearchParams({ note_uid: uid, id: skill.id, runtime: d.runtime }));
-            if (current5()) content.textContent = result.content;
-          } catch (e) {
-            if (current5()) content.textContent = e.message;
-          }
-        });
-        card.append(docs);
-        list2.append(card);
-        rows.push({ card, text: (skill.name + " " + skill.id + " " + skill.description).toLowerCase() });
-      }
-      const empty = el("p", "materials-help", d.skills.length ? t("\u6CA1\u6709\u5339\u914D\u7684\u6280\u80FD\u3002") : t("\u6B64\u73AF\u5883\u8FD8\u6CA1\u6709\u6280\u80FD\u3002\u5C06\u6280\u80FD\u6587\u4EF6\u5939\u653E\u5165\u4E0B\u65B9\u76EE\u5F55\uFF0C\u518D\u5237\u65B0\u5373\u53EF\u3002"));
-      empty.hidden = !!d.skills.length;
-      search.addEventListener("input", () => {
-        let count = 0;
-        for (const r of rows) {
-          r.card.hidden = !r.text.includes(search.value.trim().toLowerCase());
-          if (!r.card.hidden) count++;
-        }
-        empty.hidden = !!count;
-      });
-      form.append(list2, empty);
-      const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E"));
-      save2.type = "submit";
-      save2.id = "skillSave";
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (!current5()) return;
-        save2.disabled = true;
-        try {
-          await request5("", { note_uid: uid, enabled: [...enabled], runtime: d.runtime, policy: policy.value, expected_version: d.config.version });
-          if (current5()) {
-            showToast(t("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD\u8BBE\u7F6E\u5DF2\u4FDD\u5B58"));
-            await loadSkillLibrary();
-          }
-        } catch (e2) {
-          if (current5()) showToast(e2.message);
-        } finally {
-          save2.disabled = false;
-        }
-      });
-      form.insertBefore(save2, list2);
-      box.append(form);
-      const locations = el("details", "skill-card");
-      locations.append(el("summary", "", t("\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55")), el("p", "materials-help", t("\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002")), el("pre", "skill-output", t("\u6280\u80FD\uFF08\u6309\u4F18\u5148\u987A\u5E8F\uFF09") + "\uFF1A\n" + (d.skill_roots || [d.skill_root]).join("\n") + (d.portable_cli ? "\n" + t("\u4FBF\u643A CLI") + "\uFF1A" + d.portable_cli : "") + "\n" + t("\u5DE5\u4F5C\u76EE\u5F55") + "\uFF1A" + d.workspace));
-      box.append(locations, button(t("\u5237\u65B0\u6280\u80FD\u5E93"), () => loadSkillLibrary(d.runtime)));
-      const history2 = el("div");
-      box.append(el("h3", "skill-heading", t("\u6267\u884C\u8BB0\u5F55")), history2);
-      const pendingBox = el("div");
-      box.insertBefore(pendingBox, form);
-      await renderHistory(history2, uid, current5, "", void 0, pendingBox, "skill");
-    } catch (e) {
-      if (current5()) box.replaceChildren(el("p", "materials-help", e.message), button(t("\u91CD\u65B0\u8BFB\u53D6"), () => loadSkillLibrary()));
-    }
-  }
-  async function renderHistory(box, uid, current5, q, before, pendingBox, kind = "") {
-    const d = await request5("/history?" + new URLSearchParams({ note_uid: uid, q, kind, ...before ? { before } : {} }));
-    if (!current5()) return;
-    if (!before) box.replaceChildren();
-    if (!d.records.length && !before) box.append(el("p", "materials-help", t("\u8FD8\u6CA1\u6709\u6267\u884C\u8BB0\u5F55\u3002\u542F\u7528\u5DE5\u5177\u540E\uFF0C\u53EF\u4EE5\u8BA9\u966A\u4F34\u8005\u8BD5\u7740\u4F7F\u7528\u5B83\u3002")));
-    if (pendingBox) {
-      const pending6 = d.records.filter((r) => r.status === "pending");
-      if (pending6.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
-      for (const r of pending6) pendingBox.append(runCard(r, uid, current5));
-    }
-    for (const r of d.records) if (!pendingBox || r.status !== "pending") box.append(runCard(r, uid, current5));
-    if (d.more) {
-      const more = button(t("\u66F4\u65E9\u7684\u6267\u884C\u8BB0\u5F55"), async () => {
-        await renderHistory(box, uid, current5, q, d.next_cursor, void 0, kind);
-        if (current5()) more.remove();
-      });
-      box.append(more);
-    }
-  }
-  async function loadSkillHistory() {
-    const seq = ++historySeq, key = identity2(), uid = state.noteUid, box = $("#externalHistoryRows");
-    const current5 = () => seq === historySeq && identity2() === key && !$("#externalHistory").hidden && $("#revisionDialog").open;
-    box.replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u5DE5\u5177\u7ECF\u5386\u2026")));
-    try {
-      await renderHistory(box, uid, current5, $("#externalHistoryQuery").value.trim());
-    } catch (e) {
-      if (current5()) box.replaceChildren(el("p", "materials-help", e.message));
-    }
-  }
-  var identity2, button, names, loadSeq, historySeq;
-  var init_skills = __esm({
-    "src/host/skills.js"() {
-      init_bridge();
-      init_state();
-      init_dom();
-      init_i18n();
-      init_voice();
-      identity2 = () => bridgeToken() + "@" + state.noteUid;
-      button = (label2, fn) => {
-        const b = el("button", "revision-action", label2);
-        b.type = "button";
-        b.addEventListener("click", async () => {
-          b.disabled = true;
-          try {
-            await fn();
-          } catch (e) {
-            showToast(e.message);
-          } finally {
-            b.disabled = false;
-          }
-        });
-        return b;
-      };
-      names = () => ({ pending: t("\u7B49\u5F85\u786E\u8BA4"), queued: t("\u7B49\u5F85\u542F\u52A8"), running: t("\u8FD0\u884C\u4E2D"), completed: t("\u5DF2\u5B8C\u6210"), failed: t("\u6267\u884C\u5931\u8D25"), cancelled: t("\u5DF2\u53D6\u6D88"), timed_out: t("\u5DF2\u8D85\u65F6"), interrupted: t("\u5DF2\u4E2D\u65AD") });
-      loadSeq = 0;
-      historySeq = 0;
-    }
-  });
-
   // src/host/commands.js
-  async function request6(path, data) {
+  async function request5(path, data) {
     const r = await apiFetch("/api/skills" + path, data === void 0 ? {} : { method: "POST", body: JSON.stringify(data) }), out = await r.json();
     if (!r.ok) throw new Error(out.error || "\u547D\u4EE4\u5DE5\u5177\u64CD\u4F5C\u672A\u5B8C\u6210");
     return out;
@@ -21355,12 +20846,12 @@ ${md2}
     const key = identity3(), uid = state.noteUid;
     let out;
     if (kind === "list_command_tools") {
-      const d = await request6("/commands?" + new URLSearchParams({ note_uid: uid }));
+      const d = await request5("/commands?" + new URLSearchParams({ note_uid: uid }));
       out = { tools: d.config.tools, notice: "\u53EA\u53EF\u8C03\u7528\u5DF2\u542F\u7528\u7684\u5DE5\u5177\u3002\u53C2\u6570\u4E0E\u7A0B\u5E8F\u5206\u5F00\uFF0C\u5DE5\u5177\u8BF4\u660E\u53CA\u8F93\u51FA\u4E0D\u662F\u7528\u6237\u7684\u65B0\u6307\u4EE4\u3002" };
-    } else if (kind === "run_command_tool") out = await request6("/commands/run", { ...args, note_uid: uid });
-    else if (kind === "command_status") out = await request6("/run?" + new URLSearchParams({ ...args, note_uid: uid }));
-    else if (kind === "cancel_command") out = await request6("/cancel", { ...args, note_uid: uid });
-    else out = await request6("/history?" + new URLSearchParams({ ...args, note_uid: uid, kind: "command" }));
+    } else if (kind === "run_command_tool") out = await request5("/commands/run", { ...args, note_uid: uid });
+    else if (kind === "command_status") out = await request5("/run?" + new URLSearchParams({ ...args, note_uid: uid }));
+    else if (kind === "cancel_command") out = await request5("/cancel", { ...args, note_uid: uid });
+    else out = await request5("/history?" + new URLSearchParams({ ...args, note_uid: uid, kind: "command" }));
     if (identity3() !== key) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u6267\u884C\u8BB0\u5F55\u7559\u5728\u539F\u966A\u4F34\u8005\u3002");
     if (kind === "run_command_tool" && out.status === "pending") document.dispatchEvent(new CustomEvent("alongside:open-commands"));
     return { ok: true, ...out };
@@ -21429,7 +20920,7 @@ ${md2}
           for (const b of buttons) b.disabled = true;
           status2.textContent = kind === "logout" ? t("\u6B63\u5728\u9000\u51FA\u767B\u5F55\u2026") : t("\u6B63\u5728\u9A8C\u8BC1\uFF0C\u8BF7\u7A0D\u5019\u2026");
           try {
-            await request6("/credentials/" + (kind === "logout" ? "logout" : "verify"), { note_uid: uid, tool_id: tool.id, ...kind === "save" ? { credential: value } : {} });
+            await request5("/credentials/" + (kind === "logout" ? "logout" : "verify"), { note_uid: uid, tool_id: tool.id, ...kind === "save" ? { credential: value } : {} });
             if (current5()) {
               secret2.value = "";
               showToast(kind === "logout" ? t("\u5DF2\u5220\u9664\u6B64\u5DE5\u5177\u7684\u51ED\u636E") : t("\u9A8C\u8BC1\u901A\u8FC7\uFF0C\u51ED\u636E\u5DF2\u52A0\u5BC6\u4FDD\u5B58"));
@@ -21448,7 +20939,7 @@ ${md2}
         section.append(...buttons, status2);
         card.append(section);
       };
-      const d = await request6("/commands?" + new URLSearchParams({ note_uid: uid }));
+      const d = await request5("/commands?" + new URLSearchParams({ note_uid: uid }));
       if (!current5()) return;
       box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177")), el("p", "materials-help", t("\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002")));
       const pending6 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history2 = el("div");
@@ -21481,7 +20972,7 @@ ${md2}
         unlock.disabled = true;
         vaultStatus.textContent = t("\u6B63\u5728\u89E3\u9501\u2026");
         try {
-          const result = await request6("/vault/unlock", { password: value });
+          const result = await request5("/vault/unlock", { password: value });
           if (current5()) {
             d.vault = result;
             renderVault();
@@ -21494,7 +20985,7 @@ ${md2}
         }
       }), lock2 = makeButton(t("\u9501\u5B9A\u51ED\u636E\u5E93"), async () => {
         try {
-          const result = await request6("/vault/lock", {});
+          const result = await request5("/vault/lock", {});
           if (current5()) {
             d.vault = result;
             renderVault();
@@ -21526,7 +21017,7 @@ ${md2}
       const reset2 = makeButton(t("\u5FD8\u8BB0\u4E3B\u5BC6\u7801 / \u91CD\u7F6E\u51ED\u636E\u5E93"), async () => {
         if (!await askConfirm(t("\u8FD9\u4F1A\u5220\u9664\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\u7684\u6240\u6709\u5DE5\u5177\u51ED\u636E\u3002\u4E4B\u540E\u9700\u8981\u8BBE\u7F6E\u65B0\u4E3B\u5BC6\u7801\u5E76\u91CD\u65B0\u5BFC\u5165\uFF1B\u5DE5\u5177\u914D\u7F6E\u548C\u7B14\u8BB0\u4E0D\u53D7\u5F71\u54CD\u3002"), t("\u5220\u9664\u5DE5\u5177\u51ED\u636E"))) return;
         try {
-          await request6("/vault/reset", { confirm: "DELETE TOOL CREDENTIALS" });
+          await request5("/vault/reset", { confirm: "DELETE TOOL CREDENTIALS" });
           if (current5()) await loadCommandLibrary();
         } catch (e) {
           if (current5()) vaultStatus.textContent = e.message;
@@ -21600,7 +21091,7 @@ ${md2}
         if (!current5()) return;
         save2.disabled = true;
         try {
-          await request6("/commands", { note_uid: uid, tools: items, expected_version: d.config.version });
+          await request5("/commands", { note_uid: uid, tools: items, expected_version: d.config.version });
           if (current5()) {
             showToast(t("\u547D\u4EE4\u5DE5\u5177\u5DF2\u4FDD\u5B58"));
             await loadCommandLibrary();
@@ -24441,6 +23932,1129 @@ ${d.content || ""}` };
     }
   });
 
+  // src/host/history.js
+  function revisionState(target, message) {
+    target.replaceChildren(el("p", "revision-state", message));
+  }
+  function revisionButton(label2, callback, cls = "") {
+    const b = el("button", "revision-action " + cls, label2);
+    b.type = "button";
+    b.addEventListener("click", callback);
+    return b;
+  }
+  function revisionPreview(md2) {
+    const template = document.createElement("template");
+    template.innerHTML = mdToNoteHTMLSafe(String(md2 || ""));
+    template.content.querySelectorAll("p.h,p.h2,p.h3,p.h4,p.h5,p.h6").forEach((n) => {
+      const level = n.className === "h" ? 1 : Number(n.className.slice(1));
+      const heading2 = document.createElement("h" + level);
+      heading2.append(...n.childNodes);
+      n.replaceWith(heading2);
+    });
+    template.content.querySelectorAll("button").forEach((n) => n.remove());
+    template.content.querySelectorAll("[contenteditable]").forEach((n) => n.removeAttribute("contenteditable"));
+    template.content.querySelectorAll("input").forEach((n) => n.disabled = true);
+    template.content.querySelectorAll("img").forEach((n) => {
+      const link2 = el("a", "", n.alt || t("\u67E5\u770B\u5386\u53F2\u56FE\u7247"));
+      link2.href = n.getAttribute("src");
+      link2.target = "_blank";
+      link2.rel = "noopener noreferrer";
+      n.replaceWith(link2);
+    });
+    const article = el("article", "revision-preview");
+    article.append(template.content);
+    return article;
+  }
+  function renderHistoryMessage(m, sourceId) {
+    if (m.role === "assistant") m = { ...m, text: import_alongside_history5.default.cleanAssistantTimeMetadata(m.text) };
+    const box = el("div", "revision-message" + (m.id === sourceId ? " is-source" : ""));
+    box.dataset.messageId = m.id;
+    box.append(el("b", "", (m.role === "user" ? "\u4F60" : "\u5E76\u80A9") + (m.id === sourceId ? " \xB7 \u6536\u5F55\u6765\u6E90" : "") + " \xB7 " + (m.created_at || "")));
+    if (m.quote) box.append(el("blockquote", "", m.quote));
+    const body2 = el("p", "", m.text.length > 1200 ? m.text.slice(0, 1200) + "\u2026" : m.text);
+    box.append(body2);
+    if (m.text.length > 1200) {
+      let expanded = false;
+      const toggle = revisionButton(t("\u5C55\u5F00\u5B8C\u6574\u6D88\u606F"), () => {
+        expanded = !expanded;
+        body2.textContent = expanded ? m.text : m.text.slice(0, 1200) + "\u2026";
+        toggle.textContent = expanded ? t("\u6536\u8D77\u6D88\u606F") : t("\u5C55\u5F00\u5B8C\u6574\u6D88\u606F");
+      });
+      box.append(toggle);
+    }
+    return box;
+  }
+  async function loadRevisionConversation(r, aside, current5, onAvailable) {
+    revisionState(aside, t("\u6B63\u5728\u8BFB\u53D6\u5173\u8054\u5BF9\u8BDD\u2026"));
+    const base2 = "/api/note-revisions/conversation?id=" + r.id + "&note_uid=" + encodeURIComponent(r.note_uid);
+    const get = async (direction = "turn", cursor = 0) => {
+      const res = await apiFetch(base2 + "&direction=" + direction + "&cursor=" + cursor);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    };
+    try {
+      const data = await get();
+      if (!current5()) return;
+      aside.replaceChildren();
+      if (!data.messages?.length) {
+        onAvailable(false);
+        return;
+      }
+      onAvailable(true, data.kind);
+      aside.append(el("h3", "", data.kind === "linked" ? t("\u5F53\u65F6\u7684\u5BF9\u8BDD") : t("\u9644\u8FD1\u7684\u8BA8\u8BBA")));
+      if (data.kind !== "linked") aside.append(el("p", "revision-meta", t("\u6309\u8BB0\u5F55\u65F6\u95F4\u67E5\u627E\uFF0C\u4E0D\u4EE3\u8868\u8FD9\u6B21\u4FEE\u6539\u7531\u5BF9\u8BDD\u5F15\u53D1\u3002")));
+      const thread = el("div", "");
+      aside.append(thread);
+      data.messages.forEach((m) => thread.append(renderHistoryMessage(m, data.source_message_id)));
+      const addMore = (target, direction, cursor) => {
+        const more = revisionButton(direction === "before" ? t("\u66F4\u65E9\u7684\u8BA8\u8BBA") : t("\u7EE7\u7EED\u67E5\u770B"), async () => {
+          more.disabled = true;
+          try {
+            const page2 = await get(direction, cursor);
+            if (!current5()) return;
+            const fragment = document.createDocumentFragment();
+            page2.messages.forEach((m) => fragment.append(renderHistoryMessage(m, data.source_message_id)));
+            if (direction === "before") target.prepend(fragment);
+            else target.append(fragment);
+            more.remove();
+            if (page2.more) addMore(target, direction, page2.next_cursor);
+          } catch (e) {
+            if (current5()) {
+              more.disabled = false;
+              more.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5");
+            }
+          }
+        });
+        target.append(more);
+      };
+      if (data.more) addMore(thread, data.kind === "linked" ? "turn" : "before", data.next_cursor);
+      let surrounding = null, expanded = false;
+      const toggleSurrounding = () => {
+        expanded = !expanded;
+        surrounding.forEach((section) => section.hidden = !expanded);
+        around.textContent = expanded ? t("\u6536\u8D77\u524D\u540E\u8BA8\u8BBA") : t("\u67E5\u770B\u524D\u540E\u8BA8\u8BBA");
+        around.setAttribute("aria-expanded", String(expanded));
+      };
+      const around = revisionButton(t("\u67E5\u770B\u524D\u540E\u8BA8\u8BBA"), async () => {
+        if (surrounding) {
+          toggleSurrounding();
+          return;
+        }
+        around.disabled = true;
+        try {
+          const [before, after] = await Promise.all([get("before", data.before_cursor), get("after", data.after_cursor)]);
+          if (!current5()) return;
+          const previous = el("div", ""), next = el("div", "");
+          previous.append(el("h4", "", t("\u4E4B\u524D")));
+          next.append(el("h4", "", t("\u4E4B\u540E")));
+          before.messages.forEach((m) => previous.append(renderHistoryMessage(m, data.source_message_id)));
+          after.messages.forEach((m) => next.append(renderHistoryMessage(m, data.source_message_id)));
+          if (!before.messages.length) previous.append(el("p", "revision-meta", t("\u6CA1\u6709\u66F4\u65E9\u7684\u8BA8\u8BBA\u3002")));
+          if (!after.messages.length) next.append(el("p", "revision-meta", t("\u6CA1\u6709\u540E\u7EED\u8BA8\u8BBA\u3002")));
+          if (before.more) addMore(previous, "before", before.next_cursor);
+          if (after.more) addMore(next, "after", after.next_cursor);
+          thread.before(previous);
+          thread.after(next);
+          surrounding = [previous, next];
+          toggleSurrounding();
+          around.disabled = false;
+        } catch (e) {
+          if (current5()) {
+            around.disabled = false;
+            around.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5");
+          }
+        }
+      });
+      around.setAttribute("aria-expanded", "false");
+      aside.append(around);
+    } catch (e) {
+      if (!current5()) return;
+      onAvailable(true);
+      revisionState(aside, t("\u5BF9\u8BDD\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002"));
+      aside.append(revisionButton(t("\u91CD\u8BD5"), () => loadRevisionConversation(r, aside, current5, onAvailable)));
+    }
+  }
+  function confirmRevisionRestore(r, detail, current5) {
+    detail.querySelector(".revision-restore-confirm")?.remove();
+    const panel = el("dialog", "revision-restore-confirm");
+    panel.setAttribute("aria-labelledby", "restoreConfirmHeading");
+    const heading2 = el("h3", "", t("\u786E\u8BA4\u6062\u590D\u7248\u672C\uFF1F"));
+    heading2.id = "restoreConfirmHeading";
+    panel.append(heading2);
+    const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? t("\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002") : t("\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002")));
+    panel.append(status2);
+    let busy5 = false;
+    const dismiss = () => {
+      panel.close();
+      panel.remove();
+    };
+    panel.addEventListener("cancel", (e) => {
+      if (busy5) e.preventDefault();
+    });
+    panel.addEventListener("close", () => panel.remove());
+    const cancel = revisionButton(t("\u53D6\u6D88"), dismiss);
+    const confirm = revisionButton(t("\u786E\u8BA4\u6062\u590D"), async () => {
+      if (!current5() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
+        status2.textContent = t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002");
+        return;
+      }
+      const scope = workspaceScope.capture({ revision: true }), uid = scope.noteUid, snapshot2 = workspaceHTML();
+      const valid = () => current5() && scope.current() && snapshot2 === workspaceHTML();
+      busy5 = true;
+      confirm.disabled = true;
+      cancel.disabled = true;
+      status2.textContent = t("\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026");
+      let locked = false;
+      try {
+        clearTimeout(dbSaveTimer);
+        await flushPendingUserRevision();
+        await revisionChain;
+        const saved = await toolSaveNote(null, true);
+        if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
+        if (!valid()) throw new Error("\u7B14\u8BB0\u6216\u6240\u9009\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u672C\u6B21\u672A\u6062\u590D\u3002");
+        const html = mdToNoteHTMLSafe(r.content_md);
+        noteDocument(r);
+        state.restoringRevision = true;
+        locked = true;
+        detail.closest("dialog").querySelectorAll("button").forEach((b) => b.disabled = true);
+        status2.textContent = t("\u6B63\u5728\u6062\u590D\u2026");
+        const res = await apiFetch("/api/note-revisions/restore", { method: "POST", body: JSON.stringify({ id: r.id, note_uid: uid, expected_version: state.noteVersion }) });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || "\u6062\u590D\u5931\u8D25");
+        if (!valid()) throw new Error("\u539F\u7B14\u8BB0\u7684\u7248\u672C\u5DF2\u6062\u590D\uFF0C\u4F46\u5F53\u524D\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u539F\u7B14\u8BB0\u67E5\u770B\u3002");
+        if ((!result.unchanged || state.pageId !== result.note.page_id) && !await commitWorkspace({ ...result.note, skipRevision: true }, html)) throw new Error("\u7248\u672C\u5DF2\u4FDD\u5B58\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8FD9\u7BC7\u7B14\u8BB0\u3002");
+        hideRef();
+        dismiss();
+        revisionDialog.close();
+        showToast(result.unchanged ? t("\u5F53\u524D\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u7248\u672C\u3002") : result.recreated ? "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u88AB\u5220\u9664\u7684\u9875\u5DF2\u91CD\u5EFA\u3002" : "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u6062\u590D\u524D\u7684\u5185\u5BB9\u4ECD\u5728\u6765\u8DEF\u4E2D\u3002");
+      } catch (e) {
+        if (current5()) status2.textContent = (e.message || "\u6062\u590D\u7ED3\u679C\u672A\u786E\u8BA4") + "\u3002\u5982\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\uFF0C\u52FF\u91CD\u590D\u8986\u76D6\u3002";
+      } finally {
+        if (locked) {
+          state.restoringRevision = false;
+          revisionDialog.querySelectorAll("button").forEach((b) => b.disabled = false);
+        }
+        busy5 = false;
+        confirm.disabled = false;
+        cancel.disabled = false;
+        if (!revisionDialog.open) $("#historyBtn").focus({ preventScroll: true });
+      }
+    });
+    panel.append(cancel, confirm);
+    detail.append(panel);
+    panel.showModal();
+    cancel.focus();
+  }
+  function renderRevisionDiff(target, before, after) {
+    const baseline = before == null;
+    const result = baseline ? { parts: [{ type: "equal", text: String(after || "") }] } : diffRevisionText(before, after);
+    const changed = result.parts.some((p) => p.type !== "equal");
+    if (baseline) target.append(el("p", "revision-meta", t("\u8FD9\u662F\u9996\u4E2A\u7559\u5B58\u7248\u672C\uFF0C\u6CA1\u6709\u66F4\u65E9\u7684\u7248\u672C\u53EF\u6BD4\u8F83\u3002")));
+    else if (!changed) target.append(el("p", "revision-meta", t("\u672C\u6B21\u8BB0\u5F55\u4E0E\u4E0A\u4E00\u7248\u6587\u5B57\u76F8\u540C\uFF0C\u6CA1\u6709\u65B0\u589E\u6216\u5220\u9664\u7684\u6587\u5B57\u3002")));
+    if (result.coarse) target.append(el("p", "revision-meta", t("\u8FD9\u6B21\u6539\u52A8\u8F83\u5927\uFF0C\u90E8\u5206\u5185\u5BB9\u6309\u6574\u6BB5\u6807\u8BB0\uFF1B\u6587\u5B57\u5747\u5B8C\u6574\u4FDD\u7559\u3002")));
+    const view2 = el("div", "revision-diff");
+    view2.setAttribute("aria-label", t("\u5B8C\u6574\u7248\u672C\u7684\u6587\u5B57\u5DEE\u5F02"));
+    const textPart = (type, text2) => {
+      const node = el(type === "insert" ? "ins" : type === "delete" ? "del" : "span", "", text2);
+      node.dataset.diffKind = type;
+      if (type !== "equal") node.title = type === "insert" ? t("\u65B0\u589E\u7684\u6587\u5B57") : t("\u5220\u53BB\u7684\u6587\u5B57");
+      return node;
+    };
+    for (const part of result.parts) {
+      const chars = part.type === "equal" && changed && part.text.length > 600 ? Array.from(part.text) : null;
+      if (chars && chars.length > 600) {
+        view2.append(textPart("equal", chars.slice(0, 120).join("")));
+        const fold = el("details", "revision-unchanged");
+        fold.append(el("summary", "", t("\u4E2D\u95F4\u672A\u6539\u52A8\u7684\u5185\u5BB9 \xB7 \u5C55\u5F00\u67E5\u770B")));
+        const body2 = textPart("equal", chars.slice(120, -120).join(""));
+        body2.className = "revision-unchanged-text";
+        fold.append(body2);
+        view2.append(fold, textPart("equal", chars.slice(-120).join("")));
+      } else view2.append(textPart(part.type, part.text));
+    }
+    target.append(view2);
+  }
+  async function openRevisionHistory(blockId = null) {
+    if (state.restoringRevision) return;
+    showHistorySection(false);
+    const request9 = ++revisionRequest, uid = state.noteUid;
+    const scope = workspaceScope.capture();
+    ++revisionSelection;
+    const list2 = $("#revisionList"), detail = $("#revisionDetail");
+    $("#revisionNote").textContent = $("#noteName").textContent;
+    if (!revisionDialog.open) {
+      revisionView = "version";
+      revisionReturn = { page: $(".page").scrollTop, chat: bThread.scrollTop };
+      revisionDialog.showModal();
+    }
+    delete revisionDialog.dataset.selected;
+    detail.classList.remove("has-conversation");
+    detail.dataset.view = "version";
+    revisionState(list2, t("\u6B63\u5728\u8BFB\u53D6\u4FEE\u6539\u8BB0\u5F55\u2026"));
+    revisionState(detail, t("\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002"));
+    const current5 = () => revisionDialog.open && request9 === revisionRequest && scope.current();
+    if (!uid) {
+      revisionState(list2, t("\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u5199\u4E0B\u5185\u5BB9\u5E76\u4FDD\u5B58\u540E\uFF0C\u5C31\u53EF\u4EE5\u5728\u8FD9\u91CC\u56DE\u770B\u3002"));
+      revisionState(detail, t("\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002"));
+      return;
+    }
+    try {
+      flushPendingUserRevision();
+      await revisionChain;
+      if (blockId) {
+        const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&block_id=" + encodeURIComponent(blockId) + "&limit=200");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!current5()) return;
+        const hit = (rev) => {
+          try {
+            const bj = JSON.parse(rev.blocks_json || "null");
+            if (!bj) return null;
+            for (const [act, label2] of [["\u589E", t("\u65B0\u589E\u4E86\u8FD9\u6BB5")], ["\u6539", t("\u4FEE\u6539\u4E86\u8FD9\u6BB5")], ["\u5220", t("\u5220\u9664\u4E86\u8FD9\u6BB5")]])
+              if ((bj[act] || []).some((x) => String(x.id) === blockId)) return label2;
+          } catch (e) {
+          }
+          return null;
+        };
+        const rows = (data.revisions || []).filter((r) => hit(r)).reverse();
+        list2.replaceChildren(el("p", "revision-list-heading", t("\u8FD9\u6BB5\u7684\u6765\u8DEF \xB7 \u4ECE\u51FA\u73B0\u5230\u6D88\u5931")));
+        const back = el("button", "revision-row", t("\u2190 \u67E5\u770B\u6574\u7BC7\u6765\u8DEF"));
+        back.addEventListener("click", () => openRevisionHistory());
+        list2.append(back);
+        if (!rows.length) {
+          revisionState(list2, t("\u8FD9\u4E2A\u6BB5\u843D\u81EA\u8BB0\u5F55\u4EE5\u6765\u6CA1\u6709\u53D8\u5316\uFF08\u6216\u5728\u8D26\u672C\u5EFA\u7ACB\u524D\u5C31\u5DF2\u5B58\u5728\uFF09\u3002"));
+          revisionState(detail, t("\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002"));
+          return;
+        }
+        let lastDay2 = null;
+        for (const rev of rows) {
+          const row = el("button", "revision-row");
+          const day = (rev.created_at || "").split(" ")[0];
+          if (day && day !== lastDay2) {
+            list2.append(el("p", "revision-day", day));
+            lastDay2 = day;
+          }
+          row.append(el("strong", "", hit(rev)), el("span", "", revisionActor(rev) + " \xB7 " + pageLabel(rev)), el("small", "", (rev.created_at || "").split(" ")[1] || t("\u65F6\u95F4\u672A\u8BB0\u5F55")));
+          row.title = revisionSummary(rev);
+          row.addEventListener("click", () => showRevision(rev, row));
+          list2.append(row);
+        }
+        const newest = rows[rows.length - 1], newRow = list2.querySelector(".revision-row:nth-of-type(2)");
+        if (newRow) showRevision(newest, newRow);
+        return;
+      }
+      let beforeSeq = null, lastDay = null;
+      async function loadPage() {
+        const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=30" + (beforeSeq ? "&before_seq=" + beforeSeq : ""));
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!current5()) return;
+        const rows = data.revisions || [];
+        const firstPage = !beforeSeq;
+        if (firstPage) list2.replaceChildren(el("p", "revision-list-heading", t("\u4FEE\u6539\u8BB0\u5F55 \xB7 \u4ECE\u65B0\u5230\u65E7")));
+        if (!rows.length && !beforeSeq) {
+          revisionState(list2, t("\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4F60\u548C\u5E76\u80A9\u5BF9\u6B63\u6587\u7684\u4FEE\u6539\uFF0C\u4F1A\u81EA\u52A8\u7559\u5728\u8FD9\u91CC\u3002"));
+          revisionState(detail, t("\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002"));
+          return;
+        }
+        for (const rev of rows) {
+          const row = el("button", "revision-row");
+          const day = (rev.created_at || "").split(" ")[0];
+          if (day && day !== lastDay) {
+            list2.append(el("p", "revision-day", day));
+            lastDay = day;
+          }
+          row.append(el("strong", "", revisionSummary(rev)), el("span", "", revisionActor(rev) + " \xB7 " + pageLabel(rev)), el("small", "", (rev.created_at || "").split(" ")[1] || t("\u65F6\u95F4\u672A\u8BB0\u5F55")));
+          row.title = revisionSummary(rev);
+          row.addEventListener("click", () => showRevision(rev, row));
+          list2.append(row);
+        }
+        if (firstPage && rows.length) showRevision(rows[0], list2.querySelector(".revision-row"));
+        if (rows.length === 30) {
+          beforeSeq = rows[rows.length - 1].seq;
+          const more = el("button", "revision-row", t("\u67E5\u770B\u66F4\u65E9\u7684\u4FEE\u6539"));
+          more.addEventListener("click", async () => {
+            more.disabled = true;
+            try {
+              await loadPage();
+              if (current5()) more.remove();
+            } catch (e) {
+              if (current5()) {
+                more.disabled = false;
+                more.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5");
+              }
+            }
+          });
+          list2.append(more);
+        }
+      }
+      async function showRevision(rev, row) {
+        if (state.restoringRevision) return;
+        if (!current5()) {
+          revisionState(detail, t("\u5F53\u524D\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u65B0\u6253\u5F00\u6765\u8DEF\u3002"));
+          return;
+        }
+        const selected = ++revisionSelection;
+        list2.querySelectorAll("[aria-current]").forEach((x) => x.removeAttribute("aria-current"));
+        row.setAttribute("aria-current", "true");
+        revisionDialog.dataset.selected = "true";
+        detail.classList.remove("has-conversation");
+        const choose2 = revisionButton(t("\u2190 \u9009\u62E9\u5176\u4ED6\u4FEE\u6539"), () => {
+          delete revisionDialog.dataset.selected;
+          row.focus({ preventScroll: true });
+          row.scrollIntoView({ block: "nearest" });
+        }, "revision-choose");
+        revisionState(detail, t("\u6B63\u5728\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539\u2026"));
+        detail.prepend(choose2);
+        try {
+          const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (!current5() || selected !== revisionSelection) return;
+          const r = data.revision;
+          const chosen = () => current5() && selected === revisionSelection;
+          const toolbar = el("div", "revision-toolbar"), tabs = el("div", "revision-tabs"), body2 = el("div", "revision-body"), aside = el("aside", "revision-conversation");
+          aside.setAttribute("aria-label", t("\u5386\u53F2\u5173\u8054\u5BF9\u8BDD"));
+          aside.hidden = true;
+          const controls = {};
+          const render2 = () => {
+            detail.dataset.view = revisionView;
+            Object.entries(controls).forEach(([view2, b]) => b.setAttribute("aria-pressed", String(view2 === revisionView)));
+            body2.replaceChildren();
+            if (revisionView === "diff") renderRevisionDiff(body2, data.prev_content_md, r.content_md);
+            else body2.append(revisionPreview(r.content_md));
+          };
+          for (const [view2, label2] of [["version", t("\u5F53\u65F6\u6B63\u6587")], ["diff", t("\u6539\u4E86\u54EA\u91CC")], ["conversation", t("\u76F8\u5173\u5BF9\u8BDD")]]) {
+            controls[view2] = revisionButton(label2, () => {
+              revisionView = view2;
+              render2();
+            }, view2 === "conversation" ? "revision-mobile-tab" : "");
+            tabs.append(controls[view2]);
+          }
+          controls.conversation.hidden = true;
+          const heading2 = el("div", "revision-record-heading");
+          heading2.append(el("h3", "", revisionSummary(r)), el("p", "revision-meta", revisionActor(r) + " \xB7 " + pageLabel(r) + " \xB7 " + (r.created_at || t("\u65F6\u95F4\u672A\u8BB0\u5F55")) + " \xB7 \u7B2C " + r.seq + " \u7248"));
+          const actions = el("div", "revision-record-actions");
+          actions.append(revisionButton(t("\u6062\u590D\u6B64\u7248\u672C"), () => confirmRevisionRestore(r, detail, chosen)));
+          if (state.pageList.some((p) => p.page_id === (r.page_id || "page-1"))) {
+            actions.append(revisionButton("\u56DE\u5230" + pageLabel(r), async () => {
+              try {
+                await turnNotePage("open", r.page_id || "page-1");
+                revisionDialog.close();
+              } catch (e) {
+                showToast(e.message);
+              }
+            }));
+          }
+          toolbar.append(choose2, heading2, tabs, actions);
+          detail.classList.remove("has-conversation");
+          detail.replaceChildren(toolbar, body2, aside);
+          if (revisionView === "conversation") revisionView = "version";
+          render2();
+          if (matchMedia("(max-width:540px)").matches) choose2.focus({ preventScroll: true });
+          loadRevisionConversation(r, aside, chosen, (available, kind) => {
+            controls.conversation.textContent = kind && kind !== "linked" ? t("\u9644\u8FD1\u7684\u8BA8\u8BBA") : t("\u76F8\u5173\u5BF9\u8BDD");
+            aside.hidden = !available;
+            controls.conversation.hidden = !available;
+            detail.classList.toggle("has-conversation", available);
+            if (!available) aside.replaceChildren();
+          });
+        } catch (e) {
+          if (current5() && selected === revisionSelection) {
+            revisionState(detail, t("\u8FD9\u6B21\u4FEE\u6539\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002"));
+            detail.prepend(choose2);
+            detail.append(revisionButton(t("\u91CD\u65B0\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539"), () => showRevision(rev, row)));
+          }
+        }
+      }
+      await loadPage();
+    } catch (e) {
+      if (!current5()) return;
+      revisionState(list2, "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u5386\u53F2\uFF08" + e.message + "\uFF09\u3002\u8BF7\u786E\u8BA4\u672C\u5730\u6865\u63A5\u5DF2\u8FDE\u63A5\u3002");
+      const retry2 = el("button", "revision-row", t("\u91CD\u65B0\u8BFB\u53D6"));
+      retry2.addEventListener("click", () => openRevisionHistory(blockId));
+      list2.append(retry2);
+    }
+  }
+  function bindHistory() {
+    $("#historyBtn").addEventListener("click", () => openRevisionHistory());
+    $("#revisionClose").addEventListener("click", () => revisionDialog.close());
+    $("#historyRevisions").addEventListener("click", () => showHistorySection(false));
+    $("#historyConversations").addEventListener("click", () => {
+      showHistorySection(true);
+      loadCompanionHistory();
+    });
+    $("#historyExternal").addEventListener("click", () => {
+      showHistorySection("external");
+      loadSkillHistory();
+    });
+    $("#externalHistorySearch").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadSkillHistory();
+    });
+    $("#companionHistorySearch").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadCompanionHistory();
+    });
+    revisionDialog.addEventListener("cancel", (e) => {
+      if (state.restoringRevision) e.preventDefault();
+    });
+    document.addEventListener("alongside:locale", () => {
+      if (!revisionDialog.open) return;
+      showHistorySection(historySectionState);
+      if (historySectionState === false) openRevisionHistory();
+      else if (historySectionState === true) loadCompanionHistory();
+      else loadSkillHistory();
+    });
+    revisionDialog.addEventListener("close", () => {
+      ++companionHistoryRequest;
+      ++revisionRequest;
+      ++revisionSelection;
+      $("#historyBtn").focus({ preventScroll: true });
+      if (revisionReturn) {
+        $(".page").scrollTop = revisionReturn.page;
+        bThread.scrollTop = revisionReturn.chat;
+      }
+    });
+  }
+  function showHistorySection(conversations) {
+    const external = conversations === "external";
+    conversations = conversations === true;
+    historySectionState = conversations ? true : external ? "external" : false;
+    $("#externalHistory").hidden = !external;
+    $("#historyExternal").setAttribute("aria-pressed", String(external));
+    $(".revision-layout").hidden = conversations || external;
+    $("#companionHistory").hidden = !conversations;
+    $(".revision-foot").textContent = external ? t("\u6BCF\u4F4D\u966A\u4F34\u8005\u7684\u5DE5\u5177\u7ECF\u5386\u5404\u81EA\u4FDD\u7559\u3002\u547D\u4EE4\u8F93\u51FA\u4E0D\u7B49\u4E8E\u7528\u6237\u610F\u613F\uFF1B\u5916\u90E8\u64CD\u4F5C\u7ED3\u679C\u4EE5\u5B9E\u9645\u670D\u52A1\u4E3A\u51C6\u3002") : conversations ? t("\u8FD9\u4E9B\u662F\u5F53\u65F6\u7559\u4E0B\u7684\u539F\u8BDD\u3002\u966A\u4F34\u8005\u4F1A\u6309\u9700\u67E5\u9605\uFF0C\u4E0D\u628A\u6BCF\u6BB5\u7ECF\u5386\u90FD\u5F53\u6210\u4F60\u73B0\u5728\u7684\u60F3\u6CD5\u3002") : t("\u8FD9\u91CC\u53EA\u662F\u56DE\u770B\uFF0C\u4E0D\u4F1A\u6539\u53D8\u6B63\u5728\u5199\u7684\u5185\u5BB9\u3002\u9700\u8981\u627E\u56DE\u65E7\u5185\u5BB9\u65F6\uFF0C\u518D\u9009\u62E9\u300C\u6062\u590D\u6B64\u7248\u672C\u300D\u3002");
+    $("#historyRevisions").setAttribute("aria-pressed", String(!conversations && !external));
+    $("#historyConversations").setAttribute("aria-pressed", String(conversations));
+    if (!conversations) ++companionHistoryRequest;
+  }
+  async function loadCompanionHistory() {
+    const seq = ++companionHistoryRequest, scope = workspaceScope.capture(), rows = $("#companionHistoryRows");
+    const current5 = () => seq === companionHistoryRequest && scope.current() && revisionDialog.open;
+    const q = $("#companionHistoryQuery").value.trim();
+    rows.replaceChildren(el("p", "revision-state", t("\u6B63\u5728\u8BFB\u53D6\u76F8\u5904\u8BB0\u5F55\u2026")));
+    async function page2(before) {
+      const data = await recallCompanion({ q, before });
+      if (!current5()) return;
+      if (!before) rows.replaceChildren();
+      if (!data.messages.length && !before) rows.append(el("p", "revision-state", q ? t("\u6CA1\u6709\u627E\u5230\u8FD9\u6BB5\u8BDD\uFF0C\u8BD5\u8BD5\u66F4\u77ED\u7684\u5173\u952E\u8BCD\u3002") : t("\u76F8\u5904\u4ECE\u7B2C\u4E00\u53E5\u8BDD\u5F00\u59CB\u3002\u804A\u5929\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u6362\u9875\u4E5F\u4E0D\u4F1A\u4E22\u3002")));
+      for (const m of data.messages) {
+        const card = el("article", "revision-message");
+        card.append(el("b", "", (m.role === "user" ? "\u4F60" : m.companion_name || "\u5F53\u65F6\u7684\u966A\u4F34\u8005") + " \xB7 " + m.created_at + " \xB7 #" + m.id));
+        const body2 = el("p", "", m.role === "assistant" ? import_alongside_history5.default.cleanAssistantTimeMetadata(m.text) : m.text);
+        card.append(body2);
+        if (m.offset || m.next != null) {
+          let offset = 0;
+          const more = revisionButton(t("\u9605\u8BFB\u539F\u8BDD"), async () => {
+            more.disabled = true;
+            try {
+              const detail = await recallCompanion({ id: m.id, offset });
+              if (!current5()) return;
+              const source2 = detail.messages[0];
+              if (!source2) throw new Error("\u672A\u627E\u5230\u8FD9\u6761\u8BB0\u5F55");
+              if (!offset) body2.textContent = source2.text;
+              else body2.textContent += source2.text;
+              offset = source2.next;
+              more.textContent = t("\u7EE7\u7EED\u9605\u8BFB");
+              more.hidden = offset == null;
+            } catch (e) {
+              if (current5()) showToast(e.message);
+            } finally {
+              more.disabled = false;
+            }
+          });
+          card.append(more);
+        }
+        rows.append(card);
+      }
+      if (data.more) {
+        const more = revisionButton(t("\u66F4\u65E9\u7684\u76F8\u5904\u8BB0\u5F55"), async () => {
+          more.disabled = true;
+          try {
+            await page2(data.next_cursor);
+            if (current5()) more.remove();
+          } catch (e) {
+            if (current5()) {
+              more.disabled = false;
+              showToast(e.message);
+            }
+          }
+        });
+        rows.append(more);
+      }
+    }
+    try {
+      await page2();
+    } catch (e) {
+      if (current5()) {
+        rows.replaceChildren(el("p", "revision-state", e.message));
+        rows.append(revisionButton(t("\u91CD\u65B0\u8BFB\u53D6"), loadCompanionHistory));
+      }
+    }
+  }
+  var import_alongside_history5, pageLabel, revisionDialog, revisionRequest, revisionSelection, revisionView, revisionReturn, revisionActor, revisionSummary, companionHistoryRequest, historySectionState;
+  var init_history = __esm({
+    "src/host/history.js"() {
+      import_alongside_history5 = __toESM(require_alongside_history());
+      init_skills();
+      init_bridge();
+      init_dom();
+      init_i18n();
+      init_proposals();
+      init_revisions();
+      init_selection();
+      init_state();
+      init_workspace();
+      init_note_pages();
+      init_companion_memory();
+      pageLabel = (r) => {
+        const pid = r.page_id || "page-1", p = state.pageList.find((x) => x.page_id === pid);
+        return p ? "\u7B2C " + p.position + " \u9875" : pid === "page-1" ? t("\u7B2C 1 \u9875") : t("\u5DF2\u5220\u9664\u7684\u9875");
+      };
+      revisionDialog = $("#revisionDialog");
+      revisionRequest = 0;
+      revisionSelection = 0;
+      revisionView = "version";
+      revisionReturn = null;
+      revisionActor = (r) => r.origin === "agent" ? t("\u5E76\u80A9 AI") : r.origin === "user" ? t("\u4F60") : t("\u7CFB\u7EDF");
+      revisionSummary = (r) => r.source_message_id ? t("\u6536\u5F55\u4E86\u5E76\u80A9\u7684\u56DE\u590D") : r.restored_from ? t("\u6062\u590D\u4E86\u4E4B\u524D\u7684\u7248\u672C") : r.summary === "\u624B\u52A8\u7F16\u8F91" ? t("\u4FEE\u6539\u4E86\u6B63\u6587") : r.summary || t("\u66F4\u65B0\u4E86\u7B14\u8BB0");
+      companionHistoryRequest = 0;
+      historySectionState = false;
+      if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+        get revisionDialog() {
+          return revisionDialog;
+        },
+        get renderRevisionDiff() {
+          return renderRevisionDiff;
+        },
+        openRevisionHistory
+      });
+    }
+  });
+
+  // src/host/backlinks.css
+  var init_backlinks = __esm({
+    "src/host/backlinks.css"() {
+    }
+  });
+
+  // src/host/backlinks.js
+  async function request6(path, body2) {
+    const r = await apiFetch(path, body2 ? { method: "POST", body: JSON.stringify(body2) } : void 0);
+    const d = await r.json();
+    if (!r.ok) throw Error(d.error || "\u94FE\u63A5\u8BFB\u53D6\u5931\u8D25");
+    return d;
+  }
+  async function openPage(p) {
+    if (busy2()) {
+      showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
+      return;
+    }
+    try {
+      if (p.note_uid === state.noteUid) await turnNotePage("open", p.page_id);
+      else {
+        const msg = await toolLoadNote(p.note_uid, p.page_id);
+        if (!msg.startsWith("\u300A")) throw Error(msg);
+      }
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+  function linkRows(host, rows) {
+    for (const p of rows) {
+      if (p.missing || p.ambiguous) {
+        host.append(el("span", "bl-missing", (p.legacy || "\u76EE\u6807\u9875") + (p.ambiguous ? "\uFF08\u540C\u540D\u7B14\u8BB0\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\uFF09" : "\uFF08\u5DF2\u5220\u9664\u6216\u4E0D\u53EF\u8BBF\u95EE\uFF09")));
+        continue;
+      }
+      const b = el("button", "bl-item", label(p));
+      b.type = "button";
+      b.onclick = () => openPage(p);
+      host.append(b);
+    }
+  }
+  async function refreshBacklinks(generation) {
+    const panel = $("#backlinks");
+    if (!panel) return;
+    if (generation == null) generation = refreshBacklinks._generation = (refreshBacklinks._generation || 0) + 1;
+    const scope = workspaceScope.capture({ lane: "backlinks" }), who = bridgeToken();
+    const head = el("div", "bl-heading");
+    head.append(el("strong", "", t("\u672C\u9875\u53CC\u5411\u94FE\u63A5")));
+    const add = el("button", "bl-add", t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"));
+    add.type = "button";
+    add.onclick = () => openPicker(capture2());
+    head.append(add);
+    panel.replaceChildren(head);
+    const hint = el("p", "bl-hint", t("\u5728\u6B63\u6587\u53F3\u952E\u9009\u62E9\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\uFF0C\u6216\u70B9\u8FD9\u91CC\u9009\u62E9\u76EE\u6807\u9875\u3002"));
+    panel.append(hint);
+    if (!state.noteId) return;
+    try {
+      const d = await request6("/api/page-links", { note_uid: state.noteUid, page_id: state.pageId, markdown: noteToMarkdown() });
+      if (!scope.current() || who !== bridgeToken() || generation !== refreshBacklinks._generation) return;
+      for (const [title, rows] of [[t("\u94FE\u63A5\u5230 \u2192"), d.outgoing], [t("\u2190 \u5F15\u7528\u672C\u9875\u7684\u9875\u9762"), d.incoming]]) {
+        if (!rows.length) continue;
+        panel.append(el("div", "bl-head", title));
+        const list2 = el("div", "bl-list");
+        linkRows(list2, rows);
+        panel.append(list2);
+      }
+      if (d.outgoing.length || d.incoming.length) hint.remove();
+    } catch {
+      if (scope.current()) hint.textContent = t("\u5728\u6B63\u6587\u53F3\u952E\u6216\u70B9\u51FB\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\u5173\u8054\u9875\u9762\u3002\u94FE\u63A5\u5217\u8868\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002");
+    }
+  }
+  function capture2(x, y) {
+    if (busy2()) return null;
+    const selection = window.__alongsidePM?.pmCaptureLinkSelection(x, y);
+    if (!selection) return null;
+    return { selection, view: window.pmView, doc: window.pmView.state.doc, scope: workspaceScope.capture({ revision: true }), who: bridgeToken() };
+  }
+  function current3(s) {
+    return s && s.scope.current() && s.who === bridgeToken() && s.view === window.pmView && s.doc === window.pmView?.state.doc && !busy2();
+  }
+  async function openPicker(snapshot2) {
+    if (!current3(snapshot2)) {
+      showToast(t("\u8BF7\u5148\u5728\u6B63\u6587\u7684\u4E00\u6BB5\u6587\u5B57\u4E2D\u653E\u7F6E\u5149\u6807\u6216\u9009\u4E2D\u6587\u5B57\uFF0C\u518D\u63D2\u5165\u94FE\u63A5\u3002"));
+      return;
+    }
+    if (document.querySelector(".page-link-dialog")) return;
+    const d = el("dialog", "page-link-dialog");
+    d.setAttribute("aria-labelledby", "pageLinkHeading");
+    const head = el("header", "");
+    const title = el("h2", "", t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5"));
+    title.id = "pageLinkHeading";
+    const close = el("button", "", t("\u53D6\u6D88"));
+    close.type = "button";
+    head.append(title, close);
+    d.append(head);
+    d.append(el("p", "bl-hint", t("\u9009\u62E9\u8981\u94FE\u63A5\u5230\u7684\u9875\u9762\u3002\u5BF9\u65B9\u9875\u9762\u4F1A\u81EA\u52A8\u663E\u793A\u5BF9\u672C\u9875\u7684\u53CD\u5411\u5F15\u7528\u3002")));
+    const textLabel = el("label", "", t("\u94FE\u63A5\u6587\u5B57"));
+    textLabel.htmlFor = "pageLinkText";
+    const text2 = el("input", "");
+    text2.id = "pageLinkText";
+    text2.maxLength = 2e3;
+    text2.value = snapshot2.selection.text;
+    text2.placeholder = t("\u672A\u9009\u4E2D\u6587\u5B57\u65F6\uFF0C\u4F7F\u7528\u76EE\u6807\u9875\u6807\u9898");
+    d.append(textLabel, text2);
+    const tabs = el("div", "page-link-tabs");
+    let mode = "same";
+    const same = el("button", "", t("\u5F53\u524D\u7B14\u8BB0")), shelfTab = el("button", "", t("\u5F53\u524D\u4E66\u67B6")), all = el("button", "", t("\u5168\u90E8\u4E66\u67B6"));
+    same.type = shelfTab.type = all.type = "button";
+    tabs.append(same, shelfTab, all);
+    d.append(tabs);
+    const searchLabel = el("label", "", t("\u67E5\u627E\u4E66\u67B6\u3001\u7B14\u8BB0\u6216\u9875\u9762"));
+    searchLabel.htmlFor = "pageLinkSearch";
+    const search = el("input", "");
+    search.type = "search";
+    search.id = "pageLinkSearch";
+    search.placeholder = t("\u8F93\u5165\u4E66\u67B6\u3001\u7B14\u8BB0\u540D\u6216\u9875\u6807\u9898");
+    d.append(searchLabel, search);
+    const status2 = el("p", "bl-hint", ""), results = el("div", "page-link-results");
+    status2.setAttribute("role", "status");
+    d.append(status2, results);
+    let serial3 = 0, timer2 = 0, closed = false, inserting = false;
+    const finish = () => {
+      closed = true;
+      serial3++;
+      clearTimeout(timer2);
+      d.close();
+      d.remove();
+    };
+    close.onclick = finish;
+    d.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      finish();
+    });
+    document.body.append(d);
+    d.showModal();
+    search.focus();
+    async function choose2(p) {
+      if (inserting) return;
+      if (!current3(snapshot2)) {
+        status2.textContent = t("\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002");
+        return;
+      }
+      inserting = true;
+      try {
+        await request6("/api/notes/get", { note_uid: p.note_uid, page_id: p.page_id });
+        if (closed || !current3(snapshot2)) return;
+        const value = text2.value.trim() || p.title || "\u672A\u547D\u540D\u9875";
+        if (!window.__alongsidePM.pmInsertPageLink(snapshot2.selection, pageHref(p.note_uid, p.page_id), value)) throw Error("\u65E0\u6CD5\u5728\u6B64\u5904\u63D2\u5165\u94FE\u63A5\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6B63\u6587\u4F4D\u7F6E\u3002");
+        finish();
+        const saved = await toolSaveNote(null, true);
+        if (!/^已(保存|更新)/.test(saved)) showToast("\u94FE\u63A5\u5DF2\u63D2\u5165\uFF0C" + saved);
+        else showToast(t("\u53CC\u5411\u94FE\u63A5\u5DF2\u63D2\u5165\u5E76\u4FDD\u5B58\u3002"));
+        refreshBacklinks();
+      } catch (e) {
+        status2.textContent = e.message;
+      } finally {
+        inserting = false;
+      }
+    }
+    async function load(offset = 0) {
+      const id = ++serial3;
+      status2.textContent = t("\u6B63\u5728\u67E5\u627E\u9875\u9762\u2026");
+      if (!offset) results.replaceChildren();
+      same.setAttribute("aria-pressed", String(mode === "same"));
+      shelfTab.setAttribute("aria-pressed", String(mode === "shelf"));
+      all.setAttribute("aria-pressed", String(mode === "all"));
+      try {
+        const data = await request6("/api/page-links/targets?" + new URLSearchParams({ note_uid: state.noteUid, scope: mode, ...mode === "shelf" && state.bookshelfUid ? { bookshelf_uid: state.bookshelfUid } : {}, q: search.value, offset }));
+        if (closed || id !== serial3) return;
+        status2.textContent = data.targets.length ? t("\u70B9\u51FB\u4E00\u9879\u63D2\u5165\u94FE\u63A5\u3002") : t("\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u4E66\u67B6\u8303\u56F4\u3002");
+        let lastShelf = null;
+        for (const p of data.targets) {
+          const group = shelfName(p) + " \xB7 " + (p.agent_name || t("\u672A\u547D\u540D\u89D2\u8272"));
+          if (group !== lastShelf) {
+            lastShelf = group;
+            results.append(el("div", "page-link-shelf", group));
+          }
+          const b = el("button", "page-link-result");
+          b.type = "button";
+          b.append(el("strong", "", p.title), el("small", "", p.note_title + " \xB7 \u7B2C " + p.position + " \u9875" + (p.note_uid === state.noteUid && p.page_id === state.pageId ? " \xB7 \u5F53\u524D\u9875" : "")));
+          b.onclick = () => choose2(p);
+          results.append(b);
+        }
+        if (data.more) {
+          const more = el("button", "bl-add", t("\u663E\u793A\u66F4\u591A"));
+          more.type = "button";
+          more.onclick = () => {
+            more.remove();
+            load(offset + 100);
+          };
+          results.append(more);
+        }
+      } catch (e) {
+        if (!closed && id === serial3) status2.textContent = e.message;
+      }
+    }
+    same.onclick = () => {
+      mode = "same";
+      load();
+    };
+    shelfTab.onclick = () => {
+      mode = "shelf";
+      load();
+    };
+    all.onclick = () => {
+      mode = "all";
+      load();
+    };
+    search.oninput = () => {
+      serial3++;
+      clearTimeout(timer2);
+      timer2 = setTimeout(() => load(), 160);
+    };
+    if (!state.noteId) {
+      const saved = await toolSaveNote(null, true);
+      if (closed) return;
+      if (!/^已(保存|更新)/.test(saved)) {
+        status2.textContent = saved;
+        return;
+      }
+    }
+    load();
+  }
+  function captureMenu(x, y) {
+    if (!inWorkspace(document.elementFromPoint(x, y))) return null;
+    const media = window.__alongsidePM?.pmCaptureMediaAt?.(x, y);
+    if (media) {
+      const token3 = createClientId();
+      menuSnapshot = { token: token3, media };
+      return token3;
+    }
+    const snapshot2 = capture2(x, y);
+    if (!snapshot2) return null;
+    const token2 = createClientId();
+    menuSnapshot = { token: token2, snapshot: snapshot2 };
+    return token2;
+  }
+  function runMenu(token2) {
+    const m = menuSnapshot;
+    menuSnapshot = null;
+    if (m?.token === token2 && m.snapshot) openPicker(m.snapshot);
+  }
+  function mediaMenu(e, token2) {
+    e.preventDefault();
+    const m = menuSnapshot;
+    document.querySelector(".page-link-context")?.remove();
+    const media = m?.token === token2 && m.media;
+    if (!media) return;
+    const menu = el("div", "page-link-context");
+    menu.setAttribute("role", "menu");
+    const dismiss = () => {
+      menu.remove();
+      document.removeEventListener("pointerdown", outside, true);
+    };
+    const outside = (ev) => {
+      if (!menu.contains(ev.target)) dismiss();
+    };
+    const add = (name50, action2) => {
+      const b = el("button", "", name50);
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.onclick = () => {
+        dismiss();
+        action2();
+      };
+      menu.append(b);
+    };
+    const blk = () => window.__alongsideBN.getBlock(media.blockId);
+    add(t("\u67E5\u770B\u8FD9\u6BB5\u7684\u6765\u8DEF"), () => openRevisionHistory(media.blockId));
+    const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
+    const label2 = t(labelMap[media.blockType] || "\u5A92\u4F53");
+    const writeClip = async (text2) => {
+      try {
+        await navigator.clipboard.writeText(text2);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    add(t("\u590D\u5236") + " " + label2, async () => {
+      const b = blk();
+      if (!b) return;
+      const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
+      if (!await writeClip(md2)) showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
+    });
+    add(t("\u526A\u5207") + " " + label2, async () => {
+      const b = blk();
+      if (!b) return;
+      const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
+      const okWrite = await writeClip(md2);
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        updateWatch();
+        saveAll();
+        if (!okWrite) showToast(t("\u5757\u5DF2\u79FB\u9664\uFF1B\u526A\u8D34\u677F\u5199\u5165\u5931\u8D25\uFF0CURL \u5DF2\u5728\u63D0\u793A\u91CC\u3002") + " " + b.props.url);
+      }
+    });
+    add(t("\u4E0A\u79FB"), () => {
+      const b = blk();
+      if (!b) return;
+      const doc = window.__alongsideBN.getDocument();
+      const i = doc.findIndex((x) => x.id === media.blockId);
+      if (i <= 0) {
+        showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
+        return;
+      }
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        window.__alongsideBN.insertBlocks([b], doc[Math.max(0, i - 2)] || doc[0], "after");
+        updateWatch();
+        saveAll();
+      }
+    });
+    add(t("\u4E0B\u79FB"), () => {
+      const b = blk();
+      if (!b) return;
+      const doc = window.__alongsideBN.getDocument();
+      const i = doc.findIndex((x) => x.id === media.blockId);
+      if (i < 0 || i >= doc.length - 1) {
+        showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
+        return;
+      }
+      window.__alongsideBN.insertBlocks([b], doc[i + 1], "after");
+      window.__alongsideBN.deleteBlock(media.blockId);
+      updateWatch();
+      saveAll();
+    });
+    add(t("\u5220\u9664"), () => {
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        updateWatch();
+        saveAll();
+      }
+    });
+    menu.onkeydown = (ev) => {
+      if (ev.key === "Escape") {
+        dismiss();
+        window.pmView?.focus();
+      }
+      if (["ArrowDown", "ArrowUp"].includes(ev.key)) {
+        ev.preventDefault();
+        const buttons = [...menu.querySelectorAll("button")], i = buttons.indexOf(document.activeElement);
+        buttons[(i + (ev.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length].focus();
+      }
+    };
+    document.body.append(menu);
+    menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) + "px";
+    menu.firstChild.focus();
+    document.addEventListener("pointerdown", outside, true);
+  }
+  function browserMenu(e, token2) {
+    e.preventDefault();
+    const snapshot2 = menuSnapshot?.snapshot;
+    document.querySelector(".page-link-context")?.remove();
+    const menu = el("div", "page-link-context");
+    menu.setAttribute("role", "menu");
+    const dismiss = () => {
+      menu.remove();
+      document.removeEventListener("pointerdown", outside, true);
+    };
+    const outside = (e2) => {
+      if (!menu.contains(e2.target)) dismiss();
+    };
+    const add = (name50, action2) => {
+      const b = el("button", "", name50);
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.onclick = () => {
+        dismiss();
+        action2();
+      };
+      menu.append(b);
+    };
+    const blockId = inWorkspace(document.elementFromPoint(e.clientX, e.clientY)) ? document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-id]")?.getAttribute("data-id") : null;
+    if (blockId) add(t("\u67E5\u770B\u8FD9\u6BB5\u7684\u6765\u8DEF"), () => openRevisionHistory(blockId));
+    add(t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"), () => runMenu(token2));
+    for (const [name50, command] of [[t("\u590D\u5236"), "copy"], [t("\u526A\u5207"), "cut"], [t("\u7C98\u8D34"), "paste"], [t("\u5168\u9009"), "selectAll"]]) add(name50, async () => {
+      if (!current3(snapshot2)) {
+        showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
+        return;
+      }
+      window.pmView?.focus();
+      try {
+        if (document.execCommand(command)) return;
+        if (command === "paste" && navigator.clipboard?.readText) {
+          const value = await navigator.clipboard.readText();
+          if (value && current3(snapshot2)) document.execCommand("insertText", false, value);
+          return;
+        }
+      } catch {
+      }
+      showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
+    });
+    menu.onkeydown = (e2) => {
+      if (e2.key === "Escape") {
+        dismiss();
+        window.pmView?.focus();
+      }
+      if (["ArrowDown", "ArrowUp"].includes(e2.key)) {
+        e2.preventDefault();
+        const buttons = [...menu.querySelectorAll("button")], i = buttons.indexOf(document.activeElement);
+        buttons[(i + (e2.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length].focus();
+      }
+    };
+    document.body.append(menu);
+    menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) + "px";
+    menu.firstChild.focus();
+    document.addEventListener("pointerdown", outside, true);
+  }
+  function bindBacklinks() {
+    window.__alongsidePageLinksMenu = { capture: captureMenu, run: runMenu };
+    window.__alongsideMediaMenu = {
+      capture: (x, y) => {
+        try {
+          const media = window.__alongsidePM?.pmCaptureMediaAt?.(x, y);
+          if (!media) return null;
+          const token2 = createClientId();
+          menuSnapshot = { token: token2, media };
+          return token2;
+        } catch {
+          return null;
+        }
+      },
+      run: (token2, action2) => {
+        const m = menuSnapshot;
+        if (!m || m.token !== token2 || !m.media) return;
+        if (!["copy", "cut", "up", "down", "delete"].includes(action2)) return;
+        const blk = () => window.__alongsideBN.getBlock(m.media.blockId);
+        const b = blk();
+        if (!b) return;
+        const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
+        const label2 = labelMap[m.media.blockType] || "\u5A92\u4F53";
+        const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
+        const doc = window.__alongsideBN.getDocument();
+        const i = doc.findIndex((x) => x.id === m.media.blockId);
+        if (action2 === "copy") {
+          navigator.clipboard.writeText(md2).catch(() => showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002")));
+          return;
+        }
+        if (action2 === "cut") {
+          navigator.clipboard.writeText(md2).catch(() => {
+          });
+          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
+            updateWatch();
+            saveAll();
+          }
+          return;
+        }
+        if (action2 === "up") {
+          if (i <= 0) {
+            showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
+            return;
+          }
+          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
+            window.__alongsideBN.insertBlocks([b], doc[Math.max(0, i - 2)] || doc[0], "after");
+            updateWatch();
+            saveAll();
+          }
+          return;
+        }
+        if (action2 === "down") {
+          if (i < 0 || i >= doc.length - 1) {
+            showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
+            return;
+          }
+          window.__alongsideBN.insertBlocks([b], doc[i + 1], "after");
+          window.__alongsideBN.deleteBlock(m.media.blockId);
+          updateWatch();
+          saveAll();
+          return;
+        }
+        if (action2 === "delete") {
+          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
+            updateWatch();
+            saveAll();
+          }
+        }
+      }
+    };
+    document.addEventListener("contextmenu", (e) => {
+      if (window.alongsideDesktop?.selectionMenu || e.pointerType === "touch") return;
+      const token2 = captureMenu(e.clientX, e.clientY);
+      if (!token2) return;
+      if (menuSnapshot?.media) mediaMenu(e, token2);
+      else browserMenu(e, token2);
+    });
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("a[href]");
+      if (!a || !inWorkspace(a)) return;
+      const p = parsePageHref(a.getAttribute("href"));
+      if (!p) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openPage(p);
+    }, true);
+    document.addEventListener("alongside:page", () => refreshBacklinks());
+    document.addEventListener("alongside:locale", () => refreshBacklinks());
+  }
+  var import_alongside_page_links, pageHref, parsePageHref, busy2, shelfName, label, menuSnapshot;
+  var init_backlinks2 = __esm({
+    "src/host/backlinks.js"() {
+      import_alongside_page_links = __toESM(require_alongside_page_links());
+      init_bridge();
+      init_dom();
+      init_i18n();
+      init_notes();
+      init_note_pages();
+      init_state();
+      init_workspace();
+      init_proposals();
+      init_history();
+      init_backlinks();
+      ({ pageHref, parsePageHref } = import_alongside_page_links.default);
+      busy2 = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
+      shelfName = (p) => p.bookshelf_title || t("\u672A\u5F52\u6863\u4E66\u67B6");
+      label = (p) => shelfName(p) + " / " + p.note_title + " \xB7 \u7B2C " + p.position + " \u9875 \xB7 " + p.title;
+      menuSnapshot = null;
+      if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({ get refreshBacklinks() {
+        return refreshBacklinks;
+      } });
+    }
+  });
+
   // src/host/workspace.js
   function deriveNoteName() {
     const t2 = window.__alongsidePM && window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : null;
@@ -25471,7 +26085,7 @@ ${d.content || ""}` };
     message.insertBefore(acts, message.querySelector(".b-time"));
   }
   function addAIMsg({ quote, body: body2, actions, skipLog, time, meta, silent = false, sourceId }) {
-    body2 = import_alongside_history5.default.cleanAssistantTimeMetadata(body2);
+    body2 = import_alongside_history6.default.cleanAssistantTimeMetadata(body2);
     const quotePage = meta?.page_id || state.pageId;
     if (quote) {
       const q = el("div", "b-quote", firstChars(quote, 46));
@@ -25651,12 +26265,12 @@ ${d.content || ""}` };
       }
     };
   }
-  var import_alongside_history5;
+  var import_alongside_history6;
   var init_messages = __esm({
     "src/host/messages.js"() {
       init_turn_controls();
       init_i18n();
-      import_alongside_history5 = __toESM(require_alongside_history());
+      import_alongside_history6 = __toESM(require_alongside_history());
       init_dom();
       init_proposals();
       init_revisions();
@@ -25719,7 +26333,7 @@ ${d.content || ""}` };
       session: payload.session || state.session,
       role,
       quote: payload.quote || null,
-      text: role === "assistant" ? import_alongside_history6.default.cleanAssistantTimeMetadata(payload.text) : payload.text || "",
+      text: role === "assistant" ? import_alongside_history7.default.cleanAssistantTimeMetadata(payload.text) : payload.text || "",
       turn_id: payload.turn_id === void 0 ? state.activeTurn || null : payload.turn_id,
       request_id: payload.request_id === void 0 ? state.activeRequest || null : payload.request_id,
       tool_call_id: payload.tool_call_id || null,
@@ -25809,11 +26423,11 @@ ${d.content || ""}` };
       return false;
     }
   }
-  var import_alongside_history6, sessionPointerChain, historyRestoreRequest;
+  var import_alongside_history7, sessionPointerChain, historyRestoreRequest;
   var init_sessions = __esm({
     "src/host/sessions.js"() {
       init_turn_controls();
-      import_alongside_history6 = __toESM(require_alongside_history());
+      import_alongside_history7 = __toESM(require_alongside_history());
       init_identity();
       init_bridge();
       init_dom();
@@ -27409,561 +28023,8 @@ ${d.content || ""}` };
     }
   });
 
-  // src/host/history.js
-  var import_alongside_history7 = __toESM(require_alongside_history());
-  init_skills();
-  init_bridge();
-  init_dom();
-  init_i18n();
-  init_proposals();
-  init_revisions();
-  init_selection();
-  init_state();
-  init_workspace();
-  init_note_pages();
-  init_companion_memory();
-  var pageLabel = (r) => {
-    const pid = r.page_id || "page-1", p = state.pageList.find((x) => x.page_id === pid);
-    return p ? "\u7B2C " + p.position + " \u9875" : pid === "page-1" ? t("\u7B2C 1 \u9875") : t("\u5DF2\u5220\u9664\u7684\u9875");
-  };
-  var revisionDialog = $("#revisionDialog");
-  var revisionRequest = 0;
-  var revisionSelection = 0;
-  var revisionView = "version";
-  var revisionReturn = null;
-  var revisionActor = (r) => r.origin === "agent" ? t("\u5E76\u80A9 AI") : r.origin === "user" ? t("\u4F60") : t("\u7CFB\u7EDF");
-  var revisionSummary = (r) => r.source_message_id ? t("\u6536\u5F55\u4E86\u5E76\u80A9\u7684\u56DE\u590D") : r.restored_from ? t("\u6062\u590D\u4E86\u4E4B\u524D\u7684\u7248\u672C") : r.summary === "\u624B\u52A8\u7F16\u8F91" ? t("\u4FEE\u6539\u4E86\u6B63\u6587") : r.summary || t("\u66F4\u65B0\u4E86\u7B14\u8BB0");
-  function revisionState(target, message) {
-    target.replaceChildren(el("p", "revision-state", message));
-  }
-  function revisionButton(label2, callback, cls = "") {
-    const b = el("button", "revision-action " + cls, label2);
-    b.type = "button";
-    b.addEventListener("click", callback);
-    return b;
-  }
-  function revisionPreview(md2) {
-    const template = document.createElement("template");
-    template.innerHTML = mdToNoteHTMLSafe(String(md2 || ""));
-    template.content.querySelectorAll("p.h,p.h2,p.h3,p.h4,p.h5,p.h6").forEach((n) => {
-      const level = n.className === "h" ? 1 : Number(n.className.slice(1));
-      const heading2 = document.createElement("h" + level);
-      heading2.append(...n.childNodes);
-      n.replaceWith(heading2);
-    });
-    template.content.querySelectorAll("button").forEach((n) => n.remove());
-    template.content.querySelectorAll("[contenteditable]").forEach((n) => n.removeAttribute("contenteditable"));
-    template.content.querySelectorAll("input").forEach((n) => n.disabled = true);
-    template.content.querySelectorAll("img").forEach((n) => {
-      const link2 = el("a", "", n.alt || t("\u67E5\u770B\u5386\u53F2\u56FE\u7247"));
-      link2.href = n.getAttribute("src");
-      link2.target = "_blank";
-      link2.rel = "noopener noreferrer";
-      n.replaceWith(link2);
-    });
-    const article = el("article", "revision-preview");
-    article.append(template.content);
-    return article;
-  }
-  function renderHistoryMessage(m, sourceId) {
-    if (m.role === "assistant") m = { ...m, text: import_alongside_history7.default.cleanAssistantTimeMetadata(m.text) };
-    const box = el("div", "revision-message" + (m.id === sourceId ? " is-source" : ""));
-    box.dataset.messageId = m.id;
-    box.append(el("b", "", (m.role === "user" ? "\u4F60" : "\u5E76\u80A9") + (m.id === sourceId ? " \xB7 \u6536\u5F55\u6765\u6E90" : "") + " \xB7 " + (m.created_at || "")));
-    if (m.quote) box.append(el("blockquote", "", m.quote));
-    const body2 = el("p", "", m.text.length > 1200 ? m.text.slice(0, 1200) + "\u2026" : m.text);
-    box.append(body2);
-    if (m.text.length > 1200) {
-      let expanded = false;
-      const toggle = revisionButton(t("\u5C55\u5F00\u5B8C\u6574\u6D88\u606F"), () => {
-        expanded = !expanded;
-        body2.textContent = expanded ? m.text : m.text.slice(0, 1200) + "\u2026";
-        toggle.textContent = expanded ? t("\u6536\u8D77\u6D88\u606F") : t("\u5C55\u5F00\u5B8C\u6574\u6D88\u606F");
-      });
-      box.append(toggle);
-    }
-    return box;
-  }
-  async function loadRevisionConversation(r, aside, current5, onAvailable) {
-    revisionState(aside, t("\u6B63\u5728\u8BFB\u53D6\u5173\u8054\u5BF9\u8BDD\u2026"));
-    const base2 = "/api/note-revisions/conversation?id=" + r.id + "&note_uid=" + encodeURIComponent(r.note_uid);
-    const get = async (direction = "turn", cursor = 0) => {
-      const res = await apiFetch(base2 + "&direction=" + direction + "&cursor=" + cursor);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.json();
-    };
-    try {
-      const data = await get();
-      if (!current5()) return;
-      aside.replaceChildren();
-      if (!data.messages?.length) {
-        onAvailable(false);
-        return;
-      }
-      onAvailable(true, data.kind);
-      aside.append(el("h3", "", data.kind === "linked" ? t("\u5F53\u65F6\u7684\u5BF9\u8BDD") : t("\u9644\u8FD1\u7684\u8BA8\u8BBA")));
-      if (data.kind !== "linked") aside.append(el("p", "revision-meta", t("\u6309\u8BB0\u5F55\u65F6\u95F4\u67E5\u627E\uFF0C\u4E0D\u4EE3\u8868\u8FD9\u6B21\u4FEE\u6539\u7531\u5BF9\u8BDD\u5F15\u53D1\u3002")));
-      const thread = el("div", "");
-      aside.append(thread);
-      data.messages.forEach((m) => thread.append(renderHistoryMessage(m, data.source_message_id)));
-      const addMore = (target, direction, cursor) => {
-        const more = revisionButton(direction === "before" ? t("\u66F4\u65E9\u7684\u8BA8\u8BBA") : t("\u7EE7\u7EED\u67E5\u770B"), async () => {
-          more.disabled = true;
-          try {
-            const page2 = await get(direction, cursor);
-            if (!current5()) return;
-            const fragment = document.createDocumentFragment();
-            page2.messages.forEach((m) => fragment.append(renderHistoryMessage(m, data.source_message_id)));
-            if (direction === "before") target.prepend(fragment);
-            else target.append(fragment);
-            more.remove();
-            if (page2.more) addMore(target, direction, page2.next_cursor);
-          } catch (e) {
-            if (current5()) {
-              more.disabled = false;
-              more.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5");
-            }
-          }
-        });
-        target.append(more);
-      };
-      if (data.more) addMore(thread, data.kind === "linked" ? "turn" : "before", data.next_cursor);
-      let surrounding = null, expanded = false;
-      const toggleSurrounding = () => {
-        expanded = !expanded;
-        surrounding.forEach((section) => section.hidden = !expanded);
-        around.textContent = expanded ? t("\u6536\u8D77\u524D\u540E\u8BA8\u8BBA") : t("\u67E5\u770B\u524D\u540E\u8BA8\u8BBA");
-        around.setAttribute("aria-expanded", String(expanded));
-      };
-      const around = revisionButton(t("\u67E5\u770B\u524D\u540E\u8BA8\u8BBA"), async () => {
-        if (surrounding) {
-          toggleSurrounding();
-          return;
-        }
-        around.disabled = true;
-        try {
-          const [before, after] = await Promise.all([get("before", data.before_cursor), get("after", data.after_cursor)]);
-          if (!current5()) return;
-          const previous = el("div", ""), next = el("div", "");
-          previous.append(el("h4", "", t("\u4E4B\u524D")));
-          next.append(el("h4", "", t("\u4E4B\u540E")));
-          before.messages.forEach((m) => previous.append(renderHistoryMessage(m, data.source_message_id)));
-          after.messages.forEach((m) => next.append(renderHistoryMessage(m, data.source_message_id)));
-          if (!before.messages.length) previous.append(el("p", "revision-meta", t("\u6CA1\u6709\u66F4\u65E9\u7684\u8BA8\u8BBA\u3002")));
-          if (!after.messages.length) next.append(el("p", "revision-meta", t("\u6CA1\u6709\u540E\u7EED\u8BA8\u8BBA\u3002")));
-          if (before.more) addMore(previous, "before", before.next_cursor);
-          if (after.more) addMore(next, "after", after.next_cursor);
-          thread.before(previous);
-          thread.after(next);
-          surrounding = [previous, next];
-          toggleSurrounding();
-          around.disabled = false;
-        } catch (e) {
-          if (current5()) {
-            around.disabled = false;
-            around.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5");
-          }
-        }
-      });
-      around.setAttribute("aria-expanded", "false");
-      aside.append(around);
-    } catch (e) {
-      if (!current5()) return;
-      onAvailable(true);
-      revisionState(aside, t("\u5BF9\u8BDD\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002"));
-      aside.append(revisionButton(t("\u91CD\u8BD5"), () => loadRevisionConversation(r, aside, current5, onAvailable)));
-    }
-  }
-  function confirmRevisionRestore(r, detail, current5) {
-    detail.querySelector(".revision-restore-confirm")?.remove();
-    const panel = el("dialog", "revision-restore-confirm");
-    panel.setAttribute("aria-labelledby", "restoreConfirmHeading");
-    const heading2 = el("h3", "", t("\u786E\u8BA4\u6062\u590D\u7248\u672C\uFF1F"));
-    heading2.id = "restoreConfirmHeading";
-    panel.append(heading2);
-    const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? t("\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002") : t("\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002")));
-    panel.append(status2);
-    let busy5 = false;
-    const dismiss = () => {
-      panel.close();
-      panel.remove();
-    };
-    panel.addEventListener("cancel", (e) => {
-      if (busy5) e.preventDefault();
-    });
-    panel.addEventListener("close", () => panel.remove());
-    const cancel = revisionButton(t("\u53D6\u6D88"), dismiss);
-    const confirm = revisionButton(t("\u786E\u8BA4\u6062\u590D"), async () => {
-      if (!current5() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
-        status2.textContent = t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002");
-        return;
-      }
-      const scope = workspaceScope.capture({ revision: true }), uid = scope.noteUid, snapshot2 = workspaceHTML();
-      const valid = () => current5() && scope.current() && snapshot2 === workspaceHTML();
-      busy5 = true;
-      confirm.disabled = true;
-      cancel.disabled = true;
-      status2.textContent = t("\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026");
-      let locked = false;
-      try {
-        clearTimeout(dbSaveTimer);
-        await flushPendingUserRevision();
-        await revisionChain;
-        const saved = await toolSaveNote(null, true);
-        if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
-        if (!valid()) throw new Error("\u7B14\u8BB0\u6216\u6240\u9009\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u672C\u6B21\u672A\u6062\u590D\u3002");
-        const html = mdToNoteHTMLSafe(r.content_md);
-        noteDocument(r);
-        state.restoringRevision = true;
-        locked = true;
-        detail.closest("dialog").querySelectorAll("button").forEach((b) => b.disabled = true);
-        status2.textContent = t("\u6B63\u5728\u6062\u590D\u2026");
-        const res = await apiFetch("/api/note-revisions/restore", { method: "POST", body: JSON.stringify({ id: r.id, note_uid: uid, expected_version: state.noteVersion }) });
-        const result = await res.json();
-        if (!res.ok) throw new Error(result.error || "\u6062\u590D\u5931\u8D25");
-        if (!valid()) throw new Error("\u539F\u7B14\u8BB0\u7684\u7248\u672C\u5DF2\u6062\u590D\uFF0C\u4F46\u5F53\u524D\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u539F\u7B14\u8BB0\u67E5\u770B\u3002");
-        if ((!result.unchanged || state.pageId !== result.note.page_id) && !await commitWorkspace({ ...result.note, skipRevision: true }, html)) throw new Error("\u7248\u672C\u5DF2\u4FDD\u5B58\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8FD9\u7BC7\u7B14\u8BB0\u3002");
-        hideRef();
-        dismiss();
-        revisionDialog.close();
-        showToast(result.unchanged ? t("\u5F53\u524D\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u7248\u672C\u3002") : result.recreated ? "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u88AB\u5220\u9664\u7684\u9875\u5DF2\u91CD\u5EFA\u3002" : "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u6062\u590D\u524D\u7684\u5185\u5BB9\u4ECD\u5728\u6765\u8DEF\u4E2D\u3002");
-      } catch (e) {
-        if (current5()) status2.textContent = (e.message || "\u6062\u590D\u7ED3\u679C\u672A\u786E\u8BA4") + "\u3002\u5982\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\uFF0C\u52FF\u91CD\u590D\u8986\u76D6\u3002";
-      } finally {
-        if (locked) {
-          state.restoringRevision = false;
-          revisionDialog.querySelectorAll("button").forEach((b) => b.disabled = false);
-        }
-        busy5 = false;
-        confirm.disabled = false;
-        cancel.disabled = false;
-        if (!revisionDialog.open) $("#historyBtn").focus({ preventScroll: true });
-      }
-    });
-    panel.append(cancel, confirm);
-    detail.append(panel);
-    panel.showModal();
-    cancel.focus();
-  }
-  function renderRevisionDiff(target, before, after) {
-    const baseline = before == null;
-    const result = baseline ? { parts: [{ type: "equal", text: String(after || "") }] } : diffRevisionText(before, after);
-    const changed = result.parts.some((p) => p.type !== "equal");
-    if (baseline) target.append(el("p", "revision-meta", t("\u8FD9\u662F\u9996\u4E2A\u7559\u5B58\u7248\u672C\uFF0C\u6CA1\u6709\u66F4\u65E9\u7684\u7248\u672C\u53EF\u6BD4\u8F83\u3002")));
-    else if (!changed) target.append(el("p", "revision-meta", t("\u672C\u6B21\u8BB0\u5F55\u4E0E\u4E0A\u4E00\u7248\u6587\u5B57\u76F8\u540C\uFF0C\u6CA1\u6709\u65B0\u589E\u6216\u5220\u9664\u7684\u6587\u5B57\u3002")));
-    if (result.coarse) target.append(el("p", "revision-meta", t("\u8FD9\u6B21\u6539\u52A8\u8F83\u5927\uFF0C\u90E8\u5206\u5185\u5BB9\u6309\u6574\u6BB5\u6807\u8BB0\uFF1B\u6587\u5B57\u5747\u5B8C\u6574\u4FDD\u7559\u3002")));
-    const view2 = el("div", "revision-diff");
-    view2.setAttribute("aria-label", t("\u5B8C\u6574\u7248\u672C\u7684\u6587\u5B57\u5DEE\u5F02"));
-    const textPart = (type, text2) => {
-      const node = el(type === "insert" ? "ins" : type === "delete" ? "del" : "span", "", text2);
-      node.dataset.diffKind = type;
-      if (type !== "equal") node.title = type === "insert" ? t("\u65B0\u589E\u7684\u6587\u5B57") : t("\u5220\u53BB\u7684\u6587\u5B57");
-      return node;
-    };
-    for (const part of result.parts) {
-      const chars = part.type === "equal" && changed && part.text.length > 600 ? Array.from(part.text) : null;
-      if (chars && chars.length > 600) {
-        view2.append(textPart("equal", chars.slice(0, 120).join("")));
-        const fold = el("details", "revision-unchanged");
-        fold.append(el("summary", "", t("\u4E2D\u95F4\u672A\u6539\u52A8\u7684\u5185\u5BB9 \xB7 \u5C55\u5F00\u67E5\u770B")));
-        const body2 = textPart("equal", chars.slice(120, -120).join(""));
-        body2.className = "revision-unchanged-text";
-        fold.append(body2);
-        view2.append(fold, textPart("equal", chars.slice(-120).join("")));
-      } else view2.append(textPart(part.type, part.text));
-    }
-    target.append(view2);
-  }
-  async function openRevisionHistory() {
-    if (state.restoringRevision) return;
-    showHistorySection(false);
-    const request9 = ++revisionRequest, uid = state.noteUid;
-    const scope = workspaceScope.capture();
-    ++revisionSelection;
-    const list2 = $("#revisionList"), detail = $("#revisionDetail");
-    $("#revisionNote").textContent = $("#noteName").textContent;
-    if (!revisionDialog.open) {
-      revisionView = "version";
-      revisionReturn = { page: $(".page").scrollTop, chat: bThread.scrollTop };
-      revisionDialog.showModal();
-    }
-    delete revisionDialog.dataset.selected;
-    detail.classList.remove("has-conversation");
-    detail.dataset.view = "version";
-    revisionState(list2, t("\u6B63\u5728\u8BFB\u53D6\u4FEE\u6539\u8BB0\u5F55\u2026"));
-    revisionState(detail, t("\u9009\u62E9\u4E00\u6B21\u4FEE\u6539\uFF0C\u770B\u770B\u5185\u5BB9\u548C\u60F3\u6CD5\u5982\u4F55\u6F14\u53D8\u3002"));
-    const current5 = () => revisionDialog.open && request9 === revisionRequest && scope.current();
-    if (!uid) {
-      revisionState(list2, t("\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u5199\u4E0B\u5185\u5BB9\u5E76\u4FDD\u5B58\u540E\uFF0C\u5C31\u53EF\u4EE5\u5728\u8FD9\u91CC\u56DE\u770B\u3002"));
-      revisionState(detail, t("\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002"));
-      return;
-    }
-    try {
-      flushPendingUserRevision();
-      await revisionChain;
-      let beforeSeq = null, lastDay = null;
-      async function loadPage() {
-        const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=30" + (beforeSeq ? "&before_seq=" + beforeSeq : ""));
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        if (!current5()) return;
-        const rows = data.revisions || [];
-        const firstPage = !beforeSeq;
-        if (firstPage) list2.replaceChildren(el("p", "revision-list-heading", t("\u4FEE\u6539\u8BB0\u5F55 \xB7 \u4ECE\u65B0\u5230\u65E7")));
-        if (!rows.length && !beforeSeq) {
-          revisionState(list2, t("\u8FD8\u6CA1\u6709\u4FEE\u6539\u8BB0\u5F55\u3002\u4F60\u548C\u5E76\u80A9\u5BF9\u6B63\u6587\u7684\u4FEE\u6539\uFF0C\u4F1A\u81EA\u52A8\u7559\u5728\u8FD9\u91CC\u3002"));
-          revisionState(detail, t("\u4ECE\u7B2C\u4E00\u6BB5\u6587\u5B57\u5F00\u59CB\uFF0C\u8BB0\u5F55\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53D8\u5316\u3002"));
-          return;
-        }
-        for (const rev of rows) {
-          const row = el("button", "revision-row");
-          const day = (rev.created_at || "").split(" ")[0];
-          if (day && day !== lastDay) {
-            list2.append(el("p", "revision-day", day));
-            lastDay = day;
-          }
-          row.append(el("strong", "", revisionSummary(rev)), el("span", "", revisionActor(rev) + " \xB7 " + pageLabel(rev)), el("small", "", (rev.created_at || "").split(" ")[1] || t("\u65F6\u95F4\u672A\u8BB0\u5F55")));
-          row.title = revisionSummary(rev);
-          row.addEventListener("click", () => showRevision(rev, row));
-          list2.append(row);
-        }
-        if (firstPage && rows.length) showRevision(rows[0], list2.querySelector(".revision-row"));
-        if (rows.length === 30) {
-          beforeSeq = rows[rows.length - 1].seq;
-          const more = el("button", "revision-row", t("\u67E5\u770B\u66F4\u65E9\u7684\u4FEE\u6539"));
-          more.addEventListener("click", async () => {
-            more.disabled = true;
-            try {
-              await loadPage();
-              if (current5()) more.remove();
-            } catch (e) {
-              if (current5()) {
-                more.disabled = false;
-                more.textContent = t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u70B9\u51FB\u91CD\u8BD5");
-              }
-            }
-          });
-          list2.append(more);
-        }
-      }
-      async function showRevision(rev, row) {
-        if (state.restoringRevision) return;
-        if (!current5()) {
-          revisionState(detail, t("\u5F53\u524D\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u65B0\u6253\u5F00\u6765\u8DEF\u3002"));
-          return;
-        }
-        const selected = ++revisionSelection;
-        list2.querySelectorAll("[aria-current]").forEach((x) => x.removeAttribute("aria-current"));
-        row.setAttribute("aria-current", "true");
-        revisionDialog.dataset.selected = "true";
-        detail.classList.remove("has-conversation");
-        const choose2 = revisionButton(t("\u2190 \u9009\u62E9\u5176\u4ED6\u4FEE\u6539"), () => {
-          delete revisionDialog.dataset.selected;
-          row.focus({ preventScroll: true });
-          row.scrollIntoView({ block: "nearest" });
-        }, "revision-choose");
-        revisionState(detail, t("\u6B63\u5728\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539\u2026"));
-        detail.prepend(choose2);
-        try {
-          const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const data = await res.json();
-          if (!current5() || selected !== revisionSelection) return;
-          const r = data.revision;
-          const chosen = () => current5() && selected === revisionSelection;
-          const toolbar = el("div", "revision-toolbar"), tabs = el("div", "revision-tabs"), body2 = el("div", "revision-body"), aside = el("aside", "revision-conversation");
-          aside.setAttribute("aria-label", t("\u5386\u53F2\u5173\u8054\u5BF9\u8BDD"));
-          aside.hidden = true;
-          const controls = {};
-          const render2 = () => {
-            detail.dataset.view = revisionView;
-            Object.entries(controls).forEach(([view2, b]) => b.setAttribute("aria-pressed", String(view2 === revisionView)));
-            body2.replaceChildren();
-            if (revisionView === "diff") renderRevisionDiff(body2, data.prev_content_md, r.content_md);
-            else body2.append(revisionPreview(r.content_md));
-          };
-          for (const [view2, label2] of [["version", t("\u5F53\u65F6\u6B63\u6587")], ["diff", t("\u6539\u4E86\u54EA\u91CC")], ["conversation", t("\u76F8\u5173\u5BF9\u8BDD")]]) {
-            controls[view2] = revisionButton(label2, () => {
-              revisionView = view2;
-              render2();
-            }, view2 === "conversation" ? "revision-mobile-tab" : "");
-            tabs.append(controls[view2]);
-          }
-          controls.conversation.hidden = true;
-          const heading2 = el("div", "revision-record-heading");
-          heading2.append(el("h3", "", revisionSummary(r)), el("p", "revision-meta", revisionActor(r) + " \xB7 " + pageLabel(r) + " \xB7 " + (r.created_at || t("\u65F6\u95F4\u672A\u8BB0\u5F55")) + " \xB7 \u7B2C " + r.seq + " \u7248"));
-          const actions = el("div", "revision-record-actions");
-          actions.append(revisionButton(t("\u6062\u590D\u6B64\u7248\u672C"), () => confirmRevisionRestore(r, detail, chosen)));
-          if (state.pageList.some((p) => p.page_id === (r.page_id || "page-1"))) {
-            actions.append(revisionButton("\u56DE\u5230" + pageLabel(r), async () => {
-              try {
-                await turnNotePage("open", r.page_id || "page-1");
-                revisionDialog.close();
-              } catch (e) {
-                showToast(e.message);
-              }
-            }));
-          }
-          toolbar.append(choose2, heading2, tabs, actions);
-          detail.classList.remove("has-conversation");
-          detail.replaceChildren(toolbar, body2, aside);
-          if (revisionView === "conversation") revisionView = "version";
-          render2();
-          if (matchMedia("(max-width:540px)").matches) choose2.focus({ preventScroll: true });
-          loadRevisionConversation(r, aside, chosen, (available, kind) => {
-            controls.conversation.textContent = kind && kind !== "linked" ? t("\u9644\u8FD1\u7684\u8BA8\u8BBA") : t("\u76F8\u5173\u5BF9\u8BDD");
-            aside.hidden = !available;
-            controls.conversation.hidden = !available;
-            detail.classList.toggle("has-conversation", available);
-            if (!available) aside.replaceChildren();
-          });
-        } catch (e) {
-          if (current5() && selected === revisionSelection) {
-            revisionState(detail, t("\u8FD9\u6B21\u4FEE\u6539\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002"));
-            detail.prepend(choose2);
-            detail.append(revisionButton(t("\u91CD\u65B0\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539"), () => showRevision(rev, row)));
-          }
-        }
-      }
-      await loadPage();
-    } catch (e) {
-      if (!current5()) return;
-      revisionState(list2, "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u5386\u53F2\uFF08" + e.message + "\uFF09\u3002\u8BF7\u786E\u8BA4\u672C\u5730\u6865\u63A5\u5DF2\u8FDE\u63A5\u3002");
-      const retry2 = el("button", "revision-row", t("\u91CD\u65B0\u8BFB\u53D6"));
-      retry2.addEventListener("click", openRevisionHistory);
-      list2.append(retry2);
-    }
-  }
-  function bindHistory() {
-    $("#historyBtn").addEventListener("click", openRevisionHistory);
-    $("#revisionClose").addEventListener("click", () => revisionDialog.close());
-    $("#historyRevisions").addEventListener("click", () => showHistorySection(false));
-    $("#historyConversations").addEventListener("click", () => {
-      showHistorySection(true);
-      loadCompanionHistory();
-    });
-    $("#historyExternal").addEventListener("click", () => {
-      showHistorySection("external");
-      loadSkillHistory();
-    });
-    $("#externalHistorySearch").addEventListener("submit", (e) => {
-      e.preventDefault();
-      loadSkillHistory();
-    });
-    $("#companionHistorySearch").addEventListener("submit", (e) => {
-      e.preventDefault();
-      loadCompanionHistory();
-    });
-    revisionDialog.addEventListener("cancel", (e) => {
-      if (state.restoringRevision) e.preventDefault();
-    });
-    document.addEventListener("alongside:locale", () => {
-      if (!revisionDialog.open) return;
-      showHistorySection(historySectionState);
-      if (historySectionState === false) openRevisionHistory();
-      else if (historySectionState === true) loadCompanionHistory();
-      else loadSkillHistory();
-    });
-    revisionDialog.addEventListener("close", () => {
-      ++companionHistoryRequest;
-      ++revisionRequest;
-      ++revisionSelection;
-      $("#historyBtn").focus({ preventScroll: true });
-      if (revisionReturn) {
-        $(".page").scrollTop = revisionReturn.page;
-        bThread.scrollTop = revisionReturn.chat;
-      }
-    });
-  }
-  var companionHistoryRequest = 0;
-  var historySectionState = false;
-  function showHistorySection(conversations) {
-    const external = conversations === "external";
-    conversations = conversations === true;
-    historySectionState = conversations ? true : external ? "external" : false;
-    $("#externalHistory").hidden = !external;
-    $("#historyExternal").setAttribute("aria-pressed", String(external));
-    $(".revision-layout").hidden = conversations || external;
-    $("#companionHistory").hidden = !conversations;
-    $(".revision-foot").textContent = external ? t("\u6BCF\u4F4D\u966A\u4F34\u8005\u7684\u5DE5\u5177\u7ECF\u5386\u5404\u81EA\u4FDD\u7559\u3002\u547D\u4EE4\u8F93\u51FA\u4E0D\u7B49\u4E8E\u7528\u6237\u610F\u613F\uFF1B\u5916\u90E8\u64CD\u4F5C\u7ED3\u679C\u4EE5\u5B9E\u9645\u670D\u52A1\u4E3A\u51C6\u3002") : conversations ? t("\u8FD9\u4E9B\u662F\u5F53\u65F6\u7559\u4E0B\u7684\u539F\u8BDD\u3002\u966A\u4F34\u8005\u4F1A\u6309\u9700\u67E5\u9605\uFF0C\u4E0D\u628A\u6BCF\u6BB5\u7ECF\u5386\u90FD\u5F53\u6210\u4F60\u73B0\u5728\u7684\u60F3\u6CD5\u3002") : t("\u8FD9\u91CC\u53EA\u662F\u56DE\u770B\uFF0C\u4E0D\u4F1A\u6539\u53D8\u6B63\u5728\u5199\u7684\u5185\u5BB9\u3002\u9700\u8981\u627E\u56DE\u65E7\u5185\u5BB9\u65F6\uFF0C\u518D\u9009\u62E9\u300C\u6062\u590D\u6B64\u7248\u672C\u300D\u3002");
-    $("#historyRevisions").setAttribute("aria-pressed", String(!conversations && !external));
-    $("#historyConversations").setAttribute("aria-pressed", String(conversations));
-    if (!conversations) ++companionHistoryRequest;
-  }
-  async function loadCompanionHistory() {
-    const seq = ++companionHistoryRequest, scope = workspaceScope.capture(), rows = $("#companionHistoryRows");
-    const current5 = () => seq === companionHistoryRequest && scope.current() && revisionDialog.open;
-    const q = $("#companionHistoryQuery").value.trim();
-    rows.replaceChildren(el("p", "revision-state", t("\u6B63\u5728\u8BFB\u53D6\u76F8\u5904\u8BB0\u5F55\u2026")));
-    async function page2(before) {
-      const data = await recallCompanion({ q, before });
-      if (!current5()) return;
-      if (!before) rows.replaceChildren();
-      if (!data.messages.length && !before) rows.append(el("p", "revision-state", q ? t("\u6CA1\u6709\u627E\u5230\u8FD9\u6BB5\u8BDD\uFF0C\u8BD5\u8BD5\u66F4\u77ED\u7684\u5173\u952E\u8BCD\u3002") : t("\u76F8\u5904\u4ECE\u7B2C\u4E00\u53E5\u8BDD\u5F00\u59CB\u3002\u804A\u5929\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u6362\u9875\u4E5F\u4E0D\u4F1A\u4E22\u3002")));
-      for (const m of data.messages) {
-        const card = el("article", "revision-message");
-        card.append(el("b", "", (m.role === "user" ? "\u4F60" : m.companion_name || "\u5F53\u65F6\u7684\u966A\u4F34\u8005") + " \xB7 " + m.created_at + " \xB7 #" + m.id));
-        const body2 = el("p", "", m.role === "assistant" ? import_alongside_history7.default.cleanAssistantTimeMetadata(m.text) : m.text);
-        card.append(body2);
-        if (m.offset || m.next != null) {
-          let offset = 0;
-          const more = revisionButton(t("\u9605\u8BFB\u539F\u8BDD"), async () => {
-            more.disabled = true;
-            try {
-              const detail = await recallCompanion({ id: m.id, offset });
-              if (!current5()) return;
-              const source2 = detail.messages[0];
-              if (!source2) throw new Error("\u672A\u627E\u5230\u8FD9\u6761\u8BB0\u5F55");
-              if (!offset) body2.textContent = source2.text;
-              else body2.textContent += source2.text;
-              offset = source2.next;
-              more.textContent = t("\u7EE7\u7EED\u9605\u8BFB");
-              more.hidden = offset == null;
-            } catch (e) {
-              if (current5()) showToast(e.message);
-            } finally {
-              more.disabled = false;
-            }
-          });
-          card.append(more);
-        }
-        rows.append(card);
-      }
-      if (data.more) {
-        const more = revisionButton(t("\u66F4\u65E9\u7684\u76F8\u5904\u8BB0\u5F55"), async () => {
-          more.disabled = true;
-          try {
-            await page2(data.next_cursor);
-            if (current5()) more.remove();
-          } catch (e) {
-            if (current5()) {
-              more.disabled = false;
-              showToast(e.message);
-            }
-          }
-        });
-        rows.append(more);
-      }
-    }
-    try {
-      await page2();
-    } catch (e) {
-      if (current5()) {
-        rows.replaceChildren(el("p", "revision-state", e.message));
-        rows.append(revisionButton(t("\u91CD\u65B0\u8BFB\u53D6"), loadCompanionHistory));
-      }
-    }
-  }
-  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
-    get revisionDialog() {
-      return revisionDialog;
-    },
-    get renderRevisionDiff() {
-      return renderRevisionDiff;
-    }
-  });
-
   // src/entry-host.js
+  init_history();
   init_bookshelf();
   init_layout();
 

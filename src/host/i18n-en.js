@@ -1114,4 +1114,13 @@ export const EN = {
   "本地草稿指向的笔记不在此工作区，已改为打开库内最近的笔记。": "The local draft pointed to a note outside this workspace; opened the most recent note in this library instead.",
   "此笔记或此页已不在此工作区（可能来自另一份库，或已被删除）。刷新页面会自动改开库内笔记。": "This note or page no longer exists in this workspace (from another library, or deleted). Refreshing the page will open a note from this library.",
   "当前运行环境不可用。切换运行环境后重新读取；本机环境无需 WSL。": "The selected runtime is unavailable. Switch the runtime and reload; the local runtime does not need WSL.",
+
+  // ---- 段落来路（backlinks.js 右键入口 / history.js 块传记视图） ----
+  "查看这段的来路": "View this paragraph's history",
+  "这段的来路 · 从出现到消失": "This paragraph's history · from birth to end",
+  "← 查看整篇来路": "← View full note history",
+  "新增了这段": "Added this paragraph",
+  "修改了这段": "Changed this paragraph",
+  "删除了这段": "Removed this paragraph",
+  "这个段落自记录以来没有变化（或在账本建立前就已存在）。": "This paragraph hasn't changed since records began (or predates the ledger).",
 };

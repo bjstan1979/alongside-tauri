@@ -8,6 +8,7 @@ import {turnNotePage} from './note-pages.js';
 import {state,workspaceScope,createClientId} from './state.js';
 import {inWorkspace,noteToMarkdown,toolSaveNote,updateWatch,saveAll} from './workspace.js';
 import {activeProposal} from './proposals.js';
+import {openRevisionHistory} from './history.js';
 import './backlinks.css';
 const {pageHref,parsePageHref}=Links;
 const busy=()=>state.generating||state.toolExecuting||state.systemReplacing||state.turningPage||state.switchingWorkspace||state.restoringRevision||activeProposal||window.__alongsideEditGuard?.active;
@@ -123,6 +124,8 @@ function mediaMenu(e,token){
   const outside=ev=>{if(!menu.contains(ev.target))dismiss();};
   const add=(name,action)=>{const b=el('button','',name);b.type='button';b.setAttribute('role','menuitem');b.onclick=()=>{dismiss();action();};menu.append(b);};
   const blk=()=>window.__alongsideBN.getBlock(media.blockId);
+  /* 段落来路入口：媒体块同样有块传记（增改删全程在修订账本里） */
+  add(t('查看这段的来路'),()=>openRevisionHistory(media.blockId));
   const labelMap={image:'图片',audio:'语音',video:'视频',file:'文件'};
   const label=t(labelMap[media.blockType]||'媒体');
   const writeClip=async text=>{try{await navigator.clipboard.writeText(text);return true;}catch{return false;}};
@@ -164,6 +167,10 @@ function browserMenu(e,token){
   const dismiss=()=>{menu.remove();document.removeEventListener('pointerdown',outside,true);};
   const outside=e=>{if(!menu.contains(e.target))dismiss();};
   const add=(name,action)=>{const b=el('button','',name);b.type='button';b.setAttribute('role','menuitem');b.onclick=()=>{dismiss();action();};menu.append(b);};
+  /* 段落来路入口：右键命中的块 id（BN 原生 data-id）→ 打开来路面板的块传记视图 */
+  const blockId=inWorkspace(document.elementFromPoint(e.clientX,e.clientY))
+    ?document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-id]')?.getAttribute('data-id'):null;
+  if(blockId)add(t('查看这段的来路'),()=>openRevisionHistory(blockId));
   add(t('插入双向链接…'),()=>runMenu(token));
   for(const [name,command] of [[t('复制'),'copy'],[t('剪切'),'cut'],[t('粘贴'),'paste'],[t('全选'),'selectAll']])add(name,async()=>{
     if(!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}
