@@ -12,7 +12,7 @@ const results={};
 const assert=require('node:assert/strict');
 const checks={
  table_link(v){assert.match(v.md,/IMPORTANT REFERENCE/);assert.match(v.after,/IMPORTANT REFERENCE/);},
- guard_marks(v){assert.equal(v.guardActive,true);assert.ok(!v.block.content.some(c=>c.styles?.bold));assert.deepEqual(v.buttons,['应用','撤销']);},
+ guard_marks(v){assert.equal(v.guardActive,true);assert.ok(!v.block.content.some(c=>c.styles?.bold));assert.deepEqual(v.buttons,['逐块','应用','撤销']);},
  guard_steps(v){assert.equal(v.mixedUnchanged,true);assert.equal(v.allowedChanged,true);assert.equal(v.allowedBold,true);assert.equal(v.attributeBlocked,true);},
  nested_focus(v){assert.equal(v.cursor,'child-focus');assert.ok(!v.dimmed.includes('parent-focus'));assert.ok(v.dimmed.length>=1);},
  deleted_anchor(v){assert.equal(v.after.a,null);},
