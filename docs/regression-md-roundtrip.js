@@ -21,7 +21,7 @@ const ROOT = path.join(__dirname, "..");
 const CORPUS = path.join(__dirname, "md-roundtrip-corpus.json");
 const BLESS = process.argv.includes("--bless");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-md-roundtrip-"));
-for(const f of require('./_server-files.js').ALL)
+for(const f of require('./_server-files.js').FILES)
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
 const TOKEN = "MD_ROUNDTRIP_TOKEN";

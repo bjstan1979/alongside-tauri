@@ -36,7 +36,7 @@ const waitPort = async (port, tries = 50) => {
 (async () => {
   /* ---- 隔离桥接：临时目录 + 随机端口 + 全新库 ---- */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-regtest-"));
-  for(const f of require('./_server-files.js').ALL)
+  for(const f of require('./_server-files.js').FILES)
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   /* BN 构建产物字体等资源 */
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
