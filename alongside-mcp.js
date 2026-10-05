@@ -10,7 +10,7 @@ function installMCP({route,readBody,json,db,embed,authUser}){
   const TOOLS=[
     {name:'list_notes',description:'列出 alongside 笔记库中最近的笔记：note_uid、标题、字数与更新时间。',
      inputSchema:{type:'object',properties:{limit:{type:'integer',minimum:1,maximum:200,description:'默认 50'}},required:[]},
-     run:USER=>({notes:db.prepare('SELECT note_uid,title,words,updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?').all(USER,50)})},
+     run:(USER,a)=>({notes:db.prepare('SELECT note_uid,title,words,updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?').all(USER,clamp(a?.limit,1,200,50))})},
     {name:'search_notes',description:'搜索 alongside 笔记：关键词全文命中 + 语义相近段落（嵌入层可用时）。返回笔记与段落片段，read_note 用 note_uid 续读。',
      inputSchema:{type:'object',properties:{q:{type:'string',description:'关键词或意思描述'},limit:{type:'integer',minimum:1,maximum:20,description:'默认 10'}},required:['q']},
      run:async(USER,a)=>{

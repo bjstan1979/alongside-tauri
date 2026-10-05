@@ -55,6 +55,9 @@ const P=text=>({id:'b'+Math.random().toString(16).slice(2,8),type:'paragraph',pr
     const call=async(name,args)=>(await rpc('tools/call',{name,arguments:args})).data.result;
     const listed=JSON.parse((await call('list_notes',{})).content[0].text);
     assert.equal(listed.notes.length,2);
+    /* schema 宣称 limit 1–200 默认 50；实现必须真读入参（曾硬编码 LIMIT 50） */
+    const limited=JSON.parse((await call('list_notes',{limit:1})).content[0].text);
+    assert.equal(limited.notes.length,1,'list_notes 必须尊重 limit 入参');
     const searched=JSON.parse((await call('search_notes',{q:'注意力'})).content[0].text);
     assert.ok(searched.notes.length>=1,'LIKE 命中机器学习笔记');
     const sem=await (await call('search_notes',{q:'宝玉和黛玉初见'})).content[0].text;
