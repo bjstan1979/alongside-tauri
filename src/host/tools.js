@@ -578,6 +578,20 @@ const TOOL_REGISTRY = {
       }catch(e){ return {ok:false,tool:'recall_related',error:e.message}; }
     },
   },
+  read_inbox: {
+    schema:{description:'查看用户的随手记收件箱（跨笔记快捕的原文条目，按用户隔离）。用户说"看看收件箱""处理一下我随手记的"时调用。只读清单；要把某条整理进正文，先向用户确认该条，再走正常编辑流程，不能自行批量写入。',parameters:{type:'object',properties:{},required:[]}},
+    async run(){
+      try{
+        const res=await apiFetch('/api/inbox');
+        const data=await res.json().catch(()=>({}));
+        if(!res.ok) return {ok:false,tool:'read_inbox',error:data.error||('HTTP '+res.status)};
+        const items=data.items||[];
+        if(!items.length) return {ok:true,tool:'read_inbox',summary:'收件箱是空的',result:'收件箱里没有待整理的条目。'};
+        const lines=items.map(it=>`#${it.id} (${it.source} ${it.created_at?new Date(it.created_at).toISOString().slice(0,16).replace('T',' '):''})：${String(it.text).slice(0,200)}`);
+        return {ok:true,tool:'read_inbox',summary:`收件箱有 ${items.length} 条待整理`,result:lines.join('\n')};
+      }catch(e){ return {ok:false,tool:'read_inbox',error:e.message}; }
+    },
+  },
   update_memory: {
     schema: {
       description: "更新当前陪伴者的长期记忆，同一书架的笔记和页面共用。保存用户明确的偏好、相处约定、重要共同经历与持续牵挂；经历附日期和来路消息编号。保留未受影响内容，修正过时认识，不将一次情绪当成永久性格，不记录猜测或密钥。提交精炼的完整记忆（最多16000字；系统提示和超限错误会给出当前用量）。仅修改整理后的记忆，不删除原始聊天。",

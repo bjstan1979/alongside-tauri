@@ -1829,6 +1829,15 @@
         "\u4FEE\u6539\u4E86\u8FD9\u6BB5": "Changed this paragraph",
         "\u5220\u9664\u4E86\u8FD9\u6BB5": "Removed this paragraph",
         "\u8FD9\u4E2A\u6BB5\u843D\u81EA\u8BB0\u5F55\u4EE5\u6765\u6CA1\u6709\u53D8\u5316\uFF08\u6216\u5728\u8D26\u672C\u5EFA\u7ACB\u524D\u5C31\u5DF2\u5B58\u5728\uFF09\u3002": "This paragraph hasn't changed since records began (or predates the ledger).",
+        // ---- 随手记收件箱（materials.js 收件箱 tab / read_inbox 工具） ----
+        "\u6536\u4EF6\u7BB1": "Inbox",
+        "\u968F\u624B\u4E22\u4E00\u53E5\u8BDD\u3001\u4E00\u4E2A\u5FF5\u5934\u3002\u7A0D\u540E\u5728\u8FD9\u91CC\u6574\u7406\u3002": "Drop a sentence or a thought here; sort it out later.",
+        "\u6536\u8FDB\u6536\u4EF6\u7BB1": "Capture",
+        "\u5148\u5199\u70B9\u4EC0\u4E48\u3002": "Write something first.",
+        "\u586B\u5165\u5BF9\u8BDD": "Into chat box",
+        "\u5F52\u6863": "Archive",
+        "\u6536\u4EF6\u7BB1\u662F\u7A7A\u7684\u3002\u60F3\u5230\u4EC0\u4E48\uFF0C\u968F\u624B\u4E22\u8FDB\u6765\u3002": "The inbox is empty. Drop thoughts here as they come.",
+        "\u5BF9\u8BDD\u8F93\u5165\u6846\u672A\u5C31\u7EEA\u3002": "The chat box isn't ready.",
         // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
         "\u672C\u9875\u5927\u7EB2": "This page's outline",
         "\u5237\u65B0": "Refresh",
@@ -22260,6 +22269,22 @@ ${md2}
             }
           }
         },
+        read_inbox: {
+          schema: { description: '\u67E5\u770B\u7528\u6237\u7684\u968F\u624B\u8BB0\u6536\u4EF6\u7BB1\uFF08\u8DE8\u7B14\u8BB0\u5FEB\u6355\u7684\u539F\u6587\u6761\u76EE\uFF0C\u6309\u7528\u6237\u9694\u79BB\uFF09\u3002\u7528\u6237\u8BF4"\u770B\u770B\u6536\u4EF6\u7BB1""\u5904\u7406\u4E00\u4E0B\u6211\u968F\u624B\u8BB0\u7684"\u65F6\u8C03\u7528\u3002\u53EA\u8BFB\u6E05\u5355\uFF1B\u8981\u628A\u67D0\u6761\u6574\u7406\u8FDB\u6B63\u6587\uFF0C\u5148\u5411\u7528\u6237\u786E\u8BA4\u8BE5\u6761\uFF0C\u518D\u8D70\u6B63\u5E38\u7F16\u8F91\u6D41\u7A0B\uFF0C\u4E0D\u80FD\u81EA\u884C\u6279\u91CF\u5199\u5165\u3002', parameters: { type: "object", properties: {}, required: [] } },
+          async run() {
+            try {
+              const res = await apiFetch("/api/inbox");
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) return { ok: false, tool: "read_inbox", error: data.error || "HTTP " + res.status };
+              const items = data.items || [];
+              if (!items.length) return { ok: true, tool: "read_inbox", summary: "\u6536\u4EF6\u7BB1\u662F\u7A7A\u7684", result: "\u6536\u4EF6\u7BB1\u91CC\u6CA1\u6709\u5F85\u6574\u7406\u7684\u6761\u76EE\u3002" };
+              const lines = items.map((it) => `#${it.id} (${it.source} ${it.created_at ? new Date(it.created_at).toISOString().slice(0, 16).replace("T", " ") : ""})\uFF1A${String(it.text).slice(0, 200)}`);
+              return { ok: true, tool: "read_inbox", summary: `\u6536\u4EF6\u7BB1\u6709 ${items.length} \u6761\u5F85\u6574\u7406`, result: lines.join("\n") };
+            } catch (e) {
+              return { ok: false, tool: "read_inbox", error: e.message };
+            }
+          }
+        },
         update_memory: {
           schema: {
             description: "\u66F4\u65B0\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF0C\u540C\u4E00\u4E66\u67B6\u7684\u7B14\u8BB0\u548C\u9875\u9762\u5171\u7528\u3002\u4FDD\u5B58\u7528\u6237\u660E\u786E\u7684\u504F\u597D\u3001\u76F8\u5904\u7EA6\u5B9A\u3001\u91CD\u8981\u5171\u540C\u7ECF\u5386\u4E0E\u6301\u7EED\u7275\u6302\uFF1B\u7ECF\u5386\u9644\u65E5\u671F\u548C\u6765\u8DEF\u6D88\u606F\u7F16\u53F7\u3002\u4FDD\u7559\u672A\u53D7\u5F71\u54CD\u5185\u5BB9\uFF0C\u4FEE\u6B63\u8FC7\u65F6\u8BA4\u8BC6\uFF0C\u4E0D\u5C06\u4E00\u6B21\u60C5\u7EEA\u5F53\u6210\u6C38\u4E45\u6027\u683C\uFF0C\u4E0D\u8BB0\u5F55\u731C\u6D4B\u6216\u5BC6\u94A5\u3002\u63D0\u4EA4\u7CBE\u70BC\u7684\u5B8C\u6574\u8BB0\u5FC6\uFF08\u6700\u591A16000\u5B57\uFF1B\u7CFB\u7EDF\u63D0\u793A\u548C\u8D85\u9650\u9519\u8BEF\u4F1A\u7ED9\u51FA\u5F53\u524D\u7528\u91CF\uFF09\u3002\u4EC5\u4FEE\u6539\u6574\u7406\u540E\u7684\u8BB0\u5FC6\uFF0C\u4E0D\u5220\u9664\u539F\u59CB\u804A\u5929\u3002",
@@ -29072,11 +29097,13 @@ ${d.content || ""}` };
     view = next;
     openedRun = null;
     runSignature = "";
-    for (const [id, type] of [["materialsListView", "materials"], ["tasksListView", "tasks"], ["skillsListView", "skills"], ["commandsListView", "commands"], ["taskForm", "form"], ["taskRunView", "run"]]) $("#" + id).hidden = type !== view;
+    for (const [id, type] of [["materialsListView", "materials"], ["tasksListView", "tasks"], ["skillsListView", "skills"], ["commandsListView", "commands"], ["inboxListView", "inbox"], ["taskForm", "form"], ["taskRunView", "run"]]) $("#" + id).hidden = type !== view;
     $("#skillsTab").setAttribute("aria-pressed", String(next === "skills"));
     if (next === "skills") loadSkillLibrary();
     $("#commandsTab").setAttribute("aria-pressed", String(next === "commands"));
     if (next === "commands") loadCommandLibrary();
+    $("#inboxTab").setAttribute("aria-pressed", String(next === "inbox"));
+    if (next === "inbox") loadInbox();
     $("#materialsTab").setAttribute("aria-pressed", String(next === "materials"));
     $("#tasksTab").setAttribute("aria-pressed", String(["tasks", "form", "run"].includes(next)));
   }
@@ -29539,6 +29566,104 @@ ${d.content || ""}` };
       renderMaterials();
     }
   }
+  var inboxLoaded = false;
+  async function loadInbox() {
+    const body2 = $("#inboxBody");
+    if (!body2) return;
+    body2.replaceChildren();
+    const ta = el("textarea", "inbox-input");
+    ta.maxLength = 2e3;
+    ta.rows = 2;
+    ta.placeholder = t("\u968F\u624B\u4E22\u4E00\u53E5\u8BDD\u3001\u4E00\u4E2A\u5FF5\u5934\u3002\u7A0D\u540E\u5728\u8FD9\u91CC\u6574\u7406\u3002");
+    const btn = el("button", "inbox-send", t("\u6536\u8FDB\u6536\u4EF6\u7BB1"));
+    btn.type = "button";
+    const status2 = el("p", "materials-status", "");
+    const list2 = el("div", "inbox-list");
+    const capture3 = async () => {
+      const text2 = ta.value.trim();
+      if (!text2) {
+        status2.textContent = t("\u5148\u5199\u70B9\u4EC0\u4E48\u3002");
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const r = await apiFetch("/api/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text2 }) });
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          throw Error(d.error || "HTTP " + r.status);
+        }
+        ta.value = "";
+        status2.textContent = "";
+        await refreshInbox(list2);
+      } catch (e) {
+        status2.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    btn.addEventListener("click", capture3);
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        capture3();
+      }
+    });
+    body2.append(ta, btn, status2, list2);
+    await refreshInbox(list2);
+    inboxLoaded = true;
+  }
+  async function refreshInbox(list2) {
+    list2 = list2 || $("#inboxBody .inbox-list");
+    if (!list2) return;
+    try {
+      const r = await apiFetch("/api/inbox");
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+      list2.replaceChildren();
+      const items = d.items || [];
+      if (!items.length) {
+        list2.append(el("p", "materials-empty", t("\u6536\u4EF6\u7BB1\u662F\u7A7A\u7684\u3002\u60F3\u5230\u4EC0\u4E48\uFF0C\u968F\u624B\u4E22\u8FDB\u6765\u3002")));
+        return;
+      }
+      for (const it of items) {
+        const row = el("div", "inbox-item");
+        row.append(el("p", "inbox-text", it.text));
+        const acts = el("div", "task-actions");
+        const put = el("button", "", t("\u586B\u5165\u5BF9\u8BDD"));
+        put.type = "button";
+        put.addEventListener("click", () => {
+          if (!bInput) {
+            showToast(t("\u5BF9\u8BDD\u8F93\u5165\u6846\u672A\u5C31\u7EEA\u3002"));
+            return;
+          }
+          bInput.value = bInput.value ? bInput.value + "\n" + it.text : it.text;
+          bInput.focus();
+          bInput.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        const arc = el("button", "", t("\u5F52\u6863"));
+        arc.type = "button";
+        arc.addEventListener("click", async () => {
+          arc.disabled = true;
+          try {
+            const r2 = await apiFetch("/api/inbox/archive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: it.id }) });
+            if (!r2.ok) {
+              const d2 = await r2.json().catch(() => ({}));
+              throw Error(d2.error || "HTTP " + r2.status);
+            }
+            await refreshInbox(list2);
+          } catch (e) {
+            arc.disabled = false;
+            showToast(e.message);
+          }
+        });
+        acts.append(put, arc);
+        row.append(acts);
+        list2.append(row);
+      }
+    } catch (e) {
+      list2.replaceChildren(el("p", "task-error", e.message));
+    }
+  }
   function bindMaterials() {
     document.addEventListener("alongside:tasks-changed", () => refresh().catch(() => {
     }));
@@ -29601,6 +29726,7 @@ ${d.content || ""}` };
     $("#materialsClose").addEventListener("click", () => setOpen(false));
     $("#materialsReopen").addEventListener("click", () => setOpen(true));
     $("#commandsTab").addEventListener("click", () => switchView("commands"));
+    $("#inboxTab").addEventListener("click", () => switchView("inbox"));
     $("#skillsTab").addEventListener("click", () => switchView("skills"));
     $("#materialsTab").addEventListener("click", () => switchView("materials"));
     $("#tasksTab").addEventListener("click", () => switchView("tasks"));
@@ -29617,6 +29743,7 @@ ${d.content || ""}` };
       renderMaterials();
       renderTasks();
       if (!$("#skillsListView").hidden) loadSkillLibrary();
+      if (view === "inbox") loadInbox();
     });
     const width = (value) => {
       const w = Math.max(300, Math.min(Number(value) || 380, Math.min(760, innerWidth * 0.58)));

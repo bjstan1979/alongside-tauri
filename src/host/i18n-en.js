@@ -1124,6 +1124,16 @@ export const EN = {
   "删除了这段": "Removed this paragraph",
   "这个段落自记录以来没有变化（或在账本建立前就已存在）。": "This paragraph hasn't changed since records began (or predates the ledger).",
 
+  // ---- 随手记收件箱（materials.js 收件箱 tab / read_inbox 工具） ----
+  "收件箱": "Inbox",
+  "随手丢一句话、一个念头。稍后在这里整理。": "Drop a sentence or a thought here; sort it out later.",
+  "收进收件箱": "Capture",
+  "先写点什么。": "Write something first.",
+  "填入对话": "Into chat box",
+  "归档": "Archive",
+  "收件箱是空的。想到什么，随手丢进来。": "The inbox is empty. Drop thoughts here as they come.",
+  "对话输入框未就绪。": "The chat box isn't ready.",
+
   // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
   "本页大纲": "This page's outline",
   "刷新": "Refresh",

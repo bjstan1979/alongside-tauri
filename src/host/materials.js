@@ -2,7 +2,7 @@ import {preference,persistPreference} from './preferences.js';
 import {loadCommandLibrary} from './commands.js';
 import {loadSkillLibrary} from './skills.js';
 import { t as tr } from './i18n.js';
-import { $,askConfirm,el,showToast } from './dom.js';
+import { $,askConfirm,bInput,el,showToast } from './dom.js';
 import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
 import { state,workspaceScope } from './state.js';
 import { refreshReferences,openReference,closeReader,closeReaderAndSaveProgress,isReferencePending,toggleReferencePending,deleteReference } from './references.js';
@@ -46,11 +46,13 @@ function setOpen(open,persist=true){
 function switchView(next){
   if(next!=='form')invalidateTaskForm();
   closeReader();readerSequence++;view=next;openedRun=null;runSignature='';
-  for(const [id,type]of [['materialsListView','materials'],['tasksListView','tasks'],['skillsListView','skills'],['commandsListView','commands'],['taskForm','form'],['taskRunView','run']])$('#'+id).hidden=type!==view;
+  for(const [id,type]of [['materialsListView','materials'],['tasksListView','tasks'],['skillsListView','skills'],['commandsListView','commands'],['inboxListView','inbox'],['taskForm','form'],['taskRunView','run']])$('#'+id).hidden=type!==view;
   $('#skillsTab').setAttribute('aria-pressed',String(next==='skills'));
   if(next==='skills')loadSkillLibrary();
   $('#commandsTab').setAttribute('aria-pressed',String(next==='commands'));
   if(next==='commands')loadCommandLibrary();
+  $('#inboxTab').setAttribute('aria-pressed',String(next==='inbox'));
+  if(next==='inbox')loadInbox();
   $('#materialsTab').setAttribute('aria-pressed',String(next==='materials'));
   $('#tasksTab').setAttribute('aria-pressed',String(['tasks','form','run'].includes(next)));
 }
@@ -292,6 +294,62 @@ async function readerActions(ref){
   actions.append(button(tr('下载'),()=>download(ref.title,r.report)),button(tr('继续研究'),()=>newTask({parent:r})),button(tr('执行记录'),()=>showRun(r.id)),button(tr('资料列表'),()=>switchView('materials')));
   if(!r.seen){await request('/seen',{id:r.id});const cached=runs.find(x=>x.id===r.id);if(cached)cached.seen=1;renderTasks();renderMaterials();}
 }
+/* ---------- 随手记收件箱：捕捉框 + 新条目列表（归档；填入对话输入框） ---------- */
+let inboxLoaded=false;
+async function loadInbox(){
+  const body=$('#inboxBody');if(!body)return;
+  body.replaceChildren();
+  const ta=el('textarea','inbox-input');ta.maxLength=2000;ta.rows=2;
+  ta.placeholder=tr('随手丢一句话、一个念头。稍后在这里整理。');
+  const btn=el('button','inbox-send',tr('收进收件箱'));btn.type='button';
+  const status=el('p','materials-status','');
+  const list=el('div','inbox-list');
+  const capture=async()=>{
+    const text=ta.value.trim();
+    if(!text){status.textContent=tr('先写点什么。');return;}
+    btn.disabled=true;
+    try{
+      const r=await apiFetch('/api/inbox',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+      if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(d.error||('HTTP '+r.status));}
+      ta.value='';status.textContent='';await refreshInbox(list);
+    }catch(e){status.textContent=e.message;}
+    finally{btn.disabled=false;}
+  };
+  btn.addEventListener('click',capture);
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();capture();}});
+  body.append(ta,btn,status,list);
+  await refreshInbox(list);
+  inboxLoaded=true;
+}
+async function refreshInbox(list){
+  list=list||$('#inboxBody .inbox-list');if(!list)return;
+  try{
+    const r=await apiFetch('/api/inbox');
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw Error(d.error||('HTTP '+r.status));
+    list.replaceChildren();
+    const items=d.items||[];
+    if(!items.length){list.append(el('p','materials-empty',tr('收件箱是空的。想到什么，随手丢进来。')));return;}
+    for(const it of items){
+      const row=el('div','inbox-item');
+      row.append(el('p','inbox-text',it.text));
+      const acts=el('div','task-actions');
+      const put=el('button','',tr('填入对话'));put.type='button';
+      put.addEventListener('click',()=>{if(!bInput){showToast(tr('对话输入框未就绪。'));return;}bInput.value=bInput.value?bInput.value+'\n'+it.text:it.text;bInput.focus();bInput.dispatchEvent(new Event('input',{bubbles:true}));});
+      const arc=el('button','',tr('归档'));arc.type='button';
+      arc.addEventListener('click',async()=>{
+        arc.disabled=true;
+        try{const r=await apiFetch('/api/inbox/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:it.id})});
+          if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(d.error||('HTTP '+r.status));}
+          await refreshInbox(list);
+        }catch(e){arc.disabled=false;showToast(e.message);}
+      });
+      acts.append(put,arc);
+      row.append(acts);
+      list.append(row);
+    }
+  }catch(e){list.replaceChildren(el('p','task-error',e.message));}
+}
 export function bindMaterials(){
   document.addEventListener('alongside:tasks-changed',()=>refresh().catch(()=>{}));
   $('#taskAllowAIWake').addEventListener('change',async e=>{
@@ -312,6 +370,7 @@ export function bindMaterials(){
   $('#materialsClose').addEventListener('click',()=>setOpen(false));
   $('#materialsReopen').addEventListener('click',()=>setOpen(true));
   $('#commandsTab').addEventListener('click',()=>switchView('commands'));
+  $('#inboxTab').addEventListener('click',()=>switchView('inbox'));
   $('#skillsTab').addEventListener('click',()=>switchView('skills'));
   $('#materialsTab').addEventListener('click',()=>switchView('materials'));$('#tasksTab').addEventListener('click',()=>switchView('tasks'));
   $('#materialsFilter').addEventListener('input',renderMaterials);$('#materialsUpload').addEventListener('click',()=>$('#referenceFile').click());
@@ -320,7 +379,7 @@ export function bindMaterials(){
   $('#agreementTasks').addEventListener('click',()=>{$('#agreementDialog').close();open('tasks');});
   bindTaskForm(()=>switchView('tasks'));
   /* 语言切换时重渲染动态面板（资料/任务列表与可见的技能面板） */
-  document.addEventListener('alongside:locale',()=>{renderMaterials();renderTasks();if(!$('#skillsListView').hidden)loadSkillLibrary();});
+  document.addEventListener('alongside:locale',()=>{renderMaterials();renderTasks();if(!$('#skillsListView').hidden)loadSkillLibrary();if(view==='inbox')loadInbox();});
   const width=value=>{const w=Math.max(300,Math.min(Number(value)||380,Math.min(760,innerWidth*.58)));document.documentElement.style.setProperty('--materials-width',w+'px');relayoutPaper();return w;};
   window.addEventListener('alongside:preferences',e=>{
     if(!e.detail?.keys||e.detail.keys.includes('materialsWidth'))width(preference('materialsWidth'));

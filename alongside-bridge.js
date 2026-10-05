@@ -912,6 +912,34 @@ const embed=installEmbed({db,route,readBody,json,root:DATA,log});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),
   semantic:(user,q,opts)=>embed.semantic(user,q,opts)});
+
+/* ---------- 随手记收件箱：跨笔记快捕，稍后整理 ----------
+   捕捉入口越轻越好：只存原文、不解析、不打扰；整理交给用户或陪伴者。
+   与笔记/书架无关，按用户隔离；移动端/浏览器扩展/面板共用同一端点。 */
+db.exec(`CREATE TABLE IF NOT EXISTS note_inbox(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,text TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'web',status TEXT NOT NULL DEFAULT 'new',
+  created_at INTEGER NOT NULL,archived_at INTEGER)`);
+route('GET','/api/inbox',async({u,res,USER})=>{
+  const status=u.searchParams.get('status')==='archived'?'archived':'new';
+  const rows=db.prepare('SELECT id,text,source,status,created_at,archived_at FROM note_inbox WHERE user=? AND status=? ORDER BY id DESC LIMIT 50').all(USER,status);
+  return json(res,200,{items:rows});
+});
+route('POST','/api/inbox',async({req,res,USER})=>{
+  const b=JSON.parse(await readBody(req,16384)||'{}');
+  const text=String(b.text||'').trim();
+  if(!text) return json(res,400,{error:'内容不能为空'});
+  if(text.length>2000) return json(res,400,{error:'单条最多 2000 字'});
+  const source=['web','mobile','chat','api'].includes(b.source)?b.source:'web';
+  const r=db.prepare("INSERT INTO note_inbox(user,text,source,status,created_at) VALUES(?,?,?,'new',?)").run(USER,text,source,Date.now());
+  return json(res,200,{ok:true,id:Number(r.lastInsertRowid)});
+});
+route('POST','/api/inbox/archive',async({req,res,USER})=>{
+  const b=JSON.parse(await readBody(req,4096)||'{}');
+  const r=db.prepare("UPDATE note_inbox SET status='archived',archived_at=? WHERE id=? AND user=? AND status='new'").run(Date.now(),Number(b.id),USER);
+  if(!r.changes) return json(res,404,{error:'条目不存在或已归档'});
+  return json(res,200,{ok:true});
+});
 /* Google credentials never cross the authenticated bridge boundary. */
 for(const [method,name,handler] of [
   ['GET','status',({USER})=>antigravity.status(USER)],
