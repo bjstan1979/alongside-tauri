@@ -19516,6 +19516,20 @@
     }
   });
 
+  // src/host/panel.js
+  function panelBusy() {
+    return state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
+  }
+  function onLocaleRefresh(fn) {
+    document.addEventListener("alongside:locale", fn);
+  }
+  var init_panel = __esm({
+    "src/host/panel.js"() {
+      init_proposals();
+      init_state();
+    }
+  });
+
   // src/host/voice.js
   function fmtDuration(sec) {
     if (!Number.isFinite(sec) || sec < 0) return "";
@@ -24157,13 +24171,13 @@ ${d.content || ""}` };
     panel.append(heading2);
     const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? t("\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002") : t("\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002")));
     panel.append(status2);
-    let busy6 = false;
+    let busy4 = false;
     const dismiss = () => {
       panel.close();
       panel.remove();
     };
     panel.addEventListener("cancel", (e) => {
-      if (busy6) e.preventDefault();
+      if (busy4) e.preventDefault();
     });
     panel.addEventListener("close", () => panel.remove());
     const cancel = revisionButton(t("\u53D6\u6D88"), dismiss);
@@ -24174,7 +24188,7 @@ ${d.content || ""}` };
       }
       const scope = workspaceScope.capture({ revision: true }), uid = scope.noteUid, snapshot2 = workspaceHTML();
       const valid = () => current5() && scope.current() && snapshot2 === workspaceHTML();
-      busy6 = true;
+      busy4 = true;
       confirm.disabled = true;
       cancel.disabled = true;
       status2.textContent = t("\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026");
@@ -24208,7 +24222,7 @@ ${d.content || ""}` };
           state.restoringRevision = false;
           revisionDialog.querySelectorAll("button").forEach((b) => b.disabled = false);
         }
-        busy6 = false;
+        busy4 = false;
         confirm.disabled = false;
         cancel.disabled = false;
         if (!revisionDialog.open) $("#historyBtn").focus({ preventScroll: true });
@@ -24622,7 +24636,7 @@ ${d.content || ""}` };
     return d;
   }
   async function openPage(p) {
-    if (busy2()) {
+    if (panelBusy()) {
       showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
       return;
     }
@@ -24679,13 +24693,13 @@ ${d.content || ""}` };
     }
   }
   function capture2(x, y) {
-    if (busy2()) return null;
+    if (panelBusy()) return null;
     const selection = window.__alongsidePM?.pmCaptureLinkSelection(x, y);
     if (!selection) return null;
     return { selection, view: window.pmView, doc: window.pmView.state.doc, scope: workspaceScope.capture({ revision: true }), who: bridgeToken() };
   }
   function current3(s) {
-    return s && s.scope.current() && s.who === bridgeToken() && s.view === window.pmView && s.doc === window.pmView?.state.doc && !busy2();
+    return s && s.scope.current() && s.who === bridgeToken() && s.view === window.pmView && s.doc === window.pmView?.state.doc && !panelBusy();
   }
   async function openPicker(snapshot2) {
     if (!current3(snapshot2)) {
@@ -25102,9 +25116,9 @@ ${d.content || ""}` };
       openPage(p);
     }, true);
     document.addEventListener("alongside:page", () => refreshBacklinks());
-    document.addEventListener("alongside:locale", () => refreshBacklinks());
+    onLocaleRefresh(() => refreshBacklinks());
   }
-  var import_alongside_page_links, pageHref, parsePageHref, busy2, shelfName, label, menuSnapshot;
+  var import_alongside_page_links, pageHref, parsePageHref, shelfName, label, menuSnapshot;
   var init_backlinks2 = __esm({
     "src/host/backlinks.js"() {
       import_alongside_page_links = __toESM(require_alongside_page_links());
@@ -25114,12 +25128,12 @@ ${d.content || ""}` };
       init_notes();
       init_note_pages();
       init_state();
+      init_panel();
       init_workspace();
-      init_proposals();
       init_history();
+      init_panel();
       init_backlinks();
       ({ pageHref, parsePageHref } = import_alongside_page_links.default);
-      busy2 = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
       shelfName = (p) => p.bookshelf_title || t("\u672A\u5F52\u6863\u4E66\u67B6");
       label = (p) => shelfName(p) + " / " + p.note_title + " \xB7 \u7B2C " + p.position + " \u9875 \xB7 " + p.title;
       menuSnapshot = null;
@@ -25837,6 +25851,22 @@ ${d.content || ""}` };
     }
   });
 
+  // src/host/ui-structure.json
+  var ui_structure_default;
+  var init_ui_structure = __esm({
+    "src/host/ui-structure.json"() {
+      ui_structure_default = {
+        _comment: "UI \u7ED3\u6784\u552F\u4E00\u9884\u671F\uFF08README \u5F00\u53D1\u89C4\u8303\uFF1A\u6539\u8FD9\u4E9B\u7ED3\u6784\u5FC5\u987B\u540C\u6B65\u672C\u6587\u4EF6\uFF0C\u56DE\u5F52\u811A\u672C\u4ECE\u8FD9\u91CC\u8BFB\u9884\u671F\uFF09\u3002proposalBarActions \u7684 id \u540C\u65F6\u662F CSS \u7C7B\u540D\uFF0Cproposals.js \u636E\u6B64\u6784\u5EFA\u63D0\u6848\u6761\uFF1BmaterialsTabs \u662F alongside-notes.html \u4FA7\u680F tab \u7684\u9884\u671F\u6587\u672C\uFF08\u300C\u4EFB\u52A1 \u300D\u5C3E\u968F\u7A7A\u683C\u6765\u81EA\u672A\u8BFB\u5FBD\u6807\u524D\u7684\u7A7A\u9699\uFF0CDOM textContent \u5982\u5B9E\u542B\u5B83\uFF09\u3002",
+        proposalBarActions: [
+          { id: "pb-blocks", label: "\u9010\u5757" },
+          { id: "pb-apply", label: "\u5E94\u7528" },
+          { id: "pb-undo", label: "\u64A4\u9500" }
+        ],
+        materialsTabs: ["\u8D44\u6599\u5E93", "\u4EFB\u52A1 ", "\u6280\u80FD\u5E93", "\u547D\u4EE4\u5DE5\u5177", "\u6536\u4EF6\u7BB1"]
+      };
+    }
+  });
+
   // src/host/proposals.js
   function proposalModeOn() {
     return preference("review");
@@ -25888,7 +25918,7 @@ ${d.content || ""}` };
     if (bar) return bar;
     bar = document.createElement("div");
     bar.id = "proposalBar";
-    bar.innerHTML = '<span class="pb-text"></span><span class="pb-acts"><button class="pb-blocks">\u9010\u5757</button><button class="pb-apply">\u5E94\u7528</button><button class="pb-undo">\u64A4\u9500</button></span>';
+    bar.innerHTML = '<span class="pb-text"></span><span class="pb-acts">' + ui_structure_default.proposalBarActions.map((a) => '<button class="' + a.id + '">' + a.label + "</button>").join("") + "</span>";
     document.body.appendChild(bar);
     bar.querySelector(".pb-blocks").addEventListener("click", () => {
       if (activeProposal) openBlockReview(activeProposal);
@@ -26152,6 +26182,7 @@ ${d.content || ""}` };
       init_dom();
       init_revisions();
       init_workspace();
+      init_ui_structure();
       PROPOSAL_TTL = 5 * 60 * 1e3;
       activeProposal = null;
       BLOCK_TYPE_LABEL = {
@@ -26227,9 +26258,9 @@ ${d.content || ""}` };
       button3.innerHTML = localIcons ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>' : '<i class="ph ' + icon + '" aria-hidden="true"></i>';
     };
     setButton(t("\u52A0\u5165\u7B14\u8BB0"), "ph-note-pencil");
-    let busy6 = false, added = null;
+    let busy4 = false, added = null;
     button3.addEventListener("click", async () => {
-      if (busy6 || added) return;
+      if (busy4 || added) return;
       if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal) {
         showToast(t("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002"));
         return;
@@ -26239,7 +26270,7 @@ ${d.content || ""}` };
         return;
       }
       const scope = workspaceScope.capture(), uid = scope.noteUid;
-      busy6 = true;
+      busy4 = true;
       button3.disabled = true;
       setButton(t("\u6B63\u5728\u52A0\u5165\u2026"), "ph-hourglass");
       try {
@@ -26282,7 +26313,7 @@ ${d.content || ""}` };
         button3.disabled = false;
         showToast("\u672A\u52A0\u5165\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
       } finally {
-        busy6 = false;
+        busy4 = false;
       }
     });
     acts.appendChild(button3);
@@ -26772,11 +26803,10 @@ ${d.content || ""}` };
   init_i18n();
   init_notes();
   init_note_pages();
-  init_proposals();
   init_state();
+  init_panel();
   init_model_config();
   init_model();
-  var busy3 = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
   function plainText(b) {
     if (!b || typeof b !== "object") return "";
     const p = b.props || {};
@@ -26810,14 +26840,14 @@ ${d.content || ""}` };
   async function scrollToBlock(noteUid, pageId, blockId, quote) {
     const q = String(quote || "").trim();
     if (noteUid && noteUid !== state.noteUid) {
-      if (busy3()) {
+      if (panelBusy()) {
         showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
         return;
       }
       const msg = await toolLoadNote(noteUid, pageId && pageId !== "page-1" ? pageId : void 0);
       if (!msg.startsWith("\u300A")) throw new Error(msg);
     } else if (pageId && pageId !== state.pageId) {
-      if (busy3()) {
+      if (panelBusy()) {
         showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
         return;
       }
@@ -27047,7 +27077,7 @@ ${d.content || ""}` };
       if (!digest.querySelector(".ins-digest-text")) renderDigestPrepare(digest);
     };
     document.addEventListener("alongside:page", refresh4);
-    document.addEventListener("alongside:locale", refresh4);
+    onLocaleRefresh(refresh4);
     refresh4();
   }
   if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
@@ -29307,7 +29337,7 @@ ${d.content || ""}` };
     const box = $("#tasksList");
     box.replaceChildren();
     for (const t2 of tasks.filter((t3) => !t3.archived)) {
-      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy6 = histories.some((r) => pending4(r.status));
+      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy4 = histories.some((r) => pending4(r.status));
       const row = el("section", "task-item");
       row.append(el("h3", "", t2.title), el("p", "task-description", t2.instruction));
       row.append(el("p", "task-state", (t2.paused ? t("\u4EFB\u52A1\u5DF2\u6682\u505C") + " \xB7 " : "") + (last ? (statusNames()[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : t("\u5C1A\u672A\u6267\u884C"))));
@@ -29315,7 +29345,7 @@ ${d.content || ""}` };
       row.append(el("p", "materials-help", (t2.created_by === "agent" ? t("\u966A\u4F34\u8005\u5B89\u6392") + " \xB7 " : "") + (t2.execution_mode === "wake" ? t("\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005") : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005")) + (t2.notify ? " \xB7 " + t("\u5B8C\u6210\u540E\u5524\u9192") : "")));
       if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
       const actions = el("div", "task-actions");
-      if (busy6) {
+      if (busy4) {
         const active = histories.find((r) => pending4(r.status));
         actions.append(button2(active.status === "running" ? t("\u505C\u6B62") : t("\u53D6\u6D88\u5B89\u6392"), async () => {
           await request7("/cancel", { id: active.id });
@@ -29342,7 +29372,7 @@ ${d.content || ""}` };
         await refresh();
       }));
       actions.append(button2(t("\u7F16\u8F91"), () => newTask({ edit: t2 })));
-      if (!busy6) actions.append(button2(t("\u5F52\u6863"), async () => {
+      if (!busy4) actions.append(button2(t("\u5F52\u6863"), async () => {
         await request7("/archive", { id: t2.id });
         await refresh();
       }));
@@ -30109,7 +30139,7 @@ ${d.content || ""}` };
   var hadDraft = !!(localStorage.getItem("alongside.current_note.v2") || localStorage.getItem("alongside.note"));
   var guide = null;
   var ready2 = false;
-  var busy4 = false;
+  var busy2 = false;
   var initialRequest;
   var request8 = async (body2) => {
     const r = await apiFetch("/api/guide", body2 ? { method: "POST", body: JSON.stringify(body2), quietAuth: true } : { quietAuth: true });
@@ -30165,8 +30195,8 @@ ${d.content || ""}` };
     if (step.action) $("#practiceAction").textContent = t(step.label);
   }
   async function practice() {
-    if (busy4) return;
-    busy4 = true;
+    if (busy2) return;
+    busy2 = true;
     try {
       guide = await request8();
       if (!window.__alongsideBN?.ready() || !state.booted) throw Error("\u7F16\u8F91\u5668\u8FD8\u5728\u51C6\u5907\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5");
@@ -30190,7 +30220,7 @@ ${d.content || ""}` };
     } catch (e) {
       showToast(e.message);
     } finally {
-      busy4 = false;
+      busy2 = false;
     }
   }
   function action(name50) {
@@ -30284,8 +30314,8 @@ ${d.content || ""}` };
       showToast("\u5DF2\u6536\u8D77\u7EC3\u4E60\uFF0C\u53EF\u4ECE\u8BBE\u7F6E \u2192 \u4F7F\u7528\u6307\u5357\u7EE7\u7EED\u3002");
     };
     $("#practiceEnd").onclick = async () => {
-      if (busy4) return;
-      busy4 = true;
+      if (busy2) return;
+      busy2 = true;
       const button3 = $("#practiceEnd");
       button3.disabled = true;
       try {
@@ -30295,20 +30325,20 @@ ${d.content || ""}` };
       } catch (e) {
         showToast("\u5C1A\u672A\u7ED3\u675F\u7EC3\u4E60\uFF1A" + e.message);
       } finally {
-        busy4 = false;
+        busy2 = false;
         button3.disabled = false;
       }
     };
     $("#practiceNext").onclick = async () => {
-      if (busy4 || state.noteUid !== guide?.practice_uid) return;
-      busy4 = true;
+      if (busy2 || state.noteUid !== guide?.practice_uid) return;
+      busy2 = true;
       try {
         await save({ step: guide.step + 1 });
         renderStep();
       } catch (e) {
         showToast(e.message);
       } finally {
-        busy4 = false;
+        busy2 = false;
       }
     };
     $("#practiceAction").onclick = (e) => {
@@ -30316,14 +30346,14 @@ ${d.content || ""}` };
       action(practiceSteps[guide.step]?.action || "model");
     };
     $("#practiceReturn").onclick = async () => {
-      if (busy4) return;
-      busy4 = true;
+      if (busy2) return;
+      busy2 = true;
       try {
         const r = await toolLoadNote(guide.practice_uid);
         if (state.noteUid !== guide.practice_uid) showToast(r);
         renderStep();
       } finally {
-        busy4 = false;
+        busy2 = false;
       }
     };
     new MutationObserver(() => {
@@ -30345,7 +30375,7 @@ ${d.content || ""}` };
   var epoch = 0;
   var members = [];
   var pending5 = null;
-  var busy5 = false;
+  var busy3 = false;
   async function call2(path = "", body2) {
     const r = await apiFetch("/api/users" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
     const d = await r.json();
@@ -30362,7 +30392,7 @@ ${d.content || ""}` };
     epoch++;
     members = [];
     pending5 = null;
-    busy5 = false;
+    busy3 = false;
     clearSecret();
     $("#memberConfirm").hidden = true;
     $("#memberList").replaceChildren();
@@ -30371,7 +30401,7 @@ ${d.content || ""}` };
     lock(false);
   }
   function lock(value) {
-    busy5 = value;
+    busy3 = value;
     for (const b of dialog2.querySelectorAll("#adminMembers button, #adminMembers input")) b.disabled = value;
   }
   function status(text2) {
@@ -30412,7 +30442,7 @@ ${d.content || ""}` };
     }
   }
   async function perform(work, done) {
-    if (busy5) return;
+    if (busy3) return;
     const ticket = epoch;
     lock(true);
     clearSecret();
@@ -30428,7 +30458,7 @@ ${d.content || ""}` };
     }
   }
   function choose(m, action2) {
-    if (busy5) return;
+    if (busy3) return;
     clearSecret();
     pending5 = null;
     $("#memberConfirm").hidden = true;

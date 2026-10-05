@@ -16,9 +16,10 @@
 | `chat-scroll` | 聊天自动跟随：主动上翻暂停，回到底部恢复；统一思考计时、回复流式及工具活动的滚动入口，新会话重置 |
 | `model`、`model-config`、`prompts` | 模型请求/SSE/历史、配置、上下文和提示词 |
 | `context` | 前台阅读记忆、版本化缓存与原始记录回查；预算和压缩算法与后台任务共用 |
-| `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及编辑保护 |
+| `tools`、`tool-runner`、`proposals` | 工具 schema/实现、执行与续轮、修改提案及逐块审阅与编辑保护（按钮组从 ui-structure.json 构建） |
+| `panel` | 面板生命周期公共件：忙态守卫 `panelBusy`、语言切换订阅 `onLocaleRefresh`（backlinks/insights 等共用，勿复制公式） |
 | `agreement`、`alongside-core.js` | 固定全局相处规则（COMPANION_FOUNDATION，供聊天/发酵/任务共用）、按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
-| `history`、`bookshelf`、`backlinks` | 来路版本/讨论/恢复、书架笔记搜索/加载/删除/移动、双向链接 |
+| `history`、`bookshelf`、`backlinks`、`insights` | 来路版本/讨论/恢复与块传记、书架笔记搜索/加载/删除/移动、双向链接、本页洞察（大纲/相关段落/口语版回顾） |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注（含全局 Alt/Option 临时手型拖动与 Esc 退出） |
 | `companion-memory` | 书架级精炼记忆缓存、容量提示、保存错误结构化透传与最近 100 版修订读取/恢复。 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |

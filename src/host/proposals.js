@@ -3,6 +3,7 @@ import {preference} from './preferences.js';
 import { el, showToast } from './dom.js';
 import { writeRevision } from './revisions.js';
 import { dbSaveTimer, saveAll, setEditorHTML, toolSaveNote, updateWatch, workspaceHTML } from './workspace.js';
+import UI_STRUCTURE from './ui-structure.json';
 
 /* ---------- 变更提案审阅流（工作区预览版）：agent 修改先以"提案"形态落在工作区里 ----------
    可视：笔记立刻呈现改完的样子（用户可读、可顺手再改）；上方浮提案条【应用】【撤销】。
@@ -66,12 +67,11 @@ function ensureProposalBar(){
   if(bar) return bar;
   bar = document.createElement("div");
   bar.id = "proposalBar";
+  /* 按钮组从 ui-structure.json 构建：结构预期与回归断言同源（改按钮先改那个文件） */
   bar.innerHTML =
     '<span class="pb-text"></span>' +
     '<span class="pb-acts">' +
-    '<button class="pb-blocks">逐块</button>' +
-    '<button class="pb-apply">应用</button>' +
-    '<button class="pb-undo">撤销</button>' +
+    UI_STRUCTURE.proposalBarActions.map(a => '<button class="' + a.id + '">' + a.label + '</button>').join("") +
     "</span>";
   document.body.appendChild(bar);
   bar.querySelector(".pb-blocks").addEventListener("click", () => { if(activeProposal) openBlockReview(activeProposal); });

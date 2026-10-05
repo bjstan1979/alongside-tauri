@@ -45,3 +45,21 @@
 test:embed / test:insights / test:block-review / test:inbox / test:mcp 入链；
 单测 test/embed.test.js（抽取/切片/余弦/配置，无网络）。回归均用 mock 嵌入服务，
 不触真实 SiliconFlow。
+
+## 规模上限与升级路径（已知边界，暂不动代码）
+
+当前检索实现：查询时把该用户**全部** chunk 载入内存做余弦（`searchChunks`）。
+个人库量级下的实测边界：
+
+- **≤5 万片段（约几百篇多页笔记）**：单次查询全量扫描无感（内存几十 MB、
+  毫秒级余弦）；个人写作场景大概率永远停在这一档。
+- 超过后的升级阶梯（按序，不要跳级）：
+  1. **内存常驻索引**：启动时构建 per-user 向量缓存，索引写入时增量更新，
+     查询零扫库。改动只在 alongside-embed.js 内部，对外契约不变。
+  2. **按书架/笔记分区裁剪**：带 note_uid 的查询（related/recall）先过滤分区。
+  3. **sqlite-vec 最后**：它带原生扩展，与"node:sqlite 零原生依赖"原则冲突
+     （该原则是 Windows 交叉打包一天完成的根基）；除非 1+2 实测仍不够，不碰。
+
+嵌入模型换档（如 8B→4B 或反之）时维度不同，旧向量作废：删除
+`note_embed_meta` 对应行即可（model 不匹配会自动判过期并按 hash 无法复用——
+hash 只覆盖文本，不含模型，所以**换模型必须清 meta 表**触发全量重嵌）。

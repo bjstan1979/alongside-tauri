@@ -5,13 +5,12 @@ import { $, el, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { toolLoadNote } from './notes.js';
 import { turnNotePage } from './note-pages.js';
-import { activeProposal } from './proposals.js';
 import { state } from './state.js';
+import { panelBusy as busy, onLocaleRefresh } from './panel.js';
 import { cfg, modelEndpoint, modelHeaders, modelThinkingParams } from './model-config.js';
 import { stripThink } from './model.js';
 import './insights.css';
 
-const busy = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
 
 /* 与 alongside-embed.js 的 blockText 同口径：只取纯文本喂嵌入，不参与序列化契约 */
 function plainText(b){
@@ -231,7 +230,7 @@ export function bindInsights(){
     if(!digest.querySelector('.ins-digest-text')) renderDigestPrepare(digest);
   };
   document.addEventListener('alongside:page', refresh);
-  document.addEventListener('alongside:locale', refresh);
+  onLocaleRefresh(refresh);
   refresh();
 }
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === 'function') window.__ALONGSIDE_TEST_HOOK__({

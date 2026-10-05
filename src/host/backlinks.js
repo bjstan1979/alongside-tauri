@@ -6,12 +6,12 @@ import {t} from './i18n.js';
 import {toolLoadNote} from './notes.js';
 import {turnNotePage} from './note-pages.js';
 import {state,workspaceScope,createClientId} from './state.js';
+import {onLocaleRefresh} from './panel.js';
 import {inWorkspace,noteToMarkdown,toolSaveNote,updateWatch,saveAll} from './workspace.js';
-import {activeProposal} from './proposals.js';
 import {openRevisionHistory} from './history.js';
+import {panelBusy as busy} from './panel.js';
 import './backlinks.css';
 const {pageHref,parsePageHref}=Links;
-const busy=()=>state.generating||state.toolExecuting||state.systemReplacing||state.turningPage||state.switchingWorkspace||state.restoringRevision||activeProposal||window.__alongsideEditGuard?.active;
 const shelfName=p=>p.bookshelf_title||t('未归档书架');
 const label=p=>shelfName(p)+' / '+p.note_title+' · 第 '+p.position+' 页 · '+p.title;
 async function request(path,body){const r=await apiFetch(path,body?{method:'POST',body:JSON.stringify(body)}:undefined);const d=await r.json();if(!r.ok)throw Error(d.error||'链接读取失败');return d;}
@@ -235,7 +235,7 @@ export function bindBacklinks(){
     e.preventDefault();e.stopImmediatePropagation();openPage(p);
   },true);
   document.addEventListener('alongside:page',()=>refreshBacklinks());
-  document.addEventListener('alongside:locale',()=>refreshBacklinks());
+  onLocaleRefresh(()=>refreshBacklinks());
 }
 export {refreshBacklinks};
 if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get refreshBacklinks(){return refreshBacklinks;}});
