@@ -33,7 +33,7 @@ const waitPort = async (port, tries = 50) => {
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-opstest-"));
-  for(const f of require('./_server-files.js').ALL)
+  for(const f of require('./_server-files.js').FILES)
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });

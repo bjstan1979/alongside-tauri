@@ -14,7 +14,7 @@ const os = require("os");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-word-"));
-for(const f of require('./_server-files.js').ALL)
+for(const f of require('./_server-files.js').FILES)
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
 const TOKEN = "WORD_EXPORT_TOKEN";
