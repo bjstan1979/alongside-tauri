@@ -1,0 +1,90 @@
+'use strict';
+// 本页洞察回归：大纲渲染与跳块、相关段落按钮（停用提示 / mock 结果点击跳块）。
+const { chromium } = require('playwright');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const assert = require('node:assert/strict');
+const net = require('node:net');
+process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
+(async () => {
+  const root = path.resolve(__dirname, '..');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-insights-'));
+  for(const f of ['alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-embed.js','alongside-skills.js','alongside-voice.js',
+'alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js','alongside-bookshelves.js','alongside-bridge.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-md.js','alongside-pm.js','alongside-pm.css','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const port = await new Promise(r => { const s = net.createServer(); s.listen(0,'127.0.0.1',()=>{ const p=s.address().port; s.close(()=>r(p)); }); });
+  const base = 'http://127.0.0.1:'+port, token = 'insights-isolated-owner';
+  const child = spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
+  const log = fs.createWriteStream(path.join(tmp,'bridge.log')); child.stdout.pipe(log); child.stderr.pipe(log);
+  let browser;
+  try{
+    await new Promise((resolve,reject)=>{const end=Date.now()+15000;const t=setInterval(async()=>{try{if((await fetch(base+'/api/embed/status')).status===401){clearInterval(t);resolve();}}catch{}if(Date.now()>end){clearInterval(t);reject(new Error('fixture timeout'));}},50);});
+    browser = await chromium.launch({ executablePath:'/usr/bin/google-chrome', headless:true });
+    const page = await browser.newPage({ viewport:{width:1440,height:960}, reducedMotion:'reduce' });
+    const errors = []; page.on('pageerror', e=>errors.push(e.message));
+    page.on('console', m=>{ if(m.text().includes('[ins-dbg]')) console.log('PAGE:',m.text()); });
+    await require('./_tb')(page, token);
+    await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
+    await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});
+    await require('./_tb').waitSettled(page);
+    await page.evaluate(async()=>{ await toolNewNote('洞察测试'); await revisionChain; });
+    /* 造正文：两个标题 + 一段足长正文（≥24 字符，可作相关段落查询源） */
+    const paraId = await page.evaluate(()=>{
+      const doc = window.__alongsideBN.getDocument();
+      const ref = doc[doc.length-1];
+      const made = window.__alongsideBN.insertBlocks([
+        { type:'heading', props:{ level:1 }, content:[{ type:'text', text:'第一章 初见', styles:{} }] },
+        { type:'paragraph', content:[{ type:'text', text:'贾宝玉初见林黛玉，说这个妹妹我曾见过的，两人都有似曾相识之感。', styles:{} }] },
+        { type:'heading', props:{ level:2 }, content:[{ type:'text', text:'第二章 起社', styles:{} }] },
+      ], ref, 'after');
+      updateWatch(); toolSaveNote(null,true);
+      return made?.[1]?.id || null;
+    });
+    assert.ok(paraId,'插入的正文块要能取回块 id');
+    /* 大纲默认无内容（插入发生在绑定后），点「刷新」按当前正文重建 */
+    await page.waitForFunction(()=>document.querySelector('#pageInsights') && document.querySelector('#pageInsights').textContent.length>=0);
+    const refreshBtn = page.locator('#pageInsights .ins-refresh').first();
+    await refreshBtn.click();
+    await page.waitForFunction(()=>document.querySelector('#pageInsights').textContent.includes('本页大纲'));
+    const outlineText = await page.locator('#pageInsights').innerText();
+    assert.ok(outlineText.includes('第一章 初见') && outlineText.includes('第二章 起社'),'大纲应列出两个标题');
+    /* 点击大纲项 → 滚动到块并闪 highlight */
+    await page.waitForFunction(()=>document.querySelectorAll('#pageInsights .ins-item').length>=2);
+    const targetId = await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='heading' && b.content?.[0]?.text!=='未命名笔记')?.id);
+    await page.locator('#pageInsights .ins-item').first().click();
+    await page.waitForFunction(id=>{
+      const n=document.querySelector('#pmHost [data-id="'+id+'"]');
+      if(!n) return false;
+      const r=n.getBoundingClientRect();
+      return r.top>=0 && r.bottom<=innerHeight;
+    },targetId,{polling:100,timeout:5000});
+    console.log('PASS: outline click scrolls the heading into view; disabled semantic search explains itself');
+    /* 相关段落：夹具无 embedding.json → 服务端 enabled:false → 明确提示而非静默 */
+    await page.locator('#insRelated .ins-related-btn').click();
+    await page.waitForFunction(()=>document.querySelector('#insRelated').textContent.includes('语义检索未启用'));
+    /* mock 相关段落：返回同笔记另一块 → 点击应滚动+flash */
+    await page.route('**/api/related', async route=>{
+      const req=route.request().postDataJSON();
+      assert.ok(req.texts.length>=1 && req.texts.every(x=>x.id&&x.text),'related 请求须带块 id 与文本');
+      await route.fulfill({ json:{ enabled:true, results:[{ note_uid: req.note_uid, page_id: req.page_id, block_id: paraId, score: 0.93, snippet: '贾宝玉初见林黛玉', note_title: '洞察测试', page: 1 }] } });
+    });
+    await page.locator('#pageInsights .ins-refresh').first().click();   // 重建面板，按钮恢复
+    await page.locator('#insRelated .ins-related-btn').click();
+    await page.waitForFunction(()=>document.querySelector('#insRelated .ins-item'));
+    assert.ok((await page.locator('#insRelated .ins-item').innerText()).includes('0.93'));
+    await page.locator('#insRelated .ins-item').first().click();
+    await page.waitForFunction(id=>{
+      const n=document.querySelector('#pmHost [data-id="'+id+'"]');
+      if(!n) return false;
+      const r=n.getBoundingClientRect();
+      return r.top>=0 && r.bottom<=innerHeight;
+    },paraId,{polling:100,timeout:5000});
+    assert.equal(await page.evaluate(()=>window.__alongsideBN.getDocument().some(b=>b.type==='heading')),true);
+    assert.deepEqual(errors,[],'页面无脚本报错');
+    console.log('PASS: related result click loads same-note block with flash highlight');
+    await page.screenshot({ path: path.join(tmp,'insights.png') });
+  }finally{
+    try{ if(browser) await browser.close(); }catch{}
+    try{ child.kill('SIGKILL'); }catch{}
+  }
+  console.log('ALL PASS');
+})().catch(e=>{ console.error('FAIL', e); process.exit(1); });

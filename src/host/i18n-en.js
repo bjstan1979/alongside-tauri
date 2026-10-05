@@ -1123,4 +1123,17 @@ export const EN = {
   "修改了这段": "Changed this paragraph",
   "删除了这段": "Removed this paragraph",
   "这个段落自记录以来没有变化（或在账本建立前就已存在）。": "This paragraph hasn't changed since records began (or predates the ledger).",
+
+  // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
+  "本页大纲": "This page's outline",
+  "刷新": "Refresh",
+  "按当前正文刷新": "Refresh from current text",
+  "找相关段落": "Find related passages",
+  "正在找相关段落…": "Finding related passages…",
+  "按这段正文的意思，从其他笔记里找相近的段落。": "Search your other notes for passages close in meaning to this page.",
+  "语义检索未启用：需要在服务端配置嵌入模型（embedding.json）。": "Semantic search is off: configure an embedding model on the server (embedding.json).",
+  "暂时没有找到意思相近的段落。继续写，稍后再试。": "No passages close in meaning yet. Keep writing and try again later.",
+  "这一页还没有足够的正文。": "This page doesn't have enough text yet.",
+  "相关段落读取失败：": "Failed to load related passages: ",
+  "找不到那个段落（可能已删除）。": "Can't find that passage (it may be deleted).",
 };

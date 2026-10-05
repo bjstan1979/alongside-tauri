@@ -1828,7 +1828,19 @@
         "\u65B0\u589E\u4E86\u8FD9\u6BB5": "Added this paragraph",
         "\u4FEE\u6539\u4E86\u8FD9\u6BB5": "Changed this paragraph",
         "\u5220\u9664\u4E86\u8FD9\u6BB5": "Removed this paragraph",
-        "\u8FD9\u4E2A\u6BB5\u843D\u81EA\u8BB0\u5F55\u4EE5\u6765\u6CA1\u6709\u53D8\u5316\uFF08\u6216\u5728\u8D26\u672C\u5EFA\u7ACB\u524D\u5C31\u5DF2\u5B58\u5728\uFF09\u3002": "This paragraph hasn't changed since records began (or predates the ledger)."
+        "\u8FD9\u4E2A\u6BB5\u843D\u81EA\u8BB0\u5F55\u4EE5\u6765\u6CA1\u6709\u53D8\u5316\uFF08\u6216\u5728\u8D26\u672C\u5EFA\u7ACB\u524D\u5C31\u5DF2\u5B58\u5728\uFF09\u3002": "This paragraph hasn't changed since records began (or predates the ledger).",
+        // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
+        "\u672C\u9875\u5927\u7EB2": "This page's outline",
+        "\u5237\u65B0": "Refresh",
+        "\u6309\u5F53\u524D\u6B63\u6587\u5237\u65B0": "Refresh from current text",
+        "\u627E\u76F8\u5173\u6BB5\u843D": "Find related passages",
+        "\u6B63\u5728\u627E\u76F8\u5173\u6BB5\u843D\u2026": "Finding related passages\u2026",
+        "\u6309\u8FD9\u6BB5\u6B63\u6587\u7684\u610F\u601D\uFF0C\u4ECE\u5176\u4ED6\u7B14\u8BB0\u91CC\u627E\u76F8\u8FD1\u7684\u6BB5\u843D\u3002": "Search your other notes for passages close in meaning to this page.",
+        "\u8BED\u4E49\u68C0\u7D22\u672A\u542F\u7528\uFF1A\u9700\u8981\u5728\u670D\u52A1\u7AEF\u914D\u7F6E\u5D4C\u5165\u6A21\u578B\uFF08embedding.json\uFF09\u3002": "Semantic search is off: configure an embedding model on the server (embedding.json).",
+        "\u6682\u65F6\u6CA1\u6709\u627E\u5230\u610F\u601D\u76F8\u8FD1\u7684\u6BB5\u843D\u3002\u7EE7\u7EED\u5199\uFF0C\u7A0D\u540E\u518D\u8BD5\u3002": "No passages close in meaning yet. Keep writing and try again later.",
+        "\u8FD9\u4E00\u9875\u8FD8\u6CA1\u6709\u8DB3\u591F\u7684\u6B63\u6587\u3002": "This page doesn't have enough text yet.",
+        "\u76F8\u5173\u6BB5\u843D\u8BFB\u53D6\u5931\u8D25\uFF1A": "Failed to load related passages: ",
+        "\u627E\u4E0D\u5230\u90A3\u4E2A\u6BB5\u843D\uFF08\u53EF\u80FD\u5DF2\u5220\u9664\uFF09\u3002": "Can't find that passage (it may be deleted)."
       };
     }
   });
@@ -24083,13 +24095,13 @@ ${d.content || ""}` };
     panel.append(heading2);
     const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? t("\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002") : t("\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002")));
     panel.append(status2);
-    let busy5 = false;
+    let busy6 = false;
     const dismiss = () => {
       panel.close();
       panel.remove();
     };
     panel.addEventListener("cancel", (e) => {
-      if (busy5) e.preventDefault();
+      if (busy6) e.preventDefault();
     });
     panel.addEventListener("close", () => panel.remove());
     const cancel = revisionButton(t("\u53D6\u6D88"), dismiss);
@@ -24100,7 +24112,7 @@ ${d.content || ""}` };
       }
       const scope = workspaceScope.capture({ revision: true }), uid = scope.noteUid, snapshot2 = workspaceHTML();
       const valid = () => current5() && scope.current() && snapshot2 === workspaceHTML();
-      busy5 = true;
+      busy6 = true;
       confirm.disabled = true;
       cancel.disabled = true;
       status2.textContent = t("\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026");
@@ -24134,7 +24146,7 @@ ${d.content || ""}` };
           state.restoringRevision = false;
           revisionDialog.querySelectorAll("button").forEach((b) => b.disabled = false);
         }
-        busy5 = false;
+        busy6 = false;
         confirm.disabled = false;
         cancel.disabled = false;
         if (!revisionDialog.open) $("#historyBtn").focus({ preventScroll: true });
@@ -26023,9 +26035,9 @@ ${d.content || ""}` };
       button3.innerHTML = localIcons ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>' : '<i class="ph ' + icon + '" aria-hidden="true"></i>';
     };
     setButton(t("\u52A0\u5165\u7B14\u8BB0"), "ph-note-pencil");
-    let busy5 = false, added = null;
+    let busy6 = false, added = null;
     button3.addEventListener("click", async () => {
-      if (busy5 || added) return;
+      if (busy6 || added) return;
       if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal) {
         showToast(t("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002"));
         return;
@@ -26035,7 +26047,7 @@ ${d.content || ""}` };
         return;
       }
       const scope = workspaceScope.capture(), uid = scope.noteUid;
-      busy5 = true;
+      busy6 = true;
       button3.disabled = true;
       setButton(t("\u6B63\u5728\u52A0\u5165\u2026"), "ph-hourglass");
       try {
@@ -26078,7 +26090,7 @@ ${d.content || ""}` };
         button3.disabled = false;
         showToast("\u672A\u52A0\u5165\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
       } finally {
-        busy5 = false;
+        busy6 = false;
       }
     });
     acts.appendChild(button3);
@@ -26561,6 +26573,208 @@ ${d.content || ""}` };
   init_bubble();
   init_selection();
   init_backlinks2();
+
+  // src/host/insights.js
+  init_bridge();
+  init_dom();
+  init_i18n();
+  init_notes();
+  init_note_pages();
+  init_proposals();
+  init_state();
+  var busy3 = () => state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
+  function plainText(b) {
+    if (!b || typeof b !== "object") return "";
+    const p = b.props || {};
+    if (["image", "video", "audio", "file"].includes(b.type)) return String(p.caption || p.name || "");
+    if (b.type === "divider") return "";
+    const inline2 = (content) => {
+      if (typeof content === "string") return content;
+      if (!Array.isArray(content)) return "";
+      let out = "";
+      for (const c of content) {
+        if (!c || typeof c !== "object") continue;
+        if (typeof c.text === "string") out += c.text;
+        else if (Array.isArray(c.content)) out += inline2(c.content);
+        else if (typeof c.value === "string") out += c.value;
+      }
+      return out;
+    };
+    let text2 = b.type === "table" && Array.isArray(b.content?.rows) ? b.content.rows.map((r) => (Array.isArray(r) ? r : []).map((c) => typeof c === "string" ? c : inline2(Array.isArray(c) ? c : [c])).join(" ")).filter(Boolean).join(" ") : inline2(b.content);
+    if (!text2 && typeof b.content === "string") text2 = b.content;
+    return text2.trim();
+  }
+  function outlineRows() {
+    if (!window.__alongsideBN) return [];
+    const doc = window.__alongsideBN.getDocument() || [];
+    return doc.map((b, i) => ({ b, i })).filter(({ b, i }) => b.type === "heading" && !(i === 0 && doc.length > 1)).map(({ b }) => ({ id: b.id, level: Number(b.props?.level) || 1, text: plainText(b).slice(0, 80) })).filter((r) => r.text);
+  }
+  function textBlocks() {
+    if (!window.__alongsideBN) return [];
+    return (window.__alongsideBN.getDocument() || []).map((b) => ({ id: b.id, text: plainText(b) })).filter((r) => r.text.length >= 24).sort((a, b) => b.text.length - a.text.length).slice(0, 6).map((r) => ({ id: r.id, text: r.text.slice(0, 600) }));
+  }
+  async function scrollToBlock(noteUid, pageId, blockId, quote) {
+    const q = String(quote || "").trim();
+    if (noteUid && noteUid !== state.noteUid) {
+      if (busy3()) {
+        showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
+        return;
+      }
+      const msg = await toolLoadNote(noteUid, pageId && pageId !== "page-1" ? pageId : void 0);
+      if (!msg.startsWith("\u300A")) throw new Error(msg);
+    } else if (pageId && pageId !== state.pageId) {
+      if (busy3()) {
+        showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002"));
+        return;
+      }
+      await turnNotePage("open", pageId);
+    }
+    if (q && window.__alongsidePM?.pmFlashByQuote?.(window.pmView, q.slice(0, 60))) return;
+    const safe2 = String(blockId || "").replace(/["\\]/g, "");
+    const find = () => safe2 && document.querySelector('#pmHost [data-id="' + safe2 + '"]');
+    const end = Date.now() + 3e3;
+    let node = find();
+    while (!node && Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 80));
+      node = find();
+    }
+    if (!node) {
+      showToast(t("\u627E\u4E0D\u5230\u90A3\u4E2A\u6BB5\u843D\uFF08\u53EF\u80FD\u5DF2\u5220\u9664\uFF09\u3002"));
+      return;
+    }
+    node.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+    const paint = (n) => {
+      n.style.transition = "background .25s";
+      n.style.background = "rgba(255,213,79,.45)";
+      setTimeout(() => {
+        n.style.background = "";
+      }, 900);
+    };
+    let last = node;
+    paint(last);
+    const until = Date.now() + 1600;
+    const retick = () => {
+      const n = find();
+      if (n && n !== last) {
+        last = n;
+        paint(n);
+      }
+      if (Date.now() < until) setTimeout(retick, 200);
+    };
+    setTimeout(retick, 150);
+  }
+  function renderOutline(box) {
+    const rows = outlineRows();
+    box.replaceChildren();
+    if (!rows.length) return;
+    const head = el("div", "ins-head", t("\u672C\u9875\u5927\u7EB2"));
+    const refresh4 = el("button", "ins-refresh", t("\u5237\u65B0"));
+    refresh4.type = "button";
+    refresh4.title = t("\u6309\u5F53\u524D\u6B63\u6587\u5237\u65B0");
+    refresh4.setAttribute("aria-label", t("\u6309\u5F53\u524D\u6B63\u6587\u5237\u65B0"));
+    refresh4.onclick = () => {
+      renderOutline(box);
+      renderRelatedPrepare();
+    };
+    head.append(refresh4);
+    box.append(head);
+    const list2 = el("div", "ins-list");
+    for (const r of rows) {
+      const b = el("button", "ins-item ins-outline", r.text);
+      b.type = "button";
+      b.style.paddingLeft = 8 + Math.max(0, r.level - 1) * 14 + "px";
+      b.onclick = () => scrollToBlock(state.noteUid, state.pageId, r.id, r.text).catch((e) => showToast(e.message));
+      list2.append(b);
+    }
+    box.append(list2);
+  }
+  var relatedBusy = false;
+  function renderRelatedPrepare() {
+    const host = $("#insRelated");
+    if (!host) return;
+    host.replaceChildren();
+    if (!state.noteId) return;
+    const btn = el("button", "ins-related-btn", relatedBusy ? t("\u6B63\u5728\u627E\u76F8\u5173\u6BB5\u843D\u2026") : t("\u627E\u76F8\u5173\u6BB5\u843D"));
+    btn.type = "button";
+    btn.disabled = relatedBusy;
+    btn.onclick = () => loadRelated(host);
+    host.append(btn, el("span", "ins-hint", t("\u6309\u8FD9\u6BB5\u6B63\u6587\u7684\u610F\u601D\uFF0C\u4ECE\u5176\u4ED6\u7B14\u8BB0\u91CC\u627E\u76F8\u8FD1\u7684\u6BB5\u843D\u3002")));
+  }
+  async function loadRelated(host) {
+    if (relatedBusy) return;
+    const texts = textBlocks();
+    if (!texts.length) {
+      showToast(t("\u8FD9\u4E00\u9875\u8FD8\u6CA1\u6709\u8DB3\u591F\u7684\u6B63\u6587\u3002"));
+      return;
+    }
+    relatedBusy = true;
+    const btn = host.querySelector(".ins-related-btn");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = t("\u6B63\u5728\u627E\u76F8\u5173\u6BB5\u843D\u2026");
+    }
+    const scope = state.noteUid + "|" + state.pageId;
+    try {
+      const res = await apiFetch("/api/related", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note_uid: state.noteUid, page_id: state.pageId, texts })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "HTTP " + res.status);
+      if (scope !== state.noteUid + "|" + state.pageId) return;
+      const list2 = el("div", "ins-list");
+      if (!data.enabled) {
+        host.replaceChildren(el("p", "ins-hint", t("\u8BED\u4E49\u68C0\u7D22\u672A\u542F\u7528\uFF1A\u9700\u8981\u5728\u670D\u52A1\u7AEF\u914D\u7F6E\u5D4C\u5165\u6A21\u578B\uFF08embedding.json\uFF09\u3002")));
+        return;
+      }
+      if (!data.results?.length) {
+        host.replaceChildren(el("p", "ins-hint", t("\u6682\u65F6\u6CA1\u6709\u627E\u5230\u610F\u601D\u76F8\u8FD1\u7684\u6BB5\u843D\u3002\u7EE7\u7EED\u5199\uFF0C\u7A0D\u540E\u518D\u8BD5\u3002")));
+        return;
+      }
+      for (const r of data.results) {
+        const b = el("button", "ins-item");
+        b.type = "button";
+        b.append(
+          el("span", "ins-item-title", "\u300A" + (r.note_title || t("\u672A\u547D\u540D")) + "\u300B" + (r.page > 1 ? " \xB7 " + t("\u7B2C ") + r.page + t(" \u9875") : "")),
+          el("span", "ins-item-snippet", (r.snippet || "").slice(0, 90)),
+          el("span", "ins-item-score", Number(r.score || 0).toFixed(2))
+        );
+        b.onclick = () => scrollToBlock(r.note_uid, r.page_id, r.block_id, r.snippet).catch((e) => showToast(e.message));
+        list2.append(b);
+      }
+      host.replaceChildren(list2);
+    } catch (e) {
+      showToast(t("\u76F8\u5173\u6BB5\u843D\u8BFB\u53D6\u5931\u8D25\uFF1A") + e.message);
+      renderRelatedPrepare();
+    } finally {
+      relatedBusy = false;
+    }
+  }
+  function bindInsights() {
+    const panel = $("#pageInsights");
+    if (!panel) return;
+    const outline = el("div", "ins-outline");
+    const related = el("div", "");
+    related.id = "insRelated";
+    panel.append(outline, related);
+    const refresh4 = () => {
+      renderOutline(outline);
+      renderRelatedPrepare();
+    };
+    document.addEventListener("alongside:page", refresh4);
+    document.addEventListener("alongside:locale", refresh4);
+    refresh4();
+  }
+  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+    get bindInsights() {
+      return bindInsights;
+    },
+    scrollToBlock,
+    outlineRows
+  });
+
+  // src/entry-host.js
   init_chat();
   init_agreement();
 
@@ -28807,7 +29021,7 @@ ${d.content || ""}` };
     const box = $("#tasksList");
     box.replaceChildren();
     for (const t2 of tasks.filter((t3) => !t3.archived)) {
-      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy5 = histories.some((r) => pending4(r.status));
+      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy6 = histories.some((r) => pending4(r.status));
       const row = el("section", "task-item");
       row.append(el("h3", "", t2.title), el("p", "task-description", t2.instruction));
       row.append(el("p", "task-state", (t2.paused ? t("\u4EFB\u52A1\u5DF2\u6682\u505C") + " \xB7 " : "") + (last ? (statusNames()[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : t("\u5C1A\u672A\u6267\u884C"))));
@@ -28815,7 +29029,7 @@ ${d.content || ""}` };
       row.append(el("p", "materials-help", (t2.created_by === "agent" ? t("\u966A\u4F34\u8005\u5B89\u6392") + " \xB7 " : "") + (t2.execution_mode === "wake" ? t("\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005") : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005")) + (t2.notify ? " \xB7 " + t("\u5B8C\u6210\u540E\u5524\u9192") : "")));
       if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
       const actions = el("div", "task-actions");
-      if (busy5) {
+      if (busy6) {
         const active = histories.find((r) => pending4(r.status));
         actions.append(button2(active.status === "running" ? t("\u505C\u6B62") : t("\u53D6\u6D88\u5B89\u6392"), async () => {
           await request7("/cancel", { id: active.id });
@@ -28842,7 +29056,7 @@ ${d.content || ""}` };
         await refresh();
       }));
       actions.append(button2(t("\u7F16\u8F91"), () => newTask({ edit: t2 })));
-      if (!busy5) actions.append(button2(t("\u5F52\u6863"), async () => {
+      if (!busy6) actions.append(button2(t("\u5F52\u6863"), async () => {
         await request7("/archive", { id: t2.id });
         await refresh();
       }));
@@ -29509,7 +29723,7 @@ ${d.content || ""}` };
   var hadDraft = !!(localStorage.getItem("alongside.current_note.v2") || localStorage.getItem("alongside.note"));
   var guide = null;
   var ready2 = false;
-  var busy3 = false;
+  var busy4 = false;
   var initialRequest;
   var request8 = async (body2) => {
     const r = await apiFetch("/api/guide", body2 ? { method: "POST", body: JSON.stringify(body2), quietAuth: true } : { quietAuth: true });
@@ -29565,8 +29779,8 @@ ${d.content || ""}` };
     if (step.action) $("#practiceAction").textContent = t(step.label);
   }
   async function practice() {
-    if (busy3) return;
-    busy3 = true;
+    if (busy4) return;
+    busy4 = true;
     try {
       guide = await request8();
       if (!window.__alongsideBN?.ready() || !state.booted) throw Error("\u7F16\u8F91\u5668\u8FD8\u5728\u51C6\u5907\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5");
@@ -29590,7 +29804,7 @@ ${d.content || ""}` };
     } catch (e) {
       showToast(e.message);
     } finally {
-      busy3 = false;
+      busy4 = false;
     }
   }
   function action(name50) {
@@ -29684,8 +29898,8 @@ ${d.content || ""}` };
       showToast("\u5DF2\u6536\u8D77\u7EC3\u4E60\uFF0C\u53EF\u4ECE\u8BBE\u7F6E \u2192 \u4F7F\u7528\u6307\u5357\u7EE7\u7EED\u3002");
     };
     $("#practiceEnd").onclick = async () => {
-      if (busy3) return;
-      busy3 = true;
+      if (busy4) return;
+      busy4 = true;
       const button3 = $("#practiceEnd");
       button3.disabled = true;
       try {
@@ -29695,20 +29909,20 @@ ${d.content || ""}` };
       } catch (e) {
         showToast("\u5C1A\u672A\u7ED3\u675F\u7EC3\u4E60\uFF1A" + e.message);
       } finally {
-        busy3 = false;
+        busy4 = false;
         button3.disabled = false;
       }
     };
     $("#practiceNext").onclick = async () => {
-      if (busy3 || state.noteUid !== guide?.practice_uid) return;
-      busy3 = true;
+      if (busy4 || state.noteUid !== guide?.practice_uid) return;
+      busy4 = true;
       try {
         await save({ step: guide.step + 1 });
         renderStep();
       } catch (e) {
         showToast(e.message);
       } finally {
-        busy3 = false;
+        busy4 = false;
       }
     };
     $("#practiceAction").onclick = (e) => {
@@ -29716,14 +29930,14 @@ ${d.content || ""}` };
       action(practiceSteps[guide.step]?.action || "model");
     };
     $("#practiceReturn").onclick = async () => {
-      if (busy3) return;
-      busy3 = true;
+      if (busy4) return;
+      busy4 = true;
       try {
         const r = await toolLoadNote(guide.practice_uid);
         if (state.noteUid !== guide.practice_uid) showToast(r);
         renderStep();
       } finally {
-        busy3 = false;
+        busy4 = false;
       }
     };
     new MutationObserver(() => {
@@ -29745,7 +29959,7 @@ ${d.content || ""}` };
   var epoch = 0;
   var members = [];
   var pending5 = null;
-  var busy4 = false;
+  var busy5 = false;
   async function call2(path = "", body2) {
     const r = await apiFetch("/api/users" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
     const d = await r.json();
@@ -29762,7 +29976,7 @@ ${d.content || ""}` };
     epoch++;
     members = [];
     pending5 = null;
-    busy4 = false;
+    busy5 = false;
     clearSecret();
     $("#memberConfirm").hidden = true;
     $("#memberList").replaceChildren();
@@ -29771,7 +29985,7 @@ ${d.content || ""}` };
     lock(false);
   }
   function lock(value) {
-    busy4 = value;
+    busy5 = value;
     for (const b of dialog2.querySelectorAll("#adminMembers button, #adminMembers input")) b.disabled = value;
   }
   function status(text2) {
@@ -29812,7 +30026,7 @@ ${d.content || ""}` };
     }
   }
   async function perform(work, done) {
-    if (busy4) return;
+    if (busy5) return;
     const ticket = epoch;
     lock(true);
     clearSecret();
@@ -29828,7 +30042,7 @@ ${d.content || ""}` };
     }
   }
   function choose(m, action2) {
-    if (busy4) return;
+    if (busy5) return;
     clearSecret();
     pending5 = null;
     $("#memberConfirm").hidden = true;
@@ -29948,6 +30162,7 @@ ${d.content || ""}` };
   bindBubble();
   bindSelection();
   bindBacklinks();
+  bindInsights();
   bindChat();
   bindAgreement();
   bindExport();
