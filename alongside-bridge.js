@@ -14,6 +14,7 @@ const {installReferences} = require('./alongside-references.js');
 const {installTasks} = require('./alongside-tasks.js');
 const {installFerment} = require('./alongside-ferment.js');
 const {installEmbed} = require('./alongside-embed.js');
+const {installMCP} = require('./alongside-mcp.js');
 const {installSkills}=require('./alongside-skills.js');
 const {installProtection} = require('./alongside-protection.js');
 const {installMigrate, adoptPending} = require('./alongside-migrate.js');
@@ -909,6 +910,7 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
   },
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
 const embed=installEmbed({db,route,readBody,json,root:DATA,log});
+require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),
   semantic:(user,q,opts)=>embed.semantic(user,q,opts)});
