@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 import { toolLoadNote } from './notes.js';
 import { turnNotePage } from './note-pages.js';
 import { state } from './state.js';
-import { panelBusy as busy, onLocaleRefresh } from './panel.js';
+import { onLocaleRefresh, orderPageTail, panelBusy as busy } from './panel.js';
 import { cfg, modelEndpoint, modelHeaders, modelThinkingParams } from './model-config.js';
 import { stripThink } from './model.js';
 import './insights.css';
@@ -119,7 +119,8 @@ function renderRelatedPrepare(){
   const host = $('#insRelated');
   if(!host) return;
   host.replaceChildren();
-  if(!state.noteId) return;
+  /* 未保存的新笔记没有 note_id，后端无从索引——明说，不放空占位 */
+  if(!state.noteId){ host.append(el('span','ins-hint',t('保存这篇笔记后，就能从其他笔记里找相关段落。'))); return; }
   const btn = el('button', 'ins-related-btn', relatedBusy ? t('正在找相关段落…') : t('找相关段落'));
   btn.type = 'button';
   btn.disabled = relatedBusy;
@@ -160,6 +161,7 @@ async function loadRelated(host){
       list.append(b);
     }
     host.replaceChildren(list);
+    fitPagePadding();
   }catch(e){
     showToast(t('相关段落读取失败：') + e.message);
     renderRelatedPrepare();
@@ -216,6 +218,20 @@ async function playDigest(text){
     digestAudio.play().catch(()=>{});
   }catch(e){showToast(t('语音合成不可用：')+e.message);}
 }
+/* 滚动可达性：纸面 pmHost 的 min-height 会把面板顶出"滚到底也露不全"的区间
+   （实测 top=-312）。给 .page 的底 padding 动态让出面板实际高度+呼吸位。
+   必须在每次面板高度变化后调用（大纲渲染/相关结果展开都改高度）。 */
+function fitPagePadding(){
+  /* 滚动可达性：正文 pmHost 的 min-height 在内容短时≈整屏，面板排在其后时
+     滚到底也露不全（实测 top=-312）。.page 没有定高内容约束（仅自身 height），
+     动态加大其底 padding 即可让滚动范围覆盖面板全高。 */
+  const pageEl = document.querySelector('.page');
+  const panel = document.querySelector('#pageInsights');
+  if(!pageEl || !panel) return;
+  const bl = document.getElementById('backlinks');
+  const extra = panel.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + 12 : 0) + 36;
+  pageEl.style.paddingBottom = Math.max(80, extra) + 'px';
+}
 export function bindInsights(){
   const panel = $('#pageInsights');
   if(!panel) return;
@@ -228,14 +244,22 @@ export function bindInsights(){
     /* 布局关键：body overflow hidden 且 .page 是唯一滚动容器（100vh）——面板若留在
        .page 外就在视口外的折叠区，人类永远看不到。随每次刷新搬回 .page 末尾
        （pmHost 之后）；backlinks 同规则，注册顺序保证最终次序为 [正文, 反向链接, 洞察]。 */
-    const pageEl = document.querySelector('.page');
-    if(pageEl && panel.parentElement !== pageEl) pageEl.appendChild(panel);
+    orderPageTail();
+    fitPagePadding();
+    fitPagePadding();
     renderOutline(outline);
     renderRelatedPrepare();
     if(!digest.querySelector('.ins-digest-text')) renderDigestPrepare(digest);
   };
   document.addEventListener('alongside:page', refresh);
   onLocaleRefresh(refresh);
+  /* 打字期间大纲不跟随：alongside:page 只在翻页/加载时派发。编辑事务后节流
+     重建大纲（只重渲染大纲区，不动相关段落/回顾两个有状态的区） */
+  let outlineTimer = 0;
+  document.addEventListener('alongside:workspace-revision', () => {
+    clearTimeout(outlineTimer);
+    outlineTimer = setTimeout(() => { renderOutline(outline); fitPagePadding(); }, 900);
+  });
   refresh();
 }
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === 'function') window.__ALONGSIDE_TEST_HOOK__({

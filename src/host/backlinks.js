@@ -6,7 +6,7 @@ import {t} from './i18n.js';
 import {toolLoadNote} from './notes.js';
 import {turnNotePage} from './note-pages.js';
 import {state,workspaceScope,createClientId} from './state.js';
-import {onLocaleRefresh} from './panel.js';
+import {onLocaleRefresh,orderPageTail} from './panel.js';
 import {inWorkspace,noteToMarkdown,toolSaveNote,updateWatch,saveAll} from './workspace.js';
 import {openRevisionHistory} from './history.js';
 import {panelBusy as busy} from './panel.js';
@@ -30,8 +30,7 @@ function linkRows(host,rows){
 }
 async function refreshBacklinks(generation){
   const panel=$('#backlinks');if(!panel)return;
-  { const pageEl=document.querySelector('.page');
-    if(pageEl&&panel.parentElement!==pageEl)pageEl.appendChild(panel); }
+  orderPageTail();
   if(generation==null)generation=refreshBacklinks._generation=(refreshBacklinks._generation||0)+1;
   const scope=workspaceScope.capture({lane:'backlinks'}),who=bridgeToken();
   const head=el('div','bl-heading');head.append(el('strong','',t('本页双向链接')));

@@ -245,6 +245,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
               }
               /* 修订账本：用户手动编辑（工具/系统窗口由熔断旗拦下，remote 全量替换不在此记） */
               if(!tr.getMeta("alongside-remote")) onPossibleUserEdit(editSnapshot);
+              document.dispatchEvent(new Event("alongside:workspace-revision"));
               /* 提案期守卫兜底：filterTransaction 若未拦住（高层 API 直改），检测到非涉及块变化立即恢复 */
               if(activeProposal && !tr.getMeta("alongside-remote")) enforceProposalGuard(tr);
             }

@@ -14,3 +14,16 @@ export function panelBusy(){
 export function onLocaleRefresh(fn){
   document.addEventListener('alongside:locale', fn);
 }
+
+/* 正文尾部面板的唯一顺序事实源：目标顺序 .page 内 = [note-page-nav, pmHost,
+   #backlinks, #pageInsights]。两个面板的 refresh 各自调用，无论谁先谁后、
+   pmHost 是否被重挂，都按目标序列收敛（末尾两步 append 即天然有序）。
+   注意 .page 的底 padding 需容纳面板（fitPagePadding，由 insights 侧调用）。 */
+export function orderPageTail(){
+  const pageEl = document.querySelector('.page');
+  if(!pageEl) return;
+  const bl = document.getElementById('backlinks');
+  const ins = document.getElementById('pageInsights');
+  if(bl) pageEl.appendChild(bl);
+  if(ins) pageEl.appendChild(ins);
+}
