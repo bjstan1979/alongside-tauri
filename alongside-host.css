@@ -3967,6 +3967,35 @@ body.bookshelf-open #pageInsights {
     padding: 0 16px 12px;
   }
 }
+#pageInsights .ins-digest-wrap {
+  margin-top: 10px;
+}
+#pageInsights .ins-digest-btn {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-2);
+  border-radius: 12px;
+  padding: 3px 12px;
+  cursor: pointer;
+}
+#pageInsights .ins-digest-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#pageInsights .ins-digest-btn:disabled {
+  opacity: .6;
+  cursor: default;
+}
+#pageInsights .ins-digest-text {
+  margin: 8px 0 0;
+  padding: 9px 11px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
 
 /* src/host/bookshelf.css */
 .bookshelf-view {
@@ -5579,6 +5608,69 @@ body[data-theme=night] .task-diff ins {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+}
+#inboxBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#inboxBody .inbox-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 56px;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+#inboxBody .inbox-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+#inboxBody .inbox-send {
+  align-self: flex-start;
+  font-family: var(--font);
+  font-size: 12.5px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+#inboxBody .inbox-send:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#inboxBody .inbox-send:disabled {
+  opacity: .6;
+  cursor: default;
+}
+#inboxBody .inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#inboxBody .inbox-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+#inboxBody .inbox-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  word-break: break-word;
+  white-space: pre-wrap;
 }
 
 /* src/host/guide.css */
