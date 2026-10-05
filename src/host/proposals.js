@@ -1,6 +1,6 @@
 import {preference} from './preferences.js';
 // proposals: host-page module. See docs/host-modules.md for ownership and startup.
-import { showToast } from './dom.js';
+import { el, showToast } from './dom.js';
 import { writeRevision } from './revisions.js';
 import { dbSaveTimer, saveAll, setEditorHTML, toolSaveNote, updateWatch, workspaceHTML } from './workspace.js';
 
@@ -69,10 +69,12 @@ function ensureProposalBar(){
   bar.innerHTML =
     '<span class="pb-text"></span>' +
     '<span class="pb-acts">' +
+    '<button class="pb-blocks">逐块</button>' +
     '<button class="pb-apply">应用</button>' +
     '<button class="pb-undo">撤销</button>' +
     "</span>";
   document.body.appendChild(bar);
+  bar.querySelector(".pb-blocks").addEventListener("click", () => { if(activeProposal) openBlockReview(activeProposal); });
   bar.querySelector(".pb-apply").addEventListener("click", applyProposal);
   bar.querySelector(".pb-undo").addEventListener("click", undoProposal);
   return bar;
@@ -150,6 +152,7 @@ function setEditGuard(p){
       for(const x of d["增"]) ids.add(x.id);
       /* island 的 active setter 会把当前 allowedIds 一起写进插件状态，故先放允许集。 */
       g.allowedIds = ids; g.active = true;
+      p.allowedIds = ids;   // 逐块审阅还原后在此集合上增删，恢复守卫时同住
     }
   }catch(e){}
 }
@@ -210,7 +213,115 @@ async function undoProposal(){
   showToast(undone ? "已撤销，笔记回到修改前" : "撤销失败，当前内容保持不变");
 }
 
-export { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, diffBlocks, enforceProposalGuard, proposalModeOn, requestBarConfirm };
+/* ---------- 逐块审阅：提案条「逐块」打开，每条 agent 变更单独还原/保留 ----------
+   还原此段 = 只把这一块回到提案前状态（改→updateBlock 回原文；增→删除该块；
+   删→按提案前邻居把原文插回）。还原时新块 id 不在编辑守卫允许集，须临时解除
+   守卫，结束后按 p.allowedIds（随还原增删）恢复。保留 = 不动，等整条应用/撤销。 */
+function withGuardSuspended(p, fn){
+  const g = window.__alongsideEditGuard;
+  const was = g ? g.active : false;
+  if(g) g.active = false;
+  try{ return fn(); }
+  finally{
+    if(g && was && p.allowedIds){ g.allowedIds = p.allowedIds; g.active = true; }
+  }
+}
+async function revertEntry(p, kind, entry){
+  const ed = window.__alongsideBN?._editor;
+  if(!ed) return false;
+  const before = p.beforeSig.find(x => x.id === entry.id);
+  if(kind === "增"){
+    const ok = withGuardSuspended(p, () => { try{ return window.__alongsideBN.deleteBlock(entry.id); }catch(e){ return false; } });
+    if(ok && p.allowedIds) p.allowedIds.delete(entry.id);
+    return ok;
+  }
+  if(kind === "改"){
+    const blk = ed.document.find(x => x.id === entry.id);
+    if(!blk || !before?.raw) return false;
+    const ok = withGuardSuspended(p, () => { try{ ed.updateBlock(blk, before.raw); return true; }catch(e){ return false; } });
+    return ok;
+  }
+  /* 删：按提案前的左右邻居把原文插回；两个邻居都没了就接到文末 */
+  const raw = before?.raw;
+  if(!raw) return false;
+  const doc = window.__alongsideBN.getDocument();
+  const idx = p.beforeSig.findIndex(x => x.id === entry.id);
+  let inserted = null;
+  const ok = withGuardSuspended(p, () => {
+    try{
+      for(let i = idx - 1; i >= 0 && !inserted; i--){
+        const ref = doc.find(b => b.id === p.beforeSig[i].id);
+        if(ref) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "after");
+      }
+      for(let i = idx + 1; i < p.beforeSig.length && !inserted; i++){
+        const ref = doc.find(b => b.id === p.beforeSig[i].id);
+        if(ref) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "before");
+      }
+      if(!inserted) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], doc[doc.length - 1], "after");
+    }catch(e){ inserted = null; }
+    return !!inserted;
+  });
+  if(ok && inserted?.[0]?.id && p.allowedIds) p.allowedIds.add(inserted[0].id);
+  return ok;
+}
+function openBlockReview(p){
+  document.getElementById("blockReviewDialog")?.remove();
+  const diff = diffBlocks(p.beforeSig, p.agentSig) || { "改": [], "增": [], "删": [] };
+  const d = el("dialog", "block-review-dialog");
+  d.id = "blockReviewDialog";
+  const head = el("header", "br-head");
+  head.append(el("h2", "", "逐块审阅"));
+  const close = el("button", "br-close", "完成");
+  close.type = "button";
+  head.append(close);
+  d.append(head);
+  d.append(el("p", "br-hint", "逐段还原并肩的改动，或保留以待整体应用。还原只影响对应段落；整篇的应用与撤销仍用提案条。"));
+  const list = el("div", "br-list");
+  let total = 0, reverted = 0;
+  const state = new Map();   // entry.id -> 还原与否（同一 id 只会出现一次）
+  for(const [kind, label] of [["改", "改了"], ["增", "新增了"], ["删", "删除了"]]){
+    for(const entry of diff[kind]){
+      total++;
+      const row = el("div", "br-row");
+      row.append(el("span", "br-kind", label + (BLOCK_TYPE_LABEL[entry.type] || entry.type)));
+      const text = el("div", "br-text");
+      if(kind === "改"){
+        text.append(el("del", "", entry.before || ""), el("span", "br-arrow", " → "), el("ins", "", entry.after || ""));
+      }else if(kind === "增") text.append(el("ins", "", entry.after || ""));
+      else text.append(el("del", "", entry.before || ""));
+      row.append(text);
+      const act = el("button", "br-revert", "还原此段");
+      act.type = "button";
+      act.addEventListener("click", async () => {
+        act.disabled = true;
+        try{
+          const ok = await revertEntry(p, kind, entry);
+          if(ok){
+            state.set(entry.id, true);
+            reverted++;
+            act.textContent = "已还原";
+            row.classList.add("br-done");
+            saveAll(); updateWatch();
+            if(reverted === total) hint.textContent = "全部段落已还原：可用提案条「撤销」整体收回，或「应用」入账（无变化时不会产生多余修订）。";
+          }
+        }finally{ act.disabled = false; }
+      });
+      row.append(act);
+      list.append(row);
+    }
+  }
+  d.append(list);
+  const hint = el("p", "br-hint", total ? "" : "这一轮没有产生正文变化。");
+  d.append(hint);
+  d.append(el("p", "br-hint", "预览期间你也可以直接在正文里继续修改被允许的段落。"));
+  close.addEventListener("click", () => d.close());
+  d.addEventListener("cancel", e => e.preventDefault());
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  d.showModal();
+}
+
+export { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, diffBlocks, enforceProposalGuard, openBlockReview, proposalModeOn, requestBarConfirm, revertEntry };
 
 
 
@@ -222,4 +333,6 @@ if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST
   get applyProposal(){ return applyProposal; },
   get confirmProposal(){ return confirmProposal; },
   get undoProposal(){ return undoProposal; },
+  openBlockReview,
+  revertEntry,
 });

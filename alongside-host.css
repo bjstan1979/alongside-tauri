@@ -1757,6 +1757,111 @@ ul.note-list.mm ul {
 #proposalBar .pb-dismiss:hover {
   color: var(--ink);
 }
+.block-review-dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 18px 20px;
+  max-width: min(560px, 92vw);
+  max-height: 78vh;
+}
+.block-review-dialog::backdrop {
+  background: rgba(0, 0, 0, .32);
+}
+.block-review-dialog .br-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 6px;
+}
+.block-review-dialog .br-head h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.block-review-dialog .br-close {
+  font-family: var(--font);
+  font-size: 12.5px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.block-review-dialog .br-close:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.block-review-dialog .br-hint {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin: 6px 0;
+  line-height: 1.6;
+}
+.block-review-dialog .br-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  overflow-y: auto;
+}
+.block-review-dialog .br-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.block-review-dialog .br-row.br-done {
+  opacity: .55;
+}
+.block-review-dialog .br-kind {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.block-review-dialog .br-text {
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-review-dialog .br-text del {
+  color: var(--ink-3);
+}
+.block-review-dialog .br-text ins {
+  text-decoration: none;
+  color: var(--ink);
+}
+.block-review-dialog .br-arrow {
+  color: var(--ink-3);
+  margin: 0 4px;
+}
+.block-review-dialog .br-revert {
+  flex: 0 0 auto;
+  font-family: var(--font);
+  font-size: 12px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.block-review-dialog .br-revert:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.block-review-dialog .br-revert:disabled {
+  opacity: .6;
+  cursor: default;
+}
 .notes-empty {
   font-size: 12px;
   color: var(--ink-3);

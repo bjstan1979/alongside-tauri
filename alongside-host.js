@@ -25826,8 +25826,11 @@ ${d.content || ""}` };
     if (bar) return bar;
     bar = document.createElement("div");
     bar.id = "proposalBar";
-    bar.innerHTML = '<span class="pb-text"></span><span class="pb-acts"><button class="pb-apply">\u5E94\u7528</button><button class="pb-undo">\u64A4\u9500</button></span>';
+    bar.innerHTML = '<span class="pb-text"></span><span class="pb-acts"><button class="pb-blocks">\u9010\u5757</button><button class="pb-apply">\u5E94\u7528</button><button class="pb-undo">\u64A4\u9500</button></span>';
     document.body.appendChild(bar);
+    bar.querySelector(".pb-blocks").addEventListener("click", () => {
+      if (activeProposal) openBlockReview(activeProposal);
+    });
     bar.querySelector(".pb-apply").addEventListener("click", applyProposal);
     bar.querySelector(".pb-undo").addEventListener("click", undoProposal);
     return bar;
@@ -25899,6 +25902,7 @@ ${d.content || ""}` };
         for (const x of d["\u589E"]) ids.add(x.id);
         g.allowedIds = ids;
         g.active = true;
+        p.allowedIds = ids;
       }
     } catch (e) {
     }
@@ -25955,6 +25959,130 @@ ${d.content || ""}` };
     await toolSaveNote(null, true);
     showToast(undone ? "\u5DF2\u64A4\u9500\uFF0C\u7B14\u8BB0\u56DE\u5230\u4FEE\u6539\u524D" : "\u64A4\u9500\u5931\u8D25\uFF0C\u5F53\u524D\u5185\u5BB9\u4FDD\u6301\u4E0D\u53D8");
   }
+  function withGuardSuspended(p, fn) {
+    const g = window.__alongsideEditGuard;
+    const was = g ? g.active : false;
+    if (g) g.active = false;
+    try {
+      return fn();
+    } finally {
+      if (g && was && p.allowedIds) {
+        g.allowedIds = p.allowedIds;
+        g.active = true;
+      }
+    }
+  }
+  async function revertEntry(p, kind, entry) {
+    const ed = window.__alongsideBN?._editor;
+    if (!ed) return false;
+    const before = p.beforeSig.find((x) => x.id === entry.id);
+    if (kind === "\u589E") {
+      const ok2 = withGuardSuspended(p, () => {
+        try {
+          return window.__alongsideBN.deleteBlock(entry.id);
+        } catch (e) {
+          return false;
+        }
+      });
+      if (ok2 && p.allowedIds) p.allowedIds.delete(entry.id);
+      return ok2;
+    }
+    if (kind === "\u6539") {
+      const blk = ed.document.find((x) => x.id === entry.id);
+      if (!blk || !before?.raw) return false;
+      const ok2 = withGuardSuspended(p, () => {
+        try {
+          ed.updateBlock(blk, before.raw);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      });
+      return ok2;
+    }
+    const raw = before?.raw;
+    if (!raw) return false;
+    const doc = window.__alongsideBN.getDocument();
+    const idx = p.beforeSig.findIndex((x) => x.id === entry.id);
+    let inserted = null;
+    const ok = withGuardSuspended(p, () => {
+      try {
+        for (let i = idx - 1; i >= 0 && !inserted; i--) {
+          const ref = doc.find((b) => b.id === p.beforeSig[i].id);
+          if (ref) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "after");
+        }
+        for (let i = idx + 1; i < p.beforeSig.length && !inserted; i++) {
+          const ref = doc.find((b) => b.id === p.beforeSig[i].id);
+          if (ref) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "before");
+        }
+        if (!inserted) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], doc[doc.length - 1], "after");
+      } catch (e) {
+        inserted = null;
+      }
+      return !!inserted;
+    });
+    if (ok && inserted?.[0]?.id && p.allowedIds) p.allowedIds.add(inserted[0].id);
+    return ok;
+  }
+  function openBlockReview(p) {
+    document.getElementById("blockReviewDialog")?.remove();
+    const diff = diffBlocks(p.beforeSig, p.agentSig) || { "\u6539": [], "\u589E": [], "\u5220": [] };
+    const d = el("dialog", "block-review-dialog");
+    d.id = "blockReviewDialog";
+    const head = el("header", "br-head");
+    head.append(el("h2", "", "\u9010\u5757\u5BA1\u9605"));
+    const close = el("button", "br-close", "\u5B8C\u6210");
+    close.type = "button";
+    head.append(close);
+    d.append(head);
+    d.append(el("p", "br-hint", "\u9010\u6BB5\u8FD8\u539F\u5E76\u80A9\u7684\u6539\u52A8\uFF0C\u6216\u4FDD\u7559\u4EE5\u5F85\u6574\u4F53\u5E94\u7528\u3002\u8FD8\u539F\u53EA\u5F71\u54CD\u5BF9\u5E94\u6BB5\u843D\uFF1B\u6574\u7BC7\u7684\u5E94\u7528\u4E0E\u64A4\u9500\u4ECD\u7528\u63D0\u6848\u6761\u3002"));
+    const list2 = el("div", "br-list");
+    let total = 0, reverted = 0;
+    const state3 = /* @__PURE__ */ new Map();
+    for (const [kind, label2] of [["\u6539", "\u6539\u4E86"], ["\u589E", "\u65B0\u589E\u4E86"], ["\u5220", "\u5220\u9664\u4E86"]]) {
+      for (const entry of diff[kind]) {
+        total++;
+        const row = el("div", "br-row");
+        row.append(el("span", "br-kind", label2 + (BLOCK_TYPE_LABEL[entry.type] || entry.type)));
+        const text2 = el("div", "br-text");
+        if (kind === "\u6539") {
+          text2.append(el("del", "", entry.before || ""), el("span", "br-arrow", " \u2192 "), el("ins", "", entry.after || ""));
+        } else if (kind === "\u589E") text2.append(el("ins", "", entry.after || ""));
+        else text2.append(el("del", "", entry.before || ""));
+        row.append(text2);
+        const act = el("button", "br-revert", "\u8FD8\u539F\u6B64\u6BB5");
+        act.type = "button";
+        act.addEventListener("click", async () => {
+          act.disabled = true;
+          try {
+            const ok = await revertEntry(p, kind, entry);
+            if (ok) {
+              state3.set(entry.id, true);
+              reverted++;
+              act.textContent = "\u5DF2\u8FD8\u539F";
+              row.classList.add("br-done");
+              saveAll();
+              updateWatch();
+              if (reverted === total) hint.textContent = "\u5168\u90E8\u6BB5\u843D\u5DF2\u8FD8\u539F\uFF1A\u53EF\u7528\u63D0\u6848\u6761\u300C\u64A4\u9500\u300D\u6574\u4F53\u6536\u56DE\uFF0C\u6216\u300C\u5E94\u7528\u300D\u5165\u8D26\uFF08\u65E0\u53D8\u5316\u65F6\u4E0D\u4F1A\u4EA7\u751F\u591A\u4F59\u4FEE\u8BA2\uFF09\u3002";
+            }
+          } finally {
+            act.disabled = false;
+          }
+        });
+        row.append(act);
+        list2.append(row);
+      }
+    }
+    d.append(list2);
+    const hint = el("p", "br-hint", total ? "" : "\u8FD9\u4E00\u8F6E\u6CA1\u6709\u4EA7\u751F\u6B63\u6587\u53D8\u5316\u3002");
+    d.append(hint);
+    d.append(el("p", "br-hint", "\u9884\u89C8\u671F\u95F4\u4F60\u4E5F\u53EF\u4EE5\u76F4\u63A5\u5728\u6B63\u6587\u91CC\u7EE7\u7EED\u4FEE\u6539\u88AB\u5141\u8BB8\u7684\u6BB5\u843D\u3002"));
+    close.addEventListener("click", () => d.close());
+    d.addEventListener("cancel", (e) => e.preventDefault());
+    d.addEventListener("close", () => d.remove());
+    document.body.append(d);
+    d.showModal();
+  }
   var PROPOSAL_TTL, activeProposal, BLOCK_TYPE_LABEL;
   var init_proposals = __esm({
     "src/host/proposals.js"() {
@@ -25995,7 +26123,9 @@ ${d.content || ""}` };
         },
         get undoProposal() {
           return undoProposal;
-        }
+        },
+        openBlockReview,
+        revertEntry
       });
     }
   });
