@@ -6,13 +6,12 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'), tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'alongside-integrity-'));
 const tb=require(root+'/docs/_tb');
 fs.mkdirSync(tmp,{recursive:true});
-for(const f of ['alongside-antigravity.js', 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-embed.js','alongside-mcp.js','alongside-skills.js',"alongside-voice.js",
-'alongside-skill-worker.js','alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js', 'alongside-bookshelves.js', 'alongside-bridge.js', 'alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor']) fs.cpSync(root+'/'+f,tmp+'/'+f,{recursive:true});
+for(const f of require('./_server-files.js').ALL) fs.cpSync(root+'/'+f,tmp+'/'+f,{recursive:true});
 const results={};
 const assert=require('node:assert/strict');
 const checks={
  table_link(v){assert.match(v.md,/IMPORTANT REFERENCE/);assert.match(v.after,/IMPORTANT REFERENCE/);},
- guard_marks(v){assert.equal(v.guardActive,true);assert.ok(!v.block.content.some(c=>c.styles?.bold));assert.deepEqual(v.buttons,['逐块','应用','撤销']);},
+ guard_marks(v){assert.equal(v.guardActive,true);assert.ok(!v.block.content.some(c=>c.styles?.bold));assert.deepEqual(v.buttons,require('../src/host/ui-structure.json').proposalBarActions.map(a=>a.label));},
  guard_steps(v){assert.equal(v.mixedUnchanged,true);assert.equal(v.allowedChanged,true);assert.equal(v.allowedBold,true);assert.equal(v.attributeBlocked,true);},
  nested_focus(v){assert.equal(v.cursor,'child-focus');assert.ok(!v.dimmed.includes('parent-focus'));assert.ok(v.dimmed.length>=1);},
  deleted_anchor(v){assert.equal(v.after.a,null);},

@@ -10,10 +10,7 @@ const { chromium } = require('playwright');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
 const root = path.resolve(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-host-modules-'));
-for (const file of ['alongside-antigravity.js', 'alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-embed.js','alongside-mcp.js','alongside-skills.js',"alongside-voice.js",
-'alongside-skill-worker.js', 'alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js','alongside-bookshelves.js', 'alongside-bridge.js',
-  'alongside-notes.html', 'alongside-host.js', 'alongside-host.css', 'alongside-md.js',
-  'alongside-pm.js', 'alongside-pm.css', 'bn-assets', 'vendor']) {
+for (const file of require('./_server-files.js').ALL) {
   fs.cpSync(path.join(root, file), path.join(tmp, file), { recursive: true });
 }
 const check = label => console.log('PASS: ' + label);
@@ -52,7 +49,7 @@ async function until(fn) {
       const cached = await fetch(base + '/' + file, { headers: { 'If-None-Match': response.headers.get('etag') } });
       assert.equal(cached.status, 304);
     }
-    for (const file of ['src/host/state.js', 'src/entry-host.js', '.alongside-token', '.alongside-antigravity.json', 'alongside.db']) {
+    for (const file of require('./_server-files.js').ALL) {
       assert.equal((await fetch(base + '/' + file)).status, 404);
     }
     check('shipped host assets are served and cacheable; source and credentials stay private');

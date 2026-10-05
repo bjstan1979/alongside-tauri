@@ -6,8 +6,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promise(r=>setTimeout(r,75));}throw Error('等待条件超时');};
 (async()=>{
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-admin-'));
-  for(const f of ['alongside-bookshelves.js', 'alongside-bridge.js', 'alongside-core.js','alongside-pages.js','alongside-page-links.js','alongside-links-store.js','alongside-antigravity.js','alongside-references.js','alongside-tasks.js','alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-task-schedule.js','alongside-web.js','alongside-context.js','alongside-context-store.js','alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-embed.js','alongside-mcp.js','alongside-skills.js',"alongside-voice.js",
-'alongside-skill-worker.js','alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
   const legacy=new DatabaseSync(path.join(tmp,'alongside.db'));legacy.exec("CREATE TABLE users(token TEXT PRIMARY KEY,name TEXT NOT NULL,created_at TEXT DEFAULT(datetime('now','localtime')));INSERT INTO users(token,name) VALUES('legacy-member-token','legacy'),('forbidden-owner-token','OWNER')");legacy.close();
   const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
   const base='http://127.0.0.1:'+port,token='admin-isolated-fixture',env={...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_BACKUP_DIR:path.join(tmp,'snapshots'),ALONGSIDE_BACKUP_NAS_DIR:'',ALONGSIDE_HTTPS_PORT:''};

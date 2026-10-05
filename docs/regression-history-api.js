@@ -3,20 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'),assert=require('node:assert/strict');
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-history-api-'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-bridge.js'),path.join(tmp,'alongside-bridge.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-bookshelves.js'),path.join(tmp,'alongside-bookshelves.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-core.js'),path.join(tmp,'alongside-core.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-pages.js'),path.join(tmp,'alongside-pages.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-antigravity.js'),path.join(tmp,'alongside-antigravity.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-references.js'),path.join(tmp,'alongside-references.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-tasks.js'),path.join(tmp,'alongside-tasks.js'));
-  for(const f of ['alongside-task-session.js','alongside-task-tools.js','alongside-history.js','alongside-page-links.js','alongside-links-store.js'])fs.copyFileSync(path.join(__dirname,'..',f),path.join(tmp,f));
-  fs.copyFileSync(path.join(__dirname,'../alongside-task-schedule.js'),path.join(tmp,'alongside-task-schedule.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-context.js'),path.join(tmp,'alongside-context.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-web.js'),path.join(tmp,'alongside-web.js'));
-  fs.copyFileSync(path.join(__dirname,'../alongside-context-store.js'),path.join(tmp,'alongside-context-store.js'));
-  for(const f of ['alongside-protection.js','alongside-backup-data.js','alongside-migrate.js','alongside-ferment.js','alongside-ferment-context.js','alongside-embed.js','alongside-mcp.js','alongside-skills.js',"alongside-voice.js",
-'alongside-skill-worker.js'])fs.copyFileSync(path.join(__dirname,'..',f),path.join(tmp,f));
+  for(const f of require('./_server-files.js').ROOT_MODULES)fs.copyFileSync(path.join(__dirname,'..',f),path.join(tmp,f));
   const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
   const base='http://127.0.0.1:'+port,token='history-api-fixture';
   let child,db,count=0;
