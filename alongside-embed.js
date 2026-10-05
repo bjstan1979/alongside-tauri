@@ -320,6 +320,19 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       limit:Math.min(Number(b.limit)||8,20)});
     return {enabled:true,results};
   });
+  /* 跨笔记旧想法回访：默认用本篇标题+开头作查询，召回其他笔记里意思相近的旧段落。
+     陪伴者工具 recall_related 与本端点同源；排除本篇，聚焦跨笔记连续性。 */
+  reg('POST','/api/recall-related',async({USER,req})=>{
+    const b=JSON.parse(await readBody(req,16384)||'{}');
+    const uid=String(b.note_uid||'');
+    if(!uid)bad('需要 note_uid。');
+    if(!cfg.enabled)return {enabled:false,results:[]};
+    const n=db.prepare('SELECT title,content_md FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
+    if(!n)bad('笔记不存在。',404);
+    const q=typeof b.q==='string'&&b.q.trim()?b.q.trim().slice(0,400):(String(n.title||'')+' '+String(n.content_md||'').slice(0,300)).trim();
+    const results=await semantic(USER,q,{excludeNoteUid:uid,limit:Math.min(Number(b.limit)||8,20)});
+    return {enabled:true,results};
+  });
   const timer=interval&&cfg.enabled?setInterval(()=>Promise.resolve().then(async()=>{
     if(indexing)return;
     const users=db.prepare('SELECT DISTINCT user FROM notes').all().map(r=>r.user);

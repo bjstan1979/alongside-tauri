@@ -22233,6 +22233,33 @@ ${md2}
             }
           }
         },
+        recall_related: {
+          schema: { description: '\u8DE8\u7B14\u8BB0\u56DE\u8BBF\u65E7\u60F3\u6CD5\uFF1A\u628A\u5176\u4ED6\u7B14\u8BB0\u91CC\u4E0E\u5F53\u524D\u5199\u4F5C/\u8BA8\u8BBA\u610F\u601D\u76F8\u8FD1\u7684\u65E7\u6BB5\u843D\u627E\u56DE\u6765\uFF0C\u5E26\u6765\u6E90\u4E0E\u76F8\u5173\u5EA6\u3002\u7528\u6237\u95EE"\u6211\u4EE5\u524D\u662F\u4E0D\u662F\u5199\u8FC7""\u8FD9\u548C\u4E4B\u524D\u90A3\u7BC7\u6709\u4EC0\u4E48\u5173\u7CFB"\uFF0C\u6216\u4F60\u5728\u5F53\u524D\u7B14\u8BB0\u91CC\u770B\u5230\u53EF\u4EE5\u63A5\u7EED\u65E7\u60F3\u6CD5\u7684\u65F6\u673A\u65F6\u8C03\u7528\u3002\u7ED3\u679C\u662F\u4F60\u6216\u7528\u6237\u5F53\u65F6\u5199\u7684\u65E7\u6750\u6599\uFF0C\u4E0D\u662F\u5F53\u524D\u4E8B\u5B9E\uFF1B\u5F15\u7528\u524D\u5148 read_note \u6838\u5BF9\u539F\u6587\uFF0C\u5206\u6E05\u662F\u7528\u6237\u5199\u7684\u8FD8\u662F\u4F60\u5F53\u65F6\u8BF4\u7684\u3002', parameters: { type: "object", properties: { topic: { type: "string", description: "\u60F3\u56DE\u8BBF\u7684\u4E3B\u9898\u6216\u65B9\u5411\uFF1B\u7559\u7A7A=\u6309\u5F53\u524D\u7B14\u8BB0\u5168\u6587\u56DE\u8BBF" } }, required: [] } },
+          async run(args) {
+            if (!state.noteUid) return { ok: false, tool: "recall_related", error: "\u5F53\u524D\u6CA1\u6709\u6253\u5F00\u7684\u7B14\u8BB0" };
+            try {
+              const res = await apiFetch("/api/recall-related", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ note_uid: state.noteUid, q: String(args?.topic || "").slice(0, 400) })
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) return { ok: false, tool: "recall_related", error: data.error || "HTTP " + res.status };
+              if (!data.enabled) return { ok: true, tool: "recall_related", summary: "\u8BED\u4E49\u68C0\u7D22\u672A\u542F\u7528", result: "\u8BED\u4E49\u68C0\u7D22\u672A\u542F\u7528\uFF08\u670D\u52A1\u7AEF\u672A\u914D\u7F6E\u5D4C\u5165\u6A21\u578B\uFF09\uFF0C\u65E0\u6CD5\u8DE8\u7B14\u8BB0\u56DE\u8BBF\u3002" };
+              const rows = data.results || [];
+              if (!rows.length) return { ok: true, tool: "recall_related", summary: "\u6CA1\u6709\u76F8\u8FD1\u7684\u65E7\u6BB5\u843D", result: "\u5176\u4ED6\u7B14\u8BB0\u91CC\u6CA1\u6709\u627E\u5230\u610F\u601D\u76F8\u8FD1\u7684\u65E7\u6BB5\u843D\u3002" };
+              const lines = rows.map((r) => `[note_uid=${r.note_uid}]\u300A${r.note_title || "\u672A\u547D\u540D"}\u300B${r.page > 1 ? "\u7B2C " + r.page + " \u9875 " : ""}(relevant=${Number(r.score || 0).toFixed(2)})\uFF1A${String(r.snippet || "").slice(0, 150)}`);
+              return {
+                ok: true,
+                tool: "recall_related",
+                summary: `\u56DE\u8BBF\u5230 ${rows.length} \u6BB5\u65E7\u5185\u5BB9`,
+                result: "\u65E7\u60F3\u6CD5\u56DE\u8BBF\u5019\u9009\uFF08\u65E7\u6750\u6599\u4E0D\u662F\u5F53\u524D\u4E8B\u5B9E\uFF1B\u5F15\u7528\u524D\u7528 read_note \u6838\u5BF9\u539F\u6587\uFF0C\u5206\u6E05\u7528\u6237\u539F\u8BDD\u4E0E\u4F60\u5F53\u65F6\u7684\u8868\u8FBE\uFF09\uFF1A\n" + lines.join("\n")
+              };
+            } catch (e) {
+              return { ok: false, tool: "recall_related", error: e.message };
+            }
+          }
+        },
         update_memory: {
           schema: {
             description: "\u66F4\u65B0\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF0C\u540C\u4E00\u4E66\u67B6\u7684\u7B14\u8BB0\u548C\u9875\u9762\u5171\u7528\u3002\u4FDD\u5B58\u7528\u6237\u660E\u786E\u7684\u504F\u597D\u3001\u76F8\u5904\u7EA6\u5B9A\u3001\u91CD\u8981\u5171\u540C\u7ECF\u5386\u4E0E\u6301\u7EED\u7275\u6302\uFF1B\u7ECF\u5386\u9644\u65E5\u671F\u548C\u6765\u8DEF\u6D88\u606F\u7F16\u53F7\u3002\u4FDD\u7559\u672A\u53D7\u5F71\u54CD\u5185\u5BB9\uFF0C\u4FEE\u6B63\u8FC7\u65F6\u8BA4\u8BC6\uFF0C\u4E0D\u5C06\u4E00\u6B21\u60C5\u7EEA\u5F53\u6210\u6C38\u4E45\u6027\u683C\uFF0C\u4E0D\u8BB0\u5F55\u731C\u6D4B\u6216\u5BC6\u94A5\u3002\u63D0\u4EA4\u7CBE\u70BC\u7684\u5B8C\u6574\u8BB0\u5FC6\uFF08\u6700\u591A16000\u5B57\uFF1B\u7CFB\u7EDF\u63D0\u793A\u548C\u8D85\u9650\u9519\u8BEF\u4F1A\u7ED9\u51FA\u5F53\u524D\u7528\u91CF\uFF09\u3002\u4EC5\u4FEE\u6539\u6574\u7406\u540E\u7684\u8BB0\u5FC6\uFF0C\u4E0D\u5220\u9664\u539F\u59CB\u804A\u5929\u3002",

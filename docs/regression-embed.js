@@ -96,6 +96,14 @@ async function startBridge(tmp){
     assert.equal(st.stale,0,'语义查询前应机会式补索引');
     assert.ok(s.results.some(x=>x.note_uid===uidA));
     check('机会式索引：保存后自动追平，无需手动 reindex');
+    /* 跨笔记旧想法回访：排除本篇，带来源与相关度 */
+    const rec=await (await A.api('/api/recall-related',{note_uid:uidA,q:'神经网络与深度学习'})).json();
+    assert.equal(rec.enabled,true);
+    assert.ok(rec.results.length>=1,'深度学习查询应命中机器学习笔记');
+    assert.ok(rec.results.every(x=>x.note_uid!==uidA),'回访必须排除本篇');
+    const recDef=await (await A.api('/api/recall-related',{note_uid:uidB})).json();
+    assert.ok(recDef.results.every(x=>x.note_uid!==uidB),'默认查询（标题+开头）同样排除本篇');
+    check('recall-related：跨笔记回访带来源，排除本篇');
     /* 停用形态：无 embedding.json 的夹具目录 */
     const tmp2=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-noembed-'));
     for(const f of FIXTURE_FILES)fs.cpSync(path.join(root,f),path.join(tmp2,f),{recursive:true});
@@ -106,6 +114,8 @@ async function startBridge(tmp){
     assert.deepEqual(offSearch,{enabled:false,results:[]});
     assert.equal((await B.api('/api/embed/reindex',{note_uid:'n-x'})).status,409,'停用时 reindex 明确拒绝');
     assert.equal((await B.api('/api/notes/search',{q:'x'})).status,200,'停用时 notes/search 照常');
+    const recOff=await (await B.api('/api/recall-related',{note_uid:'n-x'})).json();
+    assert.deepEqual(recOff,{enabled:false,results:[]});
     check('停用形态：无密钥整体安静关闭，LIKE 主路径不受影响');
   }finally{
     if(A)A.close();if(B)B.close();server.close();
