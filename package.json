@@ -56,7 +56,7 @@
     "test:chat-markdown": "node docs/regression-chat-markdown.js",
     "test:antigravity": "node docs/regression-antigravity.js",
     "test:host": "node docs/regression-host-modules.js",
-    "test:references": "node docs/regression-references-drag.js && node docs/regression-references.js",
+    "test:references": "node docs/regression-references-drag.js && node docs/regression-references.js && node docs/regression-reader-search.js",
     "test:integrity": "node docs/regression-data-integrity.js",
     "test:persistence": "node docs/regression-persistence.js",
     "test:unit": "node --test test/*.test.js",

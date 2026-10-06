@@ -303,8 +303,22 @@ function gotoReaderHit(step,jump){
   const node=content.querySelector('[data-chapter="'+hit.chapter+'"][data-block="'+hit.block+'"]');
   if(node&&reader&&!reader.pdfView&&!reader.epubView){
     const text=node.textContent||'',lower=text.toLowerCase(),needle=readerSearchQuery.toLowerCase();
-    let off=lower.indexOf(needle);
-    if(off<0)off=0;   // 行内渲染改写导致坐标漂移时，退为块内首个命中
+    /* hit.at 是按**块原文**记的 offset；行内渲染（**→粗体、[t](u)→链接）会改写文本长度，
+       直接用会漂。先在渲染后文本里数出第 N 个命中（N=原文里 hit.at 之前的命中数），精确落位——
+       旧实现总取块内首处，同段多命中时点"下一处"高亮不动，看起来像没匹配上（2026-10-06 用户报告）。 */
+    const rawText=(readerDoc?.chapters?.[hit.chapter]?.blocks?.[hit.block]?.text)||'';
+    const rawLower=rawText.toLowerCase();
+    let ordinal=0;
+    {
+      let at=rawLower.indexOf(needle);
+      while(at>=0&&at<hit.at){ordinal++;at=rawLower.indexOf(needle,at+needle.length);}
+    }
+    let off=-1;
+    { // 在渲染后文本中找第 ordinal 个命中
+      let at=lower.indexOf(needle),seen=0;
+      while(at>=0){if(seen===ordinal){off=at;break;}seen++;at=lower.indexOf(needle,at+Math.max(1,needle.length));}
+    }
+    if(off<0)off=lower.indexOf(needle);   // 渲染改写导致计数对不上时，退为块内首个命中
     const range=rangeWithin(node,off,off+needle.length);
     $('#readerStatus').textContent='搜索命中：第 '+(hit.chapter+1)+' 章 · 第 '+(hit.block+1)+' 段';
     if(range&&typeof CSS!=='undefined'&&CSS.highlights&&typeof Highlight==='function'){

@@ -18522,8 +18522,29 @@
     const node = content.querySelector('[data-chapter="' + hit.chapter + '"][data-block="' + hit.block + '"]');
     if (node && reader && !reader.pdfView && !reader.epubView) {
       const text2 = node.textContent || "", lower = text2.toLowerCase(), needle = readerSearchQuery.toLowerCase();
-      let off = lower.indexOf(needle);
-      if (off < 0) off = 0;
+      const rawText = readerDoc?.chapters?.[hit.chapter]?.blocks?.[hit.block]?.text || "";
+      const rawLower = rawText.toLowerCase();
+      let ordinal = 0;
+      {
+        let at = rawLower.indexOf(needle);
+        while (at >= 0 && at < hit.at) {
+          ordinal++;
+          at = rawLower.indexOf(needle, at + needle.length);
+        }
+      }
+      let off = -1;
+      {
+        let at = lower.indexOf(needle), seen = 0;
+        while (at >= 0) {
+          if (seen === ordinal) {
+            off = at;
+            break;
+          }
+          seen++;
+          at = lower.indexOf(needle, at + Math.max(1, needle.length));
+        }
+      }
+      if (off < 0) off = lower.indexOf(needle);
       const range = rangeWithin(node, off, off + needle.length);
       $("#readerStatus").textContent = "\u641C\u7D22\u547D\u4E2D\uFF1A\u7B2C " + (hit.chapter + 1) + " \u7AE0 \xB7 \u7B2C " + (hit.block + 1) + " \u6BB5";
       if (range && typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function") {
@@ -21149,16 +21170,17 @@ ${md2}
       }, onSummaryError = () => {
       }, maxCalls = 12, mode = "segments" }) {
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
-        let current5 = messages.slice(), changed = false, calls = 0;
+        let current5 = messages.slice(), changed = false, calls = 0, callBudget = Math.max(0, maxCalls);
         for (; ; ) {
           ensure();
           const indices = plan(current5, tools, maxOutput, window2, maxMessages);
           if (!indices) return { messages: current5, changed, calls };
           const selected = indices.map((i) => current5[i]), chunks = mode === "session" ? [null] : summaryChunks(selected), summaries = [];
+          callBudget += chunks.length + 2;
           for (const [part, chunk] of chunks.entries()) {
             const input = mode === "session" ? sessionSummaryInput(current5, indices) : [{ role: "system", content: SUMMARY_PROMPT }, { role: "user", content: "\u72EC\u7ACB\u5386\u53F2\u539F\u6587\u7247\u6BB5 " + (part + 1) + "\uFF08\u53EA\u8BB0\u5F55\u672C\u7247\u6BB5\uFF0C\u4E0D\u63A8\u65AD\u672A\u63D0\u4F9B\u5185\u5BB9\uFF09\uFF1A\n" + chunk }];
             for (let attempt = 0; attempt < 2; attempt++) {
-              if (++calls > maxCalls) throw Object.assign(new Error("\u672C\u8F6E\u9605\u8BFB\u8BB0\u5FC6\u6574\u7406\u8FBE\u5230\u8C03\u7528\u4E0A\u9650\uFF0C\u8BF7\u5206\u6279\u9605\u8BFB\u3002\u539F\u59CB\u5185\u5BB9\u672A\u5220\u9664\u3002"), { status: 413 });
+              if (++calls > callBudget) throw Object.assign(new Error("\u672C\u8F6E\u9605\u8BFB\u8BB0\u5FC6\u6574\u7406\u8FBE\u5230\u8C03\u7528\u4E0A\u9650\uFF0C\u8BF7\u5206\u6279\u9605\u8BFB\u3002\u539F\u59CB\u5185\u5BB9\u672A\u5220\u9664\u3002"), { status: 413 });
               ensure();
               onProgress();
               const maxTokens = SUMMARY_TOKENS2;

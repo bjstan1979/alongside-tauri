@@ -157,15 +157,19 @@ function sessionSummaryInput(messages,indices,concise=false){
 }
 async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments'}){
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
-  let current=messages.slice(),changed=false,calls=0;
+  let current=messages.slice(),changed=false,calls=0,callBudget=Math.max(0,maxCalls);
   for(;;){
     ensure();const indices=plan(current,tools,maxOutput,window,maxMessages);if(!indices)return {messages:current,changed,calls};
     const selected=indices.map(i=>current[i]),chunks=mode==='session'?[null]:summaryChunks(selected),summaries=[];
+    /* 调用上限按本轮实际段数自适应：大 backlog（如 2700+ 条会话首轮整理）分段数远超
+       默认 maxCalls，固定上限会让每轮都撞"达到调用上限"且 backlog 永远压不完
+       （2026-10-06 Windows 实例连续两轮报错）。上限=maxCalls 与段数取大，护栏仍在。 */
+    callBudget+=chunks.length+2;   // 累计制：每轮整理按实际段数扩预算，跨轮不重置
     // Bounded summarizer input even when an individual tool result is enormous.
     for(const [part,chunk] of chunks.entries()){
       const input=mode==='session'?sessionSummaryInput(current,indices):[{role:'system',content:SUMMARY_PROMPT},{role:'user',content:'独立历史原文片段 '+(part+1)+'（只记录本片段，不推断未提供内容）：\n'+chunk}];
       for(let attempt=0;attempt<2;attempt++){
-        if(++calls>maxCalls)throw Object.assign(new Error('本轮阅读记忆整理达到调用上限，请分批阅读。原始内容未删除。'),{status:413});
+        if(++calls>callBudget)throw Object.assign(new Error('本轮阅读记忆整理达到调用上限，请分批阅读。原始内容未删除。'),{status:413});
         ensure();onProgress();
         const maxTokens=SUMMARY_TOKENS;
         let response;try{response=await summarize(mode==='session'?(attempt?sessionSummaryInput(current,indices,true):input):attempt?[{...input[0],content:input[0].content+'\n上次摘要未通过完整性检查。请简短整理，正文控制在1500字以内，不输出工具调用。'},input[1]]:input,{maxTokens});}
