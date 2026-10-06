@@ -383,10 +383,38 @@ test('legacy run definitions are frozen during migration before a task can be ed
   const task=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks[0];assert.equal((await f.api('POST','tasks/edit',{...task,web:false,title:'新名称',expected_version:task.version,due_at:null})).status,200);
   assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.task.title,'研究');
 });
-test('crash during model request never auto-replays; stored budget cannot be reset by continuing',async t=>{
+test('crash during model request never auto-replays; explicit continue re-arms an exhausted budget',async t=>{
   let requests=0;const f=fixture(t,{generate:async()=>{requests++;throw new Error('connection lost');}}),a=await f.create({max_rounds:1});await f.worker.tick();
   f.db.prepare("UPDATE task_runs SET status='running' WHERE id=?").run(a.data.run_id);f.restart();await f.worker.tick();assert.equal(requests,1);
-  const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'awaiting_confirmation');assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,409);
+  let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'awaiting_confirmation');
+  /* 未确认计费仍需 confirm；预算耗尽不再 409 死循环——显式继续=重新授予预算窗口 */
+  assert.equal((await f.api('POST','tasks/resume',{id:r.id})).status,409);
+  assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,200);await f.worker.tick();assert.equal(requests,2);
+  r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(r.status,'awaiting_confirmation');assert.equal(r.elapsed_ms,0);
+  assert.ok(r.events.some(e=>e.kind==='resume'&&/续期/.test(e.label)),JSON.stringify(r.events));
+});
+test('hitting the model-request cap fails loudly; explicit continue re-arms a fresh window and completes',async t=>{
+  let requests=0;const f=fixture(t,{generate:async()=>{requests++;return requests===1?calls('read_note'):final('续跑完成');}}),a=await f.create({max_rounds:1});
+  await f.worker.tick();
+  let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(r.status,'failed');assert.match(r.error,/1轮模型调用上限/);
+  assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,200);
+  await f.worker.tick();r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(r.status,'completed',r.error);assert.equal(r.round_count,1);
+  assert.ok(r.events.some(e=>e.kind==='resume'),JSON.stringify(r.events));
+});
+test('tool-call cap is configurable per task and explicit continue re-arms it; ranges are validated',async t=>{
+  let requests=0;const f=fixture(t,{generate:async()=>{requests++;return requests<3?calls('read_note'):final('完成');}});
+  assert.equal((await f.create({max_rounds:25})).status,400);assert.equal((await f.create({max_tools:65})).status,400);
+  const a=await f.create({max_tools:1});await f.worker.tick();
+  let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(r.status,'failed');assert.match(r.error,/已达到1次工具调用上限/);
+  assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,200);await f.worker.tick();
+  r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'completed',r.error);
+  const ok=await f.create({max_tools:32,max_rounds:24});await f.worker.tick();
+  const task=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks.find(x=>x.id===ok.data.id);
+  assert.equal(task.max_tools,32);assert.equal(task.max_rounds,24);
 });
 test('an expired paused execution is not turned into a fresh automatic run by catch-up policy',async t=>{
   let calls=0;const f=fixture(t,{generate:async()=>{calls++;throw new Error('lost');}}),a=await f.create({schedule:{kind:'once',missed:'catch_up'}});await f.worker.tick();await f.api('POST','tasks/pause',{id:a.data.id,expected_version:1});

@@ -265,7 +265,7 @@ async function updateRun(rid){
   const sel=getSelection();if(sel&&!sel.isCollapsed&&$('#taskRunView').contains(sel.anchorNode))return;runSignature=sig;
   const box=$('#taskRunView');box.replaceChildren();box.append(button(tr('← 返回任务'),()=>switchView('tasks')),el('h3','task-run-title',r.task.title),el('p','task-state',statusNames()[r.status]+' · '+date(r.started_at||r.due_at)));
   box.append(el('p','materials-help',(r.task.execution_mode==='wake'?tr('主会话唤醒')+' · ':tr('独立后台执行者')+' · ')+tr('模型')+'：'+r.task.model+(r.task.effort?' · '+r.task.effort:'')+(r.snapshot?' · '+tr('笔记版本')+' '+r.snapshot.version:'')));
-  box.append(el('p','materials-help',(r.recoverable?tr('进度已保存')+' · ':'')+'模型请求 '+r.round_count+'/'+r.task.max_rounds+' · 工具 '+r.tool_count+'/16 · 重试 '+r.retry_count+' · 已记录 '+Math.ceil(r.elapsed_ms/1000)+' 秒 / '+r.task.budget_ms/60000+' 分钟'));
+  box.append(el('p','materials-help',(r.recoverable?tr('进度已保存')+' · ':'')+'模型请求 '+r.round_count+'/'+r.task.max_rounds+' · 工具 '+r.tool_count+'/'+(r.task.max_tools||16)+' · 重试 '+r.retry_count+' · 已记录 '+Math.ceil(r.elapsed_ms/1000)+' 秒 / '+r.task.budget_ms/60000+' 分钟'));
   if(r.error)box.append(el('p','task-error',r.error));
   if(pending(r.status)||r.recoverable)box.append(button(tr('停止任务'),async()=>{await request('/cancel',{id:rid});runSignature='';await updateRun(rid);}));
   if(['awaiting_confirmation','failed','interrupted','missed'].includes(r.status)&&(r.recoverable||!r.started_at))box.append(button(r.recoverable?tr('继续执行'):tr('确认补执行'),async()=>{

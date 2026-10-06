@@ -33,7 +33,7 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
   f.elements.timezone.value=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const source=edit||parent?.task;
   f.elements.execution_mode.value=source?.execution_mode||'background';f.elements.notify.checked=!!source?.notify;
-  if(source){f.elements.title.value=edit?source.title:('继续：'+source.title).slice(0,120);f.elements.instruction.value=edit?source.instruction:'';f.elements.web.checked=!!source.web;f.elements.minutes.value=source.budget_ms/60000;f.elements.rounds.value=source.max_rounds;f.elements.tokens.value=source.max_output_tokens;}
+  if(source){f.elements.title.value=edit?source.title:('继续：'+source.title).slice(0,120);f.elements.instruction.value=edit?source.instruction:'';f.elements.web.checked=!!source.web;f.elements.minutes.value=source.budget_ms/60000;f.elements.rounds.value=source.max_rounds;f.elements.tools.value=source.max_tools||16;f.elements.tokens.value=source.max_output_tokens;}
   if(edit){const s=edit.schedule;f.elements.when.value=s.kind==='once'?'draft':s.kind;f.elements.missed.value=s.missed;f.elements.time.value=s.time||'09:00';f.elements.timezone.value=s.timezone||f.elements.timezone.value;f.elements.weekday.value=String(s.weekday??1);}
   if(edit?.schedule.kind==='once'&&scheduled){
     f.elements.when.value=scheduled.due_at>Date.now()?'schedule':'now';
@@ -70,7 +70,7 @@ export function bindTaskForm(done){
     const payload={title:data.get('title'),instruction:data.get('instruction'),note_uid:scope.noteUid,reference_ids:data.getAll('reference'),web:data.has('web'),model:data.get('model'),effort:data.get('effort'),
       schedule:{kind:repeat?when:'once',missed:data.get('missed'),...(repeat?{time:data.get('time'),timezone:data.get('timezone').trim(),...(when==='weekly'?{weekday:Number(data.get('weekday'))}:{})}:{})},
       execution_mode:data.get('execution_mode'),notify:data.get('execution_mode')==='background'&&data.has('notify'),
-      budget_ms:Number(data.get('minutes'))*60000,max_rounds:Number(data.get('rounds')),max_output_tokens:Number(data.get('tokens')),
+      budget_ms:Number(data.get('minutes'))*60000,max_rounds:Number(data.get('rounds')),max_tools:Number(data.get('tools')),max_output_tokens:Number(data.get('tokens')),
       ...(when==='draft'?{due_at:null}:when==='schedule'?{due_at:new Date(data.get('due')).getTime()}:{}),
       ...(edit?{id:edit.id,expected_version:edit.version}:parent?{parent_run_id:parent.id}:{})};
     if(payload.reference_ids.length>8){showToast('每个任务最多选择8份资料');return;}
