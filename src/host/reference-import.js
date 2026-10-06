@@ -66,6 +66,38 @@ const blocksFrom=(type,text)=>{
   text=String(text||'').replace(/\r/g,'').trim();const result=[];
   for(let i=0;i<text.length;i+=6000)result.push({type,text:text.slice(i,i+6000)});return result;
 };
+/* md 直传图片支持：本地相对路径/远程 https 图片在导入期抓为 data URL 记入
+   images 索引（与 EPUB/ZIP 同一 images 契约），正文落图片占位块。
+   预算：24 张/张 2MB/总 24MB——与 mammoth docx 默认转换行为对齐，超限降级为占位文字不中断导入。 */
+const MD_IMAGE_LIMITS={count:24,perImage:2*1024*1024,total:24*1024*1024};
+export async function collectMarkdownImages(text){
+  const fetcher=(typeof window!=='undefined'&&typeof window.__alongsideFetchImage==='function')?window.__alongsideFetchImage:null;
+  if(!fetcher)return {refs:[],collected:text};   // 无抓取器（API 单测/旧环境）：零行为差异
+  const re=/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  const refs=[];let total=0,n=0,m;
+  const pending=[];
+  while((m=re.exec(text))&&refs.length<MD_IMAGE_LIMITS.count){
+    const alt=(m[1]||'').replace(/\s+/g,' ').trim().slice(0,200)||('图片 '+(refs.length+1));
+    let src=m[2];try{src=decodeURIComponent(src);}catch{}
+    pending.push({full:m[0],alt,src});
+  }
+  for(const p of pending){
+    let zipPath=null;
+    if(/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(p.src)){
+      if(p.src.length<=MD_IMAGE_LIMITS.perImage&&total+p.src.length<=MD_IMAGE_LIMITS.total)zipPath=p.src;
+    }else if(/^https?:\/\//i.test(p.src)){
+      try{const d=await fetcher(p.src);if(d&&d.length<=MD_IMAGE_LIMITS.perImage&&total+d.length<=MD_IMAGE_LIMITS.total){zipPath=d;total+=d.length;}}catch{}
+    }
+    n++;
+    const token='\u0000MDIMG'+n+'\u0000';   // 先用不可碰撞 token 占住原文位置，序列化后换占位文字
+    refs.push({token,alt:p.alt,zipPath,placeholder:'〔图片：'+p.alt+(zipPath?'；文字版占位，用 image_index 看原图〕':'；未能抓取，未收录〕')});
+  }
+  /* 用 token 回填原文（把 token 对象变成可遍历替换）：按出现序替换 */
+  let i=0;
+  const out=text.replace(re,()=>{const r=refs[i++];return r?r.token:(i--,arguments[0]);});
+  const collected=refs.length?refs.reduce((acc,r)=>acc.split(r.token).join(r.placeholder),out):text;
+  return {refs,collected};
+}
 export function markdownDocument(text,name){
   if(text.includes('\0'))throw new Error('Markdown 文件包含二进制内容。');
   if(text.length>3000000)throw new Error('资料最多支持 300 万字符。');
@@ -174,13 +206,38 @@ export async function parseReference(file,options={}){
   if(file.size>20*1024*1024)throw new Error('单份资料最多 20 MB。');
   const bytes=new Uint8Array(await file.arrayBuffer());
   let kind,mime=file.type,document=null;
-  if(/\.(md|markdown)$/i.test(name)){kind='md';if(file.size>4*1024*1024)throw new Error('Markdown 文件最多 4 MB。');document=markdownDocument(decoder.decode(bytes),name);}
+  if(/\.(md|markdown)$/i.test(name)){
+    kind='md';if(file.size>4*1024*1024)throw new Error('Markdown 文件最多 4 MB。');
+    /* md 图片抓取（2026-10-06）：![](https://…/data:) 抓为 data URL 入 images 索引，
+       正文换图片占位块——AI 可 image_index 读图、阅读器可原位渲染。失败降级为纯占位。 */
+    const {refs,collected}=await collectMarkdownImages(decoder.decode(bytes));
+    document=markdownDocument(collected,name);
+    if(refs.length){
+      /* 占位块与 refs 按文档顺序一一对应（collect 按出现序收集）；
+         同名 alt 也安全——游标顺序消费，不做文本反查 */
+      let n=0,cur=0;
+      for(const c of document.chapters){
+        c.images=[];
+        for(let bi=0;bi<c.blocks.length;bi++){
+          const b=c.blocks[bi];
+          if(!/^〔图片：.+〕$/.test(b.text)||cur>=refs.length)continue;
+          const hit=refs[cur++];
+          b.text=hit.placeholder;
+          if(hit.zipPath)c.images.push({index:n++,alt:hit.alt,block:bi,zipPath:hit.zipPath});
+        }
+        if(!c.images.length)c.images=[];   // 保留空数组：与 zip 契约一致（服务端归一化后统一带 index）
+      }
+    }
+  }
   else if(/\.docx$/i.test(name)){
-    /* Word 直传资料库：mammoth→HTML→分章，同一套 h1/h2 章规则与插图管线 */
+    /* Word 直传资料库：mammoth→HTML→分章，同一套 h1/h2 章规则与插图管线。
+       OCR(98ccc4e簇)#6：归一化 images.index——服务端校验要求 index 严格连续，
+       缺 index 的插图会被静默丢弃（agent image_index 落空=图片对 AI 不可见）。 */
     kind='zip';const {docxChapters}=await import('./reference-zip.js');
     const chapters=await docxChapters(bytes,name.replace(/\.docx$/i,''));
     if(!chapters.some(c=>c.blocks.length))throw new Error('Word 文档里没有可阅读的文字。');
     let chars=0;for(const c of chapters)for(const b of c.blocks){chars+=b.text.length;if(chars>3000000)throw new Error('资料最多支持 300 万字符。');}
+    for(const c of chapters)if(c.images?.length)c.images=c.images.map((x,i)=>({index:i,alt:x.alt,block:Math.min(x.block,Math.max(0,c.blocks.length-1)),zipPath:x.zipPath}));
     document={title:chapters[0].title||name,chapters};
   }
   else if(/\.epub$/i.test(name)){kind='epub';document=await epubDocument(bytes,name);}

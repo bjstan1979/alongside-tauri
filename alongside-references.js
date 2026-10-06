@@ -2,6 +2,7 @@
 // Private reference material. Originals and normalized reading copies live in the
 // same SQLite backup as notes; no file is served from the public /images path.
 const crypto = require('node:crypto');
+const path = require('node:path');
 const { imageDataUrl } = require('./alongside-antigravity.js');
 const MAX_FILE = 20 * 1024 * 1024;
 function fail(message, status=400){ const e=new Error(message);e.status=status;throw e; }
@@ -18,6 +19,14 @@ function validateDocument(doc){
       return {type:b.type,text:b.text};
     });
     const extra={};
+    /* md 直传的图片索引：与 EPUB 同结构（zipPath 存 data URL），无 epubPath。
+       归一化 index/钳 block，预 Consistency：所有 kind 的 images 出库后都有连续 index。 */
+    if(c.epubPath===undefined&&Array.isArray(c.images)&&c.images.length){
+      extra.images=c.images.filter(x=>x&&typeof x.alt==='string'&&x.alt.length<=240&&Number.isInteger(x.block)&&x.block>=0&&x.block<out.length&&typeof x.zipPath==='string')
+        .map((x,i)=>{validateZipPath(x.zipPath);return {index:i,alt:x.alt,block:x.block,zipPath:x.zipPath};})
+        .slice(0,32);
+      if(!extra.images.length)delete extra.images;
+    }
     if(c.epubPath!==undefined){
       if(typeof c.epubPath!=='string'||!c.epubPath||c.epubPath.length>1024||/^[\/]|[\\\x00-\x1f]|^[a-z][a-z\d+.-]*:/i.test(c.epubPath)||c.epubPath.split('/').some(p=>p==='..'))fail('EPUB 章节路径无效。');
       extra.epubPath=c.epubPath;
@@ -32,8 +41,8 @@ function validateDocument(doc){
     return {title:c.title.slice(0,240),blocks:out,...extra};
   });
   const zipImages=chapters.flatMap(c=>c.images||[]).filter(x=>x.zipPath);
-  if(zipImages.filter(x=>x.zipPath.startsWith('data:')).length>32)fail('ZIP 内嵌插图过多，最多 32 张。');
-  if(zipImages.length>4000)fail('ZIP 插图过多，最多 4000 张。');
+  if(zipImages.filter(x=>x.zipPath.startsWith('data:')).length>96)fail('内嵌插图过多，最多 96 张。');
+  if(zipImages.length>4000)fail('插图过多，最多 4000 张。');
   return {title:doc.title.slice(0,240),chapters};
 }
 function validateZipPath(v){
@@ -182,11 +191,32 @@ function installReferences({db,route,readBody,json}){
     /* 24K 是响应体积防爆线：超长块（表格/整章一体的导入）会单块超线，
        首块必须无条件带上，否则 offset 永远推进不了（next=offset 死循环） */
     for(let i=offset;i<c.blocks.length&&blocks.length<limit;i++){if(size+c.blocks[i].text.length>24000&&blocks.length)break;blocks.push({...c.blocks[i],index:i});size+=c.blocks[i].text.length;}
-    return {reference:metadata(row),toc:doc.chapters.map((c,i)=>({index:i,title:c.title,blocks:c.blocks.length})),chapter,title:c.title,blocks,total:c.blocks.length,next:offset+blocks.length<c.blocks.length?offset+blocks.length:null,...(['epub','zip'].includes(row.kind)&&c.images?{images:c.images}: {})};
+    return {reference:metadata(row),toc:doc.chapters.map((c,i)=>({index:i,title:c.title,blocks:c.blocks.length})),chapter,title:c.title,blocks,total:c.blocks.length,next:offset+blocks.length<c.blocks.length?offset+blocks.length:null,...(c.images?{images:c.images}: {})};
   });
   register('GET','/image',({USER,u})=>{
     const row=readable(USER,u,true);if(row.kind!=='image')fail('这份资料不是图片。');
     return {dataUrl:'data:'+row.mime+';base64,'+Buffer.from(row.original).toString('base64')};
+  });
+  /* 资料内嵌插图按序取图（md 抓取图/docx 内嵌/ZIP 包内/EPUB）：文字阅读版的阅读器与
+     agent read_reference 的 image_index 共用。zipPath 是 data URL 时直接回、包内路径时
+     解原件取条目；与 zipImageDataUrl 同一安全约束（data 校验/条目存在性）。 */
+  register('GET','/image-index',async({USER,u})=>{
+    const row=readable(USER,u,true),doc=row.document?JSON.parse(row.document):null;
+    if(!doc)fail('这份资料没有内嵌插图。',404);
+    const chapter=index(u.searchParams.get('chapter'),doc.chapters.length-1),c=doc.chapters[chapter];
+    const idx=index(u.searchParams.get('index'),(c.images||[]).length-1);
+    const img=(c.images||[])[idx];
+    if(!img||!img.zipPath)fail('插图序号超出范围。',404);
+    if(img.zipPath.startsWith('data:'))return {dataUrl:img.zipPath,alt:img.alt};
+    if(!['epub','zip'].includes(row.kind))fail('这份资料的插图不可取回。',404);
+    /* reference-zip 是浏览器 ESM 模块（import/export），CommonJS 桥端用 createRequire 加载——
+       esbuild 打包时不会跟着进 bundle，但 bridge 进程里源文件在 ROOT/src/host/ 可直接 require */
+    const zipModule=await import('file://'+path.join(__dirname,'src','host','reference-zip.js'));
+    const zipImageDataUrl=zipModule.zipImageDataUrl;
+    try{
+      const u8=new Uint8Array(row.original.buffer,row.original.byteOffset,row.original.length);
+      return {dataUrl:await zipImageDataUrl(u8,img.zipPath),alt:img.alt};
+    }catch(e){fail('插图读取失败：'+e.message,404);}
   });
   register('GET','/search',({USER,u})=>{
     const uid=u.searchParams.get('note_uid');scope(USER,uid);

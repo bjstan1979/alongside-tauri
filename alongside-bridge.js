@@ -1017,6 +1017,10 @@ function validatePreferences(patch){
     if(key==='bubblePos')valid=value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([k,v])=>k==='collapsed'?typeof v==='boolean':['x','y','w','h'].includes(k)&&(v===null||Number.isFinite(v)&&Math.abs(v)<=100000));
     if(key==='bubbleDock')valid=typeof value==='boolean';   /* 页脚长条形态（Riso 三区第三摆） */
     if(key==='voiceReadout')valid=typeof value==='boolean'; /* AI 回复语音播报开关（src/host/readout.js） */
+    /* 资料阅读器体验偏好（src/host/references.js bindReferences）：字号档 0-4、纸色三态、沉浸大窗 */
+    if(key==='readerFont')valid=Number.isInteger(value)&&value>=0&&value<=4;
+    if(key==='readerTheme')valid=['sepia','dark'].includes(value);
+    if(key==='readerWide')valid=typeof value==='boolean';
     if(!valid)throw new HttpError(400,'界面偏好字段无效');
   }
   return patch;

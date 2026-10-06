@@ -746,6 +746,14 @@
         "\u8BED\u97F3\u6A21\u578B\u5C31\u7EEA\uFF0C\u73B0\u5728\u53EF\u4EE5\u6309\u4F4F\u8BF4\u8BDD\u4E86": "Speech model ready \u2014 hold to talk now.",
         "\u8BED\u97F3\u6A21\u578B\u4E0B\u8F7D\u5931\u8D25\uFF1A": "Speech model download failed: ",
         "\u8BED\u97F3\u6A21\u578B\u9700\u8981\u8BBE\u5907\u6240\u6709\u8005\u5148\u4E0B\u8F7D\u4E00\u6B21\uFF1A\u8BF7\u8BA9\u8BBE\u5907\u6240\u6709\u8005\u767B\u5F55\u540E\u70B9\u4E00\u6B21\u9EA6\u514B\u98CE\u3002": "The speech model must be downloaded once by the device owner: sign in as the owner, then tap the microphone.",
+        "\u6C89\u6D78\u5927\u7A97\u9605\u8BFB\uFF08\u518D\u70B9\u8FD8\u539F\uFF09": "Immersive wide reading (click again to restore)",
+        "\u51CF\u5C0F\u5B57\u53F7": "Smaller text",
+        "\u589E\u5927\u5B57\u53F7": "Larger text",
+        "\u5207\u6362\u7EB8\u8272\uFF08\u767D\u7EB8/\u7C73\u9EC4/\u591C\u95F4\uFF09": "Cycle paper tone (light / sepia / dark)",
+        "\u56FE\u7247\u52A0\u8F7D\u4E2D\u2026": "Loading image\u2026",
+        "\u56FE\u7247\u52A0\u8F7D\u5931\u8D25": "Image failed to load",
+        "Markdown\u8D44\u6599\u6293\u53D6\u5230\u7684\u63D2\u56FE\u7528chapter\u548Cimage_index\uFF08\u4ECE0\u8D77\uFF09\u6309\u5F20\u8BFB\u53D6\uFF1B\u6B64\u76EE\u5F55\u6700\u591A\u5217\u524D100\u5F20\u3002": "Fetched Markdown illustrations are read one at a time with chapter and image_index (0-based); the index lists at most 100 images.",
+        "image_index \u4EC5\u7528\u4E8E EPUB\u3001ZIP \u6216 Markdown\uFF08\u6293\u53D6\u56FE\uFF09\u8D44\u6599\u7684\u63D2\u56FE\u3002": "image_index only applies to EPUB, ZIP, or Markdown (fetched images) references.",
         "\u6CA1\u6709\u542C\u6E05\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F": "Didn't catch that. Try again?",
         "\u5DF2\u53D6\u6D88\u672C\u6B21\u8BED\u97F3": "Voice input cancelled.",
         "\u8BED\u97F3\u72B6\u6001\u67E5\u8BE2\u5931\u8D25\uFF1AHTTP ": "Voice status check failed: HTTP ",
@@ -2398,7 +2406,7 @@
     "src/host/preferences.js"() {
       init_bridge();
       init_dom();
-      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN", voiceReadout: false, pageTail: false };
+      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN", voiceReadout: false, pageTail: false, readerFont: 1, readerWide: false, readerTheme: null };
       legacyKeys = { theme: "alongside.theme", fontsize: "alongside.fontsize", focus: "alongside.focus", review: "alongside.review", epubMode: "alongside.epub.mode", materialsOpen: "alongside.materials.open", materialsWidth: "alongside.materials.width", bubblePos: "alongside.bubblePos" };
       values = { ...defaults };
       owner3 = null;
@@ -9834,6 +9842,48 @@
     if (doc.getElementsByTagName("parsererror").length) throw new Error("EPUB XML \u65E0\u6CD5\u89E3\u6790\u3002");
     return doc;
   }
+  async function collectMarkdownImages(text2) {
+    const fetcher = typeof window !== "undefined" && typeof window.__alongsideFetchImage === "function" ? window.__alongsideFetchImage : null;
+    if (!fetcher) return { refs: [], collected: text2 };
+    const re = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+    const refs = [];
+    let total = 0, n = 0, m;
+    const pending6 = [];
+    while ((m = re.exec(text2)) && refs.length < MD_IMAGE_LIMITS.count) {
+      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (refs.length + 1);
+      let src = m[2];
+      try {
+        src = decodeURIComponent(src);
+      } catch {
+      }
+      pending6.push({ full: m[0], alt, src });
+    }
+    for (const p of pending6) {
+      let zipPath = null;
+      if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(p.src)) {
+        if (p.src.length <= MD_IMAGE_LIMITS.perImage && total + p.src.length <= MD_IMAGE_LIMITS.total) zipPath = p.src;
+      } else if (/^https?:\/\//i.test(p.src)) {
+        try {
+          const d = await fetcher(p.src);
+          if (d && d.length <= MD_IMAGE_LIMITS.perImage && total + d.length <= MD_IMAGE_LIMITS.total) {
+            zipPath = d;
+            total += d.length;
+          }
+        } catch {
+        }
+      }
+      n++;
+      const token2 = "\0MDIMG" + n + "\0";
+      refs.push({ token: token2, alt: p.alt, zipPath, placeholder: "\u3014\u56FE\u7247\uFF1A" + p.alt + (zipPath ? "\uFF1B\u6587\u5B57\u7248\u5360\u4F4D\uFF0C\u7528 image_index \u770B\u539F\u56FE\u3015" : "\uFF1B\u672A\u80FD\u6293\u53D6\uFF0C\u672A\u6536\u5F55\u3015") });
+    }
+    let i = 0;
+    const out = text2.replace(re, () => {
+      const r = refs[i++];
+      return r ? r.token : (i--, arguments[0]);
+    });
+    const collected = refs.length ? refs.reduce((acc, r) => acc.split(r.token).join(r.placeholder), out) : text2;
+    return { refs, collected };
+  }
   function markdownDocument(text2, name50) {
     if (text2.includes("\0")) throw new Error("Markdown \u6587\u4EF6\u5305\u542B\u4E8C\u8FDB\u5236\u5185\u5BB9\u3002");
     if (text2.length > 3e6) throw new Error("\u8D44\u6599\u6700\u591A\u652F\u6301 300 \u4E07\u5B57\u7B26\u3002");
@@ -10005,7 +10055,22 @@
     if (/\.(md|markdown)$/i.test(name50)) {
       kind = "md";
       if (file.size > 4 * 1024 * 1024) throw new Error("Markdown \u6587\u4EF6\u6700\u591A 4 MB\u3002");
-      document2 = markdownDocument(decoder.decode(bytes), name50);
+      const { refs, collected } = await collectMarkdownImages(decoder.decode(bytes));
+      document2 = markdownDocument(collected, name50);
+      if (refs.length) {
+        let n = 0, cur = 0;
+        for (const c of document2.chapters) {
+          c.images = [];
+          for (let bi = 0; bi < c.blocks.length; bi++) {
+            const b = c.blocks[bi];
+            if (!/^〔图片：.+〕$/.test(b.text) || cur >= refs.length) continue;
+            const hit = refs[cur++];
+            b.text = hit.placeholder;
+            if (hit.zipPath) c.images.push({ index: n++, alt: hit.alt, block: bi, zipPath: hit.zipPath });
+          }
+          if (!c.images.length) c.images = [];
+        }
+      }
     } else if (/\.docx$/i.test(name50)) {
       kind = "zip";
       const { docxChapters: docxChapters2 } = await Promise.resolve().then(() => (init_reference_zip(), reference_zip_exports));
@@ -10016,6 +10081,7 @@
         chars += b.text.length;
         if (chars > 3e6) throw new Error("\u8D44\u6599\u6700\u591A\u652F\u6301 300 \u4E07\u5B57\u7B26\u3002");
       }
+      for (const c of chapters) if (c.images?.length) c.images = c.images.map((x, i) => ({ index: i, alt: x.alt, block: Math.min(x.block, Math.max(0, c.blocks.length - 1)), zipPath: x.zipPath }));
       document2 = { title: chapters[0].title || name50, chapters };
     } else if (/\.epub$/i.test(name50)) {
       kind = "epub";
@@ -10044,7 +10110,7 @@
     });
     return { name: name50, kind, mime, data, document: document2 };
   }
-  var decoder, limit, xml, elements, blocksFrom2;
+  var decoder, limit, xml, elements, blocksFrom2, MD_IMAGE_LIMITS;
   var init_reference_import = __esm({
     "src/host/reference-import.js"() {
       decoder = new TextDecoder("utf-8", { fatal: true });
@@ -10057,6 +10123,7 @@
         for (let i = 0; i < text2.length; i += 6e3) result.push({ type, text: text2.slice(i, i + 6e3) });
         return result;
       };
+      MD_IMAGE_LIMITS = { count: 24, perImage: 2 * 1024 * 1024, total: 24 * 1024 * 1024 };
     }
   });
 
@@ -18254,7 +18321,7 @@
     const data = await request2("/read?" + params({ id: args.id, note_uid: scope.noteUid, shared: 1, chapter: args.page !== void 0 ? args.page - 1 : args.chapter ?? 0, offset: args.offset ?? 0, ...args.limit !== void 0 ? { limit: args.limit } : {} }), { signal });
     if (!scope.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u8D44\u6599\u7ED3\u679C\u5DF2\u4F5C\u5E9F\u3002");
     if (data.reference.kind !== "pdf" && (args.page !== void 0 || args.crop !== void 0 || args.visual !== void 0)) throw new Error("page\u3001visual \u548C crop \u4EC5\u7528\u4E8E PDF\u3002");
-    if (!["epub", "zip"].includes(data.reference.kind) && args.image_index !== void 0) throw new Error("image_index \u4EC5\u7528\u4E8E EPUB \u6216 ZIP \u8D44\u6599\u7684\u63D2\u56FE\u3002");
+    if (!["epub", "zip", "md"].includes(data.reference.kind) && args.image_index !== void 0) throw new Error("image_index \u4EC5\u7528\u4E8E EPUB\u3001ZIP \u6216 Markdown\uFF08\u6293\u53D6\u56FE\uFF09\u8D44\u6599\u7684\u63D2\u56FE\u3002");
     if (data.image) {
       const image2 = await request2("/image?" + params({ id: args.id, note_uid: scope.noteUid, shared: 1 }), { signal });
       if (!scope.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\u3002");
@@ -18293,6 +18360,23 @@
         result.sources = [{ ...source(data.reference, data.chapter, img.block, data.title + " \xB7 \u63D2\u56FE " + (img.index + 1)), image: img.index }];
       }
       if (!scope.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\u3002");
+    }
+    if (data.reference.kind === "md" && data.images) {
+      const images = data.images || [];
+      result.images = images.slice(0, 100);
+      result.image_count = images.length;
+      result.notice = "\u6587\u5B57\u7D22\u5F15\u4E0D\u4EE3\u8868\u770B\u8FC7\u56FE\u3002Markdown\u8D44\u6599\u6293\u53D6\u5230\u7684\u63D2\u56FE\u7528chapter\u548Cimage_index\uFF08\u4ECE0\u8D77\uFF09\u6309\u5F20\u8BFB\u53D6\uFF1B\u6B64\u76EE\u5F55\u6700\u591A\u5217\u524D100\u5F20\u3002";
+      if (args.image_index !== void 0) {
+        const img = images[args.image_index];
+        if (!img) throw new Error("\u63D2\u56FE\u5E8F\u53F7\u8D85\u51FA\u8303\u56F4\u3002");
+        const got = await request2("/image-index?" + params({ id: args.id, note_uid: scope.noteUid, shared: 1, chapter: data.chapter, index: args.image_index }), { signal });
+        if (!scope.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\u3002");
+        result.imageContent = { type: "image_url", image_url: { url: got.dataUrl } };
+        result.image_index = args.image_index;
+        result.image_alt = img.alt;
+        result.summary += " \xB7 \u63D2\u56FE " + (args.image_index + 1);
+        result.sources = [{ ...source(data.reference, data.chapter, img.block, data.title + " \xB7 \u63D2\u56FE " + (args.image_index + 1)), image: args.image_index }];
+      }
     }
     if (data.reference.kind === "zip") {
       const images = data.images || [];
@@ -18688,6 +18772,48 @@
           if (chapters.length > 1 && !(/^h[1-6]$/.test(c.blocks[0]?.type) && c.blocks[0].text.trim() === c.title.trim())) fragment.append(el("h2", "reader-section-title", c.title));
           for (let bi = 0; bi < c.blocks.length; bi++) {
             const b = c.blocks[bi], result = !!data.reference.origin_task_run;
+            const imgEntry = (c.images || []).find((im) => im.block === bi);
+            if (imgEntry) {
+              const pic = el("img", "reader-inline-img");
+              pic.alt = imgEntry.alt || "";
+              pic.loading = "lazy";
+              pic.decoding = "async";
+              pic.dataset.refId = data.reference.id;
+              pic.dataset.chapter = ci;
+              pic.dataset.imgIndex = imgEntry.index;
+              if (imgEntry.zipPath && imgEntry.zipPath.startsWith("data:")) pic.src = imgEntry.zipPath;
+              else {
+                pic.dataset.lazySrc = "1";
+                pic.hidden = true;
+                const ph = el("span", "reader-img-placeholder", "\u3014\u56FE\u7247\u52A0\u8F7D\u4E2D\u2026\u3015");
+                pic.after(ph);
+                pic.addEventListener("load", () => {
+                  ph.remove();
+                  pic.hidden = false;
+                }, { once: true });
+                pic.addEventListener("error", () => {
+                  ph.remove();
+                  pic.hidden = false;
+                }, { once: true });
+              }
+              pic.addEventListener("error", () => {
+                const f = el("span", "reader-img-failed", "\u3014\u56FE\u7247\u52A0\u8F7D\u5931\u8D25\u3015");
+                pic.replaceWith(f);
+              }, { once: true });
+              pic.addEventListener("click", () => window.__openReaderLightbox?.(pic.src, pic.alt));
+              const wrap = el("div", "reader-block reader-img-block");
+              wrap.append(pic);
+              wrap.dataset.chapter = ci;
+              wrap.dataset.block = bi;
+              fragment.append(wrap);
+              snapshot2.nodes.push(wrap);
+              if (++count % 200 === 0) {
+                content.append(fragment);
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                if (!active()) return;
+              }
+              continue;
+            }
             const node = el(result ? "div" : b.type === "li" ? "p" : b.type, "reader-block" + (result ? " chat-markdown" : "") + (b.type === "li" ? " reader-list" : ""), b.text);
             if (result) node.innerHTML = renderChatMarkdown(b.text);
             else if (data.reference.kind === "md" && b.type !== "pre") node.innerHTML = inlineMD(b.text);
@@ -18805,6 +18931,103 @@
       else if (reader?.epubView) reader.epubView.start();
       else if (reader && !reader.loading) $("#readerContent").scrollTo({ top: 0, behavior: "smooth" });
     });
+    const pane = $("#referenceReader"), content2 = $("#readerContent");
+    const FONT_KEY = "readerFont", THEME_KEY = "readerTheme", WIDE_KEY = "readerWide";
+    const fontCla = ["reader-font-0", "reader-font-1", "reader-font-2", "reader-font-3", "reader-font-4"];
+    const applyFont = (n) => {
+      content2.classList.remove(...fontCla);
+      content2.classList.add(fontCla[Math.max(0, Math.min(4, n))]);
+    };
+    const applyTheme2 = (v) => {
+      pane.classList.remove("reader-theme-sepia", "reader-theme-dark");
+      if (v === "sepia") pane.classList.add("reader-theme-sepia");
+      else if (v === "dark") pane.classList.add("reader-theme-dark");
+    };
+    const applyWide = (on) => {
+      pane.classList.toggle("wide", on);
+      document.body.classList.toggle("reading-wide", on);
+      $("#readerWide").setAttribute("aria-pressed", String(on));
+    };
+    const syncReaderPrefs = () => {
+      let n = Number(preference(FONT_KEY));
+      if (!Number.isInteger(n) || n < 0 || n > 4) n = 1;
+      fontSize = n;
+      applyFont(fontSize);
+      applyTheme2(preference(THEME_KEY) || null);
+      applyWide(!!preference(WIDE_KEY));
+    };
+    let fontSize = 1;
+    syncReaderPrefs();
+    window.addEventListener("alongside:preferences", syncReaderPrefs);
+    $("#readerFontUp").addEventListener("click", () => {
+      fontSize = Math.min(4, fontSize + 1);
+      savePreference(FONT_KEY, fontSize).catch(() => {
+      });
+      applyFont(fontSize);
+    });
+    $("#readerFontDown").addEventListener("click", () => {
+      fontSize = Math.max(0, fontSize - 1);
+      savePreference(FONT_KEY, fontSize).catch(() => {
+      });
+      applyFont(fontSize);
+    });
+    const themes = [null, "sepia", "dark"];
+    $("#readerTheme").addEventListener("click", () => {
+      const next = themes[(themes.indexOf(preference(THEME_KEY) || null) + 1) % 3] ?? null;
+      if (next) savePreference(THEME_KEY, next).catch(() => {
+      });
+      applyTheme2(next);
+    });
+    $("#readerWide").addEventListener("click", () => {
+      const on = !pane.classList.contains("wide");
+      savePreference(WIDE_KEY, on).catch(() => {
+      });
+      applyWide(on);
+    });
+    const lightbox = $("#readerLightbox");
+    window.__openReaderLightbox = (src, alt) => {
+      $("#readerLightboxImg").src = src;
+      $("#readerLightboxImg").alt = alt || "";
+      lightbox.hidden = false;
+    };
+    window.addEventListener("alongside:reader-open", () => {
+      applyWide(!!preference(WIDE_KEY));
+    });
+    lightbox.addEventListener("click", () => {
+      lightbox.hidden = true;
+      $("#readerLightboxImg").src = "";
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!lightbox.hidden) {
+        lightbox.hidden = true;
+        $("#readerLightboxImg").src = "";
+        return;
+      }
+      if (!pane.hidden) closeReaderAndSaveProgress();
+    });
+    const lazyImgs = new IntersectionObserver((entries2) => {
+      for (const en of entries2) {
+        if (!en.isIntersecting) continue;
+        const pic = en.target;
+        lazyImgs.unobserve(pic);
+        const scope = currentScope();
+        request2("/image-index?" + params({ id: pic.dataset.refId, note_uid: scope.noteUid, chapter: pic.dataset.chapter, index: pic.dataset.imgIndex }), { signal: readerController?.signal }).then((r) => {
+          pic.src = r.dataUrl;
+        }).catch(() => {
+        });
+      }
+    }, { root: content2, rootMargin: "200px" });
+    window.__observeReaderImage = (img) => {
+      if (img.dataset.lazySrc) lazyImgs.observe(img);
+    };
+    content2.addEventListener("load", (e) => {
+      const t2 = e.target;
+      if (t2.classList?.contains("reader-inline-img") && t2.dataset.lazySrc) window.__observeReaderImage(t2);
+    }, true);
+    window.addEventListener("alongside:reader-open", () => {
+      content2.querySelectorAll("img[data-lazy-src]").forEach((img) => window.__observeReaderImage(img));
+    });
     $("#readerContent").addEventListener("scroll", () => {
       if (!reader || reader.loading) return;
       updateReaderPosition();
@@ -18853,6 +19076,7 @@
       init_reference_import();
       init_reference_zip();
       init_chat_markdown();
+      init_preferences();
       init_reference_pdf();
       init_reference_epub();
       init_reference_epub_render();

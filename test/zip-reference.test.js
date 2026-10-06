@@ -61,10 +61,13 @@ test('validateDocument：ZIP 插图 zipPath（包内路径与 data URL）入库�
   assert.deepEqual(validateDocument(base('pkg/file/a.png')).chapters[0].images,[{index:0,alt:'图',block:0,zipPath:'pkg/file/a.png'}]);
   assert.equal(validateDocument(base('data:image/png;base64,AAAA')).chapters[0].images[0].zipPath,'data:image/png;base64,AAAA');
   for(const bad of ['/abs.png','a/../b.png','http://x/y.png','C:\\\\x.png','a'.repeat(1025)])
-    assert.throws(()=>validateDocument(base(bad)),/ZIP 插图位置无效|ZIP 内嵌插图无效/);
-  assert.throws(()=>validateDocument(base('data:image/png;base64,'+'A'.repeat(3*1024*1024))),/ZIP 内嵌插图无效或过大/);
-  const many={title:'t',chapters:Array.from({length:33},(_,i)=>({title:'c'+i,epubPath:'z'+i,blocks:[{type:'p',text:'x'}],images:[{index:0,alt:'',block:0,zipPath:'data:image/png;base64,AAAA'}]}))};
-  assert.throws(()=>validateDocument(many),/ZIP 内嵌插图过多/);
+    assert.throws(()=>validateDocument(base(bad)),/插图位置无效|内嵌插图无效/);
+  assert.throws(()=>validateDocument(base('data:image/png;base64,'+'A'.repeat(3*1024*1024))),/内嵌插图无效或过大/);
+  /* 2026-10-06：data 图总上限 32→96（md 抓取图同契约），33 章不再拒；改用 97 章验证 */
+  const many={title:'t',chapters:Array.from({length:97},(_,i)=>({title:'c'+i,epubPath:'z'+i,blocks:[{type:'p',text:'x'}],images:[{index:0,alt:'',block:0,zipPath:'data:image/png;base64,AAAA'}]}))};
+  assert.throws(()=>validateDocument(many),/内嵌插图过多/);
+  const ok33={title:'t',chapters:Array.from({length:33},(_,i)=>({title:'c'+i,epubPath:'z'+i,blocks:[{type:'p',text:'x'}],images:[{index:0,alt:'',block:0,zipPath:'data:image/png;base64,AAAA'}]}))};
+  assert.equal(validateDocument(ok33).chapters.flatMap(c=>c.images||[]).length,33);
   // 旧格式（EPUB 无 zipPath）不受影响
   const epub={title:'t',chapters:[{title:'c',epubPath:'OPS/a.xhtml',blocks:[{type:'p',text:'x'}],images:[{index:0,alt:'a',block:0}]}]};
   assert.deepEqual(validateDocument(epub).chapters[0].images,[{index:0,alt:'a',block:0}]);

@@ -7,6 +7,7 @@ import { zipImageDataUrl } from './reference-zip.js';
 /* inlineMD 走页面全局（alongside-md.js 同步加载，src/bn/md-import.js 唯一实现）；
    宿主不直接 import 编辑器岛内部（依赖门禁 host-no-bn） */
 import { renderChatMarkdown } from './chat-markdown.js';
+import { preference, savePreference } from './preferences.js';
 import { mountPDFReader, pdfPageImage } from './reference-pdf.js';
 import { mountEPUBReader } from './reference-epub.js';
 import { prepareEPUB, loadEPUBChapter, epubImage } from './reference-epub-render.js';
@@ -157,7 +158,7 @@ export async function readReferenceTool(args){
   const data=await request('/read?'+params({id:args.id,note_uid:scope.noteUid,shared:1,chapter:args.page!==undefined?args.page-1:args.chapter??0,offset:args.offset??0,...(args.limit!==undefined?{limit:args.limit}:{})}),{signal});
   if(!scope.current())throw new Error('工作区已切换，本次资料结果已作废。');
   if(data.reference.kind!=='pdf'&&(args.page!==undefined||args.crop!==undefined||args.visual!==undefined))throw new Error('page、visual 和 crop 仅用于 PDF。');
-  if(!['epub','zip'].includes(data.reference.kind)&&args.image_index!==undefined)throw new Error('image_index 仅用于 EPUB 或 ZIP 资料的插图。');
+  if(!['epub','zip','md'].includes(data.reference.kind)&&args.image_index!==undefined)throw new Error('image_index 仅用于 EPUB、ZIP 或 Markdown（抓取图）资料的插图。');
   if(data.image){
     const image=await request('/image?'+params({id:args.id,note_uid:scope.noteUid,shared:1}),{signal});
     if(!scope.current())throw new Error('工作区已切换。');
@@ -192,6 +193,22 @@ export async function readReferenceTool(args){
       result.sources=[{...source(data.reference,data.chapter,img.block,data.title+' · 插图 '+(img.index+1)),image:img.index}];
     }
     if(!scope.current())throw new Error('工作区已切换。');
+  }
+  if(data.reference.kind==='md'&&data.images){
+    /* md 抓取图与 ZIP 同契约（2026-10-06）：目录来自 document 章节索引；取图走服务端
+       /image-index（data URL 直回，无需原件）。docx 的 mammoth 内嵌图走 zip 分支不变。 */
+    const images=data.images||[];
+    result.images=images.slice(0,100);result.image_count=images.length;
+    result.notice='文字索引不代表看过图。Markdown资料抓取到的插图用chapter和image_index（从0起）按张读取；此目录最多列前100张。';
+    if(args.image_index!==undefined){
+      const img=images[args.image_index];
+      if(!img)throw new Error('插图序号超出范围。');
+      const got=await request('/image-index?'+params({id:args.id,note_uid:scope.noteUid,shared:1,chapter:data.chapter,index:args.image_index}),{signal});
+      if(!scope.current())throw new Error('工作区已切换。');
+      result.imageContent={type:'image_url',image_url:{url:got.dataUrl}};result.image_index=args.image_index;result.image_alt=img.alt;
+      result.summary+=' · 插图 '+(args.image_index+1);
+      result.sources=[{...source(data.reference,data.chapter,img.block,data.title+' · 插图 '+(args.image_index+1)),image:args.image_index}];
+    }
   }
   if(data.reference.kind==='zip'){
     /* ZIP 与 EPUB 同一插图契约：目录来自 document 章节索引，取图时才解压原件。 */
@@ -420,6 +437,21 @@ export async function openReference(id,chapter,block,illustration){
         if(chapters.length>1&&!(/^h[1-6]$/.test(c.blocks[0]?.type)&&c.blocks[0].text.trim()===c.title.trim()))fragment.append(el('h2','reader-section-title',c.title));
         for(let bi=0;bi<c.blocks.length;bi++){
           const b=c.blocks[bi],result=!!data.reference.origin_task_run;
+          /* 图片占位块原位渲染（2026-10-06）：md 抓取图 / docx·zip 内嵌图不再只有文字占位。
+             zipPath 是 data URL（md/docx）→ 直出 <img>；包内路径（zip）→ 懒加载 /image-index。 */
+          const imgEntry=(c.images||[]).find(im=>im.block===bi);
+          if(imgEntry){
+            const pic=el('img','reader-inline-img');pic.alt=imgEntry.alt||'';pic.loading='lazy';pic.decoding='async';
+            pic.dataset.refId=data.reference.id;pic.dataset.chapter=ci;pic.dataset.imgIndex=imgEntry.index;
+            if(imgEntry.zipPath&&imgEntry.zipPath.startsWith('data:'))pic.src=imgEntry.zipPath;
+            else{pic.dataset.lazySrc='1';pic.hidden=true;const ph=el('span','reader-img-placeholder','〔图片加载中…〕');pic.after(ph);pic.addEventListener('load',()=>{ph.remove();pic.hidden=false;},{once:true});pic.addEventListener('error',()=>{ph.remove();pic.hidden=false;},{once:true});}
+            pic.addEventListener('error',()=>{const f=el('span','reader-img-failed','〔图片加载失败〕');pic.replaceWith(f);},{once:true});
+            pic.addEventListener('click',()=>window.__openReaderLightbox?.(pic.src,pic.alt));
+            const wrap=el('div','reader-block reader-img-block');wrap.append(pic);
+            wrap.dataset.chapter=ci;wrap.dataset.block=bi;fragment.append(wrap);snapshot.nodes.push(wrap);
+            if(++count%200===0){content.append(fragment);await new Promise(resolve=>setTimeout(resolve,0));if(!active())return;}
+            continue;
+          }
           const node=el(result?'div':b.type==='li'?'p':b.type,'reader-block'+(result?' chat-markdown':'')+(b.type==='li'?' reader-list':''),b.text);
           if(result)node.innerHTML=renderChatMarkdown(b.text);else if(data.reference.kind==='md'&&b.type!=='pre')node.innerHTML=inlineMD(b.text);
           node.dataset.chapter=ci;node.dataset.block=bi;fragment.append(node);snapshot.nodes.push(node);
@@ -498,6 +530,51 @@ export function bindReferences(){
   bindReaderSearch();
   $('#readerDocument').addEventListener('change',()=>openReference($('#readerDocument').value).catch(e=>showToast(e.message)));
   $('#readerStart').addEventListener('click',()=>{if(reader?.pdfView)reader.pdfView.start();else if(reader?.epubView)reader.epubView.start();else if(reader&&!reader.loading)$('#readerContent').scrollTo({top:0,behavior:'smooth'});});
+  /* ---- 沉浸大窗 / 字号 / 纸色 / 灯箱（2026-10-06 体验升级）---- */
+  const pane=$('#referenceReader'),content2=$('#readerContent');
+  const FONT_KEY='readerFont',THEME_KEY='readerTheme',WIDE_KEY='readerWide';
+  const fontCla=['reader-font-0','reader-font-1','reader-font-2','reader-font-3','reader-font-4'];
+  const applyFont=n=>{content2.classList.remove(...fontCla);content2.classList.add(fontCla[Math.max(0,Math.min(4,n))]);};
+  const applyTheme=v=>{pane.classList.remove('reader-theme-sepia','reader-theme-dark');if(v==='sepia')pane.classList.add('reader-theme-sepia');else if(v==='dark')pane.classList.add('reader-theme-dark');};
+  const applyWide=on=>{pane.classList.toggle('wide',on);document.body.classList.toggle('reading-wide',on);$('#readerWide').setAttribute('aria-pressed',String(on));};
+  /* 偏好异步加载（boot→loadPreferences）晚于 bind——这里只定初始兜底，
+     真值经 alongside:preferences 广播补齐（含本页点击保存后的回声） */
+  const syncReaderPrefs=()=>{
+    let n=Number(preference(FONT_KEY));if(!Number.isInteger(n)||n<0||n>4)n=1;
+    fontSize=n;applyFont(fontSize);
+    applyTheme(preference(THEME_KEY)||null);
+    applyWide(!!preference(WIDE_KEY));
+  };
+  let fontSize=1;syncReaderPrefs();
+  window.addEventListener('alongside:preferences',syncReaderPrefs);
+  $('#readerFontUp').addEventListener('click',()=>{fontSize=Math.min(4,fontSize+1);savePreference(FONT_KEY,fontSize).catch(()=>{});applyFont(fontSize);});
+  $('#readerFontDown').addEventListener('click',()=>{fontSize=Math.max(0,fontSize-1);savePreference(FONT_KEY,fontSize).catch(()=>{});applyFont(fontSize);});
+  const themes=[null,'sepia','dark'];
+  $('#readerTheme').addEventListener('click',()=>{const next=themes[(themes.indexOf(preference(THEME_KEY)||null)+1)%3]??null;if(next)savePreference(THEME_KEY,next).catch(()=>{});applyTheme(next);});
+  $('#readerWide').addEventListener('click',()=>{const on=!pane.classList.contains('wide');savePreference(WIDE_KEY,on).catch(()=>{});applyWide(on);});
+  /* 灯箱：点击 .reader-inline-img 放大（渲染时已绑 click），Esc/点背景关 */
+  const lightbox=$('#readerLightbox');
+  window.__openReaderLightbox=(src,alt)=>{$('#readerLightboxImg').src=src;$('#readerLightboxImg').alt=alt||'';lightbox.hidden=false;};
+  window.addEventListener('alongside:reader-open',()=>{applyWide(!!preference(WIDE_KEY));});
+  lightbox.addEventListener('click',()=>{lightbox.hidden=true;$('#readerLightboxImg').src='';});
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    if(!lightbox.hidden){lightbox.hidden=true;$('#readerLightboxImg').src='';return;}
+    if(!pane.hidden)closeReaderAndSaveProgress();
+  });
+  /* 包内图懒加载：进入视口再取（zip 原件解压成本高）；md/data URL 已直出无此需求 */
+  const lazyImgs=new IntersectionObserver(entries=>{
+    for(const en of entries){
+      if(!en.isIntersecting)continue;
+      const pic=en.target;lazyImgs.unobserve(pic);
+      const scope=currentScope();
+      request('/image-index?'+params({id:pic.dataset.refId,note_uid:scope.noteUid,chapter:pic.dataset.chapter,index:pic.dataset.imgIndex}),{signal:readerController?.signal})
+        .then(r=>{pic.src=r.dataUrl;}).catch(()=>{});
+    }
+  },{root:content2,rootMargin:'200px'});
+  window.__observeReaderImage=img=>{if(img.dataset.lazySrc)lazyImgs.observe(img);};
+  content2.addEventListener('load',e=>{const t=e.target;if(t.classList?.contains('reader-inline-img')&&t.dataset.lazySrc)window.__observeReaderImage(t);},true);
+  window.addEventListener('alongside:reader-open',()=>{content2.querySelectorAll('img[data-lazy-src]').forEach(img=>window.__observeReaderImage(img));});
   $('#readerContent').addEventListener('scroll',()=>{
     if(!reader||reader.loading)return;
     updateReaderPosition();
