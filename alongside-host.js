@@ -9876,11 +9876,13 @@
       refs.push({ token: token2, alt: p.alt, zipPath, placeholder: "\u3014\u56FE\u7247\uFF1A" + p.alt + (zipPath ? "\uFF1B\u6587\u5B57\u7248\u5360\u4F4D\uFF0C\u7528 image_index \u770B\u539F\u56FE\u3015" : "\uFF1B\u672A\u80FD\u6293\u53D6\uFF0C\u672A\u6536\u5F55\u3015") });
     }
     let i = 0;
-    const out = text2.replace(re, () => {
+    const collected = text2.replace(re, () => {
       const r = refs[i++];
       return r ? r.token : (i--, arguments[0]);
+    }).replace(/\u0000MDIMG\d+\u0000/g, (m2) => {
+      const r = refs.find((x) => x.token === m2);
+      return r ? r.placeholder : m2;
     });
-    const collected = refs.length ? refs.reduce((acc, r) => acc.split(r.token).join(r.placeholder), out) : text2;
     return { refs, collected };
   }
   function markdownDocument(text2, name50) {
@@ -10062,12 +10064,16 @@
           c.images = [];
           for (let bi = 0; bi < c.blocks.length; bi++) {
             const b = c.blocks[bi];
-            if (!/^〔图片：.+〕$/.test(b.text) || cur >= refs.length) continue;
-            const hit = refs[cur++];
-            b.text = hit.placeholder;
-            if (hit.zipPath) c.images.push({ index: n++, alt: hit.alt, block: bi, zipPath: hit.zipPath });
+            let at = b.text.indexOf("\u3014\u56FE\u7247\uFF1A");
+            while (at >= 0 && cur < refs.length) {
+              const hit = refs[cur++];
+              const end = b.text.indexOf("\u3015", at);
+              b.text = b.text.slice(0, at) + hit.placeholder + b.text.slice(end + 1);
+              if (hit.zipPath) c.images.push({ index: n++, alt: hit.alt, block: bi, zipPath: hit.zipPath });
+              at = b.text.indexOf("\u3014\u56FE\u7247\uFF1A", at + hit.placeholder.length);
+            }
           }
-          if (!c.images.length) c.images = [];
+          c.images = c.images;
         }
       }
     } else if (/\.docx$/i.test(name50)) {
@@ -18815,7 +18821,26 @@
             }
             const node = el(result ? "div" : b.type === "li" ? "p" : b.type, "reader-block" + (result ? " chat-markdown" : "") + (b.type === "li" ? " reader-list" : ""), b.text);
             if (result) node.innerHTML = renderChatMarkdown(b.text);
-            else if (data.reference.kind === "md" && b.type !== "pre") node.innerHTML = inlineMD(b.text);
+            else if (data.reference.kind === "md" && b.type !== "pre") {
+              const mdImgs = [];
+              let html = b.text.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+|data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+)\)/g, (m, alt, src) => {
+                mdImgs.push({ alt: alt || "", src });
+                return "\0MDI" + (mdImgs.length - 1) + "\0";
+              });
+              html = inlineMD(html);
+              html = html.replace(/\u0000MDI(\d+)\u0000/g, (m, i) => {
+                const { alt, src } = mdImgs[Number(i)];
+                const pic = document.createElement("img");
+                pic.className = "reader-inline-img";
+                pic.alt = alt;
+                pic.loading = "lazy";
+                pic.decoding = "async";
+                pic.src = src;
+                pic.addEventListener("click", () => window.__openReaderLightbox?.(pic.src, pic.alt));
+                return pic.outerHTML;
+              });
+              node.innerHTML = html;
+            }
             node.dataset.chapter = ci;
             node.dataset.block = bi;
             fragment.append(node);

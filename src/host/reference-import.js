@@ -92,10 +92,10 @@ export async function collectMarkdownImages(text){
     const token='\u0000MDIMG'+n+'\u0000';   // 先用不可碰撞 token 占住原文位置，序列化后换占位文字
     refs.push({token,alt:p.alt,zipPath,placeholder:'〔图片：'+p.alt+(zipPath?'；文字版占位，用 image_index 看原图〕':'；未能抓取，未收录〕')});
   }
-  /* 用 token 回填原文（把 token 对象变成可遍历替换）：按出现序替换 */
+  /* 按出现序 token 化（只换前 refs.length 个图；第 25 张起保持原文，阅读器兜底渲染） */
   let i=0;
-  const out=text.replace(re,()=>{const r=refs[i++];return r?r.token:(i--,arguments[0]);});
-  const collected=refs.length?refs.reduce((acc,r)=>acc.split(r.token).join(r.placeholder),out):text;
+  const collected=text.replace(re,()=>{const r=refs[i++];return r?r.token:(i--,arguments[0]);})
+    .replace(/\u0000MDIMG\d+\u0000/g,m=>{const r=refs.find(x=>x.token===m);return r?r.placeholder:m;});
   return {refs,collected};
 }
 export function markdownDocument(text,name){
@@ -213,19 +213,24 @@ export async function parseReference(file,options={}){
     const {refs,collected}=await collectMarkdownImages(decoder.decode(bytes));
     document=markdownDocument(collected,name);
     if(refs.length){
-      /* 占位块与 refs 按文档顺序一一对应（collect 按出现序收集）；
-         同名 alt 也安全——游标顺序消费，不做文本反查 */
+      /* 占位与 refs 按出现序一一对应（collect 顺序收集）。行内图（图文同段）同样支持：
+         占位符嵌在段文本中，不整块覆盖。块可能被 markdownDocument 拆分（6000 字/块），
+         用计数扫描（每块内占位符个数）而非单块单图假设。 */
       let n=0,cur=0;
       for(const c of document.chapters){
         c.images=[];
         for(let bi=0;bi<c.blocks.length;bi++){
           const b=c.blocks[bi];
-          if(!/^〔图片：.+〕$/.test(b.text)||cur>=refs.length)continue;
-          const hit=refs[cur++];
-          b.text=hit.placeholder;
-          if(hit.zipPath)c.images.push({index:n++,alt:hit.alt,block:bi,zipPath:hit.zipPath});
+          let at=b.text.indexOf('〔图片：');
+          while(at>=0&&cur<refs.length){
+            const hit=refs[cur++];
+            const end=b.text.indexOf('〕',at);
+            b.text=b.text.slice(0,at)+hit.placeholder+b.text.slice(end+1);
+            if(hit.zipPath)c.images.push({index:n++,alt:hit.alt,block:bi,zipPath:hit.zipPath});
+            at=b.text.indexOf('〔图片：',at+hit.placeholder.length);
+          }
         }
-        if(!c.images.length)c.images=[];   // 保留空数组：与 zip 契约一致（服务端归一化后统一带 index）
+        c.images=c.images;   // 空数组保留：与 zip 契约一致（服务端归一化后统一带 index）
       }
     }
   }
