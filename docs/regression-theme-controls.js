@@ -56,7 +56,7 @@ const root=path.resolve(__dirname,'..');
     await page.locator('#tasksTab').click();await page.locator('#taskNew').click();await page.locator('#taskForm').waitFor();
     const tasks=await page.locator('#taskForm select').evaluateAll(xs=>xs.map(e=>({scheme:getComputedStyle(e).colorScheme,option:getComputedStyle(e.querySelector('option')).backgroundColor})));
     assert.ok(tasks.length);assert.ok(tasks.every(x=>x.scheme==='dark'&&x.option==='rgb(34, 37, 41)'),JSON.stringify(tasks));
-    await page.screenshot({path:path.join(tmp,'task-form-night.png'),fullPage:true});await page.locator('#materialsClose').click();
+    await page.screenshot({path:path.join(tmp,'task-form-night.png'),fullPage:true});if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
 
     await page.evaluate(()=>window.__alongsidePM.pmMoveCursorToEnd());
     await page.locator('#backlinks .bl-add').click();await page.locator('.page-link-dialog').waitFor();

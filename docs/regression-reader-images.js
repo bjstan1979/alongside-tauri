@@ -88,23 +88,42 @@ const tinyPNG='data:image/png;base64,'+PNG;
     });
     check('图片块携带 alt 与块坐标（AI 引用可定位）',imgMeta.alt==='示意一'&&imgMeta.block!==undefined,JSON.stringify(imgMeta));
 
-    /* 4) 大窗浮层几何 + 字号持久化（纸色跟随应用外观主题，已移除独立纸色） */
-    await page.locator('#readerWide').click();
-    await page.waitForTimeout(200);
-    const wideNow=await page.evaluate(()=>{
+    /* 4) 独立浮窗：几何 + 拖动 + 关闭 + 面板保持列表 + 字号持久化 */
+    const floatNow=await page.evaluate(()=>{
       const pane=document.querySelector('#referenceReader'),cs=getComputedStyle(pane);
-      return {cls:pane.classList.contains('wide'),pos:cs.position,width:parseFloat(cs.width),vw:innerWidth,fixed:cs.position==='fixed'};
+      const inPanel=!!pane.closest('#materialsPanel');
+      return {pos:cs.position,width:parseFloat(cs.width),inPanel,shown:!pane.hidden};
     });
-    check('大窗成为 fixed 浮层（不再被面板容器锁宽）',wideNow.cls&&wideNow.fixed&&wideNow.width>700,JSON.stringify(wideNow));
+    check('阅读器是 body 顶层 fixed 浮窗（不在面板内）',floatNow.pos==='fixed'&&!floatNow.inPanel&&floatNow.width>600,JSON.stringify(floatNow));
+    // 面板列表仍在（可继续切换资料）
+    const listStill=await page.evaluate(()=>!document.querySelector('#materialsListView').hidden&&document.querySelectorAll('.reference-chip').length>=2);
+    check('资料面板保持标题列表（不空、可继续切换）',listStill===true);
+    // 拖动：pointer 序列把浮窗挪到左上
+    const before=await page.evaluate(()=>{const r=document.querySelector('#referenceReader').getBoundingClientRect();return {x:r.left,y:r.top};});
+    const head=await page.locator('#readerDrag').boundingBox();
+    const grabX=head.x+head.width/2,grabY=head.y+12;
+    await page.mouse.move(grabX,grabY);
+    await page.mouse.down();
+    await page.mouse.move(grabX-260,grabY-60,{steps:8});
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    const after=await page.evaluate(()=>{const r=document.querySelector('#referenceReader').getBoundingClientRect();return {x:r.left,y:r.top};});
+    check('浮窗可拖动（位置随 pointer 移动）',Math.abs(after.x-(before.x-260))<30&&Math.abs(after.y-(before.y-60))<30,JSON.stringify({before,after}));
     await page.locator('#readerFontUp').click();await page.locator('#readerFontUp').click();
     await page.waitForTimeout(700);   // savePreference 防抖落库
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
     const persisted=await page.evaluate(()=>({
-      wide:!!document.querySelector('#referenceReader')?.classList.contains('wide'),
+      pos:JSON.parse(localStorage.getItem('alongside.reader.pos')||'null'),
       font:document.querySelector('#readerContent')?.className.match(/reader-font-(\d)/)?.[1],
     }));
-    check('大窗持久化（reload 后仍宽窗浮层）',persisted.wide===true);
+    check('拖动位置记忆（reload 后浮窗回原位）',persisted.pos&&Math.abs(persisted.pos.x-after.x)<30,'pos='+JSON.stringify(persisted.pos));
     check('字号持久化（A＋×2 → font-3）',persisted.font==='3','got='+persisted.font);
+    // 重新打开浮窗 → 关闭按钮
+    await page.locator('.material-item').filter({hasText:'远程图'}).click();
+    await page.waitForFunction(()=>!document.querySelector('#referenceReader').hidden);
+    await page.locator('#readerClose').click();
+    await page.waitForTimeout(150);
+    check('关闭按钮收起浮窗',await page.evaluate(()=>document.querySelector('#referenceReader').hidden)===true);
 
     /* 5) Esc 关闭阅读器 */
     await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));

@@ -211,7 +211,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     await page.evaluate(async()=>{await toolNewNote('另外一本');});await page.evaluate(uid=>toolLoadNote(uid),identity.uid);assert.equal(await page.evaluate(()=>state.session),identity.session);assert.match(await page.locator('#bThread').innerText(),/我们的主题是自由与理解/);
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.screenshot({path:path.join(tmp,'pages-desktop.png'),fullPage:true});await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'pages-night.png'),fullPage:true});
     await page.setViewportSize({width:1024,height:768});await assertNav();
-    await page.locator('#referencesBtn').click();await page.locator('#materialsList').waitFor();await assertNav();await page.locator('#materialsClose').click();
+    await page.locator('#referencesBtn').click();await page.locator('#materialsList').waitFor();await assertNav();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
     await page.setViewportSize({width:390,height:844});await assertNav();await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await page.locator('#notePageNext').isVisible());
     assert.deepEqual(errors,[]);console.log('PASS: leave and return restores page/session; desktop/night/mobile controls');console.log('Evidence: '+tmp);
   }catch(e){console.error('Evidence: '+tmp);if(page)await page.screenshot({path:path.join(tmp,'failure.png')}).catch(()=>{});throw e;}

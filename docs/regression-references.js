@@ -60,8 +60,9 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     if(await page.evaluate(()=>state.collapsed))await page.locator('#orb').click();
     await page.locator('.reference-open').filter({hasText:'在字里行间一起读'}).click();
     await page.waitForSelector('#readerContent [data-block="1"]');
-    assert.equal(await page.locator('#readerClose').count(),0);
-    assert.equal(await page.locator('#materialsClose').isVisible(),true);
+    /* 2026-10-06 独立浮窗：阅读器自带关闭钮（×）；面板保持收起态不被抢占 */
+    assert.equal(await page.locator('#readerClose').count(),1);
+    assert.equal(await page.locator('#materialsPanel').isVisible(),false);
     await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent==='全文已显示');
     assert.equal(await page.locator('#readerDocument option').count(),3);
     assert.equal(await page.locator('#readerDocument').inputValue(),book.id);
@@ -73,8 +74,10 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.equal(await page.evaluate(()=>state.referenceQuote??null),null);
     check('EPUB spine order, inert publisher text; reader selection creates no chat quote and has no discussion button');
     await page.locator('#readerBack').click();
-    assert.equal(await page.locator('#materialsListView').isVisible(),true);
-    assert.equal(await page.locator('#materialsPanel').isVisible(),true);
+    /* 浮窗语义：readerBack=收起浮窗；面板保持此前状态（本流里是收起态） */
+    await page.waitForFunction(()=>document.querySelector('#referenceReader').hidden);
+    assert.equal(await page.locator('#materialsListView').isVisible(),false);
+    await page.locator('#materialsReopen').click();   // 浮窗收起后按需展开面板继续操作
     await page.locator('.material-item').filter({hasText:'在字里行间一起读'}).click();
     await page.waitForSelector('#readerContent [data-block="1"]');
     check('full text has a direct back path to the library title list');
@@ -125,7 +128,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.ok(await visible(1,7));
     await page.locator('#readerStart').click();await page.waitForFunction(()=>document.querySelector('#readerContent').scrollTop===0);
     check('tool-read sources persist through reply collection and note reload, and return to exact chapter/paragraph');
-    await page.locator('#materialsClose').click();
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();   // 面板可能已收起（浮窗不再联动面板）
     // Invalid EPUB must show a clear error without corrupting existing refs.
     await page.locator('#referenceFile').setInputFiles({name:'损坏.epub',mimeType:'application/epub+zip',buffer:Buffer.from('not a zip')});await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('完整'));
     assert.equal((await api('references?note_uid='+uid)).data.references.length,3);
@@ -143,20 +146,22 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     // The account now restores the desktop's open library on this fresh browser.
     if(await mobile.locator('#materialsClose').isVisible())await mobile.locator('#materialsClose').click();
     if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();await mobile.locator('#pmHost a[href*="'+book.id+'"]').click();await mobile.waitForSelector('#readerContent .reader-block');
-    assert.ok(await mobile.locator('.page').evaluate(n=>getComputedStyle(n).visibility==='hidden'));
+    /* 独立浮窗（2026-10-06）：移动端铺满全屏，但正文不再被 hidden（浮窗覆盖其上） */
+    assert.ok(await mobile.locator('.page').evaluate(n=>getComputedStyle(n).visibility==='visible'));
     assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await mobile.screenshot({path:path.join(tmp,'mobile-reading.png'),fullPage:true});await mobile.locator('#readerBack').click();
-    assert.equal(await mobile.locator('#materialsListView').isVisible(),true);
+    await mobile.waitForFunction(()=>document.querySelector('#referenceReader').hidden);
     await mobile.screenshot({path:path.join(tmp,'mobile-materials-list.png'),fullPage:true});
-    await mobile.locator('#materialsClose').click();assert.ok(await mobile.locator('.page').isVisible());
-    assert.equal(await mobile.locator('#materialsReopen').isVisible(),true);
+    assert.ok(await mobile.locator('.page').isVisible());
+    /* 折叠态右缘箭头回归检查：先收起面板再验 reopen 位置与展开 */
+    if(await mobile.locator('#materialsClose').isVisible())await mobile.locator('#materialsClose').click();
     const handle=await mobile.locator('#materialsReopen').boundingBox();assert.ok(handle&&handle.x>=358&&handle.x+handle.width<=390);
     await mobile.screenshot({path:path.join(tmp,'mobile-materials-collapsed.png'),fullPage:true});
     await mobile.locator('#materialsReopen').click();assert.equal(await mobile.locator('#materialsListView').isVisible(),true);
     await mobile.close();
     check('day/night reading and narrow-screen read/write switching preserve floating chat');
     // Paste is scoped to the chat composer, not normal editor copy/paste.
-    await page.locator('#materialsClose').click();
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();   // 面板状态不再被浮窗联动，幂等收起
     await page.evaluate(data=>{const dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'粘贴.png',{type:'image/png'}));document.querySelector('#bInput').dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));},PNG);
     await until(async()=>((await api('references?note_uid='+uid)).data.references.length)===4);
     await send('');assert.match(await page.locator('#bThread').innerText(),/一起看看这些资料/);

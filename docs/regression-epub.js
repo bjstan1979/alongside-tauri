@@ -46,7 +46,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     await page.locator('#readerContent').evaluate(n=>n.scrollTop=n.scrollHeight/2);
     await until(async()=>(await api('references?note_uid='+uid)).references.find(x=>x.id===ref.id).block>10);
     const progress=(await api('references?note_uid='+uid)).references.find(x=>x.id===ref.id);
-    await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await page.locator('#referencesBtn').click();await page.locator('.material-item').click();await settled();
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await page.locator('#referencesBtn').click();await page.locator('.material-item').click();await settled();
     assert.match(await page.locator('#readerLocation').innerText(),/^第 2 \/ 3 章/);
     assert.ok(await page.locator('#readerContent').evaluate(n=>n.scrollTop>0));
     await page.getByLabel('EPUB 阅读方式').selectOption('text');await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent==='全文已显示');assert.ok(await page.locator('#readerContent [data-chapter="1"][data-block="40"]').count());
@@ -55,9 +55,9 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     assert.equal(await frame().locator('svg').count(),1);await page.screenshot({path:path.join(tmp,'epub-fixed-svg.png'),fullPage:true});
     await page.getByLabel('EPUB 章节').selectOption('0');await settled();await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'epub-night.png'),fullPage:true});
     check('chapter navigation, fixed SVG spine item, full-text alternative, source coordinates and durable reading position');
-    await page.locator('#materialsClose').click();if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     // The original pending card disappeared on refresh; sharing is explicit again.
-    await page.locator('#referencesBtn').click();await page.getByRole('button',{name:'在下一条消息引用：原样式共读',exact:true}).click();await page.locator('#materialsClose').click();
+    await page.locator('#referencesBtn').click();await page.getByRole('button',{name:'在下一条消息引用：原样式共读',exact:true}).click();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
     await page.locator('#bInput').fill('读取EPUB插图 '+ref.id);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value,null,{timeout:30000});
     assert.match(await page.locator('#bThread').innerText(),/已读取 EPUB 书中插图/);
     const catalog=await tool({id:ref.id,chapter:0});assert.equal(catalog.images.length,3);assert.equal(catalog.imageContent,undefined);
@@ -68,7 +68,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     const reply=page.locator('.b-msg.ai').filter({hasText:'已读取 EPUB 书中插图'}).last();await reply.locator('.reference-source').click();await settled();assert.equal(await frame().locator('[data-epub-image="0"]').count(),1);
     await reply.locator('.reply-append button').click();await page.waitForFunction(()=>noteToMarkdown().includes('&image=0'));await page.evaluate(()=>toolSaveNote(null,true));
     check('EPUB catalog is not an image dump; explicit image READ reaches Gemini and citations carry illustration identity');
-    await page.locator('#materialsClose').click();
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
     const legacy=await upload('旧书.epub',zip(epubEntries()));
     // Simulate a real pre-feature persisted reading index without metadata.
     const db=new DatabaseSync(path.join(tmp,'alongside.db')),row=db.prepare('SELECT document FROM reference_assets WHERE id=?').get(legacy.id),legacyDoc=JSON.parse(row.document);for(const c of legacyDoc.chapters){delete c.epubPath;delete c.images;}const legacyBytes=JSON.stringify(legacyDoc);db.prepare('UPDATE reference_assets SET document=? WHERE id=?').run(legacyBytes,legacy.id);db.close();
@@ -76,7 +76,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     await page.getByLabel('EPUB 章节').selectOption('1');await settled();assert.match(await frame().locator('h1').innerText(),/第二章/);
     check('pre-feature EPUB renders without rewriting old chapter/block indexes');
     const mobile=await context.newPage();await tb(mobile,token);await mobile.setViewportSize({width:390,height:844});await mobile.goto(base+'/#reference='+ref.id+'&chapter=0&block=0&image=0',{waitUntil:'commit'});await tb.waitSettled(mobile);await mobile.waitForSelector('.reader-epub-frame');if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await mobile.screenshot({path:path.join(tmp,'epub-mobile.png'),fullPage:true});await mobile.close();
-    await page.locator('#readerBack').click();let release,started=false;const gate=new Promise(r=>release=r);await page.route('**/api/references/original?*',async route=>{const res=await route.fetch();started=true;await gate;await route.fulfill({response:res});});await page.locator('.material-item').filter({hasText:'原样式共读'}).click();await until(()=>started);await page.evaluate(()=>toolNewNote('迟到隔离'));release();await page.unroute('**/api/references/original?*');await page.waitForFunction(()=>document.querySelector('#referenceReader').hidden);assert.equal(await page.locator('.reader-epub-frame').count(),0);
+    await page.locator('#readerBack').click();if(await page.locator('#materialsReopen').isVisible())await page.locator('#materialsReopen').click();let release,started=false;const gate=new Promise(r=>release=r);await page.route('**/api/references/original?*',async route=>{const res=await route.fetch();started=true;await gate;await route.fulfill({response:res});});await page.locator('.material-item').filter({hasText:'原样式共读'}).click();await until(()=>started);await page.evaluate(()=>toolNewNote('迟到隔离'));release();await page.unroute('**/api/references/original?*');await page.waitForFunction(()=>document.querySelector('#referenceReader').hidden);assert.equal(await page.locator('.reader-epub-frame').count(),0);
     assert.deepEqual(remote.filter(url=>!url.startsWith('https://unpkg.com/@phosphor-icons/')&&!url.startsWith('https://fonts.loli.net/')),[]);assert.deepEqual(errors,[]);
     check('mobile, malicious book network isolation, and late original fetch cannot reopen another note');console.log('Evidence: '+tmp);
   }finally{await browser?.close();child.kill('SIGTERM');log.end();}

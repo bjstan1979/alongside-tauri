@@ -52,7 +52,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     await page.getByLabel('PDF 阅读方式').selectOption('original');await page.waitForSelector('.reader-pdf-canvas');
     await page.getByRole('button',{name:'下一页',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 2 / 2 页');
     await until(async()=>(await api('references?note_uid='+uid)).references[0].chapter===1);
-    await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
     await page.locator('#referencesBtn').click();await page.locator('.material-item').click();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 2 / 2 页');
     await page.locator('#readerStart').click();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 1 / 2 页');
     await page.getByLabel('PDF 页码').fill('2');await page.getByLabel('PDF 页码').press('Enter');await page.getByLabel('PDF 页码').blur();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 2 / 2 页');
@@ -60,7 +60,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     assert.equal(await page.locator('.reader-pdf-canvas').count(),1);check('original page, zoom, plain-text mode, page navigation and durable position; bounded to one canvas');
     await page.locator('#readerBack').click();assert.ok(await page.locator('#materialsListView').isVisible());
     await page.getByRole('button',{name:'在下一条消息引用：原页验收',exact:true}).click();
-    await page.locator('#materialsClose').click();if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     const send=async text=>{await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value,null,{timeout:30000});};
     await send('读取PDF '+ref.id);assert.match(await page.locator('#bThread').innerText(),/已读取 PDF 第 2 页原页/);
     await send('读取PDF局部 '+ref.id);assert.match(await page.locator('#bThread').innerText(),/第 2 页局部图像/);
@@ -79,7 +79,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     await mobile.waitForSelector('.reader-pdf-canvas');if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();
     assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await mobile.screenshot({path:path.join(tmp,'pdf-mobile.png'),fullPage:true});await mobile.close();
     // Cancel an in-flight original fetch by switching notes; no stale reader may return.
-    await page.locator('#readerBack').click();let release,started=false;const gate=new Promise(r=>release=r);
+    await page.locator('#readerBack').click();if(await page.locator('#materialsReopen').isVisible())await page.locator('#materialsReopen').click();let release,started=false;const gate=new Promise(r=>release=r);
     await page.route('**/api/references/original?*',async route=>{const res=await route.fetch();started=true;await gate;await route.fulfill({response:res});});
     await page.locator('.material-item').click();await until(()=>started);await page.evaluate(()=>toolNewNote('另一本笔记'));release();await page.unroute('**/api/references/original?*');
     await page.waitForFunction(()=>document.querySelector('#referenceReader').hidden);assert.equal(await page.locator('.reader-pdf-controls').count(),0);

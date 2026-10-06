@@ -67,11 +67,9 @@ body[data-theme=night] .task-diff ins{background:#2c4035;color:#a8d2b3;}
 .materials-panel :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .agreement-tasks{width:100%;display:flex;justify-content:space-between;text-align:left;gap:12px;padding:14px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:13px var(--font);cursor:pointer;}
 .agreement-tasks span{color:var(--accent);font-size:13px;}
-.reading-open .page{margin-left:0;width:auto;visibility:visible;}
 .materials-open .page{margin-right:var(--materials-width);padding:32px 24px 80px 24px;}
 .materials-open #pmHost{margin:0 auto;padding:40px 20px 100px;}
 .materials-open #pmHost .bn-editor{padding:0 24px;}
-.materials-panel .reference-reader{position:static;width:100%;flex:1;min-height:0;border:0;}
 .materials-panel .reader-head{padding:16px 20px 12px;}
 .materials-panel .reader-head h2{font-size:21px;}
 .materials-panel .reader-nav{padding:0 20px 12px;gap:6px;flex-wrap:wrap;}
@@ -83,8 +81,8 @@ body[data-theme=night] .task-diff ins{background:#2c4035;color:#a8d2b3;}
 #readerTaskActions .task-actions{margin-bottom:0;}   /* 阅读器内按钮行与搜索栏紧邮：去掉列表视图的 14px 行距 */
 #readerTaskActions .reply-append{margin:0;}
 #readerTaskActions .reply-append button{display:grid;place-items:center;width:32px;height:30px;padding:0;}
-@media(max-width:900px){.materials-panel{width:100%;z-index:35;}.materials-reopen{z-index:34;}.materials-resize{display:none;}.materials-open .page{margin-right:0;visibility:hidden;}.materials-open .bubble,.materials-open #orb{z-index:45;}}
-@media print{.materials-panel,.materials-reopen{display:none!important;}.materials-open .page,.reading-open .page{margin:0;padding:0;visibility:visible;}.materials-open #pmHost{padding:0;}}
+@media(max-width:900px){.materials-panel{width:100%;z-index:35;}.materials-reopen{z-index:34;}.materials-resize{display:none;}.materials-open .page{margin-right:0;}.materials-open .bubble,.materials-open #orb{z-index:45;}}
+@media print{.materials-panel,.materials-reopen{display:none!important;}.materials-open .page{margin:0;padding:0;visibility:visible;}.materials-open #pmHost{padding:0;}}
 
 /* Library text stays legible in the list, task forms and reading controls. */
 .materials-panel .reader-back,.materials-panel .reader-head p,.materials-panel .reader-nav button,.materials-panel .reader-foot,.materials-panel .reader-foot button,.materials-panel .reader-pdf-controls span,.materials-panel .reader-search span{font-size:14px;}

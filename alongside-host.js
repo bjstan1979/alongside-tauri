@@ -18931,23 +18931,17 @@
       else if (reader && !reader.loading) $("#readerContent").scrollTo({ top: 0, behavior: "smooth" });
     });
     const pane = $("#referenceReader"), content2 = $("#readerContent");
-    const FONT_KEY = "readerFont", WIDE_KEY = "readerWide";
+    const FONT_KEY = "readerFont";
     const fontCla = ["reader-font-0", "reader-font-1", "reader-font-2", "reader-font-3", "reader-font-4"];
     const applyFont = (n) => {
       content2.classList.remove(...fontCla);
       content2.classList.add(fontCla[Math.max(0, Math.min(4, n))]);
-    };
-    const applyWide = (on) => {
-      pane.classList.toggle("wide", on);
-      document.body.classList.toggle("reading-wide", on);
-      $("#readerWide").setAttribute("aria-pressed", String(on));
     };
     const syncReaderPrefs = () => {
       let n = Number(preference(FONT_KEY));
       if (!Number.isInteger(n) || n < 0 || n > 4) n = 1;
       fontSize = n;
       applyFont(fontSize);
-      applyWide(!!preference(WIDE_KEY));
     };
     let fontSize = 1;
     syncReaderPrefs();
@@ -18964,21 +18958,57 @@
       });
       applyFont(fontSize);
     });
-    $("#readerWide").addEventListener("click", () => {
-      const on = !pane.classList.contains("wide");
-      savePreference(WIDE_KEY, on).catch(() => {
+    const POS_KEY = "alongside.reader.pos";
+    const applyPos = (x, y) => {
+      const w = pane.offsetWidth, h = pane.offsetHeight;
+      const px = Math.max(8, Math.min(innerWidth - w - 8, x)), py = Math.max(8, Math.min(innerHeight - 56, y));
+      pane.classList.add("dragged");
+      pane.style.left = px + "px";
+      pane.style.top = py + "px";
+      try {
+        localStorage.setItem(POS_KEY, JSON.stringify({ x: px, y: py }));
+      } catch {
+      }
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(POS_KEY) || "null");
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+        pane.classList.add("dragged");
+        pane.style.left = saved.x + "px";
+        pane.style.top = saved.y + "px";
+      }
+    } catch {
+    }
+    {
+      const handle2 = $("#readerDrag");
+      let sx = 0, sy = 0, ox = 0, oy = 0, moving = false;
+      handle2.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button,select,a,input")) return;
+        moving = true;
+        sx = e.clientX;
+        sy = e.clientY;
+        const r = pane.getBoundingClientRect();
+        ox = r.left;
+        oy = r.top;
+        handle2.setPointerCapture(e.pointerId);
       });
-      applyWide(on);
-    });
+      handle2.addEventListener("pointermove", (e) => {
+        if (moving) applyPos(ox + e.clientX - sx, oy + e.clientY - sy);
+      });
+      handle2.addEventListener("pointerup", () => {
+        moving = false;
+      });
+      handle2.addEventListener("pointercancel", () => {
+        moving = false;
+      });
+    }
+    $("#readerClose").addEventListener("click", closeReaderAndSaveProgress);
     const lightbox = $("#readerLightbox");
     window.__openReaderLightbox = (src, alt) => {
       $("#readerLightboxImg").src = src;
       $("#readerLightboxImg").alt = alt || "";
       lightbox.hidden = false;
     };
-    window.addEventListener("alongside:reader-open", () => {
-      applyWide(!!preference(WIDE_KEY));
-    });
     lightbox.addEventListener("click", () => {
       lightbox.hidden = true;
       $("#readerLightboxImg").src = "";
@@ -30063,7 +30093,7 @@ ${d.content || ""}` };
     box.hidden = true;
     if (!ref.origin_task_run) return;
     const r = await request7("/run?id=" + encodeURIComponent(ref.origin_task_run));
-    if (seq !== readerSequence || !scope.current() || who !== identity5() || view !== "reader") return;
+    if (seq !== readerSequence || !scope.current() || who !== identity5()) return;
     const actions = el("div", "task-actions");
     box.hidden = false;
     box.append(actions);
@@ -30198,7 +30228,6 @@ ${d.content || ""}` };
         });
       }
     });
-    $("#materialsPanel").appendChild($("#referenceReader"));
     const open = (tab) => {
       scopeChanged();
       setOpen(true);
@@ -30217,23 +30246,12 @@ ${d.content || ""}` };
       renderMaterials();
     });
     document.addEventListener("alongside:reader-open", (e) => {
-      view = "reader";
-      setOpen(true);
-      for (const selector2 of ["#commandsListView", "#skillsListView", "#materialsListView", "#tasksListView", "#taskForm", "#taskRunView"]) $(selector2).hidden = true;
       readerActions(e.detail).catch((err) => {
         $("#materialsStatus").textContent = err.message;
       });
     });
     document.addEventListener("alongside:reader-closed", () => {
       readerSequence++;
-      if (view === "reader") {
-        view = "materials";
-        $("#materialsListView").hidden = false;
-        $("#materialsTab").setAttribute("aria-pressed", "true");
-        $("#tasksTab").setAttribute("aria-pressed", "false");
-        $("#skillsTab").setAttribute("aria-pressed", "false");
-        $("#commandsTab").setAttribute("aria-pressed", "false");
-      }
     });
     $("#materialsClose").addEventListener("click", () => setOpen(false));
     $("#materialsReopen").addEventListener("click", () => setOpen(true));

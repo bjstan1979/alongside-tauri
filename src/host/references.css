@@ -15,10 +15,8 @@
 .reference-status{ padding:0 12px; color:var(--ink-3); font:10px/1.6 var(--font); flex-shrink:0; }
 .reference-status:empty{ display:none; }
 .reference-drag{ outline:2px dashed var(--accent); outline-offset:4px; }
-.reference-reader{ position:fixed; top:var(--toolbar-height); bottom:0; left:0; width:46%; display:flex; flex-direction:column; background:var(--paper); border-right:1px solid var(--line); z-index:8; }
-.reading-open .page{ margin-left:46%; width:54%; padding:28px 20px 80px 20px; }
-.reading-open #pmHost{ margin:0 auto; padding:32px 14px 100px; }
-.reading-open #pmHost .bn-editor{ padding:0 24px; }
+.reference-reader{ position:fixed; left:50%; top:calc(var(--toolbar-height) + 4vh); transform:translateX(-50%); width:min(880px,72vw); height:calc(96dvh - var(--toolbar-height) - 4vh); display:flex; flex-direction:column; background:var(--paper); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 60px #00000045; z-index:45; overflow:hidden; }
+/* 阅读器为独立浮窗：不再挤压正文布局（reading-open 仅作状态标记） */
 .reader-head{ display:flex; justify-content:space-between; align-items:start; gap:12px; padding:24px 30px 16px; }
 .reader-head h2{ font:600 21px/1.5 var(--font-serif); margin:5px 0; overflow-wrap:anywhere; }
 .reader-head .reader-back{ border:0; background:transparent; color:var(--accent); font:11px var(--font); padding:0; cursor:pointer; }
@@ -64,13 +62,12 @@
 .reference-reader button:focus-visible,.reference-chip button:focus-visible,.reference-source:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 @media(max-width:900px){
   .reference-reader{ width:100%; z-index:12; }
-  .reading-open .page{ margin-left:0; width:100%; visibility:hidden; }
   .reader-head{ padding:18px 20px 12px; }
   .reader-nav{ padding:0 20px 12px; }
   .reader-content{ padding:18px 24px 48px; }
   .reader-block{ font-size:16px; }
 }
-@media print{.reference-reader,.references-entry{display:none!important}.reading-open .page{margin-left:0;width:100%;visibility:visible}}
+@media print{.reference-reader,.references-entry{display:none!important}}
 
 /* ---------- 全文搜索栏（文字阅读版：md/webpage/zip/任务成果） ---------- */
 .reader-search{ display:flex; gap:8px; align-items:center; padding:10px 30px; border-bottom:1px solid var(--line); }
@@ -84,17 +81,17 @@
 ::highlight(reader-search-current){ background:var(--accent); color:#fff; border-radius:2px; }
 .reader-hit-fallback{ outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }   /* 无 Highlight API 时当前块描边兜底 */
 
-/* ---------- 沉浸大窗 + 阅读字号 + 灯箱（纸色跟随应用外观主题：阅读器本就取 --paper/--ink） ---------- */
-/* 大窗是浮层：fixed 跳出 #materialsPanel 容器（面板内嵌规则 position:static/width:100%
-   特异性同阶且后加载，必须用更高特异性压回，否则 wide 类加了也没视觉变化） */
-.reference-reader.wide,
-.materials-panel .reference-reader.wide{
-  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
-  width:min(1080px,92vw); height:min(88vh,960px); flex:none;
-  z-index:40; border:1px solid var(--line); border-radius:10px;
-  box-shadow:0 12px 60px #00000045;
+/* ---------- 独立阅读器浮窗（点资料标题弹出、可拖动）+ 阅读字号 + 灯箱 ---------- */
+/* 阅读器是 body 顶层浮窗，不再搬进 #materialsPanel（materials.js 的 appendChild 移除）；
+   拖动由 JS 写 left/top（像素），transform 只负责默认居中——拖动时置 none 防偏移叠加 */
+.reference-reader.dragged{ transform:none; }
+.reader-drag{ min-width:0; cursor:grab; }
+.reader-drag:active{ cursor:grabbing; }
+.reader-close{ border:0; background:transparent; color:var(--ink-3); font:20px/1 var(--font); width:32px; height:32px; border-radius:6px; cursor:pointer; flex-shrink:0; }
+.reader-close:hover{ background:var(--accent-soft); color:var(--accent); }
+@media(max-width:900px){
+  .reference-reader{ left:0; top:var(--toolbar-height); transform:none; width:100vw; height:auto; bottom:0; border-radius:0; }
 }
-.reading-wide .page{ visibility:hidden; }
 .reader-content.reader-font-0{ --reader-fs:15px; --reader-lh:1.9; }
 .reader-content.reader-font-1{ --reader-fs:17px; --reader-lh:2; }
 .reader-content.reader-font-2{ --reader-fs:19px; --reader-lh:2.05; }

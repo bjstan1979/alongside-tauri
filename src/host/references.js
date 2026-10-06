@@ -530,29 +530,47 @@ export function bindReferences(){
   bindReaderSearch();
   $('#readerDocument').addEventListener('change',()=>openReference($('#readerDocument').value).catch(e=>showToast(e.message)));
   $('#readerStart').addEventListener('click',()=>{if(reader?.pdfView)reader.pdfView.start();else if(reader?.epubView)reader.epubView.start();else if(reader&&!reader.loading)$('#readerContent').scrollTo({top:0,behavior:'smooth'});});
-  /* ---- 沉浸大窗 / 字号 / 纸色 / 灯箱（2026-10-06 体验升级）---- */
+  /* ---- 独立浮窗：拖动 / 字号 / 灯箱（2026-10-06，用户设计：点资料标题弹出，面板保持列表） ---- */
   const pane=$('#referenceReader'),content2=$('#readerContent');
-  const FONT_KEY='readerFont',WIDE_KEY='readerWide';   /* 纸色跟随应用外观主题，不单独设 */
+  const FONT_KEY='readerFont';
   const fontCla=['reader-font-0','reader-font-1','reader-font-2','reader-font-3','reader-font-4'];
   const applyFont=n=>{content2.classList.remove(...fontCla);content2.classList.add(fontCla[Math.max(0,Math.min(4,n))]);};
-
-  const applyWide=on=>{pane.classList.toggle('wide',on);document.body.classList.toggle('reading-wide',on);$('#readerWide').setAttribute('aria-pressed',String(on));};
   /* 偏好异步加载（boot→loadPreferences）晚于 bind——这里只定初始兜底，
      真值经 alongside:preferences 广播补齐（含本页点击保存后的回声） */
   const syncReaderPrefs=()=>{
     let n=Number(preference(FONT_KEY));if(!Number.isInteger(n)||n<0||n>4)n=1;
     fontSize=n;applyFont(fontSize);
-    applyWide(!!preference(WIDE_KEY));
   };
   let fontSize=1;syncReaderPrefs();
   window.addEventListener('alongside:preferences',syncReaderPrefs);
   $('#readerFontUp').addEventListener('click',()=>{fontSize=Math.min(4,fontSize+1);savePreference(FONT_KEY,fontSize).catch(()=>{});applyFont(fontSize);});
   $('#readerFontDown').addEventListener('click',()=>{fontSize=Math.max(0,fontSize-1);savePreference(FONT_KEY,fontSize).catch(()=>{});applyFont(fontSize);});
-  $('#readerWide').addEventListener('click',()=>{const on=!pane.classList.contains('wide');savePreference(WIDE_KEY,on).catch(()=>{});applyWide(on);});
+  /* 浮窗拖动：抓 reader-head 拖拽区（按钮之外空白），写 left/top；
+     位置记忆进 localStorage（视图态，不入用户偏好表） */
+  const POS_KEY='alongside.reader.pos';
+  const applyPos=(x,y)=>{
+    const w=pane.offsetWidth,h=pane.offsetHeight;
+    const px=Math.max(8,Math.min(innerWidth-w-8,x)),py=Math.max(8,Math.min(innerHeight-56,y));
+    pane.classList.add('dragged');pane.style.left=px+'px';pane.style.top=py+'px';
+    try{localStorage.setItem(POS_KEY,JSON.stringify({x:px,y:py}));}catch{}
+  };
+  try{const saved=JSON.parse(localStorage.getItem(POS_KEY)||'null');if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){pane.classList.add('dragged');pane.style.left=saved.x+'px';pane.style.top=saved.y+'px';}}catch{}
+  {
+    const handle=$('#readerDrag');let sx=0,sy=0,ox=0,oy=0,moving=false;
+    handle.addEventListener('pointerdown',e=>{
+      if(e.target.closest('button,select,a,input'))return;
+      moving=true;sx=e.clientX;sy=e.clientY;
+      const r=pane.getBoundingClientRect();ox=r.left;oy=r.top;
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener('pointermove',e=>{if(moving)applyPos(ox+e.clientX-sx,oy+e.clientY-sy);});
+    handle.addEventListener('pointerup',()=>{moving=false;});
+    handle.addEventListener('pointercancel',()=>{moving=false;});
+  }
+  $('#readerClose').addEventListener('click',closeReaderAndSaveProgress);
   /* 灯箱：点击 .reader-inline-img 放大（渲染时已绑 click），Esc/点背景关 */
   const lightbox=$('#readerLightbox');
   window.__openReaderLightbox=(src,alt)=>{$('#readerLightboxImg').src=src;$('#readerLightboxImg').alt=alt||'';lightbox.hidden=false;};
-  window.addEventListener('alongside:reader-open',()=>{applyWide(!!preference(WIDE_KEY));});
   lightbox.addEventListener('click',()=>{lightbox.hidden=true;$('#readerLightboxImg').src='';});
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape')return;

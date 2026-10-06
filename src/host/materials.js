@@ -288,7 +288,7 @@ function download(title,body){const blob=new Blob([body],{type:'text/markdown;ch
 async function readerActions(ref){
   const seq=++readerSequence,scope=workspaceScope.capture({document:false}),who=identity();const box=$('#readerTaskActions');box.replaceChildren();box.hidden=true;
   if(!ref.origin_task_run)return;
-  const r=await request('/run?id='+encodeURIComponent(ref.origin_task_run));if(seq!==readerSequence||!scope.current()||who!==identity()||view!=='reader')return;
+  const r=await request('/run?id='+encodeURIComponent(ref.origin_task_run));if(seq!==readerSequence||!scope.current()||who!==identity())return;   /* 浮窗后无面板视图概念，只验会话与身份 */
   const actions=el('div','task-actions');box.hidden=false;box.append(actions);
   actions._referenceSources=[{id:ref.id,title:ref.title,chapter:0,block:0}];offerReplyAppend(actions,r.report,{localIcons:true});
   actions.append(button(tr('下载'),()=>download(ref.title,r.report)),button(tr('继续研究'),()=>newTask({parent:r})),button(tr('执行记录'),()=>showRun(r.id)),button(tr('资料列表'),()=>switchView('materials')));
@@ -358,15 +358,17 @@ export function bindMaterials(){
     catch(err){if(scope.current()&&who===identity()){input.checked=!value;showToast(err.message);}}
     finally{input.disabled=false;refresh().catch(()=>{});}
   });
-  $('#materialsPanel').appendChild($('#referenceReader'));
+  /* 阅读器已是 body 顶层独立浮窗（2026-10-06 用户设计）：点资料标题弹出，不再搬进面板——面板保持标题列表可继续切换 */
   const open=tab=>{scopeChanged();setOpen(true);switchView(tab);refreshReferences().catch(e=>{$('#materialsStatus').textContent=e.message;});};
   document.addEventListener('alongside:open-commands',()=>open('commands'));
   document.addEventListener('alongside:open-skills',()=>open('skills'));
   document.addEventListener('alongside:open-materials',()=>open('materials'));
   document.addEventListener('alongside:close-materials',()=>setOpen(false));
   document.addEventListener('alongside:materials',e=>{scopeChanged();materials=e.detail;renderMaterials();});
-  document.addEventListener('alongside:reader-open',e=>{view='reader';setOpen(true);for(const selector of ['#commandsListView','#skillsListView','#materialsListView','#tasksListView','#taskForm','#taskRunView'])$(selector).hidden=true;readerActions(e.detail).catch(err=>{$('#materialsStatus').textContent=err.message;});});
-  document.addEventListener('alongside:reader-closed',()=>{readerSequence++;if(view==='reader'){view='materials';$('#materialsListView').hidden=false;$('#materialsTab').setAttribute('aria-pressed','true');$('#tasksTab').setAttribute('aria-pressed','false');$('#skillsTab').setAttribute('aria-pressed','false');$('#commandsTab').setAttribute('aria-pressed','false');}});
+  /* 阅读器是独立浮窗（2026-10-06 用户设计）：弹出时不占面板视图——标题列表保持可见可继续切换；
+     只做任务成果动作条（readerActions）刷新 */
+  document.addEventListener('alongside:reader-open',e=>{readerActions(e.detail).catch(err=>{$('#materialsStatus').textContent=err.message;});});
+  document.addEventListener('alongside:reader-closed',()=>{readerSequence++;});
   $('#materialsClose').addEventListener('click',()=>setOpen(false));
   $('#materialsReopen').addEventListener('click',()=>setOpen(true));
   $('#commandsTab').addEventListener('click',()=>switchView('commands'));
