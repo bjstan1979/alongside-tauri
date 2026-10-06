@@ -4634,7 +4634,7 @@ body.bookshelf-open.bookshelf-chat-open .orb {
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 12px 60px #00000045;
-  z-index: 45;
+  z-index: 47;
   overflow: hidden;
 }
 .reader-head {

@@ -15,7 +15,7 @@
 .reference-status{ padding:0 12px; color:var(--ink-3); font:10px/1.6 var(--font); flex-shrink:0; }
 .reference-status:empty{ display:none; }
 .reference-drag{ outline:2px dashed var(--accent); outline-offset:4px; }
-.reference-reader{ position:fixed; left:50%; top:calc(var(--toolbar-height) + 4vh); transform:translateX(-50%); width:min(880px,72vw); height:calc(96dvh - var(--toolbar-height) - 4vh); display:flex; flex-direction:column; background:var(--paper); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 60px #00000045; z-index:45; overflow:hidden; }
+.reference-reader{ position:fixed; left:50%; top:calc(var(--toolbar-height) + 4vh); transform:translateX(-50%); width:min(880px,72vw); height:calc(96dvh - var(--toolbar-height) - 4vh); display:flex; flex-direction:column; background:var(--paper); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 60px #00000045; z-index:47;   /* 高于聊天气泡(46)：阅读中浮窗是焦点面，头部任何位置都可拖，不被气泡盖住 */ overflow:hidden; }
 /* 阅读器为独立浮窗：不再挤压正文布局（reading-open 仅作状态标记） */
 .reader-head{ display:flex; justify-content:space-between; align-items:start; gap:12px; padding:24px 30px 16px; }
 .reader-head h2{ font:600 21px/1.5 var(--font-serif); margin:5px 0; overflow-wrap:anywhere; }

@@ -18980,9 +18980,9 @@
     } catch {
     }
     {
-      const handle2 = $("#readerDrag");
+      const head2 = $(".reader-head");
       let sx = 0, sy = 0, ox = 0, oy = 0, moving = false;
-      handle2.addEventListener("pointerdown", (e) => {
+      head2.addEventListener("pointerdown", (e) => {
         if (e.target.closest("button,select,a,input")) return;
         moving = true;
         sx = e.clientX;
@@ -18990,17 +18990,16 @@
         const r = pane.getBoundingClientRect();
         ox = r.left;
         oy = r.top;
-        handle2.setPointerCapture(e.pointerId);
+        head2.setPointerCapture(e.pointerId);
       });
-      handle2.addEventListener("pointermove", (e) => {
+      head2.addEventListener("pointermove", (e) => {
         if (moving) applyPos(ox + e.clientX - sx, oy + e.clientY - sy);
       });
-      handle2.addEventListener("pointerup", () => {
+      const stop = () => {
         moving = false;
-      });
-      handle2.addEventListener("pointercancel", () => {
-        moving = false;
-      });
+      };
+      head2.addEventListener("pointerup", stop);
+      head2.addEventListener("pointercancel", stop);
     }
     $("#readerClose").addEventListener("click", closeReaderAndSaveProgress);
     const lightbox = $("#readerLightbox");

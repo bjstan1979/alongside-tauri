@@ -556,16 +556,19 @@ export function bindReferences(){
   };
   try{const saved=JSON.parse(localStorage.getItem(POS_KEY)||'null');if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){pane.classList.add('dragged');pane.style.left=saved.x+'px';pane.style.top=saved.y+'px';}}catch{}
   {
-    const handle=$('#readerDrag');let sx=0,sy=0,ox=0,oy=0,moving=false;
-    handle.addEventListener('pointerdown',e=>{
+    /* 拖拽区=整个头部（标题长短/换行导致 handle 命中面漂移是"有的资料拖不动"的根因之一）；
+       按钮仍归自身点击。move/up 挂 document——拖出头部也不丢。 */
+    const head2=$('.reader-head');let sx=0,sy=0,ox=0,oy=0,moving=false;
+    head2.addEventListener('pointerdown',e=>{
       if(e.target.closest('button,select,a,input'))return;
       moving=true;sx=e.clientX;sy=e.clientY;
       const r=pane.getBoundingClientRect();ox=r.left;oy=r.top;
-      handle.setPointerCapture(e.pointerId);
+      head2.setPointerCapture(e.pointerId);
     });
-    handle.addEventListener('pointermove',e=>{if(moving)applyPos(ox+e.clientX-sx,oy+e.clientY-sy);});
-    handle.addEventListener('pointerup',()=>{moving=false;});
-    handle.addEventListener('pointercancel',()=>{moving=false;});
+    head2.addEventListener('pointermove',e=>{if(moving)applyPos(ox+e.clientX-sx,oy+e.clientY-sy);});
+    const stop=()=>{moving=false;};
+    head2.addEventListener('pointerup',stop);
+    head2.addEventListener('pointercancel',stop);
   }
   $('#readerClose').addEventListener('click',closeReaderAndSaveProgress);
   /* 灯箱：点击 .reader-inline-img 放大（渲染时已绑 click），Esc/点背景关 */

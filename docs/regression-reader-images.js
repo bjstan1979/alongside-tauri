@@ -109,6 +109,19 @@ const tinyPNG='data:image/png;base64,'+PNG;
     await page.waitForTimeout(150);
     const after=await page.evaluate(()=>{const r=document.querySelector('#referenceReader').getBoundingClientRect();return {x:r.left,y:r.top};});
     check('浮窗可拖动（位置随 pointer 移动）',Math.abs(after.x-(before.x-260))<30&&Math.abs(after.y-(before.y-60))<30,JSON.stringify({before,after}));
+    /* OCR 式根因回归：拖拽区=整个 .reader-head（此前 #readerDrag 命中面随标题长度漂移，
+       切换资料后出现"有的能拖有的不能"）。切资料后从头部左侧标题区拖必须仍有效。 */
+    await page.locator('#readerDocument').selectOption({index:(await page.locator('#readerDocument option').count())>1?1:0});
+    await page.waitForTimeout(900);
+    const b2=await page.locator('.reader-head').boundingBox();
+    const gx2=b2.x+Math.min(160,b2.width/2),gy2=b2.y+14;
+    const posB=await page.evaluate(()=>{const r=document.querySelector('#referenceReader').getBoundingClientRect();return {x:r.left,y:r.top};});
+    await page.mouse.move(gx2,gy2);await page.mouse.down();
+    await page.mouse.move(gx2+100,gy2+40,{steps:6});await page.mouse.up();
+    await page.waitForTimeout(150);
+    const posA=await page.evaluate(()=>{const r=document.querySelector('#referenceReader').getBoundingClientRect();return {x:r.left,y:r.top};});
+    check('切换资料后浮窗仍可从头部标题区拖动',Math.abs(posA.x-(posB.x+100))<30&&Math.abs(posA.y-(posB.y+40))<30,JSON.stringify({posB,posA}));
+    const lastPos=await page.evaluate(()=>JSON.parse(localStorage.getItem('alongside.reader.pos')||'null'));
     await page.locator('#readerFontUp').click();await page.locator('#readerFontUp').click();
     await page.waitForTimeout(700);   // savePreference 防抖落库
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
@@ -116,7 +129,7 @@ const tinyPNG='data:image/png;base64,'+PNG;
       pos:JSON.parse(localStorage.getItem('alongside.reader.pos')||'null'),
       font:document.querySelector('#readerContent')?.className.match(/reader-font-(\d)/)?.[1],
     }));
-    check('拖动位置记忆（reload 后浮窗回原位）',persisted.pos&&Math.abs(persisted.pos.x-after.x)<30,'pos='+JSON.stringify(persisted.pos));
+    check('拖动位置记忆（reload 后浮窗回原位）',persisted.pos&&lastPos&&Math.abs(persisted.pos.x-lastPos.x)<30,'pos='+JSON.stringify({persisted:persisted.pos,lastPos}));
     check('字号持久化（A＋×2 → font-3）',persisted.font==='3','got='+persisted.font);
     // 重新打开浮窗 → 关闭按钮
     await page.locator('.material-item').filter({hasText:'远程图'}).click();
