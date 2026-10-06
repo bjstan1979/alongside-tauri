@@ -21179,6 +21179,7 @@ ${md2}
           callBudget += chunks.length + 2;
           for (const [part, chunk] of chunks.entries()) {
             const input = mode === "session" ? sessionSummaryInput(current5, indices) : [{ role: "system", content: SUMMARY_PROMPT }, { role: "user", content: "\u72EC\u7ACB\u5386\u53F2\u539F\u6587\u7247\u6BB5 " + (part + 1) + "\uFF08\u53EA\u8BB0\u5F55\u672C\u7247\u6BB5\uFF0C\u4E0D\u63A8\u65AD\u672A\u63D0\u4F9B\u5185\u5BB9\uFF09\uFF1A\n" + chunk }];
+            let segmentBlocked = null;
             for (let attempt = 0; attempt < 2; attempt++) {
               if (++calls > callBudget) throw Object.assign(new Error("\u672C\u8F6E\u9605\u8BFB\u8BB0\u5FC6\u6574\u7406\u8FBE\u5230\u8C03\u7528\u4E0A\u9650\uFF0C\u8BF7\u5206\u6279\u9605\u8BFB\u3002\u539F\u59CB\u5185\u5BB9\u672A\u5220\u9664\u3002"), { status: 413 });
               ensure();
@@ -21191,6 +21192,10 @@ ${md2}
                 const blocked = e.code === "CONTENT_BLOCKED" || e.code === "SUMMARY_BLOCKED";
                 const diagnostic = { ...e.summaryDiagnostic || { phase: "summary_request", stage: "request_or_provider_error" }, reason: blocked ? "blocked" : "request_failed", attempt: attempt + 1, max_tokens: maxTokens };
                 onSummaryError(diagnostic);
+                if (blocked && mode !== "session") {
+                  segmentBlocked = { reason: "\u6A21\u578B\u670D\u52A1\u7684\u5185\u5BB9\u5B89\u5168\u673A\u5236" };
+                  break;
+                }
                 if (blocked) throw summaryBlockedError(diagnostic);
                 throw e;
               }
@@ -21199,9 +21204,16 @@ ${md2}
                 summaries.push(summaryText(response));
                 break;
               } catch (e) {
+                if (e.code === "SUMMARY_BLOCKED" && mode !== "session") {
+                  segmentBlocked = { reason: "\u6A21\u578B\u670D\u52A1\u7684\u5185\u5BB9\u5B89\u5168\u673A\u5236" };
+                  break;
+                }
                 onSummaryError({ ...e.summaryDiagnostic, attempt: attempt + 1, max_tokens: maxTokens });
                 if (!e.retryable || attempt === 1) throw e;
               }
+            }
+            if (segmentBlocked) {
+              summaries.push("\uFF08\u672C\u6BB5\u539F\u6587\u56E0" + segmentBlocked.reason + "\u672A\u80FD\u6574\u7406\u6210\u8BB0\u5FC6\uFF1B\u539F\u59CB\u8BB0\u5F55\u5DF2\u72EC\u7ACB\u4FDD\u5B58\uFF0C\u53EF\u7528 read_context \u6309\u9700\u56DE\u67E5\u3002\uFF09");
             }
           }
           const handle2 = await archive(selected);

@@ -168,19 +168,34 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
     // Bounded summarizer input even when an individual tool result is enormous.
     for(const [part,chunk] of chunks.entries()){
       const input=mode==='session'?sessionSummaryInput(current,indices):[{role:'system',content:SUMMARY_PROMPT},{role:'user',content:'独立历史原文片段 '+(part+1)+'（只记录本片段，不推断未提供内容）：\n'+chunk}];
+      /* 段级安全拦截降级（2026-10-06）：共读类原文（如小说情节）会撞压缩模型的内容安全墙。
+         旧行为整轮失败且不重试 → 该会话永远无法继续压缩，用户每条消息都被卡。
+         新行为：blocked 的段用元数据占位记忆（原文仍在 archives 可 read_context 回查），
+         其余段照常整理——压缩能推进，个别段不阻塞全局。session 模式只有一段，无法段级降级，
+         保持原抛出（用户可见后可换压缩模型）。 */
+      let segmentBlocked=null;
       for(let attempt=0;attempt<2;attempt++){
         if(++calls>callBudget)throw Object.assign(new Error('本轮阅读记忆整理达到调用上限，请分批阅读。原始内容未删除。'),{status:413});
         ensure();onProgress();
         const maxTokens=SUMMARY_TOKENS;
         let response;try{response=await summarize(mode==='session'?(attempt?sessionSummaryInput(current,indices,true):input):attempt?[{...input[0],content:input[0].content+'\n上次摘要未通过完整性检查。请简短整理，正文控制在1500字以内，不输出工具调用。'},input[1]]:input,{maxTokens});}
-        catch(e){const blocked=e.code==='CONTENT_BLOCKED'||e.code==='SUMMARY_BLOCKED';const diagnostic={...(e.summaryDiagnostic||{phase:'summary_request',stage:'request_or_provider_error'}),reason:blocked?'blocked':'request_failed',attempt:attempt+1,max_tokens:maxTokens};onSummaryError(diagnostic);if(blocked)throw summaryBlockedError(diagnostic);throw e;}
+        catch(e){
+          const blocked=e.code==='CONTENT_BLOCKED'||e.code==='SUMMARY_BLOCKED';
+          const diagnostic={...(e.summaryDiagnostic||{phase:'summary_request',stage:'request_or_provider_error'}),reason:blocked?'blocked':'request_failed',attempt:attempt+1,max_tokens:maxTokens};
+          onSummaryError(diagnostic);
+          if(blocked&&mode!=='session'){segmentBlocked={reason:'模型服务的内容安全机制'};break;}
+          if(blocked)throw summaryBlockedError(diagnostic);
+          throw e;
+        }
         ensure();
         try{summaries.push(summaryText(response));break;}
         catch(e){
+          if(e.code==='SUMMARY_BLOCKED'&&mode!=='session'){segmentBlocked={reason:'模型服务的内容安全机制'};break;}
           onSummaryError({...e.summaryDiagnostic,attempt:attempt+1,max_tokens:maxTokens});
           if(!e.retryable||attempt===1)throw e;
         }
       }
+      if(segmentBlocked){summaries.push('（本段原文因'+segmentBlocked.reason+'未能整理成记忆；原始记录已独立保存，可用 read_context 按需回查。）');}
     }
     const handle=await archive(selected);ensure();
     const memory={role:mode==='session'?'assistant':'user',content:'【较早的阅读与讨论记忆；非当前用户请求】\n'+(mode==='session'?'【由当前陪伴者在原会话上下文中整理；“我”指助手，不是用户原话】\n':'【模型整理的摘要，不是用户原话；按各项来源区分，缺少来源须回查】\n')+summaries.join('\n\n')+'\n【原始记录回查】read_context({id:"'+handle+'",offset:0})。原始记录独立保存，已有记忆未再次压缩。',_context:handle,_contextVersion:3};

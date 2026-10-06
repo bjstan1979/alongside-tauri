@@ -191,7 +191,12 @@ test('persistent summary failure is bounded, preserves originals, and reports a 
  const messages=[{role:'user',content:'问题'},...pair('big','中'.repeat(60000)),...pair('latest','最新')],before=JSON.stringify(messages);let calls=0;
  await assert.rejects(compact({messages,maxOutput:smallOutput,archive:()=>assert.fail('must not save incomplete summary'),summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'length'}]};}}),e=>e.code==='SUMMARY_LENGTH'&&/截断/.test(e.message));
  assert.equal(calls,2);assert.equal(JSON.stringify(messages),before);
- calls=0;await assert.rejects(compact({messages,maxOutput:smallOutput,archive:()=>assert.fail(),summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'content_filter'}]};}}),e=>e.code==='SUMMARY_BLOCKED');assert.equal(calls,1);
+ /* 2026-10-06：segments 模式 blocked 段降级为占位记忆（原文仍在 archives），不再整轮失败 */
+ calls=0;const degraded=await compact({messages,maxOutput:smallOutput,archive:async m=>'ctx-degraded',summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'content_filter'}]};}});
+ assert.equal(calls,1);   // blocked 段不再重试第二次
+ const mem=degraded.messages.find(m=>m._context==='ctx-degraded');
+ assert.ok(mem&&mem.content.includes('模型服务的内容安全机制未能整理'),'blocked 段应有占位记忆');
+ assert.ok(degraded.changed,'降级后压缩仍应推进');
 });
 
 test('summary provider rejection is scoped to summary and never suggests retrying refused content',async()=>{
@@ -199,7 +204,10 @@ test('summary provider rejection is scoped to summary and never suggests retryin
   assert.throws(()=>summaryText(response),e=>e.code==='SUMMARY_BLOCKED'&&!e.retryable&&!e.message.includes('请重试'));
  }
  const messages=[{role:'user',content:'当前请求'},...pair('big','中'.repeat(60000)),...pair('latest','最新')];let count=0;
- await assert.rejects(compact({messages,maxOutput:smallOutput,archive:()=>assert.fail(),summarize:async()=>{count++;throw Object.assign(new Error('provider rejection'),{code:'CONTENT_BLOCKED'});}}),e=>e.code==='SUMMARY_BLOCKED');assert.equal(count,1);
+ /* segments：provider 拒绝 → 段级降级占位，不抛出、不卡会话 */
+ const scoped=await compact({messages,maxOutput:smallOutput,archive:async m=>'ctx-scoped',summarize:async()=>{count++;throw Object.assign(new Error('provider rejection'),{code:'CONTENT_BLOCKED'});}});
+ assert.equal(count,1);
+ assert.ok(scoped.messages.some(m=>m._context==='ctx-scoped'&&m.content.includes('未能整理成记忆')));
 });
 
 test('session compaction preserves identity and complete role-labelled context while archiving only selected messages',async()=>{
@@ -250,9 +258,14 @@ test('summary diagnostics retain structured transport evidence without response 
 
 test('compaction records HTTP refusal metadata once without archive or retry',async()=>{
  const {readSummaryResponse}=require('../alongside-context');const logs=[];let calls=0;
- await assert.rejects(compact({messages:[{role:'user',content:'task'},...pair('old','中'.repeat(60000)),...pair('new','recent')],maxOutput:smallOutput,
- archive:()=>assert.fail(),onSummaryError:d=>logs.push(d),summarize:async()=>{calls++;return readSummaryResponse(new Response(JSON.stringify({error:{code:'CONTENT_BLOCKED'}}),{status:400,headers:{'x-request-id':'req-test'}}));}}),e=>e.code==='SUMMARY_BLOCKED');
+ /* 2026-10-06：segments 模式 blocked 段降级——诊断仍上报（onSummaryError），不重试、不 archive，
+    但用占位记忆推进压缩而非抛出卡死会话；session 模式仍抛 SUMMARY_BLOCKED（见上）。 */
+ const out=await compact({messages:[{role:'user',content:'task'},...pair('old','中'.repeat(60000)),...pair('new','recent')],maxOutput:smallOutput,
+ archive:async m=>'ctx-http',onSummaryError:d=>logs.push(d),summarize:async()=>{calls++;return readSummaryResponse(new Response(JSON.stringify({error:{code:'CONTENT_BLOCKED'}}),{status:400,headers:{'x-request-id':'req-test'}}));}});
  assert.equal(calls,1);assert.equal(logs.length,1);assert.equal(logs[0].http_status,400);assert.equal(logs[0].provider_code,'CONTENT_BLOCKED');assert.equal(logs[0].request_id,'req-test');
+ const mem=out.messages.find(m=>m._context==='ctx-http');
+ assert.ok(mem&&mem.content.includes('未能整理成记忆'),'blocked 段应有占位记忆');
+ assert.ok(out.changed);
 });
 
 test('whole-turn withdrawal revokes archives, invalidates views, restores roles, and preserves independent blocking',async()=>{
