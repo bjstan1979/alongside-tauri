@@ -1661,6 +1661,7 @@ function EditorIsland({ shell }){
        落通用 file 附件块，服务端强下载不内联渲染。 */
     uploadFile: async (file, blockId) => {
       try {
+        if (file.size > 100 * 1024 * 1024) throw new Error("附件超过 100MB 上传上限");   /* fail fast（OCR#25）：先编码再被服务端拒绝会白耗 ~2 倍内存 */
         const mime = file.type || "application/octet-stream";   /* 未知扩展名文件 FileReader 会产出 data:;base64，服务端拒收——补缺省 */
         const dataUrl = await new Promise((resolve, reject) => {
           const r = new FileReader();
@@ -1668,11 +1669,14 @@ function EditorIsland({ shell }){
           r.onerror = () => reject(new Error("读取文件失败"));
           r.readAsDataURL(file);
         });
+        /* 统一重建前缀（OCR#23）：旧条件 replace 对 data:;base64, 产出双分号
+           （data:mime;;base64,），服务端必拒——恰好是缺省分支要救的场景 */
         const tok = localStorage.getItem("alongside_bridge_token") || "";
         const res = await fetch("/api/upload_image", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Alongside-Token": tok },
-          body: JSON.stringify({ dataUrl: mime === file.type ? dataUrl : dataUrl.replace(/^data:[^;,]*/, "data:" + mime + ";") }),
+          signal: AbortSignal.timeout(120000),   /* OCR#35：裸 fetch 无超时会永久锁死占位块 */
+          body: JSON.stringify({ dataUrl: "data:" + mime + ";base64," + dataUrl.split(",").pop() }),
         });
         if (!res.ok) {
           let msg = "附件上传失败(" + res.status + ")";
@@ -1713,20 +1717,28 @@ function EditorIsland({ shell }){
         if (!sel.isCollapsed) return;                                  /* 带选区替换的粘贴交还原生 */
         if (anchorEl.closest("table")) return;                          /* 光标已在表格内 */
         const cur = editor.getTextCursorPosition().block;
-        if (cur && cur.type === "codeBlock") return;                    /* 代码块内保持原样 */
+        if (!cur) return;                                               /* OCR#34：光标块缺失时不许劫持粘贴 */
+        if (cur.type === "codeBlock") return;                           /* 代码块内保持原样 */
         let rows = null;
         const html = dt.types.includes("text/html") ? dt.getData("text/html") : "";
-        if (html && /<table[\s>]/i.test(html)) rows = htmlTableRows(html);
+        if (html && /<table[\s>]/i.test(html)) {
+          /* OCR#24：只劫持「表格是剪贴板唯一有效内容」的粘贴（Excel/表格应用）；
+             混合内容（段落+表格、多表格）交还原生/BN 粘贴，避免静默丢段落 */
+          const rest = html.replace(/<table[\s\S]*?<\/table>/gi, "").replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, " ").trim();
+          if (!rest) rows = htmlTableRows(html);
+        }
         if (!rows) {
           const text = dt.types.includes("text/plain") ? dt.getData("text/plain") : "";
           rows = rowsFromTsv(text) || rowsFromMarkdownTable(text);
         }
         if (!rows || !rows.length || !rows[0].length) return;
-        ev.preventDefault();
-        ev.stopPropagation();
+        /* OCR#34：纯构造全部完成后再 preventDefault——构造失败仍走原生粘贴，
+           剪贴板内容不丢；suppress 之后的唯一一步就是编辑器变更本身 */
         const rowsData = rows.map(r => ({ cells: r.map(cell => [{ type: "text", text: cell, styles: {} }]) }));
         const block = { type: "table", content: { type: "tableContent", columnWidths: rows[0].map(() => undefined), rows: rowsData } };
         const empty = (!Array.isArray(cur.content) || cur.content.every(c => !(c.text || "").length)) && (!cur.children || !cur.children.length);
+        ev.preventDefault();
+        ev.stopPropagation();
         if (empty) editor.replaceBlocks([cur], [block]);
         else editor.insertBlocks([block], cur, "after");
       } catch (e) { /* 预处理失败不阻断原生粘贴 */ }

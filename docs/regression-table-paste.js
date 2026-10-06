@@ -107,10 +107,11 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
   check('不规整 TSV 不转表格', (await tables()).length === 3);
 
   /* 6. 表格单元格内粘贴 → 不新建表格 */
-  await pasteTypes([['text/plain', 'x\ty']], { clickTd: true });
+  const inTd = await pasteTypes([['text/plain', 'x\ty']], { clickTd: true });
+  check('表格单元格前置条件成立（找到 td 并派发粘贴）', inTd !== 'no-td', String(inTd));   /* OCR#14：前置失败时原断言空转通过，真回归被掩盖 */
   await page.waitForTimeout(600);
   const t6 = await tables();
-  check('表格内粘贴不新建表格', t6.length === 3, 'count=' + t6.length);
+  check('表格内粘贴不新建表格', inTd !== 'no-td' && t6.length === 3, 'count=' + t6.length);
 
   /* 7. 代码块内粘贴 → 不转换 */
   await page.evaluate(() => {
@@ -137,6 +138,7 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
 
   await browser.close();
   try { child.kill('SIGKILL'); } catch {}
+  try { fs.rmSync(tmp,{recursive:true,force:true}); } catch {}   /* OCR#15：清理临时工作区 */
   console.log('结果: ' + pass + ' 通过, ' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

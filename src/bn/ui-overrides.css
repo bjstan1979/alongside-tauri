@@ -45,7 +45,7 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
    2026-10-01 用户反馈"手型出现但拖不动"。 */
 #pmHost .bn-visual-media { cursor: default; }
 #pmHost .bn-block-content:has(> .bn-visual-media-wrapper) { cursor: default; }
-#pmHost .bn-side-menu .bn-button { cursor: grab; }
+#pmHost .bn-side-menu [draggable="true"] { cursor: grab; }   /* OCR#26：只有拖拽句柄是 draggable；+ 加块按钮不是拖拽目标，grab 手型误导 */
 
 /* 斜杠菜单弹层实底：BN 0.54 的 SuggestionMenuController 用 mantine Stack 直接搭面板
    （.bn-suggestion-menu），不经 mantine-Menu-dropdown，官方实底规则选择器不命中 →

@@ -116,6 +116,56 @@ function captureMenu(x,y){
   const token=createClientId();menuSnapshot={token,snapshot};return token;
 }
 function runMenu(token){const m=menuSnapshot;menuSnapshot=null;if(m?.token===token&&m.snapshot)openPicker(m.snapshot);}
+/* 媒体块动作的唯一实现（OCR#18）：浏览器 DOM 菜单按钮与 Electron 原生菜单
+   （__alongsideMediaMenu.run）共用，两条路径行为永不分叉——上移在下标1处静默
+   无效（OCR#16，双路径同病）、原生剪切剪贴板失败仍删块（OCR#17，数据丢失）、
+   下移先插后删造成瞬态重复 id（OCR#31）都只在这里修一次。 */
+async function runMediaAction(media,action){
+  const blk=()=>window.__alongsideBN.getBlock(media.blockId);
+  const b=blk();if(!b)return;
+  const labelMap={image:'图片',audio:'语音',video:'视频',file:'文件'};
+  const label=t(labelMap[media.blockType]||'媒体');
+  const md=b.type==='image'?`![](${b.props.url})`:`[${b.props.name||label}](${b.props.url})`;
+  const doc=window.__alongsideBN.getDocument();
+  const i=doc.findIndex(x=>x.id===media.blockId);
+  const writeClip=async text=>{try{await navigator.clipboard.writeText(text);return true;}catch{return false;}};
+  if(action==='copy'){
+    if(!await writeClip(md))showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。'));
+    return;
+  }
+  if(action==='cut'){
+    /* 先写剪贴板再删块（OCR#17）：写失败则块保留并提示 URL，不静默丢内容 */
+    const okWrite=await writeClip(md);
+    if(window.__alongsideBN.deleteBlock(media.blockId)){
+      updateWatch();saveAll();
+      if(!okWrite)showToast(t('块已移除；剪贴板写入失败，URL 已在提示里。')+' '+b.props.url);
+    }
+    return;
+  }
+  if(action==='up'){
+    if(i<=0){showToast(t('已在最上面。'));return;}
+    /* 先删后插，插入目标用 'before' 指向前一个块（OCR#16）：i===1 时
+       doc[i-1] 即原上方块，'before' 才真的上移——旧写法 'after' doc[i-2] 在
+       i===1 时钳位回 doc[0]，等于原地不动。 */
+    if(window.__alongsideBN.deleteBlock(media.blockId)){
+      window.__alongsideBN.insertBlocks([b],doc[i-1],'before');updateWatch();saveAll();
+    }
+    return;
+  }
+  if(action==='down'){
+    if(i<0||i>=doc.length-1){showToast(t('已在最下面。'));return;}
+    /* 与上移同序（OCR#31）：先删（校验布尔）再插到原后继之后，避免插入的块
+       还带着原 id 与原块瞬态共存、deleteBlock 命中歧义。 */
+    const next=doc[i+1];
+    if(window.__alongsideBN.deleteBlock(media.blockId)){
+      window.__alongsideBN.insertBlocks([b],next,'after');updateWatch();saveAll();
+    }
+    return;
+  }
+  if(action==='delete'){
+    if(window.__alongsideBN.deleteBlock(media.blockId)){updateWatch();saveAll();}
+  }
+}
 /* 媒体块右键菜单：复制（URL/Markdown）、剪切（删块入剪贴板）、上移/下移、删除。
      剪贴板写 markdown 与 insert_image 产出的格式一致，粘贴到别处可还原。 */
 function mediaMenu(e,token){
@@ -125,41 +175,15 @@ function mediaMenu(e,token){
   const dismiss=()=>{menu.remove();document.removeEventListener('pointerdown',outside,true);};
   const outside=ev=>{if(!menu.contains(ev.target))dismiss();};
   const add=(name,action)=>{const b=el('button','',name);b.type='button';b.setAttribute('role','menuitem');b.onclick=()=>{dismiss();action();};menu.append(b);};
-  const blk=()=>window.__alongsideBN.getBlock(media.blockId);
   /* 段落来路入口：媒体块同样有块传记（增改删全程在修订账本里） */
   add(t('查看这段的来路'),()=>openRevisionHistory(media.blockId));
   const labelMap={image:'图片',audio:'语音',video:'视频',file:'文件'};
   const label=t(labelMap[media.blockType]||'媒体');
-  const writeClip=async text=>{try{await navigator.clipboard.writeText(text);return true;}catch{return false;}};
-  add(t('复制')+' '+label,async()=>{
-    const b=blk();if(!b)return;
-    const md=b.type==='image'?`![](${b.props.url})`:`[${b.props.name||label}](${b.props.url})`;
-    if(!await writeClip(md))showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。'));
-  });
-  add(t('剪切')+' '+label,async()=>{
-    const b=blk();if(!b)return;
-    const md=b.type==='image'?`![](${b.props.url})`:`[${b.props.name||label}](${b.props.url})`;
-    const okWrite=await writeClip(md);
-    if(window.__alongsideBN.deleteBlock(media.blockId)){updateWatch();saveAll();if(!okWrite)showToast(t('块已移除；剪贴板写入失败，URL 已在提示里。')+' '+b.props.url);}
-  });
-  add(t('上移'),()=>{
-    const b=blk();if(!b)return;const doc=window.__alongsideBN.getDocument();
-    const i=doc.findIndex(x=>x.id===media.blockId);
-    if(i<=0){showToast(t('已在最上面。'));return;}
-    if(window.__alongsideBN.deleteBlock(media.blockId)){
-      window.__alongsideBN.insertBlocks([b],doc[Math.max(0,i-2)]||doc[0],'after');updateWatch();saveAll();
-    }
-  });
-  add(t('下移'),()=>{
-    const b=blk();if(!b)return;const doc=window.__alongsideBN.getDocument();
-    const i=doc.findIndex(x=>x.id===media.blockId);
-    if(i<0||i>=doc.length-1){showToast(t('已在最下面。'));return;}
-    window.__alongsideBN.insertBlocks([b],doc[i+1],'after');
-    window.__alongsideBN.deleteBlock(media.blockId);updateWatch();saveAll();
-  });
-  add(t('删除'),()=>{
-    if(window.__alongsideBN.deleteBlock(media.blockId)){updateWatch();saveAll();}
-  });
+  add(t('复制')+' '+label,()=>runMediaAction(media,'copy'));
+  add(t('剪切')+' '+label,()=>runMediaAction(media,'cut'));
+  add(t('上移'),()=>runMediaAction(media,'up'));
+  add(t('下移'),()=>runMediaAction(media,'down'));
+  add(t('删除'),()=>runMediaAction(media,'delete'));
   menu.onkeydown=ev=>{if(ev.key==='Escape'){dismiss();window.pmView?.focus();}if(['ArrowDown','ArrowUp'].includes(ev.key)){ev.preventDefault();const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[(i+(ev.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
   document.body.append(menu);menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-menu.offsetHeight-8))+'px';menu.firstChild.focus();document.addEventListener('pointerdown',outside,true);
 }
@@ -194,40 +218,10 @@ export function bindBacklinks(){
         const token=createClientId();menuSnapshot={token,media};return token;}catch{return null;}
     },
     run:(token,action)=>{
-      const m=menuSnapshot;if(!m||m.token!==token||!m.media)return;
+      const m=menuSnapshot;menuSnapshot=null;   /* 与 runMenu 同口径：令牌一次性（OCR#18） */
+      if(!m||m.token!==token||!m.media)return;
       if(!['copy','cut','up','down','delete'].includes(action))return;
-      const blk=()=>window.__alongsideBN.getBlock(m.media.blockId);
-      const b=blk();if(!b)return;
-      const labelMap={image:'图片',audio:'语音',video:'视频',file:'文件'};
-      const label=labelMap[m.media.blockType]||'媒体';
-      const md=b.type==='image'?`![](${b.props.url})`:`[${b.props.name||label}](${b.props.url})`;
-      const doc=window.__alongsideBN.getDocument();
-      const i=doc.findIndex(x=>x.id===m.media.blockId);
-      if(action==='copy'){
-        navigator.clipboard.writeText(md).catch(()=>showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。')));
-        return;
-      }
-      if(action==='cut'){
-        navigator.clipboard.writeText(md).catch(()=>{});
-        if(window.__alongsideBN.deleteBlock(m.media.blockId)){updateWatch();saveAll();}
-        return;
-      }
-      if(action==='up'){
-        if(i<=0){showToast(t('已在最上面。'));return;}
-        if(window.__alongsideBN.deleteBlock(m.media.blockId)){
-          window.__alongsideBN.insertBlocks([b],doc[Math.max(0,i-2)]||doc[0],'after');updateWatch();saveAll();
-        }
-        return;
-      }
-      if(action==='down'){
-        if(i<0||i>=doc.length-1){showToast(t('已在最下面。'));return;}
-        window.__alongsideBN.insertBlocks([b],doc[i+1],'after');
-        window.__alongsideBN.deleteBlock(m.media.blockId);updateWatch();saveAll();
-        return;
-      }
-      if(action==='delete'){
-        if(window.__alongsideBN.deleteBlock(m.media.blockId)){updateWatch();saveAll();}
-      }
+      runMediaAction(m.media,action);
     }
   };
   document.addEventListener('contextmenu',e=>{if(window.alongsideDesktop?.selectionMenu||e.pointerType==='touch')return;const token=captureMenu(e.clientX,e.clientY);if(!token)return;if(menuSnapshot?.media)mediaMenu(e,token);else browserMenu(e,token);});

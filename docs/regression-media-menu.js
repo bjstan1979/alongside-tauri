@@ -39,12 +39,13 @@ let pass=0,fail=0;const check=(n,ok,d)=>{ok?pass++:fail++;console.log('  '+(ok?'
   await page.mouse.click(imgBox.x+imgBox.width/2,imgBox.y+yIn,{button:'right'});
   await page.waitForTimeout(400);
   const items=await page.evaluate(()=>[...document.querySelectorAll('.page-link-context button')].map(b=>b.textContent));
-  check('右键图片出现媒体块菜单（5 项）',items.length===5&&items.some(x=>x.includes('复制 图片'))&&items.some(x=>x.includes('上移'))&&items.some(x=>x.includes('删除')),JSON.stringify(items));
+  check('右键图片出现媒体块菜单（6 项：来路+5 动作）',items.length===6&&items.some(x=>x.includes('查看这段的来路'))&&items.some(x=>x.includes('复制 图片'))&&items.some(x=>x.includes('上移'))&&items.some(x=>x.includes('删除')),JSON.stringify(items));
   /* 2) 上移：块位置前移 */
   await page.evaluate(()=>{const bs=[...document.querySelectorAll('.page-link-context button')];bs.find(b=>b.textContent.includes('上移'))?.click();});
   await page.waitForTimeout(500);
   const idx=await page.evaluate(()=>window.__alongsideBN.getDocument().findIndex(b=>b.type==='image'));
-  check('上移后图片块位置前移',idx===1,'idx='+idx);
+  /* OCR#16 修复后的正确契约：i===1 的块上移到 idx 0（旧断言 idx===1 固化了「原地不动」缺陷） */
+  check('上移后图片块位置前移',idx===0,'idx='+idx);
   /* 3) 剪切：块删除 + 剪贴板含 markdown */
   const box2=await page.locator('#pmHost img').first().boundingBox();
   await page.mouse.click(box2.x+box2.width/2,box2.y+Math.max(4,Math.min(10,box2.height/2)),{button:'right'});
@@ -65,7 +66,8 @@ let pass=0,fail=0;const check=(n,ok,d)=>{ok?pass++:fail++;console.log('  '+(ok?'
   if(box3!==null){
     await page.waitForTimeout(400);
     const box4=await page.locator('#pmHost img').last().boundingBox();
-    await page.mouse.move(box4.x-14,box4.y+Math.max(4,Math.min(10,box4.height/2)));
+    if(!box4){ check('§4 悬停目标图存在',false,'boundingBox() 为 null——图片未挂载'); }
+    else await page.mouse.move(box4.x-14,box4.y+Math.max(4,Math.min(10,box4.height/2)));
     await page.waitForTimeout(500);
     const side=await page.evaluate(()=>({
       handle:!!document.querySelector('.bn-side-menu [data-testid],.bn-side-menu > div')||!!document.querySelector('.bn-side-menu'),
@@ -85,23 +87,17 @@ let pass=0,fail=0;const check=(n,ok,d)=>{ok?pass++:fail++;console.log('  '+(ok?'
     });
     if(proto.skip)check('桌面协议：工作区有图',false);
     else{
-      await page.evaluate(t=>window.__alongsideMediaMenu.run(t,'copy'),proto.tokenOk?Array.from({length:0},()=>'')[0]||proto.token:proto.token);
+      await page.evaluate(t=>window.__alongsideMediaMenu.run(t,'copy'),proto.token);   /* OCR#7：删掉恒假的 tokenOk 三元——两支都取 proto.token */
       const clip=await page.evaluate(()=>navigator.clipboard.readText().catch(()=>''));
-      const dbg=await page.evaluate(t=>{
-        const doc=window.__alongsideBN.getDocument();
-        const img=doc.find(b=>b.type==='image');
-        const got=window.__alongsideBN.getBlock(img.id);
-        const del=window.__alongsideBN.deleteBlock(img.id);
-        return {docHasImg:!!img, blockId:img.id, gotType:got&&got.type, delRet:del,
-                after:window.__alongsideBN.getDocument().filter(b=>b.type==='image').length,
-                snapSame:(()=>{const m=window.__alongsideMediaMenu;return 'n/a';})()};
-      },proto.token);
-      console.log('  [cut dbg]',JSON.stringify(dbg));
+      /* OCR#6：cut 必须走真实产品路径 __alongsideMediaMenu.run(token,'cut')——
+         此前由测试自己 deleteBlock 冒充，断言验证的是测试本身 */
+      const token2=await page.evaluate(()=>{const b=document.querySelector('#pmHost img').getBoundingClientRect();return window.__alongsideMediaMenu.capture(b.x+b.width/2,b.y+Math.max(4,Math.min(10,b.height/2)));});
+      await page.evaluate(t=>window.__alongsideMediaMenu.run(t,'cut'),token2);   /* run 为一次性令牌（与 runMenu 同口径）：每次动作前重新 capture */
       await page.waitForTimeout(300);
       const after=await page.evaluate(()=>window.__alongsideBN.getDocument().filter(b=>b.type==='image').length);
       check('桌面协议 capture 出令牌',proto.tokenOk);
       check('桌面协议 copy→剪贴板 markdown',clip.startsWith('![]('),String(clip).slice(0,30));
-      check('桌面协议 cut→块删除（'+proto.before+'→'+after+'）',after===proto.before-1);
+      check('桌面协议 cut→块删除（真实产品路径，'+proto.before+'→'+after+'）',after===proto.before-1);
     }
   }
   console.log('\n结果: '+pass+' 通过, '+fail+' 失败');

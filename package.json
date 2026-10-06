@@ -15,7 +15,7 @@
     "test:pdf": "node docs/regression-pdf.js",
     "test:epub": "node docs/regression-epub.js",
     "test:zip": "node docs/regression-zip-reference.js",
-    "test:pages": "node docs/regression-note-pages.js && node docs/regression-foreign-envelope.js && node docs/regression-cross-note.js && node docs/regression-load-midturn.js && node docs/regression-timeout-retry.js && node docs/regression-review-staged-save.js && node docs/regression-page-rail.js && node docs/regression-note-audio.js && node docs/regression-media-review.js && node docs/regression-media-guard.js && node docs/regression-image-paste.js && npm run test:title-xss && npm run test:session-switch && npm run test:outbox-window",
+    "test:pages": "node docs/regression-note-pages.js && node docs/regression-foreign-envelope.js && node docs/regression-cross-note.js && node docs/regression-load-midturn.js && node docs/regression-timeout-retry.js && node docs/regression-review-staged-save.js && node docs/regression-page-rail.js && node docs/regression-note-audio.js && node docs/regression-media-review.js && node docs/regression-media-guard.js && node docs/regression-image-paste.js && node docs/regression-file-paste.js && node docs/regression-table-paste.js && node docs/regression-media-menu.js && npm run test:title-xss && npm run test:session-switch && npm run test:outbox-window",
     "test:page-move": "node docs/regression-page-move.js",
     "test:voice": "node docs/regression-voice-local.js",
     "test:bookshelves": "node --test test/bookshelves.test.js && node docs/regression-bookshelves.js",

@@ -4,8 +4,10 @@ const { Menu } = require('electron');
 /* 媒体块（image/audio/video/file）：PM NodeSelection 不受 Chromium editFlags 管辖，
    role cut/copy 对它恒灰。capture 探到媒体块时改出块操作菜单——动作回传页面侧
    __alongsideMediaMenu.run 执行（复制/剪切写剪贴板+删块、上移/下移/删除）。 */
-function mediaTemplate(tickets, win, url, params){
-  const media = typeof tickets.media==='string' && /^[a-f0-9]{32}$/.test(tickets.media);
+const isTicket = v => typeof v==='string' && /^[a-f0-9]{32}$/.test(v);   /* 令牌判据单一事实源（OCR#3：三处重复） */
+
+function mediaTemplate(tickets, win, url){
+  const media = isTicket(tickets.media);
   if(!media) return null;
   const run = action => {
     const contents = win.webContents;
@@ -27,12 +29,14 @@ function mediaTemplate(tickets, win, url, params){
 // editor's normal copy/cut/paste handlers; no DOM replacement or renderer IPC.
 function installContextMenu(win){
   let request = 0;
-  let mediaTicket = null;
   win.webContents.on('context-menu', async (_event, params) => {
     const current = ++request;
     const contents = win.webContents;
     const url = contents.getURL();
-    let ticket = null,linkTicket = null;
+    /* 三个令牌都必须逐事件局部（OCR#2）：capture 链中途被拒时，跨事件残留的
+       旧媒体令牌会给非媒体目标弹出块操作菜单，点击「删除」作用于上一次右键
+       的块——菜单作用到错误目标。 */
+    let ticket = null,linkTicket = null,mediaTicket = null;
     try{
       ticket = await contents.executeJavaScript(`window.__alongsideSelectionMenu?.capture(${JSON.stringify(params.x)},${JSON.stringify(params.y)})`);
       linkTicket = await contents.executeJavaScript(`window.__alongsidePageLinksMenu?.capture(${JSON.stringify(params.x)},${JSON.stringify(params.y)})`);
@@ -54,10 +58,10 @@ function installContextMenu(win){
     const flags = params.editFlags;
     const editable = params.isEditable;
     menu = Menu.buildFromTemplate([
-      ...(typeof linkTicket==='string' && /^[a-f0-9]{32}$/.test(linkTicket) ? [
+      ...(isTicket(linkTicket) ? [
         {label:'插入双向链接…',click:insertLink}, {type:'separator'},
       ] : []),
-      ...(typeof ticket==='string' && /^[a-f0-9]{32}$/.test(ticket) ? [
+      ...(isTicket(ticket) ? [
         {label:'聊聊这句', click:()=>discuss('chat')},
         {label:'说不清这里', click:()=>discuss('unclear')},
         {type:'separator'},

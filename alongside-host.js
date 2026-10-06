@@ -22195,16 +22195,15 @@ ${md2}
             if (activeProposal) return { ok: false, tool: "insert_audio", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u63D2\u5165\u8BED\u97F3\u3002" };
             try {
               const res = await apiFetch("/api/skills/command-audio?" + new URLSearchParams({ token: bridgeToken(), note_uid: state.noteUid, id: String(args.run_id || ""), name: String(args.name || "") }));
-              const rawErr = res.clone();
-              const buf = await res.arrayBuffer();
               if (!res.ok) {
                 let msg = "\u97F3\u9891\u8BFB\u53D6\u5931\u8D25";
                 try {
-                  msg = (await rawErr.json()).error || msg;
+                  msg = (await res.json()).error || msg;
                 } catch {
                 }
                 return { ok: false, tool: "insert_audio", error: msg + "\uFF1B\u8BF7\u786E\u8BA4 run_id \u4E0E audio \u6587\u4EF6\u540D\u6765\u81EA\u540C\u4E00\u6B21\u8FD0\u884C\u3002" };
               }
+              const buf = await res.arrayBuffer();
               if (!buf.byteLength) return { ok: false, tool: "insert_audio", error: "\u97F3\u9891\u5185\u5BB9\u4E3A\u7A7A" };
               const ext = (String(args.name).split(".").pop() || "mp3").toLowerCase();
               const mime = { wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", m4a: "audio/mp4", flac: "audio/flac", aac: "audio/aac", opus: "audio/opus", webm: "audio/webm" }[ext] || "audio/mpeg";
@@ -22386,6 +22385,7 @@ ${md2}
               try {
                 base2 = await readCompanionMemory();
               } catch (e) {
+                return { ok: false, tool: "update_memory", error: "\u8BFB\u53D6\u5F53\u524D\u966A\u4F34\u8005\u8BB0\u5FC6\u5931\u8D25\uFF08" + e.message + "\uFF09\uFF0C\u672A\u4FDD\u5B58\uFF1B\u8BF7\u91CD\u8BD5\u6216\u8BA9\u7528\u6237\u68C0\u67E5\u8FDE\u63A5\u3002" };
               }
             }
             const expected = { ...base2, version: args.expected_version };
@@ -24928,6 +24928,68 @@ ${d.content || ""}` };
     menuSnapshot = null;
     if (m?.token === token2 && m.snapshot) openPicker(m.snapshot);
   }
+  async function runMediaAction(media, action2) {
+    const blk = () => window.__alongsideBN.getBlock(media.blockId);
+    const b = blk();
+    if (!b) return;
+    const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
+    const label2 = t(labelMap[media.blockType] || "\u5A92\u4F53");
+    const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
+    const doc = window.__alongsideBN.getDocument();
+    const i = doc.findIndex((x) => x.id === media.blockId);
+    const writeClip = async (text2) => {
+      try {
+        await navigator.clipboard.writeText(text2);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (action2 === "copy") {
+      if (!await writeClip(md2)) showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
+      return;
+    }
+    if (action2 === "cut") {
+      const okWrite = await writeClip(md2);
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        updateWatch();
+        saveAll();
+        if (!okWrite) showToast(t("\u5757\u5DF2\u79FB\u9664\uFF1B\u526A\u8D34\u677F\u5199\u5165\u5931\u8D25\uFF0CURL \u5DF2\u5728\u63D0\u793A\u91CC\u3002") + " " + b.props.url);
+      }
+      return;
+    }
+    if (action2 === "up") {
+      if (i <= 0) {
+        showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
+        return;
+      }
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        window.__alongsideBN.insertBlocks([b], doc[i - 1], "before");
+        updateWatch();
+        saveAll();
+      }
+      return;
+    }
+    if (action2 === "down") {
+      if (i < 0 || i >= doc.length - 1) {
+        showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
+        return;
+      }
+      const next = doc[i + 1];
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        window.__alongsideBN.insertBlocks([b], next, "after");
+        updateWatch();
+        saveAll();
+      }
+      return;
+    }
+    if (action2 === "delete") {
+      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+        updateWatch();
+        saveAll();
+      }
+    }
+  }
   function mediaMenu(e, token2) {
     e.preventDefault();
     const m = menuSnapshot;
@@ -24953,70 +25015,14 @@ ${d.content || ""}` };
       };
       menu.append(b);
     };
-    const blk = () => window.__alongsideBN.getBlock(media.blockId);
     add(t("\u67E5\u770B\u8FD9\u6BB5\u7684\u6765\u8DEF"), () => openRevisionHistory(media.blockId));
     const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
     const label2 = t(labelMap[media.blockType] || "\u5A92\u4F53");
-    const writeClip = async (text2) => {
-      try {
-        await navigator.clipboard.writeText(text2);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    add(t("\u590D\u5236") + " " + label2, async () => {
-      const b = blk();
-      if (!b) return;
-      const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
-      if (!await writeClip(md2)) showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
-    });
-    add(t("\u526A\u5207") + " " + label2, async () => {
-      const b = blk();
-      if (!b) return;
-      const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
-      const okWrite = await writeClip(md2);
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
-        updateWatch();
-        saveAll();
-        if (!okWrite) showToast(t("\u5757\u5DF2\u79FB\u9664\uFF1B\u526A\u8D34\u677F\u5199\u5165\u5931\u8D25\uFF0CURL \u5DF2\u5728\u63D0\u793A\u91CC\u3002") + " " + b.props.url);
-      }
-    });
-    add(t("\u4E0A\u79FB"), () => {
-      const b = blk();
-      if (!b) return;
-      const doc = window.__alongsideBN.getDocument();
-      const i = doc.findIndex((x) => x.id === media.blockId);
-      if (i <= 0) {
-        showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
-        return;
-      }
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
-        window.__alongsideBN.insertBlocks([b], doc[Math.max(0, i - 2)] || doc[0], "after");
-        updateWatch();
-        saveAll();
-      }
-    });
-    add(t("\u4E0B\u79FB"), () => {
-      const b = blk();
-      if (!b) return;
-      const doc = window.__alongsideBN.getDocument();
-      const i = doc.findIndex((x) => x.id === media.blockId);
-      if (i < 0 || i >= doc.length - 1) {
-        showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
-        return;
-      }
-      window.__alongsideBN.insertBlocks([b], doc[i + 1], "after");
-      window.__alongsideBN.deleteBlock(media.blockId);
-      updateWatch();
-      saveAll();
-    });
-    add(t("\u5220\u9664"), () => {
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
-        updateWatch();
-        saveAll();
-      }
-    });
+    add(t("\u590D\u5236") + " " + label2, () => runMediaAction(media, "copy"));
+    add(t("\u526A\u5207") + " " + label2, () => runMediaAction(media, "cut"));
+    add(t("\u4E0A\u79FB"), () => runMediaAction(media, "up"));
+    add(t("\u4E0B\u79FB"), () => runMediaAction(media, "down"));
+    add(t("\u5220\u9664"), () => runMediaAction(media, "delete"));
     menu.onkeydown = (ev) => {
       if (ev.key === "Escape") {
         dismiss();
@@ -25110,58 +25116,10 @@ ${d.content || ""}` };
       },
       run: (token2, action2) => {
         const m = menuSnapshot;
+        menuSnapshot = null;
         if (!m || m.token !== token2 || !m.media) return;
         if (!["copy", "cut", "up", "down", "delete"].includes(action2)) return;
-        const blk = () => window.__alongsideBN.getBlock(m.media.blockId);
-        const b = blk();
-        if (!b) return;
-        const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
-        const label2 = labelMap[m.media.blockType] || "\u5A92\u4F53";
-        const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
-        const doc = window.__alongsideBN.getDocument();
-        const i = doc.findIndex((x) => x.id === m.media.blockId);
-        if (action2 === "copy") {
-          navigator.clipboard.writeText(md2).catch(() => showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002")));
-          return;
-        }
-        if (action2 === "cut") {
-          navigator.clipboard.writeText(md2).catch(() => {
-          });
-          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
-            updateWatch();
-            saveAll();
-          }
-          return;
-        }
-        if (action2 === "up") {
-          if (i <= 0) {
-            showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
-            return;
-          }
-          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
-            window.__alongsideBN.insertBlocks([b], doc[Math.max(0, i - 2)] || doc[0], "after");
-            updateWatch();
-            saveAll();
-          }
-          return;
-        }
-        if (action2 === "down") {
-          if (i < 0 || i >= doc.length - 1) {
-            showToast(t("\u5DF2\u5728\u6700\u4E0B\u9762\u3002"));
-            return;
-          }
-          window.__alongsideBN.insertBlocks([b], doc[i + 1], "after");
-          window.__alongsideBN.deleteBlock(m.media.blockId);
-          updateWatch();
-          saveAll();
-          return;
-        }
-        if (action2 === "delete") {
-          if (window.__alongsideBN.deleteBlock(m.media.blockId)) {
-            updateWatch();
-            saveAll();
-          }
-        }
+        runMediaAction(m.media, action2);
       }
     };
     document.addEventListener("contextmenu", (e) => {

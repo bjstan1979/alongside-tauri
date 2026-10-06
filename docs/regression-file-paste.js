@@ -58,9 +58,9 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
   const r1 = await pasteFile('季度报表.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', XLSX_BYTES);
   check('xlsx 粘贴产生 file 附件块', r1.done && r1.blocks.some(b => b.type === 'file'), JSON.stringify(r1.blocks).slice(0, 100));
   const att = r1.blocks.find(b => /^\/images\/file-[0-9a-f-]+\.xlsx$/.test(b.url || ''));
-  check('URL 为 /images/file-*.xlsx', !!att, att && att.url);
-  const onDisk = fs.existsSync(path.join(tmp, 'images', att.url.split('/').pop()));
-  check('附件真实落盘 IMG_DIR', onDisk, att.url.split('/').pop());
+  check('URL 为 /images/file-*.xlsx', !!att, att && att.url);   /* OCR#9：att 缺失时后续检查用可选链，不 TypeErro 中断整套 */
+  const onDisk = att ? fs.existsSync(path.join(tmp, 'images', att.url.split('/').pop())) : false;
+  check('附件真实落盘 IMG_DIR', onDisk, att ? att.url.split('/').pop() : 'no-att');
 
   /* 2. 下载响应：octet-stream + attachment（防本源渲染） */
   const head = await page.evaluate(async (u) => {
@@ -90,6 +90,7 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
 
   await browser.close();
   try { child.kill('SIGKILL'); } catch {}
+  try { fs.rmSync(tmp,{recursive:true,force:true}); } catch {}   /* OCR#10：不再泄漏整份 vendor/bn-assets 临时副本 */
   console.log('结果: ' + pass + ' 通过, ' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

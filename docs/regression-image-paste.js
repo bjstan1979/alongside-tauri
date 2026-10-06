@@ -49,10 +49,11 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
       const pm = document.querySelector('#pmHost .ProseMirror');
       pm.focus();
       pm.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      const expect = window.__alongsideBN.getDocument().filter(b => b.type === 'image' && b.props.url).length + 1;   /* OCR#12：同步到「本次粘贴之后」的预期块数，any-match 早退会让旧块冒充新粘贴 */
       for (let i = 0; i < 60; i++) {
         await new Promise(r => setTimeout(r, 250));
-        const blocks = window.__alongsideBN.getDocument().filter(b => b.type === 'image' && b.props.url);
-        if (blocks.length && blocks.some(b => String(b.props.url).startsWith('/images/'))) return blocks.map(b => ({ url: b.props.url, name: b.props.name }));
+        const blocks = window.__alongsideBN.getDocument().filter(b => b.type === 'image' && b.props.url && String(b.props.url).startsWith('/images/'));
+        if (blocks.length >= expect) return blocks.map(b => ({ url: b.props.url, name: b.props.name }));
       }
       return window.__alongsideBN.getDocument().filter(b => b.type === 'image').map(b => ({ url: b.props.url, name: b.props.name }));
     }, { b64: PNG_B64, name });
@@ -62,7 +63,7 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
   const r1 = await pastePNG('shot.png');
   check('粘贴 PNG 产生 image 块', r1.length >= 1);
   const u1 = r1[r1.length - 1];
-  check('URL 落在 /images/ 稳定媒体管道', /^\/images\/img-[0-9a-f-]+\.png$/.test(u1.url || ''), u1.url);
+  check('URL 落在 /images/ 稳定媒体管道', !!u1 && /^\/images\/img-[0-9a-f-]+\.png$/.test(u1.url || ''), u1 ? u1.url : 'no-image-block');   /* OCR#11：上传链路坏时不 TypeError，余下检查照常跑 */
   const onDisk1 = imagesDir();
   check('图片真实落盘 IMG_DIR', onDisk1.length >= 1, onDisk1.join(','));
   const blockCount1 = await imgCount();
@@ -101,6 +102,7 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
 
   await browser.close();
   try { child.kill('SIGKILL'); } catch {}
+  try { fs.rmSync(tmp,{recursive:true,force:true}); } catch {}   /* OCR#13：清理临时工作区 */
   console.log('结果: ' + pass + ' 通过, ' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

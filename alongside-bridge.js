@@ -586,13 +586,13 @@ function webExtract(input,signal,user){
    防 XSS；file- 前缀附件在 GET /images 时强制 octet-stream + attachment（见下载头）。 */
 function saveDataUrlImage(dataUrl,user){
   return new Promise((resolve, reject) => {
-    const m = /^data:(image\/(?:png|jpe?g|gif|webp|avif|bmp)|audio\/(?:wav|x-wav|mpeg|mp3|ogg|mp4|m4a|aac|flac|opus)|video\/(?:mp4|quicktime|x-msvideo|ogg)|application\/(?:pdf|zip|x-zip-compressed|json|rtf|msword|vnd\.ms-excel|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.openxmlformats-officedocument\.wordprocessingml\.document|vnd\.openxmlformats-officedocument\.presentationml\.presentation|octet-stream)|text\/(?:csv|plain|markdown|tab-separated-values));base64,(.+)$/i.exec(String(dataUrl || ""));
+    const m = /^data:(image\/(?:png|jpe?g|gif|webp|avif|bmp)|audio\/(?:wav|x-wav|mpeg|mp3|ogg|mp4|m4a|aac|flac|opus|webm)|video\/(?:mp4|quicktime|x-msvideo|ogg)|application\/(?:pdf|zip|x-zip-compressed|json|rtf|msword|vnd\.ms-excel|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.openxmlformats-officedocument\.wordprocessingml\.document|vnd\.openxmlformats-officedocument\.presentationml\.presentation|octet-stream)|text\/(?:csv|plain|markdown|tab-separated-values));base64,(.+)$/i.exec(String(dataUrl || ""));
     if(!m) return reject(new Error("不支持的媒体类型"));
     const mime = m[1].toLowerCase();
     const isAudio = mime.startsWith('audio/');
     const isVideo = mime.startsWith('video/');
     const isImage = mime.startsWith('image/');
-    const ext = ({ 'image/jpeg':'jpg','image/bmp':'bmp','image/tiff':'tif','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/mp4':'m4a',
+    const ext = ({ 'image/jpeg':'jpg','image/bmp':'bmp','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/mp4':'m4a','video/ogg':'ogv',   /* video/ogg 与 audio/ogg 同落 .ogg 会互撞（OCR#27）；tiff 不在受理名单，死条目删除（OCR#29） */
       'video/quicktime':'mov','video/x-msvideo':'avi',
       'application/pdf':'pdf','application/zip':'zip','application/x-zip-compressed':'zip','application/rtf':'rtf','application/msword':'doc',
       'application/vnd.ms-excel':'xls','application/vnd.ms-powerpoint':'ppt',
@@ -605,7 +605,7 @@ function saveDataUrlImage(dataUrl,user){
     try{ buf = Buffer.from(m[2], "base64"); }catch(e){ return reject(e); }
     if(!buf || !buf.length) return reject(new Error("空媒体数据"));
     if(buf.length > 100*1024*1024) return reject(new Error("文件过大（超过100MB）"));
-    const prefix = isAudio ? 'audio-' : isVideo ? 'vid-' : isImage ? 'img-' : 'file-';
+    let prefix; if(isAudio) prefix='audio-'; else if(isVideo) prefix='vid-'; else if(isImage) prefix='img-'; else prefix='file-';
     const name = prefix + crypto.randomUUID() + '.' + ext;
     fs.mkdir(IMG_DIR, { recursive: true }, (e1) => {
       if(e1) return reject(e1);
@@ -902,6 +902,9 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
     if(!n)throw Object.assign(new Error('原笔记或会话已变化。'),{status:409});
     /* 无人值守的音频入库：字节经命令运行登记鉴权取出（同 command-audio 端点），
        走与前端 insert_audio 完全相同的 /images/ 长期媒体管道，不依赖临时工作区文件。 */
+    /* OCR#30：幂等判据前置——appendWake 的 request_id 去重在音频入库之后才跑，
+       任务重试时每段音频都会以新 UUID 再写一遍成为孤儿。先查重再落盘。 */
+    if(db.prepare("SELECT 1 FROM note_revisions WHERE user=? AND note_uid=? AND request_id=? AND tool_name='write_wake_page'").get(n.user,n.note_uid,r.id))return null;
     const persisted=[];
     for(const a of audio){
       const picked=skills.wakeCommands?await skills.wakeCommands.audio(t.user,t.note_uid,a.run_id,a.name):null;
@@ -1982,7 +1985,7 @@ const handleRequest = async (req, res) => {
       const buf=await fs.promises.readFile(path.join(IMG_DIR,name)).catch(()=>null);
       if(!buf)return json(res,404,{error:'图片不存在'});
       const ext=name.split('.').pop().toLowerCase();
-      const type=({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif','wav':'audio/wav','mp3':'audio/mpeg','ogg':'audio/ogg','m4a':'audio/mp4','flac':'audio/flac','aac':'audio/aac','opus':'audio/opus','webm':'audio/webm','mp4':'video/mp4','mov':'video/quicktime','avi':'video/x-msvideo'})[ext]||'application/octet-stream';
+      const type=({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif','avif':'image/avif','bmp':'image/bmp','wav':'audio/wav','mp3':'audio/mpeg','ogg':'audio/ogg','ogv':'video/ogg','m4a':'audio/mp4','flac':'audio/flac','aac':'audio/aac','opus':'audio/opus','webm':'audio/webm','mp4':'video/mp4','mov':'video/quicktime','avi':'video/x-msvideo'})[ext]||'application/octet-stream';
       /* file- 前缀附件（xlsx/docx/pdf/zip…）永不内联渲染：强制下载，杜绝上传
          HTML/SVG 变体在本源执行的存储型 XSS；同时绕过 mime 仿百。 */
       const attachment=name.startsWith('file-');

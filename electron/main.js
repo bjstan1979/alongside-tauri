@@ -15,6 +15,17 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Includes the main window and same-origin image/document child windows.
 app.on('browser-window-created', (_event, window) => installContextMenu(window));
+/* 纵深防御（OCR#20）：token preload 挂在所有窗口上——子窗口（setWindowOpenHandler
+   allow 分支）若导航到外部站点，同样会把令牌写进外部 origin 的 localStorage。
+   守卫必须覆盖每个 webContents（webContents.loadURL 不发 will-navigate，初始加载不受影响）。 */
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-navigate', (e, url) => {
+    if(!isAppOrigin(url)){
+      e.preventDefault();
+      if(/^https?:/i.test(url)) shell.openExternal(url).catch(() => {});
+    }
+  });
+});
 
 app.setName('alongside'); /* 数据目录固定为 <userData>=C:\Users\<用户>\AppData\Roaming\alongside */
 
@@ -47,6 +58,7 @@ let importedFlag = false;
    new URL 解析后比对 protocol/hostname/port，且带 username/password 的 URL 一律拒绝。
    ready.base 由本机桥接生成（http://127.0.0.1:<port>，无 userinfo），合法流量不受影响。 */
 function isAppOrigin(raw){
+  if(!ready) return false;   /* 桥接未就绪时无 origin 可言：一律不放行外链逻辑（OCR#20 全局守卫的安全前提） */
   try{
     const u = new URL(raw), b = new URL(ready.base);
     if(u.username || u.password) return false;
@@ -149,7 +161,7 @@ async function boot(){
      应用内其余请求均为流媒体/接口，不会触发浏览器下载。 */
   session.defaultSession.on('will-download', (_event, item) => {
     try{
-      item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
+      item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), path.basename(item.getFilename()||'') || 'attachment') });   /* basename：服务端头可能带路径段/为空（OCR#21） */
     }catch(e){ /* 对话框不可用时按 Electron 默认行为 */ }
   });
 
@@ -188,7 +200,8 @@ async function createWindow(){
   win.webContents.setWindowOpenHandler(({ url }) => {
     /* file- 附件（服务端强制 Content-Disposition: attachment）不弹应用内窗口：
        新窗口加载 attachment 响应会是一片空白且无法自行关闭（2026-10-02 用户报告）。
-       直接转下载（Electron 默认存入系统下载目录，文件名取自服务端头）。 */
+       转下载：session.downloadURL → will-download 弹保存对话框（默认路径系统下载
+       目录，文件名取自服务端头并做 basename 清洗，见下方 will-download）。 */
     if(isAppOrigin(url) && new URL(url).pathname.startsWith('/images/file-')){
       /* Electron 44：downloadURL 在 Session 上（shell 上不存在） */
       session.defaultSession.downloadURL(url);
@@ -207,14 +220,7 @@ async function createWindow(){
     if(!win || !isAppOrigin(win.webContents.getURL())) return;
     win?.webContents.executeJavaScript(`try{localStorage.setItem('alongside_bridge_token',${JSON.stringify(ready.token)})}catch(e){}`).catch(() => {});
   });
-  /* 纵深防御（审查#7）：本应用页面内的导航不允许离开 loopback origin；
-     外部网址改交系统浏览器打开，令牌与数据不进外部站点的渲染进程。 */
-  win.webContents.on('will-navigate', (e, url) => {
-    if(!isAppOrigin(url)){
-      e.preventDefault();
-      if(/^https?:/i.test(url)) shell.openExternal(url).catch(() => {});
-    }
-  });
+  /* will-navigate 守卫已上移到全局 web-contents-created（OCR#20），覆盖子窗口；此处不再重复注册。 */
   win.webContents.on('did-fail-load', (_e, code, desc, url) => {
     if(isAppOrigin(url)) dialog.showErrorBox('并肩 · 页面加载失败', code + ' ' + desc);
   });
