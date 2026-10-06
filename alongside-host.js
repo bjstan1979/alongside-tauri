@@ -9842,14 +9842,22 @@
     return doc;
   }
   async function collectMarkdownImages(text2) {
-    const fetcher = typeof window !== "undefined" && typeof window.__alongsideFetchImage === "function" ? window.__alongsideFetchImage : null;
+    let fetcher = null;
+    if (typeof window !== "undefined" && typeof window.__alongsideFetchImage === "function") fetcher = window.__alongsideFetchImage;
+    else if (typeof window !== "undefined" && typeof window.fetch === "function") fetcher = (src) => window.fetch(src, { mode: "cors" }).then((r) => r.ok ? r.arrayBuffer().then((b) => {
+      const u = new Uint8Array(b);
+      let bin = "";
+      for (let i2 = 0; i2 < u.length; i2 += 8192) bin += String.fromCharCode.apply(null, u.subarray(i2, i2 + 8192));
+      return "data:" + (r.headers.get("content-type") || "image/png").split(";")[0] + ";base64," + btoa(bin);
+    }) : null).catch(() => null);
     if (!fetcher) return { refs: [], collected: text2 };
     const re = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
     const refs = [];
     let total = 0, n = 0, m;
     const pending6 = [];
-    while ((m = re.exec(text2)) && refs.length < MD_IMAGE_LIMITS.count) {
-      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (refs.length + 1);
+    while (m = re.exec(text2)) {
+      if (pending6.length >= MD_IMAGE_LIMITS.count) break;
+      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (pending6.length + 1);
       let src = m[2];
       try {
         src = decodeURIComponent(src);
@@ -9859,29 +9867,31 @@
     }
     for (const p of pending6) {
       let zipPath = null;
-      if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(p.src)) {
-        if (p.src.length <= MD_IMAGE_LIMITS.perImage && total + p.src.length <= MD_IMAGE_LIMITS.total) zipPath = p.src;
-      } else if (/^https?:\/\//i.test(p.src)) {
-        try {
-          const d = await fetcher(p.src);
-          if (d && d.length <= MD_IMAGE_LIMITS.perImage && total + d.length <= MD_IMAGE_LIMITS.total) {
-            zipPath = d;
-            total += d.length;
+      if (total < MD_IMAGE_LIMITS.total) {
+        if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(p.src)) {
+          if (p.src.length <= MD_IMAGE_LIMITS.perImage && total + p.src.length <= MD_IMAGE_LIMITS.total) zipPath = p.src;
+        } else if (/^https?:\/\//i.test(p.src)) {
+          try {
+            const d = await fetcher(p.src);
+            if (d && d.length <= MD_IMAGE_LIMITS.perImage && total + d.length <= MD_IMAGE_LIMITS.total) {
+              zipPath = d;
+              total += d.length;
+            }
+          } catch {
           }
-        } catch {
         }
       }
       n++;
       const token2 = "\0MDIMG" + n + "\0";
-      refs.push({ token: token2, alt: p.alt, zipPath, placeholder: "\u3014\u56FE\u7247\uFF1A" + p.alt + (zipPath ? "\uFF1B\u6587\u5B57\u7248\u5360\u4F4D\uFF0C\u7528 image_index \u770B\u539F\u56FE\u3015" : "\uFF1B\u672A\u80FD\u6293\u53D6\uFF0C\u672A\u6536\u5F55\u3015") });
+      refs.push({ token: token2, alt: p.alt, zipPath, placeholder: zipPath ? "\u3014\u56FE\u7247\uFF1A" + p.alt + "\uFF1B\u6587\u5B57\u7248\u5360\u4F4D\uFF0C\u7528 image_index \u770B\u539F\u56FE\u3015" : null });
     }
     let i = 0;
-    const collected = text2.replace(re, () => {
+    const collected = text2.replace(re, (whole) => {
       const r = refs[i++];
-      return r ? r.token : (i--, arguments[0]);
+      return r && r.placeholder ? r.token : whole;
     }).replace(/\u0000MDIMG\d+\u0000/g, (m2) => {
       const r = refs.find((x) => x.token === m2);
-      return r ? r.placeholder : m2;
+      return r && r.placeholder ? r.placeholder : m2;
     });
     return { refs, collected };
   }
@@ -10069,7 +10079,7 @@
               const hit = refs[cur++];
               const end = b.text.indexOf("\u3015", at);
               b.text = b.text.slice(0, at) + hit.placeholder + b.text.slice(end + 1);
-              if (hit.zipPath) c.images.push({ index: n++, alt: hit.alt, block: bi, zipPath: hit.zipPath });
+              if (hit.zipPath) c.images.push({ index: n++, alt: hit.alt, block: bi, zipPath: hit.zipPath, placeholder: hit.placeholder });
               at = b.text.indexOf("\u3014\u56FE\u7247\uFF1A", at + hit.placeholder.length);
             }
           }
@@ -18367,7 +18377,7 @@
         book = await prepareEPUB(original, full.document, signal);
         if (!images) images = (await loadEPUBChapter(book, data.chapter, signal)).images.map(({ node, ...info }) => info);
       }
-      result.images = images.slice(0, 100);
+      result.images = images.slice(0, 100).map(({ index, alt, block: block2 }) => ({ index, alt, block: block2 }));
       result.image_count = images.length;
       result.notice = "\u6587\u5B57\u7D22\u5F15\u4E0D\u4EE3\u8868\u770B\u8FC7\u56FE\u3002EPUB\u63D2\u56FE\u7528chapter\u548Cimage_index\uFF08\u4ECE0\u8D77\uFF09\u6309\u5F20\u8BFB\u53D6\uFF1B\u6B64\u76EE\u5F55\u6700\u591A\u5217\u524D100\u5F20\u3002\u6D41\u5F0F\u7AE0\u8282\u6CA1\u6709\u56FA\u5B9A\u7EB8\u4E66\u9875\u7801\uFF1B\u539F\u6837\u5F0F\u9605\u8BFB\u4E0D\u7B49\u4E8E\u5DF2\u5411\u6A21\u578B\u53D1\u9001\u9875\u9762\u622A\u56FE\u3002";
       if (args.image_index !== void 0) {
@@ -18382,7 +18392,7 @@
     }
     if (data.reference.kind === "md" && data.images) {
       const images = data.images || [];
-      result.images = images.slice(0, 100);
+      result.images = images.slice(0, 100).map(({ index, alt, block: block2 }) => ({ index, alt, block: block2 }));
       result.image_count = images.length;
       result.notice = "\u6587\u5B57\u7D22\u5F15\u4E0D\u4EE3\u8868\u770B\u8FC7\u56FE\u3002Markdown\u8D44\u6599\u6293\u53D6\u5230\u7684\u63D2\u56FE\u7528chapter\u548Cimage_index\uFF08\u4ECE0\u8D77\uFF09\u6309\u5F20\u8BFB\u53D6\uFF1B\u6B64\u76EE\u5F55\u6700\u591A\u5217\u524D100\u5F20\u3002";
       if (args.image_index !== void 0) {
@@ -18545,6 +18555,13 @@
         }
       }
       if (off < 0) off = lower.indexOf(needle);
+      if (off < 0) {
+        $("#readerStatus").textContent = "\u641C\u7D22\u547D\u4E2D\uFF1A\u7B2C " + (hit.chapter + 1) + " \u7AE0 \xB7 \u7B2C " + (hit.block + 1) + " \u6BB5";
+        if (typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function") CSS.highlights.delete("reader-search-current");
+        node.classList.add("reader-hit-fallback");
+        node.scrollIntoView({ block: "center" });
+        return;
+      }
       const range = rangeWithin(node, off, off + needle.length);
       $("#readerStatus").textContent = "\u641C\u7D22\u547D\u4E2D\uFF1A\u7B2C " + (hit.chapter + 1) + " \u7AE0 \xB7 \u7B2C " + (hit.block + 1) + " \u6BB5";
       if (range && typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function") {
@@ -18560,7 +18577,8 @@
     }
     if (reader?.ref) {
       $("#readerStatus").textContent = "\u641C\u7D22\u547D\u4E2D\uFF1A" + (reader.ref.kind === "pdf" ? "\u7B2C " + (hit.chapter + 1) + " \u9875\uFF08\u63D0\u53D6\u6587\u5B57\uFF0C\u539F\u9875\u65E0\u6587\u5B57\u9AD8\u4EAE\uFF09" : "\u7B2C " + (hit.chapter + 1) + " \u7AE0 \xB7 \u7B2C " + (hit.block + 1) + " \u6BB5");
-      if (reader.epubView && reader.epubView.jumpToBlock && reader.epubView.jumpToBlock(hit.block)) return;
+      const epubPos = reader.epubView?.position?.();
+      if (reader.epubView && reader.epubView.jumpToBlock && epubPos && epubPos.chapter === hit.chapter && reader.epubView.jumpToBlock(hit.block)) return;
       readerSearchPreserve = { id: reader.ref.id, query: readerSearchQuery, hits: readerHits, at: readerHitAt };
       const targetHash = "reference=" + reader.ref.id + "&chapter=" + hit.chapter + "&block=" + hit.block;
       if (location.hash === "#" + targetHash) {
@@ -18816,39 +18834,52 @@
           if (chapters.length > 1 && !(/^h[1-6]$/.test(c.blocks[0]?.type) && c.blocks[0].text.trim() === c.title.trim())) fragment.append(el("h2", "reader-section-title", c.title));
           for (let bi = 0; bi < c.blocks.length; bi++) {
             const b = c.blocks[bi], result = !!data.reference.origin_task_run;
-            const imgEntry = (c.images || []).find((im) => im.block === bi);
-            if (imgEntry) {
-              const pic = el("img", "reader-inline-img");
-              pic.alt = imgEntry.alt || "";
-              pic.loading = "lazy";
-              pic.decoding = "async";
-              pic.dataset.refId = data.reference.id;
-              pic.dataset.chapter = ci;
-              pic.dataset.imgIndex = imgEntry.index;
-              if (imgEntry.zipPath && imgEntry.zipPath.startsWith("data:")) pic.src = imgEntry.zipPath;
-              else {
-                pic.dataset.lazySrc = "1";
-                pic.hidden = true;
-                const ph = el("span", "reader-img-placeholder", "\u3014\u56FE\u7247\u52A0\u8F7D\u4E2D\u2026\u3015");
-                pic.after(ph);
-                pic.addEventListener("load", () => {
-                  ph.remove();
-                  pic.hidden = false;
-                }, { once: true });
-                pic.addEventListener("error", () => {
-                  ph.remove();
-                  pic.hidden = false;
-                }, { once: true });
-              }
-              pic.addEventListener("error", () => {
-                const f = el("span", "reader-img-failed", "\u3014\u56FE\u7247\u52A0\u8F7D\u5931\u8D25\u3015");
-                pic.replaceWith(f);
-              }, { once: true });
-              pic.addEventListener("click", () => window.__openReaderLightbox?.(pic.src, pic.alt));
+            const blockImgs = (c.images || []).filter((im) => im.block === bi);
+            if (blockImgs.length) {
               const wrap = el("div", "reader-block reader-img-block");
-              wrap.append(pic);
               wrap.dataset.chapter = ci;
               wrap.dataset.block = bi;
+              const pic = (imgEntry) => {
+                const pic2 = el("img", "reader-inline-img");
+                pic2.alt = imgEntry.alt || "";
+                pic2.loading = "lazy";
+                pic2.decoding = "async";
+                pic2.dataset.refId = data.reference.id;
+                pic2.dataset.chapter = ci;
+                pic2.dataset.imgIndex = imgEntry.index;
+                if (imgEntry.zipPath && imgEntry.zipPath.startsWith("data:")) pic2.src = imgEntry.zipPath;
+                else {
+                  pic2.dataset.lazySrc = "1";
+                  pic2.hidden = true;
+                  const ph = el("span", "reader-img-placeholder", "\u3014\u56FE\u7247\u52A0\u8F7D\u4E2D\u2026\u3015");
+                  pic2.after(ph);
+                  pic2.addEventListener("load", () => {
+                    ph.remove();
+                    pic2.hidden = false;
+                  }, { once: true });
+                  pic2.addEventListener("error", () => {
+                    ph.remove();
+                    pic2.hidden = false;
+                  }, { once: true });
+                  window.__observeReaderImage?.(pic2);
+                }
+                pic2.addEventListener("error", () => {
+                  const f = el("span", "reader-img-failed", "\u3014\u56FE\u7247\u52A0\u8F7D\u5931\u8D25\u3015");
+                  pic2.replaceWith(f);
+                }, { once: true });
+                pic2.addEventListener("click", () => window.__openReaderLightbox?.(pic2.src, pic2.alt));
+                return pic2;
+              };
+              const text2 = typeof b.text === "string" ? b.text : "";
+              const re2 = /〔图片：[^〕]*〕/g;
+              let last = 0, m2;
+              while (m2 = re2.exec(text2)) {
+                if (m2.index > last) wrap.append(el(result ? "div" : "span", "reader-img-text" + (result ? " chat-markdown" : ""), text2.slice(last, m2.index)));
+                const img = blockImgs.find((im) => text2.slice(m2.index, m2.index + m2[0].length) === im.placeholder) || blockImgs[0];
+                wrap.append(pic(img));
+                last = m2.index + m2[0].length;
+              }
+              if (last < text2.length) wrap.append(el(result ? "div" : "span", "reader-img-text" + (result ? " chat-markdown" : ""), text2.slice(last)));
               fragment.append(wrap);
               snapshot2.nodes.push(wrap);
               if (++count % 200 === 0) {
@@ -19098,15 +19129,13 @@
       }
     }, { root: content2, rootMargin: "200px" });
     window.__observeReaderImage = (img) => {
-      if (img.dataset.lazySrc) lazyImgs.observe(img);
+      if (img.dataset.lazySrc && !img.hidden) lazyImgs.observe(img);
+      else if (img.dataset.lazySrc) lazyImgs.observe(img);
     };
     content2.addEventListener("load", (e) => {
       const t2 = e.target;
-      if (t2.classList?.contains("reader-inline-img") && t2.dataset.lazySrc) window.__observeReaderImage(t2);
+      if (t2.classList?.contains("reader-inline-img") && t2.dataset.lazySrc) lazyImgs.observe(t2);
     }, true);
-    window.addEventListener("alongside:reader-open", () => {
-      content2.querySelectorAll("img[data-lazy-src]").forEach((img) => window.__observeReaderImage(img));
-    });
     $("#readerContent").addEventListener("scroll", () => {
       if (!reader || reader.loading) return;
       updateReaderPosition();
@@ -30175,7 +30204,11 @@ ${d.content || ""}` };
     box.append(actions);
     actions._referenceSources = [{ id: ref.id, title: ref.title, chapter: 0, block: 0 }];
     offerReplyAppend(actions, r.report, { localIcons: true });
-    actions.append(button2(t("\u4E0B\u8F7D"), () => download(ref.title, r.report)), button2(t("\u7EE7\u7EED\u7814\u7A76"), () => newTask({ parent: r })), button2(t("\u6267\u884C\u8BB0\u5F55"), () => showRun(r.id)), button2(t("\u8D44\u6599\u5217\u8868"), () => switchView("materials")));
+    const withPanel = (fn) => () => {
+      setOpen(true);
+      fn();
+    };
+    actions.append(button2(t("\u4E0B\u8F7D"), () => download(ref.title, r.report)), button2(t("\u7EE7\u7EED\u7814\u7A76"), () => newTask({ parent: r })), button2(t("\u6267\u884C\u8BB0\u5F55"), withPanel(() => showRun(r.id))), button2(t("\u8D44\u6599\u5217\u8868"), withPanel(() => switchView("materials"))));
     if (!r.seen) {
       await request7("/seen", { id: r.id });
       const cached = runs.find((x) => x.id === r.id);

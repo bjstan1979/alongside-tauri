@@ -184,7 +184,8 @@ export async function readReferenceTool(args){
       book=await prepareEPUB(original,full.document,signal);
       if(!images)images=(await loadEPUBChapter(book,data.chapter,signal)).images.map(({node,...info})=>info);
     }
-    result.images=images.slice(0,100);result.image_count=images.length;
+    /* OCR#41：目录只回 index/alt/block，不把 data URL/路径灌进模型上下文 */
+    result.images=images.slice(0,100).map(({index,alt,block})=>({index,alt,block}));result.image_count=images.length;
     result.notice='文字索引不代表看过图。EPUB插图用chapter和image_index（从0起）按张读取；此目录最多列前100张。流式章节没有固定纸书页码；原样式阅读不等于已向模型发送页面截图。';
     if(args.image_index!==undefined){
       const img=await epubImage(book,data.chapter,args.image_index,signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000));
@@ -198,7 +199,9 @@ export async function readReferenceTool(args){
     /* md 抓取图与 ZIP 同契约（2026-10-06）：目录来自 document 章节索引；取图走服务端
        /image-index（data URL 直回，无需原件）。docx 的 mammoth 内嵌图走 zip 分支不变。 */
     const images=data.images||[];
-    result.images=images.slice(0,100);result.image_count=images.length;
+    /* OCR#41：md/docx 的 zipPath 是完整 data URL（每张可 2MB）——目录只回 index/alt/block，
+       原图经 image_index 按张读，不把 base64 灌进模型上下文。 */
+    result.images=images.slice(0,100).map(({index,alt,block})=>({index,alt,block}));result.image_count=images.length;
     result.notice='文字索引不代表看过图。Markdown资料抓取到的插图用chapter和image_index（从0起）按张读取；此目录最多列前100张。';
     if(args.image_index!==undefined){
       const img=images[args.image_index];
@@ -319,6 +322,14 @@ function gotoReaderHit(step,jump){
       while(at>=0){if(seen===ordinal){off=at;break;}seen++;at=lower.indexOf(needle,at+Math.max(1,needle.length));}
     }
     if(off<0)off=lower.indexOf(needle);   // 渲染改写导致计数对不上时，退为块内首个命中
+    /* OCR#50：渲染后文本可能完全不含 needle（块被 <img> 替换/链接语法进属性）——
+       off=-1 时 setStart 会抛 IndexSizeError。退化整块描边。 */
+    if(off<0){
+      $('#readerStatus').textContent='搜索命中：第 '+(hit.chapter+1)+' 章 · 第 '+(hit.block+1)+' 段';
+      if(typeof CSS!=='undefined'&&CSS.highlights&&typeof Highlight==='function')CSS.highlights.delete('reader-search-current');
+      node.classList.add('reader-hit-fallback');node.scrollIntoView({block:'center'});
+      return;
+    }
     const range=rangeWithin(node,off,off+needle.length);
     $('#readerStatus').textContent='搜索命中：第 '+(hit.chapter+1)+' 章 · 第 '+(hit.block+1)+' 段';
     if(range&&typeof CSS!=='undefined'&&CSS.highlights&&typeof Highlight==='function'){
@@ -335,7 +346,10 @@ function gotoReaderHit(step,jump){
      且每次重开 1-3 秒，用户看到"点下一处几次都没反应"。 */
   if(reader?.ref){
     $('#readerStatus').textContent='搜索命中：'+(reader.ref.kind==='pdf'?'第 '+(hit.chapter+1)+' 页（提取文字，原页无文字高亮）':'第 '+(hit.chapter+1)+' 章 · 第 '+(hit.block+1)+' 段');
-    if(reader.epubView&&reader.epubView.jumpToBlock&&reader.epubView.jumpToBlock(hit.block))return;
+    /* OCR#40：jumpToBlock 只在当前章内找块——跨章命中会滚到本章同序号块还返回 true。
+       只对当前章命中走原地跳转，跨章一律走 hash 深链重开。 */
+    const epubPos=reader.epubView?.position?.();
+    if(reader.epubView&&reader.epubView.jumpToBlock&&epubPos&&epubPos.chapter===hit.chapter&&reader.epubView.jumpToBlock(hit.block))return;
     readerSearchPreserve={id:reader.ref.id,query:readerSearchQuery,hits:readerHits,at:readerHitAt};
     const targetHash='reference='+reader.ref.id+'&chapter='+hit.chapter+'&block='+hit.block;
     if(location.hash==='#'+targetHash){
@@ -460,16 +474,32 @@ export async function openReference(id,chapter,block,illustration){
           const b=c.blocks[bi],result=!!data.reference.origin_task_run;
           /* 图片占位块原位渲染（2026-10-06）：md 抓取图 / docx·zip 内嵌图不再只有文字占位。
              zipPath 是 data URL（md/docx）→ 直出 <img>；包内路径（zip）→ 懒加载 /image-index。 */
-          const imgEntry=(c.images||[]).find(im=>im.block===bi);
-          if(imgEntry){
-            const pic=el('img','reader-inline-img');pic.alt=imgEntry.alt||'';pic.loading='lazy';pic.decoding='async';
-            pic.dataset.refId=data.reference.id;pic.dataset.chapter=ci;pic.dataset.imgIndex=imgEntry.index;
-            if(imgEntry.zipPath&&imgEntry.zipPath.startsWith('data:'))pic.src=imgEntry.zipPath;
-            else{pic.dataset.lazySrc='1';pic.hidden=true;const ph=el('span','reader-img-placeholder','〔图片加载中…〕');pic.after(ph);pic.addEventListener('load',()=>{ph.remove();pic.hidden=false;},{once:true});pic.addEventListener('error',()=>{ph.remove();pic.hidden=false;},{once:true});}
-            pic.addEventListener('error',()=>{const f=el('span','reader-img-failed','〔图片加载失败〕');pic.replaceWith(f);},{once:true});
-            pic.addEventListener('click',()=>window.__openReaderLightbox?.(pic.src,pic.alt));
-            const wrap=el('div','reader-block reader-img-block');wrap.append(pic);
-            wrap.dataset.chapter=ci;wrap.dataset.block=bi;fragment.append(wrap);snapshot.nodes.push(wrap);
+          /* 2026-10-06 OCR#20：块内图片按占位符逐个原位渲染，不再整块替换——
+             import 侧占位符嵌在段文本中（图文同段、一块多图），旧行为丢正文与后续图。 */
+          const blockImgs=(c.images||[]).filter(im=>im.block===bi);
+          if(blockImgs.length){
+            const wrap=el('div','reader-block reader-img-block');wrap.dataset.chapter=ci;wrap.dataset.block=bi;
+            const pic=imgEntry=>{
+              const pic=el('img','reader-inline-img');pic.alt=imgEntry.alt||'';pic.loading='lazy';pic.decoding='async';
+              pic.dataset.refId=data.reference.id;pic.dataset.chapter=ci;pic.dataset.imgIndex=imgEntry.index;
+              if(imgEntry.zipPath&&imgEntry.zipPath.startsWith('data:'))pic.src=imgEntry.zipPath;
+              else{pic.dataset.lazySrc='1';pic.hidden=true;const ph=el('span','reader-img-placeholder','〔图片加载中…〕');pic.after(ph);pic.addEventListener('load',()=>{ph.remove();pic.hidden=false;},{once:true});pic.addEventListener('error',()=>{ph.remove();pic.hidden=false;},{once:true});window.__observeReaderImage?.(pic);}   /* OCR#39：创建即 observe，不依赖永不冒泡的 reader-open */
+              pic.addEventListener('error',()=>{const f=el('span','reader-img-failed','〔图片加载失败〕');pic.replaceWith(f);},{once:true});
+              pic.addEventListener('click',()=>window.__openReaderLightbox?.(pic.src,pic.alt));
+              return pic;
+            };
+            const text=typeof b.text==='string'?b.text:'';
+            /* 文本与图穿插：占位符左侧文本（走同一行内渲染管线）与 <img> 顺序 append；
+               纯图块（文本只剩占位符）等价于原 img-block 行为。 */
+            const re2=/〔图片：[^〕]*〕/g;let last=0,m2;
+            while((m2=re2.exec(text))){
+              if(m2.index>last)wrap.append(el(result?'div':'span','reader-img-text'+(result?' chat-markdown':''),text.slice(last,m2.index)));
+              const img=blockImgs.find(im=>text.slice(m2.index,m2.index+m2[0].length)===im.placeholder)||blockImgs[0];
+              wrap.append(pic(img));
+              last=m2.index+m2[0].length;
+            }
+            if(last<text.length)wrap.append(el(result?'div':'span','reader-img-text'+(result?' chat-markdown':''),text.slice(last)));
+            fragment.append(wrap);snapshot.nodes.push(wrap);
             if(++count%200===0){content.append(fragment);await new Promise(resolve=>setTimeout(resolve,0));if(!active())return;}
             continue;
           }
@@ -630,9 +660,11 @@ export function bindReferences(){
         .then(r=>{pic.src=r.dataUrl;}).catch(()=>{});
     }
   },{root:content2,rootMargin:'200px'});
-  window.__observeReaderImage=img=>{if(img.dataset.lazySrc)lazyImgs.observe(img);};
-  content2.addEventListener('load',e=>{const t=e.target;if(t.classList?.contains('reader-inline-img')&&t.dataset.lazySrc)window.__observeReaderImage(t);},true);
-  window.addEventListener('alongside:reader-open',()=>{content2.querySelectorAll('img[data-lazy-src]').forEach(img=>window.__observeReaderImage(img));});
+  /* OCR#39：渲染循环里已对每个 lazy 图直接 observe（见下方 img 创建处），这里保留
+     load 事件兜底（老资料行内语法图延迟 src）；window 上监听 alongside:reader-open
+     是死代码——document.dispatchEvent 不冒泡到 window，永不触发。 */
+  window.__observeReaderImage=img=>{if(img.dataset.lazySrc&&!img.hidden)lazyImgs.observe(img);else if(img.dataset.lazySrc)lazyImgs.observe(img);};
+  content2.addEventListener('load',e=>{const t=e.target;if(t.classList?.contains('reader-inline-img')&&t.dataset.lazySrc)lazyImgs.observe(t);},true);
   $('#readerContent').addEventListener('scroll',()=>{
     if(!reader||reader.loading)return;
     updateReaderPosition();

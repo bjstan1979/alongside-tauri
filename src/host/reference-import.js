@@ -71,31 +71,45 @@ const blocksFrom=(type,text)=>{
    预算：24 张/张 2MB/总 24MB——与 mammoth docx 默认转换行为对齐，超限降级为占位文字不中断导入。 */
 const MD_IMAGE_LIMITS={count:24,perImage:2*1024*1024,total:24*1024*1024};
 export async function collectMarkdownImages(text){
-  const fetcher=(typeof window!=='undefined'&&typeof window.__alongsideFetchImage==='function')?window.__alongsideFetchImage:null;
-  if(!fetcher)return {refs:[],collected:text};   // 无抓取器（API 单测/旧环境）：零行为差异
+  /* OCR#27：Electron 走 preload 注入的 ipc fetcher（主进程 net.fetch，无 CORS）；
+     纯浏览器退到裸 fetch——CORS 放行的源能抓到，其余降级占位（与旧行为一致）。 */
+  let fetcher=null;
+  if(typeof window!=='undefined'&&typeof window.__alongsideFetchImage==='function')fetcher=window.__alongsideFetchImage;
+  else if(typeof window!=='undefined'&&typeof window.fetch==='function')fetcher=src=>window.fetch(src,{mode:'cors'}).then(r=>r.ok?r.arrayBuffer().then(b=>{const u=new Uint8Array(b);let bin='';for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return 'data:'+(r.headers.get('content-type')||'image/png').split(';')[0]+';base64,'+btoa(bin);}):null).catch(()=>null);
+  if(!fetcher)return {refs:[],collected:text};   // 无窗口环境（API 单测）：零行为差异
   const re=/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
   const refs=[];let total=0,n=0,m;
   const pending=[];
-  while((m=re.exec(text))&&refs.length<MD_IMAGE_LIMITS.count){
-    const alt=(m[1]||'').replace(/\s+/g,' ').trim().slice(0,200)||('图片 '+(refs.length+1));
+  /* OCR#26：计数上限用独立游标——旧写法 refs.length 恒 0，收集永不设限；
+     超 24 张的匹配不入 pending，原文保持原样（第 25 张起保持原文）。 */
+  while((m=re.exec(text))){
+    if(pending.length>=MD_IMAGE_LIMITS.count)break;
+    const alt=(m[1]||'').replace(/\s+/g,' ').trim().slice(0,200)||('图片 '+(pending.length+1));
     let src=m[2];try{src=decodeURIComponent(src);}catch{}
     pending.push({full:m[0],alt,src});
   }
   for(const p of pending){
     let zipPath=null;
-    if(/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(p.src)){
-      if(p.src.length<=MD_IMAGE_LIMITS.perImage&&total+p.src.length<=MD_IMAGE_LIMITS.total)zipPath=p.src;
-    }else if(/^https?:\/\//i.test(p.src)){
-      try{const d=await fetcher(p.src);if(d&&d.length<=MD_IMAGE_LIMITS.perImage&&total+d.length<=MD_IMAGE_LIMITS.total){zipPath=d;total+=d.length;}}catch{}
+    if(total<MD_IMAGE_LIMITS.total){   /* 预算耗尽后不再发起抓取（OCR#26） */
+      if(/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(p.src)){
+        if(p.src.length<=MD_IMAGE_LIMITS.perImage&&total+p.src.length<=MD_IMAGE_LIMITS.total)zipPath=p.src;
+      }else if(/^https?:\/\//i.test(p.src)){
+        try{const d=await fetcher(p.src);if(d&&d.length<=MD_IMAGE_LIMITS.perImage&&total+d.length<=MD_IMAGE_LIMITS.total){zipPath=d;total+=d.length;}}catch{}
+      }
     }
     n++;
     const token='\u0000MDIMG'+n+'\u0000';   // 先用不可碰撞 token 占住原文位置，序列化后换占位文字
-    refs.push({token,alt:p.alt,zipPath,placeholder:'〔图片：'+p.alt+(zipPath?'；文字版占位，用 image_index 看原图〕':'；未能抓取，未收录〕')});
+    /* OCR#27 收尾：抓取失败/超预算的 https 图**保持原文语法**（阅读器 inlineMD 行内路径
+       兜底渲染为 <img>），不再吞成"未能抓取"占位文字——那是把唯一信息抹掉。 */
+    refs.push({token,alt:p.alt,zipPath,placeholder:zipPath?('〔图片：'+p.alt+'；文字版占位，用 image_index 看原图〕'):null});
   }
   /* 按出现序 token 化（只换前 refs.length 个图；第 25 张起保持原文，阅读器兜底渲染） */
   let i=0;
-  const collected=text.replace(re,()=>{const r=refs[i++];return r?r.token:(i--,arguments[0]);})
-    .replace(/\u0000MDIMG\d+\u0000/g,m=>{const r=refs.find(x=>x.token===m);return r?r.placeholder:m;});
+  const collected=text.replace(re,(whole)=>{
+    const r=refs[i++];
+    return r&&r.placeholder?r.token:whole;   // 无占位（未收录）：原文原样保留
+  })
+    .replace(/\u0000MDIMG\d+\u0000/g,m=>{const r=refs.find(x=>x.token===m);return r&&r.placeholder?r.placeholder:m;});
   return {refs,collected};
 }
 export function markdownDocument(text,name){
@@ -226,7 +240,7 @@ export async function parseReference(file,options={}){
             const hit=refs[cur++];
             const end=b.text.indexOf('〕',at);
             b.text=b.text.slice(0,at)+hit.placeholder+b.text.slice(end+1);
-            if(hit.zipPath)c.images.push({index:n++,alt:hit.alt,block:bi,zipPath:hit.zipPath});
+            if(hit.zipPath)c.images.push({index:n++,alt:hit.alt,block:bi,zipPath:hit.zipPath,placeholder:hit.placeholder});
             at=b.text.indexOf('〔图片：',at+hit.placeholder.length);
           }
         }

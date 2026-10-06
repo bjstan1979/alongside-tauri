@@ -1,9 +1,10 @@
 // 真实 E2E：用用户的真实资料内容（"留给未来的记录"）搜"我"，逐命中验证高亮文本=我
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright');
-const tb=require('/home/stan/alongside/docs/_tb.js');
+const path2=require('node:path');
+const tb=require(path2.join(__dirname,'_tb.js'));
 (async()=>{
-  const root='/home/stan/alongside',tmp=fs.mkdtempSync(path.join(os.tmpdir(),'e2e-s-'));
+  const root=path2.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'e2e-s-'));
   for(const f of require(root+'/docs/_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
   fs.copyFileSync(root+'/docs/references-google-fixture.cjs',path.join(tmp,'google-fixture.cjs'));
   const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
@@ -43,25 +44,30 @@ const tb=require('/home/stan/alongside/docs/_tb.js');
     await page.locator('#readerSearchInput').fill('我');
     await page.locator('#readerSearchInput').press('Enter');
     await page.waitForTimeout(400);
-    let bad=0,checked=0,expect=0;
+    /* OCR#19：逐命中必须断言**序数推进**（st.count='n / total 处'）。旧断言只验 txt==='我'，
+       高亮卡在首击不动时每轮仍是'我'→bad=0 照样 PASS，对本文件要防的回归零覆盖。 */
+    let bad=0,checked=0,expect=0,prev=0,total=0,ordBad=0;
     for(let k=0;k<24;k++){
       const st=await page.evaluate(()=>{
         const h=CSS.highlights.get('reader-search-current');
         let txt='';
         if(h){for(const r of h)txt+=r.toString();}
         const count=document.querySelector('#readerSearchCount').textContent;
-        const vis=!!document.querySelector('#readerContent');
-        return {txt,count,vis};
+        return {txt,count};
       });
       checked++;
-      if(!st.count)break;   // 循环回绕即停
+      const mCnt=/^(\d+) \/ (\d+) /.exec(st.count||'');
+      if(!mCnt)break;   // 搜索态结束（0 处等）
+      const n=Number(mCnt[1]);total=Number(mCnt[2]);
+      if(k>0&&n!==(prev%total)+1)ordBad++;   // 必须逐 +1 推进，含回绕到 1
+      prev=n;
       if(st.txt!=='我'){bad++;console.log('MISMATCH at',st.count,'got=',JSON.stringify(st.txt));}
       expect++;
       await page.locator('#readerSearchNext').click();
       await page.waitForTimeout(120);
     }
-    console.log('checked=',checked,'mismatch=',bad);
-    if(checked<8||bad>0){console.error('FAIL: 搜索高亮与计数不一一对应');process.exitCode=1;}
+    console.log('checked=',checked,'mismatch=',bad,'ordinalBad=',ordBad,'total=',total);
+    if(checked<8||bad>0||ordBad>0){console.error('FAIL: 搜索高亮与计数不一一对应（或序数未推进）');process.exitCode=1;}
     else console.log('PASS: 搜索高亮与计数一一对应（同段多命中逐个推进）');
   }catch(e){console.error('ERR:',e.message.split('\n')[0]);process.exitCode=1;}
   finally{try{await browser?.close();}catch{} try{child.kill('SIGKILL');}catch{} fs.rmSync(tmp,{recursive:true,force:true});}

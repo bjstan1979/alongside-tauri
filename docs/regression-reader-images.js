@@ -159,7 +159,7 @@ const tinyPNG='data:image/png;base64,'+PNG;
     await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('已放在这里'),null,{timeout:20000});
     const legacyRef=((await api('references?note_uid='+uid)).data.references).find(r=>r.title.includes('旧文档'));
     await page.locator('.material-item').filter({hasText:'旧文档'}).click();
-    await page.waitForFunction(()=>!document.querySelector('#referenceReader').hidden);
+    await page.waitForFunction(()=>document.querySelector('#referenceReader')&&!document.querySelector('#referenceReader').hidden);
     await page.waitForFunction(()=>!!document.querySelector('#readerContent img.reader-inline-img'),null,{timeout:15000});
     const legacyImg=await page.evaluate(()=>{const i=document.querySelector('#readerContent img.reader-inline-img');return {src:(i?.src||'').slice(0,30),inBlock:!!i?.closest('[data-block]')};});
     check('老资料 ![](https…) 原样语法渲染为 <img>',legacyImg.src.startsWith('https://img.example.com')&&legacyImg.inBlock,JSON.stringify(legacyImg));

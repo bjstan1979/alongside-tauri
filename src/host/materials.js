@@ -291,7 +291,10 @@ async function readerActions(ref){
   const r=await request('/run?id='+encodeURIComponent(ref.origin_task_run));if(seq!==readerSequence||!scope.current()||who!==identity())return;   /* 浮窗后无面板视图概念，只验会话与身份 */
   const actions=el('div','task-actions');box.hidden=false;box.append(actions);
   actions._referenceSources=[{id:ref.id,title:ref.title,chapter:0,block:0}];offerReplyAppend(actions,r.report,{localIcons:true});
-  actions.append(button(tr('下载'),()=>download(ref.title,r.report)),button(tr('继续研究'),()=>newTask({parent:r})),button(tr('执行记录'),()=>showRun(r.id)),button(tr('资料列表'),()=>switchView('materials')));
+  /* OCR#3：浮窗可在面板关闭时打开（聊天引用/托盘直开）——视图类按钮先开面板，
+     否则 switchView/showRun 在不可见面板上换视图，点了像没反应。 */
+  const withPanel=fn=>()=>{setOpen(true);fn();};
+  actions.append(button(tr('下载'),()=>download(ref.title,r.report)),button(tr('继续研究'),()=>newTask({parent:r})),button(tr('执行记录'),withPanel(()=>showRun(r.id))),button(tr('资料列表'),withPanel(()=>switchView('materials'))));
   if(!r.seen){await request('/seen',{id:r.id});const cached=runs.find(x=>x.id===r.id);if(cached)cached.seen=1;renderTasks();renderMaterials();}
 }
 /* ---------- 随手记收件箱：捕捉框 + 新条目列表（归档；填入对话输入框） ---------- */

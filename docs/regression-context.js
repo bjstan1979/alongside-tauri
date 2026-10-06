@@ -118,6 +118,8 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.locator('#cfgSummaryMode').selectOption('custom');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);await page.locator('#settingsBtn').click();
     for(const blockedMode of ['blocked-http','blocked-json','blocked-finish']){
       mode=blockedMode;const beforeCalls=summaryCount,beforeRequests=requests.length;
+      /* OCR#16：每轮重取基线——旧写法一次性基线会被更早轮次推进过的 version 空转满足 */
+      const base0=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).version;
       await ask('摘要拒绝测试 '+blockedMode);
       /* 压缩未必触发（前面轮次可能已把历史压完）：触发时 blocked 段不得重试 */
       const summaryRan=summaryCount>beforeCalls;
@@ -125,7 +127,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
       const current=await api('context?'+new URLSearchParams({note_uid:uid,session}));
       /* 2026-10-06：segments 模式 blocked 段降级为占位记忆——压缩继续推进（version 前进），
          当前用户回合不被误隔离，线程不再显示整轮失败错误 */
-      assert.ok(current.version>baseline,'blocked 段降级后压缩应推进');
+      if(summaryRan)assert.ok(current.version>base0,'blocked 段降级后压缩应推进');
       /* 压缩推进后该轮已进视图（占位记忆），GET 增量不再含它——改从对话记录确认未误隔离 */
       assert.ok((await api('messages?session='+encodeURIComponent(session)+'&display=1&limit=30')).messages.some(m=>m.role==='user'&&m.text==='摘要拒绝测试 '+blockedMode),'当前用户回合不得被摘要拒绝误隔离');
       assert.doesNotMatch(await page.locator('#bThread').innerText(),/阅读记忆整理被模型服务的内容安全机制拦截/);

@@ -3,11 +3,29 @@
    形态：Electron 窗口 + 本机桥接服务子进程（ELECTRON_RUN_AS_NODE，node:sqlite 同内核）。
    数据落 app.getPath('userData')（Windows 为 %APPDATA%\alongside），程序目录只读；
    服务监听 127.0.0.1 随机端口，不触发防火墙弹窗；令牌经 preload 自动注入，无需手动粘贴。 */
-const { app, BrowserWindow, Menu, dialog, shell, clipboard, session, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, clipboard, session, Tray, nativeImage, ipcMain, net } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { startServer } = require('./server-runner.js');
 const { installContextMenu } = require('./context-menu.js');
+
+/* OCR#27：md 资料导入期图片抓取（reference-import 的 __alongsideFetchImage）。
+   浏览器 CORS 拦任意 https 图；这里走主进程 net.fetch（无 CORS）+ 白名单守卫：
+   仅 https、≤2MB、15s 超时、Content-Type 必须 image/*。失败返回 null，导入侧降级占位。 */
+ipcMain.handle('alongside:fetch-image', async (_event, url) => {
+  try {
+    if (typeof url !== 'string' || !/^https:\/\//i.test(url) || url.length > 2048) return null;
+    const res = await net.fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return null;
+    const type = String(res.headers.get('content-type') || '');
+    if (!/^image\/(png|jpe?g|gif|webp)\b/i.test(type)) return null;
+    const len = Number(res.headers.get('content-length')) || 0;
+    if (len > 2 * 1024 * 1024) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length || buf.length > 2 * 1024 * 1024) return null;
+    return 'data:' + type.split(';')[0] + ';base64,' + buf.toString('base64');
+  } catch { return null; }
+});
 
 /* Web Audio 播放（语音播报）需要 AudioContext 可自动启动；Chromium 默认策略下
    无用户激活时 context 停在 suspended，表现为回复完全静音且 onended 永不触发。 */

@@ -4937,7 +4937,7 @@ body.bookshelf-open.bookshelf-chat-open .orb {
 @media (max-width: 900px) {
   .reference-reader {
     width: 100%;
-    z-index: 12;
+    z-index: 47;
   }
   .reader-head {
     padding: 18px 20px 12px;
