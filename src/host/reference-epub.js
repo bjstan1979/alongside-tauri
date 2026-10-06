@@ -103,5 +103,16 @@ export async function mountEPUBReader({bytes,reading,chapter,block,image,content
   function destroy(){if(disposed)return;disposed=true;++seq;displayController?.abort();dropFrame();row.remove();book=null;bytes=null;}
   const stop=()=>destroy();signal.addEventListener('abort',stop,{once:true});
   await show(image);
-  return {position,start(){ci=bi=0;show();},destroy(){signal.removeEventListener('abort',stop);destroy();}};
+  /* 搜索"下一处"在同一 chapter 内跳 block 时不得整本重开（hash 幂等会吞掉跳转，
+     重开也太慢）——jumpToBlock 原地滚到目标块并更新 position。 */
+  return {position,start(){ci=bi=0;show();},
+    jumpToBlock(bi){
+      if(fixed)return false;   // 固定版式无按块滚动
+      const frameDoc=frame?.contentDocument;
+      const target=frameDoc?frameDoc.querySelector('[data-epub-block="'+bi+'"]'):content.querySelector('[data-chapter="'+ci+'"][data-block="'+bi+'"]');
+      if(!target)return false;
+      scrollToNode(target);position();onPosition(ci,bi);
+      return true;
+    },
+    destroy(){signal.removeEventListener('abort',stop);destroy();}};
 }

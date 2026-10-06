@@ -66,6 +66,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     const bodies=fs.readFileSync(path.join(tmp,'model-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);assert.ok(bodies.some(b=>b.request.contents.some(c=>c.parts.some(p=>p.functionResponse?.parts?.[0].inlineData.mimeType==='image/jpeg'))));
     const messages=(await api('messages?session='+encodeURIComponent(await page.evaluate(()=>state.session)))).messages;assert.ok(!JSON.stringify(messages).includes('/9j/'));
     const reply=page.locator('.b-msg.ai').filter({hasText:'已读取 EPUB 书中插图'}).last();await reply.locator('.reference-source').click();await settled();assert.equal(await frame().locator('[data-epub-image="0"]').count(),1);
+    await page.locator('#readerClose').click();await page.waitForFunction(()=>document.querySelector('#referenceReader').hidden);   /* 浮窗在聊天气泡上层（z47）：先收起再操作回复按钮 */
     await reply.locator('.reply-append button').click();await page.waitForFunction(()=>noteToMarkdown().includes('&image=0'));await page.evaluate(()=>toolSaveNote(null,true));
     check('EPUB catalog is not an image dump; explicit image READ reaches Gemini and citations carry illustration identity');
     if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();

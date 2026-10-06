@@ -316,11 +316,18 @@ function gotoReaderHit(step,jump){
     node.scrollIntoView({block:'center'});
     return;
   }
-  /* EPUB 原样式 / PDF 原页：经哈希深链重开定位；搜索状态随重开保留 */
+  /* EPUB 原样式 / PDF 原页：优先原地跳转；哈希深链仅用于跨章/初定位。
+     旧实现只写 location.hash——同一 chapter 内连续命中时 hash 幂等不触发事件，
+     且每次重开 1-3 秒，用户看到"点下一处几次都没反应"。 */
   if(reader?.ref){
     $('#readerStatus').textContent='搜索命中：'+(reader.ref.kind==='pdf'?'第 '+(hit.chapter+1)+' 页（提取文字，原页无文字高亮）':'第 '+(hit.chapter+1)+' 章 · 第 '+(hit.block+1)+' 段');
+    if(reader.epubView&&reader.epubView.jumpToBlock&&reader.epubView.jumpToBlock(hit.block))return;
     readerSearchPreserve={id:reader.ref.id,query:readerSearchQuery,hits:readerHits,at:readerHitAt};
-    location.hash='reference='+reader.ref.id+'&chapter='+hit.chapter+'&block='+hit.block;
+    const targetHash='reference='+reader.ref.id+'&chapter='+hit.chapter+'&block='+hit.block;
+    if(location.hash==='#'+targetHash){
+      /* hash 相同不会触发 hashchange——手动重开（readerSearchPreserve 已保存，重开后恢复计数） */
+      openHashReference();
+    }else location.hash=targetHash;
   }
 }
 function restoreReaderSearch(refId){

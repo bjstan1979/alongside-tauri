@@ -18080,13 +18080,27 @@
     const stop = () => destroy();
     signal.addEventListener("abort", stop, { once: true });
     await show(image2);
-    return { position, start() {
-      ci = bi = 0;
-      show();
-    }, destroy() {
-      signal.removeEventListener("abort", stop);
-      destroy();
-    } };
+    return {
+      position,
+      start() {
+        ci = bi = 0;
+        show();
+      },
+      jumpToBlock(bi2) {
+        if (fixed) return false;
+        const frameDoc = frame?.contentDocument;
+        const target = frameDoc ? frameDoc.querySelector('[data-epub-block="' + bi2 + '"]') : content.querySelector('[data-chapter="' + ci + '"][data-block="' + bi2 + '"]');
+        if (!target) return false;
+        scrollToNode(target);
+        position();
+        onPosition(ci, bi2);
+        return true;
+      },
+      destroy() {
+        signal.removeEventListener("abort", stop);
+        destroy();
+      }
+    };
   }
   var make;
   var init_reference_epub = __esm({
@@ -18525,8 +18539,12 @@
     }
     if (reader?.ref) {
       $("#readerStatus").textContent = "\u641C\u7D22\u547D\u4E2D\uFF1A" + (reader.ref.kind === "pdf" ? "\u7B2C " + (hit.chapter + 1) + " \u9875\uFF08\u63D0\u53D6\u6587\u5B57\uFF0C\u539F\u9875\u65E0\u6587\u5B57\u9AD8\u4EAE\uFF09" : "\u7B2C " + (hit.chapter + 1) + " \u7AE0 \xB7 \u7B2C " + (hit.block + 1) + " \u6BB5");
+      if (reader.epubView && reader.epubView.jumpToBlock && reader.epubView.jumpToBlock(hit.block)) return;
       readerSearchPreserve = { id: reader.ref.id, query: readerSearchQuery, hits: readerHits, at: readerHitAt };
-      location.hash = "reference=" + reader.ref.id + "&chapter=" + hit.chapter + "&block=" + hit.block;
+      const targetHash = "reference=" + reader.ref.id + "&chapter=" + hit.chapter + "&block=" + hit.block;
+      if (location.hash === "#" + targetHash) {
+        openHashReference();
+      } else location.hash = targetHash;
     }
   }
   function restoreReaderSearch(refId) {
