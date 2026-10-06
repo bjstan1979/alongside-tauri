@@ -407,6 +407,10 @@ test('hitting the model-request cap fails loudly; explicit continue re-arms a fr
 test('tool-call cap is configurable per task and explicit continue re-arms it; ranges are validated',async t=>{
   let requests=0;const f=fixture(t,{generate:async()=>{requests++;return requests<3?calls('read_note'):final('完成');}});
   assert.equal((await f.create({max_rounds:25})).status,400);assert.equal((await f.create({max_tools:65})).status,400);
+  assert.equal((await f.create({budget_ms:1800001})).status,400,'超过30分钟应拒绝');
+  const survey=await f.create({budget_ms:1800000,max_rounds:24,max_tools:64});
+  assert.equal(survey.status,200,'调研档（30分钟/24轮/64工具）应可创建');
+  await f.api('POST','tasks/cancel',{id:survey.data.run_id});   // 隔离：调研档不占用后续 tick 的执行槽（cancel 按运行 ID）
   const a=await f.create({max_tools:1});await f.worker.tick();
   let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
   assert.equal(r.status,'failed');assert.match(r.error,/已达到1次工具调用上限/);
@@ -415,6 +419,8 @@ test('tool-call cap is configurable per task and explicit continue re-arms it; r
   const ok=await f.create({max_tools:32,max_rounds:24});await f.worker.tick();
   const task=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks.find(x=>x.id===ok.data.id);
   assert.equal(task.max_tools,32);assert.equal(task.max_rounds,24);
+  const surveyTask=(await f.api('GET','tasks?note_uid=alice-note')).data.tasks.find(x=>x.id===survey.data.id);
+  assert.equal(surveyTask.budget_ms,1800000);assert.equal(surveyTask.max_rounds,24);assert.equal(surveyTask.max_tools,64);
 });
 test('an expired paused execution is not turned into a fresh automatic run by catch-up policy',async t=>{
   let calls=0;const f=fixture(t,{generate:async()=>{calls++;throw new Error('lost');}}),a=await f.create({schedule:{kind:'once',missed:'catch_up'}});await f.worker.tick();await f.api('POST','tasks/pause',{id:a.data.id,expected_version:1});

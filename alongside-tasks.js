@@ -90,7 +90,7 @@ function reportDocument(title,markdown){
   }flush();
   return validateDocument({title,chapters:[{title,blocks:blocks.length?blocks:[{type:'p',text:markdown}]}]});
 }
-function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,now=Date.now,interval=2000,maxMs=600000,retryDelay=5000}){
+function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,now=Date.now,interval=2000,maxMs=1800000,retryDelay=5000}){
   const contextStore=createContextStore(db);
   const companion=createTaskSession({db,now});
   db.exec(`CREATE TABLE IF NOT EXISTS planned_tasks (
@@ -406,7 +406,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     if(execution_mode==='wake'&&!origin_session)bad('请先保存主会话。');
     if(b.created_by==='agent'&&(execution_mode==='wake'||notify)&&!companion.allowed(USER,b.note_uid))bad('用户尚未允许本篇由AI安排唤醒任务。请让用户在任务区开启。',403);
     const schedule=normalizeSchedule(b.schedule),budget_ms=b.budget_ms??600000,max_rounds=b.max_rounds??9,max_tools=b.max_tools??16,max_output_tokens=b.max_output_tokens??16384;
-    if(!Number.isInteger(budget_ms)||budget_ms<60000||budget_ms>600000||!Number.isInteger(max_rounds)||max_rounds<1||max_rounds>24||!Number.isInteger(max_tools)||max_tools<1||max_tools>64||!Number.isInteger(max_output_tokens)||max_output_tokens<512||max_output_tokens>16384)bad('执行预算无效。');
+    if(!Number.isInteger(budget_ms)||budget_ms<60000||budget_ms>1800000||!Number.isInteger(max_rounds)||max_rounds<1||max_rounds>24||!Number.isInteger(max_tools)||max_tools<1||max_tools>64||!Number.isInteger(max_output_tokens)||max_output_tokens<512||max_output_tokens>16384)bad('执行预算无效。');
     const parentId=previous?.parent_run_id||b.parent_run_id||null,parent=parentId?run(USER,parentId):null;
     if(parent&&(parent.note_uid!==b.note_uid||parent.status!=='completed'))bad('只能从这篇笔记已完成的成果继续研究。',404);
     if(parent&&!b.reference_ids.includes(parent.reference_id))bad('继续研究需保留所依据的成果资料。');
