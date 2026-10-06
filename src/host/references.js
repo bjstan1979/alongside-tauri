@@ -120,29 +120,6 @@ export async function uploadReferences(files){
   }catch(e){if(scope.current())$('#referenceStatus').textContent=e.message;showToast(e.message);}
   finally{uploading=false;}
 }
-export async function saveWebPageCapture(page){
-  if(uploading||!state.booted||state.switchingWorkspace)throw new Error('请等当前操作结束，再保存网页。');
-  if(!bridgeAvailable())throw new Error('保存网页需要连接本地工作区服务。');
-  if(!page || typeof page.title!=='string' || typeof page.url!=='string' || !Array.isArray(page.blocks))throw new Error('网页资料无效。');
-  const blocks=page.blocks.filter(b=>b && ['p','h1','h2','h3','h4','h5','h6','blockquote','li','pre'].includes(b.type) && typeof b.text==='string' && b.text.trim()).map(b=>({type:b.type,text:b.text.slice(0,12000)}));
-  if(!blocks.length)throw new Error('网页中没有可保存的文字。');
-  const scope=currentScope(),title=page.title.trim().slice(0,240)||'未命名网页';
-  const markdown=blocks.map(b=>({p:'',li:'- ',blockquote:'> ',pre:'',h1:'# ',h2:'## ',h3:'### ',h4:'#### ',h5:'##### ',h6:'###### '}[b.type]||'')+b.text).join('\n\n');
-  const blob=new Blob([markdown],{type:'text/markdown'});
-  if(blob.size>4*1024*1024)throw new Error('网页正文太长，无法保存。');
-  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('网页内容编码失败。'));reader.readAsDataURL(blob);});
-  if(!scope.current())throw new Error('笔记已切换，未保存网页。');
-  uploading=true;$('#referenceStatus').textContent=t('正在保存网页文字…');
-  try{
-    const sourceUrl=/^https?:\/\//i.test(page.url)?page.url:null;   /* 入库端同样白名单（服务端有兜底） */
-  const result=await post('/upload',{note_uid:scope.noteUid,name:title,kind:'webpage',mime:'text/markdown',data,document:{title,chapters:[{title,blocks}]},...(sourceUrl?{source_url:sourceUrl}:{})});
-    if(!scope.current())throw new Error('网页已保存到原来的书架，未带入当前书架。');
-    await refreshReferences();
-    $('#referenceStatus').textContent=t('网页已保存。发送消息时，相关内容才会交给模型。');
-    return result.reference;
-  }catch(error){if(scope.current())$('#referenceStatus').textContent=error.message;throw error;}
-  finally{uploading=false;}
-}
 export function hasPendingReferences(){return owner===state.bookshelfUid&&pendingIds.size>0;}
 export async function prepareReferenceSend(signal){
   if(uploading)throw new Error('资料还在整理，请稍后发送。');
@@ -473,10 +450,44 @@ export function bindReferences(){
   const input=$('#referenceFile');$('#attachBtn').addEventListener('click',()=>input.click());$('#referencesBtn').addEventListener('click',()=>document.dispatchEvent(new Event('alongside:open-materials')));
   input.addEventListener('change',()=>{uploadReferences([...input.files]);input.value='';});
   bInput.addEventListener('paste',e=>{const files=[...(e.clipboardData?.files||[])];if(files.length){e.preventDefault();uploadReferences(files);}});
+  /* 拖拽入库过滤（气泡与资料库面板同管道同口径）：WebLink 等工具把网页转成
+     md 落在「下载」目录后，直接拖进气泡或资料列表即可。只放行资料库支持的
+     格式——uploadReferences 遇不支持文件会整批中止，先筛掉避免半批入库。 */
+  const REFERENCE_DRAG_ACCEPT=/\.(?:md|markdown|docx|epub|pdf|zip)$/i;
+  const REFERENCE_DRAG_IMAGE=/^image\/(?:png|jpe?g|webp|gif)$/i;
+  const pickDroppable=files=>{
+    const ok=[],rejected=[];
+    for(const f of files)(REFERENCE_DRAG_ACCEPT.test(f.name)||REFERENCE_DRAG_IMAGE.test(f.type)?ok:rejected).push(f);
+    return {ok,rejected};
+  };
   const bubble=$('#bubble');bubble.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();bubble.classList.add('reference-drag');}});
   bubble.addEventListener('dragleave',()=>bubble.classList.remove('reference-drag'));
-  bubble.addEventListener('drop',e=>{bubble.classList.remove('reference-drag');if(e.dataTransfer?.files.length){e.preventDefault();uploadReferences([...e.dataTransfer.files]);}});
-  /* 手动刷新资料列表：外部入库（工具栏扩展直存）后由用户按需刷新，不做后台对账 */
+  bubble.addEventListener('drop',e=>{
+    bubble.classList.remove('reference-drag');
+    if(!e.dataTransfer?.files.length)return;
+    e.preventDefault();
+    const {ok,rejected}=pickDroppable([...e.dataTransfer.files]);
+    if(rejected.length)showToast(t('已跳过资料库不支持的文件：')+rejected.map(f=>f.name).join('、'));
+    if(ok.length)uploadReferences(ok);
+  });
+  const materialsView=$('#materialsListView');
+  if(materialsView){
+    materialsView.addEventListener('dragover',e=>{
+      if(!e.dataTransfer?.types.includes('Files'))return;
+      e.preventDefault();e.stopPropagation();
+      materialsView.classList.add('reference-drag');
+    });
+    materialsView.addEventListener('dragleave',e=>{if(e.target===materialsView)materialsView.classList.remove('reference-drag');});
+    materialsView.addEventListener('drop',e=>{
+      materialsView.classList.remove('reference-drag');
+      if(!e.dataTransfer?.files.length)return;
+      e.preventDefault();e.stopPropagation();
+      const {ok,rejected}=pickDroppable([...e.dataTransfer.files]);
+      if(rejected.length)showToast(t('已跳过资料库不支持的文件：')+rejected.map(f=>f.name).join('、'));
+      if(ok.length)uploadReferences(ok);
+    });
+  }
+  /* 手动刷新资料列表：外部工具入库（如经 WebLink 转 md 再拖入）后由用户按需刷新，不做后台对账 */
   const refreshBtn=$('#materialsRefresh');
   if(refreshBtn)refreshBtn.addEventListener('click',async()=>{
     if(refreshBtn.disabled)return;

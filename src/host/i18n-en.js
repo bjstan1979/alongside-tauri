@@ -427,6 +427,7 @@ export const EN = {
   "模型": "Model",
   "模型参数": "Model settings",
   "模型请求上限（含重试）": "Model request limit (retries included)",
+  "已跳过资料库不支持的文件：": "Skipped files not supported by the library: ",
   "模型默认": "Model default",
   "模板已填入，可自由修改后保存": "Template filled in; edit freely, then save",
   "正在准备授权…": "Preparing authorization…",

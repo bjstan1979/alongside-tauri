@@ -1138,6 +1138,7 @@
         "\u6A21\u578B": "Model",
         "\u6A21\u578B\u53C2\u6570": "Model settings",
         "\u6A21\u578B\u8BF7\u6C42\u4E0A\u9650\uFF08\u542B\u91CD\u8BD5\uFF09": "Model request limit (retries included)",
+        "\u5DF2\u8DF3\u8FC7\u8D44\u6599\u5E93\u4E0D\u652F\u6301\u7684\u6587\u4EF6\uFF1A": "Skipped files not supported by the library: ",
         "\u6A21\u578B\u9ED8\u8BA4": "Model default",
         "\u6A21\u677F\u5DF2\u586B\u5165\uFF0C\u53EF\u81EA\u7531\u4FEE\u6539\u540E\u4FDD\u5B58": "Template filled in; edit freely, then save",
         "\u6B63\u5728\u51C6\u5907\u6388\u6743\u2026": "Preparing authorization\u2026",
@@ -18723,6 +18724,13 @@
         uploadReferences(files);
       }
     });
+    const REFERENCE_DRAG_ACCEPT = /\.(?:md|markdown|docx|epub|pdf|zip)$/i;
+    const REFERENCE_DRAG_IMAGE = /^image\/(?:png|jpe?g|webp|gif)$/i;
+    const pickDroppable = (files) => {
+      const ok = [], rejected = [];
+      for (const f of files) (REFERENCE_DRAG_ACCEPT.test(f.name) || REFERENCE_DRAG_IMAGE.test(f.type) ? ok : rejected).push(f);
+      return { ok, rejected };
+    };
     const bubble2 = $("#bubble");
     bubble2.addEventListener("dragover", (e) => {
       if (e.dataTransfer?.types.includes("Files")) {
@@ -18733,11 +18741,33 @@
     bubble2.addEventListener("dragleave", () => bubble2.classList.remove("reference-drag"));
     bubble2.addEventListener("drop", (e) => {
       bubble2.classList.remove("reference-drag");
-      if (e.dataTransfer?.files.length) {
-        e.preventDefault();
-        uploadReferences([...e.dataTransfer.files]);
-      }
+      if (!e.dataTransfer?.files.length) return;
+      e.preventDefault();
+      const { ok, rejected } = pickDroppable([...e.dataTransfer.files]);
+      if (rejected.length) showToast(t("\u5DF2\u8DF3\u8FC7\u8D44\u6599\u5E93\u4E0D\u652F\u6301\u7684\u6587\u4EF6\uFF1A") + rejected.map((f) => f.name).join("\u3001"));
+      if (ok.length) uploadReferences(ok);
     });
+    const materialsView = $("#materialsListView");
+    if (materialsView) {
+      materialsView.addEventListener("dragover", (e) => {
+        if (!e.dataTransfer?.types.includes("Files")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        materialsView.classList.add("reference-drag");
+      });
+      materialsView.addEventListener("dragleave", (e) => {
+        if (e.target === materialsView) materialsView.classList.remove("reference-drag");
+      });
+      materialsView.addEventListener("drop", (e) => {
+        materialsView.classList.remove("reference-drag");
+        if (!e.dataTransfer?.files.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const { ok, rejected } = pickDroppable([...e.dataTransfer.files]);
+        if (rejected.length) showToast(t("\u5DF2\u8DF3\u8FC7\u8D44\u6599\u5E93\u4E0D\u652F\u6301\u7684\u6587\u4EF6\uFF1A") + rejected.map((f) => f.name).join("\u3001"));
+        if (ok.length) uploadReferences(ok);
+      });
+    }
     const refreshBtn = $("#materialsRefresh");
     if (refreshBtn) refreshBtn.addEventListener("click", async () => {
       if (refreshBtn.disabled) return;
