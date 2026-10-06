@@ -5020,12 +5020,20 @@ body.bookshelf-open.bookshelf-chat-open .orb {
 .reference-reader.dragged {
   transform: none;
 }
-.reader-drag {
-  min-width: 0;
+.reader-head {
   cursor: grab;
 }
-.reader-drag:active {
+.reader-head:active {
   cursor: grabbing;
+}
+.reader-head button {
+  cursor: pointer;
+}
+.reader-head select {
+  cursor: pointer;
+}
+.reader-drag {
+  min-width: 0;
 }
 .reader-close {
   border: 0;

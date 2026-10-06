@@ -85,8 +85,12 @@
 /* 阅读器是 body 顶层浮窗，不再搬进 #materialsPanel（materials.js 的 appendChild 移除）；
    拖动由 JS 写 left/top（像素），transform 只负责默认居中——拖动时置 none 防偏移叠加 */
 .reference-reader.dragged{ transform:none; }
-.reader-drag{ min-width:0; cursor:grab; }
-.reader-drag:active{ cursor:grabbing; }
+/* 拖拽区=整条头部：默认 grab（手形），按钮处恢复 pointer——空白区才是主拖拽面 */
+.reader-head{ cursor:grab; }
+.reader-head:active{ cursor:grabbing; }
+.reader-head button{ cursor:pointer; }
+.reader-head select{ cursor:pointer; }
+.reader-drag{ min-width:0; }
 .reader-close{ border:0; background:transparent; color:var(--ink-3); font:20px/1 var(--font); width:32px; height:32px; border-radius:6px; cursor:pointer; flex-shrink:0; }
 .reader-close:hover{ background:var(--accent-soft); color:var(--accent); }
 @media(max-width:900px){
