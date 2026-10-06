@@ -461,7 +461,7 @@
   }
   async function deliver(who, session) {
     const results = /* @__PURE__ */ new Map();
-    const pendingOwner = [...new Map([...volatile])].filter(([, e]) => e.user == null);
+    const pendingOwner = [...entries(null)].filter(([, e]) => e.user == null);
     for (const [k, e] of pendingOwner) {
       e.user = who.user;
       try {
@@ -524,7 +524,7 @@
         throw Error("\u8BBF\u95EE\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u6D88\u606F\u4FDD\u7559\u5F85\u540C\u6B65\u3002");
       }
       item.user = who.user;
-      try {
+      if (localStorage.getItem(key) != null) try {
         localStorage.setItem(key, JSON.stringify(item));
       } catch {
       }
@@ -731,6 +731,7 @@
         "\u8BED\u97F3\u6A21\u578B\u6B63\u5728\u4E0B\u8F7D\uFF0C\u5B8C\u6210\u540E\u70B9\u9EA6\u514B\u98CE\u91CD\u8BD5": "Speech model is downloading. Tap the microphone again once it's ready.",
         "\u8BED\u97F3\u6A21\u578B\u5C31\u7EEA\uFF0C\u73B0\u5728\u53EF\u4EE5\u6309\u4F4F\u8BF4\u8BDD\u4E86": "Speech model ready \u2014 hold to talk now.",
         "\u8BED\u97F3\u6A21\u578B\u4E0B\u8F7D\u5931\u8D25\uFF1A": "Speech model download failed: ",
+        "\u8BED\u97F3\u6A21\u578B\u9700\u8981\u8BBE\u5907\u6240\u6709\u8005\u5148\u4E0B\u8F7D\u4E00\u6B21\uFF1A\u8BF7\u8BA9\u8BBE\u5907\u6240\u6709\u8005\u767B\u5F55\u540E\u70B9\u4E00\u6B21\u9EA6\u514B\u98CE\u3002": "The speech model must be downloaded once by the device owner: sign in as the owner, then tap the microphone.",
         "\u6CA1\u6709\u542C\u6E05\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F": "Didn't catch that. Try again?",
         "\u5DF2\u53D6\u6D88\u672C\u6B21\u8BED\u97F3": "Voice input cancelled.",
         "\u8BED\u97F3\u72B6\u6001\u67E5\u8BE2\u5931\u8D25\uFF1AHTTP ": "Voice status check failed: HTTP ",
@@ -9826,12 +9827,14 @@
     let chapter = { title: name50, blocks: [] }, paragraph2 = [], code3 = null;
     const MD_AUTO_CHAPTER_CHARS = 2e4;
     const chapterChars = () => chapter.blocks.reduce((n, b) => n + b.text.length, 0);
+    const splitCounts = /* @__PURE__ */ new Map();
     const maybeSplitChapter = () => {
-      if (MD_AUTO_CHAPTER_CHARS <= 0) return;
       if (chapterChars() >= MD_AUTO_CHAPTER_CHARS) {
         const base2 = String(chapter.title || name50).replace(/（续 \d+）$/, "");
         chapters.push(chapter);
-        chapter = { title: base2 + "\uFF08\u7EED " + (chapters.length + 1) + "\uFF09", blocks: [] };
+        const n = (splitCounts.get(base2) || 0) + 1;
+        splitCounts.set(base2, n);
+        chapter = { title: base2 + "\uFF08\u7EED " + n + "\uFF09", blocks: [] };
       }
     };
     const flush = () => {
@@ -21936,7 +21939,8 @@ ${md2}
                     requestId: state.activeRequest,
                     agentSig: blocksSignature(),
                     beforeSig,
-                    summary: args.reply || "\u5DF2\u4FEE\u6539"
+                    summary: args.reply || "\u5DF2\u4FEE\u6539",
+                    tool: "edit_workspace"
                   });
                 }
                 showToast(args.reply || "\u5DF2\u4FEE\u6539");
@@ -22222,9 +22226,11 @@ ${md2}
           },
           async run(args) {
             if (!window.pmView) return { ok: false, tool: "insert_audio", error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" };
-            if (activeProposal) return { ok: false, tool: "insert_audio", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u63D2\u5165\u8BED\u97F3\u3002" };
+            const scope = workspaceScope.capture({ document: false }), who = bridgeToken();
+            const stillHere = () => scope.current() && who === bridgeToken();
             try {
               const res = await apiFetch("/api/skills/command-audio?" + new URLSearchParams({ token: bridgeToken(), note_uid: state.noteUid, id: String(args.run_id || ""), name: String(args.name || "") }));
+              if (!stillHere()) return { ok: false, tool: "insert_audio", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u8BED\u97F3\u672A\u63D2\u5165\u3002" };
               if (!res.ok) {
                 let msg = "\u97F3\u9891\u8BFB\u53D6\u5931\u8D25";
                 try {
@@ -22234,6 +22240,7 @@ ${md2}
                 return { ok: false, tool: "insert_audio", error: msg + "\uFF1B\u8BF7\u786E\u8BA4 run_id \u4E0E audio \u6587\u4EF6\u540D\u6765\u81EA\u540C\u4E00\u6B21\u8FD0\u884C\u3002" };
               }
               const buf = await res.arrayBuffer();
+              if (!stillHere()) return { ok: false, tool: "insert_audio", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u8BED\u97F3\u672A\u63D2\u5165\u3002" };
               if (!buf.byteLength) return { ok: false, tool: "insert_audio", error: "\u97F3\u9891\u5185\u5BB9\u4E3A\u7A7A" };
               const ext = (String(args.name).split(".").pop() || "mp3").toLowerCase();
               const mime = { wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", m4a: "audio/mp4", flac: "audio/flac", aac: "audio/aac", opus: "audio/opus", webm: "audio/webm" }[ext] || "audio/mpeg";
@@ -22250,6 +22257,7 @@ ${md2}
                 }
               }
               if (!url) return { ok: false, tool: "insert_audio", error: "\u8BED\u97F3\u5165\u5E93\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5" };
+              if (!stillHere()) return { ok: false, tool: "insert_audio", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u8BED\u97F3\u672A\u63D2\u5165\u3002" };
               if (proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
               const snapshotBefore = workspaceHTML();
               const preTop = window.__alongsideBN.getDocument();
@@ -22276,7 +22284,8 @@ ${md2}
                   requestId: state.activeRequest,
                   agentSig: blocksSignature(),
                   beforeSig: blocksSignature(preTop, true),
-                  summary: args.caption ? "\u63D2\u5165\u8BED\u97F3\uFF1A" + args.caption : "\u63D2\u5165\u8BED\u97F3"
+                  summary: args.caption ? "\u63D2\u5165\u8BED\u97F3\uFF1A" + args.caption : "\u63D2\u5165\u8BED\u97F3",
+                  tool: "insert_audio"
                 });
               }
               updateWatch();
@@ -22495,7 +22504,8 @@ ${d.content || ""}` };
                     requestId: state.activeRequest,
                     agentSig: blocksSignature(),
                     beforeSig: blocksSignature(preTop, true),
-                    summary: "\u63D2\u5165\u56FE\u7247"
+                    summary: "\u63D2\u5165\u56FE\u7247",
+                    tool: "insert_image"
                   });
                 }
                 updateWatch();
@@ -22556,7 +22566,7 @@ ${d.content || ""}` };
       const entry = TOOL_REGISTRY[name50];
       if (!entry) return { ok: false, tool: name50, error: "\u4E0D\u652F\u6301\u8FD9\u4E2A\u5DE5\u5177" };
       const result = await entry.run(args);
-      if (DOC_TOOLS.has(name50) && result && result.ok !== false && !(name50 === "edit_workspace" && proposalModeOn())) {
+      if (DOC_TOOLS.has(name50) && result && result.ok !== false && !(PROPOSAL_TOOLS.has(name50) && proposalModeOn())) {
         await writeRevision({
           origin: "agent",
           tool_name: name50,
@@ -22614,14 +22624,14 @@ ${d.content || ""}` };
       toolHistory: []
     };
     ctx.signal?.throwIfAborted();
+    const normalizeToolCalls = (list2) => list2.map((tc) => ({
+      id: tc.id || newId("call"),
+      type: "function",
+      function: { name: tc.function?.name || "unknown", arguments: tc.function?.arguments || "{}" },
+      ...tc.extra_content?.google ? { extra_content: { google: tc.extra_content.google } } : {}
+    }));
     if (toolCalls.length > TOOL_RUN_LIMITS.tools) {
-      const normalized0 = toolCalls.map((tc) => ({
-        id: tc.id || newId("call"),
-        type: "function",
-        function: { name: tc.function?.name || "unknown", arguments: tc.function?.arguments || "{}" },
-        ...tc.extra_content?.google ? { extra_content: { google: tc.extra_content.google } } : {}
-      }));
-      const overRow = await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: ctx.assistantText || "", tool_calls: normalized0, meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
+      const overRow = await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: ctx.assistantText || "", tool_calls: normalizeToolCalls(toolCalls), meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
       await settleToolCallsStatus(null, "paused", overRow);
       addAIMsg({ body: "\u6A21\u578B\u4E00\u6B21\u8BF7\u6C42\u4E86\u8FC7\u591A\u5DE5\u5177\uFF08" + toolCalls.length + " \u4E2A\uFF0C\u5355\u6279\u4E0A\u9650 " + TOOL_RUN_LIMITS.tools + "\uFF09\uFF0C\u5C1A\u672A\u6267\u884C\u8FD9\u6279\u64CD\u4F5C\u3002\u8BF7\u8BA9\u5B83\u5206\u6B65\u9AA4\u5904\u7406\u3002", meta: { kind: "tool_pause", ok: false } });
       return;
@@ -22634,12 +22644,7 @@ ${d.content || ""}` };
     }
     budget.rounds++;
     budget.tools += toolCalls.length;
-    const normalized = toolCalls.map((tc) => ({
-      id: tc.id || newId("call"),
-      type: "function",
-      function: { name: tc.function?.name || "unknown", arguments: tc.function?.arguments || "{}" },
-      ...tc.extra_content?.google ? { extra_content: { google: tc.extra_content.google } } : {}
-    }));
+    const normalized = normalizeToolCalls(toolCalls);
     const pendingRow = await logExchange("assistant", { session: ctx.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: ctx.assistantText || "", tool_calls: normalized, meta: { kind: "tool_calls", reasoning: ctx.reasoning }, status: "pending" });
     ctx.pendingRow = pendingRow;
     const results = [];
@@ -22810,7 +22815,7 @@ ${d.content || ""}` };
     await finalMessage._sourcePromise;
     await settleToolCallsStatus(ctx, "complete");
   }
-  var DOC_TOOLS, DISCUSSION_TOOLS;
+  var DOC_TOOLS, PROPOSAL_TOOLS, DISCUSSION_TOOLS;
   var init_tool_runner = __esm({
     "src/host/tool-runner.js"() {
       init_bridge();
@@ -22832,6 +22837,7 @@ ${d.content || ""}` };
       init_tools();
       init_workspace();
       DOC_TOOLS = /* @__PURE__ */ new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
+      PROPOSAL_TOOLS = /* @__PURE__ */ new Set(["edit_workspace", "insert_image", "insert_audio"]);
       DISCUSSION_TOOLS = /* @__PURE__ */ new Set(["get_current_time", "list_command_tools", "command_status", "recall_command_runs", "list_skills", "read_skill", "check_skill", "skill_command_status", "recall_skill_runs", "recall_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get executeToolCall() {
@@ -26057,10 +26063,10 @@ ${d.content || ""}` };
     } catch (e) {
     }
   }
-  function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId }) {
+  function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId, tool }) {
     if (activeProposal) confirmProposal("applied_by_new");
     clearTimeout(dbSaveTimer);
-    const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
+    const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, tool, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
     activeProposal = p;
     setEditGuard(p);
     showProposalBar(p);
@@ -26087,7 +26093,7 @@ ${d.content || ""}` };
     const keptReason = reason === "timeout" ? "\uFF08\u63D0\u6848\u8D85\u65F6\u4FDD\u7559\uFF09" : reason === "applied_by_new" ? "\uFF08\u88AB\u65B0\u4FEE\u6539\u66FF\u4EE3\u65F6\u4FDD\u7559\uFF09" : reason === "superseded" ? "\uFF08\u5168\u91CF\u66FF\u6362\u524D\u4FDD\u7559\uFF09" : "";
     const recorded = writeRevision({
       origin: "agent",
-      tool_name: "edit_workspace",
+      tool_name: p.tool || "edit_workspace",
       summary: String(p.summary || "\u5E94\u7528\u4FEE\u6539").split("\n")[0].slice(0, 110) + keptReason,
       turn_id: p.turnId,
       request_id: p.requestId

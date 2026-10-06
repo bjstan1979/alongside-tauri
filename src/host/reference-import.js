@@ -75,7 +75,10 @@ export function markdownDocument(text,name){
      保证一章一读（2026-10-01 jianghumao.md 7K 字被 20 段一勺切 7 次才读完） */
   const MD_AUTO_CHAPTER_CHARS=20000;
   const chapterChars=()=>chapter.blocks.reduce((n,b)=>n+b.text.length,0);
-  const maybeSplitChapter=()=>{ if(MD_AUTO_CHAPTER_CHARS<=0)return; if(chapterChars()>=MD_AUTO_CHAPTER_CHARS){const base=String(chapter.title||name).replace(/（续 \d+）$/,'');chapters.push(chapter);chapter={title:base+'（续 '+(chapters.length+1)+'）',blocks:[]};} };
+  /* OCR：续号按基础标题各自计（全局 chapters.length 会在含 h1/h2 的文档里
+     把后文第一次分章标成「续 4」这类误导 TOC 的序号） */
+  const splitCounts=new Map();
+  const maybeSplitChapter=()=>{ if(chapterChars()>=MD_AUTO_CHAPTER_CHARS){const base=String(chapter.title||name).replace(/（续 \d+）$/,'');chapters.push(chapter);const n=(splitCounts.get(base)||0)+1;splitCounts.set(base,n);chapter={title:base+'（续 '+n+'）',blocks:[]};} };
   const flush=()=>{chapter.blocks.push(...blocksFrom('p',paragraph.join('\n')));paragraph=[];maybeSplitChapter();};
   for(const line of text.replace(/^\uFEFF/,'').split(/\r?\n/)){
     const fence=/^\s*(`{3,}|~{3,})(.*)$/.exec(line);

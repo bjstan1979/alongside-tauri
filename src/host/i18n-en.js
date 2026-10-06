@@ -19,6 +19,7 @@ export const EN = {
   "语音模型正在下载，完成后点麦克风重试": "Speech model is downloading. Tap the microphone again once it's ready.",
   "语音模型就绪，现在可以按住说话了": "Speech model ready — hold to talk now.",
   "语音模型下载失败：": "Speech model download failed: ",
+  "语音模型需要设备所有者先下载一次：请让设备所有者登录后点一次麦克风。": "The speech model must be downloaded once by the device owner: sign in as the owner, then tap the microphone.",
   "没有听清，再试一次？": "Didn't catch that. Try again?",
   "已取消本次语音": "Voice input cancelled.",
   "语音状态查询失败：HTTP ": "Voice status check failed: HTTP ",

@@ -341,7 +341,10 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
         environment(r.runtime,uid).then(env=>{
           const file=path.join(env.workspace,name);
           fs.stat(file,(e1,st)=>{
-            if(e1||!st.size||st.size>100*1024*1024)return resolve(null);
+            /* OCR：入账走 {buf,mime} 契约需整读进内存，100MB 上限对语音旁白
+               过宽——并发取多段大音频时内存尖峰明显。入账路径收紧到 25MB，
+               超限 resolve(null) → 上层报「音频文件不存在或已过期」（409）。 */
+            if(e1||!st.size||st.size>25*1024*1024)return resolve(null);
             fs.readFile(file,(e2,buf)=>resolve(e2?null:{buf,mime:AUDIO_MIME[ext]}));
           });
         }).catch(()=>resolve(null));

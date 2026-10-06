@@ -795,7 +795,9 @@ const api = {
         .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")              /* 链接 */
         .replace(/(^|\s)(#{1,6})\s+/g, "$1")                     /* 标题前缀 */
         .replace(/\*\*([^*]+)\*\*/g, "$1")                       /* 加粗 */
-        .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "$1")             /* 斜体 */
+        /* OCR：不用 lookbehind（ES2018，旧 Safari 上是整包解析错误）——
+           捕获前一字符吞掉斜体开标记，非首字符时回填 */
+        .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, (m,p1,p2)=>p1+p2)        /* 斜体 */
         .replace(/`([^`]*)`/g, "$1")                              /* 行内码 */
         .replace(/^>\s?/gm, "");                                   /* 引用 */
       const frag = strip(paraText).slice(0, 24);
@@ -1451,8 +1453,18 @@ function withHighlightHTML(md){
      URL 路径段含 ==abc==（夹层无 =）时会命中 href 属性注入 span 双引号破坏链接
      （查询参数 ?a=b==c 因字符类排除 = 不受影响）。改在 markdown 源文本阶段把
      合法高亮换成不可碰撞 token，序列化后仅替换 token——URL/代码段天然安全。 */
-  const tokens=[];const stash=(full,text,color)=>{
-    const id='\u0000HL'+tokens.length+'\u0000';tokens.push(color?'<span style="background-color: '+color+'">'+text+'</span>':'<span style="background-color: yellow">'+text+'</span>');return id;
+  const tokens=[];
+  /* OCR：占位体先过一遍行内 markdown 渲染（marked 管线同款转义）——否则
+     ==**加粗**==、==[链接](url)==、==`码`== 内嵌语法以字面量入高亮（旧序列化后
+     替换路径虽不高亮但至少渲染了内嵌格式，此处修复两全），实体也回归标准转义。 */
+  const inlineHTML=t=>{
+    let h=markdownToHTML(t).trim();
+    const m=/^<p>([\s\S]*)<\/p>$/.exec(h);
+    return (m?m[1]:h)||t;
+  };
+  const stash=(full,text,color)=>{
+    const id='\u0000HL'+tokens.length+'\u0000';
+    tokens.push('<span style="background-color: '+(color||'yellow')+'">'+inlineHTML(text)+'</span>');return id;
   };
   const pre=String(md)
     .replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g,(m,t,c)=>stash(m,t,c))

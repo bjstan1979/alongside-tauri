@@ -155,6 +155,7 @@ const TOOL_REGISTRY = {
               agentSig: blocksSignature(),
               beforeSig,
               summary: args.reply || "已修改",
+              tool: "edit_workspace",
             });
           }
           showToast(args.reply || "已修改");
@@ -437,13 +438,18 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       if(!window.pmView) return { ok:false, tool:"insert_audio", error:"编辑器未初始化" };
-      if(activeProposal) return { ok:false, tool:"insert_audio", error:"请先应用或撤销当前修改，再插入语音。" };
+      /* OCR：不设 activeProposal 入口早退——与 insert_image 同语义：审阅模式下
+         同批 edit_workspace → insert_audio 先转正旧提案再继续，而不是报错中断。 */
+      const scope=workspaceScope.capture({document:false}),who=bridgeToken();
+      const stillHere=()=>scope.current()&&who===bridgeToken();
       try{
         /* 1) 从运行登记里取音频字节（同命令音频播放的鉴权路径） */
         const res=await apiFetch('/api/skills/command-audio?'+new URLSearchParams({token:bridgeToken(),note_uid:state.noteUid,id:String(args.run_id||''),name:String(args.name||'')}));
+        if(!stillHere())return { ok:false, tool:"insert_audio", error:"工作区已切换，语音未插入。" };
         /* OCR#33：先判 ok 再读体——成功路径不必 clone 出第二份多 MB 音频缓冲 */
         if(!res.ok){ let msg='音频读取失败'; try{ msg=(await res.json()).error||msg; }catch{} return { ok:false, tool:'insert_audio', error:msg+'；请确认 run_id 与 audio 文件名来自同一次运行。' }; }
         const buf=await res.arrayBuffer();
+        if(!stillHere())return { ok:false, tool:"insert_audio", error:"工作区已切换，语音未插入。" };
         if(!buf.byteLength) return { ok:false, tool:"insert_audio", error:"音频内容为空" };
         /* 2) 入库为可长期播放的媒体（同图片管道），避免工作区文件被清理后失声 */
         const ext=(String(args.name).split('.').pop()||'mp3').toLowerCase();
@@ -453,6 +459,7 @@ const TOOL_REGISTRY = {
           const up=await apiFetch('/api/upload_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl:'data:'+mime+';base64,'+btoa(bin)})});
           if(up.ok){ const u=await up.json(); if(u&&u.url) url=u.url; } }
         if(!url) return { ok:false, tool:"insert_audio", error:"语音入库失败，请重试" };
+        if(!stillHere())return { ok:false, tool:"insert_audio", error:"工作区已切换，语音未插入。" };
         /* 3) 定位并插入 BN audio 块（文末或锚点段后） */
         /* 审阅模式下旧提案的编辑守卫仍在：不先转正解除，插入 media 块的
            transaction 会被守卫静默拒绝（BN insertBlocks 不抛错），工具照样
@@ -484,6 +491,7 @@ const TOOL_REGISTRY = {
             agentSig: blocksSignature(),
             beforeSig: blocksSignature(preTop, true),
             summary: args.caption ? "插入语音："+args.caption : "插入语音",
+            tool: "insert_audio",
           });
         }
         updateWatch();
@@ -683,6 +691,7 @@ const TOOL_REGISTRY = {
               agentSig: blocksSignature(),
               beforeSig: blocksSignature(preTop, true),
               summary: "插入图片",
+              tool: "insert_image",
             });
           }
           updateWatch();

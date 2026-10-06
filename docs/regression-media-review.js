@@ -58,6 +58,12 @@ const WAV=(()=>{const rate=8000,n=Math.floor(rate*0.3),data=Buffer.alloc(n*2);
     const inEditor=await page.evaluate(()=>window.__alongsideBN.getDocument().some(b=>b.type==='audio'));
     assert.ok(inEditor,'工作区应已呈现音频块（提案预览态）');
     assert.ok(!audioBefore,'应用前不得落盘');
+    /* OCR：审阅模式提案流工具不得即时写修订账（旧实现 insert_audio/insert_image
+       在此即写 → 撤销后残留幽灵修订） */
+    const revsAfterStage=(await api('note-revisions?note_uid='+uid+'&limit=50')).data?.revisions
+      ??(await api('note-revisions?note_uid='+uid+'&limit=50')).revisions??[];
+    const stagedAgent=revsAfterStage.filter(r=>r.origin==='agent'&&r.tool_name==='insert_audio');
+    assert.equal(stagedAgent.length,0,'预览态不得先入账 insert_audio 修订：'+JSON.stringify(stagedAgent.map(r=>r.summary)).slice(0,150));
 
     /* B：用户点应用 → 自动入账，可播放 */
     await page.locator('#proposalBar .pb-apply').click();
@@ -67,6 +73,12 @@ const WAV=(()=>{const rate=8000,n=Math.floor(rate*0.3),data=Buffer.alloc(n*2);
     assert.ok(docNow&&JSON.stringify(docNow).includes('"type":"audio"'),'应用后库内应含 audio 块');
     const dur=await page.evaluate(()=>new Promise(res=>{const a=document.querySelector('audio');if(!a)return res(NaN);if(a.readyState>=1)res(a.duration);else a.addEventListener('loadedmetadata',()=>res(a.duration),{once:true});setTimeout(()=>res(NaN),5000);}));
     assert.ok(Number.isFinite(dur)&&dur>0,'应用后音频可播：'+dur);
+    /* OCR：应用后恰好一条修订，且工具名是 insert_audio（不再误标 edit_workspace） */
+    const revsApplied=(await api('note-revisions?note_uid='+uid+'&limit=50')).data?.revisions
+      ??(await api('note-revisions?note_uid='+uid+'&limit=50')).revisions??[];
+    const audioRevs=revsApplied.filter(r=>r.origin==='agent'&&r.tool_name==='insert_audio');
+    assert.equal(audioRevs.length,1,'应用后应恰好一条 insert_audio 修订：'+JSON.stringify(revsApplied.filter(r=>r.origin==='agent').map(r=>r.tool_name+':'+r.summary)).slice(0,200));
+    assert.ok(!revsApplied.some(r=>r.origin==='agent'&&r.tool_name==='edit_workspace'),'提案应用不得误标为 edit_workspace');
 
     /* C：insert_image 同一契约 */
     const img=await page.evaluate(async()=>{const r=await executeToolCall({function:{name:'insert_image',arguments:JSON.stringify({prompt:'一张测试图',anchor_text:'图放这里。'})}});return r;});
@@ -80,6 +92,10 @@ const WAV=(()=>{const rate=8000,n=Math.floor(rate*0.3),data=Buffer.alloc(n*2);
     let imgInDb=false;
     try{const d=JSON.parse(note.pages?.find?.(p=>p.page_id===note.current_page_id)?.content_json||note.content_json||'null');imgInDb=!!d&&JSON.stringify(d).includes('/images/')===true&&JSON.stringify(d).includes('"type":"image"');}catch{}
     assert.ok(!imgInDb,'撤销后不得落盘');
+    /* OCR：撤销不得新增修订（幽灵行）——insert_image 撤销后 agent 修订数不增 */
+    const revsUndo=(await api('note-revisions?note_uid='+uid+'&limit=50')).data?.revisions
+      ??(await api('note-revisions?note_uid='+uid+'&limit=50')).revisions??[];
+    assert.ok(!revsUndo.some(r=>r.origin==='agent'&&r.tool_name==='insert_image'),'撤销后不得残留 insert_image 幽灵修订：'+JSON.stringify(revsUndo.filter(r=>r.tool_name==='insert_image').map(r=>r.summary)).slice(0,150));
 
     /* D：直接模式不受影响（插入即落盘，无提案条） */
     const ins2=await page.evaluate(async({runId})=>{

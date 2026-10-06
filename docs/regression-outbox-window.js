@@ -51,8 +51,36 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     /* 3) 服务端确实收到 */
     const hist=await api('messages?display=1&session='+encodeURIComponent(session));
     assert.ok((hist.messages||[]).some(m=>m.text==='关键助手回复-不可丢失'),'服务端应收到该消息');
+    /* 4) OCR：关页后重开——volatile 已空、仅存于 localStorage 的 user:null 占位项
+       也必须被新身份 flush 接管（旧实现 pendingOwner 只扫 volatile，重启后永久搁浅）。
+       identity 有进程内缓存，先阻断路由再冷启动 reload 才真正走网络；入队后再
+       reload 一次清空内存态，占位项就仅存于 localStorage。 */
+    identityBlocked=true;
+    await page.route('**/api/messages/identity',async route=>{if(identityBlocked)await route.fulfill({status:503,body:'{"error":"down"}',contentType:'application/json'});else route.continue();});
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+    const stranded=await page.evaluate(async({session})=>{
+      await queueMessage({session,role:'user',text:'重启后不可搁浅的用户消息',meta:{kind:'note'}});
+      return Object.keys(localStorage).filter(k=>k.startsWith('alongside.message-outbox.v1.')).length;
+    },{session});
+    assert.equal(stranded,1,'阻断期应恰有一条滞留: '+stranded);
+    identityBlocked=false;
+    await page.unroute('**/api/messages/identity');
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);   // 内存 volatile 清零，占位项仅存于 localStorage
+    /* 交付可能由启动自动 flush 或手动触发——旧实现两者都永远投不出去，
+       这里只认结果：队列排空且服务端收到 */
+    const drained=await page.evaluate(async()=>{
+      for(let i=0;i<40;i++){
+        if(!Object.keys(localStorage).some(k=>k.startsWith('alongside.message-outbox.v1.')))return true;
+        await new Promise(r=>setTimeout(r,100));
+      }
+      try{await flushMessages();}catch{}
+      return !Object.keys(localStorage).some(k=>k.startsWith('alongside.message-outbox.v1.'));
+    });
+    assert.ok(drained,'重启后占位项应被接管投出（旧实现永久搁浅）');
+    const hist2=await api('messages?display=1&session='+encodeURIComponent(session));
+    assert.ok((hist2.messages||[]).some(m=>m.text==='重启后不可搁浅的用户消息'),'重启后占位项应投出而非永久搁浅');
     assert.deepEqual(errors,[],'页面无脚本错误');
-    console.log('PASS: outbox 丢消息窗口——identity 失败时先入队，恢复后投出且服务端收到；evidence: '+tmp);
+    console.log('PASS: outbox 丢消息窗口——identity 失败时先入队，恢复后投出且服务端收到；重启后 localStorage 占位项也被接管；evidence: '+tmp);
   }finally{
     await browser?.close();child?.kill();
     try{fs.rmSync(tmp,{recursive:true,force:true});}catch(e){}

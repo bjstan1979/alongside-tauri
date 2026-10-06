@@ -25,8 +25,12 @@ function serialize(fn){const next=chain.then(fn,fn);chain=next.catch(()=>{});ret
 async function deliver(who,session){
   const results=new Map();
   /* 身份占位项（P2-5 先入队后确认）：此刻身份已确认，补全 user 再投递。
-     令牌已变的老占位项不投不删，等新身份 flush 时自然接管（user 过滤按新身份）。 */
-  const pendingOwner=[...new Map([...volatile])].filter(([,e])=>e.user==null);
+     令牌已变的老占位项不投不删，等新身份 flush 时自然接管（user 过滤按新身份）。
+     OCR：接管必须同时扫 localStorage——身份确认持续失败后用户关页，重开时
+     volatile 已空，仅存于 localStorage 的 user:null 条目若不接管将永久搁浅
+     （entries 过滤 user===who.user 投不到、pendingOwner 只扫 volatile 也补不到），
+     且 entries(user) 为空会让 notice(null) 清掉错误横幅，用户无从得知。 */
+  const pendingOwner=[...entries(null)].filter(([,e])=>e.user==null);
   for(const [k,e] of pendingOwner){e.user=who.user;try{localStorage.setItem(k,JSON.stringify(e));}catch{}}
   for(const [key,item] of entries(who.user,session)){
     if(bridgeToken()!==who.token)throw Error('访问身份已变化，未发送待同步对话。');
@@ -70,7 +74,11 @@ export function queueMessage(body){
       throw Error('访问身份已变化，消息保留待同步。');
     }
     item.user=who.user;
-    try{localStorage.setItem(key,JSON.stringify(item));}catch{}
+    /* OCR：已交付的条目可能被链上更早的 deliver() 连带投出并删除（entries 读到
+       活的 volatile）。这里无条件回写会把已删的 key 复活成 localStorage 残影，
+       下轮 flush 多一次冗余 POST——服务端按 client_id 幂等不会重复入库，
+       但一旦这次冗余请求闪断，notice 就误报“对话尚未同步”并暂停模型请求。 */
+    if(localStorage.getItem(key)!=null)try{localStorage.setItem(key,JSON.stringify(item));}catch{}
     const results=await deliver(who,body.session);return results.get(body.client_id)||null;
   }).catch(e=>{notice(e);return null;});
 }

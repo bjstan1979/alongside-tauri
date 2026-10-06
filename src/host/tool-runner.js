@@ -34,8 +34,11 @@ function trimExtractedPage(raw, maxChars = 200000){
 /* 工具执行：统一分发到 TOOL_REGISTRY（schema/执行器单一来源，见下方注册表）。
    返回形状（ok/tool/error/summary/...）与错误文案是协议的一部分，回归测试依赖，不得随意改动。 */
 /* 修订账本：经此分发的文档类工具成功即 agent 修订（铁证：工具执行本身）；
-   归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账 */
+   归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账。审阅模式下走提案流的
+   工具（PROPOSAL_TOOLS）不在此入账——入账推迟到提案转正（confirmProposal，
+   带 p.tool 真实来源）：否则撤销后残留幽灵修订、应用后双计且误标工具名。 */
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
+const PROPOSAL_TOOLS = new Set(["edit_workspace", "insert_image", "insert_audio"]);
 
 const DISCUSSION_TOOLS = new Set(["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
 
@@ -60,9 +63,9 @@ async function executeToolCall(tc, options = {}){
     const entry = TOOL_REGISTRY[name];
     if(!entry) return { ok:false, tool:name, error:"不支持这个工具" };
     const result = await entry.run(args);
-    /* 审阅模式下 edit_workspace 不在此入账——由提案【应用】时入账（applyProposal）；
-       set_title/insert_image 无预览语义仍即时入账 */
-    if(DOC_TOOLS.has(name) && result && result.ok !== false && !(name === "edit_workspace" && proposalModeOn())){
+    /* 审阅模式下提案流工具不在此入账——由提案【应用】时入账（confirmProposal）；
+       set_title 无预览语义仍即时入账 */
+    if(DOC_TOOLS.has(name) && result && result.ok !== false && !(PROPOSAL_TOOLS.has(name) && proposalModeOn())){
       await writeRevision({
         origin: "agent", tool_name: name,
         summary: String(result.summary || name).split("\n")[0].slice(0, 120),
@@ -101,13 +104,13 @@ async function handleToolCalls(toolCalls, context = null){
      不给「继续完成」按钮——该批次整体未执行，"继续"没有合理动作（重放整批只会
      再次超限）；用户按提示重新分步下发即可。与 budget 暂停不同，那边的批次
      已执行到边界，继续是真语义。offerToolContinuation 自带按钮，故直接 addAIMsg。 */
+  const normalizeToolCalls=list=>list.map(tc => ({
+    id: tc.id || newId("call"), type:"function",
+    function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
+    ...(tc.extra_content?.google ? {extra_content:{google:tc.extra_content.google}} : {}),
+  }));
   if(toolCalls.length>TOOL_RUN_LIMITS.tools){
-    const normalized0 = toolCalls.map(tc => ({
-      id: tc.id || newId("call"), type:"function",
-      function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
-      ...(tc.extra_content?.google ? {extra_content:{google:tc.extra_content.google}} : {}),
-    }));
-    const overRow = await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:ctx.assistantText||"", tool_calls:normalized0, meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
+    const overRow = await logExchange("assistant", { session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id, text:ctx.assistantText||"", tool_calls:normalizeToolCalls(toolCalls), meta:{kind:"tool_calls",reasoning:ctx.reasoning}, status:"pending" });
     await settleToolCallsStatus(null, "paused", overRow);
     addAIMsg({body:'模型一次请求了过多工具（'+toolCalls.length+' 个，单批上限 '+TOOL_RUN_LIMITS.tools+'），尚未执行这批操作。请让它分步骤处理。',meta:{kind:'tool_pause',ok:false}});
     return;
@@ -119,11 +122,7 @@ async function handleToolCalls(toolCalls, context = null){
     return;
   }
   budget.rounds++;budget.tools+=toolCalls.length;
-  const normalized = toolCalls.map(tc => ({
-    id: tc.id || newId("call"), type:"function",
-    function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
-    ...(tc.extra_content?.google ? {extra_content:{google:tc.extra_content.google}} : {}),
-  }));
+  const normalized = normalizeToolCalls(toolCalls);
   /* pending 终态回写（审查 #2）：该 assistant 行先落库占位，回合在三种出口
      （正常完成 / 中止 / 续接失败转手动继续）都应回写终态，避免库里永久悬挂
      status=pending。logExchange 返回 bridge 的 {ok,id}——更新按 id 走最小新端点。

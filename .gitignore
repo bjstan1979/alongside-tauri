@@ -60,6 +60,8 @@ migrate-export/
 
 # Generated pinned search runtime
 .search-runtime/
+
+# 本地会话/运行时
 .pi/
 .voice-runtime/
 /jfk.wav

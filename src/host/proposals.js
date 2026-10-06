@@ -157,10 +157,10 @@ function setEditGuard(p){
   }catch(e){}
 }
 
-function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId }){
+function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId, tool }){
   if(activeProposal) confirmProposal("applied_by_new");   // 上一提案尚未处理：视为接受（新提案建立在旧结果上）
   clearTimeout(dbSaveTimer);   // Do not let an old autosave persist the new, unreviewed preview.
-  const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
+  const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, tool, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
   activeProposal = p;
   setEditGuard(p);
   showProposalBar(p);
@@ -191,7 +191,9 @@ function confirmProposal(reason){
   const keptReason = reason === "timeout" ? "（提案超时保留）"
     : reason === "applied_by_new" ? "（被新修改替代时保留）"
     : reason === "superseded" ? "（全量替换前保留）" : "";
-  const recorded = writeRevision({ origin: "agent", tool_name: "edit_workspace",
+  /* OCR：台账用真实来源工具名，不再硬编码 edit_workspace——否则 insert_image/
+     insert_audio 的提案应用后会记成一条不属于它的 edit_workspace 修订。 */
+  const recorded = writeRevision({ origin: "agent", tool_name: p.tool || "edit_workspace",
     summary: String(p.summary || "应用修改").split("\n")[0].slice(0, 110) + keptReason,
     turn_id: p.turnId, request_id: p.requestId });
   if(reason === "timeout") showToast("修改提案超时未处理，已保持当前内容，并按并肩修改记入来路");
