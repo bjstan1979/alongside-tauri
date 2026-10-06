@@ -57,6 +57,31 @@ function installContextMenu(win){
     };
     const flags = params.editFlags;
     const editable = params.isEditable;
+    /* 资料阅读器浮窗（2026-10-06 用户报告）：role:'selectAll' 是 webContents 全页选中，
+       会把 reader 之外的编辑器/聊天一并选进去。右键落在 reader 内时改执行
+       #readerContent 范围的 Range 全选——PDF(canvas 无文本)与 EPUB 原样式帧(sandbox iframe)
+       的内容不越界选入，但选区也绝不波及正文编辑器与聊天。 */
+    let readerSelectAll = null;
+    try{
+      readerSelectAll = await contents.executeJavaScript(`(() => {
+        const el = document.elementFromPoint(${JSON.stringify(params.x)}, ${JSON.stringify(params.y)});
+        return !!(el && el.closest && el.closest('#referenceReader'));
+      })()`);
+    }catch{}
+    const selectAllItem = readerSelectAll
+      ? { label:'全选', click:()=>{
+          if(contents.isDestroyed() || contents.getURL()!==url)return;
+          contents.executeJavaScript(`(() => {
+            const root = document.querySelector('#readerContent');
+            if(!root) return;
+            const range = document.createRange();
+            range.selectNodeContents(root);
+            const sel = getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          })()`).catch(()=>{});
+        } }
+      : { role:'selectAll', label:'全选', enabled:flags.canSelectAll };
     menu = Menu.buildFromTemplate([
       ...(isTicket(linkTicket) ? [
         {label:'插入双向链接…',click:insertLink}, {type:'separator'},
@@ -71,7 +96,7 @@ function installContextMenu(win){
       { role:'paste', label:'粘贴', enabled:editable && flags.canPaste },
       { role:'pasteAndMatchStyle', label:'粘贴为纯文本', enabled:editable && flags.canPaste },
       { type:'separator' },
-      { role:'selectAll', label:'全选', enabled:flags.canSelectAll },
+      selectAllItem,
     ]);
     menu.popup({ window:win });
   });
