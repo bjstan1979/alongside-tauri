@@ -54,10 +54,15 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
        关键帧用当前实际 transform 做底，只叠加入场位移。 */
     {
       const paper=$('#pmHost');
+      /* OCR：连续快速翻页时上一段入场动画还在播，WAAPI 会污染 computedStyle
+         捕到的基准 transform（含残留 translateY），基准越叠越偏。
+         动画纯装饰，先取消在播实例再取基准；顺带避免取消后 finished 永不 resolve
+         导致 page-settled 静默丢失——新一段动画的 finished 会接手派发。 */
+      paper?.getAnimations?.().forEach(a=>{try{a.cancel();}catch{}});
       const base=paper?getComputedStyle(paper).transform:'none';
       const hasBase=base&&base!=='none';
       const compose=ty=>hasBase?base+' translateY('+ty+'px)':(ty?'translateY('+ty+'px)':'none');
-      paper?.animate?.([{opacity:.25,transform:compose(12)},{opacity:1,transform:compose(0)}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:180})?.finished?.then(()=>document.dispatchEvent(new Event('alongside:page-settled'))).catch(()=>{});
+      paper?.animate?.([{opacity:.25,transform:compose(12)},{opacity:1,transform:compose(0)}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:180})?.finished?.then(()=>document.dispatchEvent(new Event('alongside:page-settled'))).catch(()=>{});   // 取消场景必有新一轮动画接手派发
     }
     $('#pmHost').inert=false;window.__alongsidePM?.pmMoveCursorToEnd?.();
     /* 只滚 .page 自身、并把文档滚回顶部：scrollIntoView 会级联滚动所有可滚祖先——包括 overflow:hidden 的文档
@@ -234,7 +239,7 @@ export function bindNotePages(){
     /* CSS transition（moving）= 合法平移，照常跟随（纸面过渡期间导航逐帧贴住是既有行为）；
        只拦“无过渡解释的瞬跳”——翻页重挂瞬间内容清空、纸面短暂失去 --paper-shift 或按
        max-width 撑满的中间态读数。突变时挂起等下一帧复核，至多 40 帧（~660ms）后放行。 */
-    const jumping=stableRight!=null&&Math.abs(p.right-stableRight)>64&&!moving.size&&!state.turningPage;
+    const jumping=stableRight!==null&&Math.abs(p.right-stableRight)>64&&!moving.size&&!state.turningPage;
     const suspended=(jumping&&++suspendFrames<40)||state.turningPage;
     if(suspended){if(!state.turningPage&&!moving.size){lastSample=true;requestAnimationFrame(()=>{if(lastSample)position();});}return;}
     suspendFrames=0;stableRight=p.right;lastSample=false;
@@ -245,8 +250,9 @@ export function bindNotePages(){
     nav.style.top=(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2+'px';
   };
   let suspendFrames=0;const settle=()=>{if(lastSample){lastSample=null;position();}};
-  /* 翻页/加载笔记会整体重建文档（旧 .page 被 DOM 替换）；ResizeObserver 必须改盯新节点，
-     否则新页后续变高（图片/字体到达）无人通知，箭头停在旧坐标上漂进正文区。 */
+  /* .page 本身是宿主静态节点（翻页/加载笔记只重建 #pmHost 内部，宿主不变）；
+     这里按「节点真的被换过才重挂」的防御式写法保留：平时早退零开销，
+     未来若有人把滚动容器换成动态挂载的节点也不会漏盯。 */
   const observer=new ResizeObserver(position);
   const watchArea=()=>{const area=$('.page');if(!area||area===trackedArea)return;if(trackedArea)observer.unobserve(trackedArea);trackedArea=area;observer.observe(area);};
   let trackedArea=null,trackedPaper=null,frame=0;

@@ -66,7 +66,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   let remainingSummaries=12;
   const reduce=async messages=>{
     try{
-      const result=await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...(Number(c.contextWindow)>0?{window:Number(c.contextWindow)}:{}),...client,maxCalls:remainingSummaries,
+      const result=await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...(Number.isFinite(Number(c.contextWindow))&&Number(c.contextWindow)>0?{window:Number(c.contextWindow)}:{}),...client,maxCalls:remainingSummaries,
         summarize:async(input,settings)=>{
           remainingSummaries--;summaryModel=compressionConfig(c).model;
           try{return await client.summarize(input,settings);}
@@ -129,8 +129,9 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const res = await apiFetch(modelEndpoint(c), {
     method: "POST",
     headers: modelHeaders(c),
-    /* 响应头超时；流式正文另有空闲超时。慢供应商可在 alongside.cfg 里用 timeoutMs 调大 */
-    timeoutMs: Number(c.timeoutMs) || 180000,
+    /* 响应头超时；流式正文另有空闲超时。慢供应商可在 alongside.cfg 里用 timeoutMs 调大。
+       OCR：cfg 是本地旧数据不经桥端校验——钳到 [1s,1h]，防 typo（5/true）变成秒超时拖垮每轮 */
+    timeoutMs: Math.min(3600000, Math.max(1000, Number(c.timeoutMs) || 180000)),
     signal: requestCtrl.signal,
     body: JSON.stringify({
       model: c.model,

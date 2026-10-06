@@ -158,8 +158,11 @@ async function handleToolCalls(toolCalls, context = null){
     }
     ln?.done(result.ok !== false, result.summary || result.error || "");
     /* 命令工具生成的合成语音：在对话工具活动区直接出播放控件（用户不用去面板找） */
-    if(result?.audio?.length && ctx.toolUI?.box)
-      try{ renderVoiceList(ctx.toolUI.box, result.audio, result.id, ctx.noteUid); }catch(e){ dlogErr('tools', '语音控件渲染失败: ' + e.message); }
+    /* OCR：renderVoiceList 是追加式的——同一运行在 run_command 返回与后续
+       command_status 轮询都携带 audio 数组，同一活动盒里会叠出重复列表；
+       按 run id 去重，已渲染过就跳过 */
+    if(result?.audio?.length && ctx.toolUI?.box && !ctx.toolUI.box.querySelector(`.voice-list[data-run="${result.id}"]`))
+      try{ const vl=renderVoiceList(ctx.toolUI.box, result.audio, result.id, ctx.noteUid); vl?.setAttribute('data-run',String(result.id)); }catch(e){ dlogErr('tools', '语音控件渲染失败: ' + e.message); }
     // Image bytes are transient model input, not JSON text in SQLite or logs.
     const {imageContent,...storedResult}=result;
     results.push({ tc, result:storedResult, imageContent });

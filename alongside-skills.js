@@ -6,6 +6,7 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const ID=/^[a-zA-Z0-9_-]{1,100}$/,CAP=64000;
 /* 音频产物：命令工具（如 TTS CLI）在工作区生成的声音文件。扩展名白名单 + 体积上限，
    只登记不搬运；播放在浏览器，字节经 /api/skills/command-audio 按令牌鉴权下发。 */
+const AUDIO_MAX_BYTES=100*1024*1024;   /* OCR：listAudio 收录与服务端 413 共用同一上限 */
 const AUDIO_EXT=new Set(['.wav','.mp3','.ogg','.m4a','.flac','.aac','.opus','.webm']);
 const AUDIO_MIME={'.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4','.flac':'audio/flac','.aac':'audio/aac','.opus':'audio/opus','.webm':'audio/webm'};
 function listAudio(dir){
@@ -15,7 +16,7 @@ function listAudio(dir){
       if(!e.isFile())continue;
       const ext=path.extname(e.name).toLowerCase();
       if(!AUDIO_EXT.has(ext)||e.name.startsWith('.'))continue;
-      try{const st=fs.statSync(path.join(dir,e.name));if(st.size>0&&st.size<=100*1024*1024)out.set(e.name,{name:e.name,size:st.size,mtime:st.mtimeMs});}catch{}
+      try{const st=fs.statSync(path.join(dir,e.name));if(st.size>0&&st.size<=AUDIO_MAX_BYTES)out.set(e.name,{name:e.name,size:st.size,mtime:st.mtimeMs});}catch{}
     }
   }catch{}
   return out;
@@ -81,7 +82,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   const reg=(method,p,fn)=>route(method,'/api/skills'+p,async ctx=>{ctx.res.setHeader('Cache-Control','no-store');try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'技能操作未完成，请检查运行环境。'});}});
   const body=async req=>{const b=JSON.parse(await readBody(req,60000)||'null');if(!b||typeof b!=='object'||Array.isArray(b))bad('参数无效。');return b;};
   const load=(u,uid,id)=>{owner(u,uid);const r=db.prepare('SELECT * FROM skill_runs WHERE user=? AND note_uid=? AND id=?').get(u,uid,id);if(!r)bad('执行记录不存在。',404);return r;};
-  const view=(r,offset=0)=>({id:r.id,skill_id:r.skill_id,source_kind:r.source_kind||'skill',runtime:r.runtime,command:JSON.parse(r.command),status:r.status,stdout:r.stdout.slice(offset,offset+12000),stderr:r.stderr.slice(offset,offset+12000),offset,next:Math.max(r.stdout.length,r.stderr.length)>offset+12000?offset+12000:null,exit_code:r.exit_code,truncated:!!r.truncated,created_at:r.created_at,finished_at:r.finished_at,audio:parseAudio(r.audio),...(parseAudio(r.audio).length?{audio_notice:'本次运行生成了音频文件，用户可以在对话和执行记录里直接播放；告知用户即可，无需把音频转成文字。'}:{})});
+  const view=(r,offset=0)=>{const audio=parseAudio(r.audio);/* OCR：提升出单次解析，view 在每次状态轮询/历史列表都会跑 */ return {id:r.id,skill_id:r.skill_id,source_kind:r.source_kind||'skill',runtime:r.runtime,command:JSON.parse(r.command),status:r.status,stdout:r.stdout.slice(offset,offset+12000),stderr:r.stderr.slice(offset,offset+12000),offset,next:Math.max(r.stdout.length,r.stderr.length)>offset+12000?offset+12000:null,exit_code:r.exit_code,truncated:!!r.truncated,created_at:r.created_at,finished_at:r.finished_at,audio,...(audio.length?{audio_notice:'本次运行生成了音频文件，用户可以在对话和执行记录里直接播放；告知用户即可，无需把音频转成文字。'}:{})};};
   function commandInput(b){
     if(typeof b.program!=='string'||!b.program.trim()||b.program.length>1000||b.program.includes('\0'))bad('请提供程序名或路径。');
     if(!Array.isArray(b.args)||b.args.length>100||b.args.some(a=>typeof a!=='string'||a.length>12000||a.includes('\0')))bad('命令参数必须是字符串数组。');
@@ -301,9 +302,13 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
       const env=await environment(r.runtime,uid);
       const file=path.join(env.workspace,name);
       let st;try{st=fs.statSync(file);}catch{bad('音频文件已不存在。',404);}
-      if(st.size>100*1024*1024)bad('音频文件过大。',413);
+      if(st.size>AUDIO_MAX_BYTES)bad('音频文件过大。',413);
       res.writeHead(200,{'Content-Type':AUDIO_MIME[ext],'Content-Length':st.size,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'inline; filename="audio'+ext+'"'});
-      fs.createReadStream(file).pipe(res);
+      /* OCR：pipe 不透传源错误——stat 与 open 之间文件被删/IO 错误时响应会悬挂；
+       头已发出无法改状态码，只能截断响应让客户端明确感知失败 */
+      const rs=fs.createReadStream(file);
+      rs.on('error',()=>{try{res.destroy();}catch{}});
+      rs.pipe(res);
     }catch(e){
       if(!res.headersSent)json(res,e.status||400,{error:e.status?e.message:'音频读取失败。'});else res.end();
     }

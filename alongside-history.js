@@ -37,9 +37,11 @@ function historyTime(m){
 function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
     /* read_workspace 快照瘦身：历史快照的块 id 本就被声明作废（系统提示每轮重建），
        留着整份正文只徒增上下文（连续写作流每轮一张 2 万字快照，是压缩频繁的主因）。
-       只保留最近一次快照原文；更早的把 result 正文替换为省略声明，需要时模型自行重读。 */
-    let latestReadWorkspace = null;
-    for(const m of rows) if(m.role === "tool" && m.tool_name === "read_workspace" && m.tool_call_id) latestReadWorkspace = m.tool_call_id;
+       只保留最近一次快照原文；更早的把 result 正文替换为省略声明，需要时模型自行重读。
+       OCR：latest 必须取自「投影后仍存活且有正文」的快照——直接扫原始行有两个偏差：
+       最近一条可能是错误结果（无正文），或其所在残缺工具回合整体被丢弃，
+       两种情况下真快照反而被剪掉。改为投影后用符号标记回溯选取。 */
+    const RW = Symbol("read_workspace");
     const out = [];
     /* 协议完整性：assistant(tool_calls) 必须与其全部 tool 回复相邻成组，
        否则 OpenAI 兼容接口 400。残缺的工具回合（如 tool 消息落库失败）整体丢弃，
@@ -74,18 +76,12 @@ function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
             content = JSON.stringify(obj);
           }catch(e){ content = content.replace(/。?当前文档前12块：[\s\S]*$/, notice); }
         }
-        /* 非最新的 read_workspace：省略快照正文（保留 summary/身份字段）。
-           错误结果（ok:false）本就没有快照，不动。 */
-        if(m.tool_name === "read_workspace" && m.tool_call_id !== latestReadWorkspace){
-          try{
-            const obj = JSON.parse(content);
-            if(obj && typeof obj.result === "string" && obj.result.length > 0){
-              obj.result = "（此轮较早的工作区快照已省略以控制上下文长度：历史快照的块 id 本就作废，正文以最近一次快照为准；需要旧内容请重新 read_workspace，或用 read_page/read_note 查阅。）";
-              content = JSON.stringify(obj);
-            }
-          }catch(e){}
-        }
-        round.entries.push({ role: "tool", tool_call_id: m.tool_call_id, content });
+        /* 标记 read_workspace 结果；是否剪正文在投影后的收尾统一决定 */
+        if(m.tool_name === "read_workspace") {
+          const entry = { role: "tool", tool_call_id: m.tool_call_id, content };
+          Object.defineProperty(entry, RW, { value: true });   // 符号键不会被 JSON 序列化上送
+          round.entries.push(entry);
+        } else round.entries.push({ role: "tool", tool_call_id: m.tool_call_id, content });
         round.need.delete(m.tool_call_id);
         if(!round.need.size) flushRound();
         continue;
@@ -114,6 +110,26 @@ function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
       }
     }
     flushRound();
+    /* 收尾：从后往前找投影后仍存活且带正文的最近 read_workspace，剪掉其余 */
+    let latestRW = null;
+    for(let i = out.length - 1; i >= 0; i--){
+      const e = out[i];
+      if(!e[RW] || latestRW) continue;
+      try{
+        const obj = JSON.parse(e.content);
+        if(obj && typeof obj.result === "string" && obj.result.length > 0) latestRW = e;
+      }catch(e){}
+    }
+    for(const e of out){
+      if(!e[RW] || e === latestRW) continue;
+      try{
+        const obj = JSON.parse(e.content);
+        if(obj && typeof obj.result === "string" && obj.result.length > 0){
+          obj.result = "（此轮较早的工作区快照已省略以控制上下文长度：历史快照的块 id 本就作废，正文以最近一次快照为准；需要旧内容请重新 read_workspace，或用 read_page/read_note 查阅。）";
+          e.content = JSON.stringify(obj);
+        }
+      }catch(e){}
+    }
     return out;
 
 }

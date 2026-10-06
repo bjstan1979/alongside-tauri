@@ -22,7 +22,10 @@ function estimate(value){
   return Math.ceil(ascii/3)+other*2;
 }
 function wireMessages(messages){return messages.map(({_context,_contextVersion,...m})=>m);}
-function budget(maxOutput=16384,window=WINDOW){return window-MARGIN-Math.max(512,Math.min(window,Number(maxOutput)||16384));}
+/* OCR：窗口必须容得下 MARGIN+maxOutput 的压缩预算，否则 limit≤0 → 每轮必压缩、
+   聊天不可用（旧桥端 floor=32000 连 MARGIN 都不够）。取下限时同步抬高窗口假设，
+   保证预算恒为正：估算口径本就保守，宁可多留余量也不能把会话锁死。 */
+function budget(maxOutput=16384,window=WINDOW){const w=Math.max(Number(window)||WINDOW,MARGIN+(Number(maxOutput)||16384)+1024);return w-MARGIN-Math.max(512,Math.min(w,Number(maxOutput)||16384));}
 function groups(messages){
   const out=[];
   for(let i=0;i<messages.length;i++){

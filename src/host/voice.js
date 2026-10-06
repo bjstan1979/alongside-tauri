@@ -5,7 +5,14 @@ import { BRIDGE_URL, bridgeToken } from './bridge.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
 
-let playing = null;   // 当前在播的 { audio, button }
+let playing = null;   // 当前在播的 { clip }（OCR：原 button 字段无人消费，删）
+
+/* OCR：面板重绘（drawVoice/loadCommandLibrary/renderHistory 等先 replaceChildren）
+   会让在播的 Audio 变孤儿——声音继续但控件已不在 DOM，用户无从暂停。
+   renderVoiceList 是所有重绘路径的必经点，入口先清理游离实例。 */
+export function stopDetachedVoice(){
+  if(playing && !playing.clip.isConnected){ try{ playing.clip.pause(); }catch{} playing = null; }
+}
 
 function fmtDuration(sec){
   if(!Number.isFinite(sec) || sec < 0) return '';
@@ -15,18 +22,20 @@ function fmtDuration(sec){
 
 /* 在 container 里渲染音频播放列表。
    audio: [{name,size}]（运行登记的产物）；runId/noteUid 用于构造鉴权播放地址。 */
-export function renderVoiceList(container, audio, runId, noteUid){
-  if(!Array.isArray(audio) || !audio.length || !runId || !noteUid) return;
+export function renderVoiceList(container, clips, runId, noteUid){
+  stopDetachedVoice();
+  if(!Array.isArray(clips) || !clips.length || !runId || !noteUid) return;
   const list = el('div', 'voice-list');
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', t('合成语音'));
-  for(const f of audio){
-    const row = el('div', 'voice-item');
-    const audio = new Audio(BRIDGE_URL + '/api/skills/command-audio?' + new URLSearchParams({
+  for(const f of clips){
+    /* OCR：重命名内层变量，不再遮蔽同名形参 */
+    const clip = new Audio(BRIDGE_URL + '/api/skills/command-audio?' + new URLSearchParams({
       token: bridgeToken(), note_uid: noteUid, id: runId, name: f.name,
     }));
-    audio.preload = 'metadata';
-    audio.className = 'voice-audio'; audio.hidden = true;   // 入 DOM 便于测试与无障碍树追踪，不占版面
+    clip.preload = 'metadata';
+    clip.className = 'voice-audio'; clip.hidden = true;   // 入 DOM 便于测试与无障碍树追踪，不占版面
+    const row = el('div', 'voice-item');
     const btn = el('button', 'voice-btn');
     btn.type = 'button';
     const label = el('span', 'voice-name', f.name);
@@ -38,18 +47,27 @@ export function renderVoiceList(container, audio, runId, noteUid){
     };
     setState(false);
     btn.addEventListener('click', () => {
-      if(audio.paused){
-        if(playing && playing.audio !== audio){ playing.audio.pause(); }
-        audio.play().then(() => { setState(true); playing = { audio, button: btn }; }).catch(() => setState(false));
+      if(clip.paused){
+        /* OCR：同步占位 playing——旧实现只在 play() resolve 后赋值，A 曲 play()
+           pending 期间点 B 不触发 mono-policy 暂停，双声道齐鸣 */
+        if(playing && playing.clip !== clip){ try{ playing.clip.pause(); }catch{} }
+        playing = { clip };
+        setState(true);
+        /* OCR：play() 被浏览器策略拒绝时只回退本行 UI；playing 占位立即让位，
+           避免残留幽灵占位阻塞下一曲的 mono-policy 暂停 */
+        clip.play().catch(() => { if(playing?.clip === clip) playing = null; setState(false); });
       }else{
-        audio.pause(); setState(false);
-        if(playing?.audio === audio) playing = null;
+        clip.pause(); setState(false);
+        if(playing?.clip === clip) playing = null;
       }
     });
-    audio.addEventListener('loadedmetadata', () => { const d = fmtDuration(audio.duration); if(d) dur.textContent = d; });
-    audio.addEventListener('ended', () => { setState(false); if(playing?.audio === audio) playing = null; });
-    audio.addEventListener('error', () => { setState(false); dur.textContent = t('无法播放'); });
-    row.append(btn, label, dur, audio);
+    clip.addEventListener('loadedmetadata', () => { const d = fmtDuration(clip.duration); if(d) dur.textContent = d; });
+    /* OCR：补 pause 监听——mono-policy 切歌、重绘清理都会程序化 pause，
+       旧实现只有用户点本行按钮才回 UI，其余路径行永远停在 ⏸ 态 */
+    clip.addEventListener('pause', () => { if(clip.ended) return; setState(false); if(playing?.clip === clip) playing = null; });
+    clip.addEventListener('ended', () => { setState(false); if(playing?.clip === clip) playing = null; });
+    clip.addEventListener('error', () => { setState(false); dur.textContent = t('无法播放'); });
+    row.append(btn, label, dur, clip);
     list.appendChild(row);
   }
   container.appendChild(list);
