@@ -41,7 +41,12 @@ function parkOrb(){
 // Manual dragging remains unrestricted. Closing restores an untouched position.
 export function avoidMaterials(open,persist=true){
   if(!open){
-    if(temporaryPlacement()){bubble.style.left=materialPlacement.left;orb.style.left=materialPlacement.orbLeft;}
+    if(temporaryPlacement()){
+      bubble.style.left=materialPlacement.left;
+      /* 收起态的圆球泊在顶栏马克笔旁，不在拖拽流里——不能被陈旧的让位坐标拽走；
+         展开时的位置恢复只属于气泡本体。 */
+      if(!state.collapsed)orb.style.left=materialPlacement.orbLeft;
+    }
     materialPlacement=null;return;
   }
   if(innerWidth<=900){if(!state.collapsed)toggleBubble(false,persist);return;}
@@ -57,13 +62,12 @@ export function avoidMaterials(open,persist=true){
 
 function saveBubblePos(){
   try{
-    const g=null;   // 统一记悬浮几何（无长条态）
     const px=v=>{const n=parseInt(v);return Number.isFinite(n)?n:null;};
     persistPreference("bubblePos", {
-      x: g?(Number.isFinite(g.x)?g.x:null):px(temporaryPlacement()?materialPlacement.left:bubble.style.left),
-      y: g?(Number.isFinite(g.y)?g.y:null):px(bubble.style.top),
-      w: g?(Number.isFinite(g.w)?g.w:null):px(bubble.style.width),
-      h: g?(Number.isFinite(g.h)?g.h:null):px(bubble.style.height),
+      x: px(temporaryPlacement()?materialPlacement.left:bubble.style.left),
+      y: px(bubble.style.top),
+      w: px(bubble.style.width),
+      h: px(bubble.style.height),
       collapsed: state.collapsed,
     });
   }catch(e){}

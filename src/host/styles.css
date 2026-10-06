@@ -416,7 +416,6 @@ body.page-tail-off #backlinks, body.page-tail-off #pageInsights{ display: none !
 .b-mic[data-state="busy"]{ opacity:.55; pointer-events:none; }
 @keyframes micPulse{ 0%,100%{ transform:scale(1); opacity:.55; } 50%{ transform:scale(1.18); opacity:.15; } }
 /* 播报中：orb 呼吸光晕（readout.js 置 data-speaking） */
-/* 播报中：orb 呼吸光晕（readout.js 置 data-speaking） */
 /* 朗读状态条（气泡输入行上方）：可见的播报反馈 + 暂停/停止 */
 #readoutBar{ display:flex; align-items:center; gap:8px; margin:0 0 6px; padding:5px 10px; border:1px solid var(--accent-line); border-radius:10px; background:var(--accent-soft); font-size:12.5px; }
 #readoutBar[hidden]{ display:none; }

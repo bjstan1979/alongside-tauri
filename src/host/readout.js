@@ -29,6 +29,7 @@ const state = {
   lastGen: 0,         // feed 所属生成轮次（跨轮丢弃陈旧尾部）
   paused: false,      // 用户暂停（朗读条 ⏸）
   pauseWaiters: [],   // 暂停期间等待恢复的 pump 循环
+  prefetch: null,     // 单槽预取（下一句合成）：startPrefetch 写入，awaitPrefetch 消费
   warnedGen: -1,      // 每轮只弹一次播报失败提示
   inflight: null,     // 在途合成的 AbortController（abort 时连取消）
 };
@@ -40,8 +41,10 @@ function setSpeaking(on){
   const bar = document.getElementById('readoutBar');
   if(bar){
     bar.hidden = !on;
-    if(on){ state.paused = false; syncBar(); }
+    if(on) syncBar();
   }
+  /* 注意：这里不重置 state.paused——暂停只能由 readoutResume/readoutAbort 解除。
+     播放生命周期事件若清掉暂停态，暂停期间入队的句子会静默恢复播放。 */
 }
 
 /* 状态条文案/图标随暂停态切换；条不存在（旧页面）时静默跳过 */
@@ -60,7 +63,8 @@ function syncBar(){
 export function readoutIsPaused(){ return state.paused; }
 
 export function readoutPause(){
-  if(!readoutEnabled()) return;
+  /* 不再以 voiceReadout 开关为前置条件：暂停正在播的音频永远安全；
+   开关关闭后残余队列仍会播完，此时 ⏸ 必须可用。 */
   state.paused = true;
   try{ state.ctx?.suspend(); }catch{}
   try{ speechSynthesis?.pause(); }catch{}
@@ -199,7 +203,8 @@ async function awaitPrefetch(text){
 
 function ensureCtx(){
   if(!state.ctx) state.ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if(state.ctx.state === 'suspended') state.ctx.resume().catch(() => {});
+  /* 用户暂停挂起的 context 不能在这里被偷偷恢复（autoplay 解冻只服务非暂停场景） */
+  if(state.ctx.state === 'suspended' && !state.paused) state.ctx.resume().catch(() => {});
   return state.ctx;
 }
 
@@ -217,9 +222,20 @@ function playBuffer(bytes, gen){
         src.onended = () => finish(true);
         state.source = src;
         /* 看门狗：context 被 autoplay 策略冻结时 onended 永不触发，
-           挂死即转系统语音兑底；正常播放墙钟 ≈ duration + 余量 */
-        const wd = setTimeout(() => { try{ src.stop(); }catch{} finish(false); }, Math.max(5000, buf.duration * 1000 + 3000));
-        ctx.resume().catch(() => {});
+           挂死即转系统语音兑底；正常播放墙钟 ≈ duration + 余量。
+           暂停挂起期间看门狗必须顺延（每秒重臂），否则墙钟必然误判停滞。 */
+        let wd = null;
+        const arm = () => setTimeout(() => {
+          if(ctx.state === 'suspended'){ wd = arm(); return; }
+          try{ src.stop(); }catch{}
+          finish(false);
+        }, 1000);
+        wd = setTimeout(() => {
+          if(ctx.state === 'suspended'){ wd = arm(); return; }   // 已在挂起态：转入顺延巡检
+          try{ src.stop(); }catch{}
+          finish(false);
+        }, Math.max(5000, buf.duration * 1000 + 3000));
+        if(!state.paused) ctx.resume().catch(() => {});
         src.start();
       },
       err => reject(Object.assign(new Error('音频解码失败'), { cause: err })));
@@ -233,10 +249,16 @@ function playFallback(text, gen){
     const zh = speechSynthesis.getVoices().find(v => /^zh(-|_)/i.test(v.lang));
     if(zh) u.voice = zh;
     u.lang = 'zh-CN';
-    u.onend = u.onerror = () => resolve(true);
+    /* 在 onend/onerror 落地，pump 才会等系统语音读完再进下一句——
+       否则与后续 Web Audio 播放重叠出双声，且 spoke 恒真使失败提示不可达。
+       兕底时钟只防个别引擎永不回调（挂死比早退更糟）；暂停期间由
+       speechSynthesis.pause() 本身延迟 onend，与序列化语义一致。 */
+    let done = false;
+    const finish = () => { if(done) return; done = true; clearTimeout(failsafe); resolve(true); };
+    const failsafe = setTimeout(finish, Math.max(8000, text.length * 120));
+    u.onend = u.onerror = finish;
     state.fallback = u;
     speechSynthesis.speak(u);
-    resolve(true);
   });
 }
 
@@ -246,6 +268,10 @@ async function pump(){
   setSpeaking(true);
   try{
     for(;;){
+      /* 暂停闸门：每轮迭代先等恢复——暂停期间不取句、不合成、不播放，
+         队列与网络都冻结（waitUnpaused 此前从未被调用，暂停形同虚设）。 */
+      await waitUnpaused();
+      if(state.paused) continue;   // resume 已由恢复路径 pump()，这里防同刻竞态
       const text = state.queue.shift();
       if(text === undefined) break;
       const gen = state.aborted;

@@ -5,7 +5,7 @@ import { loadModelConfig } from './model-config.js';
 import { readNoteAgreement } from './agreement.js';
 import { FS_MAX, FS_MIN, applyFocusPref, applyFontSize, applyTheme, currentTheme } from './appearance.js';
 import { apiFetch, bridgeAvailable } from './bridge.js';
-import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, toggleBubble, parkOrb } from './bubble.js';
+import { fitPlaceholderHeight, loadBubblePos, placeBubbleDefault, parkOrb } from './bubble.js';
 import { $, bubble, esc, orb, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { dlogErr } from './logging.js';

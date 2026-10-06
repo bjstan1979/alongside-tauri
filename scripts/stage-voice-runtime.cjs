@@ -42,12 +42,17 @@ function copyPkg(name, fromDir){
 }
 
 function stageWin32Natives(){
+  /* win32 宿主上交叉安装无意义（根 node_modules 本就含 win32 原生包），
+     且 execFileSync('npm') 在 Windows 无 shell 时会 ENOENT（应为 npm.cmd）——直接跳过。 */
+  if(process.platform === 'win32') return [];
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'voice-win32-'));
+  try{
   const specs = ENTRIES.map(n => `${n}@${versionOf(n)}`);
   /* npm run 会把用户 .npmrc 的 allow-scripts 经 npm_config_* 注入子进程，
-     触发 EALLOWSCRIPTS；剔除之，并把 cwd 设为临时目录避免被视为项目安装 */
+     触发 EALLOWSCRIPTS；大小写不敏感地剔除（npm run 可能导出任意大小写变体），
+     并把 cwd 设为临时目录避免被视为项目安装 */
   const env = { ...process.env };
-  delete env.npm_config_allow_scripts;
+  for(const k of Object.keys(env))if(/^npm_config_allow_scripts/i.test(k))delete env[k];
   execFileSync('npm', ['install', '--prefix', tmp, '--omit=dev', '--no-audit', '--no-fund',
     '--loglevel=error', '--ignore-scripts', '--os=win32', '--cpu=x64', ...specs],
     { stdio: 'inherit', cwd: tmp, env });
@@ -74,8 +79,15 @@ function stageWin32Natives(){
     copyPkg(name, winNode);
     copied.push(name);
   }
-  fs.rmSync(tmp, { recursive: true, force: true });
+  /* fail-closed：原生包没取到就中止打包——否则桌面包构建成功却在新机器上
+     报 koffi/FFI 加载错误，问题被推迟到终端用户手里。 */
+  const missing = [
+    ['@transcribe-cpp/win32-x64', 'transcribe-cpp win32 原生包'],
+    ['@koromix/koffi-win32', 'koffi win32 原生包'],
+  ].filter(([prefix]) => !copied.some(c => c.startsWith(prefix)));
+  if(missing.length) throw new Error('win32 原生包交叉安装未取到：' + missing.map(([,m])=>m).join('、') + '；桌面包将无法加载语音引擎，已中止。');
   return copied;
+  }finally{ fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 function main(){

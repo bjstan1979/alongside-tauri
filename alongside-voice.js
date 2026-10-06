@@ -27,14 +27,17 @@ const MODEL_CUSTOM = MODEL_FILE !== MODEL_FILE_DEFAULT;
 /* ALONGSIDE_VOICE_MODEL_DIR：模型目录覆盖（多实例共享一份模型，回归测试免拷 850MB） */
 function modelDirFor(root){ return process.env.ALONGSIDE_VOICE_MODEL_DIR || path.join(root, MODEL_DIRNAME); }
 function modelPathFor(root){ return path.join(modelDirFor(root), MODEL_FILE); }
-const MODEL_MIN_BYTES = 500 * 1024 * 1024;          // 完整性下限（实际 ~850MB）
+const MODEL_MIN_BYTES = MODEL_CUSTOM ? 1024 * 1024 : 500 * 1024 * 1024;   // 完整性下限：默认 0.6B Q8_0 实际 ~850MB；自定义 GGUF 可能合法地小于 500MB，只拦明显截断（>1MB）
 const MODEL_URL_DEFAULT = 'https://hf-mirror.com/memoravox/Qwen3-ASR-0.6B-gguf/resolve/main/' + MODEL_FILE_DEFAULT;
 /* H9：下载总超时与无进展看门狗（env 可配，便于测试）；
    期望 SHA-256 为可选项（设置 ALONGSIDE_VOICE_MODEL_SHA256 才启用校验）——
    哈希口径（钉死 vs 两段式）待产品定稿，见 TASK-10 报告开放问题 14 */
 const DL_TIMEOUT_MS = Number(process.env.ALONGSIDE_VOICE_DL_TIMEOUT_MS) || 10 * 60 * 1000;   // 总超时
 const DL_STALL_MS = Number(process.env.ALONGSIDE_VOICE_DL_STALL_MS) || 60 * 1000;            // 无进展中止
-const modelFamily = () => 'qwen3-asr' + (/([0-9.]+b)/i.exec(MODEL_FILE)?.[1] ? `-${/([0-9.]+b)/i.exec(MODEL_FILE)[1].toLowerCase()}` : '');
+const modelFamily = () => {
+  const m = /([0-9.]+b)/i.exec(MODEL_FILE);   // 只跑一次：同一正则对同一字符串跑两遍是纯浪费
+  return 'qwen3-asr' + (m?.[1] ? `-${m[1].toLowerCase()}` : '');
+};
 const ASR_IDLE_MS = 5 * 60 * 1000;                  // 空闲 5 分钟卸载模型
 const TTS_TIMEOUT_MS = 30 * 1000;
 const TTS_MAX_CHARS = 5000;

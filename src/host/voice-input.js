@@ -35,6 +35,9 @@ registerProcessor('pcm-collector', PcmCollector);
 
 const capture = {
   active: false, busy: false,
+  keyboard: false,      // 本次采集是否由 Ctrl+M 发起（keyup 只响应键盘发起的录制）
+  pressHeld: false,     // 按键/按住仍在进行（松开瞬间未完成启动时用 releasePending 补停）
+  releasePending: false,// 松开时采集尚未开始：启动完成后立即补停转写
   stream: null, ctx: null, node: null, src: null,
   chunks: [], startedAt: 0, gen: 0,
 };
@@ -106,7 +109,7 @@ function stopCapture(){
   const ctx = capture.ctx, stream = capture.stream;
   try{ ctx.close().catch(() => {}); }catch{}
   stream.getTracks().forEach(tr => tr.stop());
-  Object.assign(capture, { active: false, stream: null, ctx: null, node: null, src: null, chunks: [] });
+  Object.assign(capture, { active: false, stream: null, ctx: null, node: null, src: null, chunks: [], keyboard: false, pressHeld: false, releasePending: false });
   setMicState(null);
   return { pcm, rate, ms: Date.now() - capture.startedAt };
 }
@@ -117,7 +120,15 @@ async function ensureModel(){
   const data = await st.json();
   if(data.asr?.model?.present) return true;
   showToast(t('首次使用需要下载语音模型（约850MB，仅此一次），已开始后台下载…'));
-  await apiFetch('/api/voice/model/download', { method: 'POST', timeoutMs: 15000 });
+  const dl = await apiFetch('/api/voice/model/download', { method: 'POST', timeoutMs: 15000 });
+  /* 下载指令被拒（如非设备所有者收到 403）不能静默：不提示的话用户会看到
+     「下载中」提示却永远等不到进度，每次按麦克风都重复同样的误导循环。 */
+  if(!dl.ok){
+    const d = await dl.json().catch(() => ({}));
+    throw new Error(dl.status === 403
+      ? t('语音模型需要设备所有者先下载一次：请让设备所有者登录后点一次麦克风。')
+      : (d.error || ('下载启动失败：HTTP ' + dl.status)));
+  }
   pollModelReady();
   throw Object.assign(new Error(t('语音模型正在下载，完成后点麦克风重试')), { silent: true });
 }
@@ -186,15 +197,28 @@ function cancelCapture(){
 
 export function bindVoiceInput(){
   const mic = document.getElementById('bMic');
-  /* 按下麦克风的统一入口：鼠标 pointerdown 与 Ctrl+M 共用 */
-  const beginMicPress = () => {
-    /* 先查模型再开麦：未下载时不动麦克风权限，直接给下载提示 */
-    ensureModel().then(ok => { if(ok && !capture.active && !capture.busy) startCapture(); }).catch(err => { if(!err?.silent) showToast(err.message); });
+  /* 按下麦克风的统一入口：鼠标 pointerdown 与 Ctrl+M 共用。
+     启动是异步链（状态查询→getUserMedia→worklet 编译）：松开若发生在
+     active 置位之前，先记 releasePending，启动完成后立即补停转写——
+     否则录杋会在无人按键的情况下继续录，只能靠 Esc 或失焦救回。 */
+  const beginMicPress = keyboard => {
+    capture.pressHeld = true;
+    capture.releasePending = false;
+    if(keyboard !== undefined) capture.keyboard = keyboard;
+    ensureModel().then(async ok => {
+      if(!ok || capture.active || capture.busy) return;
+      const started = await startCapture();
+      if(started && capture.releasePending){ capture.releasePending = false; stopAndTranscribe(); }
+    }).catch(err => { if(!err?.silent) showToast(err.message); });
   };
   if(mic){
-    mic.addEventListener('pointerdown', e => { e.preventDefault(); beginMicPress(); });
-    mic.addEventListener('pointerup', e => { e.preventDefault(); if(capture.active) stopAndTranscribe(); });
-    mic.addEventListener('pointerleave', () => { if(capture.active) cancelCapture(); });
+    mic.addEventListener('pointerdown', e => { e.preventDefault(); beginMicPress(false); });
+    mic.addEventListener('pointerup', e => {
+      e.preventDefault(); capture.pressHeld = false;
+      if(capture.active) stopAndTranscribe();
+      else capture.releasePending = true;   // 启动链未完成时松开：补停标记
+    });
+    mic.addEventListener('pointerleave', () => { capture.pressHeld = false; if(capture.active) cancelCapture(); });
   }
   /* Ctrl+M 全局按住说话：必须用捕获相位——输入框的 keydown 处理器会
      stopPropagation()（chat.js），气泡层以下的冒泡事件到不了 window；
@@ -204,13 +228,20 @@ export function bindVoiceInput(){
     if(e.key === 'Escape' && capture.active){ cancelCapture(); return; }
     if(e.code === 'KeyM' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && !document.querySelector('dialog[open]')){
       e.preventDefault();
-      beginMicPress();
+      beginMicPress(true);
     }
   }, true);
   window.addEventListener('keyup', e => {
-    if(e.code === 'KeyM' && capture.active){ e.preventDefault(); stopAndTranscribe(); }
+    if(e.code !== 'KeyM' || !capture.pressHeld) return;
+    capture.pressHeld = false;
+    /* 只响应键盘发起的录制：鼠标按住时在输入框打字松开 M 不能截断录音；
+       先 Ctrl 后 M 的合法松键顺序不受影响（pressHeld 只看 KeyM 抬起）。 */
+    if(!capture.keyboard) return;
+    e.preventDefault();
+    if(capture.active) stopAndTranscribe();
+    else capture.releasePending = true;
   });
-  window.addEventListener('blur', () => { if(capture.active) cancelCapture(); });
+  window.addEventListener('blur', () => { capture.pressHeld = false; if(capture.active) cancelCapture(); });
   /* 朗读条：暂停/继续 + 停止（readout.js 同步条显隐与文案） */
   const rPause = document.getElementById('readoutPause'), rStop = document.getElementById('readoutStop');
   rPause?.addEventListener('click', () => { readoutIsPaused() ? readoutResume() : readoutPause(); });

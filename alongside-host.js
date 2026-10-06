@@ -2642,10 +2642,7 @@
     const bar = document.getElementById("readoutBar");
     if (bar) {
       bar.hidden = !on;
-      if (on) {
-        state2.paused = false;
-        syncBar();
-      }
+      if (on) syncBar();
     }
   }
   function syncBar() {
@@ -2663,7 +2660,6 @@
     return state2.paused;
   }
   function readoutPause() {
-    if (!readoutEnabled()) return;
     state2.paused = true;
     try {
       state2.ctx?.suspend();
@@ -2690,6 +2686,10 @@
     for (const w of waiters) w();
     syncBar();
     pump();
+  }
+  function waitUnpaused() {
+    if (!state2.paused) return Promise.resolve();
+    return new Promise((r) => state2.pauseWaiters.push(r));
   }
   function speakable(md2) {
     return md2.replace(/```[\s\S]*?(?:```|$)/g, (t2) => " " + (t2.match(/^``` *(\S+)/)?.[1] || "") + " ").replace(/`([^`]*)`/g, "$1").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|\*|_|~~)/g, "").replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/^\s*>\s?/gm, "").replace(/\|/g, " ").replace(/\n{2,}/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
@@ -2798,7 +2798,7 @@
   }
   function ensureCtx() {
     if (!state2.ctx) state2.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (state2.ctx.state === "suspended") state2.ctx.resume().catch(() => {
+    if (state2.ctx.state === "suspended" && !state2.paused) state2.ctx.resume().catch(() => {
     });
     return state2.ctx;
   }
@@ -2822,14 +2822,30 @@
           };
           src.onended = () => finish(true);
           state2.source = src;
-          const wd = setTimeout(() => {
+          let wd = null;
+          const arm = () => setTimeout(() => {
+            if (ctx.state === "suspended") {
+              wd = arm();
+              return;
+            }
+            try {
+              src.stop();
+            } catch {
+            }
+            finish(false);
+          }, 1e3);
+          wd = setTimeout(() => {
+            if (ctx.state === "suspended") {
+              wd = arm();
+              return;
+            }
             try {
               src.stop();
             } catch {
             }
             finish(false);
           }, Math.max(5e3, buf.duration * 1e3 + 3e3));
-          ctx.resume().catch(() => {
+          if (!state2.paused) ctx.resume().catch(() => {
           });
           src.start();
         },
@@ -2844,10 +2860,17 @@
       const zh = speechSynthesis.getVoices().find((v) => /^zh(-|_)/i.test(v.lang));
       if (zh) u.voice = zh;
       u.lang = "zh-CN";
-      u.onend = u.onerror = () => resolve(true);
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(failsafe);
+        resolve(true);
+      };
+      const failsafe = setTimeout(finish, Math.max(8e3, text2.length * 120));
+      u.onend = u.onerror = finish;
       state2.fallback = u;
       speechSynthesis.speak(u);
-      resolve(true);
     });
   }
   async function pump() {
@@ -2856,6 +2879,8 @@
     setSpeaking(true);
     try {
       for (; ; ) {
+        await waitUnpaused();
+        if (state2.paused) continue;
         const text2 = state2.queue.shift();
         if (text2 === void 0) break;
         const gen = state2.aborted;
@@ -2934,6 +2959,8 @@
         // 用户暂停（朗读条 ⏸）
         pauseWaiters: [],
         // 暂停期间等待恢复的 pump 循环
+        prefetch: null,
+        // 单槽预取（下一句合成）：startPrefetch 写入，awaitPrefetch 消费
         warnedGen: -1,
         // 每轮只弹一次播报失败提示
         inflight: null
@@ -19984,7 +20011,7 @@
     } catch {
     }
     stream.getTracks().forEach((tr) => tr.stop());
-    Object.assign(capture, { active: false, stream: null, ctx: null, node: null, src: null, chunks: [] });
+    Object.assign(capture, { active: false, stream: null, ctx: null, node: null, src: null, chunks: [], keyboard: false, pressHeld: false, releasePending: false });
     setMicState(null);
     return { pcm, rate, ms: Date.now() - capture.startedAt };
   }
@@ -19994,7 +20021,11 @@
     const data = await st.json();
     if (data.asr?.model?.present) return true;
     showToast(t("\u9996\u6B21\u4F7F\u7528\u9700\u8981\u4E0B\u8F7D\u8BED\u97F3\u6A21\u578B\uFF08\u7EA6850MB\uFF0C\u4EC5\u6B64\u4E00\u6B21\uFF09\uFF0C\u5DF2\u5F00\u59CB\u540E\u53F0\u4E0B\u8F7D\u2026"));
-    await apiFetch("/api/voice/model/download", { method: "POST", timeoutMs: 15e3 });
+    const dl = await apiFetch("/api/voice/model/download", { method: "POST", timeoutMs: 15e3 });
+    if (!dl.ok) {
+      const d = await dl.json().catch(() => ({}));
+      throw new Error(dl.status === 403 ? t("\u8BED\u97F3\u6A21\u578B\u9700\u8981\u8BBE\u5907\u6240\u6709\u8005\u5148\u4E0B\u8F7D\u4E00\u6B21\uFF1A\u8BF7\u8BA9\u8BBE\u5907\u6240\u6709\u8005\u767B\u5F55\u540E\u70B9\u4E00\u6B21\u9EA6\u514B\u98CE\u3002") : d.error || "\u4E0B\u8F7D\u542F\u52A8\u5931\u8D25\uFF1AHTTP " + dl.status);
+    }
     pollModelReady();
     throw Object.assign(new Error(t("\u8BED\u97F3\u6A21\u578B\u6B63\u5728\u4E0B\u8F7D\uFF0C\u5B8C\u6210\u540E\u70B9\u9EA6\u514B\u98CE\u91CD\u8BD5")), { silent: true });
   }
@@ -20071,9 +20102,17 @@
   }
   function bindVoiceInput() {
     const mic = document.getElementById("bMic");
-    const beginMicPress = () => {
-      ensureModel().then((ok) => {
-        if (ok && !capture.active && !capture.busy) startCapture();
+    const beginMicPress = (keyboard) => {
+      capture.pressHeld = true;
+      capture.releasePending = false;
+      if (keyboard !== void 0) capture.keyboard = keyboard;
+      ensureModel().then(async (ok) => {
+        if (!ok || capture.active || capture.busy) return;
+        const started = await startCapture();
+        if (started && capture.releasePending) {
+          capture.releasePending = false;
+          stopAndTranscribe();
+        }
       }).catch((err) => {
         if (!err?.silent) showToast(err.message);
       });
@@ -20081,13 +20120,16 @@
     if (mic) {
       mic.addEventListener("pointerdown", (e) => {
         e.preventDefault();
-        beginMicPress();
+        beginMicPress(false);
       });
       mic.addEventListener("pointerup", (e) => {
         e.preventDefault();
+        capture.pressHeld = false;
         if (capture.active) stopAndTranscribe();
+        else capture.releasePending = true;
       });
       mic.addEventListener("pointerleave", () => {
+        capture.pressHeld = false;
         if (capture.active) cancelCapture();
       });
     }
@@ -20098,16 +20140,19 @@
       }
       if (e.code === "KeyM" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && !document.querySelector("dialog[open]")) {
         e.preventDefault();
-        beginMicPress();
+        beginMicPress(true);
       }
     }, true);
     window.addEventListener("keyup", (e) => {
-      if (e.code === "KeyM" && capture.active) {
-        e.preventDefault();
-        stopAndTranscribe();
-      }
+      if (e.code !== "KeyM" || !capture.pressHeld) return;
+      capture.pressHeld = false;
+      if (!capture.keyboard) return;
+      e.preventDefault();
+      if (capture.active) stopAndTranscribe();
+      else capture.releasePending = true;
     });
     window.addEventListener("blur", () => {
+      capture.pressHeld = false;
       if (capture.active) cancelCapture();
     });
     const rPause = document.getElementById("readoutPause"), rStop = document.getElementById("readoutStop");
@@ -20145,6 +20190,12 @@ registerProcessor('pcm-collector', PcmCollector);
       capture = {
         active: false,
         busy: false,
+        keyboard: false,
+        // 本次采集是否由 Ctrl+M 发起（keyup 只响应键盘发起的录制）
+        pressHeld: false,
+        // 按键/按住仍在进行（松开瞬间未完成启动时用 releasePending 补停）
+        releasePending: false,
+        // 松开时采集尚未开始：启动完成后立即补停转写
         stream: null,
         ctx: null,
         node: null,
@@ -21794,7 +21845,7 @@ ${md2}
         },
         edit_workspace: {
           schema: {
-            description: "\u76F4\u63A5\u7F16\u8F91\u7B14\u8BB0\u5DE5\u4F5C\u533A\u3002\u76EE\u6807\u7531\u7A33\u5B9A block ID \u6307\u5B9A\uFF1B\u652F\u6301\u4EFB\u610F\u4F4D\u7F6E\u63D2\u5165\u3001\u5C40\u90E8\u6539\u5B57\u3001\u6574\u5757\u66FF\u6362\u3001\u5220\u9664\u3001\u6587\u9996/\u6587\u672B\u63D2\u5165\u548C\u5168\u6587\u91CD\u5199\u3002\u64CD\u4F5C\u6279\u6B21\u539F\u5B50\u6267\u884C\uFF0C\u5931\u8D25\u4E0D\u6539\u53D8\u5DE5\u4F5C\u533A\u3002\u53EA\u4F5C\u7528\u4E8E\u7CFB\u7EDF\u63D0\u793A\u3010\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u552F\u4E00\u8EAB\u4EFD\u3011\u58F0\u660E\u7684\u90A3\u7BC7\u7B14\u8BB0\u90A3\u4E00\u9875\uFF1B\u7528\u6237\u8981\u6539\u7684\u662F\u53E6\u4E00\u7BC7\u7B14\u8BB0\u65F6\uFF0C\u5FC5\u987B\u5148 load_note \u5207\u6362\u5DE5\u4F5C\u533A\u518D read_workspace\uFF0C\u7EDD\u4E0D\u80FD\u628A\u5185\u5BB9\u76F4\u63A5\u8FFD\u52A0\u5230\u5F53\u524D\u9875\u2014\u2014\u7ED3\u679C\u4F1A\u8FD4\u56DE\u5B9E\u9645\u843D\u70B9 note_uid \u4F9B\u6838\u5BF9\u3002\u5199\u6B63\u6587\u65F6\u9075\u5B88\u7CFB\u7EDF\u63D0\u793A\u3010\u7B14\u8BB0\u5199\u4F5C\u5BC6\u5EA6\u3011\uFF1A\u540C\u6837\u5B57\u6570\u91CC\u88C5\u8FDB\u66F4\u591A\u4FE1\u606F\uFF0C\u4F18\u5148\u5220\u540C\u4E49\u94FA\u57AB\u3001\u6C14\u6C1B\u63CF\u5199\u548C\u611F\u60F3\u5F0F\u70B9\u8BC4\uFF0C\u4FDD\u7559\u5177\u4F53\u4E8B\u5B9E\u4E0E\u6700\u80FD\u8BF4\u660E\u95EE\u9898\u7684\u539F\u53E5\u3002",
+            description: "\u76F4\u63A5\u7F16\u8F91\u7B14\u8BB0\u5DE5\u4F5C\u533A\u3002\u76EE\u6807\u7531\u7A33\u5B9A block ID \u6307\u5B9A\uFF1B\u652F\u6301\u4EFB\u610F\u4F4D\u7F6E\u63D2\u5165\u3001\u5C40\u90E8\u6539\u5B57\u3001\u6574\u5757\u66FF\u6362\u3001\u5220\u9664\u3001\u6587\u9996/\u6587\u672B\u63D2\u5165\u548C\u5168\u6587\u91CD\u5199\u3002\u64CD\u4F5C\u6279\u6B21\u539F\u5B50\u6267\u884C\uFF0C\u5931\u8D25\u4E0D\u6539\u53D8\u5DE5\u4F5C\u533A\u3002\u53EA\u4F5C\u7528\u4E8E\u7CFB\u7EDF\u63D0\u793A\u3010\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u552F\u4E00\u8EAB\u4EFD\u3011\u58F0\u660E\u7684\u90A3\u7BC7\u7B14\u8BB0\u90A3\u4E00\u9875\uFF1B\u7528\u6237\u8981\u6539\u7684\u662F\u53E6\u4E00\u7BC7\u7B14\u8BB0\u65F6\uFF0C\u5FC5\u987B\u5148 load_note \u5207\u6362\u5DE5\u4F5C\u533A\u518D read_workspace\uFF0C\u7EDD\u4E0D\u80FD\u628A\u5185\u5BB9\u76F4\u63A5\u8FFD\u52A0\u5230\u5F53\u524D\u9875\u2014\u2014\u7ED3\u679C\u4F1A\u8FD4\u56DE\u5B9E\u9645\u843D\u70B9 note_uid \u4F9B\u6838\u5BF9\u3002\u5199\u6B63\u6587\u65F6\u9075\u5B88\u7CFB\u7EDF\u63D0\u793A\u3010\u7B14\u8BB0\u5199\u4F5C\u5BC6\u5EA6\u3011\uFF1A\u540C\u6837\u5B57\u6570\u91CC\u88C5\u8FDB\u66F4\u591A\u4FE1\u606F\uFF1B\u7BC7\u5E45\u4E0D\u591F\u65F6\u5148\u5220\u4E0E\u4E8B\u5B9E\u65E0\u5173\u7684\u94FA\u57AB\u548C\u7EAF\u6C14\u6C1B\u63CF\u5199\uFF0C\u518D\u5220\u540C\u4E00\u610F\u601D\u7684\u91CD\u590D\u8868\u8FBE\uFF1B\u966A\u4F34\u8005\u7684\u89E3\u8BFB\u3001\u770B\u6CD5\u3001\u5173\u5207\u7167\u5199\u2014\u2014\u90A3\u662F\u966A\u4F34\u8005\u7684\u58F0\u97F3\uFF0C\u4E0D\u662F\u5197\u4F59\u3002",
             parameters: {
               type: "object",
               properties: {
@@ -23460,7 +23511,7 @@ ${d.content || ""}` };
     if (!open) {
       if (temporaryPlacement()) {
         bubble.style.left = materialPlacement.left;
-        orb.style.left = materialPlacement.orbLeft;
+        if (!state.collapsed) orb.style.left = materialPlacement.orbLeft;
       }
       materialPlacement = null;
       return;
@@ -23479,16 +23530,15 @@ ${d.content || ""}` };
   }
   function saveBubblePos() {
     try {
-      const g = null;
       const px = (v) => {
         const n = parseInt(v);
         return Number.isFinite(n) ? n : null;
       };
       persistPreference("bubblePos", {
-        x: g ? Number.isFinite(g.x) ? g.x : null : px(temporaryPlacement() ? materialPlacement.left : bubble.style.left),
-        y: g ? Number.isFinite(g.y) ? g.y : null : px(bubble.style.top),
-        w: g ? Number.isFinite(g.w) ? g.w : null : px(bubble.style.width),
-        h: g ? Number.isFinite(g.h) ? g.h : null : px(bubble.style.height),
+        x: px(temporaryPlacement() ? materialPlacement.left : bubble.style.left),
+        y: px(bubble.style.top),
+        w: px(bubble.style.width),
+        h: px(bubble.style.height),
         collapsed: state.collapsed
       });
     } catch (e) {

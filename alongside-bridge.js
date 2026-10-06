@@ -713,10 +713,13 @@ route('POST','/api/note-pages',async({req,res,USER})=>{
       id='p-'+crypto.randomUUID();const title='第 '+(count+1)+' 页';
       db.prepare('INSERT INTO note_pages(user,note_uid,page_id,position,title,content_md,content_html) VALUES(?,?,?,?,?,?,?)').run(USER,n.note_uid,id,count+1,title,'# '+title+'\n\n','<h1>'+title+'</h1><p></p>');
     }
-    db.prepare('UPDATE notes SET current_page_id=?,version=version+1 WHERE user=? AND note_uid=? AND version=?').run(id,USER,n.note_uid,n.version);
+    const cas=db.prepare('UPDATE notes SET current_page_id=?,version=version+1 WHERE user=? AND note_uid=? AND version=?').run(id,USER,n.note_uid,n.version);
+    /* CAS 命中校验：0 行=version 已被别处推进， COMMIT 会把结构写入当已确认提交
+       而版本号没动，后续所有 expected_version 全部错位（与 /api/notes 同判据） */
+    if(!cas.changes) throw CAS_MISS;
     db.exec('COMMIT');
     return json(res,200,{note:pages.view(db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid),id)});
-  }catch(e){db.exec('ROLLBACK');throw e;}
+  }catch(e){db.exec('ROLLBACK');if(e===CAS_MISS)return json(res,409,{error:'笔记已在其他窗口变化，请刷新后重试。'});throw e;}
 });
 /* ---- 页序调整/删除页（agent 工具）：结构变更入账本（agent 归因 + 工具名），CAS + 事务 ---- */
 route('POST','/api/note-pages/reorder',async({req,res,USER})=>{
@@ -728,14 +731,15 @@ route('POST','/api/note-pages/reorder',async({req,res,USER})=>{
   db.exec('BEGIN IMMEDIATE');
   try{
     const order=pages.reorder(n,b.order);
-    db.prepare('UPDATE notes SET version=version+1 WHERE user=? AND note_uid=? AND version=?').run(USER,n.note_uid,n.version);
+    const cas=db.prepare('UPDATE notes SET version=version+1 WHERE user=? AND note_uid=? AND version=?').run(USER,n.note_uid,n.version);
+    if(!cas.changes) throw CAS_MISS;   /* 同 /api/notes：0 行即冲突，回滚后带新版本重试 */
     const seq=db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,n.note_uid).seq||0;
     const summary='调整页序：'+order.map(p=>'第'+p.position+'页「'+p.title+'」').join('、');
     pages.recordRevision(db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid),'page-1',
       {seq:seq+1,origin:'agent',actor:'并肩',turn_id:b.turn_id,tool_name:'reorder_pages',summary,content_md:n.content_md,content_json:n.content_json});
     db.exec('COMMIT');
     return json(res,200,{note:pages.view(db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid),n.current_page_id||'page-1'),order});
-  }catch(e){db.exec('ROLLBACK');throw e;}
+  }catch(e){db.exec('ROLLBACK');if(e===CAS_MISS)return json(res,409,{error:'笔记已在其他窗口变化，请刷新后重试。'});throw e;}
 });
 route('POST','/api/note-pages/delete',async({req,res,USER})=>{
   const b=JSON.parse(await readBody(req,16384));
@@ -751,14 +755,15 @@ route('POST','/api/note-pages/delete',async({req,res,USER})=>{
     const order=pages.list(n),idx=order.findIndex(x=>x.page_id===b.page_id);
     const prevId=idx>1?order[idx-1].page_id:'page-1';
     const removed=pages.removePage(n,b.page_id);
-    db.prepare("UPDATE notes SET version=version+1,current_page_id=CASE WHEN current_page_id=? THEN ? ELSE current_page_id END WHERE user=? AND note_uid=? AND version=?").run(removed.page_id,prevId,USER,n.note_uid,n.version);
+    const cas=db.prepare("UPDATE notes SET version=version+1,current_page_id=CASE WHEN current_page_id=? THEN ? ELSE current_page_id END WHERE user=? AND note_uid=? AND version=?").run(removed.page_id,prevId,USER,n.note_uid,n.version);
+    if(!cas.changes) throw CAS_MISS;   /* 同 /api/notes：0 行即冲突，回滚后带新版本重试 */
     const fresh=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,n.note_uid);
     const seq=db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,n.note_uid).seq||0;
     pages.recordRevision(fresh,'page-1',
       {seq:seq+1,origin:deleteOrigin,actor:deleteOrigin==='user'?'用户':'并肩',turn_id:deleteOrigin==='agent'?b.turn_id:undefined,tool_name:deleteOrigin==='agent'?'delete_page':undefined,summary:'删除第 '+removed.position+' 页「'+removed.title+'」（内容保留在来路账本）',content_md:fresh.content_md,content_json:fresh.content_json});
     db.exec('COMMIT');
     return json(res,200,{note:pages.view(fresh,fresh.current_page_id||'page-1'),removed});
-  }catch(e){db.exec('ROLLBACK');throw e;}
+  }catch(e){db.exec('ROLLBACK');if(e===CAS_MISS)return json(res,409,{error:'笔记已在其他窗口变化，请刷新后重试。'});throw e;}
 });
 /* ---- 把多张附加页合并转移到一个同书架接收笔记：内容保真 + 结构迁移同事务 ---- */
 route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
@@ -822,8 +827,9 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
       targetVersion=1;
     }
     else if(target.session!==shelfSessionId){
-      db.prepare("UPDATE notes SET session=?,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=? AND version=?")
+      const cas=db.prepare("UPDATE notes SET session=?,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=? AND version=?")
         .run(shelfSessionId,USER,target.note_uid,target.version);
+      if(!cas.changes) throw CAS_MISS;   /* 同 /api/notes：0 行即冲突 */
       targetVersion=target.version+1;
     }
 
@@ -854,12 +860,14 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
     });
 
     if(existingTarget){
-      db.prepare("UPDATE notes SET version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=? AND version=?")
+      const cas=db.prepare("UPDATE notes SET version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=? AND version=?")
         .run(USER,targetUid,targetVersion);
+      if(!cas.changes) throw CAS_MISS;   /* 同 /api/notes：0 行即冲突 */
       targetVersion+=1;
     }
-    db.prepare("UPDATE notes SET current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=? AND version=?")
+    const casSource=db.prepare("UPDATE notes SET current_page_id=?,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=? AND version=?")
       .run(current,USER,source.note_uid,source.version);
+    if(!casSource.changes) throw CAS_MISS;   /* 同 /api/notes：0 行即冲突 */
     const fresh=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,source.note_uid);
     const freshTarget=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,targetUid);
     const sourceSeq=(db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,source.note_uid).seq||0)+1;
@@ -872,6 +880,7 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
     return json(res,200,{note:pages.view(fresh,fresh.current_page_id||'page-1'),target:pages.view(freshTarget,freshTarget.current_page_id||'page-1'),moved});
   }catch(e){
     db.exec('ROLLBACK');
+    if(e===CAS_MISS)return json(res,409,{error:'笔记已在其他窗口变化，请刷新后重试。'});
     if(e.status)return json(res,e.status,{error:e.message});
     throw e;
   }

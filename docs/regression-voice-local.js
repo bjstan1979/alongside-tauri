@@ -17,7 +17,6 @@
    - edge-tts 需可达微软语音服务；不可达时相关断言降级（见 B）。 */
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{execSync}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
-const voice=require('../alongside-voice.js');
 
 function wavBytes({rate=16000,channels=1,seconds=1.0,freq=440,format=1}={}){
   const n=Math.floor(rate*seconds),data=Buffer.alloc(n*channels*2);

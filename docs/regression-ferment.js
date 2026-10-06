@@ -43,7 +43,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     assert.equal(beforeMemory,'');
     await section.locator('.task-item').filter({hasText:'来源示例1'}).getByRole('button',{name:'沉淀到记忆'}).click();
     await page.locator('#settings.open #settingsMemory.open #memoryEditor').waitFor();
-    await page.waitForFunction(()=>{const el=document.querySelector('#memoryEditor');return el && !el.disabled && el.value.length>0;},{timeout:15000});   // 异步填充完毕（直取空值竞态）
+    await page.waitForFunction(()=>{const el=document.querySelector('#memoryEditor');return el && !el.disabled && el.value.length>0;},null,{timeout:15000});   // 异步填充完毕（直取空值竞态）；options 必须走第三参，否则超时声明失效
     const draft=await page.locator('#memoryEditor').inputValue();
     assert.match(draft,/\[发酵联想\]/);assert.match(draft,/来源示例1——一次联想/);assert.match(draft,/ferment_id=attribution-1/);assert.match(draft,/这是陪伴者推断；用户确认保留，不等于用户事实。/);
     await page.locator('#memorySave').click();
