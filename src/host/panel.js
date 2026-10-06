@@ -24,6 +24,9 @@ export function orderPageTail(){
   if(!pageEl) return;
   const bl = document.getElementById('backlinks');
   const ins = document.getElementById('pageInsights');
+  /* 已收敛则跳过：本函数在每次 refresh/翻页/语言切换/开关时被调，无条件
+     appendChild 会 detach/重插节点，重启面板内 CSS 过渡并清掉进行中的文本选区。 */
+  if(bl?.parentElement===pageEl && ins?.parentElement===pageEl && bl.nextElementSibling===ins && !ins.nextElementSibling) return;
   if(bl) pageEl.appendChild(bl);
   if(ins) pageEl.appendChild(ins);
 }

@@ -6,6 +6,7 @@ import {t} from './i18n.js';
 import {toolLoadNote} from './notes.js';
 import {turnNotePage} from './note-pages.js';
 import {state,workspaceScope,createClientId} from './state.js';
+import {preference} from './preferences.js';
 import {onLocaleRefresh,orderPageTail} from './panel.js';
 import {inWorkspace,noteToMarkdown,toolSaveNote,updateWatch,saveAll} from './workspace.js';
 import {openRevisionHistory} from './history.js';
@@ -235,8 +236,11 @@ export function bindBacklinks(){
     const p=parsePageHref(a.getAttribute('href'));if(!p)return;
     e.preventDefault();e.stopImmediatePropagation();openPage(p);
   },true);
-  document.addEventListener('alongside:page',()=>refreshBacklinks());
-  onLocaleRefresh(()=>refreshBacklinks());
+  document.addEventListener('alongside:page',()=>{ if(preference('pageTail'))refreshBacklinks(); });
+  onLocaleRefresh(()=>{ if(preference('pageTail'))refreshBacklinks(); });
+  /* 收起（默认）时跳过事件驱动的刷新：noteToMarkdown 序列化整页 + /api/page-links
+     请求都是纯浪费。开启瞬间 applyTail（insights 侧）会显式调 refreshBacklinks；
+     直接调用（插链接后、测试钩子）不门控，函数本身保持“重渲面板”的原始语义。 */
 }
 export {refreshBacklinks};
 if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get refreshBacklinks(){return refreshBacklinks;}});

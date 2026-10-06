@@ -5,8 +5,9 @@ import { $, el, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { toolLoadNote } from './notes.js';
 import { turnNotePage } from './note-pages.js';
-import { preference, savePreference } from './preferences.js';
+import { preference, persistPreference } from './preferences.js';
 import { state } from './state.js';
+import { refreshBacklinks } from './backlinks.js';
 import { onLocaleRefresh, orderPageTail, panelBusy as busy } from './panel.js';
 import { cfg, modelEndpoint, modelHeaders, modelThinkingParams } from './model-config.js';
 import { stripThink } from './model.js';
@@ -173,7 +174,7 @@ async function loadRelated(host){
        置回 false 后再无人重渲染——超时后按钮永久灰死（用户实测报告）。
        仅失败路径重建：成功路径的结果列表不能被重置冲掉。 */
     relatedBusy = false;
-    if(failed) renderRelatedPrepare();
+    if(failed){ renderRelatedPrepare(); fitPagePadding(); }   // 失败重建后高度变了（列表→按钮），别留超大底 padding
   }
 }
 /* ---------- 口语版回顾：单发模型调用把本页整理成口语短稿，TTS 播放 ----------
@@ -230,6 +231,10 @@ async function playDigest(text){
 /* 滚动可达性：纸面 pmHost 的 min-height 会把面板顶出"滚到底也露不全"的区间
    （实测 top=-312）。给 .page 的底 padding 动态让出面板实际高度+呼吸位。
    必须在每次面板高度变化后调用（大纲渲染/相关结果展开都改高度）。 */
+/* 尾部面板布局契约常量：12=#backlinks 与洞察面板的间距；36=底部呼吸位；
+   80=.page 底 padding 下限；900=编辑后大纲重建节流。四者共同定义
+   「面板滚得到」的尺寸契约，改名以便调参与审查。 */
+const TAIL_BL_GAP_PX=12, TAIL_BREATH_PX=36, TAIL_PADDING_FLOOR_PX=80, OUTLINE_THROTTLE_MS=900;
 function fitPagePadding(){
   /* 滚动可达性：正文 pmHost 的 min-height 在内容短时≈整屏，面板排在其后时
      滚到底也露不全（实测 top=-312）。.page 没有定高内容约束（仅自身 height），
@@ -237,9 +242,13 @@ function fitPagePadding(){
   const pageEl = document.querySelector('.page');
   const panel = document.querySelector('#pageInsights');
   if(!pageEl || !panel) return;
+  /* 书架全屏层会 display:none 掉 .page 与面板：此刻 offsetHeight 读 0，
+     照常写入会把有效 padding 砸回下限，关书架后尾部再次滚不到。
+     跳过写入；关层后面板盒恢复，ResizeObserver 会重算自愈。 */
+  if(document.body.classList.contains('bookshelf-open')) return;
   const bl = document.getElementById('backlinks');
-  const extra = panel.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + 12 : 0) + 36;
-  pageEl.style.paddingBottom = Math.max(80, extra) + 'px';
+  const extra = panel.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
+  pageEl.style.paddingBottom = Math.max(TAIL_PADDING_FLOOR_PX, extra) + 'px';
 }
 export function bindInsights(){
   const panel = $('#pageInsights');
@@ -250,15 +259,16 @@ export function bindInsights(){
   const digest = el('div', 'ins-digest-wrap');
   panel.append(outline, related, digest);
   const refresh = () => {
+    /* 收起（默认）时面板整体隐藏：跳过 DOM 重建，开启瞬间由 applyTail 重建。 */
+    if(!preference('pageTail')) return;
     /* 布局关键：body overflow hidden 且 .page 是唯一滚动容器（100vh）——面板若留在
        .page 外就在视口外的折叠区，人类永远看不到。随每次刷新搬回 .page 末尾
        （pmHost 之后）；backlinks 同规则，注册顺序保证最终次序为 [正文, 反向链接, 洞察]。 */
     orderPageTail();
-    fitPagePadding();
-    fitPagePadding();
     renderOutline(outline);
     renderRelatedPrepare();
     if(!digest.querySelector('.ins-digest-text')) renderDigestPrepare(digest);
+    fitPagePadding();   /* 渲染后测量：面板高度刚被上面三个渲染改过（此前测的是旧高度） */
   };
   /* 尾部面板总开关（工具栏 #tailBtn）：默认收起。开着时显示反向链接+洞察，
      收起时整块隐藏、.page 底 padding 复原。 */
@@ -266,14 +276,29 @@ export function bindInsights(){
     const on = !!preference('pageTail');
     document.body.classList.toggle('page-tail-off', !on);
     const btn = document.getElementById('tailBtn');
-    if(btn) btn.classList.toggle('active', on);   /* fmt-bar 按钮亮态键是 active */
-    if(on) refresh();          // 开启瞬间重建（高度变了，fitPagePadding 一并重算）
+    if(btn){
+      btn.classList.toggle('active', on);   /* fmt-bar 按钮亮态键是 active */
+      btn.setAttribute('aria-pressed', String(on));   /* 亮态只有视觉，读屏要 aria-pressed */
+    }
+    if(on){ refresh(); refreshBacklinks(); }   // 开启瞬间重建两面板（backlinks 平日被门控跳过，可能过期）
     else fitPagePadding();     // 隐藏后 offsetHeight=0，padding 自然回到下限
   };
   const tailBtn = document.getElementById('tailBtn');
-  if(tailBtn) tailBtn.addEventListener('click', () => savePreference('pageTail', !preference('pageTail')));
+  if(tailBtn){
+    tailBtn.addEventListener('mousedown', e => e.preventDefault());   // 与 fmt-bar 其余按钮一致：点击不夺走正文焦点
+    /* persistPreference=savePreference+吞 rejected：状态回滚与 toast 已在 savePreference
+       内部处理，这里只需保证偏好保存失败不产生未处理 rejection。 */
+    tailBtn.addEventListener('click', () => persistPreference('pageTail', !preference('pageTail')));
+  }
   window.addEventListener('alongside:preferences', e => { if(!e.detail?.keys || e.detail.keys.includes('pageTail')) applyTail(); });
-  applyTail();
+  applyTail();   // 初始态唯一入口：开启即重建（不再尾随第二个 refresh，避免双跑）
+  /* 高度自愈：大纲渲染/相关结果/回顾生成/失败重建/backlinks 异步回填/书架开关
+     都会改面板盒高——与其在每个调用点记得补 fitPagePadding，不如直接观察两个
+     面板，高度一变就重算（收起时 display:none→0 也会触发，padding 回下限）。 */
+  const tailRO = new ResizeObserver(() => fitPagePadding());
+  tailRO.observe(panel);
+  const blEl = document.getElementById('backlinks');
+  if(blEl) tailRO.observe(blEl);
   document.addEventListener('alongside:page', refresh);
   onLocaleRefresh(refresh);
   /* 打字期间大纲不跟随：alongside:page 只在翻页/加载时派发。编辑事务后节流
@@ -281,9 +306,8 @@ export function bindInsights(){
   let outlineTimer = 0;
   document.addEventListener('alongside:workspace-revision', () => {
     clearTimeout(outlineTimer);
-    outlineTimer = setTimeout(() => { renderOutline(outline); fitPagePadding(); }, 900);
+    outlineTimer = setTimeout(() => { if(!preference('pageTail')) return; renderOutline(outline); }, OUTLINE_THROTTLE_MS);
   });
-  refresh();
 }
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === 'function') window.__ALONGSIDE_TEST_HOOK__({
   get bindInsights(){ return bindInsights; },

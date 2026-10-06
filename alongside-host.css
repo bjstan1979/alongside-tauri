@@ -3868,7 +3868,7 @@ button[aria-disabled=true] {
 
 /* src/host/insights.css */
 #pageInsights {
-  max-width: min(var(--paper-max, 660px), 100%);
+  max-width: min(var(--paper-max, 780px), 100%);
   margin: 0 auto;
   transform: translateX(var(--paper-shift, 0px));
   font-size: calc(13px * var(--efs, 1));
