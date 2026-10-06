@@ -23,7 +23,6 @@ export const EN = {
   "沉浸大窗阅读（再点还原）": "Immersive wide reading (click again to restore)",
   "减小字号": "Smaller text",
   "增大字号": "Larger text",
-  "切换纸色（白纸/米黄/夜间）": "Cycle paper tone (light / sepia / dark)",
   "图片加载中…": "Loading image…",
   "图片加载失败": "Image failed to load",
   "Markdown资料抓取到的插图用chapter和image_index（从0起）按张读取；此目录最多列前100张。": "Fetched Markdown illustrations are read one at a time with chapter and image_index (0-based); the index lists at most 100 images.",

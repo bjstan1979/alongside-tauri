@@ -88,22 +88,23 @@ const tinyPNG='data:image/png;base64,'+PNG;
     });
     check('图片块携带 alt 与块坐标（AI 引用可定位）',imgMeta.alt==='示意一'&&imgMeta.block!==undefined,JSON.stringify(imgMeta));
 
-    /* 4) 大窗 + 字号 + 纸色持久化 */
+    /* 4) 大窗浮层几何 + 字号持久化（纸色跟随应用外观主题，已移除独立纸色） */
     await page.locator('#readerWide').click();
-    await page.waitForTimeout(120);
-    const wideNow=await page.evaluate(()=>document.querySelector('#referenceReader').classList.contains('wide')&&document.body.classList.contains('reading-wide'));
+    await page.waitForTimeout(200);
+    const wideNow=await page.evaluate(()=>{
+      const pane=document.querySelector('#referenceReader'),cs=getComputedStyle(pane);
+      return {cls:pane.classList.contains('wide'),pos:cs.position,width:parseFloat(cs.width),vw:innerWidth,fixed:cs.position==='fixed'};
+    });
+    check('大窗成为 fixed 浮层（不再被面板容器锁宽）',wideNow.cls&&wideNow.fixed&&wideNow.width>700,JSON.stringify(wideNow));
     await page.locator('#readerFontUp').click();await page.locator('#readerFontUp').click();
-    await page.locator('#readerTheme').click();await page.locator('#readerTheme').click();   // 白→米黄→夜间
     await page.waitForTimeout(700);   // savePreference 防抖落库
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
     const persisted=await page.evaluate(()=>({
       wide:!!document.querySelector('#referenceReader')?.classList.contains('wide'),
       font:document.querySelector('#readerContent')?.className.match(/reader-font-(\d)/)?.[1],
-      theme:document.querySelector('#referenceReader')?.classList.contains('reader-theme-dark')?'dark':document.querySelector('#referenceReader')?.classList.contains('reader-theme-sepia')?'sepia':'light',
     }));
-    check('大窗持久化（reload 后仍宽窗）',persisted.wide===true);
+    check('大窗持久化（reload 后仍宽窗浮层）',persisted.wide===true);
     check('字号持久化（A＋×2 → font-3）',persisted.font==='3','got='+persisted.font);
-    check('纸色持久化（两次切换 → 夜间）',persisted.theme==='dark','got='+persisted.theme);
 
     /* 5) Esc 关闭阅读器 */
     await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));

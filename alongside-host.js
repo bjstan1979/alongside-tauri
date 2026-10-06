@@ -749,7 +749,6 @@
         "\u6C89\u6D78\u5927\u7A97\u9605\u8BFB\uFF08\u518D\u70B9\u8FD8\u539F\uFF09": "Immersive wide reading (click again to restore)",
         "\u51CF\u5C0F\u5B57\u53F7": "Smaller text",
         "\u589E\u5927\u5B57\u53F7": "Larger text",
-        "\u5207\u6362\u7EB8\u8272\uFF08\u767D\u7EB8/\u7C73\u9EC4/\u591C\u95F4\uFF09": "Cycle paper tone (light / sepia / dark)",
         "\u56FE\u7247\u52A0\u8F7D\u4E2D\u2026": "Loading image\u2026",
         "\u56FE\u7247\u52A0\u8F7D\u5931\u8D25": "Image failed to load",
         "Markdown\u8D44\u6599\u6293\u53D6\u5230\u7684\u63D2\u56FE\u7528chapter\u548Cimage_index\uFF08\u4ECE0\u8D77\uFF09\u6309\u5F20\u8BFB\u53D6\uFF1B\u6B64\u76EE\u5F55\u6700\u591A\u5217\u524D100\u5F20\u3002": "Fetched Markdown illustrations are read one at a time with chapter and image_index (0-based); the index lists at most 100 images.",
@@ -2406,7 +2405,7 @@
     "src/host/preferences.js"() {
       init_bridge();
       init_dom();
-      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN", voiceReadout: false, pageTail: false, readerFont: 1, readerWide: false, readerTheme: null };
+      defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN", voiceReadout: false, pageTail: false, readerFont: 1, readerWide: false };
       legacyKeys = { theme: "alongside.theme", fontsize: "alongside.fontsize", focus: "alongside.focus", review: "alongside.review", epubMode: "alongside.epub.mode", materialsOpen: "alongside.materials.open", materialsWidth: "alongside.materials.width", bubblePos: "alongside.bubblePos" };
       values = { ...defaults };
       owner3 = null;
@@ -18932,16 +18931,11 @@
       else if (reader && !reader.loading) $("#readerContent").scrollTo({ top: 0, behavior: "smooth" });
     });
     const pane = $("#referenceReader"), content2 = $("#readerContent");
-    const FONT_KEY = "readerFont", THEME_KEY = "readerTheme", WIDE_KEY = "readerWide";
+    const FONT_KEY = "readerFont", WIDE_KEY = "readerWide";
     const fontCla = ["reader-font-0", "reader-font-1", "reader-font-2", "reader-font-3", "reader-font-4"];
     const applyFont = (n) => {
       content2.classList.remove(...fontCla);
       content2.classList.add(fontCla[Math.max(0, Math.min(4, n))]);
-    };
-    const applyTheme2 = (v) => {
-      pane.classList.remove("reader-theme-sepia", "reader-theme-dark");
-      if (v === "sepia") pane.classList.add("reader-theme-sepia");
-      else if (v === "dark") pane.classList.add("reader-theme-dark");
     };
     const applyWide = (on) => {
       pane.classList.toggle("wide", on);
@@ -18953,7 +18947,6 @@
       if (!Number.isInteger(n) || n < 0 || n > 4) n = 1;
       fontSize = n;
       applyFont(fontSize);
-      applyTheme2(preference(THEME_KEY) || null);
       applyWide(!!preference(WIDE_KEY));
     };
     let fontSize = 1;
@@ -18970,13 +18963,6 @@
       savePreference(FONT_KEY, fontSize).catch(() => {
       });
       applyFont(fontSize);
-    });
-    const themes = [null, "sepia", "dark"];
-    $("#readerTheme").addEventListener("click", () => {
-      const next = themes[(themes.indexOf(preference(THEME_KEY) || null) + 1) % 3] ?? null;
-      if (next) savePreference(THEME_KEY, next).catch(() => {
-      });
-      applyTheme2(next);
     });
     $("#readerWide").addEventListener("click", () => {
       const on = !pane.classList.contains("wide");

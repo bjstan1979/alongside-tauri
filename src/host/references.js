@@ -532,25 +532,22 @@ export function bindReferences(){
   $('#readerStart').addEventListener('click',()=>{if(reader?.pdfView)reader.pdfView.start();else if(reader?.epubView)reader.epubView.start();else if(reader&&!reader.loading)$('#readerContent').scrollTo({top:0,behavior:'smooth'});});
   /* ---- 沉浸大窗 / 字号 / 纸色 / 灯箱（2026-10-06 体验升级）---- */
   const pane=$('#referenceReader'),content2=$('#readerContent');
-  const FONT_KEY='readerFont',THEME_KEY='readerTheme',WIDE_KEY='readerWide';
+  const FONT_KEY='readerFont',WIDE_KEY='readerWide';   /* 纸色跟随应用外观主题，不单独设 */
   const fontCla=['reader-font-0','reader-font-1','reader-font-2','reader-font-3','reader-font-4'];
   const applyFont=n=>{content2.classList.remove(...fontCla);content2.classList.add(fontCla[Math.max(0,Math.min(4,n))]);};
-  const applyTheme=v=>{pane.classList.remove('reader-theme-sepia','reader-theme-dark');if(v==='sepia')pane.classList.add('reader-theme-sepia');else if(v==='dark')pane.classList.add('reader-theme-dark');};
+
   const applyWide=on=>{pane.classList.toggle('wide',on);document.body.classList.toggle('reading-wide',on);$('#readerWide').setAttribute('aria-pressed',String(on));};
   /* 偏好异步加载（boot→loadPreferences）晚于 bind——这里只定初始兜底，
      真值经 alongside:preferences 广播补齐（含本页点击保存后的回声） */
   const syncReaderPrefs=()=>{
     let n=Number(preference(FONT_KEY));if(!Number.isInteger(n)||n<0||n>4)n=1;
     fontSize=n;applyFont(fontSize);
-    applyTheme(preference(THEME_KEY)||null);
     applyWide(!!preference(WIDE_KEY));
   };
   let fontSize=1;syncReaderPrefs();
   window.addEventListener('alongside:preferences',syncReaderPrefs);
   $('#readerFontUp').addEventListener('click',()=>{fontSize=Math.min(4,fontSize+1);savePreference(FONT_KEY,fontSize).catch(()=>{});applyFont(fontSize);});
   $('#readerFontDown').addEventListener('click',()=>{fontSize=Math.max(0,fontSize-1);savePreference(FONT_KEY,fontSize).catch(()=>{});applyFont(fontSize);});
-  const themes=[null,'sepia','dark'];
-  $('#readerTheme').addEventListener('click',()=>{const next=themes[(themes.indexOf(preference(THEME_KEY)||null)+1)%3]??null;if(next)savePreference(THEME_KEY,next).catch(()=>{});applyTheme(next);});
   $('#readerWide').addEventListener('click',()=>{const on=!pane.classList.contains('wide');savePreference(WIDE_KEY,on).catch(()=>{});applyWide(on);});
   /* 灯箱：点击 .reader-inline-img 放大（渲染时已绑 click），Esc/点背景关 */
   const lightbox=$('#readerLightbox');

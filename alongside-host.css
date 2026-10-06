@@ -5035,20 +5035,22 @@ body.bookshelf-open.bookshelf-chat-open .orb {
   outline-offset: 2px;
   border-radius: 4px;
 }
-.reference-reader.wide {
+.reference-reader.wide,
+.materials-panel .reference-reader.wide {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   width: min(1080px, 92vw);
-  box-shadow: 0 8px 48px #0000002e;
+  height: min(88vh, 960px);
+  flex: none;
+  z-index: 40;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 60px #00000045;
 }
 .reading-wide .page {
-  margin-left: auto;
-  margin-right: 0;
-  width: calc(100% - min(1080px, 92vw));
-  padding: 28px 20px 80px;
-}
-@media (max-width: 1180px) {
-  .reading-wide .page {
-    visibility: hidden;
-  }
+  visibility: hidden;
 }
 .reader-content.reader-font-0 {
   --reader-fs:15px;
@@ -5077,46 +5079,6 @@ body.bookshelf-open.bookshelf-chat-open .orb {
 .reader-content.reader-font-4 .reader-block {
   font-size: var(--reader-fs);
   line-height: var(--reader-lh);
-}
-.reader-theme-sepia {
-  background: #f6efdf;
-}
-.reader-theme-sepia .reader-content,
-.reader-theme-sepia .reader-nav,
-.reader-theme-sepia .reader-search,
-.reader-theme-sepia .reader-foot,
-.reader-theme-sepia .reader-pdf-controls,
-.reader-theme-sepia .reader-epub-controls {
-  background: #f6efdf;
-}
-.reader-theme-dark,
-.reader-theme-dark .reader-content,
-.reader-theme-dark .reader-nav,
-.reader-theme-dark .reader-search,
-.reader-theme-dark .reader-foot,
-.reader-theme-dark .reader-pdf-controls,
-.reader-theme-dark .reader-epub-controls {
-  background: #16181d;
-}
-.reader-theme-dark .reader-content {
-  color: #c9cdd4;
-}
-.reader-theme-dark .reader-content pre {
-  background: #22252c;
-}
-.reader-theme-dark .reader-section-title,
-.reader-theme-dark .reader-head h2 {
-  color: #e8eaee;
-}
-.reader-theme-dark .reader-head p,
-.reader-theme-dark .reader-foot,
-.reader-theme-dark .reader-search span {
-  color: #8a9099;
-}
-.reader-theme-dark .reader-nav,
-.reader-theme-dark .reader-search,
-.reader-theme-dark .reader-foot {
-  border-color: #2a2e36;
 }
 #readerLightbox {
   position: fixed;
