@@ -1895,7 +1895,14 @@
         "\u6682\u65F6\u6CA1\u6709\u627E\u5230\u610F\u601D\u76F8\u8FD1\u7684\u6BB5\u843D\u3002\u7EE7\u7EED\u5199\uFF0C\u7A0D\u540E\u518D\u8BD5\u3002": "No passages close in meaning yet. Keep writing and try again later.",
         "\u8FD9\u4E00\u9875\u8FD8\u6CA1\u6709\u8DB3\u591F\u7684\u6B63\u6587\u3002": "This page doesn't have enough text yet.",
         "\u76F8\u5173\u6BB5\u843D\u8BFB\u53D6\u5931\u8D25\uFF1A": "Failed to load related passages: ",
-        "\u627E\u4E0D\u5230\u90A3\u4E2A\u6BB5\u843D\uFF08\u53EF\u80FD\u5DF2\u5220\u9664\uFF09\u3002": "Can't find that passage (it may be deleted)."
+        "\u627E\u4E0D\u5230\u90A3\u4E2A\u6BB5\u843D\uFF08\u53EF\u80FD\u5DF2\u5220\u9664\uFF09\u3002": "Can't find that passage (it may be deleted).",
+        // ---- 阅读器/恢复/入账(messages.js、oauth.js、alongside-notes.html 近期新增) ----
+        "\u5DF2\u52A0\u5165\uFF0C\u4FDD\u5B58\u5931\u8D25": "Added, but saving failed",
+        "\u5185\u5BB9\u5DF2\u52A0\u5165\uFF0C\u4F46\u4FDD\u5B58/\u5165\u8D26\u5931\u8D25\uFF1A": "Content added, but saving/committing failed: ",
+        "\u7528\u793A\u4F8B\u7B14\u8BB0\u8986\u76D6\u5F53\u524D\u7B14\u8BB0\uFF1F\u5F53\u524D\u5185\u5BB9\u5C06\u88AB\u66FF\u6362\u5E76\u4FDD\u5B58\uFF0C\u6B64\u64CD\u4F5C\u65E0\u6CD5\u81EA\u52A8\u64A4\u9500\u3002": "Overwrite this note with the sample note? Current content will be replaced and saved; this cannot be undone automatically.",
+        "\u6062\u590D\u5931\u8D25\uFF1A": "Restore failed: ",
+        "\u6536\u8D77\u9605\u8BFB\u5668": "Collapse reader",
+        "\u5173\u95ED\u9605\u8BFB\u5668": "Close reader"
       };
     }
   });

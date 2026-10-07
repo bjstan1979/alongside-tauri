@@ -24,6 +24,10 @@ function loadAdoptWithMockElectron() {
         Menu: { buildFromTemplate: (t) => t, setApplicationMenu() {} },
         Tray: class {},
         nativeImage: { createEmpty: () => ({}) },
+        /* a8eaf39 起主进程顶层注册 alongside:fetch-image;mock 补齐 ipcMain/net,
+           否则 require('../electron/main.js') 在解构处即 TypeError。 */
+        ipcMain: { handle() {} },
+        net: { fetch: async () => null },
         shell: {}, clipboard: {}, session: {},
         dialog: { showErrorBox: (title, content) => errorBoxes.push({ title, content }) },
       };

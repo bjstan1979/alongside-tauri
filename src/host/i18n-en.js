@@ -1172,4 +1172,11 @@ export const EN = {
   "这一页还没有足够的正文。": "This page doesn't have enough text yet.",
   "相关段落读取失败：": "Failed to load related passages: ",
   "找不到那个段落（可能已删除）。": "Can't find that passage (it may be deleted).",
+  // ---- 阅读器/恢复/入账(messages.js、oauth.js、alongside-notes.html 近期新增) ----
+  "已加入，保存失败": "Added, but saving failed",
+  "内容已加入，但保存/入账失败：": "Content added, but saving/committing failed: ",
+  "用示例笔记覆盖当前笔记？当前内容将被替换并保存，此操作无法自动撤销。": "Overwrite this note with the sample note? Current content will be replaced and saved; this cannot be undone automatically.",
+  "恢复失败：": "Restore failed: ",
+  "收起阅读器": "Collapse reader",
+  "关闭阅读器": "Close reader",
 };

@@ -35,7 +35,8 @@ test('approval runs exactly once, is note-bound, and rejects altered settings or
  const approved=await Promise.all([f.api('POST','/approve',{note_uid:'a',id:r.data.id}),f.api('POST','/approve',{note_uid:'a',id:r.data.id})]);assert.deepEqual(approved.map(a=>a.status).sort(),[200,409]);assert.equal((await f.done(r.data.id)).stdout,'approved\n');
  const r2=await f.run(['-e','console.log(1)']);await f.enable('ask',['one'],1);assert.equal((await f.api('POST','/approve',{note_uid:'a',id:r2.data.id})).status,409);
  const r3=await f.run(['-e','console.log(2)']);fs.appendFileSync(path.join(f.skillRoot,'one','SKILL.md'),'Changed');assert.equal((await f.api('POST','/approve',{note_uid:'a',id:r3.data.id})).status,409);
- await f.api('POST','/cancel',{note_uid:'a',id:r3.data.id});assert.equal((await f.done(r3.data.id)).status,'cancelled');
+ /* 53fcef2 起 approve 拒绝即落终态 failed(不再悬挂 pending);cancel 对终态幂等返回当前状态 */
+ assert.equal((await f.done(r3.data.id)).status,'failed');await f.api('POST','/cancel',{note_uid:'a',id:r3.data.id});assert.equal((await f.done(r3.data.id)).status,'failed');
 });
 test('timeout and cancellation stop process trees, outputs bounded and records isolated',async t=>{
  const f=fixture(t);await f.enable();const marker=path.join(f.root,'should-not-exist');

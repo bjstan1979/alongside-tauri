@@ -42,7 +42,9 @@ test('i18n：English 目录覆盖当前 host 界面字符串', async () => {
   const missing = [];
   for(const name of fs.readdirSync(path.join(root,'src/host')).filter(name=>name.endsWith('.js'))){
     const source = fs.readFileSync(path.join(root,'src/host',name),'utf8');
-    for(const match of source.matchAll(/\bt\(\s*(["'])((?:\\.|(?!\1).)*)\1\s*\)/g)){
+    /* 剔除行注释再扫:messages.js 的注释里举例 t("…") 曾被误判为缺键 */
+    const codeOnly = source.split('\n').map(l=>l.replace(/\/\/.*$/,'')).join('\n');
+    for(const match of codeOnly.matchAll(/\bt\(\s*(["'])((?:\\.|(?!\1).)*)\1\s*\)/g)){
       const key = unescape(match[2]);
       if(key.trim() && !Object.hasOwn(EN,key)) missing.push(`${name}: ${key}`);
     }
