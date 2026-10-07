@@ -39,9 +39,11 @@ function contextClient(c,identity,session,signal){
 async function flushExclusions(scope){
   const key=JSON.stringify(scope),turns=pendingExclusions.get(key);
   if(!turns)return;
-  for(const turn_id of turns){
-    await contextJSON('/exclude-turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...scope,turn_id})});
-    turns.delete(turn_id);
+  /* 尽力而为：单条隔离失败（如轮次已不存在）不得阻塞 load()、更不能永久卡死本会话记忆读取。
+     失败条目留在队列，下轮 flush 再试；load 路径吞错只记日志。 */
+  for(const turn_id of [...turns]){
+    try{ await contextJSON('/exclude-turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...scope,turn_id})}); turns.delete(turn_id); }
+    catch(e){ dlogErr('context-exclude','隔离轮次 '+turn_id+' 未完成：'+(e?.message||e)); if(e?.status===404||e?.status===400)turns.delete(turn_id); }
   }
   if(!turns.size)pendingExclusions.delete(key);
 }

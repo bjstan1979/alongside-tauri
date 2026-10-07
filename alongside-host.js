@@ -8834,7 +8834,15 @@
     if (!r.ok) return;
     const d = await r.json();
     if (!scope.current() || who !== bridgeToken() || idle && busy()) return;
-    for (const m of d.messages) if (!bThread.querySelector('[data-source-message="' + m.id + '"]')) addAIMsg({ body: m.text, meta: JSON.parse(m.meta), time: m.created_at, sourceId: m.id, skipLog: true, silent: true });
+    for (const m of d.messages) {
+      if (bThread.querySelector('[data-source-message="' + m.id + '"]')) continue;
+      let meta = {};
+      try {
+        meta = JSON.parse(m.meta) || {};
+      } catch {
+      }
+      addAIMsg({ body: m.text, meta, time: m.created_at, sourceId: m.id, skipLog: true, silent: true });
+    }
     const pages = await apiFetch("/api/note-pages?" + new URLSearchParams({ note_uid: scope.noteUid }));
     if (!pages.ok) return;
     const index = await pages.json();
@@ -9032,7 +9040,9 @@
     state.generating = false;
     if (state.activeAbort) {
       try {
-        state.activeAbort.abort();
+        const r = new Error("\u56DE\u5408\u5DF2\u7ED3\u675F");
+        r.name = "GenerationStopped";
+        state.activeAbort.abort(r);
       } catch (e) {
       }
     }
@@ -9040,7 +9050,8 @@
     state.generationAbort = null;
     syncSendButton();
     if (Number.isInteger(state.generatingWorkspaceEpoch) && state.generatingWorkspaceEpoch !== state.workspaceGeneration) {
-      Promise.resolve().then(() => (init_sessions(), sessions_exports)).then((m) => m.restoreHistory({ replace: true })).catch(() => {
+      Promise.resolve().then(() => (init_sessions(), sessions_exports)).then((m) => m.restoreHistory({ replace: true })).catch((e) => {
+        dlogErr("generation", "\u5207\u6362\u8865\u507F restoreHistory \u5931\u8D25\uFF08\u7EBF\u7A0B UI \u53EF\u80FD\u505C\u7559\u5728\u65E7\u4F1A\u8BDD\uFF09\uFF1A" + (e?.message || e));
       });
     }
     state.generatingWorkspaceEpoch = null;
@@ -9052,6 +9063,7 @@
       init_messages();
       init_sessions();
       init_state();
+      init_logging();
       init_chat_markdown();
       init_task_session();
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
@@ -21366,9 +21378,14 @@ ${md2}
   async function flushExclusions(scope) {
     const key = JSON.stringify(scope), turns = pendingExclusions.get(key);
     if (!turns) return;
-    for (const turn_id of turns) {
-      await contextJSON("/exclude-turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...scope, turn_id }) });
-      turns.delete(turn_id);
+    for (const turn_id of [...turns]) {
+      try {
+        await contextJSON("/exclude-turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...scope, turn_id }) });
+        turns.delete(turn_id);
+      } catch (e) {
+        dlogErr("context-exclude", "\u9694\u79BB\u8F6E\u6B21 " + turn_id + " \u672A\u5B8C\u6210\uFF1A" + (e?.message || e));
+        if (e?.status === 404 || e?.status === 400) turns.delete(turn_id);
+      }
     }
     if (!turns.size) pendingExclusions.delete(key);
   }
@@ -22528,7 +22545,8 @@ ${md2}
                 action: { type: "string", enum: ["list", "detail", "block"], description: "list=\u4FEE\u8BA2\u5217\u8868\uFF08\u542B\u6BCF\u6761\u52A8\u4E86\u54EA\u4E9B\u5757\uFF09\uFF1Bdetail=\u5355\u6761\u4FEE\u8BA2\u8BE6\u60C5\uFF08\u542B\u5757\u7EA7\u524D\u540E\u6587\u672C\u4E0E\u5F53\u65F6\u5BF9\u8BDD\uFF09\uFF1Bblock=\u67E5\u4E00\u4E2A\u5757\u7684\u5B8C\u6574\u751F\u5E73\uFF08\u5B83\u5728\u54EA\u4E9B\u4FEE\u8BA2\u91CC\u88AB\u589E/\u6539/\u5220\uFF09" },
                 note_uid: { type: "string", description: "\u76EE\u6807\u7B14\u8BB0\uFF1B\u7701\u7565=\u5F53\u524D\u7B14\u8BB0" },
                 id: { type: "number", description: "detail \u65F6\u4F20\u5165 list \u8FD4\u56DE\u7684\u4FEE\u8BA2 id" },
-                block_id: { type: "string", description: "block \u65F6\u4F20\uFF1Aread_workspace \u8FD4\u56DE\u7684\u5757 id\uFF08\u53EF\u53EA\u7ED9\u524D\u82E5\u5E72\u4F4D\uFF09" }
+                block_id: { type: "string", description: "block \u65F6\u4F20\uFF1Aread_workspace \u8FD4\u56DE\u7684\u5757 id\uFF08\u53EF\u53EA\u7ED9\u524D\u82E5\u5E72\u4F4D\uFF09" },
+                limit: { type: "integer", minimum: 1, maximum: 100, description: "list \u8FD4\u56DE\u6761\u6570\u4E0A\u9650\uFF0C\u9ED8\u8BA4 30" }
               },
               required: ["action"]
             }
@@ -23173,8 +23191,11 @@ ${d.content || ""}` };
         throw err;
       }
       dlogErr("tool", "\u5DE5\u5177\u540E\u7EED\u8BF7\u6C42\u5931\u8D25: " + (err.message || err));
-      if (err.code === "CONTENT_BLOCKED") addAIMsg({ body: friendlyError(err), meta: { kind: "tool_result", ok: false } });
-      else if (err.retrySafe === true && !(ctx.autoRetries >= 2)) {
+      if (err.code === "CONTENT_BLOCKED") {
+        addAIMsg({ body: friendlyError(err), meta: { kind: "tool_result", ok: false } });
+        await settleToolCallsStatus(ctx, "complete");
+        return;
+      } else if (err.retrySafe === true && !(ctx.autoRetries >= 2)) {
         const attempt = (ctx.autoRetries ?? 0) + 1, waitMs = 15e3 * 2 ** (attempt - 1);
         ctx.autoRetries = attempt;
         const waitUI = ctx.toolUI?.status("\u6A21\u578B\u9650\u6D41\u4E2D\uFF0C" + Math.round(waitMs / 1e3) + "\u79D2\u540E\u81EA\u52A8\u91CD\u8BD5\uFF08\u7B2C" + attempt + "/2\u6B21\uFF09\u2026") || null;
@@ -23688,6 +23709,7 @@ ${d.content || ""}` };
 
   // src/host/reasoning.js
   function setReasoning(message, text2, { pending: pending6 = false } = {}) {
+    const truncated = typeof text2 === "string" && text2.length > 64e3;
     const value = typeof text2 === "string" ? text2.slice(0, 64e3) : "";
     message._reasoning = value;
     let panel = message.querySelector(":scope > .chat-reasoning");
@@ -23712,7 +23734,7 @@ ${d.content || ""}` };
     }
     panel.dataset.pending = String(pending6);
     panel.querySelector("summary").textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : pending6 ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
-    panel.querySelector(".reasoning-text").textContent = value + (value.length === 64e3 ? "\n\uFF08\u601D\u8003\u5185\u5BB9\u8F83\u957F\uFF0C\u4EC5\u4FDD\u7559\u524D 64000 \u5B57\u7B26\uFF09" : "");
+    panel.querySelector(".reasoning-text").textContent = value + (truncated ? "\n\uFF08\u601D\u8003\u5185\u5BB9\u8F83\u957F\uFF0C\u4EC5\u4FDD\u7559\u524D 64000 \u5B57\u7B26\uFF09" : "");
   }
   var init_reasoning = __esm({
     "src/host/reasoning.js"() {
@@ -26841,9 +26863,15 @@ ${d.content || ""}` };
         });
         showToast(t("\u5DF2\u52A0\u5165\u7B14\u8BB0\u6587\u672B\uFF0C\u53EF\u5728\u6B63\u6587\u4E2D\u6309 Ctrl+Z \u64A4\u9500\u3002"));
       } catch (err) {
-        setButton(t("\u52A0\u5165\u7B14\u8BB0"), "ph-note-pencil");
-        button3.disabled = false;
-        showToast("\u672A\u52A0\u5165\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
+        if (added) {
+          setButton(t("\u5DF2\u52A0\u5165\uFF0C\u4FDD\u5B58\u5931\u8D25"), "ph-alert");
+          button3.disabled = true;
+          showToast(t("\u5185\u5BB9\u5DF2\u52A0\u5165\uFF0C\u4F46\u4FDD\u5B58/\u5165\u8D26\u5931\u8D25\uFF1A") + (err?.message || "\u8BF7\u624B\u52A8\u4FDD\u5B58"));
+        } else {
+          setButton(t("\u52A0\u5165\u7B14\u8BB0"), "ph-note-pencil");
+          button3.disabled = false;
+          showToast("\u672A\u52A0\u5165\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
+        }
       } finally {
         busy4 = false;
       }
@@ -26929,13 +26957,13 @@ ${d.content || ""}` };
   }
   function showTyping() {
     const wrap = el("div", "b-row");
-    const t2 = el("div", "b-typing");
-    t2.appendChild(el("i"));
-    t2.appendChild(el("i"));
-    t2.appendChild(el("i"));
-    wrap.appendChild(t2);
+    const bubble2 = el("div", "b-typing");
+    bubble2.appendChild(el("i"));
+    bubble2.appendChild(el("i"));
+    bubble2.appendChild(el("i"));
+    wrap.appendChild(bubble2);
     threadAdd(wrap);
-    return t2;
+    return bubble2;
   }
   function removeMsgRow(m) {
     if (!m) return;

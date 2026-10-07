@@ -24,7 +24,11 @@ async function syncReplies(scope,who,idle=true){
   const after=Math.max(0,...[...bThread.querySelectorAll('[data-source-message]')].map(n=>Number(n.dataset.sourceMessage)||0));
   const r=await apiFetch('/api/tasks/replies?'+new URLSearchParams({note_uid:scope.noteUid,session:scope.session,after}));
   if(!r.ok)return;const d=await r.json();if(!scope.current()||who!==bridgeToken()||idle&&busy())return;
-  for(const m of d.messages)if(!bThread.querySelector('[data-source-message="'+m.id+'"]'))addAIMsg({body:m.text,meta:JSON.parse(m.meta),time:m.created_at,sourceId:m.id,skipLog:true,silent:true});
+  for(const m of d.messages){
+    if(bThread.querySelector('[data-source-message="'+m.id+'"]'))continue;
+    let meta={};try{meta=JSON.parse(m.meta)||{};}catch{}   // 一条畸形 meta 不能中止整个同步（轮询路径被吞成永久停摆、acquire 路径直接拒发送）
+    addAIMsg({body:m.text,meta,time:m.created_at,sourceId:m.id,skipLog:true,silent:true});
+  }
   // Refresh navigation only: never replace the editor, selection or CAS token.
   const pages=await apiFetch('/api/note-pages?'+new URLSearchParams({note_uid:scope.noteUid}));
   if(!pages.ok)return;const index=await pages.json();

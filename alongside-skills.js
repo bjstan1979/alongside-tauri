@@ -283,7 +283,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     if(status==='queued')try{await start(load(USER,b.note_uid,id));}catch(e){db.prepare("UPDATE skill_runs SET status='failed',stderr=?,finished_at=? WHERE id=?").run(e.status?e.message:'未启动',now(),id);throw e;}
     return {ok:true,...view(load(USER,b.note_uid,id)),message:status==='pending'?'等待用户在技能库中确认，尚未执行。':'命令已启动，用 skill_command_status 查询结果。'};
   });
-  reg('POST','/approve',async({USER,req})=>{admin(USER);const b=await body(req),r=load(USER,b.note_uid,b.id);if(r.status!=='pending')bad('该命令不在待确认状态。',409);await start(r);return {ok:true,...view(load(USER,b.note_uid,b.id))};});
+  reg('POST','/approve',async({USER,req})=>{admin(USER);const b=await body(req),r=load(USER,b.note_uid,b.id);if(r.status!=='pending')bad('该命令不在待确认状态。',409);try{await start(r);}catch(e){/* 与 /run 同一语义：已认领 running 但启动失败，必须落终态否则永久悬挂且不占并发闸 */db.prepare("UPDATE skill_runs SET status='failed',stderr=?,finished_at=? WHERE id=?").run(e.status?e.message:'未启动',now(),r.id);throw e;}return {ok:true,...view(load(USER,b.note_uid,b.id))};});
   reg('POST','/cancel',async({USER,req})=>{admin(USER);const b=await body(req),r=load(USER,b.note_uid,b.id);
     if(r.status==='pending')db.prepare("UPDATE skill_runs SET status='cancelled',finished_at=? WHERE id=?").run(now(),r.id);
     else if(active.has(r.id))active.get(r.id).worker.send({cancel:true});

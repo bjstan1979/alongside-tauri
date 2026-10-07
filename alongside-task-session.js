@@ -31,8 +31,9 @@ function createTaskSession({db,now=Date.now}){
   function drain(u,n,s){
     if(!enabled)return;
     for(const e of db.prepare('SELECT * FROM task_notifications WHERE user=? AND note_uid=? AND session=? AND delivered=0 ORDER BY created_at,run_id').all(u,n,s)){
-      db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'system',?,?,?,'complete',?)").run(u,s,e.body,JSON.stringify({kind:'task_event',run_id:e.run_id,note_uid:n}),'task-'+e.run_id,'msg-task-event-'+e.run_id+'-'+require('node:crypto').createHash('sha256').update(e.body).digest('hex').slice(0,16));
-      db.prepare('UPDATE task_notifications SET delivered=1 WHERE run_id=?').run(e.run_id);
+      /* 只有 INSERT 真正生效才标记 delivered：约束冲突被 OR IGNORE 吞掉时不能永久丢通知（永不重试） */
+      const ins=db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'system',?,?,?,'complete',?)").run(u,s,e.body,JSON.stringify({kind:'task_event',run_id:e.run_id,note_uid:n}),'task-'+e.run_id,'msg-task-event-'+e.run_id+'-'+require('node:crypto').createHash('sha256').update(e.body).digest('hex').slice(0,16));
+      if(ins.changes)db.prepare('UPDATE task_notifications SET delivered=1 WHERE run_id=?').run(e.run_id);
     }
   }
   return {

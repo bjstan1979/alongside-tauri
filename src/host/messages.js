@@ -86,8 +86,14 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
       });
       showToast(t("已加入笔记文末，可在正文中按 Ctrl+Z 撤销。"));
     }catch(err){
-      setButton(t("加入笔记"), "ph-note-pencil"); button.disabled = false;
-      showToast("未加入：" + (err?.message || "请重试"));
+      /* 追加已生效但落账/保存失败 ≠ 未加入：正文已变，不能报“未加入”并把按钮复位成可重入态（added 已真值会静默吞掉后续点击，死按钮） */
+      if(added){
+        setButton(t("已加入，保存失败"), "ph-alert"); button.disabled = true;
+        showToast(t("内容已加入，但保存/入账失败：")+(err?.message||"请手动保存"));
+      }else{
+        setButton(t("加入笔记"), "ph-note-pencil"); button.disabled = false;
+        showToast("未加入：" + (err?.message || "请重试"));
+      }
     }finally{ busy = false; }
   });
   acts.appendChild(button);
@@ -158,11 +164,11 @@ function addUserMsg(text, quote, skipLog,meta={},turn={}){
 
 function showTyping(){
   const wrap = el("div", "b-row");
-  const t = el("div", "b-typing");
-  t.appendChild(el("i")); t.appendChild(el("i")); t.appendChild(el("i"));
-  wrap.appendChild(t);
+  const bubble = el("div", "b-typing");   // 不遮蔽模块级 i18n t()：块内改名前，任何 t("…") 调用会抛 "t is not a function"
+  bubble.appendChild(el("i")); bubble.appendChild(el("i")); bubble.appendChild(el("i"));
+  wrap.appendChild(bubble);
   threadAdd(wrap);
-  return t;
+  return bubble;
 }
 
 /* 移除消息时一并清理空壳行。 */

@@ -320,7 +320,8 @@ const TOOL_REGISTRY = {
           action: { type: "string", enum: ["list", "detail", "block"], description: "list=修订列表（含每条动了哪些块）；detail=单条修订详情（含块级前后文本与当时对话）；block=查一个块的完整生平（它在哪些修订里被增/改/删）" },
           note_uid: { type: "string", description: "目标笔记；省略=当前笔记" },
           id: { type: "number", description: "detail 时传入 list 返回的修订 id" },
-          block_id: { type: "string", description: "block 时传：read_workspace 返回的块 id（可只给前若干位）" }
+          block_id: { type: "string", description: "block 时传：read_workspace 返回的块 id（可只给前若干位）" },
+          limit: { type: "integer", minimum: 1, maximum: 100, description: "list 返回条数上限，默认 30" }
         },
         required: ["action"]
       },

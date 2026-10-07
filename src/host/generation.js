@@ -4,6 +4,7 @@ import { readoutAbort } from './readout.js';
 import { addAIMsg } from './messages.js';
 import { logExchange } from './sessions.js';
 import { state } from './state.js';
+import { dlogErr } from './logging.js';
 import { setChatBody, CHAT_STOPPED_SUFFIX, CHAT_STOPPED_NOTICE } from './chat-markdown.js';
 import {releaseTaskForeground} from './task-session.js';
 
@@ -73,7 +74,8 @@ function showGenerationStopped(message = null, partial = ""){
 function finishGenerating(){
   releaseTaskForeground();
   state.generating = false;
-  if(state.activeAbort){ try{ state.activeAbort.abort(); }catch(e){} }
+  /* 带同一个 GenerationStopped 命名原因：无 reason 的裸 abort 会让等待方把它当真失败（“继续处理未完成…”toast）而非用户停止 */
+  if(state.activeAbort){ try{ const r=new Error("回合已结束"); r.name="GenerationStopped"; state.activeAbort.abort(r); }catch(e){} }
   state.activeAbort = null;
   state.generationAbort = null;
   syncSendButton();
@@ -84,7 +86,7 @@ function finishGenerating(){
      bundle 初始化顺序，实测劣化时序敏感的 tool-continuation 回归（10 次样本
      4/10→1/10）；补偿是罕见路径，冷加载无妨。 */
   if(Number.isInteger(state.generatingWorkspaceEpoch) && state.generatingWorkspaceEpoch !== state.workspaceGeneration){
-    import('./sessions.js').then(m=>m.restoreHistory({replace:true})).catch(()=>{});
+    import('./sessions.js').then(m=>m.restoreHistory({replace:true})).catch(e=>{ dlogErr('generation','切换补偿 restoreHistory 失败（线程 UI 可能停留在旧会话）：'+(e?.message||e)); });
   }
   state.generatingWorkspaceEpoch = null;
 }
