@@ -8,11 +8,12 @@
      进程组（detached），超时 kill(-pid) 整组回收——headless Chrome、
      bridge 子进程随组一起死，不再泄漏；
    - 每段输出仅保留尾部，失败/超时时打印现场，成功时静默。 */
-const { spawn } = require('node:child_process');
+const { spawn, execSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+const REPO_ROOT = path.join(__dirname, '..');
 /* 注意读 test:chain 而非 test："test" 已指向本脚本自身（npm test 入口）。
    2026-10-07 事故：误读 pkg.scripts.test 导致无限自我 spawn，进程/线程数
    2 分多钟内撑爆 herdr-server cgroup 的 pids 上限（TasksMax=23993），
@@ -65,9 +66,25 @@ function tail(s, n) {
 
 const fmtS = ms => (ms / 1000).toFixed(1) + 's';
 
+/* 全链前环境预检（2026-10-07 64段复跑事件）：上一轮全链泄漏的 headless Chrome/bridge
+   会占到下一个会话的端口或拖慢页面加载，表现为无关段 waitForFunction 超时（memory/skills
+   两段复跑：清残留前挂超时，清后全绿）。预检同步杀掉本仓工作副本名下的残留进程，
+   全局生效（链上所有段共用同一环境，一处泄漏处处受害）。 */
+function preflightSweep() {
+  try {
+    const pids = execSync('pgrep -f "headless_shell|alongside-bridge"', { encoding: 'utf8' })
+      .split('\n').map(s => s.trim()).filter(Boolean)
+      .filter(pid => { try { return fs.realpathSync(`/proc/${pid}/cwd`) === REPO_ROOT; } catch { return false; } });
+    if (!pids.length) return;
+    console.log(`预检：清理残留测试进程 ${pids.length} 个（headless Chrome/bridge）`);
+    for (const pid of pids) { try { process.kill(Number(pid), 'SIGKILL'); } catch (_) {} }
+  } catch (_) { /* pgrep 无匹配 exit 1 → 无残留，正常 */ }
+}
+
 (async () => {
   const segs = segmentsOf(chain);
   console.log(`test-report: ${segs.length} 段，每段硬超时 ${SEGMENT_TIMEOUT_MS / 1000}s（TEST_REPORT_TIMEOUT 可调）`);
+  preflightSweep();
   const results = [];
   for (let i = 0; i < segs.length; i++) {
     const cmd = segs[i];
