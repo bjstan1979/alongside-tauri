@@ -244,7 +244,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `scripts/backup-data.js`、`scripts/create-local-tls.js` | 数据快照／恢复 CLI 与自签名证书生成 |
 | `alongside-host.js/css`、`alongside-pm.js/css`、`alongside-md.js` | 提交到仓库的发布产物，不手工修改 |
 | `vendor/`、`bn-assets/` | 本地依赖与编辑器字体 |
-| `test/`、`docs/regression-*.js` | 单元测试与隔离回归 |
+| `test/`、`test/regression-*.js` | 单元测试与隔离回归 |
 
 React 只负责编辑器岛，宿主通过 `window.__alongsidePM`／`window.__alongsideBN` 契约交互。宿主已按职责拆分；大 bundle 是构建结果，不应重新把业务逻辑堆回 HTML。启动顺序、模块边界和聊天渲染契约见 [宿主模块说明](docs/host-modules.md)。
 
@@ -315,7 +315,7 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 
 4. **序列化红线**：动 `docToMarkdown` / `md-import` / 高亮 / 表格 / mindmap 任何一侧，必须先跑 `npm run test:roundtrip`（黄金语料四层断言）；行为变化用 `--bless` 重锁并人工审查 diff，幂等/结构不过会拒绝带病锁定。
 5. **依赖边界**：`npm run test:deps` 是机器门禁（规则在 `.dependency-cruiser.cjs`，约定见 [host-modules](docs/host-modules.md)）；宿主与编辑器岛只经 `window.__alongsidePM` / `__alongsideBN` 契约通信，新增例外须同步该文档。
-6. 改 `src/` 后必须 `npm run build`——`alongside-host/pm/md.js` 是被 git 跟踪的发布产物，产物 diff 提交时不要当垃圾丢弃；**改桥接的 require 清单（新增 alongside-*.js 模块）只须确认 [docs/_server-files.js](docs/_server-files.js) 覆盖即可**——夹具清单已中心化于此（`ALL`/`ROOT_MODULES` 按文件名动态发现，新模块通常零维护）；仅当新模块被浏览器直接加载（改 `BROWSER_FILES`，镜像 bridge 静态白名单）或为纯服务端模块（`SERVER_ONLY_JS` 驱动静态 404 安全断言）时才需要动它。改 UI 结构（提案条按钮、侧栏 tab 清单）须同步 [src/host/ui-structure.json](src/host/ui-structure.json)——回归断言从这里读预期，代码从这里构建（提案条按钮组）。面板类新模块的忙态守卫与语言切换订阅用 [src/host/panel.js](src/host/panel.js) 的 `panelBusy`/`onLocaleRefresh`，不要再复制公式。
+6. 改 `src/` 后必须 `npm run build`——`alongside-host/pm/md.js` 是被 git 跟踪的发布产物，产物 diff 提交时不要当垃圾丢弃；**改桥接的 require 清单（新增 alongside-*.js 模块）只须确认 [test/_server-files.js](test/_server-files.js) 覆盖即可**——夹具清单已中心化于此（`ALL`/`ROOT_MODULES` 按文件名动态发现，新模块通常零维护）；仅当新模块被浏览器直接加载（改 `BROWSER_FILES`，镜像 bridge 静态白名单）或为纯服务端模块（`SERVER_ONLY_JS` 驱动静态 404 安全断言）时才需要动它。改 UI 结构（提案条按钮、侧栏 tab 清单）须同步 [src/host/ui-structure.json](src/host/ui-structure.json)——回归断言从这里读预期，代码从这里构建（提案条按钮组）。面板类新模块的忙态守卫与语言切换订阅用 [src/host/panel.js](src/host/panel.js) 的 `panelBusy`/`onLocaleRefresh`，不要再复制公式。
 7. 系统提示词的「操作纪律」段永远冻结；只有用户能改「陪伴人格」。任何需求都不得触碰操作段。
 
 **测试与验证**
@@ -333,7 +333,7 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 **分发与性能**
 
 14. Windows 桌面版打补丁/重打包流程与 wine 坑见 [desktop-windows](docs/desktop-windows.md)；对外分发前的安全检查单见 [distribution-security-review](docs/distribution-security-review.md)。
-15. 感知到变慢先跑 `node docs/benchmark-perf.js` 与 [perf-baseline](docs/perf-baseline.md) 对照，定位是编辑器挂载、服务端保存还是列表/搜索层退化。
+15. 感知到变慢先跑 `node test/benchmark-perf.js` 与 [perf-baseline](docs/perf-baseline.md) 对照，定位是编辑器挂载、服务端保存还是列表/搜索层退化。
 
 ### 撤回一轮对话
 

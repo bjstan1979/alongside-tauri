@@ -15,15 +15,15 @@ test('apiFetch keeps upstream abort live through streaming body (real page)',asy
   const {chromium}=require('playwright');
   const {spawn}=require('node:child_process'),net=require('node:net');
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'apifetch-abort-'));
-  for(const f of require('../docs/_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  fs.copyFileSync(path.join(root,'docs/antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
+  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  fs.copyFileSync(path.join(root,'test/antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
   const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
   const token='apifetch-abort';
   const child=spawn(process.execPath,['--require',path.join(tmp,'fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
   const base='http://127.0.0.1:'+port;
   try{
     for(let i=0;i<100;i++){ if(await fetch(base+'/alongside-notes.html').then(r=>r.ok).catch(()=>false)) break; await new Promise(r=>setTimeout(r,100)); }
-    const tb=require('../docs/_tb.js');
+    const tb=require('./_tb.js');
     const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
     const page=await browser.newPage();
     try{

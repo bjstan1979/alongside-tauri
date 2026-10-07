@@ -196,7 +196,7 @@ token 鉴权与现有 /api/* 一致。
 - [x] 表 + 三个 API + 去重/保留策略（含防孤儿校验：笔记不存在不入账）
 - [x] （v2）read_workspace / note_history 两只读工具 + 操作纪律段改写（"改前必读"）
       + 系统提示瘦身（常驻微状态：修订号 N/读取号 M/锚点带块 id）+ 开场白/翻篇内联快照
-- [x] 回归：ops-coverage E 组（E1 回合绑定回查请求原文 / E2 键入合并 / E3 微状态与 read_workspace / E4 note_history）+ 审计两用例 v2 化；一期随附 CLI 抽查面 docs/revisions-recent.js
+- [x] 回归：ops-coverage E 组（E1 回合绑定回查请求原文 / E2 键入合并 / E3 微状态与 read_workspace / E4 note_history）+ 审计两用例 v2 化；一期随附 CLI 抽查面 test/revisions-recent.js
 - 验收：`curl GET /api/note-revisions?note_uid=…` 能还原今日任一次修改的来龙去脉
 
 **二期：历史面板 + diff + 恢复**

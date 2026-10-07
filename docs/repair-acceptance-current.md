@@ -28,7 +28,7 @@ git diff --check
 - npm audit：0 个已知漏洞。
 - Node 语法检查与 diff 空白检查通过。
 
-`docs/regression-audit-fixes.js` 使用临时目录、随机端口、全新 SQLite、真实 Firefox 和本地假 SSE 服务，覆盖敏感文件、CORS、owner 提权、日志隔离、多用户重启迁移、UID/CAS、同会话同标题同内容共存、save 参数隔离、new/load 后续上下文同步、组件往返、XSS、高亮、history、保存队列、SSE、CSS 与 file 模式。
+`test/regression-audit-fixes.js` 使用临时目录、随机端口、全新 SQLite、真实 Firefox 和本地假 SSE 服务，覆盖敏感文件、CORS、owner 提权、日志隔离、多用户重启迁移、UID/CAS、同会话同标题同内容共存、save 参数隔离、new/load 后续上下文同步、组件往返、XSS、高亮、history、保存队列、SSE、CSS 与 file 模式。
 
 ## 真实环境验收
 
@@ -68,7 +68,7 @@ git diff --check
 - 六种类型（清单/表格/导图/提示块/故事/图片）经真实 agent 链路插入，内容全部正确（勾选态、表头、嵌套、tone、图注、data:URL 白名单加载）；全部可直接编辑（真实键盘/鼠标：条目输入、Enter 拆分、圆圈勾选+徽章同步、单元格输入、Tab 补行、导图 Tab/Shift+Tab 升降级、提示块输入）。
 - E2E 抓出并修复两个真 bug：① list_item content 表达式不允许嵌套 bullet_list，Tab 缩进时 PM 强行 fit 导致整段内容丢失（数据丢失级，回归套件未覆盖）；② Shift+Tab 升级的层级判定方向错误且残留空嵌套壳。修复后审计回归 +2（54→56），基础 14/14。
 - 一致性验收：系统提示快照与屏幕一致（各类型恰一份，无重复份）；DB content_md 含全部类型且 markdown 形态规范（- [ ]/-[x]、管道表、[!ALONGSIDE] 导图/图片包装、> [!warn]）。
-- E2E 工具沉淀：docs/e2e/mock-model.js（可编程模型）+ env.sh（隔离环境编排），可重复执行。
+- E2E 工具沉淀：test/e2e/mock-model.js（可编程模型）+ env.sh（隔离环境编排），可重复执行。
 
 ## 统一架构：组件降级为标准文档节点（2026-09-20）
 

@@ -53,7 +53,7 @@ Windows 上 ASR 自动走 Vulkan（RDNA4 显卡实测 215ms/11s 音频）；无 
 检查启动器和数据目录契约；主版本升级还需用候选 Windows `alongside.exe` 的
 `ELECTRON_RUN_AS_NODE=1` 模式，在隔离数据目录实际拉起打包后的桥接服务，验证鉴权接口。
 窗口与安装/卸载操作应在原生 Windows 环境另行验收。
-右键菜单可用 `npx electron docs/regression-electron-context-menu.cjs` 验收（需要桌面会话）；它在临时配置和测试页面中实际触发右键、原生菜单及剪贴板命令，覆盖编辑区、只读文本、密码框和子窗口。
+右键菜单可用 `npx electron test/regression-electron-context-menu.cjs` 验收（需要桌面会话）；它在临时配置和测试页面中实际触发右键、原生菜单及剪贴板命令，覆盖编辑区、只读文本、密码框和子窗口。
 
 开发调试用 `npm run desktop`，直接以仓库为服务端目录、数据照常落用户数据目录。
 
@@ -94,8 +94,8 @@ Windows 上 ASR 自动走 Vulkan（RDNA4 显卡实测 215ms/11s 音频）；无 
 - 启动失败会弹窗并给出日志路径；常见原因是端口被占用（应用会自动顺延，无需处理）或杀毒软件拦截未签名 exe。
 - 安装包未做代码签名，SmartScreen 首次运行会提示“仍要运行”；介意的话自行用自签证书对 `desktop-dist/` 产物签名。
 - 回归测试：`npm run test:desktop`（纯 Node，验证数据目录分离、旧行为不回归、备份 worker 路径、启动器握手）。
-- **打开旧笔记且保存 404（“笔记页不存在”）**：历史上由端口漂移引起——同一浏览器/桌面曾在另一份桥接库（另一端口或 WSL 侧实例）打开笔记，本地草稿信封指向那份库的 note_uid。现已双保险：默认端口 8789 + 严格端口模式消除漂移；启动检测到信封指向的笔记/页不在当前库时自动丢弃外来草稿、改开库内最近笔记并修复会话指针（会弹提示“本地草稿指向的笔记不在此工作区…”）。保存阶段如再退到 404，也会提示刷新自愈而非静默失败。回归：`npm run test:pages`（docs/regression-foreign-envelope.js）。
-- **技能库无法加载（WSL 已停）**：若技能运行环境此前设为 WSL，WSL 停止后 `/api/skills` 不再整体失败；面板会显示环境错误，同时保留“运行环境”下拉，可切回“本机”重新读取。回归：`npm run test:skills`（docs/regression-skills-offline.js）。
+- **打开旧笔记且保存 404（“笔记页不存在”）**：历史上由端口漂移引起——同一浏览器/桌面曾在另一份桥接库（另一端口或 WSL 侧实例）打开笔记，本地草稿信封指向那份库的 note_uid。现已双保险：默认端口 8789 + 严格端口模式消除漂移；启动检测到信封指向的笔记/页不在当前库时自动丢弃外来草稿、改开库内最近笔记并修复会话指针（会弹提示“本地草稿指向的笔记不在此工作区…”）。保存阶段如再退到 404，也会提示刷新自愈而非静默失败。回归：`npm run test:pages`（test/regression-foreign-envelope.js）。
+- **技能库无法加载（WSL 已停）**：若技能运行环境此前设为 WSL，WSL 停止后 `/api/skills` 不再整体失败；面板会显示环境错误，同时保留“运行环境”下拉，可切回“本机”重新读取。回归：`npm run test:skills`（test/regression-skills-offline.js）。
 
 
 ## 搜索运行时构建与新机检查（2026-09-28）

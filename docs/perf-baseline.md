@@ -36,7 +36,7 @@
 ## 复跑与对照
 
 ```bash
-node docs/benchmark-perf.js --json /tmp/perf.json
+node test/benchmark-perf.js --json /tmp/perf.json
 ```
 
 感知到变慢时重跑一次，与上表对照定位退化层（编辑器挂载 vs 服务端保存 vs 列表/搜索）。

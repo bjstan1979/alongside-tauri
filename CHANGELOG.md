@@ -35,7 +35,7 @@
   （广播 `alongside:locale`）、刷新保持、可往返切回。
 - 时间本地化：用户可见时间戳不再硬编码时区/locale（服务端「醒来后留下的想法」页戳
   从 `Asia/Shanghai` 改为设备本地时区）。
-- 测试：`test/i18n.test.js`（目录完整性与回退）+ `docs/regression-i18n.js`（浏览器端
+- 测试：`test/i18n.test.js`（目录完整性与回退）+ `test/regression-i18n.js`（浏览器端
   切换/持久化/往返，9 项断言），已并入 `npm test` 链（`test:i18n`）。
 
 ## [1.1.2] — 2026-09-28

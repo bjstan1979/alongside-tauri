@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),net=require('node:net');
 const {spawn}=require('node:child_process');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'), tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'alongside-integrity-'));
-const tb=require(root+'/docs/_tb');
+const tb=require(root+'/test/_tb');
 fs.mkdirSync(tmp,{recursive:true});
 for(const f of require('./_server-files.js').ALL) fs.cpSync(root+'/'+f,tmp+'/'+f,{recursive:true});
 const results={};

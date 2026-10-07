@@ -53,8 +53,8 @@
 `revisions-recent.js` 是只读修订账本抽查工具：
 
 ```bash
-node docs/revisions-recent.js [note_uid]
-node docs/revisions-recent.js <id> --detail
+node test/revisions-recent.js [note_uid]
+node test/revisions-recent.js <id> --detail
 ```
 
 ## 手动验收素材

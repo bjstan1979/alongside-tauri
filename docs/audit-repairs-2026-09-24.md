@@ -10,4 +10,4 @@
 - 手写事务的本地保存和来路捕获复用同一 Markdown/结构快照，保留编辑瞬间的身份与内容；没有延迟本地保存，也没有把快照采样推迟到 800ms 后。列表分包、数据库事件存储改造等暂不扩大范围。
 - 引用回归复现了快速换选后按钮仍使用旧防抖缓存的问题；显式点击时重新读取当前选区，避免讨论错段。独立于已撤回的区块功能。旧浏览器测试拦截器也跳过 file 协议，避免把本地文件请求交给 HTTP route.fetch。
 
-回归入口：`test/bridge-safety.test.js`、`test/tasks.test.js`、`test/backup.test.js`、`docs/regression-antigravity.js`、`docs/regression-persistence.js` 及现有格式/数据完整性测试。本次新增的模型相关浏览器用例使用隔离 fixture，不代表真实 Google 账户长报告性能基准。
+回归入口：`test/bridge-safety.test.js`、`test/tasks.test.js`、`test/backup.test.js`、`test/regression-antigravity.js`、`test/regression-persistence.js` 及现有格式/数据完整性测试。本次新增的模型相关浏览器用例使用隔离 fixture，不代表真实 Google 账户长报告性能基准。

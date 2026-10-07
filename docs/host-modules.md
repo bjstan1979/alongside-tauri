@@ -89,7 +89,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 编辑保存/刷新、桌面/移动/夜间截图和离线 `file://`。unit 验证 HTML 边界与产物可复现。
 完整回归仍使用 `npm test`，原有竞态、停止、工具续轮、历史与 JSON 持久化断言不删减。
 
-旧回归曾直接访问内联脚本的全局变量。`docs/_tb.js` 现在在测试页面导航前安装
+旧回归曾直接访问内联脚本的全局变量。`test/_tb.js` 现在在测试页面导航前安装
 `__ALONGSIDE_TEST_HOOK__`，模块提供实时 getter；只保留原有故障注入需要的少数 setter。
 正式页面没有这些全局变量，也不依赖测试钩子。新验收优先用真实 UI、HTTP 和既有编辑器接口。
 单独启动旧回归页面时可以调用 `require('./_tb').hostHarness(page)`，无需伪造登录信息。

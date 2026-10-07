@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),crypto=re
 const {validateDocument}=require('../alongside-references.js');
 test('EPUB path resolution and binary ZIP reads keep assets inside the book',async()=>{
   const {epubPath,readZip}=await import('../src/host/reference-import.js');
-  const {zip}=require('../docs/reference-fixtures.cjs'),bytes=Buffer.from([0,255,1,250]);
+  const {zip}=require('./reference-fixtures.cjs'),bytes=Buffer.from([0,255,1,250]);
   assert.equal(epubPath('OPS/chapters/one.xhtml','../images/a%20b.png'),'OPS/images/a b.png');
   for(const href of ['https://evil/a','//evil/a','/api/session','../../escape','%2Fetc/a','%5cetc','data:image/png,x'])assert.throws(()=>epubPath('OPS/a.xhtml',href));
   assert.deepEqual(Buffer.from(await (await readZip(zip({'img.bin':bytes}))).bytes('img.bin')),bytes);

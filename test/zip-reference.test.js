@@ -2,7 +2,7 @@
    浏览器才能跑 DOM/图片解码路径（见 docs/regression-zip-reference.js），
    这里覆盖纯函数层：条目分类、包内路径解析、readZip 列表/解压、服务端 schema。 */
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {zip}=require('../docs/reference-fixtures.cjs');
+const {zip}=require('./reference-fixtures.cjs');
 const {validateDocument}=require('../alongside-references.js');
 
 const names=new Set(['pkg/肖明的笔记.html','pkg/file/2026-01-02/350792/a.png','pkg/Docs/readme.md','独立.txt']);

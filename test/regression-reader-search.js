@@ -5,8 +5,8 @@ const path2=require('node:path');
 const tb=require(path2.join(__dirname,'_tb.js'));
 (async()=>{
   const root=path2.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'e2e-s-'));
-  for(const f of require(root+'/docs/_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  fs.copyFileSync(root+'/docs/references-google-fixture.cjs',path.join(tmp,'google-fixture.cjs'));
+  for(const f of require(root+'/test/_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  fs.copyFileSync(root+'/test/references-google-fixture.cjs',path.join(tmp,'google-fixture.cjs'));
   const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
   const base='http://127.0.0.1:'+port,token='dbg-token';
   const child=spawn(process.execPath,['--require',path.join(tmp,'google-fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});

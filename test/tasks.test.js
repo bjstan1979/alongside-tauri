@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');
 const {installTasks,reportDocument,publicIPv4,publicText,resolvePublicIPv4}=require('../alongside-tasks.js');
 const {installReferences}=require('../alongside-references.js');
-const {PNG}=require('../docs/reference-fixtures.cjs');
+const {PNG}=require('./reference-fixtures.cjs');
 const final=text=>({choices:[{message:{role:'assistant',content:text},finish_reason:'stop'}]});
 const calls=(...names)=>({choices:[{message:{role:'assistant',content:null,tool_calls:names.map((n,i)=>({id:'call-'+i,type:'function',function:{name:typeof n==='string'?n:n.name,arguments:JSON.stringify(n.args||{})},extra_content:{google:{thought_signature:'preserve-me'}}}))},finish_reason:'tool_calls'}]});
 test('agent task CRUD is note-scoped, CAS checked, and wake authorization cannot be self-granted',async t=>{

@@ -34,7 +34,7 @@ Linux 通过独立进程组、Windows 通过进程树、WSL 通过 Linux 进程�
 ## 验证
 
 - `npm run test:skills`：真实子进程的参数/标准输入、两种无关技能、确认幂等、跨陪伴者隔离、配置变化、依赖、失败、超时/取消、输出截断；真实 Chrome 中侧栏选择、模型工具循环、确认和输出、来路查询、纸白/夜读与窄屏。
-- `node docs/regression-skills-windows.cjs <serverDir>`：用打包后的 Electron 以 `ELECTRON_RUN_AS_NODE=1` 运行；临时数据及临时 Windows 技能目录，验证 Windows 原生命令和 WSL。要求默认 WSL 已有 `moltbook-interact` 及其凭据，仅调用其只读 `test` 命令，绝不发布内容。
+- `node test/regression-skills-windows.cjs <serverDir>`：用打包后的 Electron 以 `ELECTRON_RUN_AS_NODE=1` 运行；临时数据及临时 Windows 技能目录，验证 Windows 原生命令和 WSL。要求默认 WSL 已有 `moltbook-interact` 及其凭据，仅调用其只读 `test` 命令，绝不发布内容。
 
 ### 2026-09-27 验收与发布
 
@@ -55,7 +55,7 @@ Linux 通过独立进程组、Windows 通过进程树、WSL 通过 Linux 进程�
 - 可选工具模板位于本机 `~/.agents/commands.json`，JSON 数组，每项为 id/name/program/description/runtime/shell_env；点击“添加”后保存到当前陪伴者，默认运行前确认。文件只保存路径与说明，不保存凭据。Windows 模板可指定 runtime=wsl 和 Linux 程序路径。
 - 新表 `companion_command_config` 保存按 user/note_uid 的配置及版本；`skill_runs.source_kind` 区分 skill/command，旧记录默认为 skill。“来路 → 工具经历”同时保留两类记录。
 
-命令相关回归由 `npm run test:skills`（test/skills.test.js 单测）与 `npm test` 链尾的 `node docs/regression-commands.js` 共同验证，覆盖独立配置与权限、程序固定、原始 argv/stdin、确认幂等、隔离、并发/超时/停止，以及 Chrome 工具注册、模拟模型发起工具调用、真实子进程输出和纸白/夜读/窄屏（旧别名 `test:commands` 已删，见 TASK-33）。`docs/regression-commands-windows.cjs <serverDir>` 在 Windows Electron 的 Node 模式下验证本机及 WSL CLI；设置 ALONGSIDE_LIVE_CLI=1 才执行 rdt/zhihu-cli 各一次只读公开搜索，使用现有凭据，不发布内容。
+命令相关回归由 `npm run test:skills`（test/skills.test.js 单测）与 `npm test` 链尾的 `node test/regression-commands.js` 共同验证，覆盖独立配置与权限、程序固定、原始 argv/stdin、确认幂等、隔离、并发/超时/停止，以及 Chrome 工具注册、模拟模型发起工具调用、真实子进程输出和纸白/夜读/窄屏（旧别名 `test:commands` 已删，见 TASK-33）。`test/regression-commands-windows.cjs <serverDir>` 在 Windows Electron 的 Node 模式下验证本机及 WSL CLI；设置 ALONGSIDE_LIVE_CLI=1 才执行 rdt/zhihu-cli 各一次只读公开搜索，使用现有凭据，不发布内容。
 
 ### 独立 CLI 验收
 

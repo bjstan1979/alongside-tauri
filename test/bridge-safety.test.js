@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const {spawn}=require('node:child_process'),{once}=require('node:events'),{DatabaseSync}=require('node:sqlite');
-const {PNG}=require('../docs/reference-fixtures.cjs');
+const {PNG}=require('./reference-fixtures.cjs');
 
 test('bridge privacy, input validation, literal search and atomic note deletion',async t=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-safety-')),root=path.resolve(__dirname,'..');

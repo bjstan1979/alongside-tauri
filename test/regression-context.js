@@ -141,7 +141,14 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
       }
     }
     console.log('PASS: HTTP/JSON/finish safety rejection stops summarization without excluding the current turn or changing saved memory');
-    mode='hold';const switched=new Promise(r=>arrived=r);const call=page.evaluate(()=>callRealAPI('切换时整理',null,null).then(()=>({ok:true}),e=>({error:e.message})));await switched;
+    mode='hold';const switched=new Promise(r=>arrived=r);
+    /* 挂起修复（2026-10-07）：blocked 降级轮（d0d2b04）会把积压全部压完，此处可能已无压缩
+       压力——hold 路由永远收不到摘要请求，await switched 挂死（进程+bridge+Chrome 全泄漏，
+       两次复现均在上一行 PASS 后）。先补一批大消息保证新分段，再把 switched 罩上 30s
+       诊断超时：压力消失时快速失败并报告现场，而非永久悬挂。 */
+    await seed(210,1,'中'.repeat(60000));
+    const call=page.evaluate(()=>callRealAPI('切换时整理',null,null).then(()=>({ok:true}),e=>({error:e.message})));
+    let holdTimer;await Promise.race([switched,new Promise((_,rej)=>{holdTimer=setTimeout(()=>rej(new Error('hold 超时：摘要请求未到达（summaryCount='+summaryCount+' requests='+requests.length+' mode='+mode+'）')),30000);})]);clearTimeout(holdTimer);
     await page.evaluate(()=>{state.noteUid='note-switched-fixture';});pending();const outcome=await call;assert.match(outcome.error,/变化/);assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);
     console.log('PASS: model failure and switched-note stale completion cannot replace memory');
     assert.equal((await fetch(base+'/api/context?note_uid='+uid+'&session='+encodeURIComponent(session))).status,401);

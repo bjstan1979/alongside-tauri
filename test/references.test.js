@@ -2,8 +2,8 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');
 const {installReferences,validateDocument}=require('../alongside-references.js');
 const {buildRequest}=require('../alongside-antigravity.js');
-const {zip,epubEntries,PNG}=require('../docs/reference-fixtures.cjs');
-const {pdfFixture}=require('../docs/pdf-fixture.cjs');
+const {zip,epubEntries,PNG}=require('./reference-fixtures.cjs');
+const {pdfFixture}=require('./pdf-fixture.cjs');
 const document={title:'共读',chapters:[{title:'第一章',blocks:[{type:'h1',text:'第一章'},{type:'p',text:'读书不是赶路'},{type:'p',text:'下一段'}]},{title:'第二章',blocks:[{type:'p',text:'另一个章节'}]}]};
 function fixture(t){
   const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec(`CREATE TABLE notes(note_uid TEXT,user TEXT,bookshelf_uid TEXT);
