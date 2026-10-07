@@ -49,23 +49,16 @@
     const url = path.startsWith("/") ? BRIDGE_URL + path : path;
     const target = new URL(url, BRIDGE_URL);
     const isBridgeAPI = target.origin === BRIDGE_URL && target.pathname.startsWith("/api/");
-    const ctrl = new AbortController();
-    let onAbort = null;
-    if (signal) {
-      if (signal.aborted) ctrl.abort(signal.reason);
-      else {
-        onAbort = () => ctrl.abort(signal.reason);
-        signal.addEventListener("abort", onAbort, { once: true });
-      }
-    }
-    const timer2 = setTimeout(() => ctrl.abort(new Error("timeout")), Math.max(timeoutMs, 1e3));
+    const timeoutCtrl = new AbortController();
+    const timer2 = setTimeout(() => timeoutCtrl.abort(new Error("timeout")), Math.max(timeoutMs, 1e3));
+    const timeoutSignal = timeoutCtrl.signal;
+    const requestSignal = signal ? typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : signal : timeoutSignal;
     const h = { ...headers };
     if (body2 !== void 0 && !h["Content-Type"]) h["Content-Type"] = "application/json";
     const tok = bridgeToken();
     if (tok && isBridgeAPI) h["X-Alongside-Token"] = tok;
-    return fetch(url, { method, headers: h, body: body2, signal: ctrl.signal }).then((res) => {
+    return fetch(url, { method, headers: h, body: body2, signal: requestSignal }).then((res) => {
       clearTimeout(timer2);
-      if (onAbort) signal.removeEventListener("abort", onAbort);
       if (res.status === 401) {
         if (!isBridgeAPI) throw new Error("\u6A21\u578B\u670D\u52A1\u9274\u6743\u5931\u8D25\uFF08HTTP 401\uFF09\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u7F6E\u4E2D\u7684\u6A21\u578B API Key");
         if (!quietAuth) showTokenModal();
@@ -74,7 +67,6 @@
       return res;
     }).catch((err) => {
       clearTimeout(timer2);
-      if (onAbort) signal.removeEventListener("abort", onAbort);
       throw err;
     });
   }

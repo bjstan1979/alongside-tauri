@@ -18,21 +18,21 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000,
   const url = path.startsWith("/") ? BRIDGE_URL + path : path;
   const target = new URL(url, BRIDGE_URL);
   const isBridgeAPI = target.origin === BRIDGE_URL && target.pathname.startsWith("/api/");
-  const ctrl = new AbortController();
-  let onAbort = null;
-  if(signal){
-    if(signal.aborted) ctrl.abort(signal.reason);
-    else{ onAbort = () => ctrl.abort(signal.reason); signal.addEventListener("abort", onAbort, { once:true }); }
-  }
-  const timer = setTimeout(() => ctrl.abort(new Error("timeout")), Math.max(timeoutMs, 1000));
+  /* 响应头超时：只管到 headers 到达；header 与 body 的中止源用 AbortSignal.any 合成，
+     不再手动桥接监听。手动版（765f5ab）在 headers 到达后过早摘除了上游 signal 的联动，
+     流式响应从此不再响应“停止生成”：浏览器连接不断，服务端上游 SSE 不中止，
+     用户只能等 60s 空闲超时。AbortSignal.any 无监听器泄漏，两个中止源全程有效。 */
+  const timeoutCtrl = new AbortController();
+  const timer = setTimeout(() => timeoutCtrl.abort(new Error("timeout")), Math.max(timeoutMs, 1000));
+  const timeoutSignal = timeoutCtrl.signal;
+  const requestSignal = signal ? (typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : signal) : timeoutSignal;
   const h = { ...headers };
   if(body !== undefined && !h["Content-Type"]) h["Content-Type"] = "application/json";
   const tok = bridgeToken();
   if(tok && isBridgeAPI) h["X-Alongside-Token"] = tok;
-  return fetch(url, { method, headers: h, body, signal: ctrl.signal })
+  return fetch(url, { method, headers: h, body, signal: requestSignal })
     .then(res => {
       clearTimeout(timer);
-      if(onAbort)signal.removeEventListener("abort", onAbort);   // 共享 signal 上不积压陈旧监听
       if(res.status === 401){
         if(!isBridgeAPI) throw new Error("模型服务鉴权失败（HTTP 401），请检查设置中的模型 API Key");
         if(!quietAuth) showTokenModal();
@@ -40,7 +40,7 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000,
       }
       return res;
     })
-    .catch(err => { clearTimeout(timer); if(onAbort)signal.removeEventListener("abort", onAbort); throw err; });
+    .catch(err => { clearTimeout(timer); throw err; });
 }
 
 /* ---------- 桥接访问令牌：一次验证，localStorage 长期保存 ---------- */
