@@ -93,6 +93,10 @@ function protoBlockToBN(p, keepId) {
 /** patch 深路径（data.text / data.checked / props.level...）应用到协议块。 */
 function applyProtoPatch(protoBlock, patch) {
   for (const [path, value] of Object.entries(patch || {})) {
+    /* patch 键来自 agent：裸 __proto__/constructor/prototype 键拒绝（非点路径直接赋值同样可污染原型） */
+    if (path === "__proto__" || path === "constructor" || path === "prototype" || path.startsWith("__proto__.") || path.startsWith("constructor.")) {
+      throw new Error("applyProtoPatch: 禁止的原型键：" + path);
+    }
     if (path.startsWith("data.")) {
       const key = path.slice(5);
       if (!protoBlock.data) protoBlock.data = {};
@@ -140,6 +144,10 @@ function getByPath(obj, path) {
 function setByPath(obj, path, value) {
   if (!obj || !path) return obj;
   const parts = Array.isArray(path) ? path : String(path).split(".");
+  /* 原型污染防护：路径来自 agent tool call（不可信输入），__proto__/constructor 段会解析到 Object.prototype 并全局写入 */
+  if (parts.some(p => p === "__proto__" || p === "constructor" || p === "prototype")) {
+    throw new Error("setByPath: 禁止的原型键路径：" + parts.join("."));
+  }
   let cur = obj;
   for (let i = 0; i < parts.length - 1; i++) {
     const p = parts[i];
@@ -340,8 +348,13 @@ function mindmap_add_node(blockOrTree, { parentId, text, style, id, expectedVers
   if (!parentId) throw new Error("mindmap_add_node: parentId is required");
   if (text === undefined || text === null) throw new Error("mindmap_add_node: text is required");
 
-  // Check version if applied on a block
+  // Check version if applied on a block —— 延迟到全部语义校验通过、首个真实变更前：
+  // 失败的调用不消耗 expectedVersion，否则拒绝后重试必撞假冲突
   if (blockOrTree && blockOrTree.type === "mindmap") {
+    const root0 = extractMindmapRoot(blockOrTree);
+    if (!root0) throw new Error("mindmap_add_node: root not found in mindmap block");
+    const t0 = findMindmapNode(root0, parentId);
+    if (!t0) throw new Error(`mindmap_add_node: parent node "${parentId}" not found`);
     checkAndIncrementVersion(blockOrTree, expectedVersion);
   }
 
@@ -378,7 +391,12 @@ function mindmap_add_node(blockOrTree, { parentId, text, style, id, expectedVers
 function mindmap_update_node(blockOrTree, { nodeId, patch = {}, expectedVersion } = {}) {
   if (!nodeId) throw new Error("mindmap_update_node: nodeId is required");
 
+  // 版本校验延迟到找到目标节点后（语义校验通过、首个变更前）
   if (blockOrTree && blockOrTree.type === "mindmap") {
+    const root0 = extractMindmapRoot(blockOrTree);
+    if (!root0) throw new Error("mindmap_update_node: root not found in mindmap block");
+    const t0 = findMindmapNode(root0, nodeId);
+    if (!t0) throw new Error(`mindmap_update_node: node "${nodeId}" not found`);
     checkAndIncrementVersion(blockOrTree, expectedVersion);
   }
 
@@ -409,7 +427,12 @@ function mindmap_delete_node(blockOrTree, { nodeId, expectedVersion } = {}) {
   if (!nodeId) throw new Error("mindmap_delete_node: nodeId is required");
 
   if (blockOrTree && blockOrTree.type === "mindmap") {
-    checkAndIncrementVersion(blockOrTree, expectedVersion);
+    const root0 = extractMindmapRoot(blockOrTree);
+    if (!root0) throw new Error("mindmap_delete_node: root not found in mindmap block");
+    const t0 = findMindmapNode(root0, nodeId);
+    if (!t0) throw new Error(`mindmap_delete_node: node "${nodeId}" not found`);
+    if (!t0.parent) throw new Error(`mindmap_delete_node: cannot delete root node "${nodeId}"`);
+    checkAndIncrementVersion(blockOrTree, expectedVersion);   // 延迟到语义校验通过后
   }
 
   const root = extractMindmapRoot(blockOrTree);
@@ -441,7 +464,12 @@ function mindmap_move_node(blockOrTree, { nodeId, newParentId, afterNodeId, expe
   if (!newParentId) throw new Error("mindmap_move_node: newParentId is required");
 
   if (blockOrTree && blockOrTree.type === "mindmap") {
-    checkAndIncrementVersion(blockOrTree, expectedVersion);
+    const root0 = extractMindmapRoot(blockOrTree);
+    if (!root0) throw new Error("mindmap_move_node: root not found in mindmap block");
+    const t0 = findMindmapNode(root0, nodeId);
+    if (!t0) throw new Error(`mindmap_move_node: node "${nodeId}" not found`);
+    if (!t0.parent) throw new Error(`mindmap_move_node: cannot move root node "${nodeId}"`);
+    checkAndIncrementVersion(blockOrTree, expectedVersion);   // 延迟到环检测等语义校验前不再提前消耗
   }
 
   const root = extractMindmapRoot(blockOrTree);
@@ -504,8 +532,10 @@ function extractFlowchartData(blockOrData) {
 
 function flowchart_add_node(blockOrData, { id, text, kind = "process", expectedVersion } = {}) {
   if (text === undefined || text === null) throw new Error("flowchart_add_node: text is required");
+  const data0 = extractFlowchartData(blockOrData);
   if (blockOrData && blockOrData.type === "flowchart") {
-    checkAndIncrementVersion(blockOrData, expectedVersion);
+    if (!data0) throw new Error("flowchart_add_node: invalid flowchart data");
+    checkAndIncrementVersion(blockOrData, expectedVersion);   // 延迟到数据校验通过后
   }
   const data = extractFlowchartData(blockOrData);
   if (!data) throw new Error("flowchart_add_node: invalid flowchart data");
@@ -521,7 +551,10 @@ function flowchart_add_node(blockOrData, { id, text, kind = "process", expectedV
 
 function flowchart_update_node(blockOrData, { nodeId, patch = {}, expectedVersion } = {}) {
   if (!nodeId) throw new Error("flowchart_update_node: nodeId is required");
+  const data0 = extractFlowchartData(blockOrData);
   if (blockOrData && blockOrData.type === "flowchart") {
+    if (!data0) throw new Error("flowchart_update_node: invalid flowchart data");
+    if (!data0.nodes.some((n) => n.id === nodeId)) throw new Error(`flowchart_update_node: node "${nodeId}" not found`);
     checkAndIncrementVersion(blockOrData, expectedVersion);
   }
   const data = extractFlowchartData(blockOrData);
@@ -539,7 +572,10 @@ function flowchart_update_node(blockOrData, { nodeId, patch = {}, expectedVersio
 
 function flowchart_delete_node(blockOrData, { nodeId, expectedVersion } = {}) {
   if (!nodeId) throw new Error("flowchart_delete_node: nodeId is required");
+  const data0 = extractFlowchartData(blockOrData);
   if (blockOrData && blockOrData.type === "flowchart") {
+    if (!data0) throw new Error("flowchart_delete_node: invalid flowchart data");
+    if (!data0.nodes.some((n) => n.id === nodeId)) throw new Error(`flowchart_delete_node: node "${nodeId}" not found`);
     checkAndIncrementVersion(blockOrData, expectedVersion);
   }
   const data = extractFlowchartData(blockOrData);
@@ -562,7 +598,10 @@ function flowchart_delete_node(blockOrData, { nodeId, expectedVersion } = {}) {
 
 function flowchart_add_edge(blockOrData, { id, from, to, label, expectedVersion } = {}) {
   if (!from || !to) throw new Error("flowchart_add_edge: from and to are required");
+  const data0 = extractFlowchartData(blockOrData);
   if (blockOrData && blockOrData.type === "flowchart") {
+    if (!data0) throw new Error("flowchart_add_edge: invalid flowchart data");
+    if (!data0.nodes.some((n) => n.id === from) || !data0.nodes.some((n) => n.id === to)) throw new Error(`flowchart_add_edge: source 或 target 节点不存在`);
     checkAndIncrementVersion(blockOrData, expectedVersion);
   }
   const data = extractFlowchartData(blockOrData);
@@ -586,7 +625,10 @@ function flowchart_add_edge(blockOrData, { id, from, to, label, expectedVersion 
 
 function flowchart_delete_edge(blockOrData, { edgeId, expectedVersion } = {}) {
   if (!edgeId) throw new Error("flowchart_delete_edge: edgeId is required");
+  const data0 = extractFlowchartData(blockOrData);
   if (blockOrData && blockOrData.type === "flowchart") {
+    if (!data0 || !Array.isArray(data0.edges)) throw new Error("flowchart_delete_edge: invalid flowchart data");
+    if (!data0.edges.some((e) => e.id === edgeId)) throw new Error(`flowchart_delete_edge: edge "${edgeId}" not found`);
     checkAndIncrementVersion(blockOrData, expectedVersion);
   }
   const data = extractFlowchartData(blockOrData);
@@ -1191,6 +1233,12 @@ class AIProtocolEngine {
         const target = findTarget(id);
         if (!target) throw new Error(`update_block: target block "${id}" not found`);
 
+        // 先校验 patch 键再消耗版本：拒绝性失败不 bump version（否则重试必撞假冲突）
+        for (const path of Object.keys(patch)) {
+          if (path === "__proto__" || path === "constructor" || path === "prototype") {
+            throw new Error("update_block: 禁止的原型键：" + path);
+          }
+        }
         checkAndIncrementVersion(target, expectedVersion);
 
         // Apply path patch or shallow properties

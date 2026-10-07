@@ -68,7 +68,12 @@ export async function renderMermaidSVGAsync(code, id = "diagram", waitMs = 8000,
 }
 
 function useDiagramTone() {
-  const read = () => diagramTone(document.body.dataset.theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
+  /* 防御性读取：SSR/headless/极早期挂载时 document.body 或 matchMedia 可能不可用，useState 初始化器抛错会崩整个编辑器 bundle */
+  const read = () => {
+    try {
+      return diagramTone(typeof document !== "undefined" && document.body ? document.body.dataset.theme : undefined, typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)").matches : false);
+    } catch { return diagramTone(undefined, false); }
+  };
   const [tone, setTone] = useState(read);
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");

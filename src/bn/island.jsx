@@ -181,6 +181,11 @@ const editGuardPlugin = new Plugin({
       const previous = new Set(tops.map(t => t.id));
       for(const t of topBlocks(tr.docs[i + 1] || tr.doc)) if(!previous.has(t.id)) allowed.add(t.id);
     }
+    /* 新生块 id 回写守卫持久集：拆块/断段产生的 block 只在本事务局部 allowed 通过，
+       下一个事务（在新块里敲第一个字）会被 g.allowedIds 拒绝——用户在新块里无法输入。 */
+    if(g.allowedIds && typeof g.allowedIds.add === "function"){
+      for(const id of allowed) if(!g.allowedIds.has(id)) g.allowedIds.add(id);
+    }
     return true;
   },
 });

@@ -126,7 +126,10 @@ function mdToNoteHTML(md){
           return "<tr>" + cells.map(c=>"<"+tag+">"+escT(c)+"</"+tag+">").join("") + "</tr>";
         };
         const trs = rows.map(tr);
-        if(rows.length < 2){
+        if(!rows.length){
+          /* 全部行都被空行过滤命中（如全空白占位表）：按 2 列空表降级，不再 rows[0].match 崩溃 */
+          trs.push("<tr><td>—</td><td>—</td></tr>");
+        } else if(rows.length < 2){
           const nCols = Math.max(1, (rows[0].match(/\|/g) || []).length - 1);
           trs.push("<tr>" + "<td>—</td>".repeat(nCols) + "</tr>");   /* 完全没有数据行时补占位 */
         }
@@ -174,7 +177,9 @@ function mdToNoteHTML(md){
           .replace(/\\\|/g, "\u0000")
           .replace(/^\|/, "").replace(/\|$/, "")
           .split("|").map(c => c.replace(/\u0000/g, "|").trim());
-        const heads = parseRow(rows[0]).map((h, i) => h.trim() || "列" + (i + 1));   /* 空表头自动起名：人类友好 */
+        const headsRow = rows[0];
+        if(!headsRow){ out.push(artWrap("tbl", label, '<table contenteditable="true"><tr><td>—</td></tr></table>')); continue; }   // 全空占位表降级
+        const heads = parseRow(headsRow).map((h, i) => h.trim() || "列" + (i + 1));   /* 空表头自动起名：人类友好 */
         let inner = "<tr><th>" + heads.map(inlineMD).join("</th><th>") + "</th></tr>";
         rows.slice(1).forEach(r => {
           let cells = parseRow(r);
