@@ -136,6 +136,8 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     body: JSON.stringify({
       model: c.model,
       ...modelThinkingParams(c),
+      // OpenAI 兼容的 user 字段：桥端用它派生同会话稳定的 Antigravity trajectory/ conversation（见 alongside-antigravity.js）。
+      user: 'alongside:'+(options.session||state.session),
       messages: modelMessages(c, wireMessages(prepared.messages)),
       ...(options.noTools ? {} : {tools:options.readOnly ? TOOLS.filter(t => DISCUSSION_TOOLS.has(t.function.name)) : TOOLS, tool_choice:"auto"}),
       /* 推理模型会把大量 token 花在思考上；4000 时常在 <think> 内部就 finish=length，

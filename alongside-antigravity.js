@@ -22,7 +22,7 @@ class ProviderError extends Error {
 }
 const contentBlocked=()=>Object.assign(new ProviderError('模型服务触发内容安全拦截，本轮未完成。',422),{code:'CONTENT_BLOCKED'});
 const errorFor = status => new ProviderError(status===401 ? 'Google 登录已失效，请重新授权。' : status===403 ? 'Google 账号没有此服务或模型的访问权限。' : status===429 ? 'Google 模型额度不足或请求过快，请稍后再试。' : 'Google 模型服务暂时不可用（HTTP '+status+'）。', status===429?429:502);
-const headers = token => ({Authorization:'Bearer '+token,'Content-Type':'application/json','User-Agent':'antigravity/cli/1.1.23 (aidev_client; os_type=linux; arch=amd64; cl=974125021; auth_method=consumer)'});
+const headers = token => ({Authorization:'Bearer '+token,'Content-Type':'application/json','User-Agent':'antigravity/cli/1.2.4 (aidev_client; os_type=linux; arch=amd64; cl=982146307; auth_method=consumer)'});
 const record = x => x && typeof x==='object' && !Array.isArray(x);
 function projectId(data){
   if(!record(data)) return null;
@@ -142,7 +142,29 @@ function contentParts(content){
     throw new ProviderError('不支持的多模态内容块。',400);
   });
 }
-function buildRequest(body, project, model){
+function stableUuid(seed){
+  const bytes=crypto.createHash('sha1').update(seed).digest().subarray(0,16);
+  bytes[6]=(bytes[6]&0x0f)|0x50;bytes[8]=(bytes[8]&0x3f)|0x80;
+  const hex=bytes.toString('hex');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
+// Stable conversation/trajectory per chat session (agy CLI wire alignment, from pi-antigravity 0.9.0).
+// Alongside callers pass sessionKey = persisted chat/session id when available.
+const trajectoryCache=new Map();
+function resolveTrajectory(sessionKey){
+  if(typeof sessionKey==='string' && sessionKey){
+    const seed='session:'+sessionKey;
+    let entry=trajectoryCache.get(seed);
+    if(!entry){
+      entry={conversation:stableUuid('antigravity:conv:'+seed),trajectory:stableUuid('antigravity:traj:'+seed)};
+      trajectoryCache.set(seed,entry);
+      if(trajectoryCache.size>64){const oldest=trajectoryCache.keys().next().value;if(oldest!==undefined)trajectoryCache.delete(oldest);}
+    }
+    return entry;
+  }
+  return {conversation:crypto.randomUUID(),trajectory:crypto.randomUUID()};
+}
+function buildRequest(body, project, model, sessionKey){
   if(!Array.isArray(body.messages) || !body.messages.length || body.messages.length>1000) throw new ProviderError('无效的模型消息。',400);
   const system=[],contents=[],calls=new Map();let imageBytes=0;
   const partsOf=content=>{const parts=contentParts(content);for(const p of parts){imageBytes+=p.inlineData?.data.length||0;if(imageBytes>18*1024*1024)throw new ProviderError('本轮图片总量过大，请减少图片或开启新一轮讨论。',413);}return parts;};
@@ -177,11 +199,15 @@ function buildRequest(body, project, model){
   }
   if(!contents.length)throw new ProviderError('缺少用户消息。',400);
   if(contents.at(-1).role==='model')contents.push({role:'user',parts:[{text:'【应用续轮提示；不是用户新发言】请继续回应当前请求。'}]});
-  const trajectory=crypto.randomUUID(),conversation=crypto.randomUUID();
+  const {conversation,trajectory}=resolveTrajectory(sessionKey);
+  const step=Math.max(1,contents.length),requestIndex=body.messages.filter(m=>m.role==='assistant').length;
   const request={contents,systemInstruction:{role:'user',parts:system.length?system:[{text:'你是并肩写作助手。'}]},
     generationConfig:{temperature:Number.isFinite(body.temperature)?Math.min(2,Math.max(0,body.temperature)):0.7,maxOutputTokens:Math.min(model.maxTokens,Math.max(1,Number(body.max_tokens)||16384))},
     sessionId:crypto.randomBytes(8).readBigInt64LE().toString(),
-    labels:{last_step_index:String(contents.length-1),request_id:trajectory+'-'+body.messages.filter(m=>m.role==='assistant').length,trajectory_id:trajectory,used_claude:'false',used_claude_conservative:'false',used_non_gemini_model:'false',...(model.modelEnum?{model_enum:model.modelEnum}:{})}};
+    labels:{last_step_index:String(Math.max(0,step-1)),request_id:trajectory+'-'+requestIndex,trajectory_id:trajectory,used_claude:'false',used_claude_conservative:'false',used_non_gemini_model:'false',...(model.modelEnum?{model_enum:model.modelEnum}:{})}};
+  // agy CLI alignment: last_execution_id appears only on follow-up turns (step>1),
+  // derived from the same trajectory so a session replays consistently.
+  if(step>1)request.labels.last_execution_id=stableUuid('antigravity:exec:'+trajectory+':'+(step-1));
   const thinking=thinkingConfig(model.id,body.reasoning_effort,request.generationConfig.maxOutputTokens);
   if(thinking)request.generationConfig.thinkingConfig=thinking;
   if(body.tools?.length){
@@ -191,7 +217,7 @@ function buildRequest(body, project, model){
       return {name:t.function.name,description:String(t.function.description||''),parametersJsonSchema:t.function.parameters};
     })}];
   }
-  return {project,model:model.id,request,requestType:'agent',userAgent:'antigravity',requestId:'agent/'+conversation+'/'+Date.now()+'/'+trajectory+'/'+contents.length};
+  return {project,model:model.id,request,requestType:'agent',userAgent:'antigravity',requestId:'agent/'+conversation+'/'+Date.now()+'/'+trajectory+'/'+step};
 }
 
 function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientId=process.env.ALONGSIDE_ANTIGRAVITY_CLIENT_ID||CLIENT_ID,clientSecret=process.env.ALONGSIDE_ANTIGRAVITY_CLIENT_SECRET||CLIENT_SECRET,listen=true}={}){
@@ -356,7 +382,9 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
   async function generate(user,body,{signal,onChunk,headerTimeoutMs}={}){
     const e=epoch(user),available=await models(user,{signal}),model=resolveThinkingModel(available,body.model,body.reasoning_effort);
     if(!model)throw new ProviderError('此 Gemini 模型不在当前账号的可用列表，请刷新模型列表。',400);
-    const a=await access(user);current(user,e);const payload=buildRequest(body,a.project,model);
+    // OpenAI 兼容的 user 字段只作会话粘性 key；限制长度避免被当作任意 seed。
+    const sessionKey=typeof body.user==='string'?body.user.slice(0,128):'';
+    const a=await access(user);current(user,e);const payload=buildRequest(body,a.project,model,sessionKey);
     const response=await requestUntilHeaders(model.endpoint+'/v1internal:streamGenerateContent?alt=sse',{method:'POST',headers:headers(a.access),body:JSON.stringify(payload),signal},Number(headerTimeoutMs)||180000);
     current(user,e);
     if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});if([400,403,422].includes(response.status)&&isContentBlocked(await response.text()))throw contentBlocked();const error=errorFor(response.status);error.retrySafe=response.status===429;throw error;}
@@ -399,4 +427,4 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
   const sweep=setInterval(()=>{for(const [u,p]of pending)if(p.expires<=now())pending.delete(u);if(!pending.size&&listener){listener.close();listener=null;}},30000);sweep.unref();
   return {status,start,finish,logout,models,generate,generateImage,close(){for(const ctrl of imageActive.values())ctrl.abort();clearInterval(sweep);listener?.closeAllConnections();listener?.close();}};
 }
-module.exports={createAntigravity,buildRequest,buildImageRequest,collectImage,imageDataUrl,catalog,projectId,ProviderError,REDIRECT,IMAGE_MODEL,IMAGE_RATIOS,thinkingEfforts,resolveThinkingModel};
+module.exports={createAntigravity,buildRequest,buildImageRequest,collectImage,imageDataUrl,catalog,projectId,ProviderError,REDIRECT,IMAGE_MODEL,IMAGE_RATIOS,thinkingEfforts,resolveThinkingModel,resolveTrajectory,stableUuid};

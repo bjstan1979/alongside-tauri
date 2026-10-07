@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const {createAntigravity,buildRequest,buildImageRequest,collectImage,imageDataUrl,IMAGE_MODEL,catalog,REDIRECT,thinkingEfforts,resolveThinkingModel}=require('../alongside-antigravity');
+const {createAntigravity,buildRequest,buildImageRequest,collectImage,imageDataUrl,IMAGE_MODEL,catalog,REDIRECT,thinkingEfforts,resolveThinkingModel,stableUuid}=require('../alongside-antigravity');
 const PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1ZkAAAAASUVORK5CYII=';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status});
 const model={id:'gemini-fixture',name:'Gemini Fixture',maxTokens:4096};
@@ -227,4 +227,21 @@ test('thinking runtime selection stays within the selected family and advertised
   assert.throws(()=>resolveThinkingModel(models,models[0].id,'medium'),/不支持/);
   assert.throws(()=>resolveThinkingModel(models,models[0].id,'invalid'),/无效/);
   assert.equal(resolveThinkingModel(models,'gemini-missing','high'),undefined);
+});
+
+test('wire fingerprint and session-stable trajectory labels (agy CLI 1.2.4 alignment)',()=>{
+  const single={messages:[{role:'user',content:'hi'}]};
+  const multi={messages:[{role:'user',content:'hi'},{role:'assistant',content:'yo'},{role:'user',content:'again'}]};
+  // No session key: fresh random ids per request.
+  const a=buildRequest(multi,'p',model),b=buildRequest(multi,'p',model);
+  assert.notEqual(a.request.labels.trajectory_id,b.request.labels.trajectory_id);
+  assert.ok(!('last_execution_id' in buildRequest(single,'p',model,'alongside:s1').request.labels));
+  // Same session key: stable trajectory, conversation, and derived execution id on follow-up turns.
+  const c=buildRequest(multi,'p',model,'alongside:s1'),d=buildRequest(multi,'p',model,'alongside:s1');
+  assert.equal(c.request.labels.trajectory_id,d.request.labels.trajectory_id);
+  assert.equal(c.requestId.split('/')[1],d.requestId.split('/')[1]);
+  assert.ok('last_execution_id' in c.request.labels);
+  assert.equal(c.request.labels.last_execution_id,stableUuid('antigravity:exec:'+c.request.labels.trajectory_id+':'+(c.request.contents.length-1)));
+  assert.equal(c.request.labels.last_step_index,String(c.request.contents.length-1));
+  assert.equal(c.request.labels.request_id,c.request.labels.trajectory_id+'-'+multi.messages.filter(m=>m.role==='assistant').length);
 });
