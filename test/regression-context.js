@@ -13,7 +13,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
   try{
     child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});page=await browser.newPage({viewport:{width:1440,height:960}});await tb(page,token);
+    browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});await tb(page,token);
     await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');if(!localStorage.getItem('alongside.cfg'))localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/synthetic',key:'fixture',model:'context-test'}));});
     await page.route(/\/(synthetic|summary-test)\/chat\/completions$/,async route=>{
       const b=route.request().postDataJSON();requests.push(b);groups(b.messages);assert.ok(b.messages.every(m=>!m._context));
@@ -147,9 +147,11 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
        两次复现均在上一行 PASS 后）。先补一批大消息保证新分段，再把 switched 罩上 30s
        诊断超时：压力消失时快速失败并报告现场，而非永久悬挂。 */
     await seed(210,1,'中'.repeat(60000));
+    /* seed 本身推进压缩版本：陈旧完成不可变记忆的断言应锚定在“本次调用前”的版本，而非上一段的 baseline */
+    const holdBaseline=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).version;
     const call=page.evaluate(()=>callRealAPI('切换时整理',null,null).then(()=>({ok:true}),e=>({error:e.message})));
     let holdTimer;await Promise.race([switched,new Promise((_,rej)=>{holdTimer=setTimeout(()=>rej(new Error('hold 超时：摘要请求未到达（summaryCount='+summaryCount+' requests='+requests.length+' mode='+mode+'）')),30000);})]);clearTimeout(holdTimer);
-    await page.evaluate(()=>{state.noteUid='note-switched-fixture';});pending();const outcome=await call;assert.match(outcome.error,/变化/);assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);
+    await page.evaluate(()=>{state.noteUid='note-switched-fixture';});pending();const outcome=await call;assert.match(outcome.error,/变化/);assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,holdBaseline);
     console.log('PASS: model failure and switched-note stale completion cannot replace memory');
     assert.equal((await fetch(base+'/api/context?note_uid='+uid+'&session='+encodeURIComponent(session))).status,401);
     for(const f of require('./_server-files.js').SERVER_ONLY_JS)assert.equal((await fetch(base+'/'+f)).status,404);

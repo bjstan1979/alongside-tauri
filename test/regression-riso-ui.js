@@ -2,7 +2,7 @@
 // Riso Companion Zine: verify the warm visual system and the three-region
 // composition (paper, companion margin, materials supplement) in real Chrome.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
-const {spawn}=require('node:child_process'),{chromium}=require('playwright');
+const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 const assert=require('node:assert/strict');
 
 (async()=>{
@@ -26,7 +26,7 @@ const assert=require('node:assert/strict');
     await api('notes',{title:'深夜情感',session:'riso-ui-primary',content_md:'# 深夜情感\n\n我想把那些没有说完整的话，慢慢写成自己的声音。'});
     const shelves=await api('bookshelves'),shelf=shelves.bookshelves[0];
     await api('notes',{title:'共读金瓶梅',session:'riso-ui-second',content_md:'# 共读金瓶梅\n\n资料、讨论和正文放在同一位陪伴者身边。',bookshelf_uid:shelf.bookshelf_uid,icon:'compass'});
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);

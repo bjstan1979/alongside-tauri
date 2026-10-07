@@ -103,7 +103,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   process.once('SIGTERM',()=>{cleanupChildren();process.exit(143);});
   for(let i = 0; i < 80; i++){ try{ if((await fetch(BASE + "/")).ok) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
 
-  const browser = await chromium.launch({ executablePath:'/usr/bin/google-chrome', headless: true });
+  const browser = await tb.launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   await require('./_tb').hostHarness(page);
   await page.addInitScript(t => { try{ localStorage.setItem("alongside_bridge_token", t); }catch(e){} }, TOKEN);

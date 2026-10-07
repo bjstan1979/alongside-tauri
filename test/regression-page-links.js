@@ -11,7 +11,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  try{
  child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
  for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await delay(100);}
- browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);p.on('pageerror',e=>errors.push(e.message));await p.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(p);await p.locator('#tailBtn').click();/*尾部面板默认收起,开启后再测*/
+ browser=await tb.launchBrowser();const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);p.on('pageerror',e=>errors.push(e.message));await p.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(p);await p.locator('#tailBtn').click();/*尾部面板默认收起,开启后再测*/
  const a=await p.evaluate(async()=>{await toolNewNote('甲本');await setEditorHTML('<h1>甲本</h1><p><strong>选择这句话作为链接</strong></p>');await toolSaveNote(null,true);const uid=state.noteUid;await turnNotePage('create');await setEditorHTML('<h1>甲的第二页</h1><p>本页目标</p>');await toolSaveNote(null,true);return {uid,page:state.pageId};});
  const b=await p.evaluate(async()=>{await toolNewNote('乙本');await setEditorHTML('<h1>乙本</h1><p>乙首页</p>');await toolSaveNote(null,true);const uid=state.noteUid;await turnNotePage('create');await setEditorHTML('<h1>乙的第二页</h1><p>跨本目标</p>');await toolSaveNote(null,true);return {uid,page:state.pageId};});
  const loaded=await p.evaluate(uid=>toolLoadNote(uid,'page-1'),a.uid);

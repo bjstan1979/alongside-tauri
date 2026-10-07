@@ -6,7 +6,7 @@ const os = require('node:os');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
 const root = path.resolve(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-host-modules-'));
@@ -53,7 +53,7 @@ async function until(fn) {
       assert.equal((await fetch(base + '/' + file)).status, 404);
     }
     check('shipped host assets are served and cacheable; source and credentials stay private');
-    browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+    browser = await tb.launchBrowser();
     const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     const errors = [];

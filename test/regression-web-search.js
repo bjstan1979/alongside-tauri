@@ -15,7 +15,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     const denied=await api('search',{query:'fixture-search-denied'});assert.equal(denied.status,422);assert.equal(denied.data.code,'CONTENT_BLOCKED');assert.ok(!JSON.stringify(denied.data).includes('private upstream'));
     const e=await api('extract',{urls:['https://example.com/a','https://example.com/b'],query:'topic',chunks_per_source:5,extract_depth:'advanced'});assert.equal(e.status,200);assert.ok(e.data.result.results[0].raw_content.length>24000);assert.equal(e.data.result.truncated,true);
     console.log('PASS: actual CLI argv path, safe parameter validation, expanded content and neutral search refusal');
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});page=await browser.newPage();await tb(page,token);
+    browser=await tb.launchBrowser();page=await browser.newPage();await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/mock',key:'fixture',model:'fixture'})));
     let mode='tools',requests=0;
     await page.route('**/mock/chat/completions',async route=>{

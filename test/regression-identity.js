@@ -33,7 +33,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     assert.equal((await api(profileUrl,undefined,other)).status,404,'他人笔记的人格不可读');
     assert.equal((await api('/api/companion-profile',{name:'越权',persona:'',expected_version:0,note_uid:uid},other)).status,404,'他人笔记的人格不可写');
     check('profile authentication, field validation, and per-note user isolation');
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const errors=[];
     async function newPage(auth=token,legacy='旧人格：耐心而坦诚。'){
       const context=await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce'});

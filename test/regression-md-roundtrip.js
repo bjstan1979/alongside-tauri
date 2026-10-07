@@ -50,7 +50,7 @@ const firstDiff = (a, b) => {
 (async () => {
   await waitBridge();
   const corpus = JSON.parse(fs.readFileSync(CORPUS, "utf8"));
-  const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
+  const browser = await tb.launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   await require("./_tb").hostHarness(page);
   const pageErrors = [];

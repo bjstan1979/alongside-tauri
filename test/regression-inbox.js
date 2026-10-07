@@ -38,7 +38,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     const archived=(await (await api('/api/inbox?status=archived')).json()).items;
     assert.equal(archived.length,1,'归档清单可查');
     console.log('PASS: capture/list/archive API with per-user isolation');
-    browser = await chromium.launch({ executablePath:'/usr/bin/google-chrome', headless:true });
+    browser = await tb.launchBrowser();
     const page = await browser.newPage({ viewport:{width:1440,height:960}, reducedMotion:'reduce' });
     const errors = []; page.on('pageerror', e=>errors.push(e.message));
     await require('./_tb')(page, token);

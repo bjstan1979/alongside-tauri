@@ -17,7 +17,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
   try{
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const login=await api('antigravity/login',{}),oauthState=new URL(login.url).searchParams.get('state');await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+oauthState+'&code=reference-code'});
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const context=await browser.newContext({viewport:{width:1500,height:1000}}),page=await context.newPage(),errors=[],remote=[];
     page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log('BROWSER: '+m.text().slice(0,200));});
     await context.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>{remote.push(r.request().url());r.abort();});

@@ -2,7 +2,7 @@
 // Real Chrome, isolated SQLite, synthetic credentials, no model requests.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawn}=require('node:child_process'),net=require('node:net');
-const assert=require('node:assert/strict'),{chromium}=require('playwright');
+const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
 const {DatabaseSync}=require('node:sqlite');
 (async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-model-config-'));
@@ -20,7 +20,7 @@ const {DatabaseSync}=require('node:sqlite');
     if(process.platform!=='win32')for(const file of ['alongside.db','alongside.db-wal','alongside.db-shm'])assert.equal(fs.statSync(path.join(dir,file)).mode&0o777,0o600);
     assert.equal((await api('GET',undefined,'wrong')).status,401);
     assert.equal((await api('POST',{config:[],expected_version:0})).status,400);
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const errors=[];
     async function pageFor(auth,seed,viewport){
       const context=await browser.newContext(viewport?{viewport}:{});const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));

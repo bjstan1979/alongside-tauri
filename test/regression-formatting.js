@@ -13,7 +13,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
  let browser;
  try{
   for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-  browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+  browser=await tb.launchBrowser();
   const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
   await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
   await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);

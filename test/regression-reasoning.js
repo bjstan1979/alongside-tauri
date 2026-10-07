@@ -32,7 +32,7 @@ const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r(s.address().port)));
  const modelPort=await listen(mock);
  try{
   for(let i=0;i<80;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-  browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+  browser=await tb.launchBrowser();
   const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await tb(page,token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
   await page.addInitScript(c=>localStorage.setItem('alongside.cfg',JSON.stringify(c)),{base:'http://127.0.0.1:'+modelPort,key:'fixture',model:'fixture'});

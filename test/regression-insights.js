@@ -17,7 +17,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
   let browser;
   try{
     await new Promise((resolve,reject)=>{const end=Date.now()+15000;const t=setInterval(async()=>{try{if((await fetch(base+'/api/embed/status')).status===401){clearInterval(t);resolve();}}catch{}if(Date.now()>end){clearInterval(t);reject(new Error('fixture timeout'));}},50);});
-    browser = await chromium.launch({ executablePath:'/usr/bin/google-chrome', headless:true });
+    browser = await tb.launchBrowser();
     const page = await browser.newPage({ viewport:{width:1440,height:960}, reducedMotion:'reduce' });
     const errors = []; page.on('pageerror', e=>errors.push(e.message));
     page.on('console', m=>{ if(m.text().includes('[ins-dbg]')) console.log('PAGE:',m.text()); });

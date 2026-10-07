@@ -23,7 +23,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
       if(await fetch(base + "/alongside-notes.html").then(r=>r.ok).catch(()=>false)) break;
       await new Promise(r=>setTimeout(r,100));
     }
-    browser = await chromium.launch({ executablePath:"/usr/bin/google-chrome", headless:true });
+    browser = await tb.launchBrowser();
     const page = await browser.newPage({ viewport:{width:1440,height:960} });
     page.setDefaultTimeout(15000);
     const errors = [];

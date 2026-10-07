@@ -12,7 +12,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  async function api(route,body,expected=200,auth=token){const r=await fetch(base+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();assert.equal(r.status,expected,JSON.stringify(d));return d;}
  async function stop(){const stopped=new Promise(r=>child.once('exit',r));child.kill();await stopped;}
  try{
-  await start();browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+  await start();browser=await tb.launchBrowser();
   async function open(){const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);await p.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));await p.route('**/withdraw-model/chat/completions',async route=>{const b=route.request().postDataJSON();groups(b.messages);requests.push(b);await route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'下一轮正常回复'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});});await p.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(p);return p;}
   const p=await open();await p.evaluate(async()=>{await toolNewNote('撤回测试');await setEditorHTML('<h1>撤回测试</h1><p>已经完成的正文修改必须保留。</p>');await toolSaveNote(null,true);await saveModelConfig({base:location.origin+'/withdraw-model',key:'synthetic',model:'fixture'});});
   const scope=await p.evaluate(()=>({note_uid:state.noteUid,session:state.session}));

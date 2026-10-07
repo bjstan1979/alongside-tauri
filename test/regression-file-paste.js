@@ -27,7 +27,7 @@ let pass = 0, fail = 0; const check = (n, ok, d) => { ok ? pass++ : fail++; cons
   process.once('exit', () => { try { child.kill('SIGKILL'); } catch {} });
   for (let i = 0; i < 100; i++) { if (await fetch('http://127.0.0.1:' + port + '/').then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 100)); }
 
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+  const browser = await tb.launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1400, height: 950 } });
   page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 150)));
   await tb(page, token);

@@ -18,7 +18,7 @@ const token='bookshelf-ui-fixture';
   let browser;
   try{
     for(let i=0;i<100;i++){if(await api('/api/session').then(r=>r.status===200).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);

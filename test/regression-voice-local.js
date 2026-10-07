@@ -117,7 +117,7 @@ function wavBytes({rate=16000,channels=1,seconds=1.0,freq=440,format=1}={}){
        桌面不受影响；本套件把链路拆为三层全真验证：
        C1 设置项/偏好；C2 readout 句级队列+真实合成+状态机；
        C3 录音状态机+错误面+真编码+真转写+回填。 */
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,
+    browser=await tb.launchBrowser({headless:true,
       args:['--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
     const page=await browser.newPage({viewport:{width:1440,height:960}});
     page.on('pageerror',e=>errors.push(e.message));

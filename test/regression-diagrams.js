@@ -31,7 +31,7 @@ const sample = `mindmap
       if (await fetch(base + "/alongside-notes.html").then(r => r.ok).catch(() => false)) break;
       await new Promise(r => setTimeout(r, 100));
     }
-    browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
+    browser = await tb.launchBrowser();
     const page = await browser.newPage({ viewport: { width: 1440, height: 1050 }, colorScheme: "light" });
     page.setDefaultTimeout(15000);
     // Local-only test: vendor render and system Chinese fallback must suffice.

@@ -46,7 +46,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   process.once("SIGTERM", () => { cleanup(); process.exit(143); });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + "/")).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
 
-  const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
+  const browser = await tb.launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   page.on("pageerror", e => console.log("  [pageerror]", String(e).slice(0, 150)));
   await tb(page, token);

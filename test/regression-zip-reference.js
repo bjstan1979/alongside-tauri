@@ -21,7 +21,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   const check=s=>console.log('PASS: '+s);
   try{
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const context=await browser.newContext({viewport:{width:1500,height:1000}}),page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log('BROWSER: '+m.text().slice(0,200));});
     await tb(page,token);await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);

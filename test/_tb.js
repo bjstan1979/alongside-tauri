@@ -86,8 +86,22 @@ module.exports.applyCfg = async function(page){
   await page.addInitScript((c) => { localStorage.setItem("alongside.cfg", JSON.stringify(c)); }, cfg);
   return cfg;
 };
-/* 等 boot 恢复流程结束：pmView 就绪 + 无登录框 + workspaceHTML 连续 3 次采样不变。
-   历史 test 脚本在 goto 后直接操作，会与 restoreHistory/conflict 流程竞态。 */
+/* 浏览器启动统一入口：三级回退 ALONGSIDE_CHROME → /usr/bin/google-chrome → Playwright 自带 Chromium。
+   修复单点硬编码 /usr/bin/google-chrome（机器间可移植性），悬挂由 Playwright launch 自身 timeout（默认 30s）
+   + test-report 逐套件硬超时兜底。opts 透传 launch options（headless/args…），默认 headless:true。 */
+const CHILD = require("node:child_process");
+function probeChrome(p){
+  try{ CHILD.execFileSync(p, ["--version"], { timeout: 8000, stdio: "ignore" }); return true; }catch(e){ return false; }
+}
+module.exports.launchBrowser = async function(opts = {}){
+  const { chromium } = require("playwright");
+  const merged = { headless: true, ...opts };
+  for(const p of [process.env.ALONGSIDE_CHROME, "/usr/bin/google-chrome"].filter(Boolean)){
+    if(!probeChrome(p)) continue;
+    try{ return await chromium.launch({ ...merged, executablePath: p }); }catch(e){ /* 探测通过但启动失败（版本/沙箱问题）→ 落到下一级 */ }
+  }
+  return chromium.launch(merged);
+};
 module.exports.waitSettled = async function(page){
   await page.waitForFunction(() => window.pmView && !document.getElementById("tokModal"), null, { timeout: 20000 });
   let last = null;

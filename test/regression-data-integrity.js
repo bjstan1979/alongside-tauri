@@ -2,9 +2,8 @@
 // Real editor and bridge, disposable database, synthetic content only.
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net');
 const {spawn}=require('node:child_process');
-const {chromium}=require('playwright');
+const {chromium}=require('playwright'),tb=require('./_tb');
 const root=path.resolve(__dirname,'..'), tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'alongside-integrity-'));
-const tb=require(root+'/test/_tb');
 fs.mkdirSync(tmp,{recursive:true});
 for(const f of require('./_server-files.js').ALL) fs.cpSync(root+'/'+f,tmp+'/'+f,{recursive:true});
 const results={};
@@ -34,7 +33,7 @@ const record=(k,v)=>{results[k]=v;fs.writeFileSync(tmp+'/results.json',JSON.stri
  let browser;const base='http://127.0.0.1:'+port;
  try{
   for(let i=0;i<80;i++){if(await fetch(base+'/').then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-  browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+  browser=await tb.launchBrowser();
   const page=await browser.newPage();await tb(page,'isolated-review-only');
   await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
   await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());

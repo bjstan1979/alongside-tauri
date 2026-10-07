@@ -1,7 +1,7 @@
 'use strict';
 // Real isolated bridge + legacy database + Chrome. Never creates production members.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
-const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite'),{chromium}=require('playwright');
+const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite'),{chromium}=require('playwright'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promise(r=>setTimeout(r,75));}throw Error('等待条件超时');};
 (async()=>{
@@ -33,7 +33,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     m=(await api('users')).data.users.find(x=>x.name==='reader');assert.equal((await api('users/token',m)).status,409);const enabled=(await api('users/manage',{...m,action:'enable'})).data.token;assert.ok(enabled&&enabled!==rotated.data.token);assert.equal((await api('guide',undefined,enabled)).status,200);assert.equal((await api('guide',undefined,rotated.data.token)).status,401);
     const db=new DatabaseSync(path.join(tmp,'alongside.db'),{readOnly:true});assert.equal(db.prepare("SELECT content_md FROM notes WHERE user='reader'").get().content_md,'不可丢失的内容');const reserved=db.prepare("SELECT member_id FROM users WHERE name='OWNER'").get();assert.equal((await api('users/manage',{...reserved,version:1,action:'enable'})).status,404);db.close();
     console.log('PASS: legacy migration, stable identity, owner-only operations, metadata-only list, reserved names, CAS, rotation, revocation and retained data');
-    await api('guide',{welcomed:true});browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
+    await api('guide',{welcomed:true});browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'domcontentloaded'});await ready(page);await page.waitForFunction(()=>!document.querySelector('#adminSettings').hidden);
     await page.evaluate(()=>window.__alongsidePM.pmFocusTrailing());await page.keyboard.type('管理员原有笔记');await page.waitForFunction(()=>document.querySelector('#autosave').dataset.sync==='synced');

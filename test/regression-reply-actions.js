@@ -16,7 +16,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
   const check=(name,ok)=>{assert.ok(ok,name);count++;console.log("PASS: "+name);};
   try{
     for(let i=0;i<80;i++){if(await fetch(base+"/alongside-notes.html").then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];
     page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(15000);
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem("alongside.mode","quiet"));

@@ -50,7 +50,7 @@ async function until(fn){
   const check=(name,ok)=>{assert.ok(ok,name);console.log("PASS: "+name);};
   try{
     await until(()=>fetch(base+"/alongside-notes.html").then(r=>r.ok).catch(()=>false));
-    browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960}});
     page.setDefaultTimeout(15000);
     const errors=[];page.on("pageerror",err=>errors.push(err.message));

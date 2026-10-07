@@ -1,7 +1,7 @@
 'use strict';
 // Real isolated Chrome: native controls, app popovers, and portal menus follow night theme.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
-const {spawn}=require('node:child_process'),{chromium}=require('playwright'),assert=require('node:assert/strict');
+const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-theme-controls-'));
@@ -15,7 +15,7 @@ const root=path.resolve(__dirname,'..');
   let browser;
   try{
     for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await (await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce'})).newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.route(/https?:\/\/(?!127\.0\.0\.1|localhost)/,r=>r.abort());

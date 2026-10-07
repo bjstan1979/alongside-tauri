@@ -19,7 +19,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     start();await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
     assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=task-code'})).status,200);
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});const context=await browser.newContext({viewport:{width:1520,height:1000}});
+    browser=await tb.launchBrowser();const context=await browser.newContext({viewport:{width:1520,height:1000}});
     const openPage=async()=>{const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));await tb(p,token);await p.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-test'}));});await p.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await p.goto(base,{waitUntil:'commit'});await tb.waitSettled(p);return p;};
     page=await openPage();await page.evaluate(()=>setEditorHTML('<h1>共读研究</h1><p>我继续写我的笔记。</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     const uid=await page.evaluate(()=>state.noteUid),before=await page.evaluate(()=>noteToMarkdown()),session=await page.evaluate(()=>state.session);

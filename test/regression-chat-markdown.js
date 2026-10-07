@@ -31,7 +31,7 @@ const markdown='# 一起读这一段\n\n**留住重点**，也给*疑问*一点�
   const check=(name,ok)=>{assert.ok(ok,name);console.log('PASS: '+name);};
   try{
     for(let i=0;i<100;i++){if(await fetch(base+'/alongside-notes.html').then(r=>r.ok).catch(()=>false))break;await delay(100);}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[],remoteImages=[];
     page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
     await page.route('https://tracking.invalid/**',r=>{remoteImages.push(r.request().url());return r.abort();});

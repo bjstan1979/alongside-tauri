@@ -64,7 +64,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.equal((await (await api('/api/notes/search',{q:'面试'})).json()).messages.length,0);
     check('pure conversation archive, literal search, source ownership, pagination and complete long-message reads');
     await api('/api/session',{action:'set',session:a.session,note_uid:a.uid});
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const context=await browser.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));

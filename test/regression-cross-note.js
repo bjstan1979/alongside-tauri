@@ -21,7 +21,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
   try{
     child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
     for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
+    browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     const run=async(name,args={})=>page.evaluate(({name,args})=>executeToolCall({function:{name,arguments:JSON.stringify(args)}}),{name,args});
     await page.evaluate(async()=>{await savePreference('review',false);await setEditorHTML('<h1>深夜情感</h1><p>痛苦轴原文。</p>');await toolSaveNote(null,true);});

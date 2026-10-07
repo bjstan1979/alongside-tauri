@@ -8,7 +8,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
  try{
  child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
  for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
- browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);
+ browser=await tb.launchBrowser();const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);
  let connected=true,fail=false,models=[{id:'gemini-fixture-low',name:'Gemini Fixture (Low)',thinking_efforts:['low','high']},{id:'gemini-fixture-high',name:'Gemini Fixture (High)',thinking_efforts:['low','high']}],forced=0;
  await p.route('**/api/antigravity/status',r=>r.fulfill({json:{connected,needsLogin:!connected}}));
  await p.route('**/api/antigravity/models*',r=>{if(r.request().url().includes('refresh=1'))forced++;return r.fulfill(fail?{status:503,json:{error:'暂时不可用'}}:{json:{models}});});

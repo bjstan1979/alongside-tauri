@@ -2,7 +2,6 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright');
 const path2=require('node:path');
-const tb=require(path2.join(__dirname,'_tb.js'));
 (async()=>{
   const root=path2.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'e2e-s-'));
   for(const f of require(root+'/test/_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
@@ -29,7 +28,7 @@ const tb=require(path2.join(__dirname,'_tb.js'));
   let browser,pass=0,fail=0;
   try{
     for(let i=0;i<100;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1520,height:1000}});
     await tb(page,token);
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);

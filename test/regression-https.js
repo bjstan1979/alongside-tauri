@@ -124,7 +124,7 @@ function request(url, options = {}, body){
     assert.equal((await secure('/alongside-host.js',{headers:{'If-None-Match':asset.headers.etag}})).status, 304);
     console.log('PASS: trusted TLS, untrusted/wrong-host rejection, auth, HTTPS CORS and private-file isolation');
 
-    browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--host-resolver-rules=MAP alongside.test 127.0.0.1','--no-proxy-server']});
+    browser = await tb.launchBrowser({args:['--host-resolver-rules=MAP alongside.test 127.0.0.1','--no-proxy-server']});
     // A non-loopback hostname is essential: localhost HTTP is a secure context
     // and hides regressions caused by calling crypto.randomUUID during boot.
     const lanContext = await browser.newContext();

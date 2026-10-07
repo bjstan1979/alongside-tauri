@@ -14,7 +14,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   let browser;
   try{
     for(let i=0;i<80;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'}),requests=[],errors=[];
     page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());

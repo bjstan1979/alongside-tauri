@@ -17,7 +17,7 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
   let browser;
   try{
     for(let i=0;i<80;i++){if(await api('/api/session').then(r=>r.status===200).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:1000}});
     page.on('pageerror',e=>fs.appendFileSync(path.join(tmp,'browser-errors.log'),e.stack+'\n'));
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));

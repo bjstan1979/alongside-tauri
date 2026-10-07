@@ -26,7 +26,7 @@ const tinyPNG='data:image/png;base64,'+PNG;
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const login=await api('antigravity/login',{}),st=new URL(login.data.url).searchParams.get('state');
     assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+st+'&code=reader-img-code'})).status,200);
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1520,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'}));});
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());

@@ -38,7 +38,7 @@ function makeWav(){
     start();await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
     await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=wake-voice-code'});
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const context=await browser.newContext({viewport:{width:1520,height:1000}});
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);

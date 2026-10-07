@@ -16,7 +16,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
   try{
     await until(()=>fetch(base+'/alongside-notes.html').then(r=>r.ok).catch(()=>false));
     assert.equal((await api('antigravity/status',undefined,'wrong')).status,401);
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});await tb.waitSettled(page);

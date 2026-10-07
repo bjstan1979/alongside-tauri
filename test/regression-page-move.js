@@ -17,7 +17,7 @@ const root=path.resolve(__dirname,'..');
   let browser;
   try{
     for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    browser=await tb.launchBrowser();
     const page=await (await browser.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'})).newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);

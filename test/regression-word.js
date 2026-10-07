@@ -25,7 +25,7 @@ let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => { ok ? (pass++, console.log("  ✓ " + name)) : (fail++, console.error("  ✗ " + name + (detail ? " —— " + detail : ""))); };
 (async () => {
   for(let i = 0; i < 80; i++){ try{ if((await fetch("http://127.0.0.1:" + port + "/")).ok) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
-  const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
+  const browser = await tb.launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   await require("./_tb").hostHarness(page);
   await page.addInitScript(t => { try{ localStorage.clear(); localStorage.setItem("alongside_bridge_token", t); localStorage.setItem("alongside.mode", "quiet"); }catch(e){} }, TOKEN);

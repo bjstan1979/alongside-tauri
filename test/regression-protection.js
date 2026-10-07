@@ -1,7 +1,7 @@
 'use strict';
 // Fresh Chrome profile, real bridge/SQLite. Only the model response is synthetic.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
-const {spawn,fork}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+const {spawn,fork}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promise(r=>setTimeout(r,75));}throw Error('等待验证条件超时');};
 (async()=>{
@@ -15,7 +15,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
   const start=async()=>{child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env,stdio:'ignore'});await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));};
   const ready=async p=>p.waitForFunction(()=>window.__alongsideBN?.ready()&&!document.querySelector('#tokModal'));
   try{
-    await start();browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    await start();browser=await tb.launchBrowser();
     page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
