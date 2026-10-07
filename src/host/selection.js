@@ -10,7 +10,8 @@ import { inWorkspace } from './workspace.js';
 
 function findParaByQuote(q){
   if(!q) return null;
-  // PM：直接高亮并滚动到匹配块
+  // PM：直接高亮并滚动到匹配块；PM 未就绪/加载失败时降级为不跳转，不能抛错打断调用方
+  if(!window.__alongsidePM || !window.pmView) return null;
   const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
   return hit ? { textContent: q, scrollIntoView: ()=>{}, classList: { add(){}, remove(){} } } : null;
 }
@@ -32,6 +33,7 @@ function dragAutoScrollTick(){
   const s = state._dragScroll;
   if(!state.dragSelecting || !s.vy){ s.raf = 0; return; }
   const scroller = document.querySelector(".page");
+  if(!scroller){ s.raf = 0; return; }   // 容器未就绪/换布局：重置 raf 标记，后续拖动可重新起帧（否则 raf 残留非零永不自动滚）
   const at = scroller.scrollTop + s.vy;
   scroller.scrollTop = Math.max(0, Math.min(at, scroller.scrollHeight - scroller.clientHeight));
   // 到头/尾后停止 rAF，等鼠标再动再启动
@@ -56,9 +58,13 @@ function dragAutoScrollUpdate(e){
   if(s.vy && !s.raf) s.raf = requestAnimationFrame(dragAutoScrollTick);
 }
 
-/* 拖选状态追踪绑在 PM 视图上（旧 editor 无交互） */
+/* 拖选状态追踪绑在 PM 视图上（旧 editor 无交互）；幂等且守卫：PM 未就绪/重建时不能炸，也不能叠绑监听 */
+let dragSelectBound = null;
 function bindDragSelecting(){
-  window.pmView.dom.addEventListener("mousedown", ()=>{ state.dragSelecting = true; });
+  const dom = window.pmView?.dom;
+  if(!dom || dom === dragSelectBound) return;
+  dragSelectBound = dom;
+  dom.addEventListener("mousedown", ()=>{ state.dragSelecting = true; });
 }
 
 /* 引用绑定笔记及稳定块 ID；不按短前缀猜位置，避免跳到重复句子。 */

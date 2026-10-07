@@ -225,16 +225,19 @@ function playBuffer(bytes, gen){
            挂死即转系统语音兑底；正常播放墙钟 ≈ duration + 余量。
            暂停挂起期间看门狗必须顺延（每秒重臂），否则墙钟必然误判停滞。 */
         let wd = null;
-        const arm = () => setTimeout(() => {
+        /* 完整墙钟看门狗：正常播放墙钟 ≈ duration + 余量；
+           暂停挂起期间不杀，转入 1s 巡检，恢复播放后重置完整墙钟（剩余时长粗粒度安全），
+           而不是像旧实现那样恢复后下一秒轮询就直接 stop+finish 误杀正常播放 */
+        const fullWatchdog = () => setTimeout(() => {
           if(ctx.state === 'suspended'){ wd = arm(); return; }
           try{ src.stop(); }catch{}
           finish(false);
-        }, 1000);
-        wd = setTimeout(() => {
-          if(ctx.state === 'suspended'){ wd = arm(); return; }   // 已在挂起态：转入顺延巡检
-          try{ src.stop(); }catch{}
-          finish(false);
         }, Math.max(5000, buf.duration * 1000 + 3000));
+        const arm = () => setTimeout(() => {
+          if(ctx.state === 'suspended'){ wd = arm(); return; }
+          wd = fullWatchdog();
+        }, 1000);
+        wd = fullWatchdog();
         if(!state.paused) ctx.resume().catch(() => {});
         src.start();
       },

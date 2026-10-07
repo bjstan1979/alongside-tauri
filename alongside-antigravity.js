@@ -96,11 +96,11 @@ async function collectImage(response,signal){
     const raw=frame.split(/\r?\n/).filter(s=>s.startsWith('data:')).map(s=>s.slice(5).trimStart()).join('\n').trim();
     if(!raw||raw==='[DONE]')return;
     let d;try{d=JSON.parse(raw);}catch{throw new ProviderError('Google 图片响应流格式无效。');}
-    if(d.error||d.response?.error)throw new ProviderError('Google 图片生成失败，请重试。');
+    if(d.error||d.response?.error){if(isContentBlocked(d.error||d.response.error))throw contentBlocked();throw new ProviderError('Google 图片生成失败，请重试。');}
     d=d.response||d;
-    if(d.promptFeedback?.blockReason)throw new ProviderError('Google 拒绝了这次图片请求，请调整描述。');
+    if(d.promptFeedback?.blockReason){if(isContentBlocked(d.promptFeedback.blockReason))throw contentBlocked();throw new ProviderError('Google 拒绝了这次图片请求，请调整描述。');}
     const c=d.candidates?.[0];if(!c)return;
-    if(c.finishReason){if(c.finishReason!=='STOP')throw new ProviderError('Google 未能完成图片生成，请调整描述后重试。');finished=true;}
+    if(c.finishReason){if(isContentBlocked(c.finishReason))throw contentBlocked();if(c.finishReason!=='STOP')throw new ProviderError('Google 未能完成图片生成，请调整描述后重试。');finished=true;}
     for(const p of c.content?.parts||[])if(p.inlineData&&!p.thought){const image=imageDataUrl(p.inlineData);if(!dataUrl)dataUrl=image;}
   }
   try{

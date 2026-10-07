@@ -101,6 +101,7 @@ async function appendMemoryDraft({entry,marker,summary}){
   memorySaveSummary=summary.slice(0,160);
   $("#memoryEditor").value=next;
   $("#memoryEmptyHint").hidden=!!next.trim();
+  $("#memoryUsage").textContent=memoryUsageText({current_length:next.length});   // 草稿变化同步用量计数
   $("#memoryStatus").textContent=t('已加入草稿，请检查并保存');
   return {current_length:next.length,limit:16000};
 }
@@ -392,6 +393,8 @@ export function bindSettings(){
     const draft=$('#memoryEditor');
     if((draft.value+'\n\n'+selected).length>16000){showToast(t('记忆超过 16000 字，请先整理'));return;}
     draft.value=[draft.value.trim(),selected].filter(Boolean).join('\n\n');
+    /* 草稿变了就同步用量计数：用户正是在决定要不要精简的时刻，过期数字最误导 */
+    $('#memoryUsage').textContent=memoryUsageText({current_length:draft.value.length});
     $('#memoryStatus').textContent=t('已加入草稿，请检查并保存');
   });
   $('#memoryHistory').addEventListener('toggle',()=>{if($("#memoryHistory").open&&!$("#memoryHistoryRows").childElementCount)loadMemoryHistory().catch(()=>{});});

@@ -5,7 +5,10 @@ const CURRENT_NOTE_KEY = "alongside.current_note.v2";
 function readCurrentNoteEnvelope(){
   try{
     const v = JSON.parse(localStorage.getItem(CURRENT_NOTE_KEY) || "null");
-    return v && [2,3].includes(v.schema) && typeof v.html === "string" ? v : null;
+    if(!(v && [2,3].includes(v.schema) && typeof v.html === "string")) return null;
+    /* 容器类型校验：下游直接迭代 pages/写入 pageList，畸形信封不能把非数组带进状态 */
+    if(v.pages !== undefined && !Array.isArray(v.pages)) return null;
+    return v;
   }catch(e){ return null; }
 }
 
@@ -22,7 +25,9 @@ export function clearCurrentNoteEnvelope(){
 // getRandomValues is available on LAN HTTP too; randomUUID requires a secure context.
 function createClientId(){
   const bytes = new Uint8Array(16);
-  globalThis.crypto.getRandomValues(bytes);
+  /* 与 createNoteUid 同一降级：老 WebView/异常上下文缺 Web Crypto 时不能在调用点炸（model/selection/backlinks 均裸调） */
+  if(globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else for(let i=0;i<bytes.length;i++) bytes[i] = Math.floor(Math.random()*256);
   return [...bytes].map(x => x.toString(16).padStart(2,"0")).join("");
 }
 
@@ -46,14 +51,14 @@ const state = {
   noModelTold: false,   // 无模型提醒只完整说一次
   selection: null,      // 明确点击讨论入口后确认的待发送引用；普通编辑选区不写入
   dragSelecting: false, // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
-  session: initialEnvelope?.session || localStorage.getItem("alongside.session") || ("s-" + Date.now()),
+  session: (()=>{try{return initialEnvelope?.session || localStorage.getItem("alongside.session") || ("s-" + Date.now());}catch{return "s-" + Date.now();}})(),
   activeTurn: null,
   activeRequest: null,
   noteUid: initialEnvelope?.noteUid || null,
   bookshelfUid: initialEnvelope?.bookshelfUid || null,
   noteIcon: initialEnvelope?.noteIcon || 'notebook',
   pageId: initialEnvelope?.pageId || 'page-1',
-  pageList: initialEnvelope?.pages || [{page_id:'page-1',position:1}],
+  pageList: initialEnvelope?.pages || [{page_id:'page-1',position:1}],   // readCurrentNoteEnvelope 已滤除非数组 pages
   bookTitle: initialEnvelope?.bookTitle || '',
   bookshelfTitle: initialEnvelope?.bookshelfTitle || '',
   turningPage: false,

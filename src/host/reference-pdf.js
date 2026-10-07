@@ -87,7 +87,7 @@ export async function pdfPageImage(bytes,page,{signal,crop}={}){
 // navigation, text mode and zoom are local; none of them trigger model requests.
 export async function mountPDFReader({bytes,reading,chapter,block,content,controls,signal,active,onPosition,onError}){
   const loaded=await loadPDF(bytes,signal);
-  let seq=0,page=chapter+1,currentBlock=block,mode='original',zoom='fit',renderController=null,disposed=false;
+  let seq=0,page=Math.max(1,Math.min(chapter+1,loaded.doc.numPages||1)),currentBlock=block,mode='original',zoom='fit',renderController=null,disposed=false;
   const make=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const previous=make('button','‹'),next=make('button','›'),input=make('input'),total=make('span','/ '+loaded.doc.numPages),view=make('select'),magnification=make('select');
   previous.type=next.type='button';previous.setAttribute('aria-label','上一页');next.setAttribute('aria-label','下一页');
@@ -99,10 +99,10 @@ export async function mountPDFReader({bytes,reading,chapter,block,content,contro
   const current=()=>!disposed&&active();
   async function show(){
     if(!current())return;
-    const turn=++seq;renderController?.abort();renderController=new AbortController();
-    const abort=()=>renderController?.abort(); // parent controls lifetime; local controller controls navigation
+    const turn=++seq;renderController?.abort();const local=renderController=new AbortController();
+    /* abort 必须闭包本次渲染自己的 controller：闭包外层可变变量时，早先残留的监听会误中止新一轮渲染 */
+    const abort=()=>local.abort();
     signal.addEventListener('abort',abort,{once:true});
-    const local=renderController;
     const valid=()=>current()&&turn===seq&&!local.signal.aborted;
     input.value=page;previous.disabled=page===1;next.disabled=page===loaded.doc.numPages;
     magnification.disabled=mode==='text';content.setAttribute('aria-busy','true');
@@ -117,14 +117,15 @@ export async function mountPDFReader({bytes,reading,chapter,block,content,contro
         surface.append(canvas);
       }else{
         surface.classList.add('reader-pdf-text');
-        for(const [i,b]of reading.chapters[page-1].blocks.entries()){const n=make('p',b.text);n.className='reader-block';n.dataset.block=i;surface.append(n);}
+        const chapter=reading.chapters[page-1];if(!chapter)throw new Error('该页没有对应的文字索引。');
+        for(const [i,b]of chapter.blocks.entries()){const n=make('p',b.text);n.className='reader-block';n.dataset.block=i;surface.append(n);}
       }
       if(!valid())return;
       for(const old of content.querySelectorAll('canvas'))old.width=old.height=0;
       content.replaceChildren(surface);content.scrollTop=0;content.scrollLeft=0;
       if(mode==='text'&&currentBlock){const target=surface.querySelector('[data-block="'+currentBlock+'"]');if(target)content.scrollTop=target.offsetTop-surface.offsetTop;}
-      content.removeAttribute('aria-busy');onPosition(page-1,currentBlock);
-    }catch(e){if(valid()){content.replaceChildren(make('p','这一页暂时无法显示，请重试翻页或切换文字视图。'));content.removeAttribute('aria-busy');onError(e);}}
+      content.removeAttribute('aria-busy');onPosition?.(page-1,currentBlock);
+    }catch(e){if(valid()){content.replaceChildren(make('p','这一页暂时无法显示，请重试翻页或切换文字视图。'));content.removeAttribute('aria-busy');onError?.(e);}}
     finally{signal.removeEventListener('abort',abort);}
   }
   function navigate(value){

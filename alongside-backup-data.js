@@ -47,7 +47,14 @@ function ownRoot(dir,owner){
   regular(marker); const m=JSON.parse(fs.readFileSync(marker,'utf8'));
   if(m.format!==FORMAT||m.owner!==owner)throw Error('备份目录属于其他工作区');
 }
-function digest(file){regular(file);return hash(fs.readFileSync(file));}
+function digest(file){
+  regular(file);
+  /* 分块读取：verify() 会把整个快照（含可达数 GB 的库）重新哈希，readFileSync 全量载入会撑爆子进程内存 */
+  const h=crypto.createHash('sha256');const fd=fs.openSync(file,'r');
+  try{const buf=Buffer.alloc(1024*1024);for(let n=0;(n=fs.readSync(fd,buf,0,buf.length,null))>0;)h.update(buf.subarray(0,n));}
+  finally{fs.closeSync(fd);}
+  return h.digest('hex');
+}
 function inspectDB(file){
   const db=new DatabaseSync(file,{readOnly:true});
   try{
@@ -129,7 +136,9 @@ async function snapshot(cfg){
     if(!Number.isInteger(pid)||pid<1)throw Error('备份锁无效，请管理员核对');
     let stale=false;try{process.kill(pid,0);}catch(err){stale=err.code==='ESRCH';}
     if(!stale)throw Error('另一个备份进程正在运行');
-    fs.unlinkSync(lock);fs.writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600});
+    fs.unlinkSync(lock);
+    try{fs.writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600});}
+    catch(e2){throw Error('另一个备份进程正在运行');}   // TOCTOU：两个进程同判陈旧时，接管窗口被抢则放弃本轮，绝不并发快照
   }
   const name='snapshot-'+Date.now()+'-'+crypto.randomUUID(), temp=path.join(cfg.localDir,'.partial-'+crypto.randomUUID());
   try{
@@ -142,8 +151,11 @@ async function snapshot(cfg){
       // Account names in content remain, access tokens do not. Reissue member
       // tokens after recovery. OAuth/TLS files are never collected; model keys are stripped.
       if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='users' AND type='table'").get())db.exec('DELETE FROM users;');
-      if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='model_configs' AND type='table'").get())
-        db.exec("UPDATE model_configs SET config=json_remove(config,'$.key','$.compression.key','$.tavilyKey','$.anysearchKey');");
+      if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='model_configs' AND type='table'").get()){
+        /* 畸形 config 行不能让 json_remove 中断整个快照，也不能把密钥留在库里：先整行清空再剥键 */
+        db.exec("UPDATE model_configs SET config='{}' WHERE config IS NOT NULL AND NOT json_valid(config);");
+        db.exec("UPDATE model_configs SET config=json_remove(config,'$.key','$.compression.key','$.tavilyKey','$.anysearchKey') WHERE json_valid(config);");
+      }
       for(const table of ['tool_credentials','tool_vaults'])if(db.prepare("SELECT 1 FROM sqlite_master WHERE name=? AND type='table'").get(table))db.exec('DELETE FROM '+table);
       db.exec('VACUUM;');
     }finally{db.close();}
@@ -162,8 +174,10 @@ async function snapshot(cfg){
     const entries=files.map(f=>({path:f,size:regular(path.join(temp,f)).size,sha256:digest(path.join(temp,f))}));
     const fingerprint=hash(JSON.stringify(entries)), prev=records(cfg.localDir,cfg.owner)[0];
     if(prev?.fingerprint===fingerprint){
-      let valid=false;try{verify(path.join(cfg.localDir,prev.name));valid=true;}catch{/* Preserve damaged copy and create a fresh verified one. */}
-      if(valid && verify(path.join(cfg.localDir,prev.name)).schemaVersion===SCHEMA_VERSION){
+      /* 首次 verify 的结果直接复用：原来同一快照 verify 两遍（整库重哈希 ×2），
+         且第二遍在 try 外，损坏会中断本该走“另存新快照”的路径 */
+      let prevM=null,valid=false;try{prevM=verify(path.join(cfg.localDir,prev.name));valid=true;}catch{/* Preserve damaged copy and create a fresh verified one. */}
+      if(valid && prevM.schemaVersion===SCHEMA_VERSION){
         fs.rmSync(temp,{recursive:true});return {...prev,unchanged:true};
       }
     }
@@ -172,7 +186,7 @@ async function snapshot(cfg){
     fs.renameSync(temp,path.join(cfg.localDir,name));sync(cfg.localDir,true);prune(cfg.localDir,cfg.owner);
     return {name,createdAt:manifest.createdAt,fingerprint,counts:manifest.counts,unchanged:false};
   }catch(e){fs.rmSync(temp,{recursive:true,force:true});throw e;}
-  finally{fs.unlinkSync(lock);}
+  finally{/* 只删自己持有的锁：接管竞争败方/锁已被他人替换时绝不能误删 */try{if(fs.readFileSync(lock,'utf8')===String(process.pid))fs.unlinkSync(lock);}catch{}}
 }
 function copyNAS(cfg,record){
   if(cfg.platform==='win32')return copyNASWin(cfg,record);

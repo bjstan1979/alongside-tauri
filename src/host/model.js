@@ -266,7 +266,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       buf2 += dec.decode();   // flush 解码器：多字节字符恰在流末尾被截时不再丢字
       if(buf2.trim()) consumeSSELine(buf2);   // 合法 SSE 可在无末尾换行时直接 EOF
       if(providerStreamError)throw providerStreamError;
-      if(raw){ if(!inThink){ visible += raw; }else think(raw); raw = ""; } // 思考不会混进正文
+      if(raw){ if(!inThink){ visible += raw; onDelta(visible); }else think(raw); raw = ""; } // 思考不会混进正文；EOF 残余可见文本也要推给实时 UI（否则最后几个字从增量视图丢失）
       break;
     }
     buf2 += dec.decode(value, {stream:true});

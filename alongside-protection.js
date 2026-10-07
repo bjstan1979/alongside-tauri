@@ -16,14 +16,21 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
     platform:process.platform,
   });
   const nasEnvLocked=!!(env.ALONGSIDE_BACKUP_NAS_DIR||env.ALONGSIDE_BACKUP_NAS_MOUNT||env.ALONGSIDE_BACKUP_NAS_SOURCE);
-  const configuration=crypto.createHash('sha256').update(JSON.stringify(paths())).digest('hex');
+  /* 配置改动会改变生效路径：散列必须可重算（原实现安装期一次性，改 NAS 目录后旧位置的成功记录仍冒充新位置的保护） */
+  const configurationHash=()=>crypto.createHash('sha256').update(JSON.stringify(paths())).digest('hex');
+  let configuration=configurationHash();
   if(status.configuration!==configuration)status={configuration}; // Do not show an old location's success as protection at a new location.
   const save=()=>{try{delete status.stateError;write(statePath,status);}catch{status.stateError='备份状态写入失败，请检查本机磁盘空间与目录权限';}};
   const fail=error=>{status.error=error;status.failures=(status.failures||0)+1;status.failedAt=now();save();};
   function run(manual=false){
     if(child)return false;
+    /* blockedNAS 自愈阀门：卡死在网络 I/O 的 worker 可能永远不触发 exit——超时后放行 NAS，避免永久禁用 */
+    if(blockedNAS&&now()-(blockedNAS.blockedAt||0)>=600000)blockedNAS=null;
     status.lastAttempt=now();status.error='';let localDone=false;save();
-    const nasDue=!blockedNAS&&!!paths().nasDir&&(manual||!status.nasCheckedAt||now()-status.nasCheckedAt>=86400000||!!status.nasError);
+    const nasConfigured=!!paths().nasDir;
+    /* NAS 重试按 24h 节奏（nasFailedAt 起）；nasError 不再作为立即重试信号——
+       否则 NAS 未配置/被拉黑时 nasError 永不清零，tick 每 5 分钟重做全量本地备份 */
+    const nasDue=!blockedNAS&&nasConfigured&&(manual||!status.nasCheckedAt||now()-status.nasCheckedAt>=86400000||(status.nasError&&now()-(status.nasFailedAt||0)>=86400000));
     const worker=child=forkWorker(workerFile||path.join(root,'alongside-backup-data.js'),[],{stdio:['ignore','ignore','ignore','ipc']});
     const deadline=timeout=setTimeout(()=>{
       if(child!==worker)return;
@@ -31,7 +38,7 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
         status.nasError='NAS 备份超时，本机副本仍然可用';status.nasFailedAt=now();save();
         // A stalled network filesystem can delay even SIGKILL. Keep at most one
         // such NAS worker, while permitting future local backups to proceed.
-        blockedNAS=worker;child=null;
+        blockedNAS=Object.assign(worker,{blockedAt:now()});child=null;
       }else fail('本机备份超时，下次检查会重试');
       worker.kill('SIGKILL');
     },timeoutMs);timeout.unref();
@@ -43,7 +50,7 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
       if(msg.kind==='error')fail(msg.error);
       save();
     });
-    worker.on('error',()=>{if(child===worker)fail('备份进程未能启动');});
+    worker.on('error',()=>{if(child===worker){child=null;fail('备份进程未能启动');}});
     worker.on('exit',()=>{clearTimeout(deadline);if(blockedNAS===worker)blockedNAS=null;if(child!==worker)return;child=null;if(!localDone&&!status.error)fail('备份中断，下次检查会重试');});
     worker.send({...paths(),owner,db:path.join(root,'alongside.db'),images:path.join(root,'images'),nasDue});
     return true;
@@ -51,7 +58,11 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
   const tick=()=>{
     if(!config.enabled||child)return;
     if(now()-(status.lastAttempt||0)<300000)return;
-    if(!status.checkedAt||now()-status.checkedAt>=3600000||status.error||status.nasError||(paths().nasDir&&now()-(status.nasCheckedAt||0)>=86400000)){
+    /* 本地与 NAS 解耦调度：本地按 1h/错误重试；NAS 按 24h（含失败后的 24h 重试）——
+       nasError 不能再作为 tick 立即重发信号，否则 NAS 未配置时每 5 分钟重做全量本地备份 */
+    const localDue=!status.checkedAt||now()-status.checkedAt>=3600000||!!status.error;
+    const nasDueBySchedule=!!paths().nasDir&&(!status.nasCheckedAt||now()-status.nasCheckedAt>=86400000||(status.nasError&&now()-(status.nasFailedAt||0)>=86400000));
+    if(localDue||nasDueBySchedule){
       try{run();}catch(e){fail('备份未能启动：'+e.message);}
     }
   };
@@ -65,7 +76,11 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
     const clean=v=>{if(v===undefined)return undefined;const s=String(v).trim().slice(0,240);return /[\x00-\x1f\x7f]/.test(s)?undefined:s;};
     const next={enabled:b.enabled};
     for(const k of ['nasDir','nasMount','nasSource']){const v=clean(b[k]);if(v!==undefined)next[k]=v;}
-    config={...config,...next};write(configPath,config);if(config.enabled)tick();
+    config={...config,...next};write(configPath,config);
+    /* 位置变化即重置状态：新 NAS 目录不能沿用旧目录的 nas/成功记录 */
+    configuration=configurationHash();
+    if(status.configuration!==configuration){status={configuration};save();}
+    if(config.enabled)tick();
     const p=paths();json(ctx.res,200,{enabled:config.enabled,nasConfigured:!!p.nasDir,nasDir:p.nasDir,nasMount:p.nasMount,nasSource:p.nasSource,nasEnvLocked});
   });
   db.exec(`CREATE TABLE IF NOT EXISTS user_guides (user TEXT PRIMARY KEY, welcomed INTEGER NOT NULL DEFAULT 0, practice_uid TEXT, step INTEGER NOT NULL DEFAULT 0)`);

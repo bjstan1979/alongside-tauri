@@ -50,9 +50,13 @@
     const target = new URL(url, BRIDGE_URL);
     const isBridgeAPI = target.origin === BRIDGE_URL && target.pathname.startsWith("/api/");
     const ctrl = new AbortController();
+    let onAbort = null;
     if (signal) {
       if (signal.aborted) ctrl.abort(signal.reason);
-      else signal.addEventListener("abort", () => ctrl.abort(signal.reason), { once: true });
+      else {
+        onAbort = () => ctrl.abort(signal.reason);
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
     }
     const timer2 = setTimeout(() => ctrl.abort(new Error("timeout")), Math.max(timeoutMs, 1e3));
     const h = { ...headers };
@@ -61,6 +65,7 @@
     if (tok && isBridgeAPI) h["X-Alongside-Token"] = tok;
     return fetch(url, { method, headers: h, body: body2, signal: ctrl.signal }).then((res) => {
       clearTimeout(timer2);
+      if (onAbort) signal.removeEventListener("abort", onAbort);
       if (res.status === 401) {
         if (!isBridgeAPI) throw new Error("\u6A21\u578B\u670D\u52A1\u9274\u6743\u5931\u8D25\uFF08HTTP 401\uFF09\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u7F6E\u4E2D\u7684\u6A21\u578B API Key");
         if (!quietAuth) showTokenModal();
@@ -69,6 +74,7 @@
       return res;
     }).catch((err) => {
       clearTimeout(timer2);
+      if (onAbort) signal.removeEventListener("abort", onAbort);
       throw err;
     });
   }
@@ -317,7 +323,9 @@
   function readCurrentNoteEnvelope() {
     try {
       const v = JSON.parse(localStorage.getItem(CURRENT_NOTE_KEY) || "null");
-      return v && [2, 3].includes(v.schema) && typeof v.html === "string" ? v : null;
+      if (!(v && [2, 3].includes(v.schema) && typeof v.html === "string")) return null;
+      if (v.pages !== void 0 && !Array.isArray(v.pages)) return null;
+      return v;
     } catch (e) {
       return null;
     }
@@ -332,7 +340,8 @@
   }
   function createClientId() {
     const bytes = new Uint8Array(16);
-    globalThis.crypto.getRandomValues(bytes);
+    if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
     return [...bytes].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
   function createNoteUid() {
@@ -360,7 +369,13 @@
         // 明确点击讨论入口后确认的待发送引用；普通编辑选区不写入
         dragSelecting: false,
         // 拖选进行中（mousedown→mouseup），期间不弹划选按钮
-        session: initialEnvelope?.session || localStorage.getItem("alongside.session") || "s-" + Date.now(),
+        session: (() => {
+          try {
+            return initialEnvelope?.session || localStorage.getItem("alongside.session") || "s-" + Date.now();
+          } catch {
+            return "s-" + Date.now();
+          }
+        })(),
         activeTurn: null,
         activeRequest: null,
         noteUid: initialEnvelope?.noteUid || null,
@@ -368,6 +383,7 @@
         noteIcon: initialEnvelope?.noteIcon || "notebook",
         pageId: initialEnvelope?.pageId || "page-1",
         pageList: initialEnvelope?.pages || [{ page_id: "page-1", position: 1 }],
+        // readCurrentNoteEnvelope 已滤除非数组 pages
         bookTitle: initialEnvelope?.bookTitle || "",
         bookshelfTitle: initialEnvelope?.bookshelfTitle || "",
         turningPage: false,
@@ -2855,18 +2871,7 @@
           src.onended = () => finish(true);
           state2.source = src;
           let wd = null;
-          const arm = () => setTimeout(() => {
-            if (ctx.state === "suspended") {
-              wd = arm();
-              return;
-            }
-            try {
-              src.stop();
-            } catch {
-            }
-            finish(false);
-          }, 1e3);
-          wd = setTimeout(() => {
+          const fullWatchdog = () => setTimeout(() => {
             if (ctx.state === "suspended") {
               wd = arm();
               return;
@@ -2877,6 +2882,14 @@
             }
             finish(false);
           }, Math.max(5e3, buf.duration * 1e3 + 3e3));
+          const arm = () => setTimeout(() => {
+            if (ctx.state === "suspended") {
+              wd = arm();
+              return;
+            }
+            wd = fullWatchdog();
+          }, 1e3);
+          wd = fullWatchdog();
           if (!state2.paused) ctx.resume().catch(() => {
           });
           src.start();
@@ -9621,7 +9634,7 @@
   }
   async function mountPDFReader({ bytes, reading, chapter, block: block2, content, controls, signal, active, onPosition, onError }) {
     const loaded = await loadPDF(bytes, signal);
-    let seq = 0, page2 = chapter + 1, currentBlock = block2, mode = "original", zoom = "fit", renderController = null, disposed = false;
+    let seq = 0, page2 = Math.max(1, Math.min(chapter + 1, loaded.doc.numPages || 1)), currentBlock = block2, mode = "original", zoom = "fit", renderController = null, disposed = false;
     const make2 = (tag, text2) => {
       const n = document.createElement(tag);
       if (text2) n.textContent = text2;
@@ -9655,10 +9668,9 @@
       if (!current5()) return;
       const turn = ++seq;
       renderController?.abort();
-      renderController = new AbortController();
-      const abort = () => renderController?.abort();
+      const local = renderController = new AbortController();
+      const abort = () => local.abort();
       signal.addEventListener("abort", abort, { once: true });
-      const local = renderController;
       const valid = () => current5() && turn === seq && !local.signal.aborted;
       input.value = page2;
       previous.disabled = page2 === 1;
@@ -9686,7 +9698,9 @@
           surface.append(canvas);
         } else {
           surface.classList.add("reader-pdf-text");
-          for (const [i, b] of reading.chapters[page2 - 1].blocks.entries()) {
+          const chapter2 = reading.chapters[page2 - 1];
+          if (!chapter2) throw new Error("\u8BE5\u9875\u6CA1\u6709\u5BF9\u5E94\u7684\u6587\u5B57\u7D22\u5F15\u3002");
+          for (const [i, b] of chapter2.blocks.entries()) {
             const n = make2("p", b.text);
             n.className = "reader-block";
             n.dataset.block = i;
@@ -9703,12 +9717,12 @@
           if (target) content.scrollTop = target.offsetTop - surface.offsetTop;
         }
         content.removeAttribute("aria-busy");
-        onPosition(page2 - 1, currentBlock);
+        onPosition?.(page2 - 1, currentBlock);
       } catch (e) {
         if (valid()) {
           content.replaceChildren(make2("p", "\u8FD9\u4E00\u9875\u6682\u65F6\u65E0\u6CD5\u663E\u793A\uFF0C\u8BF7\u91CD\u8BD5\u7FFB\u9875\u6216\u5207\u6362\u6587\u5B57\u89C6\u56FE\u3002"));
           content.removeAttribute("aria-busy");
-          onError(e);
+          onError?.(e);
         }
       } finally {
         signal.removeEventListener("abort", abort);
@@ -17652,7 +17666,8 @@
     };
     return { asset, warnings };
   }
-  async function cloneEPUBNode(node, out, base2, asset, blocks, images) {
+  async function cloneEPUBNode(node, out, base2, asset, blocks, images, depth = 0) {
+    if (depth > 200) return null;
     if (node.nodeType === 3) return out.createTextNode(node.textContent);
     if (node.nodeType !== 1) return null;
     const tag = node.localName, svg = node.namespaceURI === SVG, math = node.namespaceURI === MATH;
@@ -17707,7 +17722,7 @@
       copy.setAttribute("aria-label", "\u63D2\u56FE " + (images.get(node) + 1));
     }
     for (const child of node.childNodes) {
-      const safe2 = await cloneEPUBNode(child, out, base2, asset, blocks, images);
+      const safe2 = await cloneEPUBNode(child, out, base2, asset, blocks, images, depth + 1);
       if (safe2) copy.append(safe2);
     }
     return copy;
@@ -18113,14 +18128,14 @@
         ci = bi = 0;
         show();
       },
-      jumpToBlock(bi2) {
+      jumpToBlock(targetBlock) {
         if (fixed) return false;
         const frameDoc = frame?.contentDocument;
-        const target = frameDoc ? frameDoc.querySelector('[data-epub-block="' + bi2 + '"]') : content.querySelector('[data-chapter="' + ci + '"][data-block="' + bi2 + '"]');
+        const target = frameDoc ? frameDoc.querySelector('[data-epub-block="' + targetBlock + '"]') : content.querySelector('[data-chapter="' + ci + '"][data-block="' + targetBlock + '"]');
         if (!target) return false;
         scrollToNode(target);
         position();
-        onPosition(ci, bi2);
+        onPosition(ci, targetBlock);
         return true;
       },
       destroy() {
@@ -21399,8 +21414,9 @@ ${md2}
 
   // src/host/commands.js
   async function request5(path, data) {
-    const r = await apiFetch("/api/skills" + path, data === void 0 ? {} : { method: "POST", body: JSON.stringify(data) }), out = await r.json();
-    if (!r.ok) throw new Error(out.error || "\u547D\u4EE4\u5DE5\u5177\u64CD\u4F5C\u672A\u5B8C\u6210");
+    const r = await apiFetch("/api/skills" + path, data === void 0 ? {} : { method: "POST", body: JSON.stringify(data) });
+    const out = await r.json().catch(() => null);
+    if (!r.ok || !out) throw new Error(out && out.error || `\u547D\u4EE4\u5DE5\u5177\u64CD\u4F5C\u672A\u5B8C\u6210\uFF08HTTP ${r.status}\uFF09`);
     return out;
   }
   async function commandTool(kind, args = {}) {
@@ -21490,7 +21506,11 @@ ${md2}
           } catch (e) {
             if (current5()) status2.textContent = e.message;
           } finally {
-            if (current5()) for (const b of buttons) b.disabled = false;
+            if (current5()) {
+              buttons[0].disabled = !d.vault?.unlocked;
+              buttons[1].disabled = !d.vault?.unlocked || !auth.saved;
+              buttons[2].disabled = !auth.saved;
+            }
           }
         };
         const buttons = [makeButton(t("\u9A8C\u8BC1\u5E76\u4FDD\u5B58"), () => action2("save")), makeButton(t("\u91CD\u65B0\u9A8C\u8BC1"), () => action2("verify")), makeButton(t("\u9000\u51FA\u767B\u5F55"), () => action2("logout"))];
@@ -23576,6 +23596,7 @@ ${d.content || ""}` };
           if (raw) {
             if (!inThink) {
               visible2 += raw;
+              onDelta(visible2);
             } else think(raw);
             raw = "";
           }
@@ -24259,6 +24280,7 @@ ${d.content || ""}` };
   // src/host/selection.js
   function findParaByQuote(q) {
     if (!q) return null;
+    if (!window.__alongsidePM || !window.pmView) return null;
     const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
     return hit ? { textContent: q, scrollIntoView: () => {
     }, classList: { add() {
@@ -24283,6 +24305,10 @@ ${d.content || ""}` };
       return;
     }
     const scroller = document.querySelector(".page");
+    if (!scroller) {
+      s.raf = 0;
+      return;
+    }
     const at = scroller.scrollTop + s.vy;
     scroller.scrollTop = Math.max(0, Math.min(at, scroller.scrollHeight - scroller.clientHeight));
     if (scroller.scrollTop === 0 || scroller.scrollTop === scroller.scrollHeight - scroller.clientHeight) {
@@ -24310,7 +24336,10 @@ ${d.content || ""}` };
     if (s.vy && !s.raf) s.raf = requestAnimationFrame(dragAutoScrollTick);
   }
   function bindDragSelecting() {
-    window.pmView.dom.addEventListener("mousedown", () => {
+    const dom = window.pmView?.dom;
+    if (!dom || dom === dragSelectBound) return;
+    dragSelectBound = dom;
+    dom.addEventListener("mousedown", () => {
       state.dragSelecting = true;
     });
   }
@@ -24511,7 +24540,7 @@ ${d.content || ""}` };
   function clearSelectionRange() {
     selRange = null;
   }
-  var selRange, selNoteUid, discussionQuote, quoteFlashTimer, quoteHighlight, quoteComparable, menuSelection;
+  var selRange, selNoteUid, dragSelectBound, discussionQuote, quoteFlashTimer, quoteHighlight, quoteComparable, menuSelection;
   var init_selection = __esm({
     "src/host/selection.js"() {
       init_bubble();
@@ -24524,6 +24553,7 @@ ${d.content || ""}` };
       init_workspace();
       selRange = null;
       selNoteUid = null;
+      dragSelectBound = null;
       discussionQuote = null;
       quoteFlashTimer = null;
       quoteHighlight = document.createElement("style");
@@ -28728,6 +28758,7 @@ ${d.content || ""}` };
     memorySaveSummary = summary.slice(0, 160);
     $("#memoryEditor").value = next;
     $("#memoryEmptyHint").hidden = !!next.trim();
+    $("#memoryUsage").textContent = memoryUsageText({ current_length: next.length });
     $("#memoryStatus").textContent = t("\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58");
     return { current_length: next.length, limit: 16e3 };
   }
@@ -29112,6 +29143,7 @@ ${d.content || ""}` };
         return;
       }
       draft.value = [draft.value.trim(), selected].filter(Boolean).join("\n\n");
+      $("#memoryUsage").textContent = memoryUsageText({ current_length: draft.value.length });
       $("#memoryStatus").textContent = t("\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58");
     });
     $("#memoryHistory").addEventListener("toggle", () => {

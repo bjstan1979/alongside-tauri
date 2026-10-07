@@ -130,7 +130,8 @@ export function epubResources(book,signal){
   };
   return {asset,warnings};
 }
-async function cloneEPUBNode(node,out,base,asset,blocks,images){
+async function cloneEPUBNode(node,out,base,asset,blocks,images,depth=0){
+  if(depth>200)return null;   // 恶意/畸形章节的深嵌套不再同步递归爆栈拖垮整个渲染
   if(node.nodeType===3)return out.createTextNode(node.textContent);
   if(node.nodeType!==1)return null;
   const tag=node.localName,svg=node.namespaceURI===SVG,math=node.namespaceURI===MATH;
@@ -163,7 +164,7 @@ async function cloneEPUBNode(node,out,base,asset,blocks,images){
   }
   if(blocks.has(node))copy.setAttribute('data-epub-block',String(blocks.get(node)));
   if(images.has(node)){copy.setAttribute('data-epub-image',String(images.get(node)));copy.setAttribute('aria-label','插图 '+(images.get(node)+1));}
-  for(const child of node.childNodes){const safe=await cloneEPUBNode(child,out,base,asset,blocks,images);if(safe)copy.append(safe);}
+  for(const child of node.childNodes){const safe=await cloneEPUBNode(child,out,base,asset,blocks,images,depth+1);if(safe)copy.append(safe);}
   return copy;
 }
 export async function styledEPUBChapter(book,index,signal){

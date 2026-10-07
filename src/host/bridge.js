@@ -19,9 +19,10 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000,
   const target = new URL(url, BRIDGE_URL);
   const isBridgeAPI = target.origin === BRIDGE_URL && target.pathname.startsWith("/api/");
   const ctrl = new AbortController();
+  let onAbort = null;
   if(signal){
     if(signal.aborted) ctrl.abort(signal.reason);
-    else signal.addEventListener("abort", () => ctrl.abort(signal.reason), { once:true });
+    else{ onAbort = () => ctrl.abort(signal.reason); signal.addEventListener("abort", onAbort, { once:true }); }
   }
   const timer = setTimeout(() => ctrl.abort(new Error("timeout")), Math.max(timeoutMs, 1000));
   const h = { ...headers };
@@ -31,6 +32,7 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000,
   return fetch(url, { method, headers: h, body, signal: ctrl.signal })
     .then(res => {
       clearTimeout(timer);
+      if(onAbort)signal.removeEventListener("abort", onAbort);   // 共享 signal 上不积压陈旧监听
       if(res.status === 401){
         if(!isBridgeAPI) throw new Error("模型服务鉴权失败（HTTP 401），请检查设置中的模型 API Key");
         if(!quietAuth) showTokenModal();
@@ -38,7 +40,7 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000,
       }
       return res;
     })
-    .catch(err => { clearTimeout(timer); throw err; });
+    .catch(err => { clearTimeout(timer); if(onAbort)signal.removeEventListener("abort", onAbort); throw err; });
 }
 
 /* ---------- 桥接访问令牌：一次验证，localStorage 长期保存 ---------- */

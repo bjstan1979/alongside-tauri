@@ -6,8 +6,10 @@ import {renderHistory} from './skills.js';
 import {t} from './i18n.js';
 const identity=()=>bridgeToken()+'@'+state.noteUid;
 async function request(path,data){
-  const r=await apiFetch('/api/skills'+path,data===undefined?{}:{method:'POST',body:JSON.stringify(data)}),out=await r.json();
-  if(!r.ok)throw new Error(out.error||'命令工具操作未完成');return out;
+  const r=await apiFetch('/api/skills'+path,data===undefined?{}:{method:'POST',body:JSON.stringify(data)});
+  const out=await r.json().catch(()=>null);
+  if(!r.ok||!out)throw new Error(out&&out.error||`命令工具操作未完成（HTTP ${r.status}）`);
+  return out;
 }
 export async function commandTool(kind,args={}){
   const key=identity(),uid=state.noteUid;let out;
@@ -58,7 +60,7 @@ export async function loadCommandLibrary(){
       }
       const action=async(kind)=>{const value=secret.value;for(const b of buttons)b.disabled=true;status.textContent=kind==='logout'?t('正在退出登录…'):t('正在验证，请稍候…');
         try{await request('/credentials/'+(kind==='logout'?'logout':'verify'),{note_uid:uid,tool_id:tool.id,...(kind==='save'?{credential:value}:{})});if(current()){secret.value='';showToast(kind==='logout'?t('已删除此工具的凭据'):t('验证通过，凭据已加密保存'));await loadCommandLibrary();}}
-        catch(e){if(current())status.textContent=e.message;}finally{if(current())for(const b of buttons)b.disabled=false;}
+        catch(e){if(current())status.textContent=e.message;}finally{/* 按初始语义重算禁用态，而不是无条件全开：无已存凭据时重新验证/退出登录仍不可用 */if(current()){buttons[0].disabled=!d.vault?.unlocked;buttons[1].disabled=!d.vault?.unlocked||!auth.saved;buttons[2].disabled=!auth.saved;}}
       };
       const buttons=[makeButton(t('验证并保存'),()=>action('save')),makeButton(t('重新验证'),()=>action('verify')),makeButton(t('退出登录'),()=>action('logout'))];buttons[0].disabled=buttons[1].disabled=!d.vault?.unlocked;buttons[1].disabled||=!auth.saved;buttons[2].disabled=!auth.saved;section.append(...buttons,status);card.append(section);
     }

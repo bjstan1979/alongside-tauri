@@ -106,12 +106,12 @@ export async function mountEPUBReader({bytes,reading,chapter,block,image,content
   /* 搜索"下一处"在同一 chapter 内跳 block 时不得整本重开（hash 幂等会吞掉跳转，
      重开也太慢）——jumpToBlock 原地滚到目标块并更新 position。 */
   return {position,start(){ci=bi=0;show();},
-    jumpToBlock(bi){
+    jumpToBlock(targetBlock){
       if(fixed)return false;   // 固定版式无按块滚动
       const frameDoc=frame?.contentDocument;
-      const target=frameDoc?frameDoc.querySelector('[data-epub-block="'+bi+'"]'):content.querySelector('[data-chapter="'+ci+'"][data-block="'+bi+'"]');
+      const target=frameDoc?frameDoc.querySelector('[data-epub-block="'+targetBlock+'"]'):content.querySelector('[data-chapter="'+ci+'"][data-block="'+targetBlock+'"]');
       if(!target)return false;
-      scrollToNode(target);position();onPosition(ci,bi);
+      scrollToNode(target);position();onPosition(ci,targetBlock);   // 上报请求目标块，不与闭包 bi 混用
       return true;
     },
     destroy(){signal.removeEventListener('abort',stop);destroy();}};
