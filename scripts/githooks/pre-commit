@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 "use strict";
-/* 本地 pre-commit 快速档：build + 单测（< 5 秒），拦截产物与纯函数层回归。
-   三套 Playwright 隔离回归较重（约 2-4 分钟），留给 CI / 手动 npm test。
+/* 本地 pre-commit 门禁：build + bundle 同步校验 + 单测（< 10 秒）。
+   CI 已移除（私有仓 Actions 计费），本钩子是防 bundle 漂移与纯函数层回归的唯一自动拦截；
+   三套以上 Playwright 隔离回归较重（约 2-4 分钟），留给推送前的手动 npm test。
    启用：git config core.hooksPath scripts/githooks */
 const { execSync } = require("child_process");
 let fail = 0;
@@ -11,5 +12,6 @@ const run = (name, cmd) => {
   catch(e){ console.log("✗"); console.error(String(e.stderr || e.message)); fail = 1; }
 };
 run("build (pm+md+host)", "npm run build");
+run("bundle-sync (git diff --exit-code)", "git diff --exit-code -- alongside-pm.js alongside-md.js alongside-host.js");
 run("unit (node:test)", "npm run test:unit");
 process.exit(fail);

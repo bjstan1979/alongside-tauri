@@ -69,6 +69,6 @@ node docs/revisions-recent.js <id> --detail
 - 值得长期保留的复现转为 `test/` 单测或 `regression-*.js`，并接入测试命令；设计结论写入对应文档。
 - 旧一次性调试脚本及 `e2e/final-state.png` 已从工作树移除，可从 Git 历史找回。历史审计报告中的旧路径是当时的证据，不代表现行执行入口。
 
-## CI
+## 门禁
 
-`.github/workflows/ci.yml` 在 push/PR 时运行 `npm test`。本地提交钩子运行构建与单元测试，可用 `git config core.hooksPath scripts/githooks` 启用。
+本项目不使用远端 CI（GitHub Actions 对私有仓按分钟计费，已停用）。全量门禁只有本地 `npm test` 链；提交前钩子运行构建、单元测试与产物同步校验，可用 `git config core.hooksPath scripts/githooks` 启用。改动是否全绿取决于提交者是否跑过，push 本身不验证。

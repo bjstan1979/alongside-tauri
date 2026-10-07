@@ -292,7 +292,7 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 
 当前浏览器测试同时依赖 Playwright Firefox 和系统 Google Chrome：Firefox 可用 `npx playwright install --with-deps firefox` 安装，多项脚本固定读取 `/usr/bin/google-chrome`，运行前需准备该路径下的 Chrome。单装 Playwright Chromium 不能替代这项要求；HTTPS 回归还需要 OpenSSL。
 
-可用 `git config core.hooksPath scripts/githooks` 启用提交前构建与单元测试。[CI 配置](.github/workflows/ci.yml) 在 push／PR 时执行 `npm test`，显式安装 Firefox，Chrome 则依赖 runner 预装的 `/usr/bin/google-chrome`；配置存在不代表每次远端运行已通过。本地完整测试也需上述浏览器环境，不承诺任意系统开箱即跑。真实模型手动验收素材、隔离要求与临时文件约定见 [维护索引](docs/README.md)，不要直接针对日常笔记库运行历史测试脚本。
+本地门禁：提交前钩子（构建 + 单测 + 产物同步校验）可用 `git config core.hooksPath scripts/githooks` 启用；全量门禁只有 `npm test` 本地链，无远端 CI。真实模型手动验收素材、隔离要求与临时文件约定见 [维护索引](docs/README.md)，不要直接针对日常笔记库运行历史测试脚本。
 
 ## 文档入口
 
