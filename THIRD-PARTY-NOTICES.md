@@ -2849,10 +2849,12 @@ SOFTWARE.
 
 # 开发依赖（不随安装包分发）
 
+- @eslint/js 10.0.1 — MIT
 - dependency-cruiser 18.4.0 — MIT
 - electron 44.4.5 — MIT
 - electron-builder 26.15.3 — MIT
 - esbuild 0.28.2 — MIT
+- eslint 10.12.0 — MIT
 - playwright 1.63.0 — Apache-2.0
 - prosemirror-commands 1.7.2 — MIT
 - prosemirror-history 1.5.0 — MIT
