@@ -11,9 +11,16 @@ test('agent task CRUD is note-scoped, CAS checked, and wake authorization cannot
   const agent=(action,options={},scope={})=>f.api('POST','tasks/agent',{action,options,note_uid:'alice-note',session:'alice-session',...scope});
   const created=await agent('create',{title:'委派',instruction:'问题背景明确',model:'gemini-test',due_at:null});assert.equal(created.status,200,JSON.stringify(created));
   let task=(await agent('list')).data.tasks[0];assert.equal(task.created_by,'agent');assert.equal(task.execution_mode,'background');
+  /* id 类型错用必须给出可行动的 404（实测模型拿任务编号去 cancel/get 连续三轮失败） */
+  const wrongTypeGet=await agent('get',{id:task.id});assert.equal(wrongTypeGet.status,404);assert.match(wrongTypeGet.data.error,/运行ID/);assert.match(wrongTypeGet.data.error,/archive 或 pause/);
+  const wrongTypeCancel=await agent('cancel',{id:task.id});assert.equal(wrongTypeCancel.status,404);assert.match(wrongTypeCancel.data.error,/运行ID/);
   assert.equal((await agent('edit',{id:task.id,expected_version:999,title:'冲突'})).status,409);
   assert.equal((await agent('edit',{id:task.id,expected_version:task.version,title:'新安排',schedule:{kind:'daily',time:'09:00',timezone:'Asia/Shanghai'}})).status,200);
   task=(await agent('list')).data.tasks[0];assert.equal(task.version,2);assert.equal(task.schedule.kind,'daily');
+  await agent('create',{title:'立即执行',instruction:'问题背景明确',model:'gemini-test'});   // 省略 due_at：立即入队产生运行记录
+  const runs=(await agent('list')).data.runs;assert.ok(runs.length,'省略 due_at 的 create 应立即入队产生运行记录');
+  /* id 类型错用（反向）：拿运行ID当任务编号，404 也必须指明类型 */
+  const wrongTypeArchive=await agent('archive',{id:runs[0].id});assert.equal(wrongTypeArchive.status,404);assert.match(wrongTypeArchive.data.error,/任务编号/);
   assert.equal((await agent('list',{}, {note_uid:'bob-note',session:'bob-session'})).status,409);
   assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gemini-test',execution_mode:'wake'})).status,403);
   assert.equal((await agent('create',{title:'回报唤醒',instruction:'查资料',model:'gemini-test',notify:true})).status,403);

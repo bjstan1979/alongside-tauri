@@ -472,7 +472,25 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     if(!Object.hasOwn(actions,b.action))bad('任务操作无效。');
     const [method,suffix]=actions[b.action],a=b.options&&typeof b.options==='object'&&!Array.isArray(b.options)?{...b.options}:{};
     if(!['list','create'].includes(b.action)){
-      const target=['get','cancel'].includes(b.action)?run(USER,a.id):task(USER,a.id);if(target.note_uid!==b.note_uid)bad('不能操作其他笔记的任务。',404);
+      let target;
+      if(['get','cancel'].includes(b.action)){
+        try{target=run(USER,a.id);}
+        catch(e){
+          /* 高频误用：list 的 tasks 数组给的是任务编号（task-开头），get/cancel 要的是运行ID（run-开头）。
+             404 必须说明 id 类型并指路，否则模型会拿着同一个编号反复试错（实测连续三轮失败）。 */
+          if(db.prepare('SELECT 1 FROM planned_tasks WHERE user=? AND id=?').get(USER,a.id))
+            bad((b.action==='get'?'get 读取某次执行记录的报告':'cancel 取消某次执行记录')+'，需要运行ID（list 返回的 runs 数组里，run- 开头）。要停用整个任务请改用 archive 或 pause。',404);
+          throw e;
+        }
+      }else{
+        try{target=task(USER,a.id);}
+        catch(e){
+          if(db.prepare('SELECT 1 FROM task_runs WHERE user=? AND id=?').get(USER,a.id))
+            bad('这个 id 是运行ID（run- 开头）；需要任务编号（list 返回的 tasks 数组里，task- 开头）。',404);
+          throw e;
+        }
+      }
+      if(target.note_uid!==b.note_uid)bad('不能操作其他笔记的任务。',404);
       if(b.action==='edit'){
         if(a.expected_version!==target.version)bad('请先读取最新任务版本再编辑。',409);
         Object.assign(a,{...config(target),...a,web:a.web??!!target.web,notify:a.notify??!!target.notify,due_at:a.due_at??null});
