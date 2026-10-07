@@ -40,10 +40,12 @@ function flushLogs(){
   if(!location.protocol.startsWith("http")){ logBuffer.length = 0; return; }
   const batch = logBuffer.splice(0);
   const payload = batch.map(e => ({ level: e.level, tag: e.tag, detail: "[" + e.t + "] " + e.detail }));
+  /* apiFetch 只对 401/网络错误抛异常；非 2xx 会正常 resolve——必须检查 res.ok，
+     否则服务端失败时批次已被 splice 出去，诊断日志静默永久丢失 */
   apiFetch("/api/logs", {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify(payload),
-  }).catch(() => {
+  }).then(r => { if(!r.ok) throw new Error("HTTP " + r.status); }).catch(() => {
     // 降级：本地暂存最后 100 条，等桥接恢复
     try{
       const fallback = JSON.parse(localStorage.getItem(LOG_KEY) || "[]").concat(payload);

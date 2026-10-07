@@ -5,12 +5,17 @@ import {openBackups} from './protection.js';
 
 let dialog,epoch=0,members=[],pending=null,busy=false;
 async function call(path='',body){
-  const r=await apiFetch('/api/users'+path,body?{method:'POST',body:JSON.stringify(body)}:{});
-  const d=await r.json();if(!r.ok)throw Error(d.error||'操作未确认，请刷新列表核对后重试');return d;
+  let r;
+  try{r=await apiFetch('/api/users'+path,body?{method:'POST',body:JSON.stringify(body)}:{});}
+  catch{throw Error('无法连接桥接服务，如操作结果不确定，请刷新列表核对。');}
+  /* 先容错解析再判 r.ok：代理/网关的非 JSON 响应不再以裸 SyntaxError 直达用户 */
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d)throw Error(d&&d.error||`操作未确认（HTTP ${r.status}），请刷新列表核对后重试`);
+  return d;
 }
 function clearSecret(){ $('#memberSecret').hidden=true;$('#memberToken').value='';$('#memberToken').type='password';$('#memberShow').textContent=t('显示'); }
 function reset(){epoch++;members=[];pending=null;busy=false;clearSecret();$('#memberConfirm').hidden=true;$('#memberList').replaceChildren();$('#memberStatus').textContent='';$('#memberName').value='';lock(false);}
-function lock(value){busy=value;for(const b of dialog.querySelectorAll('#adminMembers button, #adminMembers input'))b.disabled=value;}
+function lock(value){busy=value;for(const b of dialog.querySelectorAll('#adminMembers button, #adminMembers input'))b.disabled=value;$('#adminBack').disabled=value;$('#adminClose').disabled=value;}
 function status(text){$('#memberStatus').textContent=text;}
 function secret(name,token){clearSecret();$('#memberSecretName').textContent=name+' 的访问令牌';$('#memberToken').value=token;$('#memberSecret').hidden=false;}
 function render(){
@@ -27,7 +32,7 @@ async function refresh(){
 async function perform(work,done){
   if(busy)return;const ticket=epoch;lock(true);clearSecret();status(t('处理中…'));
   try{const d=await work();if(ticket!==epoch)return;await done(d,ticket);}
-  catch(e){if(ticket===epoch)status(e.message+'。如操作结果不确定，请刷新列表核对。');}
+  catch(e){if(ticket===epoch)status(e.message);}
   finally{if(ticket===epoch)lock(false);}
 }
 function choose(m,action){
@@ -49,15 +54,15 @@ export function bindAdmin(){
     <div class="member-list-heading"><h3 data-i18n="成员">成员</h3><button id="memberRefresh" data-i18n="刷新列表">刷新列表</button></div><p id="memberStatus" role="status" aria-live="polite"></p><ul id="memberList" class="member-list"></ul>
     <section id="memberConfirm" class="member-box" hidden aria-label="确认成员操作" data-i18n-aria="确认成员操作"><p id="memberConfirmText"></p><div class="learning-actions"><button id="memberCancel" data-i18n="取消">取消</button><button id="memberConfirmRun" data-i18n="确认操作">确认操作</button></div></section>
     <section id="memberSecret" class="member-box" hidden><label id="memberSecretName" for="memberToken"></label><input id="memberToken" type="password" readonly autocomplete="off" spellcheck="false"><div class="learning-actions"><button id="memberShow">显示</button><button id="memberCopy" data-i18n="复制令牌">复制令牌</button><button id="memberSecretClose" data-i18n="收起令牌">收起令牌</button></div><p class="learning-muted" data-i18n="关闭或离开此页面后不再显示。需要时可重新查看。">关闭或离开此页面后不再显示。需要时可重新查看。</p></section></section></dialog>`);
-  dialog=$('#adminDialog');$('#adminSettings').onclick=openAdmin;$('#adminClose').onclick=()=>{reset();dialog.close();};dialog.addEventListener('close',()=>{if(!dialog.open)reset();});
+  dialog=$('#adminDialog');$('#adminSettings').onclick=openAdmin;$('#adminClose').onclick=()=>{reset();dialog.close();};dialog.addEventListener('close',()=>{if(!dialog.open)reset();});dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   document.addEventListener('alongside:locale',()=>{$('#adminTitle').textContent=$('#adminMembers').hidden?t('管理员入口'):t('成员令牌');render();});
   $('#adminBack').onclick=openAdmin;window.addEventListener('alongside:admin-back',openAdmin);
   $('#adminOpenMembers').onclick=()=>{$('#adminHome').hidden=true;$('#adminMembers').hidden=false;$('#adminBack').hidden=false;$('#adminTitle').textContent=t('成员令牌');refresh();};
   $('#adminOpenBackups').onclick=()=>{dialog.close();openBackups();};
   $('#memberRefresh').onclick=refresh;
-  $('#memberCreate').onsubmit=e=>{e.preventDefault();const name=$('#memberName').value.trim();perform(()=>call('',{name}),async(d,ticket)=>{const list=await call();if(ticket!==epoch)return;members=list.users;render();$('#memberName').value='';secret(d.user,d.token);status(t('已创建。请把令牌私下交给成员，在登录页面输入即可。'));});};
+  $('#memberCreate').onsubmit=e=>{e.preventDefault();const name=$('#memberName').value.trim();perform(()=>call('',{name}),async(d,ticket)=>{/* 令牌先落地再补列表：列表刷新失败不能吞掉成员唯一令牌 */$('#memberName').value='';secret(d.user,d.token);status(t('已创建。请把令牌私下交给成员，在登录页面输入即可。'));const list=await call().catch(()=>null);if(ticket!==epoch||!list)return;members=list.users;render();});};
   $('#memberCancel').onclick=()=>{pending=null;$('#memberConfirm').hidden=true;};
-  $('#memberConfirmRun').onclick=()=>{if(!pending)return;const {member,action}=pending;perform(()=>call('/manage',{member_id:member.member_id,version:member.version,action}),async(d,ticket)=>{pending=null;$('#memberConfirm').hidden=true;const list=await call();if(ticket!==epoch)return;members=list.users;render();if(d.token)secret(member.name,d.token);status(action==='disable'?t('已停用，成员数据保留。'):t('新令牌已生成，请交给成员。'));});};
+  $('#memberConfirmRun').onclick=()=>{if(!pending)return;const {member,action}=pending;perform(()=>call('/manage',{member_id:member.member_id,version:member.version,action}),async(d,ticket)=>{/* 同上：服务端已生效（旧令牌已失效），新令牌必须先展示，列表刷新降级为尽力而为 */pending=null;$('#memberConfirm').hidden=true;if(d.token)secret(member.name,d.token);status(action==='disable'?t('已停用，成员数据保留。'):t('新令牌已生成，请交给成员。'));const list=await call().catch(()=>null);if(ticket!==epoch||!list)return;members=list.users;render();});};
   $('#memberShow').onclick=()=>{const input=$('#memberToken');input.type=input.type==='password'?'text':'password';$('#memberShow').textContent=input.type==='password'?t('显示'):t('隐藏');};
   $('#memberCopy').onclick=async()=>{const ticket=epoch;try{await navigator.clipboard.writeText($('#memberToken').value);if(ticket===epoch)status(t('令牌已复制，请私下交付。'));}catch{if(ticket===epoch){status(t('无法访问剪贴板，请显示令牌后手动复制。'));$('#memberToken').focus();$('#memberToken').select();}}};
   $('#memberSecretClose').onclick=clearSecret;

@@ -170,8 +170,12 @@ async function toolNewNote(title,options={}){
     }catch(e){ return "新建失败：" + e.message + "。当前草稿未被覆盖。"; }
   }
   if(options.new_role){
-    const shelfResponse=await apiFetch('/api/bookshelves',{method:'POST',body:JSON.stringify({title})});
-    const shelfData=await shelfResponse.json().catch(()=>({}));
+    /* 与上方 /api/session 块对称：桥接不可用时拒绝必须被接住返回工具字符串，不能逃逸成 unhandled rejection */
+    let shelfResponse, shelfData={};
+    try{
+      shelfResponse=await apiFetch('/api/bookshelves',{method:'POST',body:JSON.stringify({title})});
+      shelfData=await shelfResponse.json().catch(()=>({}));
+    }catch(e){ return '新建失败：' + e.message + '。当前草稿未被覆盖。'; }
     if(!scope.current()) return '新建已取消：工作区已变化，请重试。';
     if(!shelfResponse.ok||!shelfData.bookshelf)return '新建失败：无法创建新书架，当前草稿未被覆盖。';
     activeShelfUid=shelfData.bookshelf.bookshelf_uid;
@@ -196,12 +200,18 @@ async function toolNewNote(title,options={}){
     clearBubbleThread('<b>已切换到这个书架的陪伴上下文。</b><br>关于《'+esc(title)+'》想聊什么，直接说。');
     await restoreHistory();
   }
-  // A thematic note joins the current shelf; identity is resolved from that
-  // shelf rather than being reset here.
-  if(state.noteUid===plannedUid)await loadIdentity({refresh:true}).catch(() => {});
-  await refreshRevisionSeq();   /* 微状态 N 同步（save_note 不写修订，需主动刷） */
-  /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
-  await writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });
+  // 收尾步骤（恢复会话/修订序列/系统修订）任一失败都不能报成“新建失败”——工作区已经切换，
+  // 模型若信以为真会再次 new_note，铸成重复笔记。报部分成功并明确指示直接重试保存。
+  try{
+    // A thematic note joins the current shelf; identity is resolved from that
+    // shelf rather than being reset here.
+    if(state.noteUid===plannedUid)await loadIdentity({refresh:true}).catch(() => {});
+    await refreshRevisionSeq();   /* 微状态 N 同步（save_note 不写修订，需主动刷） */
+    /* 新建笔记的系统修订：此刻笔记行才存在（commitWorkspace 时写入会因防孤儿校验被拒） */
+    await writeRevision({ origin: "system", summary: "新建笔记《" + title + "》", noteUid: plannedUid });
+  }catch(e){
+    return "新笔记《" + title + "》已创建并加载（note_uid=" + state.noteUid + "），但收尾同步失败：" + (e.message || e) + "。请直接重试保存，不要再次新建。";
+  }
   document.dispatchEvent(new Event('alongside:bookshelf-changed'));
   /* 光标落尾：BN 内核走 island 的 PM view 等价操作（契约 v4 pmMoveCursorToEnd
      恒存在；旧回退引用 __alongsidePM.TextSelection——island 从未导出，恒 null——

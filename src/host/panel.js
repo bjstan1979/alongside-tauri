@@ -10,9 +10,11 @@ export function panelBusy(){
   return state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
 }
 
-/* 面板动态内容随语言切换重渲染的统一订阅入口（文档级事件，各面板传自己的 refresh）。 */
+/* 面板动态内容随语言切换重渲染的统一订阅入口（文档级事件，各面板传自己的 refresh）。
+   返回退订函数：面板析构时应调用，避免长会话里 refresh 被重复注册后一次事件触发 N 次。 */
 export function onLocaleRefresh(fn){
   document.addEventListener('alongside:locale', fn);
+  return () => document.removeEventListener('alongside:locale', fn);
 }
 
 /* 正文尾部面板的唯一顺序事实源：目标顺序 .page 内 = [note-page-nav, pmHost,

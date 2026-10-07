@@ -10,8 +10,9 @@ function friendlyError(err){
     +(failure.summaryCompleted?'本次摘要整理已完成（压缩模型：'+failure.summaryModel+'）；错误发生在后续聊天回复阶段。\n':'')+detail;
 }
 function baseFriendlyError(err){
-  const msg = String(err.message || err);
-  if(err.code==='CONTENT_BLOCKED')return msg;
+  /* 兜底格式化器绝不能自己抛：reject(undefined) 或未来某个 falsy err 会把已处理的失败变成 unhandled exception */
+  const msg = String(err?.message || err || "未知错误");
+  if(err?.code==='CONTENT_BLOCKED')return msg;
   if(/对话已撤回或恢复|授权已取消或账号已切换|Google 响应超时/.test(msg))return msg;
   if(/阅读记忆|上下文预算/.test(msg))return msg;
   if(/Failed to fetch|NetworkError|net::/.test(msg))

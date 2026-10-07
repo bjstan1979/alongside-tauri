@@ -17,7 +17,7 @@ function closeSettings(){$('#settings').classList.remove('open');}
 function settings(name){closeDialogs();$('[data-settings-view="'+name+'"]').click();$('#settings').classList.add('open');}
 function closeDialogs(){for(const id of ['welcomeDialog','helpDialog'])if($('#'+id).open)$('#'+id).close();}
 function openWelcome(){closeSettings();closeDialogs();$('#welcomeDialog').showModal();}
-export function openGuide(){closeSettings();closeDialogs();$('#helpDialog').showModal();}
+export function openGuide(){closeSettings();closeDialogs();initialize();$('#helpDialog').showModal();}
 const practiceSteps=[
   {title:'先认识书架',text:'这篇练习是当前书架的第一本主题笔记。一个书架对应一位陪伴者；同架笔记共享对话、人格、长期记忆和资料库，页面仍属于具体笔记。',action:'bookshelf',label:'打开书架'},
   {title:'写下两句话',text:'在当前主题笔记写下你正在想的事。不必完整，也不必写得漂亮；翻页或之后新建同架主题笔记，都不会换掉这位陪伴者。'},
@@ -53,7 +53,10 @@ async function practice(){
     const result=await toolNewNote('我的第一篇 · 练习');
     if(!result.startsWith('新笔记《'))throw Error(result);
     const practiceUid=state.noteUid;
-    await save({welcomed:true,practice_uid:practiceUid,step:0});closeDialogs();renderStep();if(state.noteUid===practiceUid)window.__alongsidePM.pmFocusTrailing();
+    /* 创建已生效（工作区已切换），落账失败重试一次，降低部分失败后下次点击重复建练习笔记的窗口 */
+    try{ await save({welcomed:true,practice_uid:practiceUid,step:0}); }
+    catch{ await new Promise(r=>setTimeout(r,800)); await save({welcomed:true,practice_uid:practiceUid,step:0}); }
+    closeDialogs();renderStep();if(state.noteUid===practiceUid)window.__alongsidePM?.pmFocusTrailing?.();
   }catch(e){showToast(e.message);}finally{busy=false;}
 }
 function action(name){
@@ -70,11 +73,14 @@ function action(name){
 async function initialize(){
   if(ready||!state.booted||!window.__alongsideBN?.ready())return;ready=true;
   try{
-    guide=await initialRequest||await request();
+    /* 优先新鲜请求：bindGuide 时刻的 initialRequest 在长 boot 期间可能已过期，
+       直接采用会用旧 step/welcomed 覆盖服务端新状态；新鲜请求失败才退回快照。 */
+    guide=await request().catch(()=>initialRequest);
+    if(!guide)throw Error('引导状态不可读');
     $('#adminSettings').hidden=!guide.admin;
     if(!guide.welcomed&&!guide.hasNotes&&!hadDraft&&!state.workspaceConflict&&!$('#tokModal'))openWelcome();
     renderStep();
-  }catch{/* Writing stays available offline. Settings offers an explicit retry. */}
+  }catch{ready=false;/* 失败时重新武装闩锁：下次 alongside:ready（工作区重建）或打开设置指南时自动重试 */}
 }
 function renderGuideTopic(){
   const topic=guideTopics[selectedTopic]||guideTopics[0];

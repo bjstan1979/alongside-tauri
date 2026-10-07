@@ -63,17 +63,24 @@ export function setChatBody(message, text, {stopped = false} = {}) {
   message.dataset.messageBody = String(text ?? '');
   const source = String(text ?? '');
   // Keep the stop notice outside an unfinished code fence (including after reload).
-  body.innerHTML = stopped && source.endsWith('\n\n已停止')
-    ? renderChatMarkdown(source.slice(0, -5)) + '<p class="chat-stopped">已停止</p>'
+  body.innerHTML = stopped && source.endsWith(CHAT_STOPPED_SUFFIX)
+    ? renderChatMarkdown(source.slice(0, -CHAT_STOPPED_SUFFIX.length)) + '<p class="chat-stopped">' + CHAT_STOPPED_NOTICE + '</p>'
     : renderChatMarkdown(source);
 }
+
+// Stopped-notice contract with the producer (generation.js): it appends exactly
+// CHAT_STOPPED_SUFFIX to the partial reply and calls setChatBody({stopped:true}).
+// Shared constants so producer string and consumer slice length cannot drift apart.
+export const CHAT_STOPPED_NOTICE = '已停止';
+export const CHAT_STOPPED_SUFFIX = '\n\n' + CHAT_STOPPED_NOTICE;
 
 // Coalesce network chunks into one paint. Dispose before final metadata or a stopped
 // message is installed so an old frame cannot overwrite the completed reply.
 export function chatStream(message, afterRender) {
-  let frame = null, latest = '';
+  let frame = null, latest = '', disposed = false;
   return {
     update(text) {
+      if (disposed) return; // dispose 后不得再武装帧，否则迟到分块会覆盖已完成的回复
       latest = text;
       if (frame !== null) return;
       frame = requestAnimationFrame(() => {
@@ -83,6 +90,6 @@ export function chatStream(message, afterRender) {
         afterRender?.();
       });
     },
-    dispose() { if (frame !== null) cancelAnimationFrame(frame); frame = null; },
+    dispose() { disposed = true; if (frame !== null) cancelAnimationFrame(frame); frame = null; },
   };
 }

@@ -9,6 +9,7 @@ import { deriveNoteName, toolSaveNote } from './workspace.js';
 const AGREEMENT_FIELDS = {writing_now:"此刻想写点什么", writing_intent:"写这篇笔记的意图", companion_role:"我需要你做什么"};
 const LEGACY_FIELDS = {audience:"写给谁", intent:"想写什么", preserve:"想保留什么", next_step:"下次从这里继续"};
 const {WRITING_ROLES, writingIntentPrompt} = AlongsideCore;
+const NOTE_AGREEMENT_URL = "/api/note-agreement";
 
 function renderRoleHelp(){
   const value=$('#agreementForm').elements.companion_role.value.trim();
@@ -28,13 +29,17 @@ function renderAgreementPreview(){
 
 async function readNoteAgreement(uid){
   const seq = ++agreementRead;
-  const scope = workspaceScope.capture({lane:'agreement'});
+  const scope = workspaceScope.capture({lane:'agreement', document:false});
   let agreement = emptyAgreement(uid);
   try{
     if(uid){
-      const res = await apiFetch("/api/note-agreement?note_uid=" + encodeURIComponent(uid), {timeoutMs:5000});
-      if(res.status === 404 && state.noteUid === uid && state.noteId == null){
-        // 尚未入库的草稿没有约定；有笔记 ID 的 404 则是服务/笔记异常，不能冒充空白。
+      /* 404 只可能来自"笔记行不存在"（bridge GET 对存在笔记恒回 200）：
+         判别器必须用请求时的 noteId——用响应后的 live 状态会把"请求时还是草稿、
+         等待期间自动落库"的 404 误诊为服务/笔记异常并缓存 unavailable。 */
+      const noteIdAtRequest = state.noteId;
+      const res = await apiFetch(NOTE_AGREEMENT_URL + "?note_uid=" + encodeURIComponent(uid), {timeoutMs:5000});
+      if(res.status === 404 && state.noteUid === uid && noteIdAtRequest === null){
+        // 尚未入库的草稿没有约定；请求时已入库的 404 才是服务/笔记异常，不能冒充空白。
       }else{
         if(!res.ok) throw new Error("HTTP " + res.status);
         const d = await res.json();
@@ -52,7 +57,7 @@ async function readNoteAgreement(uid){
 
 async function saveNoteAgreement(uid, changes, version){
   const scope = workspaceScope.capture();
-  const res = await apiFetch("/api/note-agreement", {method:"POST", headers:{"Content-Type":"application/json"},
+  const res = await apiFetch(NOTE_AGREEMENT_URL, {method:"POST", headers:{"Content-Type":"application/json"},
     body:JSON.stringify({note_uid:uid, changes, expected_version:version})});
   const d = await res.json().catch(() => ({}));
   if(!res.ok){ const e = new Error(d.error || "HTTP " + res.status); e.status = res.status; throw e; }
@@ -79,7 +84,9 @@ function agreementPrompt(agreement = state.agreement){
 async function openAgreement(){
   const dialog = $("#agreementDialog"), form = $("#agreementForm");
   const request = ++agreementFormRequest, uid = state.noteUid;
-  const scope = workspaceScope.capture();
+  /* 约定随笔记身份走，不随文档代际：陪伴者工具写正文 bump docEpoch 不该把已打开
+     的约定对话框打成“笔记已切换”（同 workspace.js 存档快照的 document:false 先例）。 */
+  const scope = workspaceScope.capture({document:false});
   agreementFormState = null;
   $('#agreementLegacy').hidden=true;
   $("#agreementNote").textContent = deriveNoteName();
@@ -128,9 +135,12 @@ export function bindAgreement(){
     for(const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = true;
     $("#agreementStatus").textContent = t("正在保存…");
     try{
-      if(state.noteId == null){
+      if(state.noteId === null){
         const result = await toolSaveNote(null, true);
-        if(/^(保存失败|保存冲突)/.test(result)) throw new Error(result);
+        /* 白名单制：toolSaveNote 成功返回只有「已保存/已更新」前缀（与 workspace.js
+           存档按钮同一契约）。「保存暂停：正在恢复历史版本。」等跳过路径必须拦下，
+           否则草稿未落库就写约定行。 */
+        if(!/^(已保存|已更新)/.test(result)) throw new Error(result);
       }
       if(!scope.current()) throw new Error("笔记已切换，本次没有保存约定。");
       const a = await saveNoteAgreement(uid, changes, version);

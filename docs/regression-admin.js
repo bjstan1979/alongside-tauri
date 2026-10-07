@@ -46,6 +46,16 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     await row.getByRole('button',{name:'停用',exact:true}).click();await page.locator('#memberConfirmRun').click();await row.getByText('已停用',{exact:true}).waitFor();assert.equal((await api('guide',undefined,uiToken)).status,401);
     await row.getByRole('button',{name:'重新启用'}).click();await page.locator('#memberConfirmRun').click();await page.locator('#memberSecret').waitFor({state:'visible'});assert.notEqual(await page.locator('#memberToken').inputValue(),uiToken);await page.locator('#adminBack').click();assert.equal(await page.locator('#memberToken').inputValue(),'');
     await page.locator('#adminOpenMembers').click();await until(()=>page.locator('#memberRefresh').isEnabled());
+    // Token-loss race: manage already applied server-side (old token invalidated); the list
+    // refresh failing with a non-JSON 502 must not swallow the fresh token (old code only
+    // revealed it after a successful refresh, losing it forever on failure).
+    await page.route('**/api/users',r=>r.request().method()==='GET'?r.fulfill({status:502,contentType:'text/html',body:'<html>502</html>'}):r.continue());
+    await row.getByRole('button',{name:'重置令牌',exact:true}).click();await page.locator('#memberConfirmRun').click();
+    await page.locator('#memberSecret').waitFor({state:'visible'});
+    const rotatedUiToken=await page.locator('#memberToken').inputValue();assert.ok(rotatedUiToken&&rotatedUiToken!==uiToken);
+    await page.getByText('新令牌已生成，请交给成员。',{exact:true}).waitFor();
+    await page.unroute('**/api/users');
+    await page.locator('#memberRefresh').click();await until(()=>page.locator('#memberRefresh').isEnabled());
     // A response arriving after navigation must not redisplay a secret.
     let release,intercepted=false;await page.route('**/api/users/token',async r=>{intercepted=true;await new Promise(resolve=>release=resolve);await r.fulfill({contentType:'application/json',body:JSON.stringify({token:'late-fixture-secret'})});});
     await page.locator('#memberList li').filter({hasText:'legacy'}).getByRole('button',{name:'查看 / 复制令牌'}).click();await until(()=>intercepted);await page.locator('#adminBack').click();release();await page.unroute('**/api/users/token');await page.waitForTimeout(150);assert.equal(await page.locator('#memberToken').inputValue(),'');assert.equal(await page.locator('#memberSecret').isVisible(),false);

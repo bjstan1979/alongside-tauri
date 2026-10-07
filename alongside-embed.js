@@ -37,7 +37,9 @@ function resolveConfig(root,env=process.env){
   if(env.ALONGSIDE_EMBED_BASE)cfg.base=String(env.ALONGSIDE_EMBED_BASE).replace(/\/+$/,'');
   if(env.ALONGSIDE_EMBED_MODEL)cfg.model=String(env.ALONGSIDE_EMBED_MODEL);
   if(env.ALONGSIDE_EMBED_API_KEY)cfg.key=String(env.ALONGSIDE_EMBED_API_KEY).trim();
-  if(env.ALONGSIDE_EMBED_KEY_FILE)cfg.key=readKeyFile(env.ALONGSIDE_EMBED_KEY_FILE);
+  /* 文档化优先级递减：KEY_FILE 只在无已解析密钥时才读——否则文件缺失/空读会把
+     已就绪的 API_KEY 静默清空，语义检索无声降级为 LIKE */
+  if(!cfg.key&&env.ALONGSIDE_EMBED_KEY_FILE)cfg.key=readKeyFile(env.ALONGSIDE_EMBED_KEY_FILE);
   if(!cfg.key&&cfg.keyFile)cfg.key=readKeyFile(cfg.keyFile);
   cfg.enabled=cfg.key.length>=20;
   return cfg;
@@ -198,10 +200,12 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       if(missing.length){vecs=await client(missing.map(c=>c.text));embedded+=vecs.length;}
       const vi={i:0};
       const vecFor=c=>{const r=reuse.get(c.hash);if(r)return r;const v=vecs[vi.i++];return v?{vec:Buffer.from(v.buffer,v.byteOffset,v.byteLength),dim:v.length}:null;};
-      db.prepare('DELETE FROM note_embed_chunks WHERE user=? AND note_uid=? AND page_id=?').run(user,uid,page.page_id);
+      /* 删旧与插新同事务：DELETE 在 autocommit 里先跑时，崩溃/插入失败会留下零/半页向量，
+         meta 又未更新——已付费的旧向量永久丢失且检索静默漏页 */
       const ins=db.prepare('INSERT OR IGNORE INTO note_embed_chunks(user,note_uid,page_id,block_id,ord,text,hash,vec,dim) VALUES(?,?,?,?,?,?,?,?,?)');
       db.exec('BEGIN');
       try{
+        db.prepare('DELETE FROM note_embed_chunks WHERE user=? AND note_uid=? AND page_id=?').run(user,uid,page.page_id);
         for(const c of fresh){
           const v=vecFor(c);
           if(v)ins.run(user,uid,page.page_id,c.anchorId,c.ord,c.text,c.hash,v.vec,v.dim);
@@ -261,7 +265,9 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       if(excludeNoteUid&&r.note_uid===excludeNoteUid)continue;
       if(exclude.has(r.page_id+'|'+r.block_id))continue;
       const v=toVec(r.vec,r.dim);if(!v)continue;
-      let score=0;for(const q of vecs){const s=cosine(q,v);if(s>score)score=s;}
+      /* 维度不匹配的行直接跳过：换模型后新旧维度混存期间，min-length 截断会算出
+         静默错误的相似度并可混过 MIN_SCORE 污染结果 */
+      let score=0;for(const q of vecs){if(q.length!==v.length)continue;const s=cosine(q,v);if(s>score)score=s;}
       if(score>=MIN_SCORE)scored.push({note_uid:r.note_uid,page_id:r.page_id,block_id:r.block_id,
         score:Number(score.toFixed(4)),snippet:String(r.text||'').slice(0,300),
         note_title:r.note_title||'',page_title:r.page_title||'',page:r.page_position||1});
@@ -296,7 +302,12 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     if(!uid)bad('需要 note_uid。');
     if(!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(USER,uid))bad('笔记不存在。',404);
     const pages=pagesOf(USER,uid).length;
-    const out=await indexNote(USER,uid);
+    /* 手动重建与后台机会式索引同用 indexing 闸：indexNote 内部多 await，
+     两条路径并发会双花嵌入 API 并产生暂时性的空/重向量状态 */
+    if(indexing)bad('嵌入索引正在进行，请稍后再试。',409);
+    indexing=true;
+    let out;
+    try{ out=await indexNote(USER,uid); }finally{ indexing=false; }
     return {ok:true,...out,pages};
   });
   reg('POST','/api/search/semantic',async({USER,req})=>{

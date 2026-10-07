@@ -64,7 +64,7 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
       const append = await window.__alongsideBN.prepareNoteAppend(body+sourceMarkdown(message._referenceSources));
       if(!scope.current() || !message.isConnected)
         throw new Error("笔记或对话已切换，本次未加入");
-      if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal)
+      if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal)
         throw new Error("工作区正在处理其他操作，请稍后重试");
       if(typeof append !== "function") throw new Error("编辑器尚未就绪，请刷新页面后重试");
       flushPendingUserRevision();

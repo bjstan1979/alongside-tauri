@@ -13,6 +13,9 @@ function normalizeSchedule(value){
 }
 function nextOccurrence(schedule,after){
   const s=normalizeSchedule(schedule);if(s.kind==='once')return null;
+  /* 调用方传入损坏值（NaN/undefined/Invalid Date）时给出明确错误，而不是跑完 15 轮
+     NaN 循环后落进笼统的 400，把真实原因（调用方 bug）掩盖掉 */
+  after=Number(after);if(!Number.isFinite(after)||after<=0)fail('无法从无效的时间基准推算下一次执行。');
   const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:s.timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const parts=ts=>Object.fromEntries(fmt.formatToParts(ts).filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)]));
   const start=parts(after),[hour,minute]=s.time.split(':').map(Number);
@@ -24,6 +27,8 @@ function nextOccurrence(schedule,after){
     // Nonexistent DST time: skip that date. Repeated time: only its first occurrence.
     if(candidates.length&&candidates[0]>after)return candidates[0];
   }
-  fail('无法计算下一次执行时间。');
+  /* 走到这里说明有效日程算不出下一次：调用方异常或未处理的异国时区边界，属服务端故障，
+     必须与用户输入错误（400）区分开，否则监控把服务端 bug 当用户误用 */
+  const internal=new Error('无法计算下一次执行时间。');internal.status=500;throw internal;
 }
 module.exports={normalizeSchedule,nextOccurrence};

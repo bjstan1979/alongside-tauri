@@ -209,10 +209,17 @@ async function undoProposal(){
   setEditGuard(null);
   hideProposalBar();
   clearTimeout(p.timer);
-  const undone = await undoProposalBlocks(p);
-  saveAll(); updateWatch();
-  await toolSaveNote(null, true);
-  showToast(undone ? "已撤销，笔记回到修改前" : "撤销失败，当前内容保持不变");
+  /* 回滚未生效（setEditorHTML 拒绝/返回 false）时必须恢复提案态：否则 agent 预览无账留在正文、
+   无守卫、无提案条，下一次用户编辑会把 agent 文本归因为手动编辑——正是本模块要防的 agency leak */
+  try{
+    const undone = await undoProposalBlocks(p);
+    if(undone){ saveAll(); updateWatch(); await toolSaveNote(null, true); showToast("已撤销，笔记回到修改前"); return; }
+    if(!activeProposal){ activeProposal = p; setEditGuard(p); showProposalBar(p); }
+    showToast("撤销未生效，提案已恢复；可重试撤销或改用「应用」");
+  }catch(e){
+    if(!activeProposal){ activeProposal = p; setEditGuard(p); showProposalBar(p); }
+    showToast("撤销失败：" + (e?.message || e) + "，提案已恢复，可重试");
+  }
 }
 
 /* ---------- 逐块审阅：提案条「逐块」打开，每条 agent 变更单独还原/保留 ----------

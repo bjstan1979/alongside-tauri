@@ -9,6 +9,8 @@ function createTaskSession({db,now=Date.now}){
     CREATE TABLE IF NOT EXISTS task_notifications(run_id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,session TEXT NOT NULL,body TEXT NOT NULL,created_at INTEGER NOT NULL,delivered INTEGER NOT NULL DEFAULT 0,wake_run_id TEXT);`);
   const leases=new Map(),wakes=new Map();
   const key=(u,n)=>JSON.stringify([u,n]);
+  const WAKE_TTL=60*60000;
+  const liveWakes=()=>{for(const [k,v]of wakes)if(v.until<=now())wakes.delete(k);return wakes;};
   const hasTable=n=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(n);
   const enabled=hasTable('messages')&&db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='session');
   const owner=(u,n,s,archived=false)=>{
@@ -35,7 +37,7 @@ function createTaskSession({db,now=Date.now}){
   }
   return {
     enabled,owner,drain,
-    generating:(u,n)=>[...live(u,n).values()].some(v=>v.generating)||wakes.has(key(u,n)),
+    generating:(u,n)=>[...live(u,n).values()].some(v=>v.generating)||liveWakes().has(key(u,n)),
     allowed:(u,n)=>!!db.prepare('SELECT allow_ai_wake FROM task_preferences WHERE user=? AND note_uid=?').get(u,n)?.allow_ai_wake,
     preferences(u,n,value){owner(u,n);if(value!==undefined){if(typeof value!=='boolean')bad('唤醒权限无效。',400);db.prepare('INSERT INTO task_preferences VALUES(?,?,?) ON CONFLICT(user,note_uid) DO UPDATE SET allow_ai_wake=excluded.allow_ai_wake').run(u,n,+value);}return {allow_ai_wake:this.allowed(u,n)};},
     foreground(u,b){
@@ -46,7 +48,7 @@ function createTaskSession({db,now=Date.now}){
       if(typeof b.client_id!=='string'||b.client_id.length>100)bad('窗口身份无效。',400);
       const k=key(u,b.note_uid),entries=live(u,b.note_uid);
       if(b.action==='release'){entries.delete(b.client_id);return {ok:true};}
-      const active=wakes.get(k);
+      const active=liveWakes().get(k);
       if(b.action==='acquire'&&active)bad('本篇的定时回应正在收尾，请稍后再发送；输入已保留。');
       if(b.action==='acquire'&&[...entries].some(([c,v])=>c!==b.client_id&&v.generating))bad('另一个窗口正在回应这篇笔记，请稍后再试。');
       if(!['acquire','heartbeat'].includes(b.action))bad('操作无效。',400);
@@ -54,13 +56,13 @@ function createTaskSession({db,now=Date.now}){
       if(!active&&b.action==='acquire')drain(u,b.note_uid,b.session);
       return {ok:true,wake_active:!!active};
     },
-    canWake(t){return enabled&&!busy(t.user,t.note_uid)&&!wakes.has(key(t.user,t.note_uid));},
+    canWake(t){return enabled&&!busy(t.user,t.note_uid)&&!liveWakes().has(key(t.user,t.note_uid));},
     lock(t,r,ctrl){
       if(!this.canWake(t))return false;owner(t.user,t.note_uid,t.origin_session,true);
       if((r.dispatch_actor||t.wake_by||t.created_by)==='agent'&&!this.allowed(t.user,t.note_uid))bad('本篇AI唤醒授权已关闭；此安排未执行。',403);
       const count=db.prepare("SELECT count(*) n FROM task_runs WHERE user=? AND note_uid=? AND started_at>=? AND json_extract(task_config,'$.execution_mode')='wake'").get(t.user,t.note_uid,now()-86400000).n;
       if(count>=6)bad('本篇24小时内已唤醒6次，请明天再安排。');
-      wakes.set(key(t.user,t.note_uid),{id:r.id,ctrl});return true;
+      wakes.set(key(t.user,t.note_uid),{id:r.id,ctrl,until:now()+WAKE_TTL});return true;
     },
     unlock(t){wakes.delete(key(t.user,t.note_uid));},
     notify(t,r,report,ref,status='completed'){
@@ -85,7 +87,10 @@ function createTaskSession({db,now=Date.now}){
       const view=shelfUid
         ?db.prepare(`SELECT * FROM context_views cv WHERE cv.user=? AND cv.session=? AND (${scopeFilter}) ORDER BY CASE WHEN cv.note_uid=? THEN 0 ELSE 1 END,cv.version DESC LIMIT 1`).get(t.user,n.session,shelfUid,shelfUid,shelfUid)
         :db.prepare('SELECT * FROM context_views WHERE user=? AND note_uid=? AND session=?').get(t.user,t.note_uid,n.session);
-      let history=view?JSON.parse(view.messages):[];const rebuild=history.some(m=>m._context&&m._contextVersion!==3);if(rebuild)history=[];
+      let history=[];
+      try{ history=view&&view.messages!=null?JSON.parse(view.messages):[]; }catch{ history=[]; }
+      if(!Array.isArray(history))history=[];
+      const rebuild=history.some(m=>m._context&&m._contextVersion!==3);if(rebuild)history=[];
       const excludedFilter=shelfUid
         ?'(e.note_uid=? OR EXISTS (SELECT 1 FROM notes scope_n WHERE scope_n.user=e.user AND scope_n.bookshelf_uid=? AND scope_n.note_uid=e.note_uid))'
         :'e.note_uid=?';

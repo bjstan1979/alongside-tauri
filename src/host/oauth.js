@@ -1,6 +1,6 @@
 // oauth: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch, bridgeToken } from './bridge.js';
-import { $, showToast } from './dom.js';
+import { $, askConfirm, showToast } from './dom.js';
 import { cfg } from './model-config.js';
 import { t } from './i18n.js';
 import { loadMemory, showSettingsView } from './settings.js';
@@ -118,9 +118,14 @@ export function bindOauth(){
     finally{$("#agRefresh").disabled=false;}
   });
   $("#cfgReset").addEventListener("click", async ()=>{
-    await setEditorHTML(SEED, "恢复示例笔记");
-    saveAll(); updateWatch(); showSettingsView("home");
-    showToast(t("已恢复示例笔记"));
+    /* 一键覆盖当前笔记并落库：无确认的破坏性操作 + setEditorHTML 系统窗口不记 user 修订，
+       误点难以自动恢复；且 setEditorHTML 是异步桥接调用，失败必须接住而不是 unhandled rejection */
+    try{
+      if(!await askConfirm(t("用示例笔记覆盖当前笔记？当前内容将被替换并保存，此操作无法自动撤销。"), t("恢复示例笔记")))return;
+      await setEditorHTML(SEED, "恢复示例笔记");
+      saveAll(); updateWatch(); showSettingsView("home");
+      showToast(t("已恢复示例笔记"));
+    }catch(err){ showToast(t("恢复失败：")+(err?.message||err)); }
   });
   $("#memoryReload").addEventListener("click", loadMemory);
   document.addEventListener('alongside:locale',()=>{if(agAccount)renderAgStatus(agAccount);});

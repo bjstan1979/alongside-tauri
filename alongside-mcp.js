@@ -17,7 +17,9 @@ function installMCP({route,readBody,json,db,embed,authUser}){
        const q=String(a?.q||'').trim();if(!q)throw bad('q 必填');
        const like='%'+q.replace(/[\\%_]/g,'\\$&')+'%';
        const notes=db.prepare("SELECT note_uid,title,words,substr(content_md,1,300) AS snippet,updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT ?").all(USER,like,like,clamp(a?.limit,1,20,10));
-       const semantic=embed?await embed.semantic(USER,q,{limit:clamp(a?.limit,1,20,6)}):[];
+       /* 语义层故障降级为关键词结果：工具契约承诺「嵌入层可用时」才附语义段 */
+       let semantic=[];
+       try{ semantic=embed?await embed.semantic(USER,q,{limit:clamp(a?.limit,1,20,6)}):[]; }catch(e){ semantic=[]; }
        return {notes,semantic};
      }},
     {name:'read_note',description:'按 note_uid 读取 alongside 笔记全文（Markdown，4000 字分段，next 非 null 时用 offset 续读）。',
@@ -35,8 +37,11 @@ function installMCP({route,readBody,json,db,embed,authUser}){
   route('POST','/mcp',async ctx=>{
     const {req,res,u}=ctx;
     res.setHeader('Cache-Control','no-store');
-    const USER=authUser(req,u);
     const reply=(id,result)=>json(res,200,{jsonrpc:'2.0',id,...result});
+    /* 整个 handler 包一層：意外异常必须以 JSON-RPC -32603 包络返回，而不是让
+       外层 dispatcher 回纯 HTTP 500（MCP 客户端拿不到结构化错误） */
+    try{
+    const USER=authUser(req,u);
     if(!USER) return json(res,401,{jsonrpc:'2.0',id:null,error:{code:-32001,message:'unauthorized：缺少或错误的访问令牌'}});
     let body=null;
     try{body=JSON.parse(await readBody(req,262144)||'{}');}catch(e){body=null;}
@@ -54,12 +59,19 @@ function installMCP({route,readBody,json,db,embed,authUser}){
       if(!t) return reply(id,{error:{code:-32602,message:'Unknown tool: '+String(body.params?.name)}});
       try{
         const out=await t.run(USER,body.params?.arguments||{});
-        return reply(id,{result:{content:[{type:'text',text:JSON.stringify(out).slice(0,120000)}]}});
+        const text=JSON.stringify(out);
+        /* 超限时在 JSON 字符串内安全截断（stringify 会转义引号/换行），永不产生非法 JSON */
+        const payload=text.length<=120000?text:JSON.stringify({truncated:true,total_bytes:text.length,partial:text.slice(0,120000)});
+        return reply(id,{result:{content:[{type:'text',text:payload}]}});
       }catch(e){
         return reply(id,{result:{content:[{type:'text',text:'错误：'+String(e?.message||e)}],isError:true}});
       }
     }
     return reply(id,{error:{code:-32601,message:'Method not found: '+body.method}});
+    }catch(e){
+      if(res.headersSent){ try{ res.end(); }catch(e){} return; }
+      return reply(null,{error:{code:-32603,message:'Internal error: '+String(e?.message||e).slice(0,300)}});
+    }
   });
 }
 module.exports={installMCP};

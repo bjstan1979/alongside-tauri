@@ -4,7 +4,7 @@ import { readoutAbort } from './readout.js';
 import { addAIMsg } from './messages.js';
 import { logExchange } from './sessions.js';
 import { state } from './state.js';
-import { setChatBody } from './chat-markdown.js';
+import { setChatBody, CHAT_STOPPED_SUFFIX, CHAT_STOPPED_NOTICE } from './chat-markdown.js';
 import {releaseTaskForeground} from './task-session.js';
 
 function syncSendButton(){
@@ -64,7 +64,7 @@ function generationRead(promise, signal){
 function showGenerationStopped(message = null, partial = ""){
   if(message){
     message.classList.remove("b-status");
-    const text = partial ? partial + "\n\n已停止" : "已停止";
+    const text = partial ? partial + CHAT_STOPPED_SUFFIX : CHAT_STOPPED_NOTICE;
     setChatBody(message, text, {stopped:true});
     logExchange("assistant", {text, meta:{kind:"stopped",reasoning:message._reasoning}, status:"cancelled"});
   }else addAIMsg({body:"已停止。已完成的操作会保留。", meta:{kind:"stopped"}});

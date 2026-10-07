@@ -43,7 +43,9 @@ function setHandHeld(on){
 
 function setFocus(on,{save=true,announce=false}={}){
   focusOn=on;
-  if(window.pmView) window.__alongsidePM.pmSetFocus(window.pmView, on);
+  /* 两个全局都必须在：pmView 在而 __alongsidePM 缺席/重挂时，旧写法会在设置面板同步路径上抛 TypeError，
+     跳过按钮态/持久化/toast，让 UI 与状态脱节 */
+  if(window.pmView && window.__alongsidePM) window.__alongsidePM.pmSetFocus(window.pmView, on);
   $("#focusBtn")?.classList.toggle("on", on);
   if(save)savePreference("focus",on).catch(()=>{});
   if(announce)showToast(on ? t("专注模式已保存") : t("已退出专注模式并保存"));
@@ -59,8 +61,12 @@ const FS_MIN = 13, FS_MAX = 26, FS_STEP = 0.5, FS_DEF = 15.5;
 let curFontSize = FS_DEF;
 
 function applyFontSize(px){
+  /* 服务端偏好路径无校验：损坏/过期值（null/NaN/超界）会直写 --efs；这里夹紧到与按钮一致的合法区间 */
+  px = Number(px);
+  if(!Number.isFinite(px)) px = FS_DEF;
+  px = Math.min(FS_MAX, Math.max(FS_MIN, px));
   curFontSize = px;
-  const scale = px / 15.5;
+  const scale = px / FS_DEF;
   document.documentElement.style.setProperty("--efs", scale.toFixed(3));
   $("#fontVal").textContent = px;
 
@@ -118,7 +124,7 @@ export function bindAppearance(){
   });
   document.addEventListener("keydown",e=>{
     if(e.key!=="Escape"||!focusOn)return;
-    const visibleDetails=[...document.querySelectorAll("details[open]")].some(el=>el.offsetWidth||el.offsetHeight);
+    const visibleDetails=[...document.querySelectorAll("details[open]")].some(el=>(el.offsetWidth||el.offsetHeight)&&!el.closest('.page'));
     if(document.querySelector("dialog[open]")||visibleDetails||$("#settings")?.classList.contains("open")||!$("#materialsPanel")?.hidden||!$("#bookshelfView")?.hidden||!$("#referenceReader")?.hidden)return;
     e.preventDefault();
     setFocus(false,{save:true,announce:true});

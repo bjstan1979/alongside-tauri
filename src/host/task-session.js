@@ -8,7 +8,7 @@ import {toolSaveNote} from './workspace.js';
 import {flushMessages,hasPendingMessages} from './message-outbox.js';
 
 const client_id=(()=>{try{let id=sessionStorage.getItem('alongside.task-window');if(!id){id=createClientId();sessionStorage.setItem('alongside.task-window',id);}return id;}catch{return createClientId();}})();
-let held=null,acquiring=null,lastInput=0,polling=false;
+let held=null,acquiring=null,lastInput=0,polling=false;   // acquiring: {session,who,promise}
 let leaseChain=Promise.resolve();
 const knownLeases=new Map();
 function lease(value,signal){const who=bridgeToken();const next=leaseChain.then(async()=>{if(who!==bridgeToken())throw new Error('访问身份已变化');const result=await post('/foreground',value,signal);if(value.action==='release')knownLeases.delete(value.note_uid);else knownLeases.set(value.note_uid,{...value,who});return result;});leaseChain=next.catch(()=>{});return next;}
@@ -36,21 +36,27 @@ export async function acquireTaskForeground(){
   if(!bridgeAvailable())return;
   const scope=workspaceScope.capture({document:false}),who=bridgeToken(),b=body();
   if(held?.session===b.session&&held.who===who)return;
-  if(acquiring)return acquiring;
-  acquiring=(async()=>{
+  /* in-flight 记录必须按 session/who 键控：直接把别人的 promise 递给不同会话的调用方，
+     会让后者误以为已持有 foreground（实际 held 是前者的会话）——两次快速发送或会话
+     切换 mid-turn 时窗口自认为持有从未获取的租约。不同会话则各自发起（lease() 链内串行）。 */
+  if(acquiring&&acquiring.session===b.session&&acquiring.who===who)return acquiring.promise;
+  const promise=(async()=>{
     const result=await lease({...b,action:'acquire'},state.generationAbort?.signal);
     if(!scope.current()||who!==bridgeToken()){if(who===bridgeToken())await lease({...b,action:'release'});throw new Error('笔记已变化，请重新发送。');}
     held={...b,who};
     // Insert completed scheduled replies before the new user message, not below it.
     if(!result.legacy&&state.noteId!=null)await syncReplies(scope,who,false);
   })();
-  try{await acquiring;}finally{acquiring=null;}
+  acquiring={session:b.session,who,promise};
+  try{await promise;}finally{if(acquiring&&acquiring.promise===promise)acquiring=null;}
 }
 export function releaseTaskForeground(){
   const old=held;held=null;
   if(old&&old.who===bridgeToken()){
+    /* flush 是为了唤醒不漏未落库的末条回复，属尽力而为：flush 失败若吞掉 release，
+       held 已置空且无重试路径，服务端 foreground 租约将卡到心跳过期，阻塞其他窗口唤醒 */
     const next=leaseChain.then(async()=>{
-      await flushMessages(old.session); // Never let a wake miss an unsaved final reply.
+      try{await flushMessages(old.session);}catch{} // Never let a wake miss an unsaved final reply.
       if(!held&&old.who===bridgeToken())await post('/foreground',{...old,action:'release'});
     });leaseChain=next.catch(()=>{});
   }
