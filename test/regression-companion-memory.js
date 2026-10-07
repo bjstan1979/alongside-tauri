@@ -17,7 +17,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
   let browser;
   try{
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
-    const create=async(title,session)=>{const d=await (await api('/api/notes',{title,session,content_md:'# '+title})).json();return {uid:d.note_uid,session:d.session};};
+    const create=async(title,session)=>{const d=await (await api('/api/notes',{title,session,content_md:'# '+title})).json();return {uid:d.note_uid,session:d.session,shelf:d.bookshelf_uid};};
     const a=await create('小雨的陪伴','memory-a');
     const b=await create('老周的陪伴','memory-b');
     const retention=await create('记忆保留策略','memory-retention');
@@ -77,9 +77,9 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.match(await page.evaluate(()=>buildSystemPrompt()),/当前用量 \d+\/16000 字/);
     assert.ok(!(await page.evaluate(()=>buildSystemPrompt())).includes('旧全局'));
     // A delayed read must not undo a successfully saved newer memory.
-    let releaseRead,readArrived=false;
+    let readArrived=false;const park=[];const releaseRead=()=>park.shift()?.();
     const memoryPattern='**/api/companion-memory?note_uid='+a.uid;
-    await page.route(memoryPattern,async route=>{const response=await route.fetch();readArrived=true;await new Promise(r=>releaseRead=r);await route.fulfill({response});});
+    await page.route(memoryPattern,async route=>{const response=await route.fetch();readArrived=true;await new Promise(r=>park.push(r));await route.fulfill({response});});
     await page.evaluate(()=>showSettingsView('memory'));await until(()=>readArrived);
     const beforeWrite=await get(url(a.uid));
     const written=await page.evaluate(m=>TOOL_REGISTRY.update_memory.run({content:m.content+'\n一起约好下次再聊面试。',expected_version:m.version,summary:'更新约定'}),beforeWrite);
@@ -131,6 +131,11 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     await page.locator('#createCompanionBtn').click();await page.locator('.ask-input-field').fill('新的伙伴');await page.locator('.ask-confirm-yes').click();
     await page.waitForFunction(uid=>state.noteUid!==uid,a);await page.waitForFunction(()=>!state.switchingWorkspace);
     await page.waitForFunction(()=>!!state.noteId);
+    /* 修复 2026-10-08 挂点竞态：commitWorkspace 已切 noteUid/noteId 且 switchingWorkspace 复位，
+       但 state.bookshelfUid（companion-memory 快照 owner 键的一半）要到创建流程末尾才更新。
+       少等这一步时，下方打开记忆面板会在切换窗口内用旧键发读——post-fetch 守卫抛「陪伴者已切换」
+       （memoryStatus 定格「读取失败」），或响应抢先处理完（定格「已读取」）——waitForFunction 挂死。 */
+    await page.waitForFunction(shelf=>state.bookshelfUid===shelf,a.shelf);
     await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="memory"]').click();await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='暂无记忆');
     assert.equal(await page.locator('#memoryEditor').inputValue(),'');
     assert.match(await page.locator('#memoryEditor').getAttribute('placeholder'),/还没有保存长期记忆/);
@@ -166,9 +171,10 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.equal(overTool.ok,false);assert.match(overTool.error,/16000/);assert.match(overTool.error,/当前用量/);
     // Delayed reads from a previous companion cannot populate the new form.
     readArrived=false;
-    await page.route(memoryPattern,async route=>{const response=await route.fetch();readArrived=true;await new Promise(r=>releaseRead=r);await route.fulfill({response});});
+    await page.route(memoryPattern,async route=>{const response=await route.fetch();readArrived=true;await new Promise(r=>park.push(r));await route.fulfill({response});});
     await page.evaluate(()=>showSettingsView('memory'));await until(()=>readArrived);
     await page.evaluate(uid=>toolLoadNote(uid),b.uid);
+    await page.waitForFunction(shelf=>state.bookshelfUid===shelf,b.shelf);
     await page.evaluate(()=>showSettingsView('memory'));await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='暂无记忆');
     releaseRead();await page.unroute(memoryPattern);
     assert.equal(await page.locator('#memoryEditor').inputValue(),'');
