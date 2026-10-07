@@ -1,7 +1,7 @@
 "use strict";
 // 空白区抓取滚动回归：真实 Chrome + 隔离桥接。验证手形光标、拖动跟手、
 // 流式跟随联动、气泡内文本选择不受影响。无模型调用、无生产数据。
-const { chromium } = require("playwright");
+const { chromium } = require("playwright"),tb=require("./_tb");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");

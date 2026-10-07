@@ -1,6 +1,6 @@
 'use strict';
 // 随手记收件箱回归：捕捉/清单/归档 API 与用户隔离 + 资料面板新 tab 的 UI 冒烟。
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'),tb=require('./_tb');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const assert = require('node:assert/strict');

@@ -1,7 +1,7 @@
 'use strict';
 /* 回归（交接单 P1-1）：移动笔记后 clearBubbleThread 的空态提示注入笔记标题。
    标题含 <img src=x onerror=…> 时不得产出可执行节点/属性；<b>/<br> 结构保留。
-   sink 已改为受控 DOM 构建（剥 on*/javascript:/危险标签），调用方同步 esc()。 */
+   sink 已改为受控 DOM 构建（剥 on​* 与 javascript: 类危险属性），调用方同步 esc()。 */
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 (async()=>{

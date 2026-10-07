@@ -10,7 +10,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
   const token='ferment-test-only',base='http://127.0.0.1:'+port;
   const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
-  let browser,db;const errors=[];
+  let browser;const errors=[];
   try{
     for(let i=0;i<200;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
     browser=await tb.launchBrowser();
@@ -57,5 +57,5 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     await page.reload();await tb.waitSettled(page);assert.ok(!(await page.locator('#bThread').innerText()).includes('【历史消息'));
     console.log('PASS: exact-time question executes real clock tool, polluted legacy replies display cleanly, streamed suffix omitted and persisted answer clean');
     assert.deepEqual(errors,[]);console.log('PASS: real request includes local time, midnight continuation refreshes clock, history timestamps persist and current turn is not duplicated; '+tmp);
-  }finally{db?.close();await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}log.end();}
+  }finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}log.end();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

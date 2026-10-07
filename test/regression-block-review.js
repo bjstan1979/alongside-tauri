@@ -1,7 +1,7 @@
 'use strict';
 // 逐块审阅回归：提案条「逐块」→ 每条 agent 变更单独还原（改/增/删），其余保留 →
 // 整体应用后落库内容与账本归因正确。
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'),tb=require('./_tb');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const assert = require('node:assert/strict');

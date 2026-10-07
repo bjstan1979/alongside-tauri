@@ -1,6 +1,6 @@
 'use strict';
 // 本页洞察回归：大纲渲染与跳块、相关段落按钮（停用提示 / mock 结果点击跳块）。
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'),tb=require('./_tb');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const assert = require('node:assert/strict');

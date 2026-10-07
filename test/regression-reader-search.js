@@ -1,6 +1,6 @@
 // 真实 E2E：用用户的真实资料内容（"留给未来的记录"）搜"我"，逐命中验证高亮文本=我
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
-const {spawn}=require('node:child_process'),{chromium}=require('playwright');
+const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 const path2=require('node:path');
 (async()=>{
   const root=path2.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'e2e-s-'));

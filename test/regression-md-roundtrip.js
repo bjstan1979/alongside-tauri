@@ -13,6 +13,7 @@
    已知 md 不承载的属性（语料不做要求，见 README「Markdown 不承载全部编辑器属性」）：
    下划线、块背景色、对齐、列宽。隔离桥接 + 系统 Chrome，不接触生产数据。 */
 const { chromium } = require("playwright");
+const tb = require("./_tb");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");

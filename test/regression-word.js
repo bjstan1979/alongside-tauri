@@ -7,7 +7,7 @@
      - 旧 mindmap 块（缩进大纲无关键字）→ 归一化补关键字后同样树形，不再整块降级成源码文本
      - 普通 flowchart 原样渲染
    另断言 docx Blob 已嵌入位图（体积阈值）。 */
-const { chromium } = require("playwright");
+const { chromium } = require("playwright"),tb=require("./_tb");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");

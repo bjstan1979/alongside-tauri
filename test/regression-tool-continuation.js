@@ -7,7 +7,7 @@
    2) 基座在多深工具往返后仍然在
    3) 协议形状合法（assistant.tool_calls 与 tool 结果相邻成组、顺序正确）
    4) 最终回复正常渲染 */
-const { chromium } = require("playwright");
+const { chromium } = require("playwright"),tb=require("./_tb");
 const { spawn } = require("child_process");
 const http = require("http");
 const fs = require("fs");
