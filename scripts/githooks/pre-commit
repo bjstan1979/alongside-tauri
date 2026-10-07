@@ -1,17 +1,37 @@
 #!/usr/bin/env node
 "use strict";
-/* 本地 pre-commit 门禁：build + bundle 同步校验 + 单测（< 10 秒）。
+/* 本地 pre-commit 门禁：分歧拦截 + build + bundle 同步校验 + tb 绑定 + 单测（< 10 秒）。
    CI 已移除（私有仓 Actions 计费），本钩子是防 bundle 漂移与纯函数层回归的唯一自动拦截；
    三套以上 Playwright 隔离回归较重（约 2-4 分钟），留给推送前的手动 npm test。
-   启用：git config core.hooksPath scripts/githooks */
+   启用：git config core.hooksPath scripts/githooks（package.json postinstall 会自动设置） */
 const { execSync } = require("child_process");
+const sh = (cmd) => execSync(cmd, { encoding: "utf8" });
 let fail = 0;
 const run = (name, cmd) => {
   process.stdout.write("▸ " + name + " … ");
   try{ execSync(cmd, { stdio: "pipe" }); console.log("✓"); }
   catch(e){ console.log("✗"); console.error(String(e.stderr || e.message)); fail = 1; }
 };
+
+// ── 分歧拦截（台账坑 4 的结构化修复）─────────────────────────────
+// node --test 跑的是工作区文件，提交进库的却是暂存版：同一路径既暂存又有未暂存改动时，
+// 钩子绿 ≠ 提交内容对（host-modules :0: 坏版曾靠这个混进历史提交）。
+// 结构化堵死：检测到分歧直接拒绝，要求把工作区版一并暂存或先收起未暂存改动。
+process.stdout.write("▸ staged/worktree 分歧检查 … ");
+try {
+  const staged = new Set(sh("git diff --cached --name-only").trim().split("\n").filter(Boolean));
+  const diverged = sh("git diff --name-only").trim().split("\n").filter(Boolean)
+    .filter(f => staged.has(f));
+  if (diverged.length) {
+    console.log("✗");
+    for (const f of diverged)
+      console.error(`  ${f}：暂存版与工作区不一致——单测验证的是工作区，提交的却是暂存版。\n  修复：git add '${f}'（以工作区版为准）或先 git stash push --keep-index '${f}'`);
+    fail = 1;
+  } else console.log("✓");
+} catch(e){ console.log("✗"); console.error(String(e.stderr || e.message)); fail = 1; }
+
 run("build (pm+md+host)", "npm run build");
 run("bundle-sync (git diff --exit-code)", "git diff --exit-code -- alongside-pm.js alongside-md.js alongside-host.js");
+run("tb-binding (静态门禁)", "node scripts/check-tb-binding.cjs");
 run("unit (node:test)", "npm run test:unit");
 process.exit(fail);

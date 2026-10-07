@@ -15,10 +15,17 @@ function sha256(file) {
 let dir = process.argv[2];
 if (!dir) {
   const base = path.resolve(__dirname, '..', 'desktop-dist');
-  const candidates = fs.readdirSync(base).filter(d => /^alongside-[\d.]+-.+$/.test(d) && fs.statSync(path.join(base, d)).isDirectory())
-    .map(d => ({ d, t: fs.statSync(path.join(base, d)).mtimeMs })).sort((a, b) => b.t - a.t);
-  if (!candidates.length) { console.error('未找到发布目录；用法：node scripts/release-manifest.cjs <目录>'); process.exit(1); }
-  dir = path.join(base, candidates[0].d);
+  // 现行布局：electron-builder 直接产出 desktop-dist 根（Setup/portable/blockmap 等）。
+  // 旧布局 alongside-x.y.z-* 子目录仍兼容：根下有可直接校验的文件时优先根目录，否则回退子目录。
+  const rootFiles = fs.readdirSync(base).filter(f => f !== 'SHA256SUMS.txt' && fs.statSync(path.join(base, f)).isFile());
+  if (rootFiles.length) {
+    dir = base;
+  } else {
+    const candidates = fs.readdirSync(base).filter(d => /^alongside-[\d.]+-.+$/.test(d) && fs.statSync(path.join(base, d)).isDirectory())
+      .map(d => ({ d, t: fs.statSync(path.join(base, d)).mtimeMs })).sort((a, b) => b.t - a.t);
+    if (!candidates.length) { console.error('未找到发布目录；用法：node scripts/release-manifest.cjs <目录>'); process.exit(1); }
+    dir = path.join(base, candidates[0].d);
+  }
 } else dir = path.resolve(dir);
 
 const files = fs.readdirSync(dir).filter(f => f !== 'SHA256SUMS.txt' && fs.statSync(path.join(dir, f)).isFile());
