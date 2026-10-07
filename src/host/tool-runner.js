@@ -271,6 +271,6 @@ export { DISCUSSION_TOOLS, handleToolCalls, trimExtractedPage, trimSearchResults
 // Opt-in regression instrumentation; no legacy globals are installed in normal pages.
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
   get executeToolCall(){ return executeToolCall; },
-  set executeToolCall(value){ executeToolCall = value; },
+  set executeToolCall(value){ executeToolCall = value; }, /* 测试注入口 */ // eslint-disable-line no-func-assign
   get handleToolCalls(){ return handleToolCalls; },
 });

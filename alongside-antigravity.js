@@ -232,7 +232,7 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
   function persist(){
     const temp=file+'.'+crypto.randomBytes(8).toString('hex')+'.tmp';
     try{fs.writeFileSync(temp,JSON.stringify({schema:1,accounts}),{mode:0o600,flag:'wx'});fs.renameSync(temp,file);}
-    finally{try{fs.unlinkSync(temp);}catch(e){if(e.code!=='ENOENT')throw e;}}
+    finally{try{fs.unlinkSync(temp);}catch{/* 清理失败不掩盖 try 块原异常（ENOENT=已 rename 走，属正常） */}}
   }
   function saveAccount(user,value){
     const old=accounts[user];

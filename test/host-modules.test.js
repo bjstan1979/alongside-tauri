@@ -54,13 +54,16 @@ const bundleSpecs = [
   },
 ];
 
-// Committed bytes of a repo-relative path at HEAD, or null if untracked.
+// 即将提交的字节：优先读 index（暂存区），回退 HEAD。
+// pre-commit 场景下 src 与 bundles 同 commit，HEAD 还是旧包；index 才是
+// "本次提交内容"的真相。提交后 index==HEAD，两种调用方行为一致。
 function committedBytes(relPath) {
-  try {
-    return execFileSync('git', ['show', `HEAD:${relPath}`], { cwd: root, maxBuffer: 1 << 26 });
-  } catch {
-    return null;
+  for (const rev of [':', 'HEAD']) { // ':' 前缀 = index 阶段 0
+    try {
+      return execFileSync('git', ['show', `${rev}:${relPath}`], { cwd: root, maxBuffer: 1 << 26 });
+    } catch { /* 未跟踪则试下一来源 */ }
   }
+  return null;
 }
 
 // Companion outputs live at fixed repo locations: sibling .css files at the

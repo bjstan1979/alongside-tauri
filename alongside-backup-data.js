@@ -199,10 +199,9 @@ function copyNAS(cfg,record){
   const src=path.join(cfg.localDir,record.name),m=verify(src),dest=path.join(nasDir,record.name);
   if(fs.existsSync(dest)){verify(dest);return record;}
   const temp=path.join(nasDir,'.partial-'+crypto.randomUUID());fs.mkdirSync(temp,{mode:0o700});
-  try{
-    for(const f of m.files){if(f.path.startsWith('images/')&&!fs.existsSync(path.join(temp,'images')))fs.mkdirSync(path.join(temp,'images'),{mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
-    copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);if(fs.existsSync(path.join(temp,'images')))sync(path.join(temp,'images'),true);sync(temp,true);mounted(cfg);fs.renameSync(temp,dest);sync(nasDir,true);prune(nasDir,cfg.owner,true);return record;
-  }catch(e){/* Leave partial data for diagnosis; never clean a now-unmounted NAS path. */throw e;}
+  /* Partial data stays for diagnosis; never clean a now-unmounted NAS path.（原内层 try/catch 为纯重抛，已解包） */
+  for(const f of m.files){if(f.path.startsWith('images/')&&!fs.existsSync(path.join(temp,'images')))fs.mkdirSync(path.join(temp,'images'),{mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
+  copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);if(fs.existsSync(path.join(temp,'images')))sync(path.join(temp,'images'),true);sync(temp,true);mounted(cfg);fs.renameSync(temp,dest);sync(nasDir,true);prune(nasDir,cfg.owner,true);return record;
   }finally{fs.closeSync(fd);}
 }
 function copyNASWin(cfg,record){
@@ -211,10 +210,9 @@ function copyNASWin(cfg,record){
   const src=path.join(cfg.localDir,record.name),m=verify(src),dest=path.join(cfg.nasDir,record.name);
   if(fs.existsSync(dest)){verify(dest);return record;}
   const temp=path.join(cfg.nasDir,'.partial-'+crypto.randomUUID());fs.mkdirSync(temp,{mode:0o700});
-  try{
-    for(const f of m.files){if(f.path.startsWith('images/')&&!fs.existsSync(path.join(temp,'images')))fs.mkdirSync(path.join(temp,'images'),{mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
-    copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);fs.renameSync(temp,dest);prune(cfg.nasDir,cfg.owner,true);return record;
-  }catch(e){/* Partial data stays for diagnosis, mirroring the POSIX path. */throw e;}
+  /* Partial data stays for diagnosis, mirroring the POSIX path.（原内层 try/catch 为纯重抛，已解包） */
+  for(const f of m.files){if(f.path.startsWith('images/')&&!fs.existsSync(path.join(temp,'images')))fs.mkdirSync(path.join(temp,'images'),{mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
+  copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);fs.renameSync(temp,dest);prune(cfg.nasDir,cfg.owner,true);return record;
 }
 function prepare(src,dest){
   const m=verify(src);const target=path.resolve(dest);

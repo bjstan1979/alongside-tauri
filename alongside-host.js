@@ -167,6 +167,8 @@
         set apiFetch(value) {
           apiFetch = value;
         }
+        /* 测试注入口 */
+        // eslint-disable-line no-func-assign
       });
     }
   });
@@ -2625,6 +2627,8 @@
         set readNoteAgreement(value) {
           readNoteAgreement = value;
         }
+        /* 测试注入口 */
+        // eslint-disable-line no-func-assign
       });
     }
   });
@@ -10125,7 +10129,6 @@
               at = b.text.indexOf("\u3014\u56FE\u7247\uFF1A", at + hit.placeholder.length);
             }
           }
-          c.images = c.images;
         }
       }
     } else if (/\.docx$/i.test(name50)) {
@@ -23305,6 +23308,8 @@ ${d.content || ""}` };
         set executeToolCall(value) {
           executeToolCall = value;
         },
+        /* 测试注入口 */
+        // eslint-disable-line no-func-assign
         get handleToolCalls() {
           return handleToolCalls;
         }

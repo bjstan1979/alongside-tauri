@@ -178,7 +178,7 @@ function mdToNoteHTML(md){
           .replace(/^\|/, "").replace(/\|$/, "")
           .split("|").map(c => c.replace(/\u0000/g, "|").trim());
         const headsRow = rows[0];
-        if(!headsRow){ out.push(artWrap("tbl", label, '<table contenteditable="true"><tr><td>—</td></tr></table>')); continue; }   // 全空占位表降级
+        if(!headsRow){ out.push(artWrap("tbl", "表格 · 并肩插入", '<table contenteditable="true"><tr><td>—</td></tr></table>')); continue; }   // 全空占位表降级（ label 是组件分支作用域的变量，裸表格分支不存在——原写法一碰即 ReferenceError）
         const heads = parseRow(headsRow).map((h, i) => h.trim() || "列" + (i + 1));   /* 空表头自动起名：人类友好 */
         let inner = "<tr><th>" + heads.map(inlineMD).join("</th><th>") + "</th></tr>";
         rows.slice(1).forEach(r => {

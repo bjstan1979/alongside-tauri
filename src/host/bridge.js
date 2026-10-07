@@ -113,5 +113,5 @@ export { BRIDGE_URL, apiFetch, bridgeAvailable, bridgeToken, generateImageAtBrid
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
   get BRIDGE_URL(){ return BRIDGE_URL; },
   get apiFetch(){ return apiFetch; },
-  set apiFetch(value){ apiFetch = value; },
+  set apiFetch(value){ apiFetch = value; }, /* 测试注入口 */ // eslint-disable-line no-func-assign
 });

@@ -14,7 +14,7 @@ function memoryDb(){
     CREATE TABLE memories(user TEXT PRIMARY KEY,content TEXT);`);
   return db;
 }
-function harness({ clock = 1_750_000_000_000 } = {}){
+function harness({ clock = 1_750_000_000_000, semantic = null } = {}){
   const db = memoryDb();
   const iso0 = iso;
   db.prepare("INSERT INTO notes(user,note_uid,session,title,content_md,updated_at) VALUES('owner','n-1','s-1','红楼梦人物关系','mindmap 大纲：人物关系谱系。贾宝玉与林黛玉的初见。','" + iso0(clock - 5 * 60000) + "')").run();
@@ -37,7 +37,7 @@ function harness({ clock = 1_750_000_000_000 } = {}){
   handlers.review=async()=>({choices:[{message:{content:'{"decision":"keep"}'}}]});
   let clockRef = { value: clock };
   const mod = installFerment({ db, route: handlers.route, readBody: handlers.readBody, json: handlers.json,
-    generate: (...a) => { let phase=null; try{ phase=JSON.parse(a[1].messages.at(-1).content).phase; }catch{ /* 摘要等非 JSON 调用无 phase */ } return phase==='attribution_check'?handlers.review(...a):handlers.generate(...a); }, connected: (...a) => handlers.connected(...a), search: (...a) => handlers.search(...a),
+    generate: (...a) => { let phase=null; try{ phase=JSON.parse(a[1].messages.at(-1).content).phase; }catch{ /* 摘要等非 JSON 调用无 phase */ } return phase==='attribution_check'?handlers.review(...a):handlers.generate(...a); }, connected: (...a) => handlers.connected(...a), search: (...a) => handlers.search(...a), semantic,
     now: () => clockRef.value, interval: 0, offlineMs: 30 * 60000 });
   const call = async (method, path, { user = 'owner', query = '', body } = {}) => {
     const u = new URL('http://f' + path + (query ? '?' + query : ''));
@@ -318,6 +318,19 @@ test('发酵：记录保留最近20次，运行中与连接状态可读', async 
 });
 
 test('发酵：格式符号可省略，回存真实原文；改词仍拒绝',async()=>{
+test('发酵：嵌入层可用时语义碰撞源用对用户（u 未定义回归）', async () => {
+  const seen=[];
+  const h=harness({semantic:async(u,text)=>{seen.push({u,text});return [{note_title:'旧笔记',note_uid:'n-9',page:1,snippet:'相似片段'}];}});
+  h.db.prepare("UPDATE notes SET content_md=? WHERE note_uid='n-1'").run('关于记忆的笔记正文，足以支撑语义查询。');
+  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:6,model:'m',web:false}});
+  h.clock.value+=31*60000;
+  await h.tick();
+  assert.deepEqual(seen,[{u:'owner',text:'关于记忆的笔记正文，足以支撑语义查询。'}]);
+  const result=await h.call('GET','/api/ferment',{query:'note_uid=n-1'});
+  assert.ok(['generated','review','unknown'].includes(result.runs[0].outcome),'周期应跑完而非崩溃：'+result.runs[0].outcome);
+  h.mod.close();h.db.close();
+});
+
  const h=harness();h.db.prepare("UPDATE notes SET content_md=? WHERE note_uid='n-1'").run('我是**连续的陪伴者**：一起走过四季。');
  let quote='我是连续的陪伴者：一起走过四季。';h.handlers.generate=async()=>({choices:[{message:{content:JSON.stringify({trace:'继续',association:{title:'连续性',body:'一个问题',old_quote:quote}})}}]});
  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();

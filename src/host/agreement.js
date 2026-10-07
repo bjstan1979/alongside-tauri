@@ -168,5 +168,5 @@ export { AGREEMENT_FIELDS, agreementPrompt, readNoteAgreement, renderAgreementPr
 // Opt-in regression instrumentation; no legacy globals are installed in normal pages.
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
   get readNoteAgreement(){ return readNoteAgreement; },
-  set readNoteAgreement(value){ readNoteAgreement = value; },
+  set readNoteAgreement(value){ readNoteAgreement = value; }, /* 测试注入口 */ // eslint-disable-line no-func-assign
 });

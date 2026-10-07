@@ -244,7 +244,7 @@ export async function parseReference(file,options={}){
             at=b.text.indexOf('〔图片：',at+hit.placeholder.length);
           }
         }
-        c.images=c.images;   // 空数组保留：与 zip 契约一致（服务端归一化后统一带 index）
+        /* 空数组保留：与 zip 契约一致（服务端归一化后统一带 index）——上方 c.images=[] 已保证无图章节也带空数组 */
       }
     }
   }

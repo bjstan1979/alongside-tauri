@@ -236,7 +236,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     signals.note_authorship="unknown";
     signals.memory_authorship="agent_summary_not_user_statement";
     /* 语义碰撞源注入：仅嵌入层可用时多一次异步查询，其余路径与原同步时序完全一致 */
-    signals.related=semantic?(await gatherRelated(u,n)).map(r=>({title:r.note_title||'',page:r.page||1,snippet:String(r.snippet||'').slice(0,300)})):[];
+    signals.related=semantic?(await gatherRelated(c.user,n)).map(r=>({title:r.note_title||'',page:r.page||1,snippet:String(r.snippet||'').slice(0,300)})):[];
     const quotes=quotationSources(signals);
     const previous=db.prepare("SELECT title,body FROM note_ferment WHERE user=? AND note_uid=? ORDER BY created_at DESC LIMIT 5").all(c.user,c.note_uid);
     let webExcerpt=null;
