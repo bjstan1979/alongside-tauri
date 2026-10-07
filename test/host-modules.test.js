@@ -58,7 +58,7 @@ const bundleSpecs = [
 // pre-commit 场景下 src 与 bundles 同 commit，HEAD 还是旧包；index 才是
 // "本次提交内容"的真相。提交后 index==HEAD，两种调用方行为一致。
 function committedBytes(relPath) {
-  for (const rev of [':', 'HEAD']) { // ':' 前缀 = index 阶段 0
+  for (const rev of [':0', 'HEAD']) { // ':0:<path>' = index 阶段 0
     try {
       return execFileSync('git', ['show', `${rev}:${relPath}`], { cwd: root, maxBuffer: 1 << 26 });
     } catch { /* 未跟踪则试下一来源 */ }
