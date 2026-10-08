@@ -4,6 +4,7 @@
 /* 收件箱、Antigravity 授权与补全代理、界面偏好、模型配置、笔记级陪伴身份。 */
 const fs = require("fs");
 const path = require("path");
+const { tvlyCommand } = require('./alongside-skills.js');
 module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ROOT }){
 db.exec(`CREATE TABLE IF NOT EXISTS note_inbox(
   id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,text TEXT NOT NULL,
