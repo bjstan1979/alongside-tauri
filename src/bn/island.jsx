@@ -543,6 +543,26 @@ const api = {
     ctx.root.render(React.createElement(EditorIsland, { shell }));
     return shell;
   },
+  /* 生成中锁定（2026-10-08 用户反馈）：agent 回应期间锁正文编辑，防误动中断生成。
+     BN 的 isEditable 只锁 UI 输入，内部 API（applyWorkspaceOps/setEditorHTML 等
+     agent 写回通道）不受影响——锁定与工具写回可安全并存。 */
+  setWorkspaceLocked: (locked, hintText) => {
+    ctx.locked=!!locked;
+    withEditor(e => { try{ e.isEditable=!ctx.locked; }catch(err){ console.error("[BN] isEditable 设置失败:",err.message); } });
+    const host=ctx.host;
+    if(host){
+      host.classList.toggle('workspace-locked',ctx.locked);
+      let hint=host.querySelector('.workspace-lock-hint');
+      if(ctx.locked){
+        if(!hint){ hint=document.createElement('div'); hint.className='workspace-lock-hint'; host.prepend(hint); }
+        hint.textContent=hintText||'';
+      }else if(hint)hint.remove();
+    }
+    return true;
+  },
+  isWorkspaceLocked: () => !!ctx.locked,
+  /* 编辑器实例只读暴露（诊断/回归探针用；调用方不得缓存——重挂后实例更换） */
+  get editor(){ return ctx.editor || null; },
   /* 全量替换：硬重挂编辑器岛（新文档新撤销栈，等价旧内核 resetHistory；主文件 setEditorHTML/切笔记/撤销共用）。
      同步返回 true，落地异步；落地后回调 onReplaced(原始 html) 供主文件更新种子与修订。 */
   setEditorHTML: (html) => {
@@ -1084,7 +1104,7 @@ try{
 }catch(e){}
 
 /* ---- 契约版本与能力探测：宿主可据此降级，方法增删/语义变更须递增 contractVersion 并同步 docs/upgrade-policy.md ---- */
-api.contractVersion = 4;   // v4：+docxExportBlocks / docxExportPages（Word 导出走官方导出器，块结构直转）
+api.contractVersion = 5;   // v5：+setWorkspaceLocked / isWorkspaceLocked（生成中锁正文编辑，2026-10-08 用户反馈）；v4：+docxExportBlocks / docxExportPages
 api.supports = name => typeof api[name] === "function";
 
 /* Word .docx 导出（块结构直转，官方导出器）：宿主传块数组与标题，拿回 Blob。

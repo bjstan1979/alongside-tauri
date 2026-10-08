@@ -252,6 +252,7 @@ export const EN = {
   "单文件": "Single file",
   "单独配置": "Configure separately",
   "历史笔记": "Note history",
+  "陪伴者正在回应，正文暂时锁定，回应结束后自动恢复编辑": "Your companion is responding — the document is temporarily locked and editing resumes when done.",
   "压缩时的思考等级": "Thinking level for compression",
   "高级参数（上下文与压缩）": "Advanced (context & compaction)",
   "上下文窗口（token）": "Context window (tokens)",

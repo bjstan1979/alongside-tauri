@@ -234,7 +234,11 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
             // PM doc 变化：blockId 修正、保存；编辑本身不触发 AI 发言。
             if (tr.docChanged) {
               state.workspaceRevision++;
-              if(!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.generationAbort && !state.generationAbort.signal.aborted){
+              /* 2026-10-08 用户反馈改为锁定策略：generating 期间正文已被
+                 setWorkspaceLocked(true) 锁住（用户编辑进不来），不再中断生成。
+                 本兜底仅在锁定失效（isEditable 设置失败/高层 API 直改）时触发。 */
+              if(!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.generationAbort && !state.generationAbort.signal.aborted
+                 && !window.__alongsidePM?.isWorkspaceLocked?.()){
                 abortGeneration("工作区已变化，停止旧上下文回复");
                 showToast(t("工作区已变化，已停止旧上下文回复"));
               }

@@ -7,6 +7,7 @@ import { state } from './state.js';
 import { dlogErr } from './logging.js';
 import { setChatBody, CHAT_STOPPED_SUFFIX, CHAT_STOPPED_NOTICE } from './chat-markdown.js';
 import {releaseTaskForeground} from './task-session.js';
+import { t } from './i18n.js';
 
 function syncSendButton(){
   const stopping = state.generating && state.generationAbort?.signal.aborted;
@@ -27,6 +28,9 @@ function beginGenerating(){
   readoutAbort();   /* 新一轮开始：打断上一轮尚未播完的尾部，回到半双工 */
   state.generatingWorkspaceEpoch = state.workspaceGeneration;
   state.generationAbort = new AbortController();
+  /* 生成期间锁正文编辑（2026-10-08 用户反馈）：防误动笔记触发旧上下文中断。
+     BN isEditable 只锁 UI 输入，agent 工具写回（applyWorkspaceOps）不受影响。 */
+  try{ window.__alongsidePM?.setWorkspaceLocked?.(true, t("陪伴者正在回应，正文暂时锁定，回应结束后自动恢复编辑")); }catch(e){ dlogErr('generation','正文锁定失败（继续不中断策略）：'+(e?.message||e)); }
   syncSendButton();
 }
 
@@ -74,6 +78,7 @@ function showGenerationStopped(message = null, partial = ""){
 function finishGenerating(){
   releaseTaskForeground();
   state.generating = false;
+  try{ window.__alongsidePM?.setWorkspaceLocked?.(false); }catch(e){ dlogErr('generation','正文解锁失败：'+(e?.message||e)); }
   /* 带同一个 GenerationStopped 命名原因：无 reason 的裸 abort 会让等待方把它当真失败（“继续处理未完成…”toast）而非用户停止 */
   if(state.activeAbort){ try{ const r=new Error("回合已结束"); r.name="GenerationStopped"; state.activeAbort.abort(r); }catch(e){} }
   state.activeAbort = null;

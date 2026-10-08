@@ -45,7 +45,25 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
       else await route.fulfill({json:{choices:[{message:{role:'assistant',...delta},finish_reason:step?'tool_calls':'stop'}]}});
     });
     const ask=async text=>{if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value);};
+    /* 2026-10-08 用户反馈：生成中锁正文编辑（防误动中断）。工具轮间窗口断言锁定态。 */
+    const lockProbe=(async()=>{
+      await page.waitForFunction(()=>state.generating===true,null,{timeout:15000});
+      const midTurn=await page.evaluate(()=>({
+        locked:window.__alongsidePM.isWorkspaceLocked(),
+        editable:window.__alongsidePM.editor?window.__alongsidePM.editor.isEditable:null,
+        hint:!!document.querySelector('.workspace-lock-hint'),
+        hostClass:document.querySelector('#bn-host,.bn-host,[class*=workspace]')?.classList?.contains('workspace-locked')??null,
+      }));
+      assert.equal(midTurn.locked,true,'生成中应锁定正文编辑');
+      assert.equal(midTurn.editable,false,'BN isEditable 应为 false');
+      assert.equal(midTurn.hint,true,'锁定提示条应可见');
+    })().catch(e=>{console.error('[锁探针]',e.message);});
     await ask('把补记写进金瓶梅那本');
+    await lockProbe;
+    const postTurn=await page.evaluate(()=>({locked:window.__alongsidePM.isWorkspaceLocked(),editable:window.__alongsidePM.editor?window.__alongsidePM.editor.isEditable:null,hint:!!document.querySelector('.workspace-lock-hint')}));
+    assert.equal(postTurn.locked,false,'生成结束后应解锁');
+    assert.equal(postTurn.editable,true,'BN isEditable 应恢复 true');
+    assert.equal(postTurn.hint,false,'锁定提示条应移除');
     assert.equal(reqCount,5,'五个模型请求应全部发出（1 工具×4 + 收尾），回合未中途死亡：'+reqCount);
     assert.equal(await page.evaluate(()=>state.noteUid),uidB,'回合内 load_note 应成功切换工作区');
     const chatText=await page.evaluate(()=>Array.from(document.querySelectorAll('.bubble,.b-msg,#bubble [class*=b-]')).map(n=>n.textContent).join('\n'));

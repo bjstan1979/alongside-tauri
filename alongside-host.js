@@ -987,6 +987,7 @@
         "\u5355\u6587\u4EF6": "Single file",
         "\u5355\u72EC\u914D\u7F6E": "Configure separately",
         "\u5386\u53F2\u7B14\u8BB0": "Note history",
+        "\u966A\u4F34\u8005\u6B63\u5728\u56DE\u5E94\uFF0C\u6B63\u6587\u6682\u65F6\u9501\u5B9A\uFF0C\u56DE\u5E94\u7ED3\u675F\u540E\u81EA\u52A8\u6062\u590D\u7F16\u8F91": "Your companion is responding \u2014 the document is temporarily locked and editing resumes when done.",
         "\u538B\u7F29\u65F6\u7684\u601D\u8003\u7B49\u7EA7": "Thinking level for compression",
         "\u9AD8\u7EA7\u53C2\u6570\uFF08\u4E0A\u4E0B\u6587\u4E0E\u538B\u7F29\uFF09": "Advanced (context & compaction)",
         "\u4E0A\u4E0B\u6587\u7A97\u53E3\uFF08token\uFF09": "Context window (tokens)",
@@ -9014,6 +9015,11 @@
     readoutAbort();
     state.generatingWorkspaceEpoch = state.workspaceGeneration;
     state.generationAbort = new AbortController();
+    try {
+      window.__alongsidePM?.setWorkspaceLocked?.(true, t("\u966A\u4F34\u8005\u6B63\u5728\u56DE\u5E94\uFF0C\u6B63\u6587\u6682\u65F6\u9501\u5B9A\uFF0C\u56DE\u5E94\u7ED3\u675F\u540E\u81EA\u52A8\u6062\u590D\u7F16\u8F91"));
+    } catch (e) {
+      dlogErr("generation", "\u6B63\u6587\u9501\u5B9A\u5931\u8D25\uFF08\u7EE7\u7EED\u4E0D\u4E2D\u65AD\u7B56\u7565\uFF09\uFF1A" + (e?.message || e));
+    }
     syncSendButton();
   }
   function isGenerationStopped(err) {
@@ -9056,6 +9062,11 @@
   function finishGenerating() {
     releaseTaskForeground();
     state.generating = false;
+    try {
+      window.__alongsidePM?.setWorkspaceLocked?.(false);
+    } catch (e) {
+      dlogErr("generation", "\u6B63\u6587\u89E3\u9501\u5931\u8D25\uFF1A" + (e?.message || e));
+    }
     if (state.activeAbort) {
       try {
         const r = new Error("\u56DE\u5408\u5DF2\u7ED3\u675F");
@@ -9084,6 +9095,7 @@
       init_logging();
       init_chat_markdown();
       init_task_session();
+      init_i18n();
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get beginGenerating() {
           return beginGenerating;
@@ -29470,7 +29482,7 @@ ${d.content || ""}` };
               onTransaction: (tr) => {
                 if (tr.docChanged) {
                   state.workspaceRevision++;
-                  if (!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.generationAbort && !state.generationAbort.signal.aborted) {
+                  if (!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.generationAbort && !state.generationAbort.signal.aborted && !window.__alongsidePM?.isWorkspaceLocked?.()) {
                     abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
                     showToast(t("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D"));
                   }
