@@ -234,7 +234,9 @@ export async function readReferenceTool(args){
 }
 export async function searchReferencesTool(args){
   const scope=currentScope();const data=await request('/search?'+params({note_uid:scope.noteUid,query:args.query}),{signal:state.generationAbort?.signal});
-  if(!scope.current())throw new Error('工作区已切换。');return {ok:true,summary:'找到 '+data.matches.length+' 处相关段落',...data};
+  if(!scope.current())throw new Error('工作区已切换。');
+  const how=data.semantic?'（语义召回：用词与原文不完全一致，引用前建议 read_reference 核对原句）':'';
+  return {ok:true,summary:'找到 '+data.matches.length+' 处相关段落'+how,...data};
 }
 export function closeReader(){
   readerRequest++;readerController?.abort();readerController=null;clearTimeout(progressTimer);reader?.pdfView?.destroy();reader?.epubView?.destroy();reader=null;

@@ -54,7 +54,7 @@ function validateZipPath(v){
   }
   if(v.length>1024||/^[\/]|[\\\x00-\x1f]|^[a-z][a-z\d+.-]*:/i.test(v)||v.split('/').some(p=>p==='..'))fail('ZIP 插图位置无效。');
 }
-function installReferences({db,route,readBody,json}){
+function installReferences({db,route,readBody,json,semanticReferences=null}){
   db.exec(`CREATE TABLE IF NOT EXISTS reference_assets (
     id TEXT PRIMARY KEY,user TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,
     size INTEGER NOT NULL,original BLOB NOT NULL,document TEXT,created_at TEXT DEFAULT (datetime('now','localtime')));
@@ -218,7 +218,7 @@ function installReferences({db,route,readBody,json}){
       return {dataUrl:await zipImageDataUrl(u8,img.zipPath),alt:img.alt};
     }catch(e){fail('插图读取失败：'+e.message,404);}
   });
-  register('GET','/search',({USER,u})=>{
+  register('GET','/search',async({USER,u})=>{
     const uid=u.searchParams.get('note_uid');scope(USER,uid);
     const query=(u.searchParams.get('query')||'').trim();if(!query||query.length>200)fail('请输入 1 至 200 字的搜索词。');
     const shelf=scope(USER,uid);
@@ -227,6 +227,15 @@ function installReferences({db,route,readBody,json}){
       const at=c.blocks[bi].text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
       if(at>=0){matches.push({id:row.id,title:doc.title,chapter:ci,chapterTitle:c.title,block:bi,text:c.blocks[bi].text.slice(Math.max(0,at-100),at+300)});if(matches.length>=20)return {matches,truncated:true};}
     }}}
+    /* 字面 0 命中时回落语义检索（2026-10-08）：同义改写/语序变化字面必空（实测「马鞭打」
+       在「拿马鞭子打了」原文 0 命中）。semanticReferences 由 embed 模块注入，
+       返回同形状 {id,title,chapter,block,text}+score；失败安静回空不阻塞主路径。 */
+    if(!matches.length&&semanticReferences){
+      try{
+        const semantic=await semanticReferences(USER,query,{bookshelfUid:shelf,limit:8});
+        if(semantic.length)return {matches:semantic,truncated:false,semantic:true};
+      }catch(e){/* 语义失败回空——字面路径已 0 命中，不再额外报错 */}
+    }
     return {matches,truncated:false};
   });
 }

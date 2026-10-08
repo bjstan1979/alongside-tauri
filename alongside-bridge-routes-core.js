@@ -235,7 +235,8 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
     throw e;
   }
 });
-installReferences({db,route,readBody,json});
+const refSemantic={fn:null};   // embed 装配后回填（装配顺序：references 在 embed 之前）
+installReferences({db,route,readBody,json,semanticReferences:(...a)=>refSemantic.fn?refSemantic.fn(...a):[]});
 require('./alongside-links-store.js').installPageLinks({db,route,readBody,json});
 const skills=installSkills({db,route,readBody,json,root:DATA});
 require('./alongside-voice.js').installVoice({route,readBody,json,root:DATA});
@@ -272,6 +273,7 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
   },
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
 const embed=installEmbed({db,route,readBody,json,root:DATA,log});
+refSemantic.fn=embed.semanticReferences;   // 资料语义检索回落（2026-10-08）
 require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),

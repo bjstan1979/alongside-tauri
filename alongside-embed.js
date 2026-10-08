@@ -175,6 +175,126 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     db.exec('ALTER TABLE note_embed_meta ADD COLUMN last_seq INTEGER NOT NULL DEFAULT 0');
   if(!db.prepare('PRAGMA table_info(note_embed_meta)').all().some(c=>c.name==='updated_mark'))
     db.exec("ALTER TABLE note_embed_meta ADD COLUMN updated_mark TEXT NOT NULL DEFAULT ''");
+  /* ---- 参考资料语义索引（2026-10-08）：字面 /search 对同义改写无能为力（实测：
+     金瓶梅搜「马鞭打」0 命中，原文是「拿马鞭子打了二三十下」）。把 shared 参考
+     资料的 document 章节/块也嵌入，0 命中时回落语义。资料 document 静态（导入后
+     不变）：无 stale 双信号，按「未索引/模型不同」判定，大文档分批机会式推进。 ---- */
+  db.exec(`CREATE TABLE IF NOT EXISTS ref_embed_chunks(
+    user TEXT NOT NULL,reference_id TEXT NOT NULL,chapter INTEGER NOT NULL,
+    block INTEGER NOT NULL,ord INTEGER NOT NULL,
+    text TEXT NOT NULL,hash TEXT NOT NULL,vec BLOB,dim INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(user,reference_id,chapter,block,ord));
+    CREATE TABLE IF NOT EXISTS ref_embed_meta(
+    user TEXT NOT NULL,reference_id TEXT NOT NULL,indexed_at INTEGER NOT NULL,
+    model TEXT NOT NULL DEFAULT '',chunks INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT '',PRIMARY KEY(user,reference_id));`);
+  const hasRefAssets=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='reference_assets'").get();
+  /* 单篇资料索引：章节/块展平 → 复用 notes 的分块节奏（CHUNK_TARGET 聚合），
+     按 hash 复用旧向量，整篇替换。参考资料无页概念，坐标直接用章节/块号。 */
+  async function indexReference(user,refId){
+    const row=db.prepare('SELECT document FROM reference_assets WHERE user=? AND id=?').get(user,refId);
+    if(!row||!row.document)bad('资料不存在或无可检索文本。',404);
+    let doc;try{doc=JSON.parse(row.document);}catch{bad('资料文本解析失败。',400);}
+    const units=[];
+    for(let ci=0;ci<(doc.chapters||[]).length;ci++){
+      const blocks=(doc.chapters[ci].blocks||[]);
+      for(let bi=0;bi<blocks.length;bi++){
+        const text=String(blocks[bi].text||'').trim();
+        if(text)units.push({chapter:ci,block:bi,text});
+      }
+    }
+    if(!units.length)return {chunks:0,embedded:0};
+    /* 块聚合到 CHUNK_TARGET 节奏：连续小块合并，超 CHUNK_HARD 切开（与 chunkUnits 一致）。
+       章界强制切新段：跨章合并会污染坐标（chapter/block 归属失真）。 */
+    const chunks=[];let cur=null;
+    const flush=()=>{if(cur&&cur.text.trim())chunks.push({...cur,ord:chunks.length,text:cur.text.trim().slice(0,TEXT_CAP)});cur=null;};
+    for(const u of units){
+      if(cur&&cur.chapter!==u.chapter)flush();
+      if(!cur){cur={...u};}
+      else if(cur.text.length+u.text.length+1>CHUNK_HARD){flush();cur={...u};}
+      else cur.text+=' '+u.text;
+      if(cur.text.length>=CHUNK_TARGET)flush();
+    }
+    flush();
+    for(const c of chunks)c.hash=hashOf(c.text);
+    const old=db.prepare('SELECT hash,vec,dim FROM ref_embed_chunks WHERE user=? AND reference_id=?').all(user,refId);
+    const reuse=new Map();for(const o of old)if(!reuse.has(o.hash)&&o.vec)reuse.set(o.hash,{vec:o.vec,dim:o.dim});
+    const missing=chunks.filter(c=>!reuse.has(c.hash));
+    let vecs=[];
+    if(missing.length){vecs=await client(missing.map(c=>c.text));}
+    const vi={i:0};
+    const vecFor=c=>{const r=reuse.get(c.hash);if(r)return r;const v=vecs[vi.i++];return v?{vec:Buffer.from(v.buffer,v.byteOffset,v.byteLength),dim:v.length}:null;};
+    const ins=db.prepare('INSERT OR IGNORE INTO ref_embed_chunks(user,reference_id,chapter,block,ord,text,hash,vec,dim) VALUES(?,?,?,?,?,?,?,?,?)');
+    db.exec('BEGIN');
+    try{
+      db.prepare('DELETE FROM ref_embed_chunks WHERE user=? AND reference_id=?').run(user,refId);
+      for(const c of chunks){
+        const v=vecFor(c);
+        if(v)ins.run(user,refId,c.chapter,c.block,c.ord,c.text,c.hash,v.vec,v.dim);
+      }
+      db.prepare(`INSERT INTO ref_embed_meta(user,reference_id,indexed_at,model,chunks,error) VALUES(?,?,?,?,?,'')
+        ON CONFLICT(user,reference_id) DO UPDATE SET indexed_at=excluded.indexed_at,model=excluded.model,chunks=excluded.chunks,error=''`)
+        .run(user,refId,now(),cfg.model,chunks.length);
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
+    return {chunks:chunks.length,embedded:vecs.length};
+  }
+  /* 待索引的 shared 资料：书架范围内、从未索引过或模型不同。大文档分批：按
+     estimate 体量升序（小文档先完成，大书后台慢慢补），budget 控单轮批次。 */
+  const staleRefs=(user,limit)=>{
+    if(!hasRefAssets())return [];
+    return db.prepare(`SELECT a.id,a.size FROM reference_assets a
+      JOIN note_references nr ON nr.user=a.user AND nr.reference_id=a.id AND nr.shared=1 AND nr.bookshelf_uid<>''
+      LEFT JOIN ref_embed_meta m ON m.user=a.user AND m.reference_id=a.id
+      WHERE a.user=? AND a.document IS NOT NULL AND (m.indexed_at IS NULL OR m.model<>?)
+      GROUP BY a.id ORDER BY a.size ASC LIMIT ?`).all(user,cfg.model,limit).map(r=>r.id);
+  };
+  let refIndexing=false;
+  async function ensureFreshRefs(user,{budget=2}={}){
+    if(!cfg.enabled||refIndexing)return {indexed:0,failed:0};
+    refIndexing=true;
+    let indexed=0,failed=0;
+    try{
+      for(const refId of staleRefs(user,budget)){
+        try{await indexReference(user,refId);indexed++;}
+        catch(e){failed++;log('[embed] 资料索引失败',refId,e?.message);
+          try{db.prepare('UPDATE ref_embed_meta SET indexed_at=?,error=? WHERE user=? AND reference_id=?').run(now(),String(e?.message||e).slice(0,300),user,refId);}catch{}}
+      }
+    }finally{refIndexing=false;}
+    return {indexed,failed};
+  }
+  /* 参考资料语义检索：同一书架 scope（与 /search 的字面范围一致），返回 /search
+     兼容形状（id/title/chapter/chapterTitle/block/text + score），调用方零改造。 */
+  function searchRefChunks(user,vecs,{bookshelfUid='',limit=8}={}){
+    if(!vecs.length)return [];
+    const rows=db.prepare(`SELECT c.reference_id,c.chapter,c.block,c.text,c.vec,c.dim,
+        a.name AS ref_name
+      FROM ref_embed_chunks c
+      JOIN reference_assets a ON a.user=c.user AND a.id=c.reference_id
+      WHERE c.user=? AND EXISTS(SELECT 1 FROM note_references nr
+        WHERE nr.user=c.user AND nr.reference_id=c.reference_id AND nr.shared=1 AND nr.bookshelf_uid<>''
+        ${bookshelfUid?"AND nr.bookshelf_uid=?":''})`).all(...(bookshelfUid?[user,bookshelfUid]:[user]));
+    const scored=[];
+    for(const r of rows){
+      const v=toVec(r.vec,r.dim);if(!v)continue;
+      let score=0;for(const q of vecs){if(q.length!==v.length)continue;const s=cosine(q,v);if(s>score)score=s;}
+      if(score>=MIN_SCORE)scored.push({id:r.reference_id,title:r.ref_name||'',chapter:r.chapter,
+        chapterTitle:'',block:r.block,text:String(r.text||'').slice(0,300),score:Number(score.toFixed(4))});
+    }
+    scored.sort((a,b)=>b.score-a.score);
+    return scored.slice(0,limit);
+  }
+  /* 给 /search 的回落入口：字面 0 命中时调用。安静降级（失败回空），并顺手
+     触发小步索引让未索引资料逐步就绪。 */
+  const semanticReferences=async(user,q,{bookshelfUid='',limit=8}={})=>{
+    if(!cfg.enabled)return [];
+    try{
+      const vecs=await client([String(q||'').slice(0,800)]);
+      const hits=searchRefChunks(user,vecs,{bookshelfUid,limit});
+      if(!hits.length)ensureFreshRefs(user,{budget:1}).catch(()=>{});
+      return hits;
+    }catch(e){log('[embed] 资料语义检索失败',e?.message);return [];}
+  };
   const hasTables=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='notes'").get();
   const pagesOf=(user,uid)=>{
     const n=db.prepare('SELECT content_json,content_md FROM notes WHERE user=? AND note_uid=?').get(user,uid);
@@ -345,11 +465,11 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     return {enabled:true,results};
   });
   const timer=interval&&cfg.enabled?setInterval(()=>Promise.resolve().then(async()=>{
-    if(indexing)return;
+    if(indexing||refIndexing)return;
     const users=db.prepare('SELECT DISTINCT user FROM notes').all().map(r=>r.user);
-    for(const u of users)await ensureFresh(u,{budget:1});
+    for(const u of users){await ensureFresh(u,{budget:1});await ensureFreshRefs(u,{budget:1});}
   }).catch(e=>log('[embed] 后台索引异常',e?.message)),interval):null;
   timer?.unref?.();
-  return {semantic,ensureFresh,reindex:indexNote,config:()=>({enabled:cfg.enabled,model:cfg.model}),close(){if(timer)clearInterval(timer);}};
+  return {semantic,semanticReferences,ensureFresh,ensureFreshRefs,reindex:indexNote,reindexReference:indexReference,config:()=>({enabled:cfg.enabled,model:cfg.model}),close(){if(timer)clearInterval(timer);}};
 }
 module.exports={installEmbed,resolveConfig,extractUnits,chunkUnits,chunkUnitsFromMd,cosine,blockText};
