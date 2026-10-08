@@ -60,10 +60,10 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     })().catch(e=>{console.error('[锁探针]',e.message);});
     await ask('把补记写进金瓶梅那本');
     await lockProbe;
-    const postTurn=await page.evaluate(()=>({locked:window.__alongsidePM.isWorkspaceLocked(),editable:window.__alongsidePM.editor?window.__alongsidePM.editor.isEditable:null,hint:!!document.querySelector('.workspace-lock-hint')}));
+    const postTurn=await page.evaluate(()=>{const h=document.querySelector('.workspace-lock-hint');return {locked:window.__alongsidePM.isWorkspaceLocked(),editable:window.__alongsidePM.editor?window.__alongsidePM.editor.isEditable:null,hintHidden:!h||h.hidden===true};});
     assert.equal(postTurn.locked,false,'生成结束后应解锁');
     assert.equal(postTurn.editable,true,'BN isEditable 应恢复 true');
-    assert.equal(postTurn.hint,false,'锁定提示条应移除');
+    assert.equal(postTurn.hintHidden,true,'锁定提示条应隐藏（hint 常驻、hidden 切换）');
     assert.equal(reqCount,5,'五个模型请求应全部发出（1 工具×4 + 收尾），回合未中途死亡：'+reqCount);
     assert.equal(await page.evaluate(()=>state.noteUid),uidB,'回合内 load_note 应成功切换工作区');
     const chatText=await page.evaluate(()=>Array.from(document.querySelectorAll('.bubble,.b-msg,#bubble [class*=b-]')).map(n=>n.textContent).join('\n'));

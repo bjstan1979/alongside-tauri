@@ -38,6 +38,7 @@ const ctx = {
 /* 播种/替换落地完成：记录撤销基线并唤醒所有 settle() 等待者 */
 function markSettled(){
   ctx.settled = true;
+  try{ ctx.lastDocJson=JSON.stringify(ctx.editor.document); }catch{}
   undoBaseline = historyDepths() || { done: 0, undone: 0 };
   const waiters = ctx.settleWaiters.splice(0);
   waiters.forEach(r => { try{ r(true); }catch(e){} });
@@ -538,6 +539,12 @@ const api = {
     ctx.pendingDocument = seedDocument || null;
     ctx.settled = false;
     ctx.root = createRoot(host);
+    /* 锁定提示条在挂载期预创建（host 的**后续兄弟**——React root 容器内手动子节点
+       会被 reconcile 清掉，2026-10-08 controls 实测）。setWorkspaceLocked 只 toggle
+       hidden/textContent，同步路径零 DOM 增删。 */
+    const lockHint=document.createElement('div');
+    lockHint.className='workspace-lock-hint'; lockHint.hidden=true;
+    host.after(lockHint);
     const shell = makeShell();
     ctx.shell = shell;
     ctx.root.render(React.createElement(EditorIsland, { shell }));
@@ -552,11 +559,11 @@ const api = {
     const host=ctx.host;
     if(host){
       host.classList.toggle('workspace-locked',ctx.locked);
-      let hint=host.querySelector('.workspace-lock-hint');
-      if(ctx.locked){
-        if(!hint){ hint=document.createElement('div'); hint.className='workspace-lock-hint'; host.prepend(hint); }
-        hint.textContent=hintText||'';
-      }else if(hint)hint.remove();
+      /* 提示条在挂载期预创建（createPMEditor），这里只 toggle hidden/textContent——
+         beginGenerating 同步路径零 DOM 增删（antigravity 回归 beautify 场景教训：
+         锁路径抢注入型测试的"第一次 createElement"会改变异常传播、消息翻倍）。 */
+      const hint=host.nextElementSibling&&host.nextElementSibling.classList.contains('workspace-lock-hint')?host.nextElementSibling:null;
+      if(hint){ hint.hidden=!locked; if(locked)hint.textContent=hintText||''; }
     }
     return true;
   },
@@ -1891,6 +1898,15 @@ function EditorIsland({ shell }){
       if(ctx.focusOn) setTimeout(refreshFocusDecorations, 30);
       /* 播种/挂载期间的变更不外发：主文件的保存/停顿观察只关心用户与工具的真实修改 */
       if(!ctx.settled) return;
+      /* 内容等值守卫（2026-10-08）：isEditable 切换（生成锁定/解锁）会让 BN/PM 发出
+         docChanged=true 的空 transaction（尾段扩展重算），内容实际未变——不过滤会让
+         主文件把它计为用户编辑（revision++，workspaceScope 失效→工具续跑被拒，
+         toolctx 回归实锚）并在生成中误触旧中断兜底。序列化对比，相同即丢弃。 */
+      try{
+        const docJson=JSON.stringify(editor.document);
+        if(ctx.lastDocJson===docJson) return;
+        ctx.lastDocJson=docJson;
+      }catch(e){ /* 序列化失败不阻断主路径 */ }
       /* 兼容旧签名 (tr, newState)：主文件回调读 state.doc 等 PM 字段 */
       try{ ctx.callbacks.onTransaction?.({ docChanged: true, getMeta: () => null }, viewOf(editor) ? viewOf(editor).state : undefined); }catch(e){ console.error("[BN] onTransaction 回调失败: " + (e && (e.message || e)) + " @ " + (e && e.stack && String(e.stack).split("\n")[1] || "")); }
     },

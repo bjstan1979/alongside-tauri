@@ -38,7 +38,15 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'antigravity');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'old-api-key');
     await page.evaluate(()=>{
       const original=document.createElement;
-      document.createElement=function(...args){document.createElement=original;throw new Error('fixture beautify UI failure');};
+      /* 2026-10-08 锁定语义：beginGenerating 的 isEditable 切换会让 PM 内部 renderHTML
+         先消耗一次 createElement（重绘可编辑属性）——wrapper 需跳过编辑器域调用，
+         只对 host 层（聊天/工具栏）的 DOM 创建抛错，保持「beautify UI 失败」的测试意图。 */
+      document.createElement=function(...args){
+        const stack=new Error().stack;
+        if(/alongside-pm\.js|BlockNote|ProseMirror/.test(stack))return original.apply(this,args);
+        document.createElement=original;
+        throw new Error('fixture beautify UI failure');
+      };
       document.querySelector('#beautifyBtn').click();
     });
     await page.waitForFunction(()=>!state.generating&&!bSend.disabled&&state.activeTurn===null&&state.activeRequest===null);
