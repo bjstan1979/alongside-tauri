@@ -988,6 +988,21 @@
         "\u5355\u72EC\u914D\u7F6E": "Configure separately",
         "\u5386\u53F2\u7B14\u8BB0": "Note history",
         "\u538B\u7F29\u65F6\u7684\u601D\u8003\u7B49\u7EA7": "Thinking level for compression",
+        "\u9AD8\u7EA7\u53C2\u6570\uFF08\u4E0A\u4E0B\u6587\u4E0E\u538B\u7F29\uFF09": "Advanced (context & compaction)",
+        "\u4E0A\u4E0B\u6587\u7A97\u53E3\uFF08token\uFF09": "Context window (tokens)",
+        "\u6A21\u578B\u80FD\u4E00\u6B21\u8BFB\u5165\u7684 token \u4E0A\u9650\u3002\u63A5\u672C\u5730\u5C0F\u7A97\u53E3\u6A21\u578B\uFF08\u5982 8K/32K\uFF09\u5FC5\u987B\u5982\u5B9E\u8C03\u5C0F\uFF0C\u5426\u5219\u957F\u5BF9\u8BDD\u4F1A\u88AB\u670D\u52A1\u5546\u62D2\u7EDD\uFF1B\u7559\u7A7A\u6309 1M \u4F30\u7B97\u3002": "The maximum tokens the model can read in one request. When connecting a local model with a small window (e.g. 8K/32K) this must be set honestly, otherwise long conversations will be rejected by the provider; leave empty to estimate with 1M.",
+        "\u5355\u6B21\u56DE\u590D\u4E0A\u9650\uFF08token\uFF09": "Max reply tokens",
+        "\u6A21\u578B\u5355\u6B21\u56DE\u590D\u7684\u6700\u5927\u8F93\u51FA\u91CF\uFF0C\u540C\u65F6\u8BA1\u5165\u4E0A\u4E0B\u6587\u9884\u7B97\u9884\u7559\uFF1B\u672C\u5730\u6A21\u578B\u8BF7\u6309\u5176\u771F\u5B9E\u8F93\u51FA\u80FD\u529B\u586B\u5199\u3002": "The maximum output per reply, also reserved from the context budget; for local models set this to their real output capability.",
+        "\u538B\u7F29\u89E6\u53D1\u9608\u503C\uFF08\u5360\u7A97\u53E3\u6BD4\u4F8B\uFF09": "Compaction trigger (share of budget)",
+        "\u5BF9\u8BDD\u4F30\u7B97 token \u8FBE\u5230\u9884\u7B97\u7684\u8FD9\u4E2A\u6BD4\u4F8B\u65F6\u5F00\u59CB\u6574\u7406\u9605\u8BFB\u8BB0\u5FC6\u3002\u8C03\u4F4E\u66F4\u65E9\u538B\u7F29\uFF08\u66F4\u4FDD\u5B88\uFF09\uFF0C\u8C03\u9AD8\u66F4\u665A\u538B\u7F29\uFF1B\u672C\u5730\u5C0F\u7A97\u53E3\u6A21\u578B\u5EFA\u8BAE 0.7\u20130.8\u3002": "Reading-memory organization starts once estimated tokens reach this share of the budget. Lower values compact earlier (more conservative), higher values later; 0.7\u20130.8 is recommended for small local windows.",
+        "\u5355\u6B21\u538B\u7F29\u62BD\u53D6\u4E0A\u9650\uFF08token\uFF09": "Per-compaction budget (tokens)",
+        "\u4E00\u6B21\u6574\u7406\u6700\u591A\u62BD\u53D6\u7684\u5386\u53F2\u4F30\u7B97\u91CF\uFF0C\u63A7\u5236\u538B\u7F29\u6A21\u578B\u5355\u6B21\u5DE5\u4F5C\u91CF\uFF1B\u672C\u5730\u5C0F\u6A21\u578B\u53EF\u8C03\u4F4E\u4EE5\u51CF\u5C11\u5355\u6B21\u538B\u529B\u3002": "The maximum estimated history drawn into one compaction round, bounding the summarizer's workload; lower it for small local models.",
+        "\u7A97\u53E3=\u6A21\u578B\u5355\u6B21\u53EF\u8BFB\u4E0A\u9650\uFF08\u672C\u5730\u5C0F\u7A97\u53E3\u5FC5\u987B\u5982\u5B9E\u8C03\u5C0F\uFF09\uFF1B\u56DE\u590D\u4E0A\u9650=\u5355\u6B21\u6700\u5927\u8F93\u51FA\u5E76\u8BA1\u5165\u9884\u7B97\uFF1B\u538B\u7F29\u9608\u503C=\u4F30\u7B97\u91CF\u8FBE\u9884\u7B97\u6BD4\u4F8B\u5373\u6574\u7406\uFF08\u672C\u5730\u5EFA\u8BAE 0.7\u20130.8\uFF09\uFF1B\u538B\u7F29\u4E0A\u9650=\u5355\u6B21\u62BD\u53D6\u7684\u5386\u53F2\u91CF\u3002": "Window = what the model can read per request (set honestly for small local models); reply cap = max output per turn, also reserved from budget; compaction trigger = organize once estimated tokens reach this share of budget (0.7\u20130.8 for local); compaction cap = history drawn per round.",
+        "\u8FD9\u4E9B\u53C2\u6570\u968F\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\uFF0C\u5BF9\u804A\u5929\u4E0E\u540E\u53F0\u4EFB\u52A1\u540C\u65F6\u751F\u6548\uFF1B\u7559\u7A7A\u4F7F\u7528\u9ED8\u8BA4\u503C\u3002": "These settings are saved with the current account and apply to both chat and background tasks; leave empty for defaults.",
+        "\u9ED8\u8BA4 1000000": "default 1000000",
+        "\u9ED8\u8BA4 16384": "default 16384",
+        "\u9ED8\u8BA4 0.9": "default 0.9",
+        "\u9ED8\u8BA4 100000": "default 100000",
         "\u538B\u7F29\u6A21\u578B": "Compression model",
         "\u538B\u7F29\u6A21\u578B ID\uFF08\u5FC5\u586B\uFF09": "Compression model ID (required)",
         "\u538B\u7F29\u6A21\u578B\u63A5\u5165\u65B9\u5F0F": "Compression model connection",
@@ -21116,9 +21131,11 @@ ${md2}
         }
         return out;
       }
-      function plan(messages, tools, maxOutput, window2 = WINDOW, maxMessages = MAX_MESSAGES) {
+      function plan(messages, tools, maxOutput, window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio = 0.9, budget_ = 1e5) {
+        const r = Number.isFinite(Number(ratio)) && Number(ratio) >= 0.5 && Number(ratio) <= 0.95 ? Number(ratio) : 0.9;
+        const cap = Number.isFinite(Number(budget_)) && Number(budget_) >= 2e4 && Number(budget_) <= 5e5 ? Number(budget_) : 1e5;
         const units = groups(messages), users = messages.map((m, i) => m.role === "user" && !m._context ? i : -1).filter((i) => i >= 0);
-        const limit2 = budget(maxOutput, window2), pressure = estimate(wireMessages2(messages)) + estimate(tools) > limit2 * 0.9;
+        const limit2 = budget(maxOutput, window2), pressure = estimate(wireMessages2(messages)) + estimate(tools) > limit2 * r;
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
         const countPressure = messages.length > softMessages;
         if (!pressure && !countPressure) return null;
@@ -21135,7 +21152,7 @@ ${md2}
           const size = estimate(g.map((i) => messages[i]));
           selected.push(...g);
           cost += size;
-          if (cost >= 1e5) break;
+          if (cost >= cap) break;
         }
         if (!selected.length && (pressure || countPressure)) {
           const g = units.find((g2) => messages[g2[0]].tool_calls?.length && g2[0] !== latestTool);
@@ -21255,7 +21272,7 @@ ${md2}
         groups(input);
         return input;
       }
-      async function compact2({ messages, tools = [], maxOutput, window: window2 = WINDOW, maxMessages = MAX_MESSAGES, archive, summarize, ensure = () => {
+      async function compact2({ messages, tools = [], maxOutput, window: window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio, budget: budgetCap, archive, summarize, ensure = () => {
       }, onProgress = () => {
       }, onSummaryError = () => {
       }, maxCalls = 12, mode = "segments" }) {
@@ -21263,7 +21280,7 @@ ${md2}
         let current5 = messages.slice(), changed = false, calls = 0, callBudget = Math.max(0, maxCalls);
         for (; ; ) {
           ensure();
-          const indices = plan(current5, tools, maxOutput, window2, maxMessages);
+          const indices = plan(current5, tools, maxOutput, window2, maxMessages, ratio, budgetCap);
           if (!indices) return { messages: current5, changed, calls };
           const selected = indices.map((i) => current5[i]), chunks = mode === "session" ? [null] : summaryChunks(selected), summaries = [];
           callBudget += chunks.length + 2;
@@ -23375,6 +23392,8 @@ ${d.content || ""}` };
             mode: "segments",
             maxOutput: Number(c.max_tokens) || 16384,
             ...Number.isFinite(Number(c.contextWindow)) && Number(c.contextWindow) > 0 ? { window: Number(c.contextWindow) } : {},
+            ...Number.isFinite(Number(c.compactAtRatio)) ? { ratio: Number(c.compactAtRatio) } : {},
+            ...Number.isFinite(Number(c.compactBudget)) ? { budget: Number(c.compactBudget) } : {},
             ...client,
             maxCalls: remainingSummaries,
             summarize: async (input, settings3) => {
@@ -28997,6 +29016,7 @@ ${d.content || ""}` };
         $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
         $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
         $("#cfgThinking").value = modelThinkingParams(c).reasoning_effort || "";
+        for (const [id, key] of [["ContextWindow", "contextWindow"], ["MaxTokens", "max_tokens"], ["CompactAtRatio", "compactAtRatio"], ["CompactBudget", "compactBudget"]]) $("#cfg" + id).value = c[key] ?? "";
         const compression = c.compression || {};
         $("#cfgSummaryMode").value = compression.enabled ? "custom" : "inherit";
         $("#cfgSummaryProvider").value = compression.provider === "antigravity" ? "antigravity" : "openai";
@@ -29056,7 +29076,11 @@ ${d.content || ""}` };
           model: google ? selected : $("#cfgModel").value.trim(),
           openaiModel: $("#cfgModel").value.trim(),
           antigravityModel: selected || previous.antigravityModel || "",
-          reasoning_effort: $("#cfgThinking").value
+          reasoning_effort: $("#cfgThinking").value,
+          contextWindow: $("#cfgContextWindow").value === "" ? void 0 : Number($("#cfgContextWindow").value),
+          max_tokens: $("#cfgMaxTokens").value === "" ? void 0 : Number($("#cfgMaxTokens").value),
+          compactAtRatio: $("#cfgCompactAtRatio").value === "" ? void 0 : Number($("#cfgCompactAtRatio").value),
+          compactBudget: $("#cfgCompactBudget").value === "" ? void 0 : Number($("#cfgCompactBudget").value)
         });
         showSettingsView("home");
         state.noModelTold = false;

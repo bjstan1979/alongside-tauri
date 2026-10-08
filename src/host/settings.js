@@ -280,6 +280,7 @@ export function bindSettings(){
       $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
       $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
       $("#cfgThinking").value = modelThinkingParams(c).reasoning_effort || "";
+      for(const [id,key] of [['ContextWindow','contextWindow'],['MaxTokens','max_tokens'],['CompactAtRatio','compactAtRatio'],['CompactBudget','compactBudget']])$('#cfg'+id).value = c[key] ?? '';
       const compression=c.compression||{};
       $('#cfgSummaryMode').value=compression.enabled?'custom':'inherit';
       $('#cfgSummaryProvider').value=compression.provider==='antigravity'?'antigravity':'openai';
@@ -314,6 +315,10 @@ export function bindSettings(){
       model: google ? selected : $("#cfgModel").value.trim(),
       openaiModel: $("#cfgModel").value.trim(), antigravityModel: selected || previous.antigravityModel || "",
       reasoning_effort: $("#cfgThinking").value,
+      contextWindow: $('#cfgContextWindow').value === '' ? undefined : Number($('#cfgContextWindow').value),
+      max_tokens: $('#cfgMaxTokens').value === '' ? undefined : Number($('#cfgMaxTokens').value),
+      compactAtRatio: $('#cfgCompactAtRatio').value === '' ? undefined : Number($('#cfgCompactAtRatio').value),
+      compactBudget: $('#cfgCompactBudget').value === '' ? undefined : Number($('#cfgCompactBudget').value),
     });
     showSettingsView("home");
     state.noModelTold = false;   // 配置变更后允许再次完整提醒

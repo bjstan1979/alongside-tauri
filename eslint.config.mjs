@@ -86,7 +86,7 @@ export default [
   },
   {
     // 这三个单测是 ESM（Node 22 语法检测自动识别）；本仓 test 目录其余仍是 CJS
-    files: ['test/advanced-blocks.test.js', 'test/diagram-theme.test.js', 'test/persistence-core.test.js', 'test/block-id-hint.test.js'],
+    files: ['test/advanced-blocks.test.js', 'test/diagram-theme.test.js', 'test/persistence-core.test.js', 'test/block-id-hint.test.js', 'test/context-params.test.js'],
     languageOptions: { sourceType: 'module' },
   },
 ];

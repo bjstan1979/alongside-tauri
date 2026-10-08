@@ -38,9 +38,15 @@ function groups(messages){
     out.push(indices);
   }return out;
 }
-function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES){
+function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio=0.9,budget_=100000){
+  /* 压缩阈值与单次预算可配（2026-10-08，本地小窗口模型诉求）：ratio=触发压力线（估算
+     token 达预算的百分比即开始整理，调低更早压缩、调高更贴近窗口上限）；budget_=单次
+     整理最多抽取的估算 token（防一次拆走过长历史、摘要模型应接不暇）。非法值静默回
+     默认——配置错误不能让聊天不可用。 */
+  const r=Number.isFinite(Number(ratio))&&Number(ratio)>=0.5&&Number(ratio)<=0.95?Number(ratio):0.9;
+  const cap=Number.isFinite(Number(budget_))&&Number(budget_)>=20000&&Number(budget_)<=500000?Number(budget_):100000;
   const units=groups(messages),users=messages.map((m,i)=>m.role==='user'&&!m._context?i:-1).filter(i=>i>=0);
-  const limit=budget(maxOutput,window),pressure=estimate(wireMessages(messages))+estimate(tools)>limit*.9;
+  const limit=budget(maxOutput,window),pressure=estimate(wireMessages(messages))+estimate(tools)>limit*r;
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
   const countPressure=messages.length>softMessages;
   if(!pressure&&!countPressure)return null;
@@ -57,7 +63,7 @@ function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES){
     if(!eligible)continue;
     const size=estimate(g.map(i=>messages[i]));
     selected.push(...g);cost+=size;
-    if(cost>=100000)break;
+    if(cost>=cap)break;
   }
   // A single oversize old tool group can be summarized in textual chunks while
   // the archive retains the entire protocol group. Never split the live protocol.
@@ -155,11 +161,11 @@ function sessionSummaryInput(messages,indices,concise=false){
   // In particular, an existing session may already exceed our estimate at upgrade.
   return input;
 }
-async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments'}){
+async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments'}){
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
   let current=messages.slice(),changed=false,calls=0,callBudget=Math.max(0,maxCalls);
   for(;;){
-    ensure();const indices=plan(current,tools,maxOutput,window,maxMessages);if(!indices)return {messages:current,changed,calls};
+    ensure();const indices=plan(current,tools,maxOutput,window,maxMessages,ratio,budgetCap);if(!indices)return {messages:current,changed,calls};
     const selected=indices.map(i=>current[i]),chunks=mode==='session'?[null]:summaryChunks(selected),summaries=[];
     /* 调用上限按本轮实际段数自适应：大 backlog（如 2700+ 条会话首轮整理）分段数远超
        默认 maxCalls，固定上限会让每轮都撞"达到调用上限"且 backlog 永远压不完

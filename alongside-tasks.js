@@ -224,7 +224,13 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       for(;;){
         ensure();
         if(!cp.pending&&!cp.final){
-        const reduced=await compact({messages,mode:'segments',tools:availableTools(t),maxOutput:t.max_output_tokens,ensure,
+        /* 本地小窗口模型同样影响后台任务：压缩参数从用户模型配置透传（与聊天侧同源），
+           缺省时沿用默认 1M/0.9/100000——配置读不到或非法时 compact 内部也会静默回默认。 */
+        const taskCfg=(()=>{try{return JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(t.user)?.config||'{}');}catch{return {};}})();
+        const reduced=await compact({messages,mode:'segments',tools:availableTools(t),maxOutput:t.max_output_tokens,
+          ...(Number.isFinite(Number(taskCfg.contextWindow))&&Number(taskCfg.contextWindow)>0?{window:Number(taskCfg.contextWindow)}:{}),
+          ...(Number.isFinite(Number(taskCfg.compactAtRatio))?{ratio:Number(taskCfg.compactAtRatio)}:{}),
+          ...(Number.isFinite(Number(taskCfg.compactBudget))?{budget:Number(taskCfg.compactBudget)}:{}),ensure,
           archive:async selected=>contextStore.archive(t.user,t.execution_mode==='wake'?(snap.note.bookshelf_uid||t.note_uid):t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,selected),
           onSummaryError:details=>log('context-summary',JSON.stringify(details)),
           summarize:async (input,{maxTokens=SUMMARY_TOKENS}={})=>{
