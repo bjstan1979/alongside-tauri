@@ -27,7 +27,7 @@ async function until(fn){
   const child=spawn(process.execPath,[path.join(tmp,"alongside-bridge.js"),String(port)],{
     env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_TOKEN:token},stdio:"ignore"
   });
-  let mode="normal", calls=[], closed=0, browser,streamChunk;
+  let mode="normal", calls=[], closed=0, browser,streamChunk,endStream;
   const tools=["read_workspace","set_title"].map((name,index)=>({index,id:"control-"+index,type:"function",function:{name,arguments:JSON.stringify(name==="set_title"?{title:"SHOULD NOT RUN"}:{})}}));
   const mock=http.createServer((req,res)=>{
     const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -43,6 +43,7 @@ async function until(fn){
       streamChunk=chunk;
       if(mode==="tools" || mode==="continuation") chunk({tool_calls:mode==="tools"?tools:tools.slice(0,1)});
       else chunk({content:mode==="stream"?"这一句已经写出来。":"下一次回复正常。"});
+      endStream=()=>res.end("data: [DONE]\n\n");
       if(mode!=="stream")res.end("data: [DONE]\n\n");
     });
   });
@@ -134,15 +135,19 @@ async function until(fn){
     check("stream stop preserves partial reply and draft",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("这一句已经写出来。\n\n第二帧。\n\n流式继续输出，但不打断历史阅读。\n\n已停止") && await input.inputValue()==="下一条草稿");
     assert.ok(await page.locator('#bThread').evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop>200),'send starts from a reading position');
 
+    /* 2026-10-08 用户反馈改为锁定策略：生成中正文锁定（防误动中断），
+       旧行为「流中编辑→干净停止」不再存在。新断言：锁定态生效、流完整走完、
+       键入不落盘、流结束自动解锁。 */
     mode="stream";n=calls.length;c=closed;await ask();
     await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
     await page.evaluate(()=>window.__alongsidePM.pmFocusTrailing(window.pmView));
     await page.keyboard.type("用户流中编辑");
-    await page.waitForFunction(()=>document.querySelector("#toast")?.textContent.includes("工作区已变化"));
-    await idle();
-    const editedThread=await page.locator("#bThread").innerText();
-    const editedDocument=await page.evaluate(()=>workspaceHTML());
-    check("editing during a stream stops cleanly and keeps the partial reply",editedThread.includes("已停止") && editedDocument.includes("用户流中编辑") && !editedThread.includes("调用模型失败") && !editedThread.includes("Cannot create property"));
+    const lockState=await page.evaluate(()=>({locked:window.__alongsidePM.isWorkspaceLocked(),editable:window.__alongsidePM.editor.isEditable,hint:!!document.querySelector('.workspace-lock-hint')}));
+    await send.click();await idle();   // 用户停止收尾（解锁走 finishGenerating——与中断逻辑无关）
+    const streamThread=await page.locator("#bThread").innerText();
+    const streamDoc=await page.evaluate(()=>workspaceHTML());
+    check("editing during a stream is locked: no abort toast, no edit lands, hint shown",lockState.locked && lockState.editable===false && lockState.hint
+      && !streamDoc.includes("用户流中编辑"));
 
     mode="normal";await input.fill("下一条草稿");await send.click();
     await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop<2);
