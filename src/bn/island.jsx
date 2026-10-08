@@ -15,6 +15,7 @@ import "@blocknote/mantine/style.css";
 import * as AIProtocol from "./ai-protocol.js";
 import { alongsideSchema, getAlongsideSlashMenuItems, blockSourceText } from "./advanced-blocks.js";
 import { exportBlocksToDocxBlob, exportPagesToDocxBlob } from "./docx-export.js";
+import { similarIdHint } from "./block-id-hint.js";
 
 /* ---------- 兼容层状态 ---------- */
 const ctx = {
@@ -851,7 +852,11 @@ const api = {
     };
     const findBlock = (id, i, what) => {
       const b = doc().find(x => x.id === String(id));
-      if(!b) throw new Error("第 " + (i+1) + " 条" + what + "找不到目标块（id=" + id + "）。这个 id 来自历史消息（可能是已删除页面上的块，或审阅模式下被撤销提案的预览 id），重试同一个 id 必然再次失败；先 read_workspace 取当前页的权威块 id 再操作");
+      if(!b){
+        const e = new Error("第 " + (i+1) + " 条" + what + "找不到目标块（id=" + id + "）。这个 id 来自历史消息（可能是已删除页面上的块，或审阅模式下被撤销提案的预览 id），重试同一个 id 必然再次失败；先 read_workspace 取当前页的权威块 id 再操作");
+        e.wrongBlockId = id;   // catch 层有全文档，用它做相似 id 匹配
+        throw e;
+      }
       return b;
     };
     const mdBlocks = async (md, i, kind) => {
@@ -1002,6 +1007,10 @@ const api = {
     }catch(e){
       restore();              // 原子性：失败时工作区回到操作前
       ensureAnchorBadges();
+      /* 相似 id 提示：错误 id 与真实块仅差 1-2 字符时，直接给出正确 id + 逐字符复制指引，
+         把模型纠错从"自行重读快照"压缩为"当轮一次成功"（2026-10-08 Windows 现场 4 连败的教训）。 */
+      const hint = e && e.wrongBlockId ? similarIdHint(e.wrongBlockId, editor.document) : "";
+      if(hint) return hint + ((e && e.message) || String(e));
       /* 自愈支持：错误里内嵌当前块索引（id + 开头文字），模型不用等下一轮刷新快照
          就能拿到正确 id 立即重试——用户的一次请求因此能当轮完成 */
       const idx = editor.document.slice(0, 12)
@@ -1213,7 +1222,7 @@ window.__alongsideBN = {
   delete_block: (args = {}) => withEditor(editor => {
     const { id } = args;
     const b = editor.document.find(x => x.id === id);
-    if(!b) return { ok: false, error: "找不到块: " + id };
+    if(!b) return { ok: false, error: similarIdHint(id, editor.document) + "找不到块: " + id };
     editor.removeBlocks([b]);
     return { ok: true };
   }, { ok: false, error: "编辑器未初始化" }),
@@ -1224,12 +1233,12 @@ window.__alongsideBN = {
     const { id, position = {} } = args;
     const doc = editor.document;
     const b = doc.find(x => x.id === id);
-    if(!b) return { ok: false, error: "找不到块: " + id };
+    if(!b) return { ok: false, error: similarIdHint(id, doc) + "找不到块: " + id };
     const targetId = position.before || position.after;
     if(!targetId) return { ok: false, error: "position.before/after 必填一个" };
     if(targetId === id) return { ok: false, error: "移动起点和终点相同" };
     const dest = doc.find(x => x.id === targetId);
-    if(!dest) return { ok: false, error: "找不到目标块: " + targetId };
+    if(!dest) return { ok: false, error: similarIdHint(targetId, doc) + "找不到目标块: " + targetId };
     const origId = b.id;
     editor.removeBlocks([b]);
     const destNow = editor.document.find(x => x.id === targetId);
