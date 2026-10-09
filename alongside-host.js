@@ -26100,6 +26100,7 @@ ${d.content || ""}` };
     if (state.restoringRevision) return Promise.resolve("\u4FDD\u5B58\u6682\u505C\uFF1A\u6B63\u5728\u6062\u590D\u5386\u53F2\u7248\u672C\u3002");
     if (state.persistenceBlocked) return Promise.resolve("\u4FDD\u5B58\u5931\u8D25\uFF1A" + state.persistenceBlocked);
     if (state.workspaceConflict) return Promise.resolve("\u4FDD\u5B58\u51B2\u7A81\uFF1A\u8BF7\u5148\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u4FDD\u7559\u672C\u5730\u8349\u7A3F\u6216\u4F7F\u7528\u6570\u636E\u5E93\u7248\u672C\u3002");
+    const proposalToConfirm = activeProposal || null;
     if (!state.noteUid) state.noteUid = createNoteUid();
     const saveHtml = workspaceHTML();
     if (/⊞ 图表 \(|◆ Mermaid Diagram/.test(saveHtml)) {
@@ -26130,6 +26131,13 @@ ${d.content || ""}` };
     const next = saveChain.then(run, run).finally(() => {
       savePending = Math.max(0, savePending - 1);
     });
+    if (proposalToConfirm) {
+      saveChain = next.catch(() => {
+      });
+      return next.then(() => {
+        if (activeProposal === proposalToConfirm) confirmProposal("autosave_kept", { skipSave: true });
+      });
+    }
     saveChain = next.catch(() => {
     });
     return next;
@@ -26593,14 +26601,14 @@ ${d.content || ""}` };
     await toolSaveNote(null, true);
     showToast("\u5DF2\u5E94\u7528\u5E76\u80A9\u7684\u4FEE\u6539");
   }
-  function confirmProposal(reason) {
+  function confirmProposal(reason, { skipSave } = {}) {
     const p = activeProposal;
     if (!p) return;
     activeProposal = null;
     setEditGuard(null);
     hideProposalBar();
     clearTimeout(p.timer);
-    const keptReason = reason === "timeout" ? "\uFF08\u63D0\u6848\u8D85\u65F6\u4FDD\u7559\uFF09" : reason === "applied_by_new" ? "\uFF08\u88AB\u65B0\u4FEE\u6539\u66FF\u4EE3\u65F6\u4FDD\u7559\uFF09" : reason === "superseded" ? "\uFF08\u5168\u91CF\u66FF\u6362\u524D\u4FDD\u7559\uFF09" : "";
+    const keptReason = reason === "timeout" ? "\uFF08\u63D0\u6848\u8D85\u65F6\u4FDD\u7559\uFF09" : reason === "applied_by_new" ? "\uFF08\u88AB\u65B0\u4FEE\u6539\u66FF\u4EE3\u65F6\u4FDD\u7559\uFF09" : reason === "superseded" ? "\uFF08\u5168\u91CF\u66FF\u6362\u524D\u4FDD\u7559\uFF09" : reason === "autosave_kept" ? "\uFF08\u9884\u89C8\u671F\u95F4\u4F60\u7EE7\u7EED\u7F16\u8F91\uFF0C\u81EA\u52A8\u4FDD\u5B58\u524D\u5148\u5165\u8D26\uFF09" : "";
     const recorded = writeRevision({
       origin: "agent",
       tool_name: p.tool || "edit_workspace",
@@ -26609,7 +26617,8 @@ ${d.content || ""}` };
       request_id: p.requestId
     });
     if (reason === "timeout") showToast("\u4FEE\u6539\u63D0\u6848\u8D85\u65F6\u672A\u5904\u7406\uFF0C\u5DF2\u4FDD\u6301\u5F53\u524D\u5185\u5BB9\uFF0C\u5E76\u6309\u5E76\u80A9\u4FEE\u6539\u8BB0\u5165\u6765\u8DEF");
-    saveAll();
+    if (reason === "autosave_kept") showToast("\u9884\u89C8\u671F\u95F4\u4F60\u7EE7\u7EED\u7F16\u8F91\uFF0C\u5E76\u80A9\u7684\u4FEE\u6539\u5DF2\u6309\u5E76\u80A9\u6539\u52A8\u8BB0\u5165\u6765\u8DEF\u5E76\u4FDD\u5B58");
+    if (!skipSave) saveAll();
     return recorded;
   }
   async function undoProposal() {
@@ -26737,6 +26746,7 @@ ${d.content || ""}` };
         const act = el("button", "br-revert", "\u8FD8\u539F\u6B64\u6BB5");
         act.type = "button";
         act.addEventListener("click", async () => {
+          if (state3.get(entry.id)) return;
           act.disabled = true;
           try {
             const ok = await revertEntry(p, kind, entry);
@@ -26748,6 +26758,7 @@ ${d.content || ""}` };
               saveAll();
               updateWatch();
               if (reverted === total) hint.textContent = "\u5168\u90E8\u6BB5\u843D\u5DF2\u8FD8\u539F\uFF1A\u53EF\u7528\u63D0\u6848\u6761\u300C\u64A4\u9500\u300D\u6574\u4F53\u6536\u56DE\uFF0C\u6216\u300C\u5E94\u7528\u300D\u5165\u8D26\uFF08\u65E0\u53D8\u5316\u65F6\u4E0D\u4F1A\u4EA7\u751F\u591A\u4F59\u4FEE\u8BA2\uFF09\u3002";
+              return;
             }
           } finally {
             act.disabled = false;

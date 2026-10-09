@@ -264,6 +264,8 @@ function saveAll(){
   const scope = workspaceScope.capture();
   dbSaveTimer = setTimeout(() => {
     if(!scope.current() || saveStatus.phase === 'conflict') return;
+    /* 防抖窗口内新提案可能出现（edit_workspace 插入即清过一次 timer，但窗口尾巴仍可能
+       落入提案态）：隐式确认逻辑在 toolSaveNote 内统一处理，这里无需重复判断。 */
     toolSaveNote(null, true).then(result => {
       if(/^保存冲突/.test(result)){
         showToast(t("自动保存冲突：另一窗口已更新，请刷新处理"));
@@ -421,6 +423,17 @@ function toolSaveNote(_ignoredTitle, silent){
   if(state.restoringRevision) return Promise.resolve("保存暂停：正在恢复历史版本。");
   if(state.persistenceBlocked) return Promise.resolve('保存失败：' + state.persistenceBlocked);
   if(state.workspaceConflict) return Promise.resolve('保存冲突：请先在对话中选择保留本地草稿或使用数据库版本。');
+  /* 提案预览期（2026-10-09 agency-leak 修复）：未审阅的预览不得在无入账的情况下成为
+     数据库版本。保存路径遇到存活提案：先落库（可能建笔记），保存链完成后隐式确认
+     （confirmProposal 按 origin:"agent" 记入来路，见 confirmProposal 契约注释）。
+     顺序很关键：若先入账后保存，新笔记首次保存时修订会因「笔记不存在」被 404 拒收
+     （防孤儿账目），agent 的改动依旧无账。
+     —— 防抖自动保存（用户预览期续编点燃）原先直接落库：关页后账本永不写入、
+        撤销随页面消失，agent 的文字被误归为用户手改（agency leak）。
+     —— agent 显式 save_note 在 tools.js 已拦截为「暂存待审」，不走这里。
+     —— 关页 beacon（flushBeforeUnload）仍直接拒存：卸载路径不隐式确认，
+        预览去留交还给「应用/撤销/超时」的决定。 */
+  const proposalToConfirm = activeProposal || null;
   if(!state.noteUid) state.noteUid = createNoteUid();
   const saveHtml = workspaceHTML();
   /* 图表块损坏拦截："⊞ 图表 (" 与 "◆ Mermaid Diagram" 是 React 部件的界面文案，
@@ -445,6 +458,14 @@ function toolSaveNote(_ignoredTitle, silent){
   const run = () => performSaveNote(snapshot, silent);
   savePending++;
   const next = saveChain.then(run, run).finally(() => { savePending = Math.max(0, savePending - 1); });
+  /* 保存落地后补隐式确认（账本在笔记入库之后写入，避免 404 防孤儿拒收）。
+     只确认「仍是同一个提案」：期间用户可能已应用/撤销/超时（activeProposal 已变）。 */
+  if(proposalToConfirm){
+    saveChain = next.catch(() => {});
+    return next.then(() => {
+      if(activeProposal === proposalToConfirm) confirmProposal("autosave_kept", { skipSave:true });
+    });
+  }
   saveChain = next.catch(() => {});
   return next;
 }

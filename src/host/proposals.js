@@ -178,7 +178,7 @@ async function applyProposal(){
   showToast("已应用并肩的修改");
 }
 
-function confirmProposal(reason){
+function confirmProposal(reason, { skipSave } = {}){
   const p = activeProposal;
   if(!p) return;
   activeProposal = null;
@@ -190,14 +190,17 @@ function confirmProposal(reason){
      agent's text a manual user change. */
   const keptReason = reason === "timeout" ? "（提案超时保留）"
     : reason === "applied_by_new" ? "（被新修改替代时保留）"
-    : reason === "superseded" ? "（全量替换前保留）" : "";
+    : reason === "superseded" ? "（全量替换前保留）"
+    : reason === "autosave_kept" ? "（预览期间你继续编辑，自动保存前先入账）" : "";
   /* OCR：台账用真实来源工具名，不再硬编码 edit_workspace——否则 insert_image/
      insert_audio 的提案应用后会记成一条不属于它的 edit_workspace 修订。 */
   const recorded = writeRevision({ origin: "agent", tool_name: p.tool || "edit_workspace",
     summary: String(p.summary || "应用修改").split("\n")[0].slice(0, 110) + keptReason,
     turn_id: p.turnId, request_id: p.requestId });
   if(reason === "timeout") showToast("修改提案超时未处理，已保持当前内容，并按并肩修改记入来路");
-  saveAll();
+  if(reason === "autosave_kept") showToast("预览期间你继续编辑，并肩的修改已按并肩改动记入来路并保存");
+  /* toolSaveNote 路径传 skipSave：刚落库过，再 saveAll 会多出一次内容相同的空版本 */
+  if(!skipSave) saveAll();
   return recorded;
 }
 
@@ -302,6 +305,9 @@ function openBlockReview(p){
       const act = el("button", "br-revert", "还原此段");
       act.type = "button";
       act.addEventListener("click", async () => {
+        /* 同一块只允许还原一次（2026-10-09 次生修复）：重复点击曾让「改」重复
+           reverted++（提前触发「全部已还原」）、「删」把同块再次插回正文造成重复。 */
+        if(state.get(entry.id)) return;
         act.disabled = true;
         try{
           const ok = await revertEntry(p, kind, entry);
@@ -312,6 +318,7 @@ function openBlockReview(p){
             row.classList.add("br-done");
             saveAll(); updateWatch();
             if(reverted === total) hint.textContent = "全部段落已还原：可用提案条「撤销」整体收回，或「应用」入账（无变化时不会产生多余修订）。";
+            return;   // 已还原的按钮保持禁用，不再进入 finally 重新启用
           }
         }finally{ act.disabled = false; }
       });
