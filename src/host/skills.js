@@ -81,7 +81,7 @@ export async function loadSkillLibrary(runtime){
     }
     const empty=el('p','materials-help',d.skills.length?t('没有匹配的技能。'):t('此环境还没有技能。将技能文件夹放入下方目录，再刷新即可。'));empty.hidden=!!d.skills.length;
     search.addEventListener('input',()=>{let count=0;for(const r of rows){r.card.hidden=!r.text.includes(search.value.trim().toLowerCase());if(!r.card.hidden)count++;}empty.hidden=!!count;});
-    const skillListDetails=el('details','skill-section');skillListDetails.open=true;skillListDetails.append(el('summary','',t('可用技能（'+d.skills.length+'）')),list,empty);form.append(skillListDetails);
+    const skillListDetails=el('details','skill-section');skillListDetails.open=true;skillListDetails.append(el('summary','',t('可用技能')+'（'+d.skills.length+'）'),list,empty);form.append(skillListDetails);
     const save=el('button','revision-action',t('保存技能设置'));save.type='submit';save.id='skillSave';
     form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('',{note_uid:uid,enabled:[...enabled],runtime:d.runtime,policy:policy.value,expected_version:d.config.version});if(current()){showToast(t('这位陪伴者的技能设置已保存'));await loadSkillLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
     form.insertBefore(save,skillListDetails);box.append(form);

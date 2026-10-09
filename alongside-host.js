@@ -1011,6 +1011,8 @@
         "\u539F\u538B\u7F29\u6A21\u578B\u4E0D\u5728\u5F53\u524D\u8D26\u53F7\u7684\u53EF\u7528\u5217\u8868\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002": "The previous compression model isn\u2019t in this account\u2019s available list; choose again.",
         "\u53C2\u8003\u8D44\u6599\u9605\u8BFB\u533A": "Reference reading area",
         "\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177": "Discovered local tools",
+        "\u53EF\u7528\u6280\u80FD": "Available skills",
+        "\u5DF2\u914D\u7F6E\u547D\u4EE4": "Configured commands",
         "\u53D1\u9001": "Send",
         "\u53D6\u6D88": "Cancel",
         "\u53D6\u6D88\u6388\u6743": "Revoke authorization",
@@ -20280,7 +20282,7 @@
       });
       const skillListDetails = el("details", "skill-section");
       skillListDetails.open = true;
-      skillListDetails.append(el("summary", "", t("\u53EF\u7528\u6280\u80FD\uFF08" + d.skills.length + "\uFF09")), list2, empty);
+      skillListDetails.append(el("summary", "", t("\u53EF\u7528\u6280\u80FD") + "\uFF08" + d.skills.length + "\uFF09"), list2, empty);
       form.append(skillListDetails);
       const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E"));
       save2.type = "submit";
@@ -21730,7 +21732,7 @@ ${md2}
       });
       actions.append(save2, add);
       const configuredDetails = el("details", "skill-section");
-      configuredDetails.append(el("summary", "", t("\u5DF2\u914D\u7F6E\u547D\u4EE4\uFF08" + items.length + "\uFF09")), list2);
+      configuredDetails.append(el("summary", "", t("\u5DF2\u914D\u7F6E\u547D\u4EE4") + "\uFF08" + items.length + "\uFF09"), list2);
       form.append(actions, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u8BBE\u7F6E\u7A0B\u5E8F\u8DEF\u5F84\u5E76\u4E0D\u9650\u5236\u5B83\u7684\u5B50\u547D\u4EE4\uFF1B\u81EA\u52A8\u6267\u884C\u9002\u7528\u4E8E\u4F60\u4FE1\u4EFB\u7684\u5DE5\u5177\u3002")), configuredDetails);
       draw();
       form.addEventListener("submit", async (e) => {
@@ -21767,7 +21769,7 @@ ${md2}
           }));
         }
         const discovered = el("details", "skill-section");
-        discovered.append(el("summary", "", t("\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177\uFF08" + d.templates.length + "\uFF09")), templates);
+        discovered.append(el("summary", "", t("\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177") + "\uFF08" + d.templates.length + "\uFF09"), templates);
         box.append(discovered);
       }
       if (d.portable_cli) box.append(el("p", "materials-help", "\u628A CLI \u7684\u5B8C\u6574\u6587\u4EF6\u5939\u653E\u5230 " + d.portable_cli + "\uFF0C\u518D\u5237\u65B0\u3002\u6DFB\u52A0\u5E76\u4FDD\u5B58\u540E\u53EF\u7528\uFF1Bportable:cli/ \u76F8\u5BF9\u8DEF\u5F84\u968F\u4FBF\u643A\u76EE\u5F55\u79FB\u52A8\uFF0C\u65E0\u9700\u4FEE\u6539\u76D8\u7B26\u3002"));

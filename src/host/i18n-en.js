@@ -276,6 +276,8 @@ export const EN = {
   "原压缩模型不在当前账号的可用列表，请重新选择。": "The previous compression model isn’t in this account’s available list; choose again.",
   "参考资料阅读区": "Reference reading area",
   "发现的本机工具": "Discovered local tools",
+  "可用技能": "Available skills",
+  "已配置命令": "Configured commands",
   "发送": "Send",
   "取消": "Cancel",
   "取消授权": "Revoke authorization",
