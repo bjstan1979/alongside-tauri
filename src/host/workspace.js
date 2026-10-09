@@ -6,6 +6,7 @@ import { $, bWatch, selBtn, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { dlogErr, dlogRes } from './logging.js';
 import { activeProposal, confirmProposal } from './proposals.js';
+import { can } from './permissions.js';
 import { flushPendingUserRevision, loadAgentReadSeq, refreshRevisionSeq, writeRevision } from './revisions.js';
 import { clearSelectionRange, hideRef } from './selection.js';
 import { setSession, syncSessionPointer } from './sessions.js';
@@ -81,16 +82,15 @@ function noteHTML(note){ return note.content_md ? mdToNoteHTMLSafe(note.content_
    同 version 的 beacon 与它竞速；最新可见稿由本地信封在下次启动时安全恢复。 */
 function flushBeforeUnload(){
   try{
-    if(!window.pmView || state.systemReplacing || state.switchingWorkspace) return false;
-    // A pending preview has no accepted ledger identity. Do not turn it into a
-    // database version while the page is tearing down and the proposal is lost.
-    if(activeProposal) return false;
+    /* 关页信标闸收敛（2026-10-09 permissions.js）：
+       前置三拒（pmView 缺失/系统替换窗口/切笔记窗口）与提案拒存同判；
+       localStorage 落盘后的四拒（冲突相位/持久化封锁/恢复窗口/在途保存）合并判定。
+       副作用顺序（clearTimeout → persist）与原实现一致。 */
+    if(!can('flush_unload',{hasPmView:!!window.pmView,systemReplacing:state.systemReplacing,switchingWorkspace:state.switchingWorkspace,activeProposal:!!activeProposal}).ok) return false;
     clearTimeout(dbSaveTimer);
     const html = workspaceHTML();
     persistCurrentWorkspace(html);
-    if(saveStatus.phase === 'conflict' || state.persistenceBlocked) return false;
-    if(state.restoringRevision) return false;
-    if(savePending > 0) return false;
+    if(!can('flush_unload',{hasPmView:!!window.pmView,systemReplacing:false,switchingWorkspace:false,activeProposal:false,saveConflictPhase:saveStatus.phase==='conflict',persistenceBlocked:state.persistenceBlocked,restoringRevision:state.restoringRevision,savePending}).ok) return false;
     if(!state.noteUid) state.noteUid = createNoteUid();
     const payload = JSON.stringify({
       note_uid: state.noteUid,
@@ -420,9 +420,9 @@ async function performSaveNote(snapshot, silent){
 
 /* 每次入队捕获完整可见快照，避免切换后再读 PM 而把新内容写进旧笔记。 */
 function toolSaveNote(_ignoredTitle, silent){
-  if(state.restoringRevision) return Promise.resolve("保存暂停：正在恢复历史版本。");
-  if(state.persistenceBlocked) return Promise.resolve('保存失败：' + state.persistenceBlocked);
-  if(state.workspaceConflict) return Promise.resolve('保存冲突：请先在对话中选择保留本地草稿或使用数据库版本。');
+  /* 保存入口闸收敛（2026-10-09 permissions.js）：条件与文案与原实现逐字一致 */
+  const gate=can('save',{restoringRevision:state.restoringRevision,persistenceBlocked:state.persistenceBlocked,workspaceConflict:state.workspaceConflict});
+  if(!gate.ok) return Promise.resolve(gate.message);
   /* 提案预览期（2026-10-09 agency-leak 修复）：未审阅的预览不得在无入账的情况下成为
      数据库版本。保存路径遇到存活提案：先落库（可能建笔记），保存链完成后隐式确认
      （confirmProposal 按 origin:"agent" 记入来路，见 confirmProposal 契约注释）。

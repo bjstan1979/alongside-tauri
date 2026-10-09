@@ -23779,6 +23779,44 @@ ${d.content || ""}` };
     }
   });
 
+  // src/host/permissions.js
+  function can(op, s) {
+    switch (op) {
+      /* toolSaveNote 入口三闸（原 workspace.js，文案逐字保留） */
+      case "save":
+        if (s.restoringRevision) return { ok: false, message: "\u4FDD\u5B58\u6682\u505C\uFF1A\u6B63\u5728\u6062\u590D\u5386\u53F2\u7248\u672C\u3002" };
+        if (s.persistenceBlocked) return { ok: false, message: "\u4FDD\u5B58\u5931\u8D25\uFF1A" + s.persistenceBlocked };
+        if (s.workspaceConflict) return { ok: false, message: "\u4FDD\u5B58\u51B2\u7A81\uFF1A\u8BF7\u5148\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u4FDD\u7559\u672C\u5730\u8349\u7A3F\u6216\u4F7F\u7528\u6570\u636E\u5E93\u7248\u672C\u3002" };
+        return { ok: true };
+      /* flushBeforeUnload（关页 beacon）前置闸（原 workspace.js）——提案存活时
+         beacon 拒存（卸载路径不做隐式确认，见 a0599f1 注释） */
+      case "flush_unload":
+        if (!s.hasPmView || s.systemReplacing || s.switchingWorkspace) return { ok: false, skip: true };
+        if (s.activeProposal) return { ok: false, skip: true };
+        if (s.saveConflictPhase || s.persistenceBlocked) return { ok: false, skip: true };
+        if (s.restoringRevision) return { ok: false, skip: true };
+        if (s.savePending > 0) return { ok: false, skip: true };
+        return { ok: true };
+      /* send() 入口（原 chat.js：busy/翻页 toast，空稿/生成中静默） */
+      case "send":
+        if (s.contextActionBusy) return { ok: false, toastKey: "\u6B63\u5728\u66F4\u65B0\u5BF9\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002" };
+        if (s.turningPage) return { ok: false, toastKey: "\u6B63\u5728\u7FFB\u9875\uFF0C\u7A0D\u540E\u518D\u53D1\u9001\u3002" };
+        return { ok: true };
+      /* 生成期非遥控编辑的旧兜底中断（原 boot.js onTransaction）——只在锁失效时触发 */
+      case "abort_stale_on_edit":
+        if (s.remote || s.toolExecuting || s.systemReplacing) return { ok: false };
+        if (!s.generating || !s.hasGenerationAbort || s.generationAbortAborted) return { ok: false };
+        if (s.workspaceLocked) return { ok: false };
+        return { ok: true };
+      default:
+        return { ok: true };
+    }
+  }
+  var init_permissions = __esm({
+    "src/host/permissions.js"() {
+    }
+  });
+
   // src/host/chat.js
   async function aiRespond(userText, quote, options = {}) {
     dlogReq("aiRespond", "\u8FDB\u5165 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "\u6709" : "\u65E0"));
@@ -23907,12 +23945,9 @@ ${d.content || ""}` };
     if (reply.body) addAIMsg({ body: reply.body, meta: { kind: "response" } });
   }
   async function send(options = {}) {
-    if (state.contextActionBusy) {
-      showToast(t("\u6B63\u5728\u66F4\u65B0\u5BF9\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002"));
-      return;
-    }
-    if (state.turningPage) {
-      showToast(t("\u6B63\u5728\u7FFB\u9875\uFF0C\u7A0D\u540E\u518D\u53D1\u9001\u3002"));
+    const gate = can("send", { contextActionBusy: state.contextActionBusy, turningPage: state.turningPage });
+    if (!gate.ok) {
+      showToast(t(gate.toastKey));
       return;
     }
     const draft = bInput.value;
@@ -24016,6 +24051,7 @@ ${d.content || ""}` };
       init_tool_runner();
       init_chat_markdown();
       init_reasoning();
+      init_permissions();
       init_chat_scroll();
       init_task_session();
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
@@ -25766,14 +25802,11 @@ ${d.content || ""}` };
   }
   function flushBeforeUnload() {
     try {
-      if (!window.pmView || state.systemReplacing || state.switchingWorkspace) return false;
-      if (activeProposal) return false;
+      if (!can("flush_unload", { hasPmView: !!window.pmView, systemReplacing: state.systemReplacing, switchingWorkspace: state.switchingWorkspace, activeProposal: !!activeProposal }).ok) return false;
       clearTimeout(dbSaveTimer);
       const html = workspaceHTML();
       persistCurrentWorkspace(html);
-      if (saveStatus.phase === "conflict" || state.persistenceBlocked) return false;
-      if (state.restoringRevision) return false;
-      if (savePending > 0) return false;
+      if (!can("flush_unload", { hasPmView: !!window.pmView, systemReplacing: false, switchingWorkspace: false, activeProposal: false, saveConflictPhase: saveStatus.phase === "conflict", persistenceBlocked: state.persistenceBlocked, restoringRevision: state.restoringRevision, savePending }).ok) return false;
       if (!state.noteUid) state.noteUid = createNoteUid();
       const payload = JSON.stringify({
         note_uid: state.noteUid,
@@ -26097,9 +26130,8 @@ ${d.content || ""}` };
     }
   }
   function toolSaveNote(_ignoredTitle, silent) {
-    if (state.restoringRevision) return Promise.resolve("\u4FDD\u5B58\u6682\u505C\uFF1A\u6B63\u5728\u6062\u590D\u5386\u53F2\u7248\u672C\u3002");
-    if (state.persistenceBlocked) return Promise.resolve("\u4FDD\u5B58\u5931\u8D25\uFF1A" + state.persistenceBlocked);
-    if (state.workspaceConflict) return Promise.resolve("\u4FDD\u5B58\u51B2\u7A81\uFF1A\u8BF7\u5148\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u4FDD\u7559\u672C\u5730\u8349\u7A3F\u6216\u4F7F\u7528\u6570\u636E\u5E93\u7248\u672C\u3002");
+    const gate = can("save", { restoringRevision: state.restoringRevision, persistenceBlocked: state.persistenceBlocked, workspaceConflict: state.workspaceConflict });
+    if (!gate.ok) return Promise.resolve(gate.message);
     const proposalToConfirm = activeProposal || null;
     if (!state.noteUid) state.noteUid = createNoteUid();
     const saveHtml = workspaceHTML();
@@ -26189,6 +26221,7 @@ ${d.content || ""}` };
       init_i18n();
       init_logging();
       init_proposals();
+      init_permissions();
       init_revisions();
       init_selection();
       init_sessions();
@@ -29493,9 +29526,20 @@ ${d.content || ""}` };
               onTransaction: (tr) => {
                 if (tr.docChanged) {
                   state.workspaceRevision++;
-                  if (!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.generationAbort && !state.generationAbort.signal.aborted && !window.__alongsidePM?.isWorkspaceLocked?.()) {
-                    abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
-                    showToast(t("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D"));
+                  {
+                    const g = {
+                      remote: !!tr.getMeta("alongside-remote"),
+                      toolExecuting: state.toolExecuting,
+                      systemReplacing: state.systemReplacing,
+                      generating: state.generating,
+                      hasGenerationAbort: !!state.generationAbort,
+                      generationAbortAborted: !!(state.generationAbort && state.generationAbort.signal.aborted),
+                      workspaceLocked: !!window.__alongsidePM?.isWorkspaceLocked?.()
+                    };
+                    if (!(g.remote || g.toolExecuting || g.systemReplacing || !g.generating || !g.hasGenerationAbort || g.generationAbortAborted || g.workspaceLocked)) {
+                      abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
+                      showToast(t("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D"));
+                    }
                   }
                   window.__alongsidePM.ensurePMBlockIds(window.pmView);
                   let editSnapshot;

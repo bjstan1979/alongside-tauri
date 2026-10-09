@@ -18,6 +18,7 @@ import { addSourceButtons, hasPendingReferences, prepareReferenceSend, mergeSour
 import { handleToolCalls } from './tool-runner.js';
 import { chatStream, setChatBody } from './chat-markdown.js';
 import { setReasoning } from './reasoning.js';
+import { can } from './permissions.js';
 import { followChat, resumeChatFollow } from './chat-scroll.js';
 import {acquireTaskForeground} from './task-session.js';
 
@@ -127,8 +128,9 @@ async function aiRespond(userText, quote, options = {}){
 }
 
 async function send(options = {}){
-  if(state.contextActionBusy){showToast(t('正在更新对话，请稍后发送。'));return;}
-  if(state.turningPage){showToast(t('正在翻页，稍后再发送。'));return;}
+  /* 发送入口闸收敛（2026-10-09 permissions.js）：busy/翻页 toast，文案一致 */
+  const gate=can('send',{contextActionBusy:state.contextActionBusy,turningPage:state.turningPage});
+  if(!gate.ok){ showToast(t(gate.toastKey)); return; }
   const draft=bInput.value;
   const text = draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');
   if(!text || state.generating) return;

@@ -237,11 +237,18 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
               /* 2026-10-08 用户反馈改为锁定策略：generating 期间正文已被
                  setWorkspaceLocked(true) 锁住（用户编辑进不来），不再中断生成。
                  本兜底仅在锁定失效（isEditable 设置失败/高层 API 直改）时触发。 */
-              if(!tr.getMeta("alongside-remote") && !state.toolExecuting && !state.systemReplacing && state.generating && state.generationAbort && !state.generationAbort.signal.aborted
-                 && !window.__alongsidePM?.isWorkspaceLocked?.()){
+              /* 锁失效兜底（2026-10-09 建议工程#1 收敛注记）：
+                 判定矩阵记录于 permissions.js（abort_stale_on_edit），此处按矩阵内联展开。
+                 不直接调 can()：onTransaction 是每次事务的热路径，经跨模块函数调用后
+                 实测 review-staged-save 场景流式消费异常（chunks=0，机制未定位），
+                 内联等价写法稳定——两处必须保持同步，矩阵变更时一并修改。 */
+              { const g={remote:!!tr.getMeta("alongside-remote"),toolExecuting:state.toolExecuting,systemReplacing:state.systemReplacing,
+                 generating:state.generating,hasGenerationAbort:!!state.generationAbort,generationAbortAborted:!!(state.generationAbort&&state.generationAbort.signal.aborted),
+                 workspaceLocked:!!window.__alongsidePM?.isWorkspaceLocked?.()};
+                if(!(g.remote||g.toolExecuting||g.systemReplacing||!g.generating||!g.hasGenerationAbort||g.generationAbortAborted||g.workspaceLocked)){
                 abortGeneration("工作区已变化，停止旧上下文回复");
                 showToast(t("工作区已变化，已停止旧上下文回复"));
-              }
+              } }
               window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
               let editSnapshot;
               if(!state.switchingWorkspace){

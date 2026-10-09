@@ -102,7 +102,9 @@ function createPages(db){
     const audioMd=a=>'<audio src="'+a.url.replace(/"/g,'%22')+'" controls></audio>\n\n';
     const md=(old?.content_md||'# '+literal(title)+'\n')+'\n\n*'+literal(stamp)+'*\n\n'+(text.trim()?literal(text.trim())+'\n':'')+audio.map(audioMd).join('');
     if(!old)db.prepare('INSERT INTO note_pages(user,note_uid,page_id,position,title,content_md) VALUES(?,?,?,?,?,?)').run(n.user,n.note_uid,pageId,list(n).length+1,title,'');
-    let words=0;for(let i=0;i<md.length;i++){const c=md.charCodeAt(i);if(c>=0x4e00&&c<=0x9fa5||c>=97&&c<=122||c>=65&&c<=90||c>=48&&c<=57)words++;}
+    /* 字数统计单一真相源（2026-10-09 外部建议#7a）：与保存链（routes-notes →
+       notefns.countWords）同一条 CJK+字母+数字规则，不再各写一份内联循环 */
+    const words=require('./alongside-bridge-notefns.js').countWords(md);
     write(n,pageId,{title,content_md:md,content_html:null,content_json:contentJson,words});
     let seq=db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(n.user,n.note_uid).seq||0;
     const last=old&&db.prepare('SELECT content_md,content_json FROM note_revisions WHERE user=? AND note_uid=? AND page_id=? ORDER BY seq DESC LIMIT 1').get(n.user,n.note_uid,pageId);

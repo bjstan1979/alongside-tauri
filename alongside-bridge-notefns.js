@@ -4,7 +4,19 @@
 /* 笔记删除（含修订/约定/页/任务/上下文级联）与字数统计。
    deleteNote 依赖 tasks（活动任务检查）；经 getTasks() 延迟解引用，
    与主文件装配顺序解耦（请求期才调用，时序与拆分前一致）。 */
-module.exports = function createNoteFns({ db, log, getTasks }){
+/* 字数统计：线性扫描代替 match 巨型数组（长文每次保存都调用）。
+   语义与原正则 [\u4e00-\u9fa5a-zA-Z0-9] 逐字符一致（含代理对不计）。
+   提到模块层（2026-10-09 建议工程#7a）：与 alongside-pages.appendWake 共用同一实现，
+   工厂返回引用同一函数（旧调用方 install({...}).countWords 不变）。 */
+function countWords(s){
+  let n = 0;
+  for(let i = 0; i < s.length; i++){
+    const c = s.charCodeAt(i);
+    if((c >= 0x4e00 && c <= 0x9fa5) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57)) n++;
+  }
+  return n;
+}
+const createNoteFns=({ db, log, getTasks })=>{
 /* 笔记删除（DELETE /api/notes 与兼容路由 POST /api/notes/delete 共用）。
    USER 必须由调用方显式传入：本函数在模块作用域，看不到请求回调内的 let USER。 */
 function deleteNote(USER, { note_uid, id }){
@@ -28,15 +40,8 @@ function deleteNote(USER, { note_uid, id }){
   return { status: 200, body: { ok: true } };
 }
 
-/* 字数统计：线性扫描代替 match 巨型数组（长文每次保存都调用）。
-   语义与原正则 [\u4e00-\u9fa5a-zA-Z0-9] 逐字符一致（含代理对不计）。 */
-function countWords(s){
-  let n = 0;
-  for(let i = 0; i < s.length; i++){
-    const c = s.charCodeAt(i);
-    if((c >= 0x4e00 && c <= 0x9fa5) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57)) n++;
-  }
-  return n;
-}
+
   return { deleteNote, countWords };
 };
+module.exports=createNoteFns;
+module.exports.countWords=countWords;
