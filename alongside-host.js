@@ -2106,8 +2106,8 @@
   function track(beforeUpdate = false) {
     const top = bThread.scrollTop;
     const max = bThread.scrollHeight - bThread.clientHeight;
-    if (top < lastTop - 1) following = false;
-    else if (top > lastTop && (beforeUpdate ? lastMax : max) - top <= 8) following = true;
+    if (max - top <= 8 || beforeUpdate && lastMax - top <= 8) following = true;
+    else if (top < lastTop - 1) following = false;
     lastTop = top;
     lastMax = max;
   }
@@ -2159,10 +2159,12 @@
     refreshCursor();
   }
   function followChat() {
-    track(true);
+    const max = bThread.scrollHeight - bThread.clientHeight;
+    if (max - bThread.scrollTop <= 8 || lastMax - bThread.scrollTop <= 8) following = true;
     if (!following) return;
     bThread.scrollTop = bThread.scrollHeight;
     lastTop = bThread.scrollTop;
+    lastMax = bThread.scrollHeight - bThread.clientHeight;
   }
   function resumeChatFollow() {
     following = true;
@@ -20157,7 +20159,7 @@
     return { ok: true, ...out };
   }
   function runCard(r, uid, current5) {
-    const card = el("section", "skill-card"), title = el("h4", "", names()[r.status] || r.status), output = el("pre", "skill-output"), voice = el("div");
+    const card = el("details", "skill-card run-card"), title = el("summary", "", names()[r.status] || r.status), output = el("pre", "skill-output"), voice = el("div");
     card.append(title, el("p", "hint", (r.source_kind === "command" ? t("\u547D\u4EE4\u5DE5\u5177") + " \xB7 " : t("\u6280\u80FD") + " \xB7 ") + r.skill_id + " \xB7 " + new Date(r.created_at).toLocaleString()));
     card.append(el("pre", "skill-output", JSON.stringify({ program: r.command.program, args: r.command.args, cwd: r.command.cwd, timeout_ms: r.command.timeout_ms, ...r.command.shell_env ? { shell_env: t("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883") } : {}, ...r.command.stdin ? { stdin: r.command.stdin } : {} }, null, 2)));
     const controls = el("div", "skill-actions");
@@ -20276,7 +20278,10 @@
         }
         empty.hidden = !!count;
       });
-      form.append(list2, empty);
+      const skillListDetails = el("details", "skill-section");
+      skillListDetails.open = true;
+      skillListDetails.append(el("summary", "", t("\u53EF\u7528\u6280\u80FD\uFF08" + d.skills.length + "\uFF09")), list2, empty);
+      form.append(skillListDetails);
       const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E"));
       save2.type = "submit";
       save2.id = "skillSave";
@@ -20296,14 +20301,16 @@
           save2.disabled = false;
         }
       });
-      form.insertBefore(save2, list2);
+      form.insertBefore(save2, skillListDetails);
       box.append(form);
       const locations = el("details", "skill-card");
       locations.append(el("summary", "", t("\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55")), el("p", "materials-help", t("\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002")), el("pre", "skill-output", t("\u6280\u80FD\uFF08\u6309\u4F18\u5148\u987A\u5E8F\uFF09") + "\uFF1A\n" + (d.skill_roots || [d.skill_root]).join("\n") + (d.portable_cli ? "\n" + t("\u4FBF\u643A CLI") + "\uFF1A" + d.portable_cli : "") + "\n" + t("\u5DE5\u4F5C\u76EE\u5F55") + "\uFF1A" + d.workspace));
       box.append(locations, button(t("\u5237\u65B0\u6280\u80FD\u5E93"), () => loadSkillLibrary(d.runtime)));
-      const history2 = el("div");
-      box.append(el("h3", "skill-heading", t("\u6267\u884C\u8BB0\u5F55")), history2);
-      const pendingBox = el("div");
+      const history2 = el("div", "skill-history-list");
+      const historyDetails = el("details", "skill-history");
+      historyDetails.append(el("summary", "", t("\u6267\u884C\u8BB0\u5F55")), history2);
+      box.append(historyDetails);
+      const pendingBox = el("div", "skill-pending");
       box.insertBefore(pendingBox, form);
       await renderHistory(history2, uid, current5, "", void 0, pendingBox, "skill");
     } catch (e) {
@@ -20318,9 +20325,17 @@
     if (pendingBox) {
       const pending6 = d.records.filter((r) => r.status === "pending");
       if (pending6.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
-      for (const r of pending6) pendingBox.append(runCard(r, uid, current5));
+      for (const r of pending6) {
+        const card = runCard(r, uid, current5);
+        card.open = true;
+        pendingBox.append(card);
+      }
     }
-    for (const r of d.records) if (!pendingBox || r.status !== "pending") box.append(runCard(r, uid, current5));
+    for (const r of d.records) if (!pendingBox || r.status !== "pending") {
+      const card = runCard(r, uid, current5);
+      if (!pendingBox) card.open = true;
+      box.append(card);
+    }
     if (d.more) {
       const more = button(t("\u66F4\u65E9\u7684\u6267\u884C\u8BB0\u5F55"), async () => {
         await renderHistory(box, uid, current5, q, d.next_cursor, void 0, kind);
@@ -21714,7 +21729,9 @@ ${md2}
         markDirty();
       });
       actions.append(save2, add);
-      form.append(actions, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u8BBE\u7F6E\u7A0B\u5E8F\u8DEF\u5F84\u5E76\u4E0D\u9650\u5236\u5B83\u7684\u5B50\u547D\u4EE4\uFF1B\u81EA\u52A8\u6267\u884C\u9002\u7528\u4E8E\u4F60\u4FE1\u4EFB\u7684\u5DE5\u5177\u3002")), list2);
+      const configuredDetails = el("details", "skill-section");
+      configuredDetails.append(el("summary", "", t("\u5DF2\u914D\u7F6E\u547D\u4EE4\uFF08" + items.length + "\uFF09")), list2);
+      form.append(actions, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u8BBE\u7F6E\u7A0B\u5E8F\u8DEF\u5F84\u5E76\u4E0D\u9650\u5236\u5B83\u7684\u5B50\u547D\u4EE4\uFF1B\u81EA\u52A8\u6267\u884C\u9002\u7528\u4E8E\u4F60\u4FE1\u4EFB\u7684\u5DE5\u5177\u3002")), configuredDetails);
       draw();
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -21749,10 +21766,15 @@ ${md2}
             showToast(t("\u5DF2\u52A0\u5165\u5217\u8868\uFF0C\u4FDD\u5B58\u540E\u751F\u6548"));
           }));
         }
-        box.append(templates);
+        const discovered = el("details", "skill-section");
+        discovered.append(el("summary", "", t("\u53D1\u73B0\u7684\u672C\u673A\u5DE5\u5177\uFF08" + d.templates.length + "\uFF09")), templates);
+        box.append(discovered);
       }
       if (d.portable_cli) box.append(el("p", "materials-help", "\u628A CLI \u7684\u5B8C\u6574\u6587\u4EF6\u5939\u653E\u5230 " + d.portable_cli + "\uFF0C\u518D\u5237\u65B0\u3002\u6DFB\u52A0\u5E76\u4FDD\u5B58\u540E\u53EF\u7528\uFF1Bportable:cli/ \u76F8\u5BF9\u8DEF\u5F84\u968F\u4FBF\u643A\u76EE\u5F55\u79FB\u52A8\uFF0C\u65E0\u9700\u4FEE\u6539\u76D8\u7B26\u3002"));
-      box.append(makeButton(t("\u5237\u65B0\u547D\u4EE4\u5DE5\u5177"), () => loadCommandLibrary()), el("h3", "skill-heading", t("\u6267\u884C\u8BB0\u5F55")), history2);
+      box.append(makeButton(t("\u5237\u65B0\u547D\u4EE4\u5DE5\u5177"), () => loadCommandLibrary()));
+      const historyDetails = el("details", "skill-history");
+      historyDetails.append(el("summary", "", t("\u6267\u884C\u8BB0\u5F55")), history2);
+      box.append(historyDetails);
       await renderHistory(history2, uid, current5, "", void 0, pending6, "command");
     } catch (e) {
       if (current5()) box.replaceChildren(el("p", "materials-help", e.message));
@@ -30078,9 +30100,13 @@ ${d.content || ""}` };
     box.replaceChildren();
     for (const t2 of tasks.filter((t3) => !t3.archived)) {
       const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy4 = histories.some((r) => pending4(r.status));
-      const row = el("section", "task-item");
-      row.append(el("h3", "", t2.title), el("p", "task-description", t2.instruction));
-      row.append(el("p", "task-state", (t2.paused ? t("\u4EFB\u52A1\u5DF2\u6682\u505C") + " \xB7 " : "") + (last ? (statusNames()[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : t("\u5C1A\u672A\u6267\u884C"))));
+      const row = el("details", "task-item");
+      row.dataset.taskId = t2.id;
+      const taskSummary = el("summary", "", t2.title);
+      row.append(taskSummary, el("p", "task-description", t2.instruction));
+      const taskState = (t2.paused ? t("\u4EFB\u52A1\u5DF2\u6682\u505C") + " \xB7 " : "") + (last ? (statusNames()[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : t("\u5C1A\u672A\u6267\u884C"));
+      row.append(el("p", "task-state", taskState));
+      taskSummary.append(el("small", "task-summary-state", taskState));
       if (t2.schedule.kind !== "once") row.append(el("p", "materials-help", (t2.schedule.kind === "daily" ? t("\u6BCF\u5929") : "\u6BCF\u5468" + "\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D"[t2.schedule.weekday]) + " " + t2.schedule.time + " \xB7 " + t2.schedule.timezone + (t2.next_due && !t2.paused ? " \xB7 " + t("\u4E0B\u6B21\uFF08\u672C\u673A\uFF09") + date(t2.next_due) : "")));
       row.append(el("p", "materials-help", (t2.created_by === "agent" ? t("\u966A\u4F34\u8005\u5B89\u6392") + " \xB7 " : "") + (t2.execution_mode === "wake" ? t("\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005") : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005")) + (t2.notify ? " \xB7 " + t("\u5B8C\u6210\u540E\u5524\u9192") : "")));
       if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
@@ -30305,6 +30331,7 @@ ${d.content || ""}` };
     try {
       const data = await request7("?note_uid=" + encodeURIComponent(scope.noteUid));
       if (!scope.current() || who !== identity5() || seq !== sequence3) return;
+      const expandedTasks = new Set([...document.querySelectorAll("#tasksList .task-item[open]")].map((node) => node.dataset.taskId));
       const sig = JSON.stringify(data);
       tasks = data.tasks;
       runs = data.runs;
@@ -30312,6 +30339,10 @@ ${d.content || ""}` };
       if (sig !== listSignature) {
         listSignature = sig;
         renderTasks();
+        for (const id of expandedTasks) {
+          const node = document.querySelector('#tasksList .task-item[data-task-id="' + CSS.escape(id) + '"]');
+          if (node) node.open = true;
+        }
         renderMaterials();
       }
       if (view === "run" && openedRun) await updateRun(openedRun);
@@ -30343,10 +30374,12 @@ ${d.content || ""}` };
     runSignature = sig;
     const box = $("#taskRunView");
     box.replaceChildren();
-    box.append(button2(t("\u2190 \u8FD4\u56DE\u4EFB\u52A1"), () => switchView("tasks")), el("h3", "task-run-title", r.task.title), el("p", "task-state", statusNames()[r.status] + " \xB7 " + date(r.started_at || r.due_at)));
-    box.append(el("p", "materials-help", (r.task.execution_mode === "wake" ? t("\u4E3B\u4F1A\u8BDD\u5524\u9192") + " \xB7 " : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005") + " \xB7 ") + t("\u6A21\u578B") + "\uFF1A" + r.task.model + (r.task.effort ? " \xB7 " + r.task.effort : "") + (r.snapshot ? " \xB7 " + t("\u7B14\u8BB0\u7248\u672C") + " " + r.snapshot.version : "")));
-    box.append(el("p", "materials-help", (r.recoverable ? t("\u8FDB\u5EA6\u5DF2\u4FDD\u5B58") + " \xB7 " : "") + "\u6A21\u578B\u8BF7\u6C42 " + r.round_count + "/" + r.task.max_rounds + " \xB7 \u5DE5\u5177 " + r.tool_count + "/" + (r.task.max_tools || 16) + " \xB7 \u91CD\u8BD5 " + r.retry_count + " \xB7 \u5DF2\u8BB0\u5F55 " + Math.ceil(r.elapsed_ms / 1e3) + " \u79D2 / " + r.task.budget_ms / 6e4 + " \u5206\u949F"));
-    if (r.error) box.append(el("p", "task-error", r.error));
+    box.append(button2(t("\u2190 \u8FD4\u56DE\u4EFB\u52A1"), () => switchView("tasks")));
+    box.append(el("h3", "task-run-title", r.task.title), el("p", "task-state", statusNames()[r.status] + " \xB7 " + date(r.started_at || r.due_at)));
+    const meta = el("section", "task-run-meta");
+    meta.append(el("h4", "", t("\u6267\u884C\u8BF4\u660E")), el("p", "materials-help", (r.task.execution_mode === "wake" ? t("\u4E3B\u4F1A\u8BDD\u5524\u9192") + " \xB7 " : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005") + " \xB7 ") + t("\u6A21\u578B") + "\uFF1A" + r.task.model + (r.task.effort ? " \xB7 " + r.task.effort : "") + (r.snapshot ? " \xB7 " + t("\u7B14\u8BB0\u7248\u672C") + " " + r.snapshot.version : "")), el("p", "materials-help", (r.recoverable ? t("\u8FDB\u5EA6\u5DF2\u4FDD\u5B58") + " \xB7 " : "") + "\u6A21\u578B\u8BF7\u6C42 " + r.round_count + "/" + r.task.max_rounds + " \xB7 \u5DE5\u5177 " + r.tool_count + "/" + (r.task.max_tools || 16) + " \xB7 \u91CD\u8BD5 " + r.retry_count + " \xB7 \u5DF2\u8BB0\u5F55 " + Math.ceil(r.elapsed_ms / 1e3) + " \u79D2 / " + r.task.budget_ms / 6e4 + " \u5206\u949F"));
+    if (r.error) meta.append(el("p", "task-error", r.error));
+    box.append(meta);
     if (pending4(r.status) || r.recoverable) box.append(button2(t("\u505C\u6B62\u4EFB\u52A1"), async () => {
       await request7("/cancel", { id: rid });
       runSignature = "";

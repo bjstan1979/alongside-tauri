@@ -85,6 +85,8 @@ function makeWav(){
     /* D. 执行记录面板同样有播放行 */
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-materials')));
     await page.locator('#commandsTab').click();
+    await page.locator('#commandsBody .skill-history>summary').click();
+    await page.locator('#commandsBody .run-card').first().locator('summary').click();
     await page.waitForSelector('#commandsBody .voice-item');
     assert.ok(await page.locator('#commandsBody .voice-item').count()>=1,'执行记录应含播放控件');
     assert.deepEqual(errors,[],'页面无脚本错误');

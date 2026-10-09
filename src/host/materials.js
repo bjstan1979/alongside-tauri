@@ -103,8 +103,10 @@ function renderTasks(){
   const box=$('#tasksList');box.replaceChildren();
   for(const t of tasks.filter(t=>!t.archived)){
     const histories=runs.filter(r=>r.task_id===t.id),last=histories[0],busy=histories.some(r=>pending(r.status));
-    const row=el('section','task-item');row.append(el('h3','',t.title),el('p','task-description',t.instruction));
-    row.append(el('p','task-state',(t.paused?tr('任务已暂停')+' · ':'')+(last?(statusNames()[last.status]||last.status)+' · '+date(last.status==='scheduled'?last.due_at:last.created_at):tr('尚未执行'))));
+    const row=el('details','task-item');row.dataset.taskId=t.id;
+    const taskSummary=el('summary','',t.title);row.append(taskSummary,el('p','task-description',t.instruction));
+    const taskState=(t.paused?tr('任务已暂停')+' · ':'')+(last?(statusNames()[last.status]||last.status)+' · '+date(last.status==='scheduled'?last.due_at:last.created_at):tr('尚未执行'));
+    row.append(el('p','task-state',taskState));taskSummary.append(el('small','task-summary-state',taskState));
     if(t.schedule.kind!=='once')row.append(el('p','materials-help',(t.schedule.kind==='daily'?tr('每天'):'每周'+'日一二三四五六'[t.schedule.weekday])+' '+t.schedule.time+' · '+t.schedule.timezone+(t.next_due&&!t.paused?' · '+tr('下次（本机）')+date(t.next_due):'')));
     row.append(el('p','materials-help',(t.created_by==='agent'?tr('陪伴者安排')+' · ':'')+(t.execution_mode==='wake'?tr('唤醒本篇陪伴者'):tr('独立后台执行者'))+(t.notify?' · '+tr('完成后唤醒'):'')));
     if(t.paused&&t.pause_reason)row.append(el('p','task-error',t.pause_reason));
@@ -246,9 +248,10 @@ async function refresh(){
   const scope=workspaceScope.capture({document:false}),who=owner,seq=++sequence;refreshing=true;
   try{
     const data=await request('?note_uid='+encodeURIComponent(scope.noteUid));if(!scope.current()||who!==identity()||seq!==sequence)return;
+    const expandedTasks=new Set([...document.querySelectorAll('#tasksList .task-item[open]')].map(node=>node.dataset.taskId));
     const sig=JSON.stringify(data);tasks=data.tasks;runs=data.runs;
     if(!$('#taskAllowAIWake').disabled)$('#taskAllowAIWake').checked=!!data.preferences?.allow_ai_wake;
-    if(sig!==listSignature){listSignature=sig;renderTasks();renderMaterials();}
+    if(sig!==listSignature){listSignature=sig;renderTasks();for(const id of expandedTasks){const node=document.querySelector('#tasksList .task-item[data-task-id="'+CSS.escape(id)+'"]');if(node)node.open=true;}renderMaterials();}
     if(view==='run'&&openedRun)await updateRun(openedRun);
     // Completed reports become references even if the browser was closed.
     if(runs.some(r=>r.reference_id&&!materials.some(m=>m.id===r.reference_id)))await refreshReferences();
@@ -263,10 +266,10 @@ async function updateRun(rid){
   if(!scope.current()||who!==identity()||openedRun!==rid||view!=='run')return;
   const sig=JSON.stringify(r);if(sig===runSignature)return;
   const sel=getSelection();if(sel&&!sel.isCollapsed&&$('#taskRunView').contains(sel.anchorNode))return;runSignature=sig;
-  const box=$('#taskRunView');box.replaceChildren();box.append(button(tr('← 返回任务'),()=>switchView('tasks')),el('h3','task-run-title',r.task.title),el('p','task-state',statusNames()[r.status]+' · '+date(r.started_at||r.due_at)));
-  box.append(el('p','materials-help',(r.task.execution_mode==='wake'?tr('主会话唤醒')+' · ':tr('独立后台执行者')+' · ')+tr('模型')+'：'+r.task.model+(r.task.effort?' · '+r.task.effort:'')+(r.snapshot?' · '+tr('笔记版本')+' '+r.snapshot.version:'')));
-  box.append(el('p','materials-help',(r.recoverable?tr('进度已保存')+' · ':'')+'模型请求 '+r.round_count+'/'+r.task.max_rounds+' · 工具 '+r.tool_count+'/'+(r.task.max_tools||16)+' · 重试 '+r.retry_count+' · 已记录 '+Math.ceil(r.elapsed_ms/1000)+' 秒 / '+r.task.budget_ms/60000+' 分钟'));
-  if(r.error)box.append(el('p','task-error',r.error));
+  const box=$('#taskRunView');box.replaceChildren();box.append(button(tr('← 返回任务'),()=>switchView('tasks')));
+  box.append(el('h3','task-run-title',r.task.title),el('p','task-state',statusNames()[r.status]+' · '+date(r.started_at||r.due_at)));
+  const meta=el('section','task-run-meta');meta.append(el('h4','',tr('执行说明')),el('p','materials-help',(r.task.execution_mode==='wake'?tr('主会话唤醒')+' · ':tr('独立后台执行者')+' · ')+tr('模型')+'：'+r.task.model+(r.task.effort?' · '+r.task.effort:'')+(r.snapshot?' · '+tr('笔记版本')+' '+r.snapshot.version:'')),el('p','materials-help',(r.recoverable?tr('进度已保存')+' · ':'')+'模型请求 '+r.round_count+'/'+r.task.max_rounds+' · 工具 '+r.tool_count+'/'+(r.task.max_tools||16)+' · 重试 '+r.retry_count+' · 已记录 '+Math.ceil(r.elapsed_ms/1000)+' 秒 / '+r.task.budget_ms/60000+' 分钟'));
+  if(r.error)meta.append(el('p','task-error',r.error));box.append(meta);
   if(pending(r.status)||r.recoverable)box.append(button(tr('停止任务'),async()=>{await request('/cancel',{id:rid});runSignature='';await updateRun(rid);}));
   if(['awaiting_confirmation','failed','interrupted','missed'].includes(r.status)&&(r.recoverable||!r.started_at))box.append(button(r.recoverable?tr('继续执行'):tr('确认补执行'),async()=>{
     const uncertain=['model_pending','search_pending'].includes(r.phase);

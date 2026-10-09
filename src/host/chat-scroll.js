@@ -4,8 +4,12 @@ let following=true,lastTop=0,lastMax=0;
 function track(beforeUpdate=false){
   const top=bThread.scrollTop;
   const max=bThread.scrollHeight-bThread.clientHeight;
-  if(top<lastTop-1)following=false;
-  else if(top>lastTop&&(beforeUpdate?lastMax:max)-top<=8)following=true;
+  /* A real scroll event at the bottom is an explicit request to resume follow.
+     Before a content update, compare with the previous max: a user who was
+     already at the bottom should keep following even though the new content
+     has just increased max. */
+  if(max-top<=8 || (beforeUpdate && lastMax-top<=8))following=true;
+  else if(top<lastTop-1)following=false;
   lastTop=top;
   lastMax=max;
 }
@@ -85,10 +89,17 @@ function endGrab(e){
 bThread.addEventListener('pointerup',endGrab,{passive:false});
 bThread.addEventListener('pointercancel',endGrab);
 export function followChat(){
-  track(true);
+  /* Do not infer user intent from a layout update. During the thinking phase the
+     status text changes every 400ms; calling track() here can mistake the
+     resulting scroll geometry for a deliberate return to the bottom and undo a
+     manual upward scroll. User scroll events, or an already-bottom position,
+     are the only ways to re-enable following. */
+  const max=bThread.scrollHeight-bThread.clientHeight;
+  if(max-bThread.scrollTop<=8 || lastMax-bThread.scrollTop<=8)following=true;
   if(!following)return;
   bThread.scrollTop=bThread.scrollHeight;
   lastTop=bThread.scrollTop;
+  lastMax=bThread.scrollHeight-bThread.clientHeight;
 }
 export function resumeChatFollow(){
   following=true;

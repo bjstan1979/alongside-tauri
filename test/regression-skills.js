@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
 const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
 (async()=>{
+  const until=async(fn)=>{for(let i=0;i<250;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('condition timed out');};
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-skills-ui-')),home=path.join(tmp,'home');
   for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
   for(const id of ['echo-skill','second-skill']){const dir=path.join(home,'.agents','skills',id);fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'SKILL.md'),'---\nname: '+id+'\ndescription: 通用命令测试技能\n---\n运行 node -e 或 bash 命令验证技能。');}
@@ -33,13 +34,14 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
     await page.waitForFunction(()=>!state.generating&&document.querySelector('#bThread').textContent.includes('等你确认'));await page.getByRole('button',{name:'确认运行',exact:true}).waitFor();
     fs.writeFileSync(path.join(tmp,'model-requests.json'),JSON.stringify(modelRequests,null,2));console.log('Artifacts:',tmp);
     const pending=(await api('skills/history?note_uid='+uid)).records[0];assert.equal(pending.status,'pending');assert.equal((await api('skills/run?note_uid='+uid+'&id='+pending.id)).stdout,'');
-    await page.screenshot({path:path.join(tmp,'library-paper.png'),fullPage:true});await page.getByRole('button',{name:'确认运行',exact:true}).click();
+    await page.screenshot({path:path.join(tmp,'library-paper.png'),fullPage:true});await page.getByRole('button',{name:'确认运行',exact:true}).click();await until(async()=>{const current=await api('skills/history?note_uid='+uid);return current.records[0]?.status!=='pending';});
     const finished=await api('skills/run?note_uid='+uid+'&id='+pending.id+'&wait_ms=10000');assert.equal(finished.status,'completed');assert.match(finished.stdout,/通用技能执行成功/);
-    await page.getByRole('button',{name:'查看 / 刷新结果',exact:true}).first().click();await page.locator('#skillsBody').getByText('已完成 · 退出码 0',{exact:true}).waitFor();
+    await page.locator('#skillsTab').click();await page.waitForFunction(()=>document.querySelectorAll('#skillsBody .run-card').length>0);if(await page.locator('#skillsBody .skill-history').evaluate(e=>!e.open))await page.locator('#skillsBody .skill-history>summary').click();
+    const completedCard=page.locator('#skillsBody .run-card').first();if(!(await completedCard.getAttribute('open')))await completedCard.locator('summary').click();await completedCard.getByRole('button',{name:'查看 / 刷新结果',exact:true}).click();await page.locator('#skillsBody').getByText('已完成 · 退出码 0',{exact:true}).waitFor();
     await page.locator('#skillPolicy').selectOption('auto');await page.locator('#skillSave').click();await page.waitForFunction(()=>document.querySelector('#skillSave')&&!document.querySelector('#skillSave').disabled);
     const auto=await page.evaluate(()=>TOOL_REGISTRY.run_skill_command.run({skill_id:'second-skill',program:'bash',args:['-c','printf "second-generic-skill"']}));
     const autoResult=await page.evaluate(id=>TOOL_REGISTRY.skill_command_status.run({id,wait_ms:10000}),auto.id);assert.equal(autoResult.stdout,'second-generic-skill');
-    await page.locator('#historyBtn').click();await page.locator('#historyExternal').click();await page.locator('#externalHistoryRows').getByRole('button',{name:'查看 / 刷新结果',exact:true}).first().click();await page.locator('#externalHistoryRows').getByText('second-generic-skill',{exact:true}).waitFor();await page.locator('#revisionClose').click();
+    await page.locator('#historyBtn').click();await page.locator('#historyExternal').click();const externalCard=page.locator('#externalHistoryRows .run-card').first();if((await externalCard.getAttribute('open'))===null)await externalCard.locator('summary').click();await externalCard.locator('button').last().click();await page.locator('#externalHistoryRows').getByText('second-generic-skill',{exact:true}).waitFor();await page.locator('#revisionClose').click();
     await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'library-night-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     const recalled=await page.evaluate(()=>TOOL_REGISTRY.recall_skill_runs.run({q:'second-generic'}));assert.equal(recalled.records.length,1);
     const other=await api('notes',{title:'另一位陪伴者',session:'other-companion',content_md:''});await page.evaluate(id=>toolLoadNote(id),other.note_uid);const isolated=await api('skills?note_uid='+other.note_uid);assert.deepEqual(isolated.config.enabled,[]);assert.deepEqual((await api('skills/history?note_uid='+other.note_uid)).records,[]);

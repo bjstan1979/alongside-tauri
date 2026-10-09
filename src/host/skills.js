@@ -25,7 +25,7 @@ const button=(label,fn)=>{const b=el('button','revision-action',label);b.type='b
 const names=()=>({pending:t('等待确认'),queued:t('等待启动'),running:t('运行中'),completed:t('已完成'),failed:t('执行失败'),cancelled:t('已取消'),timed_out:t('已超时'),interrupted:t('已中断')});
 let loadSeq=0;
 function runCard(r,uid,current){
-  const card=el('section','skill-card'),title=el('h4','',names()[r.status]||r.status),output=el('pre','skill-output'),voice=el('div');
+  const card=el('details','skill-card run-card'),title=el('summary','',names()[r.status]||r.status),output=el('pre','skill-output'),voice=el('div');
   card.append(title,el('p','hint',(r.source_kind==='command'?t('命令工具')+' · ':t('技能')+' · ')+r.skill_id+' · '+new Date(r.created_at).toLocaleString()));
   card.append(el('pre','skill-output',JSON.stringify({program:r.command.program,args:r.command.args,cwd:r.command.cwd,timeout_ms:r.command.timeout_ms,...(r.command.shell_env?{shell_env:t('加载 Bash 用户环境')}:{}),...(r.command.stdin?{stdin:r.command.stdin}:{})},null,2)));
   const controls=el('div','skill-actions');card.append(controls,output,voice);
@@ -80,20 +80,23 @@ export async function loadSkillLibrary(runtime){
       docs.addEventListener('toggle',async()=>{if(!docs.open||content.textContent)return;content.textContent=t('正在读取…');try{const result=await request('/describe?'+new URLSearchParams({note_uid:uid,id:skill.id,runtime:d.runtime}));if(current())content.textContent=result.content;}catch(e){if(current())content.textContent=e.message;}});card.append(docs);list.append(card);rows.push({card,text:(skill.name+' '+skill.id+' '+skill.description).toLowerCase()});
     }
     const empty=el('p','materials-help',d.skills.length?t('没有匹配的技能。'):t('此环境还没有技能。将技能文件夹放入下方目录，再刷新即可。'));empty.hidden=!!d.skills.length;
-    search.addEventListener('input',()=>{let count=0;for(const r of rows){r.card.hidden=!r.text.includes(search.value.trim().toLowerCase());if(!r.card.hidden)count++;}empty.hidden=!!count;});form.append(list,empty);
+    search.addEventListener('input',()=>{let count=0;for(const r of rows){r.card.hidden=!r.text.includes(search.value.trim().toLowerCase());if(!r.card.hidden)count++;}empty.hidden=!!count;});
+    const skillListDetails=el('details','skill-section');skillListDetails.open=true;skillListDetails.append(el('summary','',t('可用技能（'+d.skills.length+'）')),list,empty);form.append(skillListDetails);
     const save=el('button','revision-action',t('保存技能设置'));save.type='submit';save.id='skillSave';
     form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('',{note_uid:uid,enabled:[...enabled],runtime:d.runtime,policy:policy.value,expected_version:d.config.version});if(current()){showToast(t('这位陪伴者的技能设置已保存'));await loadSkillLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
-    form.insertBefore(save,list);box.append(form);
+    form.insertBefore(save,skillListDetails);box.append(form);
     const locations=el('details','skill-card');locations.append(el('summary','',t('技能目录与工作目录')),el('p','materials-help',t('技能目录共享；工作目录按陪伴者分开保存，不是系统沙箱。')),el('pre','skill-output',t('技能（按优先顺序）')+'：\n'+(d.skill_roots||[d.skill_root]).join('\n')+(d.portable_cli?'\n'+t('便携 CLI')+'：'+d.portable_cli:'')+'\n'+t('工作目录')+'：'+d.workspace));box.append(locations,button(t('刷新技能库'),()=>loadSkillLibrary(d.runtime)));
-    const history=el('div');box.append(el('h3','skill-heading',t('执行记录')),history);
-    const pendingBox=el('div');box.insertBefore(pendingBox,form);await renderHistory(history,uid,current,'',undefined,pendingBox,'skill');
+    const history=el('div','skill-history-list');
+    const historyDetails=el('details','skill-history');historyDetails.append(el('summary','',t('执行记录')),history);
+    box.append(historyDetails);
+    const pendingBox=el('div','skill-pending');box.insertBefore(pendingBox,form);await renderHistory(history,uid,current,'',undefined,pendingBox,'skill');
   }catch(e){if(current())box.replaceChildren(el('p','materials-help',e.message),button(t('重新读取'),()=>loadSkillLibrary()));}
 }
 export async function renderHistory(box,uid,current,q,before,pendingBox,kind=''){
   const d=await request('/history?'+new URLSearchParams({note_uid:uid,q,kind,...(before?{before}:{})}));if(!current())return;
   if(!before)box.replaceChildren();if(!d.records.length&&!before)box.append(el('p','materials-help',t('还没有执行记录。启用工具后，可以让陪伴者试着使用它。')));
-  if(pendingBox){const pending=d.records.filter(r=>r.status==='pending');if(pending.length)pendingBox.append(el('h3','skill-heading',t('等待你确认')),el('p','materials-help',t('以下命令尚未运行。核对后可以确认或取消。')));for(const r of pending)pendingBox.append(runCard(r,uid,current));}
-  for(const r of d.records)if(!pendingBox||r.status!=='pending')box.append(runCard(r,uid,current));
+  if(pendingBox){const pending=d.records.filter(r=>r.status==='pending');if(pending.length)pendingBox.append(el('h3','skill-heading',t('等待你确认')),el('p','materials-help',t('以下命令尚未运行。核对后可以确认或取消。')));for(const r of pending){const card=runCard(r,uid,current);card.open=true;pendingBox.append(card);}}
+  for(const r of d.records)if(!pendingBox||r.status!=='pending'){const card=runCard(r,uid,current);if(!pendingBox)card.open=true;box.append(card);}
   if(d.more){const more=button(t('更早的执行记录'),async()=>{await renderHistory(box,uid,current,q,d.next_cursor,undefined,kind);if(current())more.remove();});box.append(more);}
 }
 let historySeq=0;

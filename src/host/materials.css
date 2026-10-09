@@ -36,10 +36,15 @@ body[data-theme=night] .material-row-actions .material-delete:hover{color:#e7ae9
 .materials-empty{font:15px/1.9 var(--font);color:var(--ink-3);margin:28px 0;}
 .materials-help,.task-description,.task-state{font:13px/1.7 var(--font);color:var(--ink-3);overflow-wrap:anywhere;}
 .task-description{color:var(--ink-2);white-space:pre-wrap;max-height:100px;overflow:auto;}
-.task-item{padding:14px 0;border-bottom:1px solid var(--line);}
+.task-item{display:block;padding:0;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 34%,var(--paper));overflow:hidden;}
+.task-item>summary{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:13px 14px;cursor:pointer;list-style:none;font:600 16px/1.45 var(--font);color:var(--ink);}
+.task-item>summary::-webkit-details-marker{display:none}.task-item>summary::after{content:'展开';color:var(--accent);font-size:12px;font-weight:500;white-space:nowrap}.task-item[open]>summary::after{content:'收起'}
+.task-item>summary small{margin-left:auto;color:var(--ink-3);font:12px/1.4 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.task-item>*:not(summary){margin-left:14px;margin-right:14px}.task-item>.task-actions{padding-bottom:12px;margin-bottom:0;border-top:1px solid var(--line);padding-top:10px;}
 .task-item h3,.task-run-title{font:600 16px/1.6 var(--font);margin:0 0 5px;overflow-wrap:anywhere;}
-.task-history{font:13px/1.7 var(--font);color:var(--ink-3);margin:10px 0;}
-.task-history button{display:block;margin-top:6px;}
+.task-history{font:13px/1.7 var(--font);color:var(--ink-3);margin:10px 0;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 36%,var(--paper));}
+.task-history>summary{padding:9px 2px;cursor:pointer;color:var(--ink-2);}.task-history[open]>summary{border-bottom:1px solid var(--line)}
+.task-history button{display:block;margin:6px 2px;}
 .task-form label:not(.task-check){display:flex;flex-direction:column;gap:6px;margin:14px 0;font:14px var(--font);}
 .task-form textarea{resize:vertical;min-height:100px;}
 .task-form fieldset{border:0;border-top:1px solid var(--line);padding:10px 0;margin:20px 0;}
@@ -48,7 +53,10 @@ body[data-theme=night] .material-row-actions .material-delete:hover{color:#e7ae9
 .task-check input{flex-shrink:0;accent-color:var(--accent);}
 .task-schedule{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;}
 .task-error{color:var(--ink);font:14px/1.8 var(--font);border-left:2px solid var(--accent);padding-left:10px;}
-.task-report{font:15px/1.9 var(--font);margin:20px 0;}
+.task-report{font:15px/1.9 var(--font);margin:0;padding:18px 16px;background:var(--paper);border:1px solid var(--line);border-radius:12px;}
+.task-run-meta{margin:16px 0;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--accent-line);border-radius:10px;background:color-mix(in srgb,var(--bg) 48%,var(--paper));}
+.task-run-meta h4{font:650 13px/1.4 var(--font);color:var(--accent);margin:0 0 8px;letter-spacing:.04em;}
+.task-run-meta p{margin:5px 0;}.task-report::before{content:'执行正文';display:block;margin-bottom:12px;color:var(--accent);font:650 12px/1.4 var(--font);letter-spacing:.08em;}
 .task-lineage{border-top:1px solid var(--line);margin:18px 0;padding-top:10px;}
 .task-lineage h4{font:500 13px var(--font);color:var(--ink-3);margin:0 0 8px;}
 .task-lineage button{display:block;text-align:left;border:0;background:none;color:var(--accent);font-size:14px;line-height:1.7;padding:5px 0;}

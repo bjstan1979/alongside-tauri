@@ -78,16 +78,19 @@ export async function loadCommandLibrary(){
       card.append(makeButton(t('移除工具'),()=>{items=items.filter(x=>x!==tool);draw();markDirty();}));list.append(card);
     }};
     const add=makeButton(t('添加命令工具'),()=>{items.push({id:'tool-'+Date.now().toString(36),name:'',program:'',description:'',runtime:'native',policy:'ask',shell_env:false});draw();list.lastElementChild.querySelector('input').focus();markDirty();});
-    actions.append(save,add);form.append(actions,el('p','materials-help',t('命令使用当前系统用户权限，可访问文件和网络。设置程序路径并不限制它的子命令；自动执行适用于你信任的工具。')),list);draw();
+    actions.append(save,add);
+    const configuredDetails=el('details','skill-section');configuredDetails.append(el('summary','',t('已配置命令（'+items.length+'）')),list);
+    form.append(actions,el('p','materials-help',t('命令使用当前系统用户权限，可访问文件和网络。设置程序路径并不限制它的子命令；自动执行适用于你信任的工具。')),configuredDetails);draw();
     form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('/commands',{note_uid:uid,tools:items,expected_version:d.config.version});if(current()){showToast(t('命令工具已保存'));await loadCommandLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
     box.append(vault,pending,form);
     for(const error of d.discovery_errors||[])box.append(el('p','materials-help',error));
     if(d.templates.length){const templates=el('section','skill-card');templates.append(el('h3','skill-heading',t('发现的本机工具')));
       for(const tpl of d.templates){templates.append(makeButton('添加 '+tpl.name+(tpl.source==='portable'?' · 便携目录':''),()=>{if(items.some(x=>x.id===tpl.id)){showToast(t('此工具已经在列表中'));return;}items.push({...tpl});draw();markDirty();showToast(t('已加入列表，保存后生效'));}));}
-      box.append(templates);
+      const discovered=el('details','skill-section');discovered.append(el('summary','',t('发现的本机工具（'+d.templates.length+'）')),templates);box.append(discovered);
     }
     if(d.portable_cli)box.append(el('p','materials-help','把 CLI 的完整文件夹放到 '+d.portable_cli+'，再刷新。添加并保存后可用；portable:cli/ 相对路径随便携目录移动，无需修改盘符。'));
-    box.append(makeButton(t('刷新命令工具'),()=>loadCommandLibrary()),el('h3','skill-heading',t('执行记录')),history);
+    box.append(makeButton(t('刷新命令工具'),()=>loadCommandLibrary()));
+    const historyDetails=el('details','skill-history');historyDetails.append(el('summary','',t('执行记录')),history);box.append(historyDetails);
     await renderHistory(history,uid,current,'',undefined,pending,'command');
   }catch(e){if(current())box.replaceChildren(el('p','materials-help',e.message));}
 }
