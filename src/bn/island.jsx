@@ -1804,6 +1804,10 @@ function EditorIsland({ shell }){
     if(mounted.current) return;
     mounted.current = true;
     ctx.editor = editor;
+    /* 生成锁跨重挂恢复（2026-10-09 用户反馈：生成中仍可编辑）：setEditorHTML/
+       setDocument 重挂后新 editor 实例默认 isEditable=true，若不在此恢复 ctx.locked，
+       生成期间任何重挂（冲突恢复/撤销/示例笔记）都会静默解锁。 */
+    if(ctx.locked){ try{ editor.isEditable=false; }catch(e){} }
     injectFocusStyle();
     bindFocusEvents();
     bindAnchorEvents();
