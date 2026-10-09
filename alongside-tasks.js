@@ -272,6 +272,12 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
              此处后续事务失败重试时不会重复写），事务内只留同步的 complete + 状态更新。 */
           if(t.execution_mode==='wake'&&(cp.wakeDraft||cp.wakeAudio?.length)){
             ensure();/* 停止/失效任务不落笔（与旧事务内时序等价） */
+            /* 跨 await 中止竞态（2026-10-09 外部报告#2）：ensure 只看进程内 signal，
+               而 /cancel、/pause 的权威动作是先 UPDATE task_runs.status 再 abort。
+               落笔前直接读 DB 权威状态，把「停止已落库但 abort 尚未被 ensure 感知」
+               的窗口关死；writeWake 内部每个 await 边界还会再查（见 routes-core）。 */
+            const wakeStatus=()=>db.prepare('SELECT status FROM task_runs WHERE id=?').get(r.id)?.status;
+            if(wakeStatus()!=='running')bad('任务已停止或暂停，本轮唤醒页不写入。');
             if(!writeWake)bad('专属页写入不可用。');
             await writeWake(t,r,cp.wakeDraft||'',now(),cp.wakeAudio||[]);
           }

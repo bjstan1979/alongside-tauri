@@ -544,3 +544,32 @@ test('write_wake_page audio guard rejects malformed entries without staging',asy
   assert.equal(writes.length,1,'only the valid staging reaches writeWake');
   assert.deepEqual(writes[0].audio,[{run_id:'run-1',name:'ok.wav'}]);
 });
+test('wake page write re-checks authoritative run status after awaits (cross-await abort race)',async t=>{
+  /* 2026-10-09 外部报告#2：ensure 只看进程内 signal；/cancel、/pause 的权威动作是
+     先 UPDATE task_runs.status 再 abort。若权威状态已停而 signal 未感知（或停止在
+     writeWake 的 await 边界之间到达），落笔前必须以 DB 状态为准拒绝写入。
+     这里用「直接 UPDATE status='paused'、不 abort」模拟 signal 失明的场景。 */
+  let round=0;const writes=[];
+  const f=fixture(t,{mainSession:true,writeWake:(task,run,text)=>writes.push({text}),generate:async()=>{
+    if(++round===1)return calls({name:'write_wake_page',args:{text:'停之前产出的草稿。'}});
+    /* 第二轮（final 前）模拟「权威状态已停、signal 未感知」：直接改 DB，不触发 abort。
+       修复前：落笔前的守卫只看 signal → 照写不误；修复后：DB 状态检查拦截。 */
+    f.db.prepare("UPDATE task_runs SET status='paused' WHERE id=?").run(a.data.run_id);
+    return final('这轮不该被写入。');
+  }});
+  const a=await f.create({execution_mode:'wake'});await f.worker.tick();
+  assert.equal(writes.length,0,'已暂停的任务不得写入唤醒页');
+  const run=f.db.prepare('SELECT status FROM task_runs WHERE id=?').get(a.data.run_id);
+  assert.equal(run.status,'paused','暂停状态不得被覆盖');
+});
+test('production writeWake keeps stop re-checks at every await boundary (source guard)',async t=>{
+  /* routes-core 的生产 writeWake 被 fixture mock 替换，上面的行为测试测不到它。
+     这里以源码结构断言守住修复形态：幂等查重后、每段音频入库后、BEGIN 事务内
+     都必须有 stopIfCancelled——防止未来重构静默移除跨 await 中止检查。 */
+  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','alongside-bridge-routes-core.js'),'utf8');
+  const fn=src.slice(src.indexOf('writeWake:async'),src.indexOf('connected:user=>'));
+  const checks=(fn.match(/stopIfCancelled\(\)/g)||[]).length;
+  assert.ok(checks>=4,'writeWake 应在入口/查重后/每段音频后/BEGIN 内各有一次 stopIfCancelled（实测 '+checks+' 次）');
+  assert.ok(fn.includes("wakeStatus()!=='running'"),'停止判据必须是 DB 权威 status');
+  assert.ok(fn.includes('status:409'),'中止错误应带 409 语义');
+});
