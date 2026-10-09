@@ -70,12 +70,13 @@ body[data-theme=night] .task-diff ins{background:#2c4035;color:#a8d2b3;}
 .materials-open .page{margin-right:var(--materials-width);padding:32px 24px 80px 24px;}
 .materials-open #pmHost{margin:0 auto;padding:40px 20px 100px;}
 .materials-open #pmHost .bn-editor{padding:0 24px;}
-.materials-panel .reader-head{padding:16px 20px 12px;}
+.materials-panel .reader-head{padding:20px 20px 12px;}
 .materials-panel .reader-head h2{font-size:21px;}
-.materials-panel .reader-nav{padding:0 20px 12px;gap:6px;flex-wrap:wrap;}
-.materials-panel .reader-content{padding:20px 24px 40px;}
-.materials-panel .reader-block{font-size:17px;line-height:1.95;}
+.materials-panel .reader-nav{padding:8px 20px 10px;gap:6px;flex-wrap:wrap;}
+.materials-panel .reader-content{padding:24px 24px 40px;}
+.materials-panel .reader-block{font-size:17px;line-height:1.78;}
 .materials-panel .reader-block.chat-markdown{white-space:normal;}
+.materials-panel .reader-block.chat-markdown p{margin:.62em 0;}
 .materials-panel .reader-foot{padding:10px 20px;}
 #readerTaskActions{padding:0 20px 10px;margin:0;}
 #readerTaskActions .task-actions{margin-bottom:0;}   /* 阅读器内按钮行与搜索栏紧邮：去掉列表视图的 14px 行距 */
