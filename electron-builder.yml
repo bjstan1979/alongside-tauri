@@ -24,6 +24,7 @@ extraResources:
       - alongside-notes.html
       - LICENSE
       - THIRD-PARTY-NOTICES.md
+      - "!alongside-*.js.map"   # 调试 map 仅本地，不入安装包（20MB×3）
       - docs/eula.zh.md
       - docs/privacy.zh.md
       - search-tools/**/*

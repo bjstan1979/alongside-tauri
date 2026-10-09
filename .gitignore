@@ -65,3 +65,5 @@ migrate-export/
 .pi/
 .voice-runtime/
 /jfk.wav
+*.js.map
+*.css.map
