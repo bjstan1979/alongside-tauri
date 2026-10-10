@@ -22,9 +22,9 @@ const createNoteFns=({ db, log, getTasks })=>{
 function deleteNote(USER, { note_uid, id }){
   if(!note_uid && !id) return { status: 400, body: { error: "note_uid required" } };
   if(!note_uid) note_uid = db.prepare("SELECT note_uid FROM notes WHERE id=? AND user=?").pluck().get(Number(id)) || "";
-  if(getTasks().hasActiveNote(USER,String(note_uid)) || db.prepare("SELECT 1 FROM task_runs WHERE user=? AND note_uid=? AND status='running'").get(USER,String(note_uid)))return {status:409,body:{error:'这篇笔记有任务正在运行或收尾，请先停止任务，稍后再删除。'}};
-  db.exec('BEGIN');
+  db.exec('BEGIN IMMEDIATE');
   try{
+  if(getTasks().hasActiveNote(USER,String(note_uid)) || db.prepare("SELECT 1 FROM task_runs WHERE user=? AND note_uid=? AND status='running'").get(USER,String(note_uid))){db.exec('ROLLBACK');return {status:409,body:{error:'这篇笔记有任务正在运行或收尾，请先停止任务，稍后再删除。'}};}
   const r = note_uid
     ? db.prepare("DELETE FROM notes WHERE note_uid=? AND user=?").run(String(note_uid), USER)
     : db.prepare("DELETE FROM notes WHERE id=? AND user=?").run(Number(id), USER);

@@ -7,7 +7,7 @@ module.exports = function createWebSearch({ db, ROOT }){
 /* ---------- Tavily CLI 网络搜索与网页正文提取 ---------- */
 const {buildArgs,boundedResult,searchError}=require('./alongside-web.js');
 const {tvlyCommand,searchEnvironment}=require('./alongside-skills.js');
-function runTvly(kind, input, signal, user='owner'){
+async function runTvly(kind, input, signal, user='owner'){
   const saved=JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config||'{}');
   const args=buildArgs(kind,input),command=tvlyCommand();
   if(user!=='owner'&&!saved.tavilyKey)throw Object.assign(new Error('请在设置中配置当前账号的 Tavily API Key。'),{code:'SEARCH_AUTH',status:400});

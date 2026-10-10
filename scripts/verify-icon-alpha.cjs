@@ -32,6 +32,8 @@ function decodeRgbaPng(buffer, label) {
   const height = ihdr.readUInt32BE(4);
   const raw = zlib.inflateSync(Buffer.concat(chunks.filter(c => c.type === 'IDAT').map(c => c.data)));
   const stride = width * 4;
+  const expectedLength = height * (stride + 1);
+  if(raw.length !== expectedLength) throw Error(`${label}: 解压后数据长度不符（期望 ${expectedLength} 字节，实际 ${raw.length}）`);
   const pixels = Buffer.alloc(height * stride);
   let previous = Buffer.alloc(stride);
   for (let y = 0; y < height; y++) {

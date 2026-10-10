@@ -626,7 +626,14 @@ export function bindReferences(){
     pane.classList.add('dragged');pane.style.left=px+'px';pane.style.top=py+'px';
     try{localStorage.setItem(POS_KEY,JSON.stringify({x:px,y:py}));}catch{}
   };
-  try{const saved=JSON.parse(localStorage.getItem(POS_KEY)||'null');if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){pane.classList.add('dragged');pane.style.left=saved.x+'px';pane.style.top=saved.y+'px';}}catch{}
+  const resetReaderPosition=()=>{
+    pane.classList.remove('dragged');
+    pane.style.removeProperty('left');pane.style.removeProperty('top');
+  };
+  const syncReaderViewport=()=>{if(matchMedia('(max-width: 900px)').matches)resetReaderPosition();};
+  try{const saved=JSON.parse(localStorage.getItem(POS_KEY)||'null');if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)&&!matchMedia('(max-width: 900px)').matches){pane.classList.add('dragged');pane.style.left=saved.x+'px';pane.style.top=saved.y+'px';}}catch{}
+  window.addEventListener('resize',syncReaderViewport);
+  syncReaderViewport();
   {
     /* 拖拽区=整个头部（标题长短/换行导致 handle 命中面漂移是"有的资料拖不动"的根因之一）；
        按钮仍归自身点击。move/up 挂 document——拖出头部也不丢。 */

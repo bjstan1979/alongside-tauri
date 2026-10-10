@@ -12,10 +12,12 @@ const { DatabaseSync } = require("node:sqlite");
 module.exports = function openBridgeDatabase({ DB_PATH, DATA, ROOT, IMG_DIR, noteUid, ensureBookshelves, ensureBookshelfSessions, normalizeBookshelfTitles, log }){
 const db = new DatabaseSync(DB_PATH);
 // The database now holds provider API keys as well as member access tokens.
-if(process.platform!=='win32')for(const file of [DB_PATH,DB_PATH+'-wal',DB_PATH+'-shm']){
-  if(fs.existsSync(file))fs.chmodSync(file,0o600);
-}
 db.exec("PRAGMA journal_mode = WAL;");
+// SQLite creates WAL/SHM lazily when WAL mode is enabled. Re-apply the
+// private-file mode after enabling it so a fresh database never exposes keys.
+if(process.platform!=='win32')for(const file of [DB_PATH,DB_PATH+'-wal',DB_PATH+'-shm']){
+  try{ fs.chmodSync(file,0o600); }catch(e){ if(e.code!=='ENOENT')throw e; }
+}
 // WAL + NORMAL preserves consistency, but power loss/OS crash may roll back
 // multiple acknowledged transactions since the last WAL sync (not just one).
 // Normal process crashes retain commits. This trades power-loss durability for
@@ -120,21 +122,6 @@ for(const name of ['writing_now','writing_intent','companion_role']){
   try{ db.exec(`ALTER TABLE note_agreements ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`); }
   catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 }
-/* 陪伴人格从用户级迁到笔记级：旧全局名字/语气展开为每篇现存笔记的独立副本，
-   此后各笔记互不影响；新笔记从默认「并肩」开始。 */
-try{
-  const ddl=db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='companion_profiles'").get();
-  if(ddl && /user\s+TEXT\s+PRIMARY\s+KEY/i.test(ddl.sql)){
-    db.exec(`CREATE TABLE companion_profiles_note(user TEXT NOT NULL, note_uid TEXT NOT NULL,
-      name TEXT NOT NULL DEFAULT '', persona TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
-      PRIMARY KEY(user, note_uid))`);
-    db.exec(`INSERT INTO companion_profiles_note SELECT n.user,n.note_uid,p.name,p.persona,1
-      FROM companion_profiles p JOIN notes n ON n.user=p.user`);
-    db.exec('DROP TABLE companion_profiles');
-    db.exec('ALTER TABLE companion_profiles_note RENAME TO companion_profiles');
-    log('陪伴人格已按笔记迁移：每篇笔记获得独立的名字与语气副本');
-  }
-}catch(e){ /* 新库建表已是笔记级结构；迁移失败不阻塞启动，旧表保持可用 */ }
 /* 增量迁移：旧数据库保留原消息，新字段用于标准工具回合。 */
 for(const [name, type] of [
   ["turn_id","TEXT"], ["request_id","TEXT"], ["tool_call_id","TEXT"],
@@ -166,16 +153,30 @@ for(const row of missingNoteUids){
   do{ uid = noteUid(row.created_at); }while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid));
   fillNoteUid.run(uid, row.id);
 }
-/* 若某个早期实验库曾写入重复非空 UID，保留首行身份并给其余行重新编号；内容一行不删。 */
+/* 若某个早期实验库曾写入重复非空 UID，保留首行身份并给其余行重新编号；内容一行不删。
+   旧 UID 无法告诉我们关联行原属于哪一篇，因此把关联数据复制到新 UID，
+   保留两篇的可访问性（而不是让它们变成孤儿），并在同一事务中完成。 */
 const duplicateUids = db.prepare("SELECT note_uid FROM notes WHERE note_uid IS NOT NULL AND note_uid<>'' GROUP BY note_uid HAVING count(*)>1").all();
-for(const group of duplicateUids){
-  const rows = db.prepare("SELECT id, created_at FROM notes WHERE note_uid=? ORDER BY id").all(group.note_uid);
-  for(const row of rows.slice(1)){
-    let uid;
-    do{ uid = noteUid(row.created_at); }while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid));
-    fillNoteUid.run(uid, row.id);
+db.exec('BEGIN');
+try{
+  for(const group of duplicateUids){
+    const rows = db.prepare("SELECT id, created_at FROM notes WHERE note_uid=? ORDER BY id").all(group.note_uid);
+    for(const row of rows.slice(1)){
+      let uid;
+      do{ uid = noteUid(row.created_at); }while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid));
+      for(const table of ['companion_profiles','note_revisions','companion_memories','note_agreements','note_pages']){
+        const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
+        if(!exists)continue;
+        const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(c=>c.name).filter(c=>c!=='id');
+        if(!columns.includes('note_uid'))continue;
+        const select = columns.map(c=>c==='note_uid'?'?':`"${c}"`).join(',');
+        db.prepare(`INSERT OR IGNORE INTO "${table}" ("${columns.join('","')}") SELECT ${select} FROM "${table}" WHERE note_uid=?`).run(uid,group.note_uid);
+      }
+      fillNoteUid.run(uid, row.id);
+    }
   }
-}
+  db.exec('COMMIT');
+}catch(e){ db.exec('ROLLBACK'); throw e; }
 db.exec(`
   CREATE INDEX IF NOT EXISTS idx_messages_turn ON messages(session, turn_id, id);
 `);
@@ -232,6 +233,28 @@ db.exec(`
 `);
 db.exec(`INSERT INTO state (key, value) SELECT 'cur_session_owner', value FROM state WHERE key='current_session'
   AND NOT EXISTS (SELECT 1 FROM state WHERE key='cur_session_owner')`);
+
+/* 陪伴人格从用户级迁到笔记级：旧全局名字/语气展开为每篇现存笔记的独立副本。
+   This runs only after notes.user and note_uid have both been established. */
+try{
+  const ddl=db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='companion_profiles'").get();
+  if(ddl && /user\s+TEXT\s+PRIMARY\s+KEY/i.test(ddl.sql)){
+    db.exec('BEGIN');
+    try{
+      db.exec('DROP TABLE IF EXISTS companion_profiles_note');
+      db.exec(`CREATE TABLE companion_profiles_note(user TEXT NOT NULL, note_uid TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '', persona TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY(user, note_uid))`);
+      db.exec(`INSERT INTO companion_profiles_note SELECT n.user,n.note_uid,p.name,p.persona,1
+        FROM companion_profiles p JOIN notes n ON n.user=p.user AND n.note_uid IS NOT NULL`);
+      db.exec('DROP TABLE companion_profiles');
+      db.exec('ALTER TABLE companion_profiles_note RENAME TO companion_profiles');
+      db.exec('COMMIT');
+    }catch(e){ db.exec('ROLLBACK'); throw e; }
+    log('陪伴人格已按笔记迁移：每篇笔记获得独立的名字与语气副本');
+  }
+}catch(e){ log('陪伴人格迁移失败:',e.message); throw e; }
+
 
 /* Bookshelf migration is additive: legacy note-level companion data stays in
    place as a rollback/migration witness, while live identity resolves through

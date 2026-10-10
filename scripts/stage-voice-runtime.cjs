@@ -26,13 +26,17 @@ function versionOf(name){
   return readJson(path.join(SRC, name, 'package.json')).version;
 }
 
-function walkDeps(name, seen){
+function walkDeps(name, seen, optional=false){
   if(seen.has(name)) return;
-  seen.add(name);
   const pkgPath = path.join(SRC, name, 'package.json');
-  if(!fs.existsSync(pkgPath)) throw new Error(`缺少依赖包：node_modules/${name}（先在仓库根 npm install）`);
+  if(!fs.existsSync(pkgPath)){
+    if(optional)return;
+    throw new Error(`缺少依赖包：node_modules/${name}（先在仓库根 npm install）`);
+  }
+  seen.add(name);
   const pkg = readJson(pkgPath);
   for(const dep of Object.keys(pkg.dependencies || {})) walkDeps(dep, seen);
+  for(const dep of Object.keys(pkg.optionalDependencies || {})) walkDeps(dep, seen, true);
 }
 
 function copyPkg(name, fromDir){
@@ -41,10 +45,28 @@ function copyPkg(name, fromDir){
   fs.cpSync(from, to, { recursive: true });
 }
 
+function assertNativesStaged(copied){
+  const names = new Set(copied);
+  const present = prefix => names.has(prefix) || (() => {
+    const slash = prefix.indexOf('/');
+    if(slash < 0)return fs.existsSync(path.join(DEST,prefix));
+    const scope = prefix.slice(0,slash), pkg = prefix.slice(slash+1);
+    return fs.existsSync(path.join(DEST,scope,pkg));
+  })();
+  const missing = [
+    ['@transcribe-cpp/win32-x64', 'transcribe-cpp win32 原生包'],
+    ['@koromix/koffi-win32', 'koffi win32 原生包'],
+  ].filter(([prefix]) => !present(prefix));
+  if(missing.length) throw new Error('暂存目录缺少：' + missing.map(([,m])=>m).join('、') + '；桌面包将无法加载语音引擎，已中止。');
+}
+
 function stageWin32Natives(){
   /* win32 宿主上交叉安装无意义（根 node_modules 本就含 win32 原生包），
      且 execFileSync('npm') 在 Windows 无 shell 时会 ENOENT（应为 npm.cmd）——直接跳过。 */
-  if(process.platform === 'win32') return [];
+  if(process.platform === 'win32'){
+    assertNativesStaged([]);
+    return [];
+  }
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'voice-win32-'));
   try{
   const specs = ENTRIES.map(n => `${n}@${versionOf(n)}`);

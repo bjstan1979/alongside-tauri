@@ -19,7 +19,7 @@ const SIZES = [16, 48, 128];
   const m = /rel="icon"[^>]*href="data:image\/svg\+xml,([^"]*)"/.exec(html);
   if(!m) throw new Error('favicon SVG 未找到');
   const svg = decodeURIComponent(m[1]);
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, headless: true });
   try{
     fs.mkdirSync(outDir, { recursive: true });
     for(const size of SIZES){

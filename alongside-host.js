@@ -19549,15 +19549,25 @@
       } catch {
       }
     };
+    const resetReaderPosition = () => {
+      pane.classList.remove("dragged");
+      pane.style.removeProperty("left");
+      pane.style.removeProperty("top");
+    };
+    const syncReaderViewport = () => {
+      if (matchMedia("(max-width: 900px)").matches) resetReaderPosition();
+    };
     try {
       const saved = JSON.parse(localStorage.getItem(POS_KEY) || "null");
-      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) && !matchMedia("(max-width: 900px)").matches) {
         pane.classList.add("dragged");
         pane.style.left = saved.x + "px";
         pane.style.top = saved.y + "px";
       }
     } catch {
     }
+    window.addEventListener("resize", syncReaderViewport);
+    syncReaderViewport();
     {
       const head2 = $(".reader-head");
       let sx = 0, sy = 0, ox = 0, oy = 0, moving = false;
