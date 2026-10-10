@@ -109,8 +109,14 @@ async function exportDocx(){
 }
 
 /* ---------- 导入：.docx → Markdown → 编辑器 ---------- */
+let importSerial=0;
 async function importDocx(){
+  const serial=++importSerial,scope=workspaceScope.capture({revision:true});
+  const verify=()=>{
+    if(serial!==importSerial||!scope.current()||state.generating)throw new Error('导入期间工作区已变化或正在生成，已取消导入');
+  };
   if(!await askConfirm(t("导入 Word 文档会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？"))) return;
+  verify();
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = '.docx';
   inp.onchange = () => {
@@ -121,16 +127,21 @@ async function importDocx(){
     r.onerror = () => showToast(t('文件读取失败，请重试'));
     r.onload = async () => {
       try{
+        verify();
         await ensureWordLibs();
-        try{ localStorage.setItem('alongside.note.backup.' + Date.now(), workspaceHTML()); }
-        catch(e){ showToast(t('无法创建本地备份，已取消导入')); return; }
+        verify();
         const res = await window.mammoth.convertToHtml({ arrayBuffer: r.result });
+        verify();
         const warnings = (res.messages || []).filter(m => m.type === 'warning').length;
         const td = htmlToMarkdownConverter();
         const md = td.turndown(res.value || '');
         if(!md.trim()){ showToast(t('文档内容为空或无法识别')); return; }
         if(!window.mdToNoteHTMLSafe) throw new Error('Markdown 解析器未加载，请刷新页面重试');
-        await setEditorHTML(window.mdToNoteHTMLSafe(md), '恢复旧版本');
+        const html=window.mdToNoteHTMLSafe(md);
+        verify();
+        try{ localStorage.setItem('alongside.note.backup.' + Date.now(), workspaceHTML()); }
+        catch(e){ showToast(t('无法创建本地备份，已取消导入')); return; }
+        await setEditorHTML(html, '恢复旧版本');
         saveAll(); updateWatch();
         showToast('已读入「' + f.name + '」' + (warnings ? '（' + warnings + ' 处格式已简化）' : '') + '；原内容已本地备份');
       }catch(e){ showToast(t('Word 导入失败：') + e.message); }

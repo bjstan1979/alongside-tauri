@@ -85,7 +85,7 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
   border-radius: 6px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
   padding: 2px;
-  /* 避让聊天气泡：位移由 drag-menu-boundary.js 写在根元素的变量驱动。
+  /* 避让聊天气泡：位移由 drag-menu-boundary.js 的独立菜单样式规则驱动。
      用独立 translate 属性而非 transform/left：不干扰 floating-ui 的定位输出。 */
   translate: var(--bn-bubble-avoid, 0px) 0;
 }

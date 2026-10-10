@@ -25,6 +25,7 @@ const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r(s.address().port)));
    if(mode==='live'){pending=res;chunk(res,{reasoning_content:'先看这个具体问题。\n<img src=x onerror=alert(1)>'});}
    else if(mode==='tags'){for(const content of ['<thi','nk>分段思','考</th','ink>正式','回复'])chunk(res,{content});end(res);}
    else if(mode==='tool'){chunk(res,{reasoning_content:'先读取正文。'});chunk(res,{tool_calls:[{index:0,id:'call-reason',type:'function',function:{name:'read_workspace',arguments:'{}'},extra_content:{google:{thought_signature:'OPAQUE-NOT-FOR-DISPLAY'}}}]});end(res);}
+   else if(mode==='error'){chunk(res,{reasoning_content:'失败前的最后思考'});res.end('data: '+JSON.stringify({error:'fixture stream failure',status:500})+'\n\n');}
    else if(mode==='cap'){chunk(res,{reasoning:'长'.repeat(65000)});chunk(res,{content:'长度保护'});end(res);}
    else {chunk(res,{content:'没有思考片段的正式回复'});end(res);}
   });
@@ -78,6 +79,17 @@ const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r(s.address().port)));
   mode='tags';await page.locator('#refreshBtn').click();await idle();
   assert.equal(await last().locator('.reasoning-text').textContent(),'分段思考');assert.equal(await last().getAttribute('data-message-body'),'正式回复');
   await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);assert.equal(await last().locator('.reasoning-text').textContent(),'分段思考');
-  assert.deepEqual(errors,[]);console.log('PASS: split tags, no-thought model, signed tool continuation, size cap, stop/reload; '+tmp);
+  mode='error';
+  const failure=await page.evaluate(async()=>{
+   const events=[];
+   try{await callRealAPI('合成错误路径','',()=>{}, {noTools:true,onReasoning:text=>events.push(text)});}
+   catch(err){events.push('rejected:'+err.message);}
+   const settled=events.slice();
+   await new Promise(r=>setTimeout(r,250));
+   return {settled,events};
+  });
+  assert.deepEqual(failure.settled,['失败前的最后思考','rejected:fixture stream failure'],'reasoning is flushed before error settlement');
+  assert.deepEqual(failure.events,failure.settled,'no reasoning timer survives rejection');
+  assert.deepEqual(errors,[]);console.log('PASS: split tags, no-thought model, signed tool continuation, size cap, stop/reload, error flush; '+tmp);
  }finally{pending?.end();if(browser)await browser.close();child.kill();await new Promise(r=>mock.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

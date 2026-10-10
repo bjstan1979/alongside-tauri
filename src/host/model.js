@@ -255,6 +255,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     }catch(e){ sseParseFails++; dlogErr("SSE", "chunk解析失败#" + sseParseFails + ": " + p.slice(0, 120)); }
   };
   const idleMs = Math.max(Number(options.streamIdleMs) || 60000, 1000);
+  try{
   while(true){
     let timer, packet;
     try{
@@ -284,7 +285,11 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       buf2 = buf2.slice(nl + 1);
     }
   }
-  if(reasoningFrame!==null){clearTimeout(reasoningFrame);reasoningFrame=null;options.onReasoning?.(reasoning);}
+  }finally{
+    // Flush before resolving OR rejecting: stop/error handlers persist the last
+    // reasoning snapshot, and no delayed callback may mutate a finished turn.
+    if(reasoningFrame!==null){clearTimeout(reasoningFrame);flushReasoning();}
+  }
   dlogRes("stream", "chunks=" + sseChunks + " | 解析失败=" + sseParseFails +
     " | finish=" + finishReason + " | visible=" + visible.length + "字 | raw=" + raw.length + "字" +
     (toolCalls ? " | tool_calls=" + toolCalls.length : "") +

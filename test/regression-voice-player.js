@@ -6,7 +6,7 @@
    用一个“假 mmx”（node 生成器脚本写出真 WAV）走全链路。 */
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
-/* 最小合法 WAV：8kHz 单声道 16bit，0.5 秒静音 + 一点方波，保证浏览器能解出时长 */
+/* 最小合法 WAV：8kHz 单声道 16bit，0.5 秒方波，保证浏览器能解出时长 */
 function makeWav(){
   const rate=8000,sec=0.5,n=Math.floor(rate*sec),data=Buffer.alloc(n*2);
   for(let i=0;i<n;i++)data.writeInt16LE(Math.floor(1200*Math.sign(Math.sin(2*Math.PI*440*i/rate))),i*2);
@@ -69,11 +69,20 @@ function makeWav(){
     const dur=await page.evaluate(()=>new Promise(res=>{const a=document.querySelector('.voice-item audio');if(a&&a.readyState>=1)res(a.duration);else a?.addEventListener('loadedmetadata',()=>res(a.duration),{once:true});setTimeout(()=>res(NaN),4000);}));
     assert.ok(Number.isFinite(dur)&&dur>0,'浏览器应解出 WAV 时长：'+dur);
     await page.locator('.voice-item .voice-btn').first().click();
-    /* 片段仅 0.5s：链路负载下轮询到时可能已自然播完（ended 后 paused 复归 true），
-       「已播完且时钟走过」同样证明解码与播放链路工作。 */
-    await page.waitForFunction(()=>{const a=document.querySelector('.voice-item audio');return a&&(a.ended||!a.paused)&&a.currentTime>0;},{timeout:5000});
-    assert.match(await page.locator('.voice-item .voice-btn').first().innerText(),/暂停/,'播放中应显示暂停');
-    await page.locator('.voice-item .voice-btn').first().click();
+    /* Require real clock progress; a completed clip and an actively playing
+       clip have different button states. */
+    try{
+      await page.waitForFunction(()=>{const a=document.querySelector('.voice-item audio');return a&&(a.ended||!a.paused)&&a.currentTime>0;},null,{timeout:5000});
+    }catch(error){
+      console.error('Playback diagnostics:',await page.locator('.voice-item').first().evaluate(n=>{const a=n.querySelector('audio');return {button:n.querySelector('.voice-btn')?.innerText,paused:a.paused,ended:a.ended,time:a.currentTime,readyState:a.readyState,networkState:a.networkState,error:a.error?.message,src:a.currentSrc};}));
+      throw error;
+    }
+    if(await page.locator('.voice-item audio').first().evaluate(a=>a.ended)){
+      assert.match(await page.locator('.voice-item .voice-btn').first().innerText(),/播放/,'自然结束应恢复播放按钮');
+    }else{
+      assert.match(await page.locator('.voice-item .voice-btn').first().innerText(),/暂停/,'播放中应显示暂停');
+      await page.locator('.voice-item .voice-btn').first().click();
+    }
     await page.waitForFunction(()=>{const a=document.querySelector('.voice-item audio');return a&&a.paused;});
     /* C. 字节端点：鉴权 + 正确 content-type + 完整长度；未登记文件 404 */
     const audioUrl=base+'/api/skills/command-audio?'+new URLSearchParams({token,note_uid:uid,id:runId,name:'voice-test.wav'});

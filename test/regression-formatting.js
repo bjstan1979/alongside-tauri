@@ -7,6 +7,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 (async()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-formatting-'));
  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(__dirname,'..',f),path.join(tmp,f),{recursive:true});
+ require('esbuild').buildSync({entryPoints:[path.join(__dirname,'../src/entry-host.js')],bundle:true,format:'iife',outfile:path.join(tmp,'alongside-host.js'),loader:{'.woff2':'file'},assetNames:'bn-assets/[name]-[hash]'});
+ require('esbuild').buildSync({entryPoints:[path.join(__dirname,'../src/entry-pm.js')],bundle:true,minify:true,format:'iife',outfile:path.join(tmp,'alongside-pm.js'),jsx:'automatic',loader:{'.jsx':'jsx','.woff':'file','.woff2':'file'},assetNames:'bn-assets/[name]-[hash]',alias:{'@blocknote/react/style.css':path.join(__dirname,'../src/bn/empty.css')}});
  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
  const base='http://127.0.0.1:'+port,token='formatting-isolated';
  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
@@ -16,6 +18,24 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   browser=await tb.launchBrowser();
   const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
   await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
+  // Isolated real-browser geometry/lifecycle control using the actual module.
+  const boundary=await browser.newPage({viewport:{width:1440,height:960}});
+  await boundary.setContent('<style>.bn-drag-handle-menu,.bn-color-picker-dropdown{position:fixed;width:180px;height:150px;translate:var(--bn-bubble-avoid,0px) 0}</style><div id="bubble" style="position:fixed;left:100px;top:100px;width:300px;height:300px"></div><div class="bn-drag-handle-menu" style="left:200px;top:120px"></div><div class="bn-color-picker-dropdown" style="left:1240px;top:120px"></div>');
+  const sense=require('esbuild').buildSync({entryPoints:[path.join(__dirname,'../src/bn/drag-menu-boundary.js')],bundle:true,format:'iife',globalName:'Boundary',write:false}).outputFiles[0].text;
+  await boundary.addScriptTag({content:sense});
+  await boundary.evaluate(()=>window.dispose=Boundary.installDragMenuBoundarySense());
+  await boundary.waitForFunction(()=>document.querySelector('.bn-drag-handle-menu').getBoundingClientRect().left===410);
+  assert.equal(await boundary.locator('.bn-color-picker-dropdown').evaluate(n=>n.getBoundingClientRect().right),1420,'right submenu is not shifted offscreen by main menu');
+  await boundary.evaluate(()=>{dispose();document.querySelector('#bubble').style.left='150px';window.dispose=Boundary.installDragMenuBoundarySense();});
+  await boundary.waitForFunction(()=>document.querySelector('.bn-drag-handle-menu').getBoundingClientRect().left===460);
+  await boundary.evaluate(()=>document.querySelector('#bubble').style.left='180px');
+  await boundary.waitForFunction(()=>document.querySelector('.bn-drag-handle-menu').getBoundingClientRect().left===490);
+  await boundary.evaluate(()=>{window.styleMutations=0;new MutationObserver(ms=>styleMutations+=ms.length).observe(document.querySelector('.bn-drag-handle-menu'),{attributes:true,attributeFilter:['style']});});
+  await boundary.waitForTimeout(200);assert.equal(await boundary.evaluate(()=>styleMutations),0,'avoidance does not mutate observed menu style');
+  await boundary.evaluate(()=>{document.querySelector('#bubble').style.left='200px';dispose();});
+  await boundary.waitForTimeout(100);
+  assert.equal(await boundary.locator('.bn-drag-handle-menu').evaluate(n=>n.getBoundingClientRect().left),200,'dispose cancels pending rAF and clears shift');
+  await boundary.close();console.log('PASS: independent menu shifts, same-element reinstall observation, no style loop, dispose control');
   await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
   if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
   await page.evaluate(async()=>{
@@ -32,6 +52,21 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   const toggleList=method=>page.evaluate(method=>__alongsidePM[method](window.pmView),method);
   assert.equal(await page.locator('#hDrop, #fmtBar [data-cmd="bold"], #fmtBar [data-cmd="italic"], #fmtBar [data-cmd="underline"], #fmtBar [data-cmd="insertUnorderedList"], #fmtBar [data-cmd="insertOrderedList"]').count(),0);
   assert.equal(await page.locator('#fmtBar button[data-cmd]').count(),4);   /* 格式命令按钮计数；非命令按钮（如尾部面板开关）不计 */
+  // Self-drawn discussion entry: a scroll inside grace must move with the
+  // selection, and a fully clipped selection must hide it.
+  await page.evaluate(()=>setEditorHTML('<h1>滚动选区</h1>'+Array.from({length:50},(_,i)=>'<p>滚动回归第'+i+'段内容</p>').join('')));
+  await page.evaluate(()=>{document.querySelector('.page').scrollTop=0;});
+  await select(8);await page.locator('#selBtn').waitFor({state:'visible'});
+  const grace=await page.evaluate(()=>{
+    const entry=document.querySelector('#selBtn'),scroller=document.querySelector('.page');
+    const before=parseFloat(entry.style.top);scroller.scrollTop+=30;scroller.dispatchEvent(new Event('scroll'));
+    const after=parseFloat(entry.style.top);scroller.scrollTop+=800;scroller.dispatchEvent(new Event('scroll'));
+    return {before,after,hidden:entry.style.display==='none'};
+  });
+  assert.ok(Math.abs((grace.before-grace.after)-30)<2,'grace scroll repositions entry with selection: '+JSON.stringify(grace));
+  assert.equal(grace.hidden,true,'clipped selection hides entry during grace');
+  console.log('PASS: real-browser self-drawn selection grace reposition and clipping');
+  await page.evaluate(()=>{document.querySelector('.page').scrollTop=0;setEditorHTML('<h1>列表与工具栏</h1><p>第一段 <strong>保留重点</strong> 和 <a href="https://example.com">参考链接</a></p><p>第二段也变成列表</p><p>第三段保持原样</p>');});
   const original=await doc();
   await page.getByRole('button',{name:'撤销修改',exact:true}).click();
   assert.deepEqual(await doc(),original,'empty history must not undo the loaded document');
@@ -154,8 +189,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
     await page.waitForTimeout(500);
     /* floating-ui 自身可能因固定浮层重摆菜单（对照实验证实与本功能无关）；
        本功能的契约是：不真正重叠时模块零位移（变量为空、translate 为 0） */
-    const idle=await handleMenu.evaluate(e=>({shift:getComputedStyle(document.documentElement).getPropertyValue('--bn-bubble-avoid'),translate:getComputedStyle(e).translate}));
-    assert.equal(idle.shift.trim(),'','不重叠时避让变量必须为空');
+    const idle=await handleMenu.evaluate(e=>({shift:getComputedStyle(e).getPropertyValue('--bn-bubble-avoid'),translate:getComputedStyle(e).translate}));
+    assert.equal(parseFloat(idle.shift),0,'不重叠时菜单独立位移必须为零');
     assert.equal(idle.translate,'0px','不重叠时菜单不得被本功能平移');
     await page.evaluate(()=>{const b=document.getElementById('bubble');const backup=b.dataset.testBackup;if(backup)b.setAttribute('style',backup);else b.removeAttribute('style');delete b.dataset.testBackup;});
    }

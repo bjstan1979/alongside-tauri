@@ -124,7 +124,7 @@ export function bindAppearance(){
   });
   document.addEventListener("keydown",e=>{
     if(e.key!=="Escape"||!focusOn)return;
-    const visibleDetails=[...document.querySelectorAll("details[open]")].some(el=>(el.offsetWidth||el.offsetHeight)&&!el.closest('.page'));
+    const visibleDetails=[...document.querySelectorAll("details.document-actions[open]")].some(el=>(el.offsetWidth||el.offsetHeight)&&!el.closest('.page'));
     if(document.querySelector("dialog[open]")||visibleDetails||$("#settings")?.classList.contains("open")||!$("#materialsPanel")?.hidden||!$("#bookshelfView")?.hidden||!$("#referenceReader")?.hidden)return;
     e.preventDefault();
     setFocus(false,{save:true,announce:true});

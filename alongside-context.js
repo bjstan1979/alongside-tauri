@@ -24,26 +24,23 @@ function estimate(value){
 function wireMessages(messages){return messages.map(({_context,_contextVersion,...m})=>m);}
 /* estimate 的按消息记忆：同一轮内 reduce/plan/压缩多轮反复估算同一批稳定消息对象时
    直接命中（1M 窗口 ≈ 3MB 文本的逐字符估算每轮重复 2-4 次，是长会话变慢主因之一）。
-   _contextVersion 变化（撤回/归档代际）自动失效；system 消息不记（sysPrompt 会被
-   原地刷新，缓存会变陈旧），每文直算。WeakMap 不阻止回收、不泄漏。 */
+   简单消息按字段值自校验，嵌套结构/system 消息直算以避免原地更新后的陈旧估算。
+   WeakMap 不阻止回收、不泄漏。 */
 const wireMemo=new WeakMap();
 function wireEstimate(m){
   if(!m||typeof m!=='object'||m.role==='system')return estimate(wireMessages([m])[0]);
-  const v=m._contextVersion??0,hit=wireMemo.get(m);
-  if(hit&&hit.v===v)return hit.n;
+  // Cache primitive-only messages with a cheap shallow value snapshot. Nested
+  // tool calls/multimodal content are mutable and must be estimated afresh.
+  const entries=Object.entries(m).filter(([k])=>k!=='_context'&&k!=='_contextVersion');
+  if(entries.some(([,value])=>value!==null&&typeof value==='object'))return estimate(wireMessages([m])[0]);
+  const hit=wireMemo.get(m);
+  if(hit&&hit.entries.length===entries.length&&entries.every(([k,value],i)=>hit.entries[i][0]===k&&Object.is(hit.entries[i][1],value)))return hit.n;
   const n=estimate(wireMessages([m])[0]);
-  wireMemo.set(m,{v,n});
+  wireMemo.set(m,{entries,n});
   return n;
 }
-const arrayMemo=new WeakMap();
-function estimateOnce(value){
-  if(!value||typeof value!=='object')return estimate(value);
-  const hit=arrayMemo.get(value);
-  if(hit!==undefined)return hit;
-  const n=estimate(value);
-  arrayMemo.set(value,n);
-  return n;
-}
+// Tool schemas are mutable nested objects; array identity is not a revision.
+function estimateOnce(value){return estimate(value);}
 /* OCR：窗口必须容得下 MARGIN+maxOutput 的压缩预算，否则 limit≤0 → 每轮必压缩、
    聊天不可用（旧桥端 floor=32000 连 MARGIN 都不够）。取下限时同步抬高窗口假设，
    保证预算恒为正：估算口径本就保守，宁可多留余量也不能把会话锁死。 */

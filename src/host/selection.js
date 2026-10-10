@@ -241,7 +241,25 @@ export function bindSelection(){
       placeSelectionActions(rect);
     }, 60);
   });
-  document.addEventListener("scroll", ()=>{ if(performance.now()-selPlacedAt>=350) selBtn.style.display = "none"; }, true);
+  document.addEventListener("scroll", ()=>{
+    if(selBtn.style.display==='none')return;
+    if(performance.now()-selPlacedAt>=350){hideActions();return;}
+    // Grace protects late selection scrolling, not stale screen coordinates.
+    const placedAt=selPlacedAt, view=window.pmView;
+    let rect;
+    if(view?.hasFocus()&&!view.state.selection.empty){
+      const {from,to}=view.state.selection;
+      rect={...view.coordsAtPos(from),bottom:view.coordsAtPos(to).bottom};
+    }else{
+      const sel=getSelection();
+      if(!sel?.rangeCount||sel.isCollapsed||!inWorkspace(sel.getRangeAt(0).commonAncestorContainer)){hideActions();return;}
+      rect=sel.getRangeAt(0).getBoundingClientRect();
+    }
+    const clip=document.querySelector('.page')?.getBoundingClientRect();
+    if(!clip||rect.bottom<=Math.max(0,clip.top)||rect.top>=Math.min(innerHeight,clip.bottom)||rect.right<=clip.left||rect.left>=clip.right){hideActions();return;}
+    placeSelectionActions(rect);
+    selPlacedAt=placedAt; // Do not extend grace on every scroll event.
+  }, true);
   selBtn.addEventListener("mousedown", e => e.preventDefault());
   // 点击入口时保留正文选区
   selBtn.addEventListener("click", e=>{

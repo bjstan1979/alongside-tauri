@@ -129,13 +129,13 @@ function toVec(blob,dim){
   try{return new Float32Array(blob.buffer.slice(blob.byteOffset,blob.byteOffset+dim*4));}catch{return null;}
 }
 const normOf=v=>{let s=0;for(let i=0;i<v.length;i++)s+=v[i]*v[i];return Math.sqrt(s)||0;};
-/* ---- 检索缓存：向量解码与范数一次性物化，检索只做点积；文本/标题按 top-K 回查。
-     指纹（count + max(rowid)）在每次检索前自校验：任何写入（本进程索引、恢复导入、
-     外部进程）都会使指纹变化而自动重建，无需显式失效钩子。 ---- */
+/* Vector decoding/norms are cached per user and transactional revision.
+   SQLite triggers track INSERT/UPDATE/DELETE, including writes from other
+   connections; count/max(rowid) cannot detect updates or rowid reuse. */
 function vectorCache(loadRows,fingerprint){
   let cached=null;
   return user=>{
-    const fp=fingerprint(user),key=fp.c+'/'+fp.m;
+    const fp=fingerprint(user),key=JSON.stringify([user,fp.revision]);
     if(cached&&cached.key===key)return cached.rows;
     const rows=loadRows(user);
     cached={key,rows};
@@ -202,6 +202,19 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     user TEXT NOT NULL,reference_id TEXT NOT NULL,indexed_at INTEGER NOT NULL,
     model TEXT NOT NULL DEFAULT '',chunks INTEGER NOT NULL DEFAULT 0,
     error TEXT NOT NULL DEFAULT '',PRIMARY KEY(user,reference_id));`);
+  db.exec(`CREATE TABLE IF NOT EXISTS embed_cache_revisions(
+    kind TEXT NOT NULL,user TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(kind,user));`);
+  for(const [kind,table]of [['note','note_embed_chunks'],['ref','ref_embed_chunks']]){
+    for(const op of ['INSERT','DELETE','UPDATE']){
+      const aliases=op==='UPDATE'?['OLD','NEW']:[op==='DELETE'?'OLD':'NEW'];
+      db.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_cache_${op.toLowerCase()} AFTER ${op} ON ${table} BEGIN
+        ${aliases.map(alias=>`INSERT INTO embed_cache_revisions(kind,user,revision) VALUES('${kind}',${alias}.user,1)
+          ON CONFLICT(kind,user) DO UPDATE SET revision=revision+1;`).join('\n')}
+        END;`);
+    }
+  }
+  const cacheRevision=db.prepare('SELECT revision FROM embed_cache_revisions WHERE kind=? AND user=?');
   const hasRefAssets=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='reference_assets'").get();
   /* 单篇资料索引：章节/块展平 → 复用 notes 的分块节奏（CHUNK_TARGET 聚合），
      按 hash 复用旧向量，整篇替换。参考资料无页概念，坐标直接用章节/块号。 */
@@ -283,12 +296,12 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     user=>db.prepare('SELECT note_uid,page_id,block_id,ord,vec,dim FROM note_embed_chunks WHERE user=?').all(user)
       .map(r=>{const v=toVec(r.vec,r.dim);return {note_uid:r.note_uid,page_id:r.page_id,block_id:r.block_id,ord:r.ord,dim:r.dim,vec:v,norm:v?normOf(v):0};})
       .filter(r=>r.vec),
-    user=>db.prepare('SELECT count(*) c,coalesce(max(rowid),0) m FROM note_embed_chunks WHERE user=?').get(user));
+    user=>cacheRevision.get('note',user)||{revision:0});
   const refVecCache=vectorCache(
     user=>db.prepare('SELECT reference_id,chapter,block,ord,vec,dim FROM ref_embed_chunks WHERE user=?').all(user)
       .map(r=>{const v=toVec(r.vec,r.dim);return {reference_id:r.reference_id,chapter:r.chapter,block:r.block,ord:r.ord,dim:r.dim,vec:v,norm:v?normOf(v):0};})
       .filter(r=>r.vec),
-    user=>db.prepare('SELECT count(*) c,coalesce(max(rowid),0) m FROM ref_embed_chunks WHERE user=?').get(user));
+    user=>cacheRevision.get('ref',user)||{revision:0});
   const bestScore=(vecs,qn,r)=>{
     /* 维度不匹配的行直接跳过：换模型后新旧维度混存期间，截断会算出
        静默错误的相似度并可混过 MIN_SCORE 污染结果 */

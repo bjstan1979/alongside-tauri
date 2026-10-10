@@ -66,7 +66,7 @@ function renderMaterials(){
   const box=$('#materialsList');box.replaceChildren();const q=$('#materialsFilter').value.trim().toLowerCase();
   const runOf=r=>runs.find(x=>x.id===r.origin_task_run);
   const finishOf=r=>r.origin_task_finished_at||(runOf(r)?.finished_at)||r.created_at;
-  const seenOf=r=>r.origin_task_seen!=null?r.origin_task_seen:(runOf(r)?.seen!==undefined?!!runOf(r).seen:true);
+  const seenOf=r=>runOf(r)?.seen!==undefined?!!runOf(r).seen:(r.origin_task_seen!=null?!!r.origin_task_seen:true);
   const materialRow=(r,result)=>{const run=runOf(r),row=el('div','material-row');const item=button('',()=>openReference(r.id),'material-item');
     item.append(el('span','material-icon',result?'▤':r.kind==='image'?'▧':r.kind==='webpage'?'↗':'≡'),el('span','material-title',r.title));
     const when=finishOf(r);if(when)item.append(el('small','materials-help',date(when)));
@@ -292,6 +292,11 @@ async function refresh(){
 }
 function newTask(options={}){return openTaskForm({...options,scheduled:options.edit?runs.find(r=>r.task_id===options.edit.id&&['queued','scheduled'].includes(r.status)):null,materials:()=>materials,show:()=>switchView('form'),request,refresh});}
 async function showRun(rid){switchView('run');openedRun=rid;$('#taskRunView').replaceChildren(el('p','materials-help',tr('正在读取执行记录…')));await updateRun(rid);}
+function markRunSeen(rid){
+  const cached=runs.find(x=>x.id===rid);if(cached)cached.seen=1;
+  for(const material of materials)if(material.origin_task_run===rid)material.origin_task_seen=1;
+  renderTasks();renderMaterials();
+}
 async function updateRun(rid){
   const scope=workspaceScope.capture({document:false}),who=identity();const r=await request('/run?id='+encodeURIComponent(rid));
   if(!scope.current()||who!==identity()||openedRun!==rid||view!=='run')return;
@@ -316,7 +321,7 @@ async function updateRun(rid){
   }
   if(r.events.length){const log=el('details','task-history');log.append(el('summary','',r.events.length+' 条运行记录'));for(const e of r.events)log.append(el('p','materials-help',date(e.at)+' · '+e.label+(e.ok===false?' · '+tr('未完成'):'')));box.append(log);}
   if(r.report){const report=el('article','chat-markdown task-report');report.innerHTML=renderChatMarkdown(r.report);box.append(report);if(r.status!=='completed')box.append(el('p','materials-help',tr('这是未完成内容，不代表任务已完成。')));box.append(button(tr('下载 Markdown'),()=>download(r.task.title,r.report)));}
-  if(r.status==='completed'&&!r.seen){await request('/seen',{id:rid});const cached=runs.find(x=>x.id===rid);if(cached)cached.seen=1;renderTasks();renderMaterials();}
+  if(r.status==='completed'&&!r.seen){await request('/seen',{id:rid});if(scope.current()&&who===identity())markRunSeen(rid);}
 }
 function download(title,body){const blob=new Blob([body],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=title.replace(/[\\/:*?"<>|]/g,'_')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function readerActions(ref){
@@ -329,7 +334,7 @@ async function readerActions(ref){
      否则 switchView/showRun 在不可见面板上换视图，点了像没反应。 */
   const withPanel=fn=>()=>{setOpen(true);fn();};
   actions.append(button(tr('下载'),()=>download(ref.title,r.report)),button(tr('继续研究'),()=>newTask({parent:r})),button(tr('执行记录'),withPanel(()=>showRun(r.id))),button(tr('资料列表'),withPanel(()=>switchView('materials'))));
-  if(!r.seen){await request('/seen',{id:r.id});const cached=runs.find(x=>x.id===r.id);if(cached)cached.seen=1;renderTasks();renderMaterials();}
+  if(!r.seen){await request('/seen',{id:r.id});if(scope.current()&&who===identity())markRunSeen(r.id);}
 }
 /* ---------- 随手记收件箱：捕捉框 + 新条目列表（归档；填入对话输入框） ---------- */
 let inboxLoaded=false;

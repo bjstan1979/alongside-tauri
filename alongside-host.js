@@ -9555,17 +9555,27 @@
   });
 
   // src/host/vendor.js
-  function loadVendor(globalName, src) {
-    if (window[globalName]) return Promise.resolve(window[globalName]);
+  function loadVendor(globalName, src, valid = (value) => !!value, waitMs = 8e3) {
+    if (valid(window[globalName])) return Promise.resolve(window[globalName]);
     if (pending4.has(globalName)) return pending4.get(globalName);
     const p = new Promise((ok, bad) => {
       const s = document.createElement("script");
-      s.src = src;
-      s.onload = () => ok(window[globalName]);
-      s.onerror = () => {
+      let settled = false;
+      const finish = (error2) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer2);
+        s.onload = s.onerror = null;
         pending4.delete(globalName);
-        bad(new Error("vendor \u52A0\u8F7D\u5931\u8D25\uFF1A" + src));
+        if (error2) {
+          s.remove();
+          bad(error2);
+        } else ok(window[globalName]);
       };
+      const timer2 = setTimeout(() => finish(new Error("vendor \u52A0\u8F7D\u8D85\u65F6\uFF1A" + src)), waitMs);
+      s.src = src;
+      s.onload = () => finish(valid(window[globalName]) ? null : new Error("vendor \u521D\u59CB\u5316\u5931\u8D25\uFF1A" + src));
+      s.onerror = () => finish(new Error("vendor \u52A0\u8F7D\u5931\u8D25\uFF1A" + src));
       document.head.append(s);
     });
     pending4.set(globalName, p);
@@ -9575,8 +9585,8 @@
   var init_vendor = __esm({
     "src/host/vendor.js"() {
       pending4 = /* @__PURE__ */ new Map();
-      loadMammoth = () => loadVendor("mammoth", "./vendor/mammoth.browser.min.js");
-      loadTurndown = () => loadVendor("TurndownService", "./vendor/turndown.js");
+      loadMammoth = () => loadVendor("mammoth", "./vendor/mammoth.browser.min.js", (value) => typeof value?.convertToHtml === "function");
+      loadTurndown = () => loadVendor("TurndownService", "./vendor/turndown.js", (value) => typeof value === "function");
     }
   });
 
@@ -21548,20 +21558,16 @@ ${md2}
       var wireMemo = /* @__PURE__ */ new WeakMap();
       function wireEstimate(m) {
         if (!m || typeof m !== "object" || m.role === "system") return estimate(wireMessages2([m])[0]);
-        const v = m._contextVersion ?? 0, hit = wireMemo.get(m);
-        if (hit && hit.v === v) return hit.n;
+        const entries2 = Object.entries(m).filter(([k]) => k !== "_context" && k !== "_contextVersion");
+        if (entries2.some(([, value]) => value !== null && typeof value === "object")) return estimate(wireMessages2([m])[0]);
+        const hit = wireMemo.get(m);
+        if (hit && hit.entries.length === entries2.length && entries2.every(([k, value], i) => hit.entries[i][0] === k && Object.is(hit.entries[i][1], value))) return hit.n;
         const n = estimate(wireMessages2([m])[0]);
-        wireMemo.set(m, { v, n });
+        wireMemo.set(m, { entries: entries2, n });
         return n;
       }
-      var arrayMemo = /* @__PURE__ */ new WeakMap();
       function estimateOnce(value) {
-        if (!value || typeof value !== "object") return estimate(value);
-        const hit = arrayMemo.get(value);
-        if (hit !== void 0) return hit;
-        const n = estimate(value);
-        arrayMemo.set(value, n);
-        return n;
+        return estimate(value);
       }
       function budget(maxOutput = 16384, window2 = WINDOW) {
         const w = Math.max(Number(window2) || WINDOW, MARGIN + (Number(maxOutput) || 16384) + 1024);
@@ -24078,55 +24084,57 @@ ${d.content || ""}` };
         }
       };
       const idleMs = Math.max(Number(options.streamIdleMs) || 6e4, 1e3);
-      while (true) {
-        let timer2, packet;
-        try {
-          packet = await Promise.race([
-            reader2.read(),
-            new Promise((_, reject) => {
-              timer2 = setTimeout(() => reject(new Error("stream timeout")), idleMs);
-            })
-          ]);
-        } catch (err) {
+      try {
+        while (true) {
+          let timer2, packet;
           try {
-            await reader2.cancel(err.message);
-          } catch (e) {
+            packet = await Promise.race([
+              reader2.read(),
+              new Promise((_, reject) => {
+                timer2 = setTimeout(() => reject(new Error("stream timeout")), idleMs);
+              })
+            ]);
+          } catch (err) {
+            try {
+              await reader2.cancel(err.message);
+            } catch (e) {
+            }
+            requestCtrl.abort(err);
+            throw err;
+          } finally {
+            clearTimeout(timer2);
           }
-          requestCtrl.abort(err);
-          throw err;
-        } finally {
-          clearTimeout(timer2);
-        }
-        const { done, value } = packet;
-        requestCtrl.signal.throwIfAborted();
-        if (done) {
-          buf2 += dec.decode();
-          if (buf2.trim()) consumeSSELine(buf2);
-          if (providerStreamError) throw providerStreamError;
-          if (raw) {
-            if (!inThink) {
-              visible2 += raw;
-              onDelta(visible2);
-            } else think(raw);
-            raw = "";
+          const { done, value } = packet;
+          requestCtrl.signal.throwIfAborted();
+          if (done) {
+            buf2 += dec.decode();
+            if (buf2.trim()) consumeSSELine(buf2);
+            if (providerStreamError) throw providerStreamError;
+            if (raw) {
+              if (!inThink) {
+                visible2 += raw;
+                onDelta(visible2);
+              } else think(raw);
+              raw = "";
+            }
+            break;
           }
-          break;
-        }
-        buf2 += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf2.indexOf("\n")) >= 0) {
-          consumeSSELine(buf2.slice(0, nl));
-          if (providerStreamError) {
-            requestCtrl.abort();
-            throw providerStreamError;
+          buf2 += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf2.indexOf("\n")) >= 0) {
+            consumeSSELine(buf2.slice(0, nl));
+            if (providerStreamError) {
+              requestCtrl.abort();
+              throw providerStreamError;
+            }
+            buf2 = buf2.slice(nl + 1);
           }
-          buf2 = buf2.slice(nl + 1);
         }
-      }
-      if (reasoningFrame !== null) {
-        clearTimeout(reasoningFrame);
-        reasoningFrame = null;
-        options.onReasoning?.(reasoning);
+      } finally {
+        if (reasoningFrame !== null) {
+          clearTimeout(reasoningFrame);
+          flushReasoning();
+        }
       }
       dlogRes("stream", "chunks=" + sseChunks + " | \u89E3\u6790\u5931\u8D25=" + sseParseFails + " | finish=" + finishReason + " | visible=" + visible2.length + "\u5B57 | raw=" + raw.length + "\u5B57" + (toolCalls ? " | tool_calls=" + toolCalls.length : "") + (visible2.length === 0 ? " | \u53EF\u89C1\u5185\u5BB9\u4E3A\u7A7A! raw=" + JSON.stringify(raw.slice(0, 150)) : ""));
       if (import_alongside_web2.default.isContentBlocked(finishReason)) throw blockedError();
@@ -25045,7 +25053,31 @@ ${d.content || ""}` };
       }, 60);
     });
     document.addEventListener("scroll", () => {
-      if (performance.now() - selPlacedAt >= 350) selBtn.style.display = "none";
+      if (selBtn.style.display === "none") return;
+      if (performance.now() - selPlacedAt >= 350) {
+        hideActions();
+        return;
+      }
+      const placedAt = selPlacedAt, view2 = window.pmView;
+      let rect;
+      if (view2?.hasFocus() && !view2.state.selection.empty) {
+        const { from, to } = view2.state.selection;
+        rect = { ...view2.coordsAtPos(from), bottom: view2.coordsAtPos(to).bottom };
+      } else {
+        const sel = getSelection();
+        if (!sel?.rangeCount || sel.isCollapsed || !inWorkspace(sel.getRangeAt(0).commonAncestorContainer)) {
+          hideActions();
+          return;
+        }
+        rect = sel.getRangeAt(0).getBoundingClientRect();
+      }
+      const clip = document.querySelector(".page")?.getBoundingClientRect();
+      if (!clip || rect.bottom <= Math.max(0, clip.top) || rect.top >= Math.min(innerHeight, clip.bottom) || rect.right <= clip.left || rect.left >= clip.right) {
+        hideActions();
+        return;
+      }
+      placeSelectionActions(rect);
+      selPlacedAt = placedAt;
     }, true);
     selBtn.addEventListener("mousedown", (e) => e.preventDefault());
     selBtn.addEventListener("click", (e) => {
@@ -28761,8 +28793,14 @@ ${d.content || ""}` };
     setTimeout(() => URL.revokeObjectURL(a.href), 3e4);
     showToast(t("\u5DF2\u5BFC\u51FA Word \u6587\u6863\uFF08.docx\uFF0C\u542B\u56FE\u8868\u4E0E\u683C\u5F0F\uFF09"));
   }
+  var importSerial = 0;
   async function importDocx() {
+    const serial3 = ++importSerial, scope2 = workspaceScope.capture({ revision: true });
+    const verify = () => {
+      if (serial3 !== importSerial || !scope2.current() || state.generating) throw new Error("\u5BFC\u5165\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\u6216\u6B63\u5728\u751F\u6210\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165");
+    };
     if (!await askConfirm(t("\u5BFC\u5165 Word \u6587\u6863\u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F"))) return;
+    verify();
     const inp = document.createElement("input");
     inp.type = "file";
     inp.accept = ".docx";
@@ -28777,14 +28815,11 @@ ${d.content || ""}` };
       r.onerror = () => showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
       r.onload = async () => {
         try {
+          verify();
           await ensureWordLibs();
-          try {
-            localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
-          } catch (e) {
-            showToast(t("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165"));
-            return;
-          }
+          verify();
           const res = await window.mammoth.convertToHtml({ arrayBuffer: r.result });
+          verify();
           const warnings = (res.messages || []).filter((m) => m.type === "warning").length;
           const td = htmlToMarkdownConverter();
           const md2 = td.turndown(res.value || "");
@@ -28793,7 +28828,15 @@ ${d.content || ""}` };
             return;
           }
           if (!window.mdToNoteHTMLSafe) throw new Error("Markdown \u89E3\u6790\u5668\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
-          await setEditorHTML(window.mdToNoteHTMLSafe(md2), "\u6062\u590D\u65E7\u7248\u672C");
+          const html = window.mdToNoteHTMLSafe(md2);
+          verify();
+          try {
+            localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
+          } catch (e) {
+            showToast(t("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165"));
+            return;
+          }
+          await setEditorHTML(html, "\u6062\u590D\u65E7\u7248\u672C");
           saveAll();
           updateWatch();
           showToast("\u5DF2\u8BFB\u5165\u300C" + f.name + "\u300D" + (warnings ? "\uFF08" + warnings + " \u5904\u683C\u5F0F\u5DF2\u7B80\u5316\uFF09" : "") + "\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD");
@@ -29108,7 +29151,7 @@ ${d.content || ""}` };
     });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !focusOn) return;
-      const visibleDetails = [...document.querySelectorAll("details[open]")].some((el2) => (el2.offsetWidth || el2.offsetHeight) && !el2.closest(".page"));
+      const visibleDetails = [...document.querySelectorAll("details.document-actions[open]")].some((el2) => (el2.offsetWidth || el2.offsetHeight) && !el2.closest(".page"));
       if (document.querySelector("dialog[open]") || visibleDetails || $("#settings")?.classList.contains("open") || !$("#materialsPanel")?.hidden || !$("#bookshelfView")?.hidden || !$("#referenceReader")?.hidden) return;
       e.preventDefault();
       setFocus(false, { save: true, announce: true });
@@ -30600,7 +30643,7 @@ ${d.content || ""}` };
     const q = $("#materialsFilter").value.trim().toLowerCase();
     const runOf = (r) => runs.find((x) => x.id === r.origin_task_run);
     const finishOf = (r) => r.origin_task_finished_at || runOf(r)?.finished_at || r.created_at;
-    const seenOf = (r) => r.origin_task_seen != null ? r.origin_task_seen : runOf(r)?.seen !== void 0 ? !!runOf(r).seen : true;
+    const seenOf = (r) => runOf(r)?.seen !== void 0 ? !!runOf(r).seen : r.origin_task_seen != null ? !!r.origin_task_seen : true;
     const materialRow = (r, result) => {
       const run = runOf(r), row = el("div", "material-row");
       const item = button2("", () => openReference(r.id), "material-item");
@@ -30981,6 +31024,13 @@ ${d.content || ""}` };
     $("#taskRunView").replaceChildren(el("p", "materials-help", t("\u6B63\u5728\u8BFB\u53D6\u6267\u884C\u8BB0\u5F55\u2026")));
     await updateRun(rid);
   }
+  function markRunSeen(rid) {
+    const cached = runs.find((x) => x.id === rid);
+    if (cached) cached.seen = 1;
+    for (const material of materials2) if (material.origin_task_run === rid) material.origin_task_seen = 1;
+    renderTasks();
+    renderMaterials();
+  }
   async function updateRun(rid) {
     const scope2 = workspaceScope.capture({ document: false }), who = identity5();
     const r = await request7("/run?id=" + encodeURIComponent(rid));
@@ -31054,10 +31104,7 @@ ${d.content || ""}` };
     }
     if (r.status === "completed" && !r.seen) {
       await request7("/seen", { id: rid });
-      const cached = runs.find((x) => x.id === rid);
-      if (cached) cached.seen = 1;
-      renderTasks();
-      renderMaterials();
+      if (scope2.current() && who === identity5()) markRunSeen(rid);
     }
   }
   function download(title, body2) {
@@ -31087,10 +31134,7 @@ ${d.content || ""}` };
     actions.append(button2(t("\u4E0B\u8F7D"), () => download(ref.title, r.report)), button2(t("\u7EE7\u7EED\u7814\u7A76"), () => newTask({ parent: r })), button2(t("\u6267\u884C\u8BB0\u5F55"), withPanel(() => showRun(r.id))), button2(t("\u8D44\u6599\u5217\u8868"), withPanel(() => switchView("materials"))));
     if (!r.seen) {
       await request7("/seen", { id: r.id });
-      const cached = runs.find((x) => x.id === r.id);
-      if (cached) cached.seen = 1;
-      renderTasks();
-      renderMaterials();
+      if (scope2.current() && who === identity5()) markRunSeen(r.id);
     }
   }
   var inboxLoaded = false;

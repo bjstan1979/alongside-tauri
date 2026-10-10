@@ -412,9 +412,10 @@ route("GET", "/api/notes", async ({ u, res, USER }) => {
       "SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?"
     ).all(USER, limit);
   }
-  /* 页数/字数聚合一次拿全：旧实现每篇一条子查询（200 篇 = 201 次编译+查询，
-     这是「我有哪些笔记」AI 工具与前端列表共用的端点） */
-  const extraByUid=new Map(db.prepare('SELECT note_uid,count(*) count,coalesce(sum(words),0) words FROM note_pages WHERE user=? GROUP BY note_uid').all(USER).map(r=>[r.note_uid,r]));
+  // Aggregate only the returned notes: scanning every page for this user makes
+  // limit=1/search requests slower as unrelated notebooks grow. Keep two queries.
+  const extraRows=rows.length?db.prepare(`SELECT note_uid,count(*) count,coalesce(sum(words),0) words FROM note_pages WHERE user=? AND note_uid IN (${rows.map(()=>'?').join(',')}) GROUP BY note_uid`).all(USER,...rows.map(n=>n.note_uid)):[];
+  const extraByUid=new Map(extraRows.map(r=>[r.note_uid,r]));
   return json(res, 200, { notes: rows.map(n=>{const extra=extraByUid.get(n.note_uid)||{count:0,words:0};return {...n,words:n.words+extra.words,page_count:1+extra.count};}) });
 });
 route("POST", "/api/notes/get", async ({ req, res, USER }) => {

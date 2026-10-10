@@ -7,6 +7,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
 (async()=>{
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-tasks-'));
   for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  require('esbuild').buildSync({entryPoints:[path.join(root,'src/entry-host.js')],bundle:true,format:'iife',outfile:path.join(tmp,'alongside-host.js'),loader:{'.woff2':'file'},assetNames:'bn-assets/[name]-[hash]'});
   fs.copyFileSync(path.join(__dirname,'antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
   const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
   const base='http://127.0.0.1:'+port,token='tasks-test-only-token',errors=[];
@@ -51,7 +52,15 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.close();await until(async()=>(await api('tasks?note_uid='+uid)).data.runs[0]?.status==='completed');
     let run=(await api('tasks?note_uid='+uid)).data.runs[0];assert.equal((await api('messages?session='+encodeURIComponent(session))).data.messages.length,originalMessages.length);
     page=await openPage();assert.equal(await page.evaluate(()=>noteToMarkdown()),before);await page.locator('#referencesBtn').click();await page.waitForSelector('.material-item');
-    await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerTaskActions .reply-append button');await page.waitForSelector('#readerContent strong');assert.equal(await page.evaluate(()=>window.taskXSS),undefined);
+    assert.equal(await page.locator('.material-row').filter({hasText:'读书调研'}).locator('.material-unread').count(),1,'未读成果显示标记');
+    const seenResponse=page.waitForResponse(r=>r.url().includes('/api/tasks/seen')&&r.request().method()==='POST');
+    await page.locator('.material-item').filter({hasText:'读书调研'}).click();await seenResponse;
+    await page.waitForFunction(()=>![...document.querySelectorAll('.material-row')].some(r=>r.textContent.includes('读书调研')&&r.querySelector('.material-unread')));
+    assert.equal(await page.locator('.material-row').filter({hasText:'读书调研'}).locator('.material-unread').count(),0,'阅读后立即清除未读');
+    await page.waitForResponse(r=>r.url().includes('/api/tasks?'));await page.waitForTimeout(200);
+    assert.equal(await page.locator('.material-row').filter({hasText:'读书调研'}).locator('.material-unread').count(),0,'轮询后仍无未读');
+    check('unread result clears immediately after reading and remains cleared after polling');
+    await page.waitForSelector('#readerTaskActions .reply-append button');await page.waitForSelector('#readerContent strong');assert.equal(await page.evaluate(()=>window.taskXSS),undefined);
     assert.equal(await page.locator('#readerTaskActions .reply-append svg').count(),1,'collection icon works without CDN fonts');
     assert.equal(await page.locator('#readerContent').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
     assert.equal(await page.locator('.reference-reader').evaluate(n=>getComputedStyle(n).resize),'both');await page.screenshot({path:path.join(tmp,'desktop-results.png'),fullPage:true});

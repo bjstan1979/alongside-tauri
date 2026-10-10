@@ -64,6 +64,9 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
     else json(res,200,result);
   }catch(e){
     if(controller.signal.aborted)return;
+    // Let the central request handler retain 400/408/413 and close aborted
+    // uploads; these are client-body errors, not upstream provider failures.
+    if(e instanceof HttpError||e instanceof SyntaxError)throw e;
     const error=e instanceof ProviderError?e.message:'Antigravity 请求失败，请重试。';
     const status=e instanceof ProviderError?e.status:502;
     const payload={error,code:e.code,status,retrySafe:e.retrySafe===true||status===429};

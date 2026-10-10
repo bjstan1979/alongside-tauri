@@ -13,6 +13,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-audit-fixes-"));
 for(const f of require('./_server-files.js').FILES)
   fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
 fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
+require('esbuild').buildSync({entryPoints:[path.join(ROOT,'src/entry-host.js')],bundle:true,format:'iife',outfile:path.join(tmp,'alongside-host.js'),loader:{'.woff2':'file'},assetNames:'bn-assets/[name]-[hash]'});
 const TOKEN = "AUDIT_FIX_TOKEN";
 fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode:0o600 });
 fs.chmodSync(path.join(tmp, ".alongside-token"), 0o644);   // 模拟旧版/手工留下的过宽权限
@@ -379,6 +380,16 @@ const model = http.createServer((req, res) => {
     focusMode.on.btn === "开" && focusMode.on.stored === "1"
     && focusState.dimCount >= 2 && !focusState.dimmed.includes("乙段")
     && focusState.dimsOff === 0 && focusState.storedOff === "0", JSON.stringify(focusState));
+
+  await page.evaluate(()=>{
+    document.querySelector('#focusBtn').click();
+    const turn=document.createElement('details');turn.className='chat-turn';turn.open=true;
+    turn.innerHTML='<summary>展开轮次</summary><details class="tool-record" open><summary>工具记录</summary><p>内容容器，不是浮层</p></details>';
+    document.querySelector('#bThread').append(turn);window.auditTurn=turn;
+  });
+  await page.keyboard.press('Escape');
+  check('聊天展开轮次/工具记录不阻断 Escape 退出专注',await page.evaluate(()=>!document.querySelector('#focusBtn').classList.contains('on')));
+  await page.evaluate(()=>window.auditTurn.remove());
 
   // 专注模式的临时手型：普通拖动保留文本选择；Alt/Option 拖动纸面；Esc 退出整个专注模式。
   const handStart = await page.evaluate(async () => {
