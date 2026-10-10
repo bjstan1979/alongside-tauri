@@ -5838,6 +5838,55 @@ body.bookshelf-open.bookshelf-chat-open .orb {
   gap: 8px;
   border-bottom: 1px solid var(--line);
 }
+.material-group {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 34%, var(--paper));
+  margin: 0 0 10px;
+  overflow: hidden;
+}
+.material-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+  list-style: none;
+  font: 600 15px/1.5 var(--font);
+  color: var(--ink);
+}
+.material-group > summary::-webkit-details-marker {
+  display: none;
+}
+.material-group > summary::after {
+  content: "\5c55\5f00";
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.material-group[open] > summary::after {
+  content: "\6536\8d77";
+}
+.material-group > summary:hover {
+  background: var(--accent-soft);
+}
+.material-group > .material-row:last-child {
+  border-bottom: 0;
+}
+.material-group .material-row {
+  padding: 0 12px;
+}
+.material-group .material-row .material-item {
+  padding: 11px 0;
+}
+.material-group-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .material-item {
   display: flex;
   gap: 10px;

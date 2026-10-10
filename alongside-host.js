@@ -588,6 +588,8 @@
     "src/host/i18n-en.js"() {
       EN = {
         "\u5DF2\u9009\u8D44\u6599": "Selected references",
+        "\u4EFD\u6210\u679C": "results",
+        "\u4EFB\u52A1\u6210\u679C": "Task results",
         "\u641C\u7D22\u5DF2\u52A0\u8F7D\u7684\u5BF9\u8BDD": "Search loaded conversations",
         "\u4EC5\u641C\u7D22\u5DF2\u52A0\u8F7D\u5386\u53F2": "Search scope: loaded history only",
         "\u5339\u914D\u8F6E\u6B21": "Matching turns",
@@ -1424,7 +1426,6 @@
         "\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002": "The commands below have not run. Review them, then confirm or cancel.",
         "\u4EFB\u52A1\u5524\u9192 \xB7 \u5EF6\u7EED\u672C\u7BC7\u8BA8\u8BBA": "Task wake \xB7 continuing this discussion",
         "\u4EFB\u52A1\u5DF2\u6682\u505C": "Task paused",
-        "\u4EFB\u52A1\u6210\u679C": "Task output",
         "\u4EFB\u52A1\u6210\u679C \xB7 \u539F\u6587\u53EA\u8BFB": "Task output \xB7 read-only",
         "\u4EFB\u52A1\u6267\u884C\u65F6\u95F4\uFF08\u672C\u673A\u65F6\u533A\uFF09": "Run time (local timezone)",
         "\u4F1A\u8BDD\u5DF2\u53D8\u5316\uFF1A\u672C\u8F6E\u8054\u60F3\u672A\u6295\u9012": "Session changed: this association was not delivered",
@@ -30512,64 +30513,100 @@ ${d.content || ""}` };
     const box = $("#materialsList");
     box.replaceChildren();
     const q = $("#materialsFilter").value.trim().toLowerCase();
+    const runOf = (r) => runs.find((x) => x.id === r.origin_task_run);
+    const finishOf = (r) => r.origin_task_finished_at || runOf(r)?.finished_at || r.created_at;
+    const seenOf = (r) => r.origin_task_seen != null ? r.origin_task_seen : runOf(r)?.seen !== void 0 ? !!runOf(r).seen : true;
+    const materialRow = (r, result) => {
+      const run = runOf(r), row = el("div", "material-row");
+      const item = button2("", () => openReference(r.id), "material-item");
+      item.append(el("span", "material-icon", result ? "\u25A4" : r.kind === "image" ? "\u25A7" : r.kind === "webpage" ? "\u2197" : "\u2261"), el("span", "material-title", r.title));
+      const when = finishOf(r);
+      if (when) item.append(el("small", "materials-help", date(when)));
+      if (result && !seenOf(r)) item.append(el("span", "material-unread", t("\u672A\u8BFB")));
+      const actions = el("div", "material-row-actions");
+      const selected = isReferencePending(r.id);
+      const attach = button2(selected ? t("\u53D6\u6D88\u5F15\u7528") : t("\u5F15\u7528"), () => toggleReferencePending(r.id), "material-select");
+      attach.setAttribute("aria-label", (selected ? t("\u53D6\u6D88\u672C\u6B21\u5F15\u7528") : t("\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u5F15\u7528")) + "\uFF1A" + r.title);
+      const consequence = r.shared ? t("\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002") : r.origin_task_run ? t("\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002") : t("\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002");
+      const remove = button2(t("\u5220\u9664"), async () => {
+        if (remove.dataset.armed !== "1") {
+          armedDelete = { id: r.id, expires: Date.now() + 3e3 };
+          remove.dataset.armed = "1";
+          remove.classList.add("arm");
+          remove.title = t("\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002") + consequence;
+          remove.textContent = t("\u786E\u8BA4\u5220\u9664");
+          remove.setAttribute("aria-label", t("\u786E\u8BA4\u5220\u9664") + "\uFF1A" + r.title);
+          setTimeout(() => {
+            if (remove.isConnected && remove.dataset.armed === "1") {
+              remove.dataset.armed = "0";
+              disarmDelete(remove, r.title);
+              if (armedDelete && armedDelete.id === r.id) armedDelete = null;
+            }
+          }, 3e3);
+          return;
+        }
+        remove.dataset.armed = "0";
+        if (armedDelete && armedDelete.id === r.id) armedDelete = null;
+        await deleteReference(r.id);
+      }, "material-delete");
+      remove.setAttribute("aria-label", t("\u4ECE\u8D44\u6599\u5E93\u5220\u9664") + "\uFF1A" + r.title);
+      if (armedDelete && armedDelete.id === r.id) {
+        if (Date.now() < armedDelete.expires) {
+          remove.dataset.armed = "1";
+          remove.classList.add("arm");
+          remove.title = t("\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002") + consequence;
+          remove.textContent = t("\u786E\u8BA4\u5220\u9664");
+          remove.setAttribute("aria-label", t("\u786E\u8BA4\u5220\u9664") + "\uFF1A" + r.title);
+          setTimeout(() => {
+            if (remove.isConnected && remove.dataset.armed === "1") {
+              remove.dataset.armed = "0";
+              disarmDelete(remove, r.title);
+              if (armedDelete && armedDelete.id === r.id) armedDelete = null;
+            }
+          }, armedDelete.expires - Date.now());
+        } else armedDelete = null;
+      }
+      actions.append(attach, remove);
+      row.append(item, actions);
+      return row;
+    };
     for (const [label2, result] of [[t("\u4EFB\u52A1\u6210\u679C"), true], [t("\u4E0A\u4F20\u8D44\u6599"), false]]) {
       const rows = materials2.filter((r) => !!r.origin_task_run === result && r.title.toLowerCase().includes(q));
       if (!rows.length) continue;
-      if (result) rows.sort((a, b) => (runs.find((r) => r.id === b.origin_task_run)?.finished_at || 0) - (runs.find((r) => r.id === a.origin_task_run)?.finished_at || 0));
       box.appendChild(el("h3", "materials-group", label2));
-      for (const r of rows) {
-        const run = runs.find((x) => x.id === r.origin_task_run), row = el("div", "material-row");
-        const item = button2("", () => openReference(r.id), "material-item");
-        item.append(el("span", "material-icon", result ? "\u25A4" : r.kind === "image" ? "\u25A7" : r.kind === "webpage" ? "\u2197" : "\u2261"), el("span", "material-title", r.title));
-        if (run) item.append(el("small", "materials-help", date(run.finished_at)));
-        if (run && !run.seen) item.append(el("span", "material-unread", t("\u672A\u8BFB")));
-        const actions = el("div", "material-row-actions");
-        const selected = isReferencePending(r.id);
-        const attach = button2(selected ? t("\u53D6\u6D88\u5F15\u7528") : t("\u5F15\u7528"), () => toggleReferencePending(r.id), "material-select");
-        attach.setAttribute("aria-label", (selected ? t("\u53D6\u6D88\u672C\u6B21\u5F15\u7528") : t("\u5728\u4E0B\u4E00\u6761\u6D88\u606F\u5F15\u7528")) + "\uFF1A" + r.title);
-        const consequence = r.shared ? t("\u5386\u53F2\u5F15\u7528\u7684\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002") : r.origin_task_run ? t("\u5BF9\u5E94\u4EFB\u52A1\u8BB0\u5F55\u548C\u6210\u679C\u539F\u4EF6\u4ECD\u4FDD\u7559\u3002") : t("\u539F\u6587\u4EF6\u4F1A\u88AB\u5220\u9664\uFF0C\u65E0\u6CD5\u4ECE\u8D44\u6599\u5E93\u6062\u590D\u3002");
-        const remove = button2(t("\u5220\u9664"), async () => {
-          if (remove.dataset.armed !== "1") {
-            armedDelete = { id: r.id, expires: Date.now() + 3e3 };
-            remove.dataset.armed = "1";
-            remove.classList.add("arm");
-            remove.title = t("\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002") + consequence;
-            remove.textContent = t("\u786E\u8BA4\u5220\u9664");
-            remove.setAttribute("aria-label", t("\u786E\u8BA4\u5220\u9664") + "\uFF1A" + r.title);
-            setTimeout(() => {
-              if (remove.isConnected && remove.dataset.armed === "1") {
-                remove.dataset.armed = "0";
-                disarmDelete(remove, r.title);
-                if (armedDelete && armedDelete.id === r.id) armedDelete = null;
-              }
-            }, 3e3);
-            return;
+      if (result) {
+        const groups2 = /* @__PURE__ */ new Map();
+        for (const r of rows) {
+          const run = runOf(r);
+          const key = run?.task_id || r.origin_task_id || null;
+          const gid = key ? "task:" + key : "run:" + (r.origin_task_run || r.id);
+          const g = groups2.get(gid) || { gid, title: run?.task_id ? null : r.origin_task_title, count: 0, latest: 0, rows: [] };
+          if (run?.task_id) {
+            g.title = null;
+          } else if (r.origin_task_title) {
+            g.title = r.origin_task_title;
           }
-          remove.dataset.armed = "0";
-          if (armedDelete && armedDelete.id === r.id) armedDelete = null;
-          await deleteReference(r.id);
-        }, "material-delete");
-        remove.setAttribute("aria-label", t("\u4ECE\u8D44\u6599\u5E93\u5220\u9664") + "\uFF1A" + r.title);
-        if (armedDelete && armedDelete.id === r.id) {
-          if (Date.now() < armedDelete.expires) {
-            remove.dataset.armed = "1";
-            remove.classList.add("arm");
-            remove.title = t("\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002") + consequence;
-            remove.textContent = t("\u786E\u8BA4\u5220\u9664");
-            remove.setAttribute("aria-label", t("\u786E\u8BA4\u5220\u9664") + "\uFF1A" + r.title);
-            setTimeout(() => {
-              if (remove.isConnected && remove.dataset.armed === "1") {
-                remove.dataset.armed = "0";
-                disarmDelete(remove, r.title);
-                if (armedDelete && armedDelete.id === r.id) armedDelete = null;
-              }
-            }, armedDelete.expires - Date.now());
-          } else armedDelete = null;
+          if (!g.title && key) g.title = null;
+          g.rows.push(r);
+          g.count++;
+          g.latest = Math.max(g.latest, finishOf(r) || 0);
+          groups2.set(gid, g);
         }
-        actions.append(attach, remove);
-        row.append(item, actions);
-        box.append(row);
-      }
+        const ordered = [...groups2.values()].sort((a, b) => b.latest - a.latest);
+        for (const g of ordered) {
+          g.rows.sort((a, b) => (finishOf(b) || 0) - (finishOf(a) || 0));
+          const group = el("details", "material-group");
+          group.dataset.taskGroup = g.gid;
+          group.open = ordered.indexOf(g) === 0 && g.gid.startsWith("task:");
+          const sum = el("summary");
+          const task = g.title ? null : tasks.find((t2) => t2.id === (runOf(g.rows[0])?.task_id || g.rows[0].origin_task_id));
+          const label22 = g.title || task?.title || g.rows[0].title;
+          sum.append(el("span", "material-group-title", label22), el("small", "materials-help", g.count + " " + t("\u4EFD\u6210\u679C") + " \xB7 " + date(g.latest)));
+          group.append(sum);
+          for (const r of g.rows) group.append(materialRow(r, result));
+          box.append(group);
+        }
+      } else for (const r of rows) box.append(materialRow(r, result));
     }
     if (!box.childElementCount) box.append(el("p", "materials-empty", q ? t("\u6CA1\u6709\u5339\u914D\u7684\u8D44\u6599\u3002") : t("\u628A\u4E66\u3001\u56FE\u7247\u6216\u6458\u5F55\u653E\u5728\u8FD9\u91CC\u3002\u4EFB\u52A1\u5B8C\u6210\u540E\u7684\u6210\u679C\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u4F1A\u76F4\u63A5\u5199\u8FDB\u6B63\u6587\u3002")));
   }

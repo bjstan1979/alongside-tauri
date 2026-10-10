@@ -3,6 +3,8 @@
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
   "已选资料": "Selected references",
+"份成果": "results",
+"任务成果": "Task results",
   "搜索已加载的对话": "Search loaded conversations",
   "仅搜索已加载历史": "Search scope: loaded history only",
   "匹配轮次": "Matching turns",
@@ -842,7 +844,6 @@ export const EN = {
   "以下命令尚未运行。核对后可以确认或取消。": "The commands below have not run. Review them, then confirm or cancel.",
   "任务唤醒 · 延续本篇讨论": "Task wake · continuing this discussion",
   "任务已暂停": "Task paused",
-  "任务成果": "Task output",
   "任务成果 · 原文只读": "Task output · read-only",
   "任务执行时间（本机时区）": "Run time (local timezone)",
   "会话已变化：本轮联想未投递": "Session changed: this association was not delivered",

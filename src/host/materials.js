@@ -64,34 +64,60 @@ function scopeChanged(){
 }
 function renderMaterials(){
   const box=$('#materialsList');box.replaceChildren();const q=$('#materialsFilter').value.trim().toLowerCase();
+  const runOf=r=>runs.find(x=>x.id===r.origin_task_run);
+  const finishOf=r=>r.origin_task_finished_at||(runOf(r)?.finished_at)||r.created_at;
+  const seenOf=r=>r.origin_task_seen!=null?r.origin_task_seen:(runOf(r)?.seen!==undefined?!!runOf(r).seen:true);
+  const materialRow=(r,result)=>{const run=runOf(r),row=el('div','material-row');const item=button('',()=>openReference(r.id),'material-item');
+    item.append(el('span','material-icon',result?'▤':r.kind==='image'?'▧':r.kind==='webpage'?'↗':'≡'),el('span','material-title',r.title));
+    const when=finishOf(r);if(when)item.append(el('small','materials-help',date(when)));
+    if(result&&!seenOf(r))item.append(el('span','material-unread',tr('未读')));
+    const actions=el('div','material-row-actions');
+    const selected=isReferencePending(r.id);
+    const attach=button(selected?tr('取消引用'):tr('引用'),()=>toggleReferencePending(r.id),'material-select');
+    attach.setAttribute('aria-label',(selected?tr('取消本次引用'):tr('在下一条消息引用'))+'：'+r.title);
+    const consequence=r.shared?tr('历史引用的原件仍保留。'):r.origin_task_run?tr('对应任务记录和成果原件仍保留。'):tr('原文件会被删除，无法从资料库恢复。');
+    const remove=button(tr('删除'),async()=>{
+      if(remove.dataset.armed!=='1'){armedDelete={id:r.id,expires:Date.now()+3000};remove.dataset.armed='1';remove.classList.add('arm');remove.title=tr('再次点击确认删除。')+consequence;remove.textContent=tr('确认删除');remove.setAttribute('aria-label',tr('确认删除')+'：'+r.title);setTimeout(()=>{if(remove.isConnected&&remove.dataset.armed==='1'){remove.dataset.armed='0';disarmDelete(remove,r.title);if(armedDelete&&armedDelete.id===r.id)armedDelete=null;}},3000);return;}
+      remove.dataset.armed='0';if(armedDelete&&armedDelete.id===r.id)armedDelete=null;
+      await deleteReference(r.id);
+    },'material-delete');
+    remove.setAttribute('aria-label',tr('从资料库删除')+'：'+r.title);
+    /* 轮询重建后恢复未过期的武装态（含剩余倒计时）；行已消失则丢弃 */
+    if(armedDelete&&armedDelete.id===r.id){
+      if(Date.now()<armedDelete.expires){
+        remove.dataset.armed='1';remove.classList.add('arm');remove.title=tr('再次点击确认删除。')+consequence;remove.textContent=tr('确认删除');remove.setAttribute('aria-label',tr('确认删除')+'：'+r.title);
+        setTimeout(()=>{if(remove.isConnected&&remove.dataset.armed==='1'){remove.dataset.armed='0';disarmDelete(remove,r.title);if(armedDelete&&armedDelete.id===r.id)armedDelete=null;}},armedDelete.expires-Date.now());
+      }else armedDelete=null;
+    }
+    actions.append(attach,remove);row.append(item,actions);return row;};
   for(const [label,result]of [[tr('任务成果'),true],[tr('上传资料'),false]]){
     const rows=materials.filter(r=>!!r.origin_task_run===result&&r.title.toLowerCase().includes(q));if(!rows.length)continue;
-    if(result)rows.sort((a,b)=>(runs.find(r=>r.id===b.origin_task_run)?.finished_at||0)-(runs.find(r=>r.id===a.origin_task_run)?.finished_at||0));
     box.appendChild(el('h3','materials-group',label));
-    for(const r of rows){const run=runs.find(x=>x.id===r.origin_task_run),row=el('div','material-row');const item=button('',()=>openReference(r.id),'material-item');
-      item.append(el('span','material-icon',result?'▤':r.kind==='image'?'▧':r.kind==='webpage'?'↗':'≡'),el('span','material-title',r.title));
-      if(run)item.append(el('small','materials-help',date(run.finished_at)));
-      if(run&&!run.seen)item.append(el('span','material-unread',tr('未读')));
-      const actions=el('div','material-row-actions');
-      const selected=isReferencePending(r.id);
-      const attach=button(selected?tr('取消引用'):tr('引用'),()=>toggleReferencePending(r.id),'material-select');
-      attach.setAttribute('aria-label',(selected?tr('取消本次引用'):tr('在下一条消息引用'))+'：'+r.title);
-      const consequence=r.shared?tr('历史引用的原件仍保留。'):r.origin_task_run?tr('对应任务记录和成果原件仍保留。'):tr('原文件会被删除，无法从资料库恢复。');
-      const remove=button(tr('删除'),async()=>{
-        if(remove.dataset.armed!=='1'){armedDelete={id:r.id,expires:Date.now()+3000};remove.dataset.armed='1';remove.classList.add('arm');remove.title=tr('再次点击确认删除。')+consequence;remove.textContent=tr('确认删除');remove.setAttribute('aria-label',tr('确认删除')+'：'+r.title);setTimeout(()=>{if(remove.isConnected&&remove.dataset.armed==='1'){remove.dataset.armed='0';disarmDelete(remove,r.title);if(armedDelete&&armedDelete.id===r.id)armedDelete=null;}},3000);return;}
-        remove.dataset.armed='0';if(armedDelete&&armedDelete.id===r.id)armedDelete=null;
-        await deleteReference(r.id);
-      },'material-delete');
-      remove.setAttribute('aria-label',tr('从资料库删除')+'：'+r.title);
-      /* 轮询重建后恢复未过期的武装态（含剩余倒计时）；行已消失则丢弃 */
-      if(armedDelete&&armedDelete.id===r.id){
-        if(Date.now()<armedDelete.expires){
-          remove.dataset.armed='1';remove.classList.add('arm');remove.title=tr('再次点击确认删除。')+consequence;remove.textContent=tr('确认删除');remove.setAttribute('aria-label',tr('确认删除')+'：'+r.title);
-          setTimeout(()=>{if(remove.isConnected&&remove.dataset.armed==='1'){remove.dataset.armed='0';disarmDelete(remove,r.title);if(armedDelete&&armedDelete.id===r.id)armedDelete=null;}},armedDelete.expires-Date.now());
-        }else armedDelete=null;
+    if(result){
+      /* 同一任务的成果收拢成组：组键为 task_id；旧成果缺失关联时各自成组，不误合并。 */
+      const groups=new Map();
+      for(const r of rows){
+        const run=runOf(r);const key=run?.task_id||r.origin_task_id||null;
+        const gid=key?'task:'+key:'run:'+(r.origin_task_run||r.id);
+        const g=groups.get(gid)||{gid,title:run?.task_id?null:r.origin_task_title,count:0,latest:0,rows:[]};
+        if(run?.task_id){g.title=null;}
+        else if(r.origin_task_title){g.title=r.origin_task_title;}
+        if(!g.title&&key)g.title=null;
+        g.rows.push(r);g.count++;g.latest=Math.max(g.latest,finishOf(r)||0);
+        groups.set(gid,g);
       }
-      actions.append(attach,remove);row.append(item,actions);box.append(row);
-    }
+      const ordered=[...groups.values()].sort((a,b)=>b.latest-a.latest);
+      for(const g of ordered){
+        g.rows.sort((a,b)=>(finishOf(b)||0)-(finishOf(a)||0));
+        const group=el('details','material-group');group.dataset.taskGroup=g.gid;group.open=ordered.indexOf(g)===0&&g.gid.startsWith('task:');
+        const sum=el('summary');
+        const task=g.title?null:tasks.find(t=>t.id===(runOf(g.rows[0])?.task_id||g.rows[0].origin_task_id));
+        const label2=g.title||task?.title||g.rows[0].title;
+        sum.append(el('span','material-group-title',label2),el('small','materials-help',g.count+' '+tr('份成果')+' · '+date(g.latest)));group.append(sum);
+        for(const r of g.rows)group.append(materialRow(r,result));
+        box.append(group);
+      }
+    }else for(const r of rows)box.append(materialRow(r,result));
   }
   if(!box.childElementCount)box.append(el('p','materials-empty',q?tr('没有匹配的资料。'):tr('把书、图片或摘录放在这里。任务完成后的成果也会留在这里，不会直接写进正文。')));
 }

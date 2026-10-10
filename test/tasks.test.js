@@ -239,7 +239,7 @@ test('draft, owner-scoped queue, duplicate prevention, foreground priority and i
   const r=(await f.api('GET','tasks/run?id='+rid)).data;assert.equal(r.status,'completed');assert.equal(r.snapshot.version,3);assert.ok(r.reference_id);
   assert.equal(f.db.prepare('SELECT content_md FROM notes WHERE user=?').get('alice').content_md,'固定正文');
   assert.equal(f.db.prepare('SELECT snapshot FROM task_runs').get().snapshot,null);
-  const refs=(await f.api('GET','references?note_uid=alice-note')).data.references;assert.equal(refs[0].origin_task_run,rid);
+  const refs=(await f.api('GET','references?note_uid=alice-note')).data.references;assert.equal(refs[0].origin_task_run,rid);assert.equal(refs[0].origin_task_id,a.data.id);assert.equal(refs[0].origin_task_title,'研究');
   await f.api('DELETE','references',{note_uid:'alice-note',id:r.reference_id});assert.equal((await f.api('GET','references/read?id='+r.reference_id)).status,200);
   await f.api('POST','tasks/archive',{id:a.data.id});assert.equal((await f.api('POST','tasks/run',{id:a.data.id})).status,409);
   await f.api('POST','tasks/archive',{id:a.data.id,archived:false});assert.equal((await f.api('POST','tasks/run',{id:a.data.id})).status,200);

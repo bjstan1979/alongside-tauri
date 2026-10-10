@@ -98,9 +98,13 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
   });
   register('GET','',({USER,u})=>{
     const shelf=scope(USER,u.searchParams.get('note_uid'));
-    return {references:db.prepare(`SELECT a.id,a.name,a.kind,a.mime,a.size,a.origin_task_run,a.source_url,json_extract(a.document,'$.title') title,n.shared,n.chapter,n.block,n.note_uid origin_note_uid
-      FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user
-      WHERE n.user=? AND n.bookshelf_uid=? ORDER BY a.created_at,a.id`).all(USER,shelf).map(row=>({...metadata(row),title:row.title||row.name,origin_note_uid:row.origin_note_uid}))};
+    /* 任务成果按任务收拢：LEFT JOIN 提供同书架跨笔记的 task_id/标题/完成时间/未读状态，老资料缺失关联时字段为 null。 */
+    const hasTasks=db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name='task_runs'").get().n>0;
+    const fields=hasTasks?',r.task_id origin_task_id,r.finished_at origin_task_finished_at,r.seen origin_task_seen,t.title origin_task_title':',NULL origin_task_id,NULL origin_task_finished_at,NULL origin_task_seen,NULL origin_task_title';
+    const taskJoin=hasTasks?' LEFT JOIN task_runs r ON a.origin_task_run=r.id AND r.user=a.user LEFT JOIN planned_tasks t ON r.task_id=t.id AND t.user=a.user':'';
+    return {references:db.prepare(`SELECT a.id,a.name,a.kind,a.mime,a.size,a.origin_task_run,a.source_url,json_extract(a.document,'$.title') title,n.shared,n.chapter,n.block,n.note_uid origin_note_uid${fields}
+      FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user${taskJoin}
+      WHERE n.user=? AND n.bookshelf_uid=? ORDER BY a.created_at,a.id`).all(USER,shelf).map(row=>({...metadata(row),title:row.title||row.name,origin_note_uid:row.origin_note_uid,origin_task_id:row.origin_task_id||null,origin_task_finished_at:row.origin_task_finished_at||null,origin_task_seen:row.origin_task_seen==null?null:!!row.origin_task_seen,origin_task_title:row.origin_task_title||null}))};
   });
   register('POST','/upload',async({USER,req})=>{
     const b=JSON.parse(await readBody(req,34*1024*1024));scope(USER,b.note_uid);
