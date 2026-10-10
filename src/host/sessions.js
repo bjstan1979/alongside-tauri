@@ -1,4 +1,5 @@
 import {addWithdrawnTurn,rememberTurnEpoch} from './turn-controls.js';
+import {resetChatTurns,registerChatHistoryRecords} from './chat-turns.js';
 import timeContext from '../../alongside-history.js';
 // sessions: host-page module. See docs/host-modules.md for ownership and startup.
 import {companionName} from './identity.js';
@@ -81,6 +82,7 @@ function clearBubbleThread(hint){
   }
   box.appendChild(frag);
   bThread.replaceChildren(box);
+  resetChatTurns();
   resetChatScroll();
   hideRef();
   state.activeThread = null;
@@ -100,9 +102,10 @@ async function restoreHistory({replace=false}={}){
     if(!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     if(!current()) return false;
-    if(replace){bThread.replaceChildren();resetChatScroll();}
+    if(replace){bThread.replaceChildren();resetChatScroll();resetChatTurns();}
     if(data.context_epoch!==undefined)rememberTurnEpoch(session,data.context_epoch);
     const msgs = data.messages || [];
+    registerChatHistoryRecords(msgs);
     let shown = 0;
     for(const m of msgs){
       if(m.withdrawn){addWithdrawnTurn(m);shown++;continue;}
@@ -110,7 +113,7 @@ async function restoreHistory({replace=false}={}){
       else if(m.role === "assistant"){
         if(bThread.querySelector('[data-source-message="'+m.id+'"]'))continue;
         let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
-        if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
+        if(meta?.kind === "tool_claim") continue;
         if(m.tool_calls_json || !m.text){
           if(typeof meta?.reasoning==='string'&&meta.reasoning.trim()){addAIMsg({body:'',skipLog:true,time:m.created_at,sourceId:m.id,meta,turnId:m.turn_id});shown++;}
         }else{addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, sourceId:m.id, meta:meta || {kind:"response"}, turnId:m.turn_id }); shown++;}

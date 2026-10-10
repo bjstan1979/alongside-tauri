@@ -2,6 +2,16 @@
 // 约定：目录里没有的键在 English 下原样显示中文，不破版；产品专名按 docs/i18n.md 术语表。
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
+  "搜索已加载的对话": "Search loaded conversations",
+  "仅搜索已加载历史": "Search scope: loaded history only",
+  "匹配轮次": "Matching turns",
+  "已加载轮次": "Loaded turns",
+  "日期未知": "Unknown date",
+  "操作失败": "Operation failed",
+  "操作完成": "Operation completed",
+  "已回复": "Replied",
+  "进行中": "In progress",
+  "对话页": "Page",
   // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
   "按住说话": "Hold to talk",
   "按住说话（Ctrl+M）": "Hold to talk (Ctrl+M)",
@@ -1180,6 +1190,10 @@ export const EN = {
 
   // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
   "旧记录时间（时区未知）": "Legacy timestamp (timezone unknown)",
+  "上一个匹配": "Previous match",
+  "下一个匹配": "Next match",
+  "无匹配结果": "No matches",
+  "记录中的匹配": "Match in record",
   "最近三轮": "Recent three turns",
   "展开历史": "Expand history",
   "对话记录": "Conversation",

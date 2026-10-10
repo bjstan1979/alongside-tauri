@@ -224,6 +224,77 @@ async function until(fn){
     assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),4,'手动展开的历史不会被新回复收拢');
     assert.equal(await page.locator('#bThread .b-msg').count(),13,'折叠保留全部消息节点');
     console.log('PASS: six turns grouped, recent three visible, history toggle and manual expansion preserved');
+    await page.evaluate(()=>{
+      clearBubbleThread('');
+      for(let i=0;i<6;i++){
+        addUserMsg('日期问题 '+i,null,true,{sent_at:i<3?'2026-10-09T15:30:00Z':'2026-10-09T16:30:00Z',page_id:'page-1',page_number:1},{turnId:'enhanced-'+i});
+        addAIMsg({body:i===0?'我已经修改了笔记。 [原始链接](https://example.com/hidden-url-needle)':'回复 '+i,skipLog:true,turnId:'enhanced-'+i,meta:{kind:i===1?'stopped':'response',ok:i===2?false:true,reasoning:i===0?'hidden-reasoning-needle':''}});
+      }
+    });
+    assert.equal(await page.locator('.chat-date-label').count(),2,'UTC+8 midnight creates two date sections');
+    assert.match(await page.locator('.chat-turn-meta').first().innerText(),/页 1 · 已回复/,'page metadata and factual response status, not prose modification inference');
+    assert.match(await page.locator('.chat-turn-meta').nth(1).innerText(),/已停止/);
+    assert.match(await page.locator('.chat-turn-meta').nth(2).innerText(),/操作失败/);
+    assert.ok(await page.locator('.chat-turn').nth(2).evaluate(n=>n.open),'error history stays open');
+    const search=page.getByRole('searchbox',{name:'搜索已加载的对话'});
+    const bodiesBefore=await page.locator('.chat-markdown').evaluateAll(nodes=>nodes.map(n=>n.innerHTML));
+    await search.fill('hidden-url-needle');
+    assert.equal(await page.locator('.chat-search-match').count(),1,'raw Markdown URL is searchable');
+    assert.ok(await page.locator('.chat-turn').first().evaluate(n=>n.open),'search expands older match');
+    assert.match(await page.locator('.chat-search-results').innerText(),/仅搜索已加载历史.*匹配轮次 1 \/ 6/);
+    await search.fill('hidden-reasoning-needle');
+    assert.equal(await page.locator('.chat-search-match').count(),1,'hidden reasoning is searchable');
+    assert.ok(await page.evaluate(()=>CSS.highlights.get('chat-search')?.size>0 || !!document.querySelector('.chat-search-snippet')),'隐藏记录应提供高亮或匹配片段');
+    await search.fill('回复');
+    assert.ok(await page.evaluate(()=>CSS.highlights.get('chat-search')?.size>0),'关键词使用非破坏性高亮');
+    const firstPosition=await page.locator('.chat-search-position').innerText();
+    await page.getByRole('button',{name:'下一个匹配',exact:true}).click();
+    assert.notEqual(await page.locator('.chat-search-position').innerText(),firstPosition,'下一个匹配更新定位计数');
+    await page.getByRole('button',{name:'上一个匹配',exact:true}).click();
+    assert.equal(await page.locator('.chat-search-position').innerText(),firstPosition);
+    await search.fill('no-such-keyword');
+    assert.equal(await page.locator('.chat-search-position').innerText(),'无匹配结果');
+    assert.match(await page.locator('.chat-search-results').innerText(),/匹配轮次 0 \/ 6/);
+    assert.ok(await page.locator('.chat-turn').last().evaluate(n=>n.open),'current turn stays exposed without a search match');
+    await search.press('Escape');
+    assert.equal(await search.inputValue(),'');
+    assert.deepEqual(await page.locator('.chat-markdown').evaluateAll(nodes=>nodes.map(n=>n.innerHTML)),bodiesBefore,'search never rewrites original body nodes');
+    assert.equal(await page.locator('.chat-turn').first().evaluate(n=>n.open),false,'clearing search restores default folding');
+    await page.locator('.chat-turn-title').first().click();
+    const pref=await page.evaluate(()=>({scope:[String(state.noteUid),String(state.session)],saved:JSON.parse(localStorage.getItem('alongside.chat-turn-open.v1'))}));
+    assert.ok(pref.saved.some(([key,value])=>key===JSON.stringify([...pref.scope,'enhanced-0']) && value===true),'manual open persisted by note/session/turn');
+    await page.evaluate(()=>{
+      state.session+='-other';clearBubbleThread('');
+      for(let i=0;i<6;i++)addUserMsg('隔离 '+i,null,true,{},{turnId:'enhanced-'+i});
+    });
+    assert.equal(await page.locator('.chat-turn').first().evaluate(n=>n.open),false,'manual preference isolated from another session');
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+    await page.evaluate(scope=>{
+      state.noteUid=scope[0];state.session=scope[1];
+      clearBubbleThread('');
+      for(let i=0;i<6;i++)addUserMsg('重放 '+i,null,true,{},{turnId:'enhanced-'+i});
+    },pref.scope);
+    assert.ok(await page.locator('.chat-turn').first().evaluate(n=>n.open),'manual open survives page reload');
+    await page.locator('.chat-turn-title').first().click();
+    await page.evaluate(()=>{
+      clearBubbleThread('');
+      for(let i=0;i<6;i++)addUserMsg('重放 '+i,null,true,{},{turnId:'enhanced-'+i});
+    });
+    assert.equal(await page.locator('.chat-turn').first().evaluate(n=>n.open),false,'manual close survives replay');
+    await page.route('**/api/messages?display=1&**',route=>route.fulfill({json:{messages:[
+      {id:9001,role:'user',text:'恢复的问题',turn_id:'loaded-record',meta:JSON.stringify({page_id:'page-1',page_number:1,sent_at:'2026-10-10T00:00:00Z'})},
+      {id:9002,role:'tool',text:'full-hidden-tool-result-needle',turn_id:'loaded-record',status:'completed',meta:JSON.stringify({ok:true})},
+      {id:9003,role:'assistant',text:'恢复的回答',turn_id:'loaded-record',meta:JSON.stringify({kind:'response'})},
+      {id:9004,role:'user',text:'失败的问题',turn_id:'loaded-error'},
+      {id:9005,role:'assistant',text:'恢复的失败信息',turn_id:'loaded-error',meta:JSON.stringify({kind:'response',ok:false})}
+    ]}}));
+    await page.evaluate(async()=>{clearBubbleThread('');await restoreHistory({replace:true});});
+    await page.getByRole('searchbox',{name:'搜索已加载的对话'}).fill('full-hidden-tool-result-needle');
+    assert.equal(await page.locator('.chat-search-match').count(),1,'non-rendered loaded tool results searchable');
+    assert.match(await page.locator('.chat-turn-meta').first().innerText(),/操作完成/,'loaded factual tool status');
+    assert.ok((await page.locator('.chat-turn-content').last().innerText()).includes('恢复的失败信息'),'failed assistant record is preserved on restore');
+    await page.unroute('**/api/messages?display=1&**');
+    console.log('PASS: date sections, factual page/status badges, raw/hidden loaded search, non-destructive clearing and persisted open/close');
     const touch=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
     const mobile=await touch.newPage();await tb(mobile,token);
     mobile.setDefaultTimeout(15000);

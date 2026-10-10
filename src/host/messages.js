@@ -26,6 +26,17 @@ function threadAdd(node, silent = false, turnId = state.activeTurn){
 
 /* 无头像对话行：助手靠左，用户靠右。 */
 
+function chatMetadata(row, meta={}, live=false){
+  const page=meta?.page_id || (live ? state.pageId : null);
+  if(page){
+    row.dataset.chatPage=page;
+    const number=meta?.page_number || state.pageList.findIndex(p=>p.page_id===page)+1;
+    if(number>0) row.dataset.chatPageNumber=number;
+  }
+  if(meta?.kind) row.dataset.chatKind=meta.kind;
+  if(typeof meta?.ok==='boolean') row.dataset.chatOk=String(meta.ok);
+}
+
 function aiRow(msgEl){
   const row = el("div", "b-row");
   row.appendChild(msgEl);
@@ -134,6 +145,8 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   /* ok:false 是失败回复（报错文本），不给「加入笔记」入口（交接单 P3） */
   if(meta?.ok !== false && ["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
   const row = aiRow(m);
+  chatMetadata(row,meta,!skipLog);
+  row.dataset.chatSearchText=[body,quote,meta?.reasoning].filter(Boolean).join('\n');
   if(meta?.sent_at) row.dataset.sentAt = meta.sent_at;
   else if(!skipLog) row.dataset.sentAt = new Date().toISOString();
   if(time) row.dataset.recordedAt = time;
@@ -164,6 +177,8 @@ function addUserMsg(text, quote, skipLog,meta={},turn={}){
   setChatBody(message, text);
   addSourceButtons(message,[...(meta.sources||[]),...(meta.attachments||[]).map(a=>({...a,chapter:0,block:0}))]);
   const row=userRow(message);
+  chatMetadata(row,meta,!skipLog);
+  row.dataset.chatSearchText=[text,quote].filter(Boolean).join('\n');
   if(sentAt) row.dataset.sentAt=sentAt;
   if(turn.time) row.dataset.recordedAt=turn.time;
   addTurnControl(row,turnId,turn.version||0);
@@ -176,6 +191,7 @@ function showTyping(){
   const bubble = el("div", "b-typing");   // 不遮蔽模块级 i18n t()：块内改名前，任何 t("…") 调用会抛 "t is not a function"
   bubble.appendChild(el("i")); bubble.appendChild(el("i")); bubble.appendChild(el("i"));
   wrap.appendChild(bubble);
+  chatMetadata(wrap,{},true);
   threadAdd(wrap);
   return bubble;
 }
@@ -194,7 +210,8 @@ function removeMsgRow(m){
 /* 气泡内流式消息：AI 的字一个一个冒出来 */
 function addStreamingMsg(){
   const m = el("div", "b-msg ai", "");
-  threadAdd(aiRow(m));
+  const row=aiRow(m); chatMetadata(row,{},true);
+  threadAdd(row);
   return m;
 }
 
@@ -232,7 +249,8 @@ function toolCallLabel(name, args){
 function addToolActivityUI(){
   const box = el("div", "b-msg ai tools", "");
   box.appendChild(el("div", "t-head", t("正在执行操作")));
-  threadAdd(aiRow(box));
+  const activity=aiRow(box); chatMetadata(activity,{},true);
+  threadAdd(activity);
   const scroll = followChat;
   return {
     box,
@@ -244,7 +262,7 @@ function addToolActivityUI(){
       return { done(ok, summary){
         row.className = "t-line " + (ok ? "ok" : "err");
         row.firstChild.textContent = ok ? "✓" : "✗";
-        if(summary) row.appendChild(el("span", "t-sum", firstChars(summary, 60)));
+        if(summary){row.dataset.chatSearchText=String(summary);row.appendChild(el("span", "t-sum", firstChars(summary, 60)));}
         scroll();
       } };
     },
