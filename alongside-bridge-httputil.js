@@ -22,7 +22,7 @@ function humanBytes(n){
   if(n >= 1024) return Math.round(n / 1024) + "KB";
   return n + "B";
 }
-function readBody(req, limit = 8 * 1024 * 1024){
+function readBody(req, limit = 8 * 1024 * 1024, { json = false } = {}){
   return new Promise((resolve, reject) => {
     const chunks = [];
     let bytes = 0, settled = false, totalTimer, idleTimer;
@@ -64,8 +64,10 @@ function readBody(req, limit = 8 * 1024 * 1024){
           const value=JSON.parse(raw),allowArray=new URL(req.url,'http://local').pathname==='/api/logs';
           if(!value || typeof value!=='object' || Array.isArray(value)&&!allowArray)throw new HttpError(400,'请求体必须是 JSON 对象');
           if(allowArray&&Array.isArray(value)&&value.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw new HttpError(400,'日志条目必须是 JSON 对象');
-        }
-        finish(null, raw);
+          /* json 模式直接返回已解析值：大 body（上传/长上下文代理可达数十 MB）
+             免去调用方对同一字符串的第二次全量 JSON.parse（事件循环双倍阻塞）。 */
+          finish(null, json ? value : raw);
+        }else finish(null, json ? null : raw);
       }catch(e){finish(e);}
     };
     const onError = err => finish(err);

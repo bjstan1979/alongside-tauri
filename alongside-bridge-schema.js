@@ -16,6 +16,7 @@ if(process.platform!=='win32')for(const file of [DB_PATH,DB_PATH+'-wal',DB_PATH+
   if(fs.existsSync(file))fs.chmodSync(file,0o600);
 }
 db.exec("PRAGMA journal_mode = WAL;");
+db.exec("PRAGMA synchronous = NORMAL;");   // WAL 下安全（崩溃至多丢最近一次事务，不损库）；免每提交 fsync，高频写（自动保存/消息/心跳）显著减磁盘刷盘
 db.exec("PRAGMA busy_timeout = 3000;");   // 外部进程（sqlite3 CLI 等）同写时等待而非立即 SQLITE_BUSY
 db.exec(`
   CREATE TABLE IF NOT EXISTS messages (

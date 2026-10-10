@@ -3,6 +3,7 @@
 // （zipPath 指向包内条目，docx 内嵌图为 data URL）。大 HTML 按月（flomo）或
 // 标题分章，agent 分段阅读、按 image_index 逐张取图，不把整包塞进上下文。
 import { readZip, markdownDocument } from './reference-import.js';
+import { loadMammoth } from './vendor.js';
 
 const IMAGE_MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 const MAX_DOCS=300,MAX_CHAPTERS=1400,MAX_IMAGES=4000,MAX_DATA_IMAGES=32,MAX_DATA_URL=2*1024*1024,MAX_CHARS=2_900_000;
@@ -211,6 +212,8 @@ function markdownChapters(text,ctx,fallbackTitle){
 }
 
 async function docxToHtml(bytes){
+  /* mammoth 按需拉取：不再启动即载；失败/离线交由下方可读错误 */
+  try{ await loadMammoth(); }catch{}
   if(typeof window.mammoth!=='object'||typeof window.mammoth.convertToHtml!=='function')
     throw new Error('Word 组件（mammoth）未加载，请刷新页面后重试。');
   const copy=new Uint8Array(bytes.length);copy.set(bytes);

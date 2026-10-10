@@ -247,17 +247,22 @@ function shelfSession(db,user,bookshelfUid){
 }
 
 function catalog(db,user){
+  /* 列表不带 persona/profile_version（每架至多 6000 字，前端只用 agent_name；
+     人格全文由身份/设置端点按需提供）；页数/字数一次聚合，免每篇两个关联子查询。 */
   const shelves=db.prepare(`
-    SELECT b.*,p.name agent_name,p.persona,p.version profile_version
+    SELECT b.*,p.name agent_name
     FROM bookshelves b LEFT JOIN bookshelf_profiles p ON p.user=b.user AND p.bookshelf_uid=b.bookshelf_uid
     WHERE b.user=? ORDER BY b.updated_at DESC,b.bookshelf_uid
   `).all(user);
   const notes=db.prepare(`
     SELECT n.note_uid,n.bookshelf_uid,n.title,n.icon,n.session,n.words,n.created_at,n.updated_at,
-      n.words+coalesce((SELECT sum(p.words) FROM note_pages p WHERE p.user=n.user AND p.note_uid=n.note_uid),0) total_words,
-      1+coalesce((SELECT count(*) FROM note_pages p WHERE p.user=n.user AND p.note_uid=n.note_uid),0) page_count
-    FROM notes n WHERE n.user=? ORDER BY n.updated_at DESC,n.id DESC
-  `).all(user);
+      n.words+coalesce(pg.words,0) total_words,
+      1+coalesce(pg.pages,0) page_count
+    FROM notes n LEFT JOIN (
+      SELECT user,note_uid,sum(words) words,count(*) pages FROM note_pages WHERE user=? GROUP BY note_uid
+    ) pg ON pg.user=n.user AND pg.note_uid=n.note_uid
+    WHERE n.user=? ORDER BY n.updated_at DESC,n.id DESC
+  `).all(user,user);
   return shelves.map(shelf=>({...shelf,notes:notes.filter(n=>n.bookshelf_uid===shelf.bookshelf_uid)}));
 }
 

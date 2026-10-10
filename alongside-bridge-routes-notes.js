@@ -412,7 +412,10 @@ route("GET", "/api/notes", async ({ u, res, USER }) => {
       "SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?"
     ).all(USER, limit);
   }
-  return json(res, 200, { notes: rows.map(n=>{const extra=db.prepare('SELECT count(*) count,coalesce(sum(words),0) words FROM note_pages WHERE user=? AND note_uid=?').get(USER,n.note_uid);return {...n,words:n.words+extra.words,page_count:1+extra.count};}) });
+  /* 页数/字数聚合一次拿全：旧实现每篇一条子查询（200 篇 = 201 次编译+查询，
+     这是「我有哪些笔记」AI 工具与前端列表共用的端点） */
+  const extraByUid=new Map(db.prepare('SELECT note_uid,count(*) count,coalesce(sum(words),0) words FROM note_pages WHERE user=? GROUP BY note_uid').all(USER).map(r=>[r.note_uid,r]));
+  return json(res, 200, { notes: rows.map(n=>{const extra=extraByUid.get(n.note_uid)||{count:0,words:0};return {...n,words:n.words+extra.words,page_count:1+extra.count};}) });
 });
 route("POST", "/api/notes/get", async ({ req, res, USER }) => {
   const { note_uid, id, title, session, page_id } = JSON.parse(await readBody(req));
@@ -798,7 +801,7 @@ route("POST", "/api/image", async ({ req, res, USER }) => {
 
 /* ---- 图片/语音落盘 ---- */
 route("POST", "/api/upload_image", async ({ req, res, USER }) => {
-  const { dataUrl } = JSON.parse(await readBody(req, 140 * 1024 * 1024));
+  const { dataUrl } = (await readBody(req, 140 * 1024 * 1024, { json: true })) || {};
   if(!dataUrl) return json(res, 400, { error: "dataUrl required" });
   try{
     const url = await saveDataUrlImage(dataUrl,USER);

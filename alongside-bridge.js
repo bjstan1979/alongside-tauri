@@ -121,19 +121,31 @@ function tokenEqual(a, b){
   const bb = Buffer.from(String(b || ""));
   return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
 }
+/* users 表高频读的语句提升：鉴权与图片 cookie 签发每请求都要读（旧实现每请求
+   fresh prepare 重新编译 SQL）。只提升编译、不做行缓存——外部进程（sqlite3 CLI、
+   测试夹具）直接写 users 表是受支持场景（见 schema busy_timeout 注释），任何行
+   缓存指纹都难以覆盖不走本进程端点的写入（实测 SET disabled=1 不动 version），
+   宁可每请求直查可见最新状态；成员表极小，行读取本身近零成本。 */
+let _usersStmt = null;
+function activeUsers(){
+  return (_usersStmt ||= db.prepare("SELECT name, token FROM users WHERE disabled=0")).all();
+}
+function userTokenByName(name){
+  return activeUsers().find(r => r.name === name && String(r.name).toLowerCase() !== "owner")?.token;
+}
 function authUser(req, u){
   const given = String(req.headers["x-alongside-token"] || u.searchParams.get("token") || "");
   if(tokenEqual(given, BRIDGE_TOKEN)) return "owner";
-  /* 成员令牌同样 timing-safe：成员表很小，取回内存逐项比较，不因前缀不同提前终止。
+  /* 成员令牌同样 timing-safe：取回内存逐项比较，不因前缀不同提前终止。
      历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。 */
-  for(const row of db.prepare("SELECT name, token FROM users WHERE disabled=0").all())
+  for(const row of activeUsers())
     if(tokenEqual(given, row.token) && String(row.name).toLowerCase() !== "owner") return row.name;
   return null;
 }
 const imageSignature = value => crypto.createHmac('sha256',BRIDGE_TOKEN).update('image-only:'+value).digest('base64url');
 const imageCookieName = req => req.socket.encrypted?'alongside_image_s':'alongside_image_h';
 function issueImageCookie(req,res,user){
-  const token=user==='owner'?BRIDGE_TOKEN:db.prepare('SELECT token FROM users WHERE name=? AND disabled=0').get(user)?.token;
+  const token=user==='owner'?BRIDGE_TOKEN:userTokenByName(user);
   if(!token)return;
   const data=Buffer.from(JSON.stringify({user,credential:imageSignature(token),expires:Date.now()+12*3600000})).toString('base64url');
   res.setHeader('Set-Cookie',imageCookieName(req)+'='+data+'.'+imageSignature(data)+'; Path=/images/; HttpOnly; SameSite=Strict; Max-Age=43200'+(req.socket.encrypted?'; Secure':''));
@@ -145,7 +157,7 @@ function imageUser(req,u){
     const [data,sig]=entry.slice(entry.indexOf('=')+1).split('.');
     if(!tokenEqual(sig,imageSignature(data)))return null;
     const c=JSON.parse(Buffer.from(data,'base64url').toString());if(!Number.isFinite(c.expires)||c.expires<Date.now())return null;
-    const token=c.user==='owner'?BRIDGE_TOKEN:db.prepare("SELECT token FROM users WHERE name=? AND disabled=0 AND lower(name)<>'owner'").get(c.user)?.token;
+    const token=c.user==='owner'?BRIDGE_TOKEN:userTokenByName(c.user);
     return token&&tokenEqual(c.credential,imageSignature(token))?c.user:null;
   }catch{return null;}
 }
@@ -172,8 +184,8 @@ const { serveStatic } = require('./alongside-bridge-static.js')({ ROOT });
    严格模式必抛 ReferenceError，笔记删除整链 500（隐式共享上下文缺陷类）。
    未匹配路由的请求落到末尾静态白名单分支（与历史行为一致：
    API 路径 + 未注册方法 → 405；GET/HEAD 未注册路径 → 404）。 */
-const ROUTES = [];
-function route(method, pathname, handler){ ROUTES.push({ method, pathname, handler }); }
+const ROUTES = new Map();   // method+' '+path → handler；查找 O(1)（旧数组 find 每请求线性扫 100+ 项）
+function route(method, pathname, handler){ ROUTES.set(method + " " + pathname, handler); }
 /* ---------- 域安装器装配与路由注册（拆分见 alongside-bridge-routes-*.js）---------- */
 const { pages, skills, protection, tasks, embed, ferment } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession });
 const { deleteNote, countWords } = require('./alongside-bridge-notefns.js')({ db, log, getTasks: () => tasks });
@@ -215,8 +227,8 @@ const handleRequest = async (req, res) => {
       issueImageCookie(req,res,USER);
     }
 
-    const match = ROUTES.find(r => r.pathname === u.pathname && r.method === req.method);
-    if(match) return await match.handler({ req, res, u, USER });
+    const match = ROUTES.get(req.method + " " + u.pathname);
+    if(match) return await match({ req, res, u, USER });
 
     /* ---- 静态文件：严格白名单，运行时数据与源码永不经 HTTP 暴露 ---- */
     if(!["GET", "HEAD"].includes(req.method)) return json(res, 405, { error:"method not allowed" });

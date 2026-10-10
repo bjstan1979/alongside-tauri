@@ -46,8 +46,26 @@ export function renderMermaidSVG(code, id = "diagram") {
    成功返回 SVG 字符串；mermaid 不可用或语法错误抛 Error，由调用方降级到占位/错误提示。 */
 let mermaidQueue = Promise.resolve();
 let mermaidRenderId = 0;
+/* 岛内 mermaid 按需加载（与宿主 vendor.js 同型；依赖隔离不得互 import）：
+   并发去重，失败可重试。mermaid 不再启动即载，首次画图才拉（首屏免 3.4MB）。 */
+const mermaidPending = new Map();
+function loadMermaid(){
+  if(typeof window !== "undefined" && window.mermaid) return Promise.resolve(window.mermaid);
+  if(mermaidPending.has("mermaid")) return mermaidPending.get("mermaid");
+  const p = new Promise((ok, bad) => {
+    const s = document.createElement("script");
+    s.src = "./vendor/mermaid.min.js";
+    s.onload = () => ok(window.mermaid);
+    s.onerror = () => { mermaidPending.delete("mermaid"); bad(new Error("mermaid 脚本加载失败")); };
+    document.head.append(s);
+  });
+  mermaidPending.set("mermaid", p);
+  return p;
+}
 export async function renderMermaidSVGAsync(code, id = "diagram", waitMs = 8000, options = {}) {
   const deadline = Date.now() + waitMs;
+  /* 按需拉取；失败交由下方轮询/超时统一降级（离线或加载失败→占位/错误提示）。 */
+  try { await loadMermaid(); } catch {}
   while (!(typeof window !== "undefined" && window.mermaid && typeof window.mermaid.render === "function") && Date.now() < deadline) {
     await new Promise(r => setTimeout(r, 250));
   }

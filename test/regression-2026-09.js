@@ -122,14 +122,26 @@ const waitPort = async (port, tries = 50) => {
     check("T1d-6 越权删除未生效，笔记仍在", stillThere.status === 200, "实际 " + stillThere.status);
   }
 
-  /* ---- T1e 本地 vendored mermaid 可用（本地优先：无 CDN 依赖） ---- */
+  /* ---- T1e 本地 vendored mermaid 可用（本地优先：无 CDN 依赖；已改按需加载） ---- */
   {
-    const mm = await page.evaluate(() => ({
-      obj: typeof window.mermaid === "object" && window.mermaid !== null,
-      init: typeof (window.mermaid || {}).initialize === "function",
-      render: typeof (window.mermaid || {}).render === "function",
-    }));
-    check("T1e 页面加载后 window.mermaid 就绪（本地 vendor，initialize/render 可用）", mm.obj && mm.init && mm.render, JSON.stringify(mm));
+    const mm = await page.evaluate(async () => {
+      /* 启动不再固定下载（首屏免 3.4MB），未触发 diagram 渲染前不得存在；
+         按需可用性直接拉本地 vendor 验证（产品路径由 word/diagram 回归覆盖）。 */
+      const before = typeof window.mermaid === "object" && window.mermaid !== null;
+      await new Promise((ok, bad) => {
+        const s = document.createElement("script");
+        s.src = "./vendor/mermaid.min.js";
+        s.onload = ok; s.onerror = bad;
+        document.head.append(s);
+      });
+      return {
+        lazyBefore: before,
+        obj: typeof window.mermaid === "object" && window.mermaid !== null,
+        init: typeof (window.mermaid || {}).initialize === "function",
+        render: typeof (window.mermaid || {}).render === "function",
+      };
+    });
+    check("T1e mermaid 按需加载：启动未预载，本地 vendor 拉取后 initialize/render 可用", !mm.lazyBefore && mm.obj && mm.init && mm.render, JSON.stringify(mm));
   }
 
   /* ---- T2 转义 ---- */

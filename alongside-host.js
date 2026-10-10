@@ -9554,6 +9554,32 @@
     }
   });
 
+  // src/host/vendor.js
+  function loadVendor(globalName, src) {
+    if (window[globalName]) return Promise.resolve(window[globalName]);
+    if (pending4.has(globalName)) return pending4.get(globalName);
+    const p = new Promise((ok, bad) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => ok(window[globalName]);
+      s.onerror = () => {
+        pending4.delete(globalName);
+        bad(new Error("vendor \u52A0\u8F7D\u5931\u8D25\uFF1A" + src));
+      };
+      document.head.append(s);
+    });
+    pending4.set(globalName, p);
+    return p;
+  }
+  var pending4, loadMammoth, loadTurndown;
+  var init_vendor = __esm({
+    "src/host/vendor.js"() {
+      pending4 = /* @__PURE__ */ new Map();
+      loadMammoth = () => loadVendor("mammoth", "./vendor/mammoth.browser.min.js");
+      loadTurndown = () => loadVendor("TurndownService", "./vendor/turndown.js");
+    }
+  });
+
   // src/host/reference-zip.js
   var reference_zip_exports = {};
   __export(reference_zip_exports, {
@@ -9791,6 +9817,10 @@
     return chapters;
   }
   async function docxToHtml(bytes) {
+    try {
+      await loadMammoth();
+    } catch {
+    }
     if (typeof window.mammoth !== "object" || typeof window.mammoth.convertToHtml !== "function")
       throw new Error("Word \u7EC4\u4EF6\uFF08mammoth\uFF09\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5\u3002");
     const copy = new Uint8Array(bytes.length);
@@ -9879,6 +9909,7 @@
   var init_reference_zip = __esm({
     "src/host/reference-zip.js"() {
       init_reference_import();
+      init_vendor();
       IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
       MAX_DOCS = 300;
       MAX_CHAPTERS = 1400;
@@ -10296,18 +10327,18 @@
     const re = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
     const refs = [];
     let total = 0, n = 0, m;
-    const pending6 = [];
+    const pending7 = [];
     while (m = re.exec(text2)) {
-      if (pending6.length >= MD_IMAGE_LIMITS.count) break;
-      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (pending6.length + 1);
+      if (pending7.length >= MD_IMAGE_LIMITS.count) break;
+      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (pending7.length + 1);
       let src = m[2];
       try {
         src = decodeURIComponent(src);
       } catch {
       }
-      pending6.push({ full: m[0], alt, src });
+      pending7.push({ full: m[0], alt, src });
     }
-    for (const p of pending6) {
+    for (const p of pending7) {
       let zipPath = null;
       if (total < MD_IMAGE_LIMITS.total) {
         if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(p.src)) {
@@ -20692,9 +20723,9 @@
     if (!before) box.replaceChildren();
     if (!d.records.length && !before) box.append(el("p", "materials-help", t("\u8FD8\u6CA1\u6709\u6267\u884C\u8BB0\u5F55\u3002\u542F\u7528\u5DE5\u5177\u540E\uFF0C\u53EF\u4EE5\u8BA9\u966A\u4F34\u8005\u8BD5\u7740\u4F7F\u7528\u5B83\u3002")));
     if (pendingBox) {
-      const pending6 = d.records.filter((r) => r.status === "pending");
-      if (pending6.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
-      for (const r of pending6) {
+      const pending7 = d.records.filter((r) => r.status === "pending");
+      if (pending7.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
+      for (const r of pending7) {
         const card = runCard(r, uid, current5);
         card.open = true;
         pendingBox.append(card);
@@ -21856,9 +21887,9 @@ ${md2}
   });
 
   // src/host/tool-budget.js
-  function toolBudgetReason(budget, pending6, now = Date.now()) {
+  function toolBudgetReason(budget, pending7, now = Date.now()) {
     if (budget.rounds >= TOOL_RUN_LIMITS.rounds) return "\u5DF2\u5B8C\u621032\u8F6E\u5DE5\u5177\u64CD\u4F5C";
-    if (budget.tools + pending6 > TOOL_RUN_LIMITS.tools) return "\u5DF2\u8FBE\u5230\u672C\u6BB5\u5DE5\u5177\u6570\u91CF\u9884\u7B97";
+    if (budget.tools + pending7 > TOOL_RUN_LIMITS.tools) return "\u5DF2\u8FBE\u5230\u672C\u6BB5\u5DE5\u5177\u6570\u91CF\u9884\u7B97";
     if (now - budget.startedAt >= TOOL_RUN_LIMITS.milliseconds) return "\u672C\u6BB5\u5DE5\u5177\u5904\u7406\u5DF2\u6301\u7EED20\u5206\u949F";
     return "";
   }
@@ -21980,7 +22011,7 @@ ${md2}
       const d = await request5("/commands?" + new URLSearchParams({ note_uid: uid }));
       if (!current5()) return;
       box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177")), el("p", "materials-help", t("\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002")));
-      const pending6 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history2 = el("div");
+      const pending7 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history2 = el("div");
       let items = d.config.tools.map((t2) => ({ ...t2 }));
       const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177"));
       save2.type = "submit";
@@ -22142,7 +22173,7 @@ ${md2}
           save2.disabled = false;
         }
       });
-      box.append(vault, pending6, form);
+      box.append(vault, pending7, form);
       for (const error2 of d.discovery_errors || []) box.append(el("p", "materials-help", error2));
       if (d.templates.length) {
         const templates = el("section", "skill-card");
@@ -22168,7 +22199,7 @@ ${md2}
       const historyDetails = el("details", "skill-history");
       historyDetails.append(el("summary", "", t("\u6267\u884C\u8BB0\u5F55")), history2);
       box.append(historyDetails);
-      await renderHistory(history2, uid, current5, "", void 0, pending6, "command");
+      await renderHistory(history2, uid, current5, "", void 0, pending7, "command");
     } catch (e) {
       if (current5()) box.replaceChildren(el("p", "materials-help", e.message));
     }
@@ -24171,7 +24202,7 @@ ${d.content || ""}` };
   });
 
   // src/host/reasoning.js
-  function setReasoning(message, text2, { pending: pending6 = false } = {}) {
+  function setReasoning(message, text2, { pending: pending7 = false } = {}) {
     const truncated = typeof text2 === "string" && text2.length > 64e3;
     const value = typeof text2 === "string" ? text2.slice(0, 64e3) : "";
     message._reasoning = value;
@@ -24195,8 +24226,8 @@ ${d.content || ""}` };
         summary.textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : panel.dataset.pending === "true" ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
       });
     }
-    panel.dataset.pending = String(pending6);
-    panel.querySelector("summary").textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : pending6 ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
+    panel.dataset.pending = String(pending7);
+    panel.querySelector("summary").textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : pending7 ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
     panel.querySelector(".reasoning-text").textContent = value + (truncated ? "\n\uFF08\u601D\u8003\u5185\u5BB9\u8F83\u957F\uFF0C\u4EC5\u4FDD\u7559\u524D 64000 \u5B57\u7B26\uFF09" : "");
   }
   var init_reasoning = __esm({
@@ -28634,7 +28665,12 @@ ${d.content || ""}` };
   init_workspace();
   init_state();
   init_workspace();
-  function requireWordLibs() {
+  init_vendor();
+  async function ensureWordLibs() {
+    try {
+      await Promise.all([loadMammoth(), loadTurndown()]);
+    } catch {
+    }
     if (typeof window.mammoth !== "object" || typeof window.mammoth.convertToHtml !== "function")
       throw new Error("Word \u7EC4\u4EF6\uFF08mammoth\uFF09\u672A\u52A0\u8F7D\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
     if (typeof window.TurndownService !== "function")
@@ -28741,7 +28777,7 @@ ${d.content || ""}` };
       r.onerror = () => showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
       r.onload = async () => {
         try {
-          requireWordLibs();
+          await ensureWordLibs();
           try {
             localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
           } catch (e) {
@@ -30485,7 +30521,7 @@ ${d.content || ""}` };
   var readerSequence = 0;
   var listSignature = "";
   var statusNames = () => ({ queued: t("\u6392\u961F\u4E2D"), scheduled: t("\u5DF2\u5B89\u6392"), running: t("\u6267\u884C\u4E2D"), retrying: t("\u7B49\u5F85\u91CD\u8BD5"), awaiting_confirmation: t("\u7B49\u5F85\u786E\u8BA4"), paused: t("\u5DF2\u6682\u505C"), completed: t("\u5DF2\u5B8C\u6210"), failed: t("\u5931\u8D25"), cancelled: t("\u5DF2\u505C\u6B62"), interrupted: t("\u5DF2\u4E2D\u65AD"), missed: t("\u5DF2\u8DF3\u8FC7") });
-  var pending4 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
+  var pending5 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
   var date = (t2) => t2 ? new Date(t2).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   var identity5 = () => bridgeToken() + ":" + state.noteUid;
   var button2 = (text2, fn, cls = "") => {
@@ -30674,7 +30710,7 @@ ${d.content || ""}` };
     const box = $("#tasksList");
     box.replaceChildren();
     for (const t2 of tasks.filter((t3) => !t3.archived)) {
-      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy4 = histories.some((r) => pending4(r.status));
+      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy4 = histories.some((r) => pending5(r.status));
       const row = el("details", "task-item");
       row.dataset.taskId = t2.id;
       const taskSummary = el("summary");
@@ -30693,7 +30729,7 @@ ${d.content || ""}` };
       if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
       const actions = el("div", "task-actions");
       if (busy4) {
-        const active = histories.find((r) => pending4(r.status));
+        const active = histories.find((r) => pending5(r.status));
         actions.append(button2(active.status === "running" ? t("\u505C\u6B62") : t("\u53D6\u6D88\u5B89\u6392"), async () => {
           await request7("/cancel", { id: active.id });
           await refresh();
@@ -30962,7 +30998,7 @@ ${d.content || ""}` };
     meta.append(el("h4", "", t("\u6267\u884C\u8BF4\u660E")), el("p", "materials-help", (r.task.execution_mode === "wake" ? t("\u4E3B\u4F1A\u8BDD\u5524\u9192") + " \xB7 " : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005") + " \xB7 ") + t("\u6A21\u578B") + "\uFF1A" + r.task.model + (r.task.effort ? " \xB7 " + r.task.effort : "") + (r.snapshot ? " \xB7 " + t("\u7B14\u8BB0\u7248\u672C") + " " + r.snapshot.version : "")), el("p", "materials-help", (r.recoverable ? t("\u8FDB\u5EA6\u5DF2\u4FDD\u5B58") + " \xB7 " : "") + "\u6A21\u578B\u8BF7\u6C42 " + r.round_count + "/" + r.task.max_rounds + " \xB7 \u5DE5\u5177 " + r.tool_count + "/" + (r.task.max_tools || 16) + " \xB7 \u91CD\u8BD5 " + r.retry_count + " \xB7 \u5DF2\u8BB0\u5F55 " + Math.ceil(r.elapsed_ms / 1e3) + " \u79D2 / " + r.task.budget_ms / 6e4 + " \u5206\u949F"));
     if (r.error) meta.append(el("p", "task-error", r.error));
     box.append(meta);
-    if (pending4(r.status) || r.recoverable) box.append(button2(t("\u505C\u6B62\u4EFB\u52A1"), async () => {
+    if (pending5(r.status) || r.recoverable) box.append(button2(t("\u505C\u6B62\u4EFB\u52A1"), async () => {
       await request7("/cancel", { id: rid });
       runSignature = "";
       await updateRun(rid);
@@ -31729,7 +31765,7 @@ ${d.content || ""}` };
   var dialog2;
   var epoch = 0;
   var members = [];
-  var pending5 = null;
+  var pending6 = null;
   var busy3 = false;
   async function call2(path = "", body2) {
     let r;
@@ -31751,7 +31787,7 @@ ${d.content || ""}` };
   function reset() {
     epoch++;
     members = [];
-    pending5 = null;
+    pending6 = null;
     busy3 = false;
     clearSecret();
     $("#memberConfirm").hidden = true;
@@ -31783,7 +31819,7 @@ ${d.content || ""}` };
   async function refresh3() {
     const ticket = ++epoch;
     clearSecret();
-    pending5 = null;
+    pending6 = null;
     $("#memberConfirm").hidden = true;
     lock(true);
     status(t("\u6B63\u5728\u8BFB\u53D6\u6210\u5458\u2026"));
@@ -31822,13 +31858,13 @@ ${d.content || ""}` };
   function choose(m, action2) {
     if (busy3) return;
     clearSecret();
-    pending5 = null;
+    pending6 = null;
     $("#memberConfirm").hidden = true;
     if (action2 === "reveal") return perform(() => call2("/token", { member_id: m.member_id, version: m.version }), (d) => {
       secret(m.name, d.token);
       status(t("\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u4EE4\u724C\uFF0C\u4E0D\u8981\u53D1\u9001\u5230\u516C\u5F00\u5BF9\u8BDD\u6216\u622A\u56FE\u4E2D\u3002"));
     });
-    pending5 = { member: m, action: action2 };
+    pending6 = { member: m, action: action2 };
     $("#memberConfirmText").textContent = action2 === "disable" ? `\u505C\u7528 ${m.name}\uFF1F\u6B64\u4EE4\u724C\u5C06\u65E0\u6CD5\u53D1\u8D77\u65B0\u8BF7\u6C42\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4F1A\u4FDD\u7559\u3002\u5DF2\u5F00\u59CB\u7684\u8BF7\u6C42\u548C\u9884\u5148\u5B89\u6392\u7684\u4EFB\u52A1\u4E0D\u4F1A\u56E0\u6B64\u53D6\u6D88\u3002` : action2 === "enable" ? `\u91CD\u65B0\u542F\u7528 ${m.name}\uFF1F\u5C06\u53D1\u653E\u65B0\u4EE4\u724C\uFF0C\u4E4B\u524D\u7684\u4EE4\u724C\u4ECD\u7136\u5931\u6548\uFF0C\u539F\u6709\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4FDD\u7559\u3002` : `\u91CD\u7F6E ${m.name} \u7684\u4EE4\u724C\uFF1F\u65E7\u4EE4\u724C\u5C06\u7ACB\u5373\u65E0\u6CD5\u53D1\u8D77\u65B0\u8BF7\u6C42\uFF0C\u9700\u8981\u628A\u65B0\u4EE4\u724C\u4EA4\u7ED9\u6210\u5458\u3002\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4E0D\u53D8\uFF0C\u5DF2\u5F00\u59CB\u7684\u8BF7\u6C42\u548C\u5B89\u6392\u7684\u4EFB\u52A1\u4E0D\u53D7\u5F71\u54CD\u3002`;
     $("#memberConfirm").hidden = false;
     $("#memberCancel").focus();
@@ -31895,14 +31931,14 @@ ${d.content || ""}` };
       });
     };
     $("#memberCancel").onclick = () => {
-      pending5 = null;
+      pending6 = null;
       $("#memberConfirm").hidden = true;
     };
     $("#memberConfirmRun").onclick = () => {
-      if (!pending5) return;
-      const { member, action: action2 } = pending5;
+      if (!pending6) return;
+      const { member, action: action2 } = pending6;
       perform(() => call2("/manage", { member_id: member.member_id, version: member.version, action: action2 }), async (d, ticket) => {
-        pending5 = null;
+        pending6 = null;
         $("#memberConfirm").hidden = true;
         if (d.token) secret(member.name, d.token);
         status(action2 === "disable" ? t("\u5DF2\u505C\u7528\uFF0C\u6210\u5458\u6570\u636E\u4FDD\u7559\u3002") : t("\u65B0\u4EE4\u724C\u5DF2\u751F\u6210\uFF0C\u8BF7\u4EA4\u7ED9\u6210\u5458\u3002"));

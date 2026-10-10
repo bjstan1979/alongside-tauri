@@ -12,15 +12,10 @@
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap">
 <!-- 衬线标题字体（离线时自动回退本机宋体栈） -->
 <link rel="stylesheet" media="print" onload="this.media='all'" href="./vendor/phosphor/fill/style.css">
-<!-- Mermaid：diagram 块预览渲染（strict 安级：标签内 HTML 全转义）。
-     离线/CDN 失败时编辑器自动降级为源码摘要占位，功能不受影响 -->
-<script defer src="./vendor/mermaid.min.js"
-  onload="try{window.mermaid&&window.mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'neutral'})}catch(e){}"></script>
-<!-- Word 导入（本地优先 vendored，按需 lazy 调用）：
-     mammoth=.docx→HTML；turndown=HTML→Markdown。
-     导出走 BlockNote 官方 @blocknote/xl-docx-exporter（打进 alongside-pm.js，块结构直转）。 -->
-<script defer src="./vendor/mammoth.browser.min.js"></script>
-<script defer src="./vendor/turndown.js"></script>
+<!-- 按需 vendor：mermaid（diagram 块预览，strict 安全级）、mammoth/turndown（Word
+     .docx 导入）只在首次用到时由 bundle 内加载器拉取，首屏不再固定下载 ~4MB。
+     离线/加载失败时调用方各自降级（源码占位/可读报错）。导出走 BlockNote 官方
+     @blocknote/xl-docx-exporter（打进 alongside-pm.js，块结构直转）。 -->
 <script src="./alongside-md.js"></script>
 <script src="./alongside-core.js"></script>
 <link rel="stylesheet" href="./alongside-pm.css">

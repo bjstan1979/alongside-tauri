@@ -76,8 +76,11 @@ const check = (name, ok, detail = "") => { ok ? (pass++, console.log("  ✓ " + 
   check("种子块解析为 diagram/mindmap", seeded.types.join(",") === "paragraph,diagram,diagram,mindmap,diagram", JSON.stringify(seeded.types));
 
   /* 拦截 mermaid.render：docx 导出经 renderMermaidSVGAsync → window.mermaid.render(id, code)，
-     按渲染 id 里的 docx_ 前缀记录各块实际送渲染的源码 */
-  await page.evaluate(() => {
+     按渲染 id 里的 docx_ 前缀记录各块实际送渲染的源码。mermaid 已改按需加载：
+     导入的 diagram 块预览渲染会触发首次拉取，等它就绪再包一层。 */
+  await page.evaluate(async () => {
+    for (let i = 0; i < 40 && !(window.mermaid && typeof window.mermaid.render === "function"); i++)
+      await new Promise(r => setTimeout(r, 250));
     window.__docxCaptures = [];
     const orig = window.mermaid.render.bind(window.mermaid);
     window.mermaid.render = (id, code, ...rest) => {

@@ -9,9 +9,12 @@ import { NOTE_NAME, saveAll, setEditorHTML, updateWatch, workspaceHTML } from '.
 import { state, workspaceScope } from './state.js';
 import { safeExportName } from './zip.js';
 import { toolSaveNote } from './workspace.js';
+import { loadMammoth, loadTurndown } from './vendor.js';
 
-/* vendored 库（导入侧）以 defer <script> 引入，调用时必已就绪；防御式检查给出可读错误 */
-function requireWordLibs(){
+/* vendored 库（导入侧）按需拉取：mammoth/turndown 不再启动即载，首次导入 Word 时才下载。
+ 加载后仍防御式检查给出可读错误 */
+async function ensureWordLibs(){
+  try{ await Promise.all([loadMammoth(), loadTurndown()]); }catch{}
   if(typeof window.mammoth !== 'object' || typeof window.mammoth.convertToHtml !== 'function')
     throw new Error('Word 组件（mammoth）未加载，请刷新页面重试');
   if(typeof window.TurndownService !== 'function')
@@ -118,7 +121,7 @@ async function importDocx(){
     r.onerror = () => showToast(t('文件读取失败，请重试'));
     r.onload = async () => {
       try{
-        requireWordLibs();
+        await ensureWordLibs();
         try{ localStorage.setItem('alongside.note.backup.' + Date.now(), workspaceHTML()); }
         catch(e){ showToast(t('无法创建本地备份，已取消导入')); return; }
         const res = await window.mammoth.convertToHtml({ arrayBuffer: r.result });

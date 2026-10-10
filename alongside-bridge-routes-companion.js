@@ -48,7 +48,7 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
   const abort=()=>controller.abort(new Error('Client disconnected'));
   res.once('close',abort);
   try{
-    const body=JSON.parse(await readBody(req,24*1024*1024));
+    const body=await readBody(req,24*1024*1024,{json:true});
     if(!body || typeof body!=='object')throw new ProviderError('无效的请求。',400);
     const onChunk=body.stream?async chunk=>{
       if(controller.signal.aborted)throw controller.signal.reason;
