@@ -48,8 +48,16 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
       if(!response.ok)throw new Error('继承的资料已不可用，请重新选择来源。');refs.push(d.reference);
     }
     if(!valid())return;
-    for(const r of refs){const label=el('label','task-check'),input=el('input');input.type='checkbox';input.name='reference';input.value=r.id;input.checked=selected.has(r.id);label.append(input,el('span','',r.title));$('#taskReferences').append(label);}
-    if(!refs.length)$('#taskReferences').append(el('p','materials-help',t('这本书架还没有参考资料。任务仍可读取笔记和公开网页。')));
+    const picker=el('details','task-reference-picker'),trigger=el('summary'),list=el('div','task-reference-options');
+    const update=()=>{
+      const inputs=[...list.querySelectorAll('input')],chosen=inputs.filter(input=>input.checked);
+      trigger.textContent=chosen.length?t('已选资料')+' · '+chosen.length+'/8':t('选择资料')+' · 0/8';
+      for(const input of inputs)input.disabled=!input.checked&&chosen.length>=8;
+    };
+    for(const r of refs){const label=el('label','task-check'),input=el('input');input.type='checkbox';input.name='reference';input.value=r.id;input.checked=selected.has(r.id);label.append(input,el('span','',r.title));list.append(label);input.addEventListener('change',update);}
+    if(!refs.length)list.append(el('p','materials-help',t('这本书架还没有参考资料。任务仍可读取笔记和公开网页。')));
+    picker.append(trigger,list);$('#taskReferences').append(picker);update();
+    picker.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();picker.open=false;trigger.focus();}});
     const select=f.elements.model;select.replaceChildren(new Option('正在读取 Google 模型…',''));
     const response=await apiFetch('/api/antigravity/models');const d=await response.json();if(!response.ok)throw new Error(d.error||'请先连接 Google OAuth');
     if(!valid())return;
@@ -62,6 +70,10 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
   }catch(e){if(valid())$('#materialsStatus').textContent=e.message;}
 }
 export function bindTaskForm(done){
+  document.addEventListener('pointerdown',e=>{
+    const picker=$('#taskReferences .task-reference-picker');
+    if(picker?.open&&!picker.contains(e.target))picker.open=false;
+  });
   $('#taskForm').elements.execution_mode.addEventListener('change',timing);
   $('#taskForm').elements.when.addEventListener('change',timing);
   $('#taskForm').addEventListener('submit',async e=>{

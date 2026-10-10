@@ -8,6 +8,8 @@
   --accent: #0f766e;
   --accent-soft: #f0fdfa;
   --accent-line: #99f6e4;
+  /* 资料正文/编辑框独立底色，与主题面板分层。 */
+  --material-text-bg: #ffffff;
   --radius: 14px;
   --font: "PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
   --font-serif: "Noto Serif SC","Source Han Serif SC","Songti SC",STSong,SimSun,Georgia,serif;
@@ -20,7 +22,7 @@ body[data-theme="paper"]{ --bg:#f5f5f4; --paper:#ffffff; --ink:#1c1917; --ink-2:
 body[data-theme="sepia"]{ --bg:#f4eee1; --paper:#fbf6ea; --ink:#3f342a; --ink-2:#7a6a58; --ink-3:#7d6f5c; --line:#e7dcc6; --accent:#8c6d3f; --accent-soft:#f4ead4; --accent-line:#dcc49b; }
 body[data-theme="bamboo"]{ --bg:#edf3ec; --paper:#fafdfa; --ink:#1e2d23; --ink-2:#536551; --ink-3:#5f7463; --line:#d7e4d5; --accent:#2f7d4f; --accent-soft:#e7f4ea; --accent-line:#a9d2b6; }
 body[data-theme="night"]{ --bg:#161411; --paper:#201d19; --ink:#e9e3d7; --ink-2:#a99f8e; --ink-3:#8d8375; --line:#363028; --accent:#d3a76b; --accent-soft:#2b241b; --accent-line:#5c4b33; }
-body[data-theme="night"]{ color-scheme:dark; }
+body[data-theme="night"]{ color-scheme:dark; --material-text-bg:#30343a; }
 @media (prefers-color-scheme: dark){
   :root{
     --bg: #1c1917;
@@ -35,7 +37,7 @@ body[data-theme="night"]{ color-scheme:dark; }
   }
 }
 @media (prefers-color-scheme: dark){
-  body:not([data-theme]){ color-scheme:dark; }
+  body:not([data-theme]){ color-scheme:dark; --material-text-bg:#30343a; }
 }
 *{ margin:0; padding:0; box-sizing:border-box; }
 html,body{ height:100%; }

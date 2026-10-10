@@ -104,7 +104,8 @@ function renderTasks(){
   for(const t of tasks.filter(t=>!t.archived)){
     const histories=runs.filter(r=>r.task_id===t.id),last=histories[0],busy=histories.some(r=>pending(r.status));
     const row=el('details','task-item');row.dataset.taskId=t.id;
-    const taskSummary=el('summary','',t.title);row.append(taskSummary,el('p','task-description',t.instruction));
+    const taskSummary=el('summary');taskSummary.append(el('span','task-summary-title',t.title));row.append(taskSummary,el('p','task-description',t.instruction));
+    row.addEventListener('toggle',()=>{if(row.open)for(const other of box.querySelectorAll('.task-item[open]'))if(other!==row)other.open=false;});
     const taskState=(t.paused?tr('任务已暂停')+' · ':'')+(last?(statusNames()[last.status]||last.status)+' · '+date(last.status==='scheduled'?last.due_at:last.created_at):tr('尚未执行'));
     row.append(el('p','task-state',taskState));taskSummary.append(el('small','task-summary-state',taskState));
     if(t.schedule.kind!=='once')row.append(el('p','materials-help',(t.schedule.kind==='daily'?tr('每天'):'每周'+'日一二三四五六'[t.schedule.weekday])+' '+t.schedule.time+' · '+t.schedule.timezone+(t.next_due&&!t.paused?' · '+tr('下次（本机）')+date(t.next_due):'')));

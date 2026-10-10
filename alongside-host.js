@@ -587,6 +587,7 @@
   var init_i18n_en = __esm({
     "src/host/i18n-en.js"() {
       EN = {
+        "\u5DF2\u9009\u8D44\u6599": "Selected references",
         "\u641C\u7D22\u5DF2\u52A0\u8F7D\u7684\u5BF9\u8BDD": "Search loaded conversations",
         "\u4EC5\u641C\u7D22\u5DF2\u52A0\u8F7D\u5386\u53F2": "Search scope: loaded history only",
         "\u5339\u914D\u8F6E\u6B21": "Matching turns",
@@ -30201,6 +30202,12 @@ ${d.content || ""}` };
         refs.push(d2.reference);
       }
       if (!valid()) return;
+      const picker = el("details", "task-reference-picker"), trigger = el("summary"), list2 = el("div", "task-reference-options");
+      const update = () => {
+        const inputs = [...list2.querySelectorAll("input")], chosen = inputs.filter((input) => input.checked);
+        trigger.textContent = chosen.length ? t("\u5DF2\u9009\u8D44\u6599") + " \xB7 " + chosen.length + "/8" : t("\u9009\u62E9\u8D44\u6599") + " \xB7 0/8";
+        for (const input of inputs) input.disabled = !input.checked && chosen.length >= 8;
+      };
       for (const r of refs) {
         const label2 = el("label", "task-check"), input = el("input");
         input.type = "checkbox";
@@ -30208,9 +30215,21 @@ ${d.content || ""}` };
         input.value = r.id;
         input.checked = selected.has(r.id);
         label2.append(input, el("span", "", r.title));
-        $("#taskReferences").append(label2);
+        list2.append(label2);
+        input.addEventListener("change", update);
       }
-      if (!refs.length) $("#taskReferences").append(el("p", "materials-help", t("\u8FD9\u672C\u4E66\u67B6\u8FD8\u6CA1\u6709\u53C2\u8003\u8D44\u6599\u3002\u4EFB\u52A1\u4ECD\u53EF\u8BFB\u53D6\u7B14\u8BB0\u548C\u516C\u5F00\u7F51\u9875\u3002")));
+      if (!refs.length) list2.append(el("p", "materials-help", t("\u8FD9\u672C\u4E66\u67B6\u8FD8\u6CA1\u6709\u53C2\u8003\u8D44\u6599\u3002\u4EFB\u52A1\u4ECD\u53EF\u8BFB\u53D6\u7B14\u8BB0\u548C\u516C\u5F00\u7F51\u9875\u3002")));
+      picker.append(trigger, list2);
+      $("#taskReferences").append(picker);
+      update();
+      picker.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          picker.open = false;
+          trigger.focus();
+        }
+      });
       const select = f.elements.model;
       select.replaceChildren(new Option("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026", ""));
       const response = await apiFetch("/api/antigravity/models");
@@ -30238,6 +30257,10 @@ ${d.content || ""}` };
     }
   }
   function bindTaskForm(done) {
+    document.addEventListener("pointerdown", (e) => {
+      const picker = $("#taskReferences .task-reference-picker");
+      if (picker?.open && !picker.contains(e.target)) picker.open = false;
+    });
     $("#taskForm").elements.execution_mode.addEventListener("change", timing);
     $("#taskForm").elements.when.addEventListener("change", timing);
     $("#taskForm").addEventListener("submit", async (e) => {
@@ -30567,8 +30590,14 @@ ${d.content || ""}` };
       const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy4 = histories.some((r) => pending5(r.status));
       const row = el("details", "task-item");
       row.dataset.taskId = t2.id;
-      const taskSummary = el("summary", "", t2.title);
+      const taskSummary = el("summary");
+      taskSummary.append(el("span", "task-summary-title", t2.title));
       row.append(taskSummary, el("p", "task-description", t2.instruction));
+      row.addEventListener("toggle", () => {
+        if (row.open) {
+          for (const other of box.querySelectorAll(".task-item[open]")) if (other !== row) other.open = false;
+        }
+      });
       const taskState = (t2.paused ? t("\u4EFB\u52A1\u5DF2\u6682\u505C") + " \xB7 " : "") + (last ? (statusNames()[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : t("\u5C1A\u672A\u6267\u884C"));
       row.append(el("p", "task-state", taskState));
       taskSummary.append(el("small", "task-summary-state", taskState));

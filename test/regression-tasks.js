@@ -28,9 +28,23 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     await page.locator('#agreementBtn').click();await page.locator('#agreementTasks').click();if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.locator('#taskNew').click();
     await page.locator('#taskForm [name=model]').selectOption('gemini-test');await page.locator('#taskForm [name=title]').fill('读书调研');await page.locator('#taskForm [name=instruction]').fill('task-wait 阅读材料，整理一份报告');
-    assert.equal(await page.locator('#taskReferences input:checked').count(),0);await page.locator('#taskReferences input').first().check();await page.locator('#taskForm [name=web]').uncheck();
+    assert.equal(await page.locator('#taskReferences input:checked').count(),0);
+    assert.equal(await page.locator('#taskReferences input').first().isVisible(),false,'资料选择默认收起');
+    await page.locator('#taskReferences summary').click();await page.locator('#taskReferences input').first().check();
+    assert.match(await page.locator('#taskReferences summary').innerText(),/1\/8/);
+    await page.locator('#taskReferences input').first().press('Escape');
+    assert.equal(await page.locator('#taskReferences input').first().isVisible(),false,'Escape收起资料下拉');await page.locator('#taskForm [name=web]').uncheck();
     await page.locator('#taskSave').click();await page.waitForSelector('.task-item');assert.equal((await api('tasks?note_uid='+uid)).data.runs.length,0);
-    const row=page.locator('.task-item').filter({hasText:'读书调研'});await row.locator('summary').click();await row.getByRole('button',{name:'定时执行',exact:true}).click();await row.locator('input').fill('2099-01-01T12:00');
+    const row=page.locator('.task-item').filter({hasText:'读书调研'});
+    assert.equal(await row.locator('.task-description').isVisible(),false,'任务内容默认隐藏');
+    assert.equal(await row.locator('.task-actions').isVisible(),false,'任务动作默认隐藏');
+    await row.locator('summary').click();
+    assert.equal(await row.locator('.task-description').isVisible(),true,'点击任务显示内容');
+    const textBox=await row.locator('.task-description').evaluate(n=>({resize:getComputedStyle(n).resize,max:getComputedStyle(n).maxHeight}));
+    assert.equal(textBox.resize,'vertical');assert.equal(textBox.max,'none');
+    const description=await row.locator('.task-description').boundingBox();
+    await page.mouse.move(description.x+description.width-3,description.y+description.height-3);await page.mouse.down();await page.mouse.move(description.x+description.width-3,description.y+description.height+95,{steps:8});await page.mouse.up();
+    assert.ok((await row.locator('.task-description').boundingBox()).height>description.height+50,'拖拽实际增高文本框');await row.getByRole('button',{name:'定时执行',exact:true}).click();await row.locator('input').fill('2099-01-01T12:00');
     // A real polling response must not erase the inline scheduling form.
     await page.waitForResponse(r=>r.url().includes('/api/tasks?'));assert.equal(await row.locator('input').inputValue(),'2099-01-01T12:00');await row.getByRole('button',{name:'取消',exact:true}).click();
     await row.getByRole('button',{name:'立即执行',exact:true}).click();await until(async()=>(await api('tasks?note_uid='+uid)).data.runs[0]?.status==='running');
@@ -38,7 +52,9 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     let run=(await api('tasks?note_uid='+uid)).data.runs[0];assert.equal((await api('messages?session='+encodeURIComponent(session))).data.messages.length,originalMessages.length);
     page=await openPage();assert.equal(await page.evaluate(()=>noteToMarkdown()),before);await page.locator('#referencesBtn').click();await page.waitForSelector('.material-item');
     await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerTaskActions .reply-append button');await page.waitForSelector('#readerContent strong');assert.equal(await page.evaluate(()=>window.taskXSS),undefined);
-    assert.equal(await page.locator('#readerTaskActions .reply-append svg').count(),1,'collection icon works without CDN fonts');await page.screenshot({path:path.join(tmp,'desktop-results.png'),fullPage:true});
+    assert.equal(await page.locator('#readerTaskActions .reply-append svg').count(),1,'collection icon works without CDN fonts');
+    assert.equal(await page.locator('#readerContent').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
+    assert.equal(await page.locator('.reference-reader').evaluate(n=>getComputedStyle(n).resize),'both');await page.screenshot({path:path.join(tmp,'desktop-results.png'),fullPage:true});
     const bounds=await page.evaluate(()=>({note:document.querySelector('#pmHost').getBoundingClientRect().right,panel:document.querySelector('#materialsPanel').getBoundingClientRect().left,overflow:document.documentElement.scrollWidth>innerWidth}));assert.ok(bounds.note<=bounds.panel);assert.equal(bounds.overflow,false);
     await page.locator('#readerTaskActions .reply-append button').click();await page.waitForFunction(()=>noteToMarkdown().includes('独立调研成果'));assert.match(await page.evaluate(()=>noteToMarkdown()),new RegExp(run.reference_id));
     await page.evaluate(()=>window.pmView.focus());await page.keyboard.press('Control+z');await page.waitForFunction(text=>noteToMarkdown()===text,before);
@@ -51,7 +67,9 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerContent strong');
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
     await page.locator('#materialsResize').focus();await page.keyboard.press('ArrowLeft');const width=await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth);assert.equal(width,410);
-    await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'night-results.png'),fullPage:true});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth),width);
+    await page.evaluate(()=>document.body.dataset.theme='night');
+    assert.equal(await page.locator('#readerContent').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(48, 52, 58)');
+    await page.screenshot({path:path.join(tmp,'night-results.png'),fullPage:true});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth),width);
     const shifted=await page.locator('#bubble').evaluate(n=>parseFloat(n.style.left));if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();assert.ok(await page.locator('#bubble').evaluate((n,x)=>parseFloat(n.style.left)>x,shifted),'untouched chat returns after panel closes');await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.ok(await page.locator('#materialsPanel').isHidden());
     await page.locator('#referencesBtn').click();if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     const handle=await page.locator('#bWatch').boundingBox();await page.mouse.move(handle.x+15,handle.y+8);await page.mouse.down();await page.mouse.move(handle.x-25,handle.y+48,{steps:5});await page.mouse.up();
