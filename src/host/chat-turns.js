@@ -130,9 +130,14 @@ export function refreshChatTurns(){
   turns.forEach((turn, index) => {
     const loaded=records.get(turn.dataset.groupKey) || [];
     const content=turn.querySelector('.chat-turn-content');
-    const original=[...content.querySelectorAll('[data-message-body]')].map(n=>n.dataset.messageBody);
-    const extra=[...content.querySelectorAll('[data-chat-search-text]')].map(n=>n.dataset.chatSearchText);
-    const searchable=[...original,...extra,...loaded.map(r=>r.text),content.textContent].join('\n');
+    /* searchable（含全对话 textContent 物化）只在有搜索词时才需要；
+       无搜索的常规流式帧曾逐轮构建它，是刷新成本的大头。 */
+    let searchable='';
+    if(needle){
+      const original=[...content.querySelectorAll('[data-message-body]')].map(n=>n.dataset.messageBody);
+      const extra=[...content.querySelectorAll('[data-chat-search-text]')].map(n=>n.dataset.chatSearchText);
+      searchable=[...original,...extra,...loaded.map(r=>r.text),content.textContent].join('\n');
+    }
     const match=!!needle && searchable.toLocaleLowerCase().includes(needle);
     let snippet=turn.querySelector(':scope > .chat-search-snippet');
     const visibleHits=needle ? renderedHits(turn,needle) : [];
@@ -218,7 +223,7 @@ export function appendChatNode(node){
       turn.dataset.dateLabel=node.dataset.sentAt && Number.isFinite(Date.parse(node.dataset.sentAt)) ? eastEight.format(new Date(node.dataset.sentAt)).split(' ')[0]+' UTC+8' : (node.dataset.recordedAt?.slice(0,10) || t('日期未知'))+' · '+t('旧记录时间（时区未知）');
     }
   }
-  refreshChatTurns();
+  scheduleChatTurnsRefresh();
 }
 export function compactToolRecord(box){
   if(box.querySelector('.err') || box.querySelector('.tool-record')) return;
@@ -231,10 +236,20 @@ export function compactToolRecord(box){
 
 // Refresh factual badges and active searches after streaming/tool updates, without
 // rewriting bodies or forcing scrolling. Ignore our own summary/control mutations.
-let pending=false;
+/* 合帧调度：流式每帧都会改写 data-message-body/innerHTML，若逐帧全量刷新轮次分组，
+   长会话下主线程被刷新循环打满。首刷立即（leading）、突发内 400ms 合帧、尾刷必达
+   （trailing）——徽章与折叠态最多延迟 400ms，终态永不丢失。 */
+let refreshPending=false,refreshLast=0;
+const REFRESH_MIN_MS=400;
+export function scheduleChatTurnsRefresh(){
+  if(refreshPending)return;
+  const since=performance.now()-refreshLast;
+  if(since>=REFRESH_MIN_MS){refreshLast=performance.now();refreshChatTurns();return;}
+  refreshPending=true;
+  setTimeout(()=>{refreshPending=false;refreshLast=performance.now();refreshChatTurns();},REFRESH_MIN_MS-since);
+}
 new MutationObserver(changes=>{
   if(!changes.some(change=>change.target.closest?.('.chat-turn-content'))) return;
-  if(pending) return;
-  pending=true; queueMicrotask(()=>{pending=false;refreshChatTurns();});
+  scheduleChatTurnsRefresh();
 }).observe(bThread,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-message-body','data-chat-kind','data-chat-ok','data-attention']});
 document.addEventListener('alongside:locale',refreshChatTurns);

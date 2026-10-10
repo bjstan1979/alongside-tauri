@@ -2009,9 +2009,12 @@
     turns.forEach((turn, index) => {
       const loaded = records.get(turn.dataset.groupKey) || [];
       const content = turn.querySelector(".chat-turn-content");
-      const original = [...content.querySelectorAll("[data-message-body]")].map((n) => n.dataset.messageBody);
-      const extra = [...content.querySelectorAll("[data-chat-search-text]")].map((n) => n.dataset.chatSearchText);
-      const searchable = [...original, ...extra, ...loaded.map((r) => r.text), content.textContent].join("\n");
+      let searchable = "";
+      if (needle) {
+        const original = [...content.querySelectorAll("[data-message-body]")].map((n) => n.dataset.messageBody);
+        const extra = [...content.querySelectorAll("[data-chat-search-text]")].map((n) => n.dataset.chatSearchText);
+        searchable = [...original, ...extra, ...loaded.map((r) => r.text), content.textContent].join("\n");
+      }
       const match = !!needle && searchable.toLocaleLowerCase().includes(needle);
       let snippet = turn.querySelector(":scope > .chat-search-snippet");
       const visibleHits = needle ? renderedHits(turn, needle) : [];
@@ -2114,7 +2117,7 @@
         turn.dataset.dateLabel = node.dataset.sentAt && Number.isFinite(Date.parse(node.dataset.sentAt)) ? eastEight.format(new Date(node.dataset.sentAt)).split(" ")[0] + " UTC+8" : (node.dataset.recordedAt?.slice(0, 10) || t("\u65E5\u671F\u672A\u77E5")) + " \xB7 " + t("\u65E7\u8BB0\u5F55\u65F6\u95F4\uFF08\u65F6\u533A\u672A\u77E5\uFF09");
       }
     }
-    refreshChatTurns();
+    scheduleChatTurnsRefresh();
   }
   function compactToolRecord(box) {
     if (box.querySelector(".err") || box.querySelector(".tool-record")) return;
@@ -2124,7 +2127,22 @@
     for (const child of [...box.children]) details.append(child);
     box.append(details);
   }
-  var storageKey, preferences, records, scope, all, sequence, query, hits, selectedHit, lastNeedle, eastEight, pending;
+  function scheduleChatTurnsRefresh() {
+    if (refreshPending) return;
+    const since = performance.now() - refreshLast;
+    if (since >= REFRESH_MIN_MS) {
+      refreshLast = performance.now();
+      refreshChatTurns();
+      return;
+    }
+    refreshPending = true;
+    setTimeout(() => {
+      refreshPending = false;
+      refreshLast = performance.now();
+      refreshChatTurns();
+    }, REFRESH_MIN_MS - since);
+  }
+  var storageKey, preferences, records, scope, all, sequence, query, hits, selectedHit, lastNeedle, eastEight, refreshPending, refreshLast, REFRESH_MIN_MS;
   var init_chat_turns = __esm({
     "src/host/chat-turns.js"() {
       init_dom();
@@ -2157,15 +2175,12 @@
         minute: "2-digit",
         hourCycle: "h23"
       });
-      pending = false;
+      refreshPending = false;
+      refreshLast = 0;
+      REFRESH_MIN_MS = 400;
       new MutationObserver((changes) => {
         if (!changes.some((change) => change.target.closest?.(".chat-turn-content"))) return;
-        if (pending) return;
-        pending = true;
-        queueMicrotask(() => {
-          pending = false;
-          refreshChatTurns();
-        });
+        scheduleChatTurnsRefresh();
       }).observe(bThread, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "data-message-body", "data-chat-kind", "data-chat-ok", "data-attention"] });
       document.addEventListener("alongside:locale", refreshChatTurns);
     }
@@ -2367,7 +2382,7 @@
       renderIdentity();
     }
     if (writing) return profile;
-    if (pending2?.who === who) return pending2.promise;
+    if (pending?.who === who) return pending.promise;
     if (ready && !refresh4) return profile;
     const seq = ++serial;
     const promise = (async () => {
@@ -2397,11 +2412,11 @@
       renderIdentity();
       return profile;
     })();
-    pending2 = { who, promise };
+    pending = { who, promise };
     try {
       return await promise;
     } finally {
-      if (pending2?.promise === promise) pending2 = null;
+      if (pending?.promise === promise) pending = null;
     }
   }
   async function saveIdentity(name50, persona) {
@@ -2431,7 +2446,7 @@
       writing = false;
     }
   }
-  var profile, owner2, ready, serial, pending2, writing, token, fileKey, current, companionName, companionLabel;
+  var profile, owner2, ready, serial, pending, writing, token, fileKey, current, companionName, companionLabel;
   var init_identity = __esm({
     "src/host/identity.js"() {
       init_bridge();
@@ -2442,7 +2457,7 @@
       owner2 = null;
       ready = false;
       serial = 0;
-      pending2 = null;
+      pending = null;
       writing = false;
       token = () => (bridgeAvailable() ? bridgeToken() : "file:") + "@" + (state.bookshelfUid || state.noteUid || "draft");
       fileKey = () => "alongside.companion.file." + (state.noteUid || "draft");
@@ -2706,7 +2721,7 @@
   async function loadPreferences() {
     const token2 = bridgeToken();
     if (owner3 === token2) return;
-    if (pending3?.token === token2) return pending3.promise;
+    if (pending2?.token === token2) return pending2.promise;
     const promise = (async () => {
       let data = await request();
       if (token2 !== bridgeToken()) throw Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
@@ -2746,11 +2761,11 @@
       }
       announce();
     })();
-    pending3 = { token: token2, promise };
+    pending2 = { token: token2, promise };
     try {
       await promise;
     } finally {
-      if (pending3?.promise === promise) pending3 = null;
+      if (pending2?.promise === promise) pending2 = null;
     }
   }
   function savePreference(key, value) {
@@ -2792,7 +2807,7 @@
     savePreference(key, value).catch(() => {
     });
   }
-  var defaults, legacyKeys, values, owner3, pending3, queue, latest, sequence2;
+  var defaults, legacyKeys, values, owner3, pending2, queue, latest, sequence2;
   var init_preferences = __esm({
     "src/host/preferences.js"() {
       init_bridge();
@@ -2801,7 +2816,7 @@
       legacyKeys = { theme: "alongside.theme", fontsize: "alongside.fontsize", focus: "alongside.focus", review: "alongside.review", epubMode: "alongside.epub.mode", materialsOpen: "alongside.materials.open", materialsWidth: "alongside.materials.width", bubblePos: "alongside.bubblePos" };
       values = { ...defaults };
       owner3 = null;
-      pending3 = null;
+      pending2 = null;
       queue = Promise.resolve();
       latest = /* @__PURE__ */ new Map();
       sequence2 = 0;
@@ -8969,8 +8984,9 @@
       body2.className = "chat-markdown";
       message.replaceChildren(body2);
     }
-    message.dataset.messageBody = String(text2 ?? "");
-    const source2 = String(text2 ?? "");
+    const bodyText = String(text2 ?? "");
+    if (message.dataset.messageBody !== bodyText) message.dataset.messageBody = bodyText;
+    const source2 = bodyText;
     body2.innerHTML = stopped && source2.endsWith(CHAT_STOPPED_SUFFIX) ? renderChatMarkdown(source2.slice(0, -CHAT_STOPPED_SUFFIX.length)) + '<p class="chat-stopped">' + CHAT_STOPPED_NOTICE + "</p>" : renderChatMarkdown(source2);
   }
   function chatStream(message, afterRender) {
@@ -8980,21 +8996,21 @@
         if (disposed) return;
         latest2 = text2;
         if (frame !== null) return;
-        frame = requestAnimationFrame(() => {
+        frame = setTimeout(() => {
           frame = null;
           if (!message.isConnected) return;
           setChatBody(message, latest2);
           afterRender?.();
-        });
+        }, STREAM_FRAME_MS);
       },
       dispose() {
         disposed = true;
-        if (frame !== null) cancelAnimationFrame(frame);
+        if (frame !== null) clearTimeout(frame);
         frame = null;
       }
     };
   }
-  var import_alongside_history, md, escape2, defaultValidate, CHAT_STOPPED_NOTICE, CHAT_STOPPED_SUFFIX;
+  var import_alongside_history, md, escape2, defaultValidate, CHAT_STOPPED_NOTICE, CHAT_STOPPED_SUFFIX, STREAM_FRAME_MS;
   var init_chat_markdown = __esm({
     "src/host/chat-markdown.js"() {
       import_alongside_history = __toESM(require_alongside_history());
@@ -9035,6 +9051,7 @@
       });
       CHAT_STOPPED_NOTICE = "\u5DF2\u505C\u6B62";
       CHAT_STOPPED_SUFFIX = "\n\n" + CHAT_STOPPED_NOTICE;
+      STREAM_FRAME_MS = 150;
     }
   });
 
@@ -9056,7 +9073,7 @@
   }
   async function loadModelConfig({ refresh: refresh4 = false } = {}) {
     const token2 = bridgeToken();
-    if (pending4?.token === token2) return pending4.promise;
+    if (pending3?.token === token2) return pending3.promise;
     if (!refresh4 && loadedToken === token2) return cfg();
     const promise = (async () => {
       let data = await requestConfig();
@@ -9086,11 +9103,11 @@
       }
       return cfg();
     })();
-    pending4 = { token: token2, promise };
+    pending3 = { token: token2, promise };
     try {
       return await promise;
     } finally {
-      if (pending4?.promise === promise) pending4 = null;
+      if (pending3?.promise === promise) pending3 = null;
     }
   }
   async function saveModelConfig(config2) {
@@ -9155,14 +9172,14 @@
     flush();
     return out;
   }
-  var current2, loadedToken, version, pending4;
+  var current2, loadedToken, version, pending3;
   var init_model_config = __esm({
     "src/host/model-config.js"() {
       init_bridge();
       current2 = {};
       loadedToken = null;
       version = 0;
-      pending4 = null;
+      pending3 = null;
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get saveModelConfig() {
           return saveModelConfig;
@@ -10284,18 +10301,18 @@
     const re = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
     const refs = [];
     let total = 0, n = 0, m;
-    const pending7 = [];
+    const pending6 = [];
     while (m = re.exec(text2)) {
-      if (pending7.length >= MD_IMAGE_LIMITS.count) break;
-      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (pending7.length + 1);
+      if (pending6.length >= MD_IMAGE_LIMITS.count) break;
+      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (pending6.length + 1);
       let src = m[2];
       try {
         src = decodeURIComponent(src);
       } catch {
       }
-      pending7.push({ full: m[0], alt, src });
+      pending6.push({ full: m[0], alt, src });
     }
-    for (const p of pending7) {
+    for (const p of pending6) {
       let zipPath = null;
       if (total < MD_IMAGE_LIMITS.total) {
         if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(p.src)) {
@@ -20680,9 +20697,9 @@
     if (!before) box.replaceChildren();
     if (!d.records.length && !before) box.append(el("p", "materials-help", t("\u8FD8\u6CA1\u6709\u6267\u884C\u8BB0\u5F55\u3002\u542F\u7528\u5DE5\u5177\u540E\uFF0C\u53EF\u4EE5\u8BA9\u966A\u4F34\u8005\u8BD5\u7740\u4F7F\u7528\u5B83\u3002")));
     if (pendingBox) {
-      const pending7 = d.records.filter((r) => r.status === "pending");
-      if (pending7.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
-      for (const r of pending7) {
+      const pending6 = d.records.filter((r) => r.status === "pending");
+      if (pending6.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
+      for (const r of pending6) {
         const card = runCard(r, uid, current5);
         card.open = true;
         pendingBox.append(card);
@@ -21086,7 +21103,7 @@ registerProcessor('pcm-collector', PcmCollector);
         "use strict";
         const types = /* @__PURE__ */ new Set(["paragraph", "heading", "bulletListItem", "numberedListItem", "checkListItem", "toggleListItem", "quote", "codeBlock", "table", "image", "video", "audio", "file", "divider", "diagram", "mindmap"]);
         const plain = (x) => x && typeof x === "object" && !Array.isArray(x);
-        function document2(value) {
+        function validated(value) {
           if (value == null) return null;
           const fail = () => {
             throw new Error("Invalid or unsupported Alongside document");
@@ -21144,13 +21161,19 @@ registerProcessor('pcm-collector', PcmCollector);
             }
           }
           blocks(d.blocks, 0);
+          return d;
+        }
+        function document2(value) {
+          const d = validated(value);
+          if (d == null || typeof value === "string") return d;
           return JSON.parse(JSON.stringify(d));
         }
         function encode6(value) {
-          const d = document2(value);
+          const d = validated(value);
           return d == null ? null : JSON.stringify(d);
         }
         function equal(a, b) {
+          if (a === b) return true;
           const sorted = (x) => Array.isArray(x) ? x.map(sorted) : plain(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : x;
           return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
         }
@@ -21496,6 +21519,24 @@ ${md2}
       function wireMessages2(messages) {
         return messages.map(({ _context, _contextVersion, ...m }) => m);
       }
+      var wireMemo = /* @__PURE__ */ new WeakMap();
+      function wireEstimate(m) {
+        if (!m || typeof m !== "object" || m.role === "system") return estimate(wireMessages2([m])[0]);
+        const v = m._contextVersion ?? 0, hit = wireMemo.get(m);
+        if (hit && hit.v === v) return hit.n;
+        const n = estimate(wireMessages2([m])[0]);
+        wireMemo.set(m, { v, n });
+        return n;
+      }
+      var arrayMemo = /* @__PURE__ */ new WeakMap();
+      function estimateOnce(value) {
+        if (!value || typeof value !== "object") return estimate(value);
+        const hit = arrayMemo.get(value);
+        if (hit !== void 0) return hit;
+        const n = estimate(value);
+        arrayMemo.set(value, n);
+        return n;
+      }
       function budget(maxOutput = 16384, window2 = WINDOW) {
         const w = Math.max(Number(window2) || WINDOW, MARGIN + (Number(maxOutput) || 16384) + 1024);
         return w - MARGIN - Math.max(512, Math.min(w, Number(maxOutput) || 16384));
@@ -21520,7 +21561,7 @@ ${md2}
         const r = Number.isFinite(Number(ratio)) && Number(ratio) >= 0.5 && Number(ratio) <= 0.95 ? Number(ratio) : 0.9;
         const cap = Number.isFinite(Number(budget_)) && Number(budget_) >= 2e4 && Number(budget_) <= 5e5 ? Number(budget_) : 1e5;
         const units = groups2(messages), users = messages.map((m, i) => m.role === "user" && !m._context ? i : -1).filter((i) => i >= 0);
-        const limit2 = budget(maxOutput, window2), pressure = estimate(wireMessages2(messages)) + estimate(tools) > limit2 * r;
+        const limit2 = budget(maxOutput, window2), pressure = messages.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools) > limit2 * r;
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
         const countPressure = messages.length > softMessages;
         if (!pressure && !countPressure) return null;
@@ -21544,7 +21585,7 @@ ${md2}
           if (g) selected.push(...g);
         }
         if (!selected.length) {
-          if (estimate(wireMessages2(messages)) + estimate(tools) > limit2) throw Object.assign(new Error("\u5F53\u524D\u95EE\u9898\u3001\u6700\u8FD1\u539F\u6587\u6216\u5DE5\u5177\u5B9A\u4E49\u8D85\u8FC7\u4E0A\u4E0B\u6587\u9884\u7B97\uFF0C\u8BF7\u7F29\u5C0F\u672C\u6B21\u8BFB\u53D6\u8303\u56F4\u3002\u539F\u59CB\u8D44\u6599\u672A\u5220\u9664\u3002"), { status: 413 });
+          if (messages.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools) > limit2) throw Object.assign(new Error("\u5F53\u524D\u95EE\u9898\u3001\u6700\u8FD1\u539F\u6587\u6216\u5DE5\u5177\u5B9A\u4E49\u8D85\u8FC7\u4E0A\u4E0B\u6587\u9884\u7B97\uFF0C\u8BF7\u7F29\u5C0F\u672C\u6B21\u8BFB\u53D6\u8303\u56F4\u3002\u539F\u59CB\u8D44\u6599\u672A\u5220\u9664\u3002"), { status: 413 });
           if (countPressure) throw Object.assign(new Error("\u5BF9\u8BDD\u6D88\u606F\u6570\u5DF2\u8D85\u8FC7\u6574\u7406\u9608\u503C\uFF08" + softMessages + "\u6761\uFF09\uFF0C\u4E14\u8FD1\u671F\u8F6E\u6B21\u4E4B\u5916\u6CA1\u6709\u53EF\u6574\u7406\u7684\u65E9\u671F\u8BB0\u5F55\uFF1B\u8BF7\u7FFB\u7BC7\u65B0\u5F00\u4E00\u8F6E\u8BA8\u8BBA\u540E\u7EE7\u7EED\u3002\u539F\u59CB\u8BB0\u5F55\u672A\u5220\u9664\u3002"), { status: 413 });
           return null;
         }
@@ -21820,9 +21861,9 @@ ${md2}
   });
 
   // src/host/tool-budget.js
-  function toolBudgetReason(budget, pending7, now = Date.now()) {
+  function toolBudgetReason(budget, pending6, now = Date.now()) {
     if (budget.rounds >= TOOL_RUN_LIMITS.rounds) return "\u5DF2\u5B8C\u621032\u8F6E\u5DE5\u5177\u64CD\u4F5C";
-    if (budget.tools + pending7 > TOOL_RUN_LIMITS.tools) return "\u5DF2\u8FBE\u5230\u672C\u6BB5\u5DE5\u5177\u6570\u91CF\u9884\u7B97";
+    if (budget.tools + pending6 > TOOL_RUN_LIMITS.tools) return "\u5DF2\u8FBE\u5230\u672C\u6BB5\u5DE5\u5177\u6570\u91CF\u9884\u7B97";
     if (now - budget.startedAt >= TOOL_RUN_LIMITS.milliseconds) return "\u672C\u6BB5\u5DE5\u5177\u5904\u7406\u5DF2\u6301\u7EED20\u5206\u949F";
     return "";
   }
@@ -21944,7 +21985,7 @@ ${md2}
       const d = await request5("/commands?" + new URLSearchParams({ note_uid: uid }));
       if (!current5()) return;
       box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177")), el("p", "materials-help", t("\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002")));
-      const pending7 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history2 = el("div");
+      const pending6 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history2 = el("div");
       let items = d.config.tools.map((t2) => ({ ...t2 }));
       const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177"));
       save2.type = "submit";
@@ -22106,7 +22147,7 @@ ${md2}
           save2.disabled = false;
         }
       });
-      box.append(vault, pending7, form);
+      box.append(vault, pending6, form);
       for (const error2 of d.discovery_errors || []) box.append(el("p", "materials-help", error2));
       if (d.templates.length) {
         const templates = el("section", "skill-card");
@@ -22132,7 +22173,7 @@ ${md2}
       const historyDetails = el("details", "skill-history");
       historyDetails.append(el("summary", "", t("\u6267\u884C\u8BB0\u5F55")), history2);
       box.append(historyDetails);
-      await renderHistory(history2, uid, current5, "", void 0, pending7, "command");
+      await renderHistory(history2, uid, current5, "", void 0, pending6, "command");
     } catch (e) {
       if (current5()) box.replaceChildren(el("p", "materials-help", e.message));
     }
@@ -23918,10 +23959,15 @@ ${d.content || ""}` };
       const reader2 = res.body.getReader();
       const dec = new TextDecoder();
       let raw = "", inThink = false, visible2 = "", reasoning = "";
+      let reasoningFrame = null;
+      const flushReasoning = () => {
+        reasoningFrame = null;
+        options.onReasoning?.(reasoning);
+      };
       const think = (text2) => {
         if (typeof text2 !== "string" || !text2 || reasoning.length >= 64e3) return;
         reasoning = (reasoning + text2).slice(0, 64e3);
-        options.onReasoning?.(reasoning);
+        if (reasoningFrame === null) reasoningFrame = setTimeout(flushReasoning, 150);
       };
       const tailLen = (s, tag) => {
         for (let l = Math.min(tag.length - 1, s.length); l > 0; l--)
@@ -24051,6 +24097,11 @@ ${d.content || ""}` };
           buf2 = buf2.slice(nl + 1);
         }
       }
+      if (reasoningFrame !== null) {
+        clearTimeout(reasoningFrame);
+        reasoningFrame = null;
+        options.onReasoning?.(reasoning);
+      }
       dlogRes("stream", "chunks=" + sseChunks + " | \u89E3\u6790\u5931\u8D25=" + sseParseFails + " | finish=" + finishReason + " | visible=" + visible2.length + "\u5B57 | raw=" + raw.length + "\u5B57" + (toolCalls ? " | tool_calls=" + toolCalls.length : "") + (visible2.length === 0 ? " | \u53EF\u89C1\u5185\u5BB9\u4E3A\u7A7A! raw=" + JSON.stringify(raw.slice(0, 150)) : ""));
       if (import_alongside_web2.default.isContentBlocked(finishReason)) throw blockedError();
       if (toolCalls && toolCalls.length) {
@@ -24125,7 +24176,7 @@ ${d.content || ""}` };
   });
 
   // src/host/reasoning.js
-  function setReasoning(message, text2, { pending: pending7 = false } = {}) {
+  function setReasoning(message, text2, { pending: pending6 = false } = {}) {
     const truncated = typeof text2 === "string" && text2.length > 64e3;
     const value = typeof text2 === "string" ? text2.slice(0, 64e3) : "";
     message._reasoning = value;
@@ -24149,8 +24200,8 @@ ${d.content || ""}` };
         summary.textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : panel.dataset.pending === "true" ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
       });
     }
-    panel.dataset.pending = String(pending7);
-    panel.querySelector("summary").textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : pending7 ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
+    panel.dataset.pending = String(pending6);
+    panel.querySelector("summary").textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : pending6 ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
     panel.querySelector(".reasoning-text").textContent = value + (truncated ? "\n\uFF08\u601D\u8003\u5185\u5BB9\u8F83\u957F\uFF0C\u4EC5\u4FDD\u7559\u524D 64000 \u5B57\u7B26\uFF09" : "");
   }
   var init_reasoning = __esm({
@@ -30437,7 +30488,7 @@ ${d.content || ""}` };
   var readerSequence = 0;
   var listSignature = "";
   var statusNames = () => ({ queued: t("\u6392\u961F\u4E2D"), scheduled: t("\u5DF2\u5B89\u6392"), running: t("\u6267\u884C\u4E2D"), retrying: t("\u7B49\u5F85\u91CD\u8BD5"), awaiting_confirmation: t("\u7B49\u5F85\u786E\u8BA4"), paused: t("\u5DF2\u6682\u505C"), completed: t("\u5DF2\u5B8C\u6210"), failed: t("\u5931\u8D25"), cancelled: t("\u5DF2\u505C\u6B62"), interrupted: t("\u5DF2\u4E2D\u65AD"), missed: t("\u5DF2\u8DF3\u8FC7") });
-  var pending5 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
+  var pending4 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
   var date = (t2) => t2 ? new Date(t2).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   var identity5 = () => bridgeToken() + ":" + state.noteUid;
   var button2 = (text2, fn, cls = "") => {
@@ -30626,7 +30677,7 @@ ${d.content || ""}` };
     const box = $("#tasksList");
     box.replaceChildren();
     for (const t2 of tasks.filter((t3) => !t3.archived)) {
-      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy4 = histories.some((r) => pending5(r.status));
+      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy4 = histories.some((r) => pending4(r.status));
       const row = el("details", "task-item");
       row.dataset.taskId = t2.id;
       const taskSummary = el("summary");
@@ -30645,7 +30696,7 @@ ${d.content || ""}` };
       if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
       const actions = el("div", "task-actions");
       if (busy4) {
-        const active = histories.find((r) => pending5(r.status));
+        const active = histories.find((r) => pending4(r.status));
         actions.append(button2(active.status === "running" ? t("\u505C\u6B62") : t("\u53D6\u6D88\u5B89\u6392"), async () => {
           await request7("/cancel", { id: active.id });
           await refresh();
@@ -30914,7 +30965,7 @@ ${d.content || ""}` };
     meta.append(el("h4", "", t("\u6267\u884C\u8BF4\u660E")), el("p", "materials-help", (r.task.execution_mode === "wake" ? t("\u4E3B\u4F1A\u8BDD\u5524\u9192") + " \xB7 " : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005") + " \xB7 ") + t("\u6A21\u578B") + "\uFF1A" + r.task.model + (r.task.effort ? " \xB7 " + r.task.effort : "") + (r.snapshot ? " \xB7 " + t("\u7B14\u8BB0\u7248\u672C") + " " + r.snapshot.version : "")), el("p", "materials-help", (r.recoverable ? t("\u8FDB\u5EA6\u5DF2\u4FDD\u5B58") + " \xB7 " : "") + "\u6A21\u578B\u8BF7\u6C42 " + r.round_count + "/" + r.task.max_rounds + " \xB7 \u5DE5\u5177 " + r.tool_count + "/" + (r.task.max_tools || 16) + " \xB7 \u91CD\u8BD5 " + r.retry_count + " \xB7 \u5DF2\u8BB0\u5F55 " + Math.ceil(r.elapsed_ms / 1e3) + " \u79D2 / " + r.task.budget_ms / 6e4 + " \u5206\u949F"));
     if (r.error) meta.append(el("p", "task-error", r.error));
     box.append(meta);
-    if (pending5(r.status) || r.recoverable) box.append(button2(t("\u505C\u6B62\u4EFB\u52A1"), async () => {
+    if (pending4(r.status) || r.recoverable) box.append(button2(t("\u505C\u6B62\u4EFB\u52A1"), async () => {
       await request7("/cancel", { id: rid });
       runSignature = "";
       await updateRun(rid);
@@ -31681,7 +31732,7 @@ ${d.content || ""}` };
   var dialog2;
   var epoch = 0;
   var members = [];
-  var pending6 = null;
+  var pending5 = null;
   var busy3 = false;
   async function call2(path = "", body2) {
     let r;
@@ -31703,7 +31754,7 @@ ${d.content || ""}` };
   function reset() {
     epoch++;
     members = [];
-    pending6 = null;
+    pending5 = null;
     busy3 = false;
     clearSecret();
     $("#memberConfirm").hidden = true;
@@ -31735,7 +31786,7 @@ ${d.content || ""}` };
   async function refresh3() {
     const ticket = ++epoch;
     clearSecret();
-    pending6 = null;
+    pending5 = null;
     $("#memberConfirm").hidden = true;
     lock(true);
     status(t("\u6B63\u5728\u8BFB\u53D6\u6210\u5458\u2026"));
@@ -31774,13 +31825,13 @@ ${d.content || ""}` };
   function choose(m, action2) {
     if (busy3) return;
     clearSecret();
-    pending6 = null;
+    pending5 = null;
     $("#memberConfirm").hidden = true;
     if (action2 === "reveal") return perform(() => call2("/token", { member_id: m.member_id, version: m.version }), (d) => {
       secret(m.name, d.token);
       status(t("\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u4EE4\u724C\uFF0C\u4E0D\u8981\u53D1\u9001\u5230\u516C\u5F00\u5BF9\u8BDD\u6216\u622A\u56FE\u4E2D\u3002"));
     });
-    pending6 = { member: m, action: action2 };
+    pending5 = { member: m, action: action2 };
     $("#memberConfirmText").textContent = action2 === "disable" ? `\u505C\u7528 ${m.name}\uFF1F\u6B64\u4EE4\u724C\u5C06\u65E0\u6CD5\u53D1\u8D77\u65B0\u8BF7\u6C42\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4F1A\u4FDD\u7559\u3002\u5DF2\u5F00\u59CB\u7684\u8BF7\u6C42\u548C\u9884\u5148\u5B89\u6392\u7684\u4EFB\u52A1\u4E0D\u4F1A\u56E0\u6B64\u53D6\u6D88\u3002` : action2 === "enable" ? `\u91CD\u65B0\u542F\u7528 ${m.name}\uFF1F\u5C06\u53D1\u653E\u65B0\u4EE4\u724C\uFF0C\u4E4B\u524D\u7684\u4EE4\u724C\u4ECD\u7136\u5931\u6548\uFF0C\u539F\u6709\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4FDD\u7559\u3002` : `\u91CD\u7F6E ${m.name} \u7684\u4EE4\u724C\uFF1F\u65E7\u4EE4\u724C\u5C06\u7ACB\u5373\u65E0\u6CD5\u53D1\u8D77\u65B0\u8BF7\u6C42\uFF0C\u9700\u8981\u628A\u65B0\u4EE4\u724C\u4EA4\u7ED9\u6210\u5458\u3002\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4E0D\u53D8\uFF0C\u5DF2\u5F00\u59CB\u7684\u8BF7\u6C42\u548C\u5B89\u6392\u7684\u4EFB\u52A1\u4E0D\u53D7\u5F71\u54CD\u3002`;
     $("#memberConfirm").hidden = false;
     $("#memberCancel").focus();
@@ -31847,14 +31898,14 @@ ${d.content || ""}` };
       });
     };
     $("#memberCancel").onclick = () => {
-      pending6 = null;
+      pending5 = null;
       $("#memberConfirm").hidden = true;
     };
     $("#memberConfirmRun").onclick = () => {
-      if (!pending6) return;
-      const { member, action: action2 } = pending6;
+      if (!pending5) return;
+      const { member, action: action2 } = pending5;
       perform(() => call2("/manage", { member_id: member.member_id, version: member.version, action: action2 }), async (d, ticket) => {
-        pending6 = null;
+        pending5 = null;
         $("#memberConfirm").hidden = true;
         if (d.token) secret(member.name, d.token);
         status(action2 === "disable" ? t("\u5DF2\u505C\u7528\uFF0C\u6210\u5458\u6570\u636E\u4FDD\u7559\u3002") : t("\u65B0\u4EE4\u724C\u5DF2\u751F\u6210\uFF0C\u8BF7\u4EA4\u7ED9\u6210\u5458\u3002"));

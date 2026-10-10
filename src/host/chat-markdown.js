@@ -60,8 +60,9 @@ export function setChatBody(message, text, {stopped = false} = {}) {
     body.className = 'chat-markdown';
     message.replaceChildren(body);
   }
-  message.dataset.messageBody = String(text ?? '');
-  const source = String(text ?? '');
+  const bodyText = String(text ?? '');
+  if (message.dataset.messageBody !== bodyText) message.dataset.messageBody = bodyText;
+  const source = bodyText;
   // Keep the stop notice outside an unfinished code fence (including after reload).
   body.innerHTML = stopped && source.endsWith(CHAT_STOPPED_SUFFIX)
     ? renderChatMarkdown(source.slice(0, -CHAT_STOPPED_SUFFIX.length)) + '<p class="chat-stopped">' + CHAT_STOPPED_NOTICE + '</p>'
@@ -76,6 +77,9 @@ export const CHAT_STOPPED_SUFFIX = '\n\n' + CHAT_STOPPED_NOTICE;
 
 // Coalesce network chunks into one paint. Dispose before final metadata or a stopped
 // message is installed so an old frame cannot overwrite the completed reply.
+// 150ms 合帧而非逐 rAF：markdown 重解析+innerHTML 重建成本随累计文本增长，
+// 60fps 全量重排是流式卡顿主因；终态由 generation.js 的 dispose+setChatBody 兑现。
+const STREAM_FRAME_MS = 150;
 export function chatStream(message, afterRender) {
   let frame = null, latest = '', disposed = false;
   return {
@@ -83,13 +87,13 @@ export function chatStream(message, afterRender) {
       if (disposed) return; // dispose 后不得再武装帧，否则迟到分块会覆盖已完成的回复
       latest = text;
       if (frame !== null) return;
-      frame = requestAnimationFrame(() => {
+      frame = setTimeout(() => {
         frame = null;
         if (!message.isConnected) return;
         setChatBody(message, latest);
         afterRender?.();
-      });
+      }, STREAM_FRAME_MS);
     },
-    dispose() { disposed = true; if (frame !== null) cancelAnimationFrame(frame); frame = null; },
+    dispose() { disposed = true; if (frame !== null) clearTimeout(frame); frame = null; },
   };
 }

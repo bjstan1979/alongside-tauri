@@ -356,7 +356,10 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
       });
       throw e;
     }
-    return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, bookshelf_uid:existing.bookshelf_uid, icon:existing.icon, session:existing.session, version:existing.version + 1, pages:pages.list(db.prepare('SELECT * FROM notes WHERE id=? AND user=?').get(existing.id,USER)), updated:true });
+    return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, bookshelf_uid:existing.bookshelf_uid, icon:existing.icon, session:existing.session, version:existing.version + 1,
+      // list() 只读 user/note_uid/title/words；本事务内可能变化的仅首页 title/words（pages.write），
+      // 用请求值补齐即可，免为四字段重读整行大 blob。
+      pages:pages.list(pageId==='page-1'?{...existing,title,words}:existing), updated:true });
   }
   if(requestedUid && db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(requestedUid))
     return json(res, 409, { error:"note_uid already exists" });
@@ -483,9 +486,10 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
   if(!b.page_id&&pages.list(note).length>1)return json(res,409,{error:'分页修订需要page_id'});
   const source = b.source_message_id == null ? null : db.prepare("SELECT id, session, turn_id FROM messages WHERE id=? AND user=? AND role='assistant' AND text!=''").get(Number(b.source_message_id), USER);
   if(b.source_message_id != null && (!source || b.origin !== "user")) return json(res, 400, {error:"无效的收录来源"});
-  /* 去重：与该笔记最新修订内容一致则跳过（系统替换/空转/未产生实际变更） */
+  /* 去重：与该笔记最新修订内容一致则跳过（系统替换/空转/未产生实际变更）。
+     字符串相同则文档必相同，免两次 JSON.parse + 两次排序序列化（无改动自动保存的常规路径）。 */
   const last = db.prepare("SELECT seq, content_md, content_json FROM note_revisions WHERE note_uid=? AND user=? AND page_id=? ORDER BY seq DESC LIMIT 1").get(String(b.note_uid), USER,pageId);
-  if(last && last.content_md === b.content_md && DocumentCodec.equal(last.content_json && JSON.parse(last.content_json), contentJson && JSON.parse(contentJson)))
+  if(last && last.content_md === b.content_md && (last.content_json === contentJson || DocumentCodec.equal(last.content_json && JSON.parse(last.content_json), contentJson && JSON.parse(contentJson))))
     return json(res, 200, { ok: true, skipped: true, seq: last.seq, revision_seq: db.prepare('SELECT max(seq) seq FROM note_revisions WHERE user=? AND note_uid=?').get(USER,String(b.note_uid)).seq });
   /* 块级绑定：{改:[{id,type,before,after}],增:[{id,type,after}],删:[{id,type,before}]}；
      全量替换（system 代际切换）无意义传 null */

@@ -187,9 +187,14 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let raw = "", inThink = false, visible = "", reasoning = "";
+  /* reasoning 与正文同频合帧：每个 SSE delta 都全量 textContent 赋值（≤64KB）
+     在深思考模型下每秒几十次，是流式主线程的另一热点；150ms 合帧，返回前冲刷。 */
+  let reasoningFrame=null;
+  const flushReasoning=()=>{reasoningFrame=null;options.onReasoning?.(reasoning);};
   const think = text => {
     if(typeof text!=='string'||!text||reasoning.length>=64000)return;
-    reasoning=(reasoning+text).slice(0,64000);options.onReasoning?.(reasoning);
+    reasoning=(reasoning+text).slice(0,64000);
+    if(reasoningFrame===null)reasoningFrame=setTimeout(flushReasoning,150);
   };
   const tailLen = (s, tag) => {
     for(let l = Math.min(tag.length - 1, s.length); l > 0; l--)
@@ -279,6 +284,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       buf2 = buf2.slice(nl + 1);
     }
   }
+  if(reasoningFrame!==null){clearTimeout(reasoningFrame);reasoningFrame=null;options.onReasoning?.(reasoning);}
   dlogRes("stream", "chunks=" + sseChunks + " | 解析失败=" + sseParseFails +
     " | finish=" + finishReason + " | visible=" + visible.length + "字 | raw=" + raw.length + "字" +
     (toolCalls ? " | tool_calls=" + toolCalls.length : "") +

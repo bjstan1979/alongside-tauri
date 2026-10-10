@@ -22,6 +22,28 @@ function estimate(value){
   return Math.ceil(ascii/3)+other*2;
 }
 function wireMessages(messages){return messages.map(({_context,_contextVersion,...m})=>m);}
+/* estimate 的按消息记忆：同一轮内 reduce/plan/压缩多轮反复估算同一批稳定消息对象时
+   直接命中（1M 窗口 ≈ 3MB 文本的逐字符估算每轮重复 2-4 次，是长会话变慢主因之一）。
+   _contextVersion 变化（撤回/归档代际）自动失效；system 消息不记（sysPrompt 会被
+   原地刷新，缓存会变陈旧），每文直算。WeakMap 不阻止回收、不泄漏。 */
+const wireMemo=new WeakMap();
+function wireEstimate(m){
+  if(!m||typeof m!=='object'||m.role==='system')return estimate(wireMessages([m])[0]);
+  const v=m._contextVersion??0,hit=wireMemo.get(m);
+  if(hit&&hit.v===v)return hit.n;
+  const n=estimate(wireMessages([m])[0]);
+  wireMemo.set(m,{v,n});
+  return n;
+}
+const arrayMemo=new WeakMap();
+function estimateOnce(value){
+  if(!value||typeof value!=='object')return estimate(value);
+  const hit=arrayMemo.get(value);
+  if(hit!==undefined)return hit;
+  const n=estimate(value);
+  arrayMemo.set(value,n);
+  return n;
+}
 /* OCR：窗口必须容得下 MARGIN+maxOutput 的压缩预算，否则 limit≤0 → 每轮必压缩、
    聊天不可用（旧桥端 floor=32000 连 MARGIN 都不够）。取下限时同步抬高窗口假设，
    保证预算恒为正：估算口径本就保守，宁可多留余量也不能把会话锁死。 */
@@ -46,7 +68,7 @@ function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ra
   const r=Number.isFinite(Number(ratio))&&Number(ratio)>=0.5&&Number(ratio)<=0.95?Number(ratio):0.9;
   const cap=Number.isFinite(Number(budget_))&&Number(budget_)>=20000&&Number(budget_)<=500000?Number(budget_):100000;
   const units=groups(messages),users=messages.map((m,i)=>m.role==='user'&&!m._context?i:-1).filter(i=>i>=0);
-  const limit=budget(maxOutput,window),pressure=estimate(wireMessages(messages))+estimate(tools)>limit*r;
+  const limit=budget(maxOutput,window),pressure=messages.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools)>limit*r;
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
   const countPressure=messages.length>softMessages;
   if(!pressure&&!countPressure)return null;
@@ -68,7 +90,7 @@ function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ra
   // A single oversize old tool group can be summarized in textual chunks while
   // the archive retains the entire protocol group. Never split the live protocol.
   if(!selected.length&&(pressure||countPressure)){const g=units.find(g=>messages[g[0]].tool_calls?.length&&g[0]!==latestTool);if(g)selected.push(...g);}
-  if(!selected.length){if(estimate(wireMessages(messages))+estimate(tools)>limit)throw Object.assign(new Error('当前问题、最近原文或工具定义超过上下文预算，请缩小本次读取范围。原始资料未删除。'),{status:413});
+  if(!selected.length){if(messages.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools)>limit)throw Object.assign(new Error('当前问题、最近原文或工具定义超过上下文预算，请缩小本次读取范围。原始资料未删除。'),{status:413});
     if(countPressure)throw Object.assign(new Error('对话消息数已超过整理阈值（'+softMessages+'条），且近期轮次之外没有可整理的早期记录；请翻篇新开一轮讨论后继续。原始记录未删除。'),{status:413});
     return null;}
   // Existing segment memories are immutable: never summarize a summary again.

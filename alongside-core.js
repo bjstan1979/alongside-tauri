@@ -7,7 +7,7 @@
   'use strict';
   const types = new Set(['paragraph','heading','bulletListItem','numberedListItem','checkListItem','toggleListItem','quote','codeBlock','table','image','video','audio','file','divider','diagram','mindmap']);
   const plain = x => x && typeof x === 'object' && !Array.isArray(x);
-  function document(value){
+  function validated(value){
     if(value == null) return null; // Only absent JSON permits legacy Markdown import.
     const fail = () => { throw new Error('Invalid or unsupported Alongside document'); };
     let d;
@@ -60,10 +60,19 @@
       }
     }
     blocks(d.blocks, 0);
+    return d;
+  }
+  /* 深拷贝只在调用方可能拿到活对象时需要：字符串输入经 JSON.parse 已是独立副本，
+     直接返回省去一次全文档克隆；对象输入（浏览器编辑器传入的实时文档）仍做快照，
+     调用方与编辑器永不共享可变引用。服务端全部调用点是 DB 字符串，即热路径免克隆。 */
+  function document(value){
+    const d = validated(value);
+    if(d == null || typeof value === 'string') return d;
     return JSON.parse(JSON.stringify(d)); // snapshot; never retain mutable editor objects
   }
-  function encode(value){ const d = document(value); return d == null ? null : JSON.stringify(d); }
+  function encode(value){ const d = validated(value); return d == null ? null : JSON.stringify(d); }
   function equal(a, b){
+    if(a === b) return true;
     const sorted = x => Array.isArray(x) ? x.map(sorted) : plain(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sorted(x[k])])) : x;
     return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
   }

@@ -128,6 +128,20 @@ function toVec(blob,dim){
   if(!blob||!dim)return null;
   try{return new Float32Array(blob.buffer.slice(blob.byteOffset,blob.byteOffset+dim*4));}catch{return null;}
 }
+const normOf=v=>{let s=0;for(let i=0;i<v.length;i++)s+=v[i]*v[i];return Math.sqrt(s)||0;};
+/* ---- 检索缓存：向量解码与范数一次性物化，检索只做点积；文本/标题按 top-K 回查。
+     指纹（count + max(rowid)）在每次检索前自校验：任何写入（本进程索引、恢复导入、
+     外部进程）都会使指纹变化而自动重建，无需显式失效钩子。 ---- */
+function vectorCache(loadRows,fingerprint){
+  let cached=null;
+  return user=>{
+    const fp=fingerprint(user),key=fp.c+'/'+fp.m;
+    if(cached&&cached.key===key)return cached.rows;
+    const rows=loadRows(user);
+    cached={key,rows};
+    return rows;
+  };
+}
 /* ---- 嵌入客户端：批量、重试、4xx（非 429）不重试 ---- */
 async function embedTexts(cfg,http,texts){
   const out=[];
@@ -263,26 +277,51 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     }finally{refIndexing=false;}
     return {indexed,failed};
   }
+  /* 检索缓存实例：缓存行不含 text/标题（按 top-K 回查），笔记存在性用 live 集合每次
+     查询时新鲜校验——笔记删除/改名即时反映，与旧 JOIN 语义一致。 */
+  const noteVecCache=vectorCache(
+    user=>db.prepare('SELECT note_uid,page_id,block_id,ord,vec,dim FROM note_embed_chunks WHERE user=?').all(user)
+      .map(r=>{const v=toVec(r.vec,r.dim);return {note_uid:r.note_uid,page_id:r.page_id,block_id:r.block_id,ord:r.ord,dim:r.dim,vec:v,norm:v?normOf(v):0};})
+      .filter(r=>r.vec),
+    user=>db.prepare('SELECT count(*) c,coalesce(max(rowid),0) m FROM note_embed_chunks WHERE user=?').get(user));
+  const refVecCache=vectorCache(
+    user=>db.prepare('SELECT reference_id,chapter,block,ord,vec,dim FROM ref_embed_chunks WHERE user=?').all(user)
+      .map(r=>{const v=toVec(r.vec,r.dim);return {reference_id:r.reference_id,chapter:r.chapter,block:r.block,ord:r.ord,dim:r.dim,vec:v,norm:v?normOf(v):0};})
+      .filter(r=>r.vec),
+    user=>db.prepare('SELECT count(*) c,coalesce(max(rowid),0) m FROM ref_embed_chunks WHERE user=?').get(user));
+  const bestScore=(vecs,qn,r)=>{
+    /* 维度不匹配的行直接跳过：换模型后新旧维度混存期间，截断会算出
+       静默错误的相似度并可混过 MIN_SCORE 污染结果 */
+    let score=0;
+    for(let qi=0;qi<vecs.length;qi++){
+      const q=vecs[qi];
+      if(q.length!==r.dim||!qn[qi]||!r.norm)continue;
+      let dot=0;const v=r.vec;
+      for(let i=0;i<q.length;i++)dot+=q[i]*v[i];
+      const s=dot/(qn[qi]*r.norm);
+      if(s>score)score=s;
+    }
+    return score;
+  };
   /* 参考资料语义检索：同一书架 scope（与 /search 的字面范围一致），返回 /search
      兼容形状（id/title/chapter/chapterTitle/block/text + score），调用方零改造。 */
   function searchRefChunks(user,vecs,{bookshelfUid='',limit=8}={}){
     if(!vecs.length)return [];
-    const rows=db.prepare(`SELECT c.reference_id,c.chapter,c.block,c.text,c.vec,c.dim,
-        a.name AS ref_name
-      FROM ref_embed_chunks c
-      JOIN reference_assets a ON a.user=c.user AND a.id=c.reference_id
-      WHERE c.user=? AND EXISTS(SELECT 1 FROM note_references nr
-        WHERE nr.user=c.user AND nr.reference_id=c.reference_id AND nr.shared=1 AND nr.bookshelf_uid<>''
-        ${bookshelfUid?"AND nr.bookshelf_uid=?":''})`).all(...(bookshelfUid?[user,bookshelfUid]:[user]));
-    const scored=[];
+    const scope=new Set(db.prepare(`SELECT DISTINCT nr.reference_id FROM note_references nr
+      WHERE nr.user=? AND nr.shared=1 AND nr.bookshelf_uid<>'' ${bookshelfUid?'AND nr.bookshelf_uid=?':''}`)
+      .all(...(bookshelfUid?[user,bookshelfUid]:[user])).map(r=>r.reference_id));
+    const rows=refVecCache(user),qn=vecs.map(normOf),scored=[];
     for(const r of rows){
-      const v=toVec(r.vec,r.dim);if(!v)continue;
-      let score=0;for(const q of vecs){if(q.length!==v.length)continue;const s=cosine(q,v);if(s>score)score=s;}
-      if(score>=MIN_SCORE)scored.push({id:r.reference_id,title:r.ref_name||'',chapter:r.chapter,
-        chapterTitle:'',block:r.block,text:String(r.text||'').slice(0,300),score:Number(score.toFixed(4))});
+      if(!scope.has(r.reference_id))continue;
+      const score=bestScore(vecs,qn,r);
+      if(score>=MIN_SCORE)scored.push({reference_id:r.reference_id,chapter:r.chapter,block:r.block,ord:r.ord,score});
     }
     scored.sort((a,b)=>b.score-a.score);
-    return scored.slice(0,limit);
+    return scored.slice(0,limit).map(hit=>{
+      const row=db.prepare('SELECT c.text,a.name AS ref_name FROM ref_embed_chunks c JOIN reference_assets a ON a.user=c.user AND a.id=c.reference_id WHERE c.user=? AND c.reference_id=? AND c.chapter=? AND c.block=? AND c.ord=?').get(user,hit.reference_id,hit.chapter,hit.block,hit.ord);
+      return row?{id:hit.reference_id,title:row.ref_name||'',chapter:hit.chapter,
+        chapterTitle:'',block:hit.block,text:String(row.text||'').slice(0,300),score:Number(hit.score.toFixed(4))}:null;
+    }).filter(Boolean);
   }
   /* 给 /search 的回落入口：字面 0 命中时调用。安静降级（失败回空），并顺手
      触发小步索引让未索引资料逐步就绪。 */
@@ -370,36 +409,37 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     }finally{indexing=false;}
     return {indexed,failed};
   }
-  /* 向量检索：一次载入用户全部片段（本地个人库量级），得分=对查询向量组的最大余弦。 */
+  /* 向量检索：载入用户全部片段的解码缓存（本地个人库量级），得分=对查询向量组的最大余弦。 */
   function searchChunks(user,vecs,{noteUid='',excludeNoteUid='',excludeKeys=[],limit=8}={}){
     if(!vecs.length)return [];
-    const rows=db.prepare(`SELECT c.note_uid,c.page_id,c.block_id,c.text,c.vec,c.dim,
-        n.title AS note_title,p.title AS page_title,p.position AS page_position
-      FROM note_embed_chunks c JOIN notes n ON n.user=c.user AND n.note_uid=c.note_uid
-      LEFT JOIN note_pages p ON p.user=c.user AND p.note_uid=c.note_uid AND p.page_id=c.page_id
-      WHERE c.user=?`).all(user);
+    const live=new Set(db.prepare('SELECT note_uid FROM notes WHERE user=?').all(user).map(r=>r.note_uid));
+    const rows=noteVecCache(user),qn=vecs.map(normOf);
     const exclude=new Set(excludeKeys.map(k=>k.page_id+'|'+k.block_id));
     const scored=[];
     for(const r of rows){
+      if(!live.has(r.note_uid))continue;
       if(noteUid&&r.note_uid!==noteUid)continue;
       if(excludeNoteUid&&r.note_uid===excludeNoteUid)continue;
       if(exclude.has(r.page_id+'|'+r.block_id))continue;
-      const v=toVec(r.vec,r.dim);if(!v)continue;
-      /* 维度不匹配的行直接跳过：换模型后新旧维度混存期间，min-length 截断会算出
-         静默错误的相似度并可混过 MIN_SCORE 污染结果 */
-      let score=0;for(const q of vecs){if(q.length!==v.length)continue;const s=cosine(q,v);if(s>score)score=s;}
-      if(score>=MIN_SCORE)scored.push({note_uid:r.note_uid,page_id:r.page_id,block_id:r.block_id,
-        score:Number(score.toFixed(4)),snippet:String(r.text||'').slice(0,300),
-        note_title:r.note_title||'',page_title:r.page_title||'',page:r.page_position||1});
+      const score=bestScore(vecs,qn,r);
+      if(score>=MIN_SCORE)scored.push({...r,score});
     }
     scored.sort((a,b)=>b.score-a.score);
-    return scored.slice(0,limit);
+    return scored.slice(0,limit).map(hit=>{
+      const row=db.prepare('SELECT c.text,n.title AS note_title,p.title AS page_title,p.position AS page_position FROM note_embed_chunks c JOIN notes n ON n.user=c.user AND n.note_uid=c.note_uid LEFT JOIN note_pages p ON p.user=c.user AND p.note_uid=c.note_uid AND p.page_id=c.page_id WHERE c.user=? AND c.note_uid=? AND c.page_id=? AND c.block_id=? AND c.ord=?').get(user,hit.note_uid,hit.page_id,hit.block_id,hit.ord);
+      return row?{note_uid:hit.note_uid,page_id:hit.page_id,block_id:hit.block_id,
+        score:Number(hit.score.toFixed(4)),snippet:String(row.text||'').slice(0,300),
+        note_title:row.note_title||'',page_title:row.page_title||'',page:row.page_position||1}:null;
+    }).filter(Boolean);
   }
   /* 给 ferment 与 /api/notes/search 的内部入口：任何失败都安静降级为空结果。 */
+  const bounded=ms=>new Promise(r=>{const t=setTimeout(()=>r(),ms);t.unref?.();});
   const semantic=async(user,q,{excludeNoteUid='',excludeKeys=[],noteUid='',limit=6}={})=>{
     if(!cfg.enabled)return [];
     try{
-      await ensureFresh(user,{budget:2});
+      /* 补索引与检索解耦：最多等 3 秒（常见无过期或单批重嵌内即可完成），
+         超时不阻塞检索；后台 tick 会继续把索引补齐，下次检索即可命中。 */
+      await Promise.race([ensureFresh(user,{budget:2}),bounded(3000)]);
       const vecs=await client([String(q||'').slice(0,800)]);
       return searchChunks(user,vecs,{noteUid,excludeNoteUid,excludeKeys,limit});
     }catch(e){log('[embed] 语义检索失败',e?.message);return [];}
@@ -445,7 +485,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     const texts=Array.isArray(b.texts)?b.texts.filter(t=>t&&typeof t.text==='string'&&t.text.trim()).slice(0,8):[];
     if(!texts.length)bad('需要至少一段正文文本。');
     if(!cfg.enabled)return {enabled:false,results:[]};
-    await ensureFresh(USER,{budget:2});
+    await Promise.race([ensureFresh(USER,{budget:2}),bounded(3000)]);
     const vecs=await client(texts.map(t=>String(t.text).slice(0,800)));
     const results=searchChunks(USER,vecs,{excludeKeys:texts.map(t=>({page_id:pageId,block_id:String(t.id||'')})),
       limit:Math.min(Number(b.limit)||8,20)});

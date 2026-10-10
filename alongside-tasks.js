@@ -112,7 +112,12 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   if(!db.prepare('PRAGMA table_info(task_runs)').all().some(c=>c.name==='dispatch_actor'))db.exec("ALTER TABLE task_runs ADD COLUMN dispatch_actor TEXT NOT NULL DEFAULT 'user'");
   let active=null,closed=false,foreground=0,lastTick=now(),firstTick=true;
   const wakeReadyAt=now()+(interval?20000:0); // Let existing browser heartbeats rejoin after restart.
-  const note=(user,uid)=>{const n=db.prepare('SELECT note_uid,bookshelf_uid,title,content_md,version FROM notes WHERE user=? AND note_uid=?').get(user,uid);if(!n)bad('笔记不存在，请先保存笔记。',404);if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get())n.content_md=[n.content_md,...db.prepare('SELECT content_md FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(user,uid).map(p=>p.content_md)].join('\n\n---\n\n');return n;};
+  const noteRow=(user,uid)=>{const n=db.prepare('SELECT note_uid,bookshelf_uid,title,content_md,version FROM notes WHERE user=? AND note_uid=?').get(user,uid);if(!n)bad('笔记不存在，请先保存笔记。',404);return n;};
+  /* 轻量探针：轮询/校验高频路径只做存在性或书架归属检查，不拼整本正文。
+     GET /api/tasks 每 3 秒被前端轮询，旧实现每次读全部页正文后丢弃返回值。 */
+  const noteExists=(user,uid)=>{if(!uid||!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(user,uid))bad('笔记不存在，请先保存笔记。',404);};
+  const noteShelf=(user,uid)=>{const s=db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(user,uid);if(!s)bad('笔记不存在，请先保存笔记。',404);return s.bookshelf_uid;};
+  const note=(user,uid)=>{const n=noteRow(user,uid);if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get())n.content_md=[n.content_md,...db.prepare('SELECT content_md FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(user,uid).map(p=>p.content_md)].join('\n\n---\n\n');return n;};
   const task=(user,tid)=>{const t=db.prepare('SELECT * FROM planned_tasks WHERE user=? AND id=?').get(user,tid);if(!t)bad('任务不存在。',404);return t;};
   const run=(user,rid)=>{const r=db.prepare('SELECT * FROM task_runs WHERE user=? AND id=?').get(user,rid);if(!r)bad('执行记录不存在。',404);return r;};
   const config=t=>({...t,schedule:typeof t.schedule==='string'?parse(t.schedule):t.schedule||normalizeSchedule(),reference_ids:typeof t.reference_ids==='string'?parse(t.reference_ids):t.reference_ids});
@@ -120,7 +125,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   for(const r of db.prepare('SELECT id,task_id,user FROM task_runs WHERE task_config IS NULL').all())db.prepare('UPDATE task_runs SET task_config=? WHERE id=?').run(JSON.stringify(config(task(r.user,r.task_id))),r.id);
   const busy=tid=>db.prepare('SELECT 1 FROM task_runs WHERE task_id=? AND status IN ('+busyStates+')').get(tid);
   function enqueue(t,due,slot=null,status){
-    note(t.user,t.note_uid);if(t.archived)bad('任务已归档。',409);
+    noteExists(t.user,t.note_uid);if(t.archived)bad('任务已归档。',409);
     if(busy(t.id))bad('任务尚有未结束的执行，请先继续或停止。',409);
     if(db.prepare('SELECT count(*) n FROM task_runs WHERE user=?').get(t.user).n>=1000)bad('运行记录已达1000条上限，请先整理。',413);
     const rid=id('run'),when=due??now();
@@ -180,7 +185,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     if(used+bytes.length+Buffer.byteLength(document)>256*1024*1024)bad('资料空间已满，报告保留在执行记录中。',413);
     const rid=id('ref');
     db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,origin_task_run) VALUES(?,?,?,?,?,?,?,?,?)').run(rid,t.user,t.title+'.md','md','text/markdown',bytes.length,bytes,document,r.id);
-    db.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id,shared) VALUES(?,?,?,?,1)').run(t.user,t.note_uid,note(t.user,t.note_uid).bookshelf_uid,rid);
+    db.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id,shared) VALUES(?,?,?,?,1)').run(t.user,t.note_uid,noteShelf(t.user,t.note_uid),rid);
     return rid;
   }
   async function execute(t,r,ctrl){
@@ -189,7 +194,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     let phase=r.phase||'ready',rounds=r.round_count,callCount=r.tool_count,retries=r.retry_count;
     const started=now(),elapsed=()=>r.elapsed_ms+Math.max(0,now()-started),limit=Math.min(maxMs,t.budget_ms),toolsCap=t.max_tools||16;
     const deadline=setTimeout(()=>ctrl.abort(new Error('任务达到累计执行时限，已停止。')),Math.max(1,limit-r.elapsed_ms));deadline.unref?.();
-    const ensure=()=>{ctrl.signal.throwIfAborted();note(t.user,t.note_uid);if(!connected(t.user))bad('Google授权已失效，请重新登录后手动重试。');};
+    const ensure=()=>{ctrl.signal.throwIfAborted();noteExists(t.user,t.note_uid);if(!connected(t.user))bad('Google授权已失效，请重新登录后手动重试。');};
     const save=()=>db.prepare('UPDATE task_runs SET report=?,events=? WHERE id=?').run(report,JSON.stringify(events),r.id);
     const log=(kind,label,extra={})=>{events.push({kind,label,at:now(),...extra});db.prepare('UPDATE task_runs SET events=? WHERE id=?').run(JSON.stringify(events),r.id);};
     const checkpoint=next=>{
@@ -406,12 +411,12 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   reg('POST','/preferences',async({USER,req})=>{const b=await readTaskBody(req,4096);return companion.preferences(USER,b.note_uid,b.allow_ai_wake);});
   reg('GET','/replies',({USER,u})=>{const uid=u.searchParams.get('note_uid'),session=u.searchParams.get('session'),after=Number(u.searchParams.get('after')||0);companion.owner(USER,uid,session);if(!Number.isSafeInteger(after)||after<0)bad('消息位置无效。');return {messages:db.prepare("SELECT id,text,meta,created_at FROM messages WHERE user=? AND session=? AND id>? AND role='assistant' AND json_extract(meta,'$.kind')='task_wake' ORDER BY id LIMIT 100").all(USER,session,after)};});
   reg('GET','',({USER,u})=>{
-    const uid=u.searchParams.get('note_uid');note(USER,uid);
+    const uid=u.searchParams.get('note_uid');noteExists(USER,uid);
     return {preferences:companion.preferences(USER,uid),tasks:db.prepare('SELECT * FROM planned_tasks WHERE user=? AND note_uid=? ORDER BY created_at DESC,rowid DESC').all(USER,uid).map(config),runs:db.prepare('SELECT id,task_id,status,due_at,created_at,started_at,finished_at,error,reference_id,seen,phase,round_count,tool_count,previous_run_id,checkpoint IS NOT NULL recoverable FROM task_runs WHERE user=? AND note_uid=? ORDER BY created_at DESC,rowid DESC').all(USER,uid)};
   });
   function validate(USER,b,previous){
     if(!b||typeof b.title!=='string'||!b.title.trim()||b.title.length>120||typeof b.instruction!=='string'||!b.instruction.trim()||b.instruction.length>6000||typeof b.model!=='string'||!b.model||b.model.length>200||!['','low','medium','high'].includes(b.effort||'')||typeof b.web!=='boolean'||!Array.isArray(b.reference_ids)||b.reference_ids.length>8||b.reference_ids.some(x=>typeof x!=='string'))bad('任务内容或模型配置无效。');
-    note(USER,b.note_uid);if(!connected(USER))bad('请先在设置中连接 Google OAuth。');
+    noteExists(USER,b.note_uid);if(!connected(USER))bad('请先在设置中连接 Google OAuth。');
     const execution_mode=b.execution_mode??previous?.execution_mode??'background',notify=b.notify??!!previous?.notify;
     if(!['background','wake'].includes(execution_mode)||![true,false,0,1].includes(notify))bad('任务执行身份或通知选项无效。');
     const origin_session=companion.enabled?companion.owner(USER,b.note_uid).session:'';
@@ -422,7 +427,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     const parentId=previous?.parent_run_id||b.parent_run_id||null,parent=parentId?run(USER,parentId):null;
     if(parent&&(parent.note_uid!==b.note_uid||parent.status!=='completed'))bad('只能从这篇笔记已完成的成果继续研究。',404);
     if(parent&&!b.reference_ids.includes(parent.reference_id))bad('继续研究需保留所依据的成果资料。');
-    const shelf=note(USER,b.note_uid).bookshelf_uid;
+    const shelf=noteShelf(USER,b.note_uid);
     for(const rid of b.reference_ids){const inherited=parent&&(parent.reference_id===rid||parse(parent.snapshot_meta)?.reference_ids?.includes(rid));if(!db.prepare('SELECT 1 FROM reference_assets WHERE user=? AND id=?').get(USER,rid)||!inherited&&!db.prepare('SELECT 1 FROM note_references WHERE user=? AND bookshelf_uid=? AND reference_id=?').get(USER,shelf,rid))bad('任务资料不存在或不属于这个书架。',404);}
     return {id:previous?.id||id('task'),user:USER,note_uid:b.note_uid,title:b.title.trim(),instruction:b.instruction.trim(),reference_ids:JSON.stringify([...new Set(b.reference_ids)]),model:b.model,effort:b.effort||'',web:b.web?1:0,created_at:previous?.created_at||now(),version:previous?previous.version+1:1,schedule:JSON.stringify(schedule),paused:previous?.paused||0,next_due:schedule.kind==='once'?null:nextOccurrence(schedule,now()),parent_run_id:parentId,budget_ms,max_rounds,max_tools,max_output_tokens,execution_mode,notify:execution_mode==='wake'?0:+notify,origin_session,wake_by:b.created_by==='agent'?'agent':'user',created_by:previous?.created_by||(b.created_by==='agent'?'agent':'user')};
   }
