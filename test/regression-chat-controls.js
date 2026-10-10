@@ -237,6 +237,7 @@ async function until(fn){
     assert.match(await page.locator('.chat-turn-meta').nth(2).innerText(),/操作失败/);
     assert.ok(await page.locator('.chat-turn').nth(2).evaluate(n=>n.open),'error history stays open');
     const search=page.getByRole('searchbox',{name:'搜索已加载的对话'});
+    assert.equal(await page.evaluate(()=>document.querySelector('.b-head').nextElementSibling?.classList.contains('chat-history-search')),true,'搜索栏紧贴顶栏并独立于消息滚动区');
     const bodiesBefore=await page.locator('.chat-markdown').evaluateAll(nodes=>nodes.map(n=>n.innerHTML));
     await search.fill('hidden-url-needle');
     assert.equal(await page.locator('.chat-search-match').count(),1,'raw Markdown URL is searchable');

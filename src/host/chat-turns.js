@@ -28,7 +28,7 @@ function navigateHit(step){
   updateSearchCount();
 }
 function updateSearchCount(){
-  const status=bThread.querySelector('.chat-search-position');
+  const status=bThread.parentElement.querySelector('.chat-search-position');
   if(status) setText(status, hits.length ? (selectedHit + 1)+' / '+hits.length : t('无匹配结果'));
 }
 function renderedHits(turn, needle){
@@ -66,7 +66,7 @@ function turnTime(node){
   return node.dataset.recordedAt ? node.dataset.recordedAt + ' · ' + t('旧记录时间（时区未知）') : '';
 }
 function setText(node, text){ if(node.textContent !== text) node.textContent = text; }
-export function resetChatTurns(){ scope=currentScope(); all=false; query=''; records.clear(); hits=[]; selectedHit=-1; lastNeedle=''; globalThis.CSS?.highlights?.delete('chat-search'); globalThis.CSS?.highlights?.delete('chat-search-current'); }
+export function resetChatTurns(){ scope=currentScope(); all=false; query=''; records.clear(); hits=[]; selectedHit=-1; lastNeedle=''; bThread.parentElement.querySelector('.chat-history-search')?.remove(); globalThis.CSS?.highlights?.delete('chat-search'); globalThis.CSS?.highlights?.delete('chat-search-current'); }
 // Index the full loaded record, including tool/quote/reasoning text not visible in a bubble.
 // No fetch, persistence or context changes; withdrawn records deliberately stay excluded.
 export function registerChatHistoryRecords(messages){
@@ -93,7 +93,7 @@ function resultLabel(turn, loaded){
 export function refreshChatTurns(){
   const turns = groups();
   if(!turns.length) return;
-  let search=bThread.querySelector(':scope > .chat-history-search');
+  let search=bThread.parentElement.querySelector(':scope > .chat-history-search');
   if(!search){
     search=el('div','chat-history-search');
     const input=el('input'); input.type='search'; input.value=query;
@@ -112,7 +112,9 @@ export function refreshChatTurns(){
     const position=el('span','chat-search-position'); position.setAttribute('role','status');
     previous.onclick=()=>navigateHit(-1); next.onclick=()=>navigateHit(1);
     navigation.append(previous,position,next);
-    search.append(input,navigation,info); bThread.prepend(search);
+    search.append(input,navigation,info);
+    const header=bThread.parentElement.querySelector('.b-head');
+    if(header) header.after(search); else bThread.before(search);
   }
   const input=search.querySelector('input');
   input.placeholder=t('搜索已加载的对话'); input.setAttribute('aria-label',t('搜索已加载的对话'));
@@ -177,7 +179,7 @@ export function refreshChatTurns(){
   if(!nav){
     nav = el('button', 'chat-history-control'); nav.type = 'button';
     nav.onclick = () => { all = !all; refreshChatTurns(); };
-    search.after(nav);
+    bThread.prepend(nav);
   }
   setText(nav,all ? t('最近三轮') : t('展开历史') + ' · ' + turns.length);
 }

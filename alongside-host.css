@@ -807,6 +807,8 @@ body.page-tail-off #backlinks {
 }
 .chat-turn-label {
   overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--ink);
 }
 ::highlight(chat-search) {
   background: #ffe49a;
@@ -871,13 +873,20 @@ body.page-tail-off #backlinks {
   flex-shrink: 0;
 }
 .chat-history-search {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   background: var(--paper);
-  padding: 4px 0;
+  padding: 8px 14px 7px;
+  border-bottom: 1px solid var(--line);
   flex-shrink: 0;
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+}
+.chat-history-search .chat-search-results {
+  grid-column: 1 / -1;
+}
+.chat-history-search .chat-search-navigation {
+  align-self: center;
 }
 .chat-history-search input {
   box-sizing: border-box;

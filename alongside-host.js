@@ -1858,7 +1858,7 @@
     updateSearchCount();
   }
   function updateSearchCount() {
-    const status2 = bThread.querySelector(".chat-search-position");
+    const status2 = bThread.parentElement.querySelector(".chat-search-position");
     if (status2) setText(status2, hits.length ? selectedHit + 1 + " / " + hits.length : t("\u65E0\u5339\u914D\u7ED3\u679C"));
   }
   function renderedHits(turn, needle) {
@@ -1913,6 +1913,7 @@
     hits = [];
     selectedHit = -1;
     lastNeedle = "";
+    bThread.parentElement.querySelector(".chat-history-search")?.remove();
     globalThis.CSS?.highlights?.delete("chat-search");
     globalThis.CSS?.highlights?.delete("chat-search-current");
   }
@@ -1944,7 +1945,7 @@
   function refreshChatTurns() {
     const turns = groups();
     if (!turns.length) return;
-    let search = bThread.querySelector(":scope > .chat-history-search");
+    let search = bThread.parentElement.querySelector(":scope > .chat-history-search");
     if (!search) {
       search = el("div", "chat-history-search");
       const input2 = el("input");
@@ -1980,7 +1981,9 @@
       next2.onclick = () => navigateHit(1);
       navigation.append(previous, position, next2);
       search.append(input2, navigation, info);
-      bThread.prepend(search);
+      const header = bThread.parentElement.querySelector(".b-head");
+      if (header) header.after(search);
+      else bThread.before(search);
     }
     const input = search.querySelector("input");
     input.placeholder = t("\u641C\u7D22\u5DF2\u52A0\u8F7D\u7684\u5BF9\u8BDD");
@@ -2067,7 +2070,7 @@
         all = !all;
         refreshChatTurns();
       };
-      search.after(nav);
+      bThread.prepend(nav);
     }
     setText(nav, all ? t("\u6700\u8FD1\u4E09\u8F6E") : t("\u5C55\u5F00\u5386\u53F2") + " \xB7 " + turns.length);
   }
