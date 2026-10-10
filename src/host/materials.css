@@ -40,7 +40,9 @@ body[data-theme=night] .material-row-actions .material-delete:hover{color:#e7ae9
 .task-item>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 14px;cursor:pointer;list-style:none;font:600 16px/1.45 var(--font);color:var(--ink);}
 .task-summary-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* 显式收起所有内容，避免子元素 display:flex 等样式泄出关闭的 details。 */
-.task-item:not([open])>:not(summary){display:none!important;}
+details.task-item:not([open])>:not(summary){display:none!important;}
+/* 发酵联想复用卡片外观，但不是可折叠任务；正文始终可见。 */
+section.task-item{padding:12px 0;}
 .task-item>summary::after{grid-column:2;grid-row:1 / span 2;align-self:center;}
 .task-item>summary:hover{background:var(--accent-soft);}
 .task-item>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}

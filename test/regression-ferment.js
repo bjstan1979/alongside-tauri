@@ -38,6 +38,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
       db.prepare('INSERT INTO note_ferment(id,user,note_uid,created_at,title,body,old_quote,source_role) VALUES(?,?,?,?,?,?,?,?)').run('attribution-'+i,user,uid,at,'来源示例'+i,'一次联想','原文引用'+i,role);
       await section.getByRole('button',{name:'刷新状态',exact:true}).click();
       await section.getByText('原文来源：'+label+'\n原文引用'+i,{exact:true}).waitFor();
+      const card=section.locator('section.task-item').filter({hasText:'来源示例'+i});
+      await card.locator('h3').waitFor({state:'visible'});
+      assert.match(await card.locator('h3').innerText(),new RegExp('来源示例'+i));
+      await card.getByText('一次联想',{exact:true}).waitFor({state:'visible'});
+      await card.getByRole('button',{name:'沉淀到记忆',exact:true}).waitFor({state:'visible'});
+      assert.ok(await card.evaluate(e=>e.getBoundingClientRect().height>80),'发酵联想卡片不可压成边框线');
     }
     const beforeMemory=db.prepare('SELECT m.content FROM notes n LEFT JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,uid)?.content||'';
     assert.equal(beforeMemory,'');

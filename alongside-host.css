@@ -5928,8 +5928,11 @@ body[data-theme=night] .material-row-actions .material-delete:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.task-item:not([open]) > :not(summary) {
+details.task-item:not([open]) > :not(summary) {
   display: none !important;
+}
+section.task-item {
+  padding: 12px 0;
 }
 .task-item > summary::after {
   grid-column: 2;
