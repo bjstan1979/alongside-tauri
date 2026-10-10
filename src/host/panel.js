@@ -26,7 +26,8 @@ export function orderPageTail(){
   const bl = document.getElementById('backlinks');
   const ins = document.getElementById('pageInsights');
   const pm = document.getElementById('pmHost');
-  if(ins && pm?.parentElement === pageEl) pageEl.insertBefore(ins, pm);
-  if(bl && pm?.parentElement === pageEl) pageEl.insertBefore(bl, pm.nextElementSibling);
+  if(bl && pm?.parentElement === pageEl && pm.nextElementSibling !== bl) pageEl.insertBefore(bl, pm.nextElementSibling);
   else if(bl && bl.parentElement !== pageEl) pageEl.appendChild(bl);
+  if(ins && bl?.parentElement === pageEl && bl.nextElementSibling !== ins) pageEl.insertBefore(ins, bl.nextElementSibling);
+  else if(ins && ins.parentElement !== pageEl) pageEl.appendChild(ins);
 }

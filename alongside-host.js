@@ -20385,9 +20385,10 @@
     const bl = document.getElementById("backlinks");
     const ins = document.getElementById("pageInsights");
     const pm = document.getElementById("pmHost");
-    if (ins && pm?.parentElement === pageEl) pageEl.insertBefore(ins, pm);
-    if (bl && pm?.parentElement === pageEl) pageEl.insertBefore(bl, pm.nextElementSibling);
+    if (bl && pm?.parentElement === pageEl && pm.nextElementSibling !== bl) pageEl.insertBefore(bl, pm.nextElementSibling);
     else if (bl && bl.parentElement !== pageEl) pageEl.appendChild(bl);
+    if (ins && bl?.parentElement === pageEl && bl.nextElementSibling !== ins) pageEl.insertBefore(ins, bl.nextElementSibling);
+    else if (ins && ins.parentElement !== pageEl) pageEl.appendChild(ins);
   }
   var init_panel = __esm({
     "src/host/panel.js"() {
@@ -28216,7 +28217,7 @@ ${d.content || ""}` };
     if (!pageEl || !panel) return;
     if (document.body.classList.contains("bookshelf-open")) return;
     const bl = document.getElementById("backlinks");
-    const extra = (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
+    const extra = panel.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
     pageEl.style.paddingBottom = Math.max(TAIL_PADDING_FLOOR_PX, extra) + "px";
   }
   function bindInsights() {
@@ -28226,23 +28227,9 @@ ${d.content || ""}` };
     const related = el("div", "");
     related.id = "insRelated";
     const digest = el("div", "ins-digest-wrap");
-    const drawer = el("details", "ins-popover");
-    const trigger = el("summary", "ins-trigger", t("\u672C\u9875\u5927\u7EB2"));
-    const content = el("div", "ins-popover-content");
-    content.append(outline, related, digest);
-    drawer.append(trigger, content);
-    panel.append(drawer);
-    drawer.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        drawer.open = false;
-        trigger.focus();
-      }
-    });
-    document.addEventListener("pointerdown", (e) => {
-      if (drawer.open && !drawer.contains(e.target)) drawer.open = false;
-    }, true);
+    outline.hidden = true;
+    panel.append(related, digest);
     const refresh4 = () => {
-      trigger.textContent = t("\u672C\u9875\u5927\u7EB2");
       orderPageTail();
       renderOutline(outline);
       renderRelatedPrepare();
@@ -28276,6 +28263,11 @@ ${d.content || ""}` };
     if (blEl) tailRO.observe(blEl);
     document.addEventListener("alongside:page", refresh4);
     document.addEventListener("alongside:page-settled", refresh4);
+    window.addEventListener("alongside:heading-fold-change", (event) => {
+      const ids = new Set(event.detail?.ids || []);
+      saveCollapsedHeadings(ids);
+      renderOutline(outline);
+    });
     onLocaleRefresh(refresh4);
     let outlineTimer = 0;
     document.addEventListener("alongside:workspace-revision", () => {

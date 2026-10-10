@@ -311,7 +311,7 @@ function fitPagePadding(){
      跳过写入；关层后面板盒恢复，ResizeObserver 会重算自愈。 */
   if(document.body.classList.contains('bookshelf-open')) return;
   const bl = document.getElementById('backlinks');
-  const extra = (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
+  const extra = panel.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
   pageEl.style.paddingBottom = Math.max(TAIL_PADDING_FLOOR_PX, extra) + 'px';
 }
 export function bindInsights(){
@@ -321,21 +321,11 @@ export function bindInsights(){
   const related = el('div', '');
   related.id = 'insRelated';
   const digest = el('div', 'ins-digest-wrap');
-  const drawer = el('details', 'ins-popover');
-  const trigger = el('summary', 'ins-trigger', t('本页大纲'));
-  const content = el('div', 'ins-popover-content');
-  content.append(outline, related, digest);
-  drawer.append(trigger, content);
-  panel.append(drawer);
-  drawer.addEventListener('keydown', e => {
-    if(e.key === 'Escape'){ drawer.open = false; trigger.focus(); }
-  });
-  /* 浮层打开后点击正文、工具栏或其它面板，立即收拢；面板内部操作不受影响。 */
-  document.addEventListener('pointerdown', e => {
-    if(drawer.open && !drawer.contains(e.target)) drawer.open = false;
-  }, true);
+  /* 正文标题箭头承担章节控制；这里仅保留页尾相关段落与回顾。 */
+  outline.hidden = true;
+  panel.append(related, digest);
   const refresh = () => {
-    trigger.textContent = t('本页大纲');
+
     /* 本页大纲始终可见；页面尾部开关只控制反向链接与其余尾部内容。 */
     /* 布局关键：body overflow hidden 且 .page 是唯一滚动容器（100vh）——面板若留在
        .page 外就在视口外的折叠区，人类永远看不到。随每次刷新搬回 .page 末尾
@@ -381,6 +371,11 @@ export function bindInsights(){
   /* 翻页时 state 身份更新与 BlockNote 重挂载并非同一帧：page 事件可能早于新文档到达。
      page-settled 是编辑器完成重挂载后的稳定边界，必须再次重建尾部大纲。 */
   document.addEventListener('alongside:page-settled', refresh);
+  window.addEventListener('alongside:heading-fold-change', event => {
+    const ids = new Set(event.detail?.ids || []);
+    saveCollapsedHeadings(ids);
+    renderOutline(outline);
+  });
   onLocaleRefresh(refresh);
   /* 打字期间大纲不跟随：alongside:page 只在翻页/加载时派发。编辑事务后节流
      重建大纲（只重渲染大纲区，不动相关段落/回顾两个有状态的区） */

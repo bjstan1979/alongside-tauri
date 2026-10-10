@@ -28,11 +28,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     /* 绑定时机不依赖宿主脚本同步执行的巧合：等编辑器就绪再点开关（与其余回归一致） */
     await page.waitForFunction(()=>window.pmView&&window.__alongsideBN?.ready(),null,{timeout:20000});
     await page.locator('#tailBtn').click();
-    await page.locator('#pageInsights .ins-trigger').click();
-    assert.equal(await page.locator('#pageInsights .ins-popover').getAttribute('open'), '');
-    await page.locator('#pmHost').click({position:{x:20,y:20}});
-    await page.waitForFunction(()=>!document.querySelector('#pageInsights .ins-popover')?.open);
-    await page.locator('#pageInsights .ins-trigger').click();
+    assert.equal(await page.locator('#pageInsights .ins-trigger').count(),0,'左上角不再显示大纲浮层入口');
     await page.evaluate(async()=>{ await toolNewNote('洞察测试'); await revisionChain; });
     /* 造正文：两个标题 + 一段足长正文（≥24 字符，可作相关段落查询源） */
     const paraId = await page.evaluate(()=>{
@@ -47,45 +43,38 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
       return made?.[1]?.id || null;
     });
     assert.ok(paraId,'插入的正文块要能取回块 id');
-    /* 大纲默认无内容（插入发生在绑定后），点「刷新」按当前正文重建 */
-    await page.waitForFunction(()=>document.querySelector('#pageInsights') && document.querySelector('#pageInsights').textContent.length>=0);
-    const refreshBtn = page.locator('#pageInsights .ins-refresh').first();
-    await refreshBtn.click();
-    await page.waitForFunction(()=>document.querySelector('#pageInsights').textContent.includes('本页大纲'));
-    const outlineText = await page.locator('#pageInsights').innerText();
-    assert.ok(outlineText.includes('第一章 初见') && outlineText.includes('第二章 起社'),'大纲应列出两个标题');
-    /* 点击大纲项 → 滚动到块并闪 highlight */
-    await page.waitForFunction(()=>document.querySelectorAll('#pageInsights .ins-item').length>=2);
+    await page.waitForFunction(()=>document.querySelector('#insRelated .ins-related-btn'));
     const targetId = await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='heading' && b.content?.[0]?.text!=='未命名笔记')?.id);
-    const beforeFold = await page.evaluate(()=>JSON.stringify(window.__alongsideBN.getDocument()));
-    const firstToggle = page.locator('#pageInsights .ins-outline-toggle').first();
-    if(await firstToggle.getAttribute('aria-pressed') === 'true') await firstToggle.click();
-    await page.locator('#pageInsights .ins-outline-toggle').first().click();
-    await page.waitForFunction(id=>{
-      const block=document.querySelector('#pmHost [data-id="'+id+'"]');
-      return block && getComputedStyle(block).display==='none';
-    }, paraId);
-    assert.equal(await page.evaluate(()=>JSON.stringify(window.__alongsideBN.getDocument())),beforeFold,'折叠不得改变 BlockNote 文档');
-    await page.locator('#pageInsights .ins-item').first().click();
-    await page.waitForFunction(id=>{
-      const block=document.querySelector('#pmHost [data-id="'+id+'"]');
-      return block && getComputedStyle(block).display!=='none';
-    }, paraId);
-    console.log('PASS: heading collapse hides descendants, outline navigation expands, document stays unchanged');
+    await page.waitForFunction(()=>document.querySelectorAll('#pmHost .alongside-heading-toggle').length>=2);
+
+    const docBeforeWidget = await page.evaluate(()=>JSON.stringify(window.__alongsideBN.getDocument()));
+    const widget = page.locator('#pmHost .alongside-heading-toggle[data-heading-id="'+targetId+'"]');
+    if(await widget.getAttribute('aria-expanded') === 'false') await widget.click();
+    await widget.click();
+    await page.waitForFunction(id=>getComputedStyle(document.querySelector('#pmHost [data-id="'+id+'"]')).display==='none', paraId);
+    assert.equal(await page.evaluate(()=>JSON.stringify(window.__alongsideBN.getDocument())),docBeforeWidget,'正文箭头折叠不得改变文档');
+
+    assert.equal(await page.evaluate(id=>{
+      const store=JSON.parse(localStorage.getItem('alongside.headingCollapse.v1.'+state.noteUid));
+      return store[state.pageId].includes(id);
+    },targetId),true,'正文箭头保存当前页折叠偏好');
+    await widget.click();
+    await page.waitForFunction(id=>getComputedStyle(document.querySelector('#pmHost [data-id="'+id+'"]')).display!=='none', paraId);
+    console.log('PASS: real heading arrow clicks fold/unfold, persist preferences and leave document unchanged');
     await page.waitForFunction(id=>{
       const n=document.querySelector('#pmHost [data-id="'+id+'"]');
       if(!n) return false;
       const r=n.getBoundingClientRect();
       return r.top>=0 && r.bottom<=innerHeight;
     },targetId,{polling:100,timeout:5000});
-    console.log('PASS: outline click scrolls the heading into view; disabled semantic search explains itself');
+    console.log('PASS: heading arrow remains visible after folding');
     /* 布局可达性：面板必须在 .page 滚动容器内，滚到正文底部后对用户可见
        （body overflow hidden，面板在 .page 外=视口外折叠区，人类永远看不到） */
     const placement = await page.evaluate(()=>{
       const panel=document.querySelector('#pageInsights'), pageEl=document.querySelector('.page'), paper=document.querySelector('#pmHost');
-      return {inPage:panel?.parentElement===pageEl, beforePaper:!!(panel&&paper&&(panel.compareDocumentPosition(paper)&Node.DOCUMENT_POSITION_FOLLOWING)), position:getComputedStyle(panel).position};
+      return {inPage:panel?.parentElement===pageEl, afterPaper:!!(panel&&paper&&(paper.compareDocumentPosition(panel)&Node.DOCUMENT_POSITION_FOLLOWING)), afterBacklinks:panel.previousElementSibling?.id==='backlinks'};
     });
-    assert.ok(placement.inPage&&placement.beforePaper&&placement.position==='sticky','大纲应固定在正文顶部：'+JSON.stringify(placement));
+    assert.ok(placement.inPage&&placement.afterPaper&&placement.afterBacklinks,'相关段落和回顾应位于正文及反向链接之后：'+JSON.stringify(placement));
     const blPlace = await page.evaluate(async()=>{
       const panel=document.querySelector('#backlinks'), pageEl=document.querySelector('.page');
       if(!panel) return {missing:true};
@@ -95,11 +84,12 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
       return {inPage:panel.parentElement===pageEl,reachable:b.bottom<=innerHeight+1};
     });
     assert.ok(blPlace.missing||blPlace.inPage,'反向链接面板也应随正文滚动：'+JSON.stringify(blPlace));
-    assert.equal(await page.evaluate(()=>{
-      const panel=document.querySelector('#pageInsights'),paper=document.querySelector('#pmHost');
-      return getComputedStyle(panel).position==='sticky' && !!(panel.compareDocumentPosition(paper)&Node.DOCUMENT_POSITION_FOLLOWING);
-    }),true,'大纲入口应位于正文前并在滚动时保持可见');
-    console.log('PASS: sticky outline stays reachable at the editor top; backlinks remain in page flow');
+    await page.locator('#tailBtn').click();
+    assert.equal(await page.locator('#pageInsights').isVisible(),false,'工具栏开关收起页尾洞察');
+    assert.equal(await widget.isVisible(),true,'页尾开关不隐藏正文箭头');
+    await page.locator('#tailBtn').click();
+    assert.equal(await page.locator('#pageInsights').isVisible(),true);
+    console.log('PASS: page-tail controls share the backlinks toggle; heading arrows stay independent');
     /* 相关段落：夹具无 embedding.json → 服务端 enabled:false → 明确提示而非静默 */
     await page.locator('#insRelated .ins-related-btn').click();
     await page.waitForFunction(()=>document.querySelector('#insRelated').textContent.includes('语义检索未启用'));
@@ -109,7 +99,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
       assert.ok(req.texts.length>=1 && req.texts.every(x=>x.id&&x.text),'related 请求须带块 id 与文本');
       await route.fulfill({ json:{ enabled:true, results:[{ note_uid: req.note_uid, page_id: req.page_id, block_id: paraId, score: 0.93, snippet: '贾宝玉初见林黛玉', note_title: '洞察测试', page: 1 }] } });
     });
-    await page.locator('#pageInsights .ins-refresh').first().click();   // 重建面板，按钮恢复
+    await page.locator('#tailBtn').click();
+    await page.locator('#tailBtn').click(); // 重建页尾面板
     await page.locator('#insRelated .ins-related-btn').click();
     await page.waitForFunction(()=>document.querySelector('#insRelated .ins-item'));
     assert.ok((await page.locator('#insRelated .ins-item').innerText()).includes('0.93'));
@@ -125,7 +116,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     console.log('PASS: related result click loads same-note block with flash highlight');
     /* 失败恢复：请求 500 后按钮必须复活（曾因重建发生在清忙标志前而永久灰死） */
     await page.route('**/api/related', route=>route.fulfill({status:500,json:{error:'fixture fail'}}));
-    await page.locator('#pageInsights .ins-refresh').first().click();   // 重建面板拿回按钮
+    await page.locator('#tailBtn').click();
+    await page.locator('#tailBtn').click(); // 重建页尾面板
     await page.locator('#insRelated .ins-related-btn').click();
     await page.waitForFunction(()=>{const b=document.querySelector('#insRelated .ins-related-btn');return b&&b.disabled===false&&b.textContent.includes('找相关段落');},null,{polling:100,timeout:10000});
     await page.unroute('**/api/related');
@@ -147,14 +139,15 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     console.log('PASS: spoken digest generates one-shot, stays readable in panel, button flips to replay');
     await page.locator('#referencesBtn').click();
     await page.locator('#materialsPanel').waitFor({state:'visible'});
-    assert.equal(await page.locator('#pageInsights .ins-trigger').isVisible(),true,'资料库打开时大纲入口仍可见');
+    assert.equal(await page.locator('#pageInsights').isVisible(),true,'资料库打开时页尾面板仍可见');
     await page.screenshot({ path: path.join(tmp,'outline-with-library.png') });
     await page.locator('#materialsClose').click();
     await page.setViewportSize({width:390,height:844});
-    const mobile = await page.locator('#pageInsights .ins-popover-content').boundingBox();
+    await page.locator('#pageInsights').scrollIntoViewIfNeeded();
+    const mobile = await page.locator('#pageInsights').boundingBox();
     assert.ok(mobile && mobile.x >= 0 && mobile.x + mobile.width <= 391,'窄屏浮层不得溢出屏幕：'+JSON.stringify(mobile));
     await page.screenshot({ path: path.join(tmp,'outline-mobile.png') });
-    console.log('PASS: outline and reference library coexist; narrow-screen popover stays within viewport');
+    console.log('PASS: page-tail insights and reference library coexist; narrow-screen panel stays within viewport');
     console.log('Evidence:', tmp);
   }finally{
     try{ if(browser) await browser.close(); }catch{}

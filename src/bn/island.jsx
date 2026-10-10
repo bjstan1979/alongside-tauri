@@ -62,7 +62,7 @@ let undoBaseline = { done: 0, undone: 0 };
 
 /* 专注模式：PM decoration 实现（与旧内核 focusPlugin 同构）。
    React 重渲染会重置块 DOM className，DOM 手涂会被清——decoration 由 PM 渲染层管理，稳定。 */
-import { Plugin, PluginKey } from "prosemirror-state";
+import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { addRowAfter } from "prosemirror-tables";
 import { closeHistory } from "prosemirror-history";
@@ -95,6 +95,35 @@ function collapsedBlockIds(blocks, collapsed){
   return hidden;
 }
 
+function foldBlocksFromDoc(doc){
+  const blocks=[];
+  doc.descendants(node=>{
+    if(node.type.name === "blockContainer"){
+      blocks.push({id:node.attrs.id,type:node.firstChild?.type.name,props:{level:node.firstChild?.attrs.level}});
+    }
+  });
+  return blocks;
+}
+
+function toggleCollapsedHeading(view, id){
+  const current = collapseKey.getState(view.state);
+  const ids = new Set(current?.ids || []);
+  if(ids.has(id)) ids.delete(id); else ids.add(id);
+  let tr=view.state.tr;
+  const hidden=collapsedBlockIds(foldBlocksFromDoc(view.state.doc),ids);
+  let cursorId=null;
+  for(let d=view.state.selection.$from.depth;d>0;d--){
+    const node=view.state.selection.$from.node(d);
+    if(node.type.name==='blockContainer'){cursorId=node.attrs.id;break;}
+  }
+  if(hidden.has(cursorId)) view.state.doc.descendants((node,pos)=>{
+    if(node.type.name==='blockContainer' && node.attrs.id===id)
+      tr=tr.setSelection(TextSelection.near(view.state.doc.resolve(pos+2)));
+  });
+  view.dispatch(tr.setMeta(collapseKey, { ids: [...ids] }).setMeta("addToHistory", false));
+  try{ window.dispatchEvent(new CustomEvent("alongside:heading-fold-change", { detail: { ids: [...ids] } })); }catch{}
+}
+
 const collapsePlugin = new Plugin({
   key: collapseKey,
   state: {
@@ -103,8 +132,9 @@ const collapsePlugin = new Plugin({
       const meta = tr.getMeta(collapseKey);
       if(meta !== undefined){
         const ids = new Set(meta.ids || []);
-        return { ids, hidden: collapsedBlockIds(ctx.editor?.document || [], ids) };
+        return { ids, hidden: collapsedBlockIds(foldBlocksFromDoc(tr.doc), ids) };
       }
+      if(tr.docChanged) return { ids:value.ids, hidden:collapsedBlockIds(foldBlocksFromDoc(tr.doc), value.ids) };
       return value;
     },
   },
@@ -118,27 +148,53 @@ const collapsePlugin = new Plugin({
       if(id){ blockId = id; break; }
     }
     if(!blockId || !value.hidden.has(blockId)) return null;
-    const flat = flattenedBlocks(ctx.editor?.document || []);
-    const index = flat.findIndex(block => block.id === blockId);
-    if(index < 0) return null;
+    const flat = foldBlocksFromDoc(newState.doc);
     const ids = new Set(value.ids);
-    for(let i = index - 1; i >= 0; i--){
-      const block = flat[i];
-      if(block.type === "heading" && ids.has(block.id)){
-        ids.delete(block.id);
-        break;
-      }
+    for(const id of value.ids){
+      if(collapsedBlockIds(flat,new Set([id])).has(blockId)) ids.delete(id);
     }
     return newState.tr.setMeta(collapseKey, { ids }).setMeta("addToHistory", false);
   },
+  view(){
+    return { update(view, previous){
+      const before=collapseKey.getState(previous), after=collapseKey.getState(view.state);
+      if(!ctx.settled || !before || !after || [...before.ids].join('\n') === [...after.ids].join('\n')) return;
+      ctx.collapsedHeadings=new Set(after.ids);
+      // Only selection-driven expansion needs reverse sync; host-set folds are already persisted.
+      if([...before.ids].some(id=>!after.ids.has(id)))
+        queueMicrotask(()=>{
+          if(viewOf(ctx.editor) === view && collapseKey.getState(view.state) === after)
+            window.dispatchEvent(new CustomEvent('alongside:heading-fold-change',{detail:{ids:[...after.ids]}}));
+        });
+    } };
+  },
   props: {
     decorations(state){
-      const value = collapseKey.getState(state);
-      if(!value?.hidden?.size) return null;
+      const value = collapseKey.getState(state) || { ids: new Set(), hidden: new Set() };
       const decorations = [];
       state.doc.descendants((node, pos) => {
         if(node.type.name === "blockContainer" && value.hidden.has(node.attrs?.id))
           decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: "alongside-heading-hidden" }));
+        if(node.type.name === "heading"){
+          const $pos = state.doc.resolve(pos);
+          let blockId = null;
+          for(let d = $pos.depth; d > 0; d--){
+            const ancestor = $pos.node(d);
+            if(ancestor.type.name === "blockContainer"){ blockId = ancestor.attrs?.id; break; }
+          }
+          if(!blockId || blockId === foldBlocksFromDoc(state.doc)[0]?.id) return;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "alongside-heading-toggle";
+          button.contentEditable = "false";
+          button.dataset.headingId = blockId;
+          button.setAttribute("aria-expanded", String(!value.ids.has(blockId)));
+          button.setAttribute("aria-label", value.ids.has(blockId) ? "展开章节" : "折叠章节");
+          button.textContent = value.ids.has(blockId) ? "▸" : "▾";
+          button.addEventListener("mousedown", event => event.preventDefault());
+          button.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); toggleCollapsedHeading(viewOf(ctx.editor), blockId); });
+          decorations.push(Decoration.widget(pos + 1, button, { side: -1, key: "heading-toggle:" + blockId + ":" + (value.ids.has(blockId) ? "closed" : "open"), stopEvent: () => true }));
+        }
       });
       return DecorationSet.create(state.doc, decorations);
     },

@@ -41,6 +41,15 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
 
 /* Heading 折叠是纯视图状态：隐藏 blockContainer，不改变 BlockNote 文档、块 ID 或撤销历史。 */
 #pmHost .alongside-heading-hidden { display: none !important; }
+#pmHost .alongside-heading-toggle{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:18px; height:18px; margin-left:0; margin-right:6px;
+  padding:0; border:0; background:transparent; color:var(--ink-3);
+  font:inherit; font-size:13px; line-height:1; border-radius:4px; cursor:pointer;
+  vertical-align:middle;
+}
+#pmHost .alongside-heading-toggle:hover{ background:var(--accent-soft); color:var(--accent); }
+#pmHost .alongside-heading-toggle:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
 
 /* 图片主体不做拖拽（BN 上游 draggable=false，拖拽只从左侧六点句柄发起），
    但 PM 给 selectable 节点的 pointer 手型会让用户误以为能拖——改成 move 之外的

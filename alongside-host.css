@@ -491,7 +491,8 @@ select option {
 #backlinks:empty {
   display: none;
 }
-body.page-tail-off #backlinks {
+body.page-tail-off #backlinks,
+body.page-tail-off #pageInsights {
   display: none !important;
 }
 #backlinks .bl-head {
@@ -4230,9 +4231,7 @@ button[aria-disabled=true] {
 
 /* src/host/insights.css */
 #pageInsights {
-  position: sticky;
-  top: 0;
-  z-index: 8;
+  position: relative;
   width: auto;
   max-width: min(var(--paper-max, 780px), 100%);
   margin: 0 auto;
@@ -4279,7 +4278,9 @@ button[aria-disabled=true] {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px 12px 14px;
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -4293,6 +4294,7 @@ button[aria-disabled=true] {
 }
 #pageInsights .ins-outline .ins-item {
   border-color: transparent;
+  background: transparent;
   padding-right: 10px;
 }
 @media (max-width: 720px) {
