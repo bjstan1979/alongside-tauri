@@ -33,7 +33,10 @@ const bundleSpecs = [
   {
     artifact: 'alongside-host.js',
     entry: 'src/entry-host.js',
-    options: {},
+    options: {
+      loader: { '.woff2': 'file' },
+      assetNames: 'bn-assets/[name]-[hash]',
+    },
     minSrcHostInputs: 20,
   },
   {

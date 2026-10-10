@@ -120,6 +120,19 @@ async function until(fn){
         return !!(last && last.textContent.includes("这一句已经写出来。") && state.generating===true);
       });
       check("streaming first chunk renders immediately while still generating",partialVisible);
+      await page.evaluate(()=>document.fonts.load('15px "Alongside WenKai Screen"','这一句已经写出来。'));
+      const fonts=await page.evaluate(()=>{
+        const reply=document.querySelector('#bThread .b-msg.ai .chat-markdown');
+        const user=document.querySelector('#bThread .b-msg.user');
+        const original=getComputedStyle(reply).fontFamily;
+        const bubble=reply.closest('.b-msg.ai');
+        bubble.style.fontFamily='var(--font)';
+        const without=getComputedStyle(reply).fontFamily;
+        bubble.style.removeProperty('font-family');
+        return {original,without,user:getComputedStyle(user).fontFamily,restored:getComputedStyle(reply).fontFamily,loaded:[...document.fonts].some(f=>f.family.includes('Alongside WenKai Screen') && f.status==='loaded')};
+      });
+      check('assistant reply loads bundled WenKai; removing the override restores UI typography',
+        fonts.loaded && fonts.original.includes('Alongside WenKai Screen') && fonts.original!==fonts.user && fonts.without===fonts.user && fonts.restored===fonts.original);
       streamChunk({content:"\n\n第二帧。"});
       await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("第二帧。"));
       check("streaming second frame appends without waiting for completion",true);

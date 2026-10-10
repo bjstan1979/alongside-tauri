@@ -11,6 +11,8 @@
   --radius: 14px;
   --font: "PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
   --font-serif: "Noto Serif SC","Source Han Serif SC","Songti SC",STSong,SimSun,Georgia,serif;
+  /* 助手回复独立排版，不随正文或界面字体一起变化。 */
+  --font-agent: "Alongside WenKai Screen","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   color-scheme: light;
 }
 /* ---- 主题预设：显式选择时覆盖在 body 层级（优先于系统暗色媒体查询）---- */
@@ -314,7 +316,15 @@ body.page-tail-off #backlinks, body.page-tail-off #pageInsights{ display: none !
 /* 对话行：助手靠左、用户靠右，不重复显示头像或名字。 */
 .b-row{ display:flex; gap:8px; align-items:flex-end; max-width:100%; }
 .b-row.user-row{ justify-content:flex-end; }
+@font-face{
+  font-family: "Alongside WenKai Screen";
+  src: url("../../bn-assets/agent-wenkai-screen-v1.522.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 .b-msg.ai{
+  font-family: var(--font-agent);
   align-self: flex-start; max-width: 94%;
   background: color-mix(in srgb,var(--bg) 72%,var(--paper)); border: 1px solid var(--line);
   border-left: 3px solid var(--accent-line);
@@ -324,6 +334,7 @@ body.page-tail-off #backlinks, body.page-tail-off #pageInsights{ display: none !
 }
 .b-msg.ai::before{content:'并肩 · ';display:inline;color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.08em;}
 .b-msg.ai .b-time{ margin-top:6px; }
+.b-msg.ai::before, .b-msg.ai :is(.b-time,button){ font-family: var(--font); }
 .b-msg.user{
   align-self: flex-end; max-width: 86%;
   background: color-mix(in srgb,var(--accent-soft) 78%,var(--paper)); border: 1px solid var(--accent-line);

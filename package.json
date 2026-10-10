@@ -20,7 +20,7 @@
     "test:voice": "node test/regression-voice-local.js",
     "test:bookshelves": "node --test test/bookshelves.test.js && node test/regression-bookshelves.js",
     "test:session": "node test/regression-session-continuity.js",
-    "build:host": "esbuild src/entry-host.js --bundle --format=iife --outfile=alongside-host.js",
+    "build:host": "esbuild src/entry-host.js --bundle --format=iife --outfile=alongside-host.js --loader:.woff2=file --asset-names=bn-assets/[name]-[hash]",
     "build:pm": "esbuild src/entry-pm.js --bundle --minify --sourcemap=external --format=iife --outfile=alongside-pm.js --jsx=automatic --loader:.jsx=jsx --loader:.woff=file --loader:.woff2=file --asset-names=bn-assets/[name]-[hash] --alias:@blocknote/react/style.css=./src/bn/empty.css",
     "build:md": "esbuild src/entry-md.js --bundle --minify --sourcemap=external --format=iife --outfile=alongside-md.js",
     "test:audit": "node test/regression-audit-fixes.js",

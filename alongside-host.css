@@ -178,6 +178,8 @@
     "PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
   --font-serif:
     "Noto Serif SC","Source Han Serif SC","Songti SC",STSong,SimSun,Georgia,serif;
+  --font-agent:
+    "Alongside WenKai Screen","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   color-scheme: light;
 }
 body[data-theme=paper] {
@@ -993,7 +995,15 @@ body.page-tail-off #pageInsights {
 .b-row.user-row {
   justify-content: flex-end;
 }
+@font-face {
+  font-family: "Alongside WenKai Screen";
+  src: url("./bn-assets/agent-wenkai-screen-v1.522-KCS3EV37.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 .b-msg.ai {
+  font-family: var(--font-agent);
   align-self: flex-start;
   max-width: 94%;
   background: color-mix(in srgb, var(--bg) 72%, var(--paper));
@@ -1014,6 +1024,10 @@ body.page-tail-off #pageInsights {
 }
 .b-msg.ai .b-time {
   margin-top: 6px;
+}
+.b-msg.ai::before,
+.b-msg.ai :is(.b-time, button) {
+  font-family: var(--font);
 }
 .b-msg.user {
   align-self: flex-end;
