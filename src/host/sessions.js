@@ -106,14 +106,14 @@ async function restoreHistory({replace=false}={}){
     let shown = 0;
     for(const m of msgs){
       if(m.withdrawn){addWithdrawnTurn(m);shown++;continue;}
-      if(m.role === "user" && m.text){ let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}addUserMsg(m.text, m.quote, true,meta,{turnId:m.turn_id,version:m.turn_version}); shown++; }
+      if(m.role === "user" && m.text){ let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}addUserMsg(m.text, m.quote, true,meta,{turnId:m.turn_id,version:m.turn_version,time:m.created_at}); shown++; }
       else if(m.role === "assistant"){
         if(bThread.querySelector('[data-source-message="'+m.id+'"]'))continue;
         let meta = null; try{ meta = m.meta ? JSON.parse(m.meta) : null; }catch(e){}
         if(meta?.kind === "tool_claim" || meta?.ok === false) continue;
         if(m.tool_calls_json || !m.text){
-          if(typeof meta?.reasoning==='string'&&meta.reasoning.trim()){addAIMsg({body:'',skipLog:true,time:m.created_at,sourceId:m.id,meta});shown++;}
-        }else{addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, sourceId:m.id, meta:meta || {kind:"response"} }); shown++;}
+          if(typeof meta?.reasoning==='string'&&meta.reasoning.trim()){addAIMsg({body:'',skipLog:true,time:m.created_at,sourceId:m.id,meta,turnId:m.turn_id});shown++;}
+        }else{addAIMsg({ quote:m.quote, body:m.text, skipLog:true, time:m.created_at, sourceId:m.id, meta:meta || {kind:"response"}, turnId:m.turn_id }); shown++;}
       }
     }
     return shown > 0;

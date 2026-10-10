@@ -1,4 +1,5 @@
 import {addTurnControl} from './turn-controls.js';
+import { appendChatNode, compactToolRecord } from './chat-turns.js';
 import { t } from './i18n.js';
 import timeContext from '../../alongside-history.js';
 // messages: host-page module. See docs/host-modules.md for ownership and startup.
@@ -19,7 +20,7 @@ function threadAdd(node, silent = false, turnId = state.activeTurn){
   const scroll = bThread.scrollTop;
   $("#bEmpty")?.remove();
   if(silent){ node.setAttribute("aria-live", "off"); node.querySelectorAll(".b-msg").forEach(m=>m.style.animation="none"); }
-  bThread.appendChild(node);
+  appendChatNode(node);
   if(silent)bThread.scrollTop=scroll;else followChat();
 }
 
@@ -100,7 +101,7 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
   message.insertBefore(acts, message.querySelector(".b-time"));
 }
 
-function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, sourceId }){
+function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, sourceId, turnId = state.activeTurn }){
   body=timeContext.cleanAssistantTimeMetadata(body);
   const quotePage=meta?.page_id||state.pageId;
   if(quote){
@@ -113,7 +114,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
       if(quotePage!==state.pageId){showToast(t('这句话来自另一页，请先翻回那一页。'));return;}
       findParaByQuote(quote.slice(0, 24));
     });
-    threadAdd(q, silent);
+    threadAdd(q, silent, turnId);
   }
   const m = el("div", "b-msg ai");
   setChatBody(m, body, {stopped:meta?.kind === 'stopped'});
@@ -132,7 +133,12 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   m.appendChild(el("div", "b-time", time || timeStr()));
   /* ok:false 是失败回复（报错文本），不给「加入笔记」入口（交接单 P3） */
   if(meta?.ok !== false && ["response", "response_after_tool", "proactive_observation"].includes(meta?.kind)) offerReplyAppend(m, body);
-  threadAdd(aiRow(m), silent);
+  const row = aiRow(m);
+  if(meta?.sent_at) row.dataset.sentAt = meta.sent_at;
+  else if(!skipLog) row.dataset.sentAt = new Date().toISOString();
+  if(time) row.dataset.recordedAt = time;
+  if(meta?.ok === false || actions?.length) row.dataset.attention = 'true';
+  threadAdd(row, silent, turnId);
   if(sourceId)m.dataset.sourceMessage=String(sourceId);
   if(meta?.kind==='task_wake')m.prepend(el('div','b-time',t('任务唤醒 · 延续本篇讨论')));
   m._sourcePromise=sourceId ? Promise.resolve({id:sourceId}) : !skipLog ? logExchange("assistant", { text: body, quote: quote || null, meta: meta || { kind: "response" } }) : null;
@@ -141,6 +147,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
 
 function addUserMsg(text, quote, skipLog,meta={},turn={}){
   const turnId=turn.turnId??state.activeTurn;
+  const sentAt=meta.sent_at || (skipLog ? null : new Date().toISOString());
   if(quote){
     const qr = el("div", "b-msg user b-quote");
     qr.style.maxWidth = "100%";
@@ -157,6 +164,8 @@ function addUserMsg(text, quote, skipLog,meta={},turn={}){
   setChatBody(message, text);
   addSourceButtons(message,[...(meta.sources||[]),...(meta.attachments||[]).map(a=>({...a,chapter:0,block:0}))]);
   const row=userRow(message);
+  if(sentAt) row.dataset.sentAt=sentAt;
+  if(turn.time) row.dataset.recordedAt=turn.time;
   addTurnControl(row,turnId,turn.version||0);
   threadAdd(row,false,turnId);
   if(!skipLog) return logExchange("user", { text, quote: quote || null, meta: { kind: "request" } });
@@ -244,7 +253,7 @@ function addToolActivityUI(){
       box.appendChild(s); scroll();
       return () => s.remove();
     },
-    finish(){ box.classList.add("done"); },
+    finish(){ box.classList.add("done"); compactToolRecord(box); },
   };
 }
 

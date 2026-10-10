@@ -784,6 +784,58 @@ body.page-tail-off #backlinks {
 .b-thread.is-grabbing * {
   cursor: grabbing !important;
 }
+.chat-turn {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.chat-turn-title {
+  cursor: pointer;
+  color: var(--ink-3);
+  font-size: 12px;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.chat-turn[open] > .chat-turn-title {
+  color: var(--ink-2);
+}
+.chat-turn-time {
+  display: block;
+  margin: 3px 0 0 14px;
+  font-size: 10px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.chat-turn-label {
+  overflow-wrap: anywhere;
+}
+.chat-turn-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 5px;
+}
+.chat-turn:not([open]) > .chat-turn-content {
+  display: none;
+}
+.chat-history-control {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 5px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.chat-history-control:hover {
+  color: var(--accent);
+}
+.tool-record > summary {
+  cursor: pointer;
+  color: var(--ink-3);
+}
+.tool-record:not([open]) > :not(summary) {
+  display: none;
+}
 .b-empty {
   font-size: calc(14px * var(--bs));
   color: var(--ink-3);

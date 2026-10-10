@@ -1174,11 +1174,16 @@ export const EN = {
   "模型没有返回内容。": "The model returned nothing.",
 
   // ---- 页面尾部面板总开关（insights.js #tailBtn） ----
-  "页面尾部面板：反向链接与相关段落、口语版回顾；默认收起": "Page-tail panels: backlinks, related passages & spoken recap; hidden by default",
+  "双向链接": "Backlinks",
   "页面尾部面板开关": "Page-tail panels toggle",
   "保存这篇笔记后，就能从其他笔记里找相关段落。": "Save this note to search your other notes for related passages.",
 
   // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
+  "旧记录时间（时区未知）": "Legacy timestamp (timezone unknown)",
+  "最近三轮": "Recent three turns",
+  "展开历史": "Expand history",
+  "对话记录": "Conversation",
+  "操作记录": "Operation log",
   "本页大纲": "This page's outline",
   "全部展开": "Expand all",
   "全部折叠": "Collapse all",

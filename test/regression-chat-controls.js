@@ -106,7 +106,7 @@ async function until(fn){
     await page.waitForFunction(()=>bThread.scrollHeight-bThread.clientHeight-bThread.scrollTop<2);
     await page.evaluate(()=>scrollTools.line('继续读取资料').done(true,'新的资料'));
     assert.ok(await page.locator('#bThread').evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop<3),'returning to bottom resumes following');
-    await page.evaluate(()=>{scrollTools.box.closest('.b-row').remove();document.querySelector('#bThread .b-row:last-child').remove();delete window.scrollTools;});
+    await page.evaluate(()=>{scrollTools.box.closest('.b-row').remove();[...document.querySelectorAll('#bThread .b-row')].at(-1).remove();delete window.scrollTools;});
     await send.click();await idle();await until(()=>closed>c);
     check("stop aborts network before headers and is not an API error",await page.locator("#bThread .b-msg.ai").last().innerText()==="已停止");
     mode="stream";n=calls.length;c=closed;await ask();
@@ -199,6 +199,31 @@ async function until(fn){
     check("genuine API error still reported and button restored",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("模型服务开小差") && await send.locator(".ph-paper-plane-tilt").count()===1);
     mode="normal";await ask();await idle();
     check("normal request succeeds after failure",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。"));
+    await page.evaluate(()=>{
+      clearBubbleThread('');
+      addAIMsg({body:'只有助手的历史记录',skipLog:true,time:'2026-10-10T02:30:00.000Z',meta:{sent_at:'2026-10-10T02:30:00.000Z'},turnId:'assistant-only'});
+    });
+    assert.match(await page.locator('.chat-turn-title').innerText(),/只有助手的历史记录.*2026\/10\/10.*10:30.*UTC\+8/s);
+    await page.evaluate(()=>{
+      clearBubbleThread('');
+      for(let i=0;i<6;i++){
+        addUserMsg('历史问题 '+i,null,true,{sent_at:'2026-10-10T02:30:00.000Z'}, {turnId:'fold-test-'+i});
+        addAIMsg({body:'完整回复 '+i,skipLog:true,turnId:'fold-test-'+i});
+      }
+    });
+    assert.equal(await page.locator('#bThread > .chat-turn').count(),6);
+    assert.match(await page.locator('.chat-turn-time').first().innerText(),/2026\/10\/10.*10:30.*UTC\+8/,'原始 UTC 发送时间转为东八区');
+    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),3);
+    await page.locator('.chat-history-control').click();
+    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),6);
+    await page.locator('.chat-history-control').click();
+    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),3);
+    await page.locator('.chat-turn-title').first().click();
+    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),4);
+    await page.evaluate(()=>addAIMsg({body:'最新回合补充',skipLog:true,turnId:'fold-test-5'}));
+    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),4,'手动展开的历史不会被新回复收拢');
+    assert.equal(await page.locator('#bThread .b-msg').count(),13,'折叠保留全部消息节点');
+    console.log('PASS: six turns grouped, recent three visible, history toggle and manual expansion preserved');
     const touch=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
     const mobile=await touch.newPage();await tb(mobile,token);
     mobile.setDefaultTimeout(15000);
