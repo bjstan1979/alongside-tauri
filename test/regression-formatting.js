@@ -139,6 +139,18 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    const handleSurface=await handleMenu.evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,items:[...e.querySelectorAll('button')].map(b=>({text:b.textContent,color:getComputedStyle(b).color}))}));
    assert.equal(handleSurface.background,barColor,'six-dot block menu has the same opaque surface');
    assert.ok(handleSurface.items.some(i=>i.text==='Colors'));
+   /* 六点菜单避让聊天气泡（2026-10-10 用户反馈被气泡压住）：重叠时菜单左缘让出气泡右缘+10px，
+      气泡移开后还原到自然位置（floating-ui 翻转稳定后的左缘） */
+   {
+    await page.waitForTimeout(400);   /* floating-ui 开菜单后可能翻转重定位，等稳定 */
+    const natural=await handleMenu.evaluate(e=>e.getBoundingClientRect().left);
+    await page.evaluate(()=>{const b=document.getElementById('bubble');b.dataset.testBackup=b.getAttribute('style')||'';b.style.display='flex';b.style.left='0px';b.style.top='180px';b.style.height='320px';});
+    await page.waitForFunction(()=>{const m=document.querySelector('.bn-drag-handle-menu');const b=document.getElementById('bubble');return m&&b&&m.getBoundingClientRect().left>=b.getBoundingClientRect().right-1;},null,{timeout:5000});
+    await page.screenshot({path:path.join(tmp,'drag-menu-bubble-avoid-'+theme+'.png')});
+    await page.evaluate(()=>{document.getElementById('bubble').style.display='none';});
+    await page.waitForFunction(x=>{const m=document.querySelector('.bn-drag-handle-menu');return m&&Math.abs(m.getBoundingClientRect().left-x)<=2;},natural,{timeout:5000});
+    await page.evaluate(()=>{const b=document.getElementById('bubble');const backup=b.dataset.testBackup;if(backup)b.setAttribute('style',backup);else b.removeAttribute('style');delete b.dataset.testBackup;});
+   }
    await handleMenu.locator('.bn-menu-item').filter({hasText:/Colors/i}).hover();
    const colorMenu=page.locator('.bn-color-picker-dropdown');await colorMenu.waitFor({state:'visible'});
    await page.waitForFunction(()=>{const e=document.querySelector('.bn-color-picker-dropdown');return e&&Number(getComputedStyle(e).opacity)>.99;});

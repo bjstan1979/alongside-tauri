@@ -16,6 +16,7 @@ import * as AIProtocol from "./ai-protocol.js";
 import { alongsideSchema, getAlongsideSlashMenuItems, blockSourceText } from "./advanced-blocks.js";
 import { exportBlocksToDocxBlob, exportPagesToDocxBlob } from "./docx-export.js";
 import { similarIdHint } from "./block-id-hint.js";
+import { installDragMenuBoundarySense } from "./drag-menu-boundary.js";
 
 /* ---------- 兼容层状态 ---------- */
 const ctx = {
@@ -1839,6 +1840,10 @@ function blockToPlainText(block){
 /* ---------- React 岛 ---------- */
 function EditorIsland({ shell }){
   const [nativeTouchSelection, setNativeTouchSelection] = useState(usesNativeTouchSelection);
+  useEffect(() => {
+    /* 块菜单避让聊天气泡：floating-ui 感知不到 bubble，见 drag-menu-boundary.js */
+    return installDragMenuBoundarySense();
+  }, []);
   useEffect(() => {
     const query = matchMedia(MOBILE_SELECTION_QUERY);
     const update = () => setNativeTouchSelection(query.matches);
