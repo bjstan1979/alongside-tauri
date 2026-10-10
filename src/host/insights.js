@@ -96,23 +96,75 @@ async function scrollToBlock(noteUid, pageId, blockId, quote){
   };
   setTimeout(retick, 150);
 }
+const collapsedHeadingKey = () => 'alongside.headingCollapse.v1.' + String(state.noteUid || 'none');
+function collapsedHeadingStore(){
+  try{
+    const value = JSON.parse(localStorage.getItem(collapsedHeadingKey()) || '{}');
+    return value && !Array.isArray(value) && typeof value === 'object' ? value : {};
+  }catch{ return {}; }
+}
+function loadCollapsedHeadings(defaultIds = []){
+  const store = collapsedHeadingStore();
+  const raw = store[String(state.pageId || 'page-1')];
+  return Array.isArray(raw) ? new Set(raw) : new Set(defaultIds);
+}
+function saveCollapsedHeadings(ids){
+  try{
+    const store = collapsedHeadingStore();
+    store[String(state.pageId || 'page-1')] = [...ids];
+    localStorage.setItem(collapsedHeadingKey(), JSON.stringify(store));
+  }catch{}
+}
+function applyCollapsedHeadings(ids){
+  window.__alongsidePM?.pmSetCollapsedHeadings?.(window.pmView, [...ids]);
+}
+/* BN 重挂发生在翻页身份更新之前，不能在这里按旧 pageId 恢复；页面事件会在 state 更新后恢复正确页。 */
 function renderOutline(box){
   const rows = outlineRows();
   box.replaceChildren();
   if(!rows.length) return;
+  /* 新页面默认收起所有有内容的 heading；用户一旦手动操作，localStorage 记录其选择。 */
+  const collapsed = loadCollapsedHeadings(rows.map(r => r.id));
+  if(!localStorage.getItem(collapsedHeadingKey())) saveCollapsedHeadings(collapsed);
+  const valid = new Set(rows.map(r => r.id));
+  for(const id of [...collapsed]) if(!valid.has(id)) collapsed.delete(id);
+  applyCollapsedHeadings(collapsed);
   const head = el('div', 'ins-head', t('本页大纲'));
   const refresh = el('button', 'ins-refresh', t('刷新'));
   refresh.type = 'button'; refresh.title = t('按当前正文刷新'); refresh.setAttribute('aria-label', t('按当前正文刷新'));
   refresh.onclick = () => { renderOutline(box); renderRelatedPrepare(); };
-  head.append(refresh);
+  const allCollapsed = rows.length > 0 && rows.every(r => collapsed.has(r.id));
+  const expandAll = el('button', 'ins-refresh', t(allCollapsed ? '全部展开' : '全部折叠'));
+  expandAll.type = 'button';
+  expandAll.title = t(allCollapsed ? '全部展开' : '全部折叠');
+  expandAll.onclick = () => {
+    if(rows.every(r => collapsed.has(r.id))) collapsed.clear();
+    else rows.forEach(r => collapsed.add(r.id));
+    saveCollapsedHeadings(collapsed); applyCollapsedHeadings(collapsed); renderOutline(box);
+  };
+  head.append(refresh, expandAll);
   box.append(head);
   const list = el('div', 'ins-list');
   for(const r of rows){
+    const row = el('div', 'ins-outline-row');
+    row.style.paddingLeft = (8 + Math.max(0, r.level - 1) * 14) + 'px';
+    const toggle = el('button', 'ins-outline-toggle', collapsed.has(r.id) ? '▸' : '▾');
+    toggle.type = 'button';
+    toggle.title = collapsed.has(r.id) ? t('展开这一节') : t('折叠这一节');
+    toggle.setAttribute('aria-label', toggle.title);
+    toggle.setAttribute('aria-pressed', collapsed.has(r.id) ? 'true' : 'false');
+    toggle.onclick = () => {
+      if(collapsed.has(r.id)) collapsed.delete(r.id); else collapsed.add(r.id);
+      saveCollapsedHeadings(collapsed); applyCollapsedHeadings(collapsed); renderOutline(box);
+    };
     const b = el('button', 'ins-item ins-outline', r.text);
     b.type = 'button';
-    b.style.paddingLeft = (8 + Math.max(0, r.level - 1) * 14) + 'px';
-    b.onclick = () => scrollToBlock(state.noteUid, state.pageId, r.id, r.text).catch(e => showToast(e.message));
-    list.append(b);
+    b.title = t('跳到这一节');
+    b.onclick = () => {
+      if(collapsed.has(r.id)){ collapsed.delete(r.id); saveCollapsedHeadings(collapsed); applyCollapsedHeadings(collapsed); }
+      scrollToBlock(state.noteUid, state.pageId, r.id, r.text).catch(e => showToast(e.message));
+    };
+    row.append(toggle, b); list.append(row);
   }
   box.append(list);
 }
@@ -205,11 +257,23 @@ async function generateDigest(host){
     if(!c?.base&&!c?.provider)throw Error(t('尚未配置模型。'));
     const res=await apiFetch(modelEndpoint(c),{method:'POST',headers:modelHeaders(c),
       body:JSON.stringify({model:c.model,messages:[{role:'system',content:DIGEST_PROMPT},{role:'user',content:md.slice(0,8000)}],
-        stream:false,max_tokens:1024,temperature:0.6,...modelThinkingParams(c)}),signal:AbortSignal.timeout(90000)});
+        stream:false,
+        /* 回顾需要给推理模型留下思考预算；1024 常会在 <think> 阶段耗尽，最终没有可见正文。 */
+        max_tokens:4096,
+        temperature:0.6,
+        ...modelThinkingParams(c)
+      }),timeoutMs:90000});
     const data=await res.json().catch(()=>({}));
     if(!res.ok)throw Error(data.error||('HTTP '+res.status));
-    const text=stripThink(data.choices?.[0]?.message?.content||'').trim();
-    if(!text)throw Error(t('模型没有返回内容。'));
+    const message=data.choices?.[0]?.message||{};
+    const rawContent=Array.isArray(message.content)
+      ? message.content.map(part=>typeof part==='string'?part:(part?.text||part?.content||'')).join('')
+      : (message.content ?? data.choices?.[0]?.text ?? data.output_text ?? '');
+    const text=stripThink(String(rawContent)).trim();
+    if(!text){
+      const finish=data.choices?.[0]?.finish_reason;
+      throw Error(t('模型没有返回内容。')+(finish?'（finish_reason: '+finish+'）':''));
+    }
     let box=host.querySelector('.ins-digest-text');
     if(!box){box=el('p','ins-digest-text');host.append(box);}
     box.textContent=text;
@@ -247,7 +311,7 @@ function fitPagePadding(){
      跳过写入；关层后面板盒恢复，ResizeObserver 会重算自愈。 */
   if(document.body.classList.contains('bookshelf-open')) return;
   const bl = document.getElementById('backlinks');
-  const extra = panel.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
+  const extra = (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
   pageEl.style.paddingBottom = Math.max(TAIL_PADDING_FLOOR_PX, extra) + 'px';
 }
 export function bindInsights(){
@@ -257,13 +321,26 @@ export function bindInsights(){
   const related = el('div', '');
   related.id = 'insRelated';
   const digest = el('div', 'ins-digest-wrap');
-  panel.append(outline, related, digest);
+  const drawer = el('details', 'ins-popover');
+  const trigger = el('summary', 'ins-trigger', t('本页大纲'));
+  const content = el('div', 'ins-popover-content');
+  content.append(outline, related, digest);
+  drawer.append(trigger, content);
+  panel.append(drawer);
+  drawer.addEventListener('keydown', e => {
+    if(e.key === 'Escape'){ drawer.open = false; trigger.focus(); }
+  });
+  /* 浮层打开后点击正文、工具栏或其它面板，立即收拢；面板内部操作不受影响。 */
+  document.addEventListener('pointerdown', e => {
+    if(drawer.open && !drawer.contains(e.target)) drawer.open = false;
+  }, true);
   const refresh = () => {
-    /* 收起（默认）时面板整体隐藏：跳过 DOM 重建，开启瞬间由 applyTail 重建。 */
-    if(!preference('pageTail')) return;
+    trigger.textContent = t('本页大纲');
+    /* 本页大纲始终可见；页面尾部开关只控制反向链接与其余尾部内容。 */
     /* 布局关键：body overflow hidden 且 .page 是唯一滚动容器（100vh）——面板若留在
        .page 外就在视口外的折叠区，人类永远看不到。随每次刷新搬回 .page 末尾
        （pmHost 之后）；backlinks 同规则，注册顺序保证最终次序为 [正文, 反向链接, 洞察]。 */
+    /* 大纲入口位于正文前；orderPageTail 负责稳定其 DOM 位置，避免刷新时把悬浮窗搬走。 */
     orderPageTail();
     renderOutline(outline);
     renderRelatedPrepare();
@@ -280,8 +357,9 @@ export function bindInsights(){
       btn.classList.toggle('active', on);   /* fmt-bar 按钮亮态键是 active */
       btn.setAttribute('aria-pressed', String(on));   /* 亮态只有视觉，读屏要 aria-pressed */
     }
-    if(on){ refresh(); refreshBacklinks(); }   // 开启瞬间重建两面板（backlinks 平日被门控跳过，可能过期）
-    else fitPagePadding();     // 隐藏后 offsetHeight=0，padding 自然回到下限
+    refresh();
+    if(on) refreshBacklinks();
+    else fitPagePadding();
   };
   const tailBtn = document.getElementById('tailBtn');
   if(tailBtn){
@@ -300,6 +378,9 @@ export function bindInsights(){
   const blEl = document.getElementById('backlinks');
   if(blEl) tailRO.observe(blEl);
   document.addEventListener('alongside:page', refresh);
+  /* 翻页时 state 身份更新与 BlockNote 重挂载并非同一帧：page 事件可能早于新文档到达。
+     page-settled 是编辑器完成重挂载后的稳定边界，必须再次重建尾部大纲。 */
+  document.addEventListener('alongside:page-settled', refresh);
   onLocaleRefresh(refresh);
   /* 打字期间大纲不跟随：alongside:page 只在翻页/加载时派发。编辑事务后节流
      重建大纲（只重渲染大纲区，不动相关段落/回顾两个有状态的区） */

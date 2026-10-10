@@ -39,6 +39,9 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
    句柄/列宽调整/按钮等自带 cursor 规则的交互件不受影响。 */
 #pmHost { cursor: text; }
 
+/* Heading 折叠是纯视图状态：隐藏 blockContainer，不改变 BlockNote 文档、块 ID 或撤销历史。 */
+#pmHost .alongside-heading-hidden { display: none !important; }
+
 /* 图片主体不做拖拽（BN 上游 draggable=false，拖拽只从左侧六点句柄发起），
    但 PM 给 selectable 节点的 pointer 手型会让用户误以为能拖——改成 move 之外的
    真实语义：图片主体是点击选中（default），拖动请用句柄（句柄自带 grab）。

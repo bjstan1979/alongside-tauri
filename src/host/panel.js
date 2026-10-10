@@ -17,18 +17,16 @@ export function onLocaleRefresh(fn){
   return () => document.removeEventListener('alongside:locale', fn);
 }
 
-/* 正文尾部面板的唯一顺序事实源：目标顺序 .page 内 = [note-page-nav, pmHost,
-   #backlinks, #pageInsights]。两个面板的 refresh 各自调用，无论谁先谁后、
-   pmHost 是否被重挂，都按目标序列收敛（末尾两步 append 即天然有序）。
-   注意 .page 的底 padding 需容纳面板（fitPagePadding，由 insights 侧调用）。 */
+/* 页面面板顺序事实源：大纲入口在正文前，反向链接仍在正文后。
+   #pageInsights 现在是编辑器顶部 sticky 浮层；不能再把它 append 到页面尾部，
+   否则 refresh/翻页/语言切换会把悬浮入口搬走，造成时有时无和鼠标移入消失。 */
 export function orderPageTail(){
   const pageEl = document.querySelector('.page');
   if(!pageEl) return;
   const bl = document.getElementById('backlinks');
   const ins = document.getElementById('pageInsights');
-  /* 已收敛则跳过：本函数在每次 refresh/翻页/语言切换/开关时被调，无条件
-     appendChild 会 detach/重插节点，重启面板内 CSS 过渡并清掉进行中的文本选区。 */
-  if(bl?.parentElement===pageEl && ins?.parentElement===pageEl && bl.nextElementSibling===ins && !ins.nextElementSibling) return;
-  if(bl) pageEl.appendChild(bl);
-  if(ins) pageEl.appendChild(ins);
+  const pm = document.getElementById('pmHost');
+  if(ins && pm?.parentElement === pageEl) pageEl.insertBefore(ins, pm);
+  if(bl && pm?.parentElement === pageEl) pageEl.insertBefore(bl, pm.nextElementSibling);
+  else if(bl && bl.parentElement !== pageEl) pageEl.appendChild(bl);
 }

@@ -1,12 +1,36 @@
 /* 本页洞察面板（大纲 + 相关段落）：与 #backlinks 同位同宽，空时隐藏 */
 #pageInsights{
-  /* 780 必须与 styles.css 的 #backlinks,#pageInsights 规则一致：本节在打包后
-     更靠后，同特异性会覆盖前者——写 660 会导致反链 780/洞察 660 两条宽度。 */
-  max-width: min(var(--paper-max, 780px), 100%); margin: 0 auto;
-  transform: translateX(var(--paper-shift, 0px));   /* 与纸面同宽同平移：左右边缘严格对齐正文 */
+  /* 编辑器顶部悬浮控制面板：不再跟正文一起滚到页面尾部。 */
+  position: sticky; top: 0; z-index: 8;
+  width: auto; max-width: min(var(--paper-max, 780px), 100%); margin: 0 auto;
+  transform: translateX(var(--paper-shift, 0px));
+  padding: 2px 0;
+  background: transparent;
+  backdrop-filter: none;
   font-size: calc(13px * var(--efs, 1)); color: var(--ink-2);
 }
 #pageInsights:empty{ display: none; }
+#pageInsights .ins-popover{ position: relative; }
+#pageInsights .ins-trigger{
+  width: fit-content; cursor: pointer; padding: 3px 8px;
+  font-size: 12px; color: var(--ink-3); border: 0; background: transparent; border-radius: 6px;
+  white-space: nowrap;
+}
+#pageInsights .ins-trigger:hover{ background: var(--accent-soft); color: var(--ink-2); }
+#pageInsights .ins-popover[open] .ins-trigger{ color: var(--ink-2); background: var(--accent-soft); }
+#pageInsights .ins-popover-content{
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 20;
+  width: min(420px, calc(100vw - 32px)); box-sizing: border-box;
+  max-height: min(65vh, 540px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 12px 14px; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px;
+}
+#pageInsights .ins-outline-row .ins-item{ flex: 1; min-width: 0; }
+#pageInsights .ins-outline-toggle{ border-color: transparent; background: transparent; }
+#pageInsights .ins-outline .ins-item{ border-color: transparent; padding-right: 10px; }
+@media (max-width: 720px){
+  #pageInsights .ins-popover-content{ width: min(100%, calc(100vw - 32px)); max-height: 60dvh; }
+}
 #pageInsights .ins-head{
   display: flex; align-items: center; gap: 8px;
   font-size: 12px; color: var(--ink-3); margin: 10px 0 6px; letter-spacing: .04em;
@@ -16,7 +40,11 @@
   border-radius: 10px; padding: 1px 8px; font-size: 11px; cursor: pointer;
 }
 #pageInsights .ins-refresh:hover{ border-color: var(--accent); color: var(--accent); }
+
 #pageInsights .ins-list{ display: flex; flex-direction: column; gap: 4px; }
+#pageInsights .ins-outline-row{ display:flex; align-items:stretch; gap:2px; }
+#pageInsights .ins-outline-toggle{ flex:0 0 24px; border:1px solid var(--line); background:var(--bg); color:var(--ink-3); border-radius:10px; cursor:pointer; }
+#pageInsights .ins-outline-toggle:hover{ border-color:var(--accent); color:var(--accent); }
 #pageInsights .ins-item{
   text-align: left; border: 1px solid var(--line); background: var(--bg);
   border-radius: 10px; padding: 5px 10px; cursor: pointer; color: var(--ink-2);

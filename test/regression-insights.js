@@ -19,7 +19,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     await new Promise((resolve,reject)=>{const end=Date.now()+15000;const t=setInterval(async()=>{try{if((await fetch(base+'/api/embed/status')).status===401){clearInterval(t);resolve();}}catch{}if(Date.now()>end){clearInterval(t);reject(new Error('fixture timeout'));}},50);});
     browser = await tb.launchBrowser();
     const page = await browser.newPage({ viewport:{width:1440,height:960}, reducedMotion:'reduce' });
-    const errors = []; page.on('pageerror', e=>errors.push(e.message));
+    const errors = []; page.on('pageerror', e=>{ errors.push(e.message); console.error('PAGEERROR', e.stack); });
     page.on('console', m=>{ if(m.text().includes('[ins-dbg]')) console.log('PAGE:',m.text()); });
     await require('./_tb')(page, token);
     await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/digest-model',key:'fixture',model:'fixture'}));});
@@ -27,7 +27,12 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     await require('./_tb').waitSettled(page);
     /* 绑定时机不依赖宿主脚本同步执行的巧合：等编辑器就绪再点开关（与其余回归一致） */
     await page.waitForFunction(()=>window.pmView&&window.__alongsideBN?.ready(),null,{timeout:20000});
-    await page.locator('#tailBtn').click();   // 尾部面板默认收起，开启后再测
+    await page.locator('#tailBtn').click();
+    await page.locator('#pageInsights .ins-trigger').click();
+    assert.equal(await page.locator('#pageInsights .ins-popover').getAttribute('open'), '');
+    await page.locator('#pmHost').click({position:{x:20,y:20}});
+    await page.waitForFunction(()=>!document.querySelector('#pageInsights .ins-popover')?.open);
+    await page.locator('#pageInsights .ins-trigger').click();
     await page.evaluate(async()=>{ await toolNewNote('洞察测试'); await revisionChain; });
     /* 造正文：两个标题 + 一段足长正文（≥24 字符，可作相关段落查询源） */
     const paraId = await page.evaluate(()=>{
@@ -52,7 +57,21 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     /* 点击大纲项 → 滚动到块并闪 highlight */
     await page.waitForFunction(()=>document.querySelectorAll('#pageInsights .ins-item').length>=2);
     const targetId = await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='heading' && b.content?.[0]?.text!=='未命名笔记')?.id);
+    const beforeFold = await page.evaluate(()=>JSON.stringify(window.__alongsideBN.getDocument()));
+    const firstToggle = page.locator('#pageInsights .ins-outline-toggle').first();
+    if(await firstToggle.getAttribute('aria-pressed') === 'true') await firstToggle.click();
+    await page.locator('#pageInsights .ins-outline-toggle').first().click();
+    await page.waitForFunction(id=>{
+      const block=document.querySelector('#pmHost [data-id="'+id+'"]');
+      return block && getComputedStyle(block).display==='none';
+    }, paraId);
+    assert.equal(await page.evaluate(()=>JSON.stringify(window.__alongsideBN.getDocument())),beforeFold,'折叠不得改变 BlockNote 文档');
     await page.locator('#pageInsights .ins-item').first().click();
+    await page.waitForFunction(id=>{
+      const block=document.querySelector('#pmHost [data-id="'+id+'"]');
+      return block && getComputedStyle(block).display!=='none';
+    }, paraId);
+    console.log('PASS: heading collapse hides descendants, outline navigation expands, document stays unchanged');
     await page.waitForFunction(id=>{
       const n=document.querySelector('#pmHost [data-id="'+id+'"]');
       if(!n) return false;
@@ -62,16 +81,11 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     console.log('PASS: outline click scrolls the heading into view; disabled semantic search explains itself');
     /* 布局可达性：面板必须在 .page 滚动容器内，滚到正文底部后对用户可见
        （body overflow hidden，面板在 .page 外=视口外折叠区，人类永远看不到） */
-    const placement = await page.evaluate(async()=>{
-      const panel=document.querySelector('#pageInsights'), pageEl=document.querySelector('.page');
-      const inPage=!!(pageEl&&panel&&panel.parentElement===pageEl);
-      pageEl.scrollTop=pageEl.scrollHeight;
-      await new Promise(r=>setTimeout(r,120));
-      const b=panel.getBoundingClientRect();
-      return {inPage,bottom:Math.round(b.bottom),top:Math.round(b.top),viewportH:innerHeight,
-        reachable:b.bottom<=innerHeight+1&&b.top<innerHeight};
+    const placement = await page.evaluate(()=>{
+      const panel=document.querySelector('#pageInsights'), pageEl=document.querySelector('.page'), paper=document.querySelector('#pmHost');
+      return {inPage:panel?.parentElement===pageEl, beforePaper:!!(panel&&paper&&(panel.compareDocumentPosition(paper)&Node.DOCUMENT_POSITION_FOLLOWING)), position:getComputedStyle(panel).position};
     });
-    assert.ok(placement.inPage&&placement.reachable,'洞察面板必须随正文滚动可达：'+JSON.stringify(placement));
+    assert.ok(placement.inPage&&placement.beforePaper&&placement.position==='sticky','大纲应固定在正文顶部：'+JSON.stringify(placement));
     const blPlace = await page.evaluate(async()=>{
       const panel=document.querySelector('#backlinks'), pageEl=document.querySelector('.page');
       if(!panel) return {missing:true};
@@ -81,7 +95,11 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
       return {inPage:panel.parentElement===pageEl,reachable:b.bottom<=innerHeight+1};
     });
     assert.ok(blPlace.missing||blPlace.inPage,'反向链接面板也应随正文滚动：'+JSON.stringify(blPlace));
-    console.log('PASS: insights/backlinks panels are inside the .page scroll flow and user-reachable');
+    assert.equal(await page.evaluate(()=>{
+      const panel=document.querySelector('#pageInsights'),paper=document.querySelector('#pmHost');
+      return getComputedStyle(panel).position==='sticky' && !!(panel.compareDocumentPosition(paper)&Node.DOCUMENT_POSITION_FOLLOWING);
+    }),true,'大纲入口应位于正文前并在滚动时保持可见');
+    console.log('PASS: sticky outline stays reachable at the editor top; backlinks remain in page flow');
     /* 相关段落：夹具无 embedding.json → 服务端 enabled:false → 明确提示而非静默 */
     await page.locator('#insRelated .ins-related-btn').click();
     await page.waitForFunction(()=>document.querySelector('#insRelated').textContent.includes('语义检索未启用'));
@@ -127,7 +145,17 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     await page.waitForFunction(()=>document.querySelector('#pageInsights .ins-digest-text')?.textContent.includes('口语版回顾：'),null,{polling:100,timeout:15000});
     assert.ok((await page.locator('#pageInsights .ins-digest-btn').innerText()).includes('重播'),'完成后按钮变重播');
     console.log('PASS: spoken digest generates one-shot, stays readable in panel, button flips to replay');
-    await page.screenshot({ path: path.join(tmp,'insights.png') });
+    await page.locator('#referencesBtn').click();
+    await page.locator('#materialsPanel').waitFor({state:'visible'});
+    assert.equal(await page.locator('#pageInsights .ins-trigger').isVisible(),true,'资料库打开时大纲入口仍可见');
+    await page.screenshot({ path: path.join(tmp,'outline-with-library.png') });
+    await page.locator('#materialsClose').click();
+    await page.setViewportSize({width:390,height:844});
+    const mobile = await page.locator('#pageInsights .ins-popover-content').boundingBox();
+    assert.ok(mobile && mobile.x >= 0 && mobile.x + mobile.width <= 391,'窄屏浮层不得溢出屏幕：'+JSON.stringify(mobile));
+    await page.screenshot({ path: path.join(tmp,'outline-mobile.png') });
+    console.log('PASS: outline and reference library coexist; narrow-screen popover stays within viewport');
+    console.log('Evidence:', tmp);
   }finally{
     try{ if(browser) await browser.close(); }catch{}
     try{ child.kill('SIGKILL'); }catch{}

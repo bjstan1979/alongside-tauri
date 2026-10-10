@@ -491,8 +491,7 @@ select option {
 #backlinks:empty {
   display: none;
 }
-body.page-tail-off #backlinks,
-body.page-tail-off #pageInsights {
+body.page-tail-off #backlinks {
   display: none !important;
 }
 #backlinks .bl-head {
@@ -4077,14 +4076,76 @@ button[aria-disabled=true] {
 
 /* src/host/insights.css */
 #pageInsights {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  width: auto;
   max-width: min(var(--paper-max, 780px), 100%);
   margin: 0 auto;
   transform: translateX(var(--paper-shift, 0px));
+  padding: 2px 0;
+  background: transparent;
+  backdrop-filter: none;
   font-size: calc(13px * var(--efs, 1));
   color: var(--ink-2);
 }
 #pageInsights:empty {
   display: none;
+}
+#pageInsights .ins-popover {
+  position: relative;
+}
+#pageInsights .ins-trigger {
+  width: fit-content;
+  cursor: pointer;
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+#pageInsights .ins-trigger:hover {
+  background: var(--accent-soft);
+  color: var(--ink-2);
+}
+#pageInsights .ins-popover[open] .ins-trigger {
+  color: var(--ink-2);
+  background: var(--accent-soft);
+}
+#pageInsights .ins-popover-content {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: min(420px, calc(100vw - 32px));
+  box-sizing: border-box;
+  max-height: min(65vh, 540px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#pageInsights .ins-outline-row .ins-item {
+  flex: 1;
+  min-width: 0;
+}
+#pageInsights .ins-outline-toggle {
+  border-color: transparent;
+  background: transparent;
+}
+#pageInsights .ins-outline .ins-item {
+  border-color: transparent;
+  padding-right: 10px;
+}
+@media (max-width: 720px) {
+  #pageInsights .ins-popover-content {
+    width: min(100%, calc(100vw - 32px));
+    max-height: 60dvh;
+  }
 }
 #pageInsights .ins-head {
   display: flex;
@@ -4112,6 +4173,23 @@ button[aria-disabled=true] {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+#pageInsights .ins-outline-row {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+#pageInsights .ins-outline-toggle {
+  flex: 0 0 24px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-3);
+  border-radius: 10px;
+  cursor: pointer;
+}
+#pageInsights .ins-outline-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 #pageInsights .ins-item {
   text-align: left;

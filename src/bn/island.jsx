@@ -31,6 +31,7 @@ const ctx = {
   shell: null,
   remountCounter: 0,
   anchors: { a: null, b: null },   // 锚点：{ 块id, 精确文本位置 }｜null——徽章落在点击处（posAtCoords），随编辑经 mapping 保位
+  collapsedHeadings: new Set(),    // 正文章节折叠，仅视图状态，不进入正文文档
   ctrlDown: false,
   ctrlAtDown: false,
 };
@@ -67,6 +68,83 @@ import { addRowAfter } from "prosemirror-tables";
 import { closeHistory } from "prosemirror-history";
 
 const focusKey = new PluginKey("alongsideFocus");
+const collapseKey = new PluginKey("alongsideHeadingCollapse");
+
+function flattenedBlocks(blocks, out = []){
+  for(const block of blocks || []){
+    out.push(block);
+    flattenedBlocks(block.children, out);
+  }
+  return out;
+}
+
+/* 计算 heading 以下的可见区间。折叠只影响 DOM decoration，BlockNote 文档和 AI 快照保持完整。 */
+function collapsedBlockIds(blocks, collapsed){
+  const flat = flattenedBlocks(blocks);
+  const hidden = new Set();
+  for(let i = 0; i < flat.length; i++){
+    const heading = flat[i];
+    if(heading.type !== "heading" || !collapsed.has(heading.id)) continue;
+    const level = Number(heading.props?.level) || 1;
+    for(let j = i + 1; j < flat.length; j++){
+      const next = flat[j];
+      if(next.type === "heading" && (Number(next.props?.level) || 1) <= level) break;
+      hidden.add(next.id);
+    }
+  }
+  return hidden;
+}
+
+const collapsePlugin = new Plugin({
+  key: collapseKey,
+  state: {
+    init: () => ({ ids: new Set(), hidden: new Set() }),
+    apply(tr, value){
+      const meta = tr.getMeta(collapseKey);
+      if(meta !== undefined){
+        const ids = new Set(meta.ids || []);
+        return { ids, hidden: collapsedBlockIds(ctx.editor?.document || [], ids) };
+      }
+      return value;
+    },
+  },
+  appendTransaction(transactions, oldState, newState){
+    if(!transactions.some(tr => tr.selectionSet)) return null;
+    const value = collapseKey.getState(newState);
+    if(!value?.hidden?.size) return null;
+    let blockId = null;
+    for(let d = newState.selection.$from.depth; d > 0; d--){
+      const id = newState.selection.$from.node(d).attrs?.id;
+      if(id){ blockId = id; break; }
+    }
+    if(!blockId || !value.hidden.has(blockId)) return null;
+    const flat = flattenedBlocks(ctx.editor?.document || []);
+    const index = flat.findIndex(block => block.id === blockId);
+    if(index < 0) return null;
+    const ids = new Set(value.ids);
+    for(let i = index - 1; i >= 0; i--){
+      const block = flat[i];
+      if(block.type === "heading" && ids.has(block.id)){
+        ids.delete(block.id);
+        break;
+      }
+    }
+    return newState.tr.setMeta(collapseKey, { ids }).setMeta("addToHistory", false);
+  },
+  props: {
+    decorations(state){
+      const value = collapseKey.getState(state);
+      if(!value?.hidden?.size) return null;
+      const decorations = [];
+      state.doc.descendants((node, pos) => {
+        if(node.type.name === "blockContainer" && value.hidden.has(node.attrs?.id))
+          decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: "alongside-heading-hidden" }));
+      });
+      return DecorationSet.create(state.doc, decorations);
+    },
+  },
+});
+
 const focusPlugin = new Plugin({
   key: focusKey,
   state: {
@@ -779,6 +857,19 @@ const api = {
     refreshFocusDecorations();
     return !!on;
   },
+  pmSetCollapsedHeadings: (view, ids) => {
+    ctx.collapsedHeadings = new Set(ids || []);
+    try{
+      const v = viewOf(ctx.editor);
+      if(!v?.state || typeof v.dispatch !== "function") return [...ctx.collapsedHeadings];
+      if(!Array.isArray(v.state.plugins) || !v.state.plugins.some(p => p.key === collapseKey.key)) return [...ctx.collapsedHeadings];
+      const current = collapseKey.getState(v.state);
+      const next = [...ctx.collapsedHeadings];
+      if(JSON.stringify([...(current?.ids || [])].sort()) !== JSON.stringify([...next].sort()))
+        v.dispatch(v.state.tr.setMeta(collapseKey, { ids: next }).setMeta("addToHistory", false));
+    }catch(e){ console.warn("[BN] heading collapse unavailable", e); }
+    return [...ctx.collapsedHeadings];
+  },
   /* 光标移到文档末尾（新笔记落焦） */
   pmMoveCursorToEnd: () => withEditor(editor => {
     try{
@@ -1091,6 +1182,7 @@ const api = {
   htmlToDoc: html => api.setEditorHTML(html) && { content: { size: 0, content: [] } },
 };
 window.__alongsidePM = api;
+window.dispatchEvent(new CustomEvent('alongside:bn-ready'));
 /* 提案期编辑守卫句柄：宿主设 {active, allowedIds}，editGuardPlugin 按其过滤事务 */
 window.__alongsideEditGuard = { active: false, allowedIds: null };
 try{
@@ -1869,6 +1961,7 @@ function EditorIsland({ shell }){
       try{
         const tt = editor._tiptapEditor;
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === focusKey.key)) tt.registerPlugin(focusPlugin);
+        if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === collapseKey.key)) tt.registerPlugin(collapsePlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === editGuardKey.key)) tt.registerPlugin(editGuardPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === anchorPluginKey.key)) tt.registerPlugin(anchorPlugin);
       }catch(e){ console.error("[BN] decoration 插件注册失败: " + (e && e.message)); }

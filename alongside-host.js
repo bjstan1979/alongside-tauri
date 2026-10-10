@@ -1901,11 +1901,16 @@
         "\u8BED\u97F3\u5408\u6210\u4E0D\u53EF\u7528\uFF1A": "Speech synthesis unavailable: ",
         "\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9\u3002": "The model returned nothing.",
         // ---- 页面尾部面板总开关（insights.js #tailBtn） ----
-        "\u9875\u9762\u5C3E\u90E8\u9762\u677F\uFF1A\u53CD\u5411\u94FE\u63A5\u4E0E\u6D1E\u5BDF\uFF08\u76F8\u5173\u6BB5\u843D\u3001\u5927\u7EB2\u3001\u53E3\u8BED\u7248\u56DE\u987E\uFF09\uFF1B\u9ED8\u8BA4\u6536\u8D77": "Page-tail panels: backlinks & insights (related passages, outline, spoken recap); hidden by default",
+        "\u9875\u9762\u5C3E\u90E8\u9762\u677F\uFF1A\u53CD\u5411\u94FE\u63A5\u4E0E\u76F8\u5173\u6BB5\u843D\u3001\u53E3\u8BED\u7248\u56DE\u987E\uFF1B\u9ED8\u8BA4\u6536\u8D77": "Page-tail panels: backlinks, related passages & spoken recap; hidden by default",
         "\u9875\u9762\u5C3E\u90E8\u9762\u677F\u5F00\u5173": "Page-tail panels toggle",
         "\u4FDD\u5B58\u8FD9\u7BC7\u7B14\u8BB0\u540E\uFF0C\u5C31\u80FD\u4ECE\u5176\u4ED6\u7B14\u8BB0\u91CC\u627E\u76F8\u5173\u6BB5\u843D\u3002": "Save this note to search your other notes for related passages.",
         // ---- 本页洞察（insights.js：大纲 + 相关段落） ----
         "\u672C\u9875\u5927\u7EB2": "This page's outline",
+        "\u5168\u90E8\u5C55\u5F00": "Expand all",
+        "\u5168\u90E8\u6298\u53E0": "Collapse all",
+        "\u5C55\u5F00\u8FD9\u4E00\u8282": "Expand this section",
+        "\u6298\u53E0\u8FD9\u4E00\u8282": "Collapse this section",
+        "\u8DF3\u5230\u8FD9\u4E00\u8282": "Jump to this section",
         "\u5237\u65B0": "Refresh",
         "\u6309\u5F53\u524D\u6B63\u6587\u5237\u65B0": "Refresh from current text",
         "\u627E\u76F8\u5173\u6BB5\u843D": "Find related passages",
@@ -20033,9 +20038,10 @@
     if (!pageEl) return;
     const bl = document.getElementById("backlinks");
     const ins = document.getElementById("pageInsights");
-    if (bl?.parentElement === pageEl && ins?.parentElement === pageEl && bl.nextElementSibling === ins && !ins.nextElementSibling) return;
-    if (bl) pageEl.appendChild(bl);
-    if (ins) pageEl.appendChild(ins);
+    const pm = document.getElementById("pmHost");
+    if (ins && pm?.parentElement === pageEl) pageEl.insertBefore(ins, pm);
+    if (bl && pm?.parentElement === pageEl) pageEl.insertBefore(bl, pm.nextElementSibling);
+    else if (bl && bl.parentElement !== pageEl) pageEl.appendChild(bl);
   }
   var init_panel = __esm({
     "src/host/panel.js"() {
@@ -27564,10 +27570,40 @@ ${d.content || ""}` };
     };
     setTimeout(retick, 150);
   }
+  var collapsedHeadingKey = () => "alongside.headingCollapse.v1." + String(state.noteUid || "none");
+  function collapsedHeadingStore() {
+    try {
+      const value = JSON.parse(localStorage.getItem(collapsedHeadingKey()) || "{}");
+      return value && !Array.isArray(value) && typeof value === "object" ? value : {};
+    } catch {
+      return {};
+    }
+  }
+  function loadCollapsedHeadings(defaultIds = []) {
+    const store = collapsedHeadingStore();
+    const raw = store[String(state.pageId || "page-1")];
+    return Array.isArray(raw) ? new Set(raw) : new Set(defaultIds);
+  }
+  function saveCollapsedHeadings(ids) {
+    try {
+      const store = collapsedHeadingStore();
+      store[String(state.pageId || "page-1")] = [...ids];
+      localStorage.setItem(collapsedHeadingKey(), JSON.stringify(store));
+    } catch {
+    }
+  }
+  function applyCollapsedHeadings(ids) {
+    window.__alongsidePM?.pmSetCollapsedHeadings?.(window.pmView, [...ids]);
+  }
   function renderOutline(box) {
     const rows = outlineRows();
     box.replaceChildren();
     if (!rows.length) return;
+    const collapsed = loadCollapsedHeadings(rows.map((r) => r.id));
+    if (!localStorage.getItem(collapsedHeadingKey())) saveCollapsedHeadings(collapsed);
+    const valid = new Set(rows.map((r) => r.id));
+    for (const id of [...collapsed]) if (!valid.has(id)) collapsed.delete(id);
+    applyCollapsedHeadings(collapsed);
     const head = el("div", "ins-head", t("\u672C\u9875\u5927\u7EB2"));
     const refresh4 = el("button", "ins-refresh", t("\u5237\u65B0"));
     refresh4.type = "button";
@@ -27577,15 +27613,48 @@ ${d.content || ""}` };
       renderOutline(box);
       renderRelatedPrepare();
     };
-    head.append(refresh4);
+    const allCollapsed = rows.length > 0 && rows.every((r) => collapsed.has(r.id));
+    const expandAll = el("button", "ins-refresh", t(allCollapsed ? "\u5168\u90E8\u5C55\u5F00" : "\u5168\u90E8\u6298\u53E0"));
+    expandAll.type = "button";
+    expandAll.title = t(allCollapsed ? "\u5168\u90E8\u5C55\u5F00" : "\u5168\u90E8\u6298\u53E0");
+    expandAll.onclick = () => {
+      if (rows.every((r) => collapsed.has(r.id))) collapsed.clear();
+      else rows.forEach((r) => collapsed.add(r.id));
+      saveCollapsedHeadings(collapsed);
+      applyCollapsedHeadings(collapsed);
+      renderOutline(box);
+    };
+    head.append(refresh4, expandAll);
     box.append(head);
     const list2 = el("div", "ins-list");
     for (const r of rows) {
+      const row = el("div", "ins-outline-row");
+      row.style.paddingLeft = 8 + Math.max(0, r.level - 1) * 14 + "px";
+      const toggle = el("button", "ins-outline-toggle", collapsed.has(r.id) ? "\u25B8" : "\u25BE");
+      toggle.type = "button";
+      toggle.title = collapsed.has(r.id) ? t("\u5C55\u5F00\u8FD9\u4E00\u8282") : t("\u6298\u53E0\u8FD9\u4E00\u8282");
+      toggle.setAttribute("aria-label", toggle.title);
+      toggle.setAttribute("aria-pressed", collapsed.has(r.id) ? "true" : "false");
+      toggle.onclick = () => {
+        if (collapsed.has(r.id)) collapsed.delete(r.id);
+        else collapsed.add(r.id);
+        saveCollapsedHeadings(collapsed);
+        applyCollapsedHeadings(collapsed);
+        renderOutline(box);
+      };
       const b = el("button", "ins-item ins-outline", r.text);
       b.type = "button";
-      b.style.paddingLeft = 8 + Math.max(0, r.level - 1) * 14 + "px";
-      b.onclick = () => scrollToBlock(state.noteUid, state.pageId, r.id, r.text).catch((e) => showToast(e.message));
-      list2.append(b);
+      b.title = t("\u8DF3\u5230\u8FD9\u4E00\u8282");
+      b.onclick = () => {
+        if (collapsed.has(r.id)) {
+          collapsed.delete(r.id);
+          saveCollapsedHeadings(collapsed);
+          applyCollapsedHeadings(collapsed);
+        }
+        scrollToBlock(state.noteUid, state.pageId, r.id, r.text).catch((e) => showToast(e.message));
+      };
+      row.append(toggle, b);
+      list2.append(row);
     }
     box.append(list2);
   }
@@ -27700,16 +27769,22 @@ ${d.content || ""}` };
           model: c.model,
           messages: [{ role: "system", content: DIGEST_PROMPT }, { role: "user", content: md2.slice(0, 8e3) }],
           stream: false,
-          max_tokens: 1024,
+          /* 回顾需要给推理模型留下思考预算；1024 常会在 <think> 阶段耗尽，最终没有可见正文。 */
+          max_tokens: 4096,
           temperature: 0.6,
           ...modelThinkingParams(c)
         }),
-        signal: AbortSignal.timeout(9e4)
+        timeoutMs: 9e4
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw Error(data.error || "HTTP " + res.status);
-      const text2 = stripThink(data.choices?.[0]?.message?.content || "").trim();
-      if (!text2) throw Error(t("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9\u3002"));
+      const message = data.choices?.[0]?.message || {};
+      const rawContent = Array.isArray(message.content) ? message.content.map((part) => typeof part === "string" ? part : part?.text || part?.content || "").join("") : message.content ?? data.choices?.[0]?.text ?? data.output_text ?? "";
+      const text2 = stripThink(String(rawContent)).trim();
+      if (!text2) {
+        const finish = data.choices?.[0]?.finish_reason;
+        throw Error(t("\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9\u3002") + (finish ? "\uFF08finish_reason: " + finish + "\uFF09" : ""));
+      }
       let box = host.querySelector(".ins-digest-text");
       if (!box) {
         box = el("p", "ins-digest-text");
@@ -27759,7 +27834,7 @@ ${d.content || ""}` };
     if (!pageEl || !panel) return;
     if (document.body.classList.contains("bookshelf-open")) return;
     const bl = document.getElementById("backlinks");
-    const extra = panel.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
+    const extra = (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
     pageEl.style.paddingBottom = Math.max(TAIL_PADDING_FLOOR_PX, extra) + "px";
   }
   function bindInsights() {
@@ -27769,9 +27844,23 @@ ${d.content || ""}` };
     const related = el("div", "");
     related.id = "insRelated";
     const digest = el("div", "ins-digest-wrap");
-    panel.append(outline, related, digest);
+    const drawer = el("details", "ins-popover");
+    const trigger = el("summary", "ins-trigger", t("\u672C\u9875\u5927\u7EB2"));
+    const content = el("div", "ins-popover-content");
+    content.append(outline, related, digest);
+    drawer.append(trigger, content);
+    panel.append(drawer);
+    drawer.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        drawer.open = false;
+        trigger.focus();
+      }
+    });
+    document.addEventListener("pointerdown", (e) => {
+      if (drawer.open && !drawer.contains(e.target)) drawer.open = false;
+    }, true);
     const refresh4 = () => {
-      if (!preference("pageTail")) return;
+      trigger.textContent = t("\u672C\u9875\u5927\u7EB2");
       orderPageTail();
       renderOutline(outline);
       renderRelatedPrepare();
@@ -27786,10 +27875,9 @@ ${d.content || ""}` };
         btn.classList.toggle("active", on);
         btn.setAttribute("aria-pressed", String(on));
       }
-      if (on) {
-        refresh4();
-        refreshBacklinks();
-      } else fitPagePadding();
+      refresh4();
+      if (on) refreshBacklinks();
+      else fitPagePadding();
     };
     const tailBtn = document.getElementById("tailBtn");
     if (tailBtn) {
@@ -27805,6 +27893,7 @@ ${d.content || ""}` };
     const blEl = document.getElementById("backlinks");
     if (blEl) tailRO.observe(blEl);
     document.addEventListener("alongside:page", refresh4);
+    document.addEventListener("alongside:page-settled", refresh4);
     onLocaleRefresh(refresh4);
     let outlineTimer = 0;
     document.addEventListener("alongside:workspace-revision", () => {
