@@ -149,6 +149,14 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
     await page.screenshot({path:path.join(tmp,'drag-menu-bubble-avoid-'+theme+'.png')});
     await page.evaluate(()=>{document.getElementById('bubble').style.display='none';});
     await page.waitForFunction(x=>{const m=document.querySelector('.bn-drag-handle-menu');return m&&Math.abs(m.getBoundingClientRect().left-x)<=2;},natural,{timeout:5000});
+    /* 气泡停在屏幕中部、菜单在气泡左侧并不重叠：不得把菜单推过气泡（水平相交守卫） */
+    await page.evaluate(()=>{const b=document.getElementById('bubble');b.style.display='flex';b.style.left='620px';b.style.top='180px';b.style.height='320px';});
+    await page.waitForTimeout(500);
+    /* floating-ui 自身可能因固定浮层重摆菜单（对照实验证实与本功能无关）；
+       本功能的契约是：不真正重叠时模块零位移（变量为空、translate 为 0） */
+    const idle=await handleMenu.evaluate(e=>({shift:getComputedStyle(document.documentElement).getPropertyValue('--bn-bubble-avoid'),translate:getComputedStyle(e).translate}));
+    assert.equal(idle.shift.trim(),'','不重叠时避让变量必须为空');
+    assert.equal(idle.translate,'0px','不重叠时菜单不得被本功能平移');
     await page.evaluate(()=>{const b=document.getElementById('bubble');const backup=b.dataset.testBackup;if(backup)b.setAttribute('style',backup);else b.removeAttribute('style');delete b.dataset.testBackup;});
    }
    await handleMenu.locator('.bn-menu-item').filter({hasText:/Colors/i}).hover();
