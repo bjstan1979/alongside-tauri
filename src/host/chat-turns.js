@@ -230,23 +230,29 @@ export function compactToolRecord(box){
   const details = el('details', 'tool-record');
   const summary = el('summary', '', t('操作记录') + ' · ' + box.querySelectorAll('.t-line').length);
   details.append(summary);
-  for(const child of [...box.children]) details.append(child);
-  box.append(details);
+  /* 语音播放行不折叠：命令产出的音频要直接可播（工具日志收进操作记录，
+     播放控件留在活动盒可见区），否则用户得展开「操作记录」才能点播放。 */
+  const keep=[];
+  for(const child of [...box.children]){
+    if(child.classList?.contains('voice-list')) keep.push(child);
+    else details.append(child);
+  }
+  box.append(details, ...keep);
 }
 
 // Refresh factual badges and active searches after streaming/tool updates, without
 // rewriting bodies or forcing scrolling. Ignore our own summary/control mutations.
-/* 合帧调度：流式每帧都会改写 data-message-body/innerHTML，若逐帧全量刷新轮次分组，
-   长会话下主线程被刷新循环打满。首刷立即（leading）、突发内 400ms 合帧、尾刷必达
-   （trailing）——徽章与折叠态最多延迟 400ms，终态永不丢失。 */
-let refreshPending=false,refreshLast=0;
-const REFRESH_MIN_MS=400;
+/* microtask 合并：同一同步批次内的多次变更只刷一次（历史加载 O(N²)→O(N)）。
+   刷新节拍与基线一致——refreshChatTurns 会切换轮次折叠（改变内容高度），
+   任何延迟/节流都会与 followChat 的滚动几何竞态（回归实测：400ms 节流使
+   「回到底部恢复跟随」「停止后恢复图标」等时序断言轮番失败）。
+   流式每帧成本由 refresh 内部的 searchable 门控压缩（无搜索词不再物化
+   全对话文本），不靠改刷新时机。 */
+let refreshPending=false;
 export function scheduleChatTurnsRefresh(){
   if(refreshPending)return;
-  const since=performance.now()-refreshLast;
-  if(since>=REFRESH_MIN_MS){refreshLast=performance.now();refreshChatTurns();return;}
   refreshPending=true;
-  setTimeout(()=>{refreshPending=false;refreshLast=performance.now();refreshChatTurns();},REFRESH_MIN_MS-since);
+  queueMicrotask(()=>{refreshPending=false;refreshChatTurns();});
 }
 new MutationObserver(changes=>{
   if(!changes.some(change=>change.target.closest?.('.chat-turn-content'))) return;

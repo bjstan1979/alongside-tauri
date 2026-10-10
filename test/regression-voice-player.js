@@ -69,7 +69,9 @@ function makeWav(){
     const dur=await page.evaluate(()=>new Promise(res=>{const a=document.querySelector('.voice-item audio');if(a&&a.readyState>=1)res(a.duration);else a?.addEventListener('loadedmetadata',()=>res(a.duration),{once:true});setTimeout(()=>res(NaN),4000);}));
     assert.ok(Number.isFinite(dur)&&dur>0,'浏览器应解出 WAV 时长：'+dur);
     await page.locator('.voice-item .voice-btn').first().click();
-    await page.waitForFunction(()=>{const a=document.querySelector('.voice-item audio');return a&&!a.paused&&a.currentTime>0;},{timeout:5000});
+    /* 片段仅 0.5s：链路负载下轮询到时可能已自然播完（ended 后 paused 复归 true），
+       「已播完且时钟走过」同样证明解码与播放链路工作。 */
+    await page.waitForFunction(()=>{const a=document.querySelector('.voice-item audio');return a&&(a.ended||!a.paused)&&a.currentTime>0;},{timeout:5000});
     assert.match(await page.locator('.voice-item .voice-btn').first().innerText(),/暂停/,'播放中应显示暂停');
     await page.locator('.voice-item .voice-btn').first().click();
     await page.waitForFunction(()=>{const a=document.querySelector('.voice-item audio');return a&&a.paused;});

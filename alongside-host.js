@@ -2124,25 +2124,22 @@
     const details = el("details", "tool-record");
     const summary = el("summary", "", t("\u64CD\u4F5C\u8BB0\u5F55") + " \xB7 " + box.querySelectorAll(".t-line").length);
     details.append(summary);
-    for (const child of [...box.children]) details.append(child);
-    box.append(details);
+    const keep = [];
+    for (const child of [...box.children]) {
+      if (child.classList?.contains("voice-list")) keep.push(child);
+      else details.append(child);
+    }
+    box.append(details, ...keep);
   }
   function scheduleChatTurnsRefresh() {
     if (refreshPending) return;
-    const since = performance.now() - refreshLast;
-    if (since >= REFRESH_MIN_MS) {
-      refreshLast = performance.now();
-      refreshChatTurns();
-      return;
-    }
     refreshPending = true;
-    setTimeout(() => {
+    queueMicrotask(() => {
       refreshPending = false;
-      refreshLast = performance.now();
       refreshChatTurns();
-    }, REFRESH_MIN_MS - since);
+    });
   }
-  var storageKey, preferences, records, scope, all, sequence, query, hits, selectedHit, lastNeedle, eastEight, refreshPending, refreshLast, REFRESH_MIN_MS;
+  var storageKey, preferences, records, scope, all, sequence, query, hits, selectedHit, lastNeedle, eastEight, refreshPending;
   var init_chat_turns = __esm({
     "src/host/chat-turns.js"() {
       init_dom();
@@ -2176,8 +2173,6 @@
         hourCycle: "h23"
       });
       refreshPending = false;
-      refreshLast = 0;
-      REFRESH_MIN_MS = 400;
       new MutationObserver((changes) => {
         if (!changes.some((change) => change.target.closest?.(".chat-turn-content"))) return;
         scheduleChatTurnsRefresh();
@@ -24819,6 +24814,7 @@ ${d.content || ""}` };
       return;
     }
     selBtn.style.display = "flex";
+    selPlacedAt = performance.now();
     const width = selBtn.offsetWidth, height = selBtn.offsetHeight;
     selBtn.style.left = Math.max(8, Math.min(rect.left, innerWidth - width - 8)) + "px";
     const top = rect.bottom + height + 16 <= innerHeight ? rect.bottom + 8 : rect.top - height - 48;
@@ -25018,7 +25014,7 @@ ${d.content || ""}` };
       }, 60);
     });
     document.addEventListener("scroll", () => {
-      selBtn.style.display = "none";
+      if (performance.now() - selPlacedAt >= 350) selBtn.style.display = "none";
     }, true);
     selBtn.addEventListener("mousedown", (e) => e.preventDefault());
     selBtn.addEventListener("click", (e) => {
@@ -25066,7 +25062,7 @@ ${d.content || ""}` };
   function clearSelectionRange() {
     selRange = null;
   }
-  var selRange, selNoteUid, dragSelectBound, discussionQuote, quoteFlashTimer, quoteHighlight, quoteComparable, menuSelection;
+  var selRange, selNoteUid, selPlacedAt, dragSelectBound, discussionQuote, quoteFlashTimer, quoteHighlight, quoteComparable, menuSelection;
   var init_selection = __esm({
     "src/host/selection.js"() {
       init_bubble();
@@ -25079,6 +25075,7 @@ ${d.content || ""}` };
       init_workspace();
       selRange = null;
       selNoteUid = null;
+      selPlacedAt = 0;
       dragSelectBound = null;
       discussionQuote = null;
       quoteFlashTimer = null;

@@ -62,7 +62,18 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     const threadBox = await page.locator("#bThread").boundingBox();
     const aiBox = await page.locator(".b-msg.ai").last().boundingBox();
     assert.ok(aiBox.y>=threadBox.y && aiBox.y+aiBox.height<=threadBox.y+threadBox.height, "采样气泡应在线程可视区内: ai="+JSON.stringify(aiBox)+" thread="+JSON.stringify(threadBox));
-    assert.equal(await cur(aiBox.x+aiBox.width/2, aiBox.y+14), "text", "气泡文字上应为 text");
+    /* 文字采样按实际字形矩形而非盒顶固定偏移：字体度量/加载状态会让首行文字
+       距盒顶的间距变化（曾因 webfont 度量使 +14px 落进行高留白而误报 grab）。 */
+    const glyph = await page.evaluate(() => {
+      const ai=[...document.querySelectorAll('.b-msg.ai')].at(-1);
+      const p=ai.querySelector('.chat-markdown p')||ai;
+      const r=document.createRange(); r.selectNodeContents(p);
+      const rects=[...r.getClientRects()].filter(x=>x.width>0);
+      const f=rects[0];
+      if(!f) throw new Error('采样气泡无字形矩形');
+      return {x:f.left+f.width/2, y:(f.top+f.bottom)/2};
+    });
+    assert.equal(await cur(glyph.x, glyph.y), "text", "气泡文字上应为 text");
     assert.equal(await cur(aiBox.x+2, aiBox.y+14), "grab", "气泡左 padding 应为 grab");
     const btn = page.locator(".b-msg .m-acts button").first();
     if(await btn.count()){ const bb=await btn.boundingBox(); if(bb) assert.equal(await cur(bb.x+bb.width/2, bb.y+bb.height/2), "pointer", "按钮应为 pointer"); }

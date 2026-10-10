@@ -18,10 +18,15 @@ function findParaByQuote(q){
 
 /* 编辑选区只是候选；仅点击讨论入口才写入待发送引用。 */
 let selRange = null, selNoteUid = null;
+/* 入口刚放置的时刻：选区自身的 scrollIntoView（键盘扩选/程序定位）会在 120ms
+   防抖放置之后仍发出滚动事件（实测 +82ms 到达），若无宽限期，刚出现的入口会被
+   同一动作的晚到滚动藏掉且再无事件带回——凭空消失。 */
+let selPlacedAt = 0;
 
 function placeSelectionActions(rect){
   if(window.alongsideDesktop?.selectionMenu || usesNativeTouchSelection()){ selBtn.style.display = "none"; return; }
   selBtn.style.display = "flex";
+  selPlacedAt = performance.now();
   const width = selBtn.offsetWidth, height = selBtn.offsetHeight;
   selBtn.style.left = Math.max(8, Math.min(rect.left, innerWidth - width - 8)) + "px";
   // BlockNote 的格式工具栏在选区上方；陪伴入口放下方，避免遮住格式按钮。
@@ -236,7 +241,7 @@ export function bindSelection(){
       placeSelectionActions(rect);
     }, 60);
   });
-  document.addEventListener("scroll", ()=>{ selBtn.style.display = "none"; }, true);
+  document.addEventListener("scroll", ()=>{ if(performance.now()-selPlacedAt>=350) selBtn.style.display = "none"; }, true);
   selBtn.addEventListener("mousedown", e => e.preventDefault());
   // 点击入口时保留正文选区
   selBtn.addEventListener("click", e=>{
