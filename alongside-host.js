@@ -30503,6 +30503,7 @@ ${d.content || ""}` };
     listSignature = "";
     fermentData = null;
     fermentOpen = false;
+    materialGroupState.clear();
     switchView("materials");
     $("#materialsStatus").textContent = "";
     renderMaterials();
@@ -30597,7 +30598,8 @@ ${d.content || ""}` };
           g.rows.sort((a, b) => (finishOf(b) || 0) - (finishOf(a) || 0));
           const group = el("details", "material-group");
           group.dataset.taskGroup = g.gid;
-          group.open = ordered.indexOf(g) === 0 && g.gid.startsWith("task:");
+          group.open = materialGroupState.has(g.gid) ? materialGroupState.get(g.gid) : ordered.indexOf(g) === 0 && g.gid.startsWith("task:");
+          group.addEventListener("toggle", () => materialGroupState.set(g.gid, group.open));
           const sum = el("summary");
           const task = g.title ? null : tasks.find((t2) => t2.id === (runOf(g.rows[0])?.task_id || g.rows[0].origin_task_id));
           const label22 = g.title || task?.title || g.rows[0].title;
@@ -30709,6 +30711,7 @@ ${d.content || ""}` };
   }
   var fermentData = null;
   var fermentOpen = false;
+  var materialGroupState = /* @__PURE__ */ new Map();
   var fermentOutcome = () => ({
     attribution_rejected: t("\u5F52\u5C5E\u6838\u5BF9\u672A\u901A\u8FC7\uFF1A\u672A\u5C06\u8FD9\u6761\u8054\u60F3\u5E26\u56DE"),
     session_changed: t("\u4F1A\u8BDD\u5DF2\u53D8\u5316\uFF1A\u672C\u8F6E\u8054\u60F3\u672A\u6295\u9012"),

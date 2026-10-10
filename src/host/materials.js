@@ -59,7 +59,7 @@ function switchView(next){
 function scopeChanged(){
   if(owner===identity())return false;
   owner=identity();++sequence;readerSequence++;materials=[];tasks=[];runs=[];openedRun=null;refreshing=false;listSignature='';
-  fermentData=null;fermentOpen=false;
+  fermentData=null;fermentOpen=false;materialGroupState.clear();
   switchView('materials');$('#materialsStatus').textContent='';renderMaterials();renderTasks();return true;
 }
 function renderMaterials(){
@@ -109,7 +109,9 @@ function renderMaterials(){
       const ordered=[...groups.values()].sort((a,b)=>b.latest-a.latest);
       for(const g of ordered){
         g.rows.sort((a,b)=>(finishOf(b)||0)-(finishOf(a)||0));
-        const group=el('details','material-group');group.dataset.taskGroup=g.gid;group.open=ordered.indexOf(g)===0&&g.gid.startsWith('task:');
+        const group=el('details','material-group');group.dataset.taskGroup=g.gid;
+        group.open=materialGroupState.has(g.gid)?materialGroupState.get(g.gid):(ordered.indexOf(g)===0&&g.gid.startsWith('task:'));
+        group.addEventListener('toggle',()=>materialGroupState.set(g.gid,group.open));
         const sum=el('summary');
         const task=g.title?null:tasks.find(t=>t.id===(runOf(g.rows[0])?.task_id||g.rows[0].origin_task_id));
         const label2=g.title||task?.title||g.rows[0].title;
@@ -167,6 +169,8 @@ function renderTasks(){
 }
 /* ---------- 后台发酵（认知循环）：默认关闭，按篇显式开启 ---------- */
 let fermentData=null,fermentOpen=false;
+/* 任务成果分组的折叠状态：轮询重渲染时恢复用户选择，不强制重新展开。 */
+const materialGroupState=new Map();
 const fermentOutcome=()=>({
   attribution_rejected:tr('归属核对未通过：未将这条联想带回'),session_changed:tr('会话已变化：本轮联想未投递'),
   generated:tr('生成了联想'),no_association:tr('暂无联想：这次没有发现值得带回的新联系'),

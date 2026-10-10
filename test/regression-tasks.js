@@ -61,6 +61,18 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     check('saved tasks, stable scheduling form, browser-closed execution, rich report, explicit append and undo without chat pollution');
     assert.equal(await page.locator('#readerQuote').count(),0);
     await page.locator('#readerBack').click();
+    /* 分组折叠状态必须在轮询重渲染后保留（77554d3 曾被强制重新展开） */
+    const groupSel='#materialsList details.material-group[data-task-group]';
+    const groups=page.locator(groupSel);
+    await groups.first().waitFor();
+    const gid=await groups.first().getAttribute('data-task-group');
+    assert.equal(await groups.first().getAttribute('open')!==null,true,'最新任务组默认展开');
+    await groups.first().locator('summary').click();
+    assert.equal(await page.locator(groupSel+'[data-task-group="'+gid+'"]').first().getAttribute('open'),null,'点击后收起');
+    await page.waitForResponse(r=>r.url().includes('/api/tasks?'));
+    await page.waitForTimeout(3600);
+    assert.equal(await page.locator(groupSel+'[data-task-group="'+gid+'"]').first().getAttribute('open'),null,'轮询重渲染后仍保持收起');
+    await page.locator(groupSel+'[data-task-group="'+gid+'"]').first().locator('summary').click();
     await page.locator('.material-row').filter({hasText:'读书调研'}).getByRole('button',{name:'在下一条消息引用'}).click();
     assert.equal(await page.locator('.reference-chip').filter({hasText:'读书调研'}).count(),1);
     assert.equal(await page.evaluate(()=>state.referenceQuote??null),null);
