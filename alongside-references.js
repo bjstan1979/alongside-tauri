@@ -167,7 +167,9 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
   });
   function readable(USER,u,original=false){
     const row=getAsset(USER,u.searchParams.get('id'),original);
-    if(u.searchParams.get('shared')==='1' && !getLink(USER,u.searchParams.get('note_uid'),row.id)?.shared)fail('资料尚未发送或已从当前笔记移除。',404);
+    if(u.searchParams.get('agent')==='1'){
+      if(!getLink(USER,u.searchParams.get('note_uid'),row.id))fail('资料不属于当前书架。',404);
+    }else if(u.searchParams.get('shared')==='1' && !getLink(USER,u.searchParams.get('note_uid'),row.id)?.shared)fail('资料尚未发送或已从当前笔记移除。',404);
     return row;
   }
   // Human reader only. Agent tools retain the bounded, chapter-based /read contract.

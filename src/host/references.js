@@ -142,7 +142,10 @@ export async function prepareReferenceSend(signal){
 export async function referenceContext(signal){
   if(!bridgeAvailable()||!state.noteUid||!state.bookshelfUid)return '';
   const data=await request('?'+params({note_uid:state.noteUid}),{signal});
-  const shared=data.references.filter(r=>r.shared);if(!shared.length)return '';
+  /* Imported references are available to the agent immediately. `shared` is
+     only the old explicit-send marker; it must not hide a book already linked
+     to the current bookshelf from the initial context catalog. */
+  const shared=data.references;if(!shared.length)return '';
   const epubHelp=shared.some(r=>r.kind==='epub')?'\n【EPUB 共读】read_reference 默认读取本章文字和插图目录；要看图，指定 chapter 和 image_index（均从0起），一次一张。目录不是已读图像，不根据标题/alt猜图。样式与插图保留在原书阅读器，不会整章自动截图发给你。\n':'';
   const zipHelp=shared.some(r=>r.kind==='zip')?'\n【ZIP 资料】flomo/MD/Word/HTML 压缩包已按章节分段（flomo 按月）：read_reference 逐章读取；插图与 EPUB 同款，指定 chapter 和 image_index（均从0起）逐张看图，不根据文件名猜图。\n':'';
   for(const ref of shared)if(reader?.ref.id===ref.id&&!reader.loading&&reader.epubView){const position=reader.epubView.position();ref.chapter=position.chapter;ref.block=position.block;ref.reading_image=position.image;}
@@ -151,22 +154,30 @@ export async function referenceContext(signal){
 export async function readReferenceTool(args={}){
   /* Some OpenAI-compatible models rename the schema's `id` field to
      `reference_id`/`ref_id` after seeing search results. Keep the canonical
-     schema, but accept these unambiguous aliases so a valid search result is
-     not turned into an empty id and a misleading "invalid reference" error. */
+     schema, but accept these unambiguous aliases. */
   const referenceId=args.id??args.reference_id??args.ref_id??args.referenceId;
   if(typeof referenceId==='string'&&referenceId!==args.id)args={...args,id:referenceId};
   const scope=currentScope(),signal=state.generationAbort?.signal;
+  if(!args.id){
+    const catalog=await request('?'+params({note_uid:scope.noteUid}),{signal});
+    const shared=catalog.references.filter(r=>r.shared);
+    const wanted=String(args.title||args.name||'').trim().toLocaleLowerCase();
+    const matches=wanted?shared.filter(r=>[r.title,r.name].some(v=>String(v||'').toLocaleLowerCase().includes(wanted))):shared;
+    if(matches.length===1)args={...args,id:matches[0].id};
+    else if(!matches.length)throw new Error('当前书架没有可读取的已发送参考资料。');
+    else throw new Error('请先指定资料 id；当前可读资料：'+matches.map(r=>`${r.title||r.name}（${r.id}）`).join('、'));
+  }
   if(args.page!==undefined&&(!Number.isInteger(args.page)||args.page<1))throw new Error('PDF 页码须为从 1 开始的整数。');
   if(args.visual!==undefined&&typeof args.visual!=='boolean')throw new Error('visual 须为布尔值。');
   if(args.image_index!==undefined&&(!Number.isInteger(args.image_index)||args.image_index<0))throw new Error('插图序号须为从 0 开始的整数。');
   /* 模型不传 limit 时不带参数，由服务端默认（200）接管——短文一次读完，
      不再被前端默认切小页；24K 字符预算由服务端统一执行（2026-10-01 jianghumao.md 事故） */
-  const data=await request('/read?'+params({id:args.id,note_uid:scope.noteUid,shared:1,chapter:args.page!==undefined?args.page-1:args.chapter??0,offset:args.offset??0,...(args.limit!==undefined?{limit:args.limit}:{})}),{signal});
+  const data=await request('/read?'+params({id:args.id,note_uid:scope.noteUid,agent:1,chapter:args.page!==undefined?args.page-1:args.chapter??0,offset:args.offset??0,...(args.limit!==undefined?{limit:args.limit}:{})}),{signal});
   if(!scope.current())throw new Error('工作区已切换，本次资料结果已作废。');
   if(data.reference.kind!=='pdf'&&(args.page!==undefined||args.crop!==undefined||args.visual!==undefined))throw new Error('page、visual 和 crop 仅用于 PDF。');
   if(!['epub','zip','md'].includes(data.reference.kind)&&args.image_index!==undefined)throw new Error('image_index 仅用于 EPUB、ZIP 或 Markdown（抓取图）资料的插图。');
   if(data.image){
-    const image=await request('/image?'+params({id:args.id,note_uid:scope.noteUid,shared:1}),{signal});
+    const image=await request('/image?'+params({id:args.id,note_uid:scope.noteUid,agent:1}),{signal});
     if(!scope.current())throw new Error('工作区已切换。');
     return {ok:true,summary:'已读取图片：'+data.reference.title,reference_id:args.id,sources:[source(data.reference)],imageContent:{type:'image_url',image_url:{url:image.dataUrl}}};
   }
