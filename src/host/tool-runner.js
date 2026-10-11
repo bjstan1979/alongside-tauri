@@ -52,6 +52,19 @@ async function withToolMutation(fn){
   }
 }
 
+function latestReferenceId(history=[]){
+  for(let i=history.length-1;i>=0;i--){
+    const m=history[i];if(m?.role!=='tool'||(m.tool_name!=='read_reference'&&m.tool_name!=='search_references'))continue;
+    try{
+      const body=JSON.parse(typeof m.content==='string'?m.content:'');
+      if(typeof body.reference_id==='string')return body.reference_id;
+      const hit=body.matches?.find(x=>typeof x?.id==='string'||typeof x?.reference_id==='string');
+      if(hit)return hit.reference_id||hit.id;
+    }catch{}
+  }
+  return null;
+}
+
 async function executeToolCall(tc, options = {}){
   const name = tc.function?.name || "unknown";
   if(options.readOnly && !DISCUSSION_TOOLS.has(name))
@@ -99,6 +112,7 @@ async function handleToolCalls(toolCalls, context = null){
     session:state.session, noteUid:state.noteUid, turn_id:state.activeTurn,
     request_id:state.activeRequest, userText:"（继续完成当前工具任务）", quote:null, toolHistory:[]
   };
+  if(!ctx.referenceId)ctx.referenceId=latestReferenceId(ctx.toolHistory);
   ctx.signal?.throwIfAborted();
   /* 单批超上限：先落库这批 assistant 声明（不丢账）并回写终态，再出纯提示。
      不给「继续完成」按钮——该批次整体未执行，"继续"没有合理动作（重放整批只会
@@ -142,14 +156,21 @@ async function handleToolCalls(toolCalls, context = null){
     if(ctx.noteUid && state.noteUid!==ctx.noteUid)companionChanged=true;
     let args = {};
     try{ args = JSON.parse(tc.function?.arguments || "{}"); }catch(e){}
+    /* Continuation models occasionally retain chapter/offset but drop the
+       reference id from the previous successful read_reference call. Reuse
+       only the same tool-run's last verified reference, never guess across
+       conversations or books. */
+    if(tc.function?.name==='read_reference'&&!args.id&&ctx.referenceId)
+      args={...args,id:ctx.referenceId};
     const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
     let result;
     try{
+      const runnable={...tc,function:{...tc.function,arguments:JSON.stringify(args)}};
       result = companionChanged
         ? {ok:false,tool:tc.function.name,error:'已切换陪伴者，旧批次的其余操作未执行。请根据当前请求和新工作区重新判断。'}
         : ctx.webBlocked&&['web_search','web_extract'].includes(tc.function.name)
         ? {ok:false,tool:tc.function.name,code:'CONTENT_BLOCKED',error:'本轮搜索已被服务拦截，不重复请求或绕过过滤。请继续其他讨论。'}
-        : await executeToolCall(tc, {readOnly:!!ctx.readOnly});
+        : await executeToolCall(runnable, {readOnly:!!ctx.readOnly});
       if(result.code==='CONTENT_BLOCKED')ctx.webBlocked=true;
     }catch(err){
       /* 工具实现抛异常不能打断回合：转成失败 tool result，协议保持合法，后续请求照发 */
@@ -166,6 +187,11 @@ async function handleToolCalls(toolCalls, context = null){
     // Image bytes are transient model input, not JSON text in SQLite or logs.
     const {imageContent,...storedResult}=result;
     results.push({ tc, result:storedResult, imageContent });
+    if(result?.reference_id)ctx.referenceId=result.reference_id;
+    if(tc.function?.name==='search_references'){
+      const hit=result?.matches?.find(x=>x?.reference_id||x?.id);
+      if(hit)ctx.referenceId=hit.reference_id||hit.id;
+    }
     ctx.sources=mergeSources(ctx.sources||[],result.sources||[]);
     await logExchange("tool", {
       session:ctx.session, turn_id:ctx.turn_id, request_id:ctx.request_id,

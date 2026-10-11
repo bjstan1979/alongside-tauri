@@ -23523,6 +23523,20 @@ ${d.content || ""}` };
       state.toolExecuting = state.toolMutationDepth > 0;
     }
   }
+  function latestReferenceId(history2 = []) {
+    for (let i = history2.length - 1; i >= 0; i--) {
+      const m = history2[i];
+      if (m?.role !== "tool" || m.tool_name !== "read_reference" && m.tool_name !== "search_references") continue;
+      try {
+        const body2 = JSON.parse(typeof m.content === "string" ? m.content : "");
+        if (typeof body2.reference_id === "string") return body2.reference_id;
+        const hit = body2.matches?.find((x) => typeof x?.id === "string" || typeof x?.reference_id === "string");
+        if (hit) return hit.reference_id || hit.id;
+      } catch {
+      }
+    }
+    return null;
+  }
   async function executeToolCall(tc, options = {}) {
     const name50 = tc.function?.name || "unknown";
     if (options.readOnly && !DISCUSSION_TOOLS.has(name50))
@@ -23594,6 +23608,7 @@ ${d.content || ""}` };
       quote: null,
       toolHistory: []
     };
+    if (!ctx.referenceId) ctx.referenceId = latestReferenceId(ctx.toolHistory);
     ctx.signal?.throwIfAborted();
     const normalizeToolCalls = (list2) => list2.map((tc) => ({
       id: tc.id || newId("call"),
@@ -23633,10 +23648,13 @@ ${d.content || ""}` };
         args = JSON.parse(tc.function?.arguments || "{}");
       } catch (e) {
       }
+      if (tc.function?.name === "read_reference" && !args.id && ctx.referenceId)
+        args = { ...args, id: ctx.referenceId };
       const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
       let result;
       try {
-        result = companionChanged ? { ok: false, tool: tc.function.name, error: "\u5DF2\u5207\u6362\u966A\u4F34\u8005\uFF0C\u65E7\u6279\u6B21\u7684\u5176\u4F59\u64CD\u4F5C\u672A\u6267\u884C\u3002\u8BF7\u6839\u636E\u5F53\u524D\u8BF7\u6C42\u548C\u65B0\u5DE5\u4F5C\u533A\u91CD\u65B0\u5224\u65AD\u3002" } : ctx.webBlocked && ["web_search", "web_extract"].includes(tc.function.name) ? { ok: false, tool: tc.function.name, code: "CONTENT_BLOCKED", error: "\u672C\u8F6E\u641C\u7D22\u5DF2\u88AB\u670D\u52A1\u62E6\u622A\uFF0C\u4E0D\u91CD\u590D\u8BF7\u6C42\u6216\u7ED5\u8FC7\u8FC7\u6EE4\u3002\u8BF7\u7EE7\u7EED\u5176\u4ED6\u8BA8\u8BBA\u3002" } : await executeToolCall(tc, { readOnly: !!ctx.readOnly });
+        const runnable = { ...tc, function: { ...tc.function, arguments: JSON.stringify(args) } };
+        result = companionChanged ? { ok: false, tool: tc.function.name, error: "\u5DF2\u5207\u6362\u966A\u4F34\u8005\uFF0C\u65E7\u6279\u6B21\u7684\u5176\u4F59\u64CD\u4F5C\u672A\u6267\u884C\u3002\u8BF7\u6839\u636E\u5F53\u524D\u8BF7\u6C42\u548C\u65B0\u5DE5\u4F5C\u533A\u91CD\u65B0\u5224\u65AD\u3002" } : ctx.webBlocked && ["web_search", "web_extract"].includes(tc.function.name) ? { ok: false, tool: tc.function.name, code: "CONTENT_BLOCKED", error: "\u672C\u8F6E\u641C\u7D22\u5DF2\u88AB\u670D\u52A1\u62E6\u622A\uFF0C\u4E0D\u91CD\u590D\u8BF7\u6C42\u6216\u7ED5\u8FC7\u8FC7\u6EE4\u3002\u8BF7\u7EE7\u7EED\u5176\u4ED6\u8BA8\u8BBA\u3002" } : await executeToolCall(runnable, { readOnly: !!ctx.readOnly });
         if (result.code === "CONTENT_BLOCKED") ctx.webBlocked = true;
       } catch (err) {
         dlogErr("tools", "\u5DE5\u5177\u6267\u884C\u629B\u5F02\u5E38: " + tc.function?.name + " \u2014 " + (err?.stack || err));
@@ -23652,6 +23670,11 @@ ${d.content || ""}` };
         }
       const { imageContent, ...storedResult } = result;
       results.push({ tc, result: storedResult, imageContent });
+      if (result?.reference_id) ctx.referenceId = result.reference_id;
+      if (tc.function?.name === "search_references") {
+        const hit = result?.matches?.find((x) => x?.reference_id || x?.id);
+        if (hit) ctx.referenceId = hit.reference_id || hit.id;
+      }
       ctx.sources = mergeSources(ctx.sources || [], result.sources || []);
       await logExchange("tool", {
         session: ctx.session,
