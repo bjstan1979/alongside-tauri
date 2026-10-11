@@ -96,7 +96,7 @@ function protoBlockToBN(p, keepId) {
 function applyProtoPatch(protoBlock, patch) {
   for (const [path, value] of Object.entries(patch || {})) {
     /* patch 键来自 agent：裸 __proto__/constructor/prototype 键拒绝（非点路径直接赋值同样可污染原型） */
-    if (path === "__proto__" || path === "constructor" || path === "prototype" || path.startsWith("__proto__.") || path.startsWith("constructor.")) {
+    if (path.split('.').some(key => key === '__proto__' || key === 'constructor' || key === 'prototype')) {
       throw new Error("applyProtoPatch: 禁止的原型键：" + path);
     }
     if (path.startsWith("data.")) {
@@ -829,7 +829,7 @@ function validateChartData(chartData) {
   }
   for (let i = 0; i < chartData.series.length; i++) {
     const s = chartData.series[i];
-    if (!Array.isArray(s.values)) {
+    if (!Array.isArray(s.values) || !s.values.every(value => typeof value === 'number' && Number.isFinite(value))) {
       throw new Error(`Chart series[${i}].values must be an array of numbers`);
     }
   }
@@ -1546,6 +1546,12 @@ class AIProtocolEngine {
       throw new Error("undoTransaction: no reversible transaction available to undo");
     }
 
+    // Snapshots cannot selectively undo an older transaction without losing
+    // newer changes. Reject before touching document or history.
+    if (index !== this.undoStack.length - 1) {
+      throw new Error('undoTransaction: only the latest transaction can be undone');
+    }
+
     // Atomic restoration of document snapshot
     const currentSnapshot = deepClone(this.blocks);
     this.blocks = deepClone(txRecord.snapshotBefore);
@@ -1577,7 +1583,8 @@ class AIProtocolEngine {
   }
 
   canUndoAI() {
-    return this.undoStack.some((t) => t.actor === "ai" && t.reversible);
+    const latest = this.undoStack.at(-1);
+    return !!latest && latest.actor === 'ai' && latest.reversible;
   }
 
   getTransactionHistory() {

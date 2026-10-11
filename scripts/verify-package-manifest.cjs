@@ -13,16 +13,17 @@ catch (e) { console.error('✗ package.json 不是合法 JSON：' + e.message); 
 const REQUIRED_SCRIPTS = ['start', 'test', 'build', 'build:host', 'build:pm', 'build:md',
   'desktop:package', 'test:unit', 'test:manifest', 'release:hash'];
 const scripts = pkg.scripts || {};
-const missing = REQUIRED_SCRIPTS.filter(s => typeof scripts[s] !== 'string' && scripts[s] !== '');
+const missing = REQUIRED_SCRIPTS.filter(s => typeof scripts[s] !== 'string' || scripts[s].trim()==='');
 if (missing.length) problems.push(`缺少 scripts：${missing.join(', ')}`);
 if (!pkg.engines || !/^\s*>=\s*\d+/.test(String(pkg.engines.node || ''))) problems.push('缺少 engines.node 下限（README 承诺 Node ≥ 22.16）');
 if (!pkg.version || !/^\d+\.\d+\.\d+$/.test(pkg.version)) problems.push('version 不是 x.y.z 格式');
 if (!pkg.license) problems.push('缺少 license 字段（闭源商业应为 UNLICENSED）');
 if (pkg.name !== 'alongside') problems.push(`name 应为 alongside，现为 ${pkg.name}`);
 
-/* test 链自引用完整性：test 里引用的每个 npm run 目标都必须存在 */
-const chainRefs = [...String(scripts.test || '').matchAll(/npm run ([a-z0-9:_-]+)/g)].map(m => m[1]);
-const chainMissing = [...new Set(chainRefs)].filter(s => !scripts[s]);
+/* test 链自引用完整性：test/test:chain 里引用的每个 npm run 目标都必须存在 */
+const chainRefs = [...new Set(['test','test:chain'].flatMap(key =>
+  [...String(scripts[key] || '').matchAll(/npm run ([a-z0-9:_-]+)/g)].map(m => m[1])))];
+const chainMissing = chainRefs.filter(s => typeof scripts[s] !== 'string' || scripts[s].trim()==='');
 if (chainMissing.length) problems.push(`test 链引用了不存在的脚本：${chainMissing.join(', ')}`);
 
 if (problems.length) {

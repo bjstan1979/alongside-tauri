@@ -26,7 +26,6 @@ const state = {
   ctx: null,          // AudioContext（惰性）
   source: null,       // 当前 AudioBufferSourceNode
   fallback: null,     // 当前 SpeechSynthesisUtterance
-  lastGen: 0,         // feed 所属生成轮次（跨轮丢弃陈旧尾部）
   paused: false,      // 用户暂停（朗读条 ⏸）
   pauseWaiters: [],   // 暂停期间等待恢复的 pump 循环
   prefetch: null,     // 单槽预取（下一句合成）：startPrefetch 写入，awaitPrefetch 消费
@@ -318,7 +317,6 @@ export function readoutAbort(){
 /* 会话切换等场景：静默丢尾（不清播放在途的已读内容也可以，但半双工下直接停更直觉） */
 export function readoutReset(){
   readoutAbort();
-  state.lastGen++;
 }
 
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === 'function') window.__ALONGSIDE_TEST_HOOK__({

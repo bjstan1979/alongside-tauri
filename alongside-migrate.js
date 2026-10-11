@@ -25,7 +25,9 @@ function installMigrate({ route, readBody, json, root, backupDataPath, log }){
   const bytesOf = m => m.files.reduce((a, f) => a + f.size, 0);
   route('POST', '/api/migrate/export', async ctx => {
     if(!admin(ctx)) return;
-    const b = JSON.parse(await readBody(ctx.req, 2048));
+    let b;
+    try{ b = JSON.parse(await readBody(ctx.req, 2048)); }
+    catch(e){ return json(ctx.res, 400, { error: '请求体无效：' + e.message }); }
     let dir;
     try{ dir = b.dir ? cleanPath(b.dir) : path.join(root, 'migrate-export'); }catch(e){ return json(ctx.res, 400, { error: e.message }); }
     try{
@@ -37,7 +39,9 @@ function installMigrate({ route, readBody, json, root, backupDataPath, log }){
   });
   route('POST', '/api/migrate/import', async ctx => {
     if(!admin(ctx)) return;
-    const b = JSON.parse(await readBody(ctx.req, 2048));
+    let b;
+    try{ b = JSON.parse(await readBody(ctx.req, 2048)); }
+    catch(e){ return json(ctx.res, 400, { error: '请求体无效：' + e.message }); }
     let src, m;
     try{
       src = cleanPath(b.path);

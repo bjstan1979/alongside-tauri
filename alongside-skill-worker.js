@@ -8,7 +8,19 @@ function stop(why){
   if(finished)return;reason=reason||why;
   if(!child)return finish(null);
   if(job.wsl){
-    try{const pid=fs.readFileSync(job.pidFile,'utf8').trim();if(/^\d+$/.test(pid))execFile('wsl.exe',['--distribution',job.distribution,'--exec','/bin/kill','-KILL','--','-'+pid],{windowsHide:true,timeout:5000},()=>{});}catch{}
+    // The pid file is written by the WSL child; cancellation can arrive before it is visible.
+    // Retry briefly so the Linux process group is not orphaned when wsl.exe is terminated.
+    let attempts=0;
+    const killLinux=()=>{
+      if(finished)return;
+      try{
+        const pid=fs.readFileSync(job.pidFile,'utf8').trim();
+        if(/^\d+$/.test(pid))return void execFile('wsl.exe',['--distribution',job.distribution,'--exec','/bin/kill','-KILL','--','-'+pid],{windowsHide:true,timeout:5000},()=>{});
+      }catch{}
+      if(++attempts<12)setTimeout(killLinux,100).unref();
+      else send({type:'warning',message:'未能读取 WSL 子进程 PID，已回退终止 wsl.exe。'});
+    };
+    killLinux();
     // The independent Linux timeout remains in force if the WSL client disappears.
     setTimeout(()=>{if(!finished)execFile(taskkill,['/PID',String(child.pid),'/T','/F'],{windowsHide:true},()=>{});},5500).unref();
   }else if(process.platform==='win32')execFile(taskkill,['/PID',String(child.pid),'/T','/F'],{windowsHide:true},()=>{});
@@ -23,8 +35,12 @@ function finish(code,error){
 process.once('message',input=>{
   job=input;
   const env={...process.env};
-  for(const k of Object.keys(env))if(k.startsWith('ALONGSIDE_')||['ELECTRON_RUN_AS_NODE','NODE_OPTIONS'].includes(k))delete env[k];
-  if(job.env){if(job.env.PATH!==undefined)for(const key of Object.keys(env))if(key.toUpperCase()==='PATH')delete env[key];Object.assign(env,job.env);}
+  const forbidden=k=>k.toUpperCase().startsWith('ALONGSIDE_')||k.toUpperCase()==='ELECTRON_RUN_AS_NODE'||k.toUpperCase()==='NODE_OPTIONS';
+  for(const k of Object.keys(env))if(forbidden(k))delete env[k];
+  if(job.env){
+    if(job.env.PATH!==undefined)for(const key of Object.keys(env))if(key.toUpperCase()==='PATH')delete env[key];
+    for(const [key,value] of Object.entries(job.env))if(!forbidden(key))env[key]=value;
+  }
   env.ALONGSIDE_SKILL_DIR=job.skillDir;env.ALONGSIDE_WORKSPACE=job.workspace;
   try{child=spawn(job.program,job.args,{cwd:job.cwd,env,windowsHide:true,detached:process.platform!=='win32',stdio:['pipe','pipe','pipe']});}catch(e){return finish(null,e);}
   send({type:'started',pid:child.pid});

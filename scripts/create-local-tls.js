@@ -8,10 +8,17 @@ const { execFileSync } = require('node:child_process');
 
 const args = process.argv.slice(2);
 let out = path.resolve(__dirname, '..', '.alongside-tls');
-if(args[0] === '--out'){
-  if(!args[1]) throw new Error('--out requires a new output directory');
-  out = path.resolve(args[1]);
-  args.splice(0, 2);
+let hasOut = false;
+for(let i = 0; i < args.length;){
+  if(args[i] === '--out'){
+    if(hasOut || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('--out requires one new output directory');
+    hasOut = true;
+    out = path.resolve(args[i + 1]);
+    args.splice(i, 2);
+  }else{
+    if(args[i].startsWith('-')) throw new Error('Unknown option: ' + args[i]);
+    i++;
+  }
 }
 const names = [...new Set(['localhost', '127.0.0.1', '::1', ...args])];
 const altNames = names.map(name => {
@@ -38,8 +45,11 @@ try{
   console.log('Names: ' + names.join(', '));
   console.log('Private key stays local; trust/distribute only cert.pem, never key.pem.');
 }catch(err){
-  // Leave any partial files in the private directory for inspection; never
-  // recursively delete an arbitrary --out target or retry over existing keys.
-  console.error('Certificate generation failed; inspect ' + out + ' before retrying.');
+  /* A failed generation must not leave a misleading half-pair that a later
+     startup could mistake for a valid certificate. The directory itself is
+     user-selected and is never recursively removed. */
+  for(const file of [key, cert]){ try{ fs.rmSync(file, { force:true }); }catch{} }
+  console.error((err.code === 'ENOENT' ? 'OpenSSL was not found; install openssl first. ' : 'Certificate generation failed. ') +
+    'Partial certificate files were removed from ' + out + '.');
   throw err;
 }

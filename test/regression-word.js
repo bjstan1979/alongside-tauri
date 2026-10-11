@@ -113,6 +113,18 @@ const check = (name, ok, detail = "") => { ok ? (pass++, console.log("  ✓ " + 
   });
   check("404 与损坏图片不会中止真实文档导出", degraded > 1000, "size=" + degraded);
 
+  const withoutBuffer = await page.evaluate(async () => {
+    const previous=globalThis.Buffer;
+    try{
+      delete globalThis.Buffer;
+      const blocks=[{id:'no-buffer',type:'paragraph',content:'无全局 Buffer 的真实导出',props:{},children:[]}];
+      const one=await __alongsidePM.docxExportBlocks(blocks,'单页');
+      const many=await __alongsidePM.docxExportPages([{blocks},{blocks:blocks.map(b=>({...b,id:'no-buffer-2'}))}],'多页');
+      return {one:one instanceof Blob&&one.size>1000,many:many instanceof Blob&&many.size>1000};
+    }finally{if(previous===undefined)delete globalThis.Buffer;else globalThis.Buffer=previous;}
+  });
+  check('P12/P13：无全局 Buffer 时单页与多页 DOCX 导出均成功',withoutBuffer.one&&withoutBuffer.many,JSON.stringify(withoutBuffer));
+
   await browser.close();
   console.log(`\nWord 导出回归：${pass} 通过, ${fail} 失败`);
   process.exitCode = fail ? 1 : 0;

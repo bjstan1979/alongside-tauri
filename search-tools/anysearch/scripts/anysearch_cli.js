@@ -36,7 +36,7 @@ function loadEnv() {
         const val = line.substring(idx + 1).trim().replace(/^["']+/, "").replace(/["']+$/, "").trim();
         // Skip empty values so an empty .env entry does not clobber a real
         // environment variable.
-        if (key && val) process.env[key] = val;
+        if (key && val && process.env[key] === undefined) process.env[key] = val;
       }
     }
   }
@@ -73,32 +73,39 @@ function restRequest(method, endpointPath, apikey, payload = undefined, params =
   }
 
   return new Promise((resolve, reject) => {
+    let deadline;
+    const finish = (error, value) => {
+      clearTimeout(deadline);
+      if(error) reject(error); else resolve(value);
+    };
     const transport = urlObj.protocol === "http:" ? http : https;
     const req = transport.request(options, (res) => {
       let data = "";
+      res.on('error', error => finish(error));
+      res.on('aborted', () => finish(new Error('API response aborted.')));
       res.on("data", (chunk) => (data += chunk));
       res.on("end", () => {
         try {
           const json = JSON.parse(data);
           if (!json || Array.isArray(json) || typeof json !== "object") {
-            reject(new ApiError(`Invalid API response (HTTP ${res.statusCode}).`, res.statusCode));
+            finish(new ApiError(`Invalid API response (HTTP ${res.statusCode}).`, res.statusCode));
             return;
           }
           if (res.statusCode >= 400 || (json.code !== undefined && json.code !== 0)) {
-            reject(new ApiError(json.message || `HTTP ${res.statusCode}`, res.statusCode, json.request_id || "", json.data));
+            finish(new ApiError(json.message || `HTTP ${res.statusCode}`, res.statusCode, json.request_id || "", json.data));
             return;
           }
-          resolve(json);
+          finish(null, json);
         } catch (e) {
-          reject(new Error(`Invalid JSON response: ${data.slice(0, 500)}`));
+          finish(new Error(`Invalid JSON response: ${data.slice(0, 500)}`));
         }
       });
     });
+    deadline = setTimeout(() => req.destroy(new Error('Timeout: The API request timed out.')), 30000);
     req.setTimeout(30000, () => {
-      req.destroy();
-      reject(new Error("Timeout: The API request timed out."));
+      req.destroy(new Error("Timeout: The API request timed out."));
     });
-    req.on("error", (e) => reject(new Error(`Connection Error: ${e.message}`)));
+    req.on("error", (e) => finish(new Error(`Connection Error: ${e.message}`)));
     if (body) req.write(body);
     req.end();
   });
@@ -309,12 +316,20 @@ function repairJson(raw) {
 }
 
 function splitJsonItems(s) {
-  let depth = 0;
+  let depth = 0, quote = null, escaped = false;
   let current = "";
   const items = [];
   for (const ch of s) {
-    if (ch === "{") depth++;
-    else if (ch === "}") depth--;
+    if(quote) {
+      current += ch;
+      if(escaped) escaped = false;
+      else if(ch === '\\') escaped = true;
+      else if(ch === quote) quote = null;
+      continue;
+    }
+    if(ch === '"' || ch === "'") { quote = ch; current += ch; continue; }
+    if (ch === "{" || ch === '[') depth++;
+    else if (ch === "}" || ch === ']') depth--;
     if (ch === "," && depth === 0) {
       items.push(current);
       current = "";
@@ -333,14 +348,24 @@ function repairJsonObject(s) {
   const result = {};
   for (const pair of pairs) {
     const p = pair.trim().replace(/^,|,$/g, "");
-    if (!p || p.indexOf(":") === -1) continue;
-    const colon = p.indexOf(":");
+    if (!p) continue;
+    let quote = null, escaped = false, colon = -1;
+    for(let i = 0; i < p.length; i++) {
+      const ch = p[i];
+      if(quote) {
+        if(escaped) escaped = false;
+        else if(ch === '\\') escaped = true;
+        else if(ch === quote) quote = null;
+      }else if(ch === '"' || ch === "'") quote = ch;
+      else if(ch === ':') { colon = i; break; }
+    }
+    if(colon < 0) continue;
     const key = p.substring(0, colon).trim().replace(/^['"]|['"]$/g, "");
     let val = p.substring(colon + 1).trim();
     if (val.startsWith("{")) {
       try { result[key] = JSON.parse(val); } catch (_) { result[key] = repairJsonObject(val); }
     } else if (val.startsWith("[")) {
-      try { result[key] = JSON.parse(val); } catch (_) { result[key] = val.slice(1, -1).split(","); }
+      try { result[key] = JSON.parse(val); } catch (_) { result[key] = splitJsonItems(val.slice(1, -1)).map(v => { try { return JSON.parse(v); } catch { return v.trim().replace(/^['"]|['"]$/g, ''); } }); }
     } else if (val === "true") {
       result[key] = true;
     } else if (val === "false") {
@@ -581,7 +606,8 @@ async function main() {
   }
 }
 
-main().catch((e) => {
+module.exports = { repairJson, splitJsonItems, restRequest, loadEnv };
+if(require.main === module) main().catch((e) => {
   console.error(e.message);
   process.exit(1);
 });

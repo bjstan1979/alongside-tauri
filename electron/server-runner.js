@@ -49,7 +49,7 @@ async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8789
      浏览器扩展 8787–8796 的探测范围内。顺延范围 8790–8796（cap 同）。 */
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ALONGSIDE_HOST: host, ALONGSIDE_DATA_DIR: dataDir, ALONGSIDE_INSTANCE_NAME: '桌面版', ALONGSIDE_STRICT_PORT: '1' };
   delete env.NODE_OPTIONS; /* 用户环境的 NODE_OPTIONS 可能带 Electron 不兼容的开关，纯 Node 子进程不需要它 */
-  const child = spawn(process.execPath, [script, String(chosen)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [script, String(chosen)], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let stderrTail = '';
   child.stderr.on('data', d => { stderrTail = (stderrTail + d).slice(-8192); });
   let spawnError;child.on('error', e => {spawnError=e;});
@@ -71,7 +71,16 @@ async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8789
     throw new Error('桥接服务未在 ' + readyTimeoutMs + 'ms 内就绪：\n' + stderrTail);
   })();
 
-  return { child, port: chosen, base, ready, stderrTail: () => stderrTail, stop: () => { try{ child.kill(); }catch(e){} } };
+  let stopping=false;
+  const stop=()=>{
+    if(stopping||child.exitCode!==null)return;
+    stopping=true;
+    try{child.kill('SIGTERM');}catch(e){}
+    const force=setTimeout(()=>{if(child.exitCode===null)try{child.kill('SIGKILL');}catch(e){}},5000);
+    force.unref();
+    child.once('exit',()=>clearTimeout(force));
+  };
+  return { child, port: chosen, base, ready, stderrTail: () => stderrTail, stop };
 }
 
 module.exports = { startServer, freePort };

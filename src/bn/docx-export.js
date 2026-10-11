@@ -66,7 +66,8 @@ async function diagramBlockToDocx(block){
     const svg = await renderMermaidSVGAsync(code, "docx_" + block.id, 8000, { mindmap: isMindmap && !converted });
     const { dataUrl, width, height } = await svgToPngDataUrl(svg);
     const m = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/);
-    const mime = m ? m[1] : "png";
+    if(!m) throw new Error('图表导出失败：无效的 dataURL');
+    const mime = m[1];
     const { ImageRun, Paragraph, TextRun } = await import("docx");
     /* Word 版心宽约 620px；高按真实纵横比换算（上限 900 防超页），不写死拉伸变形 */
     let outW = 620, outH = Math.round(620 * height / Math.max(1, width)) || 400;
@@ -170,9 +171,23 @@ async function buildExporter(editor){
 }
 
 /* 导出单个文档（块数组）→ Blob。宿主负责文件名/下载。 */
+function normalizeExportBlocks(blocks){
+  return (Array.isArray(blocks) ? blocks : []).map(block => {
+    if(!block || typeof block !== "object") return block;
+    const out = { ...block, props: block.props && typeof block.props === "object" ? { ...block.props } : {} };
+    if(typeof out.content === "string") out.content = [{ type: "text", text: out.content, styles: {} }];
+    else if(Array.isArray(out.content)) out.content = out.content.map(item => {
+      if(typeof item === "string") return { type: "text", text: item, styles: {} };
+      return item && typeof item === "object" && item.type === "text" ? { ...item, styles: item.styles || {} } : item;
+    });
+    if(Array.isArray(out.children)) out.children = normalizeExportBlocks(out.children);
+    return out;
+  });
+}
+
 export async function exportBlocksToDocxBlob(editor, blocks, { title = "" } = {}){
   const exporter = await buildExporter(editor);
-  const docxDocument = await exporter.toDocxJsDocument(blocks, {
+  const docxDocument = await exporter.toDocxJsDocument(normalizeExportBlocks(blocks), {
     documentOptions: { creator: "并肩", title: title || "并肩笔记" },
   });
   return Packer.toBlob(docxDocument);
@@ -190,7 +205,7 @@ export async function exportPagesToDocxBlob(editor, pages, { title = "" } = {}){
     if(i > 0) blocks.push({ ...PAGE_BREAK_BLOCK, id: "alongside-pb-" + i });
     blocks.push(...page.blocks);
   });
-  const docxDocument = await (await buildExporter(editor)).toDocxJsDocument(blocks, {
+  const docxDocument = await (await buildExporter(editor)).toDocxJsDocument(normalizeExportBlocks(blocks), {
     documentOptions: { creator: "并肩", title: title || "并肩笔记" },
   });
   return Packer.toBlob(docxDocument);

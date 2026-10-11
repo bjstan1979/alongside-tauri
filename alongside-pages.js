@@ -70,11 +70,16 @@ function createPages(db){
     if(!last||last.content_md!==p.content_md||!codec.equal(codec.document(last.content_json),codec.document(p.content_json))){
       recordRevision(n,pageId,{seq:++seq,origin:'system',actor:'系统',tool_name:'delete_page',summary:'删除第 '+position+' 页「'+p.title+'」前的最后版本',content_md:p.content_md,content_json:p.content_json});
     }
+    /* SAVEPOINT is safe both standalone and inside a caller transaction. */
+    db.exec('SAVEPOINT page_remove');
+    try{
     db.prepare('DELETE FROM note_pages WHERE user=? AND note_uid=? AND page_id=?').run(n.user,n.note_uid,pageId);
     const rest=db.prepare('SELECT page_id FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(n.user,n.note_uid);
     db.prepare('UPDATE note_pages SET position=position+10000 WHERE user=? AND note_uid=?').run(n.user,n.note_uid);
     rest.forEach((row,i)=>db.prepare('UPDATE note_pages SET position=? WHERE user=? AND note_uid=? AND page_id=?').run(i+2,n.user,n.note_uid,row.page_id));
+    db.exec('RELEASE SAVEPOINT page_remove');
     return {page_id:pageId,title:p.title,position};
+    }catch(e){try{db.exec('ROLLBACK TO SAVEPOINT page_remove; RELEASE SAVEPOINT page_remove');}catch{}throw e;}
   };
   function appendWake(n,run,text,actor,at=Date.now(),audio=[]){
     // Caller owns the transaction with task completion and chat publication.

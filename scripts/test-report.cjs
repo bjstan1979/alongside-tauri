@@ -8,7 +8,7 @@
      进程组（detached），超时 kill(-pid) 整组回收——headless Chrome、
      bridge 子进程随组一起死，不再泄漏；
    - 每段输出仅保留尾部，失败/超时时打印现场，成功时静默。 */
-const { spawn, execSync } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -22,7 +22,12 @@ const chain = pkg.scripts && pkg.scripts['test:chain'];
 if (!chain) { console.error('test-report: package.json 缺少 "test:chain" 脚本'); process.exit(2); }
 if (/test-report\.cjs/.test(chain)) { console.error('test-report: 链中引用了本脚本自身，拒绝执行（防递归）'); process.exit(2); }
 
-const SEGMENT_TIMEOUT_MS = (Number(process.env.TEST_REPORT_TIMEOUT) || 300) * 1000;
+function timeoutMs(value = process.env.TEST_REPORT_TIMEOUT) {
+  const seconds = value === undefined ? 300 : Number(value);
+  if(!Number.isFinite(seconds) || seconds <= 0 || seconds * 1000 > 2147483647)
+    throw Error('TEST_REPORT_TIMEOUT must be a positive finite number within the timer range');
+  return seconds * 1000;
+}
 
 /* 顶层 && 切分（引号感知；段内嵌套 && 属于子命令整体，不在此层展开） */
 function segmentsOf(str) {
@@ -38,24 +43,40 @@ function segmentsOf(str) {
   return segs;
 }
 
-function runSegment(cmd) {
+function runSegment(cmd, { timeout = timeoutMs(), shell = true } = {}) {
   return new Promise(resolve => {
     const t0 = Date.now();
     /* detached=true 建独立进程组：超时或收尾时 -pid 一锅端，防 Chrome/bridge 泄漏 */
-    const child = spawn(cmd, { shell: true, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env });
+    const child = spawn(cmd, { shell, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env });
     let out = '', err = '';
     child.stdout.on('data', b => { out += b; if (out.length > 400000) out = out.slice(-200000); });
     child.stderr.on('data', b => { err += b; if (err.length > 400000) err = err.slice(-200000); });
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      try { process.kill(-child.pid, 'SIGKILL'); } catch (_) {}
-      try { child.kill('SIGKILL'); } catch (_) {}
-    }, SEGMENT_TIMEOUT_MS);
-    child.on('close', (code, signal) => {
-      clearTimeout(timer);
+    let timedOut = false, settled = false, grace;
+    const killGroup = () => {
+      if(!child.pid) return;
+      if(process.platform === 'win32') {
+        try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+      }else { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }
+      try { child.kill('SIGKILL'); } catch {}
+    };
+    const finish = (code, signal) => {
+      if(settled) return;
+      settled = true; clearTimeout(timer); clearTimeout(grace);
+      killGroup(); // Reap this segment's descendants, never unrelated processes.
+      child.stdout.destroy(); child.stderr.destroy();
       resolve({ cmd, code, signal, timedOut, ms: Date.now() - t0, out, err });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true; killGroup();
+      // Escaped descendants may retain pipe handles; do not wait forever for close.
+      grace = setTimeout(() => finish(null, 'SIGKILL'), 1000);
+    }, timeout);
+    child.on('error', e => { err += e.message; finish(1, null); });
+    child.on('exit', (code, signal) => {
+      killGroup();
+      grace = setTimeout(() => finish(code, signal), 1000);
     });
+    child.on('close', finish);
   });
 }
 
@@ -66,25 +87,13 @@ function tail(s, n) {
 
 const fmtS = ms => (ms / 1000).toFixed(1) + 's';
 
-/* 全链前环境预检（2026-10-07 64段复跑事件）：上一轮全链泄漏的 headless Chrome/bridge
-   会占到下一个会话的端口或拖慢页面加载，表现为无关段 waitForFunction 超时（memory/skills
-   两段复跑：清残留前挂超时，清后全绿）。预检同步杀掉本仓工作副本名下的残留进程，
-   全局生效（链上所有段共用同一环境，一处泄漏处处受害）。 */
-function preflightSweep() {
-  try {
-    const pids = execSync('pgrep -f "headless_shell|alongside-bridge"', { encoding: 'utf8' })
-      .split('\n').map(s => s.trim()).filter(Boolean)
-      .filter(pid => { try { return fs.realpathSync(`/proc/${pid}/cwd`) === REPO_ROOT; } catch { return false; } });
-    if (!pids.length) return;
-    console.log(`预检：清理残留测试进程 ${pids.length} 个（headless Chrome/bridge）`);
-    for (const pid of pids) { try { process.kill(Number(pid), 'SIGKILL'); } catch (_) {} }
-  } catch (_) { /* pgrep 无匹配 exit 1 → 无残留，正常 */ }
-}
-
-(async () => {
+// Cleanup is scoped to groups spawned by runSegment. A matching command name
+// and cwd cannot prove ownership, so never sweep existing user processes.
+module.exports = { segmentsOf, runSegment, timeoutMs };
+if(require.main === module) (async () => {
+  const SEGMENT_TIMEOUT_MS = timeoutMs();
   const segs = segmentsOf(chain);
   console.log(`test-report: ${segs.length} 段，每段硬超时 ${SEGMENT_TIMEOUT_MS / 1000}s（TEST_REPORT_TIMEOUT 可调）`);
-  preflightSweep();
   const results = [];
   for (let i = 0; i < segs.length; i++) {
     const cmd = segs[i];

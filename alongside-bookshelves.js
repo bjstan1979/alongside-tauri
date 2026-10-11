@@ -199,8 +199,14 @@ function ensureBookshelfSessions(db,log=()=>{}){
       const changed=db.prepare("UPDATE notes SET session=?,version=version+1 WHERE user=? AND bookshelf_uid=? AND (session IS NULL OR session<>?)").run(canonical,shelf.user,shelf.bookshelf_uid,canonical);
       // Messages written while the bad convergence was live belong to the same
       // agent thread. Preserve ids/content while restoring their shelf session.
-      if(!recorded&&shelf.session&&shelf.session!==canonical&&hasTable(db,'messages')){
-        db.prepare('UPDATE messages SET session=? WHERE user=? AND session=?').run(canonical,shelf.user,shelf.session);
+      if(!recorded&&hasTable(db,'messages')){
+        /* Before the owner row existed, only sessions explicitly attached to
+           this shelf's notes are eligible for migration; do not rewrite every
+           message whose session merely happens to be present in the database. */
+        const legacySessions=db.prepare(`SELECT DISTINCT session FROM notes
+          WHERE user=? AND bookshelf_uid=? AND session IS NOT NULL AND session<>?`).all(shelf.user,shelf.bookshelf_uid,canonical);
+        if(shelf.session&&shelf.session!==canonical)legacySessions.push({session:shelf.session});
+        for(const row of legacySessions)db.prepare('UPDATE messages SET session=? WHERE user=? AND session=?').run(canonical,shelf.user,row.session);
       }
       if(recorded!==canonical)insertOwner.run(shelf.user,shelf.bookshelf_uid,canonical);
       db.exec('COMMIT');
@@ -464,7 +470,8 @@ function installBookshelves({db,route,readBody,json}){
       db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_session_owners WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_title_markers WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
-      db.prepare('DELETE FROM bookshelves WHERE user=? AND bookshelf_uid=? AND version=?').run(USER,b.bookshelf_uid,b.expected_version);
+      const removed=db.prepare('DELETE FROM bookshelves WHERE user=? AND bookshelf_uid=? AND version=?').run(USER,b.bookshelf_uid,b.expected_version);
+      if(!removed.changes)throw Object.assign(new Error('书架已在其他窗口更新，请重新读取'),{status:409});
       for(const {reference_id} of disposable)db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND NOT EXISTS (SELECT 1 FROM note_references WHERE reference_id=reference_assets.id AND user=?)').run(reference_id,USER,USER);
       db.exec('COMMIT');
       return json(res,200,{ok:true});

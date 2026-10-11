@@ -2,7 +2,7 @@
 const {extractLinks,pageHref}=require('./alongside-page-links.js');
 function installPageLinks({db,route,json,readBody}){
   const hasBookshelves=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bookshelves'").get();
-  const select=",n.bookshelf_uid,COALESCE(b.title,'') bookshelf_title,p2.name agent_name";
+  const select=",n.bookshelf_uid,COALESCE(b.title,'') bookshelf_title,COALESCE(p2.name,'') agent_name";
   /* LEFT JOIN：bookshelf_uid 为空/悬垂的笔记（迁移中途、被孤立书架）不能从目录里静默消失，
      否则 targets 少列、POST 假 404、incoming 环节产出无元数据坏条目（与 bookshelves 修复迁移同判定） */
   const join="LEFT JOIN bookshelves b ON b.user=n.user AND b.bookshelf_uid=n.bookshelf_uid LEFT JOIN bookshelf_profiles p2 ON p2.user=b.user AND p2.bookshelf_uid=b.bookshelf_uid";
@@ -29,14 +29,14 @@ function installPageLinks({db,route,json,readBody}){
     const rows=catalog(USER).filter(p=>(
       scope==='same'?p.note_uid===uid:
       scope==='other'?p.note_uid!==uid:
-      scope==='shelf'?p.note_uid!==uid&&p.bookshelf_uid===shelfUid:
+      scope==='shelf'?p.note_uid!==uid&&p.bookshelf_uid===(shelfUid||''):
       true
     )&&(!q||(p.bookshelf_title+' '+p.agent_name+' '+p.note_title+' '+p.title).toLocaleLowerCase().includes(q)))
       .sort((a,b)=>(a.bookshelf_title||'').localeCompare(b.bookshelf_title||'')||a.note_title.localeCompare(b.note_title)||a.note_uid.localeCompare(b.note_uid)||a.position-b.position);
     json(res,200,{targets:rows.slice(offset,offset+100).map(describe),more:offset+100<rows.length});
   });
   route('POST','/api/page-links',async({USER,req,res})=>{
-    const b=(JSON.parse(await readBody(req,4*1024*1024))||{});
+    let b;try{b=JSON.parse(await readBody(req,4*1024*1024))||{};}catch{return json(res,400,{error:'请求体必须是合法 JSON'});}
     if(typeof b.note_uid!=='string'||!b.note_uid||typeof b.page_id!=='string'||!b.page_id)return json(res,400,{error:'note_uid 与 page_id 必填'});
     const rows=catalog(USER),current=rows.find(p=>p.note_uid===b.note_uid&&p.page_id===b.page_id);
     if(!current)return json(res,404,{error:'笔记页不存在'});

@@ -36,7 +36,11 @@ function walkDeps(name, seen, optional=false){
   seen.add(name);
   const pkg = readJson(pkgPath);
   for(const dep of Object.keys(pkg.dependencies || {})) walkDeps(dep, seen);
-  for(const dep of Object.keys(pkg.optionalDependencies || {})) walkDeps(dep, seen, true);
+  for(const dep of Object.keys(pkg.optionalDependencies || {})){
+    /* npm may omit platform-specific optional packages from the host tree;
+       cross-install below supplies the Windows variants when available. */
+    try{ walkDeps(dep, seen, true); }catch(e){ if(!optional)throw e; }
+  }
 }
 
 function copyPkg(name, fromDir){
@@ -54,8 +58,8 @@ function assertNativesStaged(copied){
     return fs.existsSync(path.join(DEST,scope,pkg));
   })();
   const missing = [
-    ['@transcribe-cpp/win32-x64', 'transcribe-cpp win32 原生包'],
-    ['@koromix/koffi-win32', 'koffi win32 原生包'],
+    ['@transcribe-cpp/win32-x64-cpu-vulkan', 'transcribe-cpp win32 原生包'],
+    ['@koromix/koffi-win32-x64', 'koffi win32 原生包'],
   ].filter(([prefix]) => !present(prefix));
   if(missing.length) throw new Error('暂存目录缺少：' + missing.map(([,m])=>m).join('、') + '；桌面包将无法加载语音引擎，已中止。');
 }
@@ -104,8 +108,8 @@ function stageWin32Natives(){
   /* fail-closed：原生包没取到就中止打包——否则桌面包构建成功却在新机器上
      报 koffi/FFI 加载错误，问题被推迟到终端用户手里。 */
   const missing = [
-    ['@transcribe-cpp/win32-x64', 'transcribe-cpp win32 原生包'],
-    ['@koromix/koffi-win32', 'koffi win32 原生包'],
+    ['@transcribe-cpp/win32-x64-cpu-vulkan', 'transcribe-cpp win32 原生包'],
+    ['@koromix/koffi-win32-x64', 'koffi win32 原生包'],
   ].filter(([prefix]) => !copied.some(c => c.startsWith(prefix)));
   if(missing.length) throw new Error('win32 原生包交叉安装未取到：' + missing.map(([,m])=>m).join('、') + '；桌面包将无法加载语音引擎，已中止。');
   return copied;

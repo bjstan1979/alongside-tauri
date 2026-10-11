@@ -37,7 +37,7 @@
             else if(['textColor','backgroundColor'].includes(k)){ if(typeof v !== 'string') fail(); }
             else fail();
           }
-        }else if(c.type === 'link' && typeof c.href === 'string') inline(c.content, depth + 1);
+        }else if(c.type === 'link' && typeof c.href === 'string' && !/^\s*(?:javascript|data|vbscript):/i.test(c.href)) inline(c.content, depth + 1);
         else fail();
       }
     }

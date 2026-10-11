@@ -15,24 +15,41 @@ function pngChunks(buffer) {
   while (offset + 12 <= buffer.length) {
     const length = buffer.readUInt32BE(offset);
     const type = buffer.toString('ascii', offset + 4, offset + 8);
+    if(length > buffer.length - offset - 12) throw Error('PNG chunk 截断：' + type);
     const data = buffer.subarray(offset + 8, offset + 8 + length);
+    const expected = buffer.readUInt32BE(offset + 8 + length);
+    /* PNG uses CRC-32; use the local implementation below to avoid trusting
+       declared chunk lengths or corrupted payloads. */
+    if(expected !== crc32(Buffer.concat([Buffer.from(type), data]))) throw Error('PNG chunk CRC 校验失败：' + type);
     chunks.push({ type, data });
     offset += length + 12;
   }
+  if(offset !== buffer.length) throw Error('PNG 尾部截断');
+  if(chunks[0]?.type !== 'IHDR' || chunks[0].data.length !== 13 ||
+     chunks.filter(c => c.type === 'IHDR').length !== 1 ||
+     chunks.at(-1)?.type !== 'IEND' || chunks.at(-1).data.length !== 0 ||
+     chunks.filter(c => c.type === 'IEND').length !== 1) throw Error('PNG 结构无效');
   return chunks;
+}
+
+function crc32(buffer){
+  let crc=0xffffffff;
+  for(const byte of buffer){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+  return (crc^0xffffffff)>>>0;
 }
 
 function decodeRgbaPng(buffer, label) {
   const chunks = pngChunks(buffer);
   const ihdr = chunks.find(c => c.type === 'IHDR')?.data;
-  if (!ihdr || ihdr.readUInt8(8) !== 8 || ihdr.readUInt8(9) !== 6 || ihdr.readUInt8(12) !== 0) {
+  if (!ihdr || ihdr.readUInt8(8) !== 8 || ihdr.readUInt8(9) !== 6 || ihdr.readUInt8(10) !== 0 || ihdr.readUInt8(11) !== 0 || ihdr.readUInt8(12) !== 0) {
     throw Error(`${label}: 需要 8-bit non-interlaced RGBA PNG`);
   }
   const width = ihdr.readUInt32BE(0);
   const height = ihdr.readUInt32BE(4);
-  const raw = zlib.inflateSync(Buffer.concat(chunks.filter(c => c.type === 'IDAT').map(c => c.data)));
+  if(!width || !height || width > 4096 || height > 4096) throw Error(`${label}: 图标尺寸无效或过大`);
   const stride = width * 4;
   const expectedLength = height * (stride + 1);
+  const raw = zlib.inflateSync(Buffer.concat(chunks.filter(c => c.type === 'IDAT').map(c => c.data)), { maxOutputLength: expectedLength });
   if(raw.length !== expectedLength) throw Error(`${label}: 解压后数据长度不符（期望 ${expectedLength} 字节，实际 ${raw.length}）`);
   const pixels = Buffer.alloc(height * stride);
   let previous = Buffer.alloc(stride);
@@ -61,14 +78,16 @@ function decodeRgbaPng(buffer, label) {
 }
 
 function icoPngs(buffer) {
-  if (buffer.readUInt16LE(0) !== 0 || buffer.readUInt16LE(2) !== 1) throw Error('不是 ICO');
+  if (buffer.length < 6 || buffer.readUInt16LE(0) !== 0 || buffer.readUInt16LE(2) !== 1) throw Error('不是 ICO');
   const count = buffer.readUInt16LE(4);
+  if(!count || 6 + count * 16 > buffer.length) throw Error('ICO 目录截断');
   const images = [];
   for (let i = 0; i < count; i++) {
     const entry = 6 + i * 16;
     const size = buffer.readUInt8(entry) || 256;
     const offset = buffer.readUInt32LE(entry + 12);
     const length = buffer.readUInt32LE(entry + 8);
+    if(!length || offset < 6 + count * 16 || length > buffer.length - offset) throw Error('ICO 图片边界无效');
     images.push([size, buffer.subarray(offset, offset + length)]);
   }
   return images;

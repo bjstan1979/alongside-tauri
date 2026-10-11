@@ -61,7 +61,7 @@ function htmlToMarkdownConverter(){
 
 /* 多页块结构：/api/note-pages?full=blocks。旧页可能无 content_json（v1 存档），由调用方降级 markdown。 */
 async function fetchNoteBlocks(){
-  const scope = workspaceScope.capture({document:false}), who = apiToken();
+  const scope = workspaceScope.capture({document:false});
   const saved = await toolSaveNote(null, true);
   if(!/^已(保存|更新)/.test(saved)) throw new Error(saved);
   if(!scope.current()) throw new Error('导出期间笔记已变化，请重试。');
@@ -72,7 +72,6 @@ async function fetchNoteBlocks(){
   if(data.version !== state.noteVersion) throw new Error('导出期间数据库版本已变化，请重试。');
   return data;
 }
-function apiToken(){ return workspaceScope.capture({document:false}).noteUid ? 'bridge' : 'file'; }
 
 /* ---------- 导出：整本笔记 → .docx（官方导出器，块结构直转） ---------- */
 async function exportDocx(){

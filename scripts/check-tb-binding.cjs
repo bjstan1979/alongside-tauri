@@ -14,8 +14,38 @@ const path = require('node:path');
 
 const testDir = path.resolve(__dirname, '..', 'test');
 const SKIP = new Set(['e2e']); // 与 eslint ignores 一致：视口自动化夹具非门禁对象
-const USAGE_RE = /(?<![\w.$])tb\s*(\.|\()/;          // 裸引用：tb. 或 tb(
-const BINDING_RE = /(?:\b(?:const|let|var)\b[^;]*\btb\b|\bfunction\s+tb\b|\{\s*tb\s*(?::|,|\}))/;
+const espree = require('espree');
+const parse = src => espree.parse(src, { ecmaVersion: 'latest', sourceType: 'module', ecmaFeatures: { jsx: true } });
+const isBinding = (node, name = 'tb') => {
+  if (!node) return false;
+  if (node.type === 'Identifier') return node.name === name;
+  if (node.type === 'RestElement' || node.type === 'AssignmentPattern') return isBinding(node.argument || node.left, name);
+  if (node.type === 'ArrayPattern') return node.elements.some(x => isBinding(x, name));
+  if (node.type === 'ObjectPattern') return node.properties.some(p => p.type === 'RestElement'
+    ? isBinding(p.argument, name) : isBinding(p.value, name));
+  return false;
+};
+const inspect = src => {
+  let ast; try { ast = parse(src); } catch { return { usage: false, binding: false }; }
+  let usage = false, binding = false;
+  const walkAst = (node, parent) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'VariableDeclarator' && isBinding(node.id)) binding = true;
+    if ((node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression') && isBinding(node.id)) binding = true;
+    if ((node.type === 'ImportDefaultSpecifier' || node.type === 'ImportSpecifier') && isBinding(node.local)) binding = true;
+    if (node.type === 'Identifier' && node.name === 'tb') {
+      const member = parent?.type === 'MemberExpression' && parent.object === node;
+      const call = parent?.type === 'CallExpression' && parent.callee === node;
+      if (member || call) usage = true;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (['loc', 'range', 'tokens', 'comments'].includes(key)) continue;
+      if (Array.isArray(value)) value.forEach(child => walkAst(child, node));
+      else if (value && typeof value === 'object') walkAst(value, node);
+    }
+  };
+  walkAst(ast, null); return { usage, binding };
+};
 
 let flagged = 0, checked = 0;
 const walk = dir => {
@@ -24,9 +54,10 @@ const walk = dir => {
     if (!name.name.endsWith('.js')) continue;
     const file = path.join(dir, name.name);
     const src = fs.readFileSync(file, 'utf8');
-    if (!USAGE_RE.test(src)) continue;
+    const result = inspect(src);
+    if (!result.usage) continue;
     checked++;
-    if (!BINDING_RE.test(src)) {
+    if (!result.binding) {
       flagged++;
       console.error(`✗ ${path.relative(path.dirname(testDir), file)}：裸引用 tb 但未绑定 ./_tb（补 const tb=require('./_tb') 或去除引用）`);
     }

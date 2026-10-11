@@ -49,7 +49,7 @@ class VoiceError extends Error {
 }
 
 /* ---------- ASR：transcribe.cpp 惰性加载与空闲卸载 ---------- */
-let asrModel = null, asrLoading = null, asrLastUsed = 0, asrBackend = '';
+let asrModel = null, asrLoading = null, asrLastUsed = 0, asrBackend = '', asrBusy = 0;
 
 async function getASR(modelPath){
   if(asrModel){ asrLastUsed = Date.now(); return asrModel; }
@@ -68,7 +68,7 @@ async function getASR(modelPath){
   finally { asrLoading = null; }
 }
 const asrUnloadTimer = setInterval(() => {
-  if(asrModel && Date.now() - asrLastUsed > ASR_IDLE_MS){
+  if(asrModel && !asrBusy && Date.now() - asrLastUsed > ASR_IDLE_MS){
     try { asrModel.dispose(); } catch(e){}
     asrModel = null; asrBackend = '';
   }
@@ -116,9 +116,10 @@ async function transcribeWav(modelPath, buf){
   const model = await getASR(modelPath);
   const t0 = Date.now();
   let r;
+  asrBusy++;
   try { r = await model.transcribe(pcm, {}); }
   catch(e){ throw new VoiceError(500, '转写失败：' + (e.message || e)); }
-  asrLastUsed = Date.now();
+  finally { asrBusy--; asrLastUsed = Date.now(); }
   return { text: String(r.text || '').trim(), language: r.language || '', ms: Date.now() - t0 };
 }
 
@@ -142,6 +143,7 @@ async function synthesize(text, voice){
     return { mime: 'audio/mpeg', audio, boundaries };
   })();
   let timer;
+  run.catch(() => {}); // timeout may win while synthesis rejects later
   const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new VoiceError(504, 'TTS 合成超时')), TTS_TIMEOUT_MS); });
   try { return await Promise.race([run, timeout]); } finally { clearTimeout(timer); }
 }

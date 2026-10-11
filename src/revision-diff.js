@@ -65,7 +65,7 @@ export function diffRevisionText(before, after){
   const lines = text => text.match(/[^\n]*\n|[^\n]+$/g) || [];
   const lineBudget = {left:750000,coarse:false};
   const lineParts = align(lines(before),lines(after),lineBudget);
-  const budget = {left:lineBudget.left,coarse:false}, parts = [];
+  const budget = {left:lineBudget.left,coarse:lineBudget.coarse}, parts = [];
   for(let i=0;i<lineParts.length;){
     if(lineParts[i].type === "equal"){
       append(parts,"equal",lineParts[i++].text);continue;

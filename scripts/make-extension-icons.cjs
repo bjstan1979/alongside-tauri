@@ -3,7 +3,7 @@
    Chrome 渲染。用法：node scripts/make-extension-icons.cjs [--force] */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const { launchBrowser, faviconSvg, renderSvg } = require('./icon-utils.cjs');
 
 const root = path.resolve(__dirname, '..');
 const outDir = path.join(root, 'browser-companion', 'icons');
@@ -16,17 +16,21 @@ const SIZES = [16, 48, 128];
     return;
   }
   const html = fs.readFileSync(path.join(root, 'alongside-notes.html'), 'utf8');
-  const m = /rel="icon"[^>]*href="data:image\/svg\+xml,([^"]*)"/.exec(html);
-  if(!m) throw new Error('favicon SVG 未找到');
-  const svg = decodeURIComponent(m[1]);
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, headless: true });
+  const svg = faviconSvg(html);
+  const browser = await launchBrowser();
   try{
-    fs.mkdirSync(outDir, { recursive: true });
-    for(const size of SIZES){
-      const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
-      await page.goto('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'));
-      fs.writeFileSync(path.join(outDir, 'icon' + size + '.png'), await page.screenshot({ omitBackground: true, type: 'png' }));
-      await page.close();
+    fs.mkdirSync(path.dirname(outDir), { recursive: true });
+    const stage = fs.mkdtempSync(path.join(path.dirname(outDir), '.icons-stage-'));
+    const backup = stage + '-old';
+    let moved = false, published = false;
+    try {
+      for(const size of SIZES) fs.writeFileSync(path.join(stage, 'icon' + size + '.png'), await renderSvg(browser, svg, size));
+      if(fs.existsSync(outDir)) { fs.renameSync(outDir, backup); moved = true; }
+      try { fs.renameSync(stage, outDir); published = true; }
+      catch(e) { if(moved) fs.renameSync(backup, outDir); throw e; }
+    } finally {
+      fs.rmSync(stage, { recursive: true, force: true });
+      if(published) fs.rmSync(backup, { recursive: true, force: true });
     }
     console.log('已生成 ' + outDir + '（' + SIZES.join('/') + '）');
   } finally { await browser.close(); }

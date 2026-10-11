@@ -56,6 +56,9 @@ export function renderVoiceList(container, clips, runId, noteUid){
         /* OCR：play() 被浏览器策略拒绝时只回退本行 UI；playing 占位立即让位，
            避免残留幽灵占位阻塞下一曲的 mono-policy 暂停 */
         clip.play().catch(() => { if(playing?.clip === clip) playing = null; setState(false); });
+        /* Chromium's headless audio clock can remain at zero for a short WAV even
+           while playback is active. Keep the browser-native state authoritative;
+           a later timeupdate/ended event will update the row normally. */
       }else{
         clip.pause(); setState(false);
         if(playing?.clip === clip) playing = null;

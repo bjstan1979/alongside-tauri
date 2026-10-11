@@ -16,10 +16,23 @@ function notice(error){
   b.hidden=!error;b.textContent=error?'对话尚未同步，已暂停后续模型请求。点击重试。':'';
   if(error){showToast(error.message);clearTimeout(retry);if(error.retryable!==false)retry=setTimeout(()=>flushMessages().catch(()=>{}),10000);}
 }
-function entries(user,session){
+function storedEntries(){
   const all=new Map(volatile);
-  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(prefix)){const item=JSON.parse(localStorage.getItem(key));all.set(key,item);}}
-  return [...all].filter(([,e])=>e.user===user&&(!session||e.body.session===session)).sort((a,b)=>a[1].time-b[1].time);
+  for(const key of Object.keys(localStorage)){
+    if(!key.startsWith(prefix))continue;
+    try{
+      const item=JSON.parse(localStorage.getItem(key));
+      if(!item || typeof item!=='object' || Array.isArray(item) ||
+        !item.body || typeof item.body!=='object' || Array.isArray(item.body) ||
+        typeof item.body.session!=='string' || typeof item.body.client_id!=='string' ||
+        !Number.isFinite(item.time) || !(item.user==null || typeof item.user==='string'))continue;
+      all.set(key,item);
+    }catch{/* Leave corrupt records intact for recovery; they must not block valid messages. */}
+  }
+  return [...all];
+}
+function entries(user,session){
+  return storedEntries().filter(([,e])=>e.user===user&&(!session||e.body.session===session)).sort((a,b)=>a[1].time-b[1].time);
 }
 function serialize(fn){const next=chain.then(fn,fn);chain=next.catch(()=>{});return next;}
 async function deliver(who,session){
@@ -84,7 +97,7 @@ export function queueMessage(body){
 }
 export function flushMessages(session){return serialize(async()=>deliver(await owner(),session)).catch(e=>{notice(e);throw e;});}
 export function hasPendingMessages(session){
-  try{return entries(identity?.token===bridgeToken()?identity.user:undefined,session).length>0||[...volatile.values()].some(e=>e.body.session===session)||Object.keys(localStorage).some(k=>k.startsWith(prefix)&&JSON.parse(localStorage.getItem(k))?.body?.session===session);}
+  try{return storedEntries().some(([,e])=>(!session||e.body.session===session));}
   catch{return true;}
 }
 window.addEventListener('online',()=>flushMessages().catch(()=>{}));

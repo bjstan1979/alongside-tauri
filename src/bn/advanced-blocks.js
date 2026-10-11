@@ -174,25 +174,42 @@ export function mindmapOutlineToFlowchartLR(code, tone = "light"){
 /* 源码型自定义块（diagram/mindmap）的 Enter 拦截：BN/PM 默认把 Enter 当"拆块"，源码里应为换行。
    keydown 的 target 是 contenteditable 根（view.dom）而非内层 pre，所以守卫必须挂 view.dom 捕获阶段；
    仅当光标位于源码型块内部时接管，直接向 PM 插入 "\n"（spec.code 下原样保留）。 */
+// Each mounted source block owns one reference to the shared view listener.
+const sourceEnterGuards = new WeakMap();
 export function attachSourceEnterGuard(editor){
   const ed = (editor && editor._tiptapEditor) || editor;
   const view = ed && ed.view;
-  if(!view || !view.dom || view.__alongsideSrcGuard) return;
-  const handler = (e) => {
-    if(e.key !== "Enter" || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
-    if(view.composing) return;   // IME 组字期间绝不插入事务（Firefox 确认键序列可能漏过 229 检查）
-    const { $from } = view.state.selection;
-    let inSourceBlock = false;
-    for(let d = $from.depth; d > 0; d--){
-      const name = $from.node(d).type.name;
-      if(name === "diagram" || name === "mindmap"){ inSourceBlock = true; break; }
+  if(!view || !view.dom) return;
+  let guard = sourceEnterGuards.get(view);
+  if(!guard){
+    const dom = view.dom;
+    const handler = (e) => {
+      if(e.key !== "Enter" || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+      if(view.composing) return;   // IME 组字期间绝不插入事务（Firefox 确认键序列可能漏过 229 检查）
+      const { $from } = view.state.selection;
+      let inSourceBlock = false;
+      for(let d = $from.depth; d > 0; d--){
+        const name = $from.node(d).type.name;
+        if(name === "diagram" || name === "mindmap"){ inSourceBlock = true; break; }
+      }
+      if(!inSourceBlock) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      view.dispatch(view.state.tr.insertText("\n"));
+    };
+    dom.addEventListener("keydown", handler, true);
+    guard = { dom, handler, references: 0 };
+    sourceEnterGuards.set(view, guard);
+  }
+  guard.references++;
+  let released = false;
+  return () => {
+    if(released) return;
+    released = true;
+    if(--guard.references === 0){
+      guard.dom.removeEventListener("keydown", guard.handler, true);
+      sourceEnterGuards.delete(view);
     }
-    if(!inSourceBlock) return;
-    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    view.dispatch(view.state.tr.insertText("\n"));
   };
-  view.dom.addEventListener("keydown", handler, true);
-  view.__alongsideSrcGuard = handler;
 }
 
 export const diagramBlockConfig = createBlockConfig(() => ({
@@ -239,7 +256,7 @@ export const diagramBlockSpec = createReactBlockSpec(diagramBlockConfig, {
     const svg = result.key === renderKey ? result.svg : "";
     const err = result.key === renderKey ? result.err : "";
     /* Enter 在源码里应为换行，而不是 BN 默认的拆块 */
-    attachSourceEnterGuard(props.editor);
+    useEffect(() => attachSourceEnterGuard(props.editor), [props.editor]);
     useEffect(() => {
       let alive = true;
       // A theme switch changes paint, not geometry. Native radial layout has a
@@ -379,7 +396,7 @@ export const mindmapBlockSpec = createReactBlockSpec(mindmapBlockConfig, {
   render: (props) => {
     const text = blockSourceText(props.block.content) || "中心主题\n  分支一\n    子项甲\n  分支二";
 
-    attachSourceEnterGuard(props.editor);
+    useEffect(() => attachSourceEnterGuard(props.editor), [props.editor]);
 
     return React.createElement(
       "div",

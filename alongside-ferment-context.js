@@ -21,9 +21,10 @@ function fermentContext(db,user,n,at){
   ?db.prepare(`SELECT * FROM context_views cv WHERE cv.user=? AND cv.session=? AND (cv.note_uid=? OR EXISTS (SELECT 1 FROM notes scope_n WHERE scope_n.user=cv.user AND scope_n.bookshelf_uid=? AND scope_n.note_uid=cv.note_uid)) ORDER BY CASE WHEN cv.note_uid=? THEN 0 ELSE 1 END,cv.version DESC LIMIT 1`).get(user,n.session,shelfUid,shelfUid,shelfUid)
   :db.prepare('SELECT * FROM context_views WHERE user=? AND note_uid=? AND session=?').get(user,n.note_uid,n.session)):null;
  let history=[];
- try{ history=view&&view.messages!=null?JSON.parse(view.messages):[]; }catch{ history=[]; }   // 损坏/NULL 视图按过期 schema 处理：强制重建，不永久卡死发酵循环（cycle 在 try 外调用本函数）
- if(!Array.isArray(history))history=[];
- const rebuild=history.some(m=>m._context&&m._contextVersion!==3);if(rebuild)history=[];
+ let rebuild=false;
+ try{ history=view&&view.messages!=null?JSON.parse(view.messages):[]; }catch{ history=[]; rebuild=true; }   // 损坏视图必须从 durable messages 重建，不能沿用旧游标
+ if(!Array.isArray(history)){history=[];rebuild=true;}
+ if(!rebuild&&history.some(m=>m&&typeof m==='object'&&m._context&&m._contextVersion!==3)){rebuild=true;history=[];}
  const rows=has('messages')?(shelfUid&&has('context_excluded_turns')
   ?db.prepare(`SELECT * FROM messages WHERE user=? AND session=? AND id>? AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id AND (e.note_uid=? OR EXISTS (SELECT 1 FROM notes scope_n WHERE scope_n.user=e.user AND scope_n.bookshelf_uid=? AND scope_n.note_uid=e.note_uid))) ORDER BY id LIMIT 20001`).all(user,n.session,rebuild?0:view?.last_id||0,shelfUid,shelfUid)
   :db.prepare(`SELECT * FROM messages WHERE user=? AND session=? AND id>? ${has('context_excluded_turns')?'AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.note_uid=? AND e.turn_id=messages.turn_id)':''} ORDER BY id LIMIT 20001`).all(user,n.session,rebuild?0:view?.last_id||0,...(has('context_excluded_turns')?[n.note_uid]:[]))):[];

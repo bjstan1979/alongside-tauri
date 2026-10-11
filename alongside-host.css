@@ -3693,8 +3693,19 @@ body[data-theme=night] #revisionDialog {
   #pmHost .art-copy {
     display: none !important;
   }
-  body {
+  body,
+  body[data-theme] {
+    --bg:#fff;
+    --paper:#fff;
+    --ink:#1c1917;
+    --ink-2:#57534e;
+    --ink-3:#6b655d;
+    --line:#e7e5e4;
+    --accent:#0f766e;
+    --accent-soft:#f0fdfa;
+    --accent-line:#99f6e4;
     background: #fff;
+    color: var(--ink);
   }
   #pmHost {
     max-width: 100%;
@@ -3710,7 +3721,8 @@ body[data-theme=night] #revisionDialog {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  a[href]:after {
+  a[href^="https://"]:after,
+  a[href^="http://"]:after {
     content: " (" attr(href) ")";
     font-size: .8em;
     color: #666;
@@ -5567,8 +5579,8 @@ body.bookshelf-open.bookshelf-chat-open .orb {
 }
 @media (max-width: 900px) {
   .reference-reader {
-    left: 0;
-    top: var(--toolbar-height);
+    left: 0 !important;
+    top: var(--toolbar-height) !important;
     transform: none;
     width: 100vw;
     height: calc(100dvh - var(--toolbar-height));

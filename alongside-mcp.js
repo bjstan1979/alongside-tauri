@@ -14,12 +14,12 @@ function installMCP({route,readBody,json,db,embed,authUser}){
     {name:'search_notes',description:'搜索 alongside 笔记：关键词全文命中 + 语义相近段落（嵌入层可用时）。返回笔记与段落片段，read_note 用 note_uid 续读。',
      inputSchema:{type:'object',properties:{q:{type:'string',description:'关键词或意思描述'},limit:{type:'integer',minimum:1,maximum:20,description:'默认 10'}},required:['q']},
      run:async(USER,a)=>{
-       const q=String(a?.q||'').trim();if(!q)throw bad('q 必填');
+       const q=String(a?.q||'').trim();if(!q)throw bad('q 必填');if(q.length>200)throw bad('q 过长（最多 200 字符）');
        const like='%'+q.replace(/[\\%_]/g,'\\$&')+'%';
        const notes=db.prepare("SELECT note_uid,title,words,substr(content_md,1,300) AS snippet,updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT ?").all(USER,like,like,clamp(a?.limit,1,20,10));
        /* 语义层故障降级为关键词结果：工具契约承诺「嵌入层可用时」才附语义段 */
        let semantic=[];
-       try{ semantic=embed?await embed.semantic(USER,q,{limit:clamp(a?.limit,1,20,6)}):[]; }catch(e){ semantic=[]; }
+       try{ semantic=embed?await embed.semantic(USER,q,{limit:clamp(a?.limit,1,20,6)}):[]; }catch(e){ console.warn('[mcp] semantic search degraded to keyword-only:',e?.message||e); semantic=[]; }
        return {notes,semantic};
      }},
     {name:'read_note',description:'按 note_uid 读取 alongside 笔记全文（Markdown，4000 字分段，next 非 null 时用 offset 续读）。',
@@ -32,7 +32,7 @@ function installMCP({route,readBody,json,db,embed,authUser}){
      }},
     {name:'note_history',description:'读取 alongside 笔记的修订账本（来路）：每次修改的序号、时间、归因（用户/并肩/系统）与摘要。',
      inputSchema:{type:'object',properties:{note_uid:{type:'string'},limit:{type:'integer',minimum:1,maximum:100,description:'默认 20'}},required:['note_uid']},
-     run:(USER,a)=>({revisions:db.prepare('SELECT seq,origin,actor,tool_name,summary,created_at FROM note_revisions WHERE user=? AND note_uid=? ORDER BY seq DESC LIMIT ?').all(USER,String(a?.note_uid||''),clamp(a?.limit,1,100,20))})},
+     run:(USER,a)=>{const uid=String(a?.note_uid||'');if(!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(USER,uid))throw bad('笔记不存在',404);return {revisions:db.prepare('SELECT seq,origin,actor,tool_name,summary,created_at FROM note_revisions WHERE user=? AND note_uid=? ORDER BY seq DESC LIMIT ?').all(USER,uid,clamp(a?.limit,1,100,20))};}},
   ];
   route('POST','/mcp',async ctx=>{
     const {req,res,u}=ctx;
@@ -64,13 +64,13 @@ function installMCP({route,readBody,json,db,embed,authUser}){
         const payload=text.length<=120000?text:JSON.stringify({truncated:true,total_bytes:text.length,partial:text.slice(0,120000)});
         return reply(id,{result:{content:[{type:'text',text:payload}]}});
       }catch(e){
-        return reply(id,{result:{content:[{type:'text',text:'错误：'+String(e?.message||e)}],isError:true}});
+        const msg=e&&e.status?String(e.message):'工具执行失败（内部错误已记录）';if(!(e&&e.status))console.error('[mcp] tool',body.params?.name,'failed:',e);return reply(id,{result:{content:[{type:'text',text:'错误：'+msg}],isError:true}});
       }
     }
     return reply(id,{error:{code:-32601,message:'Method not found: '+body.method}});
     }catch(e){
       if(res.headersSent){ try{ res.end(); }catch(e){} return; }
-      return reply(null,{error:{code:-32603,message:'Internal error: '+String(e?.message||e).slice(0,300)}});
+      console.error('[mcp] internal error:',e);return reply(null,{error:{code:-32603,message:'Internal error'}});
     }
   });
 }

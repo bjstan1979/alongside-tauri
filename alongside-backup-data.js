@@ -132,10 +132,12 @@ async function snapshot(cfg){
   try{fs.writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600});}
   catch(e){
     if(e.code!=='EEXIST')throw e;
-    regular(lock);const pid=Number(fs.readFileSync(lock,'utf8'));
+    regular(lock);const lockStat=fs.statSync(lock);const pid=Number(fs.readFileSync(lock,'utf8'));
     if(!Number.isInteger(pid)||pid<1)throw Error('备份锁无效，请管理员核对');
     let stale=false;try{process.kill(pid,0);}catch(err){stale=err.code==='ESRCH';}
     if(!stale)throw Error('另一个备份进程正在运行');
+    const current=fs.statSync(lock);
+    if(current.dev!==lockStat.dev||current.ino!==lockStat.ino)throw Error('另一个备份进程正在运行');
     fs.unlinkSync(lock);
     try{fs.writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600});}
     catch(e2){throw Error('另一个备份进程正在运行');}   // TOCTOU：两个进程同判陈旧时，接管窗口被抢则放弃本轮，绝不并发快照
@@ -223,6 +225,11 @@ function prepare(src,dest){
   try{
     const has=t=>db.prepare("SELECT 1 FROM sqlite_master WHERE name=? AND type='table'").get(t);
     if(has('users'))db.exec('DELETE FROM users;');
+    if(has('model_configs')){
+      db.exec("UPDATE model_configs SET config='{}' WHERE config IS NOT NULL AND NOT json_valid(config);");
+      db.exec("UPDATE model_configs SET config=json_remove(config,'$.key','$.compression.key','$.tavilyKey','$.anysearchKey') WHERE json_valid(config);");
+    }
+    for(const table of ['tool_credentials','tool_vaults'])if(has(table))db.exec('DELETE FROM '+table);
     if(has('planned_tasks'))db.exec("UPDATE planned_tasks SET paused=1, pause_reason='从备份恢复：请核对后手动恢复任务', version=version+1;");
     if(has('task_runs'))db.exec("UPDATE task_runs SET status='paused',error='从备份恢复：不会自动重放请求，请核对后手动继续' WHERE status IN ('queued','scheduled','running','retrying','awaiting_confirmation');");
     db.exec('VACUUM;');

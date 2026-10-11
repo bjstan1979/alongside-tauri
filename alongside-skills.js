@@ -106,7 +106,6 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
       const selected=await enabled(r.user,r.note_uid,r.skill_id);env=selected.env;skillDir=selected.dir;
       if(selected.c.version!==r.config_version||hash(fs.readFileSync(selected.file))!==r.skill_hash)bad('技能或执行设置已变化，请重新发起命令。',409);
     }
-    if(active.size>=4||[...active.values()].some(x=>x.note_uid===r.note_uid&&x.user===r.user))bad('已有命令运行中，请先等待或停止。',409);
     if(!['pending','queued'].includes(r.status))bad('此命令已经处理，不会重复执行。',409);
     const input=JSON.parse(r.command);fs.mkdirSync(env.workspace,{recursive:true,mode:0o700});
     const dir=input.cwd==='skill'?skillDir:env.workspace;
@@ -149,6 +148,11 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
       job.timeout_ms=input.timeout_ms+3000;
     }
     const changed=db.prepare("UPDATE skill_runs SET status='running' WHERE id=? AND status IN ('pending','queued')").run(r.id);if(!changed.changes)bad('命令正在处理中。',409);
+    // Claim first, then synchronously reserve the per-note slot before forking; no await remains in this critical section.
+    if(active.size>=4||[...active.values()].some(x=>x.note_uid===r.note_uid&&x.user===r.user)){
+      db.prepare("UPDATE skill_runs SET status='queued',finished_at=NULL WHERE id=?").run(r.id);
+      bad('已有命令运行中，请先等待或停止。',409);
+    }
     const worker=fork(workerFile,[],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},stdio:['ignore','ignore','ignore','ipc'],windowsHide:true});
     const state={user:r.user,note_uid:r.note_uid,worker,sensitive,stdout:'',stderr:'',truncated:false,decoders:{stdout:new StringDecoder('utf8'),stderr:new StringDecoder('utf8')}};active.set(r.id,state);
     let finished=false;

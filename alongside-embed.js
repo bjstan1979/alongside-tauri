@@ -178,7 +178,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   db.exec(`CREATE TABLE IF NOT EXISTS note_embed_chunks(
     user TEXT NOT NULL,note_uid TEXT NOT NULL,page_id TEXT NOT NULL,
     block_id TEXT NOT NULL,ord INTEGER NOT NULL,
-    text TEXT NOT NULL,hash TEXT NOT NULL,vec BLOB,dim INTEGER NOT NULL DEFAULT 0,
+    text TEXT NOT NULL,hash TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',vec BLOB,dim INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user,note_uid,page_id,block_id,ord));
     CREATE TABLE IF NOT EXISTS note_embed_meta(
     user TEXT NOT NULL,note_uid TEXT NOT NULL,indexed_at INTEGER NOT NULL,
@@ -196,12 +196,15 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   db.exec(`CREATE TABLE IF NOT EXISTS ref_embed_chunks(
     user TEXT NOT NULL,reference_id TEXT NOT NULL,chapter INTEGER NOT NULL,
     block INTEGER NOT NULL,ord INTEGER NOT NULL,
-    text TEXT NOT NULL,hash TEXT NOT NULL,vec BLOB,dim INTEGER NOT NULL DEFAULT 0,
+    text TEXT NOT NULL,hash TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',vec BLOB,dim INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user,reference_id,chapter,block,ord));
     CREATE TABLE IF NOT EXISTS ref_embed_meta(
     user TEXT NOT NULL,reference_id TEXT NOT NULL,indexed_at INTEGER NOT NULL,
     model TEXT NOT NULL DEFAULT '',chunks INTEGER NOT NULL DEFAULT 0,
     error TEXT NOT NULL DEFAULT '',PRIMARY KEY(user,reference_id));`);
+  for(const [table] of [['note_embed_chunks'],['ref_embed_chunks']])
+    if(!db.prepare(`PRAGMA table_info(${table})`).all().some(c=>c.name==='model'))
+      db.exec(`ALTER TABLE ${table} ADD COLUMN model TEXT NOT NULL DEFAULT ''`);
   db.exec(`CREATE TABLE IF NOT EXISTS embed_cache_revisions(
     kind TEXT NOT NULL,user TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(kind,user));`);
@@ -244,20 +247,20 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     }
     flush();
     for(const c of chunks)c.hash=hashOf(c.text);
-    const old=db.prepare('SELECT hash,vec,dim FROM ref_embed_chunks WHERE user=? AND reference_id=?').all(user,refId);
+    const old=db.prepare('SELECT hash,vec,dim FROM ref_embed_chunks WHERE user=? AND reference_id=? AND model=?').all(user,refId,cfg.model);
     const reuse=new Map();for(const o of old)if(!reuse.has(o.hash)&&o.vec)reuse.set(o.hash,{vec:o.vec,dim:o.dim});
     const missing=chunks.filter(c=>!reuse.has(c.hash));
     let vecs=[];
     if(missing.length){vecs=await client(missing.map(c=>c.text));}
     const vi={i:0};
     const vecFor=c=>{const r=reuse.get(c.hash);if(r)return r;const v=vecs[vi.i++];return v?{vec:Buffer.from(v.buffer,v.byteOffset,v.byteLength),dim:v.length}:null;};
-    const ins=db.prepare('INSERT OR IGNORE INTO ref_embed_chunks(user,reference_id,chapter,block,ord,text,hash,vec,dim) VALUES(?,?,?,?,?,?,?,?,?)');
+    const ins=db.prepare('INSERT OR IGNORE INTO ref_embed_chunks(user,reference_id,chapter,block,ord,text,hash,model,vec,dim) VALUES(?,?,?,?,?,?,?,?,?,?)');
     db.exec('BEGIN');
     try{
       db.prepare('DELETE FROM ref_embed_chunks WHERE user=? AND reference_id=?').run(user,refId);
       for(const c of chunks){
         const v=vecFor(c);
-        if(v)ins.run(user,refId,c.chapter,c.block,c.ord,c.text,c.hash,v.vec,v.dim);
+        if(v)ins.run(user,refId,c.chapter,c.block,c.ord,c.text,c.hash,cfg.model,v.vec,v.dim);
       }
       db.prepare(`INSERT INTO ref_embed_meta(user,reference_id,indexed_at,model,chunks,error) VALUES(?,?,?,?,?,'')
         ON CONFLICT(user,reference_id) DO UPDATE SET indexed_at=excluded.indexed_at,model=excluded.model,chunks=excluded.chunks,error=''`)
@@ -365,7 +368,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     for(const page of pages){
       const fresh=chunkUnits(extractUnits(page.content_json)).map(c=>({...c,hash:hashOf(c.text)}));
       if(!fresh.length&&page.content_md)for(const c of chunkUnitsFromMd(page.content_md))fresh.push({...c,hash:hashOf(c.text)});
-      const old=db.prepare('SELECT hash,vec,dim FROM note_embed_chunks WHERE user=? AND note_uid=? AND page_id=?').all(user,uid,page.page_id);
+      const old=db.prepare('SELECT hash,vec,dim FROM note_embed_chunks WHERE user=? AND note_uid=? AND page_id=? AND model=?').all(user,uid,page.page_id,cfg.model);
       const reuse=new Map();for(const o of old)if(!reuse.has(o.hash)&&o.vec)reuse.set(o.hash,{vec:o.vec,dim:o.dim});
       const missing=fresh.filter(c=>!reuse.has(c.hash));
       let vecs=[];
@@ -374,13 +377,13 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       const vecFor=c=>{const r=reuse.get(c.hash);if(r)return r;const v=vecs[vi.i++];return v?{vec:Buffer.from(v.buffer,v.byteOffset,v.byteLength),dim:v.length}:null;};
       /* 删旧与插新同事务：DELETE 在 autocommit 里先跑时，崩溃/插入失败会留下零/半页向量，
          meta 又未更新——已付费的旧向量永久丢失且检索静默漏页 */
-      const ins=db.prepare('INSERT OR IGNORE INTO note_embed_chunks(user,note_uid,page_id,block_id,ord,text,hash,vec,dim) VALUES(?,?,?,?,?,?,?,?,?)');
+      const ins=db.prepare('INSERT OR IGNORE INTO note_embed_chunks(user,note_uid,page_id,block_id,ord,text,hash,model,vec,dim) VALUES(?,?,?,?,?,?,?,?,?,?)');
       db.exec('BEGIN');
       try{
         db.prepare('DELETE FROM note_embed_chunks WHERE user=? AND note_uid=? AND page_id=?').run(user,uid,page.page_id);
         for(const c of fresh){
           const v=vecFor(c);
-          if(v)ins.run(user,uid,page.page_id,c.anchorId,c.ord,c.text,c.hash,v.vec,v.dim);
+          if(v)ins.run(user,uid,page.page_id,c.anchorId,c.ord,c.text,c.hash,cfg.model,v.vec,v.dim);
         }
         db.exec('COMMIT');
       }catch(e){db.exec('ROLLBACK');throw e;}

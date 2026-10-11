@@ -142,7 +142,7 @@ route("GET", "/api/memory", async ({ res, USER }) => {
   return json(res, 200, { content: row ? String(row.content) : "" });
 });
 route("POST", "/api/memory", async ({ req, res, USER }) => {
-  const { content, expected_content } = JSON.parse(await readBody(req) || "{}");
+  const { content, expected_content } = JSON.parse(await readBody(req, 1024 * 1024) || "{}");
   if(typeof content !== "string") return json(res, 400, { error:"content required" });
   if(Buffer.byteLength(content, "utf8") > 256 * 1024) return json(res, 413, { error:"memory too large" });
   const row = db.prepare("SELECT content FROM memories WHERE user = ?").get(USER);
@@ -160,7 +160,7 @@ route("POST", "/api/memory", async ({ req, res, USER }) => {
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS messages_client_id ON messages(user,client_id) WHERE client_id IS NOT NULL');
 route("GET", "/api/messages/identity", ({res,USER})=>json(res,200,{user:USER}));
 route("POST", "/api/messages", async ({ req, res, USER }) => {
-  const b = JSON.parse(await readBody(req));
+  const b = JSON.parse(await readBody(req, 4 * 1024 * 1024));
   if(b.client_id!=null&&(typeof b.client_id!=='string'||!/^msg-[a-zA-Z0-9-]{10,100}$/.test(b.client_id)))return json(res,400,{error:'invalid client_id'});
   if(b.client_id){const prior=db.prepare('SELECT id FROM messages WHERE user=? AND client_id=?').get(USER,b.client_id);if(prior)return json(res,200,{ok:true,id:prior.id});}
   if(!['user','assistant','tool','system'].includes(b.role))return json(res,400,{error:'invalid message role'});
@@ -240,7 +240,7 @@ route("GET", "/api/messages", async ({ u, res, USER }) => {
 });
 // 开新会话（翻篇）：不动旧数据，只是后续消息归属新 session
 route("POST", "/api/session", async ({ req, res, USER }) => {
-  const { action, session, note_uid, activate = true, expected_version, next_session } = JSON.parse(await readBody(req));
+  const { action, session, note_uid, activate = true, expected_version, next_session } = JSON.parse(await readBody(req, 32768));
   if(note_uid != null && !/^n-\d{8}-\d{6}-[a-f0-9]{8}$/.test(String(note_uid)))
     return json(res, 400, { error:"invalid note_uid" });
   const putState = (key, value) => db.prepare("INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key + USER, value);
@@ -262,9 +262,11 @@ route("POST", "/api/session", async ({ req, res, USER }) => {
     db.exec('BEGIN IMMEDIATE');
     try{
       for(const value of [session,next_session])db.prepare('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)').run(USER,value,note.bookshelf_uid);
-      db.prepare('UPDATE bookshelves SET session=?,updated_at=datetime(\'now\',\'localtime\') WHERE user=? AND bookshelf_uid=?').run(next_session,USER,note.bookshelf_uid);
+      const shelfChanged=db.prepare('UPDATE bookshelves SET session=?,updated_at=datetime(\'now\',\'localtime\') WHERE user=? AND bookshelf_uid=? AND session=?').run(next_session,USER,note.bookshelf_uid,session);
+      if(!shelfChanged.changes)throw Object.assign(new Error('书架会话已变化，请重新读取后再试。'),{status:409});
       recordShelfSession(db,USER,note.bookshelf_uid,next_session);
-      db.prepare('UPDATE notes SET session=?,version=version+1 WHERE user=? AND bookshelf_uid=?').run(next_session,USER,note.bookshelf_uid);
+      const notesChanged=db.prepare('UPDATE notes SET session=?,version=version+1 WHERE user=? AND bookshelf_uid=? AND session=? AND version=?').run(next_session,USER,note.bookshelf_uid,session,expected_version);
+      if(!notesChanged.changes)throw Object.assign(new Error('笔记或会话已变化，请重新读取后再试。'),{status:409});
       putState('cur_session_',next_session);putState('cur_note_uid_',note_uid);
       db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
@@ -294,7 +296,7 @@ route("GET", "/api/session", async ({ res, USER }) => {
 
 /* ---- 笔记存取 ---- */
 route("POST", "/api/notes", async ({ req, res, USER }) => {
-  const b = JSON.parse(await readBody(req));
+  const b = JSON.parse(await readBody(req, 16 * 1024 * 1024));
   if(!b.title || typeof b.content_md !== "string") return json(res, 400, { error: "title and content_md required" });
   if(b.page_id!==undefined&&(typeof b.page_id!=='string'||!b.page_id||b.page_id.length>100))return json(res,400,{error:'无效的页身份'});
   const title = String(b.title).slice(0, 300);
@@ -419,7 +421,7 @@ route("GET", "/api/notes", async ({ u, res, USER }) => {
   return json(res, 200, { notes: rows.map(n=>{const extra=extraByUid.get(n.note_uid)||{count:0,words:0};return {...n,words:n.words+extra.words,page_count:1+extra.count};}) });
 });
 route("POST", "/api/notes/get", async ({ req, res, USER }) => {
-  const { note_uid, id, title, session, page_id } = JSON.parse(await readBody(req));
+  const { note_uid, id, title, session, page_id } = JSON.parse(await readBody(req, 32768));
   let row;
   if(note_uid) row = db.prepare("SELECT * FROM notes WHERE note_uid=? AND user=?").get(String(note_uid), USER);
   else if(id) row = db.prepare("SELECT * FROM notes WHERE id=? AND user=?").get(Number(id), USER);
@@ -467,11 +469,13 @@ route("POST", "/api/note-agreement", async ({ req, res, USER }) => {
     return json(res, 409, { error:"约定已在其他窗口更新，请重新读取后再保存", agreement:old });
   const next = fields.map(k => k in b.changes ? b.changes[k].trim() : old[k]);
   if(fields.every((k,i) => old[k] === next[i])) return json(res, 200, { ok:true, agreement:old });
-  db.prepare(`INSERT INTO note_agreements (user, note_uid, audience, intent, preserve, next_step, writing_now, writing_intent, companion_role, version)
+  const changed=db.prepare(`INSERT INTO note_agreements (user, note_uid, audience, intent, preserve, next_step, writing_now, writing_intent, companion_role, version)
     VALUES (?,?,?,?,?,?,?,?,?,1) ON CONFLICT(user,note_uid) DO UPDATE SET audience=excluded.audience,
     intent=excluded.intent, preserve=excluded.preserve, next_step=excluded.next_step,
     writing_now=excluded.writing_now, writing_intent=excluded.writing_intent, companion_role=excluded.companion_role,
-    version=note_agreements.version+1, updated_at=datetime('now','localtime')`).run(USER, uid, ...next);
+    version=note_agreements.version+1, updated_at=datetime('now','localtime')
+    WHERE note_agreements.version=?`).run(USER, uid, ...next, b.expected_version);
+  if(!changed.changes)return json(res,409,{error:'约定已在其他窗口更新，请重新读取后再保存',agreement:getNoteAgreement(USER,uid)});
   return json(res, 200, { ok:true, agreement:getNoteAgreement(USER, uid) });
 });
 
@@ -671,7 +675,7 @@ route("POST", "/api/notes/delete", async ({ req, res, USER }) => {
 });
 route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   // 全文搜索（对话+笔记一起搜，供 AI 回答"我当时写了什么/说过什么"）
-  const { q, note_uid } = JSON.parse(await readBody(req) || "{}");
+  const { q, note_uid } = JSON.parse(await readBody(req, 256 * 1024) || "{}");
   if(!q) return json(res, 400, { error: "q required" });
   const like = literalLike(q);
   const noteHits = db.prepare(

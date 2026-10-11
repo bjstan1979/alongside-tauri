@@ -8,8 +8,104 @@ import {
   validate16BlockTypes,
   renderMermaidSVG,
   getAlongsideSlashMenuItems,
-  mindmapOutlineToFlowchartLR
+  mindmapOutlineToFlowchartLR,
+  attachSourceEnterGuard
 } from '../src/bn/advanced-blocks.js';
+
+function mockSourceView(type = 'diagram') {
+  const added = [], removed = [], dispatched = [];
+  const listeners = new Set();
+  const view = {
+    dom: {
+      addEventListener(...args) { added.push(args); listeners.add(args[1]); },
+      removeEventListener(...args) { removed.push(args); listeners.delete(args[1]); },
+    },
+    composing: false,
+    state: {
+      selection: { $from: { depth: 1, node: () => ({ type: { name: type } }) } },
+      tr: { insertText: text => ({ text }) },
+    },
+    dispatch: transaction => dispatched.push(transaction),
+  };
+  const fire = (overrides = {}) => {
+    const calls = [];
+    const event = {
+      key: 'Enter',
+      preventDefault: () => calls.push('preventDefault'),
+      stopPropagation: () => calls.push('stopPropagation'),
+      stopImmediatePropagation: () => calls.push('stopImmediatePropagation'),
+      ...overrides,
+    };
+    for (const listener of listeners) listener(event);
+    return calls;
+  };
+  return { view, added, removed, dispatched, fire };
+}
+
+test('source Enter guard shares one capture listener until the last idempotent release, then reacquires', () => {
+  const { view, added, removed, dispatched, fire } = mockSourceView();
+  const releaseFirst = attachSourceEnterGuard({ _tiptapEditor: { view } });
+  const releaseLast = attachSourceEnterGuard({ view });
+  assert.equal(added.length, 1, 'two owners share one listener per view');
+  assert.equal(added[0][0], 'keydown');
+  assert.equal(added[0][2], true, 'guard runs in capture phase');
+
+  releaseFirst();
+  releaseFirst();
+  assert.equal(removed.length, 0, 'first owner cannot remove another owner’s guard');
+  assert.deepEqual(fire(), ['preventDefault', 'stopPropagation', 'stopImmediatePropagation']);
+  assert.deepEqual(dispatched, [{ text: '\n' }], 'remaining owner still handles Enter exactly once');
+
+  releaseLast();
+  releaseLast();
+  assert.equal(removed.length, 1);
+  assert.deepEqual(removed[0], added[0], 'remove the exact listener with matching capture flag');
+  assert.deepEqual(fire(), []);
+  assert.equal(dispatched.length, 1, 'no handling after final release');
+
+  const releaseAgain = attachSourceEnterGuard({ view });
+  assert.equal(added.length, 2, 'a fresh acquisition reinstalls the guard');
+  releaseFirst();
+  releaseLast();
+  assert.equal(removed.length, 1, 'stale cleanups cannot release the new guard');
+  fire();
+  assert.equal(dispatched.length, 2);
+  releaseAgain();
+  releaseAgain();
+  assert.equal(removed.length, 2);
+  assert.deepEqual(removed[1], added[1]);
+});
+
+test('source Enter guard preserves source-only Enter and IME/modifier semantics', () => {
+  for (const type of ['diagram', 'mindmap', 'paragraph']) {
+    const { view, dispatched, fire } = mockSourceView(type);
+    const release = attachSourceEnterGuard({ view });
+    for (const event of [
+      { key: 'Tab' }, { isComposing: true }, { keyCode: 229 },
+      { ctrlKey: true }, { metaKey: true }, { altKey: true },
+    ]) assert.deepEqual(fire(event), [], `${type}: ignored key must not be intercepted`);
+    view.composing = true;
+    assert.deepEqual(fire(), [], 'PM composition also bypasses Enter interception');
+    view.composing = false;
+    assert.equal(dispatched.length, 0);
+    fire();
+    fire({ shiftKey: true });
+    assert.deepEqual(dispatched, type === 'paragraph' ? [] : [{ text: '\n' }, { text: '\n' }]);
+    release();
+  }
+});
+
+test('source Enter guard keeps separate views independently owned', () => {
+  const first = mockSourceView(), second = mockSourceView();
+  const releaseFirst = attachSourceEnterGuard({ view: first.view });
+  const releaseSecond = attachSourceEnterGuard({ view: second.view });
+  releaseFirst();
+  assert.equal(first.removed.length, 1);
+  assert.equal(second.removed.length, 0);
+  second.fire();
+  assert.deepEqual(second.dispatched, [{ text: '\n' }]);
+  releaseSecond();
+});
 
 test('1. Schema Validation: Exactly 16 Block Types are Supported', () => {
   const result = validate16BlockTypes(alongsideSchema);

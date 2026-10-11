@@ -384,14 +384,20 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     scheduleDue(at,firstTick);firstTick=false;lastTick=at;if(active||foreground)return;
     // Completion callbacks are durable, unique per run, and never recursively schedule.
     for(const e of db.prepare('SELECT * FROM task_notifications WHERE wake_run_id IS NULL').all()){
-      const original=run(e.user,e.run_id),t=config(parse(original.task_config));
-      if(!t.notify||t.execution_mode==='wake'||original.status!=='completed')continue;
-      const current=task(e.user,t.id);if(current.archived||current.paused||busy(t.id))continue;
-      const copy={...t,execution_mode:'wake',notify:0,parent_run_id:original.id,reference_ids:[original.reference_id,...t.reference_ids].filter(Boolean).slice(0,8),instruction:'任务「'+t.title+'」已完成。请读取成果，结合我们原来的讨论回应：有什么值得继续想的，是否回应了最初的问题。不要整份复述报告。成果运行编号：'+original.id};
-      db.exec('BEGIN');try{const rid=enqueue(copy,null);db.prepare('UPDATE task_notifications SET wake_run_id=? WHERE run_id=?').run(rid,e.run_id);db.exec('COMMIT');}catch(err){
-        db.exec('ROLLBACK');if(!err.status)throw err;
-        db.prepare("UPDATE task_notifications SET wake_run_id='not-scheduled' WHERE run_id=?").run(e.run_id);
-        const events=parse(original.events)||[];events.push({kind:'wake',label:'完成后唤醒未安排：'+err.message,ok:false,at:now()});db.prepare('UPDATE task_runs SET events=? WHERE id=?').run(JSON.stringify(events),original.id);
+      try{
+        const original=run(e.user,e.run_id),t=config(parse(original.task_config));
+        if(!t.notify||t.execution_mode==='wake'||original.status!=='completed')continue;
+        const current=task(e.user,t.id);if(current.archived||current.paused||busy(t.id))continue;
+        const copy={...t,execution_mode:'wake',notify:0,parent_run_id:original.id,reference_ids:[original.reference_id,...t.reference_ids].filter(Boolean).slice(0,8),instruction:'任务「'+t.title+'」已完成。请读取成果，结合我们原来的讨论回应：有什么值得继续想的，是否回应了最初的问题。不要整份复述报告。成果运行编号：'+original.id};
+        db.exec('BEGIN');try{const rid=enqueue(copy,null);db.prepare('UPDATE task_notifications SET wake_run_id=? WHERE run_id=?').run(rid,e.run_id);db.exec('COMMIT');}catch(err){
+          try{db.exec('ROLLBACK');}catch{}
+          db.prepare("UPDATE task_notifications SET wake_run_id='not-scheduled' WHERE run_id=?").run(e.run_id);
+          const events=parse(original.events)||[];events.push({kind:'wake',label:'完成后唤醒未安排：'+(err.message||'内部错误'),ok:false,at:now()});db.prepare('UPDATE task_runs SET events=? WHERE id=?').run(JSON.stringify(events),original.id);
+        }
+      }catch(err){
+        // A pruned run or corrupt task_config must not block every later notification.
+        db.prepare("UPDATE task_notifications SET wake_run_id='invalid-notification' WHERE run_id=?").run(e.run_id);
+        console.error('[tasks] quarantined notification',e.run_id,err?.stack||err);
       }
     }
     const candidates=db.prepare("SELECT r.* FROM task_runs r JOIN planned_tasks t ON r.task_id=t.id WHERE r.status IN ('queued','scheduled','retrying') AND r.due_at<=? AND t.paused=0 AND t.archived=0 ORDER BY r.due_at,r.created_at,r.rowid LIMIT 100").all(at);

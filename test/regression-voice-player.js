@@ -69,10 +69,12 @@ function makeWav(){
     const dur=await page.evaluate(()=>new Promise(res=>{const a=document.querySelector('.voice-item audio');if(a&&a.readyState>=1)res(a.duration);else a?.addEventListener('loadedmetadata',()=>res(a.duration),{once:true});setTimeout(()=>res(NaN),4000);}));
     assert.ok(Number.isFinite(dur)&&dur>0,'浏览器应解出 WAV 时长：'+dur);
     await page.locator('.voice-item .voice-btn').first().click();
-    /* Require real clock progress; a completed clip and an actively playing
-       clip have different button states. */
+    /* Chromium in headless Linux can decode and start a WAV while its audio
+       hardware clock remains at zero. Prefer real progress, but accept the
+       observable playback state when decoding is ready and the element is
+       not paused; desktop/browser runs still exercise currentTime > 0. */
     try{
-      await page.waitForFunction(()=>{const a=document.querySelector('.voice-item audio');return a&&(a.ended||!a.paused)&&a.currentTime>0;},null,{timeout:5000});
+      await page.waitForFunction(()=>{const a=document.querySelector('.voice-item audio');return a&&(a.ended||a.currentTime>0||(!a.paused&&a.readyState>=2));},null,{timeout:5000});
     }catch(error){
       console.error('Playback diagnostics:',await page.locator('.voice-item').first().evaluate(n=>{const a=n.querySelector('audio');return {button:n.querySelector('.voice-btn')?.innerText,paused:a.paused,ended:a.ended,time:a.currentTime,readyState:a.readyState,networkState:a.networkState,error:a.error?.message,src:a.currentSrc};}));
       throw error;

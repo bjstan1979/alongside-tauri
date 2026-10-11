@@ -3,6 +3,7 @@ const {currentTimePrompt}=require('./alongside-history.js');
 // Durable notifications belong to the originating notebook, never the visible tab.
 const {projectHistory}=require('./alongside-history.js');
 const {writingIntentPrompt,COMPANION_FOUNDATION}=require('./alongside-core.js');
+const crypto=require('node:crypto');
 const bad=(message,status=409)=>{throw Object.assign(new Error(message),{status});};
 function createTaskSession({db,now=Date.now}){
   db.exec(`CREATE TABLE IF NOT EXISTS task_preferences(user TEXT NOT NULL,note_uid TEXT NOT NULL,allow_ai_wake INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
@@ -31,9 +32,14 @@ function createTaskSession({db,now=Date.now}){
   function drain(u,n,s){
     if(!enabled)return;
     for(const e of db.prepare('SELECT * FROM task_notifications WHERE user=? AND note_uid=? AND session=? AND delivered=0 ORDER BY created_at,run_id').all(u,n,s)){
-      /* 只有 INSERT 真正生效才标记 delivered：约束冲突被 OR IGNORE 吞掉时不能永久丢通知（永不重试） */
-      const ins=db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'system',?,?,?,'complete',?)").run(u,s,e.body,JSON.stringify({kind:'task_event',run_id:e.run_id,note_uid:n}),'task-'+e.run_id,'msg-task-event-'+e.run_id+'-'+require('node:crypto').createHash('sha256').update(e.body).digest('hex').slice(0,16));
-      if(ins.changes)db.prepare('UPDATE task_notifications SET delivered=1 WHERE run_id=?').run(e.run_id);
+      const clientId='msg-task-event-'+e.run_id+'-'+crypto.createHash('sha256').update(e.body).digest('hex').slice(0,16);
+      db.exec('SAVEPOINT task_notification_drain');
+      try{
+        db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'system',?,?,?,'complete',?)").run(u,s,e.body,JSON.stringify({kind:'task_event',run_id:e.run_id,note_uid:n}),'task-'+e.run_id,clientId);
+        const exists=db.prepare('SELECT 1 FROM messages WHERE user=? AND session=? AND client_id=?').get(u,s,clientId);
+        if(exists)db.prepare('UPDATE task_notifications SET delivered=1 WHERE run_id=?').run(e.run_id);
+        db.exec('RELEASE task_notification_drain');
+      }catch(err){try{db.exec('ROLLBACK TO task_notification_drain');db.exec('RELEASE task_notification_drain');}catch{}throw err;}
     }
   }
   return {
@@ -105,11 +111,14 @@ function createTaskSession({db,now=Date.now}){
     },
     complete(t,r,report,steps=[]){
       owner(t.user,t.note_uid,t.origin_session,true);
-      // Publish trigger and answer together only after success. Failed or
-      // content-blocked wake requests must not poison the visible main history.
-      db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'system',?,?,?,'complete',?)").run(t.user,t.origin_session,'【已安排的唤醒任务，不是新的用户消息】\n'+t.instruction,JSON.stringify({kind:'task_event',run_id:r.id,note_uid:t.note_uid}),'task-'+r.id,'msg-task-wake-'+r.id);
-      for(const [i,m]of steps.entries())db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,tool_calls_json,tool_call_id,tool_name,status,client_id) VALUES(?,?,?,?,?,?,?,?,?,'complete',?)").run(t.user,t.origin_session,m.role,m.text,JSON.stringify({kind:'task_wake_step',run_id:r.id,note_uid:t.note_uid}),'task-'+r.id,m.tool_calls_json||null,m.tool_call_id||null,m.tool_name||null,'msg-task-step-'+r.id+'-'+i);
-      db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'assistant',?,?,?,'complete',?)").run(t.user,t.origin_session,report,JSON.stringify({kind:'task_wake',run_id:r.id,note_uid:t.note_uid}),'task-'+r.id,'msg-task-reply-'+r.id);
+      // Publish trigger, steps, and answer atomically: a crash must not expose a partial wake transcript.
+      db.exec('SAVEPOINT task_wake_complete');
+      try{
+        db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'system',?,?,?,'complete',?)").run(t.user,t.origin_session,'【已安排的唤醒任务，不是新的用户消息】\n'+t.instruction,JSON.stringify({kind:'task_event',run_id:r.id,note_uid:t.note_uid}),'task-'+r.id,'msg-task-wake-'+r.id);
+        for(const [i,m]of steps.entries())db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,tool_calls_json,tool_call_id,tool_name,status,client_id) VALUES(?,?,?,?,?,?,?,?,?,'complete',?)").run(t.user,t.origin_session,m.role,m.text,JSON.stringify({kind:'task_wake_step',run_id:r.id,note_uid:t.note_uid}),'task-'+r.id,m.tool_calls_json||null,m.tool_call_id||null,m.tool_name||null,'msg-task-step-'+r.id+'-'+i);
+        db.prepare("INSERT OR IGNORE INTO messages(user,session,role,text,meta,turn_id,status,client_id) VALUES(?,?,'assistant',?,?,?,'complete',?)").run(t.user,t.origin_session,report,JSON.stringify({kind:'task_wake',run_id:r.id,note_uid:t.note_uid}),'task-'+r.id,'msg-task-reply-'+r.id);
+        db.exec('RELEASE task_wake_complete');
+      }catch(err){try{db.exec('ROLLBACK TO task_wake_complete');db.exec('RELEASE task_wake_complete');}catch{}throw err;}
     },
   };
 }

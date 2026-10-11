@@ -79,6 +79,20 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     assert.ok(drained,'重启后占位项应被接管投出（旧实现永久搁浅）');
     const hist2=await api('messages?display=1&session='+encodeURIComponent(session));
     assert.ok((hist2.messages||[]).some(m=>m.text==='重启后不可搁浅的用户消息'),'重启后占位项应投出而非永久搁浅');
+    /* H06: malformed persisted records must not poison unrelated delivery.
+       Keep their bytes for recovery, but exclude them from pending decisions. */
+    const corrupt=await page.evaluate(async({session})=>{
+      const prefix='alongside.message-outbox.v1.corrupt-';
+      const values=['{broken','null','[]','{}',JSON.stringify({user:null,time:1,body:null}),JSON.stringify({user:null,time:'bad',body:{session,client_id:'bad'}})];
+      values.forEach((value,i)=>localStorage.setItem(prefix+i,value));
+      const result=await queueMessage({session,role:'user',text:'损坏队列旁的有效消息'});
+      await flushMessages(session);
+      return {ok:!!result?.ok,unchanged:values.every((value,i)=>localStorage.getItem(prefix+i)===value)};
+    },{session});
+    assert.equal(corrupt.ok,true,'坏记录不能阻塞新消息交付');
+    assert.equal(corrupt.unchanged,true,'坏记录原字节保留以便恢复');
+    const hist3=await api('messages?display=1&session='+encodeURIComponent(session));
+    assert.ok(hist3.messages.some(m=>m.text==='损坏队列旁的有效消息'));
     assert.deepEqual(errors,[],'页面无脚本错误');
     console.log('PASS: outbox 丢消息窗口——identity 失败时先入队，恢复后投出且服务端收到；重启后 localStorage 占位项也被接管；evidence: '+tmp);
   }finally{

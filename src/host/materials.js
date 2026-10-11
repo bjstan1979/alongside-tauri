@@ -337,7 +337,6 @@ async function readerActions(ref){
   if(!r.seen){await request('/seen',{id:r.id});if(scope.current()&&who===identity())markRunSeen(r.id);}
 }
 /* ---------- 随手记收件箱：捕捉框 + 新条目列表（归档；填入对话输入框） ---------- */
-let inboxLoaded=false;
 async function loadInbox(){
   const body=$('#inboxBody');if(!body)return;
   body.replaceChildren();
@@ -361,7 +360,6 @@ async function loadInbox(){
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();capture();}});
   body.append(ta,btn,status,list);
   await refreshInbox(list);
-  inboxLoaded=true;
 }
 async function refreshInbox(list){
   list=list||$('#inboxBody .inbox-list');if(!list)return;

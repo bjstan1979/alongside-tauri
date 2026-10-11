@@ -4,7 +4,7 @@
    用法：node scripts/make-icon.cjs [--force]；需本机 Chrome（playwright 驱动）。 */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const { launchBrowser, renderSvg } = require('./icon-utils.cjs');
 
 const root = path.resolve(__dirname, '..');
 const outFile = path.join(root, 'build', 'icon.ico');
@@ -25,15 +25,9 @@ const BRAND_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>`
     console.log('图标已存在，跳过（--force 重生成）');
     return;
   }
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+  const browser = await launchBrowser();
   try{
-    const render = async size => {
-      const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
-      await page.goto('data:image/svg+xml;base64,' + Buffer.from(BRAND_SVG).toString('base64'));
-      const buf = await page.screenshot({ omitBackground: true, type: 'png' });
-      await page.close();
-      return buf;
-    };
+    const render = size => renderSvg(browser, BRAND_SVG, size);
     const pngs = [];
     for(const size of SIZES) pngs.push(await render(size));
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
