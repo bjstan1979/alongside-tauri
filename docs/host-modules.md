@@ -9,7 +9,10 @@
 | 模块 | 负责的边界 |
 | --- | --- |
 | `state` | 唯一工作区身份与共享运行状态、`workspaceScope`；不引入 UI/模型模块 |
-| `workspace`、`notes`、`bookshelf` | 文档替换、本地信封、数据库保存/CAS/串行队列、笔记导航、书架网格与主题笔记创建 |
+| `workspace` | 兼容入口与可变导出、工作区身份/提案/修订时序、数据库保存/CAS/串行队列及 beforeunload；保持既有测试钩子 |
+| `workspace-editor`、`workspace-draft` | 动态 editor-adapter 读取、文档/Markdown 序列化与未就绪时的草稿 HTML 回退 |
+| `workspace-persistence`、`workspace-controller` | 本地身份信封构造、编辑器异步替换/settle 与替换后修订；依赖注入保留 facade 的状态归属 |
+| `notes`、`bookshelf` | 笔记导航、书架网格与主题笔记创建 |
 | `sessions`、`revisions` | 会话指针与对话持久化、修订串行写入及用户编辑合并窗口 |
 | `chat`、`generation`、`messages` | 对话调度、发送/停止、消息渲染和回复收录 |
 | `chat-markdown` | 消息正文的安全 Markdown 展示与合帧流式渲染；不改原始消息或笔记收录格式 |
