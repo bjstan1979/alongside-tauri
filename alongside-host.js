@@ -2723,6 +2723,159 @@
     }
   });
 
+  // src/host/editor-adapter.js
+  var editor_adapter_exports = {};
+  __export(editor_adapter_exports, {
+    captureSelection: () => captureSelection,
+    contractVersion: () => contractVersion,
+    default: () => editor_adapter_default,
+    docToHTML: () => docToHTML,
+    docToMarkdown: () => docToMarkdown,
+    flashByQuote: () => flashByQuote,
+    focus: () => focus,
+    focusTrailing: () => focusTrailing,
+    getBN: () => getBN,
+    getDocument: () => getDocument,
+    getEditor: () => getEditor,
+    getPM: () => getPM,
+    getTitle: () => getTitle,
+    getTitleText: () => getTitleText,
+    getView: () => getView,
+    isWorkspaceLocked: () => isWorkspaceLocked,
+    moveCursorToEnd: () => moveCursorToEnd,
+    ready: () => ready2,
+    replaceDocument: () => replaceDocument,
+    resetHistory: () => resetHistory,
+    setEditorHTML: () => setEditorHTML,
+    setFocus: () => setFocus,
+    setTitleText: () => setTitleText,
+    setView: () => setView,
+    setWorkspaceLocked: () => setWorkspaceLocked,
+    settle: () => settle,
+    supports: () => supports,
+    undo: () => undo
+  });
+  function pm() {
+    return typeof window !== "undefined" ? window.__alongsidePM : null;
+  }
+  function bn() {
+    return typeof window !== "undefined" ? window.__alongsideBN : null;
+  }
+  function getPM() {
+    return pm();
+  }
+  function getBN() {
+    return bn();
+  }
+  function getView() {
+    return typeof window !== "undefined" ? window.pmView : null;
+  }
+  function setView(view2) {
+    if (typeof window !== "undefined") window.pmView = view2;
+    return view2;
+  }
+  function ready2() {
+    return !!(bn()?.ready?.() && getView() && pm());
+  }
+  function contractVersion() {
+    return pm()?.contractVersion;
+  }
+  function getDocument() {
+    return bn()?.getDocument?.() || [];
+  }
+  function getTitle() {
+    return pm()?.getTitleText?.(getView()) || "";
+  }
+  function docToHTML(value = getView()?.state?.doc) {
+    return pm()?.docToHTML?.(value);
+  }
+  function docToMarkdown(value = getView()) {
+    return pm()?.docToMarkdown?.(value);
+  }
+  function replaceDocument(document2) {
+    return pm()?.setDocument?.(document2) ?? false;
+  }
+  function setEditorHTML(html) {
+    return pm()?.setEditorHTML?.(html) ?? false;
+  }
+  function settle() {
+    return pm()?.settle?.() || Promise.resolve(false);
+  }
+  function focus() {
+    getView()?.focus?.();
+  }
+  function undo() {
+    return pm()?.undo?.(getView()) ?? false;
+  }
+  function resetHistory() {
+    return pm()?.resetHistory?.(getView()) ?? false;
+  }
+  function captureSelection(x, y) {
+    return pm()?.pmCaptureLinkSelection?.(x, y);
+  }
+  function flashByQuote(quote) {
+    return pm()?.pmFlashByQuote?.(getView(), quote);
+  }
+  function setFocus(on) {
+    return pm()?.pmSetFocus?.(getView(), on);
+  }
+  function moveCursorToEnd() {
+    return pm()?.pmMoveCursorToEnd?.();
+  }
+  function focusTrailing() {
+    return pm()?.pmFocusTrailing?.();
+  }
+  function setWorkspaceLocked(locked, hint) {
+    return pm()?.setWorkspaceLocked?.(locked, hint);
+  }
+  function isWorkspaceLocked() {
+    return !!pm()?.isWorkspaceLocked?.();
+  }
+  function supports(name50) {
+    return !!pm()?.supports?.(name50);
+  }
+  function setTitleText(text2) {
+    return pm()?.setTitleText?.(getView(), text2);
+  }
+  function getEditor() {
+    return pm()?.editor || null;
+  }
+  var getTitleText, editor_adapter_default;
+  var init_editor_adapter = __esm({
+    "src/host/editor-adapter.js"() {
+      getTitleText = getTitle;
+      editor_adapter_default = {
+        ready: ready2,
+        contractVersion,
+        getPM,
+        getBN,
+        getView,
+        setView,
+        getDocument,
+        getTitle,
+        getTitleText,
+        docToHTML,
+        docToMarkdown,
+        replaceDocument,
+        setEditorHTML,
+        settle,
+        focus,
+        undo,
+        resetHistory,
+        captureSelection,
+        flashByQuote,
+        setFocus,
+        moveCursorToEnd,
+        focusTrailing,
+        setWorkspaceLocked,
+        isWorkspaceLocked,
+        supports,
+        setTitleText,
+        getEditor
+      };
+    }
+  });
+
   // src/host/preferences.js
   function preference(key) {
     return structuredClone(owner3 === bridgeToken() ? values[key] : defaults[key]);
@@ -2846,6 +2999,151 @@
           return savePreference;
         }
       });
+    }
+  });
+
+  // src/host/workspace-editor.js
+  function createWorkspaceEditor({ adapter = editor_adapter_exports, core: core2 }) {
+    return {
+      currentPageTitle(defaultName) {
+        return adapter.getPM()?.getTitleText(adapter.getView())?.trim() || defaultName;
+      },
+      document(seed) {
+        if (adapter.getView() && adapter.getBN()) {
+          return core2.document({ format: "alongside-blocknote", schema: 1, blocks: adapter.getBN().getDocument() });
+        }
+        return seed;
+      },
+      noteDocument(note) {
+        return core2.document(note.content_json);
+      },
+      noteHTML(note, markdownToHTML) {
+        return note.content_md ? markdownToHTML(note.content_md) : note.content_html || "<p></p>";
+      },
+      markdown(logError) {
+        try {
+          return adapter.getPM().docToMarkdown(adapter.getView().state.doc);
+        } catch (e) {
+          logError(e);
+          return "\n";
+        }
+      },
+      inWorkspace(node) {
+        return adapter.getView() && adapter.getView().dom && adapter.getView().dom.contains(node);
+      }
+    };
+  }
+  var init_workspace_editor = __esm({
+    "src/host/workspace-editor.js"() {
+      init_editor_adapter();
+    }
+  });
+
+  // src/host/workspace-draft.js
+  function createWorkspaceDraft({ adapter = editor_adapter_exports, getSeed }) {
+    return {
+      html() {
+        return adapter.getView() && adapter.getPM() ? adapter.getPM().docToHTML(adapter.getView().state.doc) : getSeed();
+      }
+    };
+  }
+  var init_workspace_draft = __esm({
+    "src/host/workspace-draft.js"() {
+      init_editor_adapter();
+    }
+  });
+
+  // src/host/workspace-persistence.js
+  function createWorkspacePersistence({ state: state3, createNoteUid: createNoteUid2, adapter = editor_adapter_exports }) {
+    return {
+      envelope(html, md2, document2) {
+        if (!state3.noteUid) state3.noteUid = createNoteUid2();
+        let mdCur = md2;
+        if (mdCur == null) {
+          try {
+            mdCur = adapter.getPM()?.docToMarkdown?.() ?? null;
+          } catch (e) {
+            mdCur = null;
+          }
+        }
+        return {
+          schema: 3,
+          noteUid: state3.noteUid,
+          id: state3.noteId,
+          session: state3.session,
+          pageId: state3.pageId,
+          pages: state3.pageList,
+          bookTitle: state3.bookTitle,
+          bookshelfUid: state3.bookshelfUid,
+          noteIcon: state3.noteIcon,
+          bookshelfTitle: state3.bookshelfTitle,
+          version: state3.noteVersion,
+          html,
+          md: mdCur,
+          document: document2,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+      }
+    };
+  }
+  var init_workspace_persistence = __esm({
+    "src/host/workspace-persistence.js"() {
+      init_editor_adapter();
+    }
+  });
+
+  // src/host/workspace-controller.js
+  function createWorkspaceController({ state: state3, setDocumentSeed, setHTMLSeed, writeRevision: writeRevision2, adapter = editor_adapter_exports }) {
+    return {
+      async replaceDocument(html, reason, document2) {
+        setDocumentSeed(document2);
+        const doRev = async (ok) => {
+          if (ok && state3.booted && !state3.switchingWorkspace)
+            await writeRevision2({ origin: "system", summary: reason || "\u6587\u6863\u5168\u91CF\u66FF\u6362" });
+          return ok;
+        };
+        if (adapter.getView() && adapter.getPM() && adapter.getPM().setEditorHTML) {
+          try {
+            const ok = document2 ? adapter.getPM().setDocument(document2) : adapter.getPM().setEditorHTML(html);
+            if (ok && adapter.getPM().settle) await adapter.getPM().settle();
+            return await doRev(ok);
+          } catch (e) {
+            console.error("[PM] \u5168\u91CF\u66FF\u6362\u5931\u8D25:", e && e.message);
+            return false;
+          }
+        }
+        if (adapter.getView() && adapter.getPM()) {
+          let doc;
+          try {
+            doc = adapter.getPM().htmlToDoc(html);
+            adapter.getView().dispatch(adapter.getView().state.tr.replaceWith(0, adapter.getView().state.doc.content.size, doc.content).setMeta("alongside-remote", true));
+          } catch (e) {
+            console.error("[PM] \u5168\u91CF\u66FF\u6362\u5931\u8D25:", e.message);
+            return false;
+          }
+          try {
+            adapter.getPM().ensurePMBlockIds(adapter.getView());
+          } catch (e) {
+            console.error("[PM] blockId \u4FEE\u590D\u5931\u8D25:", e.message);
+          }
+          try {
+            adapter.getPM().resetHistory(adapter.getView());
+          } catch (e) {
+            console.error("[PM] history \u91CD\u7F6E\u5931\u8D25:", e.message);
+          }
+          setHTMLSeed(html);
+          state3.workspaceRevision++;
+          return await doRev(true);
+        }
+        setHTMLSeed(html);
+        state3.workspaceRevision++;
+        return await doRev(true);
+      }
+    };
+  }
+  var init_workspace_controller = __esm({
+    "src/host/workspace-controller.js"() {
+      init_editor_adapter();
     }
   });
 
@@ -9406,7 +9704,7 @@
     state.generatingWorkspaceEpoch = state.workspaceGeneration;
     state.generationAbort = new AbortController();
     try {
-      window.__alongsidePM?.setWorkspaceLocked?.(true, t("\u966A\u4F34\u8005\u6B63\u5728\u56DE\u5E94\uFF0C\u6B63\u6587\u6682\u65F6\u9501\u5B9A\uFF0C\u56DE\u5E94\u7ED3\u675F\u540E\u81EA\u52A8\u6062\u590D\u7F16\u8F91"));
+      getPM()?.setWorkspaceLocked?.(true, t("\u966A\u4F34\u8005\u6B63\u5728\u56DE\u5E94\uFF0C\u6B63\u6587\u6682\u65F6\u9501\u5B9A\uFF0C\u56DE\u5E94\u7ED3\u675F\u540E\u81EA\u52A8\u6062\u590D\u7F16\u8F91"));
     } catch (e) {
       dlogErr("generation", "\u6B63\u6587\u9501\u5B9A\u5931\u8D25\uFF08\u7EE7\u7EED\u4E0D\u4E2D\u65AD\u7B56\u7565\uFF09\uFF1A" + (e?.message || e));
     }
@@ -9453,7 +9751,7 @@
     releaseTaskForeground();
     state.generating = false;
     try {
-      window.__alongsidePM?.setWorkspaceLocked?.(false);
+      getPM()?.setWorkspaceLocked?.(false);
     } catch (e) {
       dlogErr("generation", "\u6B63\u6587\u89E3\u9501\u5931\u8D25\uFF1A" + (e?.message || e));
     }
@@ -9477,6 +9775,7 @@
   }
   var init_generation = __esm({
     "src/host/generation.js"() {
+      init_editor_adapter();
       init_dom();
       init_readout();
       init_messages();
@@ -18465,7 +18764,7 @@
           frame.setAttribute("sandbox", "allow-same-origin");
           frame.setAttribute("referrerpolicy", "no-referrer");
           frame.setAttribute("allow", "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'");
-          const ready3 = new Promise((resolve, reject) => {
+          const ready4 = new Promise((resolve, reject) => {
             const f2 = frame;
             const stop2 = () => {
               f2.removeEventListener("load", done);
@@ -18481,7 +18780,7 @@
           frame.srcdoc = styled.html;
           stage.append(frame);
           content.append(stage);
-          await ready3;
+          await ready4;
           if (!valid()) return;
           const f = frame, doc = f.contentDocument;
           const size = () => {
@@ -19850,7 +20149,7 @@
     if (state.generating && !options.agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
     title = cleanTitle(title) || "\u672A\u547D\u540D\u7B14\u8BB0";
     if (!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT) {
-      const curTitle = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
+      const curTitle = getView() ? getPM().getTitleText(getView()) : "";
       if (!curTitle || !curTitle.trim()) setDraftName(t("\u672A\u547D\u540D\u8349\u7A3F") + " " + (/* @__PURE__ */ new Date()).toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
     }
     clearTimeout(dbSaveTimer);
@@ -19918,11 +20217,12 @@
       return "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\u5E76\u52A0\u8F7D\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u4F46\u6536\u5C3E\u540C\u6B65\u5931\u8D25\uFF1A" + (e.message || e) + "\u3002\u8BF7\u76F4\u63A5\u91CD\u8BD5\u4FDD\u5B58\uFF0C\u4E0D\u8981\u518D\u6B21\u65B0\u5EFA\u3002";
     }
     document.dispatchEvent(new Event("alongside:bookshelf-changed"));
-    window.__alongsidePM.pmMoveCursorToEnd();
+    getPM().pmMoveCursorToEnd();
     return "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u4E0E\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002";
   }
   var init_notes = __esm({
     "src/host/notes.js"() {
+      init_editor_adapter();
       init_backlinks2();
       init_bridge();
       init_dom();
@@ -20050,7 +20350,7 @@
   async function turnNotePage(action2, pageId, { agent = false } = {}) {
     if (action2 !== "create" && action2 !== "open") throw new Error("\u672A\u77E5\u7FFB\u9875\u64CD\u4F5C");
     if (action2 === "open" && (typeof pageId !== "string" || !pageId || pageId.length > 100)) throw new Error("\u8BF7\u63D0\u4F9Bread_page\u76EE\u5F55\u4E2D\u7684\u6709\u6548page_id");
-    if (!state.booted || !window.__alongsideBN || !window.pmView) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
+    if (!state.booted || !getBN() || !getView()) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
     if (state.turningPage || state.switchingWorkspace || state.restoringRevision) throw new Error("\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
     if (state.generating && !agent) throw new Error("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u6216\u505C\u6B62\u751F\u6210\u540E\u518D\u7FFB\u9875\u3002");
     if (activeProposal) throw new Error("\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u7FFB\u9875\u3002");
@@ -20087,7 +20387,7 @@
         });
       }
       $("#pmHost").inert = false;
-      window.__alongsidePM?.pmMoveCursorToEnd?.();
+      getPM()?.pmMoveCursorToEnd?.();
       $(".page")?.scrollTo?.({ top: 0, behavior: "instant" });
       window.scrollTo(0, 0);
       return { ok: true, page_id: state.pageId, page: note.position, pages: note.pages, session: state.session, summary: "\u5DF2\u6253\u5F00\u7B2C " + note.position + " \u9875\uFF1B\u539F\u7B14\u8BB0\u548C\u5BF9\u8BDD\u4F1A\u8BDD\u4FDD\u6301\u4E0D\u53D8\uFF0C\u8BF7\u91CD\u65B0 read_workspace \u540E\u7F16\u8F91\u3002" };
@@ -20321,7 +20621,7 @@
       nav.style.top = (Math.max(p.top, a.top) + Math.min(p.bottom, a.bottom)) / 2 + "px";
     };
     let suspendFrames = 0;
-    const settle = () => {
+    const settle2 = () => {
       if (lastSample) {
         lastSample = null;
         position();
@@ -20349,7 +20649,7 @@
         if (!frame) frame = requestAnimationFrame(follow);
       } else {
         moving.delete(e.propertyName);
-        settle();
+        settle2();
       }
     };
     const watchPaper = () => {
@@ -20371,7 +20671,7 @@
         relayoutPaper();
       } catch (e) {
       }
-      settle();
+      settle2();
     });
     new MutationObserver(position).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     watchPaper();
@@ -20415,7 +20715,7 @@
       position();
     });
     document.addEventListener("alongside:page-settled", () => {
-      settle();
+      settle2();
       position();
     });
     window.addEventListener("alongside:ready", renderPageNav);
@@ -20425,6 +20725,7 @@
   var structGuard, structSave;
   var init_note_pages = __esm({
     "src/host/note-pages.js"() {
+      init_editor_adapter();
       init_bridge();
       init_layout();
       init_dom();
@@ -20434,7 +20735,7 @@
       init_workspace();
       init_i18n();
       structGuard = () => {
-        if (!state.booted || !window.__alongsideBN || !window.pmView) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+        if (!state.booted || !getBN() || !getView()) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
         if (state.turningPage || state.switchingWorkspace || state.restoringRevision) throw new Error("\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
         if (activeProposal) throw new Error("\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u8C03\u6574\u7B14\u8BB0\u7ED3\u6784\u3002");
         if (!bridgeAvailable()) throw new Error("\u8BE5\u64CD\u4F5C\u9700\u8981\u8FDE\u63A5\u6865\u63A5\u670D\u52A1\u3002");
@@ -20473,8 +20774,8 @@
     if (!pageEl) return;
     const bl = document.getElementById("backlinks");
     const ins = document.getElementById("pageInsights");
-    const pm = document.getElementById("pmHost");
-    if (bl && pm?.parentElement === pageEl && pm.nextElementSibling !== bl) pageEl.insertBefore(bl, pm.nextElementSibling);
+    const pm2 = document.getElementById("pmHost");
+    if (bl && pm2?.parentElement === pageEl && pm2.nextElementSibling !== bl) pageEl.insertBefore(bl, pm2.nextElementSibling);
     else if (bl && bl.parentElement !== pageEl) pageEl.appendChild(bl);
     if (ins && bl?.parentElement === pageEl && bl.nextElementSibling !== ins) pageEl.insertBefore(ins, bl.nextElementSibling);
     else if (ins && ins.parentElement !== pageEl) pageEl.appendChild(ins);
@@ -21300,8 +21601,8 @@ registerProcessor('pcm-collector', PcmCollector);
     return identityPrompt() + "\n\n\u3010\u5F53\u524D\u966A\u4F34\u8005\u7684\u6027\u683C\u4E0E\u76F8\u5904\u89D2\u8272\uFF0C\u4E0D\u8986\u76D6\u5168\u5C40\u76F8\u5904\u89C4\u5219\u3001\u7528\u6237\u5F53\u524D\u4EFB\u52A1\u3001\u672C\u7BC7\u7EA6\u5B9A\u548C\u5DE5\u5177\u8FB9\u754C\u3011\n" + JSON.stringify(customPersona() || PERSONA_PROMPT.join("\n"));
   }
   function workspaceSnapshotText() {
-    const PM = window.__alongsidePM;
-    const BN = window.__alongsideBN;
+    const PM = getPM();
+    const BN = getBN();
     const bodyBlocks = [];
     const bnDoc = BN.getDocument();
     const bnPlain = (b) => Array.isArray(b.content) ? b.content.map((c) => c.text || "").join("") : "";
@@ -21328,8 +21629,8 @@ ${md2}
     return "\u3010\u7B14\u8BB0\u6B63\u6587\u5F53\u524D\u5168\u6587\uFF08\u552F\u4E00\u6743\u5A01\u5FEB\u7167\uFF0C\u4E0E\u7528\u6237\u5C4F\u5E55\u5B8C\u5168\u4E00\u81F4\uFF1B\u5757 id \u53EA\u5728\u672C\u5FEB\u7167\u91CC\uFF0C\u5386\u53F2\u5BF9\u8BDD/\u5386\u53F2\u5DE5\u5177\u7ED3\u679C\u91CC\u7684\u65E7 id \u4E00\u5F8B\u4F5C\u5E9F\uFF09\u3011block \u6807\u7B7E\u662F\u5B9A\u4F4D\u5143\u6570\u636E\uFF0C\u4E0D\u662F\u6B63\u6587" + truncNote + "\n" + blocks.join("\n\n");
   }
   function buildSystemPrompt(agreement = state.agreement) {
-    const PM = window.__alongsidePM;
-    const title = PM.getTitleText(window.pmView) || "\uFF08\u672A\u547D\u540D\uFF09";
+    const PM = getPM();
+    const title = PM.getTitleText(getView()) || "\uFF08\u672A\u547D\u540D\uFF09";
     const savedMemory = currentMemory();
     const memory = "\n\n\u3010\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF1B\u540C\u4E00\u4E66\u67B6\u7684\u7B14\u8BB0\u548C\u9875\u9762\u5171\u7528\uFF0C\u4E0D\u662F\u5F53\u524D\u8BF7\u6C42\u3011\n\u66F4\u65B0\u65F6 expected_version=" + savedMemory.version + "\uFF1B\u5F53\u524D\u7528\u91CF " + (savedMemory.current_length ?? savedMemory.content.length) + "/16000 \u5B57\uFF0C\u63A5\u8FD1\u4E0A\u9650\u5148\u7CBE\u7B80\u518D\u5199\u5165\n" + (savedMemory.content.trim() || "\uFF08\u5C1A\u672A\u6574\u7406\u957F\u671F\u8BB0\u5FC6\uFF0C\u53EF\u6309\u9700\u56DE\u770B\u6765\u8DEF\u3002\uFF09");
     if (!state.noteUid) state.noteUid = createNoteUid();
@@ -21360,7 +21661,7 @@ ${md2}
     };
     const N3 = state.revisionSeq;
     const M = state.agentReadSeq;
-    const words = (PM.docToMarkdown(window.pmView) || "").replace(/\s/g, "").length;
+    const words = (PM.docToMarkdown(getView()) || "").replace(/\s/g, "").length;
     let freshness;
     if (N3 == null) freshness = "\u8D26\u672C\u672A\u77E5\uFF08\u6865\u63A5\u4E0D\u53EF\u8FBE\u65F6\u6B63\u6587\u4EE5 read_workspace \u5B9E\u8BFB\u4E3A\u51C6\uFF09";
     else if (M == null) freshness = "\u672C\u4F1A\u8BDD\u5C1A\u672A\u8BFB\u53D6\u8FC7\uFF0C\u52A8\u6587\u6863\u524D\u5FC5\u987B\u5148 read_workspace";
@@ -21387,6 +21688,7 @@ ${md2}
   var import_alongside_core, import_alongside_history2, PERSONA_PROMPT, DENSITY_PROMPT, OPS_PROMPT;
   var init_prompts = __esm({
     "src/host/prompts.js"() {
+      init_editor_adapter();
       import_alongside_core = __toESM(require_alongside_core());
       import_alongside_history2 = __toESM(require_alongside_history());
       init_companion_memory();
@@ -22779,6 +23081,7 @@ ${md2}
   var import_alongside_history3, import_alongside_web, import_alongside_task_tools, agentReadIdentity, TOOL_REGISTRY, TOOLS;
   var init_tools = __esm({
     "src/host/tools.js"() {
+      init_editor_adapter();
       init_commands();
       import_alongside_history3 = __toESM(require_alongside_history());
       init_skills();
@@ -22842,13 +23145,13 @@ ${md2}
             }
           },
           async run(args) {
-            if (window.pmView) {
-              const { getTitleText, setTitleText } = window.__alongsidePM;
+            if (getView()) {
+              const { getTitleText: getTitleText2, setTitleText: setTitleText2 } = getPM();
               if (args.title == null || typeof args.title !== "string" || !args.title.trim())
                 return { ok: false, tool: "set_title", error: "title \u53C2\u6570\u5FC5\u987B\u662F\u542B\u6587\u5B57\u7684\u5B57\u7B26\u4E32" };
               try {
                 if (activeProposal) await confirmProposal("applied_by_new");
-                const newTitle = await withToolMutation(() => setTitleText(window.pmView, args.title));
+                const newTitle = await withToolMutation(() => setTitleText2(getView(), args.title));
                 updateWatch();
                 saveAll();
                 return { ok: true, tool: "set_title", summary: "\u6807\u9898\u5DF2\u6539\u4E3A\u300C" + newTitle + "\u300D\u3002\u5F53\u524D\u6807\u9898\u5C31\u662F\u300C" + newTitle + "\u300D\u3002" };
@@ -22888,12 +23191,12 @@ ${md2}
             }
           },
           async run(args) {
-            if (window.pmView) {
+            if (getView()) {
               if (!Array.isArray(args.operations) || !args.operations.length)
                 return { ok: false, tool: "edit_workspace", error: "operations \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\uFF0C\u6BCF\u9879\u662F\u4E00\u4E2A\u64CD\u4F5C\u5BF9\u8C61" };
               if (activeProposal) await confirmProposal("applied_by_new");
               const snapshotBefore = workspaceHTML();
-              const preTop = window.__alongsideBN.getDocument();
+              const preTop = getBN().getDocument();
               const preIdxById = /* @__PURE__ */ new Map();
               preTop.forEach((b, i) => {
                 if (b.id) preIdxById.set(b.id, i);
@@ -22901,7 +23204,7 @@ ${md2}
               const preInfo = (id) => {
                 const i = preIdxById.get(String(id));
                 if (i == null) return null;
-                return { index: i, nextId: preTop[i + 1]?.id || null, oldText: window.__alongsideBN.blockToMarkdown(preTop[i]).slice(0, 60) };
+                return { index: i, nextId: preTop[i + 1]?.id || null, oldText: getBN().blockToMarkdown(preTop[i]).slice(0, 60) };
               };
               const opsInfo = args.operations.map((o) => ({
                 op: String(o.op || ""),
@@ -22911,7 +23214,7 @@ ${md2}
               }));
               const preFirstBodyId = preTop[1]?.id || null;
               const preLastId = preTop[preTop.length - 1]?.id || null;
-              const errMsg = await withToolMutation(() => window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations));
+              const errMsg = await withToolMutation(() => getPM().applyWorkspaceOps(getView(), args.operations));
               if (errMsg === null) {
                 rememberWorkspaceSnapshot(snapshotBefore);
                 if (proposalModeOn()) {
@@ -22927,7 +23230,7 @@ ${md2}
                   });
                 }
                 showToast(args.reply || "\u5DF2\u4FEE\u6539");
-                const afterTop = window.__alongsideBN.getDocument();
+                const afterTop = getBN().getDocument();
                 const afterIdxById = /* @__PURE__ */ new Map();
                 afterTop.forEach((b, i) => {
                   if (b.id) afterIdxById.set(b.id, i);
@@ -22937,7 +23240,7 @@ ${md2}
                   for (let i = Math.max(1, startIdx); i < afterTop.length && seg.length < max; i++) {
                     const id = afterTop[i].id || "";
                     if (i > Math.max(1, startIdx) && stopIds.has(id)) break;
-                    seg.push(`[${id}] ` + window.__alongsideBN.blockToMarkdown(afterTop[i]).slice(0, 120).replace(/\n/g, " \u23CE "));
+                    seg.push(`[${id}] ` + getBN().blockToMarkdown(afterTop[i]).slice(0, 120).replace(/\n/g, " \u23CE "));
                   }
                   return seg;
                 };
@@ -22964,7 +23267,7 @@ ${md2}
                   seen.add(p);
                   return true;
                 }).slice(0, 16);
-                const noteTitle = window.__alongsidePM?.getTitleText?.(window.pmView) || "\uFF08\u672A\u547D\u540D\uFF09";
+                const noteTitle = getPM()?.getTitleText?.(getView()) || "\uFF08\u672A\u547D\u540D\uFF09";
                 const pageIdx = state.pageList.findIndex((p) => p.page_id === state.pageId) + 1;
                 const identity6 = "\u672C\u6B21\u5DF2\u4F5C\u7528\u4E8E\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + noteTitle + "\u300B\uFF08note_uid=" + state.noteUid + "\uFF1B\u7B2C " + (pageIdx || "?") + "/" + state.pageList.length + " \u9875 " + state.pageId + "\uFF09";
                 const stale = agentReadIdentity && (agentReadIdentity.noteUid !== state.noteUid || agentReadIdentity.pageId !== state.pageId) ? "\n\u26A0 \u843D\u70B9\u6838\u5BF9\uFF1A\u4F60\u4E0A\u6B21 read_workspace \u8BFB\u53D6\u7684\u662F note_uid=" + agentReadIdentity.noteUid + "\uFF08\u9875 " + agentReadIdentity.pageId + "\uFF09\uFF0C\u4E0E\u672C\u6B21\u5B9E\u9645\u5199\u5165\u7684\u5DE5\u4F5C\u533A\u4E0D\u4E00\u81F4\u3002\u82E5\u4F60\u672C\u610F\u662F\u4FEE\u6539\u90A3\u7BC7\u7B14\u8BB0\uFF0C\u8BF7\u7ACB\u5373\u544A\u77E5\u7528\u6237\u8BEF\u5199\u4F4D\u7F6E\uFF0Cload_note \u5207\u6362\u8FC7\u53BB\u3001read_workspace \u540E\u91CD\u505A\uFF0C\u4E0D\u8981\u8FDE\u7EED\u8FFD\u52A0\u3002" : "";
@@ -23209,7 +23512,7 @@ ${md2}
             }
           },
           async run(args) {
-            if (!window.pmView) return { ok: false, tool: "insert_audio", error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" };
+            if (!getView()) return { ok: false, tool: "insert_audio", error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" };
             const scope2 = workspaceScope.capture({ document: false }), who = bridgeToken();
             const stillHere = () => scope2.current() && who === bridgeToken();
             try {
@@ -23244,20 +23547,20 @@ ${md2}
               if (!stillHere()) return { ok: false, tool: "insert_audio", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u8BED\u97F3\u672A\u63D2\u5165\u3002" };
               if (proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
               const snapshotBefore = workspaceHTML();
-              const preTop = window.__alongsideBN.getDocument();
+              const preTop = getBN().getDocument();
               let inserted = null;
               await withToolMutation(async () => {
                 let ref = null, pos = "after";
                 if (args.anchor_text) {
-                  const calc = window.__alongsidePM.pmCalcImageAnchor(null, String(args.anchor_text).slice(0, 24));
+                  const calc = getPM().pmCalcImageAnchor(null, String(args.anchor_text).slice(0, 24));
                   if (!calc.ok) throw new Error(calc.error || "\u627E\u4E0D\u5230\u951A\u70B9\u6216\u5B9A\u4F4D\u6BB5\u843D");
-                  ref = window.__alongsideBN.getBlock(calc.blockId);
+                  ref = getBN().getBlock(calc.blockId);
                   if (!ref) throw new Error("\u951A\u70B9\u5757\u5DF2\u88AB\u5220\u9664");
                 } else {
-                  const doc = window.__alongsideBN.getDocument();
+                  const doc = getBN().getDocument();
                   ref = doc[doc.length - 1];
                 }
-                inserted = window.__alongsideBN.insertBlocks([{ type: "audio", props: { url, name: args.caption || "", caption: args.caption || "", showPreview: true } }], ref, pos);
+                inserted = getBN().insertBlocks([{ type: "audio", props: { url, name: args.caption || "", caption: args.caption || "", showPreview: true } }], ref, pos);
               });
               if (!inserted) return { ok: false, tool: "insert_audio", error: "\u8BED\u97F3\u5757\u672A\u80FD\u63D2\u5165" };
               rememberWorkspaceSnapshot(snapshotBefore);
@@ -23443,11 +23746,11 @@ ${d.content || ""}` };
             }
           },
           async run(args) {
-            if (window.pmView) {
+            if (getView()) {
               const scope2 = workspaceScope.capture(), signal = state.generationAbort?.signal;
               const prompt = args.prompt || "\u63D2\u753B";
               const anchorPos = args.anchor_text === "\u951A\u70B91" || args.anchor_text === "\u951A\u70B9 1" ? 1 : args.anchor_text === "\u951A\u70B92" || args.anchor_text === "\u951A\u70B9 2" ? 2 : null;
-              const calc = window.__alongsidePM.pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
+              const calc = getPM().pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
               if (!calc.ok) return { ok: false, tool: "insert_image", error: calc.error || "\u627E\u4E0D\u5230\u951A\u70B9\u6216\u5B9A\u4F4D\u6BB5\u843D" };
               try {
                 const dataUrl = await generateImageAtBridge(prompt, { signal, aspectRatio: args.aspect_ratio || "1:1" });
@@ -23469,17 +23772,17 @@ ${d.content || ""}` };
                 }
                 signal?.throwIfAborted();
                 if (!scope2.current()) return { ok: false, tool: "insert_image", error: "\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u56FE\u7247\u672A\u63D2\u5165\u3002" };
-                const ref = window.__alongsideBN.getBlock(calc.blockId);
+                const ref = getBN().getBlock(calc.blockId);
                 if (!ref) return { ok: false, tool: "insert_image", error: "\u951A\u70B9\u5757\u5DF2\u88AB\u5220\u9664" };
                 if (proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
                 {
-                  const docNow = window.__alongsideBN.getDocument();
+                  const docNow = getBN().getDocument();
                   const dup = docNow.find((b) => b.type === "image" && b.props?.url === imgSrc);
                   if (dup) return { ok: true, tool: "insert_image", summary: "\u8FD9\u5F20\u56FE\u7247\u5DF2\u5728\u5DE5\u4F5C\u533A\uFF08\u672A\u91CD\u590D\u63D2\u5165\uFF09\uFF1B\u5982\u9700\u8C03\u6574\u4F4D\u7F6E\u6216\u8BF4\u660E\uFF0C\u8BF7\u7528 edit_workspace \u64CD\u4F5C\u73B0\u6709\u5757\u3002", existing_block_id: dup.id };
                 }
                 const snapshotBefore = workspaceHTML();
-                const preTop = window.__alongsideBN.getDocument();
-                await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
+                const preTop = getBN().getDocument();
+                await withToolMutation(() => getBN().insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
                 rememberWorkspaceSnapshot(snapshotBefore);
                 if (proposalModeOn()) {
                   beginProposal({
@@ -24909,8 +25212,8 @@ ${d.content || ""}` };
   // src/host/selection.js
   function findParaByQuote(q) {
     if (!q) return null;
-    if (!window.__alongsidePM || !window.pmView) return null;
-    const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
+    if (!getPM() || !getView()) return null;
+    const hit = getPM().pmFlashByQuote(getView(), q);
     return hit ? { textContent: q, scrollIntoView: () => {
     }, classList: { add() {
     }, remove() {
@@ -24966,7 +25269,7 @@ ${d.content || ""}` };
     if (s.vy && !s.raf) s.raf = requestAnimationFrame(dragAutoScrollTick);
   }
   function bindDragSelecting() {
-    const dom = window.pmView?.dom;
+    const dom = getView()?.dom;
     if (!dom || dom === dragSelectBound) return;
     dragSelectBound = dom;
     dom.addEventListener("mousedown", () => {
@@ -25026,10 +25329,10 @@ ${d.content || ""}` };
   }
   function captureDesktopSelection(x, y) {
     menuSelection = null;
-    const view2 = window.pmView;
+    const view2 = getView();
     if (!view2 || !inWorkspace(document.elementFromPoint(x, y))) return null;
     const { from, to, empty } = view2.state.selection;
-    const text2 = window.__alongsidePM.pmSelectionText(view2).trim();
+    const text2 = getPM().pmSelectionText(view2).trim();
     if (empty || text2.length < 2 || text2.length > 2e3) return null;
     const token2 = createClientId();
     menuSelection = { token: token2, view: view2, from, to, text: text2, noteUid: state.noteUid, scope: workspaceScope.capture({ revision: true }) };
@@ -25039,8 +25342,8 @@ ${d.content || ""}` };
     const snapshot2 = menuSelection;
     menuSelection = null;
     if (!snapshot2 || snapshot2.token !== token2 || !["chat", "unclear"].includes(action2)) return;
-    const view2 = window.pmView;
-    if (view2 !== snapshot2.view || !snapshot2.scope.current() || state.noteUid !== snapshot2.noteUid || view2.state.selection.from !== snapshot2.from || view2.state.selection.to !== snapshot2.to || window.__alongsidePM.pmSelectionText(view2).trim() !== snapshot2.text) {
+    const view2 = getView();
+    if (view2 !== snapshot2.view || !snapshot2.scope.current() || state.noteUid !== snapshot2.noteUid || view2.state.selection.from !== snapshot2.from || view2.state.selection.to !== snapshot2.to || getPM().pmSelectionText(view2).trim() !== snapshot2.text) {
       showToast(t("\u9009\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002"));
       return;
     }
@@ -25061,18 +25364,18 @@ ${d.content || ""}` };
       clearTimeout(document._selT);
       document._selT = setTimeout(() => {
         const sel = getSelection();
-        if (window.pmView && window.pmView.hasFocus()) {
-          const PM = window.__alongsidePM;
-          const text3 = PM.pmSelectionText(window.pmView).trim();
-          const { from, to, empty } = window.pmView.state.selection;
+        if (getView() && getView().hasFocus()) {
+          const PM = getPM();
+          const text3 = PM.pmSelectionText(getView()).trim();
+          const { from, to, empty } = getView().state.selection;
           if (empty || text3.length < 2 || text3.length > 2e3) {
             selBtn.style.display = "none";
             return;
           }
           selRange = text3;
           selNoteUid = state.noteUid;
-          const coords = window.pmView.coordsAtPos(from);
-          placeSelectionActions({ ...coords, bottom: window.pmView.coordsAtPos(to).bottom });
+          const coords = getView().coordsAtPos(from);
+          placeSelectionActions({ ...coords, bottom: getView().coordsAtPos(to).bottom });
           return;
         }
         if (!sel.rangeCount) {
@@ -25127,7 +25430,7 @@ ${d.content || ""}` };
         hideActions();
         return;
       }
-      const placedAt = selPlacedAt, view2 = window.pmView;
+      const placedAt = selPlacedAt, view2 = getView();
       let rect;
       if (view2?.hasFocus() && !view2.state.selection.empty) {
         const { from, to } = view2.state.selection;
@@ -25150,8 +25453,8 @@ ${d.content || ""}` };
     }, true);
     selBtn.addEventListener("mousedown", (e) => e.preventDefault());
     selBtn.addEventListener("click", (e) => {
-      if (window.pmView?.hasFocus() && !window.pmView.state.selection.empty) {
-        const current5 = window.__alongsidePM.pmSelectionText(window.pmView).trim();
+      if (getView()?.hasFocus() && !getView().state.selection.empty) {
+        const current5 = getPM().pmSelectionText(getView()).trim();
         if (current5.length >= 2 && current5.length <= 2e3) {
           selRange = current5;
           selNoteUid = state.noteUid;
@@ -25197,6 +25500,7 @@ ${d.content || ""}` };
   var selRange, selNoteUid, selPlacedAt, dragSelectBound, discussionQuote, quoteFlashTimer, quoteHighlight, quoteComparable, menuSelection;
   var init_selection = __esm({
     "src/host/selection.js"() {
+      init_editor_adapter();
       init_bubble();
       init_chat();
       init_references();
@@ -25900,12 +26204,12 @@ ${d.content || ""}` };
   }
   function capture2(x, y) {
     if (panelBusy()) return null;
-    const selection = window.__alongsidePM?.pmCaptureLinkSelection(x, y);
+    const selection = getPM()?.pmCaptureLinkSelection(x, y);
     if (!selection) return null;
-    return { selection, view: window.pmView, doc: window.pmView.state.doc, scope: workspaceScope.capture({ revision: true }), who: bridgeToken() };
+    return { selection, view: getView(), doc: getView().state.doc, scope: workspaceScope.capture({ revision: true }), who: bridgeToken() };
   }
   function current3(s) {
-    return s && s.scope.current() && s.who === bridgeToken() && s.view === window.pmView && s.doc === window.pmView?.state.doc && !panelBusy();
+    return s && s.scope.current() && s.who === bridgeToken() && s.view === getView() && s.doc === getView()?.state.doc && !panelBusy();
   }
   async function openPicker(snapshot2) {
     if (!current3(snapshot2)) {
@@ -25974,7 +26278,7 @@ ${d.content || ""}` };
         await request6("/api/notes/get", { note_uid: p.note_uid, page_id: p.page_id });
         if (closed || !current3(snapshot2)) return;
         const value = text2.value.trim() || p.title || "\u672A\u547D\u540D\u9875";
-        if (!window.__alongsidePM.pmInsertPageLink(snapshot2.selection, pageHref(p.note_uid, p.page_id), value)) throw Error("\u65E0\u6CD5\u5728\u6B64\u5904\u63D2\u5165\u94FE\u63A5\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6B63\u6587\u4F4D\u7F6E\u3002");
+        if (!getPM().pmInsertPageLink(snapshot2.selection, pageHref(p.note_uid, p.page_id), value)) throw Error("\u65E0\u6CD5\u5728\u6B64\u5904\u63D2\u5165\u94FE\u63A5\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6B63\u6587\u4F4D\u7F6E\u3002");
         finish();
         const saved = await toolSaveNote(null, true);
         if (!/^已(保存|更新)/.test(saved)) showToast("\u94FE\u63A5\u5DF2\u63D2\u5165\uFF0C" + saved);
@@ -26052,7 +26356,7 @@ ${d.content || ""}` };
   }
   function captureMenu(x, y) {
     if (!inWorkspace(document.elementFromPoint(x, y))) return null;
-    const media = window.__alongsidePM?.pmCaptureMediaAt?.(x, y);
+    const media = getPM()?.pmCaptureMediaAt?.(x, y);
     if (media) {
       const token3 = createClientId();
       menuSnapshot = { token: token3, media };
@@ -26070,13 +26374,13 @@ ${d.content || ""}` };
     if (m?.token === token2 && m.snapshot) openPicker(m.snapshot);
   }
   async function runMediaAction(media, action2) {
-    const blk = () => window.__alongsideBN.getBlock(media.blockId);
+    const blk = () => getBN().getBlock(media.blockId);
     const b = blk();
     if (!b) return;
     const labelMap = { image: "\u56FE\u7247", audio: "\u8BED\u97F3", video: "\u89C6\u9891", file: "\u6587\u4EF6" };
     const label2 = t(labelMap[media.blockType] || "\u5A92\u4F53");
     const md2 = b.type === "image" ? `![](${b.props.url})` : `[${b.props.name || label2}](${b.props.url})`;
-    const doc = window.__alongsideBN.getDocument();
+    const doc = getBN().getDocument();
     const i = doc.findIndex((x) => x.id === media.blockId);
     const writeClip = async (text2) => {
       try {
@@ -26092,7 +26396,7 @@ ${d.content || ""}` };
     }
     if (action2 === "cut") {
       const okWrite = await writeClip(md2);
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+      if (getBN().deleteBlock(media.blockId)) {
         updateWatch();
         saveAll();
         if (!okWrite) showToast(t("\u5757\u5DF2\u79FB\u9664\uFF1B\u526A\u8D34\u677F\u5199\u5165\u5931\u8D25\uFF0CURL \u5DF2\u5728\u63D0\u793A\u91CC\u3002") + " " + b.props.url);
@@ -26104,8 +26408,8 @@ ${d.content || ""}` };
         showToast(t("\u5DF2\u5728\u6700\u4E0A\u9762\u3002"));
         return;
       }
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
-        window.__alongsideBN.insertBlocks([b], doc[i - 1], "before");
+      if (getBN().deleteBlock(media.blockId)) {
+        getBN().insertBlocks([b], doc[i - 1], "before");
         updateWatch();
         saveAll();
       }
@@ -26117,15 +26421,15 @@ ${d.content || ""}` };
         return;
       }
       const next = doc[i + 1];
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
-        window.__alongsideBN.insertBlocks([b], next, "after");
+      if (getBN().deleteBlock(media.blockId)) {
+        getBN().insertBlocks([b], next, "after");
         updateWatch();
         saveAll();
       }
       return;
     }
     if (action2 === "delete") {
-      if (window.__alongsideBN.deleteBlock(media.blockId)) {
+      if (getBN().deleteBlock(media.blockId)) {
         updateWatch();
         saveAll();
       }
@@ -26167,7 +26471,7 @@ ${d.content || ""}` };
     menu.onkeydown = (ev) => {
       if (ev.key === "Escape") {
         dismiss();
-        window.pmView?.focus();
+        getView()?.focus();
       }
       if (["ArrowDown", "ArrowUp"].includes(ev.key)) {
         ev.preventDefault();
@@ -26212,7 +26516,7 @@ ${d.content || ""}` };
         showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
         return;
       }
-      window.pmView?.focus();
+      getView()?.focus();
       try {
         if (document.execCommand(command)) return;
         if (command === "paste" && navigator.clipboard?.readText) {
@@ -26227,7 +26531,7 @@ ${d.content || ""}` };
     menu.onkeydown = (e2) => {
       if (e2.key === "Escape") {
         dismiss();
-        window.pmView?.focus();
+        getView()?.focus();
       }
       if (["ArrowDown", "ArrowUp"].includes(e2.key)) {
         e2.preventDefault();
@@ -26246,7 +26550,7 @@ ${d.content || ""}` };
     window.__alongsideMediaMenu = {
       capture: (x, y) => {
         try {
-          const media = window.__alongsidePM?.pmCaptureMediaAt?.(x, y);
+          const media = getPM()?.pmCaptureMediaAt?.(x, y);
           if (!media) return null;
           const token2 = createClientId();
           menuSnapshot = { token: token2, media };
@@ -26289,6 +26593,7 @@ ${d.content || ""}` };
   var import_alongside_page_links, pageHref, parsePageHref, shelfName, label, menuSnapshot;
   var init_backlinks2 = __esm({
     "src/host/backlinks.js"() {
+      init_editor_adapter();
       import_alongside_page_links = __toESM(require_alongside_page_links());
       init_bridge();
       init_dom();
@@ -26314,7 +26619,7 @@ ${d.content || ""}` };
 
   // src/host/workspace.js
   function deriveNoteName() {
-    const t2 = window.__alongsidePM && window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : null;
+    const t2 = getPM() && getView() ? getPM().getTitleText(getView()) : null;
     NOTE_NAME = (t2 || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
     if (state.pageId === "page-1") state.bookTitle = NOTE_NAME;
     const elName = $("#noteName");
@@ -26322,7 +26627,7 @@ ${d.content || ""}` };
     return state.bookTitle || NOTE_NAME;
   }
   function currentPageTitle() {
-    return window.__alongsidePM?.getTitleText(window.pmView)?.trim() || NOTE_NAME_DEFAULT;
+    return workspaceEditor.currentPageTitle(NOTE_NAME_DEFAULT);
   }
   function acceptPageIdentity(note) {
     state.pageId = note.page_id || "page-1";
@@ -26348,24 +26653,21 @@ ${d.content || ""}` };
     renderSaveStatus();
   }
   function workspaceDocument() {
-    if (window.pmView && window.__alongsideBN) {
-      return AlongsideCore.document({ format: "alongside-blocknote", schema: 1, blocks: window.__alongsideBN.getDocument() });
-    }
-    return editorDocumentSeed;
+    return workspaceEditor.document(editorDocumentSeed);
   }
   function noteDocument(note) {
-    return AlongsideCore.document(note.content_json);
+    return workspaceEditor.noteDocument(note);
   }
   function noteHTML(note) {
-    return note.content_md ? mdToNoteHTMLSafe(note.content_md) : note.content_html || "<p></p>";
+    return workspaceEditor.noteHTML(note, mdToNoteHTMLSafe);
   }
   function flushBeforeUnload() {
     try {
-      if (!can("flush_unload", { hasPmView: !!window.pmView, systemReplacing: state.systemReplacing, switchingWorkspace: state.switchingWorkspace, activeProposal: !!activeProposal }).ok) return false;
+      if (!can("flush_unload", { hasPmView: !!getView(), systemReplacing: state.systemReplacing, switchingWorkspace: state.switchingWorkspace, activeProposal: !!activeProposal }).ok) return false;
       clearTimeout(dbSaveTimer);
       const html = workspaceHTML();
       persistCurrentWorkspace(html);
-      if (!can("flush_unload", { hasPmView: !!window.pmView, systemReplacing: false, switchingWorkspace: false, activeProposal: false, saveConflictPhase: saveStatus.phase === "conflict", persistenceBlocked: state.persistenceBlocked, restoringRevision: state.restoringRevision, savePending }).ok) return false;
+      if (!can("flush_unload", { hasPmView: !!getView(), systemReplacing: false, switchingWorkspace: false, activeProposal: false, saveConflictPhase: saveStatus.phase === "conflict", persistenceBlocked: state.persistenceBlocked, restoringRevision: state.restoringRevision, savePending }).ok) return false;
       if (!state.noteUid) state.noteUid = createNoteUid();
       const payload = JSON.stringify({
         note_uid: state.noteUid,
@@ -26398,7 +26700,7 @@ ${d.content || ""}` };
       return false;
     }
   }
-  async function setEditorHTML(html, reason, document2 = null) {
+  async function setEditorHTML2(html, reason, document2 = null) {
     document2 = AlongsideCore.document(document2);
     if (activeProposal) confirmProposal("superseded");
     state.docEpoch = (state.docEpoch || 0) + 1;
@@ -26409,49 +26711,8 @@ ${d.content || ""}` };
       state.systemReplacing = false;
     }
   }
-  async function setEditorHTMLInner(html, reason, document2) {
-    editorDocumentSeed = document2;
-    const doRev = async (ok) => {
-      if (ok && state.booted && !state.switchingWorkspace)
-        await writeRevision({ origin: "system", summary: reason || "\u6587\u6863\u5168\u91CF\u66FF\u6362" });
-      return ok;
-    };
-    if (window.pmView && window.__alongsidePM && window.__alongsidePM.setEditorHTML) {
-      try {
-        const ok = document2 ? window.__alongsidePM.setDocument(document2) : window.__alongsidePM.setEditorHTML(html);
-        if (ok && window.__alongsidePM.settle) await window.__alongsidePM.settle();
-        return await doRev(ok);
-      } catch (e) {
-        console.error("[PM] \u5168\u91CF\u66FF\u6362\u5931\u8D25:", e && e.message);
-        return false;
-      }
-    }
-    if (window.pmView && window.__alongsidePM) {
-      let doc;
-      try {
-        doc = window.__alongsidePM.htmlToDoc(html);
-        window.pmView.dispatch(window.pmView.state.tr.replaceWith(0, window.pmView.state.doc.content.size, doc.content).setMeta("alongside-remote", true));
-      } catch (e) {
-        console.error("[PM] \u5168\u91CF\u66FF\u6362\u5931\u8D25:", e.message);
-        return false;
-      }
-      try {
-        window.__alongsidePM.ensurePMBlockIds(window.pmView);
-      } catch (e) {
-        console.error("[PM] blockId \u4FEE\u590D\u5931\u8D25:", e.message);
-      }
-      try {
-        window.__alongsidePM.resetHistory(window.pmView);
-      } catch (e) {
-        console.error("[PM] history \u91CD\u7F6E\u5931\u8D25:", e.message);
-      }
-      editorSeed = html;
-      state.workspaceRevision++;
-      return await doRev(true);
-    }
-    editorSeed = html;
-    state.workspaceRevision++;
-    return await doRev(true);
+  function setEditorHTMLInner(html, reason, document2) {
+    return workspaceController.replaceDocument(html, reason, document2);
   }
   async function commitWorkspace(note, html) {
     if (state.switchingWorkspace) return false;
@@ -26460,7 +26721,7 @@ ${d.content || ""}` };
     state.switchingWorkspace = true;
     state.workspaceGeneration++;
     try {
-      if (!await setEditorHTML(html, null, document2)) return false;
+      if (!await setEditorHTML2(html, null, document2)) return false;
       setSession(note.session);
       state.noteUid = note.note_uid;
       state.noteId = note.id ?? null;
@@ -26492,38 +26753,13 @@ ${d.content || ""}` };
     }
   }
   function inWorkspace(node) {
-    return window.pmView && window.pmView.dom && window.pmView.dom.contains(node);
+    return workspaceEditor.inWorkspace(node);
   }
   function workspaceHTML() {
-    return window.pmView && window.__alongsidePM ? window.__alongsidePM.docToHTML(window.pmView.state.doc) : editor.innerHTML;
+    return workspaceDraft.html();
   }
   function persistCurrentWorkspace(html = workspaceHTML(), md2, document2 = workspaceDocument()) {
-    if (!state.noteUid) state.noteUid = createNoteUid();
-    let mdCur = md2;
-    if (mdCur == null) {
-      try {
-        mdCur = window.__alongsidePM?.docToMarkdown?.() ?? null;
-      } catch (e) {
-        mdCur = null;
-      }
-    }
-    const envelope = {
-      schema: 3,
-      noteUid: state.noteUid,
-      id: state.noteId,
-      session: state.session,
-      pageId: state.pageId,
-      pages: state.pageList,
-      bookTitle: state.bookTitle,
-      bookshelfUid: state.bookshelfUid,
-      noteIcon: state.noteIcon,
-      bookshelfTitle: state.bookshelfTitle,
-      version: state.noteVersion,
-      html,
-      md: mdCur,
-      document: document2,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
+    const envelope = workspacePersistence.envelope(html, md2, document2);
     try {
       localStorage.setItem(CURRENT_NOTE_KEY, JSON.stringify(envelope));
       saveStatus.local = true;
@@ -26595,8 +26831,8 @@ ${d.content || ""}` };
     if (saved && !envelope) persistCurrentWorkspace(editorSeed);
   }
   function noteParas() {
-    if (window.pmView) {
-      return [...window.pmView.state.doc.content.content].filter((n) => n.type.name !== "title").map((n) => ({ textContent: n.textContent }));
+    if (getView()) {
+      return [...getView().state.doc.content.content].filter((n) => n.type.name !== "title").map((n) => ({ textContent: n.textContent }));
     }
     const tpl = document.createElement("template");
     tpl.innerHTML = editorSeed;
@@ -26604,8 +26840,8 @@ ${d.content || ""}` };
   }
   function updateWatch() {
     deriveNoteName();
-    const chars = window.pmView ? window.pmView.state.doc.textContent.replace(/\s/g, "").length : editor.textContent.replace(/\s/g, "").length;
-    const paras = window.pmView ? window.pmView.state.doc.childCount - 1 : noteParas().length;
+    const chars = getView() ? getView().state.doc.textContent.replace(/\s/g, "").length : editor.textContent.replace(/\s/g, "").length;
+    const paras = getView() ? getView().state.doc.childCount - 1 : noteParas().length;
     bWatch.textContent = "\u966A\u4F60\u5199 \xB7 " + NOTE_NAME + " \xB7 " + chars + " \u5B57 " + paras + " \u6BB5";
     clearTimeout(refreshBacklinks._t);
     const generation = (refreshBacklinks._generation || 0) + 1;
@@ -26617,25 +26853,20 @@ ${d.content || ""}` };
       showToast(t("\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u4FEE\u6539"));
       return;
     }
-    const ok = await setEditorHTML(lastSnapshot, "\u64A4\u9500\u4FEE\u6539");
+    const ok = await setEditorHTML2(lastSnapshot, "\u64A4\u9500\u4FEE\u6539");
     lastSnapshot = null;
     if (!ok) {
       showToast(t("\u64A4\u9500\u5931\u8D25\uFF0C\u5DE5\u4F5C\u533A\u672A\u53D8\u5316"));
       return;
     }
-    if (window.__alongsidePM?.resetHistory) window.__alongsidePM.resetHistory(window.pmView);
+    if (getPM()?.resetHistory) getPM().resetHistory(getView());
     saveAll();
     updateWatch();
     await toolSaveNote(null, true);
     showToast(t("\u5DF2\u64A4\u9500\uFF0C\u5DE5\u4F5C\u533A\u56DE\u5230\u4FEE\u6539\u524D"));
   }
   function noteToMarkdown() {
-    try {
-      return window.__alongsidePM.docToMarkdown(window.pmView.state.doc);
-    } catch (e) {
-      dlogErr("export", "PM \u5E8F\u5217\u5316\u5931\u8D25: " + e.message);
-      return "\n";
-    }
+    return workspaceEditor.markdown((e) => dlogErr("export", "PM \u5E8F\u5217\u5316\u5931\u8D25: " + e.message));
   }
   async function performSaveNote(snapshot2, silent) {
     if (snapshot2.scope.current()) setSavePhase("syncing");
@@ -26770,9 +27001,14 @@ ${d.content || ""}` };
   function setEditorSeed(value) {
     editorSeed = value;
   }
-  var editorSeed, editorDocumentSeed, editor, NOTE_NAME_DEFAULT, NOTE_NAME, SEED, dbSaveTimer, saveChain, savePending, saveStatus, lastSnapshot;
+  var editorSeed, editorDocumentSeed, editor, NOTE_NAME_DEFAULT, NOTE_NAME, workspaceEditor, workspaceDraft, SEED, dbSaveTimer, saveChain, savePending, saveStatus, lastSnapshot, workspacePersistence, workspaceController;
   var init_workspace = __esm({
     "src/host/workspace.js"() {
+      init_editor_adapter();
+      init_workspace_editor();
+      init_workspace_draft();
+      init_workspace_persistence();
+      init_workspace_controller();
       init_agreement();
       init_backlinks2();
       init_bridge();
@@ -26796,12 +27032,26 @@ ${d.content || ""}` };
       } };
       NOTE_NAME_DEFAULT = "\u672A\u547D\u540D\u7B14\u8BB0";
       NOTE_NAME = NOTE_NAME_DEFAULT;
+      workspaceEditor = createWorkspaceEditor({ adapter: editor_adapter_exports, core: AlongsideCore });
+      workspaceDraft = createWorkspaceDraft({ adapter: editor_adapter_exports, getSeed: () => editorSeed });
       SEED = '<p class="note-title">\u672A\u547D\u540D\u7B14\u8BB0</p><p></p>';
       dbSaveTimer = null;
       saveChain = Promise.resolve();
       savePending = 0;
       saveStatus = { local: false, phase: "local", error: "" };
       lastSnapshot = null;
+      workspacePersistence = createWorkspacePersistence({ adapter: editor_adapter_exports, state, createNoteUid });
+      workspaceController = createWorkspaceController({
+        adapter: editor_adapter_exports,
+        state,
+        writeRevision,
+        setDocumentSeed: (value) => {
+          editorDocumentSeed = value;
+        },
+        setHTMLSeed: (value) => {
+          editorSeed = value;
+        }
+      });
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get editor() {
           return editor;
@@ -26834,7 +27084,7 @@ ${d.content || ""}` };
           return flushBeforeUnload;
         },
         get setEditorHTML() {
-          return setEditorHTML;
+          return setEditorHTML2;
         },
         get commitWorkspace() {
           return commitWorkspace;
@@ -26872,7 +27122,7 @@ ${d.content || ""}` };
     if (!uid) return;
     let md2;
     try {
-      md2 = contentMd == null ? window.__alongsidePM?.docToMarkdown?.(window.pmView) : String(contentMd);
+      md2 = contentMd == null ? getPM()?.docToMarkdown?.(getView()) : String(contentMd);
     } catch (e) {
       dlogErr("revisions", "\u4FEE\u8BA2\u5FEB\u7167\u5931\u8D25: " + (e && e.message || e));
       return Promise.resolve(null);
@@ -26985,7 +27235,7 @@ ${d.content || ""}` };
   function onPossibleUserEdit(snapshot2) {
     if (!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
     const current5 = snapshot2?.noteUid === state.noteUid && snapshot2?.pageId === state.pageId && snapshot2?.session === state.session && typeof snapshot2.md === "string" ? snapshot2 : null;
-    const content_md = current5 ? current5.md : window.__alongsidePM.docToMarkdown(window.pmView);
+    const content_md = current5 ? current5.md : getPM().docToMarkdown(getView());
     if (userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.page_id !== state.pageId || userEditCtx.session !== state.session))
       flushPendingUserRevision();
     userEditCtx = { note_uid: state.noteUid, page_id: state.pageId, session: state.session, content_md, document: current5 ? current5.document : workspaceDocument() };
@@ -27000,6 +27250,7 @@ ${d.content || ""}` };
   var revisionChain, userEditTimer, userEditCtx;
   var init_revisions = __esm({
     "src/host/revisions.js"() {
+      init_editor_adapter();
       init_bridge();
       init_logging();
       init_proposals();
@@ -27045,7 +27296,7 @@ ${d.content || ""}` };
   function proposalModeOn() {
     return preference("review");
   }
-  function blocksSignature(doc = window.__alongsideBN.getDocument(), includeRaw = false) {
+  function blocksSignature(doc = getBN().getDocument(), includeRaw = false) {
     const inlineText = (c) => Array.isArray(c) ? c.map((x) => x.text ?? inlineText(x.content)).join("") : "";
     const textOf = (b) => {
       const c = b.content;
@@ -27085,7 +27336,7 @@ ${d.content || ""}` };
     return out;
   }
   async function undoProposalBlocks(p) {
-    return setEditorHTML(p.beforeHtml);
+    return setEditorHTML2(p.beforeHtml);
   }
   function ensureProposalBar() {
     let bar = document.getElementById("proposalBar");
@@ -27142,13 +27393,13 @@ ${d.content || ""}` };
       if (!p) return;
       const allowed = window.__alongsideEditGuard && window.__alongsideEditGuard.allowedIds;
       if (!allowed) return;
-      const doc = window.__alongsideBN.getDocument();
+      const doc = getBN().getDocument();
       for (const b of doc) {
         if (allowed.has(b.id)) continue;
         const before = p.beforeSig.find((x) => x.id === b.id);
         if (before?.raw && before.signature !== JSON.stringify(b)) {
-          const blk = window.__alongsideBN._editor.document.find((x) => x.id === b.id);
-          if (blk) window.__alongsideBN._editor.updateBlock(blk, before.raw);
+          const blk = getBN()._editor.document.find((x) => x.id === b.id);
+          if (blk) getBN()._editor.updateBlock(blk, before.raw);
         }
       }
     } catch (e) {
@@ -27258,13 +27509,13 @@ ${d.content || ""}` };
     }
   }
   async function revertEntry(p, kind, entry) {
-    const ed = window.__alongsideBN?._editor;
+    const ed = getBN()?._editor;
     if (!ed) return false;
     const before = p.beforeSig.find((x) => x.id === entry.id);
     if (kind === "\u589E") {
       const ok2 = withGuardSuspended(p, () => {
         try {
-          return window.__alongsideBN.deleteBlock(entry.id);
+          return getBN().deleteBlock(entry.id);
         } catch (e) {
           return false;
         }
@@ -27287,20 +27538,20 @@ ${d.content || ""}` };
     }
     const raw = before?.raw;
     if (!raw) return false;
-    const doc = window.__alongsideBN.getDocument();
+    const doc = getBN().getDocument();
     const idx = p.beforeSig.findIndex((x) => x.id === entry.id);
     let inserted = null;
     const ok = withGuardSuspended(p, () => {
       try {
         for (let i = idx - 1; i >= 0 && !inserted; i--) {
           const ref = doc.find((b) => b.id === p.beforeSig[i].id);
-          if (ref) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "after");
+          if (ref) inserted = getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "after");
         }
         for (let i = idx + 1; i < p.beforeSig.length && !inserted; i++) {
           const ref = doc.find((b) => b.id === p.beforeSig[i].id);
-          if (ref) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "before");
+          if (ref) inserted = getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "before");
         }
-        if (!inserted) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], doc[doc.length - 1], "after");
+        if (!inserted) inserted = getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], doc[doc.length - 1], "after");
       } catch (e) {
         inserted = null;
       }
@@ -27373,6 +27624,7 @@ ${d.content || ""}` };
   var PROPOSAL_TTL, activeProposal, BLOCK_TYPE_LABEL;
   var init_proposals = __esm({
     "src/host/proposals.js"() {
+      init_editor_adapter();
       init_preferences();
       init_dom();
       init_revisions();
@@ -27470,7 +27722,7 @@ ${d.content || ""}` };
         showToast(t("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002"));
         return;
       }
-      if (!state.booted || !window.__alongsideBN?.prepareNoteAppend) {
+      if (!state.booted || !getBN()?.prepareNoteAppend) {
         showToast(t("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5\u3002"));
         return;
       }
@@ -27480,7 +27732,7 @@ ${d.content || ""}` };
       setButton(t("\u6B63\u5728\u52A0\u5165\u2026"), "ph-hourglass");
       try {
         const source2 = await message._sourcePromise;
-        const append2 = await window.__alongsideBN.prepareNoteAppend(body2 + sourceMarkdown(message._referenceSources));
+        const append2 = await getBN().prepareNoteAppend(body2 + sourceMarkdown(message._referenceSources));
         if (!scope2.current() || !message.isConnected)
           throw new Error("\u7B14\u8BB0\u6216\u5BF9\u8BDD\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u672A\u52A0\u5165");
         if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal)
@@ -27735,6 +27987,7 @@ ${d.content || ""}` };
   var import_alongside_history6;
   var init_messages = __esm({
     "src/host/messages.js"() {
+      init_editor_adapter();
       init_turn_controls();
       init_chat_turns();
       init_i18n();
@@ -28044,6 +28297,7 @@ ${d.content || ""}` };
   init_backlinks2();
 
   // src/host/insights.js
+  init_editor_adapter();
   init_bridge();
   init_dom();
   init_i18n();
@@ -28077,13 +28331,13 @@ ${d.content || ""}` };
     return text2.trim();
   }
   function outlineRows() {
-    if (!window.__alongsideBN) return [];
-    const doc = window.__alongsideBN.getDocument() || [];
+    if (!getBN()) return [];
+    const doc = getBN().getDocument() || [];
     return doc.map((b, i) => ({ b, i })).filter(({ b, i }) => b.type === "heading" && !(i === 0 && doc.length > 1)).map(({ b }) => ({ id: b.id, level: Number(b.props?.level) || 1, text: plainText(b).slice(0, 80) })).filter((r) => r.text);
   }
   function textBlocks() {
-    if (!window.__alongsideBN) return [];
-    return (window.__alongsideBN.getDocument() || []).map((b) => ({ id: b.id, text: plainText(b) })).filter((r) => r.text.length >= 24).sort((a, b) => b.text.length - a.text.length).slice(0, 6).map((r) => ({ id: r.id, text: r.text.slice(0, 600) }));
+    if (!getBN()) return [];
+    return (getBN().getDocument() || []).map((b) => ({ id: b.id, text: plainText(b) })).filter((r) => r.text.length >= 24).sort((a, b) => b.text.length - a.text.length).slice(0, 6).map((r) => ({ id: r.id, text: r.text.slice(0, 600) }));
   }
   async function scrollToBlock(noteUid, pageId, blockId, quote) {
     const q = String(quote || "").trim();
@@ -28101,7 +28355,7 @@ ${d.content || ""}` };
       }
       await turnNotePage("open", pageId);
     }
-    if (q && window.__alongsidePM?.pmFlashByQuote?.(window.pmView, q.slice(0, 60))) return;
+    if (q && getPM()?.pmFlashByQuote?.(getView(), q.slice(0, 60))) return;
     const safe2 = String(blockId || "").replace(/["\\]/g, "");
     const find = () => safe2 && document.querySelector('#pmHost [data-id="' + safe2 + '"]');
     const end = Date.now() + 3e3;
@@ -28158,7 +28412,7 @@ ${d.content || ""}` };
     }
   }
   function applyCollapsedHeadings(ids) {
-    window.__alongsidePM?.pmSetCollapsedHeadings?.(window.pmView, [...ids]);
+    getPM()?.pmSetCollapsedHeadings?.(getView(), [...ids]);
   }
   function renderOutline(box) {
     const rows = outlineRows();
@@ -28312,7 +28566,7 @@ ${d.content || ""}` };
   }
   async function generateDigest(host) {
     if (digestBusy) return;
-    const doc = window.__alongsideBN?.getDocument?.() || [];
+    const doc = getBN()?.getDocument?.() || [];
     const md2 = doc.map((b) => plainText(b)).filter(Boolean).join("\n\n");
     if (md2.trim().length < 40) {
       showToast(t("\u8FD9\u4E00\u9875\u8FD8\u6CA1\u6709\u8DB3\u591F\u7684\u6B63\u6587\u3002"));
@@ -28473,6 +28727,7 @@ ${d.content || ""}` };
   init_agreement();
 
   // src/host/export.js
+  init_editor_adapter();
   init_dom();
   init_i18n();
   init_workspace();
@@ -28581,7 +28836,7 @@ ${d.content || ""}` };
           showToast(t("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165"));
           return;
         }
-        await setEditorHTML(mdToNoteHTMLSafe(String(r.result)), "\u6062\u590D\u65E7\u7248\u672C");
+        await setEditorHTML2(mdToNoteHTMLSafe(String(r.result)), "\u6062\u590D\u65E7\u7248\u672C");
         saveAll();
         updateWatch();
         showToast("\u5DF2\u8BFB\u5165\u300C" + f.name + "\u300D\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD");
@@ -28596,7 +28851,7 @@ ${d.content || ""}` };
     const v = (name50) => getComputedStyle(document.documentElement).getPropertyValue(name50).trim() || bodyStyle.getPropertyValue(name50).trim();
     const vars = ["--bg", "--paper", "--ink", "--ink-2", "--ink-3", "--line", "--accent", "--accent-soft", "--accent-line", "--font", "--font-serif"].map((n) => n + ":" + (bodyStyle.getPropertyValue(n).trim() || v(n))).join(";");
     const theme = document.body.dataset.theme || "auto";
-    const title = NOTE_NAME || __alongsidePM.getTitleText(window.pmView) || "\u5E76\u80A9\u7B14\u8BB0";
+    const title = NOTE_NAME || getPM().getTitleText(getView()) || "\u5E76\u80A9\u7B14\u8BB0";
     const css = `:root{${vars}}
       body{ background:var(--bg); color:var(--ink); font-family:var(--font); margin:0; padding:48px 20px 80px; }
       main{ max-width:720px; margin:0 auto; line-height:1.9; font-size:15.5px; }
@@ -28632,7 +28887,7 @@ ${d.content || ""}` };
       figure.mermaid-fig svg{ max-width:100%; height:auto; }
       pre.alongside-mermaid{ font-family:ui-monospace,Consolas,monospace; font-size:12.5px; line-height:1.6; background:color-mix(in srgb, var(--ink) 5%, var(--paper)); border:1px solid var(--line); border-radius:10px; padding:12px 16px; white-space:pre-wrap; }
       footer{ margin-top:56px; text-align:center; color:var(--ink-3); font-size:12px; }`;
-    const rawContent = __alongsidePM.docToHTML(window.pmView.state.doc);
+    const rawContent = getPM().docToHTML(getView().state.doc);
     const diagramDomBlocks = Array.from(document.querySelectorAll(".bn-diagram-block, .bn-mindmap-block"));
     let domIdx = 0;
     const richContent = rawContent.replace(/<pre class="alongside-mermaid"[^>]*>([\s\S]*?)<\/pre>/g, (m, src) => {
@@ -28640,7 +28895,7 @@ ${d.content || ""}` };
       const svg = domBlock && domBlock.classList.contains("bn-diagram-block") ? domBlock.querySelector(".bn-diagram-preview svg") : null;
       return svg ? '<figure class="mermaid-fig">' + svg.cloneNode(true).outerHTML + "</figure>" : m;
     });
-    const hasTitle = __alongsidePM.getTitleText(window.pmView);
+    const hasTitle = getPM().getTitleText(getView());
     const content = hasTitle ? richContent.replace(/<h1([^>]*)>/, '<p class="note-title"$1>').replace(/<\/h1>/, "</p>") : richContent;
     const head = hasTitle ? "" : '<p class="note-title">' + escT(title) + "</p>";
     const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escT(title) + " \xB7 \u5E76\u80A9</title><style>" + css + '</style></head><body data-theme="' + theme + '"><main>' + head + content + "<footer>\u5E76\u80A9 \xB7 \u60AC\u6D6E\u966A\u4F34\u7B14\u8BB0</footer></main></body></html>";
@@ -28760,6 +29015,7 @@ ${d.content || ""}` };
   });
 
   // src/host/word.js
+  init_editor_adapter();
   init_dom();
   init_bridge();
   init_i18n();
@@ -28826,9 +29082,9 @@ ${d.content || ""}` };
     return data;
   }
   async function exportDocx() {
-    if (!window.__alongsidePM || !window.__alongsidePM.supports("docxExportBlocks"))
+    if (!getPM() || !getPM().supports("docxExportBlocks"))
       throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\u6216\u7248\u672C\u8FC7\u65E7\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
-    const title = (window.__alongsidePM.getTitleText(window.pmView) || NOTE_NAME || "\u672A\u547D\u540D\u7B14\u8BB0").replace(/ · 草稿$/, "");
+    const title = (getPM().getTitleText(getView()) || NOTE_NAME || "\u672A\u547D\u540D\u7B14\u8BB0").replace(/ · 草稿$/, "");
     let blob;
     if (state.pageList && state.pageList.length > 1) {
       const data = await fetchNoteBlocks();
@@ -28848,9 +29104,9 @@ ${d.content || ""}` };
         }
         return { title: p.title, blocks };
       });
-      blob = await window.__alongsidePM.docxExportPages(pages, title);
+      blob = await getPM().docxExportPages(pages, title);
     } else {
-      blob = await window.__alongsidePM.docxExportBlocks(window.__alongsideBN.getDocument(), title);
+      blob = await getPM().docxExportBlocks(getBN().getDocument(), title);
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -28902,7 +29158,7 @@ ${d.content || ""}` };
             showToast(t("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165"));
             return;
           }
-          await setEditorHTML(html, "\u6062\u590D\u65E7\u7248\u672C");
+          await setEditorHTML2(html, "\u6062\u590D\u65E7\u7248\u672C");
           saveAll();
           updateWatch();
           showToast("\u5DF2\u8BFB\u5165\u300C" + f.name + "\u300D" + (warnings ? "\uFF08" + warnings + " \u5904\u683C\u5F0F\u5DF2\u7B80\u5316\uFF09" : "") + "\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD");
@@ -28932,11 +29188,13 @@ ${d.content || ""}` };
   init_i18n();
 
   // src/host/appearance.js
+  init_editor_adapter();
   init_preferences();
   init_i18n();
   init_dom();
 
   // src/host/formatting.js
+  init_editor_adapter();
   init_chat();
   init_dom();
   init_i18n();
@@ -28951,7 +29209,7 @@ ${d.content || ""}` };
   init_workspace();
   init_task_session();
   async function beautifyNote() {
-    if (!window.pmView) {
+    if (!getView()) {
       showToast(t("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA"));
       return;
     }
@@ -28987,8 +29245,8 @@ ${d.content || ""}` };
   function execFmt(cmd) {
     if (cmd === "insertUnorderedList" || cmd === "insertOrderedList") {
       const method = cmd === "insertUnorderedList" ? "pmToggleBulletList" : "pmToggleOrderedList";
-      const toggle = window.__alongsidePM?.[method];
-      const err2 = typeof toggle === "function" ? toggle(window.pmView) : t("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA");
+      const toggle = getPM()?.[method];
+      const err2 = typeof toggle === "function" ? toggle(getView()) : t("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA");
       if (err2) showToast(err2);
       else {
         saveAll();
@@ -28997,34 +29255,34 @@ ${d.content || ""}` };
       return;
     }
     if (cmd.startsWith("hl-")) {
-      window.__alongsidePM.pmToggleMark(window.pmView, "highlight", cmd.slice(3));
+      getPM().pmToggleMark(getView(), "highlight", cmd.slice(3));
       saveAll();
       return;
     }
-    const err = window.__alongsidePM.pmToggleMark(window.pmView, cmd);
+    const err = getPM().pmToggleMark(getView(), cmd);
     if (err) showToast(err);
     else saveAll();
   }
   function highlightSelection() {
-    window.__alongsidePM.pmToggleMark(window.pmView, "highlight");
+    getPM().pmToggleMark(getView(), "highlight");
     saveAll();
   }
   function updateFmtBtnState() {
     document.querySelectorAll("#fmtBar button[data-cmd]").forEach((btn) => {
       const cmd = btn.dataset.cmd;
       let active = false;
-      if (!window.pmView || !window.pmView.hasFocus()) {
+      if (!getView() || !getView().hasFocus()) {
         btn.classList.remove("active");
         return;
       }
-      const { from, to, empty } = window.pmView.state.selection;
+      const { from, to, empty } = getView().state.selection;
       if (empty) {
         btn.classList.remove("active");
         return;
       }
       const markName = { bold: "bold", italic: "italic", underline: "underline", highlight: "backgroundColor" }[cmd];
       if (markName) {
-        window.pmView.state.doc.nodesBetween(from, to, (node) => {
+        getView().state.doc.nodesBetween(from, to, (node) => {
           if (node.marks && node.marks.some((m) => m.type.name === markName)) active = true;
         });
       }
@@ -29037,8 +29295,8 @@ ${d.content || ""}` };
         showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u64A4\u9500\u4FEE\u6539"));
         return;
       }
-      const editor2 = window.__alongsideBN?._editor;
-      if (!editor2 || !window.pmView) {
+      const editor2 = getBN()?._editor;
+      if (!editor2 || !getView()) {
         showToast(t("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA"));
         return;
       }
@@ -29137,16 +29395,16 @@ ${d.content || ""}` };
     document.body.classList.toggle("hand-scroll", handHeld);
     if (!handHeld) stopHandDrag();
   }
-  function setFocus(on, { save: save2 = true, announce: announce2 = false } = {}) {
+  function setFocus2(on, { save: save2 = true, announce: announce2 = false } = {}) {
     focusOn = on;
-    if (window.pmView && window.__alongsidePM) window.__alongsidePM.pmSetFocus(window.pmView, on);
+    if (getView() && getPM()) getPM().pmSetFocus(getView(), on);
     $("#focusBtn")?.classList.toggle("on", on);
     if (save2) savePreference("focus", on).catch(() => {
     });
     if (announce2) showToast(on ? t("\u4E13\u6CE8\u6A21\u5F0F\u5DF2\u4FDD\u5B58") : t("\u5DF2\u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F\u5E76\u4FDD\u5B58"));
   }
   function applyFocusPref() {
-    setFocus(!!preference("focus"), { save: false });
+    setFocus2(!!preference("focus"), { save: false });
   }
   var FS_MIN = 13;
   var FS_MAX = 26;
@@ -29181,7 +29439,7 @@ ${d.content || ""}` };
       });
     });
     $("#focusBtn").addEventListener("click", () => {
-      setFocus(!focusOn, { save: true, announce: true });
+      setFocus2(!focusOn, { save: true, announce: true });
     });
     const handInteractive = (e) => e.target.closest("button,a,input,textarea,select,summary,dialog,.note-page-nav,#backlinks");
     page?.addEventListener("pointerdown", (e) => {
@@ -29220,7 +29478,7 @@ ${d.content || ""}` };
       const visibleDetails = [...document.querySelectorAll("details.document-actions[open]")].some((el2) => (el2.offsetWidth || el2.offsetHeight) && !el2.closest(".page"));
       if (document.querySelector("dialog[open]") || visibleDetails || $("#settings")?.classList.contains("open") || !$("#materialsPanel")?.hidden || !$("#bookshelfView")?.hidden || !$("#referenceReader")?.hidden) return;
       e.preventDefault();
-      setFocus(false, { save: true, announce: true });
+      setFocus2(false, { save: true, announce: true });
     }, true);
     $("#beautifyBtn").addEventListener("click", beautifyNote);
     $("#fontPlus").addEventListener("click", () => {
@@ -29433,7 +29691,7 @@ ${d.content || ""}` };
     $("#cfgReset").addEventListener("click", async () => {
       try {
         if (!await askConfirm(t("\u7528\u793A\u4F8B\u7B14\u8BB0\u8986\u76D6\u5F53\u524D\u7B14\u8BB0\uFF1F\u5F53\u524D\u5185\u5BB9\u5C06\u88AB\u66FF\u6362\u5E76\u4FDD\u5B58\uFF0C\u6B64\u64CD\u4F5C\u65E0\u6CD5\u81EA\u52A8\u64A4\u9500\u3002"), t("\u6062\u590D\u793A\u4F8B\u7B14\u8BB0"))) return;
-        await setEditorHTML(SEED, "\u6062\u590D\u793A\u4F8B\u7B14\u8BB0");
+        await setEditorHTML2(SEED, "\u6062\u590D\u793A\u4F8B\u7B14\u8BB0");
         saveAll();
         updateWatch();
         showSettingsView("home");
@@ -29965,6 +30223,7 @@ ${d.content || ""}` };
   init_layout();
 
   // src/host/boot.js
+  init_editor_adapter();
   init_preferences();
   init_generation();
   init_model_config();
@@ -30065,7 +30324,7 @@ ${d.content || ""}` };
           }, 1500);
           return { ok: false, status: 0, error: "conflict-pending" };
         }
-        await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "\u6062\u590D\u4F1A\u8BDD\u5DE5\u4F5C\u533A", dbDocument);
+        await setEditorHTML2(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "\u6062\u590D\u4F1A\u8BDD\u5DE5\u4F5C\u533A", dbDocument);
         persistCurrentWorkspace(workspaceHTML());
         setSavePhase("synced");
         updateWatch();
@@ -30127,7 +30386,7 @@ ${d.content || ""}` };
         } },
         { label: "\u7528\u6570\u636E\u5E93\u7248\u672C", onClick: async () => {
           if (!valid()) return;
-          if (!await setEditorHTML(c.dbHtml, "\u51B2\u7A81\u5207\u6362\u5230\u6570\u636E\u5E93\u7248\u672C", c.dbDocument)) {
+          if (!await setEditorHTML2(c.dbHtml, "\u51B2\u7A81\u5207\u6362\u5230\u6570\u636E\u5E93\u7248\u672C", c.dbDocument)) {
             showToast(t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u672C\u5730\u8349\u7A3F\u672A\u540C\u6B65\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002"));
             return;
           }
@@ -30189,12 +30448,12 @@ ${d.content || ""}` };
       script.src = "./alongside-pm.js";
       script.onload = () => {
         try {
-          const PMV = window.__alongsidePM && window.__alongsidePM.contractVersion;
-          if (!window.__alongsidePM || typeof PMV !== "number")
+          const PMV = contractVersion();
+          if (!getPM() || typeof PMV !== "number")
             console.warn("[PM] \u7F16\u8F91\u5668\u5951\u7EA6\u65E0\u7248\u672C\u53F7\uFF08\u4EA7\u7269\u53EF\u80FD\u8FC7\u65E7\uFF09\uFF0C\u5EFA\u8BAE\u91CD\u5EFA alongside-pm.js");
           else if (PMV < 1)
             console.warn("[PM] \u7F16\u8F91\u5668\u5951\u7EA6\u7248\u672C " + PMV + " \u4F4E\u4E8E\u5BBF\u4E3B\u9884\u671F\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528");
-          window.pmView = window.__alongsidePM.createPMEditor(
+          setView(getPM().createPMEditor(
             pmHost,
             editorSeed,
             {
@@ -30216,14 +30475,14 @@ ${d.content || ""}` };
                       generating: state.generating,
                       hasGenerationAbort: !!state.generationAbort,
                       generationAbortAborted: !!(state.generationAbort && state.generationAbort.signal.aborted),
-                      workspaceLocked: !!window.__alongsidePM?.isWorkspaceLocked?.()
+                      workspaceLocked: !!getPM()?.isWorkspaceLocked?.()
                     };
                     if (!(g.remote || g.toolExecuting || g.systemReplacing || !g.generating || !g.hasGenerationAbort || g.generationAbortAborted || g.workspaceLocked)) {
                       abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
                       showToast(t("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u5DF2\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D"));
                     }
                   }
-                  window.__alongsidePM.ensurePMBlockIds(window.pmView);
+                  getPM().ensurePMBlockIds(getView());
                   let editSnapshot;
                   if (!state.switchingWorkspace) {
                     updateWatch();
@@ -30235,8 +30494,8 @@ ${d.content || ""}` };
                 }
               }
             }
-          );
-          window.__alongsidePM.ensurePMBlockIds(window.pmView);
+          ));
+          getPM().ensurePMBlockIds(getView());
           try {
             applyTheme(currentTheme());
           } catch (e) {
@@ -30245,9 +30504,9 @@ ${d.content || ""}` };
             applyFocusPref();
           } catch (e) {
           }
-          console.log("[PM] ProseMirror \u4E3B\u7F16\u8F91\u5668\u5DF2\u542F\u52A8\uFF0Cdoc\u8282\u70B9\u6570:", window.pmView.state.doc.childCount);
+          console.log("[PM] ProseMirror \u4E3B\u7F16\u8F91\u5668\u5DF2\u542F\u52A8\uFF0Cdoc\u8282\u70B9\u6570:", getView().state.doc.childCount);
           bindDragSelecting();
-          window.pmView.focus();
+          getView().focus();
           window.dispatchEvent(new Event("alongside:ready"));
         } catch (e) {
           console.error("[PM] \u542F\u52A8\u5931\u8D25:", e.message);
@@ -31418,6 +31677,7 @@ ${d.content || ""}` };
   }
 
   // src/host/guide.js
+  init_editor_adapter();
   init_bridge();
   init_dom();
   init_state();
@@ -31629,7 +31889,7 @@ ${d.content || ""}` };
   init_i18n();
   var hadDraft = !!(localStorage.getItem("alongside.current_note.v2") || localStorage.getItem("alongside.note"));
   var guide = null;
-  var ready2 = false;
+  var ready3 = false;
   var busy2 = false;
   var initialRequest;
   var request8 = async (body2) => {
@@ -31691,7 +31951,7 @@ ${d.content || ""}` };
     busy2 = true;
     try {
       guide = await request8();
-      if (!window.__alongsideBN?.ready() || !state.booted) throw Error("\u7F16\u8F91\u5668\u8FD8\u5728\u51C6\u5907\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5");
+      if (!getBN()?.ready() || !state.booted) throw Error("\u7F16\u8F91\u5668\u8FD8\u5728\u51C6\u5907\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5");
       if (guide.practice_uid && guide.step < 4) {
         const r = await apiFetch("/api/notes/get", { method: "POST", body: JSON.stringify({ note_uid: guide.practice_uid }) });
         if (r.ok) {
@@ -31713,7 +31973,7 @@ ${d.content || ""}` };
       }
       closeDialogs();
       renderStep();
-      if (state.noteUid === practiceUid) window.__alongsidePM?.pmFocusTrailing?.();
+      if (state.noteUid === practiceUid) getPM()?.pmFocusTrailing?.();
     } catch (e) {
       showToast(e.message);
     } finally {
@@ -31743,8 +32003,8 @@ ${d.content || ""}` };
     $("#" + ids[name50])?.click();
   }
   async function initialize() {
-    if (ready2 || !state.booted || !window.__alongsideBN?.ready()) return;
-    ready2 = true;
+    if (ready3 || !state.booted || !getBN()?.ready()) return;
+    ready3 = true;
     try {
       guide = await request8().catch(() => initialRequest);
       if (!guide) throw Error("\u5F15\u5BFC\u72B6\u6001\u4E0D\u53EF\u8BFB");
@@ -31752,7 +32012,7 @@ ${d.content || ""}` };
       if (!guide.welcomed && !guide.hasNotes && !hadDraft && !state.workspaceConflict && !$("#tokModal")) openWelcome();
       renderStep();
     } catch {
-      ready2 = false;
+      ready3 = false;
     }
   }
   function renderGuideTopic() {
@@ -31801,7 +32061,7 @@ ${d.content || ""}` };
         showToast("\u6B22\u8FCE\u9875\u504F\u597D\u5C1A\u672A\u540C\u6B65\uFF0C\u4E0B\u6B21\u8FDE\u63A5\u540E\u53EF\u518D\u8BD5\u3002");
       }
       $("#welcomeDialog").close();
-      window.pmView?.focus();
+      getView()?.focus();
     };
     $("#welcomeWrite").onclick = dismiss;
     $("#welcomeDialog").addEventListener("cancel", (e) => {
