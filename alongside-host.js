@@ -23526,7 +23526,7 @@ ${d.content || ""}` };
   function latestReferenceId(history2 = []) {
     for (let i = history2.length - 1; i >= 0; i--) {
       const m = history2[i];
-      if (m?.role !== "tool" || m.tool_name !== "read_reference" && m.tool_name !== "search_references") continue;
+      if (m?.role !== "tool") continue;
       try {
         const body2 = JSON.parse(typeof m.content === "string" ? m.content : "");
         if (typeof body2.reference_id === "string") return body2.reference_id;

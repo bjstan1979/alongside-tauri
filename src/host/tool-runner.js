@@ -54,7 +54,7 @@ async function withToolMutation(fn){
 
 function latestReferenceId(history=[]){
   for(let i=history.length-1;i>=0;i--){
-    const m=history[i];if(m?.role!=='tool'||(m.tool_name!=='read_reference'&&m.tool_name!=='search_references'))continue;
+    const m=history[i];if(m?.role!=='tool')continue;
     try{
       const body=JSON.parse(typeof m.content==='string'?m.content:'');
       if(typeof body.reference_id==='string')return body.reference_id;
