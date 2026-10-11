@@ -81,6 +81,7 @@ test('/search 字面 0 命中 → 单次请求内自动回落语义（现场复�
   // '马鞭打' 在原文（'拿马鞭子打了'）无连续字面命中——单次请求直接走回落
   const r=await search('马鞭打');
   assert.ok(refCalls.length>=1,'0 命中应触发语义通道');
+  assert.equal(r.data.matches[0].reference_id,r.data.matches[0].id,'搜索结果提供 read_reference 兼容字段');
   assert.equal(r.data.semantic,true,'回落命中标记 semantic:true');
   assert.ok(r.data.matches.length>=1,'语义应召回马鞭打片段');
   assert.equal(typeof r.data.matches[0].id,'string');

@@ -229,7 +229,7 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     const rows=db.prepare('SELECT a.id,a.name,a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=1 AND a.document IS NOT NULL').iterate(USER,shelf),matches=[];
     for(const row of rows){const doc=JSON.parse(row.document);for(let ci=0;ci<doc.chapters.length;ci++){const c=doc.chapters[ci];for(let bi=0;bi<c.blocks.length;bi++){
       const at=c.blocks[bi].text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
-      if(at>=0){matches.push({id:row.id,title:doc.title,chapter:ci,chapterTitle:c.title,block:bi,text:c.blocks[bi].text.slice(Math.max(0,at-100),at+300)});if(matches.length>=20)return {matches,truncated:true};}
+      if(at>=0){matches.push({id:row.id,reference_id:row.id,title:doc.title,chapter:ci,chapterTitle:c.title,block:bi,text:c.blocks[bi].text.slice(Math.max(0,at-100),at+300)});if(matches.length>=20)return {matches,truncated:true};}
     }}}
     /* 字面 0 命中时回落语义检索（2026-10-08）：同义改写/语序变化字面必空（实测「马鞭打」
        在「拿马鞭子打了」原文 0 命中）。semanticReferences 由 embed 模块注入，
@@ -237,7 +237,7 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     if(!matches.length&&semanticReferences){
       try{
         const semantic=await semanticReferences(USER,query,{bookshelfUid:shelf,limit:8});
-        if(semantic.length)return {matches:semantic,truncated:false,semantic:true};
+        if(semantic.length)return {matches:semantic.map(m=>({...m,reference_id:m.reference_id||m.id})),truncated:false,semantic:true};
       }catch(e){/* 语义失败回空——字面路径已 0 命中，不再额外报错 */}
     }
     return {matches,truncated:false};
