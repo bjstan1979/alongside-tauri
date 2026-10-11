@@ -216,8 +216,11 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
     try{
       /* 契约版本探测：缺失/过旧只告警不硬失败（旧产物仍可启动，缺失的方法走各处已有守卫） */
       const PMV = editorAdapter.contractVersion();
+      const contract = editorAdapter.validateContract();
       if(!editorAdapter.getPM() || typeof PMV !== "number")
         console.warn("[PM] 编辑器契约无版本号（产物可能过旧），建议重建 alongside-pm.js");
+      else if(!contract.ok)
+        console.warn("[PM] 编辑器契约不匹配：" + JSON.stringify(contract) + "，部分功能可能不可用");
       else if(PMV < 1)
         console.warn("[PM] 编辑器契约版本 " + PMV + " 低于宿主预期，部分功能可能不可用");
       // （旧 mdToPMConverter 注入已移除：岛内 mdToBlocks 链路自包含，该注入一直是被丢弃的空操作）

@@ -2723,6 +2723,39 @@
     }
   });
 
+  // src/runtime-contract.js
+  var EDITOR_CONTRACT_VERSION, RUNTIME_GLOBALS, MARKDOWN_GLOBALS, REQUIRED_EDITOR_METHODS;
+  var init_runtime_contract = __esm({
+    "src/runtime-contract.js"() {
+      EDITOR_CONTRACT_VERSION = 5;
+      RUNTIME_GLOBALS = Object.freeze({
+        pm: "__alongsidePM",
+        bn: "__alongsideBN",
+        view: "pmView",
+        editGuard: "__alongsideEditGuard",
+        testHook: "__ALONGSIDE_TEST_HOOK__"
+      });
+      MARKDOWN_GLOBALS = Object.freeze([
+        "escT",
+        "inlineMD",
+        "diffRevisionText",
+        "artWrap",
+        "mdToNoteHTML",
+        "mdToNoteHTMLSafe"
+      ]);
+      REQUIRED_EDITOR_METHODS = Object.freeze([
+        "createPMEditor",
+        "setEditorHTML",
+        "settle",
+        "getTitleText",
+        "setTitleText",
+        "docToMarkdown",
+        "docToHTML",
+        "supports"
+      ]);
+    }
+  });
+
   // src/host/editor-adapter.js
   var editor_adapter_exports = {};
   __export(editor_adapter_exports, {
@@ -2753,13 +2786,14 @@
     setWorkspaceLocked: () => setWorkspaceLocked,
     settle: () => settle,
     supports: () => supports,
-    undo: () => undo
+    undo: () => undo,
+    validateContract: () => validateContract
   });
   function pm() {
-    return typeof window !== "undefined" ? window.__alongsidePM : null;
+    return typeof window !== "undefined" ? window[RUNTIME_GLOBALS.pm] : null;
   }
   function bn() {
-    return typeof window !== "undefined" ? window.__alongsideBN : null;
+    return typeof window !== "undefined" ? window[RUNTIME_GLOBALS.bn] : null;
   }
   function getPM() {
     return pm();
@@ -2779,6 +2813,16 @@
   }
   function contractVersion() {
     return pm()?.contractVersion;
+  }
+  function validateContract() {
+    const api = pm();
+    const missing = REQUIRED_EDITOR_METHODS.filter((name50) => typeof api?.[name50] !== "function");
+    return {
+      ok: !!api && api.contractVersion === EDITOR_CONTRACT_VERSION && missing.length === 0,
+      version: api?.contractVersion,
+      expected: EDITOR_CONTRACT_VERSION,
+      missing
+    };
   }
   function getDocument() {
     return bn()?.getDocument?.() || [];
@@ -2843,10 +2887,12 @@
   var getTitleText, editor_adapter_default;
   var init_editor_adapter = __esm({
     "src/host/editor-adapter.js"() {
+      init_runtime_contract();
       getTitleText = getTitle;
       editor_adapter_default = {
         ready: ready2,
         contractVersion,
+        validateContract,
         getPM,
         getBN,
         getView,
@@ -30449,8 +30495,11 @@ ${d.content || ""}` };
       script.onload = () => {
         try {
           const PMV = contractVersion();
+          const contract = validateContract();
           if (!getPM() || typeof PMV !== "number")
             console.warn("[PM] \u7F16\u8F91\u5668\u5951\u7EA6\u65E0\u7248\u672C\u53F7\uFF08\u4EA7\u7269\u53EF\u80FD\u8FC7\u65E7\uFF09\uFF0C\u5EFA\u8BAE\u91CD\u5EFA alongside-pm.js");
+          else if (!contract.ok)
+            console.warn("[PM] \u7F16\u8F91\u5668\u5951\u7EA6\u4E0D\u5339\u914D\uFF1A" + JSON.stringify(contract) + "\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528");
           else if (PMV < 1)
             console.warn("[PM] \u7F16\u8F91\u5668\u5951\u7EA6\u7248\u672C " + PMV + " \u4F4E\u4E8E\u5BBF\u4E3B\u9884\u671F\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528");
           setView(getPM().createPMEditor(

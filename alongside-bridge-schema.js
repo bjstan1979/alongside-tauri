@@ -9,8 +9,11 @@ const path = require("path");
 const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
 
+const CURRENT_SCHEMA_VERSION = 1;
 module.exports = function openBridgeDatabase({ DB_PATH, DATA, ROOT, IMG_DIR, noteUid, ensureBookshelves, ensureBookshelfSessions, normalizeBookshelfTitles, log }){
 const db = new DatabaseSync(DB_PATH);
+const existingSchemaVersion = Number(db.prepare('PRAGMA user_version').get().user_version || 0);
+if(existingSchemaVersion > CURRENT_SCHEMA_VERSION){ db.close(); throw new Error(`数据库架构版本 ${existingSchemaVersion} 高于当前支持版本 ${CURRENT_SCHEMA_VERSION}`); }
 // The database now holds provider API keys as well as member access tokens.
 db.exec("PRAGMA journal_mode = WAL;");
 // SQLite creates WAL/SHM lazily when WAL mode is enabled. Re-apply the
@@ -83,7 +86,6 @@ db.exec(`
     UNIQUE(user, note_uid, seq)
   );
   CREATE INDEX IF NOT EXISTS idx_rev_note ON note_revisions(user, note_uid, seq);
-  CREATE INDEX IF NOT EXISTS idx_rev_turn ON note_revisions(user, turn_id);
   CREATE TABLE IF NOT EXISTS memories (
     user TEXT PRIMARY KEY,              -- 每用户一条跨会话长期记忆（与笔记/对话同库同备份）
     content TEXT NOT NULL DEFAULT '',
@@ -129,8 +131,12 @@ for(const [name, type] of [
 ]){
   try{ db.exec(`ALTER TABLE messages ADD COLUMN ${name} ${type}`); }catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 }
-try{ db.exec(`ALTER TABLE notes ADD COLUMN version INTEGER NOT NULL DEFAULT 1`); }
+try{ db.exec('ALTER TABLE notes ADD COLUMN version INTEGER NOT NULL DEFAULT 1'); }
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+try{ db.exec('ALTER TABLE notes ADD COLUMN updated_at TEXT'); }
+catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+db.exec("UPDATE notes SET updated_at=coalesce(updated_at,created_at,datetime('now','localtime')) WHERE updated_at IS NULL");
+db.exec('CREATE INDEX IF NOT EXISTS idx_messages_turn ON messages(session, turn_id, id)');
 // Additive migration: legacy rows stay untouched until the next editor save.
 for(const table of ['notes', 'note_revisions']){
   try{ db.exec(`ALTER TABLE ${table} ADD COLUMN content_json TEXT`); }
@@ -142,6 +148,9 @@ for(const [name,type] of [["session","TEXT"],["source_message_id","INTEGER"],["r
   try{ db.exec(`ALTER TABLE note_revisions ADD COLUMN ${name} ${type}`); }
   catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 }
+try{ db.exec(`ALTER TABLE note_revisions ADD COLUMN turn_id TEXT`); }
+catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
+db.exec('CREATE INDEX IF NOT EXISTS idx_rev_turn ON note_revisions(user, turn_id)');
 try{ db.exec(`ALTER TABLE notes ADD COLUMN note_uid TEXT`); }
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 /* note_uid 是笔记不可变身份；旧库逐行回填，不按标题去重、也不删除任何历史记录。 */
@@ -178,7 +187,6 @@ try{
   db.exec('COMMIT');
 }catch(e){ db.exec('ROLLBACK'); throw e; }
 db.exec(`
-  CREATE INDEX IF NOT EXISTS idx_messages_turn ON messages(session, turn_id, id);
 `);
 /* 旧版全局 (session,title) 索引不能在多用户库上重建，否则同名笔记会跨租户冲突。
    统一在 user 字段迁移完成后建立用户级唯一索引。 */
@@ -303,6 +311,7 @@ if(!db.prepare('SELECT 1 FROM image_migrations WHERE version=1').get()){
     db.prepare('INSERT INTO image_migrations VALUES(1)').run();db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
 }
-log("数据库就绪:", DB_PATH);
+db.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`);
+log("数据库就绪:", DB_PATH, "schema=" + CURRENT_SCHEMA_VERSION);
   return db;
 };

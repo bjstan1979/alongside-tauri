@@ -29,13 +29,16 @@ minor 版本即可能有破坏性变更（实例：BN 0.54 中 `deleteBlocks` �
 
 ---
 
-## `window.__alongsidePM` 兼容契约（contractVersion = 3）
+## `window.__alongsidePM` 兼容契约（contractVersion = 5）
 
 宿主页（alongside-notes.html）与编辑器岛（src/bn/island.jsx）之间的唯一接缝。
 **方法增删/语义变更必须递增 `contractVersion` 并同步本清单**；宿主可用
 `__alongsidePM.supports(name)` 做能力探测降级。
 
-### 成员清单（v2）
+### 成员清单（v5）
+
+契约常量集中定义于 `src/runtime-contract.js`；宿主启动时通过
+`editorAdapter.validateContract()` 校验版本和必需方法。兼容全局仍保留，但新增跨运行时成员必须先登记于该文件，并同步本节。
 
 | 成员 | 语义 |
 | --- | --- |

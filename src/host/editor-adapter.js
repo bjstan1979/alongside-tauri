@@ -1,6 +1,7 @@
 /* Unified host-side editor access. Keep editor globals confined to this compatibility seam. */
-function pm(){ return typeof window !== 'undefined' ? window.__alongsidePM : null; }
-function bn(){ return typeof window !== 'undefined' ? window.__alongsideBN : null; }
+import { EDITOR_CONTRACT_VERSION, REQUIRED_EDITOR_METHODS, RUNTIME_GLOBALS } from '../runtime-contract.js';
+function pm(){ return typeof window !== 'undefined' ? window[RUNTIME_GLOBALS.pm] : null; }
+function bn(){ return typeof window !== 'undefined' ? window[RUNTIME_GLOBALS.bn] : null; }
 
 export function getPM(){ return pm(); }
 export function getBN(){ return bn(); }
@@ -8,6 +9,12 @@ export function getView(){ return typeof window !== 'undefined' ? window.pmView 
 export function setView(view){ if(typeof window !== 'undefined') window.pmView = view; return view; }
 export function ready(){ return !!(bn()?.ready?.() && getView() && pm()); }
 export function contractVersion(){ return pm()?.contractVersion; }
+export function validateContract(){
+  const api = pm();
+  const missing = REQUIRED_EDITOR_METHODS.filter(name => typeof api?.[name] !== 'function');
+  return { ok: !!api && api.contractVersion === EDITOR_CONTRACT_VERSION && missing.length === 0,
+    version: api?.contractVersion, expected: EDITOR_CONTRACT_VERSION, missing };
+}
 export function getDocument(){ return bn()?.getDocument?.() || []; }
 export function getTitle(){ return pm()?.getTitleText?.(getView()) || ''; }
 export const getTitleText = getTitle;
@@ -31,7 +38,7 @@ export function setTitleText(text){ return pm()?.setTitleText?.(getView(), text)
 export function getEditor(){ return pm()?.editor || null; }
 
 export default {
-  ready, contractVersion, getPM, getBN, getView, setView, getDocument, getTitle, getTitleText, docToHTML,
+  ready, contractVersion, validateContract, getPM, getBN, getView, setView, getDocument, getTitle, getTitleText, docToHTML,
   docToMarkdown, replaceDocument, setEditorHTML, settle, focus, undo, resetHistory,
   captureSelection, flashByQuote, setFocus, moveCursorToEnd, focusTrailing,
   setWorkspaceLocked, isWorkspaceLocked, supports, setTitleText, getEditor,
