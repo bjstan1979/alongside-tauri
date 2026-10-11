@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 import {preference,savePreference,persistPreference} from './preferences.js';
 // appearance: host-page module. See docs/host-modules.md for ownership and startup.
 import { t } from './i18n.js';
@@ -43,9 +44,9 @@ function setHandHeld(on){
 
 function setFocus(on,{save=true,announce=false}={}){
   focusOn=on;
-  /* 两个全局都必须在：pmView 在而 __alongsidePM 缺席/重挂时，旧写法会在设置面板同步路径上抛 TypeError，
+  /* 两个全局都必须在：pmView 在而 editorAdapter.getPM() 缺席/重挂时，旧写法会在设置面板同步路径上抛 TypeError，
      跳过按钮态/持久化/toast，让 UI 与状态脱节 */
-  if(window.pmView && window.__alongsidePM) window.__alongsidePM.pmSetFocus(window.pmView, on);
+  if(editorAdapter.getView() && editorAdapter.getPM()) editorAdapter.getPM().pmSetFocus(editorAdapter.getView(), on);
   $("#focusBtn")?.classList.toggle("on", on);
   if(save)savePreference("focus",on).catch(()=>{});
   if(announce)showToast(on ? t("专注模式已保存") : t("已退出专注模式并保存"));

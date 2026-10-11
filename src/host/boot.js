@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 import {loadPreferences,preference} from './preferences.js';
 import {abortGeneration} from './generation.js';
 import { loadModelConfig } from './model-config.js';
@@ -214,13 +215,13 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
   script.onload = () => {
     try{
       /* 契约版本探测：缺失/过旧只告警不硬失败（旧产物仍可启动，缺失的方法走各处已有守卫） */
-      const PMV = window.__alongsidePM && window.__alongsidePM.contractVersion;
-      if(!window.__alongsidePM || typeof PMV !== "number")
+      const PMV = editorAdapter.contractVersion();
+      if(!editorAdapter.getPM() || typeof PMV !== "number")
         console.warn("[PM] 编辑器契约无版本号（产物可能过旧），建议重建 alongside-pm.js");
       else if(PMV < 1)
         console.warn("[PM] 编辑器契约版本 " + PMV + " 低于宿主预期，部分功能可能不可用");
       // （旧 mdToPMConverter 注入已移除：岛内 mdToBlocks 链路自包含，该注入一直是被丢弃的空操作）
-      window.pmView = window.__alongsidePM.createPMEditor(
+      editorAdapter.setView(editorAdapter.getPM().createPMEditor(
         pmHost,
         editorSeed,
         { document:editorDocumentSeed, onReplaced: (replacedHtml) => {
@@ -244,12 +245,12 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
                  内联等价写法稳定——两处必须保持同步，矩阵变更时一并修改。 */
               { const g={remote:!!tr.getMeta("alongside-remote"),toolExecuting:state.toolExecuting,systemReplacing:state.systemReplacing,
                  generating:state.generating,hasGenerationAbort:!!state.generationAbort,generationAbortAborted:!!(state.generationAbort&&state.generationAbort.signal.aborted),
-                 workspaceLocked:!!window.__alongsidePM?.isWorkspaceLocked?.()};
+                 workspaceLocked:!!editorAdapter.getPM()?.isWorkspaceLocked?.()};
                 if(!(g.remote||g.toolExecuting||g.systemReplacing||!g.generating||!g.hasGenerationAbort||g.generationAbortAborted||g.workspaceLocked)){
                 abortGeneration("工作区已变化，停止旧上下文回复");
                 showToast(t("工作区已变化，已停止旧上下文回复"));
               } }
-              window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 缺失/重复 blockId 修正
+              editorAdapter.getPM().ensurePMBlockIds(editorAdapter.getView());   // 缺失/重复 blockId 修正
               let editSnapshot;
               if(!state.switchingWorkspace){
                 updateWatch(); editSnapshot=saveAll();
@@ -261,13 +262,13 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
               if(activeProposal && !tr.getMeta("alongside-remote")) enforceProposalGuard(tr);
             }
           } }
-      );
-      window.__alongsidePM.ensurePMBlockIds(window.pmView);   // 启动数据去重
+      ));
+      editorAdapter.getPM().ensurePMBlockIds(editorAdapter.getView());   // 启动数据去重
       try{ applyTheme(currentTheme()); }catch(e){}
       try{ applyFocusPref(); }catch(e){}
-      console.log("[PM] ProseMirror 主编辑器已启动，doc节点数:", window.pmView.state.doc.childCount);
+      console.log("[PM] ProseMirror 主编辑器已启动，doc节点数:", editorAdapter.getView().state.doc.childCount);
       bindDragSelecting();
-      window.pmView.focus();
+      editorAdapter.getView().focus();
       window.dispatchEvent(new Event('alongside:ready'));
     }catch(e){
       console.error("[PM] 启动失败:", e.message);

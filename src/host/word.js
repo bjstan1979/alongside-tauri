@@ -1,5 +1,6 @@
+import * as editorAdapter from './editor-adapter.js';
 // word: host-page module. Word .docx 导入导出。
-// 导出：走官方 @blocknote/xl-docx-exporter（岛侧 docx-export.js，块结构直转，经 __alongsidePM 契约）。
+// 导出：走官方 @blocknote/xl-docx-exporter（岛侧 docx-export.js，块结构直转，经 editorAdapter.getPM() 契约）。
 //   单页 = 当前编辑器 document；多页 = /api/note-pages?full=blocks 逐页 content_json（块级无损）。
 // 导入：.docx → mammoth（语义 HTML）→ turndown（Markdown）→ mdToNoteHTMLSafe → 编辑器，覆盖前本地备份。
 import { $, askConfirm, showToast } from './dom.js';
@@ -75,9 +76,9 @@ async function fetchNoteBlocks(){
 
 /* ---------- 导出：整本笔记 → .docx（官方导出器，块结构直转） ---------- */
 async function exportDocx(){
-  if(!window.__alongsidePM || !window.__alongsidePM.supports('docxExportBlocks'))
+  if(!editorAdapter.getPM() || !editorAdapter.getPM().supports('docxExportBlocks'))
     throw new Error('编辑器尚未就绪或版本过旧，请刷新页面重试');
-  const title = (window.__alongsidePM.getTitleText(window.pmView) || NOTE_NAME || '未命名笔记').replace(/ · 草稿$/,'');
+  const title = (editorAdapter.getPM().getTitleText(editorAdapter.getView()) || NOTE_NAME || '未命名笔记').replace(/ · 草稿$/,'');
   let blob;
   if(state.pageList && state.pageList.length > 1){
     const data = await fetchNoteBlocks();
@@ -95,9 +96,9 @@ async function exportDocx(){
       }
       return { title: p.title, blocks };
     });
-    blob = await window.__alongsidePM.docxExportPages(pages, title);
+    blob = await editorAdapter.getPM().docxExportPages(pages, title);
   }else{
-    blob = await window.__alongsidePM.docxExportBlocks(window.__alongsideBN.getDocument(), title);
+    blob = await editorAdapter.getPM().docxExportBlocks(editorAdapter.getBN().getDocument(), title);
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

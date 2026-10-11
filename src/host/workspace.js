@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 // workspace: host-page module. See docs/host-modules.md for ownership and startup.
 import { readNoteAgreement, renderAgreementPreview } from './agreement.js';
 import { refreshBacklinks } from './backlinks.js';
@@ -27,8 +28,8 @@ let NOTE_NAME = NOTE_NAME_DEFAULT;
 /* 标题跟随工作区：通过编辑器契约读取首个标题块，不使用示例笔记名兜底。 */
 function deriveNoteName(){
   // 标题来自 title 节点（一等公民）
-  const t = (window.__alongsidePM && window.pmView)
-    ? window.__alongsidePM.getTitleText(window.pmView) : null;
+  const t = (editorAdapter.getPM() && editorAdapter.getView())
+    ? editorAdapter.getPM().getTitleText(editorAdapter.getView()) : null;
   NOTE_NAME = (t || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
   if(state.pageId==='page-1')state.bookTitle=NOTE_NAME;
   const elName = $("#noteName");
@@ -36,7 +37,7 @@ function deriveNoteName(){
   return state.bookTitle||NOTE_NAME;
 }
 
-function currentPageTitle(){return window.__alongsidePM?.getTitleText(window.pmView)?.trim()||NOTE_NAME_DEFAULT;}
+function currentPageTitle(){return editorAdapter.getPM()?.getTitleText(editorAdapter.getView())?.trim()||NOTE_NAME_DEFAULT;}
 export function acceptPageIdentity(note){
   state.pageId=note.page_id||'page-1';state.pageList=note.pages||[{page_id:'page-1',position:1,title:note.title}];state.bookTitle=note.note_title||note.title||'';
   state.bookshelfUid=note.bookshelf_uid||'';state.noteIcon=note.icon||'notebook';state.bookshelfTitle=note.bookshelf_title||note.bookshelf_uid||'';
@@ -68,8 +69,8 @@ function renderSaveStatus(){
 function setSavePhase(phase, error = ''){ saveStatus.phase = phase; saveStatus.error = error; renderSaveStatus(); }
 
 function workspaceDocument(){
-  if(window.pmView && window.__alongsideBN){
-    return AlongsideCore.document({format:'alongside-blocknote', schema:1, blocks:window.__alongsideBN.getDocument()});
+  if(editorAdapter.getView() && editorAdapter.getBN()){
+    return AlongsideCore.document({format:'alongside-blocknote', schema:1, blocks:editorAdapter.getBN().getDocument()});
   }
   return editorDocumentSeed;
 }
@@ -86,11 +87,11 @@ function flushBeforeUnload(){
        前置三拒（pmView 缺失/系统替换窗口/切笔记窗口）与提案拒存同判；
        localStorage 落盘后的四拒（冲突相位/持久化封锁/恢复窗口/在途保存）合并判定。
        副作用顺序（clearTimeout → persist）与原实现一致。 */
-    if(!can('flush_unload',{hasPmView:!!window.pmView,systemReplacing:state.systemReplacing,switchingWorkspace:state.switchingWorkspace,activeProposal:!!activeProposal}).ok) return false;
+    if(!can('flush_unload',{hasPmView:!!editorAdapter.getView(),systemReplacing:state.systemReplacing,switchingWorkspace:state.switchingWorkspace,activeProposal:!!activeProposal}).ok) return false;
     clearTimeout(dbSaveTimer);
     const html = workspaceHTML();
     persistCurrentWorkspace(html);
-    if(!can('flush_unload',{hasPmView:!!window.pmView,systemReplacing:false,switchingWorkspace:false,activeProposal:false,saveConflictPhase:saveStatus.phase==='conflict',persistenceBlocked:state.persistenceBlocked,restoringRevision:state.restoringRevision,savePending}).ok) return false;
+    if(!can('flush_unload',{hasPmView:!!editorAdapter.getView(),systemReplacing:false,switchingWorkspace:false,activeProposal:false,saveConflictPhase:saveStatus.phase==='conflict',persistenceBlocked:state.persistenceBlocked,restoringRevision:state.restoringRevision,savePending}).ok) return false;
     if(!state.noteUid) state.noteUid = createNoteUid();
     const payload = JSON.stringify({
       note_uid: state.noteUid,
@@ -146,24 +147,24 @@ async function setEditorHTMLInner(html, reason, document){
       await writeRevision({ origin: "system", summary: reason || "文档全量替换" });
     return ok;
   };
-  if(window.pmView && window.__alongsidePM && window.__alongsidePM.setEditorHTML){
+  if(editorAdapter.getView() && editorAdapter.getPM() && editorAdapter.getPM().setEditorHTML){
     try{
-      const ok = document ? window.__alongsidePM.setDocument(document) : window.__alongsidePM.setEditorHTML(html);
-      if(ok && window.__alongsidePM.settle) await window.__alongsidePM.settle();
+      const ok = document ? editorAdapter.getPM().setDocument(document) : editorAdapter.getPM().setEditorHTML(html);
+      if(ok && editorAdapter.getPM().settle) await editorAdapter.getPM().settle();
       return await doRev(ok);
     }
     catch(e){ console.error("[PM] 全量替换失败:", e && e.message); return false; }
   }
-  if(window.pmView && window.__alongsidePM){
+  if(editorAdapter.getView() && editorAdapter.getPM()){
     let doc;
     try{
-      doc = window.__alongsidePM.htmlToDoc(html);
-      window.pmView.dispatch(window.pmView.state.tr.replaceWith(0, window.pmView.state.doc.content.size, doc.content).setMeta("alongside-remote", true));
+      doc = editorAdapter.getPM().htmlToDoc(html);
+      editorAdapter.getView().dispatch(editorAdapter.getView().state.tr.replaceWith(0, editorAdapter.getView().state.doc.content.size, doc.content).setMeta("alongside-remote", true));
     }catch(e){ console.error("[PM] 全量替换失败:", e.message); return false; }
     // dispatch 成功即视为屏幕已提交；后处理失败只记日志，不能谎报 false 让身份留在旧笔记。
-    try{ window.__alongsidePM.ensurePMBlockIds(window.pmView); }
+    try{ editorAdapter.getPM().ensurePMBlockIds(editorAdapter.getView()); }
     catch(e){ console.error("[PM] blockId 修复失败:", e.message); }
-    try{ window.__alongsidePM.resetHistory(window.pmView); }
+    try{ editorAdapter.getPM().resetHistory(editorAdapter.getView()); }
     catch(e){ console.error("[PM] history 重置失败:", e.message); }
     editorSeed = html;
     state.workspaceRevision++;
@@ -217,13 +218,13 @@ async function commitWorkspace(note, html){
 }
 
 function inWorkspace(node){
-  return window.pmView && window.pmView.dom && window.pmView.dom.contains(node);
+  return editorAdapter.getView() && editorAdapter.getView().dom && editorAdapter.getView().dom.contains(node);
 }
 
 function workspaceHTML(){
   // 工作区 HTML 的唯一出口：PM doc 序列化（PM 未就绪时退回数据容器）
-  return (window.pmView && window.__alongsidePM)
-    ? window.__alongsidePM.docToHTML(window.pmView.state.doc)
+  return (editorAdapter.getView() && editorAdapter.getPM())
+    ? editorAdapter.getPM().docToHTML(editorAdapter.getView().state.doc)
     : editor.innerHTML;
 }
 
@@ -233,7 +234,7 @@ function persistCurrentWorkspace(html = workspaceHTML(), md, document = workspac
      启动冲突判定用 md 对 md——HTML 与 md 逆向重建的 HTML 出自两条序列化管线，
      结构性差异是常态，按 HTML 比会在内容一致时误报"两个版本" */
   let mdCur = md;
-  if(mdCur == null){ try{ mdCur = window.__alongsidePM?.docToMarkdown?.() ?? null; }catch(e){ mdCur = null; } }
+  if(mdCur == null){ try{ mdCur = editorAdapter.getPM()?.docToMarkdown?.() ?? null; }catch(e){ mdCur = null; } }
   const envelope = {
     schema:3, noteUid:state.noteUid, id:state.noteId, session:state.session,pageId:state.pageId,pages:state.pageList,bookTitle:state.bookTitle,
     bookshelfUid:state.bookshelfUid,noteIcon:state.noteIcon,bookshelfTitle:state.bookshelfTitle,
@@ -319,8 +320,8 @@ function loadNote(){
 
 function noteParas(){
   // PM doc 段落（title 除外），返回包装对象保持旧调用方兼容
-  if(window.pmView){
-    return [...window.pmView.state.doc.content.content]
+  if(editorAdapter.getView()){
+    return [...editorAdapter.getView().state.doc.content.content]
       .filter(n => n.type.name !== "title")
       .map(n => ({ textContent: n.textContent }));
   }
@@ -333,11 +334,11 @@ function noteParas(){
 /* ---------- 「在看」状态：气泡知道自己看着什么 ---------- */
 function updateWatch(){
   deriveNoteName();
-  const chars = window.pmView
-    ? window.pmView.state.doc.textContent.replace(/\s/g,"").length
+  const chars = editorAdapter.getView()
+    ? editorAdapter.getView().state.doc.textContent.replace(/\s/g,"").length
     : editor.textContent.replace(/\s/g,"").length;
-  const paras = window.pmView
-    ? window.pmView.state.doc.childCount - 1   // 减 title
+  const paras = editorAdapter.getView()
+    ? editorAdapter.getView().state.doc.childCount - 1   // 减 title
     : noteParas().length;
   bWatch.textContent = "陪你写 · " + NOTE_NAME + " · " + chars + " 字 " + paras + " 段";
   // 反链面板节流刷新：[[ ]] 增删、笔记标题变化都会影响
@@ -358,7 +359,7 @@ async function undoWorkspaceChange(){
   if(!ok){ showToast(t("撤销失败，工作区未变化")); return; }
   // 丢弃 PM history：否则栈里残留与回滚后文档无关的旧条目，
   // 后续 Ctrl+Z 会空吞一步甚至穿越到启动种子状态
-  if(window.__alongsidePM?.resetHistory) window.__alongsidePM.resetHistory(window.pmView);
+  if(editorAdapter.getPM()?.resetHistory) editorAdapter.getPM().resetHistory(editorAdapter.getView());
   saveAll(); updateWatch();
   await toolSaveNote(null, true);   // 立即落库：5s 防抖窗口内刷新会把回滚丢掉（库还是 AI 版）
   showToast(t("已撤销，工作区回到修改前"));
@@ -366,7 +367,7 @@ async function undoWorkspaceChange(){
 
 function noteToMarkdown(){
   // 唯一真相源是 PM doc，直接序列化
-  try{ return window.__alongsidePM.docToMarkdown(window.pmView.state.doc); }
+  try{ return editorAdapter.getPM().docToMarkdown(editorAdapter.getView().state.doc); }
   catch(e){ dlogErr("export", "PM 序列化失败: " + e.message); return "\n"; }
 }
 

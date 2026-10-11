@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 import {apiFetch} from './bridge.js';
 import {$,esc,showToast} from './dom.js';
 import {state} from './state.js';
@@ -41,7 +42,7 @@ async function practice(){
   if(busy)return;busy=true;
   try{
     guide=await request();
-    if(!window.__alongsideBN?.ready()||!state.booted)throw Error('编辑器还在准备，请稍后再试');
+    if(!editorAdapter.getBN()?.ready()||!state.booted)throw Error('编辑器还在准备，请稍后再试');
     if(guide.practice_uid&&guide.step<4){
       const r=await apiFetch('/api/notes/get',{method:'POST',body:JSON.stringify({note_uid:guide.practice_uid})});
       if(r.ok){closeDialogs();renderStep();return;}
@@ -56,7 +57,7 @@ async function practice(){
     /* 创建已生效（工作区已切换），落账失败重试一次，降低部分失败后下次点击重复建练习笔记的窗口 */
     try{ await save({welcomed:true,practice_uid:practiceUid,step:0}); }
     catch{ await new Promise(r=>setTimeout(r,800)); await save({welcomed:true,practice_uid:practiceUid,step:0}); }
-    closeDialogs();renderStep();if(state.noteUid===practiceUid)window.__alongsidePM?.pmFocusTrailing?.();
+    closeDialogs();renderStep();if(state.noteUid===practiceUid)editorAdapter.getPM()?.pmFocusTrailing?.();
   }catch(e){showToast(e.message);}finally{busy=false;}
 }
 function action(name){
@@ -71,7 +72,7 @@ function action(name){
   $('#'+ids[name])?.click();
 }
 async function initialize(){
-  if(ready||!state.booted||!window.__alongsideBN?.ready())return;ready=true;
+  if(ready||!state.booted||!editorAdapter.getBN()?.ready())return;ready=true;
   try{
     /* 优先新鲜请求：bindGuide 时刻的 initialRequest 在长 boot 期间可能已过期，
        直接采用会用旧 step/welcomed 覆盖服务端新状态；新鲜请求失败才退回快照。 */
@@ -104,7 +105,7 @@ export function bindGuide(){
   $('[data-close="helpDialog"]').onclick=()=>$('#helpDialog').close();
   $('#showIntro').onclick=openWelcome;
   $('#helpPractice').onclick=practice;$('#welcomePractice').onclick=practice;
-  const dismiss=async()=>{try{await save({welcomed:true});}catch{showToast('欢迎页偏好尚未同步，下次连接后可再试。');}$('#welcomeDialog').close();window.pmView?.focus();};
+  const dismiss=async()=>{try{await save({welcomed:true});}catch{showToast('欢迎页偏好尚未同步，下次连接后可再试。');}$('#welcomeDialog').close();editorAdapter.getView()?.focus();};
   $('#welcomeWrite').onclick=dismiss;
   $('#welcomeDialog').addEventListener('cancel',e=>{e.preventDefault();dismiss();});
   $('#practiceHide').onclick=()=>{$('#practiceGuide').hidden=true;showToast('已收起练习，可从设置 → 使用指南继续。');};

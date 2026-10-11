@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 // notes: host-page module. See docs/host-modules.md for ownership and startup.
 import { refreshBacklinks } from './backlinks.js';
 import { apiFetch } from './bridge.js';
@@ -146,7 +147,7 @@ async function toolNewNote(title,options={}){
   if(state.generating && !options.agent) abortGeneration("工作区已切换，停止旧上下文回复");
   title = cleanTitle(title) || "未命名笔记";
   if(!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT){
-    const curTitle = window.pmView ? window.__alongsidePM.getTitleText(window.pmView) : "";
+    const curTitle = editorAdapter.getView() ? editorAdapter.getPM().getTitleText(editorAdapter.getView()) : "";
     if(!curTitle || !curTitle.trim()) setDraftName(t("未命名草稿") + " " + new Date().toLocaleString(locale(), { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }));
   }
   clearTimeout(dbSaveTimer);
@@ -214,9 +215,9 @@ async function toolNewNote(title,options={}){
   }
   document.dispatchEvent(new Event('alongside:bookshelf-changed'));
   /* 光标落尾：BN 内核走 island 的 PM view 等价操作（契约 v4 pmMoveCursorToEnd
-     恒存在；旧回退引用 __alongsidePM.TextSelection——island 从未导出，恒 null——
+     恒存在；旧回退引用 editorAdapter.getPM().TextSelection——island 从未导出，恒 null——
      是不可达死路径，交接单 P3 清理删除） */
-  window.__alongsidePM.pmMoveCursorToEnd();
+  editorAdapter.getPM().pmMoveCursorToEnd();
   return "新笔记《" + title + "》已创建（note_uid=" + state.noteUid + "），当前可见工作区与后续上下文已同步切换。";
 }
 

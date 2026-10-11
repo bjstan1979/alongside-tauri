@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 import {commandTool} from './commands.js';
 import timeContext from '../../alongside-history.js';
 import {skillTool} from './skills.js';
@@ -73,14 +74,14 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       // PM 模式：标题一等公民，直接改 title 节点
-      if(window.pmView){
-        const { getTitleText, setTitleText } = window.__alongsidePM;
+      if(editorAdapter.getView()){
+        const { getTitleText, setTitleText } = editorAdapter.getPM();
         if(args.title == null || typeof args.title !== "string" || !args.title.trim())
           return { ok:false, tool:"set_title", error:"title 参数必须是含文字的字符串" };
         try{
           /* 提案守卫仍在时标题块不在允许集：更新会被静默拒绝并谎报成功，先转正解除 */
           if(activeProposal) await confirmProposal("applied_by_new");
-          const newTitle = await withToolMutation(() => setTitleText(window.pmView, args.title));
+          const newTitle = await withToolMutation(() => setTitleText(editorAdapter.getView(), args.title));
           updateWatch(); saveAll();
           return { ok:true, tool:"set_title", summary: "标题已改为「" + newTitle + "」。当前标题就是「" + newTitle + "」。" };
         }catch(e){ return { ok:false, tool:"set_title", error: e.message }; }
@@ -117,7 +118,7 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       // PM 事务：11 种 op 原子应用，同步镜像，返回操作后状态
-      if(window.pmView){
+      if(editorAdapter.getView()){
         if(!Array.isArray(args.operations) || !args.operations.length)
           return { ok:false, tool:"edit_workspace", error:"operations 必须是非空数组，每项是一个操作对象" };
         // The old proposal's edit guard is still live. Record and retire it
@@ -125,13 +126,13 @@ const TOOL_REGISTRY = {
         if(activeProposal) await confirmProposal("applied_by_new");
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
         /* 操作前记录定位块的旧邻居 id，操作后据此精确圈出受影响的新块（BN 原生块 id） */
-        const preTop = window.__alongsideBN.getDocument();
+        const preTop = editorAdapter.getBN().getDocument();
         const preIdxById = new Map();
         preTop.forEach((b, i) => { if(b.id) preIdxById.set(b.id, i); });
         const preInfo = id => {
           const i = preIdxById.get(String(id));
           if(i == null) return null;
-          return { index:i, nextId: preTop[i+1]?.id || null, oldText: window.__alongsideBN.blockToMarkdown(preTop[i]).slice(0, 60) };
+          return { index:i, nextId: preTop[i+1]?.id || null, oldText: editorAdapter.getBN().blockToMarkdown(preTop[i]).slice(0, 60) };
         };
         const opsInfo = args.operations.map(o => ({
           op: String(o.op || ""),
@@ -141,7 +142,7 @@ const TOOL_REGISTRY = {
         }));
         const preFirstBodyId = preTop[1]?.id || null;
         const preLastId = preTop[preTop.length - 1]?.id || null;
-        const errMsg = await withToolMutation(() => window.__alongsidePM.applyWorkspaceOps(window.pmView, args.operations));
+        const errMsg = await withToolMutation(() => editorAdapter.getPM().applyWorkspaceOps(editorAdapter.getView(), args.operations));
         if(errMsg === null){
           rememberWorkspaceSnapshot(snapshotBefore);   // 撤销按钮可用：回到 AI 修改前
           /* 审阅模式（默认开）：这次修改以"提案"形态待确认——工作区已呈现改后样子，
@@ -161,7 +162,7 @@ const TOOL_REGISTRY = {
           showToast(args.reply || "已修改");
           /* 回显用与系统提示快照同一套 blockMD 渲染（art 组件展开真实结构，
              而非 atom 节点的空 textContent），agent 对账的工作区与用户屏幕一致 */
-          const afterTop = window.__alongsideBN.getDocument();
+          const afterTop = editorAdapter.getBN().getDocument();
           const afterIdxById = new Map();
           afterTop.forEach((b, i) => { if(b.id) afterIdxById.set(b.id, i); });
           const renderFrom = (startIdx, stopIds, max = 8) => {
@@ -169,7 +170,7 @@ const TOOL_REGISTRY = {
             for(let i = Math.max(1, startIdx); i < afterTop.length && seg.length < max; i++){
               const id = afterTop[i].id || "";
               if(i > Math.max(1, startIdx) && stopIds.has(id)) break;
-              seg.push(`[${id}] ` + window.__alongsideBN.blockToMarkdown(afterTop[i]).slice(0, 120).replace(/\n/g, " ⏎ "));
+              seg.push(`[${id}] ` + editorAdapter.getBN().blockToMarkdown(afterTop[i]).slice(0, 120).replace(/\n/g, " ⏎ "));
             }
             return seg;
           };
@@ -197,7 +198,7 @@ const TOOL_REGISTRY = {
           const seen = new Set();
           const afterParts = parts.filter(p => { if(seen.has(p)) return false; seen.add(p); return true; }).slice(0, 16);
           /* 落点身份：结果里声明本次实际作用于哪本笔记哪一页，模型无需回着历史上下文猜。 */
-          const noteTitle = window.__alongsidePM?.getTitleText?.(window.pmView) || "（未命名）";
+          const noteTitle = editorAdapter.getPM()?.getTitleText?.(editorAdapter.getView()) || "（未命名）";
           const pageIdx = state.pageList.findIndex(p => p.page_id === state.pageId) + 1;
           const identity = "本次已作用于当前可见笔记《" + noteTitle + "》（note_uid=" + state.noteUid +
             "；第 " + (pageIdx || "?") + "/" + state.pageList.length + " 页 " + state.pageId + "）";
@@ -438,7 +439,7 @@ const TOOL_REGISTRY = {
       },
     },
     async run(args){
-      if(!window.pmView) return { ok:false, tool:"insert_audio", error:"编辑器未初始化" };
+      if(!editorAdapter.getView()) return { ok:false, tool:"insert_audio", error:"编辑器未初始化" };
       /* OCR：不设 activeProposal 入口早退——与 insert_image 同语义：审阅模式下
          同批 edit_workspace → insert_audio 先转正旧提案再继续，而不是报错中断。 */
       const scope=workspaceScope.capture({document:false}),who=bridgeToken();
@@ -467,19 +468,19 @@ const TOOL_REGISTRY = {
            报成功——用户却看不到内容（2026-10-01 第31页插图丢失事故）。 */
         if(proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
-        const preTop = window.__alongsideBN.getDocument();
+        const preTop = editorAdapter.getBN().getDocument();
         let inserted=null;
         await withToolMutation(async()=>{
           let ref=null,pos='after';
           if(args.anchor_text){
-            const calc=window.__alongsidePM.pmCalcImageAnchor(null,String(args.anchor_text).slice(0,24));
+            const calc=editorAdapter.getPM().pmCalcImageAnchor(null,String(args.anchor_text).slice(0,24));
             if(!calc.ok) throw new Error(calc.error||'找不到锚点或定位段落');
-            ref=window.__alongsideBN.getBlock(calc.blockId);
+            ref=editorAdapter.getBN().getBlock(calc.blockId);
             if(!ref) throw new Error('锚点块已被删除');
           }else{
-            const doc=window.__alongsideBN.getDocument(); ref=doc[doc.length-1];
+            const doc=editorAdapter.getBN().getDocument(); ref=doc[doc.length-1];
           }
-          inserted=window.__alongsideBN.insertBlocks([{type:'audio',props:{url,name:args.caption||'',caption:args.caption||'',showPreview:true}}],ref,pos);
+          inserted=editorAdapter.getBN().insertBlocks([{type:'audio',props:{url,name:args.caption||'',caption:args.caption||'',showPreview:true}}],ref,pos);
         });
         if(!inserted) return { ok:false, tool:"insert_audio", error:"语音块未能插入" };
         rememberWorkspaceSnapshot(snapshotBefore);
@@ -643,12 +644,12 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       // BN 内核：image 块按锚点/定位段落插入（尊重锚点1/2位置）
-      if(window.pmView){
+      if(editorAdapter.getView()){
         const scope=workspaceScope.capture(),signal=state.generationAbort?.signal;
         const prompt = args.prompt || "插画";
         const anchorPos = args.anchor_text === "锚点1" || args.anchor_text === "锚点 1" ? 1
           : args.anchor_text === "锚点2" || args.anchor_text === "锚点 2" ? 2 : null;
-        const calc = window.__alongsidePM.pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
+        const calc = editorAdapter.getPM().pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
         if(!calc.ok) return { ok:false, tool:"insert_image", error: calc.error || "找不到锚点或定位段落" };
         try{
           const dataUrl = await generateImageAtBridge(prompt,{signal,aspectRatio:args.aspect_ratio||'1:1'});
@@ -665,7 +666,7 @@ const TOOL_REGISTRY = {
           signal?.throwIfAborted();
           if(!scope.current())return {ok:false,tool:'insert_image',error:'工作区已切换，图片未插入。'};
           /* BN 内核：按块 id 在锚点块之后插入 image 块（insertBlocks 挂在 __alongsideBN 协议面上） */
-          const ref = window.__alongsideBN.getBlock(calc.blockId);
+          const ref = editorAdapter.getBN().getBlock(calc.blockId);
           if(!ref) return { ok:false, tool:"insert_image", error: "锚点块已被删除" };
           /* 审阅模式下旧提案的编辑守卫仍在：不先转正解除，插入 image 块的
              transaction 会被守卫静默拒绝（BN insertBlocks 不抛错），工具照样
@@ -675,14 +676,14 @@ const TOOL_REGISTRY = {
              模型重排/重试时可能对同一图重复调用（或手工 markdown 搬运后双引），
              工具端把关：返回已存在位置，模型可直接对齐说明文字。 */
           {
-            const docNow = window.__alongsideBN.getDocument();
+            const docNow = editorAdapter.getBN().getDocument();
             const dup = docNow.find(b => b.type === "image" && b.props?.url === imgSrc);
             if(dup) return { ok:true, tool:"insert_image", summary:"这张图片已在工作区（未重复插入）；如需调整位置或说明，请用 edit_workspace 操作现有块。", existing_block_id: dup.id };
           }
           const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
-          const preTop = window.__alongsideBN.getDocument();
+          const preTop = editorAdapter.getBN().getDocument();
           // The generation prompt is model input, not a user-facing image caption.
-          await withToolMutation(() => window.__alongsideBN.insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
+          await withToolMutation(() => editorAdapter.getBN().insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
           rememberWorkspaceSnapshot(snapshotBefore);
           /* 审阅模式：与 edit_workspace 同一提案流——用户应用才落盘入账 */
           if(proposalModeOn()){

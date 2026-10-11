@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 // formatting: host-page module. See docs/host-modules.md for ownership and startup.
 import { aiRespond } from './chat.js';
 import { $, askInput, showToast } from './dom.js';
@@ -15,7 +16,7 @@ import { saveAll, updateWatch } from './workspace.js';
 import {acquireTaskForeground} from './task-session.js';
 
 async function beautifyNote(){
-  if(!window.pmView){ showToast(t("编辑器还没就绪")); return; }
+  if(!editorAdapter.getView()){ showToast(t("编辑器还没就绪")); return; }
   if(!useRealAPI()){ showToast(t("排版美化需要接入真实模型（右上角设置）")); return; }
   if(state.generating){ showToast(t("先等当前回应结束")); return; }
   const prompt = "请把这篇笔记重排得更好看：不改变原意、不增删观点；拆开过长的段落；三点以上并列的内容整理成表格或清单；结论、提醒、风险放进 [!tip]/[!warn] 提示块；统一标题层级与密度；高亮最多保留一两处最关键的。完成后用一句话说说你动了哪里。";
@@ -37,20 +38,20 @@ async function beautifyNote(){
 function execFmt(cmd){
   if(cmd === "insertUnorderedList" || cmd === "insertOrderedList"){
     const method = cmd === "insertUnorderedList" ? "pmToggleBulletList" : "pmToggleOrderedList";
-    const toggle = window.__alongsidePM?.[method];
-    const err = typeof toggle === "function" ? toggle(window.pmView) : t("编辑器还没就绪");
+    const toggle = editorAdapter.getPM()?.[method];
+    const err = typeof toggle === "function" ? toggle(editorAdapter.getView()) : t("编辑器还没就绪");
     if(err) showToast(err);
     else { saveAll(); updateWatch(); }
     return;
   }
-  if(cmd.startsWith("hl-")){ window.__alongsidePM.pmToggleMark(window.pmView, "highlight", cmd.slice(3)); saveAll(); return; }
-  const err = window.__alongsidePM.pmToggleMark(window.pmView, cmd);   // null=成功，字符串=失败原因
+  if(cmd.startsWith("hl-")){ editorAdapter.getPM().pmToggleMark(editorAdapter.getView(), "highlight", cmd.slice(3)); saveAll(); return; }
+  const err = editorAdapter.getPM().pmToggleMark(editorAdapter.getView(), cmd);   // null=成功，字符串=失败原因
   if(err) showToast(err);
   else saveAll();
 }
 
 function highlightSelection(){
-  window.__alongsidePM.pmToggleMark(window.pmView, "highlight");
+  editorAdapter.getPM().pmToggleMark(editorAdapter.getView(), "highlight");
   saveAll();
 }
 
@@ -59,12 +60,12 @@ function updateFmtBtnState(){
     const cmd = btn.dataset.cmd;
     let active = false;
     // PM 选区检查 mark 激活态（PM 脚本未就绪时直接跳过，selectionchange 可能早于脚本加载）
-    if(!window.pmView || !window.pmView.hasFocus()) { btn.classList.remove("active"); return; }
-    const { from, to, empty } = window.pmView.state.selection;
+    if(!editorAdapter.getView() || !editorAdapter.getView().hasFocus()) { btn.classList.remove("active"); return; }
+    const { from, to, empty } = editorAdapter.getView().state.selection;
     if(empty){ btn.classList.remove("active"); return; }
     const markName = { bold: "bold", italic: "italic", underline: "underline", highlight: "backgroundColor" }[cmd];
     if(markName){
-      window.pmView.state.doc.nodesBetween(from, to, node => {
+      editorAdapter.getView().state.doc.nodesBetween(from, to, node => {
         if(node.marks && node.marks.some(m => m.type.name === markName)) active = true;
       });
     }
@@ -77,8 +78,8 @@ export function bindFormatting(){
     if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active){
       showToast(t("请先结束当前操作或处理修改提案，再撤销修改"));return;
     }
-    const editor=window.__alongsideBN?._editor;
-    if(!editor || !window.pmView){showToast(t("编辑器还没就绪"));return;}
+    const editor=editorAdapter.getBN()?._editor;
+    if(!editor || !editorAdapter.getView()){showToast(t("编辑器还没就绪"));return;}
     // Use the editor's gated undo stack, including its page/document baseline.
     // The AI snapshot rollback is separate and must not replace recent user edits.
     if(!editor.undo()){showToast(t("没有可撤销的修改"));return;}

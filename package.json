@@ -57,7 +57,7 @@
     "test:reasoning": "node test/regression-reasoning.js",
     "test:chat-markdown": "node test/regression-chat-markdown.js",
     "test:antigravity": "node test/regression-antigravity.js",
-    "test:host": "node test/regression-host-modules.js",
+    "test:host": "node test/regression-host-modules.js && node test/regression-editor-adapter.js",
     "test:references": "node test/regression-references-drag.js && node test/regression-references.js && node test/regression-reader-search.js && node test/regression-reader-images.js",
     "test:integrity": "node test/regression-data-integrity.js",
     "test:persistence": "node test/regression-persistence.js",

@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 import {addTurnControl} from './turn-controls.js';
 import { appendChatNode, compactToolRecord } from './chat-turns.js';
 import { t } from './i18n.js';
@@ -68,12 +69,12 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
     if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal){
       showToast(t("请等回复结束，并先处理正文中的修改提案。")); return;
     }
-    if(!state.booted || !window.__alongsideBN?.prepareNoteAppend){ showToast(t("编辑器尚未就绪，请刷新页面后重试。")); return; }
+    if(!state.booted || !editorAdapter.getBN()?.prepareNoteAppend){ showToast(t("编辑器尚未就绪，请刷新页面后重试。")); return; }
     const scope = workspaceScope.capture(), uid = scope.noteUid;
     busy = true; button.disabled = true; setButton(t("正在加入…"), "ph-hourglass");
     try{
       const source=await message._sourcePromise;
-      const append = await window.__alongsideBN.prepareNoteAppend(body+sourceMarkdown(message._referenceSources));
+      const append = await editorAdapter.getBN().prepareNoteAppend(body+sourceMarkdown(message._referenceSources));
       if(!scope.current() || !message.isConnected)
         throw new Error("笔记或对话已切换，本次未加入");
       if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal)

@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
 import { relayoutPaper } from './layout.js';
 import {$,askConfirm,showToast} from './dom.js';
@@ -29,7 +30,7 @@ export function renderPageNav(){
 export async function turnNotePage(action,pageId,{agent=false}={}){
   if(action!=='create'&&action!=='open')throw new Error('未知翻页操作');
   if(action==='open'&&(typeof pageId!=='string'||!pageId||pageId.length>100))throw new Error('请提供read_page目录中的有效page_id');
-  if(!state.booted||!window.__alongsideBN||!window.pmView)throw new Error('编辑器尚未就绪，请稍后再翻页。');
+  if(!state.booted||!editorAdapter.getBN()||!editorAdapter.getView())throw new Error('编辑器尚未就绪，请稍后再翻页。');
   if(state.turningPage||state.switchingWorkspace||state.restoringRevision)throw new Error('正在切换，请稍后再翻页。');
   if(state.generating&&!agent)throw new Error('请等回复结束，或停止生成后再翻页。');
   if(activeProposal)throw new Error('请先应用或撤销当前修改，再翻页。');
@@ -64,7 +65,7 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
       const compose=ty=>hasBase?base+' translateY('+ty+'px)':(ty?'translateY('+ty+'px)':'none');
       paper?.animate?.([{opacity:.25,transform:compose(12)},{opacity:1,transform:compose(0)}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:180})?.finished?.then(()=>document.dispatchEvent(new Event('alongside:page-settled'))).catch(()=>{});   // 取消场景必有新一轮动画接手派发
     }
-    $('#pmHost').inert=false;window.__alongsidePM?.pmMoveCursorToEnd?.();
+    $('#pmHost').inert=false;editorAdapter.getPM()?.pmMoveCursorToEnd?.();
     /* 只滚 .page 自身、并把文档滚回顶部：scrollIntoView 会级联滚动所有可滚祖先——包括 overflow:hidden 的文档
        （面板由各自 refresh 搬进 .page 末尾，随正文滚动）。级联滚动会把顶栏滚出视口、
        反链区滚入屏内，且用户没有滚动条可滚回，只能刷新。 */
@@ -96,7 +97,7 @@ export async function readNotePage(args={}){
 }
 /* ---- agent 工具：调整附加页顺序 / 删除附加页（结构变更由服务端入账本，agent 归因） ---- */
 const structGuard=()=>{
-  if(!state.booted||!window.__alongsideBN||!window.pmView)throw new Error('编辑器尚未就绪，请稍后再试。');
+  if(!state.booted||!editorAdapter.getBN()||!editorAdapter.getView())throw new Error('编辑器尚未就绪，请稍后再试。');
   if(state.turningPage||state.switchingWorkspace||state.restoringRevision)throw new Error('正在切换，请稍后再试。');
   if(activeProposal)throw new Error('请先应用或撤销当前修改，再调整笔记结构。');
   if(!bridgeAvailable())throw new Error('该操作需要连接桥接服务。');
