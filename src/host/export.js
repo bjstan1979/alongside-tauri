@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 // export: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, askConfirm, showToast } from './dom.js';
 import { t } from './i18n.js';
@@ -62,7 +63,7 @@ function buildPrettyExportHTML(){
     const vars = ["--bg","--paper","--ink","--ink-2","--ink-3","--line","--accent","--accent-soft","--accent-line","--font","--font-serif"]
       .map(n => n + ":" + (bodyStyle.getPropertyValue(n).trim() || v(n))).join(";");
     const theme = document.body.dataset.theme || "auto";
-    const title = NOTE_NAME || __alongsidePM.getTitleText(window.pmView) || "并肩笔记";
+    const title = NOTE_NAME || editorAdapter.getPM().getTitleText(editorAdapter.getView()) || "并肩笔记";
     const css = `:root{${vars}}
       body{ background:var(--bg); color:var(--ink); font-family:var(--font); margin:0; padding:48px 20px 80px; }
       main{ max-width:720px; margin:0 auto; line-height:1.9; font-size:15.5px; }
@@ -99,7 +100,7 @@ function buildPrettyExportHTML(){
       pre.alongside-mermaid{ font-family:ui-monospace,Consolas,monospace; font-size:12.5px; line-height:1.6; background:color-mix(in srgb, var(--ink) 5%, var(--paper)); border:1px solid var(--line); border-radius:10px; padding:12px 16px; white-space:pre-wrap; }
       footer{ margin-top:56px; text-align:center; color:var(--ink-3); font-size:12px; }`;
     /* BN 内核：docToHTML 首块 heading 导出为 <h1>——替换为 .note-title 保持导出样式（含行内格式） */
-    const rawContent = __alongsidePM.docToHTML(window.pmView.state.doc);
+    const rawContent = editorAdapter.getPM().docToHTML(editorAdapter.getView().state.doc);
     /* Mermaid 块：用编辑器里已渲染的真实 SVG 内联替换源码 pre（导出文件无需 mermaid 库）。
        DOM 中 .bn-diagram-block/.bn-mindmap-block 的文档序与导出 HTML 中 alongside-mermaid pre 顺序一一对应；
        尚未渲染出 SVG 的（如 mindmap 大纲块）退化为样式化源码块。 */
@@ -113,7 +114,7 @@ function buildPrettyExportHTML(){
         ? '<figure class="mermaid-fig">' + svg.cloneNode(true).outerHTML + "</figure>"
         : m;
     });
-    const hasTitle = __alongsidePM.getTitleText(window.pmView);
+    const hasTitle = editorAdapter.getPM().getTitleText(editorAdapter.getView());
     const content = hasTitle ? richContent.replace(/<h1([^>]*)>/, '<p class="note-title"$1>').replace(/<\/h1>/, "</p>") : richContent;
     /* 仅当文档标题为空时补 NOTE_NAME 兜底 */
     const head = hasTitle ? "" : '<p class="note-title">' + escT(title) + "</p>";

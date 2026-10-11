@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 // selection: host-page module. See docs/host-modules.md for ownership and startup.
 import { fitPlaceholderHeight, toggleBubble } from './bubble.js';
 import { send } from './chat.js';
@@ -11,8 +12,8 @@ import { inWorkspace } from './workspace.js';
 function findParaByQuote(q){
   if(!q) return null;
   // PM：直接高亮并滚动到匹配块；PM 未就绪/加载失败时降级为不跳转，不能抛错打断调用方
-  if(!window.__alongsidePM || !window.pmView) return null;
-  const hit = window.__alongsidePM.pmFlashByQuote(window.pmView, q);
+  if(!editorAdapter.getPM() || !editorAdapter.getView()) return null;
+  const hit = editorAdapter.getPM().pmFlashByQuote(editorAdapter.getView(), q);
   return hit ? { textContent: q, scrollIntoView: ()=>{}, classList: { add(){}, remove(){} } } : null;
 }
 
@@ -66,7 +67,7 @@ function dragAutoScrollUpdate(e){
 /* 拖选状态追踪绑在 PM 视图上（旧 editor 无交互）；幂等且守卫：PM 未就绪/重建时不能炸，也不能叠绑监听 */
 let dragSelectBound = null;
 function bindDragSelecting(){
-  const dom = window.pmView?.dom;
+  const dom = editorAdapter.getView()?.dom;
   if(!dom || dom === dragSelectBound) return;
   dragSelectBound = dom;
   dom.addEventListener("mousedown", ()=>{ state.dragSelecting = true; });
@@ -145,10 +146,10 @@ function discussSelection(unclear){
 let menuSelection = null;
 function captureDesktopSelection(x, y){
   menuSelection = null;
-  const view = window.pmView;
+  const view = editorAdapter.getView();
   if(!view || !inWorkspace(document.elementFromPoint(x,y))) return null;
   const {from,to,empty} = view.state.selection;
-  const text = window.__alongsidePM.pmSelectionText(view).trim();
+  const text = editorAdapter.getPM().pmSelectionText(view).trim();
   if(empty || text.length < 2 || text.length > 2000) return null;
   const token = createClientId();
   menuSelection = {token,view,from,to,text,noteUid:state.noteUid,scope:workspaceScope.capture({revision:true})};
@@ -158,10 +159,10 @@ function runDesktopSelection(token, action){
   const snapshot = menuSelection;
   menuSelection = null;
   if(!snapshot || snapshot.token !== token || !['chat','unclear'].includes(action))return;
-  const view=window.pmView;
+  const view=editorAdapter.getView();
   if(view!==snapshot.view || !snapshot.scope.current() || state.noteUid!==snapshot.noteUid ||
     view.state.selection.from!==snapshot.from || view.state.selection.to!==snapshot.to ||
-    window.__alongsidePM.pmSelectionText(view).trim()!==snapshot.text){
+    editorAdapter.getPM().pmSelectionText(view).trim()!==snapshot.text){
     showToast(t('选区已变化，请重新选择。'));return;
   }
   selRange=snapshot.text;selNoteUid=snapshot.noteUid;
@@ -180,18 +181,18 @@ export function bindSelection(){
     document._selT = setTimeout(()=>{
       const sel = getSelection();
       // PM 模式：选区来自 ProseMirror
-      if(window.pmView && window.pmView.hasFocus()){
-        const PM = window.__alongsidePM;
-        const text = PM.pmSelectionText(window.pmView).trim();
-        const { from, to, empty } = window.pmView.state.selection;
+      if(editorAdapter.getView() && editorAdapter.getView().hasFocus()){
+        const PM = editorAdapter.getPM();
+        const text = PM.pmSelectionText(editorAdapter.getView()).trim();
+        const { from, to, empty } = editorAdapter.getView().state.selection;
         if(empty || text.length < 2 || text.length > 2000){
           selBtn.style.display = "none";
           return;
         }
         selRange = text;
         selNoteUid = state.noteUid;
-        const coords = window.pmView.coordsAtPos(from);
-        placeSelectionActions({...coords, bottom:window.pmView.coordsAtPos(to).bottom});
+        const coords = editorAdapter.getView().coordsAtPos(from);
+        placeSelectionActions({...coords, bottom:editorAdapter.getView().coordsAtPos(to).bottom});
         return;
       }
       if(!sel.rangeCount){ selBtn.style.display = "none"; return; }
@@ -245,7 +246,7 @@ export function bindSelection(){
     if(selBtn.style.display==='none')return;
     if(performance.now()-selPlacedAt>=350){hideActions();return;}
     // Grace protects late selection scrolling, not stale screen coordinates.
-    const placedAt=selPlacedAt, view=window.pmView;
+    const placedAt=selPlacedAt, view=editorAdapter.getView();
     let rect;
     if(view?.hasFocus()&&!view.state.selection.empty){
       const {from,to}=view.state.selection;
@@ -265,8 +266,8 @@ export function bindSelection(){
   selBtn.addEventListener("click", e=>{
     // A visible action can outlive its 120ms debounced candidate. Explicit
     // discussion must use the selection at click time, not the previous one.
-    if(window.pmView?.hasFocus() && !window.pmView.state.selection.empty){
-      const current=window.__alongsidePM.pmSelectionText(window.pmView).trim();
+    if(editorAdapter.getView()?.hasFocus() && !editorAdapter.getView().state.selection.empty){
+      const current=editorAdapter.getPM().pmSelectionText(editorAdapter.getView()).trim();
       if(current.length>=2 && current.length<=2000){selRange=current;selNoteUid=state.noteUid;}
       else return;
     }

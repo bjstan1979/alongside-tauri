@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 import {preference} from './preferences.js';
 // proposals: host-page module. See docs/host-modules.md for ownership and startup.
 import { el, showToast } from './dom.js';
@@ -19,7 +20,7 @@ function proposalModeOn(){ return preference("review"); }
 const BLOCK_TYPE_LABEL = { table: "表格", image: "图片", heading: "标题", paragraph: "段落", bulletListItem: "列表",
   numberedListItem: "有序列表", checkListItem: "清单", quote: "引用", codeBlock: "代码", diagram: "图表", mindmap: "导图" };
 
-function blocksSignature(doc = window.__alongsideBN.getDocument(), includeRaw = false){
+function blocksSignature(doc = editorAdapter.getBN().getDocument(), includeRaw = false){
   const inlineText = c => Array.isArray(c) ? c.map(x => x.text ?? inlineText(x.content)).join("") : "";
   const textOf = b => {
     const c = b.content;
@@ -126,13 +127,13 @@ function enforceProposalGuard(tr){
     if(!p) return;
     const allowed = window.__alongsideEditGuard && window.__alongsideEditGuard.allowedIds;
     if(!allowed) return;
-    const doc = window.__alongsideBN.getDocument();
+    const doc = editorAdapter.getBN().getDocument();
     for(const b of doc){
       if(allowed.has(b.id)) continue;
       const before = p.beforeSig.find(x => x.id === b.id);
       if(before?.raw && before.signature !== JSON.stringify(b)){
-        const blk = window.__alongsideBN._editor.document.find(x => x.id === b.id);
-        if(blk) window.__alongsideBN._editor.updateBlock(blk, before.raw);
+        const blk = editorAdapter.getBN()._editor.document.find(x => x.id === b.id);
+        if(blk) editorAdapter.getBN()._editor.updateBlock(blk, before.raw);
       }
     }
   }catch(e){}
@@ -239,11 +240,11 @@ function withGuardSuspended(p, fn){
   }
 }
 async function revertEntry(p, kind, entry){
-  const ed = window.__alongsideBN?._editor;
+  const ed = editorAdapter.getBN()?._editor;
   if(!ed) return false;
   const before = p.beforeSig.find(x => x.id === entry.id);
   if(kind === "增"){
-    const ok = withGuardSuspended(p, () => { try{ return window.__alongsideBN.deleteBlock(entry.id); }catch(e){ return false; } });
+    const ok = withGuardSuspended(p, () => { try{ return editorAdapter.getBN().deleteBlock(entry.id); }catch(e){ return false; } });
     if(ok && p.allowedIds) p.allowedIds.delete(entry.id);
     return ok;
   }
@@ -256,20 +257,20 @@ async function revertEntry(p, kind, entry){
   /* 删：按提案前的左右邻居把原文插回；两个邻居都没了就接到文末 */
   const raw = before?.raw;
   if(!raw) return false;
-  const doc = window.__alongsideBN.getDocument();
+  const doc = editorAdapter.getBN().getDocument();
   const idx = p.beforeSig.findIndex(x => x.id === entry.id);
   let inserted = null;
   const ok = withGuardSuspended(p, () => {
     try{
       for(let i = idx - 1; i >= 0 && !inserted; i--){
         const ref = doc.find(b => b.id === p.beforeSig[i].id);
-        if(ref) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "after");
+        if(ref) inserted = editorAdapter.getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "after");
       }
       for(let i = idx + 1; i < p.beforeSig.length && !inserted; i++){
         const ref = doc.find(b => b.id === p.beforeSig[i].id);
-        if(ref) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "before");
+        if(ref) inserted = editorAdapter.getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "before");
       }
-      if(!inserted) inserted = window.__alongsideBN.insertBlocks([JSON.parse(JSON.stringify(raw))], doc[doc.length - 1], "after");
+      if(!inserted) inserted = editorAdapter.getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], doc[doc.length - 1], "after");
     }catch(e){ inserted = null; }
     return !!inserted;
   });

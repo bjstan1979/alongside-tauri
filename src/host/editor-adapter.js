@@ -1,0 +1,38 @@
+/* Unified host-side editor access. Keep editor globals confined to this compatibility seam. */
+function pm(){ return typeof window !== 'undefined' ? window.__alongsidePM : null; }
+function bn(){ return typeof window !== 'undefined' ? window.__alongsideBN : null; }
+
+export function getPM(){ return pm(); }
+export function getBN(){ return bn(); }
+export function getView(){ return typeof window !== 'undefined' ? window.pmView : null; }
+export function setView(view){ if(typeof window !== 'undefined') window.pmView = view; return view; }
+export function ready(){ return !!(bn()?.ready?.() && getView() && pm()); }
+export function contractVersion(){ return pm()?.contractVersion; }
+export function getDocument(){ return bn()?.getDocument?.() || []; }
+export function getTitle(){ return pm()?.getTitleText?.(getView()) || ''; }
+export const getTitleText = getTitle;
+export function docToHTML(value = getView()?.state?.doc){ return pm()?.docToHTML?.(value); }
+export function docToMarkdown(value = getView()){ return pm()?.docToMarkdown?.(value); }
+export function replaceDocument(document){ return pm()?.setDocument?.(document) ?? false; }
+export function setEditorHTML(html){ return pm()?.setEditorHTML?.(html) ?? false; }
+export function settle(){ return pm()?.settle?.() || Promise.resolve(false); }
+export function focus(){ getView()?.focus?.(); }
+export function undo(){ return pm()?.undo?.(getView()) ?? false; }
+export function resetHistory(){ return pm()?.resetHistory?.(getView()) ?? false; }
+export function captureSelection(x, y){ return pm()?.pmCaptureLinkSelection?.(x, y); }
+export function flashByQuote(quote){ return pm()?.pmFlashByQuote?.(getView(), quote); }
+export function setFocus(on){ return pm()?.pmSetFocus?.(getView(), on); }
+export function moveCursorToEnd(){ return pm()?.pmMoveCursorToEnd?.(); }
+export function focusTrailing(){ return pm()?.pmFocusTrailing?.(); }
+export function setWorkspaceLocked(locked, hint){ return pm()?.setWorkspaceLocked?.(locked, hint); }
+export function isWorkspaceLocked(){ return !!pm()?.isWorkspaceLocked?.(); }
+export function supports(name){ return !!pm()?.supports?.(name); }
+export function setTitleText(text){ return pm()?.setTitleText?.(getView(), text); }
+export function getEditor(){ return pm()?.editor || null; }
+
+export default {
+  ready, contractVersion, getPM, getBN, getView, setView, getDocument, getTitle, getTitleText, docToHTML,
+  docToMarkdown, replaceDocument, setEditorHTML, settle, focus, undo, resetHistory,
+  captureSelection, flashByQuote, setFocus, moveCursorToEnd, focusTrailing,
+  setWorkspaceLocked, isWorkspaceLocked, supports, setTitleText, getEditor,
+};

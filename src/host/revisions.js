@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 // revisions: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
 import { dlogErr } from './logging.js';
@@ -20,7 +21,7 @@ function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUi
   /* 调用时就冻结正文；不能等网络队列轮到本项时再读 PM，否则切笔记会串账。 */
   let md;
   try{
-    md = contentMd == null ? window.__alongsidePM?.docToMarkdown?.(window.pmView) : String(contentMd);
+    md = contentMd == null ? editorAdapter.getPM()?.docToMarkdown?.(editorAdapter.getView()) : String(contentMd);
   }catch(e){ dlogErr("revisions", "修订快照失败: " + (e && e.message || e)); return Promise.resolve(null); }
   if(typeof md !== "string"){
     dlogErr("revisions", "修订快照失败: 编辑器尚未就绪");
@@ -129,7 +130,7 @@ function onPossibleUserEdit(snapshot){
   /* 提案预览期的编辑属于"未定稿"：不单独入 user 修订，随提案应用/撤销一并处置 */
   if(!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
   const current = snapshot?.noteUid===state.noteUid && snapshot?.pageId===state.pageId && snapshot?.session===state.session && typeof snapshot.md==='string' ? snapshot : null;
-  const content_md = current ? current.md : window.__alongsidePM.docToMarkdown(window.pmView);
+  const content_md = current ? current.md : editorAdapter.getPM().docToMarkdown(editorAdapter.getView());
   if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.page_id !== state.pageId || userEditCtx.session !== state.session))
     flushPendingUserRevision();
   userEditCtx = { note_uid: state.noteUid,page_id:state.pageId, session: state.session, content_md, document:current ? current.document : workspaceDocument() };

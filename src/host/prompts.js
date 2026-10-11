@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 import core from '../../alongside-core.js';
 import timeContext from '../../alongside-history.js';
 // prompts: host-page module. See docs/host-modules.md for ownership and startup.
@@ -96,8 +97,8 @@ function personaText(){
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */
 /* 工作区权威快照（块 id 索引）：read_workspace 工具与开场白/翻篇内联共用（v2 拉取式） */
 function workspaceSnapshotText(){
-  const PM = window.__alongsidePM;
-  const BN = window.__alongsideBN;
+  const PM = editorAdapter.getPM();
+  const BN = editorAdapter.getBN();
   const bodyBlocks = [];
   const bnDoc = BN.getDocument();
   const bnPlain = b => Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
@@ -128,8 +129,8 @@ function workspaceSnapshotText(){
 
 /* v2 拉取式系统提示：常驻=人格+纪律+身份+微状态；正文全文由 read_workspace 按需提供 */
 function buildSystemPrompt(agreement = state.agreement){
-  const PM = window.__alongsidePM;
-  const title = PM.getTitleText(window.pmView) || "（未命名）";
+  const PM = editorAdapter.getPM();
+  const title = PM.getTitleText(editorAdapter.getView()) || "（未命名）";
   const savedMemory=currentMemory();
   const memory = "\n\n【当前陪伴者的长期记忆；同一书架的笔记和页面共用，不是当前请求】\n更新时 expected_version="+savedMemory.version+"；当前用量 "+(savedMemory.current_length??savedMemory.content.length)+"/16000 字，接近上限先精简再写入\n"+(savedMemory.content.trim()||'（尚未整理长期记忆，可按需回看来路。）');
   if(!state.noteUid) state.noteUid = createNoteUid();
@@ -164,7 +165,7 @@ function buildSystemPrompt(agreement = state.agreement){
   /* 微状态新鲜度信号：修订号 N 与 agent 上次读取号 M（触发"该不该拉"的判断） */
   const N = state.revisionSeq;
   const M = state.agentReadSeq;
-  const words = (PM.docToMarkdown(window.pmView) || "").replace(/\s/g, "").length;
+  const words = (PM.docToMarkdown(editorAdapter.getView()) || "").replace(/\s/g, "").length;
   let freshness;
   if(N == null) freshness = "账本未知（桥接不可达时正文以 read_workspace 实读为准）";
   else if(M == null) freshness = "本会话尚未读取过，动文档前必须先 read_workspace";

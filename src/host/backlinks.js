@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 // Page links are ordinary Markdown/BlockNote links with stable fragment destinations.
 import Links from '../../alongside-page-links.js';
 import {apiFetch,bridgeToken} from './bridge.js';
@@ -50,10 +51,10 @@ async function refreshBacklinks(generation){
 }
 function capture(x,y){
   if(busy())return null;
-  const selection=window.__alongsidePM?.pmCaptureLinkSelection(x,y);if(!selection)return null;
-  return {selection,view:window.pmView,doc:window.pmView.state.doc,scope:workspaceScope.capture({revision:true}),who:bridgeToken()};
+  const selection=editorAdapter.getPM()?.pmCaptureLinkSelection(x,y);if(!selection)return null;
+  return {selection,view:editorAdapter.getView(),doc:editorAdapter.getView().state.doc,scope:workspaceScope.capture({revision:true}),who:bridgeToken()};
 }
-function current(s){return s&&s.scope.current()&&s.who===bridgeToken()&&s.view===window.pmView&&s.doc===window.pmView?.state.doc&&!busy();}
+function current(s){return s&&s.scope.current()&&s.who===bridgeToken()&&s.view===editorAdapter.getView()&&s.doc===editorAdapter.getView()?.state.doc&&!busy();}
 async function openPicker(snapshot){
   if(!current(snapshot)){showToast(t('请先在正文的一段文字中放置光标或选中文字，再插入链接。'));return;}
   if(document.querySelector('.page-link-dialog'))return;
@@ -77,7 +78,7 @@ async function openPicker(snapshot){
       await request('/api/notes/get',{note_uid:p.note_uid,page_id:p.page_id});
       if(closed||!current(snapshot))return;
       const value=text.value.trim()||p.title||'未命名页';
-      if(!window.__alongsidePM.pmInsertPageLink(snapshot.selection,pageHref(p.note_uid,p.page_id),value))throw Error('无法在此处插入链接，请重新选择正文位置。');
+      if(!editorAdapter.getPM().pmInsertPageLink(snapshot.selection,pageHref(p.note_uid,p.page_id),value))throw Error('无法在此处插入链接，请重新选择正文位置。');
       finish();
       const saved=await toolSaveNote(null,true);if(!/^已(保存|更新)/.test(saved))showToast('链接已插入，'+saved);else showToast(t('双向链接已插入并保存。'));
       refreshBacklinks();
@@ -110,7 +111,7 @@ function captureMenu(x,y){
   /* 媒体块（image/audio/video/file）：pmCaptureLinkSelection 只认文本块，
      这里单独探测——命中则走块操作菜单（2026-10-01 用户无法对图片做任何操作）。
      文本块照旧走链接菜单快照。 */
-  const media=window.__alongsidePM?.pmCaptureMediaAt?.(x,y);
+  const media=editorAdapter.getPM()?.pmCaptureMediaAt?.(x,y);
   if(media){const token=createClientId();menuSnapshot={token,media};return token;}
   const snapshot=capture(x,y);if(!snapshot)return null;
   const token=createClientId();menuSnapshot={token,snapshot};return token;
@@ -121,12 +122,12 @@ function runMenu(token){const m=menuSnapshot;menuSnapshot=null;if(m?.token===tok
    无效（OCR#16，双路径同病）、原生剪切剪贴板失败仍删块（OCR#17，数据丢失）、
    下移先插后删造成瞬态重复 id（OCR#31）都只在这里修一次。 */
 async function runMediaAction(media,action){
-  const blk=()=>window.__alongsideBN.getBlock(media.blockId);
+  const blk=()=>editorAdapter.getBN().getBlock(media.blockId);
   const b=blk();if(!b)return;
   const labelMap={image:'图片',audio:'语音',video:'视频',file:'文件'};
   const label=t(labelMap[media.blockType]||'媒体');
   const md=b.type==='image'?`![](${b.props.url})`:`[${b.props.name||label}](${b.props.url})`;
-  const doc=window.__alongsideBN.getDocument();
+  const doc=editorAdapter.getBN().getDocument();
   const i=doc.findIndex(x=>x.id===media.blockId);
   const writeClip=async text=>{try{await navigator.clipboard.writeText(text);return true;}catch{return false;}};
   if(action==='copy'){
@@ -136,7 +137,7 @@ async function runMediaAction(media,action){
   if(action==='cut'){
     /* 先写剪贴板再删块（OCR#17）：写失败则块保留并提示 URL，不静默丢内容 */
     const okWrite=await writeClip(md);
-    if(window.__alongsideBN.deleteBlock(media.blockId)){
+    if(editorAdapter.getBN().deleteBlock(media.blockId)){
       updateWatch();saveAll();
       if(!okWrite)showToast(t('块已移除；剪贴板写入失败，URL 已在提示里。')+' '+b.props.url);
     }
@@ -147,8 +148,8 @@ async function runMediaAction(media,action){
     /* 先删后插，插入目标用 'before' 指向前一个块（OCR#16）：i===1 时
        doc[i-1] 即原上方块，'before' 才真的上移——旧写法 'after' doc[i-2] 在
        i===1 时钳位回 doc[0]，等于原地不动。 */
-    if(window.__alongsideBN.deleteBlock(media.blockId)){
-      window.__alongsideBN.insertBlocks([b],doc[i-1],'before');updateWatch();saveAll();
+    if(editorAdapter.getBN().deleteBlock(media.blockId)){
+      editorAdapter.getBN().insertBlocks([b],doc[i-1],'before');updateWatch();saveAll();
     }
     return;
   }
@@ -157,13 +158,13 @@ async function runMediaAction(media,action){
     /* 与上移同序（OCR#31）：先删（校验布尔）再插到原后继之后，避免插入的块
        还带着原 id 与原块瞬态共存、deleteBlock 命中歧义。 */
     const next=doc[i+1];
-    if(window.__alongsideBN.deleteBlock(media.blockId)){
-      window.__alongsideBN.insertBlocks([b],next,'after');updateWatch();saveAll();
+    if(editorAdapter.getBN().deleteBlock(media.blockId)){
+      editorAdapter.getBN().insertBlocks([b],next,'after');updateWatch();saveAll();
     }
     return;
   }
   if(action==='delete'){
-    if(window.__alongsideBN.deleteBlock(media.blockId)){updateWatch();saveAll();}
+    if(editorAdapter.getBN().deleteBlock(media.blockId)){updateWatch();saveAll();}
   }
 }
 /* 媒体块右键菜单：复制（URL/Markdown）、剪切（删块入剪贴板）、上移/下移、删除。
@@ -184,7 +185,7 @@ function mediaMenu(e,token){
   add(t('上移'),()=>runMediaAction(media,'up'));
   add(t('下移'),()=>runMediaAction(media,'down'));
   add(t('删除'),()=>runMediaAction(media,'delete'));
-  menu.onkeydown=ev=>{if(ev.key==='Escape'){dismiss();window.pmView?.focus();}if(['ArrowDown','ArrowUp'].includes(ev.key)){ev.preventDefault();const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[(i+(ev.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
+  menu.onkeydown=ev=>{if(ev.key==='Escape'){dismiss();editorAdapter.getView()?.focus();}if(['ArrowDown','ArrowUp'].includes(ev.key)){ev.preventDefault();const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[(i+(ev.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
   document.body.append(menu);menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-menu.offsetHeight-8))+'px';menu.firstChild.focus();document.addEventListener('pointerdown',outside,true);
 }
 function browserMenu(e,token){
@@ -200,11 +201,11 @@ function browserMenu(e,token){
   add(t('插入双向链接…'),()=>runMenu(token));
   for(const [name,command] of [[t('复制'),'copy'],[t('剪切'),'cut'],[t('粘贴'),'paste'],[t('全选'),'selectAll']])add(name,async()=>{
     if(!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}
-    window.pmView?.focus();
+    editorAdapter.getView()?.focus();
     try{if(document.execCommand(command))return;if(command==='paste'&&navigator.clipboard?.readText){const value=await navigator.clipboard.readText();if(value&&current(snapshot))document.execCommand('insertText',false,value);return;}}catch{}
     showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。'));
   });
-  menu.onkeydown=e=>{if(e.key==='Escape'){dismiss();window.pmView?.focus();}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[(i+(e.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
+  menu.onkeydown=e=>{if(e.key==='Escape'){dismiss();editorAdapter.getView()?.focus();}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);buttons[(i+(e.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
   document.body.append(menu);menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-menu.offsetHeight-8))+'px';menu.firstChild.focus();document.addEventListener('pointerdown',outside,true);
 }
 export function bindBacklinks(){
@@ -214,7 +215,7 @@ export function bindBacklinks(){
      而非 Chromium editFlags——图片是 PM NodeSelection，后者恒灰。 */
   window.__alongsideMediaMenu={
     capture:(x,y)=>{
-      try{const media=window.__alongsidePM?.pmCaptureMediaAt?.(x,y);if(!media)return null;
+      try{const media=editorAdapter.getPM()?.pmCaptureMediaAt?.(x,y);if(!media)return null;
         const token=createClientId();menuSnapshot={token,media};return token;}catch{return null;}
     },
     run:(token,action)=>{

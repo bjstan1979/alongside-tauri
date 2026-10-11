@@ -1,3 +1,4 @@
+import * as editorAdapter from './editor-adapter.js';
 // insights: 本页洞察——大纲（标题跳转）+ 相关段落（跨笔记语义推荐）。
 // 相关段落是显式操作（点「刷新」才查询），不做自动轮询——可靠的显式操作优先。
 import { apiFetch } from './bridge.js';
@@ -39,8 +40,8 @@ function plainText(b){
   return text.trim();
 }
 function outlineRows(){
-  if(!window.__alongsideBN) return [];
-  const doc = window.__alongsideBN.getDocument() || [];
+  if(!editorAdapter.getBN()) return [];
+  const doc = editorAdapter.getBN().getDocument() || [];
   return doc
     .map((b, i) => ({ b, i }))
     .filter(({ b, i }) => b.type === 'heading' && !(i === 0 && doc.length > 1))   // 首块是笔记标题节点，不是大纲条目
@@ -48,8 +49,8 @@ function outlineRows(){
     .filter(r => r.text);
 }
 function textBlocks(){
-  if(!window.__alongsideBN) return [];
-  return (window.__alongsideBN.getDocument() || [])
+  if(!editorAdapter.getBN()) return [];
+  return (editorAdapter.getBN().getDocument() || [])
     .map(b => ({ id: b.id, text: plainText(b) }))
     .filter(r => r.text.length >= 24)
     .sort((a, b) => b.text.length - a.text.length)
@@ -70,7 +71,7 @@ async function scrollToBlock(noteUid, pageId, blockId, quote){
     if(busy()){ showToast(t('请先结束当前操作或处理正文修改提案。')); return; }
     await turnNotePage('open', pageId);
   }
-  if(q && window.__alongsidePM?.pmFlashByQuote?.(window.pmView, q.slice(0, 60))) return;
+  if(q && editorAdapter.getPM()?.pmFlashByQuote?.(editorAdapter.getView(), q.slice(0, 60))) return;
   const safe = String(blockId || '').replace(/["\\]/g, '');
   const find = () => safe && document.querySelector('#pmHost [data-id="' + safe + '"]');
   const end = Date.now() + 3000;
@@ -116,7 +117,7 @@ function saveCollapsedHeadings(ids){
   }catch{}
 }
 function applyCollapsedHeadings(ids){
-  window.__alongsidePM?.pmSetCollapsedHeadings?.(window.pmView, [...ids]);
+  editorAdapter.getPM()?.pmSetCollapsedHeadings?.(editorAdapter.getView(), [...ids]);
 }
 /* BN 重挂发生在翻页身份更新之前，不能在这里按旧 pageId 恢复；页面事件会在 state 更新后恢复正确页。 */
 function renderOutline(box){
@@ -246,7 +247,7 @@ function renderDigestPrepare(host){
 }
 async function generateDigest(host){
   if(digestBusy)return;
-  const doc=window.__alongsideBN?.getDocument?.()||[];
+  const doc=editorAdapter.getBN()?.getDocument?.()||[];
   const md=doc.map(b=>plainText(b)).filter(Boolean).join('\n\n');
   if(md.trim().length<40){showToast(t('这一页还没有足够的正文。'));return;}
   digestBusy=true;
