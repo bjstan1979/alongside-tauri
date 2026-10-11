@@ -2468,6 +2468,22 @@
   });
 
   // src/host/chat-scroll.js
+  function writeBottom() {
+    if (!following) return;
+    const max = Math.max(0, bThread.scrollHeight - bThread.clientHeight);
+    bThread.scrollTop = max;
+    lastTop = bThread.scrollTop;
+    lastMax = Math.max(0, bThread.scrollHeight - bThread.clientHeight);
+  }
+  function scheduleSettle() {
+    if (settleFrame) cancelAnimationFrame(settleFrame);
+    settleFrame = requestAnimationFrame(() => {
+      settleFrame = requestAnimationFrame(() => {
+        settleFrame = 0;
+        writeBottom();
+      });
+    });
+  }
   function track(beforeUpdate = false) {
     const top = bThread.scrollTop;
     const max = bThread.scrollHeight - bThread.clientHeight;
@@ -2527,28 +2543,26 @@
     const max = bThread.scrollHeight - bThread.clientHeight;
     if (max - bThread.scrollTop <= 8 || lastMax - bThread.scrollTop <= 8) following = true;
     if (!following) return;
-    bThread.scrollTop = bThread.scrollHeight;
-    lastTop = bThread.scrollTop;
-    lastMax = bThread.scrollHeight - bThread.clientHeight;
+    writeBottom();
+    scheduleSettle();
   }
   function resumeChatFollow() {
     following = true;
-    bThread.scrollTop = bThread.scrollHeight;
-    lastTop = bThread.scrollTop;
-    lastMax = bThread.scrollHeight - bThread.clientHeight;
+    writeBottom();
+    scheduleSettle();
   }
   function resetChatScroll() {
     following = true;
-    lastTop = bThread.scrollTop;
-    lastMax = bThread.scrollHeight - bThread.clientHeight;
+    writeBottom();
   }
-  var following, lastTop, lastMax, hover, grabbing, startY, startTop, moved, pointerId;
+  var following, lastTop, lastMax, settleFrame, hover, grabbing, startY, startTop, moved, pointerId, resizeObserver;
   var init_chat_scroll = __esm({
     "src/host/chat-scroll.js"() {
       init_dom();
       following = true;
       lastTop = 0;
       lastMax = 0;
+      settleFrame = 0;
       bThread.addEventListener("scroll", () => track(), { passive: true });
       bThread.addEventListener("wheel", (e) => {
         if (e.deltaY < 0) following = false;
@@ -2592,6 +2606,10 @@
       });
       bThread.addEventListener("pointerup", endGrab, { passive: false });
       bThread.addEventListener("pointercancel", endGrab);
+      resizeObserver = new ResizeObserver(() => {
+        if (following) scheduleSettle();
+      });
+      resizeObserver.observe(bThread);
     }
   });
 
@@ -24389,6 +24407,7 @@ ${d.content || ""}` };
             }
           }
           toolUI.finish();
+          followChat();
           finishGenerating();
           return;
         }
@@ -24400,6 +24419,7 @@ ${d.content || ""}` };
           addSourceButtons(m, m._referenceSources);
           offerReplyAppend(m, reply.body);
           m._sourcePromise = logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response", sources: m._referenceSources, reasoning: reply.reasoning } });
+          followChat();
         } else {
           removeMsgRow(m);
         }

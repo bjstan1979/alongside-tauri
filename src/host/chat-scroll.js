@@ -1,6 +1,19 @@
 import { bThread } from './dom.js';
 
-let following=true,lastTop=0,lastMax=0;
+let following=true,lastTop=0,lastMax=0,settleFrame=0;
+function writeBottom(){
+  if(!following)return;
+  const max=Math.max(0,bThread.scrollHeight-bThread.clientHeight);
+  bThread.scrollTop=max;
+  lastTop=bThread.scrollTop;
+  lastMax=Math.max(0,bThread.scrollHeight-bThread.clientHeight);
+}
+function scheduleSettle(){
+  if(settleFrame)cancelAnimationFrame(settleFrame);
+  settleFrame=requestAnimationFrame(()=>{
+    settleFrame=requestAnimationFrame(()=>{settleFrame=0;writeBottom();});
+  });
+}
 function track(beforeUpdate=false){
   const top=bThread.scrollTop;
   const max=bThread.scrollHeight-bThread.clientHeight;
@@ -97,14 +110,16 @@ export function followChat(){
   const max=bThread.scrollHeight-bThread.clientHeight;
   if(max-bThread.scrollTop<=8 || lastMax-bThread.scrollTop<=8)following=true;
   if(!following)return;
-  bThread.scrollTop=bThread.scrollHeight;
-  lastTop=bThread.scrollTop;
-  lastMax=bThread.scrollHeight-bThread.clientHeight;
+  writeBottom();
+  // Markdown, turn folding, timestamps and action buttons can change height in
+  // the same task. Re-apply after two layout frames, not just at append time.
+  scheduleSettle();
 }
 export function resumeChatFollow(){
   following=true;
-  bThread.scrollTop=bThread.scrollHeight;
-  lastTop=bThread.scrollTop;
-  lastMax=bThread.scrollHeight-bThread.clientHeight;
+  writeBottom();
+  scheduleSettle();
 }
-export function resetChatScroll(){following=true;lastTop=bThread.scrollTop;lastMax=bThread.scrollHeight-bThread.clientHeight;}
+export function resetChatScroll(){following=true;writeBottom();}
+const resizeObserver=new ResizeObserver(()=>{if(following)scheduleSettle();});
+resizeObserver.observe(bThread);

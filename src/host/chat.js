@@ -96,6 +96,7 @@ async function aiRespond(userText, quote, options = {}){
           }
         }
         toolUI.finish();
+        followChat();
         finishGenerating();
         return;
       }
@@ -108,6 +109,7 @@ async function aiRespond(userText, quote, options = {}){
         addSourceButtons(m,m._referenceSources);
         offerReplyAppend(m, reply.body);
         m._sourcePromise=logExchange("assistant", { text: reply.body, quote: quote || null, meta: { kind: "response", sources:m._referenceSources,reasoning:reply.reasoning } });
+        followChat();
       } else {
         removeMsgRow(m);
       }
