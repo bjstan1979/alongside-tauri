@@ -5,10 +5,11 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const host = path.join(root, 'src', 'host');
-const migrated = ['workspace','notes','note-pages','selection','word','export','formatting','proposals','appearance','insights','tools','generation','prompts','guide','revisions','backlinks','boot','messages'];
+const migrated = ['workspace','workspace-editor','workspace-draft','workspace-persistence','workspace-controller','notes','note-pages','selection','word','export','formatting','proposals','appearance','insights','tools','generation','prompts','guide','revisions','backlinks','boot','messages'];
 const globalAccess = /window\.(?:__alongsidePM|__alongsideBN|pmView)\b/;
 for (const name of migrated) {
   const file = path.join(host, name + '.js');
+  assert.equal(fs.existsSync(file), true, `${name} module must exist`);
   const source = fs.readFileSync(file, 'utf8');
   assert.match(source, /editor-adapter\.js/, `${name} must use editor-adapter`);
   assert.equal(globalAccess.test(source), false, `${name} directly accesses an editor global`);

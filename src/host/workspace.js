@@ -1,4 +1,8 @@
 import * as editorAdapter from './editor-adapter.js';
+import { createWorkspaceEditor } from './workspace-editor.js';
+import { createWorkspaceDraft } from './workspace-draft.js';
+import { createWorkspacePersistence } from './workspace-persistence.js';
+import { createWorkspaceController } from './workspace-controller.js';
 // workspace: host-page module. See docs/host-modules.md for ownership and startup.
 import { readNoteAgreement, renderAgreementPreview } from './agreement.js';
 import { refreshBacklinks } from './backlinks.js';
@@ -37,7 +41,9 @@ function deriveNoteName(){
   return state.bookTitle||NOTE_NAME;
 }
 
-function currentPageTitle(){return editorAdapter.getPM()?.getTitleText(editorAdapter.getView())?.trim()||NOTE_NAME_DEFAULT;}
+const workspaceEditor = createWorkspaceEditor({ adapter:editorAdapter, core:AlongsideCore });
+const workspaceDraft = createWorkspaceDraft({ adapter:editorAdapter, getSeed:() => editorSeed });
+function currentPageTitle(){return workspaceEditor.currentPageTitle(NOTE_NAME_DEFAULT);}
 export function acceptPageIdentity(note){
   state.pageId=note.page_id||'page-1';state.pageList=note.pages||[{page_id:'page-1',position:1,title:note.title}];state.bookTitle=note.note_title||note.title||'';
   state.bookshelfUid=note.bookshelf_uid||'';state.noteIcon=note.icon||'notebook';state.bookshelfTitle=note.bookshelf_title||note.bookshelf_uid||'';
@@ -68,16 +74,11 @@ function renderSaveStatus(){
 
 function setSavePhase(phase, error = ''){ saveStatus.phase = phase; saveStatus.error = error; renderSaveStatus(); }
 
-function workspaceDocument(){
-  if(editorAdapter.getView() && editorAdapter.getBN()){
-    return AlongsideCore.document({format:'alongside-blocknote', schema:1, blocks:editorAdapter.getBN().getDocument()});
-  }
-  return editorDocumentSeed;
-}
+function workspaceDocument(){ return workspaceEditor.document(editorDocumentSeed); }
 
-function noteDocument(note){ return AlongsideCore.document(note.content_json); }
+function noteDocument(note){ return workspaceEditor.noteDocument(note); }
 
-function noteHTML(note){ return note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || '<p></p>'); }
+function noteHTML(note){ return workspaceEditor.noteHTML(note, mdToNoteHTMLSafe); }
 
 /* 关闭/刷新前总是先同步保存本地身份信封。若已有 CAS 保存排队/在途，则不再发一个
    同 version 的 beacon 与它竞速；最新可见稿由本地信封在下次启动时安全恢复。 */
@@ -139,40 +140,8 @@ async function setEditorHTML(html, reason, document = null){
   }
 }
 
-async function setEditorHTMLInner(html, reason, document){
-  editorDocumentSeed = document;
-  /* BN 内核：island 硬重挂替换（新文档新撤销栈）；settle 等 onReplaced 落地 */
-  const doRev = async ok => {
-    if(ok && state.booted && !state.switchingWorkspace)
-      await writeRevision({ origin: "system", summary: reason || "文档全量替换" });
-    return ok;
-  };
-  if(editorAdapter.getView() && editorAdapter.getPM() && editorAdapter.getPM().setEditorHTML){
-    try{
-      const ok = document ? editorAdapter.getPM().setDocument(document) : editorAdapter.getPM().setEditorHTML(html);
-      if(ok && editorAdapter.getPM().settle) await editorAdapter.getPM().settle();
-      return await doRev(ok);
-    }
-    catch(e){ console.error("[PM] 全量替换失败:", e && e.message); return false; }
-  }
-  if(editorAdapter.getView() && editorAdapter.getPM()){
-    let doc;
-    try{
-      doc = editorAdapter.getPM().htmlToDoc(html);
-      editorAdapter.getView().dispatch(editorAdapter.getView().state.tr.replaceWith(0, editorAdapter.getView().state.doc.content.size, doc.content).setMeta("alongside-remote", true));
-    }catch(e){ console.error("[PM] 全量替换失败:", e.message); return false; }
-    // dispatch 成功即视为屏幕已提交；后处理失败只记日志，不能谎报 false 让身份留在旧笔记。
-    try{ editorAdapter.getPM().ensurePMBlockIds(editorAdapter.getView()); }
-    catch(e){ console.error("[PM] blockId 修复失败:", e.message); }
-    try{ editorAdapter.getPM().resetHistory(editorAdapter.getView()); }
-    catch(e){ console.error("[PM] history 重置失败:", e.message); }
-    editorSeed = html;
-    state.workspaceRevision++;
-    return await doRev(true);
-  }
-  editorSeed = html;
-  state.workspaceRevision++;
-  return await doRev(true);
+function setEditorHTMLInner(html, reason, document){
+  return workspaceController.replaceDocument(html, reason, document);
 }
 
 /* 工作区容器判断：PM 模式下 pmHost 也属于工作区（划选/锚点等选区检查用） */
@@ -217,29 +186,13 @@ async function commitWorkspace(note, html){
   }finally{ state.switchingWorkspace = false; }
 }
 
-function inWorkspace(node){
-  return editorAdapter.getView() && editorAdapter.getView().dom && editorAdapter.getView().dom.contains(node);
-}
+function inWorkspace(node){ return workspaceEditor.inWorkspace(node); }
 
-function workspaceHTML(){
-  // 工作区 HTML 的唯一出口：PM doc 序列化（PM 未就绪时退回数据容器）
-  return (editorAdapter.getView() && editorAdapter.getPM())
-    ? editorAdapter.getPM().docToHTML(editorAdapter.getView().state.doc)
-    : editor.innerHTML;
-}
+function workspaceHTML(){ return workspaceDraft.html(); }
 
 function persistCurrentWorkspace(html = workspaceHTML(), md, document = workspaceDocument()){
-  if(!state.noteUid) state.noteUid = createNoteUid();
-  /* 信封同时记 md（与 html 同一瞬间取自编辑器；performSaveNote 传保存快照的 md 与库配对）。
-     启动冲突判定用 md 对 md——HTML 与 md 逆向重建的 HTML 出自两条序列化管线，
-     结构性差异是常态，按 HTML 比会在内容一致时误报"两个版本" */
-  let mdCur = md;
-  if(mdCur == null){ try{ mdCur = editorAdapter.getPM()?.docToMarkdown?.() ?? null; }catch(e){ mdCur = null; } }
-  const envelope = {
-    schema:3, noteUid:state.noteUid, id:state.noteId, session:state.session,pageId:state.pageId,pages:state.pageList,bookTitle:state.bookTitle,
-    bookshelfUid:state.bookshelfUid,noteIcon:state.noteIcon,bookshelfTitle:state.bookshelfTitle,
-    version:state.noteVersion, html, md: mdCur, document, updatedAt:new Date().toISOString()
-  };
+  // Pair snapshot Markdown with HTML; startup conflict detection compares Markdown.
+  const envelope = workspacePersistence.envelope(html, md, document);
   try{
     localStorage.setItem(CURRENT_NOTE_KEY, JSON.stringify(envelope));
     saveStatus.local = true;
@@ -365,11 +318,14 @@ async function undoWorkspaceChange(){
   showToast(t("已撤销，工作区回到修改前"));
 }
 
-function noteToMarkdown(){
-  // 唯一真相源是 PM doc，直接序列化
-  try{ return editorAdapter.getPM().docToMarkdown(editorAdapter.getView().state.doc); }
-  catch(e){ dlogErr("export", "PM 序列化失败: " + e.message); return "\n"; }
-}
+function noteToMarkdown(){ return workspaceEditor.markdown(e => dlogErr("export", "PM 序列化失败: " + e.message)); }
+
+/* Preserve mutable export ownership and queue timing while delegating the pure boundaries. */
+const workspacePersistence = createWorkspacePersistence({ adapter:editorAdapter, state, createNoteUid });
+const workspaceController = createWorkspaceController({ adapter:editorAdapter, state, writeRevision,
+  setDocumentSeed: value => { editorDocumentSeed = value; },
+  setHTMLSeed: value => { editorSeed = value; },
+});
 
 async function performSaveNote(snapshot, silent){
   if(snapshot.scope.current()) setSavePhase('syncing');
