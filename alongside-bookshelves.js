@@ -164,7 +164,12 @@ function ensureBookshelfSessions(db,log=()=>{}){
     // After the first convergence the live shelf field is authoritative; this
     // also repairs a restart whose acknowledgement was lost before recording.
     if(recorded&&canonical){
-      // A missing acknowledgement after explicit restart is repaired below.
+      // A fully converged shelf is stable; avoid reopening a transaction and
+      // rescanning its messages on every bridge restart.
+      if(canonical===shelf.session){
+        const pending=db.prepare('SELECT 1 FROM notes WHERE user=? AND bookshelf_uid=? AND (session IS NULL OR session<>?) LIMIT 1').get(shelf.user,shelf.bookshelf_uid,canonical);
+        if(!pending)continue;
+      }
     }else if(!recorded){
       const candidates=new Set(db.prepare(`SELECT session FROM notes
         WHERE user=? AND bookshelf_uid=? AND session IS NOT NULL AND session<>''`)

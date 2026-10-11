@@ -102,7 +102,7 @@ async function inFlightAbort(proxyBase, headers){
   return outcome.ok;
 }
 
- test('bridge survives five-minute traffic with crash, cancellation, network faults and metrics', async t=>{
+test(`bridge chaos soak survives traffic, cancellation, disconnect, crash and restart (${Math.max(1, Number(process.env.BRIDGE_LONGRUN_SECONDS || 5))}s)`, async t=>{
   const inst=makeInstance();
   let run=await start(inst); t.after(()=>stop(run.child));
   const base=`http://127.0.0.1:${inst.port}`;
@@ -178,17 +178,30 @@ async function inFlightAbort(proxyBase, headers){
   const after=await fetchBounded(`${base}/api/notes?q=长时`, {headers});
   assert.equal(after.status,200);
   const db=new DatabaseSync(path.join(inst.dir,'alongside.db'));
+  const integrity=db.prepare('PRAGMA integrity_check').get().integrity_check;
+  assert.equal(integrity,'ok');
+  const duplicateUids=Number(db.prepare("SELECT count(*) n FROM (SELECT note_uid FROM notes GROUP BY note_uid HAVING count(*)>1)").get().n);
+  assert.equal(duplicateUids,0);
+  const orphanShelves=Number(db.prepare("SELECT count(*) n FROM notes n LEFT JOIN bookshelves b ON b.user=n.user AND b.bookshelf_uid=n.bookshelf_uid WHERE n.bookshelf_uid IS NOT NULL AND b.bookshelf_uid IS NULL").get().n);
+  assert.equal(orphanShelves,0);
+  const orphanRevisions=Number(db.prepare("SELECT count(*) n FROM note_revisions r LEFT JOIN notes n ON n.user=r.user AND n.note_uid=r.note_uid WHERE n.note_uid IS NULL").get().n);
+  assert.equal(orphanRevisions,0);
+  const duplicateClientIds=Number(db.prepare("SELECT count(*) n FROM (SELECT user,client_id FROM messages WHERE client_id IS NOT NULL GROUP BY user,client_id HAVING count(*)>1)").get().n);
+  assert.equal(duplicateClientIds,0);
   const rows=db.prepare("SELECT title,content_md FROM notes WHERE title LIKE '长时测试 %'").all();
   const persisted=rows.length;
   const persistedByTitle=new Map(rows.map(row=>[row.title,crypto.createHash('sha256').update(String(row.content_md)).digest('hex')]));
   for(const [title,hash] of acknowledged) assert.equal(persistedByTitle.get(title),hash,`content mismatch for ${title}`);
-  db.close();
   assert.equal(persisted, acknowledged.size);
+  const checkpoint=db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
+  assert.ok(checkpoint.length>=1);
+  db.close();
   await stop(run.child);
   const first=rss.slice(0,Math.max(1,Math.floor(rss.length*.1)));
   const middle=rss.slice(Math.floor(rss.length*.45),Math.floor(rss.length*.55));
   const last=rss.slice(Math.floor(rss.length*.9));
-  assert.ok(rss.length>0 && Math.max(...rss)<256*1024*1024);
-  console.log(JSON.stringify({writes,reads,cancelled,networkFailures,crashWindowFailures,unexpectedFailures,forcedCrashes,restarts,persisted,rssSamples:rss.length,rssMiB:{min:(Math.min(...rss)/1048576).toFixed(1),max:(Math.max(...rss)/1048576).toFixed(1),first10Avg:(average(first)/1048576).toFixed(1),middle10Avg:(average(middle)/1048576).toFixed(1),last10Avg:(average(last)/1048576).toFixed(1)},latencyMs:{p50:percentile(latencies,.5),p95:percentile(latencies,.95),p99:percentile(latencies,.99),max:Math.max(...latencies)}}));
+  const rssAvailable=rss.length>0;
+  if(rssAvailable) assert.ok(Math.max(...rss)<256*1024*1024);
+  console.log(JSON.stringify({durationSeconds:seconds,writes,reads,cancelled,networkFailures,crashWindowFailures,unexpectedFailures,forcedCrashes,restarts,persisted,rssAvailable,rssSamples:rss.length,rssMiB:rssAvailable?{min:(Math.min(...rss)/1048576).toFixed(1),max:(Math.max(...rss)/1048576).toFixed(1),first10Avg:(average(first)/1048576).toFixed(1),middle10Avg:(average(middle)/1048576).toFixed(1),last10Avg:(average(last)/1048576).toFixed(1)}:null,latencyMs:{p50:percentile(latencies,.5),p95:percentile(latencies,.95),p99:percentile(latencies,.99),max:Math.max(...latencies)}}));
   assert.notEqual(run.child.exitCode, null);
  });

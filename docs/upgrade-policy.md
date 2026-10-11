@@ -29,6 +29,17 @@ minor 版本即可能有破坏性变更（实例：BN 0.54 中 `deleteBlocks` �
 
 ---
 
+## 运行可靠性与诊断门禁
+
+生产日志已包含启动、数据库就绪、错误和关闭信息；schema 初始化还会记录 `[startup] schema.*` 阶段耗时。禁止在日志中写入令牌、API key、用户正文或图片内容。
+
+推荐门禁：
+
+- `npm run test:bridge-soak`：默认按 `BRIDGE_LONGRUN_SECONDS` 运行 chaos soak（默认 5 秒，发布前建议 300 秒）。
+- `npm run test:bridge-soak:30m`：30 分钟 chaos soak，包含强制崩溃、在途取消、代理断链、逐条内容 hash、关联表完整性和 WAL checkpoint 校验。
+- `npm run bench:migrate`：隔离临时库的 1k/10k/50k/100k 启动基准，不接入默认测试链。
+- `npm run test:real-provider-smoke`：可选真实 provider 发布前 smoke；凭据只从测试环境读取，不进入仓库。
+
 ## `window.__alongsidePM` 兼容契约（contractVersion = 5）
 
 宿主页（alongside-notes.html）与编辑器岛（src/bn/island.jsx）之间的唯一接缝。

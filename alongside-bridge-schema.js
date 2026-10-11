@@ -10,8 +10,13 @@ const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
 
 const CURRENT_SCHEMA_VERSION = 1;
+const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
 module.exports = function openBridgeDatabase({ DB_PATH, DATA, ROOT, IMG_DIR, noteUid, ensureBookshelves, ensureBookshelfSessions, normalizeBookshelfTitles, log }){
+const startedAt=nowMs();
+const phase=(name,began)=>log(`[startup] schema.${name} ${Math.round(nowMs()-began)}ms`);
+const dbStarted=nowMs();
 const db = new DatabaseSync(DB_PATH);
+phase('open',dbStarted);
 const existingSchemaVersion = Number(db.prepare('PRAGMA user_version').get().user_version || 0);
 if(existingSchemaVersion > CURRENT_SCHEMA_VERSION){ db.close(); throw new Error(`数据库架构版本 ${existingSchemaVersion} 高于当前支持版本 ${CURRENT_SCHEMA_VERSION}`); }
 // The database now holds provider API keys as well as member access tokens.
@@ -154,6 +159,7 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_rev_turn ON note_revisions(user, turn_id
 try{ db.exec(`ALTER TABLE notes ADD COLUMN note_uid TEXT`); }
 catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 /* note_uid 是笔记不可变身份；旧库逐行回填，不按标题去重、也不删除任何历史记录。 */
+const identityStarted=nowMs();
 db.exec("DROP TRIGGER IF EXISTS notes_note_uid_immutable");
 const missingNoteUids = db.prepare("SELECT id, created_at FROM notes WHERE note_uid IS NULL OR note_uid='' ORDER BY id").all();
 const fillNoteUid = db.prepare("UPDATE notes SET note_uid=? WHERE id=?");
@@ -162,6 +168,7 @@ for(const row of missingNoteUids){
   do{ uid = noteUid(row.created_at); }while(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(uid));
   fillNoteUid.run(uid, row.id);
 }
+phase(`identity-backfill rows=${missingNoteUids.length}`,identityStarted);
 /* 若某个早期实验库曾写入重复非空 UID，保留首行身份并给其余行重新编号；内容一行不删。
    旧 UID 无法告诉我们关联行原属于哪一篇，因此把关联数据复制到新 UID，
    保留两篇的可访问性（而不是让它们变成孤儿），并在同一事务中完成。 */
@@ -268,9 +275,11 @@ try{
    place as a rollback/migration witness, while live identity resolves through
    notes.bookshelf_uid. Each legacy note first becomes its own shelf so startup
    never guesses which different notes shared a role. */
+const shelvesStarted=nowMs();
 ensureBookshelves(db,log);
 ensureBookshelfSessions(db,log);
 normalizeBookshelfTitles(db,log);
+phase('bookshelves',shelvesStarted);
 
 /* ---- 长期记忆旧文件迁移：早期版本存为项目目录文件（memory.md / memory-<user>.md），
        目录一旦重 clone 即丢失。改存库后启动时按文件名自描述一次性导入对应用户；
@@ -312,6 +321,7 @@ if(!db.prepare('SELECT 1 FROM image_migrations WHERE version=1').get()){
   }catch(e){db.exec('ROLLBACK');throw e;}
 }
 db.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`);
+phase('total',startedAt);
 log("数据库就绪:", DB_PATH, "schema=" + CURRENT_SCHEMA_VERSION);
   return db;
 };
