@@ -37,6 +37,7 @@ app.on('browser-window-created', (_event, window) => installContextMenu(window))
    allow 分支）若导航到外部站点，同样会把令牌写进外部 origin 的 localStorage。
    守卫必须覆盖每个 webContents（webContents.loadURL 不发 will-navigate，初始加载不受影响）。 */
 app.on('web-contents-created', (_event, contents) => {
+  contents.setWindowOpenHandler(handleWindowOpen);
   contents.on('will-navigate', (e, url) => {
     if(!isAppOrigin(url)){
       e.preventDefault();
@@ -110,9 +111,27 @@ function setupTray(){
 function adoptImportedData(dataDir){
   const src = path.join(dataDir, 'import');
   if(!fs.existsSync(path.join(src, 'alongside.db')) || fs.existsSync(path.join(dataDir, 'alongside.db'))) return false;
+  /* 先搬 sidecar，最后提交 db；任何失败逆序回滚，绝不启动残缺数据库。 */
+  const moved = [];
+  try{
+    for(const name of ['alongside.db-wal', 'alongside.db-shm', 'alongside.db']){
+      const from = path.join(src, name), to = path.join(dataDir, name);
+      if(!fs.existsSync(from)) continue;
+      if(fs.existsSync(to)) throw new Error('目标已存在：' + name);
+      fs.renameSync(from, to);
+      moved.push(name);
+    }
+  }catch(e){
+    for(const name of moved.reverse()){
+      try{ fs.renameSync(path.join(dataDir, name), path.join(src, name)); }
+      catch(rollbackError){ throw new Error('数据库导入回滚失败，请保留 import 并手工恢复：' + rollbackError.message); }
+    }
+    throw new Error('数据库导入未完成，已回滚，请重试：' + e.message);
+  }
   fs.mkdirSync(path.join(dataDir, 'images'), { recursive: true });
   let failed = 0; /* 未能搬入的文件数（H1 无损加固：有失败项时绝不清理 import 目录） */
   for(const name of fs.readdirSync(src)){
+    if(/^alongside\.db(?:-wal|-shm)?$/.test(name)) continue;
     const from = path.join(src, name);
     try{
       if(name === 'images'){
@@ -215,22 +234,6 @@ async function createWindow(){
   win.on('close', e => {
     if(!quitting){ e.preventDefault(); win.hide(); return; }
   });
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    /* file- 附件（服务端强制 Content-Disposition: attachment）不弹应用内窗口：
-       新窗口加载 attachment 响应会是一片空白且无法自行关闭（2026-10-02 用户报告）。
-       转下载：session.downloadURL → will-download 弹保存对话框（默认路径系统下载
-       目录，文件名取自服务端头并做 basename 清洗，见下方 will-download）。 */
-    if(isAppOrigin(url) && new URL(url).pathname.startsWith('/images/file-')){
-      /* Electron 44：downloadURL 在 Session 上（shell 上不存在） */
-      session.defaultSession.downloadURL(url);
-      return { action: 'deny' };
-    }
-    /* 同源链接（如来路里的历史图片 /images/...）在应用内新窗口打开：
-       共享会话与图片凭据 cookie；外部网址才交给系统浏览器。 */
-    if(isAppOrigin(url))return { action:'allow', overrideBrowserWindowOptions:{ autoHideMenuBar:true, webPreferences:{ preload:path.join(__dirname,'preload.js'), additionalArguments:['--alongside-token='+ready.token] } } };
-    if(/^https?:/i.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
   win.on('closed', () => { win = null; });
   /* localStorage 兜底：即使 preload 注入失效（如隐私模式），重载后也能补写令牌 */
   win.webContents.on('did-finish-load', () => {
@@ -238,7 +241,7 @@ async function createWindow(){
     if(!win || !isAppOrigin(win.webContents.getURL())) return;
     win?.webContents.executeJavaScript(`try{localStorage.setItem('alongside_bridge_token',${JSON.stringify(ready.token)})}catch(e){}`).catch(() => {});
   });
-  /* will-navigate 守卫已上移到全局 web-contents-created（OCR#20），覆盖子窗口；此处不再重复注册。 */
+  /* will-navigate 与 window.open 守卫均挂在全局 web-contents-created，覆盖子窗口。 */
   win.webContents.on('did-fail-load', (_e, code, desc, url) => {
     if(isAppOrigin(url)) dialog.showErrorBox('并肩 · 页面加载失败', code + ' ' + desc);
   });
@@ -259,6 +262,23 @@ async function createWindow(){
     }
   ]);
   Menu.setApplicationMenu(menu);
+}
+
+function handleWindowOpen({ url }) {
+    /* file- 附件（服务端强制 Content-Disposition: attachment）不弹应用内窗口：
+       新窗口加载 attachment 响应会是一片空白且无法自行关闭（2026-10-02 用户报告）。
+       转下载：session.downloadURL → will-download 弹保存对话框（默认路径系统下载
+       目录，文件名取自服务端头并做 basename 清洗，见下方 will-download）。 */
+    if(isAppOrigin(url) && new URL(url).pathname.startsWith('/images/file-')){
+      /* Electron 44：downloadURL 在 Session 上（shell 上不存在） */
+      session.defaultSession.downloadURL(url);
+      return { action: 'deny' };
+    }
+    /* 同源链接（如来路里的历史图片 /images/...）在应用内新窗口打开：
+       共享会话与图片凭据 cookie；外部网址才交给系统浏览器。 */
+    if(isAppOrigin(url))return { action:'allow', overrideBrowserWindowOptions:{ autoHideMenuBar:true, webPreferences:{ preload:path.join(__dirname,'preload.js'), additionalArguments:['--alongside-token='+ready.token] } } };
+    if(/^https?:/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
 }
 
 const gotLock = app.requestSingleInstanceLock();

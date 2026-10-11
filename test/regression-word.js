@@ -101,6 +101,18 @@ const check = (name, ok, detail = "") => { ok ? (pass++, console.log("  ✓ " + 
   check("普通 flowchart 原样渲染", firstCodeFor(flowId).startsWith("graph TD"), JSON.stringify(firstCodeFor(flowId).slice(0, 80)));
   check("四张图均渲染并嵌入 docx", out.captures.length === 4 && out.size > 30000, "captures=" + out.captures.length + " size=" + out.size);
 
+  const degraded = await page.evaluate(async () => {
+    const blocks = [
+      { type: "paragraph", content: "坏图片前的内容" },
+      { type: "image", props: { url: "/images/missing-ocr-image.png" } },
+      { type: "image", props: { url: "data:image/png;base64,bm90IGEgcG5n" } },
+      { type: "paragraph", content: "坏图片后的内容" },
+    ];
+    const blob = await __alongsidePM.docxExportBlocks(blocks.map((b, i) => ({ id: "ocr-image-" + i, children: [], ...b })), "坏图片降级");
+    return blob.size;
+  });
+  check("404 与损坏图片不会中止真实文档导出", degraded > 1000, "size=" + degraded);
+
   await browser.close();
   console.log(`\nWord 导出回归：${pass} 通过, ${fail} 失败`);
   process.exitCode = fail ? 1 : 0;

@@ -3,6 +3,7 @@
 // same SQLite backup as notes; no file is served from the public /images path.
 const crypto = require('node:crypto');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { imageDataUrl } = require('./alongside-antigravity.js');
 const MAX_FILE = 20 * 1024 * 1024;
 function fail(message, status=400){ const e=new Error(message);e.status=status;throw e; }
@@ -213,9 +214,8 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     if(!img||!img.zipPath)fail('插图序号超出范围。',404);
     if(img.zipPath.startsWith('data:'))return {dataUrl:img.zipPath,alt:img.alt};
     if(!['epub','zip'].includes(row.kind))fail('这份资料的插图不可取回。',404);
-    /* reference-zip 是浏览器 ESM 模块（import/export），CommonJS 桥端用 createRequire 加载——
-       esbuild 打包时不会跟着进 bundle，但 bridge 进程里源文件在 ROOT/src/host/ 可直接 require */
-    const zipModule=await import('file://'+path.join(__dirname,'src','host','reference-zip.js'));
+    /* reference-zip 是浏览器 ESM 模块；文件 URL 必须兼容 Windows 路径及特殊字符。 */
+    const zipModule=await import(pathToFileURL(path.join(__dirname,'src','host','reference-zip.js')).href);
     const zipImageDataUrl=zipModule.zipImageDataUrl;
     try{
       const u8=new Uint8Array(row.original.buffer,row.original.byteOffset,row.original.length);

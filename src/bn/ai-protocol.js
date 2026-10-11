@@ -85,7 +85,9 @@ function protoBlockToBN(p, keepId) {
   }
   else if (p.type === "divider") out = { type: "divider" };
   else if (p.type === "paragraph" || !p.type) out = { type: "paragraph", content: data.text || "" };
+  else if (hasBlock(p.type)) throw new Error("protoBlockToBN: 未实现反投影的块类型：" + p.type);
   else out = { type: "paragraph", content: data.text || data.source || "" };
+  if (Array.isArray(p.children)) out.children = p.children.map(c => protoBlockToBN(c, c.id));
   if (keepId) out.id = keepId;
   return out;
 }

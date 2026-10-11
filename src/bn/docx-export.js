@@ -17,16 +17,17 @@ import stylesXmlChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/
    canvas 栅格化 2x 清晰度；返回真实 viewBox 尺寸供 Word 内按纵横比排版。
    离线/渲染失败由调用方降级。 */
 async function svgToPngDataUrl(svgString){
-  const div = document.createElement("div");
-  div.style.cssText = "position:fixed;left:-99999px;top:0";
-  div.innerHTML = svgString;
-  document.body.appendChild(div);
-  try{
-    const svgEl = div.querySelector("svg");
-    if(!svgEl) throw new Error("SVG 无效");
-    const vb = (svgEl.getAttribute("viewBox") || "").split(/\s+/).map(Number);
-    const w = vb.length === 4 ? vb[2] : Math.ceil(svgEl.getBoundingClientRect().width) || 800;
-    const h = vb.length === 4 ? vb[3] : Math.ceil(svgEl.getBoundingClientRect().height) || 600;
+  const parsed = new DOMParser().parseFromString(svgString, "image/svg+xml");
+  const svgEl = parsed.documentElement;
+  if(parsed.querySelector("parsererror") || svgEl.localName !== "svg" || svgEl.namespaceURI !== "http://www.w3.org/2000/svg") throw new Error("SVG 无效");
+  {
+    const vb = (svgEl.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+    const dimension = (index, attr, fallback) => {
+      if(vb.length === 4 && Number.isFinite(vb[index]) && vb[index] > 0) return vb[index];
+      const value = svgEl.getAttribute(attr) || "";
+      return /^\d+(?:\.\d+)?(?:px)?$/.test(value) && parseFloat(value) > 0 ? parseFloat(value) : fallback;
+    };
+    const w = dimension(2, "width", 800), h = dimension(3, "height", 600);
     const scale = 2;
     svgEl.setAttribute("width", String(w * scale));
     svgEl.setAttribute("height", String(h * scale));
@@ -40,7 +41,7 @@ async function svgToPngDataUrl(svgString){
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);   // Word 里透明底会变黑
     ctx.drawImage(img, 0, 0);
     return { dataUrl: canvas.toDataURL("image/png"), width: w, height: h };
-  }finally{ div.remove(); }
+  }
 }
 
 /* 自定义块 mapping：diagram/mindmap → 图片（mermaid 渲染成功）或代码块（降级）。
@@ -116,6 +117,7 @@ function docxImageType(mime, buf){
    仅尺寸改为 fitImageBox 版心内缩放。 */
 async function imageBlockToDocx(block, ctx){
   if(!block.props.url) return [];
+  try{
   const file = await ctx.resolveFile(block.props.url);
   const bitmap = await createImageBitmap(file);
   const natural = { width: bitmap.width, height: bitmap.height };
@@ -130,6 +132,10 @@ async function imageBlockToDocx(block, ctx){
   })] })];
   if(block.props.caption) out.push(new Paragraph({ children: [new TextRun({ text: block.props.caption })], style: "Caption" }));
   return out;
+  }catch(e){
+    const { Paragraph, TextRun } = await import("docx");
+    return [new Paragraph({ children: [new TextRun({ text: "图片（导出失败：" + (e.message || e) + "）：" + block.props.url })] })];
+  }
 }
 
 /* 构建导出器：schema 用编辑器实例的真实 schema（含 diagram/mindmap 自定义块）。

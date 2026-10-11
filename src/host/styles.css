@@ -1108,11 +1108,15 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
   #pmHost{ border:0; box-shadow:none; min-height:0; }
   #revisionDialog,#agreementDialog{ display:none !important; }
   #orb, .bubble, #selBtn, #backlinks, #pageInsights, .topbar, .fmt-bar, .resize-h, .anchor-badge, #pmHost .art-copy{ display: none !important; }
-  body{ background: #fff; }
+  body, body[data-theme]{
+    --bg:#fff; --paper:#fff; --ink:#1c1917; --ink-2:#57534e; --ink-3:#6b655d;
+    --line:#e7e5e4; --accent:#0f766e; --accent-soft:#f0fdfa; --accent-line:#99f6e4;
+    background:#fff; color:var(--ink);
+  }
   #pmHost{ max-width: 100%; padding: 0; transform: none; }
   .editor .art, .editor blockquote{ break-inside: avoid; box-shadow: none; }
   .editor mark[class^="hl-"]{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  a[href]:after{ content: " (" attr(href) ")"; font-size: .8em; color: #666; }
+  a[href^="https://"]:after, a[href^="http://"]:after{ content: " (" attr(href) ")"; font-size: .8em; color: #666; }
 }
 /* ---- 交互状态统一(第二批):hover 三语言补齐 + active 下压 + disabled 兜底 ---- */
 .reader-nav button:hover,.reader-foot button:hover,.task-lineage button:hover,.member-list .learning-actions button:hover,#readerTaskActions .reply-append button:hover{ background:var(--accent-soft); color:var(--accent); }

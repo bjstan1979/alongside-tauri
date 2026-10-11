@@ -101,7 +101,7 @@
 .reader-close{ border:1px solid transparent; background:transparent; color:var(--ink-3); font:20px/1 var(--font); width:34px; height:34px; border-radius:9px; cursor:pointer; flex-shrink:0; transition:background .16s,color .16s,border-color .16s; }
 .reader-close:hover{ background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent); }
 @media(max-width:900px){
-  .reference-reader{ left:0; top:var(--toolbar-height); transform:none; width:100vw; height:calc(100dvh - var(--toolbar-height)); bottom:auto; border-radius:0; resize:vertical; }
+  .reference-reader{ left:0 !important; top:var(--toolbar-height) !important; transform:none; width:100vw; height:calc(100dvh - var(--toolbar-height)); bottom:auto; border-radius:0; resize:vertical; }
 }
 .reader-content.reader-font-0{ --reader-fs:15px; --reader-lh:1.68; }
 .reader-content.reader-font-1{ --reader-fs:17px; --reader-lh:1.78; }
