@@ -884,6 +884,7 @@ export const EN = {
   "后台发酵已开启": "Background fermentation enabled",
   "后台发酵（离线认知循环）": "Background fermentation (offline cognition loop)",
   "后续研究": "Follow-up research",
+  "依赖 Bash 中凭据的技能请选择加载 Bash 用户环境。添加技能不等于认证成功；先检查依赖并执行只读验证。凭据不要放进参数或发给模型。": "For skills that use credentials from Bash, select Load Bash user environment. Adding a skill does not prove authentication; check dependencies and perform a read-only verification first. Never pass credentials in arguments or send them to the model.",
   "命令使用当前系统用户的权限，可访问文件和网络。只启用你信任的技能。": "Commands run with your current system user's permissions and can access files and the network. Only enable skills you trust.",
   "命令执行": "Command execution",
   "唤醒本篇陪伴者": "Wake this note's companion",

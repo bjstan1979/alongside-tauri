@@ -68,7 +68,9 @@ export async function loadSkillLibrary(runtime){
     runtimeSelect.addEventListener('change',()=>loadSkillLibrary(runtimeSelect.value));settings.append(runtimeLabel,runtimeSelect);
     const policyLabel=el('label','',t('命令执行')),policy=el('select');policy.id='skillPolicy';policyLabel.htmlFor=policy.id;
     for(const [v,text]of [['ask',t('运行前由我确认')],['auto',t('允许自动执行')],['disabled',t('仅阅读技能说明')]])policy.add(new Option(text,v));policy.value=d.config.policy;settings.append(policyLabel,policy);
-    form.append(settings,el('p','materials-help',t('命令使用当前系统用户的权限，可访问文件和网络。只启用你信任的技能。')));
+    const shellLabel=el('label','',t('命令环境')),shell=el('select');shell.id='skillShellEnv';shellLabel.htmlFor=shell.id;
+    shell.add(new Option(t('继承应用环境'),'false'));if(d.runtime==='wsl'||d.platform!=='win32')shell.add(new Option(t('加载 Bash 用户环境'),'true'));shell.value=String(!!d.config.shell_env);settings.append(shellLabel,shell);
+    form.append(settings,el('p','materials-help',t('命令使用当前系统用户的权限，可访问文件和网络。只启用你信任的技能。')),el('p','materials-help',t('依赖 Bash 中凭据的技能请选择加载 Bash 用户环境。添加技能不等于认证成功；先检查依赖并执行只读验证。凭据不要放进参数或发给模型。')));
     const search=el('input','skill-search');search.type='search';search.placeholder=t('搜索技能');search.setAttribute('aria-label',t('搜索技能'));form.append(search);
     const list=el('div','skill-list');
     const rows=[];
@@ -83,7 +85,7 @@ export async function loadSkillLibrary(runtime){
     search.addEventListener('input',()=>{let count=0;for(const r of rows){r.card.hidden=!r.text.includes(search.value.trim().toLowerCase());if(!r.card.hidden)count++;}empty.hidden=!!count;});
     const skillListDetails=el('details','skill-section');skillListDetails.open=true;skillListDetails.append(el('summary','',t('可用技能')+'（'+d.skills.length+'）'),list,empty);form.append(skillListDetails);
     const save=el('button','revision-action',t('保存技能设置'));save.type='submit';save.id='skillSave';
-    form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('',{note_uid:uid,enabled:[...enabled],runtime:d.runtime,policy:policy.value,expected_version:d.config.version});if(current()){showToast(t('这位陪伴者的技能设置已保存'));await loadSkillLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
+    form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('',{note_uid:uid,enabled:[...enabled],runtime:d.runtime,policy:policy.value,shell_env:shell.value==='true',expected_version:d.config.version});if(current()){showToast(t('这位陪伴者的技能设置已保存'));await loadSkillLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
     form.insertBefore(save,skillListDetails);box.append(form);
     const locations=el('details','skill-card');locations.append(el('summary','',t('技能目录与工作目录')),el('p','materials-help',t('技能目录共享；工作目录按陪伴者分开保存，不是系统沙箱。')),el('pre','skill-output',t('技能（按优先顺序）')+'：\n'+(d.skill_roots||[d.skill_root]).join('\n')+(d.portable_cli?'\n'+t('便携 CLI')+'：'+d.portable_cli:'')+'\n'+t('工作目录')+'：'+d.workspace));box.append(locations,button(t('刷新技能库'),()=>loadSkillLibrary(d.runtime)));
     const history=el('div','skill-history-list');

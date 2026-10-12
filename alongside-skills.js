@@ -27,6 +27,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     CREATE TABLE IF NOT EXISTS skill_runs(id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,skill_id TEXT NOT NULL,runtime TEXT NOT NULL,command TEXT NOT NULL,status TEXT NOT NULL,stdout TEXT NOT NULL DEFAULT '',stderr TEXT NOT NULL DEFAULT '',exit_code INTEGER,truncated INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,finished_at INTEGER,config_version INTEGER NOT NULL,skill_hash TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS skill_runs_owner ON skill_runs(user,note_uid,created_at);`);
   db.exec(`CREATE TABLE IF NOT EXISTS companion_command_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,tools TEXT NOT NULL DEFAULT '[]',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));`);
+  if(!db.prepare('PRAGMA table_info(companion_skill_config)').all().some(c=>c.name==='shell_env'))db.exec('ALTER TABLE companion_skill_config ADD COLUMN shell_env INTEGER NOT NULL DEFAULT 0');
   if(!db.prepare('PRAGMA table_info(skill_runs)').all().some(c=>c.name==='source_kind'))db.exec("ALTER TABLE skill_runs ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'skill'");
   /* 本次运行生成的音频产物（TTS 等命令工具输出）：完成时对比工作区前后差异入账，
      供对话与执行记录内播放。JSON 数组 [{name,size}]，空串=无。 */
@@ -44,7 +45,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   const active=new Map();let wslInfo=null,closing=false;
   const owner=(u,uid)=>{if(typeof uid!=='string'||!db.prepare('SELECT 1 FROM notes WHERE user=? AND note_uid=?').get(u,uid))bad('笔记不存在。',404);};
   const admin=u=>{if(u!=='owner')bad('本机技能与命令仅向设备所有者开放。',403);};
-  const config=(u,uid)=>{const c=db.prepare('SELECT * FROM companion_skill_config WHERE user=? AND note_uid=?').get(u,uid);return {enabled:c?JSON.parse(c.enabled):[],runtime:c?.runtime||'native',policy:c?.policy||'ask',version:c?.version||0};};
+  const config=(u,uid)=>{const c=db.prepare('SELECT * FROM companion_skill_config WHERE user=? AND note_uid=?').get(u,uid);return {enabled:c?JSON.parse(c.enabled):[],runtime:c?.runtime||'native',policy:c?.policy||'ask',shell_env:!!c?.shell_env,version:c?.version||0};};
   async function environment(kind,uid){
     if(!['native','wsl'].includes(kind))bad('运行环境无效。');
     const segment=hash('owner\0'+uid).slice(0,32);
@@ -186,9 +187,12 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     let launch_fingerprint;
     if(isManifest(t.program)){const m=manifestFor(t.program);if(t.runtime!==(m.runtime==='wsl'?'wsl':'native')||t.shell_env)bad('请使用启动配置声明的运行环境。');launch_fingerprint=m.fingerprint;}
     else if(t.program.startsWith('portable:')){if(t.runtime!=='native')bad('便携 CLI 请选择本机环境。');resolvePortable(t.program);}
-    return {id:t.id,name:t.name.trim(),description:t.description,program:t.program,runtime:t.runtime,policy:t.policy,shell_env:!!t.shell_env,...(launch_fingerprint?{launch_fingerprint}:{})};
+    // This external CLI's documented credential source is the user's Bash
+    // environment. Managed manifests keep their separate encrypted-vault path.
+    const bashCredential=!isManifest(t.program)&&/^(?:zhihu-cli)(?:\.exe)?$/i.test(path.basename(t.program))&&(t.runtime==='wsl'||platform!=='win32');
+    return {id:t.id,name:t.name.trim(),description:t.description,program:t.program,runtime:t.runtime,policy:t.policy,shell_env:!!t.shell_env||bashCredential,...(launch_fingerprint?{launch_fingerprint}:{})};
   }
-  const commandEnabled=async(u,uid,id)=>{admin(u);owner(u,uid);const c=commandConfig(u,uid),tool=c.tools.find(t=>t.id===id);
+  const commandEnabled=async(u,uid,id)=>{admin(u);owner(u,uid);const c=commandConfig(u,uid),savedTool=c.tools.find(t=>t.id===id),tool=savedTool?validateTool(savedTool):null;
     if(!tool||tool.policy==='disabled')bad('请先在命令工具中添加并启用此工具。',409);
     if(isManifest(tool.program)&&manifestFor(tool.program).fingerprint!==tool.launch_fingerprint)bad('工具启动配置已变化，请在命令工具中检查并重新保存。',409);
     const env=await environment(tool.runtime,uid);if(commandConfig(u,uid).version!==c.version)bad('命令工具设置已变化，请重新发起。',409);return {c,tool,env};
@@ -233,7 +237,7 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   }
   reg('GET','/commands',({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);const c=commandConfig(USER,uid),templates=[...portableCommands(),...commandTemplates()];const auth={};
     for(const t of c.tools)if(isManifest(t.program)){try{const m=manifestFor(t.program);auth[t.id]=managed().credentialStatus(USER,slot(t.program),m);}catch(e){auth[t.id]={error:e.status?e.message:'无法读取工具认证设置'};}}
-    return {platform,config:c,templates,auth,vault:fs.existsSync(managerFile)?managed().vaultStatus(USER):null,discovery_errors:discoveryErrors,portable_cli:portableCli,runtimes:platform==='win32'?['native','wsl']:['native']};});
+    return {platform,config:{...c,tools:c.tools.map(validateTool)},templates,auth,vault:fs.existsSync(managerFile)?managed().vaultStatus(USER):null,discovery_errors:discoveryErrors,portable_cli:portableCli,runtimes:platform==='win32'?['native','wsl']:['native']};});
   reg('POST','/vault/unlock',async({USER,req})=>{admin(USER);const b=await body(req);return managed().unlock(USER,b.password);});
   reg('POST','/vault/lock',({USER})=>{admin(USER);managed().lock(USER);return managed().vaultStatus(USER);});
   reg('POST','/vault/reset',async({USER,req})=>{admin(USER);const b=await body(req);if(b.confirm!=='DELETE TOOL CREDENTIALS')bad('请明确确认删除工具凭据。');managed().reset(USER);return managed().vaultStatus(USER);});
@@ -264,7 +268,9 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
   reg('POST','',async({USER,req})=>{admin(USER);const b=await body(req);owner(USER,b.note_uid);const env=await environment(b.runtime,b.note_uid),ids=catalog(env).map(s=>s.id),c=config(USER,b.note_uid);
     if(!['ask','auto','disabled'].includes(b.policy)||!Array.isArray(b.enabled)||b.enabled.length>100||b.enabled.some(id=>!ids.includes(id)))bad('技能设置无效。');
     if(b.expected_version!==c.version)bad('设置已变化，请刷新后重试。',409);
-    db.prepare('INSERT INTO companion_skill_config(user,note_uid,enabled,runtime,policy,version) VALUES(?,?,?,?,?,1) ON CONFLICT(user,note_uid) DO UPDATE SET enabled=excluded.enabled,runtime=excluded.runtime,policy=excluded.policy,version=companion_skill_config.version+1').run(USER,b.note_uid,JSON.stringify([...new Set(b.enabled)]),b.runtime,b.policy);
+    if(b.shell_env!=null&&typeof b.shell_env!=='boolean')bad('Shell 环境设置无效。');
+    if(b.shell_env&&platform==='win32'&&b.runtime!=='wsl')bad('Bash 环境仅用于 Linux / WSL。');
+    db.prepare('INSERT INTO companion_skill_config(user,note_uid,enabled,runtime,policy,shell_env,version) VALUES(?,?,?,?,?,?,1) ON CONFLICT(user,note_uid) DO UPDATE SET enabled=excluded.enabled,runtime=excluded.runtime,policy=excluded.policy,shell_env=excluded.shell_env,version=companion_skill_config.version+1').run(USER,b.note_uid,JSON.stringify([...new Set(b.enabled)]),b.runtime,b.policy,b.shell_env?1:0);
     return {ok:true,config:config(USER,b.note_uid)};
   });
   reg('GET','/describe',async({USER,u})=>{admin(USER);const uid=u.searchParams.get('note_uid');owner(USER,uid);const env=await environment(u.searchParams.get('runtime')||config(USER,uid).runtime,uid),{file}=skillFile(env,u.searchParams.get('id'));return {content:fs.readFileSync(file,'utf8')};});
@@ -277,11 +283,11 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
       const cmd=env.runtime==='wsl'?'wsl.exe':platform==='win32'?'where.exe':'which',args=env.runtime==='wsl'?['--distribution',env.distribution,'--exec','which',program]:[program];
       const r=await exec(cmd,args,{windowsHide:true,timeout:5000,maxBuffer:4000});programs.push({program,available:true,path:r.stdout.trim()});
     }catch{programs.push({program,available:false});}}
-    return {runtime:env.runtime,programs};
+    return {runtime:env.runtime,programs,shell_env:!!config(USER,b.note_uid).shell_env,credential_notice:'程序存在不等于认证成功。凭据来自所选运行环境或托管工具凭据库；请先执行只读认证检查，不要把密钥发给模型。'};
   });
   reg('POST','/run',async({USER,req})=>{const b=await body(req),{c,file}=await enabled(USER,b.note_uid,b.skill_id);if(c.policy==='disabled')bad('当前陪伴者仅可阅读技能，尚未允许命令执行。',409);
     if(builtin(b.skill_id)&&(b.program!=='alongside-node'||!Array.isArray(b.args)||b.args[0]!=='scripts/anysearch_cli.js'||b.args.some(a=>typeof a==='string'&&/^--api[_-]?key(?:=|$)/i.test(a))))bad('内置 AnySearch 请使用 alongside-node 和 scripts/anysearch_cli.js；Key 请在设置中配置。');
-    const command=commandInput(b),id=crypto.randomUUID(),status=c.policy==='ask'?'pending':'queued';
+    const command={...commandInput(b),shell_env:!!c.shell_env},id=crypto.randomUUID(),status=c.policy==='ask'?'pending':'queued';
     if(db.prepare("SELECT count(*) n FROM skill_runs WHERE user=? AND note_uid=? AND status='pending'").get(USER,b.note_uid).n>=10)bad('请先处理待确认命令。',409);
     db.prepare('INSERT INTO skill_runs(id,user,note_uid,skill_id,runtime,command,status,created_at,config_version,skill_hash) VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,USER,b.note_uid,b.skill_id,c.runtime,JSON.stringify(command),status,now(),c.version,hash(fs.readFileSync(file)));
     if(status==='queued')try{await start(load(USER,b.note_uid,id));}catch(e){db.prepare("UPDATE skill_runs SET status='failed',stderr=?,finished_at=? WHERE id=?").run(e.status?e.message:'未启动',now(),id);throw e;}

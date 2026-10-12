@@ -162,3 +162,20 @@ test('managed Node CLI uses fixed args and encrypted credential; records redact 
  assert.equal((await f.api('POST','/vault/unlock',{password:'synthetic-master-passphrase'},'alice')).status,403);
  await f.api('POST','/credentials/logout',{note_uid:'a',tool_id:tool.id});assert.equal((await f.api('POST','/commands/run',{note_uid:'a',tool_id:tool.id,args:['query']})).status,409);
 });
+
+ test('external Zhihu default repairs Bash credential environment for new commands',async t=>{
+ const f=fixture(t);
+ const tool={id:'zhihu',name:'Zhihu',description:'auth probe',program:'/home/stan/.local/share/zhihu-cli/current/zhihu-cli',runtime:'native',policy:'ask',shell_env:false};
+ const saved=await f.api('POST','/commands',{note_uid:'a',expected_version:0,tools:[tool]});
+ assert.equal(saved.status,200);assert.equal(saved.data.config.tools[0].shell_env,true);
+ const pending=await f.api('POST','/commands/run',{note_uid:'a',tool_id:'zhihu',args:['auth','status','--verify']});
+ assert.equal(pending.data.command.shell_env,true);
+});
+ test('skills persist Bash environment without exposing credentials in command records',async t=>{
+ const f=fixture(t);
+ const saved=await f.api('POST','',{note_uid:'a',enabled:['one'],runtime:'native',policy:'auto',shell_env:true,expected_version:0});
+ assert.equal(saved.status,200);assert.equal(saved.data.config.shell_env,true);
+ const run=await f.run(['-e','console.log("shell-skill-ok")']);
+ assert.equal(run.status,200);assert.equal(run.data.command.shell_env,true);
+ assert.equal((await f.done(run.data.id)).stdout,'shell-skill-ok\n');
+});

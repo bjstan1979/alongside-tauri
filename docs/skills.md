@@ -57,6 +57,14 @@ Linux 通过独立进程组、Windows 通过进程树、WSL 通过 Linux 进程�
 
 命令相关回归由 `npm run test:skills`（test/skills.test.js 单测）与 `npm test` 链尾的 `node test/regression-commands.js` 共同验证，覆盖独立配置与权限、程序固定、原始 argv/stdin、确认幂等、隔离、并发/超时/停止，以及 Chrome 工具注册、模拟模型发起工具调用、真实子进程输出和纸白/夜读/窄屏（旧别名 `test:commands` 已删，见 TASK-33）。`test/regression-commands-windows.cjs <serverDir>` 在 Windows Electron 的 Node 模式下验证本机及 WSL CLI；设置 ALONGSIDE_LIVE_CLI=1 才执行 rdt/zhihu-cli 各一次只读公开搜索，使用现有凭据，不发布内容。
 
+### 凭据执行边界（2026-10-12）
+
+- 外部 `zhihu-cli` 在 Linux/WSL 使用 Bash 用户环境加载已有 `ZHIHU_ACCESS_SECRET`；新配置及执行时规范化这个来源，不复制密钥、不重建密钥链。托管 manifest 仍只使用账号加密凭据库。
+- 技能库新增“命令环境”设置，依赖 `.bashrc` 凭据的可信技能可显式启用 Bash 用户环境；默认不读取或猜测技能的秘密文件。
+- `list_command_tools` 返回凭据库状态或 external environment 来源及 `verified:false`；外部环境不被假称为已认证。
+- worker 清除继承的应用私密变量，但允许可信服务端注入 `ALONGSIDE_RDT_CREDENTIAL` 和 `ELECTRON_RUN_AS_NODE`；rdt凭据不写入argv或模型上下文。
+- 新增任意skill并不自动产生不存在的第三方账号凭据。需要凭据库解锁、首次导入或第三方续期时，必须明确报错；禁止用自动搜索密钥文件或跨账号复用来掩盖未就绪。
+
 ### 独立 CLI 验收
 
 - 全单元267项通过；独立命令Chrome回归验证模型工具注册与模拟模型调用、真实子进程确认/输出、保存刷新和390px窄屏。原技能库与来路回归通过，依赖边界检查通过。

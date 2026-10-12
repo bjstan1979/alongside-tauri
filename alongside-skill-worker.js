@@ -39,7 +39,9 @@ process.once('message',input=>{
   for(const k of Object.keys(env))if(forbidden(k))delete env[k];
   if(job.env){
     if(job.env.PATH!==undefined)for(const key of Object.keys(env))if(key.toUpperCase()==='PATH')delete env[key];
-    for(const [key,value] of Object.entries(job.env))if(!forbidden(key))env[key]=value;
+    // Trusted parent injection, not arbitrary inherited application secrets.
+    const injected=new Set(['ALONGSIDE_RDT_CREDENTIAL','ELECTRON_RUN_AS_NODE']);
+    for(const [key,value] of Object.entries(job.env))if(!forbidden(key)||injected.has(key))env[key]=value;
   }
   env.ALONGSIDE_SKILL_DIR=job.skillDir;env.ALONGSIDE_WORKSPACE=job.workspace;
   try{child=spawn(job.program,job.args,{cwd:job.cwd,env,windowsHide:true,detached:process.platform!=='win32',stdio:['pipe','pipe','pipe']});}catch(e){return finish(null,e);}
