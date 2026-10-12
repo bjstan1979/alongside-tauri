@@ -399,8 +399,8 @@
       <h4 id="semanticHeading" data-i18n="消息语义回忆">消息语义回忆</h4>
       <label><input id="semanticEnabled" type="checkbox" disabled> <span data-i18n="允许当前书架使用消息语义回忆（默认关闭）">允许当前书架使用消息语义回忆（默认关闭）</span></label>
       <p class="hint" data-i18n="开启后，仅你的消息会发送给已配置的嵌入服务；原始聊天仍留在本地。关闭会删除语义索引，不会删除聊天。只有你可以更改此开关，陪伴者不能更改。">开启后，仅你的消息会发送给已配置的嵌入服务；原始聊天仍留在本地。关闭会删除语义索引，不会删除聊天。只有你可以更改此开关，陪伴者不能更改。</p>
-      <p class="hint" data-i18n="重建会清空语义索引并处理首批消息；未完成时点击「继续建立语义索引」处理下一批。未开启、服务不可用或索引未覆盖时，仍可用关键词回忆。">重建会清空语义索引并处理首批消息；未完成时点击「继续建立语义索引」处理下一批。未开启、服务不可用或索引未覆盖时，仍可用关键词回忆。</p>
-      <div class="row"><button id="semanticReload" type="button" data-i18n="重新读取">重新读取</button><button id="semanticReindex" type="button" disabled data-i18n="重建语义索引">重建语义索引</button></div>
+      <p class="hint" data-i18n="重建会清空语义索引，然后自动逐批处理；可停止并保留已完成部分。未开启、服务不可用或索引未覆盖时，仍可用关键词回忆。">重建会清空语义索引，然后自动逐批处理；可停止并保留已完成部分。未开启、服务不可用或索引未覆盖时，仍可用关键词回忆。</p>
+      <div class="row"><button id="semanticReload" type="button" data-i18n="重新读取">重新读取</button><button id="semanticReindex" type="button" disabled data-i18n="重建语义索引">重建语义索引</button><button id="semanticStop" type="button" hidden data-i18n="停止建立索引">停止建立索引</button></div>
       <p id="semanticStatus" class="hint" role="status"></p>
     </section>
     <details id="memoryHistory" class="legacy-memory memory-history"><summary data-i18n="记忆修订历史">记忆修订历史</summary>

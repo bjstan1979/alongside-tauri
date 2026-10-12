@@ -3,6 +3,13 @@
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
   // User-controlled ongoing cares and semantic recall.
+  "请填写标题，并遵守标题200字、说明2000字上限。": "Enter a title. Limits: title 200 characters, description 2,000.",
+  "将自动继续处理下一批；仍可使用关键词回忆。": "The next batch will run automatically; keyword recall remains available.",
+  "索引已停止，已完成部分保留；可以继续建立。": "Indexing stopped. Completed work is preserved; you can resume.",
+  "将在当前批次结束后停止，已完成部分保留。": "Stopping after the current batch; completed work will be preserved.",
+  "索引未取得进展，已暂停；请稍后继续。": "Indexing made no progress and is paused; resume later.",
+  "停止建立索引": "Stop indexing",
+  "重建会清空语义索引，然后自动逐批处理；可停止并保留已完成部分。未开启、服务不可用或索引未覆盖时，仍可用关键词回忆。": "Rebuilding clears the semantic index, then processes batches automatically. Stop to preserve completed work. Keyword recall remains available when disabled, unavailable, or not yet indexed.",
   "确认": "Confirm",
   "持续牵挂": "Ongoing cares",
   "只由你手动创建、确认和修改；陪伴者不能写入。每个书架最多 30 条，可随时暂停或结束。": "Only you can create, confirm and edit these records; the companion cannot write them. Up to 30 per bookshelf, with the option to pause or resolve them anytime.",

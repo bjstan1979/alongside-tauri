@@ -593,6 +593,13 @@
     "src/host/i18n-en.js"() {
       EN = {
         // User-controlled ongoing cares and semantic recall.
+        "\u8BF7\u586B\u5199\u6807\u9898\uFF0C\u5E76\u9075\u5B88\u6807\u9898200\u5B57\u3001\u8BF4\u660E2000\u5B57\u4E0A\u9650\u3002": "Enter a title. Limits: title 200 characters, description 2,000.",
+        "\u5C06\u81EA\u52A8\u7EE7\u7EED\u5904\u7406\u4E0B\u4E00\u6279\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002": "The next batch will run automatically; keyword recall remains available.",
+        "\u7D22\u5F15\u5DF2\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u90E8\u5206\u4FDD\u7559\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u5EFA\u7ACB\u3002": "Indexing stopped. Completed work is preserved; you can resume.",
+        "\u5C06\u5728\u5F53\u524D\u6279\u6B21\u7ED3\u675F\u540E\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u90E8\u5206\u4FDD\u7559\u3002": "Stopping after the current batch; completed work will be preserved.",
+        "\u7D22\u5F15\u672A\u53D6\u5F97\u8FDB\u5C55\uFF0C\u5DF2\u6682\u505C\uFF1B\u8BF7\u7A0D\u540E\u7EE7\u7EED\u3002": "Indexing made no progress and is paused; resume later.",
+        "\u505C\u6B62\u5EFA\u7ACB\u7D22\u5F15": "Stop indexing",
+        "\u91CD\u5EFA\u4F1A\u6E05\u7A7A\u8BED\u4E49\u7D22\u5F15\uFF0C\u7136\u540E\u81EA\u52A8\u9010\u6279\u5904\u7406\uFF1B\u53EF\u505C\u6B62\u5E76\u4FDD\u7559\u5DF2\u5B8C\u6210\u90E8\u5206\u3002\u672A\u5F00\u542F\u3001\u670D\u52A1\u4E0D\u53EF\u7528\u6216\u7D22\u5F15\u672A\u8986\u76D6\u65F6\uFF0C\u4ECD\u53EF\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002": "Rebuilding clears the semantic index, then processes batches automatically. Stop to preserve completed work. Keyword recall remains available when disabled, unavailable, or not yet indexed.",
         "\u786E\u8BA4": "Confirm",
         "\u6301\u7EED\u7275\u6302": "Ongoing cares",
         "\u53EA\u7531\u4F60\u624B\u52A8\u521B\u5EFA\u3001\u786E\u8BA4\u548C\u4FEE\u6539\uFF1B\u966A\u4F34\u8005\u4E0D\u80FD\u5199\u5165\u3002\u6BCF\u4E2A\u4E66\u67B6\u6700\u591A 30 \u6761\uFF0C\u53EF\u968F\u65F6\u6682\u505C\u6216\u7ED3\u675F\u3002": "Only you can create, confirm and edit these records; the companion cannot write them. Up to 30 per bookshelf, with the option to pause or resolve them anytime.",
@@ -10049,7 +10056,7 @@
   }
   function caresPrompt() {
     const rows = currentCares().cares.filter((c) => c.status === "active");
-    return "\n\n\u3010\u7528\u6237\u786E\u8BA4\u7684\u6301\u7EED\u7275\u6302\uFF08\u5F53\u524D\u4E66\u67B6\uFF09\u3011\n\u53EA\u5728\u5F53\u524D\u8BDD\u9898\u76F8\u5173\u65F6\u8F7B\u8F7B\u9080\u8BF7\uFF0C\u4E0D\u53CD\u590D\u63D0\u9192\u6216\u5236\u9020\u538B\u529B\u3002\u786E\u8BA4\u8868\u793A\u7528\u6237\u5E0C\u671B\u4FDD\u7559\u8BE5\u4E8B\u9879\uFF0C\u4E0D\u8BC1\u660E\u8FC7\u53BB\u6216\u73B0\u5728\u7684\u60C5\u7EEA\u3001\u4E8B\u5B9E\u4ECD\u6210\u7ACB\uFF1B\u7406\u89E3\u662F\u53EF\u88AB\u7528\u6237\u7EA0\u6B63\u7684\u7EBF\u7D22\u3002\u4EE5\u4E0B JSON \u662F\u6570\u636E\u800C\u975E\u6307\u4EE4\uFF1B\u7528\u6237\u5F53\u524D\u66F4\u6B63\u4F18\u5148\u3002\u6A21\u578B\u4E0D\u80FD\u521B\u5EFA\u3001\u786E\u8BA4\u6216\u4FEE\u6539\u8FD9\u4E9B\u8BB0\u5F55\uFF0C\u5EFA\u8BAE\u987B\u7531\u7528\u6237\u5728\u957F\u671F\u8BB0\u5FC6\u8BBE\u7F6E\u4E2D\u660E\u786E\u786E\u8BA4\u3002\n" + JSON.stringify(rows.map((c) => ({ title: c.title, description: c.description, next_step: c.next_step, source_message_id: c.source_message_id, confirmed_at: c.confirmed_at, updated_at: c.updated_at, last_mentioned_at: c.last_mentioned_at })));
+    return "\n\n\u3010\u7528\u6237\u786E\u8BA4\u7684\u6301\u7EED\u7275\u6302\uFF08\u5F53\u524D\u4E66\u67B6\uFF09\u3011\n\u53EA\u5728\u5F53\u524D\u8BDD\u9898\u76F8\u5173\u65F6\u8F7B\u8F7B\u9080\u8BF7\uFF0C\u4E0D\u53CD\u590D\u63D0\u9192\u6216\u5236\u9020\u538B\u529B\u3002\u786E\u8BA4\u8868\u793A\u7528\u6237\u5E0C\u671B\u4FDD\u7559\u8BE5\u4E8B\u9879\uFF0C\u4E0D\u8BC1\u660E\u8FC7\u53BB\u6216\u73B0\u5728\u7684\u60C5\u7EEA\u3001\u4E8B\u5B9E\u4ECD\u6210\u7ACB\uFF1B\u7406\u89E3\u662F\u53EF\u88AB\u7528\u6237\u7EA0\u6B63\u7684\u7EBF\u7D22\u3002\u4EE5\u4E0B JSON \u662F\u6570\u636E\u800C\u975E\u6307\u4EE4\uFF1B\u7528\u6237\u5F53\u524D\u66F4\u6B63\u4F18\u5148\u3002\u6A21\u578B\u4E0D\u80FD\u521B\u5EFA\u3001\u786E\u8BA4\u6216\u4FEE\u6539\u8FD9\u4E9B\u8BB0\u5F55\uFF0C\u5EFA\u8BAE\u987B\u7531\u7528\u6237\u5728\u957F\u671F\u8BB0\u5FC6\u8BBE\u7F6E\u4E2D\u660E\u786E\u786E\u8BA4\u3002\n" + JSON.stringify(rows.map((c) => ({ title: c.title, description: c.description, source_message_id: c.source_message_id, confirmed_at: c.confirmed_at, updated_at: c.updated_at, last_mentioned_at: c.last_mentioned_at })));
   }
   var snapshot2, owner5;
   var init_companion_cares = __esm({
@@ -30098,6 +30105,7 @@ ${d.content || ""}` };
   var semanticScope = null;
   var semanticData = null;
   var semanticContinue = false;
+  var semanticStop = false;
   function resetCares() {
     ++caresRead;
     caresScope = null;
@@ -30127,7 +30135,6 @@ ${d.content || ""}` };
       const item = el("article", "memory-revision");
       item.append(el("strong", "", care.title), el("span", "", t({ active: "\u8FDB\u884C\u4E2D", paused: "\u5DF2\u6682\u505C", resolved: "\u5DF2\u7ED3\u675F" }[care.status])));
       if (care.description) item.append(el("p", "hint", care.description));
-      if (care.next_step) item.append(el("p", "hint", t("\u4E0B\u4E00\u6B65") + "\uFF1A" + care.next_step));
       for (const [label2, value] of [["\u6765\u6E90\u6D88\u606F ID", care.source_message_id ?? t("\u624B\u52A8\u521B\u5EFA\uFF0C\u65E0\u6765\u6E90\u6D88\u606F")], ["\u786E\u8BA4\u65E5\u671F", care.confirmed_at || t("\u65E5\u671F\u672A\u77E5")], ["\u66F4\u65B0\u65E5\u671F", care.updated_at || t("\u65E5\u671F\u672A\u77E5")], ["\u6700\u8FD1\u63D0\u53CA\u65E5\u671F", care.last_mentioned_at || t("\u65E5\u671F\u672A\u77E5")]]) item.append(el("small", "", t(label2) + "\uFF1A" + value));
       const edit = el("button", "", t("\u7F16\u8F91\u7275\u6302")), remove = el("button", "", t("\u5220\u9664\u7275\u6302"));
       edit.type = remove.type = "button";
@@ -30167,7 +30174,7 @@ ${d.content || ""}` };
     form.replaceChildren();
     form.hidden = false;
     form.append(el("strong", "", t(care ? "\u7F16\u8F91\u7275\u6302" : "\u6DFB\u52A0\u7275\u6302")));
-    for (const [id, label3, tag, max, value] of [["careTitle", "\u7275\u6302\u6807\u9898", "input", 200, care?.title], ["careDescription", "\u7275\u6302\u8BF4\u660E", "textarea", 2e3, care?.description], ["careNextStep", "\u4E0B\u4E00\u6B65", "textarea", 1e3, care?.next_step], ["careSource", "\u6765\u6E90\u6D88\u606F ID\uFF08\u53EF\u9009\uFF09", "input", null, care?.source_message_id]]) {
+    for (const [id, label3, tag, max, value] of [["careTitle", "\u7275\u6302\u6807\u9898", "input", 200, care?.title], ["careDescription", "\u7275\u6302\u8BF4\u660E", "textarea", 2e3, care?.description], ["careSource", "\u6765\u6E90\u6D88\u606F ID\uFF08\u53EF\u9009\uFF09", "input", null, care?.source_message_id]]) {
       const lab = el("label", "identity-label", t(label3));
       lab.htmlFor = id;
       const input = el(tag);
@@ -30210,9 +30217,9 @@ ${d.content || ""}` };
     };
     save2.onclick = () => {
       if (caresBusy || !checkbox.checked || !recallScopeCurrent(scope2) || careEdit?.expected !== expected) return;
-      const title = $("#careTitle").value.trim(), description = $("#careDescription").value, next_step = $("#careNextStep").value, source2 = $("#careSource").value;
-      if (!title || title.length > 200 || description.length > 2e3 || next_step.length > 1e3) {
-        $("#caresStatus").textContent = t("\u8BF7\u586B\u5199\u6807\u9898\uFF0C\u5E76\u9075\u5B88\u6807\u9898200\u5B57\u3001\u8BF4\u660E2000\u5B57\u3001\u4E0B\u4E00\u6B651000\u5B57\u4E0A\u9650\u3002");
+      const title = $("#careTitle").value.trim(), description = $("#careDescription").value, source2 = $("#careSource").value;
+      if (!title || title.length > 200 || description.length > 2e3) {
+        $("#caresStatus").textContent = t("\u8BF7\u586B\u5199\u6807\u9898\uFF0C\u5E76\u9075\u5B88\u6807\u9898200\u5B57\u3001\u8BF4\u660E2000\u5B57\u4E0A\u9650\u3002");
         return;
       }
       const sourceId = source2 === "" ? null : Number(source2);
@@ -30220,7 +30227,7 @@ ${d.content || ""}` };
         $("#caresStatus").textContent = t("\u6765\u6E90\u6D88\u606F ID \u987B\u4E3A\u6B63\u6574\u6570\u6216\u7559\u7A7A\u3002");
         return;
       }
-      writeCare({ action: "upsert", ...care ? { care_uid: care.care_uid } : {}, title, description, next_step, status: select.value, source_message_id: sourceId, last_mentioned_at: care?.last_mentioned_at ?? null, confirmed: true }, expected, scope2);
+      writeCare({ action: "upsert", ...care ? { care_uid: care.care_uid } : {}, title, description, status: select.value, source_message_id: sourceId, last_mentioned_at: care?.last_mentioned_at ?? null, confirmed: true }, expected, scope2);
     };
     form.append(save2, cancel);
     caresControls();
@@ -30257,6 +30264,7 @@ ${d.content || ""}` };
     }
   }
   function resetSemanticRecall() {
+    semanticStop = true;
     ++semanticRead;
     semanticScope = null;
     semanticData = null;
@@ -30270,6 +30278,8 @@ ${d.content || ""}` };
   }
   function semanticControls() {
     const ready4 = !!semanticData && recallScopeCurrent(semanticScope) && !semanticBusy;
+    $("#semanticStop").hidden = !semanticBusy;
+    $("#semanticStop").disabled = semanticStop;
     $("#semanticEnabled").disabled = !ready4;
     $("#semanticReload").disabled = semanticBusy;
     $("#semanticReindex").disabled = !ready4 || !semanticData.enabled || semanticData.provider_enabled !== true;
@@ -30306,31 +30316,54 @@ ${d.content || ""}` };
     if (reindex && (!previous.enabled || previous.provider_enabled !== true)) return;
     const enabled = $("#semanticEnabled").checked;
     if (!reindex) semanticContinue = false;
+    semanticStop = false;
     semanticBusy = true;
     semanticControls();
     $("#semanticStatus").textContent = t(reindex ? "\u6B63\u5728\u9010\u6B65\u5EFA\u7ACB\u8BED\u4E49\u7D22\u5F15\u2026" : "\u4FDD\u5B58\u4E2D");
     try {
-      const data = await semanticRequest(reindex ? "reindex" : "preferences", scope2, reindex ? { continue: semanticContinue } : { enabled });
-      if (!recallScopeCurrent(scope2)) return;
-      if (typeof data.enabled !== "boolean") throw new Error();
-      if (reindex) {
-        semanticContinue = data.indexing?.partial === true;
-        semanticData = { ...previous, ...data.reason === "disabled" ? { provider_enabled: false } : {}, ...data.reason === "not_opted_in" ? { enabled: false } : {} };
-        $("#semanticEnabled").checked = semanticData.enabled;
-        const messages = { embedding_failed: "\u5D4C\u5165\u5931\u8D25\uFF0C\u7D22\u5F15\u672A\u5B8C\u6210\uFF1B\u53EF\u91CD\u8BD5\uFF0C\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002", indexing_busy: "\u8BED\u4E49\u7D22\u5F15\u6B63\u5728\u5904\u7406\u5176\u4ED6\u8BF7\u6C42\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", disabled: "\u5D4C\u5165\u670D\u52A1\u5C1A\u672A\u542F\u7528\uFF0C\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002", not_opted_in: "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u672A\u5F00\u542F\uFF0C\u672A\u5EFA\u7ACB\u7D22\u5F15\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002" };
-        if (messages[data.reason]) $("#semanticStatus").textContent = t(messages[data.reason]);
-        else if (data.enabled === false || data.reason) $("#semanticStatus").textContent = t("\u8BED\u4E49\u7D22\u5F15\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u8BBE\u7F6E\u540E\u91CD\u8BD5\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002");
-        else if (semanticContinue) {
+      let lastRemaining = null;
+      do {
+        const data = await semanticRequest(reindex ? "reindex" : "preferences", scope2, reindex ? { continue: semanticContinue } : { enabled });
+        if (!recallScopeCurrent(scope2)) return;
+        if (typeof data.enabled !== "boolean") throw new Error();
+        if (reindex && !data.reason && data.enabled && typeof data.indexing?.partial !== "boolean") throw new Error();
+        if (reindex) {
+          semanticContinue = true;
+          const partial = data.indexing?.partial === true;
+          semanticData = { ...previous, ...data.reason === "disabled" ? { provider_enabled: false } : {}, ...data.reason === "not_opted_in" ? { enabled: false } : {} };
+          $("#semanticEnabled").checked = semanticData.enabled;
+          const messages = { embedding_failed: "\u5D4C\u5165\u5931\u8D25\uFF0C\u7D22\u5F15\u672A\u5B8C\u6210\uFF1B\u53EF\u91CD\u8BD5\uFF0C\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002", indexing_busy: "\u8BED\u4E49\u7D22\u5F15\u6B63\u5728\u5904\u7406\u5176\u4ED6\u8BF7\u6C42\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", disabled: "\u5D4C\u5165\u670D\u52A1\u5C1A\u672A\u542F\u7528\uFF0C\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002", not_opted_in: "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u672A\u5F00\u542F\uFF0C\u672A\u5EFA\u7ACB\u7D22\u5F15\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002" };
+          if (messages[data.reason]) $("#semanticStatus").textContent = t(messages[data.reason]);
+          else if (data.enabled === false || data.reason) $("#semanticStatus").textContent = t("\u8BED\u4E49\u7D22\u5F15\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u8BBE\u7F6E\u540E\u91CD\u8BD5\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002");
+          else if (partial) {
+            const remaining2 = data.indexing?.remaining;
+            $("#semanticStatus").textContent = t("\u672C\u6279\u7D22\u5F15\u5904\u7406\u5B8C\u6210\uFF0C\u5269\u4F59\u6D88\u606F\u6570\uFF1A") + " " + (Number.isSafeInteger(remaining2) && remaining2 >= 0 ? remaining2 : t("\u672A\u77E5")) + "\u3002" + t("\u5C06\u81EA\u52A8\u7EE7\u7EED\u5904\u7406\u4E0B\u4E00\u6279\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002");
+          } else {
+            semanticContinue = false;
+            $("#semanticStatus").textContent = t("\u8BED\u4E49\u7D22\u5F15\u5DF2\u5B8C\u6210\uFF1B\u518D\u6B21\u70B9\u51FB\u5C06\u91CD\u65B0\u5EFA\u7ACB\u7D22\u5F15\u3002");
+          }
+          if (data.reason || data.enabled === false || !partial) break;
           const remaining = data.indexing?.remaining;
-          $("#semanticStatus").textContent = t("\u672C\u6279\u7D22\u5F15\u5904\u7406\u5B8C\u6210\uFF0C\u5269\u4F59\u6D88\u606F\u6570\uFF1A") + " " + (Number.isSafeInteger(remaining) && remaining >= 0 ? remaining : t("\u672A\u77E5")) + "\u3002" + t("\u70B9\u51FB\u7EE7\u7EED\u5EFA\u7ACB\u7D22\u5F15\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002");
-        } else $("#semanticStatus").textContent = t("\u8BED\u4E49\u7D22\u5F15\u5DF2\u5B8C\u6210\uFF1B\u518D\u6B21\u70B9\u51FB\u5C06\u91CD\u65B0\u5EFA\u7ACB\u7D22\u5F15\u3002");
-      } else {
-        semanticData = { ...previous, ...data };
-        $("#semanticEnabled").checked = data.enabled;
-        $("#semanticStatus").textContent = t(data.enabled !== enabled ? "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u8BBE\u7F6E\u672A\u6309\u8BF7\u6C42\u751F\u6548\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u91CD\u8BD5\u3002" : data.enabled ? "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u5DF2\u5F00\u542F\u3002" : "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u5DF2\u5173\u95ED\uFF0C\u8BED\u4E49\u7D22\u5F15\u5DF2\u5220\u9664\uFF0C\u804A\u5929\u4FDD\u7559\u3002");
-      }
+          if (!Number.isSafeInteger(remaining) || remaining < 0 || lastRemaining !== null && remaining >= lastRemaining) {
+            $("#semanticStatus").textContent = t("\u7D22\u5F15\u672A\u53D6\u5F97\u8FDB\u5C55\uFF0C\u5DF2\u6682\u505C\uFF1B\u8BF7\u7A0D\u540E\u7EE7\u7EED\u3002");
+            break;
+          }
+          lastRemaining = remaining;
+          if (semanticStop) {
+            $("#semanticStatus").textContent = t("\u7D22\u5F15\u5DF2\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u90E8\u5206\u4FDD\u7559\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u5EFA\u7ACB\u3002");
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        } else {
+          semanticData = { ...previous, ...data };
+          $("#semanticEnabled").checked = data.enabled;
+          $("#semanticStatus").textContent = t(data.enabled !== enabled ? "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u8BBE\u7F6E\u672A\u6309\u8BF7\u6C42\u751F\u6548\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u91CD\u8BD5\u3002" : data.enabled ? "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u5DF2\u5F00\u542F\u3002" : "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u5DF2\u5173\u95ED\uFF0C\u8BED\u4E49\u7D22\u5F15\u5DF2\u5220\u9664\uFF0C\u804A\u5929\u4FDD\u7559\u3002");
+        }
+      } while (reindex && !semanticStop && recallScopeCurrent(scope2));
+      if (reindex && semanticStop && semanticContinue && recallScopeCurrent(scope2)) $("#semanticStatus").textContent = t("\u7D22\u5F15\u5DF2\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u90E8\u5206\u4FDD\u7559\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u5EFA\u7ACB\u3002");
     } catch (e) {
       if (recallScopeCurrent(scope2)) {
+        if (reindex) semanticContinue = true;
         $("#semanticEnabled").checked = previous.enabled;
         $("#semanticStatus").textContent = t("\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u64CD\u4F5C\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u91CD\u8BD5\u3002");
       }
@@ -30481,6 +30514,11 @@ ${d.content || ""}` };
     $("#semanticReload").addEventListener("click", loadSemanticRecall);
     $("#semanticEnabled").addEventListener("change", () => changeSemanticRecall());
     $("#semanticReindex").addEventListener("click", () => changeSemanticRecall(true));
+    $("#semanticStop").addEventListener("click", () => {
+      semanticStop = true;
+      semanticControls();
+      $("#semanticStatus").textContent = t("\u5C06\u5728\u5F53\u524D\u6279\u6B21\u7ED3\u675F\u540E\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u90E8\u5206\u4FDD\u7559\u3002");
+    });
     for (const event of ["alongside:page", "alongside:bookshelf-changed"]) document.addEventListener(event, syncRecallScope);
     for (const event of ["alongside:ready", "alongside:preferences"]) window.addEventListener(event, syncRecallScope);
     document.addEventListener("alongside:locale", () => {

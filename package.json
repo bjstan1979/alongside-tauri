@@ -71,7 +71,7 @@
     "test:ops": "node test/regression-ops-coverage.js",
     "test:history-ui": "node test/regression-history-ui.js",
     "test:history-api": "node test/regression-history-api.js",
-    "test:companion": "node test/regression-companion.js",
+    "test:companion": "node test/regression-companion.js && node test/regression-semantic-index.js",
     "test:controls": "node test/regression-chat-controls.js",
     "test:replies": "node test/regression-reply-actions.js && npm run test:chat-grab",
     "test:modes": "node test/regression-writing-intent.js",

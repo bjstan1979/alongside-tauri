@@ -158,7 +158,7 @@ async function loadMemoryHistory(){
 const recallScope=()=>({token:bridgeToken(),note:state.noteUid,shelf:state.bookshelfUid});
 const recallScopeCurrent=s=>!!s&&s.token===bridgeToken()&&s.note===state.noteUid&&s.shelf===state.bookshelfUid;
 let caresRead=0,caresBusy=false,caresScope=null,caresData=null,careEdit=null;
-let semanticRead=0,semanticBusy=false,semanticScope=null,semanticData=null,semanticContinue=false;
+let semanticRead=0,semanticBusy=false,semanticScope=null,semanticData=null,semanticContinue=false,semanticStop=false;
 function resetCares(){
   ++caresRead;caresScope=null;caresData=null;careEdit=null;
   $('#caresRows').replaceChildren();$('#caresForm').replaceChildren();$('#caresForm').hidden=true;
@@ -179,7 +179,6 @@ function renderCares(){
     const item=el('article','memory-revision');
     item.append(el('strong','',care.title),el('span','',t({active:'进行中',paused:'已暂停',resolved:'已结束'}[care.status])));
     if(care.description)item.append(el('p','hint',care.description));
-    if(care.next_step)item.append(el('p','hint',t('下一步')+'：'+care.next_step));
     for(const [label,value] of [['来源消息 ID',care.source_message_id??t('手动创建，无来源消息')],['确认日期',care.confirmed_at||t('日期未知')],['更新日期',care.updated_at||t('日期未知')],['最近提及日期',care.last_mentioned_at||t('日期未知')]])item.append(el('small','',t(label)+'：'+value));
     const edit=el('button','',t('编辑牵挂')),remove=el('button','',t('删除牵挂'));edit.type=remove.type='button';
     const expected=caresData,scope=caresScope;
@@ -204,7 +203,7 @@ function openCareForm(care,expected=caresData,scope=caresScope){
   if(caresBusy||!expected||!recallScopeCurrent(scope))return;
   careEdit={care,expected,scope};const form=$('#caresForm');form.replaceChildren();form.hidden=false;
   form.append(el('strong','',t(care?'编辑牵挂':'添加牵挂')));
-  for(const [id,label,tag,max,value] of [['careTitle','牵挂标题','input',200,care?.title],['careDescription','牵挂说明','textarea',2000,care?.description],['careNextStep','下一步','textarea',1000,care?.next_step],['careSource','来源消息 ID（可选）','input',null,care?.source_message_id]]){
+  for(const [id,label,tag,max,value] of [['careTitle','牵挂标题','input',200,care?.title],['careDescription','牵挂说明','textarea',2000,care?.description],['careSource','来源消息 ID（可选）','input',null,care?.source_message_id]]){
     const lab=el('label','identity-label',t(label));lab.htmlFor=id;const input=el(tag);input.id=id;input.value=value??'';
     if(max)input.maxLength=max;if(id==='careSource'){input.type='number';input.min='1';input.step='1';}
     form.append(lab,input);
@@ -217,11 +216,11 @@ function openCareForm(care,expected=caresData,scope=caresScope){
   cancel.onclick=()=>{if(caresBusy)return;careEdit=null;form.replaceChildren();form.hidden=true;};
   save.onclick=()=>{
     if(caresBusy||!checkbox.checked||!recallScopeCurrent(scope)||careEdit?.expected!==expected)return;
-    const title=$('#careTitle').value.trim(),description=$('#careDescription').value,next_step=$('#careNextStep').value,source=$('#careSource').value;
-    if(!title||title.length>200||description.length>2000||next_step.length>1000){$('#caresStatus').textContent=t('请填写标题，并遵守标题200字、说明2000字、下一步1000字上限。');return;}
+    const title=$('#careTitle').value.trim(),description=$('#careDescription').value,source=$('#careSource').value;
+    if(!title||title.length>200||description.length>2000){$('#caresStatus').textContent=t('请填写标题，并遵守标题200字、说明2000字上限。');return;}
     const sourceId=source===''?null:Number(source);
     if(sourceId!==null&&(!/^\d+$/.test(source)||!Number.isSafeInteger(sourceId)||sourceId<1)){$('#caresStatus').textContent=t('来源消息 ID 须为正整数或留空。');return;}
-    writeCare({action:'upsert',...(care?{care_uid:care.care_uid}:{}),title,description,next_step,status:select.value,source_message_id:sourceId,last_mentioned_at:care?.last_mentioned_at??null,confirmed:true},expected,scope);
+    writeCare({action:'upsert',...(care?{care_uid:care.care_uid}:{}),title,description,status:select.value,source_message_id:sourceId,last_mentioned_at:care?.last_mentioned_at??null,confirmed:true},expected,scope);
   };
   form.append(save,cancel);caresControls();$('#careTitle').focus();
 }
@@ -243,12 +242,13 @@ async function writeCare(fields,expected,scope){
   }
 }
 function resetSemanticRecall(){
-  ++semanticRead;semanticScope=null;semanticData=null;semanticContinue=false;$('#semanticEnabled').checked=false;$('#semanticEnabled').disabled=true;
+  semanticStop=true;++semanticRead;semanticScope=null;semanticData=null;semanticContinue=false;$('#semanticEnabled').checked=false;$('#semanticEnabled').disabled=true;
   $('#semanticReindex').textContent=t('重建语义索引');
   $('#semanticReload').disabled=semanticBusy;$('#semanticReindex').disabled=true;$('#semanticStatus').textContent='';
 }
 function semanticControls(){
   const ready=!!semanticData&&recallScopeCurrent(semanticScope)&&!semanticBusy;
+  $('#semanticStop').hidden=!semanticBusy;$('#semanticStop').disabled=semanticStop;
   $('#semanticEnabled').disabled=!ready;$('#semanticReload').disabled=semanticBusy;
   $('#semanticReindex').disabled=!ready||!semanticData.enabled||semanticData.provider_enabled!==true;
   $('#semanticReindex').textContent=t(semanticContinue?'继续建立语义索引':'重建语义索引');
@@ -273,29 +273,45 @@ async function changeSemanticRecall(reindex=false){
   if(reindex&&(!previous.enabled||previous.provider_enabled!==true))return;
   const enabled=$('#semanticEnabled').checked;
   if(!reindex)semanticContinue=false;
-  semanticBusy=true;semanticControls();$('#semanticStatus').textContent=t(reindex?'正在逐步建立语义索引…':'保存中');
+  semanticStop=false;semanticBusy=true;semanticControls();$('#semanticStatus').textContent=t(reindex?'正在逐步建立语义索引…':'保存中');
   try{
-    const data=await semanticRequest(reindex?'reindex':'preferences',scope,reindex?{continue:semanticContinue}:{enabled});
-    if(!recallScopeCurrent(scope))return;
-    if(typeof data.enabled!=='boolean')throw new Error();
-    if(reindex){
-      semanticContinue=data.indexing?.partial===true;
-      // Provider availability and user consent are separate. A disabled provider
-      // must not make the opt-in checkbox falsely look switched off.
-      semanticData={...previous,...(data.reason==='disabled'?{provider_enabled:false}:{}),...(data.reason==='not_opted_in'?{enabled:false}:{})};
-      $('#semanticEnabled').checked=semanticData.enabled;
-      const messages={embedding_failed:'嵌入失败，索引未完成；可重试，仍可使用关键词回忆。',indexing_busy:'语义索引正在处理其他请求，请稍后重试。',disabled:'嵌入服务尚未启用，仍可使用关键词回忆。',not_opted_in:'消息语义回忆未开启，未建立索引；仍可使用关键词回忆。'};
-      if(messages[data.reason])$('#semanticStatus').textContent=t(messages[data.reason]);
-      else if(data.enabled===false||data.reason)$('#semanticStatus').textContent=t('语义索引未完成，请重新读取设置后重试；仍可使用关键词回忆。');
-      else if(semanticContinue){
+    let lastRemaining=null;
+    do {
+      const data=await semanticRequest(reindex?'reindex':'preferences',scope,reindex?{continue:semanticContinue}:{enabled});
+      if(!recallScopeCurrent(scope))return;
+      if(typeof data.enabled!=='boolean')throw new Error();
+      if(reindex&&!data.reason&&data.enabled&&typeof data.indexing?.partial!=='boolean')throw new Error();
+      if(reindex){
+        // Once a batch has been submitted, retries must never clear completed work.
+        semanticContinue=true;
+        const partial=data.indexing?.partial===true;
+        // Provider availability and user consent are separate. A disabled provider
+        // must not make the opt-in checkbox falsely look switched off.
+        semanticData={...previous,...(data.reason==='disabled'?{provider_enabled:false}:{}),...(data.reason==='not_opted_in'?{enabled:false}:{})};
+        $('#semanticEnabled').checked=semanticData.enabled;
+        const messages={embedding_failed:'嵌入失败，索引未完成；可重试，仍可使用关键词回忆。',indexing_busy:'语义索引正在处理其他请求，请稍后重试。',disabled:'嵌入服务尚未启用，仍可使用关键词回忆。',not_opted_in:'消息语义回忆未开启，未建立索引；仍可使用关键词回忆。'};
+        if(messages[data.reason])$('#semanticStatus').textContent=t(messages[data.reason]);
+        else if(data.enabled===false||data.reason)$('#semanticStatus').textContent=t('语义索引未完成，请重新读取设置后重试；仍可使用关键词回忆。');
+        else if(partial){
+          const remaining=data.indexing?.remaining;
+          $('#semanticStatus').textContent=t('本批索引处理完成，剩余消息数：')+' '+(Number.isSafeInteger(remaining)&&remaining>=0?remaining:t('未知'))+'。'+t('将自动继续处理下一批；仍可使用关键词回忆。');
+        }else {semanticContinue=false;$('#semanticStatus').textContent=t('语义索引已完成；再次点击将重新建立索引。');}
+        if(data.reason||data.enabled===false||!partial)break;
         const remaining=data.indexing?.remaining;
-        $('#semanticStatus').textContent=t('本批索引处理完成，剩余消息数：')+' '+(Number.isSafeInteger(remaining)&&remaining>=0?remaining:t('未知'))+'。'+t('点击继续建立索引；仍可使用关键词回忆。');
-      }else $('#semanticStatus').textContent=t('语义索引已完成；再次点击将重新建立索引。');
-    }else{
-      semanticData={...previous,...data};$('#semanticEnabled').checked=data.enabled;
-      $('#semanticStatus').textContent=t(data.enabled!==enabled?'消息语义回忆设置未按请求生效，请重新读取后重试。':data.enabled?'消息语义回忆已开启。':'消息语义回忆已关闭，语义索引已删除，聊天保留。');
-    }
-  }catch(e){if(recallScopeCurrent(scope)){$('#semanticEnabled').checked=previous.enabled;$('#semanticStatus').textContent=t('消息语义回忆操作失败，请重新读取后重试。');}}
+        if(!Number.isSafeInteger(remaining)||remaining<0||(lastRemaining!==null&&remaining>=lastRemaining)){
+          $('#semanticStatus').textContent=t('索引未取得进展，已暂停；请稍后继续。');break;
+        }
+        lastRemaining=remaining;
+        if(semanticStop){$('#semanticStatus').textContent=t('索引已停止，已完成部分保留；可以继续建立。');break;}
+        // Yield between batches so stop/navigation events can be observed.
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }else{
+        semanticData={...previous,...data};$('#semanticEnabled').checked=data.enabled;
+        $('#semanticStatus').textContent=t(data.enabled!==enabled?'消息语义回忆设置未按请求生效，请重新读取后重试。':data.enabled?'消息语义回忆已开启。':'消息语义回忆已关闭，语义索引已删除，聊天保留。');
+      }
+    }while(reindex&&!semanticStop&&recallScopeCurrent(scope));
+    if(reindex&&semanticStop&&semanticContinue&&recallScopeCurrent(scope))$('#semanticStatus').textContent=t('索引已停止，已完成部分保留；可以继续建立。');
+  }catch(e){if(recallScopeCurrent(scope)){if(reindex)semanticContinue=true;$('#semanticEnabled').checked=previous.enabled;$('#semanticStatus').textContent=t('消息语义回忆操作失败，请重新读取后重试。');}}
   finally{semanticBusy=false;if(!recallScopeCurrent(scope))await loadSemanticRecall();else semanticControls();}
 }
 function syncRecallScope(){
@@ -429,6 +445,7 @@ export function bindSettings(){
   $('#semanticReload').addEventListener('click',loadSemanticRecall);
   $('#semanticEnabled').addEventListener('change',()=>changeSemanticRecall());
   $('#semanticReindex').addEventListener('click',()=>changeSemanticRecall(true));
+  $('#semanticStop').addEventListener('click',()=>{semanticStop=true;semanticControls();$('#semanticStatus').textContent=t('将在当前批次结束后停止，已完成部分保留。');});
   for(const event of ['alongside:page','alongside:bookshelf-changed'])document.addEventListener(event,syncRecallScope);
   for(const event of ['alongside:ready','alongside:preferences'])window.addEventListener(event,syncRecallScope);
   // Preserve unsaved fields and the confirmation gate when the locale changes.
