@@ -69,14 +69,22 @@ function percentile(values, p){
 function average(values){ return values.length ? values.reduce((a,b)=>a+b,0)/values.length : 0; }
 async function startChaosProxy(inst){
   const targetPort=inst.port;
+  const evidence={delayed:0,dropped:0};
   const server=http.createServer((req,res)=>{
     const drop=req.headers['x-chaos-drop']==='1';
     const delay=Number(req.headers['x-chaos-delay-ms']||0);
     const headers={...req.headers}; delete headers['x-chaos-drop']; delete headers['x-chaos-delay-ms'];
     const upstream=http.request({host:'127.0.0.1',port:targetPort,path:req.url,method:req.method,headers}, response=>{
       const send=()=>{ res.writeHead(response.statusCode,response.headers); response.pipe(res); };
-      if(drop){ const timer=setTimeout(()=>{ response.destroy(); res.destroy(); },10); response.on('error',()=>{}); response.once('close',()=>clearTimeout(timer)); }
-      else if(delay) setTimeout(send,delay); else send();
+      if(drop){
+        response.on('error',()=>{});
+        evidence.dropped++;
+        response.destroy(); res.destroy();
+      }else if(delay){
+        evidence.delayed++;
+        const timer=setTimeout(()=>{ if(!res.destroyed)send(); else response.destroy(); },delay);
+        res.once('close',()=>{ clearTimeout(timer); response.destroy(); });
+      }else send();
     });
     const timeout=setTimeout(()=>upstream.destroy(new Error('proxy upstream timeout')),5000);
     upstream.once('close',()=>clearTimeout(timeout));
@@ -86,17 +94,21 @@ async function startChaosProxy(inst){
     req.pipe(upstream);
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  return {server,base:`http://127.0.0.1:${server.address().port}`,close:()=>new Promise(resolve=>{ server.close(()=>resolve()); server.closeAllConnections?.(); })};
+  return {server,evidence,base:`http://127.0.0.1:${server.address().port}`,close:()=>new Promise(resolve=>{ server.close(()=>resolve()); server.closeAllConnections?.(); })};
 }
-async function inFlightAbort(proxyBase, headers){
+async function inFlightAbort(proxy, headers){
+  const before=proxy.evidence.delayed;
   const controller=new AbortController();
   const result=new Promise(resolve=>{
-    fetch(`${proxyBase}/api/notes?q=in-flight-cancelled`, {headers:{...headers,'X-Chaos-Delay-Ms':'500'},signal:controller.signal})
+    fetch(`${proxy.base}/api/notes?q=in-flight-cancelled`, {headers:{...headers,'X-Chaos-Delay-Ms':'500'},signal:controller.signal})
       .then(()=>resolve({ok:false}))
       .catch(error=>resolve({ok:error.name==='AbortError'||error.code==='ABORT_ERR'}));
     setTimeout(()=>resolve({timeout:true}),1000).unref();
   });
-  await sleep(30); controller.abort();
+  const deadline=Date.now()+1000;
+  while(proxy.evidence.delayed===before && Date.now()<deadline)await sleep(5);
+  controller.abort();
+  assert.equal(proxy.evidence.delayed,before+1,'Bridge response must reach proxy before cancellation');
   const outcome=await result;
   if(outcome.timeout) throw new Error('in-flight abort timeout');
   return outcome.ok;
@@ -150,17 +162,25 @@ test(`bridge chaos soak survives traffic, cancellation, disconnect, crash and re
       const read=await fetchBounded(`${base}/api/notes?q=长时`, {headers});
       assert.equal(read.status,200); reads++;
     }catch(error){
-      if(forcedCrashes && (crashRecoveryActive || !chaosDone)) crashWindowFailures++;
-      else unexpectedFailures++;
+      const transport=error instanceof TypeError && ['ECONNREFUSED','ECONNRESET','UND_ERR_SOCKET'].includes(error.cause?.code);
+      if(crashRecoveryActive && transport)crashWindowFailures++;
+      else { unexpectedFailures++; throw error; }
     }
     latencies.push(Date.now()-started);
     const memory=rssBytes(run.child.pid); if(memory !== null) rss.push(memory);
-    if((writes % 10) === 0){
-      if(await inFlightAbort(proxy.base, headers)) cancelled++;
+    if(writes>0 && (writes % 10) === 0 && !crashRecoveryActive){
+      assert.equal(await inFlightAbort(proxy, headers),true,'client must observe actual abort'); cancelled++;
+      const before=proxy.evidence.dropped;
+      let transportError=null;
       try{
-        const dropped=await fetchBounded(`${proxy.base}/api/notes?q=connection-drop`, {headers:{...headers,'X-Chaos-Drop':'1'}},1000);
-        if(!dropped.ok) networkFailures++; else unexpectedFailures++;
-      }catch(error){ if(['AbortError','TimeoutError','TypeError'].includes(error.name)) networkFailures++; else unexpectedFailures++; }
+        await fetchBounded(`${proxy.base}/api/notes?q=connection-drop`, {headers:{...headers,'X-Chaos-Drop':'1'}},1000);
+      }catch(error){ transportError=error; }
+      assert.equal(proxy.evidence.dropped,before+1,'drop must follow a real Bridge response');
+      assert.equal(transportError?.name,'TypeError','HTTP errors and timeouts are not transport drops');
+      assert.ok(['UND_ERR_SOCKET','ECONNRESET'].includes(transportError.cause?.code));
+      networkFailures++;
+      const recovered=await fetchBounded(`${proxy.base}/api/notes?q=recovery`,{headers});
+      assert.equal(recovered.status,200,'proxy and Bridge must serve after faults');
     }
     if(Date.now()>=nextProgress){
       const current=rss.at(-1);
@@ -172,11 +192,15 @@ test(`bridge chaos soak survives traffic, cancellation, disconnect, crash and re
   if(chaosError) throw chaosError;
   assert.ok(writes >= 1); assert.ok(reads <= writes);
   assert.equal(unexpectedFailures, 0);
-  assert.ok(forcedCrashes === 0 || restarts >= forcedCrashes);
+  assert.ok(cancelled>0 && networkFailures>0,'faults must actually occur');
+  if(seconds>=10){ assert.equal(forcedCrashes,1); assert.ok(restarts>=1); }
+  assert.equal(proxy.evidence.dropped,networkFailures);
+  assert.equal(proxy.evidence.delayed,cancelled);
   await stop(run.child);
   run=await start(inst); restarts++;
   const after=await fetchBounded(`${base}/api/notes?q=长时`, {headers});
   assert.equal(after.status,200);
+  await stop(run.child);
   const db=new DatabaseSync(path.join(inst.dir,'alongside.db'));
   const integrity=db.prepare('PRAGMA integrity_check').get().integrity_check;
   assert.equal(integrity,'ok');
@@ -194,8 +218,18 @@ test(`bridge chaos soak survives traffic, cancellation, disconnect, crash and re
   for(const [title,hash] of acknowledged) assert.equal(persistedByTitle.get(title),hash,`content mismatch for ${title}`);
   assert.equal(persisted, acknowledged.size);
   const checkpoint=db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
-  assert.ok(checkpoint.length>=1);
+  assert.equal(checkpoint.length,1);
+  assert.equal(checkpoint[0].busy,0,'WAL checkpoint must not be blocked');
+  assert.equal(checkpoint[0].log,0,'TRUNCATE must leave zero WAL frames');
+  assert.equal(checkpoint[0].checkpointed,0);
   db.close();
+  const reopened=new DatabaseSync(path.join(inst.dir,'alongside.db'));
+  try{
+    assert.equal(reopened.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    for(const row of reopened.prepare("SELECT title,content_md FROM notes WHERE title LIKE '长时测试 %'").all()){
+      assert.equal(crypto.createHash('sha256').update(row.content_md).digest('hex'),acknowledged.get(row.title));
+    }
+  }finally{ reopened.close(); }
   await stop(run.child);
   const first=rss.slice(0,Math.max(1,Math.floor(rss.length*.1)));
   const middle=rss.slice(Math.floor(rss.length*.45),Math.floor(rss.length*.55));

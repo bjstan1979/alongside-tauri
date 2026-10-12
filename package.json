@@ -92,6 +92,7 @@
     "test:tb-binding": "node scripts/check-tb-binding.cjs",
     "test:runtime-contract": "node scripts/check-runtime-contract.cjs",
     "bench:migrate": "node scripts/bench-schema-startup.cjs",
+    "bench:catalog": "node scripts/bench-bookshelf-catalog.cjs",
     "test:pkg-verify": "node scripts/verify-package.cjs",
     "test:gen-lock": "node test/regression-generate-lock.js",
     "test:gen-lock-e2e": "node test/e2e/real-gen-lock.js",

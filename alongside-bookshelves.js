@@ -274,7 +274,15 @@ function catalog(db,user){
     ) pg ON pg.user=n.user AND pg.note_uid=n.note_uid
     WHERE n.user=? ORDER BY n.updated_at DESC,n.id DESC
   `).all(user,user);
-  return shelves.map(shelf=>({...shelf,notes:notes.filter(n=>n.bookshelf_uid===shelf.bookshelf_uid)}));
+  // Preserve SQL order within each shelf without rescanning all notes per shelf.
+  const byShelf=new Map();
+  for(const note of notes){
+    const uid=note.bookshelf_uid;
+    let group=byShelf.get(uid);
+    if(!group){ group=[]; byShelf.set(uid,group); }
+    group.push(note);
+  }
+  return shelves.map(shelf=>({...shelf,notes:byShelf.get(shelf.bookshelf_uid)||[]}));
 }
 
 function listShelfSessions(db,user,bookshelfUid){
