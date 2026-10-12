@@ -40,7 +40,7 @@ function trimExtractedPage(raw, maxChars = 200000){
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
 const PROPOSAL_TOOLS = new Set(["edit_workspace", "insert_image", "insert_audio"]);
 
-const DISCUSSION_TOOLS = new Set(["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
+const DISCUSSION_TOOLS = new Set(["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion", "recall_semantic_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
 
 async function withToolMutation(fn){
   state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;

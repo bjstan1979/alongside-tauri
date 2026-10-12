@@ -66,6 +66,29 @@ function ensureBookshelves(db,log=()=>{}){
       created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
       PRIMARY KEY(user,bookshelf_uid,version)
     );
+    CREATE TABLE IF NOT EXISTS bookshelf_cares (
+      care_uid TEXT NOT NULL,
+      user TEXT NOT NULL,
+      bookshelf_uid TEXT NOT NULL,
+      title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
+      description TEXT NOT NULL DEFAULT '' CHECK(length(description)<=2000),
+      next_step TEXT NOT NULL DEFAULT '' CHECK(length(next_step)<=1000),
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','paused','resolved')),
+      source_message_id INTEGER,
+      last_mentioned_at TEXT,
+      confirmed_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      PRIMARY KEY(user,bookshelf_uid,care_uid)
+    );
+    /* This shelf ledger survives individual deletes: version zero must never
+       become reusable after removing the last private care. No content history. */
+    CREATE TABLE IF NOT EXISTS bookshelf_care_versions (
+      user TEXT NOT NULL,
+      bookshelf_uid TEXT NOT NULL,
+      version INTEGER NOT NULL CHECK(version>=0),
+      PRIMARY KEY(user,bookshelf_uid)
+    );
     CREATE TABLE IF NOT EXISTS bookshelf_session_owners (
       user TEXT NOT NULL,
       bookshelf_uid TEXT NOT NULL,
@@ -480,6 +503,8 @@ function installBookshelves({db,route,readBody,json}){
       db.prepare('DELETE FROM bookshelf_profiles WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_memory_revisions WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
+      db.prepare('DELETE FROM bookshelf_cares WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
+      db.prepare('DELETE FROM bookshelf_care_versions WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_session_owners WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_title_markers WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);

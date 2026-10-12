@@ -7,6 +7,96 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME }){
+// Explicit authenticated UI requests only; deliberately not registered as a
+// model tool and never folded into the existing companion-memory ledger.
+const CARE_UID=/^care-[a-f0-9]{32}$/;
+const CARE_NOTE_UID=/^n-\d{8}-\d{6}-[a-f0-9]{8}$/;
+function careSnapshot(user,note){
+  return {note_uid:note.note_uid,bookshelf_uid:note.bookshelf_uid,
+    version:db.prepare('SELECT version FROM bookshelf_care_versions WHERE user=? AND bookshelf_uid=?').get(user,note.bookshelf_uid)?.version||0,
+    cares:db.prepare('SELECT * FROM bookshelf_cares WHERE user=? AND bookshelf_uid=? ORDER BY created_at,care_uid').all(user,note.bookshelf_uid)};
+}
+function careNote(user,uid){
+  return db.prepare(`SELECT n.note_uid,n.bookshelf_uid FROM notes n JOIN bookshelves b
+    ON b.user=n.user AND b.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?`).get(user,uid);
+}
+route('GET','/api/companion-cares',({res,USER,u})=>{
+  res.setHeader('Cache-Control','no-store');
+  const uid=u.searchParams.get('note_uid');
+  if(typeof uid!=='string'||!CARE_NOTE_UID.test(uid))return json(res,400,{error:'有效 note_uid 必填'});
+  const note=careNote(USER,uid);
+  if(!note)return json(res,404,{error:'笔记不存在'});
+  return json(res,200,careSnapshot(USER,note));
+});
+route('POST','/api/companion-cares',async({req,res,USER})=>{
+  res.setHeader('Cache-Control','no-store');
+  let b;
+  try{b=JSON.parse(await readBody(req,32768));}catch(e){
+    if(e instanceof SyntaxError)return json(res,400,{error:'无效 JSON'});
+    throw e;
+  }
+  const base=['note_uid','action','expected_version','care_uid'];
+  const fields=['confirmed','title','description','next_step','status','source_message_id','last_mentioned_at'];
+  if(!b||typeof b!=='object'||Array.isArray(b)||!['upsert','delete'].includes(b.action)
+    ||Object.keys(b).some(k=>![...base,...(b.action==='upsert'?fields:[])].includes(k))
+    ||typeof b.note_uid!=='string'||!CARE_NOTE_UID.test(b.note_uid)
+    ||!Number.isSafeInteger(b.expected_version)||b.expected_version<0||b.expected_version>=Number.MAX_SAFE_INTEGER
+    ||(b.care_uid!==undefined&&(typeof b.care_uid!=='string'||!CARE_UID.test(b.care_uid)))
+    ||(b.action==='delete'&&b.care_uid===undefined))return json(res,400,{error:'无效的关心事项请求'});
+  if(b.action==='upsert'){
+    if(b.confirmed!==true)return json(res,400,{error:'保存需要用户明确确认'});
+    if(typeof b.title!=='string'||!b.title.trim()||b.title.length>200
+      ||[['description',2000],['next_step',1000]].some(([k,max])=>b[k]!==undefined&&(typeof b[k]!=='string'||b[k].length>max))
+      ||(b.status!==undefined&&!['active','paused','resolved'].includes(b.status))
+      ||(b.source_message_id!==undefined&&b.source_message_id!==null&&(!Number.isSafeInteger(b.source_message_id)||b.source_message_id<1))
+      ||(b.last_mentioned_at!==undefined&&b.last_mentioned_at!==null&&(typeof b.last_mentioned_at!=='string'
+        ||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(b.last_mentioned_at)
+        ||!Number.isFinite(Date.parse(b.last_mentioned_at))||new Date(b.last_mentioned_at).toISOString()!==b.last_mentioned_at)))
+      return json(res,400,{error:'无效的关心事项字段或长度'});
+  }
+  // Ownership, source visibility, cap and version all read inside the write
+  // transaction, including note moves. No asynchronous gap before commit.
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const fail=(status,error,extra={})=>{db.exec('ROLLBACK');return json(res,status,{error,...extra});};
+    const note=careNote(USER,b.note_uid);
+    if(!note)return fail(404,'笔记不存在');
+    const current=careSnapshot(USER,note);
+    if(current.version!==b.expected_version)return fail(409,'关心事项已更新，请重新读取',current);
+    const uid=b.care_uid||'care-'+crypto.randomBytes(16).toString('hex');
+    const old=current.cares.find(c=>c.care_uid===uid);
+    if(b.action==='delete'){
+      if(!old)return fail(404,'关心事项不存在');
+      db.prepare('DELETE FROM bookshelf_cares WHERE user=? AND bookshelf_uid=? AND care_uid=?').run(USER,note.bookshelf_uid,uid);
+    }else{
+      if(!old&&current.cares.length>=30)return fail(400,'每个书架最多 30 条关心事项');
+      const source=b.source_message_id===undefined?(old?.source_message_id??null):b.source_message_id;
+      if(source!==null){
+        const owned=db.prepare(`SELECT m.id FROM messages m WHERE m.id=? AND m.user=?
+          AND m.role IN ('user','assistant') AND m.text<>'' AND m.tool_calls_json IS NULL
+          AND m.session IN (SELECT session FROM notes WHERE user=? AND bookshelf_uid=?
+            UNION SELECT session FROM context_scope_bindings WHERE user=? AND bookshelf_uid=?)
+          AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.turn_id=m.turn_id
+            AND (e.note_uid=? OR e.note_uid IN (SELECT note_uid FROM notes WHERE user=? AND bookshelf_uid=?)))`).get(
+          source,USER,USER,note.bookshelf_uid,USER,note.bookshelf_uid,note.bookshelf_uid,USER,note.bookshelf_uid);
+        if(!owned)return fail(400,'来源消息不属于当前书架或已被排除');
+      }
+      db.prepare(`INSERT INTO bookshelf_cares(user,bookshelf_uid,care_uid,title,description,next_step,status,source_message_id,last_mentioned_at)
+        VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user,bookshelf_uid,care_uid) DO UPDATE SET
+        title=excluded.title,description=excluded.description,next_step=excluded.next_step,status=excluded.status,
+        source_message_id=excluded.source_message_id,last_mentioned_at=excluded.last_mentioned_at,
+        confirmed_at=datetime('now','localtime'),updated_at=datetime('now','localtime')`).run(
+        USER,note.bookshelf_uid,uid,b.title.trim(),b.description??old?.description??'',b.next_step??old?.next_step??'',
+        b.status??old?.status??'active',source,b.last_mentioned_at===undefined?(old?.last_mentioned_at??null):b.last_mentioned_at);
+    }
+    const changed=db.prepare(`INSERT INTO bookshelf_care_versions(user,bookshelf_uid,version) VALUES(?,?,1)
+      ON CONFLICT(user,bookshelf_uid) DO UPDATE SET version=version+1 WHERE version=?`).run(USER,note.bookshelf_uid,b.expected_version);
+    if(!changed.changes)return fail(409,'关心事项已更新，请重新读取');
+    const result=careSnapshot(USER,note);
+    db.exec('COMMIT');
+    return json(res,200,{ok:true,care_uid:uid,...result});
+  }catch(e){db.exec('ROLLBACK');throw e;}
+});
 const MEMORY_LIMIT=16000, MEMORY_REVISION_LIMIT=100;
 function memoryUsage(row={content:''}){return {current_length:row.content.length,limit:MEMORY_LIMIT};}
 function memoryMeta(body={}){

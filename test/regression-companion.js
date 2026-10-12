@@ -127,7 +127,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.getByRole("button",{name:"说不清这里",exact:true}).click();
     await page.waitForFunction(()=>!state.generating && document.querySelector("#bThread").textContent.includes("像是你想先把这个画面"));
     check("selection action passes actual quotation",requests[0].messages.at(-1).content.includes(quote));
-    check("discussion exposes only read tools across continuation",requests.length===2 && requests.every(r=>r.tools.every(t=>["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion","read_workspace","note_history","read_note","search_notes","read_reference","search_references","read_context","read_page","task_status"].includes(t.function.name))));
+    check("discussion exposes only read tools across continuation",requests.length===2 && requests.every(r=>r.tools.every(t=>["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion","recall_semantic_companion","read_workspace","note_history","read_note","search_notes","read_reference","search_references","read_context","read_page","task_status"].includes(t.function.name))));
     check("execution layer refuses hallucinated write",requests[1].messages.some(m=>m.role==="tool" && JSON.parse(m.content).ok===false) && await page.evaluate(()=>workspaceHTML())===selectionBefore);
     check("model receives current agreement and reader guidance",requests.every(r=>r.messages[0].content.includes("那盏没有打开的灯") && r.messages[0].content.includes("读者感受")));
     await page.unrouteAll({behavior:"wait"});

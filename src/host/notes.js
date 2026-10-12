@@ -7,6 +7,7 @@ import { locale, t } from './i18n.js';
 import { loadIdentity } from './identity.js';
 import { abortGeneration } from './generation.js';
 import { invalidateCompanionMemory } from './companion-memory.js';
+import { invalidateCompanionCares } from './companion-cares.js';
 import { flushPendingUserRevision, refreshRevisionSeq, writeRevision } from './revisions.js';
 import { clearBubbleThread, restoreHistory, syncSessionPointer } from './sessions.js';
 import { resetReferences } from './references.js';
@@ -192,6 +193,7 @@ async function toolNewNote(title,options={}){
   state.bookshelfUid=activeShelfUid;
   loadIdentity().catch(() => {}); /* 清除原陪伴者在界面中的称呼 */
   invalidateCompanionMemory();
+  invalidateCompanionCares();
   // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
   clearTimeout(dbSaveTimer);
   const initialSave = await toolSaveNote(null, true);

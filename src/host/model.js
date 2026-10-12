@@ -9,6 +9,7 @@ import { buildSystemPrompt } from './prompts.js';
 import historyProjection from '../../alongside-history.js';
 import {acquireTaskForeground} from './task-session.js';
 import {readCompanionMemory} from './companion-memory.js';
+import {readCompanionCares} from './companion-cares.js';
 import { loadIdentity } from './identity.js';
 import { createClientId, createNoteUid, state, workspaceScope } from './state.js';
 import webContract from '../../alongside-web.js';
@@ -52,6 +53,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const contextIdentity = workspaceScope.capture({revision:true});
   await generationRead(loadIdentity(), requestCtrl.signal);
   await generationRead(readCompanionMemory(), requestCtrl.signal);
+  await generationRead(readCompanionCares(), requestCtrl.signal);
   const agreement = await generationRead(readNoteAgreement(contextIdentity.noteUid), requestCtrl.signal);
   requestCtrl.signal.throwIfAborted();
   if(!contextIdentity.current())

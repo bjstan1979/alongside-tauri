@@ -143,17 +143,19 @@ function vectorCache(loadRows,fingerprint){
   };
 }
 /* ---- 嵌入客户端：批量、重试、4xx（非 429）不重试 ---- */
-async function embedTexts(cfg,http,texts){
+async function embedTexts(cfg,http,texts,{signal,beforeRequest,timeoutMs=60000,attempts=3}={}){
   const out=[];
   for(let i=0;i<texts.length;i+=BATCH){
     const slice=texts.slice(i,i+BATCH).map(t=>String(t).slice(0,TEXT_CAP));
     let last=null;
-    for(let attempt=0;attempt<3;attempt++){
+    for(let attempt=0;attempt<attempts;attempt++){
+      signal?.throwIfAborted();
+      beforeRequest?.();
       try{
         const res=await http(cfg.base+'/embeddings',{method:'POST',
           headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
           body:JSON.stringify({model:cfg.model,input:slice,encoding_format:'float'}),
-          signal:AbortSignal.timeout(60000)});
+          signal:signal?AbortSignal.any([signal,AbortSignal.timeout(timeoutMs)]):AbortSignal.timeout(timeoutMs)});
         if(!res.ok){
           const err=new Error('embeddings HTTP '+res.status);
           if(res.status>=400&&res.status<500&&res.status!==429){last=err;break;}
@@ -165,7 +167,7 @@ async function embedTexts(cfg,http,texts){
           throw new Error('嵌入响应格式无效');
         for(const d of arr)out.push(Float32Array.from(d.embedding));
         last=null;break;
-      }catch(e){last=e;if(attempt<2)await new Promise(r=>setTimeout(r,800*(attempt+1)));}
+      }catch(e){signal?.throwIfAborted();last=e;if(attempt<attempts-1)await new Promise(r=>setTimeout(r,800*(attempt+1)));}
     }
     if(last)throw last;
   }
@@ -174,7 +176,7 @@ async function embedTexts(cfg,http,texts){
 function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,interval=90000,fetchImpl}){
   const cfg=resolveConfig(root);
   const http=fetchImpl||( (u,o)=>fetch(u,o));
-  const client=texts=>embedTexts(cfg,http,texts);
+  const client=(texts,options)=>embedTexts(cfg,http,texts,options);
   db.exec(`CREATE TABLE IF NOT EXISTS note_embed_chunks(
     user TEXT NOT NULL,note_uid TEXT NOT NULL,page_id TEXT NOT NULL,
     block_id TEXT NOT NULL,ord INTEGER NOT NULL,
@@ -519,6 +521,187 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     const q=typeof b.q==='string'&&b.q.trim()?b.q.trim().slice(0,400):(String(n.title||'')+' '+String(n.content_md||'').slice(0,300)).trim();
     const results=await semantic(USER,q,{excludeNoteUid:uid,limit:Math.min(Number(b.limit)||8,20)});
     return {enabled:true,results};
+  });
+  /* Conversation recall is an opt-in query path, separate from note/reference vectors.
+     Historical user words are clues, never inferred companion facts. No background
+     work or transaction survives an await; one gate covers indexing and rebuilds. */
+  db.exec(`CREATE TABLE IF NOT EXISTS message_semantic_preferences(
+    user TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(user,bookshelf_uid));
+    CREATE TABLE IF NOT EXISTS message_embed_chunks(
+    user TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,message_id INTEGER NOT NULL,
+    session TEXT NOT NULL,turn_id TEXT,created_at TEXT,text TEXT NOT NULL,
+    ord INTEGER NOT NULL,hash TEXT NOT NULL,model TEXT NOT NULL,vec BLOB,dim INTEGER NOT NULL,
+    PRIMARY KEY(user,bookshelf_uid,message_id,ord));
+    CREATE TABLE IF NOT EXISTS message_embed_meta(
+    user TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,message_id INTEGER NOT NULL,
+    hash TEXT NOT NULL,model TEXT NOT NULL,indexed_at INTEGER NOT NULL,chunks INTEGER NOT NULL,
+    PRIMARY KEY(user,bookshelf_uid,message_id));`);
+  const hasMessageTable=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+  const columnsOf=name=>new Set(db.prepare(`PRAGMA table_info(${name})`).all().map(c=>c.name));
+  if(hasMessageTable('messages')&&['id','user'].every(c=>columnsOf('messages').has(c)))
+    db.exec(`CREATE TRIGGER IF NOT EXISTS messages_embed_delete AFTER DELETE ON messages BEGIN
+      DELETE FROM message_embed_chunks WHERE user=OLD.user AND message_id=OLD.id;
+      DELETE FROM message_embed_meta WHERE user=OLD.user AND message_id=OLD.id;
+    END;`);
+  if(hasMessageTable('bookshelves')&&['user','bookshelf_uid'].every(c=>columnsOf('bookshelves').has(c)))
+    db.exec(`CREATE TRIGGER IF NOT EXISTS bookshelves_message_embed_delete AFTER DELETE ON bookshelves BEGIN
+      DELETE FROM message_embed_chunks WHERE user=OLD.user AND bookshelf_uid=OLD.bookshelf_uid;
+      DELETE FROM message_embed_meta WHERE user=OLD.user AND bookshelf_uid=OLD.bookshelf_uid;
+      DELETE FROM message_semantic_preferences WHERE user=OLD.user AND bookshelf_uid=OLD.bookshelf_uid;
+    END;`);
+  function messageShelf(user,uid,expected){
+    if(!hasMessageTable('notes')||!columnsOf('notes').has('bookshelf_uid'))bad('笔记不存在。',404);
+    const n=db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(user,uid);
+    if(!n||!n.bookshelf_uid||(expected!==undefined&&n.bookshelf_uid!==expected))bad('笔记不存在或书架已改变。',404);
+    if(hasMessageTable('bookshelves')&&!db.prepare('SELECT 1 FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(user,n.bookshelf_uid))bad('书架不存在。',404);
+    return n.bookshelf_uid;
+  }
+  function liveMessages(user,shelf){
+    if(!hasMessageTable('messages'))throw new Error('message_schema_unavailable');
+    const cols=columnsOf('messages');
+    if(!['id','user','session','role','text','turn_id','created_at','tool_calls_json'].every(c=>cols.has(c)))throw new Error('message_schema_unavailable');
+    const scope=hasMessageTable('context_scope_bindings')
+      ?' UNION SELECT session FROM context_scope_bindings WHERE user=? AND bookshelf_uid=?':'';
+    const sessions=db.prepare(`SELECT session FROM notes WHERE user=? AND bookshelf_uid=?${scope}`)
+      .all(...(scope?[user,shelf,user,shelf]:[user,shelf])).map(r=>r.session).filter(Boolean);
+    if(!sessions.length)return [];
+    let excluded='',args=[user,...sessions];
+    if(hasMessageTable('context_excluded_turns')){
+      const shelves=hasMessageTable('bookshelves')?' UNION SELECT bookshelf_uid FROM bookshelves WHERE user=? AND bookshelf_uid=?':'';
+      excluded=` AND NOT EXISTS(SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.turn_id=m.turn_id AND e.note_uid IN (SELECT note_uid FROM notes WHERE user=? AND bookshelf_uid=?${shelves}))`;
+      args.push(user,shelf,...(shelves?[user,shelf]:[]));
+    }
+    return db.prepare(`SELECT id,session,turn_id,created_at,text FROM messages m WHERE user=?
+      AND session IN (${sessions.map(()=>'?').join(',')}) AND role='user' AND tool_calls_json IS NULL
+      ${cols.has('tool_call_id')?'AND tool_call_id IS NULL':''}
+      ${cols.has('tool_name')?'AND tool_name IS NULL':''}${excluded} ORDER BY id DESC`).all(...args)
+      .filter(r=>r.text.trim().length>=12&&/[\p{L}\p{N}]/u.test(r.text))
+      .map(r=>({...r,hash:hashOf(JSON.stringify([r.text,r.session,r.turn_id,r.created_at]))}));
+  }
+  const messageAtomic=fn=>{
+    db.exec('SAVEPOINT message_embed_write');
+    try{const out=fn();db.exec('RELEASE message_embed_write');return out;}
+    catch(e){db.exec('ROLLBACK TO message_embed_write; RELEASE message_embed_write');throw e;}
+  };
+  const messageOptedIn=(user,shelf)=>db.prepare('SELECT enabled FROM message_semantic_preferences WHERE user=? AND bookshelf_uid=?').get(user,shelf)?.enabled===1;
+  const requireMessageConsent=(user,shelf)=>{if(!messageOptedIn(user,shelf))throw new Error('not_opted_in');};
+  for(const method of ['GET','POST'])reg(method,'/api/companion-history/semantic/preferences',async({USER,req,u})=>{
+    const b=method==='POST'?JSON.parse(await readBody(req,4096)||'{}'):{};
+    if(method==='POST'&&(!b||typeof b!=='object'||Array.isArray(b)||
+      Object.keys(b).some(k=>!['note_uid','enabled'].includes(k))||typeof b.note_uid!=='string'||typeof b.enabled!=='boolean'))
+      bad('需要对象参数：note_uid 字符串和 enabled 布尔值。');
+    const uid=method==='POST'?b.note_uid:(u?.searchParams.get('note_uid')||'');
+    if(!uid.trim())bad('需要 note_uid。');
+    const shelf=messageShelf(USER,uid);
+    if(method==='POST'){
+      if(typeof b.enabled!=='boolean')bad('enabled must be boolean.');
+      messageAtomic(()=>{
+        db.prepare(`INSERT INTO message_semantic_preferences VALUES(?,?,?) ON CONFLICT(user,bookshelf_uid)
+          DO UPDATE SET enabled=excluded.enabled`).run(USER,shelf,b.enabled?1:0);
+        if(!b.enabled){
+          db.prepare('DELETE FROM message_embed_chunks WHERE user=? AND bookshelf_uid=?').run(USER,shelf);
+          db.prepare('DELETE FROM message_embed_meta WHERE user=? AND bookshelf_uid=?').run(USER,shelf);
+        }
+      });
+    }
+    return {note_uid:uid,enabled:messageOptedIn(USER,shelf),provider_enabled:cfg.enabled};
+  });
+  let messageIndexing=false;
+  function messageState(user,shelf){
+    const rows=liveMessages(user,shelf),meta=new Map(db.prepare('SELECT * FROM message_embed_meta WHERE user=? AND bookshelf_uid=?').all(user,shelf).map(r=>[r.message_id,r]));
+    const pending=rows.filter(r=>{const m=meta.get(r.id);return !m||m.hash!==r.hash||m.model!==cfg.model;});
+    return {rows,pending,status:{eligible:rows.length,indexed:rows.length-pending.length,remaining:pending.length,partial:pending.length>0,busy:messageIndexing,budget:12,chunk_budget:32}};
+  }
+  async function indexMessages(user,uid,shelf,rebuild=false,options){
+    if(messageIndexing)return {reason:'indexing_busy'};
+    messageIndexing=true;
+    try{
+      messageShelf(user,uid,shelf);
+      requireMessageConsent(user,shelf);
+      if(rebuild)messageAtomic(()=>{
+        db.prepare('DELETE FROM message_embed_chunks WHERE user=? AND bookshelf_uid=?').run(user,shelf);
+        db.prepare('DELETE FROM message_embed_meta WHERE user=? AND bookshelf_uid=?').run(user,shelf);
+      });
+      const texts=[],pending=[];
+      for(const row of messageState(user,shelf).pending.slice(0,12)){
+        // Newest first, keep whole messages; at most 32 chunks / one HTTP batch.
+        const count=Math.ceil(Math.min(row.text.length,3200)/800);
+        if(texts.length+count>32)break;
+        const start=texts.length;
+        for(let i=0;i<Math.min(row.text.length,3200);i+=800)texts.push(row.text.slice(i,i+800));
+        pending.push({row,start,end:texts.length});
+      }
+      const vectors=texts.length?await client(texts,options):[];
+      messageShelf(user,uid,shelf);
+      requireMessageConsent(user,shelf);
+      if(vectors.some(v=>!v.length||!Array.from(v).every(Number.isFinite)))throw new Error('invalid_vectors');
+      const liveById=new Map(liveMessages(user,shelf).map(r=>[r.id,r]));
+      for(const {row,start,end} of pending){
+        const live=liveById.get(row.id);
+        if(!live||live.hash!==row.hash)continue;
+        const chunks=texts.slice(start,end),vecs=vectors.slice(start,end);
+        messageShelf(user,uid,shelf);
+        requireMessageConsent(user,shelf);
+        messageAtomic(()=>{
+          db.prepare('DELETE FROM message_embed_chunks WHERE user=? AND bookshelf_uid=? AND message_id=?').run(user,shelf,row.id);
+          const insert=db.prepare('INSERT INTO message_embed_chunks VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
+          chunks.forEach((text,i)=>insert.run(user,shelf,row.id,row.session,row.turn_id,row.created_at,text,i,row.hash,cfg.model,Buffer.from(vecs[i].buffer,vecs[i].byteOffset,vecs[i].byteLength),vecs[i].length));
+          db.prepare(`INSERT INTO message_embed_meta VALUES(?,?,?,?,?,?,?) ON CONFLICT(user,bookshelf_uid,message_id)
+            DO UPDATE SET hash=excluded.hash,model=excluded.model,indexed_at=excluded.indexed_at,chunks=excluded.chunks`)
+            .run(user,shelf,row.id,row.hash,cfg.model,now(),chunks.length);
+        });
+      }
+      return {};
+    }finally{messageIndexing=false;}
+  }
+  for(const rebuild of [false,true])reg('POST',`/api/companion-history/semantic${rebuild?'/reindex':''}`,async({USER,req})=>{
+    const b=JSON.parse(await readBody(req,16384)||'{}');
+    if(!b||typeof b!=='object'||Array.isArray(b)||typeof b.note_uid!=='string'||
+      (Object.hasOwn(b,'continue')&&(typeof b.continue!=='boolean'||!rebuild)))bad('无效的语义检索参数。');
+    const uid=b.note_uid;
+    if(!uid.trim())bad('需要 note_uid。');
+    const shelf=messageShelf(USER,uid);
+    if(!messageOptedIn(USER,shelf))return {enabled:false,results:[],reason:'not_opted_in',indexing:{partial:true}};
+    if(!cfg.enabled)return {enabled:false,results:[],reason:'disabled',indexing:{partial:true}};
+    const q=typeof b.q==='string'?b.q.trim().slice(0,800):'';
+    if(!rebuild&&!q)bad('需要搜索词。');
+    // Shared 12s deadline covers indexing and query, one attempt per HTTP call.
+    // Abort the transport itself, never race an upload against a detached timer.
+    const options={signal:AbortSignal.timeout(12000),timeoutMs:12000,attempts:1,beforeRequest:()=>{
+      messageShelf(USER,uid,shelf);requireMessageConsent(USER,shelf);
+    }};
+    try{
+      const out=await indexMessages(USER,uid,shelf,rebuild&&b.continue!==true,options);
+      messageShelf(USER,uid,shelf);
+      if(rebuild)return {enabled:true,results:[],...out,indexing:messageState(USER,shelf).status};
+      requireMessageConsent(USER,shelf);
+      const [query]=await client([q],options);
+      messageShelf(USER,uid,shelf);
+      requireMessageConsent(USER,shelf);
+      const state=messageState(USER,shelf),live=new Map(state.rows.map(r=>[r.id,r])),best=new Map();
+      for(const c of db.prepare('SELECT * FROM message_embed_chunks WHERE user=? AND bookshelf_uid=? AND model=?').all(USER,shelf,cfg.model)){
+        const r=live.get(c.message_id);
+        if(!r||r.hash!==c.hash||!c.vec||c.vec.length!==c.dim*4||query.length!==c.dim)continue;
+        const v=toVec(c.vec,c.dim);if(!v)continue;
+        const score=cosine(query,v);
+        if(!Number.isFinite(score)||score<MIN_SCORE||(best.get(r.id)?.score||0)>=score)continue;
+        const offset=c.ord*800;
+        best.set(r.id,{id:r.id,message_id:r.id,session:r.session,turn_id:r.turn_id,created_at:r.created_at,
+          role:'user',text:r.text.slice(offset,offset+700),excerpt:r.text.slice(offset,offset+700),offset,total:r.text.length,
+          score:Number(score.toFixed(4)),provenance:{user:USER,bookshelf_uid:shelf,message_id:r.id,session:r.session,turn_id:r.turn_id,created_at:r.created_at},
+          epistemic_status:'correctable_historical_clue'});
+      }
+      const limit=Math.max(1,Math.min(20,Math.trunc(Number(b.limit)||8)));
+      return {enabled:true,results:[...best.values()].sort((a,b)=>b.score-a.score).slice(0,limit),...out,indexing:state.status};
+    }catch(e){
+      if(e.status)throw e;
+      log('[embed] conversation recall failed',e?.message);
+      messageShelf(USER,uid,shelf);
+      if(!messageOptedIn(USER,shelf))return {enabled:false,results:[],reason:'not_opted_in',indexing:{partial:true}};
+      let status={partial:true};try{status=messageState(USER,shelf).status;}catch{}
+      return {enabled:true,results:[],reason:e.message==='message_schema_unavailable'?'message_schema_unavailable':'embedding_failed',indexing:status};
+    }
   });
   const timer=interval&&cfg.enabled?setInterval(()=>Promise.resolve().then(async()=>{
     if(indexing||refIndexing)return;

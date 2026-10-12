@@ -49,6 +49,14 @@ export async function restoreCompanionMemory(version,expected=currentMemory()){
   if(!res.ok)throw Object.assign(new Error(data.error||'记忆恢复失败'),{status:res.status,details:data});
   snapshot={...data,owner:key};return snapshot;
 }
+export async function semanticRecallCompanion(args={}){
+  const key=owner();
+  const res=await apiFetch('/api/companion-history/semantic',{method:'POST',body:JSON.stringify({note_uid:state.noteUid||'',q:args.query||'',limit:6})});
+  const data=await res.json();
+  if(key!==owner())throw new Error('陪伴者已切换，请重新查阅来路');
+  if(!res.ok)throw new Error(data.error||'语义来路读取失败');
+  return data;
+}
 export async function recallCompanion(args={}){
   const key=owner(),params=new URLSearchParams({note_uid:state.noteUid||''});
   for(const k of ['q','id','before','offset','limit'])if(args[k]!=null)params.set(k,String(args[k]));
