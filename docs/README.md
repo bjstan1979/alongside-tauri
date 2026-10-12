@@ -61,7 +61,7 @@ node test/revisions-recent.js <id> --detail
 
 保留 `e2e-lifecycle-ai.js`、`e2e/real-full-scenario.js`、`e2e/real-markdown-coverage.js` 及 `e2e/env.sh`、`e2e/mock-model.js`，用于参考真实模型生命周期、完整交互和 Markdown 格式场景。它们不属于当前自动化门禁，部分环境复制清单和宿主接口已落后于模块拆分，不能视为开箱即用的现行测试。
 
-使用前须复核隔离实例的依赖、当前接口、浏览器与失败清理路径，并显式提供测试模型配置；不要指向生产服务。未配置模型时也不要假定所有脚本都会自动跳过。
+使用前须复核隔离实例的依赖、当前接口、浏览器与失败清理路径，并显式提供测试模型配置；不要指向生产服务。真实模型配置的现行政策（仅测试入口，不限制产品模型）见 [real-model-testing.md](real-model-testing.md)：当前 canonical acceptance model 为 `gpt-6.1-sol`，`glm-5.3-flash` 严格拒绝，缺省模型自动采用 canonical。未配置模型时也不要假定所有脚本都会自动跳过。`e2e/env.sh` 始终只启动 mock 模型，不迁移 provider 配置。
 
 ## 临时文件约定
 

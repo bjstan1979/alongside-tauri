@@ -6,24 +6,9 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { modelCfg } = require("./_real-model-config");
 
-/* 模型配置：环境变量 > ~/.config/alongside/test.env（export 三行） */
-function modelCfg(){
-  let { ALONGSIDE_API_BASE: base, ALONGSIDE_API_KEY: key, ALONGSIDE_MODEL: model } = process.env;
-  if(!base || !key || !model){
-    const envPath = path.join(os.homedir(), ".config/alongside/test.env");
-    if(!fs.existsSync(envPath)) throw new Error("未找到模型配置：设 ALONGSIDE_API_BASE/KEY/MODEL 或写 ~/.config/alongside/test.env");
-    for(const line of fs.readFileSync(envPath, "utf8").split("\n")){
-      const m = /^\s*export\s+([A-Z_]+)=(.*)\s*$/.exec(line);
-      if(!m) continue;
-      if(m[1] === "ALONGSIDE_API_BASE" && !base) base = m[2];
-      if(m[1] === "ALONGSIDE_API_KEY" && !key) key = m[2];
-      if(m[1] === "ALONGSIDE_MODEL" && !model) model = m[2];
-    }
-  }
-  if(!base || !key || !model) throw new Error("模型配置不完整");
-  return { base, key, model };
-}
+/* Centralized strict real-test configuration; values are never logged. */
 
 (async () => {
 const cfg = modelCfg();

@@ -7,7 +7,7 @@
    2. 补丁 window.fetch：所有页内直接 fetch 桥接的调用（脚本清理逻辑等）自动带 X-Alongside-Token 头 */
 const fs = require("fs");
 const path = require("path");
-const os = require("os");
+const { modelCfg } = require("./_real-model-config");
 function readToken(){
   if(process.env.ALONGSIDE_TOKEN) return process.env.ALONGSIDE_TOKEN;
   try{ return fs.readFileSync(path.join(__dirname, "..", ".alongside-token"), "utf8").trim(); }catch(e){ return ""; }
@@ -35,7 +35,12 @@ module.exports.hostHarness = async function(page){
      在无外网环境（如虚拟机）也能结束、截图不悬挂。必须最先注册（playwright
      LIFO：后注册者优先），让下面的 guide 强制路由仍能命中；套件自己的 mock
      更晚注册，同样优先于本条。真实模型 API 主机豁免（T8/T9 直连模型套件）。 */
-  const modelHost=(()=>{try{return new URL(module.exports.modelCfg().base).host;}catch(e){return '';}})();
+  // Host routing is a mock-suite concern, not the real-provider policy gate.
+  // applyCfg/modelCfg at real entry points remains strict; ambient stale config must
+  // not make deterministic mock suites fail before they can install their routes.
+  let realCfg = null;
+  try{ realCfg = module.exports.modelCfg(); }catch(e){ realCfg = null; }
+  const modelHost = realCfg ? new URL(realCfg.base).host : '';
   await page.route(/^https?:\/\//,route=>{
     const host=route.request().url().split('/')[2]||'';
     if(/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return route.continue();
@@ -57,32 +62,16 @@ module.exports.hostHarness = async function(page){
     };
   });
 };
-/* 真实模型配置（需要模型的测试用）：只读环境变量，不依赖任何临时文件。
-   - ALONGSIDE_TEST_MODEL：JSON 字符串 {"base":"…","key":"…","model":"…"}（优先）
-   - 或分变量：ALONGSIDE_API_BASE / ALONGSIDE_API_KEY / ALONGSIDE_MODEL
-   持久化：~/.config/alongside/test.env（0600，本文件若存在且环境变量未设时自动加载）。
-   格式：export ALONGSIDE_API_BASE=… / export ALONGSIDE_API_KEY=… / export ALONGSIDE_MODEL=… */
-function loadEnvFile(){
-  try{
-    const p = path.join(os.homedir(), ".config", "alongside", "test.env");
-    for(const line of fs.readFileSync(p, "utf8").split(/\r?\n/)){
-      const m = /^\s*export\s+([A-Z_]+)\s*=\s*(.*)\s*$/.exec(line);
-      if(m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, "");
-    }
-  }catch(e){}
-}
-function modelCfg(){
-  loadEnvFile();
-  if(process.env.ALONGSIDE_TEST_MODEL){
-    try{ return JSON.parse(process.env.ALONGSIDE_TEST_MODEL); }catch(e){}
-  }
-  const { ALONGSIDE_API_BASE: base, ALONGSIDE_API_KEY: key, ALONGSIDE_MODEL: model } = process.env;
-  return (base && key && model) ? { base, key, model } : null;
-}
+/* Real-test configuration only; product model choices are unaffected.
+   JSON ALONGSIDE_TEST_MODEL takes precedence over the three ALONGSIDE_* vars.
+   Missing variables fall back to ~/.config/alongside/test.env (0600).
+   With base/key present, omitted model defaults to gpt-6.1-sol.
+   glm-5.3-flash is prohibited; other explicit models remain portable.
+   See docs/real-model-testing.md for schema, precedence and secret handling. */
 /* 页面预置真实模型配置（alongside.cfg），使 useRealAPI() 生效 */
 module.exports.applyCfg = async function(page){
   const cfg = modelCfg();
-  if(!cfg) throw new Error("未找到模型配置：设置 ALONGSIDE_TEST_MODEL（JSON）或 ALONGSIDE_API_BASE/ALONGSIDE_API_KEY/ALONGSIDE_MODEL，\n  或写 ~/.config/alongside/test.env（export ALONGSIDE_API_BASE=… 等三行）");
+  if(!cfg) throw new Error("未找到模型配置：设置 ALONGSIDE_TEST_MODEL（JSON）或 ALONGSIDE_API_BASE/ALONGSIDE_API_KEY（模型默认 gpt-6.1-sol），\n  或写 ~/.config/alongside/test.env（0600）");
   await page.addInitScript((c) => { localStorage.setItem("alongside.cfg", JSON.stringify(c)); }, cfg);
   return cfg;
 };

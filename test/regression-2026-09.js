@@ -88,7 +88,11 @@ const waitPort = async (port, tries = 50) => {
   const page = await (await browser.newContext()).newPage();
   await __tb(page, TOKEN);
   let cfg = null;
-  try{ cfg = __tb.modelCfg(); await __tb.applyCfg(page); }catch(e){ console.log("  ⚠ 真实模型配置缺失，T8 跳过"); }
+  try{ cfg = __tb.modelCfg(); await __tb.applyCfg(page); }
+  catch(e){
+    if(e && /^ALONGSIDE_REAL_/.test(e.code || "")) throw e;
+    console.log("  ⚠ 真实模型配置缺失，T8 跳过");
+  }
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.pmView, null, { timeout: 15000 });
   await page.waitForTimeout(600);
