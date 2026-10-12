@@ -8,7 +8,7 @@ import { friendlyError } from './errors.js';
 import { loadModelConfig, saveModelConfig, compressionConfig, cfg, modelThinkingParams, useRealAPI } from './model-config.js';
 import { agAccount, syncProviderForm, validateSummaryGoogle } from './oauth.js';
 import { PERSONA_PROMPT } from './prompts.js';
-import { companionName, customPersona, loadIdentity, saveIdentity } from './identity.js';
+import { companionName, customPersona, loadIdentity, saveIdentity, PERSONA_SECTIONS, parsePersona, formatPersona } from './identity.js';
 import { activeProposal, confirmProposal, proposalModeOn } from './proposals.js';
 import { state } from './state.js';
 import {readCompanionMemory,restoreCompanionMemory,listCompanionMemoryRevisions,saveCompanionMemory} from './companion-memory.js';
@@ -158,42 +158,53 @@ async function loadMemoryHistory(){
 let settingsDownIn = false;
 let personaRead = 0;
 let personaSaving = false;
+const personaFields = ['companionName','personaEditor',...PERSONA_SECTIONS.map(([key])=>'persona-'+key)];
+function fillPersonaForm(value){
+  const {sections,legacy}=parsePersona(value);
+  $('#personaEditor').value=legacy;
+  for(const [key] of PERSONA_SECTIONS)$('#persona-'+key).value=sections[key];
+}
+function personaFormValue(){
+  const sections=Object.fromEntries(PERSONA_SECTIONS.map(([key])=>[key,$('#persona-'+key).value]));
+  const legacy=$('#personaEditor').value;
+  return Object.values(sections).some(v=>v.trim())?formatPersona(sections,legacy):legacy.trim();
+}
 async function readPersonaForm(){
   if(personaSaving)return;
   const seq=++personaRead;
   $('#personaStatus').textContent=t('读取中');
-  for(const id of ['companionName','personaEditor','personaSave','personaReset']) $('#'+id).disabled=true;
+  for(const id of [...personaFields,'personaSave','personaReset','personaReload']) $('#'+id).disabled=true;
   try{
     const p=await loadIdentity({refresh:true});
     if(seq!==personaRead)return;
     $('#companionName').value=companionName();
-    $('#personaEditor').value=customPersona() || PERSONA_PROMPT.join('\n');
+    fillPersonaForm(customPersona() || PERSONA_PROMPT.join('\n'));
     $('#personaStatus').textContent=!p.version && customPersona() ? t('旧人格待同步') : t('已读取');
   }catch(e){if(seq===personaRead){$('#personaStatus').textContent=t('读取失败');showToast(e.message);}}
-  finally{if(seq===personaRead)for(const id of ['companionName','personaEditor','personaSave','personaReset']) $('#'+id).disabled=false;}
+  finally{if(seq===personaRead)for(const id of [...personaFields,'personaSave','personaReset','personaReload']) $('#'+id).disabled=false;}
 }
 async function savePersonaForm(reset=false){
   if(personaSaving)return;
   const name=reset ? '并肩' : $('#companionName').value.trim();
-  let persona=reset ? '' : $('#personaEditor').value.trim();
+  let persona=reset ? '' : personaFormValue();
   if(persona===PERSONA_PROMPT.join('\n').trim())persona='';
   if([...name].length>32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name)){showToast(t('名字须为单行且不超过32字'));return;}
-  if(persona.length>6000){showToast(t('语气描述不超过6000字'));return;}
+  if(persona.length>6000){showToast(t('性格设置总计不超过6000字'));return;}
   // Restore visible, editable defaults immediately, even if synchronization
   // later fails. The active profile changes only after a successful save.
-  if(reset){$('#companionName').value='并肩';$('#personaEditor').value=PERSONA_PROMPT.join('\n');}
+  if(reset){$('#companionName').value='并肩';fillPersonaForm(PERSONA_PROMPT.join('\n'));}
   // Freeze the form while saving, including reload, so a late read cannot
   // overwrite either the draft or a successful save acknowledgement.
   ++personaRead;
   personaSaving=true;
-  for(const id of ['companionName','personaEditor','personaSave','personaReset','personaReload']) $('#'+id).disabled=true;
+  for(const id of [...personaFields,'personaSave','personaReset','personaReload']) $('#'+id).disabled=true;
   $('#personaStatus').textContent=t('保存中');
   try{
     await saveIdentity(name,persona);
     $('#personaStatus').textContent=location.protocol==='file:'?t('仅本地保存'):t('已同步');
     showToast(reset?t('已恢复默认语气，名字重置为并肩'):t('陪伴设置已保存，下一轮对话生效'));
   }catch(e){$('#personaStatus').textContent=t('保存失败');showToast(e.message);}
-  finally{personaSaving=false;for(const id of ['companionName','personaEditor','personaSave','personaReset','personaReload']) $('#'+id).disabled=false;}
+  finally{personaSaving=false;for(const id of [...personaFields,'personaSave','personaReset','personaReload']) $('#'+id).disabled=false;}
 }
 
 /* 修改预览（审阅模式）开关：默认开；关闭则并肩修改直接生效（回到旧行为）。
@@ -214,7 +225,7 @@ function toggleReview(){
   showToast(on ? t("已开启：并肩的修改会先预览，应用后生效") : t("已关闭：并肩的修改将直接生效"));
 }
 
-/* 名字与语气模板：只描述说话方式，不包含行为角色（那属于「这篇的约定」的职责）。
+/* 名字与性格模板：描述相处风格，不授权操作，也不覆盖本篇约定。
    点击后填入表单，用户可自由二次编辑，点保存才生效。 */
 const PERSONA_TEMPLATES = [
   { name:'小暖', persona:[
@@ -237,10 +248,18 @@ const PERSONA_TEMPLATES = [
 function bindPersonaTemplates(){
   $('#personaTemplates').querySelectorAll('.persona-template').forEach(btn=>{
     btn.addEventListener('click', ()=>{
+      if(personaSaving || $('#personaSave').disabled)return;
       const tpl=PERSONA_TEMPLATES[Number(btn.dataset.template)];
       if(!tpl)return;
       $('#companionName').value=tpl.name;
-      $('#personaEditor').value=tpl.persona;
+      fillPersonaForm(formatPersona({
+        role:['安静可靠的阅读与生活搭子','坦诚务实的思考伙伴','好奇灵动的灵感搭子'][Number(btn.dataset.template)],
+        tone:tpl.persona,
+        rhythm:'篇幅跟随当前需要；小事简短，复杂问题才展开。',
+        focus:'从我当前关心的事出发，不把你的兴趣强加给我。',
+        boundaries:'受邀时参与；我想安静或还没说完时留出空间。',
+        language:'默认简体中文；称呼以名字字段为准。'
+      }));
       $('#personaStatus').textContent=t('模板已填入，可自由修改后保存');
       $('#personaSave').focus();
     });

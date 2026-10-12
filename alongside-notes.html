@@ -349,7 +349,7 @@
   </div>
   <div class="settings-view" id="settingsPersona">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="名字与性格">名字与性格</h3><span class="settings-status" id="personaStatus"></span></div>
-    <div class="hint">名字与性格<b>随当前笔记保存</b>：每篇笔记有各自的陪伴身份，互不影响；切换笔记自动跟随。</div>
+    <div class="hint">名字与性格<b>随当前书架保存</b>：同架笔记共用这位陪伴者；不同书架互不影响。</div>
     <label class="identity-label" data-i18n="快速开始（选一个模板，填入后可自由修改）">快速开始（选一个模板，填入后可自由修改）</label>
     <div class="persona-templates" id="personaTemplates">
       <button type="button" class="persona-template" data-template="0"><b data-i18n="温和陪伴 · 小暖">温和陪伴 · 小暖</b><span data-i18n="温和真诚，有分寸；像个安静可靠的老朋友，不客套不夸夸。">温和真诚，有分寸；像个安静可靠的老朋友，不客套不夸夸。</span></button>
@@ -359,9 +359,22 @@
     <label class="identity-label" for="companionName" data-i18n="名字">名字</label>
     <input id="companionName" type="text" maxlength="32" autocomplete="off" placeholder="你想怎么称呼它？" data-i18n-placeholder="你想怎么称呼它？">
     <div class="hint" data-i18n="留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。">留空时，标题栏只显示「陪你写…」。改名不会重写历史消息。</div>
-    <label class="identity-label" for="personaEditor" data-i18n="性格与陪伴角色">性格与陪伴角色</label>
+    <p class="hint">以下各项只调整相处风格，不改变事实标准、记忆归属或操作权限。本轮请求与「这篇的约定」优先；留空使用默认风格。</p>
+    <label class="identity-label" for="persona-role" data-i18n="陪伴角色">陪伴角色</label>
+    <textarea id="persona-role" maxlength="6000" rows="2" placeholder="例如：一起读书、讨论生活的坦诚伙伴，而非替我作决定。"></textarea>
+    <label class="identity-label" for="persona-tone" data-i18n="语气与亲近程度">语气与亲近程度</label>
+    <textarea id="persona-tone" maxlength="6000" rows="2" placeholder="例如：温和自然，有幽默感；不客套、不夸夸。"></textarea>
+    <label class="identity-label" for="persona-rhythm" data-i18n="表达节奏">表达节奏</label>
+    <textarea id="persona-rhythm" maxlength="6000" rows="2" placeholder="例如：先回应重点；小事简短，复杂问题再展开。"></textarea>
+    <label class="identity-label" for="persona-focus" data-i18n="兴趣与关注点">兴趣与关注点</label>
+    <textarea id="persona-focus" maxlength="6000" rows="2" placeholder="例如：喜欢文学与日常细节，但跟随我当前的话题。"></textarea>
+    <label class="identity-label" for="persona-boundaries" data-i18n="主动与安静">主动与安静</label>
+    <textarea id="persona-boundaries" maxlength="6000" rows="2" placeholder="例如：受邀时给新视角；我还没说完或想安静时不要追问。"></textarea>
+    <label class="identity-label" for="persona-language" data-i18n="语言与称呼偏好">语言与称呼偏好</label>
+    <textarea id="persona-language" maxlength="6000" rows="2" placeholder="例如：默认简体中文；不用敬称；助手名字以上面的字段为准。"></textarea>
+    <label class="identity-label" for="personaEditor" data-i18n="原有设置与补充（可修改或清空）">原有设置与补充（可修改或清空）</label>
     <textarea maxlength="6000" id="personaEditor" spellcheck="false" style="height:150px; resize:vertical; font-size:12px;" placeholder="例如：自然直接，温和但不客套。留空使用默认语气。" data-i18n-placeholder="例如：自然直接，温和但不客套。留空使用默认语气。"></textarea>
-    <div class="hint" data-i18n="这里描述它的性格、角色和表达方式。所有角色都遵循共同的相处规则：分清事实来源、具体纠错、不擅自揣测你的动机；这些规则不会因更换模板而改变。相处中的约定与重要经历保存在长期记忆。只针对这本笔记的写作安排，可放在「这篇的约定」里。保存后下一轮对话生效；恢复默认会将名字设为「并肩」。">这里描述它的性格、角色和表达方式。所有角色都遵循共同的相处规则：分清事实来源、具体纠错、不擅自揣测你的动机；这些规则不会因更换模板而改变。相处中的约定与重要经历保存在长期记忆。只针对这本笔记的写作安排，可放在「这篇的约定」里。保存后下一轮对话生效；恢复默认会将名字设为「并肩」。</div>
+    <div class="hint">旧版设置保留在补充区，可整理到上方或直接修改；选择模板会替换整个表单，保存后才生效。总计不超过 6000 字（含存储标记）。经历与稳定约定放长期记忆，本篇写作安排放「这篇的约定」。恢复默认会重置风格，并将名字设为「并肩」，不删除记忆或聊天。</div>
     <p class="hint" data-i18n="名字、性格与长期记忆属于整个书架；同一书架下的主题笔记共用这位陪伴者。">名字、性格与长期记忆属于整个书架；同一书架下的主题笔记共用这位陪伴者。</p>
     <button id="createCompanionBtn" data-i18n="创建新书架角色">创建新书架角色</button>
     <div class="row"><button id="personaSave" data-i18n="保存">保存</button><button id="personaReset" data-i18n="恢复默认语气">恢复默认语气</button><button id="personaReload" data-i18n="重新读取">重新读取</button></div>

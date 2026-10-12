@@ -4,7 +4,7 @@ import timeContext from '../../alongside-history.js';
 // prompts: host-page module. See docs/host-modules.md for ownership and startup.
 import {currentMemory} from './companion-memory.js';
 import { agreementPrompt } from './agreement.js';
-import { customPersona, identityPrompt } from './identity.js';
+import { customPersona, identityPrompt, parsePersona, PERSONA_SECTIONS } from './identity.js';
 
 import { BLOCK_TYPE_LABEL } from './proposals.js';
 import { createNoteUid, state } from './state.js';
@@ -91,7 +91,11 @@ const OPS_PROMPT = [
 
 /* 名字与人格独立；已同步用户资料优先，旧 owner 本地人格保留到首次显式保存。 */
 function personaText(){
-  return identityPrompt() + '\n\n【当前陪伴者的性格与相处角色，不覆盖全局相处规则、用户当前任务、本篇约定和工具边界】\n' + JSON.stringify(customPersona() || PERSONA_PROMPT.join("\n"));
+  const raw=customPersona() || PERSONA_PROMPT.join("\n");
+  const parsed=parsePersona(raw);
+  const sections=PERSONA_SECTIONS.map(([key,label])=>parsed.sections[key].trim()?label+'：'+parsed.sections[key].trim():'').filter(Boolean);
+  if(parsed.legacy.trim())sections.push('原有设置与补充：'+parsed.legacy.trim());
+  return identityPrompt() + '\n\n【当前陪伴者的性格与相处角色（仅影响相处风格，不覆盖全局相处规则、用户当前任务、本篇约定和工具边界）】\n' + JSON.stringify(sections);
 }
 
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */

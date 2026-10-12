@@ -4,6 +4,32 @@ import { t } from './i18n.js';
 import { $ } from './dom.js';
 import { state } from './state.js';
 let profile = {name:'',persona:'',version:0,legacy_allowed:false};
+
+// Structured persona storage remains a string so older profiles and APIs stay compatible.
+export const PERSONA_SECTIONS = [
+  ['role','陪伴角色'], ['tone','语气与亲近程度'], ['rhythm','表达节奏'],
+  ['focus','兴趣与关注点'], ['boundaries','主动与安静'], ['language','语言与称呼偏好'],
+];
+const PERSONA_V2 = 'alongside-persona-v2';
+export function parsePersona(value=''){
+  const raw=String(value||'');
+  try{
+    if(raw.startsWith(PERSONA_V2+'\n')){
+      const data=JSON.parse(raw.slice(PERSONA_V2.length+1));
+      const keys=[...PERSONA_SECTIONS.map(([k])=>k),'legacy'];
+      // Unknown, truncated or future shapes stay raw rather than losing fields on save.
+      if(data && !Array.isArray(data) && typeof data==='object' && Object.keys(data).length===keys.length && keys.every(k=>Object.hasOwn(data,k) && typeof data[k]==='string'))
+        return {sections:Object.fromEntries(PERSONA_SECTIONS.map(([k])=>[k,data[k]])),legacy:data.legacy};
+    }
+  }catch(e){}
+  return {sections:Object.fromEntries(PERSONA_SECTIONS.map(([k])=>[k,''])),legacy:raw};
+}
+export function formatPersona(sections={}, legacy=''){
+  const data={};
+  for(const [key] of PERSONA_SECTIONS)data[key]=typeof sections[key]==='string'?sections[key].trim():'';
+  data.legacy=String(legacy||'').trim();
+  return PERSONA_V2+'\n'+JSON.stringify(data);
+}
 let owner = null, ready = false, serial = 0, pending = null, writing = false;
 /* 名字与语气随书架绑定：令牌+书架共同构成身份键，切换角色自动失效重读 */
 const token = () => (bridgeAvailable() ? bridgeToken() : 'file:') + '@' + (state.bookshelfUid || state.noteUid || 'draft');

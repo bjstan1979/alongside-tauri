@@ -2,6 +2,14 @@
 // 约定：目录里没有的键在 English 下原样显示中文，不破版；产品专名按 docs/i18n.md 术语表。
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
+  "性格设置总计不超过6000字": "Personality settings must total no more than 6,000 characters",
+  "陪伴角色": "Companion role",
+  "语气与亲近程度": "Tone and familiarity",
+  "表达节奏": "Response rhythm",
+  "兴趣与关注点": "Interests and focus",
+  "主动与安静": "Initiative and quiet",
+  "语言与称呼偏好": "Language and address preferences",
+  "原有设置与补充（可修改或清空）": "Previous settings and additions (editable or removable)",
   "已选资料": "Selected references",
 "份成果": "results",
 "任务成果": "Task results",
