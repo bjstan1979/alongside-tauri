@@ -236,7 +236,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
           ...(Number.isFinite(Number(taskCfg.contextWindow))&&Number(taskCfg.contextWindow)>0?{window:Number(taskCfg.contextWindow)}:{}),
           ...(Number.isFinite(Number(taskCfg.compactAtRatio))?{ratio:Number(taskCfg.compactAtRatio)}:{}),
           ...(Number.isFinite(Number(taskCfg.compactBudget))?{budget:Number(taskCfg.compactBudget)}:{}),ensure,
-          archive:async selected=>contextStore.archive(t.user,t.execution_mode==='wake'?(snap.note.bookshelf_uid||t.note_uid):t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,selected),
+          archive:async (selected,options)=>contextStore.archive(t.user,t.execution_mode==='wake'?(snap.note.bookshelf_uid||t.note_uid):t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,selected,options),
           onSummaryError:details=>log('context-summary',JSON.stringify(details)),
           summarize:async (input,{maxTokens=SUMMARY_TOKENS}={})=>{
             if(rounds>=t.max_rounds-1)bad('整理阅读记忆需要额外模型调用，剩余轮数不足；进度已保留。');

@@ -89,6 +89,56 @@ test('latest tool result stays intact even when later user turns put it far back
   const messages=[{role:'user',content:'早期原话'+'中'.repeat(60000)},...pair('only','唯一最新工具结果'),...Array.from({length:4},(_,i)=>({role:'user',content:'后续问题'+i}))];
   const indices=plan(messages,[],smallOutput);assert.ok(indices.includes(0));assert.ok(!indices.includes(1));assert.ok(!indices.includes(2));
 });
+test('window downgrade recovers loaded recent history, including its latest tool, without mutating or re-summarizing memories',async()=>{
+  for(const history of [
+    [{role:'user',content:'旧问题'},{role:'assistant',content:'旧回复'.repeat(40000)}],
+    [{role:'user',content:'旧问题一'},{role:'assistant',content:'旧回复'.repeat(40000)},
+      {role:'user',content:'旧问题二'},...pair('historical-last','历史工具结果')],
+    [{role:'user',content:'旧问题'},...pair('historical-big','旧结果'.repeat(40000))]
+  ]){
+    const memory={role:'user',content:'IMMUTABLE',_context:'ctx-existing',_contextVersion:3};
+    const messages=[{role:'system',content:'sys'},memory,...history],before=JSON.stringify(messages),archives=[];
+    const options={messages,historyOnly:true,ratio:0.8,budget:500000,
+      archive:async selected=>{groups(selected);archives.push(selected);return 'ctx-recovered';},
+      summarize:async input=>{assert.ok(!JSON.stringify(input).includes('IMMUTABLE'));return result('历史整理');}};
+    const fits=await compact({...options,window:1000000,archive:()=>assert.fail(),summarize:()=>assert.fail()});
+    assert.equal(fits.changed,false);assert.deepEqual(fits.messages,messages);
+    assert.ok(estimate(wireMessages(messages))>budget(16384,270000));
+    const out=await compact({...options,window:270000});
+    assert.equal(archives.length,1);assert.deepEqual(archives[0],history);
+    assert.equal(JSON.stringify(messages),before);assert.ok(out.messages.includes(memory));
+    assert.ok(estimate(wireMessages(out.messages))<=budget(16384,270000));groups(out.messages);
+    assert.equal(plan(out.messages,[],16384,270000,1000,0.8,500000,{historyOnly:true}),null);
+    const again=await compact({...options,messages:out.messages,window:270000,archive:()=>assert.fail(),summarize:()=>assert.fail()});
+    assert.equal(again.changed,false);
+  }
+});
+test('hard overflow fallback archives only history before the current request and never the active tool turn',async()=>{
+  const history=[{role:'user',content:'旧问题'},{role:'assistant',content:'旧回复'.repeat(40000)}];
+  const current=[{role:'user',content:'当前请求'},...pair('active','当前工具结果')];
+  const messages=[{role:'system',content:'sys'},...history,...current],before=JSON.stringify(messages);let archived;
+  const out=await compact({messages,window:270000,ratio:0.8,budget:500000,
+    archive:async selected=>{archived=selected;return 'ctx-history';},summarize:async()=>result('旧讨论')});
+  assert.deepEqual(archived,history);assert.deepEqual(out.messages.slice(-current.length),current);
+  assert.equal(JSON.stringify(messages),before);groups(out.messages);
+  for(const active of [
+    [{role:'user',content:'当前请求'.repeat(40000)}],
+    [{role:'user',content:'当前请求'},{role:'assistant',content:'当前回复'.repeat(40000)}],
+    [{role:'user',content:'当前请求'},...pair('active-big','当前结果'.repeat(40000))]
+  ]){
+    const oversized=[{role:'system',content:'sys'},...active],original=JSON.stringify(oversized);
+    await assert.rejects(compact({messages:oversized,window:270000,ratio:0.8,budget:500000,
+      archive:()=>assert.fail('current turn must not be archived'),summarize:()=>assert.fail('no historical fallback candidates')}),e=>e.status===413);
+    assert.equal(JSON.stringify(oversized),original);
+  }
+});
+test('soft token pressure alone does not relax recent-history or historical latest-tool retention',()=>{
+  const messages=[{role:'system',content:'sys'},{role:'user',content:'旧问题'},...pair('latest','旧结果'.repeat(30000))];
+  assert.ok(estimate(wireMessages(messages))>budget(16384,270000)*0.8);
+  assert.ok(estimate(wireMessages(messages))<budget(16384,270000));
+  assert.equal(plan(messages,[],16384,270000,1000,0.8,500000,{historyOnly:true}),null);
+  assert.equal(plan([],[],16384,270000,1000,0.8,500000,{historyOnly:true}),null);
+});
 test('archive is exact, deduplicated, paginated, and isolated by user, note and chat/task scope',()=>{
   const db=new DatabaseSync(':memory:');try{const store=createContextStore(db),messages=pair('one','原文'.repeat(10000));
     const id=store.archive('alice','note','chat:one',messages);assert.equal(store.archive('alice','note','chat:one',messages),id);

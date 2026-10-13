@@ -66,9 +66,9 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const client=contextClient(c,contextIdentity,options.session||state.session,requestCtrl.signal);
   await client.verify();
   let remainingSummaries=12;
-  const reduce=async messages=>{
+  const reduce=async (messages,historyOnly=false)=>{
     try{
-      const result=await compact({messages,tools,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...(Number.isFinite(Number(c.contextWindow))&&Number(c.contextWindow)>0?{window:Number(c.contextWindow)}:{}),...(Number.isFinite(Number(c.compactAtRatio))?{ratio:Number(c.compactAtRatio)}:{}),...(Number.isFinite(Number(c.compactBudget))?{budget:Number(c.compactBudget)}:{}),...client,maxCalls:remainingSummaries,
+      const result=await compact({messages,tools,historyOnly,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...(Number.isFinite(Number(c.contextWindow))&&Number(c.contextWindow)>0?{window:Number(c.contextWindow)}:{}),...(Number.isFinite(Number(c.compactAtRatio))?{ratio:Number(c.compactAtRatio)}:{}),...(Number.isFinite(Number(c.compactBudget))?{budget:Number(c.compactBudget)}:{}),...client,maxCalls:remainingSummaries,
         summarize:async(input,settings)=>{
           remainingSummaries--;summaryModel=compressionConfig(c).model;
           try{return await client.summarize(input,settings);}
@@ -93,7 +93,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       try{const obj=JSON.parse(m.content);for(const k of ['error','summary'])if(typeof obj[k]==='string')obj[k]=obj[k].replace(/当前文档前12块[\s\S]*/,'旧正文索引已省略，请重新 read_workspace。');m.content=JSON.stringify(obj);}
       catch{m.content=m.content.replace(/当前文档前12块[\s\S]*/,'旧正文索引已省略，请重新 read_workspace。');}
     }
-    const reduced=await reduce([{role:'system',content:sysPrompt+'\n'+MEMORY_RULE},...loaded]);
+    const reduced=await reduce([{role:'system',content:sysPrompt+'\n'+MEMORY_RULE},...loaded],true);
     history=reduced.messages.slice(1);
     if(reduced.changed||snapshot.rebuilt){client.ensure();await client.save({version:snapshot.version,last_id:snapshot.last_id,messages:history});client.ensure();}
   }

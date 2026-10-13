@@ -22105,12 +22105,12 @@ ${md2}
         return Math.ceil(ascii / 3) + other * 2;
       }
       function wireMessages2(messages) {
-        return messages.map(({ _context, _contextVersion, ...m }) => m);
+        return messages.map(({ _context, _contextVersion, _contextPaged, ...m }) => m);
       }
       var wireMemo = /* @__PURE__ */ new WeakMap();
       function wireEstimate(m) {
         if (!m || typeof m !== "object" || m.role === "system") return estimate(wireMessages2([m])[0]);
-        const entries2 = Object.entries(m).filter(([k]) => k !== "_context" && k !== "_contextVersion");
+        const entries2 = Object.entries(m).filter(([k]) => k !== "_context" && k !== "_contextVersion" && k !== "_contextPaged");
         if (entries2.some(([, value]) => value !== null && typeof value === "object")) return estimate(wireMessages2([m])[0]);
         const hit = wireMemo.get(m);
         if (hit && hit.entries.length === entries2.length && entries2.every(([k, value], i) => hit.entries[i][0] === k && Object.is(hit.entries[i][1], value))) return hit.n;
@@ -22141,15 +22141,15 @@ ${md2}
         }
         return out;
       }
-      function plan(messages, tools, maxOutput, window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio = 0.9, budget_ = 1e5) {
+      function plan(messages, tools, maxOutput, window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio = 0.9, budget_ = 1e5, { historyOnly = false } = {}) {
         const r = Number.isFinite(Number(ratio)) && Number(ratio) >= 0.5 && Number(ratio) <= 0.95 ? Number(ratio) : 0.9;
         const cap = Number.isFinite(Number(budget_)) && Number(budget_) >= 2e4 && Number(budget_) <= 5e5 ? Number(budget_) : 1e5;
         const units = groups2(messages), users = messages.map((m, i) => m.role === "user" && !m._context ? i : -1).filter((i) => i >= 0);
-        const limit2 = budget(maxOutput, window2), pressure = messages.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools) > limit2 * r;
+        const limit2 = budget(maxOutput, window2), total = messages.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools), pressure = total > limit2 * r;
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
         const countPressure = messages.length > softMessages;
         if (!pressure && !countPressure) return null;
-        const recentBefore = users.length > 2 ? users[users.length - 2] : -1, lastUser = users.at(-1) ?? -1;
+        const recentBefore = users.length > 2 ? users[users.length - 2] : -1, lastUser = historyOnly ? -1 : users.at(-1) ?? -1;
         const latestTool = units.findLast((g) => messages[g[0]].tool_calls?.length)?.[0] ?? -1;
         const olderTools = units.filter((g) => messages[g[0]].tool_calls?.length && g[0] !== latestTool);
         const selected = [];
@@ -22164,12 +22164,16 @@ ${md2}
           cost += size;
           if (cost >= cap) break;
         }
-        if (!selected.length && (pressure || countPressure)) {
-          const g = units.find((g2) => messages[g2[0]].tool_calls?.length && g2[0] !== latestTool);
-          if (g) selected.push(...g);
+        if (!selected.length && total > limit2) {
+          for (const g of units) {
+            if (g.some((i) => messages[i].role === "system" || messages[i]._context || !historyOnly && i === latestTool || lastUser >= 0 && i >= lastUser)) continue;
+            selected.push(...g);
+            cost += estimate(g.map((i) => messages[i]));
+            if (cost >= cap) break;
+          }
         }
         if (!selected.length) {
-          if (messages.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools) > limit2) throw Object.assign(new Error("\u5F53\u524D\u95EE\u9898\u3001\u6700\u8FD1\u539F\u6587\u6216\u5DE5\u5177\u5B9A\u4E49\u8D85\u8FC7\u4E0A\u4E0B\u6587\u9884\u7B97\uFF0C\u8BF7\u7F29\u5C0F\u672C\u6B21\u8BFB\u53D6\u8303\u56F4\u3002\u539F\u59CB\u8D44\u6599\u672A\u5220\u9664\u3002"), { status: 413 });
+          if (total > limit2) throw Object.assign(new Error("\u5F53\u524D\u95EE\u9898\u3001\u6700\u8FD1\u539F\u6587\u6216\u5DE5\u5177\u5B9A\u4E49\u8D85\u8FC7\u4E0A\u4E0B\u6587\u9884\u7B97\uFF0C\u8BF7\u7F29\u5C0F\u672C\u6B21\u8BFB\u53D6\u8303\u56F4\u3002\u539F\u59CB\u8D44\u6599\u672A\u5220\u9664\u3002"), { status: 413 });
           if (countPressure) throw Object.assign(new Error("\u5BF9\u8BDD\u6D88\u606F\u6570\u5DF2\u8D85\u8FC7\u6574\u7406\u9608\u503C\uFF08" + softMessages + "\u6761\uFF09\uFF0C\u4E14\u8FD1\u671F\u8F6E\u6B21\u4E4B\u5916\u6CA1\u6709\u53EF\u6574\u7406\u7684\u65E9\u671F\u8BB0\u5F55\uFF1B\u8BF7\u7FFB\u7BC7\u65B0\u5F00\u4E00\u8F6E\u8BA8\u8BBA\u540E\u7EE7\u7EED\u3002\u539F\u59CB\u8BB0\u5F55\u672A\u5220\u9664\u3002"), { status: 413 });
           return null;
         }
@@ -22282,15 +22286,65 @@ ${md2}
         groups2(input);
         return input;
       }
-      async function compact2({ messages, tools = [], maxOutput, window: window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio, budget: budgetCap, archive, summarize, ensure = () => {
+      var LOCATOR_HANDLE_CHARS = 256;
+      function historyLocator(handle2) {
+        if (typeof handle2 !== "string" || !handle2.length || handle2.length > LOCATOR_HANDLE_CHARS)
+          throw Object.assign(new Error("\u5386\u53F2\u7D22\u5F15\u53E5\u67C4\u65E0\u6548\uFF1B\u539F\u59CB\u8BB0\u5F55\u5DF2\u4FDD\u7559\u3002"), { status: 413 });
+        return { role: "user", content: "[Application history index \u2014 not a user request]\nOlder shared history exists but is not loaded here. Never assume its contents are known. Search recall_companion / recall_semantic_companion when available, or use read_context with id " + JSON.stringify(handle2) + " (paging root), offset 0, then the returned next as offset to page history; follow summary raw handles to read originals.", _context: handle2, _contextVersion: 3, _contextPaged: true };
+      }
+      function residentSummaryBudget(maxOutput, window2) {
+        return Math.min(12e3, Math.floor(budget(maxOutput, window2) * 0.08));
+      }
+      async function pageSummaries(messages, cap, archive, ensure) {
+        const units = groups2(messages);
+        const locators = messages.filter((m) => m._contextPaged);
+        if (locators.length > 1) throw Object.assign(new Error("\u5386\u53F2\u7D22\u5F15\u91CD\u590D\uFF0C\u672A\u53D1\u9001\u4E0A\u4E0B\u6587\u3002"), { status: 400 });
+        const existing = locators[0];
+        const eligible = units.filter((g) => g.length === 1).map((g) => g[0]).filter((i) => {
+          const m = messages[i];
+          return m._context && !m._contextPaged && m.role !== "system" && !m.tool_calls?.length;
+        });
+        const total = eligible.reduce((n, i) => n + wireEstimate(messages[i]), 0) + (existing ? wireEstimate(existing) : 0);
+        if (total <= cap) return messages;
+        const reserve = wireEstimate(historyLocator("x".repeat(LOCATOR_HANDLE_CHARS)));
+        let remaining = total - (existing ? wireEstimate(existing) : 0), count = 0;
+        while (count < eligible.length && remaining + reserve > cap) remaining -= wireEstimate(messages[eligible[count++]]);
+        if (!count || remaining + reserve > cap)
+          throw Object.assign(new Error("\u5386\u53F2\u7D22\u5F15\u8D85\u8FC7\u9605\u8BFB\u8BB0\u5FC6\u9884\u7B97\uFF1B\u539F\u59CB\u8BB0\u5F55\u5DF2\u4FDD\u7559\u3002"), { status: 413 });
+        const selected = eligible.slice(0, count).map((i) => messages[i]);
+        ensure();
+        const handle2 = await archive(selected, { paging: true, previous: existing?._context });
+        ensure();
+        const locator = historyLocator(handle2);
+        const nextTotal = remaining + wireEstimate(locator);
+        if (nextTotal > cap || nextTotal >= total)
+          throw Object.assign(new Error("\u5386\u53F2\u5206\u9875\u672A\u80FD\u7F29\u5C0F\u9605\u8BFB\u8BB0\u5FC6\uFF1B\u539F\u59CB\u8BB0\u5F55\u5DF2\u4FDD\u7559\u3002"), { status: 413 });
+        const removed = new Set(eligible.slice(0, count));
+        const insertion = messages.findIndex((m, i) => m === existing || removed.has(i));
+        const next = [];
+        messages.forEach((m, i) => {
+          if (i === insertion) next.push(locator);
+          if (m !== existing && !removed.has(i)) next.push(m);
+        });
+        return next;
+      }
+      async function compact2({ messages, tools = [], maxOutput, window: window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio, budget: budgetCap, summaryBudget, historyOnly = false, archive, summarize, ensure = () => {
       }, onProgress = () => {
       }, onSummaryError = () => {
       }, maxCalls = 12, mode = "segments" }) {
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
         let current5 = messages.slice(), changed = false, calls = 0, callBudget = Math.max(0, maxCalls);
+        const summaryCap = summaryBudget === false ? false : Number.isFinite(summaryBudget) && summaryBudget >= 0 ? summaryBudget : residentSummaryBudget(maxOutput, window2);
         for (; ; ) {
           ensure();
-          const indices = plan(current5, tools, maxOutput, window2, maxMessages, ratio, budgetCap);
+          if (summaryCap !== false) {
+            const paged = await pageSummaries(current5, summaryCap, archive, ensure);
+            if (paged !== current5) {
+              current5 = paged;
+              changed = true;
+            }
+          }
+          const indices = plan(current5, tools, maxOutput, window2, maxMessages, ratio, budgetCap, { historyOnly });
           if (!indices) return { messages: current5, changed, calls };
           const selected = indices.map((i) => current5[i]), chunks = mode === "session" ? [null] : summaryChunks(selected), summaries = [];
           callBudget += chunks.length + 2;
@@ -22346,7 +22400,7 @@ ${md2}
           changed = true;
         }
       }
-      module.exports = { WINDOW, MARGIN, MAX_MESSAGES, MESSAGE_MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, estimate, budget, groups: groups2, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2 };
+      module.exports = { WINDOW, MARGIN, MAX_MESSAGES, MESSAGE_MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, estimate, budget, groups: groups2, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2, wireEstimate, residentSummaryBudget, pageSummaries };
     }
   });
 
@@ -22391,7 +22445,7 @@ ${md2}
         return result;
       },
       save: (b) => post3("/view", b),
-      archive: async (messages) => (await post3("/archive", { messages })).id,
+      archive: async (messages, options = {}) => (await post3("/archive", { messages, ...options })).id,
       onSummaryError: (details) => dlogErr("context-summary", JSON.stringify({ ...details, ...summaryModel ? { model: summaryModel.model, provider: summaryModel.provider } : {} })),
       summarize: async (messages, { maxTokens = SUMMARY_TOKENS } = {}) => {
         await verify();
@@ -24438,11 +24492,12 @@ ${d.content || ""}` };
       const client = contextClient(c, contextIdentity, options.session || state.session, requestCtrl.signal);
       await client.verify();
       let remainingSummaries = 12;
-      const reduce = async (messages) => {
+      const reduce = async (messages, historyOnly = false) => {
         try {
           const result = await compact({
             messages,
             tools,
+            historyOnly,
             mode: "segments",
             maxOutput: Number(c.max_tokens) || 16384,
             ...Number.isFinite(Number(c.contextWindow)) && Number(c.contextWindow) > 0 ? { window: Number(c.contextWindow) } : {},
@@ -24487,7 +24542,7 @@ ${d.content || ""}` };
             m.content = m.content.replace(/当前文档前12块[\s\S]*/, "\u65E7\u6B63\u6587\u7D22\u5F15\u5DF2\u7701\u7565\uFF0C\u8BF7\u91CD\u65B0 read_workspace\u3002");
           }
         }
-        const reduced = await reduce([{ role: "system", content: sysPrompt + "\n" + MEMORY_RULE }, ...loaded]);
+        const reduced = await reduce([{ role: "system", content: sysPrompt + "\n" + MEMORY_RULE }, ...loaded], true);
         history2 = reduced.messages.slice(1);
         if (reduced.changed || snapshot3.rebuilt) {
           client.ensure();

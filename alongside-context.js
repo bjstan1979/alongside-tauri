@@ -21,7 +21,7 @@ function estimate(value){
   let ascii=0,other=0;for(const ch of String(value))ch.codePointAt(0)<128?ascii++:other++;
   return Math.ceil(ascii/3)+other*2;
 }
-function wireMessages(messages){return messages.map(({_context,_contextVersion,...m})=>m);}
+function wireMessages(messages){return messages.map(({_context,_contextVersion,_contextPaged,...m})=>m);}
 /* estimate 的按消息记忆：同一轮内 reduce/plan/压缩多轮反复估算同一批稳定消息对象时
    直接命中（1M 窗口 ≈ 3MB 文本的逐字符估算每轮重复 2-4 次，是长会话变慢主因之一）。
    简单消息按字段值自校验，嵌套结构/system 消息直算以避免原地更新后的陈旧估算。
@@ -31,7 +31,7 @@ function wireEstimate(m){
   if(!m||typeof m!=='object'||m.role==='system')return estimate(wireMessages([m])[0]);
   // Cache primitive-only messages with a cheap shallow value snapshot. Nested
   // tool calls/multimodal content are mutable and must be estimated afresh.
-  const entries=Object.entries(m).filter(([k])=>k!=='_context'&&k!=='_contextVersion');
+  const entries=Object.entries(m).filter(([k])=>k!=='_context'&&k!=='_contextVersion'&&k!=='_contextPaged');
   if(entries.some(([,value])=>value!==null&&typeof value==='object'))return estimate(wireMessages([m])[0]);
   const hit=wireMemo.get(m);
   if(hit&&hit.entries.length===entries.length&&entries.every(([k,value],i)=>hit.entries[i][0]===k&&Object.is(hit.entries[i][1],value)))return hit.n;
@@ -57,7 +57,7 @@ function groups(messages){
     out.push(indices);
   }return out;
 }
-function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio=0.9,budget_=100000){
+function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio=0.9,budget_=100000,{historyOnly=false}={}){
   /* 压缩阈值与单次预算可配（2026-10-08，本地小窗口模型诉求）：ratio=触发压力线（估算
      token 达预算的百分比即开始整理，调低更早压缩、调高更贴近窗口上限）；budget_=单次
      整理最多抽取的估算 token（防一次拆走过长历史、摘要模型应接不暇）。非法值静默回
@@ -65,13 +65,13 @@ function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ra
   const r=Number.isFinite(Number(ratio))&&Number(ratio)>=0.5&&Number(ratio)<=0.95?Number(ratio):0.9;
   const cap=Number.isFinite(Number(budget_))&&Number(budget_)>=20000&&Number(budget_)<=500000?Number(budget_):100000;
   const units=groups(messages),users=messages.map((m,i)=>m.role==='user'&&!m._context?i:-1).filter(i=>i>=0);
-  const limit=budget(maxOutput,window),pressure=messages.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools)>limit*r;
+  const limit=budget(maxOutput,window),total=messages.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools),pressure=total>limit*r;
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
   const countPressure=messages.length>softMessages;
   if(!pressure&&!countPressure)return null;
-  const recentBefore=users.length>2?users[users.length-2]:-1,lastUser=users.at(-1)??-1;
-  // Keep the newest tool group verbatim. Earlier groups in a long single turn
-  // are replaceable, but the user's current request and quote never are.
+  const recentBefore=users.length>2?users[users.length-2]:-1,lastUser=historyOnly?-1:users.at(-1)??-1;
+  // Prefer keeping recent turns and the newest tool group verbatim under normal
+  // pressure. Loaded history has no current user turn, even if it ends in a user.
   const latestTool=units.findLast(g=>messages[g[0]].tool_calls?.length)?.[0]??-1;
   const olderTools=units.filter(g=>messages[g[0]].tool_calls?.length&&g[0]!==latestTool);
   const selected=[];let cost=0;
@@ -84,10 +84,19 @@ function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ra
     selected.push(...g);cost+=size;
     if(cost>=cap)break;
   }
-  // A single oversize old tool group can be summarized in textual chunks while
-  // the archive retains the entire protocol group. Never split the live protocol.
-  if(!selected.length&&(pressure||countPressure)){const g=units.find(g=>messages[g[0]].tool_calls?.length&&g[0]!==latestTool);if(g)selected.push(...g);}
-  if(!selected.length){if(messages.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools)>limit)throw Object.assign(new Error('当前问题、最近原文或工具定义超过上下文预算，请缩小本次读取范围。原始资料未删除。'),{status:413});
+  // A window downgrade can make the normally retained recent history too big.
+  // Relax retention only at the hard token limit and only for raw historical
+  // groups. Never archive any part of the active user/tool turn in this fallback;
+  // historyOnly explicitly says there is no active turn yet. Tool groups remain
+  // atomic, including a historical latest result, and memories stay immutable.
+  if(!selected.length&&total>limit){
+    for(const g of units){
+      if(g.some(i=>messages[i].role==='system'||messages[i]._context||!historyOnly&&i===latestTool||lastUser>=0&&i>=lastUser))continue;
+      selected.push(...g);cost+=estimate(g.map(i=>messages[i]));
+      if(cost>=cap)break;
+    }
+  }
+  if(!selected.length){if(total>limit)throw Object.assign(new Error('当前问题、最近原文或工具定义超过上下文预算，请缩小本次读取范围。原始资料未删除。'),{status:413});
     if(countPressure)throw Object.assign(new Error('对话消息数已超过整理阈值（'+softMessages+'条），且近期轮次之外没有可整理的早期记录；请翻篇新开一轮讨论后继续。原始记录未删除。'),{status:413});
     return null;}
   // Existing segment memories are immutable: never summarize a summary again.
@@ -180,11 +189,56 @@ function sessionSummaryInput(messages,indices,concise=false){
   // In particular, an existing session may already exceed our estimate at upgrade.
   return input;
 }
-async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments'}){
+// Only standalone immutable memories are pageable; tool protocol units and
+// system identity remain intact. Reserve a bounded locator before selecting the
+// oldest prefix, so the newest suffix that fits stays resident verbatim.
+const LOCATOR_HANDLE_CHARS=256;
+function historyLocator(handle){
+  if(typeof handle!=='string'||!handle.length||handle.length>LOCATOR_HANDLE_CHARS)
+    throw Object.assign(new Error('历史索引句柄无效；原始记录已保留。'),{status:413});
+  return {role:'user',content:'[Application history index — not a user request]\nOlder shared history exists but is not loaded here. Never assume its contents are known. Search recall_companion / recall_semantic_companion when available, or use read_context with id '+JSON.stringify(handle)+' (paging root), offset 0, then the returned next as offset to page history; follow summary raw handles to read originals.',_context:handle,_contextVersion:3,_contextPaged:true};
+}
+function residentSummaryBudget(maxOutput,window){return Math.min(12000,Math.floor(budget(maxOutput,window)*0.08));}
+async function pageSummaries(messages,cap,archive,ensure){
+  const units=groups(messages); // Validate before any archive side effect.
+  const locators=messages.filter(m=>m._contextPaged);
+  if(locators.length>1)throw Object.assign(new Error('历史索引重复，未发送上下文。'),{status:400});
+  const existing=locators[0];
+  const eligible=units.filter(g=>g.length===1).map(g=>g[0]).filter(i=>{
+    const m=messages[i];return m._context&&!m._contextPaged&&m.role!=='system'&&!m.tool_calls?.length;
+  });
+  const total=eligible.reduce((n,i)=>n+wireEstimate(messages[i]),0)+(existing?wireEstimate(existing):0);
+  if(total<=cap)return messages;
+  const reserve=wireEstimate(historyLocator('x'.repeat(LOCATOR_HANDLE_CHARS)));
+  let remaining=total-(existing?wireEstimate(existing):0),count=0;
+  while(count<eligible.length&&remaining+reserve>cap)remaining-=wireEstimate(messages[eligible[count++]]);
+  if(!count||remaining+reserve>cap)
+    throw Object.assign(new Error('历史索引超过阅读记忆预算；原始记录已保留。'),{status:413});
+  const selected=eligible.slice(0,count).map(i=>messages[i]);
+  ensure();
+  const handle=await archive(selected,{paging:true,previous:existing?._context});
+  ensure();
+  const locator=historyLocator(handle);
+  const nextTotal=remaining+wireEstimate(locator);
+  if(nextTotal>cap||nextTotal>=total)
+    throw Object.assign(new Error('历史分页未能缩小阅读记忆；原始记录已保留。'),{status:413});
+  const removed=new Set(eligible.slice(0,count));
+  const insertion=messages.findIndex((m,i)=>m===existing||removed.has(i));
+  const next=[];
+  messages.forEach((m,i)=>{if(i===insertion)next.push(locator);if(m!==existing&&!removed.has(i))next.push(m);});
+  return next;
+}
+async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,summaryBudget,historyOnly=false,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments'}){
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
   let current=messages.slice(),changed=false,calls=0,callBudget=Math.max(0,maxCalls);
+  const summaryCap=summaryBudget===false?false:Number.isFinite(summaryBudget)&&summaryBudget>=0?summaryBudget:residentSummaryBudget(maxOutput,window);
   for(;;){
-    ensure();const indices=plan(current,tools,maxOutput,window,maxMessages,ratio,budgetCap);if(!indices)return {messages:current,changed,calls};
+    ensure();
+    if(summaryCap!==false){
+      const paged=await pageSummaries(current,summaryCap,archive,ensure);
+      if(paged!==current){current=paged;changed=true;}
+    }
+    const indices=plan(current,tools,maxOutput,window,maxMessages,ratio,budgetCap,{historyOnly});if(!indices)return {messages:current,changed,calls};
     const selected=indices.map(i=>current[i]),chunks=mode==='session'?[null]:summaryChunks(selected),summaries=[];
     /* 调用上限按本轮实际段数自适应：大 backlog（如 2700+ 条会话首轮整理）分段数远超
        默认 maxCalls，固定上限会让每轮都撞"达到调用上限"且 backlog 永远压不完
@@ -233,4 +287,4 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
     current=next;changed=true;
   }
 }
-module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse};
+module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries};

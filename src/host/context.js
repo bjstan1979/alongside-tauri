@@ -28,7 +28,7 @@ function contextClient(c,identity,session,signal){
   return {ensure,verify,
     load:async()=>{await flushExclusions(scope);await verify();const result=await contextJSON('?'+new URLSearchParams(scope),{signal});if(result.epoch!==epoch)throw new Error('对话已变化，请重新发送。');return result;},
     save:b=>post('/view',b),
-    archive:async messages=>(await post('/archive',{messages})).id,
+    archive:async (messages,options={})=>(await post('/archive',{messages,...options})).id,
     onSummaryError:details=>dlogErr('context-summary',JSON.stringify({...details,...(summaryModel?{model:summaryModel.model,provider:summaryModel.provider}:{} )})),
     summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
       await verify();const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal,timeoutMs:180000,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});

@@ -78,13 +78,13 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
   /* 与前台/唤醒同源同表：发酵整理出的记忆归档到 chat: 作用域（书架级优先），
      epoch/回查与前台共享，不新增存储面。 */
   const scopeUidOf=n=>n.bookshelf_uid||n.note_uid;
-  const archiveFermentMemory=(user,n,selected)=>store().archive(user,scopeUidOf(n),'chat:'+n.session,selected);
+  const archiveFermentMemory=(user,n,selected,options)=>store().archive(user,scopeUidOf(n),'chat:'+n.session,selected,options);
   /* 条数/预算防线：超过软上限（950）或预算 90% 时整理成段。摘要有自己独立的重试与
      完整性检查；任一失败都整体抛出，不静默丢弃任何相处经历。 */
   const compactedRelation=async(c,n,relation)=>{
     const {compact,MAX_MESSAGES,MESSAGE_MARGIN}=require('./alongside-context.js');
     const reduced=await compact({messages:relation.messages,mode:'segments',maxMessages:MAX_MESSAGES,
-      archive:selected=>archiveFermentMemory(c.user,n,selected),
+      archive:(selected,options)=>archiveFermentMemory(c.user,n,selected,options),
       onSummaryError:details=>console.error('[ferment] 记忆整理诊断',JSON.stringify(details)),
       /* 发酵是无人值守单次循环：没有「翻篇/分批」交互可用，首次遇到多年长会话时
          需要一次性把存量整理完（实测 2080 条全量需 13+ 次），否则永远卡在上限。 */
