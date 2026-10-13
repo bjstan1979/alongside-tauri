@@ -174,7 +174,7 @@ let fermentData=null,fermentOpen=false;
 const materialGroupState=new Map();
 const fermentOutcome=()=>({
   attribution_rejected:tr('归属核对未通过：未将这条联想带回'),session_changed:tr('会话已变化：本轮联想未投递'),
-  generated:tr('生成了联想'),no_association:tr('暂无联想：这次没有发现值得带回的新联系'),
+  generated:tr('生成了联想'),no_new_evidence:tr('暂无新证据：本轮未重复调用模型'),duplicate_candidate:tr('候选重复：未重复加入相同联想'),no_association:tr('暂无联想：这次没有发现值得带回的新联系'),
   quote_rejected:tr('引用校验未通过：引用未能对应本轮原文，联想未展示'),
   invalid_output:tr('执行失败：模型返回格式不完整或内容不符合要求'),
   failed:tr('执行失败：本次未能完成，请检查模型连接；后台会按间隔再试'),
@@ -232,6 +232,7 @@ async function loadFermentBody(body){
   body.append(status);
   body.append(el('p','materials-help',cfg.running?tr('正在发酵…'):!cfg.connected?tr('等待连接 Google 账号后继续。'):
     '下次最早运行：'+date(cfg.next_cycle_at)+'。需保持应用运行，且本篇至少半小时无活动；继续使用本篇会推迟运行。'));
+  if(history[0]?.outcome==='no_new_evidence')body.append(el('p','materials-help',tr('本篇已扫描过当前证据，新增消息、正文、约定或记忆后才会再次请求模型。')));
   const actions=el('div','task-actions');
   actions.append(button(tr('刷新状态'),()=>loadFermentBody(body)));
   actions.append(button(tr('停止发酵'),async()=>{

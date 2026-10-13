@@ -1272,6 +1272,8 @@
         "\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002": "Memory history failed to load. Try again.",
         "\u6C89\u6DC0\u5230\u8BB0\u5FC6": "Distill into memory",
         "\u5F15\u7528\u5230\u5BF9\u8BDD": "Quote into conversation",
+        "\u6682\u65E0\u65B0\u8BC1\u636E\uFF1A\u672C\u8F6E\u672A\u91CD\u590D\u8C03\u7528\u6A21\u578B": "No new evidence: the model was not called again for this cycle",
+        "\u5019\u9009\u91CD\u590D\uFF1A\u672A\u91CD\u590D\u52A0\u5165\u76F8\u540C\u8054\u60F3": "Duplicate candidate: the same association was not added again",
         "\u5DF2\u653E\u5165\u5BF9\u8BDD\u5F15\u7528\u3002\u8BF7\u8865\u5145\u4F60\u60F3\u8BA8\u8BBA\u7684\u65B9\u5411\u540E\u53D1\u9001\u3002": "The fermentation candidate is ready as a conversation quote. Add what you want to discuss, then send.",
         "\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\uFF0C\u518D\u5F15\u7528\u53D1\u9175\u5019\u9009\u3002": "Wait for the current operation to finish before quoting this fermentation candidate.",
         "\u540E\u53F0\u53D1\u9175\u5019\u9009\uFF1A\u5F85\u786E\u8BA4\u7684\u89C2\u5BDF\uFF0C\u4E0D\u662F\u7528\u6237\u4E8B\u5B9E": "Background fermentation candidate: an observation to verify, not a user fact",
@@ -32080,6 +32082,8 @@ ${d.content || ""}` };
     attribution_rejected: t("\u5F52\u5C5E\u6838\u5BF9\u672A\u901A\u8FC7\uFF1A\u672A\u5C06\u8FD9\u6761\u8054\u60F3\u5E26\u56DE"),
     session_changed: t("\u4F1A\u8BDD\u5DF2\u53D8\u5316\uFF1A\u672C\u8F6E\u8054\u60F3\u672A\u6295\u9012"),
     generated: t("\u751F\u6210\u4E86\u8054\u60F3"),
+    no_new_evidence: t("\u6682\u65E0\u65B0\u8BC1\u636E\uFF1A\u672C\u8F6E\u672A\u91CD\u590D\u8C03\u7528\u6A21\u578B"),
+    duplicate_candidate: t("\u5019\u9009\u91CD\u590D\uFF1A\u672A\u91CD\u590D\u52A0\u5165\u76F8\u540C\u8054\u60F3"),
     no_association: t("\u6682\u65E0\u8054\u60F3\uFF1A\u8FD9\u6B21\u6CA1\u6709\u53D1\u73B0\u503C\u5F97\u5E26\u56DE\u7684\u65B0\u8054\u7CFB"),
     quote_rejected: t("\u5F15\u7528\u6821\u9A8C\u672A\u901A\u8FC7\uFF1A\u5F15\u7528\u672A\u80FD\u5BF9\u5E94\u672C\u8F6E\u539F\u6587\uFF0C\u8054\u60F3\u672A\u5C55\u793A"),
     invalid_output: t("\u6267\u884C\u5931\u8D25\uFF1A\u6A21\u578B\u8FD4\u56DE\u683C\u5F0F\u4E0D\u5B8C\u6574\u6216\u5185\u5BB9\u4E0D\u7B26\u5408\u8981\u6C42"),
@@ -32164,6 +32168,7 @@ ${d.content || ""}` };
     const status2 = el("p", "materials-help", t("\u5DF2\u5F00\u542F") + " \xB7 " + (cfg2.interval_hours >= 24 ? t("\u6BCF\u5929\u4E00\u6B21") : "\u6BCF " + cfg2.interval_hours + " \u5C0F\u65F6") + " \xB7 \u4ECA\u65E5\u5FAA\u73AF " + cfg2.cycles_today + "/3" + (cfg2.last_cycle_at ? " \xB7 \u4E0A\u6B21\u5FAA\u73AF " + date(cfg2.last_cycle_at) : " \xB7 " + t("\u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF")) + (cfg2.web ? " \xB7 " + t("\u7ED3\u5408\u7F51\u9875\u8D44\u6599") : " \xB7 " + t("\u4E0D\u641C\u7F51\u9875")));
     body2.append(status2);
     body2.append(el("p", "materials-help", cfg2.running ? t("\u6B63\u5728\u53D1\u9175\u2026") : !cfg2.connected ? t("\u7B49\u5F85\u8FDE\u63A5 Google \u8D26\u53F7\u540E\u7EE7\u7EED\u3002") : "\u4E0B\u6B21\u6700\u65E9\u8FD0\u884C\uFF1A" + date(cfg2.next_cycle_at) + "\u3002\u9700\u4FDD\u6301\u5E94\u7528\u8FD0\u884C\uFF0C\u4E14\u672C\u7BC7\u81F3\u5C11\u534A\u5C0F\u65F6\u65E0\u6D3B\u52A8\uFF1B\u7EE7\u7EED\u4F7F\u7528\u672C\u7BC7\u4F1A\u63A8\u8FDF\u8FD0\u884C\u3002"));
+    if (history2[0]?.outcome === "no_new_evidence") body2.append(el("p", "materials-help", t("\u672C\u7BC7\u5DF2\u626B\u63CF\u8FC7\u5F53\u524D\u8BC1\u636E\uFF0C\u65B0\u589E\u6D88\u606F\u3001\u6B63\u6587\u3001\u7EA6\u5B9A\u6216\u8BB0\u5FC6\u540E\u624D\u4F1A\u518D\u6B21\u8BF7\u6C42\u6A21\u578B\u3002")));
     const actions = el("div", "task-actions");
     actions.append(button2(t("\u5237\u65B0\u72B6\u6001"), () => loadFermentBody(body2)));
     actions.append(button2(t("\u505C\u6B62\u53D1\u9175"), async () => {

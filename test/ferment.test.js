@@ -5,6 +5,7 @@ const { installFerment } = require("../src/../alongside-ferment.js");
 /* 生产库存的是本地时间字符串（datetime('now','localtime')），测试种子与断言用同一口径 */
 const pad = n => String(n).padStart(2, '0');
 const iso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+const addEvidence = (h, suffix='') => h.db.prepare("UPDATE notes SET content_md=content_md||? WHERE user='owner' AND note_uid='n-1'").run(suffix ? '\n'+suffix : '\n新增证据');
 
 function memoryDb(){
   const db = new DatabaseSync(":memory:");
@@ -46,6 +47,42 @@ function harness({ clock = 1_750_000_000_000, semantic = null } = {}){
   return { db, mod, handlers, call, clock: clockRef, tick: () => mod.tick() };
 }
 
+test('发酵：分页正文和陪伴者记忆变化会使证据游标失效',async()=>{
+ const h=harness();h.db.exec("CREATE TABLE note_pages(user TEXT,note_uid TEXT,page_id TEXT,position INTEGER,content_md TEXT); CREATE TABLE companion_memories(user TEXT,note_uid TEXT,content TEXT,version INTEGER,updated_at TEXT);");
+ h.db.prepare("INSERT INTO note_pages VALUES('owner','n-1','p-2',2,'第二页初始内容')").run();
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();assert.equal(h.handlers.generateCalls.length,1);
+ h.db.prepare("UPDATE note_pages SET content_md='第二页被编辑' WHERE page_id='p-2'").run();h.clock.value+=2*3600000;await h.tick();assert.equal(h.handlers.generateCalls.length,2,'页正文编辑触发新扫描');
+ h.db.prepare("INSERT INTO companion_memories VALUES('owner','n-1','新的陪伴者记忆',2,'now')").run();h.clock.value+=2*3600000;await h.tick();assert.equal(h.handlers.generateCalls.length,3,'记忆变化触发新扫描');h.mod.close();h.db.close();
+});
+
+test('发酵：多页证据未全部轮转前不短路，完整扫描后才跳过',async()=>{
+ const h=harness();h.db.exec('CREATE TABLE note_pages(user TEXT,note_uid TEXT,page_id TEXT,position INTEGER,content_md TEXT)');
+ h.db.prepare("INSERT INTO note_pages VALUES('owner','n-1','p-2',2,'第二页')").run();h.db.prepare("INSERT INTO note_pages VALUES('owner','n-1','p-3',3,'第三页')").run();
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+ for(let i=0;i<3;i++){h.clock.value+=31*60000+2*3600000;await h.tick();assert.equal(h.handlers.generateCalls.length,i+1,'尚未扫描完所有页面时仍运行模型');}
+ h.clock.value+=31*60000+2*3600000;await h.tick();assert.equal(h.handlers.generateCalls.length,3);assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'no_new_evidence');h.mod.close();h.db.close();
+});
+
+test('发酵：不同证据触发相同候选时按候选指纹去重',async()=>{
+ const h=harness();h.handlers.generate=async(user,opts)=>{h.handlers.generateCalls.push({user,opts});const payload={trace:'保持同一联想',association:{title:'同一候选',body:'旧段中的关系仍然耐人寻味。',old_quote:'贾宝玉与林黛玉的初见。'}};return {choices:[{message:{content:JSON.stringify(payload)}}]};};
+ await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();
+ addEvidence(h,'发生变化但联想仍指向相同引文的新增内容');h.clock.value+=2*3600000;await h.tick();
+ assert.equal(h.db.prepare('SELECT count(*) AS n FROM note_ferment').get().n,1);assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'duplicate_candidate');h.mod.close();h.db.close();
+});
+
+test('发酵：候选落库失败不推进证据游标，恢复后可重试',async()=>{
+ const h=harness();await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+ h.db.exec("CREATE TRIGGER reject_candidate BEFORE INSERT ON note_ferment BEGIN SELECT RAISE(ABORT,'candidate write rejected'); END");
+ h.clock.value+=31*60000;await h.tick();const failed=h.db.prepare('SELECT evidence_cursor,evidence_windows,slice_cursor FROM note_ferment_config').get();assert.equal(failed.evidence_cursor,'');assert.equal(failed.evidence_windows,0);assert.equal(failed.slice_cursor,0);
+ h.db.exec('DROP TRIGGER reject_candidate');h.clock.value+=2*3600000;await h.tick();assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'generated');assert.equal(h.db.prepare('SELECT count(*) n FROM note_ferment').get().n,1);h.mod.close();h.db.close();
+});
+
+test('发酵：旧笔记结构缺少书架和可选记忆表时仍能读取证据',async()=>{
+ const db=new DatabaseSync(':memory:');db.exec("CREATE TABLE notes(user TEXT,note_uid TEXT,session TEXT,title TEXT,content_md TEXT,updated_at TEXT); CREATE TABLE messages(id INTEGER PRIMARY KEY,user TEXT,session TEXT,role TEXT,text TEXT,created_at TEXT); CREATE TABLE note_agreements(user TEXT,note_uid TEXT,writing_now TEXT,writing_intent TEXT,companion_role TEXT,preserve TEXT,next_step TEXT,version INTEGER DEFAULT 1); INSERT INTO notes VALUES('owner','n-1','s-1','旧笔记','旧正文','2000-01-01');");
+ const routes=new Map();let calls=0;const mod=installFerment({db,route:(m,p,f)=>routes.set(m+' '+p,f),readBody:async req=>req.__body,json:(res,code,data)=>data,generate:async()=>{calls++;return {choices:[{message:{content:'{"trace":"checked","association":null}'}}]};},connected:()=>true,now:()=>Date.now(),interval:0,offlineMs:0});
+ await routes.get('POST /api/ferment')({USER:'owner',req:{__body:JSON.stringify({note_uid:'n-1',enabled:true,interval_hours:2,model:'m'})},res:{setHeader(){}}});await mod.tick();assert.equal(calls,1);mod.close();db.close();
+});
+
 test('发酵：旧配置表原地增加持久窗口游标', () => {
   const db=memoryDb(),routes=new Map();
   db.exec(`CREATE TABLE note_ferment_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,
@@ -84,8 +121,9 @@ test('发酵：离线门槛与间隔门槛（间隔从上次循环起算）', as
   await h.tick();
   assert.equal(h.handlers.generateCalls.length, 1, '间隔不足不循环');
   h.clock.value += 6 * 3600000;
+  addEvidence(h,'间隔后新增的用户证据');
   await h.tick();
-  assert.equal(h.handlers.generateCalls.length, 2, '到间隔再循环');
+  assert.equal(h.handlers.generateCalls.length, 2, '到间隔且出现新证据后再循环');
 });
 
 test('发酵：产出联想入队，old_quote 来自笔记原文，trace 延续', async () => {
@@ -100,6 +138,7 @@ test('发酵：产出联想入队，old_quote 来自笔记原文，trace 延续'
   assert.ok(input.signals.note_slice.includes('贾宝玉'), '碰撞源含笔记旧段');
   assert.ok(st.queue[0].old_quote.includes('贾宝玉'), 'old_quote 原样取自笔记原文');
   h.clock.value += 6 * 3600000 + 31 * 60000;
+  addEvidence(h,'第二轮新证据');
   await h.tick();
   const second = JSON.parse(h.handlers.generateCalls[1].opts.messages.at(-1).content);
   assert.match(second.last_trace, /张力1/, '第二次循环收到第一次的痕迹');
@@ -115,6 +154,7 @@ test('发酵：按页限量读取，跨天继续轮转到下一窗口', async ()
   const slices=[];
   for(let i=0;i<4;i++){
     h.clock.value += 6 * 3600000 + 31 * 60000;
+    addEvidence(h,'分页轮转证据'+i);
     await h.tick();
     slices.push(JSON.parse(h.handlers.generateCalls.at(-1).opts.messages.at(-1).content).signals.note_slice);
   }
@@ -128,13 +168,13 @@ test('发酵：按页限量读取，跨天继续轮转到下一窗口', async ()
 test('发酵：每日配额 3 次、队列上限 5 条（旧的变 superseded）', async () => {
   const h = harness();
   await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: false } });
-  for(let i = 0; i < 3; i++){ h.clock.value += 31 * 60000 + 6 * 3600000; await h.tick(); }
+  for(let i = 0; i < 3; i++){ h.clock.value += 31 * 60000 + 6 * 3600000; addEvidence(h,'循环证据'+i); await h.tick(); }
   assert.equal(h.handlers.generateCalls.length, 3, '当日配额用满');
   h.clock.value += 1 * 3600000;
   await h.tick();
   assert.equal(h.handlers.generateCalls.length, 3, '同日不再循环（配额+间隔双门）');
   // 继续跨天：再跑 4 次（每天一条投递消耗队列）→ 共 7 条：队列上限生效、投递按日发生
-  for(let i = 0; i < 4; i++){ h.clock.value += 31 * 60000 + 24 * 3600000; await h.tick(); }
+  for(let i = 0; i < 4; i++){ h.clock.value += 31 * 60000 + 24 * 3600000; addEvidence(h,'跨天证据'+i); await h.tick(); }
   const total = h.db.prepare("SELECT count(*) n FROM note_ferment WHERE user='owner' AND note_uid='n-1'").get().n;
   assert.equal(total, 7, '7 次循环各产一条联想');
   const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
@@ -150,6 +190,7 @@ test('发酵：投递为系统事件、每日一条、必须离线', async () =>
   await h.tick();
   assert.equal(h.db.prepare("SELECT count(*) n FROM messages WHERE meta LIKE '%ferment_event%'").get().n, 0, '刚循环完未投递（离线但未过发布间隔）');
   h.clock.value += 24 * 3600000 + 60000;
+  addEvidence(h,'第二轮投递待办');
   await h.tick();
   const msg = h.db.prepare("SELECT text,session FROM messages WHERE meta LIKE '%ferment_event%'").get();
   assert.ok(msg, '离线到期后投递一条系统事件');
@@ -181,6 +222,7 @@ test('发酵：模型没给 old_quote 就不入队（不强造联想），trace 
   const st = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
   assert.equal(st.queue.length, 0, '无据可依的联想不入队');
   h.clock.value += 31 * 60000 + 6 * 3600000;
+  addEvidence(h,'无引文第二轮新证据');
   await h.tick();
   const input = JSON.parse(h.handlers.generateCalls[1].opts.messages.at(-1).content);
   assert.match(input.last_trace, /只有张力/, 'trace 仍延续');
@@ -208,12 +250,14 @@ test('发酵：无网页碰撞或未检索到的 URL 不冒充新材料来源', 
   assert.equal(item.new_title, '');assert.equal(item.new_url, '');
   await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'm', web: true } });
   h.clock.value += 31 * 60000 + 6 * 3600000;
+  addEvidence(h,'网页标题校验新证据');
   await h.tick();
   item=(await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' })).queue[0];
   assert.equal(item.new_title, '', '标题未出现在网页摘录中，不得作为新材料');
   assert.equal(item.new_url, '', 'URL 未出现在网页摘录中，不得作为来源');
   h.handlers.search = async () => JSON.stringify({results:[{title:'一篇新论文',url:'https://example.com/a',content:'论文摘录'}]});
   h.clock.value += 31 * 60000 + 6 * 3600000;
+  addEvidence(h,'网页来源匹配新证据');
   await h.tick();
   item=(await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' })).queue[0];
   assert.equal(item.new_title, '一篇新论文');assert.equal(item.new_url, 'https://example.com/a');
@@ -307,7 +351,7 @@ test('发酵：记录保留最近20次，运行中与连接状态可读', async 
   assert.equal((await h.call('GET','/api/ferment',{query:'note_uid=n-1'})).config.running,true);
   release();await pending;
   h.handlers.generate=async()=>({choices:[{message:{content:'{"trace":"继续","association":null}'}}]});
-  for(let i=0;i<22;i++){h.clock.value+=86400000;await h.tick();}
+  for(let i=0;i<22;i++){h.clock.value+=86400000;addEvidence(h,'历史记录证据'+i);await h.tick();}
   const result=await h.call('GET','/api/ferment',{query:'note_uid=n-1'});
   assert.equal(result.runs.length,20);assert.equal(result.config.running,false);
   assert.ok(result.runs.every(r=>r.outcome==='no_association'));
@@ -335,7 +379,7 @@ test('发酵：嵌入层可用时语义碰撞源用对用户（u 未定义回归
  let quote='我是连续的陪伴者：一起走过四季。';h.handlers.generate=async()=>({choices:[{message:{content:JSON.stringify({trace:'继续',association:{title:'连续性',body:'一个问题',old_quote:quote}})}}]});
  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();
  assert.equal(h.db.prepare('SELECT old_quote FROM note_ferment').get().old_quote,'我是**连续的陪伴者**：一起走过四季。');
- quote='我是连续的陪伴者：永远走过四季。';h.clock.value+=2*3600000;await h.tick();assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'quote_rejected');h.mod.close();h.db.close();
+ quote='我是连续的陪伴者：永远走过四季。';h.clock.value+=2*3600000;addEvidence(h,'新证据触发第二次引用核验');await h.tick();assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'quote_rejected');h.mod.close();h.db.close();
 });
 
 test('发酵：跨会话保留同伴来路，排除他人、其他同伴和排除轮次',async()=>{
@@ -483,8 +527,9 @@ test('发酵：沿用当前会话的压缩视图和新增消息，保留摘要�
 test('发酵：重复疑问没有新证据时暂不带回，原联想和思考痕迹保持不变',async()=>{
  const h=harness();await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});h.clock.value+=31*60000;await h.tick();
  const before=h.db.prepare('SELECT trace FROM note_ferment_config').get().trace;
- h.handlers.review=async(u,o)=>{const input=JSON.parse(o.messages.at(-1).content);assert.equal(input.previous.length,1);assert.equal(input.previous[0].title,'联想1');return {choices:[{message:{content:'{"decision":"reject","reason":"no_new_evidence"}'}}]};};
- h.clock.value+=2*3600000;await h.tick();assert.equal(h.db.prepare('SELECT count(*) n FROM note_ferment').get().n,1);assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'no_association');assert.equal(h.db.prepare('SELECT trace FROM note_ferment_config').get().trace,before);h.mod.close();h.db.close();
+ let reviewed=false;
+ h.handlers.review=async()=>{reviewed=true;return {choices:[{message:{content:'{"decision":"reject","reason":"no_new_evidence"}'}}]};};
+ h.clock.value+=2*3600000;await h.tick();assert.equal(h.db.prepare('SELECT count(*) n FROM note_ferment').get().n,1);assert.equal(h.db.prepare('SELECT outcome FROM note_ferment_runs ORDER BY id DESC').get().outcome,'no_new_evidence');assert.equal(reviewed,false);assert.equal(h.db.prepare('SELECT trace FROM note_ferment_config').get().trace,before);h.mod.close();h.db.close();
 });
 
 test('发酵：引语核对保留原始说话者，不能把后来多次助手复述当成人类从未说过',async()=>{

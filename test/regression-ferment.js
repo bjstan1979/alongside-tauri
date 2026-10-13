@@ -26,14 +26,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     const section=page.locator('details').filter({has:page.locator('summary').filter({hasText:'后台发酵（离线认知循环）'})}).first();
     await section.locator('summary').first().click();
     await section.getByText('上次结果：已运行，结果原因未记录（旧版本记录）',{exact:true}).waitFor();
-    for(const [outcome,label] of [['attribution_rejected','归属核对未通过'],['session_changed','会话已变化'],['generated','生成了联想'],['no_association','暂无联想'],['quote_rejected','引用校验未通过'],['invalid_output','模型返回格式不完整'],['failed','本次未能完成']]){
+    for(const [outcome,label] of [['attribution_rejected','归属核对未通过'],['session_changed','会话已变化'],['generated','生成了联想'],['no_new_evidence','暂无新证据'],['duplicate_candidate','候选重复'],['no_association','暂无联想'], ['quote_rejected','引用校验未通过'],['invalid_output','模型返回格式不完整'],['failed','本次未能完成']]){
       db.prepare('INSERT INTO note_ferment_runs(user,note_uid,started_at,finished_at,outcome) VALUES(?,?,?,?,?)').run(user,uid,at,at,outcome);
       await section.getByRole('button',{name:'刷新状态',exact:true}).click();
       await section.locator('p').filter({hasText:'上次结果：'}).filter({hasText:label}).waitFor();
     }
     assert.match(await section.innerText(),/等待连接 Google/);
     await section.getByText('运行记录（最近 20 次）',{exact:true}).click();
-    assert.equal(await section.locator('details p').count(),7);
+    assert.equal(await section.locator('details p').count(),9);
     for(const [i,role,label]of [[1,'human','人类消息（转述不等于认同）'],[2,'agent','agent 的表达（不代表用户认同）'],[3,'unknown','笔记正文，作者不明'],[4,'','旧记录，作者未核实']]){
       db.prepare('INSERT INTO note_ferment(id,user,note_uid,created_at,title,body,old_quote,source_role) VALUES(?,?,?,?,?,?,?,?)').run('attribution-'+i,user,uid,at,'来源示例'+i,'一次联想','原文引用'+i,role);
       await section.getByRole('button',{name:'刷新状态',exact:true}).click();
@@ -73,6 +73,6 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:path.join(tmp,'ferment-night-mobile.png'),fullPage:true});
-    assert.deepEqual(errors,[]);console.log('PASS: legacy unknown, seven outcomes, four attribution labels, refresh, history, offline account, next time, quote-to-chat without memory write and mobile layout; '+tmp);
+    assert.deepEqual(errors,[]);console.log('PASS: legacy unknown, nine outcomes, four attribution labels, refresh, history, offline account, next time, quote-to-chat without memory write and mobile layout; '+tmp);
   }finally{db?.close();await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}log.end();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
