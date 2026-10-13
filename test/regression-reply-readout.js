@@ -61,7 +61,7 @@ function wav(){
     });
     await page.route('**/api/voice/tts',async route=>{
       const text=route.request().postDataJSON().text;tts.push({text,mode});
-      if(mode==='fail')return route.fulfill({status:504,json:{error:'synthetic TTS unavailable'}});
+      if(mode==='fail'||(mode==='middle-fail'&&text==='中间失败。'))return route.fulfill({status:504,json:{error:'synthetic TTS unavailable'}});
       await route.fulfill({json:{b64:wav().toString('base64'),mime:'audio/wav',boundaries:[]}});
     });
     await page.route('**/readout-model/chat/completions',async route=>{
@@ -113,24 +113,19 @@ function wav(){
     check('disabled readout emits no further TTS',tts.length===offRequests&&await page.locator('#voiceToggle').getAttribute('aria-pressed')==='false');
     await page.locator('#voiceToggle').click();await page.locator('#settingsBtn').click();
 
-    // Remove user-pause protection: real suspended context (policy-shaped)
-    // must time out into fallback rather than hang indefinitely.
+    // A frozen context must report failure without switching voice engines.
     await page.evaluate(()=>{readoutAbort();readoutFeed('冻结测试。');});await page.waitForFunction(()=>!!readoutState.source);
     await page.evaluate(()=>readoutState.ctx.suspend());
-    await page.waitForFunction(()=>!!fixtureSpeech.current,null,{timeout:10000});
-    check('non-user suspended context watchdog reaches fallback',await page.evaluate(()=>!readoutState.paused&&!!readoutState.fallback));
-    await page.evaluate(()=>{const u=fixtureSpeech.current;fixtureSpeech.current=null;u.onerror({error:'fixture failure'});});
-    await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('语音播报失败'));
-    check('watchdog + system speech error is visibly reported',await page.locator('#toast').isVisible());await drain();
+    await page.waitForFunction(()=>!readoutState.pumping,null,{timeout:10000});
+    check('watchdog failure is visible without system voice',await page.locator('#toast').isVisible()&&(await page.locator('#toast').innerText()).includes('播放停滞')&&await page.evaluate(()=>fixtureSpeech.events.filter(e=>e.event==='speak').length)===speechBefore);await drain();
 
-    for(const outcome of ['onerror','timeout']){
-      mode='fail';await page.evaluate(()=>{readoutAbort();readoutFeed('失败测试。');});
-      await page.waitForFunction(()=>!!fixtureSpeech.current);
-      if(outcome==='onerror')await page.evaluate(()=>{const u=fixtureSpeech.current;fixtureSpeech.current=null;u.onerror({error:'synthetic failure'});});
-      await page.waitForFunction(()=>!readoutState.pumping,null,{timeout:11000});
-      check('TTS504 + fallback '+outcome+' returns failure with visible toast',await page.locator('#toast').isVisible()&&(await page.locator('#toast').innerText()).includes('语音播报失败：synthetic TTS unavailable'));
-      await page.screenshot({path:path.join(evidence,'fallback-'+outcome+'.png')});
-    }
+    mode='fail';await page.evaluate(()=>{readoutAbort();readoutFeed('失败测试。');});
+    await page.waitForFunction(()=>!readoutState.pumping);
+    check('TTS504 reports failure without mechanical voice',await page.locator('#toast').isVisible()&&(await page.locator('#toast').innerText()).includes('语音播报失败：synthetic TTS unavailable')&&await page.evaluate(()=>fixtureSpeech.events.filter(e=>e.event==='speak').length)===speechBefore);
+    await page.screenshot({path:path.join(evidence,'tts-failure-no-fallback.png')});
+    mode='middle-fail';const mixedFrom=tts.length;
+    await page.evaluate(()=>{readoutAbort();readoutFeed('第一句正常。中间失败。最后恢复。');readoutEnd();});await drain();
+    check('middle sentence failure does not switch voice and later sentence is attempted',JSON.stringify(tts.slice(mixedFrom).map(x=>x.text))===JSON.stringify(['第一句正常。','中间失败。','最后恢复。'])&&await page.evaluate(()=>fixtureSpeech.events.filter(e=>e.event==='speak').length)===speechBefore);
     mode='wav';const longFrom=tts.length;
     await page.evaluate(()=>{readoutAbort();readoutPause();readoutFeed('长'.repeat(5000)+'。');readoutEnd();});
     const longQueue=await page.evaluate(()=>readoutState.queue.slice());
@@ -140,8 +135,13 @@ function wav(){
     // Queue pressure intentionally drops oldest clauses at 1200 characters;
     // this case verifies payload bounds only, not full long-text delivery.
 
+    const punctFrom=tts.length;
+    scripts.push({text:'……第一句！！\n第二句……第三句。'});
+    await ask('punctuation fixture');await drain();
+    check('streamed punctuation never becomes a separate TTS request',tts.length>punctFrom&&tts.slice(punctFrom).every(x=>/[\p{L}\p{N}]/u.test(x.text)));
+    check('successful recovery keeps original voice without system speech',await page.evaluate(()=>fixtureSpeech.events.filter(e=>e.event==='speak').length)===speechBefore);
     // Empty/markdown-only input must not send meaningless synthesis.
-    const emptyFrom=tts.length;await page.evaluate(()=>{readoutAbort();readoutFeed('');readoutEnd();readoutFeed('** **');readoutEnd();});await drain();
+    const emptyFrom=tts.length;await page.evaluate(()=>{readoutAbort();readoutFeed('');readoutEnd();readoutFeed('** **');readoutEnd();readoutAbort();readoutFeed('……！！\n——（）🙂');readoutEnd();});await drain();
     check('empty and whitespace-only speakable text are ignored',tts.length===emptyFrom);
     assert.deepEqual(errors,[]);check('no uncaught browser errors',true);
     console.log('PASS: '+checks.length+' frontend checks; NOT real voice acceptance; evidence: '+evidence);

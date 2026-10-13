@@ -3564,10 +3564,6 @@
       state2.ctx?.suspend();
     } catch {
     }
-    try {
-      speechSynthesis?.pause();
-    } catch {
-    }
     syncBar();
   }
   function readoutResume() {
@@ -3575,10 +3571,6 @@
     state2.paused = false;
     try {
       state2.ctx?.resume();
-    } catch {
-    }
-    try {
-      speechSynthesis?.resume();
     } catch {
     }
     const waiters = state2.pauseWaiters.splice(0);
@@ -3645,7 +3637,7 @@
   }
   function enqueue(text2) {
     const clean = speakable(text2);
-    if (!clean) return;
+    if (!clean || !/[\p{L}\p{N}]/u.test(clean)) return;
     state2.queue.push(clean);
     while (state2.queue.length > 1 && state2.queue.join("").length > MAX_PENDING_CHARS) state2.queue.shift();
     pump();
@@ -3755,31 +3747,6 @@
       );
     });
   }
-  function playFallback(text2, gen) {
-    return new Promise((resolve) => {
-      if (!("speechSynthesis" in window) || gen !== state2.aborted) return resolve(false);
-      const u = new SpeechSynthesisUtterance(text2);
-      const zh = speechSynthesis.getVoices().find((v) => /^zh(-|_)/i.test(v.lang));
-      if (zh) u.voice = zh;
-      u.lang = "zh-CN";
-      let done = false;
-      const finish = (ok) => {
-        if (done) return;
-        done = true;
-        clearTimeout(failsafe);
-        if (state2.fallback === u) state2.fallback = null;
-        resolve(ok);
-      };
-      const failsafe = setTimeout(() => {
-        finish(false);
-        speechSynthesis.cancel();
-      }, Math.max(8e3, text2.length * 120));
-      u.onend = () => finish(true);
-      u.onerror = () => finish(false);
-      state2.fallback = u;
-      speechSynthesis.speak(u);
-    });
-  }
   async function pump() {
     if (state2.pumping) return;
     state2.pumping = true;
@@ -3797,8 +3764,7 @@
           await playBuffer(r.bytes, gen);
         } catch (e) {
           if (gen !== state2.aborted) break;
-          const spoke = await playFallback(text2, gen);
-          if (!spoke && gen === state2.aborted && state2.warnedGen !== state2.aborted) {
+          if (gen === state2.aborted && state2.warnedGen !== state2.aborted) {
             state2.warnedGen = state2.aborted;
             showToast(t("\u8BED\u97F3\u64AD\u62A5\u5931\u8D25\uFF1A") + (e?.message || ""));
           }
@@ -3831,7 +3797,6 @@
       state2.ctx?.resume();
     } catch {
     }
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
     setSpeaking(false);
   }
   var MAX_PENDING_CHARS, LONG_CLAUSE_CHARS, state2, PREFETCH_MAX_CHARS;
@@ -3858,8 +3823,6 @@
         // AudioContext（惰性）
         source: null,
         // 当前 AudioBufferSourceNode
-        fallback: null,
-        // 当前 SpeechSynthesisUtterance
         paused: false,
         // 用户暂停（朗读条 ⏸）
         pauseWaiters: [],

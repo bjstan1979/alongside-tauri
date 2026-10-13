@@ -13,15 +13,16 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
   if(process.env.ALONGSIDE_REAL_READOUT_AUTHORIZED!=='1'){
     console.error('NOT RUN: explicit ALONGSIDE_REAL_READOUT_AUTHORIZED=1 required');process.exitCode=2;return;
   }
-  const cfg=tb.modelCfg();assert.ok(cfg,'real model configuration required');
-  assert.equal(cfg.model,'gpt-6.1-sol','real readout policy requires gpt-6.1-sol');
+  const ttsControl=process.env.ALONGSIDE_READOUT_TTS_CONTROL==='1';
+  const cfg=ttsControl?null:tb.modelCfg();
+  if(!ttsControl){assert.ok(cfg,'real model configuration required');assert.equal(cfg.model,'gpt-6.1-sol','real readout policy requires gpt-6.1-sol');}
   const root=path.resolve(__dirname,'../..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-real-readout-'));
   fs.chmodSync(tmp,0o700);const evidence=path.join(tmp,'evidence');fs.mkdirSync(evidence,{mode:0o700});
   for(const f of require('../_server-files').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
   fs.symlinkSync(path.join(root,'node_modules'),path.join(tmp,'node_modules'),'dir');
   execFileSync(process.execPath,['-e','require("ws");require("./alongside-tts.js")'],{cwd:tmp,stdio:'ignore'});
-  const report={scope:'real model + network TTS + natural WebAudio browser acceptance',model:cfg.model,checks:[],model:[],tts:[],turns:[],errors:[],
-    reproduction:'ALONGSIDE_REAL_READOUT_AUTHORIZED=1 node test/e2e/real-reply-readout.js',
+  const report={scope:ttsControl?'model removed control: fixed text + real network TTS + natural WebAudio; NOT model integration acceptance':'real model + network TTS + natural WebAudio browser acceptance',modelName:cfg?.model||null,checks:[],model:[],tts:[],turns:[],errors:[],
+    reproduction:'ALONGSIDE_REAL_READOUT_AUTHORIZED=1 '+(ttsControl?'ALONGSIDE_READOUT_TTS_CONTROL=1 ':'')+'node test/e2e/real-reply-readout.js',
     browserPulseServer:'unix:/mnt/wslg/PulseServer',
     bundles:Object.fromEntries(require('../_server-files').FILES.map(f=>[f,hash(fs.readFileSync(path.join(tmp,f)))]))};
   const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
@@ -32,7 +33,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
   let browser,page,phase='setup',pending=[];const spokenTexts={};
   const check=(name,ok)=>{assert.ok(ok,name);report.checks.push(name);console.log('PASS: '+name);};
   const playback=()=>page.evaluate(()=>({samples:window.realReadoutEvidence.samples, sources:window.realReadoutEvidence.sources.map(s=>({phase:s.phase,start:s.start,last:s.last,ended:s.ended,duration:s.duration})),
-    queue:readoutState.queue.length,pumping:readoutState.pumping,paused:readoutState.paused,source:!!readoutState.source,fallback:!!readoutState.fallback,
+    systemSpeechCalls:window.realReadoutEvidence.systemSpeechCalls,queue:readoutState.queue.length,pumping:readoutState.pumping,paused:readoutState.paused,source:!!readoutState.source,fallback:!!readoutState.fallback,
     ctx:readoutState.ctx?.state,time:readoutState.ctx?.currentTime,barHidden:document.querySelector('#readoutBar').hidden}));
   try{
     let ready=false;for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false)){ready=true;break;}await new Promise(r=>setTimeout(r,100));}
@@ -41,8 +42,11 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
     page=await browser.newPage({viewport:{width:1440,height:960}});page.setDefaultTimeout(20000);
     await tb(page,token);await page.addInitScript(c=>{
       window.realReadoutGenerationEvents=0;document.addEventListener('alongside:generation',()=>window.realReadoutGenerationEvents++);
-      localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify(c));
-      const e=window.realReadoutEvidence={phase:'setup',sources:[],samples:[]};
+      localStorage.setItem('alongside.mode','quiet');if(c)localStorage.setItem('alongside.cfg',JSON.stringify(c));
+      const e=window.realReadoutEvidence={phase:'setup',sources:[],samples:[],systemSpeechCalls:[]};
+      // Observe the real system engine without replacing its behavior.
+      const systemSpeak=window.speechSynthesis?.speak;
+      if(systemSpeak) window.speechSynthesis.speak=function(...args){e.systemSpeechCalls.push({phase:e.phase});return systemSpeak.apply(this,args);};
       setInterval(()=>{
         if(!window.readoutState)return;const s=readoutState,src=s.source;
         if(src&&!e.sources.some(x=>x.src===src)){
@@ -91,10 +95,21 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
       check(name+': real TTS HTTP200 with audio bytes',requests.length>0&&requests.every(r=>r.status===200&&r.audioBytes>0));
       check(name+': synthesized text exactly matches visible reply',hash((spokenTexts[name]||[]).join(''))===hash(text));
       check(name+': real source started, clock advances >0.1s, naturally ends',sources.length>0&&sources.every(s=>s.ended&&s.last-s.start>0.1));
-      check(name+': no system speech fallback',!p.samples.some(s=>s.phase===name&&s.fallback));
+      check(name+': no system speech fallback',!p.samples.some(s=>s.phase===name&&s.fallback)&&!p.systemSpeechCalls.some(s=>s.phase===name));
+      if(name==='multi') check('multi: at least three real sentence requests naturally played',requests.length>=3&&sources.length>=3);
     };
+    if(ttsControl){
+      phase='multi';const text='今天一起出去走走。路边的树叶轻轻摇动。走累了就坐下来歇歇。';
+      await page.evaluate(text=>{realReadoutEvidence.phase='multi';readoutAbort();readoutFeed(text);readoutEnd();},text);
+      await page.waitForFunction(()=>!readoutState.pumping&&!readoutState.source&&!readoutState.queue.length,null,{timeout:180000});
+      await Promise.all(pending);pending=[];
+      await verifyNatural('multi',text);
+      check('control: model mechanism removed, no model HTTP requests',report.model.length===0);
+    }else{
     await begin('plain','这是语音测试。不要调用工具，不要修改笔记，不要用 Markdown。只回复一句约二十个汉字的中文问候，末尾用句号。');
     await verifyNatural('plain',await finish());
+    await begin('multi','这是连续语音测试。不要调用工具，不要修改笔记，不要用 Markdown。只回复三句简短中文，每句十到十五个字，主题是轻松的散步，每句以句号结束。');
+    await verifyNatural('multi',await finish());
     await begin('tool','这是工具后语音测试。请先实际调用 read_workspace 读取当前笔记（必须调用，不要只说已读取）；工具前不要输出开场白，不要修改笔记。调用后只回复一句约二十个汉字的中文说明，末尾句号，不要 Markdown。');
     const toolText=await finish();
     const toolExecuted=await page.evaluate(async()=>{
@@ -121,7 +136,9 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
     await page.locator('#settingsBtn').click();await page.locator('#voiceToggle').click();
     await page.waitForFunction(()=>preference('voiceReadout')===false&&!readoutState.source&&!readoutState.queue.length&&!readoutState.fallback&&document.querySelector('#readoutBar').hidden);
     check('controls: actual settings off stops active playback and clears queue',true);
-    await finish();check('no uncaught browser errors',report.errors.length===0);
+    await finish();
+    }
+    check('no uncaught browser errors',report.errors.length===0);
     await page.screenshot({path:path.join(evidence,'controls-off.png')});report.passed=true;
     console.log('REAL READOUT PASS; evidence: '+evidence);
   }catch(e){report.passed=false;report.failure=e instanceof assert.AssertionError?e.message:'Real run failed; inspect phase/metadata (error content redacted)';console.error('REAL READOUT FAIL: '+report.failure);process.exitCode=1;}

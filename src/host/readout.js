@@ -3,7 +3,7 @@
    - 句级队列：流式 chunk 为累计全文（chat.js 约定），feed(fullText) 提取自上次已读
      之后的新增文本，按句读切分（。！？!?…；;\n）入队；无句读的超长从逗号处断句兜底。
    - 引擎：桥端 POST /api/voice/tts（edge-tts，返回 mp3 base64 + 词级时间戳）→
-     WebAudio decodeAudioData 播放；桥端失败（离线/未安装）回退 speechSynthesis。
+     WebAudio decodeAudioData 播放；失败时明确提示，不静默混入系统声线。
      走 buffer 而非 <audio>：为 Live2D 口型（词级时间戳 + AnalyserNode 振幅）预留。
    - 中断：abort() 立即清队、停当前源、取消在途合成。新发送（beginGenerating 之后）、
      停止生成、模型错误路径都会调用（chat.js / generation.js）。
@@ -25,7 +25,6 @@ const state = {
   aborted: 0,         // 中断代次：使在途合成/播放失效
   ctx: null,          // AudioContext（惰性）
   source: null,       // 当前 AudioBufferSourceNode
-  fallback: null,     // 当前 SpeechSynthesisUtterance
   paused: false,      // 用户暂停（朗读条 ⏸）
   pauseWaiters: [],   // 暂停期间等待恢复的 pump 循环
   prefetch: null,     // 单槽预取（下一句合成）：startPrefetch 写入，awaitPrefetch 消费
@@ -66,7 +65,6 @@ export function readoutPause(){
    开关关闭后残余队列仍会播完，此时 ⏸ 必须可用。 */
   state.paused = true;
   try{ state.ctx?.suspend(); }catch{}
-  try{ speechSynthesis?.pause(); }catch{}
   syncBar();
 }
 
@@ -74,7 +72,6 @@ export function readoutResume(){
   if(!state.paused) return;
   state.paused = false;
   try{ state.ctx?.resume(); }catch{}
-  try{ speechSynthesis?.resume(); }catch{}
   const waiters = state.pauseWaiters.splice(0);
   for(const w of waiters) w();
   syncBar();
@@ -148,7 +145,8 @@ export function readoutEnd(){
 
 function enqueue(text){
   const clean = speakable(text);
-  if(!clean) return;
+  // 连续句读及流式残片可能单独成句；纯标点不应请求 TTS 或被念作符号名。
+  if(!clean || !/[\p{L}\p{N}]/u.test(clean)) return;
   state.queue.push(clean);
   while(state.queue.length > 1 && state.queue.join('').length > MAX_PENDING_CHARS) state.queue.shift();
   pump();
@@ -227,7 +225,7 @@ function playBuffer(bytes, gen){
         src.onended = () => finish(true);
         state.source = src;
         /* 看门狗：context 被 autoplay 策略冻结时 onended 永不触发，
-           挂死即转系统语音兑底；正常播放墙钟 ≈ duration + 余量。
+           挂死即停止并报告失败；正常播放墙钟 ≈ duration + 余量。
            暂停挂起期间看门狗必须顺延（每秒重臂），否则墙钟必然误判停滞。 */
         let wd = null;
         /* 完整墙钟看门狗：正常播放墙钟 ≈ duration + 余量；
@@ -247,27 +245,6 @@ function playBuffer(bytes, gen){
         src.start();
       },
       err => reject(Object.assign(new Error('音频解码失败'), { cause: err })));
-  });
-}
-
-function playFallback(text, gen){
-  return new Promise(resolve => {
-    if(!('speechSynthesis' in window) || gen !== state.aborted) return resolve(false);
-    const u = new SpeechSynthesisUtterance(text);
-    const zh = speechSynthesis.getVoices().find(v => /^zh(-|_)/i.test(v.lang));
-    if(zh) u.voice = zh;
-    u.lang = 'zh-CN';
-    /* 在 onend/onerror 落地，pump 才会等系统语音读完再进下一句——
-       否则与后续 Web Audio 播放重叠出双声，且 spoke 恒真使失败提示不可达。
-       兕底时钟只防个别引擎永不回调（挂死比早退更糟）；暂停期间由
-       speechSynthesis.pause() 本身延迟 onend，与序列化语义一致。 */
-    let done = false;
-    const finish = ok => { if(done) return; done = true; clearTimeout(failsafe); if(state.fallback===u)state.fallback=null; resolve(ok); };
-    const failsafe = setTimeout(()=>{finish(false);speechSynthesis.cancel();}, Math.max(8000, text.length * 120));
-    u.onend = ()=>finish(true);
-    u.onerror = ()=>finish(false);
-    state.fallback = u;
-    speechSynthesis.speak(u);
   });
 }
 
@@ -292,9 +269,9 @@ async function pump(){
         await playBuffer(r.bytes, gen);
       }catch(e){
         if(gen !== state.aborted) break;             // 已被中断：整个循环废弃
-        const spoke = await playFallback(text, gen); // 桥端不可用：离线兜底
-        /* 两路都出不了声时给可见反馈，不再静默吞错 */
-        if(!spoke && gen === state.aborted && state.warnedGen !== state.aborted){
+        // 保持同一声线：单句失败不能静默切系统语音，再在下一句切回。
+        // 当前句不重放（播放可能已开始）；后续句仍可尝试原 TTS。
+        if(gen === state.aborted && state.warnedGen !== state.aborted){
           state.warnedGen = state.aborted;
           showToast(t('语音播报失败：') + (e?.message || ''));
         }
@@ -317,7 +294,6 @@ export function readoutAbort(){
   state.source = null;
   try{ state.inflight?.abort(); }catch{}   // 在途合成一并取消，旧 pump 立即退出
   try{ state.ctx?.resume(); }catch{}   // 暂停中被中止时，恢复 context 供下一轮使用
-  if('speechSynthesis' in window) speechSynthesis.cancel();
   setSpeaking(false);
 }
 
