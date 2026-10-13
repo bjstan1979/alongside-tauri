@@ -22584,7 +22584,7 @@ ${md2}
 
   // src/host/tool-budget.js
   function toolBudgetReason(budget, pending8, now = Date.now()) {
-    if (budget.rounds >= TOOL_RUN_LIMITS.rounds) return "\u5DF2\u5B8C\u621032\u8F6E\u5DE5\u5177\u64CD\u4F5C";
+    if (budget.rounds >= TOOL_RUN_LIMITS.rounds) return "\u5DF2\u5B8C\u621064\u8F6E\u5DE5\u5177\u64CD\u4F5C";
     if (budget.tools + pending8 > TOOL_RUN_LIMITS.tools) return "\u5DF2\u8FBE\u5230\u672C\u6BB5\u5DE5\u5177\u6570\u91CF\u9884\u7B97";
     if (now - budget.startedAt >= TOOL_RUN_LIMITS.milliseconds) return "\u672C\u6BB5\u5DE5\u5177\u5904\u7406\u5DF2\u6301\u7EED20\u5206\u949F";
     return "";
@@ -22592,7 +22592,7 @@ ${md2}
   var TOOL_RUN_LIMITS;
   var init_tool_budget = __esm({
     "src/host/tool-budget.js"() {
-      TOOL_RUN_LIMITS = Object.freeze({ rounds: 32, tools: 128, milliseconds: 20 * 60 * 1e3 });
+      TOOL_RUN_LIMITS = Object.freeze({ rounds: 64, tools: 128, milliseconds: 20 * 60 * 1e3 });
     }
   });
 

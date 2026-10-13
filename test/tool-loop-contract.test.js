@@ -2,7 +2,7 @@
 /* 审查 #4（测试债）：tool-runner 错误文案与 tool-budget 限制文案是协议的一部分
  * （tool-runner.js:29 注释声称回归测试依赖）。此处把每个字符串钉死：
  *  - 改动任何一处文案而不同步此测试 = 显式失败，防止无意漂移；
- *  - tool-budget 的 32轮/128次/20分钟三道闸文案同此。
+ *  - tool-budget 的 64轮/128次/20分钟三道闸文案同此。
  * 另覆盖 /api/message-status 端点契约（审查 #2 的最小实现）：
  *  - 仅 pending → {complete|paused|aborted}；其他状态/角色/越权均拒改。
  */
@@ -48,10 +48,10 @@ test('多轮 pending 回写链（follow-up #2）：进入下一轮前 settle 当
   assert.ok(!s.includes('pendingRow||ctx.pendingRow')&&!s.includes('{ ...ctx, pendingRow,'),'旧覆盖/双层继承已移除——ctx 挂载后 nextCtx 展开即继承');
 });
 
-test('tool-budget 三道闸文案协议钉死：32轮/128次/20分钟',async()=>{
+test('tool-budget 三道闸文案协议钉死：64轮/128次/20分钟',async()=>{
   const {toolBudgetReason,TOOL_RUN_LIMITS}=await import('../src/host/tool-budget.js');
-  assert.equal(TOOL_RUN_LIMITS.rounds,32);assert.equal(TOOL_RUN_LIMITS.tools,128);assert.equal(TOOL_RUN_LIMITS.milliseconds,20*60*1000);
-  assert.equal(toolBudgetReason({rounds:32,tools:0,startedAt:Date.now()},1),'已完成32轮工具操作');
+  assert.equal(TOOL_RUN_LIMITS.rounds,64);assert.equal(TOOL_RUN_LIMITS.tools,128);assert.equal(TOOL_RUN_LIMITS.milliseconds,20*60*1000);
+  assert.equal(toolBudgetReason({rounds:64,tools:0,startedAt:Date.now()},1),'已完成64轮工具操作');
   assert.equal(toolBudgetReason({rounds:0,tools:128,startedAt:Date.now()},1),'已达到本段工具数量预算');
   assert.equal(toolBudgetReason({rounds:0,tools:0,startedAt:Date.now()-20*60*1000},1),'本段工具处理已持续20分钟');
   assert.equal(toolBudgetReason({rounds:31,tools:127,startedAt:Date.now()},1),'');
