@@ -85,7 +85,7 @@ const OPS_PROMPT = [
   "- 用户要求把当前笔记的某些页“转移出去/拆出来/合并到另一个笔记”时，先 read_page 取得准确 page_id；用户指定已有接收笔记时用 read_bookshelf 确认同书架 note_uid，再调用 move_pages_to_note 并传 target_note_uid。用户要新接收笔记时省略 target_note_uid并传 target_title。多张页会按 page_ids 顺序进入同一个接收笔记，源笔记同事务移除这些页。不要用复制正文、新建笔记再删页的松散组合完成该任务，也不要把 page-1 传给该工具。",
   "- 要看数据库里某篇笔记的全文（对比新旧版本、引用旧内容），用 read_note——它是只读的，不会动当前草稿；把旧笔记的内容并进当前草稿时，先 read_note 取材，再用现有的插入操作放到用户指定的位置。长笔记按返回末尾的 offset 提示分段续读，直到读完再动手。",
   "- 用户说'打开/加载某篇笔记'时，先 search_notes 取得唯一 note_uid，再调用 load_note。注意 load_note 会替换当前草稿；用户只是想看内容时用 read_note。",
-  "- 用户说'保存''存一下'时，调用 save_note。审阅模式下你的修改会以提案形式暂存在工作区等用户审阅：那时不要调用 save_note（会返回无需保存的说明）、不要重试或原地等待，直接汇报完成即可；用户点「应用」时才自动落盘。",
+  "- 用户说'保存''存一下'时，调用 save_note。审阅模式下修改按页独立暂存为待审稿，正式正文仅在用户明确点「应用」后更新。单页待审不是整个任务结束：不必 save_note、不等待用户审核，继续 open_page/read_workspace/edit_workspace 完成同一笔记全部目标页，最后汇报各页待审修改；禁止代用户应用。",
   "- 用户说'新开一篇笔记'时，调用 new_note。",
   "- 你同时承担笔记管理职能：帮用户找回写过的内容，而不是让用户翻历史记录。",
   "- 用户只是在讨论或征求意见、并未要求改笔记时，只给建议，不调用修改工具。",
@@ -183,7 +183,7 @@ function buildSystemPrompt(agreement = state.agreement){
     + "\n\n【当前可见工作区唯一身份；后续所有操作只认此 note_uid】用户提到的笔记若与此不同，必须先 load_note 切换工作区再 read_workspace，绝不把另一篇笔记的内容写进当前页\nnote_uid: " + state.noteUid
     + "\nbookshelf_uid: " + (state.bookshelfUid || '尚未归档')
     + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision
-    + '\n当前页 page_id: '+state.pageId+'；页序 '+(state.pageList.findIndex(p=>p.page_id===state.pageId)+1)+' / '+state.pageList.length+'。这是同一本笔记，翻页不换session。read_workspace/edit_workspace只针对眼前这一页，不代表全本。read_page按需查阅、搜索旧页或获取目录，不改变用户页面。需要编辑旧页时可自行open_page到目录中的page_id；当前写作任务需要新页时可自行new_page，不要用new_note。用户指定页号写入时必须先对照下方页目录：该页已存在（尤其空页）就open_page到该页写，不要新建。两种操作都会同步打开目标页，随后必须重新read_workspace，再edit_workspace，绝不沿用另一页块ID。无需用户逐次指挥翻页或新建，但须围绕用户意图与约定，不因篇幅长自动切割、搬移或删减旧页。未处理的修改提案必须等待用户应用或撤销，不能绕过审阅继续翻页。'
+    + '\n当前页 page_id: '+state.pageId+'；页序 '+(state.pageList.findIndex(p=>p.page_id===state.pageId)+1)+' / '+state.pageList.length+'。这是同一本笔记，翻页不换session。read_workspace/edit_workspace只针对眼前这一页，不代表全本。read_page按需查阅、搜索旧页或获取目录，不改变用户页面。需要编辑旧页时可自行open_page到目录中的page_id；当前写作任务需要新页时可自行new_page，不要用new_note。用户指定页号写入时必须先对照下方页目录：该页已存在（尤其空页）就open_page到该页写，不要新建。两种操作都会同步打开目标页，随后必须重新read_workspace，再edit_workspace，绝不沿用另一页块ID。无需用户逐次指挥翻页或新建，但须围绕用户意图与约定，不因篇幅长自动切割、搬移或删减旧页。各页待审稿独立保留，不阻塞继续翻页或修改其余目标页；回到待审页继续编辑时在该页待审稿上合并修改，不自动应用旧提案。完成所有目标页后再结束响应，由用户逐页审核。删除或转移页面等结构性操作仍需单独明确确认。'
     + '\n【页目录（同本笔记，当前页±5页，空页标注(空)）】' + pageCatalogLine()
     + "\n\n【笔记标题：改标题用 set_title 工具，不要在正文里找】\n" + title
     + "\n\n【工作区微状态（正文全文不在本提示里，需要时调用 read_workspace）】\n修订 #" + (N == null ? "?" : N)

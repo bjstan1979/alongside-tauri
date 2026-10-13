@@ -4,6 +4,7 @@ import { relayoutPaper } from './layout.js';
 import {$,askConfirm,showToast} from './dom.js';
 import {state,workspaceScope} from './state.js';
 import {activeProposal,requestBarConfirm} from './proposals.js';
+import {fetchNoteProposals,pendingProposalPages} from './proposal-store.js';
 import {flushPendingUserRevision,refreshRevisionSeq,revisionChain,writeRevision} from './revisions.js';
 import {commitWorkspace,dbSaveTimer,noteToMarkdown,toolSaveNote} from './workspace.js';
 import {t} from './i18n.js';
@@ -14,15 +15,16 @@ async function request(params,body,sub=''){
 }
 export function renderPageNav(){
   const i=state.pageList.findIndex(p=>p.page_id===state.pageId),count=state.pageList.length;
-  $('#notePageNumber').textContent=(i+1||1)+' / '+count;
+  const pending=new Set(pendingProposalPages());
+  $('#notePageNumber').textContent=(i+1||1)+' / '+count+(pending.has(state.pageId)?' · 待审阅':'');
   $('#notePagePrevious').disabled=state.turningPage||i<=0;
   $('#notePageNext').disabled=state.turningPage;
   const del=$('#pageDeleteBtn');if(del)del.disabled=state.turningPage||state.pageId==='page-1';
   const jump=$('#pageJumpSelect');
   if(jump){
     jump.disabled=state.turningPage||count<=1;
-    const sig=state.pageList.map(p=>p.page_id+':'+(p.title||'')).join('|');
-    if(jump.dataset.sig!==sig){jump.replaceChildren(...state.pageList.map((p,idx)=>new Option((idx+1)+' · '+(p.title||t('未命名')),p.page_id)));jump.dataset.sig=sig;}
+    const sig=state.pageList.map(p=>p.page_id+':'+(p.title||'')+':'+pending.has(p.page_id)).join('|');
+    if(jump.dataset.sig!==sig){jump.replaceChildren(...state.pageList.map((p,idx)=>new Option((idx+1)+' · '+(p.title||t('未命名'))+(pending.has(p.page_id)?' · 待审阅':''),p.page_id)));jump.dataset.sig=sig;}
     if(state.pageId)jump.value=state.pageId;
   }
   const label=i>=count-1?t('下一张空白页'):t('下一页');$('#notePageNext').title=label;$('#notePageNext').setAttribute('aria-label',label);
@@ -33,14 +35,13 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
   if(!state.booted||!editorAdapter.getBN()||!editorAdapter.getView())throw new Error('编辑器尚未就绪，请稍后再翻页。');
   if(state.turningPage||state.switchingWorkspace||state.restoringRevision)throw new Error('正在切换，请稍后再翻页。');
   if(state.generating&&!agent)throw new Error('请等回复结束，或停止生成后再翻页。');
-  if(activeProposal)throw new Error('请先应用或撤销当前修改，再翻页。');
   if(action==='open'&&pageId===state.pageId)return {ok:true,page_id:state.pageId,pages:state.pageList,session:state.session,summary:'已在目标页，保留当前未保存内容；请read_workspace后编辑。'};
   if(!bridgeAvailable())throw new Error('分页需要连接桥接服务；当前页仍可继续写。');
   const scope=workspaceScope.capture({revision:true});
   state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
   try{
-    await flushPendingUserRevision();await revisionChain;
-    const saved=await toolSaveNote(null,true);if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
+    if(!activeProposal){await flushPendingUserRevision();await revisionChain;}
+    const saved=await toolSaveNote(null,true);if(!/^已(保存|更新|暂存)/.test(saved))throw new Error(saved);
     if(!scope.current())throw new Error('保存期间正文已变化，请重试翻页。');
     // Lock the editor while an acknowledged page transition is in flight.
     state.pageTransitionLocked=true;
@@ -103,6 +104,8 @@ const structGuard=()=>{
   if(!bridgeAvailable())throw new Error('该操作需要连接桥接服务。');
 };
 const structSave=async scope=>{
+  await fetchNoteProposals();
+  if(pendingProposalPages().length)throw new Error('笔记中仍有待审阅页面，请先应用或撤销再调整结构。');
   await flushPendingUserRevision();await revisionChain;
   const saved=await toolSaveNote(null,true);if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
   if(!scope.current())throw new Error('保存期间笔记已变化，请重试。');
@@ -115,6 +118,9 @@ export async function reorderNotePages(args={}){
   if(order.length!==extras)throw new Error('order 必须恰好包含全部 '+extras+' 个附加页（第 1 页恒为首页，不参与排序）');
   const scope=workspaceScope.capture({revision:true});
   await structSave(scope);
+  const confirmed=await requestBarConfirm('并肩请求重排本笔记附加页——应用后才改变页序',{signal:state.generationAbort?.signal});
+  if(!confirmed)return {ok:false,cancelled:true,summary:'用户未确认重排，页序原样保留。不要重复请求，除非用户再次明确要求。'};
+  if(!scope.current())throw new Error('确认期间笔记已变化，页序未调整。');
   const {note}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,order,...(state.activeTurn?{turn_id:state.activeTurn}:{})},'reorder');
   if(!scope.current())throw new Error('笔记已变化，页序结果未载入，请重新打开笔记核对。');
   state.noteVersion=note.version;state.pageList=note.pages;renderPageNav();document.dispatchEvent(new Event('alongside:page'));
@@ -309,6 +315,7 @@ export function bindNotePages(){
      消除按入场中塌缩高度算出的垂直中心偏差。 */
   document.addEventListener('alongside:page',()=>{renderPageNav();watchArea();position();});
   document.addEventListener('alongside:page-settled',()=>{settle();position();});
+  document.addEventListener('alongside:proposals',renderPageNav);
   window.addEventListener('alongside:ready',renderPageNav);document.addEventListener('alongside:locale',renderPageNav);renderPageNav();
 }
 if(typeof window.__ALONGSIDE_TEST_HOOK__==='function')window.__ALONGSIDE_TEST_HOOK__({get turnNotePage(){return turnNotePage;},get readNotePage(){return readNotePage;},get wholeNoteMarkdown(){return wholeNoteMarkdown;},get reorderNotePages(){return reorderNotePages;},get deleteNotePage(){return deleteNotePage;}});

@@ -11,7 +11,8 @@ import { $, bubble, esc, orb, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { dlogErr } from './logging.js';
 import { addAIMsg } from './messages.js';
-import { activeProposal, enforceProposalGuard } from './proposals.js';
+import { activeProposal, enforceProposalGuard, hydrateCurrentProposal } from './proposals.js';
+import {fetchNoteProposals} from './proposal-store.js';
 import { loadAgentReadSeq, onPossibleUserEdit, refreshRevisionSeq } from './revisions.js';
 import { bindDragSelecting } from './selection.js';
 import { restoreHistory, setSession } from './sessions.js';
@@ -105,7 +106,11 @@ async function restoreWorkspaceForSession(){
     const differ = envelope?.document && dbDocument
       ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument)
       : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
-    if(!fresh && localHtml && dbHtml && differ){
+    // Fetch independently of the local cache: durable proposals win over preview envelopes.
+    const proposals=await fetchNoteProposals(note.note_uid);
+    if(state.noteUid!==note.note_uid||state.pageId!==note.page_id)return {ok:false,status:0,error:'workspace-changed'};
+    const pending=proposals.some(p=>p.page_id===state.pageId);
+    if(!fresh && !envelope?.proposalPreview && !pending && localHtml && dbHtml && differ){
       dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
       // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
       state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
@@ -123,7 +128,10 @@ async function restoreWorkspaceForSession(){
     updateWatch();
     return { ok:true, note };
   }catch(e){
-    if(scope.current()) setSavePhase('error', t('暂时无法读取数据库：') + e.message);
+    if(scope.current()){
+      state.persistenceBlocked='数据库或提案读取失败，请重新打开笔记后保存。';
+      setSavePhase('error', t('暂时无法读取数据库：') + e.message);
+    }
     return { ok:false, status:0, error:e.message };
   }
   };
@@ -212,7 +220,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
   $(".page").append(pmHost);
   const script = document.createElement("script");
   script.src = "./alongside-pm.js";
-  script.onload = () => {
+  script.onload = async () => {
     try{
       /* 契约版本探测：缺失/过旧只告警不硬失败（旧产物仍可启动，缺失的方法走各处已有守卫） */
       const PMV = editorAdapter.contractVersion();
@@ -272,6 +280,11 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
       console.log("[PM] ProseMirror 主编辑器已启动，doc节点数:", editorAdapter.getView().state.doc.childCount);
       bindDragSelecting();
       editorAdapter.getView().focus();
+      try{await hydrateCurrentProposal();}
+      catch(e){
+        state.persistenceBlocked='待审阅草稿读取失败，请重新打开笔记后保存。';
+        setSavePhase('error',e.message);showToast('待审阅草稿载入失败：'+e.message);
+      }
       window.dispatchEvent(new Event('alongside:ready'));
     }catch(e){
       console.error("[PM] 启动失败:", e.message);

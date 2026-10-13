@@ -9,10 +9,13 @@ import { loadModelConfig, saveModelConfig, compressionConfig, cfg, modelThinking
 import { agAccount, syncProviderForm, validateSummaryGoogle } from './oauth.js';
 import { PERSONA_PROMPT } from './prompts.js';
 import { companionName, customPersona, loadIdentity, saveIdentity, PERSONA_SECTIONS, parsePersona, formatPersona } from './identity.js';
-import { activeProposal, confirmProposal, proposalModeOn } from './proposals.js';
+import { activeProposal, proposalModeOn } from './proposals.js';
+import {pendingProposalPages} from './proposal-store.js';
 import { state } from './state.js';
 import {readCompanionMemory,restoreCompanionMemory,listCompanionMemoryRevisions,saveCompanionMemory} from './companion-memory.js';
 import {readCompanionCares,saveCompanionCare,currentCares} from './companion-cares.js';
+
+import {readoutAbort} from './readout.js';
 
 /* 语音读出回复：AI 回复的语音播报（句级队列，桥端 TTS，离线回退系统语音）。
    开关模式与修改预览一致：整行可点，乐观生效。 */
@@ -22,6 +25,7 @@ function syncVoiceToggle(){
 }
 function toggleVoiceReadout(){
   const on = preference("voiceReadout") !== true;
+  if(!on)readoutAbort();
   savePreference("voiceReadout", on).catch(()=>syncVoiceToggle());
   syncVoiceToggle();
 }
@@ -382,12 +386,10 @@ function syncReviewToggle(){
 }
 
 function toggleReview(){
-  const on = !proposalModeOn(), proposal=activeProposal;
-  /* savePreference 乐观置值：proposalModeOn 立即读到新值，未决提案立即转正、开关立即回显，
-     不等持久化往返（关闭后紧接着发起的修改不再误入提案路径）；持久化失败由 savePreference
-     回滚本地值并提示，这里只负责把开关回显同步回真实状态。 */
+  const on = !proposalModeOn();
+  if(!on && (activeProposal||pendingProposalPages().length)){showToast(t('请先应用或撤销本篇待审稿，再关闭审阅模式'));return;}
+  /* 关闭审阅只影响未来修改，永不隐式应用已经暂存的提案。 */
   savePreference("review",on).catch(()=>syncReviewToggle());
-  if(!on && proposal && activeProposal===proposal) confirmProposal("applied");   // 关审阅：未决提案立即转正，不丢修改
   syncReviewToggle();
   showToast(on ? t("已开启：并肩的修改会先预览，应用后生效") : t("已关闭：并肩的修改将直接生效"));
 }

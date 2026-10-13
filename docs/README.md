@@ -23,6 +23,8 @@
 | `../README.md` | 产品说明、运行方式、工具表、架构总览、**给并行 Agent 的开发规范（动工前必读）** |
 | `host-modules.md` | 宿主模块划分、构建与兼容接口 |
 | `structured-persistence.md` | 结构化笔记存储与同步状态 |
+| `multi-page-proposals.md` | 多页连续修改、独立待审存储与显式应用 |
+| `reply-readout.md` | 回复自动朗读、工具后说明、语音故障与验收口径 |
 | `antigravity.md` | Google OAuth 与模型接入 |
 | `https.md` | 自签名 HTTPS、证书信任与 HTTP 迁移 |
 | `product-narrative.md` / `product-direction.md` / `companion-modes.md` | 产品取舍裁判、产品方向与陪伴模式 |

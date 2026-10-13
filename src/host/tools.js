@@ -8,7 +8,7 @@ import { apiFetch, bridgeToken, generateImageAtBridge } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { toolLoadNote, toolNewNote, toolReadNote, toolSearchNotes } from './notes.js';
 import { workspaceSnapshotText } from './prompts.js';
-import { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, proposalModeOn } from './proposals.js';
+import { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, prepareProposalMutation, suspendProposalGuard, restoreProposalGuard, proposalModeOn } from './proposals.js';
 import { saveAgentReadSeq } from './revisions.js';
 import {currentMemory,readCompanionMemory,saveCompanionMemory,recallCompanion,semanticRecallCompanion} from './companion-memory.js';
 import { state, workspaceScope } from './state.js';
@@ -32,6 +32,11 @@ import { rememberWorkspaceSnapshot, saveAll, toolSaveNote, updateWatch, workspac
    新增/修改工具只改这里一处；SYSTEM_PROMPT 的「工具使用」纪律段仍手工维护
   （那是按工作流组织的政策散文，顺序与措辞经过实调校，不随注册表机械派生）。
    各 run 的返回形状与错误文案是协议的一部分，回归测试依赖，不得随意改动。 */
+async function withProposalMutation(fn){
+  suspendProposalGuard();
+  try{ return await withToolMutation(fn); }
+  finally{ restoreProposalGuard(); }
+}
 const TOOL_REGISTRY = {
   get_current_time:{schema:{description:'实时读取当前客户端的日期、时分秒、时区与UTC偏移。用户问现在几点、今天日期或当前时区时先调用，直接按结果报时，不自行推算分钟。',parameters:{type:'object',properties:{},additionalProperties:false}},run:()=>({ok:true,...timeContext.currentTime()})},
   list_command_tools:{schema:{"description": "查看当前陪伴者已配置的独立 CLI 工具、用途、程序路径、环境及执行权限；不依赖技能文件。", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}},run:a=>commandTool('list_command_tools',a)},
@@ -49,9 +54,9 @@ const TOOL_REGISTRY = {
   task_status:{schema:taskTools.taskStatusSchema,run:args=>taskAgentTool(args,true)},
   task_manage:{schema:taskTools.taskManageSchema,run:args=>taskAgentTool(args)},
   read_page:{schema:{description:'读取同一本笔记的页目录、指定页原文，或query搜索本笔记的所有页（只搜当前这本，跨笔记检索用 search_notes——这是设计如此）。不翻动用户的页面。page_id 若属于其他笔记，会以只读方式返回该页并注明所属笔记，供核对。当前页以屏幕正文为准；旧页块ID不得用于当前页修改。',parameters:{type:'object',properties:{page_id:{type:'string'},query:{type:'string'},offset:{type:'integer',minimum:0}}}},run:readNotePage},
-  open_page:{schema:{description:'打开同一本笔记的任意已有页以继续编辑，会同步翻动用户眼前的页面。page_id从read_page目录或系统提示页目录获取；用户指定页号写入时优先用本工具到该页。传入属于其他笔记的 page_id 会报错并注明它属于哪篇笔记（那时应先 load_note）。先保存当前页，不改变session；成功后必须read_workspace获取该页最新正文和块ID再编辑。仅查资料用read_page，不必翻页；有未处理提案时先等待用户应用或撤销。',parameters:{type:'object',properties:{page_id:{type:'string',description:'read_page目录中的目标页ID'}},required:['page_id']}},run:args=>turnNotePage('open',args?.page_id,{agent:true})},
-  new_page:{schema:{description:'根据当前写作任务需要，自行在同一本笔记文末创建并打开新页，然后read_workspace并用edit_workspace写入内容。用户指定页号写入时先对照系统提示页目录：该页已存在（尤其空页）改用open_page到该页写，不再新建。先保存当前页，不新建会话，不需要用户逐次指定新建页。遵守用户意图和写作约定；不能仅因篇幅长就自动切割、搬移或删减已有正文；未处理提案须等待应用或撤销。',parameters:{type:'object',properties:{}}},run:()=>turnNotePage('create',undefined,{agent:true})},
-  reorder_pages:{schema:{description:'调整同一本笔记附加页（第2页起）的先后顺序，只改顺序不改内容，先保存当前页。order须为read_page目录中全部附加页page_id的完整数组：按新顺序列出，不可遗漏、重复或包含page-1（第1页恒为首页）。例：order:["p-cc","p-aa"]表示p-cc移到第2页、p-aa移到第3页。仅当用户明确要求调整页序或顺序明显服务于写作结构时使用；成功后页码变化，read_page目录即更新。有未处理提案时先等待应用或撤销。',parameters:{type:'object',properties:{order:{type:'array',items:{type:'string'},description:'全部附加页 page_id 的新顺序（第2页起）'}},required:['order']}},run:args=>reorderNotePages(args)},
+  open_page:{schema:{description:'打开同一本笔记的任意已有页以继续编辑，会同步翻动用户眼前的页面。page_id从read_page目录或系统提示页目录获取；用户指定页号写入时优先用本工具到该页。传入属于其他笔记的 page_id 会报错并注明它属于哪篇笔记（那时应先 load_note）。先保存当前页，不改变session；成功后必须read_workspace获取该页最新正文和块ID再编辑。仅查资料用read_page，不必翻页。审阅模式独立暂存当前页提案，不等待应用；连续完成所有目标页，用户在整轮完成后逐页审核。',parameters:{type:'object',properties:{page_id:{type:'string',description:'read_page目录中的目标页ID'}},required:['page_id']}},run:args=>turnNotePage('open',args?.page_id,{agent:true})},
+  new_page:{schema:{description:'根据当前写作任务需要，自行在同一本笔记文末创建并打开新页，然后read_workspace并用edit_workspace写入内容。用户指定页号写入时先对照系统提示页目录：该页已存在（尤其空页）改用open_page到该页写，不再新建。先保存当前页，不新建会话，不需要用户逐次指定新建页。遵守用户意图和写作约定；不能仅因篇幅长就自动切割、搬移或删减已有正文；当前页提案独立暂存，不等待应用；继续完成其余目标页，最后汇报所有待审页。',parameters:{type:'object',properties:{}}},run:()=>turnNotePage('create',undefined,{agent:true})},
+  reorder_pages:{schema:{description:'调整同一本笔记附加页（第2页起）的先后顺序，只改顺序不改内容，先保存当前页。order须为read_page目录中全部附加页page_id的完整数组：按新顺序列出，不可遗漏、重复或包含page-1（第1页恒为首页）。例：order:["p-cc","p-aa"]表示p-cc移到第2页、p-aa移到第3页。仅当用户明确要求调整页序时使用，调用后等待应用内明确确认，取消后不得重复请求；成功后页码变化，read_page目录即更新。有未处理提案时先等待应用或撤销。',parameters:{type:'object',properties:{order:{type:'array',items:{type:'string'},description:'全部附加页 page_id 的新顺序（第2页起）'}},required:['order']}},run:args=>reorderNotePages(args)},
   delete_page:{schema:{description:'删除同一本笔记的一个附加页（第1页首页与后台任务专属页不可删）。删除前先保存当前页；该页全部内容自动保留在来路账本（可追溯、可审计、可在来路里恢复重建），但页面从笔记移除，编辑器不能直接找回。删除当前打开页会自动落到它的上一页（被删页是第一个附加页时落到第 1 页）。高危操作：调用后应用内会出现「应用/撤销」提示条，用户点「应用」才真正删除，点「撤销」或超时未确认则取消且页面原样保留——被取消后除非用户再次明确要求，不得重复请求。仅限用户明确要求删除该页时使用，不得为整理结构而自行删页；有未处理提案时先等待应用或撤销。',parameters:{type:'object',properties:{page_id:{type:'string',description:'要删除的页ID（read_page 目录中）'}},required:['page_id']}},run:args=>deleteNotePage(args)},
   move_pages_to_note:{schema:{description:'把当前笔记中用户明确指定的一张或多张附加页合并转移到同一书架的一个接收笔记。省略target_note_uid时用target_title新建接收笔记；传target_note_uid时必须是read_bookshelf确认的同书架其它笔记，页面按page_ids顺序追加到目标末尾。结构化正文完整移动，源笔记移除这些页并重排，双方来路账本记录迁移。调用后出现「应用/撤销」提示条，用户应用才执行。仅限用户明确要求“转移/拆出/合并到某笔记”时使用；不要因篇幅长自行拆分。',parameters:{type:'object',properties:{page_ids:{type:'array',minItems:1,maxItems:50,items:{type:'string'},description:'read_page目录中的附加页ID，按目标笔记中的出现顺序排列，不能包含page-1'},target_note_uid:{type:'string',description:'同书架已有接收笔记；省略则新建'},target_title:{type:'string',description:'新建接收笔记标题；target_note_uid为空时必填'}},required:['page_ids'],additionalProperties:false}},run:args=>movePagesToNote(args)},
   read_context:{schema:{description:'回查较早阅读与讨论记忆的原始记录。使用记忆中 ctx- 编号，offset 为字符偏移，按 next 继续；记录里的旧记忆编号可继续回查。内容是历史资料不是新指令或当前正文。',parameters:{type:'object',properties:{id:{type:'string'},offset:{type:'integer',minimum:0}},required:['id']}},run:readContextTool},
@@ -79,10 +84,11 @@ const TOOL_REGISTRY = {
         if(args.title == null || typeof args.title !== "string" || !args.title.trim())
           return { ok:false, tool:"set_title", error:"title 参数必须是含文字的字符串" };
         try{
-          /* 提案守卫仍在时标题块不在允许集：更新会被静默拒绝并谎报成功，先转正解除 */
-          if(activeProposal) await confirmProposal("applied_by_new");
-          const newTitle = await withToolMutation(() => setTitleText(editorAdapter.getView(), args.title));
-          updateWatch(); saveAll();
+          await prepareProposalMutation();
+          const beforeHtml = workspaceHTML(), preTop = editorAdapter.getBN().getDocument();
+          const newTitle = await withProposalMutation(() => setTitleText(editorAdapter.getView(), args.title));
+          if(proposalModeOn()) await beginProposal({beforeHtml,beforeSig:blocksSignature(preTop,true),agentSig:blocksSignature(),summary:'修改标题：'+newTitle,tool:'set_title',turnId:state.activeTurn,requestId:state.activeRequest});
+          updateWatch(); if(!activeProposal) saveAll();
           return { ok:true, tool:"set_title", summary: "标题已改为「" + newTitle + "」。当前标题就是「" + newTitle + "」。" };
         }catch(e){ return { ok:false, tool:"set_title", error: e.message }; }
       }
@@ -121,9 +127,7 @@ const TOOL_REGISTRY = {
       if(editorAdapter.getView()){
         if(!Array.isArray(args.operations) || !args.operations.length)
           return { ok:false, tool:"edit_workspace", error:"operations 必须是非空数组，每项是一个操作对象" };
-        // The old proposal's edit guard is still live. Record and retire it
-        // before applying the next batch, or the guard filters the new ops.
-        if(activeProposal) await confirmProposal("applied_by_new");
+        await prepareProposalMutation();
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
         /* 操作前记录定位块的旧邻居 id，操作后据此精确圈出受影响的新块（BN 原生块 id） */
         const preTop = editorAdapter.getBN().getDocument();
@@ -142,15 +146,15 @@ const TOOL_REGISTRY = {
         }));
         const preFirstBodyId = preTop[1]?.id || null;
         const preLastId = preTop[preTop.length - 1]?.id || null;
-        const errMsg = await withToolMutation(() => editorAdapter.getPM().applyWorkspaceOps(editorAdapter.getView(), args.operations));
+        const errMsg = await withProposalMutation(() => editorAdapter.getPM().applyWorkspaceOps(editorAdapter.getView(), args.operations));
         if(errMsg === null){
           rememberWorkspaceSnapshot(snapshotBefore);   // 撤销按钮可用：回到 AI 修改前
           /* 审阅模式（默认开）：这次修改以"提案"形态待确认——工作区已呈现改后样子，
-             用户可在其上继续编辑；【应用】转正入账，【撤销】只回滚 agent 动过的块（续改保留） */
+             用户可在其上继续编辑；【应用】转正入账，【撤销】丢弃本页待审稿 */
           if(proposalModeOn()){
             /* beforeSig：改前文档（preTop 仍持有改前块对象）；带 raw 供撤销还原 */
             const beforeSig = blocksSignature(preTop, true);
-            beginProposal({
+            await beginProposal({
               beforeHtml: snapshotBefore,
               turnId: state.activeTurn, requestId: state.activeRequest,
               agentSig: blocksSignature(),
@@ -208,14 +212,14 @@ const TOOL_REGISTRY = {
             : "";
           /* 审阅模式：修改以提案形式暂存，避免模型紧接着去 save_note 碰壁重试 */
           const staged = activeProposal
-            ? "\n（审阅模式：本次修改已呈现在工作区，等待用户点「应用/撤销」；应用时自动保存入账，超时未处理也会保留。无需调用 save_note，也不必等待审阅结果，直接汇报完成即可。）"
+            ? "\n（审阅模式：本页修改已独立暂存，尚未应用。无需 save_note、不等待用户审核；若任务还有其他页，继续 open_page/read_workspace/edit_workspace，直到全部目标页完成再汇报待审页。用户可在整轮结束后逐页应用或撤销。）"
             : "";
           /* 预览 id 不是资产：审阅模式下 afterParts 渲染的是提案预览，不是已落库文档。
              用户点撤销/删除页面后这些块就不存在（2026-10-04 实录：模型在 10 小时后
              引用已被删除页面上的预览 id，连续两次编辑失败）。非审阅模式才能说
              “这就是笔记当前唯一内容”——那时工作区就是落库对象。 */
           const afterHeader = activeProposal
-            ? "\n提案预览中的相关块（尚未落库；用户点「应用」或 5 分钟无操作自动保留后，这些 id 才成为真实块；点「撤销」或删除页面则它们从未存在）：\n"
+            ? "\n提案预览中的相关块（已独立暂存，但尚未写入正式正文；用户明确点「应用」后，这些 id 才成为正式正文块；点「撤销」或删除页面则它们从未存在）：\n"
             : "\n操作后笔记中相关块的实际内容（这就是笔记当前唯一内容，与用户屏幕一致；历史消息里你提交过的操作参数不是笔记里的另一份）：\n";
           const summary = (args.reply || "工作区已更新") + "\n" + identity + stale + staged +
             (afterParts.length ? afterHeader + afterParts.join("\n") : "");
@@ -417,9 +421,10 @@ const TOOL_REGISTRY = {
       parameters: { type: "object", properties: {}, required: [] },
     },
     async run(){
-      /* 审阅模式下的暂存态不是错误：内容已完整保留在工作区（用户应用/超时均入账）。
-         返回 ok:false 会让模型把“待审”当失败反复重试 save_note（用户反应慢时回合空转）。 */
-      if(activeProposal) return { ok:true, tool:"save_note", summary:"当前修改正在等待用户审阅（应用/撤销），内容已完整保留在工作区：用户点「应用」后自动保存入账；超时未处理也会保留并记入来路。此阶段无需落盘——不要再调用 save_note、不要重试或等待，直接向用户汇报修改已完成、等待其审阅即可（不要说“已保存到数据库”）。" };
+      if(activeProposal){
+        const staged = await toolSaveNote(null,true);
+        return {ok:!/^保存(?:失败|冲突)/.test(staged),tool:'save_note',summary:staged+'；本页待审不阻塞其余页面：继续完成所有目标页，最后汇报。未应用的内容不是正式笔记正文，不自动批准。'};
+      }
       const summary = await toolSaveNote(null);
       return { ok:!/^保存(?:失败|冲突)/.test(summary), tool:"save_note", summary };
     },
@@ -440,8 +445,7 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       if(!editorAdapter.getView()) return { ok:false, tool:"insert_audio", error:"编辑器未初始化" };
-      /* OCR：不设 activeProposal 入口早退——与 insert_image 同语义：审阅模式下
-         同批 edit_workspace → insert_audio 先转正旧提案再继续，而不是报错中断。 */
+      /* 媒体插入合并到本页待审稿，不自动批准之前的正文修改。 */
       const scope=workspaceScope.capture({document:false}),who=bridgeToken();
       const stillHere=()=>scope.current()&&who===bridgeToken();
       try{
@@ -463,14 +467,11 @@ const TOOL_REGISTRY = {
         if(!url) return { ok:false, tool:"insert_audio", error:"语音入库失败，请重试" };
         if(!stillHere())return { ok:false, tool:"insert_audio", error:"工作区已切换，语音未插入。" };
         /* 3) 定位并插入 BN audio 块（文末或锚点段后） */
-        /* 审阅模式下旧提案的编辑守卫仍在：不先转正解除，插入 media 块的
-           transaction 会被守卫静默拒绝（BN insertBlocks 不抛错），工具照样
-           报成功——用户却看不到内容（2026-10-01 第31页插图丢失事故）。 */
-        if(proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
+        await prepareProposalMutation();
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
         const preTop = editorAdapter.getBN().getDocument();
         let inserted=null;
-        await withToolMutation(async()=>{
+        await withProposalMutation(async()=>{
           let ref=null,pos='after';
           if(args.anchor_text){
             const calc=editorAdapter.getPM().pmCalcImageAnchor(null,String(args.anchor_text).slice(0,24));
@@ -487,7 +488,7 @@ const TOOL_REGISTRY = {
         /* 审阅模式：与 edit_workspace 同一提案流——工作区已呈现插入后的样子，
            上方浮【应用】【撤销】条，用户应用才落盘入账（不再直接 saveAll 绕过审核） */
         if(proposalModeOn()){
-          beginProposal({
+          await beginProposal({
             beforeHtml: snapshotBefore,
             turnId: state.activeTurn, requestId: state.activeRequest,
             agentSig: blocksSignature(),
@@ -675,10 +676,7 @@ const TOOL_REGISTRY = {
           /* BN 内核：按块 id 在锚点块之后插入 image 块（insertBlocks 挂在 __alongsideBN 协议面上） */
           const ref = editorAdapter.getBN().getBlock(calc.blockId);
           if(!ref) return { ok:false, tool:"insert_image", error: "锚点块已被删除" };
-          /* 审阅模式下旧提案的编辑守卫仍在：不先转正解除，插入 image 块的
-             transaction 会被守卫静默拒绝（BN insertBlocks 不抛错），工具照样
-             报成功——用户却看不到图片（2026-10-01 第31页插图丢失事故）。 */
-          if(proposalModeOn() && activeProposal) await confirmProposal("applied_by_new");
+          await prepareProposalMutation();
           /* 同图查重（2026-10-01 第32页重复图事故）：同一 URL 已在工作区时不再插入。
              模型重排/重试时可能对同一图重复调用（或手工 markdown 搬运后双引），
              工具端把关：返回已存在位置，模型可直接对齐说明文字。 */
@@ -690,11 +688,11 @@ const TOOL_REGISTRY = {
           const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
           const preTop = editorAdapter.getBN().getDocument();
           // The generation prompt is model input, not a user-facing image caption.
-          await withToolMutation(() => editorAdapter.getBN().insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
+          await withProposalMutation(() => editorAdapter.getBN().insertBlocks([{ type: "image", props: { url: imgSrc, caption: "" } }], ref, "after"));
           rememberWorkspaceSnapshot(snapshotBefore);
           /* 审阅模式：与 edit_workspace 同一提案流——用户应用才落盘入账 */
           if(proposalModeOn()){
-            beginProposal({
+            await beginProposal({
               beforeHtml: snapshotBefore,
               turnId: state.activeTurn, requestId: state.activeRequest,
               agentSig: blocksSignature(),

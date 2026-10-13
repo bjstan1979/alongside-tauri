@@ -2,9 +2,9 @@
 /* 回归：审阅模式下 agent 修改后的“暂存待审”不得被当作保存失败（用户反馈：agent
    改完笔记要保存，保存前又要求等用户点“应用/撤销”，用户反应慢时 agent 反复
    save_note、每次都返回失败，回合空转）。
-   事实基线：提案 TTL 5 分钟，用户应用/超时/被新修改替代时内容都会保留并入账——
-   agent 修改本就不需要立即落盘。坏的是 agent 侧契约：save_note 把待审态当
-   ok:false 错误返回，模型把“等用户”理解成“保存失败要重试”。
+   事实基线：提案按笔记/页面独立持久化；暂存与 autosave 不得隐式应用。
+   用户在整轮回复结束后逐页应用/撤销，重载仍能恢复待审内容。
+   save_note 对待审草稿返回 ok:true 暂存说明，模型无需等待或重试。
    修复验证：
    A. 审阅模式 edit_workspace 结果带“暂存待审、无需 save_note”告知；
    B. 待审态 save_note 返回 ok:true + 暂存说明（不是错误），模型无需重试；
@@ -50,7 +50,9 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     await ask('审阅改一段');
     const editRes=JSON.parse(toolResults[0]);
     assert.equal(editRes.ok,true);
-    assert.ok(editRes.summary.includes('审阅模式')&&editRes.summary.includes('无需调用 save_note'),'edit 结果应带暂存告知');
+    assert.match(editRes.summary,/审阅模式/,'edit identifies review mode');
+    assert.match(editRes.summary,/暂存/,'edit identifies staged draft');
+    assert.match(editRes.summary,/尚未应用|未.*正式/,'edit must not claim approval');
     /* 2026-10-04 实录：审阅模式下工具结果声称“这就是笔记当前唯一内容”，模型在 10 小时后
        引用提案预览 id（页面已被用户删除），连续两次 edit_workspace 找不到目标块。
        审阅模式的块清单必须标明是提案预览，且不得使用“唯一内容”措辞。 */
@@ -59,17 +61,35 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     assert.ok(await page.locator('#proposalBar.show').count()>=1,'提案条应出现等待用户');
     const saveRes=JSON.parse(toolResults.find(r=>r.includes('\"tool\":\"save_note\"')));
     assert.equal(saveRes.ok,true,'待审态 save_note 不是失败');
-    assert.ok(saveRes.summary.includes('等待用户审阅'),'应说明暂存而非报错');
+    assert.match(saveRes.summary,/暂存/,'save result identifies staged content');
+    assert.match(saveRes.summary,/尚未|应用|撤销|待审/,'save result describes pending review, not approval');
     assert.ok(!JSON.stringify(saveRes).includes('请先应用或撤销当前修改，再保存笔记'),'不得再返回旧错误');
     assert.equal(reqCount,3,'edit+save+收尾共 3 次请求，无重试空转：'+reqCount);
-    /* 未应用前不入库 */
+    /* 提案已持久化，但正式正文在应用前不变 */
     let note=(await api('notes/get',{note_uid:uid})).note;
-    assert.ok(!(note.content_md||'').includes('审阅模式追加的段落'),'应用前不得落盘');
+    assert.ok(!(note.content_md||'').includes('审阅模式追加的段落'),'应用前正式正文不得改变');
+    const proposalResponse=await api('note-proposals?note_uid='+encodeURIComponent(uid));
+    assert.equal(proposalResponse.status,200);
+    assert.equal(proposalResponse.proposals.length,1,'save_note leaves one durable pending proposal');
+    const staged=proposalResponse.proposals[0];
+    assert.equal(staged.page_id,'page-1');
+    assert.ok(staged.base.content_md.includes('原有正文'));
+    assert.ok(!staged.base.content_md.includes('审阅模式追加的段落'));
+    assert.ok(staged.draft.content_md.includes('审阅模式追加的段落'));
+    await page.waitForTimeout(5500);
+    assert.ok(!(await api('notes/get',{note_uid:uid})).note.content_md.includes('审阅模式追加的段落'),'autosave must not implicitly apply');
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+    await page.locator('#proposalBar.show').waitFor();
+    const reloaded=(await api('note-proposals?note_uid='+encodeURIComponent(uid))).proposals;
+    assert.equal(reloaded.length,1);assert.equal(reloaded[0].proposal_id,staged.proposal_id);
+    assert.deepEqual(reloaded[0].base,staged.base);
+    assert.ok((await page.evaluate(()=>noteToMarkdown())).includes('审阅模式追加的段落'),'reload hydrates draft preview');
     /* C：用户点应用 → 自动入账 */
     await page.locator('#proposalBar .pb-apply').click();
-    await page.waitForFunction(()=>saveStatus.phase==='synced');
+    await page.waitForFunction(()=>!activeProposal,null,{timeout:15000});
     note=(await api('notes/get',{note_uid:uid})).note;
     assert.ok((note.content_md||'').includes('审阅模式追加的段落'),'应用后应自动落盘');
+    assert.equal((await api('note-proposals?note_uid='+encodeURIComponent(uid))).proposals.length,0,'explicit apply removes pending proposal');
 
     /* D：直接模式不受影响 */
     await page.evaluate(async()=>{await savePreference('review',false);});

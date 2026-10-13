@@ -19,6 +19,7 @@ const { installBookshelves } = require('./alongside-bookshelves.js');
 
 module.exports = function installRoutesCore({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession }){
 const pages=createPages(db);
+require('./alongside-proposals.js').installProposals({db,route,readBody,json,pages});
 installBookshelves({db,route,readBody,json});
 route('GET','/api/note-pages',({u,res,USER})=>{
   try{

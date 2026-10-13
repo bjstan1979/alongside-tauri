@@ -26,6 +26,7 @@ function syncSendButton(){
 function beginGenerating(){
   state.generationSerial=(state.generationSerial||0)+1;
   state.generating = true;
+  document.dispatchEvent(new Event('alongside:generation'));
   readoutAbort();   /* 新一轮开始：打断上一轮尚未播完的尾部，回到半双工 */
   state.generatingWorkspaceEpoch = state.workspaceGeneration;
   state.generationAbort = new AbortController();
@@ -79,6 +80,7 @@ function showGenerationStopped(message = null, partial = ""){
 function finishGenerating(){
   releaseTaskForeground();
   state.generating = false;
+  document.dispatchEvent(new Event('alongside:generation'));
   try{ editorAdapter.getPM()?.setWorkspaceLocked?.(false); }catch(e){ dlogErr('generation','正文解锁失败：'+(e?.message||e)); }
   /* 带同一个 GenerationStopped 命名原因：无 reason 的裸 abort 会让等待方把它当真失败（“继续处理未完成…”toast）而非用户停止 */
   if(state.activeAbort){ try{ const r=new Error("回合已结束"); r.name="GenerationStopped"; state.activeAbort.abort(r); }catch(e){} }

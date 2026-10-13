@@ -18,7 +18,7 @@ const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const SRC = path.join(ROOT, 'node_modules');
 const DEST = path.join(ROOT, '.voice-runtime', 'node_modules');
-const ENTRIES = ['transcribe-cpp', 'edge-tts-universal'];
+const ENTRIES = ['transcribe-cpp', 'edge-tts-universal', 'ws'];
 
 function readJson(p){ return JSON.parse(fs.readFileSync(p, 'utf8')); }
 

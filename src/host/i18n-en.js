@@ -313,6 +313,7 @@ export const EN = {
   "再次输入主密码": "Re-enter master password",
   "再次输入工具凭据库主密码": "Re-enter the tool vault master password",
   "写这篇笔记的意图": "Intent for this note",
+  "请先应用或撤销本篇待审稿，再关闭审阅模式": "Apply or discard this notebook’s pending drafts before turning review mode off.",
   "凭据库已解锁；闲置 15 分钟自动锁定。": "Vault unlocked; it locks automatically after 15 minutes idle.",
   "凭据库已锁定，请输入主密码。": "Vault locked. Enter the master password.",
   "凭据文件过大。": "The credential file is too large.",

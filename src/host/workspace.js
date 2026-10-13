@@ -10,7 +10,7 @@ import { BRIDGE_URL, apiFetch, bridgeToken, tokenQuery } from './bridge.js';
 import { $, bWatch, selBtn, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { dlogErr, dlogRes } from './logging.js';
-import { activeProposal, confirmProposal } from './proposals.js';
+import { activeProposal, hydrateCurrentProposal, parkCurrentProposal, resumeProposal, stageCurrentProposal } from './proposals.js';
 import { can } from './permissions.js';
 import { flushPendingUserRevision, loadAgentReadSeq, refreshRevisionSeq, writeRevision } from './revisions.js';
 import { clearSelectionRange, hideRef } from './selection.js';
@@ -128,8 +128,7 @@ function flushBeforeUnload(){
    把旧内容写进数据库的竞态根因）。 */
 async function setEditorHTML(html, reason, document = null){
   document = AlongsideCore.document(document);
-  /* 全量替换前若有未决提案：隐式确认转正（提案内容已在本工作区，此刻替换是有意为之） */
-  if(activeProposal) confirmProposal("superseded");
+  // Replacing editor contents is not approval. Tool callers own the proposal mutation window.
   /* 全量替换 = 文档代际 +1：此后历史消息里的块 id / 内嵌索引都属于旧文档（撤销/重载/换笔记/replace_all 都走这里） */
   state.docEpoch = (state.docEpoch || 0) + 1;
   state.systemReplacing = true;   // 系统窗口：期间变更不记 user 修订
@@ -151,12 +150,15 @@ async function commitWorkspace(note, html){
   /* 用户可能在 800ms 合并窗口内切换笔记。先冻结旧笔记最后一帧，避免定时器
      稍后从新工作区取正文、把 B 的内容记进 A 的账本。写入本身走 revisionChain，
      不阻塞编辑器切换。 */
-  flushPendingUserRevision();
+  if(!activeProposal) flushPendingUserRevision();
   state.switchingWorkspace = true;
+  let parked;
+  try{parked = await parkCurrentProposal();}
+  catch(e){state.switchingWorkspace=false;throw e;}
   state.workspaceGeneration++; // Invalidate old save acknowledgements before remount starts.
   try{
     // 先让 PM 完成解析和事务；失败时身份仍是原笔记，屏幕与上下文不会分叉。
-    if(!(await setEditorHTML(html, null, document))) return false;
+    if(!(await setEditorHTML(html, null, document))){ resumeProposal(parked); return false; }
     setSession(note.session);
     state.noteUid = note.note_uid;
     state.noteId = note.id ?? null;
@@ -178,6 +180,8 @@ async function commitWorkspace(note, html){
     }else{
       state.revisionSeq = 0;         // 新笔记尚未落库，修订由 toolNewNote 在保存后写
     }
+    try{await hydrateCurrentProposal();}
+    catch(e){state.persistenceBlocked='待审阅提案读取失败，请重新打开笔记后保存。';showToast(e.message);throw e;}
     persistCurrentWorkspace(workspaceHTML());
     setSavePhase(note.id != null ? 'synced' : 'local');
     syncSessionPointer();
@@ -193,11 +197,19 @@ function workspaceHTML(){ return workspaceDraft.html(); }
 function persistCurrentWorkspace(html = workspaceHTML(), md, document = workspaceDocument()){
   // Pair snapshot Markdown with HTML; startup conflict detection compares Markdown.
   const envelope = workspacePersistence.envelope(html, md, document);
+  if(activeProposal){
+    // Never recover a preview as an ordinary canonical note on reload.
+    envelope.proposalPreview = true;
+    envelope.proposalId = activeProposal.proposal_id || null;
+    envelope.html = activeProposal.base.content_html || '';
+    envelope.md = activeProposal.base.content_md || '';
+    envelope.document = activeProposal.base.content_json;
+  }
   try{
     localStorage.setItem(CURRENT_NOTE_KEY, JSON.stringify(envelope));
     saveStatus.local = true;
     // Compatibility caches are best effort; only the identity envelope is authoritative.
-    try{ localStorage.setItem("alongside.note", html); localStorage.setItem("alongside.session", state.session); }catch(e){}
+    try{ localStorage.setItem("alongside.note", envelope.html); localStorage.setItem("alongside.session", state.session); }catch(e){}
   }catch(e){
     saveStatus.local = false;
     dlogErr('saveAll', '本地草稿保存失败：' + e.message);
@@ -218,8 +230,7 @@ function saveAll(){
   const scope = workspaceScope.capture();
   dbSaveTimer = setTimeout(() => {
     if(!scope.current() || saveStatus.phase === 'conflict') return;
-    /* 防抖窗口内新提案可能出现（edit_workspace 插入即清过一次 timer，但窗口尾巴仍可能
-       落入提案态）：隐式确认逻辑在 toolSaveNote 内统一处理，这里无需重复判断。 */
+    // A proposal created during the debounce window is staged by toolSaveNote, never approved.
     toolSaveNote(null, true).then(result => {
       if(/^保存冲突/.test(result)){
         showToast(t("自动保存冲突：另一窗口已更新，请刷新处理"));
@@ -322,7 +333,8 @@ function noteToMarkdown(){ return workspaceEditor.markdown(e => dlogErr("export"
 
 /* Preserve mutable export ownership and queue timing while delegating the pure boundaries. */
 const workspacePersistence = createWorkspacePersistence({ adapter:editorAdapter, state, createNoteUid });
-const workspaceController = createWorkspaceController({ adapter:editorAdapter, state, writeRevision,
+const workspaceController = createWorkspaceController({ adapter:editorAdapter, state,
+  writeRevision: options => activeProposal ? Promise.resolve(false) : writeRevision(options),
   setDocumentSeed: value => { editorDocumentSeed = value; },
   setHTMLSeed: value => { editorSeed = value; },
 });
@@ -380,17 +392,10 @@ function toolSaveNote(_ignoredTitle, silent){
   /* 保存入口闸收敛（2026-10-09 permissions.js）：条件与文案与原实现逐字一致 */
   const gate=can('save',{restoringRevision:state.restoringRevision,persistenceBlocked:state.persistenceBlocked,workspaceConflict:state.workspaceConflict});
   if(!gate.ok) return Promise.resolve(gate.message);
-  /* 提案预览期（2026-10-09 agency-leak 修复）：未审阅的预览不得在无入账的情况下成为
-     数据库版本。保存路径遇到存活提案：先落库（可能建笔记），保存链完成后隐式确认
-     （confirmProposal 按 origin:"agent" 记入来路，见 confirmProposal 契约注释）。
-     顺序很关键：若先入账后保存，新笔记首次保存时修订会因「笔记不存在」被 404 拒收
-     （防孤儿账目），agent 的改动依旧无账。
-     —— 防抖自动保存（用户预览期续编点燃）原先直接落库：关页后账本永不写入、
-        撤销随页面消失，agent 的文字被误归为用户手改（agency leak）。
-     —— agent 显式 save_note 在 tools.js 已拦截为「暂存待审」，不走这里。
-     —— 关页 beacon（flushBeforeUnload）仍直接拒存：卸载路径不隐式确认，
-        预览去留交还给「应用/撤销/超时」的决定。 */
-  const proposalToConfirm = activeProposal || null;
+  // A save is staging, never approval, while this page has a proposal.
+  if(activeProposal) return stageCurrentProposal().catch(e => {
+    setSavePhase('error',e.message); return '暂存失败：'+e.message;
+  });
   if(!state.noteUid) state.noteUid = createNoteUid();
   const saveHtml = workspaceHTML();
   /* 图表块损坏拦截："⊞ 图表 (" 与 "◆ Mermaid Diagram" 是 React 部件的界面文案，
@@ -415,14 +420,6 @@ function toolSaveNote(_ignoredTitle, silent){
   const run = () => performSaveNote(snapshot, silent);
   savePending++;
   const next = saveChain.then(run, run).finally(() => { savePending = Math.max(0, savePending - 1); });
-  /* 保存落地后补隐式确认（账本在笔记入库之后写入，避免 404 防孤儿拒收）。
-     只确认「仍是同一个提案」：期间用户可能已应用/撤销/超时（activeProposal 已变）。 */
-  if(proposalToConfirm){
-    saveChain = next.catch(() => {});
-    return next.then(() => {
-      if(activeProposal === proposalToConfirm) confirmProposal("autosave_kept", { skipSave:true });
-    });
-  }
   saveChain = next.catch(() => {});
   return next;
 }
@@ -453,7 +450,7 @@ export function bindWorkspace(){
   window.addEventListener("beforeunload", flushBeforeUnload);
 }
 
-export { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, commitWorkspace, dbSaveTimer, deriveNoteName, editorDocumentSeed, editorSeed, inWorkspace, lastSnapshot, loadNote, noteDocument, noteToMarkdown, persistCurrentWorkspace, saveAll, setEditorHTML, setSavePhase, toolSaveNote, undoWorkspaceChange, updateWatch, workspaceDocument, workspaceHTML };
+export { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, currentPageTitle, commitWorkspace, dbSaveTimer, deriveNoteName, editorDocumentSeed, editorSeed, inWorkspace, lastSnapshot, loadNote, noteDocument, noteToMarkdown, persistCurrentWorkspace, saveAll, setEditorHTML, setSavePhase, toolSaveNote, undoWorkspaceChange, updateWatch, workspaceDocument, workspaceHTML };
 
 export function rememberWorkspaceSnapshot(value){ lastSnapshot = value; }
 export function setDraftName(value){ NOTE_NAME = value; }

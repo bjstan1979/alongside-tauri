@@ -67,6 +67,9 @@
     "test:integrity": "node test/regression-data-integrity.js",
     "test:persistence": "node test/regression-persistence.js",
     "test:unit": "node --test test/*.test.js",
+    "test:tts-transport": "node --test test/tts-transport.test.js",
+    "test:reply-readout": "node test/regression-reply-readout.js",
+    "test:real-reply-readout": "node test/e2e/real-reply-readout.js",
     "test:diagrams": "node test/regression-diagrams.js",
     "test:ops": "node test/regression-ops-coverage.js",
     "test:history-ui": "node test/regression-history-ui.js",
@@ -114,7 +117,8 @@
     "pdfjs-dist": "6.3.289",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "transcribe-cpp": "^0.2.4"
+    "transcribe-cpp": "^0.2.4",
+    "ws": "^8.22.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

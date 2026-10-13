@@ -105,7 +105,7 @@ function speakable(md){
 /* 从 buf 头部取出一段完整文本（含句读），返回 null 表示还没有可播的完整句。 */
 function takeSentence(){
   const m = state.buf.match(/^[^。！？!?…；;\n]*[。！？!?…；;\n]/);
-  if(m){ state.buf = state.buf.slice(m[0].length); return m[0]; }
+  if(m && m[0].length <= LONG_CLAUSE_CHARS){ state.buf = state.buf.slice(m[0].length); return m[0]; }
   if(state.buf.length >= LONG_CLAUSE_CHARS){
     const cut = Math.max(
       state.buf.lastIndexOf('，', LONG_CLAUSE_CHARS),
@@ -131,6 +131,12 @@ export function readoutFeed(fullText){
     if(!s) break;
     enqueue(s);
   }
+}
+
+/* 工具后的最终说明是新文本段，不能沿用工具前开场白的累计游标。 */
+export function readoutReply(text){
+  state.spokenIdx=0;state.buf='';
+  readoutFeed(text);readoutEnd();
 }
 
 /* 一轮流式结束（成功路径）：把余下的半句读掉。 */
@@ -228,7 +234,7 @@ function playBuffer(bytes, gen){
            暂停挂起期间不杀，转入 1s 巡检，恢复播放后重置完整墙钟（剩余时长粗粒度安全），
            而不是像旧实现那样恢复后下一秒轮询就直接 stop+finish 误杀正常播放 */
         const fullWatchdog = () => setTimeout(() => {
-          if(ctx.state === 'suspended'){ wd = arm(); return; }
+          if(ctx.state === 'suspended' && state.paused){ wd = arm(); return; }
           try{ src.stop(); }catch{}
           finish(false);
         }, Math.max(5000, buf.duration * 1000 + 3000));
@@ -256,9 +262,10 @@ function playFallback(text, gen){
        兕底时钟只防个别引擎永不回调（挂死比早退更糟）；暂停期间由
        speechSynthesis.pause() 本身延迟 onend，与序列化语义一致。 */
     let done = false;
-    const finish = () => { if(done) return; done = true; clearTimeout(failsafe); resolve(true); };
-    const failsafe = setTimeout(finish, Math.max(8000, text.length * 120));
-    u.onend = u.onerror = finish;
+    const finish = ok => { if(done) return; done = true; clearTimeout(failsafe); if(state.fallback===u)state.fallback=null; resolve(ok); };
+    const failsafe = setTimeout(()=>{finish(false);speechSynthesis.cancel();}, Math.max(8000, text.length * 120));
+    u.onend = ()=>finish(true);
+    u.onerror = ()=>finish(false);
     state.fallback = u;
     speechSynthesis.speak(u);
   });

@@ -2,20 +2,17 @@ import * as editorAdapter from './editor-adapter.js';
 import {preference} from './preferences.js';
 // proposals: host-page module. See docs/host-modules.md for ownership and startup.
 import { el, showToast } from './dom.js';
-import { writeRevision } from './revisions.js';
-import { dbSaveTimer, saveAll, setEditorHTML, toolSaveNote, updateWatch, workspaceHTML } from './workspace.js';
+import {state} from './state.js';
+import {flushPendingUserRevision,revisionChain} from './revisions.js';
+import {assertProposalOwner, proposalOwner, captureProposalDraft, fetchNoteProposals, fetchOfficialPage, forgetProposal, pageSnapshot, pendingProposalPages, persistProposal, proposalIdentity, proposalIsCurrent, proposalRequest} from './proposal-store.js';
+import { commitWorkspace, dbSaveTimer, noteDocument, saveAll, setEditorHTML, toolSaveNote, updateWatch } from './workspace.js';
 import UI_STRUCTURE from './ui-structure.json';
 
-/* ---------- 变更提案审阅流（工作区预览版）：agent 修改先以"提案"形态落在工作区里 ----------
-   可视：笔记立刻呈现改完的样子（用户可读、可顺手再改）；上方浮提案条【应用】【撤销】。
-   确认/保留 = 转正（入账为 agent 修订、落库）；撤销 = 整体回到提案前文档。
-   放置超时、被新提案替代或全量替换都会先保留账本证据，避免 agent 内容被记成用户编辑。 */
-const PROPOSAL_TTL = 5 * 60 * 1000;
-
+// Current-page facade over the durable, multi-page proposal store.
 let activeProposal = null;
 
-// { agentSig, barEl, expiresAt, timer }
-function proposalModeOn(){ return preference("review"); }
+// Review facade carries baseline/draft signatures, durable identity and UI state.
+function proposalModeOn(){ return !!activeProposal || pendingProposalPages().length > 0 || preference("review"); }
 
 const BLOCK_TYPE_LABEL = { table: "表格", image: "图片", heading: "标题", paragraph: "段落", bulletListItem: "列表",
   numberedListItem: "有序列表", checkListItem: "清单", quote: "引用", codeBlock: "代码", diagram: "图表", mindmap: "导图" };
@@ -57,12 +54,6 @@ function diffBlocks(prev, next){
   return out;
 }
 
-/* 撤销提案：整体回滚到提案前的完整文档（agent 与用户在预览期的修改一并撤销——用户语义：
-   "回到 agent 和用户都没有修改的状态"）。beforeHtml 在提案建立时冻结。 */
-async function undoProposalBlocks(p){
-  return setEditorHTML(p.beforeHtml);
-}
-
 function ensureProposalBar(){
   let bar = document.getElementById("proposalBar");
   if(bar) return bar;
@@ -75,15 +66,19 @@ function ensureProposalBar(){
     UI_STRUCTURE.proposalBarActions.map(a => '<button class="' + a.id + '">' + a.label + '</button>').join("") +
     "</span>";
   document.body.appendChild(bar);
+  document.addEventListener('alongside:generation',()=>{if(activeProposal)showProposalBar(activeProposal);});
   bar.querySelector(".pb-blocks").addEventListener("click", () => { if(activeProposal) openBlockReview(activeProposal); });
-  bar.querySelector(".pb-apply").addEventListener("click", applyProposal);
-  bar.querySelector(".pb-undo").addEventListener("click", undoProposal);
+  bar.querySelector(".pb-apply").addEventListener("click", () => applyProposal().catch(e=>showToast(e.message)));
+  bar.querySelector(".pb-undo").addEventListener("click", () => undoProposal().catch(e=>showToast(e.message)));
   return bar;
 }
 
 function showProposalBar(p){
   const bar = ensureProposalBar();
-  bar.querySelector(".pb-text").textContent = "并肩修改了笔记（预览中，可继续编辑）——满意就应用";
+  bar.querySelector(".pb-text").textContent = "当前页待审阅 · 本笔记共 " + pendingProposalPages().length + " 页待审阅——满意就应用";
+  bar.querySelector(".pb-apply").disabled = !!state.generating || !!p.reviewing;
+  bar.querySelector('.pb-blocks').disabled=!!state.generating||!!p.reviewing;
+  if(state.generating)document.getElementById('blockReviewDialog')?.remove();
   bar.classList.add("show");
   p.barEl = bar;
 }
@@ -112,6 +107,7 @@ function requestBarConfirm(text, { timeoutMs = 120 * 1000, signal } = {}){
     signal?.addEventListener('abort', onAbort, {once:true});
     timer = setTimeout(() => done(false), timeoutMs);
     bar.querySelector(".pb-text").textContent = text;
+    bar.querySelector('.pb-apply').disabled=false;
     bar.classList.add("show");
   });
 }
@@ -124,7 +120,7 @@ function hideProposalBar(){ const bar = document.getElementById("proposalBar"); 
 function enforceProposalGuard(tr){
   try{
     const p = activeProposal;
-    if(!p) return;
+    if(!p || state.toolExecuting || state.systemReplacing) return;
     const allowed = window.__alongsideEditGuard && window.__alongsideEditGuard.allowedIds;
     if(!allowed) return;
     const doc = editorAdapter.getBN().getDocument();
@@ -158,73 +154,120 @@ function setEditGuard(p){
   }catch(e){}
 }
 
-function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId, tool }){
-  if(activeProposal) confirmProposal("applied_by_new");   // 上一提案尚未处理：视为接受（新提案建立在旧结果上）
-  clearTimeout(dbSaveTimer);   // Do not let an old autosave persist the new, unreviewed preview.
-  const p = { agentSig, beforeSig, beforeHtml: beforeHtml || workspaceHTML(), summary, turnId, requestId, tool, expiresAt: Date.now() + PROPOSAL_TTL, barEl: null };
-  activeProposal = p;
-  setEditGuard(p);
-  showProposalBar(p);
-  clearTimeout(p.timer);
-  p.timer = setTimeout(() => { if(activeProposal === p) confirmProposal("timeout"); }, PROPOSAL_TTL);
-}
-
-/* 确认（含超时/被新提案替代的隐式确认）：转正入账 */
-/* 应用：提案态转正——内容已在工作区（用户可能已续改），只需入账+落库+刷新微状态 */
-async function applyProposal(){
-  if(!activeProposal) return;
-  confirmProposal("applied");
-  saveAll(); updateWatch();
-  await toolSaveNote(null, true);
-  showToast("已应用并肩的修改");
-}
-
-function confirmProposal(reason, { skipSave } = {}){
-  const p = activeProposal;
-  if(!p) return;
-  activeProposal = null;
-  setEditGuard(null);
-  hideProposalBar();
-  clearTimeout(p.timer);
-  /* Every path that keeps the preview must record agency. Otherwise the next
-     user edit advances from this content and the ledger falsely calls the
-     agent's text a manual user change. */
-  const keptReason = reason === "timeout" ? "（提案超时保留）"
-    : reason === "applied_by_new" ? "（被新修改替代时保留）"
-    : reason === "superseded" ? "（全量替换前保留）"
-    : reason === "autosave_kept" ? "（预览期间你继续编辑，自动保存前先入账）" : "";
-  /* OCR：台账用真实来源工具名，不再硬编码 edit_workspace——否则 insert_image/
-     insert_audio 的提案应用后会记成一条不属于它的 edit_workspace 修订。 */
-  const recorded = writeRevision({ origin: "agent", tool_name: p.tool || "edit_workspace",
-    summary: String(p.summary || "应用修改").split("\n")[0].slice(0, 110) + keptReason,
-    turn_id: p.turnId, request_id: p.requestId });
-  if(reason === "timeout") showToast("修改提案超时未处理，已保持当前内容，并按并肩修改记入来路");
-  if(reason === "autosave_kept") showToast("预览期间你继续编辑，并肩的修改已按并肩改动记入来路并保存");
-  /* toolSaveNote 路径传 skipSave：刚落库过，再 saveAll 会多出一次内容相同的空版本 */
-  if(!skipSave) saveAll();
-  return recorded;
-}
-
-/* 撤销：整体回到提案前文档；agent 与预览期用户续改一并消失。 */
-async function undoProposal(){
-  const p = activeProposal;
-  if(!p) return;
-  activeProposal = null;
-  setEditGuard(null);
-  hideProposalBar();
-  clearTimeout(p.timer);
-  /* 回滚未生效（setEditorHTML 拒绝/返回 false）时必须恢复提案态：否则 agent 预览无账留在正文、
-   无守卫、无提案条，下一次用户编辑会把 agent 文本归因为手动编辑——正是本模块要防的 agency leak */
-  try{
-    const undone = await undoProposalBlocks(p);
-    if(undone){ saveAll(); updateWatch(); await toolSaveNote(null, true); showToast("已撤销，笔记回到修改前"); return; }
-    if(!activeProposal){ activeProposal = p; setEditGuard(p); showProposalBar(p); }
-    showToast("撤销未生效，提案已恢复；可重试撤销或改用「应用」");
-  }catch(e){
-    if(!activeProposal){ activeProposal = p; setEditGuard(p); showProposalBar(p); }
-    showToast("撤销失败：" + (e?.message || e) + "，提案已恢复，可重试");
+export async function prepareProposalMutation(){
+  clearTimeout(dbSaveTimer);
+  restoreProposalGuard();
+  if(!proposalModeOn())return null;
+  const owner=proposalOwner();
+  if(activeProposal){
+    if(activeProposal.reviewing)throw new Error('正在审阅提案，请稍后编辑。');
+    await stageCurrentProposal(); return activeProposal;
   }
+  // Freeze user edits before the first tool mutation; then read exact stored bytes.
+  const identity=proposalIdentity(), generation=state.workspaceGeneration;
+  await flushPendingUserRevision();await revisionChain;
+  const saved=await toolSaveNote(null,true);
+  if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
+  if(!proposalIsCurrent(identity)||generation!==state.workspaceGeneration)throw new Error('工作区已变化，请重新读取后编辑。');
+  const note=await fetchOfficialPage(identity);
+  assertProposalOwner(owner);
+  if(!proposalIsCurrent(identity)||generation!==state.workspaceGeneration)throw new Error('工作区已变化，请重新读取后编辑。');
+  const proposals=await fetchNoteProposals(identity.note_uid);
+  if(!proposalIsCurrent(identity)||generation!==state.workspaceGeneration)throw new Error('工作区已变化，请重新读取后编辑。');
+  const existing=proposals.find(p=>p.page_id===identity.page_id);
+  if(existing){ await hydrateCurrentProposal(proposals); return activeProposal; }
+  const p={...identity,owner,base:pageSnapshot(note),beforeSig:blocksSignature(noteDocument(note)?.blocks||editorAdapter.getBN().getDocument(),true),
+    agentSig:blocksSignature(undefined,true),metadata:{},beforeHtml:note.content_html};
+  // Install facade before awaiting so transactions/autosave cannot promote this preview.
+  activeProposal=p;
+  try{await persistProposal(p,captureProposalDraft());}
+  catch(e){showProposalBar(p);restoreProposalGuard();throw e;}
+  restoreProposalGuard();showProposalBar(p);return p;
 }
+export function suspendProposalGuard(){ setEditGuard(null); }
+export function restoreProposalGuard(){
+  if(activeProposal && activeProposal.owner!==proposalOwner()){
+    activeProposal=null;hideProposalBar();state.persistenceBlocked='登录身份已变化，请重新打开笔记。';
+  }
+  setEditGuard(activeProposal);
+}
+async function beginProposal({agentSig,beforeSig,beforeHtml,summary,turnId,requestId,tool}){
+  const p=activeProposal;
+  if(!p||!proposalIsCurrent(p))throw new Error('修改前须先准备提案。');
+  p.beforeSig=p.beforeSig||beforeSig;
+  p.beforeHtml=p.base.content_html||beforeHtml;
+  p.agentSig=blocksSignature(undefined,true);
+  p.metadata={summary,tool_name:tool,turn_id:turnId,request_id:requestId};
+  await persistProposal(p,captureProposalDraft(),p.metadata);
+  if(activeProposal===p&&proposalIsCurrent(p)){restoreProposalGuard();showProposalBar(p);}
+}
+export async function stageCurrentProposal(){
+  const p=activeProposal;if(!p)return null;
+  assertProposalOwner(p.owner);
+  if(!proposalIsCurrent(p))throw new Error('提案身份已变化，未保存到其他页。');
+  await persistProposal(p,captureProposalDraft());
+  if(activeProposal===p&&proposalIsCurrent(p))showProposalBar(p);
+  return '已暂存当前页修改，等待应用或撤销（尚未写入正式笔记）。';
+}
+export async function parkCurrentProposal(){
+  const p=activeProposal;if(!p)return null;
+  if(p.reviewing)throw new Error('正在审阅提案，请稍后切换。');
+  await stageCurrentProposal();
+  if(activeProposal===p){activeProposal=null;setEditGuard(null);hideProposalBar();document.getElementById('blockReviewDialog')?.remove();}
+  return p;
+}
+export function resumeProposal(p){
+  if(p&&proposalIsCurrent(p)){activeProposal=p;restoreProposalGuard();showProposalBar(p);}
+}
+export async function hydrateCurrentProposal(known){
+  const identity=proposalIdentity(),generation=state.workspaceGeneration,owner=proposalOwner();
+  const proposals=known||(state.noteId!=null?await fetchNoteProposals(identity.note_uid):[]);
+  assertProposalOwner(owner);
+  if(!proposalIsCurrent(identity)||generation!==state.workspaceGeneration)return false;
+  const p=proposals.find(p=>p.page_id===identity.page_id);
+  if(!p){document.dispatchEvent(new Event('alongside:proposals'));return true;}
+  p.owner=owner;
+  p.beforeSig=blocksSignature(AlongsideCore.document(p.base.content_json)?.blocks||[],true);
+  p.agentSig=blocksSignature(AlongsideCore.document(p.draft.content_json)?.blocks||[],true);
+  p.beforeHtml=p.base.content_html;
+  activeProposal=p;setEditGuard(null);
+  try{
+    if(!await setEditorHTML(p.draft.content_html,null,p.draft.content_json))throw new Error('待审阅草稿载入失败');
+    if(!proposalIsCurrent(p)||generation!==state.workspaceGeneration)return false;
+    state.persistenceBlocked=null;
+    restoreProposalGuard();showProposalBar(p);updateWatch();
+    document.dispatchEvent(new Event('alongside:proposals'));return true;
+  }catch(e){if(activeProposal===p){restoreProposalGuard();showProposalBar(p);}throw e;}
+}
+// Compatibility callers (settings/old plugins) may never silently apply content.
+function confirmProposal(){ return false; }
+async function finishProposal(action){
+  const p=activeProposal;if(!p||p.reviewing)return;
+  if(state.switchingWorkspace||state.turningPage)throw new Error('正在切换页面，请稍后审阅。');
+  if(state.generating)throw new Error('请等回复结束或停止生成，再审阅修改。');
+  p.reviewing=true;showProposalBar(p);
+  const host=document.getElementById('pmHost'),wasInert=host?.inert;
+  if(host)host.inert=true;
+  try{
+    if(action==='apply')await stageCurrentProposal();
+    else{
+      await p.saveChain;
+      if(!p.proposal_id)await stageCurrentProposal();
+    }
+    if(activeProposal!==p||!proposalIsCurrent(p))throw new Error('工作区已变化，请在原页审阅提案。');
+    const result=await proposalRequest(null,{action,note_uid:p.note_uid,page_id:p.page_id,
+      proposal_id:p.proposal_id,expected_proposal_version:p.proposal_version});
+    assertProposalOwner(p.owner);
+    forgetProposal(p);
+    if(activeProposal!==p||!proposalIsCurrent(p))return;
+    activeProposal=null;setEditGuard(null);hideProposalBar();
+    if(!await commitWorkspace({...result.note,skipRevision:true},result.note.content_html||mdToNoteHTMLSafe(result.note.content_md||'')))
+      throw new Error('操作已保存，但编辑器载入失败，请重新打开笔记。');
+    showToast(action==='apply'?'已应用并肩的修改':'已撤销提案，恢复当前正式笔记');
+  }finally{p.reviewing=false;if(host)host.inert=wasInert;if(activeProposal===p)showProposalBar(p);}
+}
+async function applyProposal(){return finishProposal('apply');}
+async function undoProposal(){return finishProposal('discard');}
 
 /* ---------- 逐块审阅：提案条「逐块」打开，每条 agent 变更单独还原/保留 ----------
    还原此段 = 只把这一块回到提案前状态（改→updateBlock 回原文；增→删除该块；
@@ -240,6 +283,7 @@ function withGuardSuspended(p, fn){
   }
 }
 async function revertEntry(p, kind, entry){
+  if(activeProposal!==p||!proposalIsCurrent(p)||state.generating||state.switchingWorkspace||state.turningPage||p.reviewing)return false;
   const ed = editorAdapter.getBN()?._editor;
   if(!ed) return false;
   const before = p.beforeSig.find(x => x.id === entry.id);
@@ -278,6 +322,7 @@ async function revertEntry(p, kind, entry){
   return ok;
 }
 function openBlockReview(p){
+  if(activeProposal!==p||!proposalIsCurrent(p)||state.generating||p.reviewing)return;
   document.getElementById("blockReviewDialog")?.remove();
   const diff = diffBlocks(p.beforeSig, p.agentSig) || { "改": [], "增": [], "删": [] };
   const d = el("dialog", "block-review-dialog");
@@ -353,3 +398,9 @@ if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST
   openBlockReview,
   revertEntry,
 });
+
+// Generation state is owned elsewhere; observe it without enabling apply mid-stream.
+setInterval(()=>{
+  if(activeProposal?.owner!==undefined && activeProposal.owner!==proposalOwner())restoreProposalGuard();
+  if(activeProposal)showProposalBar(activeProposal);
+},500);

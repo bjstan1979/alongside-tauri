@@ -1,6 +1,6 @@
 /* 本地语音网关（阶段0，全链路半双工）：
    ASR = transcribe.cpp（qwen3-asr-0.6b GGUF；后端 auto → Windows 上自动选 Vulkan）
-   TTS = edge-tts-universal（微软 Edge 神经语音，mp3 + 词级时间戳，时间戳为后续口型同步预留）
+   TTS = alongside-tts（微软 Edge 神经语音，受控 WebSocket，mp3 + 秒级词边界）
    设计要点：
    - 引擎惰性加载：首次请求才 import('transcribe-cpp')，空闲 5 分钟自动 dispose 释放内存
      （qwen3 Q8_0 常驻约 850MB；spike 实测 Windows Vulkan 215ms/11s 音频，RTF≈0.02）
@@ -123,29 +123,13 @@ async function transcribeWav(modelPath, buf){
   return { text: String(r.text || '').trim(), language: r.language || '', ms: Date.now() - t0 };
 }
 
-/* ---------- TTS：edge-tts-universal ---------- */
-let ttsMod = null;
-async function getTTS(){
-  if(!ttsMod){
-    try { ttsMod = await import('edge-tts-universal'); }
-    catch(e){ throw new VoiceError(501, '服务端未安装 edge-tts-universal 组件：' + e.message); }
-  }
-  return ttsMod;
-}
+/* ---------- TTS：受控 WebSocket transport（迁移后的 Microsoft endpoint） ---------- */
 async function synthesize(text, voice){
-  const { EdgeTTS } = await getTTS();
-  const run = (async () => {
-    const t = new EdgeTTS(text, voice || DEFAULT_VOICE);
-    const r = await t.synthesize();
-    const audio = Buffer.from(await r.audio.arrayBuffer());
-    /* 词级时间戳：100ns 单位 → 秒，供后续 Live2D 口型与逐词高亮复用 */
-    const boundaries = (r.subtitle || []).map(b => ({ offset: (b.offset || 0) / 1e7, duration: (b.duration || 0) / 1e7, text: b.text || '' }));
-    return { mime: 'audio/mpeg', audio, boundaries };
-  })();
-  let timer;
-  run.catch(() => {}); // timeout may win while synthesis rejects later
-  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new VoiceError(504, 'TTS 合成超时')), TTS_TIMEOUT_MS); });
-  try { return await Promise.race([run, timeout]); } finally { clearTimeout(timer); }
+  try {
+    return await require('./alongside-tts').synthesize(text, voice || DEFAULT_VOICE, { timeoutMs: TTS_TIMEOUT_MS });
+  } catch(e) {
+    throw new VoiceError(e.status || 502, e.status ? e.message : 'TTS 服务不可用');
+  }
 }
 
 /* ---------- 模型下载任务（单飞，进度经 status 轮询） ---------- */
@@ -243,7 +227,7 @@ function installVoice({ route, readBody, json, root }){
   };
   route('GET', '/api/voice/status', ({ res }) => json(res, 200, {
     asr: { engine: 'transcribe.cpp', family: modelFamily(), loaded: !!asrModel, backend: asrBackend, model: modelStatus(), streaming: false },
-    tts: { engine: 'edge-tts-universal', default_voice: DEFAULT_VOICE },
+    tts: { engine: 'edge-websocket', default_voice: DEFAULT_VOICE },
     download: { active: dl.active, received: dl.received, total: dl.total, error: dl.error, done: dl.done, available: !MODEL_CUSTOM || !!process.env.ALONGSIDE_VOICE_MODEL_URL },
   }));
   route('POST', '/api/voice/model/download', ({ res, USER }) => {

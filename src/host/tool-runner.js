@@ -8,6 +8,7 @@ import { addAIMsg, addToolActivityUI, toolCallLabel } from './messages.js';
 import { callRealAPI, stripThink } from './model.js';
 import { proposalModeOn } from './proposals.js';
 import { renderVoiceList } from './voice.js';
+import {readoutReply} from './readout.js';
 import { writeRevision } from './revisions.js';
 import { logExchange, newId } from './sessions.js';
 import { state, workspaceScope } from './state.js';
@@ -38,7 +39,7 @@ function trimExtractedPage(raw, maxChars = 200000){
    工具（PROPOSAL_TOOLS）不在此入账——入账推迟到提案转正（confirmProposal，
    带 p.tool 真实来源）：否则撤销后残留幽灵修订、应用后双计且误标工具名。 */
 const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
-const PROPOSAL_TOOLS = new Set(["edit_workspace", "insert_image", "insert_audio"]);
+const PROPOSAL_TOOLS = new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
 
 const DISCUSSION_TOOLS = new Set(["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion", "recall_semantic_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
 
@@ -76,8 +77,7 @@ async function executeToolCall(tc, options = {}){
     const entry = TOOL_REGISTRY[name];
     if(!entry) return { ok:false, tool:name, error:"不支持这个工具" };
     const result = await entry.run(args);
-    /* 审阅模式下提案流工具不在此入账——由提案【应用】时入账（confirmProposal）；
-       set_title 无预览语义仍即时入账 */
+    /* 审阅模式下正文、标题及媒体均延迟到用户明确应用时入账。 */
     if(DOC_TOOLS.has(name) && result && result.ok !== false && !(PROPOSAL_TOOLS.has(name) && proposalModeOn())){
       await writeRevision({
         origin: "agent", tool_name: name,
@@ -276,6 +276,7 @@ async function continueToolCalls(ctx,normalized){
     return handleToolCalls(followup.toolCalls, {...ctx,reasoning:followup.reasoning,assistantText:stripThink(followup.body||"")});
   }
   const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
+  readoutReply(body);
   const finalMessage=addAIMsg({
     body,
     /* 直接模式：edit_workspace 后挂"撤销修改"（回滚快照）。
