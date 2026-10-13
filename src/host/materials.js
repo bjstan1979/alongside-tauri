@@ -11,7 +11,8 @@ import { offerReplyAppend } from './messages.js';
 import { avoidMaterials } from './bubble.js';
 import { relayoutPaper } from './layout.js';
 import { openTaskForm,bindTaskForm,invalidateTaskForm } from './task-form.js';
-import { appendMemoryDraft } from './settings.js';
+import { toggleBubble } from './bubble.js';
+import { showFermentRef } from './selection.js';
 import { diffRevisionText } from '../revision-diff.js';
 import {toolSaveNote} from './workspace.js';
 
@@ -248,17 +249,12 @@ async function loadFermentBody(body){
     if(item.new_title)row.append(el('p','materials-help',tr('新材料')+'：'+item.new_title+(item.new_url?'（'+item.new_url+'）':'')));
     row.append(el('p','materials-help',date(item.created_at)+(item.delivered_at?' · '+tr('投递于')+' '+date(item.delivered_at):'')));
     const actions=el('div','task-actions');
-    actions.append(button(tr('沉淀到记忆'),async()=>{
-      const role={human:tr('人类消息（转述不等于认同）'),agent:tr('agent 的表达（不代表用户认同）'),unknown:tr('笔记正文，作者不明')}[item.source_role]||tr('旧记录，作者未核实');
-      const entry=[
-        `[${tr('发酵联想')}] ${date(item.created_at)}`,
-        `${tr('联想')}：${item.title}——${item.body}`,
-        `${tr('原文来源')}：${role}；${tr('来源标识')}：${item.source_ref||'unknown'}；ferment_id=${item.id}`,
-        item.old_quote?`${tr('原文摘录')}：${item.old_quote}`:'',
-        item.new_title?`${tr('新材料')}：${item.new_title}${item.new_url?`（${item.new_url}）`:''}`:'',
-        `${tr('说明')}：${tr('这是陪伴者推断；用户确认保留，不等于用户事实。')}`
-      ].filter(Boolean).join('\n');
-      await appendMemoryDraft({entry,marker:'ferment_id='+item.id,summary:tr('沉淀发酵联想')+'：'+item.title});
+    actions.append(button(tr('引用到对话'),()=>{
+      if(state.generating||state.switchingWorkspace){showToast(tr('请等当前操作结束，再引用发酵候选。'));return;}
+      showFermentRef(item);
+      toggleBubble(true);
+      bInput.focus();
+      showToast(tr('已放入对话引用。请补充你想讨论的方向后发送。'));
     }));
     if(item.status==='queued')actions.append(button(tr('忽略这条'),async()=>{await fermentRequest('/dismiss',{note_uid:state.noteUid,id:item.id});await loadFermentBody(body);}));
     row.append(actions);

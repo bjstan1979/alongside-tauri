@@ -128,6 +128,19 @@ function showSourceRef(source){
   bInput.placeholder=t('就着这段原文，一起聊聊');fitPlaceholderHeight();
 }
 
+/* 发酵候选不是正文或资料库文件，不能伪装成普通选区；仍沿用同一条
+   “待发送引用”链，用户可以补充问题后发送，候选本身不会写入长期记忆。 */
+export function showFermentRef(item){
+  const text=[
+    '【后台发酵候选：待确认的观察，不是用户事实】',
+    item.title+'：'+item.body,
+    item.old_quote?'原文来源：'+item.old_quote:'',
+    item.new_title?'外部材料：'+item.new_title+(item.new_url?'（'+item.new_url+'）':''):'',
+    'ferment_id='+item.id
+  ].filter(Boolean).join('\n');
+  showSourceRef({kind:'ferment',id:item.id,title:'后台发酵 · '+item.title,text,ferment_id:item.id});
+}
+
 function discussSelection(unclear){
     if(unclear && state.generating){ showToast(t("等这次回应结束，再一起聊这句。")); return; }
     if(unclear && bInput.value.trim()){ showToast(t("输入框里还有没发的话，先发送或留空，再聊这句。")); return; }
@@ -287,7 +300,10 @@ export function bindSelection(){
     if(bubble.ownerDocument!==document)window.focus();
     const ref = discussionQuote;
     if(!ref || ref.noteUid !== state.noteUid){ hideRef(); return; }
-    if(ref.source){openReference(ref.source.id,ref.source.chapter,ref.source.block).catch(e=>showToast(e.message));return;}
+    if(ref.source){
+      if(ref.source.kind==='ferment')return;
+      openReference(ref.source.id,ref.source.chapter,ref.source.block).catch(e=>showToast(e.message));return;
+    }
     const blocks = quoteBlocks();
     const targets = ref.ids.map(id=>blocks.find(node=>node.closest("[data-id]")?.dataset.id === id));
     if(!targets.length || targets.some(node=>!node) || !quoteComparable(targets.map(node=>node.textContent).join("\n")).includes(quoteComparable(ref.text))){

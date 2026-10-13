@@ -1271,6 +1271,10 @@
         "\u6062\u590D\u5931\u8D25": "Restore failed",
         "\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002": "Memory history failed to load. Try again.",
         "\u6C89\u6DC0\u5230\u8BB0\u5FC6": "Distill into memory",
+        "\u5F15\u7528\u5230\u5BF9\u8BDD": "Quote into conversation",
+        "\u5DF2\u653E\u5165\u5BF9\u8BDD\u5F15\u7528\u3002\u8BF7\u8865\u5145\u4F60\u60F3\u8BA8\u8BBA\u7684\u65B9\u5411\u540E\u53D1\u9001\u3002": "The fermentation candidate is ready as a conversation quote. Add what you want to discuss, then send.",
+        "\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\uFF0C\u518D\u5F15\u7528\u53D1\u9175\u5019\u9009\u3002": "Wait for the current operation to finish before quoting this fermentation candidate.",
+        "\u540E\u53F0\u53D1\u9175\u5019\u9009\uFF1A\u5F85\u786E\u8BA4\u7684\u89C2\u5BDF\uFF0C\u4E0D\u662F\u7528\u6237\u4E8B\u5B9E": "Background fermentation candidate: an observation to verify, not a user fact",
         "\u53D1\u9175\u8054\u60F3": "Fermentation association",
         "\u8054\u60F3": "Association",
         "\u6765\u6E90\u6807\u8BC6": "Source ID",
@@ -25192,7 +25196,13 @@ ${d.content || ""}` };
     state.activeTurn = newId("turn");
     state.activeRequest = newId("req");
     const sources = mergeSources(references.sources, sourceQuote ? [sourceQuote] : []);
-    const meta = { kind: "request", readOnly: !!options.readOnly, attachments: references.attachments, sources };
+    const meta = {
+      kind: "request",
+      readOnly: !!options.readOnly,
+      attachments: references.attachments,
+      sources,
+      ...sourceQuote?.ferment_id ? { ferment_id: sourceQuote.ferment_id, reference_kind: "ferment" } : {}
+    };
     addUserMsg(text2, q, true, meta);
     try {
       await logExchange("user", { text: text2, quote: q, meta, status: "complete" });
@@ -25688,6 +25698,26 @@ ${d.content || ""}` };
     bInput.placeholder = t("\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C");
     fitPlaceholderHeight();
   }
+  function showSourceRef(source2) {
+    hideRef();
+    state.selection = source2.text;
+    state.referenceQuote = source2;
+    discussionQuote = { text: source2.text, noteUid: state.noteUid, source: source2 };
+    $("#bRefText").textContent = source2.title + " \xB7 " + source2.text;
+    $("#bRef").classList.add("show");
+    bInput.placeholder = t("\u5C31\u7740\u8FD9\u6BB5\u539F\u6587\uFF0C\u4E00\u8D77\u804A\u804A");
+    fitPlaceholderHeight();
+  }
+  function showFermentRef(item) {
+    const text2 = [
+      "\u3010\u540E\u53F0\u53D1\u9175\u5019\u9009\uFF1A\u5F85\u786E\u8BA4\u7684\u89C2\u5BDF\uFF0C\u4E0D\u662F\u7528\u6237\u4E8B\u5B9E\u3011",
+      item.title + "\uFF1A" + item.body,
+      item.old_quote ? "\u539F\u6587\u6765\u6E90\uFF1A" + item.old_quote : "",
+      item.new_title ? "\u5916\u90E8\u6750\u6599\uFF1A" + item.new_title + (item.new_url ? "\uFF08" + item.new_url + "\uFF09" : "") : "",
+      "ferment_id=" + item.id
+    ].filter(Boolean).join("\n");
+    showSourceRef({ kind: "ferment", id: item.id, title: "\u540E\u53F0\u53D1\u9175 \xB7 " + item.title, text: text2, ferment_id: item.id });
+  }
   function discussSelection(unclear) {
     if (unclear && state.generating) {
       showToast(t("\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002"));
@@ -25857,6 +25887,7 @@ ${d.content || ""}` };
         return;
       }
       if (ref.source) {
+        if (ref.source.kind === "ferment") return;
         openReference(ref.source.id, ref.source.chapter, ref.source.block).catch((e) => showToast(e.message));
         return;
       }
@@ -30332,30 +30363,6 @@ ${d.content || ""}` };
       if (seq === memoryLoading) $("#memoryEditor").setAttribute("aria-busy", "false");
     }
   }
-  async function appendMemoryDraft({ entry, marker, summary }) {
-    if (memorySaving) throw new Error("\u6B63\u5728\u4FDD\u5B58\u957F\u671F\u8BB0\u5FC6\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
-    if (typeof entry !== "string" || !entry.trim() || typeof marker !== "string" || !marker || typeof summary !== "string" || !summary.trim())
-      throw new Error("\u8BB0\u5FC6\u8349\u7A3F\u5185\u5BB9\u65E0\u6548\u3002");
-    const noteUid = state.noteUid, token2 = bridgeToken();
-    settingsDownIn = true;
-    settings.classList.add("open");
-    showSettingsView("memory");
-    const loaded = await loadMemory();
-    if (!loaded) throw new Error("\u957F\u671F\u8BB0\u5FC6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002");
-    if (noteUid !== state.noteUid || token2 !== bridgeToken()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u672A\u52A0\u5165\u8BB0\u5FC6\u8349\u7A3F\u3002");
-    if (memoryDraft.content.includes(marker)) throw new Error("\u8FD9\u6761\u8054\u60F3\u5DF2\u5728\u5F53\u524D\u957F\u671F\u8BB0\u5FC6\u4E2D\uFF0C\u4E0D\u91CD\u590D\u52A0\u5165\u3002");
-    const next = [memoryDraft.content.trim(), entry.trim()].filter(Boolean).join("\n\n");
-    if (next.length > 16e3) {
-      const overflow = next.length - 16e3;
-      throw new Error(`\u8BB0\u5FC6\u8D85\u8FC7 16000 \u5B57\uFF0C\u8FD8\u9700\u7CBE\u7B80 ${overflow} \u5B57\uFF1B\u8349\u7A3F\u672A\u4FDD\u5B58\u3002`);
-    }
-    memorySaveSummary = summary.slice(0, 160);
-    $("#memoryEditor").value = next;
-    $("#memoryEmptyHint").hidden = !!next.trim();
-    $("#memoryUsage").textContent = memoryUsageText({ current_length: next.length });
-    $("#memoryStatus").textContent = t("\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58");
-    return { current_length: next.length, limit: 16e3 };
-  }
   async function loadMemoryHistory() {
     const rows = $("#memoryHistoryRows"), status2 = $("#memoryHistoryStatus"), previewBox = $("#memoryHistoryPreview"), noteUid = state.noteUid, token2 = bridgeToken();
     const seq = ++memoryHistoryLoading;
@@ -31670,6 +31677,10 @@ ${d.content || ""}` };
     });
   }
 
+  // src/host/materials.js
+  init_bubble();
+  init_selection();
+
   // src/revision-diff.js
   var segmenter = new Intl.Segmenter(void 0, { granularity: "grapheme" });
   var graphemes = (text2) => Array.from(segmenter.segment(text2), (item) => item.segment);
@@ -32170,17 +32181,15 @@ ${d.content || ""}` };
       if (item.new_title) row.append(el("p", "materials-help", t("\u65B0\u6750\u6599") + "\uFF1A" + item.new_title + (item.new_url ? "\uFF08" + item.new_url + "\uFF09" : "")));
       row.append(el("p", "materials-help", date(item.created_at) + (item.delivered_at ? " \xB7 " + t("\u6295\u9012\u4E8E") + " " + date(item.delivered_at) : "")));
       const actions2 = el("div", "task-actions");
-      actions2.append(button2(t("\u6C89\u6DC0\u5230\u8BB0\u5FC6"), async () => {
-        const role = { human: t("\u4EBA\u7C7B\u6D88\u606F\uFF08\u8F6C\u8FF0\u4E0D\u7B49\u4E8E\u8BA4\u540C\uFF09"), agent: t("agent \u7684\u8868\u8FBE\uFF08\u4E0D\u4EE3\u8868\u7528\u6237\u8BA4\u540C\uFF09"), unknown: t("\u7B14\u8BB0\u6B63\u6587\uFF0C\u4F5C\u8005\u4E0D\u660E") }[item.source_role] || t("\u65E7\u8BB0\u5F55\uFF0C\u4F5C\u8005\u672A\u6838\u5B9E");
-        const entry = [
-          `[${t("\u53D1\u9175\u8054\u60F3")}] ${date(item.created_at)}`,
-          `${t("\u8054\u60F3")}\uFF1A${item.title}\u2014\u2014${item.body}`,
-          `${t("\u539F\u6587\u6765\u6E90")}\uFF1A${role}\uFF1B${t("\u6765\u6E90\u6807\u8BC6")}\uFF1A${item.source_ref || "unknown"}\uFF1Bferment_id=${item.id}`,
-          item.old_quote ? `${t("\u539F\u6587\u6458\u5F55")}\uFF1A${item.old_quote}` : "",
-          item.new_title ? `${t("\u65B0\u6750\u6599")}\uFF1A${item.new_title}${item.new_url ? `\uFF08${item.new_url}\uFF09` : ""}` : "",
-          `${t("\u8BF4\u660E")}\uFF1A${t("\u8FD9\u662F\u966A\u4F34\u8005\u63A8\u65AD\uFF1B\u7528\u6237\u786E\u8BA4\u4FDD\u7559\uFF0C\u4E0D\u7B49\u4E8E\u7528\u6237\u4E8B\u5B9E\u3002")}`
-        ].filter(Boolean).join("\n");
-        await appendMemoryDraft({ entry, marker: "ferment_id=" + item.id, summary: t("\u6C89\u6DC0\u53D1\u9175\u8054\u60F3") + "\uFF1A" + item.title });
+      actions2.append(button2(t("\u5F15\u7528\u5230\u5BF9\u8BDD"), () => {
+        if (state.generating || state.switchingWorkspace) {
+          showToast(t("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\uFF0C\u518D\u5F15\u7528\u53D1\u9175\u5019\u9009\u3002"));
+          return;
+        }
+        showFermentRef(item);
+        toggleBubble(true);
+        bInput.focus();
+        showToast(t("\u5DF2\u653E\u5165\u5BF9\u8BDD\u5F15\u7528\u3002\u8BF7\u8865\u5145\u4F60\u60F3\u8BA8\u8BBA\u7684\u65B9\u5411\u540E\u53D1\u9001\u3002"));
       }));
       if (item.status === "queued") actions2.append(button2(t("\u5FFD\u7565\u8FD9\u6761"), async () => {
         await fermentRequest("/dismiss", { note_uid: state.noteUid, id: item.id });

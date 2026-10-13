@@ -150,7 +150,8 @@ async function send(options = {}){
   state.activeTurn = newId("turn");
   state.activeRequest = newId("req");
   const sources=mergeSources(references.sources,sourceQuote?[sourceQuote]:[]);
-  const meta={kind:'request',readOnly:!!options.readOnly,attachments:references.attachments,sources};
+  const meta={kind:'request',readOnly:!!options.readOnly,attachments:references.attachments,sources,
+    ...(sourceQuote?.ferment_id?{ferment_id:sourceQuote.ferment_id,reference_kind:'ferment'}:{})};
   addUserMsg(text, q, true,meta);
   try{
     await logExchange("user", { text, quote: q, meta, status: "complete" });
