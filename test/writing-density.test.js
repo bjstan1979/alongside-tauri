@@ -75,6 +75,13 @@ test('edit_workspace 工具描述里也带一条密度指引（agent 写正文�
   assert.match(tools,/保留具体事实/, '工具描述里要点明保留事实');
 });
 
+test('多页编辑提示包含明确的完成与停止条件，避免回到已完成页面循环',()=>{
+  assert.match(prompts,/已经成功 edit_workspace 后就标记为已完成/);
+  assert.match(prompts,/所有目标页都成功处理后立即停止调用工具/);
+  assert.match(tools,/一页本轮成功edit_workspace后即标记完成/);
+  assert.match(tools,/完成用户明确的全部目标页后立即停止工具/);
+});
+
 test('聊天语气里的“篇幅随需要”已被改写，避免与笔记密度规则冲突',()=>{
   // 原句“篇幅和表达形式随当前需要而定”对笔记写作没有任何约束，是冗长的许可证
   assert.doesNotMatch(prompts,/篇幅和表达形式随当前需要而定/, '旧的无约束措辞必须移除');
