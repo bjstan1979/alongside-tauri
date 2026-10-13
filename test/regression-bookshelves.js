@@ -23,7 +23,10 @@ const token='bookshelf-ui-fixture';
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
-    await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+    const realCfg=process.env.ALONGSIDE_BOOKSHELF_REAL==='1'?tb.modelCfg():null;
+    if(realCfg){
+      assert.equal((await api('/api/model-config',{expected_version:0,config:{...realCfg,max_tokens:512}})).status,200);
+    }else await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(page);
     await page.evaluate(async()=>{await setEditorHTML('<h1>第一主题</h1><p>书架界面测试。</p>');await toolSaveNote(null,true);});
     const firstUid=await page.evaluate(()=>state.noteUid);
@@ -178,6 +181,46 @@ const token='bookshelf-ui-fixture';
     assert.equal(await page.evaluate(()=>state.noteUid),firstUid);
     assert.equal(await page.locator('#pmHost').isVisible(),true);
 
+    // User-facing creation: cancel is inert; success opens only the new shelf's persona.
+    await page.locator('#bookshelfBtn').click();
+    const countBeforeCreate=(await api('/api/bookshelves')).data.bookshelves.length;
+    await page.locator('#bookshelfCreate').click();
+    assert.ok((await page.locator('.ask-confirm-dialog').innerText()).includes('新书架名称'));
+    assert.ok(!(await page.locator('.ask-confirm-dialog').innerText()).includes('当前书架的新主题笔记标题'));
+    await page.keyboard.press('Escape');
+    assert.equal((await api('/api/bookshelves')).data.bookshelves.length,countBeforeCreate);
+    assert.equal(await page.evaluate(()=>state.noteUid),firstUid);
+    await page.locator('#bookshelfCreate').click();
+    await page.locator('.ask-input-field').fill('新的独立书架');
+    await page.locator('.ask-confirm-yes').click();
+    await page.waitForFunction(()=>document.querySelector('#settings.open #settingsPersona.open')&&!state.switchingWorkspace);
+    const newShelfUid=await page.evaluate(()=>state.bookshelfUid);
+    const newNoteUid=await page.evaluate(()=>state.noteUid);
+    assert.notEqual(newShelfUid,shelves[0].bookshelf_uid);
+    assert.equal((await api('/api/bookshelves')).data.bookshelves.length,countBeforeCreate+1);
+    assert.equal(await page.locator('#bookshelfView').isVisible(),false);
+    await page.locator('#companionName').fill('新架陪伴者');
+    await page.locator('#personaSave').click();
+    await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent.includes('已同步'));
+    assert.equal((await api('/api/companion-profile?note_uid='+newNoteUid)).data.name,'新架陪伴者');
+    assert.equal((await api('/api/companion-profile?note_uid='+firstUid)).data.name,'共享角色');
+    await page.locator('#settingsBtn').click();
+    if(realCfg){
+      if(!(await page.locator('#bInput').isVisible()))await page.locator('#orb').click();
+      await page.locator('#bInput').fill('只讨论，不修改笔记。请用一句话说出你的陪伴者名字。');
+      await page.locator('#bSend').click();
+      await page.waitForFunction(()=>!state.generating&&document.querySelector('#bThread .b-msg.ai'),null,{timeout:120000});
+      const answer=await page.locator('#bThread .b-msg.ai').last().getAttribute('data-message-body');
+      assert.ok(answer&&!/请求失败|返回为空/.test(answer));
+      assert.ok(answer.includes('新架陪伴者'),answer);
+      fs.writeFileSync(path.join(tmp,'real-companion-evidence.json'),JSON.stringify({model:realCfg.model,newShelfUid,newNoteUid,answer,originalName:(await api('/api/companion-profile?note_uid='+firstUid)).data.name},null,2));
+    }
+    // Restore the original shelf for the existing mobile-session checks.
+    await page.locator('#bookshelfBtn').click();
+    await page.locator('#bookshelfSelect').selectOption(shelves[0].bookshelf_uid);
+    await page.locator('.book-open-control').filter({hasText:'第一主题'}).click();
+    await page.waitForFunction(uid=>state.noteUid===uid&&document.querySelector('#bookshelfView').hidden,firstUid);
+
     await page.setViewportSize({width:390,height:844});
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
     await page.locator('#bookshelfBtn').click();await page.locator('.book-card').first().waitFor();
@@ -187,6 +230,7 @@ const token='bookshelf-ui-fixture';
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.screenshot({path:path.join(tmp,'bookshelf-sessions-mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);
+    console.log('Evidence: '+tmp);
     console.log('PASS: bookshelf UI migration, note search/load/delete, tiles, icon metadata, shared role, navigation and responsive layout');
   }finally{
     await browser?.close();

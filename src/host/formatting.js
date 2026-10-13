@@ -14,6 +14,7 @@ import { activeProposal } from './proposals.js';
 import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationStopped } from './generation.js';
 import { saveAll, updateWatch } from './workspace.js';
 import {acquireTaskForeground} from './task-session.js';
+import { showSettingsView } from './settings.js';
 
 async function beautifyNote(){
   if(!editorAdapter.getView()){ showToast(t("编辑器还没就绪")); return; }
@@ -86,13 +87,27 @@ export function bindFormatting(){
     editor.focus();
   });
   const createThematicNote = async (options={}) => {
-    /* A new note joins the current bookshelf. It is a topic, not a new agent identity. */
-    const title = await askInput(t("当前书架的新主题笔记标题"), { placeholder: t("未命名笔记") });
+    /* Topics join the current shelf; new_role creates a separate shelf and companion. */
+    const newShelf = !!options.new_role;
+    const title = await askInput(t(newShelf ? "新书架名称（创建独立陪伴者，不会加入当前书架）" : "当前书架的新主题笔记标题"), { placeholder: t(newShelf ? "未命名书架" : "未命名笔记") });
     if(title === null) return;   // 取消
-    const out = await toolNewNote(title.trim() || t("未命名笔记"),options);
-    showToast(out.split("。")[0] + "。");
+    const previousShelf = state.bookshelfUid;
+    const button = newShelf ? $('#bookshelfCreate') : $('#newNoteBtn');
+    button.disabled = true;
+    try{
+      const out = await toolNewNote(title.trim() || t(newShelf ? "未命名书架" : "未命名笔记"),options);
+      showToast(out.split("。")[0] + "。");
+      if(newShelf && state.bookshelfUid !== previousShelf && out.includes('已创建')){
+        $('#bookshelfBack').click();
+        showSettingsView('persona');
+        $('#settings').classList.add('open');
+        $('#companionName').focus();
+      }
+    }catch(e){ showToast(e.message || String(e)); }
+    finally{ button.disabled = false; }
   };
   $("#newNoteBtn").addEventListener("click",()=>createThematicNote());
+  $('#bookshelfCreate').addEventListener('click',()=>createThematicNote({new_role:true}));
   $("#createCompanionBtn").addEventListener("click",()=>{
     $('#settings').classList.remove('open');
     createThematicNote({new_role:true});

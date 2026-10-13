@@ -956,6 +956,9 @@
         "\u53EF\u4F7F\u7528": "Active",
         "\u53EF\u7528\u538B\u7F29\u6A21\u578B": "Available compression models",
         "\u540D\u5B57": "Name",
+        "\u65B0\u5EFA\u4E66\u67B6": "New bookshelf",
+        "\u65B0\u4E66\u67B6\u540D\u79F0\uFF08\u521B\u5EFA\u72EC\u7ACB\u966A\u4F34\u8005\uFF0C\u4E0D\u4F1A\u52A0\u5165\u5F53\u524D\u4E66\u67B6\uFF09": "New bookshelf name (creates a separate companion, not a note in the current shelf)",
+        "\u6BCF\u4E2A\u4E66\u67B6\u90FD\u6709\u72EC\u7ACB\u7684\u966A\u4F34\u8005\uFF1B\u65B0\u5EFA\u540E\u53EF\u5728\u300C\u540D\u5B57\u4E0E\u6027\u683C\u300D\u8BBE\u7F6E\uFF0C\u540C\u67B6\u4E3B\u9898\u7B14\u8BB0\u5171\u7528\u3002": "Each bookshelf has its own companion. Configure it in Name & personality after creation; topics on the same shelf share it.",
         "\u540D\u5B57\u4E0E\u6027\u683C": "Name & personality",
         "\u540D\u5B57\u987B\u4E3A\u5355\u884C\u4E14\u4E0D\u8D85\u8FC732\u5B57": "Name must be a single line of at most 32 characters",
         "\u540D\u79F0": "Name",
@@ -23371,7 +23374,7 @@ ${md2}
       setBookshelfVisible(location.hash === "#bookshelf", true);
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !$("#bookshelfView").hidden) {
+      if (e.key === "Escape" && !$("#bookshelfView").hidden && !document.querySelector(".ask-confirm-dialog[open]")) {
         e.preventDefault();
         setBookshelfVisible(false);
       }
@@ -29821,12 +29824,29 @@ ${d.content || ""}` };
       editor2.focus();
     });
     const createThematicNote = async (options = {}) => {
-      const title = await askInput(t("\u5F53\u524D\u4E66\u67B6\u7684\u65B0\u4E3B\u9898\u7B14\u8BB0\u6807\u9898"), { placeholder: t("\u672A\u547D\u540D\u7B14\u8BB0") });
+      const newShelf = !!options.new_role;
+      const title = await askInput(t(newShelf ? "\u65B0\u4E66\u67B6\u540D\u79F0\uFF08\u521B\u5EFA\u72EC\u7ACB\u966A\u4F34\u8005\uFF0C\u4E0D\u4F1A\u52A0\u5165\u5F53\u524D\u4E66\u67B6\uFF09" : "\u5F53\u524D\u4E66\u67B6\u7684\u65B0\u4E3B\u9898\u7B14\u8BB0\u6807\u9898"), { placeholder: t(newShelf ? "\u672A\u547D\u540D\u4E66\u67B6" : "\u672A\u547D\u540D\u7B14\u8BB0") });
       if (title === null) return;
-      const out = await toolNewNote(title.trim() || t("\u672A\u547D\u540D\u7B14\u8BB0"), options);
-      showToast(out.split("\u3002")[0] + "\u3002");
+      const previousShelf = state.bookshelfUid;
+      const button3 = newShelf ? $("#bookshelfCreate") : $("#newNoteBtn");
+      button3.disabled = true;
+      try {
+        const out = await toolNewNote(title.trim() || t(newShelf ? "\u672A\u547D\u540D\u4E66\u67B6" : "\u672A\u547D\u540D\u7B14\u8BB0"), options);
+        showToast(out.split("\u3002")[0] + "\u3002");
+        if (newShelf && state.bookshelfUid !== previousShelf && out.includes("\u5DF2\u521B\u5EFA")) {
+          $("#bookshelfBack").click();
+          showSettingsView("persona");
+          $("#settings").classList.add("open");
+          $("#companionName").focus();
+        }
+      } catch (e) {
+        showToast(e.message || String(e));
+      } finally {
+        button3.disabled = false;
+      }
     };
     $("#newNoteBtn").addEventListener("click", () => createThematicNote());
+    $("#bookshelfCreate").addEventListener("click", () => createThematicNote({ new_role: true }));
     $("#createCompanionBtn").addEventListener("click", () => {
       $("#settings").classList.remove("open");
       createThematicNote({ new_role: true });

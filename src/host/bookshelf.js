@@ -437,7 +437,7 @@ export function bindBookshelf(){
     setBookshelfVisible(location.hash==='#bookshelf',true);
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!$('#bookshelfView').hidden){
+    if(e.key==='Escape'&&!$('#bookshelfView').hidden&&!document.querySelector('.ask-confirm-dialog[open]')){
       e.preventDefault();
       setBookshelfVisible(false);
     }
