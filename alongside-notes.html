@@ -403,17 +403,20 @@
       <div class="row"><button id="semanticReload" type="button" data-i18n="重新读取">重新读取</button><button id="semanticReindex" type="button" disabled data-i18n="重建语义索引">重建语义索引</button><button id="semanticStop" type="button" hidden data-i18n="停止建立索引">停止建立索引</button></div>
       <p id="semanticStatus" class="hint" role="status"></p>
     </section>
-    <details id="memoryHistory" class="legacy-memory memory-history"><summary data-i18n="记忆修订历史">记忆修订历史</summary>
-      <p class="hint" data-i18n="保留最近 100 版。恢复会追加一条新的用户修订，不会删除历史。">保留最近 100 版。恢复会追加一条新的用户修订，不会删除历史。</p>
-      <div class="row"><button id="memoryHistoryReload" data-i18n="重新读取历史">重新读取历史</button></div>
-      <p id="memoryHistoryStatus" class="hint" role="status"></p>
-      <div id="memoryHistoryRows"></div>
-    </details>
+    <button id="memoryHistory" type="button" class="memory-history-link" data-i18n="记忆修订历史">记忆修订历史</button>
     <details class="legacy-memory"><summary data-i18n="整理旧全局记忆">整理旧全局记忆</summary><p class="hint" data-i18n="原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。">原内容保留在这里，不再自动交给任何陪伴者。选中适合当前角色的文字，加入上方草稿后保存。</p>
       <button id="legacyMemoryLoad" data-i18n="读取旧记忆">读取旧记忆</button><span id="legacyMemoryStatus" class="hint" role="status"></span>
       <textarea id="legacyMemoryEditor" readonly aria-label="旧全局记忆" data-i18n-aria="旧全局记忆" placeholder="点击读取，原内容不会被改动" data-i18n-placeholder="点击读取，原内容不会被改动"></textarea>
       <button id="legacyMemoryCopy" data-i18n="将选中文字加入当前记忆草稿">将选中文字加入当前记忆草稿</button>
     </details>
+  </div>
+  <div id="settingsMemoryHistory" class="settings-view">
+    <div class="settings-view-head"><button id="memoryHistoryBack" type="button" data-i18n="返回">返回</button><strong data-i18n="记忆修订历史">记忆修订历史</strong></div>
+    <p class="hint" data-i18n="保留最近 100 版。恢复会追加一条新的用户修订，不会删除历史。">保留最近 100 版。恢复会追加一条新的用户修订，不会删除历史。</p>
+    <button id="memoryHistoryReload" type="button" data-i18n="重新读取历史">重新读取历史</button>
+    <p id="memoryHistoryStatus" class="hint" role="status"></p>
+    <div id="memoryHistoryRows" class="memory-history-list"></div>
+    <div id="memoryHistoryPreview" class="memory-history-preview"></div>
   </div>
 </div>
 

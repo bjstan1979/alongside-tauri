@@ -971,7 +971,16 @@ a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
 .legacy-memory{margin-top:20px;border-top:1px solid var(--line);padding-top:16px;}
 .legacy-memory summary{cursor:pointer;font-size:14px;}
 #legacyMemoryEditor{display:block;width:100%;height:150px;margin:12px 0;font-size:14px;}
-.memory-history{display:block;}
+.memory-history-link{display:block;width:100%;margin-top:20px;text-align:left;border-top:1px solid var(--line);padding:14px 10px;}
+.memory-history-list{max-height:30dvh;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:14px;}
+.memory-history-version{display:block;width:100%;text-align:left;padding:10px;margin:0;border:0;border-radius:4px;background:transparent;color:var(--ink);overflow-wrap:anywhere;}
+.memory-history-version strong,.memory-history-version small,.memory-history-version span{display:block;}
+.memory-history-version small{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;margin:3px 0;}
+.memory-history-version span{font-size:13px;color:var(--ink-2);}
+.memory-history-version[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 10%,var(--paper));box-shadow:inset 3px 0 var(--accent);}
+.memory-history-version:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.memory-history-preview .memory-revision{margin:0;border:0;padding:10px 0;background:transparent;}
+.memory-history-preview .memory-revision p{max-height:30dvh;overflow:auto;font-size:14px;color:var(--ink-2);}
 .memory-revision{border:1px solid var(--line);border-radius:7px;background:color-mix(in srgb,var(--paper) 92%,var(--bg));padding:12px;margin:10px 0;}
 .memory-revision strong{display:block;font-size:13px;}
 .memory-revision small{display:block;color:var(--ink-3);font-size:11px;margin-top:3px;font-variant-numeric:tabular-nums;}

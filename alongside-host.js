@@ -30244,21 +30244,23 @@ ${d.content || ""}` };
     syncVoiceToggle();
   }
   var settings = $("#settings");
-  function showSettingsView(name50) {
+  function showSettingsView(name50, { preserveDraft = false } = {}) {
     settings.querySelectorAll(".settings-view").forEach((v) => v.classList.remove("open"));
-    const view2 = name50 === "model" ? $("#settingsModel") : name50 === "memory" ? $("#settingsMemory") : name50 === "theme" ? $("#settingsTheme") : name50 === "persona" ? $("#settingsPersona") : $("#settingsHome");
+    const view2 = name50 === "model" ? $("#settingsModel") : name50 === "memory" ? $("#settingsMemory") : name50 === "memoryHistory" ? $("#settingsMemoryHistory") : name50 === "theme" ? $("#settingsTheme") : name50 === "persona" ? $("#settingsPersona") : $("#settingsHome");
     view2.classList.add("open");
     settings.scrollTop = 0;
-    if (name50 === "memory") {
+    if (name50 === "memory" && !preserveDraft) {
       loadMemory();
       loadCares();
       loadSemanticRecall();
     }
+    if (name50 === "memoryHistory") loadMemoryHistory();
     if (name50 === "theme") syncThemeUI();
     if (name50 === "persona") readPersonaForm();
     if (name50 === "home") syncReviewToggle();
   }
   var emptyMemoryPlaceholder = "\u8FD8\u6CA1\u6709\u4FDD\u5B58\u957F\u671F\u8BB0\u5FC6\u3002\u53EF\u4EE5\u5728\u8FD9\u91CC\u586B\u5199\uFF0C\u6216\u8BA9\u966A\u4F34\u8005\u8BB0\u4F4F\u91CD\u8981\u7684\u4E8B\u3002";
+  var memoryHistoryLoading = 0;
   var memoryDraft = null;
   var memoryLoading = 0;
   var memorySaving = false;
@@ -30296,7 +30298,7 @@ ${d.content || ""}` };
       $("#memorySave").disabled = false;
       $("#memoryEditor").disabled = false;
       $("#memoryUsage").textContent = memoryUsageText(data);
-      if ($("#memoryHistory").open) loadMemoryHistory().catch(() => {
+      if ($("#settingsMemoryHistory").classList.contains("open")) loadMemoryHistory().catch(() => {
       });
       return true;
     } catch (err) {
@@ -30335,12 +30337,14 @@ ${d.content || ""}` };
     return { current_length: next.length, limit: 16e3 };
   }
   async function loadMemoryHistory() {
-    const rows = $("#memoryHistoryRows"), status2 = $("#memoryHistoryStatus"), noteUid = state.noteUid, token2 = bridgeToken();
+    const rows = $("#memoryHistoryRows"), status2 = $("#memoryHistoryStatus"), previewBox = $("#memoryHistoryPreview"), noteUid = state.noteUid, token2 = bridgeToken();
+    const seq = ++memoryHistoryLoading;
     rows.replaceChildren();
+    previewBox.replaceChildren();
     status2.textContent = t("\u8BFB\u53D6\u4E2D");
     try {
       const data = await listCompanionMemoryRevisions(20);
-      if (noteUid !== state.noteUid || token2 !== bridgeToken()) return;
+      if (seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
       if (!data.revisions.length) {
         rows.append(el("p", "hint", t("\u8FD8\u6CA1\u6709\u8BB0\u5FC6\u4FEE\u8BA2\u3002\u4FDD\u5B58\u6216\u8BA9\u966A\u4F34\u8005\u66F4\u65B0\u540E\u4F1A\u5728\u8FD9\u91CC\u7559\u4E0B\u6765\u8DEF\u3002")));
         status2.textContent = "";
@@ -30356,8 +30360,9 @@ ${d.content || ""}` };
         restore.type = "button";
         restore.disabled = revision.version === data.current_version;
         restore.addEventListener("click", async () => {
-          if (memorySaving || !memoryDraft) return;
+          if (memorySaving || !memoryDraft || seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
           if (!await askConfirm(t("\u786E\u8BA4\u6062\u590D\u8BB0\u5FC6\u7248\u672C") + " " + revision.version + "\uFF1F" + t("\u5F53\u524D\u7F16\u8F91\u4E2D\u7684\u8BB0\u5FC6\u8349\u7A3F\u4F1A\u88AB\u66FF\u6362\uFF1B\u5386\u53F2\u4F1A\u4FDD\u7559\u3002"), t("\u6062\u590D"))) return;
+          if (memorySaving || seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
           const restoreToken = bridgeToken(), restoreShelf = state.bookshelfUid;
           memorySaving = true;
           restore.disabled = true;
@@ -30381,12 +30386,23 @@ ${d.content || ""}` };
             memorySaving = false;
           }
         });
-        item.append(heading2, meta, summary, preview, restore);
-        rows.append(item);
+        const select = el("button", "memory-history-version");
+        select.type = "button";
+        select.append(heading2, meta, summary);
+        select.setAttribute("aria-pressed", "false");
+        select.addEventListener("click", () => {
+          if (seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
+          rows.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+          select.setAttribute("aria-pressed", "true");
+          item.replaceChildren(el("strong", "", t("\u7248\u672C") + " " + revision.version), preview, restore);
+          previewBox.replaceChildren(item);
+        });
+        rows.append(select);
+        if (rows.childElementCount === 1) select.click();
       }
       status2.textContent = "";
     } catch (e) {
-      if (noteUid === state.noteUid && token2 === bridgeToken()) {
+      if (seq === memoryHistoryLoading && noteUid === state.noteUid && token2 === bridgeToken()) {
         status2.textContent = t("\u8BFB\u53D6\u5931\u8D25");
         rows.append(el("p", "hint", t("\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002")));
       }
@@ -30877,7 +30893,7 @@ ${d.content || ""}` };
     }));
     settings.addEventListener("click", (e) => e.stopPropagation());
     document.addEventListener("mousedown", (e) => {
-      settingsDownIn = settings.contains(e.target);
+      settingsDownIn = settings.contains(e.target) || !!e.target.closest?.(".ask-confirm-dialog");
     }, true);
     document.addEventListener("click", () => {
       if (!settingsDownIn) settings.classList.remove("open");
@@ -31009,7 +31025,7 @@ ${d.content || ""}` };
         $("#memoryEmptyHint").hidden = !!content.trim();
         $("#memoryUsage").textContent = memoryUsageText(memoryDraft);
         showToast(t("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u4FDD\u5B58"));
-        if ($("#memoryHistory").open) await loadMemoryHistory().catch(() => {
+        if ($("#settingsMemoryHistory").classList.contains("open")) await loadMemoryHistory().catch(() => {
         });
         memorySaveSummary = "\u624B\u52A8\u7F16\u8F91\u957F\u671F\u8BB0\u5FC6";
       } catch (err) {
@@ -31051,10 +31067,8 @@ ${d.content || ""}` };
       $("#memoryUsage").textContent = memoryUsageText({ current_length: draft.value.length });
       $("#memoryStatus").textContent = t("\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58");
     });
-    $("#memoryHistory").addEventListener("toggle", () => {
-      if ($("#memoryHistory").open && !$("#memoryHistoryRows").childElementCount) loadMemoryHistory().catch(() => {
-      });
-    });
+    $("#memoryHistory").addEventListener("click", () => showSettingsView("memoryHistory"));
+    $("#memoryHistoryBack").addEventListener("click", () => showSettingsView("memory", { preserveDraft: true }));
     $("#memoryHistoryReload").addEventListener("click", () => loadMemoryHistory().catch(() => {
     }));
   }
