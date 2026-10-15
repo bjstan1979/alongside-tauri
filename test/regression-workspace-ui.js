@@ -100,7 +100,7 @@ async function portOpen(port) {
   async function collapsedGeometry() {
     const controls = [];
     for (const selector of ['#fmtBar > button[data-cmd="highlight"]', '#fmtBar > #undoEditBtn',
-      '#fmtBar > .writing-options > summary', '#bookshelfBtn', '#referencesBtn',
+      '#pageJumpSelect', '#pageDeleteBtn', '#fontMinus', '#fontPlus', '#fmtBar > .hl-dot[data-cmd="hl-green"]', '#bookshelfBtn', '#referencesBtn',
       '.document-actions > summary', '#settingsBtn', '#orb']) controls.push(await reachable(selector));
     const orb = controls.find(c => c.selector === '#orb');
     const highlighter = controls[0];
@@ -183,15 +183,13 @@ async function portOpen(port) {
         viewportEvidence.themes.push({ theme, ...await collapsedGeometry() });
         await screenshot('workspace-' + width + '-' + theme + '.png');
       }
-      for (const selector of ['.writing-options .hl-dot', '#fontCtl', '#tailBtn', '#pageJumpSelect', '#pageDeleteBtn']) {
+      for (const selector of ['#tailBtn']) {
         for (const control of await page.locator(selector).all()) assert.equal(await control.isVisible(), false, selector + ' optional control starts hidden');
       }
-      await page.locator('.writing-options > summary').click();
-      for (const selector of ['.writing-options .hl-dot[data-cmd="hl-green"]', '.writing-options .hl-dot[data-cmd="hl-blue"]',
-        '.writing-options .hl-dot[data-cmd="hl-pink"]', '.writing-options #fontMinus', '.writing-options #fontPlus',
-        '.writing-options #tailBtn', '.writing-options #pageJumpSelect', '.writing-options #pageDeleteBtn']) await reachable(selector);
-      await page.locator('.writing-options > summary').press('Escape');
-      assert.equal(await page.locator('#fontPlus').isVisible(), false, 'optional tools collapse');
+      for (const selector of ['#fmtBar > .hl-dot[data-cmd="hl-green"]', '#fmtBar > .hl-dot[data-cmd="hl-blue"]',
+        '#fmtBar > .hl-dot[data-cmd="hl-pink"]', '#fontMinus', '#fontPlus', '#pageJumpSelect']) await reachable(selector);
+      assert.equal(await page.locator('#tailBtn').isVisible(), false, 'low-frequency page controls stay in document menu');
+      assert.equal(await page.locator('#pageDeleteBtn').isVisible(), true, 'page deletion stays visible with page switcher');
       const names = { newNoteBtn: '新建主题笔记', archiveNoteBtn: '立即保存', historyBtn: '来路 · 修改与对话', beautifyBtn: '整理排版', focusBtn: '专注写作' };
       for (const id of Object.keys(names)) assert.equal(await page.locator('#' + id).isVisible(), false, id + ' hidden until document menu opens');
       await page.locator('.document-actions > summary').click();

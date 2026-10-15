@@ -5,18 +5,10 @@ import { t } from './i18n.js';
 
 export function bindWorkspaceUI(){
   const bar=$('#fmtBar');
-  const tools=document.createElement('details');
-  tools.className='writing-options';
-  const summary=document.createElement('summary');
-  summary.textContent='文字工具';
-  const panel=document.createElement('div');panel.className='writing-options-panel';
-  const colours=document.createElement('div');colours.className='writing-colours';
-  const label=document.createElement('span');label.textContent='标记颜色';colours.append(label);
-  for(const node of [...bar.querySelectorAll('.hl-dot')])colours.append(node);
-  panel.append(colours,$('#fontCtl'),$('#tailBtn'),$('#pageJumpSelect'),$('#pageDeleteBtn'));
-  tools.append(summary,panel);bar.append(tools);
-  // Undo remains a direct, comfortable action; other font controls are optional.
-  bar.insertBefore($('#undoEditBtn'),tools);
+  // Selection-dependent commands stay visible and never require a disclosure.
+  bar.append($('#undoEditBtn'));
+  const secondary=document.createElement('div');secondary.className='writing-secondary';
+  secondary.append($('#fontCtl'),$('#pageJumpSelect'),$('#pageDeleteBtn'));bar.append(secondary);
   const menu=$('.document-actions-menu');
   const group=document.createElement('section');group.className='document-action-group';
   const heading=document.createElement('h3');heading.textContent='笔记与写作';group.append(heading);
@@ -27,11 +19,12 @@ export function bindWorkspaceUI(){
     for(const span of [...button.querySelectorAll('span')])span.remove();
     button.append(caption);group.append(button);
   }
+  group.append($('#tailBtn'));
   menu.prepend(group);
   document.addEventListener('alongside:locale',()=>{
     for(const [id,text] of Object.entries(names)){const caption=$('#'+id)?.querySelector('span[data-i18n]');if(caption)caption.textContent=t(text);}
   });
-  const disclosures=[tools,$('.document-actions'),$('#companionTools')];
+  const disclosures=[$('.document-actions'),$('#companionTools')];
   for(const disclosure of disclosures){
     disclosure.addEventListener('toggle',()=>{
       if(disclosure.open)for(const other of disclosures)if(other!==disclosure)other.open=false;

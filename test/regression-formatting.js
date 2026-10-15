@@ -79,10 +79,20 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   await page.getByRole('button',{name:'撤销修改',exact:true}).click();
   assert.deepEqual(await doc(),original,'undo restores accidentally deleted text');
 
-  for(const width of [320,390]){
+  for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:844});
     assert.ok(await page.locator('#undoEditBtn').isVisible());
-    assert.ok(await page.locator('.writing-tools').evaluate(e=>e.scrollWidth<=e.clientWidth),'mobile toolbar does not overflow');
+    assert.ok(await page.locator('.writing-tools').evaluate(e=>e.scrollWidth<=e.clientWidth),'toolbar does not overflow');
+    await select(1);
+    const range=await page.evaluate(()=>({from:pmView.state.selection.from,to:pmView.state.selection.to}));
+    const beforeHighlight=await doc();
+    await page.locator('#fmtBar > [data-cmd="hl-green"]').click();
+    assert.deepEqual(await page.evaluate(()=>({from:pmView.state.selection.from,to:pmView.state.selection.to})),range,'direct highlight preserves selected range');
+    assert.equal(await page.evaluate(()=>pmView.hasFocus()),true,'direct highlight preserves editor focus');
+    assert.notDeepEqual(await doc(),beforeHighlight,'direct highlight formats selected text');
+    await page.locator('#fmtBar > [data-cmd="hl-green"]').click();
+    assert.deepEqual(await doc(),beforeHighlight,'second click removes highlight without reselecting');
+    assert.equal(await page.locator('#fontPlus').isVisible(),true,'font control needs no disclosure');
   }
   await page.setViewportSize({width:1440,height:960});
   await select(1);
@@ -216,11 +226,11 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   await page.locator('#pmHost .bn-block-content').nth(1).hover();
   await page.locator('[data-test="dragHandle"]').click();
   const mobileHandleMenu=page.locator('.bn-drag-handle-menu');await mobileHandleMenu.waitFor({state:'visible'});
-  assert.equal(await mobileHandleMenu.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(251, 246, 237)');
+  assert.equal(await mobileHandleMenu.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(249, 242, 231)');
   await mobileHandleMenu.locator('.bn-menu-item').filter({hasText:/Colors/i}).hover();
   const mobileColors=page.locator('.bn-color-picker-dropdown');await mobileColors.waitFor({state:'visible'});
   await page.waitForFunction(()=>{const e=document.querySelector('.bn-color-picker-dropdown');return e&&Number(getComputedStyle(e).opacity)>.99;});
-  assert.equal(await mobileColors.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(251, 246, 237)');
+  assert.equal(await mobileColors.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(249, 242, 231)');
   await page.screenshot({path:path.join(tmp,'block-colors-mobile.png')});
   await mobileColors.locator('[data-test="background-color-yellow"]').click();
   assert.equal((await doc())[1].props.backgroundColor,'yellow');

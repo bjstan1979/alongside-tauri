@@ -28933,22 +28933,11 @@ ${d.content || ""}` };
   init_i18n();
   function bindWorkspaceUI() {
     const bar = $("#fmtBar");
-    const tools = document.createElement("details");
-    tools.className = "writing-options";
-    const summary = document.createElement("summary");
-    summary.textContent = "\u6587\u5B57\u5DE5\u5177";
-    const panel = document.createElement("div");
-    panel.className = "writing-options-panel";
-    const colours = document.createElement("div");
-    colours.className = "writing-colours";
-    const label2 = document.createElement("span");
-    label2.textContent = "\u6807\u8BB0\u989C\u8272";
-    colours.append(label2);
-    for (const node of [...bar.querySelectorAll(".hl-dot")]) colours.append(node);
-    panel.append(colours, $("#fontCtl"), $("#tailBtn"), $("#pageJumpSelect"), $("#pageDeleteBtn"));
-    tools.append(summary, panel);
-    bar.append(tools);
-    bar.insertBefore($("#undoEditBtn"), tools);
+    bar.append($("#undoEditBtn"));
+    const secondary = document.createElement("div");
+    secondary.className = "writing-secondary";
+    secondary.append($("#fontCtl"), $("#pageJumpSelect"), $("#pageDeleteBtn"));
+    bar.append(secondary);
     const menu = $(".document-actions-menu");
     const group = document.createElement("section");
     group.className = "document-action-group";
@@ -28966,6 +28955,7 @@ ${d.content || ""}` };
       button3.append(caption);
       group.append(button3);
     }
+    group.append($("#tailBtn"));
     menu.prepend(group);
     document.addEventListener("alongside:locale", () => {
       for (const [id, text2] of Object.entries(names2)) {
@@ -28973,7 +28963,7 @@ ${d.content || ""}` };
         if (caption) caption.textContent = t(text2);
       }
     });
-    const disclosures = [tools, $(".document-actions"), $("#companionTools")];
+    const disclosures = [$(".document-actions"), $("#companionTools")];
     for (const disclosure of disclosures) {
       disclosure.addEventListener("toggle", () => {
         if (disclosure.open) {
