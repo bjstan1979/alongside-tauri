@@ -656,6 +656,9 @@
         "\u6253\u5F00 Google \u6388\u6743\u9875": "Open the Google authorization page",
         "\u6253\u5F00 Reddit \u767B\u5F55": "Open Reddit login",
         "\u6253\u5F00\u5BF9\u8BDD": "Open conversation",
+        "\u70B9\u51FB\u6253\u5F00\u5BF9\u8BDD\uFF0C\u6309\u4F4F\u8BF4\u8BDD": "Click to open; hold to talk",
+        "\u62D6\u52A8\u4F4D\u7F6E": "Drag to move",
+        "\u62D6\u52A8\u6536\u8D77\u7684\u5BF9\u8BDD\u6846": "Drag collapsed conversation",
         "\u6267\u884C\u65B9\u5F0F": "Execution mode",
         "\u6267\u884C\u65F6\u95F4\uFF08\u672C\u673A\u65F6\u533A\uFF09": "Run time (local time zone)",
         "\u6267\u884C\u8BB0\u5F55": "Execution history",
@@ -21521,9 +21524,14 @@
   // src/host/voice-input.js
   function setMicState(st) {
     const b = document.getElementById("bMic");
+    const orb2 = document.getElementById("orb");
     if (b) {
       if (st) b.setAttribute("data-state", st);
       else b.removeAttribute("data-state");
+    }
+    if (orb2) {
+      if (st) orb2.setAttribute("data-voice-state", st);
+      else orb2.removeAttribute("data-voice-state");
     }
   }
   function encodeWav(pcm, rate = 16e3) {
@@ -21667,6 +21675,16 @@
     }
     return String(data.text || "").trim();
   }
+  function showCollapsedPreview(text2) {
+    const preview = document.getElementById("orbVoicePreview");
+    if (!preview) return;
+    preview.textContent = text2;
+    preview.hidden = false;
+    clearTimeout(showCollapsedPreview.timer);
+    showCollapsedPreview.timer = setTimeout(() => {
+      preview.hidden = true;
+    }, 5e3);
+  }
   function insertAtCursor(text2) {
     if (!text2) return;
     const start = bInput.selectionStart ?? bInput.value.length;
@@ -21682,10 +21700,14 @@
   async function stopAndTranscribe() {
     const captured = stopCapture();
     if (!captured) return;
+    const collapsed = document.getElementById("bubble")?.style.display === "none";
     capture.busy = true;
     try {
       const text2 = await transcribe(captured);
-      if (text2) insertAtCursor(text2);
+      if (text2 && collapsed) {
+        showCollapsedPreview(text2);
+        document.dispatchEvent(new CustomEvent("alongside:voice-transcript", { detail: { text: text2 } }));
+      } else if (text2) insertAtCursor(text2);
       else showToast(t("\u6CA1\u6709\u542C\u6E05\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F"));
     } catch (e) {
       if (!e?.silent) showToast(e.message || String(e));
@@ -21699,6 +21721,12 @@
       stopCapture();
       showToast(t("\u5DF2\u53D6\u6D88\u672C\u6B21\u8BED\u97F3"));
     }
+  }
+  function beginVoicePress() {
+    externalBeginPress?.();
+  }
+  function endVoicePress() {
+    externalEndPress?.();
   }
   function bindVoiceInput() {
     const mic = document.getElementById("bMic");
@@ -21716,6 +21744,12 @@
       }).catch((err) => {
         if (!err?.silent) showToast(err.message);
       });
+    };
+    externalBeginPress = () => beginMicPress(false);
+    externalEndPress = () => {
+      capture.pressHeld = false;
+      if (capture.active) stopAndTranscribe();
+      else capture.releasePending = true;
     };
     if (mic) {
       mic.addEventListener("pointerdown", (e) => {
@@ -21761,7 +21795,7 @@
     });
     rStop?.addEventListener("click", () => readoutAbort());
   }
-  var WORKLET_SRC, capture;
+  var WORKLET_SRC, externalBeginPress, externalEndPress, capture;
   var init_voice_input = __esm({
     "src/host/voice-input.js"() {
       init_bridge();
@@ -21787,6 +21821,8 @@ class PcmCollector extends AudioWorkletProcessor {
 }
 registerProcessor('pcm-collector', PcmCollector);
 `;
+      externalBeginPress = null;
+      externalEndPress = null;
       capture = {
         active: false,
         busy: false,
@@ -25318,6 +25354,7 @@ ${d.content || ""}` };
   function bindChat() {
     bindVoiceInput();
     bInput.addEventListener("input", () => {
+      if (document.getElementById("bubble")?.style.display === "none") return;
       bInput.style.height = "auto";
       bInput.style.height = Math.min(bInput.scrollHeight, 100) + "px";
     });
@@ -25333,6 +25370,22 @@ ${d.content || ""}` };
         stopGenerating();
         return;
       }
+      send();
+    });
+    document.addEventListener("alongside:voice-transcript", (e) => {
+      const text2 = String(e.detail?.text || "").trim();
+      if (!text2 || state.generating) return;
+      const preview = document.getElementById("orbVoicePreview");
+      if (preview && document.getElementById("bubble")?.style.display === "none") {
+        preview.textContent = text2;
+        preview.hidden = false;
+        clearTimeout(preview._voiceTimer);
+        preview._voiceTimer = setTimeout(() => {
+          preview.hidden = true;
+        }, 5e3);
+      }
+      bInput.value = text2;
+      bInput.dispatchEvent(new Event("input", { bubbles: true }));
       send();
     });
   }
@@ -25477,11 +25530,13 @@ ${d.content || ""}` };
     }
     if (show) {
       bInput.focus();
+      requestAnimationFrame(() => fitPlaceholderHeight());
     }
     if (persist) saveBubblePos();
     relayoutPaper();
   }
   function fitPlaceholderHeight() {
+    if (bubble.style.display === "none") return;
     if (bInput.value) {
       bInput.style.height = "auto";
       bInput.style.height = Math.min(bInput.scrollHeight, 100) + "px";
@@ -25517,28 +25572,66 @@ ${d.content || ""}` };
       saveBubblePos();
       relayoutPaper();
     });
+    const orbHandle = orb.querySelector(".orb-handle");
+    let orbPressTimer = 0;
+    let orbVoice = false;
+    let orbMoved = false;
+    const endOrbPress = (cancelled) => {
+      clearTimeout(orbPressTimer);
+      orbPressTimer = 0;
+      window.removeEventListener("pointermove", moveOrb);
+      window.removeEventListener("pointerup", upOrb);
+      window.removeEventListener("pointercancel", cancelOrb);
+      const wasVoice = orbVoice;
+      if (orbVoice) {
+        orbVoice = false;
+        endVoicePress();
+      }
+      if (!cancelled && !orbMoved && !wasVoice) toggleBubble();
+    };
+    const moveOrb = (e) => {
+      if (Math.hypot(e.clientX - orbPressX, e.clientY - orbPressY) > 8) orbMoved = true;
+    };
+    const cancelOrb = () => endOrbPress(true);
+    const upOrb = () => endOrbPress(false);
     orb.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest(".orb-handle")) return;
+      e.preventDefault();
+      orbMoved = false;
+      orbPressX = e.clientX;
+      orbPressY = e.clientY;
+      orbPressTimer = setTimeout(() => {
+        if (!orbMoved) {
+          orbVoice = true;
+          beginVoicePress();
+        }
+      }, 450);
+      window.addEventListener("pointermove", moveOrb);
+      window.addEventListener("pointerup", upOrb);
+      window.addEventListener("pointercancel", cancelOrb);
+    });
+    let orbPressX = 0, orbPressY = 0;
+    orbHandle?.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
       const ox = e.clientX - orb.offsetLeft, oy = e.clientY - orb.offsetTop;
-      let moved2 = false;
       const move = (ev) => {
-        moved2 = true;
         const p = clamp(ev.clientX - ox, ev.clientY - oy, orb.offsetWidth, orb.offsetHeight);
         orb.style.left = p.x + "px";
         orb.style.top = p.y + "px";
       };
-      const cancel = () => {
+      const cleanup = () => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
         window.removeEventListener("pointercancel", cancel);
       };
-      const up = (ev) => {
-        cancel();
-        if (moved2) {
-          saveBubblePos();
-          relayoutPaper();
-        } else toggleBubble();
+      const up = () => {
+        cleanup();
+        saveBubblePos();
+        relayoutPaper();
       };
+      const cancel = () => cleanup();
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
       window.addEventListener("pointercancel", cancel);
@@ -25655,6 +25748,7 @@ ${d.content || ""}` };
       init_generation();
       init_model_config();
       init_selection();
+      init_voice_input();
       init_sessions();
       init_state();
       init_workspace();

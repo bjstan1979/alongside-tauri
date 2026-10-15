@@ -9,6 +9,7 @@ import { $, bInput, bubble, orb, showToast } from './dom.js';
 import { beginGenerating, finishGenerating } from './generation.js';
 import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
+import { beginVoicePress, endVoicePress } from './voice-input.js';
 import { clearBubbleThread, logExchange, newId, setSession, syncSessionPointer } from './sessions.js';
 import { state, workspaceScope } from './state.js';
 import { dbSaveTimer, persistCurrentWorkspace, toolSaveNote, updateWatch } from './workspace.js';
@@ -133,7 +134,10 @@ function toggleBubble(force,persist=true){
   if(!show){
     parkOrbAt();
   }
-  if(show){ bInput.focus(); }
+  if(show){
+    bInput.focus();
+    requestAnimationFrame(()=>fitPlaceholderHeight());
+  }
   if(persist)saveBubblePos();
   relayoutPaper();   // 可见性切换后再测量，避免用旧状态算让位（长条重显亦由此让出正文底部）
 }
@@ -152,6 +156,8 @@ const finishResize = ()=>{
    placeholder 长（如"说一句，或让我在光标处插入：表格、大纲、待办"）
    在窄气泡下会截断。按内容估行数动态增高（最多3行）。 */
 function fitPlaceholderHeight(){
+  // display:none 时 scrollHeight 不代表可见布局，禁止把隐藏态测量结果写回行内高度。
+  if(bubble.style.display === "none") return;
   // 输入框里有内容时，高度由内容决定（与 input 事件的 scrollHeight 逻辑一致）。
   // 不能按 placeholder 估行——否则打字后光标一动，selectionchange 触发本函数把高度压回去，文字上下跳。
   if(bInput.value){
@@ -190,29 +196,53 @@ export function bindBubble(){
     dragging=false;
     saveBubblePos();relayoutPaper();
   });
-  /* 圆球也能拖；收起态下的长条偏好同样保留（展开即复入位） */
-  orb.addEventListener("pointerdown", e=>{
+  /* 收起态：主体点击展开，长按调用现有 push-to-talk；右下角 handler 只负责拖动。 */
+  const orbHandle = orb.querySelector('.orb-handle');
+  let orbPressTimer = 0;
+  let orbVoice = false;
+  let orbMoved = false;
+  const endOrbPress = cancelled => {
+    clearTimeout(orbPressTimer); orbPressTimer = 0;
+    window.removeEventListener('pointermove', moveOrb);
+    window.removeEventListener('pointerup', upOrb);
+    window.removeEventListener('pointercancel', cancelOrb);
+    const wasVoice = orbVoice;
+    if(orbVoice){ orbVoice = false; endVoicePress(); }
+    if(!cancelled && !orbMoved && !wasVoice) toggleBubble();
+  };
+  const moveOrb = e => {
+    if(Math.hypot(e.clientX - orbPressX, e.clientY - orbPressY) > 8) orbMoved = true;
+  };
+  const cancelOrb = () => endOrbPress(true);
+  const upOrb = () => endOrbPress(false);
+  orb.addEventListener('pointerdown', e=>{
+    if(e.button !== 0 || e.target.closest('.orb-handle')) return;
+    e.preventDefault();
+    orbMoved = false; orbPressX = e.clientX; orbPressY = e.clientY;
+    orbPressTimer = setTimeout(()=>{ if(!orbMoved){ orbVoice = true; beginVoicePress(); } }, 450);
+    window.addEventListener('pointermove', moveOrb);
+    window.addEventListener('pointerup', upOrb);
+    window.addEventListener('pointercancel', cancelOrb);
+  });
+  let orbPressX = 0, orbPressY = 0;
+  orbHandle?.addEventListener('pointerdown', e=>{
     if(e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
     const ox = e.clientX - orb.offsetLeft, oy = e.clientY - orb.offsetTop;
-    let moved = false;
-    const move = ev=>{
-      moved = true;
+    const move = ev => {
       const p = clamp(ev.clientX - ox, ev.clientY - oy, orb.offsetWidth, orb.offsetHeight);
-      orb.style.left = p.x + "px"; orb.style.top = p.y + "px";
+      orb.style.left = p.x + 'px'; orb.style.top = p.y + 'px';
     };
-    const cancel = ()=>{   // pointercancel：系统手势/Esc 打断拖拽时清理监听，避免卡在拖拽态
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
+    const cleanup = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
     };
-    const up = ev=>{
-      cancel();
-      if(moved){ saveBubblePos(); relayoutPaper(); }
-      else toggleBubble();      // 原地点击 = 展开（长条态收起后，点球回长条）
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
+    const up = () => { cleanup(); saveBubblePos(); relayoutPaper(); };
+    const cancel = () => cleanup();
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
   });
   orb.addEventListener("keydown", e => {
     if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggleBubble(); }

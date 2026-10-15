@@ -64,6 +64,7 @@ migrate-export/
 # 本地会话/运行时
 .pi/
 .voice-runtime/
+voice-models/
 /jfk.wav
 *.js.map
 *.css.map

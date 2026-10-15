@@ -5,7 +5,7 @@
    - 编码：停按时拼合 → Int16 PCM → 16k 单声道 WAV（44 字节头）。
    - 转写：POST /api/voice/stt（桥端 transcribe.cpp，Windows 上自动 Vulkan 后端）。
      模型未下载（409）时自动触发 /api/voice/model/download 并提示进度，完成后可重试。
-   - 结果：文本插入气泡输入框光标处（不自动发送——用户先看到自己说了什么）。
+   - 结果：展开态文本插入输入框；收缩态显示短暂预览并交给聊天发送管线自动发送。
    - 状态：#bMic[data-state=recording|busy]；最短 300ms 防误触；Esc 取消。
    - 桌面版麦克风权限由 electron/main.js 的 setPermissionRequestHandler 放行。 */
 import { apiFetch } from './bridge.js';
@@ -33,6 +33,9 @@ class PcmCollector extends AudioWorkletProcessor {
 registerProcessor('pcm-collector', PcmCollector);
 `;
 
+let externalBeginPress = null;
+let externalEndPress = null;
+
 const capture = {
   active: false, busy: false,
   keyboard: false,      // 本次采集是否由 Ctrl+M 发起（keyup 只响应键盘发起的录制）
@@ -44,7 +47,9 @@ const capture = {
 
 function setMicState(st){
   const b = document.getElementById('bMic');
+  const orb = document.getElementById('orb');
   if(b){ if(st) b.setAttribute('data-state', st); else b.removeAttribute('data-state'); }
+  if(orb){ if(st) orb.setAttribute('data-voice-state', st); else orb.removeAttribute('data-voice-state'); }
 }
 
 function encodeWav(pcm, rate = 16000){
@@ -162,6 +167,15 @@ async function transcribe({ pcm, rate, ms }){
   return String(data.text || '').trim();
 }
 
+function showCollapsedPreview(text){
+  const preview = document.getElementById('orbVoicePreview');
+  if(!preview) return;
+  preview.textContent = text;
+  preview.hidden = false;
+  clearTimeout(showCollapsedPreview.timer);
+  showCollapsedPreview.timer = setTimeout(() => { preview.hidden = true; }, 5000);
+}
+
 function insertAtCursor(text){
   if(!text) return;
   const start = bInput.selectionStart ?? bInput.value.length;
@@ -178,10 +192,14 @@ function insertAtCursor(text){
 async function stopAndTranscribe(){
   const captured = stopCapture();
   if(!captured) return;
+  const collapsed = document.getElementById('bubble')?.style.display === 'none';
   capture.busy = true;
   try{
     const text = await transcribe(captured);
-    if(text) insertAtCursor(text);
+    if(text && collapsed){
+      showCollapsedPreview(text);
+      document.dispatchEvent(new CustomEvent('alongside:voice-transcript', { detail: { text } }));
+    } else if(text) insertAtCursor(text);
     else showToast(t('没有听清，再试一次？'));
   }catch(e){
     if(!e?.silent) showToast(e.message || String(e));
@@ -194,6 +212,9 @@ async function stopAndTranscribe(){
 function cancelCapture(){
   if(capture.active){ stopCapture(); showToast(t('已取消本次语音')); }
 }
+
+export function beginVoicePress(){ externalBeginPress?.(); }
+export function endVoicePress(){ externalEndPress?.(); }
 
 export function bindVoiceInput(){
   const mic = document.getElementById('bMic');
@@ -210,6 +231,12 @@ export function bindVoiceInput(){
       const started = await startCapture();
       if(started && capture.releasePending){ capture.releasePending = false; stopAndTranscribe(); }
     }).catch(err => { if(!err?.silent) showToast(err.message); });
+  };
+  externalBeginPress = () => beginMicPress(false);
+  externalEndPress = () => {
+    capture.pressHeld = false;
+    if(capture.active) stopAndTranscribe();
+    else capture.releasePending = true;
   };
   if(mic){
     mic.addEventListener('pointerdown', e => { e.preventDefault(); beginMicPress(false); });

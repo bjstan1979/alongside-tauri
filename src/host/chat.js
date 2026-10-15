@@ -189,6 +189,7 @@ export function bindChat(){
   bindVoiceInput();   /* 输入行「按住说话」：录音→本地转写→填入输入框 */
   /* ---------- 气泡输入 ---------- */
   bInput.addEventListener("input", ()=>{
+    if(document.getElementById('bubble')?.style.display === 'none') return;
     bInput.style.height = "auto";
     bInput.style.height = Math.min(bInput.scrollHeight, 100) + "px";
   });
@@ -204,6 +205,20 @@ export function bindChat(){
       stopGenerating();
       return;
     }
+    send();
+  });
+  document.addEventListener('alongside:voice-transcript', e => {
+    const text = String(e.detail?.text || '').trim();
+    if(!text || state.generating) return;
+    const preview = document.getElementById('orbVoicePreview');
+    if(preview && document.getElementById('bubble')?.style.display === 'none'){
+      preview.textContent = text;
+      preview.hidden = false;
+      clearTimeout(preview._voiceTimer);
+      preview._voiceTimer = setTimeout(() => { preview.hidden = true; }, 5000);
+    }
+    bInput.value = text;
+    bInput.dispatchEvent(new Event('input', { bubbles: true }));
     send();
   });
 }

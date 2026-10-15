@@ -174,9 +174,35 @@ async function portOpen(port) {
       }
       if (await page.locator('#minBtn').isVisible()) await page.locator('#minBtn').click();
       await page.locator('#orb').waitFor({ state: 'visible' });
+      await page.locator('#orb .orb-handle').waitFor({ state: 'visible' });
+      const orbBeforeDrag = await page.locator('#orb').boundingBox();
+      assert.ok(orbBeforeDrag && (await page.locator('#orb .orb-handle').evaluate(el => getComputedStyle(el).cursor)) === 'grab', 'collapsed companion exposes a drag handler');
+      await page.mouse.move(orbBeforeDrag.x + orbBeforeDrag.width - 7, orbBeforeDrag.y + orbBeforeDrag.height - 7);
+      await page.mouse.down();
+      await page.mouse.move(Math.min(width - 16, orbBeforeDrag.x + 28), Math.min(844 - 16, orbBeforeDrag.y + 24));
+      await page.mouse.up();
+      const orbAfterDrag = await page.locator('#orb').boundingBox();
+      assert.ok(orbAfterDrag && (Math.abs(orbAfterDrag.x - orbBeforeDrag.x) > 2 || Math.abs(orbAfterDrag.y - orbBeforeDrag.y) > 2), 'collapsed companion handler moves the orb');
+      assert.equal(await page.locator('#bubble').isVisible(), false, 'dragging collapsed handler does not expand companion');
+      await page.locator('#orb').click();
+      await page.locator('#bubble').waitFor({ state: 'visible' });
+      await page.locator('#minBtn').click();
+      await page.locator('#orb').waitFor({ state: 'visible' });
       await page.waitForTimeout(350); // Let the real collapse transition finish before measuring.
       const viewportEvidence = { width, themes: [] };
       evidence.viewports.push(viewportEvidence);
+      const textareaBeforeVoice = await page.locator('#bInput').evaluate(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height }));
+      const voiceText = '收缩态语音自动发送测试 ' + width;
+      await page.evaluate(text => document.dispatchEvent(new CustomEvent('alongside:voice-transcript', { detail: { text } })), voiceText);
+      await page.waitForFunction(text => [...document.querySelectorAll('#bThread .b-msg.user')].some(node => node.textContent.includes(text)), voiceText);
+      assert.equal(await page.locator('#orbVoicePreview').innerText(), voiceText, 'collapsed voice transcript is previewed beneath orb');
+      assert.equal(await page.locator('#bubble').isVisible(), false, 'collapsed voice send does not open companion');
+      await page.locator('#orb').click();
+      await page.locator('#bubble').waitFor({ state: 'visible' });
+      const textareaAfterVoice = await page.locator('#bInput').evaluate(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height }));
+      assert.ok(textareaAfterVoice.width > 100 && textareaAfterVoice.height >= 30, 'textarea restores usable geometry after collapsed voice send: ' + JSON.stringify({ textareaBeforeVoice, textareaAfterVoice }));
+      await page.locator('#minBtn').click();
+      await page.locator('#orb').waitFor({ state: 'visible' });
       for (const theme of ['paper', 'night']) {
         await page.evaluate(value => { document.body.dataset.theme = value; }, theme);
         await page.waitForTimeout(100);
