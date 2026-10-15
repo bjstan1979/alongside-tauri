@@ -11,7 +11,30 @@ try {
     if(Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'boolean') preferences.set(...entry);
 } catch { /* Storage unavailable or corrupt: keep working in memory. */ }
 const records = new Map();
-let scope = '', all = false, sequence = 0, query = '';
+let scope = '', all = false, sequence = 0, query = '', searchOpen = false;
+const searchToggle = document.getElementById('chatSearchToggle');
+function clearSearch(){
+  query=''; hits=[]; selectedHit=-1; lastNeedle='';
+  globalThis.CSS?.highlights?.delete('chat-search');
+  globalThis.CSS?.highlights?.delete('chat-search-current');
+  for(const turn of groups()){
+    turn.hidden=false;
+    turn.classList.remove('chat-search-match','chat-search-current');
+    turn.querySelector(':scope > .chat-search-snippet')?.remove();
+  }
+  const input=bThread.parentElement.querySelector('.chat-history-search input');
+  if(input) input.value='';
+}
+function setSearchOpen(open){
+  if(scope !== currentScope()) resetChatTurns();
+  searchOpen=open;
+  searchToggle?.setAttribute('aria-expanded',String(open));
+  if(!open) clearSearch();
+  refreshChatTurns();
+  if(open) bThread.parentElement.querySelector('.chat-history-search input')?.focus();
+  else searchToggle?.focus();
+}
+searchToggle?.addEventListener('click',()=>setSearchOpen(!searchOpen));
 let hits = [], selectedHit = -1, lastNeedle = '';
 function navigateHit(step){
   if(!hits.length) return;
@@ -66,7 +89,11 @@ function turnTime(node){
   return node.dataset.recordedAt ? node.dataset.recordedAt + ' · ' + t('旧记录时间（时区未知）') : '';
 }
 function setText(node, text){ if(node.textContent !== text) node.textContent = text; }
-export function resetChatTurns(){ scope=currentScope(); all=false; query=''; records.clear(); hits=[]; selectedHit=-1; lastNeedle=''; bThread.parentElement.querySelector('.chat-history-search')?.remove(); globalThis.CSS?.highlights?.delete('chat-search'); globalThis.CSS?.highlights?.delete('chat-search-current'); }
+export function resetChatTurns(){
+  scope=currentScope(); all=false; searchOpen=false; records.clear(); clearSearch();
+  searchToggle?.setAttribute('aria-expanded','false');
+  bThread.parentElement.querySelector('.chat-history-search')?.remove();
+}
 // Index the full loaded record, including tool/quote/reasoning text not visible in a bubble.
 // No fetch, persistence or context changes; withdrawn records deliberately stay excluded.
 export function registerChatHistoryRecords(messages){
@@ -91,15 +118,22 @@ function resultLabel(turn, loaded){
   return '';
 }
 export function refreshChatTurns(){
+  if(scope !== currentScope()) resetChatTurns();
   const turns = groups();
-  if(!turns.length) return;
   let search=bThread.parentElement.querySelector(':scope > .chat-history-search');
-  if(!search){
+  if(search) search.hidden=!searchOpen;
+  if(!turns.length && !searchOpen) return;
+  if(!search && searchOpen){
     search=el('div','chat-history-search');
     const input=el('input'); input.type='search'; input.value=query;
     input.addEventListener('input',()=>{query=input.value; refreshChatTurns(); if(hits.length) navigateHit(0);});
+    search.hidden=!searchOpen;
+    search.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){
+        event.preventDefault(); event.stopPropagation(); setSearchOpen(false);
+      }
+    });
     input.addEventListener('keydown',event=>{
-      if(event.key==='Escape'){input.value='';query='';refreshChatTurns();}
       if(event.key==='Enter'){
         event.preventDefault();
         navigateHit(event.shiftKey ? -1 : 1);
@@ -116,17 +150,18 @@ export function refreshChatTurns(){
     const header=bThread.parentElement.querySelector('.b-head');
     if(header) header.after(search); else bThread.before(search);
   }
-  const input=search.querySelector('input');
-  input.placeholder=t('搜索已加载的对话'); input.setAttribute('aria-label',t('搜索已加载的对话'));
-  const needle=query.trim().toLocaleLowerCase(); let matches=0, previousDate='';
+  const input=search?.querySelector('input');
+  if(input){input.placeholder=t('搜索已加载的对话'); input.setAttribute('aria-label',t('搜索已加载的对话'));}
+  const needle=searchOpen ? query.trim().toLocaleLowerCase() : ''; let matches=0, previousDate='';
   const previousHit=hits[selectedHit];
   const changed=needle!==lastNeedle;
-  if(changed){ selectedHit=-1; lastNeedle=needle; CSS.highlights?.delete('chat-search-current'); }
+  if(changed){ selectedHit=-1; lastNeedle=needle; globalThis.CSS?.highlights?.delete('chat-search-current'); }
   hits=[];
-  search.querySelector('.chat-search-navigation').hidden=!needle;
-  const prev=search.querySelector('.chat-search-previous'), next=search.querySelector('.chat-search-next');
-  prev.title=t('上一个匹配'); prev.setAttribute('aria-label',prev.title);
-  next.title=t('下一个匹配'); next.setAttribute('aria-label',next.title);
+  const navigation=search?.querySelector('.chat-search-navigation');
+  if(navigation) navigation.hidden=!needle;
+  const prev=search?.querySelector('.chat-search-previous'), next=search?.querySelector('.chat-search-next');
+  if(prev){prev.title=t('上一个匹配'); prev.setAttribute('aria-label',prev.title);}
+  if(next){next.title=t('下一个匹配'); next.setAttribute('aria-label',next.title);}
   turns.forEach((turn, index) => {
     const loaded=records.get(turn.dataset.groupKey) || [];
     const content=turn.querySelector('.chat-turn-content');
@@ -152,6 +187,7 @@ export function refreshChatTurns(){
     if(!needle) turn.classList.remove('chat-search-current');
     if(match) matches++;
     turn.classList.toggle('chat-search-match',match);
+    turn.hidden=!!needle && !match;
     const protectedTurn = index === turns.length - 1 || !!turn.querySelector('[data-attention="true"], .b-typing, .b-status, .tools:not(.done), .tools .err');
     const key=preferenceKey(turn);
     turn.open = protectedTurn || match || all || (preferences.has(key) ? preferences.get(key) : index >= turns.length - 3);
@@ -170,14 +206,15 @@ export function refreshChatTurns(){
     }else if(dateNode?.matches('.chat-date-label')) dateNode.remove();
     previousDate=date;
   });
-  setText(search.querySelector('.chat-search-results'),t('仅搜索已加载历史')+' · '+ (needle ? t('匹配轮次')+' '+matches+' / '+turns.length : t('已加载轮次')+' '+turns.length));
+  if(search) setText(search.querySelector('.chat-search-results'),t('仅搜索已加载历史')+' · '+ (needle ? t('匹配轮次')+' '+matches+' / '+turns.length : t('已加载轮次')+' '+turns.length));
   if(needle && globalThis.CSS?.highlights) CSS.highlights.set('chat-search',new Highlight(...hits.filter(h=>h.range).map(h=>h.range)));
   else globalThis.CSS?.highlights?.delete('chat-search');
   if(hits.length){
     const retained=!changed && previousHit ? hits.findIndex(h=>h.turn===previousHit.turn && h.element===previousHit.element && h.range?.startOffset===previousHit.range?.startOffset) : -1;
     selectedHit=retained>=0 ? retained : Math.min(Math.max(0,selectedHit),hits.length-1);
   }else selectedHit=-1;
-  prev.disabled=next.disabled=!hits.length;
+  if(prev) prev.disabled=!hits.length;
+  if(next) next.disabled=!hits.length;
   updateSearchCount();
   let nav = bThread.querySelector(':scope > .chat-history-control');
   if(turns.length < 4){ nav?.remove(); return; }

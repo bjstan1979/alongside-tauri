@@ -36,7 +36,7 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000,
       if(res.status === 401){
         if(!isBridgeAPI) throw new Error("模型服务鉴权失败（HTTP 401），请检查设置中的模型 API Key");
         if(!quietAuth) showTokenModal();
-        throw new Error("需要桥接访问令牌");
+        throw Object.assign(new Error("需要桥接访问令牌"),{status:res.status});
       }
       return res;
     })

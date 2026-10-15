@@ -11,7 +11,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
   const check=(name,ok,extra)=>{console.log((ok?'  ✓ ':'  ✗ ')+name+(ok?'':' —— '+JSON.stringify(extra)));if(!ok)failed++;};
   const ui=()=>page.evaluate(()=>({
     lang:document.documentElement.lang,
-    history:document.querySelector('#historyBtn span')?.textContent,
+    history:document.querySelector('#historyBtn')?.textContent.trim().replace(/\s+/g,' '),
     historyTitle:document.querySelector('#historyBtn')?.title,
     nextTitle:document.querySelector('#notePageNext')?.title,
     prevTitle:document.querySelector('#notePagePrevious')?.title,
@@ -27,14 +27,14 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     await tb(page,token);
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);await page.waitForTimeout(600);
     let s=await ui();
-    check('默认中文：来路按钮与 html lang', s.lang==='zh-CN'&&s.history==='来路', s);
+    check('默认中文：来路按钮与 html lang', s.lang==='zh-CN'&&s.history==='来路 · 修改与对话', s);
     check('默认中文：翻页 title 为中文', s.nextTitle==='下一张空白页'||s.nextTitle==='下一页', s.nextTitle);
     /* 通过设置里的语言按钮切换（真实用户路径） */
     await page.evaluate(()=>{document.querySelector('#settingsBtn')?.click();});
     await page.waitForTimeout(300);
     await page.click('#localeEnBtn');await page.waitForTimeout(600);
     s=await ui();
-    check('切 English：静态文案（来路→Provenance）', s.history==='Provenance', s);
+    check('切 English：静态文案（来路→Provenance）', s.history==='Provenance · Edits and conversations', s);
     check('切 English：title（查看修改与对话）', s.historyTitle==='View this note’s edits and conversations', s.historyTitle);
     check('切 English：翻页动态 title（Next blank page）', s.nextTitle==='Next blank page'||s.nextTitle==='Next page', s.nextTitle);
     check('切 English：html lang=en-US', s.lang==='en-US', s.lang);
@@ -45,13 +45,13 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     /* 刷新后保持（偏好持久化） */
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await page.waitForTimeout(600);
     s=await ui();
-    check('刷新后保持 English', s.lang==='en-US'&&s.history==='Provenance', s);
+    check('刷新后保持 English', s.lang==='en-US'&&s.history==='Provenance · Edits and conversations', s);
     /* 切回中文 */
     await page.evaluate(()=>{document.querySelector('#settingsBtn')?.click();});
     await page.waitForTimeout(300);
     await page.click('#localeZhBtn');await page.waitForTimeout(600);
     s=await ui();
-    check('切回中文：全部恢复', s.lang==='zh-CN'&&s.history==='来路'&&s.nextTitle.includes('下一'), s);
+    check('切回中文：全部恢复', s.lang==='zh-CN'&&s.history==='来路 · 修改与对话'&&s.nextTitle.includes('下一'), s);
     console.log(failed?('FAILED: '+failed):'PASS i18n: locale switch, static/dynamic strings, persistence, round-trip');
     if(errors.length)console.log('pageerror:',errors.join(' | '));
     if(failed||errors.length)process.exitCode=1;

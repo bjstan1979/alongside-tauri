@@ -249,6 +249,8 @@ async function until(fn){
     assert.match(await page.locator('.chat-turn-meta').nth(1).innerText(),/已停止/);
     assert.match(await page.locator('.chat-turn-meta').nth(2).innerText(),/操作失败/);
     assert.ok(await page.locator('.chat-turn').nth(2).evaluate(n=>n.open),'error history stays open');
+    assert.equal(await page.locator('.chat-history-search').count(),0,'搜索按需挂载，不占日常对话空间');
+    await page.locator('#chatSearchToggle').click();
     const search=page.getByRole('searchbox',{name:'搜索已加载的对话'});
     assert.equal(await page.evaluate(()=>document.querySelector('.b-head').nextElementSibling?.classList.contains('chat-history-search')),true,'搜索栏紧贴顶栏并独立于消息滚动区');
     const bodiesBefore=await page.locator('.chat-markdown').evaluateAll(nodes=>nodes.map(n=>n.innerHTML));
@@ -271,7 +273,9 @@ async function until(fn){
     assert.match(await page.locator('.chat-search-results').innerText(),/匹配轮次 0 \/ 6/);
     assert.ok(await page.locator('.chat-turn').last().evaluate(n=>n.open),'current turn stays exposed without a search match');
     await search.press('Escape');
-    assert.equal(await search.inputValue(),'');
+    assert.equal(await page.locator('.chat-history-search input').inputValue(),'');
+    assert.equal(await page.locator('.chat-history-search').isVisible(),false,'Escape收起搜索');
+    assert.equal(await page.locator('#chatSearchToggle').evaluate(n=>n===document.activeElement),true,'关闭搜索还焦点');
     assert.deepEqual(await page.locator('.chat-markdown').evaluateAll(nodes=>nodes.map(n=>n.innerHTML)),bodiesBefore,'search never rewrites original body nodes');
     assert.equal(await page.locator('.chat-turn').first().evaluate(n=>n.open),false,'clearing search restores default folding');
     await page.locator('.chat-turn-title').first().click();
@@ -303,6 +307,7 @@ async function until(fn){
       {id:9005,role:'assistant',text:'恢复的失败信息',turn_id:'loaded-error',meta:JSON.stringify({kind:'response',ok:false})}
     ]}}));
     await page.evaluate(async()=>{clearBubbleThread('');await restoreHistory({replace:true});});
+    await page.locator('#chatSearchToggle').click();
     await page.getByRole('searchbox',{name:'搜索已加载的对话'}).fill('full-hidden-tool-result-needle');
     assert.equal(await page.locator('.chat-search-match').count(),1,'non-rendered loaded tool results searchable');
     assert.match(await page.locator('.chat-turn-meta').first().innerText(),/操作完成/,'loaded factual tool status');

@@ -54,6 +54,9 @@ function switchView(next){
   if(next==='commands')loadCommandLibrary();
   $('#inboxTab').setAttribute('aria-pressed',String(next==='inbox'));
   if(next==='inbox')loadInbox();
+  const extra=['skills','commands','inbox'].includes(next);
+  $('#companionTools').open=extra;
+  $('#companionTools > summary').textContent=extra?tr({skills:'技能库',commands:'命令工具',inbox:'收件箱'}[next]):tr('更多工具');
   $('#materialsTab').setAttribute('aria-pressed',String(next==='materials'));
   $('#tasksTab').setAttribute('aria-pressed',String(['tasks','form','run'].includes(next)));
 }
@@ -71,7 +74,7 @@ function renderMaterials(){
   const materialRow=(r,result)=>{const run=runOf(r),row=el('div','material-row');const item=button('',()=>openReference(r.id),'material-item');
     item.append(el('span','material-icon',result?'▤':r.kind==='image'?'▧':r.kind==='webpage'?'↗':'≡'),el('span','material-title',r.title));
     const when=finishOf(r);if(when)item.append(el('small','materials-help',date(when)));
-    if(result&&!seenOf(r))item.append(el('span','material-unread',tr('未读')));
+    // Results remain in chronological history without unread obligations.
     const actions=el('div','material-row-actions');
     const selected=isReferencePending(r.id);
     const attach=button(selected?tr('取消引用'):tr('引用'),()=>toggleReferencePending(r.id),'material-select');
@@ -161,10 +164,9 @@ function renderTasks(){
   const archived=tasks.filter(t=>t.archived);
   if(archived.length){const d=el('details','task-history');d.append(el('summary','',archived.length+' 个已归档任务'));for(const t of archived){const row=el('div','task-actions');row.append(el('span','',t.title),button(tr('恢复'),async()=>{await request('/archive',{id:t.id,archived:false});await refresh();}));const last=runs.find(r=>r.task_id===t.id);if(last)row.append(button(tr('记录'),()=>showRun(last.id)));d.append(row);}box.append(d);}
   if(!tasks.length)box.append(el('p','materials-empty',tr('留下一件想做的事：查资料、读一章书，或准备一份报告。你继续写，成果稍后在这里等你。')));
-  const unread=runs.filter(r=>r.status==='completed'&&!r.seen).length;
-  $('#taskUnread').textContent=unread?String(unread):'';
-  $('#referencesBtn').classList.toggle('has-task-results',unread>0);
-  $('#referencesBtn').title=unread?'资料与任务 · '+unread+' 份新成果':tr('这本书架的资料与任务');
+  $('#taskUnread').textContent='';
+  $('#referencesBtn').classList.remove('has-task-results');
+  $('#referencesBtn').title=tr('这本书架的资料与任务');
   $('#agreementTaskCount').textContent=tasks.filter(t=>!t.archived).length+' 个任务 →';
   renderFermentSection(box);
 }
@@ -431,6 +433,6 @@ export function bindMaterials(){
   grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
   grip.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const w=width($('#materialsPanel').offsetWidth+(e.key==='ArrowLeft'?30:-30));persistPreference('materialsWidth',w);}});
   window.addEventListener('resize',()=>{width(parseFloat(document.documentElement.style.getPropertyValue('--materials-width')));});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&visible()&&!document.querySelector('dialog[open]'))setOpen(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&visible()&&!document.querySelector('dialog[open]')&&!$('#settings').classList.contains('open')){e.preventDefault();setOpen(false);}});
   setInterval(()=>{scopeChanged();if(document.visibilityState!=='hidden')refresh().catch(()=>{});},3000);
 }

@@ -84,6 +84,7 @@ const assert=require('node:assert/strict');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no mobile horizontal overflow');
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-materials')));
     await page.locator('#materialsPanel').waitFor({state:'visible'});
+    await page.locator('#companionTools > summary').click();
     await page.locator('#skillsTab').click({trial:true});
     check(await page.locator('#bubble').isHidden(),'mobile full-screen supplement reclaims the viewport');
     if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();

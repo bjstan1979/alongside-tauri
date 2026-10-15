@@ -83,10 +83,18 @@ const handle = $("#dragHandle");
 let dragging = false, dx = 0, dy = 0;
 
 function clamp(x, y, w, h){
+  const topInset=innerWidth<=900 ? Math.min(innerHeight-h-8, parseFloat(getComputedStyle(document.body).getPropertyValue('--toolbar-height'))||0)+8 : 8;
   return {
     x: Math.max(8, Math.min(x, innerWidth - w - 8)),
-    y: Math.max(8, Math.min(y, innerHeight - h - 8)),
+    y: Math.max(topInset, Math.min(y, innerHeight - h - 8)),
   };
+}
+function keepBubbleInViewport(){
+  if(state.collapsed||bubble.style.display==='none')return;
+  const p=clamp(bubble.offsetLeft,bubble.offsetTop,bubble.offsetWidth,bubble.offsetHeight);
+  bubble.style.left=p.x+'px';bubble.style.top=p.y+'px';
+  orb.style.left=(p.x+bubble.offsetWidth-66)+'px';orb.style.top=p.y+'px';
+  relayoutPaper();
 }
 
 /* ---------- 展开 / 收起 ---------- */
@@ -96,10 +104,11 @@ function placeBubbleDefault(){
   const w = Math.max(minW, Math.min(pos.w || 340, innerWidth - 16));
   const minH = Math.min(280, innerHeight - 16);
   const h = Math.max(minH, Math.min(pos.h || 420, innerHeight - 16));
+  const responsive = innerWidth <= 900;
   bubble.style.width = w + "px";
-  bubble.style.height = h + "px";
+  bubble.style.height = responsive ? "" : h + "px";
   bubble.style.setProperty("--bs", Math.min(w/340, 1.9).toFixed(3));
-  if(pos.h) bubble.style.maxHeight = "none";
+  bubble.style.maxHeight = responsive ? "" : (pos.h ? "none" : "");
   const x = pos.x != null ? pos.x : Math.max(24, innerWidth - w - 48);
   const y = pos.y != null ? pos.y : 88;
   const p = clamp(x, y, w, h);
@@ -287,6 +296,7 @@ export function bindBubble(){
   // placeholder 赋值时自动触发（用属性代理太重，改为在所有赋值点后调用 fitPlaceholderHeight）
   window.addEventListener("resize",()=>{
     fitPlaceholderHeight();
+    keepBubbleInViewport();
     if(!$('#materialsPanel')?.hidden)avoidMaterials(true,false);
   });
 

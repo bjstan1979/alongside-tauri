@@ -74,7 +74,7 @@
     <button type="button" id="logBtn"><i class="ph ph-terminal-window" aria-hidden="true"></i><span data-i18n="运行日志">运行日志</span></button>
   </section>
   </div></details>
-  <button class="icon-btn" id="settingsBtn" title="设置" data-i18n-title="设置"><i class="ph ph-gear-six"></i></button>
+  <button class="icon-btn" id="settingsBtn" aria-label="设置" aria-controls="settings" aria-expanded="false" title="设置" data-i18n-title="设置"><i class="ph ph-gear-six"></i></button>
 </header>
 
 <dialog id="revisionDialog" aria-labelledby="revisionHeading">
@@ -92,8 +92,8 @@
 
 <aside id="materialsPanel" class="materials-panel" aria-label="资料与任务" data-i18n-aria="资料与任务" hidden>
   <div id="materialsResize" class="materials-resize" role="separator" tabindex="0" aria-label="调整资料侧栏宽度" data-i18n-aria="调整资料侧栏宽度"></div>
-  <header class="materials-head"><h2 data-i18n="资料、任务与工具">资料、任务与工具</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" data-i18n-title="收起侧栏" aria-label="收起资料与任务" data-i18n-aria="收起资料与任务">›</button></header>
-    <nav class="materials-tabs" aria-label="侧栏内容" data-i18n-aria="侧栏内容"><button id="materialsTab" aria-pressed="true" data-i18n="资料库">资料库</button><button id="tasksTab" aria-pressed="false"><span data-i18n="任务">任务</span> <span id="taskUnread"></span></button><button id="skillsTab" aria-pressed="false" data-i18n="技能库">技能库</button><button id="commandsTab" aria-pressed="false" data-i18n="命令工具">命令工具</button><button id="inboxTab" aria-pressed="false" data-i18n="收件箱">收件箱</button></nav>
+  <header class="materials-head"><h2 data-i18n="资料与任务">资料与任务</h2><button id="materialsClose" class="icon-btn" title="收起侧栏" data-i18n-title="收起侧栏" aria-label="收起资料与任务" data-i18n-aria="收起资料与任务">›</button></header>
+    <nav class="materials-tabs" aria-label="侧栏内容" data-i18n-aria="侧栏内容"><button id="materialsTab" aria-pressed="true" data-i18n="资料库">资料库</button><button id="tasksTab" aria-pressed="false"><span data-i18n="任务">任务</span> <span id="taskUnread"></span></button><details id="companionTools" class="companion-tools"><summary>更多工具</summary><div><button id="inboxTab" aria-pressed="false" data-i18n="收件箱">收件箱</button><button id="skillsTab" aria-pressed="false" data-i18n="技能库">技能库</button><button id="commandsTab" aria-pressed="false" data-i18n="命令工具">命令工具</button></div></details></nav>
   <p id="materialsStatus" class="materials-status" role="status"></p>
   <section id="materialsListView" class="materials-view"><div class="materials-actions"><input id="materialsFilter" aria-label="搜索资料" data-i18n-aria="搜索资料" placeholder="搜索资料与成果…" data-i18n-placeholder="搜索资料与成果…"><button id="materialsRefresh" title="刷新资料列表" data-i18n-title="刷新资料列表" aria-label="刷新资料列表" data-i18n-aria="刷新资料列表"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i></button><button id="materialsUpload" title="上传图片、MD、EPUB、PDF、ZIP" data-i18n-title="上传图片、MD、EPUB、PDF、ZIP" aria-label="上传参考资料" data-i18n-aria="上传参考资料">＋</button></div><div id="materialsList"></div></section>
   <section id="commandsListView" class="materials-view" hidden><div id="commandsBody" aria-live="polite"></div></section>
@@ -101,18 +101,25 @@
   <section id="skillsListView" class="materials-view" hidden><div id="skillsBody" aria-live="polite"></div></section>
   <section id="tasksListView" class="materials-view" hidden><div class="materials-actions"><span data-i18n="这篇的预先安排">这篇的预先安排</span><button id="taskNew" data-i18n="＋ 添加任务">＋ 添加任务</button></div><label class="task-check"><input id="taskAllowAIWake" type="checkbox"><span data-i18n="允许陪伴者为本篇安排唤醒">允许陪伴者为本篇安排唤醒</span></label><p class="materials-help" data-i18n="默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。">默认关闭。开启后，AI可安排定时回应或完成后唤醒；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。</p><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>
-    <h3 id="taskFormTitle">预先安排的任务</h3><p id="taskParent" class="materials-help" hidden></p><label><span data-i18n="任务名称">任务名称</span><input name="title" maxlength="120" required placeholder="例如：整理红学研究资料" data-i18n-placeholder="例如：整理红学研究资料"></label>
+    <h3 id="taskFormTitle">预先安排的任务</h3>
+    <div id="taskPrerequisite" class="task-prerequisite" role="status"><p id="taskPrerequisiteText"></p><div class="task-actions"><button type="button" id="taskConnectModel" hidden>连接 Google 模型</button><button type="button" id="taskRetryModels" hidden>重新读取模型</button></div></div>
+    <p id="taskParent" class="materials-help" hidden></p><label><span data-i18n="任务名称">任务名称</span><input name="title" maxlength="120" required placeholder="例如：整理红学研究资料" data-i18n-placeholder="例如：整理红学研究资料"></label>
     <label><span data-i18n="要做什么">要做什么</span><textarea name="instruction" maxlength="6000" rows="5" required placeholder="说明问题、希望得到的成果和范围。" data-i18n-placeholder="说明问题、希望得到的成果和范围。"></textarea></label>
+    <details class="task-options"><summary>执行与资料权限</summary>
     <label><span data-i18n="由谁执行">由谁执行</span><select name="execution_mode"><option value="background" data-i18n="独立后台执行者 · 成果留在资料库">独立后台执行者 · 成果留在资料库</option><option value="wake" data-i18n="唤醒本篇陪伴者 · 延续原讨论">唤醒本篇陪伴者 · 延续原讨论</option></select></label>
     <label class="task-check" id="taskNotifyLabel"><input type="checkbox" name="notify"><span data-i18n="后台完成后，唤醒本篇陪伴者回应">后台完成后，唤醒本篇陪伴者回应</span></label>
     <fieldset><legend id="taskReferencesLegend" data-i18n="允许使用的资料（最多8份）">允许使用的资料（最多8份）</legend><div id="taskReferences"></div></fieldset>
     <label class="task-check"><input type="checkbox" name="web" checked><span data-i18n="允许搜索和读取公开网页">允许搜索和读取公开网页</span></label>
-    <label><span data-i18n="Google 模型">Google 模型</span><select name="model" required></select></label><label><span data-i18n="思考等级">思考等级</span><select name="effort"><option value="" data-i18n="模型默认">模型默认</option><option value="low" data-i18n="低">低</option><option value="medium" data-i18n="中">中</option><option value="high" data-i18n="高">高</option></select></label>
+    <label><span data-i18n="思考等级">思考等级</span><select name="effort"><option value="" data-i18n="模型默认">模型默认</option><option value="low" data-i18n="低">低</option><option value="medium" data-i18n="中">中</option><option value="high" data-i18n="高">高</option></select></label>
+    </details>
+    <label><span data-i18n="Google 模型">Google 模型</span><select name="model" required></select></label>
     <label><span data-i18n="执行方式">执行方式</span><select name="when"><option value="draft" data-i18n="先保存，稍后执行">先保存，稍后执行</option><option value="now" data-i18n="立即执行">立即执行</option><option value="schedule" data-i18n="指定时间（单次）">指定时间（单次）</option><option value="daily" data-i18n="每天">每天</option><option value="weekly" data-i18n="每周">每周</option></select></label><label id="taskTimeLabel" hidden><span data-i18n="执行时间（本机时区）">执行时间（本机时区）</span><input type="datetime-local" name="due"></label>
     <div id="taskRecurrence" hidden><label id="taskWeekday" hidden><span data-i18n="星期">星期</span><select name="weekday"><option value="1" data-i18n="星期一">星期一</option><option value="2" data-i18n="星期二">星期二</option><option value="3" data-i18n="星期三">星期三</option><option value="4" data-i18n="星期四">星期四</option><option value="5" data-i18n="星期五">星期五</option><option value="6" data-i18n="星期六">星期六</option><option value="0" data-i18n="星期日">星期日</option></select></label><label><span data-i18n="时间">时间</span><input type="time" name="time" value="09:00"></label><label><span data-i18n="时区">时区</span><input name="timezone" placeholder="Asia/Shanghai" maxlength="80"></label><p class="materials-help" data-i18n="每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。">每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。</p></div>
-    <label><span data-i18n="错过执行时间">错过执行时间</span><select name="missed"><option value="skip" data-i18n="跳过，保留记录">跳过，保留记录</option><option value="catch_up" data-i18n="恢复后只补执行一次">恢复后只补执行一次</option><option value="ask" data-i18n="等我确认后补执行">等我确认后补执行</option></select></label>
+    <label id="taskMissedLabel"><span data-i18n="错过执行时间">错过执行时间</span><select name="missed"><option value="skip" data-i18n="跳过，保留记录">跳过，保留记录</option><option value="catch_up" data-i18n="恢复后只补执行一次">恢复后只补执行一次</option><option value="ask" data-i18n="等我确认后补执行">等我确认后补执行</option></select></label>
     <details class="task-history"><summary data-i18n="执行预算">执行预算</summary><label><span data-i18n="累计执行时限（分钟）">累计执行时限（分钟）</span><input name="minutes" type="number" min="1" max="30" value="10" required></label><label><span data-i18n="模型请求上限（含重试）">模型请求上限（含重试）</span><input name="rounds" type="number" min="1" max="24" value="9" required></label><label><span data-i18n="工具调用上限">工具调用上限</span><input name="tools" type="number" min="1" max="64" value="16" required></label><label><span data-i18n="每次请求最多输出 token">每次请求最多输出 token</span><input name="tokens" type="number" min="512" max="16384" value="16384" required></label><p class="materials-help" data-i18n="这些是单次执行的停止条件，不是精确的费用预算；模型与搜索可能消耗额度。预算用完后可在运行详情里点「继续执行」重新获得完整预算。">这些是单次执行的停止条件，不是精确的费用预算；模型与搜索可能消耗额度。预算用完后可在运行详情里点「继续执行」重新获得完整预算。</p></details>
-    <p class="materials-help" data-i18n="后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，有值得留下的想法时写入本篇专属页，不改你的页、不替你翻页。每篇24小时最多6次唤醒；写作、输入、查看专属页或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。">后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，有值得留下的想法时写入本篇专属页，不改你的页、不替你翻页。每篇24小时最多6次唤醒；写作、输入、查看专属页或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。</p>
+    <details class="task-options"><summary>运行边界与注意事项</summary><p class="materials-help" data-i18n="后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，有值得留下的想法时写入本篇专属页，不改你的页、不替你翻页。每篇24小时最多6次唤醒；写作、输入、查看专属页或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。">后台执行者只读固定笔记与选定资料，不继承陪伴人格和聊天。唤醒延续原讨论，回应留在聊天，有值得留下的想法时写入本篇专属页，不改你的页、不替你翻页。每篇24小时最多6次唤醒；写作、输入、查看专属页或生成中会等候。关闭网页后仍可运行，但电脑与服务须保持运行。结果不确定的请求须确认；PDF／EPUB在任务中只读文字。</p>
+    </details>
+    <p id="taskPermissionSummary" class="task-permission-summary"></p>
     <div class="materials-actions"><button type="button" id="taskFormBack" data-i18n="返回任务">返回任务</button><button type="submit" id="taskSave" data-i18n="保存任务">保存任务</button></div>
   </form>
   <section id="taskRunView" class="materials-view" hidden></section>
@@ -184,7 +191,7 @@
     <span class="b-name" hidden></span>
     <span class="b-activity" id="bActivity" title="正在回应" data-i18n-title="正在回应" aria-label="正在回应" data-i18n-aria="正在回应" hidden></span>
     <span class="b-watch" id="bWatch">陪你写 · 正在加载笔记…</span>
-    <button class="b-min" id="refreshBtn" title="在新会话里重新阅读当前页" data-i18n-title="在新会话里重新阅读当前页" aria-label="在新会话里重新阅读当前页" data-i18n-aria="在新会话里重新阅读当前页"><i class="ph ph-arrows-clockwise"></i></button>
+    <button type="button" class="b-min" id="chatSearchToggle" aria-label="搜索对话" title="搜索对话" aria-expanded="false"><i class="ph ph-magnifying-glass" aria-hidden="true"></i></button><button class="b-min" id="refreshBtn" title="在新会话里重新阅读当前页" data-i18n-title="在新会话里重新阅读当前页" aria-label="在新会话里重新阅读当前页" data-i18n-aria="在新会话里重新阅读当前页"><i class="ph ph-arrows-clockwise"></i></button>
     <button class="b-min" id="minBtn" title="收起" data-i18n-title="收起"><i class="ph ph-caret-double-right"></i></button>
   </div>
   <div class="b-ref" id="bRef" role="group" aria-label="正在讨论的原文" data-i18n-aria="正在讨论的原文">
@@ -246,6 +253,7 @@
 </div>
 
 <div class="settings" id="settings" role="dialog" aria-label="设置" data-i18n-aria="设置" aria-modal="false">
+  <button type="button" id="settingsClose" class="icon-btn settings-close" aria-label="关闭设置" title="关闭设置"><i class="ph ph-x" aria-hidden="true"></i></button>
   <div class="settings-view open" id="settingsHome">
     <div class="settings-head"><h3 data-i18n="设置">设置</h3></div>
     <div class="settings-home">
@@ -281,11 +289,11 @@
     <label for="cfgProvider" data-i18n="接入方式">接入方式</label>
     <select id="cfgProvider"><option value="openai" data-i18n="API Key（OpenAI 兼容）">API Key（OpenAI 兼容）</option><option value="antigravity" data-i18n="Google Antigravity（OAuth）">Google Antigravity（OAuth）</option></select>
     <div id="apiKeySettings">
-    <label data-i18n="接口地址（OpenAI 兼容）">接口地址（OpenAI 兼容）</label>
+    <label for="cfgBase" data-i18n="接口地址（OpenAI 兼容）">接口地址（OpenAI 兼容）</label>
     <input id="cfgBase" placeholder="https://api.minimax.cn/v1">
-    <label>API Key</label>
+    <label for="cfgKey">API Key</label>
     <input id="cfgKey" type="password" placeholder="eyJ...或 sk-..." data-i18n-placeholder="eyJ...或 sk-...">
-    <label data-i18n="模型">模型</label>
+    <label for="cfgModel" data-i18n="模型">模型</label>
     <input id="cfgModel" placeholder="MiniMax-M3">
     <div class="hint" data-i18n="未配置时不会调用模型。模型配置保存在当前账号中，重新登录后自动恢复。">未配置时不会调用模型。模型配置保存在当前账号中，重新登录后自动恢复。</div>
     <div class="hint" data-i18n="生图固定使用 Google Gemini。可在上方切换到 Google Antigravity 完成授权，再切回此处保留当前聊天模型。">生图固定使用 Google Gemini。可在上方切换到 Google Antigravity 完成授权，再切回此处保留当前聊天模型。</div>

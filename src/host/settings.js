@@ -32,8 +32,34 @@ function toggleVoiceReadout(){
 
 /* ---------- 设置 ---------- */
 const settings = $("#settings");
+let settingsTrigger=null, settingsNavigation=0, modelFocusRequested=false;
+const settingsVisible=node=>!!node&&!node.closest('[hidden], [inert]')&&node.getClientRects().length>0&&getComputedStyle(node).visibility!=='hidden';
+function focusSettings(view=settings.querySelector('.settings-view.open'),{heading=false,model=false}={}){
+  if(!settings.classList.contains('open')||!view)return;
+  const title=view.querySelector('h1,h2,h3,[role="heading"]');
+  const controls=Array.from(view.querySelectorAll('button,input,select,textarea,a[href],[tabindex]'));
+  const control=controls.find(node=>!node.matches(':disabled')&&node.tabIndex>=0&&settingsVisible(node));
+  const target=model&&settingsVisible($('#cfgProvider'))&&!$('#cfgProvider').disabled?$('#cfgProvider'):heading&&settingsVisible(title)?title:control||title;
+  if(target&&settingsVisible(target)){
+    if(target===title&&!target.hasAttribute('tabindex'))target.tabIndex=-1;
+    target.focus();
+  }
+}
+function openSettings(trigger=document.activeElement){
+  settingsTrigger=trigger;
+  settings.classList.add('open');
+  $('#settingsBtn').setAttribute('aria-expanded','true');
+}
+function closeSettings({restoreFocus=true}={}){
+  const wasOpen=settings.classList.contains('open');
+  ++settingsNavigation;
+  settings.classList.remove('open');
+  $('#settingsBtn').setAttribute('aria-expanded','false');
+  if(wasOpen&&restoreFocus&&settingsTrigger?.isConnected)settingsTrigger.focus();
+}
 
 function showSettingsView(name,{preserveDraft=false}={}){
+  ++settingsNavigation;
   settings.querySelectorAll(".settings-view").forEach(v => v.classList.remove("open"));
   const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === 'memoryHistory' ? $('#settingsMemoryHistory') : name === "theme" ? $("#settingsTheme") : name === "persona" ? $("#settingsPersona") : $("#settingsHome");
   view.classList.add("open");
@@ -43,6 +69,7 @@ function showSettingsView(name,{preserveDraft=false}={}){
   if(name === "theme") syncThemeUI();
   if(name === "persona") readPersonaForm();
   if(name === "home") syncReviewToggle();
+  focusSettings(view,{heading:true});
 }
 
 const emptyMemoryPlaceholder='还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。';
@@ -94,7 +121,7 @@ async function appendMemoryDraft({entry,marker,summary}){
     throw new Error('记忆草稿内容无效。');
   const noteUid=state.noteUid,token=bridgeToken();
   settingsDownIn=true;   // This materials-panel click intentionally opens settings.
-  settings.classList.add('open');
+  openSettings();
   showSettingsView('memory');
   const loaded=await loadMemory();
   if(!loaded)throw new Error('长期记忆读取失败，请重试。');
@@ -475,17 +502,43 @@ export function bindSettings(){
   const summaryChanged=()=>{syncCompressionForm();syncProviderForm();};
   $("#cfgSummaryMode").addEventListener("change",summaryChanged);
   $("#cfgSummaryProvider").addEventListener("change",summaryChanged);
+  $('#settingsBtn').setAttribute('aria-expanded',String(settings.classList.contains('open')));
+  $('#settingsClose')?.addEventListener('click',()=>closeSettings());
+  const closeSettingsOnEscape=e=>{
+    if(e.key==='Escape'&&settings.classList.contains('open')){
+      e.preventDefault();e.stopPropagation();closeSettings();
+    }
+  };
+  settings.addEventListener('keydown',closeSettingsOnEscape);
+  document.addEventListener('keydown',closeSettingsOnEscape, true);
+  let taskModelRequested=false;
+  document.addEventListener('alongside:open-model-settings',()=>{
+    taskModelRequested=true;
+    settingsDownIn=true; // The originating task-button click may still bubble to document.
+    openSettings(document.activeElement);
+    showSettingsView('home');
+    focusSettings();
+    // Reuse the same refresh/population path; leave the task form and its draft intact.
+    modelFocusRequested=true;
+    try{settings.querySelector('[data-settings-view="model"]')?.click();}
+    finally{modelFocusRequested=false;}
+  });
   $("#settingsBtn").addEventListener("click", e=>{
     e.stopPropagation();
     const opening = !settings.classList.contains("open");
-    if(opening){ showSettingsView("home"); settings.classList.add("open"); }
-    else settings.classList.remove("open");
+    if(opening){ openSettings(e.currentTarget); showSettingsView("home"); focusSettings(); }
+    else closeSettings();
   });
   settings.querySelectorAll("[data-settings-view]").forEach(btn => btn.addEventListener("click", async ()=>{
     const name = btn.dataset.settingsView;
+    const focusModel=modelFocusRequested,taskModel=taskModelRequested;
+    modelFocusRequested=false;taskModelRequested=false;
+    const navigation=++settingsNavigation;
     if(name === "model"){
       if($("#cfgSave").disabled)return;
       try{await loadModelConfig({refresh:true});}catch(e){showToast(e.message);return;}
+      // Closing or navigating elsewhere while loading must not steal focus back.
+      if(navigation!==settingsNavigation||!settings.classList.contains('open'))return;
       const c = cfg();
       $("#cfgBase").value = c.base || "";
       $("#cfgKey").value = c.key || "";
@@ -503,13 +556,15 @@ export function bindSettings(){
       $('#cfgSummaryGoogleModel').replaceChildren(new Option(t('读取模型列表后选择'),''));
       $('#cfgSummaryGoogleModel').dataset.preferred=compression.provider==='antigravity'?compression.model||'':'';
       syncCompressionForm();
+      if(taskModel)$('#cfgProvider').value='antigravity';
       syncProviderForm();
     }
     showSettingsView(name);
+    if(focusModel)focusSettings(undefined,{model:true});
   }));
   settings.addEventListener("click", e=> e.stopPropagation());
   document.addEventListener("mousedown", e => { settingsDownIn = settings.contains(e.target)||!!e.target.closest?.('.ask-confirm-dialog'); }, true);
-  document.addEventListener("click", ()=> { if(!settingsDownIn) settings.classList.remove("open"); settingsDownIn = false; });
+  document.addEventListener("click", ()=> { if(!settingsDownIn) closeSettings({restoreFocus:false}); settingsDownIn = false; });
   $("#cfgSave").addEventListener("click", async ()=>{
     if($("#cfgSave").disabled)return;
     const previous=cfg(), provider=$("#cfgProvider").value, google=provider==="antigravity";

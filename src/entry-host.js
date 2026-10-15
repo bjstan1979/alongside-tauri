@@ -1,3 +1,4 @@
+import {bindWorkspaceUI} from './host/workspace-ui.js';
 import {bindTurnControls} from './host/turn-controls.js';
 // Classic IIFE output keeps both HTTP and file:// startup supported.
 import './host/styles.css';
@@ -35,10 +36,12 @@ import {bindAdmin} from './host/admin.js';
 import './host/admin.css';
 import './host/note-pages.css';
 import './host/riso.css';
+import './host/workspace-ui.css';
 import {bindNotePages} from './host/note-pages.js';
 import {bindTaskSession} from './host/task-session.js';
 
 // Bind after every module is initialized; only then restore the session/editor.
+bindWorkspaceUI();
 bindLogging();
 registerLocaleProvider(() => preference('locale'));   // i18n 保持叶子：locale 由入口注入
 bindI18n();   // 尽早应用静态文案（偏好加载完成时会再刷新一次）

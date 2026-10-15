@@ -327,9 +327,16 @@ function renderShelf(){
       remove.textContent=t('确认删除');
       noteDeleteTimer=setTimeout(clearNoteDeleteArm,3000);
     });
+    const menu=el('details','book-note-menu');
+    const summary=el('summary','book-note-menu-summary',t('笔记操作'));
+    summary.setAttribute('aria-label',t('笔记操作')+'《'+(note.title||t('未命名笔记'))+'》');
     const actions=el('div','book-note-actions');
     actions.append(move,remove);
-    item.append(open,icons,actions);
+    menu.append(summary,icons,actions);
+    menu.addEventListener('toggle',()=>{
+      if(!menu.open&&noteDeleteArm===remove)clearNoteDeleteArm();
+    });
+    item.append(open,menu);
     return item;
   }));
   if(!visible.length)grid.append(el('div','bookshelf-empty',noteFilter.trim()?t('没有匹配笔记'):t('这个书架还没有笔记')));
@@ -429,6 +436,16 @@ export function bindBookshelf(){
   $('#bookshelfSessionsClose').addEventListener('click',()=>setSessionPanel(false).catch(e=>showToast(e.message||String(e))));
   document.addEventListener('click',e=>{
     if(!document.body.classList.contains('bookshelf-open'))return;
+    // Native selects and confirmation dialogs must finish their own interaction.
+    if(!document.querySelector('dialog[open]')){
+      for(const menu of document.querySelectorAll('.book-note-menu[open]')){
+        if(menu.contains(e.target))continue;
+        const restoreFocus=menu.contains(document.activeElement);
+        menu.open=false;
+        clearNoteDeleteArm();
+        if(restoreFocus)menu.querySelector('summary').focus({preventScroll:true});
+      }
+    }
     if(e.target.closest('#orb'))document.body.classList.add('bookshelf-chat-open');
     if(e.target.closest('#minBtn'))document.body.classList.remove('bookshelf-chat-open');
   });
@@ -437,7 +454,16 @@ export function bindBookshelf(){
     setBookshelfVisible(location.hash==='#bookshelf',true);
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!$('#bookshelfView').hidden&&!document.querySelector('.ask-confirm-dialog[open]')){
+    if(e.key==='Escape'&&!$('#bookshelfView').hidden&&!document.querySelector('dialog[open]')){
+      const menus=[...document.querySelectorAll('.book-note-menu[open]')];
+      if(menus.length){
+        e.preventDefault();
+        const active=menus.find(menu=>menu.contains(document.activeElement))||menus[0];
+        for(const menu of menus)menu.open=false;
+        clearNoteDeleteArm();
+        active.querySelector('summary').focus({preventScroll:true});
+        return;
+      }
       e.preventDefault();
       setBookshelfVisible(false);
     }

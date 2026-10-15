@@ -5,7 +5,7 @@
 .note-page-nav button:disabled{opacity:.35;cursor:default}
 .note-page-nav button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:1200px){.page{padding-right:64px}}   /* 给页导航预留右侧空白条，窄窗不压正文 */
-@media(max-width:900px){.page{padding-left:48px;padding-right:64px}}
+@media(max-width:900px){.page{padding-left:24px;padding-right:52px}}
 @media print{.note-page-nav{display:none!important}}
 /* 顶栏 go-to 页跳转（跟在删除当前页按钮右侧），胶囊风格与 font-ctl 一致 */
 .page-jump{max-width:11em;height:30px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:12.5px var(--font);padding:0 8px;cursor:pointer}

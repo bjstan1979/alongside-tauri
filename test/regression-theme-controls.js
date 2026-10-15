@@ -23,7 +23,9 @@ const root=path.resolve(__dirname,'..');
     await page.addInitScript(t=>localStorage.setItem('alongside_bridge_token',t),token);
     await page.addInitScript(()=>{window.__ALONGSIDE_TEST_HOOK__=b=>Object.defineProperties(window,Object.getOwnPropertyDescriptors(b));});
     await page.goto(base+'/alongside-notes.html',{waitUntil:'domcontentloaded'});
-    await page.locator('#tailBtn').click();   // 尾部面板默认收起，开启后再测
+    await page.locator('.writing-options > summary').click();
+    await page.locator('#tailBtn').click();   // Secondary page controls live in writing tools.
+    await page.locator('.writing-options > summary').click();
     await page.waitForFunction(()=>window.pmView&&window.__alongsideBN?.ready(),null,{timeout:20000});
     await page.evaluate(async()=>{await setEditorHTML('<h1>夜读控件审计</h1><p>正文</p>');await toolSaveNote(null,true);});
     const shelf=(await api('bookshelves',{title:'第二书架'})).bookshelf;
@@ -35,7 +37,9 @@ const root=path.resolve(__dirname,'..');
     const nativeOptions=await page.evaluate(()=>[...document.querySelectorAll('select option')].map(e=>getComputedStyle(e).backgroundColor));
     assert.ok(nativeOptions.length);assert.ok(nativeOptions.every(x=>x==='rgb(34, 37, 41)'),JSON.stringify([...new Set(nativeOptions)]));
 
-    await page.locator('#bookshelfBtn').click();await page.locator('.book-card .book-move-select').waitFor();
+    await page.locator('#bookshelfBtn').click();
+    await page.locator('.book-note-menu > summary').first().click();
+    await page.locator('.book-card .book-move-select').first().waitFor();
     const shelves=await page.evaluate(()=>[...document.querySelectorAll('#bookshelfSelect,.book-move-select')].map(e=>({scheme:getComputedStyle(e).colorScheme,option:getComputedStyle(e.querySelector('option')).backgroundColor})));
     assert.ok(shelves.length>=2);assert.ok(shelves.every(x=>x.scheme==='dark'&&x.option==='rgb(34, 37, 41)'),JSON.stringify(shelves));
     await page.screenshot({path:path.join(tmp,'bookshelf-night.png'),fullPage:true});await page.locator('#bookshelfBack').click();
@@ -44,6 +48,7 @@ const root=path.resolve(__dirname,'..');
     const setting=await page.locator('#cfgProvider').evaluate(e=>({scheme:getComputedStyle(e).colorScheme,background:getComputedStyle(e).backgroundColor,option:getComputedStyle(e.querySelector('option')).backgroundColor}));
   assert.deepEqual(setting,{scheme:'dark',background:'rgb(23, 24, 27)',option:'rgb(34, 37, 41)'});await page.locator('#settingsBtn').click();
 
+    await page.locator('.document-actions > summary').click();
     await page.locator('#historyBtn').click();await page.locator('#revisionDialog').waitFor();
     assert.deepEqual(await page.locator('#revisionDialog').evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,scheme:getComputedStyle(e).colorScheme})),{background:'rgb(34, 37, 41)',color:'rgb(236, 234, 228)',scheme:'dark'});
     await page.locator('#revisionClose').click();

@@ -18,7 +18,7 @@
 }
 
 body[data-theme="paper"]{
-  --bg:#f0e6da; --paper:#fbf6ed; --ink:#2d2620; --ink-2:#5b5248; --ink-3:#726659;
+  --bg:#f0e6da; --paper:#f9f2e7; --ink:#2d2620; --ink-2:#5b5248; --ink-3:#726659;
   --line:#e0d2c1; --accent:#b34831; --accent-soft:#f5e3d9; --accent-line:#e1b8a6;
 }
 body[data-theme="sepia"]{
