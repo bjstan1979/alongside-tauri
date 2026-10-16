@@ -6,9 +6,17 @@ import { compressionConfig, cfg, modelEndpoint, modelHeaders, modelMessages, mod
 import { state, workspaceScope } from './state.js';
 const {compact,wireMessages,MEMORY_RULE,SUMMARY_TOKENS,readSummaryResponse}=context;
 const pendingExclusions=new Map();
+const SUMMARY_RESPONSE_TIMEOUT_MS=180000;
+function summarySignal(signal){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(new Error('compression timeout')),SUMMARY_RESPONSE_TIMEOUT_MS);
+  const combined=signal&&typeof AbortSignal.any==='function'
+    ?AbortSignal.any([signal,controller.signal]):controller.signal;
+  return {signal:combined,clear:()=>clearTimeout(timer),expired:()=>controller.signal.aborted&&!signal?.aborted};
+}
 async function contextJSON(path,options={}){
   const r=await apiFetch('/api/context'+path,options),data=await r.json();
-  if(!r.ok)throw new Error(data.error||'读取讨论记忆失败。');return data;
+  if(!r.ok)throw Object.assign(new Error(data.error||'读取讨论记忆失败。'),{status:r.status});return data;
 }
 function contextClient(c,identity,session,signal){
   const scope={note_uid:identity.noteUid,session};
@@ -31,19 +39,29 @@ function contextClient(c,identity,session,signal){
     archive:async (messages,options={})=>(await post('/archive',{messages,...options})).id,
     onSummaryError:details=>dlogErr('context-summary',JSON.stringify({...details,...(summaryModel?{model:summaryModel.model,provider:summaryModel.provider}:{} )})),
     summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
-      await verify();const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal,timeoutMs:180000,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
-      const data=await readSummaryResponse(res);await verify();return data;
+      await verify();const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};
+      /* apiFetch 的 timeout 只负责等响应头；压缩接口是 stream:false，服务端可能已经发出
+         headers 却永远不结束 JSON body。必须把同一个截止时间绑定到整个 fetch/body 生命周期，
+         否则 res.json() 会让“正在整理阅读记忆”永久占住生成状态。 */
+      const deadline=summarySignal(signal);
+      try{
+        const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
+        const data=await readSummaryResponse(res);await verify();return data;
+      }catch(error){
+        if(deadline.expired())throw Object.assign(new Error('compression timeout'),{code:'SUMMARY_TIMEOUT'});
+        throw error;
+      }finally{deadline.clear();}
     },
   };
 }
 async function flushExclusions(scope){
   const key=JSON.stringify(scope),turns=pendingExclusions.get(key);
   if(!turns)return;
-  /* 尽力而为：单条隔离失败（如轮次已不存在）不得阻塞 load()、更不能永久卡死本会话记忆读取。
-     失败条目留在队列，下轮 flush 再试；load 路径吞错只记日志。 */
+  /* 只清理明确的“轮次已不存在”输入错误；网络、认证和服务端失败必须
+     继续向上抛出，否则 UI 会声称已隔离而下一轮重新加载被拒内容。 */
   for(const turn_id of [...turns]){
     try{ await contextJSON('/exclude-turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...scope,turn_id})}); turns.delete(turn_id); }
-    catch(e){ dlogErr('context-exclude','隔离轮次 '+turn_id+' 未完成：'+(e?.message||e)); if(e?.status===404||e?.status===400)turns.delete(turn_id); }
+    catch(e){ dlogErr('context-exclude','隔离轮次 '+turn_id+' 未完成：'+(e?.message||e)); if(e?.status===404||e?.status===400)turns.delete(turn_id); else throw e; }
   }
   if(!turns.size)pendingExclusions.delete(key);
 }

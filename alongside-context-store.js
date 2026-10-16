@@ -160,14 +160,27 @@ function installContext({db,route,json,readBody,isBusy=()=>false}){
     return {epoch:maxEpoch(USER,scopeUid,session,shelfUid),version:view?.version||0,last_id:rows.at(-1)?.id||view?.last_id||0,history:rebuild?[]:history,messages:rows,rebuilt:rebuild};
   });
   reg('POST','/exclude-turn',async({USER,req})=>{
-    const b=await parseBody(readBody,req,4096);const scopeUid=scopeInfo(USER,b.note_uid,b.session).scopeUid;
+    const b=await parseBody(readBody,req,4096);const {scopeUid,shelfUid}=scopeInfo(USER,b.note_uid,b.session);
     if(typeof b.turn_id!=='string'||!b.turn_id||b.turn_id.length>200)bad('对话轮次无效。');
     if(!db.prepare("SELECT 1 FROM messages WHERE user=? AND session=? AND turn_id=? AND role='user'").get(USER,b.session,b.turn_id))bad('没有找到本轮用户消息。',404);
     db.exec('BEGIN IMMEDIATE');
     try{
       const added=db.prepare('INSERT OR IGNORE INTO context_excluded_turns VALUES(?,?,?,?,?)').run(USER,scopeUid,b.session,b.turn_id,Date.now());
       db.prepare('INSERT INTO context_turn_controls VALUES(?,?,?,?,0,1,0,?) ON CONFLICT(user,note_uid,session,turn_id) DO UPDATE SET blocked=1').run(USER,scopeUid,b.session,b.turn_id,Date.now());
-      if(added.changes)store.invalidate(USER,scopeUid,b.session);
+      if(added.changes){
+        /* A blocked turn is commonly the request appended after a successful
+           compaction.  It is already beyond the cached view watermark, so
+           invalidating that view would throw away the successful compaction
+           and make the next request compact the same history again.  Rebuild
+           only when the excluded turn has already been represented by the
+           cached view. */
+        const first=db.prepare('SELECT min(id) n FROM messages WHERE user=? AND session=? AND turn_id=?').get(USER,b.session,b.turn_id)?.n;
+        const view=shelfUid
+          ?db.prepare(`SELECT note_uid,last_id FROM context_views cv WHERE cv.user=? AND cv.session=? AND (${scopedFilter('cv',shelfUid)}) ORDER BY CASE WHEN cv.note_uid=? THEN 0 ELSE 1 END,cv.version DESC LIMIT 1`).get(USER,b.session,shelfUid,shelfUid,scopeUid)
+          :db.prepare('SELECT note_uid,last_id FROM context_views WHERE user=? AND note_uid=? AND session=?').get(USER,scopeUid,b.session);
+        if(!view||first<=view.last_id)store.invalidate(USER,scopeUid,b.session);
+        else db.prepare('UPDATE context_views SET version=version+1 WHERE user=? AND note_uid=? AND session=?').run(USER,view.note_uid,b.session);
+      }
       db.exec('COMMIT');return {ok:true};
     }catch(e){db.exec('ROLLBACK');throw e;}
   });

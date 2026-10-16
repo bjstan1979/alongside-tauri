@@ -82,10 +82,21 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     }
     finally{options.onContextStatus?.(false);}
   };
-  let history;
+  let history,activeTurnRemoved=false;
   if(options.historyOverride)history=options.historyOverride.slice();
   else{
     const snapshot=await client.load();client.ensure();
+    // The active request is appended below, after historical compaction. Keep
+    // its persisted rows beyond the saved watermark so a later safety block
+    // can exclude the turn without discarding the completed historical view.
+    if(!options.continuation&&blockedTurn){
+      const first=snapshot.messages.find(m=>m.turn_id===blockedTurn);
+      if(first){
+        activeTurnRemoved=true;
+        snapshot.messages=snapshot.messages.filter(m=>m.id<first.id);
+        snapshot.last_id=first.id-1;
+      }
+    }
     const loaded=[...snapshot.history,...await fetchHistory(8,options.session||state.session,snapshot)];
     for(const m of loaded)if(m.role==='assistant'&&typeof m.content==='string')m.content=historyProjection.cleanAssistantTimeMetadata(m.content);
     // Cached tool errors must not revive block indices from an earlier document epoch.
@@ -100,9 +111,9 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   requestCtrl.signal.throwIfAborted();
   if(!contextIdentity.current())
     throw new Error("workspace context changed before request; retry");
-  if(!options.continuation){
+  if(!options.continuation&&!activeTurnRemoved){
     const last = history[history.length - 1];
-    if(last?.role === "user" && (last.content === userText || last.content.startsWith(userText+'\n【'))) history.pop();
+    if(last?.role === "user" && typeof last.content==='string' && (last.content === userText || last.content.startsWith(userText+'\n【'))) history.pop();
   }
   const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText;
   const contextText=contextMsg+(options.attachments?.length?'\n【本轮附带资料】'+JSON.stringify(options.attachments):'')+(options.sourceQuote?'\n【选区来自参考资料，不是笔记正文】'+JSON.stringify(options.sourceQuote):'');
@@ -227,9 +238,14 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0, toolCalls = null, providerStreamError = null;
   const consumeSSELine = line => {
     line = line.trim();
-    if(!line.startsWith("data:")) { if(line) dlogErr("SSE", "非data行: " + line.slice(0, 120)); return; }
+    /* SSE 注释行（例如代理/模型的 : PROCESSING 心跳）不是错误，也不算模型进展。
+       不能让它们刷新流式空闲计时器，否则上游永远只发心跳时会无限卡住。 */
+    if(!line || line.startsWith(":") || !line.startsWith("data:")){
+      if(line && !line.startsWith(":")) dlogErr("SSE", "非data行: " + line.slice(0, 120));
+      return false;
+    }
     const p = line.slice(5).trim();
-    if(p === "[DONE]") return;
+    if(p === "[DONE]") return true;
     try{
       const j = JSON.parse(p);
       if(j.error){
@@ -254,9 +270,11 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       }
       const d = delta?.content;
       if(d){ sseChunks++; feed(d); }
-    }catch(e){ sseParseFails++; dlogErr("SSE", "chunk解析失败#" + sseParseFails + ": " + p.slice(0, 120)); }
+      return true;
+    }catch(e){ sseParseFails++; dlogErr("SSE", "chunk解析失败#" + sseParseFails + ": " + p.slice(0, 120)); return false; }
   };
   const idleMs = Math.max(Number(options.streamIdleMs) || 60000, 1000);
+  let lastMeaningfulAt = Date.now();
   try{
   while(true){
     let timer, packet;
@@ -282,9 +300,15 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     buf2 += dec.decode(value, {stream:true});
     let nl;
     while((nl = buf2.indexOf("\n")) >= 0){
-      consumeSSELine(buf2.slice(0, nl));
+      if(consumeSSELine(buf2.slice(0, nl))) lastMeaningfulAt = Date.now();
       if(providerStreamError){requestCtrl.abort();throw providerStreamError;}
       buf2 = buf2.slice(nl + 1);
+    }
+    if(Date.now() - lastMeaningfulAt >= idleMs){
+      const err = new Error("stream timeout");
+      try{ await reader.cancel(err.message); }catch(e){}
+      requestCtrl.abort(err);
+      throw err;
     }
   }
   }finally{

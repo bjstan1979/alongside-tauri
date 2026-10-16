@@ -89,7 +89,10 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
       onSummaryError:details=>console.error('[ferment] 记忆整理诊断',JSON.stringify(details)),
       /* 发酵是无人值守单次循环：没有「翻篇/分批」交互可用，首次遇到多年长会话时
          需要一次性把存量整理完（实测 2080 条全量需 13+ 次），否则永远卡在上限。 */
+      /* 发酵是无人值守后台循环：不赶用户等待时间，保持串行以免对压缩通道造成突发并发；
+         用户前台聊天仍用默认并发（见 alongside-context.js 的 SUMMARY_CONCURRENCY）。 */
       maxCalls:24,
+      concurrency:1,
       summarize:async(input,{maxTokens}={})=>{
         console.log('[ferment] 整理阅读记忆（条数/预算超限，先整理再发酵）');
         return await generate(c.user,{model:c.model,...(c.effort?{reasoning_effort:c.effort}:{}),

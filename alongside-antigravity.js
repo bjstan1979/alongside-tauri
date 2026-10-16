@@ -393,10 +393,12 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
     const emit=async delta=>{current(user,e);if(onChunk)await onChunk({choices:[{index:0,delta,finish_reason:null}]});};
     async function event(frame){
       const raw=frame.split(/\r?\n/).filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trimStart()).join('\n').trim();
-      if(!raw||raw==='[DONE]')return;
+      /* SSE 注释心跳（如 : PROCESSING）只保持连接，不代表模型有进展。 */
+      if(!raw)return false;
+      if(raw==='[DONE]')return true;
       let data;try{data=JSON.parse(raw);}catch{throw new ProviderError('Google 响应流格式无效。');}
       if(data.error||data.response?.error){if(isContentBlocked(data.error||data.response.error))throw contentBlocked();throw new ProviderError('Google 流式生成失败，请重试。');}
-      data=data.response||data;const c=data.candidates?.[0];if(data.promptFeedback?.blockReason){if(isContentBlocked(data.promptFeedback.blockReason))throw contentBlocked();throw new ProviderError('Google 拒绝了本次请求。');}if(!c)return;
+      data=data.response||data;const c=data.candidates?.[0];if(data.promptFeedback?.blockReason){if(isContentBlocked(data.promptFeedback.blockReason))throw contentBlocked();throw new ProviderError('Google 拒绝了本次请求。');}if(!c)return false;
       received=true;
       for(const part of c.content?.parts||[]){
         if(part.text&&part.thought){const text=part.text.slice(0,Math.max(0,64000-reasoning.length));reasoning+=text;if(text)await emit({reasoning_content:text});}
@@ -407,16 +409,19 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
         }
       }
       if(c.finishReason){if(isContentBlocked(c.finishReason))throw contentBlocked();if(!['STOP','MAX_TOKENS'].includes(c.finishReason))throw new ProviderError('Google 未能完成本次生成，请调整请求后重试。');finishReason=c.finishReason==='MAX_TOKENS'?'length':'stop';}
+      return true;
     }
     const reader=response.body.getReader(),decoder=new TextDecoder();
+    let lastMeaningfulAt=Date.now();
     try{
       for(;;){
         signal?.throwIfAborted();current(user,e);let timer;
         const packet=await Promise.race([reader.read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new ProviderError('Google 响应超时，请重试。')),60000);})]).finally(()=>clearTimeout(timer));
-        if(packet.done){buf+=decoder.decode();if(buf.trim())await event(buf);break;}
+        if(packet.done){buf+=decoder.decode();if(buf.trim()&&await event(buf))lastMeaningfulAt=Date.now();break;}
         total+=packet.value.length;if(total>16*1024*1024)throw new ProviderError('Google 响应超出大小限制。');
         buf+=decoder.decode(packet.value,{stream:true});let match;
-        while((match=/\r?\n\r?\n/.exec(buf))){const frame=buf.slice(0,match.index);buf=buf.slice(match.index+match[0].length);await event(frame);}
+        while((match=/\r?\n\r?\n/.exec(buf))){const frame=buf.slice(0,match.index);buf=buf.slice(match.index+match[0].length);if(await event(frame))lastMeaningfulAt=Date.now();}
+        if(Date.now()-lastMeaningfulAt>=60000)throw new ProviderError('Google 响应超时，请重试。',504);
       }
     }finally{await reader.cancel().catch(()=>{});}
     current(user,e);if(!received||!finishReason)throw new ProviderError('Google 响应提前结束，请重试。');

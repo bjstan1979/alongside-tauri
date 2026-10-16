@@ -43,7 +43,11 @@ const model = http.createServer((req, res) => {
   req.on("data", c => { raw += c; }); req.on("end", () => {
     try{ modelRequests.push(JSON.parse(raw || "{}")); }catch(e){}
     res.writeHead(200, { "Content-Type":"text/event-stream" });
-    if(req.url.includes("hang")) res.write('data: {"choices":[{"delta":{"content":"开"}}]}\n\n');
+    if(req.url.includes("heartbeat")){
+      res.write(': PROCESSING\n\n');
+      const timer=setInterval(()=>res.write(': PROCESSING\n\n'),100);
+      req.on('close',()=>clearInterval(timer));
+    }else if(req.url.includes("hang")) res.write('data: {"choices":[{"delta":{"content":"开"}}]}\n\n');
     else if(req.url.includes("stream429")) res.end('data: '+JSON.stringify({error:"fixture rate limited",status:429,retrySafe:true})+'\n\n');
     else if(req.url.includes("len")) res.end('data: {"choices":[{"delta":{"content":"<think>推理到一半"},"finish_reason":"length"}]}\n\n');
     else res.end('data: {"choices":[{"delta":{"content":"尾包"},"finish_reason":"stop"}]}');
@@ -822,22 +826,25 @@ const model = http.createServer((req, res) => {
 
   // 无末尾换行的 SSE 与半开流空闲超时；finish=length 必须报“截断”而不是“空回复”
   const stream = await page.evaluate(async modelPort => {
-    const set = route => saveModelConfig({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m"});
-    await set("eof"); const eof = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
-    await set("len"); const len = await callRealAPI("x", null, () => {}, { streamIdleMs:1000 });
-    await set("hang"); const started = Date.now(); let error = "";
-    try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000 }); }catch(e){ error = e.message; }
+    const set = route => saveModelConfig({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m",timeoutMs:3000});
+    await set("eof"); const eof = await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true });
+    await set("len"); const len = await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true });
+    await set("hang"); const started = Date.now(); let error = "", elapsed = 0;
+    try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true }); }catch(e){ error = e.message; elapsed = Date.now() - started; }
+    await set("heartbeat"); const heartbeatStarted = Date.now(); let heartbeatError = "", heartbeatElapsed = 0;
+    try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true }); }catch(e){ heartbeatError = e.message; heartbeatElapsed = Date.now() - heartbeatStarted; }
     let stream429 = {};
     await set("stream429");
-    try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000 }); }catch(e){ stream429 = {message:e.message,status:e.status,retrySafe:e.retrySafe}; }
+    try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true }); }catch(e){ stream429 = {message:e.message,status:e.status,retrySafe:e.retrySafe}; }
     const directMessages = ["对话已撤回或恢复，请重新读取上下文。","授权已取消或账号已切换。","Google 响应超时，请重试。"].map(message => friendlyError(new Error(message)));
-    return { eof, len, error, elapsed:Date.now() - started, stream429, directMessages };
+    return { eof, len, error, elapsed, heartbeatError, heartbeatElapsed, stream429, directMessages };
   }, modelPort);
   const maxTokens = modelRequests.filter(req => req?.max_tokens != null).at(-1)?.max_tokens;
   check("SSE EOF 尾包不丢失", stream.eof.body === "尾包", JSON.stringify(stream));
   check("finish=length 提示截断而非空回复", /长度上限|截断/.test(stream.len.body) && !stream.len.body.includes("模型返回为空"), JSON.stringify(stream.len));
   check("请求默认携带更大 max_tokens", maxTokens >= 8000, String(maxTokens));
   check("半开 SSE 会空闲超时", /stream timeout/.test(stream.error) && stream.elapsed < 3000, JSON.stringify(stream));
+  check("SSE 注释心跳不会阻止空闲超时", /stream timeout/.test(stream.heartbeatError) && stream.heartbeatElapsed < 3000, JSON.stringify(stream));
   check("流中 429 保留状态与安全重试标记", stream.stream429.status === 429 && stream.stream429.retrySafe === true && stream.stream429.message === "fixture rate limited", JSON.stringify(stream.stream429));
   check("已知服务端失败不再误导用户检查 Key", stream.directMessages.every(message => !message.includes("检查一下右上角设置里的接口和 Key")), JSON.stringify(stream.directMessages));
   // 纯 file:// 模式仍能加载 PM 编辑器

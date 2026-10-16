@@ -238,6 +238,9 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
           ...(Number.isFinite(Number(taskCfg.compactBudget))?{budget:Number(taskCfg.compactBudget)}:{}),ensure,
           archive:async (selected,options)=>contextStore.archive(t.user,t.execution_mode==='wake'?(snap.note.bookshelf_uid||t.note_uid):t.note_uid,t.execution_mode==='wake'?'chat:'+t.origin_session:'task:'+r.id,selected,options),
           onSummaryError:details=>log('context-summary',JSON.stringify(details)),
+          /* 任务侧按次计模型调用预算（rounds/max_rounds），并发整理会在一轮内多花
+             额度并跳过“整理需要额外模型调用”的确认；此处保持串行（默认并发 4 仅用于聊天侧）。 */
+          concurrency:1,
           summarize:async (input,{maxTokens=SUMMARY_TOKENS}={})=>{
             if(rounds>=t.max_rounds-1)bad('整理阅读记忆需要额外模型调用，剩余轮数不足；进度已保留。');
             rounds++;checkpoint('model_pending');log('context','整理阅读记忆（计入模型调用预算）');

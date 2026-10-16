@@ -95,6 +95,13 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     assert.match(blockedText,/聊天回复失败（聊天模型：context-test）/);
     assert.match(blockedText,/本次摘要整理已完成（压缩模型：summary-test）/);
     assert.match(blockedText,/内容安全机制拦截/);assert.doesNotMatch(blockedText,/摘要整理失败/);
+    const afterBlocked=await api('context?'+new URLSearchParams({note_uid:uid,session}));
+    assert.ok(afterBlocked.history.some(m=>m._context),'completed summaries survive chat rejection');
+    assert.ok(!afterBlocked.messages.some(m=>m.text==='整理成功后的聊天拦截'));
+    const afterBlockedCount=summaryCount;mode='normal';await ask('继续其他讨论');
+    assert.equal(summaryCount,afterBlockedCount,'next chat must reuse completed compression');
+    assert.ok(!requests.at(-1).messages.some(m=>m.content?.includes?.('整理成功后的聊天拦截')));
+    mode='chat-blocked';
     const noSummaryFailure=await page.evaluate(()=>{state.generationSerial++;return callRealAPI('短请求',null,null,{historyOverride:[],signal:new AbortController().signal}).then(()=>null,e=>e.modelFailure||{error:e.message});});
     assert.equal(noSummaryFailure.phase,'chat');assert.equal(noSummaryFailure.model,'context-test');assert.equal(noSummaryFailure.summaryCompleted,false);
     console.log('PASS: completed independent compression followed by chat filtering names both models; short failed request never claims compression completed');

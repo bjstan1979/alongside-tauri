@@ -164,9 +164,18 @@ test('persistent view uses CAS, delta watermark, explicit backlog errors and own
     assert.equal((await api('POST','/exclude-turn',{note_uid:'n1',session:'s1',turn_id:'blocked-turn'},'bob')).status,409);
     assert.equal((await api('POST','/exclude-turn',{note_uid:'n1',session:'s1',turn_id:'blocked-turn'})).status,200);
     const isolated=(await api('GET','?note_uid=n1&session=s1')).data;
-    assert.equal(isolated.version,2);assert.deepEqual(isolated.history,[]);assert.equal(isolated.messages.length,2);
+    // Excluding a turn appended after the saved view must retain the compacted
+    // projection and watermark; the blocked row is filtered from the delta.
+    assert.equal(isolated.version,2);assert.deepEqual(isolated.history,[{role:'user',content:'记忆'}]);assert.equal(isolated.messages.length,0);
+    assert.equal(isolated.last_id,2);
     assert.equal(db.prepare('SELECT text FROM messages WHERE id=3').get().text,'新问题');
     assert.equal((await api('POST','/view',{...body,version:1})).status,409);
+    // Excluding a turn already represented by the view still invalidates it.
+    db.exec("INSERT INTO messages VALUES(4,'alice','s1','user','旧问题','old-turn')");
+    assert.equal((await api('POST','/view',{...body,version:2,last_id:4,messages:[]})).status,200);
+    assert.equal((await api('POST','/exclude-turn',{note_uid:'n1',session:'s1',turn_id:'old-turn'})).status,200);
+    const rebuilt=(await api('GET','?note_uid=n1&session=s1')).data;
+    assert.equal(rebuilt.last_id,2);assert.deepEqual(rebuilt.history,[]);assert.equal(rebuilt.messages.length,2);
   }finally{db.close();}
 });
 
@@ -345,4 +354,51 @@ test('whole-turn withdrawal revokes archives, invalidates views, restores roles,
   assert.equal(db.prepare('SELECT count(*) n FROM messages').get().n,5);
   createContextStore(db);assert.equal(db.prepare('SELECT blocked FROM context_turn_controls WHERE turn_id=?').get('t').blocked,1);
  }finally{db.close();}
+});
+
+test('blocked segments degrade instead of voiding the whole round, and parallel summarization keeps order and call budget',async()=>{
+ /* Windows 事故（2026-10-15）：长篇共读+亲密关系会话的某个分段被压缩模型稳定判为
+    内容拦截（HTTP 422 CONTENT_BLOCKED）。旧实现第二次 catch 里 `!e.retryable` 直接抛，
+    整轮归档作废 → backlog 一点都不缩 → 每轮重新整理同一段又被拒，前后台永久停在
+    “正在整理阅读记忆”。降级必须让该段用占位记忆顶替、其余段照常归档。 */
+ const blocked=()=>Object.assign(new Error('模型服务触发内容安全拦截，本轮未完成。'),{status:422,code:'CONTENT_BLOCKED',retrySafe:false});
+ const messages=[{role:'system',content:'身份'},{role:'user',content:'早期'+'中'.repeat(60000)},...pair('p1','甲'.repeat(60000)),...pair('p2','乙'.repeat(60000)),{role:'user',content:'当前问题'}];
+ const archived=[];
+ const out=await compact({messages,maxOutput:2048,window:100000,budget:20000,historyOnly:true,maxCalls:12,concurrency:1,
+   archive:async selected=>{archived.push(selected.length);return 'ctx-blocked-'+archived.length;},
+   summarize:async()=>{throw blocked();}});
+ assert.ok(archived.length>=1,'blocked segments must still archive so the backlog shrinks');
+ const memory=out.messages.find(m=>m._context);
+ assert.match(memory.content,/内容安全机制未能整理成记忆/,'blocked segment must be replaced by an explicit placeholder');
+ assert.ok(out.changed);
+ /* 每一轮的摘要都必须是占位记忆，不能把被拒原文当成“已整理”的正文留在上下文里。 */
+ for(const m of out.messages.filter(x=>x._context))assert.match(m.content,/内容安全机制未能整理成记忆/);
+ /* session 模式没有独立归档可供回查，被拦的段不能伪装成“已整理”：必须仍然抛出。 */
+ await assert.rejects(compact({messages,mode:'session',maxOutput:2048,window:100000,archive:()=>assert.fail('session blocked must not archive'),summarize:async()=>{throw blocked();}}),e=>e.code==='SUMMARY_BLOCKED');
+
+ /* 有界并发：结果按段序回填，且并发度受配置上限约束。
+    真实事故里单个分段上限 100KB、5 段就要 100+ 秒，因此这里构造多段负载。 */
+ const segs=[{role:'system',content:'身份'},...pair('s1','一'.repeat(60000)),...pair('s2','二'.repeat(60000)),...pair('s3','三'.repeat(60000)),...pair('s4','四'.repeat(60000)),{role:'user',content:'当前'}];
+ const order=[];let concurrent=0,peak=0,segments=0;
+ const run=async concurrency=>{concurrent=0;peak=0;order.length=0;segments=0;
+   const res=await compact({messages:segs,maxOutput:2048,window:100000,budget:500000,historyOnly:true,maxCalls:12,concurrency,
+     archive:async()=>'ctx-par',
+     summarize:async(input)=>{segments++;concurrent++;peak=Math.max(peak,concurrent);
+       /* 确定性桩：摘要内容只由输入片段决定，便于比较串行/并发的段序是否一致。 */
+       const tag=(input[1].content.match(/片段 (\d+)/)?.[1])||'x';
+       await new Promise(r=>setTimeout(r,5));concurrent--;order.push(tag);return result('段'+tag+'记忆');}});
+   return {peak,mem:res.messages.filter(m=>m._context).map(m=>m.content).join('\n')};};
+ const four=await run(4);
+ assert.ok(four.peak<=4,'并发度不得超过配置上限');
+ assert.ok(four.peak>=1,'至少进行一次段整理');
+ /* 段序回填：并发下的摘要顺序必须与串行一致（同一批输入结果相同）。 */
+ const serial=await run(1);
+ assert.equal(four.mem,serial.mem,'并发与串行必须产出相同的段顺序');
+ /* 任一并发段失败时整轮不得归档；已启动的兄弟请求可以完成，但其结果不能泄漏到下一轮。 */
+ let active=0,peakFailure=0,archivedOnFailure=0;
+ await assert.rejects(compact({messages:segs,maxOutput:2048,window:100000,budget:500000,historyOnly:true,maxCalls:12,concurrency:4,
+   archive:async()=>{archivedOnFailure++;},
+   summarize:async(input)=>{active++;peakFailure=Math.max(peakFailure,active);await new Promise(r=>setTimeout(r,3));active--;if(input[1].content.includes('片段 2'))throw Object.assign(new Error('provider failed'),{retryable:false});return result('ok');}}),/provider failed/);
+ assert.equal(archivedOnFailure,0,'并发摘要失败时必须阻止归档');
+ assert.ok(peakFailure>1,'失败测试必须覆盖并发中的兄弟请求');
 });
