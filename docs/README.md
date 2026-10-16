@@ -73,4 +73,4 @@ node test/revisions-recent.js <id> --detail
 
 ## 门禁
 
-本项目不使用远端 CI（GitHub Actions 对私有仓按分钟计费，已停用）。全量门禁只有本地 `npm test` 链；提交前钩子运行构建、单元测试与产物同步校验，可用 `git config core.hooksPath scripts/githooks` 启用。改动是否全绿取决于提交者是否跑过，push 本身不验证。
+本项目不使用远端 CI（GitHub Actions 对私有仓按分钟计费，已停用）。全量门禁只有本地 `npm test` 链。本地钩子（`git config core.hooksPath scripts/githooks`，`npm install` 会自动设置）分两档：**pre-commit** 跑构建、单元测试与产物同步校验（< 10 秒）；**pre-push** 按改动面条件触发对应 Playwright 套件——改动 `src/host/proposals.js`、`src/host/materials.js`、`alongside-proposals.js` 等提案／资料区文件时跑 `npm run test:ops`，改动 `alongside-tasks.js`、`alongside-task-session.js`、`src/host/task-form.js` 等后台任务文件时跑 `npm run test:tasks`，其余改动不触发。套件跑的是工作区，推送树在这些文件上与工作区不一致时 pre-push 直接拒绝（与 pre-commit 的分歧拦截同源）。触发清单自身由 `npm run test:push-suites` 静态校验（路径改名后失效、套件脚本改名、钩子丢了可执行位都会红），免得改名后静默失去覆盖。这是为了堵住「产品改了、套件断言没跟着改」的静默漂移（238b7c6 废掉 regression-tasks 断言、de3d049 废掉 test:ops F1b/F3b/F4，两个提交都静默过了钩子）。`ALONGSIDE_PUSH_SUITES_DRY=1` 只看命中不执行，`ALONGSIDE_SKIP_PUSH_SUITES=1`（或 `git push --no-verify`）显式跳过。钩子只覆盖这两处高回归面，改动是否全绿仍取决于提交者是否跑过完整 `npm test` 链。

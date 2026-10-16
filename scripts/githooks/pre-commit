@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 "use strict";
-/* 本地 pre-commit 门禁：分歧拦截 + build + bundle 同步校验 + tb 绑定 + 单测（< 10 秒）。
+/* 本地 pre-commit 门禁：分歧拦截 + build + bundle 同步校验 + tb 绑定 + push 触发表 + 单测（< 10 秒）。
    CI 已移除（私有仓 Actions 计费），本钩子是防 bundle 漂移与纯函数层回归的唯一自动拦截；
-   三套以上 Playwright 隔离回归较重（约 2-4 分钟），留给推送前的手动 npm test。
+   三套以上 Playwright 隔离回归较重（约 2-4 分钟），改由 pre-push 按改动面条件触发（改到提案/资料区或后台任务相关文件才跑对应套件，见该钩子）；本钩子只负责快速档。
    启用：git config core.hooksPath scripts/githooks（package.json postinstall 会自动设置） */
 const { execSync } = require("child_process");
 const sh = (cmd) => execSync(cmd, { encoding: "utf8" });
@@ -33,5 +33,6 @@ try {
 run("build (pm+md+host)", "npm run build");
 run("bundle-sync (git diff --exit-code)", "git diff --exit-code -- alongside-pm.js alongside-md.js alongside-host.js");
 run("tb-binding (静态门禁)", "node scripts/check-tb-binding.cjs");
+run("push 触发表 (静态门禁)", "node scripts/check-push-suites.cjs");
 run("unit (node:test)", "npm run test:unit");
 process.exit(fail);

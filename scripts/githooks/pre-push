@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+"use strict";
+/* 本地 pre-push 条件门禁：只有本次推送碰到的"高回归面"才跑对应 Playwright 套件。
+   背景：pre-commit 保持 <10 秒、不跑这些套件（见 pre-commit 头注），于是"产品改了、套件断言
+   没跟着改"这类漂移能静默留在库里：238b7c6（折叠「执行与资料权限」、去掉成果未读标记）废掉
+   regression-tasks 的两处断言，de3d049（同页续改合并、取消自动批准定时器）废掉 test:ops 的
+   F1b/F3b/F4——两个提交都过了钩子，直到下一次全量 npm test 才暴露。这里把"改动面 → 套件"
+   写成显式表，推送前自动补上，无关改动一秒放过。
+   判别实验：ALONGSIDE_PUSH_SUITES_DRY=1 只打印命中与分歧，不执行套件。
+   显式跳过（非静默放水）：ALONGSIDE_SKIP_PUSH_SUITES=1，或 git push --no-verify。
+   手动验证：printf 'refs/heads/master <base> refs/heads/master <base>' | ALONGSIDE_PUSH_SUITES_DRY=1 node scripts/githooks/pre-push
+   静态校验（触发表路径/套件名/可执行位）：node scripts/check-push-suites.cjs，已入 pre-commit 与 test:chain。
+   启用：git config core.hooksPath scripts/githooks（package.json prepare 自动设置）。 */
+const { execSync } = require("node:child_process");
+const fs = require("node:fs");
+
+/* 改动面 → 套件：左侧是该套件断言的合同所绑定的文件——产品代码、承载它的页面、套件自身。
+   宁多勿漏；聊天、样式、文档等无关改动不触发；materials.js 两处都列（成果行同属两个套件的断言面）。
+   刻意不列 alongside-host.js/alongside-pm.js 等生成产物：几乎任何 src 改动都会重建它们，
+   列进来会让"改提案"也跑任务套件，失去按改动面定向的意义；生成物与 src 不同步这件事
+   已由 pre-commit 的 bundle-sync 硬门禁拦住（漏掉生成物不会漏掉真实改动面）。 */
+const SUITES = [
+  { script: "test:ops", why: "提案/审阅/资料区/来路/笔记操作工具",
+    files: ["src/host/proposals.js", "src/host/proposal-store.js", "src/host/materials.js", "src/host/revisions.js",
+      "src/host/notes.js", "src/host/note-pages.js", "src/host/workspace-editor.js", "src/host/workspace-controller.js",
+      "src/host/editor-adapter.js", "alongside-proposals.js", "alongside-pages.js",
+      "alongside-notes.html", "test/regression-ops-coverage.js", "test/_server-files.js"] },
+  { script: "test:tasks", why: "后台任务/唤醒/完成回报",
+    files: ["alongside-tasks.js", "alongside-task-session.js", "alongside-task-tools.js", "alongside-task-schedule.js",
+      "src/host/task-session.js", "src/host/task-form.js", "src/host/materials.js",
+      "alongside-notes.html", "test/regression-tasks.js", "test/regression-wake-voice.js", "test/tasks.test.js",
+      "test/_server-files.js"] },
+];
+const ZERO = "0".repeat(40), EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904", SUITE_TIMEOUT = 20 * 60 * 1000;
+const sh = (cmd) => execSync(cmd, { encoding: "utf8" }).trim();
+const lines = (cmd) => { try { return sh(cmd).split("\n").map(s => s.trim()).filter(Boolean); } catch { return null; } };
+
+function main() {
+  if (process.env.ALONGSIDE_SKIP_PUSH_SUITES) {
+    console.log("▸ push 门禁：已按 ALONGSIDE_SKIP_PUSH_SUITES 显式跳过（本次改动面未经套件验证）");
+    return;
+  }
+  /* git push 从 stdin 传 "<local ref> <local sha> <remote ref> <remote sha>"，多行 = 多个 ref */
+  const input = process.stdin.isTTY ? "" : fs.readFileSync(0, "utf8");
+  const pushed = input.split("\n").filter(Boolean)
+    .map(l => { const [, sha, , remote] = l.split(/\s+/); return { sha, remote }; })
+    .filter(x => x.sha && x.sha !== ZERO);   // 删除分支/标签：没有内容可测
+  if (!pushed.length) { console.log("▸ push 门禁：无待推送提交（非 git push 调用或只有删除），跳过"); return; }
+
+  /* 推送内容 = 远端基线..本地提交。新分支（远端全 0）取与 origin/master 的分叉点，
+     取不到分叉点（无远端/全新仓）退化为整棵树——宁可多跑，不可漏跑。 */
+  const changed = new Set();
+  for (const { sha, remote } of pushed) {
+    let base = remote && remote !== ZERO ? remote : (lines(`git merge-base ${sha} refs/remotes/origin/master`) || [])[0];
+    if (!base) base = EMPTY_TREE;
+    const files = lines(`git diff --name-only ${base} ${sha}`) ?? lines(`git diff-tree --no-commit-id --name-only -r ${sha}`) ?? [];
+    for (const f of files) changed.add(f);
+  }
+  const hits = SUITES.map(s => ({ ...s, hit: s.files.filter(f => changed.has(f)) })).filter(s => s.hit.length);
+  if (!hits.length) { console.log(`▸ push 门禁：${changed.size} 个改动文件未触及高回归面，无需跑套件`); return; }
+  console.log(`▸ push 门禁：改动面命中 ${hits.length} 个套件`);
+  for (const h of hits) {
+    const shown = h.hit.length > 6 ? [...h.hit.slice(0, 6), `…共${h.hit.length}个`] : h.hit;
+    console.log(`    ${h.script}（${h.why}） ← ${shown.join("、")}`);
+  }
+
+  /* 分歧拦截（与 pre-commit 同源）：套件跑的是工作区，推送树在这些文件上与工作区不一致时，
+     绿灯不代表推送内容是对的。修复：先提交/收起改动，或切到要推的分支再推。 */
+  const paths = [...new Set(hits.flatMap(h => h.hit))];
+  let drift = 0;
+  for (const { sha } of pushed) {
+    const diff = lines(`git diff --name-only ${sha} -- ${paths.join(" ")}`) ?? [];
+    for (const f of diff) { console.error(`  ✗ ${f}：工作区与待推送的 ${sha.slice(0, 7)} 不一致——套件验证的是工作区。\n    修复：git add/commit '${f}'，或 git stash push '${f}'，或切到要推的分支`); drift = 1; }
+  }
+  if (drift) process.exit(1);
+  if (process.env.ALONGSIDE_PUSH_SUITES_DRY) { console.log("▸ push 门禁：DRY RUN（ALONGSIDE_PUSH_SUITES_DRY=1），不执行套件"); return; }
+
+  let fail = 0;
+  for (const h of hits) {
+    console.log(`▸ ${h.script}（${h.why}）…`);
+    try {
+      execSync(`npm run ${h.script}`, { stdio: "inherit", timeout: SUITE_TIMEOUT });
+      console.log(`  ✓ ${h.script} 通过`);
+    } catch (e) {
+      console.log(`  ✗ ${h.script} ${e.signal ? `被中断（${e.signal}）` : "失败"}`);
+      fail = 1;
+    }
+  }
+  if (fail) console.error("✗ push 门禁：上面的套件未通过——产品行为变了就同步改断言，别用 --no-verify 掩盖；\n  确认只是环境问题（缺浏览器/Chrome 等）才 ALONGSIDE_SKIP_PUSH_SUITES=1 git push。");
+  process.exit(fail);
+}
+
+module.exports = { SUITES };            // 触发表另供 scripts/check-push-suites.cjs 静态校验
+if (require.main === module) main();    // git 直接执行钩子文件；被 require 时不产生副作用
