@@ -16,6 +16,12 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
   async function stop(){if(child&&child.exitCode===null){const exit=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await exit;}}
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
   const check=s=>console.log('PASS: '+s);
+  /* 238b7c6 把「执行与资料权限」收进折叠区：触碰其中字段前按用户路径展开一次。 */
+  const openTaskOptions=async()=>{
+    const details=page.locator('#taskForm details.task-options').first(),summary=page.locator('#taskForm details.task-options > summary').first();
+    if(await details.getAttribute('open')===null)await summary.click();
+    await page.waitForFunction(()=>document.querySelector('#taskForm details.task-options')?.open===true);
+  };
   try{
     start();await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
@@ -29,6 +35,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     await page.locator('#agreementBtn').click();await page.locator('#agreementTasks').click();if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.locator('#taskNew').click();
     await page.locator('#taskForm [name=model]').selectOption('gemini-test');await page.locator('#taskForm [name=title]').fill('读书调研');await page.locator('#taskForm [name=instruction]').fill('task-wait 阅读材料，整理一份报告');
+    await openTaskOptions();assert.match(await page.locator('#taskForm details.task-options > summary').first().innerText(),/执行与资料权限/);
     assert.equal(await page.locator('#taskReferences input:checked').count(),0);
     assert.equal(await page.locator('#taskReferences input').first().isVisible(),false,'资料选择默认收起');
     await page.locator('#taskReferences summary').click();await page.locator('#taskReferences input').first().check();
@@ -52,14 +59,13 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.close();await until(async()=>(await api('tasks?note_uid='+uid)).data.runs[0]?.status==='completed');
     let run=(await api('tasks?note_uid='+uid)).data.runs[0];assert.equal((await api('messages?session='+encodeURIComponent(session))).data.messages.length,originalMessages.length);
     page=await openPage();assert.equal(await page.evaluate(()=>noteToMarkdown()),before);await page.locator('#referencesBtn').click();await page.waitForSelector('.material-item');
-    assert.equal(await page.locator('.material-row').filter({hasText:'读书调研'}).locator('.material-unread').count(),1,'未读成果显示标记');
-    const seenResponse=page.waitForResponse(r=>r.url().includes('/api/tasks/seen')&&r.request().method()==='POST');
-    await page.locator('.material-item').filter({hasText:'读书调研'}).click();await seenResponse;
-    await page.waitForFunction(()=>![...document.querySelectorAll('.material-row')].some(r=>r.textContent.includes('读书调研')&&r.querySelector('.material-unread')));
-    assert.equal(await page.locator('.material-row').filter({hasText:'读书调研'}).locator('.material-unread').count(),0,'阅读后立即清除未读');
+    /* 238b7c6 起成果按时间线保留，“未读义务”与任务未读计数已被有意移除（materials.js）。 */
+    assert.equal(await page.locator('.material-unread').count(),0,'成果不再有未读标记');
+    assert.equal((await page.locator('#taskUnread').innerText()).trim(),'','任务页不再显示未读计数');
+    await page.locator('.material-item').filter({hasText:'读书调研'}).click();
     await page.waitForResponse(r=>r.url().includes('/api/tasks?'));await page.waitForTimeout(200);
-    assert.equal(await page.locator('.material-row').filter({hasText:'读书调研'}).locator('.material-unread').count(),0,'轮询后仍无未读');
-    check('unread result clears immediately after reading and remains cleared after polling');
+    assert.equal(await page.locator('.material-unread').count(),0,'轮询后仍无未读标记');
+    check('task results stay on the timeline without unread obligations');
     await page.waitForSelector('#readerTaskActions .reply-append button');await page.waitForSelector('#readerContent strong');assert.equal(await page.evaluate(()=>window.taskXSS),undefined);
     assert.equal(await page.locator('#readerTaskActions .reply-append svg').count(),1,'collection icon works without CDN fonts');
     assert.equal(await page.locator('#readerContent').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
@@ -107,7 +113,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.waitForResponse(r=>r.url().includes('/api/tasks?'));await followRow.getByRole('button',{name:'查看记录'}).click();await page.waitForSelector('.task-lineage button');assert.match(await page.locator('.task-lineage').innerText(),/研究起点.*读书调研/);
     await page.locator('.task-lineage button').click();await page.waitForFunction(()=>document.querySelector('.task-run-title')?.textContent==='读书调研');assert.match(await page.locator('.task-lineage').innerText(),/后续研究/);
     await page.locator('#tasksTab').click();await page.locator('#taskNew').click();await page.waitForFunction(()=>!document.querySelector('#taskForm').hidden&&!document.querySelector('#taskSave').disabled);
-    await page.locator('#taskForm [name=title]').fill('周期研究');await page.locator('#taskForm [name=instruction]').fill('关注新增和变化');await page.locator('#taskForm [name=when]').selectOption('daily');await page.locator('#taskForm [name=timezone]').fill('Asia/Shanghai');await page.locator('#taskForm [name=time]').fill('09:30');await page.locator('#taskForm [name=missed]').selectOption('ask');await page.locator('#taskForm [name=web]').uncheck();await page.locator('#taskSave').click();await page.waitForSelector('.task-item');
+    await openTaskOptions();await page.locator('#taskForm [name=title]').fill('周期研究');await page.locator('#taskForm [name=instruction]').fill('关注新增和变化');await page.locator('#taskForm [name=when]').selectOption('daily');await page.locator('#taskForm [name=timezone]').fill('Asia/Shanghai');await page.locator('#taskForm [name=time]').fill('09:30');await page.locator('#taskForm [name=missed]').selectOption('ask');await page.locator('#taskForm [name=web]').uncheck();await page.locator('#taskSave').click();await page.waitForSelector('.task-item');
     let cycleRow=page.locator('.task-item').filter({hasText:'周期研究'});await cycleRow.locator('summary').click();await cycleRow.getByRole('button',{name:'编辑',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#taskForm').hidden&&!document.querySelector('#taskSave').disabled);assert.equal(await page.locator('#taskForm [name=time]').inputValue(),'09:30');await page.locator('#taskForm [name=when]').selectOption('weekly');await page.locator('#taskForm [name=weekday]').selectOption('5');await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'schedule-night.png'),fullPage:true});await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'schedule-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:1520,height:1000});await page.locator('#taskSave').click();await page.waitForSelector('.task-item');
     data=(await api('tasks?note_uid='+uid)).data;const cycle=data.tasks.find(t=>t.title==='周期研究');assert.equal(cycle.schedule.kind,'weekly');assert.equal(cycle.schedule.weekday,5);assert.equal(cycle.version,2);assert.equal(data.runs.filter(r=>r.task_id===cycle.id).length,0);
     if((await cycleRow.getAttribute('open'))===null)await cycleRow.locator('summary').click();await cycleRow.getByRole('button',{name:'暂停任务',exact:true}).click();await cycleRow.getByRole('button',{name:'恢复任务',exact:true}).click();await cycleRow.getByRole('button',{name:'立即执行',exact:true}).waitFor();
@@ -130,10 +136,10 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     assert.deepEqual(errors,[]);check('scheduled run survives restart, stop aborts stream, interrupted requests never auto-replay, private routes and tenant boundaries');
     await page.evaluate(()=>logExchange('user',{text:'同一会话的记忆锚点：我们关注理解而非效率',meta:{kind:'request'}}));
     const delegated=await page.evaluate(()=>executeToolCall({id:'delegate-check',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'AI委派验证',instruction:'按背景调查',due_at:null,web:false}})}}));
-    assert.ok(delegated.ok,JSON.stringify(delegated));let delegatedTask=(await api('tasks?note_uid='+uid)).data.tasks.find(t=>t.id===delegated.id);assert.equal(delegatedTask.created_by,'agent');
+    assert.ok(delegated.ok,JSON.stringify(delegated));let delegatedTask=(await api('tasks?note_uid='+uid)).data.tasks.find(t=>t.id===delegated.id);assert.equal(delegatedTask.created_by,'agent');assert.equal(delegatedTask.notify,1,'陪伴者派单默认完成回报，不需要本篇授权');
     const denied=await page.evaluate(()=>executeToolCall({id:'denied-wake',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'未授权唤醒',instruction:'继续思考',execution_mode:'wake',due_at:null}})}}));assert.equal(denied.ok,false);
     await page.locator('#tasksTab').click();await page.locator('#taskAllowAIWake').check();await until(async()=>(await api('tasks/preferences?note_uid='+uid)).data.allow_ai_wake);
-    await page.locator('#taskNew').click();await page.waitForFunction(()=>!document.querySelector('#taskSave').disabled);await page.locator('#taskForm [name=execution_mode]').selectOption('wake');assert.ok(await page.locator('#taskNotifyLabel').isHidden());
+    await page.locator('#taskNew').click();await page.waitForFunction(()=>!document.querySelector('#taskSave').disabled);await openTaskOptions();await page.locator('#taskForm [name=execution_mode]').selectOption('wake');assert.ok(await page.locator('#taskNotifyLabel').isHidden());
     await page.screenshot({path:path.join(tmp,'wake-form.png'),fullPage:true});await page.locator('#taskFormBack').click();
     const gate={note_uid:uid,session,client_id:'test-foreground'};await api('tasks/foreground',{...gate,action:'acquire'});
     const waking=await page.evaluate(()=>executeToolCall({id:'wake-check',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'原会话唤醒',instruction:'延续同一会话，看看任务状态',execution_mode:'wake',web:false}})}}));assert.ok(waking.ok,JSON.stringify(waking));
@@ -170,6 +176,28 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));
     await page.screenshot({path:path.join(tmp,'wake-page.png'),fullPage:true});
     await page.locator('#notePagePrevious').click();await page.waitForFunction(()=>state.pageId==='page-1');assert.equal(await page.evaluate(()=>noteToMarkdown()),before);
+    /* 完成回报不需要本篇授权（2026-10-16 误解修正）：先关掉「允许陪伴者为本篇安排定时唤醒」，
+       再派一个后台任务。这是派单的自然回执，必须唤醒陪伴者并在原会话回应，且不占 6 次额度。 */
+    assert.equal((await api('tasks/preferences',{note_uid:uid,allow_ai_wake:false})).status,200);
+    assert.equal(await page.evaluate(()=>state.session),session,'完成回报仍落在原会话');
+    const callback=await page.evaluate(()=>executeToolCall({id:'callback-check',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'回报验证单',instruction:'按背景调查',web:false}})}}));
+    assert.ok(callback.ok,JSON.stringify(callback));
+    assert.equal((await api('tasks?note_uid='+uid)).data.tasks.find(t=>t.id===callback.id).notify,1,'陪伴者派单默认完成回报');
+    const callbackWindow=await page.evaluate(()=>sessionStorage.getItem('alongside.task-window'));
+    assert.equal((await api('tasks/foreground',{...gate,client_id:callbackWindow,action:'release'})).status,200);
+    await page.close();
+    await until(async()=>(await api('tasks/run?id='+callback.run_id)).data.status==='completed');
+    await until(async()=>(await api('tasks?note_uid='+uid)).data.runs.filter(r=>r.task_id===callback.id).length===2);
+    const callbackWake=(await api('tasks?note_uid='+uid)).data.runs.find(r=>r.task_id===callback.id&&r.id!==callback.run_id);
+    let callbackReplyId=null;
+    await until(async()=>{const m=(await api('tasks/replies?note_uid='+uid+'&session='+session)).data.messages.find(x=>JSON.parse(x.meta).run_id===callbackWake.id);if(!m)return false;callbackReplyId=m.id;return true;});
+    const callbackRun=(await api('tasks/run?id='+callbackWake.id)).data;
+    assert.equal(callbackRun.status,'completed','未授权也不拦完成回报');
+    assert.equal(callbackRun.task.callback,true,'回报运行带 callback 标记，不占定时唤醒额度');
+    assert.equal((await api('tasks/preferences?note_uid='+uid)).data.allow_ai_wake,false,'完成回报不会自行开启授权');
+    page=await openPage();await page.evaluate(uid=>toolLoadNote(uid),uid);
+    await page.waitForFunction(id=>!!document.querySelector('[data-source-message="'+id+'"]'),callbackReplyId);
+    check('delegated background task reports back to the original session without wake authorization');
     assert.equal((await fetch(base+'/alongside-task-session.js')).status,404);assert.deepEqual(errors,[]);
     check('real agent task tools, explicit wake opt-in, foreground deferral, browser-closed original-memory wake, cross-note isolation and reload deduplication');
     console.log('Task regression artifacts: '+tmp);

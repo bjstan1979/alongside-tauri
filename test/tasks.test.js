@@ -11,6 +11,8 @@ test('agent task CRUD is note-scoped, CAS checked, and wake authorization cannot
   const agent=(action,options={},scope={})=>f.api('POST','tasks/agent',{action,options,note_uid:'alice-note',session:'alice-session',...scope});
   const created=await agent('create',{title:'委派',instruction:'问题背景明确',model:'gemini-test',due_at:null});assert.equal(created.status,200,JSON.stringify(created));
   let task=(await agent('list')).data.tasks[0];assert.equal(task.created_by,'agent');assert.equal(task.execution_mode,'background');
+  /* 完成回报 = 派单的自然回执：默认开启、不需要授权（与「陪伴者定时唤醒」不是一回事） */
+  assert.equal(task.notify,1);assert.equal(created.data.notify,1);
   /* id 类型错用必须给出可行动的 404（实测模型拿任务编号去 cancel/get 连续三轮失败） */
   const wrongTypeGet=await agent('get',{id:task.id});assert.equal(wrongTypeGet.status,404);assert.match(wrongTypeGet.data.error,/运行ID/);assert.match(wrongTypeGet.data.error,/archive 或 pause/);
   const wrongTypeCancel=await agent('cancel',{id:task.id});assert.equal(wrongTypeCancel.status,404);assert.match(wrongTypeCancel.data.error,/运行ID/);
@@ -23,7 +25,13 @@ test('agent task CRUD is note-scoped, CAS checked, and wake authorization cannot
   const wrongTypeArchive=await agent('archive',{id:runs[0].id});assert.equal(wrongTypeArchive.status,404);assert.match(wrongTypeArchive.data.error,/任务编号/);
   assert.equal((await agent('list',{}, {note_uid:'bob-note',session:'bob-session'})).status,409);
   assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gemini-test',execution_mode:'wake'})).status,403);
-  assert.equal((await agent('create',{title:'回报唤醒',instruction:'查资料',model:'gemini-test',notify:true})).status,403);
+  /* 误解修正（2026-10-16）：完成回报不是陪伴者自主定时唤醒，不要求本篇授权 */
+  const reported=await agent('create',{title:'回报唤醒',instruction:'查资料',model:'gemini-test',notify:true,due_at:null});
+  assert.equal(reported.status,200,JSON.stringify(reported));
+  const readBack=async()=>(await agent('list')).data.tasks.find(x=>x.id===reported.data.id);
+  assert.equal((await readBack()).notify,1);
+  assert.equal((await agent('edit',{id:reported.data.id,expected_version:1,notify:false})).status,200);
+  assert.equal((await readBack()).notify,0,'显式关闭完成回报必须被尊重');
   assert.equal((await f.api('POST','tasks/preferences',{note_uid:'alice-note',allow_ai_wake:true})).status,200);
   assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gemini-test',execution_mode:'wake',due_at:null})).status,200);
 });
@@ -62,9 +70,28 @@ test('completion wake is durable, single-shot and reads the report without recur
   f.restart();await f.worker.tick();assert.equal(requests,2);await f.worker.tick();assert.equal(requests,2);
   const runs=(await f.api('GET','tasks?note_uid=alice-note')).data.runs;assert.equal(runs.length,2);assert.ok(runs.every(r=>r.status==='completed'),JSON.stringify(runs));
   const wake=f.db.prepare("SELECT * FROM task_runs WHERE id<>?").get(a.data.run_id);const config=JSON.parse(wake.task_config);
-  assert.equal(config.execution_mode,'wake');assert.equal(config.notify,0);assert.equal(config.parent_run_id,a.data.run_id);
+  assert.equal(config.execution_mode,'wake');assert.equal(config.notify,0);assert.equal(config.callback,true);assert.equal(config.parent_run_id,a.data.run_id);
   assert.equal(f.db.prepare('SELECT count(*) n FROM reference_assets').get().n,1);
   assert.equal(f.db.prepare("SELECT count(*) n FROM messages WHERE role='assistant'").get().n,1);
+});
+test('completion callback needs no wake authorization and never consumes the timer budget',async t=>{
+  let calls=0;const f=fixture(t,{mainSession:true,generate:async()=>{calls++;return final('回报');}});
+  const agent=(action,options={})=>f.api('POST','tasks/agent',{action,options,note_uid:'alice-note',session:'alice-session'});
+  /* 本篇从未开启「允许陪伴者为本篇安排定时唤醒」，完成回报仍必须送达原会话 */
+  assert.equal((await f.api('GET','tasks/preferences?note_uid=alice-note')).data.allow_ai_wake,false);
+  const a=await agent('create',{title:'派单',instruction:'查资料',model:'gemini-test'});
+  assert.equal(a.status,200,JSON.stringify(a));assert.equal(a.data.notify,1);
+  await f.worker.tick();assert.equal(calls,1,'后台执行者各一次模型调用');
+  await f.worker.tick();assert.equal(calls,2,'完成后唤醒陪伴者读成果并回应');
+  const wake=f.db.prepare('SELECT * FROM task_runs WHERE id<>?').get(a.data.run_id),config=JSON.parse(wake.task_config);
+  assert.equal(config.callback,true);assert.equal(wake.dispatch_actor,'agent');assert.equal(wake.status,'completed',wake.error);
+  const reply=(await f.api('GET','tasks/replies?note_uid=alice-note&session=alice-session')).data.messages;
+  assert.equal(reply.length,1);assert.equal(JSON.parse(reply[0].meta).kind,'task_wake');
+  /* 连派多单：不被 24 小时 6 次定时唤醒额度拦住，也不因授权关闭而失败 */
+  for(let i=0;i<7;i++){await agent('create',{title:'派单'+i,instruction:'查资料',model:'gemini-test'});await f.worker.tick();await f.worker.tick();}
+  assert.equal(f.db.prepare("SELECT count(*) n FROM task_runs WHERE status='failed'").get().n,0);
+  assert.equal(calls,16);
+  assert.equal((await f.api('GET','tasks/preferences?note_uid=alice-note')).data.allow_ai_wake,false,'完成回报不会自行开启授权');
 });
 test('foreground cannot race an active wake; busy heartbeats and expired leases behave explicitly',async t=>{
   let entered,release;const ready=new Promise(r=>entered=r),wait=new Promise(r=>release=r);

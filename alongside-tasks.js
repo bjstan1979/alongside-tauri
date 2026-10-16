@@ -395,7 +395,9 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
         const original=run(e.user,e.run_id),t=config(parse(original.task_config));
         if(!t.notify||t.execution_mode==='wake'||original.status!=='completed')continue;
         const current=task(e.user,t.id);if(current.archived||current.paused||busy(t.id))continue;
-        const copy={...t,execution_mode:'wake',notify:0,parent_run_id:original.id,reference_ids:[original.reference_id,...t.reference_ids].filter(Boolean).slice(0,8),instruction:'任务「'+t.title+'」已完成。请读取成果，结合我们原来的讨论回应：有什么值得继续想的，是否回应了最初的问题。不要整份复述报告。成果运行编号：'+original.id};
+        /* callback 标记：这是派单的完成回执，不是陪伴者自己排的定时唤醒——不受 AI 唤醒授权
+           限制，也不占「每篇24小时6次」的定时唤醒额度（见 alongside-task-session.js lock）。 */
+        const copy={...t,execution_mode:'wake',notify:0,callback:true,parent_run_id:original.id,reference_ids:[original.reference_id,...t.reference_ids].filter(Boolean).slice(0,8),instruction:'任务「'+t.title+'」已完成。请读取成果，结合我们原来的讨论回应：有什么值得继续想的，是否回应了最初的问题。不要整份复述报告。成果运行编号：'+original.id};
         db.exec('BEGIN');try{const rid=enqueue(copy,null);db.prepare('UPDATE task_notifications SET wake_run_id=? WHERE run_id=?').run(rid,e.run_id);db.exec('COMMIT');}catch(err){
           try{db.exec('ROLLBACK');}catch{}
           db.prepare("UPDATE task_notifications SET wake_run_id='not-scheduled' WHERE run_id=?").run(e.run_id);
@@ -430,11 +432,15 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   function validate(USER,b,previous){
     if(!b||typeof b.title!=='string'||!b.title.trim()||b.title.length>120||typeof b.instruction!=='string'||!b.instruction.trim()||b.instruction.length>6000||typeof b.model!=='string'||!b.model||b.model.length>200||!['','low','medium','high'].includes(b.effort||'')||typeof b.web!=='boolean'||!Array.isArray(b.reference_ids)||b.reference_ids.length>8||b.reference_ids.some(x=>typeof x!=='string'))bad('任务内容或模型配置无效。');
     noteExists(USER,b.note_uid);if(!connected(USER))bad('请先在设置中连接 Google OAuth。');
-    const execution_mode=b.execution_mode??previous?.execution_mode??'background',notify=b.notify??!!previous?.notify;
+    const execution_mode=b.execution_mode??previous?.execution_mode??'background';
+    /* 「完成回报」(notify) 与「陪伴者定时唤醒」(execution_mode:'wake') 是两件事，不能混为
+       一谈：前者是派单的自然回执，陪伴者自己派出的后台任务默认开启、不需要用户授权；后者
+       才是需要授权的高频自主唤醒。用户自建任务保持表单勾选（默认不勾）。 */
+    const notify=b.notify??(previous?!!previous.notify:b.created_by==='agent'&&execution_mode==='background');
     if(!['background','wake'].includes(execution_mode)||![true,false,0,1].includes(notify))bad('任务执行身份或通知选项无效。');
     const origin_session=companion.enabled?companion.owner(USER,b.note_uid).session:'';
     if(execution_mode==='wake'&&!origin_session)bad('请先保存主会话。');
-    if(b.created_by==='agent'&&(execution_mode==='wake'||notify)&&!companion.allowed(USER,b.note_uid))bad('用户尚未允许本篇由AI安排唤醒任务。请让用户在任务区开启。',403);
+    if(b.created_by==='agent'&&execution_mode==='wake'&&!companion.allowed(USER,b.note_uid))bad('用户尚未允许本篇由AI安排定时唤醒。请让用户在任务区开启。',403);
     const schedule=normalizeSchedule(b.schedule),budget_ms=b.budget_ms??600000,max_rounds=b.max_rounds??9,max_tools=b.max_tools??16,max_output_tokens=b.max_output_tokens??16384;
     if(!Number.isInteger(budget_ms)||budget_ms<60000||budget_ms>1800000||!Number.isInteger(max_rounds)||max_rounds<1||max_rounds>24||!Number.isInteger(max_tools)||max_tools<1||max_tools>64||!Number.isInteger(max_output_tokens)||max_output_tokens<512||max_output_tokens>16384)bad('执行预算无效。');
     const parentId=previous?.parent_run_id||b.parent_run_id||null,parent=parentId?run(USER,parentId):null;
@@ -447,7 +453,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   reg('POST','',async({USER,req})=>{
     const b=await readTaskBody(req,32768),t=validate(USER,b);
     if(db.prepare('SELECT count(*) n FROM planned_tasks WHERE user=? AND note_uid=?').get(USER,t.note_uid).n>=100)bad('这篇笔记最多100个任务。',413);
-    db.exec('BEGIN');try{db.prepare('INSERT INTO planned_tasks('+Object.keys(t).join(',')+') VALUES('+Object.keys(t).map(()=>'?').join(',')+')').run(...Object.values(t));for(const rid of parse(t.reference_ids))db.prepare('UPDATE reference_assets SET retained=1 WHERE user=? AND id=?').run(USER,rid);const rid=b.due_at===null||parse(t.schedule).kind!=='once'?null:enqueue(t,b.due_at);db.exec('COMMIT');return {id:t.id,run_id:rid};}catch(e){db.exec('ROLLBACK');throw e;}
+    db.exec('BEGIN');try{db.prepare('INSERT INTO planned_tasks('+Object.keys(t).join(',')+') VALUES('+Object.keys(t).map(()=>'?').join(',')+')').run(...Object.values(t));for(const rid of parse(t.reference_ids))db.prepare('UPDATE reference_assets SET retained=1 WHERE user=? AND id=?').run(USER,rid);const rid=b.due_at===null||parse(t.schedule).kind!=='once'?null:enqueue(t,b.due_at);db.exec('COMMIT');/* 回报策略回给调用方：模型据此才能对用户说清"完成后会不会有人回话" */return {id:t.id,run_id:rid,execution_mode:t.execution_mode,notify:+!!t.notify};}catch(e){db.exec('ROLLBACK');throw e;}
   });
   reg('POST','/edit',async({USER,req})=>{
     const b=await readTaskBody(req,32768),old=task(USER,b.id);if(old.version!==b.expected_version)bad('任务已在其他页面变化，请重新打开编辑。',409);
@@ -457,7 +463,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       db.prepare('UPDATE planned_tasks SET '+Object.keys(t).map(k=>k+'=?').join(',')+' WHERE id=? AND version=?').run(...Object.values(t),old.id,b.expected_version);
       db.prepare("UPDATE task_runs SET status='cancelled',error='任务修改，原安排已取消',finished_at=? WHERE task_id=? AND status IN ('queued','scheduled') AND started_at IS NULL AND checkpoint IS NULL").run(now(),t.id);
       for(const rid of parse(t.reference_ids))db.prepare('UPDATE reference_assets SET retained=1 WHERE user=? AND id=?').run(USER,rid);
-      const rid=b.due_at===null||parse(t.schedule).kind!=='once'||t.paused||busy(t.id)?null:enqueue(t,b.due_at);db.exec('COMMIT');return {id:t.id,run_id:rid};
+      const rid=b.due_at===null||parse(t.schedule).kind!=='once'||t.paused||busy(t.id)?null:enqueue(t,b.due_at);db.exec('COMMIT');return {id:t.id,run_id:rid,execution_mode:t.execution_mode,notify:+!!t.notify};
     }catch(e){db.exec('ROLLBACK');throw e;}
   });
   reg('POST','/run',async({USER,req})=>{const b=await readTaskBody(req,4096),t=task(USER,b.id);if(t.paused)bad('任务已暂停，请先恢复任务。',409);if(!connected(USER))bad('请先连接 Google OAuth。');return {run_id:enqueue({...t,wake_by:b.created_by==='agent'?'agent':'user'},b.due_at)};});
@@ -526,7 +532,8 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
         Object.assign(a,{...config(target),...a,web:a.web??!!target.web,notify:a.notify??!!target.notify,due_at:a.due_at??null});
       }
       const cfg=['get','cancel'].includes(b.action)?parse(target.task_config):target;
-      if((b.action==='run'||b.action==='pause'&&a.paused===false)&&(cfg.execution_mode==='wake'||cfg.notify)&&!companion.allowed(USER,b.note_uid))bad('用户尚未允许AI安排或恢复唤醒。',403);
+      /* 只有陪伴者自排的定时唤醒需要授权；完成回报（notify）不受本篇授权限制。 */
+      if((b.action==='run'||b.action==='pause'&&a.paused===false)&&cfg.execution_mode==='wake'&&!companion.allowed(USER,b.note_uid))bad('用户尚未允许AI安排或恢复定时唤醒。',403);
     }
     Object.assign(a,{note_uid:b.note_uid,created_by:'agent'});
     if(b.action==='create')Object.assign(a,{reference_ids:a.reference_ids||[],web:a.web??false,effort:a.effort||'',...a});
