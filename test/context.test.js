@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');
-const {estimate,budget,groups,plan,compact,summaryText,wireMessages}=require('../alongside-context.js');
+const {estimate,budget,groups,plan,compact,summaryText,wireMessages,clearSummaryCache}=require('../alongside-context.js');
 const {createContextStore,installContext}=require('../alongside-context-store.js');
 const smallOutput=1000000-32768-100000;
 const result=text=>({choices:[{message:{content:text},finish_reason:'stop'}]});
@@ -235,7 +235,43 @@ test('raw archive page in the middle of a message exposes its speaker without ch
    const id=store.archive('u','n','chat:s',messages),page=store.read('u','n','chat:s',id,14000);
    assert.equal(page.text,JSON.stringify(messages).slice(14000,26000));
    assert.equal(page.source_spans.length,1);assert.equal(page.source_spans[0].role,'assistant');
+   /* readable 与 source_spans 覆盖同一批消息，且不得把整份归档展开（否则分页失效）。 */
+   assert.equal(page.readable.length,page.source_spans.length);
+   assert.deepEqual(page.readable.map(r=>r.message_index),page.source_spans.map(s=>s.message_index));
+   assert.equal(page.readable[0].message_index,0);assert.equal(page.readable[0].role,'assistant');
+   assert.equal(page.readable[0].content_clipped,true);assert.ok(page.readable[0].content.length<=12000);
+   assert.ok(page.readable[0].content_length>20000);assert.equal(page.readable[0].starts_here,false);
+   assert.ok(!JSON.stringify(page.readable).includes('我没这样说'),'同页 readable 不得泄出窗口外消息正文');
+   assert.ok(JSON.stringify(page.readable).length<=13000,'readable 必须受分页预算约束');
+   /* 按坐标翻到第二条消息：它的 readable 正文必须可以取回（分页内精确定位） */
+   const spans=store.read('u','n','chat:s',id,page.total-12000).source_spans;
+   const last=spans.find(s=>s.message_index===1);
+   assert.ok(last,'总存在包含末条消息的页');
+   const tail=store.read('u','n','chat:s',id,last.start-1);
+   assert.equal(tail.readable.at(-1).content,'我没这样说');assert.equal(tail.readable.at(-1).starts_here,true);
+   /* 可读视图必须保留回查链与工具协议字段，否则“旧记忆编号可继续回查”会断。 */
+   const withMeta=store.archive('u','n','chat:s',[{role:'user',content:'旧时讨论',_context:'ctx-old','_contextVersion':3},{role:'assistant',content:null,tool_calls:[{id:'call-1',type:'function',function:{name:'read_reference',arguments:'{}'}}]},{role:'tool',tool_call_id:'call-1',content:'工具结果'}]);
+   const meta=store.read('u','n','chat:s',withMeta).readable;
+   const nested=meta.find(r=>r._context==='ctx-old');
+   assert.ok(nested,'readable 必须回传 _context 句柄');assert.equal(nested._contextVersion,3);
+   assert.deepEqual(meta.find(r=>r.message_index===1).tool_calls,[{id:'call-1',type:'function',function:{name:'read_reference',arguments:'{}'}}]);
+   const toolRow=meta.find(r=>r.message_index===2);
+   assert.equal(toolRow.tool_call_id,'call-1');assert.equal(toolRow.content,'工具结果');
  }finally{db.close();}
+});
+
+test('successful segment summaries are cached by source and namespace, while failures are not',async()=>{
+ clearSummaryCache();
+ const messages=[{role:'system',content:'sys'},...Array.from({length:100},(_,i)=>({role:i%2?'assistant':'user',content:'历史'+i}))];
+ let calls=0,archives=0;
+ const run=namespace=>compact({messages,maxOutput:1000000,maxMessages:100,summaryBudget:false,historyOnly:true,maxCalls:12,summaryCacheNamespace:namespace,archive:async()=>{archives++;return 'ctx-'+archives;},summarize:async()=>{calls++;return result('可复用摘要');}});
+ const first=await run('model-a');assert.equal(calls,1);assert.equal(first.changed,true);
+ const second=await run('model-a');assert.equal(calls,1,'同一来源与配置应命中缓存');
+ assert.equal(second.changed,true);assert.equal(archives,2,'缓存只复用摘要，不复用本轮 archive');
+ await run('model-b');assert.equal(calls,2,'压缩配置变化不得命中旧缓存');
+ clearSummaryCache();let failedCalls=0;
+ const failing={messages,maxOutput:1000000,maxMessages:100,summaryBudget:false,historyOnly:true,maxCalls:12,summaryCacheNamespace:'failed',archive:async()=>{},summarize:async()=>{failedCalls++;throw Object.assign(new Error('nope'),{retryable:false});}};
+ await assert.rejects(compact(failing),/nope/);await assert.rejects(compact(failing),/nope/);assert.equal(failedCalls,2,'失败结果不得进入成功缓存');
 });
 
 test('truncated or reasoning-only summaries use reasoning-capable output budgets and retry once and never archive partial prose',async()=>{

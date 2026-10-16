@@ -10,6 +10,27 @@ const MAX_MESSAGES=1000, MESSAGE_MARGIN=50;
 /* 段级整理并发度：提高只影响墙钟时长，不改变段顺序、重试语义与调用预算。
    实测 5 段串行 100-130 秒、并发 5 段 32 秒，且输出长度分布一致（2026-10-15）。 */
 const SUMMARY_CONCURRENCY=4;
+/* 只缓存通过完整性校验的摘要正文；归档句柄仍由每次 compact 独立创建。
+   key 由来源输入、提示版本和调用方提供的压缩配置指纹共同构成。
+   本模块同时被打进浏览器宿主包（src/host/context.js），因此不能用 node:crypto；
+   这里是非加密哈希，只做进程内缓存键，不做任何安全用途。 */
+function cacheHash(value){
+  const s=String(value),primes=[0x01000193,0x85ebca6b,0xc2b2ae35,0x27d4eb2f];
+  const lanes=[0x811c9dc5,0x9e3779b9,0x85ebca6b,0xc2b2ae35];
+  for(let i=0;i<s.length;i++){
+    const c=s.charCodeAt(i);
+    for(let l=0;l<4;l++)lanes[l]=Math.imul(lanes[l]^c,primes[l]);
+  }
+  for(let l=0;l<4;l++){const h=lanes[l];lanes[l]=(h^(h>>>15))>>>0;}
+  return lanes.map(n=>n.toString(16).padStart(8,'0')).join('')+'-'+s.length;
+}
+const summaryCache=new Map(), SUMMARY_CACHE_MAX=64;
+function summaryCacheKey(input,namespace=''){
+  return cacheHash(JSON.stringify({namespace,input}));
+}
+function getCachedSummary(key){return key?summaryCache.get(key):undefined;}
+function setCachedSummary(key,value){if(!key||typeof value!=='string'||!value)return;summaryCache.delete(key);summaryCache.set(key,value);while(summaryCache.size>SUMMARY_CACHE_MAX)summaryCache.delete(summaryCache.keys().next().value);}
+function clearSummaryCache(){summaryCache.clear();}
 /* 有界并发 map：结果按输入下标回填，顺序确定；任一 worker 抛错时终止整轮
    （与旧串行语义一致：失败不归档、不产生半截记忆），其余 worker 的错误被吞掉
    以避免未处理的 rejection，真正原因由第一个失败向上抛出。 */
@@ -249,7 +270,7 @@ async function pageSummaries(messages,cap,archive,ensure){
   messages.forEach((m,i)=>{if(i===insertion)next.push(locator);if(m!==existing&&!removed.has(i))next.push(m);});
   return next;
 }
-async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,summaryBudget,historyOnly=false,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments',concurrency=SUMMARY_CONCURRENCY}){
+async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,summaryBudget,historyOnly=false,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments',concurrency=SUMMARY_CONCURRENCY,summaryCacheNamespace=''}){
   /* session 模式是对“当前活跃会话”本身的整理：没有独立归档可供回查，被拦的段不能
      用占位记忆顶替（会伪装成“已整理”）。因此只有 history/segments 模式才降级。 */
   const throwBlocked=e=>{throw e.code==='SUMMARY_BLOCKED'?e:summaryBlockedError(e.summaryDiagnostic||{phase:'summary_request',stage:'request_or_provider_error',reason:'blocked'});};
@@ -275,6 +296,9 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
     const summaries=await mapLimited([...chunks.keys()].map(part=>({part})),concurrency,async ({part})=>{
       const chunk=chunks[part];
       const input=mode==='session'?sessionSummaryInput(current,indices):[{role:'system',content:SUMMARY_PROMPT},{role:'user',content:'独立历史原文片段 '+(part+1)+'（只记录本片段，不推断未提供内容）：\n'+chunk}];
+      const cacheKey=summaryCacheNamespace?summaryCacheKey(input,summaryCacheNamespace+'|'+mode):null;
+      const cached=getCachedSummary(cacheKey);
+      if(cached){onProgress({phase:'cache_hit',index:part+1,total:chunks.length,calls,cached:true});return cached;}
       /* 段级安全拦截降级（2026-10-06）：共读类原文（如小说情节）会撞压缩模型的内容安全墙。
          旧行为整轮失败且不重试 → 该会话永远无法继续压缩，用户每条消息都被卡。
          新行为：blocked 的段用元数据占位记忆（原文仍在 archives 可 read_context 回查），
@@ -283,7 +307,7 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
       let segmentBlocked=null;
       for(let attempt=0;attempt<2;attempt++){
         if(++calls>callBudget)throw Object.assign(new Error('本轮阅读记忆整理达到调用上限，请分批阅读。原始内容未删除。'),{status:413});
-        ensure();onProgress();
+        ensure();onProgress({phase:'summarize',index:part+1,total:chunks.length,attempt:attempt+1,calls});
         const maxTokens=SUMMARY_TOKENS;
         let response;try{response=await summarize(mode==='session'?(attempt?sessionSummaryInput(current,indices,true):input):attempt?[{...input[0],content:input[0].content+'\n上次摘要未通过完整性检查。请简短整理，正文控制在1500字以内，不输出工具调用。'},input[1]]:input,{maxTokens});}
         catch(e){
@@ -295,7 +319,10 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
           throw e;
         }
         ensure();
-        try{return summaryText(response);}
+        try{
+          const text=summaryText(response);setCachedSummary(cacheKey,text);
+          return text;
+        }
         catch(e){
           /* 内容拦截必须可降级：blocked 不是“摘要质量差”，而是这一段的原文再也过不了
              压缩模型的安全分类器。旧实现（重试无望→throw）会让整轮归档作废，于是 backlog
@@ -321,4 +348,4 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
     current=next;changed=true;
   }
 }
-module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,SUMMARY_CONCURRENCY,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries,mapLimited};
+module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,SUMMARY_CONCURRENCY,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries,mapLimited,summaryCacheKey,clearSummaryCache};

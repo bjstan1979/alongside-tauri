@@ -69,11 +69,12 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const reduce=async (messages,historyOnly=false)=>{
     try{
       const result=await compact({messages,tools,historyOnly,mode:'segments',maxOutput:Number(c.max_tokens)||16384,...(Number.isFinite(Number(c.contextWindow))&&Number(c.contextWindow)>0?{window:Number(c.contextWindow)}:{}),...(Number.isFinite(Number(c.compactAtRatio))?{ratio:Number(c.compactAtRatio)}:{}),...(Number.isFinite(Number(c.compactBudget))?{budget:Number(c.compactBudget)}:{}),...client,maxCalls:remainingSummaries,
+        summaryCacheNamespace:client.summaryCacheNamespace(),
         summarize:async(input,settings)=>{
           remainingSummaries--;summaryModel=compressionConfig(c).model;
           try{return await client.summarize(input,settings);}
           catch(err){err.modelFailure={phase:'compression',model:summaryModel};throw err;}
-        },onProgress:()=>options.onContextStatus?.(true)});
+        },onProgress:status=>options.onContextStatus?.(status||{phase:'summarize'})});
       if(result.calls>0)summaryCompleted=true;
       return result;
     }catch(err){

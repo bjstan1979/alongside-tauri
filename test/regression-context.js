@@ -88,6 +88,16 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     assert.ok(saved.every(m=>m.role==='user'));
     for(const memory of saved)assert.ok(requests.at(-1).messages.some(m=>m.content===memory.content));
     mode='recover';await ask('回查最早原文');assert.match(await page.locator('#bThread').innerText(),/已回查原始证据甲/);assert.ok(requests.at(-1).messages.some(m=>m.role==='tool'&&m.content.includes('原始证据甲 0')));
+    /* read_context 两种视图：默认必须仍是不含重复正文的原始页；view:'readable' 才给脱壳正文。 */
+    const stored=await api('context/read?'+new URLSearchParams({note_uid:uid,session,id:legacy.id,offset:0}));
+    assert.ok(stored.text.includes('原始证据甲 0'));assert.ok(Array.isArray(stored.readable));
+    const rawView=await page.evaluate(id=>TOOL_REGISTRY.read_context.run({id,offset:0}),legacy.id);
+    assert.equal(rawView.ok,true);assert.ok(String(rawView.text).includes('原始证据甲 0'));
+    assert.equal(rawView.readable,undefined,'默认视图不得重复下发正文，否则同一页计两次 token');
+    const readableView=await page.evaluate(id=>TOOL_REGISTRY.read_context.run({id,offset:0,view:'readable'}),legacy.id);
+    assert.equal(readableView.text,undefined,'readable 视图不得再下发原始 JSON 文本');
+    assert.ok(JSON.stringify(readableView.readable).includes('原始证据甲 0'));assert.ok(readableView.readable.every(r=>r.role&&Number.isInteger(r.start)));
+    console.log('PASS: read_context default raw page and opt-in readable view stay mutually exclusive');
     assert.equal(await page.evaluate(()=>noteToMarkdown()),before);console.log('PASS: persistent reading memory, raw conversation retained, native read_context recovery and untouched note');
     mode='chat-blocked';await seed(150,4,'中'.repeat(62000));const beforeChatBlocked=summaryCount;
     await ask('整理成功后的聊天拦截');assert.ok(summaryCount>beforeChatBlocked);
@@ -118,7 +128,9 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     console.log('PASS: long reading continuation uses bounded summary without dropping current quote or breaking tool protocol');
     await seed(200,1,'中'.repeat(60000));const baseline=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).version;
     mode='hold';const held=new Promise(r=>arrived=r);if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill('整理时停止');await page.locator('#bSend').click();await held;
-    await page.getByText('正在整理阅读记忆（原文保留）',{exact:false}).waitFor();await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);pending();
+    await page.getByText('正在整理阅读记忆（原文保留）',{exact:false}).waitFor();
+    /* 进度可见性：整理期间必须同时显示“第 n/m 段”，而不仅是布尔状态。 */
+    await page.getByText(/正在整理阅读记忆（原文保留）第 \d+\/\d+ 段/).waitFor({timeout:15000});await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating);pending();
     assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);console.log('PASS: stop during summarization leaves persistent memory unchanged');
     mode='fail';await ask('模拟摘要失败');assert.equal((await api('context?'+new URLSearchParams({note_uid:uid,session}))).version,baseline);assert.match(await page.locator('#bThread').innerText(),/阅读记忆整理失败/);
     await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});

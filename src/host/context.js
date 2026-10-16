@@ -38,6 +38,7 @@ function contextClient(c,identity,session,signal){
     save:b=>post('/view',b),
     archive:async (messages,options={})=>(await post('/archive',{messages,...options})).id,
     onSummaryError:details=>dlogErr('context-summary',JSON.stringify({...details,...(summaryModel?{model:summaryModel.model,provider:summaryModel.provider}:{} )})),
+    summaryCacheNamespace:()=>{const selected=compressionConfig(c);return JSON.stringify({note_uid:identity.noteUid,session,provider:selected.provider,model:selected.model,reasoning_effort:selected.reasoning_effort||''});},
     summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
       await verify();const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};
       /* apiFetch 的 timeout 只负责等响应头；压缩接口是 stream:false，服务端可能已经发出
@@ -73,6 +74,12 @@ async function excludeBlockedTurn(scope,turnId){
 async function readContextTool(args){
   const identity=workspaceScope.capture(),signal=state.generationAbort?.signal;
   const result=await contextJSON('/read?'+new URLSearchParams({note_uid:identity.noteUid,session:state.session,id:args.id,offset:args.offset??0}),{signal});
-  if(!identity.current())throw new Error('工作区已变化。');return {ok:true,...result};
+  if(!identity.current())throw new Error('工作区已变化。');
+  /* 默认仍是原始字节页（协议与回查语义不变）。
+     view:'readable' 时才用脱壳正文：role/正文/坐标，去掉了 JSON 结构、转义和引号。
+     两者不能同时下发：同一段内容会重复计费 token，而这次改进的目的正是省 token。 */
+  const {readable,text,...rest}=result;
+  if(args.view==='readable')return {ok:true,...rest,readable};
+  return {ok:true,...rest,text};
 }
 export {compact,wireMessages,MEMORY_RULE,contextClient,readContextTool,excludeBlockedTurn};

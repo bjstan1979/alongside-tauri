@@ -39,13 +39,21 @@ async function aiRespond(userText, quote, options = {}){
     // 可能持续数秒，用户必须能看见模型在干活
     setChatBody(m,'');
     const status=el('div','chat-status',t('正在连接模型…'));m.append(status);
-    let dots = 0, elapsed = 0, firstContent = false, partial = "",organizing=false;
+    let dots = 0, elapsed = 0, firstContent = false, partial = "",organizing=false,contextStatus=null;
     const statusTick = setInterval(() => {
       if(firstContent || !state.generating){ clearInterval(statusTick); return; }
       elapsed += 0.4;
       dots = (dots + 1) % 4;
       let label;
-      if(organizing)label=t("正在整理阅读记忆（原文保留）");
+      if(organizing){
+        /* 保留“（原文保留）”这句保证语：浏览器回归用子串断言它，而且它本身就是对用户的重要承诺；
+           进度只能追加在后面，不能把它替换掉。 */
+        const base=t("正在整理阅读记忆（原文保留）");
+        label=contextStatus?.phase==='cache_hit'
+          ?base+(contextStatus.cached?'（复用已整理的片段）':'')
+          :contextStatus?.total?base+'第 '+(contextStatus.index||0)+'/'+contextStatus.total+' 段'
+          :base;
+      }
       else if(elapsed < 1.2) label = t("正在连接模型");
       else if(elapsed < 25) label = t("正在思考");
       else label = "还在思考（已等 " + Math.floor(elapsed) + " 秒）";
@@ -60,7 +68,7 @@ async function aiRespond(userText, quote, options = {}){
          （8a35f67 误删了这行流式渲染，导致回复不再逐字出现而是最后一次性蹦出） */
       stream.update(chunk);
       readoutFeed(chunk);          /* 语音播报：同一累计全文，句级队列内部去重 */
-    }, {...options, signal,onContextStatus:active=>{organizing=active;},onReasoning:text=>setReasoning(m,text,{pending:true})})
+    }, {...options, signal,onContextStatus:status=>{organizing=!!status;contextStatus=typeof status==='object'?status:null;},onReasoning:text=>setReasoning(m,text,{pending:true})})
       .catch(err => {
         if(isGenerationStopped(err)){ showGenerationStopped(m, partial); return {stopped:true}; }
         removeMsgRow(m); readoutAbort(); return { error: friendlyError(err),reasoning:m._reasoning };
