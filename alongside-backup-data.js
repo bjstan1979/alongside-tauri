@@ -55,6 +55,13 @@ function digest(file){
   finally{fs.closeSync(fd);}
   return h.digest('hex');
 }
+function dbSchemaVersion(file){
+  const db=new DatabaseSync(file,{readOnly:true});
+  try{
+    const value=Number(db.prepare('PRAGMA user_version').get().user_version);
+    return Number.isSafeInteger(value)&&value>=0?value:0;
+  }finally{db.close();}
+}
 function inspectDB(file){
   const db=new DatabaseSync(file,{readOnly:true});
   try{
@@ -68,7 +75,7 @@ function verify(dir){
   const file=path.join(dir,'manifest.json'); regular(file);
   const m=JSON.parse(fs.readFileSync(file,'utf8'));
   if(m.format!==FORMAT||typeof m.owner!=='string'||!Array.isArray(m.files)||!m.files.length||!Number.isFinite(m.createdAt))throw Error('无效的备份清单');
-  if(m.schemaVersion!==undefined&&(!Number.isSafeInteger(m.schemaVersion)||m.schemaVersion<1))throw Error('备份清单的数据架构版本无效');
+  if(m.schemaVersion!==undefined&&(!Number.isSafeInteger(m.schemaVersion)||m.schemaVersion<0))throw Error('备份清单的数据架构版本无效');
   if(m.schemaVersion!==undefined&&m.schemaVersion>SCHEMA_VERSION)
     throw Error('迁移包来自更新版本的并肩，请先升级本机应用后再导入');
   const seen=new Set();
@@ -126,6 +133,28 @@ function mountedWin(cfg){
   return st;
 }
 function copyFile(src,dest){regular(src);fs.copyFileSync(src,dest,fs.constants.COPYFILE_EXCL);fs.chmodSync(dest,0o600);sync(dest);}
+function linkPrevious(prev,rel,src,dest,currentSha){
+  const old=prev&&prev.files.get(rel);
+  if(!old||old.size!==regular(src).size||old.sha256!==currentSha)return false;
+  try{
+    const from=path.join(prev.folder,rel);
+    if(fs.lstatSync(from).isSymbolicLink()||fs.statSync(from).size!==old.size)return false;
+    fs.linkSync(from,dest);
+    if(digest(dest)!==currentSha){fs.unlinkSync(dest);return false;}
+    return true;
+  }catch{
+    try{fs.unlinkSync(dest);}catch{}
+    return false;
+  }
+}
+function previousSnapshot(dir,owner){
+  const record=records(dir,owner)[0];
+  if(!record)return null;
+  try{
+    const folder=path.join(dir,record.name),manifest=JSON.parse(fs.readFileSync(path.join(folder,'manifest.json'),'utf8'));
+    return {folder,createdAt:manifest.createdAt,files:new Map(manifest.files.map(f=>[f.path,f]))};
+  }catch{return null;}
+}
 async function snapshot(cfg){
   ownRoot(cfg.localDir,cfg.owner);
   const lock=path.join(cfg.localDir,'.backup.lock');
@@ -162,15 +191,17 @@ async function snapshot(cfg){
       db.exec('VACUUM;');
     }finally{db.close();}
     fs.chmodSync(path.join(temp,'alongside.db'),0o600);
-    const files=['alongside.db'];
+    const files=['alongside.db'],prevSnap=previousSnapshot(cfg.localDir,cfg.owner);
     if(fs.existsSync(cfg.images)){
       if(fs.lstatSync(cfg.images).isSymbolicLink())throw Error('图片目录不能是符号链接');
       fs.mkdirSync(path.join(temp,'images'),{mode:0o700});
       for(const name of fs.readdirSync(cfg.images).sort()){
         if(!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name))throw Error('图片目录包含不支持的文件名');
-        const src=path.join(cfg.images,name),dest=path.join(temp,'images',name),before=digest(src);
-        copyFile(src,dest);if(digest(dest)!==before||digest(src)!==before)throw Error('图片在备份期间发生变化，请重试');
-        files.push('images/'+name);
+        const src=path.join(cfg.images,name),dest=path.join(temp,'images',name),before=digest(src),rel='images/'+name;
+        if(!linkPrevious(prevSnap,rel,src,dest,before)){
+          copyFile(src,dest);if(digest(dest)!==before||digest(src)!==before)throw Error('图片在备份期间发生变化，请重试');
+        }
+        files.push(rel);
       }
     }
     const entries=files.map(f=>({path:f,size:regular(path.join(temp,f)).size,sha256:digest(path.join(temp,f))}));
@@ -179,11 +210,11 @@ async function snapshot(cfg){
       /* 首次 verify 的结果直接复用：原来同一快照 verify 两遍（整库重哈希 ×2），
          且第二遍在 try 外，损坏会中断本该走“另存新快照”的路径 */
       let prevM=null,valid=false;try{prevM=verify(path.join(cfg.localDir,prev.name));valid=true;}catch{/* Preserve damaged copy and create a fresh verified one. */}
-      if(valid && prevM.schemaVersion===SCHEMA_VERSION){
+      if(valid && prevM.schemaVersion<=SCHEMA_VERSION){
         fs.rmSync(temp,{recursive:true});return {...prev,unchanged:true};
       }
     }
-    const manifest={format:FORMAT,schemaVersion:SCHEMA_VERSION,owner:cfg.owner,createdAt:Date.now(),fingerprint,files:entries,counts:inspectDB(path.join(temp,'alongside.db')),credentials:'excluded; member access tokens must be reissued'};
+    const manifest={format:FORMAT,schemaVersion:dbSchemaVersion(path.join(temp,'alongside.db')),owner:cfg.owner,createdAt:Date.now(),fingerprint,files:entries,counts:inspectDB(path.join(temp,'alongside.db')),credentials:'excluded; member access tokens must be reissued'};
     writeJSON(path.join(temp,'manifest.json'),manifest);verify(temp);if(fs.existsSync(path.join(temp,'images')))sync(path.join(temp,'images'),true);sync(temp,true);
     fs.renameSync(temp,path.join(cfg.localDir,name));sync(cfg.localDir,true);prune(cfg.localDir,cfg.owner);
     return {name,createdAt:manifest.createdAt,fingerprint,counts:manifest.counts,unchanged:false};

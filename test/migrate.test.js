@@ -37,8 +37,8 @@ test('migration snapshots carry a schema version and reject newer packages clear
   try{
     const manifestPath=path.join(source.package,'manifest.json');
     const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
-    assert.equal(manifest.schemaVersion,backupData.SCHEMA_VERSION);
-    assert.equal(backupData.verify(source.package).schemaVersion,backupData.SCHEMA_VERSION);
+    assert.equal(manifest.schemaVersion,0);
+    assert.equal(backupData.verify(source.package).schemaVersion,0);
     manifest.schemaVersion=backupData.SCHEMA_VERSION+1;
     fs.writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');
     assert.throws(()=>backupData.verify(source.package),/请先升级本机应用/);

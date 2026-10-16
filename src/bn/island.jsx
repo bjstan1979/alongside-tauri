@@ -26,7 +26,8 @@ const ctx = {
   pendingHtml: null,
   pendingDocument: null,
   settled: false,        // 播种完成且视图挂载：此后 onChange 才向主文件发事务回调
-  settleWaiters: [],     // 等待播种/全量替换真正落地的 resolve 队列（settle() 用）
+  settleWaiters: [],     // 等待播种/全量替换真正落地的 settle 队列（settle() 用）
+  settleError: null,
   focusOn: false,        // 专注模式
   root: null,            // React root（硬重挂复用）
   shell: null,
@@ -40,10 +41,19 @@ const ctx = {
 /* 播种/替换落地完成：记录撤销基线并唤醒所有 settle() 等待者 */
 function markSettled(){
   ctx.settled = true;
+  ctx.settleError = null;
   try{ ctx.lastDocJson=JSON.stringify(ctx.editor.document); }catch{}
   undoBaseline = historyDepths() || { done: 0, undone: 0 };
   const waiters = ctx.settleWaiters.splice(0);
-  waiters.forEach(r => { try{ r(true); }catch(e){} });
+  waiters.forEach(({ resolve }) => { try{ resolve(true); }catch(e){} });
+}
+function markSettleFailed(error){
+  const failure = error instanceof Error ? error : new Error(String(error || "编辑器载入失败"));
+  ctx.settled = false;
+  ctx.settleError = failure;
+  const waiters = ctx.settleWaiters.splice(0);
+  waiters.forEach(({ reject }) => { try{ reject(failure); }catch(e){} });
+  console.error("[BN] 编辑器播种失败:", failure.message);
 }
 
 /* 撤销栈基线：全量替换（播种/切笔记/撤销恢复）后记录 history 深度，
@@ -173,8 +183,11 @@ const collapsePlugin = new Plugin({
     decorations(state){
       const value = collapseKey.getState(state) || { ids: new Set(), hidden: new Set() };
       const decorations = [];
+      const foldedBlocks = foldBlocksFromDoc(state.doc);
+      const hidden = collapsedBlockIds(foldedBlocks, value.ids);
+      const firstBlockId = foldedBlocks[0]?.id;
       state.doc.descendants((node, pos) => {
-        if(node.type.name === "blockContainer" && value.hidden.has(node.attrs?.id))
+        if(node.type.name === "blockContainer" && hidden.has(node.attrs?.id))
           decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: "alongside-heading-hidden" }));
         if(node.type.name === "heading"){
           const $pos = state.doc.resolve(pos);
@@ -183,7 +196,7 @@ const collapsePlugin = new Plugin({
             const ancestor = $pos.node(d);
             if(ancestor.type.name === "blockContainer"){ blockId = ancestor.attrs?.id; break; }
           }
-          if(!blockId || blockId === foldBlocksFromDoc(state.doc)[0]?.id) return;
+          if(!blockId || blockId === firstBlockId) return;
           const button = document.createElement("button");
           button.type = "button";
           button.className = "alongside-heading-toggle";
@@ -446,6 +459,9 @@ function bindAnchorEvents(){
   bindAnchorEvents.done = true;
   document.addEventListener("keydown", e => { ctx.ctrlDown = !!(e.ctrlKey || e.metaKey); }, true);
   document.addEventListener("keyup", e => { ctx.ctrlDown = !!(e.ctrlKey || e.metaKey); }, true);
+  const clearModifierState = () => { ctx.ctrlDown = false; ctx.ctrlAtDown = false; };
+  window.addEventListener("blur", clearModifierState, true);
+  document.addEventListener("visibilitychange", clearModifierState, true);
   /* mousedown 时刻的 Ctrl 留档：keyup 若抢在 mouseup 前到达（输入事件乱序），
      click 的 ctrlKey 已失真——以按下时刻兜底 */
   /* 徽章取消在 mousedown 处理（click 版实测两种失灵）：① 编辑打字后 Firefox 对
@@ -673,6 +689,7 @@ const api = {
     ctx.pendingHtml = seedHtml || null;
     ctx.pendingDocument = seedDocument || null;
     ctx.settled = false;
+    ctx.settleError = null;
     ctx.root = createRoot(host);
     /* 锁定提示条在挂载期预创建（host 的**后续兄弟**——React root 容器内手动子节点
        会被 reconcile 清掉，2026-10-08 controls 实测）。setWorkspaceLocked 只 toggle
@@ -712,6 +729,7 @@ const api = {
     ctx.pendingHtml = html == null ? "" : String(html);
     ctx.pendingDocument = null;
     ctx.settled = false;
+    ctx.settleError = null;
     ctx.remountCounter++;
     ctx.root.render(React.createElement(EditorIsland, { key: "bn-" + ctx.remountCounter, shell: ctx.shell }));
     return true;
@@ -721,13 +739,30 @@ const api = {
     ctx.pendingDocument = validateDocument(doc);
     ctx.pendingHtml = null;
     ctx.settled = false;
+    ctx.settleError = null;
     ctx.remountCounter++;
     ctx.root.render(React.createElement(EditorIsland, {key:'bn-' + ctx.remountCounter, shell:ctx.shell}));
     return true;
   },
   /* 等待当前播种/全量替换真正落地（setEditorHTML 为异步重挂）。已落地时立即 resolve。
      调用方（保存/切笔记/撤销）必须等它再读文档，否则会读到旧文档（新笔记竞态根因）。 */
-  settle: () => ctx.settled ? Promise.resolve(true) : new Promise(res => ctx.settleWaiters.push(res)),
+  settle: (timeoutMs = 15000) => {
+    if(ctx.settled) return Promise.resolve(true);
+    if(ctx.settleError) return Promise.reject(ctx.settleError);
+    return new Promise((resolve, reject) => {
+      const waiter = { resolve, reject, timer: null };
+      const finish = (fn, value) => {
+        if(waiter.timer) clearTimeout(waiter.timer);
+        const i = ctx.settleWaiters.indexOf(waiter);
+        if(i >= 0) ctx.settleWaiters.splice(i, 1);
+        fn(value);
+      };
+      waiter.resolve = value => finish(resolve, value);
+      waiter.reject = error => finish(reject, error);
+      waiter.timer = setTimeout(() => waiter.reject(new Error("编辑器载入超时，请重新打开笔记")), timeoutMs);
+      ctx.settleWaiters.push(waiter);
+    });
+  },
   getTitleText: () => withEditor(editor => {
     const first = editor.document[0];
     return first && first.type === "heading" ? blockToPlainText(first) : "";
@@ -777,7 +812,13 @@ const api = {
           return "[" + label + "](" + href + ")";
         }
         if(typeof it.text !== "string") return "";
-        let t = it.text.replace(/\|/g, "\\|");
+        // Escape source punctuation before adding intentional style markers. A cell
+        // newline becomes an explicit HTML break so it cannot terminate the row.
+        let t = it.text
+          .replace(/\\/g, "\\\\")
+          .replace(/\|/g, "\\|")
+          .replace(/\r?\n/g, "<br>")
+          .replace(/[\\*`_=~\[\]]/g, "\\$&");
         const st = it.styles || {};
         if(st.backgroundColor) t = "==" + t + "=={" + st.backgroundColor + "}";
         if(st.code) t = "`" + t + "`";
@@ -800,7 +841,11 @@ const api = {
     let buf = [];
     const flush = () => {
       if(!buf.length) return;
-      try{ parts.push(fn.call(editor, buf).trim()); }catch(e){}
+      try{ parts.push(fn.call(editor, buf).trim()); }
+      catch(e){
+        // Never report a complete export after silently dropping a batch.
+        parts.push(buf.map(plain).filter(Boolean).join("\n\n"));
+      }
       buf = [];
     };
     for(const b of doc){
@@ -854,7 +899,7 @@ const api = {
     flush();
     const body = parts.filter(Boolean).join("\n");
     if(body) return body;
-    return editor.document.map(b => '<p class="bn-' + b.type + '">' + blockToPlainText(b) + "</p>").join("\n") || "<p></p>";
+    return editor.document.map(b => "<p>" + escH(blockToPlainText(b)) + "</p>").join("\n") || "<p></p>";
   }, "<p></p>"),
   pmSelectionText: () => withEditor(editor => {
     const view = viewOf(editor);
@@ -1020,11 +1065,6 @@ const api = {
      返回 null=成功，字符串=给模型的错误。async：md 解析需要 await。 */
   applyWorkspaceOps: (view, ops) => withEditor(async editor => {
     const doc = () => editor.document;
-    const snapshot = JSON.parse(JSON.stringify(editor.document));
-    const restore = () => {
-      try{ editor.replaceBlocks(editor.document, JSON.parse(JSON.stringify(snapshot))); }
-      catch(e2){ console.error("[BN] edit_workspace 回滚失败:", e2 && e2.message); }
-    };
     const findBlock = (id, i, what) => {
       const b = doc().find(x => x.id === String(id));
       if(!b){
@@ -1069,13 +1109,24 @@ const api = {
       for(let i=0;i<hit;i++)start+=chars[i].length;
       return {start,length:needle.reduce((n,c)=>n+c.length,0)};
     };
+    const parsedBlocks = new Map();
+    for(let i = 0; i < ops.length; i++){
+      const op = ops[i] || {};
+      const kind = String(op.op || "");
+      if(["replace_all","replace","replace_range","insert_before","insert_after","append","prepend"].includes(kind))
+        parsedBlocks.set(i, await mdBlocks(op.markdown, i, kind));
+    }
+    const blocksFor = i => parsedBlocks.get(i) || [];
+    let activeTr = null;
     try{
-      for(let i = 0; i < ops.length; i++){
+      editor.transact(tr => {
+        activeTr = tr;
+        for(let i = 0; i < ops.length; i++){
         const op = ops[i] || {};
         const kind = String(op.op || "");
         if(!kind) throw new Error("第 " + (i+1) + " 条操作缺少 op 字段");
         if(kind === "replace_all"){
-          const blocks = await mdBlocks(op.markdown, i, kind);
+          const blocks = blocksFor(i);
           const keepTitle = doc()[0] && doc()[0].type === "heading" ? [doc()[0]] : [];
           const targets=doc().slice(keepTitle.length), replacements=blocks.length ? blocks : [{ type: "paragraph" }];
           // A brand-new note may contain only its title (empty HTML paragraphs
@@ -1088,7 +1139,7 @@ const api = {
         if(needsTarget && !op.target_id) throw new Error("第 " + (i+1) + " 条操作（" + kind + "）缺少 target_id");
         const target = needsTarget ? findBlock(op.target_id, i, "操作") : null;
         if(kind === "replace"){
-          const blocks = await mdBlocks(op.markdown, i, kind);
+          const blocks = blocksFor(i);
           if(!blocks.length) throw new Error("第 " + (i+1) + " 条 replace 的 markdown 解析为空");
           if(blocks.length === 1){
             /* 单块替换保留原块 id：身份跨操作连续（updateBlock 原地更新不改 id） */
@@ -1103,7 +1154,7 @@ const api = {
           const a = doc().findIndex(x => x.id === target.id);
           const b = doc().findIndex(x => x.id === String(op.end_id));
           if(b < a) throw new Error("第 " + (i+1) + " 条 replace_range 终点在起点之前");
-          const blocks = await mdBlocks(op.markdown, i, kind);
+          const blocks = blocksFor(i);
           editor.replaceBlocks(doc().slice(a, b + 1), blocks.length ? blocks : [{ type: "paragraph" }]);
           continue;
         }
@@ -1116,7 +1167,8 @@ const api = {
           // from a plain-text projection destroys unrelated links and marks.
           const view = viewOf(editor);
           let inlineNode = null, contentStart = null;
-          view.state.doc.descendants((node, pos) => {
+          if(!activeTr) throw new Error("编辑事务未初始化");
+          activeTr.doc.descendants((node, pos) => {
             if(node.type.name === "blockContainer" && node.attrs.id === target.id && node.firstChild?.inlineContent){
               inlineNode = node.firstChild; contentStart = pos + 2;
               return false;
@@ -1142,11 +1194,12 @@ const api = {
                 "。目标块[" + target.id + "]当前原文：「" + preview + "」；请逐字复制其中唯一原文，或改用 replace 提交整块新内容。");
             }
           }
-          view.dispatch(view.state.tr.insertText(replacement, contentStart + hitIdx, contentStart + hitIdx + hitLen));
+          if(!activeTr) throw new Error("编辑事务未初始化");
+          activeTr.insertText(replacement, contentStart + hitIdx, contentStart + hitIdx + hitLen);
           continue;
         }
         if(kind === "insert_before" || kind === "insert_after"){
-          const blocks = await mdBlocks(op.markdown, i, kind);
+          const blocks = blocksFor(i);
           if(blocks.length) editor.insertBlocks(blocks, target, kind === "insert_before" ? "before" : "after");
           continue;
         }
@@ -1163,7 +1216,7 @@ const api = {
           continue;
         }
         if(kind === "append" || kind === "prepend"){
-          const blocks = await mdBlocks(op.markdown, i, kind);
+          const blocks = blocksFor(i);
           if(!blocks.length) continue;
           if(kind === "append"){
             const last = doc()[doc().length - 1];
@@ -1176,11 +1229,13 @@ const api = {
           continue;
         }
         throw new Error("第 " + (i+1) + " 条操作 op=" + kind + " 不被支持（支持 replace/replace_range/replace_text/delete/insert_before/insert_after/move_before/move_after/append/prepend/replace_all）");
-      }
+        }
+      });
+      activeTr = null;
       ensureAnchorBadges();   // 目标块可能被删：宿主已删的锚点清掉，徽章即时消失
       return null;
     }catch(e){
-      restore();              // 原子性：失败时工作区回到操作前
+      activeTr = null;
       ensureAnchorBadges();
       /* 相似 id 提示：错误 id 与真实块仅差 1-2 字符时，直接给出正确 id + 逐字符复制指引，
          把模型纠错从"自行重读快照"压缩为"当轮一次成功"（2026-10-08 Windows 现场 4 连败的教训）。 */
@@ -1726,6 +1781,8 @@ function makeShell(){
 /* 旧笔记传输语法 → 标准 HTML（统一架构：组件词汇只活在传输层，落地即标准节点）。
    BN HTML 导入的 checklist 语法是 <li><input type="checkbox" checked>。 */
 function normalizeLegacyHTML(html){
+  // Keep parsed nodes inert, including when collecting them into temporary holders.
+  const document = window.document.implementation.createHTMLDocument("");
   const tpl = document.createElement("template");
   tpl.innerHTML = String(html || "");
   const frag = tpl.content;
@@ -1741,7 +1798,11 @@ function normalizeLegacyHTML(html){
   frag.querySelectorAll(".art").forEach(art => {
     const kind = [...art.classList].find(c => ["tbl","mm","story","todo","img","callout"].includes(c)) || "story";
     const out = document.createDocumentFragment();
-    const makeP = inner => { const p = document.createElement("p"); p.innerHTML = inner; return p; };
+    const makeP = (inner, textOnly = false) => {
+      const p = document.createElement("p");
+      if(textOnly) p.textContent = inner; else p.innerHTML = inner;
+      return p;
+    };
     if(kind === "todo"){
       const ul = document.createElement("ul");
       art.querySelectorAll(".todo-row").forEach(row => {
@@ -1768,10 +1829,10 @@ function normalizeLegacyHTML(html){
       /* story / callout → blockquote：callout 行转段，story 取段落 */
       const bq = document.createElement("blockquote");
       const lines = kind === "callout" ? [...art.querySelectorAll(".callout-line")] : [];
-      if(lines.length) lines.forEach(l => bq.appendChild(makeP(l.textContent)));
+      if(lines.length) lines.forEach(l => bq.appendChild(makeP(l.textContent, true)));
       else {
         art.querySelectorAll("p").forEach(p => bq.appendChild(makeP(p.innerHTML)));
-        if(!bq.children.length && art.textContent.trim()) bq.appendChild(makeP(art.textContent.trim()));
+        if(!bq.children.length && art.textContent.trim()) bq.appendChild(makeP(art.textContent.trim(), true));
       }
       if(bq.children.length) out.appendChild(bq);
     }
@@ -1785,6 +1846,7 @@ function normalizeLegacyHTML(html){
 }
 
 async function htmlToBlocks(editor, html){
+  const document = window.document.implementation.createHTMLDocument("");
   const normalized = normalizeLegacyHTML(html);
   /* 分段解析：自定义 pre（md 协议词汇）切成独立段直接造块，其余片段走标准解析，按序拼接 */
   const tpl = document.createElement("template");
@@ -2039,7 +2101,7 @@ function EditorIsland({ shell }){
         return;
       }
       markSettled();
-    })();
+    })().catch(markSettleFailed);
   }, [editor]);
   return React.createElement(BlockNoteView, {
     editor,
