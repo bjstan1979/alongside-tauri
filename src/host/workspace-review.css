@@ -19,11 +19,6 @@
 #proposalBar.show { box-shadow: 0 8px 24px rgba(35,38,43,.08); }
 #proposalBar button.pb-apply { background: var(--pm-stone-blue); color: #fff; }
 #proposalBar button.pb-undo { color: var(--pm-cinnabar); }
-#blockReviewDialog .br-kind { color: var(--pm-cinnabar); }
-#blockReviewDialog .br-text del { color: var(--pm-cinnabar); text-decoration-thickness: 1px; }
-#blockReviewDialog .br-text ins { color: var(--pm-cinnabar); text-decoration: underline dashed; text-underline-offset: 4px; }
-#blockReviewDialog .br-done .br-text { opacity: .58; }
-#blockReviewDialog .br-revert:hover { border-color: var(--pm-cinnabar); color: var(--pm-cinnabar); }
 @media (max-width: 900px) {
   #pmHost .bn-editor { padding-inline: 20px; }
 }

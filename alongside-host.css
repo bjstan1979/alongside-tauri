@@ -2093,111 +2093,6 @@ body:has(.workspace-shell) #proposalBar.show {
 .materials-upload-list .material-row:last-child {
   border-bottom: 0;
 }
-.block-review-dialog {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--paper);
-  color: var(--ink);
-  padding: 18px 20px;
-  max-width: min(560px, 92vw);
-  max-height: 78vh;
-}
-.block-review-dialog::backdrop {
-  background: rgba(0, 0, 0, .32);
-}
-.block-review-dialog .br-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 6px;
-}
-.block-review-dialog .br-head h2 {
-  font-size: 16px;
-  margin: 0;
-}
-.block-review-dialog .br-close {
-  font-family: var(--font);
-  font-size: 12.5px;
-  padding: 4px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.block-review-dialog .br-close:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.block-review-dialog .br-hint {
-  font-size: 12px;
-  color: var(--ink-3);
-  margin: 6px 0;
-  line-height: 1.6;
-}
-.block-review-dialog .br-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 10px 0;
-  overflow-y: auto;
-}
-.block-review-dialog .br-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.block-review-dialog .br-row.br-done {
-  opacity: .55;
-}
-.block-review-dialog .br-kind {
-  flex: 0 0 auto;
-  font-size: 12px;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-.block-review-dialog .br-text {
-  flex: 1 1 auto;
-  font-size: 12.5px;
-  color: var(--ink-2);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.block-review-dialog .br-text del {
-  color: var(--ink-3);
-}
-.block-review-dialog .br-text ins {
-  text-decoration: none;
-  color: var(--ink);
-}
-.block-review-dialog .br-arrow {
-  color: var(--ink-3);
-  margin: 0 4px;
-}
-.block-review-dialog .br-revert {
-  flex: 0 0 auto;
-  font-family: var(--font);
-  font-size: 12px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.block-review-dialog .br-revert:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.block-review-dialog .br-revert:disabled {
-  opacity: .6;
-  cursor: default;
-}
 .notes-empty {
   font-size: 12px;
   color: var(--ink-3);
@@ -2208,7 +2103,7 @@ body:has(.workspace-shell) #proposalBar.show {
   position: fixed;
   top: 60px;
   right: 16px;
-  z-index: 50;
+  z-index: 150;
   width: 340px;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -4376,39 +4271,6 @@ button[aria-disabled=true] {
 }
 .chat-markdown .chat-plain {
   white-space: pre-wrap;
-}
-.chat-reasoning {
-  margin: 0 0 8px;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.65;
-}
-.chat-reasoning summary {
-  cursor: pointer;
-  width: fit-content;
-  color: var(--ink-3);
-  padding: 3px 0;
-}
-.chat-reasoning summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 3px;
-}
-.chat-reasoning[open] {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 10px;
-}
-.reasoning-note {
-  font-size: 12px;
-  color: var(--ink-3);
-  margin: 6px 0;
-}
-.reasoning-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 260px;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 /* src/host/insights.css */
@@ -8621,25 +8483,6 @@ ul.note-list.mm,
 #proposalBar button.pb-undo {
   color: var(--pm-cinnabar);
 }
-#blockReviewDialog .br-kind {
-  color: var(--pm-cinnabar);
-}
-#blockReviewDialog .br-text del {
-  color: var(--pm-cinnabar);
-  text-decoration-thickness: 1px;
-}
-#blockReviewDialog .br-text ins {
-  color: var(--pm-cinnabar);
-  text-decoration: underline dashed;
-  text-underline-offset: 4px;
-}
-#blockReviewDialog .br-done .br-text {
-  opacity: .58;
-}
-#blockReviewDialog .br-revert:hover {
-  border-color: var(--pm-cinnabar);
-  color: var(--pm-cinnabar);
-}
 @media (max-width: 900px) {
   #pmHost .bn-editor {
     padding-inline: 20px;
@@ -8772,9 +8615,6 @@ ul.note-list.mm,
 .chat-turn-meta[data-state=fail] {
   color: #FFFFFF;
   background: #B42318;
-}
-.chat-reasoning {
-  display: none !important;
 }
 .agreement-strip {
   display: inline-flex !important;

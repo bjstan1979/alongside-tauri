@@ -215,18 +215,11 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     }
     await page.waitForFunction(()=>!state.generating,null,{polling:100,timeout:30000});
     await shot(page,'07-proposal-bar.png');
-    await page.locator('#proposalBar .pb-blocks').click();
-    await page.waitForFunction(()=>!!document.getElementById('blockReviewDialog'),null,{polling:100});
-    await shot(page,'08-block-review.png');
-    const revBtn = page.locator('#blockReviewDialog .br-revert').first();
-    await revBtn.click();
-    await page.waitForFunction(()=>document.querySelectorAll('#blockReviewDialog .br-row.br-done').length>=1,null,{polling:100});
-    await page.locator('#blockReviewDialog .br-close').click();
     await page.locator('#proposalBar .pb-apply').click();
     await page.waitForFunction(()=>typeof saveStatus==='object'&&saveStatus.phase==='synced',null,{polling:100,timeout:15000});
-    const notThere = await page.evaluate(()=>!window.__alongsideBN.getDocument().some(b=>(b.content?.[0]?.text||'').includes('并肩补充的一句话')));
-    assert.ok(notThere,'逐块还原后应用，被还原的段落不应入正文');
-    console.log('PASS 6 聊天驱动修改→提案条→逐块还原→应用');
+    const there = await page.evaluate(()=>window.__alongsideBN.getDocument().some(b=>(b.content?.[0]?.text||'').includes('并肩补充的一句话')));
+    assert.ok(there,'应用提案后段落应入正文');
+    console.log('PASS 6 聊天驱动修改→提案条→应用');
 
     /* ===== 7. 收件箱（真人输入与点击） ===== */
     await page.locator('#materialsReopen').click();

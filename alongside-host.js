@@ -25185,29 +25185,8 @@ ${d.content || ""}` };
     const truncated = typeof text2 === "string" && text2.length > 64e3;
     const value = typeof text2 === "string" ? text2.slice(0, 64e3) : "";
     message._reasoning = value;
-    let panel = message.querySelector(":scope > .chat-reasoning");
-    if (!value.trim()) {
-      panel?.remove();
-      return;
-    }
-    if (!panel) {
-      panel = document.createElement("details");
-      panel.className = "chat-reasoning";
-      const summary = document.createElement("summary");
-      const note = document.createElement("p");
-      note.className = "reasoning-note";
-      note.textContent = "\u6A21\u578B\u63D0\u4F9B\u7684\u601D\u8003\u5185\u5BB9\u6216\u6458\u8981\uFF0C\u4E0D\u4EE3\u8868\u5B8C\u6574\u7684\u5185\u90E8\u8FC7\u7A0B\u3002";
-      const body2 = document.createElement("div");
-      body2.className = "reasoning-text";
-      panel.append(summary, note, body2);
-      message.prepend(panel);
-      panel.addEventListener("toggle", () => {
-        summary.textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : panel.dataset.pending === "true" ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
-      });
-    }
-    panel.dataset.pending = String(pending8);
-    panel.querySelector("summary").textContent = panel.open ? "\u6536\u8D77\u601D\u8003" : pending8 ? "\u601D\u8003\u4E2D\u2026" : "\u67E5\u770B\u601D\u8003";
-    panel.querySelector(".reasoning-text").textContent = value + (truncated ? "\n\uFF08\u601D\u8003\u5185\u5BB9\u8F83\u957F\uFF0C\u4EC5\u4FDD\u7559\u524D 64000 \u5B57\u7B26\uFF09" : "");
+    const panel = message.querySelector(":scope > .chat-reasoning");
+    if (panel) panel.remove();
   }
   var init_reasoning = __esm({
     "src/host/reasoning.js"() {
@@ -28161,7 +28140,8 @@ ${d.content || ""}` };
     const bar = ensureProposalBar();
     bar.querySelector(".pb-text").textContent = "\u5F53\u524D\u9875\u5F85\u5BA1\u9605 \xB7 \u672C\u7B14\u8BB0\u5171 " + pendingProposalPages().length + " \u9875\u5F85\u5BA1\u9605\u2014\u2014\u6EE1\u610F\u5C31\u5E94\u7528";
     bar.querySelector(".pb-apply").disabled = !!state.generating || !!p.reviewing;
-    if (state.generating) document.getElementById("blockReviewDialog")?.remove();
+    if (state.generating) {
+    }
     bar.classList.add("show");
     p.barEl = bar;
   }
@@ -28321,7 +28301,6 @@ ${d.content || ""}` };
       activeProposal = null;
       setEditGuard(null);
       hideProposalBar();
-      document.getElementById("blockReviewDialog")?.remove();
     }
     return p;
   }
@@ -28412,134 +28391,6 @@ ${d.content || ""}` };
   async function undoProposal() {
     return finishProposal("discard");
   }
-  function withGuardSuspended(p, fn) {
-    const g = window.__alongsideEditGuard;
-    const was = g ? g.active : false;
-    if (g) g.active = false;
-    try {
-      return fn();
-    } finally {
-      if (g && was && p.allowedIds) {
-        g.allowedIds = p.allowedIds;
-        g.active = true;
-      }
-    }
-  }
-  async function revertEntry(p, kind, entry) {
-    if (activeProposal !== p || !proposalIsCurrent(p) || state.generating || state.switchingWorkspace || state.turningPage || p.reviewing) return false;
-    const ed = getBN()?._editor;
-    if (!ed) return false;
-    const before = p.beforeSig.find((x) => x.id === entry.id);
-    if (kind === "\u589E") {
-      const ok2 = withGuardSuspended(p, () => {
-        try {
-          return getBN().deleteBlock(entry.id);
-        } catch (e) {
-          return false;
-        }
-      });
-      if (ok2 && p.allowedIds) p.allowedIds.delete(entry.id);
-      return ok2;
-    }
-    if (kind === "\u6539") {
-      const blk = ed.document.find((x) => x.id === entry.id);
-      if (!blk || !before?.raw) return false;
-      const ok2 = withGuardSuspended(p, () => {
-        try {
-          ed.updateBlock(blk, before.raw);
-          return true;
-        } catch (e) {
-          return false;
-        }
-      });
-      return ok2;
-    }
-    const raw = before?.raw;
-    if (!raw) return false;
-    const doc = getBN().getDocument();
-    const idx = p.beforeSig.findIndex((x) => x.id === entry.id);
-    let inserted = null;
-    const ok = withGuardSuspended(p, () => {
-      try {
-        for (let i = idx - 1; i >= 0 && !inserted; i--) {
-          const ref = doc.find((b) => b.id === p.beforeSig[i].id);
-          if (ref) inserted = getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "after");
-        }
-        for (let i = idx + 1; i < p.beforeSig.length && !inserted; i++) {
-          const ref = doc.find((b) => b.id === p.beforeSig[i].id);
-          if (ref) inserted = getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "before");
-        }
-        if (!inserted) inserted = getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], doc[doc.length - 1], "after");
-      } catch (e) {
-        inserted = null;
-      }
-      return !!inserted;
-    });
-    if (ok && inserted?.[0]?.id && p.allowedIds) p.allowedIds.add(inserted[0].id);
-    return ok;
-  }
-  function openBlockReview(p) {
-    if (activeProposal !== p || !proposalIsCurrent(p) || state3.generating || p.reviewing) return;
-    document.getElementById("blockReviewDialog")?.remove();
-    const diff = diffBlocks(p.beforeSig, p.agentSig) || { "\u6539": [], "\u589E": [], "\u5220": [] };
-    const d = el("dialog", "block-review-dialog");
-    d.id = "blockReviewDialog";
-    const head = el("header", "br-head");
-    head.append(el("h2", "", "\u9010\u5757\u5BA1\u9605"));
-    const close = el("button", "br-close", "\u5B8C\u6210");
-    close.type = "button";
-    head.append(close);
-    d.append(head);
-    d.append(el("p", "br-hint", "\u9010\u6BB5\u8FD8\u539F\u5E76\u80A9\u7684\u6539\u52A8\uFF0C\u6216\u4FDD\u7559\u4EE5\u5F85\u6574\u4F53\u5E94\u7528\u3002\u8FD8\u539F\u53EA\u5F71\u54CD\u5BF9\u5E94\u6BB5\u843D\uFF1B\u6574\u7BC7\u7684\u5E94\u7528\u4E0E\u64A4\u9500\u4ECD\u7528\u63D0\u6848\u6761\u3002"));
-    const list2 = el("div", "br-list");
-    let total = 0, reverted = 0;
-    const state3 = /* @__PURE__ */ new Map();
-    for (const [kind, label2] of [["\u6539", "\u6539\u4E86"], ["\u589E", "\u65B0\u589E\u4E86"], ["\u5220", "\u5220\u9664\u4E86"]]) {
-      for (const entry of diff[kind]) {
-        total++;
-        const row = el("div", "br-row");
-        row.append(el("span", "br-kind", label2 + (BLOCK_TYPE_LABEL[entry.type] || entry.type)));
-        const text2 = el("div", "br-text");
-        if (kind === "\u6539") {
-          text2.append(el("del", "", entry.before || ""), el("span", "br-arrow", " \u2192 "), el("ins", "", entry.after || ""));
-        } else if (kind === "\u589E") text2.append(el("ins", "", entry.after || ""));
-        else text2.append(el("del", "", entry.before || ""));
-        row.append(text2);
-        const act = el("button", "br-revert", "\u8FD8\u539F\u6B64\u6BB5");
-        act.type = "button";
-        act.addEventListener("click", async () => {
-          if (state3.get(entry.id)) return;
-          act.disabled = true;
-          try {
-            const ok = await revertEntry(p, kind, entry);
-            if (ok) {
-              state3.set(entry.id, true);
-              reverted++;
-              act.textContent = "\u5DF2\u8FD8\u539F";
-              row.classList.add("br-done");
-              saveAll();
-              updateWatch();
-              if (reverted === total) hint.textContent = "\u5168\u90E8\u6BB5\u843D\u5DF2\u8FD8\u539F\uFF1A\u53EF\u7528\u63D0\u6848\u6761\u300C\u64A4\u9500\u300D\u6574\u4F53\u6536\u56DE\uFF0C\u6216\u300C\u5E94\u7528\u300D\u5165\u8D26\uFF08\u65E0\u53D8\u5316\u65F6\u4E0D\u4F1A\u4EA7\u751F\u591A\u4F59\u4FEE\u8BA2\uFF09\u3002";
-              return;
-            }
-          } finally {
-            act.disabled = false;
-          }
-        });
-        row.append(act);
-        list2.append(row);
-      }
-    }
-    d.append(list2);
-    const hint = el("p", "br-hint", total ? "" : "\u8FD9\u4E00\u8F6E\u6CA1\u6709\u4EA7\u751F\u6B63\u6587\u53D8\u5316\u3002");
-    d.append(hint);
-    d.append(el("p", "br-hint", "\u9884\u89C8\u671F\u95F4\u4F60\u4E5F\u53EF\u4EE5\u76F4\u63A5\u5728\u6B63\u6587\u91CC\u7EE7\u7EED\u4FEE\u6539\u88AB\u5141\u8BB8\u7684\u6BB5\u843D\u3002"));
-    close.addEventListener("click", () => d.close());
-    d.addEventListener("cancel", (e) => e.preventDefault());
-    d.addEventListener("close", () => d.remove());
-    document.body.append(d);
-    d.showModal();
-  }
   var activeProposal, BLOCK_TYPE_LABEL;
   var init_proposals = __esm({
     "src/host/proposals.js"() {
@@ -28583,9 +28434,7 @@ ${d.content || ""}` };
         },
         get undoProposal() {
           return undoProposal;
-        },
-        openBlockReview,
-        revertEntry
+        }
       });
       setInterval(() => {
         if (activeProposal?.owner !== void 0 && activeProposal.owner !== proposalOwner()) restoreProposalGuard();

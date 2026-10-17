@@ -110,11 +110,6 @@
 }
 .chat-turn-meta[data-state="fail"] { color: #FFFFFF; background: #B42318; }
 
-/* 隐藏模型思考折叠条 */
-.chat-reasoning {
-  display: none !important;
-}
-
 /* “这篇的约定”：仅限标签自身可点，去掉多余的斜向箭头，空白区域不可点 */
 .agreement-strip {
   display: inline-flex !important;

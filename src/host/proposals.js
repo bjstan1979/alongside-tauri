@@ -76,7 +76,7 @@ function showProposalBar(p){
   const bar = ensureProposalBar();
   bar.querySelector(".pb-text").textContent = "当前页待审阅 · 本笔记共 " + pendingProposalPages().length + " 页待审阅——满意就应用";
   bar.querySelector(".pb-apply").disabled = !!state.generating || !!p.reviewing;
-  if(state.generating)document.getElementById('blockReviewDialog')?.remove();
+  if(state.generating){ /* 生成中维持现状 */ }
   bar.classList.add("show");
   p.barEl = bar;
 }
@@ -211,7 +211,7 @@ export async function parkCurrentProposal(){
   const p=activeProposal;if(!p)return null;
   if(p.reviewing)throw new Error('正在审阅提案，请稍后切换。');
   await stageCurrentProposal();
-  if(activeProposal===p){activeProposal=null;setEditGuard(null);hideProposalBar();document.getElementById('blockReviewDialog')?.remove();}
+  if(activeProposal===p){activeProposal=null;setEditGuard(null);hideProposalBar();}
   return p;
 }
 export function resumeProposal(p){
@@ -267,121 +267,9 @@ async function finishProposal(action){
 async function applyProposal(){return finishProposal('apply');}
 async function undoProposal(){return finishProposal('discard');}
 
-/* ---------- 逐块审阅：提案条「逐块」打开，每条 agent 变更单独还原/保留 ----------
-   还原此段 = 只把这一块回到提案前状态（改→updateBlock 回原文；增→删除该块；
-   删→按提案前邻居把原文插回）。还原时新块 id 不在编辑守卫允许集，须临时解除
-   守卫，结束后按 p.allowedIds（随还原增删）恢复。保留 = 不动，等整条应用/撤销。 */
-function withGuardSuspended(p, fn){
-  const g = window.__alongsideEditGuard;
-  const was = g ? g.active : false;
-  if(g) g.active = false;
-  try{ return fn(); }
-  finally{
-    if(g && was && p.allowedIds){ g.allowedIds = p.allowedIds; g.active = true; }
-  }
-}
-async function revertEntry(p, kind, entry){
-  if(activeProposal!==p||!proposalIsCurrent(p)||state.generating||state.switchingWorkspace||state.turningPage||p.reviewing)return false;
-  const ed = editorAdapter.getBN()?._editor;
-  if(!ed) return false;
-  const before = p.beforeSig.find(x => x.id === entry.id);
-  if(kind === "增"){
-    const ok = withGuardSuspended(p, () => { try{ return editorAdapter.getBN().deleteBlock(entry.id); }catch(e){ return false; } });
-    if(ok && p.allowedIds) p.allowedIds.delete(entry.id);
-    return ok;
-  }
-  if(kind === "改"){
-    const blk = ed.document.find(x => x.id === entry.id);
-    if(!blk || !before?.raw) return false;
-    const ok = withGuardSuspended(p, () => { try{ ed.updateBlock(blk, before.raw); return true; }catch(e){ return false; } });
-    return ok;
-  }
-  /* 删：按提案前的左右邻居把原文插回；两个邻居都没了就接到文末 */
-  const raw = before?.raw;
-  if(!raw) return false;
-  const doc = editorAdapter.getBN().getDocument();
-  const idx = p.beforeSig.findIndex(x => x.id === entry.id);
-  let inserted = null;
-  const ok = withGuardSuspended(p, () => {
-    try{
-      for(let i = idx - 1; i >= 0 && !inserted; i--){
-        const ref = doc.find(b => b.id === p.beforeSig[i].id);
-        if(ref) inserted = editorAdapter.getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "after");
-      }
-      for(let i = idx + 1; i < p.beforeSig.length && !inserted; i++){
-        const ref = doc.find(b => b.id === p.beforeSig[i].id);
-        if(ref) inserted = editorAdapter.getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], ref, "before");
-      }
-      if(!inserted) inserted = editorAdapter.getBN().insertBlocks([JSON.parse(JSON.stringify(raw))], doc[doc.length - 1], "after");
-    }catch(e){ inserted = null; }
-    return !!inserted;
-  });
-  if(ok && inserted?.[0]?.id && p.allowedIds) p.allowedIds.add(inserted[0].id);
-  return ok;
-}
-function openBlockReview(p){
-  if(activeProposal!==p||!proposalIsCurrent(p)||state.generating||p.reviewing)return;
-  document.getElementById("blockReviewDialog")?.remove();
-  const diff = diffBlocks(p.beforeSig, p.agentSig) || { "改": [], "增": [], "删": [] };
-  const d = el("dialog", "block-review-dialog");
-  d.id = "blockReviewDialog";
-  const head = el("header", "br-head");
-  head.append(el("h2", "", "逐块审阅"));
-  const close = el("button", "br-close", "完成");
-  close.type = "button";
-  head.append(close);
-  d.append(head);
-  d.append(el("p", "br-hint", "逐段还原并肩的改动，或保留以待整体应用。还原只影响对应段落；整篇的应用与撤销仍用提案条。"));
-  const list = el("div", "br-list");
-  let total = 0, reverted = 0;
-  const state = new Map();   // entry.id -> 还原与否（同一 id 只会出现一次）
-  for(const [kind, label] of [["改", "改了"], ["增", "新增了"], ["删", "删除了"]]){
-    for(const entry of diff[kind]){
-      total++;
-      const row = el("div", "br-row");
-      row.append(el("span", "br-kind", label + (BLOCK_TYPE_LABEL[entry.type] || entry.type)));
-      const text = el("div", "br-text");
-      if(kind === "改"){
-        text.append(el("del", "", entry.before || ""), el("span", "br-arrow", " → "), el("ins", "", entry.after || ""));
-      }else if(kind === "增") text.append(el("ins", "", entry.after || ""));
-      else text.append(el("del", "", entry.before || ""));
-      row.append(text);
-      const act = el("button", "br-revert", "还原此段");
-      act.type = "button";
-      act.addEventListener("click", async () => {
-        /* 同一块只允许还原一次（2026-10-09 次生修复）：重复点击曾让「改」重复
-           reverted++（提前触发「全部已还原」）、「删」把同块再次插回正文造成重复。 */
-        if(state.get(entry.id)) return;
-        act.disabled = true;
-        try{
-          const ok = await revertEntry(p, kind, entry);
-          if(ok){
-            state.set(entry.id, true);
-            reverted++;
-            act.textContent = "已还原";
-            row.classList.add("br-done");
-            saveAll(); updateWatch();
-            if(reverted === total) hint.textContent = "全部段落已还原：可用提案条「撤销」整体收回，或「应用」入账（无变化时不会产生多余修订）。";
-            return;   // 已还原的按钮保持禁用，不再进入 finally 重新启用
-          }
-        }finally{ act.disabled = false; }
-      });
-      row.append(act);
-      list.append(row);
-    }
-  }
-  d.append(list);
-  const hint = el("p", "br-hint", total ? "" : "这一轮没有产生正文变化。");
-  d.append(hint);
-  d.append(el("p", "br-hint", "预览期间你也可以直接在正文里继续修改被允许的段落。"));
-  close.addEventListener("click", () => d.close());
-  d.addEventListener("cancel", e => e.preventDefault());
-  d.addEventListener("close", () => d.remove());
-  document.body.append(d);
-  d.showModal();
-}
+/* ---------- 逐块审阅已精简下线，提案条直接由应用/撤销接管 ---------- */
 
-export { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, diffBlocks, enforceProposalGuard, openBlockReview, proposalModeOn, requestBarConfirm, revertEntry };
+export { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, confirmProposal, diffBlocks, enforceProposalGuard, proposalModeOn, requestBarConfirm };
 
 
 
@@ -393,8 +281,6 @@ if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST
   get applyProposal(){ return applyProposal; },
   get confirmProposal(){ return confirmProposal; },
   get undoProposal(){ return undoProposal; },
-  openBlockReview,
-  revertEntry,
 });
 
 // Generation state is owned elsewhere; observe it without enabling apply mid-stream.
