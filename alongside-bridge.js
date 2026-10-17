@@ -189,8 +189,8 @@ function route(method, pathname, handler){ ROUTES.set(method + " " + pathname, h
 /* ---------- 域安装器装配与路由注册（拆分见 alongside-bridge-routes-*.js）---------- */
 const { pages, skills, protection, tasks, embed, ferment } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession });
 const { deleteNote, countWords } = require('./alongside-bridge-notefns.js')({ db, log, getTasks: () => tasks });
-require('./alongside-bridge-routes-companion.js')({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ROOT });
-require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME });
+require('./alongside-bridge-routes-companion.js')({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT });
+require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment });
 
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
   .split(",").map(s => s.trim()).filter(Boolean));

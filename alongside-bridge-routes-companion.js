@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { tvlyCommand } = require('./alongside-skills.js');
-module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ROOT }){
+module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT }){
 db.exec(`CREATE TABLE IF NOT EXISTS note_inbox(
   id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,text TEXT NOT NULL,
   source TEXT NOT NULL DEFAULT 'web',status TEXT NOT NULL DEFAULT 'new',
@@ -44,6 +44,8 @@ for(const [method,name,handler] of [
 });
 route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
   tasks.foreground(1);
+  ferment?.setGenerating?.(USER, true);
+  ferment?.touch?.(USER);
   const controller=new AbortController();
   const abort=()=>controller.abort(new Error('Client disconnected'));
   res.once('close',abort);
@@ -72,7 +74,7 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
     const payload={error,code:e.code,status,retrySafe:e.retrySafe===true||status===429};
     if(res.headersSent)res.end('data: '+JSON.stringify(payload)+'\n\n');
     else json(res,status,payload);
-  }finally{res.off('close',abort);tasks.foreground(-1);}
+  }finally{res.off('close',abort);tasks.foreground(-1);ferment?.setGenerating?.(USER, false);ferment?.touch?.(USER);}
 });
 
 /* ---- 笔记级陪伴身份：称呼与人格随笔记独立保存，显式保存、版本冲突保护 ---- */
