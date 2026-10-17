@@ -43,25 +43,27 @@ const assert=require('node:assert/strict');
       const read=selector=>{const element=document.querySelector(selector),rect=element.getBoundingClientRect(),style=getComputedStyle(element);return {left:rect.left,right:rect.right,background:style.backgroundColor,color:style.color,radius:style.borderRadius,shadow:style.boxShadow};};
       return {body:read('body'),paper:read('#pmHost'),bubble:read('#bubble')};
     });
-    check(facts.body.background.includes('238, 226, 211'),'warm riso ground');
-    check(facts.paper.shadow.includes('5px 6px 14px'),'printed paper offset');
-    check(facts.bubble.radius==='10px 14px 12px 16px','taped-note corners');
-    check(facts.bubble.left>facts.paper.right-32,'closed companion defaults to right margin');
+    check(facts.body.background.includes('244, 244, 241'),'paper ground uses the ink-and-paper palette');
+    check(facts.paper.background.includes('251, 251, 249'),'note surface uses paper white');
+    check(await page.locator('.workspace-shell').evaluate(el=>getComputedStyle(el).display==='grid'),'desktop workspace is a two-column grid');
+    check(await page.locator('#bubble').evaluate(el=>getComputedStyle(el).position==='relative'),'conversation is in the workspace rail');
     await page.screenshot({path:path.join(tmp,'riso-day.png'),fullPage:true});
 
+    const noteBefore=await page.evaluate(()=>document.querySelector('.workspace-note-column').getBoundingClientRect().width);
     await page.locator('#referencesBtn').click();
     await page.locator('#materialsPanel').waitFor({state:'visible'});
     await page.waitForTimeout(450);
-    const open=await page.evaluate(()=>Object.fromEntries(['#pmHost','#bubble','#materialsPanel'].map(selector=>{const rect=document.querySelector(selector).getBoundingClientRect();return [selector,{left:rect.left,right:rect.right}];})));
-    check(open['#bubble'].left<64,'materials-open companion moves to left margin');
-    check(open['#bubble'].right<=open['#pmHost'].left-15,'companion keeps a clear paper gap');
-    check(open['#bubble'].right<open['#materialsPanel'].left,'companion does not enter the supplement pane');
+    const open=await page.evaluate(()=>Object.fromEntries(['#pmHost','#materialsPanel'].map(selector=>{const rect=document.querySelector(selector).getBoundingClientRect();return [selector,{left:rect.left,right:rect.right}];})));
+    const noteOpen=await page.evaluate(()=>({width:document.querySelector('.workspace-note-column').getBoundingClientRect().width,padding:getComputedStyle(document.querySelector('.page')).padding,margin:getComputedStyle(document.querySelector('.page')).marginRight}));
+    check(noteOpen.width===noteBefore,'opening materials leaves the note column width untouched');
+    check(noteOpen.margin==='0px'&&noteOpen.padding==='52px 24px 80px','opening materials leaves note padding untouched');
+    check(open['#materialsPanel'].left>=open['#pmHost'].right,'materials drawer takes over the conversation rail, not the note');
+    check(open['#materialsPanel'].right<=await page.evaluate(()=>innerWidth),'materials drawer stays within the viewport');
     await page.screenshot({path:path.join(tmp,'riso-materials.png'),fullPage:true});
-    const original=facts.bubble.left;
     if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
     await page.waitForFunction(()=>document.querySelector('#materialsPanel').hidden);
     await page.waitForTimeout(350);
-    assert.equal(await page.evaluate(()=>document.querySelector('#bubble').getBoundingClientRect().left),original,'closing restores companion position');
+    assert.ok(await page.evaluate(()=>document.querySelector('#bubble').getBoundingClientRect().left>0),'conversation rail returns after closing materials');
 
     await page.evaluate(()=>document.body.dataset.theme='night');await page.waitForTimeout(250);
     const night=await page.evaluate(()=>({

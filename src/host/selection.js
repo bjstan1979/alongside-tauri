@@ -160,7 +160,9 @@ let menuSelection = null;
 function captureDesktopSelection(x, y){
   menuSelection = null;
   const view = editorAdapter.getView();
-  if(!view || !inWorkspace(document.elementFromPoint(x,y))) return null;
+  if(!view) return null;
+  const editorRect=view.dom.getBoundingClientRect();
+  if(x<editorRect.left||x>editorRect.right||y<editorRect.top||y>editorRect.bottom) return null;
   const {from,to,empty} = view.state.selection;
   const text = editorAdapter.getPM().pmSelectionText(view).trim();
   if(empty || text.length < 2 || text.length > 2000) return null;

@@ -156,9 +156,23 @@ function confirmRevisionRestore(r,detail,current){
     finally{
       if(locked){state.restoringRevision=false;revisionDialog.querySelectorAll("button").forEach(b=>b.disabled=false);}
       busy=false;confirm.disabled=false;cancel.disabled=false;
-      if(!revisionDialog.open)$("#historyBtn").focus({preventScroll:true});
+      if(!revisionDialog.open)focusHistoryEntry();
     }
   });panel.append(cancel,confirm);detail.append(panel);panel.showModal();cancel.focus();
+}
+
+/* 来路入口在双栏工作区里收进了「笔记与写作」菜单：菜单收起时按钮不可聚焦，
+   焦点回落到菜单摘要上，别丢到 body。 */
+function focusHistoryEntry(){
+  const apply=()=>{
+    const btn=$("#historyBtn");
+    if(btn)btn.focus({preventScroll:true});
+    if(document.activeElement===btn)return;
+    $("#documentActionsSummary")?.focus({preventScroll:true});
+  };
+  /* 模态 dialog 的 close 事件触发时页面仍可能处于 inert，聚焦会静默失败：下一帧再试一次。 */
+  apply();
+  requestAnimationFrame(apply);
 }
 
 function renderRevisionDiff(target, before, after){
@@ -373,7 +387,7 @@ export function bindHistory(){
   });
   revisionDialog.addEventListener("close", () => {
     ++companionHistoryRequest;
-    ++revisionRequest; ++revisionSelection; $("#historyBtn").focus({preventScroll:true});
+    ++revisionRequest; ++revisionSelection; focusHistoryEntry();
     if(revisionReturn){$(".page").scrollTop=revisionReturn.page;bThread.scrollTop=revisionReturn.chat;}
   });
 }

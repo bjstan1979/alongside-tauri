@@ -32,6 +32,11 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.addInitScript(()=>localStorage.setItem("alongside.mode","quiet"));
     await page.goto(base + "/alongside-notes.html",{waitUntil:"commit"});
     await require("./_tb").waitSettled(page);
+    /* 「来路」在双栏工作区里收进「笔记与写作」菜单：统一从菜单打开，贴近用户真实路径。 */
+    const openHistory=async()=>{
+      if(!await page.locator('.document-actions').evaluate(el=>el.open))await page.locator('.document-actions > summary').click();
+      await page.locator('#historyBtn').click();
+    };
     await page.evaluate(async () => { await toolNewNote("写作的来路"); await revisionChain; });
     const original = await page.evaluate(()=>workspaceHTML());
     const uid = await page.evaluate(()=>state.noteUid);
@@ -49,7 +54,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     const before="# 写作的来路\n\n读书会定在周四晚上，每人准备三张卡片。\n\n会上逐个汇报，不留讨论时间。\n\n"+shared+"\n最后请小林确认场地。";
     const after="# 写作的来路\n\n读书会定在周五晚上，每人准备两张卡片。\n\n先用十分钟交换卡片，再一起讨论。\n\n"+shared+'\n最后请小陈确认场地。\n<img src=x onerror="window.historyXss=1">';
     for(let i=0;i<32;i++) await post("/api/note-revisions", {note_uid:uid,origin:i===31?"agent":"user",content_md:i===31?after:i===30?before:"# 写作的来路\n版本 "+i,summary:i===31?"整理读书会计划":"草稿 "+i,turn_id:i===31?"history-turn":null,blocks:{changed:[{id:"block-1",type:"paragraph",before:"只有400字的摘要",after:"摘要无法覆盖完整的改动"}]}});
-    await page.getByRole("button",{name:"来路",exact:true}).click();
+    // 「来路」在双栏工作区里收进「笔记与写作」菜单，走用户真实路径打开。
+    await openHistory();
     await page.waitForFunction(()=>document.querySelector("#revisionDetail").textContent.includes("把读书会的想法整理成行动。"));
     assert.equal(await page.locator('.revision-row').first().getAttribute('aria-current'),'true');
     assert.ok((await page.locator('#revisionDialog .revision-head').innerText()).includes('你们一起走过的记录'));
@@ -134,7 +140,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.waitForFunction(()=>document.querySelector("#revisionList").textContent.includes("修改记录 · 从新到旧"));
     console.log("PASS: block provenance view filters to the block biography and returns to full history");
     await page.keyboard.press("Escape");
-    assert.equal(await page.evaluate(()=>document.activeElement.id),"historyBtn");
+    /* 模态 dialog 关闭后页面才解除 inert，焦点恢复发生在下一帧：等待落点稳定。 */
+    await page.waitForFunction(()=>["historyBtn","documentActionsSummary"].includes(document.activeElement.id));
     // Deliberately reverse detail response order; late selection must not win.
     let release, started;
     const pending = new Promise(r=>started=r);
@@ -144,7 +151,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
       if(!intercepted){ intercepted=true; started(); await gate; }
       await route.continue();
     });
-    await page.locator("#historyBtn").click();
+    await openHistory();
     await pending;
     await page.locator(".revision-row").nth(1).click();
     await page.waitForFunction(()=>document.querySelector(".revision-preview")?.textContent.includes("周四晚上"));
@@ -235,7 +242,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.evaluate(()=>revisionChain);
     const collected=(await get('/api/note-revisions?note_uid='+collectedUid)).data.revisions;
     assert.equal(collected[0].source_message_id,sourceId);assert.equal(collected[0].origin,'user');
-    await page.locator('#historyBtn').click();
+    await openHistory();
     await page.waitForFunction(()=>document.querySelector('.revision-message.is-source'));
     await page.getByRole('button',{name:'相关对话',exact:true}).click();
     assert.equal(await page.locator('.revision-message.is-source').getAttribute('data-message-id'),String(sourceId));
@@ -255,7 +262,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     // Mobile detail failures keep an exit to the list and an explicit retry.
     await page.setViewportSize({width:375,height:812});
     await page.route('**/api/note-revisions/get?**',route=>route.fulfill({status:503,json:{error:'fixture unavailable'}}));
-    await page.locator('#historyBtn').click();
+    await openHistory();
     await page.getByRole('button',{name:'重新读取这次修改',exact:true}).waitFor();
     await page.getByRole('button',{name:'← 选择其他修改',exact:true}).click();
     assert.equal(await page.locator('#revisionList').isVisible(),true);
@@ -264,7 +271,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     await page.locator('.revision-preview').waitFor();
     await page.keyboard.press('Escape');
     await page.route('**/api/note-revisions?**',route=>route.fulfill({json:{revisions:[]}}));
-    await page.locator('#historyBtn').click();
+    await openHistory();
     await page.getByText('还没有修改记录。你和并肩对正文的修改，会自动留在这里。',{exact:true}).waitFor();
     assert.equal(await page.locator('#revisionList').isVisible(),true);
     assert.equal(await page.locator('.revision-row').count(),0);

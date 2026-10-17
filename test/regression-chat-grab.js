@@ -55,7 +55,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     // 气泡 padding/时间戳旁=gab;按钮=pointer
     const gapBox = await page.locator("#bThread").boundingBox();
     const cur = async (x,y)=>{ await page.mouse.move(x,y,{steps:2}); await page.waitForTimeout(30); return page.evaluate(({x,y})=>getComputedStyle(document.getElementById("bThread")).cursor,{x,y}); };
-    assert.equal(await cur(gapBox.x+2, gapBox.y+gapBox.height/2), "grab", "空白区应为 grab");
+    /* 双栏工作区：中间朱丝栏的拖拽热区跨在对话栏左缘约 7px，空白采样从热区右侧开始。 */
+    assert.equal(await cur(gapBox.x+20, gapBox.y+gapBox.height/2), "grab", "空白区应为 grab");
     // 采样气泡前手动滚到底,消除布局微变与 followChat 时序差的影响
     await page.evaluate(()=>{const t=document.getElementById("bThread");t.scrollTop=t.scrollHeight;});
     await page.waitForTimeout(80);

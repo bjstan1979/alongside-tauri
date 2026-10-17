@@ -1,15 +1,16 @@
-/* Riso Companion Zine: the incumbent structure wearing a warm printed world. */
+/* Ink and paper workspace: the note is the primary surface, conversation is the margin. */
 :root{
-  --bg:#eee2d3;
-  --paper:#f9f2e7;
-  --ink:#2e2721;
-  --ink-2:#5d5347;
-  --ink-3:#74675a;
-  --line:#dccdb9;
-  --accent:#b34831;
+  --bg:#f4f4f1;
+  --paper:#fbfbf9;
+  --ink:#23262b;
+  --ink-2:#545a61;
+  --ink-3:#6b6f76;
+  --line:#dadbd5;
+  --accent:#2f5d73;
+  --cinnabar:#c8372d;
   --accent-soft:#f4e0d5;
   --accent-line:#e0b5a2;
-  --riso-indigo:#3a598a;
+  --riso-indigo:#2f5d73;
   --riso-leaf:#4f775f;
   --riso-ink-soft:rgba(46,39,33,.08);
   --riso-shadow:rgba(46,39,33,.10);
@@ -18,8 +19,8 @@
 }
 
 body[data-theme="paper"]{
-  --bg:#f0e6da; --paper:#f9f2e7; --ink:#2d2620; --ink-2:#5b5248; --ink-3:#726659;
-  --line:#e0d2c1; --accent:#b34831; --accent-soft:#f5e3d9; --accent-line:#e1b8a6;
+  --bg:#f4f4f1; --paper:#fbfbf9; --ink:#23262b; --ink-2:#545a61; --ink-3:#6b6f76;
+  --line:#dadbd5; --accent:#2f5d73; --cinnabar:#c8372d; --accent-soft:#e8eff2; --accent-line:#adc2cc;
 }
 body[data-theme="sepia"]{
   --bg:#e9d8bf; --paper:#f7ead4; --ink:#3a2d22; --ink-2:#6a5744; --ink-3:#7b6852;
@@ -31,7 +32,7 @@ body[data-theme="bamboo"]{
 }
 body[data-theme="night"]{
   --bg:#17181b; --paper:#222529; --ink:#eceae4; --ink-2:#c7c6c0; --ink-3:#a0a09b;
-  --line:#3b3f46; --accent:#e4765f; --accent-soft:#352b29; --accent-line:#6e4b43;
+  --line:#3b3f46; --accent:#e4765f; --cinnabar:#ef766a; --accent-soft:#352b29; --accent-line:#6e4b43;
   --riso-indigo:#a8b8d8; --riso-leaf:#9cc3a4; --riso-ink-soft:rgba(236,234,228,.09);
   --riso-shadow:rgba(0,0,0,.28); --riso-brand-shadow:rgba(0,0,0,.22);
 }

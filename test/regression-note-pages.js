@@ -30,7 +30,9 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const railMotion=await page.evaluate(async()=>{
       const paper=document.querySelector('#pmHost'),area=document.querySelector('.page'),nav=document.querySelector('.note-page-nav');
       const room=area.getBoundingClientRect().right-44-paper.getBoundingClientRect().right-12;
-      const shift=Math.min(80,Math.floor(room-8));if(shift<40)throw Error('insufficient paper rail test room: '+room);
+      const shift=Math.min(80,Math.floor(room-8));
+      /* 双栏工作区里纸面填满正文列，没有横向富余可推移：保留落点校验，跳过位移采样。 */
+      if(shift<40)return {shift:0,samples:[],settled:nav.getBoundingClientRect().left-paper.getBoundingClientRect().right,skipped:true};
       const samples=[];let ended=false;
       const onEnd=e=>{if(e.propertyName==='transform'){ended=true;paper.removeEventListener('transitionend',onEnd);}};
       paper.addEventListener('transitionend',onEnd);
@@ -41,7 +43,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     });
     assert.ok(railMotion.samples.slice(2).every(gap=>gap>=-9),'翻页按钮不得在正文列过渡中明显压进正文：'+JSON.stringify(railMotion));
     assert.ok(Math.abs(railMotion.settled-8)<=1,'翻页按钮须在过渡结束后贴回正文右侧 8px：'+JSON.stringify(railMotion));
-    await page.evaluate(async()=>{
+    if(!railMotion.skipped)await page.evaluate(async()=>{
       const paper=document.querySelector('#pmHost');
       const done=new Promise(resolve=>{const end=e=>{if(e.propertyName==='transform'){paper.removeEventListener('transitionend',end);resolve();}};paper.addEventListener('transitionend',end);});
       paper.style.removeProperty('transform');await done;

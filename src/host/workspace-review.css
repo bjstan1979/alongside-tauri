@@ -1,0 +1,29 @@
+/* Ink and cinnabar: proposals are visible editorial states, not hidden metadata. */
+#pmHost {
+  --pm-cinnabar: #c8372d;
+  --pm-stone-blue: #2f5d73;
+  color: var(--ink);
+  font-family: var(--font-serif);
+}
+#pmHost .bn-editor { max-width: 68ch; margin-inline: auto; }
+#pmHost .bn-block-content { line-height: 1.86; }
+#pmHost .bn-block-content:focus-within { outline: 0; }
+#pmHost .bn-block-content a[href*="reference"],
+#pmHost a[href*="/#reference="] { color: var(--pm-cinnabar); text-decoration-style: dashed; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+#proposalBar {
+  border: 1px solid color-mix(in srgb, var(--pm-cinnabar) 35%, var(--line));
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--pm-cinnabar) 7%, var(--paper));
+  color: var(--pm-cinnabar);
+}
+#proposalBar.show { box-shadow: 0 8px 24px rgba(35,38,43,.08); }
+#proposalBar button.pb-apply { background: var(--pm-stone-blue); color: #fff; }
+#proposalBar button.pb-undo { color: var(--pm-cinnabar); }
+#blockReviewDialog .br-kind { color: var(--pm-cinnabar); }
+#blockReviewDialog .br-text del { color: var(--pm-cinnabar); text-decoration-thickness: 1px; }
+#blockReviewDialog .br-text ins { color: var(--pm-cinnabar); text-decoration: underline dashed; text-underline-offset: 4px; }
+#blockReviewDialog .br-done .br-text { opacity: .58; }
+#blockReviewDialog .br-revert:hover { border-color: var(--pm-cinnabar); color: var(--pm-cinnabar); }
+@media (max-width: 900px) {
+  #pmHost .bn-editor { padding-inline: 20px; }
+}

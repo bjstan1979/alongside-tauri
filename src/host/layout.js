@@ -20,6 +20,11 @@ function setVars(max,shift){
 
 export function relayoutPaper(){
   const root=document.documentElement,page=$('.page');
+  if(document.querySelector('.workspace-shell')){
+    root.style.removeProperty('--paper-max');
+    root.style.removeProperty('--paper-shift');
+    return;
+  }
   if(!page){setVars(DEFAULT_W,0);return;}
   if(innerWidth<900){   // 小屏：移除变量，回到样式表默认（不改变既有移动端布局）
     root.style.removeProperty('--paper-max');root.style.removeProperty('--paper-shift');

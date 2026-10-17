@@ -145,7 +145,10 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await mobile.goto(base,{waitUntil:'commit'});await tb.waitSettled(mobile);
     // The account now restores the desktop's open library on this fresh browser.
     if(await mobile.locator('#materialsClose').isVisible())await mobile.locator('#materialsClose').click();
-    if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();await mobile.locator('#pmHost a[href*="'+book.id+'"]').click();await mobile.waitForSelector('#readerContent .reader-block');
+    if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();
+    /* 移动端正文与对话分页：先切到「笔记正文」，再点正文里的引用链接 */
+    await mobile.locator('[data-workspace-view="note"]').click();
+    await mobile.locator('#pmHost a[href*="'+book.id+'"]').click();await mobile.waitForSelector('#readerContent .reader-block');
     /* 独立浮窗（2026-10-06）：移动端铺满全屏，但正文不再被 hidden（浮窗覆盖其上） */
     assert.ok(await mobile.locator('.page').evaluate(n=>getComputedStyle(n).visibility==='visible'));
     assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -51,7 +51,7 @@
   <button class="history-btn" id="historyBtn" aria-haspopup="dialog" title="查看这篇笔记的修改与对话" data-i18n-title="查看这篇笔记的修改与对话"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i><span data-i18n="来路">来路</span></button>
   <button class="icon-btn" id="beautifyBtn" title="让并肩把这篇排好看（需接入真实模型）" data-i18n-title="让并肩把这篇排好看（需接入真实模型）"><i class="ph ph-sparkle"></i></button>
   <button class="icon-btn" id="focusBtn" title="专注模式（光标外调暗；按住 Alt/Option 拖动纸面；Esc 退出）" data-i18n-title="专注模式（光标外调暗；按住 Alt/Option 拖动纸面；Esc 退出）" aria-label="专注模式（光标外调暗；按住 Alt/Option 拖动纸面；Esc 退出）" data-i18n-aria="专注模式（光标外调暗；按住 Alt/Option 拖动纸面；Esc 退出）"><i class="ph ph-eye"></i></button>
-  <details class="document-actions"><summary title="导入、导出和运行日志" data-i18n-title="导入、导出和运行日志" aria-label="更多文档操作" data-i18n-aria="更多文档操作"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg></summary><div class="document-actions-menu">
+  <details class="document-actions"><summary id="documentActionsSummary" title="导入、导出和运行日志" data-i18n-title="导入、导出和运行日志" aria-label="更多文档操作" data-i18n-aria="更多文档操作"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg></summary><div class="document-actions-menu">
   <section class="document-action-group" aria-labelledby="exportNotebookLabel">
     <h3 id="exportNotebookLabel" data-i18n="导出整本笔记">导出整本笔记</h3>
     <button type="button" id="saveMdBtn"><i class="ph ph-file-zip" aria-hidden="true"></i><span>Markdown<small data-i18n="每页一个文件，打包为 ZIP">每页一个文件，打包为 ZIP</small></span></button>
@@ -172,12 +172,20 @@
   </section>
   <div id="bookshelfGrid" class="bookshelf-grid" role="list"></div>
 </section>
-<div class="page">
-  <nav class="note-page-nav" aria-label="笔记翻页" data-i18n-aria="笔记翻页"><button id="notePagePrevious" aria-label="上一页" data-i18n-aria="上一页" title="上一页" data-i18n-title="上一页">↑</button><span id="notePageNumber" aria-live="polite">1 / 1</span><button id="notePageNext" aria-label="下一张空白页" data-i18n-aria="下一张空白页" title="下一张空白页" data-i18n-title="下一张空白页">↓</button></nav>
-  <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->
-</div>
-<div id="backlinks"></div>
-<div id="pageInsights"></div>
+<main class="workspace-shell" id="workspaceShell" data-chat-view="chat">
+  <nav class="workspace-tabs" aria-label="工作区视图" data-i18n-aria="工作区视图">
+    <button type="button" class="workspace-tab" data-workspace-view="note" aria-pressed="true" data-i18n="笔记正文">笔记正文</button>
+    <button type="button" class="workspace-tab" data-workspace-view="chat" aria-pressed="false" data-i18n="与陪伴者对话">与陪伴者对话</button>
+  </nav>
+  <section class="workspace-note-column" aria-label="笔记正文" data-i18n-aria="笔记正文">
+    <div class="page">
+      <nav class="note-page-nav" aria-label="笔记翻页" data-i18n-aria="笔记翻页"><button id="notePagePrevious" aria-label="上一页" data-i18n-aria="上一页" title="上一页" data-i18n-title="上一页">↑</button><span id="notePageNumber" aria-live="polite">1 / 1</span><button id="notePageNext" aria-label="下一张空白页" data-i18n-aria="下一张空白页" title="下一张空白页" data-i18n-title="下一张空白页">↓</button></nav>
+      <!-- ProseMirror 编辑器挂载点（pmHost 由 boot 动态插入） -->
+    </div>
+    <div id="backlinks"></div>
+    <div id="pageInsights"></div>
+  </section>
+  <button type="button" id="workspaceDivider" class="workspace-divider" aria-label="调整正文和对话宽度" data-i18n-aria="调整正文和对话宽度" title="拖动调整正文和对话宽度" data-i18n-title="拖动调整正文和对话宽度"></button>
 
 <!-- 悬浮气泡：收起时可拖动 handler 移位，按住主体说话，点击展开 -->
 <div class="orb" id="orb" title="点击打开对话，按住说话" data-i18n-title="点击打开对话，按住说话" role="button" tabindex="0" aria-label="点击打开对话，按住说话" data-i18n-aria="点击打开对话，按住说话">
@@ -222,6 +230,7 @@
     <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M9.5 1.5 L1.5 9.5 M9.5 6 L6 9.5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>
   </div>
 </div>
+</main>
 
 <div class="sel-btn" id="selBtn" role="group" aria-label="与助手聊选中文字" data-i18n-aria="与助手聊选中文字"><button id="selChatBtn"><i class="ph ph-chats-circle" aria-hidden="true"></i><span data-i18n="聊聊这句">聊聊这句</span></button><button id="selUnclearBtn" title="带着选中文字一起想，这一轮不改正文" data-i18n-title="带着选中文字一起想，这一轮不改正文" data-i18n="说不清这里">说不清这里</button></div>
 

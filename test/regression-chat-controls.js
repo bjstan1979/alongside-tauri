@@ -79,11 +79,7 @@ async function until(fn){
     // Settings now includes guide/backup links and can cover chat. Close it via
     // a genuinely outside point before testing the smaller document menu.
     await page.locator('.page').click({position:{x:10,y:10}});
-    // Place the floating companion outside the taller file menu before testing
-    // an outside click on its input (a covered control is not an outside target).
-    const handle=await page.locator('#dragHandle').boundingBox();
-    await page.mouse.move(handle.x+50,handle.y+15);await page.mouse.down();
-    await page.mouse.move(handle.x-300,handle.y+15,{steps:8});await page.mouse.up();
+    // 双栏工作区里对话栏固定在右侧，不会盖住文件菜单，无需再把浮窗拖开。
     await summary.click();await input.click();
     check("outside input click closes menu",!await menu.evaluate(e=>e.open));
     await summary.click();await page.keyboard.press("Escape");

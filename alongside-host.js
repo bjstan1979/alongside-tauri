@@ -313,6 +313,11 @@
         "\u8367\u5149\u7B14\xB7\u84DD": "Highlighter \xB7 blue",
         "\u8367\u5149\u7B14\xB7\u7C89": "Highlighter \xB7 pink",
         "\u5DE5\u4F5C\u533A\u5B57\u4F53\u5927\u5C0F": "Workspace font size",
+        "\u5DE5\u4F5C\u533A\u89C6\u56FE": "Workspace view",
+        "\u7B14\u8BB0\u6B63\u6587": "Note text",
+        "\u4E0E\u966A\u4F34\u8005\u5BF9\u8BDD": "Talk with companion",
+        "\u8C03\u6574\u6B63\u6587\u548C\u5BF9\u8BDD\u5BBD\u5EA6": "Resize note and conversation",
+        "\u62D6\u52A8\u8C03\u6574\u6B63\u6587\u548C\u5BF9\u8BDD\u5BBD\u5EA6": "Drag to resize the note and conversation",
         "\u7F29\u5C0F": "Smaller",
         "\u653E\u5927": "Larger",
         "\u64A4\u9500\u4FEE\u6539": "Undo edit",
@@ -2947,7 +2952,7 @@
     setEditorHTML: () => setEditorHTML,
     setFocus: () => setFocus,
     setTitleText: () => setTitleText,
-    setView: () => setView,
+    setView: () => setView2,
     setWorkspaceLocked: () => setWorkspaceLocked,
     settle: () => settle,
     supports: () => supports,
@@ -2969,7 +2974,7 @@
   function getView() {
     return typeof window !== "undefined" ? window.pmView : null;
   }
-  function setView(view2) {
+  function setView2(view2) {
     if (typeof window !== "undefined") window.pmView = view2;
     return view2;
   }
@@ -3061,7 +3066,7 @@
         getPM,
         getBN,
         getView,
-        setView,
+        setView: setView2,
         getDocument,
         getTitle,
         getTitleText,
@@ -20494,6 +20499,11 @@
   }
   function relayoutPaper() {
     const root = document.documentElement, page2 = $(".page");
+    if (document.querySelector(".workspace-shell")) {
+      root.style.removeProperty("--paper-max");
+      root.style.removeProperty("--paper-shift");
+      return;
+    }
     if (!page2) {
       setVars(DEFAULT_W, 0);
       return;
@@ -26034,7 +26044,9 @@ ${d.content || ""}` };
   function captureDesktopSelection(x, y) {
     menuSelection = null;
     const view2 = getView();
-    if (!view2 || !inWorkspace(document.elementFromPoint(x, y))) return null;
+    if (!view2) return null;
+    const editorRect = view2.dom.getBoundingClientRect();
+    if (x < editorRect.left || x > editorRect.right || y < editorRect.top || y > editorRect.bottom) return null;
     const { from, to, empty } = view2.state.selection;
     const text2 = getPM().pmSelectionText(view2).trim();
     if (empty || text2.length < 2 || text2.length > 2e3) return null;
@@ -26439,13 +26451,23 @@ ${d.content || ""}` };
         busy4 = false;
         confirm.disabled = false;
         cancel.disabled = false;
-        if (!revisionDialog.open) $("#historyBtn").focus({ preventScroll: true });
+        if (!revisionDialog.open) focusHistoryEntry();
       }
     });
     panel.append(cancel, confirm);
     detail.append(panel);
     panel.showModal();
     cancel.focus();
+  }
+  function focusHistoryEntry() {
+    const apply = () => {
+      const btn = $("#historyBtn");
+      if (btn) btn.focus({ preventScroll: true });
+      if (document.activeElement === btn) return;
+      $("#documentActionsSummary")?.focus({ preventScroll: true });
+    };
+    apply();
+    requestAnimationFrame(apply);
   }
   function renderRevisionDiff(target, before, after) {
     const baseline = before == null;
@@ -26712,7 +26734,7 @@ ${d.content || ""}` };
       ++companionHistoryRequest;
       ++revisionRequest;
       ++revisionSelection;
-      $("#historyBtn").focus({ preventScroll: true });
+      focusHistoryEntry();
       if (revisionReturn) {
         $(".page").scrollTop = revisionReturn.page;
         bThread.scrollTop = revisionReturn.chat;
@@ -29187,6 +29209,115 @@ ${d.content || ""}` };
     for (const button3 of document.querySelectorAll("button[title]")) {
       if (!button3.textContent.trim() && !button3.hasAttribute("aria-label")) button3.setAttribute("aria-label", button3.title);
     }
+  }
+
+  // src/host/workspace-layout.js
+  init_dom();
+  var DESKTOP_QUERY = "(min-width: 901px)";
+  var SPLIT_KEY = "alongside.workspace.split";
+  var MIN_NOTE = 300;
+  var MIN_CHAT = 360;
+  function readSplit() {
+    const value = Number.parseFloat(localStorage.getItem(SPLIT_KEY) || "");
+    return Number.isFinite(value) ? value : null;
+  }
+  function clampSplit(value, width) {
+    const min = Math.min(MIN_NOTE, Math.max(160, width - MIN_CHAT));
+    const max = Math.max(min, width - Math.min(MIN_CHAT, Math.max(160, width - MIN_NOTE)));
+    return Math.round(Math.min(max, Math.max(min, value)));
+  }
+  function applySplit(shell, noteWidth, persist = true) {
+    const width = shell.getBoundingClientRect().width;
+    const clamped = clampSplit(noteWidth, width);
+    document.documentElement.style.setProperty("--workspace-note-width", `${clamped}px`);
+    shell.style.gridTemplateColumns = `${clamped}px minmax(0, 1fr)`;
+    if (persist) localStorage.setItem(SPLIT_KEY, String(clamped));
+    const divider = $("#workspaceDivider");
+    if (divider) divider.setAttribute("aria-valuenow", String(clamped));
+  }
+  function bindDivider(shell) {
+    const divider = $("#workspaceDivider");
+    if (!divider || divider.dataset.bound === "true") return;
+    divider.dataset.bound = "true";
+    let dragging2 = false;
+    const move = (event) => {
+      if (!dragging2) return;
+      const point = event.touches?.[0] || event;
+      applySplit(shell, point.clientX);
+      event.preventDefault();
+    };
+    const end = () => {
+      if (!dragging2) return;
+      dragging2 = false;
+      document.body.classList.remove("workspace-resizing");
+      divider.releasePointerCapture?.(divider._pointerId);
+    };
+    divider.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      dragging2 = true;
+      divider._pointerId = event.pointerId;
+      divider.setPointerCapture?.(event.pointerId);
+      document.body.classList.add("workspace-resizing");
+      event.preventDefault();
+    });
+    divider.addEventListener("pointermove", move);
+    divider.addEventListener("pointerup", end);
+    divider.addEventListener("pointercancel", end);
+    divider.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const width = shell.getBoundingClientRect().width;
+      const current5 = shell.querySelector(".workspace-note-column")?.getBoundingClientRect().width || width * 0.4;
+      const next = event.key === "Home" ? MIN_NOTE : event.key === "End" ? width - MIN_CHAT : current5 + (event.key === "ArrowRight" ? 24 : -24);
+      applySplit(shell, next);
+      event.preventDefault();
+    });
+  }
+  function syncSplit(shell) {
+    if (!window.matchMedia(DESKTOP_QUERY).matches) return;
+    const saved = readSplit();
+    if (saved != null) applySplit(shell, saved, false);
+    else applySplit(shell, shell.getBoundingClientRect().width * 0.38, false);
+  }
+  function setView(view2) {
+    const shell = $("#workspaceShell");
+    if (!shell) return;
+    shell.dataset.chatView = view2;
+    shell.querySelectorAll("[data-workspace-view]").forEach((button3) => {
+      button3.setAttribute("aria-pressed", String(button3.dataset.workspaceView === view2));
+    });
+    const bubble2 = $("#bubble");
+    if (bubble2 && !window.matchMedia(DESKTOP_QUERY).matches) {
+      bubble2.style.display = view2 === "chat" ? "flex" : "none";
+    }
+    document.dispatchEvent(new CustomEvent("alongside:workspace-view", { detail: view2 }));
+  }
+  function bindWorkspaceLayout() {
+    const shell = $("#workspaceShell");
+    if (!shell) return;
+    shell.querySelectorAll("[data-workspace-view]").forEach((button3) => {
+      button3.addEventListener("click", () => setView(button3.dataset.workspaceView));
+    });
+    bindDivider(shell);
+    const media = window.matchMedia(DESKTOP_QUERY);
+    const sync = () => {
+      const bubble2 = $("#bubble");
+      const orb2 = $("#orb");
+      if (media.matches) {
+        shell.dataset.chatView = "chat";
+        if (bubble2) bubble2.style.removeProperty("display");
+        if (orb2) orb2.style.setProperty("display", "none", "important");
+        syncSplit(shell);
+      } else {
+        shell.style.removeProperty("grid-template-columns");
+        document.documentElement.style.removeProperty("--workspace-note-width");
+        setView(shell.dataset.chatView === "chat" ? "chat" : "note");
+      }
+    };
+    media.addEventListener?.("change", sync);
+    window.addEventListener("resize", () => {
+      if (media.matches) syncSplit(shell);
+    });
+    sync();
   }
 
   // src/entry-host.js
@@ -31771,7 +31902,7 @@ ${d.content || ""}` };
             console.warn("[PM] \u7F16\u8F91\u5668\u5951\u7EA6\u4E0D\u5339\u914D\uFF1A" + JSON.stringify(contract) + "\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528");
           else if (PMV < 1)
             console.warn("[PM] \u7F16\u8F91\u5668\u5951\u7EA6\u7248\u672C " + PMV + " \u4F4E\u4E8E\u5BBF\u4E3B\u9884\u671F\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528");
-          setView(getPM().createPMEditor(
+          setView2(getPM().createPMEditor(
             pmHost,
             editorSeed,
             {
@@ -33783,6 +33914,7 @@ ${d.content || ""}` };
   init_note_pages();
   init_task_session();
   bindWorkspaceUI();
+  bindWorkspaceLayout();
   bindLogging();
   registerLocaleProvider(() => preference("locale"));
   bindI18n();
