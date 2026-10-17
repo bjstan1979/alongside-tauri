@@ -5,6 +5,7 @@ import { t } from './i18n.js';
 import timeContext from '../../alongside-history.js';
 // messages: host-page module. See docs/host-modules.md for ownership and startup.
 import { $, bThread, el, firstChars, showToast, timeStr } from './dom.js';
+import { can } from './permissions.js';
 import { activeProposal } from './proposals.js';
 import { clearPendingUserEdit, flushPendingUserRevision, writeRevision } from './revisions.js';
 import { findParaByQuote } from './selection.js';
@@ -66,7 +67,14 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
   let busy = false, added = null;
   button.addEventListener("click", async()=>{
     if(busy || added) return;
-    if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal){
+    if(!can('interact', {
+      generating: state.generating,
+      toolExecuting: state.toolExecuting,
+      systemReplacing: state.systemReplacing,
+      switchingWorkspace: state.switchingWorkspace,
+      restoringRevision: state.restoringRevision,
+      activeProposal: !!activeProposal
+    }).ok){
       showToast(t("请等回复结束，并先处理正文中的修改提案。")); return;
     }
     if(!state.booted || !editorAdapter.getBN()?.prepareNoteAppend){ showToast(t("编辑器尚未就绪，请刷新页面后重试。")); return; }
@@ -77,7 +85,14 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
       const append = await editorAdapter.getBN().prepareNoteAppend(body+sourceMarkdown(message._referenceSources));
       if(!scope.current() || !message.isConnected)
         throw new Error("笔记或对话已切换，本次未加入");
-      if(state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal)
+      if(!can('interact', {
+        generating: state.generating,
+        toolExecuting: state.toolExecuting,
+        systemReplacing: state.systemReplacing,
+        switchingWorkspace: state.switchingWorkspace,
+        restoringRevision: state.restoringRevision,
+        activeProposal: !!activeProposal
+      }).ok)
         throw new Error("工作区正在处理其他操作，请稍后重试");
       if(typeof append !== "function") throw new Error("编辑器尚未就绪，请刷新页面后重试");
       flushPendingUserRevision();

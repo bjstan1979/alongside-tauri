@@ -50,6 +50,13 @@ export function can(op, s){
       if(!s.generating || !s.hasGenerationAbort || s.generationAbortAborted) return { ok:false };
       if(s.workspaceLocked) return { ok:false };
       return { ok:true };
+    /* 正文或面板全局互斥忙态判定（收敛 10 个散落布尔状态） */
+    case 'interact':
+    case 'panel_busy':
+      if(s.generating || s.toolExecuting || s.systemReplacing || s.turningPage || s.switchingWorkspace || s.restoringRevision || s.activeProposal || s.editGuardActive){
+        return { ok:false, busy:true, message:'工作区正忙，请稍候。' };
+      }
+      return { ok:true, busy:false };
     default:
       return { ok:true };
   }

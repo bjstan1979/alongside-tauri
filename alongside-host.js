@@ -3257,6 +3257,51 @@
     }
   });
 
+  // src/host/permissions.js
+  function can(op, s) {
+    switch (op) {
+      /* toolSaveNote 入口三闸（原 workspace.js，文案逐字保留） */
+      case "save":
+        if (s.restoringRevision) return { ok: false, message: "\u4FDD\u5B58\u6682\u505C\uFF1A\u6B63\u5728\u6062\u590D\u5386\u53F2\u7248\u672C\u3002" };
+        if (s.persistenceBlocked) return { ok: false, message: "\u4FDD\u5B58\u5931\u8D25\uFF1A" + s.persistenceBlocked };
+        if (s.workspaceConflict) return { ok: false, message: "\u4FDD\u5B58\u51B2\u7A81\uFF1A\u8BF7\u5148\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u4FDD\u7559\u672C\u5730\u8349\u7A3F\u6216\u4F7F\u7528\u6570\u636E\u5E93\u7248\u672C\u3002" };
+        return { ok: true };
+      /* flushBeforeUnload（关页 beacon）前置闸（原 workspace.js）——提案存活时
+         beacon 拒存（卸载路径不做隐式确认，见 a0599f1 注释） */
+      case "flush_unload":
+        if (!s.hasPmView || s.systemReplacing || s.switchingWorkspace) return { ok: false, skip: true };
+        if (s.activeProposal) return { ok: false, skip: true };
+        if (s.saveConflictPhase || s.persistenceBlocked) return { ok: false, skip: true };
+        if (s.restoringRevision) return { ok: false, skip: true };
+        if (s.savePending > 0) return { ok: false, skip: true };
+        return { ok: true };
+      /* send() 入口（原 chat.js：busy/翻页 toast，空稿/生成中静默） */
+      case "send":
+        if (s.contextActionBusy) return { ok: false, toastKey: "\u6B63\u5728\u66F4\u65B0\u5BF9\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002" };
+        if (s.turningPage) return { ok: false, toastKey: "\u6B63\u5728\u7FFB\u9875\uFF0C\u7A0D\u540E\u518D\u53D1\u9001\u3002" };
+        return { ok: true };
+      /* 生成期非遥控编辑的旧兜底中断（原 boot.js onTransaction）——只在锁失效时触发 */
+      case "abort_stale_on_edit":
+        if (s.remote || s.toolExecuting || s.systemReplacing) return { ok: false };
+        if (!s.generating || !s.hasGenerationAbort || s.generationAbortAborted) return { ok: false };
+        if (s.workspaceLocked) return { ok: false };
+        return { ok: true };
+      /* 正文或面板全局互斥忙态判定（收敛 10 个散落布尔状态） */
+      case "interact":
+      case "panel_busy":
+        if (s.generating || s.toolExecuting || s.systemReplacing || s.turningPage || s.switchingWorkspace || s.restoringRevision || s.activeProposal || s.editGuardActive) {
+          return { ok: false, busy: true, message: "\u5DE5\u4F5C\u533A\u6B63\u5FD9\uFF0C\u8BF7\u7A0D\u5019\u3002" };
+        }
+        return { ok: true, busy: false };
+      default:
+        return { ok: true };
+    }
+  }
+  var init_permissions = __esm({
+    "src/host/permissions.js"() {
+    }
+  });
+
   // src/host/preferences.js
   function preference(key) {
     return structuredClone(owner3 === bridgeToken() ? values[key] : defaults[key]);
@@ -21098,7 +21143,16 @@
 
   // src/host/panel.js
   function panelBusy() {
-    return state.generating || state.toolExecuting || state.systemReplacing || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active;
+    return !can("panel_busy", {
+      generating: state.generating,
+      toolExecuting: state.toolExecuting,
+      systemReplacing: state.systemReplacing,
+      turningPage: state.turningPage,
+      switchingWorkspace: state.switchingWorkspace,
+      restoringRevision: state.restoringRevision,
+      activeProposal: !!activeProposal,
+      editGuardActive: !!window.__alongsideEditGuard?.active
+    }).ok;
   }
   function onLocaleRefresh(fn) {
     document.addEventListener("alongside:locale", fn);
@@ -21117,6 +21171,7 @@
   }
   var init_panel = __esm({
     "src/host/panel.js"() {
+      init_permissions();
       init_proposals();
       init_state();
     }
@@ -25193,44 +25248,6 @@ ${d.content || ""}` };
     }
   });
 
-  // src/host/permissions.js
-  function can(op, s) {
-    switch (op) {
-      /* toolSaveNote 入口三闸（原 workspace.js，文案逐字保留） */
-      case "save":
-        if (s.restoringRevision) return { ok: false, message: "\u4FDD\u5B58\u6682\u505C\uFF1A\u6B63\u5728\u6062\u590D\u5386\u53F2\u7248\u672C\u3002" };
-        if (s.persistenceBlocked) return { ok: false, message: "\u4FDD\u5B58\u5931\u8D25\uFF1A" + s.persistenceBlocked };
-        if (s.workspaceConflict) return { ok: false, message: "\u4FDD\u5B58\u51B2\u7A81\uFF1A\u8BF7\u5148\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u4FDD\u7559\u672C\u5730\u8349\u7A3F\u6216\u4F7F\u7528\u6570\u636E\u5E93\u7248\u672C\u3002" };
-        return { ok: true };
-      /* flushBeforeUnload（关页 beacon）前置闸（原 workspace.js）——提案存活时
-         beacon 拒存（卸载路径不做隐式确认，见 a0599f1 注释） */
-      case "flush_unload":
-        if (!s.hasPmView || s.systemReplacing || s.switchingWorkspace) return { ok: false, skip: true };
-        if (s.activeProposal) return { ok: false, skip: true };
-        if (s.saveConflictPhase || s.persistenceBlocked) return { ok: false, skip: true };
-        if (s.restoringRevision) return { ok: false, skip: true };
-        if (s.savePending > 0) return { ok: false, skip: true };
-        return { ok: true };
-      /* send() 入口（原 chat.js：busy/翻页 toast，空稿/生成中静默） */
-      case "send":
-        if (s.contextActionBusy) return { ok: false, toastKey: "\u6B63\u5728\u66F4\u65B0\u5BF9\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002" };
-        if (s.turningPage) return { ok: false, toastKey: "\u6B63\u5728\u7FFB\u9875\uFF0C\u7A0D\u540E\u518D\u53D1\u9001\u3002" };
-        return { ok: true };
-      /* 生成期非遥控编辑的旧兜底中断（原 boot.js onTransaction）——只在锁失效时触发 */
-      case "abort_stale_on_edit":
-        if (s.remote || s.toolExecuting || s.systemReplacing) return { ok: false };
-        if (!s.generating || !s.hasGenerationAbort || s.generationAbortAborted) return { ok: false };
-        if (s.workspaceLocked) return { ok: false };
-        return { ok: true };
-      default:
-        return { ok: true };
-    }
-  }
-  var init_permissions = __esm({
-    "src/host/permissions.js"() {
-    }
-  });
-
   // src/host/chat.js
   async function aiRespond(userText, quote, options = {}) {
     dlogReq("aiRespond", "\u8FDB\u5165 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "\u6709" : "\u65E0"));
@@ -28134,6 +28151,17 @@ ${d.content || ""}` };
     });
     bar.querySelector(".pb-apply").addEventListener("click", () => applyProposal().catch((e) => showToast(e.message)));
     bar.querySelector(".pb-undo").addEventListener("click", () => undoProposal().catch((e) => showToast(e.message)));
+    window.addEventListener("keydown", (e) => {
+      if (!activeProposal || state.generating || activeProposal.reviewing) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey || e.shiftKey)) {
+        e.preventDefault();
+        applyProposal().catch((err) => showToast(err.message));
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        undoProposal().catch((err) => showToast(err.message));
+      }
+    });
     return bar;
   }
   function showProposalBar(p) {
@@ -28491,7 +28519,14 @@ ${d.content || ""}` };
     let busy4 = false, added = null;
     button3.addEventListener("click", async () => {
       if (busy4 || added) return;
-      if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal) {
+      if (!can("interact", {
+        generating: state.generating,
+        toolExecuting: state.toolExecuting,
+        systemReplacing: state.systemReplacing,
+        switchingWorkspace: state.switchingWorkspace,
+        restoringRevision: state.restoringRevision,
+        activeProposal: !!activeProposal
+      }).ok) {
         showToast(t("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002"));
         return;
       }
@@ -28508,7 +28543,14 @@ ${d.content || ""}` };
         const append2 = await getBN().prepareNoteAppend(body2 + sourceMarkdown(message._referenceSources));
         if (!scope2.current() || !message.isConnected)
           throw new Error("\u7B14\u8BB0\u6216\u5BF9\u8BDD\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u672A\u52A0\u5165");
-        if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal)
+        if (!can("interact", {
+          generating: state.generating,
+          toolExecuting: state.toolExecuting,
+          systemReplacing: state.systemReplacing,
+          switchingWorkspace: state.switchingWorkspace,
+          restoringRevision: state.restoringRevision,
+          activeProposal: !!activeProposal
+        }).ok)
           throw new Error("\u5DE5\u4F5C\u533A\u6B63\u5728\u5904\u7406\u5176\u4ED6\u64CD\u4F5C\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
         if (typeof append2 !== "function") throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5");
         flushPendingUserRevision();
@@ -28770,6 +28812,7 @@ ${d.content || ""}` };
       init_i18n();
       import_alongside_history6 = __toESM(require_alongside_history());
       init_dom();
+      init_permissions();
       init_proposals();
       init_revisions();
       init_selection();

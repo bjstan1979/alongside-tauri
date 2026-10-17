@@ -69,6 +69,21 @@ function ensureProposalBar(){
   document.addEventListener('alongside:generation',()=>{if(activeProposal)showProposalBar(activeProposal);});
   bar.querySelector(".pb-apply").addEventListener("click", () => applyProposal().catch(e=>showToast(e.message)));
   bar.querySelector(".pb-undo").addEventListener("click", () => undoProposal().catch(e=>showToast(e.message)));
+
+  /* 键盘快捷流（快捷采纳/撤销）：有待审提案时，支持按 Shift+Enter 快速应用、Esc 撤回提案 */
+  window.addEventListener("keydown", e => {
+    if(!activeProposal || state.generating || activeProposal.reviewing) return;
+    // 如果焦点在非正文的模态对话框内则避让
+    if(document.querySelector('dialog[open]')) return;
+    if(e.key === "Enter" && (e.metaKey || e.ctrlKey || e.shiftKey)){
+      e.preventDefault();
+      applyProposal().catch(err => showToast(err.message));
+    }else if(e.key === "Escape"){
+      e.preventDefault();
+      undoProposal().catch(err => showToast(err.message));
+    }
+  });
+
   return bar;
 }
 
