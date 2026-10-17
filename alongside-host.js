@@ -1393,7 +1393,7 @@
         "\u5199\u4E0B\u7B2C\u4E00\u7BC7\u4E3B\u9898\u7B14\u8BB0": "Write the first topic note",
         "\u5148\u5199\u4E24\u53E5\u8FD8\u4E0D\u6210\u719F\u7684\u60F3\u6CD5\u3002\u9009\u4E2D\u5176\u4E2D\u4E00\u6BB5\uFF0C\u70B9\u300C\u8BF4\u4E0D\u6E05\u8FD9\u91CC\u300D\u5373\u53D1\u9001\u4E00\u6B21\u53EA\u8BFB\u8BA8\u8BBA\u8BF7\u6C42\uFF1B\u8FD9\u4E00\u8F6E\u4E0D\u4F1A\u4FEE\u6539\u6B63\u6587\u3002\u300C\u804A\u804A\u8FD9\u53E5\u300D\u5219\u5148\u5E26\u5165\u5F15\u7528\uFF0C\u7B49\u4F60\u8F93\u5165\u95EE\u9898\u540E\u53D1\u9001\u3002\u666E\u901A\u804A\u5929\u53EF\u4EE5\u4F7F\u7528\u7F16\u8F91\u5DE5\u5177\uFF0C\u9ED8\u8BA4\u5148\u7ED9\u4F60\u4FEE\u6539\u9884\u89C8\u3002\u4EC5\u4EC5\u9009\u4E2D\u3001\u590D\u5236\u6216\u632A\u52A8\u6587\u5B57\uFF0C\u4E0D\u4F1A\u628A\u5B83\u53D1\u7ED9\u52A9\u624B\u3002": "Start with two unfinished sentences. Select one and choose \u201CI\u2019m unclear here\u201D for a read-only discussion that won\u2019t edit the note. \u201CDiscuss this\u201D brings in the quote and waits for your question. Ordinary chat can use editing tools and shows a preview first. Merely selecting, copying, or moving text never sends it to the companion.",
         "\u7B14\u8BB0\u91CC\u7684\u9875\u9762": "Pages inside the note",
-        "\u7EB8\u5F20\u65C1\u7684 \u2191\uFF0F\u2193 \u7528\u6765\u7FFB\u9875\uFF1B\u5728\u6700\u540E\u4E00\u9875\u70B9 \u2193 \u5C31\u6709\u4E00\u5F20\u65B0\u7684\u7A7A\u767D\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5F53\u524D\u4E3B\u9898\u7B14\u8BB0\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u4F1A\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u7684\u7B14\u8BB0\u5171\u4EAB\u966A\u4F34\u4E0A\u4E0B\u6587\uFF1B\u7EA6\u5B9A\u4ECD\u8DDF\u968F\u5177\u4F53\u7B14\u8BB0\uFF0C\u8D44\u6599\u7531\u4E66\u67B6\u5171\u4EAB\u3002\u4E5F\u53EF\u4EE5\u544A\u8BC9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\uFF0C\u52A9\u624B\u8BFB\u53D6\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u7EB8\u7FFB\u8D70\u3002": "Use \u2191\uFF0F\u2193 beside the paper to turn pages; pressing \u2193 on the last page creates a blank one. Pages belong to the current topic note, and provenance and page links remember the exact page. Notes in the same bookshelf share companion context; agreements stay with the note and references are shared by the shelf. You can also ask the companion to continue on a new page\u2014reading an older page won\u2019t pull your current page away.",
+        "\u9876\u680F\u7684\u9875\u9009\u62E9\u7528\u6765\u8DF3\u5230\u4EFB\u610F\u9875\uFF1B\u8BA9\u966A\u4F60\u5199\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\u4F1A\u65B0\u5EFA\u4E00\u5F20\u7A7A\u767D\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5F53\u524D\u4E3B\u9898\u7B14\u8BB0\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u4F1A\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u7684\u7B14\u8BB0\u5171\u4EAB\u966A\u4F34\u4E0A\u4E0B\u6587\uFF1B\u7EA6\u5B9A\u4ECD\u8DDF\u968F\u5177\u4F53\u7B14\u8BB0\uFF0C\u8D44\u6599\u7531\u4E66\u67B6\u5171\u4EAB\u3002\u4E5F\u53EF\u4EE5\u544A\u8BC9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\uFF0C\u52A9\u624B\u8BFB\u53D6\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u7EB8\u7FFB\u8D70\u3002": "Use the page picker in the top bar to jump to any page; asking the companion to continue on a new page creates a blank one. Pages belong to the current topic note, and provenance and page links remember the exact page. Notes in the same bookshelf share companion context; agreements stay with the note and references are shared by the shelf. Reading an older page won\u2019t pull your current page away.",
         "\u5148\u8FDE\u63A5\u5E76\u80A9\u5DE5\u4F5C\u533A\uFF0C\u518D\u5230\u6A21\u578B\u53C2\u6570\u4E2D\u767B\u5F55 Google OAuth\uFF0C\u6216\u586B\u5199\u517C\u5BB9\u63A5\u53E3\u7684 API Key\uFF0C\u5E76\u9009\u62E9\u6A21\u578B\u3002\u6CA1\u6709\u6A21\u578B\u4E5F\u80FD\u5199\u7B14\u8BB0\uFF1B\u53EA\u6709\u4F60\u53D1\u8D77\u5BF9\u8BDD\u6216\u5DF2\u5F00\u542F\u7684\u4E3B\u52A8\u966A\u4F34\u3001\u8BA1\u5212\u4EFB\u52A1\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5220\u9664\u7B14\u8BB0\u3002": "Connect this Alongside workspace first, then sign in with Google OAuth in model settings or enter an OpenAI-compatible API key and choose a model. You can write without a model; only conversations, enabled proactive companionship, or scheduled tasks call the model and may incur costs. A failed connection never deletes notes.",
         "\u6253\u5F00\u6A21\u578B\u53C2\u6570": "Open model settings",
         "\u628A\u56DE\u5E94\u5199\u8FDB\u4F5C\u54C1": "Put replies into your work",
@@ -20491,84 +20491,6 @@
     }
   });
 
-  // src/host/layout.js
-  function setVars(max, shift) {
-    const root = document.documentElement;
-    root.style.setProperty("--paper-max", Math.round(max) + "px");
-    root.style.setProperty("--paper-shift", Math.round(shift) + "px");
-  }
-  function relayoutPaper() {
-    const root = document.documentElement, page2 = $(".page");
-    if (document.querySelector(".workspace-shell")) {
-      root.style.removeProperty("--paper-max");
-      root.style.removeProperty("--paper-shift");
-      return;
-    }
-    if (!page2) {
-      setVars(DEFAULT_W, 0);
-      return;
-    }
-    if (innerWidth < 900) {
-      root.style.removeProperty("--paper-max");
-      root.style.removeProperty("--paper-shift");
-      return;
-    }
-    const pr = page2.getBoundingClientRect(), cs = getComputedStyle(page2);
-    const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
-    const nav = $(".note-page-nav"), rail = 16 + (nav ? nav.offsetWidth : 32) + 8;
-    const cR2 = Math.max(cL + MIN_W, cR - rail);
-    let w = Math.max(MIN_W, Math.min(capOf(cR2 - cL), cR2 - cL));
-    const natC = (cL + cR2) / 2, natLeft = natC - w / 2;
-    let left = natLeft;
-    const bubble2 = $("#bubble");
-    const visible2 = (el2) => el2 && el2.getClientRects().length && !el2.hidden && getComputedStyle(el2).display !== "none";
-    if (visible2(bubble2)) {
-      if (bubble2.getAnimations && bubble2.getAnimations().length) return;
-      const b = bubble2.getBoundingClientRect();
-      const overlapY = Math.min(b.bottom, pr.bottom) - Math.max(b.top, pr.top);
-      if (overlapY > Math.min(160, b.height * 0.4) && b.right > cL && b.left < cR && b.left < left + w + GAP && b.right > left - GAP) {
-        const regs = [[cL, b.left - GAP], [b.right + GAP, cR2]].map((r) => [r[0], Math.min(r[1], cR2)]).map((r) => ({ r, width: r[1] - r[0] })).filter((x) => x.width >= MIN_W).sort((a, b2) => Math.abs((a.r[0] + a.r[1]) / 2 - natC) - Math.abs((b2.r[0] + b2.r[1]) / 2 - natC));
-        if (regs.length) {
-          const [rL, rR] = regs[0].r;
-          w = Math.min(w, rR - rL);
-          left = Math.min(Math.max(natC - w / 2, rL), Math.max(rL, rR - w));
-        }
-      }
-    }
-    const natFullC = (cL + cR) / 2;
-    setVars(w, left - (natFullC - w / 2));
-  }
-  function bindLayout() {
-    let frame = null;
-    const schedule = () => {
-      if (frame !== null) return;
-      frame = requestAnimationFrame(() => {
-        frame = null;
-        relayoutPaper();
-      });
-    };
-    window.addEventListener("resize", schedule);
-    window.addEventListener("load", schedule);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
-    document.addEventListener("alongside:reader-open", schedule);
-    document.addEventListener("alongside:reader-closed", schedule);
-    const bubble2 = $("#bubble");
-    if (typeof ResizeObserver === "function" && bubble2) new ResizeObserver(schedule).observe(bubble2);
-    if (typeof MutationObserver === "function" && bubble2) new MutationObserver(schedule).observe(bubble2, { attributes: true, attributeFilter: ["style"] });
-    if (bubble2) bubble2.addEventListener("animationend", schedule);
-    relayoutPaper();
-  }
-  var MIN_W, DEFAULT_W, GAP, capOf;
-  var init_layout = __esm({
-    "src/host/layout.js"() {
-      init_dom();
-      MIN_W = 460;
-      DEFAULT_W = 660;
-      GAP = 16;
-      capOf = (content) => Math.max(920, Math.min(1360, content * 0.8));
-    }
-  });
-
   // src/host/proposal-store.js
   function proposalOwner() {
     const token2 = bridgeToken();
@@ -20675,11 +20597,8 @@
     return data;
   }
   function renderPageNav() {
-    const i = state.pageList.findIndex((p) => p.page_id === state.pageId), count = state.pageList.length;
+    const count = state.pageList.length;
     const pending8 = new Set(pendingProposalPages());
-    $("#notePageNumber").textContent = (i + 1 || 1) + " / " + count + (pending8.has(state.pageId) ? " \xB7 \u5F85\u5BA1\u9605" : "");
-    $("#notePagePrevious").disabled = state.turningPage || i <= 0;
-    $("#notePageNext").disabled = state.turningPage;
     const del = $("#pageDeleteBtn");
     if (del) del.disabled = state.turningPage || state.pageId === "page-1";
     const jump = $("#pageJumpSelect");
@@ -20692,9 +20611,6 @@
       }
       if (state.pageId) jump.value = state.pageId;
     }
-    const label2 = i >= count - 1 ? t("\u4E0B\u4E00\u5F20\u7A7A\u767D\u9875") : t("\u4E0B\u4E00\u9875");
-    $("#notePageNext").title = label2;
-    $("#notePageNext").setAttribute("aria-label", label2);
   }
   async function turnNotePage(action2, pageId, { agent = false } = {}) {
     if (action2 !== "create" && action2 !== "open") throw new Error("\u672A\u77E5\u7FFB\u9875\u64CD\u4F5C");
@@ -20948,100 +20864,6 @@
     return data;
   }
   function bindNotePages() {
-    let lastSample = null, stableRight = null;
-    const position = () => {
-      const paper = $("#pmHost"), area = $(".page"), nav = $(".note-page-nav");
-      if (!paper || !area || !nav) return;
-      const p = paper.getBoundingClientRect();
-      const jumping = stableRight !== null && Math.abs(p.right - stableRight) > 64 && !moving.size && !state.turningPage;
-      const suspended = jumping && ++suspendFrames < 40 || state.turningPage;
-      if (suspended) {
-        if (!state.turningPage && !moving.size) {
-          lastSample = true;
-          requestAnimationFrame(() => {
-            if (lastSample) position();
-          });
-        }
-        return;
-      }
-      suspendFrames = 0;
-      stableRight = p.right;
-      lastSample = false;
-      const a = area.getBoundingClientRect();
-      const left = Math.min(innerWidth - nav.offsetWidth - 8, p.right + 8);
-      nav.style.left = Math.max(0, left) + "px";
-      nav.style.right = "auto";
-      nav.style.top = (Math.max(p.top, a.top) + Math.min(p.bottom, a.bottom)) / 2 + "px";
-    };
-    let suspendFrames = 0;
-    const settle2 = () => {
-      if (lastSample) {
-        lastSample = null;
-        position();
-      }
-    };
-    const observer = new ResizeObserver(position);
-    const watchArea = () => {
-      const area = $(".page");
-      if (!area || area === trackedArea) return;
-      if (trackedArea) observer.unobserve(trackedArea);
-      trackedArea = area;
-      observer.observe(area);
-    };
-    let trackedArea = null, trackedPaper = null, frame = 0;
-    const moving = /* @__PURE__ */ new Set();
-    const follow = () => {
-      frame = 0;
-      position();
-      if (moving.size) frame = requestAnimationFrame(follow);
-    };
-    const onPaperTransition = (e) => {
-      if (e.target !== trackedPaper || !["transform", "max-width"].includes(e.propertyName)) return;
-      if (e.type === "transitionrun") {
-        moving.add(e.propertyName);
-        if (!frame) frame = requestAnimationFrame(follow);
-      } else {
-        moving.delete(e.propertyName);
-        settle2();
-      }
-    };
-    const watchPaper = () => {
-      const paper = $("#pmHost");
-      if (!paper || paper === trackedPaper) return;
-      if (trackedPaper) {
-        observer.unobserve(trackedPaper);
-        for (const type of ["transitionrun", "transitionend", "transitioncancel"]) trackedPaper.removeEventListener(type, onPaperTransition);
-      }
-      trackedPaper = paper;
-      moving.clear();
-      observer.observe(paper);
-      for (const type of ["transitionrun", "transitionend", "transitioncancel"]) paper.addEventListener(type, onPaperTransition);
-      position();
-    };
-    window.addEventListener("alongside:ready", () => {
-      watchPaper();
-      try {
-        relayoutPaper();
-      } catch (e) {
-      }
-      settle2();
-    });
-    new MutationObserver(position).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
-    watchPaper();
-    watchArea();
-    $(".page").addEventListener("scroll", position, { passive: true });
-    window.addEventListener("resize", position);
-    position();
-    const click = (direction) => async () => {
-      try {
-        const i = state.pageList.findIndex((p) => p.page_id === state.pageId), target = state.pageList[i + direction];
-        await turnNotePage(target ? "open" : "create", target?.page_id);
-      } catch (e) {
-        showToast(e.message);
-      }
-    };
-    $("#notePagePrevious").onclick = click(-1);
-    $("#notePageNext").onclick = click(1);
     $("#pageDeleteBtn").onclick = async () => {
       const pageId = state.pageId;
       if (pageId === "page-1") {
@@ -21062,15 +20884,7 @@
       const id = e.target.value;
       if (id && id !== state.pageId) turnNotePage("open", id).catch((err) => showToast(err.message));
     };
-    document.addEventListener("alongside:page", () => {
-      renderPageNav();
-      watchArea();
-      position();
-    });
-    document.addEventListener("alongside:page-settled", () => {
-      settle2();
-      position();
-    });
+    document.addEventListener("alongside:page", renderPageNav);
     document.addEventListener("alongside:proposals", renderPageNav);
     window.addEventListener("alongside:ready", renderPageNav);
     document.addEventListener("alongside:locale", renderPageNav);
@@ -21081,7 +20895,6 @@
     "src/host/note-pages.js"() {
       init_editor_adapter();
       init_bridge();
-      init_layout();
       init_dom();
       init_state();
       init_proposals();
@@ -25547,6 +25360,83 @@ ${d.content || ""}` };
     }
   });
 
+  // src/host/layout.js
+  function setVars(max, shift) {
+    const root = document.documentElement;
+    root.style.setProperty("--paper-max", Math.round(max) + "px");
+    root.style.setProperty("--paper-shift", Math.round(shift) + "px");
+  }
+  function relayoutPaper() {
+    const root = document.documentElement, page2 = $(".page");
+    if (document.querySelector(".workspace-shell")) {
+      root.style.removeProperty("--paper-max");
+      root.style.removeProperty("--paper-shift");
+      return;
+    }
+    if (!page2) {
+      setVars(DEFAULT_W, 0);
+      return;
+    }
+    if (innerWidth < 900) {
+      root.style.removeProperty("--paper-max");
+      root.style.removeProperty("--paper-shift");
+      return;
+    }
+    const pr = page2.getBoundingClientRect(), cs = getComputedStyle(page2);
+    const cL = pr.left + parseFloat(cs.paddingLeft), cR = pr.right - parseFloat(cs.paddingRight);
+    const cR2 = cR;
+    let w = Math.max(MIN_W, Math.min(capOf(cR2 - cL), cR2 - cL));
+    const natC = (cL + cR2) / 2, natLeft = natC - w / 2;
+    let left = natLeft;
+    const bubble2 = $("#bubble");
+    const visible2 = (el2) => el2 && el2.getClientRects().length && !el2.hidden && getComputedStyle(el2).display !== "none";
+    if (visible2(bubble2)) {
+      if (bubble2.getAnimations && bubble2.getAnimations().length) return;
+      const b = bubble2.getBoundingClientRect();
+      const overlapY = Math.min(b.bottom, pr.bottom) - Math.max(b.top, pr.top);
+      if (overlapY > Math.min(160, b.height * 0.4) && b.right > cL && b.left < cR && b.left < left + w + GAP && b.right > left - GAP) {
+        const regs = [[cL, b.left - GAP], [b.right + GAP, cR2]].map((r) => [r[0], Math.min(r[1], cR2)]).map((r) => ({ r, width: r[1] - r[0] })).filter((x) => x.width >= MIN_W).sort((a, b2) => Math.abs((a.r[0] + a.r[1]) / 2 - natC) - Math.abs((b2.r[0] + b2.r[1]) / 2 - natC));
+        if (regs.length) {
+          const [rL, rR] = regs[0].r;
+          w = Math.min(w, rR - rL);
+          left = Math.min(Math.max(natC - w / 2, rL), Math.max(rL, rR - w));
+        }
+      }
+    }
+    const natFullC = (cL + cR) / 2;
+    setVars(w, left - (natFullC - w / 2));
+  }
+  function bindLayout() {
+    let frame = null;
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        relayoutPaper();
+      });
+    };
+    window.addEventListener("resize", schedule);
+    window.addEventListener("load", schedule);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+    document.addEventListener("alongside:reader-open", schedule);
+    document.addEventListener("alongside:reader-closed", schedule);
+    const bubble2 = $("#bubble");
+    if (typeof ResizeObserver === "function" && bubble2) new ResizeObserver(schedule).observe(bubble2);
+    if (typeof MutationObserver === "function" && bubble2) new MutationObserver(schedule).observe(bubble2, { attributes: true, attributeFilter: ["style"] });
+    if (bubble2) bubble2.addEventListener("animationend", schedule);
+    relayoutPaper();
+  }
+  var MIN_W, DEFAULT_W, GAP, capOf;
+  var init_layout = __esm({
+    "src/host/layout.js"() {
+      init_dom();
+      MIN_W = 460;
+      DEFAULT_W = 660;
+      GAP = 16;
+      capOf = (content) => Math.max(920, Math.min(1360, content * 0.8));
+    }
+  });
+
   // src/host/bubble.js
   function parkOrb() {
     const bar = document.querySelector(".topbar");
@@ -29285,8 +29175,12 @@ ${d.content || ""}` };
   function syncSplit(shell) {
     if (!window.matchMedia(DESKTOP_QUERY).matches) return;
     const saved = readSplit();
-    if (saved != null) applySplit(shell, saved, false);
-    else applySplit(shell, shell.getBoundingClientRect().width * 0.38, false);
+    if (saved != null) {
+      applySplit(shell, saved, false);
+      return;
+    }
+    const written = (document.querySelector(".bn-editor")?.textContent || "").trim().length > 0;
+    applySplit(shell, shell.getBoundingClientRect().width * (written ? 0.48 : 0.38), false);
   }
   function setView(view2) {
     const shell = $("#workspaceShell");
@@ -29326,6 +29220,9 @@ ${d.content || ""}` };
     media.addEventListener?.("change", sync);
     window.addEventListener("resize", () => {
       if (media.matches) syncSplit(shell);
+    });
+    window.addEventListener("alongside:ready", () => {
+      if (media.matches && readSplit() == null) syncSplit(shell);
     });
     sync();
   }
@@ -30502,7 +30399,7 @@ ${d.content || ""}` };
     $("#focusBtn").addEventListener("click", () => {
       setFocus2(!focusOn, { save: true, announce: true });
     });
-    const handInteractive = (e) => e.target.closest("button,a,input,textarea,select,summary,dialog,.note-page-nav,#backlinks");
+    const handInteractive = (e) => e.target.closest("button,a,input,textarea,select,summary,dialog,#backlinks");
     page?.addEventListener("pointerdown", (e) => {
       if (!(handHeld || e.altKey) || handDrag || e.pointerType === "touch" || e.button !== 0 || handInteractive(e)) return;
       handDrag = { pointerId: e.pointerId, startY: e.clientY, startTop: page.scrollTop, moved: false };
@@ -33281,7 +33178,7 @@ ${d.content || ""}` };
   var guideTopics = [
     { title: "\u4E00\u4E2A\u4E66\u67B6\uFF0C\u4E00\u4F4D\u966A\u4F34\u8005", text: "\u4E66\u67B6\u662F\u966A\u4F34\u8005\u7684\u89D2\u8272\u8FB9\u754C\uFF1A\u540D\u5B57\u3001\u4EBA\u683C\u3001\u957F\u671F\u8BB0\u5FC6\u3001\u8D44\u6599\u5E93\u548C\u5F53\u524D\u4F1A\u8BDD\u90FD\u5C5E\u4E8E\u6574\u4E2A\u4E66\u67B6\u3002\u4E66\u67B6\u4E0B\u7684\u6BCF\u672C\u7B14\u8BB0\u662F\u4E00\u4E2A\u4E3B\u9898\uFF0C\u9875\u9762\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u5207\u6362\u7B14\u8BB0\u6216\u7FFB\u9875\u4E0D\u4F1A\u6362\u6389\u8FD9\u4F4D\u966A\u4F34\u8005\uFF1B\u8981\u6362\u4E0A\u4E0B\u6587\u65F6\uFF0C\u5148\u5207\u6362\u5230\u53E6\u4E00\u4E2A\u4E66\u67B6\uFF0C\u6216\u5728\u4E66\u67B6\u7684\u4F1A\u8BDD\u9762\u677F\u91CC\u660E\u786E\u9009\u62E9\u3002", action: "bookshelf", label: "\u6253\u5F00\u4E66\u67B6" },
     { title: "\u5199\u4E0B\u7B2C\u4E00\u7BC7\u4E3B\u9898\u7B14\u8BB0", text: "\u5148\u5199\u4E24\u53E5\u8FD8\u4E0D\u6210\u719F\u7684\u60F3\u6CD5\u3002\u9009\u4E2D\u5176\u4E2D\u4E00\u6BB5\uFF0C\u70B9\u300C\u8BF4\u4E0D\u6E05\u8FD9\u91CC\u300D\u5373\u53D1\u9001\u4E00\u6B21\u53EA\u8BFB\u8BA8\u8BBA\u8BF7\u6C42\uFF1B\u8FD9\u4E00\u8F6E\u4E0D\u4F1A\u4FEE\u6539\u6B63\u6587\u3002\u300C\u804A\u804A\u8FD9\u53E5\u300D\u5219\u5148\u5E26\u5165\u5F15\u7528\uFF0C\u7B49\u4F60\u8F93\u5165\u95EE\u9898\u540E\u53D1\u9001\u3002\u666E\u901A\u804A\u5929\u53EF\u4EE5\u4F7F\u7528\u7F16\u8F91\u5DE5\u5177\uFF0C\u9ED8\u8BA4\u5148\u7ED9\u4F60\u4FEE\u6539\u9884\u89C8\u3002\u4EC5\u4EC5\u9009\u4E2D\u3001\u590D\u5236\u6216\u632A\u52A8\u6587\u5B57\uFF0C\u4E0D\u4F1A\u628A\u5B83\u53D1\u7ED9\u52A9\u624B\u3002", action: "practice", label: "\u8DDF\u7740\u505A\u4E00\u904D" },
-    { title: "\u7B14\u8BB0\u91CC\u7684\u9875\u9762", text: "\u7EB8\u5F20\u65C1\u7684 \u2191\uFF0F\u2193 \u7528\u6765\u7FFB\u9875\uFF1B\u5728\u6700\u540E\u4E00\u9875\u70B9 \u2193 \u5C31\u6709\u4E00\u5F20\u65B0\u7684\u7A7A\u767D\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5F53\u524D\u4E3B\u9898\u7B14\u8BB0\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u4F1A\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u7684\u7B14\u8BB0\u5171\u4EAB\u966A\u4F34\u4E0A\u4E0B\u6587\uFF1B\u7EA6\u5B9A\u4ECD\u8DDF\u968F\u5177\u4F53\u7B14\u8BB0\uFF0C\u8D44\u6599\u7531\u4E66\u67B6\u5171\u4EAB\u3002\u4E5F\u53EF\u4EE5\u544A\u8BC9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\uFF0C\u52A9\u624B\u8BFB\u53D6\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u7EB8\u7FFB\u8D70\u3002", action: "chat", label: "\u7EE7\u7EED\u5199\u4E0E\u804A" },
+    { title: "\u7B14\u8BB0\u91CC\u7684\u9875\u9762", text: "\u9876\u680F\u7684\u9875\u9009\u62E9\u7528\u6765\u8DF3\u5230\u4EFB\u610F\u9875\uFF1B\u8BA9\u966A\u4F60\u5199\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\u4F1A\u65B0\u5EFA\u4E00\u5F20\u7A7A\u767D\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5F53\u524D\u4E3B\u9898\u7B14\u8BB0\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u4F1A\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u7684\u7B14\u8BB0\u5171\u4EAB\u966A\u4F34\u4E0A\u4E0B\u6587\uFF1B\u7EA6\u5B9A\u4ECD\u8DDF\u968F\u5177\u4F53\u7B14\u8BB0\uFF0C\u8D44\u6599\u7531\u4E66\u67B6\u5171\u4EAB\u3002\u4E5F\u53EF\u4EE5\u544A\u8BC9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\uFF0C\u52A9\u624B\u8BFB\u53D6\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u7EB8\u7FFB\u8D70\u3002", action: "chat", label: "\u7EE7\u7EED\u5199\u4E0E\u804A" },
     { title: "\u8FDE\u63A5\u6A21\u578B", text: "\u5148\u8FDE\u63A5\u5E76\u80A9\u5DE5\u4F5C\u533A\uFF0C\u518D\u5230\u6A21\u578B\u53C2\u6570\u4E2D\u767B\u5F55 Google OAuth\uFF0C\u6216\u586B\u5199\u517C\u5BB9\u63A5\u53E3\u7684 API Key\uFF0C\u5E76\u9009\u62E9\u6A21\u578B\u3002\u6CA1\u6709\u6A21\u578B\u4E5F\u80FD\u5199\u7B14\u8BB0\uFF1B\u53EA\u6709\u4F60\u53D1\u8D77\u5BF9\u8BDD\u6216\u5DF2\u5F00\u542F\u7684\u4E3B\u52A8\u966A\u4F34\u3001\u8BA1\u5212\u4EFB\u52A1\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5220\u9664\u7B14\u8BB0\u3002", action: "model", label: "\u6253\u5F00\u6A21\u578B\u53C2\u6570" },
     { title: "\u628A\u56DE\u5E94\u5199\u8FDB\u4F5C\u54C1", text: "\u89C9\u5F97\u4E00\u53E5\u56DE\u5E94\u503C\u5F97\u7559\u4E0B\uFF0C\u70B9\u56DE\u590D\u4E0B\u65B9\u7684\u7EB8\u7B14\u56FE\u6807\uFF0C\u5B83\u4F1A\u8FFD\u52A0\u5230\u5F53\u524D\u7B14\u8BB0\u6587\u672B\u3002\u6CA1\u6709\u70B9\u5C31\u4E0D\u4F1A\u52A0\u5165\u3002\u52A0\u5165\u540E\u53EF\u4EE5\u5728\u6B63\u6587\u4E2D\u64A4\u9500\uFF1B\u666E\u901A\u7F16\u8F91\u63D0\u6848\u5219\u8981\u770B\u6E05\u9884\u89C8\u518D\u5E94\u7528\u3002", action: "chat", label: "\u6253\u5F00\u804A\u5929" },
     { title: "\u6765\u8DEF\u4E0E\u4E66\u67B6\u4F1A\u8BDD", text: "\u300C\u6765\u8DEF\u300D\u4FDD\u5B58\u9875\u9762\u548C\u7B14\u8BB0\u7684\u4FEE\u6539\u8BB0\u5F55\uFF0C\u9009\u62E9\u300C\u5F53\u65F6\u6B63\u6587\u300D\u300C\u6539\u4E86\u54EA\u91CC\u300D\u6216\u300C\u76F8\u5173\u5BF9\u8BDD\u300D\uFF0C\u5206\u522B\u67E5\u770B\u5185\u5BB9\u3001\u5220\u6539\u548C\u8BA8\u8BBA\uFF1B\u67E5\u770B\u4E0D\u4F1A\u66FF\u6362\u6B63\u6587\uFF0C\u6062\u590D\u662F\u53E6\u4E00\u9879\u9700\u8981\u786E\u8BA4\u7684\u64CD\u4F5C\u3002\u4F1A\u8BDD\u6309\u4E66\u67B6\u5F52\u6863\uFF1A\u540C\u67B6\u5207\u7B14\u8BB0\u4ECD\u5EF6\u7EED\u5F53\u524D\u8BA8\u8BBA\uFF1B\u4E66\u67B6\u7684\u300C\u4F1A\u8BDD\u300D\u9762\u677F\u53EF\u9884\u89C8\u5E76\u7EE7\u7EED\u5386\u53F2\u5206\u652F\u3002", action: "history", label: "\u67E5\u770B\u6765\u8DEF" },

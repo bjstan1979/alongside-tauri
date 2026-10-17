@@ -5074,7 +5074,6 @@ body.bookshelf-open #pageInsights {
   opacity: .65;
 }
 body.bookshelf-open .page,
-body.bookshelf-open .note-page-nav,
 body.bookshelf-open #backlinks {
   display: none !important;
 }
@@ -7167,58 +7166,6 @@ body:has(#practiceGuide:not([hidden])) .page {
 }
 
 /* src/host/note-pages.css */
-.note-page-nav {
-  position: fixed;
-  top: 50%;
-  right: 8px;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-3);
-  z-index: 44;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.note-page-nav button {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 18px;
-  cursor: pointer;
-  box-shadow: none;
-}
-.note-page-nav button:hover {
-  color: var(--accent);
-}
-.note-page-nav button:disabled {
-  opacity: .35;
-  cursor: default;
-}
-.note-page-nav button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-@media (max-width: 1200px) {
-  .page {
-    padding-right: 64px;
-  }
-}
-@media (max-width: 900px) {
-  .page {
-    padding-left: 24px;
-    padding-right: 52px;
-  }
-}
-@media print {
-  .note-page-nav {
-    display: none !important;
-  }
-}
 .page-jump {
   max-width: 11em;
   height: 30px;
@@ -7525,9 +7472,6 @@ body {
 }
 .agreement-strip {
   background: color-mix(in srgb, var(--paper) 94%, var(--bg));
-}
-.note-page-nav button:hover {
-  color: var(--accent);
 }
 .materials-panel {
   background: color-mix(in srgb, var(--paper) 94%, var(--bg));
@@ -8102,13 +8046,9 @@ ul.note-list.mm,
     min-height: 44px;
   }
   .materials-reopen {
-    top: calc(var(--toolbar-height) + 16px);
+    top: calc(var(--toolbar-height) + 60px);
     width: 32px;
     height: 48px;
-  }
-  body:has(.materials-panel:not([hidden])) .note-page-nav {
-    visibility: hidden;
-    pointer-events: none;
   }
   .bubble .b-min {
     min-width: 36px;
@@ -8185,16 +8125,17 @@ ul.note-list.mm,
   border-radius: 0;
   box-shadow: none;
   background: var(--paper);
-  padding: 64px clamp(28px, 8vw, 96px) 48px;
+  padding: 64px clamp(20px, 4%, 56px) 48px;
   box-sizing: border-box;
 }
 .workspace-shell #pmHost::before,
 .workspace-shell #pmHost::after {
   display: none;
 }
-.workspace-shell #pmHost .bn-editor {
-  max-width: 68ch;
-  padding: 0;
+.workspace-shell #pmHost .bn-editor.bn-editor {
+  max-width: 720px;
+  margin-inline: auto;
+  padding-inline: 0;
   color: var(--ink);
 }
 .workspace-shell .b-empty {
@@ -8286,7 +8227,7 @@ ul.note-list.mm,
 }
 .materials-open .workspace-shell #pmHost {
   margin: 0 !important;
-  padding: 64px clamp(28px, 8vw, 96px) 48px !important;
+  padding: 64px clamp(20px, 4%, 56px) 48px !important;
 }
 .materials-open .workspace-shell #pmHost .bn-editor {
   padding: 0 !important;

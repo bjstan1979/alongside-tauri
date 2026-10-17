@@ -94,7 +94,7 @@ export function bindAppearance(){
   $("#focusBtn").addEventListener("click", () => {
     setFocus(!focusOn,{save:true,announce:true});
   });
-  const handInteractive=e=>e.target.closest("button,a,input,textarea,select,summary,dialog,.note-page-nav,#backlinks");
+  const handInteractive=e=>e.target.closest("button,a,input,textarea,select,summary,dialog,#backlinks");
   page?.addEventListener("pointerdown",e=>{
     if(!(handHeld||e.altKey)||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
     handDrag={pointerId:e.pointerId,startY:e.clientY,startTop:page.scrollTop,moved:false};

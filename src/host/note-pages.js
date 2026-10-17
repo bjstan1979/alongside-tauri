@@ -1,6 +1,5 @@
 import * as editorAdapter from './editor-adapter.js';
 import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
-import { relayoutPaper } from './layout.js';
 import {$,askConfirm,showToast} from './dom.js';
 import {state,workspaceScope} from './state.js';
 import {activeProposal,requestBarConfirm} from './proposals.js';
@@ -14,11 +13,8 @@ async function request(params,body,sub=''){
   const data=await res.json();if(!res.ok)throw new Error(data.error||'笔记页读取失败');return data;
 }
 export function renderPageNav(){
-  const i=state.pageList.findIndex(p=>p.page_id===state.pageId),count=state.pageList.length;
+  const count=state.pageList.length;
   const pending=new Set(pendingProposalPages());
-  $('#notePageNumber').textContent=(i+1||1)+' / '+count+(pending.has(state.pageId)?' · 待审阅':'');
-  $('#notePagePrevious').disabled=state.turningPage||i<=0;
-  $('#notePageNext').disabled=state.turningPage;
   const del=$('#pageDeleteBtn');if(del)del.disabled=state.turningPage||state.pageId==='page-1';
   const jump=$('#pageJumpSelect');
   if(jump){
@@ -27,7 +23,6 @@ export function renderPageNav(){
     if(jump.dataset.sig!==sig){jump.replaceChildren(...state.pageList.map((p,idx)=>new Option((idx+1)+' · '+(p.title||t('未命名'))+(pending.has(p.page_id)?' · 待审阅':''),p.page_id)));jump.dataset.sig=sig;}
     if(state.pageId)jump.value=state.pageId;
   }
-  const label=i>=count-1?t('下一张空白页'):t('下一页');$('#notePageNext').title=label;$('#notePageNext').setAttribute('aria-label',label);
 }
 export async function turnNotePage(action,pageId,{agent=false}={}){
   if(action!=='create'&&action!=='open')throw new Error('未知翻页操作');
@@ -235,70 +230,7 @@ export async function noteMarkdownPages(){
   return data;
 }
 export function bindNotePages(){
-  let lastSample=null,stableRight=null;
-  const position=()=>{
-    const paper=$('#pmHost'),area=$('.page'),nav=$('.note-page-nav');if(!paper||!area||!nav)return;
-    const p=paper.getBoundingClientRect();
-    /* 翻页/重挂窗口的尺寸读数不可信：#pmHost 刚清空时按 max-width 撑满（实测 right 瞬移 ~200px），
-       内容落地后缩回。翻页/过渡期只挂起；此外还有一道突变闸：纸面右缘不可能瞬时大跳，
-       突变读数按中间态挂起，等下一帧复核，稳定后由 transitionend/ready/动画收尾统一写入。
-       挂起期间每帧复核，最多 40 帧（~660ms）后放行当前值，避免极端情况下永远不更新。 */
-    /* CSS transition（moving）= 合法平移，照常跟随（纸面过渡期间导航逐帧贴住是既有行为）；
-       只拦“无过渡解释的瞬跳”——翻页重挂瞬间内容清空、纸面短暂失去 --paper-shift 或按
-       max-width 撑满的中间态读数。突变时挂起等下一帧复核，至多 40 帧（~660ms）后放行。 */
-    const jumping=stableRight!==null&&Math.abs(p.right-stableRight)>64&&!moving.size&&!state.turningPage;
-    const suspended=(jumping&&++suspendFrames<40)||state.turningPage;
-    if(suspended){if(!state.turningPage&&!moving.size){lastSample=true;requestAnimationFrame(()=>{if(lastSample)position();});}return;}
-    suspendFrames=0;stableRight=p.right;lastSample=false;
-    const a=area.getBoundingClientRect();
-    // The rail belongs to the visible paper, not the wider scrolling viewport.
-    const left=Math.min(innerWidth-nav.offsetWidth-8,p.right+8);
-    nav.style.left=Math.max(0,left)+'px';nav.style.right='auto';
-    nav.style.top=(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2+'px';
-  };
-  let suspendFrames=0;const settle=()=>{if(lastSample){lastSample=null;position();}};
-  /* .page 本身是宿主静态节点（翻页/加载笔记只重建 #pmHost 内部，宿主不变）；
-     这里按「节点真的被换过才重挂」的防御式写法保留：平时早退零开销，
-     未来若有人把滚动容器换成动态挂载的节点也不会漏盯。 */
-  const observer=new ResizeObserver(position);
-  const watchArea=()=>{const area=$('.page');if(!area||area===trackedArea)return;if(trackedArea)observer.unobserve(trackedArea);trackedArea=area;observer.observe(area);};
-  let trackedArea=null,trackedPaper=null,frame=0;
-  const moving=new Set();
-  const follow=()=>{frame=0;position();if(moving.size)frame=requestAnimationFrame(follow);};
-  const onPaperTransition=e=>{
-    if(e.target!==trackedPaper||!['transform','max-width'].includes(e.propertyName))return;
-    if(e.type==='transitionrun'){
-      moving.add(e.propertyName);
-      if(!frame)frame=requestAnimationFrame(follow);
-    }else{
-      moving.delete(e.propertyName);
-      settle();
-    }
-  };
-  const watchPaper=()=>{
-    const paper=$('#pmHost');if(!paper||paper===trackedPaper)return;
-    if(trackedPaper){observer.unobserve(trackedPaper);for(const type of ['transitionrun','transitionend','transitioncancel'])trackedPaper.removeEventListener(type,onPaperTransition);}
-    trackedPaper=paper;moving.clear();
-    observer.observe(paper);
-    for(const type of ['transitionrun','transitionend','transitioncancel'])paper.addEventListener(type,onPaperTransition);
-    position();
-  };
-  /* 重挂说明：翻页/加载笔记只重建 #pmHost 内部（宿主节点不变），resize observer 拿不到“同节点但内容重建”的信号；
-     每次落地（alongside:ready）都必须补一次定位，否则箭头停在重建前的坐标上，
-     直到用户下一次滚动才纠正（用户所见：连续翻页时箭头漂进正文区）。 */
-  window.addEventListener('alongside:ready',()=>{
-    watchPaper();
-    /* 重挂瞬间纸面内容为空，relayoutPaper 若在宽态定格（--paper-max 被放大），
-       箭头会贴着宽纸停住、内容落地后不再纠正——每次文档重建后必须重算纸面布局。 */
-    try{relayoutPaper();}catch(e){}
-    settle();
-  });
-  // --paper-shift changes the visual edge without resizing the editor; a style change must also reposition the rail.
-  new MutationObserver(position).observe(document.documentElement,{attributes:true,attributeFilter:['style']});
-  watchPaper();watchArea();
-  $('.page').addEventListener('scroll',position,{passive:true});window.addEventListener('resize',position);position();
-  const click=direction=>async()=>{try{const i=state.pageList.findIndex(p=>p.page_id===state.pageId),target=state.pageList[i+direction];await turnNotePage(target?'open':'create',target?.page_id);}catch(e){showToast(e.message);}};
-  $('#notePagePrevious').onclick=click(-1);$('#notePageNext').onclick=click(1);
+  /* 翻页改由顶部页面选择与助手命令完成：右缘导轨会压住滚动条、连续翻页时抖动，已移除。 */
   $('#pageDeleteBtn').onclick=async()=>{
     const pageId=state.pageId;
     if(pageId==='page-1'){showToast(t('第 1 页是首页与本体，不能删除。'));return;}
@@ -313,8 +245,7 @@ export function bindNotePages(){
   $('#pageJumpSelect').onchange=e=>{const id=e.target.value;if(id&&id!==state.pageId)turnNotePage('open',id).catch(err=>showToast(err.message));};
   /* 翻页落地后文档仍在布局（入场动画 180ms + 高度收敛）：动画结束事件再定点一次，
      消除按入场中塌缩高度算出的垂直中心偏差。 */
-  document.addEventListener('alongside:page',()=>{renderPageNav();watchArea();position();});
-  document.addEventListener('alongside:page-settled',()=>{settle();position();});
+  document.addEventListener('alongside:page',renderPageNav);
   document.addEventListener('alongside:proposals',renderPageNav);
   window.addEventListener('alongside:ready',renderPageNav);document.addEventListener('alongside:locale',renderPageNav);renderPageNav();
 }

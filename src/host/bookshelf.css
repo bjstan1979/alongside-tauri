@@ -164,7 +164,7 @@
   color:var(--ink-3);font-size:13px;text-align:center;
 }
 .bookshelf-view[data-loading] .bookshelf-grid{opacity:.65}
-body.bookshelf-open .page,body.bookshelf-open .note-page-nav,body.bookshelf-open #backlinks{display:none!important}
+body.bookshelf-open .page,body.bookshelf-open #backlinks{display:none!important}
 /* The shelf is a navigation surface; keep chat one click away without letting
    the floating thread cover note tiles. */
 body.bookshelf-open .bubble{display:none!important}

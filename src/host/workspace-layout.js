@@ -79,8 +79,10 @@ function bindDivider(shell) {
 function syncSplit(shell) {
   if (!window.matchMedia(DESKTOP_QUERY).matches) return;
   const saved = readSplit();
-  if (saved != null) applySplit(shell, saved, false);
-  else applySplit(shell, shell.getBoundingClientRect().width * .38, false);
+  if (saved != null) { applySplit(shell, saved, false); return; }
+  /* 设计说明：空笔记先聊（对话栏宽），写进内容后笔记变宽；手动拖过就固定下来。 */
+  const written = (document.querySelector('.bn-editor')?.textContent || '').trim().length > 0;
+  applySplit(shell, shell.getBoundingClientRect().width * (written ? .48 : .38), false);
 }
 
 function setView(view) {
@@ -121,6 +123,8 @@ export function bindWorkspaceLayout() {
   };
   media.addEventListener?.('change', sync);
   window.addEventListener('resize', () => { if (media.matches) syncSplit(shell); });
+  /* 文档落地后才知道这页有没有字：没有手动分栏时，按内容重新配比一次。 */
+  window.addEventListener('alongside:ready', () => { if (media.matches && readSplit() == null) syncSplit(shell); });
   sync();
 }
 

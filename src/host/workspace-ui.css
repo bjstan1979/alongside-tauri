@@ -78,8 +78,8 @@
  .materials-panel{top:var(--toolbar-height);max-height:calc(100dvh - var(--toolbar-height));width:100%;max-width:100%;left:0;right:0}
  .materials-tabs>button,.companion-tools>summary,.companion-tools button{min-height:44px}
  .materials-panel button{min-height:44px}
- .materials-reopen{top:calc(var(--toolbar-height) + 16px);width:32px;height:48px}
- body:has(.materials-panel:not([hidden])) .note-page-nav{visibility:hidden;pointer-events:none}
+ /* 手机上避开通栏的「笔记正文／对话」标签行，别压在标签上。 */
+ .materials-reopen{top:calc(var(--toolbar-height) + 60px);width:32px;height:48px}
  .bubble .b-min{min-width:36px;min-height:40px}
  .bubble .b-head{padding:10px}
  .bubble .b-watch{font-size:11px}
@@ -106,9 +106,9 @@
  body:has(.workspace-shell) .topbar{height:96px!important;min-height:96px!important;padding:8px 12px 44px!important}
  body:has(.workspace-shell) .writing-tools{display:none!important}
 }
-.workspace-shell #pmHost{max-width:none;min-height:100%;height:auto;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--paper);padding:64px clamp(28px,8vw,96px) 48px;box-sizing:border-box}
+.workspace-shell #pmHost{max-width:none;min-height:100%;height:auto;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--paper);padding:64px clamp(20px,4%,56px) 48px;box-sizing:border-box}
 .workspace-shell #pmHost::before,.workspace-shell #pmHost::after{display:none}
-.workspace-shell #pmHost .bn-editor{max-width:68ch;padding:0;color:var(--ink)}
+.workspace-shell #pmHost .bn-editor.bn-editor{max-width:720px;margin-inline:auto;padding-inline:0;color:var(--ink)}
 .workspace-shell .b-empty{border:0;border-radius:0;background:transparent;padding:18px 0;color:var(--ink);font:18px/1.9 var(--font-agent)}
 .workspace-shell #bThread{background:transparent}
 /* “这篇的约定”入口保留：以一行淡墨文字贴在输入区上方，不抢视觉焦点。 */
@@ -124,7 +124,7 @@
 .workspace-note-column{min-width:0;min-height:0;border:0;overflow-y:auto;overflow-x:hidden;background:var(--paper);overscroll-behavior:contain}
 /* Materials is a right-side overlay: it must not reshape the note column. */
 .materials-open .workspace-shell .page{margin-right:0!important;padding:52px 24px 80px!important}
-.materials-open .workspace-shell #pmHost{margin:0!important;padding:64px clamp(28px,8vw,96px) 48px!important}
+.materials-open .workspace-shell #pmHost{margin:0!important;padding:64px clamp(20px,4%,56px) 48px!important}
 .materials-open .workspace-shell #pmHost .bn-editor{padding:0!important}
 @media(min-width:901px){
  /* 资料抽屉的右缘把手：移到垂直居中，避开对话搜索栏的控件。 */

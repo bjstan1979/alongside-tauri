@@ -33,10 +33,8 @@ export function relayoutPaper(){
   const pr=page.getBoundingClientRect(),cs=getComputedStyle(page);
   /* 内容盒（padding 之内）；padding 过渡期读数偏差 ≤ 数 px 且逐帧收敛 */
   const cL=pr.left+parseFloat(cs.paddingLeft),cR=pr.right-parseFloat(cs.paddingRight);
-  /* 翻页导航轨道：纸面右缘最多到 cR-RAIL（含气泡避让右移时），为 note-pages 的翻页箭头
-     留出「纸面与滚动条之间」的真实空档——箭头既不压正文也不压滚动条。 */
-  const nav=$('.note-page-nav'),rail=16+(nav?nav.offsetWidth:32)+8;
-  const cR2=Math.max(cL+MIN_W,cR-rail);
+  /* 翻页导轨已移除：纸面右缘直接用到内容盒右缘，不再预留箭头轨道。 */
+  const cR2=cR;
   let w=Math.max(MIN_W,Math.min(capOf(cR2-cL),cR2-cL));   // 自然宽度：呼吸位由 .page 自身 padding 提供
   const natC=(cL+cR2)/2,natLeft=natC-w/2;   // 区域挑选用的自然中心（轨道内）
   let left=natLeft;

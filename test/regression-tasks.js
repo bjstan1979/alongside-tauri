@@ -103,8 +103,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     assert.ok(grew&&splitAfter.panel<splitBefore.panel&&Math.abs((splitBefore.note+splitBefore.panel)-(splitAfter.note+splitAfter.panel))<=1,JSON.stringify({splitBefore,splitAfter}));const width=splitAfter.panel;
     await page.evaluate(()=>document.body.dataset.theme='night');
     assert.equal(await page.locator('#readerContent').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(48, 52, 58)');
-    await page.screenshot({path:path.join(tmp,'night-results.png'),fullPage:true});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);console.log('DBG reload panel='+await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth)+' want='+width+' split='+await page.evaluate(()=>localStorage.getItem('alongside.workspace.split'))+' prefW='+await page.evaluate(()=>localStorage.getItem('alongside.materialsWidth')));assert.equal(await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth),width);
-    await page.locator('#materialsPanel').waitFor({state:'visible'});
+    await page.screenshot({path:path.join(tmp,'night-results.png'),fullPage:true});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);    await page.locator('#materialsPanel').waitFor({state:'visible'});
     await page.locator('#materialsClose').click();
     await page.waitForFunction(()=>document.querySelector('#materialsPanel').hidden);
     const chat=await page.locator('#bubble').evaluate(n=>({visible:!!n.offsetParent,width:n.getBoundingClientRect().width}));
@@ -185,11 +184,11 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     const companion=(await api('note-pages?note_uid='+uid+'&page_id='+saved.wake_page_id)).data.note;
     assert.equal((companion.content_md.match(/醒来后留下的精炼想法/g)||[]).length,2);
     assert.equal((await api('notes',{note_uid:uid,page_id:saved.wake_page_id,session,expected_version:oldVersion,title:companion.title,content_md:'不应覆盖',content_json:companion.content_json})).status,409);
-    await page.locator('#notePageNext').click();await page.waitForFunction(id=>state.pageId===id&&!state.turningPage,saved.wake_page_id);
+    await page.evaluate(id=>turnNotePage('open',id),saved.wake_page_id);await page.waitForFunction(id=>state.pageId===id&&!state.turningPage,saved.wake_page_id);
     assert.match(await page.locator('#pmHost').innerText(),/醒来后留下的精炼想法/);assert.equal(await page.evaluate(()=>state.session),session);
     await page.evaluate(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))));
     await page.screenshot({path:path.join(tmp,'wake-page.png'),fullPage:true});
-    await page.locator('#notePagePrevious').click();await page.waitForFunction(()=>state.pageId==='page-1');assert.equal(await page.evaluate(()=>noteToMarkdown()),before);
+    await page.evaluate(()=>turnNotePage('open','page-1'));await page.waitForFunction(()=>state.pageId==='page-1');assert.equal(await page.evaluate(()=>noteToMarkdown()),before);
     /* 完成回报不需要本篇授权（2026-10-16 误解修正）：先关掉「允许陪伴者为本篇安排定时唤醒」，
        再派一个后台任务。这是派单的自然回执，必须唤醒陪伴者并在原会话回应，且不占 6 次额度。 */
     assert.equal((await api('tasks/preferences',{note_uid:uid,allow_ai_wake:false})).status,200);

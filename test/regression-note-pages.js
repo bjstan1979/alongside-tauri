@@ -23,32 +23,6 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
       else await route.fulfill({json:{choices:[{message:{role:'assistant',...delta},finish_reason:step?'tool_calls':'stop'}]}});
     });
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
-    const assertNav=async()=>{await page.waitForFunction(()=>{const p=document.querySelector('#pmHost').getBoundingClientRect(),a=document.querySelector('.page').getBoundingClientRect(),n=document.querySelector('.note-page-nav').getBoundingClientRect();const gap=n.left-p.right;return Math.abs(gap-8)<=1 && n.right<=innerWidth+1 && Math.abs((n.top+n.bottom)/2-(Math.max(p.top,a.top)+Math.min(p.bottom,a.bottom))/2)<2;});};
-    await assertNav();
-    // A paper-only transform transition does not resize #pmHost. The page rail must follow it
-    // throughout the animation and settle at the new edge without a scroll/resize nudge.
-    const railMotion=await page.evaluate(async()=>{
-      const paper=document.querySelector('#pmHost'),area=document.querySelector('.page'),nav=document.querySelector('.note-page-nav');
-      const room=area.getBoundingClientRect().right-44-paper.getBoundingClientRect().right-12;
-      const shift=Math.min(80,Math.floor(room-8));
-      /* 双栏工作区里纸面填满正文列，没有横向富余可推移：保留落点校验，跳过位移采样。 */
-      if(shift<40)return {shift:0,samples:[],settled:nav.getBoundingClientRect().left-paper.getBoundingClientRect().right,skipped:true};
-      const samples=[];let ended=false;
-      const onEnd=e=>{if(e.propertyName==='transform'){ended=true;paper.removeEventListener('transitionend',onEnd);}};
-      paper.addEventListener('transitionend',onEnd);
-      paper.style.transform='translateX(calc(var(--paper-shift, 0px) + '+shift+'px))';
-      await new Promise(resolve=>{const sample=()=>{samples.push(nav.getBoundingClientRect().left-paper.getBoundingClientRect().right);if(ended)resolve();else requestAnimationFrame(sample);};requestAnimationFrame(sample);});
-      const settled=nav.getBoundingClientRect().left-paper.getBoundingClientRect().right;
-      return {shift,samples,settled};
-    });
-    assert.ok(railMotion.samples.slice(2).every(gap=>gap>=-9),'翻页按钮不得在正文列过渡中明显压进正文：'+JSON.stringify(railMotion));
-    assert.ok(Math.abs(railMotion.settled-8)<=1,'翻页按钮须在过渡结束后贴回正文右侧 8px：'+JSON.stringify(railMotion));
-    if(!railMotion.skipped)await page.evaluate(async()=>{
-      const paper=document.querySelector('#pmHost');
-      const done=new Promise(resolve=>{const end=e=>{if(e.propertyName==='transform'){paper.removeEventListener('transitionend',end);resolve();}};paper.addEventListener('transitionend',end);});
-      paper.style.removeProperty('transform');await done;
-    });
-    await assertNav();
     await page.evaluate(async()=>{await setEditorHTML('<h1>一本慢慢写的笔记</h1><p>第一页原文，不能丢。</p>');await toolSaveNote(null,true);await writeRevision({origin:'user',summary:'第一页原文'});});
     const identity=await page.evaluate(()=>({uid:state.noteUid,session:state.session}));
     const ask=async text=>{if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill(text);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value);};
@@ -58,15 +32,15 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const singlePath=path.join(tmp,'single.zip');await singleDownload.saveAs(singlePath);
     assert.equal(require('node:child_process').execFileSync('unzip',['-Z1',singlePath],{encoding:'utf8'}).trim().split('\n').length,1);
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
-    await page.locator('#notePageNext').click();await page.waitForFunction(()=>state.pageList.length===2&&!state.turningPage);await assertNav();const second=await page.evaluate(()=>state.pageId);
+    await page.evaluate(()=>turnNotePage('create'));await page.waitForFunction(()=>state.pageList.length===2&&!state.turningPage);const second=await page.evaluate(()=>state.pageId);
     assert.notEqual(second,'page-1');assert.equal(await page.locator('#noteName').innerText(),'一本慢慢写的笔记');assert.equal(await page.evaluate(()=>state.session),identity.session);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第一页原文')));
     await page.keyboard.type('第二页独立的思考。');assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
     await page.evaluate(()=>toolSaveNote(null,true));await ask('接着刚才的话题。');assert.ok(requests.at(-1).messages.some(m=>JSON.stringify(m.content).includes('我们的主题是自由与理解')));assert.ok(requests.at(-1).messages[0].content.includes(second));
     const read=await page.evaluate(()=>readNotePage({page_id:'page-1'}));assert.match(read.content_md,/第一页原文/);assert.equal(await page.evaluate(()=>state.pageId),second);
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
-    await page.locator('#notePagePrevious').click();await page.waitForFunction(()=>state.pageId==='page-1'&&!state.turningPage);await assertNav();assert.match(await page.evaluate(()=>noteToMarkdown()),/第一页原文/);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第二页独立')));
+    await page.evaluate(()=>turnNotePage('open','page-1'));await page.waitForFunction(()=>state.pageId==='page-1'&&!state.turningPage);assert.match(await page.evaluate(()=>noteToMarkdown()),/第一页原文/);assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('第二页独立')));
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
-    await page.locator('#notePageNext').click();await page.waitForFunction(p=>state.pageId===p&&!state.turningPage,second);await assertNav();assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
+    await page.evaluate(id=>turnNotePage('open',id),second);await page.waitForFunction(p=>state.pageId===p&&!state.turningPage,second);assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>state.pageId),second);assert.match(await page.evaluate(()=>noteToMarkdown()),/第二页独立/);assert.equal(await page.evaluate(()=>state.workspaceConflict),undefined);
     const full=await page.evaluate(()=>wholeNoteMarkdown());assert.match(full,/第一页原文/);assert.match(full,/第二页独立/);assert.match(full,/\n\n---\n\n/);
     // Real user download, then an independent system unzip verifies CRC and pages.
@@ -212,9 +186,9 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     console.log('PASS: reorder/delete tools — structural ops ledgered with agent attribution, deleted content recoverable, validation/CAS/readonly fences');
     await page.evaluate(async()=>{await toolNewNote('另外一本');});await page.evaluate(uid=>toolLoadNote(uid),identity.uid);assert.equal(await page.evaluate(()=>state.session),identity.session);assert.match(await page.locator('#bThread').innerText(),/我们的主题是自由与理解/);
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.screenshot({path:path.join(tmp,'pages-desktop.png'),fullPage:true});await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'pages-night.png'),fullPage:true});
-    await page.setViewportSize({width:1024,height:768});await assertNav();
-    await tb.openMaterials(page);await page.locator('#materialsList').waitFor();await assertNav();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
-    await page.setViewportSize({width:390,height:844});await assertNav();await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await page.locator('#notePageNext').isVisible());
+    await page.setViewportSize({width:1024,height:768});
+    await tb.openMaterials(page);await page.locator('#materialsList').waitFor();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
+    await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await page.locator('#pageJumpSelect').isVisible(),'手机端翻页仍可用顶部页选择');
     assert.deepEqual(errors,[]);console.log('PASS: leave and return restores page/session; desktop/night/mobile controls');console.log('Evidence: '+tmp);
   }catch(e){console.error('Evidence: '+tmp);if(page)await page.screenshot({path:path.join(tmp,'failure.png')}).catch(()=>{});throw e;}
   finally{await browser?.close();child?.kill();}

@@ -155,7 +155,6 @@ body{
 .b-send{background:var(--accent);border-radius:8px}
 .b-send:disabled{background:color-mix(in srgb,var(--ink) 35%,var(--paper))}
 .agreement-strip{background:color-mix(in srgb,var(--paper) 94%,var(--bg))}
-.note-page-nav button:hover{color:var(--accent)}
 
 /* Materials: the right-hand supplement */
 .materials-panel{
