@@ -2,7 +2,7 @@
 const {isContentBlocked}=require('./alongside-web.js');
 // Shared by the browser and task worker. Estimates are deliberately conservative,
 // not provider billing counts or claims about a model's advertised context window.
-const WINDOW=1000000, MARGIN=32768, SUMMARY_TOKENS=16384;
+const WINDOW=1000000, MARGIN=32768, SUMMARY_TOKENS=2048;
 /* 传输层消息条数上限：antigravity 通道 buildRequest 拒绝超过 1000 条消息（无效的模型消息）。
    token 宽裕但条数超限的长会话同样必须走同一条整理通道；余量覆盖整理与发送之间
    可能追加的一轮工具扇出消息。 */

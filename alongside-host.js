@@ -22262,7 +22262,7 @@ ${md2}
       var { isContentBlocked } = require_alongside_web();
       var WINDOW = 1e6;
       var MARGIN = 32768;
-      var SUMMARY_TOKENS2 = 16384;
+      var SUMMARY_TOKENS2 = 2048;
       var MAX_MESSAGES = 1e3;
       var MESSAGE_MARGIN = 50;
       var SUMMARY_CONCURRENCY = 4;
