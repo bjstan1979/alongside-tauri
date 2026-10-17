@@ -2073,7 +2073,7 @@
     if (node.textContent !== text2) node.textContent = text2;
   }
   function friendlyDate(key) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(key || "")) return t("\u65E5\u671F\u672A\u77E5");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key || "")) return "";
     const today = dayKeyFormat.format(/* @__PURE__ */ new Date());
     if (key === today) return t("\u4ECA\u5929");
     if (key === dayKeyFormat.format(new Date(Date.now() - 864e5))) return t("\u6628\u5929");
@@ -2295,9 +2295,8 @@
       if (match) matches++;
       turn.classList.toggle("chat-search-match", match);
       turn.hidden = !!needle && !match;
-      const protectedTurn = index === turns.length - 1 || !!turn.querySelector('[data-attention="true"], .b-typing, .b-status, .tools:not(.done), .tools .err');
-      const key = preferenceKey(turn);
-      turn.open = protectedTurn || match || all || (preferences.has(key) ? preferences.get(key) : index >= turns.length - 3);
+      const protectedTurn = true;
+      turn.open = true;
       const detail = turn.querySelector(".chat-turn-meta");
       const pageNode = content.querySelector("[data-chat-page]");
       const page2 = pageNode?.dataset.chatPage || loaded.find((r) => r.meta.page_id)?.meta.page_id;
@@ -2312,15 +2311,15 @@
       clampLongReplies(turn, protectedTurn);
       const date3 = friendlyDate(turn.dataset.dayKey);
       let dateNode = turn.previousElementSibling;
-      if (date3 !== previousDate) {
+      if (date3 && date3 !== previousDate) {
         if (!dateNode?.matches(".chat-date-label")) {
           dateNode = el("div", "chat-date-label");
           turn.before(dateNode);
         }
         setText(dateNode, date3);
         dateNode.title = turn.dataset.dayKey ? turn.dataset.dayKey + " UTC+8" : "";
+        previousDate = date3;
       } else if (dateNode?.matches(".chat-date-label")) dateNode.remove();
-      previousDate = date3;
     });
     if (search) setText(search.querySelector(".chat-search-results"), t("\u4EC5\u641C\u7D22\u5DF2\u52A0\u8F7D\u5386\u53F2") + " \xB7 " + (needle ? t("\u5339\u914D\u8F6E\u6B21") + " " + matches + " / " + turns.length : t("\u5DF2\u52A0\u8F7D\u8F6E\u6B21") + " " + turns.length));
     if (needle && globalThis.CSS?.highlights) CSS.highlights.set("chat-search", new Highlight(...hits.filter((h) => h.range).map((h) => h.range)));

@@ -222,20 +222,15 @@ async function until(fn){
         addAIMsg({body:'完整回复 '+i,skipLog:true,turnId:'fold-test-'+i});
       }
     });
+    /* 自然平铺流：全部历史消息自然连续展示，不再按轮次强制折叠 */
     assert.equal(await page.locator('#bThread > .chat-turn').count(),6);
     assert.equal(await page.locator('.chat-turn-time').first().innerText(),'10:30');
     assert.match(await page.locator('.chat-turn-time').first().getAttribute('title'),/2026\/10\/10.*10:30.*UTC\+8/,'完整东八区时间在提示中保留');
-    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),3);
-    await page.locator('.chat-history-control').click();
     assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),6);
-    await page.locator('.chat-history-control').click();
-    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),3);
-    await page.locator('.chat-turn-title').first().click();
-    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),4);
     await page.evaluate(()=>addAIMsg({body:'最新回合补充',skipLog:true,turnId:'fold-test-5'}));
-    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),4,'手动展开的历史不会被新回复收拢');
-    assert.equal(await page.locator('#bThread .b-msg').count(),13,'折叠保留全部消息节点');
-    console.log('PASS: six turns grouped, recent three visible, history toggle and manual expansion preserved');
+    assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),6);
+    assert.equal(await page.locator('#bThread .b-msg').count(),13,'自然平铺保留全部消息节点');
+    console.log('PASS: six turns grouped, natural flat stream preserved without forced folding');
     await page.evaluate(()=>{
       clearBubbleThread('');
       for(let i=0;i<6;i++){
@@ -276,28 +271,8 @@ async function until(fn){
     assert.equal(await page.locator('.chat-history-search').isVisible(),false,'Escape收起搜索');
     assert.equal(await page.locator('#chatSearchToggle').evaluate(n=>n===document.activeElement),true,'关闭搜索还焦点');
     assert.deepEqual(await page.locator('.chat-markdown').evaluateAll(nodes=>nodes.map(n=>n.innerHTML)),bodiesBefore,'search never rewrites original body nodes');
-    assert.equal(await page.locator('.chat-turn').first().evaluate(n=>n.open),false,'clearing search restores default folding');
-    await page.locator('.chat-turn-title').first().click();
-    const pref=await page.evaluate(()=>({scope:[String(state.noteUid),String(state.session)],saved:JSON.parse(localStorage.getItem('alongside.chat-turn-open.v1'))}));
-    assert.ok(pref.saved.some(([key,value])=>key===JSON.stringify([...pref.scope,'enhanced-0']) && value===true),'manual open persisted by note/session/turn');
-    await page.evaluate(()=>{
-      state.session+='-other';clearBubbleThread('');
-      for(let i=0;i<6;i++)addUserMsg('隔离 '+i,null,true,{},{turnId:'enhanced-'+i});
-    });
-    assert.equal(await page.locator('.chat-turn').first().evaluate(n=>n.open),false,'manual preference isolated from another session');
-    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
-    await page.evaluate(scope=>{
-      state.noteUid=scope[0];state.session=scope[1];
-      clearBubbleThread('');
-      for(let i=0;i<6;i++)addUserMsg('重放 '+i,null,true,{},{turnId:'enhanced-'+i});
-    },pref.scope);
-    assert.ok(await page.locator('.chat-turn').first().evaluate(n=>n.open),'manual open survives page reload');
-    await page.locator('.chat-turn-title').first().click();
-    await page.evaluate(()=>{
-      clearBubbleThread('');
-      for(let i=0;i<6;i++)addUserMsg('重放 '+i,null,true,{},{turnId:'enhanced-'+i});
-    });
-    assert.equal(await page.locator('.chat-turn').first().evaluate(n=>n.open),false,'manual close survives replay');
+    /* 平铺流下所有轮次始终保持展开与可见状态 */
+    assert.equal(await page.locator('.chat-turn').first().evaluate(n=>n.open),true,'平铺自然流消息始终可见');
     await page.route('**/api/messages?display=1&**',route=>route.fulfill({json:{messages:[
       {id:9001,role:'user',text:'恢复的问题',turn_id:'loaded-record',meta:JSON.stringify({page_id:'page-1',page_number:1,sent_at:'2026-10-10T00:00:00Z'})},
       {id:9002,role:'tool',text:'full-hidden-tool-result-needle',turn_id:'loaded-record',status:'completed',meta:JSON.stringify({ok:true})},

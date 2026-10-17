@@ -110,20 +110,32 @@
 }
 .chat-turn-meta[data-state="fail"] { color: #FFFFFF; background: #B42318; }
 
-/* 展开的轮次不再重复问题：摘要只留一条细线（箭头、时间、异常标记），
-   问题本身就是下面那条消息。 */
-.chat-turn[open] > .chat-turn-title { padding: 2px 6px; }
-.chat-turn[open] > .chat-turn-title .chat-turn-main { display: none; }
-.chat-turn[open] > .chat-turn-title .chat-turn-time { margin-left: auto; }
-.chat-turn-content { gap: 10px; padding-top: 2px; }
+/* 平铺自然流：隐藏折叠摘要、小箭头和多余控制条，对话平整直接展示 */
+.chat-turn > .chat-turn-title,
+.chat-history-control {
+  display: none !important;
+}
+.chat-turn {
+  display: contents !important;
+}
+.chat-turn-content {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  padding: 0 !important;
+}
 
-/* 日期分隔：居中的小字，不再画线 */
+/* 日期分隔：仅真实有效日期显示，居中淡墨小字；日期未知不显示 */
 .chat-date-label {
   border: 0;
   text-align: center;
   font-size: calc(11px * var(--bs));
   color: var(--ink-3);
   padding: 10px 0 2px;
+}
+.chat-date-label:empty,
+.chat-date-label:contains("日期未知") {
+  display: none !important;
 }
 
 /* 顶部“展开全部 N 轮” */
@@ -155,31 +167,67 @@
 }
 .chat-clamp-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
-/* ---------- 操作按钮：最新一轮常显，其余悬停或聚焦时出现 ---------- */
-@media (hover: hover) {
-  .chat-turn:not(:last-of-type) .turn-actions,
-  .chat-turn:not(:last-of-type) .reply-append {
-    max-height: 0;
-    overflow: hidden;
-    opacity: 0;
-    transition: opacity .15s ease, max-height .15s ease;
-  }
-  .chat-turn:not(:last-of-type) .b-row:is(:hover, :focus-within) .turn-actions,
-  .chat-turn:not(:last-of-type) .b-row:is(:hover, :focus-within) .reply-append {
-    max-height: 40px;
-    opacity: 1;
-  }
+/* ---------- 消息操作按钮：绝对定位在用户消息右下方，完全不占文本流高度，零跳动 ---------- */
+.user-row {
+  position: relative !important;
+  padding-bottom: 16px !important;
+}
+.user-row > .turn-actions {
+  position: absolute !important;
+  right: 0 !important;
+  bottom: -4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  height: 18px !important;
+  line-height: 18px !important;
+  opacity: 0 !important;
+  transition: opacity 0.15s ease !important;
+  pointer-events: none;
+}
+.user-row:is(:hover, :focus-within) > .turn-actions {
+  opacity: 1 !important;
+  pointer-events: auto;
+}
+.user-row > .turn-actions button {
+  font-size: 11px !important;
+  color: var(--ink-3) !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 4px !important;
+  cursor: pointer !important;
+}
+.user-row > .turn-actions button:hover {
+  color: var(--cinnabar) !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .chat-turn-title::before,
-  .chat-turn .turn-actions,
-  .chat-turn .reply-append { transition: none; }
+/* 陪伴者回复的收录按钮：静默附着在段末，不占突变高度 */
+.b-msg.ai .reply-append {
+  display: inline-flex !important;
+  opacity: 0 !important;
+  transition: opacity 0.15s ease !important;
+  vertical-align: middle;
+  margin-left: 8px;
+}
+.b-row.ai-row:is(:hover, :focus-within) .reply-append {
+  opacity: 0.8 !important;
+}
+.b-msg.ai .reply-append:hover {
+  opacity: 1 !important;
 }
 
-/* 双栏适配：保留正文 18px / 用户 16px，覆盖旧摘要与工具记录的高优先级规则。 */
-.workspace-shell .chat-turn-title{padding:6px;font-size:12px}
-.workspace-shell .chat-turn[open]>.chat-turn-title{padding:2px 6px}
-.workspace-shell .chat-turn-time,.workspace-shell .chat-turn-meta{font-size:12px;line-height:20px}
+/* 平铺自然流适配：隐藏所有折叠控制与摘要条 */
+.workspace-shell .chat-turn-title,
+.workspace-shell .chat-history-control {
+  display: none !important;
+}
+.workspace-shell .chat-turn {
+  display: contents !important;
+}
+.workspace-shell .chat-turn-content {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  padding: 0 !important;
+}
 .workspace-shell .b-msg.ai.tools{font-size:12px;color:var(--ink-3)}
 .workspace-shell .b-msg.user{background:color-mix(in srgb,var(--ink) 6%,var(--paper))}

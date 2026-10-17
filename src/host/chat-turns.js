@@ -102,7 +102,7 @@ function setText(node, text){ if(node.textContent !== text) node.textContent = t
 const clockFormat = new Intl.DateTimeFormat('zh-CN', { timeZone:'Asia/Shanghai', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
 const dayKeyFormat = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit' });
 function friendlyDate(key){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(key || '')) return t('日期未知');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(key || '')) return '';
   const today = dayKeyFormat.format(new Date());
   if(key === today) return t('今天');
   if(key === dayKeyFormat.format(new Date(Date.now() - 86400000))) return t('昨天');
@@ -294,9 +294,8 @@ export function refreshChatTurns(){
     if(match) matches++;
     turn.classList.toggle('chat-search-match',match);
     turn.hidden=!!needle && !match;
-    const protectedTurn = index === turns.length - 1 || !!turn.querySelector('[data-attention="true"], .b-typing, .b-status, .tools:not(.done), .tools .err');
-    const key=preferenceKey(turn);
-    turn.open = protectedTurn || match || all || (preferences.has(key) ? preferences.get(key) : index >= turns.length - 3);
+    const protectedTurn = true;
+    turn.open = true;
     const detail=turn.querySelector('.chat-turn-meta');
     const pageNode=content.querySelector('[data-chat-page]');
     const page=pageNode?.dataset.chatPage || loaded.find(r=>r.meta.page_id)?.meta.page_id;
@@ -312,12 +311,12 @@ export function refreshChatTurns(){
     clampLongReplies(turn, protectedTurn);
     const date=friendlyDate(turn.dataset.dayKey);
     let dateNode=turn.previousElementSibling;
-    if(date!==previousDate){
+    if(date && date!==previousDate){
       if(!dateNode?.matches('.chat-date-label')){dateNode=el('div','chat-date-label');turn.before(dateNode);}
       setText(dateNode,date);
       dateNode.title=turn.dataset.dayKey ? turn.dataset.dayKey+' UTC+8' : '';
+      previousDate=date;
     }else if(dateNode?.matches('.chat-date-label')) dateNode.remove();
-    previousDate=date;
   });
   if(search) setText(search.querySelector('.chat-search-results'),t('仅搜索已加载历史')+' · '+ (needle ? t('匹配轮次')+' '+matches+' / '+turns.length : t('已加载轮次')+' '+turns.length));
   if(needle && globalThis.CSS?.highlights) CSS.highlights.set('chat-search',new Highlight(...hits.filter(h=>h.range).map(h=>h.range)));
