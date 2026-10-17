@@ -173,13 +173,14 @@
   padding: 0 !important;
 }
 
-/* 日期分隔：仅真实有效日期显示，居中淡墨小字；日期未知不显示 */
+/* 日期分隔标签：居中小字，上下充盈留白，起到天然的隔日大章节划分 */
 .chat-date-label {
-  border: 0;
-  text-align: center;
-  font-size: calc(11px * var(--bs));
-  color: var(--ink-3);
-  padding: 10px 0 2px;
+  border: 0 !important;
+  text-align: center !important;
+  font-size: 11px !important;
+  color: var(--ink-3) !important;
+  padding: 16px 0 8px !important;
+  margin: 12px 0 !important;
 }
 .chat-date-label:empty,
 .chat-date-label:contains("日期未知") {
@@ -275,6 +276,15 @@
   margin-top: 28px !important;
   padding-top: 0 !important;
   border-top: 0 !important;
+}
+.workspace-shell .chat-turn + .chat-turn::before {
+  content: "" !important;
+  display: block !important;
+  width: 72px !important;
+  height: 2px !important;
+  border-radius: 1px !important;
+  margin: 0 auto 32px !important;
+  background: color-mix(in srgb, var(--ink) 22%, transparent) !important;
 }
 .workspace-shell .chat-turn-content {
   display: flex !important;

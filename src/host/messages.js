@@ -150,6 +150,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
   chatMetadata(row,meta,!skipLog);
   row.dataset.chatSearchText=[body,quote,meta?.reasoning].filter(Boolean).join('\n');
   if(meta?.sent_at) row.dataset.sentAt = meta.sent_at;
+  else if(time) row.dataset.sentAt = time;
   else if(!skipLog) row.dataset.sentAt = new Date().toISOString();
   if(time) row.dataset.recordedAt = time;
   if(meta?.ok === false || actions?.length) row.dataset.attention = 'true';
@@ -162,7 +163,7 @@ function addAIMsg({ quote, body, actions, skipLog, time, meta, silent = false, s
 
 function addUserMsg(text, quote, skipLog,meta={},turn={}){
   const turnId=turn.turnId??state.activeTurn;
-  const sentAt=meta.sent_at || (skipLog ? null : new Date().toISOString());
+  const sentAt=meta.sent_at || (skipLog ? (turn.time || null) : new Date().toISOString());
   if(quote){
     const qr = el("div", "b-msg user b-quote");
     qr.style.maxWidth = "100%";

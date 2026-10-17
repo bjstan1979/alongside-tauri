@@ -28750,6 +28750,7 @@ ${d.content || ""}` };
     chatMetadata(row, meta, !skipLog);
     row.dataset.chatSearchText = [body2, quote, meta?.reasoning].filter(Boolean).join("\n");
     if (meta?.sent_at) row.dataset.sentAt = meta.sent_at;
+    else if (time) row.dataset.sentAt = time;
     else if (!skipLog) row.dataset.sentAt = (/* @__PURE__ */ new Date()).toISOString();
     if (time) row.dataset.recordedAt = time;
     if (meta?.ok === false || actions?.length) row.dataset.attention = "true";
@@ -28761,7 +28762,7 @@ ${d.content || ""}` };
   }
   function addUserMsg(text2, quote, skipLog, meta = {}, turn = {}) {
     const turnId = turn.turnId ?? state.activeTurn;
-    const sentAt = meta.sent_at || (skipLog ? null : (/* @__PURE__ */ new Date()).toISOString());
+    const sentAt = meta.sent_at || (skipLog ? turn.time || null : (/* @__PURE__ */ new Date()).toISOString());
     if (quote) {
       const qr = el("div", "b-msg user b-quote");
       qr.style.maxWidth = "100%";
