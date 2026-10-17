@@ -67,7 +67,6 @@ function ensureProposalBar(){
     "</span>";
   document.body.appendChild(bar);
   document.addEventListener('alongside:generation',()=>{if(activeProposal)showProposalBar(activeProposal);});
-  bar.querySelector(".pb-blocks").addEventListener("click", () => { if(activeProposal) openBlockReview(activeProposal); });
   bar.querySelector(".pb-apply").addEventListener("click", () => applyProposal().catch(e=>showToast(e.message)));
   bar.querySelector(".pb-undo").addEventListener("click", () => undoProposal().catch(e=>showToast(e.message)));
   return bar;
@@ -77,7 +76,6 @@ function showProposalBar(p){
   const bar = ensureProposalBar();
   bar.querySelector(".pb-text").textContent = "当前页待审阅 · 本笔记共 " + pendingProposalPages().length + " 页待审阅——满意就应用";
   bar.querySelector(".pb-apply").disabled = !!state.generating || !!p.reviewing;
-  bar.querySelector('.pb-blocks').disabled=!!state.generating||!!p.reviewing;
   if(state.generating)document.getElementById('blockReviewDialog')?.remove();
   bar.classList.add("show");
   p.barEl = bar;

@@ -1,7 +1,6 @@
 {
   "_comment": "UI 结构唯一预期（README 开发规范：改这些结构必须同步本文件，回归脚本从这里读预期）。proposalBarActions 的 id 同时是 CSS 类名，proposals.js 据此构建提案条；materialsTabs 是 alongside-notes.html 侧栏 tab 的预期文本（「任务 」尾随空格来自未读徽标前的空隙，DOM textContent 如实含它）。",
   "proposalBarActions": [
-    { "id": "pb-blocks", "label": "逐块" },
     { "id": "pb-apply", "label": "应用" },
     { "id": "pb-undo", "label": "撤销" }
   ],

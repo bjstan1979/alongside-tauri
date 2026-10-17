@@ -28089,7 +28089,6 @@ ${d.content || ""}` };
       ui_structure_default = {
         _comment: "UI \u7ED3\u6784\u552F\u4E00\u9884\u671F\uFF08README \u5F00\u53D1\u89C4\u8303\uFF1A\u6539\u8FD9\u4E9B\u7ED3\u6784\u5FC5\u987B\u540C\u6B65\u672C\u6587\u4EF6\uFF0C\u56DE\u5F52\u811A\u672C\u4ECE\u8FD9\u91CC\u8BFB\u9884\u671F\uFF09\u3002proposalBarActions \u7684 id \u540C\u65F6\u662F CSS \u7C7B\u540D\uFF0Cproposals.js \u636E\u6B64\u6784\u5EFA\u63D0\u6848\u6761\uFF1BmaterialsTabs \u662F alongside-notes.html \u4FA7\u680F tab \u7684\u9884\u671F\u6587\u672C\uFF08\u300C\u4EFB\u52A1 \u300D\u5C3E\u968F\u7A7A\u683C\u6765\u81EA\u672A\u8BFB\u5FBD\u6807\u524D\u7684\u7A7A\u9699\uFF0CDOM textContent \u5982\u5B9E\u542B\u5B83\uFF09\u3002",
         proposalBarActions: [
-          { id: "pb-blocks", label: "\u9010\u5757" },
           { id: "pb-apply", label: "\u5E94\u7528" },
           { id: "pb-undo", label: "\u64A4\u9500" }
         ],
@@ -28151,9 +28150,6 @@ ${d.content || ""}` };
     document.addEventListener("alongside:generation", () => {
       if (activeProposal) showProposalBar(activeProposal);
     });
-    bar.querySelector(".pb-blocks").addEventListener("click", () => {
-      if (activeProposal) openBlockReview(activeProposal);
-    });
     bar.querySelector(".pb-apply").addEventListener("click", () => applyProposal().catch((e) => showToast(e.message)));
     bar.querySelector(".pb-undo").addEventListener("click", () => undoProposal().catch((e) => showToast(e.message)));
     return bar;
@@ -28162,7 +28158,6 @@ ${d.content || ""}` };
     const bar = ensureProposalBar();
     bar.querySelector(".pb-text").textContent = "\u5F53\u524D\u9875\u5F85\u5BA1\u9605 \xB7 \u672C\u7B14\u8BB0\u5171 " + pendingProposalPages().length + " \u9875\u5F85\u5BA1\u9605\u2014\u2014\u6EE1\u610F\u5C31\u5E94\u7528";
     bar.querySelector(".pb-apply").disabled = !!state.generating || !!p.reviewing;
-    bar.querySelector(".pb-blocks").disabled = !!state.generating || !!p.reviewing;
     if (state.generating) document.getElementById("blockReviewDialog")?.remove();
     bar.classList.add("show");
     p.barEl = bar;

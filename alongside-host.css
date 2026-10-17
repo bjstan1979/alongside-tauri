@@ -2061,6 +2061,24 @@ ul.note-list.mm ul {
 #proposalBar .pb-dismiss:hover {
   color: var(--ink);
 }
+.workspace-shell ~ #proposalBar,
+body:has(.workspace-shell) #proposalBar {
+  left: calc(var(--workspace-note-width, 38%) / 2) !important;
+  transform: translateX(-50%) translateY(-8px) !important;
+  max-width: calc(var(--workspace-note-width, 38%) - 32px) !important;
+  box-sizing: border-box !important;
+}
+.workspace-shell ~ #proposalBar.show,
+body:has(.workspace-shell) #proposalBar.show {
+  transform: translateX(-50%) translateY(0) !important;
+}
+@media (max-width: 900px) {
+  .workspace-shell ~ #proposalBar,
+  body:has(.workspace-shell) #proposalBar {
+    left: 50% !important;
+    max-width: 92vw !important;
+  }
+}
 .block-review-dialog {
   border: 1px solid var(--line);
   border-radius: 14px;

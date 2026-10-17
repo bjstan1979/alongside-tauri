@@ -731,7 +731,25 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 #proposalBar .pb-undo:hover{ border-color: var(--accent); color: var(--accent); }
 #proposalBar .pb-dismiss:hover{ color: var(--ink); }
 
-/* 逐块审阅弹层：每条 agent 变更单独还原/保留 */
+/* 审阅提案条在双栏下的布局：居中锚定在左侧正文列上方，绝不越界横跨中缝压到右侧对话栏 */
+.workspace-shell ~ #proposalBar,
+body:has(.workspace-shell) #proposalBar {
+  left: calc(var(--workspace-note-width, 38%) / 2) !important;
+  transform: translateX(-50%) translateY(-8px) !important;
+  max-width: calc(var(--workspace-note-width, 38%) - 32px) !important;
+  box-sizing: border-box !important;
+}
+.workspace-shell ~ #proposalBar.show,
+body:has(.workspace-shell) #proposalBar.show {
+  transform: translateX(-50%) translateY(0) !important;
+}
+@media (max-width: 900px) {
+  .workspace-shell ~ #proposalBar,
+  body:has(.workspace-shell) #proposalBar {
+    left: 50% !important;
+    max-width: 92vw !important;
+  }
+}
 .block-review-dialog{
   border: 1px solid var(--line); border-radius: 14px; background: var(--paper);
   color: var(--ink); padding: 18px 20px; max-width: min(560px, 92vw); max-height: 78vh;
