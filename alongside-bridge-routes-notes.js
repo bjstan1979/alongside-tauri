@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME }){
+module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment }){
 // Explicit authenticated UI requests only; deliberately not registered as a
 // model tool and never folded into the existing companion-memory ledger.
 const CARE_UID=/^care-[a-f0-9]{32}$/;
@@ -250,6 +250,7 @@ route("POST", "/api/memory", async ({ req, res, USER }) => {
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS messages_client_id ON messages(user,client_id) WHERE client_id IS NOT NULL');
 route("GET", "/api/messages/identity", ({res,USER})=>json(res,200,{user:USER}));
 route("POST", "/api/messages", async ({ req, res, USER }) => {
+  ferment?.touch?.(USER);
   const b = JSON.parse(await readBody(req, 4 * 1024 * 1024));
   if(b.client_id!=null&&(typeof b.client_id!=='string'||!/^msg-[a-zA-Z0-9-]{10,100}$/.test(b.client_id)))return json(res,400,{error:'invalid client_id'});
   if(b.client_id){const prior=db.prepare('SELECT id FROM messages WHERE user=? AND client_id=?').get(USER,b.client_id);if(prior)return json(res,200,{ok:true,id:prior.id});}
@@ -386,6 +387,7 @@ route("GET", "/api/session", async ({ res, USER }) => {
 
 /* ---- 笔记存取 ---- */
 route("POST", "/api/notes", async ({ req, res, USER }) => {
+  ferment?.touch?.(USER);
   const b = JSON.parse(await readBody(req, 16 * 1024 * 1024));
   if(!b.title || typeof b.content_md !== "string") return json(res, 400, { error: "title and content_md required" });
   if(b.page_id!==undefined&&(typeof b.page_id!=='string'||!b.page_id||b.page_id.length>100))return json(res,400,{error:'无效的页身份'});
@@ -572,6 +574,7 @@ route("POST", "/api/note-agreement", async ({ req, res, USER }) => {
 /* ---------- 修订账本：写入（seq 原子分配 / 内容去重 / 保留修剪） ---------- */
 route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
   const b = JSON.parse(await readBody(req) || "{}");
+  if(b.origin === "user") ferment?.touch?.(USER);
   if(!b.note_uid || typeof b.content_md !== "string" || !["user","agent","system"].includes(b.origin))
     return json(res, 400, { error: "note_uid, content_md, origin(user|agent|system) required" });
   let contentJson;

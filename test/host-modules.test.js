@@ -89,6 +89,7 @@ for (const { artifact, entry, options, minSrcHostInputs } of bundleSpecs) {
         format: 'iife',
         write: false,
         metafile: true,
+        preserveSymlinks: true,
         outfile: path.join(tmpOut, artifact),
         ...options,
       });

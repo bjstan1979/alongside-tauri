@@ -597,3 +597,91 @@ test('发酵：摘要整理失败不静默丢弃，run 记 failed 且原始消�
  assert.equal(archTable?h.db.prepare("SELECT COUNT(*) c FROM context_archives WHERE user='owner'").get().c:0,0);
  h.mod.close();h.db.close();
 });
+
+test('发酵：前台输入活跃避让——检测输入暂停发酵，空闲60秒后恢复',async()=>{
+  const h=harness();
+  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+  // 离线时间已满足（31分钟），本应可以发酵
+  h.clock.value+=31*60000;
+  const t0=h.clock.value;
+
+  // 1. 用户在前台输入（触发 /api/ferment/touch）
+  const touchRes=await h.call('POST','/api/ferment/touch',{body:{action:'typing'}});
+  assert.equal(touchRes.ok,true);
+  assert.equal(touchRes.foreground_active,true);
+  assert.equal(h.mod.isForegroundActive('owner',t0),true);
+
+  // 2. 处于 60 秒冷却期内（如 10 秒后、59 秒后），调度避让暂停
+  h.clock.value=t0+10*1000;
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length,0,'输入10秒后避让，不触发发酵');
+
+  h.clock.value=t0+59*1000;
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length,0,'输入59秒后仍在冷却期，不触发发酵');
+
+  // 3. 达到 60 秒空闲阈值后，避让解除，发酵恢复执行
+  h.clock.value=t0+60*1000;
+  assert.equal(h.mod.isForegroundActive('owner',h.clock.value),false);
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length,1,'空闲满60秒后恢复正常发酵');
+
+  h.mod.close();h.db.close();
+});
+
+test('发酵：前台生成/发信中强制暂停，结束后空闲满60秒才恢复',async()=>{
+  const h=harness();
+  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+  h.clock.value+=31*60000;
+  const t0=h.clock.value;
+
+  // 1. 前台正在发信 / AI 生成回复中
+  h.mod.setGenerating('owner',true);
+  assert.equal(h.mod.isForegroundActive('owner',t0),true);
+
+  // 哪怕时间跨越了60秒，只要生成未结束，依然强行避让
+  h.clock.value=t0+70*1000;
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length,0,'生成进行中哪怕超过60秒也不允许发酵抢占');
+
+  // 2. 生成结束，进入 60 秒静默冷却
+  const tFinish=h.clock.value;
+  h.mod.setGenerating('owner',false);
+
+  h.clock.value=tFinish+30*1000;
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length,0,'生成结束后30秒仍在冷却，不触发发酵');
+
+  // 3. 生成结束后满 60 秒空闲，恢复发酵
+  h.clock.value=tFinish+60*1000;
+  await h.tick();
+  assert.equal(h.handlers.generateCalls.length,1,'生成结束且空闲60秒后恢复发酵');
+
+  h.mod.close();h.db.close();
+});
+
+test('发酵：前台活跃避让期间不向会话投递联想事件',async()=>{
+  const h=harness();
+  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+  h.clock.value+=31*60000;
+
+  // 插入一条待投递联想
+  h.db.prepare("INSERT INTO note_ferment(id,user,note_uid,created_at,title,body,status,old_quote) VALUES('f-test','owner','n-1',?,'测试联想','内容','queued','原文')")
+    .run(h.clock.value);
+
+  // 用户刚在前台输入，避让生效
+  h.mod.touch('owner',h.clock.value);
+  await h.tick();
+
+  const itemBefore=h.db.prepare("SELECT status FROM note_ferment WHERE id='f-test'").get();
+  assert.equal(itemBefore.status,'queued','前台活跃时不投递联想');
+
+  // 60秒空闲后投递
+  h.clock.value+=60*1000;
+  await h.tick();
+
+  const itemAfter=h.db.prepare("SELECT status FROM note_ferment WHERE id='f-test'").get();
+  assert.equal(itemAfter.status,'delivered','空闲60秒后联想成功投递');
+
+  h.mod.close();h.db.close();
+});

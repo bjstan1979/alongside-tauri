@@ -18,9 +18,33 @@ const REPO_ROOT = path.join(__dirname, '..');
    2026-10-07 事故：误读 pkg.scripts.test 导致无限自我 spawn，进程/线程数
    2 分多钟内撑爆 herdr-server cgroup 的 pids 上限（TasksMax=23993），
    herdr panic 退出，systemd 按 KillMode=control-group 连 pi 会话一起杀光。 */
-const chain = pkg.scripts && pkg.scripts['test:chain'];
-if (!chain) { console.error('test-report: package.json 缺少 "test:chain" 脚本'); process.exit(2); }
-if (/test-report\.cjs/.test(chain)) { console.error('test-report: 链中引用了本脚本自身，拒绝执行（防递归）'); process.exit(2); }
+const chain = resolveChain(process.argv[2]);
+if (!chain || !chain.script) {
+  console.error(`test-report: package.json 缺少有效的测试链脚本（请求: ${process.argv[2] || 'test:chain'}）`);
+  process.exit(2);
+}
+if (/test-report\.cjs/.test(chain.script)) {
+  console.error(`test-report: 链 "${chain.key}" 引用了本脚本自身，拒绝执行（防递归）`);
+  process.exit(2);
+}
+
+function resolveChain(name) {
+  const scripts = pkg.scripts || {};
+  const requested = name || process.env.TEST_CHAIN || 'test:chain';
+  const candidates = [
+    requested,
+    requested.endsWith(':chain') ? null : `${requested}:chain`,
+    requested === 'test:full' ? 'test:chain' : null,
+  ].filter(Boolean);
+
+  for (const key of candidates) {
+    const val = scripts[key];
+    if (typeof val === 'string' && !/test-report\.cjs/.test(val)) {
+      return { key, script: val };
+    }
+  }
+  return { key: requested, script: scripts[requested] || null };
+}
 
 function timeoutMs(value = process.env.TEST_REPORT_TIMEOUT) {
   const seconds = value === undefined ? 300 : Number(value);
@@ -89,11 +113,11 @@ const fmtS = ms => (ms / 1000).toFixed(1) + 's';
 
 // Cleanup is scoped to groups spawned by runSegment. A matching command name
 // and cwd cannot prove ownership, so never sweep existing user processes.
-module.exports = { segmentsOf, runSegment, timeoutMs };
+module.exports = { segmentsOf, runSegment, timeoutMs, resolveChain };
 if(require.main === module) (async () => {
   const SEGMENT_TIMEOUT_MS = timeoutMs();
-  const segs = segmentsOf(chain);
-  console.log(`test-report: ${segs.length} 段，每段硬超时 ${SEGMENT_TIMEOUT_MS / 1000}s（TEST_REPORT_TIMEOUT 可调）`);
+  const segs = segmentsOf(chain.script);
+  console.log(`test-report (${chain.key}): ${segs.length} 段，每段硬超时 ${SEGMENT_TIMEOUT_MS / 1000}s（TEST_REPORT_TIMEOUT 可调）`);
   const results = [];
   for (let i = 0; i < segs.length; i++) {
     const cmd = segs[i];

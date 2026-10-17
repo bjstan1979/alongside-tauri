@@ -71,7 +71,7 @@ function webSources(raw){
 }
 const localMs=s=>{const t=Date.parse(String(s||'').replace(' ','T'));return Number.isFinite(t)?t:0;};
 const digest=value=>crypto.createHash('sha256').update(String(value||'')).digest('hex');
-function installFerment({db,route,readBody,json,generate,connected,search,semantic=null,now=Date.now,interval=30000,offlineMs=OFFLINE_MS}){
+function installFerment({db,route,readBody,json,generate,connected,search,semantic=null,now=Date.now,interval=30000,offlineMs=OFFLINE_MS,idleCooldownMs=60000}){
   /* 惰性建库：不能在安装时立即 CREATE TABLE——旧库/测试可能在安装后才补齐
      context_* 表（contexts 建表后加列/迁移是常态）；首次用到才确保存在。 */
   let contextStoreRef=null;
@@ -161,6 +161,43 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     return Math.max(...times,0);
   };
   const offline=(u,n,at)=>at-lastActivity(u,n)>=offlineMs;
+
+  /* 前台活跃避让机制：检测用户正在输入或发信时暂停发酵，空闲 60 秒后恢复。
+     1. activeSendingUsers：用户当前正在发送消息或模型正在生成流式回复中；
+     2. lastForegroundActivityMap / lastDbForegroundActivity：用户最近 60 秒内在笔记中输入、写入修订或发送了消息。 */
+  const activeSendingUsers=new Set(), lastForegroundActivityMap=new Map();
+  const touch=(user,at=now(),_reason='activity')=>{if(user)lastForegroundActivityMap.set(user,at);};
+  const setGenerating=(user,isGenerating=true)=>{
+    if(!user)return;
+    if(isGenerating){activeSendingUsers.add(user);touch(user,now(),'generating_start');}
+    else{activeSendingUsers.delete(user);touch(user,now(),'generating_end');}
+  };
+  const lastDbForegroundActivity=user=>{
+    const times=[];
+    if(hasMessages()){
+      const msg=db.prepare("SELECT created_at FROM messages WHERE user=? AND role='user' ORDER BY id DESC LIMIT 1").get(user);
+      if(msg)times.push(localMs(msg.created_at));
+    }
+    const hasRevisions=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='note_revisions'").get();
+    if(hasRevisions){
+      const rev=db.prepare("SELECT created_at FROM note_revisions WHERE user=? AND origin='user' ORDER BY id DESC LIMIT 1").get(user);
+      if(rev)times.push(localMs(rev.created_at));
+    }
+    return times.length?Math.max(...times):0;
+  };
+  const lastForegroundActivity=user=>Math.max(lastForegroundActivityMap.get(user)||0,lastDbForegroundActivity(user));
+  const isForegroundActive=(user,at=now())=>{
+    if(!user)return false;
+    if(activeSendingUsers.has(user))return true;
+    const last=lastForegroundActivity(user);
+    return last>0&&at-last<idleCooldownMs;
+  };
+  const idleCooldownRemaining=(user,at=now())=>{
+    if(!user)return 0;
+    if(activeSendingUsers.has(user))return idleCooldownMs;
+    const last=lastForegroundActivity(user);
+    return last>0?Math.max(0,idleCooldownMs-(at-last)):0;
+  };
   /* 语义碰撞源：嵌入层可用时，取与本篇当前内容最相近的其他笔记片段（1-2 条）。
      与 LIKE 不同，这是按意思相近检索的；失败或未配置安静缺席，不影响原碰撞源。
      注意：只在 semantic 存在时走异步路径——semantic 为空时 gather 保持全同步，
@@ -354,7 +391,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
   function publish(c,at){
     const n=note(c.user,c.note_uid);if(!n||!n.session)return;
     if(c.last_publish_at&&at-c.last_publish_at<PUBLISH_GAP)return;
-    if(!offline(c.user,n,at))return;
+    if(!offline(c.user,n,at)||isForegroundActive(c.user,at))return;
     const item=db.prepare("SELECT * FROM note_ferment WHERE user=? AND note_uid=? AND status='queued' AND (origin_session='' OR origin_session=?) ORDER BY created_at LIMIT 1").get(c.user,c.note_uid,n.session);
     if(!item)return;
     const text='【后台发酵 · 一条联想，不是新的用户消息】\n'+item.title+'\n'+item.body+
@@ -366,10 +403,15 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     db.prepare('UPDATE note_ferment_config SET last_publish_at=? WHERE user=? AND note_uid=?').run(at,c.user,c.note_uid);
   }
   // 与调度共用门槛；这是最早可运行时间，不承诺后台关闭或账号断开时执行。
-  const nextCycleAt=(c,n,at)=>Math.max(at,
-    c.last_cycle_at?c.last_cycle_at+c.interval_hours*3600000:0,
-    lastActivity(c.user,n)+offlineMs,
-    cyclesToday(c,at)>=CYCLES_PER_DAY?(Math.floor(at/DAY)+1)*DAY:0);
+  const nextCycleAt=(c,n,at)=>{
+    const lastFg=lastForegroundActivity(c.user);
+    const fgWait=(activeSendingUsers.has(c.user)||(lastFg>0&&at-lastFg<idleCooldownMs))?((lastFg||at)+idleCooldownMs):0;
+    return Math.max(at,
+      c.last_cycle_at?c.last_cycle_at+c.interval_hours*3600000:0,
+      lastActivity(c.user,n)+offlineMs,
+      fgWait,
+      cyclesToday(c,at)>=CYCLES_PER_DAY?(Math.floor(at/DAY)+1)*DAY:0);
+  };
   const recordRun=(c,at,outcome)=>{
     db.prepare('INSERT INTO note_ferment_runs(user,note_uid,started_at,finished_at,outcome) VALUES(?,?,?,?,?)').run(c.user,c.note_uid,at,now(),outcome);
     db.prepare('DELETE FROM note_ferment_runs WHERE user=? AND note_uid=? AND id NOT IN (SELECT id FROM note_ferment_runs WHERE user=? AND note_uid=? ORDER BY id DESC LIMIT 20)').run(c.user,c.note_uid,c.user,c.note_uid);
@@ -380,11 +422,11 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     for(const c of db.prepare('SELECT * FROM note_ferment_config WHERE enabled=1').all()){
       try{if(db.prepare("SELECT 1 FROM note_ferment WHERE user=? AND note_uid=? AND status='queued'").get(c.user,c.note_uid))publish(c,at);}catch(e){console.error('[ferment] 投递异常',e?.message);}
     }
-    // 循环步（重，异步串行）：离线 + 间隔 + 每日配额都满足才发酵一次
+    // 循环步（重，异步串行）：离线 + 间隔 + 每日配额都满足且前台空闲时才发酵一次
     if(!generate)return;
     const c=db.prepare('SELECT * FROM note_ferment_config WHERE enabled=1 ORDER BY COALESCE(last_cycle_at,0)').all().find(candidate=>{
       const n=note(candidate.user,candidate.note_uid);
-      return n&&candidate.fail_count<MAX_CONSECUTIVE_FAILURES&&nextCycleAt(candidate,n,at)<=at&&connected(candidate.user);
+      return n&&candidate.fail_count<MAX_CONSECUTIVE_FAILURES&&!isForegroundActive(candidate.user,at)&&nextCycleAt(candidate,n,at)<=at&&connected(candidate.user);
     });
     if(!c)return;
     active={user:c.user,note_uid:c.note_uid};
@@ -415,8 +457,13 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     const at=now(),runs=db.prepare('SELECT id,started_at,finished_at,outcome FROM note_ferment_runs WHERE user=? AND note_uid=? ORDER BY id DESC LIMIT 20').all(USER,uid);
     // 旧版本只留下最后循环时间，不能反推当时是否主动返回 null。
     if(c?.last_cycle_at&&!runs.length)runs.push({id:null,started_at:c.last_cycle_at,finished_at:c.last_cycle_at,outcome:'unknown'});
-    return {runs,config:c?{enabled:!!c.enabled,interval_hours:c.interval_hours,web:!!c.web,model:c.model,effort:c.effort,running:active?.user===USER&&active?.note_uid===uid,connected:!!connected(USER),next_cycle_at:c.enabled?nextCycleAt(c,n,at):null,last_cycle_at:c.last_cycle_at,cycles_today:c.cycles_day===new Date(now()).toISOString().slice(0,10)?c.cycles_count:0}:null,
+    return {runs,config:c?{enabled:!!c.enabled,interval_hours:c.interval_hours,web:!!c.web,model:c.model,effort:c.effort,running:active?.user===USER&&active?.note_uid===uid,connected:!!connected(USER),next_cycle_at:c.enabled?nextCycleAt(c,n,at):null,last_cycle_at:c.last_cycle_at,cycles_today:c.cycles_day===new Date(now()).toISOString().slice(0,10)?c.cycles_count:0,foreground_active:isForegroundActive(USER,at),idle_cooldown_remaining_ms:idleCooldownRemaining(USER,at)}:null,
       queue:db.prepare("SELECT id,title,body,old_quote,source_role,source_ref,origin_session,new_title,new_url,created_at,status,delivered_at FROM note_ferment WHERE user=? AND note_uid=? AND status IN ('queued','delivered') ORDER BY created_at DESC LIMIT 20").all(USER,uid)};});
+  reg('POST','/api/ferment/touch',async({USER,req})=>{
+    const b=parse(await readBody(req,4096))||{};
+    touch(USER,now(),b.action||'touch');
+    return {ok:true,foreground_active:true,idle_cooldown_seconds:Math.round(idleCooldownMs/1000)};
+  });
   reg('POST','/api/ferment',async({USER,req})=>{
     // readBody 返回原始 JSON 字符串（与 tasks/references 同款），必须先 parse——
     // 直接取属性会得到 undefined，绑参时 TypeError 落进兜底提示「发酵操作失败」。
@@ -439,6 +486,6 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     if(!item||item.note_uid!==b.note_uid)bad('联想不存在。',404);
     db.prepare("UPDATE note_ferment SET status='dismissed' WHERE id=?").run(item.id);return {ok:true};});
   const timer=interval?setInterval(()=>Promise.resolve().then(tick).catch(e=>console.error('[ferment] 调度异常',e?.stack||e)),interval):null;timer?.unref();
-  return {tick,hasActiveNote:(user,uid)=>active?.user===user&&active?.note_uid===uid,close(){closed=true;clearInterval(timer);}};
+  return {tick,touch,setGenerating,isForegroundActive,lastForegroundActivity,idleCooldownRemaining,hasActiveNote:(user,uid)=>active?.user===user&&active?.note_uid===uid,close(){closed=true;clearInterval(timer);}};
 }
 module.exports={installFerment};
