@@ -111,10 +111,10 @@
 .workspace-shell #pmHost .bn-editor.bn-editor{max-width:720px;margin-inline:auto;padding-inline:0;color:var(--ink)}
 .workspace-shell .b-empty{border:0;border-radius:0;background:transparent;padding:18px 0;color:var(--ink);font:18px/1.9 var(--font-agent)}
 .workspace-shell #bThread{background:transparent}
-/* “这篇的约定”入口保留：以一行淡墨文字贴在输入区上方，不抢视觉焦点。 */
-.workspace-shell .agreement-strip{display:flex;flex:0 0 auto;align-items:center;gap:8px;width:100%;padding:6px 32px;border:0;background:transparent;color:var(--ink-3);font:12px/1.6 var(--font);text-align:left;cursor:pointer}
-.workspace-shell .agreement-strip #agreementPreview{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-3)}
-.workspace-shell .agreement-strip:hover{color:var(--accent)}
+/* “这篇的约定”入口保留：以一个紧凑内嵌标签贴在输入区上方，仅文字区域可点击，不铺满整行。 */
+.workspace-shell .agreement-strip{display:inline-flex!important;width:fit-content!important;max-width:calc(100% - 56px)!important;margin:0 28px 4px!important;padding:2px 8px 2px 2px!important;border:0!important;border-radius:4px!important;background:transparent!important;color:var(--ink-3)!important;font:12px/1.5 var(--font)!important;text-align:left!important;cursor:pointer!important}
+.workspace-shell .agreement-strip #agreementPreview{flex:0 1 auto!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;color:var(--ink-3)!important}
+.workspace-shell .agreement-strip:hover{color:var(--accent)!important;background:color-mix(in srgb,var(--ink) 4%,transparent)!important}
 
 .workspace-shell{--workspace-gap:0;position:relative;display:grid;grid-template-columns:minmax(300px,.62fr) minmax(0,1fr);height:calc(100dvh - var(--toolbar-height));min-height:0;background:var(--paper);min-width:0;max-width:100%;overflow:hidden}
 .workspace-tabs{display:none}

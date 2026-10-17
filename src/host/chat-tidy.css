@@ -110,18 +110,66 @@
 }
 .chat-turn-meta[data-state="fail"] { color: #FFFFFF; background: #B42318; }
 
-/* 平铺自然流：隐藏折叠摘要、小箭头和多余控制条，对话平整直接展示 */
-.chat-turn > .chat-turn-title,
-.chat-history-control {
+/* 隐藏模型思考折叠条 */
+.chat-reasoning {
   display: none !important;
 }
+
+/* “这篇的约定”：仅限标签自身可点，去掉多余的斜向箭头，空白区域不可点 */
+.agreement-strip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: fit-content !important;
+  max-width: calc(100% - 56px) !important;
+  margin: 0 28px 4px !important;
+  padding: 2px 8px 2px 2px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--ink-3) !important;
+  font: 12px/1.5 var(--font) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+.agreement-strip:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent) !important;
+  color: var(--accent) !important;
+}
+.agreement-strip .agreement-tag {
+  color: var(--accent) !important;
+  font-weight: 500 !important;
+}
+.agreement-strip #agreementPreview {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  color: var(--ink-3) !important;
+}
 .chat-turn {
-  display: contents !important;
+  display: block !important;
+}
+.chat-turn + .chat-turn {
+  margin-top: 28px !important;
+  padding-top: 28px !important;
+  position: relative !important;
+}
+/* 轮次分隔：居中小短线，与正文内部的通栏长 <hr> 区分 */
+.chat-turn + .chat-turn::before {
+  content: "" !important;
+  display: block !important;
+  width: 72px !important;
+  height: 2px !important;
+  border-radius: 1px !important;
+  margin: 0 auto 32px !important;
+  background: color-mix(in srgb, var(--ink) 22%, transparent) !important;
 }
 .chat-turn-content {
   display: flex !important;
   flex-direction: column !important;
-  gap: 14px !important;
+  gap: 16px !important;
   padding: 0 !important;
 }
 
@@ -221,7 +269,12 @@
   display: none !important;
 }
 .workspace-shell .chat-turn {
-  display: contents !important;
+  display: block !important;
+}
+.workspace-shell .chat-turn + .chat-turn {
+  margin-top: 28px !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
 }
 .workspace-shell .chat-turn-content {
   display: flex !important;

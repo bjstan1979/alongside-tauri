@@ -8150,29 +8150,30 @@ ul.note-list.mm,
   background: transparent;
 }
 .workspace-shell .agreement-strip {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 32px;
-  border: 0;
-  background: transparent;
-  color: var(--ink-3);
-  font: 12px/1.6 var(--font);
-  text-align: left;
-  cursor: pointer;
+  display: inline-flex !important;
+  width: fit-content !important;
+  max-width: calc(100% - 56px) !important;
+  margin: 0 28px 4px !important;
+  padding: 2px 8px 2px 2px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--ink-3) !important;
+  font: 12px/1.5 var(--font) !important;
+  text-align: left !important;
+  cursor: pointer !important;
 }
 .workspace-shell .agreement-strip #agreementPreview {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-3);
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  color: var(--ink-3) !important;
 }
 .workspace-shell .agreement-strip:hover {
-  color: var(--accent);
+  color: var(--accent) !important;
+  background: color-mix(in srgb, var(--ink) 4%, transparent) !important;
 }
 .workspace-shell {
   --workspace-gap:0;
@@ -8759,17 +8760,62 @@ ul.note-list.mm,
   color: #FFFFFF;
   background: #B42318;
 }
-.chat-turn > .chat-turn-title,
-.chat-history-control {
+.chat-reasoning {
   display: none !important;
 }
+.agreement-strip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: fit-content !important;
+  max-width: calc(100% - 56px) !important;
+  margin: 0 28px 4px !important;
+  padding: 2px 8px 2px 2px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--ink-3) !important;
+  font: 12px/1.5 var(--font) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+.agreement-strip:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent) !important;
+  color: var(--accent) !important;
+}
+.agreement-strip .agreement-tag {
+  color: var(--accent) !important;
+  font-weight: 500 !important;
+}
+.agreement-strip #agreementPreview {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  color: var(--ink-3) !important;
+}
 .chat-turn {
-  display: contents !important;
+  display: block !important;
+}
+.chat-turn + .chat-turn {
+  margin-top: 28px !important;
+  padding-top: 28px !important;
+  position: relative !important;
+}
+.chat-turn + .chat-turn::before {
+  content: "" !important;
+  display: block !important;
+  width: 72px !important;
+  height: 2px !important;
+  border-radius: 1px !important;
+  margin: 0 auto 32px !important;
+  background: color-mix(in srgb, var(--ink) 22%, transparent) !important;
 }
 .chat-turn-content {
   display: flex !important;
   flex-direction: column !important;
-  gap: 14px !important;
+  gap: 16px !important;
   padding: 0 !important;
 }
 .chat-date-label {
@@ -8861,7 +8907,12 @@ ul.note-list.mm,
   display: none !important;
 }
 .workspace-shell .chat-turn {
-  display: contents !important;
+  display: block !important;
+}
+.workspace-shell .chat-turn + .chat-turn {
+  margin-top: 28px !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
 }
 .workspace-shell .chat-turn-content {
   display: flex !important;
