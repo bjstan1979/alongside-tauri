@@ -22,7 +22,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     const {user}=db.prepare('SELECT user FROM notes WHERE note_uid=?').get(uid);
     const at=Date.now();
     db.prepare('INSERT INTO note_ferment_config(user,note_uid,enabled,last_cycle_at,cycles_count) VALUES(?,?,1,?,1)').run(user,uid,at);
-    await page.locator('#referencesBtn').click();await page.locator('#tasksTab').click();
+    await tb.openMaterials(page);await page.locator('#tasksTab').click();
     const section=page.locator('details').filter({has:page.locator('summary').filter({hasText:'后台发酵（离线认知循环）'})}).first();
     await section.locator('summary').first().click();
     await section.getByText('上次结果：已运行，结果原因未记录（旧版本记录）',{exact:true}).waitFor();

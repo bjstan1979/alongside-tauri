@@ -19999,7 +19999,7 @@
   function bindReferences() {
     const input = $("#referenceFile");
     $("#attachBtn").addEventListener("click", () => input.click());
-    $("#referencesBtn").addEventListener("click", () => document.dispatchEvent(new Event("alongside:open-materials")));
+    $("#referencesBtn").addEventListener("click", () => document.dispatchEvent(new Event("alongside:toggle-materials")));
     input.addEventListener("change", () => {
       uploadReferences([...input.files]);
       input.value = "";
@@ -23494,6 +23494,7 @@ ${md2}
     if (visible2 === !view2.hidden) return;
     view2.hidden = !visible2;
     document.body.classList.toggle("bookshelf-open", visible2);
+    $("#bookshelfBtn")?.setAttribute("aria-expanded", String(visible2));
     if (visible2) {
       if (!fromHistory && location.hash !== "#bookshelf") {
         applyingHistory = true;
@@ -23541,6 +23542,10 @@ ${md2}
   function bindBookshelf() {
     $("#bookshelfBtn").addEventListener("click", (e) => {
       e.stopPropagation();
+      if (!$("#bookshelfView").hidden) {
+        setBookshelfVisible(false);
+        return;
+      }
       if (state.generating) {
         showToast(t("\u6B63\u5728\u751F\u6210\u56DE\u590D\uFF0C\u7A0D\u540E\u518D\u67E5\u770B\u4E66\u67B6"));
         return;
@@ -29168,7 +29173,7 @@ ${d.content || ""}` };
     const heading2 = document.createElement("h3");
     heading2.textContent = "\u7B14\u8BB0\u4E0E\u5199\u4F5C";
     group.append(heading2);
-    const names2 = { newNoteBtn: "\u65B0\u5EFA\u4E3B\u9898\u7B14\u8BB0", archiveNoteBtn: "\u7ACB\u5373\u4FDD\u5B58", historyBtn: "\u6765\u8DEF \xB7 \u4FEE\u6539\u4E0E\u5BF9\u8BDD", beautifyBtn: "\u6574\u7406\u6392\u7248", focusBtn: "\u4E13\u6CE8\u5199\u4F5C" };
+    const names2 = { newNoteBtn: "\u65B0\u5EFA\u4E3B\u9898\u7B14\u8BB0", archiveNoteBtn: "\u7ACB\u5373\u4FDD\u5B58", historyBtn: "\u6765\u8DEF \xB7 \u4FEE\u6539\u4E0E\u5BF9\u8BDD", beautifyBtn: "\u6574\u7406\u6392\u7248", focusBtn: "\u4E13\u6CE8\u5199\u4F5C", tailBtn: "\u53CC\u5411\u94FE\u63A5" };
     for (const [id, text2] of Object.entries(names2)) {
       const button3 = $("#" + id);
       button3.classList.remove("icon-btn", "history-btn");
@@ -29179,7 +29184,6 @@ ${d.content || ""}` };
       button3.append(caption);
       group.append(button3);
     }
-    group.append($("#tailBtn"));
     menu.prepend(group);
     document.addEventListener("alongside:locale", () => {
       for (const [id, text2] of Object.entries(names2)) {
@@ -29234,6 +29238,12 @@ ${d.content || ""}` };
     if (persist) localStorage.setItem(SPLIT_KEY, String(clamped));
     const divider = $("#workspaceDivider");
     if (divider) divider.setAttribute("aria-valuenow", String(clamped));
+    return clamped;
+  }
+  function setNoteWidth(value, persist = true) {
+    const shell = $("#workspaceShell");
+    if (!shell) return null;
+    return applySplit(shell, value, persist);
   }
   function bindDivider(shell) {
     const divider = $("#workspaceDivider");
@@ -33161,6 +33171,10 @@ ${d.content || ""}` };
     document.addEventListener("alongside:open-commands", () => open("commands"));
     document.addEventListener("alongside:open-skills", () => open("skills"));
     document.addEventListener("alongside:open-materials", () => open("materials"));
+    document.addEventListener("alongside:toggle-materials", () => {
+      if (visible() && view === "materials") setOpen(false);
+      else open("materials");
+    });
     document.addEventListener("alongside:close-materials", () => setOpen(false));
     document.addEventListener("alongside:materials", (e) => {
       scopeChanged();
@@ -33197,14 +33211,20 @@ ${d.content || ""}` };
       if (!$("#skillsListView").hidden) loadSkillLibrary();
       if (view === "inbox") loadInbox();
     });
+    const splitMode = () => !!$("#workspaceShell") && window.matchMedia("(min-width: 901px)").matches;
     const width = (value) => {
+      if (splitMode()) {
+        const note = setNoteWidth(innerWidth - (Number(value) || 380));
+        relayoutPaper();
+        return innerWidth - note;
+      }
       const w = Math.max(300, Math.min(Number(value) || 380, Math.min(760, innerWidth * 0.58)));
       document.documentElement.style.setProperty("--materials-width", w + "px");
       relayoutPaper();
       return w;
     };
     window.addEventListener("alongside:preferences", (e) => {
-      if (!e.detail?.keys || e.detail.keys.includes("materialsWidth")) width(preference("materialsWidth"));
+      if ((!e.detail?.keys || e.detail.keys.includes("materialsWidth")) && !splitMode()) width(preference("materialsWidth"));
       if ((!e.detail?.keys || e.detail.keys.includes("materialsOpen")) && visible() !== preference("materialsOpen")) setOpen(preference("materialsOpen"), false);
     });
     const grip = $("#materialsResize");
@@ -33221,7 +33241,7 @@ ${d.content || ""}` };
       if (dragging2) {
         dragging2 = false;
         relayoutPaper();
-        persistPreference("materialsWidth", $("#materialsPanel").offsetWidth);
+        if (!splitMode()) persistPreference("materialsWidth", $("#materialsPanel").offsetWidth);
       }
     };
     grip.addEventListener("pointerup", done);
@@ -33230,10 +33250,11 @@ ${d.content || ""}` };
       if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
         e.preventDefault();
         const w = width($("#materialsPanel").offsetWidth + (e.key === "ArrowLeft" ? 30 : -30));
-        persistPreference("materialsWidth", w);
+        if (!splitMode()) persistPreference("materialsWidth", w);
       }
     });
     window.addEventListener("resize", () => {
+      if (splitMode()) return;
       width(parseFloat(document.documentElement.style.getPropertyValue("--materials-width")));
     });
     document.addEventListener("keydown", (e) => {

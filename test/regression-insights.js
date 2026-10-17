@@ -27,7 +27,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     await require('./_tb').waitSettled(page);
     /* 绑定时机不依赖宿主脚本同步执行的巧合：等编辑器就绪再点开关（与其余回归一致） */
     await page.waitForFunction(()=>window.pmView&&window.__alongsideBN?.ready(),null,{timeout:20000});
-    await page.locator('#tailBtn').click();
+    await tb.toggleTail(page);
     assert.equal(await page.locator('#pageInsights .ins-trigger').count(),0,'左上角不再显示大纲浮层入口');
     await page.evaluate(async()=>{ await toolNewNote('洞察测试'); await revisionChain; });
     /* 造正文：两个标题 + 一段足长正文（≥24 字符，可作相关段落查询源） */
@@ -84,10 +84,10 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
       return {inPage:panel.parentElement===pageEl,reachable:b.bottom<=innerHeight+1};
     });
     assert.ok(blPlace.missing||blPlace.inPage,'反向链接面板也应随正文滚动：'+JSON.stringify(blPlace));
-    await page.locator('#tailBtn').click();
+    await tb.toggleTail(page);
     assert.equal(await page.locator('#pageInsights').isVisible(),false,'工具栏开关收起页尾洞察');
     assert.equal(await widget.isVisible(),true,'页尾开关不隐藏正文箭头');
-    await page.locator('#tailBtn').click();
+    await tb.toggleTail(page);
     assert.equal(await page.locator('#pageInsights').isVisible(),true);
     console.log('PASS: page-tail controls share the backlinks toggle; heading arrows stay independent');
     /* 相关段落：夹具无 embedding.json → 服务端 enabled:false → 明确提示而非静默 */
@@ -99,8 +99,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
       assert.ok(req.texts.length>=1 && req.texts.every(x=>x.id&&x.text),'related 请求须带块 id 与文本');
       await route.fulfill({ json:{ enabled:true, results:[{ note_uid: req.note_uid, page_id: req.page_id, block_id: paraId, score: 0.93, snippet: '贾宝玉初见林黛玉', note_title: '洞察测试', page: 1 }] } });
     });
-    await page.locator('#tailBtn').click();
-    await page.locator('#tailBtn').click(); // 重建页尾面板
+    await tb.toggleTail(page);
+    await tb.toggleTail(page); // 重建页尾面板
     await page.locator('#insRelated .ins-related-btn').click();
     await page.waitForFunction(()=>document.querySelector('#insRelated .ins-item'));
     assert.ok((await page.locator('#insRelated .ins-item').innerText()).includes('0.93'));
@@ -116,8 +116,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     console.log('PASS: related result click loads same-note block with flash highlight');
     /* 失败恢复：请求 500 后按钮必须复活（曾因重建发生在清忙标志前而永久灰死） */
     await page.route('**/api/related', route=>route.fulfill({status:500,json:{error:'fixture fail'}}));
-    await page.locator('#tailBtn').click();
-    await page.locator('#tailBtn').click(); // 重建页尾面板
+    await tb.toggleTail(page);
+    await tb.toggleTail(page); // 重建页尾面板
     await page.locator('#insRelated .ins-related-btn').click();
     await page.waitForFunction(()=>{const b=document.querySelector('#insRelated .ins-related-btn');return b&&b.disabled===false&&b.textContent.includes('找相关段落');},null,{polling:100,timeout:10000});
     await page.unroute('**/api/related');
@@ -137,12 +137,14 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     await page.waitForFunction(()=>document.querySelector('#pageInsights .ins-digest-text')?.textContent.includes('口语版回顾：'),null,{polling:100,timeout:15000});
     assert.ok((await page.locator('#pageInsights .ins-digest-btn').innerText()).includes('重播'),'完成后按钮变重播');
     console.log('PASS: spoken digest generates one-shot, stays readable in panel, button flips to replay');
-    await page.locator('#referencesBtn').click();
+    await tb.openMaterials(page);
     await page.locator('#materialsPanel').waitFor({state:'visible'});
     assert.equal(await page.locator('#pageInsights').isVisible(),true,'资料库打开时页尾面板仍可见');
     await page.screenshot({ path: path.join(tmp,'outline-with-library.png') });
     await page.locator('#materialsClose').click();
     await page.setViewportSize({width:390,height:844});
+    /* 手机上是分页：先切到「笔记正文」再量页尾浮层。 */
+    await page.locator('[data-workspace-view="note"]').click();
     await page.locator('#pageInsights').scrollIntoViewIfNeeded();
     const mobile = await page.locator('#pageInsights').boundingBox();
     assert.ok(mobile && mobile.x >= 0 && mobile.x + mobile.width <= 391,'窄屏浮层不得溢出屏幕：'+JSON.stringify(mobile));

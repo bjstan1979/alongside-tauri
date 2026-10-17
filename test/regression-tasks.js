@@ -58,7 +58,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await row.getByRole('button',{name:'立即执行',exact:true}).click();await until(async()=>(await api('tasks?note_uid='+uid)).data.runs[0]?.status==='running');
     await page.close();await until(async()=>(await api('tasks?note_uid='+uid)).data.runs[0]?.status==='completed');
     let run=(await api('tasks?note_uid='+uid)).data.runs[0];assert.equal((await api('messages?session='+encodeURIComponent(session))).data.messages.length,originalMessages.length);
-    page=await openPage();assert.equal(await page.evaluate(()=>noteToMarkdown()),before);await page.locator('#referencesBtn').click();await page.waitForSelector('.material-item');
+    page=await openPage();assert.equal(await page.evaluate(()=>noteToMarkdown()),before);await tb.openMaterials(page);await page.waitForSelector('.material-item');
     /* 238b7c6 起成果按时间线保留，“未读义务”与任务未读计数已被有意移除（materials.js）。 */
     assert.equal(await page.locator('.material-unread').count(),0,'成果不再有未读标记');
     assert.equal((await page.locator('#taskUnread').innerText()).trim(),'','任务页不再显示未读计数');
@@ -93,19 +93,33 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     assert.equal(await page.evaluate(()=>state.referenceQuote??null),null);
     await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerContent strong');
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
-    await page.locator('#materialsResize').focus();await page.keyboard.press('ArrowLeft');const width=await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth);assert.equal(width,410);
+    /* 双栏里抽屉的宽度由分栏决定：拖动/键盘调它的左缘就是调中缝，两侧互补。 */
+    const splitBefore=await page.evaluate(()=>({panel:$('#materialsPanel').offsetWidth,note:$('.workspace-note-column').getBoundingClientRect().width}));
+    /* 双栏里抽屉的左缘就是中缝：调宽走分隔线，抽屉自己的旧拖杆在桌面收起。 */
+    assert.equal(await page.locator('#materialsResize').isVisible(),false,'双栏里不再显示抽屉自己的拖杆');
+    await page.locator('#workspaceDivider').focus();await page.keyboard.press('ArrowRight');
+    const splitAfter=await page.evaluate(()=>({panel:$('#materialsPanel').offsetWidth,note:$('.workspace-note-column').getBoundingClientRect().width}));
+    const grew=splitAfter.note>splitBefore.note;   /* 到边界会被夹住：只校验方向与两侧互补 */
+    assert.ok(grew&&splitAfter.panel<splitBefore.panel&&Math.abs((splitBefore.note+splitBefore.panel)-(splitAfter.note+splitAfter.panel))<=1,JSON.stringify({splitBefore,splitAfter}));const width=splitAfter.panel;
     await page.evaluate(()=>document.body.dataset.theme='night');
     assert.equal(await page.locator('#readerContent').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(48, 52, 58)');
-    await page.screenshot({path:path.join(tmp,'night-results.png'),fullPage:true});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth),width);
-    const shifted=await page.locator('#bubble').evaluate(n=>parseFloat(n.style.left));if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();assert.ok(await page.locator('#bubble').evaluate((n,x)=>parseFloat(n.style.left)>x,shifted),'untouched chat returns after panel closes');await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.ok(await page.locator('#materialsPanel').isHidden());
-    await page.locator('#referencesBtn').click();if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
-    const handle=await page.locator('#bWatch').boundingBox();await page.mouse.move(handle.x+15,handle.y+8);await page.mouse.down();await page.mouse.move(handle.x-25,handle.y+48,{steps:5});await page.mouse.up();
-    const dragged=await page.locator('#bubble').evaluate(n=>n.style.left);if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();assert.equal(await page.locator('#bubble').evaluate(n=>n.style.left),dragged,'manual dragging wins over temporary avoidance');await page.locator('#minBtn').click();
-    await page.setViewportSize({width:390,height:844});await page.locator('#referencesBtn').click();await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerContent strong');await page.screenshot({path:path.join(tmp,'mobile-results.png'),fullPage:true});assert.equal(await page.locator('.page').evaluate(n=>getComputedStyle(n).visibility),'visible');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:path.join(tmp,'night-results.png'),fullPage:true});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);console.log('DBG reload panel='+await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth)+' want='+width+' split='+await page.evaluate(()=>localStorage.getItem('alongside.workspace.split'))+' prefW='+await page.evaluate(()=>localStorage.getItem('alongside.materialsWidth')));assert.equal(await page.locator('#materialsPanel').evaluate(n=>n.offsetWidth),width);
+    await page.locator('#materialsPanel').waitFor({state:'visible'});
+    await page.locator('#materialsClose').click();
+    await page.waitForFunction(()=>document.querySelector('#materialsPanel').hidden);
+    const chat=await page.locator('#bubble').evaluate(n=>({visible:!!n.offsetParent,width:n.getBoundingClientRect().width}));
+    assert.ok(chat.visible&&chat.width>300,'收起抽屉后对话栏回到右栏，不被挤成窄条：'+JSON.stringify(chat));
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.ok(await page.locator('#materialsPanel').isHidden());
+    /* 双栏里对话栏不再浮动：头部只留「陪你写」署名与字数。 */
+    assert.match(await page.locator('#bWatch').innerText(),/陪你写/);
+    await tb.openMaterials(page);
+    await page.setViewportSize({width:390,height:844});await tb.openMaterials(page);await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.waitForSelector('#readerContent strong');await page.screenshot({path:path.join(tmp,'mobile-results.png'),fullPage:true});assert.equal(await page.locator('.page').evaluate(n=>getComputedStyle(n).visibility),'visible');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     /* 阅读器浮窗化（58d0ee5）后移动端浮窗 z-47 盖住面板关闭键：先收阅读器浮窗再关面板（旧断言只点 materialsClose 会被浮窗拦截 pointer） */
-    if(await page.locator('#readerClose').isVisible())await page.locator('#readerClose').click();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();assert.ok(await page.locator('.page').isVisible());
+    if(await page.locator('#readerClose').isVisible())await page.locator('#readerClose').click();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
+    /* 手机上正文与对话是分页而非浮层：切回「笔记正文」才看得到纸。 */
+    await page.locator('[data-workspace-view="note"]').click();assert.ok(await page.locator('.page').isVisible());
     check('result library reference, coordinated desktop layout, remembered collapse/width, day/night and narrow screens');
-    await page.setViewportSize({width:1520,height:1000});await page.locator('#referencesBtn').click();await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.locator('#readerTaskActions').getByRole('button',{name:'继续研究',exact:true}).click();
+    await page.setViewportSize({width:1520,height:1000});await tb.openMaterials(page);await page.locator('.material-item').filter({hasText:'读书调研'}).click();await page.locator('#readerTaskActions').getByRole('button',{name:'继续研究',exact:true}).click();
     await page.waitForFunction(()=>!document.querySelector('#taskForm').hidden&&!document.querySelector('#taskSave').disabled);assert.equal(await page.locator('#taskReferences input:checked').count(),2);assert.match(await page.locator('#taskParent').innerText(),/原成果保留/);
     await page.locator('#taskForm [name=title]').fill('继续研究读书问题');await page.locator('#taskForm [name=instruction]').fill('请核实原报告的结论');await page.locator('#taskSave').click();await page.waitForSelector('.task-item');
     let data=(await api('tasks?note_uid='+uid)).data,follow=data.tasks.find(t=>t.title==='继续研究读书问题');assert.equal(follow.parent_run_id,run.id);assert.ok(follow.reference_ids.includes(run.reference_id));
@@ -127,7 +141,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     const stopped=await create({instruction:'task-stop'});await until(async()=>(await api('tasks/run?id='+stopped.run_id)).data.report.includes('整理'));await api('tasks/cancel',{id:stopped.run_id});await until(async()=>(await api('tasks/run?id='+stopped.run_id)).data.status==='cancelled');assert.equal((await api('tasks/run?id='+stopped.run_id)).data.reference_id,null);
     const interrupted=await create({instruction:'task-stop'});await until(async()=>(await api('tasks/run?id='+interrupted.run_id)).data.report.includes('整理'));
     await stop();start();await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));const interruptedRun=(await api('tasks/run?id='+interrupted.run_id)).data;assert.equal(interruptedRun.status,'awaiting_confirmation');assert.equal(interruptedRun.recoverable,true);assert.equal(interruptedRun.tool_count,1);assert.equal((await api('tasks/resume',{id:interrupted.run_id})).status,409);
-    page=await openPage();if(await page.locator('#materialsPanel').isHidden())await page.locator('#referencesBtn').click();await page.locator('#tasksTab').click();await page.waitForSelector('.task-item');const interruptedRow=page.locator('.task-item').filter({hasText:'等待确认'});await interruptedRow.locator('summary').click();await interruptedRow.getByRole('button',{name:'查看记录'}).click();await page.waitForSelector('#taskRunView .task-error');
+    page=await openPage();if(await page.locator('#materialsPanel').isHidden())await tb.openMaterials(page);await page.locator('#tasksTab').click();await page.waitForSelector('.task-item');const interruptedRow=page.locator('.task-item').filter({hasText:'等待确认'});await interruptedRow.locator('summary').click();await interruptedRow.getByRole('button',{name:'查看记录'}).click();await page.waitForSelector('#taskRunView .task-error');
     /* askConfirm 应用内对话框：取消=不续跑，确认=续跑 */
     await page.getByRole('button',{name:'继续执行',exact:true}).click();await page.locator('.ask-confirm-dialog').getByRole('button',{name:'取消'}).click();assert.equal((await api('tasks/run?id='+interrupted.run_id)).data.status,'awaiting_confirmation');
     fs.writeFileSync(path.join(tmp,'resume-task'),'fixture only');await page.getByRole('button',{name:'继续执行',exact:true}).click();await page.locator('.ask-confirm-dialog').getByRole('button',{name:'确认'}).click();await until(async()=>(await api('tasks/run?id='+interrupted.run_id)).data.status==='completed');const resumed=(await api('tasks/run?id='+interrupted.run_id)).data;assert.equal(resumed.tool_count,1);assert.equal(resumed.round_count,3);

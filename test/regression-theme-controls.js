@@ -24,7 +24,7 @@ const root=path.resolve(__dirname,'..');
     await page.addInitScript(()=>{window.__ALONGSIDE_TEST_HOOK__=b=>Object.defineProperties(window,Object.getOwnPropertyDescriptors(b));});
     await page.goto(base+'/alongside-notes.html',{waitUntil:'domcontentloaded'});
     await page.locator('.document-actions > summary').click();
-    await page.locator('#tailBtn').click();
+    await tb.toggleTail(page);
     await page.waitForFunction(()=>window.pmView&&window.__alongsideBN?.ready(),null,{timeout:20000});
     await page.evaluate(async()=>{await setEditorHTML('<h1>夜读控件审计</h1><p>正文</p>');await toolSaveNote(null,true);});
     const shelf=(await api('bookshelves',{title:'第二书架'})).bookshelf;

@@ -46,7 +46,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     await page.locator('#readerContent').evaluate(n=>n.scrollTop=n.scrollHeight/2);
     await until(async()=>(await api('references?note_uid='+uid)).references.find(x=>x.id===ref.id).block>10);
     const progress=(await api('references?note_uid='+uid)).references.find(x=>x.id===ref.id);
-    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await page.locator('#referencesBtn').click();await page.locator('.material-item').click();await settled();
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await tb.openMaterials(page);await page.locator('.material-item').click();await settled();
     assert.match(await page.locator('#readerLocation').innerText(),/^第 2 \/ 3 章/);
     assert.ok(await page.locator('#readerContent').evaluate(n=>n.scrollTop>0));
     await page.getByLabel('EPUB 阅读方式').selectOption('text');await page.waitForFunction(()=>document.querySelector('#readerStatus').textContent==='全文已显示');assert.ok(await page.locator('#readerContent [data-chapter="1"][data-block="40"]').count());
@@ -57,7 +57,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     check('chapter navigation, fixed SVG spine item, full-text alternative, source coordinates and durable reading position');
     if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     // The original pending card disappeared on refresh; sharing is explicit again.
-    await page.locator('#referencesBtn').click();await page.getByRole('button',{name:'在下一条消息引用：原样式共读',exact:true}).click();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
+    await tb.openMaterials(page);await page.getByRole('button',{name:'在下一条消息引用：原样式共读',exact:true}).click();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
     await page.locator('#bInput').fill('读取EPUB插图 '+ref.id);await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&!document.querySelector('#bInput').value,null,{timeout:30000});
     assert.match(await page.locator('#bThread').innerText(),/已读取 EPUB 书中插图/);
     const catalog=await tool({id:ref.id,chapter:0});assert.equal(catalog.images.length,3);assert.equal(catalog.imageContent,undefined);

@@ -103,3 +103,14 @@ module.exports.waitSettled = async function(page){
   return true;
 };
 module.exports.modelCfg = modelCfg;
+/* 资料抽屉的工具栏按钮是开关（再点收起）：测试里要"确保打开"而不是"点一下"，
+   否则抽屉因偏好持久化已展开时，这一下会把它关掉。 */
+module.exports.openMaterials = async function(page){
+  if(await page.locator('#materialsPanel').isHidden()) await page.locator('#referencesBtn').click();
+  await page.locator('#materialsPanel').waitFor({ state: 'visible' });
+};
+/* 尾部面板开关（双向链接）收在三点菜单里：测试要先展开「更多文档操作」再点。 */
+module.exports.toggleTail = async function(page){
+  if(!(await page.locator('.document-actions').evaluate(d=>d.open))) await page.locator('.document-actions > summary').click();
+  await page.locator('#tailBtn').click();
+};

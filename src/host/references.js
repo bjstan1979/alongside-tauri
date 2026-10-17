@@ -556,7 +556,7 @@ function openHashReference(){
   openedHash=location.hash;openReference(id,Number(p.get('chapter')||0),Number(p.get('block')||0),p.has('image')?Number(p.get('image')):undefined).catch(e=>showToast(e.message));
 }
 export function bindReferences(){
-  const input=$('#referenceFile');$('#attachBtn').addEventListener('click',()=>input.click());$('#referencesBtn').addEventListener('click',()=>document.dispatchEvent(new Event('alongside:open-materials')));
+  const input=$('#referenceFile');$('#attachBtn').addEventListener('click',()=>input.click());$('#referencesBtn').addEventListener('click',()=>document.dispatchEvent(new Event('alongside:toggle-materials')));
   input.addEventListener('change',()=>{uploadReferences([...input.files]);input.value='';});
   bInput.addEventListener('paste',e=>{const files=[...(e.clipboardData?.files||[])];if(files.length){e.preventDefault();uploadReferences(files);}});
   /* 拖拽入库过滤（气泡与资料库面板同管道同口径）：WebLink 等工具把网页转成

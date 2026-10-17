@@ -380,6 +380,7 @@ function setBookshelfVisible(visible,fromHistory=false){
   if(visible===!view.hidden)return;
   view.hidden=!visible;
   document.body.classList.toggle('bookshelf-open',visible);
+  $('#bookshelfBtn')?.setAttribute('aria-expanded',String(visible));
   if(visible){
     if(!fromHistory&&location.hash!=='#bookshelf'){
       applyingHistory=true;
@@ -424,6 +425,8 @@ export async function readBookshelf(){
 export function bindBookshelf(){
   $('#bookshelfBtn').addEventListener('click',e=>{
     e.stopPropagation();
+    /* 同一颗按钮开与收：书架已展开时再点即收起，不依赖返回键。 */
+    if(!$('#bookshelfView').hidden){setBookshelfVisible(false);return;}
     if(state.generating){showToast(t('正在生成回复，稍后再查看书架'));return;}
     setBookshelfVisible(true);
   });

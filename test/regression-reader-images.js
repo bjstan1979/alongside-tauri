@@ -72,7 +72,7 @@ const tinyPNG='data:image/png;base64,'+PNG;
     check('agent 提示语覆盖 md 抓取图',/Markdown资料抓取到的插图/.test(guard.notice||''),(guard.notice||'').slice(0,80));
 
     /* 3) 阅读器文字视图原位渲染（经资料面板 UI 打开） */
-    await page.locator('#referencesBtn').click();
+    await tb.openMaterials(page);
     await page.waitForFunction(()=>!document.querySelector('#materialsListView').hidden);
     await page.locator('.material-item').filter({hasText:'远程图'}).click();
     await page.waitForFunction(()=>document.querySelector('#referenceReader')&&!document.querySelector('#referenceReader').hidden);
@@ -153,7 +153,7 @@ const tinyPNG='data:image/png;base64,'+PNG;
 
     /* 7) 老资料/未抓取图兜底：正文残留 ![](https://…) 原样语法 → 阅读器渲染为 <img> */
     const legacy='# 旧文档\n\n文字段 ![老图](https://img.example.com/a.png) 行内。\n\n结尾。';
-    if(await page.locator('#materialsListView').isVisible()===false)await page.locator('#referencesBtn').click();
+    if(await page.locator('#materialsListView').isVisible()===false)await tb.openMaterials(page);
     await page.waitForFunction(()=>!document.querySelector('#materialsListView').hidden);
     await page.locator('#referenceFile').setInputFiles({name:'旧文档.md',mimeType:'text/markdown',buffer:Buffer.from(legacy,'utf8')});
     await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('已放在这里'),null,{timeout:20000});

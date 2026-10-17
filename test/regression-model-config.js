@@ -75,11 +75,14 @@ const {DatabaseSync}=require('node:sqlite');
     await page.locator('[data-theme-set="night"]').click();await waitPref('theme','night');
     await page.locator('#settingsBtn').click();
     await page.locator('#fontPlus').click();await page.locator('#fontPlus').click();await waitPref('fontsize',16.5);
+    await page.locator('.document-actions > summary').click();   /* 专注开关收在「笔记与写作」菜单里 */
     await page.locator('#focusBtn').click();await waitPref('focus',true);
     await page.locator('#settingsBtn').click();await page.locator('#reviewToggle').click();await waitPref('review',false);
-    await page.locator('#settingsBtn').click();await page.locator('#referencesBtn').click();await waitPref('materialsOpen',true);
-    await page.locator('#materialsResize').press('ArrowLeft');
-    const materialWidth=await page.locator('#materialsPanel').evaluate(e=>e.offsetWidth);await waitPref('materialsWidth',materialWidth);
+    await page.locator('#settingsBtn').click();await tb.openMaterials(page);await waitPref('materialsOpen',true);
+    /* 双栏里资料栏宽度来自分栏：用中缝的键盘入口，宽度偏好不再单独落库。 */
+    const panelBefore=await page.locator('#materialsPanel').evaluate(e=>e.offsetWidth);
+    await page.locator('#workspaceDivider').press('ArrowRight');
+    assert.ok((await page.locator('#materialsPanel').evaluate(e=>e.offsetWidth))<panelBefore,'中缝调宽应同时收窄资料栏');
     await prefs({patch:{epubMode:'text',bubblePos:{x:90,y:140,w:350,h:410,collapsed:true}}});
     const ownerPrefs=(await(await prefs()).json()).preferences;
     await prefs({patch:{bubblePos:{...ownerPrefs.bubblePos,collapsed:false}}});
@@ -94,7 +97,7 @@ const {DatabaseSync}=require('node:sqlite');
     await page.evaluate(()=>localStorage.clear());await page.reload({waitUntil:'domcontentloaded'});
     await page.locator('#tokInput').fill(token);await page.locator('#tokSave').click();await page.waitForFunction(()=>!document.querySelector('#tokModal'));await ready(page);
     assert.equal(await page.locator('body').getAttribute('data-theme'),'night');assert.equal(await page.locator('#fontVal').textContent(),'16.5');assert.equal(await page.locator('#focusBtn').evaluate(e=>e.classList.contains('on')),true);
-    assert.equal(await page.locator('#materialsPanel').isVisible(),true);assert.equal(await page.locator('#orb').isVisible(),true);
+    assert.equal(await page.locator('#materialsPanel').isVisible(),true);assert.equal(await page.locator('#orb').isVisible(),false,'双栏里对话常驻右栏，浮动球隐藏');
     await page.locator('#settingsBtn').click();assert.equal(await page.locator('#reviewToggle').getAttribute('aria-pressed'),'false');
     await page.locator('[data-settings-view="theme"]').click();
     await page.route('**/api/preferences',r=>r.request().method()==='POST'?r.fulfill({status:503,json:{error:'unavailable'}}):r.continue());

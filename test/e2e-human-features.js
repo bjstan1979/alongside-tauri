@@ -110,7 +110,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     /* ===== 2. 尾部面板总开关：默认收起 → 点击工具栏开关 → 滚轮滚到页尾可见 ===== */
     assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#pageInsights')).display),'none','默认应收起');
     assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#backlinks')).display),'none','反向链接同收');
-    await page.locator('#tailBtn').click();
+    await require('./_tb').toggleTail(page);
     await page.waitForFunction(()=>getComputedStyle(document.querySelector('#pageInsights')).display!=='none',null,{polling:100,timeout:8000});
     assert.ok(await page.locator('#tailBtn').evaluate(b=>b.classList.contains('active')),'开关按钮应有 active 亮态');
     await page.mouse.move(720,500);

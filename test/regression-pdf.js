@@ -53,7 +53,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     await page.getByRole('button',{name:'下一页',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 2 / 2 页');
     await until(async()=>(await api('references?note_uid='+uid)).references[0].chapter===1);
     if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
-    await page.locator('#referencesBtn').click();await page.locator('.material-item').click();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 2 / 2 页');
+    await tb.openMaterials(page);await page.locator('.material-item').click();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 2 / 2 页');
     await page.locator('#readerStart').click();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 1 / 2 页');
     await page.getByLabel('PDF 页码').fill('2');await page.getByLabel('PDF 页码').press('Enter');await page.getByLabel('PDF 页码').blur();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 2 / 2 页');
     await page.evaluate(()=>document.body.setAttribute('data-theme','night'));await page.screenshot({path:path.join(tmp,'pdf-night.png'),fullPage:true});

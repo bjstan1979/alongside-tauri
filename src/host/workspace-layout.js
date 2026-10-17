@@ -25,6 +25,15 @@ function applySplit(shell, noteWidth, persist = true) {
   if (persist) localStorage.setItem(SPLIT_KEY, String(clamped));
   const divider = $('#workspaceDivider');
   if (divider) divider.setAttribute('aria-valuenow', String(clamped));
+  return clamped;
+}
+
+/* 两栏里右侧的资料抽屉不再有自己的固定宽度：拖动它的左缘等于拖动中缝，
+   所以宽度改动统一落到分栏上，正文列与抽屉始终严丝合缝。 */
+export function setNoteWidth(value, persist = true) {
+  const shell = $('#workspaceShell');
+  if (!shell) return null;
+  return applySplit(shell, value, persist);
 }
 
 function bindDivider(shell) {

@@ -34,7 +34,7 @@ const path2=require('node:path');
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<h1>x</h1><p>y</p>'));
     await page.evaluate(()=>toolSaveNote(null,true));
-    await page.locator('#referencesBtn').click();
+    await tb.openMaterials(page);
     await page.locator('#referenceFile').setInputFiles({name:row.name,mimeType:'text/markdown',buffer:Buffer.from(md,'utf8')});
     await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('已放在这里'),null,{timeout:30000});
     await page.locator('.material-item').filter({hasText:'搜索样本'}).click();

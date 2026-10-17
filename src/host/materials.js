@@ -10,6 +10,7 @@ import { renderChatMarkdown } from './chat-markdown.js';
 import { offerReplyAppend } from './messages.js';
 import { avoidMaterials } from './bubble.js';
 import { relayoutPaper } from './layout.js';
+import { setNoteWidth } from './workspace-layout.js';
 import { openTaskForm,bindTaskForm,invalidateTaskForm } from './task-form.js';
 import { toggleBubble } from './bubble.js';
 import { showFermentRef } from './selection.js';
@@ -402,6 +403,8 @@ export function bindMaterials(){
   document.addEventListener('alongside:open-commands',()=>open('commands'));
   document.addEventListener('alongside:open-skills',()=>open('skills'));
   document.addEventListener('alongside:open-materials',()=>open('materials'));
+  /* 工具栏同一颗按钮开与收：已在资料视图就收起，否则切到资料视图。 */
+  document.addEventListener('alongside:toggle-materials',()=>{if(visible()&&view==='materials')setOpen(false);else open('materials');});
   document.addEventListener('alongside:close-materials',()=>setOpen(false));
   document.addEventListener('alongside:materials',e=>{scopeChanged();materials=e.detail;renderMaterials();});
   /* 阅读器是独立浮窗（2026-10-06 用户设计）：弹出时不占面板视图——标题列表保持可见可继续切换；
@@ -421,18 +424,21 @@ export function bindMaterials(){
   bindTaskForm(()=>switchView('tasks'));
   /* 语言切换时重渲染动态面板（资料/任务列表与可见的技能面板） */
   document.addEventListener('alongside:locale',()=>{renderMaterials();renderTasks();if(!$('#skillsListView').hidden)loadSkillLibrary();if(view==='inbox')loadInbox();});
-  const width=value=>{const w=Math.max(300,Math.min(Number(value)||380,Math.min(760,innerWidth*.58)));document.documentElement.style.setProperty('--materials-width',w+'px');relayoutPaper();return w;};
+  /* 双栏里抽屉占右栏：改宽度即改分栏（左缘就是中缝）。窄屏仍保留独立宽度。 */
+  const splitMode=()=>!!$('#workspaceShell')&&window.matchMedia('(min-width: 901px)').matches;
+  const width=value=>{if(splitMode()){const note=setNoteWidth(innerWidth-(Number(value)||380));relayoutPaper();return innerWidth-note;}const w=Math.max(300,Math.min(Number(value)||380,Math.min(760,innerWidth*.58)));document.documentElement.style.setProperty('--materials-width',w+'px');relayoutPaper();return w;};
   window.addEventListener('alongside:preferences',e=>{
-    if(!e.detail?.keys||e.detail.keys.includes('materialsWidth'))width(preference('materialsWidth'));
+    /* 双栏里宽度归分栏（localStorage 的 split）管：启动时别用旧的固定宽度把它覆盖掉。 */
+    if((!e.detail?.keys||e.detail.keys.includes('materialsWidth'))&&!splitMode())width(preference('materialsWidth'));
     if((!e.detail?.keys||e.detail.keys.includes('materialsOpen'))&&visible()!==preference('materialsOpen'))setOpen(preference('materialsOpen'),false);
   });
   const grip=$('#materialsResize');let dragging=false;
   grip.addEventListener('pointerdown',e=>{dragging=true;grip.setPointerCapture(e.pointerId);e.preventDefault();});
   grip.addEventListener('pointermove',e=>{if(dragging)width(innerWidth-e.clientX);});
-  const done=()=>{if(dragging){dragging=false;relayoutPaper();persistPreference('materialsWidth',$('#materialsPanel').offsetWidth);}};
+  const done=()=>{if(dragging){dragging=false;relayoutPaper();if(!splitMode())persistPreference('materialsWidth',$('#materialsPanel').offsetWidth);}};
   grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
-  grip.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const w=width($('#materialsPanel').offsetWidth+(e.key==='ArrowLeft'?30:-30));persistPreference('materialsWidth',w);}});
-  window.addEventListener('resize',()=>{width(parseFloat(document.documentElement.style.getPropertyValue('--materials-width')));});
+  grip.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const w=width($('#materialsPanel').offsetWidth+(e.key==='ArrowLeft'?30:-30));if(!splitMode())persistPreference('materialsWidth',w);}});
+  window.addEventListener('resize',()=>{if(splitMode())return;width(parseFloat(document.documentElement.style.getPropertyValue('--materials-width')));});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&visible()&&!document.querySelector('dialog[open]')&&!$('#settings').classList.contains('open')){e.preventDefault();setOpen(false);}});
   setInterval(()=>{scopeChanged();if(document.visibilityState!=='hidden')refresh().catch(()=>{});},3000);
 }
