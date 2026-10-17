@@ -7,10 +7,7 @@ const { chromium } = require('playwright');
 
 // Execute the production preprocessing functions in a real browser, with no bridge/user data.
 test('HTML preprocessing stays inert and preserves literal callout text', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src/bn/island.jsx'), 'utf8');
-  const start = source.indexOf('function normalizeLegacyHTML(');
-  const end = source.indexOf('\n\nfunction blockToPlainText(', start);
-  assert.ok(start >= 0 && end > start);
+  const source = fs.readFileSync(path.join(__dirname, '../src/bn/core/html-normalize.js'), 'utf8');
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
@@ -19,9 +16,10 @@ test('HTML preprocessing stays inert and preserves literal callout text', async 
       : { status: 404, body: '' }));
     await page.goto('http://html-import.test/');
     await page.evaluate(code => {
-      window.parseHTML = new Function(code + '\nreturn htmlToBlocks;')();
+      const clean = code.replace(/export\s+/g, '');
+      window.parseHTML = new Function(clean + '\nreturn htmlToBlocks;')();
       window.executions = 0;
-    }, source.slice(start, end));
+    }, source);
     const evil = '<img src="/missing" onerror="window.executions++">';
     const cases = [
       '<p>' + evil + '</p>',

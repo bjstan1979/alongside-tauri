@@ -6,7 +6,8 @@ import { compressionConfig, cfg, modelEndpoint, modelHeaders, modelMessages, mod
 import { state, workspaceScope } from './state.js';
 const {compact,wireMessages,MEMORY_RULE,SUMMARY_TOKENS,readSummaryResponse}=context;
 const pendingExclusions=new Map();
-const SUMMARY_RESPONSE_TIMEOUT_MS=180000;
+/* 单段压缩响应超时：收敛到 60 秒，避免单段卡死死等 3 分钟拖垮交互 */
+const SUMMARY_RESPONSE_TIMEOUT_MS=60000;
 function summarySignal(signal){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(new Error('compression timeout')),SUMMARY_RESPONSE_TIMEOUT_MS);

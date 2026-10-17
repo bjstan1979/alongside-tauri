@@ -270,15 +270,17 @@ async function pageSummaries(messages,cap,archive,ensure){
   messages.forEach((m,i)=>{if(i===insertion)next.push(locator);if(m!==existing&&!removed.has(i))next.push(m);});
   return next;
 }
-async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,summaryBudget,historyOnly=false,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,mode='segments',concurrency=SUMMARY_CONCURRENCY,summaryCacheNamespace=''}){
+async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,summaryBudget,historyOnly=false,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,maxRounds=3,mode='segments',concurrency=SUMMARY_CONCURRENCY,summaryCacheNamespace=''}){
   /* session 模式是对“当前活跃会话”本身的整理：没有独立归档可供回查，被拦的段不能
      用占位记忆顶替（会伪装成“已整理”）。因此只有 history/segments 模式才降级。 */
   const throwBlocked=e=>{throw e.code==='SUMMARY_BLOCKED'?e:summaryBlockedError(e.summaryDiagnostic||{phase:'summary_request',stage:'request_or_provider_error',reason:'blocked'});};
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
-  let current=messages.slice(),changed=false,calls=0,callBudget=Math.max(0,maxCalls);
+  let current=messages.slice(),changed=false,calls=0,callBudget=Math.max(0,maxCalls),rounds=0;
   const summaryCap=summaryBudget===false?false:Number.isFinite(summaryBudget)&&summaryBudget>=0?summaryBudget:residentSummaryBudget(maxOutput,window);
   for(;;){
     ensure();
+    if(rounds>=maxRounds)return {messages:current,changed,calls};
+    rounds++;
     if(summaryCap!==false){
       const paged=await pageSummaries(current,summaryCap,archive,ensure);
       if(paged!==current){current=paged;changed=true;}

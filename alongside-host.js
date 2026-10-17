@@ -22556,15 +22556,17 @@ ${md2}
       async function compact2({ messages, tools = [], maxOutput, window: window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio, budget: budgetCap, summaryBudget, historyOnly = false, archive, summarize, ensure = () => {
       }, onProgress = () => {
       }, onSummaryError = () => {
-      }, maxCalls = 12, mode = "segments", concurrency = SUMMARY_CONCURRENCY, summaryCacheNamespace = "" }) {
+      }, maxCalls = 12, maxRounds = 3, mode = "segments", concurrency = SUMMARY_CONCURRENCY, summaryCacheNamespace = "" }) {
         const throwBlocked = (e) => {
           throw e.code === "SUMMARY_BLOCKED" ? e : summaryBlockedError(e.summaryDiagnostic || { phase: "summary_request", stage: "request_or_provider_error", reason: "blocked" });
         };
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
-        let current5 = messages.slice(), changed = false, calls = 0, callBudget = Math.max(0, maxCalls);
+        let current5 = messages.slice(), changed = false, calls = 0, callBudget = Math.max(0, maxCalls), rounds = 0;
         const summaryCap = summaryBudget === false ? false : Number.isFinite(summaryBudget) && summaryBudget >= 0 ? summaryBudget : residentSummaryBudget(maxOutput, window2);
         for (; ; ) {
           ensure();
+          if (rounds >= maxRounds) return { messages: current5, changed, calls };
+          rounds++;
           if (summaryCap !== false) {
             const paged = await pageSummaries(current5, summaryCap, archive, ensure);
             if (paged !== current5) {
@@ -22751,7 +22753,7 @@ ${md2}
       init_state();
       ({ compact, wireMessages, MEMORY_RULE, SUMMARY_TOKENS, readSummaryResponse } = import_alongside_context.default);
       pendingExclusions = /* @__PURE__ */ new Map();
-      SUMMARY_RESPONSE_TIMEOUT_MS = 18e4;
+      SUMMARY_RESPONSE_TIMEOUT_MS = 6e4;
     }
   });
 
@@ -24802,6 +24804,7 @@ ${d.content || ""}` };
             historyOnly,
             mode: "segments",
             maxOutput: Number(c.max_tokens) || 16384,
+            maxRounds: 1,
             ...Number.isFinite(Number(c.contextWindow)) && Number(c.contextWindow) > 0 ? { window: Number(c.contextWindow) } : {},
             ...Number.isFinite(Number(c.compactAtRatio)) ? { ratio: Number(c.compactAtRatio) } : {},
             ...Number.isFinite(Number(c.compactBudget)) ? { budget: Number(c.compactBudget) } : {},

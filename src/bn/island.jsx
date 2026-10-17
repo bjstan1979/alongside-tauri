@@ -17,6 +17,11 @@ import { alongsideSchema, getAlongsideSlashMenuItems, blockSourceText } from "./
 import { exportBlocksToDocxBlob, exportPagesToDocxBlob } from "./docx-export.js";
 import { similarIdHint } from "./block-id-hint.js";
 import { installDragMenuBoundarySense } from "./drag-menu-boundary.js";
+import { cellText, htmlTableRows, rowsFromTsv, rowsFromMarkdownTable } from "./core/table-paste.js";
+import { editGuardKey, editGuardPlugin } from "./core/edit-guard-plugin.js";
+import { focusKey, focusPlugin } from "./core/focus-plugin.js";
+import { anchorPluginKey, anchorPlugin, blockIdAtPos, findBlockDeep } from "./core/anchor-plugin.js";
+import { normalizeLegacyHTML, htmlToBlocks, blockToPlainText } from "./core/html-normalize.js";
 
 /* ---------- 兼容层状态 ---------- */
 const ctx = {
@@ -78,7 +83,6 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { addRowAfter } from "prosemirror-tables";
 import { closeHistory } from "prosemirror-history";
 
-const focusKey = new PluginKey("alongsideFocus");
 const collapseKey = new PluginKey("alongsideHeadingCollapse");
 
 function flattenedBlocks(blocks, out = []){
@@ -215,48 +219,6 @@ const collapsePlugin = new Plugin({
   },
 });
 
-const focusPlugin = new Plugin({
-  key: focusKey,
-  state: {
-    init: () => ({ on: false, curId: null }),
-    apply(tr, val){
-      const m = tr.getMeta(focusKey);
-      if(m !== undefined) return { on: !!m.on, curId: m.curId !== undefined ? m.curId : null };
-      return val;
-    },
-  },
-  props: {
-    decorations(state){
-      const v = focusKey.getState(state);
-      if(!v || !v.on || !v.curId) return null;
-      const decos = [];
-      const doc = state.doc;
-      /* 顶层结构：doc > blockGroup > blockContainer(firstChild.attrs.id = BN 块 id) */
-      doc.forEach(group => {
-        if(group.type.name !== "blockGroup") return;
-        /* blockGroup 在 doc 中占 pos 0..group.nodeSize（开标签 1），其 children 从绝对 pos 1 开始 */
-        let pos = 1;
-        group.forEach(bc => {
-          if(bc.type.name === "blockContainer"){
-            const id = bc.attrs && bc.attrs.id;
-            let containsCursor = id === v.curId;
-            bc.descendants(node => {
-              if(node.type.name === "blockContainer" && node.attrs.id === v.curId) containsCursor = true;
-            });
-            if(id && !containsCursor){
-              /* node decoration 的范围是节点自身 [pos, pos+nodeSize]，
-                 blockContainer 的 wrapper 层不透明，dim 加在其上即整个块降透明 */
-              decos.push(Decoration.node(pos, pos + bc.nodeSize, { class: "focus-dim" }));
-            }
-          }
-          pos += bc.nodeSize;
-        });
-      });
-      return DecorationSet.create(doc, decos);
-    },
-  },
-});
-
 /* 光标/开关变化 → dispatch meta 更新 decoration（无 doc 变化，不进撤销栈） */
 function refreshFocusDecorations(){
   if(!ctx.editor) return;
@@ -274,139 +236,6 @@ function refreshFocusDecorations(){
 /* 提案期编辑守卫：宿主经 window.__alongsideEditGuard 暴露 {allowedIds:Set, active:true}。
    提案期间只放行"涉及块"内的编辑事务（含其子内容），其余事务整体拒绝——
    避免"预览期用户改了别处"导致提案与应用边界混乱（用户需求：只允许改提案涉及的部分）。 */
-const editGuardKey = new PluginKey("alongsideEditGuard");
-const editGuardPlugin = new Plugin({
-  key: editGuardKey,
-  state: {
-    init: () => ({ active: false, allowedIds: null }),
-    apply(tr, val){
-      const m = tr.getMeta(editGuardKey);
-      if(m !== undefined) return { active: !!m.active, allowedIds: m.allowedIds || null };
-      return val;
-    },
-  },
-  filterTransaction(tr, state){
-    const g = editGuardKey.getState(state);
-    if(!g || !g.active || !g.allowedIds) return true;
-    if(!tr.docChanged) return true;
-    if(tr.getMeta("alongside-remote")) return true;   // 全量替换/程序写入不受限
-    /* 允许集来自 BlockNote 顶层文档差异，因此事务也按顶层 blockContainer 归属判断。
-       嵌套条目归属于其顶层祖先；若父子都登记，子 id 不在允许集会误拒合法续改。 */
-    const topBlocks = doc => {
-      const tops = [];
-      doc.forEach((group, groupOffset) => {
-        if(group.type.name !== "blockGroup") return;
-        let pos = groupOffset + 1;
-        group.forEach(block => {
-          if(block.type.name === "blockContainer")
-            tops.push({ id: block.attrs && block.attrs.id, abs: pos, size: block.nodeSize });
-          pos += block.nodeSize;
-        });
-      });
-      return tops;
-    };
-    // Each step uses the document BEFORE that step, not the transaction's
-    // initial coordinates. Newly split blocks inherit an allowed edit's scope.
-    const allowed = new Set(g.allowedIds);
-    for(let i = 0; i < tr.steps.length; i++){
-      const step = tr.steps[i], tops = topBlocks(tr.docs[i]);
-      const affected = new Set();
-      const touch = (oldStart, oldEnd) => {
-        const end = Math.max(oldEnd, oldStart + 1);
-        for(const t of tops){
-          if(oldStart < t.abs + t.size && end > t.abs && t.id) affected.add(t.id);
-        }
-      };
-      let mapped = false;
-      step.getMap().forEach((oldStart, oldEnd) => {
-        mapped = true; touch(oldStart, oldEnd);
-      });
-      // AddMark/RemoveMark and node attribute steps have empty StepMaps.
-      if(!mapped){
-        if(Number.isInteger(step.from) && Number.isInteger(step.to)) touch(step.from, step.to);
-        else if(Number.isInteger(step.pos)) touch(step.pos, step.pos + 1);
-        else return false; // Unknown document mutation must not bypass the guard.
-      }
-      if(!affected.size || [...affected].some(id => !allowed.has(id))) return false;
-      const previous = new Set(tops.map(t => t.id));
-      for(const t of topBlocks(tr.docs[i + 1] || tr.doc)) if(!previous.has(t.id)) allowed.add(t.id);
-    }
-    /* 新生块 id 回写守卫持久集：拆块/断段产生的 block 只在本事务局部 allowed 通过，
-       下一个事务（在新块里敲第一个字）会被 g.allowedIds 拒绝——用户在新块里无法输入。 */
-    if(g.allowedIds && typeof g.allowedIds.add === "function"){
-      for(const id of allowed) if(!g.allowedIds.has(id)) g.allowedIds.add(id);
-    }
-    return true;
-  },
-});
-
-const anchorPluginKey = new PluginKey("alongsideAnchors");
-/* 位置 → 所在块 id（锚点跟随文本：分块/并块后 id 以映射后位置重新解析为准） */
-function blockIdAtPos(doc, pos){
-  let found = null;
-  /* 从根 doc 遍历得到绝对位置；外到内持续覆盖，最终得到最深的嵌套块。 */
-  doc.descendants((node, nodePos) => {
-    if(node.type.name === "blockContainer" && pos >= nodePos && pos < nodePos + node.nodeSize)
-      found = node.attrs && node.attrs.id;
-  });
-  return found;
-}
-function findBlockDeep(blocks, predicate){
-  for(const block of (blocks || [])){
-    if(predicate(block)) return block;
-    const nested = findBlockDeep(block.children, predicate);
-    if(nested) return nested;
-  }
-  return null;
-}
-const anchorPlugin = new Plugin({
-  key: anchorPluginKey,
-  state: {
-    init: () => ({ a: null, b: null }),
-    apply(tr, val){
-      const m = tr.getMeta(anchorPluginKey);
-      if(m !== undefined) return { a: m.a || null, b: m.b || null };
-      if(!tr.docChanged) return val;
-      /* 位置随编辑映射（此前锚只存块 id、徽章固定渲染在块内容末尾——
-         用户点在哪个字徽章都飘到块尾，即"锚点漂移"报告的根因） */
-      const mapOne = an => {
-        if(!an) return null;
-        const mapped = tr.mapping.mapResult(an.pos);
-        if(mapped.deleted) return null;
-        const pos = mapped.pos;
-        const id = blockIdAtPos(tr.doc, pos);
-        return id ? { id, pos } : null;   // 所在块被删 → 锚随之失效
-      };
-      return { a: mapOne(val.a), b: mapOne(val.b) };
-    },
-  },
-  props: {
-    decorations(state){
-      const v = anchorPluginKey.getState(state);
-      if(!v || (!v.a && !v.b)) return null;
-      const decos = [];
-      const build = (an, label, which) => {
-        if(!an) return;
-        const doc = state.doc;
-        const id = blockIdAtPos(doc, an.pos);
-        if(!id || id !== an.id) return;
-        const pos = Math.max(1, Math.min(an.pos, doc.content.size));
-        decos.push(Decoration.widget(pos, () => {
-          const span = document.createElement("span");
-          span.className = "anchor-badge";
-          span.setAttribute("contenteditable", "false");
-          span.setAttribute("data-anchor-which", which);
-          span.textContent = label;
-          return span;
-        }, { side: 10 }));
-      };
-      build(v.a, "锚点1", "a");
-      build(v.b, "锚点2", "b");
-      return DecorationSet.create(state.doc, decos);
-    },
-  },
-});
-/* 锚点变化 → dispatch meta 刷新徽章（无 doc 变化，不进撤销栈） */
 /* 锚点唯一写入口：先 dispatch 插件态（真相源），ctx 只作镜像同步 */
 function setAnchors(a, b){
   const tt = ctx.editor && ctx.editor._tiptapEditor;
@@ -603,56 +432,6 @@ function bindFocusEvents(){
 }
 
 let focusStyleInjected = false;
-/* ---------- 表格粘贴辅助（Excel/网页/TSV → BN table 块） ---------- */
-function cellText(td){
-  const clone = td.cloneNode(true);
-  for (const br of clone.querySelectorAll("br")) br.replaceWith("\n");
-  return (clone.textContent || "").replace(/\u00a0/g, " ").trim();
-}
-function htmlTableRows(html){
-  try {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const table = doc.querySelector("table");
-    if (!table) return null;
-    const rows = [];
-    for (const tr of table.querySelectorAll("tr")) {
-      const cells = [];
-      for (const cell of tr.querySelectorAll("td,th")) {
-        cells.push(cellText(cell));
-        /* colspan 补空列保持列对齐；rowspan 忽略（选区复制中少见，上游也不保真） */
-        const span = Math.max(1, Math.min(20, parseInt(cell.getAttribute("colspan") || "1", 10) || 1));
-        for (let i = 1; i < span; i++) cells.push("");
-      }
-      if (cells.length) rows.push(cells);
-    }
-    if (!rows.length || !rows[0].length) return null;
-    const width = Math.max(...rows.map(r => r.length));
-    for (const r of rows) while (r.length < width) r.push("");
-    return rows;
-  } catch { return null; }
-}
-function rowsFromTsv(text){
-  if (!text || !text.includes("\t")) return null;
-  const lines = text.replace(/\r\n?/g, "\n").split("\n").filter(l => l.length);
-  if (!lines.length) return null;
-  const rows = lines.map(l => l.split("\t").map(s => s.trim()));
-  if (rows[0].length < 2) return null;                    /* 单列不算表 */
-  if (!rows.every(r => r.length === rows[0].length)) return null;  /* 不规整→不是表格数据 */
-  return rows;
-}
-function rowsFromMarkdownTable(text){
-  if (!text) return null;
-  const lines = text.replace(/\r\n?/g, "\n").split("\n").map(l => l.trim());
-  if (lines.length < 2 || !lines[0].startsWith("|")) return null;
-  if (!/^\|?[\s:-]+\|/.test(lines[1]) || !lines[1].includes("-")) return null;
-  const parse = l => l.replace(/^\||\|$/g, "").split("|").map(s => s.trim());
-  const rows = [parse(lines[0])];
-  for (let i = 2; i < lines.length; i++) { if (!lines[i].startsWith("|")) break; rows.push(parse(lines[i])); }
-  const width = Math.max(...rows.map(r => r.length));
-  for (const r of rows) while (r.length < width) r.push("");
-  return rows.length >= 1 && rows[0].length >= 2 ? rows : null;
-}
-
 function injectFocusStyle(){
   if(focusStyleInjected) return;
   focusStyleInjected = true;
@@ -1780,125 +1559,6 @@ function makeShell(){
 /* ---------- HTML/markdown → blocks ---------- */
 /* 旧笔记传输语法 → 标准 HTML（统一架构：组件词汇只活在传输层，落地即标准节点）。
    BN HTML 导入的 checklist 语法是 <li><input type="checkbox" checked>。 */
-function normalizeLegacyHTML(html){
-  // Keep parsed nodes inert, including when collecting them into temporary holders.
-  const document = window.document.implementation.createHTMLDocument("");
-  const tpl = document.createElement("template");
-  tpl.innerHTML = String(html || "");
-  const frag = tpl.content;
-  /* 旧传输语法的标题段落（p.note-title/p.h/p.h2/p.h3/p.h4）→ 标准 hN。
-     只映射 h1 的话，mdToNoteHTML 生成的 ##/###/#### 段会被 BN 当普通段落吃掉。 */
-  const headingOf = { "note-title": "h1", "h": "h1", "h2": "h2", "h3": "h3", "h4": "h4", "h5": "h5", "h6": "h6" };
-  frag.querySelectorAll("p.note-title, p.h, p.h2, p.h3, p.h4, p.h5, p.h6").forEach(p => {
-    const cls = [...p.classList].find(c => headingOf[c]) || "h";
-    const h = document.createElement(headingOf[cls]);
-    h.innerHTML = p.innerHTML;
-    p.replaceWith(h);
-  });
-  frag.querySelectorAll(".art").forEach(art => {
-    const kind = [...art.classList].find(c => ["tbl","mm","story","todo","img","callout"].includes(c)) || "story";
-    const out = document.createDocumentFragment();
-    const makeP = (inner, textOnly = false) => {
-      const p = document.createElement("p");
-      if(textOnly) p.textContent = inner; else p.innerHTML = inner;
-      return p;
-    };
-    if(kind === "todo"){
-      const ul = document.createElement("ul");
-      art.querySelectorAll(".todo-row").forEach(row => {
-        const li = document.createElement("li");
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        if(row.classList.contains("done")) cb.setAttribute("checked", "");
-        li.appendChild(cb);
-        const txt = row.querySelector(".todo-txt");
-        li.appendChild(document.createTextNode(txt ? txt.textContent : row.textContent));
-        ul.appendChild(li);
-      });
-      if(ul.children.length) out.appendChild(ul);
-    } else if(kind === "tbl"){
-      const t = art.querySelector("table");
-      if(t) out.appendChild(t.cloneNode(true));
-    } else if(kind === "mm"){
-      const ul = art.querySelector("ul");
-      if(ul) out.appendChild(ul.cloneNode(true));
-    } else if(kind === "img"){
-      const img = art.querySelector("img");
-      if(img) out.appendChild(img.cloneNode(true));
-    } else {
-      /* story / callout → blockquote：callout 行转段，story 取段落 */
-      const bq = document.createElement("blockquote");
-      const lines = kind === "callout" ? [...art.querySelectorAll(".callout-line")] : [];
-      if(lines.length) lines.forEach(l => bq.appendChild(makeP(l.textContent, true)));
-      else {
-        art.querySelectorAll("p").forEach(p => bq.appendChild(makeP(p.innerHTML)));
-        if(!bq.children.length && art.textContent.trim()) bq.appendChild(makeP(art.textContent.trim(), true));
-      }
-      if(bq.children.length) out.appendChild(bq);
-    }
-    art.replaceWith(out);
-  });
-  /* hr 保留：BN 导入为 divider 块（旧版替换成空段会让分隔线载入即丢，导出侧再无痕迹） */
-  /* md 协议词汇（pre.alongside-mermaid/mindmap）原样保留——htmlToBlocks 分段解析时转块 */
-  const div = document.createElement("div");
-  div.appendChild(frag);
-  return div.innerHTML;
-}
-
-async function htmlToBlocks(editor, html){
-  const document = window.document.implementation.createHTMLDocument("");
-  const normalized = normalizeLegacyHTML(html);
-  /* 分段解析：自定义 pre（md 协议词汇）切成独立段直接造块，其余片段走标准解析，按序拼接 */
-  const tpl = document.createElement("template");
-  tpl.innerHTML = normalized;
-  const hasCustom = tpl.content.querySelector("pre.alongside-mermaid, pre.alongside-mindmap");
-  if(!hasCustom){
-    let blocks = [];
-    try{ blocks = await editor.tryParseHTMLToBlocks(normalized); }catch(e){ console.warn("[BN] HTML 解析失败，退回纯文本段落:", e.message); }
-    if(blocks && blocks.length) return blocks;
-    const text = normalized.replace(/<[^>]*>/g, "\n").trim();
-    return text ? [{ type: "paragraph", content: text }] : [{ type: "paragraph" }];
-  }
-  /* 切分：顶层节点流里 pre 边界为界 */
-  const segs = [];   // { kind: "html", html } | { kind: "diagram"|"mindmap", src }
-  let buf = [];
-  const flush = async () => {
-    if(!buf.length) return;
-    const holder = document.createElement("div");
-    buf.forEach(n => holder.appendChild(n));
-    buf = [];
-    if(!holder.textContent.trim() && !holder.querySelector("img,table,ul,ol,h1,h2,h3,h4,h5,h6,hr,blockquote")) return;
-    try{
-      const bs = await editor.tryParseHTMLToBlocks(holder.innerHTML);
-      if(bs && bs.length){ segs.push(...bs); return; }
-    }catch(e){}
-    const text = holder.textContent.trim();
-    if(text) segs.push({ type: "paragraph", content: text });
-  };
-  for(const node of [...tpl.content.childNodes]){
-    if(node.nodeType === 1 && node.tagName === "PRE" && (node.classList.contains("alongside-mermaid") || node.classList.contains("alongside-mindmap"))){
-      await flush();
-      const src = node.textContent.trim();
-      if(node.classList.contains("alongside-mermaid")){
-        const block = { type: "diagram", props: { engine: "mermaid" }, content: src };
-        block.props.layout = node.getAttribute("data-layout") === "radial" ? "radial" : "tree";
-        segs.push(block);
-      } else segs.push({ type: "mindmap", content: src });
-    } else buf.push(node.cloneNode(true));
-  }
-  await flush();
-  if(!segs.length) return [{ type: "paragraph" }];
-  return segs;
-}
-
-
-function blockToPlainText(block){
-  if(typeof block.content === "string") return block.content;
-  if(Array.isArray(block.content)) return block.content.map(c => (c.type === "text" ? c.text : "")).join("");
-  if(Array.isArray(block.children)) return block.children.map(blockToPlainText).join(" ");
-  return "";
-}
-
 /* ---------- React 岛 ---------- */
 function EditorIsland({ shell }){
   const [nativeTouchSelection, setNativeTouchSelection] = useState(usesNativeTouchSelection);

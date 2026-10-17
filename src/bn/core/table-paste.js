@@ -1,0 +1,51 @@
+// Table paste helpers for converting HTML/TSV/Markdown tables into BlockNote table blocks.
+export function cellText(td){
+  const clone = td.cloneNode(true);
+  for (const br of clone.querySelectorAll("br")) br.replaceWith("\n");
+  return (clone.textContent || "").replace(/\u00a0/g, " ").trim();
+}
+
+export function htmlTableRows(html){
+  try {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const table = doc.querySelector("table");
+    if (!table) return null;
+    const rows = [];
+    for (const tr of table.querySelectorAll("tr")) {
+      const cells = [];
+      for (const cell of tr.querySelectorAll("td,th")) {
+        cells.push(cellText(cell));
+        const span = Math.max(1, Math.min(20, parseInt(cell.getAttribute("colspan") || "1", 10) || 1));
+        for (let i = 1; i < span; i++) cells.push("");
+      }
+      if (cells.length) rows.push(cells);
+    }
+    if (!rows.length || !rows[0].length) return null;
+    const width = Math.max(...rows.map(r => r.length));
+    for (const r of rows) while (r.length < width) r.push("");
+    return rows;
+  } catch { return null; }
+}
+
+export function rowsFromTsv(text){
+  if (!text || !text.includes("\t")) return null;
+  const lines = text.replace(/\r\n?/g, "\n").split("\n").filter(l => l.length);
+  if (!lines.length) return null;
+  const rows = lines.map(l => l.split("\t").map(s => s.trim()));
+  if (rows[0].length < 2) return null;
+  if (!rows.every(r => r.length === rows[0].length)) return null;
+  return rows;
+}
+
+export function rowsFromMarkdownTable(text){
+  if (!text) return null;
+  const lines = text.replace(/\r\n?/g, "\n").split("\n").map(l => l.trim());
+  if (lines.length < 2 || !lines[0].startsWith("|")) return null;
+  if (!/^\|?[\s:-]+\|/.test(lines[1]) || !lines[1].includes("-")) return null;
+  const parse = l => l.replace(/^\||\|$/g, "").split("|").map(s => s.trim());
+  const rows = [parse(lines[0])];
+  for (let i = 2; i < lines.length; i++) { if (!lines[i].startsWith("|")) break; rows.push(parse(lines[i])); }
+  const width = Math.max(...rows.map(r => r.length));
+  for (const r of rows) while (r.length < width) r.push("");
+  return rows.length >= 1 && rows[0].length >= 2 ? rows : null;
+}
