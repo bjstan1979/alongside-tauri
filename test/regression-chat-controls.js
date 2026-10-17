@@ -212,7 +212,9 @@ async function until(fn){
       clearBubbleThread('');
       addAIMsg({body:'只有助手的历史记录',skipLog:true,time:'2026-10-10T02:30:00.000Z',meta:{sent_at:'2026-10-10T02:30:00.000Z'},turnId:'assistant-only'});
     });
-    assert.match(await page.locator('.chat-turn-title').innerText(),/只有助手的历史记录.*2026\/10\/10.*10:30.*UTC\+8/s);
+    assert.equal(await page.locator('.chat-turn-time').innerText(),'10:30');
+    assert.match(await page.locator('.chat-turn-time').getAttribute('title'),/2026\/10\/10.*10:30.*UTC\+8/s);
+    assert.equal(await page.locator('.chat-turn-label').textContent(),'只有助手的历史记录');
     await page.evaluate(()=>{
       clearBubbleThread('');
       for(let i=0;i<6;i++){
@@ -221,7 +223,8 @@ async function until(fn){
       }
     });
     assert.equal(await page.locator('#bThread > .chat-turn').count(),6);
-    assert.match(await page.locator('.chat-turn-time').first().innerText(),/2026\/10\/10.*10:30.*UTC\+8/,'原始 UTC 发送时间转为东八区');
+    assert.equal(await page.locator('.chat-turn-time').first().innerText(),'10:30');
+    assert.match(await page.locator('.chat-turn-time').first().getAttribute('title'),/2026\/10\/10.*10:30.*UTC\+8/,'完整东八区时间在提示中保留');
     assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),3);
     await page.locator('.chat-history-control').click();
     assert.equal(await page.locator('#bThread > .chat-turn[open]').count(),6);
@@ -241,7 +244,7 @@ async function until(fn){
       }
     });
     assert.equal(await page.locator('.chat-date-label').count(),2,'UTC+8 midnight creates two date sections');
-    assert.match(await page.locator('.chat-turn-meta').first().innerText(),/页 1 · 已回复/,'page metadata and factual response status, not prose modification inference');
+    assert.equal(await page.locator('.chat-turn-meta').first().textContent(),'','正常完成不再重复状态，单页不显示页码');
     assert.match(await page.locator('.chat-turn-meta').nth(1).innerText(),/已停止/);
     assert.match(await page.locator('.chat-turn-meta').nth(2).innerText(),/操作失败/);
     assert.ok(await page.locator('.chat-turn').nth(2).evaluate(n=>n.open),'error history stays open');
@@ -306,7 +309,7 @@ async function until(fn){
     await page.locator('#chatSearchToggle').click();
     await page.getByRole('searchbox',{name:'搜索已加载的对话'}).fill('full-hidden-tool-result-needle');
     assert.equal(await page.locator('.chat-search-match').count(),1,'non-rendered loaded tool results searchable');
-    assert.match(await page.locator('.chat-turn-meta').first().innerText(),/操作完成/,'loaded factual tool status');
+    assert.equal(await page.locator('.chat-turn-meta').first().textContent(),'','正常工具完成不显示冗余标记');
     assert.ok((await page.locator('.chat-turn-content').last().innerText()).includes('恢复的失败信息'),'failed assistant record is preserved on restore');
     await page.unroute('**/api/messages?display=1&**');
     console.log('PASS: date sections, factual page/status badges, raw/hidden loaded search, non-destructive clearing and persisted open/close');

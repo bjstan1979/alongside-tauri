@@ -162,7 +162,7 @@ async function handleToolCalls(toolCalls, context = null){
        conversations or books. */
     if(tc.function?.name==='read_reference'&&!args.id&&ctx.referenceId)
       args={...args,id:ctx.referenceId};
-    const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
+    const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args),tc.function.name);
     let result;
     try{
       const runnable={...tc,function:{...tc.function,arguments:JSON.stringify(args)}};

@@ -84,6 +84,7 @@ function offerReplyAppend(message, body, {localIcons=false}={}){
       const ids = append();
       if(!ids?.length) throw new Error("本次没有加入内容，请重试");
       added = {uid, ids,pageId:scope.pageId};
+      message.dataset.recorded = "true";   // 对话栏据此把这一轮摘要标为「已写进笔记」
       // 与手动输入相同的保存、user 修订和 Ctrl+Z 路径。
       clearPendingUserEdit();
       await writeRevision({origin:"user",summary:"收录助手回复",noteUid:uid,contentMd:noteToMarkdown(),contentDocument:workspaceDocument(),source_message_id:source?.id});
@@ -255,13 +256,15 @@ function addToolActivityUI(){
   const scroll = followChat;
   return {
     box,
-    line(label){
+    line(label, toolName=''){
       const row = el("div", "t-line wait", "");
+      if(toolName)row.dataset.toolName=toolName;
       row.appendChild(el("span", "t-mark", "…"));
       row.appendChild(el("span", "t-body", label));
       box.appendChild(row); scroll();
       return { done(ok, summary){
         row.className = "t-line " + (ok ? "ok" : "err");
+        row.dataset.chatOk=String(ok);
         row.firstChild.textContent = ok ? "✓" : "✗";
         if(summary){row.dataset.chatSearchText=String(summary);row.appendChild(el("span", "t-sum", firstChars(summary, 60)));}
         scroll();

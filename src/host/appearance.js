@@ -31,8 +31,8 @@ const page = document.querySelector(".page");
 
 function stopHandDrag(){
   if(!handDrag)return;
-  page?.classList.remove("hand-grabbing");
-  try{page?.releasePointerCapture(handDrag.pointerId);}catch{}
+  handDrag.scroller.classList.remove("hand-grabbing");
+  try{handDrag.scroller.releasePointerCapture(handDrag.pointerId);}catch{}
   handDrag=null;
 }
 
@@ -94,28 +94,38 @@ export function bindAppearance(){
   $("#focusBtn").addEventListener("click", () => {
     setFocus(!focusOn,{save:true,announce:true});
   });
-  const handInteractive=e=>e.target.closest("button,a,input,textarea,select,summary,dialog,#backlinks");
-  page?.addEventListener("pointerdown",e=>{
-    if(!(handHeld||e.altKey)||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
-    handDrag={pointerId:e.pointerId,startY:e.clientY,startTop:page.scrollTop,moved:false};
-    e.preventDefault();
-    try{page.setPointerCapture(e.pointerId);}catch{}
+  const handInteractive=e=>e.target.closest("button,a,input,textarea,select,summary,dialog,#backlinks,[role=button]");
+  const surface=page?.closest('.workspace-note-column')||page;
+  const blank=e=>!handInteractive(e)&&!e.target.closest('[contenteditable=true],.bn-block-content,#pageInsights');
+  const scrollHost=()=>surface;
+  surface?.addEventListener('pointermove',e=>{
+    if(e.pointerType==='touch')return;
+    surface.classList.toggle('hand-blank',blank(e));
   });
-  page?.addEventListener("pointermove",e=>{
+  surface?.addEventListener('pointerleave',()=>surface.classList.remove('hand-blank'));
+  surface?.addEventListener("pointerdown",e=>{
+    if(!(handHeld||e.altKey||blank(e))||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
+    const scroller=scrollHost();
+    handDrag={pointerId:e.pointerId,startY:e.clientY,startTop:scroller.scrollTop,scroller,moved:false};
+    e.preventDefault();
+    try{surface.setPointerCapture(e.pointerId);}catch{}
+  });
+  surface?.addEventListener("pointermove",e=>{
     if(!handDrag||e.pointerId!==handDrag.pointerId)return;
     const dy=e.clientY-handDrag.startY;
     if(!handDrag.moved&&Math.abs(dy)<4)return;
     handDrag.moved=true;
-    page.classList.add("hand-grabbing");
-    page.scrollTop=handDrag.startTop-dy;
+    surface.classList.add("hand-grabbing");
+    handDrag.scroller.scrollTop=handDrag.startTop-dy;
   });
   const endHandDrag=e=>{
     if(!handDrag||e.pointerId!==handDrag.pointerId)return;
     if(handDrag.moved)e.preventDefault();
     stopHandDrag();
   };
-  page?.addEventListener("pointerup",endHandDrag,{passive:false});
-  page?.addEventListener("pointercancel",endHandDrag);
+  surface?.addEventListener("pointerup",endHandDrag,{passive:false});
+  surface?.addEventListener("pointercancel",endHandDrag);
+  surface?.addEventListener('lostpointercapture',endHandDrag);
   window.addEventListener("blur",()=>setHandHeld(false));
   document.addEventListener("keydown",e=>{
     if(e.key==="Alt"&&!e.repeat)setHandHeld(true);

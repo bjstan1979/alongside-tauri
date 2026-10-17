@@ -184,3 +184,6 @@
  .workspace-shell>#bubble .b-ref{margin:0 16px;border-radius:8px}
  .workspace-shell .page{height:100%!important;min-height:100%!important;overflow:visible!important}
 }
+
+/* 空白处直接抓取正文列；文字区域仍保留选区，触屏使用原生滚动。 */
+@media(hover:hover){.workspace-note-column.hand-blank{cursor:grab}.workspace-note-column.hand-blank .page,.workspace-note-column.hand-blank #pmHost{cursor:grab}.workspace-note-column.hand-grabbing,.workspace-note-column.hand-grabbing *{cursor:grabbing!important;user-select:none}}

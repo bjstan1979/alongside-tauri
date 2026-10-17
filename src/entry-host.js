@@ -39,6 +39,7 @@ import './host/note-pages.css';
 import './host/riso.css';
 import './host/workspace-ui.css';
 import './host/workspace-review.css';
+import './host/chat-tidy.css';
 import {bindNotePages} from './host/note-pages.js';
 import {bindTaskSession} from './host/task-session.js';
 

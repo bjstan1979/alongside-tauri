@@ -1476,6 +1476,32 @@
         "\u8BB0\u5F55\u4E2D\u7684\u5339\u914D": "Match in record",
         "\u6700\u8FD1\u4E09\u8F6E": "Recent three turns",
         "\u5C55\u5F00\u5386\u53F2": "Expand history",
+        "\u53EA\u770B\u6700\u8FD1\u4E09\u8F6E": "Show recent three",
+        "\u5C55\u5F00\u5168\u90E8": "Show all",
+        "\u8F6E": "turns",
+        "\u4ECA\u5929": "Today",
+        "\u6628\u5929": "Yesterday",
+        "\u5DF2\u5199\u8FDB\u7B14\u8BB0": "Written to note",
+        "\u5C55\u5F00\u5168\u6587": "Show more",
+        "\u505A\u4E86": "Did",
+        "\u9879\u64CD\u4F5C": "actions",
+        "\u7528\u4E86\u5DE5\u5177": "used a tool",
+        "\u8BFB\u4E86\u7B14\u8BB0": "read the note",
+        "\u641C\u4E86\u7B14\u8BB0": "searched notes",
+        "\u67E5\u4E86\u8D44\u6599": "checked references",
+        "\u67E5\u4E86\u7F51\u9875": "searched the web",
+        "\u8BFB\u4E86\u7F51\u9875": "read a web page",
+        "\u6539\u4E86\u7B14\u8BB0": "edited the note",
+        "\u79FB\u4E86\u9875\u9762": "moved pages",
+        "\u63D2\u4E86\u56FE": "inserted an image",
+        "\u63D2\u4E86\u97F3\u9891": "inserted audio",
+        "\u8BB0\u4E0B\u4E86\u504F\u597D": "saved a preference",
+        "\u66F4\u65B0\u4E86\u7EA6\u5B9A": "updated the note agreement",
+        "\u8FD0\u884C\u4E86\u547D\u4EE4": "ran a command",
+        "\u770B\u4E86\u6280\u80FD": "checked skills",
+        "\u770B\u4E86\u547D\u4EE4\u5DE5\u5177": "checked command tools",
+        "\u770B\u4E86\u4E66\u67B6": "checked the bookshelf",
+        "\u770B\u4E86\u6536\u4EF6\u7BB1": "checked the inbox",
         "\u5BF9\u8BDD\u8BB0\u5F55": "Conversation",
         "\u64CD\u4F5C\u8BB0\u5F55": "Operation log",
         "\u672C\u9875\u5927\u7EB2": "This page's outline",
@@ -1986,6 +2012,8 @@
     for (const details of hit.element?.closest(".chat-turn-content")?.querySelectorAll("details") || []) {
       if (details.contains(hit.element)) details.open = true;
     }
+    const clamped = hit.element?.closest?.(".chat-clamped");
+    if (clamped) setClampOpen(clamped, true);
     bThread.querySelectorAll(".chat-search-current").forEach((n) => n.classList.remove("chat-search-current"));
     hit.turn.classList.add("chat-search-current");
     (hit.element || hit.turn).scrollIntoView({ block: "center" });
@@ -2033,12 +2061,96 @@
   }
   function turnTime(node) {
     const stamp = node.dataset.sentAt;
-    if (stamp && Number.isFinite(Date.parse(stamp)))
-      return eastEight.format(new Date(stamp)) + " UTC+8";
-    return node.dataset.recordedAt ? node.dataset.recordedAt + " \xB7 " + t("\u65E7\u8BB0\u5F55\u65F6\u95F4\uFF08\u65F6\u533A\u672A\u77E5\uFF09") : "";
+    if (stamp && Number.isFinite(Date.parse(stamp))) {
+      const date3 = new Date(stamp);
+      return { clock: clockFormat.format(date3), title: eastEight.format(date3) + " UTC+8", dayKey: dayKeyFormat.format(date3) };
+    }
+    const recorded = node.dataset.recordedAt || "";
+    if (!recorded) return null;
+    return { clock: /\d{2}:\d{2}/.exec(recorded)?.[0] || recorded, title: recorded + " \xB7 " + t("\u65E7\u8BB0\u5F55\u65F6\u95F4\uFF08\u65F6\u533A\u672A\u77E5\uFF09"), dayKey: recorded.slice(0, 10) };
   }
   function setText(node, text2) {
     if (node.textContent !== text2) node.textContent = text2;
+  }
+  function friendlyDate(key) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key || "")) return t("\u65E5\u671F\u672A\u77E5");
+    const today = dayKeyFormat.format(/* @__PURE__ */ new Date());
+    if (key === today) return t("\u4ECA\u5929");
+    if (key === dayKeyFormat.format(new Date(Date.now() - 864e5))) return t("\u6628\u5929");
+    const [year, month, day] = key.split("-").map(Number);
+    const locale2 = document.documentElement.lang || "zh-CN";
+    const options = key.slice(0, 4) === today.slice(0, 4) ? { month: "long", day: "numeric" } : { year: "numeric", month: "long", day: "numeric" };
+    return new Intl.DateTimeFormat(locale2, options).format(new Date(Date.UTC(year, month - 1, day, 12)));
+  }
+  function firstSentence(text2) {
+    const flat = String(text2 || "").replace(/\s+/g, " ").trim();
+    const stop = flat.slice(0, 72).search(/[。！？!?](?!$)/);
+    return stop > 8 ? flat.slice(0, stop + 1) : flat.slice(0, 72);
+  }
+  function turnDigest(turn, loaded) {
+    const historyTools = loaded.filter((r) => r.role === "tool" && r.tool_name);
+    const tools = historyTools.length ? historyTools : [...turn.querySelectorAll("[data-tool-name]")].map((n) => ({ tool_name: n.dataset.toolName, ok: n.dataset.chatOk === "true" }));
+    const recorded = !!turn.querySelector('[data-recorded="true"]');
+    const verbs = [...new Set(tools.filter((r) => r.ok === true).map((r) => r.tool_name in TOOL_VERBS ? TOOL_VERBS[r.tool_name] : "\u7528\u4E86\u5DE5\u5177"))].filter((v) => v && !(recorded && v === "\u6539\u4E86\u7B14\u8BB0"));
+    const liveLines = turn.querySelectorAll(".tools .t-line").length;
+    if (!tools.length && liveLines) verbs.push(t("\u505A\u4E86") + " " + liveLines + " " + t("\u9879\u64CD\u4F5C"));
+    const reply = [...turn.querySelectorAll(".b-msg.ai:not(.tools):not(.withdrawn-message)")].map((m) => (m.dataset.messageBody || m.querySelector(".chat-markdown")?.textContent || "").trim()).find(Boolean) || "";
+    return { recorded, verbs: verbs.slice(0, 2).map((v) => t(v)), reply: firstSentence(reply) };
+  }
+  function renderPreview(turn, digest) {
+    const preview = turn.querySelector(".chat-turn-preview");
+    if (!preview) return;
+    const signature = JSON.stringify(digest);
+    if (preview.dataset.signature === signature) return;
+    preview.dataset.signature = signature;
+    const parts = [];
+    if (digest.recorded) parts.push(el("span", "chat-turn-recorded-tag", t("\u5DF2\u5199\u8FDB\u7B14\u8BB0")));
+    const rest = [digest.verbs.join("\u3001"), digest.reply].filter(Boolean).join(digest.verbs.length && digest.reply ? "\uFF0C" : "");
+    if (rest) parts.push(document.createTextNode(rest));
+    preview.replaceChildren(...parts);
+    turn.classList.toggle("chat-turn-recorded", digest.recorded);
+  }
+  function setClampOpen(message, open) {
+    message.classList.toggle("chat-clamp-open", open);
+    const button3 = message.querySelector(".chat-clamp-toggle");
+    if (button3) {
+      setText(button3, open ? t("\u6536\u8D77") : t("\u5C55\u5F00\u5168\u6587"));
+      button3.setAttribute("aria-expanded", String(open));
+    }
+  }
+  function clampLongReplies(turn, protectedTurn) {
+    if (!turn.open || protectedTurn) return;
+    for (const message of turn.querySelectorAll(".chat-turn-content .b-msg.ai:not(.tools):not(.withdrawn-message)")) {
+      const body2 = message.querySelector(".chat-markdown");
+      if (!body2?.offsetHeight) continue;
+      const width = String(Math.round(body2.getBoundingClientRect().width));
+      if (message.dataset.clampChecked === width) {
+        setClampOpen(message, message.classList.contains("chat-clamp-open"));
+        continue;
+      }
+      message.dataset.clampChecked = width;
+      const lineHeight = parseFloat(getComputedStyle(body2).lineHeight) || 24;
+      if (body2.scrollHeight <= lineHeight * CLAMP_LINES) {
+        message.classList.remove("chat-clamped");
+        body2.classList.remove("chat-clamp-body");
+        message.querySelector(".chat-clamp-toggle")?.remove();
+        continue;
+      }
+      if (message.classList.contains("chat-clamped")) {
+        setClampOpen(message, message.classList.contains("chat-clamp-open"));
+        continue;
+      }
+      message.classList.add("chat-clamped");
+      body2.classList.add("chat-clamp-body");
+      body2.style.setProperty("--chat-clamp-height", Math.round(lineHeight * PREVIEW_LINES) + "px");
+      const toggle = el("button", "chat-clamp-toggle", t("\u5C55\u5F00\u5168\u6587"));
+      toggle.type = "button";
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.addEventListener("click", () => {
+        setClampOpen(message, !message.classList.contains("chat-clamp-open"));
+      });
+      body2.after(toggle);
+    }
   }
   function resetChatTurns() {
     scope = currentScope();
@@ -2060,7 +2172,14 @@
         meta = JSON.parse(message.meta || "{}") || {};
       } catch {
       }
-      list2.push({ text: [message.text, message.quote, meta.reasoning, message.tool_calls_json].filter(Boolean).join("\n"), meta, status: message.status, role: message.role });
+      list2.push({
+        text: [message.text, message.quote, meta.reasoning, message.tool_calls_json].filter(Boolean).join("\n"),
+        meta,
+        status: message.status,
+        role: message.role,
+        tool_name: message.tool_name || "",
+        ok: !(meta.ok === false || message.status === "failed" || message.status === "error")
+      });
       records.set(String(message.turn_id), list2);
     }
     refreshChatTurns();
@@ -2183,10 +2302,15 @@
       const pageNode = content.querySelector("[data-chat-page]");
       const page2 = pageNode?.dataset.chatPage || loaded.find((r) => r.meta.page_id)?.meta.page_id;
       const pageNumber = pageNode?.dataset.chatPageNumber || loaded.find((r) => r.meta.page_number)?.meta.page_number || (page2 ? state.pageList.findIndex((p) => p.page_id === page2) + 1 : 0);
-      const pageLabel2 = page2 ? Number(pageNumber) > 0 ? t("\u5BF9\u8BDD\u9875") + " " + pageNumber : t("\u5BF9\u8BDD\u9875") + " " + page2 : "";
-      setText(detail, [pageLabel2, resultLabel(turn, loaded)].filter(Boolean).join(" \xB7 "));
+      const pageLabel2 = page2 && state.pageList.length > 1 ? Number(pageNumber) > 0 ? t("\u5BF9\u8BDD\u9875") + " " + pageNumber : t("\u5BF9\u8BDD\u9875") + " " + page2 : "";
+      const result = resultLabel(turn, loaded);
+      const exception = [t("\u64CD\u4F5C\u5931\u8D25"), t("\u5DF2\u505C\u6B62"), t("\u8FDB\u884C\u4E2D")].includes(result) ? result : "";
+      setText(detail, [pageLabel2, exception].filter(Boolean).join(" \xB7 "));
+      detail.dataset.state = exception === t("\u64CD\u4F5C\u5931\u8D25") ? "fail" : exception === t("\u8FDB\u884C\u4E2D") ? "busy" : exception ? "stop" : "";
       detail.hidden = !detail.textContent;
-      const date3 = turn.dataset.dateLabel || t("\u65E5\u671F\u672A\u77E5");
+      if (!turn.open) renderPreview(turn, turnDigest(turn, loaded));
+      clampLongReplies(turn, protectedTurn);
+      const date3 = friendlyDate(turn.dataset.dayKey);
       let dateNode = turn.previousElementSibling;
       if (date3 !== previousDate) {
         if (!dateNode?.matches(".chat-date-label")) {
@@ -2194,6 +2318,7 @@
           turn.before(dateNode);
         }
         setText(dateNode, date3);
+        dateNode.title = turn.dataset.dayKey ? turn.dataset.dayKey + " UTC+8" : "";
       } else if (dateNode?.matches(".chat-date-label")) dateNode.remove();
       previousDate = date3;
     });
@@ -2221,7 +2346,8 @@
       };
       bThread.prepend(nav);
     }
-    setText(nav, all ? t("\u6700\u8FD1\u4E09\u8F6E") : t("\u5C55\u5F00\u5386\u53F2") + " \xB7 " + turns.length);
+    setText(nav, all ? t("\u53EA\u770B\u6700\u8FD1\u4E09\u8F6E") : t("\u5C55\u5F00\u5168\u90E8") + " " + turns.length + " " + t("\u8F6E"));
+    nav.setAttribute("aria-expanded", String(all));
   }
   function appendChatNode(node) {
     const nextScope = currentScope();
@@ -2234,7 +2360,9 @@
       turn = el("details", "chat-turn");
       turn.dataset.groupKey = id || "local-" + ++sequence;
       const summary = el("summary", "chat-turn-title");
-      summary.append(el("span", "chat-turn-label", t("\u5BF9\u8BDD\u8BB0\u5F55")), el("time", "chat-turn-time"), el("span", "chat-turn-meta"));
+      const main = el("span", "chat-turn-main");
+      main.append(el("span", "chat-turn-label", t("\u5BF9\u8BDD\u8BB0\u5F55")), el("span", "chat-turn-preview"));
+      summary.append(main, el("time", "chat-turn-time"), el("span", "chat-turn-meta"));
       turn.append(summary, el("div", "chat-turn-content"));
       bThread.append(turn);
       summary.addEventListener("click", (event) => {
@@ -2252,13 +2380,14 @@
         turn.dataset.hasLabel = "true";
       }
     }
-    if (user || !turn.dataset.dateLabel) {
+    if (user || !turn.dataset.dayKey) {
       const stamp = turnTime(node);
       if (stamp) {
         const time = turn.querySelector(".chat-turn-time");
-        setText(time, stamp);
+        setText(time, stamp.clock);
+        time.title = stamp.title;
         if (node.dataset.sentAt) time.dateTime = node.dataset.sentAt;
-        turn.dataset.dateLabel = node.dataset.sentAt && Number.isFinite(Date.parse(node.dataset.sentAt)) ? eastEight.format(new Date(node.dataset.sentAt)).split(" ")[0] + " UTC+8" : (node.dataset.recordedAt?.slice(0, 10) || t("\u65E5\u671F\u672A\u77E5")) + " \xB7 " + t("\u65E7\u8BB0\u5F55\u65F6\u95F4\uFF08\u65F6\u533A\u672A\u77E5\uFF09");
+        turn.dataset.dayKey = stamp.dayKey;
       }
     }
     scheduleChatTurnsRefresh();
@@ -2283,7 +2412,7 @@
       refreshChatTurns();
     });
   }
-  var storageKey, preferences, records, scope, all, sequence, query, searchOpen, searchToggle, hits, selectedHit, lastNeedle, eastEight, refreshPending;
+  var storageKey, preferences, records, scope, all, sequence, query, searchOpen, searchToggle, hits, selectedHit, lastNeedle, eastEight, clockFormat, dayKeyFormat, TOOL_VERBS, CLAMP_LINES, PREVIEW_LINES, refreshPending, measuredWidth;
   var init_chat_turns = __esm({
     "src/host/chat-turns.js"() {
       init_dom();
@@ -2319,11 +2448,49 @@
         minute: "2-digit",
         hourCycle: "h23"
       });
+      clockFormat = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" });
+      TOOL_VERBS = {
+        read_workspace: "\u8BFB\u4E86\u7B14\u8BB0",
+        read_page: "\u8BFB\u4E86\u7B14\u8BB0",
+        read_note: "\u8BFB\u4E86\u7B14\u8BB0",
+        read_context: "\u8BFB\u4E86\u7B14\u8BB0",
+        search_notes: "\u641C\u4E86\u7B14\u8BB0",
+        search_references: "\u67E5\u4E86\u8D44\u6599",
+        read_reference: "\u67E5\u4E86\u8D44\u6599",
+        web_search: "\u67E5\u4E86\u7F51\u9875",
+        web_extract: "\u8BFB\u4E86\u7F51\u9875",
+        edit_workspace: "\u6539\u4E86\u7B14\u8BB0",
+        save_note: "\u6539\u4E86\u7B14\u8BB0",
+        save_current_page: "\u6539\u4E86\u7B14\u8BB0",
+        move_pages_to_note: "\u79FB\u4E86\u9875\u9762",
+        insert_image: "\u63D2\u4E86\u56FE",
+        insert_audio: "\u63D2\u4E86\u97F3\u9891",
+        update_memory: "\u8BB0\u4E0B\u4E86\u504F\u597D",
+        update_note_agreement: "\u66F4\u65B0\u4E86\u7EA6\u5B9A",
+        run_skill_command: "\u8FD0\u884C\u4E86\u547D\u4EE4",
+        run_command_tool: "\u8FD0\u884C\u4E86\u547D\u4EE4",
+        read_skill: "\u770B\u4E86\u6280\u80FD",
+        list_skills: "\u770B\u4E86\u6280\u80FD",
+        list_command_tools: "\u770B\u4E86\u547D\u4EE4\u5DE5\u5177",
+        read_bookshelf: "\u770B\u4E86\u4E66\u67B6",
+        read_inbox: "\u770B\u4E86\u6536\u4EF6\u7BB1",
+        get_current_time: ""
+      };
+      CLAMP_LINES = 8;
+      PREVIEW_LINES = 4;
       refreshPending = false;
       new MutationObserver((changes) => {
         if (!changes.some((change) => change.target.closest?.(".chat-turn-content"))) return;
         scheduleChatTurnsRefresh();
-      }).observe(bThread, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "data-message-body", "data-chat-kind", "data-chat-ok", "data-attention"] });
+      }).observe(bThread, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "data-message-body", "data-chat-kind", "data-chat-ok", "data-attention", "data-recorded", "data-tool-name"] });
+      measuredWidth = 0;
+      new ResizeObserver((entries2) => {
+        const width = Math.round(entries2[0].contentRect.width);
+        if (width === measuredWidth) return;
+        measuredWidth = width;
+        scheduleChatTurnsRefresh();
+      }).observe(bThread);
       document.addEventListener("alongside:locale", refreshChatTurns);
     }
   });
@@ -24373,7 +24540,7 @@ ${d.content || ""}` };
       }
       if (tc.function?.name === "read_reference" && !args.id && ctx.referenceId)
         args = { ...args, id: ctx.referenceId };
-      const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args));
+      const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args), tc.function.name);
       let result;
       try {
         const runnable = { ...tc, function: { ...tc.function, arguments: JSON.stringify(args) } };
@@ -28503,6 +28670,7 @@ ${d.content || ""}` };
         const ids = append2();
         if (!ids?.length) throw new Error("\u672C\u6B21\u6CA1\u6709\u52A0\u5165\u5185\u5BB9\uFF0C\u8BF7\u91CD\u8BD5");
         added = { uid, ids, pageId: scope2.pageId };
+        message.dataset.recorded = "true";
         clearPendingUserEdit();
         await writeRevision({ origin: "user", summary: "\u6536\u5F55\u52A9\u624B\u56DE\u590D", noteUid: uid, contentMd: noteToMarkdown(), contentDocument: workspaceDocument(), source_message_id: source2?.id });
         saveAll();
@@ -28717,14 +28885,16 @@ ${d.content || ""}` };
     const scroll = followChat;
     return {
       box,
-      line(label2) {
+      line(label2, toolName = "") {
         const row = el("div", "t-line wait", "");
+        if (toolName) row.dataset.toolName = toolName;
         row.appendChild(el("span", "t-mark", "\u2026"));
         row.appendChild(el("span", "t-body", label2));
         box.appendChild(row);
         scroll();
         return { done(ok, summary) {
           row.className = "t-line " + (ok ? "ok" : "err");
+          row.dataset.chatOk = String(ok);
           row.firstChild.textContent = ok ? "\u2713" : "\u2717";
           if (summary) {
             row.dataset.chatSearchText = String(summary);
@@ -30341,9 +30511,9 @@ ${d.content || ""}` };
   var page = document.querySelector(".page");
   function stopHandDrag() {
     if (!handDrag) return;
-    page?.classList.remove("hand-grabbing");
+    handDrag.scroller.classList.remove("hand-grabbing");
     try {
-      page?.releasePointerCapture(handDrag.pointerId);
+      handDrag.scroller.releasePointerCapture(handDrag.pointerId);
     } catch {
     }
     handDrag = null;
@@ -30399,31 +30569,41 @@ ${d.content || ""}` };
     $("#focusBtn").addEventListener("click", () => {
       setFocus2(!focusOn, { save: true, announce: true });
     });
-    const handInteractive = (e) => e.target.closest("button,a,input,textarea,select,summary,dialog,#backlinks");
-    page?.addEventListener("pointerdown", (e) => {
-      if (!(handHeld || e.altKey) || handDrag || e.pointerType === "touch" || e.button !== 0 || handInteractive(e)) return;
-      handDrag = { pointerId: e.pointerId, startY: e.clientY, startTop: page.scrollTop, moved: false };
+    const handInteractive = (e) => e.target.closest("button,a,input,textarea,select,summary,dialog,#backlinks,[role=button]");
+    const surface = page?.closest(".workspace-note-column") || page;
+    const blank = (e) => !handInteractive(e) && !e.target.closest("[contenteditable=true],.bn-block-content,#pageInsights");
+    const scrollHost = () => surface;
+    surface?.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") return;
+      surface.classList.toggle("hand-blank", blank(e));
+    });
+    surface?.addEventListener("pointerleave", () => surface.classList.remove("hand-blank"));
+    surface?.addEventListener("pointerdown", (e) => {
+      if (!(handHeld || e.altKey || blank(e)) || handDrag || e.pointerType === "touch" || e.button !== 0 || handInteractive(e)) return;
+      const scroller = scrollHost();
+      handDrag = { pointerId: e.pointerId, startY: e.clientY, startTop: scroller.scrollTop, scroller, moved: false };
       e.preventDefault();
       try {
-        page.setPointerCapture(e.pointerId);
+        surface.setPointerCapture(e.pointerId);
       } catch {
       }
     });
-    page?.addEventListener("pointermove", (e) => {
+    surface?.addEventListener("pointermove", (e) => {
       if (!handDrag || e.pointerId !== handDrag.pointerId) return;
       const dy2 = e.clientY - handDrag.startY;
       if (!handDrag.moved && Math.abs(dy2) < 4) return;
       handDrag.moved = true;
-      page.classList.add("hand-grabbing");
-      page.scrollTop = handDrag.startTop - dy2;
+      surface.classList.add("hand-grabbing");
+      handDrag.scroller.scrollTop = handDrag.startTop - dy2;
     });
     const endHandDrag = (e) => {
       if (!handDrag || e.pointerId !== handDrag.pointerId) return;
       if (handDrag.moved) e.preventDefault();
       stopHandDrag();
     };
-    page?.addEventListener("pointerup", endHandDrag, { passive: false });
-    page?.addEventListener("pointercancel", endHandDrag);
+    surface?.addEventListener("pointerup", endHandDrag, { passive: false });
+    surface?.addEventListener("pointercancel", endHandDrag);
+    surface?.addEventListener("lostpointercapture", endHandDrag);
     window.addEventListener("blur", () => setHandHeld(false));
     document.addEventListener("keydown", (e) => {
       if (e.key === "Alt" && !e.repeat) setHandHeld(true);
