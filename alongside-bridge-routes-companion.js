@@ -87,7 +87,7 @@ function validatePreferences(patch){
   if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new HttpError(400,'patch 必须是对象');
   for(const [key,value]of Object.entries(patch)){
     let valid=false;
-    if(key==='theme')valid=['auto','paper','sepia','bamboo','night'].includes(value);
+    if(key==='theme')valid=['auto','paper','stone','sepia','bamboo','night'].includes(value);
     if(key==='epubMode')valid=['original','text'].includes(value);
     if(['focus','review','materialsOpen','pageTail'].includes(key))valid=typeof value==='boolean';
     if(key==='fontsize')valid=Number.isFinite(value)&&value>=13&&value<=26;

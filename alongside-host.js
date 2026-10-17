@@ -589,8 +589,7 @@
         "\u5916\u89C2": "Appearance",
         "\u591C\u8BFB": "Night reading",
         "\u6668\u767D\u7EB8\u9875": "Morning paper",
-        "\u6696\u9EC4\u4E66\u9875": "Warm sepia paper",
-        "\u9752\u53F6\u6CB9\u58A8": "Leaf ink",
+        "\u8FDC\u5C71\u9752\u77F3": "Distant stone",
         "\u591C\u8BFB\u6CB9\u58A8": "Night ink",
         "\u6668\u767D\u7EB8\u9875 \xB7 \u6696\u9EC4\u4E66\u9875 \xB7 \u9752\u53F6\u6CB9\u58A8 \xB7 \u591C\u8BFB\u6CB9\u58A8": "Morning paper \xB7 Warm sepia \xB7 Leaf ink \xB7 Night ink",
         "\u597D\u5947\u5FC3\u65FA\u76DB\uFF0C\u7231\u8FFD\u95EE\u548C\u8054\u60F3\uFF1B\u804A\u5230\u6709\u8DA3\u5904\u4F1A\u5174\u594B\uFF0C\u5E2E\u4F60\u628A\u6A21\u7CCA\u60F3\u6CD5\u78B0\u649E\u6210\u5F62\u3002": "Curious, loves follow-up questions and associations; gets excited at the interesting parts and helps collide vague ideas into shape.",
@@ -3298,7 +3297,7 @@
             } catch {
             }
           } else if (key === "theme") {
-            if (["auto", "paper", "sepia", "bamboo", "night"].includes(raw)) patch[key] = raw;
+            if (["auto", "paper", "stone", "sepia", "bamboo", "night"].includes(raw)) patch[key] = raw;
           } else if (["text", "original"].includes(raw)) patch[key] = raw;
         }
         if (Object.keys(patch).length) data = await request({ patch, initialize: true });
@@ -30492,7 +30491,7 @@ ${d.content || ""}` };
   }
 
   // src/host/appearance.js
-  var THEMES = ["auto", "paper", "sepia", "bamboo", "night"];
+  var THEMES = ["auto", "paper", "stone", "sepia", "bamboo", "night"];
   function applyTheme(t2) {
     if (!THEMES.includes(t2)) t2 = "auto";
     if (t2 === "auto") delete document.body.dataset.theme;

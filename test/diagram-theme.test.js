@@ -4,7 +4,7 @@ import { diagramTone, mermaidThemeConfig, mindmapNodePaint } from '../src/bn/dia
 import { mindmapOutlineToFlowchartLR } from '../src/bn/advanced-blocks.js';
 
 test('diagram theme follows explicit choice before system preference', () => {
-  for (const t of ['paper', 'sepia', 'bamboo']) assert.equal(diagramTone(t, true), 'light');
+  for (const t of ['paper', 'stone', 'sepia', 'bamboo']) assert.equal(diagramTone(t, true), 'light');
   assert.equal(diagramTone('night', false), 'dark');
   assert.equal(diagramTone(undefined, true), 'dark');
   assert.equal(diagramTone('auto', false), 'light');

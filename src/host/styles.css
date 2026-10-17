@@ -19,8 +19,8 @@
 }
 /* ---- 主题预设：显式选择时覆盖在 body 层级（优先于系统暗色媒体查询）---- */
 body[data-theme="paper"]{ --bg:#f5f5f4; --paper:#ffffff; --ink:#1c1917; --ink-2:#57534e; --ink-3:#6b655d; --line:#e7e5e4; --accent:#0f766e; --accent-soft:#f0fdfa; --accent-line:#99f6e4; }
-body[data-theme="sepia"]{ --bg:#f4eee1; --paper:#fbf6ea; --ink:#3f342a; --ink-2:#7a6a58; --ink-3:#7d6f5c; --line:#e7dcc6; --accent:#8c6d3f; --accent-soft:#f4ead4; --accent-line:#dcc49b; }
-body[data-theme="bamboo"]{ --bg:#edf3ec; --paper:#fafdfa; --ink:#1e2d23; --ink-2:#536551; --ink-3:#5f7463; --line:#d7e4d5; --accent:#2f7d4f; --accent-soft:#e7f4ea; --accent-line:#a9d2b6; }
+body[data-theme="stone"]{ --bg:#eaece9; --paper:#f5f7f4; --ink:#212826; --ink-2:#56635e; --ink-3:#74827d; --line:#d3dbd6; --accent:#2f5d73; --accent-soft:#e6edf0; --accent-line:#b8ccd5; }
+body[data-theme="sepia"],body[data-theme="bamboo"]{ --bg:#eaece9; --paper:#f5f7f4; --ink:#212826; --ink-2:#56635e; --ink-3:#74827d; --line:#d3dbd6; --accent:#2f5d73; --accent-soft:#e6edf0; --accent-line:#b8ccd5; }
 body[data-theme="night"]{ --bg:#161411; --paper:#201d19; --ink:#e9e3d7; --ink-2:#a99f8e; --ink-3:#8d8375; --line:#363028; --accent:#d3a76b; --accent-soft:#2b241b; --accent-line:#5c4b33; }
 body[data-theme="night"]{ color-scheme:dark; --material-text-bg:#30343a; }
 @media (prefers-color-scheme: dark){
@@ -841,8 +841,9 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 .theme-grid .sw{ width:18px; height:18px; border-radius:50%; border:1px solid rgba(0,0,0,.12); flex:none; }
 .sw.auto{ background: linear-gradient(135deg,#f5f5f4 50%, #242220 50%); }
 .sw.paper{ background:#ffffff; }
-.sw.sepia{ background:#fbf6ea; }
-.sw.bamboo{ background:#fafdfa; }
+.sw.stone{ background:#f5f7f4; border:1px solid #d3dbd6; }
+.sw.sepia{ background:#f5f7f4; }
+.sw.bamboo{ background:#f5f7f4; }
 .sw.night{ background:#201d19; }
 /* 马克笔四色（荧光笔笔触：下半段着色） */
 .editor mark[class^="hl-"]{

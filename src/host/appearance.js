@@ -6,13 +6,12 @@ import { $, showToast } from './dom.js';
 import { beautifyNote } from './formatting.js';
 
 /* ---------- 主题预设 ---------- */
-const THEMES = ["auto","paper","sepia","bamboo","night"];
+const THEMES = ["auto","paper","stone","sepia","bamboo","night"];
 
 function applyTheme(t){
   if(!THEMES.includes(t)) t = "auto";
   if(t === "auto") delete document.body.dataset.theme;
   else document.body.dataset.theme = t;
-
 }
 
 function currentTheme(){

@@ -194,27 +194,28 @@ body[data-theme=paper] {
   --accent-soft:#f0fdfa;
   --accent-line:#99f6e4;
 }
-body[data-theme=sepia] {
-  --bg:#f4eee1;
-  --paper:#fbf6ea;
-  --ink:#3f342a;
-  --ink-2:#7a6a58;
-  --ink-3:#7d6f5c;
-  --line:#e7dcc6;
-  --accent:#8c6d3f;
-  --accent-soft:#f4ead4;
-  --accent-line:#dcc49b;
+body[data-theme=stone] {
+  --bg:#eaece9;
+  --paper:#f5f7f4;
+  --ink:#212826;
+  --ink-2:#56635e;
+  --ink-3:#74827d;
+  --line:#d3dbd6;
+  --accent:#2f5d73;
+  --accent-soft:#e6edf0;
+  --accent-line:#b8ccd5;
 }
+body[data-theme=sepia],
 body[data-theme=bamboo] {
-  --bg:#edf3ec;
-  --paper:#fafdfa;
-  --ink:#1e2d23;
-  --ink-2:#536551;
-  --ink-3:#5f7463;
-  --line:#d7e4d5;
-  --accent:#2f7d4f;
-  --accent-soft:#e7f4ea;
-  --accent-line:#a9d2b6;
+  --bg:#eaece9;
+  --paper:#f5f7f4;
+  --ink:#212826;
+  --ink-2:#56635e;
+  --ink-3:#74827d;
+  --line:#d3dbd6;
+  --accent:#2f5d73;
+  --accent-soft:#e6edf0;
+  --accent-line:#b8ccd5;
 }
 body[data-theme=night] {
   --bg:#161411;
@@ -2426,11 +2427,15 @@ ul.note-list.mm ul {
 .sw.paper {
   background: #ffffff;
 }
+.sw.stone {
+  background: #f5f7f4;
+  border: 1px solid #d3dbd6;
+}
 .sw.sepia {
-  background: #fbf6ea;
+  background: #f5f7f4;
 }
 .sw.bamboo {
-  background: #fafdfa;
+  background: #f5f7f4;
 }
 .sw.night {
   background: #201d19;
@@ -7220,27 +7225,21 @@ body[data-theme=paper] {
   --accent-soft:#e8eff2;
   --accent-line:#adc2cc;
 }
-body[data-theme=sepia] {
-  --bg:#e9d8bf;
-  --paper:#f7ead4;
-  --ink:#3a2d22;
-  --ink-2:#6a5744;
-  --ink-3:#7b6852;
-  --line:#d8c2a3;
-  --accent:#b4482f;
-  --accent-soft:#f0dcc3;
-  --accent-line:#d8ab89;
-}
+body[data-theme=stone],
+body[data-theme=sepia],
 body[data-theme=bamboo] {
-  --bg:#e6e7d6;
-  --paper:#f6f7ea;
-  --ink:#283028;
-  --ink-2:#54604f;
-  --ink-3:#68735d;
-  --line:#d0d5bd;
-  --accent:#5a7350;
-  --accent-soft:#eaf0e0;
-  --accent-line:#b7c8a7;
+  --bg:#eaece9;
+  --paper:#f5f7f4;
+  --ink:#212826;
+  --ink-2:#56635e;
+  --ink-3:#74827d;
+  --line:#d3dbd6;
+  --accent:#2f5d73;
+  --cinnabar:#c8372d;
+  --accent-soft:#e6edf0;
+  --accent-line:#b8ccd5;
+  --riso-indigo:#2f5d73;
+  --riso-shadow:rgba(33,40,38,.05);
 }
 body[data-theme=night] {
   --bg:#17181b;

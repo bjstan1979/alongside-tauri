@@ -27,7 +27,7 @@ export async function loadPreferences(){
         if(['focus','materialsOpen','review'].includes(key))patch[key]=key==='review'?raw!=='0':raw==='1';
         else if(['fontsize','materialsWidth'].includes(key)){const n=Number(raw);if(Number.isFinite(n)&&n>0)patch[key]=key==='fontsize'?Math.max(13,Math.min(26,n)):Math.max(260,Math.min(960,n));}
         else if(key==='bubblePos'){try{const p=JSON.parse(raw);if(p&&typeof p==='object'&&!Array.isArray(p))patch[key]=p;}catch{}}
-        else if(key==='theme'){if(['auto','paper','sepia','bamboo','night'].includes(raw))patch[key]=raw;}
+        else if(key==='theme'){if(['auto','paper','stone','sepia','bamboo','night'].includes(raw))patch[key]=raw;}
         else if(['text','original'].includes(raw))patch[key]=raw;
       }
       if(Object.keys(patch).length)data=await request({patch,initialize:true});
