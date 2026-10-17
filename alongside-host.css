@@ -2809,7 +2809,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
-[contenteditable]:focus-visible,
+[contenteditable]:not(.bn-editor):focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -8136,6 +8136,7 @@ ul.note-list.mm,
   margin-inline: auto;
   padding-inline: 0;
   color: var(--ink);
+  outline: none !important;
 }
 .workspace-shell .b-empty {
   border: 0;
@@ -8577,6 +8578,7 @@ ul.note-list.mm,
 #pmHost .bn-editor {
   max-width: 68ch;
   margin-inline: auto;
+  outline: none !important;
 }
 #pmHost .bn-block-content {
   line-height: 1.86;
@@ -8801,6 +8803,20 @@ ul.note-list.mm,
   margin-top: 28px !important;
   padding-top: 28px !important;
   position: relative !important;
+}
+.ProseMirror,
+.bn-editor,
+.bn-editor:focus,
+.bn-editor:focus-visible,
+.bn-editor.ProseMirror-focused,
+#pmHost .bn-editor,
+#pmHost .bn-editor:focus,
+#pmHost .bn-editor:focus-visible,
+#pmHost [contenteditable]:focus,
+#pmHost [contenteditable]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
 }
 .chat-turn + .chat-turn::before {
   content: "" !important;

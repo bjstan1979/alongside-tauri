@@ -5,7 +5,7 @@
   color: var(--ink);
   font-family: var(--font-serif);
 }
-#pmHost .bn-editor { max-width: 68ch; margin-inline: auto; }
+#pmHost .bn-editor { max-width: 68ch; margin-inline: auto; outline: none !important; }
 #pmHost .bn-block-content { line-height: 1.86; }
 #pmHost .bn-block-content:focus-within { outline: 0; }
 #pmHost .bn-block-content a[href*="reference"],

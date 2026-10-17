@@ -108,7 +108,7 @@
 }
 .workspace-shell #pmHost{max-width:none;min-height:100%;height:auto;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--paper);padding:64px clamp(20px,4%,56px) 48px;box-sizing:border-box}
 .workspace-shell #pmHost::before,.workspace-shell #pmHost::after{display:none}
-.workspace-shell #pmHost .bn-editor.bn-editor{max-width:720px;margin-inline:auto;padding-inline:0;color:var(--ink)}
+.workspace-shell #pmHost .bn-editor.bn-editor{max-width:720px;margin-inline:auto;padding-inline:0;color:var(--ink);outline:none!important}
 .workspace-shell .b-empty{border:0;border-radius:0;background:transparent;padding:18px 0;color:var(--ink);font:18px/1.9 var(--font-agent)}
 .workspace-shell #bThread{background:transparent}
 /* “这篇的约定”入口保留：以一个紧凑内嵌标签贴在输入区上方，仅文字区域可点击，不铺满整行。 */

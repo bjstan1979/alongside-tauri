@@ -156,7 +156,20 @@
   padding-top: 28px !important;
   position: relative !important;
 }
-/* 轮次分隔：居中小短线，与正文内部的通栏长 <hr> 区分 */
+.ProseMirror,
+.bn-editor,
+.bn-editor:focus,
+.bn-editor:focus-visible,
+.bn-editor.ProseMirror-focused,
+#pmHost .bn-editor,
+#pmHost .bn-editor:focus,
+#pmHost .bn-editor:focus-visible,
+#pmHost [contenteditable]:focus,
+#pmHost [contenteditable]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
 .chat-turn + .chat-turn::before {
   content: "" !important;
   display: block !important;

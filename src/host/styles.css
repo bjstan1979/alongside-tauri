@@ -933,7 +933,7 @@ body{ --toolbar-height:112px; }
 .topbar > .icon-btn{ flex-shrink:0; }
 .icon-btn:focus-visible,button:focus-visible,summary:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
 /* 全局焦点兜底:链接/输入类/可编辑区域也必须可见焦点(WCAG 2.4.7) */
-a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[contenteditable]:focus-visible,[tabindex]:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[contenteditable]:not(.bn-editor):focus-visible,[tabindex]:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 .icon-btn:active,.history-btn:active{ transform:translateY(1px); }
 .history-btn{ display:flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:7px; padding:7px 10px; background:var(--paper); color:var(--ink-2); font:12px var(--font); cursor:pointer; white-space:nowrap; }
 .history-btn:hover{ color:var(--accent); border-color:var(--accent); }
