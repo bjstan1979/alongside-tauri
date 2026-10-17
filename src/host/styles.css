@@ -750,6 +750,21 @@ body:has(.workspace-shell) #proposalBar.show {
     max-width: 92vw !important;
   }
 }
+/* 上传资料列表采用清晰的卡片群组包络 */
+.materials-upload-list {
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper) 75%, var(--bg));
+  overflow: hidden;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.materials-upload-list .material-row {
+  padding: 0 12px;
+}
+.materials-upload-list .material-row:last-child {
+  border-bottom: 0;
+}
 .block-review-dialog{
   border: 1px solid var(--line); border-radius: 14px; background: var(--paper);
   color: var(--ink); padding: 18px 20px; max-width: min(560px, 92vw); max-height: 78vh;

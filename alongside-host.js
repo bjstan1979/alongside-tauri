@@ -32711,7 +32711,11 @@ ${d.content || ""}` };
           for (const r of g.rows) group.append(materialRow(r, result));
           box.append(group);
         }
-      } else for (const r of rows) box.append(materialRow(r, result));
+      } else {
+        const container = el("div", "materials-upload-list");
+        for (const r of rows) container.append(materialRow(r, result));
+        box.append(container);
+      }
     }
     if (!box.childElementCount) box.append(el("p", "materials-empty", q ? t("\u6CA1\u6709\u5339\u914D\u7684\u8D44\u6599\u3002") : t("\u628A\u4E66\u3001\u56FE\u7247\u6216\u6458\u5F55\u653E\u5728\u8FD9\u91CC\u3002\u4EFB\u52A1\u5B8C\u6210\u540E\u7684\u6210\u679C\u4E5F\u4F1A\u7559\u5728\u8FD9\u91CC\uFF0C\u4E0D\u4F1A\u76F4\u63A5\u5199\u8FDB\u6B63\u6587\u3002")));
   }

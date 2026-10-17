@@ -23,7 +23,27 @@
 .materials-panel button:disabled{opacity:.55;cursor:wait;}
 .materials-actions>input{flex:1;min-width:0;}
 .materials-panel input,.materials-panel select,.materials-panel textarea{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:8px;font:14px/1.6 var(--font);max-width:100%;}
-.materials-group{font:500 13px var(--font);color:var(--ink-3);margin:24px 0 9px;}
+.materials-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 13px/1.5 var(--font);
+  color: var(--ink-2);
+  margin: 28px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.materials-group:first-child {
+  margin-top: 8px;
+}
+.materials-group::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 13px;
+  background: var(--accent);
+  border-radius: 2px;
+}
 .material-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);}
 .material-group{border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 34%,var(--paper));margin:0 0 10px;overflow:hidden;}
 .material-group>summary{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;list-style:none;font:600 15px/1.5 var(--font);color:var(--ink);}
@@ -46,21 +66,64 @@ body[data-theme=night] .material-row-actions .material-delete:hover{color:#e7ae9
 .materials-empty{font:15px/1.9 var(--font);color:var(--ink-3);margin:28px 0;}
 .materials-help,.task-description,.task-state{font:13px/1.7 var(--font);color:var(--ink-3);overflow-wrap:anywhere;}
 .task-description{color:var(--ink-2);white-space:pre-wrap;max-height:100px;overflow:auto;}
-.task-item{display:block;padding:0;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 34%,var(--paper));overflow:hidden;}
-.task-item>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 14px;cursor:pointer;list-style:none;font:600 16px/1.45 var(--font);color:var(--ink);}
-.task-summary-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-/* 显式收起所有内容，避免子元素 display:flex 等样式泄出关闭的 details。 */
-details.task-item:not([open])>:not(summary){display:none!important;}
-/* 发酵联想复用卡片外观，但不是可折叠任务；正文始终可见。 */
-section.task-item{padding:12px 0;}
-.task-item>summary::after{grid-column:2;grid-row:1 / span 2;align-self:center;}
-.task-item>summary:hover{background:var(--accent-soft);}
-.task-item>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
-.task-item>summary::-webkit-details-marker{display:none}.task-item>summary::after{content:'展开';color:var(--accent);font-size:12px;font-weight:500;white-space:nowrap}.task-item[open]>summary::after{content:'收起'}
-.task-item>summary small{grid-column:1;min-width:0;color:var(--ink-3);font:12px/1.4 var(--font);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.task-item>*:not(summary){margin-left:14px;margin-right:14px}.task-item>.task-actions{padding-bottom:12px;margin-bottom:0;border-top:1px solid var(--line);padding-top:10px;}
-.task-item h3,.task-run-title{font:600 16px/1.6 var(--font);margin:0 0 5px;overflow-wrap:anywhere;}
-.task-history{font:13px/1.7 var(--font);color:var(--ink-3);margin:10px 0;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 36%,var(--paper));}
+/* 任务列表分块与边界强化 */
+#tasksListView .materials-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+#tasksListView .materials-actions > span {
+  font: 600 14px/1.5 var(--font);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#tasksListView .materials-actions > span::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 13px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+/* 陪伴者唤醒设置卡片化 */
+#tasksListView .task-check {
+  margin: 14px 0 6px;
+  font-weight: 500;
+}
+#tasksListView > .materials-help {
+  margin: 0 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink) 12%, var(--line));
+}
+
+.task-item {
+  display: block;
+  padding: 0;
+  margin: 0 0 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper) 70%, var(--bg));
+  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  overflow: hidden;
+}
+.task-item + .task-item {
+  margin-top: 14px;
+}
+.task-history {
+  font: 13px/1.7 var(--font);
+  color: var(--ink-3);
+  margin: 24px 0 12px;
+  padding: 0 12px;
+  border: 1px dashed color-mix(in srgb, var(--ink) 16%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 40%, var(--paper));
+}
 .task-history>summary{padding:9px 2px;cursor:pointer;color:var(--ink-2);}.task-history[open]>summary{border-bottom:1px solid var(--line)}
 .task-history button{display:block;margin:6px 2px;}
 .task-form label:not(.task-check){display:flex;flex-direction:column;gap:6px;margin:14px 0;font:14px var(--font);}

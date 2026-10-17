@@ -124,7 +124,11 @@ function renderMaterials(){
         for(const r of g.rows)group.append(materialRow(r,result));
         box.append(group);
       }
-    }else for(const r of rows)box.append(materialRow(r,result));
+    }else{
+      const container=el('div','materials-upload-list');
+      for(const r of rows)container.append(materialRow(r,result));
+      box.append(container);
+    }
   }
   if(!box.childElementCount)box.append(el('p','materials-empty',q?tr('没有匹配的资料。'):tr('把书、图片或摘录放在这里。任务完成后的成果也会留在这里，不会直接写进正文。')));
 }
