@@ -69,6 +69,7 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
     const calls = [];
     const { out, events } = await run(db, debate, fakeLLM(calls));
     assert.equal(calls.length, 5);
+    assert.ok(calls.every(call => call.model === 'gpt-test'), '每次请求都必须带当前配置模型');
     assert.match(calls[0].messages[1].content, /开庭任务/);
     assert.equal(calls[1].stream, true);
     assert.equal(calls[2].stream, true);

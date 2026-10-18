@@ -175,6 +175,10 @@ async function runDebate({ db, llm, user, debate, searchReferences, emit, signal
   const call = async (seat, prompt, { maxTokens, temperature, stream = false } = {}) => {
     signal?.throwIfAborted();
     const body = {
+      /* Antigravity 分支必须收到当前配置的 model；OpenAI 兼容分支会自行固定
+         到配置模型，但两边共用同一请求体，避免再出现“没有模型/旧模型”分歧。 */
+      ...(model ? { model } : {}),
+      ...(config.reasoning_effort ? { reasoning_effort: config.reasoning_effort } : {}),
       messages: [
         { role: 'system', content: SYSTEM[seat] },
         { role: 'user', content: prompt },
