@@ -34216,6 +34216,7 @@ ${d.content || ""}` };
   var controller = null;
   var currentSelection = null;
   var currentVerdict = null;
+  var currentEvidence = [];
   var currentDebateId = null;
   var panel = null;
   var activeCards = /* @__PURE__ */ new Map();
@@ -34233,6 +34234,7 @@ ${d.content || ""}` };
     </header>
     <p id="debateStatus" class="debate-status" role="status" aria-live="polite">\u51C6\u5907\u5F00\u5EAD\u2026</p>
     <blockquote id="debateQuote" class="debate-quote"></blockquote>
+    <details id="debateEvidence" class="debate-evidence" hidden><summary>\u672C\u573A\u8D44\u6599\u8BC1\u636E</summary><div id="debateEvidenceList"></div></details>
     <div id="debateHistoryView" class="debate-history" hidden></div>
     <div id="debateTurns" class="debate-turns" aria-live="polite"></div>
     <div id="debateVerdict" class="debate-verdict"></div>
@@ -34263,8 +34265,11 @@ ${d.content || ""}` };
     p.hidden = false;
     currentSelection = selection;
     currentVerdict = null;
+    currentEvidence = [];
     currentDebateId = null;
     activeCards.clear();
+    $("#debateEvidence").hidden = true;
+    $("#debateEvidenceList").replaceChildren();
     $("#debateHistoryView").hidden = true;
     $("#debateHistoryBtn").textContent = "\u8BB0\u5F55";
     $("#debateQuote").hidden = false;
@@ -34306,6 +34311,57 @@ ${d.content || ""}` };
     const card = activeCards.get(data.seat) || turnCard(data);
     const body2 = card.querySelector(".debate-turn-body");
     body2.textContent += data.text;
+  }
+  function renderEvidence(evidence) {
+    currentEvidence = Array.isArray(evidence) ? evidence : [];
+    const box = $("#debateEvidence");
+    const list2 = $("#debateEvidenceList");
+    list2.replaceChildren();
+    if (!currentEvidence.length) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.open = false;
+    for (const item of currentEvidence) {
+      const row = document.createElement("p");
+      row.className = "debate-evidence-item";
+      const label2 = document.createElement("b");
+      label2.textContent = `[${item.label || "E?"}]`;
+      const text2 = document.createElement("span");
+      text2.textContent = `\u300A${item.title || item.id || "\u8D44\u6599"}\u300B${item.chapterTitle ? " \xB7 " + item.chapterTitle : ""}`;
+      row.append(label2, text2);
+      if (item.snippet) {
+        const snippet = document.createElement("small");
+        snippet.textContent = item.snippet;
+        row.appendChild(snippet);
+      }
+      list2.appendChild(row);
+    }
+    box.querySelector("summary").textContent = `\u672C\u573A\u8D44\u6599\u8BC1\u636E\uFF08${currentEvidence.length}\uFF09`;
+  }
+  function verdictMarkdown(verdict, evidence = currentEvidence) {
+    const lines = ["# \u7EB8\u8FB9\u601D\u8FA8\u5EAD \xB7 \u5224\u8BCD", ""];
+    if (verdict.crux) lines.push("**\u4E89\u70B9**\uFF1A" + verdict.crux, "");
+    if (verdict.crux_answer) lines.push("**\u88C1\u51B3**\uFF1A" + verdict.crux_answer, "");
+    lines.push("## \u8BC4\u5206", "", "| \u5E2D\u4F4D | \u8BC1\u636E | \u903B\u8F91 | \u8FB9\u754C |", "| --- | ---: | ---: | ---: |");
+    const groups2 = verdict.scores?.pro || verdict.scores?.con ? [["\u6B63\u65B9", verdict.scores.pro], ["\u53CD\u65B9", verdict.scores.con]] : [["\u6574\u4F53", verdict.scores?.overall || verdict.scores]];
+    for (const [label2, scores] of groups2) {
+      lines.push(`| ${label2} | ${scores?.evidence ?? "\u2014"} | ${scores?.logic ?? "\u2014"} | ${scores?.resilience ?? "\u2014"} |`);
+    }
+    lines.push("");
+    for (const [key, label2] of [["strongest_pro", "\u6B63\u65B9\u6700\u5F3A\u5904"], ["strongest_con", "\u53CD\u65B9\u6700\u5F3A\u5904"], ["unresolved", "\u5C1A\u672A\u89E3\u51B3"]]) {
+      if (verdict[key]) lines.push(`## ${label2}`, "", verdict[key], "");
+    }
+    for (const [key, label2] of [["stable_revision", "\u7A33\u5065\u6539\u5199"], ["sharp_revision", "\u950B\u5229\u6539\u5199"]]) {
+      if (verdict[key]) lines.push(`## ${label2}`, "", verdict[key], "");
+    }
+    if (evidence.length) {
+      lines.push("## \u5F15\u7528\u8D44\u6599", "");
+      for (const item of evidence) lines.push(`- [${item.label || "E?"}] \u300A${item.title || item.id || "\u8D44\u6599"}\u300B${item.chapterTitle ? " \xB7 " + item.chapterTitle : ""}`);
+      lines.push("");
+    }
+    return lines.join("\n");
   }
   function renderVerdict(verdict) {
     currentVerdict = verdict;
@@ -34381,7 +34437,7 @@ ${d.content || ""}` };
     copy.textContent = "\u590D\u5236\u5224\u8BCD";
     copy.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(JSON.stringify(verdict, null, 2));
+        await navigator.clipboard.writeText(verdictMarkdown(verdict, currentEvidence));
         showToast("\u5224\u8BCD\u5DF2\u590D\u5236");
       } catch {
         showToast("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u62E9\u6587\u672C\u3002");
@@ -34470,6 +34526,7 @@ ${d.content || ""}` };
   function closeHistoryView() {
     $("#debateHistoryView").hidden = true;
     $("#debateHistoryBtn").textContent = "\u8BB0\u5F55";
+    $("#debateEvidence").hidden = !currentEvidence.length;
     $("#debateQuote").hidden = false;
     $("#debateTurns").hidden = false;
     $("#debateVerdict").hidden = false;
@@ -34502,6 +34559,7 @@ ${d.content || ""}` };
     p.hidden = false;
     $("#debateHistoryBtn").textContent = "\u5173\u95ED";
     $("#debateHistoryView").hidden = false;
+    $("#debateEvidence").hidden = true;
     $("#debateQuote").hidden = true;
     $("#debateTurns").hidden = true;
     $("#debateVerdict").hidden = true;
@@ -34532,6 +34590,7 @@ ${d.content || ""}` };
       pageId: debate.page_id
     };
     currentVerdict = debate.verdict || null;
+    renderEvidence(debate.evidence || []);
     $("#debateHistoryView").hidden = true;
     $("#debateHistoryBtn").textContent = "\u8BB0\u5F55";
     $("#debateQuote").hidden = false;
@@ -34605,6 +34664,7 @@ ${d.content || ""}` };
   function handleEvent(event, data) {
     if (event === "meta") {
       currentDebateId = data.debate_id || currentDebateId;
+      renderEvidence(data.evidence || []);
       const sources = Array.isArray(data.sources) && data.sources.length ? " \xB7 \u5DF2\u8BFB\uFF1A" + data.sources.join("\u3001") : "";
       $("#debateMeta").textContent = `\u6A21\u578B ${data.model || "\u5F53\u524D\u914D\u7F6E"} \xB7 ${data.rounds || 1} \u8F6E \xB7 \u7EA6 ${data.context_chars || 0} \u5B57\u4E0A\u4E0B\u6587${sources}`;
       return;

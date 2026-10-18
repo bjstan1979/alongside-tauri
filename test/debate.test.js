@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const { ensureSchema } = require('../alongside-db-schema.js');
-const { installDebate, runDebate, normalizeVerdict, collectBlockIds, faithfulCrux, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
+const { installDebate, runDebate, normalizeVerdict, collectBlockIds, faithfulCrux, normalizeSeatCitations, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
 
 const PAGE = '这是需要思辨的原句：远程办公一定提高效率。\n\n补充上下文：团队分布在三个时区。';
 
@@ -86,6 +86,9 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
     assert.match(calls[0].messages[1].content, /【同书架笔记检索/);
     assert.match(calls[0].messages[1].content, /【网络搜索/);
     assert.match(calls[0].messages[1].content, /远程办公研究/);
+    const meta = events.find(e => e.event === 'meta');
+    assert.equal(meta.data.evidence[0].label, 'E1');
+    assert.equal(meta.data.evidence[0].id, 'ref-1');
     assert.equal(calls[1].stream, true);
     assert.equal(calls[2].stream, true);
     assert.match(calls[3].messages[1].content, /控场任务/);
@@ -132,6 +135,7 @@ test('历史记录：列表、详情与应用标记都按用户/笔记返回完�
     assert.equal(detail.body.debate.id, 'd1');
     assert.equal(detail.body.turns.length, 5);
     assert.equal(detail.body.debate.verdict.crux_answer.includes('有条件成立'), true);
+    assert.equal(detail.body.debate.evidence[0].label, 'E1');
     await routes.get('POST /api/debates/applied')(ctx({ req: {} }));
     assert.equal(responses.pop().status, 200);
     assert.equal(db.prepare('SELECT applied_kind,proposal_id FROM note_debates WHERE id=?').get('d1').applied_kind, 'sharp_revision');
@@ -188,6 +192,11 @@ test('三轮：11 次调用，轮次与终局仍按顺序落库', async () => {
     assert.match(calls[9].messages[1].content, /不要向任何一方提问/);
     assert.doesNotMatch(calls[9].messages[1].content, /给下一轮/);
   } finally { db.close(); }
+});
+
+test('席位内联引用只保留真实存在的证据编号，未知编号显式标出', () => {
+  assert.equal(normalizeSeatCitations('先看 [E1]，再看 [E3]。', [{ id: 'a' }, { id: 'b' }]), '先看 [E1]，再看 [未匹配证据]。');
+  assert.equal(normalizeSeatCitations('没有证据编号。', []), '没有证据编号。');
 });
 
 test('开庭兜底：反方理论框架被写进争点时，退回原句的等价问句', () => {

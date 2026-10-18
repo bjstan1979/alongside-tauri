@@ -206,6 +206,16 @@ function evidencePrompt(evidence) {
   return evidence.map((e, i) => `[E${i + 1}] id=${e.id} 《${e.title || '资料'}》${e.chapterTitle ? ' · ' + e.chapterTitle : ''}\n${cap(e.text, 700)}`).join('\n\n');
 }
 
+/* 模型可能引用不存在的证据编号（例如只有 E1 却写 E3）。保留合法编号，
+   把不存在的编号显式标出来，避免读者以为那是真的资料。 */
+function normalizeSeatCitations(text, evidence) {
+  const max = evidence.length;
+  return String(text || '').replace(/\[E(\d+)\]/gi, (match, digits) => {
+    const n = Number(digits);
+    return n >= 1 && n <= max ? match : '[未匹配证据]';
+  });
+}
+
 function casePrompt({ noteTitle, pageTitle, pageId, selection, excerpt, persona, evidence, notebook, relatedNotes, history, catalog, web }) {
   const otherPages = (notebook?.pages || []).filter(p => p.page_id !== pageId).slice(0, 4)
     .map(p => `【${p.title || p.page_id}】${cap(p.content_md, 700)}`).join('\n');
@@ -352,6 +362,9 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
   };
   const caseText = casePrompt(context);
   const contextChars = caseText.length + evidence.reduce((n, e) => n + e.text.length, 0);
+  const evidenceMeta = evidence.map((e, i) => ({
+    label: 'E' + (i + 1), id: e.id, title: e.title || '', chapterTitle: e.chapterTitle || '', snippet: cap(e.text, 240),
+  }));
   const sources = [
     '当前页',
     notebook.pages.length > 1 ? '同笔记其他页' : '',
@@ -419,8 +432,8 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
   };
 
   try {
-    update({ status: 'framing', model });
-    await emit('meta', { debate_id: debate.id, seats: SEATS, rounds: debate.rounds, model, context_chars: contextChars, sources });
+    update({ status: 'framing', model, evidence_json: JSON.stringify(evidenceMeta) });
+    await emit('meta', { debate_id: debate.id, seats: SEATS, rounds: debate.rounds, model, context_chars: contextChars, sources, evidence: evidenceMeta });
     await emit('seat_start', { seat: 'judge', round: 0, phase: 'framing' });
     const framing = await call('judge', `${caseText}\n\n【开庭任务】你只做等价改写，不做解释，不引入新概念。把原句变成一个双方必须回答的“是否”问题。
 规则：
@@ -437,13 +450,13 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
       const prior = transcript.length ? `\n\n【已有交锋】\n${cap(transcript.join('\n'), 5000)}` : '';
       await emit('seat_start', { seat: 'pro', round, phase: 'argument' });
       const proText = await call('pro', `${caseText}\n\n【争点】${crux}${prior}\n\n【第${round}轮任务】正方立论：补全前提、机制或证据，正面回应反方上一轮的质疑。只输出正文，180字以内。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('pro'), stream: true });
-      const pro = cap(proText, 180);
+      const pro = cap(normalizeSeatCitations(proText, evidence), 180);
       if (!pro) fail(502, '正方没有生成有效发言。');
       await record('pro', round, 'argument', pro);
 
       await emit('seat_start', { seat: 'con', round, phase: 'argument' });
       const conText = await call('con', `${caseText}\n\n【争点】${crux}\n\n【正方刚才的发言】${pro}\n\n【第${round}轮任务】反方质询：指出一个脆弱假设、一个具体反例或边界失效条件，并回应正方论证。只输出正文，180字以内。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('con'), stream: true });
-      const con = cap(conText, 180);
+      const con = cap(normalizeSeatCitations(conText, evidence), 180);
       if (!con) fail(502, '反方没有生成有效发言。');
       await record('con', round, 'argument', con);
 
@@ -452,7 +465,7 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
       const mid = await call('judge', `${caseText}\n\n【争点】${crux}\n\n【本轮发言】\n正方：${pro}\n反方：${con}\n\n【控场任务】只输出不超过60字：${last
         ? '做收束，不再提问：用陈述句指出哪一方回避了原句的核心，并说明终局将裁断的剩余分歧。不要向任何一方提问，不要出现“下一轮/追问/必须回答”，不要总结双方。'
         : '点名哪一方回避了争点，并给下一轮一个必须正面回答的追问。不要总结双方。'}`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('judge') });
-      await record('judge', round, 'mid', cap(mid, 60));
+      await record('judge', round, 'mid', cap(normalizeSeatCitations(mid, evidence), 60));
     }
 
     update({ status: 'verdict' });
@@ -578,6 +591,7 @@ function installDebate({ db, route, readBody, json, llm, searchReferences, webSe
     let verdict = null;
     if (row.verdict_json) { try { verdict = JSON.parse(row.verdict_json); } catch { verdict = null; } }
     let selectionIds = []; try { selectionIds = JSON.parse(row.selection_ids_json || '[]'); } catch {}
+    let evidence = []; try { evidence = JSON.parse(row.evidence_json || '[]'); } catch {}
     const turns = db.prepare('SELECT seq,round,seat,phase,content,meta_json,created_at FROM note_debate_turns WHERE user=? AND debate_id=? ORDER BY seq').all(USER, id)
       .map(turn => { let meta = {}; try { meta = JSON.parse(turn.meta_json || '{}'); } catch {} return { ...turn, meta }; });
     return json(res, 200, {
@@ -586,7 +600,7 @@ function installDebate({ db, route, readBody, json, llm, searchReferences, webSe
         selection_text: row.selection_text, selection_ids: selectionIds,
         page_version: row.page_version, page_hash: row.page_hash,
         crux: row.crux, status: row.status, rounds: row.rounds, model: row.model,
-        verdict, error: row.error, created_at: row.created_at, updated_at: row.updated_at,
+        evidence, verdict, error: row.error, created_at: row.created_at, updated_at: row.updated_at,
         applied_kind: row.applied_kind, proposal_id: row.proposal_id, applied_at: row.applied_at,
       },
       turns,
@@ -627,4 +641,4 @@ function installDebate({ db, route, readBody, json, llm, searchReferences, webSe
   return { active };
 }
 
-module.exports = { installDebate, runDebate, normalizeVerdict, parseJson, loadPage, collectBlockIds, notebookContext, chatHistory, referenceCatalog, faithfulCrux, SEATS, MAX_OUTPUT_TOKENS };
+module.exports = { installDebate, runDebate, normalizeVerdict, parseJson, loadPage, collectBlockIds, notebookContext, chatHistory, referenceCatalog, faithfulCrux, normalizeSeatCitations, SEATS, MAX_OUTPUT_TOKENS };

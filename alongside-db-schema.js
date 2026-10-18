@@ -367,6 +367,7 @@ const COLUMNS = {
       ['applied_kind', "TEXT NOT NULL DEFAULT ''"],
       ['proposal_id', "TEXT NOT NULL DEFAULT ''"],
       ['applied_at', 'INTEGER'],
+      ['evidence_json', "TEXT NOT NULL DEFAULT '[]'"],
     ],
   },
   embed: {

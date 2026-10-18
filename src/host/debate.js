@@ -12,6 +12,7 @@ const PHASE_LABEL = { framing: '开庭', argument: '交锋', mid: '中场', verd
 let controller = null;
 let currentSelection = null;
 let currentVerdict = null;
+let currentEvidence = [];
 let currentDebateId = null;
 let panel = null;
 const activeCards = new Map();
@@ -30,6 +31,7 @@ function ensurePanel() {
     </header>
     <p id="debateStatus" class="debate-status" role="status" aria-live="polite">准备开庭…</p>
     <blockquote id="debateQuote" class="debate-quote"></blockquote>
+    <details id="debateEvidence" class="debate-evidence" hidden><summary>本场资料证据</summary><div id="debateEvidenceList"></div></details>
     <div id="debateHistoryView" class="debate-history" hidden></div>
     <div id="debateTurns" class="debate-turns" aria-live="polite"></div>
     <div id="debateVerdict" class="debate-verdict"></div>
@@ -60,8 +62,11 @@ function resetPanel(selection) {
   p.hidden = false;
   currentSelection = selection;
   currentVerdict = null;
+  currentEvidence = [];
   currentDebateId = null;
   activeCards.clear();
+  $('#debateEvidence').hidden = true;
+  $('#debateEvidenceList').replaceChildren();
   $('#debateHistoryView').hidden = true;
   $('#debateHistoryBtn').textContent = '记录';
   $('#debateQuote').hidden = false;
@@ -105,6 +110,61 @@ function appendDelta(data) {
   const card = activeCards.get(data.seat) || turnCard(data);
   const body = card.querySelector('.debate-turn-body');
   body.textContent += data.text;
+}
+
+function renderEvidence(evidence) {
+  currentEvidence = Array.isArray(evidence) ? evidence : [];
+  const box = $('#debateEvidence');
+  const list = $('#debateEvidenceList');
+  list.replaceChildren();
+  if (!currentEvidence.length) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.open = false;
+  for (const item of currentEvidence) {
+    const row = document.createElement('p');
+    row.className = 'debate-evidence-item';
+    const label = document.createElement('b');
+    label.textContent = `[${item.label || 'E?'}]`;
+    const text = document.createElement('span');
+    text.textContent = `《${item.title || item.id || '资料'}》${item.chapterTitle ? ' · ' + item.chapterTitle : ''}`;
+    row.append(label, text);
+    if (item.snippet) {
+      const snippet = document.createElement('small');
+      snippet.textContent = item.snippet;
+      row.appendChild(snippet);
+    }
+    list.appendChild(row);
+  }
+  box.querySelector('summary').textContent = `本场资料证据（${currentEvidence.length}）`;
+}
+
+function verdictMarkdown(verdict, evidence = currentEvidence) {
+  const lines = ['# 纸边思辨庭 · 判词', ''];
+  if (verdict.crux) lines.push('**争点**：' + verdict.crux, '');
+  if (verdict.crux_answer) lines.push('**裁决**：' + verdict.crux_answer, '');
+  lines.push('## 评分', '', '| 席位 | 证据 | 逻辑 | 边界 |', '| --- | ---: | ---: | ---: |');
+  const groups = verdict.scores?.pro || verdict.scores?.con
+    ? [['正方', verdict.scores.pro], ['反方', verdict.scores.con]]
+    : [['整体', verdict.scores?.overall || verdict.scores]];
+  for (const [label, scores] of groups) {
+    lines.push(`| ${label} | ${scores?.evidence ?? '—'} | ${scores?.logic ?? '—'} | ${scores?.resilience ?? '—'} |`);
+  }
+  lines.push('');
+  for (const [key, label] of [['strongest_pro', '正方最强处'], ['strongest_con', '反方最强处'], ['unresolved', '尚未解决']]) {
+    if (verdict[key]) lines.push(`## ${label}`, '', verdict[key], '');
+  }
+  for (const [key, label] of [['stable_revision', '稳健改写'], ['sharp_revision', '锋利改写']]) {
+    if (verdict[key]) lines.push(`## ${label}`, '', verdict[key], '');
+  }
+  if (evidence.length) {
+    lines.push('## 引用资料', '');
+    for (const item of evidence) lines.push(`- [${item.label || 'E?'}] 《${item.title || item.id || '资料'}》${item.chapterTitle ? ' · ' + item.chapterTitle : ''}`);
+    lines.push('');
+  }
+  return lines.join('\n');
 }
 
 function renderVerdict(verdict) {
@@ -183,7 +243,7 @@ function renderVerdict(verdict) {
   copy.textContent = '复制判词';
   copy.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(verdict, null, 2));
+      await navigator.clipboard.writeText(verdictMarkdown(verdict, currentEvidence));
       showToast('判词已复制');
     } catch { showToast('复制失败，请手动选择文本。'); }
   });
@@ -270,6 +330,7 @@ function renderHistoryList(debates) {
 function closeHistoryView() {
   $('#debateHistoryView').hidden = true;
   $('#debateHistoryBtn').textContent = '记录';
+  $('#debateEvidence').hidden = !currentEvidence.length;
   $('#debateQuote').hidden = false;
   $('#debateTurns').hidden = false;
   $('#debateVerdict').hidden = false;
@@ -301,6 +362,7 @@ async function openHistory() {
   p.hidden = false;
   $('#debateHistoryBtn').textContent = '关闭';
   $('#debateHistoryView').hidden = false;
+  $('#debateEvidence').hidden = true;
   $('#debateQuote').hidden = true;
   $('#debateTurns').hidden = true;
   $('#debateVerdict').hidden = true;
@@ -329,6 +391,7 @@ async function loadSavedDebate(id) {
     pageId: debate.page_id,
   };
   currentVerdict = debate.verdict || null;
+  renderEvidence(debate.evidence || []);
   $('#debateHistoryView').hidden = true;
   $('#debateHistoryBtn').textContent = '记录';
   $('#debateQuote').hidden = false;
@@ -401,6 +464,7 @@ async function applyRevision(kind) {
 function handleEvent(event, data) {
   if (event === 'meta') {
     currentDebateId = data.debate_id || currentDebateId;
+    renderEvidence(data.evidence || []);
     const sources = Array.isArray(data.sources) && data.sources.length ? ' · 已读：' + data.sources.join('、') : '';
     $('#debateMeta').textContent = `模型 ${data.model || '当前配置'} · ${data.rounds || 1} 轮 · 约 ${data.context_chars || 0} 字上下文${sources}`;
     return;
