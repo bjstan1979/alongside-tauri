@@ -592,6 +592,26 @@ function installDebate({ db, route, readBody, json, llm, searchReferences, webSe
       turns,
     });
   });
+  route('POST', '/api/debates/delete', async ({ req, res, USER }) => {
+    const body = await readBody(req, 4096, { json: true });
+    if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, '请求体必须是对象。');
+    const id = String(body.id || '').slice(0, 100);
+    if (!id) fail(400, '需要辩论 id。');
+    const row = db.prepare('SELECT status FROM note_debates WHERE user=? AND id=?').get(USER, id);
+    if (!row) fail(404, '辩论记录不存在。');
+    if (row.status === 'running') fail(409, '这场思辨还在进行，先停止后再删除。');
+    db.exec('BEGIN');
+    try {
+      db.prepare('DELETE FROM note_debate_turns WHERE user=? AND debate_id=?').run(USER, id);
+      const deleted = db.prepare('DELETE FROM note_debates WHERE user=? AND id=?').run(USER, id);
+      if (!deleted.changes) fail(404, '辩论记录不存在。');
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return json(res, 200, { ok: true });
+  });
   route('POST', '/api/debates/applied', async ({ req, res, USER }) => {
     const body = await readBody(req, 4096, { json: true });
     if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, '请求体必须是对象。');

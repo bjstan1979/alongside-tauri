@@ -136,6 +136,10 @@ test('历史记录：列表、详情与应用标记都按用户/笔记返回完�
     assert.equal(responses.pop().status, 200);
     assert.equal(db.prepare('SELECT applied_kind,proposal_id FROM note_debates WHERE id=?').get('d1').applied_kind, 'sharp_revision');
     assert.equal(db.prepare('SELECT proposal_id FROM note_debates WHERE id=?').get('d1').proposal_id, 'p1');
+    await routes.get('POST /api/debates/delete')(ctx({ req: {} }));
+    assert.equal(responses.pop().status, 200);
+    assert.equal(db.prepare('SELECT count(*) n FROM note_debates').get().n, 0);
+    assert.equal(db.prepare('SELECT count(*) n FROM note_debate_turns').get().n, 0);
   } finally { db.close(); }
 });
 

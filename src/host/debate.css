@@ -58,8 +58,12 @@
 .debate-history{flex:1;min-height:0;overflow:auto;padding:10px 20px;display:grid;gap:8px;align-content:start}
 .debate-history[hidden]{display:none}
 .debate-history-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;font-size:13px;color:var(--ink-2)}
-.debate-history-item{display:grid;gap:4px;text-align:left;border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:10px 12px;color:var(--ink);font:inherit;cursor:pointer}
+.debate-history-item{display:flex;align-items:stretch;gap:6px;border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:8px 8px 8px 12px;color:var(--ink);font:inherit}
 .debate-history-item:hover{border-color:var(--accent-line);background:var(--paper-2)}
+.debate-history-open{flex:1;min-width:0;display:grid;gap:4px;text-align:left;border:0;background:transparent;color:inherit;font:inherit;padding:0;cursor:pointer}
+.debate-history-delete{align-self:center;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink-3);font:inherit;font-size:12px;padding:6px 8px;cursor:pointer;white-space:nowrap}
+.debate-history-delete:hover{color:var(--warn);border-color:var(--line);background:var(--paper)}
+.debate-history-delete[data-armed="1"]{color:var(--warn);border-color:var(--warn);background:var(--paper)}
 .debate-history-meta{font-size:11px;color:var(--ink-3)}
 .debate-history-text{font:14px/1.6 var(--font-agent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .debate-history-empty{margin:0;color:var(--ink-3);font-size:13px}

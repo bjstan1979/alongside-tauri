@@ -34231,7 +34231,8 @@ ${d.content || ""}` };
       panel.hidden = true;
     });
     $("#debateHistoryBtn").addEventListener("click", () => {
-      openHistory().catch((e) => setStatus(e.message || "\u8BFB\u53D6\u8BB0\u5F55\u5931\u8D25", "error"));
+      if (!$("#debateHistoryView").hidden) closeHistoryView();
+      else openHistory().catch((e) => setStatus(e.message || "\u8BFB\u53D6\u8BB0\u5F55\u5931\u8D25", "error"));
     });
     $("#debateStop").addEventListener("click", () => {
       if (!controller) return;
@@ -34254,6 +34255,7 @@ ${d.content || ""}` };
     currentDebateId = null;
     activeCards.clear();
     $("#debateHistoryView").hidden = true;
+    $("#debateHistoryBtn").textContent = "\u8BB0\u5F55";
     $("#debateQuote").hidden = false;
     $("#debateTurns").hidden = false;
     $("#debateVerdict").hidden = false;
@@ -34391,19 +34393,7 @@ ${d.content || ""}` };
     head.className = "debate-history-head";
     const title = document.createElement("b");
     title.textContent = "\u8FD9\u7BC7\u7B14\u8BB0\u7684\u601D\u8FA8\u8BB0\u5F55";
-    const back = document.createElement("button");
-    back.type = "button";
-    back.className = "debate-link";
-    back.textContent = "\u8FD4\u56DE";
-    back.addEventListener("click", () => {
-      box.hidden = true;
-      $("#debateQuote").hidden = false;
-      $("#debateTurns").hidden = false;
-      $("#debateVerdict").hidden = false;
-      $("#debateStop").hidden = !controller;
-      if (!controller && !currentDebateId) panel.hidden = true;
-    });
-    head.append(title, back);
+    head.append(title);
     box.appendChild(head);
     if (!debates.length) {
       const empty = document.createElement("p");
@@ -34413,9 +34403,11 @@ ${d.content || ""}` };
       return;
     }
     for (const row of debates) {
+      const item = document.createElement("div");
+      item.className = "debate-history-item";
       const button3 = document.createElement("button");
       button3.type = "button";
-      button3.className = "debate-history-item";
+      button3.className = "debate-history-open";
       const meta = document.createElement("span");
       meta.className = "debate-history-meta";
       const status2 = row.status === "completed" ? "\u5DF2\u5B8C\u6210" : row.status === "interrupted" ? "\u5DF2\u4E2D\u65AD" : row.status === "failed" ? "\u5931\u8D25" : "\u8FDB\u884C\u4E2D";
@@ -34425,7 +34417,69 @@ ${d.content || ""}` };
       text2.textContent = row.selection_text || row.crux || "\uFF08\u672A\u8BB0\u5F55\u539F\u53E5\uFF09";
       button3.append(meta, text2);
       button3.addEventListener("click", () => loadSavedDebate(row.id).catch((e) => setStatus(e.message || "\u8BFB\u53D6\u8BB0\u5F55\u5931\u8D25", "error")));
-      box.appendChild(button3);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "debate-history-delete";
+      remove.textContent = "\u5220\u9664";
+      remove.title = "\u5220\u9664\u8FD9\u6761\u601D\u8FA8\u8BB0\u5F55";
+      let armed = false;
+      let timer2 = null;
+      remove.addEventListener("click", async () => {
+        if (!armed) {
+          armed = true;
+          remove.dataset.armed = "1";
+          remove.textContent = "\u786E\u8BA4\u5220\u9664";
+          remove.title = "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664";
+          timer2 = setTimeout(() => {
+            armed = false;
+            remove.dataset.armed = "0";
+            remove.textContent = "\u5220\u9664";
+            remove.title = "\u5220\u9664\u8FD9\u6761\u601D\u8FA8\u8BB0\u5F55";
+          }, 3e3);
+          return;
+        }
+        clearTimeout(timer2);
+        remove.disabled = true;
+        try {
+          await deleteDebate(row.id);
+          item.remove();
+          if (!box.querySelector(".debate-history-item")) await openHistory();
+        } catch (error2) {
+          remove.disabled = false;
+          armed = false;
+          remove.dataset.armed = "0";
+          remove.textContent = "\u5220\u9664";
+          setStatus(error2.message || "\u5220\u9664\u5931\u8D25", "error");
+        }
+      });
+      item.append(button3, remove);
+      box.appendChild(item);
+    }
+  }
+  function closeHistoryView() {
+    $("#debateHistoryView").hidden = true;
+    $("#debateHistoryBtn").textContent = "\u8BB0\u5F55";
+    $("#debateQuote").hidden = false;
+    $("#debateTurns").hidden = false;
+    $("#debateVerdict").hidden = false;
+    $("#debateStop").hidden = !controller;
+    if (!controller && !currentDebateId) panel.hidden = true;
+  }
+  async function deleteDebate(id) {
+    const response = await apiFetch("/api/debates/delete", {
+      method: "POST",
+      body: JSON.stringify({ id }),
+      timeoutMs: 1e4
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "\u5220\u9664\u8BB0\u5F55\u5931\u8D25");
+    if (currentDebateId === id) {
+      currentDebateId = null;
+      currentVerdict = null;
+      currentSelection = null;
+      $("#debateTurns").replaceChildren();
+      $("#debateVerdict").replaceChildren();
+      $("#debateQuote").textContent = "";
     }
   }
   async function openHistory() {
@@ -34435,6 +34489,7 @@ ${d.content || ""}` };
     }
     const p = ensurePanel();
     p.hidden = false;
+    $("#debateHistoryBtn").textContent = "\u5173\u95ED";
     $("#debateHistoryView").hidden = false;
     $("#debateQuote").hidden = true;
     $("#debateTurns").hidden = true;
@@ -34467,6 +34522,7 @@ ${d.content || ""}` };
     };
     currentVerdict = debate.verdict || null;
     $("#debateHistoryView").hidden = true;
+    $("#debateHistoryBtn").textContent = "\u8BB0\u5F55";
     $("#debateQuote").hidden = false;
     $("#debateTurns").hidden = false;
     $("#debateVerdict").hidden = false;

@@ -36,7 +36,10 @@ function ensurePanel() {
     <footer class="debate-foot"><span id="debateMeta"></span><button type="button" id="debateStop">停止</button></footer>`;
   document.body.appendChild(panel);
   $('#debateClose').addEventListener('click', () => { panel.hidden = true; });
-  $('#debateHistoryBtn').addEventListener('click', () => { openHistory().catch(e => setStatus(e.message || '读取记录失败', 'error')); });
+  $('#debateHistoryBtn').addEventListener('click', () => {
+    if (!$('#debateHistoryView').hidden) closeHistoryView();
+    else openHistory().catch(e => setStatus(e.message || '读取记录失败', 'error'));
+  });
   $('#debateStop').addEventListener('click', () => {
     if (!controller) return;
     controller.abort(new Error('用户停止思辨'));
@@ -60,6 +63,7 @@ function resetPanel(selection) {
   currentDebateId = null;
   activeCards.clear();
   $('#debateHistoryView').hidden = true;
+  $('#debateHistoryBtn').textContent = '记录';
   $('#debateQuote').hidden = false;
   $('#debateTurns').hidden = false;
   $('#debateVerdict').hidden = false;
@@ -199,19 +203,7 @@ function renderHistoryList(debates) {
   head.className = 'debate-history-head';
   const title = document.createElement('b');
   title.textContent = '这篇笔记的思辨记录';
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.className = 'debate-link';
-  back.textContent = '返回';
-  back.addEventListener('click', () => {
-    box.hidden = true;
-    $('#debateQuote').hidden = false;
-    $('#debateTurns').hidden = false;
-    $('#debateVerdict').hidden = false;
-    $('#debateStop').hidden = !controller;
-    if (!controller && !currentDebateId) panel.hidden = true;
-  });
-  head.append(title, back);
+  head.append(title);
   box.appendChild(head);
   if (!debates.length) {
     const empty = document.createElement('p');
@@ -221,9 +213,11 @@ function renderHistoryList(debates) {
     return;
   }
   for (const row of debates) {
+    const item = document.createElement('div');
+    item.className = 'debate-history-item';
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'debate-history-item';
+    button.className = 'debate-history-open';
     const meta = document.createElement('span');
     meta.className = 'debate-history-meta';
     const status = row.status === 'completed' ? '已完成' : row.status === 'interrupted' ? '已中断' : row.status === 'failed' ? '失败' : '进行中';
@@ -233,7 +227,71 @@ function renderHistoryList(debates) {
     text.textContent = row.selection_text || row.crux || '（未记录原句）';
     button.append(meta, text);
     button.addEventListener('click', () => loadSavedDebate(row.id).catch(e => setStatus(e.message || '读取记录失败', 'error')));
-    box.appendChild(button);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'debate-history-delete';
+    remove.textContent = '删除';
+    remove.title = '删除这条思辨记录';
+    let armed = false;
+    let timer = null;
+    remove.addEventListener('click', async () => {
+      if (!armed) {
+        armed = true;
+        remove.dataset.armed = '1';
+        remove.textContent = '确认删除';
+        remove.title = '再次点击确认删除';
+        timer = setTimeout(() => {
+          armed = false;
+          remove.dataset.armed = '0';
+          remove.textContent = '删除';
+          remove.title = '删除这条思辨记录';
+        }, 3000);
+        return;
+      }
+      clearTimeout(timer);
+      remove.disabled = true;
+      try {
+        await deleteDebate(row.id);
+        item.remove();
+        if (!box.querySelector('.debate-history-item')) await openHistory();
+      } catch (error) {
+        remove.disabled = false;
+        armed = false;
+        remove.dataset.armed = '0';
+        remove.textContent = '删除';
+        setStatus(error.message || '删除失败', 'error');
+      }
+    });
+    item.append(button, remove);
+    box.appendChild(item);
+  }
+}
+
+function closeHistoryView() {
+  $('#debateHistoryView').hidden = true;
+  $('#debateHistoryBtn').textContent = '记录';
+  $('#debateQuote').hidden = false;
+  $('#debateTurns').hidden = false;
+  $('#debateVerdict').hidden = false;
+  $('#debateStop').hidden = !controller;
+  if (!controller && !currentDebateId) panel.hidden = true;
+}
+
+async function deleteDebate(id) {
+  const response = await apiFetch('/api/debates/delete', {
+    method: 'POST',
+    body: JSON.stringify({ id }),
+    timeoutMs: 10000,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || '删除记录失败');
+  if (currentDebateId === id) {
+    currentDebateId = null;
+    currentVerdict = null;
+    currentSelection = null;
+    $('#debateTurns').replaceChildren();
+    $('#debateVerdict').replaceChildren();
+    $('#debateQuote').textContent = '';
   }
 }
 
@@ -241,6 +299,7 @@ async function openHistory() {
   if (controller) { showToast('先停止当前这场思辨，再看记录。'); return; }
   const p = ensurePanel();
   p.hidden = false;
+  $('#debateHistoryBtn').textContent = '关闭';
   $('#debateHistoryView').hidden = false;
   $('#debateQuote').hidden = true;
   $('#debateTurns').hidden = true;
@@ -271,6 +330,7 @@ async function loadSavedDebate(id) {
   };
   currentVerdict = debate.verdict || null;
   $('#debateHistoryView').hidden = true;
+  $('#debateHistoryBtn').textContent = '记录';
   $('#debateQuote').hidden = false;
   $('#debateTurns').hidden = false;
   $('#debateVerdict').hidden = false;
