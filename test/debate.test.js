@@ -15,6 +15,8 @@ function fixture() {
     .run('owner', 'n-20261018-120000-abcdef12', 's1', '效率笔记', PAGE, JSON.stringify({ blocks: [{ id: 'block-1', type: 'paragraph', content: [{ text: PAGE.split('\n')[0] }] }] }), 3, 'bs-1');
   db.prepare('INSERT INTO bookshelf_profiles(user,bookshelf_uid,name,persona,version) VALUES(?,?,?,?,?)')
     .run('owner', 'bs-1', '小岚', '谨慎、重视证据', 1);
+  db.prepare('INSERT INTO messages(user,session,role,text,turn_id,created_at) VALUES(?,?,?,?,?,?)')
+    .run('owner', 's1', 'user', '我们上次聊过远程办公的同步成本。', 'turn-old', '2026-10-17 10:00:00');
   db.prepare("INSERT INTO note_debates(id,user,note_uid,page_id,selection_text,selection_ids_json,page_version,page_hash,status,rounds,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?, 'running', ?,?,?)")
     .run('d1', 'owner', 'n-20261018-120000-abcdef12', 'page-1', '远程办公一定提高效率。', JSON.stringify(['block-1']), 3, 'hash', 1, 1, 1);
   const debate = db.prepare('SELECT * FROM note_debates WHERE id=?').get('d1');
@@ -56,6 +58,9 @@ async function run(db, debate, llm, options = {}) {
   const out = await runDebate({
     db, llm, user: 'owner', debate,
     searchReferences: async () => ({ matches: [{ id: 'ref-1', title: '分布式团队研究', chapterTitle: '第一章', text: '跨时区同步成本会抵消部分效率收益。' }] }),
+    webSearch: async () => JSON.stringify({ results: [{ title: '远程办公研究', url: 'https://example.test/remote', content: '跨时区团队需要额外同步。' }] }),
+    noteSearch: { search: () => [{ note_uid: 'n-old', title: '旧笔记', snippet: '旧笔记里的同步成本记录' }] },
+    semanticNotes: async () => [{ note_uid: 'n-semantic', note_title: '语义旧笔记', snippet: '另一种旧观点' }],
     emit: async (event, data) => events.push({ event, data }),
     now: () => 1000,
     ...options,
@@ -72,6 +77,11 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
     assert.ok(calls.every(call => call.model === 'gpt-test'), '每次请求都必须带当前配置模型');
     assert.ok(calls.every(call => call.max_tokens === MAX_OUTPUT_TOKENS && call.max_tokens >= 4096), '思考 token 与正文共享预算，不能给小上限');
     assert.match(calls[0].messages[1].content, /开庭任务/);
+    assert.match(calls[0].messages[1].content, /【对话历史/);
+    assert.match(calls[0].messages[1].content, /我们上次聊过远程办公/);
+    assert.match(calls[0].messages[1].content, /【同书架笔记检索/);
+    assert.match(calls[0].messages[1].content, /【网络搜索/);
+    assert.match(calls[0].messages[1].content, /远程办公研究/);
     assert.equal(calls[1].stream, true);
     assert.equal(calls[2].stream, true);
     assert.match(calls[3].messages[1].content, /控场任务/);

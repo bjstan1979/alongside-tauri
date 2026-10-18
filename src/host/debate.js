@@ -196,7 +196,8 @@ async function applyRevision(kind) {
 
 function handleEvent(event, data) {
   if (event === 'meta') {
-    $('#debateMeta').textContent = `模型 ${data.model || '当前配置'} · ${data.rounds || 1} 轮 · 约 ${data.context_chars || 0} 字上下文`;
+    const sources = Array.isArray(data.sources) && data.sources.length ? ' · 已读：' + data.sources.join('、') : '';
+    $('#debateMeta').textContent = `模型 ${data.model || '当前配置'} · ${data.rounds || 1} 轮 · 约 ${data.context_chars || 0} 字上下文${sources}`;
     return;
   }
   if (event === 'seat_start') {

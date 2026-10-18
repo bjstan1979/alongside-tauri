@@ -34387,7 +34387,8 @@ ${d.content || ""}` };
   }
   function handleEvent(event, data) {
     if (event === "meta") {
-      $("#debateMeta").textContent = `\u6A21\u578B ${data.model || "\u5F53\u524D\u914D\u7F6E"} \xB7 ${data.rounds || 1} \u8F6E \xB7 \u7EA6 ${data.context_chars || 0} \u5B57\u4E0A\u4E0B\u6587`;
+      const sources = Array.isArray(data.sources) && data.sources.length ? " \xB7 \u5DF2\u8BFB\uFF1A" + data.sources.join("\u3001") : "";
+      $("#debateMeta").textContent = `\u6A21\u578B ${data.model || "\u5F53\u524D\u914D\u7F6E"} \xB7 ${data.rounds || 1} \u8F6E \xB7 \u7EA6 ${data.context_chars || 0} \u5B57\u4E0A\u4E0B\u6587${sources}`;
       return;
     }
     if (event === "seat_start") {

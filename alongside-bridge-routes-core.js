@@ -257,7 +257,7 @@ const tasks=installTasks({db,route,readBody,json,root:DATA,indexReference:refere
   connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands,interval:process.env.ALONGSIDE_TASKS_IN_PROCESS==='0'?0:2000});
 const embed=installEmbed({db,route,readBody,json,root:DATA,log});
 refSemantic.fn=embed.semanticReferences;   // 资料语义检索回落（2026-10-08）
-installDebate({db,route,readBody,json,llm,searchReferences:references.searchReferences,log});
+installDebate({db,route,readBody,json,llm,searchReferences:references.searchReferences,webSearch,noteSearch,semanticNotes:embed.semantic,log});
 require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser,pages});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>llm.generate(...args),
   connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),
