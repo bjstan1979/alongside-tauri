@@ -34312,6 +34312,16 @@ ${d.content || ""}` };
     const body2 = card.querySelector(".debate-turn-body");
     body2.textContent += data.text;
   }
+  function cleanEvidenceTitle(title) {
+    return String(title || "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/gi, "").replace(/\s*\([^()]*\.(?:sk|com|org|net|io|cn)[^()]*\)/gi, "").replace(/\s*\(\s*[,;:.]*\s*\)/g, "").replace(/\s{2,}/g, " ").replace(/[\s,;:.]+$/g, "").replace(/\.(?:epub|pdf|docx|md|txt)$/i, "").trim().slice(0, 120);
+  }
+  function evidenceWhere(item) {
+    const parts = [];
+    if (item.chapterTitle) parts.push(item.chapterTitle);
+    else if (Number.isInteger(item.chapter)) parts.push("\u7B2C" + (item.chapter + 1) + "\u7AE0");
+    if (Number.isInteger(item.block)) parts.push("\u7B2C" + (item.block + 1) + "\u6BB5");
+    return parts.join(" \xB7 ");
+  }
   function renderEvidence(evidence) {
     currentEvidence = Array.isArray(evidence) ? evidence : [];
     const box = $("#debateEvidence");
@@ -34329,7 +34339,7 @@ ${d.content || ""}` };
       const label2 = document.createElement("b");
       label2.textContent = `[${item.label || "E?"}]`;
       const text2 = document.createElement("span");
-      text2.textContent = `\u300A${item.title || item.id || "\u8D44\u6599"}\u300B${item.chapterTitle ? " \xB7 " + item.chapterTitle : ""}`;
+      text2.textContent = `\u300A${cleanEvidenceTitle(item.title) || item.id || "\u8D44\u6599"}\u300B${evidenceWhere(item) ? " \xB7 " + evidenceWhere(item) : ""}`;
       row.append(label2, text2);
       if (item.snippet) {
         const snippet = document.createElement("small");
@@ -34358,7 +34368,11 @@ ${d.content || ""}` };
     }
     if (evidence.length) {
       lines.push("## \u5F15\u7528\u8D44\u6599", "");
-      for (const item of evidence) lines.push(`- [${item.label || "E?"}] \u300A${item.title || item.id || "\u8D44\u6599"}\u300B${item.chapterTitle ? " \xB7 " + item.chapterTitle : ""}`);
+      for (const item of evidence) {
+        const where = evidenceWhere(item);
+        lines.push(`- **[${item.label || "E?"}]** \u300A${cleanEvidenceTitle(item.title) || item.id || "\u8D44\u6599"}\u300B${where ? " \xB7 " + where : ""}`);
+        if (item.snippet) lines.push(`  > ${String(item.snippet).replace(/\s+/g, " ").slice(0, 220)}`);
+      }
       lines.push("");
     }
     return lines.join("\n");

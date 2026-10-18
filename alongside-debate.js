@@ -201,9 +201,20 @@ async function relatedNoteContext(noteSearch, semanticNotes, user, noteUid, sele
   return rows.slice(0, 10);
 }
 
+function evidenceLocation(evidence) {
+  const parts = [];
+  if (evidence.chapterTitle) parts.push(evidence.chapterTitle);
+  else if (Number.isInteger(evidence.chapter)) parts.push('第' + (evidence.chapter + 1) + '章');
+  if (Number.isInteger(evidence.block)) parts.push('第' + (evidence.block + 1) + '段');
+  return parts.join(' · ');
+}
+
 function evidencePrompt(evidence) {
   if (!evidence.length) return '（没有检索到可引用的书架资料；证据不足时必须如实说明。）';
-  return evidence.map((e, i) => `[E${i + 1}] id=${e.id} 《${e.title || '资料'}》${e.chapterTitle ? ' · ' + e.chapterTitle : ''}\n${cap(e.text, 700)}`).join('\n\n');
+  return evidence.map((e, i) => {
+    const where = evidenceLocation(e);
+    return `[E${i + 1}] id=${e.id} 《${e.title || '资料'}》${where ? ' · ' + where : ''}\n${cap(e.text, 700)}`;
+  }).join('\n\n');
 }
 
 /* 模型可能引用不存在的证据编号（例如只有 E1 却写 E3）。保留合法编号，
@@ -348,7 +359,10 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
   try {
     evidence = (foundRefs?.matches || []).slice(0, 6).map((m, i) => ({
       id: String(m.id || m.reference_id || 'E' + (i + 1)),
-      title: m.title || '', chapterTitle: m.chapterTitle || '', text: m.text || '',
+      title: m.title || '', chapterTitle: m.chapterTitle || '',
+      chapter: Number.isInteger(m.chapter) ? m.chapter : null,
+      block: Number.isInteger(m.block) ? m.block : null,
+      text: m.text || '',
     })).filter(e => e.id && e.text);
   } catch (e) { /* 资料检索失败不阻塞开庭；证据不足由裁判如实说明 */ }
   const config = (() => { try { return llm.config(user) || {}; } catch { return {}; } })();
@@ -363,7 +377,8 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
   const caseText = casePrompt(context);
   const contextChars = caseText.length + evidence.reduce((n, e) => n + e.text.length, 0);
   const evidenceMeta = evidence.map((e, i) => ({
-    label: 'E' + (i + 1), id: e.id, title: e.title || '', chapterTitle: e.chapterTitle || '', snippet: cap(e.text, 240),
+    label: 'E' + (i + 1), id: e.id, title: e.title || '', chapterTitle: e.chapterTitle || '',
+    chapter: e.chapter, block: e.block, snippet: cap(e.text, 240),
   }));
   const sources = [
     '当前页',
@@ -641,4 +656,4 @@ function installDebate({ db, route, readBody, json, llm, searchReferences, webSe
   return { active };
 }
 
-module.exports = { installDebate, runDebate, normalizeVerdict, parseJson, loadPage, collectBlockIds, notebookContext, chatHistory, referenceCatalog, faithfulCrux, normalizeSeatCitations, SEATS, MAX_OUTPUT_TOKENS };
+module.exports = { installDebate, runDebate, normalizeVerdict, parseJson, loadPage, collectBlockIds, notebookContext, chatHistory, referenceCatalog, faithfulCrux, normalizeSeatCitations, evidenceLocation, SEATS, MAX_OUTPUT_TOKENS };

@@ -112,6 +112,27 @@ function appendDelta(data) {
   body.textContent += data.text;
 }
 
+function cleanEvidenceTitle(title) {
+  return String(title || '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s*\([^()]*\.(?:sk|com|org|net|io|cn)[^()]*\)/gi, '')
+    .replace(/\s*\(\s*[,;:.]*\s*\)/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[\s,;:.]+$/g, '')
+    .replace(/\.(?:epub|pdf|docx|md|txt)$/i, '')
+    .trim()
+    .slice(0, 120);
+}
+
+function evidenceWhere(item) {
+  const parts = [];
+  if (item.chapterTitle) parts.push(item.chapterTitle);
+  else if (Number.isInteger(item.chapter)) parts.push('第' + (item.chapter + 1) + '章');
+  if (Number.isInteger(item.block)) parts.push('第' + (item.block + 1) + '段');
+  return parts.join(' · ');
+}
+
 function renderEvidence(evidence) {
   currentEvidence = Array.isArray(evidence) ? evidence : [];
   const box = $('#debateEvidence');
@@ -129,7 +150,7 @@ function renderEvidence(evidence) {
     const label = document.createElement('b');
     label.textContent = `[${item.label || 'E?'}]`;
     const text = document.createElement('span');
-    text.textContent = `《${item.title || item.id || '资料'}》${item.chapterTitle ? ' · ' + item.chapterTitle : ''}`;
+    text.textContent = `《${cleanEvidenceTitle(item.title) || item.id || '资料'}》${evidenceWhere(item) ? ' · ' + evidenceWhere(item) : ''}`;
     row.append(label, text);
     if (item.snippet) {
       const snippet = document.createElement('small');
@@ -161,7 +182,11 @@ function verdictMarkdown(verdict, evidence = currentEvidence) {
   }
   if (evidence.length) {
     lines.push('## 引用资料', '');
-    for (const item of evidence) lines.push(`- [${item.label || 'E?'}] 《${item.title || item.id || '资料'}》${item.chapterTitle ? ' · ' + item.chapterTitle : ''}`);
+    for (const item of evidence) {
+      const where = evidenceWhere(item);
+      lines.push(`- **[${item.label || 'E?'}]** 《${cleanEvidenceTitle(item.title) || item.id || '资料'}》${where ? ' · ' + where : ''}`);
+      if (item.snippet) lines.push(`  > ${String(item.snippet).replace(/\s+/g, ' ').slice(0, 220)}`);
+    }
     lines.push('');
   }
   return lines.join('\n');

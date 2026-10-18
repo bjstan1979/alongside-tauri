@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const { ensureSchema } = require('../alongside-db-schema.js');
-const { installDebate, runDebate, normalizeVerdict, collectBlockIds, faithfulCrux, normalizeSeatCitations, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
+const { installDebate, runDebate, normalizeVerdict, collectBlockIds, faithfulCrux, normalizeSeatCitations, evidenceLocation, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
 
 const PAGE = '这是需要思辨的原句：远程办公一定提高效率。\n\n补充上下文：团队分布在三个时区。';
 
@@ -61,7 +61,7 @@ async function run(db, debate, llm, options = {}) {
   const events = [];
   const out = await runDebate({
     db, llm, user: 'owner', debate,
-    searchReferences: async () => ({ matches: [{ id: 'ref-1', title: '分布式团队研究', chapterTitle: '第一章', text: '跨时区同步成本会抵消部分效率收益。' }] }),
+    searchReferences: async () => ({ matches: [{ id: 'ref-1', title: '分布式团队研究', chapterTitle: '第一章', chapter: 2, block: 7, text: '跨时区同步成本会抵消部分效率收益。' }] }),
     webSearch: async () => JSON.stringify({ results: [{ title: '远程办公研究', url: 'https://example.test/remote', content: '跨时区团队需要额外同步。' }] }),
     noteSearch: { search: () => [{ note_uid: 'n-old', title: '旧笔记', snippet: '旧笔记里的同步成本记录' }] },
     semanticNotes: async () => [{ note_uid: 'n-semantic', note_title: '语义旧笔记', snippet: '另一种旧观点' }],
@@ -89,6 +89,8 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
     const meta = events.find(e => e.event === 'meta');
     assert.equal(meta.data.evidence[0].label, 'E1');
     assert.equal(meta.data.evidence[0].id, 'ref-1');
+    assert.equal(meta.data.evidence[0].chapter, 2);
+    assert.equal(meta.data.evidence[0].block, 7);
     assert.equal(calls[1].stream, true);
     assert.equal(calls[2].stream, true);
     assert.match(calls[3].messages[1].content, /控场任务/);
@@ -136,6 +138,7 @@ test('历史记录：列表、详情与应用标记都按用户/笔记返回完�
     assert.equal(detail.body.turns.length, 5);
     assert.equal(detail.body.debate.verdict.crux_answer.includes('有条件成立'), true);
     assert.equal(detail.body.debate.evidence[0].label, 'E1');
+    assert.match(detail.body.debate.evidence[0].snippet, /跨时区同步成本/);
     await routes.get('POST /api/debates/applied')(ctx({ req: {} }));
     assert.equal(responses.pop().status, 200);
     assert.equal(db.prepare('SELECT applied_kind,proposal_id FROM note_debates WHERE id=?').get('d1').applied_kind, 'sharp_revision');
@@ -192,6 +195,12 @@ test('三轮：11 次调用，轮次与终局仍按顺序落库', async () => {
     assert.match(calls[9].messages[1].content, /不要向任何一方提问/);
     assert.doesNotMatch(calls[9].messages[1].content, /给下一轮/);
   } finally { db.close(); }
+});
+
+test('证据位置使用人类可读章节/段落编号', () => {
+  assert.equal(evidenceLocation({ chapterTitle: '第一章', chapter: 2, block: 7 }), '第一章 · 第8段');
+  assert.equal(evidenceLocation({ chapter: 0, block: 0 }), '第1章 · 第1段');
+  assert.equal(evidenceLocation({}), '');
 });
 
 test('席位内联引用只保留真实存在的证据编号，未知编号显式标出', () => {
