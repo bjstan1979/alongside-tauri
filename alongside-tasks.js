@@ -92,7 +92,7 @@ function reportDocument(title,markdown){
   }flush();
   return validateDocument({title,chapters:[{title,blocks:blocks.length?blocks:[{type:'p',text:markdown}]}]});
 }
-function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,root=null,indexReference=null,now=Date.now,interval=2000,maxMs=1800000,retryDelay=5000}){
+function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,root=null,indexReference=null,leaseOwner=process.env.ALONGSIDE_WORKER_ID||('pid-'+process.pid),now=Date.now,interval=2000,maxMs=1800000,retryDelay=5000}){
   const contextStore=createContextStore(db);
   const companion=createTaskSession({db,now});
   ensureSchema(db, ['tasks']);
@@ -124,8 +124,8 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     db.prepare('UPDATE task_runs SET status=?,due_at=?,error=?,finished_at=? WHERE id=?').run(status,now(),status==='queued'?'按设置补执行一次':status==='missed'?'已按设置跳过错过的执行':'错过执行时间，等待你确认是否补执行',status==='missed'?now():null,r.id);
   }
   function recover(){
-    for(const r of db.prepare("SELECT * FROM task_runs WHERE status='running' OR status='interrupted' AND checkpoint IS NOT NULL").all()){
-      if(!r.checkpoint){db.prepare("UPDATE task_runs SET status='interrupted',snapshot=NULL,error='旧版任务没有可恢复检查点，请重新执行。',finished_at=? WHERE id=?").run(now(),r.id);continue;}
+    for(const r of db.prepare("SELECT /* tenant:system */ * FROM task_runs WHERE (status='running' OR status='interrupted' AND checkpoint IS NOT NULL) AND (lease_owner IS NULL OR lease_until IS NULL OR lease_until<? OR lease_owner=?)").all(now(),leaseOwner)){
+      if(!r.checkpoint){db.prepare("UPDATE /* tenant:system */ task_runs SET status='interrupted',snapshot=NULL,error='旧版任务没有可恢复检查点，请重新执行。',finished_at=?,lease_owner=NULL,lease_until=NULL WHERE id=?").run(now(),r.id);continue;}
       const uncertain=['model_pending','search_pending'].includes(r.phase),status=uncertain?'awaiting_confirmation':'queued';
       db.prepare('UPDATE task_runs SET status=?,due_at=?,error=?,elapsed_ms=elapsed_ms+? WHERE id=?').run(status,now(),uncertain?'上次请求可能已经计费，确认后才会继续。':'服务恢复，将从已保存的阶段继续。',r.status==='running'?Math.min(180000,Math.max(0,now()-(r.checkpoint_at||now()))):0,r.id);
     }
@@ -409,7 +409,8 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     const r=candidates.find(r=>{const t=config(parse(r.task_config));return t.execution_mode!=='wake'||at>=wakeReadyAt&&companion.canWake(t);});if(!r)return;
     const t=config(parse(r.task_config)||task(r.user,r.task_id)),ctrl=new AbortController();
     if(t.execution_mode==='wake')try{if(!companion.lock(t,r,ctrl))return;}catch(e){db.prepare("UPDATE task_runs SET status='failed',error=?,finished_at=? WHERE id=?").run(e.message,now(),r.id);return;}
-    const changed=db.prepare("UPDATE task_runs SET status='running',started_at=coalesce(started_at,?),finished_at=NULL,error='' WHERE id=? AND status IN ('queued','scheduled','retrying')").run(at,r.id);if(!changed.changes){if(t.execution_mode==='wake')companion.unlock(t);return;}
+    const leaseUntil=at+Math.max(maxMs,1800000)+300000;
+    const changed=db.prepare("UPDATE /* tenant:system */ task_runs SET status='running',started_at=coalesce(started_at,?),finished_at=NULL,error='',lease_owner=?,lease_until=?,heartbeat_at=? WHERE id=? AND status IN ('queued','scheduled','retrying') AND (lease_owner IS NULL OR lease_until IS NULL OR lease_until<? OR lease_owner=?)").run(at,leaseOwner,leaseUntil,at,r.id,at,leaseOwner);if(!changed.changes){if(t.execution_mode==='wake')companion.unlock(t);return;}
     active={id:r.id,user:r.user,note_uid:r.note_uid,ctrl};
     try{await execute(t,r,ctrl);}finally{if(t.execution_mode==='wake')companion.unlock(t);active=null;}
   }
@@ -542,6 +543,6 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     }
     return result;
   });
-  return {tick,isConversationBusy:(user,uid)=>companion.generating(user,uid)||active?.user===user&&active?.note_uid===uid,hasActiveNote(user,uid){return active?.user===user&&active?.note_uid===uid;},foreground(delta){foreground=Math.max(0,foreground+delta);},close(){closed=true;clearInterval(timer);active?.ctrl.abort(new Error('服务正在关闭，任务已中断。'));}};
+  return {tick,isConversationBusy:(user,uid)=>companion.generating(user,uid)||active?.user===user&&active?.note_uid===uid,hasActiveNote(user,uid){return active?.user===user&&active?.note_uid===uid;},foreground(delta){foreground=Math.max(0,foreground+delta);},close(){closed=true;clearInterval(timer);active?.ctrl.abort(new Error('服务正在关闭，任务已中断。'));try{db.prepare('UPDATE /* tenant:system */ task_runs SET lease_owner=NULL,lease_until=NULL WHERE lease_owner=?').run(leaseOwner);}catch(e){/* 数据库已关闭时忽略 */}}};
 }
 module.exports={installTasks,reportDocument,publicIPv4,publicText,resolvePublicIPv4};

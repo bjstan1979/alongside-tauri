@@ -3,6 +3,15 @@
 格式参考 Keep a Changelog；版本号语义化。条目按用户可感知的变化组织，
 工程细节见对应 git 提交与 docs/。
 
+## [Unreleased]
+
+### 架构
+
+- 新增编号迁移账本 `schema_migrations`：已应用迁移不可原地改版本；`core-identity` 纳入账本，书架/图片等可修复迁移保持幂等重跑。
+- 新增租户 SQL 审计：`test/tenant-isolation.test.js` 禁止新增无 `user` 条件的租户表访问；存量 90 条进入只减不增的基线，见 `docs/tenant-isolation.md`。
+- 后台任务支持独立 worker：设置 `ALONGSIDE_TASK_WORKER=1` 后主进程只服务 HTTP，任务由子进程执行；任务表新增租约列，领取使用原子条件更新。见 `docs/task-worker.md`。
+- `AIProtocolEngine` 及引擎测试归档到分支 `archive/ai-protocol-engine-2026-10-18`，master 只保留在用的投影层；见 `docs/archive/ai-protocol-engine.md`。
+
 ## [1.5.3] — 2026-10-18
 
 ### 修复（1.5.2 反馈复核）

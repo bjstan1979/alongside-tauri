@@ -18,6 +18,7 @@ const { installMigrate } = require('./alongside-migrate.js');
 const { installContext } = require('./alongside-context-store.js');
 const { installBookshelves } = require('./alongside-bookshelves.js');
 const { createLLM } = require('./alongside-llm.js');
+const { createWakeWriter } = require('./alongside-wake-writer.js');
 
 module.exports = function installRoutesCore({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets }){
 const pages=createPages(db);
@@ -251,42 +252,8 @@ installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBu
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
 const tasks=installTasks({db,route,readBody,json,root:DATA,indexReference:references.indexReference,generate:(...args)=>llm.generate(...args),
-  writeWake:async(t,r,text,at,audio=[])=>{
-    /* 跨 await 中止竞态（2026-10-09 外部报告#2）：本函数含多次 await（音频入库），
-       期间用户点停止/暂停（/cancel、/pause 先 UPDATE status 再 abort）——落笔前在
-       每个 await 边界重读 DB 权威状态，非 running 立即中止，不写专属页。 */
-    const wakeStatus=()=>db.prepare('SELECT status FROM task_runs WHERE id=?').get(r.id)?.status;
-    const stopIfCancelled=()=>{ if(wakeStatus()!=='running') throw Object.assign(new Error('任务已停止，本轮唤醒页不写入。'),{status:409}); };
-    stopIfCancelled();
-    const n=db.prepare(`SELECT * FROM notes WHERE user=? AND note_uid=? AND (
-      session=? OR EXISTS(SELECT 1 FROM context_bindings b WHERE b.user=notes.user AND b.note_uid=notes.note_uid AND b.session=?)
-      OR EXISTS(SELECT 1 FROM context_scope_bindings b JOIN bookshelves sh ON sh.user=b.user AND sh.bookshelf_uid=b.bookshelf_uid
-        WHERE b.user=notes.user AND b.session=? AND sh.bookshelf_uid=notes.bookshelf_uid)
-    )`).get(t.user,t.note_uid,t.origin_session,t.origin_session,t.origin_session);
-    if(!n)throw Object.assign(new Error('原笔记或会话已变化。'),{status:409});
-    /* 无人值守的音频入库：字节经命令运行登记鉴权取出（同 command-audio 端点），
-       走与前端 insert_audio 完全相同的 /images/ 长期媒体管道，不依赖临时工作区文件。 */
-    /* OCR#30：幂等判据前置——appendWake 的 request_id 去重在音频入库之后才跑，
-       任务重试时每段音频都会以新 UUID 再写一遍成为孤儿。先查重再落盘。 */
-    if(db.prepare("SELECT 1 FROM note_revisions WHERE user=? AND note_uid=? AND request_id=? AND tool_name='write_wake_page'").get(n.user,n.note_uid,r.id))return null;
-    stopIfCancelled();
-    const persisted=[];
-    for(const a of audio){
-      const picked=skills.wakeCommands?await skills.wakeCommands.audio(t.user,t.note_uid,a.run_id,a.name):null;
-      if(!picked)throw Object.assign(new Error('音频文件不存在或已过期：'+a.name),{status:409});
-      const url=await saveDataUrlImage('data:'+picked.mime+';base64,'+picked.buf.toString('base64'),t.user);
-      persisted.push({url,caption:a.name});
-      stopIfCancelled();   /* 每段音频入库后复查：await 期间到达的停止在这里生效 */
-    }
-    const p=db.prepare('SELECT p.name FROM notes n JOIN bookshelf_profiles p ON p.user=n.user AND p.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(t.user,t.note_uid);
-    /* 修复（审查#1）：appendWake 契约要求调用方持有事务；异步的音频入库完成后，
-       此处已不在任务事务内（调用方改为先 await 本函数再开事务），故自持事务
-       保证多语句写入原子性；以 request_id 幂等，任务事务失败重试时不会重复追加。 */
-    db.exec('BEGIN');
-    try{stopIfCancelled();const out=pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at,persisted);db.exec('COMMIT');return out;}
-    catch(e){db.exec('ROLLBACK');throw e;}
-  },
-  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
+  writeWake:createWakeWriter({db,pages,skills,saveDataUrlImage}),
+  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands,interval:process.env.ALONGSIDE_TASKS_IN_PROCESS==='0'?0:2000});
 const embed=installEmbed({db,route,readBody,json,root:DATA,log});
 refSemantic.fn=embed.semanticReferences;   // 资料语义检索回落（2026-10-08）
 require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser,pages});

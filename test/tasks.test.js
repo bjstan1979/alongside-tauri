@@ -613,13 +613,11 @@ test('wake page write re-checks authoritative run status after awaits (cross-awa
   assert.equal(run.status,'paused','暂停状态不得被覆盖');
 });
 test('production writeWake keeps stop re-checks at every await boundary (source guard)',async t=>{
-  /* routes-core 的生产 writeWake 被 fixture mock 替换，上面的行为测试测不到它。
-     这里以源码结构断言守住修复形态：幂等查重后、每段音频入库后、BEGIN 事务内
-     都必须有 stopIfCancelled——防止未来重构静默移除跨 await 中止检查。 */
-  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','alongside-bridge-routes-core.js'),'utf8');
-  const fn=src.slice(src.indexOf('writeWake:async'),src.indexOf('connected:user=>'));
-  const checks=(fn.match(/stopIfCancelled\(\)/g)||[]).length;
+  /* 生产 writeWake 在 alongside-wake-writer.js（bridge 与独立 worker 共用），
+     fixture 会替换它，因此用源码结构守住跨 await 中止检查。 */
+  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','alongside-wake-writer.js'),'utf8');
+  const checks=(src.match(/stopIfCancelled\(\)/g)||[]).length;
   assert.ok(checks>=4,'writeWake 应在入口/查重后/每段音频后/BEGIN 内各有一次 stopIfCancelled（实测 '+checks+' 次）');
-  assert.ok(fn.includes("wakeStatus()!=='running'"),'停止判据必须是 DB 权威 status');
-  assert.ok(fn.includes('status:409'),'中止错误应带 409 语义');
+  assert.match(src,/wakeStatus\(\)\s*!==\s*'running'/,'停止判据必须是 DB 权威 status');
+  assert.match(src,/status:\s*409/,'中止错误应带 409 语义');
 });

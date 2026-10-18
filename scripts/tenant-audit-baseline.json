@@ -40,20 +40,11 @@
     },
     "d60d9e2a732a57056677": {
       "file": "alongside-bridge-routes-core.js",
-      "line": 179,
+      "line": 180,
       "tables": [
         "notes"
       ],
       "sql": "SELECT 1 FROM notes WHERE note_uid=?",
-      "count": 1
-    },
-    "cf6233d5356573ee6cd7": {
-      "file": "alongside-bridge-routes-core.js",
-      "line": 258,
-      "tables": [
-        "task_runs"
-      ],
-      "sql": "SELECT status FROM task_runs WHERE id=?",
       "count": 1
     },
     "f7bd5fde721c3477d22b": {
@@ -398,24 +389,6 @@
       "sql": "UPDATE task_runs SET status=?,due_at=?,error=?,finished_at=? WHERE id=?",
       "count": 1
     },
-    "aff338b49f1fe1fff4a6": {
-      "file": "alongside-tasks.js",
-      "line": 127,
-      "tables": [
-        "task_runs"
-      ],
-      "sql": "SELECT * FROM task_runs WHERE status='running' OR status='interrupted' AND checkpoint IS NOT NULL",
-      "count": 1
-    },
-    "6e5df2dfc54a1fd62885": {
-      "file": "alongside-tasks.js",
-      "line": 128,
-      "tables": [
-        "task_runs"
-      ],
-      "sql": "UPDATE task_runs SET status='interrupted',snapshot=NULL,error='旧版任务没有可恢复检查点，请重新执行。',finished_at=? WHERE id=?",
-      "count": 1
-    },
     "a86586974b1eb52f72b7": {
       "file": "alongside-tasks.js",
       "line": 130,
@@ -642,18 +615,9 @@
       "sql": "UPDATE task_runs SET status='failed',error=?,finished_at=? WHERE id=?",
       "count": 1
     },
-    "e0c88b0fd4aaacadcb5c": {
-      "file": "alongside-tasks.js",
-      "line": 412,
-      "tables": [
-        "task_runs"
-      ],
-      "sql": "UPDATE task_runs SET status='running',started_at=coalesce(started_at,?),finished_at=NULL,error='' WHERE id=? AND status IN ('queued','scheduled','retrying')",
-      "count": 1
-    },
     "6a9309c79415a2da5264": {
       "file": "alongside-tasks.js",
-      "line": 452,
+      "line": 453,
       "tables": [
         "planned_tasks"
       ],
@@ -662,7 +626,7 @@
     },
     "8dcdf45756c6d4812e05": {
       "file": "alongside-tasks.js",
-      "line": 459,
+      "line": 460,
       "tables": [
         "planned_tasks"
       ],
@@ -671,7 +635,7 @@
     },
     "572b4f383f37e87e18d2": {
       "file": "alongside-tasks.js",
-      "line": 460,
+      "line": 461,
       "tables": [
         "task_runs"
       ],
@@ -680,7 +644,7 @@
     },
     "8a41b849e25638c4c2c5": {
       "file": "alongside-tasks.js",
-      "line": 466,
+      "line": 467,
       "tables": [
         "task_runs"
       ],
@@ -689,7 +653,7 @@
     },
     "af0638b69a87b3189adc": {
       "file": "alongside-tasks.js",
-      "line": 466,
+      "line": 467,
       "tables": [
         "planned_tasks"
       ],
@@ -698,7 +662,7 @@
     },
     "e5a685a47fceb53f02d0": {
       "file": "alongside-tasks.js",
-      "line": 469,
+      "line": 470,
       "tables": [
         "task_runs"
       ],
@@ -707,7 +671,7 @@
     },
     "d4f5bec545658b8eadf1": {
       "file": "alongside-tasks.js",
-      "line": 470,
+      "line": 471,
       "tables": [
         "planned_tasks"
       ],
@@ -716,7 +680,7 @@
     },
     "9ac80ee6aa7d9b76353d": {
       "file": "alongside-tasks.js",
-      "line": 471,
+      "line": 472,
       "tables": [
         "task_runs"
       ],
@@ -725,7 +689,7 @@
     },
     "21b4e8df6202846ce58d": {
       "file": "alongside-tasks.js",
-      "line": 472,
+      "line": 473,
       "tables": [
         "task_runs"
       ],
@@ -734,7 +698,7 @@
     },
     "c7bd843069c838e30d19": {
       "file": "alongside-tasks.js",
-      "line": 473,
+      "line": 474,
       "tables": [
         "task_runs"
       ],
@@ -743,7 +707,7 @@
     },
     "80a661eb3a9c140b8b50": {
       "file": "alongside-tasks.js",
-      "line": 474,
+      "line": 475,
       "tables": [
         "task_runs"
       ],
@@ -752,7 +716,7 @@
     },
     "a4be9c2aa668706e28e1": {
       "file": "alongside-tasks.js",
-      "line": 474,
+      "line": 475,
       "tables": [
         "task_runs"
       ],
@@ -761,7 +725,7 @@
     },
     "bb33244fbcbd8bcfd664": {
       "file": "alongside-tasks.js",
-      "line": 474,
+      "line": 475,
       "tables": [
         "task_runs"
       ],
@@ -770,7 +734,7 @@
     },
     "e4b522d80ff559c644d3": {
       "file": "alongside-tasks.js",
-      "line": 481,
+      "line": 482,
       "tables": [
         "task_runs"
       ],
@@ -779,7 +743,7 @@
     },
     "f24e25e1fb295d3dd7fd": {
       "file": "alongside-tasks.js",
-      "line": 492,
+      "line": 493,
       "tables": [
         "task_runs"
       ],
@@ -788,7 +752,7 @@
     },
     "1b158af822a92aae7cb6": {
       "file": "alongside-tasks.js",
-      "line": 494,
+      "line": 495,
       "tables": [
         "task_runs"
       ],
@@ -797,7 +761,7 @@
     },
     "e9765e85c3ea683c4403": {
       "file": "alongside-tasks.js",
-      "line": 496,
+      "line": 497,
       "tables": [
         "planned_tasks"
       ],
@@ -806,7 +770,7 @@
     },
     "b424de2d70e05e26e8cc": {
       "file": "alongside-tasks.js",
-      "line": 498,
+      "line": 499,
       "tables": [
         "task_runs"
       ],

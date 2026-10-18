@@ -24,7 +24,7 @@ const http = require("http");
 const https = require("https");
 const tls = require("tls");
 const zlib = require("zlib");
-const { execFile } = require("child_process");
+const { execFile, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -33,6 +33,9 @@ const { DatabaseSync } = require("node:sqlite");
 const {createPages}=require('./alongside-pages.js');
 
 const PORT = parseInt(process.argv[2]) || 8787;
+/* 独立任务 worker：主进程只负责 HTTP，调度交给子进程（显式 ALONGSIDE_TASK_WORKER=1）。 */
+const TASK_WORKER = process.env.ALONGSIDE_TASK_WORKER === '1';
+if(TASK_WORKER) process.env.ALONGSIDE_TASKS_IN_PROCESS = '0';
 const HOST = process.env.ALONGSIDE_HOST || "0.0.0.0";
 const ROOT = __dirname;
 /* 数据目录与程序目录分离（桌面版打包用）：设置 ALONGSIDE_DATA_DIR 后，数据库/令牌/图片
@@ -220,6 +223,15 @@ function route(method, pathname, handler){ ROUTES.set(method + " " + pathname, h
 /* ---------- 域安装器装配与路由注册（拆分见 alongside-bridge-routes-*.js）---------- */
 const { pages, skills, protection, tasks, embed, ferment, noteSearch } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets });
 const { deleteNote, countWords } = require('./alongside-bridge-notefns.js')({ db, log, getTasks: () => tasks });
+/* 任务 worker 监督：崩溃自动拉起；主进程退出时一并回收。 */
+let taskWorker=null, shuttingDown=false;
+function startTaskWorker(){
+  if(!TASK_WORKER||shuttingDown)return;
+  taskWorker=spawn(process.execPath,[path.join(ROOT,'alongside-task-worker.js')],{cwd:ROOT,env:{...process.env,ALONGSIDE_TASK_WORKER_ONLY:'1'},stdio:'inherit'});
+  taskWorker.on('exit',code=>{ if(!shuttingDown){ log('任务 worker 退出（'+code+'），1 秒后重启'); setTimeout(startTaskWorker,1000); } });
+}
+startTaskWorker();
+
 require('./alongside-bridge-routes-companion.js')({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets });
 require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets, noteSearch });
 
@@ -349,7 +361,7 @@ for(const {server, protocol, port} of listeners){
 }
 /* 退出时回收后台设施：保护定时器与备份 worker、任务调度定时器与运行中任务中止。
    两个安装器都返回 close()，此前未接线；SIGKILL 之外的所有退出路径都会走到。 */
-const shutdown=()=>{try{skills.close();}catch(e){}try{protection.close();}catch(e){}try{tasks.close();}catch(e){}};
+const shutdown=()=>{shuttingDown=true;try{taskWorker?.kill('SIGTERM');}catch(e){}try{skills.close();}catch(e){}try{protection.close();}catch(e){}try{tasks.close();}catch(e){}};
 process.once('exit',shutdown);
 process.once('SIGTERM',()=>{shutdown();process.exit(0);});
 /* 兼底（审查#1）：未处理的 rejection 不再按 Node 22 默认行为击落桥接服务；

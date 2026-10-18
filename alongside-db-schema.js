@@ -389,6 +389,7 @@ const COLUMNS = {
       ['tool_count', 'INTEGER NOT NULL DEFAULT 0'], ['retry_count', 'INTEGER NOT NULL DEFAULT 0'],
       ['elapsed_ms', 'INTEGER NOT NULL DEFAULT 0'], ['previous_run_id', 'TEXT'],
       ['schedule_due', 'INTEGER'], ['dispatch_actor', "TEXT NOT NULL DEFAULT 'user'"],
+      ['lease_owner', 'TEXT'], ['lease_until', 'INTEGER'], ['heartbeat_at', 'INTEGER'],
     ],
   },
 };
