@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const { ensureSchema } = require('../alongside-db-schema.js');
-const { runDebate, normalizeVerdict, collectBlockIds, faithfulCrux, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
+const { installDebate, runDebate, normalizeVerdict, collectBlockIds, faithfulCrux, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
 
 const PAGE = '这是需要思辨的原句：远程办公一定提高效率。\n\n补充上下文：团队分布在三个时区。';
 
@@ -107,6 +107,38 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
   } finally { db.close(); }
 });
 
+test('历史记录：列表、详情与应用标记都按用户/笔记返回完整过程', async () => {
+  const { db, debate } = fixture();
+  try {
+    const calls = [];
+    await run(db, debate, fakeLLM(calls));
+    const routes = new Map(), responses = [];
+    installDebate({
+      db,
+      route: (method, path, handler) => routes.set(method + ' ' + path, handler),
+      readBody: async () => ({ id: 'd1', kind: 'sharp_revision', proposal_id: 'p1' }),
+      json: (res, status, body) => responses.push({ status, body }),
+      llm: { connected: () => true, config: () => ({ model: 'gpt-test' }) },
+      searchReferences: null,
+    });
+    const ctx = extra => ({ USER: 'owner', res: {}, ...extra });
+    await routes.get('GET /api/debates/list')(ctx({ u: new URL('http://x/api/debates/list?note_uid=' + debate.note_uid) }));
+    const list = responses.pop();
+    assert.equal(list.status, 200);
+    assert.equal(list.body.debates.length, 1);
+    assert.equal(list.body.debates[0].turn_count, 5);
+    await routes.get('GET /api/debates/detail')(ctx({ u: new URL('http://x/api/debates/detail?id=d1') }));
+    const detail = responses.pop();
+    assert.equal(detail.body.debate.id, 'd1');
+    assert.equal(detail.body.turns.length, 5);
+    assert.equal(detail.body.debate.verdict.crux_answer.includes('有条件成立'), true);
+    await routes.get('POST /api/debates/applied')(ctx({ req: {} }));
+    assert.equal(responses.pop().status, 200);
+    assert.equal(db.prepare('SELECT applied_kind,proposal_id FROM note_debates WHERE id=?').get('d1').applied_kind, 'sharp_revision');
+    assert.equal(db.prepare('SELECT proposal_id FROM note_debates WHERE id=?').get('d1').proposal_id, 'p1');
+  } finally { db.close(); }
+});
+
 test('上游首次提前断流且尚未输出增量时，自动重试一次', async () => {
   const { db, debate } = fixture();
   try {
@@ -165,6 +197,13 @@ test('JSON 兜底：裁决格式损坏时保留原文，不伪造评分', () => 
   assert.equal(verdict.scores.overall.evidence, null);
   assert.equal(verdict.crux, '原争点');
   assert.match(verdict.stable_revision, /这不是 JSON/);
+});
+
+test('旧扁平评分记录兼容为“整体”，不会被误读成正方分', () => {
+  const verdict = normalizeVerdict(JSON.stringify({ scores: { evidence: 4, logic: 3, resilience: 2 } }), [], '旧争点');
+  assert.equal(verdict.scores.overall.evidence, 2);
+  assert.equal(verdict.scores.overall.logic, 3);
+  assert.equal(verdict.scores.pro, undefined);
 });
 
 test('块 ID 校验只接受结构化正文里真实存在的 id', () => {

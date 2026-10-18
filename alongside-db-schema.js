@@ -362,6 +362,13 @@ const COLUMNS = {
     notes: [['bookshelf_uid', 'TEXT'], ['icon', "TEXT NOT NULL DEFAULT 'notebook'"]],
     bookshelves: [['session', 'TEXT']],
   },
+  debate: {
+    note_debates: [
+      ['applied_kind', "TEXT NOT NULL DEFAULT ''"],
+      ['proposal_id', "TEXT NOT NULL DEFAULT ''"],
+      ['applied_at', 'INTEGER'],
+    ],
+  },
   embed: {
     note_embed_meta: [['last_seq', 'INTEGER NOT NULL DEFAULT 0'], ['updated_mark', "TEXT NOT NULL DEFAULT ''"]],
     note_embed_chunks: [['model', "TEXT NOT NULL DEFAULT ''"]],

@@ -473,7 +473,7 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
   }
 }
 
-function installDebate({ db, route, readBody, llm, searchReferences, webSearch, noteSearch, semanticNotes, log = () => {}, now = Date.now }) {
+function installDebate({ db, route, readBody, json, llm, searchReferences, webSearch, noteSearch, semanticNotes, log = () => {}, now = Date.now }) {
   ensureSchema(db, ['debate']);
   const active = new Map();
   const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -553,6 +553,56 @@ function installDebate({ db, route, readBody, llm, searchReferences, webSearch, 
       res.off('close', abort);
       active.delete(key);
     }
+  });
+  /* 完整过程留在库里；下面三个只读/标记端点让用户随时重新打开，而不是只有
+     当前抽屉里那一份。正文写入仍只走前端提案，不需要把整场辩论塞进笔记。 */
+  route('GET', '/api/debates/list', async ({ u, res, USER }) => {
+    const noteUid = String(u.searchParams.get('note_uid') || '').slice(0, 100);
+    const limit = Math.max(1, Math.min(50, Number(u.searchParams.get('limit')) || 20));
+    const rows = noteUid
+      ? db.prepare(`SELECT d.id,d.note_uid,d.page_id,d.selection_text,d.crux,d.status,d.rounds,d.model,
+          d.created_at,d.updated_at,d.applied_kind,d.proposal_id,d.applied_at,
+          (SELECT count(*) FROM note_debate_turns t WHERE t.user=d.user AND t.debate_id=d.id) AS turn_count
+        FROM note_debates d WHERE d.user=? AND d.note_uid=? ORDER BY d.created_at DESC LIMIT ?`).all(USER, noteUid, limit)
+      : db.prepare(`SELECT d.id,d.note_uid,d.page_id,d.selection_text,d.crux,d.status,d.rounds,d.model,
+          d.created_at,d.updated_at,d.applied_kind,d.proposal_id,d.applied_at,
+          (SELECT count(*) FROM note_debate_turns t WHERE t.user=d.user AND t.debate_id=d.id) AS turn_count
+        FROM note_debates d WHERE d.user=? ORDER BY d.created_at DESC LIMIT ?`).all(USER, limit);
+    return json(res, 200, { debates: rows.map(row => ({ ...row, selection_text: cap(row.selection_text, 200), crux: cap(row.crux, 240) })) });
+  });
+  route('GET', '/api/debates/detail', async ({ u, res, USER }) => {
+    const id = String(u.searchParams.get('id') || '').slice(0, 100);
+    if (!id) fail(400, '需要辩论 id。');
+    const row = db.prepare('SELECT * FROM note_debates WHERE user=? AND id=?').get(USER, id);
+    if (!row) fail(404, '辩论记录不存在。');
+    let verdict = null;
+    if (row.verdict_json) { try { verdict = JSON.parse(row.verdict_json); } catch { verdict = null; } }
+    let selectionIds = []; try { selectionIds = JSON.parse(row.selection_ids_json || '[]'); } catch {}
+    const turns = db.prepare('SELECT seq,round,seat,phase,content,meta_json,created_at FROM note_debate_turns WHERE user=? AND debate_id=? ORDER BY seq').all(USER, id)
+      .map(turn => { let meta = {}; try { meta = JSON.parse(turn.meta_json || '{}'); } catch {} return { ...turn, meta }; });
+    return json(res, 200, {
+      debate: {
+        id: row.id, note_uid: row.note_uid, page_id: row.page_id,
+        selection_text: row.selection_text, selection_ids: selectionIds,
+        page_version: row.page_version, page_hash: row.page_hash,
+        crux: row.crux, status: row.status, rounds: row.rounds, model: row.model,
+        verdict, error: row.error, created_at: row.created_at, updated_at: row.updated_at,
+        applied_kind: row.applied_kind, proposal_id: row.proposal_id, applied_at: row.applied_at,
+      },
+      turns,
+    });
+  });
+  route('POST', '/api/debates/applied', async ({ req, res, USER }) => {
+    const body = await readBody(req, 4096, { json: true });
+    if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, '请求体必须是对象。');
+    const id = String(body.id || '').slice(0, 100);
+    const kind = String(body.kind || '');
+    if (!id) fail(400, '需要辩论 id。');
+    if (!['stable_revision', 'sharp_revision'].includes(kind)) fail(400, '未知的采纳档位。');
+    const updated = db.prepare("UPDATE /* tenant:system */ note_debates SET applied_kind=?,proposal_id=?,applied_at=?,updated_at=? WHERE user=? AND id=?")
+      .run(kind, String(body.proposal_id || '').slice(0, 100), now(), now(), USER, id);
+    if (!updated.changes) fail(404, '辩论记录不存在。');
+    return json(res, 200, { ok: true });
   });
   return { active };
 }

@@ -141,4 +141,4 @@ contenteditable 删空后直接输入，文字会"裸"放在编辑器根节点�
 
 **首版刻意不做**：`note_comments` 页边批注（当前库没有该表）、每席位独立模型、裁判偏好档位、断线续流和跨块选择的一键采纳。跨块选择提示复制改写稿，避免整块替换误伤。
 
-**数据**：`note_debates` 保存选区、争点、状态、轮数、模型和裁决 JSON；`note_debate_turns` 保存逐席发言。两表纳入 schema 集中管理与租户审计；SSE 事件为 `meta/seat_start/delta/seat_end/verdict/error/done`。
+**数据**：`note_debates` 保存选区、争点、状态、轮数、模型、裁决 JSON 与采纳标记；`note_debate_turns` 保存逐席发言。记录列表/详情端点让用户随时重看完整过程，采纳只写 `applied_kind`，不删除辩论。两表纳入 schema 集中管理与租户审计；SSE 事件为 `meta/seat_start/delta/seat_end/verdict/error/done`。

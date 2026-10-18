@@ -34205,6 +34205,7 @@ ${d.content || ""}` };
   var controller = null;
   var currentSelection = null;
   var currentVerdict = null;
+  var currentDebateId = null;
   var panel = null;
   var activeCards = /* @__PURE__ */ new Map();
   function ensurePanel() {
@@ -34217,16 +34218,20 @@ ${d.content || ""}` };
     panel.innerHTML = `
     <header class="debate-head">
       <div><p class="debate-eyebrow">\u7EB8\u8FB9\u601D\u8FA8\u5EAD</p><h2>\u6B63\u53CD\u4E24\u5E2D \xB7 \u4E3B\u5BA1\u4E00\u4EBA</h2></div>
-      <button type="button" id="debateClose" class="debate-close" aria-label="\u5173\u95ED\u601D\u8FA8\u5EAD">\xD7</button>
+      <div class="debate-head-actions"><button type="button" id="debateHistoryBtn" class="debate-link">\u8BB0\u5F55</button><button type="button" id="debateClose" class="debate-close" aria-label="\u5173\u95ED\u601D\u8FA8\u5EAD">\xD7</button></div>
     </header>
     <p id="debateStatus" class="debate-status" role="status" aria-live="polite">\u51C6\u5907\u5F00\u5EAD\u2026</p>
     <blockquote id="debateQuote" class="debate-quote"></blockquote>
+    <div id="debateHistoryView" class="debate-history" hidden></div>
     <div id="debateTurns" class="debate-turns" aria-live="polite"></div>
     <div id="debateVerdict" class="debate-verdict"></div>
     <footer class="debate-foot"><span id="debateMeta"></span><button type="button" id="debateStop">\u505C\u6B62</button></footer>`;
     document.body.appendChild(panel);
     $("#debateClose").addEventListener("click", () => {
       panel.hidden = true;
+    });
+    $("#debateHistoryBtn").addEventListener("click", () => {
+      openHistory().catch((e) => setStatus(e.message || "\u8BFB\u53D6\u8BB0\u5F55\u5931\u8D25", "error"));
     });
     $("#debateStop").addEventListener("click", () => {
       if (!controller) return;
@@ -34246,7 +34251,12 @@ ${d.content || ""}` };
     p.hidden = false;
     currentSelection = selection;
     currentVerdict = null;
+    currentDebateId = null;
     activeCards.clear();
+    $("#debateHistoryView").hidden = true;
+    $("#debateQuote").hidden = false;
+    $("#debateTurns").hidden = false;
+    $("#debateVerdict").hidden = false;
     $("#debateQuote").textContent = selection.text;
     $("#debateTurns").replaceChildren();
     $("#debateVerdict").replaceChildren();
@@ -34367,6 +34377,118 @@ ${d.content || ""}` };
     box.appendChild(copy);
     box.scrollIntoView({ block: "nearest" });
   }
+  function formatDebateTime(ms) {
+    try {
+      return new Date(Number(ms) || 0).toLocaleString("zh-CN", { hour12: false });
+    } catch {
+      return "";
+    }
+  }
+  function renderHistoryList(debates) {
+    const box = $("#debateHistoryView");
+    box.replaceChildren();
+    const head = document.createElement("div");
+    head.className = "debate-history-head";
+    const title = document.createElement("b");
+    title.textContent = "\u8FD9\u7BC7\u7B14\u8BB0\u7684\u601D\u8FA8\u8BB0\u5F55";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "debate-link";
+    back.textContent = "\u8FD4\u56DE";
+    back.addEventListener("click", () => {
+      box.hidden = true;
+      $("#debateQuote").hidden = false;
+      $("#debateTurns").hidden = false;
+      $("#debateVerdict").hidden = false;
+      $("#debateStop").hidden = !controller;
+      if (!controller && !currentDebateId) panel.hidden = true;
+    });
+    head.append(title, back);
+    box.appendChild(head);
+    if (!debates.length) {
+      const empty = document.createElement("p");
+      empty.className = "debate-history-empty";
+      empty.textContent = "\u8FD8\u6CA1\u6709\u8BB0\u5F55\u3002\u9009\u4E2D\u4E00\u6BB5\u539F\u6587\u5F00\u5EAD\u540E\uFF0C\u5B8C\u6574\u8FC7\u7A0B\u4F1A\u81EA\u52A8\u7559\u5728\u8FD9\u91CC\u3002";
+      box.appendChild(empty);
+      return;
+    }
+    for (const row of debates) {
+      const button3 = document.createElement("button");
+      button3.type = "button";
+      button3.className = "debate-history-item";
+      const meta = document.createElement("span");
+      meta.className = "debate-history-meta";
+      const status2 = row.status === "completed" ? "\u5DF2\u5B8C\u6210" : row.status === "interrupted" ? "\u5DF2\u4E2D\u65AD" : row.status === "failed" ? "\u5931\u8D25" : "\u8FDB\u884C\u4E2D";
+      meta.textContent = `${formatDebateTime(row.created_at)} \xB7 ${status2} \xB7 ${row.rounds}\u8F6E \xB7 ${row.turn_count}\u6761\u53D1\u8A00${row.applied_kind ? " \xB7 \u5DF2\u91C7\u7EB3" : ""}`;
+      const text2 = document.createElement("span");
+      text2.className = "debate-history-text";
+      text2.textContent = row.selection_text || row.crux || "\uFF08\u672A\u8BB0\u5F55\u539F\u53E5\uFF09";
+      button3.append(meta, text2);
+      button3.addEventListener("click", () => loadSavedDebate(row.id).catch((e) => setStatus(e.message || "\u8BFB\u53D6\u8BB0\u5F55\u5931\u8D25", "error")));
+      box.appendChild(button3);
+    }
+  }
+  async function openHistory() {
+    if (controller) {
+      showToast("\u5148\u505C\u6B62\u5F53\u524D\u8FD9\u573A\u601D\u8FA8\uFF0C\u518D\u770B\u8BB0\u5F55\u3002");
+      return;
+    }
+    const p = ensurePanel();
+    p.hidden = false;
+    $("#debateHistoryView").hidden = false;
+    $("#debateQuote").hidden = true;
+    $("#debateTurns").hidden = true;
+    $("#debateVerdict").hidden = true;
+    $("#debateStop").hidden = true;
+    setStatus("\u6B63\u5728\u8BFB\u53D6\u601D\u8FA8\u8BB0\u5F55\u2026");
+    const noteUid = String(state.noteUid || "");
+    if (!noteUid) {
+      setStatus("\u8FD8\u6CA1\u6709\u6253\u5F00\u7B14\u8BB0\u3002", "error");
+      return;
+    }
+    const response = await apiFetch("/api/debates/list?note_uid=" + encodeURIComponent(noteUid), { timeoutMs: 1e4 });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "\u8BFB\u53D6\u8BB0\u5F55\u5931\u8D25");
+    renderHistoryList(Array.isArray(data.debates) ? data.debates : []);
+    setStatus("\u5B8C\u6574\u8FC7\u7A0B\u4FDD\u5B58\u5728\u672C\u5730\u6570\u636E\u5E93\uFF0C\u4E0D\u4F1A\u968F\u62BD\u5C49\u5173\u95ED\u800C\u4E22\u5931\u3002", "done");
+  }
+  async function loadSavedDebate(id) {
+    const response = await apiFetch("/api/debates/detail?id=" + encodeURIComponent(id), { timeoutMs: 1e4 });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "\u8BFB\u53D6\u8BB0\u5F55\u5931\u8D25");
+    const debate = data.debate || {};
+    const turns = Array.isArray(data.turns) ? data.turns : [];
+    currentDebateId = debate.id;
+    currentSelection = {
+      text: debate.selection_text || "",
+      ids: Array.isArray(debate.selection_ids) ? debate.selection_ids : [],
+      noteUid: debate.note_uid,
+      pageId: debate.page_id
+    };
+    currentVerdict = debate.verdict || null;
+    $("#debateHistoryView").hidden = true;
+    $("#debateQuote").hidden = false;
+    $("#debateTurns").hidden = false;
+    $("#debateVerdict").hidden = false;
+    $("#debateStop").hidden = true;
+    $("#debateQuote").textContent = debate.selection_text || "";
+    const box = $("#debateTurns");
+    box.replaceChildren();
+    activeCards.clear();
+    for (const turn of turns) {
+      if (turn.phase === "verdict" && debate.verdict) continue;
+      const card = turnCard(turn);
+      const body2 = card.querySelector(".debate-turn-body");
+      body2.textContent = turn.content || "";
+      body2.setAttribute("aria-busy", "false");
+    }
+    $("#debateVerdict").replaceChildren();
+    if (debate.verdict) renderVerdict(debate.verdict);
+    const status2 = debate.status === "completed" ? "\u5DF2\u5B8C\u6210" : debate.status === "interrupted" ? "\u5DF2\u4E2D\u65AD" : debate.status === "failed" ? "\u5931\u8D25" : "\u8FDB\u884C\u4E2D";
+    const applied = debate.applied_kind ? ` \xB7 \u5DF2\u91C7\u7EB3${debate.applied_kind === "sharp_revision" ? "\u950B\u5229\u7A3F" : "\u7A33\u5065\u7A3F"}` : "";
+    setStatus(`\u5386\u53F2\u8BB0\u5F55 \xB7 ${status2}${applied}\u3002\u8FD9\u662F\u57FA\u4E8E ${formatDebateTime(debate.created_at)} \u7684\u6B63\u6587\u7248\u672C\u3002`, "done");
+    $("#debateMeta").textContent = `\u6A21\u578B ${debate.model || "\u5386\u53F2\u914D\u7F6E"} \xB7 ${debate.rounds || 1} \u8F6E`;
+  }
   async function withProposalMutation2(fn) {
     suspendProposalGuard();
     try {
@@ -34403,11 +34525,19 @@ ${d.content || ""}` };
       summary: kind === "sharp_revision" ? "\u601D\u8FA8\u5EAD\u91C7\u7EB3\u950B\u5229\u6539\u5199" : "\u601D\u8FA8\u5EAD\u91C7\u7EB3\u7A33\u5065\u6539\u5199",
       tool: "debate_verdict"
     });
-    showToast("\u5DF2\u751F\u6210\u5F85\u5BA1\u4FEE\u8BA2\uFF1B\u70B9\u300C\u5E94\u7528\u300D\u540E\u624D\u4F1A\u5199\u5165\u6B63\u6587\u3002");
-    panel.hidden = true;
+    if (currentDebateId) {
+      apiFetch("/api/debates/applied", {
+        method: "POST",
+        body: JSON.stringify({ id: currentDebateId, kind, proposal_id: activeProposal?.proposal_id || "" })
+      }).catch(() => {
+      });
+    }
+    showToast("\u5DF2\u751F\u6210\u5F85\u5BA1\u4FEE\u8BA2\uFF1B\u5B8C\u6574\u8FA9\u8BBA\u8BB0\u5F55\u5DF2\u4FDD\u5B58\uFF0C\u53EF\u5728\u300C\u8BB0\u5F55\u300D\u91CC\u91CD\u770B\u3002");
+    setStatus("\u5DF2\u751F\u6210\u5F85\u5BA1\u4FEE\u8BA2\u3002\u70B9\u300C\u5E94\u7528\u300D\u540E\u624D\u4F1A\u5199\u5165\u6B63\u6587\uFF1B\u5B8C\u6574\u8FC7\u7A0B\u5DF2\u4FDD\u5B58\u3002", "done");
   }
   function handleEvent(event, data) {
     if (event === "meta") {
+      currentDebateId = data.debate_id || currentDebateId;
       const sources = Array.isArray(data.sources) && data.sources.length ? " \xB7 \u5DF2\u8BFB\uFF1A" + data.sources.join("\u3001") : "";
       $("#debateMeta").textContent = `\u6A21\u578B ${data.model || "\u5F53\u524D\u914D\u7F6E"} \xB7 ${data.rounds || 1} \u8F6E \xB7 \u7EA6 ${data.context_chars || 0} \u5B57\u4E0A\u4E0B\u6587${sources}`;
       return;
@@ -34524,6 +34654,8 @@ ${d.content || ""}` };
     document.addEventListener("alongside:debate", (event) => {
       startDebate(event.detail).catch((error2) => showToast(error2.message || "\u601D\u8FA8\u6CA1\u6709\u5B8C\u6210"));
     });
+    const openHistoryButton = $("#debateHistoryOpen");
+    if (openHistoryButton) openHistoryButton.addEventListener("click", () => openHistory().catch((error2) => showToast(error2.message || "\u8BFB\u53D6\u8BB0\u5F55\u5931\u8D25")));
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && panel && !panel.hidden && !controller) panel.hidden = true;
     });
