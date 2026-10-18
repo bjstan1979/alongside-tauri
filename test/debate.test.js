@@ -38,6 +38,7 @@ function fakeLLM(calls, { citations = ['E1'], evidence = 5 } = {}) {
         if (prompt.includes('【开庭任务】')) return say('远程办公在跨时区团队中是否仍能提高效率？');
         if (prompt.includes('【控场任务】')) return say('反方回避了跨时区协作成本。下一轮请回答：同步成本由谁承担？');
         if (prompt.includes('【终局任务】')) return say(JSON.stringify({
+          crux_answer: '在通勤成本高的岗位可能有条件成立，但跨时区协作会抵消部分收益。',
           scores: { evidence, logic: 4, resilience: 3 },
           strongest_pro: '减少通勤',
           strongest_con: '时区同步成本被忽略',
@@ -91,6 +92,7 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
     assert.equal(out.verdict.scores.evidence, 5);
     assert.deepEqual(out.verdict.citations, ['ref-1']);
     assert.equal(out.verdict.crux, '远程办公在跨时区团队中是否仍能提高效率？');
+    assert.match(out.verdict.crux_answer, /有条件成立/);
     const rows = db.prepare('SELECT seat,round,phase FROM note_debate_turns WHERE debate_id=? ORDER BY seq').all('d1');
     assert.deepEqual(rows.map(r => [r.seat, r.round, r.phase]), [
       ['judge', 0, 'framing'], ['pro', 1, 'argument'], ['con', 1, 'argument'],
@@ -140,6 +142,8 @@ test('三轮：11 次调用，轮次与终局仍按顺序落库', async () => {
     assert.equal(out.turns.filter(t => t.phase === 'mid').length, 3);
     assert.equal(events.filter(e => e.event === 'seat_start').length, 11);
     assert.match(calls.at(-1).messages[1].content, /完整交锋/);
+    assert.match(calls[9].messages[1].content, /不要向任何一方提问/);
+    assert.doesNotMatch(calls[9].messages[1].content, /给下一轮/);
   } finally { db.close(); }
 });
 

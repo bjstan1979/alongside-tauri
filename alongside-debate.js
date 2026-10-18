@@ -282,6 +282,7 @@ function normalizeVerdict(raw, evidence, crux) {
   const sharp = cap(obj.sharp_revision, 4000);
   return {
     crux: cap(obj.crux || crux, 240),
+    crux_answer: cap(obj.crux_answer, 500),
     scores,
     strongest_pro: cap(obj.strongest_pro, 500),
     strongest_con: cap(obj.strongest_con, 500),
@@ -426,7 +427,7 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
       await emit('seat_start', { seat: 'judge', round, phase: 'mid' });
       const last = round === debate.rounds;
       const mid = await call('judge', `${caseText}\n\n【争点】${crux}\n\n【本轮发言】\n正方：${pro}\n反方：${con}\n\n【控场任务】只输出不超过60字：${last
-        ? '指出哪一方回避了原句的核心，并指出终局必须回答但尚未解决的问题。不要要求下一轮，不要总结双方。'
+        ? '做收束，不再提问：用陈述句指出哪一方回避了原句的核心，并说明终局将裁断的剩余分歧。不要向任何一方提问，不要出现“下一轮/追问/必须回答”，不要总结双方。'
         : '点名哪一方回避了争点，并给下一轮一个必须正面回答的追问。不要总结双方。'}`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('judge') });
       await record('judge', round, 'mid', cap(mid, 60));
     }
@@ -434,7 +435,7 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
     update({ status: 'verdict' });
     await emit('seat_start', { seat: 'judge', round: 0, phase: 'verdict' });
     const verdictText = await call('judge', `${caseText}\n\n【争点】${crux}\n\n【完整交锋】\n${cap(transcript.join('\n'), 6000)}\n\n【终局任务】只输出一个 JSON 对象，不要 Markdown 代码围栏，不要额外文字：
-{"scores":{"evidence":1-5,"logic":1-5,"resilience":1-5},"strongest_pro":"...","strongest_con":"...","unresolved":"...","stable_revision":"只替换原句的稳健纯文本","sharp_revision":"只替换原句的锋利纯文本","citations":["资料 id 或 E1"]}
+{"crux_answer":"用一句话直接回答争点，可以是有条件的是/否/无法判定","scores":{"evidence":1-5,"logic":1-5,"resilience":1-5},"strongest_pro":"...","strongest_con":"...","unresolved":"...","stable_revision":"只替换原句的稳健纯文本","sharp_revision":"只替换原句的锋利纯文本","citations":["资料 id 或 E1"]}
 评分锚点：evidence=证据是否可核验；logic=推理是否成立；resilience=结论在边界条件下是否站得住。始终围绕原句评分，不要把反方提出的新框架当作争点；若一方偷换概念，在 unresolved 指出。若没有有效引用，evidence 不得高于2；在 unresolved 说明还缺什么证据。stable_revision 与 sharp_revision 都只改原句，不改其它段落。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('judge') });
     const verdict = normalizeVerdict(verdictText, evidence, crux);
     await record('judge', 0, 'verdict', cap(verdictText, 4000), { verdict });

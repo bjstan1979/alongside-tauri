@@ -9044,3 +9044,18 @@ ul.note-list.mm,
     padding-inline: 14px;
   }
 }
+.debate-score-legend {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.debate-answer {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font: 15px/1.65 var(--font-agent);
+  color: var(--ink);
+}

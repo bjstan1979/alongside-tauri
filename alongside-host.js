@@ -34301,6 +34301,16 @@ ${d.content || ""}` };
       scoreRow.appendChild(cell);
     }
     box.appendChild(scoreRow);
+    const legend = document.createElement("p");
+    legend.className = "debate-score-legend";
+    legend.textContent = "\u8BC1\u636E\uFF1A\u5F15\u7528\u80FD\u5426\u843D\u5230\u8D44\u6599/\u7B14\u8BB0\uFF1B\u903B\u8F91\uFF1A\u524D\u63D0\u80FD\u5426\u63A8\u51FA\u7ED3\u8BBA\uFF1B\u8FB9\u754C\uFF1A\u53CD\u4F8B\u4E0E\u6761\u4EF6\u53D8\u5316\u4E0B\u662F\u5426\u4ECD\u7AD9\u5F97\u4F4F\u3002\u8FD9\u662F\u8BBA\u8BC1\u8D28\u91CF\u8BC4\u5206\uFF0C\u4E0D\u662F\u4E8B\u5B9E\u5224\u51B3\u3002";
+    box.appendChild(legend);
+    if (verdict.crux_answer) {
+      const answer = document.createElement("p");
+      answer.className = "debate-answer";
+      answer.textContent = "\u88C1\u51B3\uFF1A" + verdict.crux_answer;
+      box.appendChild(answer);
+    }
     if (verdict.crux) {
       const crux = document.createElement("p");
       crux.className = "debate-crux";

@@ -112,6 +112,16 @@ function renderVerdict(verdict) {
     scoreRow.appendChild(cell);
   }
   box.appendChild(scoreRow);
+  const legend = document.createElement('p');
+  legend.className = 'debate-score-legend';
+  legend.textContent = '证据：引用能否落到资料/笔记；逻辑：前提能否推出结论；边界：反例与条件变化下是否仍站得住。这是论证质量评分，不是事实判决。';
+  box.appendChild(legend);
+  if (verdict.crux_answer) {
+    const answer = document.createElement('p');
+    answer.className = 'debate-answer';
+    answer.textContent = '裁决：' + verdict.crux_answer;
+    box.appendChild(answer);
+  }
   if (verdict.crux) {
     const crux = document.createElement('p');
     crux.className = 'debate-crux';
