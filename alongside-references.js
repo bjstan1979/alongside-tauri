@@ -55,7 +55,8 @@ function validateZipPath(v){
   }
   if(v.length>1024||/^[\/]|[\\\x00-\x1f]|^[a-z][a-z\d+.-]*:/i.test(v)||v.split('/').some(p=>p==='..'))fail('ZIP 插图位置无效。');
 }
-function installReferences({db,route,readBody,json,semanticReferences=null}){
+function installReferences({db,route,readBody,json,semanticReferences=null,root=null}){
+  const {writeOriginal,readOriginal:readStoredOriginal,removeOriginal}=require('./alongside-reference-files.js');
   db.exec(`CREATE TABLE IF NOT EXISTS reference_assets (
     id TEXT PRIMARY KEY,user TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,
     size INTEGER NOT NULL,original BLOB NOT NULL,document TEXT,created_at TEXT DEFAULT (datetime('now','localtime')));
@@ -106,6 +107,23 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
   if(!columns.includes('origin_task_run'))db.exec('ALTER TABLE reference_assets ADD COLUMN origin_task_run TEXT');
   if(!columns.includes('retained'))db.exec('ALTER TABLE reference_assets ADD COLUMN retained INTEGER NOT NULL DEFAULT 0');
   if(!columns.includes('source_url'))db.exec('ALTER TABLE reference_assets ADD COLUMN source_url TEXT');
+  if(!columns.includes('original_path'))db.exec('ALTER TABLE reference_assets ADD COLUMN original_path TEXT');
+  /* 旧库一次性把 original BLOB 外置到 <data>/references/<id>：先写文件再清空列，
+     崩溃后下次启动会重试；读写路径同时兼容未迁移的 BLOB 行。 */
+  if(root){
+    try{
+      const pending=db.prepare('SELECT id,user FROM reference_assets WHERE length(original)>0').all();
+      let moved=0;
+      for(const row of pending){
+        const full=db.prepare('SELECT original FROM reference_assets WHERE id=? AND user=?').get(row.id,row.user);
+        if(!full?.original?.length)continue;
+        writeOriginal(root,row.id,full.original);
+        db.prepare("UPDATE reference_assets SET original=X'',original_path=? WHERE id=? AND user=?").run(row.id,row.id,row.user);
+        moved++;
+      }
+      if(moved)console.log('[references] 原件外置完成：'+moved+' 份');
+    }catch(e){ console.warn('[references] 原件外置失败（仍从数据库读取）：'+(e.message||e)); }
+  }
   if(!db.prepare('PRAGMA table_info(note_references)').all().some(c=>c.name==='bookshelf_uid'))db.exec('ALTER TABLE note_references ADD COLUMN bookshelf_uid TEXT');
   db.exec(`UPDATE note_references
     SET bookshelf_uid=(SELECT n.bookshelf_uid FROM notes n WHERE n.user=note_references.user AND n.note_uid=note_references.note_uid)
@@ -120,7 +138,11 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
   db.exec(`DELETE FROM note_references WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''
     AND rowid NOT IN (SELECT min(rowid) FROM note_references WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>'' GROUP BY user,bookshelf_uid,reference_id)`);
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS note_reference_shelf_owner ON note_references(user,bookshelf_uid,reference_id) WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''");
-  const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document,origin_task_run,source_url'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
+  const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document,origin_task_run,source_url,original_path'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
+  const originalBytes=row=>{
+    if(row.original&&row.original.length)return Buffer.from(row.original);
+    return readStoredOriginal(root,row.id);
+  };
   const getLink=(user,uid,id)=>{
     const shelf=scope(user,uid);
     return db.prepare('SELECT * FROM note_references WHERE user=? AND bookshelf_uid=? AND reference_id=?').get(user,shelf,identity(id));
@@ -173,13 +195,15 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     const used=db.prepare('SELECT coalesce(sum(size+coalesce(length(CAST(document AS BLOB)),0)),0) n FROM reference_assets WHERE user=?').get(USER).n;
     if(used+bytes.length+(document?Buffer.byteLength(document):0)>256*1024*1024)fail('本地资料已达 256 MB 上限。',413);
     const id='ref-'+crypto.randomUUID();
+    let external=false;
     db.exec('BEGIN');
     try{
       const parsedDocument=document?JSON.parse(document):null;
-      db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,source_url) VALUES(?,?,?,?,?,?,?,?,?)').run(id,USER,b.name,b.kind,mime,bytes.length,bytes,document,sourceUrl);
+      if(root){try{writeOriginal(root,id,bytes);external=true;}catch(e){console.warn('[references] 原件外置失败，改存数据库：'+(e.message||e));}}
+      db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,source_url,original_path) VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,USER,b.name,b.kind,mime,bytes.length,external?Buffer.alloc(0):bytes,document,sourceUrl,external?id:null);
       indexReference(id,USER,parsedDocument);
       db.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id) VALUES(?,?,?,?)').run(USER,b.note_uid,shelf,id);db.exec('COMMIT');
-    }catch(e){db.exec('ROLLBACK');throw e;}
+    }catch(e){db.exec('ROLLBACK');if(external)removeOriginal(root,id);throw e;}
     return {reference:metadata(getAsset(USER,id))};
   });
   register('POST','/share',async({USER,req})=>{
@@ -196,7 +220,7 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=? AND reference_id=?').run(USER,link.bookshelf_uid,b.id);
     // Shared originals are retained for historical citations, never silently
     // break a note's source links. Unsent uploads have no historical consumers.
-    if(!link.shared && !db.prepare('SELECT 1 FROM note_references WHERE user=? AND reference_id=?').get(USER,b.id))db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL').run(b.id,USER);
+    if(!link.shared && !db.prepare('SELECT 1 FROM note_references WHERE user=? AND reference_id=?').get(USER,b.id)){const removed=db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND retained=0 AND origin_task_run IS NULL').run(b.id,USER);if(removed.changes)removeOriginal(root,b.id);}
     return {ok:true};
   });
   register('POST','/progress',async({USER,req})=>{
@@ -221,10 +245,11 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
   route('GET','/api/references/original',({USER,u,res})=>{
     try{
       const row=readable(USER,u,true);if(!['pdf','epub','zip'].includes(row.kind))fail('此接口仅提供 PDF、EPUB 或 ZIP 原件。');
+      const bytes=originalBytes(row);if(!bytes)fail('资料原件不可用。',404);
       res.writeHead(200,{'Content-Type':row.kind==='pdf'?'application/pdf':row.kind==='zip'?'application/zip':'application/epub+zip','Content-Length':row.size,
         'Cache-Control':'private, no-store','Content-Disposition':'attachment; filename="reference.'+row.kind+'"',
         'X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'",'Cross-Origin-Resource-Policy':'same-origin'});
-      return res.end(Buffer.from(row.original));
+      return res.end(bytes);
     }catch(e){return json(res,e.status||400,{error:e.status?e.message:'资料读取失败。'});}
   });
   register('GET','/read',({USER,u})=>{
@@ -240,7 +265,8 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
   });
   register('GET','/image',({USER,u})=>{
     const row=readable(USER,u,true);if(row.kind!=='image')fail('这份资料不是图片。');
-    return {dataUrl:'data:'+row.mime+';base64,'+Buffer.from(row.original).toString('base64')};
+    const bytes=originalBytes(row);if(!bytes)fail('资料原件不可用。',404);
+    return {dataUrl:'data:'+row.mime+';base64,'+bytes.toString('base64')};
   });
   /* 资料内嵌插图按序取图（md 抓取图/docx 内嵌/ZIP 包内/EPUB）：文字阅读版的阅读器与
      agent read_reference 的 image_index 共用。zipPath 是 data URL 时直接回、包内路径时
@@ -258,7 +284,8 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     const zipModule=await import(pathToFileURL(path.join(__dirname,'src','host','reference-zip.js')).href);
     const zipImageDataUrl=zipModule.zipImageDataUrl;
     try{
-      const u8=new Uint8Array(row.original.buffer,row.original.byteOffset,row.original.length);
+      const source=originalBytes(row);if(!source)fail('资料原件不可用。',404);
+      const u8=new Uint8Array(source.buffer,source.byteOffset,source.length);
       return {dataUrl:await zipImageDataUrl(u8,img.zipPath),alt:img.alt};
     }catch(e){fail('插图读取失败：'+e.message,404);}
   });

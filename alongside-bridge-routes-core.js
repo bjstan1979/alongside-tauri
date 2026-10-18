@@ -26,7 +26,7 @@ const noteSearch=createNoteSearch({db,log});
 /* 后台任务/发酵与聊天共用「用户当前配置的模型」，不再硬绑 Google OAuth。 */
 const llm=createLLM({db,antigravity,secrets});
 require('./alongside-proposals.js').installProposals({db,route,readBody,json,pages});
-installBookshelves({db,route,readBody,json});
+installBookshelves({db,route,readBody,json,root:DATA});
 route('GET','/api/note-pages',({u,res,USER})=>{
   try{
   const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,u.searchParams.get('note_uid')||'');
@@ -243,7 +243,7 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
   }
 });
 const refSemantic={fn:null};   // embed 装配后回填（装配顺序：references 在 embed 之前）
-installReferences({db,route,readBody,json,semanticReferences:(...a)=>refSemantic.fn?refSemantic.fn(...a):[]});
+installReferences({db,route,readBody,json,root:DATA,semanticReferences:(...a)=>refSemantic.fn?refSemantic.fn(...a):[]});
 require('./alongside-links-store.js').installPageLinks({db,route,readBody,json});
 const skills=installSkills({db,route,readBody,json,root:DATA,vault:secrets});
 require('./alongside-voice.js').installVoice({route,readBody,json,root:DATA});

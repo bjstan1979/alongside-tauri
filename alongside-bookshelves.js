@@ -383,7 +383,8 @@ function deleteShelfSession(db,user,bookshelfUid,session,expectedVersion){
   }
 }
 
-function installBookshelves({db,route,readBody,json}){
+function installBookshelves({db,route,readBody,json,root=null}){
+  const {removeOriginal}=require('./alongside-reference-files.js');
   const bad=(res,status,error)=>json(res,status,{error});
   route('GET','/api/bookshelves',({res,USER})=>json(res,200,{bookshelves:catalog(db,USER)}));
   route('GET','/api/bookshelves/sessions',({res,USER,u})=>{
@@ -510,8 +511,10 @@ function installBookshelves({db,route,readBody,json}){
       db.prepare('DELETE FROM bookshelf_title_markers WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       const removed=db.prepare('DELETE FROM bookshelves WHERE user=? AND bookshelf_uid=? AND version=?').run(USER,b.bookshelf_uid,b.expected_version);
       if(!removed.changes)throw Object.assign(new Error('书架已在其他窗口更新，请重新读取'),{status:409});
-      for(const {reference_id} of disposable)db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND NOT EXISTS (SELECT 1 FROM note_references WHERE reference_id=reference_assets.id AND user=?)').run(reference_id,USER,USER);
+      const removedRefs=[];
+      for(const {reference_id} of disposable){const removedRef=db.prepare('DELETE FROM reference_assets WHERE id=? AND user=? AND NOT EXISTS (SELECT 1 FROM note_references WHERE reference_id=reference_assets.id AND user=?)').run(reference_id,USER,USER);if(removedRef.changes)removedRefs.push(reference_id);}
       db.exec('COMMIT');
+      for(const id of removedRefs)removeOriginal(root,id);
       return json(res,200,{ok:true});
     }catch(e){db.exec('ROLLBACK');throw e;}
   });

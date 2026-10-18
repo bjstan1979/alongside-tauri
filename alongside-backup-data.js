@@ -80,14 +80,16 @@ function verify(dir){
     throw Error('迁移包来自更新版本的并肩，请先升级本机应用后再导入');
   const seen=new Set();
   for(const f of m.files){
-    if(!/^(alongside\.db|images\/[A-Za-z0-9][A-Za-z0-9._-]*)$/.test(f.path)||seen.has(f.path))throw Error('无效的备份文件路径');
+    if(!/^(alongside\.db|images\/[A-Za-z0-9][A-Za-z0-9._-]*|references\/ref-[a-f0-9-]{36})$/.test(f.path)||seen.has(f.path))throw Error('无效的备份文件路径');
     seen.add(f.path);
-    if(f.path.startsWith('images/')&&fs.lstatSync(path.join(dir,'images')).isSymbolicLink())throw Error('图片目录不能是符号链接');
+    for(const dirName of ['images','references']){
+      if(f.path.startsWith(dirName+'/')&&fs.lstatSync(path.join(dir,dirName)).isSymbolicLink())throw Error((dirName==='images'?'图片':'资料原件')+'目录不能是符号链接');
+    }
     const p=path.join(dir,f.path);
     if(regular(p).size!==f.size||digest(p)!==f.sha256)throw Error('备份校验不匹配：'+f.path);
   }
   if(!seen.has('alongside.db'))throw Error('缺少数据库');
-  const actual=fs.readdirSync(dir).flatMap(n=>n==='images'?fs.readdirSync(path.join(dir,n)).map(i=>'images/'+i):n==='manifest.json'?[]:[n]);
+  const actual=fs.readdirSync(dir).flatMap(n=>['images','references'].includes(n)?fs.readdirSync(path.join(dir,n)).map(i=>n+'/'+i):n==='manifest.json'?[]:[n]);
   if(actual.some(n=>!seen.has(n)))throw Error('快照包含清单外文件');
   if(hash(JSON.stringify(m.files))!==m.fingerprint)throw Error('备份清单指纹不一致');
   if(JSON.stringify(inspectDB(path.join(dir,'alongside.db')))!==JSON.stringify(m.counts))throw Error('数据库记录数不一致');
@@ -192,18 +194,21 @@ async function snapshot(cfg){
     }finally{db.close();}
     fs.chmodSync(path.join(temp,'alongside.db'),0o600);
     const files=['alongside.db'],prevSnap=previousSnapshot(cfg.localDir,cfg.owner);
-    if(fs.existsSync(cfg.images)){
-      if(fs.lstatSync(cfg.images).isSymbolicLink())throw Error('图片目录不能是符号链接');
-      fs.mkdirSync(path.join(temp,'images'),{mode:0o700});
-      for(const name of fs.readdirSync(cfg.images).sort()){
-        if(!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name))throw Error('图片目录包含不支持的文件名');
-        const src=path.join(cfg.images,name),dest=path.join(temp,'images',name),before=digest(src),rel='images/'+name;
+    const copyTree=(dirName,prefix,namePattern,errorMessage)=>{
+      if(!fs.existsSync(cfg[dirName]))return;
+      if(fs.lstatSync(cfg[dirName]).isSymbolicLink())throw Error(errorMessage);
+      fs.mkdirSync(path.join(temp,prefix),{mode:0o700});
+      for(const name of fs.readdirSync(cfg[dirName]).sort()){
+        if(!namePattern.test(name))throw Error((dirName==='images'?'图片':'资料原件')+'目录包含不支持的文件名');
+        const src=path.join(cfg[dirName],name),dest=path.join(temp,prefix,name),before=digest(src),rel=prefix+'/'+name;
         if(!linkPrevious(prevSnap,rel,src,dest,before)){
-          copyFile(src,dest);if(digest(dest)!==before||digest(src)!==before)throw Error('图片在备份期间发生变化，请重试');
+          copyFile(src,dest);if(digest(dest)!==before||digest(src)!==before)throw Error('文件在备份期间发生变化，请重试');
         }
         files.push(rel);
       }
-    }
+    };
+    copyTree('images','images',/^[A-Za-z0-9][A-Za-z0-9._-]*$/,'图片目录不能是符号链接');
+    copyTree('references','references',/^ref-[a-f0-9-]{36}$/,'资料原件目录不能是符号链接');
     const entries=files.map(f=>({path:f,size:regular(path.join(temp,f)).size,sha256:digest(path.join(temp,f))}));
     const fingerprint=hash(JSON.stringify(entries)), prev=records(cfg.localDir,cfg.owner)[0];
     if(prev?.fingerprint===fingerprint){
@@ -215,7 +220,7 @@ async function snapshot(cfg){
       }
     }
     const manifest={format:FORMAT,schemaVersion:dbSchemaVersion(path.join(temp,'alongside.db')),owner:cfg.owner,createdAt:Date.now(),fingerprint,files:entries,counts:inspectDB(path.join(temp,'alongside.db')),credentials:'excluded; member access tokens must be reissued'};
-    writeJSON(path.join(temp,'manifest.json'),manifest);verify(temp);if(fs.existsSync(path.join(temp,'images')))sync(path.join(temp,'images'),true);sync(temp,true);
+    writeJSON(path.join(temp,'manifest.json'),manifest);verify(temp);for(const dirName of ['images','references'])if(fs.existsSync(path.join(temp,dirName)))sync(path.join(temp,dirName),true);sync(temp,true);
     fs.renameSync(temp,path.join(cfg.localDir,name));sync(cfg.localDir,true);prune(cfg.localDir,cfg.owner);
     return {name,createdAt:manifest.createdAt,fingerprint,counts:manifest.counts,unchanged:false};
   }catch(e){fs.rmSync(temp,{recursive:true,force:true});throw e;}
@@ -233,8 +238,8 @@ function copyNAS(cfg,record){
   if(fs.existsSync(dest)){verify(dest);return record;}
   const temp=path.join(nasDir,'.partial-'+crypto.randomUUID());fs.mkdirSync(temp,{mode:0o700});
   /* Partial data stays for diagnosis; never clean a now-unmounted NAS path.（原内层 try/catch 为纯重抛，已解包） */
-  for(const f of m.files){if(f.path.startsWith('images/')&&!fs.existsSync(path.join(temp,'images')))fs.mkdirSync(path.join(temp,'images'),{mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
-  copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);if(fs.existsSync(path.join(temp,'images')))sync(path.join(temp,'images'),true);sync(temp,true);mounted(cfg);fs.renameSync(temp,dest);sync(nasDir,true);prune(nasDir,cfg.owner,true);return record;
+  for(const f of m.files){const parent=path.dirname(path.join(temp,f.path));fs.mkdirSync(parent,{recursive:true,mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
+  copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);for(const dirName of ['images','references'])if(fs.existsSync(path.join(temp,dirName)))sync(path.join(temp,dirName),true);sync(temp,true);mounted(cfg);fs.renameSync(temp,dest);sync(nasDir,true);prune(nasDir,cfg.owner,true);return record;
   }finally{fs.closeSync(fd);}
 }
 function copyNASWin(cfg,record){
@@ -244,14 +249,14 @@ function copyNASWin(cfg,record){
   if(fs.existsSync(dest)){verify(dest);return record;}
   const temp=path.join(cfg.nasDir,'.partial-'+crypto.randomUUID());fs.mkdirSync(temp,{mode:0o700});
   /* Partial data stays for diagnosis, mirroring the POSIX path.（原内层 try/catch 为纯重抛，已解包） */
-  for(const f of m.files){if(f.path.startsWith('images/')&&!fs.existsSync(path.join(temp,'images')))fs.mkdirSync(path.join(temp,'images'),{mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
+  for(const f of m.files){const parent=path.dirname(path.join(temp,f.path));fs.mkdirSync(parent,{recursive:true,mode:0o700});copyFile(path.join(src,f.path),path.join(temp,f.path));}
   copyFile(path.join(src,'manifest.json'),path.join(temp,'manifest.json'));verify(temp);fs.renameSync(temp,dest);prune(cfg.nasDir,cfg.owner,true);return record;
 }
 function prepare(src,dest){
   const m=verify(src);const target=path.resolve(dest);
   if(fs.existsSync(target))throw Error('恢复目标必须是尚不存在的新目录');
   directory(path.dirname(target));fs.mkdirSync(target,{mode:0o700});
-  for(const f of m.files){if(f.path.startsWith('images/')&&!fs.existsSync(path.join(target,'images')))fs.mkdirSync(path.join(target,'images'),{mode:0o700});copyFile(path.join(src,f.path),path.join(target,f.path));}
+  for(const f of m.files){const parent=path.dirname(path.join(target,f.path));fs.mkdirSync(parent,{recursive:true,mode:0o700});copyFile(path.join(src,f.path),path.join(target,f.path));}
   const db=new DatabaseSync(path.join(target,'alongside.db'));
   try{
     const has=t=>db.prepare("SELECT 1 FROM sqlite_master WHERE name=? AND type='table'").get(t);

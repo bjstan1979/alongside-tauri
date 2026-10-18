@@ -14,7 +14,7 @@
 
 根目录中的 `alongside-host.js`、`alongside-md.js`、`alongside-pm.js` 及其样式是发布产物，由页面直接加载，不是临时文件。`node_modules/` 是本地运行与构建依赖，也不作为垃圾清理。
 
-`alongside.db*`（包括 WAL/SHM）、`images/`、`.alongside-token`、`.alongside-secret*`、`.alongside-antigravity.json*` 是运行数据或凭据，禁止当作测试残留删除。`.alongside-secret` 是凭据加密主密钥：备份数据库时应单独妥善保管，丢失后已保存的 API Key 需重填、成员令牌需重置。
+`alongside.db*`（包括 WAL/SHM）、`images/`、`references/`、`.alongside-token`、`.alongside-secret*`、`.alongside-antigravity.json*` 是运行数据或凭据，禁止当作测试残留删除。`.alongside-secret` 是凭据加密主密钥：备份数据库时应单独妥善保管，丢失后已保存的 API Key 需重填、成员令牌需重置。
 
 ## 核心文档
 

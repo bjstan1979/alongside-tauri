@@ -52,7 +52,7 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
     });
     worker.on('error',()=>{if(child===worker){child=null;fail('备份进程未能启动');}});
     worker.on('exit',()=>{clearTimeout(deadline);if(blockedNAS===worker)blockedNAS=null;if(child!==worker)return;child=null;if(!localDone&&!status.error)fail('备份中断，下次检查会重试');});
-    worker.send({...paths(),owner,db:path.join(root,'alongside.db'),images:path.join(root,'images'),nasDue});
+    worker.send({...paths(),owner,db:path.join(root,'alongside.db'),images:path.join(root,'images'),references:path.join(root,'references'),nasDue});
     return true;
   }
   const tick=()=>{

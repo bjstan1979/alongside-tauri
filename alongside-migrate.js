@@ -31,7 +31,7 @@ function installMigrate({ route, readBody, json, root, backupDataPath, log }){
     let dir;
     try{ dir = b.dir ? cleanPath(b.dir) : path.join(root, 'migrate-export'); }catch(e){ return json(ctx.res, 400, { error: e.message }); }
     try{
-      const record = await backupData.snapshot({ localDir: dir, owner, db: path.join(root, 'alongside.db'), images: path.join(root, 'images'), platform: process.platform });
+      const record = await backupData.snapshot({ localDir: dir, owner, db: path.join(root, 'alongside.db'), images: path.join(root, 'images'), references: path.join(root, 'references'), platform: process.platform });
       const m = backupData.verify(path.join(dir, record.name));
       log('迁移包导出:', record.name, JSON.stringify(m.counts));
       json(ctx.res, 200, { ok: true, dir, name: record.name, path: path.join(dir, record.name), counts: m.counts, files: m.files.length, mb: +(bytesOf(m) / 1048576).toFixed(1), credentials: m.credentials });
@@ -80,7 +80,7 @@ function adoptPending(root, log){
   const markerPath = path.join(root, '.migrate-pending.json'), pending = path.join(root, '.migrate-pending');
   if(!fs.existsSync(markerPath)) return null;
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backupDir = path.join(root, '.pre-migrate-' + stamp), legacyNames = ['alongside.db', 'alongside.db-wal', 'alongside.db-shm', 'images'];
+  const backupDir = path.join(root, '.pre-migrate-' + stamp), legacyNames = ['alongside.db', 'alongside.db-wal', 'alongside.db-shm', 'images', 'references'];
   let movedLegacy = [];
   const writeMarker = value => {
     const temp = markerPath + '.tmp-' + crypto.randomUUID();
@@ -89,7 +89,7 @@ function adoptPending(root, log){
   };
   const recover = dir => {
     fs.mkdirSync(pending, { mode: 0o700, recursive: true });
-    for(const name of ['images', 'alongside.db']){
+    for(const name of ['images', 'references', 'alongside.db']){
       const live = path.join(root, name), staged = path.join(pending, name);
       if(fs.existsSync(live) && !fs.existsSync(staged)) fs.renameSync(live, staged);
     }
@@ -138,7 +138,7 @@ function adoptPending(root, log){
     fs.mkdirSync(backupDir, { mode: 0o700 });
     for(const n of legacyNames) backup(n);
     fs.renameSync(path.join(pending, 'alongside.db'), path.join(root, 'alongside.db'));
-    if(fs.existsSync(path.join(pending, 'images'))) fs.renameSync(path.join(pending, 'images'), path.join(root, 'images'));
+    for(const name of ['images', 'references'])if(fs.existsSync(path.join(pending, name))) fs.renameSync(path.join(pending, name), path.join(root, name));
     fs.rmSync(pending, { recursive: true, force: true });
     fs.rmSync(markerPath);
     log('[迁移] 已收编迁移包（来源 ' + (marker.source || '未知') + '），旧数据备份于 .pre-migrate-' + stamp);
@@ -156,7 +156,7 @@ function adoptPending(root, log){
        Keep the marker so the next startup can retry after transient EBUSY/EPERM. */
     try{
       fs.mkdirSync(pending, { mode: 0o700, recursive: true });
-      for(const name of ['images', 'alongside.db']){
+      for(const name of ['images', 'references', 'alongside.db']){
         const live = path.join(root, name), staged = path.join(pending, name);
         if(fs.existsSync(live) && !fs.existsSync(staged)) fs.renameSync(live, staged);
       }

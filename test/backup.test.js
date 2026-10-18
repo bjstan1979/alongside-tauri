@@ -19,8 +19,9 @@ test('a successful state write clears an old disk error in the persisted status 
 });
 function fixture(){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-backup-test-'));
-  const cfg={owner:'test-owner',localDir:path.join(root,'snapshots'),db:path.join(root,'alongside.db'),images:path.join(root,'images')};
+  const cfg={owner:'test-owner',localDir:path.join(root,'snapshots'),db:path.join(root,'alongside.db'),images:path.join(root,'images'),references:path.join(root,'references')};
   fs.mkdirSync(cfg.images);fs.writeFileSync(path.join(cfg.images,'drawing.png'),'image-data');
+  fs.mkdirSync(cfg.references,{mode:0o700});fs.writeFileSync(path.join(cfg.references,'ref-11111111-1111-1111-1111-111111111111'),'reference-original',{mode:0o600});
   const db=new DatabaseSync(cfg.db);db.exec(`PRAGMA journal_mode=WAL;CREATE TABLE notes(user TEXT,note_uid TEXT,content TEXT);INSERT INTO notes VALUES('owner','n1','未进入旧主文件的正文');CREATE TABLE users(token TEXT PRIMARY KEY,name TEXT);INSERT INTO users VALUES('do-not-leak-secret','alice');CREATE TABLE planned_tasks(paused INTEGER,pause_reason TEXT,version INTEGER);INSERT INTO planned_tasks VALUES(0,'',1);CREATE TABLE task_runs(status TEXT,error TEXT);INSERT INTO task_runs VALUES('queued',''),('running',''),('completed','');`);
   return {root,cfg,db,close(){db.close();fs.rmSync(root,{recursive:true,force:true});}};
 }
@@ -40,7 +41,8 @@ test('online WAL snapshot is complete, credential-free, verified and deduplicate
     for(const secret of ['main-secret-no-export','summary-secret-no-export'])assert.equal(fs.readFileSync(path.join(dir,'alongside.db')).includes(Buffer.from(secret)),false);
     assert.equal(JSON.parse(f.db.prepare('SELECT config FROM model_configs').get().config).key,'main-secret-no-export');
 
-    assert.equal(m.counts.notes,1);assert.equal(m.files.length,2);
+    assert.equal(m.counts.notes,1);assert.equal(m.files.length,3);
+    assert.equal(fs.readFileSync(path.join(dir,'references','ref-11111111-1111-1111-1111-111111111111'),'utf8'),'reference-original');
     assert.equal(fs.readFileSync(path.join(dir,'alongside.db')).includes(Buffer.from('do-not-leak-secret')),false);
     assert.equal(f.db.prepare('SELECT token FROM users').get().token,'do-not-leak-secret');
     assert.equal(f.db.prepare('SELECT paused FROM planned_tasks').get().paused,0);
