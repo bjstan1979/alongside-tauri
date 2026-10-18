@@ -40,7 +40,7 @@ OpenAI 兼容接口收到原生 `reasoning_effort: low | medium | high`，是否
 ## 凭据和网络边界
 
 - 所有 OAuth 和推理路由要求现有桥接令牌，按桥接用户隔离。Google 访问令牌、刷新令牌只存服务器 `.alongside-antigravity.json`，权限 `0600`，原子替换，Git 忽略，静态路由不公开。
-- 浏览器只持有原有桥接令牌、提供商选择、模型 ID 及授权期间的一次性回调信息；不会收到 Google access/refresh token。兼容接口 API Key 按用户存入桥接数据库，登录后仅在页面内存中使用。
+- 浏览器只持有原有桥接令牌、提供商选择、模型 ID 及授权期间的一次性回调信息；不会收到 Google access/refresh token。兼容接口 API Key 按用户加密存入桥接数据库；页面只收到 `key_set` 标记，兼容接口请求由桥接转发，明文 Key 不下发浏览器。
 - OAuth 使用随机独立 state、PKCE S256、10 分钟待授权期限及完整回调地址校验。自动回调只监听 `127.0.0.1:51121`，端口占用时退回手动粘贴，不终止 Pi。不要将回调端口公开到局域网。
 - 访问令牌到期前一分钟自动续期；同账号并发请求合并续期。退出/新授权会使旧异步操作失效，不允许旧请求恢复已删除的凭据。
 - “断开连接”删除 Alongside 此用户的本地凭据，不主动撤销可能由其它客户端使用的 Google 授权。需要彻底撤权时去 [Google 账号连接管理](https://myaccount.google.com/connections)；相同 OAuth 客户端的其它应用可能也受影响。
