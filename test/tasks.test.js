@@ -380,6 +380,16 @@ test('uncertain model continuation preserves frozen input, completed tool output
   assert.equal((await f.api('POST','tasks/resume',{id:r.id,confirm:true})).status,200);await f.worker.tick();
   r=(await f.api('GET','tasks/run?id='+r.id)).data;assert.equal(r.status,'completed');assert.equal(r.round_count,3);assert.equal(r.tool_count,1);assert.equal(r.recoverable,false);
 });
+test('Tavily 确定性错误作为工具失败返回，不会让任务反复卡在等待确认',async t=>{
+  let model=0,searches=0;
+  const f=fixture(t,{search:async()=>{searches++;throw Object.assign(new Error('日期范围无效'),{code:'SEARCH_FAILED',status:502});},generate:async()=>++model===1?calls({name:'search_web',args:{query:'2026-10-18 新闻'}}):final('搜索未完成，以下说明失败原因。')});
+  const a=await f.create({web:true});await f.worker.tick();
+  const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(searches,1);
+  assert.equal(r.status,'completed');
+  assert.ok(r.events.some(e=>e.label==='search_web'&&e.ok===false&&e.code==='SEARCH_FAILED'));
+});
+
 test('restart at a safe checkpoint resumes automatically; pending paid search needs consent',async t=>{
   let searches=0,model=0;const f=fixture(t,{search:async()=>{searches++;if(searches===1)throw new Error('lost');return '摘要';},generate:async()=>++model===1?calls({name:'search_web',args:{query:'研究'}}):final('完成')});
   const a=await f.create({web:true});await f.worker.tick();let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.phase,'search_pending');assert.equal(r.status,'awaiting_confirmation');
