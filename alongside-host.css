@@ -9059,3 +9059,23 @@ ul.note-list.mm,
   font: 15px/1.65 var(--font-agent);
   color: var(--ink);
 }
+.debate-score-groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.debate-score-group {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.debate-score-group h4 {
+  margin: 0;
+  font: 600 12px/1.4 var(--font);
+  color: var(--ink-2);
+}
+@media (max-width: 380px) {
+  .debate-score-groups {
+    grid-template-columns: 1fr;
+  }
+}

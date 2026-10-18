@@ -39,13 +39,16 @@ function fakeLLM(calls, { citations = ['E1'], evidence = 5 } = {}) {
         if (prompt.includes('【控场任务】')) return say('反方回避了跨时区协作成本。下一轮请回答：同步成本由谁承担？');
         if (prompt.includes('【终局任务】')) return say(JSON.stringify({
           crux_answer: '在通勤成本高的岗位可能有条件成立，但跨时区协作会抵消部分收益。',
-          scores: { evidence, logic: 4, resilience: 3 },
+          scores: {
+            pro: { evidence, logic: 4, resilience: 3 },
+            con: { evidence: 3, logic: 4, resilience: 4 },
+          },
           strongest_pro: '减少通勤',
           strongest_con: '时区同步成本被忽略',
           unresolved: '缺少跨时区团队的对照数据',
           stable_revision: '远程办公在通勤成本高的岗位可能提高效率，但跨时区协作需要额外同步成本。',
           sharp_revision: '远程办公并不必然提高效率；当同步成本超过通勤节省时，它反而降低产出。',
-          citations,
+          citations: Array.isArray(citations) ? { pro: citations, con: citations } : citations,
         }));
       }
       if (system.includes('正方')) return say('远程办公减少通勤，释放深度工作时间。');
@@ -89,8 +92,10 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
     assert.match(calls[4].messages[1].content, /终局任务/);
     assert.deepEqual(events.filter(e => e.event === 'seat_start').map(e => e.data.seat), ['judge', 'pro', 'con', 'judge', 'judge']);
     assert.equal(out.turns.length, 5);
-    assert.equal(out.verdict.scores.evidence, 5);
-    assert.deepEqual(out.verdict.citations, ['ref-1']);
+    assert.equal(out.verdict.scores.pro.evidence, 5);
+    assert.equal(out.verdict.scores.con.evidence, 3);
+    assert.deepEqual(out.verdict.citations.pro, ['ref-1']);
+    assert.deepEqual(out.verdict.citations.con, ['ref-1']);
     assert.equal(out.verdict.crux, '远程办公在跨时区团队中是否仍能提高效率？');
     assert.match(out.verdict.crux_answer, /有条件成立/);
     const rows = db.prepare('SELECT seat,round,phase FROM note_debate_turns WHERE debate_id=? ORDER BY seq').all('d1');
@@ -116,7 +121,7 @@ test('上游首次提前断流且尚未输出增量时，自动重试一次', as
       },
     };
     const { out } = await run(db, debate, flaky);
-    assert.equal(out.verdict.scores.logic, 4);
+    assert.equal(out.verdict.scores.pro.logic, 4);
     assert.equal(db.prepare('SELECT status FROM note_debates WHERE id=?').get('d1').status, 'completed');
   } finally { db.close(); }
 });
@@ -125,9 +130,11 @@ test('引用无法落到资料时，证据分强制封顶为 2；未知引用被
   const { db, debate } = fixture();
   try {
     const calls = [];
-    const { out } = await run(db, debate, fakeLLM(calls, { citations: ['NOPE'], evidence: 5 }));
-    assert.deepEqual(out.verdict.citations, []);
-    assert.equal(out.verdict.scores.evidence, 2);
+    const { out } = await run(db, debate, fakeLLM(calls, { citations: { pro: ['E1'], con: ['NOPE'] }, evidence: 5 }));
+    assert.deepEqual(out.verdict.citations.pro, ['ref-1']);
+    assert.deepEqual(out.verdict.citations.con, []);
+    assert.equal(out.verdict.scores.pro.evidence, 5);
+    assert.equal(out.verdict.scores.con.evidence, 2);
   } finally { db.close(); }
 });
 
@@ -155,7 +162,7 @@ test('开庭兜底：反方理论框架被写进争点时，退回原句的等�
 
 test('JSON 兜底：裁决格式损坏时保留原文，不伪造评分', () => {
   const verdict = normalizeVerdict('这不是 JSON', [], '原争点');
-  assert.equal(verdict.scores.evidence, null);
+  assert.equal(verdict.scores.overall.evidence, null);
   assert.equal(verdict.crux, '原争点');
   assert.match(verdict.stable_revision, /这不是 JSON/);
 });

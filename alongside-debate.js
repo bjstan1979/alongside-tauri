@@ -265,19 +265,42 @@ function normalizeVerdict(raw, evidence, crux) {
     const n = Math.round(Number(value));
     return Number.isFinite(n) ? Math.max(1, Math.min(5, n)) : null;
   };
-  const citations = [];
   const byLabel = new Map(evidence.map((e, i) => ['E' + (i + 1), e.id]));
-  for (const value of Array.isArray(obj.citations) ? obj.citations : []) {
-    const id = byLabel.get(String(value)) || (evidence.some(e => e.id === value) ? value : null);
-    if (id && !citations.includes(id)) citations.push(id);
-  }
-  const scores = {
-    evidence: score(obj?.scores?.evidence),
-    logic: score(obj?.scores?.logic),
-    resilience: score(obj?.scores?.resilience),
+  const validCitations = value => {
+    const out = [];
+    for (const item of Array.isArray(value) ? value : []) {
+      const id = byLabel.get(String(item)) || (evidence.some(e => e.id === item) ? item : null);
+      if (id && !out.includes(id)) out.push(id);
+    }
+    return out;
   };
-  /* 没有可核验引用时，不允许证据分高于 2；这是唯一由服务端强制改写的分数。 */
-  if (!citations.length && scores.evidence !== null && scores.evidence > 2) scores.evidence = 2;
+  const side = (rawScores, cites) => {
+    const scores = {
+      evidence: score(rawScores?.evidence),
+      logic: score(rawScores?.logic),
+      resilience: score(rawScores?.resilience),
+    };
+    /* 没有可核验引用时，不允许该方证据分高于 2；这是唯一由服务端强制改写的分数。 */
+    if (!cites.length && scores.evidence !== null && scores.evidence > 2) scores.evidence = 2;
+    return scores;
+  };
+  const rawCitations = obj.citations;
+  const hasSides = !!(obj?.scores?.pro || obj?.scores?.con);
+  let scores, citations;
+  if (hasSides) {
+    citations = {
+      pro: validCitations(Array.isArray(rawCitations) ? rawCitations : rawCitations?.pro),
+      con: validCitations(Array.isArray(rawCitations) ? rawCitations : rawCitations?.con),
+    };
+    scores = {
+      pro: side(obj?.scores?.pro, citations.pro),
+      con: side(obj?.scores?.con, citations.con),
+    };
+  } else {
+    /* 兼容旧记录：旧裁决只有一组扁平分数，按“整体”展示。 */
+    citations = { overall: validCitations(rawCitations) };
+    scores = { overall: side(obj?.scores, citations.overall) };
+  }
   const stable = cap(obj.stable_revision, 4000);
   const sharp = cap(obj.sharp_revision, 4000);
   return {
@@ -435,8 +458,8 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
     update({ status: 'verdict' });
     await emit('seat_start', { seat: 'judge', round: 0, phase: 'verdict' });
     const verdictText = await call('judge', `${caseText}\n\n【争点】${crux}\n\n【完整交锋】\n${cap(transcript.join('\n'), 6000)}\n\n【终局任务】只输出一个 JSON 对象，不要 Markdown 代码围栏，不要额外文字：
-{"crux_answer":"用一句话直接回答争点，可以是有条件的是/否/无法判定","scores":{"evidence":1-5,"logic":1-5,"resilience":1-5},"strongest_pro":"...","strongest_con":"...","unresolved":"...","stable_revision":"只替换原句的稳健纯文本","sharp_revision":"只替换原句的锋利纯文本","citations":["资料 id 或 E1"]}
-评分锚点：evidence=证据是否可核验；logic=推理是否成立；resilience=结论在边界条件下是否站得住。始终围绕原句评分，不要把反方提出的新框架当作争点；若一方偷换概念，在 unresolved 指出。若没有有效引用，evidence 不得高于2；在 unresolved 说明还缺什么证据。stable_revision 与 sharp_revision 都只改原句，不改其它段落。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('judge') });
+{"crux_answer":"用一句话直接回答争点，可以是有条件的是/否/无法判定","scores":{"pro":{"evidence":1-5,"logic":1-5,"resilience":1-5},"con":{"evidence":1-5,"logic":1-5,"resilience":1-5}},"strongest_pro":"...","strongest_con":"...","unresolved":"...","stable_revision":"只替换原句的稳健纯文本","sharp_revision":"只替换原句的锋利纯文本","citations":{"pro":["E1"],"con":["E2"]}}
+评分锚点：evidence=证据是否可核验；logic=推理是否成立；resilience=结论在边界条件下是否站得住。必须分别评价正方和反方，不得只给整体分；citations 按正反方分别列，某方没有有效引用时该方 evidence 不得高于2。始终围绕原句评分，不要把反方提出的新框架当作争点；若一方偷换概念，在 unresolved 指出。若没有有效引用，evidence 不得高于2；在 unresolved 说明还缺什么证据。stable_revision 与 sharp_revision 都只改原句，不改其它段落。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('judge') });
     const verdict = normalizeVerdict(verdictText, evidence, crux);
     await record('judge', 0, 'verdict', cap(verdictText, 4000), { verdict });
     update({ status: 'completed', verdict_json: JSON.stringify(verdict) });

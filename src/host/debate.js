@@ -102,16 +102,29 @@ function renderVerdict(verdict) {
   const title = document.createElement('h3');
   title.textContent = '终局裁决';
   box.appendChild(title);
-  const scoreRow = document.createElement('div');
-  scoreRow.className = 'debate-scores';
-  for (const [key, label] of [['evidence', '证据'], ['logic', '逻辑'], ['resilience', '边界']]) {
-    const cell = document.createElement('div');
-    cell.className = 'debate-score';
-    const value = verdict.scores?.[key];
-    cell.innerHTML = `<b>${value == null ? '—' : value}</b><span>${label}</span>`;
-    scoreRow.appendChild(cell);
+  const groups = verdict.scores?.pro || verdict.scores?.con
+    ? [['正方论证', verdict.scores.pro], ['反方论证', verdict.scores.con]]
+    : [['整体论证', verdict.scores?.overall || verdict.scores]];
+  const groupsBox = document.createElement('div');
+  groupsBox.className = 'debate-score-groups';
+  for (const [label, scores] of groups) {
+    const group = document.createElement('section');
+    group.className = 'debate-score-group';
+    const heading = document.createElement('h4');
+    heading.textContent = label;
+    const row = document.createElement('div');
+    row.className = 'debate-scores';
+    for (const [key, text] of [['evidence', '证据'], ['logic', '逻辑'], ['resilience', '边界']]) {
+      const cell = document.createElement('div');
+      cell.className = 'debate-score';
+      const value = scores?.[key];
+      cell.innerHTML = `<b>${value == null ? '—' : value}</b><span>${text}</span>`;
+      row.appendChild(cell);
+    }
+    group.append(heading, row);
+    groupsBox.appendChild(group);
   }
-  box.appendChild(scoreRow);
+  box.appendChild(groupsBox);
   const legend = document.createElement('p');
   legend.className = 'debate-score-legend';
   legend.textContent = '证据：引用能否落到资料/笔记；逻辑：前提能否推出结论；边界：反例与条件变化下是否仍站得住。这是论证质量评分，不是事实判决。';
