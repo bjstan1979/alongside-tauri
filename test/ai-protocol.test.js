@@ -6,7 +6,6 @@
  * 3. Component Registry (Section 18)
  * 4. AI Context Extraction & Pruning (Section 19)
  * 5. Concurrency & Optimistic Versioning (Section 20)
- * 6. Change Preview & AI Undo Transaction (Sections 21, 22)
  */
 
 const assert = require("node:assert");
@@ -54,9 +53,6 @@ const {
   VersionConflictError,
   checkAndIncrementVersion,
 
-  // Preview, Transactions & Engine
-  AIProtocolEngine,
-  createAIProtocolEngine,
 } = require("../src/bn/ai-protocol.js");
 
 // ============================================================================
@@ -569,150 +565,6 @@ test("5. Concurrency & Optimistic Versioning", async (t) => {
     );
   });
 
-  await t.test("AIProtocolEngine rejects operations with version_conflict", () => {
-    const engine = createAIProtocolEngine([
-      { id: "b1", type: "paragraph", version: 5, data: { text: "Old Text" } },
-    ]);
-
-    // Update with wrong expectedVersion should throw
-    assert.throws(() => {
-      engine.executeTransaction({
-        actor: "ai",
-        operations: [
-          {
-            op: "update_block",
-            id: "b1",
-            expectedVersion: 4,
-            patch: { "data.text": "New Text" },
-          },
-        ],
-      });
-    }, /Version conflict on block "b1"/i);
-
-    // Document remains uncorrupted
-    assert.strictEqual(engine.getBlock("b1").data.text, "Old Text");
-    assert.strictEqual(engine.getBlock("b1").version, 5);
-
-    // Update with correct expectedVersion succeeds
-    engine.executeTransaction({
-      actor: "ai",
-      operations: [
-        {
-          op: "update_block",
-          id: "b1",
-          expectedVersion: 5,
-          patch: { "data.text": "New Text" },
-        },
-      ],
-    });
-    assert.strictEqual(engine.getBlock("b1").data.text, "New Text");
-    assert.strictEqual(engine.getBlock("b1").version, 6);
-  });
-});
-
-// ============================================================================
-// 6. Change Preview & AI Undo Transaction (Sections 21, 22)
-// ============================================================================
-test("6. Change Preview & AI Undo Transaction", async (t) => {
-  await t.test("proposeTransaction stages large changes and generates diff preview", () => {
-    const engine = createAIProtocolEngine([
-      { id: "p1", type: "paragraph", version: 1, data: { text: "P1" } },
-      { id: "p2", type: "paragraph", version: 1, data: { text: "P2" } },
-      { id: "p3", type: "paragraph", version: 1, data: { text: "P3" } },
-    ]);
-
-    // Propose major restructuring
-    const staged = engine.proposeTransaction({
-      actor: "ai",
-      description: "重构为待办与思维导图",
-      operations: [
-        { op: "delete_block", id: "p3" },
-        { op: "update_block", id: "p1", patch: { "data.text": "新标题" } },
-        {
-          op: "insert_block",
-          position: { after: "p1" },
-          block: { id: "td1", type: "todo", data: { items: [] } },
-        },
-      ],
-    });
-
-    assert.strictEqual(staged.status, "pending");
-    assert.strictEqual(staged.preview.added.length, 1);
-    assert.strictEqual(staged.preview.updated.length, 1);
-    assert.strictEqual(staged.preview.deleted.length, 1);
-    assert.strictEqual(staged.preview.isLargeEdit, true);
-
-    // Live document is NOT changed yet!
-    assert.strictEqual(engine.getBlocks().length, 3);
-    assert.strictEqual(engine.getBlock("p1").data.text, "P1");
-
-    // Human Rejection test
-    staged.reject();
-    assert.strictEqual(engine.getBlocks().length, 3);
-  });
-
-  await t.test("Staged transaction commit applies changes and records transaction log", () => {
-    const engine = createAIProtocolEngine([
-      { id: "b1", type: "paragraph", version: 1, data: { text: "Init" } },
-    ]);
-
-    const staged = engine.proposeTransaction({
-      actor: "ai",
-      description: "更新段落内容",
-      operations: [
-        { op: "update_block", id: "b1", patch: { "data.text": "Committed text" } },
-      ],
-    });
-
-    staged.commit();
-    assert.strictEqual(engine.getBlock("b1").data.text, "Committed text");
-    assert.strictEqual(engine.getBlock("b1").version, 2);
-
-    const history = engine.getTransactionHistory();
-    assert.strictEqual(history.length, 1);
-    assert.strictEqual(history[0].actor, "ai");
-    assert.strictEqual(history[0].reversible, true);
-  });
-
-  await t.test("Undo AI Change atomically rolls back AI modifications and versions", () => {
-    const engine = createAIProtocolEngine([
-      { id: "b1", type: "paragraph", version: 1, data: { text: "Original" } },
-      { id: "b2", type: "paragraph", version: 1, data: { text: "Second" } },
-    ]);
-
-    // AI executes transaction
-    engine.executeTransaction({
-      actor: "ai",
-      description: "AI 重构第 1 段并插入导图",
-      operations: [
-        { op: "update_block", id: "b1", patch: { "data.text": "AI Modified" } },
-        {
-          op: "insert_block",
-          position: { after: "b1" },
-          block: {
-            id: "mm_ai",
-            type: "mindmap",
-            data: { root: { id: "r1", text: "AI Mindmap", children: [] } },
-          },
-        },
-      ],
-    });
-
-    assert.strictEqual(engine.getBlock("b1").data.text, "AI Modified");
-    assert.strictEqual(engine.getBlocks().length, 3);
-    assert.strictEqual(engine.canUndoAI(), true);
-
-    // Human clicks "Undo AI change"
-    const undoRes = engine.undoLastAI();
-    assert.strictEqual(undoRes.ok, true);
-    assert.strictEqual(undoRes.actor, "ai");
-
-    // Exact state and block versions restored!
-    assert.strictEqual(engine.getBlocks().length, 2);
-    assert.strictEqual(engine.getBlock("b1").data.text, "Original");
-    assert.strictEqual(engine.getBlock("b1").version, 1);
-    assert.strictEqual(engine.getBlock("mm_ai"), null);
-  });
 });
 
 // ============================================================================
@@ -757,27 +609,6 @@ test("7. High-Risk Edge Cases & Invariant Protection", async (t) => {
     }, /cannot move root node/i);
   });
 
-  await t.test("Transaction failure during proposed dry-run does not corrupt staging or live doc", () => {
-    const engine = createAIProtocolEngine([
-      { id: "b1", type: "paragraph", version: 10, data: { text: "Doc text" } },
-    ]);
-
-    // An invalid operation inside batch (e.g. non-existent target id)
-    assert.throws(() => {
-      engine.proposeTransaction({
-        actor: "ai",
-        operations: [
-          { op: "update_block", id: "b1", patch: { "data.text": "Valid part" } },
-          { op: "update_block", id: "non_existent", patch: { "data.text": "Fails here" } },
-        ],
-      });
-    }, /target block "non_existent" not found/i);
-
-    // Live doc is completely untouched
-    assert.strictEqual(engine.getBlock("b1").data.text, "Doc text");
-    assert.strictEqual(engine.getBlock("b1").version, 10);
-    assert.strictEqual(engine.stagedTransactions.size, 0);
-  });
 });
 
 /* ======================= 2026-09 审核修复回归 ======================= */

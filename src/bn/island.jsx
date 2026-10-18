@@ -1164,7 +1164,6 @@ window.__alongsideBN = {
   }, false),
   protocol: AIProtocol,
   toAIContext: AIProtocol.toAIContext,
-  createAIProtocolEngine: AIProtocol.createAIProtocolEngine,
   /* 协议投影助手（工具面内部用，调试亦可见） */
   _protoBlock: (b, includeData) => AIProtocol.bnBlockToProto(b, includeData !== false),
   _protoToBN: (p, keepId) => AIProtocol.protoBlockToBN(p, keepId),
