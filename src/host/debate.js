@@ -77,7 +77,7 @@ function turnCard(data) {
   label.textContent = SEAT_LABEL[data.seat] || data.seat;
   const phase = document.createElement('span');
   phase.className = 'debate-phase';
-  phase.textContent = PHASE_LABEL[data.phase] || '';
+  phase.textContent = (data.round ? '第' + data.round + '轮 · ' : '') + (PHASE_LABEL[data.phase] || '');
   head.append(label, phase);
   const body = document.createElement('div');
   body.className = 'debate-turn-body';
@@ -279,7 +279,7 @@ export async function startDebate(selection) {
         page_id: selection.pageId,
         selection_text: selection.text,
         selection_ids: selection.ids || [],
-        rounds: 1,
+        rounds: 3,
       }),
       signal: mine.signal,
       timeoutMs: 20000,

@@ -34268,7 +34268,7 @@ ${d.content || ""}` };
     label2.textContent = SEAT_LABEL[data.seat] || data.seat;
     const phase = document.createElement("span");
     phase.className = "debate-phase";
-    phase.textContent = PHASE_LABEL[data.phase] || "";
+    phase.textContent = (data.round ? "\u7B2C" + data.round + "\u8F6E \xB7 " : "") + (PHASE_LABEL[data.phase] || "");
     head.append(label2, phase);
     const body2 = document.createElement("div");
     body2.className = "debate-turn-body";
@@ -34481,7 +34481,7 @@ ${d.content || ""}` };
           page_id: selection.pageId,
           selection_text: selection.text,
           selection_ids: selection.ids || [],
-          rounds: 1
+          rounds: 3
         }),
         signal: mine.signal,
         timeoutMs: 2e4

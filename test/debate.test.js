@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const { ensureSchema } = require('../alongside-db-schema.js');
-const { runDebate, normalizeVerdict, collectBlockIds, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
+const { runDebate, normalizeVerdict, collectBlockIds, faithfulCrux, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
 
 const PAGE = '这是需要思辨的原句：远程办公一定提高效率。\n\n补充上下文：团队分布在三个时区。';
 
@@ -110,17 +110,24 @@ test('引用无法落到资料时，证据分强制封顶为 2；未知引用被
   } finally { db.close(); }
 });
 
-test('可选第二轮：8 次调用，轮次与终局仍按顺序落库', async () => {
+test('三轮：11 次调用，轮次与终局仍按顺序落库', async () => {
   const { db } = fixture();
   try {
-    db.prepare('UPDATE note_debates SET rounds=2 WHERE id=?').run('d1');
+    db.prepare('UPDATE note_debates SET rounds=3 WHERE id=?').run('d1');
     const calls = [];
     const { out, events } = await run(db, db.prepare('SELECT * FROM note_debates WHERE id=?').get('d1'), fakeLLM(calls));
-    assert.equal(calls.length, 8);
-    assert.equal(out.turns.filter(t => t.phase === 'argument').length, 4);
-    assert.equal(out.turns.filter(t => t.phase === 'mid').length, 2);
-    assert.equal(events.filter(e => e.event === 'seat_start').length, 8);
+    assert.equal(calls.length, 11);
+    assert.equal(out.turns.filter(t => t.phase === 'argument').length, 6);
+    assert.equal(out.turns.filter(t => t.phase === 'mid').length, 3);
+    assert.equal(events.filter(e => e.event === 'seat_start').length, 11);
+    assert.match(calls.at(-1).messages[1].content, /完整交锋/);
   } finally { db.close(); }
+});
+
+test('开庭兜底：反方理论框架被写进争点时，退回原句的等价问句', () => {
+  assert.equal(faithfulCrux('潘金莲是爱西门庆的', '潘金莲对西门庆的痴缠是否属于男权依附下的欲望投射？'), '“潘金莲是爱西门庆的”这一判断是否成立？');
+  assert.equal(faithfulCrux('潘金莲是爱西门庆的', '潘金莲是否爱西门庆？'), '潘金莲是否爱西门庆？');
+  assert.equal(faithfulCrux('男权结构下的婚姻是否还有爱', '这种婚姻是否还有爱？'), '这种婚姻是否还有爱？');
 });
 
 test('JSON 兜底：裁决格式损坏时保留原文，不伪造评分', () => {
