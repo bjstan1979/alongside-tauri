@@ -6,7 +6,7 @@ import {skillTool} from './skills.js';
 import { AGREEMENT_FIELDS, saveNoteAgreement } from './agreement.js';
 import { apiFetch, bridgeToken, generateImageAtBridge } from './bridge.js';
 import { $, showToast } from './dom.js';
-import { toolLoadNote, toolNewNote, toolReadNote, toolSearchNotes } from './notes.js';
+import { loadNoteResult, newNoteResult, readNoteResult, searchNotesResult } from './notes.js';
 import { workspaceSnapshotText } from './prompts.js';
 import { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, prepareProposalMutation, suspendProposalGuard, restoreProposalGuard, proposalModeOn } from './proposals.js';
 import { saveAgentReadSeq } from './revisions.js';
@@ -25,7 +25,7 @@ let agentReadIdentity = null;
 import webContract from '../../alongside-web.js';
 import taskTools from '../../alongside-task-tools.js';
 import {taskAgentTool} from './task-session.js';
-import { rememberWorkspaceSnapshot, saveAll, toolSaveNote, updateWatch, workspaceHTML } from './workspace.js';
+import { rememberWorkspaceSnapshot, saveAll, toolSaveNoteResult, updateWatch, workspaceHTML } from './workspace.js';
 
 /* ---------- 工具定义：真正暴露给模型（非提示词技巧） ----------
    TOOL_REGISTRY 是 Schema 与执行器的单一来源：TOOLS 数组由它派生，executeToolCall 分发到 entry.run。
@@ -243,8 +243,8 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       if(activeProposal) return { ok:false, tool:"new_note", error:"请先应用或撤销当前修改，再新建笔记。" };
-      const summary = await toolNewNote(args.title, { agent:true });
-      return { ok:summary.includes("已创建"), tool:"new_note", summary };
+      const result = await newNoteResult(args.title, { agent:true });
+      return { ok:result.ok, tool:"new_note", summary:result.text };
     },
   },
   search_notes: {
@@ -259,8 +259,8 @@ const TOOL_REGISTRY = {
       },
     },
     async run(args){
-      const result = await toolSearchNotes(args.query);
-      return { ok:!result.startsWith("搜索失败"), tool:"search_notes", query:args.query, result };
+      const result = await searchNotesResult(args.query);
+      return { ok:result.ok, tool:"search_notes", query:args.query, result:result.text };
     },
   },
   read_bookshelf: {
@@ -283,8 +283,8 @@ const TOOL_REGISTRY = {
     },
     async run(args){
       if(activeProposal) return { ok:false, tool:"load_note", error:"请先应用或撤销当前修改，再加载笔记。" };
-      const summary = await toolLoadNote(args.note_uid, undefined, { agent:true });
-      return { ok:summary.includes("已加载到当前可见工作区"), tool:"load_note", summary };
+      const result = await loadNoteResult(args.note_uid, undefined, { agent:true });
+      return { ok:result.ok, tool:"load_note", summary:result.text };
     },
   },
   read_note: {
@@ -300,8 +300,8 @@ const TOOL_REGISTRY = {
       },
     },
     async run(args){
-      const result = await toolReadNote(args.note_uid, args.offset);
-      return { ok: !result.startsWith("没找到") && !result.startsWith("读取失败"), tool: "read_note", result };
+      const result = await readNoteResult(args.note_uid, args.offset);
+      return { ok: result.ok, tool: "read_note", result: result.text };
     },
   },
   read_workspace: {
@@ -422,11 +422,11 @@ const TOOL_REGISTRY = {
     },
     async run(){
       if(activeProposal){
-        const staged = await toolSaveNote(null,true);
-        return {ok:!/^保存(?:失败|冲突)/.test(staged),tool:'save_note',summary:staged+'；本页待审不阻塞其余页面：继续完成所有目标页，最后汇报。未应用的内容不是正式笔记正文，不自动批准。'};
+        const result = await toolSaveNoteResult(null,true);
+        return {ok:result.ok,tool:'save_note',summary:result.summary+'；本页待审不阻塞其余页面：继续完成所有目标页，最后汇报。未应用的内容不是正式笔记正文，不自动批准。'};
       }
-      const summary = await toolSaveNote(null);
-      return { ok:!/^保存(?:失败|冲突)/.test(summary), tool:"save_note", summary };
+      const result = await toolSaveNoteResult(null);
+      return { ok:result.ok, tool:"save_note", summary:result.summary };
     },
   },
   insert_audio: {
@@ -556,8 +556,8 @@ const TOOL_REGISTRY = {
       const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).filter(k => Object.hasOwn(args,k)).map(k => [k,args[k]]));
       if(!Object.keys(changes).length) return {ok:false, tool:"update_note_agreement", error:"没有要更新的约定字段。"};
       if(state.noteId == null){
-        const result = await toolSaveNote(null, true);
-        if(/^(保存失败|保存冲突)/.test(result)) return {ok:false, tool:"update_note_agreement", error:result};
+        const result = await toolSaveNoteResult(null, true);
+        if(!result.ok) return {ok:false, tool:"update_note_agreement", error:result.summary};
       }
       if(state.noteUid !== uid) return {ok:false, tool:"update_note_agreement", error:"笔记已切换，没有记录约定。"};
       try{

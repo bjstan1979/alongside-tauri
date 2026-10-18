@@ -1,4 +1,5 @@
 'use strict';
+const {readOriginal,writeOriginal}=require('./alongside-reference-files.js');
 const { ensureSchema } = require('./alongside-db-schema.js');
 const {currentTimePrompt}=require('./alongside-history.js');
 // Persistent, note-scoped jobs. Independent workers are read-only; explicit
@@ -91,7 +92,7 @@ function reportDocument(title,markdown){
   }flush();
   return validateDocument({title,chapters:[{title,blocks:blocks.length?blocks:[{type:'p',text:markdown}]}]});
 }
-function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,now=Date.now,interval=2000,maxMs=1800000,retryDelay=5000}){
+function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,root=null,indexReference=null,now=Date.now,interval=2000,maxMs=1800000,retryDelay=5000}){
   const contextStore=createContextStore(db);
   const companion=createTaskSession({db,now});
   ensureSchema(db, ['tasks']);
@@ -140,6 +141,11 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       }catch(e){db.exec('ROLLBACK');db.prepare('UPDATE planned_tasks SET paused=1,pause_reason=?,version=version+1 WHERE id=?').run(e.status?e.message:'调度失败，已暂停；请检查服务后恢复。',t.id);}
     }
   }
+  /* 原件已外置到 <data>/references/<id>；数据库 original 仅兼容未迁移旧行。 */
+  const originalBytes=row=>{
+    if(row.original&&row.original.length)return Buffer.from(row.original);
+    return root?readOriginal(root,row.id):null;
+  };
   function snapshot(t){
     const n=note(t.user,t.note_uid),ids=t.reference_ids,refs=[];
     let size=Buffer.byteLength(n.content_md),images=0;
@@ -158,7 +164,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       const r=linked||inherited?db.prepare('SELECT * FROM reference_assets WHERE id=? AND user=?').get(rid,t.user):null;
       if(!r)bad('选定资料已移除，请修改任务资料清单。');
       const copy={id:r.id,name:r.name,kind:r.kind,document:parse(r.document)};
-      if(r.kind==='image'){if(++images>3)bad('每个任务最多3张图片。');copy.image='data:'+r.mime+';base64,'+Buffer.from(r.original).toString('base64');}
+      if(r.kind==='image'){if(++images>3)bad('每个任务最多3张图片。');const bytes=originalBytes(r);if(!bytes)bad('图片资料原件缺失，请重新上传。',409);copy.image='data:'+r.mime+';base64,'+bytes.toString('base64');}
       size+=Buffer.byteLength(JSON.stringify(copy));if(size>12*1024*1024)bad('选定资料超过12MB任务快照上限，请减少资料。',413);refs.push(copy);
     }
     const agreement=db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(t.user,t.note_uid)||{};
@@ -170,8 +176,12 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     const used=db.prepare('SELECT coalesce(sum(size+coalesce(length(CAST(document AS BLOB)),0)),0) n FROM reference_assets WHERE user=?').get(t.user).n;
     if(used+bytes.length+Buffer.byteLength(document)>256*1024*1024)bad('资料空间已满，报告保留在执行记录中。',413);
     const rid=id('ref');
-    db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,origin_task_run) VALUES(?,?,?,?,?,?,?,?,?)').run(rid,t.user,t.title+'.md','md','text/markdown',bytes.length,bytes,document,r.id);
+    /* 报告也是资料原件：有数据目录时与上传资料同走外置文件，避免重新长回 BLOB。 */
+    if(root)writeOriginal(root,rid,bytes);
+    db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,origin_task_run,original_path) VALUES(?,?,?,?,?,?,?,?,?,?)').run(rid,t.user,t.title+'.md','md','text/markdown',bytes.length,root?Buffer.alloc(0):bytes,document,r.id,root?rid:null);
     db.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id,shared) VALUES(?,?,?,?,1)').run(t.user,t.note_uid,noteShelf(t.user,t.note_uid),rid);
+    /* 资料入库与 FTS 索引必须同事务：任务报告不能绕过 reference_search。 */
+    indexReference?.(rid,t.user,JSON.parse(document));
     return rid;
   }
   async function execute(t,r,ctrl){
@@ -334,7 +344,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
             else if(name==='read_previous'){const start=a.offset??0;if(!Number.isInteger(start)||start<0)bad('读取位置无效。');result=snap.previous?{...snap.previous,report:snap.previous.report.slice(start,start+24000),next:start+24000<snap.previous.report.length?start+24000:null}:{notice:'这是第一次执行，没有上次成果。'};}
             else if(name==='read_reference'){
               let ref=snap.refs.find(x=>x.id===a.id);if(!ref)bad('资料未授权给本任务。');
-              if(ref.lazy){const live=db.prepare('SELECT a.* FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE a.id=? AND a.user=? AND n.bookshelf_uid=? AND (n.shared=1 OR a.id IN (SELECT value FROM json_each(?)))').get(ref.id,t.user,snap.note.bookshelf_uid,JSON.stringify(t.reference_ids));if(!live)bad('资料已不再向本书架讨论开放。',404);ref={...ref,document:parse(live.document),...(live.kind==='image'?{image:'data:'+live.mime+';base64,'+Buffer.from(live.original).toString('base64')}:{})};}
+              if(ref.lazy){const live=db.prepare('SELECT a.* FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE a.id=? AND a.user=? AND n.bookshelf_uid=? AND (n.shared=1 OR a.id IN (SELECT value FROM json_each(?)))').get(ref.id,t.user,snap.note.bookshelf_uid,JSON.stringify(t.reference_ids));if(!live)bad('资料已不再向本书架讨论开放。',404);if(live.kind==='image'){const bytes=originalBytes(live);if(!bytes)bad('图片资料原件缺失，请重新上传。',409);ref={...ref,document:parse(live.document),image:'data:'+live.mime+';base64,'+bytes.toString('base64')};}else ref={...ref,document:parse(live.document)};}
               if(ref.image)result={image:ref.image,text:'已读取图片 '+ref.name};
               else {const ci=a.chapter??0,start=a.offset??0,c=ref.document.chapters[ci];if(!Number.isInteger(ci)||!c||!Number.isInteger(start)||start<0||start>=c.blocks.length)bad('章节或段落位置无效。');let chars=0,blocks=[];for(let i=start;i<c.blocks.length&&blocks.length<40;i++){if(chars+c.blocks[i].text.length>24000&&blocks.length)break;blocks.push({index:i,...c.blocks[i]});chars+=c.blocks[i].text.length;}result={id:ref.id,chapter:ci,title:c.title,blocks,next:start+blocks.length<c.blocks.length?start+blocks.length:null};}
               if(ref.kind==='pdf'){result.page=(a.chapter??0)+1;result.notice='本次后台任务只读取了PDF提取文字，没有读取原页图像；扫描页、图表需要在聊天中按页看图。';}

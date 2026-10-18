@@ -346,7 +346,7 @@ async function performSaveNote(snapshot, silent){
   if(snapshot.scope.current()) setSavePhase('syncing');
   const fail = (message, phase = 'error') => {
     if(snapshot.scope.current()) setSavePhase(phase, message);
-    return message;
+    return {ok:false, summary:message};
   };
   try{
     // 同一 UID 的前序串行保存完成后，使用它刚返回的 version；内容仍是调用瞬间的可见快照。
@@ -384,20 +384,20 @@ async function performSaveNote(snapshot, silent){
     }
     if(!silent) showToast(data.updated ? t("笔记已更新到数据库") : t("笔记已保存到数据库"));
     dlogRes("save_note", (data.updated ? "更新" : "新建") + "[" + snapshot.noteUid + "]《" + snapshot.title + "》");
-    return (data.updated ? "已更新" : "已保存") + "当前可见笔记《" + snapshot.title + "》（note_uid=" + snapshot.noteUid + "）。";
+    return {ok:true, summary:(data.updated ? "已更新" : "已保存") + "当前可见笔记《" + snapshot.title + "》（note_uid=" + snapshot.noteUid + "）。"};
   }catch(e){
     return fail("保存失败：" + e.message + "\n（桥接服务可能没在运行）");
   }
 }
 
 /* 每次入队捕获完整可见快照，避免切换后再读 PM 而把新内容写进旧笔记。 */
-function toolSaveNote(_ignoredTitle, silent){
+function toolSaveNoteResult(_ignoredTitle, silent){
   /* 保存入口闸收敛（2026-10-09 permissions.js）：条件与文案与原实现逐字一致 */
   const gate=can('save',{restoringRevision:state.restoringRevision,persistenceBlocked:state.persistenceBlocked,workspaceConflict:state.workspaceConflict});
-  if(!gate.ok) return Promise.resolve(gate.message);
+  if(!gate.ok) return Promise.resolve({ok:false, summary:gate.message});
   // A save is staging, never approval, while this page has a proposal.
-  if(activeProposal) return stageCurrentProposal().catch(e => {
-    setSavePhase('error',e.message); return '暂存失败：'+e.message;
+  if(activeProposal) return stageCurrentProposal().then(summary=>({ok:true, summary})).catch(e => {
+    setSavePhase('error',e.message); return {ok:false, summary:'暂存失败：'+e.message};
   });
   if(!state.noteUid) state.noteUid = createNoteUid();
   const saveHtml = workspaceHTML();
@@ -426,6 +426,10 @@ function toolSaveNote(_ignoredTitle, silent){
   saveChain = next.catch(() => {});
   return next;
 }
+/* 字符串入口保持给 UI/其他模块；工具层用结构化结果判定成败，不再匹配中文文案。 */
+function toolSaveNote(_ignoredTitle, silent){
+  return toolSaveNoteResult(_ignoredTitle, silent).then(result=>result.summary);
+}
 
 export function bindWorkspace(){
   const archiveBtn = $('#archiveNoteBtn');
@@ -453,7 +457,7 @@ export function bindWorkspace(){
   window.addEventListener("beforeunload", flushBeforeUnload);
 }
 
-export { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, currentPageTitle, commitWorkspace, dbSaveTimer, deriveNoteName, editorDocumentSeed, editorSeed, inWorkspace, lastSnapshot, loadNote, noteDocument, noteToMarkdown, persistCurrentWorkspace, saveAll, setEditorHTML, setSavePhase, toolSaveNote, undoWorkspaceChange, updateWatch, workspaceDocument, workspaceHTML };
+export { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, currentPageTitle, commitWorkspace, dbSaveTimer, deriveNoteName, editorDocumentSeed, editorSeed, inWorkspace, lastSnapshot, loadNote, noteDocument, noteToMarkdown, persistCurrentWorkspace, saveAll, setEditorHTML, setSavePhase, toolSaveNote, toolSaveNoteResult, undoWorkspaceChange, updateWatch, workspaceDocument, workspaceHTML };
 
 export function rememberWorkspaceSnapshot(value){ lastSnapshot = value; }
 export function setDraftName(value){ NOTE_NAME = value; }

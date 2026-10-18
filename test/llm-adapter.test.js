@@ -23,10 +23,15 @@ function startServer(handler) {
   });
 }
 
-test('resolveModel: 老任务的 Gemini id 回落到当前兼容接口模型', () => {
-  assert.equal(resolveModel({ model: 'gpt-4o-mini' }, 'gemini-3-pro-high'), 'gpt-4o-mini');
-  assert.equal(resolveModel({ model: 'gpt-4o-mini' }, 'qwen-max'), 'qwen-max');
-  assert.equal(resolveModel({ model: 'gpt-4o-mini' }, ''), 'gpt-4o-mini');
+test('resolveModel: 兼容接口固定当前模型，Antigravity 仅回落老 Gemini id', () => {
+  const openai = { provider: 'openai', model: 'gpt-4o-mini' };
+  assert.equal(resolveModel(openai, 'gemini-3-pro-high'), 'gpt-4o-mini');
+  assert.equal(resolveModel(openai, 'claude-sonnet-4-5'), 'gpt-4o-mini');
+  assert.equal(resolveModel(openai, 'deepseek-chat'), 'gpt-4o-mini');
+  assert.equal(resolveModel(openai, ''), 'gpt-4o-mini');
+  assert.equal(resolveModel({ provider: 'openai', model: '' }, 'qwen-max'), 'qwen-max');
+  assert.equal(resolveModel({ provider: 'antigravity', model: 'gemini-3-pro' }, 'gemini-2.5-pro'), 'gemini-3-pro');
+  assert.equal(resolveModel({ provider: 'antigravity', model: 'gemini-3-pro' }, 'claude-sonnet-4-5'), 'claude-sonnet-4-5');
 });
 
 test('normalizeMessages: 去掉 antigravity 字段，保留工具调用契约', () => {

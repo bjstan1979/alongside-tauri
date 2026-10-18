@@ -128,6 +128,27 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
   /* 唯一索引必须在旧行合并完成之后建立，否则迁移过程中的 UPDATE 会撞唯一约束。 */
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS note_reference_shelf_owner ON note_references(user,bookshelf_uid,reference_id) WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS note_reference_shelf_owner ON note_references(user,bookshelf_uid,reference_id) WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''");
+  /* 资产对账：任务报告等旁路写入不会经过 upload；启动时补齐缺失索引。
+     空文档（没有可索引文本）不反复重试，避免每次启动都扫同一批空资料。 */
+  if(refSearchReady){
+    try{
+      const missing=db.prepare(`SELECT a.id,a.user,a.document FROM reference_assets a
+        WHERE a.document IS NOT NULL AND NOT EXISTS
+          (SELECT 1 FROM reference_search s WHERE s.reference_id=a.id AND s.user=a.user)`).all();
+      let fixed=0;
+      db.exec('BEGIN');
+      try{
+        for(const row of missing){
+          let doc;try{doc=JSON.parse(row.document);}catch{continue;}
+          const text=(doc.chapters||[]).some(c=>(c.blocks||[]).some(b=>String(b.text||'').trim()));
+          if(!text)continue;
+          indexReference(row.id,row.user,doc);fixed++;
+        }
+        db.exec('COMMIT');
+      }catch(e){db.exec('ROLLBACK');throw e;}
+      if(fixed)console.log('[references] 资料索引补录完成：'+fixed+' 份');
+    }catch(e){console.warn('[references] 资料索引对账失败（搜索仍可回落扫描）：'+(e.message||e));}
+  }
   const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document,origin_task_run,source_url,original_path'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
   const originalBytes=row=>{
     if(row.original&&row.original.length)return Buffer.from(row.original);
@@ -295,13 +316,8 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
           ORDER BY rank LIMIT 20`).all(query,query,'"'+query.replace(/"/g,'""')+'"',USER,shelf);
         const matches=rows.map(row=>({id:row.reference_id,reference_id:row.reference_id,title:row.title,chapter:row.chapter,chapterTitle:row.chapter_title,block:row.block,text:row.text}));
         if(matches.length)return {matches,truncated:false};
-        if(semanticReferences){
-          try{
-            const semantic=await semanticReferences(USER,query,{bookshelfUid:shelf,limit:8});
-            if(semantic.length)return {matches:semantic.map(m=>({...m,reference_id:m.reference_id||m.id})),truncated:false,semantic:true};
-          }catch(e){/* 语义失败回空——字面路径已 0 命中，不再额外报错 */}
-        }
-        return {matches:[],truncated:false};
+        /* 0 命中不等于没有资料：索引可能落后于旁路写入。继续走文档扫描，
+           让旧索引/缺索引的资料仍可被搜到，扫描 0 命中时再回落语义。 */
       }catch(e){ console.warn('[references] FTS 查询失败，回落扫描：'+(e.message||e)); }
     }
     const rows=db.prepare('SELECT a.id,a.name,a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=1 AND a.document IS NOT NULL').iterate(USER,shelf),matches=[];
@@ -320,5 +336,6 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
     }
     return {matches,truncated:false};
   });
+  return {indexReference};
 }
 module.exports={installReferences,validateDocument};

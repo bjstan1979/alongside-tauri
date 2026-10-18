@@ -20487,7 +20487,7 @@
   });
 
   // src/host/notes.js
-  async function toolReadNote(noteUid, offset) {
+  async function readNoteResult(noteUid, offset) {
     noteUid = String(noteUid || "").trim();
     try {
       const res = await apiFetch("/api/notes/get", {
@@ -20496,16 +20496,16 @@
         body: JSON.stringify({ note_uid: noteUid })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.note) return "\u6CA1\u627E\u5230 note_uid=" + noteUid + "\u3002\u8BF7\u5148\u7528 search_notes \u53D6\u5F97\u51C6\u786E\u6807\u8BC6\u3002";
+      if (!res.ok || !data.note) return { ok: false, text: "\u6CA1\u627E\u5230 note_uid=" + noteUid + "\u3002\u8BF7\u5148\u7528 search_notes \u53D6\u5F97\u51C6\u786E\u6807\u8BC6\u3002" };
       let md2 = data.note.content_md || "";
       if (data.note.page_count > 1) {
         const full = await apiFetch("/api/note-pages?" + new URLSearchParams({ note_uid: noteUid, full: 1 }));
-        if (!full.ok) return "\u8BFB\u53D6\u5206\u9875\u7B14\u8BB0\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002";
+        if (!full.ok) return { ok: false, text: "\u8BFB\u53D6\u5206\u9875\u7B14\u8BB0\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
         md2 = (await full.json()).markdown;
       }
       const total = md2.length;
       let start = Math.max(0, parseInt(offset, 10) || 0);
-      if (start >= total) return "\u300A" + data.note.title + "\u300B\u5168\u6587\u5171 " + total + " \u5B57\u7B26\uFF0Coffset=" + start + " \u5DF2\u8D85\u51FA\u672B\u5C3E\u2014\u2014\u5168\u6587\u4F60\u5DF2\u8BFB\u5B8C\u3002";
+      if (start >= total) return { ok: true, text: "\u300A" + data.note.title + "\u300B\u5168\u6587\u5171 " + total + " \u5B57\u7B26\uFF0Coffset=" + start + " \u5DF2\u8D85\u51FA\u672B\u5C3E\u2014\u2014\u5168\u6587\u4F60\u5DF2\u8BFB\u5B8C\u3002" };
       const CHUNK = 12e3;
       const slice = md2.slice(start, start + CHUNK);
       const end = start + slice.length;
@@ -20513,12 +20513,12 @@
       head += "\n\u5185\u5BB9\u4E3A Markdown\uFF1A\u56FE\u7247\u4EE5 ![](/images/\u2026) \u8DEF\u5F84\u8868\u793A\uFF0C\u5176 alt \u8BF4\u660E\u5728\u7D27\u968F\u7684\u6CE8\u91CA\u91CC\uFF1B\u8868\u683C\u4E3A\u7BA1\u9053\u884C\u3002";
       head += "\n\u3010\u672C\u6B21\u8FD4\u56DE\u7B2C " + (start + 1) + "\u2013" + end + " \u5B57\u7B26\u3011\n\n";
       const foot = end < total ? "\n\n\uFF08\u672A\u5B8C\uFF1A\u8FD8\u6709 " + (total - end) + " \u5B57\u7B26\u3002\u8981\u7EE7\u7EED\u8BFB\uFF0C\u518D\u6B21\u8C03\u7528 read_note \u5E76\u4F20 offset=" + end + "\uFF09" : "\n\n\uFF08\u5168\u6587\u5230\u6B64\u7ED3\u675F\uFF09";
-      return head + slice + foot;
+      return { ok: true, text: head + slice + foot };
     } catch (e) {
-      return "\u8BFB\u53D6\u5931\u8D25\uFF1A" + (e.message || e);
+      return { ok: false, text: "\u8BFB\u53D6\u5931\u8D25\uFF1A" + (e.message || e) };
     }
   }
-  async function toolSearchNotes(query2) {
+  async function searchNotesResult(query2) {
     query2 = cleanTitle(query2);
     try {
       const res = await apiFetch("/api/notes/search", {
@@ -20527,7 +20527,7 @@
         body: JSON.stringify({ q: query2, note_uid: state.noteUid })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return "\u641C\u7D22\u5931\u8D25\uFF1AHTTP " + res.status + (data.error ? "\uFF08" + data.error + "\uFF09" : "");
+      if (!res.ok) return { ok: false, text: "\u641C\u7D22\u5931\u8D25\uFF1AHTTP " + res.status + (data.error ? "\uFF08" + data.error + "\uFF09" : "") };
       const parts = [];
       if (data.semantic && data.semantic.length) {
         parts.push("\u610F\u601D\u76F8\u8FD1\u7684\u7B14\u8BB0\u6BB5\u843D\uFF08\u8BED\u4E49\u68C0\u7D22\uFF0C\u4E0D\u542B\u539F\u5173\u952E\u8BCD\u4E5F\u53EF\u80FD\u547D\u4E2D\uFF1Brelevant=\u76F8\u5173\u5EA6\uFF09\uFF1A");
@@ -20547,22 +20547,22 @@
           parts.push("[message_id=" + m.id + " role=" + (m.role || "unknown") + "] (" + (m.at || "") + ") " + (m.snippet || "").replace(/\n/g, " ").slice(0, 80));
         });
       }
-      if (!parts.length) return "\u6CA1\u627E\u5230\u5173\u4E8E\u300C" + query2 + "\u300D\u7684\u7B14\u8BB0\u6216\u5BF9\u8BDD\u8BB0\u5F55\u3002";
-      return parts.join("\n");
+      if (!parts.length) return { ok: true, text: "\u6CA1\u627E\u5230\u5173\u4E8E\u300C" + query2 + "\u300D\u7684\u7B14\u8BB0\u6216\u5BF9\u8BDD\u8BB0\u5F55\u3002" };
+      return { ok: true, text: parts.join("\n") };
     } catch (e) {
-      return "\u641C\u7D22\u5931\u8D25\uFF1A" + e.message + "\n\uFF08\u6865\u63A5\u670D\u52A1\u53EF\u80FD\u6CA1\u5728\u8FD0\u884C\uFF09";
+      return { ok: false, text: "\u641C\u7D22\u5931\u8D25\uFF1A" + e.message + "\n\uFF08\u6865\u63A5\u670D\u52A1\u53EF\u80FD\u6CA1\u5728\u8FD0\u884C\uFF09" };
     }
   }
   function cleanTitle(t2) {
     return String(t2 || "").replace(/[《》「」"'']/g, "").trim();
   }
-  async function toolLoadNote(noteUid, pageId, { agent = false } = {}) {
-    if (state.turningPage) return "\u52A0\u8F7D\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002";
-    if (state.switchingWorkspace || state.restoringRevision) return "\u52A0\u8F7D\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002";
+  async function loadNoteResult(noteUid, pageId, { agent = false } = {}) {
+    if (state.turningPage) return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
+    if (state.switchingWorkspace || state.restoringRevision) return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
     const scope2 = workspaceScope.capture({ lane: "workspace-navigation" });
     noteUid = String(noteUid || "").trim();
     if (noteUid && noteUid === state.noteUid && (!pageId || pageId === state.pageId))
-      return "\u300A" + deriveNoteName() + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + noteUid + "\uFF09\uFF0C\u4FDD\u7559\u5F53\u524D\u672A\u4FDD\u5B58\u4FEE\u6539\uFF0C\u65E0\u9700\u91CD\u590D\u52A0\u8F7D\u3002";
+      return { ok: true, text: "\u300A" + deriveNoteName() + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + noteUid + "\uFF09\uFF0C\u4FDD\u7559\u5F53\u524D\u672A\u4FDD\u5B58\u4FEE\u6539\uFF0C\u65E0\u9700\u91CD\u590D\u52A0\u8F7D\u3002" };
     if (state.generating && !agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
     try {
       const res = await apiFetch("/api/notes/get", {
@@ -20571,8 +20571,8 @@
         body: JSON.stringify({ note_uid: noteUid, ...pageId ? { page_id: pageId } : {} })
       });
       const data = await res.json().catch(() => ({}));
-      if (!scope2.current()) return "\u52A0\u8F7D\u5DF2\u53D6\u6D88\uFF1A\u5DE5\u4F5C\u533A\u6216\u6253\u5F00\u76EE\u6807\u5DF2\u53D8\u5316\u3002";
-      if (!res.ok || !data.note) return pageId ? "\u6CA1\u627E\u5230\u76EE\u6807\u9875\u9762\uFF0C\u53EF\u80FD\u5DF2\u88AB\u5220\u9664\u6216\u5F53\u524D\u8D26\u53F7\u65E0\u6743\u8BBF\u95EE\u3002\u5F53\u524D\u7B14\u8BB0\u672A\u5207\u6362\u3002" : "\u6CA1\u627E\u5230 note_uid=" + noteUid + "\u3002\u8BF7\u5148\u7528 search_notes \u53D6\u5F97\u51C6\u786E\u6807\u8BC6\u3002";
+      if (!scope2.current()) return { ok: false, text: "\u52A0\u8F7D\u5DF2\u53D6\u6D88\uFF1A\u5DE5\u4F5C\u533A\u6216\u6253\u5F00\u76EE\u6807\u5DF2\u53D8\u5316\u3002" };
+      if (!res.ok || !data.note) return { ok: false, text: pageId ? "\u6CA1\u627E\u5230\u76EE\u6807\u9875\u9762\uFF0C\u53EF\u80FD\u5DF2\u88AB\u5220\u9664\u6216\u5F53\u524D\u8D26\u53F7\u65E0\u6743\u8BBF\u95EE\u3002\u5F53\u524D\u7B14\u8BB0\u672A\u5207\u6362\u3002" : "\u6CA1\u627E\u5230 note_uid=" + noteUid + "\u3002\u8BF7\u5148\u7528 search_notes \u53D6\u5F97\u51C6\u786E\u6807\u8BC6\u3002" };
       const note = data.note;
       noteDocument(note);
       clearTimeout(dbSaveTimer);
@@ -20581,12 +20581,12 @@
       const before = { session: state.session, rev: state.workspaceRevision, gen: state.workspaceGeneration, epoch: state.docEpoch, uid: state.noteUid, page: state.pageId };
       const saveResult = await toolSaveNote(null, true);
       const sessionNormalized = before.uid === state.noteUid && before.page === state.pageId && before.rev === state.workspaceRevision && before.gen === state.workspaceGeneration && before.epoch === state.docEpoch && before.session !== state.session;
-      if ((!scope2.current() || !draft.current()) && !sessionNormalized) return "\u52A0\u8F7D\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002";
-      if (/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n\u5F53\u524D\u7B14\u8BB0\u4ECD\u4FDD\u7559\u5728\u5DE5\u4F5C\u533A\uFF0C\u672A\u5207\u6362\u3002";
+      if ((!scope2.current() || !draft.current()) && !sessionNormalized) return { ok: false, text: "\u52A0\u8F7D\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
+      if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u7B14\u8BB0\u4ECD\u4FDD\u7559\u5728\u5DE5\u4F5C\u533A\uFF0C\u672A\u5207\u6362\u3002" };
       const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : note.content_html || '<p class="note-title"></p><p></p>';
       const previousSession = state.session;
       if (!await commitWorkspace({ ...note, version: note.version || 1, reason: "\u52A0\u8F7D\u7B14\u8BB0\u300A" + note.title + "\u300B" }, html))
-        return "\u52A0\u8F7D\u5931\u8D25\uFF1A\u76EE\u6807\u7B14\u8BB0\u65E0\u6CD5\u89E3\u6790\uFF0C\u5F53\u524D\u5DE5\u4F5C\u533A\u548C\u8EAB\u4EFD\u5747\u672A\u5207\u6362\u3002";
+        return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u76EE\u6807\u7B14\u8BB0\u65E0\u6CD5\u89E3\u6790\uFF0C\u5F53\u524D\u5DE5\u4F5C\u533A\u548C\u8EAB\u4EFD\u5747\u672A\u5207\u6362\u3002" };
       syncSessionPointer();
       resetReferences();
       if (state.session !== previousSession) {
@@ -20598,14 +20598,17 @@
       });
       clearTimeout(refreshBacklinks._t);
       refreshBacklinks();
-      return "\u300A" + note.title + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + note.note_uid + "\uFF0C" + (note.words || 0) + " \u5B57\uFF09\u3002\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002";
+      return { ok: true, text: "\u300A" + note.title + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + note.note_uid + "\uFF0C" + (note.words || 0) + " \u5B57\uFF09\u3002\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002" };
     } catch (e) {
-      return "\u52A0\u8F7D\u5931\u8D25\uFF1A" + e.message;
+      return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A" + e.message };
     }
   }
-  async function toolNewNote(title, options = {}) {
-    if (state.turningPage) return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002";
-    if (state.switchingWorkspace || state.restoringRevision) return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002";
+  async function toolLoadNote(noteUid, pageId, options) {
+    return (await loadNoteResult(noteUid, pageId, options)).text;
+  }
+  async function newNoteResult(title, options = {}) {
+    if (state.turningPage) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
+    if (state.switchingWorkspace || state.restoringRevision) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
     const scope2 = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
     if (state.generating && !options.agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
     title = cleanTitle(title) || "\u672A\u547D\u540D\u7B14\u8BB0";
@@ -20618,8 +20621,8 @@
     let activeShelfUid = bookshelfUid || "";
     const noteIcon = options.icon || "notebook";
     const saveResult = await toolSaveNote(null, true);
-    if (!scope2.current()) return "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002";
-    if (/^(保存失败|保存冲突)/.test(saveResult)) return saveResult + "\n\u5F53\u524D\u8349\u7A3F\u6CA1\u6709\u88AB\u8986\u76D6\uFF1B\u8BF7\u5904\u7406\u4FDD\u5B58\u95EE\u9898\u540E\u91CD\u8BD5\u65B0\u5EFA\u3002";
+    if (!scope2.current()) return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
+    if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u8349\u7A3F\u6CA1\u6709\u88AB\u8986\u76D6\uFF1B\u8BF7\u5904\u7406\u4FDD\u5B58\u95EE\u9898\u540E\u91CD\u8BD5\u65B0\u5EFA\u3002" };
     const plannedUid = createNoteUid();
     let newSession = state.session;
     if (options.new_role) {
@@ -20630,11 +20633,11 @@
           body: JSON.stringify({ action: "new", note_uid: plannedUid, activate: false })
         });
         const d = await r.json().catch(() => ({}));
-        if (!scope2.current()) return "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002";
-        if (!r.ok || !d.session) return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65E0\u6CD5\u521B\u5EFA\u65B0\u4F1A\u8BDD\uFF0C\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002";
+        if (!scope2.current()) return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
+        if (!r.ok || !d.session) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65E0\u6CD5\u521B\u5EFA\u65B0\u4F1A\u8BDD\uFF0C\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002" };
         newSession = d.session;
       } catch (e) {
-        return "\u65B0\u5EFA\u5931\u8D25\uFF1A" + e.message + "\u3002\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002";
+        return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A" + e.message + "\u3002\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002" };
       }
     }
     if (options.new_role) {
@@ -20643,16 +20646,16 @@
         shelfResponse = await apiFetch("/api/bookshelves", { method: "POST", body: JSON.stringify({ title }) });
         shelfData = await shelfResponse.json().catch(() => ({}));
       } catch (e) {
-        return "\u65B0\u5EFA\u5931\u8D25\uFF1A" + e.message + "\u3002\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002";
+        return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A" + e.message + "\u3002\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002" };
       }
-      if (!scope2.current()) return "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002";
-      if (!shelfResponse.ok || !shelfData.bookshelf) return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65E0\u6CD5\u521B\u5EFA\u65B0\u4E66\u67B6\uFF0C\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002";
+      if (!scope2.current()) return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
+      if (!shelfResponse.ok || !shelfData.bookshelf) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65E0\u6CD5\u521B\u5EFA\u65B0\u4E66\u67B6\uFF0C\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002" };
       activeShelfUid = shelfData.bookshelf.bookshelf_uid;
     }
     const newHtml = '<p class="note-title">' + esc(title) + "</p><p></p>";
     const previousSession = state.session;
     if (!await commitWorkspace({ session: newSession, note_uid: plannedUid, bookshelf_uid: activeShelfUid || void 0, icon: noteIcon, id: null, version: null, reason: "\u65B0\u5EFA\u7B14\u8BB0\u300A" + NOTE_NAME + "\u300B" }, newHtml)) {
-      return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u7F16\u8F91\u5668\u65E0\u6CD5\u5EFA\u7ACB\u65B0\u5DE5\u4F5C\u533A\uFF0C\u539F\u7B14\u8BB0\u548C\u8EAB\u4EFD\u5747\u4FDD\u6301\u4E0D\u53D8\u3002";
+      return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u7F16\u8F91\u5668\u65E0\u6CD5\u5EFA\u7ACB\u65B0\u5DE5\u4F5C\u533A\uFF0C\u539F\u7B14\u8BB0\u548C\u8EAB\u4EFD\u5747\u4FDD\u6301\u4E0D\u53D8\u3002" };
     }
     resetReferences();
     if (newSession !== previousSession) clearBubbleThread("<b>\u65B0\u7684\u966A\u4F34\u8005\u548C\u4E3B\u9898\u7B14\u8BB0\uFF0C\u4ECE\u8FD9\u91CC\u5F00\u59CB\u3002</b><br>\u5173\u4E8E\u300A" + esc(title) + "\u300B\u60F3\u804A\u4EC0\u4E48\uFF0C\u76F4\u63A5\u8BF4\u3002");
@@ -20665,7 +20668,7 @@
     clearTimeout(dbSaveTimer);
     const initialSave = await toolSaveNote(null, true);
     if (/^(保存失败|保存冲突)/.test(initialSave))
-      return "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65B0\u5DE5\u4F5C\u533A\u5DF2\u5B89\u5168\u4FDD\u5B58\u5728\u672C\u5730\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u4F46\u6570\u636E\u5E93\u521B\u5EFA\u5931\u8D25\uFF1A" + initialSave;
+      return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65B0\u5DE5\u4F5C\u533A\u5DF2\u5B89\u5168\u4FDD\u5B58\u5728\u672C\u5730\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u4F46\u6570\u636E\u5E93\u521B\u5EFA\u5931\u8D25\uFF1A" + initialSave };
     if (state.session !== previousSession) {
       clearBubbleThread("<b>\u5DF2\u5207\u6362\u5230\u8FD9\u4E2A\u4E66\u67B6\u7684\u966A\u4F34\u4E0A\u4E0B\u6587\u3002</b><br>\u5173\u4E8E\u300A" + esc(title) + "\u300B\u60F3\u804A\u4EC0\u4E48\uFF0C\u76F4\u63A5\u8BF4\u3002");
       await restoreHistory();
@@ -20676,11 +20679,14 @@
       await refreshRevisionSeq();
       await writeRevision({ origin: "system", summary: "\u65B0\u5EFA\u7B14\u8BB0\u300A" + title + "\u300B", noteUid: plannedUid });
     } catch (e) {
-      return "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\u5E76\u52A0\u8F7D\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u4F46\u6536\u5C3E\u540C\u6B65\u5931\u8D25\uFF1A" + (e.message || e) + "\u3002\u8BF7\u76F4\u63A5\u91CD\u8BD5\u4FDD\u5B58\uFF0C\u4E0D\u8981\u518D\u6B21\u65B0\u5EFA\u3002";
+      return { ok: true, text: "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\u5E76\u52A0\u8F7D\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u4F46\u6536\u5C3E\u540C\u6B65\u5931\u8D25\uFF1A" + (e.message || e) + "\u3002\u8BF7\u76F4\u63A5\u91CD\u8BD5\u4FDD\u5B58\uFF0C\u4E0D\u8981\u518D\u6B21\u65B0\u5EFA\u3002" };
     }
     document.dispatchEvent(new Event("alongside:bookshelf-changed"));
     getPM().pmMoveCursorToEnd();
-    return "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u4E0E\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002";
+    return { ok: true, text: "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u4E0E\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002" };
+  }
+  async function toolNewNote(title, options) {
+    return (await newNoteResult(title, options)).text;
   }
   var init_notes = __esm({
     "src/host/notes.js"() {
@@ -23919,8 +23925,8 @@ ${md2}
           },
           async run(args) {
             if (activeProposal) return { ok: false, tool: "new_note", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u65B0\u5EFA\u7B14\u8BB0\u3002" };
-            const summary = await toolNewNote(args.title, { agent: true });
-            return { ok: summary.includes("\u5DF2\u521B\u5EFA"), tool: "new_note", summary };
+            const result = await newNoteResult(args.title, { agent: true });
+            return { ok: result.ok, tool: "new_note", summary: result.text };
           }
         },
         search_notes: {
@@ -23935,8 +23941,8 @@ ${md2}
             }
           },
           async run(args) {
-            const result = await toolSearchNotes(args.query);
-            return { ok: !result.startsWith("\u641C\u7D22\u5931\u8D25"), tool: "search_notes", query: args.query, result };
+            const result = await searchNotesResult(args.query);
+            return { ok: result.ok, tool: "search_notes", query: args.query, result: result.text };
           }
         },
         read_bookshelf: {
@@ -23959,8 +23965,8 @@ ${md2}
           },
           async run(args) {
             if (activeProposal) return { ok: false, tool: "load_note", error: "\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u52A0\u8F7D\u7B14\u8BB0\u3002" };
-            const summary = await toolLoadNote(args.note_uid, void 0, { agent: true });
-            return { ok: summary.includes("\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A"), tool: "load_note", summary };
+            const result = await loadNoteResult(args.note_uid, void 0, { agent: true });
+            return { ok: result.ok, tool: "load_note", summary: result.text };
           }
         },
         read_note: {
@@ -23976,8 +23982,8 @@ ${md2}
             }
           },
           async run(args) {
-            const result = await toolReadNote(args.note_uid, args.offset);
-            return { ok: !result.startsWith("\u6CA1\u627E\u5230") && !result.startsWith("\u8BFB\u53D6\u5931\u8D25"), tool: "read_note", result };
+            const result = await readNoteResult(args.note_uid, args.offset);
+            return { ok: result.ok, tool: "read_note", result: result.text };
           }
         },
         read_workspace: {
@@ -24118,11 +24124,11 @@ ${md2}
           },
           async run() {
             if (activeProposal) {
-              const staged = await toolSaveNote(null, true);
-              return { ok: !/^保存(?:失败|冲突)/.test(staged), tool: "save_note", summary: staged + "\uFF1B\u672C\u9875\u5F85\u5BA1\u4E0D\u963B\u585E\u5176\u4F59\u9875\u9762\uFF1A\u7EE7\u7EED\u5B8C\u6210\u6240\u6709\u76EE\u6807\u9875\uFF0C\u6700\u540E\u6C47\u62A5\u3002\u672A\u5E94\u7528\u7684\u5185\u5BB9\u4E0D\u662F\u6B63\u5F0F\u7B14\u8BB0\u6B63\u6587\uFF0C\u4E0D\u81EA\u52A8\u6279\u51C6\u3002" };
+              const result2 = await toolSaveNoteResult(null, true);
+              return { ok: result2.ok, tool: "save_note", summary: result2.summary + "\uFF1B\u672C\u9875\u5F85\u5BA1\u4E0D\u963B\u585E\u5176\u4F59\u9875\u9762\uFF1A\u7EE7\u7EED\u5B8C\u6210\u6240\u6709\u76EE\u6807\u9875\uFF0C\u6700\u540E\u6C47\u62A5\u3002\u672A\u5E94\u7528\u7684\u5185\u5BB9\u4E0D\u662F\u6B63\u5F0F\u7B14\u8BB0\u6B63\u6587\uFF0C\u4E0D\u81EA\u52A8\u6279\u51C6\u3002" };
             }
-            const summary = await toolSaveNote(null);
-            return { ok: !/^保存(?:失败|冲突)/.test(summary), tool: "save_note", summary };
+            const result = await toolSaveNoteResult(null);
+            return { ok: result.ok, tool: "save_note", summary: result.summary };
           }
         },
         insert_audio: {
@@ -24262,8 +24268,8 @@ ${md2}
             const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).filter((k) => Object.hasOwn(args, k)).map((k) => [k, args[k]]));
             if (!Object.keys(changes).length) return { ok: false, tool: "update_note_agreement", error: "\u6CA1\u6709\u8981\u66F4\u65B0\u7684\u7EA6\u5B9A\u5B57\u6BB5\u3002" };
             if (state.noteId == null) {
-              const result = await toolSaveNote(null, true);
-              if (/^(保存失败|保存冲突)/.test(result)) return { ok: false, tool: "update_note_agreement", error: result };
+              const result = await toolSaveNoteResult(null, true);
+              if (!result.ok) return { ok: false, tool: "update_note_agreement", error: result.summary };
             }
             if (state.noteUid !== uid) return { ok: false, tool: "update_note_agreement", error: "\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u6CA1\u6709\u8BB0\u5F55\u7EA6\u5B9A\u3002" };
             try {
@@ -27696,7 +27702,7 @@ ${d.content || ""}` };
     if (snapshot3.scope.current()) setSavePhase("syncing");
     const fail = (message, phase = "error") => {
       if (snapshot3.scope.current()) setSavePhase(phase, message);
-      return message;
+      return { ok: false, summary: message };
     };
     try {
       const expectedVersion = snapshot3.scope.current() ? state.noteVersion : snapshot3.version;
@@ -27738,17 +27744,17 @@ ${d.content || ""}` };
       }
       if (!silent) showToast(data.updated ? t("\u7B14\u8BB0\u5DF2\u66F4\u65B0\u5230\u6570\u636E\u5E93") : t("\u7B14\u8BB0\u5DF2\u4FDD\u5B58\u5230\u6570\u636E\u5E93"));
       dlogRes("save_note", (data.updated ? "\u66F4\u65B0" : "\u65B0\u5EFA") + "[" + snapshot3.noteUid + "]\u300A" + snapshot3.title + "\u300B");
-      return (data.updated ? "\u5DF2\u66F4\u65B0" : "\u5DF2\u4FDD\u5B58") + "\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + snapshot3.title + "\u300B\uFF08note_uid=" + snapshot3.noteUid + "\uFF09\u3002";
+      return { ok: true, summary: (data.updated ? "\u5DF2\u66F4\u65B0" : "\u5DF2\u4FDD\u5B58") + "\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + snapshot3.title + "\u300B\uFF08note_uid=" + snapshot3.noteUid + "\uFF09\u3002" };
     } catch (e) {
       return fail("\u4FDD\u5B58\u5931\u8D25\uFF1A" + e.message + "\n\uFF08\u6865\u63A5\u670D\u52A1\u53EF\u80FD\u6CA1\u5728\u8FD0\u884C\uFF09");
     }
   }
-  function toolSaveNote(_ignoredTitle, silent) {
+  function toolSaveNoteResult(_ignoredTitle, silent) {
     const gate = can("save", { restoringRevision: state.restoringRevision, persistenceBlocked: state.persistenceBlocked, workspaceConflict: state.workspaceConflict });
-    if (!gate.ok) return Promise.resolve(gate.message);
-    if (activeProposal) return stageCurrentProposal().catch((e) => {
+    if (!gate.ok) return Promise.resolve({ ok: false, summary: gate.message });
+    if (activeProposal) return stageCurrentProposal().then((summary) => ({ ok: true, summary })).catch((e) => {
       setSavePhase("error", e.message);
-      return "\u6682\u5B58\u5931\u8D25\uFF1A" + e.message;
+      return { ok: false, summary: "\u6682\u5B58\u5931\u8D25\uFF1A" + e.message };
     });
     if (!state.noteUid) state.noteUid = createNoteUid();
     const saveHtml = workspaceHTML();
@@ -27783,6 +27789,9 @@ ${d.content || ""}` };
     saveChain = next.catch(() => {
     });
     return next;
+  }
+  function toolSaveNote(_ignoredTitle, silent) {
+    return toolSaveNoteResult(_ignoredTitle, silent).then((result) => result.summary);
   }
   function bindWorkspace() {
     const archiveBtn = $("#archiveNoteBtn");

@@ -193,7 +193,8 @@ test('uncertain summarizer response requires confirmation and does not replay on
 });
 function fixture(t,options={}){
   const db=new DatabaseSync(':memory:'),routes=new Map();let clock=1_800_000_000_000,worker;
-  db.exec(`CREATE TABLE notes(note_uid TEXT,user TEXT,bookshelf_uid TEXT,title TEXT,content_md TEXT,version INTEGER);
+  db.exec(`CREATE TABLE state(key TEXT PRIMARY KEY,value TEXT);
+    CREATE TABLE notes(note_uid TEXT,user TEXT,bookshelf_uid TEXT,title TEXT,content_md TEXT,version INTEGER);
     INSERT INTO notes VALUES('alice-note','alice','alice-shelf','原笔记','固定正文',3),('bob-note','bob','bob-shelf','私密','不能读取',1);
     CREATE TABLE companion_profiles(user TEXT,note_uid TEXT,name TEXT,persona TEXT);
     CREATE TABLE note_agreements(user TEXT,note_uid TEXT,audience TEXT,intent TEXT,preserve TEXT,next_step TEXT);`);
@@ -203,14 +204,36 @@ function fixture(t,options={}){
     CREATE UNIQUE INDEX message_client ON messages(user,client_id);
     CREATE TABLE memories(user TEXT,content TEXT);
     CREATE TABLE companion_memories(user TEXT,note_uid TEXT,content TEXT);`);
-  installReferences(shared);
-  const boot=()=>worker=installTasks({...shared,now:()=>clock,interval:0,retryDelay:1,connected:()=>true,generate:async()=>final('# 研究成果\n\n**结论**'),...options});boot();
+  installReferences({...shared,root:options.root});
+  const boot=()=>worker=installTasks({...shared,root:options.root,indexReference:options.indexReference,now:()=>clock,interval:0,retryDelay:1,connected:()=>true,generate:async()=>final('# 研究成果\n\n**结论**'),...options});boot();
   t.after(()=>{worker.close();db.close();});
   const api=(method,path,body={},USER='alice')=>{const u=new URL('http://test/api/'+path);return routes.get(method+' '+u.pathname)({USER,u,req:body,res:{setHeader(){}}});};
   const create=(extra={})=>api('POST','tasks',{note_uid:'alice-note',title:'研究',instruction:'请研究',reference_ids:[],model:'gemini-test',effort:'high',web:false,...extra});
   const upload=async(image=false)=>(await api('POST','references/upload',{note_uid:'alice-note',name:image?'图.png':'书.md',kind:image?'image':'md',mime:image?'image/png':'text/markdown',data:image?PNG:Buffer.from('原文').toString('base64'),document:image?undefined:{title:'资料',chapters:[{title:'第一章',blocks:[{type:'p',text:'稳定资料'}]}]}})).data.reference.id;
   return {db,api,create,upload,get worker(){return worker;},advance:ms=>clock+=ms,restart(){worker.close();boot();}};
 }
+test('externalized image originals and task reports stay on disk and are indexed',async t=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-task-refs-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const indexed=[];let f,round=0,imageId;
+  f=fixture(t,{root,indexReference:(id,user,doc)=>indexed.push({id,user,doc}),generate:async(_u,b)=>{
+    if(!round++)return calls({name:'read_reference',args:{id:imageId}});
+    const tool=b.messages.filter(x=>x.role==='tool').at(-1);
+    const image=(Array.isArray(tool.content)?tool.content:[]).find(part=>part.type==='image_url');
+    assert.equal(image?.image_url?.url,'data:image/png;base64,'+PNG);
+    return final('# 报告\n\n外置原件');
+  }});
+  imageId=await f.upload(true);
+  const a=await f.create({reference_ids:[imageId]});await f.worker.tick();
+  const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.match(run.report,/外置原件/);
+  const report=f.db.prepare('SELECT * FROM reference_assets WHERE origin_task_run=?').get(a.data.run_id);
+  assert.ok(report,'任务报告应入库');
+  assert.equal(report.original.length,0,'报告原件不再写回 BLOB');
+  assert.equal(report.original_path,report.id);
+  assert.match(fs.readFileSync(path.join(root,'references',report.id),'utf8'),/^# 报告[\s\S]*外置原件/);
+  assert.ok(indexed.some(x=>x.id===report.id&&x.doc&&x.doc.title),'报告应同步写入 FTS 索引');
+});
+
 test('stream previews do not rewrite full checkpoints, while active note protection covers cancellation unwind',async t=>{
   let f,release,entered;
   const ready=new Promise(r=>entered=r),wait=new Promise(r=>release=r);

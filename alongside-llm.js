@@ -27,7 +27,10 @@ function resolveModel(config, requested) {
   const asked = typeof requested === 'string' ? requested.trim() : '';
   const own = typeof config?.model === 'string' ? config.model.trim() : '';
   if (!asked) return own;
-  /* 老任务/老发酵配置里存的是 Google 模型 id；用户已切到兼容接口时按配置走。 */
+  /* 兼容接口固定使用设置里的当前模型：老任务可能存着 Gemini/Claude/DeepSeek
+     等任意旧名字，换供应商后继续发旧 id 会直接 404。 */
+  if (isOpenAI(config) && own) return own;
+  /* Antigravity 内仍有非 Gemini 模型；仅老的 Google id 需要回落到当前配置。 */
   if (own && /^gemini[-.]/i.test(asked)) return own;
   return asked;
 }

@@ -56,6 +56,19 @@ test('legacy note links migrate and merge into one shelf library',async t=>{
   assert.equal((await call('b')).data.references.length,1);
   assert.equal((await call('other')).data.references.length,0);
 });
+test('startup reconciles task-written assets missing from the FTS index',async t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  db.exec(`CREATE TABLE state(key TEXT PRIMARY KEY,value TEXT);
+    INSERT INTO state VALUES('reference_search_v1','1');
+    CREATE TABLE notes(note_uid TEXT,user TEXT,bookshelf_uid TEXT);
+    CREATE TABLE reference_assets(id TEXT PRIMARY KEY,user TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,original BLOB NOT NULL,document TEXT,created_at TEXT);
+    CREATE TABLE note_references(user TEXT NOT NULL,note_uid TEXT NOT NULL,reference_id TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,chapter INTEGER NOT NULL DEFAULT 0,block INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid,reference_id));
+    INSERT INTO reference_assets VALUES('ref-task','alice','任务报告.md','md','text/markdown',4,X'','{"title":"任务报告","chapters":[{"title":"结论","blocks":[{"type":"p","text":"稳定资料"}]}]}',NULL);`);
+  installReferences({db,route(){},readBody:async()=>'{}',json(){}});
+  const hit=db.prepare('SELECT count(*) n FROM reference_search WHERE reference_search MATCH ?').get('"稳定资料"').n;
+  assert.ok(hit>0,'启动对账应补录缺失的任务报告索引');
+});
+
 test('full human document does not change bounded agent reads',async t=>{
   const {api}=fixture(t),full={title:'长资料',chapters:[{title:'全文',blocks:Array.from({length:250},(_,i)=>({type:'p',text:'段落 '+i}))}]};
   const up=await api('POST','/upload',{note_uid:'alice-note',name:'长资料.md',kind:'md',data:Buffer.from('原文').toString('base64'),document:full});

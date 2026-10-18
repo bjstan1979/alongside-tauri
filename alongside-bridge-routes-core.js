@@ -243,14 +243,14 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
   }
 });
 const refSemantic={fn:null};   // embed 装配后回填（装配顺序：references 在 embed 之前）
-installReferences({db,route,readBody,json,root:DATA,semanticReferences:(...a)=>refSemantic.fn?refSemantic.fn(...a):[]});
+const references=installReferences({db,route,readBody,json,root:DATA,semanticReferences:(...a)=>refSemantic.fn?refSemantic.fn(...a):[]});
 require('./alongside-links-store.js').installPageLinks({db,route,readBody,json});
 const skills=installSkills({db,route,readBody,json,root:DATA,vault:secrets});
 require('./alongside-voice.js').installVoice({route,readBody,json,root:DATA});
 installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBusy(user,uid)||ferment.hasActiveNote(user,uid)});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
-const tasks=installTasks({db,route,readBody,json,generate:(...args)=>llm.generate(...args),
+const tasks=installTasks({db,route,readBody,json,root:DATA,indexReference:references.indexReference,generate:(...args)=>llm.generate(...args),
   writeWake:async(t,r,text,at,audio=[])=>{
     /* 跨 await 中止竞态（2026-10-09 外部报告#2）：本函数含多次 await（音频入库），
        期间用户点停止/暂停（/cancel、/pause 先 UPDATE status 再 abort）——落笔前在
