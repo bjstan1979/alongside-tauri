@@ -71,7 +71,7 @@ export async function taskAgentTool(args,readonly=false){
   const saved=await toolSaveNote(null,true);if(/^(保存失败|保存冲突)/.test(saved))throw new Error(saved);
   if(!scope.current()||who!==bridgeToken())throw new Error('笔记已变化');
   const options={...(args.options||{})};
-  if(args.action==='create'&&!options.model){const c=cfg();if(c.provider!=='antigravity')throw new Error('任务需要指定Google OAuth模型');options.model=c.model;options.effort??=c.reasoning_effort||'';}
+  if(args.action==='create'&&!options.model){const c=cfg();if(!c.model)throw new Error('请先在设置中选择聊天模型');options.model=c.model;options.effort??=c.reasoning_effort||'';}
   const d=await post('/agent',{note_uid:scope.noteUid,session:scope.session,action:args.action,options},state.generationAbort?.signal);
   document.dispatchEvent(new Event('alongside:tasks-changed'));return {ok:true,...d};
 }

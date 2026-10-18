@@ -1,0 +1,250 @@
+'use strict';
+/* 后台任务的模型门面：把「用户当前配置的聊天模型」暴露成 antigravity.generate 同形状的
+   generate(user, body, {signal,onChunk})，让 tasks / ferment 不再硬绑 Google OAuth。
+
+   - provider === 'antigravity'：原样委托 alongside-antigravity.js（行为不变）。
+   - provider === 'openai'：调用用户配置的 OpenAI 兼容 /chat/completions，
+     支持非流式、SSE 流式、工具调用与 reasoning_content。
+   老任务的 model 是 Google 模型 id（如 gemini-3-pro-high）：切到兼容接口后自动回落到
+   配置里的 model，避免把 Gemini 名字发给别的供应商。 */
+const { ProviderError } = require('./alongside-antigravity.js');
+const { isContentBlocked } = require('./alongside-web.js');
+
+const HEADER_TIMEOUT_MS = 180000;
+const IDLE_TIMEOUT_MS = 120000;
+const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
+
+function configOf(db, user) {
+  try { return JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config || '{}'); }
+  catch { return {}; }
+}
+
+function isOpenAI(config) { return config && config.provider === 'openai'; }
+
+function resolveModel(config, requested) {
+  const asked = typeof requested === 'string' ? requested.trim() : '';
+  const own = typeof config?.model === 'string' ? config.model.trim() : '';
+  if (!asked) return own;
+  /* 老任务/老发酵配置里存的是 Google 模型 id；用户已切到兼容接口时按配置走。 */
+  if (own && /^gemini[-.]/i.test(asked)) return own;
+  return asked;
+}
+
+function endpointOf(base) {
+  const b = String(base || '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(b)) throw new ProviderError('兼容接口 Base URL 无效，请在设置中填写完整地址。', 400);
+  return b + '/chat/completions';
+}
+
+/* 请求侧只保留 OpenAI 兼容字段：去掉 antigravity 的 extra_content/thought 签名，
+   以及内部上下文标记；tool_calls 只留 id/type/function。 */
+function normalizeMessages(messages) {
+  if (!Array.isArray(messages)) return [];
+  return messages.map(message => {
+    if (!message || typeof message !== 'object') return message;
+    const out = { role: message.role, content: message.content ?? null };
+    if (typeof message.name === 'string') out.name = message.name;
+    if (typeof message.tool_call_id === 'string') out.tool_call_id = message.tool_call_id;
+    if (Array.isArray(message.tool_calls) && message.tool_calls.length) {
+      out.tool_calls = message.tool_calls.map(call => ({
+        id: String(call?.id || ''),
+        type: 'function',
+        function: {
+          name: String(call?.function?.name || ''),
+          arguments: typeof call?.function?.arguments === 'string' ? call.function.arguments : JSON.stringify(call?.function?.arguments || {}),
+        },
+      }));
+    }
+    return out;
+  });
+}
+
+function isReasoningModel(model) {
+  return /^(o[1-9]|gpt-5)/i.test(String(model || ''));
+}
+
+function providerErrorFor(status, detail) {
+  if (detail && isContentBlocked(detail)) return Object.assign(new ProviderError('模型服务触发内容安全拦截，本轮未完成。', 422), { code: 'CONTENT_BLOCKED' });
+  const reason = status === 401 || status === 403
+    ? '兼容接口认证失败，请检查 API Key 与访问权限。'
+    : status === 404
+      ? '兼容接口地址或模型不存在，请检查 Base URL 与模型名。'
+      : status === 429
+        ? '模型额度不足或请求过快，请稍后再试。'
+        : '兼容接口暂时不可用（HTTP ' + status + '）。';
+  const error = new ProviderError(reason, status === 429 ? 429 : 502);
+  error.retrySafe = status === 429;
+  return error;
+}
+
+function readWithIdleTimeout(reader, signal) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (settle, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      settle(value);
+    };
+    const timer = setTimeout(() => finish(reject, new ProviderError('兼容接口响应超时，请重试。', 504)), IDLE_TIMEOUT_MS);
+    const onAbort = () => finish(reject, signal?.reason || new Error('aborted'));
+    signal?.addEventListener('abort', onAbort, { once: true });
+    reader.read().then(value => finish(resolve, value), error => finish(reject, error));
+  });
+}
+
+async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl = globalThis.fetch) {
+  const model = resolveModel(config, body?.model);
+  if (!config?.base || !config?.key || !model) throw new ProviderError('兼容接口尚未配置完整（Base URL、Key、模型名）。', 400);
+  const url = endpointOf(config.base);
+  const stream = body?.stream === true;
+  const payload = { model, messages: normalizeMessages(body?.messages), stream };
+  const temperature = Number(body?.temperature);
+  if (Number.isFinite(temperature)) payload.temperature = temperature;
+  const maxTokens = Number(body?.max_tokens);
+  if (Number.isFinite(maxTokens) && maxTokens > 0) payload[isReasoningModel(model) ? 'max_completion_tokens' : 'max_tokens'] = Math.floor(maxTokens);
+  if (['low', 'medium', 'high'].includes(body?.reasoning_effort)) payload.reasoning_effort = body.reasoning_effort;
+  if (Array.isArray(body?.tools) && body.tools.length) payload.tools = body.tools;
+  if (body?.tool_choice !== undefined) payload.tool_choice = body.tool_choice;
+
+  const controller = new AbortController();
+  const timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : HEADER_TIMEOUT_MS;
+  const headerTimer = setTimeout(() => controller.abort(new Error('header timeout')), timeoutMs);
+  const forwardAbort = () => controller.abort(signal?.reason);
+  signal?.addEventListener('abort', forwardAbort, { once: true });
+  let response;
+  try {
+    response = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + config.key, Accept: stream ? 'text/event-stream' : 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (controller.signal.aborted) throw new ProviderError('兼容接口响应超时，请重试。', 504);
+    throw new ProviderError('无法连接兼容接口：' + (error?.message || error), 502);
+  } finally {
+    clearTimeout(headerTimer);
+  }
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw providerErrorFor(response.status, detail);
+  }
+
+  if (!stream) {
+    const text = await response.text();
+    if (text.length > MAX_RESPONSE_BYTES) throw new ProviderError('兼容接口响应超出大小限制。', 502);
+    let data;
+    try { data = JSON.parse(text); } catch { throw new ProviderError('兼容接口返回了无法解析的 JSON。', 502); }
+    if (data?.error) throw providerErrorFor(Number(data.error.status) || 502, JSON.stringify(data.error));
+    const choice = data?.choices?.[0];
+    if (!choice?.message) throw new ProviderError('兼容接口未返回有效结果。', 502);
+    const message = choice.message;
+    const reasoning = typeof message.reasoning_content === 'string' ? message.reasoning_content : typeof message.reasoning === 'string' ? message.reasoning : '';
+    const calls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+    return {
+      choices: [{
+        index: 0,
+        message: {
+          role: 'assistant',
+          content: typeof message.content === 'string' ? message.content : '',
+          ...(reasoning ? { reasoning_content: reasoning } : {}),
+          ...(calls.length ? { tool_calls: calls } : {}),
+        },
+        finish_reason: calls.length ? 'tool_calls' : (choice.finish_reason || 'stop'),
+      }],
+    };
+  }
+
+  if (!response.body) throw new ProviderError('兼容接口没有返回响应流。', 502);
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = '', content = '', reasoning = '', finish = null, received = false, total = 0, done = false;
+  const calls = [];
+  const emit = async delta => { if (onChunk) await onChunk({ choices: [{ index: 0, delta, finish_reason: null }] }); };
+  const apply = async choice => {
+    if (!choice) return;
+    const delta = choice.delta || {}, out = {};
+    if (typeof delta.content === 'string' && delta.content) { content += delta.content; out.content = delta.content; }
+    const rs = typeof delta.reasoning_content === 'string' ? delta.reasoning_content : typeof delta.reasoning === 'string' ? delta.reasoning : '';
+    if (rs) { reasoning += rs; out.reasoning_content = rs; }
+    if (Array.isArray(delta.tool_calls)) {
+      out.tool_calls = [];
+      for (const part of delta.tool_calls) {
+        const index = Number.isInteger(part?.index) ? part.index : calls.length;
+        const call = calls[index] || (calls[index] = { id: '', type: 'function', function: { name: '', arguments: '' } });
+        if (part?.id) call.id = part.id;
+        if (part?.function?.name && !call.function.name) call.function.name = part.function.name;
+        if (typeof part?.function?.arguments === 'string') call.function.arguments += part.function.arguments;
+        out.tool_calls.push({ index, ...part });
+      }
+    }
+    if (choice.finish_reason) finish = choice.finish_reason;
+    if (Object.keys(out).length) { received = true; await emit(out); }
+  };
+  const frame = async text => {
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.startsWith('data:')) continue;
+      const raw = line.slice(5).trim();
+      if (!raw) continue;
+      if (raw === '[DONE]') { done = true; return; }
+      let data;
+      try { data = JSON.parse(raw); } catch { throw new ProviderError('兼容接口响应流格式无效。', 502); }
+      if (data?.error) throw providerErrorFor(Number(data.error.status) || 502, JSON.stringify(data.error));
+      await apply(data.choices?.[0]);
+    }
+  };
+  try {
+    for (;;) {
+      if (signal?.aborted) signal.throwIfAborted();
+      const packet = await readWithIdleTimeout(reader, signal);
+      if (packet.done) { buffer += decoder.decode(); if (buffer.trim()) await frame(buffer); break; }
+      total += packet.value.length;
+      if (total > MAX_RESPONSE_BYTES) throw new ProviderError('兼容接口响应超出大小限制。', 502);
+      buffer += decoder.decode(packet.value, { stream: true });
+      let match;
+      while ((match = /\r?\n\r?\n/.exec(buffer))) {
+        const block = buffer.slice(0, match.index);
+        buffer = buffer.slice(match.index + match[0].length);
+        await frame(block);
+        if (done) break;
+      }
+      if (done) break;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  if (!received) throw new ProviderError('兼容接口响应提前结束，请重试。', 502);
+  const toolCalls = calls.filter(call => call && call.function.name).map((call, i) => ({
+    ...call,
+    id: call.id || 'call_' + i + '_' + Math.random().toString(16).slice(2, 10),
+    function: { name: call.function.name, arguments: call.function.arguments || '{}' },
+  }));
+  const finishReason = toolCalls.length ? 'tool_calls' : finish === 'length' ? 'length' : 'stop';
+  const choice = { index: 0, message: { role: 'assistant', content, ...(reasoning ? { reasoning_content: reasoning } : {}), ...(toolCalls.length ? { tool_calls: toolCalls } : {}) }, finish_reason: finishReason };
+  if (onChunk) await onChunk({ choices: [{ index: 0, delta: {}, finish_reason: finishReason }] });
+  return { choices: [choice] };
+}
+
+function createLLM({ db, antigravity, fetchImpl }) {
+  const fetchFn = fetchImpl || globalThis.fetch;
+  return {
+    config: user => configOf(db, user),
+    provider: user => isOpenAI(configOf(db, user)) ? 'openai' : 'antigravity',
+    connected(user) {
+      const config = configOf(db, user);
+      if (isOpenAI(config)) return !!(config.base && config.key && config.model);
+      const status = antigravity.status(user);
+      return status.connected && !status.needsLogin;
+    },
+    generate(user, body, options) {
+      const config = configOf(db, user);
+      if (!isOpenAI(config)) return antigravity.generate(user, body, options);
+      return openaiGenerate(config, body, options, fetchFn);
+    },
+  };
+}
+
+module.exports = { createLLM, openaiGenerate, resolveModel, normalizeMessages, isReasoningModel };

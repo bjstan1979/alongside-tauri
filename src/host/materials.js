@@ -16,6 +16,7 @@ import { toggleBubble } from './bubble.js';
 import { showFermentRef } from './selection.js';
 import { diffRevisionText } from '../revision-diff.js';
 import {toolSaveNote} from './workspace.js';
+import {cfg} from './model-config.js';
 
 let materials=[],tasks=[],runs=[],owner='',sequence=0,view='materials',openedRun=null,runSignature='';
 /* 两击删除的武装状态：挂在模块级而非 DOM，避免 3 秒轮询重渲染时丢失
@@ -223,8 +224,22 @@ async function loadFermentBody(body){
       await fermentRequest('',{note_uid:state.noteUid,enabled:true,interval_hours:Number(interval.value),web:web.checked,model:model.value,effort:effort.value});
       showToast(tr('后台发酵已开启'));await loadFermentBody(body);
     },''));
+    model.replaceChildren(new Option(tr('正在读取模型…'),''));
+    if(cfg().provider==='openai'){
+      const c=cfg(),current=String(c.model||'').trim();
+      if(!(c.base&&c.key&&current)){
+        model.replaceChildren(new Option(tr('请先配置兼容接口模型'),''));
+        body.append(el('p','task-error',tr('开启前请先在设置里填写 Base URL、Key 与模型名。')));
+        return;
+      }
+      model.replaceChildren(new Option(current,current));
+      effort.replaceChildren(new Option(tr('模型默认'),''));
+      for(const level of ['low','medium','high'])effort.add(new Option({low:tr('低'),medium:tr('中'),high:tr('高')}[level],level));
+      if(['low','medium','high'].includes(c.reasoning_effort||''))effort.value=c.reasoning_effort;
+      body.append(el('p','materials-help',tr('使用设置中的兼容接口模型；开启后可随时在此停止。')));
+      return;
+    }
     body.append(el('p','materials-help',tr('模型列表来自设置里的 Google 账号。开启后可随时在此停止。')));
-    model.replaceChildren(new Option(tr('正在读取 Google 模型…'),''));
     try{
       const r=await apiFetch('/api/antigravity/models');const d=await r.json();if(!r.ok)throw new Error(d.error||'请先连接 Google OAuth');
       model.replaceChildren(new Option(tr('选择发酵模型'),''));
@@ -237,7 +252,7 @@ async function loadFermentBody(body){
   }
   const status=el('p','materials-help',tr('已开启')+' · '+(cfg.interval_hours>=24?tr('每天一次'):'每 '+cfg.interval_hours+' 小时')+' · 今日循环 '+cfg.cycles_today+'/3'+(cfg.last_cycle_at?' · 上次循环 '+date(cfg.last_cycle_at):' · '+tr('等待第一次离线循环'))+(cfg.web?' · '+tr('结合网页资料'):' · '+tr('不搜网页')));
   body.append(status);
-  body.append(el('p','materials-help',cfg.running?tr('正在发酵…'):!cfg.connected?tr('等待连接 Google 账号后继续。'):
+  body.append(el('p','materials-help',cfg.running?tr('正在发酵…'):!cfg.connected?tr('等待配置聊天模型后继续。'):
     '下次最早运行：'+date(cfg.next_cycle_at)+'。需保持应用运行，且本篇至少半小时无活动；继续使用本篇会推迟运行。'));
   if(history[0]?.outcome==='no_new_evidence')body.append(el('p','materials-help',tr('本篇已扫描过当前证据，新增消息、正文、约定或记忆后才会再次请求模型。')));
   const actions=el('div','task-actions');

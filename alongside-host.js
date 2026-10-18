@@ -186,6 +186,14 @@
   var init_i18n_en = __esm({
     "src/host/i18n-en.js"() {
       EN = {
+        "\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u2026": "Loading models\u2026",
+        "\u8BF7\u5148\u914D\u7F6E\u517C\u5BB9\u63A5\u53E3\u6A21\u578B": "Configure a compatible API model first",
+        "\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u586B\u5199 Base URL\u3001Key \u4E0E\u6A21\u578B\u540D\u3002": "Enter the Base URL, API key and model name in Settings first.",
+        "\u5C06\u4F7F\u7528\u8BBE\u7F6E\u4E2D\u7684\u517C\u5BB9\u63A5\u53E3\u6A21\u578B\u3002": "Using the compatible API model from Settings.",
+        "\u5F00\u542F\u524D\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u586B\u5199 Base URL\u3001Key \u4E0E\u6A21\u578B\u540D\u3002": "Before enabling, enter the Base URL, API key and model name in Settings.",
+        "\u4F7F\u7528\u8BBE\u7F6E\u4E2D\u7684\u517C\u5BB9\u63A5\u53E3\u6A21\u578B\uFF1B\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002": "Uses the compatible API model from Settings; you can stop it here anytime.",
+        "\u7B49\u5F85\u914D\u7F6E\u804A\u5929\u6A21\u578B\u540E\u7EE7\u7EED\u3002": "Waiting for a chat model to be configured.",
+        "\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u9009\u62E9\u804A\u5929\u6A21\u578B": "Select a chat model in Settings first",
         // User-controlled ongoing cares and semantic recall.
         "\u8BF7\u586B\u5199\u6807\u9898\uFF0C\u5E76\u9075\u5B88\u6807\u9898200\u5B57\u3001\u8BF4\u660E2000\u5B57\u4E0A\u9650\u3002": "Enter a title. Limits: title 200 characters, description 2,000.",
         "\u5C06\u81EA\u52A8\u7EE7\u7EED\u5904\u7406\u4E0B\u4E00\u6279\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002": "The next batch will run automatically; keyword recall remains available.",
@@ -10003,7 +10011,7 @@
     const options = { ...args.options || {} };
     if (args.action === "create" && !options.model) {
       const c = cfg();
-      if (c.provider !== "antigravity") throw new Error("\u4EFB\u52A1\u9700\u8981\u6307\u5B9AGoogle OAuth\u6A21\u578B");
+      if (!c.model) throw new Error("\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u9009\u62E9\u804A\u5929\u6A21\u578B");
       options.model = c.model;
       options.effort ??= c.reasoning_effort || "";
     }
@@ -32114,7 +32122,7 @@ ${d.content || ""}` };
     const select = f.elements.model;
     select.disabled = true;
     select.onchange = null;
-    select.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026"), ""));
+    select.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u2026"), ""));
     f.elements.effort.disabled = true;
     $("#materialsStatus").textContent = "";
     prerequisite("loading", t("\u6B63\u5728\u51C6\u5907\u4EFB\u52A1\u8D44\u6599\u2026"), { pending: true });
@@ -32171,7 +32179,7 @@ ${d.content || ""}` };
       if (!valid() || ctx.loading || ctx.saving) return;
       const load = ++catalogSerial, c = cfg();
       if (!initialized) {
-        preferredModel = source2?.model || (c.provider === "antigravity" ? c.model : "");
+        preferredModel = source2?.model || c.model || "";
         preferredEffort = source2?.effort ?? c.reasoning_effort;
       } else if (ctx.ready) {
         preferredModel = select.value;
@@ -32183,10 +32191,29 @@ ${d.content || ""}` };
       select.onchange = null;
       f.elements.effort.disabled = true;
       $("#taskSave").disabled = true;
-      select.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026"), ""));
-      prerequisite("loading", t("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026"), { retry: true, pending: true });
+      select.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u2026"), ""));
+      prerequisite("loading", t("\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u2026"), { retry: true, pending: true });
       let connectRequired = false;
       try {
+        if (c.provider === "openai") {
+          const model = String(c.model || "").trim();
+          if (!(c.base && c.key && model)) {
+            select.replaceChildren(new Option(t("\u8BF7\u5148\u914D\u7F6E\u517C\u5BB9\u63A5\u53E3\u6A21\u578B"), ""));
+            prerequisite("connect-required", t("\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u586B\u5199 Base URL\u3001Key \u4E0E\u6A21\u578B\u540D\u3002"), { connect: true });
+            return;
+          }
+          select.replaceChildren(new Option(model, model));
+          select.value = model;
+          f.elements.effort.replaceChildren(new Option(t("\u6A21\u578B\u9ED8\u8BA4"), ""));
+          for (const level of ["low", "medium", "high"]) f.elements.effort.add(new Option(t({ low: "\u4F4E", medium: "\u4E2D", high: "\u9AD8" }[level]), level));
+          f.elements.effort.disabled = false;
+          if (["low", "medium", "high"].includes(preferredEffort)) f.elements.effort.value = preferredEffort;
+          initialized = true;
+          ctx.ready = true;
+          select.disabled = false;
+          prerequisite("ready", t("\u5C06\u4F7F\u7528\u8BBE\u7F6E\u4E2D\u7684\u517C\u5BB9\u63A5\u53E3\u6A21\u578B\u3002"));
+          return;
+        }
         const response = await apiFetch("/api/antigravity/models", { quietAuth: true });
         connectRequired = [401, 403, 409].includes(response.status);
         const d = await response.json();
@@ -32426,6 +32453,7 @@ ${d.content || ""}` };
 
   // src/host/materials.js
   init_workspace();
+  init_model_config();
   var materials2 = [];
   var tasks = [];
   var runs = [];
@@ -32786,8 +32814,22 @@ ${d.content || ""}` };
         showToast(t("\u540E\u53F0\u53D1\u9175\u5DF2\u5F00\u542F"));
         await loadFermentBody(body2);
       }, ""));
+      model.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u2026"), ""));
+      if (cfg2().provider === "openai") {
+        const c = cfg2(), current5 = String(c.model || "").trim();
+        if (!(c.base && c.key && current5)) {
+          model.replaceChildren(new Option(t("\u8BF7\u5148\u914D\u7F6E\u517C\u5BB9\u63A5\u53E3\u6A21\u578B"), ""));
+          body2.append(el("p", "task-error", t("\u5F00\u542F\u524D\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u586B\u5199 Base URL\u3001Key \u4E0E\u6A21\u578B\u540D\u3002")));
+          return;
+        }
+        model.replaceChildren(new Option(current5, current5));
+        effort.replaceChildren(new Option(t("\u6A21\u578B\u9ED8\u8BA4"), ""));
+        for (const level of ["low", "medium", "high"]) effort.add(new Option({ low: t("\u4F4E"), medium: t("\u4E2D"), high: t("\u9AD8") }[level], level));
+        if (["low", "medium", "high"].includes(c.reasoning_effort || "")) effort.value = c.reasoning_effort;
+        body2.append(el("p", "materials-help", t("\u4F7F\u7528\u8BBE\u7F6E\u4E2D\u7684\u517C\u5BB9\u63A5\u53E3\u6A21\u578B\uFF1B\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002")));
+        return;
+      }
       body2.append(el("p", "materials-help", t("\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 Google \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002")));
-      model.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026"), ""));
       try {
         const r = await apiFetch("/api/antigravity/models");
         const d = await r.json();
@@ -32808,7 +32850,7 @@ ${d.content || ""}` };
     }
     const status2 = el("p", "materials-help", t("\u5DF2\u5F00\u542F") + " \xB7 " + (cfg2.interval_hours >= 24 ? t("\u6BCF\u5929\u4E00\u6B21") : "\u6BCF " + cfg2.interval_hours + " \u5C0F\u65F6") + " \xB7 \u4ECA\u65E5\u5FAA\u73AF " + cfg2.cycles_today + "/3" + (cfg2.last_cycle_at ? " \xB7 \u4E0A\u6B21\u5FAA\u73AF " + date(cfg2.last_cycle_at) : " \xB7 " + t("\u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF")) + (cfg2.web ? " \xB7 " + t("\u7ED3\u5408\u7F51\u9875\u8D44\u6599") : " \xB7 " + t("\u4E0D\u641C\u7F51\u9875")));
     body2.append(status2);
-    body2.append(el("p", "materials-help", cfg2.running ? t("\u6B63\u5728\u53D1\u9175\u2026") : !cfg2.connected ? t("\u7B49\u5F85\u8FDE\u63A5 Google \u8D26\u53F7\u540E\u7EE7\u7EED\u3002") : "\u4E0B\u6B21\u6700\u65E9\u8FD0\u884C\uFF1A" + date(cfg2.next_cycle_at) + "\u3002\u9700\u4FDD\u6301\u5E94\u7528\u8FD0\u884C\uFF0C\u4E14\u672C\u7BC7\u81F3\u5C11\u534A\u5C0F\u65F6\u65E0\u6D3B\u52A8\uFF1B\u7EE7\u7EED\u4F7F\u7528\u672C\u7BC7\u4F1A\u63A8\u8FDF\u8FD0\u884C\u3002"));
+    body2.append(el("p", "materials-help", cfg2.running ? t("\u6B63\u5728\u53D1\u9175\u2026") : !cfg2.connected ? t("\u7B49\u5F85\u914D\u7F6E\u804A\u5929\u6A21\u578B\u540E\u7EE7\u7EED\u3002") : "\u4E0B\u6B21\u6700\u65E9\u8FD0\u884C\uFF1A" + date(cfg2.next_cycle_at) + "\u3002\u9700\u4FDD\u6301\u5E94\u7528\u8FD0\u884C\uFF0C\u4E14\u672C\u7BC7\u81F3\u5C11\u534A\u5C0F\u65F6\u65E0\u6D3B\u52A8\uFF1B\u7EE7\u7EED\u4F7F\u7528\u672C\u7BC7\u4F1A\u63A8\u8FDF\u8FD0\u884C\u3002"));
     if (history2[0]?.outcome === "no_new_evidence") body2.append(el("p", "materials-help", t("\u672C\u7BC7\u5DF2\u626B\u63CF\u8FC7\u5F53\u524D\u8BC1\u636E\uFF0C\u65B0\u589E\u6D88\u606F\u3001\u6B63\u6587\u3001\u7EA6\u5B9A\u6216\u8BB0\u5FC6\u540E\u624D\u4F1A\u518D\u6B21\u8BF7\u6C42\u6A21\u578B\u3002")));
     const actions = el("div", "task-actions");
     actions.append(button2(t("\u5237\u65B0\u72B6\u6001"), () => loadFermentBody(body2)));

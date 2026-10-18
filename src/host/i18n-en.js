@@ -2,6 +2,14 @@
 // 约定：目录里没有的键在 English 下原样显示中文，不破版；产品专名按 docs/i18n.md 术语表。
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
+  "正在读取模型…": "Loading models…",
+  "请先配置兼容接口模型": "Configure a compatible API model first",
+  "请先在设置中填写 Base URL、Key 与模型名。": "Enter the Base URL, API key and model name in Settings first.",
+  "将使用设置中的兼容接口模型。": "Using the compatible API model from Settings.",
+  "开启前请先在设置里填写 Base URL、Key 与模型名。": "Before enabling, enter the Base URL, API key and model name in Settings.",
+  "使用设置中的兼容接口模型；开启后可随时在此停止。": "Uses the compatible API model from Settings; you can stop it here anytime.",
+  "等待配置聊天模型后继续。": "Waiting for a chat model to be configured.",
+  "请先在设置中选择聊天模型": "Select a chat model in Settings first",
   // User-controlled ongoing cares and semantic recall.
   "请填写标题，并遵守标题200字、说明2000字上限。": "Enter a title. Limits: title 200 characters, description 2,000.",
   "将自动继续处理下一批；仍可使用关键词回忆。": "The next batch will run automatically; keyword recall remains available.",

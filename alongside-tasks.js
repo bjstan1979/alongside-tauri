@@ -194,7 +194,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     let phase=r.phase||'ready',rounds=r.round_count,callCount=r.tool_count,retries=r.retry_count;
     const started=now(),elapsed=()=>r.elapsed_ms+Math.max(0,now()-started),limit=Math.min(maxMs,t.budget_ms),toolsCap=t.max_tools||16;
     const deadline=setTimeout(()=>ctrl.abort(new Error('任务达到累计执行时限，已停止。')),Math.max(1,limit-r.elapsed_ms));deadline.unref?.();
-    const ensure=()=>{ctrl.signal.throwIfAborted();noteExists(t.user,t.note_uid);if(!connected(t.user))bad('Google授权已失效，请重新登录后手动重试。');};
+    const ensure=()=>{ctrl.signal.throwIfAborted();noteExists(t.user,t.note_uid);if(!connected(t.user))bad('模型连接不可用，请到设置检查模型配置后重试。');};
     const save=()=>db.prepare('UPDATE task_runs SET report=?,events=? WHERE id=?').run(report,JSON.stringify(events),r.id);
     const log=(kind,label,extra={})=>{events.push({kind,label,at:now(),...extra});db.prepare('UPDATE task_runs SET events=? WHERE id=?').run(JSON.stringify(events),r.id);};
     const checkpoint=next=>{
@@ -431,7 +431,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   });
   function validate(USER,b,previous){
     if(!b||typeof b.title!=='string'||!b.title.trim()||b.title.length>120||typeof b.instruction!=='string'||!b.instruction.trim()||b.instruction.length>6000||typeof b.model!=='string'||!b.model||b.model.length>200||!['','low','medium','high'].includes(b.effort||'')||typeof b.web!=='boolean'||!Array.isArray(b.reference_ids)||b.reference_ids.length>8||b.reference_ids.some(x=>typeof x!=='string'))bad('任务内容或模型配置无效。');
-    noteExists(USER,b.note_uid);if(!connected(USER))bad('请先在设置中连接 Google OAuth。');
+    noteExists(USER,b.note_uid);if(!connected(USER))bad('请先在设置中配置并选择聊天模型。');
     const execution_mode=b.execution_mode??previous?.execution_mode??'background';
     /* 「完成回报」(notify) 与「陪伴者定时唤醒」(execution_mode:'wake') 是两件事，不能混为
        一谈：前者是派单的自然回执，陪伴者自己派出的后台任务默认开启、不需要用户授权；后者
@@ -466,7 +466,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       const rid=b.due_at===null||parse(t.schedule).kind!=='once'||t.paused||busy(t.id)?null:enqueue(t,b.due_at);db.exec('COMMIT');return {id:t.id,run_id:rid,execution_mode:t.execution_mode,notify:+!!t.notify};
     }catch(e){db.exec('ROLLBACK');throw e;}
   });
-  reg('POST','/run',async({USER,req})=>{const b=await readTaskBody(req,4096),t=task(USER,b.id);if(t.paused)bad('任务已暂停，请先恢复任务。',409);if(!connected(USER))bad('请先连接 Google OAuth。');return {run_id:enqueue({...t,wake_by:b.created_by==='agent'?'agent':'user'},b.due_at)};});
+  reg('POST','/run',async({USER,req})=>{const b=await readTaskBody(req,4096),t=task(USER,b.id);if(t.paused)bad('任务已暂停，请先恢复任务。',409);if(!connected(USER))bad('模型连接不可用，请到设置检查模型配置后重试。');return {run_id:enqueue({...t,wake_by:b.created_by==='agent'?'agent':'user'},b.due_at)};});
   reg('POST','/cancel',async({USER,req})=>{const b=await readTaskBody(req,4096),r=run(USER,b.id);if(r.status!=='completed'){db.prepare("UPDATE task_runs SET status='cancelled',snapshot=NULL,checkpoint=NULL,phase='',error='用户已停止，不会自动恢复',finished_at=? WHERE id=?").run(now(),r.id);if(parse(task(USER,r.task_id).schedule).kind!=='once')db.prepare('UPDATE planned_tasks SET paused=1,version=version+1 WHERE id=?').run(r.task_id);if(active?.id===r.id)active.ctrl.abort(new Error('用户已停止'));}return {ok:true};});
   reg('POST','/pause',async({USER,req})=>{
     const b=await readTaskBody(req,4096),t=task(USER,b.id);if(t.version!==b.expected_version||t.archived)bad('任务已变化，请刷新列表。',409);const pause=b.paused!==false;
@@ -481,7 +481,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   reg('POST','/resume',async({USER,req})=>{
     const b=await readTaskBody(req,4096),r=run(USER,b.id),t=task(USER,r.task_id);
     if(t.archived||t.paused||!['awaiting_confirmation','interrupted','failed','missed'].includes(r.status))bad('任务不可继续；已停止的任务不会恢复。',409);
-    if(!connected(USER))bad('请先连接 Google OAuth。');
+    if(!connected(USER))bad('模型连接不可用，请到设置检查模型配置后重试。');
     if(db.prepare('SELECT 1 FROM task_runs WHERE task_id=? AND id<>? AND status IN ('+busyStates+')').get(t.id,r.id))bad('已有其他执行，请先结束。',409);
     if(r.started_at&&!r.checkpoint)bad('没有可恢复检查点，请重新执行。',409);
     if(['model_pending','search_pending'].includes(r.phase)&&b.confirm!==true)bad('上次请求可能已经计费，请确认后继续。',409);

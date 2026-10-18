@@ -163,7 +163,8 @@ route('GET','/api/environment',({res,USER})=>{
     {name:'聊天模型',status:c.provider==='antigravity'?(ag.connected&&!ag.needsLogin?'Google 已授权，需联网':'需要完成 Google 授权'):(c.base&&c.key&&c.model?'已配置，需联网':'尚未配置')},
     {name:'Tavily 搜索与提取',status:fs.existsSync(tvlyCommand().program)?'本地 CLI 已就绪；'+(c.tavilyKey?'已配置当前用户 Key':'未配置当前用户 Key'):'本地 CLI 缺失，请重新安装完整程序'},
     {name:'AnySearch',status:fs.existsSync(path.join(ROOT,'search-tools/anysearch/scripts/anysearch_cli.js'))?'内置技能已就绪；'+(c.anysearchKey?'已配置当前用户 Key':'未配置 Key，可使用服务方匿名额度'):'内置技能资源缺失'},
-    {name:'生图与后台研究',status:ag.connected&&!ag.needsLogin?'Google 已授权；模型权限和额度由服务方决定':'需要 Google 授权，不依赖本机 CLI'},
+    {name:'生图',status:ag.connected&&!ag.needsLogin?'Google 已授权；模型权限和额度由服务方决定':'需要 Google 授权，不依赖本机 CLI'},
+    {name:'后台任务与发酵',status:c.provider==='antigravity'?(ag.connected&&!ag.needsLogin?'使用 Google 聊天模型（已授权）':'使用 Google 聊天模型；需完成授权'):(c.base&&c.key&&c.model?'使用兼容接口模型 '+c.model:'尚未配置兼容接口模型')},
     {name:'技能与命令工具',status:'AnySearch 已内置，在技能库启用即可；其他扩展所需程序须在当前设备另行配置。'},
     {name:'备份到外部目录',status:'需要当前设备可写的目标目录；旧机器的盘符或 NAS 路径需重新检查'}
   ]});

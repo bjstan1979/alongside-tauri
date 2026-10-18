@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### 后台任务与发酵
+
+- 后台任务与后台发酵不再硬绑 Google OAuth：按设置中的当前聊天模型选路，Google OAuth 与 OpenAI 兼容接口都可用。兼容接口支持流式、工具调用、reasoning_content、429 重试标记与超时/大小限制；老任务里的 Gemini 模型 id 会自动回落到当前配置模型。
+- 任务表单与发酵面板按 provider 显示模型：兼容接口固定使用设置中的当前模型，不再请求 Google 模型目录；错误文案改为模型连接提示。
+
 ### 修复
 
 - MCP 只读端点补齐多页：`list_notes` 报整本页数与总字数，`search_notes` 通过 `pages` 返回第 2..N 页命中，`read_note` 默认按页序拼接整本（可用 `page_id` 单页读取），不再只读 `notes` 第 1 页。

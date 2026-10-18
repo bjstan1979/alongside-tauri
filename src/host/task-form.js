@@ -56,7 +56,7 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
   }
   $('#taskReferences').replaceChildren();timing();$('#taskSave').disabled=true;
   const select=f.elements.model;select.disabled=true;select.onchange=null;
-  select.replaceChildren(new Option(t('正在读取 Google 模型…'),''));f.elements.effort.disabled=true;
+  select.replaceChildren(new Option(t('正在读取模型…'),''));f.elements.effort.disabled=true;
   $('#materialsStatus').textContent='';
   prerequisite('loading',t('正在准备任务资料…'),{pending:true});
   const selected=new Set(edit?.reference_ids|| (parent?[parent.reference_id,...(parent.snapshot?.reference_ids||[])].slice(0,8):[]));
@@ -91,14 +91,31 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
   const reloadModels=async()=>{
     if(!valid()||ctx.loading||ctx.saving)return;
     const load=++catalogSerial,c=cfg();
-    if(!initialized){preferredModel=source?.model||(c.provider==='antigravity'?c.model:'');preferredEffort=source?.effort??c.reasoning_effort;}
+    if(!initialized){preferredModel=source?.model||c.model||'';preferredEffort=source?.effort??c.reasoning_effort;}
     else if(ctx.ready){preferredModel=select.value;preferredEffort=f.elements.effort.value;}
     ctx.loading=true;ctx.ready=false;select.disabled=true;select.onchange=null;
     f.elements.effort.disabled=true;$('#taskSave').disabled=true;
-    select.replaceChildren(new Option(t('正在读取 Google 模型…'),''));
-    prerequisite('loading',t('正在读取 Google 模型…'),{retry:true,pending:true});
+    select.replaceChildren(new Option(t('正在读取模型…'),''));
+    prerequisite('loading',t('正在读取模型…'),{retry:true,pending:true});
     let connectRequired=false;
     try{
+      /* 兼容接口只有一个当前配置模型：不请求 Google 目录，也不要求 OAuth。 */
+      if(c.provider==='openai'){
+        const model=String(c.model||'').trim();
+        if(!(c.base&&c.key&&model)){
+          select.replaceChildren(new Option(t('请先配置兼容接口模型'),''));
+          prerequisite('connect-required',t('请先在设置中填写 Base URL、Key 与模型名。'),{connect:true});
+          return;
+        }
+        select.replaceChildren(new Option(model,model));select.value=model;
+        f.elements.effort.replaceChildren(new Option(t('模型默认'),''));
+        for(const level of ['low','medium','high'])f.elements.effort.add(new Option(t({low:'低',medium:'中',high:'高'}[level]),level));
+        f.elements.effort.disabled=false;
+        if(['low','medium','high'].includes(preferredEffort))f.elements.effort.value=preferredEffort;
+        initialized=true;ctx.ready=true;select.disabled=false;
+        prerequisite('ready',t('将使用设置中的兼容接口模型。'));
+        return;
+      }
       // Catalog availability is rendered inside this prerequisite; never interrupt the task draft with the bridge-token modal.
       const response=await apiFetch('/api/antigravity/models',{quietAuth:true});
       connectRequired=[401,403,409].includes(response.status);

@@ -31,7 +31,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
       await section.getByRole('button',{name:'刷新状态',exact:true}).click();
       await section.locator('p').filter({hasText:'上次结果：'}).filter({hasText:label}).waitFor();
     }
-    assert.match(await section.innerText(),/等待连接 Google/);
+    assert.match(await section.innerText(),/等待配置聊天模型/);
     await section.getByText('运行记录（最近 20 次）',{exact:true}).click();
     assert.equal(await section.locator('details p').count(),9);
     for(const [i,role,label]of [[1,'human','人类消息（转述不等于认同）'],[2,'agent','agent 的表达（不代表用户认同）'],[3,'unknown','笔记正文，作者不明'],[4,'','旧记录，作者未核实']]){

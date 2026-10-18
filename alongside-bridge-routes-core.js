@@ -16,9 +16,12 @@ const { installProtection } = require('./alongside-protection.js');
 const { installMigrate } = require('./alongside-migrate.js');
 const { installContext } = require('./alongside-context-store.js');
 const { installBookshelves } = require('./alongside-bookshelves.js');
+const { createLLM } = require('./alongside-llm.js');
 
 module.exports = function installRoutesCore({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession }){
 const pages=createPages(db);
+/* 后台任务/发酵与聊天共用「用户当前配置的模型」，不再硬绑 Google OAuth。 */
+const llm=createLLM({db,antigravity});
 require('./alongside-proposals.js').installProposals({db,route,readBody,json,pages});
 installBookshelves({db,route,readBody,json});
 route('GET','/api/note-pages',({u,res,USER})=>{
@@ -244,7 +247,7 @@ require('./alongside-voice.js').installVoice({route,readBody,json,root:DATA});
 installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBusy(user,uid)||ferment.hasActiveNote(user,uid)});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
-const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
+const tasks=installTasks({db,route,readBody,json,generate:(...args)=>llm.generate(...args),
   writeWake:async(t,r,text,at,audio=[])=>{
     /* 跨 await 中止竞态（2026-10-09 外部报告#2）：本函数含多次 await（音频入库），
        期间用户点停止/暂停（/cancel、/pause 先 UPDATE status 再 abort）——落笔前在
@@ -280,16 +283,16 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
     try{stopIfCancelled();const out=pages.appendWake({...n,session:t.origin_session},r,text,p?.name,at,persisted);db.exec('COMMIT');return out;}
     catch(e){db.exec('ROLLBACK');throw e;}
   },
-  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
+  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
 const embed=installEmbed({db,route,readBody,json,root:DATA,log});
 refSemantic.fn=embed.semanticReferences;   // 资料语义检索回落（2026-10-08）
 require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser,pages});
-const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
-  connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),
+const ferment=installFerment({db,route,readBody,json,generate:(...args)=>llm.generate(...args),
+  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),
   semantic:(user,q,opts)=>embed.semantic(user,q,opts)});
 
 /* ---------- 随手记收件箱：跨笔记快捕，稍后整理 ----------
    捕捉入口越轻越好：只存原文、不解析、不打扰；整理交给用户或陪伴者。
    与笔记/书架无关，按用户隔离；移动端/浏览器扩展/面板共用同一端点。 */
-  return { pages, skills, protection, tasks, embed, ferment };
+  return { pages, skills, protection, tasks, embed, ferment, llm };
 };

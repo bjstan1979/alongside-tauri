@@ -473,7 +473,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     if(b.enabled){
       if(!Number.isInteger(b.interval_hours)||![2,6,12,24].includes(b.interval_hours))bad('循环间隔仅支持 2/6/12/24 小时。');
       if(typeof b.model!=='string'||!b.model||b.model.length>200||!['','low','medium','high'].includes(b.effort||''))bad('发酵模型配置无效。');
-      if(!connected(USER))bad('请先在设置中连接 Google OAuth。');
+      if(!connected(USER))bad('请先在设置中配置并选择聊天模型。');
     }
     db.prepare(`INSERT INTO note_ferment_config(user,note_uid,enabled,interval_hours,web,model,effort) VALUES(?,?,?,?,?,?,?)
       ON CONFLICT(user,note_uid) DO UPDATE SET enabled=excluded.enabled,interval_hours=excluded.interval_hours,web=excluded.web,model=excluded.model,effort=excluded.effort,fail_count=0`).run(USER,b.note_uid,b.enabled?1:0,b.interval_hours??6,b.web?1:0,b.model||'',b.effort||'');
