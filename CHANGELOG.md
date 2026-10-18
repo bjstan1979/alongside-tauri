@@ -5,7 +5,9 @@
 
 ## [Unreleased]
 
-### 架构
+## [1.5.4] — 2026-10-18
+
+### 架构与思辨庭
 
 - 新增编号迁移账本 `schema_migrations`：已应用迁移不可原地改版本；`core-identity` 纳入账本，书架/图片等可修复迁移保持幂等重跑。
 - 新增租户 SQL 审计：`test/tenant-isolation.test.js` 禁止新增无 `user` 条件的租户表访问；存量 90 条进入只减不增的基线，见 `docs/tenant-isolation.md`。
