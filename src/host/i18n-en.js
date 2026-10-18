@@ -668,6 +668,10 @@ export const EN = {
   "调整资料侧栏宽度": "Resize the references sidebar",
   "资料、任务与工具": "References, tasks & tools",
   "资料与任务": "References & tasks",
+  "这本书架": "This bookshelf",
+  "权限与安全边界": "Permissions and safety boundaries",
+  "权限与执行说明": "Permissions and execution",
+  "定时唤醒的边界": "Scheduled wake boundaries",
   "资料原文": "Reference text",
   "资料库": "References",
   "跟随系统": "Follow system",
@@ -1191,7 +1195,7 @@ export const EN = {
   "陪伴者安排": "Arranged by companion",
 
   // ---- Guide: bookshelf-first onboarding ----
-  "并肩陪伴笔记": "Alongside companion notes",
+  "AI陪伴笔记": "Alongside AI companion notes",
   "你慢慢写，": "Write slowly;",
   "我陪你一起想。": "I’ll think with you.",
   "一个书架是一位陪伴者；书架下的每本笔记是一个主题。": "One bookshelf is one companion; each note under it is a topic.",

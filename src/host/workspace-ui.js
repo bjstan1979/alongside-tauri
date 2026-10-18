@@ -24,7 +24,7 @@ export function bindWorkspaceUI(){
   document.addEventListener('alongside:locale',()=>{
     for(const [id,text] of Object.entries(names)){const caption=$('#'+id)?.querySelector('span[data-i18n]');if(caption)caption.textContent=t(text);}
   });
-  const disclosures=[$('.document-actions'),$('#companionTools')];
+  const disclosures=[$('.document-actions')];
   for(const disclosure of disclosures){
     disclosure.addEventListener('toggle',()=>{
       if(disclosure.open)for(const other of disclosures)if(other!==disclosure)other.open=false;

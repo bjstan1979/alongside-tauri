@@ -120,7 +120,7 @@ function buildPrettyExportHTML(){
     const head = hasTitle ? "" : '<p class="note-title">' + escT(title) + "</p>";
     const html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
       "<title>" + escT(title) + " · 并肩</title><style>" + css + "</style></head><body data-theme=\"" + theme + "\">" +
-      "<main>" + head + content + "<footer>并肩 · 悬浮陪伴笔记</footer></main></body></html>";
+      "<main>" + head + content + "<footer>并肩 · AI陪伴笔记</footer></main></body></html>";
     return { html, title };
 }
 

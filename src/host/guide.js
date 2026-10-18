@@ -92,7 +92,7 @@ function renderGuideTopic(){
 export function bindGuide(){
   initialRequest=request().catch(()=>null);
   document.body.insertAdjacentHTML('beforeend',`<dialog class="learning-dialog welcome-dialog" id="welcomeDialog" aria-labelledby="welcomeTitle">
-    <p class="learning-kicker" data-i18n="并肩陪伴笔记">并肩陪伴笔记</p><h1 id="welcomeTitle"><span data-i18n="你慢慢写，">你慢慢写，</span><br><span data-i18n="我陪你一起想。">我陪你一起想。</span></h1>
+    <p class="learning-kicker" data-i18n="AI陪伴笔记">AI陪伴笔记</p><h1 id="welcomeTitle"><span data-i18n="你慢慢写，">你慢慢写，</span><br><span data-i18n="我陪你一起想。">我陪你一起想。</span></h1>
     <p class="welcome-copy"><span data-i18n="一个书架是一位陪伴者；书架下的每本笔记是一个主题。">一个书架是一位陪伴者；书架下的每本笔记是一个主题。</span><br><span data-i18n="同架切笔记不换上下文；文字、讨论与改变都有来路。">同架切笔记不换上下文；文字、讨论与改变都有来路。</span></p>
     <p class="learning-muted"><span data-i18n="人格、长期记忆、会话和资料库跟着书架走；页面、修订与双向链接属于具体笔记。">人格、长期记忆、会话和资料库跟着书架走；页面、修订与双向链接属于具体笔记。</span><br><span data-i18n="笔记保存在本机；调用模型时，相关内容会发送给你选择的模型服务。">笔记保存在本机；调用模型时，相关内容会发送给你选择的模型服务。</span></p>
     <div class="learning-actions"><button id="welcomeWrite" class="learning-primary" data-i18n="开始写作">开始写作</button><button id="welcomePractice" data-i18n="跟着做一遍">跟着做一遍</button></div><p class="learning-muted" data-i18n="不必现在学会所有功能。使用指南始终在设置里。">不必现在学会所有功能。使用指南始终在设置里。</p>

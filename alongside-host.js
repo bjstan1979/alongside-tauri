@@ -851,6 +851,10 @@
         "\u8C03\u6574\u8D44\u6599\u4FA7\u680F\u5BBD\u5EA6": "Resize the references sidebar",
         "\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u5DE5\u5177": "References, tasks & tools",
         "\u8D44\u6599\u4E0E\u4EFB\u52A1": "References & tasks",
+        "\u8FD9\u672C\u4E66\u67B6": "This bookshelf",
+        "\u6743\u9650\u4E0E\u5B89\u5168\u8FB9\u754C": "Permissions and safety boundaries",
+        "\u6743\u9650\u4E0E\u6267\u884C\u8BF4\u660E": "Permissions and execution",
+        "\u5B9A\u65F6\u5524\u9192\u7684\u8FB9\u754C": "Scheduled wake boundaries",
         "\u8D44\u6599\u539F\u6587": "Reference text",
         "\u8D44\u6599\u5E93": "References",
         "\u8DDF\u968F\u7CFB\u7EDF": "Follow system",
@@ -1371,7 +1375,7 @@
         "\u9605\u8BFB\u6210\u679C": "Read the output",
         "\u966A\u4F34\u8005\u5B89\u6392": "Arranged by companion",
         // ---- Guide: bookshelf-first onboarding ----
-        "\u5E76\u80A9\u966A\u4F34\u7B14\u8BB0": "Alongside companion notes",
+        "AI\u966A\u4F34\u7B14\u8BB0": "Alongside AI companion notes",
         "\u4F60\u6162\u6162\u5199\uFF0C": "Write slowly;",
         "\u6211\u966A\u4F60\u4E00\u8D77\u60F3\u3002": "I\u2019ll think with you.",
         "\u4E00\u4E2A\u4E66\u67B6\u662F\u4E00\u4F4D\u966A\u4F34\u8005\uFF1B\u4E66\u67B6\u4E0B\u7684\u6BCF\u672C\u7B14\u8BB0\u662F\u4E00\u4E2A\u4E3B\u9898\u3002": "One bookshelf is one companion; each note under it is a topic.",
@@ -21491,7 +21495,7 @@
       const d = await request4("?" + new URLSearchParams({ note_uid: uid, ...runtime ? { runtime } : {} }));
       if (!current5()) return;
       if (d.environment_error) {
-        box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", d.environment_error));
+        box.replaceChildren(el("h3", "mp-view-title", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", d.environment_error));
         const settings4 = el("div", "skill-settings"), runtimeLabel2 = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect2 = el("select");
         runtimeSelect2.id = "skillRuntime";
         runtimeLabel2.htmlFor = runtimeSelect2.id;
@@ -21502,8 +21506,14 @@
         box.append(settings4, el("p", "materials-help", t("\u5F53\u524D\u8FD0\u884C\u73AF\u5883\u4E0D\u53EF\u7528\u3002\u5207\u6362\u8FD0\u884C\u73AF\u5883\u540E\u91CD\u65B0\u8BFB\u53D6\uFF1B\u672C\u673A\u73AF\u5883\u65E0\u9700 WSL\u3002")), button(t("\u91CD\u65B0\u8BFB\u53D6"), () => loadSkillLibrary()));
         return;
       }
-      box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD")), el("p", "materials-help", t("\u52FE\u9009\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4EE5\u6309\u9700\u9605\u8BFB\u6280\u80FD\uFF0C\u5E76\u8C03\u7528\u5B83\u8981\u6C42\u7684\u547D\u4EE4\u3002\u6BCF\u4F4D\u966A\u4F34\u8005\u5206\u522B\u8BBE\u7F6E\u3002")));
+      box.replaceChildren();
       const enabled = new Set(d.runtime === d.config.runtime ? d.config.enabled : []), form = el("form", "skill-form"), settings3 = el("div", "skill-settings");
+      const head = el("div", "mp-view-head"), headTitle = el("h3", "mp-view-title", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6280\u80FD"));
+      const save2 = el("button", "revision-action mp-btn--primary", t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E"));
+      save2.type = "submit";
+      save2.id = "skillSave";
+      head.append(headTitle, save2);
+      form.append(head);
       const runtimeLabel = el("label", "", t("\u8FD0\u884C\u73AF\u5883")), runtimeSelect = el("select");
       runtimeSelect.id = "skillRuntime";
       runtimeLabel.htmlFor = runtimeSelect.id;
@@ -21524,7 +21534,16 @@
       if (d.runtime === "wsl" || d.platform !== "win32") shell.add(new Option(t("\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883"), "true"));
       shell.value = String(!!d.config.shell_env);
       settings3.append(shellLabel, shell);
-      form.append(settings3, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u7684\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u53EA\u542F\u7528\u4F60\u4FE1\u4EFB\u7684\u6280\u80FD\u3002")), el("p", "materials-help", t("\u4F9D\u8D56 Bash \u4E2D\u51ED\u636E\u7684\u6280\u80FD\u8BF7\u9009\u62E9\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883\u3002\u6DFB\u52A0\u6280\u80FD\u4E0D\u7B49\u4E8E\u8BA4\u8BC1\u6210\u529F\uFF1B\u5148\u68C0\u67E5\u4F9D\u8D56\u5E76\u6267\u884C\u53EA\u8BFB\u9A8C\u8BC1\u3002\u51ED\u636E\u4E0D\u8981\u653E\u8FDB\u53C2\u6570\u6216\u53D1\u7ED9\u6A21\u578B\u3002")));
+      const settingsBox = el("section", "mp-settings");
+      settingsBox.append(settings3);
+      const boundary = el("details", "mp-note");
+      boundary.append(
+        el("summary", "", t("\u6743\u9650\u4E0E\u6267\u884C\u8BF4\u660E")),
+        el("p", "materials-help", t("\u52FE\u9009\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4EE5\u6309\u9700\u9605\u8BFB\u6280\u80FD\uFF0C\u5E76\u8C03\u7528\u5B83\u8981\u6C42\u7684\u547D\u4EE4\u3002\u6BCF\u4F4D\u966A\u4F34\u8005\u5206\u522B\u8BBE\u7F6E\u3002")),
+        el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u7684\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u53EA\u542F\u7528\u4F60\u4FE1\u4EFB\u7684\u6280\u80FD\u3002")),
+        el("p", "materials-help", t("\u4F9D\u8D56 Bash \u4E2D\u51ED\u636E\u7684\u6280\u80FD\u8BF7\u9009\u62E9\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883\u3002\u6DFB\u52A0\u6280\u80FD\u4E0D\u7B49\u4E8E\u8BA4\u8BC1\u6210\u529F\uFF1B\u5148\u68C0\u67E5\u4F9D\u8D56\u5E76\u6267\u884C\u53EA\u8BFB\u9A8C\u8BC1\u3002\u51ED\u636E\u4E0D\u8981\u653E\u8FDB\u53C2\u6570\u6216\u53D1\u7ED9\u6A21\u578B\u3002"))
+      );
+      form.append(settingsBox, boundary);
       const search = el("input", "skill-search");
       search.type = "search";
       search.placeholder = t("\u641C\u7D22\u6280\u80FD");
@@ -21573,9 +21592,6 @@
       skillListDetails.open = true;
       skillListDetails.append(el("summary", "", t("\u53EF\u7528\u6280\u80FD") + "\uFF08" + d.skills.length + "\uFF09"), list2, empty);
       form.append(skillListDetails);
-      const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u6280\u80FD\u8BBE\u7F6E"));
-      save2.type = "submit";
-      save2.id = "skillSave";
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         if (!current5()) return;
@@ -21592,11 +21608,13 @@
           save2.disabled = false;
         }
       });
-      form.insertBefore(save2, skillListDetails);
       box.append(form);
-      const locations = el("details", "skill-card");
+      const locations = el("details", "mp-note");
       locations.append(el("summary", "", t("\u6280\u80FD\u76EE\u5F55\u4E0E\u5DE5\u4F5C\u76EE\u5F55")), el("p", "materials-help", t("\u6280\u80FD\u76EE\u5F55\u5171\u4EAB\uFF1B\u5DE5\u4F5C\u76EE\u5F55\u6309\u966A\u4F34\u8005\u5206\u5F00\u4FDD\u5B58\uFF0C\u4E0D\u662F\u7CFB\u7EDF\u6C99\u7BB1\u3002")), el("pre", "skill-output", t("\u6280\u80FD\uFF08\u6309\u4F18\u5148\u987A\u5E8F\uFF09") + "\uFF1A\n" + (d.skill_roots || [d.skill_root]).join("\n") + (d.portable_cli ? "\n" + t("\u4FBF\u643A CLI") + "\uFF1A" + d.portable_cli : "") + "\n" + t("\u5DE5\u4F5C\u76EE\u5F55") + "\uFF1A" + d.workspace));
-      box.append(locations, button(t("\u5237\u65B0\u6280\u80FD\u5E93"), () => loadSkillLibrary(d.runtime)));
+      box.append(locations);
+      const toolbar = el("div", "materials-actions");
+      toolbar.append(button(t("\u5237\u65B0\u6280\u80FD\u5E93"), () => loadSkillLibrary(d.runtime)));
+      box.append(toolbar);
       const history2 = el("div", "skill-history-list");
       const historyDetails = el("details", "skill-history");
       historyDetails.append(el("summary", "", t("\u6267\u884C\u8BB0\u5F55")), history2);
@@ -23087,12 +23105,15 @@ ${md2}
       };
       const d = await request5("/commands?" + new URLSearchParams({ note_uid: uid }));
       if (!current5()) return;
-      box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177")), el("p", "materials-help", t("\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002")));
+      box.replaceChildren();
       const pending7 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history2 = el("div");
       let items = d.config.tools.map((t2) => ({ ...t2 }));
-      const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177"));
+      const save2 = el("button", "revision-action mp-btn--primary", t("\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177"));
       save2.type = "submit";
       save2.id = "commandSave";
+      const head = el("div", "mp-view-head");
+      head.append(el("h3", "mp-view-title", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177")), save2);
+      const headLede = el("p", "mp-lede", t("\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002"));
       const markDirty = () => {
         save2.textContent = t("\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177");
       };
@@ -23107,7 +23128,7 @@ ${md2}
       repeatPassword.autocomplete = "new-password";
       repeatPassword.placeholder = t("\u518D\u6B21\u8F93\u5165\u4E3B\u5BC6\u7801");
       repeatPassword.setAttribute("aria-label", t("\u518D\u6B21\u8F93\u5165\u5DE5\u5177\u51ED\u636E\u5E93\u4E3B\u5BC6\u7801"));
-      const vault = el("section", "skill-card"), vaultStatus = el("p", "materials-help"), password = el("input"), unlock = makeButton(t("\u89E3\u9501"), async () => {
+      const vault = el("details", "mp-note"), vaultStatus = el("p", "materials-help"), password = el("input"), unlock = makeButton(t("\u89E3\u9501"), async () => {
         const value = password.value;
         if (!d.vault.initialized && value !== repeatPassword.value) {
           vaultStatus.textContent = t("\u4E24\u6B21\u8F93\u5165\u7684\u4E3B\u5BC6\u7801\u4E0D\u4E00\u81F4\u3002");
@@ -23169,7 +23190,7 @@ ${md2}
           if (current5()) vaultStatus.textContent = e.message;
         }
       });
-      vault.append(el("h3", "skill-heading", t("\u5DE5\u5177\u51ED\u636E\u5E93")), vaultStatus, password, repeatPassword, unlock, lock, reset, el("p", "materials-help", t("\u4E3B\u5BC6\u7801\u4E0D\u4F1A\u4FDD\u5B58\u3002\u5FD8\u8BB0\u4E3B\u5BC6\u7801\u5C06\u65E0\u6CD5\u89E3\u5BC6\u65E7\u51ED\u636E\uFF0C\u9700\u8981\u91CD\u65B0\u914D\u7F6E\u3002\u51ED\u636E\u4E0D\u4F1A\u53D1\u9001\u7ED9\u804A\u5929\u6A21\u578B\u3002")));
+      vault.append(el("summary", "", t("\u5DE5\u5177\u51ED\u636E\u5E93")), vaultStatus, password, repeatPassword, unlock, lock, reset, el("p", "materials-help", t("\u4E3B\u5BC6\u7801\u4E0D\u4F1A\u4FDD\u5B58\u3002\u5FD8\u8BB0\u4E3B\u5BC6\u7801\u5C06\u65E0\u6CD5\u89E3\u5BC6\u65E7\u51ED\u636E\uFF0C\u9700\u8981\u91CD\u65B0\u914D\u7F6E\u3002\u51ED\u636E\u4E0D\u4F1A\u53D1\u9001\u7ED9\u804A\u5929\u6A21\u578B\u3002")));
       renderVault();
       const draw = () => {
         list2.replaceChildren();
@@ -23229,10 +23250,12 @@ ${md2}
         list2.lastElementChild.querySelector("input").focus();
         markDirty();
       });
-      actions.append(save2, add);
+      actions.append(add);
       const configuredDetails = el("details", "skill-section");
       configuredDetails.append(el("summary", "", t("\u5DF2\u914D\u7F6E\u547D\u4EE4") + "\uFF08" + items.length + "\uFF09"), list2);
-      form.append(actions, el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u8BBE\u7F6E\u7A0B\u5E8F\u8DEF\u5F84\u5E76\u4E0D\u9650\u5236\u5B83\u7684\u5B50\u547D\u4EE4\uFF1B\u81EA\u52A8\u6267\u884C\u9002\u7528\u4E8E\u4F60\u4FE1\u4EFB\u7684\u5DE5\u5177\u3002")), configuredDetails);
+      const boundary = el("details", "mp-note");
+      boundary.append(el("summary", "", t("\u6743\u9650\u4E0E\u5B89\u5168\u8FB9\u754C")), el("p", "materials-help", t("\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u8BBE\u7F6E\u7A0B\u5E8F\u8DEF\u5F84\u5E76\u4E0D\u9650\u5236\u5B83\u7684\u5B50\u547D\u4EE4\uFF1B\u81EA\u52A8\u6267\u884C\u9002\u7528\u4E8E\u4F60\u4FE1\u4EFB\u7684\u5DE5\u5177\u3002")));
+      form.append(head, headLede, actions, boundary, configuredDetails);
       draw();
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -23250,7 +23273,7 @@ ${md2}
           save2.disabled = false;
         }
       });
-      box.append(vault, pending7, form);
+      box.append(pending7, form, vault);
       for (const error2 of d.discovery_errors || []) box.append(el("p", "materials-help", error2));
       if (d.templates.length) {
         const templates = el("section", "skill-card");
@@ -29419,7 +29442,7 @@ ${d.content || ""}` };
         if (caption) caption.textContent = t(text2);
       }
     });
-    const disclosures = [$(".document-actions"), $("#companionTools")];
+    const disclosures = [$(".document-actions")];
     for (const disclosure of disclosures) {
       disclosure.addEventListener("toggle", () => {
         if (disclosure.open) {
@@ -30177,7 +30200,7 @@ ${d.content || ""}` };
     const hasTitle = getPM().getTitleText(getView());
     const content = hasTitle ? richContent.replace(/<h1([^>]*)>/, '<p class="note-title"$1>').replace(/<\/h1>/, "</p>") : richContent;
     const head = hasTitle ? "" : '<p class="note-title">' + escT(title) + "</p>";
-    const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escT(title) + " \xB7 \u5E76\u80A9</title><style>" + css + '</style></head><body data-theme="' + theme + '"><main>' + head + content + "<footer>\u5E76\u80A9 \xB7 \u60AC\u6D6E\u966A\u4F34\u7B14\u8BB0</footer></main></body></html>";
+    const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escT(title) + " \xB7 \u5E76\u80A9</title><style>" + css + '</style></head><body data-theme="' + theme + '"><main>' + head + content + "<footer>\u5E76\u80A9 \xB7 AI\u966A\u4F34\u7B14\u8BB0</footer></main></body></html>";
     return { html, title };
   }
   function exportPrettyHTML() {
@@ -32767,6 +32790,7 @@ ${d.content || ""}` };
   var listSignature = "";
   var statusNames = () => ({ queued: t("\u6392\u961F\u4E2D"), scheduled: t("\u5DF2\u5B89\u6392"), running: t("\u6267\u884C\u4E2D"), retrying: t("\u7B49\u5F85\u91CD\u8BD5"), awaiting_confirmation: t("\u7B49\u5F85\u786E\u8BA4"), paused: t("\u5DF2\u6682\u505C"), completed: t("\u5DF2\u5B8C\u6210"), failed: t("\u5931\u8D25"), cancelled: t("\u5DF2\u505C\u6B62"), interrupted: t("\u5DF2\u4E2D\u65AD"), missed: t("\u5DF2\u8DF3\u8FC7") });
   var pending6 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
+  var toneOf = (s) => ({ running: "running", completed: "done", queued: "running", scheduled: "running", retrying: "warn", awaiting_confirmation: "warn", paused: "warn", failed: "error", interrupted: "warn", cancelled: "error", missed: "warn" })[s] || "";
   var date = (t2) => t2 ? new Date(t2).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   var identity5 = () => bridgeToken() + ":" + state.noteUid;
   var button2 = (text2, fn, cls = "") => {
@@ -32802,6 +32826,7 @@ ${d.content || ""}` };
     if (changed && focusWasInside && !open) reopen.focus({ preventScroll: true });
     if (changed && focusWasReopen && open) $("#materialsClose").focus({ preventScroll: true });
   }
+  var VIEW_TITLES = { materials: "\u8D44\u6599\u5E93", tasks: "\u4EFB\u52A1", form: "\u4EFB\u52A1", run: "\u4EFB\u52A1", skills: "\u6280\u80FD\u5E93", commands: "\u547D\u4EE4\u5DE5\u5177", inbox: "\u6536\u4EF6\u7BB1" };
   function switchView(next) {
     if (next !== "form") invalidateTaskForm();
     closeReader();
@@ -32816,11 +32841,10 @@ ${d.content || ""}` };
     if (next === "commands") loadCommandLibrary();
     $("#inboxTab").setAttribute("aria-pressed", String(next === "inbox"));
     if (next === "inbox") loadInbox();
-    const extra = ["skills", "commands", "inbox"].includes(next);
-    $("#companionTools").open = extra;
-    $("#companionTools > summary").textContent = extra ? t({ skills: "\u6280\u80FD\u5E93", commands: "\u547D\u4EE4\u5DE5\u5177", inbox: "\u6536\u4EF6\u7BB1" }[next]) : t("\u66F4\u591A\u5DE5\u5177");
     $("#materialsTab").setAttribute("aria-pressed", String(next === "materials"));
     $("#tasksTab").setAttribute("aria-pressed", String(["tasks", "form", "run"].includes(next)));
+    const title = $("#materialsTitle");
+    if (title) title.textContent = t(VIEW_TITLES[next] || "\u8D44\u6599\u4E0E\u4EFB\u52A1");
   }
   function scopeChanged() {
     if (owner8 === identity5()) return false;
@@ -32905,7 +32929,9 @@ ${d.content || ""}` };
     for (const [label2, result] of [[t("\u4EFB\u52A1\u6210\u679C"), true], [t("\u4E0A\u4F20\u8D44\u6599"), false]]) {
       const rows = materials2.filter((r) => !!r.origin_task_run === result && r.title.toLowerCase().includes(q));
       if (!rows.length) continue;
-      box.appendChild(el("h3", "materials-group", label2));
+      const groupHead = el("h3", "materials-group", label2);
+      groupHead.append(el("span", "materials-group-count", String(rows.length)));
+      box.appendChild(groupHead);
       if (result) {
         const groups2 = /* @__PURE__ */ new Map();
         for (const r of rows) {
@@ -32940,7 +32966,7 @@ ${d.content || ""}` };
           box.append(group);
         }
       } else {
-        const container = el("div", "materials-upload-list");
+        const container = el("div", "materials-upload-list mp-list");
         for (const r of rows) container.append(materialRow(r, result));
         box.append(container);
       }
@@ -32966,15 +32992,25 @@ ${d.content || ""}` };
       row.dataset.taskId = t2.id;
       const taskSummary = el("summary");
       taskSummary.append(el("span", "task-summary-title", t2.title));
-      row.append(taskSummary, el("p", "task-description", t2.instruction));
+      row.append(taskSummary);
       row.addEventListener("toggle", () => {
         if (row.open) {
           for (const other of box.querySelectorAll(".task-item[open]")) if (other !== row) other.open = false;
         }
       });
-      const taskState = (t2.paused ? t("\u4EFB\u52A1\u5DF2\u6682\u505C") + " \xB7 " : "") + (last ? (statusNames()[last.status] || last.status) + " \xB7 " + date(last.status === "scheduled" ? last.due_at : last.created_at) : t("\u5C1A\u672A\u6267\u884C"));
-      row.append(el("p", "task-state", taskState));
-      taskSummary.append(el("small", "task-summary-state", taskState));
+      const stateLabel = t2.paused ? t("\u4EFB\u52A1\u5DF2\u6682\u505C") : last ? statusNames()[last.status] || last.status : t("\u5C1A\u672A\u6267\u884C");
+      const stateWhen = last ? date(last.status === "scheduled" ? last.due_at : last.created_at) : "";
+      const chip = (text2, tone2) => {
+        const n = el("span", "task-state", text2);
+        n.dataset.tone = tone2;
+        return n;
+      };
+      const tone = toneOf(t2.paused ? "paused" : last?.status);
+      taskSummary.append(chip(stateLabel, tone));
+      const stateRow = el("p", "task-state-row");
+      if (stateWhen) stateRow.append(el("span", "materials-help", stateWhen));
+      row.append(el("p", "task-description", t2.instruction), stateRow);
+      if (!stateWhen) stateRow.remove();
       if (t2.schedule.kind !== "once") row.append(el("p", "materials-help", (t2.schedule.kind === "daily" ? t("\u6BCF\u5929") : "\u6BCF\u5468" + "\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D"[t2.schedule.weekday]) + " " + t2.schedule.time + " \xB7 " + t2.schedule.timezone + (t2.next_due && !t2.paused ? " \xB7 " + t("\u4E0B\u6B21\uFF08\u672C\u673A\uFF09") + date(t2.next_due) : "")));
       row.append(el("p", "materials-help", (t2.created_by === "agent" ? t("\u966A\u4F34\u8005\u5B89\u6392") + " \xB7 " : "") + (t2.execution_mode === "wake" ? t("\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005") : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005")) + (t2.notify ? " \xB7 " + t("\u5B8C\u6210\u540E\u5524\u9192") : "")));
       if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
@@ -33975,7 +34011,7 @@ ${d.content || ""}` };
   function bindGuide() {
     initialRequest = request8().catch(() => null);
     document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog welcome-dialog" id="welcomeDialog" aria-labelledby="welcomeTitle">
-    <p class="learning-kicker" data-i18n="\u5E76\u80A9\u966A\u4F34\u7B14\u8BB0">\u5E76\u80A9\u966A\u4F34\u7B14\u8BB0</p><h1 id="welcomeTitle"><span data-i18n="\u4F60\u6162\u6162\u5199\uFF0C">\u4F60\u6162\u6162\u5199\uFF0C</span><br><span data-i18n="\u6211\u966A\u4F60\u4E00\u8D77\u60F3\u3002">\u6211\u966A\u4F60\u4E00\u8D77\u60F3\u3002</span></h1>
+    <p class="learning-kicker" data-i18n="AI\u966A\u4F34\u7B14\u8BB0">AI\u966A\u4F34\u7B14\u8BB0</p><h1 id="welcomeTitle"><span data-i18n="\u4F60\u6162\u6162\u5199\uFF0C">\u4F60\u6162\u6162\u5199\uFF0C</span><br><span data-i18n="\u6211\u966A\u4F60\u4E00\u8D77\u60F3\u3002">\u6211\u966A\u4F60\u4E00\u8D77\u60F3\u3002</span></h1>
     <p class="welcome-copy"><span data-i18n="\u4E00\u4E2A\u4E66\u67B6\u662F\u4E00\u4F4D\u966A\u4F34\u8005\uFF1B\u4E66\u67B6\u4E0B\u7684\u6BCF\u672C\u7B14\u8BB0\u662F\u4E00\u4E2A\u4E3B\u9898\u3002">\u4E00\u4E2A\u4E66\u67B6\u662F\u4E00\u4F4D\u966A\u4F34\u8005\uFF1B\u4E66\u67B6\u4E0B\u7684\u6BCF\u672C\u7B14\u8BB0\u662F\u4E00\u4E2A\u4E3B\u9898\u3002</span><br><span data-i18n="\u540C\u67B6\u5207\u7B14\u8BB0\u4E0D\u6362\u4E0A\u4E0B\u6587\uFF1B\u6587\u5B57\u3001\u8BA8\u8BBA\u4E0E\u6539\u53D8\u90FD\u6709\u6765\u8DEF\u3002">\u540C\u67B6\u5207\u7B14\u8BB0\u4E0D\u6362\u4E0A\u4E0B\u6587\uFF1B\u6587\u5B57\u3001\u8BA8\u8BBA\u4E0E\u6539\u53D8\u90FD\u6709\u6765\u8DEF\u3002</span></p>
     <p class="learning-muted"><span data-i18n="\u4EBA\u683C\u3001\u957F\u671F\u8BB0\u5FC6\u3001\u4F1A\u8BDD\u548C\u8D44\u6599\u5E93\u8DDF\u7740\u4E66\u67B6\u8D70\uFF1B\u9875\u9762\u3001\u4FEE\u8BA2\u4E0E\u53CC\u5411\u94FE\u63A5\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\u3002">\u4EBA\u683C\u3001\u957F\u671F\u8BB0\u5FC6\u3001\u4F1A\u8BDD\u548C\u8D44\u6599\u5E93\u8DDF\u7740\u4E66\u67B6\u8D70\uFF1B\u9875\u9762\u3001\u4FEE\u8BA2\u4E0E\u53CC\u5411\u94FE\u63A5\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\u3002</span><br><span data-i18n="\u7B14\u8BB0\u4FDD\u5B58\u5728\u672C\u673A\uFF1B\u8C03\u7528\u6A21\u578B\u65F6\uFF0C\u76F8\u5173\u5185\u5BB9\u4F1A\u53D1\u9001\u7ED9\u4F60\u9009\u62E9\u7684\u6A21\u578B\u670D\u52A1\u3002">\u7B14\u8BB0\u4FDD\u5B58\u5728\u672C\u673A\uFF1B\u8C03\u7528\u6A21\u578B\u65F6\uFF0C\u76F8\u5173\u5185\u5BB9\u4F1A\u53D1\u9001\u7ED9\u4F60\u9009\u62E9\u7684\u6A21\u578B\u670D\u52A1\u3002</span></p>
     <div class="learning-actions"><button id="welcomeWrite" class="learning-primary" data-i18n="\u5F00\u59CB\u5199\u4F5C">\u5F00\u59CB\u5199\u4F5C</button><button id="welcomePractice" data-i18n="\u8DDF\u7740\u505A\u4E00\u904D">\u8DDF\u7740\u505A\u4E00\u904D</button></div><p class="learning-muted" data-i18n="\u4E0D\u5FC5\u73B0\u5728\u5B66\u4F1A\u6240\u6709\u529F\u80FD\u3002\u4F7F\u7528\u6307\u5357\u59CB\u7EC8\u5728\u8BBE\u7F6E\u91CC\u3002">\u4E0D\u5FC5\u73B0\u5728\u5B66\u4F1A\u6240\u6709\u529F\u80FD\u3002\u4F7F\u7528\u6307\u5357\u59CB\u7EC8\u5728\u8BBE\u7F6E\u91CC\u3002</p>

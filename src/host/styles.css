@@ -750,21 +750,8 @@ body:has(.workspace-shell) #proposalBar.show {
     max-width: 92vw !important;
   }
 }
-/* 上传资料列表采用清晰的卡片群组包络 */
-.materials-upload-list {
-  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--paper) 75%, var(--bg));
-  overflow: hidden;
-  margin-bottom: 24px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
-}
-.materials-upload-list .material-row {
-  padding: 0 12px;
-}
-.materials-upload-list .material-row:last-child {
-  border-bottom: 0;
-}
+/* 上传资料列表的容器形状由 materials.css 的 .mp-list 统一提供。 */
+.materials-upload-list{margin-bottom:16px;}
 
 .notes-empty{ font-size:12px; color:var(--ink-3); padding:16px 4px; text-align:center; }
 
@@ -1158,34 +1145,6 @@ button:disabled,button[aria-disabled="true"]{ cursor:not-allowed; }
 }
 
 
-/* Skill library shares the paper/night palette and sidebar scale. */
-.skill-heading{font-size:17px;margin:10px 0}.skill-card{border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0;overflow-wrap:anywhere}
-.skill-card[hidden]{display:none}.skill-card h4{font-size:15px;margin:0 0 8px}.skill-card summary{cursor:pointer;font-size:14px}
-/* 技能库 / 命令工具是侧栏工作区：把长列表收进局部滚动区，避免执行记录把设置页拉成一条长卷。 */
-.skill-section{margin:12px 0;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 30%,var(--paper));overflow:hidden}
-.skill-section>summary{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;color:var(--ink);font-weight:650;list-style:none;cursor:pointer}.skill-section>summary::-webkit-details-marker{display:none}.skill-section>summary::after{content:'展开';color:var(--accent);font-size:12px;font-weight:500}.skill-section[open]>summary::after{content:'收起'}
-.skill-section>form,.skill-section>div,.skill-section>.skill-output{margin:0 12px 12px}
-.skill-history{margin:16px 0 0;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 46%,var(--paper));overflow:hidden}
-.skill-history>summary{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;color:var(--ink);font-weight:650;list-style:none;cursor:pointer}
-.skill-history>summary::-webkit-details-marker{display:none}.skill-history>summary::after{content:'展开';color:var(--accent);font-size:12px;font-weight:500}.skill-history[open]>summary::after{content:'收起'}
-.skill-history-list{max-height:330px;overflow:auto;padding:10px 12px;border-top:1px solid var(--line);scrollbar-color:var(--accent-line) transparent}
-.skill-history-list>.skill-card{margin:0 0 8px;background:var(--paper)}
-.run-card>summary{display:block;padding:9px 10px;font-weight:650;cursor:pointer;list-style:none}.run-card>summary::-webkit-details-marker{display:none}.run-card>summary::after{content:'查看详情';float:right;color:var(--accent);font-size:12px;font-weight:500}.run-card[open]>summary::after{content:'收起'}
-.skill-pending{max-height:360px;overflow:auto;margin-bottom:10px;scrollbar-color:var(--accent-line) transparent}
-.skill-pending:empty{display:none}
-.skill-pending>.skill-heading{margin-top:4px}
-.skill-pending>.skill-card{background:color-mix(in srgb,var(--accent-soft) 34%,var(--paper));border-color:var(--accent-line)}
-.command-card{padding:14px;background:color-mix(in srgb,var(--bg) 28%,var(--paper))}
-.command-card .command-field{margin:8px 0}.command-card textarea{min-height:70px}
-#skillsBody,#commandsBody{padding-bottom:24px}
-#skillsBody>.skill-list{max-height:420px;overflow:auto;padding-right:4px;scrollbar-color:var(--accent-line) transparent}
-#commandsBody>form{margin-bottom:12px}
-#commandsBody>form>div:not(.skill-actions){max-height:640px;overflow:auto;padding-right:4px;scrollbar-color:var(--accent-line) transparent}
-.skill-toggle{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;min-height:32px}.skill-toggle input{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}
-.skill-settings{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font-size:14px}
-.skill-settings select,.skill-search{min-width:0;padding:9px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--paper);font:inherit}.skill-search{box-sizing:border-box;width:100%;font-size:15px}
-.skill-actions{display:flex;flex-wrap:wrap;gap:8px}.skill-actions button,#skillSave{min-height:40px}
-.skill-output{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:13px/1.6 var(--mono,monospace);max-height:360px;overflow:auto}.skill-output:empty{display:none}
 #externalHistory{padding:18px;overflow:auto;min-height:0}#externalHistory[hidden]{display:none}
 #externalHistorySearch .row{display:flex;gap:8px}#externalHistoryQuery{flex:1;min-width:0;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
 .companion-history-tabs{flex-wrap:wrap}

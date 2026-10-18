@@ -255,13 +255,12 @@ async function portOpen(port) {
       assert.equal(await page.locator('#chatSearchToggle').getAttribute('aria-expanded'), 'false');
       await page.locator('#minBtn').click();
       await page.locator('#referencesBtn').click();
-      for (const id of ['skillsTab', 'commandsTab', 'inboxTab']) assert.equal(await page.locator('#' + id).isVisible(), false);
+      /* 五个页签常驻可见：工具不再藏进「更多工具」折叠项。 */
       for (const id of ['skillsTab', 'commandsTab', 'inboxTab']) {
-        if (!(await page.locator('#companionTools').evaluate(n => n.open))) await page.locator('#companionTools > summary').click();
-        await reachable('#companionTools #' + id);
-        await page.locator('#' + id).click();
+        assert.equal(await page.locator('#' + id).isVisible(), true);
+        await reachable('#' + id);
       }
-      if (await page.locator('#companionTools').evaluate(n => n.open)) await page.locator('#companionTools > summary').press('Escape');
+      for (const id of ['skillsTab', 'commandsTab', 'inboxTab']) await page.locator('#' + id).click();
       await page.locator('#tasksTab').click();
       await page.locator('#taskNew').click();
       const model = page.locator('#taskForm select[name="model"]');

@@ -25,6 +25,8 @@ let armedDelete=null;
 let refreshing=false,readerSequence=0,listSignature='';
 const statusNames=()=>({queued:tr('排队中'),scheduled:tr('已安排'),running:tr('执行中'),retrying:tr('等待重试'),awaiting_confirmation:tr('等待确认'),paused:tr('已暂停'),completed:tr('已完成'),failed:tr('失败'),cancelled:tr('已停止'),interrupted:tr('已中断'),missed:tr('已跳过')});
 const pending=s=>['queued','scheduled','running','retrying','awaiting_confirmation','paused'].includes(s);
+/* 状态色彩只做语义提示：运行/完成/需确认/失败，视觉强度都低于标题。 */
+const toneOf=s=>({running:'running',completed:'done',queued:'running',scheduled:'running',retrying:'warn',awaiting_confirmation:'warn',paused:'warn',failed:'error',interrupted:'warn',cancelled:'error',missed:'warn'})[s]||'';
 const date=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 const identity=()=>bridgeToken()+':'+state.noteUid;
 const button=(text,fn,cls='')=>{const b=el('button',cls,text);b.type='button';b.addEventListener('click',()=>Promise.resolve().then(fn).catch(e=>showToast(e.message)));return b;};
@@ -46,6 +48,9 @@ function setOpen(open,persist=true){
   if(changed&&focusWasInside&&!open)reopen.focus({preventScroll:true});
   if(changed&&focusWasReopen&&open)$('#materialsClose').focus({preventScroll:true});
 }
+/* 五个页签常驻：不再把工具收进「更多工具」折叠项。表单与执行详情
+   属于任务页签的子视图，页签保持按下态，标题随之说明当前位置。 */
+const VIEW_TITLES={materials:'资料库',tasks:'任务',form:'任务',run:'任务',skills:'技能库',commands:'命令工具',inbox:'收件箱'};
 function switchView(next){
   if(next!=='form')invalidateTaskForm();
   closeReader();readerSequence++;view=next;openedRun=null;runSignature='';
@@ -56,11 +61,9 @@ function switchView(next){
   if(next==='commands')loadCommandLibrary();
   $('#inboxTab').setAttribute('aria-pressed',String(next==='inbox'));
   if(next==='inbox')loadInbox();
-  const extra=['skills','commands','inbox'].includes(next);
-  $('#companionTools').open=extra;
-  $('#companionTools > summary').textContent=extra?tr({skills:'技能库',commands:'命令工具',inbox:'收件箱'}[next]):tr('更多工具');
   $('#materialsTab').setAttribute('aria-pressed',String(next==='materials'));
   $('#tasksTab').setAttribute('aria-pressed',String(['tasks','form','run'].includes(next)));
+  const title=$('#materialsTitle');if(title)title.textContent=tr(VIEW_TITLES[next]||'资料与任务');
 }
 function scopeChanged(){
   if(owner===identity())return false;
@@ -98,7 +101,9 @@ function renderMaterials(){
     actions.append(attach,remove);row.append(item,actions);return row;};
   for(const [label,result]of [[tr('任务成果'),true],[tr('上传资料'),false]]){
     const rows=materials.filter(r=>!!r.origin_task_run===result&&r.title.toLowerCase().includes(q));if(!rows.length)continue;
-    box.appendChild(el('h3','materials-group',label));
+    const groupHead=el('h3','materials-group',label);
+    groupHead.append(el('span','materials-group-count',String(rows.length)));
+    box.appendChild(groupHead);
     if(result){
       /* 同一任务的成果收拢成组：组键为 task_id；旧成果缺失关联时各自成组，不误合并。 */
       const groups=new Map();
@@ -126,7 +131,7 @@ function renderMaterials(){
         box.append(group);
       }
     }else{
-      const container=el('div','materials-upload-list');
+      const container=el('div','materials-upload-list mp-list');
       for(const r of rows)container.append(materialRow(r,result));
       box.append(container);
     }
@@ -142,10 +147,18 @@ function renderTasks(){
   for(const t of tasks.filter(t=>!t.archived)){
     const histories=runs.filter(r=>r.task_id===t.id),last=histories[0],busy=histories.some(r=>pending(r.status));
     const row=el('details','task-item');row.dataset.taskId=t.id;
-    const taskSummary=el('summary');taskSummary.append(el('span','task-summary-title',t.title));row.append(taskSummary,el('p','task-description',t.instruction));
+    const taskSummary=el('summary');taskSummary.append(el('span','task-summary-title',t.title));row.append(taskSummary);
     row.addEventListener('toggle',()=>{if(row.open)for(const other of box.querySelectorAll('.task-item[open]'))if(other!==row)other.open=false;});
-    const taskState=(t.paused?tr('任务已暂停')+' · ':'')+(last?(statusNames()[last.status]||last.status)+' · '+date(last.status==='scheduled'?last.due_at:last.created_at):tr('尚未执行'));
-    row.append(el('p','task-state',taskState));taskSummary.append(el('small','task-summary-state',taskState));
+    const stateLabel=t.paused?tr('任务已暂停'):last?(statusNames()[last.status]||last.status):tr('尚未执行');
+    const stateWhen=last?date(last.status==='scheduled'?last.due_at:last.created_at):'';
+    /* 状态只出现一次：收起的行靠摘要里的胶囊，展开后靠正文首行。 */
+    const chip=(text,tone)=>{const n=el('span','task-state',text);n.dataset.tone=tone;return n;};
+    const tone=toneOf(t.paused?'paused':last?.status);
+    taskSummary.append(chip(stateLabel,tone));
+    const stateRow=el('p','task-state-row');
+    if(stateWhen)stateRow.append(el('span','materials-help',stateWhen));
+    row.append(el('p','task-description',t.instruction),stateRow);
+    if(!stateWhen)stateRow.remove();
     if(t.schedule.kind!=='once')row.append(el('p','materials-help',(t.schedule.kind==='daily'?tr('每天'):'每周'+'日一二三四五六'[t.schedule.weekday])+' '+t.schedule.time+' · '+t.schedule.timezone+(t.next_due&&!t.paused?' · '+tr('下次（本机）')+date(t.next_due):'')));
     row.append(el('p','materials-help',(t.created_by==='agent'?tr('陪伴者安排')+' · ':'')+(t.execution_mode==='wake'?tr('唤醒本篇陪伴者'):tr('独立后台执行者'))+(t.notify?' · '+tr('完成后唤醒'):'')));
     if(t.paused&&t.pause_reason)row.append(el('p','task-error',t.pause_reason));

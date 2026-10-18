@@ -52,7 +52,7 @@ export async function loadSkillLibrary(runtime){
     const d=await request('?'+new URLSearchParams({note_uid:uid,...(runtime?{runtime}:{})}));if(!current())return;
     if(d.environment_error){
       /* 环境不可达（如 WSL 未运行）：仍渲染运行环境切换，保证能切回本机，而不是只剩错误文本。 */
-      box.replaceChildren(el('h3','skill-heading',t('给这位陪伴者的技能')),el('p','materials-help',d.environment_error));
+      box.replaceChildren(el('h3','mp-view-title',t('给这位陪伴者的技能')),el('p','materials-help',d.environment_error));
       const settings=el('div','skill-settings'),runtimeLabel=el('label','',t('运行环境')),runtimeSelect=el('select');
       runtimeSelect.id='skillRuntime';runtimeLabel.htmlFor=runtimeSelect.id;
       for(const v of (d.runtimes||['native']))runtimeSelect.add(new Option(v==='wsl'?t('WSL（Linux 技能）'):t('本机'),v));runtimeSelect.value=d.runtime;
@@ -61,8 +61,13 @@ export async function loadSkillLibrary(runtime){
       box.append(settings,el('p','materials-help',t('当前运行环境不可用。切换运行环境后重新读取；本机环境无需 WSL。')),button(t('重新读取'),()=>loadSkillLibrary()));
       return;
     }
-    box.replaceChildren(el('h3','skill-heading',t('给这位陪伴者的技能')),el('p','materials-help',t('勾选后，陪伴者可以按需阅读技能，并调用它要求的命令。每位陪伴者分别设置。')));
+    box.replaceChildren();
     const enabled=new Set(d.runtime===d.config.runtime?d.config.enabled:[]),form=el('form','skill-form'),settings=el('div','skill-settings');
+    /* 头行只放标题和保存：三项环境设置与说明收进「运行环境」，
+       列表才是这一页的主体。 */
+    const head=el('div','mp-view-head'),headTitle=el('h3','mp-view-title',t('给这位陪伴者的技能'));
+    const save=el('button','revision-action mp-btn--primary',t('保存技能设置'));save.type='submit';save.id='skillSave';
+    head.append(headTitle,save);form.append(head);
     const runtimeLabel=el('label','',t('运行环境')),runtimeSelect=el('select');runtimeSelect.id='skillRuntime';runtimeLabel.htmlFor=runtimeSelect.id;
     for(const v of d.runtimes)runtimeSelect.add(new Option(v==='wsl'?t('WSL（Linux 技能）'):t('本机'),v));runtimeSelect.value=d.runtime;
     runtimeSelect.addEventListener('change',()=>loadSkillLibrary(runtimeSelect.value));settings.append(runtimeLabel,runtimeSelect);
@@ -70,7 +75,15 @@ export async function loadSkillLibrary(runtime){
     for(const [v,text]of [['ask',t('运行前由我确认')],['auto',t('允许自动执行')],['disabled',t('仅阅读技能说明')]])policy.add(new Option(text,v));policy.value=d.config.policy;settings.append(policyLabel,policy);
     const shellLabel=el('label','',t('命令环境')),shell=el('select');shell.id='skillShellEnv';shellLabel.htmlFor=shell.id;
     shell.add(new Option(t('继承应用环境'),'false'));if(d.runtime==='wsl'||d.platform!=='win32')shell.add(new Option(t('加载 Bash 用户环境'),'true'));shell.value=String(!!d.config.shell_env);settings.append(shellLabel,shell);
-    form.append(settings,el('p','materials-help',t('命令使用当前系统用户的权限，可访问文件和网络。只启用你信任的技能。')),el('p','materials-help',t('依赖 Bash 中凭据的技能请选择加载 Bash 用户环境。添加技能不等于认证成功；先检查依赖并执行只读验证。凭据不要放进参数或发给模型。')));
+    /* 运行环境与执行策略是安全控制，保持在首屏可见；说明文字收进折叠注。 */
+    const settingsBox=el('section','mp-settings');
+    settingsBox.append(settings);
+    const boundary=el('details','mp-note');
+    boundary.append(el('summary','',t('权限与执行说明')),
+      el('p','materials-help',t('勾选后，陪伴者可以按需阅读技能，并调用它要求的命令。每位陪伴者分别设置。')),
+      el('p','materials-help',t('命令使用当前系统用户的权限，可访问文件和网络。只启用你信任的技能。')),
+      el('p','materials-help',t('依赖 Bash 中凭据的技能请选择加载 Bash 用户环境。添加技能不等于认证成功；先检查依赖并执行只读验证。凭据不要放进参数或发给模型。')));
+    form.append(settingsBox,boundary);
     const search=el('input','skill-search');search.type='search';search.placeholder=t('搜索技能');search.setAttribute('aria-label',t('搜索技能'));form.append(search);
     const list=el('div','skill-list');
     const rows=[];
@@ -84,10 +97,12 @@ export async function loadSkillLibrary(runtime){
     const empty=el('p','materials-help',d.skills.length?t('没有匹配的技能。'):t('此环境还没有技能。将技能文件夹放入下方目录，再刷新即可。'));empty.hidden=!!d.skills.length;
     search.addEventListener('input',()=>{let count=0;for(const r of rows){r.card.hidden=!r.text.includes(search.value.trim().toLowerCase());if(!r.card.hidden)count++;}empty.hidden=!!count;});
     const skillListDetails=el('details','skill-section');skillListDetails.open=true;skillListDetails.append(el('summary','',t('可用技能')+'（'+d.skills.length+'）'),list,empty);form.append(skillListDetails);
-    const save=el('button','revision-action',t('保存技能设置'));save.type='submit';save.id='skillSave';
     form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('',{note_uid:uid,enabled:[...enabled],runtime:d.runtime,policy:policy.value,shell_env:shell.value==='true',expected_version:d.config.version});if(current()){showToast(t('这位陪伴者的技能设置已保存'));await loadSkillLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
-    form.insertBefore(save,skillListDetails);box.append(form);
-    const locations=el('details','skill-card');locations.append(el('summary','',t('技能目录与工作目录')),el('p','materials-help',t('技能目录共享；工作目录按陪伴者分开保存，不是系统沙箱。')),el('pre','skill-output',t('技能（按优先顺序）')+'：\n'+(d.skill_roots||[d.skill_root]).join('\n')+(d.portable_cli?'\n'+t('便携 CLI')+'：'+d.portable_cli:'')+'\n'+t('工作目录')+'：'+d.workspace));box.append(locations,button(t('刷新技能库'),()=>loadSkillLibrary(d.runtime)));
+    box.append(form);
+    const locations=el('details','mp-note');
+    locations.append(el('summary','',t('技能目录与工作目录')),el('p','materials-help',t('技能目录共享；工作目录按陪伴者分开保存，不是系统沙箱。')),el('pre','skill-output',t('技能（按优先顺序）')+'：\n'+(d.skill_roots||[d.skill_root]).join('\n')+(d.portable_cli?'\n'+t('便携 CLI')+'：'+d.portable_cli:'')+'\n'+t('工作目录')+'：'+d.workspace));
+    box.append(locations);
+    const toolbar=el('div','materials-actions');toolbar.append(button(t('刷新技能库'),()=>loadSkillLibrary(d.runtime)));box.append(toolbar);
     const history=el('div','skill-history-list');
     const historyDetails=el('details','skill-history');historyDetails.append(el('summary','',t('执行记录')),history);
     box.append(historyDetails);

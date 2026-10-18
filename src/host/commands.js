@@ -29,21 +29,24 @@ export async function loadCommandLibrary(){
   box.replaceChildren(el('p','materials-help',t('正在读取命令工具…')));
   try{
     const d=await request('/commands?'+new URLSearchParams({note_uid:uid}));if(!current())return;
-    box.replaceChildren(el('h3','skill-heading',t('给这位陪伴者的命令工具')),el('p','materials-help',t('直接运行已安装的 CLI，不需要技能文件。程序路径、用途和执行方式按陪伴者保存。')));
+    box.replaceChildren();
     const pending=el('div'),form=el('form','command-form'),list=el('div'),actions=el('div','skill-actions'),history=el('div');
     let items=d.config.tools.map(t=>({...t}));
-    const save=el('button','revision-action',t('保存命令工具'));save.type='submit';save.id='commandSave';
+    const save=el('button','revision-action mp-btn--primary',t('保存命令工具'));save.type='submit';save.id='commandSave';
+    const head=el('div','mp-view-head');
+    head.append(el('h3','mp-view-title',t('给这位陪伴者的命令工具')),save);
+    const headLede=el('p','mp-lede',t('直接运行已安装的 CLI，不需要技能文件。程序路径、用途和执行方式按陪伴者保存。'));
     const markDirty=()=>{save.textContent=t('保存命令工具');};
     const makeButton=(label,fn)=>{const b=el('button','revision-action',label);b.type='button';b.addEventListener('click',fn);return b;};
     const repeatPassword=el('input');repeatPassword.type='password';repeatPassword.autocomplete='new-password';repeatPassword.placeholder=t('再次输入主密码');repeatPassword.setAttribute('aria-label',t('再次输入工具凭据库主密码'));
-    const vault=el('section','skill-card'),vaultStatus=el('p','materials-help'),password=el('input'),unlock=makeButton(t('解锁'),async()=>{
+    const vault=el('details','mp-note'),vaultStatus=el('p','materials-help'),password=el('input'),unlock=makeButton(t('解锁'),async()=>{
       const value=password.value;if(!d.vault.initialized&&value!==repeatPassword.value){vaultStatus.textContent=t('两次输入的主密码不一致。');return;}password.value='';repeatPassword.value='';unlock.disabled=true;vaultStatus.textContent=t('正在解锁…');
       try{const result=await request('/vault/unlock',{password:value});if(current()){d.vault=result;renderVault();draw();}}catch(e){if(current())vaultStatus.textContent=e.message;}finally{unlock.disabled=false;}
     }),lock=makeButton(t('锁定凭据库'),async()=>{try{const result=await request('/vault/lock',{});if(current()){d.vault=result;renderVault();draw();}}catch(e){if(current())vaultStatus.textContent=e.message;}});
     password.type='password';password.autocomplete='current-password';password.setAttribute('aria-label',t('工具凭据库主密码'));password.placeholder=t('主密码（至少 8 个字符）');password.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unlock.click();}});
     const renderVault=()=>{vault.hidden=!d.vault;if(!d.vault)return;vaultStatus.textContent=d.vault.unlocked?t('凭据库已解锁；闲置 15 分钟自动锁定。'):d.vault.initialized?t('凭据库已锁定，请输入主密码。'):t('设置主密码，创建可随 portable 搬迁的加密凭据库。');password.hidden=unlock.hidden=d.vault.unlocked;repeatPassword.hidden=d.vault.initialized||d.vault.unlocked;lock.hidden=!d.vault.unlocked;unlock.textContent=d.vault.initialized?t('解锁凭据库'):t('创建凭据库');};
     const reset=makeButton(t('忘记主密码 / 重置凭据库'),async()=>{if(!await askConfirm(t('这会删除当前账号保存的所有工具凭据。之后需要设置新主密码并重新导入；工具配置和笔记不受影响。'),t('删除工具凭据')))return;try{await request('/vault/reset',{confirm:'DELETE TOOL CREDENTIALS'});if(current())await loadCommandLibrary();}catch(e){if(current())vaultStatus.textContent=e.message;}});
-    vault.append(el('h3','skill-heading',t('工具凭据库')),vaultStatus,password,repeatPassword,unlock,lock,reset,el('p','materials-help',t('主密码不会保存。忘记主密码将无法解密旧凭据，需要重新配置。凭据不会发送给聊天模型。')));renderVault();
+    vault.append(el('summary','',t('工具凭据库')),vaultStatus,password,repeatPassword,unlock,lock,reset,el('p','materials-help',t('主密码不会保存。忘记主密码将无法解密旧凭据，需要重新配置。凭据不会发送给聊天模型。')));renderVault();
     function authControls(card,tool){
       const auth=d.auth?.[tool.id],saved=d.config.tools.find(x=>x.id===tool.id);
       if(!auth||saved?.program!==tool.program){if(tool.program.endsWith('/alongside-tool.json'))card.append(el('p','materials-help',t('先保存命令工具，再配置认证。')));return;}
@@ -78,11 +81,14 @@ export async function loadCommandLibrary(){
       card.append(makeButton(t('移除工具'),()=>{items=items.filter(x=>x!==tool);draw();markDirty();}));list.append(card);
     }};
     const add=makeButton(t('添加命令工具'),()=>{items.push({id:'tool-'+Date.now().toString(36),name:'',program:'',description:'',runtime:'native',policy:'ask',shell_env:false});draw();list.lastElementChild.querySelector('input').focus();markDirty();});
-    actions.append(save,add);
+    actions.append(add);
     const configuredDetails=el('details','skill-section');configuredDetails.append(el('summary','',t('已配置命令')+'（'+items.length+'）'),list);
-    form.append(actions,el('p','materials-help',t('命令使用当前系统用户权限，可访问文件和网络。设置程序路径并不限制它的子命令；自动执行适用于你信任的工具。')),configuredDetails);draw();
+    const boundary=el('details','mp-note');
+    boundary.append(el('summary','',t('权限与安全边界')),el('p','materials-help',t('命令使用当前系统用户权限，可访问文件和网络。设置程序路径并不限制它的子命令；自动执行适用于你信任的工具。')));
+    form.append(head,headLede,actions,boundary,configuredDetails);draw();
     form.addEventListener('submit',async e=>{e.preventDefault();if(!current())return;save.disabled=true;try{await request('/commands',{note_uid:uid,tools:items,expected_version:d.config.version});if(current()){showToast(t('命令工具已保存'));await loadCommandLibrary();}}catch(e){if(current())showToast(e.message);}finally{save.disabled=false;}});
-    box.append(vault,pending,form);
+    box.append(pending,form,vault);
+
     for(const error of d.discovery_errors||[])box.append(el('p','materials-help',error));
     if(d.templates.length){const templates=el('section','skill-card');templates.append(el('h3','skill-heading',t('发现的本机工具')));
       for(const tpl of d.templates){templates.append(makeButton('添加 '+tpl.name+(tpl.source==='portable'?' · 便携目录':''),()=>{if(items.some(x=>x.id===tpl.id)){showToast(t('此工具已经在列表中'));return;}items.push({...tpl});draw();markDirty();showToast(t('已加入列表，保存后生效'));}));}

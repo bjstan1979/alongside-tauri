@@ -47,7 +47,6 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     await require('./_tb').waitSettled(page);
     assert.ok(await page.evaluate(()=>!!TOOL_REGISTRY.read_inbox),'read_inbox 工具应已注册');
     await page.locator('#materialsReopen').click();
-    await page.locator('#companionTools > summary').click();
     await page.locator('#inboxTab').click();
     await page.waitForFunction(()=>!document.querySelector('#inboxListView').hidden);
     await page.locator('#inboxBody .inbox-input').fill('面板里随手记的一条');

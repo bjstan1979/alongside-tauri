@@ -19,7 +19,9 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-commands')));await page.locator('#commandsBody summary').filter({hasText:/^发现的本机工具（/}).click();await page.getByRole('button',{name:'添加 Echo CLI',exact:true}).click();
   await page.locator('#commandSave').click();await page.waitForFunction(()=>document.querySelector('#commandSave')&&!document.querySelector('#commandSave').disabled);
   assert.equal((await api('skills/commands?note_uid='+uid)).config.tools[0].policy,'ask');
-  assert.equal(await page.locator('#commandsBody .materials-help').first().evaluate(e=>getComputedStyle(e).fontSize),'16px');
+  /* 侧栏统一到 13px 级正文尺度：说明文字一律小于正文，且全栏同一档。 */
+  const helpSizes=await page.locator('#commandsBody .materials-help').evaluateAll(nodes=>[...new Set(nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)))]);
+  assert.ok(helpSizes.every(size=>size>=11&&size<=13.5),'说明文字在侧栏尺度内：'+JSON.stringify(helpSizes));
   await page.screenshot({path:path.join(tmp,'commands-paper.png'),fullPage:true});
   await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'commands-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.setViewportSize({width:1280,height:900});

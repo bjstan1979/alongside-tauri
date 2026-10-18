@@ -8,9 +8,6 @@
 .writing-tools{gap:12px}
 #fmtBar{display:flex;gap:8px;align-items:center;padding-left:56px;border:0;overflow:visible}
 #fmtBar>button{min-width:40px;min-height:40px}
-.companion-tools>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:8px;gap:6px;white-space:nowrap}
-.companion-tools>summary:after{content:'⌄';font-size:14px}
-.companion-tools[open]>summary{background:var(--accent-soft);color:var(--accent)}
 .writing-secondary{display:flex;align-items:center;gap:8px}
 .writing-secondary .font-ctl{border:0;display:flex;gap:4px;margin:0;padding:0}
 .writing-secondary .font-ctl button{width:40px;height:40px}
@@ -22,9 +19,6 @@
 .settings-close{position:absolute;right:12px;top:8px;width:36px;height:36px}
 .settings-head{padding-right:24px}
 .settings h3,.materials-head h2,.task-form h3{font-family:var(--font);font-size:16px;line-height:1.5}
-.companion-tools{position:relative;margin-left:auto;font:13px var(--font);min-width:0}
-.companion-tools>div{position:absolute;right:0;top:calc(100% + 6px);z-index:10;min-width:160px;padding:8px;background:var(--paper);box-shadow:0 6px 24px var(--riso-shadow);border-radius:12px;display:grid}
-.companion-tools>div button{text-align:left;min-height:40px;white-space:nowrap}
 .materials-tabs{overflow:visible;flex-shrink:0}
 .materials-tabs>button{min-height:40px}
 .task-options,.task-history{padding:14px 0;border-top:1px solid var(--line);margin:16px 0}
@@ -76,8 +70,8 @@
  .settings-back{width:44px;height:44px}
  .settings-close{width:44px;height:44px;top:2px;right:8px}
  .materials-panel{top:var(--toolbar-height);max-height:calc(100dvh - var(--toolbar-height));width:100%;max-width:100%;left:0;right:0}
- .materials-tabs>button,.companion-tools>summary,.companion-tools button{min-height:44px}
- .materials-panel button{min-height:44px}
+ 
+ .materials-panel .materials-view button,.materials-panel .task-form button{min-height:40px}
  /* 手机上避开通栏的「笔记正文／对话」标签行，别压在标签上。 */
  .materials-reopen{top:calc(var(--toolbar-height) + 60px);width:32px;height:48px}
  .bubble .b-min{min-width:36px;min-height:40px}
