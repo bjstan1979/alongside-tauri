@@ -533,7 +533,7 @@ test('wake uses bounded role-labelled segment summaries with the raised output b
   let summaries=0;
   const f=fixture(t,{mainSession:true,generate:async(_u,b)=>{
     if(b.messages[0]?.content?.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V2')){
-      summaries++;assert.equal(b.messages.length,2);assert.equal(b.tools,undefined);assert.equal(b.max_tokens,2048);
+      summaries++;assert.equal(b.messages.length,2);assert.equal(b.tools,undefined);assert.equal(b.max_tokens,4096);
       const records=JSON.parse(b.messages[1].content.slice(b.messages[1].content.indexOf('\n')+1)).records;
       assert.ok(records.every(r=>r.role&&Number.isInteger(r.message_index)));
       return final('用户明确喜欢观星；助手建议尚未确认。');

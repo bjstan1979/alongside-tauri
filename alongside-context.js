@@ -2,7 +2,11 @@
 const {isContentBlocked}=require('./alongside-web.js');
 // Shared by the browser and task worker. Estimates are deliberately conservative,
 // not provider billing counts or claims about a model's advertised context window.
-const WINDOW=1000000, MARGIN=32768, SUMMARY_TOKENS=2048;
+const WINDOW=1000000, MARGIN=32768, SUMMARY_TOKENS=4096;
+/* 1800 个中文字约需 2700–3600 token；首次给 4096，只有截断/思考未结束的
+   重试（通常为截断或思考未结束）才提高到 6144，避免所有请求都按 16384
+   预留输出而被上游排队。 */
+const SUMMARY_RETRY_TOKENS=6144;
 /* 传输层消息条数上限：antigravity 通道 buildRequest 拒绝超过 1000 条消息（无效的模型消息）。
    token 宽裕但条数超限的长会话同样必须走同一条整理通道；余量覆盖整理与发送之间
    可能追加的一轮工具扇出消息。 */
@@ -310,7 +314,7 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
       for(let attempt=0;attempt<2;attempt++){
         if(++calls>callBudget)throw Object.assign(new Error('本轮阅读记忆整理达到调用上限，请分批阅读。原始内容未删除。'),{status:413});
         ensure();onProgress({phase:'summarize',index:part+1,total:chunks.length,attempt:attempt+1,calls});
-        const maxTokens=SUMMARY_TOKENS;
+        const maxTokens=attempt?SUMMARY_RETRY_TOKENS:SUMMARY_TOKENS;
         let response;try{response=await summarize(mode==='session'?(attempt?sessionSummaryInput(current,indices,true):input):attempt?[{...input[0],content:input[0].content+'\n上次摘要未通过完整性检查。请简短整理，正文控制在1500字以内，不输出工具调用。'},input[1]]:input,{maxTokens});}
         catch(e){
           const blocked=e.code==='CONTENT_BLOCKED'||e.code==='SUMMARY_BLOCKED';
@@ -350,4 +354,4 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
     current=next;changed=true;
   }
 }
-module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,SUMMARY_CONCURRENCY,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries,mapLimited,summaryCacheKey,clearSummaryCache};
+module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,SUMMARY_RETRY_TOKENS,SUMMARY_CONCURRENCY,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries,mapLimited,summaryCacheKey,clearSummaryCache};

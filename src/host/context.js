@@ -41,13 +41,13 @@ function contextClient(c,identity,session,signal){
     onSummaryError:details=>dlogErr('context-summary',JSON.stringify({...details,...(summaryModel?{model:summaryModel.model,provider:summaryModel.provider}:{} )})),
     summaryCacheNamespace:()=>{const selected=compressionConfig(c);return JSON.stringify({note_uid:identity.noteUid,session,provider:selected.provider,model:selected.model,reasoning_effort:selected.reasoning_effort||''});},
     summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
-      await verify();const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};
+      await verify();const useCompression=!!c.compression?.enabled;const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};
       /* apiFetch 的 timeout 只负责等响应头；压缩接口是 stream:false，服务端可能已经发出
          headers 却永远不结束 JSON body。必须把同一个截止时间绑定到整个 fetch/body 生命周期，
          否则 res.json() 会让“正在整理阅读记忆”永久占住生成状态。 */
       const deadline=summarySignal(signal);
       try{
-        const res=await apiFetch(modelEndpoint(selected,true),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
+        const res=await apiFetch(modelEndpoint(selected,useCompression),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
         const data=await readSummaryResponse(res);await verify();return data;
       }catch(error){
         if(deadline.expired())throw Object.assign(new Error('compression timeout'),{code:'SUMMARY_TIMEOUT'});

@@ -279,7 +279,7 @@ test('truncated or reasoning-only summaries use reasoning-capable output budgets
  for(const first of [{choices:[{message:{content:'未完摘要'},finish_reason:'length'}]},{choices:[{message:{content:'',reasoning_content:'思考'},finish_reason:'stop'}]}]){
   const budgets=[],diagnostics=[];let archives=0;
   const out=await compact({messages,maxOutput:smallOutput,archive:async()=>{archives++;assert.equal(budgets.length,2);return 'ctx-valid';},onSummaryError:d=>diagnostics.push(d),summarize:async(_m,{maxTokens})=>{budgets.push(maxTokens);return budgets.length===1?first:result('助手提出的观点，用户未确认。');}});
-  assert.deepEqual(budgets,[2048,2048]);assert.equal(out.calls,2);assert.equal(archives,1);assert.equal(diagnostics.length,1);assert.ok(!JSON.stringify(out.messages).includes('未完摘要'));
+  assert.deepEqual(budgets,[4096,6144]);assert.equal(out.calls,2);assert.equal(archives,1);assert.equal(diagnostics.length,1);assert.ok(!JSON.stringify(out.messages).includes('未完摘要'));
  }
 });
 test('persistent summary failure is bounded, preserves originals, and reports a specific reason',async()=>{

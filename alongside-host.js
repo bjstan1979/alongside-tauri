@@ -22466,7 +22466,8 @@ ${md2}
       var { isContentBlocked } = require_alongside_web();
       var WINDOW = 1e6;
       var MARGIN = 32768;
-      var SUMMARY_TOKENS2 = 2048;
+      var SUMMARY_TOKENS2 = 4096;
+      var SUMMARY_RETRY_TOKENS = 6144;
       var MAX_MESSAGES = 1e3;
       var MESSAGE_MARGIN = 50;
       var SUMMARY_CONCURRENCY = 4;
@@ -22796,7 +22797,7 @@ ${md2}
               if (++calls > callBudget) throw Object.assign(new Error("\u672C\u8F6E\u9605\u8BFB\u8BB0\u5FC6\u6574\u7406\u8FBE\u5230\u8C03\u7528\u4E0A\u9650\uFF0C\u8BF7\u5206\u6279\u9605\u8BFB\u3002\u539F\u59CB\u5185\u5BB9\u672A\u5220\u9664\u3002"), { status: 413 });
               ensure();
               onProgress({ phase: "summarize", index: part + 1, total: chunks.length, attempt: attempt + 1, calls });
-              const maxTokens = SUMMARY_TOKENS2;
+              const maxTokens = attempt ? SUMMARY_RETRY_TOKENS : SUMMARY_TOKENS2;
               let response;
               try {
                 response = await summarize(mode === "session" ? attempt ? sessionSummaryInput(current5, indices, true) : input : attempt ? [{ ...input[0], content: input[0].content + "\n\u4E0A\u6B21\u6458\u8981\u672A\u901A\u8FC7\u5B8C\u6574\u6027\u68C0\u67E5\u3002\u8BF7\u7B80\u77ED\u6574\u7406\uFF0C\u6B63\u6587\u63A7\u5236\u57281500\u5B57\u4EE5\u5185\uFF0C\u4E0D\u8F93\u51FA\u5DE5\u5177\u8C03\u7528\u3002" }, input[1]] : input, { maxTokens });
@@ -22841,7 +22842,7 @@ ${md2}
           changed = true;
         }
       }
-      module.exports = { WINDOW, MARGIN, MAX_MESSAGES, MESSAGE_MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, SUMMARY_CONCURRENCY, estimate, budget, groups: groups2, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2, wireEstimate, residentSummaryBudget, pageSummaries, mapLimited, summaryCacheKey, clearSummaryCache };
+      module.exports = { WINDOW, MARGIN, MAX_MESSAGES, MESSAGE_MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, SUMMARY_RETRY_TOKENS, SUMMARY_CONCURRENCY, estimate, budget, groups: groups2, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2, wireEstimate, residentSummaryBudget, pageSummaries, mapLimited, summaryCacheKey, clearSummaryCache };
     }
   });
 
@@ -22900,11 +22901,12 @@ ${md2}
       },
       summarize: async (messages, { maxTokens = SUMMARY_TOKENS } = {}) => {
         await verify();
+        const useCompression = !!c.compression?.enabled;
         const selected = compressionConfig(c);
         summaryModel = { model: selected.model, provider: selected.provider };
         const deadline = summarySignal(signal);
         try {
-          const res = await apiFetch(modelEndpoint(selected, true), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: selected.model, ...modelThinkingParams(selected), messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
+          const res = await apiFetch(modelEndpoint(selected, useCompression), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: selected.model, ...modelThinkingParams(selected), messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
           const data = await readSummaryResponse(res);
           await verify();
           return data;

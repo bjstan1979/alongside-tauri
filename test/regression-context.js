@@ -19,12 +19,13 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
       const b=route.request().postDataJSON();requests.push(b);groups(b.messages);assert.ok(b.messages.every(m=>!m._context));
       const compressionRequest=new URL(route.request().url()).searchParams.get('compression')==='1';
       if(b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')){
-        const compression=await page.evaluate(()=>cfg().compression);
-        assert.equal(compressionRequest,!!compression?.enabled);
-        assert.equal(b.model,compression?.enabled?'summary-test':'context-test');
+        /* The URL selects the endpoint at request start; cfg() can change while
+           an older request is still in flight (the test later switches back to
+           inherited chat). Assert the endpoint/model pair, not current UI state. */
+        assert.equal(b.model,compressionRequest?'summary-test':'context-test');
         summaryCount++;assert.equal(b.tools,undefined);
-        if(summaryCount===1){assert.equal(b.max_tokens,2048);return route.fulfill({json:{choices:[{message:{content:'尚未完整'},finish_reason:'length'}]}});}
-        if(summaryCount===2)assert.equal(b.max_tokens,2048);
+        if(summaryCount===1){assert.equal(b.max_tokens,4096);return route.fulfill({json:{choices:[{message:{content:'尚未完整'},finish_reason:'length'}]}});}
+        if(summaryCount===2)assert.equal(b.max_tokens,6144);
         assert.equal(b.messages.length,2);assert.equal(b.messages[1].role,'user');
         const records=JSON.parse(b.messages[1].content.slice(b.messages[1].content.indexOf('\n')+1)).records;
         assert.ok(records.length);assert.ok(records.every(r=>Number.isInteger(r.message_index)&&r.role&&typeof r.content_fragment==='string'));
@@ -82,7 +83,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});assert.equal(await page.locator('#cfgSummaryModel').inputValue(),'summary-test');
     await page.locator('#cfgSummaryMode').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(tmp,'compression-settings.png')});
     await page.locator('#settingsBtn').click();
-    await seed(100,7,'中'.repeat(62000));await ask('继续大量讨论');assert.ok(summaryCount>=2);assert.ok(requests.some(b=>b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')&&b.max_tokens===2048));
+    await seed(100,7,'中'.repeat(62000));await ask('继续大量讨论');assert.ok(summaryCount>=2);assert.ok(requests.some(b=>b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')&&b.max_tokens===4096));
     const saved=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).history.filter(m=>m._context);
     const countBeforeReload=summaryCount;await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('接着聊');assert.equal(summaryCount,countBeforeReload);
     assert.ok(saved.every(m=>m.role==='user'));
@@ -99,7 +100,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     assert.ok(JSON.stringify(readableView.readable).includes('原始证据甲 0'));assert.ok(readableView.readable.every(r=>r.role&&Number.isInteger(r.start)));
     console.log('PASS: read_context default raw page and opt-in readable view stay mutually exclusive');
     assert.equal(await page.evaluate(()=>noteToMarkdown()),before);console.log('PASS: persistent reading memory, raw conversation retained, native read_context recovery and untouched note');
-    mode='chat-blocked';await seed(150,4,'中'.repeat(62000));const beforeChatBlocked=summaryCount;
+    mode='chat-blocked';await seed(150,1,'中'.repeat(62000));const beforeChatBlocked=summaryCount;
     await ask('整理成功后的聊天拦截');assert.ok(summaryCount>beforeChatBlocked);
     const blockedText=await page.locator('#bThread .b-msg').last().innerText();
     assert.match(blockedText,/聊天回复失败（聊天模型：context-test）/);
