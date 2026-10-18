@@ -353,33 +353,45 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
     return row;
   };
   const call = async (seat, prompt, { maxTokens, temperature, stream = false } = {}) => {
-    signal?.throwIfAborted();
-    const body = {
-      /* Antigravity 分支必须收到当前配置的 model；OpenAI 兼容分支会自行固定
-         到配置模型，但两边共用同一请求体，避免再出现“没有模型/旧模型”分歧。 */
-      ...(model ? { model } : {}),
-      ...(config.reasoning_effort ? { reasoning_effort: config.reasoning_effort } : {}),
-      messages: [
-        { role: 'system', content: SYSTEM[seat] },
-        { role: 'user', content: prompt },
-      ],
-      max_tokens: maxTokens || 600,
-      stream: stream === true,
+    const once = async () => {
+      signal?.throwIfAborted();
+      const body = {
+        /* Antigravity 分支必须收到当前配置的 model；OpenAI 兼容分支会自行固定
+           到配置模型，但两边共用同一请求体，避免再出现“没有模型/旧模型”分歧。 */
+        ...(model ? { model } : {}),
+        ...(config.reasoning_effort ? { reasoning_effort: config.reasoning_effort } : {}),
+        messages: [
+          { role: 'system', content: SYSTEM[seat] },
+          { role: 'user', content: prompt },
+        ],
+        max_tokens: maxTokens || 600,
+        stream: stream === true,
+      };
+      if (temperature !== undefined) body.temperature = temperature;
+      let streamed = '';
+      const onChunk = stream ? async chunk => {
+        const text = chunk?.choices?.[0]?.delta?.content;
+        if (typeof text !== 'string' || !text) return;
+        streamed += text;
+        await emit('delta', { seat, text });
+      } : undefined;
+      const result = await llm.generate(user, body, { signal, onChunk });
+      if (result?.choices?.[0]?.finish_reason === 'length') {
+        throw Object.assign(new Error('模型输出被截断：思考 token 用尽或达到输出上限。请降低思考等级后重试。'), { status: 502 });
+      }
+      const final = String(result?.choices?.[0]?.message?.content || '').trim();
+      return final || String(streamed).trim();
     };
-    if (temperature !== undefined) body.temperature = temperature;
-    let streamed = '';
-    const onChunk = stream ? async chunk => {
-      const text = chunk?.choices?.[0]?.delta?.content;
-      if (typeof text !== 'string' || !text) return;
-      streamed += text;
-      await emit('delta', { seat, text });
-    } : undefined;
-    const result = await llm.generate(user, body, { signal, onChunk });
-    if (result?.choices?.[0]?.finish_reason === 'length') {
-      throw Object.assign(new Error('模型输出被截断：思考 token 用尽或达到输出上限。请降低思考等级后重试。'), { status: 502 });
+    /* 上游偶发只断流不报错。只在还没向用户输出任何增量时重试一次，
+       避免半段流已经显示后重试造成重复文字。 */
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { return await once(); }
+      catch (error) {
+        const transient = /Google 响应提前结束|响应超时|fetch failed|ECONN|502|503|504/i.test(String(error?.message || error));
+        if (attempt || signal?.aborted || !transient) throw error;
+        await new Promise(resolve => setTimeout(resolve, 600));
+      }
     }
-    const final = String(result?.choices?.[0]?.message?.content || '').trim();
-    return final || String(streamed).trim();
   };
 
   try {

@@ -245,3 +245,11 @@ test('wire fingerprint and session-stable trajectory labels (agy CLI 1.2.4 align
   assert.equal(c.request.labels.last_step_index,String(c.request.contents.length-1));
   assert.equal(c.request.labels.request_id,c.request.labels.trajectory_id+'-'+multi.messages.filter(m=>m.role==='assistant').length);
 });
+
+test('Google 只发 [DONE] 而不发 finishReason 时，已有完整内容按 stop 接受',async t=>{
+  const {provider:p,state,login}=fixture(t);await login();
+  state.stream=frame({content:{parts:[{text:'完整回复'}]}})+'data: [DONE]\n\n';
+  const result=await p.generate('alice',{model:model.id,messages:[{role:'user',content:'hi'}]});
+  assert.equal(result.choices[0].message.content,'完整回复');
+  assert.equal(result.choices[0].finish_reason,'stop');
+});

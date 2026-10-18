@@ -100,6 +100,25 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
   } finally { db.close(); }
 });
 
+test('上游首次提前断流且尚未输出增量时，自动重试一次', async () => {
+  const { db, debate } = fixture();
+  try {
+    const calls = [];
+    const base = fakeLLM(calls);
+    let first = true;
+    const flaky = {
+      config: base.config,
+      generate: async (...args) => {
+        if (first) { first = false; throw new Error('Google 响应提前结束，请重试。'); }
+        return base.generate(...args);
+      },
+    };
+    const { out } = await run(db, debate, flaky);
+    assert.equal(out.verdict.scores.logic, 4);
+    assert.equal(db.prepare('SELECT status FROM note_debates WHERE id=?').get('d1').status, 'completed');
+  } finally { db.close(); }
+});
+
 test('引用无法落到资料时，证据分强制封顶为 2；未知引用被丢弃', async () => {
   const { db, debate } = fixture();
   try {

@@ -389,13 +389,13 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
     current(user,e);
     if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});if([400,403,422].includes(response.status)&&isContentBlocked(await response.text()))throw contentBlocked();const error=errorFor(response.status);error.retrySafe=response.status===429;throw error;}
     if(!response.body)throw new ProviderError('Google 没有返回响应流。');
-    let content='',reasoning='',calls=[],finishReason=null,buf='',received=false,total=0;
+    let content='',reasoning='',calls=[],finishReason=null,buf='',received=false,total=0,done=false;
     const emit=async delta=>{current(user,e);if(onChunk)await onChunk({choices:[{index:0,delta,finish_reason:null}]});};
     async function event(frame){
       const raw=frame.split(/\r?\n/).filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trimStart()).join('\n').trim();
       /* SSE 注释心跳（如 : PROCESSING）只保持连接，不代表模型有进展。 */
       if(!raw)return false;
-      if(raw==='[DONE]')return true;
+      if(raw==='[DONE]'){done=true;return true;}
       let data;try{data=JSON.parse(raw);}catch{throw new ProviderError('Google 响应流格式无效。');}
       if(data.error||data.response?.error){if(isContentBlocked(data.error||data.response.error))throw contentBlocked();throw new ProviderError('Google 流式生成失败，请重试。');}
       data=data.response||data;const c=data.candidates?.[0];if(data.promptFeedback?.blockReason){if(isContentBlocked(data.promptFeedback.blockReason))throw contentBlocked();throw new ProviderError('Google 拒绝了本次请求。');}if(!c)return false;
@@ -424,7 +424,11 @@ function createAntigravity({root,fetchImpl=globalThis.fetch,now=Date.now,clientI
         if(Date.now()-lastMeaningfulAt>=60000)throw new ProviderError('Google 响应超时，请重试。',504);
       }
     }finally{await reader.cancel().catch(()=>{});}
-    current(user,e);if(!received||!finishReason)throw new ProviderError('Google 响应提前结束，请重试。');
+    current(user,e);
+    /* Google 偶尔只发 [DONE] 不发 finishReason；收到完整结束标记且已有内容时
+       视为正常 stop。没有 [DONE] 的 EOF 仍按截断拒绝，保留原有防伪边界。 */
+    if(received&&!finishReason&&done&&(content||reasoning||calls.length))finishReason='stop';
+    if(!received||!finishReason)throw new ProviderError('Google 响应提前结束，请重试。');
     const choice={index:0,message:{role:'assistant',content,...(reasoning?{reasoning_content:reasoning}:{}),...(calls.length?{tool_calls:calls}:{})},finish_reason:calls.length?'tool_calls':finishReason};
     if(onChunk)await onChunk({choices:[{index:0,delta:{},finish_reason:choice.finish_reason}]});
     return {choices:[choice]};
