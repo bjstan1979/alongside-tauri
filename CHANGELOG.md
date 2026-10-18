@@ -10,6 +10,16 @@
 - 后台任务与后台发酵不再硬绑 Google OAuth：按设置中的当前聊天模型选路，Google OAuth 与 OpenAI 兼容接口都可用。兼容接口支持流式、工具调用、reasoning_content、429 重试标记与超时/大小限制；老任务里的 Gemini 模型 id 会自动回落到当前配置模型。
 - 任务表单与发酵面板按 provider 显示模型：兼容接口固定使用设置中的当前模型，不再请求 Google 模型目录；错误文案改为模型连接提示。
 
+### 检索与存储
+
+- 笔记搜索新增 FTS5 trigram 索引（`notes` 首页 + `note_pages` 后续页），中文子串可直接命中；FTS 不可用时自动回落 LIKE。启动时一次性回填并做行数对账，触发器同步后续写入/更新/删除。
+- 资料搜索改为块级 FTS5 索引，`/api/references/search` 不再每次请求 `JSON.parse` 全部共享资料并在内存里扫块；旧库启动时一次性回填，删除资料由触发器清理。
+
+### 工程效率
+
+- 新增 `scripts/test-parallel.cjs` 与 `npm run test:full:parallel`（默认并发 2）：静态门禁/单测后并行跑重套件；串行 `test:full` 保留为权威链路。
+- ESLint 对新模块（模型门面/凭据/检索）启用 `no-unused-vars` 与 `no-useless-assignment` 为 error，旧模块按批迁移。
+
 ### 凭据加密
 
 - `model_configs.config` 中的 `key` / `tavilyKey` / `anysearchKey` / `compression.key` 改为 AES-256-GCM 加密落库；读取时透明解密，旧库启动时自动迁移。

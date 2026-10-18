@@ -74,6 +74,17 @@ export default [
     },
   },
   {
+    // 新模块从第一天起按严格规则门禁；旧模块仍有大量存量告警，按批迁移后再收紧。
+    files: [
+      'alongside-llm.js', 'alongside-secrets.js', 'alongside-search-index.js',
+      'test/llm-adapter.test.js', 'test/secrets.test.js', 'test/note-search-index.test.js', 'test/regression-background-openai.js',
+    ],
+    rules: {
+      'no-unused-vars': ['error', { args: 'after-used', argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
+      'no-useless-assignment': 'error',
+    },
+  },
+  {
     // src/ 是 ESM（esbuild 打包源）
     files: ['src/**/*.js', 'src/**/*.jsx'],
     languageOptions: { sourceType: 'module' },

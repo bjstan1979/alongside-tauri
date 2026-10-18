@@ -1,0 +1,81 @@
+'use strict';
+/* 笔记全文索引（FTS5 trigram）：把 notes 第 1 页与 note_pages 后续页统一进一张索引表，
+   搜索不再对大正文做 LIKE 全表扫描。trigram 分词支持中文子串匹配（SQLite ≥ 3.34）；
+   不可用时调用方回落到原有 LIKE 路径，启动不失败。 */
+function createNoteSearch({ db, log = () => {} }) {
+  let ready = false;
+  try {
+    db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS note_search USING fts5(user UNINDEXED,note_uid UNINDEXED,page_id UNINDEXED,title,content,tokenize='trigram');");
+    ready = true;
+  } catch (error) {
+    log('[search] FTS5 trigram 不可用，笔记搜索继续使用 LIKE：' + (error?.message || error));
+  }
+  if (!ready) return { search: () => null, ready: false };
+
+  const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name));
+  const triggers = [
+    `CREATE TRIGGER IF NOT EXISTS note_search_notes_ai AFTER INSERT ON notes BEGIN
+       DELETE FROM note_search WHERE user=NEW.user AND note_uid=NEW.note_uid;
+       INSERT INTO note_search(user,note_uid,page_id,title,content) VALUES(NEW.user,NEW.note_uid,'page-1',NEW.title,NEW.content_md);
+     END;`,
+    `CREATE TRIGGER IF NOT EXISTS note_search_notes_au AFTER UPDATE OF title,content_md ON notes BEGIN
+       DELETE FROM note_search WHERE user=OLD.user AND note_uid=OLD.note_uid AND page_id='page-1';
+       INSERT INTO note_search(user,note_uid,page_id,title,content) VALUES(NEW.user,NEW.note_uid,'page-1',NEW.title,NEW.content_md);
+     END;`,
+    `CREATE TRIGGER IF NOT EXISTS note_search_notes_ad AFTER DELETE ON notes BEGIN
+       DELETE FROM note_search WHERE user=OLD.user AND note_uid=OLD.note_uid;
+     END;`,
+  ];
+  if (tables.has('note_pages')) triggers.push(
+    `CREATE TRIGGER IF NOT EXISTS note_search_pages_ai AFTER INSERT ON note_pages BEGIN
+       DELETE FROM note_search WHERE user=NEW.user AND note_uid=NEW.note_uid AND page_id=NEW.page_id;
+       INSERT INTO note_search(user,note_uid,page_id,title,content) VALUES(NEW.user,NEW.note_uid,NEW.page_id,NEW.title,NEW.content_md);
+     END;`,
+    `CREATE TRIGGER IF NOT EXISTS note_search_pages_au AFTER UPDATE OF title,content_md ON note_pages BEGIN
+       DELETE FROM note_search WHERE user=OLD.user AND note_uid=OLD.note_uid AND page_id=OLD.page_id;
+       INSERT INTO note_search(user,note_uid,page_id,title,content) VALUES(NEW.user,NEW.note_uid,NEW.page_id,NEW.title,NEW.content_md);
+     END;`,
+    `CREATE TRIGGER IF NOT EXISTS note_search_pages_ad AFTER DELETE ON note_pages BEGIN
+       DELETE FROM note_search WHERE user=OLD.user AND note_uid=OLD.note_uid AND page_id=OLD.page_id;
+     END;`,
+  );
+  for (const sql of triggers) {
+    try { db.exec(sql); }
+    catch (error) { log('[search] 索引触发器创建失败：' + (error?.message || error)); }
+  }
+
+  /* 一次性回填 + 启动对账：触发器只覆盖后续写入；旧库、异常退出或手工改库造成的
+     行数漂移在这里修复。只比对行数，不解析正文。 */
+  try {
+    const rows = () => db.prepare('SELECT count(*) n FROM note_search').get().n;
+    const expected = () => (db.prepare('SELECT count(*) n FROM notes').get().n) + (tables.has('note_pages') ? db.prepare('SELECT count(*) n FROM note_pages').get().n : 0);
+    const marker = db.prepare("SELECT value FROM state WHERE key='note_search_v1'").get();
+    if (!marker || rows() !== expected()) {
+      const started = Date.now();
+      db.exec('DELETE FROM note_search;');
+      db.exec("INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,'page-1',title,content_md FROM notes;");
+      if (tables.has('note_pages')) db.exec('INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,page_id,title,content_md FROM note_pages;');
+      db.prepare("INSERT OR REPLACE INTO state(key,value) VALUES('note_search_v1','1')").run();
+      log('[search] 笔记索引回填完成：' + rows() + ' 行，' + (Date.now() - started) + 'ms');
+    }
+  } catch (error) {
+    log('[search] 笔记索引回填失败（搜索会回落 LIKE）：' + (error?.message || error));
+  }
+
+  function search(user, query, limit = 20) {
+    const term = String(query || '').trim();
+    if (!term || term.length < 3) return null;   /* trigram 至少 3 个字符 */
+    try {
+      return db.prepare(
+        "SELECT note_uid,page_id,title,CASE WHEN instr(lower(content),lower(?))>0 THEN substr(content,max(1,instr(lower(content),lower(?))-100),400) ELSE title END AS snippet FROM note_search WHERE note_search MATCH ? AND user=? ORDER BY rank LIMIT ?",
+      ).all(term, term, '"' + term.replace(/"/g, '""') + '"', user, limit);
+    } catch (error) {
+      log('[search] FTS 查询失败，回落 LIKE：' + (error?.message || error));
+      return null;
+    }
+  }
+
+  return { search, ready: true };
+}
+
+module.exports = { createNoteSearch };

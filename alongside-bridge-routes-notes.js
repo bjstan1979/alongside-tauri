@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets }){
+module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets, noteSearch }){
 // Explicit authenticated UI requests only; deliberately not registered as a
 // model tool and never folded into the existing companion-memory ledger.
 const CARE_UID=/^care-[a-f0-9]{32}$/;
@@ -497,10 +497,21 @@ route("GET", "/api/notes", async ({ u, res, USER }) => {
   const limit = clampLimit(u.searchParams.get("limit"), 50, 200);
   let rows;
   if(q){
-    const like = literalLike(q);
-    rows = db.prepare(
-      "SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM note_pages p WHERE p.user=notes.user AND p.note_uid=notes.note_uid AND p.content_md LIKE ? ESCAPE '\\')) ORDER BY updated_at DESC LIMIT ?"
-    ).all(USER, like, like, like, limit);
+    const fts = noteSearch ? noteSearch.search(USER, q, limit) : null;
+    if(fts){
+      /* FTS5 trigram：命中任意页都不再全表 LIKE 扫描；同一篇只返回一条。 */
+      const uids = [...new Set(fts.map(hit => hit.note_uid))];
+      const found = uids.length ? db.prepare(`SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND note_uid IN (${uids.map(()=>'?').join(',')})`).all(USER, ...uids) : [];
+      const byUid = new Map(found.map(row => [row.note_uid, row]));
+      const snippets = new Map();
+      for(const hit of fts) if(!snippets.has(hit.note_uid)) snippets.set(hit.note_uid, hit.snippet);
+      rows = uids.map(uid => { const row = byUid.get(uid); return row ? {...row, excerpt: snippets.get(uid) || row.excerpt} : null; }).filter(Boolean);
+    } else {
+      const like = literalLike(q);
+      rows = db.prepare(
+        "SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM note_pages p WHERE p.user=notes.user AND p.note_uid=notes.note_uid AND p.content_md LIKE ? ESCAPE '\\')) ORDER BY updated_at DESC LIMIT ?"
+      ).all(USER, like, like, like, limit);
+    }
   } else {
     rows = db.prepare(
       "SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,300) as excerpt, created_at, updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?"
@@ -771,9 +782,27 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   const { q, note_uid } = JSON.parse(await readBody(req, 256 * 1024) || "{}");
   if(!q) return json(res, 400, { error: "q required" });
   const like = literalLike(q);
-  const noteHits = db.prepare(
-    "SELECT 'note' as kind, id, note_uid, bookshelf_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 20"
-  ).all(USER, like, like);
+  const ftsHits = noteSearch ? noteSearch.search(USER, q, 40) : null;
+  let noteHits, pageHits;
+  if(ftsHits){
+    const metaUids = [...new Set(ftsHits.map(hit => hit.note_uid))];
+    const meta = metaUids.length ? db.prepare(`SELECT id,note_uid,bookshelf_uid,title,words,updated_at FROM notes WHERE user=? AND note_uid IN (${metaUids.map(()=>'?').join(',')})`).all(USER, ...metaUids) : [];
+    const byUid = new Map(meta.map(row => [row.note_uid, row]));
+    const withNote = hit => {
+      const n = byUid.get(hit.note_uid);
+      if(!n) return null;
+      if(hit.page_id === 'page-1') return {kind:'note',id:n.id,note_uid:n.note_uid,bookshelf_uid:n.bookshelf_uid,ref:n.title,words:n.words,snippet:hit.snippet,at:n.updated_at};
+      const p = db.prepare('SELECT words,position FROM note_pages WHERE user=? AND note_uid=? AND page_id=?').get(USER, hit.note_uid, hit.page_id);
+      return {kind:'note',id:n.id,note_uid:n.note_uid,bookshelf_uid:n.bookshelf_uid,ref:n.title,words:p?.words||0,page_id:hit.page_id,page:p?.position||0,snippet:hit.snippet,at:n.updated_at};
+    };
+    noteHits = ftsHits.filter(hit => hit.page_id === 'page-1').map(withNote).filter(Boolean);
+    pageHits = ftsHits.filter(hit => hit.page_id !== 'page-1').map(withNote).filter(Boolean);
+  } else {
+    noteHits = db.prepare(
+      "SELECT 'note' as kind, id, note_uid, bookshelf_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 20"
+    ).all(USER, like, like);
+    pageHits = db.prepare("SELECT 'note' AS kind,n.id,n.note_uid,n.bookshelf_uid,n.title AS ref,p.words,p.page_id,p.position AS page,substr(p.content_md,1,400) AS snippet,n.updated_at AS at FROM note_pages p JOIN notes n ON n.note_uid=p.note_uid AND n.user=p.user WHERE p.user=? AND (p.content_md LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT 20").all(USER,like,like);
+  }
   // Companion searches only see this notebook's conversation; an unscoped library
   // request returns documents, never all companions' private conversations.
   const scopedNote = note_uid ? db.prepare('SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?').get(USER,String(note_uid)) : null;
@@ -782,7 +811,6 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
       UNION SELECT session FROM context_scope_bindings WHERE user=? AND bookshelf_uid=?`).all(USER,scopedNote.bookshelf_uid,USER,scopedNote.bookshelf_uid).map(r=>r.session)
     : [];
   const msgHits = note_uid && shelfSessions.length ? db.prepare(`SELECT 'message' AS kind,m.id,m.role,m.turn_id,m.session AS ref,substr(m.text,1,400) AS snippet,m.created_at AS at FROM messages m WHERE m.user=? AND m.role IN ('user','assistant') AND m.text LIKE ? ESCAPE '\\' AND m.session IN (${shelfSessions.map(()=>'?').join(',')}) AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.turn_id=m.turn_id AND (e.note_uid=? OR EXISTS (SELECT 1 FROM notes scope_n WHERE scope_n.user=e.user AND scope_n.bookshelf_uid=? AND scope_n.note_uid=e.note_uid))) ORDER BY m.id DESC LIMIT 20`).all(USER,like,...shelfSessions,scopedNote.bookshelf_uid,scopedNote.bookshelf_uid) : [];
-  const pageHits=db.prepare("SELECT 'note' AS kind,n.id,n.note_uid,n.bookshelf_uid,n.title AS ref,p.words,p.page_id,p.position AS page,substr(p.content_md,1,400) AS snippet,n.updated_at AS at FROM note_pages p JOIN notes n ON n.note_uid=p.note_uid AND n.user=p.user WHERE p.user=? AND (p.content_md LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT 20").all(USER,like,like);
   /* 语义相近段落（可选层）：嵌入服务未配置或失败时安静缺席，LIKE 结果照常返回 */
   let embedHits=[];
   try{embedHits=await embed.semantic(USER,q,{limit:6});}catch(e){log('[embed] search 混入失败',e?.message);}

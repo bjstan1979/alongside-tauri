@@ -323,7 +323,7 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 
 8. 新回归进 `package.json` 的 `npm test` 链并配 `npm run test:*` 脚本；隔离实例的 FATAL/异常退出路径必须 finally 杀掉子进程，否则占死端口池、后续套件莫名失败（先 `ss -tlnp | grep 端口段` 查僵尸）。引用测试计数以 package.json 与实测为准，别引旧数字。
 9. 夹具健康检查打 `/api/session`（无令牌回 401 即在线），别依赖 `/`——夹具经常不拷静态文件。
-10. `npm test` 是 `&&` 链：某段失败后要单独补跑剩余套件再下结论；真实模型用例配额耗尽会自动 SKIP（`ALONGSIDE_STRICT_REAL=1` 恢复严格档）。
+10. `npm test` 是 `&&` 链：某段失败后要单独补跑剩余套件再下结论；真实模型用例配额耗尽会自动 SKIP（`ALONGSIDE_STRICT_REAL=1` 恢复严格档）。本地全量可用 `npm run test:full:parallel`（静态门禁/单测后按默认并发 2 跑重套件；串行 `test:full` 仍是权威链路）；并行前确认没有手工桥接进程占着端口池。
 11. **生产铁律**：未经隔离实例三轮验证的序列化/写入类改动，绝不直打运行中的 8787 实例；出事以修订账本回滚。改动桥接后 `systemctl --user restart alongside`，只改静态产物不用重启；不要手工起桥抢占 8787（会让 systemd 服务崩溃循环）。
 
 **产品与交互**

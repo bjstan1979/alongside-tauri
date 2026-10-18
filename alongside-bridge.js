@@ -218,10 +218,10 @@ const { serveStatic } = require('./alongside-bridge-static.js')({ ROOT });
 const ROUTES = new Map();   // method+' '+path → handler；查找 O(1)（旧数组 find 每请求线性扫 100+ 项）
 function route(method, pathname, handler){ ROUTES.set(method + " " + pathname, handler); }
 /* ---------- 域安装器装配与路由注册（拆分见 alongside-bridge-routes-*.js）---------- */
-const { pages, skills, protection, tasks, embed, ferment } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets });
+const { pages, skills, protection, tasks, embed, ferment, noteSearch } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets });
 const { deleteNote, countWords } = require('./alongside-bridge-notefns.js')({ db, log, getTasks: () => tasks });
 require('./alongside-bridge-routes-companion.js')({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets });
-require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets });
+require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets, noteSearch });
 
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
   .split(",").map(s => s.trim()).filter(Boolean));

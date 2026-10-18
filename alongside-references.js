@@ -64,6 +64,44 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     chapter INTEGER NOT NULL DEFAULT 0,block INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user,note_uid,reference_id));
     CREATE INDEX IF NOT EXISTS reference_owner ON reference_assets(user,id);`);
+  /* 资料正文 FTS5 索引：/search 不再逐份 JSON.parse 全部共享资料并在内存里扫块。
+     trigram 支持中文子串；不可用时保持原有扫描路径。 */
+  let refSearchReady=false;
+  try{
+    db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS reference_search USING fts5(reference_id UNINDEXED,user UNINDEXED,chapter UNINDEXED,block UNINDEXED,chapter_title UNINDEXED,title,text,tokenize='trigram');");
+    db.exec("CREATE TRIGGER IF NOT EXISTS reference_search_ad AFTER DELETE ON reference_assets BEGIN DELETE FROM reference_search WHERE reference_id=OLD.id AND user=OLD.user; END;");
+    refSearchReady=true;
+  }catch(e){ console.warn('[references] FTS5 不可用，资料搜索回落文档扫描：'+(e.message||e)); }
+  function indexReference(id,user,doc){
+    if(!refSearchReady||!doc)return;
+    try{
+      db.prepare('DELETE FROM reference_search WHERE reference_id=? AND user=?').run(id,user);
+      const insert=db.prepare('INSERT INTO reference_search(reference_id,user,chapter,block,chapter_title,title,text) VALUES(?,?,?,?,?,?,?)');
+      const title=String(doc.title||'');
+      for(let ci=0;ci<(doc.chapters||[]).length;ci++){
+        const chapter=doc.chapters[ci],chapterTitle=String(chapter?.title||'');
+        for(let bi=0;bi<(chapter?.blocks||[]).length;bi++){const text=String(chapter.blocks[bi]?.text||'');if(text)insert.run(id,user,ci,bi,chapterTitle,title,text);}
+      }
+    }catch(e){ console.warn('[references] 资料索引写入失败：'+(e.message||e)); }
+  }
+  if(refSearchReady){
+    try{
+      if(!db.prepare("SELECT 1 FROM state WHERE key='reference_search_v1'").get()){
+        const started=Date.now(),indexed=[];
+        db.exec('BEGIN');
+        try{
+          db.exec('DELETE FROM reference_search;');
+          for(const row of db.prepare('SELECT id,user,document FROM reference_assets WHERE document IS NOT NULL').all()){
+            let doc;try{doc=JSON.parse(row.document);}catch{continue;}
+            indexReference(row.id,row.user,doc);indexed.push(row.id);
+          }
+          db.exec('COMMIT');
+        }catch(e){ db.exec('ROLLBACK');throw e; }
+        db.prepare("INSERT OR REPLACE INTO state(key,value) VALUES('reference_search_v1','1')").run();
+        console.log('[references] 资料索引回填完成：'+indexed.length+' 份，'+(Date.now()-started)+'ms');
+      }
+    }catch(e){ console.warn('[references] 资料索引回填失败（搜索会回落扫描）：'+(e.message||e)); }
+  }
   const columns=db.prepare('PRAGMA table_info(reference_assets)').all().map(c=>c.name);
   if(!columns.includes('origin_task_run'))db.exec('ALTER TABLE reference_assets ADD COLUMN origin_task_run TEXT');
   if(!columns.includes('retained'))db.exec('ALTER TABLE reference_assets ADD COLUMN retained INTEGER NOT NULL DEFAULT 0');
@@ -137,7 +175,9 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     const id='ref-'+crypto.randomUUID();
     db.exec('BEGIN');
     try{
+      const parsedDocument=document?JSON.parse(document):null;
       db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,source_url) VALUES(?,?,?,?,?,?,?,?,?)').run(id,USER,b.name,b.kind,mime,bytes.length,bytes,document,sourceUrl);
+      indexReference(id,USER,parsedDocument);
       db.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id) VALUES(?,?,?,?)').run(USER,b.note_uid,shelf,id);db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
     return {reference:metadata(getAsset(USER,id))};
@@ -226,6 +266,27 @@ function installReferences({db,route,readBody,json,semanticReferences=null}){
     const uid=u.searchParams.get('note_uid');scope(USER,uid);
     const query=(u.searchParams.get('query')||'').trim();if(!query||query.length>200)fail('请输入 1 至 200 字的搜索词。');
     const shelf=scope(USER,uid);
+    /* FTS 优先：只索引/查询块级文本，不逐份反序列化整个文档。 */
+    if(refSearchReady&&query.length>=3){
+      try{
+        const rows=db.prepare(`SELECT reference_search.reference_id AS reference_id,reference_search.chapter AS chapter,reference_search.block AS block,
+            reference_search.chapter_title AS chapter_title,reference_search.title AS title,
+            CASE WHEN instr(lower(reference_search.text),lower(?))>0 THEN substr(reference_search.text,max(1,instr(lower(reference_search.text),lower(?))-100),400) ELSE reference_search.text END AS text
+          FROM reference_search
+          WHERE reference_search MATCH ? AND reference_search.user=?
+            AND EXISTS(SELECT 1 FROM note_references n WHERE n.user=reference_search.user AND n.reference_id=reference_search.reference_id AND n.bookshelf_uid=? AND n.shared=1)
+          ORDER BY rank LIMIT 20`).all(query,query,'"'+query.replace(/"/g,'""')+'"',USER,shelf);
+        const matches=rows.map(row=>({id:row.reference_id,reference_id:row.reference_id,title:row.title,chapter:row.chapter,chapterTitle:row.chapter_title,block:row.block,text:row.text}));
+        if(matches.length)return {matches,truncated:false};
+        if(semanticReferences){
+          try{
+            const semantic=await semanticReferences(USER,query,{bookshelfUid:shelf,limit:8});
+            if(semantic.length)return {matches:semantic.map(m=>({...m,reference_id:m.reference_id||m.id})),truncated:false,semantic:true};
+          }catch(e){/* 语义失败回空——字面路径已 0 命中，不再额外报错 */}
+        }
+        return {matches:[],truncated:false};
+      }catch(e){ console.warn('[references] FTS 查询失败，回落扫描：'+(e.message||e)); }
+    }
     const rows=db.prepare('SELECT a.id,a.name,a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=1 AND a.document IS NOT NULL').iterate(USER,shelf),matches=[];
     for(const row of rows){const doc=JSON.parse(row.document);for(let ci=0;ci<doc.chapters.length;ci++){const c=doc.chapters[ci];for(let bi=0;bi<c.blocks.length;bi++){
       const at=c.blocks[bi].text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());

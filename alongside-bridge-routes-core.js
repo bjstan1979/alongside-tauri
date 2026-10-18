@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { createPages } = require('./alongside-pages.js');
+const { createNoteSearch } = require('./alongside-search-index.js');
 const { installReferences } = require('./alongside-references.js');
 const { installTasks } = require('./alongside-tasks.js');
 const { installFerment } = require('./alongside-ferment.js');
@@ -20,6 +21,8 @@ const { createLLM } = require('./alongside-llm.js');
 
 module.exports = function installRoutesCore({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets }){
 const pages=createPages(db);
+/* FTS5 trigram：notes 首页 + note_pages 后续页统一索引；不可用时各搜索端点自动回落 LIKE。 */
+const noteSearch=createNoteSearch({db,log});
 /* 后台任务/发酵与聊天共用「用户当前配置的模型」，不再硬绑 Google OAuth。 */
 const llm=createLLM({db,antigravity,secrets});
 require('./alongside-proposals.js').installProposals({db,route,readBody,json,pages});
@@ -294,5 +297,5 @@ const ferment=installFerment({db,route,readBody,json,generate:(...args)=>llm.gen
 /* ---------- 随手记收件箱：跨笔记快捕，稍后整理 ----------
    捕捉入口越轻越好：只存原文、不解析、不打扰；整理交给用户或陪伴者。
    与笔记/书架无关，按用户隔离；移动端/浏览器扩展/面板共用同一端点。 */
-  return { pages, skills, protection, tasks, embed, ferment, llm };
+  return { pages, skills, protection, tasks, embed, ferment, llm, noteSearch };
 };
