@@ -13,6 +13,7 @@ import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
 import { logExchange, newId } from './sessions.js';
 import { state } from './state.js';
+import { beginExchange, endExchange } from './actions.js';
 import {flushMessages} from './message-outbox.js';
 import { addSourceButtons, hasPendingReferences, prepareReferenceSend, mergeSources } from './references.js';
 import { handleToolCalls } from './tool-runner.js';
@@ -155,8 +156,7 @@ async function send(options = {}){
   fitPlaceholderHeight();
   // Only an explicit discussion action can attach a passage to this message.
   if(state.selection===q)hideRef(true);   // 消费本次引用，不改等待期间新选的引用。
-  state.activeTurn = newId("turn");
-  state.activeRequest = newId("req");
+  beginExchange(newId("turn"), newId("req"));
   const sources=mergeSources(references.sources,sourceQuote?[sourceQuote]:[]);
   const meta={kind:'request',readOnly:!!options.readOnly,attachments:references.attachments,sources,
     ...(sourceQuote?.ferment_id?{ferment_id:sourceQuote.ferment_id,reference_kind:'ferment'}:{})};
@@ -169,7 +169,7 @@ async function send(options = {}){
     if(isGenerationStopped(err)) showGenerationStopped();
     else addAIMsg({body:friendlyError(err)});
   }
-  finally{ finishGenerating(); state.activeTurn = null; state.activeRequest = null; }
+  finally{ finishGenerating(); endExchange(); }
 }
 
 /* artWrap/escT/inlineMD/mdToNoteHTML/mdToNoteHTMLSafe 已抽至 src/bn/md-import.js（单一来源），

@@ -17,6 +17,7 @@ import {acquireTaskForeground} from './task-session.js';
 import {TOOL_RUN_LIMITS,toolBudgetReason} from './tool-budget.js';
 import { mergeSources } from './references.js';
 import { TOOL_REGISTRY } from './tools.js';
+import { validateToolResult } from '../../alongside-contracts.js';
 import { undoWorkspaceChange } from './workspace.js';
 
 /* Compatibility with older bridges; structured Tavily results retain all returned sources. */
@@ -77,6 +78,8 @@ async function executeToolCall(tc, options = {}){
     const entry = TOOL_REGISTRY[name];
     if(!entry) return { ok:false, tool:name, error:"不支持这个工具" };
     const result = await entry.run(args);
+    const contract = validateToolResult(name, result);
+    if(!contract.ok) return { ok:false, tool:name, error:'工具返回契约无效：' + contract.error };
     /* 审阅模式下正文、标题及媒体均延迟到用户明确应用时入账。 */
     if(DOC_TOOLS.has(name) && result && result.ok !== false && !(PROPOSAL_TOOLS.has(name) && proposalModeOn())){
       await writeRevision({

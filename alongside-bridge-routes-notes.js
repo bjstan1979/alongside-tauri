@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { rrfMerge } = require('./alongside-search-index.js');
 module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets, noteSearch }){
 // Explicit authenticated UI requests only; deliberately not registered as a
 // model tool and never folded into the existing companion-memory ledger.
@@ -814,7 +815,8 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   /* 语义相近段落（可选层）：嵌入服务未配置或失败时安静缺席，LIKE 结果照常返回 */
   let embedHits=[];
   try{embedHits=await embed.semantic(USER,q,{limit:6});}catch(e){log('[embed] search 混入失败',e?.message);}
-  return json(res, 200, { notes: [...noteHits,...pageHits].slice(0,40), messages: msgHits, semantic: embedHits });
+  const hybrid=rrfMerge([...noteHits,...pageHits],embedHits,{limit:40});
+  return json(res, 200, { notes: [...noteHits,...pageHits].slice(0,40), messages: msgHits, semantic: embedHits, hybrid });
 });
 
 /* ---- 用户管理（仅 owner）---- */

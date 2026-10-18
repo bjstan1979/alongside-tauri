@@ -27,8 +27,8 @@ module.exports = {
       name: "foundation-is-leaf",
       comment: "底座模块（state/dom/errors/bridge）零宿主依赖",
       severity: "error",
-      from: { path: "src/host/(state|dom|errors|bridge)\\.js$" },
-      to: { path: "src/host/", pathNot: "src/host/(state|dom|errors|bridge)\\.js$" },
+      from: { path: "src/host/(state|store|dom|errors|bridge)\\.js$" },
+      to: { path: "src/host/", pathNot: "src/host/(state|store|dom|errors|bridge)\\.js$" },
     },
     {
       name: "logging-only-foundation",
@@ -56,7 +56,7 @@ module.exports = {
       comment: "根级 alongside-*.js 仅白名单内的 UMD 双端共享契约可被 src 引用",
       severity: "error",
       from: { path: "^src/" },
-      to: { path: "^alongside-[^/]*\\.js$", pathNot: "^alongside-(core|web|context|task-tools|history|page-links)\\.js$" },
+      to: { path: "^alongside-[^/]*\\.js$", pathNot: "^alongside-(core|web|context|task-tools|history|page-links|contracts)\\.js$" },
     },
   ],
   options: {

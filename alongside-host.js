@@ -1712,6 +1712,79 @@
     }
   });
 
+  // src/host/store.js
+  function createStore(initial = {}) {
+    const listeners = /* @__PURE__ */ new Set();
+    const pending8 = /* @__PURE__ */ new Set();
+    let scheduled = false;
+    const flush = () => {
+      scheduled = false;
+      if (!pending8.size) return;
+      const changed = [...pending8];
+      pending8.clear();
+      for (const listener of [...listeners]) {
+        try {
+          listener(store2.state, changed);
+        } catch (error2) {
+          queueMicrotask(() => {
+            throw error2;
+          });
+        }
+      }
+    };
+    const enqueue2 = (key) => {
+      pending8.add(key);
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(flush);
+    };
+    const state3 = new Proxy(initial, {
+      set(target, key, value) {
+        if (Object.hasOwn(target, key) && Object.is(target[key], value)) return true;
+        target[key] = value;
+        enqueue2(key);
+        return true;
+      },
+      deleteProperty(target, key) {
+        if (!Object.hasOwn(target, key)) return true;
+        delete target[key];
+        enqueue2(key);
+        return true;
+      }
+    });
+    const store2 = {
+      state: state3,
+      subscribe(listener, { keys = null, immediate = false } = {}) {
+        if (typeof listener !== "function") throw new TypeError("subscribe \u9700\u8981\u51FD\u6570");
+        const wanted = keys ? new Set(Array.isArray(keys) ? keys : [keys]) : null;
+        const wrapped = (next, changed) => {
+          const hits2 = wanted ? changed.filter((key) => wanted.has(key)) : changed;
+          if (wanted && !hits2.length) return;
+          listener(next, hits2);
+        };
+        listeners.add(wrapped);
+        if (immediate) listener(state3, []);
+        return () => listeners.delete(wrapped);
+      },
+      update(patch) {
+        if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new TypeError("update \u9700\u8981\u5BF9\u8C61");
+        for (const [key, value] of Object.entries(patch)) state3[key] = value;
+        return state3;
+      },
+      snapshot() {
+        return { ...state3 };
+      },
+      listenerCount() {
+        return listeners.size;
+      }
+    };
+    return store2;
+  }
+  var init_store = __esm({
+    "src/host/store.js"() {
+    }
+  });
+
   // src/host/state.js
   function readCurrentNoteEnvelope() {
     try {
@@ -1745,12 +1818,13 @@
     else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
     return "n-" + stamp + "-" + [...bytes].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
-  var CURRENT_NOTE_KEY, initialEnvelope, state, workspaceScope;
+  var CURRENT_NOTE_KEY, initialEnvelope, store, state, subscribeState, updateState, snapshotState, workspaceScope;
   var init_state = __esm({
     "src/host/state.js"() {
+      init_store();
       CURRENT_NOTE_KEY = "alongside.current_note.v2";
       initialEnvelope = readCurrentNoteEnvelope();
-      state = {
+      store = createStore({
         lastAI: 0,
         collapsed: false,
         generating: false,
@@ -1802,7 +1876,11 @@
         workspaceRevision: 0,
         workspaceGeneration: 0,
         switchingWorkspace: false
-      };
+      });
+      state = store.state;
+      subscribeState = store.subscribe;
+      updateState = store.update;
+      snapshotState = store.snapshot;
       workspaceScope = AlongsideCore.createWorkspaceScope(() => state);
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get CURRENT_NOTE_KEY() {
@@ -20536,8 +20614,10 @@
         });
       }
       if (data.notes && data.notes.length) {
-        parts.push("\u627E\u5230 " + data.notes.length + " \u7BC7\u76F8\u5173\u7B14\u8BB0\uFF1A");
-        data.notes.slice(0, 5).forEach((n) => {
+        const rank = new Map((data.hybrid || []).map((h, i) => [(h.note_uid || "") + "|" + (h.page_id || "page-1"), i]));
+        const notes = [...data.notes].sort((a, b) => (rank.get((a.note_uid || "") + "|" + (a.page_id || "page-1")) ?? 1e9) - (rank.get((b.note_uid || "") + "|" + (b.page_id || "page-1")) ?? 1e9));
+        parts.push("\u627E\u5230 " + notes.length + " \u7BC7\u76F8\u5173\u7B14\u8BB0\uFF1A");
+        notes.slice(0, 5).forEach((n) => {
           parts.push("[note_uid=" + n.note_uid + "]\u300A" + n.ref + "\u300B\uFF08" + (n.words || 0) + " \u5B57\uFF0C" + (n.at || n.updated_at || "") + "\uFF09\uFF1A" + (n.snippet || "").replace(/\n/g, " ").slice(0, 80));
         });
       }
@@ -20715,6 +20795,38 @@
     }
   });
 
+  // src/host/actions.js
+  function setPageIdentity(note) {
+    updateState({
+      pageId: note.page_id || "page-1",
+      pageList: note.pages || [{ page_id: "page-1", position: 1, title: note.title }],
+      bookTitle: note.note_title || note.title || "",
+      bookshelfUid: note.bookshelf_uid || "",
+      noteIcon: note.icon || "notebook",
+      bookshelfTitle: note.bookshelf_title || note.bookshelf_uid || ""
+    });
+  }
+  function beginPageTransition() {
+    updateState({ turningPage: true });
+  }
+  function lockPageTransition() {
+    updateState({ pageTransitionLocked: true });
+  }
+  function endPageTransition() {
+    updateState({ turningPage: false, pageTransitionLocked: false });
+  }
+  function beginExchange(turnId, requestId) {
+    updateState({ activeTurn: turnId, activeRequest: requestId });
+  }
+  function endExchange() {
+    updateState({ activeTurn: null, activeRequest: null });
+  }
+  var init_actions = __esm({
+    "src/host/actions.js"() {
+      init_state();
+    }
+  });
+
   // src/host/proposal-store.js
   function proposalOwner() {
     const token2 = bridgeToken();
@@ -20846,7 +20958,7 @@
     if (action2 === "open" && pageId === state.pageId) return { ok: true, page_id: state.pageId, pages: state.pageList, session: state.session, summary: "\u5DF2\u5728\u76EE\u6807\u9875\uFF0C\u4FDD\u7559\u5F53\u524D\u672A\u4FDD\u5B58\u5185\u5BB9\uFF1B\u8BF7read_workspace\u540E\u7F16\u8F91\u3002" };
     if (!bridgeAvailable()) throw new Error("\u5206\u9875\u9700\u8981\u8FDE\u63A5\u6865\u63A5\u670D\u52A1\uFF1B\u5F53\u524D\u9875\u4ECD\u53EF\u7EE7\u7EED\u5199\u3002");
     const scope2 = workspaceScope.capture({ revision: true });
-    state.turningPage = true;
+    beginPageTransition();
     renderPageNav();
     clearTimeout(dbSaveTimer);
     try {
@@ -20857,7 +20969,7 @@
       const saved = await toolSaveNote(null, true);
       if (!/^已(保存|更新|暂存)/.test(saved)) throw new Error(saved);
       if (!scope2.current()) throw new Error("\u4FDD\u5B58\u671F\u95F4\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u7FFB\u9875\u3002");
-      state.pageTransitionLocked = true;
+      lockPageTransition();
       $("#pmHost").inert = true;
       const { note } = await request3(null, { note_uid: state.noteUid, expected_version: state.noteVersion, action: action2, page_id: pageId });
       if (!scope2.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u7FFB\u9875\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
@@ -20883,9 +20995,8 @@
       window.scrollTo(0, 0);
       return { ok: true, page_id: state.pageId, page: note.position, pages: note.pages, session: state.session, summary: "\u5DF2\u6253\u5F00\u7B2C " + note.position + " \u9875\uFF1B\u539F\u7B14\u8BB0\u548C\u5BF9\u8BDD\u4F1A\u8BDD\u4FDD\u6301\u4E0D\u53D8\uFF0C\u8BF7\u91CD\u65B0 read_workspace \u540E\u7F16\u8F91\u3002" };
     } finally {
-      state.pageTransitionLocked = false;
+      endPageTransition();
       $("#pmHost").inert = false;
-      state.turningPage = false;
       renderPageNav();
     }
   }
@@ -20958,12 +21069,12 @@
     }
     const scope2 = workspaceScope.capture({ revision: true });
     const wasCurrent = pageId === state.pageId;
-    state.turningPage = true;
+    beginPageTransition();
     renderPageNav();
     clearTimeout(dbSaveTimer);
     try {
       await structSave(scope2);
-      state.pageTransitionLocked = true;
+      lockPageTransition();
       $("#pmHost").inert = true;
       renderPageNav();
       const { note, removed } = await request3(null, { note_uid: state.noteUid, expected_version: state.noteVersion, page_id: pageId, origin, ...state.activeTurn && origin === "agent" ? { turn_id: state.activeTurn } : {} }, "delete");
@@ -20985,9 +21096,8 @@
         summary: "\u5DF2\u5220\u9664\u7B2C " + removed.position + " \u9875\u300C" + removed.title + "\u300D\uFF08\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u8FFD\u6EAF\uFF09\uFF1B\u5F53\u524D\u5728\u7B2C " + note.position + " \u9875\uFF0C\u8BF7 read_workspace \u83B7\u53D6\u6700\u65B0\u6B63\u6587\u4E0E\u76EE\u5F55\u3002"
       };
     } finally {
-      state.pageTransitionLocked = false;
+      endPageTransition();
       $("#pmHost").inert = false;
-      state.turningPage = false;
       renderPageNav();
     }
   }
@@ -21024,12 +21134,12 @@
       throw new Error("\u5BA1\u6838\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9875\u9762\u540E\u518D\u64CD\u4F5C\u3002");
     const scope2 = workspaceScope.capture({ revision: true });
     const wasCurrent = ids.includes(state.pageId);
-    state.turningPage = true;
+    beginPageTransition();
     renderPageNav();
     clearTimeout(dbSaveTimer);
     try {
       await structSave(scope2);
-      state.pageTransitionLocked = true;
+      lockPageTransition();
       $("#pmHost").inert = true;
       renderPageNav();
       const { note, target, moved: moved2 } = await request3(null, {
@@ -21062,9 +21172,8 @@
         summary: "\u5DF2\u628A " + moved2.length + " \u9875\u8F6C\u79FB\u5230\u540C\u4E66\u67B6\u300A" + target.title + "\u300B\uFF08note_uid=" + target.note_uid + "\uFF09\uFF1A" + targetPages + "\u3002\u6E90\u7B14\u8BB0\u73B0\u5728\u7B2C " + note.position + " \u9875\uFF1B\u4E66\u67B6\u76EE\u5F55\u5DF2\u66F4\u65B0\u3002\u5982\u9700\u7F16\u8F91\u76EE\u6807\u7B14\u8BB0\uFF0C\u5148 load_note \u8FD9\u4E2A note_uid\uFF0C\u518D read_page/read_workspace\u3002"
       };
     } finally {
-      state.pageTransitionLocked = false;
+      endPageTransition();
       $("#pmHost").inert = false;
-      state.turningPage = false;
       renderPageNav();
     }
   }
@@ -21122,6 +21231,7 @@
       init_bridge();
       init_dom();
       init_state();
+      init_actions();
       init_proposals();
       init_proposal_store();
       init_revisions();
@@ -23685,6 +23795,92 @@ ${md2}
     }
   });
 
+  // alongside-contracts.js
+  var require_alongside_contracts = __commonJS({
+    "alongside-contracts.js"(exports, module) {
+      "use strict";
+      var ERROR_CODES = Object.freeze({
+        bad_request: 400,
+        unauthorized: 401,
+        forbidden: 403,
+        not_found: 404,
+        method_not_allowed: 405,
+        conflict: 409,
+        payload_too_large: 413,
+        timeout: 408,
+        rate_limited: 429,
+        internal_error: 500,
+        unavailable: 503
+      });
+      function codeForStatus(status2) {
+        const n = Number(status2) || 500;
+        for (const [code3, value] of Object.entries(ERROR_CODES)) if (value === n) return code3;
+        if (n >= 500) return "internal_error";
+        if (n >= 400) return "bad_request";
+        return "internal_error";
+      }
+      function apiError(status2, message, code3) {
+        return { error: String(message || "\u8BF7\u6C42\u672A\u5B8C\u6210"), code: code3 || codeForStatus(status2) };
+      }
+      function normalizeError(err, fallbackStatus = 500) {
+        const status2 = Number(err?.status) || fallbackStatus;
+        const body2 = apiError(status2, err?.message || err || "\u8BF7\u6C42\u672A\u5B8C\u6210", err?.code);
+        if (err?.version !== void 0) {
+          body2.id = err.id;
+          body2.note_uid = err.note_uid;
+          body2.version = err.version;
+        }
+        return { status: status2, body: body2 };
+      }
+      function validateToolResult2(name50, result) {
+        if (!result || typeof result !== "object" || Array.isArray(result)) {
+          return { ok: false, error: `${name50}: \u5DE5\u5177\u5FC5\u987B\u8FD4\u56DE\u5BF9\u8C61` };
+        }
+        if (typeof result.ok !== "boolean") {
+          return { ok: false, error: `${name50}: \u7F3A\u5C11\u5E03\u5C14 ok` };
+        }
+        if (!result.ok) {
+          const reason = result.error ?? result.text ?? result.summary;
+          if (typeof reason !== "string" || !reason.trim()) return { ok: false, error: `${name50}: \u5931\u8D25\u7ED3\u679C\u7F3A\u5C11 error/text` };
+        }
+        return { ok: true, value: result };
+      }
+      var TOOL_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
+      function validateToolRegistry2(registry) {
+        const errors2 = [];
+        if (!registry || typeof registry !== "object" || Array.isArray(registry)) return ["registry \u5FC5\u987B\u662F\u5BF9\u8C61"];
+        for (const [name50, entry] of Object.entries(registry)) {
+          if (!TOOL_NAME.test(name50)) errors2.push(`${name50}: \u540D\u79F0\u4E0D\u5408\u6CD5`);
+          if (!entry || typeof entry !== "object") {
+            errors2.push(`${name50}: \u7F3A\u5C11\u6CE8\u518C\u9879`);
+            continue;
+          }
+          if (typeof entry.run !== "function") errors2.push(`${name50}: run \u5FC5\u987B\u662F\u51FD\u6570`);
+          const schema = entry.schema;
+          if (!schema || typeof schema !== "object" || Array.isArray(schema)) {
+            errors2.push(`${name50}: \u7F3A\u5C11 schema`);
+            continue;
+          }
+          if (typeof schema.description !== "string" || !schema.description.trim()) errors2.push(`${name50}: \u7F3A\u5C11 description`);
+          const p = schema.parameters;
+          if (!p || typeof p !== "object" || Array.isArray(p)) {
+            errors2.push(`${name50}: parameters \u5FC5\u987B\u662F\u5BF9\u8C61`);
+            continue;
+          }
+          if (p.type !== "object") errors2.push(`${name50}: parameters.type \u5FC5\u987B\u662F object`);
+          if (!p.properties || typeof p.properties !== "object" || Array.isArray(p.properties)) errors2.push(`${name50}: parameters.properties \u5FC5\u987B\u662F\u5BF9\u8C61`);
+          if (p.required !== void 0 && (!Array.isArray(p.required) || p.required.some((k) => typeof k !== "string"))) errors2.push(`${name50}: required \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u6570\u7EC4`);
+          if (Array.isArray(p.required) && p.properties && typeof p.properties === "object") {
+            for (const key of p.required) if (!Object.hasOwn(p.properties, key)) errors2.push(`${name50}: required \u5F15\u7528\u4E86\u672A\u58F0\u660E\u5C5E\u6027 ${key}`);
+          }
+          if (p.additionalProperties !== void 0 && typeof p.additionalProperties !== "boolean") errors2.push(`${name50}: additionalProperties \u5FC5\u987B\u662F\u5E03\u5C14\u503C`);
+        }
+        return errors2;
+      }
+      module.exports = { ERROR_CODES, codeForStatus, apiError, normalizeError, validateToolResult: validateToolResult2, validateToolRegistry: validateToolRegistry2 };
+    }
+  });
+
   // alongside-task-tools.js
   var require_alongside_task_tools = __commonJS({
     "alongside-task-tools.js"(exports, module) {
@@ -23707,7 +23903,7 @@ ${md2}
       restoreProposalGuard();
     }
   }
-  var import_alongside_history3, import_alongside_web, import_alongside_task_tools, agentReadIdentity, TOOL_REGISTRY, TOOLS;
+  var import_alongside_history3, import_alongside_contracts, import_alongside_web, import_alongside_task_tools, agentReadIdentity, TOOL_REGISTRY, TOOLS, TOOL_CONTRACT_ERRORS;
   var init_tools = __esm({
     "src/host/tools.js"() {
       init_editor_adapter();
@@ -23728,6 +23924,7 @@ ${md2}
       init_bookshelf();
       init_note_pages();
       init_tool_runner();
+      import_alongside_contracts = __toESM(require_alongside_contracts());
       import_alongside_web = __toESM(require_alongside_web());
       import_alongside_task_tools = __toESM(require_alongside_task_tools());
       init_task_session();
@@ -24456,9 +24653,14 @@ ${d.content || ""}` };
         type: "function",
         function: Object.assign({ name: name50 }, t2.schema)
       }));
+      TOOL_CONTRACT_ERRORS = (0, import_alongside_contracts.validateToolRegistry)(TOOL_REGISTRY);
+      if (TOOL_CONTRACT_ERRORS.length) console.error("[tools] \u5DE5\u5177\u5951\u7EA6\u65E0\u6548\uFF1A" + TOOL_CONTRACT_ERRORS.join("\uFF1B"));
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get TOOL_REGISTRY() {
           return TOOL_REGISTRY;
+        },
+        get TOOL_CONTRACT_ERRORS() {
+          return TOOL_CONTRACT_ERRORS;
         }
       });
     }
@@ -24511,6 +24713,8 @@ ${d.content || ""}` };
       const entry = TOOL_REGISTRY[name50];
       if (!entry) return { ok: false, tool: name50, error: "\u4E0D\u652F\u6301\u8FD9\u4E2A\u5DE5\u5177" };
       const result = await entry.run(args);
+      const contract = (0, import_alongside_contracts2.validateToolResult)(name50, result);
+      if (!contract.ok) return { ok: false, tool: name50, error: "\u5DE5\u5177\u8FD4\u56DE\u5951\u7EA6\u65E0\u6548\uFF1A" + contract.error };
       if (DOC_TOOLS.has(name50) && result && result.ok !== false && !(PROPOSAL_TOOLS.has(name50) && proposalModeOn())) {
         await writeRevision({
           origin: "agent",
@@ -24774,7 +24978,7 @@ ${d.content || ""}` };
     await finalMessage._sourcePromise;
     await settleToolCallsStatus(ctx, "complete");
   }
-  var DOC_TOOLS, PROPOSAL_TOOLS, DISCUSSION_TOOLS;
+  var import_alongside_contracts2, DOC_TOOLS, PROPOSAL_TOOLS, DISCUSSION_TOOLS;
   var init_tool_runner = __esm({
     "src/host/tool-runner.js"() {
       init_bridge();
@@ -24795,6 +24999,7 @@ ${d.content || ""}` };
       init_tool_budget();
       init_references();
       init_tools();
+      import_alongside_contracts2 = __toESM(require_alongside_contracts());
       init_workspace();
       DOC_TOOLS = /* @__PURE__ */ new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
       PROPOSAL_TOOLS = /* @__PURE__ */ new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
@@ -25426,8 +25631,7 @@ ${d.content || ""}` };
     }
     fitPlaceholderHeight();
     if (state.selection === q) hideRef(true);
-    state.activeTurn = newId("turn");
-    state.activeRequest = newId("req");
+    beginExchange(newId("turn"), newId("req"));
     const sources = mergeSources(references.sources, sourceQuote ? [sourceQuote] : []);
     const meta = {
       kind: "request",
@@ -25445,8 +25649,7 @@ ${d.content || ""}` };
       else addAIMsg({ body: friendlyError(err) });
     } finally {
       finishGenerating();
-      state.activeTurn = null;
-      state.activeRequest = null;
+      endExchange();
     }
   }
   function noModelNotice(full) {
@@ -25520,6 +25723,7 @@ ${d.content || ""}` };
       init_selection();
       init_sessions();
       init_state();
+      init_actions();
       init_message_outbox();
       init_references();
       init_tool_runner();
@@ -27435,12 +27639,7 @@ ${d.content || ""}` };
     return workspaceEditor.currentPageTitle(NOTE_NAME_DEFAULT);
   }
   function acceptPageIdentity(note) {
-    state.pageId = note.page_id || "page-1";
-    state.pageList = note.pages || [{ page_id: "page-1", position: 1, title: note.title }];
-    state.bookTitle = note.note_title || note.title || "";
-    state.bookshelfUid = note.bookshelf_uid || "";
-    state.noteIcon = note.icon || "notebook";
-    state.bookshelfTitle = note.bookshelf_title || note.bookshelf_uid || "";
+    setPageIdentity(note);
     document.dispatchEvent(new Event("alongside:page"));
   }
   function renderSaveStatus() {
@@ -27763,7 +27962,7 @@ ${d.content || ""}` };
       showToast(msg);
       dlogErr("save_guard", msg + " html\u5F00\u5934=" + saveHtml.slice(0, 200));
       setSavePhase("error", msg);
-      return Promise.resolve(msg);
+      return Promise.resolve({ ok: false, summary: msg });
     }
     const snapshot3 = {
       noteUid: state.noteUid,
@@ -27850,6 +28049,7 @@ ${d.content || ""}` };
       init_selection();
       init_sessions();
       init_state();
+      init_actions();
       editorSeed = "";
       editorDocumentSeed = null;
       editor = { get innerHTML() {
@@ -29423,15 +29623,15 @@ ${d.content || ""}` };
     }
   }
   function loadCollapsedHeadings(defaultIds = []) {
-    const store = collapsedHeadingStore();
-    const raw = store[String(state.pageId || "page-1")];
+    const store2 = collapsedHeadingStore();
+    const raw = store2[String(state.pageId || "page-1")];
     return Array.isArray(raw) ? new Set(raw) : new Set(defaultIds);
   }
   function saveCollapsedHeadings(ids) {
     try {
-      const store = collapsedHeadingStore();
-      store[String(state.pageId || "page-1")] = [...ids];
-      localStorage.setItem(collapsedHeadingKey(), JSON.stringify(store));
+      const store2 = collapsedHeadingStore();
+      store2[String(state.pageId || "page-1")] = [...ids];
+      localStorage.setItem(collapsedHeadingKey(), JSON.stringify(store2));
     } catch {
     }
   }

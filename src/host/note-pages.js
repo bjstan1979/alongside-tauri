@@ -2,6 +2,7 @@ import * as editorAdapter from './editor-adapter.js';
 import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
 import {$,askConfirm,showToast} from './dom.js';
 import {state,workspaceScope} from './state.js';
+import {beginPageTransition,lockPageTransition,endPageTransition} from './actions.js';
 import {activeProposal,requestBarConfirm} from './proposals.js';
 import {fetchNoteProposals,pendingProposalPages} from './proposal-store.js';
 import {flushPendingUserRevision,refreshRevisionSeq,revisionChain,writeRevision} from './revisions.js';
@@ -35,13 +36,13 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
   if(action==='open'&&pageId===state.pageId)return {ok:true,page_id:state.pageId,pages:state.pageList,session:state.session,summary:'已在目标页，保留当前未保存内容；请read_workspace后编辑。'};
   if(!bridgeAvailable())throw new Error('分页需要连接桥接服务；当前页仍可继续写。');
   const scope=workspaceScope.capture({revision:true});
-  state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
+  beginPageTransition();renderPageNav();clearTimeout(dbSaveTimer);
   try{
     if(!activeProposal){await flushPendingUserRevision();await revisionChain;}
     const saved=await toolSaveNote(null,true);if(!/^已(保存|更新|暂存)/.test(saved))throw new Error(saved);
     if(!scope.current())throw new Error('保存期间正文已变化，请重试翻页。');
     // Lock the editor while an acknowledged page transition is in flight.
-    state.pageTransitionLocked=true;
+    lockPageTransition();
     $('#pmHost').inert=true;
     const {note}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,action,page_id:pageId});
     if(!scope.current())throw new Error('笔记已变化，翻页结果未载入，请重新打开笔记核对。');
@@ -69,7 +70,7 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
        反链区滚入屏内，且用户没有滚动条可滚回，只能刷新。 */
     $('.page')?.scrollTo?.({top:0,behavior:'instant'});window.scrollTo(0,0);
     return {ok:true,page_id:state.pageId,page:note.position,pages:note.pages,session:state.session,summary:'已打开第 '+note.position+' 页；原笔记和对话会话保持不变，请重新 read_workspace 后编辑。'};
-  }finally{state.pageTransitionLocked=false;$('#pmHost').inert=false;state.turningPage=false;renderPageNav();}
+  }finally{endPageTransition();$('#pmHost').inert=false;renderPageNav();}
 }
 export async function readNotePage(args={}){
   const scope=workspaceScope.capture(),data=await request({note_uid:state.noteUid,...(args.page_id?{page_id:args.page_id}:{}),...(args.query?{q:String(args.query).slice(0,200)}:{})});
@@ -142,10 +143,10 @@ export async function deleteNotePage(args={}){
   }
   const scope=workspaceScope.capture({revision:true});
   const wasCurrent=pageId===state.pageId;
-  state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
+  beginPageTransition();renderPageNav();clearTimeout(dbSaveTimer);
   try{
     await structSave(scope);
-    state.pageTransitionLocked=true;$('#pmHost').inert=true;renderPageNav();
+    lockPageTransition();$('#pmHost').inert=true;renderPageNav();
     const {note,removed}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,page_id:pageId,origin,...(state.activeTurn&&origin==='agent'?{turn_id:state.activeTurn}:{})},'delete');
     if(!scope.current())throw new Error('笔记已变化，删除结果未载入，请重新打开笔记核对。');
     /* 交接单 P2-6：commitWorkspace 失败（编辑器未载入）时不得继续 refreshRevisionSeq
@@ -157,7 +158,7 @@ export async function deleteNotePage(args={}){
     await refreshRevisionSeq();
     return {ok:true,page_id:state.pageId,page:note.position,pages:note.pages,
       summary:'已删除第 '+removed.position+' 页「'+removed.title+'」（内容保留在来路账本，可追溯）；当前在第 '+note.position+' 页，请 read_workspace 获取最新正文与目录。'};
-  }finally{state.pageTransitionLocked=false;$('#pmHost').inert=false;state.turningPage=false;renderPageNav();}
+  }finally{endPageTransition();$('#pmHost').inert=false;renderPageNav();}
 }
 export async function movePagesToNote(args={}){
   structGuard();
@@ -193,10 +194,10 @@ export async function movePagesToNote(args={}){
 
   const scope=workspaceScope.capture({revision:true});
   const wasCurrent=ids.includes(state.pageId);
-  state.turningPage=true;renderPageNav();clearTimeout(dbSaveTimer);
+  beginPageTransition();renderPageNav();clearTimeout(dbSaveTimer);
   try{
     await structSave(scope);
-    state.pageTransitionLocked=true;$('#pmHost').inert=true;renderPageNav();
+    lockPageTransition();$('#pmHost').inert=true;renderPageNav();
     const {note,target,moved}=await request(null,{
       note_uid:state.noteUid,expected_version:state.noteVersion,page_ids:ids,
       ...(targetNoteUid?{target_note_uid:targetNoteUid,target_expected_version:targetExpectedVersion}:{target_title:targetTitle}),
@@ -212,7 +213,7 @@ export async function movePagesToNote(args={}){
     const targetPages=target.pages.map(p=>'第 '+p.position+' 页「'+p.title+'」').join('、');
     return {ok:true,source_note_uid:state.noteUid,target_note_uid:target.note_uid,source_pages:note.pages,target_pages:target.pages,moved,
       summary:'已把 '+moved.length+' 页转移到同书架《'+target.title+'》（note_uid='+target.note_uid+'）：'+targetPages+'。源笔记现在第 '+note.position+' 页；书架目录已更新。如需编辑目标笔记，先 load_note 这个 note_uid，再 read_page/read_workspace。'};
-  }finally{state.pageTransitionLocked=false;$('#pmHost').inert=false;state.turningPage=false;renderPageNav();}
+  }finally{endPageTransition();$('#pmHost').inert=false;renderPageNav();}
 }
 export async function wholeNoteMarkdown(){  if(state.pageList.length<=1)return noteToMarkdown();
   const scope=workspaceScope.capture({revision:true}),saved=await toolSaveNote(null,true);

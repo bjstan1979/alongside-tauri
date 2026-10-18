@@ -8,7 +8,7 @@
 
 | 模块 | 负责的边界 |
 | --- | --- |
-| `state` | 唯一工作区身份与共享运行状态、`workspaceScope`；不引入 UI/模型模块 |
+| `state`、`store`、`actions` | `state` 是唯一工作区身份与共享运行状态；`store` 提供可订阅的代理与合帧通知，`actions` 收口翻页/交换等跨模块转换；均不引入 UI/模型模块 |
 | `workspace` | 兼容入口与可变导出、工作区身份/提案/修订时序、数据库保存/CAS/串行队列及 beforeunload；保持既有测试钩子 |
 | `workspace-editor`、`workspace-draft` | 动态 editor-adapter 读取、文档/Markdown 序列化与未就绪时的草稿 HTML 回退 |
 | `workspace-persistence`、`workspace-controller` | 本地身份信封构造、编辑器异步替换/settle 与替换后修订；依赖注入保留 facade 的状态归属 |
@@ -33,18 +33,19 @@
 | `guide`、`guide-content` | 首次介绍、可跳过的独立练习与本地使用指南；不自行发送模型请求或恢复版本 |
 | `protection` | 管理员备份状态、开启开关与恢复指引；调度和磁盘操作只在桥接端执行 |
 | `bridge`、`logging`、`errors`、`dom` | HTTP/令牌/图片请求、日志、错误文案、基础 DOM 工具 |
+| `alongside-contracts.js` | 服务端与宿主共享的错误码、工具返回/注册表契约；零运行时依赖 |
 | `boot` | 会话恢复、本地/数据库冲突选择、编辑器装载与回调接线 |
 
 依赖使用显式 ES module imports；计时器、请求计数、保存/修订 Promise 链归所属模块。
 跨模块修改私有绑定须调用所属模块的方法，例如 `clearPendingUserEdit`、
-`rememberWorkspaceSnapshot`，不能直接重绑别的模块变量。共享 `state` 仍沿用现有身份模型，
-本轮没有把它改成新状态管理框架。
+`rememberWorkspaceSnapshot`，不能直接重绑别的模块变量。共享 `state` 仍沿用现有身份模型；`store.js` 在其外加了可订阅代理与合帧通知，
+`actions.js` 已收口翻页身份/过渡与对话交换字段。其余旧模块仍可直接赋值，迁移按模块逐步进行。
 
 上述边界由机器门禁固化：`npm run test:deps`（dependency-cruiser，规则在
 `.dependency-cruiser.cjs`）已在 `npm test` 链中——宿主不得 import `src/bn/`（岛与宿主只走
 window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` 只依赖底座、`boot` 只被
 入口引用、浏览器打包不得引入 Node 内置模块、根级 `alongside-*.js` 仅白名单内的 UMD 共享契约
-（core/web/context/task-tools/history）可被引用。新增例外须改规则并同步本文件。
+（core/web/context/task-tools/history/page-links/contracts）可被引用。新增例外须改规则并同步本文件。
 
 ### 全局相处规则的情感表达
 

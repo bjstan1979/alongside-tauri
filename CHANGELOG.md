@@ -11,6 +11,10 @@
 - 新增租户 SQL 审计：`test/tenant-isolation.test.js` 禁止新增无 `user` 条件的租户表访问；存量 90 条进入只减不增的基线，见 `docs/tenant-isolation.md`。
 - 后台任务支持独立 worker：设置 `ALONGSIDE_TASK_WORKER=1` 后主进程只服务 HTTP，任务由子进程执行；任务表新增租约列，领取使用原子条件更新。见 `docs/task-worker.md`。
 - `AIProtocolEngine` 及引擎测试归档到分支 `archive/ai-protocol-engine-2026-10-18`，master 只保留在用的投影层；见 `docs/archive/ai-protocol-engine.md`。
+- 新增持久索引队列 `index_jobs`：笔记/资料索引入队、租约领取、失败指数退避；查询触发的机会式索引与后台 tick 共用同一队列，`/api/embed/status` 返回队列计数。
+- 新增 FTS+向量 RRF 混合排序（`rrfMerge`），`/api/notes/search` 返回 `hybrid` 名次；`search_notes` 用该名次排列字面结果，避免语义命中只在末尾重复。
+- 新增共享契约 `alongside-contracts.js`：HTTP 错误响应统一补 `code`，工具返回与 `TOOL_REGISTRY` schema 在启动时校验；前端工具分发同一套校验。
+- 前端新增可订阅 `store` 与 `actions`：`state` 写入产生合帧通知；翻页身份/过渡与对话交换字段改由 actions 收口，旧模块仍可渐进迁移。
 
 ## [1.5.3] — 2026-10-18
 

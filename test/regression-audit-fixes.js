@@ -402,11 +402,12 @@ const model = http.createServer((req, res) => {
     document.querySelector("#focusBtn").click();
     await new Promise(r => setTimeout(r, 200));
     const pageEl=document.querySelector(".page");
+    const scrollEl=pageEl.closest(".workspace-note-column")||pageEl;
     return {
       focus:document.querySelector("#focusBtn").classList.contains("on"),
       handButton:document.querySelector("#handBtn") !== null,
       bodyHand:document.body.classList.contains("hand-scroll"),
-      scrollable:pageEl.scrollHeight>pageEl.clientHeight
+      scrollable:scrollEl.scrollHeight>scrollEl.clientHeight
     };
   });
 
@@ -428,7 +429,7 @@ const model = http.createServer((req, res) => {
   await page.waitForTimeout(120);
 
   const paperBox=await page.locator("#pmHost").boundingBox();
-  const beforeDrag=await page.evaluate(()=>document.querySelector(".page").scrollTop);
+  const beforeDrag=await page.evaluate(()=>{const p=document.querySelector('.page');return (p.closest('.workspace-note-column')||p).scrollTop;});
   await page.keyboard.down("Alt");
   await page.waitForTimeout(80);
   const altHeld=await page.evaluate(()=>document.body.classList.contains("hand-scroll"));
@@ -443,11 +444,10 @@ const model = http.createServer((req, res) => {
   await page.mouse.up();
   await page.keyboard.up("Alt");
   await page.waitForTimeout(80);
-  const afterDrag=await page.evaluate(()=>({
-    top:document.querySelector(".page").scrollTop,
-    grabbing:document.querySelector(".page").classList.contains("hand-grabbing"),
-    hand:document.body.classList.contains("hand-scroll")
-  }));
+  const afterDrag=await page.evaluate(()=>{
+    const p=document.querySelector(".page"),s=p.closest(".workspace-note-column")||p;
+    return { top:s.scrollTop, grabbing:s.classList.contains("hand-grabbing"), hand:document.body.classList.contains("hand-scroll") };
+  });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   const escState=await page.evaluate(()=>({
@@ -464,7 +464,7 @@ const model = http.createServer((req, res) => {
     JSON.stringify({handStart,selectionState,highlightState,beforeDrag,duringDrag,afterDrag,altHeld,escState}));
 
   // Alt/Option hand scrolling is global to the writing page, not focus-mode-only.
-  await page.evaluate(()=>{document.querySelector(".page").scrollTop=0;});
+  await page.evaluate(()=>{const p=document.querySelector('.page');(p.closest('.workspace-note-column')||p).scrollTop=0;});
   await page.keyboard.down("Alt");
   await page.waitForTimeout(80);
   const nonFocusAltHeld=await page.evaluate(()=>({
@@ -477,11 +477,10 @@ const model = http.createServer((req, res) => {
   await page.mouse.up();
   await page.keyboard.up("Alt");
   await page.waitForTimeout(80);
-  const nonFocusAfterDrag=await page.evaluate(()=>({
-    top:document.querySelector(".page").scrollTop,
-    grabbing:document.querySelector(".page").classList.contains("hand-grabbing"),
-    hand:document.body.classList.contains("hand-scroll")
-  }));
+  const nonFocusAfterDrag=await page.evaluate(()=>{
+    const p=document.querySelector(".page"),s=p.closest(".workspace-note-column")||p;
+    return { top:s.scrollTop, grabbing:s.classList.contains("hand-grabbing"), hand:document.body.classList.contains("hand-scroll") };
+  });
   check("非专注模式也支持 Alt 手型拖动",
     !nonFocusAltHeld.focus && nonFocusAltHeld.hand
     && nonFocusAfterDrag.top>40 && !nonFocusAfterDrag.grabbing && !nonFocusAfterDrag.hand,

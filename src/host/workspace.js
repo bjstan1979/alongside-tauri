@@ -16,6 +16,7 @@ import { flushPendingUserRevision, loadAgentReadSeq, refreshRevisionSeq, writeRe
 import { clearSelectionRange, hideRef } from './selection.js';
 import { setSession, syncSessionPointer } from './sessions.js';
 import { CURRENT_NOTE_KEY, createNoteUid, readCurrentNoteEnvelope, state, workspaceScope } from './state.js';
+import { setPageIdentity } from './actions.js';
 
 /* 旧编辑器已删除。editorSeed 是启动种子字符串（localStorage/数据库恢复时填充），
    PM 创建时作为初始文档；workspaceHTML 在 PM 未就绪时退回它。 */
@@ -45,8 +46,7 @@ const workspaceEditor = createWorkspaceEditor({ adapter:editorAdapter, core:Alon
 const workspaceDraft = createWorkspaceDraft({ adapter:editorAdapter, getSeed:() => editorSeed });
 function currentPageTitle(){return workspaceEditor.currentPageTitle(NOTE_NAME_DEFAULT);}
 export function acceptPageIdentity(note){
-  state.pageId=note.page_id||'page-1';state.pageList=note.pages||[{page_id:'page-1',position:1,title:note.title}];state.bookTitle=note.note_title||note.title||'';
-  state.bookshelfUid=note.bookshelf_uid||'';state.noteIcon=note.icon||'notebook';state.bookshelfTitle=note.bookshelf_title||note.bookshelf_uid||'';
+  setPageIdentity(note);
   document.dispatchEvent(new Event('alongside:page'));
 }
 
@@ -410,7 +410,7 @@ function toolSaveNoteResult(_ignoredTitle, silent){
     showToast(msg);
     dlogErr("save_guard", msg + " html开头=" + saveHtml.slice(0, 200));
     setSavePhase('error', msg);
-    return Promise.resolve(msg);
+    return Promise.resolve({ok:false, summary:msg});
   }
   const snapshot = {
     noteUid:state.noteUid,pageId:state.pageId, id:state.noteId, version:state.noteVersion, session:state.session,

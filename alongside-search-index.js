@@ -78,4 +78,38 @@ function createNoteSearch({ db, log = () => {} }) {
   return { search, ready: true };
 }
 
-module.exports = { createNoteSearch };
+/* Reciprocal Rank Fusion：把 FTS 片段与语义片段按名次合并，避免两套分数尺度不可比。
+   同一 note/page 只保留一条；semantic-only 命中带上 ref/snippet，便于调用方直接展示。 */
+function rrfMerge(literal = [], semantic = [], { k = 60, limit = 40 } = {}) {
+  const rows = new Map();
+  const add = (item, rank, source) => {
+    if (!item || !item.note_uid) return;
+    const pageId = item.page_id || 'page-1';
+    const key = item.note_uid + '|' + pageId;
+    let row = rows.get(key);
+    if (!row) {
+      row = {
+        kind: 'note', note_uid: item.note_uid, page_id: pageId,
+        bookshelf_uid: item.bookshelf_uid || '', id: item.id,
+        ref: item.ref || item.note_title || '', words: item.words || 0,
+        page: item.page || (pageId === 'page-1' ? 1 : 0),
+        snippet: item.snippet || '', at: item.at || item.updated_at || '',
+        score: rowScore(item), semantic: !!item.semantic,
+      };
+      rows.set(key, row);
+    } else {
+      if (item.snippet && item.snippet.length > String(row.snippet || '').length) row.snippet = item.snippet;
+      if (item.semantic) row.semantic = true;
+    }
+    row.rrf = (row.rrf || 0) + 1 / (k + rank + 1);
+    row.sources = row.sources || [];
+    if (!row.sources.includes(source)) row.sources.push(source);
+  };
+  literal.forEach((item, i) => add(item, i, 'fts'));
+  semantic.forEach((item, i) => add({ ...item, semantic: true }, i, 'semantic'));
+  return [...rows.values()].sort((a, b) => b.rrf - a.rrf).slice(0, limit)
+    .map(row => ({ ...row, rrf: Number(row.rrf.toFixed(6)) }));
+}
+const rowScore = item => Number(item.score || 0);
+
+module.exports = { createNoteSearch, rrfMerge };

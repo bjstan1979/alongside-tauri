@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
-const { createNoteSearch } = require('../alongside-search-index.js');
+const { createNoteSearch, rrfMerge } = require('../alongside-search-index.js');
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
@@ -51,4 +51,29 @@ test('短查询（<3 字）返回 null，交给 LIKE 回落', () => {
     assert.equal(search.search('owner', '林', 10), null);
     assert.equal(search.search('owner', '   ', 10), null);
   } finally { db.close(); }
+});
+
+
+test('混合检索 RRF：同时命中字面与语义的笔记排在单路命中之前，且按页去重', () => {
+  const literal = [
+    { note_uid: 'n1', page_id: 'page-1', ref: '字面一', snippet: '甲' },
+    { note_uid: 'n2', page_id: 'page-1', ref: '字面二', snippet: '乙' },
+  ];
+  const semantic = [
+    { note_uid: 'n3', note_title: '语义三', snippet: '丙', score: 0.9 },
+    { note_uid: 'n2', page_id: 'page-1', note_title: '字面二', snippet: '乙', score: 0.8 },
+  ];
+  const merged = rrfMerge(literal, semantic, { limit: 10 });
+  assert.equal(merged.length, 3);
+  assert.equal(merged[0].note_uid, 'n2');
+  assert.deepEqual(merged[0].sources.sort(), ['fts', 'semantic']);
+  assert.equal(merged[0].ref, '字面二');
+  const semanticOnly = merged.find(row => row.note_uid === 'n3');
+  assert.equal(semanticOnly.semantic, true);
+  assert.deepEqual(semanticOnly.sources, ['semantic']);
+  const pages = rrfMerge(
+    [{ note_uid: 'n1', page_id: 'page-1', snippet: '一' }],
+    [{ note_uid: 'n1', page_id: 'p-2', snippet: '二' }],
+  );
+  assert.equal(pages.length, 2, '不同页不能被合并成一条');
 });

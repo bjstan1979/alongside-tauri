@@ -64,8 +64,13 @@ async function searchNotesResult(query){
       });
     }
     if(data.notes && data.notes.length){
-      parts.push("找到 " + data.notes.length + " 篇相关笔记：");
-      data.notes.slice(0, 5).forEach(n => {
+      /* 服务端 hybrid 是字面+语义的 RRF 名次；用它给字面结果排序，避免语义命中
+         只在末尾重复出现。没有 hybrid 的旧响应保持原顺序。 */
+      const rank = new Map((data.hybrid || []).map((h, i) => [(h.note_uid || '') + '|' + (h.page_id || 'page-1'), i]));
+      const notes = [...data.notes].sort((a, b) => (rank.get((a.note_uid || '') + '|' + (a.page_id || 'page-1')) ?? 1e9)
+        - (rank.get((b.note_uid || '') + '|' + (b.page_id || 'page-1')) ?? 1e9));
+      parts.push("找到 " + notes.length + " 篇相关笔记：");
+      notes.slice(0, 5).forEach(n => {
         parts.push("[note_uid=" + n.note_uid + "]《" + n.ref + "》（" + (n.words||0) + " 字，" + (n.at||n.updated_at||"") + "）：" + (n.snippet || "").replace(/\n/g, " ").slice(0, 80));
       });
     }

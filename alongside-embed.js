@@ -176,11 +176,19 @@ async function embedTexts(cfg,http,texts,{signal,beforeRequest,timeoutMs=60000,a
 function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,interval=90000,fetchImpl}){
   const {createSchemaProbe}=require('./alongside-schema-probe.js');
   const {ensureSchema}=require('./alongside-db-schema.js');
+  const {createIndexQueue}=require('./alongside-index-queue.js');
   const probe=createSchemaProbe(db);
   const cfg=resolveConfig(root);
   const http=fetchImpl||( (u,o)=>fetch(u,o));
   const client=(texts,options)=>embedTexts(cfg,http,texts,options);
   ensureSchema(db, ['embed']);
+  const indexQueue=createIndexQueue({db,now,owner:'embed-'+process.pid+'-'+Math.random().toString(16).slice(2,8)});
+  function enqueueStaleNotes(user,limit=200){
+    for(const uid of staleNotes(user,limit))indexQueue.enqueue({kind:'note',user,key:uid,reason:'stale'});
+  }
+  function enqueueStaleRefs(user,limit=200){
+    for(const refId of staleRefs(user,limit))indexQueue.enqueue({kind:'ref',user,key:refId,reason:'stale'});
+  }
   for(const [kind,table]of [['note','note_embed_chunks'],['ref','ref_embed_chunks']]){
     for(const op of ['INSERT','DELETE','UPDATE']){
       const aliases=op==='UPDATE'?['OLD','NEW']:[op==='DELETE'?'OLD':'NEW'];
@@ -258,10 +266,11 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     refIndexing=true;
     let indexed=0,failed=0;
     try{
-      for(const refId of staleRefs(user,budget)){
-        try{await indexReference(user,refId);indexed++;}
-        catch(e){failed++;log('[embed] 资料索引失败',refId,e?.message);
-          try{db.prepare('UPDATE ref_embed_meta SET indexed_at=?,error=? WHERE user=? AND reference_id=?').run(now(),String(e?.message||e).slice(0,300),user,refId);}catch{}}
+      enqueueStaleRefs(user);
+      for(const job of indexQueue.claim({user,kind:'ref',limit:budget})){
+        try{await indexReference(job.user,job.key);indexQueue.complete(job.id);indexed++;}
+        catch(e){failed++;log('[embed] 资料索引失败',job.key,e?.message);indexQueue.fail(job.id,e);
+          try{db.prepare('UPDATE ref_embed_meta SET indexed_at=?,error=? WHERE user=? AND reference_id=?').run(now(),String(e?.message||e).slice(0,300),job.user,job.key);}catch{}}
       }
     }finally{refIndexing=false;}
     return {indexed,failed};
@@ -390,10 +399,11 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     indexing=true;
     let indexed=0,failed=0;
     try{
-      for(const uid of staleNotes(user,budget)){
-        try{await indexNote(user,uid);indexed++;}
-        catch(e){failed++;log('[embed] 索引失败',uid,e?.message);
-          try{db.prepare('UPDATE note_embed_meta SET indexed_at=?,error=? WHERE user=? AND note_uid=?').run(now(),String(e?.message||e).slice(0,300),user,uid);}catch{}}
+      enqueueStaleNotes(user);
+      for(const job of indexQueue.claim({user,kind:'note',limit:budget})){
+        try{await indexNote(job.user,job.key);indexQueue.complete(job.id);indexed++;}
+        catch(e){failed++;log('[embed] 索引失败',job.key,e?.message);indexQueue.fail(job.id,e);
+          try{db.prepare('UPDATE note_embed_meta SET indexed_at=?,error=? WHERE user=? AND note_uid=?').run(now(),String(e?.message||e).slice(0,300),job.user,job.key);}catch{}}
       }
     }finally{indexing=false;}
     return {indexed,failed};
@@ -442,7 +452,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     const notes=db.prepare('SELECT count(*) c FROM notes WHERE user=?').get(USER)?.c||0;
     const indexed=db.prepare("SELECT count(*) c FROM note_embed_meta WHERE user=? AND error=''").get(USER)?.c||0;
     return {enabled:cfg.enabled,model:cfg.enabled?cfg.model:'',chunks,notes,indexed,
-      stale:staleNotes(USER,1000).length};
+      stale:staleNotes(USER,1000).length,queue:indexQueue.stats(USER)};
   });
   reg('POST','/api/embed/reindex',async({USER,req})=>{
     if(!cfg.enabled)bad('未配置嵌入模型（embedding.json 缺少密钥），语义检索不可用。',409);
@@ -678,6 +688,6 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     for(const u of users){await ensureFresh(u,{budget:1});await ensureFreshRefs(u,{budget:1});}
   }).catch(e=>log('[embed] 后台索引异常',e?.message)),interval):null;
   timer?.unref?.();
-  return {semantic,semanticReferences,ensureFresh,ensureFreshRefs,reindex:indexNote,reindexReference:indexReference,config:()=>({enabled:cfg.enabled,model:cfg.model}),close(){if(timer)clearInterval(timer);}};
+  return {semantic,semanticReferences,ensureFresh,ensureFreshRefs,reindex:indexNote,reindexReference:indexReference,config:()=>({enabled:cfg.enabled,model:cfg.model}),close(){if(timer)clearInterval(timer);try{indexQueue.releaseOwned();}catch{}}};
 }
 module.exports={installEmbed,resolveConfig,extractUnits,chunkUnits,chunkUnitsFromMd,cosine,blockText};

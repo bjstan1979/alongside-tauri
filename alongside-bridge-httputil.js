@@ -3,9 +3,10 @@
 // 行为与拆分前逐行等价；归属调整说明见各模块头注释与主文件。
 /* HTTP 请求体读取（双超时模型）、CAS 未命中标记、通用 JSON 响应与查询工具。
    readBody 的 abortedBody-连接销毁协议（teardownAfterAbort）与 JSON 解析校验保持原样。 */
+const { codeForStatus } = require('./alongside-contracts.js');
 module.exports = function createHttpUtil(){
 class HttpError extends Error {
-  constructor(status, message, fields){ super(message); this.status = status; if(fields) Object.assign(this, fields); }
+  constructor(status, message, fields){ super(message); this.status = status; if(fields) Object.assign(this, fields); this.code = fields?.code || codeForStatus(status); }
 }
 /* CAS 未命中的内部标记：必须在事务回滚后才升级成带 version 的 409。 */
 const CAS_MISS = Symbol('cas-miss');
@@ -85,7 +86,7 @@ function readBody(req, limit = 8 * 1024 * 1024, { json = false } = {}){
    否则客户端能靠一条永不排空的 keep-alive 连接持续占用内存。响应带 Content-Length，
    并在 flush 完成回调里才 destroy —— 探针实测这是客户端还能完整读到状态码与响应体的前提。 */
 function teardownAfterAbort(res, code, obj){
-  const body = JSON.stringify(obj);
+  const body = JSON.stringify(obj && obj.error && !obj.code ? { ...obj, code: codeForStatus(code) } : obj);
   res.writeHead(code, {
     "Content-Type":"application/json; charset=utf-8",
     "Content-Length":String(Buffer.byteLength(body)),
@@ -101,8 +102,11 @@ function clampLimit(value, fallback, max){
   return Number.isFinite(n) ? Math.max(1, Math.min(n, max)) : fallback;
 }
 function json(res, code, obj){
+  /* 统一错误码：业务路由仍可只写 {error}，响应层补 code；不改变既有字段。 */
+  const body = code >= 400 && obj && typeof obj === 'object' && !Array.isArray(obj) && obj.error && !obj.code
+    ? { ...obj, code: codeForStatus(code) } : obj;
   res.writeHead(code, {"Content-Type": "application/json; charset=utf-8", "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff"});
-  res.end(JSON.stringify(obj));
+  res.end(JSON.stringify(body));
 }
   return { HttpError, CAS_MISS, BODY_DEADLINE_MS, BODY_IDLE_MS, humanBytes, readBody, teardownAfterAbort, json, literalLike, clampLimit };
 };

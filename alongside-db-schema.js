@@ -241,6 +241,13 @@ const TABLES = {
       user TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,message_id INTEGER NOT NULL,
       hash TEXT NOT NULL,model TEXT NOT NULL,indexed_at INTEGER NOT NULL,chunks INTEGER NOT NULL,
       PRIMARY KEY(user,bookshelf_uid,message_id));
+    CREATE TABLE IF NOT EXISTS index_jobs(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,user TEXT NOT NULL,key TEXT NOT NULL,reason TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,
+      next_at INTEGER NOT NULL DEFAULT 0,lease_owner TEXT,lease_until INTEGER,
+      error TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,
+      UNIQUE(kind,user,key));
   `,
   ferment: `
     CREATE TABLE IF NOT EXISTS note_ferment_config (

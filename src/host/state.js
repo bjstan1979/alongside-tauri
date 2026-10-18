@@ -1,5 +1,7 @@
 // state: host-page module. See docs/host-modules.md for ownership and startup.
 
+import { createStore } from './store.js';
+
 const CURRENT_NOTE_KEY = "alongside.current_note.v2";
 
 function readCurrentNoteEnvelope(){
@@ -42,7 +44,7 @@ function createNoteUid(){
 
 const initialEnvelope = readCurrentNoteEnvelope();
 
-const state = {
+const store = createStore({
   lastAI: 0,
   collapsed: false,
   generating: false,
@@ -76,11 +78,15 @@ const state = {
   workspaceRevision: 0,
   workspaceGeneration: 0,
   switchingWorkspace: false,
-};
+});
+const state = store.state;
+const subscribeState = store.subscribe;
+const updateState = store.update;
+const snapshotState = store.snapshot;
 
 const workspaceScope = AlongsideCore.createWorkspaceScope(() => state);
 
-export { CURRENT_NOTE_KEY, createClientId, createNoteUid, readCurrentNoteEnvelope, state, workspaceScope };
+export { CURRENT_NOTE_KEY, createClientId, createNoteUid, readCurrentNoteEnvelope, state, subscribeState, updateState, snapshotState, workspaceScope };
 
 
 

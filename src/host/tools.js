@@ -17,6 +17,7 @@ import { readContextTool } from './context.js';
 import { readBookshelf } from './bookshelf.js';
 import {readNotePage,turnNotePage,reorderNotePages,deleteNotePage,movePagesToNote} from './note-pages.js';
 import { trimExtractedPage, trimSearchResults, withToolMutation } from './tool-runner.js';
+import { validateToolRegistry } from '../../alongside-contracts.js';
 /* 跨笔记落错防护：记录 agent 最近一次 read_workspace 实际读取的工作区身份。
    edit_workspace 成功后若当前可见工作区与之不符，在工具结果里显著警告——修
    “agent 以为在改笔记 X，实际追加到了屏幕上的笔记 Y”这类静默落错（用户切换
@@ -720,12 +721,17 @@ const TOOLS = Object.entries(TOOL_REGISTRY).map(([name, t]) => ({
   type: "function",
   function: Object.assign({ name }, t.schema),
 }));
+/* 启动即校验注册表：schema 与执行器漂移在开发期就显性化，而不是等模型调用失败。
+   生产环境不因单个工具描述瑕疵整页崩溃，只记录并暴露给回归钩子。 */
+const TOOL_CONTRACT_ERRORS = validateToolRegistry(TOOL_REGISTRY);
+if(TOOL_CONTRACT_ERRORS.length)console.error('[tools] 工具契约无效：'+TOOL_CONTRACT_ERRORS.join('；'));
 
-export { TOOLS, TOOL_REGISTRY };
+export { TOOLS, TOOL_REGISTRY, TOOL_CONTRACT_ERRORS };
 
 
 
 // Opt-in regression instrumentation; no legacy globals are installed in normal pages.
 if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
   get TOOL_REGISTRY(){ return TOOL_REGISTRY; },
+  get TOOL_CONTRACT_ERRORS(){ return TOOL_CONTRACT_ERRORS; },
 });

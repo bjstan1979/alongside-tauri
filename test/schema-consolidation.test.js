@@ -9,7 +9,7 @@ const { GROUPS, TABLES } = require('../alongside-db-schema.js');
    新增功能表时把 CREATE TABLE 加进 alongside-db-schema.js，并在这里登记表名。 */
 const MODULES = [
   'alongside-bookshelves.js', 'alongside-bridge-routes-companion.js', 'alongside-bridge-schema.js',
-  'alongside-context-store.js', 'alongside-embed.js', 'alongside-ferment.js', 'alongside-pages.js',
+  'alongside-context-store.js', 'alongside-embed.js', 'alongside-ferment.js', 'alongside-index-queue.js', 'alongside-pages.js',
   'alongside-proposals.js', 'alongside-protection.js', 'alongside-references.js', 'alongside-skills.js',
   'alongside-task-session.js', 'alongside-tasks.js',
 ];
@@ -22,7 +22,7 @@ const EXPECTED_TABLES = [
   'context_archives', 'context_views', 'context_bindings', 'context_excluded_turns', 'context_turn_controls',
   'context_archive_epochs', 'context_revoked_archives', 'context_paging_roots', 'context_scope_bindings',
   'note_embed_chunks', 'note_embed_meta', 'ref_embed_chunks', 'ref_embed_meta', 'embed_cache_revisions',
-  'message_semantic_preferences', 'message_embed_chunks', 'message_embed_meta',
+  'message_semantic_preferences', 'message_embed_chunks', 'message_embed_meta', 'index_jobs',
   'note_ferment_config', 'note_ferment', 'note_ferment_runs',
   'note_pages', 'note_proposals', 'user_guides', 'reference_assets', 'note_references',
   'companion_skill_config', 'skill_runs', 'companion_command_config',
