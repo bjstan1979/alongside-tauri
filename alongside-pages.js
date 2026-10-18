@@ -1,11 +1,9 @@
 'use strict';
+const { ensureSchema } = require('./alongside-db-schema.js');
 // Page one remains in notes for lossless legacy compatibility. Additional pages
 // are independent documents; note version is the CAS boundary for the whole book.
 function createPages(db){
-  for(const [table,column,definition] of [['notes','current_page_id',"TEXT NOT NULL DEFAULT 'page-1'"],['notes','wake_page_id','TEXT'],['notes','wake_base_version','INTEGER NOT NULL DEFAULT 0'],['notes','wake_version','INTEGER NOT NULL DEFAULT 0'],['note_revisions','page_id',"TEXT NOT NULL DEFAULT 'page-1'"]]){
-    if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name===column))db.exec('ALTER TABLE '+table+' ADD COLUMN '+column+' '+definition);
-  }
-  db.exec(`CREATE TABLE IF NOT EXISTS note_pages(user TEXT NOT NULL,note_uid TEXT NOT NULL,page_id TEXT NOT NULL,position INTEGER NOT NULL,title TEXT NOT NULL,content_md TEXT NOT NULL,content_html TEXT,content_json TEXT,words INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid,page_id),UNIQUE(user,note_uid,position));`);
+  ensureSchema(db, ['pages']);
   const extra=n=>db.prepare('SELECT * FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(n.user,n.note_uid);
   const all=n=>[{page_id:'page-1',position:1,title:n.title,content_md:n.content_md,content_html:n.content_html,content_json:n.content_json,words:n.words},...extra(n)];
   const list=n=>[{page_id:'page-1',position:1,title:n.title,words:n.words},...db.prepare('SELECT page_id,position,title,words FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(n.user,n.note_uid)];

@@ -1,4 +1,5 @@
 'use strict';
+const { ensureSchema } = require('./alongside-db-schema.js');
 // 当前会话陪伴者的后台发酵（Autonomous Cognitive Fermentation，方向参考 light-loop）：
 // 用户离线的漫长时间里，把本篇的旧思考（历史对话回响 / 笔记旧段落 / 长期记忆 /
 // 写作约定）与可选的外部新资料在后台静默碰撞，产出有据可依的联想并排入队列；
@@ -74,8 +75,8 @@ const digest=value=>crypto.createHash('sha256').update(String(value||'')).digest
 function installFerment({db,route,readBody,json,generate,connected,search,semantic=null,now=Date.now,interval=30000,offlineMs=OFFLINE_MS,idleCooldownMs=60000}){
   const {createSchemaProbe}=require('./alongside-schema-probe.js');
   const probe=createSchemaProbe(db);
-  /* 惰性建库：不能在安装时立即 CREATE TABLE——旧库/测试可能在安装后才补齐
-     context_* 表（contexts 建表后加列/迁移是常态）；首次用到才确保存在。 */
+  /* 建表语句统一在 alongside-db-schema.js；context_* 仍按首次使用惰性安装，
+     因为旧库/测试可能在发酵安装后才补齐这些表。 */
   let contextStoreRef=null;
   const store=()=>contextStoreRef||(contextStoreRef=createContextStore(db));
   /* 与前台/唤醒同源同表：发酵整理出的记忆归档到 chat: 作用域（书架级优先），
@@ -102,32 +103,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
       }});
     return reduced;
   };
-  db.exec(`CREATE TABLE IF NOT EXISTS note_ferment_config (
-    user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,
-    interval_hours INTEGER NOT NULL DEFAULT 6,web INTEGER NOT NULL DEFAULT 1,
-    model TEXT NOT NULL DEFAULT '',effort TEXT NOT NULL DEFAULT '',
-    trace TEXT NOT NULL DEFAULT '',last_cycle_at INTEGER,cycles_day TEXT NOT NULL DEFAULT '',
-    cycles_count INTEGER NOT NULL DEFAULT 0,fail_count INTEGER NOT NULL DEFAULT 0,
-    last_publish_at INTEGER,slice_cursor INTEGER NOT NULL DEFAULT 0,evidence_cursor TEXT NOT NULL DEFAULT '',evidence_windows INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
-    CREATE TABLE IF NOT EXISTS note_ferment (
-    id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,created_at INTEGER NOT NULL,
-    title TEXT NOT NULL,body TEXT NOT NULL,old_quote TEXT NOT NULL DEFAULT '',
-    new_title TEXT NOT NULL DEFAULT '',new_url TEXT NOT NULL DEFAULT '',
-    trace TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'queued',delivered_at INTEGER,fingerprint TEXT NOT NULL DEFAULT '');
-    CREATE TABLE IF NOT EXISTS note_ferment_runs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,note_uid TEXT NOT NULL,
-    started_at INTEGER NOT NULL,finished_at INTEGER NOT NULL,outcome TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS note_ferment_runs_owner ON note_ferment_runs(user,note_uid,id);`);
-  if(!probe.hasColumn('note_ferment_config','slice_cursor'))
-    db.exec('ALTER TABLE note_ferment_config ADD COLUMN slice_cursor INTEGER NOT NULL DEFAULT 0');
-  // Install bounded window indexes without assuming newer optional tables exist.
-  if(probe.hasTable('messages'))db.exec('CREATE INDEX IF NOT EXISTS note_ferment_messages_window ON messages(user,session,id)');
-  if(!probe.hasColumn('note_ferment_config','evidence_cursor'))
-    db.exec("ALTER TABLE note_ferment_config ADD COLUMN evidence_cursor TEXT NOT NULL DEFAULT ''");
-  if(!probe.hasColumn('note_ferment_config','evidence_windows'))
-    db.exec('ALTER TABLE note_ferment_config ADD COLUMN evidence_windows INTEGER NOT NULL DEFAULT 0');
-  for(const col of ['source_role','source_ref','origin_session','fingerprint'])if(!probe.hasColumn('note_ferment',col))db.exec("ALTER TABLE note_ferment ADD COLUMN "+col+" TEXT NOT NULL DEFAULT ''");
-  db.exec('CREATE INDEX IF NOT EXISTS note_ferment_fingerprint_owner ON note_ferment(user,note_uid,fingerprint)');
+  ensureSchema(db, ['ferment']);
   if(!probe.hasColumn('notes','session'))return {close(){},tick:async()=>{}};
   let active=null,closed=false;
   const cfg=(u,uid)=>db.prepare('SELECT * FROM note_ferment_config WHERE user=? AND note_uid=?').get(u,uid);

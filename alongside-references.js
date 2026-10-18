@@ -57,14 +57,8 @@ function validateZipPath(v){
 }
 function installReferences({db,route,readBody,json,semanticReferences=null,root=null}){
   const {writeOriginal,readOriginal:readStoredOriginal,removeOriginal}=require('./alongside-reference-files.js');
-  db.exec(`CREATE TABLE IF NOT EXISTS reference_assets (
-    id TEXT PRIMARY KEY,user TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,
-    size INTEGER NOT NULL,original BLOB NOT NULL,document TEXT,created_at TEXT DEFAULT (datetime('now','localtime')));
-    CREATE TABLE IF NOT EXISTS note_references (
-    user TEXT NOT NULL,note_uid TEXT NOT NULL,bookshelf_uid TEXT,reference_id TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,
-    chapter INTEGER NOT NULL DEFAULT 0,block INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY(user,note_uid,reference_id));
-    CREATE INDEX IF NOT EXISTS reference_owner ON reference_assets(user,id);`);
+  const {ensureSchema}=require('./alongside-db-schema.js');
+  ensureSchema(db, ['references']);
   /* 资料正文 FTS5 索引：/search 不再逐份 JSON.parse 全部共享资料并在内存里扫块。
      trigram 支持中文子串；不可用时保持原有扫描路径。 */
   let refSearchReady=false;
@@ -103,11 +97,6 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
       }
     }catch(e){ console.warn('[references] 资料索引回填失败（搜索会回落扫描）：'+(e.message||e)); }
   }
-  const columns=db.prepare('PRAGMA table_info(reference_assets)').all().map(c=>c.name);
-  if(!columns.includes('origin_task_run'))db.exec('ALTER TABLE reference_assets ADD COLUMN origin_task_run TEXT');
-  if(!columns.includes('retained'))db.exec('ALTER TABLE reference_assets ADD COLUMN retained INTEGER NOT NULL DEFAULT 0');
-  if(!columns.includes('source_url'))db.exec('ALTER TABLE reference_assets ADD COLUMN source_url TEXT');
-  if(!columns.includes('original_path'))db.exec('ALTER TABLE reference_assets ADD COLUMN original_path TEXT');
   /* 旧库一次性把 original BLOB 外置到 <data>/references/<id>：先写文件再清空列，
      崩溃后下次启动会重试；读写路径同时兼容未迁移的 BLOB 行。 */
   if(root){
@@ -124,7 +113,6 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
       if(moved)console.log('[references] 原件外置完成：'+moved+' 份');
     }catch(e){ console.warn('[references] 原件外置失败（仍从数据库读取）：'+(e.message||e)); }
   }
-  if(!db.prepare('PRAGMA table_info(note_references)').all().some(c=>c.name==='bookshelf_uid'))db.exec('ALTER TABLE note_references ADD COLUMN bookshelf_uid TEXT');
   db.exec(`UPDATE note_references
     SET bookshelf_uid=(SELECT n.bookshelf_uid FROM notes n WHERE n.user=note_references.user AND n.note_uid=note_references.note_uid)
     WHERE bookshelf_uid IS NULL OR bookshelf_uid=''`);
@@ -137,6 +125,8 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
     WHERE rowid IN (SELECT min(rowid) FROM note_references WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>'' GROUP BY user,bookshelf_uid,reference_id)`);
   db.exec(`DELETE FROM note_references WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''
     AND rowid NOT IN (SELECT min(rowid) FROM note_references WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>'' GROUP BY user,bookshelf_uid,reference_id)`);
+  /* 唯一索引必须在旧行合并完成之后建立，否则迁移过程中的 UPDATE 会撞唯一约束。 */
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS note_reference_shelf_owner ON note_references(user,bookshelf_uid,reference_id) WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS note_reference_shelf_owner ON note_references(user,bookshelf_uid,reference_id) WHERE bookshelf_uid IS NOT NULL AND bookshelf_uid<>''");
   const getAsset=(user,id,original=false)=>{const row=db.prepare('SELECT id,user,name,kind,mime,size,document,origin_task_run,source_url,original_path'+(original?',original':'')+' FROM reference_assets WHERE user=? AND id=?').get(user,identity(id));if(!row)fail('资料不存在或无权访问。',404);return row;};
   const originalBytes=row=>{

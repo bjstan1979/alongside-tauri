@@ -3,11 +3,11 @@ const {currentTimePrompt}=require('./alongside-history.js');
 // Durable notifications belong to the originating notebook, never the visible tab.
 const {projectHistory}=require('./alongside-history.js');
 const {writingIntentPrompt,COMPANION_FOUNDATION}=require('./alongside-core.js');
+const {ensureSchema}=require('./alongside-db-schema.js');
 const crypto=require('node:crypto');
 const bad=(message,status=409)=>{throw Object.assign(new Error(message),{status});};
 function createTaskSession({db,now=Date.now}){
-  db.exec(`CREATE TABLE IF NOT EXISTS task_preferences(user TEXT NOT NULL,note_uid TEXT NOT NULL,allow_ai_wake INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
-    CREATE TABLE IF NOT EXISTS task_notifications(run_id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,session TEXT NOT NULL,body TEXT NOT NULL,created_at INTEGER NOT NULL,delivered INTEGER NOT NULL DEFAULT 0,wake_run_id TEXT);`);
+  ensureSchema(db, ['taskSession']);
   const leases=new Map(),wakes=new Map();
   const key=(u,n)=>JSON.stringify([u,n]);
   const WAKE_TTL=60*60000;

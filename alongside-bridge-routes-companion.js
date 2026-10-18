@@ -5,11 +5,9 @@
 const fs = require("fs");
 const path = require("path");
 const { tvlyCommand } = require('./alongside-skills.js');
+const { ensureSchema } = require('./alongside-db-schema.js');
 module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets }){
-db.exec(`CREATE TABLE IF NOT EXISTS note_inbox(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,text TEXT NOT NULL,
-  source TEXT NOT NULL DEFAULT 'web',status TEXT NOT NULL DEFAULT 'new',
-  created_at INTEGER NOT NULL,archived_at INTEGER)`);
+ensureSchema(db, ['companion']);
 route('GET','/api/inbox',async({u,res,USER})=>{
   const status=u.searchParams.get('status')==='archived'?'archived':'new';
   const rows=db.prepare('SELECT id,text,source,status,created_at,archived_at FROM note_inbox WHERE user=? AND status=? ORDER BY id DESC LIMIT 50').all(USER,status);
@@ -78,9 +76,6 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
 });
 
 /* ---- 笔记级陪伴身份：称呼与人格随笔记独立保存，显式保存、版本冲突保护 ---- */
-db.exec(`CREATE TABLE IF NOT EXISTS user_preferences (
-  user TEXT PRIMARY KEY, preferences TEXT NOT NULL
-)`);
 function preferencesResponse(USER){
   const row=db.prepare('SELECT preferences FROM user_preferences WHERE user=?').get(USER);
   return {preferences:row?JSON.parse(row.preferences):{},exists:!!row,legacy_allowed:USER==='owner'};

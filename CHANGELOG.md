@@ -19,6 +19,8 @@
 
 ### 工程效率
 
+- 数据库结构收敛：13 个功能模块的 `CREATE TABLE` / `ALTER TABLE` 全部迁入 `alongside-db-schema.js`，按功能分组、幂等安装；数据迁移与顺序敏感索引仍留在所属模块。新增 `test/schema-consolidation.test.js` 防止语句回流。
+
 - 发酵/嵌入/书架模块的 `sqlite_master` 与 `PRAGMA` 探测改为进程内缓存（只缓存命中，兼容安装后动态建表），搜索与后台循环不再重复查 schema。
 - ESLint 全局把 `no-unused-vars` / `no-useless-assignment` 调为 warn，新模块仍为 error；存量告警按批清理。
 

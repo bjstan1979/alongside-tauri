@@ -1,4 +1,5 @@
 'use strict';
+const { ensureSchema } = require('./alongside-db-schema.js');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {execFile,fork}=require('node:child_process'),{promisify}=require('node:util'),{StringDecoder}=require('node:string_decoder');
 const exec=promisify(execFile),bad=(m,status=400)=>{throw Object.assign(new Error(m),{status});};
@@ -23,15 +24,7 @@ function listAudio(dir){
 }
 const parseAudio=text=>{try{const list=JSON.parse(text||'[]');return Array.isArray(list)?list.filter(f=>f&&typeof f.name==='string'&&f.name.length<=300):[];}catch{return [];}};
 function installSkills({db,route,readBody,json,root,vault=null,home=os.homedir(),portableDir=process.env.PORTABLE_EXECUTABLE_DIR||'',platform=process.platform,now=Date.now,workerFile=path.join(__dirname,'alongside-skill-worker.js')}){
-  db.exec(`CREATE TABLE IF NOT EXISTS companion_skill_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled TEXT NOT NULL DEFAULT '[]',runtime TEXT NOT NULL DEFAULT 'native',policy TEXT NOT NULL DEFAULT 'ask',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
-    CREATE TABLE IF NOT EXISTS skill_runs(id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,skill_id TEXT NOT NULL,runtime TEXT NOT NULL,command TEXT NOT NULL,status TEXT NOT NULL,stdout TEXT NOT NULL DEFAULT '',stderr TEXT NOT NULL DEFAULT '',exit_code INTEGER,truncated INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,finished_at INTEGER,config_version INTEGER NOT NULL,skill_hash TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS skill_runs_owner ON skill_runs(user,note_uid,created_at);`);
-  db.exec(`CREATE TABLE IF NOT EXISTS companion_command_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,tools TEXT NOT NULL DEFAULT '[]',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));`);
-  if(!db.prepare('PRAGMA table_info(companion_skill_config)').all().some(c=>c.name==='shell_env'))db.exec('ALTER TABLE companion_skill_config ADD COLUMN shell_env INTEGER NOT NULL DEFAULT 0');
-  if(!db.prepare('PRAGMA table_info(skill_runs)').all().some(c=>c.name==='source_kind'))db.exec("ALTER TABLE skill_runs ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'skill'");
-  /* 本次运行生成的音频产物（TTS 等命令工具输出）：完成时对比工作区前后差异入账，
-     供对话与执行记录内播放。JSON 数组 [{name,size}]，空串=无。 */
-  if(!db.prepare('PRAGMA table_info(skill_runs)').all().some(c=>c.name==='audio'))db.exec("ALTER TABLE skill_runs ADD COLUMN audio TEXT NOT NULL DEFAULT ''");
+  ensureSchema(db, ['skills']);
   db.prepare("UPDATE skill_runs SET status='interrupted',finished_at=? WHERE status IN ('running','queued')").run(now());
   portableDir=portableDir?path.resolve(portableDir):'';
   const portableSkills=portableDir?path.join(portableDir,'skills'):'',portableCli=portableDir?path.join(portableDir,'cli'):'';

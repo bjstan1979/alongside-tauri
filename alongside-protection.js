@@ -1,4 +1,5 @@
 'use strict';
+const { ensureSchema } = require('./alongside-db-schema.js');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {fork}=require('node:child_process');
 function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,intervalMs=60000,startupMs=3000,timeoutMs=180000,forkWorker=fork,env=process.env}){
@@ -83,7 +84,7 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
     if(config.enabled)tick();
     const p=paths();json(ctx.res,200,{enabled:config.enabled,nasConfigured:!!p.nasDir,nasDir:p.nasDir,nasMount:p.nasMount,nasSource:p.nasSource,nasEnvLocked});
   });
-  db.exec(`CREATE TABLE IF NOT EXISTS user_guides (user TEXT PRIMARY KEY, welcomed INTEGER NOT NULL DEFAULT 0, practice_uid TEXT, step INTEGER NOT NULL DEFAULT 0)`);
+  ensureSchema(db, ['protection']);
   route('GET','/api/guide',({USER,res})=>{
     const guide=db.prepare('SELECT welcomed,practice_uid,step FROM user_guides WHERE user=?').get(USER)||{welcomed:0,practice_uid:null,step:0};
     const hasNotes=!!db.prepare('SELECT 1 FROM notes WHERE user=? LIMIT 1').get(USER);

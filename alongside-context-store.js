@@ -15,19 +15,10 @@ async function parseBody(readBody,req,limit){
   if(!body||typeof body!=='object'||Array.isArray(body))bad('请求体必须是 JSON 对象。');
   return body;
 }
+const { ensureSchema } = require('./alongside-db-schema.js');
 const hasTable=(db,table)=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
 function createContextStore(db){
-  db.exec(`CREATE TABLE IF NOT EXISTS context_archives(id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,scope TEXT NOT NULL,body TEXT NOT NULL,created_at INTEGER NOT NULL);
-    CREATE INDEX IF NOT EXISTS context_archive_owner ON context_archives(user,note_uid,scope);
-    CREATE TABLE IF NOT EXISTS context_views(user TEXT NOT NULL,note_uid TEXT NOT NULL,session TEXT NOT NULL,version INTEGER NOT NULL,last_id INTEGER NOT NULL,messages TEXT NOT NULL,PRIMARY KEY(user,note_uid,session));
-    CREATE TABLE IF NOT EXISTS context_bindings(user TEXT NOT NULL,session TEXT NOT NULL,note_uid TEXT NOT NULL,PRIMARY KEY(user,session));
-    CREATE TABLE IF NOT EXISTS context_excluded_turns(user TEXT NOT NULL,note_uid TEXT NOT NULL,session TEXT NOT NULL,turn_id TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user,note_uid,session,turn_id));`);
-  db.exec(`CREATE TABLE IF NOT EXISTS context_turn_controls(user TEXT NOT NULL,note_uid TEXT NOT NULL,session TEXT NOT NULL,turn_id TEXT NOT NULL,withdrawn INTEGER NOT NULL DEFAULT 0,blocked INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,PRIMARY KEY(user,note_uid,session,turn_id));
-    INSERT OR IGNORE INTO context_turn_controls SELECT user,note_uid,session,turn_id,0,1,0,created_at FROM context_excluded_turns;
-    CREATE TABLE IF NOT EXISTS context_archive_epochs(user TEXT NOT NULL,note_uid TEXT NOT NULL,scope TEXT NOT NULL,version INTEGER NOT NULL,PRIMARY KEY(user,note_uid,scope));
-    CREATE TABLE IF NOT EXISTS context_revoked_archives(id TEXT PRIMARY KEY);
-    CREATE TABLE IF NOT EXISTS context_paging_roots(id TEXT PRIMARY KEY);
-    CREATE TABLE IF NOT EXISTS context_scope_bindings(user TEXT NOT NULL,session TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,PRIMARY KEY(user,session));`);
+  ensureSchema(db, ['context']);
   if(hasColumn(db,'bookshelves','bookshelf_uid')&&hasColumn(db,'notes','bookshelf_uid')){
     db.exec(`INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid)
       SELECT DISTINCT cb.user,cb.session,n.bookshelf_uid

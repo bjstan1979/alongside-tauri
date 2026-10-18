@@ -1,4 +1,5 @@
 'use strict';
+const { ensureSchema } = require('./alongside-db-schema.js');
 const {currentTimePrompt}=require('./alongside-history.js');
 // Persistent, note-scoped jobs. Independent workers are read-only; explicit
 // companion wakes publish original-session replies and a dedicated page only.
@@ -93,23 +94,8 @@ function reportDocument(title,markdown){
 function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,now=Date.now,interval=2000,maxMs=1800000,retryDelay=5000}){
   const contextStore=createContextStore(db);
   const companion=createTaskSession({db,now});
-  db.exec(`CREATE TABLE IF NOT EXISTS planned_tasks (
-    id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,title TEXT NOT NULL,instruction TEXT NOT NULL,
-    reference_ids TEXT NOT NULL,model TEXT NOT NULL,effort TEXT NOT NULL,web INTEGER NOT NULL,created_at INTEGER NOT NULL,archived INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE IF NOT EXISTS task_runs (
-    id TEXT PRIMARY KEY,task_id TEXT NOT NULL,user TEXT NOT NULL,note_uid TEXT NOT NULL,status TEXT NOT NULL,due_at INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,started_at INTEGER,finished_at INTEGER,snapshot TEXT,snapshot_meta TEXT,report TEXT NOT NULL DEFAULT '',events TEXT NOT NULL DEFAULT '[]',error TEXT NOT NULL DEFAULT '',reference_id TEXT,seen INTEGER NOT NULL DEFAULT 0);
-    CREATE INDEX IF NOT EXISTS task_run_due ON task_runs(status,due_at);
-    CREATE INDEX IF NOT EXISTS task_run_owner ON task_runs(user,note_uid,created_at);`);
-  for(const [table,columns]of Object.entries({planned_tasks:{version:'INTEGER NOT NULL DEFAULT 1',schedule:"TEXT NOT NULL DEFAULT '{\"kind\":\"once\",\"missed\":\"skip\"}'",paused:'INTEGER NOT NULL DEFAULT 0',pause_reason:"TEXT NOT NULL DEFAULT ''",next_due:'INTEGER',parent_run_id:'TEXT',budget_ms:'INTEGER NOT NULL DEFAULT 600000',max_rounds:'INTEGER NOT NULL DEFAULT 9',max_tools:'INTEGER NOT NULL DEFAULT 16',max_output_tokens:'INTEGER NOT NULL DEFAULT 16384'},task_runs:{task_config:'TEXT',checkpoint:'TEXT',checkpoint_at:'INTEGER',phase:"TEXT NOT NULL DEFAULT ''",round_count:'INTEGER NOT NULL DEFAULT 0',tool_count:'INTEGER NOT NULL DEFAULT 0',retry_count:'INTEGER NOT NULL DEFAULT 0',elapsed_ms:'INTEGER NOT NULL DEFAULT 0',previous_run_id:'TEXT',schedule_due:'INTEGER'}})){
-    const existing=new Set(db.prepare('PRAGMA table_info('+table+')').all().map(c=>c.name));for(const [name,type]of Object.entries(columns))if(!existing.has(name))db.exec('ALTER TABLE '+table+' ADD COLUMN '+name+' '+type);
-  }
-  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS task_schedule_slot ON task_runs(task_id,schedule_due) WHERE schedule_due IS NOT NULL');
-  for(const [name,type]of Object.entries({execution_mode:"TEXT NOT NULL DEFAULT 'background'",notify:"INTEGER NOT NULL DEFAULT 0",origin_session:"TEXT NOT NULL DEFAULT ''",created_by:"TEXT NOT NULL DEFAULT 'user'",wake_by:"TEXT NOT NULL DEFAULT 'user'"})){
-    if(!db.prepare('PRAGMA table_info(planned_tasks)').all().some(c=>c.name===name))db.exec('ALTER TABLE planned_tasks ADD COLUMN '+name+' '+type);
-  }
+  ensureSchema(db, ['tasks']);
   if(companion.enabled)db.exec("UPDATE planned_tasks SET origin_session=coalesce((SELECT session FROM notes WHERE notes.user=planned_tasks.user AND notes.note_uid=planned_tasks.note_uid),'') WHERE origin_session=''");
-  if(!db.prepare('PRAGMA table_info(task_runs)').all().some(c=>c.name==='dispatch_actor'))db.exec("ALTER TABLE task_runs ADD COLUMN dispatch_actor TEXT NOT NULL DEFAULT 'user'");
   let active=null,closed=false,foreground=0,lastTick=now(),firstTick=true;
   const wakeReadyAt=now()+(interval?20000:0); // Let existing browser heartbeats rejoin after restart.
   const noteRow=(user,uid)=>{const n=db.prepare('SELECT note_uid,bookshelf_uid,title,content_md,version FROM notes WHERE user=? AND note_uid=?').get(user,uid);if(!n)bad('笔记不存在，请先保存笔记。',404);return n;};

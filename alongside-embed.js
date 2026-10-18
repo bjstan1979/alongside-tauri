@@ -175,43 +175,12 @@ async function embedTexts(cfg,http,texts,{signal,beforeRequest,timeoutMs=60000,a
 }
 function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,interval=90000,fetchImpl}){
   const {createSchemaProbe}=require('./alongside-schema-probe.js');
+  const {ensureSchema}=require('./alongside-db-schema.js');
   const probe=createSchemaProbe(db);
   const cfg=resolveConfig(root);
   const http=fetchImpl||( (u,o)=>fetch(u,o));
   const client=(texts,options)=>embedTexts(cfg,http,texts,options);
-  db.exec(`CREATE TABLE IF NOT EXISTS note_embed_chunks(
-    user TEXT NOT NULL,note_uid TEXT NOT NULL,page_id TEXT NOT NULL,
-    block_id TEXT NOT NULL,ord INTEGER NOT NULL,
-    text TEXT NOT NULL,hash TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',vec BLOB,dim INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY(user,note_uid,page_id,block_id,ord));
-    CREATE TABLE IF NOT EXISTS note_embed_meta(
-    user TEXT NOT NULL,note_uid TEXT NOT NULL,indexed_at INTEGER NOT NULL,
-    model TEXT NOT NULL DEFAULT '',chunks INTEGER NOT NULL DEFAULT 0,
-    error TEXT NOT NULL DEFAULT '',last_seq INTEGER NOT NULL DEFAULT 0,
-    updated_mark TEXT NOT NULL DEFAULT '',PRIMARY KEY(user,note_uid));`);
-  if(!db.prepare('PRAGMA table_info(note_embed_meta)').all().some(c=>c.name==='last_seq'))
-    db.exec('ALTER TABLE note_embed_meta ADD COLUMN last_seq INTEGER NOT NULL DEFAULT 0');
-  if(!db.prepare('PRAGMA table_info(note_embed_meta)').all().some(c=>c.name==='updated_mark'))
-    db.exec("ALTER TABLE note_embed_meta ADD COLUMN updated_mark TEXT NOT NULL DEFAULT ''");
-  /* ---- 参考资料语义索引（2026-10-08）：字面 /search 对同义改写无能为力（实测：
-     金瓶梅搜「马鞭打」0 命中，原文是「拿马鞭子打了二三十下」）。把 shared 参考
-     资料的 document 章节/块也嵌入，0 命中时回落语义。资料 document 静态（导入后
-     不变）：无 stale 双信号，按「未索引/模型不同」判定，大文档分批机会式推进。 ---- */
-  db.exec(`CREATE TABLE IF NOT EXISTS ref_embed_chunks(
-    user TEXT NOT NULL,reference_id TEXT NOT NULL,chapter INTEGER NOT NULL,
-    block INTEGER NOT NULL,ord INTEGER NOT NULL,
-    text TEXT NOT NULL,hash TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',vec BLOB,dim INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY(user,reference_id,chapter,block,ord));
-    CREATE TABLE IF NOT EXISTS ref_embed_meta(
-    user TEXT NOT NULL,reference_id TEXT NOT NULL,indexed_at INTEGER NOT NULL,
-    model TEXT NOT NULL DEFAULT '',chunks INTEGER NOT NULL DEFAULT 0,
-    error TEXT NOT NULL DEFAULT '',PRIMARY KEY(user,reference_id));`);
-  for(const [table] of [['note_embed_chunks'],['ref_embed_chunks']])
-    if(!db.prepare(`PRAGMA table_info(${table})`).all().some(c=>c.name==='model'))
-      db.exec(`ALTER TABLE ${table} ADD COLUMN model TEXT NOT NULL DEFAULT ''`);
-  db.exec(`CREATE TABLE IF NOT EXISTS embed_cache_revisions(
-    kind TEXT NOT NULL,user TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY(kind,user));`);
+  ensureSchema(db, ['embed']);
   for(const [kind,table]of [['note','note_embed_chunks'],['ref','ref_embed_chunks']]){
     for(const op of ['INSERT','DELETE','UPDATE']){
       const aliases=op==='UPDATE'?['OLD','NEW']:[op==='DELETE'?'OLD':'NEW'];
@@ -537,18 +506,6 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   /* Conversation recall is an opt-in query path, separate from note/reference vectors.
      Historical user words are clues, never inferred companion facts. No background
      work or transaction survives an await; one gate covers indexing and rebuilds. */
-  db.exec(`CREATE TABLE IF NOT EXISTS message_semantic_preferences(
-    user TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY(user,bookshelf_uid));
-    CREATE TABLE IF NOT EXISTS message_embed_chunks(
-    user TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,message_id INTEGER NOT NULL,
-    session TEXT NOT NULL,turn_id TEXT,created_at TEXT,text TEXT NOT NULL,
-    ord INTEGER NOT NULL,hash TEXT NOT NULL,model TEXT NOT NULL,vec BLOB,dim INTEGER NOT NULL,
-    PRIMARY KEY(user,bookshelf_uid,message_id,ord));
-    CREATE TABLE IF NOT EXISTS message_embed_meta(
-    user TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,message_id INTEGER NOT NULL,
-    hash TEXT NOT NULL,model TEXT NOT NULL,indexed_at INTEGER NOT NULL,chunks INTEGER NOT NULL,
-    PRIMARY KEY(user,bookshelf_uid,message_id));`);
   const hasMessageTable=name=>probe.hasTable(name);
   const columnsOf=name=>probe.columnsOf(name);
   if(hasMessageTable('messages')&&['id','user'].every(c=>columnsOf('messages').has(c)))

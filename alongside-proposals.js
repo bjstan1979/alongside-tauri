@@ -3,19 +3,10 @@
 const crypto=require('node:crypto');
 const codec=require('./alongside-core.js');
 const {countWords}=require('./alongside-bridge-notefns.js');
+const {ensureSchema}=require('./alongside-db-schema.js');
 const BODY_LIMIT=8*1024*1024, PAGE_LIMIT=4*1024*1024;
 function installProposals({db,route,readBody,json,pages}){
-  db.exec(`CREATE TABLE IF NOT EXISTS note_proposals(
-    user TEXT NOT NULL,note_uid TEXT NOT NULL,page_id TEXT NOT NULL,
-    proposal_id TEXT NOT NULL,proposal_version INTEGER NOT NULL,
-    base_json TEXT NOT NULL,draft_json TEXT NOT NULL,metadata_json TEXT NOT NULL,
-    PRIMARY KEY(user,note_uid,page_id),UNIQUE(proposal_id));
-    CREATE TRIGGER IF NOT EXISTS note_proposals_delete_note AFTER DELETE ON notes BEGIN
-      DELETE FROM note_proposals WHERE user=OLD.user AND note_uid=OLD.note_uid;
-    END;
-    CREATE TRIGGER IF NOT EXISTS note_proposals_delete_page AFTER DELETE ON note_pages BEGIN
-      DELETE FROM note_proposals WHERE user=OLD.user AND note_uid=OLD.note_uid AND page_id=OLD.page_id;
-    END;`);
+  ensureSchema(db, ['proposals']);
   const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
   const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
   const identity=(x,name)=>{if(typeof x!=='string'||!x||x.length>100)fail(400,'无效的 '+name);return x;};

@@ -17,103 +17,14 @@ function createSessionId(){
 }
 
 const {createSchemaProbe}=require('./alongside-schema-probe.js');
+const {ensureSchema}=require('./alongside-db-schema.js');
 const probes=new WeakMap();
 const probeFor=db=>{let p=probes.get(db);if(!p){p=createSchemaProbe(db);probes.set(db,p);}return p;};
 function hasColumn(db,table,column){return probeFor(db).hasColumn(table,column);}
 function hasTable(db,table){return probeFor(db).hasTable(table);}
 
 function ensureBookshelves(db,log=()=>{}){
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS bookshelves (
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      title TEXT NOT NULL,
-      icon TEXT NOT NULL DEFAULT 'books',
-      version INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      PRIMARY KEY(user,bookshelf_uid)
-    );
-    CREATE TABLE IF NOT EXISTS bookshelf_profiles (
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      name TEXT NOT NULL DEFAULT '',
-      persona TEXT NOT NULL DEFAULT '',
-      version INTEGER NOT NULL DEFAULT 1,
-      PRIMARY KEY(user,bookshelf_uid)
-    );
-    CREATE TABLE IF NOT EXISTS bookshelf_memories (
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      content TEXT NOT NULL DEFAULT '',
-      version INTEGER NOT NULL DEFAULT 1,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      PRIMARY KEY(user,bookshelf_uid)
-    );
-    CREATE TABLE IF NOT EXISTS bookshelf_memory_revisions (
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      version INTEGER NOT NULL,
-      origin TEXT NOT NULL CHECK(origin IN ('user','agent','system')),
-      actor TEXT NOT NULL,
-      tool_name TEXT,
-      summary TEXT,
-      turn_id TEXT,
-      request_id TEXT,
-      content TEXT NOT NULL,
-      content_len INTEGER NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      PRIMARY KEY(user,bookshelf_uid,version)
-    );
-    CREATE TABLE IF NOT EXISTS bookshelf_cares (
-      care_uid TEXT NOT NULL,
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
-      description TEXT NOT NULL DEFAULT '' CHECK(length(description)<=2000),
-      next_step TEXT NOT NULL DEFAULT '' CHECK(length(next_step)<=1000),
-      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','paused','resolved')),
-      source_message_id INTEGER,
-      last_mentioned_at TEXT,
-      confirmed_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      PRIMARY KEY(user,bookshelf_uid,care_uid)
-    );
-    /* This shelf ledger survives individual deletes: version zero must never
-       become reusable after removing the last private care. No content history. */
-    CREATE TABLE IF NOT EXISTS bookshelf_care_versions (
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      version INTEGER NOT NULL CHECK(version>=0),
-      PRIMARY KEY(user,bookshelf_uid)
-    );
-    CREATE TABLE IF NOT EXISTS bookshelf_session_owners (
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      canonical_session TEXT NOT NULL,
-      chosen_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      PRIMARY KEY(user,bookshelf_uid)
-    );
-    CREATE TABLE IF NOT EXISTS bookshelf_title_markers (
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      marked_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      PRIMARY KEY(user,bookshelf_uid)
-    );
-  `);
-  for(const [column,definition] of [['bookshelf_uid','TEXT'],['icon',"TEXT NOT NULL DEFAULT 'notebook'"]]){
-    if(!hasColumn(db,'notes',column))db.exec(`ALTER TABLE notes ADD COLUMN ${column} ${definition}`);
-  }
-  if(!hasColumn(db,'bookshelves','session'))db.exec('ALTER TABLE bookshelves ADD COLUMN session TEXT');
-  db.exec(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_bookshelves_uid ON bookshelves(bookshelf_uid);
-    CREATE INDEX IF NOT EXISTS idx_bookshelves_user ON bookshelves(user,updated_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_notes_bookshelf ON notes(user,bookshelf_uid,updated_at DESC);
-    /* Moves are restricted to the authenticated organize API. A SQL trigger
-       would block that server-side reassignment after legacy migration. */
-    DROP TRIGGER IF EXISTS notes_bookshelf_uid_immutable;
-  `);
+  ensureSchema(db, ['bookshelves']);
   // Preserve the incumbent memory as the first recoverable snapshot. Existing
   // databases start their ledger at the current version; no fictional history is invented.
   db.prepare(`INSERT OR IGNORE INTO bookshelf_memory_revisions

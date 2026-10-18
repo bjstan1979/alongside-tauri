@@ -168,3 +168,11 @@ Electron preload 只暴露 `alongsideDesktop.selectionMenu` 标记；主进程�
 ## 夜读原生控件与弹层
 
 宿主在根和 body 上维护 `color-scheme`，并让 `dialog/input/select/textarea` 继承；夜读时 Chrome 的原生下拉、日期/时间弹出和表单自动填充使用暗色。所有 `select option` 显式使用 `--paper/--ink`，书架切换/移动、页跳转、设置、任务、资料阅读器和代码块语言选项共用该契约。令牌输入弹窗、通用输入/确认框、来路、写作约定、资料任务表单和链接选择器使用主题变量；BlockNote portal 菜单把 `--bn-colors-*` 映射到 `--paper/--ink/--line`，块类型、斜杠菜单、六点菜单和颜色子菜单在夜读下为暗底浅字。PDF 页面与 EPUB 内容的白色属于资料本体，不改成应用背景。
+
+## 桥接端数据库结构
+
+所有 `CREATE TABLE` / `ALTER TABLE` 语句物理集中在 `alongside-db-schema.js`。它按功能分组（`core`、`bookshelves`、`context`、`embed`、`ferment`、`pages`、`proposals`、`references`、`skills`、`tasks` 等）导出 `ensureSchema(db, groups)`：建表用 `IF NOT EXISTS`，加列先用 schema probe 判重，因此对任意旧库和独立测试夹具都幂等。`openBridgeDatabase` 启动时一次安装全部分组；单独安装某个模块（测试或工具脚本）只安装自己的分组，避免给简化夹具添加无关列。
+
+数据迁移、回填、去重和触发器仍留在所属模块。少数索引必须跟在迁移之后建立（`idx_notes_uid` 在重复 UID 收敛后、`note_reference_shelf_owner` 在旧引用合并后），这些语句与迁移代码同处，避免启动顺序回归。FTS5 虚表与触发器因依赖可选扩展，仍由 `alongside-search-index.js` / `alongside-references.js` 的 `try/catch` 路径维护。
+
+新增功能表时：在 `alongside-db-schema.js` 的对应分组添加建表/加列语句，更新 `test/schema-consolidation.test.js` 的表清单。该测试同时禁止 13 个功能模块重新出现 `CREATE TABLE` / `ALTER TABLE`。
