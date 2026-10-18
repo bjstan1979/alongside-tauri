@@ -172,7 +172,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.match(await page.locator('#memoryEditor').inputValue(),/先听我说/);
     // Verify the actual request, not just the prompt builder.
     let sent;
-    await page.route('**/v1/chat/completions',async r=>{sent=r.request().postDataJSON();await r.fulfill({json:{choices:[{message:{role:'assistant',content:'我在。'},finish_reason:'stop'}]}});});
+    await page.route('**/api/chat/completions*',async r=>{sent=r.request().postDataJSON();await r.fulfill({json:{choices:[{message:{role:'assistant',content:'我在。'},finish_reason:'stop'}]}});});
     await page.evaluate(async base=>await saveModelConfig({base:base+'/v1',key:'fixture',model:'fixture-model'}),base);
     await page.evaluate(()=>callRealAPI('你好','',null));
     assert.match(sent.messages[0].content,/先听我说/);assert.ok(!sent.messages[0].content.includes('旧全局'));

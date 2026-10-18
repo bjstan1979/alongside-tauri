@@ -23,7 +23,7 @@ const root=path.resolve(__dirname,'..');
     await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'fixture'})));
     const requests=[];
-    await page.route('**/model/chat/completions',async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       const b=route.request().postDataJSON();requests.push(b);
       fs.appendFileSync(path.join(tmp,'model-requests.jsonl'),JSON.stringify({tools:b.tools?.map(t=>t.function.name),messages:b.messages.map(m=>({role:m.role,tool_calls:m.tool_calls?.map(c=>c.function.name),content:String(m.content||'').slice(0,120)}))})+'\n');
       const calls=new Map(b.messages.flatMap(m=>m.tool_calls?.map(c=>[c.id,c.function.name])||[]));

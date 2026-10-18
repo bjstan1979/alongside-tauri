@@ -35,7 +35,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     assert.equal(await page.locator('#agCallback').inputValue(),'');
     await page.locator('#agModel').selectOption('gemini-test');assert.equal(await page.locator('#cfgThinking').inputValue(),'');
     await page.locator('#cfgThinking').selectOption('high');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
-    const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'antigravity');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'old-api-key');
+    const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'antigravity');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'');assert.equal(config.key_set,true);
     await page.evaluate(()=>{
       const original=document.createElement;
       /* 2026-10-08 锁定语义：beginGenerating 的 isEditable 切换会让 PM 内部 renderHTML
@@ -121,7 +121,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     console.log('PASS: image prompt is model input only, absent from captions/exports/reload; writer captions remain supported');
     console.log('PASS: Gemini image generation, exact model/ratio, OAuth isolation, disk-backed insertion/reload, stop and stale-workspace fence');
     const compatibleRequests=[];
-    await page.route('https://api.example.test/v1/chat/completions',async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       compatibleRequests.push(JSON.parse(route.request().postData()));
       await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({choices:[{message:{content:'effort fixture'},finish_reason:'stop'}]})});
     });

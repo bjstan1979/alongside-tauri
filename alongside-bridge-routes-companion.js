@@ -112,11 +112,56 @@ route('POST','/api/preferences',async({req,res,USER})=>{
   return json(res,200,preferencesResponse(USER));
 });
 
-// Model credentials are private account data, never included in logs or public assets.
-function modelConfigResponse(USER){
+// Model credentials are private account data. Opening is server-internal only;
+// browser responses expose presence flags and empty strings, never the secret.
+function readModelConfig(USER){
   const row=db.prepare('SELECT config,version FROM model_configs WHERE user=?').get(USER);
   const config=row?JSON.parse(row.config):{};
-  return {config:secrets?secrets.openConfig(config):config,version:row?.version||0,legacy_allowed:USER==='owner'};
+  return {config:secrets?secrets.openConfig(config):config,version:row?.version||0};
+}
+function maskModelConfig(config){
+  const out={...config};
+  for(const field of ['key','tavilyKey','anysearchKey']){
+    out[field]='';
+    out[field+'_set']=typeof config?.[field]==='string'&&config[field].length>0;
+  }
+  if(config?.compression&&typeof config.compression==='object'&&!Array.isArray(config.compression)){
+    const c=config.compression;
+    out.compression={...c,key:'',key_set:typeof c.key==='string'&&c.key.length>0};
+  }
+  return out;
+}
+function modelConfigResponse(USER){
+  const {config,version}=readModelConfig(USER);
+  return {config:maskModelConfig(config),version,legacy_allowed:USER==='owner'};
+}
+/* Empty/omitted secret fields mean "keep the stored value"; null explicitly clears.
+   This lets the masked settings form save model/search changes without ever
+   receiving the plaintext key back. */
+function preserveStoredSecrets(input,existing){
+  if(!input||typeof input!=='object'||Array.isArray(input))return input;
+  const out={...input};
+  for(const field of ['key','tavilyKey','anysearchKey']){
+    if(out[field]===undefined||out[field]===''){
+      if(existing?.[field])out[field]=existing[field];
+      else delete out[field];
+    }else if(out[field]===null)delete out[field];
+  }
+  if(input.compression!==undefined){
+    if(input.compression&&typeof input.compression==='object'&&!Array.isArray(input.compression)){
+      const c={...input.compression},old=existing?.compression;
+      for(const field of ['key']){
+        if(c[field]===undefined||c[field]===''){
+          if(old?.[field])c[field]=old[field];
+          else delete c[field];
+        }else if(c[field]===null)delete c[field];
+      }
+      out.compression=c;
+    }
+  }else if(existing?.compression){
+    out.compression=existing.compression;
+  }
+  return out;
 }
 function validateModelConfig(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw new HttpError(400,'config 必须是对象');
@@ -151,7 +196,7 @@ function validateModelConfig(input){
 }
 route('GET','/api/model-config',({res,USER})=>json(res,200,modelConfigResponse(USER)));
 route('GET','/api/environment',({res,USER})=>{
-  const c=modelConfigResponse(USER).config,ag=antigravity.status(USER);
+  const c=readModelConfig(USER).config,ag=antigravity.status(USER);
   const assets=['alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','vendor/pdfjs/pdf.min.mjs','vendor/pdfjs/pdf.worker.min.mjs','vendor','bn-assets'];
   const missing=assets.filter(f=>!fs.existsSync(path.join(ROOT,f)));
   return json(res,200,{features:[
@@ -168,7 +213,10 @@ route('GET','/api/environment',({res,USER})=>{
 route('POST','/api/model-config',async({req,res,USER})=>{
   const body=JSON.parse(await readBody(req,65536)||'{}');
   if(!Number.isSafeInteger(body.expected_version)||body.expected_version<0)return json(res,400,{error:'expected_version required'});
-  const config=JSON.stringify(secrets?secrets.sealConfig(validateModelConfig(body.config)):validateModelConfig(body.config));
+  const existing=readModelConfig(USER).config;
+  const merged=preserveStoredSecrets(body.config,existing);
+  const validated=validateModelConfig(merged);
+  const config=JSON.stringify(secrets?secrets.sealConfig(validated):validated);
   const result=body.expected_version===0
     ?db.prepare('INSERT OR IGNORE INTO model_configs(user,config) VALUES(?,?)').run(USER,config)
     :db.prepare("UPDATE model_configs SET config=?,version=version+1,updated_at=datetime('now') WHERE user=? AND version=?").run(config,USER,body.expected_version);

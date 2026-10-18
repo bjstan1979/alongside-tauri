@@ -18,7 +18,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     browser=await tb.launchBrowser();page=await browser.newPage();await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/mock',key:'fixture',model:'fixture'})));
     let mode='tools',requests=0;
-    await page.route('**/mock/chat/completions',async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       const b=route.request().postDataJSON();requests++;
       if(mode==='tools'){
         if(b.messages.some(m=>m.role==='tool'&&String(m.content).includes('UNTRUSTED_FIXTURE_MARKER')))return route.fulfill({status:422,json:{error:{code:'content_policy_violation'}}});

@@ -103,6 +103,10 @@ async function restoreWorkspaceForSession(){
        选边后信封即带 md，此后不再误报）。 */
     const localMd = typeof envelope?.md === "string" ? envelope.md : null;
     const dbMd = note.content_md || "";
+    const baseMd = typeof envelope?.baseMd === 'string' ? envelope.baseMd : null;
+    const canCompare = baseMd != null && localMd != null;
+    const localDirty = canCompare && localMd.trim() !== baseMd.trim();
+    const serverDirty = canCompare && dbMd.trim() !== baseMd.trim();
     const differ = envelope?.document && dbDocument
       ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument)
       : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
@@ -111,18 +115,36 @@ async function restoreWorkspaceForSession(){
     if(state.noteUid!==note.note_uid||state.pageId!==note.page_id)return {ok:false,status:0,error:'workspace-changed'};
     const pending=proposals.some(p=>p.page_id===state.pageId);
     if(!fresh && !envelope?.proposalPreview && !pending && localHtml && dbHtml && differ){
-      dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
-      // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
-      state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
-      state.workspaceConflict = true;
-      setSavePhase('conflict', t('本地草稿与数据库不同，请在对话中选择要保留的版本。'));
-      setTimeout(() => {
-        if(!state._conflictPending) return;   // 已由 boot 在历史恢复后处理
-        showWorkspaceConflict();
-      }, 1500);
-      return { ok:false, status:0, error:"conflict-pending" };   // 默认先保持本地（现状），用户可一键切换
+      /* baseMd is the content this browser last wrote/acknowledged. It separates
+         an unsaved local draft from a newer server revision. Server wins when only
+         the database moved; the local draft wins and autosaves when only it moved. */
+      if(canCompare && !localDirty){
+        dlogErr("restore", "服务端版本更新，本地无未保存修改，直接采用库内版本：" + note.title);
+      }else if(canCompare && localDirty && !serverDirty){
+        state.syncedMd = baseMd;
+        state.syncedVersion = note.version || 1;
+        persistCurrentWorkspace(workspaceHTML());
+        setSavePhase('local');
+        updateWatch();
+        saveAll();
+        dlogErr("restore", "保留本地未保存草稿，基线之后服务端未变化：" + note.title);
+        return {ok:true, note};
+      }else{
+        dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
+        // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
+        state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
+        state.workspaceConflict = true;
+        setSavePhase('conflict', t('本地草稿与数据库不同，请在对话中选择要保留的版本。'));
+        setTimeout(() => {
+          if(!state._conflictPending) return;   // 已由 boot 在历史恢复后处理
+          showWorkspaceConflict();
+        }, 1500);
+        return { ok:false, status:0, error:"conflict-pending" };   // 默认先保持本地（现状），用户可一键切换
+      }
     }
     await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "恢复会话工作区", dbDocument);
+    state.syncedMd = dbMd;
+    state.syncedVersion = note.version || 1;
     persistCurrentWorkspace(workspaceHTML());
     setSavePhase('synced');
     updateWatch();

@@ -105,7 +105,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     check("loading saved note updates displayed title",await titleSynced("那次告别"));
     // Drive the actual selection action with a model that tries an unauthorized edit.
     const requests=[];
-    await page.route("**/companion-model/chat/completions",async route=>{
+    await page.route("**/api/chat/completions*",async route=>{
       const body=route.request().postDataJSON();requests.push(body);
       if(requests.length===1){
         const calls=[{index:0,id:"forbidden-edit",type:"function",function:{name:"edit_workspace",arguments:JSON.stringify({operations:[{op:"append",markdown:"不该出现的修改"}]})}}];

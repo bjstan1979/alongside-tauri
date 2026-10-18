@@ -47,7 +47,7 @@ function contextClient(c,identity,session,signal){
          否则 res.json() 会让“正在整理阅读记忆”永久占住生成状态。 */
       const deadline=summarySignal(signal);
       try{
-        const res=await apiFetch(modelEndpoint(selected),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
+        const res=await apiFetch(modelEndpoint(selected,true),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
         const data=await readSummaryResponse(res);await verify();return data;
       }catch(error){
         if(deadline.expired())throw Object.assign(new Error('compression timeout'),{code:'SUMMARY_TIMEOUT'});

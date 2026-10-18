@@ -12,7 +12,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
     browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test'})));
-    await page.route('**/model/chat/completions',async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       const b=route.request().postDataJSON();requests.push(b);const text=b.messages.findLast(m=>m.role==='user')?.content||'',old=text.includes('请处理旧页内容'),fresh=text.includes('请安排后续内容');
       const prefix=old?'old-page':fresh?'fresh-page':'page-tool';
       const steps=old||fresh?[[old?'open_page':'new_page',old?{page_id:'page-1'}:{}],['read_workspace',{}],['edit_workspace',{reply:'已写入目标页',operations:[{op:'append',markdown:old?'Agent旧页补充验证':'Agent自主新页写入验证'}]}]]:[['new_page',{}]];

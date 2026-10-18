@@ -218,6 +218,7 @@ function startTaskWorker(){
 startTaskWorker();
 
 require('./alongside-bridge-routes-companion.js')({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets });
+require('./alongside-model-proxy.js').installModelProxy({ route, readBody, json, HttpError, db, secrets, tasks, ferment });
 require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, noteSearch });
 
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
@@ -390,7 +391,7 @@ for(const {server, protocol, port} of listeners){
 }
 /* 退出时回收后台设施：保护定时器与备份 worker、任务调度定时器与运行中任务中止。
    两个安装器都返回 close()，此前未接线；SIGKILL 之外的所有退出路径都会走到。 */
-const shutdown=()=>{shuttingDown=true;try{taskWorker?.kill('SIGTERM');}catch(e){}try{skills.close();}catch(e){}try{protection.close();}catch(e){}try{tasks.close();}catch(e){}};
+const shutdown=()=>{shuttingDown=true;try{taskWorker?.kill('SIGTERM');}catch(e){}try{noteSearch.close?.();}catch(e){}try{skills.close();}catch(e){}try{protection.close();}catch(e){}try{tasks.close();}catch(e){}};
 process.once('exit',shutdown);
 process.once('SIGTERM',()=>{shutdown();process.exit(0);});
 /* 兼底（审查#1）：未处理的 rejection 不再按 Node 22 默认行为击落桥接服务；

@@ -123,7 +123,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     await page.unroute('**/api/related');
     console.log('PASS: related button recovers after failure (no permanent disable)');
     /* 口语版回顾：单发模型调用（不进会话）+ TTS 播放，文本留在面板可读 */
-    await page.route('**/digest-model/chat/completions', async route=>{
+    await page.route('**/api/chat/completions*', async route=>{
       const req=route.request().postDataJSON();
       assert.equal(req.stream,false,'回顾请求必须非流式');
       assert.ok(req.messages[0].content.includes('口语版回顾'),'须带口语回顾系统提示');

@@ -541,9 +541,15 @@ export function bindSettings(){
       if(navigation!==settingsNavigation||!settings.classList.contains('open'))return;
       const c = cfg();
       $("#cfgBase").value = c.base || "";
-      $("#cfgKey").value = c.key || "";
-      $('#cfgTavilyKey').value=c.tavilyKey||'';
-      $('#cfgAnysearchKey').value=c.anysearchKey||'';
+      /* Keys never leave the bridge. An empty field means "keep the stored key";
+         the placeholder tells the user one is already present. */
+      const keyHint=(set,empty)=>set?t('已保存；留空保留'):empty;
+      $("#cfgKey").value = "";
+      $("#cfgKey").placeholder = keyHint(c.key_set,'eyJ...或 sk-...');
+      $('#cfgTavilyKey').value='';
+      $('#cfgTavilyKey').placeholder=keyHint(c.tavilyKey_set,'tvly-...');
+      $('#cfgAnysearchKey').value='';
+      $('#cfgAnysearchKey').placeholder=keyHint(c.anysearchKey_set,'可留空使用匿名额度');
       $('#cfgEnvironmentStatus').textContent='';
       $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
       $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
@@ -553,6 +559,8 @@ export function bindSettings(){
       $('#cfgSummaryMode').value=compression.enabled?'custom':'inherit';
       $('#cfgSummaryProvider').value=compression.provider==='antigravity'?'antigravity':'openai';
       for(const [id,key] of [['Base','base'],['Key','key'],['Model','model'],['Thinking','reasoning_effort']])$('#cfgSummary'+id).value=compression[key]||'';
+      $('#cfgSummaryKey').value='';
+      $('#cfgSummaryKey').placeholder=keyHint(compression.key_set,'');
       $('#cfgSummaryGoogleModel').replaceChildren(new Option(t('读取模型列表后选择'),''));
       $('#cfgSummaryGoogleModel').dataset.preferred=compression.provider==='antigravity'?compression.model||'':'';
       syncCompressionForm();
@@ -572,7 +580,9 @@ export function bindSettings(){
     if(google && (!agAccount?.connected || agAccount.needsLogin || !selected)){showToast(t("请先完成 Google 授权并选择可用模型"));return;}
     if($("#cfgThinking").selectedOptions[0]?.disabled){showToast(t("当前模型不支持这个思考等级，请选择默认或可用等级"));return;}
     const compression={enabled:$('#cfgSummaryMode').value==='custom',provider:$('#cfgSummaryProvider').value,
-      base:$('#cfgSummaryBase').value.trim(),key:$('#cfgSummaryKey').value.trim(),model:$('#cfgSummaryModel').value.trim(),reasoning_effort:$('#cfgSummaryThinking').value};
+      base:$('#cfgSummaryBase').value.trim(),key:$('#cfgSummaryKey').value.trim(),
+      key_set:!!($('#cfgSummaryKey').value.trim()||previous.compression?.key_set),
+      model:$('#cfgSummaryModel').value.trim(),reasoning_effort:$('#cfgSummaryThinking').value};
     try{
       if(compression.provider==='antigravity')compression.model=compression.enabled?validateSummaryGoogle():$('#cfgSummaryGoogleModel').value||previous.compression?.model||'';
       compressionConfig({compression});

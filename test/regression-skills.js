@@ -25,7 +25,7 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
     assert.deepEqual((await api('skills?note_uid='+uid)).config.enabled,['echo-skill','second-skill']);
     let round=0;const modelRequests=[];
     const tool=(name,args,id)=>({id,type:'function',function:{name,arguments:JSON.stringify(args)}});
-    await page.route('**/v1/chat/completions',async r=>{const req=r.request().postDataJSON();modelRequests.push(req);round++;
+    await page.route('**/api/chat/completions*',async r=>{const req=r.request().postDataJSON();modelRequests.push(req);round++;
       const message=round===1?{role:'assistant',content:'',tool_calls:[tool('list_skills',{},'s1'),tool('read_skill',{id:'echo-skill'},'s2'),tool('check_skill',{skill_id:'echo-skill',programs:['node','bash']},'s3')]}:round===2?{role:'assistant',content:'',tool_calls:[tool('run_skill_command',{skill_id:'echo-skill',program:'node',args:['-e','console.log("通用技能执行成功")']},'s4')]}:{role:'assistant',content:'命令已经准备好，尚未执行，等你确认。'};
       if(req.stream){if(message.tool_calls)message.tool_calls=message.tool_calls.map((t,index)=>({...t,index}));await r.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:message,finish_reason:null}]})+'\n\ndata: '+JSON.stringify({choices:[{delta:{},finish_reason:message.tool_calls?'tool_calls':'stop'}]})+'\n\ndata: [DONE]\n\n'});}else await r.fulfill({json:{choices:[{message,finish_reason:message.tool_calls?'tool_calls':'stop'}]}});
     });

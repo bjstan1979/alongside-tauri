@@ -1,8 +1,10 @@
 'use strict';
+const path = require('node:path');
+const { Worker } = require('node:worker_threads');
 /* 笔记全文索引（FTS5 trigram）：把 notes 第 1 页与 note_pages 后续页统一进一张索引表，
    搜索不再对大正文做 LIKE 全表扫描。trigram 分词支持中文子串匹配（SQLite ≥ 3.34）；
    不可用时调用方回落到原有 LIKE 路径，启动不失败。 */
-function createNoteSearch({ db, log = () => {} }) {
+function createNoteSearch({ db, log = () => {}, workerPath = path.join(__dirname, 'alongside-search-backfill-worker.js') }) {
   let ready = false;
   try {
     db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS note_search USING fts5(user UNINDEXED,note_uid UNINDEXED,page_id UNINDEXED,title,content,tokenize='trigram');");
@@ -45,24 +47,70 @@ function createNoteSearch({ db, log = () => {} }) {
   }
 
   /* 一次性回填 + 启动对账：触发器只覆盖后续写入；旧库、异常退出或手工改库造成的
-     行数漂移在这里修复。只比对行数，不解析正文。 */
+     行数漂移在这里修复。只比对行数，不解析正文。真实文件库把回填放到 worker，
+     主线程在回填期间让 search 返回 null（路由自动回落 LIKE），不阻塞 HTTP/SSE。 */
+  let backfilling = false, backfillFailed = false, worker = null, settleBackfill = null;
+  let whenReady = Promise.resolve(true);
+  const dbPath = (() => {
+    try { return db.prepare('PRAGMA database_list').all().find(row => row.name === 'main')?.file || ''; } catch { return ''; }
+  })();
+  const rows = () => db.prepare('SELECT count(*) n FROM note_search').get().n;
+  const expected = () => (db.prepare('SELECT count(*) n FROM notes').get().n) + (tables.has('note_pages') ? db.prepare('SELECT count(*) n FROM note_pages').get().n : 0);
+  const setMarker = () => db.prepare("INSERT OR REPLACE INTO state(key,value) VALUES('note_search_v1','1')").run();
+  const syncBackfill = () => {
+    const started = Date.now();
+    db.exec('DELETE FROM note_search;');
+    db.exec("INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,'page-1',title,content_md FROM notes;");
+    if (tables.has('note_pages')) db.exec('INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,page_id,title,content_md FROM note_pages;');
+    setMarker();
+    log('[search] 笔记索引回填完成：' + rows() + ' 行，' + (Date.now() - started) + 'ms');
+  };
   try {
-    const rows = () => db.prepare('SELECT count(*) n FROM note_search').get().n;
-    const expected = () => (db.prepare('SELECT count(*) n FROM notes').get().n) + (tables.has('note_pages') ? db.prepare('SELECT count(*) n FROM note_pages').get().n : 0);
     const marker = db.prepare("SELECT value FROM state WHERE key='note_search_v1'").get();
     if (!marker || rows() !== expected()) {
-      const started = Date.now();
-      db.exec('DELETE FROM note_search;');
-      db.exec("INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,'page-1',title,content_md FROM notes;");
-      if (tables.has('note_pages')) db.exec('INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,page_id,title,content_md FROM note_pages;');
-      db.prepare("INSERT OR REPLACE INTO state(key,value) VALUES('note_search_v1','1')").run();
-      log('[search] 笔记索引回填完成：' + rows() + ' 行，' + (Date.now() - started) + 'ms');
+      if (!dbPath) {
+        syncBackfill();
+      } else if (!marker && expected() === 0) {
+        setMarker();
+      } else {
+        backfilling = true;
+        whenReady = new Promise(resolve => { settleBackfill = resolve; });
+        try {
+          worker = new Worker(workerPath, { workerData: { dbPath } });
+          let settled = false;
+          const finish = (ok, error) => {
+            if (settled) return;
+            settled = true;
+            backfilling = false;
+            backfillFailed = !ok;
+            if (!ok) log('[search] 笔记索引后台回填失败（搜索回落 LIKE）：' + error);
+            settleBackfill?.(ok);
+            settleBackfill = null;
+            try { worker?.terminate(); } catch {}
+          };
+          worker.once('message', message => {
+            if (message?.ok) {
+              log('[search] 笔记索引后台回填完成：' + message.rows + ' 行，' + message.ms + 'ms');
+              finish(true);
+            } else finish(false, message?.error || 'unknown error');
+          });
+          worker.once('error', error => finish(false, error?.message || error));
+          worker.once('exit', code => { if (backfilling) finish(false, 'worker exit ' + code); });
+        } catch (error) {
+          backfilling = false;
+          backfillFailed = true;
+          log('[search] 无法启动索引回填 worker（搜索回落 LIKE）：' + (error?.message || error));
+          whenReady = Promise.resolve(false);
+        }
+      }
     }
   } catch (error) {
+    backfillFailed = true;
     log('[search] 笔记索引回填失败（搜索会回落 LIKE）：' + (error?.message || error));
   }
 
   function search(user, query, limit = 20) {
+    if (backfilling || backfillFailed) return null;
     const term = String(query || '').trim();
     if (!term || term.length < 3) return null;   /* trigram 至少 3 个字符 */
     try {
@@ -75,7 +123,8 @@ function createNoteSearch({ db, log = () => {} }) {
     }
   }
 
-  return { search, ready: true };
+  return { search, ready: true, whenReady: () => whenReady,
+    close() { try { worker?.terminate(); } catch {} } };
 }
 
 /* Reciprocal Rank Fusion：把 FTS 片段与语义片段按名次合并，避免两套分数尺度不可比。

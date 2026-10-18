@@ -40,7 +40,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
       const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));
       await tb(p,auth);
       await p.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/foundation-model',key:'fixture',model:'fixture'})));
-      await p.route('**/foundation-model/chat/completions', async route=>{
+      await p.route('**/api/chat/completions*', async route=>{
         const request=route.request().postDataJSON();
         const system=request.messages[0].content;
         assert.ok(system.includes(COMPANION_FOUNDATION),'actual request retains full fixed foundation');
@@ -142,7 +142,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     // Verify actual outbound model payload, streaming rendering, and historical text stability.
     await page.evaluate(async ()=>await saveModelConfig({base:'https://identity-model.test',key:'fixture',model:'fixture'}));
     let outgoing;
-    await page.route('https://identity-model.test/**',async r=>{
+    await page.route('**/api/chat/completions*',async r=>{
       outgoing=r.request().postDataJSON();
       await r.fulfill({status:200,contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'这是一段值得保留的回应。'}}]})+'\n\ndata: [DONE]\n\n'});
     });

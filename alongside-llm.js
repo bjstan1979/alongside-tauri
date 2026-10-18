@@ -144,7 +144,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
     if (text.length > MAX_RESPONSE_BYTES) throw new ProviderError('兼容接口响应超出大小限制。', 502);
     let data;
     try { data = JSON.parse(text); } catch { throw new ProviderError('兼容接口返回了无法解析的 JSON。', 502); }
-    if (data?.error) throw providerErrorFor(Number(data.error.status) || 502, JSON.stringify(data.error));
+    if (data?.error) throw providerErrorFor(Number(data.error?.status ?? data.status) || 502, JSON.stringify(data.error));
     const choice = data?.choices?.[0];
     if (!choice?.message) throw new ProviderError('兼容接口未返回有效结果。', 502);
     const message = choice.message;
@@ -197,7 +197,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
       if (raw === '[DONE]') { done = true; return; }
       let data;
       try { data = JSON.parse(raw); } catch { throw new ProviderError('兼容接口响应流格式无效。', 502); }
-      if (data?.error) throw providerErrorFor(Number(data.error.status) || 502, JSON.stringify(data.error));
+      if (data?.error) throw providerErrorFor(Number(data.error?.status ?? data.status) || 502, JSON.stringify(data.error));
       await apply(data.choices?.[0]);
     }
   };

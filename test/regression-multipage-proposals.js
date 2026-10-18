@@ -121,7 +121,7 @@ async function run({real=false,cfg=null,controlRef=null}={}){
    await open(ids[0]);
    for(let i=0;i<3;i++)steps.push(['open_page',{page_id:ids[i]}],['read_workspace',{}],['edit_workspace',{reply:'Synthetic typo corrected',operations:[{op:'replace_text',target_id:blockIds[i],find_text:fixtures[i].before,text:fixtures[i].after}]}]);
    steps.push(['open_page',{page_id:ids[0]}],['read_workspace',{}],['set_title',{title:'Synthetic ALPHA reviewed'}],['edit_workspace',{operations:[{op:'append',markdown:'ALPHA second edit retained.'}]}],['save_note',{}],['open_page',{page_id:ids[2]}]);
-   await page.route('**/model/chat/completions',async route=>{
+   await page.route('**/api/chat/completions*',async route=>{
     const body=route.request().postDataJSON();
     // Validate each latest tool result before advancing, even when history projects tool IDs.
     const result=body.messages.findLast(m=>m.role==='tool');

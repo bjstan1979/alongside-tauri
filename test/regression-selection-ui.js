@@ -44,7 +44,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   assert.equal(await page.locator('#bInput').inputValue(),'尚未发送的草稿');
   await page.locator('#bInput').fill('');
   const before=await page.evaluate(()=>workspaceHTML()),requests=[];
-  await page.route('**/selection-model/chat/completions',async route=>{requests.push(route.request().postDataJSON());await route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'我们先一起读这句。'},finish_reason:null}]})+'\n\ndata: [DONE]\n\n'});});
+  await page.route('**/api/chat/completions*',async route=>{requests.push(route.request().postDataJSON());await route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'我们先一起读这句。'},finish_reason:null}]})+'\n\ndata: [DONE]\n\n'});});
   await page.evaluate(async()=>await saveModelConfig({base:location.origin+'/selection-model',key:'mock',model:'fixture'}));
   ticket=await capture();await page.evaluate(t=>__alongsideSelectionMenu.run(t,'unclear'),ticket);
   await page.waitForFunction(()=>!state.generating&&document.querySelector('#bThread').textContent.includes('我们先一起读这句。')).catch(async e=>{console.log('DEBUG',ticket,requests.length,await page.evaluate(()=>({generating:state.generating,ref:state.selection,draft:document.querySelector('#bInput').value,thread:document.querySelector('#bThread').textContent,toast:document.querySelector('#toast')?.textContent})));throw e;});

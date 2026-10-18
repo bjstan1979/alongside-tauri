@@ -22,9 +22,10 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
   assert.equal(await page.locator('#commandsBody .materials-help').first().evaluate(e=>getComputedStyle(e).fontSize),'16px');
   await page.screenshot({path:path.join(tmp,'commands-paper.png'),fullPage:true});
   await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'commands-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1280,height:900});
   await page.setViewportSize({width:1280,height:1000});await page.evaluate(()=>document.body.dataset.theme='paper');
   let round=0;const requests=[];const call=(name,args)=>({id:'cli-'+round,type:'function',function:{name,arguments:JSON.stringify(args)}});
-  await page.route('**/v1/chat/completions',async r=>{const req=r.request().postDataJSON();requests.push(req);round++;
+  await page.route('**/api/chat/completions*',async r=>{const req=r.request().postDataJSON();requests.push(req);round++;
    const message=round===1?{role:'assistant',content:'',tool_calls:[call('list_command_tools',{})]}:round===2?{role:'assistant',content:'',tool_calls:[call('run_command_tool',{tool_id:'echo',args:['-e','console.log("独立CLI成功")']})]}:{role:'assistant',content:'命令等待确认，尚未执行。'};
    if(req.stream){if(message.tool_calls)message.tool_calls=message.tool_calls.map((t,index)=>({...t,index}));await r.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:message,finish_reason:null}]})+'\n\ndata: '+JSON.stringify({choices:[{delta:{},finish_reason:message.tool_calls?'tool_calls':'stop'}]})+'\n\ndata: [DONE]\n\n'});}else await r.fulfill({json:{choices:[{message,finish_reason:message.tool_calls?'tool_calls':'stop'}]}});
   });

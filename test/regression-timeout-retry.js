@@ -20,7 +20,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     /* timeoutMs=1200：第 2 次请求挂起时由页面端 apiFetch 计时器中止（真实超时路径） */
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test',timeoutMs:1200})));
     let reqCount=0;
-    await page.route('**/model/chat/completions',async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       reqCount++;
       const b=route.request().postDataJSON();
       const respond=async({toolCalls=null,content=null,finish})=>{

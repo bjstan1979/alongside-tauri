@@ -18,7 +18,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
     const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'}),requests=[],errors=[];
     page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
-    await page.route('**/intent-model/chat/completions',r=>{
+    await page.route('**/api/chat/completions*',r=>{
       requests.push(r.request().postDataJSON());
       return r.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'已收到这个具体邀请。'}}]})+'\n\ndata: [DONE]\n\n'});
     });

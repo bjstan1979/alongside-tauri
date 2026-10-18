@@ -166,6 +166,8 @@ async function commitWorkspace(note, html){
     state.noteUid = note.note_uid;
     state.noteId = note.id ?? null;
     state.noteVersion = note.version ?? null;
+    state.syncedMd = note.content_md || '';
+    state.syncedVersion = note.version ?? null;
     acceptPageIdentity(note);
     lastSnapshot=null; // Undo must never import a previous page into this one.
     state.workspaceConflict = false;
@@ -378,6 +380,8 @@ async function performSaveNote(snapshot, silent){
       syncSessionPointer();
       state.noteId = data.id;
       state.noteVersion = data.version;
+      state.syncedMd = snapshot.md;
+      state.syncedVersion = data.version;
       if(data.pages){state.pageList=data.pages;document.dispatchEvent(new Event('alongside:page'));}
       persistCurrentWorkspace();
       setSavePhase(AlongsideCore.equal(workspaceDocument(), snapshot.document) ? 'synced' : 'local');

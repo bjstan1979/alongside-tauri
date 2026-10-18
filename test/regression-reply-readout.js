@@ -64,7 +64,7 @@ function wav(){
       if(mode==='fail'||(mode==='middle-fail'&&text==='中间失败。'))return route.fulfill({status:504,json:{error:'synthetic TTS unavailable'}});
       await route.fulfill({json:{b64:wav().toString('base64'),mime:'audio/wav',boundaries:[]}});
     });
-    await page.route('**/readout-model/chat/completions',async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       const body=route.request().postDataJSON(),sc=scripts[modelIndex++];
       assert.ok(sc,'unexpected synthetic model request');
       models.push({stream:body.stream,tools:body.messages.filter(m=>m.role==='tool').map(m=>({tool_call_id:m.tool_call_id,content:m.content}))});

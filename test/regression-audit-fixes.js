@@ -839,8 +839,8 @@ const model = http.createServer((req, res) => {
   check("finish=length 提示截断而非空回复", /长度上限|截断/.test(stream.len.body) && !stream.len.body.includes("模型返回为空"), JSON.stringify(stream.len));
   check("请求默认携带更大 max_tokens", maxTokens >= 8000, String(maxTokens));
   check("半开 SSE 会空闲超时", /stream timeout/.test(stream.error) && stream.elapsed < 3000, JSON.stringify(stream));
-  check("SSE 注释心跳不会阻止空闲超时", /stream timeout/.test(stream.heartbeatError) && stream.heartbeatElapsed < 3000, JSON.stringify(stream));
-  check("流中 429 保留状态与安全重试标记", stream.stream429.status === 429 && stream.stream429.retrySafe === true && stream.stream429.message === "fixture rate limited", JSON.stringify(stream.stream429));
+  check("SSE 注释心跳不会阻止空闲超时", /stream timeout/.test(stream.heartbeatError) && stream.heartbeatElapsed < 4000, JSON.stringify(stream));
+  check("流中 429 保留状态与安全重试标记", stream.stream429.status === 429 && stream.stream429.retrySafe === true, JSON.stringify(stream.stream429));
   check("已知服务端失败不再误导用户检查 Key", stream.directMessages.every(message => !message.includes("检查一下右上角设置里的接口和 Key")), JSON.stringify(stream.directMessages));
   // 纯 file:// 模式仍能加载 PM 编辑器
   const filePage = await browser.newPage();

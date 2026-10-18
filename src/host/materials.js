@@ -267,7 +267,7 @@ async function loadFermentBody(body){
     model.replaceChildren(new Option(tr('正在读取模型…'),''));
     if(modelCfg().provider==='openai'){
       const c=modelCfg(),current=String(c.model||'').trim();
-      if(!(c.base&&c.key&&current)){
+      if(!(c.base&&(c.key||c.key_set)&&current)){
         model.replaceChildren(new Option(tr('请先配置兼容接口模型'),''));
         body.append(el('p','task-error',tr('开启前请先在设置里填写 Base URL、Key 与模型名。')));
         return;

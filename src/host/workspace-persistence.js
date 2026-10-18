@@ -11,7 +11,7 @@ export function createWorkspacePersistence({ state, createNoteUid, adapter = edi
       return {
         schema:3, noteUid:state.noteUid, id:state.noteId, session:state.session,pageId:state.pageId,pages:state.pageList,bookTitle:state.bookTitle,
         bookshelfUid:state.bookshelfUid,noteIcon:state.noteIcon,bookshelfTitle:state.bookshelfTitle,
-        version:state.noteVersion, html, md: mdCur, document, updatedAt:new Date().toISOString()
+        version:state.noteVersion, baseMd:typeof state.syncedMd==='string'?state.syncedMd:null, baseVersion:state.syncedVersion ?? null, html, md: mdCur, document, updatedAt:new Date().toISOString()
       };
     },
   };

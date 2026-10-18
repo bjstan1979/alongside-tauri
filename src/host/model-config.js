@@ -56,20 +56,21 @@ function compressionConfig(c){
   if(!['openai','antigravity'].includes(s.provider)||!s.model?.trim())throw new Error('请补全压缩模型配置。');
   if(s.provider==='openai'){
     let url;try{url=new URL(s.base);}catch{}
-    if(!url||!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||!s.key?.trim())throw new Error('请填写有效的压缩模型接口地址和 API Key。');
+    if(!url||!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)throw new Error('请填写有效的压缩模型接口地址和 API Key。');
+    if(!(s.key?.trim()||s.key_set))throw new Error('请填写有效的压缩模型接口地址和 API Key。');
   }
-  return {provider:s.provider,base:s.base?.trim()||'',key:s.key?.trim()||'',model:s.model.trim(),reasoning_effort:s.reasoning_effort||''};
+  return {provider:s.provider,base:s.base?.trim()||'',key:s.key?.trim()||'',key_set:!!(s.key?.trim()||s.key_set),model:s.model.trim(),reasoning_effort:s.reasoning_effort||''};
 }
 
 function useRealAPI(){
   const c = cfg();
   if(c.provider === 'antigravity') return !!c.model;
-  return !!(c.base && c.key && c.model);
+  return !!(c.base && c.model && (c.key || c.key_set));
 }
 
-function modelEndpoint(c){return c.provider === 'antigravity' ? '/api/antigravity/chat/completions' : c.base.replace(/\/$/,'')+'/chat/completions';}
+function modelEndpoint(c,compression=false){return c.provider === 'antigravity' ? '/api/antigravity/chat/completions' : '/api/chat/completions'+(compression?'?compression=1':'');}
 
-function modelHeaders(c){return {'Content-Type':'application/json',...(c.provider === 'antigravity' ? {} : {Authorization:'Bearer '+c.key})};}
+function modelHeaders(_c){return {'Content-Type':'application/json'};}
 
 function modelThinkingParams(c){return ['low','medium','high'].includes(c.reasoning_effort)?{reasoning_effort:c.reasoning_effort}:{};}
 

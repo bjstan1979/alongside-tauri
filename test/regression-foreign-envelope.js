@@ -18,7 +18,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
     browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test'})));
-    await page.route('**/model/chat/completions',route=>route.fulfill({json:{choices:[{message:{role:'assistant',content:'好。'},finish_reason:'stop'}]}}));
+    await page.route('**/api/chat/completions*',route=>route.fulfill({json:{choices:[{message:{role:'assistant',content:'好。'},finish_reason:'stop'}]}}));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     /* 建库内唯一笔记 */
     await page.evaluate(async()=>{await setEditorHTML('<h1>库内唯一笔记</h1><p>这一份内容必须接管外来草稿。</p>');await toolSaveNote(null,true);});

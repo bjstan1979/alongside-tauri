@@ -75,6 +75,8 @@ const store = createStore({
   booted: false,          // 启动播种期不写修订
   noteId: initialEnvelope?.id || null,
   noteVersion: initialEnvelope?.version || null,
+  syncedMd: typeof initialEnvelope?.baseMd==='string'?initialEnvelope.baseMd:null,
+  syncedVersion: initialEnvelope?.baseVersion ?? null,
   workspaceRevision: 0,
   workspaceGeneration: 0,
   switchingWorkspace: false,

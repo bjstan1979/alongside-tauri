@@ -440,6 +440,7 @@ export const EN = {
   "工具经历": "Tool experiences",
   "工具编号": "Tool ID",
   "已保存": "Saved",
+  "已保存；留空保留": "Saved; leave blank to keep it",
   "已保存——未接入模型时，对话会提醒你": "Saved — without a model connected, conversations will remind you",
   "已停用": "Disabled",
   "已停用，成员数据保留。": "Disabled; member data kept.",

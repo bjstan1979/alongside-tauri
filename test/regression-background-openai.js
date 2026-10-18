@@ -38,7 +38,9 @@ async function freePort() { return new Promise(resolve => { const s = net.create
     storedDb.close();
     assert.equal(stored.includes('sk-bg-test'), false, '数据库不得保存明文 Key');
     assert.match(stored, /enc:v1:/, 'API Key 必须加密落库');
-    assert.equal((await (await api('/api/model-config')).json()).config.key, 'sk-bg-test', '读取时必须解密');
+    const maskedConfig=(await (await api('/api/model-config')).json()).config;
+    assert.equal(maskedConfig.key, '', '读取配置不得把明文 Key 返回浏览器');
+    assert.equal(maskedConfig.key_set, true, '读取配置应说明 Key 已保存');
     const noteRes = await api('/api/notes', { title: '后台兼容接口', content_md: '等待后台结论。', content_json: { schema: 1, format: 'alongside-blocknote', blocks: [{ id: 'b1', type: 'paragraph', props: {}, content: [{ type: 'text', text: '等待后台结论。', styles: {} }], children: [] }] } });
     const noteText = await noteRes.text();
     assert.equal(noteRes.status, 200, '笔记创建失败：' + noteText);

@@ -19,7 +19,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
-    await page.route('**/fixture-model/chat/completions',async r=>{requests.push(r.request().postDataJSON());await r.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'**保留自己的声音**，先把最想说的一件事写清楚。'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});});
+    await page.route('**/api/chat/completions*',async r=>{requests.push(r.request().postDataJSON());await r.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'**保留自己的声音**，先把最想说的一件事写清楚。'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});});
     await page.goto(base);await ready(page);await page.locator('#welcomeDialog').waitFor({state:'visible'});
     assert.match(await page.locator('#welcomeDialog').innerText(),/你慢慢写，/);assert.match(await page.locator('#welcomeDialog').innerText(),/一个书架是一位陪伴者/);assert.match(await page.locator('#welcomeDialog').innerText(),/发送给你选择的模型/);
     assert.equal(requests.length,0);await page.screenshot({path:path.join(tmp,'welcome-desktop.png')});

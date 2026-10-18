@@ -25,7 +25,7 @@ const MMX='/home/stan/.npm-global/bin/mmx';
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test'})));
     let reqCount=0,runId=null;const toolResults=[];
     const mmxArgs=['speech','synthesize','--text','并肩的真实语音链路验证。','--voice','female-yujie-jingpin','--emotion','calm','--language','zh','--out','alongside-voice.mp3'];
-    await page.route('**/model/chat/completions',async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       reqCount++;
       const b=route.request().postDataJSON();
       for(const m of b.messages)if(m.role==='tool'&&m.content!=null){const c=String(m.content);if(!toolResults.includes(c))toolResults.push(c);}

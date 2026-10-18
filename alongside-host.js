@@ -623,6 +623,7 @@
         "\u5DE5\u5177\u7ECF\u5386": "Tool experiences",
         "\u5DE5\u5177\u7F16\u53F7": "Tool ID",
         "\u5DF2\u4FDD\u5B58": "Saved",
+        "\u5DF2\u4FDD\u5B58\uFF1B\u7559\u7A7A\u4FDD\u7559": "Saved; leave blank to keep it",
         "\u5DF2\u4FDD\u5B58\u2014\u2014\u672A\u63A5\u5165\u6A21\u578B\u65F6\uFF0C\u5BF9\u8BDD\u4F1A\u63D0\u9192\u4F60": "Saved \u2014 without a model connected, conversations will remind you",
         "\u5DF2\u505C\u7528": "Disabled",
         "\u5DF2\u505C\u7528\uFF0C\u6210\u5458\u6570\u636E\u4FDD\u7559\u3002": "Disabled; member data kept.",
@@ -1889,6 +1890,8 @@
         // 启动播种期不写修订
         noteId: initialEnvelope?.id || null,
         noteVersion: initialEnvelope?.version || null,
+        syncedMd: typeof initialEnvelope?.baseMd === "string" ? initialEnvelope.baseMd : null,
+        syncedVersion: initialEnvelope?.baseVersion ?? null,
         workspaceRevision: 0,
         workspaceGeneration: 0,
         switchingWorkspace: false
@@ -3606,6 +3609,8 @@
           noteIcon: state3.noteIcon,
           bookshelfTitle: state3.bookshelfTitle,
           version: state3.noteVersion,
+          baseMd: typeof state3.syncedMd === "string" ? state3.syncedMd : null,
+          baseVersion: state3.syncedVersion ?? null,
           html,
           md: mdCur,
           document: document2,
@@ -9950,20 +9955,21 @@
         url = new URL(s.base);
       } catch {
       }
-      if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || !s.key?.trim()) throw new Error("\u8BF7\u586B\u5199\u6709\u6548\u7684\u538B\u7F29\u6A21\u578B\u63A5\u53E3\u5730\u5740\u548C API Key\u3002");
+      if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error("\u8BF7\u586B\u5199\u6709\u6548\u7684\u538B\u7F29\u6A21\u578B\u63A5\u53E3\u5730\u5740\u548C API Key\u3002");
+      if (!(s.key?.trim() || s.key_set)) throw new Error("\u8BF7\u586B\u5199\u6709\u6548\u7684\u538B\u7F29\u6A21\u578B\u63A5\u53E3\u5730\u5740\u548C API Key\u3002");
     }
-    return { provider: s.provider, base: s.base?.trim() || "", key: s.key?.trim() || "", model: s.model.trim(), reasoning_effort: s.reasoning_effort || "" };
+    return { provider: s.provider, base: s.base?.trim() || "", key: s.key?.trim() || "", key_set: !!(s.key?.trim() || s.key_set), model: s.model.trim(), reasoning_effort: s.reasoning_effort || "" };
   }
   function useRealAPI() {
     const c = cfg();
     if (c.provider === "antigravity") return !!c.model;
-    return !!(c.base && c.key && c.model);
+    return !!(c.base && c.model && (c.key || c.key_set));
   }
-  function modelEndpoint(c) {
-    return c.provider === "antigravity" ? "/api/antigravity/chat/completions" : c.base.replace(/\/$/, "") + "/chat/completions";
+  function modelEndpoint(c, compression = false) {
+    return c.provider === "antigravity" ? "/api/antigravity/chat/completions" : "/api/chat/completions" + (compression ? "?compression=1" : "");
   }
-  function modelHeaders(c) {
-    return { "Content-Type": "application/json", ...c.provider === "antigravity" ? {} : { Authorization: "Bearer " + c.key } };
+  function modelHeaders(_c) {
+    return { "Content-Type": "application/json" };
   }
   function modelThinkingParams(c) {
     return ["low", "medium", "high"].includes(c.reasoning_effort) ? { reasoning_effort: c.reasoning_effort } : {};
@@ -22898,7 +22904,7 @@ ${md2}
         summaryModel = { model: selected.model, provider: selected.provider };
         const deadline = summarySignal(signal);
         try {
-          const res = await apiFetch(modelEndpoint(selected), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: selected.model, ...modelThinkingParams(selected), messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
+          const res = await apiFetch(modelEndpoint(selected, true), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: selected.model, ...modelThinkingParams(selected), messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
           const data = await readSummaryResponse(res);
           await verify();
           return data;
@@ -27784,6 +27790,8 @@ ${d.content || ""}` };
       state.noteUid = note.note_uid;
       state.noteId = note.id ?? null;
       state.noteVersion = note.version ?? null;
+      state.syncedMd = note.content_md || "";
+      state.syncedVersion = note.version ?? null;
       acceptPageIdentity(note);
       lastSnapshot = null;
       state.workspaceConflict = false;
@@ -27977,6 +27985,8 @@ ${d.content || ""}` };
         syncSessionPointer();
         state.noteId = data.id;
         state.noteVersion = data.version;
+        state.syncedMd = snapshot3.md;
+        state.syncedVersion = data.version;
         if (data.pages) {
           state.pageList = data.pages;
           document.dispatchEvent(new Event("alongside:page"));
@@ -31696,9 +31706,13 @@ ${d.content || ""}` };
         if (navigation !== settingsNavigation || !settings.classList.contains("open")) return;
         const c = cfg();
         $("#cfgBase").value = c.base || "";
-        $("#cfgKey").value = c.key || "";
-        $("#cfgTavilyKey").value = c.tavilyKey || "";
-        $("#cfgAnysearchKey").value = c.anysearchKey || "";
+        const keyHint = (set, empty) => set ? t("\u5DF2\u4FDD\u5B58\uFF1B\u7559\u7A7A\u4FDD\u7559") : empty;
+        $("#cfgKey").value = "";
+        $("#cfgKey").placeholder = keyHint(c.key_set, "eyJ...\u6216 sk-...");
+        $("#cfgTavilyKey").value = "";
+        $("#cfgTavilyKey").placeholder = keyHint(c.tavilyKey_set, "tvly-...");
+        $("#cfgAnysearchKey").value = "";
+        $("#cfgAnysearchKey").placeholder = keyHint(c.anysearchKey_set, "\u53EF\u7559\u7A7A\u4F7F\u7528\u533F\u540D\u989D\u5EA6");
         $("#cfgEnvironmentStatus").textContent = "";
         $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
         $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
@@ -31708,6 +31722,8 @@ ${d.content || ""}` };
         $("#cfgSummaryMode").value = compression.enabled ? "custom" : "inherit";
         $("#cfgSummaryProvider").value = compression.provider === "antigravity" ? "antigravity" : "openai";
         for (const [id, key] of [["Base", "base"], ["Key", "key"], ["Model", "model"], ["Thinking", "reasoning_effort"]]) $("#cfgSummary" + id).value = compression[key] || "";
+        $("#cfgSummaryKey").value = "";
+        $("#cfgSummaryKey").placeholder = keyHint(compression.key_set, "");
         $("#cfgSummaryGoogleModel").replaceChildren(new Option(t("\u8BFB\u53D6\u6A21\u578B\u5217\u8868\u540E\u9009\u62E9"), ""));
         $("#cfgSummaryGoogleModel").dataset.preferred = compression.provider === "antigravity" ? compression.model || "" : "";
         syncCompressionForm();
@@ -31742,6 +31758,7 @@ ${d.content || ""}` };
         provider: $("#cfgSummaryProvider").value,
         base: $("#cfgSummaryBase").value.trim(),
         key: $("#cfgSummaryKey").value.trim(),
+        key_set: !!($("#cfgSummaryKey").value.trim() || previous.compression?.key_set),
         model: $("#cfgSummaryModel").value.trim(),
         reasoning_effort: $("#cfgSummaryThinking").value
       };
@@ -32003,22 +32020,41 @@ ${d.content || ""}` };
         const norm = (h) => (h || "").replace(/\s+/g, " ").replace(/ data-block-id="[^"]*"/g, "").trim();
         const localMd = typeof envelope?.md === "string" ? envelope.md : null;
         const dbMd = note.content_md || "";
+        const baseMd = typeof envelope?.baseMd === "string" ? envelope.baseMd : null;
+        const canCompare = baseMd != null && localMd != null;
+        const localDirty = canCompare && localMd.trim() !== baseMd.trim();
+        const serverDirty = canCompare && dbMd.trim() !== baseMd.trim();
         const differ = envelope?.document && dbDocument ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument) : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
         const proposals = await fetchNoteProposals(note.note_uid);
         if (state.noteUid !== note.note_uid || state.pageId !== note.page_id) return { ok: false, status: 0, error: "workspace-changed" };
         const pending7 = proposals.some((p) => p.page_id === state.pageId);
         if (!fresh && !envelope?.proposalPreview && !pending7 && localHtml && dbHtml && differ) {
-          dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + note.title + " \u672C\u5730=" + NOTE_NAME);
-          state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
-          state.workspaceConflict = true;
-          setSavePhase("conflict", t("\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002"));
-          setTimeout(() => {
-            if (!state._conflictPending) return;
-            showWorkspaceConflict();
-          }, 1500);
-          return { ok: false, status: 0, error: "conflict-pending" };
+          if (canCompare && !localDirty) {
+            dlogErr("restore", "\u670D\u52A1\u7AEF\u7248\u672C\u66F4\u65B0\uFF0C\u672C\u5730\u65E0\u672A\u4FDD\u5B58\u4FEE\u6539\uFF0C\u76F4\u63A5\u91C7\u7528\u5E93\u5185\u7248\u672C\uFF1A" + note.title);
+          } else if (canCompare && localDirty && !serverDirty) {
+            state.syncedMd = baseMd;
+            state.syncedVersion = note.version || 1;
+            persistCurrentWorkspace(workspaceHTML());
+            setSavePhase("local");
+            updateWatch();
+            saveAll();
+            dlogErr("restore", "\u4FDD\u7559\u672C\u5730\u672A\u4FDD\u5B58\u8349\u7A3F\uFF0C\u57FA\u7EBF\u4E4B\u540E\u670D\u52A1\u7AEF\u672A\u53D8\u5316\uFF1A" + note.title);
+            return { ok: true, note };
+          } else {
+            dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + note.title + " \u672C\u5730=" + NOTE_NAME);
+            state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
+            state.workspaceConflict = true;
+            setSavePhase("conflict", t("\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002"));
+            setTimeout(() => {
+              if (!state._conflictPending) return;
+              showWorkspaceConflict();
+            }, 1500);
+            return { ok: false, status: 0, error: "conflict-pending" };
+          }
         }
         await setEditorHTML2(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "\u6062\u590D\u4F1A\u8BDD\u5DE5\u4F5C\u533A", dbDocument);
+        state.syncedMd = dbMd;
+        state.syncedVersion = note.version || 1;
         persistCurrentWorkspace(workspaceHTML());
         setSavePhase("synced");
         updateWatch();
@@ -32458,7 +32494,7 @@ ${d.content || ""}` };
       try {
         if (c.provider === "openai") {
           const model = String(c.model || "").trim();
-          if (!(c.base && c.key && model)) {
+          if (!(c.base && (c.key || c.key_set) && model)) {
             select.replaceChildren(new Option(t("\u8BF7\u5148\u914D\u7F6E\u517C\u5BB9\u63A5\u53E3\u6A21\u578B"), ""));
             prerequisite("connect-required", t("\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u586B\u5199 Base URL\u3001Key \u4E0E\u6A21\u578B\u540D\u3002"), { connect: true });
             return;
@@ -33116,7 +33152,7 @@ ${d.content || ""}` };
       model.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u2026"), ""));
       if (cfg().provider === "openai") {
         const c = cfg(), current5 = String(c.model || "").trim();
-        if (!(c.base && c.key && current5)) {
+        if (!(c.base && (c.key || c.key_set) && current5)) {
           model.replaceChildren(new Option(t("\u8BF7\u5148\u914D\u7F6E\u517C\u5BB9\u63A5\u53E3\u6A21\u578B"), ""));
           body2.append(el("p", "task-error", t("\u5F00\u542F\u524D\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u586B\u5199 Base URL\u3001Key \u4E0E\u6A21\u578B\u540D\u3002")));
           return;

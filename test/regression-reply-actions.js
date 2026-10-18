@@ -64,7 +64,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
       }
     };
     const requests=[];
-    await page.route("**/layout-model/chat/completions",async route=>{
+    await page.route("**/api/chat/completions*",async route=>{
       requests.push(route.request().postDataJSON());
       await route.fulfill({contentType:"text/event-stream",body:'data: '+JSON.stringify({choices:[{delta:{content:"我读到的是，告别还没有真正结束。\n\n".repeat(24)}}]})+'\n\ndata: [DONE]\n\n'});
     });

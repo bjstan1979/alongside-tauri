@@ -8,7 +8,7 @@ test('compression provider is opt-in and never inherits another service credenti
  assert.equal(compressionConfig(chat),chat);
  assert.equal(compressionConfig({...chat,compression:{enabled:false}}).key,'chat-secret');
  const selected=compressionConfig({...chat,compression:{enabled:true,provider:'openai',base:'https://summary.example/v1',key:'summary-secret',model:'summary'}});
- assert.equal(modelEndpoint(selected),'https://summary.example/v1/chat/completions');assert.equal(modelHeaders(selected).Authorization,'Bearer summary-secret');assert.deepEqual(modelThinkingParams(selected),{});
+ assert.equal(modelEndpoint(selected,true),'/api/chat/completions?compression=1');assert.deepEqual(modelHeaders(selected),{'Content-Type':'application/json'});assert.deepEqual(modelThinkingParams(selected),{});
  const google=compressionConfig({...chat,compression:{enabled:true,provider:'antigravity',model:'gemini-test'}});
  assert.equal(modelEndpoint(google),'/api/antigravity/chat/completions');assert.equal(modelHeaders(google).Authorization,undefined);
  for(const partial of [{provider:'openai',model:'summary'},{provider:'unknown',model:'summary'},{provider:'openai',base:'https://key@summary.example',key:'secret',model:'summary'},{provider:'antigravity'}])assert.throws(()=>compressionConfig({...chat,compression:{enabled:true,...partial}}));

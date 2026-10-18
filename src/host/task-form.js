@@ -102,7 +102,7 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
       /* 兼容接口只有一个当前配置模型：不请求 Google 目录，也不要求 OAuth。 */
       if(c.provider==='openai'){
         const model=String(c.model||'').trim();
-        if(!(c.base&&c.key&&model)){
+        if(!(c.base&&(c.key||c.key_set)&&model)){
           select.replaceChildren(new Option(t('请先配置兼容接口模型'),''));
           prerequisite('connect-required',t('请先在设置中填写 Base URL、Key 与模型名。'),{connect:true});
           return;

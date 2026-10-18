@@ -19,7 +19,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     await page.evaluate(()=>setEditorHTML('<p>发酵界面测试</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     await page.evaluate(async base=>await saveModelConfig({base:base+'/v1',key:'fixture',model:'fixture'}),base);
     const sent=[];
-    await page.route('**/v1/chat/completions',async r=>{sent.push(r.request().postDataJSON());await r.fulfill({json:{choices:[{message:{role:'assistant',content:'我在。'},finish_reason:'stop'}]}});});
+    await page.route('**/api/chat/completions*',async r=>{sent.push(r.request().postDataJSON());await r.fulfill({json:{choices:[{message:{role:'assistant',content:'我在。'},finish_reason:'stop'}]}});});
     await page.clock.setFixedTime(new Date('2026-09-27T15:59:00.000Z'));
     await page.evaluate(()=>logExchange('user',{text:'你好，此刻几点？'}));
     await page.evaluate(()=>callRealAPI('你好，此刻几点？','',null,{noTools:true}));
@@ -37,8 +37,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     const session=await page.evaluate(()=>state.session);
     await fetch(base+'/api/messages',{method:'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:JSON.stringify({session,role:'assistant',text:dirty,meta:{kind:'response'}})});
     await page.evaluate(()=>restoreHistory());assert.ok(!(await page.locator('#bThread').innerText()).includes('【历史消息'));
-    await page.unroute('**/v1/chat/completions');let clockRequests=0;
-    await page.route('**/v1/chat/completions',async r=>{
+    await page.unroute('**/api/chat/completions*');let clockRequests=0;
+    await page.route('**/api/chat/completions*',async r=>{
       const req=r.request().postDataJSON();clockRequests++;
       const clock=req.messages.find(m=>m.role==='tool'&&m.content.includes('10:20:29'));assert.ok(clock,'actual clock tool result must precede first model request');
       assert.ok(req.messages.some(m=>m.role==='assistant'&&m.tool_calls?.some(t=>t.function.name==='get_current_time')));

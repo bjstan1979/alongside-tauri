@@ -31,7 +31,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     assert.equal((await run('load_note',{note_uid:uidA})).ok,true);   /* 回合外切回 A 作为起点 */
     /* 生成回合：请求序号驱动 1 load_note(B) → 2 read_workspace → 3 edit_workspace → 4 save_note → 5 收尾文本 */
     let reqCount=0;
-    await page.route('**/model/chat/completions',async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       const b=route.request().postDataJSON();reqCount++;
       const steps=[
         ['load_note',{note_uid:uidB}],

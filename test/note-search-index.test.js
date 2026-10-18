@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { createNoteSearch, rrfMerge } = require('../alongside-search-index.js');
 
 function fixture() {
@@ -76,4 +79,23 @@ test('混合检索 RRF：同时命中字面与语义的笔记排在单路命中�
     [{ note_uid: 'n1', page_id: 'p-2', snippet: '二' }],
   );
   assert.equal(pages.length, 2, '不同页不能被合并成一条');
+});
+
+test('文件库回填走 worker：主线程先回落 LIKE，后台完成后 FTS 可用', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-fts-worker-'));
+  const dbPath = path.join(dir, 'alongside.db');
+  const db = new DatabaseSync(dbPath);
+  db.exec(`CREATE TABLE state(key TEXT PRIMARY KEY,value TEXT);
+    CREATE TABLE notes(user TEXT,note_uid TEXT,title TEXT,content_md TEXT);
+    CREATE TABLE note_pages(user TEXT,note_uid TEXT,page_id TEXT,position INTEGER,title TEXT,content_md TEXT);`);
+  db.prepare('INSERT INTO notes VALUES(?,?,?,?)').run('owner', 'n-worker', '后台回填', '这是一段后台回填的正文。');
+  const search = createNoteSearch({ db });
+  try {
+    assert.equal(search.ready, true);
+    assert.equal(search.search('owner', '后台回填', 10), null, '回填期间必须回落到 LIKE');
+    assert.equal(await search.whenReady(), true);
+    const hit = search.search('owner', '后台回填', 10);
+    assert.equal(hit.length, 1);
+    assert.equal(hit[0].note_uid, 'n-worker');
+  } finally { search.close?.(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

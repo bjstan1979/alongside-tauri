@@ -15,16 +15,16 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});await tb(page,token);
     await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');if(!localStorage.getItem('alongside.cfg'))localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/synthetic',key:'fixture',model:'context-test'}));});
-    await page.route(/\/(synthetic|summary-test)\/chat\/completions$/,async route=>{
+    await page.route('**/api/chat/completions*',async route=>{
       const b=route.request().postDataJSON();requests.push(b);groups(b.messages);assert.ok(b.messages.every(m=>!m._context));
+      const compressionRequest=new URL(route.request().url()).searchParams.get('compression')==='1';
       if(b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')){
         const compression=await page.evaluate(()=>cfg().compression);
-        assert.equal(route.request().url().includes('/summary-test/'),!!compression?.enabled);
-        assert.equal(route.request().headers().authorization,'Bearer '+(compression?.enabled?'summary-fixture':'fixture'));
+        assert.equal(compressionRequest,!!compression?.enabled);
         assert.equal(b.model,compression?.enabled?'summary-test':'context-test');
         summaryCount++;assert.equal(b.tools,undefined);
-        if(summaryCount===1){assert.equal(b.max_tokens,16384);return route.fulfill({json:{choices:[{message:{content:'尚未完整'},finish_reason:'length'}]}});}
-        if(summaryCount===2)assert.equal(b.max_tokens,16384);
+        if(summaryCount===1){assert.equal(b.max_tokens,2048);return route.fulfill({json:{choices:[{message:{content:'尚未完整'},finish_reason:'length'}]}});}
+        if(summaryCount===2)assert.equal(b.max_tokens,2048);
         assert.equal(b.messages.length,2);assert.equal(b.messages[1].role,'user');
         const records=JSON.parse(b.messages[1].content.slice(b.messages[1].content.indexOf('\n')+1)).records;
         assert.ok(records.length);assert.ok(records.every(r=>Number.isInteger(r.message_index)&&r.role&&typeof r.content_fragment==='string'));
@@ -35,7 +35,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
         if(mode==='fail')return route.fulfill({status:503,body:'synthetic unavailable'});
         return route.fulfill({json:{choices:[{message:{role:'assistant',content:'用户已纠正：原始证据甲来自第二章，不是第一章；尚未确认人物关系。'},finish_reason:'stop'}]}}).catch(()=>{});
       }
-      assert.ok(route.request().url().includes('/synthetic/'));assert.equal(b.model,'context-test');assert.equal(route.request().headers().authorization,'Bearer fixture');
+      assert.equal(compressionRequest,false);assert.equal(b.model,'context-test');
       if(mode==='chat-blocked')return route.fulfill(b.stream
         ?{contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:''},finish_reason:'content_filter'}]})+'\n\ndata: [DONE]\n\n'}
         :{json:{choices:[{message:{content:''},finish_reason:'content_filter'}]}});
@@ -82,7 +82,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});assert.equal(await page.locator('#cfgSummaryModel').inputValue(),'summary-test');
     await page.locator('#cfgSummaryMode').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(tmp,'compression-settings.png')});
     await page.locator('#settingsBtn').click();
-    await seed(100,7,'中'.repeat(62000));await ask('继续大量讨论');assert.ok(summaryCount>=2);assert.ok(requests.some(b=>b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')&&b.max_tokens===16384));
+    await seed(100,7,'中'.repeat(62000));await ask('继续大量讨论');assert.ok(summaryCount>=2);assert.ok(requests.some(b=>b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')&&b.max_tokens===2048));
     const saved=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).history.filter(m=>m._context);
     const countBeforeReload=summaryCount;await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('接着聊');assert.equal(summaryCount,countBeforeReload);
     assert.ok(saved.every(m=>m.role==='user'));
