@@ -13,7 +13,7 @@ export function bindWorkspaceUI(){
   const group=document.createElement('section');group.className='document-action-group';
   const heading=document.createElement('h3');heading.textContent='笔记与写作';group.append(heading);
   /* 每一项都要有文字：菜单里只留图标会让「双向链接」看起来像另一个东西。 */
-  const names={newNoteBtn:'新建主题笔记',archiveNoteBtn:'立即保存',historyBtn:'来路 · 修改与对话',beautifyBtn:'整理排版',focusBtn:'专注写作',tailBtn:'双向链接'};
+  const names={newNoteBtn:'在当前笔记新建页',archiveNoteBtn:'立即保存',historyBtn:'来路 · 修改与对话',beautifyBtn:'整理排版',focusBtn:'专注写作',tailBtn:'双向链接'};
   for(const [id,text] of Object.entries(names)){
     const button=$('#'+id);button.classList.remove('icon-btn','history-btn');
     const caption=document.createElement('span');caption.dataset.i18n=text;caption.textContent=t(text);

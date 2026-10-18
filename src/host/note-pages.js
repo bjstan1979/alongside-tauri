@@ -40,12 +40,21 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
   try{
     if(!activeProposal){await flushPendingUserRevision();await revisionChain;}
     const saved=await toolSaveNote(null,true);if(!/^已(保存|更新|暂存)/.test(saved))throw new Error(saved);
-    if(!scope.current())throw new Error('保存期间正文已变化，请重试翻页。');
+    /* 首次保存可能把本地草稿 session 归一到书架 session；这不是工作区切换。
+       UID/页/文档代际/修订号仍一致时允许继续翻页，避免新笔记第一次新建页失败。 */
+    const sameSurface=state.noteUid===scope.noteUid&&state.pageId===scope.pageId
+      &&state.docEpoch===scope.docEpoch&&state.workspaceGeneration===scope.workspaceGeneration
+      &&state.workspaceRevision===scope.workspaceRevision;
+    /* 首次保存会给本地草稿分配 noteUid；这同样不是工作区切换。 */
+    const adoptedFirstNote=!scope.noteUid&&!!state.noteUid&&state.pageId===scope.pageId
+      &&state.docEpoch===scope.docEpoch&&state.workspaceGeneration===scope.workspaceGeneration
+      &&state.workspaceRevision===scope.workspaceRevision;
+    if(!scope.current()&&!sameSurface&&!adoptedFirstNote)throw new Error('保存期间正文已变化，请重试翻页。');
     // Lock the editor while an acknowledged page transition is in flight.
     lockPageTransition();
     $('#pmHost').inert=true;
     const {note}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,action,page_id:pageId});
-    if(!scope.current())throw new Error('笔记已变化，翻页结果未载入，请重新打开笔记核对。');
+    if(!scope.current()&&!adoptedFirstNote)throw new Error('笔记已变化，翻页结果未载入，请重新打开笔记核对。');
     if(!await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md)))throw new Error('该页已保留在数据库，编辑器未能载入，请重新打开笔记。');
     if(action==='create')await writeRevision({origin:agent?'agent':'user',summary:'新开第 '+note.position+' 页',tool_name:agent?'new_page':undefined,turn_id:agent?state.activeTurn:undefined});
     /* 入场动画不得覆盖 #pmHost 的基准 transform（translateX(--paper-shift)）：

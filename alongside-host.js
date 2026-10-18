@@ -362,6 +362,7 @@
         "\u79FB\u52A8": "Move",
         "\u5DF2\u5220\u9664": "Deleted",
         "\u5728\u5F53\u524D\u4E66\u67B6\u65B0\u5EFA\u4E3B\u9898\u7B14\u8BB0": "New topic note in this bookshelf",
+        "\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5EFA\u9875": "New page in this note",
         "Agent \u4E66\u67B6": "Agent bookshelf",
         "\u8FD4\u56DE\u5F53\u524D\u7B14\u8BB0": "Back to current note",
         "\u89D2\u8272": "Role",
@@ -20972,11 +20973,13 @@
       }
       const saved = await toolSaveNote(null, true);
       if (!/^已(保存|更新|暂存)/.test(saved)) throw new Error(saved);
-      if (!scope2.current()) throw new Error("\u4FDD\u5B58\u671F\u95F4\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u7FFB\u9875\u3002");
+      const sameSurface = state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
+      const adoptedFirstNote = !scope2.noteUid && !!state.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
+      if (!scope2.current() && !sameSurface && !adoptedFirstNote) throw new Error("\u4FDD\u5B58\u671F\u95F4\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u7FFB\u9875\u3002");
       lockPageTransition();
       $("#pmHost").inert = true;
       const { note } = await request3(null, { note_uid: state.noteUid, expected_version: state.noteVersion, action: action2, page_id: pageId });
-      if (!scope2.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u7FFB\u9875\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
+      if (!scope2.current() && !adoptedFirstNote) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u7FFB\u9875\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
       if (!await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md))) throw new Error("\u8BE5\u9875\u5DF2\u4FDD\u7559\u5728\u6570\u636E\u5E93\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u3002");
       if (action2 === "create") await writeRevision({ origin: agent ? "agent" : "user", summary: "\u65B0\u5F00\u7B2C " + note.position + " \u9875", tool_name: agent ? "new_page" : void 0, turn_id: agent ? state.activeTurn : void 0 });
       {
@@ -29375,7 +29378,7 @@ ${d.content || ""}` };
     const heading2 = document.createElement("h3");
     heading2.textContent = "\u7B14\u8BB0\u4E0E\u5199\u4F5C";
     group.append(heading2);
-    const names2 = { newNoteBtn: "\u65B0\u5EFA\u4E3B\u9898\u7B14\u8BB0", archiveNoteBtn: "\u7ACB\u5373\u4FDD\u5B58", historyBtn: "\u6765\u8DEF \xB7 \u4FEE\u6539\u4E0E\u5BF9\u8BDD", beautifyBtn: "\u6574\u7406\u6392\u7248", focusBtn: "\u4E13\u6CE8\u5199\u4F5C", tailBtn: "\u53CC\u5411\u94FE\u63A5" };
+    const names2 = { newNoteBtn: "\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5EFA\u9875", archiveNoteBtn: "\u7ACB\u5373\u4FDD\u5B58", historyBtn: "\u6765\u8DEF \xB7 \u4FEE\u6539\u4E0E\u5BF9\u8BDD", beautifyBtn: "\u6574\u7406\u6392\u7248", focusBtn: "\u4E13\u6CE8\u5199\u4F5C", tailBtn: "\u53CC\u5411\u94FE\u63A5" };
     for (const [id, text2] of Object.entries(names2)) {
       const button3 = $("#" + id);
       button3.classList.remove("icon-btn", "history-btn");
@@ -30461,6 +30464,7 @@ ${d.content || ""}` };
   init_generation();
   init_workspace();
   init_task_session();
+  init_note_pages();
   async function beautifyNote() {
     if (!getView()) {
       showToast(t("\u7F16\u8F91\u5668\u8FD8\u6CA1\u5C31\u7EEA"));
@@ -30581,7 +30585,14 @@ ${d.content || ""}` };
         button3.disabled = false;
       }
     };
-    $("#newNoteBtn").addEventListener("click", () => createThematicNote());
+    $("#newNoteBtn").addEventListener("click", async () => {
+      try {
+        const out = await turnNotePage("create");
+        if (out?.summary) showToast(out.summary);
+      } catch (e) {
+        showToast(e.message || String(e));
+      }
+    });
     $("#bookshelfCreate").addEventListener("click", () => createThematicNote({ new_role: true }));
     $("#createCompanionBtn").addEventListener("click", () => {
       $("#settings").classList.remove("open");

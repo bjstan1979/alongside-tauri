@@ -178,6 +178,7 @@ export const EN = {
   "移动": "Move",
   "已删除": "Deleted",
   "在当前书架新建主题笔记": "New topic note in this bookshelf",
+  "在当前笔记新建页": "New page in this note",
   "Agent 书架": "Agent bookshelf",
   "返回当前笔记": "Back to current note",
   "角色": "Role",

@@ -15,6 +15,7 @@ import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationS
 import { saveAll, updateWatch } from './workspace.js';
 import {acquireTaskForeground} from './task-session.js';
 import { showSettingsView } from './settings.js';
+import { turnNotePage } from './note-pages.js';
 
 async function beautifyNote(){
   if(!editorAdapter.getView()){ showToast(t("编辑器还没就绪")); return; }
@@ -106,7 +107,13 @@ export function bindFormatting(){
     }catch(e){ showToast(e.message || String(e)); }
     finally{ button.disabled = false; }
   };
-  $("#newNoteBtn").addEventListener("click",()=>createThematicNote());
+  $("#newNoteBtn").addEventListener("click", async () => {
+    /* 菜单里的第一项只新增当前笔记的一页；新主题笔记仍在书架视图里创建。 */
+    try {
+      const out = await turnNotePage('create');
+      if (out?.summary) showToast(out.summary);
+    } catch (e) { showToast(e.message || String(e)); }
+  });
   $('#bookshelfCreate').addEventListener('click',()=>createThematicNote({new_role:true}));
   $("#createCompanionBtn").addEventListener("click",()=>{
     $('#settings').classList.remove('open');
