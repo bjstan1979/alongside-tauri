@@ -1162,6 +1162,12 @@
         "\u53EA\u5B89\u6392\u8FD9\u4E00\u6B21\u3002\u9700\u8981\u53CD\u590D\u6267\u884C\uFF08\u6BCF\u5929/\u6BCF\u5468\uFF09\uFF1A\u70B9\u300C\u7F16\u8F91\u300D\u2192 \u6267\u884C\u65B9\u5F0F\u9009\u300C\u6BCF\u5929\u300D\u6216\u300C\u6BCF\u5468\u300D\u3002": "One-time only. To repeat (daily/weekly): click Edit \u2192 set Run mode to Daily or Weekly.",
         "\u540E\u53F0\u53D1\u9175\u5DF2\u5F00\u542F": "Background fermentation enabled",
         "\u540E\u53F0\u53D1\u9175\uFF08\u79BB\u7EBF\u8BA4\u77E5\u5FAA\u73AF\uFF09": "Background fermentation (offline cognition loop)",
+        "\u672A\u89E3\u95EE\u9898": "Open question",
+        "\u4EA4\u7ED9\u540E\u53F0\u6301\u7EED\u8FFD\u8E2A": "Track in the background",
+        "\u5DF2\u4EA4\u7ED9\u540E\u53F0\u8FFD\u8E2A": "Already tracked in the background",
+        "\u5F53\u524D\u6CA1\u6709\u53EF\u7528\u6A21\u578B\uFF0C\u65E0\u6CD5\u521B\u5EFA\u8FFD\u8E2A\u4EFB\u52A1\u3002": "No model is available, so a tracking task cannot be created.",
+        "\u8FFD\u8E2A\u4EFB\u52A1\u5DF2\u521B\u5EFA\uFF0C\u4F46\u8054\u60F3\u6807\u8BB0\u672A\u4FDD\u5B58\uFF1B\u8BF7\u5728\u4EFB\u52A1\u533A\u786E\u8BA4\u3002": "The tracking task was created, but the association could not be marked; check the Tasks area.",
+        "\u5DF2\u4EA4\u7ED9\u540E\u53F0\u6301\u7EED\u8FFD\u8E2A\uFF1A\u6BCF\u5929 09:00 \u68C0\u67E5\u3002\u5B8C\u6210\u540E\u5728\u4EFB\u52A1\u533A\u67E5\u770B\u3002": "Handed to background tracking: checked daily at 09:00. See the Tasks area for results.",
         "\u540E\u7EED\u7814\u7A76": "Follow-up research",
         "\u4F9D\u8D56 Bash \u4E2D\u51ED\u636E\u7684\u6280\u80FD\u8BF7\u9009\u62E9\u52A0\u8F7D Bash \u7528\u6237\u73AF\u5883\u3002\u6DFB\u52A0\u6280\u80FD\u4E0D\u7B49\u4E8E\u8BA4\u8BC1\u6210\u529F\uFF1B\u5148\u68C0\u67E5\u4F9D\u8D56\u5E76\u6267\u884C\u53EA\u8BFB\u9A8C\u8BC1\u3002\u51ED\u636E\u4E0D\u8981\u653E\u8FDB\u53C2\u6570\u6216\u53D1\u7ED9\u6A21\u578B\u3002": "For skills that use credentials from Bash, select Load Bash user environment. Adding a skill does not prove authentication; check dependencies and perform a read-only verification first. Never pass credentials in arguments or send them to the model.",
         "\u547D\u4EE4\u4F7F\u7528\u5F53\u524D\u7CFB\u7EDF\u7528\u6237\u7684\u6743\u9650\uFF0C\u53EF\u8BBF\u95EE\u6587\u4EF6\u548C\u7F51\u7EDC\u3002\u53EA\u542F\u7528\u4F60\u4FE1\u4EFB\u7684\u6280\u80FD\u3002": "Commands run with your current system user's permissions and can access files and the network. Only enable skills you trust.",
@@ -33015,6 +33021,44 @@ ${d.content || ""}` };
     if (!r.ok) throw new Error(d.error || "\u53D1\u9175\u8BBE\u7F6E\u8BFB\u53D6\u5931\u8D25");
     return d;
   };
+  async function trackFermentQuestion(item) {
+    const config2 = cfg() || {};
+    const model = String(config2.model || fermentData?.config?.model || "").trim();
+    if (!model) throw new Error(t("\u5F53\u524D\u6CA1\u6709\u53EF\u7528\u6A21\u578B\uFF0C\u65E0\u6CD5\u521B\u5EFA\u8FFD\u8E2A\u4EFB\u52A1\u3002"));
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const schedule = { kind: "daily", time: "09:00", timezone, missed: "skip" };
+    const title = ("\u6301\u7EED\u8FFD\u8E2A\uFF1A" + item.title).slice(0, 120);
+    const instruction = [
+      "\u6301\u7EED\u8FFD\u8E2A\u8FD9\u4E2A\u5C1A\u672A\u89E3\u51B3\u7684\u95EE\u9898\u6216\u5F85\u9A8C\u8BC1\u5047\u8BBE\uFF1A",
+      item.title,
+      item.body,
+      "",
+      "\u539F\u6765\u6E90\uFF1A" + (item.old_quote || "\uFF08\u672A\u8BB0\u5F55\uFF09"),
+      "",
+      "\u6BCF\u671F\u53EA\u62A5\u544A\u65B0\u589E\u8BC1\u636E\u3001\u53CD\u4F8B\u3001\u9002\u7528\u8FB9\u754C\u548C\u7ED3\u8BBA\u53D8\u5316\uFF1B\u6CA1\u6709\u65B0\u8FDB\u5C55\u5C31\u660E\u786E\u8BF4\u6CA1\u6709\u65B0\u8FDB\u5C55\uFF0C\u4E0D\u91CD\u590D\u65E7\u5185\u5BB9\u3002\u4E0D\u8981\u4FEE\u6539\u672C\u9875\u6B63\u6587\u3002"
+    ].join("\n");
+    const task = await request7("", {
+      note_uid: state.noteUid,
+      title,
+      instruction,
+      reference_ids: [],
+      model,
+      effort: config2.reasoning_effort || fermentData?.config?.effort || "",
+      web: !!fermentData?.config?.web,
+      schedule,
+      execution_mode: "background",
+      notify: false,
+      created_by: "user"
+    });
+    try {
+      await fermentRequest("/track", { note_uid: state.noteUid, id: item.id, task_id: task.id });
+    } catch (error2) {
+      showToast(t("\u8FFD\u8E2A\u4EFB\u52A1\u5DF2\u521B\u5EFA\uFF0C\u4F46\u8054\u60F3\u6807\u8BB0\u672A\u4FDD\u5B58\uFF1B\u8BF7\u5728\u4EFB\u52A1\u533A\u786E\u8BA4\u3002"));
+    }
+    showToast(t("\u5DF2\u4EA4\u7ED9\u540E\u53F0\u6301\u7EED\u8FFD\u8E2A\uFF1A\u6BCF\u5929 09:00 \u68C0\u67E5\u3002\u5B8C\u6210\u540E\u5728\u4EFB\u52A1\u533A\u67E5\u770B\u3002"));
+    switchView("tasks");
+    await refresh();
+  }
   async function loadFermentBody(body2) {
     const scope2 = workspaceScope.capture({ document: false });
     body2.replaceChildren(el("p", "materials-help", t("\u8BFB\u53D6\u4E2D\u2026")));
@@ -33065,8 +33109,8 @@ ${d.content || ""}` };
         await loadFermentBody(body2);
       }, ""));
       model.replaceChildren(new Option(t("\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u2026"), ""));
-      if (cfg2().provider === "openai") {
-        const c = cfg2(), current5 = String(c.model || "").trim();
+      if (cfg().provider === "openai") {
+        const c = cfg(), current5 = String(c.model || "").trim();
         if (!(c.base && c.key && current5)) {
           model.replaceChildren(new Option(t("\u8BF7\u5148\u914D\u7F6E\u517C\u5BB9\u63A5\u53E3\u6A21\u578B"), ""));
           body2.append(el("p", "task-error", t("\u5F00\u542F\u524D\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u586B\u5199 Base URL\u3001Key \u4E0E\u6A21\u578B\u540D\u3002")));
@@ -33113,7 +33157,7 @@ ${d.content || ""}` };
     if (!queue2.length) body2.append(el("p", "materials-empty", history2.length ? t("\u5F53\u524D\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u8054\u60F3\uFF0C\u8FD0\u884C\u7ED3\u679C\u89C1\u4E0A\u65B9\u8BB0\u5F55\u3002") : t("\u5C1A\u672A\u5F00\u59CB\u7B2C\u4E00\u6B21\u53D1\u9175\u3002\u8FBE\u5230\u4E0A\u65B9\u8FD0\u884C\u6761\u4EF6\u540E\uFF0C\u540E\u53F0\u4F1A\u5C1D\u8BD5\u5BFB\u627E\u8054\u60F3\u3002")));
     for (const item of queue2) {
       const row = el("section", "task-item");
-      row.append(el("h3", "", item.title + (item.status === "delivered" ? "\uFF08" + t("\u5DF2\u63D0\u8D77") + "\uFF09" : "\uFF08" + t("\u5F85\u63D0\u8D77") + "\uFF09")));
+      row.append(el("h3", "", item.title + (item.kind === "question" ? " \xB7 " + t("\u672A\u89E3\u95EE\u9898") : "") + (item.status === "delivered" ? "\uFF08" + t("\u5DF2\u63D0\u8D77") + "\uFF09" : "\uFF08" + t("\u5F85\u63D0\u8D77") + "\uFF09")));
       row.append(el("p", "task-description", item.body));
       row.append(el("p", "materials-help", t("\u539F\u6587\u6765\u6E90") + "\uFF1A" + ({ human: t("\u4EBA\u7C7B\u6D88\u606F\uFF08\u8F6C\u8FF0\u4E0D\u7B49\u4E8E\u8BA4\u540C\uFF09"), agent: t("agent \u7684\u8868\u8FBE\uFF08\u4E0D\u4EE3\u8868\u7528\u6237\u8BA4\u540C\uFF09"), unknown: t("\u7B14\u8BB0\u6B63\u6587\uFF0C\u4F5C\u8005\u4E0D\u660E") }[item.source_role] || t("\u65E7\u8BB0\u5F55\uFF0C\u4F5C\u8005\u672A\u6838\u5B9E")) + "\n" + item.old_quote));
       if (item.new_title) row.append(el("p", "materials-help", t("\u65B0\u6750\u6599") + "\uFF1A" + item.new_title + (item.new_url ? "\uFF08" + item.new_url + "\uFF09" : "")));
@@ -33129,6 +33173,10 @@ ${d.content || ""}` };
         bInput.focus();
         showToast(t("\u5DF2\u653E\u5165\u5BF9\u8BDD\u5F15\u7528\u3002\u8BF7\u8865\u5145\u4F60\u60F3\u8BA8\u8BBA\u7684\u65B9\u5411\u540E\u53D1\u9001\u3002"));
       }));
+      if (item.kind === "question") {
+        if (item.tracked_task_id) actions2.append(el("span", "materials-help", t("\u5DF2\u4EA4\u7ED9\u540E\u53F0\u8FFD\u8E2A")));
+        else actions2.append(button2(t("\u4EA4\u7ED9\u540E\u53F0\u6301\u7EED\u8FFD\u8E2A"), () => trackFermentQuestion(item)));
+      }
       if (item.status === "queued") actions2.append(button2(t("\u5FFD\u7565\u8FD9\u6761"), async () => {
         await fermentRequest("/dismiss", { note_uid: state.noteUid, id: item.id });
         await loadFermentBody(body2);

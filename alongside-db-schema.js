@@ -279,7 +279,8 @@ const TABLES = {
       id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,created_at INTEGER NOT NULL,
       title TEXT NOT NULL,body TEXT NOT NULL,old_quote TEXT NOT NULL DEFAULT '',
       new_title TEXT NOT NULL DEFAULT '',new_url TEXT NOT NULL DEFAULT '',
-      trace TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'queued',delivered_at INTEGER,fingerprint TEXT NOT NULL DEFAULT '');
+      trace TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'queued',delivered_at INTEGER,fingerprint TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL DEFAULT 'association',tracked_task_id TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS note_ferment_runs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,note_uid TEXT NOT NULL,
       started_at INTEGER NOT NULL,finished_at INTEGER NOT NULL,outcome TEXT NOT NULL);
@@ -384,6 +385,7 @@ const COLUMNS = {
     note_ferment: [
       ['source_role', "TEXT NOT NULL DEFAULT ''"], ['source_ref', "TEXT NOT NULL DEFAULT ''"],
       ['origin_session', "TEXT NOT NULL DEFAULT ''"], ['fingerprint', "TEXT NOT NULL DEFAULT ''"],
+      ['kind', "TEXT NOT NULL DEFAULT 'association'"], ['tracked_task_id', "TEXT NOT NULL DEFAULT ''"],
     ],
   },
   pages: {

@@ -12,7 +12,8 @@ function memoryDb(){
   db.exec(`CREATE TABLE notes(user TEXT,note_uid TEXT,session TEXT,title TEXT,content_md TEXT,updated_at TEXT,version INTEGER DEFAULT 1,current_page_id TEXT DEFAULT 'page-1');
     CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT,session TEXT,role TEXT,text TEXT,meta TEXT,turn_id TEXT,status TEXT,client_id TEXT,created_at TEXT DEFAULT (datetime('now','localtime')));
     CREATE TABLE note_agreements(user TEXT,note_uid TEXT,writing_now TEXT,writing_intent TEXT,companion_role TEXT,preserve TEXT,next_step TEXT,version INTEGER DEFAULT 1);
-    CREATE TABLE memories(user TEXT PRIMARY KEY,content TEXT);`);
+    CREATE TABLE memories(user TEXT PRIMARY KEY,content TEXT);
+    CREATE TABLE planned_tasks(id TEXT,user TEXT,note_uid TEXT);`);
   return db;
 }
 function harness({ clock = 1_750_000_000_000, semantic = null } = {}){
@@ -46,6 +47,20 @@ function harness({ clock = 1_750_000_000_000, semantic = null } = {}){
   };
   return { db, mod, handlers, call, clock: clockRef, tick: () => mod.tick() };
 }
+
+test('发酵问题可标记为后台持续追踪任务',async()=>{
+  const h=harness();
+  h.handlers.generate=async(user,opts)=>{h.handlers.generateCalls.push({user,opts});const input=JSON.parse(opts.messages.at(-1).content);const quote=String(input.signals.note_slice||'').replace(/^……/,'').replace(/……$/,'').slice(0,60);return {choices:[{message:{content:JSON.stringify({kind:'question',trace:'继续查',association:{title:'这是否成立？',body:'一个尚未解决的疑问。',old_quote:quote}})}}]};};
+  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});
+  h.clock.value+=31*60000;await h.tick();
+  const item=(await h.call('GET','/api/ferment',{query:'note_uid=n-1'})).queue[0];
+  assert.equal(item.kind,'question');
+  h.db.prepare("INSERT INTO planned_tasks VALUES('task-1','owner','n-1')").run();
+  const tracked=await h.call('POST','/api/ferment/track',{body:{note_uid:'n-1',id:item.id,task_id:'task-1'}});
+  assert.equal(tracked.ok,true);
+  assert.equal((await h.call('GET','/api/ferment',{query:'note_uid=n-1'})).queue[0].tracked_task_id,'task-1');
+  h.mod.close();h.db.close();
+});
 
 test('发酵：分页正文和陪伴者记忆变化会使证据游标失效',async()=>{
  const h=harness();h.db.exec("CREATE TABLE note_pages(user TEXT,note_uid TEXT,page_id TEXT,position INTEGER,content_md TEXT); CREATE TABLE companion_memories(user TEXT,note_uid TEXT,content TEXT,version INTEGER,updated_at TEXT);");

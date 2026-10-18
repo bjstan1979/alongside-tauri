@@ -16,7 +16,7 @@ import { toggleBubble } from './bubble.js';
 import { showFermentRef } from './selection.js';
 import { diffRevisionText } from '../revision-diff.js';
 import {toolSaveNote} from './workspace.js';
-import {cfg} from './model-config.js';
+import {cfg as modelCfg} from './model-config.js';
 
 let materials=[],tasks=[],runs=[],owner='',sequence=0,view='materials',openedRun=null,runSignature='';
 /* 两击删除的武装状态：挂在模块级而非 DOM，避免 3 秒轮询重渲染时丢失
@@ -192,6 +192,46 @@ const fermentRequest=async(path='',body)=>{
   const r=await apiFetch('/api/ferment'+path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)});
   const d=await r.json();if(!r.ok)throw new Error(d.error||'发酵设置读取失败');return d;
 };
+async function trackFermentQuestion(item) {
+  const config = modelCfg() || {};
+  const model = String(config.model || fermentData?.config?.model || '').trim();
+  if (!model) throw new Error(tr('当前没有可用模型，无法创建追踪任务。'));
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const schedule = { kind: 'daily', time: '09:00', timezone, missed: 'skip' };
+  const title = ('持续追踪：' + item.title).slice(0, 120);
+  const instruction = [
+    '持续追踪这个尚未解决的问题或待验证假设：',
+    item.title,
+    item.body,
+    '',
+    '原来源：' + (item.old_quote || '（未记录）'),
+    '',
+    '每期只报告新增证据、反例、适用边界和结论变化；没有新进展就明确说没有新进展，不重复旧内容。不要修改本页正文。',
+  ].join('\n');
+  const task = await request('', {
+    note_uid: state.noteUid,
+    title,
+    instruction,
+    reference_ids: [],
+    model,
+    effort: config.reasoning_effort || fermentData?.config?.effort || '',
+    web: !!fermentData?.config?.web,
+    schedule,
+    execution_mode: 'background',
+    notify: false,
+    created_by: 'user',
+  });
+  try {
+    await fermentRequest('/track', { note_uid: state.noteUid, id: item.id, task_id: task.id });
+  } catch (error) {
+    /* 任务已经创建成功，标记失败只影响卡片状态，不谎报任务失败。 */
+    showToast(tr('追踪任务已创建，但联想标记未保存；请在任务区确认。'));
+  }
+  showToast(tr('已交给后台持续追踪：每天 09:00 检查。完成后在任务区查看。'));
+  switchView('tasks');
+  await refresh();
+}
+
 async function loadFermentBody(body){
   const scope=workspaceScope.capture({document:false});
   body.replaceChildren(el('p','materials-help',tr('读取中…')));
@@ -225,8 +265,8 @@ async function loadFermentBody(body){
       showToast(tr('后台发酵已开启'));await loadFermentBody(body);
     },''));
     model.replaceChildren(new Option(tr('正在读取模型…'),''));
-    if(cfg().provider==='openai'){
-      const c=cfg(),current=String(c.model||'').trim();
+    if(modelCfg().provider==='openai'){
+      const c=modelCfg(),current=String(c.model||'').trim();
       if(!(c.base&&c.key&&current)){
         model.replaceChildren(new Option(tr('请先配置兼容接口模型'),''));
         body.append(el('p','task-error',tr('开启前请先在设置里填写 Base URL、Key 与模型名。')));
@@ -266,7 +306,7 @@ async function loadFermentBody(body){
   if(!queue.length)body.append(el('p','materials-empty',history.length?tr('当前没有可展示的联想，运行结果见上方记录。'):tr('尚未开始第一次发酵。达到上方运行条件后，后台会尝试寻找联想。')));
   for(const item of queue){
     const row=el('section','task-item');
-    row.append(el('h3','',item.title+(item.status==='delivered'?'（'+tr('已提起')+'）':'（'+tr('待提起')+'）')));
+    row.append(el('h3','',item.title+(item.kind==='question'?' · '+tr('未解问题'):'')+(item.status==='delivered'?'（'+tr('已提起')+'）':'（'+tr('待提起')+'）')));
     row.append(el('p','task-description',item.body));
     row.append(el('p','materials-help',tr('原文来源')+'：'+({human:tr('人类消息（转述不等于认同）'),agent:tr('agent 的表达（不代表用户认同）'),unknown:tr('笔记正文，作者不明')}[item.source_role]||tr('旧记录，作者未核实'))+'\n'+item.old_quote));
     if(item.new_title)row.append(el('p','materials-help',tr('新材料')+'：'+item.new_title+(item.new_url?'（'+item.new_url+'）':'')));
@@ -279,6 +319,10 @@ async function loadFermentBody(body){
       bInput.focus();
       showToast(tr('已放入对话引用。请补充你想讨论的方向后发送。'));
     }));
+    if(item.kind==='question'){
+      if(item.tracked_task_id)actions.append(el('span','materials-help',tr('已交给后台追踪')));
+      else actions.append(button(tr('交给后台持续追踪'),()=>trackFermentQuestion(item)));
+    }
     if(item.status==='queued')actions.append(button(tr('忽略这条'),async()=>{await fermentRequest('/dismiss',{note_uid:state.noteUid,id:item.id});await loadFermentBody(body);}));
     row.append(actions);
     body.append(row);
