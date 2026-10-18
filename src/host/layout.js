@@ -67,6 +67,10 @@ export function relayoutPaper(){
 }
 
 export function bindLayout(){
+  /* 1.5.1 的工作区壳自己排版（CSS grid + 顶栏翻页），--paper-max/--paper-shift 与
+     气泡避让逻辑在这里没有读者：relayoutPaper 会立即删除变量并返回。继续挂
+     resize/ResizeObserver/MutationObserver 只会让拖动时每帧做无效测量。 */
+  if(document.querySelector('.workspace-shell')){relayoutPaper();return;}
   let frame=null;
   const schedule=()=>{if(frame!==null)return;frame=requestAnimationFrame(()=>{frame=null;relayoutPaper();});};
   window.addEventListener('resize',schedule);

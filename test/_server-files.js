@@ -8,7 +8,7 @@
 const fs=require('node:fs'), path=require('node:path');
 const ROOT=path.join(__dirname,'..');
 // 全部根级 alongside-*.{js,css,html} + 浏览器资产目录（夹具完整拷贝用）
-const ALL=[...fs.readdirSync(ROOT).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)).sort(),'bn-assets','vendor'];
+const ALL=[...fs.readdirSync(ROOT).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)).sort(),'bn-assets','vendor','package.json'];
 // 纯文件版（不含 bn-assets/vendor 两个目录）：给用 copyFileSync 的套件，
 // 它们原本就是"文件循环 + 单独 cpSync vendor/bn-assets"的形态。
 const DIRS=['bn-assets','vendor'];

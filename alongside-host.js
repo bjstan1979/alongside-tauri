@@ -25571,6 +25571,10 @@ ${d.content || ""}` };
     setVars(w, left - (natFullC - w / 2));
   }
   function bindLayout() {
+    if (document.querySelector(".workspace-shell")) {
+      relayoutPaper();
+      return;
+    }
     let frame = null;
     const schedule = () => {
       if (frame !== null) return;
@@ -27473,14 +27477,16 @@ ${d.content || ""}` };
           BRIDGE_URL + "/api/notes" + tokenQuery(),
           new Blob([payload], { type: "application/json" })
         );
-      } else {
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", BRIDGE_URL + "/api/notes", false);
-        xhr.setRequestHeader("Content-Type", "application/json");
+      } else if (typeof fetch === "function") {
         const tok = bridgeToken();
-        if (tok) xhr.setRequestHeader("X-Alongside-Token", tok);
-        xhr.send(payload);
-      }
+        fetch(BRIDGE_URL + "/api/notes" + tokenQuery(), {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json", ...tok ? { "X-Alongside-Token": tok } : {} },
+          body: payload
+        }).catch(() => {
+        });
+      } else return false;
       return true;
     } catch (e) {
       return false;

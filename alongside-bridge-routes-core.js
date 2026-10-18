@@ -283,7 +283,7 @@ const tasks=installTasks({db,route,readBody,json,generate:(...args)=>antigravity
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands});
 const embed=installEmbed({db,route,readBody,json,root:DATA,log});
 refSemantic.fn=embed.semanticReferences;   // 资料语义检索回落（2026-10-08）
-require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser});
+require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser,pages});
 const ferment=installFerment({db,route,readBody,json,generate:(...args)=>antigravity.generate(...args),
   connected:user=>{const s=antigravity.status(user);return s.connected&&!s.needsLogin;},search:(q,signal,user)=>webSearch(q,5,signal,user),
   semantic:(user,q,opts)=>embed.semantic(user,q,opts)});

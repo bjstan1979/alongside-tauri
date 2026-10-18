@@ -14,7 +14,6 @@ const {installReferences} = require('./alongside-references.js');
 const {installTasks} = require('./alongside-tasks.js');
 const {installFerment} = require('./alongside-ferment.js');
 const {installEmbed} = require('./alongside-embed.js');
-const {installMCP} = require('./alongside-mcp.js');
 const {installSkills}=require('./alongside-skills.js');
 const {installProtection} = require('./alongside-protection.js');
 const {installMigrate, adoptPending} = require('./alongside-migrate.js');
@@ -218,10 +217,13 @@ const handleRequest = async (req, res) => {
       if(!corsAllowed) return json(res, 403, { error:"origin not allowed" });
       res.writeHead(204); return res.end();
     }
-    /* API 鉴权：无/错令牌一律 401；不在 allowlist 的跨源请求直接拒绝。 */
+    /* 跨源来源在进入任何路由之前统一拒绝。此前该判断只包在 /api/ 分支里，
+       /mcp 与静态路径漏在门外（任意网页都能发起 POST /mcp 并用 no-cors 触发执行）。
+       浏览器 <img>/<script> 不发送 Origin，因此不影响正常静态资源加载。 */
+    if(origin && !corsAllowed) return json(res, 403, { error:"origin not allowed" });
+    /* API 鉴权：无/错令牌一律 401。 */
     let USER = null;
     if(u.pathname.startsWith("/api/")){
-      if(origin && !corsAllowed) return json(res, 403, { error:"origin not allowed" });
       USER = authUser(req, u);
       if(!USER) return json(res, 401, { error: "unauthorized：缺少或错误的访问令牌" });
       issueImageCookie(req,res,USER);

@@ -110,14 +110,17 @@ function flushBeforeUnload(){
     if(navigator.sendBeacon){
       navigator.sendBeacon(BRIDGE_URL + "/api/notes" + tokenQuery(),
         new Blob([payload], { type: "application/json" }));
-    } else {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", BRIDGE_URL + "/api/notes", false);   // 同步
-      xhr.setRequestHeader("Content-Type", "application/json");
+    } else if(typeof fetch==='function'){
+      /* 同步 XMLHttpRequest 已被浏览器逐步移除且会阻塞主线程；keepalive fetch
+         仍能在页面卸载期间把请求送出。仅在缺少 sendBeacon 的老环境走这里。 */
       const tok = bridgeToken();
-      if(tok) xhr.setRequestHeader("X-Alongside-Token", tok);
-      xhr.send(payload);
-    }
+      fetch(BRIDGE_URL + "/api/notes" + tokenQuery(), {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json", ...(tok ? { "X-Alongside-Token": tok } : {}) },
+        body: payload,
+      }).catch(() => {});
+    } else return false;
     return true;
   }catch(e){ return false; }
 }

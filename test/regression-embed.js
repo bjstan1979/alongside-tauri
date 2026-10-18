@@ -34,9 +34,11 @@ async function startBridge(tmp){
 }
 (async()=>{
   const embedPort=await freePort();
+  const embedInputs=[];
   const server=http.createServer((req,res)=>{
     let body='';req.on('data',c=>body+=c);req.on('end',()=>{
       let input=[];try{input=JSON.parse(body).input||[];}catch{}
+      embedInputs.push(...input.map(String));
       res.writeHead(200,{'Content-Type':'application/json'});
       res.end(JSON.stringify({data:input.map(t=>({embedding:mockVec(String(t))}))}));
     });
@@ -103,6 +105,22 @@ async function startBridge(tmp){
     const recDef=await (await A.api('/api/recall-related',{note_uid:uidB})).json();
     assert.ok(recDef.results.every(x=>x.note_uid!==uidB),'默认查询（标题+开头）同样排除本篇');
     check('recall-related：跨笔记回访带来源，排除本篇');
+    /* 多页：第 2 页正文必须成为「相关回访」的查询上下文，而不是永远拿第 1 页。 */
+    const verA=(await (await A.api('/api/notes/get',{note_uid:uidA})).json()).note.version;
+    const created=await (await A.api('/api/note-pages',{note_uid:uidA,expected_version:verA,action:'create'})).json();
+    const p2=created.note.page_id;
+    assert.ok(p2&&p2!=='page-1','应创建第 2 页');
+    const p2text='第二页专写神经网络与深度学习。';
+    const saved=await A.api('/api/notes',{note_uid:uidA,page_id:p2,expected_version:created.note.version,title:'第二页',content_md:p2text,content_json:doc([P(p2text)])});
+    assert.equal(saved.status,200,'第 2 页内容应保存');
+    embedInputs.length=0;
+    const recPage=await (await A.api('/api/recall-related',{note_uid:uidA,page_id:p2})).json();
+    assert.equal(recPage.enabled,true,'recall 响应：'+JSON.stringify(recPage).slice(0,300));
+    assert.ok(embedInputs.some(t=>t.includes('第二页专写神经网络')),'回访查询必须使用指定页正文：'+JSON.stringify(embedInputs).slice(0,300));
+    embedInputs.length=0;
+    await A.api('/api/recall-related',{note_uid:uidA});
+    assert.ok(embedInputs.some(t=>t.includes('第二页专写神经网络')),'未指定 page_id 时应用 current_page_id：'+JSON.stringify(embedInputs).slice(0,300));
+    check('recall-related：多页上下文（指定页与当前页）');
     /* 停用形态：无 embedding.json 的夹具目录 */
     const tmp2=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-noembed-'));
     for(const f of FIXTURE_FILES)fs.cpSync(path.join(root,f),path.join(tmp2,f),{recursive:true});

@@ -43,7 +43,7 @@ function mainHarness(){
   const listeners = {}, external = [];
   const app = {on:(name,fn)=>{listeners[name]=fn;}, commandLine:{appendSwitch(){}}, setName(){}, requestSingleInstanceLock:()=>false, quit(){}};
   const electron = {app, ipcMain:{handle(){}}, shell:{openExternal:url=>{external.push(url);return Promise.resolve();}}, dialog:{showErrorBox(){}}, session:{defaultSession:{downloadURL(){}}}};
-  const context = {require:name=> name === 'electron' ? electron : name === './server-runner.js' ? {} : name === './context-menu.js' ? {installContextMenu(){}} : require(name), module:{exports:{}}, __dirname:path.join(root,'electron'), process:{env:{}}, URL, console};
+  const context = {require:name=> name === 'electron' ? electron : name === './server-runner.js' ? {} : name === './context-menu.js' ? {installContextMenu(){}} : name === './image-fetch.js' ? require(path.join(root,'electron','image-fetch.js')) : require(name), module:{exports:{}}, __dirname:path.join(root,'electron'), process:{env:{}}, URL, console};
   vm.createContext(context);
   vm.runInContext(read('electron/main.js'),context);
   return {context,listeners,external,adopt:context.module.exports.adoptImportedData};

@@ -5,6 +5,18 @@
 
 ## [Unreleased]
 
+### 修复
+
+- MCP 只读端点补齐多页：`list_notes` 报整本页数与总字数，`search_notes` 通过 `pages` 返回第 2..N 页命中，`read_note` 默认按页序拼接整本（可用 `page_id` 单页读取），不再只读 `notes` 第 1 页。
+- 「相关回访」改用当前页（或请求指定的 `page_id`）构造查询，不再固定用第 1 页正文。
+- 跨源来源校验提前到路由分发之前：`/mcp` 与静态路径不再绕过 Origin 白名单；`initialize` 的 `serverInfo.version` 读真实 `package.json` 版本。
+- 桌面端图片抓取加 SSRF 守卫：逐跳解析并拒绝私有/保留地址，重定向手动跟随并重新校验。
+- 双栏工作区不再挂载 `layout.js` 的 resize/ResizeObserver/MutationObserver（`--paper-max` 在该布局下无读者），删掉每帧无效测量。
+
+### 文档
+
+- README、DESIGN、`docs/note-pages.md`、`docs/host-modules.md` 与 1.5.1 双栏布局对齐：移除右缘翻页箭头、悬浮气泡拖动/让位等旧描述。
+
 ## [1.5.1] — 2026-10-17
 
 ### 工作区布局

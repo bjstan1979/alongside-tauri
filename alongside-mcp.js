@@ -4,31 +4,57 @@
 // 方法与参数；鉴权与 /api 同源（注入 authUser，X-Alongside-Token 头或 ?token=）。
 // 只读边界：列笔记/搜索/读正文/修订账本。刻意不暴露写入——外部 agent 的写作必须
 // 走应用内的提案审阅与修订账本（来路完整是产品底线），不能从旁路写库。
-function installMCP({route,readBody,json,db,embed,authUser}){
+function installMCP({route,readBody,json,db,embed,authUser,pages}){
   const bad=(message,status=400)=>{const e=new Error(message);e.status=status;throw e;};
   const clamp=(v,lo,hi,dflt)=>{const n=Number(v);return Number.isInteger(n)&&n>=lo&&n<=hi?n:dflt;};
+  /* note_pages 由 createPages 在启动时建好；这里只探测一次，避免每个请求都查 schema。
+     pages 模块未注入时（老调用方/单页夹具）退回只读 notes，行为与旧版一致。 */
+  const pgs=(()=>{try{return pages&&db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='note_pages'").get()?pages:null;}catch{return null;}})();
+  let VERSION='1.0.0';
+  try{ VERSION=String(require('./package.json').version||VERSION); }catch{}
   const TOOLS=[
-    {name:'list_notes',description:'列出 alongside 笔记库中最近的笔记：note_uid、标题、字数与更新时间。',
+    {name:'list_notes',description:'列出 alongside 笔记库中最近的笔记：note_uid、标题、字数（含全部页）、页数与更新时间。',
      inputSchema:{type:'object',properties:{limit:{type:'integer',minimum:1,maximum:200,description:'默认 50'}},required:[]},
-     run:(USER,a)=>({notes:db.prepare('SELECT note_uid,title,words,updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?').all(USER,clamp(a?.limit,1,200,50))})},
-    {name:'search_notes',description:'搜索 alongside 笔记：关键词全文命中 + 语义相近段落（嵌入层可用时）。返回笔记与段落片段，read_note 用 note_uid 续读。',
+     run:(USER,a)=>({notes:db.prepare(pgs
+       ? 'SELECT n.note_uid,n.title,n.words+coalesce((SELECT sum(p.words) FROM note_pages p WHERE p.user=n.user AND p.note_uid=n.note_uid),0) AS words,(SELECT count(*) FROM note_pages p WHERE p.user=n.user AND p.note_uid=n.note_uid)+1 AS pages,n.updated_at FROM notes n WHERE n.user=? ORDER BY n.updated_at DESC LIMIT ?'
+       : 'SELECT note_uid,title,words,1 AS pages,updated_at FROM notes WHERE user=? ORDER BY updated_at DESC LIMIT ?').all(USER,clamp(a?.limit,1,200,50))})},
+    {name:'search_notes',description:'搜索 alongside 笔记：关键词全文命中（含后续页）+ 语义相近段落（嵌入层可用时）。notes 为第 1 页命中，pages 为后续页命中（带 page_id/position），read_note 用 note_uid 续读。',
      inputSchema:{type:'object',properties:{q:{type:'string',description:'关键词或意思描述'},limit:{type:'integer',minimum:1,maximum:20,description:'默认 10'}},required:['q']},
      run:async(USER,a)=>{
        const q=String(a?.q||'').trim();if(!q)throw bad('q 必填');if(q.length>200)throw bad('q 过长（最多 200 字符）');
-       const like='%'+q.replace(/[\\%_]/g,'\\$&')+'%';
-       const notes=db.prepare("SELECT note_uid,title,words,substr(content_md,1,300) AS snippet,updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT ?").all(USER,like,like,clamp(a?.limit,1,20,10));
+       const like='%'+q.replace(/[\\%_]/g,'\\$&')+'%',limit=clamp(a?.limit,1,20,10);
+       const notes=db.prepare(pgs
+         ? "SELECT n.note_uid,n.title,n.words+coalesce((SELECT sum(p.words) FROM note_pages p WHERE p.user=n.user AND p.note_uid=n.note_uid),0) AS words,substr(n.content_md,1,300) AS snippet,n.updated_at FROM notes n WHERE n.user=? AND (n.title LIKE ? ESCAPE '\\' OR n.content_md LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT ?"
+         : "SELECT note_uid,title,words,substr(content_md,1,300) AS snippet,updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT ?").all(USER,like,like,limit);
+       /* 第 2..N 页不在 notes 表里：不联查就会「搜不到、读不全」（1.5.1 真实缺陷）。 */
+       const pageHits=[];
+       if(pgs){
+         const rows=db.prepare("SELECT p.note_uid,n.title,p.page_id,p.position,p.title AS page_title,substr(p.content_md,max(1,instr(lower(p.content_md),lower(?))-100),600) AS snippet,n.updated_at FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid WHERE p.user=? AND instr(lower(p.content_md),lower(?))>0 ORDER BY n.updated_at DESC,p.position LIMIT ?").all(q,USER,q,limit);
+         pageHits.push(...rows);
+       }
        /* 语义层故障降级为关键词结果：工具契约承诺「嵌入层可用时」才附语义段 */
        let semantic=[];
        try{ semantic=embed?await embed.semantic(USER,q,{limit:clamp(a?.limit,1,20,6)}):[]; }catch(e){ console.warn('[mcp] semantic search degraded to keyword-only:',e?.message||e); semantic=[]; }
-       return {notes,semantic};
+       return {notes,pages:pageHits,semantic};
      }},
-    {name:'read_note',description:'按 note_uid 读取 alongside 笔记全文（Markdown，4000 字分段，next 非 null 时用 offset 续读）。',
-     inputSchema:{type:'object',properties:{note_uid:{type:'string'},offset:{type:'integer',minimum:0,description:'上次返回的 next'}},required:['note_uid']},
+    {name:'read_note',description:'按 note_uid 读取 alongside 笔记全文（全部页按顺序以 --- 分隔，Markdown，4000 字分段，next 非 null 时用 offset 续读）。可用 page_id 只读某一页。',
+     inputSchema:{type:'object',properties:{note_uid:{type:'string'},page_id:{type:'string',description:'可选：只读该页（page-1 为首页）'},offset:{type:'integer',minimum:0,description:'上次返回的 next'}},required:['note_uid']},
      run:(USER,a)=>{
-       const n=db.prepare('SELECT title,content_md FROM notes WHERE user=? AND note_uid=?').get(USER,String(a?.note_uid||''));
+       const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,String(a?.note_uid||''));
        if(!n)throw bad('笔记不存在',404);
-       const md=String(n.content_md||''),off=clamp(a?.offset,0,1e9,0);
-       return {title:n.title,offset:off,total:md.length,content:md.slice(off,off+4000),next:off+4000<md.length?off+4000:null};
+       let md=String(n.content_md||''),index=[{page_id:'page-1',position:1,title:n.title,words:n.words}];
+       if(pgs){
+         index=pgs.list(n);
+         if(a?.page_id){
+           const p=pgs.page(n,String(a.page_id));
+           if(!p)throw bad('笔记页不存在',404);
+           md=String(p.content_md||'');
+         }else{
+           md=String(pgs.full(n)||'');
+         }
+       }
+       const off=clamp(a?.offset,0,1e9,0);
+       return {title:n.title,offset:off,total:md.length,content:md.slice(off,off+4000),next:off+4000<md.length?off+4000:null,pages:index};
      }},
     {name:'note_history',description:'读取 alongside 笔记的修订账本（来路）：每次修改的序号、时间、归因（用户/并肩/系统）与摘要。',
      inputSchema:{type:'object',properties:{note_uid:{type:'string'},limit:{type:'integer',minimum:1,maximum:100,description:'默认 20'}},required:['note_uid']},
@@ -49,7 +75,7 @@ function installMCP({route,readBody,json,db,embed,authUser}){
     if(!body||typeof body!=='object'||body.jsonrpc!=='2.0'||typeof body.method!=='string')
       return reply(id,{error:{code:-32600,message:'Invalid Request'}});
     if(body.method==='initialize')
-      return reply(id,{result:{protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'alongside',version:'1.0.0'}}});
+      return reply(id,{result:{protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'alongside',version:VERSION}}});
     if(body.method.startsWith('notifications/')){res.writeHead(202);return res.end();}
     if(body.method==='ping') return reply(id,{result:{}});
     if(body.method==='tools/list')

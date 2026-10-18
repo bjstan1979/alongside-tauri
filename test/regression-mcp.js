@@ -42,8 +42,14 @@ const P=text=>({id:'b'+Math.random().toString(16).slice(2,8),type:'paragraph',pr
       return {status:res.status,data:await res.json().catch(()=>null)};
     };
     assert.equal((await rpc('tools/list',undefined,'')).status,401,'无令牌必须 401');
+    /* 1.5.1 审计：Origin 校验曾只包在 /api/ 分支，/mcp 可被任意网页发起。 */
+    const evil=await fetch(base+'/mcp',{method:'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json',Origin:'https://evil.example'},body:JSON.stringify({jsonrpc:'2.0',id:9,method:'ping'})});
+    assert.equal(evil.status,403,'跨源 /mcp 必须 403');
+    const same=await fetch(base+'/mcp',{method:'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json',Origin:base},body:JSON.stringify({jsonrpc:'2.0',id:9,method:'ping'})});
+    assert.equal(same.status,200,'同源 /mcp 不受影响');
     const init=await rpc('initialize',{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'fixture',version:'0'}});
     assert.equal(init.data.result.serverInfo.name,'alongside');
+    assert.equal(init.data.result.serverInfo.version,require('../package.json').version,'serverInfo.version 读真实版本');
     check('initialize 握手');
     const list=await rpc('tools/list');
     const names=(list.data.result.tools||[]).map(t=>t.name);
@@ -66,6 +72,24 @@ const P=text=>({id:'b'+Math.random().toString(16).slice(2,8),type:'paragraph',pr
     assert.equal(read.title,'红楼梦随笔');
     assert.ok(read.content.includes('宝玉初见黛玉'));
     assert.equal(read.next,null,'全文不足 4000 字无需续读');
+    /* 多页：MCP 曾只读 notes（第 1 页），第 2 页既搜不到也读不出（1.5.1 审计修复）。 */
+    const getA=async()=> (await (await fetch(base+'/api/notes/get',{method:'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:JSON.stringify({note_uid:uidA})})).json()).note;
+    const verA=(await getA()).version;
+    const created=await (await fetch(base+'/api/note-pages',{method:'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:JSON.stringify({note_uid:uidA,expected_version:verA,action:'create'})})).json();
+    const page2=created.note.page_id;
+    assert.ok(page2&&page2!=='page-1','应创建第 2 页');
+    const saved=await fetch(base+'/api/notes',{method:'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:JSON.stringify({note_uid:uidA,page_id:page2,expected_version:created.note.version,title:'第二页',content_md:'第二页写着木石前盟的旧约。',content_json:doc([P('第二页写着木石前盟的旧约。')])})});
+    assert.equal(saved.status,200,'第 2 页内容应保存');
+    const searched2=JSON.parse((await call('search_notes',{q:'木石前盟'})).content[0].text);
+    assert.ok(searched2.pages.some(p=>p.note_uid===uidA&&p.page_id===page2),'第 2 页命中必须出现在 pages 结果');
+    const read2=JSON.parse((await call('read_note',{note_uid:uidA})).content[0].text);
+    assert.ok(read2.content.includes('木石前盟'),'整本读取必须包含第 2 页正文');
+    assert.equal(read2.pages.length,2,'read_note 返回页目录');
+    const readOnly2=JSON.parse((await call('read_note',{note_uid:uidA,page_id:page2})).content[0].text);
+    assert.ok(readOnly2.content.includes('木石前盟')&&!readOnly2.content.includes('宝玉初见黛玉'),'page_id 只返回该页');
+    const listed2=JSON.parse((await call('list_notes',{})).content[0].text);
+    assert.equal(listed2.notes.find(n=>n.note_uid===uidA).pages,2,'list_notes 报整本页数');
+    check('多页：list/pages 命中/整本读取/单页读取');
     const missing=await rpc('tools/call',{name:'read_note',arguments:{note_uid:'n-none'}});
     assert.equal(missing.data.result.isError,true,'不存在的笔记返回 isError 结果而非 5xx');
     const hist=JSON.parse((await call('note_history',{note_uid:uidA})).content[0].text);

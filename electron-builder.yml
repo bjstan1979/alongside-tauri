@@ -20,6 +20,7 @@ extraResources:
     to: server
     filter:
       - alongside-*.js
+      - package.json            # MCP initialize 读真实版本；服务端目录需可 require
       - alongside-*.css
       - alongside-notes.html
       - LICENSE

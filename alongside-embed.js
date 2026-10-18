@@ -516,9 +516,19 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     const uid=String(b.note_uid||'');
     if(!uid)bad('需要 note_uid。');
     if(!cfg.enabled)return {enabled:false,results:[]};
-    const n=db.prepare('SELECT title,content_md FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
+    const cols=columnsOf('notes');
+    const n=db.prepare('SELECT title,content_md'+(cols.has('current_page_id')?',current_page_id':'')+' FROM notes WHERE user=? AND note_uid=?').get(USER,uid);
     if(!n)bad('笔记不存在。',404);
-    const q=typeof b.q==='string'&&b.q.trim()?b.q.trim().slice(0,400):(String(n.title||'')+' '+String(n.content_md||'').slice(0,300)).trim();
+    /* 1.5.1 正文可分多页：只拿 notes.content_md 会让「以当前页为上下文」的回访
+       退化成第 1 页内容。优先请求指定的页，其次会话当前页，最后回首页。 */
+    let pageMd='';
+    const wantPage=typeof b.page_id==='string'&&b.page_id?String(b.page_id).slice(0,100):String(n.current_page_id||'');
+    if(wantPage&&wantPage!=='page-1'&&hasMessageTable('note_pages')){
+      const p=db.prepare('SELECT content_md FROM note_pages WHERE user=? AND note_uid=? AND page_id=?').get(USER,uid,wantPage);
+      if(p)pageMd=String(p.content_md||'');
+    }
+    if(!pageMd)pageMd=String(n.content_md||'');
+    const q=typeof b.q==='string'&&b.q.trim()?b.q.trim().slice(0,400):(String(n.title||'')+' '+pageMd.slice(0,300)).trim();
     const results=await semantic(USER,q,{excludeNoteUid:uid,limit:Math.min(Number(b.limit)||8,20)});
     return {enabled:true,results};
   });
