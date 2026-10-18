@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const { ensureSchema } = require('../alongside-db-schema.js');
-const { runDebate, normalizeVerdict, collectBlockIds } = require('../alongside-debate.js');
+const { runDebate, normalizeVerdict, collectBlockIds, MAX_OUTPUT_TOKENS } = require('../alongside-debate.js');
 
 const PAGE = '这是需要思辨的原句：远程办公一定提高效率。\n\n补充上下文：团队分布在三个时区。';
 
@@ -70,6 +70,7 @@ test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调
     const { out, events } = await run(db, debate, fakeLLM(calls));
     assert.equal(calls.length, 5);
     assert.ok(calls.every(call => call.model === 'gpt-test'), '每次请求都必须带当前配置模型');
+    assert.ok(calls.every(call => call.max_tokens === MAX_OUTPUT_TOKENS && call.max_tokens >= 4096), '思考 token 与正文共享预算，不能给小上限');
     assert.match(calls[0].messages[1].content, /开庭任务/);
     assert.equal(calls[1].stream, true);
     assert.equal(calls[2].stream, true);

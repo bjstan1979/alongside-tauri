@@ -16,6 +16,7 @@
 - 新增共享契约 `alongside-contracts.js`：HTTP 错误响应统一补 `code`，工具返回与 `TOOL_REGISTRY` schema 在启动时校验；前端工具分发同一套校验。
 - 前端新增可订阅 `store` 与 `actions`：`state` 写入产生合帧通知；翻页身份/过渡与对话交换字段改由 actions 收口，旧模块仍可渐进迁移。
 - 修复思辨庭在 Antigravity 分支未携带当前模型、被误报“Gemini 模型不在可用列表”的问题；每次席位请求现在都显式带 `model` 与配置中的思考等级。
+- 修复思辨庭把 `max_tokens` 设得过小导致 Gemini 思考 token 挤占正文、裁判/辩手输出半句话的问题；席位统一给足输出预算，并在 `finish_reason=length` 时明确报错而不是落库半句。
 - 新增“纸边思辨庭”最小实现：选中原文后由正方、反方、主审裁判顺序发言，默认 1 轮；SSE 推送并持久化到 `note_debates`/`note_debate_turns`，终局可生成待审修订提案。首版不做页边批注与分席位模型。
 
 ## [1.5.3] — 2026-10-18

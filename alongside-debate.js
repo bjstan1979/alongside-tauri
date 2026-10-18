@@ -13,6 +13,10 @@ const { ensureSchema } = require('./alongside-db-schema.js');
 const SEATS = Object.freeze(['judge', 'pro', 'con']);
 const MAX_SELECTION = 2000;
 const MAX_TURNS = 2;
+/* Gemini/OpenAI 的思考 token 与正文共享 maxOutputTokens。辩论每个席位只要
+   几十到几百字，但“低思考”也可能先花掉上千 token；给 240/500 会把正文
+   挤成半句话（实测 finish_reason=length）。这里只是上限，不会强制生成。 */
+const MAX_OUTPUT_TOKENS = 16384;
 
 const SYSTEM = {
   judge: `你是“纸边思辨庭”的主审裁判，职责是定焦、控场、合题，不是替用户裁决事实。
@@ -195,6 +199,9 @@ async function runDebate({ db, llm, user, debate, searchReferences, emit, signal
       await emit('delta', { seat, text });
     } : undefined;
     const result = await llm.generate(user, body, { signal, onChunk });
+    if (result?.choices?.[0]?.finish_reason === 'length') {
+      throw Object.assign(new Error('模型输出被截断：思考 token 用尽或达到输出上限。请降低思考等级后重试。'), { status: 502 });
+    }
     const final = String(result?.choices?.[0]?.message?.content || '').trim();
     return final || String(streamed).trim();
   };
@@ -203,7 +210,7 @@ async function runDebate({ db, llm, user, debate, searchReferences, emit, signal
     update({ status: 'framing', model });
     await emit('meta', { debate_id: debate.id, seats: SEATS, rounds: debate.rounds, model, context_chars: contextChars });
     await emit('seat_start', { seat: 'judge', round: 0, phase: 'framing' });
-    const framing = await call('judge', `${caseText}\n\n【开庭任务】把原句转成一个双方必须共同回答的争点问题。只输出一句话，不超过80字；不要给结论，不要列点，不要重复原句。`, { maxTokens: 240, temperature: temperatureFor('judge') });
+    const framing = await call('judge', `${caseText}\n\n【开庭任务】把原句转成一个双方必须共同回答的争点问题。只输出一句话，不超过80字；不要给结论，不要列点，不要重复原句。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('judge') });
     const crux = cap(framing.replace(/^争点[：:]\s*/, ''), 80) || '这句话在什么条件下成立？';
     update({ crux });
     await record('judge', 0, 'framing', crux);
@@ -212,19 +219,19 @@ async function runDebate({ db, llm, user, debate, searchReferences, emit, signal
       update({ status: 'round_' + round });
       const prior = transcript.length ? `\n\n【已有交锋】\n${cap(transcript.join('\n'), 5000)}` : '';
       await emit('seat_start', { seat: 'pro', round, phase: 'argument' });
-      const proText = await call('pro', `${caseText}\n\n【争点】${crux}${prior}\n\n【第${round}轮任务】正方立论：补全前提、机制或证据，正面回应反方上一轮的质疑。只输出正文，180字以内。`, { maxTokens: 500, temperature: temperatureFor('pro'), stream: true });
+      const proText = await call('pro', `${caseText}\n\n【争点】${crux}${prior}\n\n【第${round}轮任务】正方立论：补全前提、机制或证据，正面回应反方上一轮的质疑。只输出正文，180字以内。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('pro'), stream: true });
       const pro = cap(proText, 180);
       if (!pro) fail(502, '正方没有生成有效发言。');
       await record('pro', round, 'argument', pro);
 
       await emit('seat_start', { seat: 'con', round, phase: 'argument' });
-      const conText = await call('con', `${caseText}\n\n【争点】${crux}\n\n【正方刚才的发言】${pro}\n\n【第${round}轮任务】反方质询：指出一个脆弱假设、一个具体反例或边界失效条件，并回应正方论证。只输出正文，180字以内。`, { maxTokens: 500, temperature: temperatureFor('con'), stream: true });
+      const conText = await call('con', `${caseText}\n\n【争点】${crux}\n\n【正方刚才的发言】${pro}\n\n【第${round}轮任务】反方质询：指出一个脆弱假设、一个具体反例或边界失效条件，并回应正方论证。只输出正文，180字以内。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('con'), stream: true });
       const con = cap(conText, 180);
       if (!con) fail(502, '反方没有生成有效发言。');
       await record('con', round, 'argument', con);
 
       await emit('seat_start', { seat: 'judge', round, phase: 'mid' });
-      const mid = await call('judge', `${caseText}\n\n【争点】${crux}\n\n【本轮发言】\n正方：${pro}\n反方：${con}\n\n【控场任务】只输出不超过60字：点名哪一方回避了争点，并给下一轮一个必须正面回答的追问。不要总结双方。`, { maxTokens: 220, temperature: temperatureFor('judge') });
+      const mid = await call('judge', `${caseText}\n\n【争点】${crux}\n\n【本轮发言】\n正方：${pro}\n反方：${con}\n\n【控场任务】只输出不超过60字：点名哪一方回避了争点，并给下一轮一个必须正面回答的追问。不要总结双方。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('judge') });
       await record('judge', round, 'mid', cap(mid, 60));
     }
 
@@ -232,7 +239,7 @@ async function runDebate({ db, llm, user, debate, searchReferences, emit, signal
     await emit('seat_start', { seat: 'judge', round: 0, phase: 'verdict' });
     const verdictText = await call('judge', `${caseText}\n\n【争点】${crux}\n\n【完整交锋】\n${cap(transcript.join('\n'), 6000)}\n\n【终局任务】只输出一个 JSON 对象，不要 Markdown 代码围栏，不要额外文字：
 {"scores":{"evidence":1-5,"logic":1-5,"resilience":1-5},"strongest_pro":"...","strongest_con":"...","unresolved":"...","stable_revision":"只替换原句的稳健纯文本","sharp_revision":"只替换原句的锋利纯文本","citations":["资料 id 或 E1"]}
-评分锚点：evidence=证据是否可核验；logic=推理是否成立；resilience=结论在边界条件下是否站得住。若没有有效引用，evidence 不得高于2；在 unresolved 说明还缺什么证据。stable_revision 与 sharp_revision 都只改原句，不改其它段落。`, { maxTokens: 1800, temperature: temperatureFor('judge') });
+评分锚点：evidence=证据是否可核验；logic=推理是否成立；resilience=结论在边界条件下是否站得住。若没有有效引用，evidence 不得高于2；在 unresolved 说明还缺什么证据。stable_revision 与 sharp_revision 都只改原句，不改其它段落。`, { maxTokens: MAX_OUTPUT_TOKENS, temperature: temperatureFor('judge') });
     const verdict = normalizeVerdict(verdictText, evidence, crux);
     await record('judge', 0, 'verdict', cap(verdictText, 4000), { verdict });
     update({ status: 'completed', verdict_json: JSON.stringify(verdict) });
@@ -330,4 +337,4 @@ function installDebate({ db, route, readBody, llm, searchReferences, log = () =>
   return { active };
 }
 
-module.exports = { installDebate, runDebate, normalizeVerdict, parseJson, loadPage, collectBlockIds, SEATS };
+module.exports = { installDebate, runDebate, normalizeVerdict, parseJson, loadPage, collectBlockIds, SEATS, MAX_OUTPUT_TOKENS };
