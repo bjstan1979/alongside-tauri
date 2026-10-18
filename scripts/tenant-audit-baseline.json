@@ -1,0 +1,817 @@
+{
+  "version": 1,
+  "entries": {
+    "cfea44ba96af932778cd": {
+      "file": "alongside-bookshelves.js",
+      "line": 50,
+      "tables": [
+        "bookshelves"
+      ],
+      "sql": "SELECT 1 FROM bookshelves WHERE bookshelf_uid=?",
+      "count": 2
+    },
+    "df04396f8b497a88808f": {
+      "file": "alongside-bookshelves.js",
+      "line": 275,
+      "tables": [
+        "context_revoked_archives",
+        "context_archives"
+      ],
+      "sql": "DELETE FROM context_revoked_archives WHERE id IN ( SELECT id FROM context_archives ca WHERE ${scopedArchive('ca')})",
+      "count": 1
+    },
+    "6f09189031958a632d22": {
+      "file": "alongside-bookshelves.js",
+      "line": 277,
+      "tables": [
+        "context_archives"
+      ],
+      "sql": "DELETE FROM context_archives AS ca WHERE ${scopedArchive('ca')}",
+      "count": 1
+    },
+    "59a4c2bbd7b939f3d582": {
+      "file": "alongside-bookshelves.js",
+      "line": 280,
+      "tables": [
+        "context_archive_epochs"
+      ],
+      "sql": "DELETE FROM context_archive_epochs AS ea WHERE ${scopedArchive('ea')}",
+      "count": 1
+    },
+    "d60d9e2a732a57056677": {
+      "file": "alongside-bridge-routes-core.js",
+      "line": 179,
+      "tables": [
+        "notes"
+      ],
+      "sql": "SELECT 1 FROM notes WHERE note_uid=?",
+      "count": 1
+    },
+    "cf6233d5356573ee6cd7": {
+      "file": "alongside-bridge-routes-core.js",
+      "line": 258,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT status FROM task_runs WHERE id=?",
+      "count": 1
+    },
+    "f7bd5fde721c3477d22b": {
+      "file": "alongside-bridge-routes-notes.js",
+      "line": 458,
+      "tables": [
+        "notes"
+      ],
+      "sql": "SELECT 1 FROM notes WHERE note_uid=?",
+      "count": 2
+    },
+    "ea88129098c46f45a237": {
+      "file": "alongside-bridge-routes-notes.js",
+      "line": 476,
+      "tables": [
+        "bookshelves"
+      ],
+      "sql": "SELECT 1 FROM bookshelves WHERE bookshelf_uid=?",
+      "count": 1
+    },
+    "dd099700a0183b3dbb1a": {
+      "file": "alongside-bridge-routes-notes.js",
+      "line": 712,
+      "tables": [
+        "messages"
+      ],
+      "sql": "SELECT ${cols} FROM messages WHERE ${readable} AND id=?",
+      "count": 2
+    },
+    "b6e88e5485ff5437972b": {
+      "file": "alongside-bridge-routes-notes.js",
+      "line": 714,
+      "tables": [
+        "messages"
+      ],
+      "sql": "SELECT ${cols} FROM messages WHERE ${readable} AND turn_id=? AND id>? ORDER BY id LIMIT ?",
+      "count": 1
+    },
+    "ff473af1f4568cf07a76": {
+      "file": "alongside-bridge-routes-notes.js",
+      "line": 717,
+      "tables": [
+        "messages"
+      ],
+      "sql": "SELECT ${cols} FROM messages WHERE ${readable} AND created_at<=? ORDER BY id DESC LIMIT ?",
+      "count": 1
+    },
+    "7f1906d4fdeb48cf3fa0": {
+      "file": "alongside-bridge-routes-notes.js",
+      "line": 722,
+      "tables": [
+        "messages"
+      ],
+      "sql": "SELECT ${cols} FROM messages WHERE ${readable} AND id${direction === \"before\" ? \"<\" : \">\"}? ${turn && !source ? \"AND (turn_id IS NULL OR turn_id!=?)\" : \"\"} ORDER BY id ${direction === \"before\" ? \"DESC\" : \"ASC\"} LIMIT ?",
+      "count": 1
+    },
+    "c0e0b0c5820c0f5db5da": {
+      "file": "alongside-bridge-schema.js",
+      "line": 45,
+      "tables": [
+        "notes"
+      ],
+      "sql": "SELECT id, created_at FROM notes WHERE note_uid IS NULL OR note_uid='' ORDER BY id",
+      "count": 1
+    },
+    "9cdef7ac65cddf91428a": {
+      "file": "alongside-bridge-schema.js",
+      "line": 46,
+      "tables": [
+        "notes"
+      ],
+      "sql": "UPDATE notes SET note_uid=? WHERE id=?",
+      "count": 1
+    },
+    "32267b024d40e2310f53": {
+      "file": "alongside-bridge-schema.js",
+      "line": 49,
+      "tables": [
+        "notes"
+      ],
+      "sql": "SELECT 1 FROM notes WHERE note_uid=?",
+      "count": 2
+    },
+    "5b27f35ca085b295995e": {
+      "file": "alongside-bridge-schema.js",
+      "line": 56,
+      "tables": [
+        "notes"
+      ],
+      "sql": "SELECT note_uid FROM notes WHERE note_uid IS NOT NULL AND note_uid<>'' GROUP BY note_uid HAVING count(*)>1",
+      "count": 1
+    },
+    "f151c41fe8b7b8387304": {
+      "file": "alongside-bridge-schema.js",
+      "line": 60,
+      "tables": [
+        "notes"
+      ],
+      "sql": "SELECT id, created_at FROM notes WHERE note_uid=? ORDER BY id",
+      "count": 1
+    },
+    "9d0d03ea2dc75a53d5f1": {
+      "file": "alongside-context-store.js",
+      "line": 58,
+      "tables": [
+        "context_paging_roots"
+      ],
+      "sql": "SELECT 1 FROM context_paging_roots WHERE id=?",
+      "count": 3
+    },
+    "311cee719e8561153122": {
+      "file": "alongside-context-store.js",
+      "line": 74,
+      "tables": [
+        "context_archives"
+      ],
+      "sql": "SELECT 1 FROM context_archives WHERE id=?",
+      "count": 1
+    },
+    "e2a10b3da95c94e12baa": {
+      "file": "alongside-context-store.js",
+      "line": 75,
+      "tables": [
+        "context_paging_roots"
+      ],
+      "sql": "INSERT OR IGNORE INTO context_paging_roots VALUES(?)",
+      "count": 2
+    },
+    "a83f6ca1b105de07bd49": {
+      "file": "alongside-context-store.js",
+      "line": 80,
+      "tables": [
+        "context_archives"
+      ],
+      "sql": "INSERT INTO context_archives VALUES(?,?,?,?,?,?)",
+      "count": 1
+    },
+    "3c39c84a2d94e22ee633": {
+      "file": "alongside-context-store.js",
+      "line": 145,
+      "tables": [
+        "context_scope_bindings"
+      ],
+      "sql": "INSERT OR IGNORE INTO context_scope_bindings VALUES(?,?,?)",
+      "count": 1
+    },
+    "237e5fff7b53c7d4f8ae": {
+      "file": "alongside-context-store.js",
+      "line": 178,
+      "tables": [
+        "context_excluded_turns"
+      ],
+      "sql": "INSERT OR IGNORE INTO context_excluded_turns VALUES(?,?,?,?,?)",
+      "count": 2
+    },
+    "f7174b5f6d3506837d72": {
+      "file": "alongside-embed.js",
+      "line": 617,
+      "tables": [
+        "message_embed_chunks"
+      ],
+      "sql": "INSERT INTO message_embed_chunks VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      "count": 1
+    },
+    "25ca2e441d9e6013c459": {
+      "file": "alongside-ferment.js",
+      "line": 380,
+      "tables": [
+        "note_ferment"
+      ],
+      "sql": "UPDATE note_ferment SET status='delivered',delivered_at=? WHERE id=?",
+      "count": 1
+    },
+    "d826ed935e45b5c3a7ae": {
+      "file": "alongside-ferment.js",
+      "line": 400,
+      "tables": [
+        "note_ferment_config"
+      ],
+      "sql": "SELECT * FROM note_ferment_config WHERE enabled=1",
+      "count": 1
+    },
+    "6774f38c2fca6a25b5e5": {
+      "file": "alongside-ferment.js",
+      "line": 405,
+      "tables": [
+        "note_ferment_config"
+      ],
+      "sql": "SELECT * FROM note_ferment_config WHERE enabled=1 ORDER BY COALESCE(last_cycle_at,0)",
+      "count": 1
+    },
+    "78545c31beb61bc1b552": {
+      "file": "alongside-ferment.js",
+      "line": 465,
+      "tables": [
+        "note_ferment"
+      ],
+      "sql": "UPDATE note_ferment SET status='dismissed' WHERE id=?",
+      "count": 1
+    },
+    "89cb37303e40921df9c7": {
+      "file": "alongside-proposals.js",
+      "line": 51,
+      "tables": [
+        "note_revisions"
+      ],
+      "sql": "INSERT INTO note_revisions(",
+      "count": 1
+    },
+    "2e11af2ec77975720657": {
+      "file": "alongside-proposals.js",
+      "line": 87,
+      "tables": [
+        "note_proposals"
+      ],
+      "sql": "INSERT INTO note_proposals VALUES(?,?,?,?,?,?,?,?)",
+      "count": 1
+    },
+    "e941bd8c7c53188510dc": {
+      "file": "alongside-search-index.js",
+      "line": 51,
+      "tables": [
+        "notes"
+      ],
+      "sql": "SELECT count(*) n FROM notes",
+      "count": 1
+    },
+    "0cec427cd4b3500d8dc1": {
+      "file": "alongside-search-index.js",
+      "line": 51,
+      "tables": [
+        "note_pages"
+      ],
+      "sql": "SELECT count(*) n FROM note_pages",
+      "count": 1
+    },
+    "92f8aee64fefc9116573": {
+      "file": "alongside-skills.js",
+      "line": 28,
+      "tables": [
+        "skill_runs"
+      ],
+      "sql": "UPDATE skill_runs SET status='interrupted',finished_at=? WHERE status IN ('running','queued')",
+      "count": 1
+    },
+    "46b7e8eb081fc8b2ff14": {
+      "file": "alongside-skills.js",
+      "line": 145,
+      "tables": [
+        "skill_runs"
+      ],
+      "sql": "UPDATE skill_runs SET status='running' WHERE id=? AND status IN ('pending','queued')",
+      "count": 1
+    },
+    "e6b2a5f4367165824c9a": {
+      "file": "alongside-skills.js",
+      "line": 148,
+      "tables": [
+        "skill_runs"
+      ],
+      "sql": "UPDATE skill_runs SET status='queued',finished_at=NULL WHERE id=?",
+      "count": 1
+    },
+    "068062751828605b1bd3": {
+      "file": "alongside-skills.js",
+      "line": 155,
+      "tables": [
+        "skill_runs"
+      ],
+      "sql": "UPDATE skill_runs SET stdout=?,stderr=?,truncated=? WHERE id=?",
+      "count": 1
+    },
+    "8154dde2c72161b0436c": {
+      "file": "alongside-skills.js",
+      "line": 158,
+      "tables": [
+        "skill_runs"
+      ],
+      "sql": "UPDATE skill_runs SET status=?,exit_code=?,finished_at=? WHERE id=?",
+      "count": 1
+    },
+    "c4c9190597dfc79b9316": {
+      "file": "alongside-skills.js",
+      "line": 162,
+      "tables": [
+        "skill_runs"
+      ],
+      "sql": "UPDATE skill_runs SET audio=? WHERE id=?",
+      "count": 1
+    },
+    "a6d3137aaafc19053c48": {
+      "file": "alongside-skills.js",
+      "line": 252,
+      "tables": [
+        "skill_runs"
+      ],
+      "sql": "UPDATE skill_runs SET status='failed',stderr=?,finished_at=? WHERE id=?",
+      "count": 4
+    },
+    "14419e36e6c26a7a7f4e": {
+      "file": "alongside-skills.js",
+      "line": 292,
+      "tables": [
+        "skill_runs"
+      ],
+      "sql": "UPDATE skill_runs SET status='cancelled',finished_at=? WHERE id=?",
+      "count": 1
+    },
+    "32593e93dc6a4cf63056": {
+      "file": "alongside-task-session.js",
+      "line": 40,
+      "tables": [
+        "task_notifications"
+      ],
+      "sql": "UPDATE task_notifications SET delivered=1 WHERE run_id=?",
+      "count": 1
+    },
+    "c35d4d7c3d977779a7a6": {
+      "file": "alongside-tasks.js",
+      "line": 112,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET task_config=? WHERE id=?",
+      "count": 1
+    },
+    "1e78d67fc56843ef6e72": {
+      "file": "alongside-tasks.js",
+      "line": 113,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT 1 FROM task_runs WHERE task_id=? AND status IN (",
+      "count": 1
+    },
+    "4368a849db2f2c58d32d": {
+      "file": "alongside-tasks.js",
+      "line": 124,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status=?,due_at=?,error=?,finished_at=? WHERE id=?",
+      "count": 1
+    },
+    "aff338b49f1fe1fff4a6": {
+      "file": "alongside-tasks.js",
+      "line": 127,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT * FROM task_runs WHERE status='running' OR status='interrupted' AND checkpoint IS NOT NULL",
+      "count": 1
+    },
+    "6e5df2dfc54a1fd62885": {
+      "file": "alongside-tasks.js",
+      "line": 128,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='interrupted',snapshot=NULL,error='旧版任务没有可恢复检查点，请重新执行。',finished_at=? WHERE id=?",
+      "count": 1
+    },
+    "a86586974b1eb52f72b7": {
+      "file": "alongside-tasks.js",
+      "line": 130,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status=?,due_at=?,error=?,elapsed_ms=elapsed_ms+? WHERE id=?",
+      "count": 1
+    },
+    "946608cff1495479b3ff": {
+      "file": "alongside-tasks.js",
+      "line": 132,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT * FROM task_runs WHERE status IN ('queued','scheduled') AND checkpoint IS NULL AND due_at<=?",
+      "count": 1
+    },
+    "37e7d8c1996fb69b5810": {
+      "file": "alongside-tasks.js",
+      "line": 136,
+      "tables": [
+        "planned_tasks"
+      ],
+      "sql": "SELECT * FROM planned_tasks WHERE archived=0 AND paused=0 AND next_due<=?",
+      "count": 1
+    },
+    "ed0fe9ec22f6357308b8": {
+      "file": "alongside-tasks.js",
+      "line": 139,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET error=?,finished_at=? WHERE id=?",
+      "count": 1
+    },
+    "d61929186fad042db081": {
+      "file": "alongside-tasks.js",
+      "line": 140,
+      "tables": [
+        "planned_tasks"
+      ],
+      "sql": "UPDATE planned_tasks SET next_due=? WHERE id=?",
+      "count": 1
+    },
+    "b483d5471f3c0aebdbc3": {
+      "file": "alongside-tasks.js",
+      "line": 141,
+      "tables": [
+        "planned_tasks"
+      ],
+      "sql": "UPDATE planned_tasks SET paused=1,pause_reason=?,version=version+1 WHERE id=?",
+      "count": 1
+    },
+    "a71296ac3ecefafd0366": {
+      "file": "alongside-tasks.js",
+      "line": 171,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT id,report,reference_id,finished_at FROM task_runs WHERE task_id=? AND status='completed' ORDER BY finished_at DESC,rowid DESC LIMIT 1",
+      "count": 1
+    },
+    "5a06555e7beab28e806b": {
+      "file": "alongside-tasks.js",
+      "line": 194,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET report=?,events=? WHERE id=?",
+      "count": 1
+    },
+    "fbd8673b4c532811a5d2": {
+      "file": "alongside-tasks.js",
+      "line": 195,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET events=? WHERE id=?",
+      "count": 2
+    },
+    "2aec7f8253c465a033d9": {
+      "file": "alongside-tasks.js",
+      "line": 200,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET checkpoint=?,checkpoint_at=?,phase=?,round_count=?,tool_count=?,retry_count=?,elapsed_ms=?,report=?,events=? WHERE id=?",
+      "count": 1
+    },
+    "84ec2bc3dc36a032ef28": {
+      "file": "alongside-tasks.js",
+      "line": 205,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET snapshot=?,snapshot_meta=?,previous_run_id=? WHERE id=?",
+      "count": 1
+    },
+    "68570d16a74faf615882": {
+      "file": "alongside-tasks.js",
+      "line": 254,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET report=?,checkpoint_at=?,elapsed_ms=? WHERE id=?",
+      "count": 1
+    },
+    "3e4a8fe94a312281c3e3": {
+      "file": "alongside-tasks.js",
+      "line": 258,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='retrying',due_at=?,error='限流后等待重试' WHERE id=?",
+      "count": 1
+    },
+    "8bf42bb70b062efdbe12": {
+      "file": "alongside-tasks.js",
+      "line": 283,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT status FROM task_runs WHERE id=?",
+      "count": 1
+    },
+    "329f35346d588c9d255a": {
+      "file": "alongside-tasks.js",
+      "line": 292,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='completed',report=?,reference_id=?,finished_at=?,elapsed_ms=?,snapshot=NULL,checkpoint=NULL,phase='' WHERE id=?",
+      "count": 1
+    },
+    "0a6e2579e78addf0aead": {
+      "file": "alongside-tasks.js",
+      "line": 378,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status=?,error=?,report=?,events=?,finished_at=?,elapsed_ms=? WHERE id=?",
+      "count": 1
+    },
+    "b26752e3d82dabac7c41": {
+      "file": "alongside-tasks.js",
+      "line": 379,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET snapshot=NULL,checkpoint=NULL,phase='' WHERE id=?",
+      "count": 1
+    },
+    "8846de51a3b2da5a7b4d": {
+      "file": "alongside-tasks.js",
+      "line": 385,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT * FROM task_runs WHERE status='scheduled' AND due_at>? AND due_at<=?",
+      "count": 1
+    },
+    "86d98140ab7eb199a7c0": {
+      "file": "alongside-tasks.js",
+      "line": 386,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET checkpoint=NULL,snapshot=NULL,phase='',error=error||' 检查点保存超过7天，已过期。' WHERE checkpoint IS NOT NULL AND checkpoint_at<? AND status NOT IN ('running','queued','retrying')",
+      "count": 1
+    },
+    "df27ecf167ce035fb701": {
+      "file": "alongside-tasks.js",
+      "line": 389,
+      "tables": [
+        "task_notifications"
+      ],
+      "sql": "SELECT * FROM task_notifications WHERE wake_run_id IS NULL",
+      "count": 1
+    },
+    "8e49e5647422ac073440": {
+      "file": "alongside-tasks.js",
+      "line": 397,
+      "tables": [
+        "task_notifications"
+      ],
+      "sql": "UPDATE task_notifications SET wake_run_id=? WHERE run_id=?",
+      "count": 1
+    },
+    "3d6ab68c82d05f853ff1": {
+      "file": "alongside-tasks.js",
+      "line": 399,
+      "tables": [
+        "task_notifications"
+      ],
+      "sql": "UPDATE task_notifications SET wake_run_id='not-scheduled' WHERE run_id=?",
+      "count": 1
+    },
+    "7bfdd415cda7931d2fb9": {
+      "file": "alongside-tasks.js",
+      "line": 404,
+      "tables": [
+        "task_notifications"
+      ],
+      "sql": "UPDATE task_notifications SET wake_run_id='invalid-notification' WHERE run_id=?",
+      "count": 1
+    },
+    "d554e703ca45c4fbef04": {
+      "file": "alongside-tasks.js",
+      "line": 408,
+      "tables": [
+        "task_runs",
+        "planned_tasks"
+      ],
+      "sql": "SELECT r.* FROM task_runs r JOIN planned_tasks t ON r.task_id=t.id WHERE r.status IN ('queued','scheduled','retrying') AND r.due_at<=? AND t.paused=0 AND t.archived=0 ORDER BY r.due_at,r.created_at,r.rowid LIMIT 100",
+      "count": 1
+    },
+    "1ca085e4f8101ad70505": {
+      "file": "alongside-tasks.js",
+      "line": 411,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='failed',error=?,finished_at=? WHERE id=?",
+      "count": 1
+    },
+    "e0c88b0fd4aaacadcb5c": {
+      "file": "alongside-tasks.js",
+      "line": 412,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='running',started_at=coalesce(started_at,?),finished_at=NULL,error='' WHERE id=? AND status IN ('queued','scheduled','retrying')",
+      "count": 1
+    },
+    "6a9309c79415a2da5264": {
+      "file": "alongside-tasks.js",
+      "line": 452,
+      "tables": [
+        "planned_tasks"
+      ],
+      "sql": "INSERT INTO planned_tasks(",
+      "count": 1
+    },
+    "8dcdf45756c6d4812e05": {
+      "file": "alongside-tasks.js",
+      "line": 459,
+      "tables": [
+        "planned_tasks"
+      ],
+      "sql": "UPDATE planned_tasks SET",
+      "count": 1
+    },
+    "572b4f383f37e87e18d2": {
+      "file": "alongside-tasks.js",
+      "line": 460,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='cancelled',error='任务修改，原安排已取消',finished_at=? WHERE task_id=? AND status IN ('queued','scheduled') AND started_at IS NULL AND checkpoint IS NULL",
+      "count": 1
+    },
+    "8a41b849e25638c4c2c5": {
+      "file": "alongside-tasks.js",
+      "line": 466,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='cancelled',snapshot=NULL,checkpoint=NULL,phase='',error='用户已停止，不会自动恢复',finished_at=? WHERE id=?",
+      "count": 1
+    },
+    "af0638b69a87b3189adc": {
+      "file": "alongside-tasks.js",
+      "line": 466,
+      "tables": [
+        "planned_tasks"
+      ],
+      "sql": "UPDATE planned_tasks SET paused=1,version=version+1 WHERE id=?",
+      "count": 1
+    },
+    "e5a685a47fceb53f02d0": {
+      "file": "alongside-tasks.js",
+      "line": 469,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT task_id FROM task_runs WHERE id=?",
+      "count": 1
+    },
+    "d4f5bec545658b8eadf1": {
+      "file": "alongside-tasks.js",
+      "line": 470,
+      "tables": [
+        "planned_tasks"
+      ],
+      "sql": "UPDATE planned_tasks SET paused=?,wake_by=?,pause_reason='',version=version+1,next_due=? WHERE id=?",
+      "count": 1
+    },
+    "9ac80ee6aa7d9b76353d": {
+      "file": "alongside-tasks.js",
+      "line": 471,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT * FROM task_runs WHERE task_id=? AND status IN (",
+      "count": 1
+    },
+    "21b4e8df6202846ce58d": {
+      "file": "alongside-tasks.js",
+      "line": 472,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET dispatch_actor=? WHERE id=?",
+      "count": 1
+    },
+    "c7bd843069c838e30d19": {
+      "file": "alongside-tasks.js",
+      "line": 473,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='paused',error='已暂停，保留已保存的进度' WHERE id=?",
+      "count": 1
+    },
+    "80a661eb3a9c140b8b50": {
+      "file": "alongside-tasks.js",
+      "line": 474,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='interrupted',error='检查点已过期，请重新执行。',finished_at=? WHERE id=?",
+      "count": 1
+    },
+    "a4be9c2aa668706e28e1": {
+      "file": "alongside-tasks.js",
+      "line": 474,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='awaiting_confirmation',error='暂停时的请求结果不确定，需确认后继续' WHERE id=?",
+      "count": 1
+    },
+    "bb33244fbcbd8bcfd664": {
+      "file": "alongside-tasks.js",
+      "line": 474,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='queued',error='' WHERE id=?",
+      "count": 1
+    },
+    "e4b522d80ff559c644d3": {
+      "file": "alongside-tasks.js",
+      "line": 481,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "SELECT 1 FROM task_runs WHERE task_id=? AND id<>? AND status IN (",
+      "count": 1
+    },
+    "f24e25e1fb295d3dd7fd": {
+      "file": "alongside-tasks.js",
+      "line": 492,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET elapsed_ms=0,tool_count=0,round_count=0,retry_count=0,events=? WHERE id=?",
+      "count": 1
+    },
+    "1b158af822a92aae7cb6": {
+      "file": "alongside-tasks.js",
+      "line": 494,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET status='queued',due_at=?,error='',finished_at=NULL WHERE id=?",
+      "count": 1
+    },
+    "e9765e85c3ea683c4403": {
+      "file": "alongside-tasks.js",
+      "line": 496,
+      "tables": [
+        "planned_tasks"
+      ],
+      "sql": "UPDATE planned_tasks SET archived=?,paused=CASE WHEN ? THEN 1 ELSE paused END,version=version+1 WHERE id=?",
+      "count": 1
+    },
+    "b424de2d70e05e26e8cc": {
+      "file": "alongside-tasks.js",
+      "line": 498,
+      "tables": [
+        "task_runs"
+      ],
+      "sql": "UPDATE task_runs SET seen=1 WHERE id=?",
+      "count": 1
+    }
+  }
+}

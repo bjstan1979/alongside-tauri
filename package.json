@@ -109,7 +109,8 @@
     "test:pkg-verify": "node scripts/verify-package.cjs",
     "test:gen-lock": "node test/regression-generate-lock.js",
     "test:gen-lock-e2e": "node test/e2e/real-gen-lock.js",
-    "test:proposal-autosave-e2e": "node test/e2e/real-proposal-autosave.js"
+    "test:proposal-autosave-e2e": "node test/e2e/real-proposal-autosave.js",
+    "test:tenant": "node scripts/tenant-audit.cjs"
   },
   "engines": {
     "node": ">=22.16"

@@ -44,6 +44,7 @@ test('legacy note schema upgrades UIDs, ownership and remains idempotent after r
   const note=check.prepare('SELECT note_uid,user,version FROM notes').get();
   assert.match(note.note_uid,/^n-/); assert.equal(note.user,'owner'); assert.equal(note.version,1);
   assert.equal(check.prepare("SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name='notes_note_uid_immutable'").get().n,1);
+  assert.ok(check.prepare("SELECT 1 FROM schema_migrations WHERE id='core-identity'").get(),'身份迁移应记账');
   check.close();
   await stop(child);
   const again=await bridge(dir, 24500 + Math.floor(Math.random()*500));
