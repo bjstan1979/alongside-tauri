@@ -70,7 +70,7 @@ function installMCP({route,readBody,json,db,embed,authUser,pages}){
     const USER=authUser(req,u);
     if(!USER) return json(res,401,{jsonrpc:'2.0',id:null,error:{code:-32001,message:'unauthorized：缺少或错误的访问令牌'}});
     let body=null;
-    try{body=JSON.parse(await readBody(req,262144)||'{}');}catch(e){body=null;}
+    try{body=JSON.parse(await readBody(req,262144)||'{}');}catch(e){if(e.status===413||e.status===408)throw e;body=null;}
     const id=body&&typeof body==='object'?(body.id??null):null;
     if(!body||typeof body!=='object'||body.jsonrpc!=='2.0'||typeof body.method!=='string')
       return reply(id,{error:{code:-32600,message:'Invalid Request'}});
@@ -95,6 +95,7 @@ function installMCP({route,readBody,json,db,embed,authUser,pages}){
     }
     return reply(id,{error:{code:-32601,message:'Method not found: '+body.method}});
     }catch(e){
+      if(e.status===413||e.status===408)throw e;   /* 交给中央处理器发 413/408 并断开上传流 */
       if(res.headersSent){ try{ res.end(); }catch(e){} return; }
       console.error('[mcp] internal error:',e);return reply(null,{error:{code:-32603,message:'Internal error'}});
     }

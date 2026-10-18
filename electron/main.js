@@ -103,7 +103,6 @@ function adoptImportedData(dataDir){
   if(!fs.existsSync(path.join(src, 'alongside.db')) || fs.existsSync(path.join(dataDir, 'alongside.db'))) return false;
   /* 先搬 sidecar，最后提交 db；任何失败逆序回滚，绝不启动残缺数据库。 */
   const moved = [];
-  let databaseMoveFailed = false;
   try{
     for(const name of ['alongside.db-wal', 'alongside.db-shm', 'alongside.db']){
       const from = path.join(src, name), to = path.join(dataDir, name);
@@ -113,24 +112,18 @@ function adoptImportedData(dataDir){
       moved.push(name);
     }
   }catch(e){
-    databaseMoveFailed = true;
     let rollbackError = null;
     for(const name of moved.reverse()){
       try{ fs.renameSync(path.join(dataDir, name), path.join(src, name)); }
       catch(err){ rollbackError = err; }
     }
-    /* Import is best-effort during desktop startup: never block launch or delete
-       the source package when the database destination is temporarily unwritable. */
     const detail = rollbackError
       ? '数据库导入未完成，部分文件无法回滚；请保留 import 并手工恢复：' + rollbackError.message
       : '数据库导入未完成，已回滚，请重试：' + e.message;
-    if(rollbackError){
-      /* A partial SQLite family move must remain transactional for retry safety. */
-      throw new Error(detail);
-    }
-    dialog.showErrorBox('并肩 · 导入未完成', '有 1 个文件未能搬入，已保留在 import\\，请勿删除。\\n\\n' + detail + '\\n\\n数据目录：' + dataDir);
-    /* Continue with independent assets; the database family remains in import
-       as one unit for a later retry. */
+    /* 数据库家族是启动的硬前提：不能继续搬图片/令牌后启动空库，否则下次会
+       因 alongside.db 已存在而永久跳过 import，用户看到空工作区。 */
+    dialog.showErrorBox('并肩 · 导入未完成', '数据库未能搬入，已保留在 import\\，请勿删除。\n\n' + detail + '\n\n数据目录：' + dataDir);
+    return null;
   }
   fs.mkdirSync(path.join(dataDir, 'images'), { recursive: true });
   let failed = 0; /* 未能搬入的文件数（H1 无损加固：有失败项时绝不清理 import 目录） */
@@ -149,7 +142,7 @@ function adoptImportedData(dataDir){
       }
     }catch(e){ failed++; } /* images 目录本身读不可列等极端情况：按整项失败计，不阻塞启动 */
   }
-  if(failed === 0 && !databaseMoveFailed){
+  if(failed === 0){
     /* 只有全部条目搬运成功才清空 import 目录；删除失败不影响启动（残留目录下次启动因 db 已存在而跳过） */
     try{ fs.rmSync(src, { recursive: true, force: true }); }catch(e){}
   }else{
@@ -175,6 +168,7 @@ async function boot(){
   const dataDir = app.getPath('userData');
   dataDirRef = dataDir;
   importedFlag = adoptImportedData(dataDir);
+  if(importedFlag === null){ quitting = true; app.quit(); return; }
   const serverDir = app.isPackaged ? path.join(process.resourcesPath, 'server') : path.join(__dirname, '..');
   require('./portable-tools.js').seedPortableTools(serverDir,process.env.PORTABLE_EXECUTABLE_DIR);
   server = await startServer({ serverDir, dataDir, port: Number(process.env.ALONGSIDE_DESKTOP_PORT) || 8789 });

@@ -58,6 +58,17 @@ test('body over limit gets 413 and the connection is torn down',async t=>{
   assert.match(JSON.parse(body).error,/请求体超过 4KB/);
 });
 
+test('MCP oversized body gets 413 and is torn down instead of 200 Invalid Request',async t=>{
+  const {port}=await startBridge(t);
+  const payload=JSON.stringify({jsonrpc:'2.0',id:1,method:'ping',pad:'x'.repeat(300*1024)});
+  const res=await rawRequest(port,{path:'/mcp',body:payload,total:6000});
+  const statusLine=res.text.split('\r\n')[0];
+  assert.match(statusLine,/^HTTP\/1\.1 413 /,'MCP 超限必须 413，实际 '+statusLine);
+  assert.equal(res.closed,true,'413 后必须断开残留上传流');
+  assert.match(res.text,/Connection: close/i);
+  assert.doesNotMatch(res.text,/"Invalid Request"/);
+});
+
 test('idle client that stops mid-body gets 408 within the idle window',async t=>{
   const {port}=await startBridge(t,{ALONGSIDE_BODY_IDLE_MS:'1000'});
   // 声明 1MB，但只发 34 字节然后挂住：触发空闲超时（不是总时限）

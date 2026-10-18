@@ -49,6 +49,9 @@ async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8789
      浏览器扩展 8787–8796 的探测范围内。顺延范围 8790–8796（cap 同）。 */
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ALONGSIDE_HOST: host, ALONGSIDE_DATA_DIR: dataDir, ALONGSIDE_INSTANCE_NAME: '桌面版', ALONGSIDE_STRICT_PORT: '1' };
   delete env.NODE_OPTIONS; /* 用户环境的 NODE_OPTIONS 可能带 Electron 不兼容的开关，纯 Node 子进程不需要它 */
+  /* 桌面版使用自己的数据目录令牌；继承 WSL/终端里的 ALONGSIDE_TOKEN 会让
+     桥接不写 .alongside-token，runner 却去读文件，导致 45 秒超时或用旧令牌 401。 */
+  delete env.ALONGSIDE_TOKEN;
   const child = spawn(process.execPath, [script, String(chosen)], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let stderrTail = '';
   child.stderr.on('data', d => { stderrTail = (stderrTail + d).slice(-8192); });

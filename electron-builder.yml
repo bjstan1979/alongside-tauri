@@ -31,6 +31,7 @@ extraResources:
       - search-tools/**/*
       - vendor/**/*
       - bn-assets/**/*
+      - "!bn-assets/agent-wenkai-screen-v1.522.woff2"   # 源字体只用于构建；运行时用哈希产物
   - from: .search-runtime/win32-x64
     to: server/search-tools/tvly-win32-x64
   - from: .search-runtime/tool-packages

@@ -115,13 +115,16 @@ test('H5（TASK-27）：alongside.db 本体搬不动时不得 rmSync 清空 impo
        报告的现场：修复前 :79 的无条件 rmSync 会把留在 import\ 里的旧库连同令牌一起
        删掉——不抛异常、不报错、用户数据只剩半套。 */
     fs.chmodSync(f.dataDir, 0o555);
-    assert.doesNotThrow(() => adoptImportedData(f.dataDir), '搬运失败不得阻塞启动');
+    assert.equal(adoptImportedData(f.dataDir), null, '数据库搬不进去时必须返回失败，交给 boot 停止启动');
     assert.equal(fs.existsSync(path.join(f.src, 'alongside.db')), true, '旧库必须原样留在 import\\（H5 核心断言）');
     assert.equal(fs.readFileSync(path.join(f.src, 'alongside.db'), 'utf8'), 'old-db-bytes', '旧库内容必须完好');
     assert.equal(fs.existsSync(path.join(f.src, '.alongside-token')), true, '令牌同样必须保留');
-    assert.equal(fs.existsSync(path.join(f.src, 'images', 'a.png')), false, '搬得动的图片照常收编（保持既有语义）');
-    assert.equal(fs.readFileSync(path.join(f.dataDir, 'images', 'a.png'), 'utf8'), 'image-a');
-    assert.match(errorBoxes[0].content, /未能搬入/, '必须明确告知用户失败，不得静默');
+    assert.equal(fs.existsSync(path.join(f.src, 'images', 'a.png')), true, '数据库失败时不得先搬图片');
+    assert.equal(fs.existsSync(path.join(f.dataDir, 'images', 'a.png')), false, '数据目录不能留下半套导入');
+    assert.equal(errorBoxes.length, 1, '只提示一次，不弹第二个“0 个文件”');
+    assert.match(errorBoxes[0].content, /数据库未能搬入/);
+    assert.match(errorBoxes[0].content, /已保留在 import\\/);
+    assert.doesNotMatch(errorBoxes[0].content, /\\n/, '对话框不能出现字面反斜杠 n');
   } finally {
     fs.chmodSync(f.dataDir, 0o755); /* 恢复可写，否则 close() 清不掉 */
     f.close();

@@ -37,7 +37,9 @@ module.exports = function createStatic({ ROOT }){
             gz:TEXT_MIME.has(mimeByExt(full)) && raw.length <= MAX_TEXT_BYTES ? await gzip(raw) : null,
             etag:crypto.createHash('sha256').update(raw).digest('hex')};
           // Never label bytes read during an in-place write with the later metadata.
-          if(entry.gz && st.mtimeMs === after.mtimeMs && st.ctimeMs === after.ctimeMs && st.size === after.size){
+          /* 二进制（字体/wasm）没有 gz 表示，但也应缓存；否则 10MB 字体每次请求
+             都重新读盘+SHA-256。缓存条件只看元数据是否在读取期间变化。 */
+          if(st.mtimeMs === after.mtimeMs && st.ctimeMs === after.ctimeMs && st.size === after.size){
             staticCache.delete(full);
             if(staticCache.size >= MAX_STATIC_CACHE_ENTRIES)staticCache.delete(staticCache.keys().next().value);
             staticCache.set(full, entry);

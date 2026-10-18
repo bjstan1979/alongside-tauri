@@ -37,6 +37,13 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
     const hits=(await api('notes/search',{q:'归属测试',note_uid})).data.messages;
     assert.deepEqual(hits.map(m=>m.role),['user','assistant']);assert.ok(hits.every(m=>Number.isInteger(m.id)));
   });
+  await t.test('empty/NULL member tokens never authenticate a tokenless request',async()=>{
+    db.prepare("INSERT INTO users(name,token,disabled) VALUES('ghost-empty','',0)").run();
+    db.prepare("INSERT INTO users(name,token,disabled) VALUES('ghost-null',NULL,0)").run();
+    assert.equal((await fetch(base+'/api/notes')).status,401,'空令牌行不能让无令牌请求通过');
+    assert.equal((await fetch(base+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'ping'})})).status,401,'MCP 同样拒绝');
+  });
+
   await t.test('images require owner access, browser cookie is image-only and revocable',async()=>{
     const member=await api('users',{name:'alice'});assert.equal(member.status,200);const alice=member.data.token;
     const memberRow=db.prepare("SELECT token,token_sealed,token_algo FROM users WHERE name='alice'").get();
@@ -52,6 +59,14 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
     assert.equal((await fetch(base+url,{headers:{'X-Alongside-Token':token}})).status,404);
     assert.equal((await fetch(base+url,{headers:{Cookie:cookie}})).status,200);
     assert.equal((await fetch(base+url,{method:'HEAD',headers:{Cookie:cookie}})).headers.get('cache-control'),'private, no-store');
+    const ranged=await fetch(base+url,{headers:{Cookie:cookie,Range:'bytes=0-3'}});
+    assert.equal(ranged.status,206,'媒体 Range 必须返回 206');
+    assert.match(ranged.headers.get('content-range'),/^bytes 0-3\/\d+$/);
+    assert.equal((await ranged.arrayBuffer()).byteLength,4);
+    assert.equal(ranged.headers.get('accept-ranges'),'bytes');
+    const badRange=await fetch(base+url,{headers:{Cookie:cookie,Range:'bytes=999999-'}});
+    assert.equal(badRange.status,416,'越界 Range 必须 416');
+    assert.match(badRange.headers.get('content-range'),/^bytes \*\/\d+$/);
     assert.equal((await fetch(base+'/api/messages',{headers:{Cookie:cookie}})).status,401);
     assert.equal((await fetch(base+url,{headers:{Cookie:cookie+'tamper'}})).status,401);
     db.prepare("UPDATE users SET disabled=1 WHERE name='alice'").run();

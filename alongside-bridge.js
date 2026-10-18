@@ -141,13 +141,16 @@ function userTokenByName(name){
 }
 function authUser(req, u){
   const given = String(req.headers["x-alongside-token"] || u.searchParams.get("token") || "");
+  /* 空令牌永远不是有效身份：users 表允许 NULL/空 token（外部 sqlite3 写入、旧迁移），
+     不能让它和空请求头 timingSafeEqual("", "") 意外匹配。 */
+  if(!given) return null;
   if(tokenEqual(given, BRIDGE_TOKEN)) return "owner";
   /* 成员令牌同样 timing-safe：取回内存逐项比较，不因前缀不同提前终止。
      历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。
      新库存 SHA-256；兼容外部直接写入的明文令牌（本进程内仍可登录，下次启动时迁移）。 */
   const hashed = secrets.hashToken(given);
   for(const row of activeUsers())
-    if((tokenEqual(given, row.token) || tokenEqual(hashed, row.token)) && String(row.name).toLowerCase() !== "owner") return row.name;
+    if(row.token && (tokenEqual(given, row.token) || tokenEqual(hashed, row.token)) && String(row.name).toLowerCase() !== "owner") return row.name;
   return null;
 }
 const imageSignature = value => crypto.createHmac('sha256',BRIDGE_TOKEN).update('image-only:'+value).digest('base64url');
@@ -188,7 +191,7 @@ function migrateSecrets(){
   try{
     for(const row of db.prepare('SELECT rowid,token,token_algo FROM users').all()){
       const raw = String(row.token || '');
-      if(!raw) continue;
+      if(!raw){ db.prepare('UPDATE users SET disabled=1 WHERE rowid=?').run(row.rowid); changed++; continue; }
       if(row.token_algo === 'sha256' && /^[a-f0-9]{64}$/.test(raw)) continue;
       db.prepare("UPDATE users SET token=?,token_sealed=?,token_algo='sha256' WHERE rowid=?").run(secrets.hashToken(raw), secrets.seal(raw), row.rowid);
       changed++;
@@ -237,6 +240,28 @@ require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpE
 
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
   .split(",").map(s => s.trim()).filter(Boolean));
+/* 单区间 Range（音频/视频 seek 需要）。多区间不展开，返回 false 让客户端拿 416；
+   malformed/越界也返回 false；无 Range 返回 null。 */
+function parseByteRange(value,size){
+  if(!value)return null;
+  const m=/^bytes=(\d*)-(\d*)$/.exec(String(value).trim());
+  if(!m)return false;
+  let start,end;
+  if(m[1]===''){
+    if(m[2]==='')return false;
+    const suffix=Number(m[2]);
+    if(!Number.isSafeInteger(suffix)||suffix<=0)return false;
+    start=Math.max(0,size-suffix);end=size-1;
+  }else{
+    start=Number(m[1]);
+    end=m[2]===''?size-1:Number(m[2]);
+    if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<start||start>=size)return false;
+    end=Math.min(end,size-1);
+  }
+  if(size<=0)return false;
+  return {start,end};
+}
+
 const handleRequest = async (req, res) => {
   try{
     // Use the actual socket, never client-supplied X-Forwarded-Proto.
@@ -299,15 +324,37 @@ const handleRequest = async (req, res) => {
       const user=imageUser(req,u),name=pathname.slice('/images/'.length);
       if(!user)return json(res,401,{error:'图片需要登录'});
       if(!db.prepare('SELECT 1 FROM image_owners WHERE name=? AND user=?').get(name,user))return json(res,404,{error:'图片不存在或无权访问'});
-      const buf=await fs.promises.readFile(path.join(IMG_DIR,name)).catch(()=>null);
-      if(!buf)return json(res,404,{error:'图片不存在'});
+      const filePath=path.join(IMG_DIR,name);
+      let stat;
+      try{ stat=await fs.promises.stat(filePath); }catch{ return json(res,404,{error:'图片不存在'}); }
+      if(!stat.isFile())return json(res,404,{error:'图片不存在'});
+      const size=stat.size;
       const ext=name.split('.').pop().toLowerCase();
       const type=({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif','avif':'image/avif','bmp':'image/bmp','wav':'audio/wav','mp3':'audio/mpeg','ogg':'audio/ogg','ogv':'video/ogg','m4a':'audio/mp4','flac':'audio/flac','aac':'audio/aac','opus':'audio/opus','webm':'audio/webm','mp4':'video/mp4','mov':'video/quicktime','avi':'video/x-msvideo'})[ext]||'application/octet-stream';
       /* file- 前缀附件（xlsx/docx/pdf/zip…）永不内联渲染：强制下载，杜绝上传
          HTML/SVG 变体在本源执行的存储型 XSS；同时绕过 mime 仿百。 */
       const attachment=name.startsWith('file-');
-      res.writeHead(200,{'Content-Type':attachment?'application/octet-stream':type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Accept-Ranges':'bytes',...(attachment?{'Content-Disposition':'attachment; filename="'+name+'"'}:{})});
-      return res.end(req.method==='HEAD'?undefined:buf);
+      const headers={'Content-Type':attachment?'application/octet-stream':type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Accept-Ranges':'bytes',...(attachment?{'Content-Disposition':'attachment; filename="'+name+'"'}:{})};
+      const range=parseByteRange(req.headers.range,size);
+      if(range===false){
+        res.writeHead(416,{...headers,'Content-Range':'bytes */'+size});
+        return res.end();
+      }
+      if(range){
+        headers['Content-Range']='bytes '+range.start+'-'+range.end+'/'+size;
+        headers['Content-Length']=String(range.end-range.start+1);
+        res.writeHead(206,headers);
+        if(req.method==='HEAD')return res.end();
+        const stream=fs.createReadStream(filePath,{start:range.start,end:range.end});
+        stream.on('error',()=>{try{res.destroy();}catch{}});
+        return stream.pipe(res);
+      }
+      headers['Content-Length']=String(size);
+      res.writeHead(200,headers);
+      if(req.method==='HEAD')return res.end();
+      const stream=fs.createReadStream(filePath);
+      stream.on('error',()=>{try{res.destroy();}catch{}});
+      return stream.pipe(res);
     }
     // BN 构建产物的哈希名字体：文件名即白名单（哈希名不可预测，禁止路径分隔与点前缀）
     if(!file && /^\/bn-assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pathname)) file = pathname.slice(1);

@@ -106,14 +106,21 @@ const get = async (port, url, token) => {
   {
     const { startServer } = require(path.join(root, 'electron', 'server-runner.js'));
     const runnerData = path.join(tmp, 'runner-data');
-    const s = await startServer({ serverDir: code, dataDir: runnerData, port: 0, readyTimeoutMs: 15000 });
+    const previousToken = process.env.ALONGSIDE_TOKEN;
+    process.env.ALONGSIDE_TOKEN = 'stale-parent-token-that-must-not-leak';
+    let s;
     try{
+      s = await startServer({ serverDir: code, dataDir: runnerData, port: 0, readyTimeoutMs: 15000 });
       const ready = await s.ready;
       assert.ok(ready.port > 0 && /^[0-9a-f]{32}$/.test(ready.token), 'runner must report port and token from the data dir');
+      assert.notEqual(ready.token, 'stale-parent-token-that-must-not-leak', 'runner must not inherit ALONGSIDE_TOKEN');
       assert.equal((await get(ready.port, '/api/notes', ready.token)).status, 200, 'runner-started bridge must authenticate with the data-dir token');
       assert.equal((await get(ready.port, '/alongside-notes.html')).status, 200);
       assert.ok(fs.existsSync(path.join(runnerData, 'alongside.db')), 'runner must place the db in its data dir');
-    } finally { s.stop(); await new Promise(r => setTimeout(r, 300)); }
+    } finally {
+      if(previousToken === undefined) delete process.env.ALONGSIDE_TOKEN; else process.env.ALONGSIDE_TOKEN = previousToken;
+      s?.stop(); await new Promise(r => setTimeout(r, 300));
+    }
     console.log('PASS: electron server-runner boots the bridge, reports token, and stops cleanly');
   }
 
