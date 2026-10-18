@@ -117,59 +117,36 @@ function loadOrCreateToken(){
   return t;
 }
 const BRIDGE_TOKEN = loadOrCreateToken();
-/* ---- 多用户：主令牌（.alongside-token/env）为 owner；其它用户令牌存 users 表，数据按用户隔离 ---- */
+/* ---- 单用户：唯一的访问令牌（.alongside-token / ALONGSIDE_TOKEN）----
+   1.5.5 起放弃多用户：users 表与旧成员令牌不再参与鉴权（表与旧数据原样保留，
+   只是不可再登录），所有认证请求的 USER 恒为 "owner"。数据表的 user 列保留为
+   内部常量，避免一次重写全部 SQL/迁移。 */
+const SINGLE_USER = "owner";
 function tokenEqual(a, b){
   const aa = Buffer.from(String(a || ""));
   const bb = Buffer.from(String(b || ""));
-  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
-}
-/* users 表高频读的语句提升：鉴权与图片 cookie 签发每请求都要读（旧实现每请求
-   fresh prepare 重新编译 SQL）。只提升编译、不做行缓存——外部进程（sqlite3 CLI、
-   测试夹具）直接写 users 表是受支持场景（见 schema busy_timeout 注释），任何行
-   缓存指纹都难以覆盖不走本进程端点的写入（实测 SET disabled=1 不动 version），
-   宁可每请求直查可见最新状态；成员表极小，行读取本身近零成本。 */
-let _usersStmt = null;
-function activeUsers(){
-  return (_usersStmt ||= db.prepare("SELECT name, token, token_sealed FROM users WHERE disabled=0")).all();
-}
-function userTokenByName(name){
-  const row=activeUsers().find(r => r.name === name && String(r.name).toLowerCase() !== "owner");
-  if(!row) return null;
-  /* 新库只存哈希 + 密文；外部直接写入的明文令牌优先按明文处理（同时使旧图片 cookie 失效）。 */
-  if(row.token_sealed && /^[a-f0-9]{64}$/.test(String(row.token))) return secrets.open(row.token_sealed);
-  return row.token;
+  return aa.length > 0 && aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
 }
 function authUser(req, u){
   const given = String(req.headers["x-alongside-token"] || u.searchParams.get("token") || "");
-  /* 空令牌永远不是有效身份：users 表允许 NULL/空 token（外部 sqlite3 写入、旧迁移），
-     不能让它和空请求头 timingSafeEqual("", "") 意外匹配。 */
   if(!given) return null;
-  if(tokenEqual(given, BRIDGE_TOKEN)) return "owner";
-  /* 成员令牌同样 timing-safe：取回内存逐项比较，不因前缀不同提前终止。
-     历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。
-     新库存 SHA-256；兼容外部直接写入的明文令牌（本进程内仍可登录，下次启动时迁移）。 */
-  const hashed = secrets.hashToken(given);
-  for(const row of activeUsers())
-    if(row.token && (tokenEqual(given, row.token) || tokenEqual(hashed, row.token)) && String(row.name).toLowerCase() !== "owner") return row.name;
-  return null;
+  return tokenEqual(given, BRIDGE_TOKEN) ? SINGLE_USER : null;
 }
 const imageSignature = value => crypto.createHmac('sha256',BRIDGE_TOKEN).update('image-only:'+value).digest('base64url');
 const imageCookieName = req => req.socket.encrypted?'alongside_image_s':'alongside_image_h';
-function issueImageCookie(req,res,user){
-  const token=user==='owner'?BRIDGE_TOKEN:userTokenByName(user);
-  if(!token)return;
-  const data=Buffer.from(JSON.stringify({user,credential:imageSignature(token),expires:Date.now()+12*3600000})).toString('base64url');
+function issueImageCookie(req,res){
+  const data=Buffer.from(JSON.stringify({user:SINGLE_USER,credential:imageSignature(BRIDGE_TOKEN),expires:Date.now()+12*3600000})).toString('base64url');
   res.setHeader('Set-Cookie',imageCookieName(req)+'='+data+'.'+imageSignature(data)+'; Path=/images/; HttpOnly; SameSite=Strict; Max-Age=43200'+(req.socket.encrypted?'; Secure':''));
 }
 function imageUser(req,u){
   if(req.headers['x-alongside-token']||u.searchParams.has('token'))return authUser(req,u);
   try{
     const entry=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(imageCookieName(req)+'='));
+    if(!entry)return null;
     const [data,sig]=entry.slice(entry.indexOf('=')+1).split('.');
     if(!tokenEqual(sig,imageSignature(data)))return null;
     const c=JSON.parse(Buffer.from(data,'base64url').toString());if(!Number.isFinite(c.expires)||c.expires<Date.now())return null;
-    const token=c.user==='owner'?BRIDGE_TOKEN:userTokenByName(c.user);
-    return token&&tokenEqual(c.credential,imageSignature(token))?c.user:null;
+    return c.user===SINGLE_USER&&tokenEqual(c.credential,imageSignature(BRIDGE_TOKEN))?SINGLE_USER:null;
   }catch{return null;}
 }
 
@@ -206,6 +183,11 @@ function migrateSecrets(){
   if(changed) log('凭据迁移完成：' + changed + ' 项已加密/哈希');
 }
 migrateSecrets();
+/* 单用户迁移提示：旧版成员令牌从此失效，但成员数据不删除。 */
+try{
+  const legacy=db.prepare("SELECT count(*) n FROM users WHERE disabled=0 AND lower(name)!='owner'").get().n;
+  if(legacy) log('单用户模式：检测到 '+legacy+' 个旧版成员，其令牌已不再有效；成员数据仍保留在数据库中。');
+}catch(e){}
 
 /* ---------- HTTP 基础设施（readBody/CAS/json 等，见 alongside-bridge-httputil.js）---------- */
 const { HttpError, CAS_MISS, readBody, teardownAfterAbort, json, literalLike, clampLimit } = require('./alongside-bridge-httputil.js')();
@@ -236,7 +218,7 @@ function startTaskWorker(){
 startTaskWorker();
 
 require('./alongside-bridge-routes-companion.js')({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets });
-require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets, noteSearch });
+require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, noteSearch });
 
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
   .split(",").map(s => s.trim()).filter(Boolean));
@@ -295,7 +277,7 @@ const handleRequest = async (req, res) => {
     if(u.pathname.startsWith("/api/")){
       USER = authUser(req, u);
       if(!USER) return json(res, 401, { error: "unauthorized：缺少或错误的访问令牌" });
-      issueImageCookie(req,res,USER);
+      issueImageCookie(req,res);
     }
 
     const match = ROUTES.get(req.method + " " + u.pathname);

@@ -49,10 +49,9 @@ test('real bridge: durable two-page proposals, CAS, target-only conflicts, isola
   const other=await api('notes',{title:'Other',session:'other-session',content_md:'other'});
   assert.equal((await action('apply',b.proposal,{note_uid:other.note_uid})).status,404);
   assert.equal((await api('note-proposals?note_uid='+other.note_uid)).proposals.length,0);
-  withDB(db=>db.prepare('INSERT INTO users(name,token) VALUES(?,?)').run('member','member-token'));
-  assert.equal((await api('note-proposals',undefined,'member-token')).proposals.length,0);
-  assert.equal((await api('note-proposals?note_uid='+uid,undefined,'member-token')).status,404);
-  assert.equal((await api('note-proposals/apply',{note_uid:uid,page_id:'page-1',proposal_id:a.proposal.proposal_id,expected_proposal_version:2},'member-token')).status,404);
+  assert.equal((await api('note-proposals',undefined,'member-token')).status,401);
+  assert.equal((await api('note-proposals?note_uid='+uid,undefined,'member-token')).status,401);
+  assert.equal((await api('note-proposals/apply',{note_uid:uid,page_id:'page-1',proposal_id:a.proposal.proposal_id,expected_proposal_version:2},'member-token')).status,401);
   // Another page and navigation version increments do not invalidate this page's original base.
   n=await get(id);assert.equal((await api('note-pages',{action:'open',note_uid:uid,page_id:'page-1',expected_version:n.version})).status,200);
   withDB(db=>{db.prepare('UPDATE note_pages SET content_md=? WHERE user=? AND note_uid=? AND page_id=?').run('Human changed page two','owner',uid,id);db.prepare('UPDATE notes SET version=version+1 WHERE note_uid=?').run(uid);});

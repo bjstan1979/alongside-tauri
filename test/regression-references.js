@@ -134,7 +134,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.equal((await api('references?note_uid='+uid)).data.references.length,3);
     // API-side note and tenant boundaries, including guessed reference IDs.
     assert.equal((await api('references/read?id='+book.id+'&note_uid=other-note&shared=1')).status,404);
-    const bob=await api('users',{name:'reader-bob'});assert.equal(bob.status,200);assert.equal((await api('references/read?id='+book.id,undefined,bob.data.token)).status,404);
+    assert.equal((await api('references/read?id='+book.id,undefined,'not-a-valid-token')).status,401);
     assert.equal((await fetch(base+'/alongside-references.js')).status,404);
     assert.deepEqual(errors,[]);check('invalid files, private routes, cross-note tools and cross-user reads are fenced');
     await page.evaluate(()=>document.body.dataset.theme='night');await page.locator('#pmHost a[href*="'+book.id+'"]').click();await page.waitForSelector('#readerContent .reader-block');

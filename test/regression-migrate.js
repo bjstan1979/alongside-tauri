@@ -53,8 +53,9 @@ const saveNote = (inst, tok, session, title, md) => inst.api("/api/notes", { met
   await A.api('/api/companion-memory', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note_uid:n1.note_uid,content:'陪伴约定：先听我说。',expected_version:0})});
   fs.mkdirSync(path.join(A.tmp, "images"));
   fs.writeFileSync(path.join(A.tmp, "images", "mig-image.png"), Buffer.from("89504e470d0a1a0a0000", "hex"));
-  const aliceA = await A.api("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "alice" }) }).then(r => r.json());
-  await saveNote(A, aliceA.token, "alice-s1", "爱丽丝的笔记", "alice 内容");
+  /* 单用户：旧版成员数据只存在于库里（无令牌可读），迁移包必须原样带走、不得并入 owner */
+  { const { DatabaseSync } = require("node:sqlite"); const adb = new DatabaseSync(path.join(A.tmp, "alongside.db"));
+    adb.prepare("INSERT INTO notes(user,note_uid,session,title,content_md) VALUES('alice','alice-legacy','alice-s1','爱丽丝的笔记','alice 内容')").run(); adb.close(); }
 
   console.log("▸ 导出（实例 A）");
   const rExp = await A.api("/api/migrate/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir: path.join(os.tmpdir(), "migrate-export-" + Date.now()) }) });
@@ -63,8 +64,8 @@ const saveNote = (inst, tok, session, title, md) => inst.api("/api/notes", { met
   const exportedManifest=JSON.parse(fs.readFileSync(path.join(exp.path,"manifest.json"),"utf8"));
   check("导出清单带数据架构版本", exportedManifest.schemaVersion===1, JSON.stringify({schemaVersion:exportedManifest.schemaVersion}));
   check("导出声明排除凭据", /excluded/.test(String(exp.credentials)));
-  const aliceExp = await A.api("/api/migrate/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, aliceA.token);
-  check("非管理员导出被拒", aliceExp.status === 403, String(aliceExp.status));
+  const aliceExp = await A.api("/api/migrate/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, "not-a-valid-token");
+  check("错误令牌导出被拒", aliceExp.status === 401, String(aliceExp.status));
   check("迁移包不含成员令牌", !fs.existsSync(path.join(exp.path, ".alongside-token")));
 
   console.log("▸ 导入（实例 B，先校验后暂存）");
@@ -98,9 +99,10 @@ const saveNote = (inst, tok, session, title, md) => inst.api("/api/notes", { met
   check('陪伴记忆修订账本随包迁移', memoryLedger.current_version===1&&memoryLedger.revisions?.some(r=>r.content_len==='陪伴约定：先听我说。'.length&&r.origin==='user'),JSON.stringify(memoryLedger).slice(0,200));
   check("图片已替换为包内版本", fs.existsSync(path.join(B.tmp, "images", "mig-image.png")) && !fs.existsSync(path.join(B.tmp, "images", "b-local.png")));
   check("pending 标记已消费", (await (await B.api("/api/migrate/pending")).json()).pending === false);
-  const aliceB = await B.api("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "alice" }) }).then(r => r.json());
-  const aliceNotes = await (await B.api("/api/notes", {}, aliceB.token)).json();
-  check("成员数据按同名账号重新可见", aliceNotes.notes.some(n => n.title === "爱丽丝的笔记"), JSON.stringify(aliceNotes).slice(0, 160));
+  { const { DatabaseSync } = require("node:sqlite"); const bdb = new DatabaseSync(path.join(B.tmp, "alongside.db"), { readOnly: true });
+    const legacyRows = bdb.prepare("SELECT count(*) n FROM notes WHERE user='alice' AND title='爱丽丝的笔记'").get().n; bdb.close();
+    const ownerNotes = await (await B.api("/api/notes")).json();
+    check("旧成员数据随包迁移且不并入 owner", legacyRows === 1 && !ownerNotes.notes.some(n => n.title === "爱丽丝的笔记"), "rows=" + legacyRows); }
 
   console.log("▸ 收编失败保现场（实例 B 二次迁移，暂存后破坏包）");
   await (await B.api("/api/migrate/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: exp.path, confirm: true }) })).json();

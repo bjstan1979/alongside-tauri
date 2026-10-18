@@ -74,7 +74,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const n=(await api('notes/get',{note_uid:identity.uid})).note;
     const restore=await api('note-revisions/restore',{note_uid:identity.uid,id:first.id,expected_version:n.version});assert.equal(restore.status,200);assert.equal(restore.note.page_id,'page-1');const after=await api('note-pages?note_uid='+identity.uid+'&full=1');assert.match(after.markdown,/第一页原文/);assert.ok(!after.markdown.includes('第一页的新改动'));assert.match(after.markdown,/第二页独立/);assert.match(after.markdown,/第三页保留内容/);
     await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>state.pageId),third);
-    const foreign=(await api('users',{name:'pages_other'})).token;assert.equal((await api('note-pages?note_uid='+identity.uid,undefined,foreign)).status,404);
+    const foreign='not-a-valid-token';assert.equal((await api('note-pages?note_uid='+identity.uid,undefined,foreign)).status,401);
     assert.equal((await api('note-pages',{note_uid:identity.uid,action:'create',expected_version:0})).status,409);
     assert.equal((await api('notes',{note_uid:identity.uid,title:'old-client',session:identity.session,content_md:'overwrite',expected_version:n.version})).status,409);
     console.log('PASS: agent creates pages, read-only mode denies mutation, page-specific history, restore isolation, tenant/CAS/legacy-client fences');

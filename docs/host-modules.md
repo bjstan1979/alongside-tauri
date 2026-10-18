@@ -108,7 +108,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 
 ## 管理员入口与引导
 
-管理员入口由 `src/host/admin.js` / `admin.css` 负责，沿用现有主题与原生 dialog。`protection.js` 保留备份页，提供返回管理员入口的导航；成员列表不携带令牌，只有显式查看/创建/重置时获取，离开页面会清空。异步结果用页面代次隔离；后端以稳定成员 ID 与版本检查防止过期操作。`guide.js` 的「结束练习」清空练习关联并持久化完成状态，不写入或删除笔记。`npm run test:admin` 使用隔离数据库验证迁移、权限、撤销、UI 与练习退出。
+单用户版由 `src/host/admin.js` 只负责把设置里的「数据与备份」直接交给 `protection.js`；不再有成员管理对话框或 `admin.css`。`protection.js` 保留备份/迁移页；`guide.js` 的「结束练习」清空练习关联并持久化完成状态，不写入或删除笔记。`npm run test:admin` 改为验证旧成员令牌不再登录、成员接口移除、备份入口与练习退出。
 
 ## 聊天 Markdown
 

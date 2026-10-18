@@ -461,7 +461,7 @@
         "\u4E3B\u9898\u5DF2\u4FDD\u5B58": "Theme saved",
         "\u4EC5\u4E3B\u4EE4\u724C\u53EF\u7528": "Primary token only",
         "\u4EC5\u672C\u5730\u4FDD\u5B58": "Saved locally only",
-        "\u4EC5\u7BA1\u7406\u5458\u53EF\u7528\uFF0C\u5305\u542B\u6240\u6709\u7528\u6237\u7684\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002": "Admin only: includes every user\u2019s database, conversations, provenance, references, tasks and generated images. Unsynced browser drafts, model settings, access tokens, Google authorization and TLS keys are not included. Copies are unencrypted \u2014 protect the backup disk and NAS permissions.",
+        "\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002": "Includes the database, conversations, provenance, references, tasks and generated images. Unsynced browser drafts, model settings, access tokens, Google authorization and TLS keys are not included. Copies are unencrypted \u2014 protect the backup disk and NAS permissions.",
         "\u4ECE\u7B2C\u4E00\u53E5\u8BDD\uFF0C\u5230\u81EA\u5DF1\u7684\u4F5C\u54C1": "From the first sentence to your own work",
         "\u4EE4\u724C\u5DF2\u590D\u5236\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u3002": "Token copied; deliver it privately.",
         "\u4EFB\u52A1": "Tasks",
@@ -1602,7 +1602,12 @@
     const timeoutCtrl = new AbortController();
     const timer2 = setTimeout(() => timeoutCtrl.abort(new Error("timeout")), Math.max(timeoutMs, 1e3));
     const timeoutSignal = timeoutCtrl.signal;
-    const requestSignal = signal ? typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : signal : timeoutSignal;
+    let requestSignal = timeoutSignal;
+    if (signal) {
+      if (typeof AbortSignal.any === "function") requestSignal = AbortSignal.any([signal, timeoutSignal]);
+      else if (signal.aborted) timeoutCtrl.abort(signal.reason);
+      else signal.addEventListener("abort", () => timeoutCtrl.abort(signal.reason), { once: true });
+    }
     const h = { ...headers };
     if (body2 !== void 0 && !h["Content-Type"]) h["Content-Type"] = "application/json";
     const tok = bridgeToken();
@@ -1726,13 +1731,13 @@
   // src/host/store.js
   function createStore(initial = {}) {
     const listeners = /* @__PURE__ */ new Set();
-    const pending8 = /* @__PURE__ */ new Set();
+    const pending7 = /* @__PURE__ */ new Set();
     let scheduled = false;
     const flush = () => {
       scheduled = false;
-      if (!pending8.size) return;
-      const changed = [...pending8];
-      pending8.clear();
+      if (!pending7.size) return;
+      const changed = [...pending7];
+      pending7.clear();
       for (const listener of [...listeners]) {
         try {
           listener(store2.state, changed);
@@ -1744,7 +1749,7 @@
       }
     };
     const enqueue2 = (key) => {
-      pending8.add(key);
+      pending7.add(key);
       if (scheduled) return;
       scheduled = true;
       queueMicrotask(flush);
@@ -2117,8 +2122,8 @@
     updateSearchCount();
   }
   function updateSearchCount() {
-    const status2 = bThread.parentElement.querySelector(".chat-search-position");
-    if (status2) setText(status2, hits.length ? selectedHit + 1 + " / " + hits.length : t("\u65E0\u5339\u914D\u7ED3\u679C"));
+    const status = bThread.parentElement.querySelector(".chat-search-position");
+    if (status) setText(status, hits.length ? selectedHit + 1 + " / " + hits.length : t("\u65E0\u5339\u914D\u7ED3\u679C"));
   }
   function renderedHits(turn, needle) {
     const found = [];
@@ -2630,7 +2635,7 @@
           return "\n\u3010\u5386\u53F2\u6D88\u606F\u8BB0\u5F55\u65F6\u95F4\uFF1B\u6865\u63A5\u8BBE\u5907\u672C\u5730\u65F6\u95F4\uFF0C\u65E7\u8BB0\u5F55\u672A\u4FDD\u5B58\u65F6\u533A\u3011" + m.created_at;
         return "";
       }
-      function projectHistory(rows, epoch2 = Number.MAX_SAFE_INTEGER) {
+      function projectHistory(rows, epoch = Number.MAX_SAFE_INTEGER) {
         const RW = /* @__PURE__ */ Symbol("read_workspace");
         const out = [];
         let round = null;
@@ -2660,7 +2665,7 @@
               toolMeta = m.meta ? JSON.parse(m.meta) : null;
             } catch (e) {
             }
-            if ((toolMeta?.epoch ?? 0) < epoch2 && /当前文档前12块/.test(content)) {
+            if ((toolMeta?.epoch ?? 0) < epoch && /当前文档前12块/.test(content)) {
               const notice2 = "\u3002\uFF08\u8BE5\u7ED3\u679C\u6765\u81EA\u6587\u6863\u88AB\u6574\u4F53\u91CD\u5EFA\u4E4B\u524D\uFF0C\u5176\u4E2D\u5757 id \u5DF2\u5168\u90E8\u5931\u6548\u5E76\u7701\u7565\uFF1B\u5F53\u524D\u5757\u7D22\u5F15\u53EA\u4EE5\u672C\u8F6E\u7CFB\u7EDF\u63D0\u793A\u5FEB\u7167\u4E3A\u51C6\uFF09";
               try {
                 const obj = JSON.parse(content);
@@ -2795,7 +2800,7 @@
     $("#bInput")?.setAttribute("aria-label", "\u7ED9" + label2 + "\u7559\u8A00");
     document.querySelector("#selBtn")?.setAttribute("aria-label", "\u4E0E" + label2 + "\u804A\u9009\u4E2D\u6587\u5B57");
   }
-  async function loadIdentity({ refresh: refresh4 = false } = {}) {
+  async function loadIdentity({ refresh: refresh3 = false } = {}) {
     const who = token();
     if (!current()) {
       owner2 = who;
@@ -2806,7 +2811,7 @@
     }
     if (writing) return profile;
     if (pending?.who === who) return pending.promise;
-    if (ready && !refresh4) return profile;
+    if (ready && !refresh3) return profile;
     const seq = ++serial;
     const promise = (async () => {
       let data;
@@ -3738,7 +3743,7 @@
     return "\n\n" + writingIntentPrompt(agreement) + "\n\u7EA6\u5B9A\u7248\u672C expected_version=" + agreement.version + (Object.keys(legacy).length ? "\n\u3010\u6B64\u524D\u7684\u7EA6\u5B9A\uFF0C\u4EC5\u4F9B\u63A5\u7EED\u53C2\u8003\uFF1B\u4E0E\u5F53\u524D\u610F\u56FE\u51B2\u7A81\u65F6\u4EE5\u5F53\u524D\u610F\u56FE\u4E3A\u51C6\u3011" + JSON.stringify(legacy) : "") + "\n\u8BB0\u5F55\u65B0\u7EA6\u5B9A\u7528 update_note_agreement\uFF0C\u672A\u7ECF\u7528\u6237\u786E\u8BA4\u7684\u60F3\u6CD5\u4E0D\u5199\u5165\u3002";
   }
   async function openAgreement() {
-    const dialog3 = $("#agreementDialog"), form = $("#agreementForm");
+    const dialog2 = $("#agreementDialog"), form = $("#agreementForm");
     const request9 = ++agreementFormRequest, uid = state.noteUid;
     const scope2 = workspaceScope.capture({ document: false });
     agreementFormState = null;
@@ -3750,9 +3755,9 @@
       form.elements[key].value = "";
       form.elements[key].disabled = true;
     }
-    if (!dialog3.open) dialog3.showModal();
+    if (!dialog2.open) dialog2.showModal();
     const a = await readNoteAgreement(uid);
-    if (request9 !== agreementFormRequest || !dialog3.open) return;
+    if (request9 !== agreementFormRequest || !dialog2.open) return;
     if (!scope2.current()) {
       $("#agreementStatus").textContent = t("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7EA6\u5B9A\u3002");
       return;
@@ -9882,10 +9887,10 @@
     version = data.version;
     loadedToken = token2;
   }
-  async function loadModelConfig({ refresh: refresh4 = false } = {}) {
+  async function loadModelConfig({ refresh: refresh3 = false } = {}) {
     const token2 = bridgeToken();
     if (pending3?.token === token2) return pending3.promise;
-    if (!refresh4 && loadedToken === token2) return cfg();
+    if (!refresh3 && loadedToken === token2) return cfg();
     const promise = (async () => {
       let data = await requestConfig();
       if (token2 !== bridgeToken()) throw new Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
@@ -11207,18 +11212,18 @@
     const re = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
     const refs = [];
     let total = 0, n = 0, m;
-    const pending8 = [];
+    const pending7 = [];
     while (m = re.exec(text2)) {
-      if (pending8.length >= MD_IMAGE_LIMITS.count) break;
-      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (pending8.length + 1);
+      if (pending7.length >= MD_IMAGE_LIMITS.count) break;
+      const alt = (m[1] || "").replace(/\s+/g, " ").trim().slice(0, 200) || "\u56FE\u7247 " + (pending7.length + 1);
       let src = m[2];
       try {
         src = decodeURIComponent(src);
       } catch {
       }
-      pending8.push({ full: m[0], alt, src });
+      pending7.push({ full: m[0], alt, src });
     }
-    for (const p of pending8) {
+    for (const p of pending7) {
       let zipPath = null;
       if (total < MD_IMAGE_LIMITS.total) {
         if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(p.src)) {
@@ -20945,15 +20950,15 @@
   }
   function renderPageNav() {
     const count = state.pageList.length;
-    const pending8 = new Set(pendingProposalPages());
+    const pending7 = new Set(pendingProposalPages());
     const del = $("#pageDeleteBtn");
     if (del) del.disabled = state.turningPage || state.pageId === "page-1";
     const jump = $("#pageJumpSelect");
     if (jump) {
       jump.disabled = state.turningPage || count <= 1;
-      const sig = state.pageList.map((p) => p.page_id + ":" + (p.title || "") + ":" + pending8.has(p.page_id)).join("|");
+      const sig = state.pageList.map((p) => p.page_id + ":" + (p.title || "") + ":" + pending7.has(p.page_id)).join("|");
       if (jump.dataset.sig !== sig) {
-        jump.replaceChildren(...state.pageList.map((p, idx) => new Option(idx + 1 + " \xB7 " + (p.title || t("\u672A\u547D\u540D")) + (pending8.has(p.page_id) ? " \xB7 \u5F85\u5BA1\u9605" : ""), p.page_id)));
+        jump.replaceChildren(...state.pageList.map((p, idx) => new Option(idx + 1 + " \xB7 " + (p.title || t("\u672A\u547D\u540D")) + (pending7.has(p.page_id) ? " \xB7 \u5F85\u5BA1\u9605" : ""), p.page_id)));
         jump.dataset.sig = sig;
       }
       if (state.pageId) jump.value = state.pageId;
@@ -21603,9 +21608,9 @@
     if (!before) box.replaceChildren();
     if (!d.records.length && !before) box.append(el("p", "materials-help", t("\u8FD8\u6CA1\u6709\u6267\u884C\u8BB0\u5F55\u3002\u542F\u7528\u5DE5\u5177\u540E\uFF0C\u53EF\u4EE5\u8BA9\u966A\u4F34\u8005\u8BD5\u7740\u4F7F\u7528\u5B83\u3002")));
     if (pendingBox) {
-      const pending8 = d.records.filter((r) => r.status === "pending");
-      if (pending8.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
-      for (const r of pending8) {
+      const pending7 = d.records.filter((r) => r.status === "pending");
+      if (pending7.length) pendingBox.append(el("h3", "skill-heading", t("\u7B49\u5F85\u4F60\u786E\u8BA4")), el("p", "materials-help", t("\u4EE5\u4E0B\u547D\u4EE4\u5C1A\u672A\u8FD0\u884C\u3002\u6838\u5BF9\u540E\u53EF\u4EE5\u786E\u8BA4\u6216\u53D6\u6D88\u3002")));
+      for (const r of pending7) {
         const card = runCard(r, uid, current5);
         card.open = true;
         pendingBox.append(card);
@@ -22852,23 +22857,23 @@ ${md2}
       signal.throwIfAborted();
       if (!identity6.current() || JSON.stringify(cfg()) !== JSON.stringify(c)) throw new Error("\u8BA8\u8BBA\u6216\u6A21\u578B\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     };
-    let epoch2;
+    let epoch;
     let summaryModel;
     async function verify() {
       ensure();
       const current5 = await contextJSON("/epoch?" + new URLSearchParams(scope2), { signal });
       ensure();
-      if (epoch2 === void 0) {
+      if (epoch === void 0) {
         const previous = state.conversationEpoch;
         if (previous && previous.serial === state.generationSerial && previous.session === session && previous.noteUid === identity6.noteUid && previous.epoch !== current5.epoch) throw new Error("\u5BF9\u8BDD\u5DF2\u64A4\u56DE\u6216\u6062\u590D\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
-        epoch2 = current5.epoch;
-        state.conversationEpoch = { serial: state.generationSerial, session, noteUid: identity6.noteUid, epoch: epoch2 };
+        epoch = current5.epoch;
+        state.conversationEpoch = { serial: state.generationSerial, session, noteUid: identity6.noteUid, epoch };
       }
-      if (current5.epoch !== epoch2) throw new Error("\u5BF9\u8BDD\u5DF2\u64A4\u56DE\u6216\u6062\u590D\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
+      if (current5.epoch !== epoch) throw new Error("\u5BF9\u8BDD\u5DF2\u64A4\u56DE\u6216\u6062\u590D\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
     }
     const post3 = (path, body2) => {
       ensure();
-      return contextJSON(path, { method: "POST", headers: { "Content-Type": "application/json" }, signal, body: JSON.stringify({ ...scope2, ...body2, expected_epoch: epoch2 }) });
+      return contextJSON(path, { method: "POST", headers: { "Content-Type": "application/json" }, signal, body: JSON.stringify({ ...scope2, ...body2, expected_epoch: epoch }) });
     };
     return {
       ensure,
@@ -22877,7 +22882,7 @@ ${md2}
         await flushExclusions(scope2);
         await verify();
         const result = await contextJSON("?" + new URLSearchParams(scope2), { signal });
-        if (result.epoch !== epoch2) throw new Error("\u5BF9\u8BDD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
+        if (result.epoch !== epoch) throw new Error("\u5BF9\u8BDD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
         return result;
       },
       save: (b) => post3("/view", b),
@@ -22951,9 +22956,9 @@ ${md2}
   });
 
   // src/host/tool-budget.js
-  function toolBudgetReason(budget, pending8, now = Date.now()) {
+  function toolBudgetReason(budget, pending7, now = Date.now()) {
     if (budget.rounds >= TOOL_RUN_LIMITS.rounds) return "\u5DF2\u5B8C\u621064\u8F6E\u5DE5\u5177\u64CD\u4F5C";
-    if (budget.tools + pending8 > TOOL_RUN_LIMITS.tools) return "\u5DF2\u8FBE\u5230\u672C\u6BB5\u5DE5\u5177\u6570\u91CF\u9884\u7B97";
+    if (budget.tools + pending7 > TOOL_RUN_LIMITS.tools) return "\u5DF2\u8FBE\u5230\u672C\u6BB5\u5DE5\u5177\u6570\u91CF\u9884\u7B97";
     if (now - budget.startedAt >= TOOL_RUN_LIMITS.milliseconds) return "\u672C\u6BB5\u5DE5\u5177\u5904\u7406\u5DF2\u6301\u7EED20\u5206\u949F";
     return "";
   }
@@ -23001,18 +23006,18 @@ ${md2}
           return;
         }
         if (auth.auth === "none") return;
-        const section = el("section", "skill-card"), status2 = el("p", "materials-help"), secret2 = el("input"), label2 = el("label", "command-field");
-        status2.setAttribute("role", "status");
-        status2.textContent = auth.changed ? t("\u542F\u52A8\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u9700\u8981\u91CD\u65B0\u9A8C\u8BC1\u3002") : auth.saved ? "\u51ED\u636E\u5DF2\u4FDD\u5B58\uFF1B\u4E0A\u6B21\u9A8C\u8BC1\uFF1A" + new Date(auth.verified_at).toLocaleString() : t("\u5C1A\u672A\u914D\u7F6E\u51ED\u636E\u3002");
-        secret2.type = "password";
-        secret2.autocomplete = "off";
-        secret2.setAttribute("aria-label", auth.auth === "zhihu" ? t("\u77E5\u4E4E Access Secret") : "Reddit Cookie JSON");
-        secret2.placeholder = auth.auth === "zhihu" ? t("\u586B\u5199 Access Secret") : t("\u7C98\u8D34 Cookie JSON\uFF0C\u6216\u5BFC\u5165 credential.json");
-        secret2.disabled = !d.vault?.unlocked;
-        label2.append(el("span", "", auth.auth === "zhihu" ? t("\u77E5\u4E4E\u8BA4\u8BC1") : t("Reddit \u8BA4\u8BC1")), secret2);
+        const section = el("section", "skill-card"), status = el("p", "materials-help"), secret = el("input"), label2 = el("label", "command-field");
+        status.setAttribute("role", "status");
+        status.textContent = auth.changed ? t("\u542F\u52A8\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u9700\u8981\u91CD\u65B0\u9A8C\u8BC1\u3002") : auth.saved ? "\u51ED\u636E\u5DF2\u4FDD\u5B58\uFF1B\u4E0A\u6B21\u9A8C\u8BC1\uFF1A" + new Date(auth.verified_at).toLocaleString() : t("\u5C1A\u672A\u914D\u7F6E\u51ED\u636E\u3002");
+        secret.type = "password";
+        secret.autocomplete = "off";
+        secret.setAttribute("aria-label", auth.auth === "zhihu" ? t("\u77E5\u4E4E Access Secret") : "Reddit Cookie JSON");
+        secret.placeholder = auth.auth === "zhihu" ? t("\u586B\u5199 Access Secret") : t("\u7C98\u8D34 Cookie JSON\uFF0C\u6216\u5BFC\u5165 credential.json");
+        secret.disabled = !d.vault?.unlocked;
+        label2.append(el("span", "", auth.auth === "zhihu" ? t("\u77E5\u4E4E\u8BA4\u8BC1") : t("Reddit \u8BA4\u8BC1")), secret);
         section.append(label2);
         const show = makeButton(t("\u663E\u793A / \u9690\u85CF"), () => {
-          secret2.type = secret2.type === "password" ? "text" : "password";
+          secret.type = secret.type === "password" ? "text" : "password";
         });
         section.append(show);
         if (auth.auth === "rdt") {
@@ -23025,15 +23030,15 @@ ${md2}
             const f = file.files?.[0];
             if (!f) return;
             if (f.size > 32e3) {
-              status2.textContent = t("\u51ED\u636E\u6587\u4EF6\u8FC7\u5927\u3002");
+              status.textContent = t("\u51ED\u636E\u6587\u4EF6\u8FC7\u5927\u3002");
               file.value = "";
               return;
             }
             try {
               const text2 = await f.text();
-              if (current5()) secret2.value = JSON.stringify(JSON.parse(text2));
+              if (current5()) secret.value = JSON.stringify(JSON.parse(text2));
             } catch {
-              if (current5()) status2.textContent = t("\u65E0\u6CD5\u8BFB\u53D6 JSON \u51ED\u636E\u6587\u4EF6\u3002");
+              if (current5()) status.textContent = t("\u65E0\u6CD5\u8BFB\u53D6 JSON \u51ED\u636E\u6587\u4EF6\u3002");
             } finally {
               file.value = "";
             }
@@ -23045,18 +23050,18 @@ ${md2}
           section.append(file, link2, el("p", "materials-help", t("\u5148\u5728\u6D4F\u89C8\u5668\u767B\u5F55 Reddit\uFF0C\u518D\u5BFC\u5165\u5DF2\u6709 rdt credential.json \u6216 Reddit Cookie JSON\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u8BFB\u53D6\u5176\u4ED6\u6D4F\u89C8\u5668\u7684\u767B\u5F55\u4FE1\u606F\u3002")));
         }
         const action2 = async (kind) => {
-          const value = secret2.value;
+          const value = secret.value;
           for (const b of buttons) b.disabled = true;
-          status2.textContent = kind === "logout" ? t("\u6B63\u5728\u9000\u51FA\u767B\u5F55\u2026") : t("\u6B63\u5728\u9A8C\u8BC1\uFF0C\u8BF7\u7A0D\u5019\u2026");
+          status.textContent = kind === "logout" ? t("\u6B63\u5728\u9000\u51FA\u767B\u5F55\u2026") : t("\u6B63\u5728\u9A8C\u8BC1\uFF0C\u8BF7\u7A0D\u5019\u2026");
           try {
             await request5("/credentials/" + (kind === "logout" ? "logout" : "verify"), { note_uid: uid, tool_id: tool.id, ...kind === "save" ? { credential: value } : {} });
             if (current5()) {
-              secret2.value = "";
+              secret.value = "";
               showToast(kind === "logout" ? t("\u5DF2\u5220\u9664\u6B64\u5DE5\u5177\u7684\u51ED\u636E") : t("\u9A8C\u8BC1\u901A\u8FC7\uFF0C\u51ED\u636E\u5DF2\u52A0\u5BC6\u4FDD\u5B58"));
               await loadCommandLibrary();
             }
           } catch (e) {
-            if (current5()) status2.textContent = e.message;
+            if (current5()) status.textContent = e.message;
           } finally {
             if (current5()) {
               buttons[0].disabled = !d.vault?.unlocked;
@@ -23069,13 +23074,13 @@ ${md2}
         buttons[0].disabled = buttons[1].disabled = !d.vault?.unlocked;
         buttons[1].disabled ||= !auth.saved;
         buttons[2].disabled = !auth.saved;
-        section.append(...buttons, status2);
+        section.append(...buttons, status);
         card.append(section);
       };
       const d = await request5("/commands?" + new URLSearchParams({ note_uid: uid }));
       if (!current5()) return;
       box.replaceChildren(el("h3", "skill-heading", t("\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u547D\u4EE4\u5DE5\u5177")), el("p", "materials-help", t("\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002")));
-      const pending8 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history2 = el("div");
+      const pending7 = el("div"), form = el("form", "command-form"), list2 = el("div"), actions = el("div", "skill-actions"), history2 = el("div");
       let items = d.config.tools.map((t2) => ({ ...t2 }));
       const save2 = el("button", "revision-action", t("\u4FDD\u5B58\u547D\u4EE4\u5DE5\u5177"));
       save2.type = "submit";
@@ -23116,7 +23121,7 @@ ${md2}
         } finally {
           unlock.disabled = false;
         }
-      }), lock2 = makeButton(t("\u9501\u5B9A\u51ED\u636E\u5E93"), async () => {
+      }), lock = makeButton(t("\u9501\u5B9A\u51ED\u636E\u5E93"), async () => {
         try {
           const result = await request5("/vault/lock", {});
           if (current5()) {
@@ -23144,10 +23149,10 @@ ${md2}
         vaultStatus.textContent = d.vault.unlocked ? t("\u51ED\u636E\u5E93\u5DF2\u89E3\u9501\uFF1B\u95F2\u7F6E 15 \u5206\u949F\u81EA\u52A8\u9501\u5B9A\u3002") : d.vault.initialized ? t("\u51ED\u636E\u5E93\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u8F93\u5165\u4E3B\u5BC6\u7801\u3002") : t("\u8BBE\u7F6E\u4E3B\u5BC6\u7801\uFF0C\u521B\u5EFA\u53EF\u968F portable \u642C\u8FC1\u7684\u52A0\u5BC6\u51ED\u636E\u5E93\u3002");
         password.hidden = unlock.hidden = d.vault.unlocked;
         repeatPassword.hidden = d.vault.initialized || d.vault.unlocked;
-        lock2.hidden = !d.vault.unlocked;
+        lock.hidden = !d.vault.unlocked;
         unlock.textContent = d.vault.initialized ? t("\u89E3\u9501\u51ED\u636E\u5E93") : t("\u521B\u5EFA\u51ED\u636E\u5E93");
       };
-      const reset2 = makeButton(t("\u5FD8\u8BB0\u4E3B\u5BC6\u7801 / \u91CD\u7F6E\u51ED\u636E\u5E93"), async () => {
+      const reset = makeButton(t("\u5FD8\u8BB0\u4E3B\u5BC6\u7801 / \u91CD\u7F6E\u51ED\u636E\u5E93"), async () => {
         if (!await askConfirm(t("\u8FD9\u4F1A\u5220\u9664\u5F53\u524D\u8D26\u53F7\u4FDD\u5B58\u7684\u6240\u6709\u5DE5\u5177\u51ED\u636E\u3002\u4E4B\u540E\u9700\u8981\u8BBE\u7F6E\u65B0\u4E3B\u5BC6\u7801\u5E76\u91CD\u65B0\u5BFC\u5165\uFF1B\u5DE5\u5177\u914D\u7F6E\u548C\u7B14\u8BB0\u4E0D\u53D7\u5F71\u54CD\u3002"), t("\u5220\u9664\u5DE5\u5177\u51ED\u636E"))) return;
         try {
           await request5("/vault/reset", { confirm: "DELETE TOOL CREDENTIALS" });
@@ -23156,7 +23161,7 @@ ${md2}
           if (current5()) vaultStatus.textContent = e.message;
         }
       });
-      vault.append(el("h3", "skill-heading", t("\u5DE5\u5177\u51ED\u636E\u5E93")), vaultStatus, password, repeatPassword, unlock, lock2, reset2, el("p", "materials-help", t("\u4E3B\u5BC6\u7801\u4E0D\u4F1A\u4FDD\u5B58\u3002\u5FD8\u8BB0\u4E3B\u5BC6\u7801\u5C06\u65E0\u6CD5\u89E3\u5BC6\u65E7\u51ED\u636E\uFF0C\u9700\u8981\u91CD\u65B0\u914D\u7F6E\u3002\u51ED\u636E\u4E0D\u4F1A\u53D1\u9001\u7ED9\u804A\u5929\u6A21\u578B\u3002")));
+      vault.append(el("h3", "skill-heading", t("\u5DE5\u5177\u51ED\u636E\u5E93")), vaultStatus, password, repeatPassword, unlock, lock, reset, el("p", "materials-help", t("\u4E3B\u5BC6\u7801\u4E0D\u4F1A\u4FDD\u5B58\u3002\u5FD8\u8BB0\u4E3B\u5BC6\u7801\u5C06\u65E0\u6CD5\u89E3\u5BC6\u65E7\u51ED\u636E\uFF0C\u9700\u8981\u91CD\u65B0\u914D\u7F6E\u3002\u51ED\u636E\u4E0D\u4F1A\u53D1\u9001\u7ED9\u804A\u5929\u6A21\u578B\u3002")));
       renderVault();
       const draw = () => {
         list2.replaceChildren();
@@ -23237,7 +23242,7 @@ ${md2}
           save2.disabled = false;
         }
       });
-      box.append(vault, pending8, form);
+      box.append(vault, pending7, form);
       for (const error2 of d.discovery_errors || []) box.append(el("p", "materials-help", error2));
       if (d.templates.length) {
         const templates = el("section", "skill-card");
@@ -23263,7 +23268,7 @@ ${md2}
       const historyDetails = el("details", "skill-history");
       historyDetails.append(el("summary", "", t("\u6267\u884C\u8BB0\u5F55")), history2);
       box.append(historyDetails);
-      await renderHistory(history2, uid, current5, "", void 0, pending8, "command");
+      await renderHistory(history2, uid, current5, "", void 0, pending7, "command");
     } catch (e) {
       if (current5()) box.replaceChildren(el("p", "materials-help", e.message));
     }
@@ -23825,25 +23830,25 @@ ${md2}
         internal_error: 500,
         unavailable: 503
       });
-      function codeForStatus(status2) {
-        const n = Number(status2) || 500;
+      function codeForStatus(status) {
+        const n = Number(status) || 500;
         for (const [code3, value] of Object.entries(ERROR_CODES)) if (value === n) return code3;
         if (n >= 500) return "internal_error";
         if (n >= 400) return "bad_request";
         return "internal_error";
       }
-      function apiError(status2, message, code3) {
-        return { error: String(message || "\u8BF7\u6C42\u672A\u5B8C\u6210"), code: code3 || codeForStatus(status2) };
+      function apiError(status, message, code3) {
+        return { error: String(message || "\u8BF7\u6C42\u672A\u5B8C\u6210"), code: code3 || codeForStatus(status) };
       }
       function normalizeError(err, fallbackStatus = 500) {
-        const status2 = Number(err?.status) || fallbackStatus;
-        const body2 = apiError(status2, err?.message || err || "\u8BF7\u6C42\u672A\u5B8C\u6210", err?.code);
+        const status = Number(err?.status) || fallbackStatus;
+        const body2 = apiError(status, err?.message || err || "\u8BF7\u6C42\u672A\u5B8C\u6210", err?.code);
         if (err?.version !== void 0) {
           body2.id = err.id;
           body2.note_uid = err.note_uid;
           body2.version = err.version;
         }
-        return { status: status2, body: body2 };
+        return { status, body: body2 };
       }
       function validateToolResult2(name50, result) {
         if (!result || typeof result !== "object" || Array.isArray(result)) {
@@ -24873,11 +24878,11 @@ ${d.content || ""}` };
     const nextCtx = { ...ctx, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
     return continueToolCalls(nextCtx, normalized);
   }
-  async function settleToolCallsStatus(ctx, status2, row) {
+  async function settleToolCallsStatus(ctx, status, row) {
     const id = row?.id ?? ctx?.pendingRow?.id;
     if (!id) return;
     try {
-      await apiFetch("/api/message-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status: status2 }) });
+      await apiFetch("/api/message-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status }) });
     } catch (e) {
     }
   }
@@ -25109,7 +25114,7 @@ ${d.content || ""}` };
                 throw err;
               }
             },
-            onProgress: (status2) => options.onContextStatus?.(status2 || { phase: "summarize" })
+            onProgress: (status) => options.onContextStatus?.(status || { phase: "summarize" })
           });
           if (result.calls > 0) summaryCompleted = true;
           return result;
@@ -25469,7 +25474,7 @@ ${d.content || ""}` };
   });
 
   // src/host/reasoning.js
-  function setReasoning(message, text2, { pending: pending8 = false } = {}) {
+  function setReasoning(message, text2, { pending: pending7 = false } = {}) {
     const truncated = typeof text2 === "string" && text2.length > 64e3;
     const value = typeof text2 === "string" ? text2.slice(0, 64e3) : "";
     message._reasoning = value;
@@ -25495,8 +25500,8 @@ ${d.content || ""}` };
       const stream = chatStream(m, followChat);
       m.classList.add("b-status");
       setChatBody(m, "");
-      const status2 = el("div", "chat-status", t("\u6B63\u5728\u8FDE\u63A5\u6A21\u578B\u2026"));
-      m.append(status2);
+      const status = el("div", "chat-status", t("\u6B63\u5728\u8FDE\u63A5\u6A21\u578B\u2026"));
+      m.append(status);
       let dots = 0, elapsed = 0, firstContent = false, partial = "", organizing = false, contextStatus = null;
       const statusTick = setInterval(() => {
         if (firstContent || !state.generating) {
@@ -25512,7 +25517,7 @@ ${d.content || ""}` };
         } else if (elapsed < 1.2) label2 = t("\u6B63\u5728\u8FDE\u63A5\u6A21\u578B");
         else if (elapsed < 25) label2 = t("\u6B63\u5728\u601D\u8003");
         else label2 = "\u8FD8\u5728\u601D\u8003\uFF08\u5DF2\u7B49 " + Math.floor(elapsed) + " \u79D2\uFF09";
-        status2.textContent = label2 + ".".repeat(dots);
+        status.textContent = label2 + ".".repeat(dots);
         followChat();
       }, 400);
       reply = await callRealAPI(userText, quote, (chunk) => {
@@ -25520,14 +25525,14 @@ ${d.content || ""}` };
         if (!firstContent) {
           firstContent = true;
           clearInterval(statusTick);
-          status2.remove();
+          status.remove();
           m.classList.remove("b-status");
         }
         stream.update(chunk);
         readoutFeed(chunk);
-      }, { ...options, signal, onContextStatus: (status3) => {
-        organizing = !!status3;
-        contextStatus = typeof status3 === "object" ? status3 : null;
+      }, { ...options, signal, onContextStatus: (status2) => {
+        organizing = !!status2;
+        contextStatus = typeof status2 === "object" ? status2 : null;
       }, onReasoning: (text2) => setReasoning(m, text2, { pending: true }) }).catch((err) => {
         if (isGenerationStopped(err)) {
           showGenerationStopped(m, partial);
@@ -25538,7 +25543,7 @@ ${d.content || ""}` };
         return { error: friendlyError(err), reasoning: m._reasoning };
       }).finally(() => {
         clearInterval(statusTick);
-        status2.remove();
+        status.remove();
         stream.dispose();
         setReasoning(m, m._reasoning);
       });
@@ -26715,29 +26720,29 @@ ${d.content || ""}` };
     const heading2 = el("h3", "", t("\u786E\u8BA4\u6062\u590D\u7248\u672C\uFF1F"));
     heading2.id = "restoreConfirmHeading";
     panel2.append(heading2);
-    const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? t("\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002") : t("\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002")));
-    panel2.append(status2);
-    let busy4 = false;
+    const status = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? t("\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002") : t("\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002")));
+    panel2.append(status);
+    let busy3 = false;
     const dismiss = () => {
       panel2.close();
       panel2.remove();
     };
     panel2.addEventListener("cancel", (e) => {
-      if (busy4) e.preventDefault();
+      if (busy3) e.preventDefault();
     });
     panel2.addEventListener("close", () => panel2.remove());
     const cancel = revisionButton(t("\u53D6\u6D88"), dismiss);
     const confirm = revisionButton(t("\u786E\u8BA4\u6062\u590D"), async () => {
       if (!current5() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
-        status2.textContent = t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002");
+        status.textContent = t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002");
         return;
       }
       const scope2 = workspaceScope.capture({ revision: true }), uid = scope2.noteUid, snapshot3 = workspaceHTML();
       const valid = () => current5() && scope2.current() && snapshot3 === workspaceHTML();
-      busy4 = true;
+      busy3 = true;
       confirm.disabled = true;
       cancel.disabled = true;
-      status2.textContent = t("\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026");
+      status.textContent = t("\u6B63\u5728\u4FDD\u5B58\u5F53\u524D\u5185\u5BB9\u2026");
       let locked = false;
       try {
         clearTimeout(dbSaveTimer);
@@ -26751,7 +26756,7 @@ ${d.content || ""}` };
         state.restoringRevision = true;
         locked = true;
         detail.closest("dialog").querySelectorAll("button").forEach((b) => b.disabled = true);
-        status2.textContent = t("\u6B63\u5728\u6062\u590D\u2026");
+        status.textContent = t("\u6B63\u5728\u6062\u590D\u2026");
         const res = await apiFetch("/api/note-revisions/restore", { method: "POST", body: JSON.stringify({ id: r.id, note_uid: uid, expected_version: state.noteVersion }) });
         const result = await res.json();
         if (!res.ok) throw new Error(result.error || "\u6062\u590D\u5931\u8D25");
@@ -26762,13 +26767,13 @@ ${d.content || ""}` };
         revisionDialog.close();
         showToast(result.unchanged ? t("\u5F53\u524D\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u7248\u672C\u3002") : result.recreated ? "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u88AB\u5220\u9664\u7684\u9875\u5DF2\u91CD\u5EFA\u3002" : "\u5DF2\u6062\u590D\u81F3\u7B2C " + r.seq + " \u7248\uFF0C\u6062\u590D\u524D\u7684\u5185\u5BB9\u4ECD\u5728\u6765\u8DEF\u4E2D\u3002");
       } catch (e) {
-        if (current5()) status2.textContent = (e.message || "\u6062\u590D\u7ED3\u679C\u672A\u786E\u8BA4") + "\u3002\u5982\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\uFF0C\u52FF\u91CD\u590D\u8986\u76D6\u3002";
+        if (current5()) status.textContent = (e.message || "\u6062\u590D\u7ED3\u679C\u672A\u786E\u8BA4") + "\u3002\u5982\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\uFF0C\u52FF\u91CD\u590D\u8986\u76D6\u3002";
       } finally {
         if (locked) {
           state.restoringRevision = false;
           revisionDialog.querySelectorAll("button").forEach((b) => b.disabled = false);
         }
-        busy4 = false;
+        busy3 = false;
         confirm.disabled = false;
         cancel.disabled = false;
         if (!revisionDialog.open) focusHistoryEntry();
@@ -26943,13 +26948,13 @@ ${d.content || ""}` };
         row.setAttribute("aria-current", "true");
         revisionDialog.dataset.selected = "true";
         detail.classList.remove("has-conversation");
-        const choose2 = revisionButton(t("\u2190 \u9009\u62E9\u5176\u4ED6\u4FEE\u6539"), () => {
+        const choose = revisionButton(t("\u2190 \u9009\u62E9\u5176\u4ED6\u4FEE\u6539"), () => {
           delete revisionDialog.dataset.selected;
           row.focus({ preventScroll: true });
           row.scrollIntoView({ block: "nearest" });
         }, "revision-choose");
         revisionState(detail, t("\u6B63\u5728\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539\u2026"));
-        detail.prepend(choose2);
+        detail.prepend(choose);
         try {
           const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
           if (!res.ok) throw new Error("HTTP " + res.status);
@@ -26961,7 +26966,7 @@ ${d.content || ""}` };
           aside.setAttribute("aria-label", t("\u5386\u53F2\u5173\u8054\u5BF9\u8BDD"));
           aside.hidden = true;
           const controls = {};
-          const render2 = () => {
+          const render = () => {
             detail.dataset.view = revisionView;
             Object.entries(controls).forEach(([view2, b]) => b.setAttribute("aria-pressed", String(view2 === revisionView)));
             body2.replaceChildren();
@@ -26971,7 +26976,7 @@ ${d.content || ""}` };
           for (const [view2, label2] of [["version", t("\u5F53\u65F6\u6B63\u6587")], ["diff", t("\u6539\u4E86\u54EA\u91CC")], ["conversation", t("\u76F8\u5173\u5BF9\u8BDD")]]) {
             controls[view2] = revisionButton(label2, () => {
               revisionView = view2;
-              render2();
+              render();
             }, view2 === "conversation" ? "revision-mobile-tab" : "");
             tabs.append(controls[view2]);
           }
@@ -26990,12 +26995,12 @@ ${d.content || ""}` };
               }
             }));
           }
-          toolbar.append(choose2, heading2, tabs, actions);
+          toolbar.append(choose, heading2, tabs, actions);
           detail.classList.remove("has-conversation");
           detail.replaceChildren(toolbar, body2, aside);
           if (revisionView === "conversation") revisionView = "version";
-          render2();
-          if (matchMedia("(max-width:540px)").matches) choose2.focus({ preventScroll: true });
+          render();
+          if (matchMedia("(max-width:540px)").matches) choose.focus({ preventScroll: true });
           loadRevisionConversation(r, aside, chosen, (available, kind) => {
             controls.conversation.textContent = kind && kind !== "linked" ? t("\u9644\u8FD1\u7684\u8BA8\u8BBA") : t("\u76F8\u5173\u5BF9\u8BDD");
             aside.hidden = !available;
@@ -27006,7 +27011,7 @@ ${d.content || ""}` };
         } catch (e) {
           if (current5() && selected === revisionSelection) {
             revisionState(detail, t("\u8FD9\u6B21\u4FEE\u6539\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002"));
-            detail.prepend(choose2);
+            detail.prepend(choose);
             detail.append(revisionButton(t("\u91CD\u65B0\u8BFB\u53D6\u8FD9\u6B21\u4FEE\u6539"), () => showRevision(rev, row)));
           }
         }
@@ -27295,9 +27300,9 @@ ${d.content || ""}` };
     search.id = "pageLinkSearch";
     search.placeholder = t("\u8F93\u5165\u4E66\u67B6\u3001\u7B14\u8BB0\u540D\u6216\u9875\u6807\u9898");
     d.append(searchLabel, search);
-    const status2 = el("p", "bl-hint", ""), results = el("div", "page-link-results");
-    status2.setAttribute("role", "status");
-    d.append(status2, results);
+    const status = el("p", "bl-hint", ""), results = el("div", "page-link-results");
+    status.setAttribute("role", "status");
+    d.append(status, results);
     let serial3 = 0, timer2 = 0, closed = false, inserting = false;
     const finish = () => {
       closed = true;
@@ -27314,10 +27319,10 @@ ${d.content || ""}` };
     document.body.append(d);
     d.showModal();
     search.focus();
-    async function choose2(p) {
+    async function choose(p) {
       if (inserting) return;
       if (!current3(snapshot3)) {
-        status2.textContent = t("\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002");
+        status.textContent = t("\u6B63\u6587\u6216\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u53D6\u6D88\u540E\u91CD\u65B0\u9009\u62E9\u63D2\u5165\u4F4D\u7F6E\u3002");
         return;
       }
       inserting = true;
@@ -27332,14 +27337,14 @@ ${d.content || ""}` };
         else showToast(t("\u53CC\u5411\u94FE\u63A5\u5DF2\u63D2\u5165\u5E76\u4FDD\u5B58\u3002"));
         refreshBacklinks();
       } catch (e) {
-        status2.textContent = e.message;
+        status.textContent = e.message;
       } finally {
         inserting = false;
       }
     }
     async function load(offset = 0) {
       const id = ++serial3;
-      status2.textContent = t("\u6B63\u5728\u67E5\u627E\u9875\u9762\u2026");
+      status.textContent = t("\u6B63\u5728\u67E5\u627E\u9875\u9762\u2026");
       if (!offset) results.replaceChildren();
       same.setAttribute("aria-pressed", String(mode === "same"));
       shelfTab.setAttribute("aria-pressed", String(mode === "shelf"));
@@ -27347,7 +27352,7 @@ ${d.content || ""}` };
       try {
         const data = await request6("/api/page-links/targets?" + new URLSearchParams({ note_uid: state.noteUid, scope: mode, ...mode === "shelf" && state.bookshelfUid ? { bookshelf_uid: state.bookshelfUid } : {}, q: search.value, offset }));
         if (closed || id !== serial3) return;
-        status2.textContent = data.targets.length ? t("\u70B9\u51FB\u4E00\u9879\u63D2\u5165\u94FE\u63A5\u3002") : t("\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u4E66\u67B6\u8303\u56F4\u3002");
+        status.textContent = data.targets.length ? t("\u70B9\u51FB\u4E00\u9879\u63D2\u5165\u94FE\u63A5\u3002") : t("\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u4E66\u67B6\u8303\u56F4\u3002");
         let lastShelf = null;
         for (const p of data.targets) {
           const group = shelfName(p) + " \xB7 " + (p.agent_name || t("\u672A\u547D\u540D\u89D2\u8272"));
@@ -27358,7 +27363,7 @@ ${d.content || ""}` };
           const b = el("button", "page-link-result");
           b.type = "button";
           b.append(el("strong", "", p.title), el("small", "", p.note_title + " \xB7 \u7B2C " + p.position + " \u9875" + (p.note_uid === state.noteUid && p.page_id === state.pageId ? " \xB7 \u5F53\u524D\u9875" : "")));
-          b.onclick = () => choose2(p);
+          b.onclick = () => choose(p);
           results.append(b);
         }
         if (data.more) {
@@ -27371,7 +27376,7 @@ ${d.content || ""}` };
           results.append(more);
         }
       } catch (e) {
-        if (!closed && id === serial3) status2.textContent = e.message;
+        if (!closed && id === serial3) status.textContent = e.message;
       }
     }
     same.onclick = () => {
@@ -27395,7 +27400,7 @@ ${d.content || ""}` };
       const saved = await toolSaveNote(null, true);
       if (closed) return;
       if (!/^已(保存|更新)/.test(saved)) {
-        status2.textContent = saved;
+        status.textContent = saved;
         return;
       }
     }
@@ -28778,9 +28783,9 @@ ${d.content || ""}` };
       button3.innerHTML = localIcons ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>' : '<i class="ph ' + icon + '" aria-hidden="true"></i>';
     };
     setButton(t("\u52A0\u5165\u7B14\u8BB0"), "ph-note-pencil");
-    let busy4 = false, added = null;
+    let busy3 = false, added = null;
     button3.addEventListener("click", async () => {
-      if (busy4 || added) return;
+      if (busy3 || added) return;
       if (!can("interact", {
         generating: state.generating,
         toolExecuting: state.toolExecuting,
@@ -28797,7 +28802,7 @@ ${d.content || ""}` };
         return;
       }
       const scope2 = workspaceScope.capture(), uid = scope2.noteUid;
-      busy4 = true;
+      busy3 = true;
       button3.disabled = true;
       setButton(t("\u6B63\u5728\u52A0\u5165\u2026"), "ph-hourglass");
       try {
@@ -28854,7 +28859,7 @@ ${d.content || ""}` };
           showToast("\u672A\u52A0\u5165\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
         }
       } finally {
-        busy4 = false;
+        busy3 = false;
       }
     });
     acts.appendChild(button3);
@@ -29271,9 +29276,9 @@ ${d.content || ""}` };
   });
 
   // src/host/turn-controls.js
-  function rememberTurnEpoch(session, epoch2) {
+  function rememberTurnEpoch(session, epoch) {
     displayedScope = JSON.stringify([bridgeToken(), state.noteUid, session]);
-    displayedEpoch = epoch2;
+    displayedEpoch = epoch;
   }
   async function changeTurn(turnId, version2, withdrawn) {
     if (state.generating || state.toolExecuting || state.contextActionBusy || activeProposal) {
@@ -29332,7 +29337,7 @@ ${d.content || ""}` };
     bThread.append(row);
   }
   function bindTurnControls() {
-    const refresh4 = async () => {
+    const refresh3 = async () => {
       if (refreshBusy || !state.booted || state.generating || state.toolExecuting || state.contextActionBusy || state.switchingWorkspace || !state.noteUid || !state.session || !bridgeToken()) return;
       const scope2 = workspaceScope.capture({ document: false }), who = bridgeToken(), key = JSON.stringify([who, scope2.noteUid, scope2.session]);
       refreshBusy = true;
@@ -29349,9 +29354,9 @@ ${d.content || ""}` };
         refreshBusy = false;
       }
     };
-    window.addEventListener("focus", refresh4);
-    window.addEventListener("online", refresh4);
-    setInterval(refresh4, 5e3);
+    window.addEventListener("focus", refresh3);
+    window.addEventListener("online", refresh3);
+    setInterval(refresh3, 5e3);
   }
   var refreshBusy, displayedScope, displayedEpoch;
   var init_turn_controls = __esm({
@@ -29686,11 +29691,11 @@ ${d.content || ""}` };
     for (const id of [...collapsed]) if (!valid.has(id)) collapsed.delete(id);
     applyCollapsedHeadings(collapsed);
     const head = el("div", "ins-head", t("\u672C\u9875\u5927\u7EB2"));
-    const refresh4 = el("button", "ins-refresh", t("\u5237\u65B0"));
-    refresh4.type = "button";
-    refresh4.title = t("\u6309\u5F53\u524D\u6B63\u6587\u5237\u65B0");
-    refresh4.setAttribute("aria-label", t("\u6309\u5F53\u524D\u6B63\u6587\u5237\u65B0"));
-    refresh4.onclick = () => {
+    const refresh3 = el("button", "ins-refresh", t("\u5237\u65B0"));
+    refresh3.type = "button";
+    refresh3.title = t("\u6309\u5F53\u524D\u6B63\u6587\u5237\u65B0");
+    refresh3.setAttribute("aria-label", t("\u6309\u5F53\u524D\u6B63\u6587\u5237\u65B0"));
+    refresh3.onclick = () => {
       renderOutline(box);
       renderRelatedPrepare();
     };
@@ -29705,7 +29710,7 @@ ${d.content || ""}` };
       applyCollapsedHeadings(collapsed);
       renderOutline(box);
     };
-    head.append(refresh4, expandAll);
+    head.append(refresh3, expandAll);
     box.append(head);
     const list2 = el("div", "ins-list");
     for (const r of rows) {
@@ -29927,7 +29932,7 @@ ${d.content || ""}` };
     const digest = el("div", "ins-digest-wrap");
     outline.hidden = true;
     panel2.append(related, digest);
-    const refresh4 = () => {
+    const refresh3 = () => {
       orderPageTail();
       renderOutline(outline);
       renderRelatedPrepare();
@@ -29942,7 +29947,7 @@ ${d.content || ""}` };
         btn.classList.toggle("active", on);
         btn.setAttribute("aria-pressed", String(on));
       }
-      refresh4();
+      refresh3();
       if (on) refreshBacklinks();
       else fitPagePadding();
     };
@@ -29959,14 +29964,14 @@ ${d.content || ""}` };
     tailRO.observe(panel2);
     const blEl = document.getElementById("backlinks");
     if (blEl) tailRO.observe(blEl);
-    document.addEventListener("alongside:page", refresh4);
-    document.addEventListener("alongside:page-settled", refresh4);
+    document.addEventListener("alongside:page", refresh3);
+    document.addEventListener("alongside:page-settled", refresh3);
     window.addEventListener("alongside:heading-fold-change", (event) => {
       const ids = new Set(event.detail?.ids || []);
       saveCollapsedHeadings(ids);
       renderOutline(outline);
     });
-    onLocaleRefresh(refresh4);
+    onLocaleRefresh(refresh3);
     let outlineTimer = 0;
     document.addEventListener("alongside:workspace-revision", () => {
       clearTimeout(outlineTimer);
@@ -30845,11 +30850,11 @@ ${d.content || ""}` };
     }
     if (!data.connected || data.needsLogin) $("#agModel").replaceChildren(new Option(t("\u767B\u5F55\u540E\u8BFB\u53D6\u53EF\u7528\u6A21\u578B"), ""));
   }
-  async function loadAgModels(epoch2, force = false) {
+  async function loadAgModels(epoch, force = false) {
     agCatalogToken = null;
     const who = bridgeToken();
     const data = await agAPI("models" + (force ? "?refresh=1" : ""));
-    if (epoch2 !== agEpoch || who !== bridgeToken()) return;
+    if (epoch !== agEpoch || who !== bridgeToken()) return;
     agModelCatalog = data.models;
     agCatalogToken = who;
     const c = cfg(), preferred = $("#agModel").value || c.antigravityModel || (c.provider === "antigravity" ? c.model : "");
@@ -30866,17 +30871,17 @@ ${d.content || ""}` };
     $("#cfgSummaryGoogleStatus").textContent = wanted && !data.models.some((m) => m.id === wanted) ? t("\u539F\u538B\u7F29\u6A21\u578B\u4E0D\u5728\u5F53\u524D\u8D26\u53F7\u7684\u53EF\u7528\u5217\u8868\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002") : t("\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002");
     syncThinkingChoices();
   }
-  async function checkAgStatus(epoch2, force = false) {
+  async function checkAgStatus(epoch, force = false) {
     try {
       const who = bridgeToken(), data = await agAPI("status");
-      if (epoch2 !== agEpoch || who !== bridgeToken()) return;
+      if (epoch !== agEpoch || who !== bridgeToken()) return;
       renderAgStatus(data);
       if (data.pending) {
         stopAgPoll();
-        agPoll = setTimeout(() => checkAgStatus(epoch2), 2e3);
-      } else if (data.connected && !data.needsLogin) await loadAgModels(epoch2, force);
+        agPoll = setTimeout(() => checkAgStatus(epoch), 2e3);
+      } else if (data.connected && !data.needsLogin) await loadAgModels(epoch, force);
     } catch (err) {
-      if (epoch2 === agEpoch) {
+      if (epoch === agEpoch) {
         agModelCatalog = [];
         agCatalogToken = null;
         $("#agStatus").textContent = err.message;
@@ -30890,12 +30895,12 @@ ${d.content || ""}` };
     $("#antigravitySettings").hidden = !google;
     syncThinkingChoices();
     stopAgPoll();
-    const epoch2 = ++agEpoch;
+    const epoch = ++agEpoch;
     agModelCatalog = [];
     agCatalogToken = null;
     const summaryGoogle = $("#cfgSummaryMode").value === "custom" && $("#cfgSummaryProvider").value === "antigravity";
     if (summaryGoogle) $("#cfgSummaryGoogleStatus").textContent = t("\u6B63\u5728\u8BFB\u53D6\u5DF2\u6388\u6743\u8D26\u53F7\u7684\u53EF\u7528\u6A21\u578B\u2026");
-    if (google || summaryGoogle) checkAgStatus(epoch2);
+    if (google || summaryGoogle) checkAgStatus(epoch);
   }
   function validateSummaryGoogle() {
     const model = $("#cfgSummaryGoogleModel").value;
@@ -30924,19 +30929,19 @@ ${d.content || ""}` };
     $("#cfgProvider").addEventListener("change", syncProviderForm);
     $("#agLogin").addEventListener("click", async () => {
       stopAgPoll();
-      const epoch2 = ++agEpoch;
+      const epoch = ++agEpoch;
       $("#agLogin").disabled = true;
       $("#agStatus").textContent = t("\u6B63\u5728\u51C6\u5907\u6388\u6743\u2026");
       try {
         const data = await agAPI("login", {});
-        if (epoch2 !== agEpoch) return;
+        if (epoch !== agEpoch) return;
         $("#agAuthLink").href = data.url;
         $("#agCallback").value = "";
         renderAgStatus({ ...agAccount, pending: true, error: null });
         $("#agStatus").textContent = t("\u70B9\u51FB\u4E0B\u65B9\u94FE\u63A5\uFF0C\u5728 Google \u9875\u9762\u786E\u8BA4\u6388\u6743\u3002");
-        agPoll = setTimeout(() => checkAgStatus(epoch2), 2e3);
+        agPoll = setTimeout(() => checkAgStatus(epoch), 2e3);
       } catch (err) {
-        if (epoch2 === agEpoch) $("#agStatus").textContent = err.message;
+        if (epoch === agEpoch) $("#agStatus").textContent = err.message;
       } finally {
         $("#agLogin").disabled = false;
       }
@@ -30946,17 +30951,17 @@ ${d.content || ""}` };
       if (!callback) return;
       $("#agCallback").value = "";
       stopAgPoll();
-      const epoch2 = ++agEpoch;
+      const epoch = ++agEpoch;
       $("#agComplete").disabled = true;
       try {
         const data = await agAPI("complete", { callback });
-        if (epoch2 !== agEpoch) return;
+        if (epoch !== agEpoch) return;
         renderAgStatus(data);
-        await loadAgModels(epoch2);
+        await loadAgModels(epoch);
       } catch (err) {
-        if (epoch2 === agEpoch) {
+        if (epoch === agEpoch) {
           $("#agStatus").textContent = err.message;
-          agPoll = setTimeout(() => checkAgStatus(epoch2), 2e3);
+          agPoll = setTimeout(() => checkAgStatus(epoch), 2e3);
         }
       } finally {
         $("#agComplete").disabled = false;
@@ -30964,23 +30969,23 @@ ${d.content || ""}` };
     });
     $("#agLogout").addEventListener("click", async () => {
       stopAgPoll();
-      const epoch2 = ++agEpoch;
+      const epoch = ++agEpoch;
       try {
         const data = await agAPI("logout", {});
-        if (epoch2 !== agEpoch) return;
+        if (epoch !== agEpoch) return;
         renderAgStatus(data);
       } catch (err) {
-        if (epoch2 === agEpoch) $("#agStatus").textContent = err.message;
+        if (epoch === agEpoch) $("#agStatus").textContent = err.message;
       }
     });
     $("#agRefresh").addEventListener("click", async () => {
-      const epoch2 = agEpoch;
+      const epoch = agEpoch;
       $("#agRefresh").disabled = true;
       try {
-        await loadAgModels(epoch2, true);
-        if (epoch2 === agEpoch) showToast(t("Google \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0"));
+        await loadAgModels(epoch, true);
+        if (epoch === agEpoch) showToast(t("Google \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0"));
       } catch (err) {
-        if (epoch2 === agEpoch) $("#agStatus").textContent = err.message;
+        if (epoch === agEpoch) $("#agStatus").textContent = err.message;
       } finally {
         $("#agRefresh").disabled = false;
       }
@@ -31125,17 +31130,17 @@ ${d.content || ""}` };
     }
   }
   async function loadMemoryHistory() {
-    const rows = $("#memoryHistoryRows"), status2 = $("#memoryHistoryStatus"), previewBox = $("#memoryHistoryPreview"), noteUid = state.noteUid, token2 = bridgeToken();
+    const rows = $("#memoryHistoryRows"), status = $("#memoryHistoryStatus"), previewBox = $("#memoryHistoryPreview"), noteUid = state.noteUid, token2 = bridgeToken();
     const seq = ++memoryHistoryLoading;
     rows.replaceChildren();
     previewBox.replaceChildren();
-    status2.textContent = t("\u8BFB\u53D6\u4E2D");
+    status.textContent = t("\u8BFB\u53D6\u4E2D");
     try {
       const data = await listCompanionMemoryRevisions(20);
       if (seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
       if (!data.revisions.length) {
         rows.append(el("p", "hint", t("\u8FD8\u6CA1\u6709\u8BB0\u5FC6\u4FEE\u8BA2\u3002\u4FDD\u5B58\u6216\u8BA9\u966A\u4F34\u8005\u66F4\u65B0\u540E\u4F1A\u5728\u8FD9\u91CC\u7559\u4E0B\u6765\u8DEF\u3002")));
-        status2.textContent = "";
+        status.textContent = "";
         return;
       }
       for (const revision of data.revisions) {
@@ -31154,7 +31159,7 @@ ${d.content || ""}` };
           const restoreToken = bridgeToken(), restoreShelf = state.bookshelfUid;
           memorySaving = true;
           restore.disabled = true;
-          status2.textContent = t("\u6062\u590D\u4E2D");
+          status.textContent = t("\u6062\u590D\u4E2D");
           try {
             const restored = await restoreCompanionMemory(revision.version, memoryDraft);
             if (restoreToken !== bridgeToken() || restoreShelf !== state.bookshelfUid) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u6062\u590D\u7ED3\u679C\u5C5E\u4E8E\u539F\u966A\u4F34\u8005");
@@ -31165,9 +31170,9 @@ ${d.content || ""}` };
             $("#memoryEmptyHint").hidden = !!restored.content.trim();
             showToast(t("\u8BB0\u5FC6\u5DF2\u6062\u590D\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548"));
             await loadMemoryHistory();
-            status2.textContent = t("\u5DF2\u6062\u590D");
+            status.textContent = t("\u5DF2\u6062\u590D");
           } catch (e) {
-            status2.textContent = t("\u6062\u590D\u5931\u8D25");
+            status.textContent = t("\u6062\u590D\u5931\u8D25");
             restore.disabled = false;
             showToast("\u8BB0\u5FC6\u6062\u590D\u5931\u8D25\uFF1A" + friendlyError(e));
           } finally {
@@ -31188,10 +31193,10 @@ ${d.content || ""}` };
         rows.append(select);
         if (rows.childElementCount === 1) select.click();
       }
-      status2.textContent = "";
+      status.textContent = "";
     } catch (e) {
       if (seq === memoryHistoryLoading && noteUid === state.noteUid && token2 === bridgeToken()) {
-        status2.textContent = t("\u8BFB\u53D6\u5931\u8D25");
+        status.textContent = t("\u8BFB\u53D6\u5931\u8D25");
         rows.append(el("p", "hint", t("\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002")));
       }
     }
@@ -31520,10 +31525,10 @@ ${d.content || ""}` };
       if (seq === personaRead) for (const id of [...personaFields, "personaSave", "personaReset", "personaReload"]) $("#" + id).disabled = false;
     }
   }
-  async function savePersonaForm(reset2 = false) {
+  async function savePersonaForm(reset = false) {
     if (personaSaving) return;
-    const name50 = reset2 ? "\u5E76\u80A9" : $("#companionName").value.trim();
-    let persona = reset2 ? "" : personaFormValue();
+    const name50 = reset ? "\u5E76\u80A9" : $("#companionName").value.trim();
+    let persona = reset ? "" : personaFormValue();
     if (persona === PERSONA_PROMPT.join("\n").trim()) persona = "";
     if ([...name50].length > 32 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name50)) {
       showToast(t("\u540D\u5B57\u987B\u4E3A\u5355\u884C\u4E14\u4E0D\u8D85\u8FC732\u5B57"));
@@ -31533,7 +31538,7 @@ ${d.content || ""}` };
       showToast(t("\u6027\u683C\u8BBE\u7F6E\u603B\u8BA1\u4E0D\u8D85\u8FC76000\u5B57"));
       return;
     }
-    if (reset2) {
+    if (reset) {
       $("#companionName").value = "\u5E76\u80A9";
       fillPersonaForm(PERSONA_PROMPT.join("\n"));
     }
@@ -31544,7 +31549,7 @@ ${d.content || ""}` };
     try {
       await saveIdentity(name50, persona);
       $("#personaStatus").textContent = location.protocol === "file:" ? t("\u4EC5\u672C\u5730\u4FDD\u5B58") : t("\u5DF2\u540C\u6B65");
-      showToast(reset2 ? t("\u5DF2\u6062\u590D\u9ED8\u8BA4\u8BED\u6C14\uFF0C\u540D\u5B57\u91CD\u7F6E\u4E3A\u5E76\u80A9") : t("\u966A\u4F34\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548"));
+      showToast(reset ? t("\u5DF2\u6062\u590D\u9ED8\u8BA4\u8BED\u6C14\uFF0C\u540D\u5B57\u91CD\u7F6E\u4E3A\u5E76\u80A9") : t("\u966A\u4F34\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548"));
     } catch (e) {
       $("#personaStatus").textContent = t("\u4FDD\u5B58\u5931\u8D25");
       showToast(e.message);
@@ -31788,16 +31793,16 @@ ${d.content || ""}` };
       }
     });
     $("#cfgCheckEnvironment").addEventListener("click", async () => {
-      const button3 = $("#cfgCheckEnvironment"), status2 = $("#cfgEnvironmentStatus"), who = bridgeToken();
+      const button3 = $("#cfgCheckEnvironment"), status = $("#cfgEnvironmentStatus"), who = bridgeToken();
       button3.disabled = true;
-      status2.textContent = t("\u6B63\u5728\u68C0\u67E5\u5F53\u524D\u8BBE\u5907\u2026");
+      status.textContent = t("\u6B63\u5728\u68C0\u67E5\u5F53\u524D\u8BBE\u5907\u2026");
       try {
         const r = await apiFetch("/api/environment"), data = await r.json();
         if (who !== bridgeToken()) return;
         if (!r.ok) throw Error(data.error || "\u68C0\u67E5\u5931\u8D25");
-        status2.textContent = data.features.map((x) => x.name + "\uFF1A" + x.status).join("\n") + "\n" + t("\u68C0\u67E5\u57FA\u4E8E\u5DF2\u4FDD\u5B58\u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u53D1\u9001\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u3002");
+        status.textContent = data.features.map((x) => x.name + "\uFF1A" + x.status).join("\n") + "\n" + t("\u68C0\u67E5\u57FA\u4E8E\u5DF2\u4FDD\u5B58\u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u53D1\u9001\u6A21\u578B\u6216\u641C\u7D22\u8BF7\u6C42\u3002");
       } catch (e) {
-        if (who === bridgeToken()) status2.textContent = "\u68C0\u67E5\u672A\u5B8C\u6210\uFF1A" + e.message;
+        if (who === bridgeToken()) status.textContent = "\u68C0\u67E5\u672A\u5B8C\u6210\uFF1A" + e.message;
       } finally {
         button3.disabled = false;
       }
@@ -32001,8 +32006,8 @@ ${d.content || ""}` };
         const differ = envelope?.document && dbDocument ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument) : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
         const proposals = await fetchNoteProposals(note.note_uid);
         if (state.noteUid !== note.note_uid || state.pageId !== note.page_id) return { ok: false, status: 0, error: "workspace-changed" };
-        const pending8 = proposals.some((p) => p.page_id === state.pageId);
-        if (!fresh && !envelope?.proposalPreview && !pending8 && localHtml && dbHtml && differ) {
+        const pending7 = proposals.some((p) => p.page_id === state.pageId);
+        if (!fresh && !envelope?.proposalPreview && !pending7 && localHtml && dbHtml && differ) {
           dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + note.title + " \u672C\u5730=" + NOTE_NAME);
           state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
           state.workspaceConflict = true;
@@ -32286,22 +32291,22 @@ ${d.content || ""}` };
   var current4 = null;
   var serial2 = 0;
   var bound = false;
-  function prerequisite(status2, text2, { connect = false, retry: retry2 = false, pending: pending8 = false } = {}) {
+  function prerequisite(status, text2, { connect = false, retry: retry2 = false, pending: pending7 = false } = {}) {
     const box = $("#taskPrerequisite"), message = $("#taskPrerequisiteText");
     if (box) {
       box.hidden = false;
-      box.dataset.state = status2;
-      box.setAttribute("aria-busy", String(pending8));
+      box.dataset.state = status;
+      box.setAttribute("aria-busy", String(pending7));
     }
     if (message) message.textContent = text2;
     const connectButton = $("#taskConnectModel"), retryButton = $("#taskRetryModels");
     if (connectButton) {
       connectButton.hidden = !connect;
-      connectButton.disabled = pending8;
+      connectButton.disabled = pending7;
     }
     if (retryButton) {
       retryButton.hidden = !retry2;
-      retryButton.disabled = pending8;
+      retryButton.disabled = pending7;
     }
   }
   function permissionSummary() {
@@ -32329,7 +32334,7 @@ ${d.content || ""}` };
     current4 = null;
     serial2++;
   }
-  async function openTaskForm({ edit = null, parent = null, scheduled = null, materials: materials3, show, request: request9, refresh: refresh4 }) {
+  async function openTaskForm({ edit = null, parent = null, scheduled = null, materials: materials3, show, request: request9, refresh: refresh3 }) {
     if (!bridgeAvailable()) throw new Error("\u540E\u53F0\u4EFB\u52A1\u9700\u8981\u8FD0\u884C\u4E2D\u7684\u6865\u63A5\u670D\u52A1\u3002");
     if (!state.booted || state.switchingWorkspace) throw new Error("\u8BF7\u7B49\u7B14\u8BB0\u52A0\u8F7D\u5B8C\u6210\u3002");
     const n = ++serial2, scope2 = workspaceScope.capture({ document: false }), who = identity4();
@@ -32340,7 +32345,7 @@ ${d.content || ""}` };
     await refreshReferences();
     if (!valid()) return;
     show();
-    const ctx = current4 = { scope: scope2, who, edit, parent, request: request9, refresh: refresh4, valid, ready: false, loading: false, saving: false, retry: null };
+    const ctx = current4 = { scope: scope2, who, edit, parent, request: request9, refresh: refresh3, valid, ready: false, loading: false, saving: false, retry: null };
     const f = $("#taskForm");
     f.reset();
     $("#taskFormTitle").textContent = edit ? "\u7F16\u8F91\u4EFB\u52A1" : parent ? "\u7EE7\u7EED\u7814\u7A76" : "\u9884\u5148\u5B89\u6392\u7684\u4EFB\u52A1";
@@ -32543,7 +32548,7 @@ ${d.content || ""}` };
         showToast(t("\u8BF7\u5148\u7B49\u5F85\u6A21\u578B\u5C31\u7EEA\u3002"));
         return;
       }
-      const { edit, parent, scope: scope2, request: request9, refresh: refresh4 } = ctx, data = new FormData(e.target), when = data.get("when"), repeat = ["daily", "weekly"].includes(when);
+      const { edit, parent, scope: scope2, request: request9, refresh: refresh3 } = ctx, data = new FormData(e.target), when = data.get("when"), repeat = ["daily", "weekly"].includes(when);
       const payload = {
         title: data.get("title"),
         instruction: data.get("instruction"),
@@ -32579,7 +32584,7 @@ ${d.content || ""}` };
         await request9(edit ? "/edit" : "", payload);
         if (ctx.valid()) {
           done();
-          await refresh4();
+          await refresh3();
           showToast(when === "draft" ? "\u4EFB\u52A1\u5DF2\u4FDD\u5B58" : "\u4EFB\u52A1\u5DF2\u5B89\u6392\uFF0C\u6210\u679C\u4F1A\u7559\u5728\u8D44\u6599\u533A\u3002");
         }
       } catch (err) {
@@ -32918,7 +32923,7 @@ ${d.content || ""}` };
     const box = $("#tasksList");
     box.replaceChildren();
     for (const t2 of tasks.filter((t3) => !t3.archived)) {
-      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy4 = histories.some((r) => pending6(r.status));
+      const histories = runs.filter((r) => r.task_id === t2.id), last = histories[0], busy3 = histories.some((r) => pending6(r.status));
       const row = el("details", "task-item");
       row.dataset.taskId = t2.id;
       const taskSummary = el("summary");
@@ -32936,7 +32941,7 @@ ${d.content || ""}` };
       row.append(el("p", "materials-help", (t2.created_by === "agent" ? t("\u966A\u4F34\u8005\u5B89\u6392") + " \xB7 " : "") + (t2.execution_mode === "wake" ? t("\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005") : t("\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005")) + (t2.notify ? " \xB7 " + t("\u5B8C\u6210\u540E\u5524\u9192") : "")));
       if (t2.paused && t2.pause_reason) row.append(el("p", "task-error", t2.pause_reason));
       const actions = el("div", "task-actions");
-      if (busy4) {
+      if (busy3) {
         const active = histories.find((r) => pending6(r.status));
         actions.append(button2(active.status === "running" ? t("\u505C\u6B62") : t("\u53D6\u6D88\u5B89\u6392"), async () => {
           await request7("/cancel", { id: active.id });
@@ -32963,7 +32968,7 @@ ${d.content || ""}` };
         await refresh();
       }));
       actions.append(button2(t("\u7F16\u8F91"), () => newTask({ edit: t2 })));
-      if (!busy4) actions.append(button2(t("\u5F52\u6863"), async () => {
+      if (!busy3) actions.append(button2(t("\u5F52\u6863"), async () => {
         await request7("/archive", { id: t2.id });
         await refresh();
       }));
@@ -33142,8 +33147,8 @@ ${d.content || ""}` };
       }
       return;
     }
-    const status2 = el("p", "materials-help", t("\u5DF2\u5F00\u542F") + " \xB7 " + (cfg2.interval_hours >= 24 ? t("\u6BCF\u5929\u4E00\u6B21") : "\u6BCF " + cfg2.interval_hours + " \u5C0F\u65F6") + " \xB7 \u4ECA\u65E5\u5FAA\u73AF " + cfg2.cycles_today + "/3" + (cfg2.last_cycle_at ? " \xB7 \u4E0A\u6B21\u5FAA\u73AF " + date(cfg2.last_cycle_at) : " \xB7 " + t("\u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF")) + (cfg2.web ? " \xB7 " + t("\u7ED3\u5408\u7F51\u9875\u8D44\u6599") : " \xB7 " + t("\u4E0D\u641C\u7F51\u9875")));
-    body2.append(status2);
+    const status = el("p", "materials-help", t("\u5DF2\u5F00\u542F") + " \xB7 " + (cfg2.interval_hours >= 24 ? t("\u6BCF\u5929\u4E00\u6B21") : "\u6BCF " + cfg2.interval_hours + " \u5C0F\u65F6") + " \xB7 \u4ECA\u65E5\u5FAA\u73AF " + cfg2.cycles_today + "/3" + (cfg2.last_cycle_at ? " \xB7 \u4E0A\u6B21\u5FAA\u73AF " + date(cfg2.last_cycle_at) : " \xB7 " + t("\u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF")) + (cfg2.web ? " \xB7 " + t("\u7ED3\u5408\u7F51\u9875\u8D44\u6599") : " \xB7 " + t("\u4E0D\u641C\u7F51\u9875")));
+    body2.append(status);
     body2.append(el("p", "materials-help", cfg2.running ? t("\u6B63\u5728\u53D1\u9175\u2026") : !cfg2.connected ? t("\u7B49\u5F85\u914D\u7F6E\u804A\u5929\u6A21\u578B\u540E\u7EE7\u7EED\u3002") : "\u4E0B\u6B21\u6700\u65E9\u8FD0\u884C\uFF1A" + date(cfg2.next_cycle_at) + "\u3002\u9700\u4FDD\u6301\u5E94\u7528\u8FD0\u884C\uFF0C\u4E14\u672C\u7BC7\u81F3\u5C11\u534A\u5C0F\u65F6\u65E0\u6D3B\u52A8\uFF1B\u7EE7\u7EED\u4F7F\u7528\u672C\u7BC7\u4F1A\u63A8\u8FDF\u8FD0\u884C\u3002"));
     if (history2[0]?.outcome === "no_new_evidence") body2.append(el("p", "materials-help", t("\u672C\u7BC7\u5DF2\u626B\u63CF\u8FC7\u5F53\u524D\u8BC1\u636E\uFF0C\u65B0\u589E\u6D88\u606F\u3001\u6B63\u6587\u3001\u7EA6\u5B9A\u6216\u8BB0\u5FC6\u540E\u624D\u4F1A\u518D\u6B21\u8BF7\u6C42\u6A21\u578B\u3002")));
     const actions = el("div", "task-actions");
@@ -33368,12 +33373,12 @@ ${d.content || ""}` };
     ta.placeholder = t("\u968F\u624B\u4E22\u4E00\u53E5\u8BDD\u3001\u4E00\u4E2A\u5FF5\u5934\u3002\u7A0D\u540E\u5728\u8FD9\u91CC\u6574\u7406\u3002");
     const btn = el("button", "inbox-send", t("\u6536\u8FDB\u6536\u4EF6\u7BB1"));
     btn.type = "button";
-    const status2 = el("p", "materials-status", "");
+    const status = el("p", "materials-status", "");
     const list2 = el("div", "inbox-list");
     const capture3 = async () => {
       const text2 = ta.value.trim();
       if (!text2) {
-        status2.textContent = t("\u5148\u5199\u70B9\u4EC0\u4E48\u3002");
+        status.textContent = t("\u5148\u5199\u70B9\u4EC0\u4E48\u3002");
         return;
       }
       btn.disabled = true;
@@ -33384,10 +33389,10 @@ ${d.content || ""}` };
           throw Error(d.error || "HTTP " + r.status);
         }
         ta.value = "";
-        status2.textContent = "";
+        status.textContent = "";
         await refreshInbox(list2);
       } catch (e) {
-        status2.textContent = e.message;
+        status.textContent = e.message;
       } finally {
         btn.disabled = false;
       }
@@ -33399,7 +33404,7 @@ ${d.content || ""}` };
         capture3();
       }
     });
-    body2.append(ta, btn, status2, list2);
+    body2.append(ta, btn, status, list2);
     await refreshInbox(list2);
   }
   async function refreshInbox(list2) {
@@ -33670,7 +33675,7 @@ ${d.content || ""}` };
   }
   function bindProtection() {
     document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker" data-i18n="\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C">\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C</p><h2 id="backupTitle" data-i18n="\u6570\u636E\u4E0E\u5907\u4EFD">\u6570\u636E\u4E0E\u5907\u4EFD</h2></div><button id="backupClose" aria-label="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD" data-i18n-aria="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD">\xD7</button></header>
-    <button id="backupAdminBack" data-i18n="\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3">\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3</button><p class="learning-muted" data-i18n="\u4EC5\u7BA1\u7406\u5458\u53EF\u7528\uFF0C\u5305\u542B\u6240\u6709\u7528\u6237\u7684\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002">\u4EC5\u7BA1\u7406\u5458\u53EF\u7528\uFF0C\u5305\u542B\u6240\u6709\u7528\u6237\u7684\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002</p>
+    <p class="learning-muted" data-i18n="\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002">\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002</p>
     <div class="learning-actions"><button id="backupRun" data-i18n="\u7ACB\u5373\u5907\u4EFD">\u7ACB\u5373\u5907\u4EFD</button><button id="backupToggle" aria-pressed="false" data-i18n="\u8BFB\u53D6\u4E2D\u2026">\u8BFB\u53D6\u4E2D\u2026</button></div>
     <p class="learning-muted" data-i18n="\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002">\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002</p>
     <div id="backupSummary" role="status" data-i18n="\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026">\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026</div>
@@ -33693,10 +33698,6 @@ ${d.content || ""}` };
     <details><summary data-i18n="\u5982\u4F55\u5B89\u5168\u6062\u590D">\u5982\u4F55\u5B89\u5168\u6062\u590D</summary><p class="learning-muted" data-i18n="\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002">\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002</p><p class="learning-muted"><span data-i18n="\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A">\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A</span><br><code>node scripts/backup-data.js verify "\u5FEB\u7167\u76EE\u5F55"</code><br><code>node scripts/backup-data.js prepare "\u5FEB\u7167\u76EE\u5F55" "\u5168\u65B0\u7684\u6062\u590D\u76EE\u5F55"</code></p><p class="learning-muted"><span data-i18n="\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002">\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002</span>\u5B8C\u6574\u64CD\u4F5C\u548C\u9650\u5236\u89C1\u9879\u76EE\u6587\u6863 <code>docs/data-protection.md</code>\u3002</p></details></dialog>`);
     dialog = $("#backupDialog");
     document.addEventListener("alongside:locale", refresh2);
-    $("#backupAdminBack").onclick = () => {
-      dialog.close();
-      window.dispatchEvent(new Event("alongside:admin-back"));
-    };
     $("#backupClose").onclick = () => dialog.close();
     dialog.addEventListener("close", () => clearInterval(timer));
     $("#backupRun").onclick = async () => {
@@ -33788,8 +33789,7 @@ ${d.content || ""}` };
       if ($("#adminSettings").hidden) return;
       try {
         const d = await call(), attention = !!(d.error || d.nasError || d.stateError);
-        $("#adminSettings").title = attention ? t("\u7BA1\u7406\u5458\u5165\u53E3 \xB7 \u5907\u4EFD\u9700\u8981\u68C0\u67E5\uFF0C\u5199\u4F5C\u4E0D\u53D7\u5F71\u54CD") : t("\u6210\u5458\u4EE4\u724C \xB7 \u6570\u636E\u4E0E\u5907\u4EFD");
-        $("#adminOpenBackups").title = attention ? t("\u5907\u4EFD\u9700\u8981\u68C0\u67E5") : d.enabled ? t("\u81EA\u52A8\u5907\u4EFD\u5DF2\u5F00\u542F") : t("\u81EA\u52A8\u5907\u4EFD\u5C1A\u672A\u5F00\u542F");
+        $("#adminSettings").title = attention ? t("\u5907\u4EFD\u9700\u8981\u68C0\u67E5") : d.enabled ? t("\u81EA\u52A8\u5907\u4EFD\u5DF2\u5F00\u542F") : t("\u81EA\u52A8\u5907\u4EFD\u5C1A\u672A\u5F00\u542F");
       } catch {
       }
     });
@@ -34037,214 +34037,13 @@ ${d.content || ""}` };
   }
 
   // src/host/admin.js
-  init_bridge();
-  init_i18n();
   init_dom();
-  var dialog2;
-  var epoch = 0;
-  var members = [];
-  var pending7 = null;
-  var busy3 = false;
-  async function call2(path = "", body2) {
-    let r;
-    try {
-      r = await apiFetch("/api/users" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
-    } catch {
-      throw Error("\u65E0\u6CD5\u8FDE\u63A5\u6865\u63A5\u670D\u52A1\uFF0C\u5982\u64CD\u4F5C\u7ED3\u679C\u4E0D\u786E\u5B9A\uFF0C\u8BF7\u5237\u65B0\u5217\u8868\u6838\u5BF9\u3002");
-    }
-    const d = await r.json().catch(() => null);
-    if (!r.ok || !d) throw Error(d && d.error || `\u64CD\u4F5C\u672A\u786E\u8BA4\uFF08HTTP ${r.status}\uFF09\uFF0C\u8BF7\u5237\u65B0\u5217\u8868\u6838\u5BF9\u540E\u91CD\u8BD5`);
-    return d;
-  }
-  function clearSecret() {
-    $("#memberSecret").hidden = true;
-    $("#memberToken").value = "";
-    $("#memberToken").type = "password";
-    $("#memberShow").textContent = t("\u663E\u793A");
-  }
-  function reset() {
-    epoch++;
-    members = [];
-    pending7 = null;
-    busy3 = false;
-    clearSecret();
-    $("#memberConfirm").hidden = true;
-    $("#memberList").replaceChildren();
-    $("#memberStatus").textContent = "";
-    $("#memberName").value = "";
-    lock(false);
-  }
-  function lock(value) {
-    busy3 = value;
-    for (const b of dialog2.querySelectorAll("#adminMembers button, #adminMembers input")) b.disabled = value;
-    $("#adminBack").disabled = value;
-    $("#adminClose").disabled = value;
-  }
-  function status(text2) {
-    $("#memberStatus").textContent = text2;
-  }
-  function secret(name50, token2) {
-    clearSecret();
-    $("#memberSecretName").textContent = name50 + " \u7684\u8BBF\u95EE\u4EE4\u724C";
-    $("#memberToken").value = token2;
-    $("#memberSecret").hidden = false;
-  }
-  function render() {
-    $("#memberList").innerHTML = members.map((m) => `<li><div><strong>${esc(m.name)}</strong><span class="member-state">${m.disabled ? t("\u5DF2\u505C\u7528") : t("\u53EF\u4F7F\u7528")}</span><small>${esc(m.created_at)}</small></div><div class="learning-actions">${m.disabled ? `<button data-action="enable">${t("\u91CD\u65B0\u542F\u7528")}</button>` : `<button data-action="reveal">${t("\u67E5\u770B / \u590D\u5236\u4EE4\u724C")}</button><button data-action="rotate">${t("\u91CD\u7F6E\u4EE4\u724C")}</button><button data-action="disable">${t("\u505C\u7528")}</button>`}</div></li>`).join("");
-    [...$("#memberList").children].forEach((li, i) => li.querySelectorAll("button").forEach((b) => b.onclick = () => choose(members[i], b.dataset.action)));
-    if (!members.length) $("#memberList").textContent = t("\u8FD8\u6CA1\u6709\u6210\u5458\u3002\u521B\u5EFA\u540E\uFF0C\u5C06\u4EE4\u724C\u79C1\u4E0B\u4EA4\u7ED9\u5BF9\u65B9\u5373\u53EF\u3002");
-  }
-  async function refresh3() {
-    const ticket = ++epoch;
-    clearSecret();
-    pending7 = null;
-    $("#memberConfirm").hidden = true;
-    lock(true);
-    status(t("\u6B63\u5728\u8BFB\u53D6\u6210\u5458\u2026"));
-    try {
-      const d = await call2();
-      if (ticket !== epoch) return;
-      members = d.users;
-      render();
-      status("");
-    } catch (e) {
-      if (ticket === epoch) {
-        members = [];
-        $("#memberList").replaceChildren();
-        status(e.message);
-      }
-    } finally {
-      if (ticket === epoch) lock(false);
-    }
-  }
-  async function perform(work, done) {
-    if (busy3) return;
-    const ticket = epoch;
-    lock(true);
-    clearSecret();
-    status(t("\u5904\u7406\u4E2D\u2026"));
-    try {
-      const d = await work();
-      if (ticket !== epoch) return;
-      await done(d, ticket);
-    } catch (e) {
-      if (ticket === epoch) status(e.message);
-    } finally {
-      if (ticket === epoch) lock(false);
-    }
-  }
-  function choose(m, action2) {
-    if (busy3) return;
-    clearSecret();
-    pending7 = null;
-    $("#memberConfirm").hidden = true;
-    if (action2 === "reveal") return perform(() => call2("/token", { member_id: m.member_id, version: m.version }), (d) => {
-      secret(m.name, d.token);
-      status(t("\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u4EE4\u724C\uFF0C\u4E0D\u8981\u53D1\u9001\u5230\u516C\u5F00\u5BF9\u8BDD\u6216\u622A\u56FE\u4E2D\u3002"));
-    });
-    pending7 = { member: m, action: action2 };
-    $("#memberConfirmText").textContent = action2 === "disable" ? `\u505C\u7528 ${m.name}\uFF1F\u6B64\u4EE4\u724C\u5C06\u65E0\u6CD5\u53D1\u8D77\u65B0\u8BF7\u6C42\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4F1A\u4FDD\u7559\u3002\u5DF2\u5F00\u59CB\u7684\u8BF7\u6C42\u548C\u9884\u5148\u5B89\u6392\u7684\u4EFB\u52A1\u4E0D\u4F1A\u56E0\u6B64\u53D6\u6D88\u3002` : action2 === "enable" ? `\u91CD\u65B0\u542F\u7528 ${m.name}\uFF1F\u5C06\u53D1\u653E\u65B0\u4EE4\u724C\uFF0C\u4E4B\u524D\u7684\u4EE4\u724C\u4ECD\u7136\u5931\u6548\uFF0C\u539F\u6709\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4FDD\u7559\u3002` : `\u91CD\u7F6E ${m.name} \u7684\u4EE4\u724C\uFF1F\u65E7\u4EE4\u724C\u5C06\u7ACB\u5373\u65E0\u6CD5\u53D1\u8D77\u65B0\u8BF7\u6C42\uFF0C\u9700\u8981\u628A\u65B0\u4EE4\u724C\u4EA4\u7ED9\u6210\u5458\u3002\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u4E0D\u53D8\uFF0C\u5DF2\u5F00\u59CB\u7684\u8BF7\u6C42\u548C\u5B89\u6392\u7684\u4EFB\u52A1\u4E0D\u53D7\u5F71\u54CD\u3002`;
-    $("#memberConfirm").hidden = false;
-    $("#memberCancel").focus();
-  }
   function openAdmin() {
-    $("#settings").classList.remove("open");
-    reset();
-    $("#adminHome").hidden = false;
-    $("#adminMembers").hidden = true;
-    $("#adminBack").hidden = true;
-    $("#adminTitle").textContent = t("\u7BA1\u7406\u5458\u5165\u53E3");
-    if (!dialog2.open) dialog2.showModal();
+    openBackups();
   }
   function bindAdmin() {
-    document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog admin-dialog" id="adminDialog" aria-labelledby="adminTitle"><header><div><p class="learning-kicker" data-i18n="\u4EC5\u4E3B\u4EE4\u724C\u53EF\u7528">\u4EC5\u4E3B\u4EE4\u724C\u53EF\u7528</p><h2 id="adminTitle">\u7BA1\u7406\u5458\u5165\u53E3</h2></div><button id="adminClose" aria-label="\u5173\u95ED\u7BA1\u7406\u5458\u5165\u53E3" data-i18n-aria="\u5173\u95ED\u7BA1\u7406\u5458\u5165\u53E3">\xD7</button></header>
-    <button id="adminBack" hidden data-i18n="\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3">\u2190 \u8FD4\u56DE\u7BA1\u7406\u5458\u5165\u53E3</button>
-    <section id="adminHome"><p class="learning-muted" data-i18n="\u4F7F\u7528\u670D\u52A1\u4E3B\u8BBF\u95EE\u4EE4\u724C\u767B\u5F55\u7684\u7528\u6237\u662F\u7BA1\u7406\u5458\u3002Google \u6388\u6743\u7528\u4E8E\u8C03\u7528\u6A21\u578B\uFF0C\u4E0D\u51B3\u5B9A\u7BA1\u7406\u5458\u6743\u9650\u3002">\u4F7F\u7528\u670D\u52A1\u4E3B\u8BBF\u95EE\u4EE4\u724C\u767B\u5F55\u7684\u7528\u6237\u662F\u7BA1\u7406\u5458\u3002Google \u6388\u6743\u7528\u4E8E\u8C03\u7528\u6A21\u578B\uFF0C\u4E0D\u51B3\u5B9A\u7BA1\u7406\u5458\u6743\u9650\u3002</p><div class="admin-items"><button id="adminOpenMembers"><i class="ph ph-users" aria-hidden="true"></i><span><strong data-i18n="\u521B\u5EFA\u548C\u7BA1\u7406\u6210\u5458\u4EE4\u724C">\u521B\u5EFA\u548C\u7BA1\u7406\u6210\u5458\u4EE4\u724C</strong><small data-i18n="\u72EC\u7ACB\u8BBF\u95EE \xB7 \u91CD\u7F6E\u4E0E\u505C\u7528 \xB7 \u4FDD\u7559\u6210\u5458\u6570\u636E">\u72EC\u7ACB\u8BBF\u95EE \xB7 \u91CD\u7F6E\u4E0E\u505C\u7528 \xB7 \u4FDD\u7559\u6210\u5458\u6570\u636E</small></span><span aria-hidden="true">\u2192</span></button><button id="adminOpenBackups"><i class="ph ph-shield-check" aria-hidden="true"></i><span><strong data-i18n="\u6570\u636E\u4E0E\u5907\u4EFD">\u6570\u636E\u4E0E\u5907\u4EFD</strong><small data-i18n="\u672C\u673A\u4E0E NAS \u526F\u672C \xB7 \u5907\u4EFD\u72B6\u6001 \xB7 \u5B89\u5168\u6062\u590D">\u672C\u673A\u4E0E NAS \u526F\u672C \xB7 \u5907\u4EFD\u72B6\u6001 \xB7 \u5B89\u5168\u6062\u590D</small></span><span aria-hidden="true">\u2192</span></button></div></section>
-    <section id="adminMembers" hidden><p class="learning-muted" data-i18n="\u6210\u5458\u53EA\u6709\u666E\u901A\u7528\u6237\u6743\u9650\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u6309\u6210\u5458\u9694\u79BB\u3002\u4EE4\u724C\u76F8\u5F53\u4E8E\u8BBF\u95EE\u5BC6\u7801\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\uFF1B\u4E0D\u8981\u628A\u4E3B\u4EE4\u724C\u53D1\u7ED9\u6210\u5458\u3002">\u6210\u5458\u53EA\u6709\u666E\u901A\u7528\u6237\u6743\u9650\uFF0C\u7B14\u8BB0\u4E0E\u5BF9\u8BDD\u6309\u6210\u5458\u9694\u79BB\u3002\u4EE4\u724C\u76F8\u5F53\u4E8E\u8BBF\u95EE\u5BC6\u7801\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\uFF1B\u4E0D\u8981\u628A\u4E3B\u4EE4\u724C\u53D1\u7ED9\u6210\u5458\u3002</p>
-    <form id="memberCreate" class="member-create"><label for="memberName" data-i18n="\u6210\u5458\u540D">\u6210\u5458\u540D</label><div class="learning-actions"><input id="memberName" required pattern="[a-zA-Z0-9_-]{1,32}" maxlength="32" autocomplete="off" placeholder="\u4F8B\u5982 reader_01" aria-describedby="memberNameHint"><button type="submit" data-i18n="\u521B\u5EFA\u6210\u5458\u4EE4\u724C">\u521B\u5EFA\u6210\u5458\u4EE4\u724C</button></div><small id="memberNameHint" data-i18n="1\u201332 \u4F4D\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u4E0B\u5212\u7EBF\u6216\u77ED\u6A2A\u7EBF\uFF1B\u521B\u5EFA\u540E\u4E0D\u53EF\u6539\u540D\u3002">1\u201332 \u4F4D\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u4E0B\u5212\u7EBF\u6216\u77ED\u6A2A\u7EBF\uFF1B\u521B\u5EFA\u540E\u4E0D\u53EF\u6539\u540D\u3002</small></form>
-    <div class="member-list-heading"><h3 data-i18n="\u6210\u5458">\u6210\u5458</h3><button id="memberRefresh" data-i18n="\u5237\u65B0\u5217\u8868">\u5237\u65B0\u5217\u8868</button></div><p id="memberStatus" role="status" aria-live="polite"></p><ul id="memberList" class="member-list"></ul>
-    <section id="memberConfirm" class="member-box" hidden aria-label="\u786E\u8BA4\u6210\u5458\u64CD\u4F5C" data-i18n-aria="\u786E\u8BA4\u6210\u5458\u64CD\u4F5C"><p id="memberConfirmText"></p><div class="learning-actions"><button id="memberCancel" data-i18n="\u53D6\u6D88">\u53D6\u6D88</button><button id="memberConfirmRun" data-i18n="\u786E\u8BA4\u64CD\u4F5C">\u786E\u8BA4\u64CD\u4F5C</button></div></section>
-    <section id="memberSecret" class="member-box" hidden><label id="memberSecretName" for="memberToken"></label><input id="memberToken" type="password" readonly autocomplete="off" spellcheck="false"><div class="learning-actions"><button id="memberShow">\u663E\u793A</button><button id="memberCopy" data-i18n="\u590D\u5236\u4EE4\u724C">\u590D\u5236\u4EE4\u724C</button><button id="memberSecretClose" data-i18n="\u6536\u8D77\u4EE4\u724C">\u6536\u8D77\u4EE4\u724C</button></div><p class="learning-muted" data-i18n="\u5173\u95ED\u6216\u79BB\u5F00\u6B64\u9875\u9762\u540E\u4E0D\u518D\u663E\u793A\u3002\u9700\u8981\u65F6\u53EF\u91CD\u65B0\u67E5\u770B\u3002">\u5173\u95ED\u6216\u79BB\u5F00\u6B64\u9875\u9762\u540E\u4E0D\u518D\u663E\u793A\u3002\u9700\u8981\u65F6\u53EF\u91CD\u65B0\u67E5\u770B\u3002</p></section></section></dialog>`);
-    dialog2 = $("#adminDialog");
-    $("#adminSettings").onclick = openAdmin;
-    $("#adminClose").onclick = () => {
-      reset();
-      dialog2.close();
-    };
-    dialog2.addEventListener("close", () => {
-      if (!dialog2.open) reset();
-    });
-    dialog2.addEventListener("cancel", (e) => {
-      if (busy3) e.preventDefault();
-    });
-    document.addEventListener("alongside:locale", () => {
-      $("#adminTitle").textContent = $("#adminMembers").hidden ? t("\u7BA1\u7406\u5458\u5165\u53E3") : t("\u6210\u5458\u4EE4\u724C");
-      render();
-    });
-    $("#adminBack").onclick = openAdmin;
-    window.addEventListener("alongside:admin-back", openAdmin);
-    $("#adminOpenMembers").onclick = () => {
-      $("#adminHome").hidden = true;
-      $("#adminMembers").hidden = false;
-      $("#adminBack").hidden = false;
-      $("#adminTitle").textContent = t("\u6210\u5458\u4EE4\u724C");
-      refresh3();
-    };
-    $("#adminOpenBackups").onclick = () => {
-      dialog2.close();
-      openBackups();
-    };
-    $("#memberRefresh").onclick = refresh3;
-    $("#memberCreate").onsubmit = (e) => {
-      e.preventDefault();
-      const name50 = $("#memberName").value.trim();
-      perform(() => call2("", { name: name50 }), async (d, ticket) => {
-        $("#memberName").value = "";
-        secret(d.user, d.token);
-        status(t("\u5DF2\u521B\u5EFA\u3002\u8BF7\u628A\u4EE4\u724C\u79C1\u4E0B\u4EA4\u7ED9\u6210\u5458\uFF0C\u5728\u767B\u5F55\u9875\u9762\u8F93\u5165\u5373\u53EF\u3002"));
-        const list2 = await call2().catch(() => null);
-        if (ticket !== epoch || !list2) return;
-        members = list2.users;
-        render();
-      });
-    };
-    $("#memberCancel").onclick = () => {
-      pending7 = null;
-      $("#memberConfirm").hidden = true;
-    };
-    $("#memberConfirmRun").onclick = () => {
-      if (!pending7) return;
-      const { member, action: action2 } = pending7;
-      perform(() => call2("/manage", { member_id: member.member_id, version: member.version, action: action2 }), async (d, ticket) => {
-        pending7 = null;
-        $("#memberConfirm").hidden = true;
-        if (d.token) secret(member.name, d.token);
-        status(action2 === "disable" ? t("\u5DF2\u505C\u7528\uFF0C\u6210\u5458\u6570\u636E\u4FDD\u7559\u3002") : t("\u65B0\u4EE4\u724C\u5DF2\u751F\u6210\uFF0C\u8BF7\u4EA4\u7ED9\u6210\u5458\u3002"));
-        const list2 = await call2().catch(() => null);
-        if (ticket !== epoch || !list2) return;
-        members = list2.users;
-        render();
-      });
-    };
-    $("#memberShow").onclick = () => {
-      const input = $("#memberToken");
-      input.type = input.type === "password" ? "text" : "password";
-      $("#memberShow").textContent = input.type === "password" ? t("\u663E\u793A") : t("\u9690\u85CF");
-    };
-    $("#memberCopy").onclick = async () => {
-      const ticket = epoch;
-      try {
-        await navigator.clipboard.writeText($("#memberToken").value);
-        if (ticket === epoch) status(t("\u4EE4\u724C\u5DF2\u590D\u5236\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u3002"));
-      } catch {
-        if (ticket === epoch) {
-          status(t("\u65E0\u6CD5\u8BBF\u95EE\u526A\u8D34\u677F\uFF0C\u8BF7\u663E\u793A\u4EE4\u724C\u540E\u624B\u52A8\u590D\u5236\u3002"));
-          $("#memberToken").focus();
-          $("#memberToken").select();
-        }
-      }
-    };
-    $("#memberSecretClose").onclick = clearSecret;
+    const button3 = $("#adminSettings");
+    if (button3) button3.onclick = openAdmin;
   }
 
   // src/entry-host.js
@@ -34539,8 +34338,8 @@ ${d.content || ""}` };
       button3.className = "debate-history-open";
       const meta = document.createElement("span");
       meta.className = "debate-history-meta";
-      const status2 = row.status === "completed" ? "\u5DF2\u5B8C\u6210" : row.status === "interrupted" ? "\u5DF2\u4E2D\u65AD" : row.status === "failed" ? "\u5931\u8D25" : "\u8FDB\u884C\u4E2D";
-      meta.textContent = `${formatDebateTime(row.created_at)} \xB7 ${status2} \xB7 ${row.rounds}\u8F6E \xB7 ${row.turn_count}\u6761\u53D1\u8A00${row.applied_kind ? " \xB7 \u5DF2\u91C7\u7EB3" : ""}`;
+      const status = row.status === "completed" ? "\u5DF2\u5B8C\u6210" : row.status === "interrupted" ? "\u5DF2\u4E2D\u65AD" : row.status === "failed" ? "\u5931\u8D25" : "\u8FDB\u884C\u4E2D";
+      meta.textContent = `${formatDebateTime(row.created_at)} \xB7 ${status} \xB7 ${row.rounds}\u8F6E \xB7 ${row.turn_count}\u6761\u53D1\u8A00${row.applied_kind ? " \xB7 \u5DF2\u91C7\u7EB3" : ""}`;
       const text2 = document.createElement("span");
       text2.className = "debate-history-text";
       text2.textContent = row.selection_text || row.crux || "\uFF08\u672A\u8BB0\u5F55\u539F\u53E5\uFF09";
@@ -34672,9 +34471,9 @@ ${d.content || ""}` };
     }
     $("#debateVerdict").replaceChildren();
     if (debate.verdict) renderVerdict(debate.verdict);
-    const status2 = debate.status === "completed" ? "\u5DF2\u5B8C\u6210" : debate.status === "interrupted" ? "\u5DF2\u4E2D\u65AD" : debate.status === "failed" ? "\u5931\u8D25" : "\u8FDB\u884C\u4E2D";
+    const status = debate.status === "completed" ? "\u5DF2\u5B8C\u6210" : debate.status === "interrupted" ? "\u5DF2\u4E2D\u65AD" : debate.status === "failed" ? "\u5931\u8D25" : "\u8FDB\u884C\u4E2D";
     const applied = debate.applied_kind ? ` \xB7 \u5DF2\u91C7\u7EB3${debate.applied_kind === "sharp_revision" ? "\u950B\u5229\u7A3F" : "\u7A33\u5065\u7A3F"}` : "";
-    setStatus(`\u5386\u53F2\u8BB0\u5F55 \xB7 ${status2}${applied}\u3002\u8FD9\u662F\u57FA\u4E8E ${formatDebateTime(debate.created_at)} \u7684\u6B63\u6587\u7248\u672C\u3002`, "done");
+    setStatus(`\u5386\u53F2\u8BB0\u5F55 \xB7 ${status}${applied}\u3002\u8FD9\u662F\u57FA\u4E8E ${formatDebateTime(debate.created_at)} \u7684\u6B63\u6587\u7248\u672C\u3002`, "done");
     $("#debateMeta").textContent = `\u6A21\u578B ${debate.model || "\u5386\u53F2\u914D\u7F6E"} \xB7 ${debate.rounds || 1} \u8F6E`;
   }
   async function withProposalMutation2(fn) {

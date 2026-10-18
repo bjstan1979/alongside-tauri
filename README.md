@@ -10,7 +10,7 @@
 
 > **由多个 AI agent 并行开发维护。** 动工前先读完本文末尾的[「给并行 Agent 的开发规范」](#给并行-agent-的开发规范)并全程遵守——每一条都是真实事故换来的。
 
-它目前是自部署应用，不是云端托管服务。笔记可在未连接模型时编辑；AI、网络搜索与后台任务各有外部服务依赖。成员通过独立访问令牌使用各自的数据空间，不是多人实时共编同一篇笔记。
+它目前是单用户自部署应用，不是云端托管服务。笔记可在未连接模型时编辑；AI、网络搜索与后台任务各有外部服务依赖。旧版成员数据仍保留在库里，但 1.5.5 起成员令牌不再参与鉴权，不能再登录或管理。
 
 ## 能做什么
 
@@ -77,7 +77,7 @@ npm start
 
 打开 `http://localhost:8787/alongside-notes.html`。未配置 `ALONGSIDE_TOKEN` 且没有已有令牌文件时，服务生成主访问令牌并保存到项目的 `.alongside-token`（0600）；**首次生成时**会在终端完整展示一次供保存，此后启动只显示前 8 位——完整令牌始终在令牌文件里，不会反复出现在终端日志与截图中。页面提示时粘贴，浏览器会记住它。`ALONGSIDE_TOKEN` 优先于文件，环境变量中的令牌不会自动写回该文件。
 
-主令牌就是管理员凭据，不是模型 API Key，也不是 Google 登录。不要提交进 Git 或发给普通成员；需要多人使用时，从设置 → 管理员入口创建独立成员令牌，私下交给对方。
+主令牌就是唯一访问凭据，不是模型 API Key，也不是 Google 登录。不要提交进 Git 或公开。旧版成员入口已移除；如果需要找回旧成员数据，请直接用 sqlite3 按 `user='成员名'` 查询或导出。
 
 也可以打包成 **Windows 桌面应用**（Electron 窗口 + 内嵌桥接服务，数据落 `%APPDATA%\alongside`，令牌自动注入免粘贴）：`npm run desktop:package` 同时产出 **NSIS 安装包**（装进本机，升级覆盖安装、数据不动）与**便携版单文件 exe**（数据写 exe 旁的 `alongside-data\`，整个文件拷进 U 盘即带走全部笔记），支持从 WSL 一键迁移既有数据，详见 [Windows 桌面应用](docs/desktop-windows.md)。
 
@@ -184,30 +184,26 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 - **结构化存储**：编辑器文档与保存后的版本化 BlockNote JSON 是结构权威；Markdown／HTML 用于阅读、搜索、模型上下文和导出。旧笔记在正常保存时逐篇升级，旧修订仍可阅读。见 [持久化契约](docs/structured-persistence.md)。
 - **保存状态分开显示**：本地草稿已保存，不等于数据库已同步。界面分别显示同步中、成功、失败或冲突；失败可重试，版本冲突需要选择，不静默覆盖。
 - **对话连续性**：「重新阅读」只重读当前页，不清空历史或更换 session。聊天记录先进入本地待同步队列，失败明确提示并暂停后续模型请求；刷新、恢复连接或点击重试可补交，服务端去重。队列不是服务端备份的一部分，清理网站数据会丢失尚未同步的记录。见[对话连续性说明](docs/session-continuity.md)。
-- **本地数据**：浏览器 localStorage 保存访问令牌、草稿与待同步数据；模型参数和界面偏好按用户存入数据库，重新登录后恢复；桥接的 `alongside.db` 保存书架、笔记、页面、修订、对话、约定、书架角色名字与人格、长期记忆、共读资料、阅读记忆及回查存档、后台任务、执行记录、报告、成员凭据和引导状态。不同用户的数据按身份隔离；HTTPS／HTTP、不同主机名及端口的浏览器存储不互通。
+- **本地数据**：浏览器 localStorage 保存访问令牌、草稿与待同步数据；模型参数和界面偏好按用户存入数据库，重新登录后恢复；桥接的 `alongside.db` 保存书架、笔记、页面、修订、对话、约定、书架角色名字与人格、长期记忆、共读资料、阅读记忆及回查存档、后台任务、执行记录、报告和引导状态。当前单用户数据使用内部常量 `owner`；旧版成员数据仍在库中，但不再有登录入口。HTTPS／HTTP、不同主机名及端口的浏览器存储不互通。
 - **模型数据边界**：本地部署不代表 AI 离线运行。使用 AI 时，相关正文、引用、对话、约定／记忆和读取的资料会作为上下文发送给所选提供方；搜索词、待提取 URL 也会交给搜索服务。编辑和停顿不再触发后台观察请求；明确安排的后台任务仍会调用模型。
-- **凭据**：兼容接口 Key 与搜索 Key 在桥接数据库中 AES-256-GCM 加密，页面仅在内存中使用；主密钥在数据目录 `.alongside-secret`（0600，可用 `ALONGSIDE_SECRET` 覆盖），丢失后已保存的 Key 需重填。成员访问令牌只存 SHA-256 哈希（鉴权）与加密副本（owner 查看），不存明文；Google OAuth 凭据在桥接端 `.alongside-antigravity.json`，不把 Google access／refresh token 下发浏览器。访问令牌、凭据、数据库等运行数据不应提交 Git。
-- **图片与资料均受权限保护**：生成图片在 `images/`，`/images/` 校验登录身份和图片归属，不再是公开链接；浏览器通过仅限图片路径的 HttpOnly 凭据加载，不把主令牌写入图片 URL。成员停用或令牌轮换后旧图片凭据失效。旧图片只在历史记录能确定唯一归属时自动登记，归属不明的文件保持不可访问、不会删除。上传作为参考资料的图片仍通过资料 API 鉴权。
+- **凭据**：兼容接口 Key 与搜索 Key 在桥接数据库中 AES-256-GCM 加密，页面仅在内存中使用；主密钥在数据目录 `.alongside-secret`（0600，可用 `ALONGSIDE_SECRET` 覆盖），丢失后已保存的 Key 需重填。单用户只使用数据目录的主访问令牌；旧版成员令牌不再参与鉴权。Google OAuth 凭据在桥接端 `.alongside-antigravity.json`，不把 Google access／refresh token 下发浏览器。访问令牌、凭据、数据库等运行数据不应提交 Git。
+- **图片与资料均受权限保护**：生成图片在 `images/`，`/images/` 校验登录身份和图片归属，不再是公开链接；浏览器通过仅限图片路径的 HttpOnly 凭据加载，不把主令牌写入图片 URL。主令牌轮换后旧图片凭据失效。旧图片只在历史记录能确定唯一归属时自动登记，归属不明的文件保持不可访问、不会删除。上传作为参考资料的图片仍通过资料 API 鉴权。
 - **删除边界**：笔记、修订、约定、资料关联、任务及运行记录、上下文视图与绑定在同一事务中删除；运行中或仍在收尾的任务会阻止删除。仅回收没有其他关联、未分享且未被任务保留的临时资料；已引用资料、历史对话和阅读回查存档不随笔记静默抹除。
 - **展示安全**：聊天原始 HTML 不执行，链接使用协议白名单；Markdown 远程图片显示为可点击链接，不自动加载。静态服务只公开白名单资源，不公开源码、数据库、令牌或 `.git`。这些防护不等于对恶意模型输出或公网部署的绝对安全保证。
 
 备份应同时考虑代码、SQLite、`images/`、桥接／OAuth 配置和实际使用的服务配置。不要在 WAL 写入期间只复制单个 `alongside.db`：使用 SQLite 一致性备份，或停服务后制作完整目录快照，再验证数据库完整性与归档校验和。
 
-### 管理员入口与成员
+### 数据与备份
 
-设置 → **管理员入口**仅向持有主令牌的用户显示，分为「创建和管理成员令牌」与「数据与备份」。普通成员看不到入口，后端也拒绝其管理请求；Google 授权或人格名字不会改变权限。
-
-成员名使用 1–32 位字母、数字、下划线或短横线，不能使用 `owner`，不允许大小写重复，暂不支持改名。令牌默认遮挡，需主动查看或复制；重置、停用、重新启用都需确认，保留成员的笔记和对话。重置／重新启用生成新令牌，旧令牌无法发起新请求。关闭成员页会清空临时显示，但不会清理已复制的剪贴板。
-
-**停用令牌不是停止任务**：已接受的请求和安排的后台任务不会因此取消。需要停止任务时应先在相应成员的任务安排中处理。详见 [成员与管理员](docs/member-access.md)。
+设置 → **数据与备份** 是唯一的管理入口；不再有成员列表、成员令牌或管理员入口。旧版成员数据仍保留在数据库里，但无法登录；如需找回，可用 sqlite3 按 `user='成员名'` 查询或导出。
 
 ### 自动数据快照与完整备份
 
-管理员入口 → **数据与备份**可开启自动数据快照、立即备份、查看本机/NAS 分别的状态和恢复指引，并直接填写 NAS 备份目录、挂载点和网络来源（Linux 需已挂载的路径；Windows 需先把 NAS 映射为网络驱动器，如 `Z:\`；也可用服务端环境变量 `ALONGSIDE_BACKUP_NAS_DIR/MOUNT/SOURCE` 配置，环境变量优先于界面设置）。开启后每小时检查变化、每天同步已配置的 NAS，服务恢复后补检查一次。快照校验 SQLite 完整性和每个文件的 SHA-256，包含整库与 `images/`，但删除快照中的成员访问令牌，不收集 OAuth、TLS、浏览器草稿或模型设置。它不是代码/运行环境的完整 tarball，也未加密。默认未开启；部署配置、保留策略与隔离恢复命令见 [数据保护与恢复](docs/data-protection.md)。
+设置 → **数据与备份**可开启自动数据快照、立即备份、查看本机/NAS 分别的状态和恢复指引，并直接填写 NAS 备份目录、挂载点和网络来源（Linux 需已挂载的路径；Windows 需先把 NAS 映射为网络驱动器，如 `Z:\`；也可用服务端环境变量 `ALONGSIDE_BACKUP_NAS_DIR/MOUNT/SOURCE` 配置，环境变量优先于界面设置）。开启后每小时检查变化、每天同步已配置的 NAS，服务恢复后补检查一次。快照校验 SQLite 完整性和每个文件的 SHA-256，包含整库与 `images/`，但删除快照中的成员访问令牌，不收集 OAuth、TLS、浏览器草稿或模型设置。它不是代码/运行环境的完整 tarball，也未加密。默认未开启；部署配置、保留策略与隔离恢复命令见 [数据保护与恢复](docs/data-protection.md)。
 
 本机保留最近 24 份；NAS 保留最近 7 份及 4 个有快照周的代表副本。内容未变化时沿用已校验副本；NAS 需配置且正确挂载，其失败不等于本机备份失败。备份依赖服务运行，不能唤醒已关机或休眠的电脑。
 
-恢复需先用 `scripts/backup-data.js` 校验，再准备全新的隔离目录，不提供网页一键覆盖当前数据库。准备后的恢复副本暂停任务，成员令牌需按原成员名重新发放；核对并备份现状后才能停服务、替换数据。
+恢复需先用 `scripts/backup-data.js` 校验，再准备全新的隔离目录，不提供网页一键覆盖当前数据库。准备后的恢复副本暂停任务，旧成员数据保留但不再有登录入口；核对并备份现状后才能停服务、替换数据。
 
 项目 tarball **不包含浏览器未同步草稿和系统 Node／浏览器安装**。含凭据的完整包属于敏感备份，应限制访问，必要时加密；Git 推送和 Markdown 导出都不能替代完整数据备份。恢复时先在独立目录校验，避免直接覆盖运行中的项目。
 
@@ -241,7 +237,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `alongside-task-schedule.js` | 时区与周期安排校验、夏令时处理、下次执行时间计算 |
 | `alongside-context.js`、`alongside-context-store.js` | 共用上下文预算、阅读记忆、用户/笔记/会话隔离的回查存档 |
 | `alongside-protection.js`、`alongside-backup-data.js` | 管理员备份接口、引导状态、快照校验与隔离恢复 |
-| `src/host/admin.js`、`src/host/guide.js`、`src/host/protection.js` | 管理员与成员页、使用指南与练习、备份界面 |
+| `src/host/admin.js`、`src/host/guide.js`、`src/host/protection.js` | 单用户设置入口、使用指南与练习、备份界面 |
 | `scripts/backup-data.js`、`scripts/create-local-tls.js` | 数据快照／恢复 CLI 与自签名证书生成 |
 | `alongside-host.js/css`、`alongside-pm.js/css`、`alongside-md.js` | 提交到仓库的发布产物，不手工修改 |
 | `vendor/`、`bn-assets/` | 本地依赖与编辑器字体 |
@@ -277,7 +273,7 @@ npm run test:antigravity   # OAuth、模型与生图适配
 npm run test:host          # 发布产物、启动、保存刷新与离线降级
 npm run test:https         # 自签名 TLS、鉴权、浏览器保存与流式模型链路
 npm run test:protection    # 首次引导、独立练习、备份与隔离恢复
-npm run test:admin         # 成员迁移/权限/令牌管理、练习提前结束与保留笔记
+npm run test:admin         # 单用户旧成员令牌拒绝、成员接口移除、备份入口、练习提前结束与保留笔记
 npm run test:desktop       # 桌面数据目录分离、旧部署不回归、启动器握手
 npm run test:tool-auth     # 内置 CLI 与工具凭据库：加密、验证、脱敏与界面回归
 npm run test:word          # Word 导出：图表布局与编辑器预览同源（树形/放射）
@@ -296,7 +292,7 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 
 ## 文档入口
 
-- 上手与管理：[第一篇笔记／结束练习](docs/first-note.md)、[成员与管理员](docs/member-access.md)、[数据保护与恢复](docs/data-protection.md)、[HTTPS 部署](docs/https.md)。
+- 上手与管理：[第一篇笔记／结束练习](docs/first-note.md)、[单用户说明](docs/member-access.md)、[数据保护与恢复](docs/data-protection.md)、[HTTPS 部署](docs/https.md)。
 - 使用与功能：[语义检索与回访](docs/semantic-enhancements.md)、[Google OAuth](docs/antigravity.md)、[资料共读](docs/reference-reading.md)、[后台任务](docs/planned-tasks.md)、[阅读记忆](docs/reading-memory.md)、[来路](docs/history-browser.md)、[参与模式](docs/companion-modes.md)、[导图](docs/diagram-theme.md)。
 - 架构与维护：[宿主模块](docs/host-modules.md)、[结构化持久化](docs/structured-persistence.md)、[编辑架构](docs/workspace-edit-architecture.md)、[上下文完整性](docs/context-integrity.md)、[依赖升级](docs/upgrade-policy.md)。
 - 设计与历史：[产品叙事（取舍裁判）](docs/product-narrative.md)、[产品方向](docs/product-direction.md)、[设计决策](docs/design-decisions.md)、[修订账本设计](docs/note-lifecycle-design.md)。审计、迁移和验收记录在 [docs 索引](docs/README.md)，反映各自编写时的状态，不代替当前源码和测试。

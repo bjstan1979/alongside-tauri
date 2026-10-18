@@ -43,8 +43,8 @@ function rawRequest(port, {path, body='', total=5000}){
 
 test('body over limit gets 413 and the connection is torn down',async t=>{
   const {port}=await startBridge(t);
-  // /api/users 的 readBody 上限是 4096 字节，送 64KB 必然超限。
-  const res=await rawRequest(port,{path:'/api/users',body:JSON.stringify({name:'x'.repeat(64*1024)}),total:6000});
+  // /api/inbox/archive 的 readBody 上限是 4096 字节，送 64KB 必然超限。
+  const res=await rawRequest(port,{path:'/api/inbox/archive',body:JSON.stringify({name:'x'.repeat(64*1024)}),total:6000});
   const statusLine=res.text.split('\r\n')[0];
   assert.match(statusLine,/^HTTP\/1\.1 413 /,'超限必须回 413，实际 '+statusLine);
   assert.match(res.text,/请求体超过 4KB 上限/,'413 应说清具体上限（4KB 不得显示成 0MB）');
@@ -74,7 +74,7 @@ test('idle client that stops mid-body gets 408 within the idle window',async t=>
   // 声明 1MB，但只发 34 字节然后挂住：触发空闲超时（不是总时限）
   const res=await new Promise(resolve=>{
     const s=net.connect(port,'127.0.0.1',()=>{
-      s.write(`POST /api/users HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\n`);
+      s.write(`POST /api/logs HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\n`);
       s.write('{"name":"aaaa');
     });
     let buf='';
@@ -94,7 +94,7 @@ test('idle timeout measures gap between chunks, not total transfer time',async t
   const {port}=await startBridge(t,{ALONGSIDE_BODY_IDLE_MS:'1500',ALONGSIDE_BODY_DEADLINE_MS:'30000'});
   const res=await new Promise(resolve=>{
     const s=net.connect(port,'127.0.0.1',()=>{
-      s.write(`POST /api/users HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: 6\r\nConnection: close\r\n\r\n`);
+      s.write(`POST /api/logs HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: 6\r\nConnection: close\r\n\r\n`);
       let n=0;
       const t2=setInterval(()=>{ s.write('x'); if(++n>=5){clearInterval(t2); s.write('}');} },600);
     });
@@ -111,7 +111,7 @@ test('total deadline cuts off a client that never goes idle but overruns its win
   const {port}=await startBridge(t,{ALONGSIDE_BODY_IDLE_MS:'5000',ALONGSIDE_BODY_DEADLINE_MS:'1200'});
   const res=await new Promise(resolve=>{
     const s=net.connect(port,'127.0.0.1',()=>{
-      s.write(`POST /api/users HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\n`);
+      s.write(`POST /api/logs HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\n`);
       const t2=setInterval(()=>s.write(Buffer.alloc(64,0x63)),200);
       setTimeout(()=>{clearInterval(t2);s.destroy();},9000);
     });
@@ -140,11 +140,11 @@ test('multi-byte UTF-8 split across chunks still decodes correctly',async t=>{
   // readBody 收 Buffer、末尾一次性解码，就是为了这个。改了超时机制不能把它弄回逐块 toString。
   const {port}=await startBridge(t);
   const name='记忆笔记-🧠-café';
-  const payload=JSON.stringify({name});
+  const payload=JSON.stringify({tag:name});
   const buf=Buffer.from(payload,'utf8');
   const res=await new Promise(resolve=>{
     const s=net.connect(port,'127.0.0.1',()=>{
-      s.write(`POST /api/users HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: ${buf.length}\r\nConnection: close\r\n\r\n`);
+      s.write(`POST /api/logs HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: ${buf.length}\r\nConnection: close\r\n\r\n`);
       // 每次发 1 字节：强制把多字节字符劈开
       let i=0;
       const t2=setInterval(()=>{ if(i<buf.length) s.write(buf.slice(i,++i)); else {clearInterval(t2); s.end();} },1);

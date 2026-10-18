@@ -278,7 +278,7 @@ export const EN = {
   "主题已保存": "Theme saved",
   "仅主令牌可用": "Primary token only",
   "仅本地保存": "Saved locally only",
-  "仅管理员可用，包含所有用户的数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。": "Admin only: includes every user’s database, conversations, provenance, references, tasks and generated images. Unsynced browser drafts, model settings, access tokens, Google authorization and TLS keys are not included. Copies are unencrypted — protect the backup disk and NAS permissions.",
+  "包含数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。": "Includes the database, conversations, provenance, references, tasks and generated images. Unsynced browser drafts, model settings, access tokens, Google authorization and TLS keys are not included. Copies are unencrypted — protect the backup disk and NAS permissions.",
   "从第一句话，到自己的作品": "From the first sentence to your own work",
   "令牌已复制，请私下交付。": "Token copied; deliver it privately.",
   "任务": "Tasks",

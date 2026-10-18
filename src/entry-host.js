@@ -34,7 +34,6 @@ import './host/guide.css';
 import {bindGuide} from './host/guide.js';
 import {bindProtection} from './host/protection.js';
 import {bindAdmin} from './host/admin.js';
-import './host/admin.css';
 import './host/note-pages.css';
 import './host/riso.css';
 import './host/workspace-ui.css';

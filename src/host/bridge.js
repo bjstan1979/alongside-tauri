@@ -25,7 +25,14 @@ function apiFetch(path, { method = "GET", body, headers = {}, timeoutMs = 15000,
   const timeoutCtrl = new AbortController();
   const timer = setTimeout(() => timeoutCtrl.abort(new Error("timeout")), Math.max(timeoutMs, 1000));
   const timeoutSignal = timeoutCtrl.signal;
-  const requestSignal = signal ? (typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : signal) : timeoutSignal;
+  /* 没有 AbortSignal.any 的旧 WebView：旧回退只使用调用方 signal，响应头超时
+     会完全失效。把调用方中止转发进 timeoutCtrl，两个中止源同样全程有效。 */
+  let requestSignal = timeoutSignal;
+  if(signal){
+    if(typeof AbortSignal.any === 'function') requestSignal = AbortSignal.any([signal, timeoutSignal]);
+    else if(signal.aborted) timeoutCtrl.abort(signal.reason);
+    else signal.addEventListener('abort', () => timeoutCtrl.abort(signal.reason), { once: true });
+  }
   const h = { ...headers };
   if(body !== undefined && !h["Content-Type"]) h["Content-Type"] = "application/json";
   const tok = bridgeToken();

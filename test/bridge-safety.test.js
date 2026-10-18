@@ -44,19 +44,12 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
     assert.equal((await fetch(base+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'ping'})})).status,401,'MCP 同样拒绝');
   });
 
-  await t.test('images require owner access, browser cookie is image-only and revocable',async()=>{
-    const member=await api('users',{name:'alice'});assert.equal(member.status,200);const alice=member.data.token;
-    const memberRow=db.prepare("SELECT token,token_sealed,token_algo FROM users WHERE name='alice'").get();
-    assert.match(memberRow.token,/^[a-f0-9]{64}$/,'成员令牌只存 SHA-256');
-    assert.equal(memberRow.token_algo,'sha256');
-    assert.match(memberRow.token_sealed,/^enc:v1:/,'可查看令牌必须加密存储');
-    assert.notEqual(memberRow.token,alice,'数据库不得出现令牌明文');
-    assert.equal((await api('users/token',{member_id:member.data.member_id,version:1})).data.token,alice,'owner 仍可解密查看');
-    const uploaded=await api('upload_image',{dataUrl:'data:image/png;base64,'+PNG},alice);assert.equal(uploaded.status,200);
+  await t.test('images require the single owner token, browser cookie is image-only and revocable',async()=>{
+    const uploaded=await api('upload_image',{dataUrl:'data:image/png;base64,'+PNG});assert.equal(uploaded.status,200);
     const url=uploaded.data.url,cookie=uploaded.cookie.split(';')[0];
     assert.match(url,/\/img-[0-9a-f-]{36}\.png$/);assert.match(uploaded.cookie,/HttpOnly/);assert.match(uploaded.cookie,/Path=\/images\//);
-    assert.equal((await fetch(base+url)).status,401);
-    assert.equal((await fetch(base+url,{headers:{'X-Alongside-Token':token}})).status,404);
+    assert.equal((await fetch(base+url)).status,401,'无令牌不得读取图片');
+    assert.equal((await fetch(base+url,{headers:{'X-Alongside-Token':token}})).status,200);
     assert.equal((await fetch(base+url,{headers:{Cookie:cookie}})).status,200);
     assert.equal((await fetch(base+url,{method:'HEAD',headers:{Cookie:cookie}})).headers.get('cache-control'),'private, no-store');
     const ranged=await fetch(base+url,{headers:{Cookie:cookie,Range:'bytes=0-3'}});
@@ -69,10 +62,7 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
     assert.match(badRange.headers.get('content-range'),/^bytes \*\/\d+$/);
     assert.equal((await fetch(base+'/api/messages',{headers:{Cookie:cookie}})).status,401);
     assert.equal((await fetch(base+url,{headers:{Cookie:cookie+'tamper'}})).status,401);
-    db.prepare("UPDATE users SET disabled=1 WHERE name='alice'").run();
-    assert.equal((await fetch(base+url,{headers:{Cookie:cookie}})).status,401);
-    db.prepare("UPDATE users SET disabled=0,token='rotated' WHERE name='alice'").run();
-    assert.equal((await fetch(base+url,{headers:{Cookie:cookie}})).status,401);
+    assert.equal((await fetch(base+url,{headers:{'X-Alongside-Token':'wrong-token'}})).status,401);
   });
   await t.test('delete rejects running jobs, rolls back failure, keeps shared sources and other owners',async()=>{
     db.exec(`INSERT INTO notes(user,note_uid,session,title,content_md) VALUES('owner','delete-me','session-delete','100% literal_a','body');
@@ -104,8 +94,8 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
     await stop();fs.writeFileSync(path.join(tmp,'images','img-legacy.png'),Buffer.from(PNG,'base64'));
     db.exec("DELETE FROM image_migrations;INSERT INTO notes(user,note_uid,session,title,content_md) VALUES('owner','legacy','legacy','legacy','![](/images/img-legacy.png)');");
     await start();assert.equal((await fetch(base+'/images/img-legacy.png',{headers:{'X-Alongside-Token':token}})).status,200);
-    assert.equal((await fetch(base+'/images/img-legacy.png',{headers:{'X-Alongside-Token':'rotated'}})).status,404);
+    assert.equal((await fetch(base+'/images/img-legacy.png',{headers:{'X-Alongside-Token':'rotated'}})).status,401);
     db.exec("INSERT INTO notes(user,note_uid,session,title,content_md) VALUES('alice','steal','steal','steal','![](/images/img-legacy.png)');");
-    await stop();await start();assert.equal((await fetch(base+'/images/img-legacy.png',{headers:{'X-Alongside-Token':'rotated'}})).status,404);
+    await stop();await start();assert.equal((await fetch(base+'/images/img-legacy.png',{headers:{'X-Alongside-Token':'rotated'}})).status,401);
   });
 });

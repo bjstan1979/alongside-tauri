@@ -145,7 +145,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.getByRole('button',{name:'继续执行',exact:true}).click();await page.locator('.ask-confirm-dialog').getByRole('button',{name:'取消'}).click();assert.equal((await api('tasks/run?id='+interrupted.run_id)).data.status,'awaiting_confirmation');
     fs.writeFileSync(path.join(tmp,'resume-task'),'fixture only');await page.getByRole('button',{name:'继续执行',exact:true}).click();await page.locator('.ask-confirm-dialog').getByRole('button',{name:'确认'}).click();await until(async()=>(await api('tasks/run?id='+interrupted.run_id)).data.status==='completed');const resumed=(await api('tasks/run?id='+interrupted.run_id)).data;assert.equal(resumed.tool_count,1);assert.equal(resumed.round_count,3);
     assert.equal((await api('tasks?note_uid='+uid,undefined,'wrong')).status,401);assert.equal((await fetch(base+'/alongside-tasks.js')).status,404);assert.equal((await fetch(base+'/alongside-task-schedule.js')).status,404);
-    const bob=(await api('users',{name:'task-bob'})).data;assert.equal((await api('tasks/run?id='+run.id,undefined,bob.token)).status,404);
+    assert.equal((await api('tasks/run?id='+run.id,undefined,'not-a-valid-token')).status,401);
     assert.deepEqual(errors,[]);check('scheduled run survives restart, stop aborts stream, interrupted requests never auto-replay, private routes and tenant boundaries');
     await page.evaluate(()=>logExchange('user',{text:'同一会话的记忆锚点：我们关注理解而非效率',meta:{kind:'request'}}));
     const delegated=await page.evaluate(()=>executeToolCall({id:'delegate-check',function:{name:'task_manage',arguments:JSON.stringify({action:'create',options:{title:'AI委派验证',instruction:'按背景调查',due_at:null,web:false}})}}));

@@ -37,9 +37,9 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.equal(history.revisions[0].origin,'user');assert.equal(history.revisions[0].actor,'你');
     assert.equal((await api('/api/companion-memory/restore',null)).status,400);
     assert.equal((await api('/api/companion-memory/restore',[a.uid,1,1])).status,400);
-    const other=(await (await api('/api/users',{name:'memory_other'})).json()).token;
-    assert.equal((await api(url(a.uid),undefined,other)).status,404);
-    assert.equal((await api('/api/companion-memory',{note_uid:a.uid,content:'leak',expected_version:1},other)).status,404);
+    const other='not-a-valid-token';
+    assert.equal((await api(url(a.uid),undefined,other)).status,401);
+    assert.equal((await api('/api/companion-memory',{note_uid:a.uid,content:'leak',expected_version:1},other)).status,401);
     assert.equal((await get(url(b.uid))).content,'');
     check('per-notebook/user memory, mandatory CAS, legacy archive never auto-copied');
     const msg=async(session,text,role='user',meta={})=>(await (await api('/api/messages',{session,role,text,meta,turn_id:'t-'+session})).json()).id;
@@ -52,7 +52,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     let h=await get(hist(a.uid)+'&q=面试');
     assert.ok(h.messages.some(m=>m.id===source));assert.ok(!h.messages.some(m=>m.id===secret));
     assert.equal((await get(hist(a.uid)+'&id='+secret)).messages.length,0);
-    assert.equal((await api(hist(a.uid),undefined,other)).status,404);
+    assert.equal((await api(hist(a.uid),undefined,other)).status,401);
     h=await get(hist(a.uid));assert.equal(h.more,true);assert.equal(h.messages.length,20);
     const next=await get(hist(a.uid)+'&before='+h.next_cursor);assert.ok(next.messages.every(m=>m.id<h.next_cursor));
     let whole='',offset=0;
@@ -136,7 +136,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     const recalled=await page.evaluate(()=>TOOL_REGISTRY.recall_companion.run({q:'面试'}));
     assert.ok(recalled.messages.some(m=>m.id===source));
     check('real UI selected legacy import, rename/persona continuity, same memory and source across pages');
-    await page.locator('#historyBtn').click();await page.locator('#historyConversations').click();
+    await page.locator('.document-actions > summary').click();await page.locator('.document-actions-menu #historyBtn').click();await page.locator('#historyConversations').click();
     await page.locator('#companionHistoryQuery').fill('面试');await page.locator('#companionHistorySearch button').click();
     await page.waitForFunction(()=>document.querySelector('#companionHistoryRows').textContent.includes('先听我说'));
     assert.ok(!(await page.locator('#companionHistoryRows').innerText()).includes('秘密'));

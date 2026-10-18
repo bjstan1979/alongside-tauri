@@ -25,21 +25,21 @@ test('authorized cares: real bridge/SQLite isolation, CAS, privacy and validatio
   db=new DatabaseSync(path.join(tmp,'alongside.db'));
   const make=async(title,auth=token,shelf)=>{const r=await api('notes',{title,session:'input-'+title,content_md:'# '+title,...(shelf?{bookshelf_uid:shelf}:{})},auth);assert.equal(r.status,200);return r.data;};
   const a=await make('A'),b=await make('B'),same=await make('A topic',token,a.bookshelf_uid);
-  const other=(await api('users',{name:'care_other'})).data.token,c=await make('C',other);
   const read=(n,auth=token)=>api('companion-cares?note_uid='+n.note_uid,undefined,auth);
   const put=(n,version,extra={},auth=token)=>api('companion-cares',{note_uid:n.note_uid,action:'upsert',expected_version:version,confirmed:true,title:'关心面试',...extra},auth);
   const del=(n,version,uid,auth=token)=>api('companion-cares',{note_uid:n.note_uid,action:'delete',expected_version:version,care_uid:uid},auth);
   assert.equal((await read(a)).data.version,0);assert.deepEqual((await read(a)).data.cares,[]);
-  assert.equal((await read(a,other)).status,404);assert.equal((await put(a,0,{},other)).status,404);
+  const other='invalid-member-token';
+  assert.equal((await read(a,other)).status,401,'成员令牌已不再参与鉴权');assert.equal((await put(a,0,{},other)).status,401);
   await api('companion-memory',{note_uid:a.note_uid,content:'unchanged incumbent',expected_version:0});
   const memoryBefore=db.prepare('SELECT * FROM bookshelf_memories').all(),revisionsBefore=db.prepare('SELECT * FROM bookshelf_memory_revisions').all();
   for(const confirmed of [undefined,false,'true',1,null])assert.equal((await put(a,0,{confirmed})).status,400);
   const msg=async(n,auth=token,extra={})=>{const r=await api('messages',{session:n.session,role:'user',text:'面试',turn_id:'turn-'+n.session,...extra},auth);assert.equal(r.status,200);return r.data.id;};
-  const source=await msg(a),foreign=await msg(b),otherSource=await msg(c,other);
+  const source=await msg(a),foreign=await msg(b);
   const invalidSources=['tool','system','assistant'].map(role=>Number(db.prepare('INSERT INTO messages(user,session,role,text,tool_calls_json) VALUES(?,?,?,?,?)')
     .run('owner',a.session,role,role==='assistant'?'tool call':'hidden',role==='assistant'?'[]':null).lastInsertRowid));
   invalidSources.push(Number(db.prepare("INSERT INTO messages(user,session,role,text) VALUES(?,?,'user','')").run('owner',a.session).lastInsertRowid));
-  for(const id of [foreign,otherSource,999999,...invalidSources])assert.equal((await put(a,0,{source_message_id:id})).status,400);
+  for(const id of [foreign,999999,...invalidSources])assert.equal((await put(a,0,{source_message_id:id})).status,400);
   const historical='historical-a';
   db.prepare('INSERT INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)').run('owner',historical,a.bookshelf_uid);
   const history=Number(db.prepare("INSERT INTO messages(user,session,role,text,turn_id) VALUES(?,?,'user',?,?)").run('owner',historical,'archived interview','turn-'+historical).lastInsertRowid);
@@ -49,7 +49,7 @@ test('authorized cares: real bridge/SQLite isolation, CAS, privacy and validatio
   assert.deepEqual((await read(same)).data.cares,saved.data.cares);assert.deepEqual((await read(b)).data.cares,[]);
   assert.equal((await put(a,0,{care_uid:uid})).status,409);
   assert.equal((await put(b,0,{care_uid:uid,source_message_id:source})).status,400);
-  assert.equal((await del(b,0,uid)).status,404);assert.equal((await del(a,1,uid,other)).status,404);
+  assert.equal((await del(b,0,uid)).status,404);assert.equal((await del(a,1,uid,other)).status,401);
   // Shelf and topical exclusions both prohibit source attribution, including
   // an existing care whose source was excluded after initial confirmation.
   const exclude=db.prepare('INSERT INTO context_excluded_turns(user,note_uid,session,turn_id,created_at) VALUES(?,?,?,?,?)');
@@ -93,11 +93,9 @@ test('authorized cares: real bridge/SQLite isolation, CAS, privacy and validatio
   assert.deepEqual(db.prepare('SELECT * FROM bookshelf_cares').all(),before);
   // Move notes out first, then the actual shelf delete erases all private rows
   // and the metadata ledger, without touching another shelf/user.
-  const keep=await put(c,0,{},other);assert.equal(keep.status,200);
   for(const n of [a,same])assert.equal((await api('bookshelves/move-note',{note_uid:n.note_uid,target_bookshelf_uid:b.bookshelf_uid})).status,200);
   const shelf=db.prepare('SELECT version FROM bookshelves WHERE bookshelf_uid=?').get(a.bookshelf_uid);
   assert.equal((await api('bookshelves/delete',{bookshelf_uid:a.bookshelf_uid,expected_version:shelf.version})).status,200);
   for(const table of ['bookshelf_cares','bookshelf_care_versions'])assert.equal(db.prepare(`SELECT count(*) n FROM ${table} WHERE bookshelf_uid=?`).get(a.bookshelf_uid).n,0);
-  assert.equal((await read(c,other)).data.cares.length,1);
   console.log('PASS real HTTP + SQLite: confirmation, source scope/exclusions, CAS race, boundaries, cap, hard delete, additive migration, memory preservation, shelf cleanup');
 });

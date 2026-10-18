@@ -19,8 +19,11 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const uid=note.note_uid,addRev=b=>api('/api/note-revisions',{note_uid:uid,origin:'user',...b});
     await addRev({content_md:'# 历史测试\n旧版本'});
     const first=(await api('/api/note-revisions?note_uid='+uid)).data.revisions[0];
-    const other=(await api('/api/users',{name:'history-api-other'})).data.token;
-    const foreign=(await api('/api/messages',{session:'history-api',role:'assistant',text:'别人的消息'},other)).data;
+    /* 单用户：旧版成员的消息仍留在库里（user≠owner），不得被收录为来源 */
+    const other='not-a-valid-token';
+    const legacyDb=new DatabaseSync(path.join(tmp,'alongside.db'));
+    const foreign={id:Number(legacyDb.prepare("INSERT INTO messages(user,session,role,text) VALUES('legacy-member','history-api','assistant','别人的消息')").run().lastInsertRowid)};
+    legacyDb.close();
     check('foreign message cannot become collection source',(await addRev({content_md:'不应写入',source_message_id:foreign.id})).status===400);
     const ids=[];
     for(let i=0;i<37;i++)ids.push((await api('/api/messages',{session:'history-api',turn_id:'same-turn',role:i%2?'assistant':'user',text:'完整消息'+i+'。'.repeat(1300)})).data.id);
@@ -31,7 +34,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const page1=(await api(query)).data,page2=(await api(query+'&cursor='+page1.next_cursor)).data;
     check('complete turn paginates without lost or duplicate messages',page1.more && !page2.more && JSON.stringify([...page1.messages,...page2.messages].map(m=>m.id))===JSON.stringify(ids));
     check('UI conversation text is not truncated',page1.messages[0].text.length>1300);
-    check('conversation endpoint enforces tenant and note scope',(await api(query,undefined,other)).status===404 && (await api(query.replace(uid,'missing'))).status===404);
+    check('conversation endpoint enforces token and note scope',(await api(query,undefined,other)).status===401 && (await api(query.replace(uid,'missing'))).status===404);
     await addRev({content_md:'# 历史测试\n收录',source_message_id:ids[1]});
     const sourceRev=(await api('/api/note-revisions?note_uid='+uid)).data.revisions[0];
     check('collection remains user-owned and derives original session and turn',sourceRev.origin==='user' && sourceRev.source_message_id===ids[1] && sourceRev.session==='history-api' && sourceRev.turn_id==='same-turn');

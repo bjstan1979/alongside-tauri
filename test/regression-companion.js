@@ -83,10 +83,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     const invalid=await api("/api/note-agreement",{note_uid:uid,expected_version:2,changes:{writing_intent:"x".repeat(601)}});
     check("oversized input rejected",invalid.status===400);
     check("unknown field rejected",(await api("/api/note-agreement",{note_uid:uid,expected_version:2,changes:{other:"x"}})).status===400);
-    const user=await api("/api/users",{name:"companion-reader"});
-    const otherToken=user.data.token;
-    assert.ok(otherToken,"test user created");
-    check("agreement tenant isolation",(await api(query,undefined,otherToken)).status===404 && (await api("/api/note-agreement",{note_uid:uid,expected_version:2,changes:{writing_intent:"cross-user"}},otherToken)).status===404);
+    const otherToken="not-a-valid-token";
+    check("agreement rejects wrong token",(await api(query,undefined,otherToken)).status===401 && (await api("/api/note-agreement",{note_uid:uid,expected_version:2,changes:{writing_intent:"cross-user"}},otherToken)).status===401);
     // Note B never inherits A's agreement, and late A responses cannot replace B.
     await page.evaluate(async()=>{await toolNewNote("另一篇草稿");await readNoteAgreement(state.noteUid);});
     const secondUid=await page.evaluate(()=>state.noteUid);

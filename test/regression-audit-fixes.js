@@ -64,21 +64,17 @@ const model = http.createServer((req, res) => {
   const crossStatic = await fetch(BASE + "/alongside-notes.html", { headers:{ Origin:"https://evil.example" } });
   check("任意 Origin 不再获得 CORS", crossStatic.headers.get("access-control-allow-origin") === null);
   check("跨源 API 被拒绝", (await api("/api/session", TOKEN, { headers:{ Origin:"https://evil.example" } })).status === 403);
-  let r = await api("/api/users", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"name":"owner"}' });
-  check("owner 保留名被拒绝", r.status === 400, String(r.status));
-  r = await api("/api/users", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"name":"alice"}' });
-  const alice = await r.json();
+  let r = await api("/api/users", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"name":"alice"}' });
+  check("单用户：成员管理接口已移除", r.status === 405, String(r.status));
   await api("/api/logs", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"level":"ERR","tag":"owner-only","detail":"secret"}' });
-  const aliceLogs = await (await api("/api/logs?limit=-1", alice.token)).json();
-  check("日志按用户隔离且负 limit 不绕过", aliceLogs.logs.length === 0, JSON.stringify(aliceLogs));
+  check("错误令牌读日志一律 401", (await api("/api/logs?limit=-1", "not-a-valid-token")).status === 401);
   const sameNote = (token, content) => api("/api/notes", token, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({session:"same",title:"同名",content_md:content}) });
-  await sameNote(TOKEN, "owner-content"); await sameNote(alice.token, "alice-content");
+  await sameNote(TOKEN, "owner-content");
   bridge.kill("SIGTERM"); await new Promise(resolve => bridge.once("exit", resolve));
   bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(bridgePort)], { cwd:tmp, stdio:"ignore" });
   await waitBridge();
-  const getSame = token => api("/api/notes/get", token, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"title":"同名"}' }).then(x => x.json());
-  const [ownerSame, aliceSame] = await Promise.all([getSame(TOKEN), getSame(alice.token)]);
-  check("重启迁移不会跨租户删除同名笔记", ownerSame.note?.content_md === "owner-content" && aliceSame.note?.content_md === "alice-content");
+  const ownerSame = await api("/api/notes/get", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"title":"同名"}' }).then(x => x.json());
+  check("重启迁移不丢失同名笔记", ownerSame.note?.content_md === "owner-content");
   r = await api("/api/notes", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:"{" });
   check("非法 JSON 返回 400", r.status === 400, String(r.status));
 

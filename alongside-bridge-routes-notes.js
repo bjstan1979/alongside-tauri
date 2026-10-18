@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { rrfMerge } = require('./alongside-search-index.js');
-module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets, noteSearch }){
+module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, noteSearch }){
 // Explicit authenticated UI requests only; deliberately not registered as a
 // model tool and never folded into the existing companion-memory ledger.
 const CARE_UID=/^care-[a-f0-9]{32}$/;
@@ -819,53 +819,7 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   return json(res, 200, { notes: [...noteHits,...pageHits].slice(0,40), messages: msgHits, semantic: embedHits, hybrid });
 });
 
-/* ---- 用户管理（仅 owner）---- */
-route("POST", "/api/users", async ({ req, res, USER }) => {
-  if(USER !== "owner") return json(res, 403, { error: "只有主令牌（owner）可以创建用户" });
-  const name = JSON.parse(await readBody(req, 4096) || "{}")?.name;
-  const uname = String(name || "").trim();
-  if(!/^[a-zA-Z0-9_-]{1,32}$/.test(uname)) return json(res, 400, { error: "用户名只能用字母/数字/_/-，长度 1-32" });
-  if(uname.toLowerCase() === "owner") return json(res, 400, { error: "owner 是系统保留用户名" });
-  const existing = db.prepare("SELECT token, name FROM users WHERE lower(name)=lower(?) ORDER BY rowid LIMIT 1").get(uname);
-  if(existing) return json(res, 409, { error: "成员名已存在，请在列表中管理已有成员" });
-  const token = crypto.randomBytes(16).toString("hex");
-  const member_id = crypto.randomUUID();
-  /* 令牌只存 SHA-256（鉴权）与 AES-GCM 密文（owner 查看）；原始值仅在此响应返回一次。 */
-  db.prepare("INSERT INTO users (token, name, member_id, token_sealed, token_algo) VALUES (?, ?, ?, ?, 'sha256')")
-    .run(secrets.hashToken(token), uname, member_id, secrets.seal(token));
-  log("创建用户:", uname);
-  return json(res, 200, { ok: true, user: uname, member_id, token });
-});
-route("GET", "/api/users", async ({ res, USER }) => {
-  if(USER !== "owner") return json(res, 403, { error: "只有主令牌可以查看用户列表" });
-  return json(res, 200, { users: db.prepare("SELECT member_id, name, created_at, disabled, version FROM users WHERE lower(name)!='owner' ORDER BY created_at, rowid").all() });
-});
-for(const endpoint of ["token", "manage"]){
-  route("POST", "/api/users/"+endpoint, async ({ req, res, USER }) => {
-    if(USER !== "owner") return json(res, 403, { error: "只有主令牌可以管理成员" });
-    const body = JSON.parse(await readBody(req, 4096) || "{}");
-    if(!body || typeof body.member_id !== "string" || !Number.isSafeInteger(body.version)) return json(res, 400, { error: "成员标识或版本无效" });
-    const member = db.prepare("SELECT * FROM users WHERE member_id=? AND lower(name)!='owner'").get(body.member_id);
-    if(!member) return json(res, 404, { error: "成员不存在" });
-    if(member.version !== body.version) return json(res, 409, { error: "成员状态已变化，请刷新列表后重试" });
-    if(endpoint === "token"){
-      if(member.disabled) return json(res, 409, { error: "成员已停用，请先重新启用" });
-      const token = member.token_sealed ? secrets.open(member.token_sealed) : member.token;
-      return json(res, 200, { token });
-    }
-    const action = body.action;
-    if(!["rotate", "disable", "enable"].includes(action)) return json(res, 400, { error: "未知操作" });
-    if((action === "enable") !== !!member.disabled) return json(res, 409, { error: "成员状态不适合此操作，请刷新列表" });
-    const token = action === "disable" ? null : crypto.randomBytes(16).toString("hex");
-    if(action === "disable"){
-      db.prepare("UPDATE users SET disabled=1, version=version+1 WHERE member_id=? AND version=?").run(member.member_id, member.version);
-      return json(res, 200, { ok: true });
-    }
-    db.prepare("UPDATE users SET token=?, token_sealed=?, token_algo='sha256', disabled=0, version=version+1 WHERE member_id=? AND version=?")
-      .run(secrets.hashToken(token), secrets.seal(token), member.member_id, member.version);
-    return json(res, 200, { ok: true, token });
-  });
-}
+/* ---- 用户管理：1.5.5 起单用户，/api/users* 已移除（成员令牌不再参与鉴权）---- */
 
 /* ---- 运行日志 ---- */
 route("POST", "/api/logs", async ({ req, res, USER }) => {

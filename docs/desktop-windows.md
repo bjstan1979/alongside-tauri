@@ -86,7 +86,7 @@ Windows 上 ASR 自动走 Vulkan（RDNA4 显卡实测 215ms/11s 音频）；无 
 - 网络搜索内置官方 `tvly` CLI 0.1.8 与独立 Windows Python 3.13.15；不需要安装系统 Python、Node 或 WSL。设置 → 模型中填写 Tavily API Key。
 - AnySearch 3.1.1 技能随包提供，在技能库中勾选并按现有策略确认执行；`runtime.conf` 指向内置 Electron Node 运行时。设置 → 模型中单独填写 AnySearch Key，匿名额度由服务方决定。两组 Key 按用户保存在 SQLite 中，不放入命令参数。技能执行仍遵守设备所有者权限。
 - 环境变量沿用服务端约定（`ALONGSIDE_TOKEN`、`ALONGSIDE_TVLY_BIN` 等，经 Windows 用户环境变量设置后重启生效）；桌面端口可用 `ALONGSIDE_DESKTOP_PORT` 指定首选值。
-- 自动备份（设置 → 管理员入口 → 数据与备份）照常可用，快照落在数据目录 `.alongside-backups\`。NAS 副本可在该界面直接配置：先把 NAS 映射为网络驱动器（如 `Z:\`，映射时勾选"登录时重新连接"），再填备份目录（`Z:\alongside-backups`）、挂载点（`Z:\`）和网络来源（`\\192.168.x.x\共享名`）；界面保存即持久化到数据目录的 `.alongside-backup.json`。
+- 自动备份（设置 → 数据与备份）照常可用，快照落在数据目录 `.alongside-backups\`。NAS 副本可在该界面直接配置：先把 NAS 映射为网络驱动器（如 `Z:\`，映射时勾选"登录时重新连接"），再填备份目录（`Z:\alongside-backups`）、挂载点（`Z:\`）和网络来源（`\\192.168.x.x\共享名`）；界面保存即持久化到数据目录的 `.alongside-backup.json`。
 
 ## 排障
 

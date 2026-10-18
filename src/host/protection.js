@@ -37,7 +37,7 @@ export function openBackups(){
 }
 export function bindProtection(){
   document.body.insertAdjacentHTML('beforeend',`<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker" data-i18n="让每一次保存多一份保障">让每一次保存多一份保障</p><h2 id="backupTitle" data-i18n="数据与备份">数据与备份</h2></div><button id="backupClose" aria-label="关闭数据与备份" data-i18n-aria="关闭数据与备份">×</button></header>
-    <button id="backupAdminBack" data-i18n="← 返回管理员入口">← 返回管理员入口</button><p class="learning-muted" data-i18n="仅管理员可用，包含所有用户的数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。">仅管理员可用，包含所有用户的数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。</p>
+    <p class="learning-muted" data-i18n="包含数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。">包含数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。</p>
     <div class="learning-actions"><button id="backupRun" data-i18n="立即备份">立即备份</button><button id="backupToggle" aria-pressed="false" data-i18n="读取中…">读取中…</button></div>
     <p class="learning-muted" data-i18n="开启后每小时检查，内容变化才创建本机快照，保留最近 24 份；每天同步 NAS，保留最近 7 份及 4 周代表副本。服务恢复后补检查一次。电脑、WSL 与服务须运行。">开启后每小时检查，内容变化才创建本机快照，保留最近 24 份；每天同步 NAS，保留最近 7 份及 4 周代表副本。服务恢复后补检查一次。电脑、WSL 与服务须运行。</p>
     <div id="backupSummary" role="status" data-i18n="读取备份状态…">读取备份状态…</div>
@@ -60,7 +60,6 @@ export function bindProtection(){
     <details><summary data-i18n="如何安全恢复">如何安全恢复</summary><p class="learning-muted" data-i18n="先校验快照，再准备一个全新的隔离目录；这一步不会启动服务，也不会覆盖当前数据。恢复副本的任务全部暂停，成员访问令牌需要重新发放。">先校验快照，再准备一个全新的隔离目录；这一步不会启动服务，也不会覆盖当前数据。恢复副本的任务全部暂停，成员访问令牌需要重新发放。</p><p class="learning-muted"><span data-i18n="在项目目录执行（路径需加引号）：">在项目目录执行（路径需加引号）：</span><br><code>node scripts/backup-data.js verify "快照目录"</code><br><code>node scripts/backup-data.js prepare "快照目录" "全新的恢复目录"</code></p><p class="learning-muted"><span data-i18n="核对后先备份现状、停止服务，将原数据库、WAL 和图片整体移到安全目录，再安装恢复副本。不要向运行中的数据库覆盖文件。">核对后先备份现状、停止服务，将原数据库、WAL 和图片整体移到安全目录，再安装恢复副本。不要向运行中的数据库覆盖文件。</span>完整操作和限制见项目文档 <code>docs/data-protection.md</code>。</p></details></dialog>`);
   dialog=$('#backupDialog');
   document.addEventListener('alongside:locale',refresh);
-  $('#backupAdminBack').onclick=()=>{dialog.close();window.dispatchEvent(new Event('alongside:admin-back'));};
   $('#backupClose').onclick=()=>dialog.close();dialog.addEventListener('close',()=>clearInterval(timer));
   $('#backupRun').onclick=async()=>{try{await call('/run',{});await refresh();}catch(e){showToast(e.message);}};
   $('#backupToggle').onclick=async()=>{const b=$('#backupToggle');b.disabled=true;try{await call('/config',{enabled:b.getAttribute('aria-pressed')!=='true'});await refresh();}catch(e){showToast(e.message);}finally{b.disabled=false;}};
@@ -105,6 +104,6 @@ export function bindProtection(){
   };
   $('#settingsBtn').addEventListener('click',async()=>{
     if($('#adminSettings').hidden)return;
-    try{const d=await call(),attention=!!(d.error||d.nasError||d.stateError);$('#adminSettings').title=attention?t('管理员入口 · 备份需要检查，写作不受影响'):t('成员令牌 · 数据与备份');$('#adminOpenBackups').title=attention?t('备份需要检查'):d.enabled?t('自动备份已开启'):t('自动备份尚未开启');}catch{}
+    try{const d=await call(),attention=!!(d.error||d.nasError||d.stateError);$('#adminSettings').title=attention?t('备份需要检查'):d.enabled?t('自动备份已开启'):t('自动备份尚未开启');}catch{}
   });
 }

@@ -666,11 +666,9 @@ const waitPort = async (port, tries = 50) => {
     const g1Files = { owner: fs.existsSync(path.join(tmp, "memory.md.migrated")), alice: fs.existsSync(path.join(tmp, "memory-alice.md.migrated")), 原文件已消失: !fs.existsSync(path.join(tmp, "memory.md")) };
     check("G1 旧 memory 文件启动时迁移入库（owner）+ 原文件改名备份", g1.status === 200 && g1.json.content === "旧版主用户记忆：偏好深色主题" && g1Files.owner && g1Files.alice && g1Files.原文件已消失, JSON.stringify({ api: g1.json, files: g1Files }));
 
-    // G2 alice 建号后读到自己文件迁移来的记忆（文件名自描述，先于建号导入）
+    // G2 单用户：旧成员文件仍按名迁移入库（数据不丢），但没有任何令牌能读到它
     const g2user = await revApi("/api/users", { method: "POST", body: JSON.stringify({ name: "alice" }) });
-    const aliceToken = g2user.json && g2user.json.token;
-    const g2 = aliceToken ? await fetch(API + "/api/memory", { headers: { "X-Alongside-Token": aliceToken } }).then(r => r.json()).catch(e => ({ error: String(e) })) : { error: "建号失败" };
-    check("G2 alice 的旧文件记忆随建号可读（隔离）", g2.content === "旧版 alice 记忆：喜欢表格", JSON.stringify(g2).slice(0, 200));
+    check("G2 成员接口已移除（单用户）", g2user.status === 405, "HTTP " + g2user.status);
 
     // G3 乐观锁：expected_content 过期 → 409 + 回传最新全文（模型重试依据）
     const g3 = await revApi("/api/memory", { method: "POST", body: JSON.stringify({ content: "新记忆", expected_content: "过期值" }) });
@@ -679,8 +677,7 @@ const waitPort = async (port, tries = 50) => {
     // G4 正确期望值保存 → 回读生效，alice 记忆不受影响
     const g4save = await revApi("/api/memory", { method: "POST", body: JSON.stringify({ content: "新记忆：用户爱用搜索", expected_content: "旧版主用户记忆：偏好深色主题" }) });
     const g4 = await revApi("/api/memory");
-    const g4alice = aliceToken ? await fetch(API + "/api/memory", { headers: { "X-Alongside-Token": aliceToken } }).then(r => r.json()) : {};
-    check("G4 保存回读生效且 alice 记忆隔离", g4save.status === 200 && g4.json.content === "新记忆：用户爱用搜索" && g4alice.content === "旧版 alice 记忆：喜欢表格", JSON.stringify({ save: g4save.json, owner: g4.json, alice: g4alice }).slice(0, 300));
+    check("G4 保存回读生效", g4save.status === 200 && g4.json.content === "新记忆：用户爱用搜索", JSON.stringify({ save: g4save.json, owner: g4.json }).slice(0, 300));
 
     // G5 体积上限：超 256KB 拒绝且原内容不损
     const g5 = await revApi("/api/memory", { method: "POST", body: JSON.stringify({ content: "x".repeat(256 * 1024 + 1) }) });

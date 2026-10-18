@@ -119,9 +119,8 @@ const waitPort = async (port, tries = 50) => {
     check("T1d-3 删除不存在的笔记 → 404（非 500）", del404.status === 404, "实际 " + del404.status);
     const delCompat = await (await postJson("/api/notes/delete", { note_uid: mkB.note_uid })).json();
     check("T1d-4 兼容路由 POST /api/notes/delete 可用", delCompat.ok === true, JSON.stringify(delCompat));
-    const sub = await (await postJson("/api/users", { name: "regdel" })).json();
-    const delForeign = await api("/api/notes", { method: "DELETE", headers: { ...h, "X-Alongside-Token": sub.token }, body: JSON.stringify({ note_uid: mkC.note_uid }) });
-    check("T1d-5 子用户令牌不能删 owner 笔记 → 404", delForeign.status === 404, "实际 " + delForeign.status);
+    const delForeign = await api("/api/notes", { method: "DELETE", headers: { ...h, "X-Alongside-Token": "not-a-valid-token" }, body: JSON.stringify({ note_uid: mkC.note_uid }) });
+    check("T1d-5 错误令牌不能删笔记 → 401", delForeign.status === 401, "实际 " + delForeign.status);
     const stillThere = await postJson("/api/notes/get", { note_uid: mkC.note_uid });
     check("T1d-6 越权删除未生效，笔记仍在", stillThere.status === 200, "实际 " + stillThere.status);
   }
