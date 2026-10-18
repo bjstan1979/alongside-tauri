@@ -1,0 +1,124 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { DatabaseSync } = require('node:sqlite');
+const { ensureSchema } = require('../alongside-db-schema.js');
+const { runDebate, normalizeVerdict, collectBlockIds } = require('../alongside-debate.js');
+
+const PAGE = '这是需要思辨的原句：远程办公一定提高效率。\n\n补充上下文：团队分布在三个时区。';
+
+function fixture() {
+  const db = new DatabaseSync(':memory:');
+  ensureSchema(db);
+  db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,session) VALUES(?,?,?,?)').run('owner', 'bs-1', '研究', 's1');
+  db.prepare('INSERT INTO notes(user,note_uid,session,title,content_md,content_json,version,bookshelf_uid) VALUES(?,?,?,?,?,?,?,?)')
+    .run('owner', 'n-20261018-120000-abcdef12', 's1', '效率笔记', PAGE, JSON.stringify({ blocks: [{ id: 'block-1', type: 'paragraph', content: [{ text: PAGE.split('\n')[0] }] }] }), 3, 'bs-1');
+  db.prepare('INSERT INTO bookshelf_profiles(user,bookshelf_uid,name,persona,version) VALUES(?,?,?,?,?)')
+    .run('owner', 'bs-1', '小岚', '谨慎、重视证据', 1);
+  db.prepare("INSERT INTO note_debates(id,user,note_uid,page_id,selection_text,selection_ids_json,page_version,page_hash,status,rounds,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?, 'running', ?,?,?)")
+    .run('d1', 'owner', 'n-20261018-120000-abcdef12', 'page-1', '远程办公一定提高效率。', JSON.stringify(['block-1']), 3, 'hash', 1, 1, 1);
+  const debate = db.prepare('SELECT * FROM note_debates WHERE id=?').get('d1');
+  return { db, debate };
+}
+
+function fakeLLM(calls, { citations = ['E1'], evidence = 5 } = {}) {
+  return {
+    config: () => ({ model: 'gpt-test', provider: 'openai' }),
+    generate: async (user, body, options = {}) => {
+      calls.push(body);
+      const system = body.messages[0].content;
+      const prompt = body.messages[1].content;
+      const say = content => ({ choices: [{ message: { role: 'assistant', content } }] });
+      if (body.stream && options.onChunk) {
+        await options.onChunk({ choices: [{ delta: { content: '片段' } }] });
+      }
+      if (system.includes('主审裁判')) {
+        if (prompt.includes('【开庭任务】')) return say('远程办公在跨时区团队中是否仍能提高效率？');
+        if (prompt.includes('【控场任务】')) return say('反方回避了跨时区协作成本。下一轮请回答：同步成本由谁承担？');
+        if (prompt.includes('【终局任务】')) return say(JSON.stringify({
+          scores: { evidence, logic: 4, resilience: 3 },
+          strongest_pro: '减少通勤',
+          strongest_con: '时区同步成本被忽略',
+          unresolved: '缺少跨时区团队的对照数据',
+          stable_revision: '远程办公在通勤成本高的岗位可能提高效率，但跨时区协作需要额外同步成本。',
+          sharp_revision: '远程办公并不必然提高效率；当同步成本超过通勤节省时，它反而降低产出。',
+          citations,
+        }));
+      }
+      if (system.includes('正方')) return say('远程办公减少通勤，释放深度工作时间。');
+      return say('跨时区同步会侵蚀效率，原文忽略了协作成本。');
+    },
+  };
+}
+
+async function run(db, debate, llm, options = {}) {
+  const events = [];
+  const out = await runDebate({
+    db, llm, user: 'owner', debate,
+    searchReferences: async () => ({ matches: [{ id: 'ref-1', title: '分布式团队研究', chapterTitle: '第一章', text: '跨时区同步成本会抵消部分效率收益。' }] }),
+    emit: async (event, data) => events.push({ event, data }),
+    now: () => 1000,
+    ...options,
+  });
+  return { out, events };
+}
+
+test('一场最小思辨：开庭→正方→反方→中场→终局，5 次调用且逐轮落库', async () => {
+  const { db, debate } = fixture();
+  try {
+    const calls = [];
+    const { out, events } = await run(db, debate, fakeLLM(calls));
+    assert.equal(calls.length, 5);
+    assert.match(calls[0].messages[1].content, /开庭任务/);
+    assert.equal(calls[1].stream, true);
+    assert.equal(calls[2].stream, true);
+    assert.match(calls[3].messages[1].content, /控场任务/);
+    assert.match(calls[4].messages[1].content, /终局任务/);
+    assert.deepEqual(events.filter(e => e.event === 'seat_start').map(e => e.data.seat), ['judge', 'pro', 'con', 'judge', 'judge']);
+    assert.equal(out.turns.length, 5);
+    assert.equal(out.verdict.scores.evidence, 5);
+    assert.deepEqual(out.verdict.citations, ['ref-1']);
+    assert.equal(out.verdict.crux, '远程办公在跨时区团队中是否仍能提高效率？');
+    const rows = db.prepare('SELECT seat,round,phase FROM note_debate_turns WHERE debate_id=? ORDER BY seq').all('d1');
+    assert.deepEqual(rows.map(r => [r.seat, r.round, r.phase]), [
+      ['judge', 0, 'framing'], ['pro', 1, 'argument'], ['con', 1, 'argument'],
+      ['judge', 1, 'mid'], ['judge', 0, 'verdict'],
+    ]);
+    assert.equal(db.prepare('SELECT status FROM note_debates WHERE id=?').get('d1').status, 'completed');
+  } finally { db.close(); }
+});
+
+test('引用无法落到资料时，证据分强制封顶为 2；未知引用被丢弃', async () => {
+  const { db, debate } = fixture();
+  try {
+    const calls = [];
+    const { out } = await run(db, debate, fakeLLM(calls, { citations: ['NOPE'], evidence: 5 }));
+    assert.deepEqual(out.verdict.citations, []);
+    assert.equal(out.verdict.scores.evidence, 2);
+  } finally { db.close(); }
+});
+
+test('可选第二轮：8 次调用，轮次与终局仍按顺序落库', async () => {
+  const { db } = fixture();
+  try {
+    db.prepare('UPDATE note_debates SET rounds=2 WHERE id=?').run('d1');
+    const calls = [];
+    const { out, events } = await run(db, db.prepare('SELECT * FROM note_debates WHERE id=?').get('d1'), fakeLLM(calls));
+    assert.equal(calls.length, 8);
+    assert.equal(out.turns.filter(t => t.phase === 'argument').length, 4);
+    assert.equal(out.turns.filter(t => t.phase === 'mid').length, 2);
+    assert.equal(events.filter(e => e.event === 'seat_start').length, 8);
+  } finally { db.close(); }
+});
+
+test('JSON 兜底：裁决格式损坏时保留原文，不伪造评分', () => {
+  const verdict = normalizeVerdict('这不是 JSON', [], '原争点');
+  assert.equal(verdict.scores.evidence, null);
+  assert.equal(verdict.crux, '原争点');
+  assert.match(verdict.stable_revision, /这不是 JSON/);
+});
+
+test('块 ID 校验只接受结构化正文里真实存在的 id', () => {
+  const ids = collectBlockIds({ blocks: [{ id: 'a', children: [{ id: 'b' }] }, { id: 3 }] });
+  assert.deepEqual([...ids].sort(), ['a', 'b']);
+});

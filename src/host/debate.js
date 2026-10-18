@@ -1,0 +1,312 @@
+// debate: 纸边思辨庭的最小宿主实现。服务端负责顺序编排，宿主只消费 SSE 并渲染。
+import * as editorAdapter from './editor-adapter.js';
+import { apiFetch, bridgeAvailable } from './bridge.js';
+import { $, showToast } from './dom.js';
+import { state } from './state.js';
+import { workspaceHTML } from './workspace.js';
+import { beginProposal, blocksSignature, prepareProposalMutation, restoreProposalGuard, suspendProposalGuard } from './proposals.js';
+import { withToolMutation } from './tool-runner.js';
+
+const SEAT_LABEL = { judge: '主审裁判', pro: '正方 · 立论席', con: '反方 · 质询席' };
+const PHASE_LABEL = { framing: '开庭', argument: '交锋', mid: '中场', verdict: '终局' };
+let controller = null;
+let currentSelection = null;
+let currentVerdict = null;
+let panel = null;
+const activeCards = new Map();
+
+function ensurePanel() {
+  if (panel) return panel;
+  panel = document.createElement('aside');
+  panel.id = 'debatePanel';
+  panel.className = 'debate-panel';
+  panel.hidden = true;
+  panel.setAttribute('aria-label', '纸边思辨庭');
+  panel.innerHTML = `
+    <header class="debate-head">
+      <div><p class="debate-eyebrow">纸边思辨庭</p><h2>正反两席 · 主审一人</h2></div>
+      <button type="button" id="debateClose" class="debate-close" aria-label="关闭思辨庭">×</button>
+    </header>
+    <p id="debateStatus" class="debate-status" role="status" aria-live="polite">准备开庭…</p>
+    <blockquote id="debateQuote" class="debate-quote"></blockquote>
+    <div id="debateTurns" class="debate-turns" aria-live="polite"></div>
+    <div id="debateVerdict" class="debate-verdict"></div>
+    <footer class="debate-foot"><span id="debateMeta"></span><button type="button" id="debateStop">停止</button></footer>`;
+  document.body.appendChild(panel);
+  $('#debateClose').addEventListener('click', () => { panel.hidden = true; });
+  $('#debateStop').addEventListener('click', () => {
+    if (!controller) return;
+    controller.abort(new Error('用户停止思辨'));
+    setStatus('已停止；已完成的部分保留在记录里。');
+  });
+  return panel;
+}
+
+function setStatus(text, kind = '') {
+  const node = $('#debateStatus');
+  if (!node) return;
+  node.textContent = text;
+  node.dataset.kind = kind;
+}
+
+function resetPanel(selection) {
+  const p = ensurePanel();
+  p.hidden = false;
+  currentSelection = selection;
+  currentVerdict = null;
+  activeCards.clear();
+  $('#debateQuote').textContent = selection.text;
+  $('#debateTurns').replaceChildren();
+  $('#debateVerdict').replaceChildren();
+  $('#debateMeta').textContent = '';
+  $('#debateStop').hidden = false;
+  setStatus('正在开庭…');
+}
+
+function turnCard(data) {
+  const key = `${data.seat}-${data.round}-${data.phase}`;
+  const old = document.querySelector(`#debateTurns [data-turn="${key}"]`);
+  if (old) return old;
+  const card = document.createElement('section');
+  card.className = 'debate-turn';
+  card.dataset.seat = data.seat;
+  card.dataset.turn = key;
+  const head = document.createElement('div');
+  head.className = 'debate-turn-head';
+  const label = document.createElement('span');
+  label.textContent = SEAT_LABEL[data.seat] || data.seat;
+  const phase = document.createElement('span');
+  phase.className = 'debate-phase';
+  phase.textContent = PHASE_LABEL[data.phase] || '';
+  head.append(label, phase);
+  const body = document.createElement('div');
+  body.className = 'debate-turn-body';
+  body.setAttribute('aria-busy', 'true');
+  card.append(head, body);
+  $('#debateTurns').appendChild(card);
+  activeCards.set(data.seat, card);
+  card.scrollIntoView({ block: 'nearest' });
+  return card;
+}
+
+function appendDelta(data) {
+  const card = activeCards.get(data.seat) || turnCard(data);
+  const body = card.querySelector('.debate-turn-body');
+  body.textContent += data.text;
+}
+
+function renderVerdict(verdict) {
+  currentVerdict = verdict;
+  const box = $('#debateVerdict');
+  box.replaceChildren();
+  const title = document.createElement('h3');
+  title.textContent = '终局裁决';
+  box.appendChild(title);
+  const scoreRow = document.createElement('div');
+  scoreRow.className = 'debate-scores';
+  for (const [key, label] of [['evidence', '证据'], ['logic', '逻辑'], ['resilience', '边界']]) {
+    const cell = document.createElement('div');
+    cell.className = 'debate-score';
+    const value = verdict.scores?.[key];
+    cell.innerHTML = `<b>${value == null ? '—' : value}</b><span>${label}</span>`;
+    scoreRow.appendChild(cell);
+  }
+  box.appendChild(scoreRow);
+  if (verdict.crux) {
+    const crux = document.createElement('p');
+    crux.className = 'debate-crux';
+    crux.textContent = '争点：' + verdict.crux;
+    box.appendChild(crux);
+  }
+  for (const [key, label] of [['strongest_pro', '正方最强处'], ['strongest_con', '反方最强处'], ['unresolved', '尚未解决']]) {
+    if (!verdict[key]) continue;
+    const p = document.createElement('p');
+    p.className = 'debate-note';
+    p.textContent = label + '：' + verdict[key];
+    box.appendChild(p);
+  }
+  const addRevision = (kind, label) => {
+    if (!verdict[kind]) return;
+    const section = document.createElement('section');
+    section.className = 'debate-revision';
+    const h = document.createElement('h4');
+    h.textContent = label;
+    const text = document.createElement('p');
+    text.textContent = verdict[kind];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = '采纳并生成修订提案';
+    button.addEventListener('click', () => applyRevision(kind).catch(e => showToast(e.message || '生成修订失败')));
+    section.append(h, text, button);
+    box.appendChild(section);
+  };
+  addRevision('stable_revision', '稳健改写');
+  addRevision('sharp_revision', '锋利改写');
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'debate-copy';
+  copy.textContent = '复制判词';
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(verdict, null, 2));
+      showToast('判词已复制');
+    } catch { showToast('复制失败，请手动选择文本。'); }
+  });
+  box.appendChild(copy);
+  box.scrollIntoView({ block: 'nearest' });
+}
+
+async function withProposalMutation(fn) {
+  suspendProposalGuard();
+  try { return await withToolMutation(fn); }
+  finally { restoreProposalGuard(); }
+}
+
+async function applyRevision(kind) {
+  if (!currentSelection || !currentVerdict) throw new Error('没有可用的裁决。');
+  if (currentSelection.noteUid !== state.noteUid || currentSelection.pageId !== state.pageId) {
+    throw new Error('工作区已经变化，不能把旧裁决贴到当前正文。');
+  }
+  if (currentSelection.ids.length !== 1) {
+    throw new Error('跨块选择暂不支持一键采纳，请复制改写稿后手动替换。');
+  }
+  if (!editorAdapter.getView() || !editorAdapter.getPM()) throw new Error('编辑器尚未就绪。');
+  const revision = String(currentVerdict[kind] || '').trim();
+  if (!revision) throw new Error('这一档没有生成改写稿。');
+  const beforeHtml = workspaceHTML();
+  await prepareProposalMutation({ force: true });
+  const preTop = editorAdapter.getBN().getDocument();
+  const error = await withProposalMutation(() => editorAdapter.getPM().applyWorkspaceOps(editorAdapter.getView(), [{
+    op: 'replace_text',
+    target_id: currentSelection.ids[0],
+    find_text: currentSelection.text,
+    text: revision,
+  }]));
+  if (error) throw new Error(error);
+  await beginProposal({
+    beforeHtml,
+    beforeSig: blocksSignature(preTop, true),
+    agentSig: blocksSignature(),
+    summary: kind === 'sharp_revision' ? '思辨庭采纳锋利改写' : '思辨庭采纳稳健改写',
+    tool: 'debate_verdict',
+  });
+  showToast('已生成待审修订；点「应用」后才会写入正文。');
+  panel.hidden = true;
+}
+
+function handleEvent(event, data) {
+  if (event === 'meta') {
+    $('#debateMeta').textContent = `模型 ${data.model || '当前配置'} · ${data.rounds || 1} 轮 · 约 ${data.context_chars || 0} 字上下文`;
+    return;
+  }
+  if (event === 'seat_start') {
+    if (data.phase !== 'verdict') turnCard(data);
+    return;
+  }
+  if (event === 'delta') {
+    appendDelta(data);
+    return;
+  }
+  if (event === 'seat_end') {
+    if (data.phase === 'verdict') return;
+    const card = turnCard(data);
+    const body = card.querySelector('.debate-turn-body');
+    body.textContent = data.content || body.textContent;
+    body.setAttribute('aria-busy', 'false');
+    return;
+  }
+  if (event === 'verdict') {
+    renderVerdict(data);
+    setStatus('终局完成。可以采纳改写，或复制判词。', 'done');
+    return;
+  }
+  if (event === 'error') {
+    setStatus(data.message || '思辨没有完成，请重试。', 'error');
+    return;
+  }
+  if (event === 'done') {
+    $('#debateStop').hidden = true;
+    if (data.status === 'completed') setStatus('终局完成。可以采纳改写，或复制判词。', 'done');
+  }
+}
+
+async function consumeSSE(response) {
+  if (!response.body) throw new Error('服务端没有返回事件流。');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const parse = block => {
+    const lines = block.replace(/\r/g, '').split('\n');
+    let event = 'message';
+    const data = [];
+    for (const line of lines) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).trim());
+    }
+    if (!data.length) return;
+    try { handleEvent(event, JSON.parse(data.join('\n'))); }
+    catch (e) { if (event !== 'delta') setStatus('事件解析失败：' + e.message, 'error'); }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let at;
+    while ((at = buffer.indexOf('\n\n')) >= 0) {
+      parse(buffer.slice(0, at));
+      buffer = buffer.slice(at + 2);
+    }
+  }
+  if (buffer.trim()) parse(buffer);
+}
+
+export async function startDebate(selection) {
+  if (!bridgeAvailable()) { showToast('开庭思辨需要连接桥接服务。'); return; }
+  if (!selection || !selection.text) { showToast('请先选中一段原文。'); return; }
+  if (selection.noteUid !== state.noteUid || selection.pageId !== state.pageId) {
+    showToast('工作区已经变化，请重新选择原文。'); return;
+  }
+  if (controller) { showToast('先停止当前这场思辨。'); return; }
+  resetPanel(selection);
+  controller = new AbortController();
+  const mine = controller;
+  try {
+    const response = await apiFetch('/api/debates', {
+      method: 'POST',
+      body: JSON.stringify({
+        note_uid: selection.noteUid,
+        page_id: selection.pageId,
+        selection_text: selection.text,
+        selection_ids: selection.ids || [],
+        rounds: 1,
+      }),
+      signal: mine.signal,
+      timeoutMs: 20000,
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || `开庭失败（HTTP ${response.status}）`);
+    }
+    await consumeSSE(response);
+  } catch (error) {
+    if (mine.signal.aborted) setStatus('已停止；已完成的部分保留在记录里。');
+    else setStatus(error.message || '思辨没有完成，请重试。', 'error');
+  } finally {
+    if (controller === mine) controller = null;
+    $('#debateStop').hidden = true;
+  }
+}
+
+export function bindDebate() {
+  document.addEventListener('alongside:debate', event => {
+    startDebate(event.detail).catch(error => showToast(error.message || '思辨没有完成'));
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && panel && !panel.hidden && !controller) panel.hidden = true;
+  });
+}
+
+if (typeof window.__ALONGSIDE_TEST_HOOK__ === 'function') window.__ALONGSIDE_TEST_HOOK__({
+  get startDebate() { return startDebate; },
+  get currentVerdict() { return currentVerdict; },
+});

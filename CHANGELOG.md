@@ -15,6 +15,7 @@
 - 新增 FTS+向量 RRF 混合排序（`rrfMerge`），`/api/notes/search` 返回 `hybrid` 名次；`search_notes` 用该名次排列字面结果，避免语义命中只在末尾重复。
 - 新增共享契约 `alongside-contracts.js`：HTTP 错误响应统一补 `code`，工具返回与 `TOOL_REGISTRY` schema 在启动时校验；前端工具分发同一套校验。
 - 前端新增可订阅 `store` 与 `actions`：`state` 写入产生合帧通知；翻页身份/过渡与对话交换字段改由 actions 收口，旧模块仍可渐进迁移。
+- 新增“纸边思辨庭”最小实现：选中原文后由正方、反方、主审裁判顺序发言，默认 1 轮；SSE 推送并持久化到 `note_debates`/`note_debate_turns`，终局可生成待审修订提案。首版不做页边批注与分席位模型。
 
 ## [1.5.3] — 2026-10-18
 

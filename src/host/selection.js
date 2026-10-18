@@ -141,6 +141,21 @@ export function showFermentRef(item){
   showSourceRef({kind:'ferment',id:item.id,title:'后台发酵 · '+item.title,text,ferment_id:item.id});
 }
 
+export function captureSelectionQuote(){
+  const selection = getSelection();
+  if(!selection || !selection.rangeCount || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0);
+  if(!inWorkspace(range.commonAncestorContainer)) return null;
+  const text = String(selection).trim();
+  if(text.length < 2) return null;
+  if(text.length > 2000) return { tooLong: true };
+  const ids = quoteBlocks()
+    .filter(node => range.intersectsNode(node))
+    .map(node => node.closest('[data-id]')?.dataset.id)
+    .filter(Boolean);
+  return { text, ids: [...new Set(ids)], noteUid: state.noteUid, pageId: state.pageId };
+}
+
 function discussSelection(unclear){
     if(unclear && state.generating){ showToast(t("等这次回应结束，再一起聊这句。")); return; }
     if(unclear && bInput.value.trim()){ showToast(t("输入框里还有没发的话，先发送或留空，再聊这句。")); return; }
@@ -279,6 +294,14 @@ export function bindSelection(){
   selBtn.addEventListener("mousedown", e => e.preventDefault());
   // 点击入口时保留正文选区
   selBtn.addEventListener("click", e=>{
+    if(e.target.closest("#selDebateBtn")){
+      const selection = captureSelectionQuote();
+      if(selection?.tooLong){ showToast(t("一次最多选 2000 字来开庭。")); return; }
+      if(!selection){ showToast(t("请重新选择一段原文。")); return; }
+      selBtn.style.display = "none";
+      document.dispatchEvent(new CustomEvent("alongside:debate", { detail: selection }));
+      return;
+    }
     // A visible action can outlive its 120ms debounced candidate. Explicit
     // discussion must use the selection at click time, not the previous one.
     if(editorAdapter.getView()?.hasFocus() && !editorAdapter.getView().state.selection.empty){

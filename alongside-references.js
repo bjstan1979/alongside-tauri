@@ -300,42 +300,53 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
       return {dataUrl:await zipImageDataUrl(u8,img.zipPath),alt:img.alt};
     }catch(e){fail('插图读取失败：'+e.message,404);}
   });
-  register('GET','/search',async({USER,u})=>{
-    const uid=u.searchParams.get('note_uid');scope(USER,uid);
-    const query=(u.searchParams.get('query')||'').trim();if(!query||query.length>200)fail('请输入 1 至 200 字的搜索词。');
-    const shelf=scope(USER,uid);
-    /* FTS 优先：只索引/查询块级文本，不逐份反序列化整个文档。 */
-    if(refSearchReady&&query.length>=3){
-      try{
-        const rows=db.prepare(`SELECT reference_search.reference_id AS reference_id,reference_search.chapter AS chapter,reference_search.block AS block,
+  /* 统一的资料检索入口：路由与辩论/后台任务共用。字面优先，0 命中再向量；
+     只返回当前书架已发送（shared=1）的资料，调用方不需要重复拼权限条件。 */
+  async function searchReferences(user, uid, query) {
+    const shelf = scope(user, uid);
+    const q = String(query || '').trim().slice(0, 200);
+    if (!q) fail('请输入搜索词。');
+    if (refSearchReady && q.length >= 3) {
+      try {
+        const rows = db.prepare(`SELECT reference_search.reference_id AS reference_id,reference_search.chapter AS chapter,reference_search.block AS block,
             reference_search.chapter_title AS chapter_title,reference_search.title AS title,
             CASE WHEN instr(lower(reference_search.text),lower(?))>0 THEN substr(reference_search.text,max(1,instr(lower(reference_search.text),lower(?))-100),400) ELSE reference_search.text END AS text
           FROM reference_search
           WHERE reference_search MATCH ? AND reference_search.user=?
             AND EXISTS(SELECT 1 FROM note_references n WHERE n.user=reference_search.user AND n.reference_id=reference_search.reference_id AND n.bookshelf_uid=? AND n.shared=1)
-          ORDER BY rank LIMIT 20`).all(query,query,'"'+query.replace(/"/g,'""')+'"',USER,shelf);
-        const matches=rows.map(row=>({id:row.reference_id,reference_id:row.reference_id,title:row.title,chapter:row.chapter,chapterTitle:row.chapter_title,block:row.block,text:row.text}));
-        if(matches.length)return {matches,truncated:false};
-        /* 0 命中不等于没有资料：索引可能落后于旁路写入。继续走文档扫描，
-           让旧索引/缺索引的资料仍可被搜到，扫描 0 命中时再回落语义。 */
-      }catch(e){ console.warn('[references] FTS 查询失败，回落扫描：'+(e.message||e)); }
+          ORDER BY rank LIMIT 20`).all(q, q, '"' + q.replace(/"/g, '""') + '"', user, shelf);
+        const matches = rows.map(row => ({ id: row.reference_id, reference_id: row.reference_id, title: row.title, chapter: row.chapter, chapterTitle: row.chapter_title, block: row.block, text: row.text }));
+        if (matches.length) return { matches, truncated: false };
+      } catch (e) { console.warn('[references] FTS 查询失败，回落扫描：' + (e.message || e)); }
     }
-    const rows=db.prepare('SELECT a.id,a.name,a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=1 AND a.document IS NOT NULL').iterate(USER,shelf),matches=[];
-    for(const row of rows){const doc=JSON.parse(row.document);for(let ci=0;ci<doc.chapters.length;ci++){const c=doc.chapters[ci];for(let bi=0;bi<c.blocks.length;bi++){
-      const at=c.blocks[bi].text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
-      if(at>=0){matches.push({id:row.id,reference_id:row.id,title:doc.title,chapter:ci,chapterTitle:c.title,block:bi,text:c.blocks[bi].text.slice(Math.max(0,at-100),at+300)});if(matches.length>=20)return {matches,truncated:true};}
-    }}}
-    /* 字面 0 命中时回落语义检索（2026-10-08）：同义改写/语序变化字面必空（实测「马鞭打」
-       在「拿马鞭子打了」原文 0 命中）。semanticReferences 由 embed 模块注入，
-       返回同形状 {id,title,chapter,block,text}+score；失败安静回空不阻塞主路径。 */
-    if(!matches.length&&semanticReferences){
-      try{
-        const semantic=await semanticReferences(USER,query,{bookshelfUid:shelf,limit:8});
-        if(semantic.length)return {matches:semantic.map(m=>({...m,reference_id:m.reference_id||m.id})),truncated:false,semantic:true};
-      }catch(e){/* 语义失败回空——字面路径已 0 命中，不再额外报错 */}
+    const rows = db.prepare('SELECT a.id,a.name,a.document FROM reference_assets a JOIN note_references n ON a.id=n.reference_id AND a.user=n.user WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=1 AND a.document IS NOT NULL').iterate(user, shelf), matches = [];
+    for (const row of rows) {
+      const doc = JSON.parse(row.document);
+      for (let ci = 0; ci < doc.chapters.length; ci++) {
+        const c = doc.chapters[ci];
+        for (let bi = 0; bi < c.blocks.length; bi++) {
+          const at = c.blocks[bi].text.toLocaleLowerCase().indexOf(q.toLocaleLowerCase());
+          if (at >= 0) {
+            matches.push({ id: row.id, reference_id: row.id, title: doc.title, chapter: ci, chapterTitle: c.title, block: bi, text: c.blocks[bi].text.slice(Math.max(0, at - 100), at + 300) });
+            if (matches.length >= 20) return { matches, truncated: true };
+          }
+        }
+      }
     }
-    return {matches,truncated:false};
+    if (!matches.length && semanticReferences) {
+      try {
+        const semantic = await semanticReferences(user, q, { bookshelfUid: shelf, limit: 8 });
+        if (semantic.length) return { matches: semantic.map(m => ({ ...m, reference_id: m.reference_id || m.id })), truncated: false, semantic: true };
+      } catch (e) { /* 语义失败回空，字面路径已 0 命中 */ }
+    }
+    return { matches, truncated: false };
+  }
+  register('GET','/search',async({USER,u})=>{
+    const uid=u.searchParams.get('note_uid');
+    const query=(u.searchParams.get('query')||'').trim();
+    if(!query||query.length>200)fail('请输入 1 至 200 字的搜索词。');
+    return searchReferences(USER,uid,query);
   });
-  return {indexReference};
+  return {indexReference, searchReferences};
 }
 module.exports={installReferences,validateDocument};

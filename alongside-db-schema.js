@@ -249,6 +249,24 @@ const TABLES = {
       error TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,
       UNIQUE(kind,user,key));
   `,
+  debate: `
+    CREATE TABLE IF NOT EXISTS note_debates(
+      id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,page_id TEXT NOT NULL,
+      selection_text TEXT NOT NULL,selection_ids_json TEXT NOT NULL DEFAULT '[]',
+      page_version INTEGER NOT NULL DEFAULT 0,page_hash TEXT NOT NULL DEFAULT '',
+      crux TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'running',
+      rounds INTEGER NOT NULL DEFAULT 1,model TEXT NOT NULL DEFAULT '',
+      verdict_json TEXT NOT NULL DEFAULT '',error TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS note_debate_turns(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,debate_id TEXT NOT NULL,user TEXT NOT NULL,
+      seq INTEGER NOT NULL,round INTEGER NOT NULL DEFAULT 0,seat TEXT NOT NULL,
+      phase TEXT NOT NULL DEFAULT '',content TEXT NOT NULL DEFAULT '',
+      meta_json TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,
+      UNIQUE(debate_id,seq));
+    CREATE INDEX IF NOT EXISTS note_debates_page ON note_debates(user,note_uid,page_id,created_at);
+    CREATE INDEX IF NOT EXISTS note_debate_turns_debate ON note_debate_turns(user,debate_id,seq);
+  `,
   ferment: `
     CREATE TABLE IF NOT EXISTS note_ferment_config (
       user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,

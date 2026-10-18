@@ -15,6 +15,7 @@
 | `notes`、`bookshelf` | 笔记导航、书架网格与主题笔记创建 |
 | `sessions`、`revisions` | 会话指针与对话持久化、修订串行写入及用户编辑合并窗口 |
 | `chat`、`generation`、`messages` | 对话调度、发送/停止、消息渲染和回复收录 |
+| `debate`、`debate.css` | 纸边思辨庭：消费 `/api/debates` SSE，渲染三席发言与终局；采纳改写时复用现有提案流程；不改正文结构 |
 | `chat-markdown` | 消息正文的安全 Markdown 展示与合帧流式渲染；不改原始消息或笔记收录格式 |
 | `chat-scroll` | 聊天自动跟随：主动上翻暂停，回到底部恢复；统一思考计时、回复流式及工具活动的滚动入口，新会话重置 |
 | `model`、`model-config`、`prompts` | 模型请求/SSE/历史、配置、上下文和提示词 |

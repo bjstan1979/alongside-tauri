@@ -167,10 +167,10 @@ function setEditGuard(p){
   }catch(e){}
 }
 
-export async function prepareProposalMutation(){
+export async function prepareProposalMutation({force=false}={}){
   clearTimeout(dbSaveTimer);
   restoreProposalGuard();
-  if(!proposalModeOn())return null;
+  if(!force&&!proposalModeOn())return null;
   const owner=proposalOwner();
   if(activeProposal){
     if(activeProposal.reviewing)throw new Error('正在审阅提案，请稍后编辑。');

@@ -827,6 +827,10 @@
         "\u8BBE\u7F6E\u4E3B\u5BC6\u7801\uFF0C\u521B\u5EFA\u53EF\u968F portable \u642C\u8FC1\u7684\u52A0\u5BC6\u51ED\u636E\u5E93\u3002": "Set a master password to create an encrypted vault that moves with the portable folder.",
         "\u8BED\u6C14\u63CF\u8FF0\u4E0D\u8D85\u8FC76000\u5B57": "The tone description must be at most 6000 characters",
         "\u8BF4\u4E0D\u6E05\u8FD9\u91CC": "Can\u2019t pin it down",
+        "\u5F00\u5EAD\u601D\u8FA8": "Convene the debate",
+        "\u4E00\u6B21\u6700\u591A\u9009 2000 \u5B57\u6765\u5F00\u5EAD\u3002": "Select up to 2,000 characters to convene the debate.",
+        "\u8BF7\u91CD\u65B0\u9009\u62E9\u4E00\u6BB5\u539F\u6587\u3002": "Select a passage again.",
+        "\u8BA9\u6B63\u65B9\u3001\u53CD\u65B9\u548C\u4E3B\u5BA1\u88C1\u5224\u4E00\u8D77\u5BA1\u8FD9\u53E5\u8BDD": "Have the pro, con and judge examine this sentence together",
         "\u8BF7\u5148\u5728\u65E7\u8BB0\u5FC6\u4E2D\u9009\u4E2D\u8981\u4EA4\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6587\u5B57": "First select the text in the legacy memory to hand to this companion",
         "\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743": "Finish Google authorization first",
         "\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743\u5E76\u9009\u62E9\u53EF\u7528\u6A21\u578B": "Finish Google authorization and pick an available model first",
@@ -3047,9 +3051,9 @@
     const line = "[" + t2 + "] " + level + " " + tag + ": " + entry.detail;
     if (level === "ERR") console.error(line);
     else console.log(line);
-    const panel = document.getElementById("logPanelBody");
-    if (panel && document.getElementById("logPanel")?.classList.contains("open")) {
-      panel.textContent = line + "\n" + panel.textContent;
+    const panel2 = document.getElementById("logPanelBody");
+    if (panel2 && document.getElementById("logPanel")?.classList.contains("open")) {
+      panel2.textContent = line + "\n" + panel2.textContent;
     }
     logBuffer.push(entry);
     clearTimeout(logTimer);
@@ -20036,10 +20040,10 @@
     reader?.epubView?.destroy();
     $("#readerPdfControls").hidden = true;
     $("#readerPdfControls").replaceChildren();
-    const controller = new AbortController();
-    readerController = controller;
+    const controller2 = new AbortController();
+    readerController = controller2;
     const scope2 = currentScope2(), seq = ++readerRequest, known = materials.find((r) => r.id === id);
-    const active = () => seq === readerRequest && scope2.current() && !controller.signal.aborted;
+    const active = () => seq === readerRequest && scope2.current() && !controller2.signal.aborted;
     chapter = chapter ?? known?.chapter ?? 0;
     block2 = block2 ?? known?.block ?? 0;
     $("#readerStatus").textContent = t("\u6B63\u5728\u8BFB\u53D6\u8D44\u6599\u2026");
@@ -20049,7 +20053,7 @@
     $("#readerSearchInput").value = "";
     readerSearchQuery = "";
     try {
-      const data = await request2("/document?" + params({ id }), { signal: controller.signal });
+      const data = await request2("/document?" + params({ id }), { signal: controller2.signal });
       if (!active()) return;
       const chapters = data.document?.chapters || [], image2 = !data.document;
       readerDoc = data.document || null;
@@ -20082,7 +20086,7 @@
       if (data.reference.kind === "pdf") {
         $("#readerMeta").textContent = t("PDF \u539F\u9875 \xB7 \u539F\u6587\u53EA\u8BFB");
         $("#readerStatus").textContent = t("\u6B63\u5728\u6253\u5F00\u539F\u9875\u2026");
-        const bytes = await originalBook(id, controller.signal);
+        const bytes = await originalBook(id, controller2.signal);
         if (!active()) return;
         const view2 = await mountPDFReader({
           bytes,
@@ -20091,7 +20095,7 @@
           block: block2,
           content,
           controls: $("#readerPdfControls"),
-          signal: controller.signal,
+          signal: controller2.signal,
           active,
           onPosition(ci, bi) {
             if (!active()) return;
@@ -20122,7 +20126,7 @@
       } else if (data.reference.kind === "epub") {
         if (illustration !== void 0 && (!Number.isInteger(illustration) || illustration < 0)) throw new Error("\u63D2\u56FE\u5E8F\u53F7\u65E0\u6548\u3002");
         $("#readerMeta").textContent = t("EPUB \xB7 \u539F\u6587\u53EA\u8BFB");
-        const bytes = await originalBook(id, controller.signal);
+        const bytes = await originalBook(id, controller2.signal);
         if (!active()) return;
         const view2 = await mountEPUBReader({
           bytes,
@@ -20132,7 +20136,7 @@
           image: illustration,
           content,
           controls: $("#readerPdfControls"),
-          signal: controller.signal,
+          signal: controller2.signal,
           active,
           onPosition(ci, bi) {
             if (!active()) return;
@@ -20167,7 +20171,7 @@
         snapshot3.epubView = view2;
         return;
       } else if (image2) {
-        const bytes = await request2("/image?" + params({ id }), { signal: controller.signal });
+        const bytes = await request2("/image?" + params({ id }), { signal: controller2.signal });
         if (!active()) return;
         const img = el("img", "reader-image");
         img.src = bytes.dataUrl;
@@ -22823,10 +22827,10 @@ ${md2}
 
   // src/host/context.js
   function summarySignal(signal) {
-    const controller = new AbortController();
-    const timer2 = setTimeout(() => controller.abort(new Error("compression timeout")), SUMMARY_RESPONSE_TIMEOUT_MS);
-    const combined = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-    return { signal: combined, clear: () => clearTimeout(timer2), expired: () => controller.signal.aborted && !signal?.aborted };
+    const controller2 = new AbortController();
+    const timer2 = setTimeout(() => controller2.abort(new Error("compression timeout")), SUMMARY_RESPONSE_TIMEOUT_MS);
+    const combined = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, controller2.signal]) : controller2.signal;
+    return { signal: combined, clear: () => clearTimeout(timer2), expired: () => controller2.signal.aborted && !signal?.aborted };
   }
   async function contextJSON(path, options = {}) {
     const r = await apiFetch("/api/context" + path, options), data = await r.json();
@@ -23320,8 +23324,8 @@ ${md2}
     return speaker + "\uFF1A" + row.preview;
   }
   function renderSessions() {
-    const panel = $("#bookshelfSessions"), list2 = $("#bookshelfSessionList"), shelf = findShelf(selectedUid);
-    panel.hidden = !sessionPanelOpen || !shelf;
+    const panel2 = $("#bookshelfSessions"), list2 = $("#bookshelfSessionList"), shelf = findShelf(selectedUid);
+    panel2.hidden = !sessionPanelOpen || !shelf;
     $("#bookshelfSessionsBtn").setAttribute("aria-expanded", String(sessionPanelOpen));
     if (!sessionPanelOpen || !shelf) return;
     list2.replaceChildren(...sessionRows.map((row) => {
@@ -25460,8 +25464,8 @@ ${d.content || ""}` };
     const truncated = typeof text2 === "string" && text2.length > 64e3;
     const value = typeof text2 === "string" ? text2.slice(0, 64e3) : "";
     message._reasoning = value;
-    const panel = message.querySelector(":scope > .chat-reasoning");
-    if (panel) panel.remove();
+    const panel2 = message.querySelector(":scope > .chat-reasoning");
+    if (panel2) panel2.remove();
   }
   var init_reasoning = __esm({
     "src/host/reasoning.js"() {
@@ -25852,9 +25856,9 @@ ${d.content || ""}` };
       if (!state.collapsed) toggleBubble(false, persist);
       return;
     }
-    const panel = $("#materialsPanel").getBoundingClientRect(), rect = bubble.getBoundingClientRect();
+    const panel2 = $("#materialsPanel").getBoundingClientRect(), rect = bubble.getBoundingClientRect();
     const left = parseFloat(bubble.style.left) || rect.left, w = parseFloat(bubble.style.width) || 340;
-    if (left + w <= panel.left - 12) return;
+    if (left + w <= panel2.left - 12) return;
     const x = "24px";
     materialPlacement = { left: bubble.style.left, top: bubble.style.top, orbLeft: orb.style.left, shifted: x };
     bubble.style.left = x;
@@ -26306,6 +26310,17 @@ ${d.content || ""}` };
     ].filter(Boolean).join("\n");
     showSourceRef({ kind: "ferment", id: item.id, title: "\u540E\u53F0\u53D1\u9175 \xB7 " + item.title, text: text2, ferment_id: item.id });
   }
+  function captureSelectionQuote() {
+    const selection = getSelection();
+    if (!selection || !selection.rangeCount || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0);
+    if (!inWorkspace(range.commonAncestorContainer)) return null;
+    const text2 = String(selection).trim();
+    if (text2.length < 2) return null;
+    if (text2.length > 2e3) return { tooLong: true };
+    const ids = quoteBlocks().filter((node) => range.intersectsNode(node)).map((node) => node.closest("[data-id]")?.dataset.id).filter(Boolean);
+    return { text: text2, ids: [...new Set(ids)], noteUid: state.noteUid, pageId: state.pageId };
+  }
   function discussSelection(unclear) {
     if (unclear && state.generating) {
       showToast(t("\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002"));
@@ -26451,6 +26466,20 @@ ${d.content || ""}` };
     }, true);
     selBtn.addEventListener("mousedown", (e) => e.preventDefault());
     selBtn.addEventListener("click", (e) => {
+      if (e.target.closest("#selDebateBtn")) {
+        const selection = captureSelectionQuote();
+        if (selection?.tooLong) {
+          showToast(t("\u4E00\u6B21\u6700\u591A\u9009 2000 \u5B57\u6765\u5F00\u5EAD\u3002"));
+          return;
+        }
+        if (!selection) {
+          showToast(t("\u8BF7\u91CD\u65B0\u9009\u62E9\u4E00\u6BB5\u539F\u6587\u3002"));
+          return;
+        }
+        selBtn.style.display = "none";
+        document.dispatchEvent(new CustomEvent("alongside:debate", { detail: selection }));
+        return;
+      }
       if (getView()?.hasFocus() && !getView().state.selection.empty) {
         const current5 = getPM().pmSelectionText(getView()).trim();
         if (current5.length >= 2 && current5.length <= 2e3) {
@@ -26672,22 +26701,22 @@ ${d.content || ""}` };
   }
   function confirmRevisionRestore(r, detail, current5) {
     detail.querySelector(".revision-restore-confirm")?.remove();
-    const panel = el("dialog", "revision-restore-confirm");
-    panel.setAttribute("aria-labelledby", "restoreConfirmHeading");
+    const panel2 = el("dialog", "revision-restore-confirm");
+    panel2.setAttribute("aria-labelledby", "restoreConfirmHeading");
     const heading2 = el("h3", "", t("\u786E\u8BA4\u6062\u590D\u7248\u672C\uFF1F"));
     heading2.id = "restoreConfirmHeading";
-    panel.append(heading2);
+    panel2.append(heading2);
     const status2 = el("p", "", "\u5C06\u6062\u590D" + pageLabel(r) + "\u7684\u7B2C " + r.seq + " \u7248\u3002\u53EA\u66FF\u6362\u8FD9\u4E00\u9875\uFF0C\u5176\u4ED6\u9875\u4E0D\u53D8\uFF1B\u6062\u590D\u524D\u7684\u5185\u5BB9\u4F1A\u4FDD\u7559\u5728\u6765\u8DEF\u4E2D\u3002" + (r.content_json ? t("\u6392\u7248\u548C\u7EC4\u4EF6\u7ED3\u6784\u4E00\u5E76\u6062\u590D\u3002") : t("\u8FD9\u662F\u65E7\u7248 Markdown \u5FEB\u7167\uFF0C\u590D\u6742\u7EC4\u4EF6\u7684\u5E03\u5C40\u53EF\u80FD\u4E0D\u540C\u3002")));
-    panel.append(status2);
+    panel2.append(status2);
     let busy4 = false;
     const dismiss = () => {
-      panel.close();
-      panel.remove();
+      panel2.close();
+      panel2.remove();
     };
-    panel.addEventListener("cancel", (e) => {
+    panel2.addEventListener("cancel", (e) => {
       if (busy4) e.preventDefault();
     });
-    panel.addEventListener("close", () => panel.remove());
+    panel2.addEventListener("close", () => panel2.remove());
     const cancel = revisionButton(t("\u53D6\u6D88"), dismiss);
     const confirm = revisionButton(t("\u786E\u8BA4\u6062\u590D"), async () => {
       if (!current5() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
@@ -26736,9 +26765,9 @@ ${d.content || ""}` };
         if (!revisionDialog.open) focusHistoryEntry();
       }
     });
-    panel.append(cancel, confirm);
-    detail.append(panel);
-    panel.showModal();
+    panel2.append(cancel, confirm);
+    detail.append(panel2);
+    panel2.showModal();
     cancel.focus();
   }
   function focusHistoryEntry() {
@@ -27181,8 +27210,8 @@ ${d.content || ""}` };
     }
   }
   async function refreshBacklinks(generation) {
-    const panel = $("#backlinks");
-    if (!panel) return;
+    const panel2 = $("#backlinks");
+    if (!panel2) return;
     orderPageTail();
     if (generation == null) generation = refreshBacklinks._generation = (refreshBacklinks._generation || 0) + 1;
     const scope2 = workspaceScope.capture({ lane: "backlinks" }), who = bridgeToken();
@@ -27192,19 +27221,19 @@ ${d.content || ""}` };
     add.type = "button";
     add.onclick = () => openPicker(capture2());
     head.append(add);
-    panel.replaceChildren(head);
+    panel2.replaceChildren(head);
     const hint = el("p", "bl-hint", t("\u5728\u6B63\u6587\u53F3\u952E\u9009\u62E9\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\uFF0C\u6216\u70B9\u8FD9\u91CC\u9009\u62E9\u76EE\u6807\u9875\u3002"));
-    panel.append(hint);
+    panel2.append(hint);
     if (!state.noteId) return;
     try {
       const d = await request6("/api/page-links", { note_uid: state.noteUid, page_id: state.pageId, markdown: noteToMarkdown() });
       if (!scope2.current() || who !== bridgeToken() || generation !== refreshBacklinks._generation) return;
       for (const [title, rows] of [[t("\u94FE\u63A5\u5230 \u2192"), d.outgoing], [t("\u2190 \u5F15\u7528\u672C\u9875\u7684\u9875\u9762"), d.incoming]]) {
         if (!rows.length) continue;
-        panel.append(el("div", "bl-head", title));
+        panel2.append(el("div", "bl-head", title));
         const list2 = el("div", "bl-list");
         linkRows(list2, rows);
-        panel.append(list2);
+        panel2.append(list2);
       }
       if (d.outgoing.length || d.incoming.length) hint.remove();
     } catch {
@@ -28464,10 +28493,10 @@ ${d.content || ""}` };
     } catch (e) {
     }
   }
-  async function prepareProposalMutation() {
+  async function prepareProposalMutation({ force = false } = {}) {
     clearTimeout(dbSaveTimer);
     restoreProposalGuard();
-    if (!proposalModeOn()) return null;
+    if (!force && !proposalModeOn()) return null;
     const owner9 = proposalOwner();
     if (activeProposal) {
       if (activeProposal.reviewing) throw new Error("\u6B63\u5728\u5BA1\u9605\u63D0\u6848\uFF0C\u8BF7\u7A0D\u540E\u7F16\u8F91\u3002");
@@ -29873,22 +29902,22 @@ ${d.content || ""}` };
   var OUTLINE_THROTTLE_MS = 900;
   function fitPagePadding() {
     const pageEl = document.querySelector(".page");
-    const panel = document.querySelector("#pageInsights");
-    if (!pageEl || !panel) return;
+    const panel2 = document.querySelector("#pageInsights");
+    if (!pageEl || !panel2) return;
     if (document.body.classList.contains("bookshelf-open")) return;
     const bl = document.getElementById("backlinks");
-    const extra = panel.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
+    const extra = panel2.offsetHeight + (bl && bl.offsetHeight ? bl.offsetHeight + TAIL_BL_GAP_PX : 0) + TAIL_BREATH_PX;
     pageEl.style.paddingBottom = Math.max(TAIL_PADDING_FLOOR_PX, extra) + "px";
   }
   function bindInsights() {
-    const panel = $("#pageInsights");
-    if (!panel) return;
+    const panel2 = $("#pageInsights");
+    if (!panel2) return;
     const outline = el("div", "ins-outline");
     const related = el("div", "");
     related.id = "insRelated";
     const digest = el("div", "ins-digest-wrap");
     outline.hidden = true;
-    panel.append(related, digest);
+    panel2.append(related, digest);
     const refresh4 = () => {
       orderPageTail();
       renderOutline(outline);
@@ -29918,7 +29947,7 @@ ${d.content || ""}` };
     });
     applyTail();
     const tailRO = new ResizeObserver(() => fitPagePadding());
-    tailRO.observe(panel);
+    tailRO.observe(panel2);
     const blEl = document.getElementById("backlinks");
     if (blEl) tailRO.observe(blEl);
     document.addEventListener("alongside:page", refresh4);
@@ -32696,9 +32725,9 @@ ${d.content || ""}` };
     return !$("#materialsPanel").hidden;
   }
   function setOpen(open, persist = true) {
-    const panel = $("#materialsPanel"), reopen = $("#materialsReopen");
-    const changed = visible() !== open, focusWasInside = panel.contains(document.activeElement), focusWasReopen = document.activeElement === reopen;
-    panel.hidden = !open;
+    const panel2 = $("#materialsPanel"), reopen = $("#materialsReopen");
+    const changed = visible() !== open, focusWasInside = panel2.contains(document.activeElement), focusWasReopen = document.activeElement === reopen;
+    panel2.hidden = !open;
     reopen.hidden = open;
     document.body.classList.toggle("materials-open", open);
     if (changed && state.booted) avoidMaterials(open, persist);
@@ -34162,6 +34191,331 @@ ${d.content || ""}` };
   // src/entry-host.js
   init_note_pages();
   init_task_session();
+
+  // src/host/debate.js
+  init_editor_adapter();
+  init_bridge();
+  init_dom();
+  init_state();
+  init_workspace();
+  init_proposals();
+  init_tool_runner();
+  var SEAT_LABEL = { judge: "\u4E3B\u5BA1\u88C1\u5224", pro: "\u6B63\u65B9 \xB7 \u7ACB\u8BBA\u5E2D", con: "\u53CD\u65B9 \xB7 \u8D28\u8BE2\u5E2D" };
+  var PHASE_LABEL = { framing: "\u5F00\u5EAD", argument: "\u4EA4\u950B", mid: "\u4E2D\u573A", verdict: "\u7EC8\u5C40" };
+  var controller = null;
+  var currentSelection = null;
+  var currentVerdict = null;
+  var panel = null;
+  var activeCards = /* @__PURE__ */ new Map();
+  function ensurePanel() {
+    if (panel) return panel;
+    panel = document.createElement("aside");
+    panel.id = "debatePanel";
+    panel.className = "debate-panel";
+    panel.hidden = true;
+    panel.setAttribute("aria-label", "\u7EB8\u8FB9\u601D\u8FA8\u5EAD");
+    panel.innerHTML = `
+    <header class="debate-head">
+      <div><p class="debate-eyebrow">\u7EB8\u8FB9\u601D\u8FA8\u5EAD</p><h2>\u6B63\u53CD\u4E24\u5E2D \xB7 \u4E3B\u5BA1\u4E00\u4EBA</h2></div>
+      <button type="button" id="debateClose" class="debate-close" aria-label="\u5173\u95ED\u601D\u8FA8\u5EAD">\xD7</button>
+    </header>
+    <p id="debateStatus" class="debate-status" role="status" aria-live="polite">\u51C6\u5907\u5F00\u5EAD\u2026</p>
+    <blockquote id="debateQuote" class="debate-quote"></blockquote>
+    <div id="debateTurns" class="debate-turns" aria-live="polite"></div>
+    <div id="debateVerdict" class="debate-verdict"></div>
+    <footer class="debate-foot"><span id="debateMeta"></span><button type="button" id="debateStop">\u505C\u6B62</button></footer>`;
+    document.body.appendChild(panel);
+    $("#debateClose").addEventListener("click", () => {
+      panel.hidden = true;
+    });
+    $("#debateStop").addEventListener("click", () => {
+      if (!controller) return;
+      controller.abort(new Error("\u7528\u6237\u505C\u6B62\u601D\u8FA8"));
+      setStatus("\u5DF2\u505C\u6B62\uFF1B\u5DF2\u5B8C\u6210\u7684\u90E8\u5206\u4FDD\u7559\u5728\u8BB0\u5F55\u91CC\u3002");
+    });
+    return panel;
+  }
+  function setStatus(text2, kind = "") {
+    const node = $("#debateStatus");
+    if (!node) return;
+    node.textContent = text2;
+    node.dataset.kind = kind;
+  }
+  function resetPanel(selection) {
+    const p = ensurePanel();
+    p.hidden = false;
+    currentSelection = selection;
+    currentVerdict = null;
+    activeCards.clear();
+    $("#debateQuote").textContent = selection.text;
+    $("#debateTurns").replaceChildren();
+    $("#debateVerdict").replaceChildren();
+    $("#debateMeta").textContent = "";
+    $("#debateStop").hidden = false;
+    setStatus("\u6B63\u5728\u5F00\u5EAD\u2026");
+  }
+  function turnCard(data) {
+    const key = `${data.seat}-${data.round}-${data.phase}`;
+    const old = document.querySelector(`#debateTurns [data-turn="${key}"]`);
+    if (old) return old;
+    const card = document.createElement("section");
+    card.className = "debate-turn";
+    card.dataset.seat = data.seat;
+    card.dataset.turn = key;
+    const head = document.createElement("div");
+    head.className = "debate-turn-head";
+    const label2 = document.createElement("span");
+    label2.textContent = SEAT_LABEL[data.seat] || data.seat;
+    const phase = document.createElement("span");
+    phase.className = "debate-phase";
+    phase.textContent = PHASE_LABEL[data.phase] || "";
+    head.append(label2, phase);
+    const body2 = document.createElement("div");
+    body2.className = "debate-turn-body";
+    body2.setAttribute("aria-busy", "true");
+    card.append(head, body2);
+    $("#debateTurns").appendChild(card);
+    activeCards.set(data.seat, card);
+    card.scrollIntoView({ block: "nearest" });
+    return card;
+  }
+  function appendDelta(data) {
+    const card = activeCards.get(data.seat) || turnCard(data);
+    const body2 = card.querySelector(".debate-turn-body");
+    body2.textContent += data.text;
+  }
+  function renderVerdict(verdict) {
+    currentVerdict = verdict;
+    const box = $("#debateVerdict");
+    box.replaceChildren();
+    const title = document.createElement("h3");
+    title.textContent = "\u7EC8\u5C40\u88C1\u51B3";
+    box.appendChild(title);
+    const scoreRow = document.createElement("div");
+    scoreRow.className = "debate-scores";
+    for (const [key, label2] of [["evidence", "\u8BC1\u636E"], ["logic", "\u903B\u8F91"], ["resilience", "\u8FB9\u754C"]]) {
+      const cell = document.createElement("div");
+      cell.className = "debate-score";
+      const value = verdict.scores?.[key];
+      cell.innerHTML = `<b>${value == null ? "\u2014" : value}</b><span>${label2}</span>`;
+      scoreRow.appendChild(cell);
+    }
+    box.appendChild(scoreRow);
+    if (verdict.crux) {
+      const crux = document.createElement("p");
+      crux.className = "debate-crux";
+      crux.textContent = "\u4E89\u70B9\uFF1A" + verdict.crux;
+      box.appendChild(crux);
+    }
+    for (const [key, label2] of [["strongest_pro", "\u6B63\u65B9\u6700\u5F3A\u5904"], ["strongest_con", "\u53CD\u65B9\u6700\u5F3A\u5904"], ["unresolved", "\u5C1A\u672A\u89E3\u51B3"]]) {
+      if (!verdict[key]) continue;
+      const p = document.createElement("p");
+      p.className = "debate-note";
+      p.textContent = label2 + "\uFF1A" + verdict[key];
+      box.appendChild(p);
+    }
+    const addRevision = (kind, label2) => {
+      if (!verdict[kind]) return;
+      const section = document.createElement("section");
+      section.className = "debate-revision";
+      const h = document.createElement("h4");
+      h.textContent = label2;
+      const text2 = document.createElement("p");
+      text2.textContent = verdict[kind];
+      const button3 = document.createElement("button");
+      button3.type = "button";
+      button3.textContent = "\u91C7\u7EB3\u5E76\u751F\u6210\u4FEE\u8BA2\u63D0\u6848";
+      button3.addEventListener("click", () => applyRevision(kind).catch((e) => showToast(e.message || "\u751F\u6210\u4FEE\u8BA2\u5931\u8D25")));
+      section.append(h, text2, button3);
+      box.appendChild(section);
+    };
+    addRevision("stable_revision", "\u7A33\u5065\u6539\u5199");
+    addRevision("sharp_revision", "\u950B\u5229\u6539\u5199");
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "debate-copy";
+    copy.textContent = "\u590D\u5236\u5224\u8BCD";
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(verdict, null, 2));
+        showToast("\u5224\u8BCD\u5DF2\u590D\u5236");
+      } catch {
+        showToast("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u62E9\u6587\u672C\u3002");
+      }
+    });
+    box.appendChild(copy);
+    box.scrollIntoView({ block: "nearest" });
+  }
+  async function withProposalMutation2(fn) {
+    suspendProposalGuard();
+    try {
+      return await withToolMutation(fn);
+    } finally {
+      restoreProposalGuard();
+    }
+  }
+  async function applyRevision(kind) {
+    if (!currentSelection || !currentVerdict) throw new Error("\u6CA1\u6709\u53EF\u7528\u7684\u88C1\u51B3\u3002");
+    if (currentSelection.noteUid !== state.noteUid || currentSelection.pageId !== state.pageId) {
+      throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u7ECF\u53D8\u5316\uFF0C\u4E0D\u80FD\u628A\u65E7\u88C1\u51B3\u8D34\u5230\u5F53\u524D\u6B63\u6587\u3002");
+    }
+    if (currentSelection.ids.length !== 1) {
+      throw new Error("\u8DE8\u5757\u9009\u62E9\u6682\u4E0D\u652F\u6301\u4E00\u952E\u91C7\u7EB3\uFF0C\u8BF7\u590D\u5236\u6539\u5199\u7A3F\u540E\u624B\u52A8\u66FF\u6362\u3002");
+    }
+    if (!getView() || !getPM()) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\u3002");
+    const revision = String(currentVerdict[kind] || "").trim();
+    if (!revision) throw new Error("\u8FD9\u4E00\u6863\u6CA1\u6709\u751F\u6210\u6539\u5199\u7A3F\u3002");
+    const beforeHtml = workspaceHTML();
+    await prepareProposalMutation({ force: true });
+    const preTop = getBN().getDocument();
+    const error2 = await withProposalMutation2(() => getPM().applyWorkspaceOps(getView(), [{
+      op: "replace_text",
+      target_id: currentSelection.ids[0],
+      find_text: currentSelection.text,
+      text: revision
+    }]));
+    if (error2) throw new Error(error2);
+    await beginProposal({
+      beforeHtml,
+      beforeSig: blocksSignature(preTop, true),
+      agentSig: blocksSignature(),
+      summary: kind === "sharp_revision" ? "\u601D\u8FA8\u5EAD\u91C7\u7EB3\u950B\u5229\u6539\u5199" : "\u601D\u8FA8\u5EAD\u91C7\u7EB3\u7A33\u5065\u6539\u5199",
+      tool: "debate_verdict"
+    });
+    showToast("\u5DF2\u751F\u6210\u5F85\u5BA1\u4FEE\u8BA2\uFF1B\u70B9\u300C\u5E94\u7528\u300D\u540E\u624D\u4F1A\u5199\u5165\u6B63\u6587\u3002");
+    panel.hidden = true;
+  }
+  function handleEvent(event, data) {
+    if (event === "meta") {
+      $("#debateMeta").textContent = `\u6A21\u578B ${data.model || "\u5F53\u524D\u914D\u7F6E"} \xB7 ${data.rounds || 1} \u8F6E \xB7 \u7EA6 ${data.context_chars || 0} \u5B57\u4E0A\u4E0B\u6587`;
+      return;
+    }
+    if (event === "seat_start") {
+      if (data.phase !== "verdict") turnCard(data);
+      return;
+    }
+    if (event === "delta") {
+      appendDelta(data);
+      return;
+    }
+    if (event === "seat_end") {
+      if (data.phase === "verdict") return;
+      const card = turnCard(data);
+      const body2 = card.querySelector(".debate-turn-body");
+      body2.textContent = data.content || body2.textContent;
+      body2.setAttribute("aria-busy", "false");
+      return;
+    }
+    if (event === "verdict") {
+      renderVerdict(data);
+      setStatus("\u7EC8\u5C40\u5B8C\u6210\u3002\u53EF\u4EE5\u91C7\u7EB3\u6539\u5199\uFF0C\u6216\u590D\u5236\u5224\u8BCD\u3002", "done");
+      return;
+    }
+    if (event === "error") {
+      setStatus(data.message || "\u601D\u8FA8\u6CA1\u6709\u5B8C\u6210\uFF0C\u8BF7\u91CD\u8BD5\u3002", "error");
+      return;
+    }
+    if (event === "done") {
+      $("#debateStop").hidden = true;
+      if (data.status === "completed") setStatus("\u7EC8\u5C40\u5B8C\u6210\u3002\u53EF\u4EE5\u91C7\u7EB3\u6539\u5199\uFF0C\u6216\u590D\u5236\u5224\u8BCD\u3002", "done");
+    }
+  }
+  async function consumeSSE(response) {
+    if (!response.body) throw new Error("\u670D\u52A1\u7AEF\u6CA1\u6709\u8FD4\u56DE\u4E8B\u4EF6\u6D41\u3002");
+    const reader2 = response.body.getReader();
+    const decoder2 = new TextDecoder();
+    let buffer = "";
+    const parse50 = (block2) => {
+      const lines = block2.replace(/\r/g, "").split("\n");
+      let event = "message";
+      const data = [];
+      for (const line of lines) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data.push(line.slice(5).trim());
+      }
+      if (!data.length) return;
+      try {
+        handleEvent(event, JSON.parse(data.join("\n")));
+      } catch (e) {
+        if (event !== "delta") setStatus("\u4E8B\u4EF6\u89E3\u6790\u5931\u8D25\uFF1A" + e.message, "error");
+      }
+    };
+    for (; ; ) {
+      const { value, done } = await reader2.read();
+      if (done) break;
+      buffer += decoder2.decode(value, { stream: true });
+      let at;
+      while ((at = buffer.indexOf("\n\n")) >= 0) {
+        parse50(buffer.slice(0, at));
+        buffer = buffer.slice(at + 2);
+      }
+    }
+    if (buffer.trim()) parse50(buffer);
+  }
+  async function startDebate(selection) {
+    if (!bridgeAvailable()) {
+      showToast("\u5F00\u5EAD\u601D\u8FA8\u9700\u8981\u8FDE\u63A5\u6865\u63A5\u670D\u52A1\u3002");
+      return;
+    }
+    if (!selection || !selection.text) {
+      showToast("\u8BF7\u5148\u9009\u4E2D\u4E00\u6BB5\u539F\u6587\u3002");
+      return;
+    }
+    if (selection.noteUid !== state.noteUid || selection.pageId !== state.pageId) {
+      showToast("\u5DE5\u4F5C\u533A\u5DF2\u7ECF\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u539F\u6587\u3002");
+      return;
+    }
+    if (controller) {
+      showToast("\u5148\u505C\u6B62\u5F53\u524D\u8FD9\u573A\u601D\u8FA8\u3002");
+      return;
+    }
+    resetPanel(selection);
+    controller = new AbortController();
+    const mine = controller;
+    try {
+      const response = await apiFetch("/api/debates", {
+        method: "POST",
+        body: JSON.stringify({
+          note_uid: selection.noteUid,
+          page_id: selection.pageId,
+          selection_text: selection.text,
+          selection_ids: selection.ids || [],
+          rounds: 1
+        }),
+        signal: mine.signal,
+        timeoutMs: 2e4
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `\u5F00\u5EAD\u5931\u8D25\uFF08HTTP ${response.status}\uFF09`);
+      }
+      await consumeSSE(response);
+    } catch (error2) {
+      if (mine.signal.aborted) setStatus("\u5DF2\u505C\u6B62\uFF1B\u5DF2\u5B8C\u6210\u7684\u90E8\u5206\u4FDD\u7559\u5728\u8BB0\u5F55\u91CC\u3002");
+      else setStatus(error2.message || "\u601D\u8FA8\u6CA1\u6709\u5B8C\u6210\uFF0C\u8BF7\u91CD\u8BD5\u3002", "error");
+    } finally {
+      if (controller === mine) controller = null;
+      $("#debateStop").hidden = true;
+    }
+  }
+  function bindDebate() {
+    document.addEventListener("alongside:debate", (event) => {
+      startDebate(event.detail).catch((error2) => showToast(error2.message || "\u601D\u8FA8\u6CA1\u6709\u5B8C\u6210"));
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && panel && !panel.hidden && !controller) panel.hidden = true;
+    });
+  }
+  if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
+    get startDebate() {
+      return startDebate;
+    },
+    get currentVerdict() {
+      return currentVerdict;
+    }
+  });
+
+  // src/entry-host.js
   bindWorkspaceUI();
   bindWorkspaceLayout();
   bindLogging();
@@ -34170,6 +34524,7 @@ ${d.content || ""}` };
   bindWorkspace();
   bindBubble();
   bindSelection();
+  bindDebate();
   bindBacklinks();
   bindInsights();
   bindChat();

@@ -40,8 +40,10 @@ import './host/riso.css';
 import './host/workspace-ui.css';
 import './host/workspace-review.css';
 import './host/chat-tidy.css';
+import './host/debate.css';
 import {bindNotePages} from './host/note-pages.js';
 import {bindTaskSession} from './host/task-session.js';
+import {bindDebate} from './host/debate.js';
 
 // Bind after every module is initialized; only then restore the session/editor.
 bindWorkspaceUI();
@@ -52,6 +54,7 @@ bindI18n();   // 尽早应用静态文案（偏好加载完成时会再刷新一
 bindWorkspace();
 bindBubble();
 bindSelection();
+bindDebate();
 bindBacklinks();
 bindInsights();
 bindChat();
