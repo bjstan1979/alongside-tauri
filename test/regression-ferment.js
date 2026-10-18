@@ -48,6 +48,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     const beforeMemory=db.prepare('SELECT m.content FROM notes n LEFT JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,uid)?.content||'';
     assert.equal(beforeMemory,'');
     await section.locator('.task-item').filter({hasText:'来源示例1'}).getByRole('button',{name:'引用到对话'}).click();
+    /* 1.5.1 资料栏打开时会隐藏右侧对话列：先收起资料栏再看引用条。 */
+    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
     await page.locator('#bRef.show').waitFor();
     const refText=await page.locator('#bRefText').innerText();
     assert.match(refText,/后台发酵 · 来源示例1/);assert.match(refText,/ferment_id=attribution-1/);
@@ -65,6 +67,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     assert.equal(quotedMeta.reference_kind,'ferment');assert.equal(quotedMeta.ferment_id,'attribution-1');
     const afterMemory=db.prepare('SELECT m.content FROM notes n LEFT JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,uid)?.content||'';
     assert.equal(afterMemory,'','引用发酵候选不应写入长期记忆');
+    // 重新打开资料栏继续检查发酵状态（前面为了看引用条收起了它）。
+    await tb.openMaterials(page);await page.locator('#tasksTab').click();
+    if(await section.getByRole('button',{name:'刷新状态',exact:true}).isHidden())await section.locator('summary').first().click();
     // API fixture only for connected scheduling display; real backend outcomes verified above.
     await page.route('**/api/ferment?*',async route=>{const response=await route.fetch(),data=await response.json();data.config.connected=true;await route.fulfill({response,json:data});});
     await section.getByRole('button',{name:'刷新状态',exact:true}).click();

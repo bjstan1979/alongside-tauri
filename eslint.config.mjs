@@ -57,7 +57,8 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
-      'no-unused-vars': 'off',
+      // 存量告警按批清零；新模块在下方单独设为 error（棘轮）。
+      'no-unused-vars': ['warn', { args: 'after-used', argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
       'no-constant-condition': ['error', { checkLoops: 'none' }], // while(1)+break 是本仓惯用
       'no-empty': ['error', { allowEmptyCatch: true }],
       'no-prototype-builtins': 'off',
@@ -70,7 +71,7 @@ export default [
       'no-inner-declarations': 'off',
       // ESLint 10.x 新默认开启的存量风格规则：本仓不追这批旧账（修复在按需进行，非门禁项）
       'preserve-caught-error': 'off',
-      'no-useless-assignment': 'off',
+      'no-useless-assignment': 'warn',
     },
   },
   {

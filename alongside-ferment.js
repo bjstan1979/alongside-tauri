@@ -72,6 +72,8 @@ function webSources(raw){
 const localMs=s=>{const t=Date.parse(String(s||'').replace(' ','T'));return Number.isFinite(t)?t:0;};
 const digest=value=>crypto.createHash('sha256').update(String(value||'')).digest('hex');
 function installFerment({db,route,readBody,json,generate,connected,search,semantic=null,now=Date.now,interval=30000,offlineMs=OFFLINE_MS,idleCooldownMs=60000}){
+  const {createSchemaProbe}=require('./alongside-schema-probe.js');
+  const probe=createSchemaProbe(db);
   /* 惰性建库：不能在安装时立即 CREATE TABLE——旧库/测试可能在安装后才补齐
      context_* 表（contexts 建表后加列/迁移是常态）；首次用到才确保存在。 */
   let contextStoreRef=null;
@@ -116,28 +118,28 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,note_uid TEXT NOT NULL,
     started_at INTEGER NOT NULL,finished_at INTEGER NOT NULL,outcome TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS note_ferment_runs_owner ON note_ferment_runs(user,note_uid,id);`);
-  if(!db.prepare('PRAGMA table_info(note_ferment_config)').all().some(c=>c.name==='slice_cursor'))
+  if(!probe.hasColumn('note_ferment_config','slice_cursor'))
     db.exec('ALTER TABLE note_ferment_config ADD COLUMN slice_cursor INTEGER NOT NULL DEFAULT 0');
   // Install bounded window indexes without assuming newer optional tables exist.
-  if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='messages'").get())db.exec('CREATE INDEX IF NOT EXISTS note_ferment_messages_window ON messages(user,session,id)');
-  if(!db.prepare('PRAGMA table_info(note_ferment_config)').all().some(c=>c.name==='evidence_cursor'))
+  if(probe.hasTable('messages'))db.exec('CREATE INDEX IF NOT EXISTS note_ferment_messages_window ON messages(user,session,id)');
+  if(!probe.hasColumn('note_ferment_config','evidence_cursor'))
     db.exec("ALTER TABLE note_ferment_config ADD COLUMN evidence_cursor TEXT NOT NULL DEFAULT ''");
-  if(!db.prepare('PRAGMA table_info(note_ferment_config)').all().some(c=>c.name==='evidence_windows'))
+  if(!probe.hasColumn('note_ferment_config','evidence_windows'))
     db.exec('ALTER TABLE note_ferment_config ADD COLUMN evidence_windows INTEGER NOT NULL DEFAULT 0');
-  for(const col of ['source_role','source_ref','origin_session','fingerprint'])if(!db.prepare('PRAGMA table_info(note_ferment)').all().some(c=>c.name===col))db.exec("ALTER TABLE note_ferment ADD COLUMN "+col+" TEXT NOT NULL DEFAULT ''");
+  for(const col of ['source_role','source_ref','origin_session','fingerprint'])if(!probe.hasColumn('note_ferment',col))db.exec("ALTER TABLE note_ferment ADD COLUMN "+col+" TEXT NOT NULL DEFAULT ''");
   db.exec('CREATE INDEX IF NOT EXISTS note_ferment_fingerprint_owner ON note_ferment(user,note_uid,fingerprint)');
-  if(!db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='session'))return {close(){},tick:async()=>{}};
+  if(!probe.hasColumn('notes','session'))return {close(){},tick:async()=>{}};
   let active=null,closed=false;
   const cfg=(u,uid)=>db.prepare('SELECT * FROM note_ferment_config WHERE user=? AND note_uid=?').get(u,uid);
   const note=(u,uid)=>{
     if(!uid)return undefined;
-    const noteHasShelfUid=db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='bookshelf_uid');
+    const noteHasShelfUid=probe.hasColumn('notes','bookshelf_uid');
     const noteColumns=noteHasShelfUid?'note_uid,bookshelf_uid,title,session,updated_at,content_md':'note_uid,title,session,updated_at,content_md';
     return db.prepare(`SELECT ${noteColumns} FROM notes WHERE user=? AND note_uid=?`).get(u,uid);
   };
   // 只从本轮轮到的页读取 1200 字；游标跨天递增，避免每日配额重置后永远只读开头几段。
   const noteWindow=(u,n,cursor)=>{
-    const hasPages=!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get();
+    const hasPages=probe.hasTable('note_pages');
     const extras=hasPages?db.prepare('SELECT count(*) AS count FROM note_pages WHERE user=? AND note_uid=?').get(u,n.note_uid).count:0;
     const pageCount=extras+1,ordinal=cursor%pageCount,round=Math.floor(cursor/pageCount),limit=1200;
     const page=ordinal===0?null:db.prepare('SELECT page_id FROM note_pages WHERE user=? AND note_uid=? ORDER BY position LIMIT 1 OFFSET ?').get(u,n.note_uid,ordinal-1);
@@ -149,7 +151,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     return raw.trim()?(ordinal||start?'……':'')+raw+(ordinal<extras||start+limit<length?'……':''):'（笔记还没有正文）';
   };
   // 用户离线判定：本篇会话最近一条消息与笔记更新时间，都早于 offlineMs 才算离线
-  const hasMessages=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='messages'").get();
+  const hasMessages=()=>probe.hasTable('messages');
   // 用户离线判定：只看用户的真实活动——本篇会话里 role='user' 的消息与笔记保存时间。
   // 系统事件/唤醒回复/发酵自己的投递不算用户活动（否则发酵与唤醒会互相推迟，离线判定失真）。
   const lastActivity=(u,n)=>{
@@ -178,7 +180,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
       const msg=db.prepare("SELECT created_at FROM messages WHERE user=? AND role='user' ORDER BY id DESC LIMIT 1").get(user);
       if(msg)times.push(localMs(msg.created_at));
     }
-    const hasRevisions=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='note_revisions'").get();
+    const hasRevisions=probe.hasTable('note_revisions');
     if(hasRevisions){
       const rev=db.prepare("SELECT created_at FROM note_revisions WHERE user=? AND origin='user' ORDER BY id DESC LIMIT 1").get(user);
       if(rev)times.push(localMs(rev.created_at));
@@ -210,7 +212,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     catch(e){console.error('[ferment] 语义碰撞源失败',e?.message);return [];}
   }
   function evidenceFingerprint(u,n){
-    const hasTable=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name=?").get(name);
+    const hasTable=name=>probe.hasTable(name);
     let messages=[];
     if(hasMessages()&&n.session){
       const bindings=hasTable('context_bindings'),scopeBindings=hasTable('context_scope_bindings');
@@ -220,7 +222,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
       messages.sort((a,b)=>a.id-b.id);
     }
     const agreement=hasTable('note_agreements')?db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(u,n.note_uid):null;
-    const hasShelfUid=db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='bookshelf_uid');
+    const hasShelfUid=probe.hasColumn('notes','bookshelf_uid');
     const memory=hasTable('bookshelf_memories')&&hasShelfUid?db.prepare('SELECT m.content FROM notes n JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(u,n.note_uid)?.content||'':'';
     const companion=hasTable('companion_memories')?db.prepare('SELECT content,version,updated_at FROM companion_memories WHERE user=? AND note_uid=?').get(u,n.note_uid)||null:null;
     let pages=[];
@@ -231,7 +233,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
     // 碰撞源（优先级照 light-loop）：对话回响 > 笔记旧段 > 长期记忆 > 约定 > 心跳
     const signals={heartbeat:new Date(at).toISOString()};
     // Saved bindings are the authority: never mix companions, users or excluded turns.
-    const hasTable=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name=?").get(name);
+    const hasTable=name=>probe.hasTable(name);
     const bindings=hasTable('context_bindings'),excluded=hasTable('context_excluded_turns'),scopeBindings=hasTable('context_scope_bindings');
     const shelfUid=hasTable('bookshelves')&&n.bookshelf_uid?n.bookshelf_uid:null;
     if(hasMessages()&&n.session){
@@ -258,7 +260,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
       signals.history=picked;
     }
     signals.note_slice=noteWindow(u,n,cycleIndex);
-    signals.memory=(db.prepare("SELECT 1 FROM sqlite_master WHERE name='bookshelf_memories'").get()?db.prepare('SELECT m.content FROM notes n JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(u,n.note_uid)?.content:'')?.slice(0,800)||'';
+    signals.memory=(probe.hasTable('bookshelf_memories')?db.prepare('SELECT m.content FROM notes n JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(u,n.note_uid)?.content:'')?.slice(0,800)||'';
     const agreement=db.prepare('SELECT * FROM note_agreements WHERE user=? AND note_uid=?').get(u,n.note_uid);
     signals.agreement=agreement?{writing_now:agreement.writing_now||'',writing_intent:agreement.writing_intent||'',companion_role:agreement.companion_role||''}:null;
     return signals;
@@ -266,7 +268,7 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
   async function cycle(c,at){
     const n=note(c.user,c.note_uid);if(!n)return;
     const fingerprint=evidenceFingerprint(c.user,n);
-    const pageCount=(db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get() ? (db.prepare('SELECT count(*) AS count FROM note_pages WHERE user=? AND note_uid=?').get(c.user,n.note_uid).count||0)+1 : 1);
+    const pageCount=(probe.hasTable('note_pages') ? (db.prepare('SELECT count(*) AS count FROM note_pages WHERE user=? AND note_uid=?').get(c.user,n.note_uid).count||0)+1 : 1);
     if(c.evidence_cursor&&c.evidence_cursor===fingerprint&&Number(c.evidence_windows||0)>=pageCount){
       db.prepare('UPDATE note_ferment_config SET last_cycle_at=?,cycles_count=cycles_count+1 WHERE user=? AND note_uid=?').run(at,c.user,c.note_uid);
       return {outcome:'no_new_evidence',skipped:true};

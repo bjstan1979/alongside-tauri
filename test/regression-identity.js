@@ -159,23 +159,17 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     const history=await page.locator('#bThread').innerText();await form(page);await save(page,'');await page.locator('#settingsBtn').click();
     assert.equal(await page.locator('.b-name').isVisible(),false);assert.equal(await page.locator('#bThread').innerText(),history);
     check('real request uses custom identity; avatar-free stream; renaming preserves transcript');
-    // Header drag, persisted position, and keyboard-accessible collapsed entry.
+    // 1.5.1：桌面端对话是右侧固定栏，拖动 header 不再移动它；收起按钮只在窄屏出现。
     const before=await page.locator('#bubble').boundingBox(), handle=await page.locator('#bWatch').boundingBox();
     await page.mouse.move(handle.x+10,handle.y+5);await page.mouse.down();await page.mouse.move(handle.x-110,handle.y+45,{steps:6});await page.mouse.up();
-    const after=await page.locator('#bubble').boundingBox();assert.ok(after.x<before.x-100);
-    await page.locator('#minBtn').click();assert.equal(await page.locator('#orb .conversation-mark').count(),1);
-    await page.locator('#orb').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#bubble').isVisible(),true);
-    await page.waitForFunction(async expected=>{const r=await apiFetch('/api/preferences');const p=(await r.json()).preferences.bubblePos;return p?.collapsed===false&&Math.abs(p.x-expected)<2;},after.x);
-    await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
-    await page.locator('#bubble').waitFor({state:'visible'});
-    await page.waitForFunction(()=>{const box=document.querySelector('#bubble').getBoundingClientRect();return box.width>0&&box.height>0;});
-    assert.ok(Math.abs((await page.locator('#bubble').boundingBox()).x-after.x)<2);
-    check('free dragging, position memory, collapse and keyboard reopen survive');
+    const after=await page.locator('#bubble').boundingBox();assert.ok(Math.abs(after.x-before.x)<2,'桌面分栏不应被拖走');
+    assert.equal(await page.locator('#minBtn').isVisible(),false,'桌面端不显示收起按钮');
+    check('fixed two-column layout: header drag does not move the chat column');
     for(const [label,width,height,theme] of [['desktop',1440,960,'paper'],['night',1440,960,'night'],['mobile',390,844,'paper']]){
       await page.setViewportSize({width,height});await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
       await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="theme"]').click();await page.locator('#themeGrid [data-theme-set="'+theme+'"]').click();await page.locator('#settingsBtn').click();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-      const watch=await page.locator('#bWatch').boundingBox(),head=await page.locator('#dragHandle').boundingBox();assert.ok(watch.x-head.x<20,'blank title leaves no gap');
+      const watch=await page.locator('#bWatch').boundingBox(),head=await page.locator('#dragHandle').boundingBox();assert.ok(watch.x-head.x<48,'header 左内边距内不应出现额外空白');
       await page.screenshot({path:path.join(tmp,label+'.png'),fullPage:true});
     }
     assert.deepEqual(errors,[]);check('day/night/mobile layout and no browser errors');

@@ -16,12 +16,11 @@ function createSessionId(){
   return 's-'+Date.now()+'-'+require('node:crypto').randomBytes(3).toString('hex');
 }
 
-function hasColumn(db,table,column){
-  return db.prepare(`PRAGMA table_info(${JSON.stringify(table)})`).all().some(c=>c.name===column);
-}
-function hasTable(db,table){
-  return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
-}
+const {createSchemaProbe}=require('./alongside-schema-probe.js');
+const probes=new WeakMap();
+const probeFor=db=>{let p=probes.get(db);if(!p){p=createSchemaProbe(db);probes.set(db,p);}return p;};
+function hasColumn(db,table,column){return probeFor(db).hasColumn(table,column);}
+function hasTable(db,table){return probeFor(db).hasTable(table);}
 
 function ensureBookshelves(db,log=()=>{}){
   db.exec(`

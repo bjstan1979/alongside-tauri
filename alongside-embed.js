@@ -174,6 +174,8 @@ async function embedTexts(cfg,http,texts,{signal,beforeRequest,timeoutMs=60000,a
   return out;
 }
 function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,interval=90000,fetchImpl}){
+  const {createSchemaProbe}=require('./alongside-schema-probe.js');
+  const probe=createSchemaProbe(db);
   const cfg=resolveConfig(root);
   const http=fetchImpl||( (u,o)=>fetch(u,o));
   const client=(texts,options)=>embedTexts(cfg,http,texts,options);
@@ -220,7 +222,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     }
   }
   const cacheRevision=db.prepare('SELECT revision FROM embed_cache_revisions WHERE kind=? AND user=?');
-  const hasRefAssets=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='reference_assets'").get();
+  const hasRefAssets=()=>probe.hasTable('reference_assets');
   /* 单篇资料索引：章节/块展平 → 复用 notes 的分块节奏（CHUNK_TARGET 聚合），
      按 hash 复用旧向量，整篇替换。参考资料无页概念，坐标直接用章节/块号。 */
   async function indexReference(user,refId){
@@ -352,12 +354,12 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       return hits;
     }catch(e){log('[embed] 资料语义检索失败',e?.message);return [];}
   };
-  const hasTables=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='notes'").get();
+  const hasTables=()=>probe.hasTable('notes');
   const pagesOf=(user,uid)=>{
     const n=db.prepare('SELECT content_json,content_md FROM notes WHERE user=? AND note_uid=?').get(user,uid);
     if(!n)return null;
     const list=[{page_id:'page-1',content_json:n.content_json,content_md:n.content_md}];
-    if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_pages'").get())
+    if(probe.hasTable('note_pages'))
       for(const p of db.prepare('SELECT page_id,content_json,content_md FROM note_pages WHERE user=? AND note_uid=? ORDER BY position').all(user,uid))list.push(p);
     return list;
   };
@@ -399,7 +401,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   /* 过期双信号：①修订账本 seq（客户端保存后必入账，单调递增）；
      ②updated_at 精确字符串比对（兜住不入账的标题/页操作写入；同秒内的
      纯内容改动由 ①兜住）。 */
-  const hasRevisions=()=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE name='note_revisions'").get();
+  const hasRevisions=()=>probe.hasTable('note_revisions');
   const headSeq=(user,uid)=>hasRevisions()
     ?(db.prepare('SELECT max(seq) s FROM note_revisions WHERE user=? AND note_uid=?').get(user,uid)?.s||0):0;
   /* 过期篇目：从未索引过、模型换过、或双信号任一超前。 */
@@ -547,8 +549,8 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     user TEXT NOT NULL,bookshelf_uid TEXT NOT NULL,message_id INTEGER NOT NULL,
     hash TEXT NOT NULL,model TEXT NOT NULL,indexed_at INTEGER NOT NULL,chunks INTEGER NOT NULL,
     PRIMARY KEY(user,bookshelf_uid,message_id));`);
-  const hasMessageTable=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
-  const columnsOf=name=>new Set(db.prepare(`PRAGMA table_info(${name})`).all().map(c=>c.name));
+  const hasMessageTable=name=>probe.hasTable(name);
+  const columnsOf=name=>probe.columnsOf(name);
   if(hasMessageTable('messages')&&['id','user'].every(c=>columnsOf('messages').has(c)))
     db.exec(`CREATE TRIGGER IF NOT EXISTS messages_embed_delete AFTER DELETE ON messages BEGIN
       DELETE FROM message_embed_chunks WHERE user=OLD.user AND message_id=OLD.id;

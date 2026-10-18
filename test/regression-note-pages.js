@@ -113,7 +113,8 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     assert.equal((await api('note-pages/reorder',{note_uid:'n-00000000-0000-aaaa',expected_version:1,order:[]})).status,404,'他人/不存在笔记必须 404');
     assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,4,'被拒操作不得改动页集');
     const freshId=await page.evaluate(()=>state.pageId);
-    const reordered=await run('reorder_pages',{order:[extras[2],extras[1],extras[0]]});assert.equal(reordered.ok,true,'reorder 失败：'+(reordered.error||JSON.stringify(reordered)));
+    const applyBar=async()=>{const clicker=page.waitForSelector('#proposalBar.show',{timeout:8000}).then(()=>page.click('#proposalBar .pb-apply')).catch(()=>{});return clicker;};
+    const barPromise=applyBar();const reordered=await run('reorder_pages',{order:[extras[2],extras[1],extras[0]]});await barPromise;assert.equal(reordered.ok,true,'reorder 失败：'+(reordered.error||JSON.stringify(reordered)));
     assert.deepEqual(reordered.pages.map(p=>p.page_id),['page-1',extras[2],extras[1],extras[0]]);
     assert.equal(await page.evaluate(()=>state.pageId),freshId,'页序调整不得改变当前打开页');
     const afterReorder=await api('note-pages?note_uid='+uidRef+'&full=1');
@@ -162,7 +163,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const lastExtra=(await api('note-pages?note_uid='+uidRef)).pages.find(p=>p.page_id!=='page-1').page_id;
     assert.equal((await runDelete({page_id:lastExtra})).ok,true);
     assert.equal((await api('note-pages?note_uid='+uidRef)).pages.length,1,'附加页删尽后仅剩首页');
-    assert.equal((await run('reorder_pages',{order:[]})).ok,true,'无附加页时空 order 是合法 no-op');
+    {const bar=applyBar();const noop=await run('reorder_pages',{order:[]});await bar;assert.equal(noop.ok,true,'无附加页时空 order 是合法 no-op');}
     /* 审计闭环：被删页的来路快照可恢复——按原 page_id 重建（追加到末页），内容与删除前一致 */
     const verB=(await api('note-pages?note_uid='+uidRef+'&full=pages')).version;
     const beforeFailedRestore=await api('note-revisions?note_uid='+uidRef+'&limit=100');
@@ -188,7 +189,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.screenshot({path:path.join(tmp,'pages-desktop.png'),fullPage:true});await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'pages-night.png'),fullPage:true});
     await page.setViewportSize({width:1024,height:768});
     await tb.openMaterials(page);await page.locator('#materialsList').waitFor();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
-    await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await page.locator('#pageJumpSelect').isVisible(),'手机端翻页仍可用顶部页选择');
+    await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.locator('[data-workspace-view="note"]').click();assert.equal(await page.locator('#pageJumpSelect').isVisible(),false,'手机端写作工具栏整体收起（1.5.1 布局），不显示页选择');
     assert.deepEqual(errors,[]);console.log('PASS: leave and return restores page/session; desktop/night/mobile controls');console.log('Evidence: '+tmp);
   }catch(e){console.error('Evidence: '+tmp);if(page)await page.screenshot({path:path.join(tmp,'failure.png')}).catch(()=>{});throw e;}
   finally{await browser?.close();child?.kill();}

@@ -19,6 +19,9 @@
 
 ### 工程效率
 
+- 发酵/嵌入/书架模块的 `sqlite_master` 与 `PRAGMA` 探测改为进程内缓存（只缓存命中，兼容安装后动态建表），搜索与后台循环不再重复查 schema。
+- ESLint 全局把 `no-unused-vars` / `no-useless-assignment` 调为 warn，新模块仍为 error；存量告警按批清理。
+
 - 新增 `scripts/test-parallel.cjs` 与 `npm run test:full:parallel`（默认并发 2）：静态门禁/单测后并行跑重套件；串行 `test:full` 保留为权威链路。
 - ESLint 对新模块（模型门面/凭据/检索）启用 `no-unused-vars` 与 `no-useless-assignment` 为 error，旧模块按批迁移。
 
