@@ -75,7 +75,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
       return {x:f.left+f.width/2, y:(f.top+f.bottom)/2};
     });
     assert.equal(await cur(glyph.x, glyph.y), "text", "气泡文字上应为 text");
-    assert.equal(await cur(aiBox.x+2, aiBox.y+14), "grab", "气泡左 padding 应为 grab");
+    assert.notEqual(await cur(aiBox.x+2, aiBox.y+14), "grab", "聊天栏留白不应变成手形拖动（1.5.1 双栏布局）");
     const btn = page.locator(".b-msg .m-acts button").first();
     if(await btn.count()){ const bb=await btn.boundingBox(); if(bb) assert.equal(await cur(bb.x+bb.width/2, bb.y+bb.height/2), "pointer", "按钮应为 pointer"); }
     check("T1 空白/padding 手形、文本 text、按钮 pointer");

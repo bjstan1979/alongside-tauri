@@ -28,6 +28,8 @@
 
 ### 修复
 
+- 审阅模式下存在未处理提案时，`open_page` / `new_page` 明确拒绝并提示先应用或撤销，避免翻页绕过提案。
+
 - MCP 只读端点补齐多页：`list_notes` 报整本页数与总字数，`search_notes` 通过 `pages` 返回第 2..N 页命中，`read_note` 默认按页序拼接整本（可用 `page_id` 单页读取），不再只读 `notes` 第 1 页。
 - 「相关回访」改用当前页（或请求指定的 `page_id`）构造查询，不再固定用第 1 页正文。
 - 跨源来源校验提前到路由分发之前：`/mcp` 与静态路径不再绕过 Origin 白名单；`initialize` 的 `serverInfo.version` 读真实 `package.json` 版本。
