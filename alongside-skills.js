@@ -22,7 +22,7 @@ function listAudio(dir){
   return out;
 }
 const parseAudio=text=>{try{const list=JSON.parse(text||'[]');return Array.isArray(list)?list.filter(f=>f&&typeof f.name==='string'&&f.name.length<=300):[];}catch{return [];}};
-function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDir=process.env.PORTABLE_EXECUTABLE_DIR||'',platform=process.platform,now=Date.now,workerFile=path.join(__dirname,'alongside-skill-worker.js')}){
+function installSkills({db,route,readBody,json,root,vault=null,home=os.homedir(),portableDir=process.env.PORTABLE_EXECUTABLE_DIR||'',platform=process.platform,now=Date.now,workerFile=path.join(__dirname,'alongside-skill-worker.js')}){
   db.exec(`CREATE TABLE IF NOT EXISTS companion_skill_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled TEXT NOT NULL DEFAULT '[]',runtime TEXT NOT NULL DEFAULT 'native',policy TEXT NOT NULL DEFAULT 'ask',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
     CREATE TABLE IF NOT EXISTS skill_runs(id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,skill_id TEXT NOT NULL,runtime TEXT NOT NULL,command TEXT NOT NULL,status TEXT NOT NULL,stdout TEXT NOT NULL DEFAULT '',stderr TEXT NOT NULL DEFAULT '',exit_code INTEGER,truncated INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,finished_at INTEGER,config_version INTEGER NOT NULL,skill_hash TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS skill_runs_owner ON skill_runs(user,note_uid,created_at);`);
@@ -138,8 +138,9 @@ function installSkills({db,route,readBody,json,root,home=os.homedir(),portableDi
     if(builtin(r.skill_id)&&r.source_kind!=='command'){
       if(input.program!=='alongside-node'||input.args[0]!=='scripts/anysearch_cli.js'||input.args.some(a=>/^--api[_-]?key(?:=|$)/i.test(a)))bad('内置 AnySearch 请使用 alongside-node 和 scripts/anysearch_cli.js；Key 请在设置中配置。');
       const saved=db.prepare('SELECT config FROM model_configs WHERE user=?').get(r.user);
+      const cfg=JSON.parse(saved?.config||'{}');
       job.program=process.execPath;job.args=[path.join(builtinRoot,'anysearch/scripts/anysearch_cli.js'),...input.args.slice(1)];
-      job.env={...job.env,ANYSEARCH_API_KEY:searchEnvironment(JSON.parse(saved?.config||'{}'),r.user).ANYSEARCH_API_KEY,ELECTRON_RUN_AS_NODE:'1'};
+      job.env={...job.env,ANYSEARCH_API_KEY:searchEnvironment(vault?vault.openConfig(cfg):cfg,r.user).ANYSEARCH_API_KEY,ELECTRON_RUN_AS_NODE:'1'};
       job.cwd=skillDir;job.skillDir=skillDir;
       for(const key of [job.env.ANYSEARCH_API_KEY,job.env.TAVILY_API_KEY])if(key&&!secrets.includes(key))secrets.push(key);
     }else if(env.runtime==='wsl'){

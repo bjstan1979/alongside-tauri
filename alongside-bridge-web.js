@@ -3,12 +3,12 @@
 // 行为与拆分前逐行等价；归属调整说明见各模块头注释与主文件。
 /* Tavily CLI 网络搜索与网页正文提取（/api/search、/api/extract 与任务/发酵搜索共用）。 */
 const { execFile } = require("child_process");
-module.exports = function createWebSearch({ db, ROOT }){
+module.exports = function createWebSearch({ db, ROOT, secrets }){
 /* ---------- Tavily CLI 网络搜索与网页正文提取 ---------- */
 const {buildArgs,boundedResult,searchError}=require('./alongside-web.js');
 const {tvlyCommand,searchEnvironment}=require('./alongside-skills.js');
 async function runTvly(kind, input, signal, user='owner'){
-  const saved=JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config||'{}');
+  const saved=secrets?secrets.openConfig(JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config||'{}')):JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config||'{}');
   const args=buildArgs(kind,input),command=tvlyCommand();
   if(user!=='owner'&&!saved.tavilyKey)throw Object.assign(new Error('请在设置中配置当前账号的 Tavily API Key。'),{code:'SEARCH_AUTH',status:400});
   return new Promise((resolve, reject) => {

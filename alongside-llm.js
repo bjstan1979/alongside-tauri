@@ -14,9 +14,11 @@ const HEADER_TIMEOUT_MS = 180000;
 const IDLE_TIMEOUT_MS = 120000;
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
-function configOf(db, user) {
-  try { return JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config || '{}'); }
-  catch { return {}; }
+function configOf(db, user, vault) {
+  try {
+    const parsed = JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config || '{}');
+    return vault ? vault.openConfig(parsed) : parsed;
+  } catch { return {}; }
 }
 
 function isOpenAI(config) { return config && config.provider === 'openai'; }
@@ -228,19 +230,20 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
   return { choices: [choice] };
 }
 
-function createLLM({ db, antigravity, fetchImpl }) {
+function createLLM({ db, antigravity, secrets, fetchImpl }) {
   const fetchFn = fetchImpl || globalThis.fetch;
+  const readConfig = user => configOf(db, user, secrets);
   return {
-    config: user => configOf(db, user),
-    provider: user => isOpenAI(configOf(db, user)) ? 'openai' : 'antigravity',
+    config: readConfig,
+    provider: user => isOpenAI(readConfig(user)) ? 'openai' : 'antigravity',
     connected(user) {
-      const config = configOf(db, user);
+      const config = readConfig(user);
       if (isOpenAI(config)) return !!(config.base && config.key && config.model);
       const status = antigravity.status(user);
       return status.connected && !status.needsLogin;
     },
     generate(user, body, options) {
-      const config = configOf(db, user);
+      const config = readConfig(user);
       if (!isOpenAI(config)) return antigravity.generate(user, body, options);
       return openaiGenerate(config, body, options, fetchFn);
     },

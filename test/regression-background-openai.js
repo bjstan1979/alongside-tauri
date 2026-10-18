@@ -4,6 +4,7 @@
    本地 mock /chat/completions，不触真实供应商。 */
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { spawn } = require('node:child_process'), net = require('node:net'), http = require('node:http');
+const { DatabaseSync } = require('node:sqlite');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const check = s => console.log('PASS: ' + s);
@@ -32,6 +33,12 @@ async function freePort() { return new Promise(resolve => { const s = net.create
     await until(async () => { try { return (await fetch(base + '/api/session')).status === 401; } catch { return false; } });
     const saved = await api('/api/model-config', { expected_version: 0, config: { provider: 'openai', base: 'http://127.0.0.1:' + modelPort + '/v1', key: 'sk-bg-test', model: 'gpt-4o-mini' } });
     assert.equal(saved.status, 200, '模型配置应保存：' + await saved.text());
+    const storedDb = new DatabaseSync(path.join(tmp, 'alongside.db'), { readOnly: true });
+    const stored = storedDb.prepare("SELECT config FROM model_configs WHERE user='owner'").get().config;
+    storedDb.close();
+    assert.equal(stored.includes('sk-bg-test'), false, '数据库不得保存明文 Key');
+    assert.match(stored, /enc:v1:/, 'API Key 必须加密落库');
+    assert.equal((await (await api('/api/model-config')).json()).config.key, 'sk-bg-test', '读取时必须解密');
     const noteRes = await api('/api/notes', { title: '后台兼容接口', content_md: '等待后台结论。', content_json: { schema: 1, format: 'alongside-blocknote', blocks: [{ id: 'b1', type: 'paragraph', props: {}, content: [{ type: 'text', text: '等待后台结论。', styles: {} }], children: [] }] } });
     const noteText = await noteRes.text();
     assert.equal(noteRes.status, 200, '笔记创建失败：' + noteText);

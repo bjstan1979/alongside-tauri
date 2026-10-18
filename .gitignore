@@ -33,6 +33,9 @@ memory-*.md
 # 桥接访问令牌
 .alongside-token
 
+# 凭据加密主密钥（丢失后已保存的 API Key / 可查看成员令牌不可恢复）
+.alongside-secret*
+
 # Google OAuth credentials (server-side, owner-only)
 .alongside-antigravity.json*
 

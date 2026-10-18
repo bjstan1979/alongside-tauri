@@ -212,7 +212,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
   created_at TEXT DEFAULT (datetime('now','localtime'))
 )`);
 // Stable management identity survives token rotation and database VACUUM.
-for(const column of ["member_id TEXT", "disabled INTEGER NOT NULL DEFAULT 0", "version INTEGER NOT NULL DEFAULT 1"]){
+for(const column of ["member_id TEXT", "disabled INTEGER NOT NULL DEFAULT 0", "version INTEGER NOT NULL DEFAULT 1", "token_sealed TEXT", "token_algo TEXT NOT NULL DEFAULT 'plain'"]){
   try{ db.exec(`ALTER TABLE users ADD COLUMN ${column}`); }catch(e){ if(!/duplicate column/i.test(e.message)) throw e; }
 }
 for(const row of db.prepare("SELECT rowid FROM users WHERE member_id IS NULL").all()){

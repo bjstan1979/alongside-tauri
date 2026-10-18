@@ -18,10 +18,10 @@ const { installContext } = require('./alongside-context-store.js');
 const { installBookshelves } = require('./alongside-bookshelves.js');
 const { createLLM } = require('./alongside-llm.js');
 
-module.exports = function installRoutesCore({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession }){
+module.exports = function installRoutesCore({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets }){
 const pages=createPages(db);
 /* 后台任务/发酵与聊天共用「用户当前配置的模型」，不再硬绑 Google OAuth。 */
-const llm=createLLM({db,antigravity});
+const llm=createLLM({db,antigravity,secrets});
 require('./alongside-proposals.js').installProposals({db,route,readBody,json,pages});
 installBookshelves({db,route,readBody,json});
 route('GET','/api/note-pages',({u,res,USER})=>{
@@ -242,7 +242,7 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
 const refSemantic={fn:null};   // embed 装配后回填（装配顺序：references 在 embed 之前）
 installReferences({db,route,readBody,json,semanticReferences:(...a)=>refSemantic.fn?refSemantic.fn(...a):[]});
 require('./alongside-links-store.js').installPageLinks({db,route,readBody,json});
-const skills=installSkills({db,route,readBody,json,root:DATA});
+const skills=installSkills({db,route,readBody,json,root:DATA,vault:secrets});
 require('./alongside-voice.js').installVoice({route,readBody,json,root:DATA});
 installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBusy(user,uid)||ferment.hasActiveNote(user,uid)});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});

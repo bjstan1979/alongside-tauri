@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { tvlyCommand } = require('./alongside-skills.js');
-module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT }){
+module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets }){
 db.exec(`CREATE TABLE IF NOT EXISTS note_inbox(
   id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,text TEXT NOT NULL,
   source TEXT NOT NULL DEFAULT 'web',status TEXT NOT NULL DEFAULT 'new',
@@ -120,7 +120,8 @@ route('POST','/api/preferences',async({req,res,USER})=>{
 // Model credentials are private account data, never included in logs or public assets.
 function modelConfigResponse(USER){
   const row=db.prepare('SELECT config,version FROM model_configs WHERE user=?').get(USER);
-  return {config:row?JSON.parse(row.config):{},version:row?.version||0,legacy_allowed:USER==='owner'};
+  const config=row?JSON.parse(row.config):{};
+  return {config:secrets?secrets.openConfig(config):config,version:row?.version||0,legacy_allowed:USER==='owner'};
 }
 function validateModelConfig(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw new HttpError(400,'config 必须是对象');
@@ -172,7 +173,7 @@ route('GET','/api/environment',({res,USER})=>{
 route('POST','/api/model-config',async({req,res,USER})=>{
   const body=JSON.parse(await readBody(req,65536)||'{}');
   if(!Number.isSafeInteger(body.expected_version)||body.expected_version<0)return json(res,400,{error:'expected_version required'});
-  const config=JSON.stringify(validateModelConfig(body.config));
+  const config=JSON.stringify(secrets?secrets.sealConfig(validateModelConfig(body.config)):validateModelConfig(body.config));
   const result=body.expected_version===0
     ?db.prepare('INSERT OR IGNORE INTO model_configs(user,config) VALUES(?,?)').run(USER,config)
     :db.prepare("UPDATE model_configs SET config=?,version=version+1,updated_at=datetime('now') WHERE user=? AND version=?").run(config,USER,body.expected_version);

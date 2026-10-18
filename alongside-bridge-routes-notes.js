@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment }){
+module.exports = function installRoutesNotes({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets }){
 // Explicit authenticated UI requests only; deliberately not registered as a
 // model tool and never folded into the existing companion-memory ledger.
 const CARE_UID=/^care-[a-f0-9]{32}$/;
@@ -800,7 +800,9 @@ route("POST", "/api/users", async ({ req, res, USER }) => {
   if(existing) return json(res, 409, { error: "成员名已存在，请在列表中管理已有成员" });
   const token = crypto.randomBytes(16).toString("hex");
   const member_id = crypto.randomUUID();
-  db.prepare("INSERT INTO users (token, name, member_id) VALUES (?, ?, ?)").run(token, uname, member_id);
+  /* 令牌只存 SHA-256（鉴权）与 AES-GCM 密文（owner 查看）；原始值仅在此响应返回一次。 */
+  db.prepare("INSERT INTO users (token, name, member_id, token_sealed, token_algo) VALUES (?, ?, ?, ?, 'sha256')")
+    .run(secrets.hashToken(token), uname, member_id, secrets.seal(token));
   log("创建用户:", uname);
   return json(res, 200, { ok: true, user: uname, member_id, token });
 });
@@ -818,15 +820,20 @@ for(const endpoint of ["token", "manage"]){
     if(member.version !== body.version) return json(res, 409, { error: "成员状态已变化，请刷新列表后重试" });
     if(endpoint === "token"){
       if(member.disabled) return json(res, 409, { error: "成员已停用，请先重新启用" });
-      return json(res, 200, { token: member.token });
+      const token = member.token_sealed ? secrets.open(member.token_sealed) : member.token;
+      return json(res, 200, { token });
     }
     const action = body.action;
     if(!["rotate", "disable", "enable"].includes(action)) return json(res, 400, { error: "未知操作" });
     if((action === "enable") !== !!member.disabled) return json(res, 409, { error: "成员状态不适合此操作，请刷新列表" });
-    const token = action === "disable" ? member.token : crypto.randomBytes(16).toString("hex");
-    db.prepare("UPDATE users SET token=?, disabled=?, version=version+1 WHERE member_id=? AND version=?")
-      .run(token, action === "disable" ? 1 : 0, member.member_id, member.version);
-    return json(res, 200, { ok: true, ...(action === "disable" ? {} : { token }) });
+    const token = action === "disable" ? null : crypto.randomBytes(16).toString("hex");
+    if(action === "disable"){
+      db.prepare("UPDATE users SET disabled=1, version=version+1 WHERE member_id=? AND version=?").run(member.member_id, member.version);
+      return json(res, 200, { ok: true });
+    }
+    db.prepare("UPDATE users SET token=?, token_sealed=?, token_algo='sha256', disabled=0, version=version+1 WHERE member_id=? AND version=?")
+      .run(secrets.hashToken(token), secrets.seal(token), member.member_id, member.version);
+    return json(res, 200, { ok: true, token });
   });
 }
 

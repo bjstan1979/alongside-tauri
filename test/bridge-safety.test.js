@@ -39,6 +39,12 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
   });
   await t.test('images require owner access, browser cookie is image-only and revocable',async()=>{
     const member=await api('users',{name:'alice'});assert.equal(member.status,200);const alice=member.data.token;
+    const memberRow=db.prepare("SELECT token,token_sealed,token_algo FROM users WHERE name='alice'").get();
+    assert.match(memberRow.token,/^[a-f0-9]{64}$/,'成员令牌只存 SHA-256');
+    assert.equal(memberRow.token_algo,'sha256');
+    assert.match(memberRow.token_sealed,/^enc:v1:/,'可查看令牌必须加密存储');
+    assert.notEqual(memberRow.token,alice,'数据库不得出现令牌明文');
+    assert.equal((await api('users/token',{member_id:member.data.member_id,version:1})).data.token,alice,'owner 仍可解密查看');
     const uploaded=await api('upload_image',{dataUrl:'data:image/png;base64,'+PNG},alice);assert.equal(uploaded.status,200);
     const url=uploaded.data.url,cookie=uploaded.cookie.split(';')[0];
     assert.match(url,/\/img-[0-9a-f-]{36}\.png$/);assert.match(uploaded.cookie,/HttpOnly/);assert.match(uploaded.cookie,/Path=\/images\//);

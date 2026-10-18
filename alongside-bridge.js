@@ -127,18 +127,24 @@ function tokenEqual(a, b){
    宁可每请求直查可见最新状态；成员表极小，行读取本身近零成本。 */
 let _usersStmt = null;
 function activeUsers(){
-  return (_usersStmt ||= db.prepare("SELECT name, token FROM users WHERE disabled=0")).all();
+  return (_usersStmt ||= db.prepare("SELECT name, token, token_sealed FROM users WHERE disabled=0")).all();
 }
 function userTokenByName(name){
-  return activeUsers().find(r => r.name === name && String(r.name).toLowerCase() !== "owner")?.token;
+  const row=activeUsers().find(r => r.name === name && String(r.name).toLowerCase() !== "owner");
+  if(!row) return null;
+  /* 新库只存哈希 + 密文；外部直接写入的明文令牌优先按明文处理（同时使旧图片 cookie 失效）。 */
+  if(row.token_sealed && /^[a-f0-9]{64}$/.test(String(row.token))) return secrets.open(row.token_sealed);
+  return row.token;
 }
 function authUser(req, u){
   const given = String(req.headers["x-alongside-token"] || u.searchParams.get("token") || "");
   if(tokenEqual(given, BRIDGE_TOKEN)) return "owner";
   /* 成员令牌同样 timing-safe：取回内存逐项比较，不因前缀不同提前终止。
-     历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。 */
+     历史版本曾允许创建名为 owner 的子用户；此类令牌一律吊销，避免继承主用户权限与数据。
+     新库存 SHA-256；兼容外部直接写入的明文令牌（本进程内仍可登录，下次启动时迁移）。 */
+  const hashed = secrets.hashToken(given);
   for(const row of activeUsers())
-    if(tokenEqual(given, row.token) && String(row.name).toLowerCase() !== "owner") return row.name;
+    if((tokenEqual(given, row.token) || tokenEqual(hashed, row.token)) && String(row.name).toLowerCase() !== "owner") return row.name;
   return null;
 }
 const imageSignature = value => crypto.createHmac('sha256',BRIDGE_TOKEN).update('image-only:'+value).digest('base64url');
@@ -169,11 +175,37 @@ adoptPending(DATA, log);
 /* ---------- 数据库（schema/迁移见 alongside-bridge-schema.js）---------- */
 const db = require('./alongside-bridge-schema.js')({ DB_PATH, DATA, ROOT, IMG_DIR, noteUid, ensureBookshelves, ensureBookshelfSessions, normalizeBookshelfTitles, log });
 
+/* 凭据密钥与一次性迁移：成员令牌转 SHA-256 + 密文，模型配置密钥转 AES-GCM。
+   主密钥在 DATA/.alongside-secret（0600）；丢失只影响已保存的 Key/令牌可读性。 */
+const { createSecrets } = require('./alongside-secrets.js');
+const secrets = createSecrets({ root: DATA, log });
+function migrateSecrets(){
+  let changed = 0;
+  db.exec('BEGIN');
+  try{
+    for(const row of db.prepare('SELECT rowid,token,token_algo FROM users').all()){
+      const raw = String(row.token || '');
+      if(!raw) continue;
+      if(row.token_algo === 'sha256' && /^[a-f0-9]{64}$/.test(raw)) continue;
+      db.prepare("UPDATE users SET token=?,token_sealed=?,token_algo='sha256' WHERE rowid=?").run(secrets.hashToken(raw), secrets.seal(raw), row.rowid);
+      changed++;
+    }
+    for(const row of db.prepare('SELECT user,config FROM model_configs').all()){
+      let parsed;try{ parsed = JSON.parse(row.config || '{}'); }catch{ continue; }
+      const sealed = JSON.stringify(secrets.sealConfig(parsed));
+      if(sealed !== row.config){ db.prepare('UPDATE model_configs SET config=? WHERE user=?').run(sealed, row.user); changed++; }
+    }
+    db.exec('COMMIT');
+  }catch(e){ try{ db.exec('ROLLBACK'); }catch{} log('凭据迁移失败：' + (e.message || e)); return; }
+  if(changed) log('凭据迁移完成：' + changed + ' 项已加密/哈希');
+}
+migrateSecrets();
+
 /* ---------- HTTP 基础设施（readBody/CAS/json 等，见 alongside-bridge-httputil.js）---------- */
 const { HttpError, CAS_MISS, readBody, teardownAfterAbort, json, literalLike, clampLimit } = require('./alongside-bridge-httputil.js')();
 
 /* ---------- 搜索/媒体/静态（见 alongside-bridge-web/media/static.js）---------- */
-const { webSearch, webExtract } = require('./alongside-bridge-web.js')({ db, ROOT });
+const { webSearch, webExtract } = require('./alongside-bridge-web.js')({ db, ROOT, secrets });
 const { saveDataUrlImage } = require('./alongside-bridge-media.js')({ db, IMG_DIR });
 const { serveStatic } = require('./alongside-bridge-static.js')({ ROOT });
 
@@ -186,10 +218,10 @@ const { serveStatic } = require('./alongside-bridge-static.js')({ ROOT });
 const ROUTES = new Map();   // method+' '+path → handler；查找 O(1)（旧数组 find 每请求线性扫 100+ 项）
 function route(method, pathname, handler){ ROUTES.set(method + " " + pathname, handler); }
 /* ---------- 域安装器装配与路由注册（拆分见 alongside-bridge-routes-*.js）---------- */
-const { pages, skills, protection, tasks, embed, ferment } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession });
+const { pages, skills, protection, tasks, embed, ferment } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets });
 const { deleteNote, countWords } = require('./alongside-bridge-notefns.js')({ db, log, getTasks: () => tasks });
-require('./alongside-bridge-routes-companion.js')({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT });
-require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment });
+require('./alongside-bridge-routes-companion.js')({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets });
+require('./alongside-bridge-routes-notes.js')({ db, route, readBody, json, HttpError, CAS_MISS, clampLimit, literalLike, countWords, deleteNote, webSearch, webExtract, saveDataUrlImage, embed, antigravity, ProviderError, crypto, log, DocumentCodec, pages, noteUid, recordShelfSession, shelfSession, createBookshelfUid, createSessionId, ICONS, INSTANCE_NAME, ferment, secrets });
 
 const EXTRA_ORIGINS = new Set(String(process.env.ALONGSIDE_ALLOWED_ORIGINS || "")
   .split(",").map(s => s.trim()).filter(Boolean));
