@@ -13,15 +13,19 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const PNG='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'_media-menu-img.b64'),'utf8').trim();
 let pass=0,fail=0;const check=(n,ok,d)=>{ok?pass++:fail++;console.log('  '+(ok?'✓':'✗')+' '+n+(d?'  —— '+d:''));};
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-mmenu-'));
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)))fs.cpSync(path.join(root,f),path.join(tmp,f));
-  for(const d of ['vendor','bn-assets'])fs.cpSync(path.join(root,d),path.join(tmp,d),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const token='media-menu-test';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-mmenu-' });
+
+
+
+  token='media-menu-test';
+  token='media-menu-test';
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore' });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   process.once('exit',()=>{try{child.kill('SIGKILL');}catch{}});
   for(let i=0;i<100;i++){if(await fetch('http://127.0.0.1:'+port+'/').then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-  const browser=await tb.launchBrowser();
+  const browser=await harness.launchBrowser();
   const page=await browser.newPage({viewport:{width:1400,height:950}});
   page.on('pageerror',e=>console.log('[pageerror]',String(e).slice(0,150)));
   await tb(page,token);

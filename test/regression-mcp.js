@@ -3,10 +3,11 @@
 const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
 const {spawn}=require('node:child_process'), net=require('node:net'), http=require('node:http');
 const assert=require('node:assert/strict');
+const { freePort } = require('./_ports');
 const root=path.resolve(__dirname,'..');
 const check=s=>console.log('PASS: '+s);
 const until=(fn,ms=15000)=>new Promise((resolve,reject)=>{const end=Date.now()+ms;const t=setInterval(async()=>{try{if(await fn()){clearInterval(t);resolve();}}catch{}if(Date.now()>end){clearInterval(t);reject(new Error('fixture timeout'));}},50);});
-async function freePort(){return new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});}
+
 function mockVec(text){
   const v=[0,0,0];
   if(/黛玉|宝玉|木石/.test(text))v[0]=1;
@@ -20,6 +21,7 @@ function mockVec(text){
 const doc=blocks=>({schema:1,format:'alongside-blocknote',blocks});
 const P=text=>({id:'b'+Math.random().toString(16).slice(2,8),type:'paragraph',props:{},content:[{type:'text',text,styles:{}}],children:[]});
 (async()=>{
+  let bridge, base, port, token, browser, child;
   const embedPort=await freePort();
   const server=http.createServer((req,res)=>{
     let body='';req.on('data',c=>body+=c);req.on('end',()=>{
@@ -29,11 +31,14 @@ const P=text=>({id:'b'+Math.random().toString(16).slice(2,8),type:'paragraph',pr
     });
   });
   await new Promise(r=>server.listen(embedPort,'127.0.0.1',r));
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-mcp-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-mcp-' });
+
   fs.writeFileSync(path.join(tmp,'embedding.json'),JSON.stringify({base:'http://127.0.0.1:'+embedPort+'/v1',model:'mock-embed',key:'sk-embed-fixture-key-000000'}));
-  const port=await freePort(),base='http://127.0.0.1:'+port,token='mcp-isolated-owner';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
+
+  token='mcp-isolated-owner';
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   try{
     await until(async()=>{try{return (await fetch(base+'/api/embed/status')).status===401;}catch{return false;}});
