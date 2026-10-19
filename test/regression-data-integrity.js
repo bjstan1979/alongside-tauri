@@ -3,9 +3,9 @@
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net');
 const {spawn}=require('node:child_process');
 const {chromium}=require('playwright'),tb=require('./_tb');
-const root=path.resolve(__dirname,'..'), tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'alongside-integrity-'));
+const harness=require('./_harness');
+const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-integrity-' });
 fs.mkdirSync(tmp,{recursive:true});
-for(const f of require('./_server-files.js').ALL) fs.cpSync(root+'/'+f,tmp+'/'+f,{recursive:true});
 const results={};
 const assert=require('node:assert/strict');
 const checks={
@@ -27,13 +27,12 @@ const checks={
 };
 const record=(k,v)=>{results[k]=v;fs.writeFileSync(tmp+'/results.json',JSON.stringify(results,null,2));checks[k](v);console.log('PASS: '+k);};
 (async()=>{
- const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
- const child=spawn(process.execPath,[tmp+'/alongside-bridge.js',String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:'isolated-review-only'},stdio:['ignore','pipe','pipe']});
+ const bridge=await harness.startBridge({ cwd:tmp, token:'isolated-review-only', stdio:['ignore','pipe','pipe'] });
+ const child=bridge.child, base=bridge.base, port=bridge.port;
  let stderr='';child.stderr.on('data',b=>stderr+=b);
- let browser;const base='http://127.0.0.1:'+port;
+ let browser;
  try{
-  for(let i=0;i<80;i++){if(await fetch(base+'/').then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-  browser=await tb.launchBrowser();
+  browser=await harness.launchBrowser();
   const page=await browser.newPage();await tb(page,'isolated-review-only');
   await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
   await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
@@ -188,5 +187,5 @@ const record=(k,v)=>{results[k]=v;fs.writeFileSync(tmp+'/results.json',JSON.stri
   await new Promise(r=>setTimeout(r,150));
   record('malformed_url',{response,exitCode:child.exitCode,signal:child.signalCode,stillResponding:await fetch(base+'/').then(r=>r.ok).catch(()=>false),stderr});
  console.log('PASS: integrity regressions; evidence: '+tmp);
- }finally{if(browser)await browser.close();child.kill('SIGTERM');}
+ }finally{if(browser)await browser.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -5,13 +5,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const assert=require('node:assert/strict'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 (async()=>{
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-formatting-'));
- for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(__dirname,'..',f),path.join(tmp,f),{recursive:true});
- require('esbuild').buildSync({entryPoints:[path.join(__dirname,'../src/entry-host.js')],bundle:true,format:'iife',outfile:path.join(tmp,'alongside-host.js'),loader:{'.woff2':'file'},assetNames:'bn-assets/[name]-[hash]'});
- require('esbuild').buildSync({entryPoints:[path.join(__dirname,'../src/entry-pm.js')],bundle:true,minify:true,format:'iife',outfile:path.join(tmp,'alongside-pm.js'),jsx:'automatic',loader:{'.jsx':'jsx','.woff':'file','.woff2':'file'},assetNames:'bn-assets/[name]-[hash]',alias:{'@blocknote/react/style.css':path.join(__dirname,'../src/bn/empty.css')}});
- const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
- const base='http://127.0.0.1:'+port,token='formatting-isolated';
- const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
+ /* 夹具/桥接走 harness：host/pm bundle 用仓库预构建版（harness 符号链接），
+    省掉每次的两次 esbuild。格式化套件测的是 src/host 层行为，与 bundle 内容一致。 */
+ const harness=require('./_harness');
+ const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-formatting-' });
+ const token='formatting-isolated';
+ const bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore' });
+ const base=bridge.base, child=bridge.child;
  let browser;
  try{
   for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}

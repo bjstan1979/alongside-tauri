@@ -5,18 +5,19 @@ const tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('test condition timed out');}
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-antigravity-browser-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  /* 两阶段夹具：fixture.cjs 经 nodeArgs 预载进桥接进程（harness startBridge）。 */
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-antigravity-browser-' });
   fs.copyFileSync(path.join(__dirname,'antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='google-isolated-bridge';
-  const child=spawn(process.execPath,['--require',path.join(tmp,'fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
+  const token='google-isolated-bridge';
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'fixture.cjs')] });
+  const base=bridge.base, child=bridge.child;
   let logs='',browser;child.stdout.on('data',b=>logs+=b);child.stderr.on('data',b=>logs+=b);
   const api=async(name,body,auth=token)=>{const r=await fetch(base+'/api/'+name,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
   try{
     await until(()=>fetch(base+'/alongside-notes.html').then(r=>r.ok).catch(()=>false));
     assert.equal((await api('antigravity/status',undefined,'wrong')).status,401);
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});await tb.waitSettled(page);
@@ -156,5 +157,5 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     console.log('PASS: Google OAuth UI, account isolation, native tool continuation/history, quota/error/stop, provider switching, credentials boundary');
     console.log('Artifacts: '+tmp);
   }catch(err){console.error(logs);throw err;}
-  finally{await browser?.close();child.kill('SIGTERM');await new Promise(r=>child.exitCode!==null?r():child.once('exit',r));}
+  finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

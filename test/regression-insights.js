@@ -7,17 +7,15 @@ const assert = require('node:assert/strict');
 const net = require('node:net');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
 (async () => {
-  const root = path.resolve(__dirname, '..');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-insights-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port = await new Promise(r => { const s = net.createServer(); s.listen(0,'127.0.0.1',()=>{ const p=s.address().port; s.close(()=>r(p)); }); });
-  const base = 'http://127.0.0.1:'+port, token = 'insights-isolated-owner';
-  const child = spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
-  const log = fs.createWriteStream(path.join(tmp,'bridge.log')); child.stdout.pipe(log); child.stderr.pipe(log);
+  const harness = require('./_harness');
+  const tmp = harness.fixtureDir({ kind:'full', prefix:'alongside-insights-' });
+  const token = 'insights-isolated-owner';
+  const bridge = await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  const base = bridge.base, port = bridge.port, child = bridge.child;
   let browser;
   try{
     await new Promise((resolve,reject)=>{const end=Date.now()+15000;const t=setInterval(async()=>{try{if((await fetch(base+'/api/embed/status')).status===401){clearInterval(t);resolve();}}catch{}if(Date.now()>end){clearInterval(t);reject(new Error('fixture timeout'));}},50);});
-    browser = await tb.launchBrowser();
+    browser = await harness.launchBrowser();
     const page = await browser.newPage({ viewport:{width:1440,height:960}, reducedMotion:'reduce' });
     const errors = []; page.on('pageerror', e=>{ errors.push(e.message); console.error('PAGEERROR', e.stack); });
     page.on('console', m=>{ if(m.text().includes('[ins-dbg]')) console.log('PAGE:',m.text()); });
@@ -153,7 +151,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
     console.log('Evidence:', tmp);
   }finally{
     try{ if(browser) await browser.close(); }catch{}
-    try{ child.kill('SIGKILL'); }catch{}
+    try{ if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;} }catch{}
+    try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch{}
   }
   console.log('ALL PASS');
 })().catch(e=>{ console.error('FAIL', e); process.exit(1); });

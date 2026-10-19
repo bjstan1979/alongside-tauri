@@ -6,15 +6,17 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promise(r=>setTimeout(r,75));}throw Error('等待条件超时');};
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-admin-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const harness=require('./_harness');
+  /* 两阶段：legacy users 表必须先于桥接启动写入（启动迁移读取它）。 */
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-admin-' });
   const legacy=new DatabaseSync(path.join(tmp,'alongside.db'));legacy.exec("CREATE TABLE users(token TEXT PRIMARY KEY,name TEXT NOT NULL,created_at TEXT DEFAULT(datetime('now','localtime')));INSERT INTO users(token,name) VALUES('legacy-member-token','legacy'),('forbidden-owner-token','OWNER')");legacy.close();
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='admin-isolated-fixture',env={...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_BACKUP_DIR:path.join(tmp,'snapshots'),ALONGSIDE_BACKUP_NAS_DIR:'',ALONGSIDE_HTTPS_PORT:''};
-  let child,browser,page;const errors=[];
+  const token='admin-isolated-fixture';
+  const bridgeEnv={ALONGSIDE_BACKUP_DIR:path.join(tmp,'snapshots'),ALONGSIDE_BACKUP_NAS_DIR:''};
+  let child,browser,page;const errors=[];let base;
+  let fixedPort=null;
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
   const stop=async()=>{if(child&&child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill();await done;}};
-  const start=async()=>{child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env,stdio:'ignore'});await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));};
+  const start=async()=>{const b=await harness.startBridge({ cwd:tmp, token, stdio:'ignore', env:bridgeEnv, port:fixedPort });fixedPort=b.port;child=b.child;base=b.base;};
   const ready=async p=>{await p.waitForFunction(()=>window.__alongsideBN?.ready()&&!document.querySelector('#tokModal'));};
   try{
     await start();
@@ -28,7 +30,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     const legacyDb=new DatabaseSync(path.join(tmp,'alongside.db'),{readOnly:true});
     assert.equal(legacyDb.prepare("SELECT count(*) n FROM users WHERE name='legacy'").get().n,1,'旧成员行原样保留，不删除');legacyDb.close();
     console.log('PASS: single-user auth — legacy member tokens rejected, /api/users removed, legacy rows retained');
-    await api('guide',{welcomed:true});browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
+    await api('guide',{welcomed:true});browser=await harness.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'domcontentloaded'});await ready(page);await page.waitForFunction(()=>!document.querySelector('#adminSettings').hidden);
     await page.evaluate(()=>window.__alongsidePM.pmFocusTrailing());await page.keyboard.type('管理员原有笔记');await page.waitForFunction(()=>document.querySelector('#autosave').dataset.sync==='synced');

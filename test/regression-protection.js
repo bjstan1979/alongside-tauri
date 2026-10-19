@@ -5,17 +5,22 @@ const {spawn,fork}=require('node:child_process'),assert=require('node:assert/str
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promise(r=>setTimeout(r,75));}throw Error('等待验证条件超时');};
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-protection-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='protection-isolated-fixture',env={...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_BACKUP_DIR:path.join(tmp,'snapshots'),ALONGSIDE_BACKUP_NAS_DIR:path.join(tmp,'not-mounted','automatic'),ALONGSIDE_BACKUP_NAS_MOUNT:path.join(tmp,'not-mounted'),ALONGSIDE_BACKUP_NAS_SOURCE:'//fixture/missing'};
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-protection-' });
+  const token='protection-isolated-fixture';
+  const bridgeEnv={ALONGSIDE_BACKUP_DIR:path.join(tmp,'snapshots'),ALONGSIDE_BACKUP_NAS_DIR:path.join(tmp,'not-mounted','automatic'),ALONGSIDE_BACKUP_NAS_MOUNT:path.join(tmp,'not-mounted'),ALONGSIDE_BACKUP_NAS_SOURCE:'//fixture/missing'};
   let child,browser,page,requests=[];const errors=[];
+  let base;
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
   const stop=async()=>{if(child&&child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill();await done;}};
-  const start=async()=>{child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env,stdio:'ignore'});await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));};
+  let fixedPort=null;   /* 本套件要重启桥接并复用同一 port（page.reload 的 base 不能变） */
+  const start=async()=>{
+    const b=await harness.startBridge({ cwd:tmp, token, stdio:'ignore', env:bridgeEnv, port:fixedPort });
+    fixedPort=b.port; child=b.child; base=b.base;
+  };
   const ready=async p=>p.waitForFunction(()=>window.__alongsideBN?.ready()&&!document.querySelector('#tokModal'));
   try{
-    await start();browser=await tb.launchBrowser();
+    await start();browser=await harness.launchBrowser();
     page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
@@ -51,7 +56,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     assert.equal((await api('guide')).data.step,4);console.log('PASS: explicit practice creation, real typing, readonly discussion, collect to note, and history flow');
     await page.locator('#settingsBtn').click();await page.locator('#adminSettings').click();await page.locator('#backupRun').click();
     await until(async()=>{const s=(await api('backups')).data;return !s.running&&s.local&&s.nasError;});
-    const backup=(await api('backups')).data;assert.ok(backup.local);assert.match(backup.nasError,/未挂载/);assert.equal(fs.existsSync(env.ALONGSIDE_BACKUP_NAS_DIR),false);
+    const backup=(await api('backups')).data;assert.ok(backup.local);assert.match(backup.nasError,/未挂载/);assert.equal(fs.existsSync(bridgeEnv.ALONGSIDE_BACKUP_NAS_DIR),false);
     const {verify,prepare}=require('../alongside-backup-data.js'),snapshot=path.join(backup.localDir,backup.local.name);verify(snapshot);prepare(snapshot,path.join(tmp,'restore-rehearsal'));
     await page.locator('#backupToggle').click();await until(async()=>(await api('backups')).data.enabled);await page.locator('#backupClose').click();
     await stop();await start();assert.equal((await api('backups')).data.enabled,true);assert.equal((await api('backups')).data.local.name,backup.local.name);
@@ -72,7 +77,7 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
         cp.execFileSync=(file,args,...rest)=>{console.error('STUB exec:',file);return file==='net'?Buffer.from('Remote name \\\\\\\\192.168.0.203\\\\Files'):realExec(file,args,...rest);};
         process.on('message',async msg=>{
           try{
-            const worker=require(${JSON.stringify(path.join(root,'alongside-backup-data.js'))});
+            const worker=require(${JSON.stringify(path.join(harness.ROOT,'alongside-backup-data.js'))});
             const local=await worker.snapshot(msg.cfg);
             const nas=worker.copyNAS({...msg.cfg,platform:'win32',nasDir:msg.nasDir,nasMount:msg.nasMount,nasSource:msg.nasSource},local);
             process.send({ok:true,local,nas});
@@ -113,5 +118,5 @@ const until=async f=>{for(let i=0;i<200;i++){if(await f())return;await new Promi
     const login=await browser.newPage();await login.goto(base,{waitUntil:'domcontentloaded'});await login.locator('#tokInput').fill('wrong');await login.locator('#tokSave').click();await login.getByText('令牌不正确，请核对后重试。笔记未被改动。',{exact:true}).waitFor();assert.equal(await login.evaluate(()=>localStorage.getItem('alongside_bridge_token')),null);await login.close();
     assert.deepEqual(errors,[]);console.log('PASS: responsive local guide, keyboard dismissal, returning user, invalid-token rejection, bad-token feedback');console.log('Artifacts: '+tmp);
   }catch(e){console.error('Artifacts: '+tmp);if(page)await page.screenshot({path:path.join(tmp,'failure.png')}).catch(()=>{});throw e;}
-  finally{if(browser)await browser.close();await stop();}
+  finally{if(browser)await browser.close();await stop();fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

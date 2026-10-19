@@ -1,23 +1,21 @@
 'use strict';
 // Real Chrome + an isolated bridge/SQLite. Never connects to the production DB.
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
-const {spawn}=require('node:child_process'),{chromium}=require('playwright'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict');
 const tb=require('./_tb');
-const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-persistence-'));
-for(const f of require('./_server-files.js').ALL) fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+const harness=require('./_harness');
 const token='persistence-fixture';
+const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-persistence-' });
 const results=[];
 const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'results.json'),JSON.stringify(results,null,2));console.log('PASS: '+name);};
 (async()=>{
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const base='http://127.0.0.1:'+port;
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
-  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore' });
+  const base=bridge.base, child=bridge.child;
+  const port=bridge.port;
   const api=async(url,body)=>{const r=await fetch(base+url,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json()};};
   let browser;
   try{
-    for(let i=0;i<80;i++){if(await api('/api/session').then(r=>r.status===200).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:1000}});
     page.on('pageerror',e=>fs.appendFileSync(path.join(tmp,'browser-errors.log'),e.stack+'\n'));
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
@@ -227,5 +225,5 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     await page.screenshot({path:path.join(tmp,'save-mobile-night.png')});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     console.log('PASS: persistence, identity and sync regressions; evidence: '+tmp);
-  }finally{await browser?.close();child.kill();log.end();}
+  }finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});
