@@ -430,4 +430,7 @@ function installBookshelves({db,route,readBody,json,root=null}){
   });
 }
 
-module.exports={BOOKSHELF_UID,ICONS,createBookshelfUid,createSessionId,ensureBookshelves,ensureBookshelfSessions,normalizeBookshelfTitles,recordShelfSession,markBookshelfTitle,shelfSession,installBookshelves,catalog};
+/* listShelfSessions / deleteShelfSession 一并导出：它们与 catalog 一样是显式接受 db
+   的模块级函数，导出后可用内存 SQLite 直接单测会话归属、版本 CAS 与级联清理，
+   不必为每条用例起一次真实桥接（test:bookshelves 套件单次就拷贝全部 host 模块）。 */
+module.exports={BOOKSHELF_UID,ICONS,createBookshelfUid,createSessionId,ensureBookshelves,ensureBookshelfSessions,normalizeBookshelfTitles,recordShelfSession,markBookshelfTitle,shelfSession,installBookshelves,catalog,listShelfSessions,deleteShelfSession};
