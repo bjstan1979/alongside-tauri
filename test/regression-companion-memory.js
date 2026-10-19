@@ -13,6 +13,8 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
   const api=(url,data,auth=token)=>fetch(base+url,{method:data===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
   const get=async url=>{const r=await api(url);assert.equal(r.status,200,url);return r.json();};
   let browser;
+  /* showSettingsView 只切换内部视图，不打开设置模态；直接调用前先确保面板已打开。 */
+  const ensureSettings=async p=>{ if(!await p.evaluate(()=>document.getElementById('settings').classList.contains('open'))) await p.locator('#settingsBtn').click(); };
   try{
     const create=async(title,session)=>{const d=await (await api('/api/notes',{title,session,content_md:'# '+title})).json();return {uid:d.note_uid,session:d.session,shelf:d.bookshelf_uid};};
     const a=await create('小雨的陪伴','memory-a');
@@ -67,7 +69,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(page);
     await page.evaluate(uid=>toolLoadNote(uid),a.uid);
-    await page.evaluate(()=>showSettingsView('memory'));
+    await ensureSettings(page);await page.evaluate(()=>showSettingsView('memory'));
     await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='已读取');
     assert.match(await page.locator('#memoryEditor').inputValue(),/先听我说/);
     assert.match(await page.evaluate(()=>buildSystemPrompt()),/先听我说/);
@@ -77,7 +79,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     let readArrived=false;const park=[];const releaseRead=()=>park.shift()?.();
     const memoryPattern='**/api/companion-memory?note_uid='+a.uid;
     await page.route(memoryPattern,async route=>{const response=await route.fetch();readArrived=true;await new Promise(r=>park.push(r));await route.fulfill({response});});
-    await page.evaluate(()=>showSettingsView('memory'));await until(()=>readArrived);
+    await ensureSettings(page);await page.evaluate(()=>showSettingsView('memory'));await until(()=>readArrived);
     const beforeWrite=await get(url(a.uid));
     const written=await page.evaluate(m=>TOOL_REGISTRY.update_memory.run({content:m.content+'\n一起约好下次再聊面试。',expected_version:m.version,summary:'更新约定'}),beforeWrite);
     assert.equal(written.ok,true,JSON.stringify(written));releaseRead();
@@ -121,7 +123,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     await page.locator('#legacyMemoryCopy').click();assert.match(await page.locator('#memoryEditor').inputValue(),/喜欢安静/);
     await page.locator('#memorySave').click();await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='已保存');
     assert.match((await get('/api/memory')).content,/老周/);
-    await page.evaluate(()=>showSettingsView('persona'));await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent==='已读取');
+    await ensureSettings(page);await page.evaluate(()=>showSettingsView('persona'));await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent==='已读取');
     await page.locator('#companionName').fill('小晴');await page.locator('#personaEditor').fill('活泼直接，温柔关心生活。');await page.locator('#personaSave').click();
     await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent==='已同步');
     assert.match((await get(url(a.uid))).content,/先听我说/);
@@ -150,11 +152,17 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
        少等这一步时，下方打开记忆面板会在切换窗口内用旧键发读——post-fetch 守卫抛「陪伴者已切换」
        （memoryStatus 定格「读取失败」），或响应抢先处理完（定格「已读取」）——waitForFunction 挂死。 */
     await page.waitForFunction(shelf=>state.bookshelfUid===shelf,a.shelf);
-    await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="memory"]').click();await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='暂无记忆');
+    /* 此时设置面板已在 memory 视图：settingsHome（含导航项）随之隐藏，
+       不能再用 [data-settings-view] 导航；直接切视图即可（showSettingsView 会重新 loadMemory）。 */
+    await ensureSettings(page);
+    await page.evaluate(()=>showSettingsView('memory'));
+    await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='暂无记忆');
     assert.equal(await page.locator('#memoryEditor').inputValue(),'');
     assert.match(await page.locator('#memoryEditor').getAttribute('placeholder'),/还没有保存长期记忆/);
     assert.equal(await page.locator('#memoryEditor').getAttribute('aria-busy'),'false');assert.equal(await page.locator('#memoryEditor').isDisabled(),false);
-    await page.evaluate(()=>document.querySelector('#settings').classList.add('open'));
+    /* 异步 loadCares/loadSemanticRecall 完成可能把视图切回 home；恢复模态 + memory 视图
+       （preserveDraft 保持当前空记忆状态，不重新拉取）。 */
+    await page.evaluate(()=>{document.querySelector('#settings').classList.add('open');showSettingsView('memory',{preserveDraft:true});});
     assert.ok(await page.locator('#memoryEmptyHint').isVisible());
     await page.screenshot({path:path.join(tmp,'memory-empty.png')});
     await page.route('**/api/companion-memory?*',r=>r.fulfill({status:503,json:{error:'fixture failure'}}));
@@ -165,7 +173,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     check('empty memory is not loading; failed read clears busy and retry recovers');
     assert.ok(!(await page.evaluate(()=>buildSystemPrompt())).includes('先听我说'));
     assert.match((await get(url(a.uid))).content,/先听我说/);
-    await page.evaluate(uid=>toolLoadNote(uid),a.uid);await page.evaluate(()=>showSettingsView('memory'));await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='已读取');
+    await page.evaluate(uid=>toolLoadNote(uid),a.uid);await ensureSettings(page);await page.evaluate(()=>showSettingsView('memory'));await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='已读取');
     assert.match(await page.locator('#memoryEditor').inputValue(),/先听我说/);
     // Verify the actual request, not just the prompt builder.
     let sent;
@@ -186,10 +194,10 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     // Delayed reads from a previous companion cannot populate the new form.
     readArrived=false;
     await page.route(memoryPattern,async route=>{const response=await route.fetch();readArrived=true;await new Promise(r=>park.push(r));await route.fulfill({response});});
-    await page.evaluate(()=>showSettingsView('memory'));await until(()=>readArrived);
+    await ensureSettings(page);await page.evaluate(()=>showSettingsView('memory'));await until(()=>readArrived);
     await page.evaluate(uid=>toolLoadNote(uid),b.uid);
     await page.waitForFunction(shelf=>state.bookshelfUid===shelf,b.shelf);
-    await page.evaluate(()=>showSettingsView('memory'));await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='暂无记忆');
+    await ensureSettings(page);await page.evaluate(()=>showSettingsView('memory'));await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='暂无记忆');
     releaseRead();await page.unroute(memoryPattern);
     assert.equal(await page.locator('#memoryEditor').inputValue(),'');
     check('stale model writes conflict; delayed previous-companion reads cannot populate a new companion');
