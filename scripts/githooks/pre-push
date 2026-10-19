@@ -33,6 +33,14 @@ const SUITES = [
       "src/host/task-session.js", "src/host/task-form.js", "src/host/materials.js",
       "alongside-notes.html", "test/regression-tasks.js", "test/regression-wake-voice.js", "test/tasks.test.js",
       "test/_server-files.js"] },
+  /* 资料与任务侧栏版式：页签常驻、统一尺度、无横向溢出。改动面是侧栏的实现与样式。 */
+  { script: "test:materials-layout", why: "资料与任务侧栏版式",
+    files: ["src/host/materials.css", "src/host/materials.js", "src/host/skills.js", "src/host/commands.js",
+      "alongside-notes.html", "test/regression-materials-layout.js"] },
+  /* Word/DOCX 导入：mammoth/turndown 的加载与失败恢复。 */
+  { script: "test:vendor-import", why: "Word/DOCX 导入与多厂商脚本加载",
+    files: ["src/host/word.js", "src/host/workspace.js", "alongside-notes.html",
+      "test/regression-vendor-import.js"] },
 ];
 const ZERO = "0".repeat(40), EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904", SUITE_TIMEOUT = 20 * 60 * 1000;
 const sh = (cmd) => execSync(cmd, { encoding: "utf8" }).trim();

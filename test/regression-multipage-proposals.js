@@ -1,5 +1,14 @@
 #!/usr/bin/env node
 'use strict';
+/* ⚠️ 当前不可运行（登记为待重写，不属于 test:chain）。
+   63aae8f 引入「待审提案期间禁止翻页/新建页」的产品规则后，本脚本在同一轮里
+   open_page → edit_workspace → open_page 的步骤序列会撞上该守卫并返回
+   「请先应用或撤销当前修改，再翻页或新建页」。脚本断言的旧行为（提案期间仍可
+   继续翻页）已被有意废弃，因此它现在稳定失败，而不是环境抖动。
+   若要恢复：改写 steps 序列为先应用/撤销再翻页，或改测「跨页提案在逐页应用后
+   仍保持独立暂存」这一现行契约。参见 docs/README.md「手动验收素材」。
+   现状记录：2026-10-19 复跑，第 2 步 open_page 返回 ok:false。
+   Bash: node test/regression-multipage-proposals.js */
 // Shared actual-bridge/browser harness. Does not build or patch production.
 // node test/regression-multipage-proposals.js
 // node test/regression-multipage-proposals.js --control [frozen Git ref]
@@ -125,7 +134,7 @@ async function run({real=false,cfg=null,controlRef=null}={}){
     const body=route.request().postDataJSON();
     // Validate each latest tool result before advancing, even when history projects tool IDs.
     const result=body.messages.findLast(m=>m.role==='tool');
-    if(stepIndex>0){assert.ok(result,'actual continuation includes previous tool result');const parsed=JSON.parse(result.content);assert.equal(parsed.ok,true,'continuation tool returned failure');toolResultCount++;}
+    if(stepIndex>0){assert.ok(result,'actual continuation includes previous tool result');const parsed=JSON.parse(result.content);assert.equal(parsed.ok,true,'continuation tool returned failure: '+result.content.slice(0,600));toolResultCount++;}
     const step=steps[stepIndex++];if(step)evidence.toolNames.push(step[0]);
     const delta=step?{tool_calls:[{index:0,id:'multipage-'+stepIndex,type:'function',function:{name:step[0],arguments:JSON.stringify(step[1])}}]}:{content:'All three existing pages are staged. Review each page after this response.'};
     if(body.stream)await route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta,finish_reason:step?'tool_calls':'stop'}]})+'\n\ndata: [DONE]\n\n'});

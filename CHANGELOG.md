@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+### 测试基础设施
+
+- 新增覆盖率门禁 `npm run test:coverage`（c8，阈值 lines 72 / functions 77 / branches 74，实测基线 73.4 / 78.2 / 75.6）；已接入 `test:chain` 与 `test:full:parallel`，只允许棘轮上调。
+- 新增测试入口登记门禁 `npm run test:registry`：test/ 下每个文件必须被脚本引用、匹配单元 glob、或是显式登记的手动工具，杜绝"永远不会运行的测试"。已接入 pre-commit（< 10 秒）与 `test:chain`。
+- 11 个孤儿测试完成定夺：`regression-vendor-import.js`（31 断言）与 `ocr-browser.js` 接入链内（`test:vendor-import`、`test:ocr`）；其余 9 个在 `docs/README.md` 与 `scripts/check-test-registry.cjs` 显式登记用途；`regression-multipage-proposals.js` 与 `regression-workspace-ui.js` 记录了具体冲突原因与修复方向。
+- 新增 `npm run test:clean` / `test:clean:all`：清理回归套件在系统临时目录的残留（本轮清出 1523 个目录、41 GB）。
+- pre-push 触发面新增 `test:materials-layout`（侧栏版式）与 `test:vendor-import`（Word 导入），共 5 个套件 × 36 个触发路径。
+
 ## [1.6.1] — 2026-10-19
 
 ### 界面

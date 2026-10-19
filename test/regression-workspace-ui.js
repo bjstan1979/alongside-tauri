@@ -1,6 +1,14 @@
 'use strict';
-// Run after the coordinator builds the shared checkout: node test/regression-workspace-ui.js
-// Copies built assets; never builds, contacts a model, or writes production data.
+/* ⚠️ 不在 test:chain：一处断言与当前双栏布局不一致（登记待修）。
+   失败点：`restored mobile companion honors 24vh cap` —— 窄屏恢复的聊天栏实测
+   height 696 / maxHeight none，而断言要求 <= 24vh。workspace-ui.css 的 24vh 规则
+   在 `.workspace-shell > #bubble` 的双栏覆盖之后被更高优先级的规则改写，
+   因此该断言在当前布局下不可能通过（基线 3cac70c 上同样失败）。
+   修复方向：要么在 <=900px 时确认 24vh 是否仍是产品要求（现在窄屏是
+   「笔记／聊天」页签整屏，而非 24vh 浮层），要么把断言改成当前契约。
+   其余断言（页签常驻、工具入口可达、任务表单状态机）均已通过，接入链内前需先处理这一条。
+   Run: node test/regression-workspace-ui.js（需先构建）
+   不构建、不联系模型、不写生产数据。 */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');

@@ -52,6 +52,27 @@
 
 现行回归使用独立临时桥接、测试库和测试模型服务，不应修改日常笔记库或依赖正在使用的 8787 服务。浏览器测试产生的截图、日志和临时配置应留在任务专用临时目录。`regression-md-roundtrip.js` + `md-roundtrip-corpus.json` 是 Markdown 往返黄金语料性质门禁（忠实/幂等/结构/黄金四层断言；序列化改动或 BlockNote 升级导致输出漂移时变红，重锁须 `--bless` 并人工审查 diff）；`npm run test:deps` 是宿主/编辑器依赖边界门禁（规则见 `.dependency-cruiser.cjs` 头注与 [host-modules.md](host-modules.md)）。
 
+### 测试分层与门禁
+
+| 层 | 命令 | 预算 | 何时跑 |
+| --- | --- | --- | --- |
+| L0 单元/契约 | `npm run test:unit` | < 30 秒 | 每次提交（pre-commit 已接入） |
+| L0 覆盖率 | `npm run test:coverage` | < 40 秒 | 每个 PR / 发版前 |
+| L1 集成 | `npm run test:bridge-longrun`、`npm run test:migrate:schema` 等 | < 2 分钟 | 每个 PR |
+| L2 E2E 冒烟 | `npm run test:fast` / `npm run test:smoke` | < 5 分钟 | 每次推送 |
+| L3 E2E 深度 | `npm run test:chain`（76 段） | 夜间 | 每日 / 发版前 |
+| L4 真实模型 | `npm run test:real-provider-smoke` 等 | 手动 | 发版前 |
+
+覆盖率门禁由 `c8` 执行，阈值写死在 `test:coverage`（当前 lines 72 / functions 77 / branches 74，实测基线 73.4 / 78.2 / 75.6）。补测试后应上调阈值——**只允许棘轮上调，不允许下调**。覆盖率产物在 `coverage/`，已 gitignore。
+
+测试临时目录长期不清理会吃满磁盘并让后续套件随机失败：
+
+```bash
+npm run test:clean       # 清理 2 小时前的残留（安全，可在跑测试时执行）
+npm run test:clean:all   # 全部清理（不要在跑测试时用）
+npm run test:clean -- --dry   # 只统计
+```
+
 `revisions-recent.js` 是只读修订账本抽查工具：
 
 ```bash
@@ -62,6 +83,19 @@ node test/revisions-recent.js <id> --detail
 ## 手动验收素材
 
 保留 `e2e-lifecycle-ai.js`、`e2e/real-full-scenario.js`、`e2e/real-markdown-coverage.js` 及 `e2e/env.sh`、`e2e/mock-model.js`，用于参考真实模型生命周期、完整交互和 Markdown 格式场景。它们不属于当前自动化门禁，部分环境复制清单和宿主接口已落后于模块拆分，不能视为开箱即用的现行测试。
+
+以下脚本刻意不进 `test:chain`，但**已登记归属**，不再是"没人知道它是什么"的孤儿：
+
+| 脚本 | 用途 | 运行方式 |
+| --- | --- | --- |
+| `test/benchmark-perf.js` | 性能基线（120 篇笔记） | `node test/benchmark-perf.js --json /tmp/perf.json`，对照 [perf-baseline](perf-baseline.md) |
+| `test/revisions-recent.js` | 修订账本只读抽查 | `node test/revisions-recent.js [note_uid]` |
+| `test/ocr-electron.js` | 真实 Electron 主进程外链拦截 | `node test/ocr-electron.js`（需桌面会话，较慢） |
+| `test/e2e-human-features.js` | 真人视角全流程走查 | `node test/e2e-human-features.js`（含真实打字时序，偏慢） |
+| `test/regression-mmx-real.js` | 真实 mmx CLI 语音链路 | 需本机 mmx；不存在时跳过 |
+| `test/regression-multipage-proposals.js` | 多页提案连续修改 | **当前与"待审提案期间禁止翻页"产品规则冲突，待重写** |
+
+`test/regression-workspace-ui.js` 同样不在链内：它的移动端气泡高度断言（24vh cap）与当前双栏布局不一致，需先修断言再接入。已接入链内的孤儿修复见 `test:vendor-import`（Word/DOCX 导入，31 断言）与 `test:ocr`（移动端浮层、夜间打印、SVG 转 PNG 安全）。
 
 使用前须复核隔离实例的依赖、当前接口、浏览器与失败清理路径，并显式提供测试模型配置；不要指向生产服务。真实模型配置的现行政策（仅测试入口，不限制产品模型）见 [real-model-testing.md](real-model-testing.md)：当前 canonical acceptance model 为 `gpt-6.1-sol`，`glm-5.3-flash` 严格拒绝，缺省模型自动采用 canonical。未配置模型时也不要假定所有脚本都会自动跳过。`e2e/env.sh` 始终只启动 mock 模型，不迁移 provider 配置。
 

@@ -9,6 +9,9 @@
 const { spawnSync } = require("child_process");
 const path = require("path");
 
+/* 冗余转发器：用例本体 adopt-import.test.js 已被 `npm run test:unit`
+   （node --test test/*.test.js）覆盖，本文件只是历史独立入口，保留以便按旧文档手动调用；
+   不重复接入 test:chain（否则同一批断言跑两遍）。 */
 const r = spawnSync(process.execPath, ["--test", path.join(__dirname, "..", "test", "adopt-import.test.js")], { stdio: "inherit" });
 if (r.error) { console.error("无法启动测试进程：" + r.error.message); process.exit(1); }
 process.exit(r.status ?? 1);
