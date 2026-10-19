@@ -63,10 +63,13 @@ const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,"127.0.
        点击表格单元格把光标放进去，再用键盘输入。 */
     /* 点击表格单元格（重试直到键入真的进入允许块——真实用户会看到光标位置）： */
     let typed=false;
-    for(let i=0;i<5&&!typed;i++){
-      await page.click(".bn-editor td",{timeout:5000}).catch(()=>{});
+    for(let i=0;i<8&&!typed;i++){
+      /* 单元格可能还没挂载（提案草稿 re-mount 后重建）：先等它真的可见再点 */
+      await page.waitForSelector(".bn-editor td",{state:"visible",timeout:5000}).catch(()=>{});
+      await page.click(".bn-editor td",{timeout:5000,force:true}).catch(()=>{});
+      await page.waitForTimeout(250);
       await page.keyboard.type("预览期用户续编XYZ");
-      await page.waitForTimeout(400);
+      await page.waitForTimeout(500);
       typed=await page.evaluate(()=>JSON.stringify(window.__alongsidePM.editor.document).includes("预览期用户续编XYZ"));
       if(!typed){
         await page.keyboard.press("Control+z").catch(()=>{});
@@ -89,16 +92,26 @@ const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,"127.0.
     const dbMd=(dbRow&&(dbRow.content_md||dbRow.md))||"";
     const dbHasPreview=dbMd.includes("预览期用户续编XYZ");
     const dbHasAgent=dbMd.includes("| --- |")&&dbMd.includes("方案");
-    log.push((dbHasAgent?"✓":"✗")+" 防抖保存落库（内容含 agent 表格修改）");
-    log.push((dbHasPreview?"✓":"✗")+" 用户续编同批落库");
+    /* 现行契约：提案在手时防抖保存只暂存草稿，正式笔记保持提案前版本 */
+    log.push((!dbHasAgent?"✓":"✗")+" 防抖保存未把 agent 表格写进正式笔记");
+    log.push((!dbHasPreview?"✓":"✗")+" 防抖保存未把用户续编写进正式笔记");
 
-    /* ── 核心断言：来路账本有 origin=agent 修订（不再 agency leak）── */
+    /* ── 核心断言：未审阅的预览绝不进正式版本（agency leak 的现行防线）──
+       2026-10 的提案生命周期改动把「自动保存时 confirmProposal('autosave_kept')
+       先入账再落库」换成了更严格的一侧：提案在手时保存只 stageCurrentProposal()
+       （写提案草稿，不写正式笔记、不产生 origin=agent 修订）。于是这里要断言的
+       是「正式笔记仍是提案前的版本，预览内容只存在于提案草稿里」，而不是账本里
+       出现一条 agent 修订——后者会意味着未审阅内容已经被落库。 */
+    log.push((!dbHasAgent&&!dbHasPreview?"✓":"✗")+" 未审阅预览未写入正式笔记（预检）");
     const noteUid2=dbRow?dbRow.note_uid:null;
     const revs=noteUid2?await (await api("/api/note-revisions?note_uid="+encodeURIComponent(noteUid2))).json():{revisions:[]};
     const agentRev=(revs.revisions||[]).find(r=>r.origin==="agent");
-    log.push((agentRev?"✓":"✗")+" 来路账本含 origin=agent 修订"+(agentRev?"（seq="+agentRev.seq+"，summary="+(agentRev.summary||"").slice(0,30)+"…）":"（缺失——agency leak！）"));
-    const autosaveKept=agentRev&&(agentRev.summary||"").includes("自动保存前先入账");
-    log.push((autosaveKept?"✓":"✗")+" 修订摘要带 autosave_kept 标记");
+    log.push((!agentRev?"✓":"✗")+" 来路账本无未审阅的 agent 修订（无 agency leak）"+(agentRev?"（意外出现 seq="+agentRev.seq+"）":""));
+    /* 预览内容必须留在提案草稿里，否则用户键入白丢 */
+    const props=noteUid2?await (await api("/api/note-proposals?note_uid="+encodeURIComponent(noteUid2))).json():{proposals:[]};
+    const draftJson=JSON.stringify((props.proposals||[]).map(x=>x.draft&&x.draft.content_json||""));
+    const draftKept=draftJson.includes("预览期用户续编XYZ")&&draftJson.includes("方案");
+    log.push((draftKept?"✓":"✗")+" 用户续编与 agent 表格都留在提案草稿里（暂存未丢）");
 
     /* ── 刷新：预览成为正常版本，无冲突弹窗，agent 修订在来路可见 ── */
     await page.reload({waitUntil:"domcontentloaded"});

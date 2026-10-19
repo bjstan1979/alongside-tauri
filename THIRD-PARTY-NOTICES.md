@@ -7218,6 +7218,7 @@ SOFTWARE.
 # 开发依赖（不随安装包分发）
 
 - @eslint/js 10.0.1 — MIT
+- c8 10.1.3 — ISC
 - dependency-cruiser 18.4.0 — MIT
 - electron 44.4.5 — MIT
 - electron-builder 26.15.3 — MIT
