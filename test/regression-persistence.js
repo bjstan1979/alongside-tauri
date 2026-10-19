@@ -27,7 +27,11 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     const arrived=new Promise(r=>saveArrived=r),held=new Promise(r=>releaseSave=r);
     const holdSave=async route=>{saveArrived();await held;await route.continue();};
     await page.route('**/api/notes',holdSave);
-    await page.getByRole('button',{name:'笔记存档',exact:true}).click();await arrived;
+    /* 238b7c6 起存档按钮收进 document-actions 折叠菜单（折叠内容不在 a11y 树），
+       先展开再点；按钮的可见文本是「立即保存」。 */
+    const actions=page.locator('.document-actions > summary');
+    if(await actions.count() && !await page.locator('.document-actions').evaluate(d=>d.open)) await actions.click();
+    await page.getByRole('button',{name:/立即保存|笔记存档/}).click();await arrived;
     assert.equal(await page.locator('#archiveNoteBtn').isDisabled(),true);
     releaseSave();await page.waitForFunction(()=>!document.querySelector('#archiveNoteBtn').disabled&&saveStatus.phase==='synced');
     await page.unroute('**/api/notes',holdSave);
@@ -36,11 +40,15 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     check('manual archive immediately persists structured note through the save queue',()=>{assert.match(manualSaved.content_md,/不等自动保存/);assert.ok(manualSaved.content_json);});
     for(const [status,phase] of [[503,'error'],[409,'conflict']]){
       const fail=route=>route.fulfill({status,contentType:'application/json',body:'{}'});
-      await page.route('**/api/notes',fail);await page.locator('#archiveNoteBtn').click();
+      await page.route('**/api/notes',fail);
+      /* 折叠菜单可能被上一轮的 waitForFunction/重渲染收起，每次点击前确保展开 */
+      if(!await page.locator('.document-actions').evaluate(d=>d.open)) await page.locator('.document-actions > summary').click();
+      await page.locator('#archiveNoteBtn').click();
       await page.waitForFunction(p=>!document.querySelector('#archiveNoteBtn').disabled&&saveStatus.phase===p,phase);
       await page.unroute('**/api/notes',fail);
     }
     check('manual archive exposes failure and version conflict and always releases its button',()=>{});
+    if(!await page.locator('.document-actions').evaluate(d=>d.open)) await page.locator('.document-actions > summary').click();
     await page.locator('#archiveNoteBtn').click();await page.waitForFunction(()=>saveStatus.phase==='synced');
     const snapshotCounts=await page.evaluate(()=>{
       const pm=__alongsidePM,original=pm.docToMarkdown;let calls=0;
@@ -201,10 +209,19 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     check('revision hydration second await cannot leak events into a new workspace',()=>{assert.ok(!JSON.stringify(isolation.events).includes('STALE-A'));assert.equal(isolation.seq,0);});
     const conflictBase=await page.evaluate(async()=>{
       await toolSaveNote(null,true);const doc=workspaceDocument();
-      const ed=__alongsideBN._editor;ed.updateBlock(ed.document[1],{props:{textAlignment:'right'}});
+      /* 冲突检测比较 Markdown：只改 props（textAlignment）不会改变 md，
+         不会再被判定为「本地草稿与库不同」。这里真改正文，且只写 localStorage 不同步库。 */
+      const ed=__alongsideBN._editor;ed.updateBlock(ed.document[1],{content:'仅本地草稿的正文改动'});
       await new Promise(r=>setTimeout(r,30));persistCurrentWorkspace();clearTimeout(dbSaveTimer);
       window.removeEventListener('beforeunload',flushBeforeUnload);return doc;
     });
+    /* 让库侧也变化（外部写入不同正文），才能构成「本地草稿 vs 库版本」的真实冲突；
+       只改本地时启动逻辑会静默采用本地草稿（localDirty && !serverDirty）。 */
+    /* 结构化笔记保存必须带 content_json（CAS 保护）；冲突检测只比较 Markdown，
+       所以沿用原 content_json、只换 content_md 就能模拟「另一端改了库」。 */
+    const dbSide=(await api('/api/notes/get',{note_uid:await page.evaluate(()=>state.noteUid)})).data;
+    const dbWrite=dbSide?.note?await api('/api/notes',{note_uid:dbSide.note.note_uid,title:dbSide.note.title,content_md:'# 数据库侧改动\n\n来自另一端的写入',content_json:dbSide.note.content_json,expected_version:dbSide.note.version}):null;
+    assert.equal(dbWrite?.status,200,'fixture: external db write must succeed, got '+JSON.stringify(dbWrite?.data).slice(0,160));
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
     await page.getByRole('button',{name:'用数据库版本',exact:true}).waitFor();
     const conflicting=await page.evaluate(async()=>({blocked:await toolSaveNote(null,true),beacon:flushBeforeUnload(),phase:saveStatus.phase}));
