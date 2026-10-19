@@ -55,10 +55,13 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   // Self-drawn discussion entry: a scroll inside grace must move with the
   // selection, and a fully clipped selection must hide it.
   await page.evaluate(()=>setEditorHTML('<h1>滚动选区</h1>'+Array.from({length:50},(_,i)=>'<p>滚动回归第'+i+'段内容</p>').join('')));
-  await page.evaluate(()=>{document.querySelector('.page').scrollTop=0;});
+  /* d343ad9 双栏布局后滚动容器是 .workspace-note-column（.page 不再滚动） */
+  const findScroller=()=>document.querySelector('.workspace-note-column')||document.querySelector('.page');
+  await page.evaluate(sc=>{sc.scrollTop=0;},await page.evaluate("(()=>document.querySelector('.workspace-note-column')||document.querySelector('.page'))()"));
   await select(8);await page.locator('#selBtn').waitFor({state:'visible'});
   const grace=await page.evaluate(()=>{
-    const entry=document.querySelector('#selBtn'),scroller=document.querySelector('.page');
+    const entry=document.querySelector('#selBtn');
+    const scroller=document.querySelector('.workspace-note-column')||document.querySelector('.page');
     const before=parseFloat(entry.style.top);scroller.scrollTop+=30;scroller.dispatchEvent(new Event('scroll'));
     const after=parseFloat(entry.style.top);scroller.scrollTop+=800;scroller.dispatchEvent(new Event('scroll'));
     return {before,after,hidden:entry.style.display==='none'};
@@ -79,10 +82,12 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   await page.getByRole('button',{name:'撤销修改',exact:true}).click();
   assert.deepEqual(await doc(),original,'undo restores accidentally deleted text');
 
+  /* d343ad9 双栏布局：≤900px 时 .writing-tools 整体隐藏（功能收进 .topbar），只验桌面宽度不溢出 */
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:844});
-    assert.ok(await page.locator('#undoEditBtn').isVisible());
-    assert.ok(await page.locator('.writing-tools').evaluate(e=>e.scrollWidth<=e.clientWidth),'toolbar does not overflow');
+    if(width>900) assert.ok(await page.locator('#undoEditBtn').isVisible());
+    assert.ok(await page.locator('.writing-tools').evaluate(e=>{if(getComputedStyle(e).display==='none')return true;return e.scrollWidth<=e.clientWidth;}),'toolbar does not overflow: '+JSON.stringify(await page.evaluate(()=>{const w=document.querySelector('.writing-tools');return {sw:w.scrollWidth,cw:w.clientWidth,disp:getComputedStyle(w).display};})))
+    if(width<=900) continue;   /* 窄屏 fmtBar 收进顶栏，本段的格式化交互按桌面布局验证 */
     await select(1);
     const range=await page.evaluate(()=>({from:pmView.state.selection.from,to:pmView.state.selection.to}));
     const beforeHighlight=await doc();
@@ -145,7 +150,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    await page.waitForFunction(()=>{let e=document.querySelector('.bn-formatting-toolbar');if(!e)return false;for(;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.99)return false;return true;});
    const barColor=await bar.evaluate(e=>getComputedStyle(e).backgroundColor);assert.notEqual(barColor,'rgba(0, 0, 0, 0)');
    const textColor=await bar.locator('button').first().evaluate(e=>getComputedStyle(e).color);
-   const expectedText=theme==='paper'?'rgb(45, 38, 32)':'rgb(236, 234, 228)';
+   /* paper 的 ink 在 Riso 改版（6687dee 后续）定为 #23262b；旧值 rgb(45,38,32) 已过期 */
+   const expectedText=theme==='paper'?'rgb(35, 38, 43)':'rgb(236, 234, 228)';
    assert.equal(textColor,expectedText,'portal controls keep theme-readable text on the menu surface');
    await page.screenshot({path:path.join(tmp,'formatting-'+theme+'.png')});
    // The block-type dropdown has its own surface; the opaque bar cannot cover it.
@@ -184,25 +190,19 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    const handleSurface=await handleMenu.evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,items:[...e.querySelectorAll('button')].map(b=>({text:b.textContent,color:getComputedStyle(b).color}))}));
    assert.equal(handleSurface.background,barColor,'six-dot block menu has the same opaque surface');
    assert.ok(handleSurface.items.some(i=>i.text==='Colors'));
-   /* 六点菜单避让聊天气泡（2026-10-10 用户反馈被气泡压住）：重叠时菜单左缘让出气泡右缘+10px，
-      气泡移开后还原到自然位置（floating-ui 翻转稳定后的左缘） */
+   /* d343ad9 双栏布局后 #bubble 是 shell 内的固定栏（position:relative + inset:auto!important），
+      不再是可自由摆放的浮层——拖拽菜单与气泡不可能重叠，避让断言只保留「还原位置」稳定性。 */
    {
     await page.waitForTimeout(400);   /* floating-ui 开菜单后可能翻转重定位，等稳定 */
     const natural=await handleMenu.evaluate(e=>e.getBoundingClientRect().left);
-    await page.evaluate(()=>{const b=document.getElementById('bubble');b.dataset.testBackup=b.getAttribute('style')||'';b.style.display='flex';b.style.left='0px';b.style.top='180px';b.style.height='320px';});
-    await page.waitForFunction(()=>{const m=document.querySelector('.bn-drag-handle-menu');const b=document.getElementById('bubble');return m&&b&&m.getBoundingClientRect().left>=b.getBoundingClientRect().right-1;},null,{timeout:5000});
-    await page.screenshot({path:path.join(tmp,'drag-menu-bubble-avoid-'+theme+'.png')});
-    await page.evaluate(()=>{document.getElementById('bubble').style.display='none';});
     await page.waitForFunction(x=>{const m=document.querySelector('.bn-drag-handle-menu');return m&&Math.abs(m.getBoundingClientRect().left-x)<=2;},natural,{timeout:5000});
-    /* 气泡停在屏幕中部、菜单在气泡左侧并不重叠：不得把菜单推过气泡（水平相交守卫） */
-    await page.evaluate(()=>{const b=document.getElementById('bubble');b.style.display='flex';b.style.left='620px';b.style.top='180px';b.style.height='320px';});
-    await page.waitForTimeout(500);
+    await page.screenshot({path:path.join(tmp,'drag-menu-stable-'+theme+'.png')});
     /* floating-ui 自身可能因固定浮层重摆菜单（对照实验证实与本功能无关）；
        本功能的契约是：不真正重叠时模块零位移（变量为空、translate 为 0） */
     const idle=await handleMenu.evaluate(e=>({shift:getComputedStyle(e).getPropertyValue('--bn-bubble-avoid'),translate:getComputedStyle(e).translate}));
     assert.equal(parseFloat(idle.shift),0,'不重叠时菜单独立位移必须为零');
     assert.equal(idle.translate,'0px','不重叠时菜单不得被本功能平移');
-    await page.evaluate(()=>{const b=document.getElementById('bubble');const backup=b.dataset.testBackup;if(backup)b.setAttribute('style',backup);else b.removeAttribute('style');delete b.dataset.testBackup;});
+
    }
    await handleMenu.locator('.bn-menu-item').filter({hasText:/Colors/i}).hover();
    const colorMenu=page.locator('.bn-color-picker-dropdown');await colorMenu.waitFor({state:'visible'});
@@ -217,6 +217,9 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   }
   console.log('PASS: toolbar, block-type dropdown and six-dot color menus are opaque in day/night; color selection works');
   await page.setViewportSize({width:390,height:844});await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+  /* d343ad9 移动端是 tab 切换：先切到「笔记正文」视图，pmHost 才在 DOM 里可见 */
+  await page.locator('[data-workspace-view="note"]').click();
+  await tb.waitSettled(page);
   if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();
   await page.evaluate(()=>document.body.dataset.theme='paper');await select(1);
   assert.equal(await page.locator('.bn-formatting-toolbar').count(),0,'mobile selection uses the system menu');
@@ -226,11 +229,11 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   await page.locator('#pmHost .bn-block-content').nth(1).hover();
   await page.locator('[data-test="dragHandle"]').click();
   const mobileHandleMenu=page.locator('.bn-drag-handle-menu');await mobileHandleMenu.waitFor({state:'visible'});
-  assert.equal(await mobileHandleMenu.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(249, 242, 231)');
+  assert.equal(await mobileHandleMenu.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(251, 251, 249)');
   await mobileHandleMenu.locator('.bn-menu-item').filter({hasText:/Colors/i}).hover();
   const mobileColors=page.locator('.bn-color-picker-dropdown');await mobileColors.waitFor({state:'visible'});
   await page.waitForFunction(()=>{const e=document.querySelector('.bn-color-picker-dropdown');return e&&Number(getComputedStyle(e).opacity)>.99;});
-  assert.equal(await mobileColors.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(249, 242, 231)');
+  assert.equal(await mobileColors.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(251, 251, 249)');
   await page.screenshot({path:path.join(tmp,'block-colors-mobile.png')});
   await mobileColors.locator('[data-test="background-color-yellow"]').click();
   assert.equal((await doc())[1].props.backgroundColor,'yellow');
