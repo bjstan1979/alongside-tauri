@@ -49,12 +49,16 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   }
   await p.setViewportSize({width:1280,height:900});await p.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(p);
   if(await p.locator('#orb').isVisible())await p.locator('#orb').click();await p.evaluate(()=>delete document.body.dataset.theme);
+  /* .turn-actions 默认 opacity:0 + pointer-events:none，hover 所在行才可点（chat-tidy.css） */
+  const hoverTurn=async()=>{await p.locator('.user-row[data-turn-id="target"]').hover();};
+  await hoverTurn();
   await target.getByRole('button',{name:'撤回本轮',exact:true}).click();
   // Failure must not optimistically erase the conversation.
   await p.route('**/api/context/turn',r=>r.fulfill({status:503,json:{error:'保存失败测试'}}));
   await p.locator('.ask-confirm-yes').click();await p.waitForFunction(()=>!state.contextActionBusy);
   assert.ok((await p.locator('#bThread').innerText()).includes('WITHDRAW_USER_SECRET'));
   await p.unroute('**/api/context/turn');
+  await hoverTurn();
   await target.getByRole('button',{name:'撤回本轮',exact:true}).click();await p.locator('.ask-confirm-yes').click();
   await p.getByRole('button',{name:'恢复本轮',exact:true}).waitFor();
   assert.ok(!(await p.locator('#bThread').innerText()).includes('WITHDRAW_'));

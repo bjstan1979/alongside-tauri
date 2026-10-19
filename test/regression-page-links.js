@@ -67,7 +67,10 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  await p.evaluate(b=>toolLoadNote(b.uid,'page-1'),b);
  const graph=await api('page-links',{note_uid:b.uid,page_id:'page-1'});assert.ok(graph.incoming.some(x=>x.note_uid===a.uid&&x.page_id===a.page));
  // Narrow/night picker is readable, cancel never changes content.
- await p.setViewportSize({width:390,height:844});await p.evaluate(()=>document.body.dataset.theme='night');await p.locator('#backlinks .bl-add').click();await p.locator('.page-link-dialog').waitFor();const beforeCancel=await p.evaluate(()=>noteToMarkdown());await p.screenshot({path:path.join(tmp,'picker-mobile-night.png')});await p.getByRole('button',{name:'取消',exact:true}).click();
+ await p.setViewportSize({width:390,height:844});
+ /* d343ad9 移动端用 tab 切换视图：390px 下笔记列默认隐藏，先切到「笔记正文」 */
+ await p.locator('[data-workspace-view="note"]').click();await tb.waitSettled(p);
+ await p.evaluate(()=>document.body.dataset.theme='night');await p.locator('#backlinks .bl-add').click();await p.locator('.page-link-dialog').waitFor();const beforeCancel=await p.evaluate(()=>noteToMarkdown());await p.screenshot({path:path.join(tmp,'picker-mobile-night.png')});await p.getByRole('button',{name:'取消',exact:true}).click();
  assert.equal(await p.evaluate(()=>noteToMarkdown()),beforeCancel);
  assert.deepEqual(errors,[]);console.log('PASS right-click, selected/unselected insertion, same-bookshelf/cross-bookshelf exact page, shelf grouping, move-stable fragment, incoming source pages, rename, reload, stale tickets, legacy full-body references, mobile night; '+tmp);
  }finally{await browser?.close();if(child?.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill();await done;}}
