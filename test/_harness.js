@@ -9,6 +9,9 @@
    - 端口用 _ports.freePort()（bind 探测 + 进程内租约），就绪用 waitForBridge() 校验 token，
      而不是「拿到任意 200 就算好」——后者可能连到并行套件的 bridge 并报出无关的 401。
    - 清理走 t.after()，失败路径也不会泄漏（旧代码有 60 个套件不清理，累积了 41GB）。
+   - 进程退出兜底：忘记 stop() 的桥接会被 exit 钩子收掉，夹具目录一并删除；
+     ALONGSIDE_TEST_KEEP=1 保留夹具、=0 连证据目录一起清（默认保留证据目录）。
+     注意 SIGKILL 不触发 exit 钩子——那种情况下靠 test-parallel 的进程组终止。
    - 只做「组装」，不藏断言：调用方拿到 fs 路径、base、token、api()、page 自己断言。
 
    典型用法（node:test）：
@@ -31,6 +34,26 @@ const { freePort, waitForBridge } = require("./_ports");
 const serverFiles = require("./_server-files");
 
 const ROOT = path.resolve(__dirname, "..");
+
+/* 存活登记 + 退出兜底：套件忘记 stop()（或 assert 直接终止进程、信号退出）时，
+   桥接会变成孤儿继续占着端口与内存。实测一轮并行跑批后留下 29 个孤儿桥接与
+   419 个夹具目录（4.6GB）。父进程退出时统一收掉；需要留现场时设 ALONGSIDE_TEST_KEEP=1。 */
+const liveBridges = new Set();
+const createdDirs = new Set();
+let exitHookInstalled = false;
+function installExitHook() {
+  if (exitHookInstalled) return;
+  exitHookInstalled = true;
+  const sweep = () => {
+    for (const child of liveBridges) { try { child.kill("SIGKILL"); } catch { /* 已退出 */ } }
+    liveBridges.clear();
+    if (process.env.ALONGSIDE_TEST_KEEP === "1") return;
+    for (const dir of createdDirs) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* 忽略 */ } }
+    createdDirs.clear();
+  };
+  process.once("exit", sweep);
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => { sweep(); process.exit(130); });
+}
 
 /* 夹具内容：默认只放「根级 alongside-* 资源 + 浏览器资产」，够绝大多数套件用。
    需要纯服务端（不拷 vendor/bn-assets）时用 kind:'server'；只需要根模块时用 kind:'modules'。 */
@@ -58,8 +81,10 @@ function materialize(target, names, { link = true } = {}) {
 
 /* 建一个夹具目录（不启桥接、不起浏览器）。 */
 function fixtureDir({ kind = "full", prefix = "alongside-harness-", link = true } = {}) {
+  installExitHook();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   materialize(dir, KINDS[kind] || KINDS.full, { link });
+  createdDirs.add(dir);
   return dir;
 }
 
@@ -118,7 +143,10 @@ async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPat
   }
   /* 优雅停止：SIGTERM → 最多等 3s → SIGKILL。各套件此前各自复制这段
      （migrate/bookshelves/longrun 都是同一形状），统一在这里实现。 */
+  liveBridges.add(child);
+  child.once("exit", () => liveBridges.delete(child));
   const stop = async () => {
+    liveBridges.delete(child);
     if (child.exitCode !== null || child.signalCode) return;
     const exited = new Promise((resolve) => child.once("exit", resolve));
     try { child.kill("SIGTERM"); } catch { return; }
@@ -232,8 +260,12 @@ async function setup(t, options = {}) {
     onCleanup(fn) { cleanups.push(fn); },
     /* 截图/指标等诊断产物：不随夹具删除（失败后要能回看），由 `npm run test:clean`
        按 TTL 统一回收；目录名带 alongside- 前缀，正是清理脚本的识别范围。 */
+    /* 证据目录（截图/日志）默认保留供排障，设 ALONGSIDE_TEST_KEEP=0 时随进程清理 */
     artifacts(namespace = "alongside-artifacts-") {
+      installExitHook();
       const out = fs.mkdtempSync(path.join(os.tmpdir(), namespace));
+      if (process.env.ALONGSIDE_TEST_KEEP !== "0") createdDirs.delete(out);
+      else createdDirs.add(out);
       console.log("Artifacts: " + out);
       return out;
     },
